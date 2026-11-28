@@ -41,8 +41,17 @@ func _won(id: String, t0: float) -> void:
 			"итог %d за %.1f с" % [mission.result, dt])
 	print("  [замер] %s: %.1f с игрового времени" % [id, dt])
 	if id == "colors":
-		print("  [пауза] %s: ночь главы 4 — %.0f с, удар эха внутри, дальше ждать нечем" % [id, mission.NIGHT_SEC])
-		ok("NIGHT_SEC не больше 8 с", float(mission.NIGHT_SEC) <= 8.0, "%.1f с" % float(mission.NIGHT_SEC))
+		# Ночь — три волны (ADR-005 § 9.1), не пустое ожидание: между волнами ≤ 12 с,
+		# эхо у края света ходит всю ночь. Баланс ночи — сценарий campaign_nights.
+		var gaps_ok: bool = true
+		var prev: float = 0.0
+		for w in mission.WAVES:
+			if float(w["at"]) - prev > 12.0:
+				gaps_ok = false
+			prev = float(w["at"])
+		ok("ночь «Цвета» — три волны, паузы ≤ 12 с, рассвет ≤ 12 с после последней",
+				mission.WAVES.size() == 3 and gaps_ok and float(mission.NIGHT_SEC) - prev <= 12.0,
+				"%d волн, ночь %.0f с" % [mission.WAVES.size(), float(mission.NIGHT_SEC)])
 	ok("%s: в профиле" % id, Profile.load_or_create().campaign_done.has(id))
 
 

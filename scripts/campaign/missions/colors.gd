@@ -3,14 +3,27 @@ extends Mission
 ##
 ## Красная горелка уже горит. Вторая пустая — медь кладёт игрок. Зеркало
 ## над смесителем смотрит мимо: тап или ПКМ сводит лучи, жёлтый сам доходит
-## до маяка. Ночь — не ожидание. Эхо выходит из тёмной клетки у входа и идёт
-## к герою. Прожектор на старте ночи погашен: пока игрок не зажжёт его [E]
-## у маяка, эхо доходит и бьёт. Зажёг — эхо отступает, и ночь можно пережить.
+## до маяка. Ночь — не ожидание, а оборона в три волны (ADR-005 § 9.1).
+## Прожектор на старте ночи погашен: пока игрок не зажжёт его [E] у маяка,
+## эхо доходит и бьёт. Свет держит эхо, но не рой: жуки летят к горелкам и
+## грызут их — их бьют рукой (один удар — один жук). Без горелки нет жёлтого,
+## без жёлтого гаснет прожектор, и эхо снова идёт к герою.
+##
+## Раньше ночь была 8 с и два эха: «один чувачок за два щелбана» (отзыв
+## владельца, ноябрь 2026). Замер — сценарий campaign_nights.
 
-## Ночь главы, с. После [E] по прожектору остаётся ≤ ~6.6 с — лимит ночи 8 с,
-## не 15: дольше ждать без клика нельзя (#239 P1a, #280).
-const NIGHT_SEC: float = 8.0
-const ECHOES: int = 2
+## Ночь главы, с: три волны и выдох до рассвета. Пауз без угрозы нет — эхо у
+## края света ходит «наскок — выдох» всю ночь (#239 P1a, #280).
+const NIGHT_SEC: float = 36.0
+## Волны: секунда ночи и кто откуда. «left» — вход лагеря, «right» — правый край
+## над холмом. Рой — одна стая из n жуков, летит к горящей горелке сама.
+const WAVES: Array = [
+	{"at": 1.5, "spawn": [["echo", "left", 2]]},
+	{"at": 12.0, "spawn": [["echo", "right", 2], ["swarm", "right", 4]]},
+	{"at": 24.0, "spawn": [["echo", "left", 2], ["echo", "right", 1], ["swarm", "right", 5]]},
+]
+## За столько секунд до волны пёс говорит, откуда она идёт.
+const WARN_SEC: float = 2.0
 ## Сколько эхо ведём к герою, с. Свет ярче порога перебивает — оно отступает.
 const APPROACH_SEC: float = 16.0
 ## Ближе этого эхо уже у героя: удар засчитан, даже если кадр прошёл мимо.
@@ -26,6 +39,9 @@ var lamp_lit: bool = false
 ## Секунды от выхода эха до удара или до отступления. −1 — ещё не было.
 var strike_at: float = -1.0
 var _echoes: Array = []
+## Сколько волн уже объявлено (пёс сказал) и сколько вышло в мир.
+var _warned: int = 0
+var waves_out: int = 0
 
 
 func _init() -> void:
@@ -97,10 +113,10 @@ func stages() -> Array:
 				IDs.I.PHAROS, func() -> Vector2: return LightLayout.world_at(LightLayout.PHAROS)]]},
 		{"title": "Ночь",
 			"hint": "Эхо бьёт, пока прожектор погашен",
-			"say": ["Короткая ночь. Эхо идёт к тебе и бьёт."],
+			"say": ["Ночь. Три волны до рассвета.", "Эхо боится света. Жуков свет не пугает."],
 			"enter": _begin_night,
-			"goals": [["Переживи короткую ночь", func() -> Vector2i: return flag(_night_done()),
-				IDs.I.PHAROS, func() -> Vector2: return LightLayout.world_at(LightLayout.PHAROS)]]},
+			"goals": [["Продержись до рассвета", func() -> Vector2i: return Vector2i(_waves_held(), WAVES.size()),
+				IDs.I.PHAROS, func() -> Vector2: return _night_mark()]]},
 	]
 
 
@@ -111,7 +127,12 @@ func live_hint() -> String:
 	if stage == 2:
 		return "Тап по маяку гасит прожектор" if UI.touch_on else "[E] у маяка гасит прожектор"
 	if stage == 3:
-		return "Зажги прожектор — тап по маяку" if UI.touch_on else "Зажги прожектор — [E] у маяка"
+		var p: Pharos = _pharos()
+		if p == null or p.lamp_off or not p._lit:
+			return "Зажги прожектор — тап по маяку" if UI.touch_on else "Зажги прожектор — [E] у маяка"
+		if _bugs_alive() > 0:
+			return "Бей жуков у горелки — тап по жуку" if UI.touch_on else "Бей жуков у горелки — ЛКМ"
+		return "Стой в свете — эхо не подойдёт"
 	return super()
 
 
@@ -130,12 +151,15 @@ func fail_reason() -> String:
 		return ""
 	var p = Game.player
 	if p != null and is_instance_valid(p) and bool(p.get("dead")):
-		return "Эхо дошло. Прожектор был погашен."
+		var lamp: Pharos = _pharos()
+		if lamp == null or lamp.lamp_off or not lamp._lit:
+			return "Эхо дошло. Прожектор был погашен."
+		return "Ночь победила. Стой в свете прожектора, жуков бей рукой."
 	return ""
 
 
 func outro() -> String:
-	return "Рассвет. Эхо дошло — и отступило, когда прожектор зажёгся.\n" \
+	return "Рассвет. Три волны позади: прожектор держал эхо, а рой ты прогнал рукой.\n" \
 			+ "ПЁС: «Свет держит, пока ты его не погасишь. Завтра научимся копить.»"
 
 
@@ -168,11 +192,43 @@ func _lamp_out() -> bool:
 	return p != null and p.color == Beams.Y and p.active and p.lamp_off and not p._lit
 
 
+## Рассвет после всех волн. Пережить ночь без дела нельзя: без прожектора эхо
+## бьёт, без рук рой съедает горелку (замер campaign_nights).
 func _night_done() -> bool:
-	if _night_t < NIGHT_SEC or Game.day_number <= _day0:
-		return false
-	# Ночь не проходит сама: либо эхо ударило, либо игрок его остановил.
-	return echo_struck or lamp_lit
+	return _night_t >= NIGHT_SEC and Game.day_number > _day0
+
+
+## Сколько волн пережито: волна пережита, когда вышла следующая; последняя — на рассвете.
+func _waves_held() -> int:
+	if _night_done():
+		return WAVES.size()
+	return maxi(0, waves_out - 1)
+
+
+## Маркер карточки: горелка, которую грызут жуки, иначе маяк.
+func _night_mark() -> Vector2:
+	for e in _echoes:
+		if String(e["kind"]) != "swarm":
+			continue
+		for b in e["made"]:
+			if b == null or not is_instance_valid(b):
+				continue
+			var bug: Phantom = b as Phantom
+			if bug.alive and bug.target_machine != null and is_instance_valid(bug.target_machine):
+				return bug.target_machine.global_position
+	return LightLayout.world_at(LightLayout.PHAROS)
+
+
+## Живых жуков роя этой ночи.
+func _bugs_alive() -> int:
+	var n: int = 0
+	for e in _echoes:
+		if String(e["kind"]) != "swarm":
+			continue
+		for b in e["made"]:
+			if b != null and is_instance_valid(b) and (b as Phantom).alive:
+				n += 1
+	return n
 
 
 func _begin_night() -> void:
@@ -180,19 +236,30 @@ func _begin_night() -> void:
 	hold_time = -1.0
 	# Реплику ночи нельзя запечь в stages(): сенсорный слой включают после
 	# старта главы, и тогда на телефоне остаётся команда [E].
-	say("Зажги прожектор — тап по маяку." if UI.touch_on else "Зажги прожектор — [E] у маяка.")
+	say("Эхо идут слева! " + ("Зажги прожектор — тап по маяку." if UI.touch_on
+			else "Зажги прожектор — [E] у маяка."))
 	Game.time_of_day = Balance.NIGHT_START
 	_night_on = true
 	_night_t = 0.0
+	_warned = 1
+	waves_out = 0
 	# Прожектор на старте ночи погашен, даже если игрок снова его зажёг.
 	# Иначе эхо выходит уже в свете и отступает, не дойдя.
 	var p: Pharos = _pharos()
 	if p != null and p.color == Beams.Y:
 		p.lamp_off = true
 		p.relight()
-	var spot: Vector2i = _echo_spot()
-	for i in ECHOES:
-		_release(spot, 1.2 + float(i) * 6.0)
+	_echoes.clear()
+	for w in WAVES:
+		for s in w["spawn"]:
+			var kind: String = String(s[0])
+			var spot: Vector2i = _echo_spot() if String(s[1]) == "left" else _right_spot()
+			if kind == "swarm":
+				_release(spot, float(w["at"]), kind, int(s[2]))
+				continue
+			# Эхо волны выходит по одному с шагом 0.8 с: стая призраков читается.
+			for i in int(s[2]):
+				_release(spot, float(w["at"]) + 0.8 * float(i), kind, 1)
 
 
 ## Тёмная клетка у входа лагеря, откуда до героя есть ход по воздуху.
@@ -224,8 +291,44 @@ func _open(c: Vector2i) -> bool:
 	return not World.is_solid_cell(c)
 
 
-func _release(spot: Vector2i, after: float) -> void:
-	_echoes.append({"t": after, "spot": spot, "ph": null, "led": false})
+## Тёмный воздух у правого края лагеря, над холмом: вторая сторона волн.
+## Свет прожектора и ламп сюда не достаёт — эхо выходит не в бегство.
+func _right_spot() -> Vector2i:
+	var b: Vector2i = World.beacon_cell
+	var flee: float = float(Balance.PHANTOMS["echo"]["light_flee"])
+	for x in range(b.x + 18, b.x + 28):
+		for y in range(b.y - 5, b.y):
+			var c: Vector2i = Vector2i(x, y)
+			if _open(c) and _open(c + Vector2i(0, -1)) and World.light_at(c) <= flee:
+				return c
+	return Vector2i(b.x + 20, b.y - 4)
+
+
+func _release(spot: Vector2i, after: float, kind: String = "echo", n: int = 1) -> void:
+	_echoes.append({"t": after, "spot": spot, "ph": null, "led": false, "kind": kind, "n": n,
+			"made": [], "wave": _wave_at(after)})
+
+
+## Номер волны (с 1) по секунде выхода.
+func _wave_at(t: float) -> int:
+	var k: int = 0
+	for i in WAVES.size():
+		if t + 0.001 >= float(WAVES[i]["at"]):
+			k = i + 1
+	return k
+
+
+## Пёс говорит про волну за WARN_SEC до неё; первую — сам выход ночи.
+func _announce() -> void:
+	while _warned < WAVES.size() and _night_t >= float(WAVES[_warned]["at"]) - WARN_SEC:
+		_warned += 1
+		match _warned:
+			2:
+				say("Справа эхо и рой! Жуков свет не пугает — бей их у горелки.")
+			3:
+				say("Последняя волна! Эхо с двух сторон, рой снова у горелок.")
+	while waves_out < WAVES.size() and _night_t >= float(WAVES[waves_out]["at"]):
+		waves_out += 1
 
 
 func _steer(delta: float) -> void:
@@ -237,15 +340,26 @@ func _steer(delta: float) -> void:
 	if lamp != null and lamp.color == Beams.Y and lamp.active and not lamp.lamp_off and lamp._lit:
 		if not _echoes.is_empty():
 			lamp_lit = true
+	_announce()
 	for e in _echoes:
 		e["t"] = float(e["t"]) - delta
-		var ph: Phantom = e["ph"] as Phantom
-		if ph == null or not is_instance_valid(ph) or not ph.alive:
+		if String(e["kind"]) == "swarm":
+			# Рой не ведём: он сам ищет горящую горелку (SWARM_SEEK_PX).
+			if float(e["t"]) <= 0.0 and not bool(e["led"]):
+				e["led"] = true
+				e["made"] = Threat.spawn_phantom("swarm", World.cell_to_world(e["spot"]), {"pack": int(e["n"])})
+				UI.flash_ring(World.cell_to_world(e["spot"]), Color(1.0, 0.55, 0.3))
+			continue
+		# Убитое рукой эхо уже освобождено: приводить его к Phantom нельзя.
+		var raw = e["ph"]
+		var ph: Phantom = raw as Phantom if raw != null and is_instance_valid(raw) else null
+		if ph == null or not ph.alive:
 			if float(e["t"]) <= 0.0 and not bool(e["led"]):
 				var made: Array = Threat.spawn_phantom("echo", World.cell_to_world(e["spot"]), {})
 				if not made.is_empty():
 					e["ph"] = made[0]
 					e["led"] = true
+					e["made"] = made
 					ph = made[0]
 			else:
 				continue

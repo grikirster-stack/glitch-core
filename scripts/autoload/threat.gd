@@ -217,10 +217,12 @@ static func kind_open(kind: String, night: int, relay: bool) -> bool:
 		return true
 	if quiet_night(night, relay):
 		return false
-	if relay and kind == "doppel":
-		return true
+	# Сначала миссия: на удержании главы «Радуга» реле тоже активно, и двойник
+	# приходил, хотя глава говорит «Двойника не будет — его место занял кот».
 	if Game.in_mission() and kind == "doppel":
 		return false
+	if relay and kind == "doppel":
+		return true
 	match kind:
 		"swarm":
 			return _count_burners() >= Balance.SWARM_BURNERS
@@ -777,6 +779,9 @@ func spawn_phantom(kind: String, pos: Vector2, opts: Dictionary = {}) -> Array:
 	if kind == "swarm":
 		var pack: int = int(Balance.PHANTOMS["swarm"].get("pack", 5))
 		n = _rng.randi_range(pack - Balance.SWARM_PACK_SPREAD, pack + Balance.SWARM_PACK_SPREAD)
+		# Глава задаёт стаю сама (волны ночи, ADR-005 § 9.1): число жуков — часть плана.
+		if opts.has("pack"):
+			n = maxi(1, int(opts["pack"]))
 		_pack_seq += 1
 		pid = _pack_seq
 	for i in n:

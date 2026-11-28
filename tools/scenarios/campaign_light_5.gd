@@ -166,6 +166,11 @@ func _sun() -> float:
 		await get_tree().process_frame
 	ok("синий маяк морозит подход", saw_blue,
 			"цвет %d" % (ph.color if ph != null else -1))
+	# Волны ночи (ADR-005 § 9.1): рой сверху и эхо слева — их бьют рукой, как ребёнок.
+	# Без этого рой съедает горелку и ночь проваливается (это и есть урок).
+	var swings: int = await defend(14.0)
+	print("  [замер] солнце: ударов за ночь %d" % swings)
+	ok("ночью бот отбивался рукой", swings >= 5, "ударов %d" % swings)
 	Engine.time_scale = 6.0
 	var done: bool = false
 	while Game.game_time - t_night < 40.0:
@@ -175,7 +180,7 @@ func _sun() -> float:
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
 	ok("ночь 28 с — победа, постройки целы", done and mission.result == Mission.Result.WON, str(mission.result))
-	ok("с синим маяком урона нет", float(mission.get("strike_at")) < 0.0,
+	ok("с синим маяком маяк без урона", float(mission.get("strike_at")) < 0.0,
 			"удар на %.1f с" % float(mission.get("strike_at")))
 	return await _won("sun", t0)
 

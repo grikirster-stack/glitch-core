@@ -3,7 +3,10 @@ extends Mission
 ##
 ## Ядро — предмет. Сундук несёт топливо на семь цветов и само ядро.
 ## Семь дуг, запуск (E 3 с), удержание 45 с на скорости 1. Ночь ведёт директор
-## по формуле E3; двойник в главе не приходит. Кот выходит из ядра — победа.
+## по формуле E3, поверх — четыре волны финала (ADR-005 § 9.1): эхо с двух
+## сторон, рой сверху, тень, последний натиск. Кот выходит из ядра и помогает,
+## но один всё не держит. Раньше за 45 с приходили два эха и кот их съедал —
+## давление 1 % (замер campaign_nights).
 
 
 ## 45 с на скорости 1: ночь видна, не промотана ×2. Дольше 15 с — это и есть
@@ -14,6 +17,19 @@ const SPEED: float = 1.0
 var _held: float = 0.0
 var _hold0: float = -1.0
 var _launched: bool = false
+## Волны удержания: секунда удержания и кто откуда (вокруг ядра).
+const WAVES: Array = [
+	{"at": 3.0, "say": "Сигнал пошёл! Эхо слетаются к ядру — держись рядом.",
+		"spawn": [["echo", "left", 3], ["echo", "right", 3]]},
+	{"at": 13.0, "say": "Рой сверху! Бей жуков — кот поможет.",
+		"spawn": [["swarm", "sky", 8]]},
+	{"at": 24.0, "say": "Тень! Свет ей не страшен — бей её, пока не съела топливо.",
+		"spawn": [["shade", "right", 1], ["echo", "left", 3], ["swarm", "sky", 4]]},
+	{"at": 34.0, "say": "Последний натиск! Ещё немного — и сигнал уйдёт.",
+		"spawn": [["swarm", "sky", 8], ["echo", "right", 4]]},
+]
+## Волны этой ночи. Сценарий читает.
+var waves: NightWaves = null
 
 
 func _init() -> void:
@@ -107,6 +123,8 @@ func on_tick(delta: float) -> void:
 		if _hold0 < 0.0:
 			_hold0 = Game.game_time
 		_held = (Game.game_time - _hold0) * SPEED
+	if waves != null and Game.relay_active:
+		waves.tick(_held, Game.player)
 	if _held >= HOLD_SEC and result == Result.RUNNING:
 		_finish_hold()
 
@@ -154,6 +172,28 @@ func _begin_hold() -> void:
 	if not Game.relay_active:
 		Game.core_launch()
 	_launched = Game.relay_active
+	waves = NightWaves.new(WAVES, _wave_spot, say)
+
+
+## Клетка выхода волны у ядра: «left» / «right» — тёмный воздух по бокам,
+## «sky» — небо над ним. Свет ядра и дуг рядом — ищем дальше, где темно.
+func _wave_spot(side: String, kind: String) -> Vector2i:
+	var core: Vector2i = Game.core_cell if Game.core_cell.x >= 0 else LightLate.at(LightLate.CORE)
+	var flee: float = float(Balance.PHANTOMS[kind]["light_flee"])
+	var xs: Array = range(6, 14) if side == "right" else range(-6, -14, -1)
+	var ys: Array = range(-1, -6, -1)
+	if side == "sky":
+		xs = [3, -3, 5, -5, 0]
+		ys = range(-8, -13, -1)
+	for dy in ys:
+		for dx in xs:
+			var c: Vector2i = core + Vector2i(int(dx), int(dy))
+			if not World.in_bounds(c.x, c.y) or World.is_solid_cell(c) or World.machines.has(c):
+				continue
+			if flee < INF and World.light_at(c) > flee:
+				continue
+			return c
+	return core + Vector2i(0, -9)
 
 
 ## В главе запуск — семь дуг и E, не сдача деталей свободного релея.
