@@ -20,13 +20,13 @@ var _launched: bool = false
 ## Волны удержания: секунда удержания и кто откуда (вокруг ядра).
 const WAVES: Array = [
 	{"at": 3.0, "say": "Сигнал пошёл! Эхо слетаются к ядру — держись рядом.",
-		"spawn": [["echo", "left", 2], ["echo", "right", 2]]},
+		"spawn": [["echo", "left", 3], ["echo", "right", 3]]},
 	{"at": 13.0, "say": "Рой сверху! Бей жуков — кот поможет.",
-		"spawn": [["swarm", "sky", 6]]},
+		"spawn": [["swarm", "sky", 8]]},
 	{"at": 24.0, "say": "Тень! Свет ей не страшен — бей её, пока не съела топливо.",
-		"spawn": [["shade", "right", 1], ["echo", "left", 3]]},
+		"spawn": [["shade", "right", 1], ["echo", "left", 3], ["swarm", "sky", 4]]},
 	{"at": 34.0, "say": "Последний натиск! Ещё немного — и сигнал уйдёт.",
-		"spawn": [["swarm", "sky", 6], ["echo", "right", 3]]},
+		"spawn": [["swarm", "sky", 8], ["echo", "right", 4]]},
 ]
 ## Волны этой ночи. Сценарий читает.
 var waves: NightWaves = null
