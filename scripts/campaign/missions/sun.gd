@@ -75,8 +75,15 @@ func stages() -> Array:
 			"say": ["Кристалл в горелке даёт синий. Его и копим на ночь.",
 					"Горелка смотрит в накопитель."],
 			"enter": _place_optics,
-			"goals": [["Накопи синий на ночь", func() -> Vector2i: return Vector2i(_stored_blue(), int(LightLate.STORE_NEED)),
-				IDs.I.ACCUMULATOR, func() -> Vector2: return LightLate.world_at(LightLate.ACCUM)]]},
+			# Сначала действие (кристалл в горелку), потом результат (запас синего): карточка
+			# говорит, что делать, а не только к чему прийти (плейтест ботом, § 13).
+			"goals": [
+				["Положи кристалл в горелку", func() -> Vector2i: return flag(_blue_burning() or _stored_blue() > 0),
+					IDs.I.CRYSTAL, func() -> Vector2: return LightLate.world_at(LightLate.BURNER),
+					"Кристалл в руке и E у горелки — синий луч"],
+				["Накопи синий на ночь", func() -> Vector2i: return Vector2i(_stored_blue(), int(LightLate.STORE_NEED)),
+					IDs.I.ACCUMULATOR, func() -> Vector2: return LightLate.world_at(LightLate.ACCUM),
+					"Синий льётся в накопитель — подожди, пока шкала заполнится"]]},
 		{"title": "Ночь",
 			"hint": "Накопитель сам отдаст синий, когда солнце сядет",
 			"say": ["Ночь. Копатель идёт к маяку.",
@@ -172,6 +179,12 @@ func _place_optics() -> void:
 		burner.dir = 2
 		burner.permanent = false
 	_snapshot_hp()
+
+
+## Горелка запаса горит синим.
+func _blue_burning() -> bool:
+	var b: Burner = World.machines.get(LightLate.at(LightLate.BURNER)) as Burner
+	return b != null and b.burning() and b.color == Beams.B
 
 
 func _stored_blue() -> int:

@@ -11,6 +11,10 @@ const SPRINT_SPEED: float = 248.0
 const ACCEL: float = 1500.0
 const FRICTION: float = 1900.0
 const JUMP_VELOCITY: float = -305.0
+## Присоски скафандра (плейтест ботом, ноябрь 2026): в воздухе, прижат к стене и держит
+## прыжок — герой лезет вверх с этой скоростью, px/с. Закопался глубже прыжка (≈ 3 клетки) —
+## вылезешь сам. Лестницу к небесному тайнику это не отменяет: там стены нет.
+const CLIMB_SPEED: float = 84.0
 const GRAVITY: float = 900.0
 const MAX_FALL: float = 520.0
 const REACH: float = 5.6 * 16.0
@@ -73,6 +77,10 @@ var camera: Camera2D
 ## Зум камеры (колесо, +/−, щипок на телефоне); есть только у своего героя, как и камера.
 var view_zoom: ViewZoom = null
 var dead: bool = false
+## Лезет по стене на присосках (кадр назад). Читают HUD и вид героя.
+var climbing: bool = false
+## Стоит в яме глубже прыжка: стены с обеих сторон выше 2 клеток (подсказка HUD).
+var in_hole: bool = false
 var _regen: float = 0.0
 var _breath: float = 0.0
 var _place_cd: float = 0.0
@@ -233,6 +241,15 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Гравитация
 	vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
 
+	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
+	var was_climbing: bool = climbing
+	climbing = not on_ground and jump_held and absf(move_dir) > 0.01 and not hiding \
+			and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1)
+	if climbing:
+		vel.y = minf(vel.y, -CLIMB_SPEED)
+		if not was_climbing:
+			_sfx_self("step", -16.0, 1.35)
+
 	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
 	global_position = res["position"]
 	if res["hit_y"]:
@@ -249,6 +266,28 @@ func _integrate(dt: float, sprint: bool) -> void:
 		_coyote = COYOTE_TIME
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
+	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
+
+
+## Стена вплотную сбоку dir (−1 / 1): твёрдая клетка у головы или у самых ног.
+## Ноги — до последнего пикселя: лезем, пока ступни не выше кромки, и сходим на уступ.
+func touching_wall(dir: int) -> bool:
+	var x: float = global_position.x + float(dir) * (SIZE.x * 0.5 + 1.0)
+	for dy in [-SIZE.y * 0.4, SIZE.y * 0.5 - 1.0]:
+		if World.is_solid_cell(World.world_to_cell(Vector2(x, global_position.y + dy))):
+			return true
+	return false
+
+
+## Сколько твёрдых клеток подряд над полом сбоку dir (до 4): высота стенки ямы.
+func _wall_height(dir: int) -> int:
+	var c: Vector2i = World.world_to_cell(global_position)
+	var n: int = 0
+	for dy in range(0, 4):
+		if not World.is_solid_cell(Vector2i(c.x + dir, c.y - dy)):
+			break
+		n += 1
+	return n
 
 
 ## Короткая трясучка камеры после урона — читается, но не мешает играть.
@@ -490,7 +529,18 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	# ПКМ по поворотной постройке (конвейер, манипулятор, блоки луча) — повернуть.
 	# Удержание не крутит по кругу: один поворот на одно нажатие.
 	var turnable: MachineBase = World.machines.get(cell)
+	# ПКМ / тап по жёлтому маяку — прожектор (подсказка главы «Цвета»: «тап по маяку»).
+	if turnable is Pharos and int(turnable.get("color")) == Beams.Y:
+		if fresh:
+			turnable.interact(self)
+		return
 	if turnable != null and turnable.can_turn:
+		# Постройки базы и глав (permanent: разобрать нельзя) не крутятся: тап мимо
+		# зеркала по горелке лагеря уводил луч, и глава ломалась без объяснения (плейтест).
+		if turnable.permanent:
+			if fresh:
+				_notify("Это часть базы — её не поворачивают.", Color(1.0, 0.8, 0.5))
+			return
 		if fresh:
 			turnable.turn()
 		_sfx_here("place", -14.0, 1.3)
@@ -556,6 +606,7 @@ const ET_TERMINAL: String = "terminal"          ## терминал: держа�
 const ET_TERMINAL_OFF: String = "terminal_off"  ## резерв: питания нет, терминал всегда доступен
 const ET_BEACON: String = "beacon"              ## релей-ядро: держать E
 const ET_GENERATOR: String = "generator"        ## резерв: ТЭЦ снята (#170)
+const ET_PHAROS: String = "pharos"              ## жёлтый маяк: прожектор вкл/выкл
 const ET_BURNER: String = "burner"              ## топливо в руке — топка, пустая — рубильник
 const ET_ACCUMULATOR: String = "accumulator"    ## рубильник накопителя: копить / отдавать
 const ET_INSERTER: String = "inserter"          ## резерв: манипулятор снят (#170)
@@ -700,6 +751,11 @@ func _target_at(c: Vector2i, pos: Vector2, aimed: bool, powered: Callable,
 		elif m is Pharos and not sel.is_empty() and sel.id == IDs.I.LENS and d < E_MACHINE \
 				and not bool(m.get("lens")):
 			tg["kind"] = ET_LENS
+		elif m is Pharos and sel.is_empty() and d < E_MACHINE and int(m.get("color")) == Beams.Y:
+			# Прожектор жёлтого маяка: E гасит и зажигает (глава «Цвета»). Раньше до
+			# Pharos.interact не доходил ни один ввод — этап «Погаси прожектор» был
+			# непроходим руками (бот звал interact напрямую; плейтест, ноябрь 2026).
+			tg["kind"] = ET_PHAROS
 		elif m is Chest and d < E_MACHINE and not _chest_empty(m):
 			tg["kind"] = ET_CHEST
 		elif not sel.is_empty() and d <= E_STATION and not (m is Chest or m is Burner) \
@@ -755,7 +811,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			if task_progress >= 1.0:
 				task_progress = 0.0
 				Game.try_finish(self)   # запуск ядра: дуги готовы, иначе перечень (#175)
-		ET_BURNER, ET_ACCUMULATOR, ET_SIREN:
+		ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_PHAROS:
 			# Горелка: топливо — топка, пустая рука — рубильник (#164);
 			# накопитель: рубильник «копить / отдавать» (#166);
 			# сирена: E при полном заряде гонит фантомов (#172).

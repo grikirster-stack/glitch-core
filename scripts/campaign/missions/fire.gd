@@ -82,7 +82,7 @@ func stages() -> Array:
 				["Поставь горелку у входа", func() -> Vector2i:
 					return Vector2i(1 if _burner() != null else 0, 1),
 					IDs.I.BURNER, func() -> Vector2: return World.cell_to_world(mark()),
-					"Горелку ставят у метки на полу"]]},
+					"Горелку ставят у метки. Пунктир — куда пойдёт луч"]]},
 		{"title": "Уголь",
 			"hint": "Уголь в руке — и горелка зажигается",
 			"say": ["Положи уголь в горелку. Луч пойдёт сам."],
@@ -100,6 +100,7 @@ func stages() -> Array:
 
 
 func on_tick(delta: float) -> void:
+	_auto_aim()
 	if stage != 2 or result != Result.RUNNING:
 		return
 	# Ночь ещё не наступила — ждём. Солнце само дойдёт: hold_time стоит на ночи.
@@ -127,6 +128,23 @@ func on_tick(delta: float) -> void:
 func outro() -> String:
 	return "Красный луч через весь лагерь. Эхо подошло — и отступило.\n" \
 			+ "ПЁС: «Горелку ты собрал сам. Завтра научим луч поворачивать.»"
+
+
+## Горелка встала на метку — носик сам смотрит вверх, в расчищенное небо: справа от
+## метки панель лагеря, и луч «по умолчанию вправо» был длиной в одну клетку. Один раз:
+## дальше ребёнок крутит сам (и видит пунктир, куда пойдёт луч).
+var _aimed: Burner = null
+
+
+func _auto_aim() -> void:
+	var b: Burner = _burner()
+	if b == null or b == _aimed:
+		return
+	_aimed = b
+	var guard: int = 0
+	while b.dir != 3 and guard < 8:
+		b.turn()
+		guard += 1
 
 
 ## Горелка уже сделана: в рюкзаке у кого-то из героев или стоит в мире
@@ -223,13 +241,17 @@ func _burner_at() -> Vector2:
 
 ## Уголь в топке и луч красный. Эхо планируем здесь же: done и enter
 ## зовутся из того же _process, и волна с нулевой задержкой сгорает сразу.
+## Носик — в любую сторону (плейтест): раньше засчитывался только луч вверх, а об этом
+## нигде не сказано — ребёнок клал уголь, видел красный луч вбок, и карточка
+## «Положи уголь» не закрывалась. Луч должен выйти из носика (первая клетка — воздух).
 func _burner_lit() -> bool:
 	var b: Burner = _burner()
 	if b == null or not b.burning() or b.color != Beams.R:
 		return false
-	if World.beams == null or World.beams.color_at(b.cell + Vector2i(0, -1)) != Beams.R:
+	if World.beams == null:
 		return false
-	return true
+	var ahead: Vector2i = b.cell + Beams.DIR[b.dir & 7]
+	return int(World.beams.color_at(ahead)) & Beams.R != 0 or World.beams.color_at(b.cell + Vector2i(0, -1)) == Beams.R
 
 
 ## Уголь в топке: солнце идёт к сумеркам. Эхо выйдет в on_tick, с сумерками.

@@ -150,6 +150,9 @@ const DISC_TEXT: Dictionary = {
 const CONTROLS_SEC: float = 22.0
 const HINT_INSERTER: String = "ПКМ — повернуть · [E] с предметом — фильтр"
 const HINT_HIDING: String = "Вы в вентиляции. [V] — вылезть"
+## Яма глубже прыжка (присоски скафандра, плейтест): как вылезти.
+const HINT_HOLE: String = "Прижмись к стене и держи прыжок — вылезешь"
+const HINT_HOLE_TOUCH: String = "Джойстик вверх и к стене — вылезешь"
 const HINT_REPAIR: String = "[E] — починить хламом (удерживать)"
 const HINT_LOAD: String = "[E] — загрузить в постройку"
 ## Разбор постройки: E удерживать — снять машину и вернуть предмет в рюкзак.
@@ -158,6 +161,9 @@ const HINT_DISMANTLE: String = "[E] (удерживать) — разобрат�
 const HINT_DISMANTLE_TAIL: String = " · удерживать [E] — разобрать"
 ## Сирена (#172): не больше шести слов — ребёнок читает кнопку, не абзац.
 const HINT_SIREN: String = "[E] — включить сирену"
+## Жёлтый маяк: прожектор гасится и зажигается (глава «Цвета»).
+const HINT_PHAROS: String = "[E] или ПКМ — прожектор вкл/выкл"
+const HINT_PHAROS_TOUCH: String = "Тап по маяку — прожектор вкл/выкл"
 const HINT_LENS: String = "[E] — вставить линзу"
 
 ## Цепочка обучения: шаги по порядку, TUT_DONE — пройдена (строка скрыта).
@@ -476,7 +482,7 @@ func _update_hint(delta: float) -> void:
 	var pos: Vector2 = player.global_position
 	if _hint_t > 0.0 and pos.distance_squared_to(_hint_pos) < 0.25 \
 			and World.machines.size() == _hint_machines and player.hiding == _hint_hiding \
-			and player.building_cell == _hint_cell:
+			and player.building_cell == _hint_cell and not bool(player.get("in_hole")):
 		return
 	_hint_t = HINT_RECHECK_SEC
 	_hint_pos = pos
@@ -502,6 +508,8 @@ func _compute_hint(_pos: Vector2) -> String:
 	# Питание терминалов — через кэш HUD (_terminal_powered).
 	var tg: Dictionary = player.interact_target(_terminal_powered)
 	if tg.is_empty():
+		if bool(player.get("in_hole")):
+			return HINT_HOLE_TOUCH if UI.touch_on else HINT_HOLE
 		return ""
 	# Виды цели — константы Player.ET_*, через экземпляр (класс Player здесь не
 	# называем — цикл зависимостей).
@@ -513,6 +521,8 @@ func _compute_hint(_pos: Vector2) -> String:
 		return burner_hint(tg["node"])
 	if kind == player.ET_ACCUMULATOR:
 		return HINT_ACCUMULATOR + _dismantle_tail(tg["node"])
+	if kind == player.ET_PHAROS:
+		return HINT_PHAROS_TOUCH if UI.touch_on else HINT_PHAROS
 	if kind == player.ET_SIREN:
 		return HINT_SIREN
 	if kind == player.ET_LENS:

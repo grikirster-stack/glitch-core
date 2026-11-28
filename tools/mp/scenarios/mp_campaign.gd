@@ -63,10 +63,9 @@ func run_client(_i: int) -> void:
 	await barrier("in")
 	var m = Game.mission
 	ok("клиент: задача хоста", m != null and m.goals.size() == 1, str(m.goals) if m != null else "")
-	var vein: Vector2i = CampaignBase.coal_spot()
 	var coal: int = 0
-	for dy in range(CampaignBase.COAL_N):
-		if World.get_tile(vein.x, vein.y - 2 + dy) == IDs.T.COAL_ORE:
+	for c in CampaignBase.coal_cells():
+		if World.get_tile_v(c) == IDs.T.COAL_ORE:
 			coal += 1
 	ok("клиент: жила угля из снимка", coal == CampaignBase.COAL_N, "клеток %d" % coal)
 	ok("клиент: база без фабрики", Mission.machines_of("Turret") == 0

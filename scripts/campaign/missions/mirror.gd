@@ -71,8 +71,10 @@ func stages() -> Array:
 			"hint": "Тап по зеркалу поворачивает грань",
 			"say": ["Зеркало стоит. Крути, пока луч не уйдёт в комнату.",
 					"Мимо — и подвал снова тёмный."],
+			# Маркер — на зеркале поворота: действие здесь (тап — повернуть), а не у двери
+			# подвала. У двери ребёнок крутил запасное зеркало на полке (плейтест ботом).
 			"goals": [["Доведи луч до подвала", func() -> Vector2i: return flag(_cellar_lit()),
-				IDs.I.MIRROR, func() -> Vector2: return LightLayout.world_at(LightLayout.DOOR)]],
+				IDs.I.MIRROR, func() -> Vector2: return LightLayout.world_at(LightLayout.CORNER)]],
 			"done": _open_cache},
 	]
 
