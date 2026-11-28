@@ -185,7 +185,7 @@ func _draw_blueprints(o: Vector2, font: Font) -> void:
 	draw_line(Vector2(x, top - 8), Vector2(o.x + W - 16, top - 8), Color(1, 1, 1, 0.1), 1.0)
 	draw_string(font, Vector2(x, top + 6), "ЧЕРТЕЖИ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
 	if Game.blueprints.is_empty():
-		draw_string(font, Vector2(x, top + 26), "Терминал под питанием отдаёт чертёж.", HORIZONTAL_ALIGNMENT_LEFT,
+		draw_string(font, Vector2(x, top + 26), "Читай терминалы (держи E) — они дают чертежи.", HORIZONTAL_ALIGNMENT_LEFT,
 				TEXT_W, UI.FONT["small"], Color(0.5, 0.52, 0.56))
 		return
 	for i in Game.blueprints.size():

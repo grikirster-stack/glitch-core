@@ -49,6 +49,8 @@ var hint_label: Label
 var status_label: Label
 var continue_button: Button
 var save_button: Button
+## Глава кампании (одиночная): «Начать главу заново» вместо серой «Сохранить».
+var restart_button: Button
 var exit_button: Button
 var quit_button: Button
 ## Предупреждение «забег не сохранён»: подпись и кнопки.
@@ -111,6 +113,8 @@ func open() -> void:
 	visible = true
 	set_process(true)
 	continue_button.grab_focus()
+	if UI.hud != null:
+		UI.hud.queue_redraw()   # подсказка управления прячется под паузой: дерево стоит, HUD сам не перерисуется
 	opened.emit()
 
 
@@ -120,6 +124,8 @@ func close(unpause: bool = true) -> void:
 		return
 	visible = false
 	set_process(false)
+	if UI.hud != null:
+		UI.hud.queue_redraw()
 	if paused_tree and unpause:
 		get_tree().paused = false
 	paused_tree = false
@@ -138,6 +144,11 @@ func refresh() -> void:
 	var why: String = save_blocked()
 	save_button.disabled = why != ""
 	save_button.tooltip_text = why
+	# Глава короткая и без сохранений: серой кнопки «Сохранить» ребёнку не показываем —
+	# на её месте «Начать главу заново».
+	var chapter: bool = in_chapter()
+	save_button.visible = not chapter
+	restart_button.visible = chapter
 	if Net.is_client():
 		exit_mode = Exit.LEAVE
 		exit_button.text = T_LEAVE
@@ -152,10 +163,25 @@ func refresh() -> void:
 		lines.append("Сетевая игра: мир не остановлен — товарищи играют дальше.")
 		if Net.is_host():
 			lines.append("Выход в меню закончит игру для всех.")
-	if why != "":
+	if chapter:
+		lines.append("Глава короткая — сохранять её не нужно.")
+	elif why != "":
 		lines.append("Сохранить нельзя: %s." % why)
 	hint_label.text = "\n".join(lines)
 	title_label.text = "ПАУЗА" if not Net.is_online() else "МЕНЮ"
+
+
+## Идёт глава кампании в одиночной игре.
+func in_chapter() -> bool:
+	return Game.in_mission() and not Net.is_online()
+
+
+## «Начать главу заново»: та же глава с готовой базы (как R на итоге главы).
+func restart_chapter() -> void:
+	var sc: Node = get_tree().current_scene
+	close(true)
+	if sc != null and sc.has_method("_restart"):
+		sc.call("_restart")
 
 
 ## Почему нельзя сохраниться ("" — можно): хардкор и Save.save_blocker.
@@ -272,6 +298,10 @@ func _build() -> void:
 	save_button = _button("Сохранить")
 	save_button.pressed.connect(func() -> void: save_run())
 	_items.add_child(save_button)
+	restart_button = _button("Начать главу заново")
+	restart_button.pressed.connect(restart_chapter)
+	restart_button.visible = false
+	_items.add_child(restart_button)
 	exit_button = _button(T_SAVE_EXIT)
 	exit_button.pressed.connect(exit_pressed)
 	_items.add_child(exit_button)
@@ -310,7 +340,10 @@ func _show_items() -> void:
 
 func _show_confirm() -> void:
 	var why: String = save_blocked()
-	confirm_label.text = "%s%s. Выйти в меню?" % [NOT_SAVED, (" (%s)" % why) if why != "" else ""]
+	if in_chapter():
+		confirm_label.text = "Выйти из главы? Потом она начнётся сначала."
+	else:
+		confirm_label.text = "%s%s. Выйти в меню?" % [NOT_SAVED, (" (%s)" % why) if why != "" else ""]
 	_items.visible = false
 	confirm_box.visible = true
 	confirm_back_button.grab_focus()
