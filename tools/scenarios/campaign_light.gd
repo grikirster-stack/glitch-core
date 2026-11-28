@@ -136,8 +136,27 @@ func _fire() -> void:
 	if not _started("fire"):
 		return
 	var t0: float = now()
-	ok("набор: горелка и 3 угля", player.inv.count_of(IDs.I.BURNER) == 1
-			and player.inv.count_of(IDs.I.COAL) == 3)
+	# § 13: горелку собирают сами. В наборе — уголь и хлам, горелки нет.
+	ok("набор: 3 угля и 2 хлама, горелки нет", player.inv.count_of(IDs.I.BURNER) == 0
+			and player.inv.count_of(IDs.I.COAL) == 3 and player.inv.count_of(IDs.I.SCRAP) == 2)
+	await wait(0.3)
+	ok("карточка «Накопай 4 камня»", _card_is("Накопай 4 камня"), _card_text())
+	var spot: Vector2i = mission.call("stone_spot")
+	ok("маркер камня — на камне у входа", World.get_tile_v(spot) == IDs.T.STONE
+			and absi(spot.x - CampaignBase.camp_door().x) <= 8, str(spot))
+	# Камень бот не копает клетка за клеткой: копку проверяет глава 1. Кладём 4 камня.
+	player.inv.add(IDs.I.STONE, 4)
+	await wait(0.4)
+	ok("камень есть → карточка «Сделай горелку»", _card_is("Сделай горелку"), _card_text())
+	ok("подсказка — открыть рюкзак", String(mission.hint).contains("рюкзак"), String(mission.hint))
+	var rec: Dictionary = DB.find_recipe_for(IDs.I.BURNER)
+	var chk: Dictionary = InvOps.craft_check(player, rec)
+	ok("рецепт горелки открыт и собирается", String(chk.get("code", "")) == "ok", str(chk))
+	if String(chk.get("code", "")) == "ok":
+		InvOps.do_craft(player, rec, null)
+	await wait(0.4)
+	ok("горелка сделана → карточка «Поставь горелку у входа»", player.inv.count_of(IDs.I.BURNER) == 1
+			and _card_is("Поставь горелку у входа"), _card_text())
 	var mark: Vector2i = mission.call("mark")
 	ok("метка на полу пуста", World.get_tile_v(mark) == IDs.T.AIR, str(mark))
 	# Рядом, не вплотную: тело героя закрывает клетку, и ПКМ ничего не ставит.
@@ -201,6 +220,18 @@ func _fire() -> void:
 	await _won("fire", now() - t0)
 	ok("эхо не било героя", player.hp >= hp0 - 0.1, "hp %.0f → %.0f" % [hp0, player.hp])
 	Engine.time_scale = 1.0
+
+
+## Текст первой невыполненной задачи главы (то, что на карточке).
+func _card_text() -> String:
+	for g in mission.goals:
+		if int(g.get("have", 0)) < int(g.get("need", 1)):
+			return String(g.get("text", ""))
+	return ""
+
+
+func _card_is(text: String) -> bool:
+	return _card_text() == text
 
 
 ## Эхо этой главы (безвредное). Чужих фантомов в сценарии нет.

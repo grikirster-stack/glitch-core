@@ -612,6 +612,13 @@ func _compute_tracker() -> void:
 			need = int(Balance.RELAY_TIME)
 			words = "Держись у ядра"
 			tracker_detail = "до эвакуации %d:%02d" % [left / 60, left % 60]
+	# Следующая постройка (ADR-005 § 13): перед ночью — горелка, на этапе дуг — ядро
+	# и луч каждого цвета по порядку. Строка замера (tracker_detail) остаётся этапной.
+	var step: Dictionary = Game.free_build_step()
+	if not step.is_empty():
+		_set_card(String(step["text"]), int(step.get("have", 0)), int(step.get("need", 1)),
+				int(step.get("icon", -1)), step.get("at", Vector2.INF))
+		return
 	_set_card(words, have, need, icon, Game.objective_at())
 
 

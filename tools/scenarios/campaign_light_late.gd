@@ -49,7 +49,23 @@ func _mirror() -> void:
 	var t0: float = now()
 	if not _started("mirror"):
 		return
-	ok("набор: два зеркала", player.inv.count_of(IDs.I.MIRROR) == 2)
+	# § 13: зеркало делают сами — медь в слитки, слитки и стекло в зеркало.
+	ok("набор: 4 медной руды и стекло, зеркала нет", player.inv.count_of(IDs.I.MIRROR) == 0
+			and player.inv.count_of(IDs.I.COPPER_ORE) == 4 and player.inv.count_of(IDs.I.GLASS) == 1)
+	await wait(0.3)
+	ok("карточка «Сделай зеркало»", _open_goal() == "Сделай зеркало", _open_goal())
+	var crafted: bool = true
+	for item in [IDs.I.COPPER_INGOT, IDs.I.COPPER_INGOT, IDs.I.MIRROR]:
+		var rec: Dictionary = DB.find_recipe_for(item)
+		var chk: Dictionary = InvOps.craft_check(player, rec)
+		if String(chk.get("code", "")) != "ok":
+			crafted = false
+			break
+		InvOps.do_craft(player, rec, null)
+	ok("2 слитка и зеркало сделаны руками", crafted and player.inv.count_of(IDs.I.MIRROR) == 1)
+	await wait(0.4)
+	ok("зеркало есть → карточка «Поставь зеркало на поворот»", _open_goal() == "Поставь зеркало на поворот",
+			_open_goal())
 	var burner: Burner = World.machines.get(LightLayout.at(LightLayout.BURNER)) as Burner
 	ok("горелка лагеря горит", burner != null and burner.burning() and burner.color == Beams.R)
 	ok("подвал ещё тёмный", World.beams.color_at(LightLayout.at(LightLayout.CELLAR)) == 0)
@@ -91,6 +107,14 @@ func _mirror() -> void:
 		return mission.result != Mission.Result.RUNNING, 3.0)
 	ok("сундук открылся", opened and _note_has("Находка"))
 	await _won("mirror", t0)
+
+
+## Текст первой невыполненной задачи главы (то, что на карточке).
+func _open_goal() -> String:
+	for g in mission.goals:
+		if int(g.get("have", 0)) < int(g.get("need", 1)):
+			return String(g.get("text", ""))
+	return ""
 
 
 ## Как игрок: place_machine, не CampaignBase.put. put помечает постройку

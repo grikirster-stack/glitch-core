@@ -1,11 +1,15 @@
 extends Mission
-## Глава 2 «Огонь» (ADR-005 § 9): горелка даёт луч.
-## Горелка у входа, уголь в топку — красный луч через лагерь. Сумерки примерно
-## через 40 с: безвредное эхо подходит к лучу и отступает.
+## Глава 2 «Огонь» (ADR-005 § 9, § 13): горелка даёт луч.
+## Горелку ребёнок собирает сам: копает камень под глиной у входа, в рюкзаке
+## делает горелку, ставит у метки, кладёт уголь — красный луч через лагерь.
+## Это первая глава цепочки «накопал → сделал → поставил → увидел луч».
+## Сумерки примерно через 40 с: безвредное эхо подходит к лучу и отступает.
 
 ## Метка на полу: куда ставить горелку, клеток от центра лагеря.
 ## +1 занят коридором сценариев, +2 и +5 — панели базы, +3 — лампа.
 const MARK_DX: int = 7
+## Горелка из рецепта DB: 4 камня и 2 хлама. Хлам — в наборе, камень копают.
+const STONE_NEED: int = 4
 ## Сколько ждать сумерек после угля в топке, с игрового времени.
 const DUSK_WAIT: float = 40.0
 ## Эхо уже отступило от луча (кадр мог пройти до проверки сценария).
@@ -30,8 +34,8 @@ func _init() -> void:
 	id = "fire"
 	chapter = 2
 	title = "Огонь"
-	brief = "Уголь есть. Горелка жжёт его и бьёт красным лучом — эхо от луча отступает."
-	teaches = "горелка: поставить, положить уголь, красный луч"
+	brief = "Уголь есть. Собери горелку из камня — она жжёт уголь и бьёт красным лучом."
+	teaches = "накопать камень, сделать горелку, поставить, положить уголь"
 	director = false
 	start_time = 0.35
 	# Солнце стоит, пока горелка не зажжена. Потом — до сумерек около 40 с.
@@ -57,17 +61,28 @@ func build() -> void:
 
 
 func kit() -> Array:
-	return [[IDs.I.BURNER, 1], [IDs.I.COAL, 3]]
+	# Горелки в наборе нет: её собирают из 4 камней и 2 хлама. Хлам и уголь — с собой.
+	return [[IDs.I.COAL, 3], [IDs.I.SCRAP, 2]]
 
 
 func stages() -> Array:
 	return [
 		{"title": "Горелка",
 			"hint": "Горелку ставят у метки на полу",
-			"say": ["Горелка — наш свет. Поставь её у метки."],
-			"goals": [["Поставь горелку у входа", func() -> Vector2i:
-				return Vector2i(1 if _burner() != null else 0, 1),
-				IDs.I.BURNER, func() -> Vector2: return World.cell_to_world(mark())]]},
+			"say": ["Горелка — наш свет. Соберём её сами: 4 камня и 2 хлама.",
+					"Камень лежит под глиной. Копай вниз у входа."],
+			"goals": [
+				["Накопай 4 камня", func() -> Vector2i:
+					return Vector2i(STONE_NEED if _has_burner() else heroes_have(IDs.I.STONE), STONE_NEED),
+					IDs.I.STONE, func() -> Vector2: return World.cell_to_world(stone_spot()),
+					"Камень — под глиной. Копай вниз"],
+				["Сделай горелку", func() -> Vector2i: return flag(_has_burner()),
+					IDs.I.BURNER, Callable(),
+					"Открой рюкзак (I) и нажми «Горелка»"],
+				["Поставь горелку у входа", func() -> Vector2i:
+					return Vector2i(1 if _burner() != null else 0, 1),
+					IDs.I.BURNER, func() -> Vector2: return World.cell_to_world(mark()),
+					"Горелку ставят у метки на полу"]]},
 		{"title": "Уголь",
 			"hint": "Уголь в руке — и горелка зажигается",
 			"say": ["Положи уголь в горелку. Луч пойдёт сам."],
@@ -110,7 +125,40 @@ func on_tick(delta: float) -> void:
 
 
 func outro() -> String:
-	return "Красный луч через весь лагерь. Эхо подошло — и отступило."
+	return "Красный луч через весь лагерь. Эхо подошло — и отступило.\n" \
+			+ "ПЁС: «Горелку ты собрал сам. Завтра научим луч поворачивать.»"
+
+
+## Горелка уже сделана: в рюкзаке у кого-то из героев или стоит в мире
+## (кроме горелки станции). Тогда «накопай» и «сделай» считаются пройденными.
+func _has_burner() -> bool:
+	if heroes_have(IDs.I.BURNER) > 0:
+		return true
+	var station: Vector2i = Vector2i(World.beacon_cell.x - 1, World.beacon_cell.y)
+	for c in World.machines:
+		if c == station:
+			continue
+		var m = World.machines[c]
+		if is_instance_valid(m) and m is Burner:
+			return true
+	return false
+
+
+## Ближайший к входу камень: туда указывает маркер карточки «Накопай 4 камня».
+## Считается заново: выкопал клетку — маркер переходит к следующей.
+func stone_spot() -> Vector2i:
+	var door: Vector2i = CampaignBase.camp_door()
+	var best: Vector2i = door + Vector2i(0, 3)
+	var bd: int = 1 << 30
+	for y in range(door.y, door.y + 9):
+		for x in range(door.x - 8, door.x + 9):
+			if World.get_tile(x, y) != IDs.T.STONE:
+				continue
+			var d: int = absi(x - door.x) + absi(y - door.y)
+			if d < bd:
+				bd = d
+				best = Vector2i(x, y)
+	return best
 
 
 ## Метка на полу лагеря: пустая клетка справа от центра.

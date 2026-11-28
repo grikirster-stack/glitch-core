@@ -29,6 +29,7 @@ func _init() -> void:
 	title = "Солнце"
 	brief = "Утро. Коллектор ловит белый свет. В стене ствола спрятаны кристаллы — их покажет маяк."
 	teaches = "коллектор, призма, накопитель; белый показывает руду, синий морозит"
+	learned = PackedStringArray(["MIXER", "PHAROS", "COLLECTOR", "ACCUMULATOR"])
 	director = false
 	start_time = 0.30
 	hold_time = 0.30

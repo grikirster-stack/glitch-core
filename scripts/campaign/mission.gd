@@ -8,8 +8,11 @@ extends Node
 ##   build()       — достроить базу поверх мира сида (CampaignBase.build + своё);
 ##   kit()         — стартовый набор героя [[id предмета, число], …];
 ##   stages()      — этапы по порядку: {title, hint, say: [строки ПСА], enter: Callable,
-##                   goals: [[текст, Callable → Vector2i(есть, нужно), icon?, at?], …]};
-##                   icon — IDs.I или −1; at — Callable → Vector2 (нет — Vector2.INF).
+##                   goals: [[текст, Callable → Vector2i(есть, нужно), icon?, at?, hint?], …]};
+##                   icon — IDs.I или −1; at — Callable → Vector2 (нет — Vector2.INF);
+##                   hint — подсказка этой задачи (нет — подсказка этапа). Под карточкой
+##                   всегда подсказка первой невыполненной задачи: «накопай → сделай →
+##                   поставь» идут задачами одного этапа, номера этапов не сдвигаются.
 ##   fail_reason() — непустая строка — глава провалена (почему);
 ##   on_tick(dt)   — своё поведение каждый кадр (держать сумерки, ускорить релей…);
 ##   outro()       — текст экрана победы.
@@ -46,6 +49,9 @@ var title: String = ""
 var brief: String = ""
 ## Чему учит глава — строка для меню.
 var teaches: String = ""
+## Чертежи, которые ребёнок уже выучил к этой главе (имена Balance.BLUEPRINT_ORDER,
+## вместе с прошлыми главами): что знаешь — то и можешь построить из накопанного.
+var learned: PackedStringArray = PackedStringArray()
 ## true — ночь ведёт штатный директор угрозы (Threat), иначе — волны главы.
 var director: bool = false
 ## Доля суток на старте главы.
@@ -61,6 +67,8 @@ var stage_title: String = ""
 ## icon — IDs.I или −1; at — мировая точка или Vector2.INF.
 var goals: Array = []
 var hint: String = ""
+## Подсказка этапа (hint показывает подсказку задачи, если у неё своя).
+var _stage_hint: String = ""
 var result: int = Result.RUNNING
 var result_title: String = ""
 var result_text: String = ""
@@ -114,6 +122,9 @@ func outro() -> String:
 func begin() -> void:
 	_stages = stages()
 	Game.time_of_day = start_time
+	for bp in learned:
+		if not Game.blueprints.has(bp):
+			Game.blueprints.append(bp)
 	build()
 	Game.tasks_total = World.terminals.size() + Game.tasks_done
 	say("Глава %d. %s" % [chapter, title])
@@ -156,6 +167,7 @@ func evaluate() -> void:
 		return
 	var all_done: bool = true
 	var shown: Array = []
+	var open_hint: String = ""
 	var list: Array = _stages[stage].get("goals", [])
 	for i in list.size():
 		var g: Array = list[i]
@@ -167,8 +179,11 @@ func evaluate() -> void:
 		shown.append({"text": String(g[0]), "have": need if done else clampi(v.x, 0, need),
 				"need": need, "icon": _goal_icon(g), "at": _goal_at(g)})
 		if not done:
+			if all_done and g.size() >= 5:
+				open_hint = String(g[4])
 			all_done = false
 	goals = shown
+	hint = open_hint if open_hint != "" else _stage_hint
 	if all_done:
 		_advance()
 
@@ -189,7 +204,8 @@ func _enter(i: int) -> void:
 	_latched.clear()
 	var st: Dictionary = _stages[i]
 	stage_title = String(st.get("title", ""))
-	hint = String(st.get("hint", ""))
+	_stage_hint = String(st.get("hint", ""))
+	hint = _stage_hint
 	for line in st.get("say", []):
 		say(String(line))
 	var enter: Callable = st.get("enter", Callable())
