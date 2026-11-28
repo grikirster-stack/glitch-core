@@ -309,6 +309,12 @@ const REGISTRY: Dictionary = {
 		"title": "забор машины",
 		"desc": "[X] и тап по плашке «Забрать» снимают свою машину и дают поставить её заново",
 	},
+	"place_all": {
+		"file": "place_all.gd",
+		"title": "всё ставится и всё снимается",
+		"timeout_ms": 180000,
+		"desc": "каждый предмет с местом в мире: ПКМ ставит, [X] / держать E / ЛКМ возвращают в рюкзак; цель E — под курсором, иначе ближайшая; тап на телефоне",
+	},
 	"chest_vs_terminal": {
 		"file": "chest_vs_terminal.gd",
 		"title": "сундук рядом с терминалом",
@@ -484,6 +490,9 @@ var _queue: Array = []
 var _current: ScenarioBase = null
 var _started_ms: int = 0
 var _timeout_ms: int = TIMEOUT_MS
+## Хотбар на старте прогона. Сценарий телефона ставит 6 ячеек, и следующий
+## сценарий выбирал «пустую» ячейку за краем хотбара (рука — с вещью из рюкзака).
+var _hotbar0: int = -1
 
 
 # ------------------------------------------------------------------ РЕЕСТР
@@ -503,6 +512,9 @@ static func scenario_desc(name: String) -> String:
 ## Запустить список сценариев (по одному, каждый — на свежем мире).
 func start(main_scene: Node, names: Array) -> void:
 	scene = main_scene
+	var p0 = main_scene.get("player")
+	if p0 != null:
+		_hotbar0 = int(p0.inv.hotbar_size)
 	_queue = names.duplicate()
 	scenarios_total = _queue.size()
 	_next_scenario()
@@ -681,6 +693,16 @@ func _reset_world() -> void:
 		UI.journal.close()
 	if UI.panel != null:
 		UI.panel.held = ItemStack.new()
+	# Сенсорный слой прошлого сценария: включённый слой и режим «строить» (его
+	# включает забор машины) иначе ставят следующему сценарию предмет из руки.
+	var tc: Node = get_tree().get_first_node_in_group("touch_controls")
+	if tc != null:
+		var want: bool = DisplayServer.is_touchscreen_available() \
+				or OS.get_cmdline_user_args().has("--touch") or OS.get_cmdline_args().has("--touch")
+		if bool(tc.get("enabled")) != want:
+			tc.call("set_enabled", want)
+		tc.set("build_mode", false)
+		tc.set("aim_cell", Vector2i(-1, -1))
 	p.touch_input = {}
 	p._e_prev = false
 	p._e_used = false
@@ -708,6 +730,8 @@ func _reset_world() -> void:
 	p._regen = 0.0
 	for i in p.inv.slots.size():
 		p.inv.slots[i] = ItemStack.new()
+	if _hotbar0 > 0 and p.inv.hotbar_size != _hotbar0:
+		p.apply_hotbar_size(_hotbar0)
 	p.inv.selected = 0
 	p.inv.seen_items = {}
 	# Стартовый набор — как в обычной игре. Подбор рецептов (#171) идёт от него.

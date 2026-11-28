@@ -15,18 +15,34 @@ const SHAFT_DEPTH: int = 43        ## пол штольни: пол базы + �
 ## места под уступом той же стены (4 ряда выше) места на него нет: прыгают, сойдя с
 ## уступа к центру проёма, над которым пусто.
 const LEDGE_STEP: int = 2
-## Жила главы «Копай»: 6 клеток угля в 10 клетках от базы. Ход от входа лагеря
-## (пол базы − 2 клетки по x, на 4 ряда вниз) выходит к жиле: она видна из
-## пещеры. Верхняя клетка жилы — воздух хода, нижние — порода: сквозь стену
-## луч не копает. Центр — COAL_AT (маркер карточки).
+## Жила главы «Копай»: 6 клеток угля в 10 клетках от базы. От входа лагеря вниз —
+## неглубокая пещерка (2 ряда воздуха, пол — камень), из неё жилу видно сбоку.
+## Жила — гроздь, а не столб: весь уголь берётся из пещерки, вниз копать не надо.
+## Столб в 6 клеток заставлял копать колодец глубже прыжка — ребёнок застревал на
+## дне ночью (плейтест ботом, ноябрь 2026). Дальние клетки грозди — за ближними:
+## сквозь них луч не копает (красный крест), сначала ближние. Центр — COAL_AT
+## (маркер карточки).
 const COAL_DX: int = -10
 const COAL_N: int = 6
-const COAL_AT: Vector2i = Vector2i(COAL_DX, 3)   ## от пола базы: x, ряд вниз
+const COAL_AT: Vector2i = Vector2i(COAL_DX, 1)   ## от пола базы: x, ряд вниз
+## Клетки грозди от COAL_AT: столбик у пещерки и два ряда вглубь.
+const COAL_SHAPE: Array[Vector2i] = [
+	Vector2i(0, -1), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 0),
+]
 
 
 ## Клетка центра жилы угля (маркер «Накопай 5 угля»).
 static func coal_spot() -> Vector2i:
 	return Vector2i(World.beacon_cell.x + COAL_AT.x, floor_row() + COAL_AT.y)
+
+
+## Клетки жилы угля (COAL_SHAPE от coal_spot).
+static func coal_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var s: Vector2i = coal_spot()
+	for d in COAL_SHAPE:
+		out.append(s + d)
+	return out
 
 
 ## Клетка входа в лагерь: воздух у левого края пола, рядом с вентиляцией.
@@ -103,17 +119,23 @@ static func fill(x0: int, y0: int, x1: int, y1: int, id: int) -> void:
 static func _camp(named: Dictionary) -> void:
 	var door: Vector2i = camp_door()
 	var spot: Vector2i = coal_spot()
-	# Ход: от входа вниз и влево, до клетки перед жилой. Пол хода — камень,
-	# над ним воздух на два ряда: от входа жилу видно.
+	# Ход: от входа вниз, до клетки перед жилой. Пол хода — камень, над ним воздух:
+	# от входа жилу видно. Жила может стоять и левее входа, и правее (сейчас — правее,
+	# COAL_DX −10 против −12): раньше брался только «левее», диапазон выходил пустым,
+	# и хода не было вовсе — уголь лежал под стальным полом без подхода (плейтест).
 	var x0: int = spot.x + 1
 	var x1: int = door.x
+	if spot.x > door.x:
+		x0 = door.x
+		x1 = spot.x - 1
+	# Пещерка в 2 ряда: из неё легко выпрыгнуть (прыжок героя ≈ 3 клетки).
 	var y_air0: int = door.y + 1
-	var y_air1: int = spot.y - 1
+	var y_air1: int = spot.y
 	fill(x0, y_air0, x1, y_air1, IDs.T.AIR)
-	fill(x0, spot.y, x1, spot.y, IDs.T.STONE)
+	fill(x0, spot.y + 1, x1, spot.y + 1, IDs.T.STONE)
 	# Ствол шахты (SHAFT_X0) начинается левее жилы — ход его не трогает.
-	for dy in range(COAL_N):
-		World.set_tile(spot.x, spot.y - 2 + dy, IDs.T.COAL_ORE)
+	for c in coal_cells():
+		World.set_tile(c.x, c.y, IDs.T.COAL_ORE)
 	named["coal"] = spot
 	named["door"] = door
 

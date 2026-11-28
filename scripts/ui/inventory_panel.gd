@@ -43,6 +43,8 @@ const RECIPE_ROWS: int = 7
 const STATION_REACH: float = 90.0
 ## Сколько горит вспышка строки рецепта и держится строка обратной связи, мс.
 const FLASH_MS: int = 700
+## Подсветка рецепта по тапу на карточку «Сделай …», мс.
+const FOCUS_MS: int = 2200
 const TOAST_MS: int = 4500
 ## Ширина всплывающей подсказки.
 const TIP_W: float = 360.0
@@ -716,13 +718,21 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	var last: int = mini(recipes.size(), first + RECIPE_ROWS)
 	for i in range(first, last):
 		_draw_recipe(_recipe_row_rect(i - first), recipes[i])
+	if recipes.is_empty():
+		# Пустой список ребёнку непонятен: рецепт открывается первым подбором (#171).
+		var ey: float = _recipe_row_rect(0).position.y + 22.0
+		for line in _wrap("Пока пусто. Накопай камень и хлам — тут появится рецепт горелки. "
+				+ "Каждая новая находка открывает новый рецепт.", 424, UI.FONT["body"], 4):
+			_text(Vector2(rx, ey), line, 424, UI.FONT["body"], Color(C_DIM, 0.95))
+			ey += 24
 	_tag = "recipes"
 	var y: float = origin.y + 116 + RECIPE_ROWS * RECIPE_H + 6
 	# Иконку следующего чертежа не рисуем: она была чужим предметом рядом со строкой.
 	_text(Vector2(rx, y), _blueprint_line(), 424, UI.FONT["small"], Color(0.45, 0.95, 1.0))
 	if recipes.size() > RECIPE_ROWS:
 		y += 16
-		_text(Vector2(rx, y), "%d–%d из %d · колесо мыши — листать" % [first + 1, last, recipes.size()],
+		_text(Vector2(rx, y), "%d–%d из %d · %s" % [first + 1, last, recipes.size(),
+				"листай пальцем" if UI.touch_on else "колесо мыши — листать"],
 				424, UI.FONT["small"], C_DIM)
 	if _shot_list_only:
 		return
@@ -736,6 +746,8 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 
 ## Строка состояния под заголовком рецептов: [текст, цвет].
 func _station_line(_station: String) -> Array:
+	if UI.touch_on:
+		return ["Тап по рецепту — сделать.", C_DIM]
 	return ["Наведи — что нужно. Клик — сделать.", C_DIM]
 
 
@@ -788,7 +800,11 @@ func _draw_bottom(origin: Vector2) -> void:
 		_text(origin + Vector2(16, 513), last_feedback, PANEL.x - 32, UI.FONT["small"], Color(_toast_col, a))
 	_draw_goal(origin)
 	var parts: Array = []
-	if not held.is_empty():
+	if not held.is_empty() and UI.touch_on:
+		# Палец: ни ЛКМ, ни ПКМ — только тап.
+		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "тап по ячейке — положить",
+				"закроешь — вернётся в рюкзак"]
+	elif not held.is_empty():
 		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "ЛКМ по ячейке — положить",
 				"ПКМ — положить 1", "закроешь панель — вернётся в инвентарь"]
 	elif UI.touch_on:
@@ -880,7 +896,7 @@ func _draw_recipe(r: Rect2, rec: Dictionary) -> void:
 	# Вспышка после клика: зелёная — получилось, красная — нет.
 	var now: int = Time.get_ticks_msec()
 	if now < _flash_until and _flash_rec == rec:
-		var a: float = float(_flash_until - now) / float(FLASH_MS)
+		var a: float = minf(1.0, float(_flash_until - now) / float(FLASH_MS))
 		var fc: Color = C_OK if _flash_ok else C_BAD
 		draw_rect(r, Color(fc, 0.30 * a))
 		draw_rect(r, Color(fc, 0.9 * a), false, 2.0)
@@ -1103,6 +1119,32 @@ func _recipe_status(rec: Dictionary) -> Dictionary:
 		"missing":
 			return {"code": code, "short": "не хватает", "reason": "Не хватает: " + ", ".join(_missing(rec)) + "."}
 	return {"code": "ok", "short": "клик — сделать" if station == "hand" else "клик — загрузить", "reason": ""}
+
+
+## Подсветить рецепт предмета item_id (тап по карточке «Сделай …»): список листается к
+## нему, строка вспыхивает. Не хватает входа, который сам делается руками (медный слиток
+## для зеркала), — подсвечивается он: сначала его.
+func focus_recipe(item_id: int) -> void:
+	_count_inventory()
+	var list: Array = _recipes(String(STATIONS[station_tab]))
+	var target: Dictionary = DB.find_recipe_for(item_id)
+	if not target.is_empty() and _recipe_code(target) == "missing":
+		for id in target["in"].keys():
+			if _have(int(id)) >= int(target["in"][id]):
+				continue
+			var sub: Dictionary = DB.find_recipe_for(int(id))
+			if not sub.is_empty() and list.has(sub) and _recipe_code(sub) == "ok":
+				target = sub
+				break
+	var idx: int = list.find(target)
+	if idx < 0:
+		return
+	scroll = clampi(idx - 1, 0, _max_scroll())
+	_flash_rec = target
+	_flash_ok = true
+	_flash_until = Time.get_ticks_msec() + FOCUS_MS
+	set_process(true)
+	queue_redraw()
 
 
 ## Только код состояния — без строк (строка рецепта зовёт его каждый кадр).
@@ -1594,6 +1636,3 @@ func _on_net_craft(ok: bool, text: String, rec: Dictionary) -> void:
 	_feedback(text, C_OK if ok else Color(1.0, 0.6, 0.4), rec, ok, true)
 	if ok:
 		Sfx.play("craft", -6.0)
-
-
-

@@ -9,17 +9,32 @@ func run() -> void:
 	var hud: HUD = UI.hud
 	var bx: int = World.beacon_cell.x
 	await _frames(hud, 3)
-	# Стартовый набор уже несёт хлам: шаг «копай» считает его, не ноль.
-	var scrap0: int = player.inv.count_of(IDs.I.SCRAP)
-	ok("старт: шаг «копай»", hud.tutorial_step == HUD.Tut.DIG and hud.tutorial_text.contains("Копай")
-			and hud.tutorial_text.contains("%d/%d" % [mini(scrap0, HUD.TUT_SCRAP), HUD.TUT_SCRAP]),
+	# Шаг «копай» считает рецепт горелки из db.gd: камень и хлам, не 6 хлама ТЭЦ.
+	var rec: Dictionary = DB.find_recipe_for(IDs.I.BURNER)
+	ok("обучение считает рецепт горелки", int(rec["in"].get(IDs.I.STONE, 0)) == HUD.TUT_STONE
+			and int(rec["in"].get(IDs.I.SCRAP, 0)) == HUD.TUT_SCRAP, str(rec.get("in", {})))
+	# Стартовый набор может нести хлам и камень: строка считает их, не ноль.
+	player.inv.remove_id(IDs.I.SCRAP, player.inv.count_of(IDs.I.SCRAP))
+	player.inv.remove_id(IDs.I.STONE, player.inv.count_of(IDs.I.STONE))
+	player.inv.add(IDs.I.STONE, 1)
+	# Стартовый набор мог уже дать «крафт» (шаг назад не идёт) — начинаем с «копай».
+	hud.tutorial_step = HUD.Tut.DIG
+	await _frames(hud, 3)
+	await wait(0.3)
+	ok("старт: шаг «копай» 1/4, камень 1/4, хлам 0/2", hud.tutorial_step == HUD.Tut.DIG
+			and hud.tutorial_text.begins_with("1/4 Копай")
+			and hud.tutorial_text.contains("камень 1/%d" % HUD.TUT_STONE)
+			and hud.tutorial_text.contains("хлам 0/%d" % HUD.TUT_SCRAP),
 			"«%s»" % hud.tutorial_text)
-
 	player.inv.add(IDs.I.SCRAP, HUD.TUT_SCRAP)
+	await wait(0.4)
+	ok("хлам есть, камня мало — ещё «копай»", hud.tutorial_step == HUD.Tut.DIG, "«%s»" % hud.tutorial_text)
+	player.inv.add(IDs.I.STONE, HUD.TUT_STONE - 1)
 	await _step(hud, HUD.Tut.CRAFT)
-	ok("хлам 6/6 → шаг «крафт»", hud.tutorial_step == HUD.Tut.CRAFT and hud.tutorial_text.contains("Крафт"),
-			"«%s»" % hud.tutorial_text)
+	ok("камень 4/4 и хлам 2/2 → шаг «крафт» 2/4", hud.tutorial_step == HUD.Tut.CRAFT
+			and hud.tutorial_text.begins_with("2/4 Крафт"), "«%s»" % hud.tutorial_text)
 	player.inv.remove_id(IDs.I.SCRAP, HUD.TUT_SCRAP)
+	player.inv.remove_id(IDs.I.STONE, HUD.TUT_STONE)
 	player.inv.add(IDs.I.BURNER, 1)
 	await _step(hud, HUD.Tut.PLACE)
 	ok("горелка в инвентаре → шаг «поставить»", hud.tutorial_step == HUD.Tut.PLACE
@@ -51,8 +66,8 @@ func run() -> void:
 	release(KEY_E)
 	ok("E с углём затопил горелку", float(far.burn_left) > 0.0, "пламя %.1f" % float(far.burn_left))
 	await _step(hud, HUD.Tut.TERMINAL)
-	ok("горелка рядом → шаг «терминал»", hud.tutorial_step == HUD.Tut.TERMINAL
-			and hud.tutorial_text.contains("Терминал"), "«%s»" % hud.tutorial_text)
+	ok("горелка рядом → шаг «терминал» 4/4 (не 5/4)", hud.tutorial_step == HUD.Tut.TERMINAL
+			and hud.tutorial_text.begins_with("4/4 Терминал"), "«%s»" % hud.tutorial_text)
 
 	stand_in_corridor(4)
 	await wait(0.4)

@@ -125,6 +125,16 @@ func _apply_scale() -> void:
 	pause.apply_scale(panel_scale(Vector2(PauseMenu.COL_W + 40.0, PauseMenu.DESIGN_H)))
 
 
+## Тап по карточке «Сделай …»: рюкзак открыт, нужный рецепт подсвечен.
+func open_craft(item_id: int) -> void:
+	if player == null:
+		return
+	journal.close()
+	if not panel.visible:
+		panel.open(player)
+	panel.focus_recipe(item_id)
+
+
 ## Коэффициент при запуске: из профиля; поля нет (первый запуск) — от экрана, и записать.
 func _initial_scale() -> float:
 	var saved: float = Profile.read_ui_scale()
@@ -225,6 +235,8 @@ func bind(p: Player) -> void:
 	player = p
 	hud.player = p
 	panel.player = p
+	# Новый забег или глава: строки прошлого забега и меню не тянем в новый.
+	hud.clear_notes()
 
 
 func _input(event: InputEvent) -> void:

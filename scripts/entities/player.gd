@@ -11,6 +11,10 @@ const SPRINT_SPEED: float = 248.0
 const ACCEL: float = 1500.0
 const FRICTION: float = 1900.0
 const JUMP_VELOCITY: float = -305.0
+## Присоски скафандра (плейтест ботом, ноябрь 2026): в воздухе, прижат к стене и держит
+## прыжок — герой лезет вверх с этой скоростью, px/с. Закопался глубже прыжка (≈ 3 клетки) —
+## вылезешь сам. Лестницу к небесному тайнику это не отменяет: там стены нет.
+const CLIMB_SPEED: float = 84.0
 const GRAVITY: float = 900.0
 const MAX_FALL: float = 520.0
 const REACH: float = 5.6 * 16.0
@@ -77,6 +81,10 @@ var camera: Camera2D
 ## Зум камеры (колесо, +/−, щипок на телефоне); есть только у своего героя, как и камера.
 var view_zoom: ViewZoom = null
 var dead: bool = false
+## Лезет по стене на присосках (кадр назад). Читают HUD и вид героя.
+var climbing: bool = false
+## Стоит в яме глубже прыжка: стены с обеих сторон выше 2 клеток (подсказка HUD).
+var in_hole: bool = false
 var _regen: float = 0.0
 var _breath: float = 0.0
 var _place_cd: float = 0.0
@@ -238,6 +246,15 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Гравитация
 	vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
 
+	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
+	var was_climbing: bool = climbing
+	climbing = not on_ground and jump_held and absf(move_dir) > 0.01 and not hiding \
+			and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1)
+	if climbing:
+		vel.y = minf(vel.y, -CLIMB_SPEED)
+		if not was_climbing:
+			_sfx_self("step", -16.0, 1.35)
+
 	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
 	global_position = res["position"]
 	if res["hit_y"]:
@@ -254,6 +271,28 @@ func _integrate(dt: float, sprint: bool) -> void:
 		_coyote = COYOTE_TIME
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
+	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
+
+
+## Стена вплотную сбоку dir (−1 / 1): твёрдая клетка у головы или у самых ног.
+## Ноги — до последнего пикселя: лезем, пока ступни не выше кромки, и сходим на уступ.
+func touching_wall(dir: int) -> bool:
+	var x: float = global_position.x + float(dir) * (SIZE.x * 0.5 + 1.0)
+	for dy in [-SIZE.y * 0.4, SIZE.y * 0.5 - 1.0]:
+		if World.is_solid_cell(World.world_to_cell(Vector2(x, global_position.y + dy))):
+			return true
+	return false
+
+
+## Сколько твёрдых клеток подряд над полом сбоку dir (до 4): высота стенки ямы.
+func _wall_height(dir: int) -> int:
+	var c: Vector2i = World.world_to_cell(global_position)
+	var n: int = 0
+	for dy in range(0, 4):
+		if not World.is_solid_cell(Vector2i(c.x + dir, c.y - dy)):
+			break
+		n += 1
+	return n
 
 
 ## Короткая трясучка камеры после урона — читается, но не мешает играть.
@@ -324,6 +363,9 @@ func _handle_input(dt: float) -> void:
 	var lmb: bool = _mouse_down(MOUSE_BUTTON_LEFT)
 	dig_denied_t = maxf(0.0, dig_denied_t - dt)
 	if lmb:
+		# Первый кадр нажатия — до _flag_denied: он сам ставит _lmb_was, и проверка
+		# «не _lmb_was» ниже была всегда ложной — обшивку ЛКМ было не снять.
+		var first_press: bool = not _lmb_was
 		# Удар держится всё нажатие, включая перезарядку: кадр кулдауна не
 		# падает в копку и не забирает машину рядом с фантомом.
 		if in_reach and _slash_at(mouse):
@@ -335,7 +377,7 @@ func _handle_input(dt: float) -> void:
 		else:
 			mining_progress = 0.0
 			# Пустая рука по воздуху с обшивкой — снять фон, один раз на нажатие.
-			if in_reach and not _lmb_was and inv.selected_stack().is_empty():
+			if in_reach and first_press and inv.selected_stack().is_empty():
 				_break_sheath(cell)
 	else:
 		mining_progress = 0.0
@@ -639,6 +681,12 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	# Удержание не крутит по кругу: один поворот на одно нажатие.
 	var turnable: MachineBase = World.machines.get(cell)
 	if turnable != null and turnable.can_turn:
+		# Постройки базы и глав (permanent: разобрать нельзя) не крутятся: тап мимо
+		# зеркала по горелке лагеря уводил луч, и глава ломалась без объяснения (плейтест).
+		if turnable.permanent:
+			if fresh:
+				_notify("Это часть базы — её не поворачивают.", Color(1.0, 0.8, 0.5))
+			return
 		if fresh:
 			turnable.turn()
 		_sfx_here("place", -14.0, 1.3)

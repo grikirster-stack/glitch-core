@@ -476,6 +476,10 @@ func update_objective() -> void:
 		return
 	if in_mission():             # КАМПАНИЯ: цель — задачи главы, этапы релея молчат
 		return
+	# Меню и смена сцены: героя ещё нет — цель свободной игры не объявляем. Иначе кадр между
+	# меню и главой успевал написать «Цель 1/6: прочитай терминал» поверх карточки главы.
+	if player == null or not is_instance_valid(player):
+		return
 	var target: int = objective_target()
 	if target > objective_stage:
 		_enter_stage(target)
@@ -539,6 +543,126 @@ func free_night_done() -> bool:
 ## (ADR-006 § 2, #315): поставленного ядра и шести дуг достаточно.
 func free_ready() -> bool:
 	return free_powered() and free_mined() and free_night_done()
+
+
+# ------------------------------------------------- СЛЕДУЮЩАЯ ПОСТРОЙКА (ADR-005 § 13)
+## Карточка «Сейчас» в свободной игре называет не только цель этапа, но и следующую
+## постройку — та же цепочка, что в главах: «накопал → сделал → поставил → увидел луч».
+## Этап 1 «Поставь горелку» ведёт строка обучения под карточкой; перед ночью — горелка
+## с углём, на этапе дуг — ядро и луч каждого цвета по порядку.
+## Решение — чистые функции (*_step_for), их сценарий hud_tracker проверяет без мира;
+## free_build_step() читает состояние забега.
+
+## Горелка — рецепт DB: 4 камня и 2 хлама.
+const BURNER_STONE: int = 4
+const BURNER_SCRAP: int = 2
+## Порядок дуг для ребёнка (биты CORE_ARC_COLOR): сначала чистые топлива у поверхности
+## (уголь, медь), потом первая смесь, потом глубокий кристалл и смеси с ним.
+const ARC_ORDER: Array[int] = [0, 1, 3, 2, 4, 5]
+const ARC_MIX_TEXT: Dictionary = {
+	3: "Смешай красный и зелёный",
+	4: "Смешай зелёный и синий",
+	5: "Смешай красный и синий",
+}
+
+
+## Шаг к первой горящей горелке. lit — горелка уже горит; placed — стоит хоть одна;
+## burners — горелок в рюкзаке. {} — шаг не нужен. {text, have, need, icon}.
+static func burner_step_for(lit: bool, placed: bool, burners: int, stone: int, scrap: int) -> Dictionary:
+	if lit:
+		return {}
+	if placed:
+		return {"text": "Положи уголь в горелку", "have": 0, "need": 1, "icon": IDs.I.COAL}
+	if burners > 0:
+		return {"text": "Поставь горелку у базы", "have": 0, "need": 1, "icon": IDs.I.BURNER}
+	if stone >= BURNER_STONE and scrap >= BURNER_SCRAP:
+		return {"text": "Сделай горелку", "have": 0, "need": 1, "icon": IDs.I.BURNER}
+	if stone < BURNER_STONE:
+		return {"text": "Накопай 4 камня", "have": stone, "need": BURNER_STONE, "icon": IDs.I.STONE}
+	return {"text": "Накопай 2 хлама", "have": scrap, "need": BURNER_SCRAP, "icon": IDs.I.SCRAP}
+
+
+## Следующая дуга по ARC_ORDER. lit / need — маски дуг; mixer_bp — чертёж смесителя;
+## mixers — смесителей в рюкзаке и в мире; fuel — маска цветов, что уже горят в горелках
+## (Beams.R/G/B); copper, crystal — руды в рюкзаке. {} — все дуги горят. {text, icon}.
+static func arc_step_for(lit: int, need: int, mixer_bp: bool, mixers: int, fuel: int,
+		copper: int, crystal: int) -> Dictionary:
+	for i in ARC_ORDER:
+		if (need & (1 << i)) == 0 or (lit & (1 << i)) != 0:
+			continue
+		match i:
+			0:
+				return {"text": "Направь красный луч в ядро", "icon": IDs.I.COAL}
+			1:
+				if copper <= 0 and (fuel & Beams.G) == 0:
+					return {"text": "Накопай медную руду", "icon": IDs.I.COPPER_ORE}
+				return {"text": "Направь зелёный луч в ядро", "icon": IDs.I.COPPER_ORE}
+			2:
+				if crystal <= 0 and (fuel & Beams.B) == 0:
+					return {"text": "Накопай кристалл в глубине", "icon": IDs.I.CRYSTAL}
+				return {"text": "Направь синий луч в ядро", "icon": IDs.I.CRYSTAL}
+			_:
+				if not mixer_bp:
+					return {"text": "Найди чертёж смесителя", "icon": IDs.I.MIXER}
+				if mixers <= 0:
+					return {"text": "Сделай смеситель", "icon": IDs.I.MIXER}
+				return {"text": String(ARC_MIX_TEXT[i]), "icon": IDs.I.MIXER}
+	return {}
+
+
+## Следующая постройка свободной игры для карточки: {text, have, need, icon, at} или {} —
+## тогда карточка показывает цель этапа как есть. Перед ночью (этап 3 или сумерки на
+## этапе 2) — горелка с углём; на этапе дуг — ядро и следующая дуга.
+func free_build_step() -> Dictionary:
+	if in_mission() or player == null or not is_instance_valid(player):
+		return {}
+	var st: int = clampi(objective_stage, 1, OBJECTIVE_STAGES)
+	var inv = player.inv
+	if st == 3 or (st == 2 and (is_dusk() or is_night())):
+		var lit: bool = false
+		var placed = null
+		for c in World.machines:
+			var m = World.machines[c]
+			if not is_instance_valid(m) or String(m.kind) != "Burner":
+				continue
+			if bool(m.call("burning")):
+				lit = true
+				break
+			placed = m
+		var d: Dictionary = burner_step_for(lit, placed != null, inv.count_of(IDs.I.BURNER),
+				inv.count_of(IDs.I.STONE), inv.count_of(IDs.I.SCRAP))
+		if not d.is_empty():
+			d["at"] = (placed as Node2D).global_position if placed != null and d["icon"] == IDs.I.COAL \
+					else (World.cell_to_world(base_mark_cell()) if d["icon"] == IDs.I.BURNER else Vector2.INF)
+			return d
+	if st != 4:
+		return {}
+	if not core_placed():
+		if inv.count_of(IDs.I.RAINBOW_CORE) > 0:
+			return {"text": "Поставь Радужное ядро", "have": 0, "need": 1, "icon": IDs.I.RAINBOW_CORE,
+					"at": Vector2.INF}
+		var chest_at: Vector2 = World.cell_to_world(World.camp_chest_cell) if World.camp_chest_cell.x >= 0 \
+				else Vector2.INF
+		return {"text": "Возьми ядро из сундука", "have": 0, "need": 1, "icon": IDs.I.RAINBOW_CORE,
+				"at": chest_at}
+	var fuel: int = 0
+	var mixers: int = inv.count_of(IDs.I.MIXER)
+	for c in World.machines:
+		var m = World.machines[c]
+		if not is_instance_valid(m):
+			continue
+		if String(m.kind) == "Burner" and bool(m.call("burning")):
+			fuel |= int(m.get("color"))
+		elif String(m.kind) == "Mixer":
+			mixers += 1
+	var a: Dictionary = arc_step_for(core_arcs, arc_need(), has_blueprint("MIXER"), mixers, fuel,
+			inv.count_of(IDs.I.COPPER_ORE), inv.count_of(IDs.I.CRYSTAL))
+	if a.is_empty():
+		return {}
+	a["have"] = core_arc_count()
+	a["need"] = arc_need_count()
+	a["at"] = World.cell_to_world(core_cell)
+	return a
 
 
 ## Стоит ли хоть одно ядро (активная клетка жива).

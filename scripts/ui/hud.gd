@@ -65,7 +65,8 @@ const MAP_SIZE: Vector2i = Vector2i(186, 52)
 const MAP_OFFSET: Vector2 = Vector2(194, 46)
 ## Длина ключа состояния (см. _fill_key). [46..61] — команда в сети (MP-J).
 ## [62] — подпись раскладки, [63..66] — карточка: иконка, have, need, маркер (#160).
-const KEY_LEN: int = 67
+## [67] — открыто ли окно (UI.blocking): подсказка управления прячется под окнами.
+const KEY_LEN: int = 68
 
 # ------------------------------------------------- ЦВЕТА (ADR-003 V6, «Споровый луг»)
 ## Палитра мира — DB.PAL (V1); здесь только её роли в HUD и цвета плашек концепта
@@ -105,7 +106,7 @@ var raid_line: String = ""
 var raid_cell: Vector2i = Vector2i(-1, -1)
 
 # ------------------------------------------- ТЕКСТЫ ПОДСКАЗОК (читают сценарии)
-const HINT_TERMINAL: String = "[E] — выполнить задание (удерживать)"
+const HINT_TERMINAL: String = "[E] — прочитать терминал (держи)"
 const HINT_TERMINAL_NO_POWER: String = "Терминал: нет питания — поставьте рядом ТЭЦ"
 const HINT_BEACON: String = "[E] — запустить ядро (удерживать 3 с)"
 const HINT_BEACON_WAIT: String = "Рано запускать — ядро на месте"
@@ -118,12 +119,7 @@ const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в �
 const HINT_BURNER_SWITCH: String = "[E] — рубильник горелки (вкл/выкл) · топливо в руке + [E] — топка"
 const HINT_ACCUMULATOR: String = "[E] — накопитель: копить / отдавать"
 const HINT_SOLAR_SWITCH: String = "[E] — рубильник генератора (вкл/выкл)"
-## Подсказка управления в начале забега: клавиатура и мышь / телефон (#149).
-const CONTROLS_KEYS: Array = [
-	"WASD — движение   SPACE — прыжок   SHIFT — бег   колесо / + − — зум",
-	"ЛКМ — копать / бить   ПКМ — строить   E — взаимодействовать",
-	"Q — импульс   V — вентиляция   I / TAB — инвентарь и крафт   1-0 — хотбар",
-]
+## Подсказка управления на телефоне (#149); на ПК — CONTROLS_CAPS картинками клавиш.
 const CONTROLS_TOUCH: Array = [
 	"Джойстик — идти, вверх — прыжок   » — бег   щипок — зум",
 	"Тап к стене — копать / бить   блок в хотбаре — строить",
@@ -144,7 +140,7 @@ const TOUCH_BURNER_SWITCH: String = "Забрать горелку · Тап —
 ## Одна строка в нижней плашке на телефоне, пока игрок не начал действовать.
 ## CONTROLS_TOUCH на экране больше не рисуется — три строки закрывали карточку.
 const TOUCH_HINTS: Dictionary = {
-	HINT_TERMINAL: "[E] — выполнить задание",
+	HINT_TERMINAL: "[E] — прочитать терминал",
 	HINT_TERMINAL_NO_POWER: "Терминал: нет питания — нужна ТЭЦ",
 	HINT_BEACON: "[E] — запустить ядро",
 	HINT_BEACON_WAIT: "Рано запускать",
@@ -156,6 +152,8 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_BURNER_FUEL: TOUCH_BURNER_FUEL,
 	HINT_BURNER_SWITCH: TOUCH_BURNER_SWITCH,
 	HINT_PICKUP_BURNER: TOUCH_PICKUP_BURNER,
+	HINT_PICKUP_SIREN: TOUCH_PICKUP_SIREN,
+	HINT_PICKUP_CORE: TOUCH_PICKUP_CORE,
 	HINT_PLACE: TOUCH_PLACE,
 	HINT_ACCUMULATOR: "[E] — накопитель",
 	HINT_SOLAR_SWITCH: "[E] — рубильник",
@@ -166,6 +164,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_SIREN: "[E] — сирену",
 	HINT_LENS: "[E] — линзу",
 	HINT_PHAROS: "Тап — прожектор",
+	HINT_HOLE: HINT_HOLE_TOUCH,
 	HINT_SPORE_BED: "[E] — волокно",
 	HINT_PRESS: "Тап E — забрать панели",
 }
@@ -177,8 +176,34 @@ const INTRO_LINES: Array = [
 ]
 const INTRO_STEP: float = 5.0
 const INTRO_TIME: float = 15.0
+## Подсказка управления картинками клавиш (ADR-005 § 8.2: кнопка — картинкой, не словом):
+## два ряда по четыре, только главное. [надпись на клавише, что делает]. «@L» / «@R» —
+## картинка мыши с подсвеченной левой / правой кнопкой (слово «ЛКМ» ребёнок не знает).
+const CONTROLS_CAPS: Array = [
+	[["A  D", "идти"], ["ПРОБЕЛ", "прыжок"], ["@L", "копать"], ["@R", "поставить"]],
+	[["E", "действие"], ["I", "рюкзак"], ["Q", "импульс"], ["ESC", "пауза"]],
+]
+## Плашка «Новый цвет!» (ADR-005 § 13): первый раз за игру луч нового цвета — праздник
+## и одна строка, что этот цвет делает. Так ребёнок сам собирает таблицу цветов § 5.
+const DISC_SEC: float = 4.0
+## Порядок, если в кадре сразу несколько новых: основные, потом смеси, белый.
+const DISC_ORDER: Array[int] = [1, 2, 4, 3, 6, 5, 7]
+const DISC_TEXT: Dictionary = {
+	1: "Маяк под красным жжёт фантомов",
+	2: "Маяк под зелёным чинит постройки",
+	4: "Маяк под синим морозит фантомов",
+	3: "Маяк под жёлтым светит ярко — эхо уходит",
+	6: "Маяк под голубым ставит купол-щит",
+	5: "Маяк под пурпурным манит рой к себе",
+	7: "Белый показывает руду сквозь стены",
+}
+## Сколько секунд забега видна подсказка управления (последние 6 — затухает).
+const CONTROLS_SEC: float = 22.0
 const HINT_INSERTER: String = "ПКМ — повернуть · [E] с предметом — фильтр"
 const HINT_HIDING: String = "Вы в вентиляции. [V] — вылезть"
+## Яма глубже прыжка (присоски скафандра, плейтест): как вылезти. Телефон — TOUCH_HINTS.
+const HINT_HOLE: String = "Прижмись к стене и держи прыжок — вылезешь"
+const HINT_HOLE_TOUCH: String = "Джойстик вверх и к стене — вылезешь"
 const HINT_REPAIR: String = "Удерживай [E] с камнем или хламом"
 const HINT_LOAD: String = "[E] — загрузить в постройку"
 ## Разбор постройки: E удерживать — снять машину и вернуть предмет в рюкзак.
@@ -187,6 +212,15 @@ const HINT_DISMANTLE: String = "[E] (удерживать) — разобрат�
 const HINT_DISMANTLE_TAIL: String = " · удерживать [E] — разобрать"
 ## Сирена (#172): не больше шести слов — ребёнок читает кнопку, не абзац.
 const HINT_SIREN: String = "[E] — включить сирену"
+## Сирену и ядро тоже забирают. Раньше их строка звала только E, и на телефоне
+## (там нет [X]) поставленную не туда сирену или ядро было не снять. Не длиннее
+## 6 слов (сценарий siren): E — первым, это главное дело у сирены.
+const HINT_PICKUP_SIREN: String = "[E] — сирена · [X] забрать"
+const TOUCH_PICKUP_SIREN: String = "Забрать сирену · [E] — сирена"
+## Ядро — только пока дуг мало: готовое к запуску ядро плашка не забирает, иначе
+## тап по ней в миг запуска снял бы ядро вместо передачи.
+const HINT_PICKUP_CORE: String = "Мало дуг · [X] забрать ядро"
+const TOUCH_PICKUP_CORE: String = "Забрать ядро · мало дуг"
 const HINT_LENS: String = "[E] — вставить линзу"
 ## Рубильник жёлтого маяка (#311). Линза — отдельная строка HINT_LENS.
 const HINT_PHAROS: String = "[E] — прожектор"
@@ -195,8 +229,13 @@ const HINT_PRESS: String = "[E] — забрать панели"
 
 ## Цепочка обучения: шаги по порядку, TUT_DONE — пройдена (строка скрыта).
 enum Tut { DIG, CRAFT, PLACE, POWER, TERMINAL, DONE }
-## Сколько хлама нужно на ТЭЦ (рецепт: 2 жел. пластины + 6 хлама, db.gd).
-const TUT_SCRAP: int = 6
+## Горелка — рецепт db.gd: 4 камня и 2 хлама. Шаг «копай» считает оба (раньше —
+## 6 хлама от снятой ТЭЦ: ребёнок с готовым набором копал лишний хлам).
+const TUT_STONE: int = 4
+const TUT_SCRAP: int = 2
+## Номер шага на плашке «N/4». POWER снят (#170) и не показывается: без этой
+## таблицы шаг «терминал» выходил «5/4».
+const TUT_NUM: Dictionary = {Tut.DIG: 1, Tut.CRAFT: 2, Tut.PLACE: 3, Tut.TERMINAL: 4}
 
 # ---------------------------------- КАРТОЧКА «СЕЙЧАС» / ОБУЧЕНИЕ / МОЩНОСТЬ (читают сценарии)
 ## Этап цели (1..3). Старые поля трекера больше не рисуются — их читает замер сети.
@@ -282,6 +321,14 @@ var mark_rect: Rect2i = Rect2i()
 var _mark_progress: float = -1.0
 
 # ------------------------------------------------------------ ВНУТРЕННЕЕ
+## Предпросмотр стройки: призрак блока и пунктир луча (BuildFx, в мире).
+const BUILD_FX: Script = preload("res://scripts/ui/build_fx.gd")
+var _build_fx: Node2D = null
+## «Новый цвет!»: найденные цвета (бит 1 << маска), что показываем и сколько ещё.
+var colors_seen: int = 0
+var disc_color: int = 0
+var disc_t: float = 0.0
+var _disc_check: float = 0.0
 var _cross: Control = null
 var _card_hit: Control = null   ## кликабельная карточка «Сейчас»
 var _tc: Node = null   ## TouchControls (без типа — цикл зависимостей)
@@ -355,6 +402,9 @@ func _ready() -> void:
 	# Мировой узел кладём в корень вьюпорта: его трансформ — трансформ камеры.
 	get_tree().root.add_child.call_deferred(_world_mark)
 	tree_exiting.connect(_drop_world_mark)
+	_build_fx = BUILD_FX.new()
+	get_tree().root.add_child.call_deferred(_build_fx)
+	colors_seen = Profile.read_colors_seen()
 	_cross = _make_layer(_draw_cross_layer)
 	_card_hit = Control.new()
 	_card_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -422,8 +472,11 @@ func _process(delta: float) -> void:
 
 	# Основной слой: каждый кадр — пока идёт анимация (и ещё один кадр после неё),
 	# иначе — только при смене ключа.
-	var anim: bool = damage_flash > 0.0 or fading \
-			or (Game.game_time < 22.0 and Game.game_time > 16.0)
+	if _build_fx != null:
+		_build_fx.set("player", player)
+	_update_discovery(delta)
+	var anim: bool = damage_flash > 0.0 or fading or disc_t > 0.0 \
+			or (Game.game_time < CONTROLS_SEC and Game.game_time > CONTROLS_SEC - 6.0)
 	_fill_key()
 	if anim or _animating or _key != _last_key:
 		_last_key = _key.duplicate()
@@ -446,6 +499,12 @@ func notify(text: String, color: Color, icon: int = 0) -> void:
 	notes.append({"text": text, "color": color, "ttl": 5.0, "icon": icon})
 	while notes.size() > 6:
 		notes.remove_at(0)
+	_note_serial += 1
+
+
+## Убрать все уведомления (новый забег: UI.bind).
+func clear_notes() -> void:
+	notes.clear()
 	_note_serial += 1
 
 
@@ -487,6 +546,7 @@ func _fill_key() -> void:
 	_key[64] = card_have
 	_key[65] = card_need
 	_key[66] = 1 if card_mark_on else (2 if card_at != Vector2.INF else 0)
+	_key[67] = 1 if UI.blocking() else 0
 	_fill_team_key()   # СЕТЬ (MP-J): [46..61]
 	if player == null:
 		_key[12] = 0
@@ -514,7 +574,7 @@ func _update_hint(delta: float) -> void:
 	var pos: Vector2 = player.global_position
 	if _hint_t > 0.0 and pos.distance_squared_to(_hint_pos) < 0.25 \
 			and World.machines.size() == _hint_machines and player.hiding == _hint_hiding \
-			and player.building_cell == _hint_cell:
+			and player.building_cell == _hint_cell and not bool(player.get("in_hole")):
 		return
 	_hint_t = HINT_RECHECK_SEC
 	_hint_pos = pos
@@ -607,6 +667,9 @@ func _compute_hint(_pos: Vector2) -> String:
 	# Питание терминалов — через кэш HUD (_terminal_powered).
 	var tg: Dictionary = player.interact_target(_terminal_powered)
 	if tg.is_empty():
+		# Пусто вокруг, а герой в яме глубже прыжка — как вылезти (присоски).
+		if place == "" and bool(player.get("in_hole")):
+			return HINT_HOLE
 		return place
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
 	if place != "" and tg.get("cell") != player.building_cell:
@@ -623,7 +686,7 @@ func _compute_hint(_pos: Vector2) -> String:
 	if kind == player.ET_ACCUMULATOR:
 		return _pickup_or(HINT_ACCUMULATOR + _dismantle_tail(tg["node"]), tg["node"])
 	if kind == player.ET_SIREN:
-		return HINT_SIREN
+		return HINT_PICKUP_SIREN if _can_show_pickup(tg["node"]) else HINT_SIREN
 	if kind == player.ET_LENS:
 		return HINT_LENS
 	if kind == player.ET_PHAROS:
@@ -635,7 +698,10 @@ func _compute_hint(_pos: Vector2) -> String:
 	if kind == player.ET_TERMINAL:
 		return HINT_TERMINAL
 	if kind == player.ET_BEACON:
-		return _beacon_hint()
+		var bh: String = _beacon_hint()
+		if bh == HINT_BEACON_ARCS and _can_show_pickup(tg["node"]):
+			return HINT_PICKUP_CORE
+		return bh
 	if kind == player.ET_CHEST:
 		return _pickup_or(HINT_CHEST, tg["node"])
 	if kind == player.ET_REPAIR:
@@ -812,11 +878,19 @@ func _compute_tracker() -> void:
 			need = int(Balance.RELAY_TIME)
 			words = "Держись у ядра"
 			tracker_detail = "до эвакуации %d:%02d" % [left / 60, left % 60]
-	_set_card(words, have, need, icon, Game.objective_at())
-	# Цепочка ставится после цели: иначе «Поставь горелку» затирает шаг новичка.
-	# Скрытая помощь карточку цели не трогает — её читает трекер.
+	# Цепочка новичка (мастерская) важнее цели: иначе «Поставь горелку» затирает
+	# её шаг. Скрытая помощь карточку цели не трогает — её читает трекер.
 	if _guide_owns_card():
 		_set_guide_card()
+		return
+	# Следующая постройка (ADR-005 § 13): перед ночью — горелка с углём, на этапе дуг —
+	# ядро и луч каждого цвета по порядку. Строка замера (tracker_detail) остаётся этапной.
+	var step: Dictionary = Game.free_build_step()
+	if not step.is_empty():
+		_set_card(String(step["text"]), int(step.get("have", 0)), int(step.get("need", 1)),
+				int(step.get("icon", -1)), step.get("at", Vector2.INF))
+		return
+	_set_card(words, have, need, icon, Game.objective_at())
 
 
 ## Глава кампании: карточка — первая невыполненная задача. Остальные не перечисляются.
@@ -1418,8 +1492,10 @@ func _compute_tutorial() -> void:
 		return
 	var lvl: int = Tut.DIG
 	var scrap: int = 0
+	var stone: int = 0
 	if player != null:
 		scrap = player.inv.count_of(IDs.I.SCRAP)
+		stone = player.inv.count_of(IDs.I.STONE)
 	# Питания нет (#170): хлам → крафт горелки → поставить → терминал.
 	# Цепочку закрывает прочитанный терминал (tasks_done), а не этап 1:
 	# горелка ставится раньше, и шаг «держи E» должен успеть показаться.
@@ -1429,14 +1505,15 @@ func _compute_tutorial() -> void:
 		lvl = Tut.TERMINAL
 	elif player != null and player.inv.count_of(IDs.I.BURNER) > 0:
 		lvl = Tut.PLACE
-	elif scrap >= TUT_SCRAP:
+	elif scrap >= TUT_SCRAP and stone >= TUT_STONE:
 		lvl = Tut.CRAFT
 	tutorial_step = maxi(tutorial_step, lvl)
-	var n: int = tutorial_step + 1
+	var n: int = int(TUT_NUM.get(tutorial_step, 4))
 	match tutorial_step:
 		Tut.DIG:
-			tutorial_text = "%d/4 Копай: %s по земле — хлам %d/%d на горелку" % [n,
-					"тап" if UI.touch_on else "ЛКМ", mini(scrap, TUT_SCRAP), TUT_SCRAP]
+			tutorial_text = "%d/4 Копай: %s — камень %d/%d, хлам %d/%d" % [n,
+					"тап" if UI.touch_on else "ЛКМ", mini(stone, TUT_STONE), TUT_STONE,
+					mini(scrap, TUT_SCRAP), TUT_SCRAP]
 		Tut.CRAFT:
 			tutorial_text = "%d/4 Крафт: I — «Горелка»" % n
 		Tut.PLACE:
@@ -1498,6 +1575,11 @@ func _on_card_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		pressed = (event as InputEventScreenTouch).pressed
 	if not pressed:
+		return
+	# «Сделай горелку / зеркало / смеситель»: тап открывает рюкзак на нужном рецепте.
+	if card_text.begins_with("Сделай") and card_icon > 0 and player != null:
+		_card_hit.accept_event()
+		UI.open_craft(card_icon)
 		return
 	if card_at == Vector2.INF or player == null or player.camera == null:
 		return
@@ -1868,6 +1950,9 @@ func _drop_world_mark() -> void:
 	if _world_mark != null and is_instance_valid(_world_mark):
 		_world_mark.queue_free()
 	_world_mark = null
+	if _build_fx != null and is_instance_valid(_build_fx):
+		_build_fx.queue_free()
+	_build_fx = null
 
 
 func _redraw_world_mark() -> void:
@@ -3813,6 +3898,10 @@ func _draw() -> void:
 					Color(n["color"].r, n["color"].g, n["color"].b, a))
 			y -= ROW_H
 
+	# ---- «Новый цвет!» --------------------------------------------------------
+	if disc_t > 0.0 and disc_color > 0:
+		_draw_discovery(font, w)
+
 	# ---- Хотбар --------------------------------------------------------------
 	if player:
 		_draw_hotbar(font)
@@ -3832,15 +3921,10 @@ func _draw() -> void:
 
 	# ---- Подсказка управления (затухает) ------------------------------------
 	# На телефоне три строки CONTROLS_TOUCH закрывали карточку и мир: ввод —
-	# одна строка в нижней плашке (_intro_line). На ПК блок прежний.
-	if Game.game_time < 22.0 and not UI.touch_on:
-		var ta: float = clampf((22.0 - Game.game_time) / 6.0, 0.0, 1.0)
-		var lines: Array = CONTROLS_KEYS
-		var cw: float = minf(w - 2.0 * PAD, 640.0)
-		var cy: float = size.y * 0.30
-		for i in lines.size():
-			var cl: String = _fit_text(String(lines[i]), fs, cw)
-			_text_outlined(font, Vector2((w - _tw(cl, fs)) * 0.5, cy + i * 20), cl, fs, Color(C_LINE, ta))
+	# одна строка в нижней плашке (_intro_line). На ПК — клавиши картинками, под окнами,
+	# паузой и баннером «Новый цвет!» не видна.
+	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking() and disc_t <= 0.0:
+		_draw_controls(font, w, clampf((CONTROLS_SEC - Game.game_time) / 6.0, 0.0, 1.0))
 
 	# ---- Ночь: уголки-скобки опасности по краям (ADR-003 § 3.2) ------------
 	# Опасность кодируется не только цветом: скобки видны и при дальтонизме.
@@ -3855,6 +3939,137 @@ func _draw() -> void:
 func _card_width_line() -> float:
 	var line: String = _card_line_text() if UI.touch_on else card_text
 	return CARD_LINE_PAD + CARD_ICON_LINE + CARD_LINE_PAD + _tw(line, UI.FONT["small"]) + CARD_LINE_PAD
+
+## Подсказка управления на ПК: два ряда «клавиш» с подписью. Под ними — плашка: на
+## светлом небе текст без неё не читается. Телефон — одна строка в нижней плашке.
+func _draw_controls(font: Font, w: float, ta: float) -> void:
+	var fb: int = UI.FONT["body"]
+	var fs: int = UI.FONT["small"]
+	var cy: float = size.y * 0.27
+	const CAP_H: float = 26.0
+	const ROW_GAP: float = 36.0
+	const ITEM_GAP: float = 22.0
+	var widths: Array = []
+	var block_w: float = 0.0
+	for row in CONTROLS_CAPS:
+		var rw: float = 0.0
+		for it in row:
+			rw += _cap_w(String(it[0]), fs) + 8.0 + _tw(String(it[1]), fb) + ITEM_GAP
+		rw -= ITEM_GAP
+		widths.append(rw)
+		block_w = maxf(block_w, rw)
+	var top: float = cy - CAP_H + 2.0
+	draw_rect(Rect2((w - block_w) * 0.5 - 14.0, top - 10.0, block_w + 28.0,
+			ROW_GAP * float(CONTROLS_CAPS.size()) + 10.0), Color(C_PLATE, C_PLATE.a * ta))
+	for r in CONTROLS_CAPS.size():
+		var x: float = (w - float(widths[r])) * 0.5
+		var y: float = top + float(r) * ROW_GAP
+		for it in CONTROLS_CAPS[r]:
+			var cap: String = String(it[0])
+			var cap_w: float = _cap_w(cap, fs)
+			if cap.begins_with("@"):
+				_draw_mouse_icon(Rect2(x, y - 1.0, cap_w, CAP_H + 2.0), cap == "@L", ta)
+			else:
+				var cap_r: Rect2 = Rect2(x, y, cap_w, CAP_H)
+				draw_rect(cap_r, Color(C_PLATE_HI, ta))
+				draw_rect(Rect2(cap_r.position.x, cap_r.end.y - 3.0, cap_w, 3.0), Color(0, 0, 0, 0.35 * ta))
+				draw_rect(cap_r, Color(C_HAZARD, 0.85 * ta), false, 1.5)
+				draw_string(font, Vector2(x + 7.0, y + 18.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+						Color(C_LINE, ta))
+			x += cap_w + 8.0
+			_text_outlined(font, Vector2(x, y + 19.0), String(it[1]), fb, Color(C_LINE, ta))
+			x += _tw(String(it[1]), fb) + ITEM_GAP
+
+
+## Раз в 0,5 с: какие цвета сейчас горят в лучах мира. Новый за всю игру — плашка,
+## звук и кольцо у героя; запоминается в профиле. Одна плашка за раз.
+func _update_discovery(delta: float) -> void:
+	if disc_t > 0.0:
+		disc_t = maxf(0.0, disc_t - delta)
+	_disc_check -= delta
+	if _disc_check > 0.0 or player == null or World.beams == null:
+		return
+	_disc_check = 0.5
+	if disc_t > 0.5:
+		return
+	var present: int = 0
+	var cells: Dictionary = World.beams.cells
+	for k in cells:
+		var v: int = int(cells[k]) & 7
+		if v > 0:
+			present |= 1 << v
+	var fresh: int = present & ~colors_seen
+	if fresh == 0:
+		return
+	for c in DISC_ORDER:
+		if fresh & (1 << c):
+			show_discovery(c)
+			return
+
+
+## Показать плашку цвета c (маска Beams) и запомнить его найденным.
+func show_discovery(c: int) -> void:
+	colors_seen |= 1 << c
+	Profile.write_colors_seen(colors_seen)
+	disc_color = c
+	disc_t = DISC_SEC
+	Sfx.play("power", -6.0)
+	if player != null and is_instance_valid(player):
+		UI.flash_ring(player.global_position, Beams.COLOR[c])
+
+
+## Сколько цветов уже найдено (из семи).
+func colors_found() -> int:
+	var n: int = 0
+	for c in range(1, 8):
+		if colors_seen & (1 << c):
+			n += 1
+	return n
+
+
+## Плашка «НОВЫЙ ЦВЕТ: …»: квадрат цвета, что он делает, «найдено N из 7».
+func _draw_discovery(font: Font, w: float) -> void:
+	var a: float = clampf(minf(disc_t, DISC_SEC - disc_t) / 0.3, 0.0, 1.0)
+	var ft: int = UI.FONT["title"]
+	var fb: int = UI.FONT["body"]
+	var fs: int = UI.FONT["small"]
+	var title: String = "НОВЫЙ ЦВЕТ: " + String(Beams.NAME[disc_color]).to_upper()
+	var line: String = String(DISC_TEXT.get(disc_color, ""))
+	var count: String = "Цветов найдено: %d из 7" % colors_found()
+	var tw: float = maxf(_tw(title, ft), maxf(_tw(line, fb), _tw(count, fs)))
+	var bw: float = minf(tw + 80.0, w - 2.0 * PAD)
+	var r: Rect2 = Rect2((w - bw) * 0.5, size.y * 0.2, bw, 92.0)
+	var col: Color = Beams.COLOR[disc_color]
+	draw_rect(r, Color(C_PLATE, 0.92 * a))
+	draw_rect(r, Color(col, 0.9 * a), false, 2.0)
+	var sw: Rect2 = Rect2(r.position + Vector2(14, 18), Vector2(40, 40))
+	draw_rect(sw, Color(col, a))
+	draw_rect(sw, Color(C_LINE, 0.8 * a), false, 1.0)
+	var tx: float = r.position.x + 68.0
+	var maxw: float = r.size.x - 80.0
+	_text_outlined(font, Vector2(tx, r.position.y + 32), _fit_text(title, ft, maxw), ft, Color(col.lightened(0.35), a))
+	_text_outlined(font, Vector2(tx, r.position.y + 58), _fit_text(line, fb, maxw), fb, Color(C_LINE, a))
+	_text_outlined(font, Vector2(tx, r.position.y + 80), _fit_text(count, fs, maxw), fs, Color(C_LINE, 0.75 * a))
+
+
+## Ширина «клавиши» подсказки: текст с полями или картинка мыши.
+func _cap_w(cap: String, fs: int) -> float:
+	return 20.0 if cap.begins_with("@") else _tw(cap, fs) + 14.0
+
+
+## Мышь квадратами (ADR-003: всё квадратное): корпус, две кнопки, нужная — жёлтая.
+func _draw_mouse_icon(r: Rect2, left: bool, ta: float) -> void:
+	draw_rect(r, Color(C_PLATE_HI, ta))
+	draw_rect(r, Color(C_LINE, 0.9 * ta), false, 1.5)
+	var half: float = floorf(r.size.x * 0.5)
+	var btn_h: float = floorf(r.size.y * 0.42)
+	var btn: Rect2 = Rect2(r.position + Vector2(0.0 if left else half, 0.0), Vector2(half, btn_h))
+	draw_rect(btn.grow(-1.5), Color(C_HAZARD, ta))
+	draw_line(Vector2(r.position.x + half, r.position.y), Vector2(r.position.x + half, r.position.y + btn_h),
+			Color(C_LINE, 0.9 * ta), 1.5)
+	draw_line(Vector2(r.position.x, r.position.y + btn_h), Vector2(r.end.x, r.position.y + btn_h),
+			Color(C_LINE, 0.9 * ta), 1.5)
+
 
 func _card_width() -> float:
 	var ft: int = _card_title_font()
