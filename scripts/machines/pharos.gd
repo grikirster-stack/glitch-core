@@ -58,6 +58,12 @@ func _init() -> void:
 	can_turn = false
 	hp = Balance.PHAROS_HP
 	max_hp = Balance.PHAROS_HP
+	# Красный стреляет в том же физическом тике, что и удар роя, но после
+	# него. Машины ставятся раньше фантомов, и без приоритета выстрел шёл
+	# до удара — фаза сдвигалась относительно кадра, где _process шёл
+	# после физики. 100 ставит маяк после роя (у него 0).
+	# Свойство Node, не поле скрипта: из _init его нет в области видимости.
+	set_physics_process_priority(100)
 
 
 func interact(_p) -> void:
@@ -87,8 +93,6 @@ func _process(delta: float) -> void:
 	if not active:
 		return
 	match color:
-		Beams.R:
-			_tick_red(delta)
 		Beams.G:
 			_tick_green(delta)
 		Beams.B:
@@ -195,6 +199,18 @@ func _bag(which: int) -> Array:
 
 
 # ---------------------------------------------------------------- КРАСНЫЙ
+
+## Красный жжёт по физическому тику, не по кадру отрисовки (#346).
+## Удар роя тоже в _physics_process. Пока выстрел жил в _process, шаг кадра
+## (нагруженный CI) сдвигал его относительно удара. Период тот же
+## PHAROS_RED_PERIOD. physics_priority = 100: маяк после роя, как раньше
+## кадр шёл после физики. Без приоритета машины стоят в дереве раньше
+## фантомов, и выстрел бьёт до удара — горелка гибнет на любом кадре.
+func _physics_process(delta: float) -> void:
+	if not Net.is_authority() or not active or color != Beams.R:
+		return
+	_tick_red(delta)
+
 
 func _tick_red(delta: float) -> void:
 	if _cooldown > 0.0:
