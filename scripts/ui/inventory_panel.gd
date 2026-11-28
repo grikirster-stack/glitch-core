@@ -39,9 +39,20 @@ const RECIPE_ROWS: int = 7
 const STATION_REACH: float = 90.0
 ## Сколько горит вспышка строки рецепта и держится строка обратной связи, мс.
 const FLASH_MS: int = 700
+## Подсветка рецепта по тапу на карточку «Сделай …», мс.
+const FOCUS_MS: int = 2200
 const TOAST_MS: int = 4500
 ## Ширина всплывающей подсказки.
 const TIP_W: float = 360.0
+## Телефон без открытого сундука (§ 8.3): места сундука и пояснений нет, строк рецептов 5 —
+## панель ниже, и подгонка под экран делает её крупнее (высота — узкое место 20:9).
+const PANEL_COMPACT: Vector2 = Vector2(820, 410)
+const RECIPE_ROWS_COMPACT: int = 5
+## Кнопка «✕» в правом верхнем углу: на телефоне клавиш I и Esc нет.
+const CLOSE_SIZE: float = 30.0
+## Справа занято кнопкой «I» сенсорного управления, px панели (UI.fit_panel): панель
+## центрируется в оставшейся части экрана.
+var reserve_right: float = 0.0
 
 ## Одна вкладка (#170). «Исследования» убирает D2 — её уже нет.
 const TABS: Array = ["Крафт"]
@@ -130,6 +141,7 @@ func open(p: Player) -> void:
 	chest = null
 	_bind_seen(p)
 	visible = true
+	UI.fit_panel()
 	queue_redraw()
 
 
@@ -144,6 +156,7 @@ func open_chest(p: Player, c: Chest) -> void:
 		if rc.get("chest") == c:
 			_chest_title = "ТАЙНИК «%s»" % String(rc.get("name", ""))
 			break
+	UI.fit_panel()
 	queue_redraw()
 
 
@@ -212,7 +225,27 @@ func _gui_input(event: InputEvent) -> void:
 
 ## Список рецептов: тут палец листает (#81).
 func _list_rect() -> Rect2:
-	return Rect2(_panel_pos() + Vector2(380, 104), Vector2(424, RECIPE_ROWS * RECIPE_H + 12))
+	return Rect2(_panel_pos() + Vector2(380, 104), Vector2(424, _rows() * RECIPE_H + 12))
+
+
+## Телефон и сундук не открыт: компактная панель (PANEL_COMPACT).
+func compact() -> bool:
+	return UI.touch_on and chest == null
+
+
+## Размер панели сейчас: обычный или компактный.
+func panel_size() -> Vector2:
+	return PANEL_COMPACT if compact() else PANEL
+
+
+## Строк рецептов на экране.
+func _rows() -> int:
+	return RECIPE_ROWS_COMPACT if compact() else RECIPE_ROWS
+
+
+func _close_rect() -> Rect2:
+	var ps: Vector2 = panel_size()
+	return Rect2(_panel_pos() + Vector2(ps.x - CLOSE_SIZE - 8.0, 8.0), Vector2(CLOSE_SIZE, CLOSE_SIZE))
 
 
 ## Вспышка строки и строка обратной связи гаснут сами; когда обе погасли,
@@ -233,7 +266,7 @@ func _process(_delta: float) -> void:
 # не там, где нарисованы.
 
 func _panel_pos() -> Vector2:
-	return ((size - PANEL) * 0.5).floor()
+	return ((size - Vector2(reserve_right, 0.0) - panel_size()) * 0.5).floor()
 
 
 func _tab_rect(i: int) -> Rect2:
@@ -256,7 +289,7 @@ func _put_all_rect() -> Rect2:
 ## Верх сетки инвентаря игрока (подпись «ВЫ» — на 6 px выше, ячейки — на 6 ниже).
 ## Место сундука над ней есть всегда: без сундука там подсказка, как его открыть.
 func _inv_y() -> float:
-	return 258.0
+	return 96.0 if compact() else 258.0
 
 
 ## Колонок в верхнем ряду — ровно хотбар; рюкзак всегда по 10 (#161).
@@ -411,11 +444,18 @@ func _draw() -> void:
 		text_audit.clear()     ## аудит — только последний кадр
 	_count_inventory()
 	var origin: Vector2 = _panel_pos()
-	draw_rect(Rect2(origin, PANEL), Color(0.06, 0.07, 0.10, 1.0))
-	draw_rect(Rect2(origin, PANEL), Color(0.35, 0.55, 0.75, 0.8), false, 2.0)
+	var ps: Vector2 = panel_size()
+	draw_rect(Rect2(origin, ps), Color(0.06, 0.07, 0.10, 1.0))
+	draw_rect(Rect2(origin, ps), Color(0.35, 0.55, 0.75, 0.8), false, 2.0)
 	_scan_stations()
 	_tag = "panel"
 	_text(origin + Vector2(16, 26), "ИНВЕНТАРЬ И КРАФТ", 360, UI.FONT["body"], C_TITLE)
+	# «✕» — закрыть (на телефоне нет I и Esc под рукой).
+	var cr: Rect2 = _close_rect()
+	draw_rect(cr, Color(0.14, 0.2, 0.28) if cr.has_point(mouse_pos) else Color(0.10, 0.12, 0.16))
+	draw_rect(cr, Color(0.45, 0.8, 1.0, 0.7), false, 1.0)
+	draw_line(cr.position + Vector2(9, 9), cr.end - Vector2(9, 9), C_TEXT, 2.0)
+	draw_line(Vector2(cr.end.x - 9, cr.position.y + 9), Vector2(cr.position.x + 9, cr.end.y - 9), C_TEXT, 2.0)
 
 	# ---- Вкладки -------------------------------------------------------------
 	_tag = "tabs"
@@ -427,7 +467,8 @@ func _draw() -> void:
 		_text(r.position + Vector2(10, 20), String(TABS[i]), r.size.x - 30, UI.FONT["small"],
 				Color(1, 1, 1) if active else Color(0.7, 0.75, 0.85), HORIZONTAL_ALIGNMENT_LEFT, r)
 	if not _shot_list_only:
-		_draw_chest(origin)
+		if not compact():
+			_draw_chest(origin)
 		_draw_inventory(origin)
 
 	# ---- Рецепты -------------------------------------------------------------
@@ -511,7 +552,7 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 
 	var recipes: Array = _recipes(station)
 	var first: int = mini(scroll, _max_scroll())
-	var last: int = mini(recipes.size(), first + RECIPE_ROWS)
+	var last: int = mini(recipes.size(), first + _rows())
 	for i in range(first, last):
 		_draw_recipe(_recipe_row_rect(i - first), recipes[i])
 	if recipes.is_empty():
@@ -522,14 +563,15 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 			_text(Vector2(rx, ey), line, 424, UI.FONT["body"], Color(C_DIM, 0.95))
 			ey += 24
 	_tag = "recipes"
-	var y: float = origin.y + 116 + RECIPE_ROWS * RECIPE_H + 6
+	var y: float = origin.y + 116 + _rows() * RECIPE_H + 6
 	# Иконку следующего чертежа не рисуем: она была чужим предметом рядом со строкой.
 	_text(Vector2(rx, y), _blueprint_line(), 424, UI.FONT["small"], Color(0.45, 0.95, 1.0))
-	if recipes.size() > RECIPE_ROWS:
+	if recipes.size() > _rows():
 		y += 16
-		_text(Vector2(rx, y), "%d–%d из %d · колесо мыши — листать" % [first + 1, last, recipes.size()],
+		_text(Vector2(rx, y), "%d–%d из %d · %s" % [first + 1, last, recipes.size(),
+				"листай пальцем" if UI.touch_on else "колесо мыши — листать"],
 				424, UI.FONT["small"], C_DIM)
-	if _shot_list_only:
+	if _shot_list_only or compact():
 		return
 	# Пояснение вкладки: станков больше нет (#170).
 	var info: String = "Руками сразу и без станка. Слиток — две руды."
@@ -541,6 +583,8 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 
 ## Строка состояния под заголовком рецептов: [текст, цвет].
 func _station_line(_station: String) -> Array:
+	if UI.touch_on:
+		return ["Тап по рецепту — сделать.", C_DIM]
 	return ["Наведи — что нужно. Клик — сделать.", C_DIM]
 
 
@@ -549,7 +593,7 @@ func _station_line(_station: String) -> Array:
 func _draw_goal(origin: Vector2) -> void:
 	if Game.in_mission():
 		return
-	var y: float = origin.y + 496.0
+	var y: float = origin.y + (310.0 if compact() else 496.0)
 	var need: int = Game.arc_need()
 	var lit: int = Game.core_arcs & need
 	var label: String = "Дуги %d/%d" % [Game.core_arc_count(), Game.arc_need_count()]
@@ -585,14 +629,21 @@ func _draw_cat_chip(origin: Vector2, y: float) -> void:
 func _draw_bottom(origin: Vector2) -> void:
 	_tag = "bottom"
 	var now: int = Time.get_ticks_msec()
+	var ps: Vector2 = panel_size()
 	if now < _toast_until and last_feedback != "":
 		var a: float = 1.0
-		_text(origin + Vector2(16, 513), last_feedback, PANEL.x - 32, UI.FONT["small"], Color(_toast_col, a))
+		_text(origin + Vector2(16, ps.y - 27), last_feedback, ps.x - 32, UI.FONT["small"], Color(_toast_col, a))
 	_draw_goal(origin)
 	var parts: Array = []
-	if not held.is_empty():
+	if not held.is_empty() and UI.touch_on:
+		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "тап по ячейке — положить",
+				"закроешь — вернётся в рюкзак"]
+	elif not held.is_empty():
 		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "ЛКМ по ячейке — положить",
 				"ПКМ — положить 1", "закроешь панель — вернётся в инвентарь"]
+	elif UI.touch_on:
+		# Палец: ни ПКМ, ни Shift, ни наведения — только тап.
+		parts = ["Тап — взять или положить", "тап по рецепту — сделать", "× — закрыть"]
 	else:
 		parts = ["ЛКМ — взять/положить", "ПКМ — половина"]
 		parts.append("Shift+ЛКМ — переложить в сундук/инвентарь" if chest else "Shift+ЛКМ — хотбар/рюкзак")
@@ -601,9 +652,9 @@ func _draw_bottom(origin: Vector2) -> void:
 	var line: String = ""
 	for p in parts:
 		var cand: String = String(p) if line == "" else line + "  ·  " + String(p)
-		if _w(cand, UI.FONT["small"]) <= PANEL.x - 32:
+		if _w(cand, UI.FONT["small"]) <= ps.x - 32:
 			line = cand
-	_text(origin + Vector2(16, 532), line, PANEL.x - 32, UI.FONT["small"],
+	_text(origin + Vector2(16, ps.y - 8), line, ps.x - 32, UI.FONT["small"],
 			Color(0.95, 0.9, 0.6, 0.95) if not held.is_empty() else Color(0.72, 0.77, 0.87, 0.95))
 
 
@@ -727,7 +778,7 @@ func _draw_recipe(r: Rect2, rec: Dictionary) -> void:
 ## Что под курсором: {kind, i | rec | id}; пусто — ничего.
 func _hover_target() -> Dictionary:
 	var p: Vector2 = mouse_pos
-	if player == null or not Rect2(_panel_pos(), PANEL).has_point(p):
+	if player == null or not Rect2(_panel_pos(), panel_size()).has_point(p):
 		return {}
 	if chest:
 		for i in Chest.CAP:
@@ -745,7 +796,7 @@ func _hover_target() -> Dictionary:
 			return {"kind": "tab", "i": i}
 	var recipes: Array = _recipes(String(STATIONS[station_tab]))
 	var first: int = mini(scroll, _max_scroll())
-	for i in range(first, mini(recipes.size(), first + RECIPE_ROWS)):
+	for i in range(first, mini(recipes.size(), first + _rows())):
 		if _recipe_row_rect(i - first).has_point(p):
 			return {"kind": "recipe", "rec": recipes[i]}
 	return {}
@@ -874,6 +925,32 @@ func _recipe_status(rec: Dictionary) -> Dictionary:
 
 
 ## Только код состояния — без строк (строка рецепта зовёт его каждый кадр).
+## Подсветить рецепт предмета item_id (тап по карточке «Сделай …»): список листается к
+## нему, строка вспыхивает. Не хватает входа, который сам делается руками (медный слиток
+## для зеркала), — подсвечивается он: сначала его.
+func focus_recipe(item_id: int) -> void:
+	_count_inventory()
+	var list: Array = _recipes(String(STATIONS[station_tab]))
+	var target: Dictionary = DB.find_recipe_for(item_id)
+	if not target.is_empty() and _recipe_code(target) == "missing":
+		for id in target["in"].keys():
+			if _have(int(id)) >= int(target["in"][id]):
+				continue
+			var sub: Dictionary = DB.find_recipe_for(int(id))
+			if not sub.is_empty() and list.has(sub) and _recipe_code(sub) == "ok":
+				target = sub
+				break
+	var idx: int = list.find(target)
+	if idx < 0:
+		return
+	scroll = clampi(idx - 1, 0, _max_scroll())
+	_flash_rec = target
+	_flash_ok = true
+	_flash_until = Time.get_ticks_msec() + FOCUS_MS
+	set_process(true)
+	queue_redraw()
+
+
 func _recipe_code(rec: Dictionary) -> String:
 	var station: String = String(rec["station"])
 	if station != "hand" and _near.get(station) == null:
@@ -991,13 +1068,16 @@ func _recipes(station: String) -> Array:
 
 
 func _max_scroll() -> int:
-	return maxi(0, _recipes(String(STATIONS[station_tab])).size() - RECIPE_ROWS)
+	return maxi(0, _recipes(String(STATIONS[station_tab])).size() - _rows())
 
 
 # ---------------------------------------------------------------- КЛИКИ
 
 ## Клик в точке pos (координаты панели). right — ПКМ, shift — с зажатым Shift.
 func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
+	if _close_rect().has_point(pos):
+		UI.panel_close()
+		return
 	var quick: bool = shift and not right and held.is_empty()
 	# Сундук
 	if chest:
@@ -1029,7 +1109,7 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 	# Рецепты: те же строки, что нарисованы (не больше RECIPE_ROWS).
 	var recipes: Array = _recipes(String(STATIONS[station_tab]))
 	var first: int = mini(scroll, _max_scroll())
-	for i in range(first, mini(recipes.size(), first + RECIPE_ROWS)):
+	for i in range(first, mini(recipes.size(), first + _rows())):
 		if _recipe_row_rect(i - first).has_point(pos):
 			_craft(recipes[i])
 			queue_redraw()

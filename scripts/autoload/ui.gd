@@ -118,9 +118,43 @@ func _apply_scale() -> void:
 		return
 	scale = Vector2.ONE * ui_scale
 	place_full(hud)
-	place_full(panel, panel_scale(InventoryPanel.PANEL) / ui_scale)
+	fit_panel()
 	place_full(journal, panel_scale(Vector2(JournalPanel.W, JournalPanel.H)) / ui_scale)
 	pause.apply_scale(panel_scale(Vector2(PauseMenu.COL_W + 40.0, PauseMenu.DESIGN_H)))
+
+
+## Подогнать инвентарь под экран по его текущему размеру: на телефоне без сундука
+## панель компактная (InventoryPanel.PANEL_COMPACT) и потому крупнее.
+func fit_panel() -> void:
+	if panel == null:
+		return
+	# Телефон: при открытой панели из кнопок видна только «I» (закрыть) — панель встаёт
+	# левее неё, чтобы кнопка не лежала на рецептах.
+	var reserve: float = 0.0
+	var tc: Node = get_tree().get_first_node_in_group("touch_controls") if touch_on else null
+	if tc != null and (tc.get("btn_center") as Dictionary).has("inv"):
+		var c: Vector2 = tc.btn_center["inv"]
+		var r: float = float(tc.btn_radius["inv"])
+		reserve = maxf(0.0, get_viewport().get_visible_rect().size.x - (c.x - r) + 6.0)
+	var vp: Vector2 = get_viewport().get_visible_rect().size - Vector2(reserve, 0.0)
+	var f: float = panel_scale(panel.panel_size(), vp)
+	place_full(panel, f / ui_scale)
+	panel.reserve_right = reserve / f
+
+
+## Тап по карточке «Сделай …»: рюкзак открыт, нужный рецепт подсвечен.
+func open_craft(item_id: int) -> void:
+	if player == null:
+		return
+	journal.close()
+	if not panel.visible:
+		panel.open(player)
+	panel.focus_recipe(item_id)
+
+
+## «✕» на панели инвентаря.
+func panel_close() -> void:
+	panel.close()
 
 
 ## Коэффициент при запуске: из профиля; поля нет (первый запуск) — от экрана, и записать.

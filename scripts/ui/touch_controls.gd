@@ -278,7 +278,13 @@ func _team_rows() -> int:
 func _shown(id: String, blocking: bool) -> bool:
 	if UI.pause != null and UI.pause.visible:
 		return false   # #119: в паузе — только её панель
-	if blocking and id != "inv" and id != "journal":
+	if blocking:
+		# Открыто окно: видна только его кнопка-переключатель (закрыть тем же тапом).
+		# Остальные лежали бы поверх панели — на телефоне она почти во весь экран.
+		if UI.panel != null and UI.panel.visible:
+			return id == "inv"
+		if UI.journal != null and UI.journal.visible:
+			return id == "journal"
 		return false
 	return id != "g" or rollcall_shown()
 

@@ -61,6 +61,16 @@ var together_button: Button
 var settings_button: Button
 ## Глава, которую запустит «Играть» ("" — все пройдены: «Играть» ведёт в свободную игру).
 var play_chapter: String = ""
+## Телефонная вёрстка: −1 — определить (detect_compact), 0 — ПК, 1 — телефон. Тест задаёт
+## до add_child.
+var compact: int = -1
+## Коэффициент меню на телефоне (_fit_menu); на ПК 1.
+var menu_scale: float = 1.0
+## Телефон: кнопка «Герой: ник» на главном экране и экран «Твой герой».
+var hero_button: Button = null
+var hero_preview: AvatarPreview = null
+var _hero_page: VBoxContainer = null
+var _hero_nick_box: VBoxContainer = null
 var net_buttons: Array[Button] = []
 var status_label: Label
 var version_label: Label
@@ -97,6 +107,9 @@ func _ready() -> void:
 	refresh_play()
 	_refresh_look()
 	_on_nick_changed(nick_edit.text)
+	if compact == 1:
+		get_viewport().size_changed.connect(_fit_menu)
+		_fit_menu.call_deferred()
 	# Меню — сцена целиком: игровые автозагрузки спят, HUD не виден.
 	if get_parent() == get_tree().root:
 		_paused_tree = true
@@ -166,6 +179,12 @@ func randomize_look() -> void:
 func _on_nick_changed(text: String) -> void:
 	var err: String = Net.nick_error(text)
 	nick_error_label.text = ("Ник: " + err) if err != "" else ""
+	if hero_button != null:
+		hero_button.text = "Герой: %s" % (text.strip_edges() if err == "" else "имя?")
+		if err != "":
+			play_hint_label.text = "Имя не подходит — нажми «Герой» и поправь."
+		else:
+			refresh_play()
 	single_button.disabled = err != ""
 	campaign_button.disabled = err != ""   # ADR-004
 	play_button.disabled = err != ""
@@ -206,6 +225,8 @@ func _refresh_look() -> void:
 	if color_swatch != null:
 		color_swatch.color = Avatar.suit_color(profile.look)
 	preview.look = profile.look
+	if hero_preview != null:
+		hero_preview.look = profile.look
 	Net.local_profile = profile.to_net()
 
 
@@ -222,13 +243,16 @@ func _build() -> void:
 	_center = center
 	main_page = page
 
+	if compact < 0:
+		compact = 1 if detect_compact() else 0
 	var title: Label = _label("ГЛИТЧ-КОРЕ", 48, ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
-	var sub: Label = _label("Экспедиция «Кербер-9». Связь с орбитой потеряна.", 18,
-			Color(0.75, 0.82, 0.92))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	page.add_child(sub)
+	if compact == 0:
+		var sub: Label = _label("Экспедиция «Кербер-9». Связь с орбитой потеряна.", 18,
+				Color(0.75, 0.82, 0.92))
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		page.add_child(sub)
 
 	var cols: HBoxContainer = HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 64)
@@ -247,6 +271,13 @@ func _build() -> void:
 	preview.scale = Vector2(PREVIEW_SCALE, PREVIEW_SCALE)
 	preview.position = Vector2(COL_W * 0.5, STAGE_H - Avatar.SIZE.y * 0.5 * PREVIEW_SCALE - 12.0)
 	stage.add_child(preview)
+	# Телефон: имя и вид — на своём экране «Твой герой», здесь — герой и кнопка к нему.
+	var look_box: VBoxContainer = left
+	if compact == 1:
+		hero_button = _button("")
+		hero_button.pressed.connect(show_screen.bind("hero"))
+		left.add_child(hero_button)
+		look_box = _build_hero_page()
 	var head: HBoxContainer = HBoxContainer.new()
 	var head_l: Label = _label("Вид персонажа", 20, ACCENT)
 	head_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -255,9 +286,9 @@ func _build() -> void:
 	random_button.custom_minimum_size = Vector2(150, BUTTON_H)
 	random_button.pressed.connect(randomize_look)
 	head.add_child(random_button)
-	left.add_child(head)
+	look_box.add_child(head)
 	for i in Profile.Look.PARTS:
-		left.add_child(_look_row(i))
+		look_box.add_child(_look_row(i))
 
 	# --- Правая колонка (детское меню): ник, одна большая «Играть» — следующая глава,
 	# «Продолжить» свой мир, «Главы» и «Свободная игра», «Вместе» и «Настройки», «Выход».
@@ -266,18 +297,19 @@ func _build() -> void:
 	right.custom_minimum_size = Vector2(COL_W, 0)
 	right.add_theme_constant_override("separation", 8)
 	cols.add_child(right)
-	right.add_child(_label("Как тебя зовут?", 20, ACCENT))
+	var nick_box: VBoxContainer = _hero_nick_box if compact == 1 else right
+	nick_box.add_child(_label("Как тебя зовут?", 20, ACCENT))
 	nick_edit = LineEdit.new()
 	nick_edit.text = profile.nick
 	nick_edit.max_length = Net.NICK_MAX + 8
 	nick_edit.placeholder_text = "Имя: от 2 до 16 букв"
 	nick_edit.custom_minimum_size = Vector2(0, BUTTON_H)
 	nick_edit.text_changed.connect(_on_nick_changed)
-	right.add_child(nick_edit)
+	nick_box.add_child(nick_edit)
 	nick_error_label = _label("", 14, Color(1.0, 0.55, 0.45))
 	nick_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nick_error_label.custom_minimum_size = Vector2(COL_W, 18)
-	right.add_child(nick_error_label)
+	nick_box.add_child(nick_error_label)
 
 	# Главная кнопка: следующая непройденная глава одним тапом.
 	play_button = _button("")
@@ -346,6 +378,59 @@ func _refresh_hotbar_button() -> void:
 ## Первый экран — одна большая «Играть»: следующая непройденная глава. Остальное —
 ## на своих экранах: «Свободная игра» (номер мира, одна жизнь, новый мир, загрузить),
 ## «Вместе по сети» (создать, найти, по IP), «Настройки» (надписи, хотбар, глитч).
+
+## Телефон (§ 8.3): сенсорный экран, флаг --touch или крупный «Размер надписей». Тогда меню
+## растёт под экран (_fit_menu), а имя и вид героя — на своём экране «Твой герой».
+static func detect_compact() -> bool:
+	return DisplayServer.is_touchscreen_available() or OS.get_cmdline_user_args().has("--touch") \
+			or UI.ui_scale >= 1.5
+
+
+## Экран «Твой герой» (только на телефоне): большое превью, имя, вид. Возвращает
+## колонку, куда _build допишет строки вида; имя ляжет в _hero_nick_box сверху.
+func _build_hero_page() -> VBoxContainer:
+	var page: VBoxContainer = _net_page("Твой герой")
+	page.custom_minimum_size = Vector2(0, 0)
+	_hero_page = page
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 32)
+	page.add_child(row)
+	var stage: Control = Control.new()
+	stage.custom_minimum_size = Vector2(220, 260)
+	row.add_child(stage)
+	hero_preview = AvatarPreview.new()
+	hero_preview.scale = Vector2(PREVIEW_SCALE * 1.3, PREVIEW_SCALE * 1.3)
+	hero_preview.position = Vector2(110, 250 - Avatar.SIZE.y * 0.5 * PREVIEW_SCALE * 1.3)
+	stage.add_child(hero_preview)
+	var content: VBoxContainer = VBoxContainer.new()
+	content.custom_minimum_size = Vector2(COL_W, 0)
+	content.add_theme_constant_override("separation", 8)
+	row.add_child(content)
+	_hero_nick_box = VBoxContainer.new()
+	_hero_nick_box.add_theme_constant_override("separation", 6)
+	content.add_child(_hero_nick_box)
+	var done: Button = _button("Готово")
+	_style_primary(done)
+	done.pressed.connect(show_screen.bind("main"))
+	page.add_child(done)
+	return content
+
+
+## Меню под экран телефона: коэффициент — «Размер надписей», но страница текущего
+## экрана целиком влезает. На ПК при 100 % ничего не меняется.
+func _fit_menu() -> void:
+	if compact != 1 or not screens.has(current_screen):
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var need: Vector2 = (screens[current_screen] as Control).get_combined_minimum_size()
+	var f: float = minf(UI.ui_scale, minf((vp.x - 40.0) / maxf(need.x, 1.0), (vp.y - 24.0) / maxf(need.y, 1.0)))
+	f = maxf(1.0, f)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	position = Vector2.ZERO
+	scale = Vector2.ONE * f
+	size = vp / f
+	menu_scale = f
+
 
 ## Главная кнопка — заливка цвета акцента, чтобы её было видно первой.
 func _style_primary(b: Button) -> void:
@@ -737,6 +822,8 @@ func _build_net_screens() -> void:
 	_build_free_screen()       # детское меню: свободная игра
 	_build_together_screen()   # детское меню: вместе по сети
 	_build_settings_screen()   # детское меню: настройки
+	if _hero_page != null:
+		screens["hero"] = _hero_page   # телефон: имя и вид героя
 	_build_host_screen()
 	_build_browser_screen()
 	_build_ip_screen()
@@ -780,6 +867,7 @@ func show_screen(screen: String) -> void:
 		(screens[k] as Control).visible = k == screen
 	if screen != "main":
 		status_label.text = ""
+	_fit_menu()
 
 
 func _net_page(title: String) -> VBoxContainer:

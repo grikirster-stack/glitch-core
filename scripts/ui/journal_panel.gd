@@ -91,7 +91,15 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 
 
+## «✕» — закрыть (на телефоне J и Esc под рукой нет).
+func _close_rect() -> Rect2:
+	return Rect2(_panel_pos() + Vector2(W - 38.0, 8.0), Vector2(30.0, 30.0))
+
+
 func _click(pos: Vector2) -> void:
+	if _close_rect().has_point(pos):
+		close()
+		return
 	for i in Lore.chapter_count():
 		if _chapter_rect(i).has_point(pos) and Tech.is_chapter_read(i):
 			selected = i
@@ -107,15 +115,22 @@ func _draw() -> void:
 	draw_string(font, o + Vector2(16, 26), "ЖУРНАЛ ЭКСПЕДИЦИИ «%s»" % Lore.CREW_NAME,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"], Color(0.95, 0.9, 0.72))
 	draw_string(font, o + Vector2(16, 26), "глав %d/%d · обрывков %d" % [Tech.read_chapters.size(),
-			Lore.chapter_count(), Tech.fragments.size()], HORIZONTAL_ALIGNMENT_RIGHT, W - 32, UI.FONT["small"],
+			Lore.chapter_count(), Tech.fragments.size()], HORIZONTAL_ALIGNMENT_RIGHT, W - 72, UI.FONT["small"],
 			Color(0.65, 0.65, 0.58))
+	var cr: Rect2 = _close_rect()
+	draw_rect(cr, Color(0.12, 0.12, 0.10))
+	draw_rect(cr, Color(0.75, 0.68, 0.45, 0.8), false, 1.0)
+	draw_line(cr.position + Vector2(9, 9), cr.end - Vector2(9, 9), Color(0.95, 0.9, 0.72), 2.0)
+	draw_line(Vector2(cr.end.x - 9, cr.position.y + 9), Vector2(cr.position.x + 9, cr.end.y - 9),
+			Color(0.95, 0.9, 0.72), 2.0)
 	_draw_crew(o, font)
 	_draw_chapters(o, font)
 	_draw_text(o, font)
 	_draw_blueprints(o, font)
 	_draw_fragments(o, font)
 	draw_string(font, o + Vector2(16, H - 10),
-			"ЛКМ по главе — читать   колесо — листать обрывки   J/ESC — закрыть",
+			"Тап по главе — читать   палец — листать обрывки   × — закрыть" if UI.touch_on
+			else "ЛКМ по главе — читать   колесо — листать обрывки   J/ESC — закрыть",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
 
 
