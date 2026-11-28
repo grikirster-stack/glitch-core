@@ -180,6 +180,20 @@ const CONTROLS_CAPS: Array = [
 	[["A  D", "идти"], ["ПРОБЕЛ", "прыжок"], ["@L", "копать"], ["@R", "поставить"]],
 	[["E", "действие"], ["I", "рюкзак"], ["Q", "импульс"], ["ESC", "пауза"]],
 ]
+## Плашка «Новый цвет!» (ADR-005 § 13): первый раз за игру луч нового цвета — праздник
+## и одна строка, что этот цвет делает. Так ребёнок сам собирает таблицу цветов § 5.
+const DISC_SEC: float = 4.0
+## Порядок, если в кадре сразу несколько новых: основные, потом смеси, белый.
+const DISC_ORDER: Array[int] = [1, 2, 4, 3, 6, 5, 7]
+const DISC_TEXT: Dictionary = {
+	1: "Маяк под красным жжёт фантомов",
+	2: "Маяк под зелёным чинит постройки",
+	4: "Маяк под синим морозит фантомов",
+	3: "Маяк под жёлтым светит ярко — эхо уходит",
+	6: "Маяк под голубым ставит купол-щит",
+	5: "Маяк под пурпурным манит рой к себе",
+	7: "Белый показывает руду сквозь стены",
+}
 ## Сколько секунд забега видна подсказка управления (последние 6 — затухает).
 const CONTROLS_SEC: float = 22.0
 const HINT_INSERTER: String = "ПКМ — повернуть · [E] с предметом — фильтр"
@@ -287,6 +301,14 @@ var mark_rect: Rect2i = Rect2i()
 var _mark_progress: float = -1.0
 
 # ------------------------------------------------------------ ВНУТРЕННЕЕ
+## Предпросмотр стройки: призрак блока и пунктир луча (BuildFx, в мире).
+const BUILD_FX: Script = preload("res://scripts/ui/build_fx.gd")
+var _build_fx: Node2D = null
+## «Новый цвет!»: найденные цвета (бит 1 << маска), что показываем и сколько ещё.
+var colors_seen: int = 0
+var disc_color: int = 0
+var disc_t: float = 0.0
+var _disc_check: float = 0.0
 var _cross: Control = null
 var _card_hit: Control = null   ## кликабельная карточка «Сейчас»
 var _tc: Node = null   ## TouchControls (без типа — цикл зависимостей)
@@ -360,6 +382,9 @@ func _ready() -> void:
 	# Мировой узел кладём в корень вьюпорта: его трансформ — трансформ камеры.
 	get_tree().root.add_child.call_deferred(_world_mark)
 	tree_exiting.connect(_drop_world_mark)
+	_build_fx = BUILD_FX.new()
+	get_tree().root.add_child.call_deferred(_build_fx)
+	colors_seen = Profile.read_colors_seen()
 	_cross = _make_layer(_draw_cross_layer)
 	_card_hit = Control.new()
 	_card_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -427,7 +452,10 @@ func _process(delta: float) -> void:
 
 	# Основной слой: каждый кадр — пока идёт анимация (и ещё один кадр после неё),
 	# иначе — только при смене ключа.
-	var anim: bool = damage_flash > 0.0 or fading \
+	if _build_fx != null:
+		_build_fx.set("player", player)
+	_update_discovery(delta)
+	var anim: bool = damage_flash > 0.0 or fading or disc_t > 0.0 \
 			or (Game.game_time < CONTROLS_SEC and Game.game_time > CONTROLS_SEC - 6.0)
 	_fill_key()
 	if anim or _animating or _key != _last_key:
@@ -1519,6 +1547,11 @@ func _on_card_input(event: InputEvent) -> void:
 		pressed = (event as InputEventScreenTouch).pressed
 	if not pressed:
 		return
+	# «Сделай горелку / зеркало / смеситель»: тап открывает рюкзак на нужном рецепте.
+	if card_text.begins_with("Сделай") and card_icon > 0 and player != null:
+		_card_hit.accept_event()
+		UI.open_craft(card_icon)
+		return
 	if card_at == Vector2.INF or player == null or player.camera == null:
 		return
 	_card_hit.accept_event()
@@ -1888,6 +1921,9 @@ func _drop_world_mark() -> void:
 	if _world_mark != null and is_instance_valid(_world_mark):
 		_world_mark.queue_free()
 	_world_mark = null
+	if _build_fx != null and is_instance_valid(_build_fx):
+		_build_fx.queue_free()
+	_build_fx = null
 
 
 func _redraw_world_mark() -> void:
@@ -3833,6 +3869,10 @@ func _draw() -> void:
 					Color(n["color"].r, n["color"].g, n["color"].b, a))
 			y -= ROW_H
 
+	# ---- «Новый цвет!» --------------------------------------------------------
+	if disc_t > 0.0 and disc_color > 0:
+		_draw_discovery(font, w)
+
 	# ---- Хотбар --------------------------------------------------------------
 	if player:
 		_draw_hotbar(font)
@@ -3852,9 +3892,9 @@ func _draw() -> void:
 
 	# ---- Подсказка управления (затухает) ------------------------------------
 	# На телефоне три строки CONTROLS_TOUCH закрывали карточку и мир: ввод —
-	# одна строка в нижней плашке (_intro_line). На ПК — клавиши картинками, под окнами
-	# и паузой не видна.
-	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking():
+	# одна строка в нижней плашке (_intro_line). На ПК — клавиши картинками, под окнами,
+	# паузой и баннером «Новый цвет!» не видна.
+	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking() and disc_t <= 0.0:
 		_draw_controls(font, w, clampf((CONTROLS_SEC - Game.game_time) / 6.0, 0.0, 1.0))
 
 	# ---- Ночь: уголки-скобки опасности по краям (ADR-003 § 3.2) ------------
@@ -3910,6 +3950,77 @@ func _draw_controls(font: Font, w: float, ta: float) -> void:
 			x += cap_w + 8.0
 			_text_outlined(font, Vector2(x, y + 19.0), String(it[1]), fb, Color(C_LINE, ta))
 			x += _tw(String(it[1]), fb) + ITEM_GAP
+
+
+## Раз в 0,5 с: какие цвета сейчас горят в лучах мира. Новый за всю игру — плашка,
+## звук и кольцо у героя; запоминается в профиле. Одна плашка за раз.
+func _update_discovery(delta: float) -> void:
+	if disc_t > 0.0:
+		disc_t = maxf(0.0, disc_t - delta)
+	_disc_check -= delta
+	if _disc_check > 0.0 or player == null or World.beams == null:
+		return
+	_disc_check = 0.5
+	if disc_t > 0.5:
+		return
+	var present: int = 0
+	var cells: Dictionary = World.beams.cells
+	for k in cells:
+		var v: int = int(cells[k]) & 7
+		if v > 0:
+			present |= 1 << v
+	var fresh: int = present & ~colors_seen
+	if fresh == 0:
+		return
+	for c in DISC_ORDER:
+		if fresh & (1 << c):
+			show_discovery(c)
+			return
+
+
+## Показать плашку цвета c (маска Beams) и запомнить его найденным.
+func show_discovery(c: int) -> void:
+	colors_seen |= 1 << c
+	Profile.write_colors_seen(colors_seen)
+	disc_color = c
+	disc_t = DISC_SEC
+	Sfx.play("power", -6.0)
+	if player != null and is_instance_valid(player):
+		UI.flash_ring(player.global_position, Beams.COLOR[c])
+
+
+## Сколько цветов уже найдено (из семи).
+func colors_found() -> int:
+	var n: int = 0
+	for c in range(1, 8):
+		if colors_seen & (1 << c):
+			n += 1
+	return n
+
+
+## Плашка «НОВЫЙ ЦВЕТ: …»: квадрат цвета, что он делает, «найдено N из 7».
+func _draw_discovery(font: Font, w: float) -> void:
+	var a: float = clampf(minf(disc_t, DISC_SEC - disc_t) / 0.3, 0.0, 1.0)
+	var ft: int = UI.FONT["title"]
+	var fb: int = UI.FONT["body"]
+	var fs: int = UI.FONT["small"]
+	var title: String = "НОВЫЙ ЦВЕТ: " + String(Beams.NAME[disc_color]).to_upper()
+	var line: String = String(DISC_TEXT.get(disc_color, ""))
+	var count: String = "Цветов найдено: %d из 7" % colors_found()
+	var tw: float = maxf(_tw(title, ft), maxf(_tw(line, fb), _tw(count, fs)))
+	var bw: float = minf(tw + 80.0, w - 2.0 * PAD)
+	var r: Rect2 = Rect2((w - bw) * 0.5, size.y * 0.2, bw, 92.0)
+	var col: Color = Beams.COLOR[disc_color]
+	draw_rect(r, Color(C_PLATE, 0.92 * a))
+	draw_rect(r, Color(col, 0.9 * a), false, 2.0)
+	var sw: Rect2 = Rect2(r.position + Vector2(14, 18), Vector2(40, 40))
+	draw_rect(sw, Color(col, a))
+	draw_rect(sw, Color(C_LINE, 0.8 * a), false, 1.0)
+	var tx: float = r.position.x + 68.0
+	var maxw: float = r.size.x - 80.0
+	_text_outlined(font, Vector2(tx, r.position.y + 32), _fit_text(title, ft, maxw), ft, Color(col.lightened(0.35), a))
+	_text_outlined(font, Vector2(tx, r.position.y + 58), _fit_text(line, fb, maxw), fb, Color(C_LINE, a))
+	_text_outlined(font, Vector2(tx, r.position.y + 80), _fit_text(count, fs, maxw), fs, Color(C_LINE, 0.75 * a))
 
 
 ## Ширина «клавиши» подсказки: текст с полями или картинка мыши.

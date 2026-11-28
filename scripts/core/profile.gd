@@ -206,6 +206,27 @@ func save_to(path: String = "") -> Error:
 	return cfg.save(path)
 
 
+## Найденные цвета луча (плашка «Новый цвет!», HUD): бит 1 << маска Beams. Один раз за
+## всю игру, а не за забег: праздник первого жёлтого не повторяется в каждой главе.
+static func read_colors_seen(path: String = "") -> int:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return 0
+	var v: Variant = cfg.get_value("play", "colors_seen", 0)
+	return int(v) if v is int else 0
+
+
+static func write_colors_seen(mask: int, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("play", "colors_seen", mask)
+	cfg.save(path)
+
+
 ## «Меньше глитча» из файла, не создавая профиль (игра запущена без меню: --test,
 ## --scenario, сеть). Нет файла или битое поле — false.
 ## В тестовом прогоне по умолчанию — файл теста (нет — false): итог не зависит от

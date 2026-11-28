@@ -245,6 +245,7 @@ class Runner extends Node:
 		_check_profile()
 		_check_menu()
 		_check_update()        # проверка обновления (#300), без сети
+		_check_compact()       # телефон: экран «Твой герой», меню под экран
 		_check_saves()         # «Загрузить» (#132)
 		_check_net_forms()     # MP-H (#93)
 		_check_discovery()     # MP-H (#93)
@@ -576,6 +577,30 @@ class Runner extends Node:
 		menu.queue_free()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
 
+
+	# --- Телефон (§ 8.3): имя и вид — на экране «Твой герой», на главном — кнопка «Герой».
+	func _check_compact() -> void:
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", TestEnv.file(TMP_PROFILE))
+		menu.set("compact", 1)
+		add_child(menu)
+		_ok("телефон: экран «Твой герой», кнопка «Герой: ник», имени и стрелок на главном нет",
+				menu.screens.has("hero") and menu.hero_button != null
+				and String(menu.hero_button.text).begins_with("Герой: ")
+				and not menu.nick_edit.is_visible_in_tree()
+				and not (menu.look_arrows[0] as Button).is_visible_in_tree()
+				and menu.look_arrows.size() == Profile.Look.PARTS * 2, str(menu.hero_button.text))
+		menu.show_screen("hero")
+		_ok("«Герой» — имя и стрелки вида видны", menu.current_screen == "hero"
+				and menu.nick_edit.is_visible_in_tree() and (menu.look_arrows[0] as Button).is_visible_in_tree())
+		menu.step_part(Profile.Look.COLOR, 1)
+		_ok("превью экрана героя — того же вида", menu.hero_preview != null
+				and menu.hero_preview.look == menu.profile.look)
+		menu.go_back()
+		_ok("«Назад» с экрана героя — главный экран", menu.current_screen == "main")
+		_ok("меню не меньше 100 %", float(menu.menu_scale) >= 1.0, str(menu.menu_scale))
+		menu.queue_free()
+		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
 
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:
