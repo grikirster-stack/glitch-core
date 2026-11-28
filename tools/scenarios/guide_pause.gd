@@ -65,6 +65,7 @@ func run() -> void:
 	_flush()
 	ok("панель вплотную к грядке преградила свет", not bed.lit
 			and hud._guide_white_wall(bed) == origin + Vector2i.LEFT)
+	await _recover(hud, bed, origin + Vector2i.LEFT)
 	World.set_tile(origin.x - 2, origin.y, IDs.T.ROOM_PANEL)
 	bed.tray = Balance.SPORE_BED_TRAY
 	var saw_full: bool = await wait_until(func() -> bool:
@@ -78,6 +79,44 @@ func run() -> void:
 	ok("ночь: «Ночь: свет гаснет»", saw_night, "«%s»" % hud.guide_pause)
 	Game.time_of_day = 0.30
 	finish()
+
+
+## Восстановление обычным вводом (#318): перекрывшую луч панель снимают копкой ЛКМ
+## пустой рукой — белый снова на грядке, причина паузы уходит, панель в рюкзаке.
+## Раньше этот шаг замеряли только по коду: стенд пробовал ЛКМ и X, а не копку.
+func _recover(hud: HUD, bed: SporeBed, blocker: Vector2i) -> void:
+	var was_pos: Vector2 = player.global_position
+	var stand: Vector2i = blocker + Vector2i.LEFT
+	World.set_tile(stand.x, stand.y + 1, IDs.T.STONE)
+	stand_at_cell(stand)
+	player.vel = Vector2.ZERO
+	for i in player.inv.hotbar_size:
+		if player.inv.slots[i].is_empty():
+			player.inv.selected = i
+			break
+	var panels0: int = player.inv.count_of(IDs.I.PANEL)
+	aim(World.cell_to_world(blocker))
+	await wait(0.15)
+	press_mouse(MOUSE_BUTTON_LEFT)
+	var dug: bool = await wait_until(func() -> bool: return World.get_tile_v(blocker) == IDs.T.AIR,
+			DB.tile_hard(IDs.T.ROOM_PANEL) * 1.5 + 2.0)
+	release_mouse(MOUSE_BUTTON_LEFT)
+	_flush()
+	var relit: bool = await wait_until(func() -> bool: return bed.lit, 2.0)
+	ok("панель снята ЛКМ — белый снова на грядке", dug and relit,
+			"плитка %d, lit %s" % [World.get_tile_v(blocker), str(bed.lit)])
+	var cleared: bool = await wait_until(func() -> bool:
+		return not hud.guide_pause.begins_with("Луч перекрыт") and hud.guide_pause != "Нет белого луча", 1.5)
+	ok("причина паузы ушла вместе с перекрытием", cleared, "«%s»" % hud.guide_pause)
+	var back: bool = await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.PANEL) > panels0, 3.0)
+	ok("снятая панель вернулась в рюкзак", back, "%d → %d" % [panels0, player.inv.count_of(IDs.I.PANEL)])
+	clear_input()
+	World.set_tile(blocker.x, blocker.y, IDs.T.ROOM_PANEL)
+	World.set_tile(stand.x, stand.y + 1, IDs.T.AIR)
+	player.global_position = was_pos
+	player.vel = Vector2.ZERO
+	_flush()
 
 
 func _air(x0: int, y0: int, x1: int, y1: int) -> void:
