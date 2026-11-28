@@ -162,6 +162,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_SIREN: "[E] — сирену",
 	HINT_LENS: "[E] — линзу",
 	HINT_PHAROS: "Тап — прожектор",
+	HINT_HOLE: HINT_HOLE_TOUCH,
 	HINT_SPORE_BED: "[E] — волокно",
 	HINT_PRESS: "Тап E — забрать панели",
 }
@@ -198,6 +199,9 @@ const DISC_TEXT: Dictionary = {
 const CONTROLS_SEC: float = 22.0
 const HINT_INSERTER: String = "ПКМ — повернуть · [E] с предметом — фильтр"
 const HINT_HIDING: String = "Вы в вентиляции. [V] — вылезть"
+## Яма глубже прыжка (присоски скафандра, плейтест): как вылезти. Телефон — TOUCH_HINTS.
+const HINT_HOLE: String = "Прижмись к стене и держи прыжок — вылезешь"
+const HINT_HOLE_TOUCH: String = "Джойстик вверх и к стене — вылезешь"
 const HINT_REPAIR: String = "Удерживай [E] с камнем или хламом"
 const HINT_LOAD: String = "[E] — загрузить в постройку"
 ## Разбор постройки: E удерживать — снять машину и вернуть предмет в рюкзак.
@@ -554,7 +558,7 @@ func _update_hint(delta: float) -> void:
 	var pos: Vector2 = player.global_position
 	if _hint_t > 0.0 and pos.distance_squared_to(_hint_pos) < 0.25 \
 			and World.machines.size() == _hint_machines and player.hiding == _hint_hiding \
-			and player.building_cell == _hint_cell:
+			and player.building_cell == _hint_cell and not bool(player.get("in_hole")):
 		return
 	_hint_t = HINT_RECHECK_SEC
 	_hint_pos = pos
@@ -647,6 +651,9 @@ func _compute_hint(_pos: Vector2) -> String:
 	# Питание терминалов — через кэш HUD (_terminal_powered).
 	var tg: Dictionary = player.interact_target(_terminal_powered)
 	if tg.is_empty():
+		# Пусто вокруг, а герой в яме глубже прыжка — как вылезти (присоски).
+		if place == "" and bool(player.get("in_hole")):
+			return HINT_HOLE
 		return place
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
 	if place != "" and tg.get("cell") != player.building_cell:

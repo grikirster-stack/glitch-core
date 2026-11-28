@@ -62,8 +62,15 @@ func stages() -> Array:
 			"hint": "Ядро лежит в сундуке у лагеря",
 			"say": ["Ядро — предмет. Поставь его, где хочешь.",
 					"Топливо на семь цветов — там же."],
-			"goals": [["Поставь ядро", func() -> Vector2i: return flag(Game.core_placed()),
-				IDs.I.RAINBOW_CORE]],
+			# Сначала — взять из сундука (маркер на нём), потом поставить: раньше карточка
+			# сразу говорила «Поставь ядро», а ядра в руках не было (плейтест, § 13).
+			"goals": [
+				["Возьми ядро из сундука", func() -> Vector2i:
+					return flag(Game.core_placed() or heroes_have(IDs.I.RAINBOW_CORE) > 0),
+					IDs.I.RAINBOW_CORE, func() -> Vector2: return LightLate.world_at(LightLate.CHEST),
+					"E у сундука — забери ядро и топливо"],
+				["Поставь ядро", func() -> Vector2i: return flag(Game.core_placed()),
+					IDs.I.RAINBOW_CORE, Callable(), "Ядро ставят, где хочешь"]],
 			"done": _lock_core},
 		{"title": "Дуги",
 			"hint": "Каждый чистый цвет луча зажигает свою дугу",

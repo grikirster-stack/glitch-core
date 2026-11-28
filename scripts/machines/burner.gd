@@ -24,6 +24,7 @@ var enabled: bool = true
 
 var _pull_t: float = 0.0
 var _lit: bool = false
+var _lit_color: int = 0
 var _interact_frame: int = -10
 
 
@@ -40,7 +41,10 @@ func _process(delta: float) -> void:
 	if not Net.is_authority():   # СЕТЬ (ADR-002): топливо считает хост, клиент рисует по net_state
 		queue_redraw()
 		return
-	var was: bool = burning()
+	# С прошлым кадром (_lit, _lit_color), не с началом этого: add_fuel, рубильник и сеть
+	# меняют пламя между кадрами. Цвет — тоже: догорел уголь, следом медь — луч зелёный.
+	var was: bool = _lit
+	var was_color: int = _lit_color
 	if enabled:
 		if burn_left <= 0.0:
 			_ignite()
@@ -52,9 +56,10 @@ func _process(delta: float) -> void:
 	if _pull_t <= 0.0:
 		_pull_t = PULL_PERIOD
 		_pull_from_chests()
-	if burning() != was:
+	if burning() != was or (burning() and color != was_color):
 		_mark_beam()
 	_lit = burning()
+	_lit_color = color if _lit else 0
 	queue_redraw()
 
 
@@ -119,6 +124,11 @@ func add_fuel(item_id: int, count: int) -> int:
 		fuel.append([item_id, take])
 	if burn_left <= 0.0 and enabled:
 		_ignite()
+		# Зажглась прямо здесь (E с углём, сундук рядом) — луч должен появиться сразу.
+		# Раньше _process видел «уже горит» и карту лучей не помечал: луч ждал, пока
+		# в мире что-нибудь не копнут (плейтест ботом, ноябрь 2026).
+		if burning():
+			_mark_beam()
 	queue_redraw()
 	return take
 

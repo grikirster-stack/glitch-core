@@ -65,38 +65,45 @@ func _dig() -> void:
 	var t0: float = now()
 	var vein: Vector2i = CampaignBase.coal_spot()
 	var coal_n: int = 0
-	for dy in range(CampaignBase.COAL_N):
-		if World.get_tile(vein.x, vein.y - 2 + dy) == IDs.T.COAL_ORE:
+	for c in CampaignBase.coal_cells():
+		if World.get_tile_v(c) == IDs.T.COAL_ORE:
 			coal_n += 1
 	ok("жила: 6 клеток угля в 10 от базы", coal_n == 6
 			and absi(vein.x - World.beacon_cell.x) == 10, "клеток %d, dx %d" % [coal_n,
 			vein.x - World.beacon_cell.x])
-	# Герой в ходе, лицом к жиле. Дальняя клетка — за стеной угля.
-	stand_at_cell(vein + Vector2i(1, -1))
-	player.facing = -1
-	aim(World.cell_to_world(vein + Vector2i(-1, 0)))
+	# Пещерка у входа (плейтест): 2 ряда воздуха, пол — камень, жила сбоку.
+	var door0: Vector2i = CampaignBase.camp_door()
+	var cave: Vector2i = Vector2i(vein.x - 1, vein.y)
+	ok("от входа вниз — пещерка к жиле", World.get_tile_v(cave) == IDs.T.AIR
+			and World.get_tile_v(cave + Vector2i(0, -1)) == IDs.T.AIR
+			and World.get_tile_v(cave + Vector2i(0, 1)) == IDs.T.STONE
+			and World.get_tile_v(Vector2i(door0.x, door0.y + 1)) == IDs.T.AIR, str(cave))
+	# Герой в пещерке, лицом к жиле. Дальняя клетка грозди — за ближними.
+	stand_at_cell(cave)
+	player.facing = 1
+	var far: Vector2i = vein + Vector2i(2, 0)
+	aim(World.cell_to_world(far))
 	press_mouse(MOUSE_BUTTON_LEFT)
 	await wait(0.15)
-	var crossed: bool = player.dig_denied_t > 0.0 and player.dig_denied_cell == vein + Vector2i(-1, 0)
-	ok("клетка за стеной — красный крест", crossed or player.dig_cell != vein + Vector2i(-1, 0),
+	var crossed: bool = player.dig_denied_t > 0.0 and player.dig_denied_cell == far
+	ok("клетка за стеной — красный крест", crossed or player.dig_cell != far,
 			"dig %s denied %s t %.2f" % [str(player.dig_cell), str(player.dig_denied_cell), player.dig_denied_t])
 	release_mouse(MOUSE_BUTTON_LEFT)
-	# Копаем верхние клетки жилы, пока не наберём 5 угля.
+	# Копаем гроздь из пещерки, не спускаясь, пока не наберём 5 угля.
 	var dug: int = 0
-	for dy in range(CampaignBase.COAL_N):
+	for c in CampaignBase.coal_cells():
 		if player.inv.count_of(IDs.I.COAL) >= 5:
 			break
-		var c: Vector2i = Vector2i(vein.x, vein.y - 2 + dy)
-		stand_at_cell(c + Vector2i(1, 0))
-		player.facing = -1
 		aim(World.cell_to_world(c))
 		press_mouse(MOUSE_BUTTON_LEFT)
-		var broke: bool = await wait_until(func() -> bool: return World.get_tile_v(c) == IDs.T.AIR, 4.0)
+		var broke: bool = await wait_until(func() -> bool: return World.get_tile_v(c) == IDs.T.AIR, 6.0)
 		release_mouse(MOUSE_BUTTON_LEFT)
 		if broke:
 			dug += 1
 			_pick_near(c)
 	print("  [пауза] глава 1: копка без ожидания, действий подряд")
+	ok("весь уголь — из пещерки, герой не спускался", World.world_to_cell(player.global_position).y <= cave.y + 1,
+			str(World.world_to_cell(player.global_position)))
 	ok("накопано 5 угля", player.inv.count_of(IDs.I.COAL) >= 5, "уголь %d, клеток %d" % [
 			player.inv.count_of(IDs.I.COAL), dug])
 	# Карточку читаем до победы: последний этап закрывается в том же кадре,
