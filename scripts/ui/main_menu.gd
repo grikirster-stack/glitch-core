@@ -36,6 +36,8 @@ const STAGE_H: float = 180.0
 const TURN_EVERY: float = 2.0
 ## Высота кнопок, px при высоте экрана 720 — палец попадает (≈ 7 мм на телефоне).
 const BUTTON_H: float = 52.0
+## Высота главной кнопки «Играть», px.
+const PLAY_H: float = 68.0
 const COL_W: float = 360.0
 const ACCENT: Color = Color(0.40, 0.95, 0.80)
 
@@ -55,6 +57,15 @@ var ui_scale_button: Button
 ## «Хотбар: 6 / 10» (#161): в той же строке, что «Интерфейс».
 var hotbar_button: Button
 var single_button: Button
+## Детское меню: «Играть» (следующая глава), подпись под ней, «Свободная игра»,
+## «Вместе по сети», «Настройки».
+var play_button: Button
+var play_hint_label: Label
+var free_button: Button
+var together_button: Button
+var settings_button: Button
+## Глава, которую запустит «Играть» ("" — все пройдены: «Играть» ведёт в свободную игру).
+var play_chapter: String = ""
 var net_buttons: Array[Button] = []
 var status_label: Label
 var version_label: LinkButton
@@ -91,6 +102,7 @@ func _ready() -> void:
 	_start_update_check()  # #300
 	_build_net_screens()   # MP-H (#93)
 	refresh_continue()     # #119
+	refresh_play()
 	_refresh_look()
 	_on_nick_changed(nick_edit.text)
 	# Меню — сцена целиком: игровые автозагрузки спят, HUD не виден.
@@ -98,7 +110,7 @@ func _ready() -> void:
 		_paused_tree = true
 		get_tree().paused = true
 		_set_game_ui_visible(false)
-		(continue_button if continue_button.visible else single_button).grab_focus()
+		(continue_button if continue_button.visible else play_button).grab_focus()
 		if first_frame_ms < 0:
 			ready_ms = t_ready
 			# Без рендера (--headless) frame_post_draw не приходит — берём первый кадр цикла.
@@ -164,6 +176,9 @@ func _on_nick_changed(text: String) -> void:
 	nick_error_label.text = ("Ник: " + err) if err != "" else ""
 	single_button.disabled = err != ""
 	campaign_button.disabled = err != ""   # ADR-004
+	play_button.disabled = err != ""
+	free_button.disabled = err != ""
+	together_button.disabled = err != ""
 	for b in net_buttons:
 		b.disabled = err != ""
 	_refresh_load_buttons()   # #132
@@ -252,101 +267,65 @@ func _build() -> void:
 	for i in Profile.Look.PARTS:
 		left.add_child(_look_row(i))
 
-	# --- Правая колонка: ник, одиночная игра, сеть.
+	# --- Правая колонка (детское меню): ник, одна большая «Играть» — следующая глава,
+	# «Продолжить» свой мир, «Главы» и «Свободная игра», «Вместе» и «Настройки», «Выход».
+	# Сид, хардкор, хотбар, глитч и масштаб — на своих экранах, не на первом (kid-friendly).
 	var right: VBoxContainer = VBoxContainer.new()
 	right.custom_minimum_size = Vector2(COL_W, 0)
-	right.add_theme_constant_override("separation", 6)   # #119: с «Продолжить» колонка влезает в 720
+	right.add_theme_constant_override("separation", 8)
 	cols.add_child(right)
-	right.add_child(_label("Ник", 20, ACCENT))
+	right.add_child(_label("Как тебя зовут?", 20, ACCENT))
 	nick_edit = LineEdit.new()
 	nick_edit.text = profile.nick
 	nick_edit.max_length = Net.NICK_MAX + 8
-	nick_edit.placeholder_text = "2–16 символов"
+	nick_edit.placeholder_text = "Имя: от 2 до 16 букв"
 	nick_edit.custom_minimum_size = Vector2(0, BUTTON_H)
 	nick_edit.text_changed.connect(_on_nick_changed)
 	right.add_child(nick_edit)
 	nick_error_label = _label("", 14, Color(1.0, 0.55, 0.45))
 	nick_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nick_error_label.custom_minimum_size = Vector2(COL_W, 20)
+	nick_error_label.custom_minimum_size = Vector2(COL_W, 18)
 	right.add_child(nick_error_label)
 
-	var seed_row: HBoxContainer = HBoxContainer.new()
-	seed_row.add_theme_constant_override("separation", 8)
-	seed_row.custom_minimum_size = Vector2(COL_W, 0)
-	right.add_child(seed_row)
-	seed_edit = LineEdit.new()
-	seed_edit.placeholder_text = "сид: случайный"
-	seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	seed_edit.custom_minimum_size = Vector2(0, BUTTON_H)
-	seed_edit.add_theme_constant_override("minimum_character_width", 4)
-	seed_row.add_child(seed_edit)
-	hardcore_box = _button("Хардкор: нет")
-	hardcore_box.toggle_mode = true
-	hardcore_box.custom_minimum_size = Vector2(0, BUTTON_H)
-	# Шрифт мельче основного: в строке ещё поле сида и «Ячеек» (#161), колонка 360 px.
-	hardcore_box.add_theme_font_size_override("font_size", UI.FONT["small"])
-	hardcore_box.toggled.connect(func(on: bool) -> void:
-			hardcore_box.text = "Хардкор: да" if on else "Хардкор: нет")
-	hardcore_box.tooltip_text = "Одна жизнь, без сохранений"
-	seed_row.add_child(hardcore_box)
-	# «Хотбар» (#161) — здесь, а не в строке «Глитч»: та и так 360 px на две кнопки A1.
-	hotbar_button = _button("")
-	hotbar_button.add_theme_font_size_override("font_size", UI.FONT["small"])
-	hotbar_button.custom_minimum_size = Vector2(0, BUTTON_H)
-	hotbar_button.tooltip_text = "Сколько ячеек в хотбаре: 6 крупнее на телефоне, 10 — на клавиатуре. Лишние вещи уходят в рюкзак"
-	hotbar_button.pressed.connect(_on_hotbar_pressed)
-	_refresh_hotbar_button()
-	seed_row.add_child(hotbar_button)
-	# Доступность: «Глитч» (ADR-003 V7, #108) и размер интерфейса (#159) — одна строка,
-	# чтобы колонка с «Продолжить» по-прежнему влезала в 720 по высоте.
-	var access_row: HBoxContainer = HBoxContainer.new()
-	access_row.add_theme_constant_override("separation", 10)
-	right.add_child(access_row)
-	var calm_button: Button = GlitchFx.menu_toggle(_button(""), profile, profile_path)
-	calm_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# Мельче основного: полная подпись «Меньше глитча и мерцания» и «100 %» в колонке 360 px.
-	calm_button.add_theme_font_size_override("font_size", UI.FONT["small"])
-	access_row.add_child(calm_button)
-	ui_scale_button = _button("")
-	ui_scale_button.add_theme_font_size_override("font_size", UI.FONT["small"])
-	ui_scale_button.custom_minimum_size = Vector2(72, BUTTON_H)
-	ui_scale_button.tooltip_text = "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
-	ui_scale_button.pressed.connect(_on_ui_scale_pressed)
-	_refresh_ui_scale_button()
-	access_row.add_child(ui_scale_button)
+	# Главная кнопка: следующая непройденная глава одним тапом.
+	play_button = _button("")
+	play_button.custom_minimum_size = Vector2(0, PLAY_H)
+	play_button.add_theme_font_size_override("font_size", 24)
+	_style_primary(play_button)
+	play_button.pressed.connect(play_next)
+	right.add_child(play_button)
+	play_hint_label = _label("", 15, DIM_COLOR)
+	play_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	play_hint_label.custom_minimum_size = Vector2(COL_W, 0)
+	right.add_child(play_hint_label)
+
 	continue_button = _button("Продолжить")   # #119: последний забег; нечего продолжать — кнопки нет
 	continue_button.pressed.connect(continue_run)
 	continue_button.visible = false
 	right.add_child(continue_button)
 
-	campaign_button = _button("Кампания")   # ADR-004: главы на готовой базе
+	var pick_row: HBoxContainer = HBoxContainer.new()
+	pick_row.add_theme_constant_override("separation", 10)
+	right.add_child(pick_row)
+	campaign_button = _button("Главы")   # ADR-004: список глав на готовой базе
+	campaign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	campaign_button.pressed.connect(show_campaign)
-	right.add_child(campaign_button)
-	var single_row: HBoxContainer = HBoxContainer.new()
-	single_row.add_theme_constant_override("separation", 10)
-	right.add_child(single_row)
-	single_button = _button("Одиночная игра")
-	single_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	single_button.pressed.connect(start_single)
-	single_row.add_child(single_button)
-	load_button = _button("Загрузить")   # #132: экран «load» со списком сохранений
-	load_button.custom_minimum_size = Vector2(150, BUTTON_H)
-	load_button.pressed.connect(show_load.bind(LOAD_SINGLE))
-	single_row.add_child(load_button)
-	var net_actions: Array[Callable] = [show_host_form, show_browser, show_ip]
-	# «Создать» и «Найти» — в один ряд (ADR-004): с «Кампанией» колонка влезает в 720.
-	var net_row: HBoxContainer = HBoxContainer.new()
-	net_row.add_theme_constant_override("separation", 10)
-	right.add_child(net_row)
-	for k in 3:
-		var b: Button = _button(["Создать игру", "Найти игру", "Подключиться по IP"][k])
-		b.pressed.connect(net_actions[k])
-		net_buttons.append(b)
-		if k < 2:
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			net_row.add_child(b)
-		else:
-			right.add_child(b)
+	pick_row.add_child(campaign_button)
+	free_button = _button("Свободная игра")
+	free_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	free_button.pressed.connect(show_free)
+	pick_row.add_child(free_button)
+	var more_row: HBoxContainer = HBoxContainer.new()
+	more_row.add_theme_constant_override("separation", 10)
+	right.add_child(more_row)
+	together_button = _button("Вместе по сети")
+	together_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	together_button.pressed.connect(show_together)
+	more_row.add_child(together_button)
+	settings_button = _button("Настройки")
+	settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_button.pressed.connect(show_screen.bind("settings"))
+	more_row.add_child(settings_button)
 	var quit_b: Button = _button("Выход")
 	quit_b.pressed.connect(func() -> void: get_tree().quit())
 	right.add_child(quit_b)
@@ -420,12 +399,145 @@ func _open_update() -> void:
 
 
 func _refresh_ui_scale_button() -> void:
-	# Короче, чем «Интерфейс:»: в строке ещё «Хотбар» (#161), колонка — 360 px.
-	ui_scale_button.text = UI.scale_text(UI.ui_scale)
+	ui_scale_button.text = "Размер надписей: " + UI.scale_text(UI.ui_scale)
 
 
 func _refresh_hotbar_button() -> void:
-	hotbar_button.text = "Ячеек: %d" % _hotbar_now()
+	hotbar_button.text = "Ячеек в хотбаре: %d" % _hotbar_now()
+
+
+# ------------------------------------------------------------------ ДЕТСКОЕ МЕНЮ
+## Первый экран — одна большая «Играть»: следующая непройденная глава. Остальное —
+## на своих экранах: «Свободная игра» (номер мира, одна жизнь, новый мир, загрузить),
+## «Вместе по сети» (создать, найти, по IP), «Настройки» (надписи, хотбар, глитч).
+
+## Главная кнопка — заливка цвета акцента, чтобы её было видно первой.
+func _style_primary(b: Button) -> void:
+	var normal: StyleBoxFlat = _box(Color(0.10, 0.42, 0.36, 0.97), ACCENT)
+	var hover: StyleBoxFlat = _box(Color(0.14, 0.52, 0.44, 1.0), Color(1, 1, 1))
+	var pressed: StyleBoxFlat = _box(Color(0.08, 0.32, 0.28, 1.0), ACCENT)
+	for st in [normal, hover, pressed]:
+		(st as StyleBoxFlat).set_border_width_all(3)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), Color(1, 1, 1)))
+	b.add_theme_color_override("font_color", Color(1, 1, 1))
+
+
+## Следующая глава по профилю: первая открытая и непройденная; "" — пройдены все.
+static func next_chapter(done: PackedStringArray) -> String:
+	for id in Campaign.CHAPTERS:
+		if Campaign.unlocked(id, done) and not done.has(id):
+			return id
+	return ""
+
+
+## Подпись «Играть» и строки под ней по профилю.
+func refresh_play() -> void:
+	if play_button == null:
+		return
+	var done: PackedStringArray = Profile.load_or_create(profile_path).campaign_done
+	play_chapter = next_chapter(done)
+	if play_chapter == "":
+		play_button.text = "▶  Играть"
+		play_hint_label.text = "Все главы пройдены! Дальше — свободная игра."
+		return
+	var info: Dictionary = Campaign.info(play_chapter)
+	play_button.text = "▶  Играть: глава %d" % int(info["chapter"])
+	play_hint_label.text = "«%s» — глава %d из %d. Каждая — 3–5 минут." % [String(info["title"]),
+			int(info["chapter"]), Campaign.CHAPTERS.size()]
+
+
+## «Играть»: следующая глава сразу, без списка; всё пройдено — экран свободной игры.
+func play_next() -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	refresh_play()
+	if play_chapter == "":
+		show_free()
+		return
+	campaign_pick = play_chapter
+	start_campaign()
+
+
+func show_free() -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	show_screen("free")
+
+
+func show_together() -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	show_screen("together")
+
+
+## Подпись-пояснение под строкой экрана.
+func _dim_note(page: VBoxContainer, text: String) -> Label:
+	var l: Label = _label(text, 16, DIM_COLOR)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(NET_W, 0)
+	page.add_child(l)
+	return l
+
+
+func _build_free_screen() -> void:
+	var page: VBoxContainer = _net_page("Свободная игра")
+	screens["free"] = page
+	_dim_note(page, "Большой мир без глав. Копай, строй свет, переживи ночи "
+			+ "и отправь сигнал из Радужного ядра. Можно сохраняться.")
+	seed_edit = _edit("пусто — случайный мир")
+	seed_edit.add_theme_constant_override("minimum_character_width", 4)
+	_field_row(page, "Номер мира", seed_edit)
+	_dim_note(page, "Один и тот же номер — всегда один и тот же мир. Можно играть в него с другом.")
+	hardcore_box = _button("Одна жизнь: нет")
+	hardcore_box.toggle_mode = true
+	hardcore_box.toggled.connect(func(on: bool) -> void:
+			hardcore_box.text = "Одна жизнь: да" if on else "Одна жизнь: нет")
+	hardcore_box.tooltip_text = "Хардкор: одна жизнь, без сохранений"
+	page.add_child(hardcore_box)
+	load_button = _button("Загрузить")   # #132: экран «load» со списком сохранений
+	load_button.pressed.connect(show_load.bind(LOAD_SINGLE))
+	single_button = _button("▶  Новый мир")
+	_style_primary(single_button)
+	single_button.pressed.connect(start_single)
+	_buttons_row(page, [_back_button(), load_button, single_button])
+
+
+func _build_together_screen() -> void:
+	var page: VBoxContainer = _net_page("Вместе по сети")
+	screens["together"] = page
+	_dim_note(page, "До 4 игроков в одной домашней сети (один Wi-Fi). Один нажимает "
+			+ "«Создать игру», остальные — «Найти игру».")
+	var net_actions: Array[Callable] = [show_host_form, show_browser, show_ip]
+	for k in 3:
+		var b: Button = _button(["Создать игру", "Найти игру", "Подключиться по IP"][k])
+		b.pressed.connect(net_actions[k])
+		net_buttons.append(b)
+		page.add_child(b)
+	_buttons_row(page, [_back_button()])
+
+
+func _build_settings_screen() -> void:
+	var page: VBoxContainer = _net_page("Настройки")
+	screens["settings"] = page
+	ui_scale_button = _button("")
+	ui_scale_button.tooltip_text = "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
+	ui_scale_button.pressed.connect(_on_ui_scale_pressed)
+	_refresh_ui_scale_button()
+	page.add_child(ui_scale_button)
+	_dim_note(page, "Мелко? Нажми — надписи и кнопки в игре станут крупнее.")
+	hotbar_button = _button("")
+	hotbar_button.tooltip_text = "Сколько ячеек в хотбаре: 6 крупнее на телефоне, 10 — на клавиатуре. Лишние вещи уходят в рюкзак"
+	hotbar_button.pressed.connect(_on_hotbar_pressed)
+	_refresh_hotbar_button()
+	page.add_child(hotbar_button)
+	_dim_note(page, "Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.")
+	var calm_button: Button = GlitchFx.menu_toggle(_button(""), profile, profile_path)
+	page.add_child(calm_button)
+	_dim_note(page, "Если от мигания устают глаза — включи.")
+	_buttons_row(page, [_back_button()])
 
 
 ## Размер хотбара для подписи: из профиля, иначе умолчание экрана (ещё не записано).
@@ -561,6 +673,10 @@ func go_back() -> void:
 			connect_back_button.pressed.emit()
 		"lobby":
 			lobby_leave_button.pressed.emit()
+		"host", "browser", "ip":
+			show_screen("together")
+		"load":
+			show_screen("host" if load_for == LOAD_HOST else "free")
 		_:
 			show_screen("main")
 
@@ -682,6 +798,9 @@ var _net_wired: bool = false
 
 func _build_net_screens() -> void:
 	screens["main"] = main_page
+	_build_free_screen()       # детское меню: свободная игра
+	_build_together_screen()   # детское меню: вместе по сети
+	_build_settings_screen()   # детское меню: настройки
 	_build_host_screen()
 	_build_browser_screen()
 	_build_ip_screen()
@@ -765,9 +884,9 @@ func _buttons_row(page: VBoxContainer, list: Array) -> void:
 	page.add_child(row)
 
 
-func _back_button() -> Button:
+func _back_button(to: String = "main") -> Button:
 	var b: Button = _button("Назад")
-	b.pressed.connect(show_screen.bind("main"))
+	b.pressed.connect(show_screen.bind(to))
 	return b
 
 
@@ -810,7 +929,7 @@ func _build_host_screen() -> void:
 	page.add_child(host_ips_label)
 	host_create_button = _button("Создать")
 	host_create_button.pressed.connect(create_game)
-	_buttons_row(page, [_back_button(), host_create_button])
+	_buttons_row(page, [_back_button("together"), host_create_button])
 
 
 func show_host_form() -> void:
@@ -928,7 +1047,7 @@ func _build_browser_screen() -> void:
 	refresh_b.pressed.connect(func() -> void: browser.refresh())
 	var by_ip: Button = _button("По IP")
 	by_ip.pressed.connect(show_ip)
-	_buttons_row(page, [_back_button(), refresh_b, by_ip])
+	_buttons_row(page, [_back_button("together"), refresh_b, by_ip])
 
 
 func show_browser() -> void:
@@ -964,7 +1083,7 @@ func _build_ip_screen() -> void:
 	page.add_child(hint)
 	ip_connect_button = _button("Подключиться")
 	ip_connect_button.pressed.connect(connect_by_ip)
-	_buttons_row(page, [_back_button(), ip_connect_button])
+	_buttons_row(page, [_back_button("together"), ip_connect_button])
 
 
 func show_ip() -> void:
@@ -1303,7 +1422,7 @@ func _build_load_screen() -> void:
 	load_hint_label.custom_minimum_size = Vector2(NET_W, 22)
 	page.add_child(load_hint_label)
 	var back: Button = _button("Назад")
-	back.pressed.connect(func() -> void: show_screen("host" if load_for == LOAD_HOST else "main"))
+	back.pressed.connect(func() -> void: show_screen("host" if load_for == LOAD_HOST else "free"))
 	load_go_button = _button("Загрузить")
 	load_go_button.pressed.connect(load_selected)
 	_buttons_row(page, [back, load_go_button])
@@ -1520,10 +1639,10 @@ var host_mission: String = ""
 
 
 func _build_campaign_screen() -> void:
-	var page: VBoxContainer = _net_page("Кампания")
+	var page: VBoxContainer = _net_page("Главы")
 	screens["campaign"] = page
-	var sub: Label = _label("Главы «Свет» на одном мире: готовая база, одна цель и короткая история. "
-			+ "Каждая знакомит с одной идеей. Играть можно и по сети: «Создать игру» → «Режим».",
+	var sub: Label = _label("Каждая глава — одна новая идея и 3–5 минут игры. "
+			+ "Следующая открывается, когда пройдена предыдущая.",
 			16, DIM_COLOR)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.custom_minimum_size = Vector2(NET_W, 0)
