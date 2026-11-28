@@ -176,6 +176,22 @@ func seed_threat(day: int) -> void:
 	Threat._rng.seed = int(scene.get("seed_value")) * 31 + day
 
 
+## Ночь осады должна быть повторяемой (#346). Директор уже сеется seed_threat,
+## но рой берёт ещё и глобальный ГСЧ: jitter, фланг, жужжание, блуждание.
+## Без посева один сид давал то 6, то 7, то 8 ударов. Потолок кадров нужен
+## отдельно: удар роя считает физика (60 Гц), выстрел маяка — _process.
+## На 60 кадрах/с оборона оставляет горелке 4 hp; на 30 кадрах/с та же
+## посеянная ночь теряет горелку. --fixed-fps 60 не подходит: он отключает
+## синхронизацию и даёт тот же провал. CI гоняет headless без потолка, и на
+## нагруженной машине кадр проседает — сценарий не должен от этого зависеть.
+## Возвращает прежний потолок, чтобы снять его после ночи.
+func _pin_night_clock(day: int) -> int:
+	seed(int(scene.get("seed_value")) * 31 + day)
+	var prev: int = Engine.max_fps
+	Engine.max_fps = 60
+	return prev
+
+
 ## Убрать всех фантомов (между фазами одного сценария).
 func clear_phantoms() -> void:
 	for n in get_tree().get_nodes_in_group("phantom"):
@@ -273,6 +289,7 @@ func siege_night(day: int, speed: float) -> Dictionary:
 	stand_next_to_beacon()
 	player.invuln = 1.0e9
 	seed_threat(day)
+	var fps_was: int = _pin_night_clock(day)
 	Game.day_number = day
 	Game.time_of_day = Balance.NIGHT_START - 1.0 / Balance.DAY_LENGTH
 	var deaths0: int = Game.stats_deaths
@@ -319,6 +336,7 @@ func siege_night(day: int, speed: float) -> Dictionary:
 					p.global_position.distance_to(World.cell_to_world(Vector2i(bx + 10, row))),
 					str(p.get("target_machine") != null), int(p.get("state"))])
 	normal_speed()
+	Engine.max_fps = fps_was
 	drive_threat = false
 	release_mouse(MOUSE_BUTTON_LEFT)
 	release(KEY_Q)
@@ -331,7 +349,7 @@ func siege_night(day: int, speed: float) -> Dictionary:
 			int(round(min_hp * 100.0)) if min_hp < INF else 0, gens_out,
 			Game.stats_kills - kills0, Game.stats_deaths - deaths0, clock - t0])
 	return {"lost": _lost.size(), "kinds": kinds, "spawned": Threat.spawned_total - spawned0,
-			"deaths": Game.stats_deaths - deaths0}
+			"deaths": Game.stats_deaths - deaths0, "min_hp": min_hp}
 
 
 # ------------------------------------------------------------------ РЕЦЕПТЫ
