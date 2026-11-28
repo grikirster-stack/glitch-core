@@ -2,9 +2,12 @@ extends Mission
 ## Глава 5 «Солнце» (ADR-005 § 9, #179).
 ##
 ## Утро. Коллектор даёт белый луч, призма делит его, накопитель копит синий.
-## Белый в маяке открывает кристаллы в стене ствола. Ночь 28 с: один копатель
-## идёт к маяку. Синий мороз его тормозит — без синего он бьёт постройку,
-## и глава проваливается. Победа — ни одна постройка не получила урон.
+## Белый в маяке открывает кристаллы в стене ствола. Ночь — пока держит запас
+## синего, три волны (ADR-005 § 9.1): копатель идёт к маяку — синий мороз его
+## держит; рой справа — жукам свет не страшен, их бьют рукой (один удар — жук);
+## эхо слева идёт к герою — бить или встать в свет.
+## Провал — маяк получил урон (мороз не удержал), постройка разрушена или герой погиб.
+## Раньше ночь была один копатель, который ничего не требовал (замер campaign_nights).
 
 
 const CRYSTALS: int = 3
@@ -19,8 +22,19 @@ var burrower: Phantom = null
 ## Клеток, которые копатель прошёл от выхода до удара (или до конца ночи).
 var path_cells: int = 0
 var _path_from: Vector2i = Vector2i(-9999, -9999)
-## Секунды от выхода до первого урона постройке. −1 — удара не было.
+## Секунды от выхода до первого урона маяку (его держит мороз). −1 — удара не было.
+## Жуки роя кусают и другие постройки — это ловит fail_reason, не урок мороза.
 var strike_at: float = -1.0
+## Волны после первого копателя: секунда ночи и кто откуда. «left» — ход у двери,
+## «sky» — тёмное небо над лагерем: жук оттуда сразу видит героя (до 420 px).
+const WAVES: Array = [
+	{"at": 3.0, "say": "Сверху рой! Жуков свет не пугает — бей их рукой.",
+		"spawn": [["swarm", "sky", 5]]},
+	{"at": 7.0, "say": "Слева эхо! Бей рукой или встань в свет.",
+		"spawn": [["echo", "left", 3]]},
+]
+## Волны этой ночи. Сценарий читает.
+var waves: NightWaves = null
 
 
 func _init() -> void:
@@ -86,11 +100,11 @@ func stages() -> Array:
 					"Синий льётся в накопитель — подожди, пока шкала заполнится"]]},
 		{"title": "Ночь",
 			"hint": "Накопитель сам отдаст синий, когда солнце сядет",
-			"say": ["Ночь. Копатель идёт к маяку.",
-					"Синий мороз его тормозит. Без синего постройка получит урон."],
+			"say": ["Ночь. Копатель идёт к маяку — синий мороз его держит.",
+					"Следом рой справа и эхо слева. Жуков свет не пугает — бей их."],
 			"enter": _begin_night,
 			"goals": [["Переживи ночь", func() -> Vector2i: return flag(_night_done()),
-				IDs.I.PHAROS, func() -> Vector2: return LightLate.world_at(LightLate.PHAROS)]]},
+				IDs.I.PHAROS, func() -> Vector2: return _night_mark()]]},
 	]
 
 
@@ -99,26 +113,35 @@ func on_tick(delta: float) -> void:
 		return
 	_night_t += delta
 	_steer_burrower()
+	if waves != null:
+		waves.tick(_night_t, Game.player)
 	_note_path()
 	if _night_t >= _guard_sec():
 		Game.time_of_day = Balance.NIGHT_END - 0.002
 		_night_on = false
 
 
+## Маяк — то, что держит мороз: урон по нему — провал урока. Остальные постройки
+## может задеть копатель справа — провал, только если он её разрушил: у ребёнка
+## есть несколько секунд добежать и отбить.
 func fail_reason() -> String:
 	if stage < 4:
 		return ""
+	var ph: Vector2i = LightLate.at(LightLate.PHAROS)
 	for c in _hp0:
 		var m = World.machines.get(c)
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
 			return "Постройка разрушена."
-		if float(m.hp) < float(_hp0[c]) - 0.5:
+		if c == ph and float(m.hp) < float(_hp0[c]) - 0.5:
 			return "Постройка получила урон."
+	var p = Game.player
+	if p != null and is_instance_valid(p) and bool(p.get("dead")):
+		return "Ночь победила. Жуков бей рукой, от эха прячься в свет."
 	return ""
 
 
 func outro() -> String:
-	return "Рассвет. Копатель шёл к маяку — синий мороз его не пустил.\n" \
+	return "Рассвет. Синий мороз не пустил копателя к маяку, а рой ты отбил сам.\n" \
 			+ "ПЁС: «Свет можно копить. Завтра соберём все цвета.»"
 
 
@@ -212,6 +235,31 @@ func _begin_night() -> void:
 	burrower = made[0]
 	_path_from = World.world_to_cell(burrower.global_position)
 	_steer_burrower()
+	waves = NightWaves.new(WAVES, _wave_spot, say)
+
+
+## Клетка выхода волны: «left» — ход у двери, «sky» — небо над маяком.
+func _wave_spot(side: String, _kind: String) -> Vector2i:
+	return _burrower_spot() if side == "left" else _sky_spot()
+
+
+## Тёмное небо над маяком: рой оттуда пикирует на героя и горелку.
+func _sky_spot() -> Vector2i:
+	var ph: Vector2i = LightLate.at(LightLate.PHAROS)
+	for dy in range(8, 12):
+		for dx in [4, 6, 2, 8, 0]:
+			var c: Vector2i = ph + Vector2i(int(dx), -dy)
+			if World.in_bounds(c.x, c.y) and not World.is_solid_cell(c) and not World.machines.has(c):
+				return c
+	return ph + Vector2i(4, -9)
+
+
+## Маркер карточки: живой жук роя, иначе маяк.
+func _night_mark() -> Vector2:
+	var bug: Phantom = waves.first_alive("swarm") if waves != null else null
+	if bug != null:
+		return bug.global_position
+	return LightLate.world_at(LightLate.PHAROS)
 
 
 ## Сколько ночи держит запас. Без запаса — полная ночь: копатель успевает ударить.
@@ -348,8 +396,18 @@ func _note_path() -> void:
 		_path_from = here
 		return
 	path_cells = maxi(path_cells, absi(here.x - _path_from.x) + absi(here.y - _path_from.y))
-	if strike_at < 0.0 and _building_hurt():
+	if strike_at < 0.0 and _pharos_hurt():
 		strike_at = _night_t
+
+
+func _pharos_hurt() -> bool:
+	var c: Vector2i = LightLate.at(LightLate.PHAROS)
+	if not _hp0.has(c):
+		return false
+	var m = World.machines.get(c)
+	if m == null or not is_instance_valid(m):
+		return true
+	return float(m.hp) < float(_hp0[c]) - 0.5
 
 
 func _building_hurt() -> bool:
