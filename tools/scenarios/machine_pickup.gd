@@ -230,8 +230,10 @@ func _core_hold() -> void:
 	player.inv.selected = _empty_slot()
 	await wait(0.35)
 	var hud: HUD = UI.hud
+	# Причина и забор [X] — в одной строке: дуг мало, ядро можно перенести.
 	ok("у неготового ядра подсказка — причина, не разбор",
-			hud.hint_text == HUD.HINT_BEACON_WAIT or hud.hint_text == HUD.HINT_BEACON_ARCS,
+			hud.hint_text == HUD.HINT_BEACON_WAIT or hud.hint_text == HUD.HINT_BEACON_ARCS
+			or hud.hint_text == HUD.HINT_PICKUP_CORE,
 			"«%s»" % hud.hint_text)
 	# Разбор обычной машины — 0.9 с. Ядро за это время не должно исчезнуть.
 	hold(KEY_E)

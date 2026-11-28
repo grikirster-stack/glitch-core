@@ -43,6 +43,7 @@ func run() -> void:
 	ok("рамка HUD — на зеркале", _mark_on(hud, drill.global_position), str(hud.mark_rect))
 
 	var n0: int = player.inv.count_of(item)
+	print("DBG0 hotbar=%d sel=%d slots=%s" % [player.inv.hotbar_size, player.inv.selected, str(player.inv.slots.slice(0, 12))])
 	hold(KEY_E)
 	await wait(0.3)
 	release(KEY_E)
@@ -57,6 +58,7 @@ func run() -> void:
 	release(KEY_E)
 	await wait(0.2)
 	ok("бур разобран — машины на клетке нет", not World.machines.has(cell))
+	print("DBG1 hotbar=%d sel=%d slots=%s" % [player.inv.hotbar_size, player.inv.selected, str(player.inv.slots.slice(0, 12))])
 	ok("предмет бура вернулся в рюкзак", player.inv.count_of(item) == n0 + 1,
 			"%d → %d" % [n0, player.inv.count_of(item)])
 
@@ -78,6 +80,9 @@ func run() -> void:
 	release(KEY_E)
 	await wait(0.2)
 	ok("неразборную постройку не снять", World.machines.has(pcell))
+	print("DBG hotbar=%d sel=%d slots=%s" % [player.inv.hotbar_size, player.inv.selected, str(player.inv.slots.slice(0, 12))])
+	print("DBG machines near: %s" % str(World.machines.keys().filter(func(c): return absi(c.x - pcell.x) < 8 and absi(c.y - pcell.y) < 4)))
+	print("DBG touch_on=%s mirror count=%d" % [str(UI.touch_on), player.inv.count_of(item)])
 	ok("предмет не выпал в рюкзак", player.inv.count_of(item) == n0 + 1,
 			"%d" % player.inv.count_of(item))
 

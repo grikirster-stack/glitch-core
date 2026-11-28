@@ -363,6 +363,9 @@ func _handle_input(dt: float) -> void:
 	var lmb: bool = _mouse_down(MOUSE_BUTTON_LEFT)
 	dig_denied_t = maxf(0.0, dig_denied_t - dt)
 	if lmb:
+		# Первый кадр нажатия — до _flag_denied: он сам ставит _lmb_was, и проверка
+		# «не _lmb_was» ниже была всегда ложной — обшивку ЛКМ было не снять.
+		var first_press: bool = not _lmb_was
 		# Удар держится всё нажатие, включая перезарядку: кадр кулдауна не
 		# падает в копку и не забирает машину рядом с фантомом.
 		if in_reach and _slash_at(mouse):
@@ -374,7 +377,7 @@ func _handle_input(dt: float) -> void:
 		else:
 			mining_progress = 0.0
 			# Пустая рука по воздуху с обшивкой — снять фон, один раз на нажатие.
-			if in_reach and not _lmb_was and inv.selected_stack().is_empty():
+			if in_reach and first_press and inv.selected_stack().is_empty():
 				_break_sheath(cell)
 	else:
 		mining_progress = 0.0

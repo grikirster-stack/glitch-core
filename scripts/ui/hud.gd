@@ -152,6 +152,8 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_BURNER_FUEL: TOUCH_BURNER_FUEL,
 	HINT_BURNER_SWITCH: TOUCH_BURNER_SWITCH,
 	HINT_PICKUP_BURNER: TOUCH_PICKUP_BURNER,
+	HINT_PICKUP_SIREN: TOUCH_PICKUP_SIREN,
+	HINT_PICKUP_CORE: TOUCH_PICKUP_CORE,
 	HINT_PLACE: TOUCH_PLACE,
 	HINT_ACCUMULATOR: "[E] — накопитель",
 	HINT_SOLAR_SWITCH: "[E] — рубильник",
@@ -210,6 +212,14 @@ const HINT_DISMANTLE: String = "[E] (удерживать) — разобрат�
 const HINT_DISMANTLE_TAIL: String = " · удерживать [E] — разобрать"
 ## Сирена (#172): не больше шести слов — ребёнок читает кнопку, не абзац.
 const HINT_SIREN: String = "[E] — включить сирену"
+## Сирену и ядро тоже забирают. Раньше их строка звала только E, и на телефоне
+## (там нет [X]) поставленную не туда сирену или ядро было не снять.
+const HINT_PICKUP_SIREN: String = "[X] — забрать сирену · [E] — включить сирену"
+const TOUCH_PICKUP_SIREN: String = "Забрать сирену · [E] — сирена"
+## Ядро — только пока дуг мало: готовое к запуску ядро плашка не забирает, иначе
+## тап по ней в миг запуска снял бы ядро вместо передачи.
+const HINT_PICKUP_CORE: String = "[X] — забрать ядро · не хватает дуг"
+const TOUCH_PICKUP_CORE: String = "Забрать ядро · не хватает дуг"
 const HINT_LENS: String = "[E] — вставить линзу"
 ## Рубильник жёлтого маяка (#311). Линза — отдельная строка HINT_LENS.
 const HINT_PHAROS: String = "[E] — прожектор"
@@ -218,8 +228,13 @@ const HINT_PRESS: String = "[E] — забрать панели"
 
 ## Цепочка обучения: шаги по порядку, TUT_DONE — пройдена (строка скрыта).
 enum Tut { DIG, CRAFT, PLACE, POWER, TERMINAL, DONE }
-## Сколько хлама нужно на ТЭЦ (рецепт: 2 жел. пластины + 6 хлама, db.gd).
-const TUT_SCRAP: int = 6
+## Горелка — рецепт db.gd: 4 камня и 2 хлама. Шаг «копай» считает оба (раньше —
+## 6 хлама от снятой ТЭЦ: ребёнок с готовым набором копал лишний хлам).
+const TUT_STONE: int = 4
+const TUT_SCRAP: int = 2
+## Номер шага на плашке «N/4». POWER снят (#170) и не показывается: без этой
+## таблицы шаг «терминал» выходил «5/4».
+const TUT_NUM: Dictionary = {Tut.DIG: 1, Tut.CRAFT: 2, Tut.PLACE: 3, Tut.TERMINAL: 4}
 
 # ---------------------------------- КАРТОЧКА «СЕЙЧАС» / ОБУЧЕНИЕ / МОЩНОСТЬ (читают сценарии)
 ## Этап цели (1..3). Старые поля трекера больше не рисуются — их читает замер сети.
@@ -670,7 +685,7 @@ func _compute_hint(_pos: Vector2) -> String:
 	if kind == player.ET_ACCUMULATOR:
 		return _pickup_or(HINT_ACCUMULATOR + _dismantle_tail(tg["node"]), tg["node"])
 	if kind == player.ET_SIREN:
-		return HINT_SIREN
+		return HINT_PICKUP_SIREN if _can_show_pickup(tg["node"]) else HINT_SIREN
 	if kind == player.ET_LENS:
 		return HINT_LENS
 	if kind == player.ET_PHAROS:
@@ -682,7 +697,10 @@ func _compute_hint(_pos: Vector2) -> String:
 	if kind == player.ET_TERMINAL:
 		return HINT_TERMINAL
 	if kind == player.ET_BEACON:
-		return _beacon_hint()
+		var bh: String = _beacon_hint()
+		if bh == HINT_BEACON_ARCS and _can_show_pickup(tg["node"]):
+			return HINT_PICKUP_CORE
+		return bh
 	if kind == player.ET_CHEST:
 		return _pickup_or(HINT_CHEST, tg["node"])
 	if kind == player.ET_REPAIR:
@@ -1473,8 +1491,10 @@ func _compute_tutorial() -> void:
 		return
 	var lvl: int = Tut.DIG
 	var scrap: int = 0
+	var stone: int = 0
 	if player != null:
 		scrap = player.inv.count_of(IDs.I.SCRAP)
+		stone = player.inv.count_of(IDs.I.STONE)
 	# Питания нет (#170): хлам → крафт горелки → поставить → терминал.
 	# Цепочку закрывает прочитанный терминал (tasks_done), а не этап 1:
 	# горелка ставится раньше, и шаг «держи E» должен успеть показаться.
@@ -1484,14 +1504,15 @@ func _compute_tutorial() -> void:
 		lvl = Tut.TERMINAL
 	elif player != null and player.inv.count_of(IDs.I.BURNER) > 0:
 		lvl = Tut.PLACE
-	elif scrap >= TUT_SCRAP:
+	elif scrap >= TUT_SCRAP and stone >= TUT_STONE:
 		lvl = Tut.CRAFT
 	tutorial_step = maxi(tutorial_step, lvl)
-	var n: int = tutorial_step + 1
+	var n: int = int(TUT_NUM.get(tutorial_step, 4))
 	match tutorial_step:
 		Tut.DIG:
-			tutorial_text = "%d/4 Копай: %s по земле — хлам %d/%d на горелку" % [n,
-					"тап" if UI.touch_on else "ЛКМ", mini(scrap, TUT_SCRAP), TUT_SCRAP]
+			tutorial_text = "%d/4 Копай: %s — камень %d/%d, хлам %d/%d" % [n,
+					"тап" if UI.touch_on else "ЛКМ", mini(stone, TUT_STONE), TUT_STONE,
+					mini(scrap, TUT_SCRAP), TUT_SCRAP]
 		Tut.CRAFT:
 			tutorial_text = "%d/4 Крафт: I — «Горелка»" % n
 		Tut.PLACE:

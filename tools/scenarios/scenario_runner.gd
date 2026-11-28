@@ -309,6 +309,12 @@ const REGISTRY: Dictionary = {
 		"title": "забор машины",
 		"desc": "[X] и тап по плашке «Забрать» снимают свою машину и дают поставить её заново",
 	},
+	"place_all": {
+		"file": "place_all.gd",
+		"title": "всё ставится и всё снимается",
+		"timeout_ms": 180000,
+		"desc": "каждый предмет с местом в мире: ПКМ ставит, [X] / держать E / ЛКМ возвращают в рюкзак; цель E — под курсором, иначе ближайшая; тап на телефоне",
+	},
 	"chest_vs_terminal": {
 		"file": "chest_vs_terminal.gd",
 		"title": "сундук рядом с терминалом",
@@ -681,6 +687,16 @@ func _reset_world() -> void:
 		UI.journal.close()
 	if UI.panel != null:
 		UI.panel.held = ItemStack.new()
+	# Сенсорный слой прошлого сценария: включённый слой и режим «строить» (его
+	# включает забор машины) иначе ставят следующему сценарию предмет из руки.
+	var tc: Node = get_tree().get_first_node_in_group("touch_controls")
+	if tc != null:
+		var want: bool = DisplayServer.is_touchscreen_available() \
+				or OS.get_cmdline_user_args().has("--touch") or OS.get_cmdline_args().has("--touch")
+		if bool(tc.get("enabled")) != want:
+			tc.call("set_enabled", want)
+		tc.set("build_mode", false)
+		tc.set("aim_cell", Vector2i(-1, -1))
 	p.touch_input = {}
 	p._e_prev = false
 	p._e_used = false
