@@ -716,6 +716,13 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	var last: int = mini(recipes.size(), first + RECIPE_ROWS)
 	for i in range(first, last):
 		_draw_recipe(_recipe_row_rect(i - first), recipes[i])
+	if recipes.is_empty():
+		# Пустой список ребёнку непонятен: рецепт открывается первым подбором (#171).
+		var ey: float = _recipe_row_rect(0).position.y + 22.0
+		for line in _wrap("Пока пусто. Накопай камень и хлам — тут появится рецепт горелки. "
+				+ "Каждая новая находка открывает новый рецепт.", 424, UI.FONT["body"], 4):
+			_text(Vector2(rx, ey), line, 424, UI.FONT["body"], Color(C_DIM, 0.95))
+			ey += 24
 	_tag = "recipes"
 	var y: float = origin.y + 116 + RECIPE_ROWS * RECIPE_H + 6
 	# Иконку следующего чертежа не рисуем: она была чужим предметом рядом со строкой.
@@ -1594,6 +1601,3 @@ func _on_net_craft(ok: bool, text: String, rec: Dictionary) -> void:
 	_feedback(text, C_OK if ok else Color(1.0, 0.6, 0.4), rec, ok, true)
 	if ok:
 		Sfx.play("craft", -6.0)
-
-
-

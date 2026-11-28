@@ -65,7 +65,8 @@ const MAP_SIZE: Vector2i = Vector2i(186, 52)
 const MAP_OFFSET: Vector2 = Vector2(194, 46)
 ## Длина ключа состояния (см. _fill_key). [46..61] — команда в сети (MP-J).
 ## [62] — подпись раскладки, [63..66] — карточка: иконка, have, need, маркер (#160).
-const KEY_LEN: int = 67
+## [67] — открыто ли окно (UI.blocking): подсказка управления прячется под окнами.
+const KEY_LEN: int = 68
 
 # ------------------------------------------------- ЦВЕТА (ADR-003 V6, «Споровый луг»)
 ## Палитра мира — DB.PAL (V1); здесь только её роли в HUD и цвета плашек концепта
@@ -105,7 +106,7 @@ var raid_line: String = ""
 var raid_cell: Vector2i = Vector2i(-1, -1)
 
 # ------------------------------------------- ТЕКСТЫ ПОДСКАЗОК (читают сценарии)
-const HINT_TERMINAL: String = "[E] — выполнить задание (удерживать)"
+const HINT_TERMINAL: String = "[E] — прочитать терминал (держи)"
 const HINT_TERMINAL_NO_POWER: String = "Терминал: нет питания — поставьте рядом ТЭЦ"
 const HINT_BEACON: String = "[E] — запустить ядро (удерживать 3 с)"
 const HINT_BEACON_WAIT: String = "Рано запускать — ядро на месте"
@@ -118,12 +119,7 @@ const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в �
 const HINT_BURNER_SWITCH: String = "[E] — рубильник горелки (вкл/выкл) · топливо в руке + [E] — топка"
 const HINT_ACCUMULATOR: String = "[E] — накопитель: копить / отдавать"
 const HINT_SOLAR_SWITCH: String = "[E] — рубильник генератора (вкл/выкл)"
-## Подсказка управления в начале забега: клавиатура и мышь / телефон (#149).
-const CONTROLS_KEYS: Array = [
-	"WASD — движение   SPACE — прыжок   SHIFT — бег   колесо / + − — зум",
-	"ЛКМ — копать / бить   ПКМ — строить   E — взаимодействовать",
-	"Q — импульс   V — вентиляция   I / TAB — инвентарь и крафт   1-0 — хотбар",
-]
+## Подсказка управления на телефоне (#149); на ПК — CONTROLS_CAPS картинками клавиш.
 const CONTROLS_TOUCH: Array = [
 	"Джойстик — идти, вверх — прыжок   » — бег   щипок — зум",
 	"Тап к стене — копать / бить   блок в хотбаре — строить",
@@ -144,7 +140,7 @@ const TOUCH_BURNER_SWITCH: String = "Забрать горелку · Тап —
 ## Одна строка в нижней плашке на телефоне, пока игрок не начал действовать.
 ## CONTROLS_TOUCH на экране больше не рисуется — три строки закрывали карточку.
 const TOUCH_HINTS: Dictionary = {
-	HINT_TERMINAL: "[E] — выполнить задание",
+	HINT_TERMINAL: "[E] — прочитать терминал",
 	HINT_TERMINAL_NO_POWER: "Терминал: нет питания — нужна ТЭЦ",
 	HINT_BEACON: "[E] — запустить ядро",
 	HINT_BEACON_WAIT: "Рано запускать",
@@ -177,6 +173,15 @@ const INTRO_LINES: Array = [
 ]
 const INTRO_STEP: float = 5.0
 const INTRO_TIME: float = 15.0
+## Подсказка управления картинками клавиш (ADR-005 § 8.2: кнопка — картинкой, не словом):
+## два ряда по четыре, только главное. [надпись на клавише, что делает]. «@L» / «@R» —
+## картинка мыши с подсвеченной левой / правой кнопкой (слово «ЛКМ» ребёнок не знает).
+const CONTROLS_CAPS: Array = [
+	[["A  D", "идти"], ["ПРОБЕЛ", "прыжок"], ["@L", "копать"], ["@R", "поставить"]],
+	[["E", "действие"], ["I", "рюкзак"], ["Q", "импульс"], ["ESC", "пауза"]],
+]
+## Сколько секунд забега видна подсказка управления (последние 6 — затухает).
+const CONTROLS_SEC: float = 22.0
 const HINT_INSERTER: String = "ПКМ — повернуть · [E] с предметом — фильтр"
 const HINT_HIDING: String = "Вы в вентиляции. [V] — вылезть"
 const HINT_REPAIR: String = "Удерживай [E] с камнем или хламом"
@@ -423,7 +428,7 @@ func _process(delta: float) -> void:
 	# Основной слой: каждый кадр — пока идёт анимация (и ещё один кадр после неё),
 	# иначе — только при смене ключа.
 	var anim: bool = damage_flash > 0.0 or fading \
-			or (Game.game_time < 22.0 and Game.game_time > 16.0)
+			or (Game.game_time < CONTROLS_SEC and Game.game_time > CONTROLS_SEC - 6.0)
 	_fill_key()
 	if anim or _animating or _key != _last_key:
 		_last_key = _key.duplicate()
@@ -493,6 +498,7 @@ func _fill_key() -> void:
 	_key[64] = card_have
 	_key[65] = card_need
 	_key[66] = 1 if card_mark_on else (2 if card_at != Vector2.INF else 0)
+	_key[67] = 1 if UI.blocking() else 0
 	_fill_team_key()   # СЕТЬ (MP-J): [46..61]
 	if player == null:
 		_key[12] = 0
@@ -3838,15 +3844,10 @@ func _draw() -> void:
 
 	# ---- Подсказка управления (затухает) ------------------------------------
 	# На телефоне три строки CONTROLS_TOUCH закрывали карточку и мир: ввод —
-	# одна строка в нижней плашке (_intro_line). На ПК блок прежний.
-	if Game.game_time < 22.0 and not UI.touch_on:
-		var ta: float = clampf((22.0 - Game.game_time) / 6.0, 0.0, 1.0)
-		var lines: Array = CONTROLS_KEYS
-		var cw: float = minf(w - 2.0 * PAD, 640.0)
-		var cy: float = size.y * 0.30
-		for i in lines.size():
-			var cl: String = _fit_text(String(lines[i]), fs, cw)
-			_text_outlined(font, Vector2((w - _tw(cl, fs)) * 0.5, cy + i * 20), cl, fs, Color(C_LINE, ta))
+	# одна строка в нижней плашке (_intro_line). На ПК — клавиши картинками, под окнами
+	# и паузой не видна.
+	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking():
+		_draw_controls(font, w, clampf((CONTROLS_SEC - Game.game_time) / 6.0, 0.0, 1.0))
 
 	# ---- Ночь: уголки-скобки опасности по краям (ADR-003 § 3.2) ------------
 	# Опасность кодируется не только цветом: скобки видны и при дальтонизме.
@@ -3861,6 +3862,66 @@ func _draw() -> void:
 func _card_width_line() -> float:
 	var line: String = _card_line_text() if UI.touch_on else card_text
 	return CARD_LINE_PAD + CARD_ICON_LINE + CARD_LINE_PAD + _tw(line, UI.FONT["small"]) + CARD_LINE_PAD
+
+## Подсказка управления на ПК: два ряда «клавиш» с подписью. Под ними — плашка: на
+## светлом небе текст без неё не читается. Телефон — одна строка в нижней плашке.
+func _draw_controls(font: Font, w: float, ta: float) -> void:
+	var fb: int = UI.FONT["body"]
+	var fs: int = UI.FONT["small"]
+	var cy: float = size.y * 0.27
+	const CAP_H: float = 26.0
+	const ROW_GAP: float = 36.0
+	const ITEM_GAP: float = 22.0
+	var widths: Array = []
+	var block_w: float = 0.0
+	for row in CONTROLS_CAPS:
+		var rw: float = 0.0
+		for it in row:
+			rw += _cap_w(String(it[0]), fs) + 8.0 + _tw(String(it[1]), fb) + ITEM_GAP
+		rw -= ITEM_GAP
+		widths.append(rw)
+		block_w = maxf(block_w, rw)
+	var top: float = cy - CAP_H + 2.0
+	draw_rect(Rect2((w - block_w) * 0.5 - 14.0, top - 10.0, block_w + 28.0,
+			ROW_GAP * float(CONTROLS_CAPS.size()) + 10.0), Color(C_PLATE, C_PLATE.a * ta))
+	for r in CONTROLS_CAPS.size():
+		var x: float = (w - float(widths[r])) * 0.5
+		var y: float = top + float(r) * ROW_GAP
+		for it in CONTROLS_CAPS[r]:
+			var cap: String = String(it[0])
+			var cap_w: float = _cap_w(cap, fs)
+			if cap.begins_with("@"):
+				_draw_mouse_icon(Rect2(x, y - 1.0, cap_w, CAP_H + 2.0), cap == "@L", ta)
+			else:
+				var cap_r: Rect2 = Rect2(x, y, cap_w, CAP_H)
+				draw_rect(cap_r, Color(C_PLATE_HI, ta))
+				draw_rect(Rect2(cap_r.position.x, cap_r.end.y - 3.0, cap_w, 3.0), Color(0, 0, 0, 0.35 * ta))
+				draw_rect(cap_r, Color(C_HAZARD, 0.85 * ta), false, 1.5)
+				draw_string(font, Vector2(x + 7.0, y + 18.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+						Color(C_LINE, ta))
+			x += cap_w + 8.0
+			_text_outlined(font, Vector2(x, y + 19.0), String(it[1]), fb, Color(C_LINE, ta))
+			x += _tw(String(it[1]), fb) + ITEM_GAP
+
+
+## Ширина «клавиши» подсказки: текст с полями или картинка мыши.
+func _cap_w(cap: String, fs: int) -> float:
+	return 20.0 if cap.begins_with("@") else _tw(cap, fs) + 14.0
+
+
+## Мышь квадратами (ADR-003: всё квадратное): корпус, две кнопки, нужная — жёлтая.
+func _draw_mouse_icon(r: Rect2, left: bool, ta: float) -> void:
+	draw_rect(r, Color(C_PLATE_HI, ta))
+	draw_rect(r, Color(C_LINE, 0.9 * ta), false, 1.5)
+	var half: float = floorf(r.size.x * 0.5)
+	var btn_h: float = floorf(r.size.y * 0.42)
+	var btn: Rect2 = Rect2(r.position + Vector2(0.0 if left else half, 0.0), Vector2(half, btn_h))
+	draw_rect(btn.grow(-1.5), Color(C_HAZARD, ta))
+	draw_line(Vector2(r.position.x + half, r.position.y), Vector2(r.position.x + half, r.position.y + btn_h),
+			Color(C_LINE, 0.9 * ta), 1.5)
+	draw_line(Vector2(r.position.x, r.position.y + btn_h), Vector2(r.end.x, r.position.y + btn_h),
+			Color(C_LINE, 0.9 * ta), 1.5)
+
 
 func _card_width() -> float:
 	var ft: int = _card_title_font()
