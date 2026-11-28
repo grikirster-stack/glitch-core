@@ -364,6 +364,12 @@ func notify(text: String, color: Color, icon: int = 0) -> void:
 	_note_serial += 1
 
 
+## Убрать все уведомления (новый забег: UI.bind).
+func clear_notes() -> void:
+	notes.clear()
+	_note_serial += 1
+
+
 ## Ключ видимого состояния основного слоя. Значения квантуются до того шага,
 ## на котором картинка реально меняется (пиксель полоски, шаг часов).
 func _fill_key() -> void:
