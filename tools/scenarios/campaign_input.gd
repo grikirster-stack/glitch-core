@@ -18,6 +18,9 @@ func run() -> void:
 func _fire_pc() -> void:
 	if not _started("fire"):
 		return
+	# Горелку в главе собирают сами (ADR-005 § 13): накопать камень и сделать —
+	# это проверяет campaign_light. Здесь она уже сделана и лежит в рюкзаке.
+	player.inv.add(IDs.I.BURNER, 1)
 	var t0: float = now()
 	var mark: Vector2i = mission.call("mark")
 	var said: String = await _wait_hint("ПКМ — поставь на метку")
@@ -78,6 +81,9 @@ func _fire_pc() -> void:
 func _fire_touch() -> void:
 	if not _started("fire"):
 		return
+	# Горелку в главе собирают сами (ADR-005 § 13): накопать камень и сделать —
+	# это проверяет campaign_light. Здесь она уже сделана и лежит в рюкзаке.
+	player.inv.add(IDs.I.BURNER, 1)
 	var tc: TouchControls = _touch_on()
 	if tc == null:
 		ok("сенсорный слой есть", false)

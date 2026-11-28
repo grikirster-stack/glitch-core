@@ -88,6 +88,8 @@ func _campaign() -> void:
 		return
 	var mark: Vector2i = m.call("mark")
 	var wrong: Vector2i = mark + Vector2i(-3, 0)
+	# Горелку в главе собирают сами (ADR-005 § 13); здесь она уже сделана.
+	player.inv.add(IDs.I.BURNER, 1)
 	ok("метка пуста", World.get_tile_v(mark) == IDs.T.AIR and not World.machines.has(mark),
 			str(mark))
 	World.set_tile(wrong.x, wrong.y, IDs.T.AIR)
@@ -100,8 +102,10 @@ func _campaign() -> void:
 	release_mouse(MOUSE_BUTTON_RIGHT)
 	await wait(0.4)
 	ok("горелка стоит не на метке", _kind_at(wrong) == "Burner" and not World.machines.has(mark))
-	ok("этап 1 не засчитан", m.stage == 0 and int(m.goals[0]["have"]) == 0,
-			"этап %d, %d/%d" % [m.stage, int(m.goals[0]["have"]), int(m.goals[0]["need"])])
+	# Последняя задача этапа — «Поставь горелку у входа» (до неё — накопать и сделать).
+	var place_goal: Dictionary = m.goals[m.goals.size() - 1] if not m.goals.is_empty() else {}
+	ok("этап 1 не засчитан", m.stage == 0 and int(place_goal.get("have", -1)) == 0,
+			"этап %d, %d/%d" % [m.stage, int(place_goal.get("have", -1)), int(place_goal.get("need", -1))])
 	var hinted: bool = await wait_until(func() -> bool:
 		return String(m.hint).contains("забери и поставь"), 2.0)
 	ok("подсказка — забери и поставь на метку", hinted, "«%s»" % m.hint)

@@ -63,9 +63,12 @@ func _tracker(hud: HUD) -> void:
 	ok("смена этапа → HUD перерисован", hud.stat_redraws > r0, "%d → %d" % [r0, hud.stat_redraws])
 	Game.set_objective_stage(4)
 	await _frames(hud, 2)
-	ok("этап 4 — карточка «Зажги шесть дуг»", hud.tracker_stage == 4
-			and hud.card_text == "Зажги шесть дуг" and hud.card_icon == IDs.I.RAINBOW_CORE and hud.card_need == 6,
+	# § 13: на этапе дуг карточка называет следующую постройку. Ядро ещё в сундуке лагеря.
+	ok("этап 4 без ядра — карточка «Возьми ядро из сундука»", hud.tracker_stage == 4
+			and hud.card_text == "Возьми ядро из сундука" and hud.card_icon == IDs.I.RAINBOW_CORE
+			and hud.card_need == 1,
 			"«%s» иконка %d, %d/%d" % [hud.card_text, hud.card_icon, hud.card_have, hud.card_need])
+	_build_steps()
 	ok("этап 4: строка замера — дуги 0/6", hud.tracker_detail.begins_with("дуги 0/6"),
 			"«%s»" % hud.tracker_detail)
 	# Остаток внутри удержания. 125 с было «ещё не прошло 55» при полоске 180.
@@ -86,6 +89,47 @@ func _tracker(hud: HUD) -> void:
 	ok("этап сброшен → снова карточка этапа 1", hud.tracker_stage == 1
 			and hud.card_text == "Поставь горелку", "«%s»" % hud.card_text)
 	_card_words(hud)
+
+
+## Цепочка «накопал → сделал → поставил» (ADR-005 § 13): чистые функции Game.
+func _build_steps() -> void:
+	var b0: Dictionary = Game.burner_step_for(false, false, 0, 1, 0)
+	var b1: Dictionary = Game.burner_step_for(false, false, 0, 4, 1)
+	var b2: Dictionary = Game.burner_step_for(false, false, 0, 4, 2)
+	var b3: Dictionary = Game.burner_step_for(false, false, 1, 0, 0)
+	var b4: Dictionary = Game.burner_step_for(false, true, 0, 0, 0)
+	var b5: Dictionary = Game.burner_step_for(true, true, 0, 0, 0)
+	ok("горелка: камень → хлам → сделай → поставь → уголь → готово",
+			String(b0.get("text")) == "Накопай 4 камня" and int(b0.get("have")) == 1
+			and String(b1.get("text")) == "Накопай 2 хлама"
+			and String(b2.get("text")) == "Сделай горелку"
+			and String(b3.get("text")) == "Поставь горелку у базы"
+			and String(b4.get("text")) == "Положи уголь в горелку" and b5.is_empty(),
+			"%s | %s | %s | %s | %s" % [b0.get("text"), b1.get("text"), b2.get("text"), b3.get("text"), b4.get("text")])
+	var need: int = Game.CORE_ARCS_FREE
+	var a0: Dictionary = Game.arc_step_for(0, need, true, 0, 0, 0, 0)
+	var a1: Dictionary = Game.arc_step_for(1, need, true, 0, 0, 0, 0)
+	var a2: Dictionary = Game.arc_step_for(1, need, true, 0, Beams.G, 0, 0)
+	var a3: Dictionary = Game.arc_step_for(3, need, false, 0, 0, 0, 0)
+	var a4: Dictionary = Game.arc_step_for(3, need, true, 0, 0, 0, 0)
+	var a5: Dictionary = Game.arc_step_for(3, need, true, 1, 0, 0, 0)
+	var a6: Dictionary = Game.arc_step_for(1 | 2 | 8, need, true, 1, 0, 0, 0)
+	var a7: Dictionary = Game.arc_step_for(need, need, true, 1, 0, 0, 0)
+	ok("дуги по порядку: красный, зелёный, чертёж, смеситель, жёлтый, кристалл, все",
+			String(a0.get("text")) == "Направь красный луч в ядро"
+			and String(a1.get("text")) == "Накопай медную руду"
+			and String(a2.get("text")) == "Направь зелёный луч в ядро"
+			and String(a3.get("text")) == "Найди чертёж смесителя"
+			and String(a4.get("text")) == "Сделай смеситель"
+			and String(a5.get("text")) == "Смешай красный и зелёный"
+			and String(a6.get("text")) == "Накопай кристалл в глубине" and a7.is_empty(),
+			"%s | %s | %s | %s | %s | %s" % [a0.get("text"), a1.get("text"), a3.get("text"),
+					a4.get("text"), a5.get("text"), a6.get("text")])
+	var long: Array = []
+	for d in [b0, b1, b2, b3, b4, a0, a1, a2, a3, a4, a5, a6]:
+		if String(d.get("text", "")).split(" ", false).size() > 6:
+			long.append(String(d.get("text")))
+	ok("шаги постройки — не длиннее 6 слов", long.is_empty(), str(long))
 
 
 ## Каждая цель каждой главы — не длиннее 6 слов на карточке (#160).

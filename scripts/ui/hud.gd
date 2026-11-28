@@ -824,11 +824,19 @@ func _compute_tracker() -> void:
 			need = int(Balance.RELAY_TIME)
 			words = "Держись у ядра"
 			tracker_detail = "до эвакуации %d:%02d" % [left / 60, left % 60]
-	_set_card(words, have, need, icon, Game.objective_at())
-	# Цепочка ставится после цели: иначе «Поставь горелку» затирает шаг новичка.
-	# Скрытая помощь карточку цели не трогает — её читает трекер.
+	# Цепочка новичка (мастерская) важнее цели: иначе «Поставь горелку» затирает
+	# её шаг. Скрытая помощь карточку цели не трогает — её читает трекер.
 	if _guide_owns_card():
 		_set_guide_card()
+		return
+	# Следующая постройка (ADR-005 § 13): перед ночью — горелка с углём, на этапе дуг —
+	# ядро и луч каждого цвета по порядку. Строка замера (tracker_detail) остаётся этапной.
+	var step: Dictionary = Game.free_build_step()
+	if not step.is_empty():
+		_set_card(String(step["text"]), int(step.get("have", 0)), int(step.get("need", 1)),
+				int(step.get("icon", -1)), step.get("at", Vector2.INF))
+		return
+	_set_card(words, have, need, icon, Game.objective_at())
 
 
 ## Глава кампании: карточка — первая невыполненная задача. Остальные не перечисляются.
