@@ -259,6 +259,16 @@ func _physics_process(delta: float) -> void:
 	# секунду, а не 10. Подход кончается передышкой по касанию, не взглядом.
 	if seek_los and _touch_s >= _ring_hold():
 		seek_los = false
+	# Подход кончился, а шага нет (#345). seek_los иначе держит CHASE:
+	# эхо стоит на герое в свете 5.0, копатель — далеко, путь пуст.
+	# Это не преследование. Дальше обычный порог света.
+	if seek_los and path_i >= path.size() and player != null and is_instance_valid(player):
+		var arrived: bool = not _path_failed \
+				and global_position.distance_to(player.global_position) <= PATH_GOAL_EPS
+		var nowhere: bool = _path_failed and _touch_near() > TOUCH_RING
+		if arrived or nowhere:
+			seek_los = false
+			approach_t = 0.0
 
 	# --- Растворение в глубине ------------------------------------------------
 	# Забывший про игрока фантом (не в погоне) уходит за пределы досягаемости.
@@ -1626,10 +1636,9 @@ func _touch_near() -> float:
 	var best: float = INF
 	if player != null and is_instance_valid(player):
 		best = global_position.distance_to(player.global_position)
-	# Давление ночи считает каждую поставленную клетку, не только горелку.
-	# Иначе тело сидит на маяке, а передышка его не видит.
-	for c in World.machines:
-		best = minf(best, global_position.distance_to(World.cell_to_world(c)))
+	# Кольцо — герой и поставленная база (#345). Сундук руин в 112 px
+	# закрывал выдох, пока тело ещё шло к маяку: отход снимал его до
+	# кольца давления, и доля ночи не добирала секунды.
 	for m in _touch_base():
 		# Кэш живёт 0.5 с: осада и потеря горелки освобождают машину раньше.
 		# Обращение к freed даёт SCRIPT ERROR каждый кадр и глушит выдох.

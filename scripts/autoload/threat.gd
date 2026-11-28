@@ -626,7 +626,10 @@ func _shuffle(a: Array[String]) -> void:
 ## Директорское эхо идёт к герою сквозь свет, пока его не видно (#268).
 ## Глава зовёт spawn_phantom сама и этот флаг не получает.
 func _seek_opts(kind: String, opts: Dictionary) -> Dictionary:
-	if kind != "echo" or bool(opts.get("harmless", false)):
+	# Копатель (#345): пещера в свете маяка, путь 0, и он бежит от луча,
+	# не входя в кольцо. Тот же тёмный рот и подход сквозь свет, что у эха:
+	# до кольца свет не разворачивает, дальше порог обычный.
+	if (kind != "echo" and kind != "burrower") or bool(opts.get("harmless", false)):
 		return opts
 	var o: Dictionary = opts.duplicate()
 	o["seek"] = true
@@ -650,6 +653,15 @@ func request_spawn(kind: String, opts: Dictionary = {}) -> bool:
 			opts = _seek_opts(kind, opts)
 			telegraph(mouth, kind, opts)
 			return true
+	# Копатель (#345): пещера случайна и залита жёлтым маяком. Порог страха
+	# 0.80, не 0.55 эха — тёмный шаг эха его не находит, и он бежит от луча,
+	# не входя в кольцо. Свой рот: клетка не ярче его порога, с путём.
+	if kind == "burrower":
+		var mouth_b: Vector2i = _dark_mouth(ppos, float(Balance.PHANTOMS["burrower"]["light_flee"]))
+		if mouth_b.x >= 0:
+			opts = _seek_opts(kind, opts)
+			telegraph(mouth_b, kind, opts)
+			return true
 	var cell: Vector2i = find_cave_cell(ppos)
 	if cell.x < 0:
 		return false
@@ -660,11 +672,15 @@ func request_spawn(kind: String, opts: Dictionary = {}) -> bool:
 ## Тёмная клетка у ближайшей вентиляции, откуда до героя есть путь.
 ## Сама вентиляция может быть ярче порога — эхо выходит рядом, не из света.
 func _echo_mouth(ppos: Vector2) -> Vector2i:
+	return _dark_mouth(ppos, float(Balance.PHANTOMS["echo"]["light_flee"]))
+
+
+## Тёмная клетка у ближайшей вентиляции под порог этого вида.
+func _dark_mouth(ppos: Vector2, flee: float) -> Vector2i:
 	var vents: Array[Vector2i] = nearest_vents(ppos)
 	if vents.is_empty():
 		return Vector2i(-1, -1)
 	var hero: Vector2i = World.world_to_cell(ppos)
-	var flee: float = float(Balance.PHANTOMS["echo"]["light_flee"])
 	var best: Vector2i = Vector2i(-1, -1)
 	var best_d: int = 999
 	for v in vents:
@@ -825,7 +841,7 @@ func _echo_stands(cell: Vector2i, hero: Vector2i) -> bool:
 
 
 func _spawn_now(kind: String, pos: Vector2, opts: Dictionary = {}) -> void:
-	if kind == "echo" and not bool(opts.get("raid", false)) and bool(opts.get("seek", false)):
+	if (kind == "echo" or kind == "burrower") and not bool(opts.get("raid", false)) and bool(opts.get("seek", false)):
 		var fresh: Vector2 = _echo_pos_with_path(pos)
 		if fresh != Vector2.ZERO:
 			pos = fresh
@@ -967,8 +983,10 @@ func pick_vent(ppos: Vector2, kind: String = "") -> Vector2i:
 	# Эхо не выходит из вентиляции ярче порога бегства (#268): устье лагеря
 	# залито кристаллами, и эхо сразу стоит. Гул сумерек эту вентиляцию
 	# по-прежнему берёт — фильтр только у спавна. Нет тёмной — пещера.
-	if kind == "echo":
-		var flee: float = float(Balance.PHANTOMS["echo"]["light_flee"])
+	# Копатель (#345) — тот же фильтр, порог его, не эха. Светлая вентиляция
+	# кладёт его в луч маяка: путь 0, он бежит и в кольцо не входит.
+	if kind == "echo" or kind == "burrower":
+		var flee: float = float(Balance.PHANTOMS[kind]["light_flee"])
 		var dark: Array[Vector2i] = []
 		for v in vents:
 			if World.light_at(v) <= flee:
