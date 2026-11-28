@@ -225,6 +225,8 @@ func bind(p: Player) -> void:
 	player = p
 	hud.player = p
 	panel.player = p
+	# Новый забег или глава: строки прошлого забега и меню не тянем в новый.
+	hud.clear_notes()
 
 
 func _input(event: InputEvent) -> void:

@@ -476,6 +476,10 @@ func update_objective() -> void:
 		return
 	if in_mission():             # КАМПАНИЯ: цель — задачи главы, этапы релея молчат
 		return
+	# Меню и смена сцены: героя ещё нет — цель свободной игры не объявляем. Иначе кадр между
+	# меню и главой успевал написать «Цель 1/6: прочитай терминал» поверх карточки главы.
+	if player == null or not is_instance_valid(player):
+		return
 	var target: int = objective_target()
 	if target > objective_stage:
 		_enter_stage(target)

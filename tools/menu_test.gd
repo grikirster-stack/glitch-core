@@ -580,9 +580,23 @@ class Runner extends Node:
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:
 		var net: Node = get_tree().root.get_node("Net")
-		_ok("экраны построены: создать, найти, по IP, подключение, лобби, загрузка, кампания",
-				menu.screens.size() == 8 and menu.screens.has("campaign") and menu.current_screen == "main"
+		_ok("экраны построены: свободная, вместе, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
+				menu.screens.size() == 11 and menu.screens.has("campaign") and menu.screens.has("free")
+				and menu.screens.has("together") and menu.screens.has("settings") and menu.current_screen == "main"
 				and not menu.screens["host"].visible and menu.screens["main"].visible)
+		_ok("детское меню: «Играть» — глава 1, сеть и сид не на первом экране",
+				menu.play_chapter == "dig" and menu.play_button.text.contains("глава 1")
+				and not menu.net_buttons[0].is_visible_in_tree() and not menu.seed_edit.is_visible_in_tree(),
+				menu.play_button.text)
+		var all_chapters: PackedStringArray = PackedStringArray(load("res://scripts/campaign/campaign.gd").CHAPTERS)
+		_ok("«Играть»: следующая — первая непройденная открытая; всё пройдено — пусто",
+				menu.next_chapter(PackedStringArray()) == "dig"
+				and menu.next_chapter(PackedStringArray(["dig", "fire"])) == "mirror"
+				and menu.next_chapter(all_chapters) == "")
+		menu.show_screen("ip")
+		menu.go_back()
+		_ok("«Назад» Android с «По IP» — экран «Вместе по сети»", menu.current_screen == "together")
+		menu.show_screen("main")
 		menu.net_buttons[0].pressed.emit()
 		_ok("«Создать игру» — форма: имя «Экспедиция <ник>», сид пусто, мест 4, порт из профиля",
 				menu.current_screen == "host" and menu.host_name_edit.text == "Экспедиция Аня"
@@ -708,7 +722,7 @@ class Runner extends Node:
 		for b in menu.screens["load"].find_children("*", "Button", true, false):
 			if (b as Button).text == "Назад":
 				(b as Button).pressed.emit()
-		_ok("«Назад» — главный экран", menu.current_screen == "main")
+		_ok("«Назад» — экран «Свободная игра» (там «Загрузить»)", menu.current_screen == "free")
 		# «Создать игру» из сохранения.
 		menu.net_buttons[0].pressed.emit()
 		_ok("«Создать игру»: мир новый, «Из сохранения…» активна", menu.current_screen == "host"
@@ -1020,7 +1034,19 @@ func _process(_delta: float) -> bool:
 		6:
 			_frames += 1          # экран поиска свёрстан — второй заход тапов (MP-H)
 			if _frames >= 3:
+				_tap_menu_net()
+				_frames = 0
+				_step = 20
+		20:
+			_frames += 1          # экран поиска свёрстан — «Назад», «Свободная игра»
+			if _frames >= 3:
 				_tap_menu2()
+				_frames = 0
+				_step = 21
+		21:
+			_frames += 1          # экран «Свободная игра» свёрстан — хардкор, сид, «Новый мир»
+			if _frames >= 3:
+				_tap_menu3()
 				_frames = 0
 				_step = 5
 		5:
@@ -1042,6 +1068,12 @@ func _process(_delta: float) -> bool:
 			_frames += 1
 			if _frames >= 3:
 				_tap_load()
+				_frames = 0
+				_step = 19
+		19:
+			_frames += 1          # экран «Свободная игра» свёрстан — тап «Загрузить»
+			if _frames >= 3:
+				_tap_load_button()
 				_frames = 0
 				_step = 9
 		9:
@@ -1070,6 +1102,7 @@ func _process(_delta: float) -> bool:
 				_step = 4
 		11:
 			_open_menu()
+			_menu.show_screen("together")   # «Создать игру» — на экране «Вместе по сети»
 			_frames = 0
 			_step = 12
 		12, 13, 14, 15, 16:
@@ -1137,16 +1170,31 @@ func _tap_menu() -> void:
 			and _menu.preview.look == _menu.profile.look, "look=%d" % _menu.profile.look)
 	_menu.net_bind = "127.0.0.1"           # MP-H: поиск только на петле — без окна брандмауэра
 	_menu.discovery_targets = PackedStringArray(["127.0.0.1:9"])
+	_tap(_menu.together_button)
+	_ok("тап по «Вместе по сети» — экран сети", _menu.current_screen == "together")
+
+
+## Экран «Вместе по сети» свёрстан: «Найти игру».
+func _tap_menu_net() -> void:
 	_tap(_menu.net_buttons[1])
 	_ok("тап по «Найти игру» — экран поиска, поиск идёт", _menu.current_screen == "browser"
 			and _menu.browser.discovery.is_running())
 
 
-## Второй заход тапов (экран поиска уже свёрстан): «Назад», хардкор, «Одиночная игра».
+## Второй заход тапов (экран поиска уже свёрстан): «Назад» — «Вместе по сети», ещё «Назад» —
+## главный экран, «Свободная игра».
 func _tap_menu2() -> void:
 	_tap(_button_in(_menu.screens["browser"], "Назад"))
-	_ok("тап по «Назад» — главный экран, поиск остановлен", _menu.current_screen == "main"
+	_ok("тап по «Назад» — «Вместе по сети», поиск остановлен", _menu.current_screen == "together"
 			and not _menu.browser.discovery.is_running())
+	_menu.go_back()   # «Назад» Android
+	_ok("ещё «Назад» — главный экран", _menu.current_screen == "main", _menu.current_screen)
+	_tap(_menu.free_button)
+	_ok("тап по «Свободная игра» — экран свободной игры", _menu.current_screen == "free")
+
+
+## Третий заход: хардкор, сид, «Новый мир».
+func _tap_menu3() -> void:
 	_tap(_menu.hardcore_box)
 	_ok("тап по «Хардкор»: включён", _menu.hardcore_box.button_pressed
 			and String(_menu.hardcore_box.text).ends_with("да"))
@@ -1252,6 +1300,12 @@ func _tap_load() -> void:
 	var page_h: float = (_menu.main_page as Control).get_combined_minimum_size().y
 	_ok("с «Продолжить» меню помещается в %dx%d и по высоте в 720" % [int(_menu.size.x), int(_menu.size.y)],
 			out.is_empty() and page_h <= 720.0, "страница %.0f px %s" % [page_h, str(out.slice(0, 3))])
+	_tap(_menu.free_button)
+	_ok("тап «Свободная игра» — там «Загрузить»", _menu.current_screen == "free")
+
+
+## Экран «Свободная игра» свёрстан: тап «Загрузить».
+func _tap_load_button() -> void:
 	var t0: int = Time.get_ticks_usec()
 	_tap(_menu.load_button)
 	print("  ЗАМЕР: тап «Загрузить» → список (настоящий файл %.1f КБ) — %.2f мс" % [

@@ -277,7 +277,7 @@ func _shots() -> void:
 	menu.host_ips_label.text = "Ваши адреса в локальной сети: 192.168.1.20"
 	await _shot("lobby_create.png")
 	# «Подключиться по IP» с недавними адресами
-	menu.show_screen("main")
+	menu.show_screen("together")
 	menu.profile.recent_ips = PackedStringArray(["192.168.1.20", "192.168.1.31:25000", "kerber-pc"])
 	tap(menu.net_buttons[2])
 	await frames(2)
@@ -347,6 +347,10 @@ func _open_menu(tag: String, nick: String, color: int) -> void:
 	await frames(3)
 	ok("меню — сцена, ник «%s», вид %d" % [nick, color], menu.nick_edit.text == nick
 			and menu.profile.look == color and paused)
+	# Детское меню: кнопки сети — на экране «Вместе по сети», не на первом.
+	tap(menu.together_button)
+	await frames(3)
+	ok("тап «Вместе по сети» — экран сети", menu.current_screen == "together")
 
 
 func _in_world() -> bool:
