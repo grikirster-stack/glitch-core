@@ -1656,7 +1656,9 @@ func _target_at(c: Vector2i, pos: Vector2, aimed: bool, powered: Callable,
 			tg["kind"] = ET_SPORE_BED
 		elif m is Press and m.out_buf > 0 and d < E_MACHINE:
 			tg["kind"] = ET_PRESS
-		elif m is Chest and d < E_MACHINE and not _chest_empty(m):
+		elif m is Chest and d < E_MACHINE:
+			# Сундук открывается всегда — и пустой (отзыв: «поставили сундук, а положить
+			# в него ничего нельзя»: пустой был только целью разбора). Забрать — [X].
 			tg["kind"] = ET_CHEST
 		elif not sel.is_empty() and d <= E_STATION and not (m is Chest or m is Burner) \
 				and m.input_accepts(sel.id):

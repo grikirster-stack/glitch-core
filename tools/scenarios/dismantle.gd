@@ -6,8 +6,8 @@ extends ScenarioBase
 ##
 ## Проверки: подсказка «разобрать» и рамка HUD у бура; короткое нажатие E ничего
 ## не разбирает; удержание — бур исчез, предмет в рюкзаке; неразборная постройка
-## остаётся на месте; пустой сундук разбирается, полный — открывается и не
-## разбирается; манипулятор (у него своё действие E — фильтр) разбирается;
+## остаётся на месте; сундук по E открывается всегда (и пустой — класть вещи),
+## пустой забирается по [X], полный не разбирается; манипулятор (у него своё действие E — фильтр) разбирается;
 ## ТЭЦ коротким E щёлкает рубильником, а удержанием снимается.
 
 const ROW_OFF: int = 6      ## площадка под базой: столько рядов ниже релея
@@ -81,7 +81,7 @@ func run() -> void:
 	ok("предмет не выпал в рюкзак", player.inv.count_of(item) == n0 + 1,
 			"%d" % player.inv.count_of(item))
 
-	# ---- Сундук: пустой разбирается, полный — сначала открыть -------------------
+	# ---- Сундук: открывается всегда (и пустой), забрать пустой — [X] -------------
 	var ccell: Vector2i = Vector2i(bx - 28, row)
 	ok("сундук поставлен", MachineBase.place_machine("Chest", ccell), str(ccell))
 	var chest = World.machines.get(ccell) as Chest
@@ -93,14 +93,23 @@ func run() -> void:
 	player.inv.selected = _empty_slot()
 	aim(World.cell_to_world(ccell))
 	await wait(0.4)
-	ok("у пустого сундука — подсказка забора",
-			hud.hint_text == HUD.HINT_PICKUP % DB.item_name(citem),
+	ok("у пустого сундука — «открыть» и «забрать [X]»", hud.hint_text == HUD.HINT_CHEST_PICKUP,
 			"«%s»" % hud.hint_text)
+	# Отзыв: «поставили сундук — положить в него ничего нельзя». Пустой открывается по E.
 	hold(KEY_E)
-	await wait(1.3)
+	var opened_empty: bool = await wait_until(func() -> bool: return UI.panel.visible, 2.0)
 	release(KEY_E)
 	await wait(0.2)
-	ok("пустой сундук разобран", not World.machines.has(ccell))
+	ok("пустой сундук открылся по E — можно класть", opened_empty and World.machines.has(ccell))
+	if UI.panel.visible:
+		UI.panel.close()
+	await wait(0.2)
+	aim(World.cell_to_world(ccell))
+	hold(KEY_X)
+	await wait(0.15)
+	release(KEY_X)
+	await wait(0.2)
+	ok("пустой сундук забран по [X]", not World.machines.has(ccell))
 	ok("сундук вернулся в рюкзак", player.inv.count_of(citem) == 1,
 			"%d" % player.inv.count_of(citem))
 
