@@ -878,6 +878,20 @@ func _check_ruin_caches() -> void:
 	var rare_rate: float = float(rare_hits) / 4000.0
 	_ok("элитры в тайнике руины ≈ 5 %", rare_rate > 0.035 and rare_rate < 0.065,
 			"%.1f %%" % (rare_rate * 100.0))
+	# Ночные птицы прилетают в ≈ 30 % ночей: бросок по сиду мира и номеру смены.
+	var bird_nights: int = 0
+	for s in 100:
+		for d in range(1, 41):
+			if Game.bird_night_roll(2000 + s * 104729, d):
+				bird_nights += 1
+	var bird_rate: float = float(bird_nights) / 4000.0
+	_ok("ночные птицы ≈ 30 % ночей", bird_rate > 0.27 and bird_rate < 0.33,
+			"%.1f %%" % (bird_rate * 100.0))
+	_ok("бросок ночи определён сидом и сменой",
+			Game.bird_night_roll(31337, 5) == Game.bird_night_roll(31337, 5))
+	_ok("элитры — предмет в стопку по одному, не ставится",
+			DB.item_max_stack(IDs.I.ELYTRA) == 1 and DB.item_place(IDs.I.ELYTRA) == ""
+			and DB.item_name(IDs.I.ELYTRA) == "Элитры")
 	_ok("табличка с именем места из Lore", bad_name.is_empty(), str(bad_name))
 	# Имена по сиду: тот же сид — те же имена, другой сид — другие. Lore после
 	# проверки возвращаем к сиду мира.
