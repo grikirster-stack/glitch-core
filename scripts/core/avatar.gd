@@ -29,7 +29,7 @@ const BOUNDS: Rect2 = Rect2(-12.0, -21.0, 24.0, 33.0)
 
 ## Сколько вариантов у каждой части Look (Profile.Look.COLOR..PACK) в этой сборке.
 ## «Случайно» в меню выбирает только из них; индекс вне — рисуется как 0.
-const VARIANTS: PackedInt32Array = [16, 4, 4, 4]
+const VARIANTS: PackedInt32Array = [16, 8, 4, 4]
 
 ## 16 цветов скафандра — из палитры и листа концепта A (ADR-003 § 4.1, решение
 ## владельца в #102). Индекс 0 — цвет концепта по умолчанию. Тёмные и светлые
@@ -56,10 +56,83 @@ const SUIT_COLORS: Array[Color] = [
 const VARIANT_NAMES: Array = [
 	["Оранжевый", "Красный", "Горчичный", "Бирюзовый", "Фиолетовый", "Синий", "Мох", "Розовый",
 			"Мятный", "Глина", "Сирень", "Графит", "Эмаль", "Бордо", "Персик", "Слива"],
-	["Квадратный", "Высокий", "Панорамный", "Щиток"],
+	["Квадратный", "Высокий", "Панорамный", "Щиток",
+			"Котик: ушки", "Котик: усики", "Котик: кисточки", "Котик: вислоушки"],
 	["Фонарь", "Антенна", "Нет", "Два фонаря"],
 	["Ранец-фильтр", "Удлинённый", "Два баллона", "Компактный"],
 ]
+
+# ------------------------------------------------------------------ КОТИКИ
+## Герой-котик — по рисунку ребёнка (ноябрь 2026): белый с коричневыми и бежевыми
+## пятнами, большие голубые глаза, розовый нос и подушечки, хвост завитком. Зелёный
+## котик-инопланетянин с усиками и жёлтым пятном на животе — его второй рисунок.
+## Котик — это голова (часть HELMET) с индекса CAT_HEAD0; остальные части у котика
+## читаются по-своему: цвет — окрас, аксессуар — одёжка, рюкзак — что за спиной.
+const CAT_HEAD0: int = 4
+## Окрас: base — шерсть, p1 — тёмные пятна или полоски, p2 — светлые пятна или
+## живот, iris — радужка, pat — узор (spots пятна, stripes полоски, tuxedo «фрак»,
+## points сиамские кончики, solid однотонный, stars звёздочки).
+const CAT_COATS: Array = [
+	{"name": "Пятныш", "base": Color("#FFFCF6"), "p1": Color("#7B4D33"), "p2": Color("#D3AD98"), "iris": Color("#00A2E8"), "pat": "spots"},
+	{"name": "Зелёнчик", "base": Color("#B5E61D"), "p1": Color("#22B14C"), "p2": Color("#FFF200"), "iris": Color("#22B14C"), "pat": "stripes"},
+	{"name": "Рыжик", "base": Color("#F09A4A"), "p1": Color("#C0602A"), "p2": Color("#FFF2E0"), "iris": Color("#E0B030"), "pat": "stripes"},
+	{"name": "Уголёк", "base": Color("#3A3238"), "p1": Color("#2A2228"), "p2": Color("#F4EEE6"), "iris": Color("#F2D24A"), "pat": "tuxedo"},
+	{"name": "Дымок", "base": Color("#A6A6B4"), "p1": Color("#74748A"), "p2": Color("#D8D8E2"), "iris": Color("#5CC870"), "pat": "stripes"},
+	{"name": "Снежок", "base": Color("#FFFFFF"), "p1": Color("#F2D6E0"), "p2": Color("#F2D6E0"), "iris": Color("#4A90E8"), "pat": "solid"},
+	{"name": "Трёшка", "base": Color("#FFFCF6"), "p1": Color("#2E2830"), "p2": Color("#E8954A"), "iris": Color("#5CC870"), "pat": "spots"},
+	{"name": "Сиамка", "base": Color("#F2E6CC"), "p1": Color("#5A3E2E"), "p2": Color("#8A6A52"), "iris": Color("#3A8AE8"), "pat": "points"},
+	{"name": "Полосатик", "base": Color("#B08A5E"), "p1": Color("#5E4430"), "p2": Color("#E8D2B0"), "iris": Color("#7AB84A"), "pat": "stripes"},
+	{"name": "Лаванда", "base": Color("#CDB6E6"), "p1": Color("#9070C0"), "p2": Color("#F0E6FA"), "iris": Color("#8A5AC8"), "pat": "stripes"},
+	{"name": "Мятка", "base": Color("#9EE6CF"), "p1": Color("#3FB492"), "p2": Color("#E8FFF6"), "iris": Color("#2FA39A"), "pat": "spots"},
+	{"name": "Персик", "base": Color("#F6C6AE"), "p1": Color("#C47E78"), "p2": Color("#FFE6D6"), "iris": Color("#C05A7A"), "pat": "spots"},
+	{"name": "Звёздочка", "base": Color("#3A4A7A"), "p1": Color("#2A365C"), "p2": Color("#FFE7A0"), "iris": Color("#FFE7A0"), "pat": "stars"},
+	{"name": "Розочка", "base": Color("#F4B2CE"), "p1": Color("#E07AA8"), "p2": Color("#FFF0F6"), "iris": Color("#8A5AC8"), "pat": "tuxedo"},
+	{"name": "Карамелька", "base": Color("#D49A5E"), "p1": Color("#9A6234"), "p2": Color("#F6E2C4"), "iris": Color("#5CC870"), "pat": "tuxedo"},
+	{"name": "Глитч", "base": Color("#4E3F5C"), "p1": Color("#7FE6D2"), "p2": Color("#7FE6D2"), "iris": Color("#7FE6D2"), "pat": "stripes"},
+]
+## Подписи частей у котика: аксессуар — одёжка, рюкзак — что за спиной.
+const CAT_ACC_NAMES: Array = ["Шарфик", "Бантик", "Без одёжки", "Очки-гогглы"]
+const CAT_PACK_NAMES: Array = ["Рюкзачок", "Сумка", "Плащ", "Ничего"]
+const CAT_PINK: Color = Color("#FFAEC9")
+const CAT_EYE: Color = Color("#141018")
+const CAT_BOW: Color = Color("#E03A5A")
+const CAT_SCARF: Color = Color("#D84A5A")
+const CAT_GOGGLE: Color = Color("#5E6B78")
+const CAT_LENS: Color = Color("#8CF0E0")
+const CAT_BAG: Color = Color("#8E623E")
+const CAT_BAG_HI: Color = Color("#B08258")
+const CAT_CAPE: Color = Color("#6A4AA8")
+const CAT_ANT_TIP: Color = Color("#7AD85A")
+
+
+## Голова-котик (часть HELMET ≥ CAT_HEAD0 и известна этой сборке).
+static func is_cat(look: int) -> bool:
+	return resolve(look, Profile.Look.HELMET) >= CAT_HEAD0
+
+
+## Окрас котика по look (неизвестный индекс — окрас 0).
+static func cat_coat(look: int) -> Dictionary:
+	return CAT_COATS[resolve(look, Profile.Look.COLOR)]
+
+
+## Подпись варианта части i с учётом того, котик это или скафандр (меню).
+static func part_name(look: int, i: int, idx: int) -> String:
+	if is_cat(look):
+		match i:
+			Profile.Look.COLOR:
+				return String(CAT_COATS[idx]["name"]) if idx >= 0 and idx < CAT_COATS.size() else String(CAT_COATS[0]["name"])
+			Profile.Look.ACCESSORY:
+				return String(CAT_ACC_NAMES[idx]) if idx >= 0 and idx < CAT_ACC_NAMES.size() else String(CAT_ACC_NAMES[0])
+			Profile.Look.PACK:
+				return String(CAT_PACK_NAMES[idx]) if idx >= 0 and idx < CAT_PACK_NAMES.size() else String(CAT_PACK_NAMES[0])
+	return variant_name(i, idx)
+
+
+## Образец цвета для меню: окрас котика или цвет скафандра.
+static func swatch_color(look: int) -> Color:
+	if is_cat(look):
+		return cat_coat(look)["base"]
+	return suit_color(look)
 
 ## Цвета концепта (ADR-003 § 4.1, PAL.spore): игрок их не меняет.
 const FABRIC: Color = Color("#EFE8D8")		## ткань шлема, ранца, нагрудника
@@ -178,6 +251,13 @@ static func layout(look: int, facing: int, walk: float, breath: float, move: flo
 	var hit: Variant = _cache.get(key)
 	if hit != null:
 		return hit
+	if helm >= CAT_HEAD0:
+		var cl: Dictionary = _cat_layout(helm, pack, f, stride, up, air, work)
+		cl.make_read_only()
+		if _cache.size() >= CACHE_MAX:
+			_cache.clear()
+		_cache[key] = cl
+		return cl
 	var lay: Dictionary = {}
 	lay["facing"] = f
 	lay["body"] = Rect2(-SIZE.x * 0.5, yh, SIZE.x, feet - yh)
@@ -273,6 +353,9 @@ static func squash(lay: Dictionary) -> void:
 
 
 static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictionary) -> void:
+	if lay.has("cat"):
+		_draw_cat(canvas, lay, look, state)
+		return
 	var hiding: bool = state.get("hiding", false)
 	var flash: float = state.get("flash", 0.0)
 	var breath: float = state.get("breath", 0.0)
@@ -386,6 +469,292 @@ static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictiona
 	if hiding:
 		# Укрытие: квадратная рамка вокруг героя.
 		canvas.draw_rect(Rect2(-13.0, -15.0, 26.0, 28.0), Color(0.4, 0.9, 1.0, 0.5), false, 1.0)
+
+
+# ------------------------------------------------------------------ РАСКЛАДКА КОТИКА
+
+## Раскладка котика: те же ключи, что у скафандра (helmet — голова, visor — глаза,
+## glove — лапка, backpack — что за спиной: на него садятся элитры), плюс части
+## котика: ear_back, ear_front (ступеньки к кончику), antenna (усики), tail
+## (завиток), arm_back, eye_b, eye_f. Чиби-пропорции рисунка: голова 14×11 —
+## почти половина роста, тело 8×10, короткие лапки, хвост завитком вверх.
+static func _cat_layout(head: int, pack: int, f: int, stride: int, up: float, air: bool,
+		work: bool) -> Dictionary:
+	var feet: float = SIZE.y * 0.5
+	var hy: float = -15.0 + up         # верх головы
+	var by: float = hy + 10.0          # верх тела
+	var leg: float = 4.0               # верх лапок
+	var fx: float = float(stride)
+	var bx: float = -float(stride)
+	var fl: float = 1.0 if stride > 0 else 0.0
+	var bl: float = 1.0 if stride < 0 else 0.0
+	if air:
+		fx = 1.0
+		bx = -1.0
+		fl = 2.0
+		bl = 1.0
+	var lay: Dictionary = {}
+	lay["facing"] = f
+	lay["cat"] = true
+	lay["body"] = Rect2(-SIZE.x * 0.5, hy - 4.0, SIZE.x, feet - hy + 4.0)
+	lay["helmet"] = mirror(Rect2(-7.0, hy, 14.0, 11.0), f)
+	lay["head_v"] = mirror(Rect2(-6.0, hy, 12.0, 11.0), f)
+	lay["head_h"] = mirror(Rect2(-7.0, hy + 1.0, 14.0, 9.0), f)
+	# Мордочка на пиксель вперёд: видно, куда котик смотрит.
+	lay["eye_b"] = mirror(Rect2(-3.0, hy + 3.0, 3.0, 4.0), f)
+	lay["eye_f"] = mirror(Rect2(2.0, hy + 3.0, 3.0, 4.0), f)
+	lay["visor"] = mirror(Rect2(-3.0, hy + 3.0, 8.0, 4.0), f)
+	lay["visor_top"] = mirror(Rect2(-3.0, hy + 3.0, 8.0, 1.0), f)
+	lay["visor_glint"] = mirror(Rect2(-3.0, hy + 3.0, 1.0, 1.0), f)
+	lay["nose"] = mirror(Rect2(0.0, hy + 7.0, 2.0, 1.0), f)
+	lay["mouth"] = mirror(Rect2(0.0, hy + 8.0, 1.0, 1.0), f)
+	var ear_b: Array = []
+	var ear_f: Array = []
+	if head == CAT_HEAD0 + 3:
+		# Вислоушки: ушки загнуты вниз по бокам головы.
+		ear_b = [Rect2(-7.0, hy - 1.0, 4.0, 1.0), Rect2(-8.0, hy - 1.0, 1.0, 4.0)]
+		ear_f = [Rect2(3.0, hy - 1.0, 4.0, 1.0), Rect2(7.0, hy - 1.0, 1.0, 4.0)]
+	else:
+		ear_b = [Rect2(-7.0, hy - 1.0, 5.0, 1.0), Rect2(-7.0, hy - 2.0, 4.0, 1.0),
+				Rect2(-7.0, hy - 3.0, 3.0, 1.0), Rect2(-7.0, hy - 4.0, 2.0, 1.0)]
+		ear_f = [Rect2(2.0, hy - 1.0, 5.0, 1.0), Rect2(3.0, hy - 2.0, 4.0, 1.0),
+				Rect2(4.0, hy - 3.0, 3.0, 1.0), Rect2(5.0, hy - 4.0, 2.0, 1.0)]
+		if head == CAT_HEAD0 + 2:
+			# Кисточки на кончиках ушей, как у рыси.
+			ear_b.append(Rect2(-7.0, hy - 5.0, 1.0, 1.0))
+			ear_f.append(Rect2(6.0, hy - 5.0, 1.0, 1.0))
+	lay["ear_back"] = _mirror_all(ear_b, f)
+	lay["ear_front"] = _mirror_all(ear_f, f)
+	if head == CAT_HEAD0 + 1:
+		# Усики-антенны инопланетного котика с шариками на концах.
+		lay["antenna"] = _mirror_all([Rect2(-2.0, hy - 3.0, 1.0, 3.0), Rect2(1.0, hy - 3.0, 1.0, 3.0)], f)
+		lay["antenna_tip"] = mirror(Rect2(-3.0, hy - 5.0, 2.0, 2.0), f)
+		lay["antenna_tip2"] = mirror(Rect2(1.0, hy - 5.0, 2.0, 2.0), f)
+	lay["tail"] = _mirror_all([Rect2(-6.0, 1.0 + up, 2.0, 2.0), Rect2(-8.0, -1.0 + up, 2.0, 3.0),
+			Rect2(-9.0, -4.0 + up, 2.0, 3.0), Rect2(-8.0, -5.0 + up, 2.0, 1.0)], f)
+	lay["torso"] = mirror(Rect2(-4.0, by, 8.0, leg - by + 1.0), f)
+	lay["chest"] = mirror(Rect2(0.0, by, 4.0, 2.0), f)
+	lay["chest_led"] = mirror(Rect2(1.0, by, 1.0, 1.0), f)   # бубенчик на ошейнике
+	lay["leg_back"] = mirror(Rect2(-4.0 + bx, leg, 3.0, feet - leg - bl), f)
+	lay["boot_back"] = mirror(Rect2(-4.0 + bx, feet - 2.0 - bl, 3.0, 2.0), f)
+	lay["leg_front"] = mirror(Rect2(1.0 + fx, leg, 3.0, feet - leg - fl), f)
+	lay["boot_front"] = mirror(Rect2(1.0 + fx, feet - 2.0 - fl, 3.0, 2.0), f)
+	if work:
+		lay["arm"] = mirror(Rect2(2.0, by + 2.0, 4.0, 2.0), f)
+		lay["glove"] = mirror(Rect2(6.0, by + 2.0, 2.0, 2.0), f)
+	else:
+		var ax: float = -1.0 if air else float(stride)
+		lay["arm"] = mirror(Rect2(2.0 + ax, by + 2.0, 2.0, 4.0), f)
+		lay["glove"] = mirror(Rect2(2.0 + ax, by + 6.0, 2.0, 1.0), f)
+		var axb: float = -1.0 if air else -float(stride)
+		lay["arm_back"] = mirror(Rect2(-3.0 + axb, by + 2.0, 2.0, 5.0), f)
+	match pack:
+		0:	# рюкзачок за спиной
+			lay["backpack"] = mirror(Rect2(-7.0, by + 1.0, 3.0, 5.0), f)
+			lay["tank"] = mirror(Rect2(-7.0, by + 1.0, 3.0, 1.0), f)
+		1:	# сумка через плечо — у бедра
+			lay["backpack"] = mirror(Rect2(-6.0, by + 5.0, 3.0, 3.0), f)
+			lay["tank"] = mirror(Rect2(-6.0, by + 5.0, 3.0, 1.0), f)
+		2:	# плащ за спиной
+			lay["backpack"] = mirror(Rect2(-6.0, by, 3.0, 9.0), f)
+			lay["tank"] = mirror(Rect2(-7.0, by + 3.0, 1.0, 6.0), f)
+		_:	# ничего: элитры садятся прямо на спину
+			lay["backpack"] = mirror(Rect2(-5.0, by + 1.0, 1.0, 4.0), f)
+			lay["tank"] = mirror(Rect2(-5.0, by + 1.0, 1.0, 1.0), f)
+	lay["light"] = Vector2(4.0 * f, hy)
+	return lay
+
+
+static func _mirror_all(rs: Array, f: int) -> Array:
+	var out: Array = []
+	for r in rs:
+		out.append(mirror(r, f))
+	return out
+
+
+# ------------------------------------------------------------------ РИСУНОК КОТИКА
+
+## Котик в Avatar.draw: каждая часть — контур 1 px и заливка, сзади наперёд.
+## Узор окраса (пятна, полоски, «фрак», сиамские кончики) кладётся от частей
+## раскладки — у присевшего котика пятна едут вместе с телом.
+static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictionary) -> void:
+	var hiding: bool = state.get("hiding", false)
+	var flash: float = state.get("flash", 0.0)
+	var impostor: bool = state.get("impostor", false)
+	var tint_k: float = state.get("tint_k", 0.0)
+	var coat: Dictionary = cat_coat(look)
+	var acc: int = resolve(look, Profile.Look.ACCESSORY)
+	var pack: int = resolve(look, Profile.Look.PACK)
+	var pat: String = String(coat["pat"])
+	var base: Color = coat["base"]
+	var p1: Color = coat["p1"]
+	var p2: Color = coat["p2"]
+	var iris: Color = coat["iris"]
+	var out: Color = OUTLINE
+	if tint_k > 0.0:
+		var tint: Color = state.get("tint", Color.WHITE)
+		base = base.lerp(tint, tint_k)
+		p1 = p1.lerp(tint, tint_k * 0.6)
+		p2 = p2.lerp(tint, tint_k * 0.6)
+	if hiding:
+		base = base.darkened(0.45)
+		p1 = p1.darkened(0.45)
+		p2 = p2.darkened(0.45)
+		iris = iris.darkened(0.45)
+	if flash > 0.0:
+		base = base.lerp(HURT, flash * 0.6)
+		out = out.lerp(HURT_LINE, flash)
+	var shade: Color = base.darkened(0.12)
+	if impostor:
+		var lit: bool = state.get("lit", true)
+		iris = DANGER.lightened(0.15) if lit else DANGER.darkened(0.45)
+	var f: int = int(lay.get("facing", 1))
+	var h: Rect2 = lay["helmet"]
+	var hy: float = h.position.y
+	var t: Rect2 = lay["torso"]
+	var by: float = t.position.y
+
+	var feet: float = SIZE.y * 0.5
+	canvas.draw_rect(Rect2(-7.0, feet, 14.0, 1.0), SHADOW)
+	canvas.draw_rect(Rect2(-5.0, feet + 1.0, 10.0, 1.0), SHADOW)
+
+	# Плащ — самым задним слоем.
+	if pack == 2:
+		_part(canvas, [lay["backpack"], lay["tank"]], CAT_CAPE, out)
+	# Хвост завитком: цвет и кончик — по окрасу.
+	var tail: Array = lay["tail"]
+	var tail_c: Color = p2 if pat == "spots" else (p1 if pat == "points" else base)
+	_part(canvas, tail, tail_c, out)
+	match pat:
+		"spots":
+			_fill(canvas, [tail[2], tail[3]], p1)
+		"stripes":
+			_fill(canvas, [_row(tail[1], 1.0), _row(tail[2], 1.0)], p1)
+		"tuxedo":
+			_fill(canvas, [tail[3]], p2)
+	# Рюкзачок за спиной.
+	if pack == 0:
+		_part(canvas, [lay["backpack"]], CAT_BAG, out)
+		_fill(canvas, [lay["tank"]], CAT_BAG_HI)
+	# Задняя лапка и задняя нога — тенью.
+	if lay.has("arm_back"):
+		_part(canvas, [lay["arm_back"]], p1 if pat == "points" else shade, out)
+	_part(canvas, [lay["leg_back"]], shade, out)
+	_paw(canvas, lay["boot_back"], pat, p1, p2, true)
+	# Тело.
+	_part(canvas, [t], base, out)
+	match pat:
+		"spots":
+			_fill(canvas, [lay["chest"]], p1)
+		"stripes":
+			_fill(canvas, [mirror(Rect2(-1.0, by + 3.0, 3.0, 4.0), f)], p2)
+			_fill(canvas, [mirror(Rect2(-4.0, by + 2.0, 2.0, 1.0), f), mirror(Rect2(-4.0, by + 5.0, 2.0, 1.0), f)], p1)
+		"tuxedo":
+			_fill(canvas, [mirror(Rect2(0.0, by, 3.0, 6.0), f)], p2)
+		"stars":
+			_fill(canvas, [mirror(Rect2(-2.0, by + 3.0, 1.0, 1.0), f), mirror(Rect2(1.0, by + 6.0, 1.0, 1.0), f)], p2)
+	if pack == 1:
+		# Ремень сумки наискосок через грудь и сама сумка у бедра.
+		var strap: Array = []
+		for i in 6:
+			strap.append(mirror(Rect2(2.0 - float(i), by + float(i), 1.0, 1.0), f))
+		_fill(canvas, strap, CAT_BAG)
+		_part(canvas, [lay["backpack"]], CAT_BAG, out)
+		_fill(canvas, [lay["tank"]], CAT_BAG_HI)
+	_fill(canvas, [lay["chest_led"]], HAZARD)
+	# Передняя нога.
+	_part(canvas, [lay["leg_front"]], base, out)
+	_paw(canvas, lay["boot_front"], pat, p1, p2, false)
+	# Ушки: у пятнистого переднее ушко — тёмным пятном, как на рисунке.
+	var ear_f_c: Color = p1 if pat == "spots" or pat == "points" else base
+	var ear_b_c: Color = p1 if pat == "points" else base
+	_part(canvas, lay["ear_back"], ear_b_c, out)
+	_part(canvas, lay["ear_front"], ear_f_c, out)
+	# Усики-антенны.
+	if lay.has("antenna"):
+		_part(canvas, lay["antenna"], p1 if pat == "stripes" else base.darkened(0.25), out)
+		var tip_c: Color = CAT_ANT_TIP if not impostor and not hiding else LAMP_OFF
+		_part(canvas, [lay["antenna_tip"], lay["antenna_tip2"]], tip_c, out)
+	# Голова — скруглённый квадрат: крест из двух прямоугольников.
+	_part(canvas, [lay["head_v"], lay["head_h"]], base, out)
+	match pat:
+		"spots":
+			_fill(canvas, [mirror(Rect2(-2.0, hy, 5.0, 2.0), f), mirror(Rect2(3.0, hy, 3.0, 2.0), f),
+					mirror(Rect2(-7.0, hy + 6.0, 3.0, 2.0), f)], p1)
+			_fill(canvas, [mirror(Rect2(-2.0, hy, 4.0, 2.0), f), mirror(Rect2(5.0, hy + 6.0, 2.0, 2.0), f)], p2)
+		"stripes":
+			_fill(canvas, [mirror(Rect2(-2.0, hy, 1.0, 2.0), f), mirror(Rect2(0.0, hy, 1.0, 3.0), f),
+					mirror(Rect2(2.0, hy, 1.0, 2.0), f), mirror(Rect2(-7.0, hy + 6.0, 2.0, 1.0), f),
+					mirror(Rect2(5.0, hy + 6.0, 2.0, 1.0), f), mirror(Rect2(5.0, hy + 8.0, 2.0, 1.0), f)], p1)
+		"points":
+			_fill(canvas, [mirror(Rect2(-1.0, hy + 6.0, 5.0, 4.0), f)], p1)
+		"tuxedo":
+			_fill(canvas, [mirror(Rect2(-1.0, hy + 7.0, 4.0, 3.0), f)], p2)
+		"stars":
+			_fill(canvas, [mirror(Rect2(-5.0, hy + 1.0, 1.0, 1.0), f), mirror(Rect2(3.0, hy + 1.0, 1.0, 1.0), f),
+					mirror(Rect2(-6.0, hy + 8.0, 1.0, 1.0), f)], p2)
+	# Хохолок пятнистого — три волоска над макушкой, как на рисунке.
+	if pat == "spots":
+		_part(canvas, [mirror(Rect2(-1.0, hy - 1.0, 1.0, 1.0), f), mirror(Rect2(1.0, hy - 1.0, 1.0, 1.0), f)], p2, out)
+	# Глаза: большие, блик сверху у края, радужка снизу с другой стороны.
+	for k in ["eye_b", "eye_f"]:
+		var e: Rect2 = lay[k]
+		canvas.draw_rect(e, CAT_EYE if not impostor else DANGER.darkened(0.55))
+		var ir: Rect2 = Rect2(e.end.x - 1.0, e.position.y + 2.0, 1.0, 2.0) if f > 0 \
+				else Rect2(e.position.x, e.position.y + 2.0, 1.0, 2.0)
+		canvas.draw_rect(ir, iris)
+		var gl: Rect2 = Rect2(e.position.x, e.position.y, 1.0, 1.0) if f > 0 \
+				else Rect2(e.end.x - 1.0, e.position.y, 1.0, 1.0)
+		canvas.draw_rect(gl, Color.WHITE if not hiding else Color(0.6, 0.6, 0.6))
+	canvas.draw_rect(lay["nose"], CAT_PINK)
+	canvas.draw_rect(lay["mouth"], out)
+	# Одёжка.
+	match acc:
+		0:	# шарфик с хвостиком
+			_part(canvas, [mirror(Rect2(-5.0, by - 1.0, 10.0, 2.0), f), mirror(Rect2(-6.0, by, 2.0, 4.0), f)], CAT_SCARF, out)
+		1:	# бантик на заднем ушке
+			_part(canvas, [mirror(Rect2(-8.0, hy - 3.0, 2.0, 2.0), f), mirror(Rect2(-5.0, hy - 3.0, 2.0, 2.0), f),
+					mirror(Rect2(-6.0, hy - 2.0, 1.0, 1.0), f)], CAT_BOW, out)
+		3:	# очки-гогглы на лбу
+			_part(canvas, [mirror(Rect2(-6.0, hy + 1.0, 12.0, 1.0), f)], CAT_GOGGLE, out)
+			_part(canvas, [mirror(Rect2(-3.0, hy, 3.0, 2.0), f), mirror(Rect2(2.0, hy, 3.0, 2.0), f)], CAT_LENS, out)
+	# Передняя лапка с розовой подушечкой.
+	_part(canvas, [lay["arm"]], p1 if pat == "points" else base, out)
+	_part(canvas, [lay["glove"]], p1 if pat == "points" else base, out)
+	canvas.draw_rect(_row(lay["glove"], 1.0, true), CAT_PINK)
+	if hiding:
+		canvas.draw_rect(Rect2(-13.0, -21.0, 26.0, 34.0), Color(0.4, 0.9, 1.0, 0.5), false, 1.0)
+
+
+## Часть котика: контур 1 px вокруг каждого прямоугольника, потом заливка.
+static func _part(canvas: CanvasItem, rs: Array, col: Color, out: Color) -> void:
+	for r in rs:
+		canvas.draw_rect((r as Rect2).grow(1.0), out)
+	for r in rs:
+		canvas.draw_rect(r, col)
+
+
+static func _fill(canvas: CanvasItem, rs: Array, col: Color) -> void:
+	for r in rs:
+		canvas.draw_rect(r, col)
+
+
+## Нижняя (bottom) или верхняя строка прямоугольника высотой h.
+static func _row(r: Rect2, h: float, bottom: bool = false) -> Rect2:
+	if bottom:
+		return Rect2(r.position.x, r.end.y - h, r.size.x, h)
+	return Rect2(r.position.x, r.position.y, r.size.x, h)
+
+
+## Лапка внизу ноги: у пятнистого — пятна, у «фрака» — белые носочки, у сиамки — тёмные.
+static func _paw(canvas: CanvasItem, r: Rect2, pat: String, p1: Color, p2: Color, back: bool) -> void:
+	match pat:
+		"spots":
+			canvas.draw_rect(Rect2(r.position.x, r.position.y, 2.0, r.size.y), p1 if back else p2)
+		"tuxedo":
+			canvas.draw_rect(r, p2)
+		"points":
+			canvas.draw_rect(r, p1)
 
 
 # ------------------------------------------------------------------ ПЕРЕКЛИЧКА (ADR-002 § 4.8, MP-J #95)

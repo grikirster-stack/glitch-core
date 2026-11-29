@@ -39,6 +39,9 @@ const DEFAULT_NICK: String = NetScript.DEFAULT_NICK
 const DEFAULT_PORT: int = NetScript.GAME_PORT
 ## Сколько адресов помнит «Подключиться по IP».
 const RECENT_IPS_MAX: int = 8
+## Герой по умолчанию — котик по рисунку ребёнка: окрас «Пятныш» (0), голова
+## «Котик: ушки» (4), без одёжки (2), рюкзачок (0). Скафандр — в меню, голова 0–3.
+const DEFAULT_LOOK: int = 0x0240
 
 var uid: int = 0
 var nick: String = DEFAULT_NICK
@@ -69,7 +72,7 @@ class Look:
 	const SIZE: int = 1 << BITS
 	const MASK: int = SIZE - 1
 	## Подписи частей для меню.
-	const NAMES: Array = ["Цвет скафандра", "Шлем / визор", "Аксессуар", "Рюкзак"]
+	const NAMES: Array = ["Окрас или цвет скафандра", "Голова: котик или шлем", "Одёжка или аксессуар", "За спиной"]
 
 	## Четыре индекса → u16. Лишние биты индексов отбрасываются.
 	static func pack(parts: PackedInt32Array) -> int:
@@ -96,6 +99,15 @@ class Look:
 
 
 # ------------------------------------------------------------------ НИК
+
+## Вид из версии до котиков → котик. Нетронутый вид (0) — герой по умолчанию.
+static func migrate_to_cat(v: int) -> int:
+	if v == 0:
+		return DEFAULT_LOOK
+	if Look.part(v, Look.HELMET) >= 4:
+		return v
+	return Look.with_part(v, Look.HELMET, 4)
+
 
 ## Годится ли ник (правила — Net.nick_error()).
 static func is_valid_nick(raw: String) -> bool:
@@ -130,8 +142,13 @@ static func load_or_create(path: String = "") -> Profile:
 	if not is_valid_nick(p.nick):
 		p.nick = DEFAULT_NICK
 		dirty = true
-	var v_look: Variant = cfg.get_value("profile", "look", 0)
-	p.look = (int(v_look) & 0xFFFF) if v_look is int else 0
+	var v_look: Variant = cfg.get_value("profile", "look", DEFAULT_LOOK)
+	p.look = (int(v_look) & 0xFFFF) if v_look is int else DEFAULT_LOOK
+	# Котики (ноябрь 2026): главный герой — котик. Профиль из прежней версии один раз
+	# получает голову котика; окрас и прочее — по тем же индексам, что были у скафандра.
+	if not bool(cfg.get_value("profile", "cats", false)):
+		p.look = migrate_to_cat(p.look)
+		dirty = true
 	var v_ips: Variant = cfg.get_value("net", "recent_ips", PackedStringArray())
 	if v_ips is PackedStringArray or v_ips is Array:
 		for ip in v_ips:
@@ -173,6 +190,7 @@ func save_to(path: String = "") -> Error:
 	cfg.set_value("profile", "uid", uid)
 	cfg.set_value("profile", "nick", nick)
 	cfg.set_value("profile", "look", look & 0xFFFF)
+	cfg.set_value("profile", "cats", true)
 	cfg.set_value("net", "recent_ips", recent_ips)
 	cfg.set_value("net", "port", port)
 	cfg.set_value("access", "less_glitch", less_glitch)
