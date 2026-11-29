@@ -166,6 +166,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if server_ghost:
+		_ghost_tick()
+		return
 	if dead:
 		return
 	if net_role == NetRole.PUPPET:   # СЕТЬ (ADR-002): марионетку двигает NetPlayers
@@ -2272,8 +2275,24 @@ func _net_takes_damage() -> bool:
 
 
 ## Может ли герой быть целью фантома (MP-F): живой, не спрятался, на связи.
+## «Сервер» выделенного сервера — никогда.
 func net_targetable() -> bool:
-	return not dead and not hiding and net_linked
+	return not server_ghost and not dead and not hiding and net_linked
+
+
+## Выделенный сервер (--server, docs/server.md): свой герой хоста — «сервер»: не играет,
+## невидим, неуязвим, не цель фантомам, висит высоко над миром — там, где ничего нет.
+var server_ghost: bool = false
+
+
+func _ghost_tick() -> void:
+	dead = false
+	hp = MAX_HP
+	invuln = 1.0e9
+	hiding = true
+	visible = false
+	vel = Vector2.ZERO
+	global_position = Vector2(float(World.W * World.TILE) * 0.5, -480.0)
 
 
 ## Открыто ли окно, забирающее ввод у мира: у прокси — по пакету ввода владельца.

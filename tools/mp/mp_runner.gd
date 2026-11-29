@@ -41,6 +41,9 @@ const MP_REGISTRY: Dictionary = {
 	# --- Игроки по сети (MP-D, #89) ---
 	"mp_move": {"file": "mp_move.gd", "title": "сеть: движение и марионетки", "clients": 2,
 		"desc": "клиент ходит и прыгает: хост p95 ≤ 2 px, марионетка у второго ≤ 1 клетки; поправка; «без связи»"},
+	"mp_dedicated": {"file": "mp_dedicated.gd", "title": "сеть: выделенный сервер", "clients": 2,
+		"dedicated": true,
+		"desc": "хост --server без своего героя: у клиентов нет его марионетки и строки в лобби, он не цель фантомам и не занимает места; оба клиента видят друг друга"},
 	"mp_village": {"file": "mp_village.gd", "title": "сеть: задания Мурграда", "clients": 2,
 		"desc": "жители у клиентов; клиент сдаёт задание Рыжику — руда списана у прокси, награда в его INV, реплика лично, состояние деревни у всех"},
 	"mp_birds": {"file": "mp_birds.gd", "title": "сеть: элитры и ночные птицы", "clients": 2,
@@ -185,9 +188,15 @@ func _host_one(name: String) -> void:
 	_joined_ms.clear()
 	_launch_ms.clear()
 	children.clear()
+	# Выделенный сервер (--server): хост — без своего героя.
+	Net.dedicated = bool(reg.get("dedicated", false))
 	if not _open_server(name):
+		Net.dedicated = false
 		ok("сервер поднят на %s" % LOOPBACK, false, Net.last_error)
 		return
+	var host_hero: Player = scene.get("player") as Player
+	if host_hero != null:
+		host_hero.server_ghost = Net.dedicated
 	var n: int = int(_opts.get("clients", reg.get("clients", 2)))
 	_sc = load(MP_DIR + String(reg["file"])).new()
 	_sc.setup(self, scene)
@@ -214,6 +223,13 @@ func _host_one(name: String) -> void:
 				bool(c["summary"]) and int(c["code"]) == 0 and not bool(c["killed"]),
 				"код %d%s" % [int(c["code"]), ", убит по таймауту" if bool(c["killed"]) else ""])
 	Net.leave()
+	if Net.dedicated and host_hero != null and is_instance_valid(host_hero):
+		host_hero.server_ghost = false
+		host_hero.visible = true
+		host_hero.hiding = false
+		host_hero.invuln = 0.0
+		host_hero.global_position = World.spawn_point
+	Net.dedicated = false
 	_sc.queue_free()
 	_sc = null
 	await wait(0.2)
