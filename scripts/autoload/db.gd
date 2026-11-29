@@ -75,6 +75,8 @@ func _build_tile_defs() -> void:
 		IDs.T.DOOR_OPEN: {"solid": false, "hard": 2.0, "drop": IDs.I.DOOR, "light": 0.0, "name": "Дверь (открыта)"},
 		# Биом «Снег» (котолёт): лёд на озёрах и море; по нему скользят.
 		IDs.T.ICE: {"solid": true, "hard": 0.8, "drop": IDs.I.ICE, "light": 0.0, "name": "Лёд", "dig": true},
+		# Биом «Грибной лес»: шляпка гигантского гриба — прыгучий блок.
+		IDs.T.MUSH_CAP: {"solid": true, "hard": 0.6, "drop": IDs.I.MUSH_CAP, "light": 0.0, "name": "Шляпка гриба", "dig": true},
 	}
 
 
@@ -159,6 +161,8 @@ func tile_color(id: int) -> Color:
 			return PAL["hazard"]
 		IDs.T.ICE:
 			return PAL["ice"]
+		IDs.T.MUSH_CAP:
+			return PAL["cap"]
 		_:
 			return PAL["metal_d"]
 
@@ -283,6 +287,10 @@ func _build_item_defs() -> void:
 	# Биом «Снег»: лёд ставится блоком; шишка — семечко ёлочки.
 	_add_item_def(IDs.I.ICE, "Лёд", Color("#BFE6F5"), "ice", 99, "tile:%d" % IDs.T.ICE)
 	_add_item_def(IDs.I.SEED_SPRUCE, "Шишка", Color("#8E623E"), "cone", 30, "")
+	# Биом «Грибной лес»: прыгучая шляпка ставится блоком; гриб — еда; спора — семечко.
+	_add_item_def(IDs.I.MUSH_CAP, "Шляпка гриба", Color("#E0483E"), "mush_cap", 99, "tile:%d" % IDs.T.MUSH_CAP)
+	_add_item_def(IDs.I.MUSHROOM, "Гриб", Color("#C9865A"), "mushroom", 30, "")
+	_add_item_def(IDs.I.SPORE, "Спора", Color("#B48CE0"), "spore", 30, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -320,7 +328,7 @@ func item_fuel(id: int) -> int:
 
 
 ## Еда (docs/cats.md): сколько здоровья даёт, 0 — не ест. ПКМ с ней в руке — съесть.
-const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0}
+const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0, IDs.I.MUSHROOM: 15.0}
 
 
 func item_food(id: int) -> float:
@@ -516,12 +524,18 @@ const PAL: Dictionary = {
 	"snow": Color("#F2F6FB"), "snow_d": Color("#C9D6E6"), "snow_hi": Color("#FFFFFF"), "snow_blue": Color("#A9C6E8"),
 	"frost": Color("#B9C2D0"), "frost_d": Color("#8C97AA"), "frost_hi": Color("#DCE4EE"),
 	"ice": Color("#BFE6F5"), "ice_d": Color("#86C2DE"), "ice_hi": Color("#F2FCFF"),
+	# Биом «Грибной лес»: сиреневая земля, мицелий поверху (светится бирюзой m_glow),
+	# красная шляпка с белыми пятнами (белое ночью светится — Emission).
+	"myc": Color("#8E7A9A"), "myc_d": Color("#64506E"), "myc_hi": Color("#B09CC0"),
+	"myc_top": Color("#9A72D0"), "myc_top2": Color("#C6A8F0"),
+	"cap": Color("#E0483E"), "cap_d": Color("#A8302E"), "cap_hi": Color("#F47A62"), "cap_spot": Color("#FFF4EA"),
 }
 
 enum VK { ONE, TOP, NAT, FLORA }
 ## 0 поверхность, 1 средние пещеры, 2 глубина у лавы, 3 — поверхность снежного мира (котолёт):
-## снег вместо лишайника, мёрзлая глина, на открытом верху — снежная шапка.
-const BIOMES: int = 4
+## снег вместо лишайника, мёрзлая глина, на открытом верху — снежная шапка; 4 — поверхность
+## грибного леса: сиреневая земля и мицелий с бирюзовыми огоньками.
+const BIOMES: int = 5
 const TEX_ALTS: int = 4     ## фактур на биом: World выбирает по хэшу клетки — меньше повторов
 const MASKS: int = 16
 const VARIANTS: int = BIOMES * TEX_ALTS * MASKS
@@ -546,7 +560,7 @@ func _tile_vkind(id: int) -> int:
 		IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.MOSS, \
 				IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE:
 			return VK.NAT
-		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA, IDs.T.ICE:
+		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA, IDs.T.ICE, IDs.T.MUSH_CAP:
 			return VK.TOP
 		IDs.T.TREE, IDs.T.LEAVES:
 			return VK.FLORA
@@ -708,13 +722,15 @@ func _bio_cols(bio: int) -> Array:
 			return [pal("d_base"), pal("d_dark"), pal("d_hi"), pal("d_glow")]
 		3:
 			return [pal("frost"), pal("frost_d"), pal("frost_hi"), pal("snow")]
+		4:
+			return [pal("myc"), pal("myc_d"), pal("myc_hi"), pal("myc_top")]
 	return [pal("s_base"), pal("s_dark"), pal("s_hi"), pal("s_top")]
 
 
 ## Камень биома: на поверхности чуть темнее глины и слоится (видно, где кончается мягкое).
 func _rock_cols(bio: int) -> Array:
 	var bc: Array = _bio_cols(bio)
-	if bio == 0 or bio == 3:
+	if bio == 0 or bio >= 3:
 		return [(bc[0] as Color).lerp(bc[1], 0.25), bc[1], (bc[0] as Color).lerp(bc[2], 0.5), bc[2]]
 	return bc
 
@@ -755,6 +771,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_clay(t, bio, _rng_for(IDs.T.DIRT, bio, alt))
 			if bio == 3:
 				_paint_snow(t, rng)
+			elif bio == 4:
+				_paint_mycelium(t, rng)
 			else:
 				_paint_lichen(t, bio, rng)
 		IDs.T.SAND, IDs.T.SANDSTONE:
@@ -771,9 +789,52 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_lava(t, rng)
 		IDs.T.ICE:
 			_paint_ice(t, rng)
+		IDs.T.MUSH_CAP:
+			_paint_cap(t, rng)
 		_:
 			_paint_built(t, id, rng)
 	return t
+
+
+## Мицелий (грибной лес): сиреневый пушистый ковёр 3–5 px, нити свисают в землю,
+## кое-где бирюзовые огоньки m_glow — ночью светятся (Emission).
+func _paint_mycelium(t: Image, rng: RandomNumberGenerator) -> void:
+	var top: Color = pal("myc_top")
+	var tip: Color = pal("myc_top2")
+	var under: Color = top.darkened(0.3)
+	var d: int = 4
+	for x in TILE_SIZE:
+		if x % 2 == 0:
+			d = 3 + rng.randi_range(0, 2)
+		for y in d:
+			t.set_pixel(x, y, top if rng.randf() > 0.12 else tip)
+		t.set_pixel(x, d, under)
+		if rng.randf() < 0.3:
+			for k in rng.randi_range(1, 3):
+				t.set_pixel(x, d + k, top.darkened(0.15))   # нить мицелия уходит в землю
+		t.set_pixel(x, 0, tip if rng.randf() < 0.5 else top)
+	for i in 2:
+		t.set_pixel(rng.randi_range(1, 14), rng.randi_range(0, 2), pal("m_glow"))
+
+
+## Шляпка гриба: красная, сверху светлее, белые пятна (ночью светятся), снизу пластинки.
+func _paint_cap(t: Image, rng: RandomNumberGenerator) -> void:
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var c: Color = pal("cap")
+			if y < 3:
+				c = pal("cap_hi")
+			elif y >= 13:
+				c = pal("cap_d") if x % 2 == 0 else pal("cap_d").darkened(0.15)
+			elif rng.randf() < 0.06:
+				c = pal("cap_d")
+			t.set_pixel(x, y, c)
+	for s in [Vector2i(3, 4), Vector2i(10, 2), Vector2i(8, 8)]:
+		var sp: Vector2i = s + Vector2i(rng.randi_range(-1, 1), rng.randi_range(0, 1))
+		for o in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 0), Vector2i(2, 1)]:
+			var p: Vector2i = sp + o
+			if p.x >= 0 and p.x < TILE_SIZE and p.y >= 0 and p.y < 12:
+				t.set_pixel(p.x, p.y, pal("cap_spot"))
 
 
 ## Снег (снежный мир): белая шапка 5–8 px с голубыми тенями и искрами, ниже — мёрзлая глина.
@@ -871,7 +932,7 @@ func _paint_rock(t: Image, bio: int, alt: int, rng: RandomNumberGenerator) -> vo
 	var hi: Color = rc[2]
 	_felt(t, base, dark, hi, rng, 0.7)
 	match bio:
-		0, 3:
+		0, 3, 4:
 			# Пласт: горизонтальный шов с разрывами — камень «слоится», глина нет.
 			var sy: int = rng.randi_range(5, 11)
 			for x in TILE_SIZE:
@@ -962,6 +1023,9 @@ func _paint_moss(t: Image, bio: int, rng: RandomNumberGenerator) -> void:
 	if bio == 3:
 		base = pal("snow_d")
 		hi = pal("snow_hi")
+	elif bio == 4:
+		base = pal("myc_top")
+		hi = pal("myc_top2")
 	elif bio == 1:
 		base = pal("m_hi")
 		hi = pal("m_glow")
@@ -1012,7 +1076,7 @@ func _edge_overlays(id: int, bio: int) -> Array:
 		bottom.set_pixel(x, yb, dark)
 		var h: float = rng.randf()
 		match bio:
-			0, 3:
+			0, 3, 4:
 				if h < 0.25:
 					bottom.set_pixel(x, yb - 1, dark)
 			1:
@@ -1051,6 +1115,19 @@ func _edge_overlays(id: int, bio: int) -> Array:
 				for yy in sd:
 					top.set_pixel(x, yy, pal("snow_hi") if yy == 0 else pal("snow"))
 				top.set_pixel(x, sd, pal("snow_blue"))
+			4:
+				# Грибной лес: сиреневый пушок мицелия по открытому верху, редкие огоньки.
+				if id == IDs.T.GRASS or id == IDs.T.MOSS:
+					if h1 < 0.35:
+						top.set_pixel(x, 0, pal("myc_top2"))
+				else:
+					top.set_pixel(x, 0, bc[2] if id != IDs.T.SAND else pal("sand_hi"))
+					if h1 < (0.45 if id == IDs.T.DIRT else 0.25):
+						top.set_pixel(x, 0, pal("myc_top"))
+						if rng.randf() < 0.5:
+							top.set_pixel(x, 1, pal("myc_top"))
+				if h1 > 0.95:
+					top.set_pixel(x, 0, pal("m_glow"))
 			2:
 				top.set_pixel(x, 0, pal("d_hi"))
 				if h1 < 0.15:
@@ -1080,6 +1157,12 @@ func _top_overlay(id: int) -> Image:
 				t.set_pixel(x, 0, pal("snow_hi"))
 				if rng.randf() < 0.5:
 					t.set_pixel(x, 1, pal("snow"))
+		IDs.T.MUSH_CAP:
+			# Глянцевый блик по верху шляпки: по ней прыгают.
+			for x in TILE_SIZE:
+				t.set_pixel(x, 0, pal("cap_hi").lightened(0.2))
+				if x > 2 and x < 9:
+					t.set_pixel(x, 1, pal("cap_hi").lightened(0.35))
 		_:
 			# Лишайник прорастает на верхней кромке техники (ADR-003 § 4.1).
 			var share: float = 0.38 if id == IDs.T.STEEL else 0.25
@@ -1913,6 +1996,40 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			for x in range(2, 14):
 				_px(img, x, 2, Color("#FFFFFF"))
 				_px(img, x, 13, c.darkened(0.25))
+		"mush_cap":
+			# Шляпка гриба: красный купол с белыми пятнами и пластинками снизу.
+			for y in range(3, 12):
+				var hw2: int = mini(6, 2 + (y - 3))
+				for x in range(8 - hw2, 8 + hw2):
+					_px(img, x, y, c if y > 4 else c.lightened(0.25))
+			for x in range(2, 14):
+				_px(img, x, 12, c.darkened(0.35))
+				if x % 2 == 0:
+					_px(img, x, 13, c.darkened(0.5))
+			for s in [Vector2i(5, 5), Vector2i(9, 4), Vector2i(10, 8), Vector2i(6, 9)]:
+				_px(img, s.x, s.y, Color("#FFF4EA"))
+				_px(img, s.x + 1, s.y, Color("#FFF4EA"))
+		"mushroom":
+			# Гриб-боровичок: бурая шляпка, светлая ножка.
+			for y in range(9, 15):
+				for x in range(6, 10):
+					_px(img, x, y, Color("#F2E6D0") if x < 9 else Color("#D8C8AE"))
+			for y in range(3, 10):
+				var hw3: int = mini(6, 2 + (y - 3))
+				for x in range(8 - hw3, 8 + hw3):
+					_px(img, x, y, c if y > 4 else c.lightened(0.2))
+			for x in range(3, 13):
+				_px(img, x, 9, c.darkened(0.3))
+			_px(img, 6, 5, Color("#FFF4EA"))
+		"spore":
+			# Спора: сиреневый шарик с бирюзовой искрой.
+			for y in range(4, 13):
+				for x in range(4, 13):
+					if Vector2(x - 8, y - 8).length() <= 4.2:
+						_px(img, x, y, c if (x + y) % 5 != 0 else c.lightened(0.3))
+			_px(img, 6, 6, Color("#7FE6D2"))
+			_px(img, 7, 6, Color("#E8FFF8"))
+			_px(img, 10, 10, c.darkened(0.3))
 		"cone":
 			# Шишка: чешуйки ёлочкой.
 			for y in range(3, 14):

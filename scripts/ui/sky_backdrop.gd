@@ -39,6 +39,12 @@ const SKY_DUSK_SNOW: Array[Color] = [Color("#4A5A86"), Color("#E8A890")]
 const SKY_NIGHT_SNOW: Array[Color] = [Color("#0E1426"), Color("#26324C")]
 const FAR_SNOW: Color = Color("#C6D4E4")
 const FAR2_SNOW: Color = Color("#A8BAD0")
+## Грибной лес: сиреневое небо с бирюзовым горизонтом, лиловые дали.
+const SKY_DAY_MUSH: Array[Color] = [Color("#B49AD8"), Color("#DCEAE6")]
+const SKY_DUSK_MUSH: Array[Color] = [Color("#3C2C6A"), Color("#D088B8")]
+const SKY_NIGHT_MUSH: Array[Color] = [Color("#0E0A1E"), Color("#24183E")]
+const FAR_MUSH: Color = Color("#B49ACC")
+const FAR2_MUSH: Color = Color("#9478B4")
 
 ## Ширина периода силуэтов, px мира: дальний план (мезы) и средний (исполины).
 const FAR_W: int = 640
@@ -355,12 +361,23 @@ func _update_phase() -> void:
 func _build_palettes() -> void:
 	_pal.clear()
 	_pal_biome = World.biome
-	var snow: bool = _pal_biome == "snow"
-	var s_dark: Color = DB.pal("frost_d") if snow else DB.pal("s_dark")
-	var far: Color = FAR_SNOW if snow else FAR
-	var far2: Color = FAR2_SNOW if snow else FAR2
+	var s_dark: Color = DB.pal("s_dark")
+	var far: Color = FAR
+	var far2: Color = FAR2
+	var skies: Array = [SKY_DAY, SKY_DUSK, SKY_NIGHT]
+	match _pal_biome:
+		Biomes.SNOW:
+			s_dark = DB.pal("frost_d")
+			far = FAR_SNOW
+			far2 = FAR2_SNOW
+			skies = [SKY_DAY_SNOW, SKY_DUSK_SNOW, SKY_NIGHT_SNOW]
+		Biomes.MUSHROOM:
+			s_dark = DB.pal("myc_d")
+			far = FAR_MUSH
+			far2 = FAR2_MUSH
+			skies = [SKY_DAY_MUSH, SKY_DUSK_MUSH, SKY_NIGHT_MUSH]
 	for i in 3:
-		var sk: Array[Color] = ([SKY_DAY_SNOW, SKY_DUSK_SNOW, SKY_NIGHT_SNOW] if snow else [SKY_DAY, SKY_DUSK, SKY_NIGHT])[i]
+		var sk: Array[Color] = skies[i]
 		var top: Color = sk[0]
 		var hor: Color = sk[1]
 		var f1: Color = far.lerp(hor, 0.45)

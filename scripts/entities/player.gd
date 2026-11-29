@@ -288,7 +288,8 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var jumped: bool = false
 	if not hiding and _stun <= 0.0 and _jump_buffer > 0.0 and (on_ground or _coyote > 0.0):
 		crouch = CROUCH_TIME
-		vel.y = JUMP_VELOCITY
+		# С прыгучей шляпки гриба прыжок выше (грибной лес).
+		vel.y = JUMP_VELOCITY * (CAP_JUMP_K if on_ground and on_cap() else 1.0)
 		on_ground = false
 		_coyote = 0.0
 		_jump_buffer = 0.0
@@ -335,6 +336,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 
 	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
 	global_position = res["position"]
+	var impact: float = vel.y
 	if res["hit_y"]:
 		if vel.y > 0.0:
 			on_ground = true
@@ -343,6 +345,8 @@ func _integrate(dt: float, sprint: bool) -> void:
 		vel.x = 0.0
 	if not res["hit_y"]:
 		on_ground = false
+	elif impact > 0.0 and on_ground:
+		_cap_bounce(impact, jump_held)
 
 	# Койот-тайм: пока стоим на земле — окно живёт, слетели — гаснет.
 	if on_ground:
@@ -372,6 +376,44 @@ var _air_warned: bool = false
 ## Тело в воде (середина тела в клетке воды).
 ## Скольжение на льду: доля обычного трения (1 — как на земле).
 const ICE_GRIP: float = 0.12
+## Прыгучая шляпка гриба (грибной лес): прыжок с неё выше во столько раз; упал на неё
+## быстрее CAP_BOUNCE_MIN — подбросит (с зажатым прыжком — выше, с зажатым S — мягко сел).
+const CAP_JUMP_K: float = 1.45
+const CAP_BOUNCE_MIN: float = 200.0
+const CAP_BOUNCE_K: float = 0.78
+const CAP_BOUNCE_HELD: float = 1.0
+const CAP_BOUNCE_MAX: float = 600.0
+## Последний отскок от шляпки (скорость вверх, для сценариев).
+var last_bounce: float = 0.0
+
+
+## Стоит ли герой на шляпке гриба (под серединой или под краем ступни).
+func on_cap() -> bool:
+	var y: float = SIZE.y * 0.5 + 2.0
+	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
+		if World.get_tile_v(World.world_to_cell(global_position + Vector2(dx, y))) == IDs.T.MUSH_CAP:
+			return true
+	return false
+
+
+## Приземлился со скоростью impact: на шляпке — отскок вверх (S — сесть мягко).
+func _cap_bounce(impact: float, jump_held: bool) -> void:
+	if not on_cap() or _key(KEY_S) or _key(KEY_DOWN):
+		return
+	var up: float = 0.0
+	if jump_held:
+		up = clampf(maxf(impact, -JUMP_VELOCITY) * CAP_BOUNCE_HELD + 60.0, -JUMP_VELOCITY, CAP_BOUNCE_MAX)
+	elif impact >= CAP_BOUNCE_MIN:
+		up = minf(impact * CAP_BOUNCE_K, CAP_BOUNCE_MAX)
+	if up <= 0.0:
+		return
+	vel.y = -up
+	last_bounce = up
+	on_ground = false
+	_coyote = 0.0
+	_fall_from = INF
+	crouch = CROUCH_TIME
+	_sfx_self("step", -8.0, 1.6)
 
 
 ## Стоит ли герой на льду (клетка под ногами).
@@ -465,6 +507,9 @@ func _land(fall_px: float) -> void:
 	# Целые клетки — как видит игрок: «12 клеток: −36» сходится в уме.
 	var whole: int = roundi(tiles)
 	if float(whole) <= Balance.FALL_SAFE_TILES or invuln > 0.0:
+		return
+	if on_cap():
+		_notify("Шляпка гриба мягкая — упал и не ушибся!", Color(0.95, 0.8, 1.0))
 		return
 	var dmg: float = (float(whole) - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE
 	last_fall_damage = dmg

@@ -44,9 +44,18 @@ const NPCS: Array = [
 		"thanks": "Бип! Спасибо, друг! Это поможет моему маяку."},
 ]
 ## Биом мира деревни (котолёт): World.generate ставит. В снежном мире котики в шарфиках,
-## а у Бабушки Мурлыки первое задание — дрова к печке.
+## а у Бабушки Мурлыки первое задание — дрова к печке; в грибном лесу все в грибных
+## шляпках, а Бабушка варит грибной суп.
 static var biome: String = "meadow"
 const SNOW_HELLO: String = "Брр, внучек! Печка остывает — принеси дров, согреемся!"
+const MUSH_HELLO: String = "Ох, внучек, сварим грибной суп! Грибочки растут у ножек больших грибов — потряси их."
+## Первое задание Бабушки Мурлыки (житель 0) в биоме: [предмет, сколько], приветствие.
+const BIOME_FIRST: Dictionary = {
+	"snow": {"q": [IDs.I.LOG, 15], "hello": SNOW_HELLO},
+	"mushroom": {"q": [IDs.I.MUSHROOM, 10], "hello": MUSH_HELLO},
+}
+## Одёжка жителей в биоме (индекс аксессуара котика): шарфики в снегу, шляпки в грибах.
+const BIOME_ACC: Dictionary = {"snow": 0, "mushroom": 4}
 
 ## Каждый новый круг заданий просит больше: + STEP за круг, не больше MAX_NEED.
 const STEP: float = 0.5
@@ -69,7 +78,7 @@ static func npc_name(i: int) -> String:
 ## Вид жителя для Avatar (u16 Profile.Look).
 static func npc_look(i: int) -> int:
 	var l: Array = npc(i)["look"]
-	var acc: int = 0 if biome == "snow" else int(l[2])   # снег — у всех шарфики
+	var acc: int = int(BIOME_ACC.get(biome, l[2]))   # снег — шарфики, грибы — шляпки
 	return Profile.Look.pack(PackedInt32Array([int(l[0]), int(l[1]), acc, int(l[3])]))
 
 
@@ -77,8 +86,8 @@ static func npc_look(i: int) -> int:
 static func quest(i: int, lvl: int) -> Dictionary:
 	var qs: Array = npc(i)["quests"]
 	var q: Array = qs[posmod(lvl, qs.size())]
-	if biome == "snow" and i == 0 and posmod(lvl, qs.size()) == 0:
-		q = [IDs.I.LOG, 15]   # дрова к печке
+	if BIOME_FIRST.has(biome) and i == 0 and posmod(lvl, qs.size()) == 0:
+		q = BIOME_FIRST[biome]["q"]   # дрова к печке, грибы на суп
 	var lap: int = lvl / qs.size()
 	var need: int = mini(MAX_NEED, int(ceil(float(q[1]) * (1.0 + STEP * float(lap)))))
 	return {"item": int(q[0]), "need": need}
@@ -134,8 +143,8 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 	var have: int = inv.count_of(item) if inv != null else 0
 	if have <= 0:
 		var hello: String = String(npc(i)["hello"]) if lvl == 0 and got == 0 else "Мяу!"
-		if biome == "snow" and i == 0 and lvl == 0 and got == 0:
-			hello = SNOW_HELLO
+		if BIOME_FIRST.has(biome) and i == 0 and lvl == 0 and got == 0:
+			hello = String(BIOME_FIRST[biome]["hello"])
 		return {"say": "%s %s" % [hello, ask_line(i, lvl, got)], "done": false, "gave": 0, "reward": []}
 	var give: int = mini(have, left)
 	inv.remove_id(item, give)

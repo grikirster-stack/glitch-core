@@ -29,7 +29,7 @@ const BOUNDS: Rect2 = Rect2(-12.0, -21.0, 24.0, 33.0)
 
 ## Сколько вариантов у каждой части Look (Profile.Look.COLOR..PACK) в этой сборке.
 ## «Случайно» в меню выбирает только из них; индекс вне — рисуется как 0.
-const VARIANTS: PackedInt32Array = [16, 8, 4, 4]
+const VARIANTS: PackedInt32Array = [16, 8, 5, 4]
 
 ## 16 цветов скафандра — из палитры и листа концепта A (ADR-003 § 4.1, решение
 ## владельца в #102). Индекс 0 — цвет концепта по умолчанию. Тёмные и светлые
@@ -58,7 +58,7 @@ const VARIANT_NAMES: Array = [
 			"Мятный", "Глина", "Сирень", "Графит", "Эмаль", "Бордо", "Персик", "Слива"],
 	["Квадратный", "Высокий", "Панорамный", "Щиток",
 			"Котик: ушки", "Котик: усики", "Котик: кисточки", "Котик: вислоушки"],
-	["Фонарь", "Антенна", "Нет", "Два фонаря"],
+	["Фонарь", "Антенна", "Нет", "Два фонаря", "Грибная шляпка"],
 	["Ранец-фильтр", "Удлинённый", "Два баллона", "Компактный"],
 ]
 
@@ -91,7 +91,7 @@ const CAT_COATS: Array = [
 	{"name": "Глитч", "base": Color("#4E3F5C"), "p1": Color("#7FE6D2"), "p2": Color("#7FE6D2"), "iris": Color("#7FE6D2"), "pat": "stripes"},
 ]
 ## Подписи частей у котика: аксессуар — одёжка, рюкзак — что за спиной.
-const CAT_ACC_NAMES: Array = ["Шарфик", "Бантик", "Без одёжки", "Очки-гогглы"]
+const CAT_ACC_NAMES: Array = ["Шарфик", "Бантик", "Без одёжки", "Очки-гогглы", "Грибная шляпка"]
 const CAT_PACK_NAMES: Array = ["Рюкзачок", "Сумка", "Плащ", "Ничего"]
 const CAT_PINK: Color = Color("#FFAEC9")
 const CAT_EYE: Color = Color("#141018")
@@ -103,6 +103,8 @@ const CAT_BAG: Color = Color("#8E623E")
 const CAT_BAG_HI: Color = Color("#B08258")
 const CAT_CAPE: Color = Color("#6A4AA8")
 const CAT_ANT_TIP: Color = Color("#7AD85A")
+const CAT_MUSH: Color = Color("#E0483E")     ## грибная шляпка (жители грибного леса)
+const CAT_MUSH_SPOT: Color = Color("#FFF4EA")
 
 
 ## Голова-котик (часть HELMET ≥ CAT_HEAD0 и известна этой сборке).
@@ -758,6 +760,11 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		3:	# очки-гогглы на лбу
 			_part(canvas, [mirror(Rect2(-6.0, hy + 1.0, 12.0, 1.0), f)], CAT_GOGGLE, out)
 			_part(canvas, [mirror(Rect2(-3.0, hy, 3.0, 2.0), f), mirror(Rect2(2.0, hy, 3.0, 2.0), f)], CAT_LENS, out)
+		4:	# грибная шляпка: красный купол с белыми пятнышками между ушками
+			_part(canvas, [mirror(Rect2(-7.0, hy - 2.0, 14.0, 2.0), f), mirror(Rect2(-5.0, hy - 4.0, 10.0, 2.0), f),
+					mirror(Rect2(-3.0, hy - 5.0, 6.0, 1.0), f)], CAT_MUSH, out)
+			_fill(canvas, [mirror(Rect2(-4.0, hy - 3.0, 2.0, 1.0), f), mirror(Rect2(1.0, hy - 4.0, 2.0, 1.0), f),
+					mirror(Rect2(4.0, hy - 2.0, 1.0, 1.0), f)], CAT_MUSH_SPOT)
 	# Лапка вперёд (копает, чинит) — поверх тела.
 	if lay.get("arm_over", false):
 		_cat_arm(canvas, lay, pat, base, p1, out, f)

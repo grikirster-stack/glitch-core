@@ -48,6 +48,8 @@ const CI_SECONDS: Dictionary = {
 	"village": 22,
 	"cat_mobs": 30,
 	"rocket": 40,
+	"snow_biome": 14,
+	"mushroom_biome": 16,
 	"worm": 25,
 	"orchard": 15,
 	"dawn_regrow": 12,
@@ -405,6 +407,12 @@ const REGISTRY: Dictionary = {
 		"title": "биом «Снег»",
 		"timeout_ms": 60000,
 		"desc": "снежная поверхность, лёд на воде (скользко), ёлочки с шишками, без свечников, котики в шарфиках, дрова к печке, снегопад у поверхности",
+	},
+	"mushroom_biome": {
+		"file": "mushroom_biome.gd",
+		"title": "биом «Грибной лес»",
+		"timeout_ms": 70000,
+		"desc": "мицелий на поверхности, гигантские грибы (грибочки, шляпки и споры), прыгучая шляпка (отскок, мягкая посадка с S, прыжок выше), котики в грибных шляпках, грибной суп, споры у поверхности",
 	},
 	"fall_damage": {
 		"file": "fall_damage.gd",

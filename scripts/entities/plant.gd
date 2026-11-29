@@ -26,11 +26,16 @@ const KINDS: Dictionary = {
 	# Биом «Снег»: ёлочка — потрясёшь, падают шишки (они же семечки), срубишь — брёвна.
 	"spruce": {"name": "Ёлочка", "item": IDs.I.SEED_SPRUCE, "max": 3, "regrow": 60.0, "w": 4, "h": 7,
 		"seed": IDs.I.SEED_SPRUCE, "seed2": 0.4, "logs": 4, "chop": 1.5, "grow": 240.0, "soil": "grass"},
+	# Биом «Грибной лес»: гигантский гриб выше домика — потрясёшь, у ножки грибочки;
+	# срубишь — прыгучие шляпки (блоки) и споры. Ночью пятна на шляпке светятся.
+	"mushroom": {"name": "Гигантский гриб", "item": IDs.I.MUSHROOM, "max": 3, "regrow": 55.0, "w": 6, "h": 7,
+		"seed": IDs.I.SPORE, "seed2": 0.5, "logs": 3, "log_item": IDs.I.MUSH_CAP, "chop": 1.2, "grow": 200.0,
+		"soil": "grass"},
 }
 ## Семечко → вид растения.
 const SEED_KIND: Dictionary = {
 	IDs.I.SEED_SAKURA: "sakura", IDs.I.SEED_APPLE: "apple", IDs.I.SEED_PALM: "palm", IDs.I.SEED_BUSH: "bush",
-	IDs.I.SEED_SPRUCE: "spruce",
+	IDs.I.SEED_SPRUCE: "spruce", IDs.I.SPORE: "mushroom",
 }
 ## Ближе — E по растению.
 const REACH: float = 34.0
@@ -129,6 +134,10 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_shake = maxf(0.0, _shake - delta)
+	if kind == "mushroom" and material == null:
+		var em: Node = get_tree().get_first_node_in_group("emission")
+		if em != null:
+			material = em.get("tile_material")   # белые и бирюзовые пятна светятся ночью
 	var f: int = Game.flora_at(index)
 	if f < fruit:
 		shake()   # сорвали — у всех в сети крона качается
@@ -164,12 +173,14 @@ func variant() -> String:
 			return "sakura_wind" if index % 3 == 2 else "sakura"
 		"apple":
 			return "apple_autumn" if index % 2 == 1 else "apple"
+		"mushroom":
+			return ["mushroom_red", "mushroom_violet", "mushroom_amber"][index % 3]
 	return kind
 
 
 ## С кроны что-то падает: лепестки у сакуры, листья у осенней яблони.
 func _sheds() -> bool:
-	return kind == "sakura" or kind == "spruce" or variant() == "apple_autumn"
+	return kind == "sakura" or kind == "spruce" or kind == "mushroom" or variant() == "apple_autumn"
 
 
 func _draw() -> void:
@@ -207,11 +218,15 @@ func _draw() -> void:
 		_sakura_fruit(c)
 	elif kind == "spruce":
 		_cone_fruit(c)
+	elif kind == "mushroom":
+		_mush_fruit()
 	else:
 		_apple_fruit(c)
 	var pal: Array = PixelFlora.PAL[String(t["pal"])]
 	for p in _petals:
 		var col: Color = Color(String(pal[1 + int(p[3] * 10.0) % 3]))
+		if kind == "mushroom":   # с гриба сыплются споры: сиреневые и бирюзовые искры
+			col = Color("#E6D6FF") if int(p[3] * 10.0) % 3 != 0 else Color("#7FE6D2")
 		var sz: Vector2 = Vector2(2.0, 1.0) if int(p[3] * 7.0) % 2 == 0 else Vector2(1.0, 2.0)
 		draw_rect(Rect2(Vector2(p[0], p[1]).round(), sz), col)
 
@@ -231,7 +246,7 @@ func _sapling(g: float) -> void:
 	cv.draw_rect(Rect2(-1.0, -h, 3.0, h), PixelCanvas.edge(stem))
 	cv.draw_rect(Rect2(0.0, -h, 1.0, h), stem)
 	var leaf: Color = {"sakura": SAKURA, "apple": APPLE_LEAF, "palm": PALM_LEAF, "bush": BUSH,
-			"spruce": Color("#2F8058")}.get(kind, BUSH)
+			"spruce": Color("#2F8058"), "mushroom": Color("#C6A8F0")}.get(kind, BUSH)
 	var pairs: int = 1 + int(g * 3.0)
 	for k in pairs:
 		var y: float = -h + 2.0 + float(k) * 6.0
@@ -272,12 +287,26 @@ static func _crown_y_of(k: String) -> float:
 			return -10.0
 		"palm":
 			return -92.0
+		"mushroom":
+			return -72.0
 	return -56.0
 
 
 func _shadow(w: float) -> void:
 	cv.draw_rect(Rect2(-w * 0.5, -1.0, w, 2.0), SHADOW)
 	cv.draw_rect(Rect2(-w * 0.35, 1.0, w * 0.7, 1.0), SHADOW)
+
+
+## Грибочки-боровички у ножки гигантского гриба (их и собирают E).
+func _mush_fruit() -> void:
+	for k in fruit:
+		var fp: Vector2 = Vector2([-16.0, 15.0, 22.0][k % 3], 0.0)
+		draw_rect(Rect2(fp + Vector2(-1.0, -4.0), Vector2(3.0, 4.0)), OUT)
+		draw_rect(Rect2(fp + Vector2(0.0, -4.0), Vector2(1.0, 4.0)), Color("#F2E6D0"))
+		draw_rect(Rect2(fp + Vector2(-3.0, -7.0), Vector2(7.0, 3.0)), OUT)
+		draw_rect(Rect2(fp + Vector2(-2.0, -7.0), Vector2(5.0, 2.0)), Color("#C9865A"))
+		draw_rect(Rect2(fp + Vector2(-1.0, -8.0), Vector2(3.0, 1.0)), Color("#C9865A"))
+		draw_rect(Rect2(fp + Vector2(-1.0, -7.0), Vector2(1.0, 1.0)), Color("#F2C8A0"))
 
 
 ## Шишки висят под нижними лапами ёлочки.
