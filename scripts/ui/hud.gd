@@ -749,7 +749,7 @@ func _compute_hint(_pos: Vector2) -> String:
 			return HINT_HOLE
 		return place
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
-	if place != "" and tg.get("cell") != player.building_cell:
+	if place != "" and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT:
 		_hint_target = Rect2()
 		return place
 	# Виды цели — константы Player.ET_*, через экземпляр (класс Player здесь не

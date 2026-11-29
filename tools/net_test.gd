@@ -18,8 +18,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 30
-const SCHEMA_HASH: String = "98e4b3b24dccf387eb3309b42ac9fd88"
+const SCHEMA_PROTO: int = 31
+const SCHEMA_HASH: String = "8ff7c72d86df8374f9c54b2d7261654a"
 
 const PORT_BASE: int = 24900
 const LOOP: String = "127.0.0.1"
@@ -173,6 +173,18 @@ func _codec() -> void:
 	ok("пустой кадр птиц — 1 Б, ноль строк", NetCodec.encode_birds([]).size() == 1
 			and (NetCodec.decode_birds(NetCodec.encode_birds([])) as Array).is_empty())
 	ok("битый кадр птиц — null", NetCodec.decode_birds(bb.slice(0, 5)) == null)
+	# Котики-мобы и звёздочки (Msg.MOBS).
+	var mobs: Array = [{"kind": 0, "id": 65535, "pos": Vector2(10239.75, 0.25), "flags": 255},
+			{"kind": 1, "id": 2, "pos": Vector2(800.5, 700.0), "flags": 8}]
+	var stars: Array = [{"id": 7, "pos": Vector2(812.25, 690.0), "vel": Vector2(-188.0, 12.0), "reflected": true, "stuck": false},
+			{"id": 8, "pos": Vector2(0.0, 2879.75), "vel": Vector2(508.0, -508.0), "reflected": false, "stuck": true}]
+	var mb: PackedByteArray = NetCodec.encode_mobs(mobs, stars)
+	ok("MOBS: 2 + 8·n + 9·m", mb.size() == 2 + 2 * NetCodec.MOB_BYTES + 2 * NetCodec.STAR_BYTES, "%d Б" % mb.size())
+	ok("мобы и звёздочки туда-обратно", NetCodec.decode_mobs(mb) == {"mobs": mobs, "stars": stars},
+			str(NetCodec.decode_mobs(mb)))
+	ok("пустой кадр мобов — 2 Б", NetCodec.encode_mobs([], []).size() == 2
+			and (NetCodec.decode_mobs(NetCodec.encode_mobs([], []))["mobs"] as Array).is_empty())
+	ok("битый кадр мобов — null", NetCodec.decode_mobs(mb.slice(0, 7)) == null)
 	var sd: Dictionary = NetCodec.decode_state(sb)
 	ok("STATE разобран", sd.size() == 4 and sd["players"].size() == 2 and sd["phantoms"].size() == 1 and sd["items"].size() == 3)
 	if sd.size() == 4:

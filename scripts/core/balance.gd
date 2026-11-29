@@ -355,7 +355,7 @@ const BIRD_ALT_MAX: float = 9.0
 ## за ~1,3 с (замах 0,6 с + полёт 130 px при 190 px/с) — прыжок или взмах спасают.
 const NINJA_HP: float = 60.0
 const NINJA_SPEED: float = 150.0          ## бег, px/с — медленнее героя (168)
-const NINJA_JUMP: float = -330.0          ## прыжок ниндзя выше геройского (−305)
+const NINJA_JUMP: float = 330.0           ## скорость прыжка ниндзя вверх — выше геройского (305)
 const NINJA_KEEP_MIN: float = 90.0        ## держится не ближе к герою, px
 const NINJA_KEEP_MAX: float = 170.0       ## и не дальше
 const NINJA_WINDUP: float = 0.6           ## замах перед броском (блик на лапке), с

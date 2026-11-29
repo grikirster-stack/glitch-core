@@ -93,6 +93,30 @@ func _run() -> void:
 			if not lakes.is_empty():
 				var lk: Array = lakes[0]
 				target = world.cell_to_world(Vector2i(int(lk[0]) + int(lk[1]) / 2, int(lk[2]) + 1))
+		elif _find == "giant" or _find == "ninja":
+			# Котики-мобы (docs/cats.md): Большой Мур у дома; ниндзя — отряд ночью у героя.
+			var game2: Node = root.get_node("Game")
+			game2.call("_tick_giant")
+			var g = game2.call("giant")
+			if g != null:
+				target = g.global_position + Vector2(-20.0, -10.0)
+				if _find == "ninja":
+					player.global_position = g.global_position + Vector2(-260.0, 0.0)
+					game2.set("time_of_day", 0.80)
+					var squad: Array = game2.call("spawn_ninja_squad", 7)
+					for n in squad:
+						n.set_physics_process(false)
+						n.global_position = player.global_position + Vector2(60.0 + 40.0 * float(squad.find(n)), 0.0)
+					if not squad.is_empty():
+						squad[0].set("state", 1)   # замах: на лапке блестит звёздочка
+						var s = load("res://scripts/entities/shuriken.gd").create(squad[0].global_position + Vector2(-30.0, -6.0),
+								Vector2(-190.0, 0.0), squad[0])
+						world.call("add_world_node", s)
+						s.set_physics_process(false)
+						s.global_position = squad[0].global_position + Vector2(-30.0, -6.0)
+					target = player.global_position + Vector2(60.0, -10.0)
+				else:
+					g.set("state", 0)
 		elif _find == "liana":
 			for l in world.get("lianas"):
 				var lv: Vector3i = l
