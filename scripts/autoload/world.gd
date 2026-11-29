@@ -1766,6 +1766,37 @@ func fluid_pending() -> int:
 
 
 ## Обновляет тайл и картинку клетки по текущему уровню воды.
+## Вытеснить amount порций воды из клетки (x, y): обходом по связанной воде — сначала
+## вверх — доливаем неполные клетки, а у поверхности наливаем в пустые. Объём воды
+## сохраняется; уходит он, только если вокруг совсем некуда (сплошной камень).
+func _displace_fluid(x: int, y: int, amount: int) -> void:
+	var queue: Array[Vector2i] = [Vector2i(x, y)]
+	var seen: Dictionary = {Vector2i(x, y): true}
+	var guard: int = 0
+	while not queue.is_empty() and amount > 0 and guard < 6000:
+		guard += 1
+		var c: Vector2i = queue.pop_front()
+		for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			var n: Vector2i = c + d
+			if amount <= 0 or seen.has(n) or not in_bounds(n.x, n.y):
+				continue
+			seen[n] = true
+			var ni: int = n.y * W + n.x
+			var t: int = tiles[ni]
+			if t != IDs.T.WATER and t != IDs.T.AIR:
+				continue
+			var room: int = FLUID_MAX - int(fluid[ni])
+			if room > 0:
+				var add: int = mini(room, amount)
+				fluid[ni] = int(fluid[ni]) + add
+				amount -= add
+				_set_fluid_cell(n.x, n.y)
+				_fluid_mark(ni)
+			# Дальше идём только по воде: по сухому воздуху вода не прыгает.
+			if t == IDs.T.WATER:
+				queue.append(n)
+
+
 func _set_fluid_cell(x: int, y: int) -> void:
 	var idx: int = y * W + x
 	if _net_track:   # СЕТЬ (ADR-002): уровень клетки — в батч хоста
@@ -2057,12 +2088,19 @@ func set_tile(x: int, y: int, id: int) -> void:
 	var idx: int = y * W + x
 	var old: int = tiles[idx]
 	tiles[idx] = id
+	var pushed: int = 0
 	if fluid.size() == W * H:
 		if id == IDs.T.WATER:
 			if fluid[idx] < FLUID_VISIBLE:
 				fluid[idx] = FLUID_MAX
 		else:
+			# Блок в воду — вода не исчезает, а вытесняется к поверхности (отзыв
+			# ребёнка: «замостил блоками — и озеро пропало»). Считает хост.
+			if DB.tile_solid(id) and Net.is_authority():
+				pushed = int(fluid[idx])
 			fluid[idx] = 0
+	if pushed > 0:
+		_displace_fluid(x, y, pushed)
 	# Вода рядом с изменившейся клеткой могла потечь или притечь.
 	_fluid_mark_cell(x, y)
 	_fluid_mark_cell(x - 1, y)
