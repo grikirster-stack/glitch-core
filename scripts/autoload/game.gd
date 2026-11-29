@@ -1081,6 +1081,10 @@ func _tick_flora(delta: float) -> void:
 		var info: Dictionary = _plant_info(i)
 		if int(flora[i]) >= int(info["max"]):
 			continue
+		# Срубленное и ещё растущее плодов не даёт.
+		var pl = World.plants[i]
+		if not is_instance_valid(pl) or not bool(pl.call("grown")):
+			continue
 		_flora_t[i] += delta
 		if _flora_t[i] >= float(info["regrow"]):
 			_flora_t[i] = 0.0
@@ -1090,7 +1094,7 @@ func _tick_flora(delta: float) -> void:
 	if _flora_dirty and _flora_send_t <= 0.0 and Net.is_host():
 		_flora_send_t = 0.5
 		_flora_dirty = false
-		Net.send(NetCodec.Msg.FLORA, var_to_bytes(flora))
+		_send_flora()
 
 
 ## Потрясти дерево или сорвать цветы (хост): плоды падают у кроны или сразу в рюкзак.
@@ -1120,9 +1124,68 @@ func plant_pick(p, i: int) -> String:
 	_flora_dirty = true
 	_flora_send_t = 0.0
 	if Net.is_host():
-		Net.send(NetCodec.Msg.FLORA, var_to_bytes(flora))
+		_send_flora()
 		_flora_dirty = false
 	return "Собрано: %s" % DB.item_name(item)
+
+
+## Плоды и список растений — клиентам (срубили, посадили — у всех то же).
+func _send_flora() -> void:
+	Net.send(NetCodec.Msg.FLORA, var_to_bytes({"f": flora, "p": World.plant_specs()}))
+
+
+## Срубить растение i (хост): брёвна и семечки падают у ствола, растение исчезает.
+## Возвращает строку для героя.
+func chop_plant(p, i: int) -> String:
+	_ensure_flora()
+	if not Net.is_authority() or p == null or i < 0 or i >= World.plants.size():
+		return ""
+	var plant = World.plants[i]
+	if not is_instance_valid(plant) or not bool(plant.alive):
+		return ""
+	var info: Dictionary = _plant_info(i)
+	var at: Vector2 = plant.global_position + Vector2(0.0, -10.0)
+	var grown_up: bool = bool(plant.call("grown"))
+	var logs: int = int(info.get("logs", 0)) if grown_up else 0
+	var seeds: int = 1
+	if grown_up and randf() < float(info.get("seed2", 0.0)):
+		seeds = 2
+	if logs > 0:
+		p.spawn_item(IDs.I.LOG, logs, at + Vector2(-6.0, 0.0))
+	p.spawn_item(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0))
+	if int(flora[i]) > 0 and grown_up:
+		p.spawn_item(int(info["item"]), int(flora[i]), at + Vector2(0.0, -6.0))
+	plant.alive = false
+	flora[i] = 0
+	_flora_dirty = true
+	_flora_send_t = 0.0
+	if Net.is_host():
+		_send_flora()
+		_flora_dirty = false
+	var tail: String = (" и брёвна: %d" % logs) if logs > 0 else ""
+	return "Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!" % [
+			String(info["name"]), seeds, tail]
+
+
+## Посадить семечко seed_id в клетку cell (хост). "" — посажено, иначе — почему нет.
+func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
+	var kind: String = World.seed_kind(seed_id)
+	if kind == "":
+		return "Это не семечко"
+	var why: String = World.plant_denial(kind, cell)
+	if why != "":
+		return why
+	if not Net.is_authority():
+		return ""
+	World.add_planted(kind, cell.x, cell.y + 1, game_time)
+	_ensure_flora()
+	flora[flora.size() - 1] = 0
+	_flora_dirty = true
+	_flora_send_t = 0.0
+	if Net.is_host():
+		_send_flora()
+		_flora_dirty = false
+	return ""
 
 
 ## Вид растения i (Plant.KINDS) — через узел: без типа Plant (цикл автозагрузок).
@@ -1137,6 +1200,11 @@ func _plant_info(i: int) -> Dictionary:
 ## Клиент: плоды с хоста.
 func net_flora(payload: PackedByteArray) -> void:
 	var v = bytes_to_var(payload) if payload.size() > 0 else null
+	if v is Dictionary:
+		# Сначала растения (срубили, посадили), потом плоды по тем же номерам.
+		if (v as Dictionary).get("p") is Array:
+			World.apply_plant_specs(v["p"])
+		v = (v as Dictionary).get("f")
 	if v is Array:
 		flora = v
 		_flora_t.resize(flora.size())
@@ -1540,6 +1608,7 @@ func save_state() -> Dictionary:
 	d["core_cell"] = core_cell
 	d["village"] = village.duplicate(true)
 	d["flora"] = flora.duplicate()
+	d["plants"] = World.plant_specs()
 	return d
 
 
@@ -1556,6 +1625,8 @@ func load_state(d: Dictionary) -> void:
 	# Задания Мурграда: файл до котиков — деревня с нуля.
 	village = Village.clean_state(d.get("village", []))
 	# Плоды: длина — по растениям мира (файл до растений — всё полное).
+	if d.get("plants") is Array:
+		World.apply_plant_specs(d["plants"])
 	flora = (d.get("flora", []) as Array).duplicate() if d.get("flora") is Array else []
 	_flora_t.resize(0)
 	core_arcs = int(d.get("core_arcs", core_arcs)) & 0x7F

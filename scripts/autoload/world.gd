@@ -4113,6 +4113,77 @@ func liana_at(p: Vector2) -> bool:
 	return c.y - (lianas[i] as Vector3i).y < liana_len(i)
 
 
+## Растение под точкой мира (ЛКМ — срубить); null — нет.
+func plant_at(point: Vector2) -> Plant:
+	for p in plants:
+		if is_instance_valid(p) and (p as Plant).alive and (p as Plant).hit_rect().has_point(point):
+			return p
+	return null
+
+
+## Вид растения из семечка ("" — не семечко).
+func seed_kind(item_id: int) -> String:
+	return String(Plant.SEED_KIND.get(item_id, ""))
+
+
+## Посадить семечко kind в клетку cell (над землёй): почему нельзя ("" — можно).
+func plant_denial(kind: String, cell: Vector2i) -> String:
+	if not in_bounds(cell.x, cell.y) or get_tile_v(cell) != IDs.T.AIR:
+		return "Сажают в пустую клетку над землёй"
+	var soil: int = get_tile(cell.x, cell.y + 1)
+	var want: String = String(Plant.info(kind).get("soil", "grass"))
+	if want == "sand" and soil != IDs.T.SAND:
+		return "Пальма растёт только на песке"
+	if want == "grass" and soil != IDs.T.GRASS and soil != IDs.T.DIRT and soil != IDs.T.MOSS:
+		return "Сажают на траву или землю"
+	for c in range(cell.y - 3, cell.y):
+		if get_tile(cell.x, c) != IDs.T.AIR:
+			return "Над ростком нужно место"
+	for p in plants:
+		if is_instance_valid(p) and (p as Plant).alive \
+				and absi(world_to_cell((p as Plant).global_position).x - cell.x) < 3:
+			return "Слишком близко к другому растению"
+	return ""
+
+
+## Посаженное растение (born — Game.game_time): в конец списка, номера не съезжают.
+func add_planted(kind: String, x: int, ground: int, born: float) -> Plant:
+	_add_plant(kind, x, ground)
+	var p: Plant = plants[plants.size() - 1]
+	p.born = born
+	return p
+
+
+## Растения мира для сети и сохранения: [вид, x, y земли, born, растёт] по номерам.
+func plant_specs() -> Array:
+	var out: Array = []
+	for p in plants:
+		if not is_instance_valid(p):
+			out.append(["", 0, 0, -1.0, false])
+			continue
+		var c: Vector2i = world_to_cell((p as Plant).global_position)
+		out.append([(p as Plant).kind, c.x, c.y, (p as Plant).born, (p as Plant).alive])
+	return out
+
+
+## Применить список растений (клиент — с хоста, загрузка — из сохранения): новые —
+## дописать, срубленные — убрать, посаженные — время посадки.
+func apply_plant_specs(specs: Array) -> void:
+	for i in specs.size():
+		var s = specs[i]
+		if not (s is Array) or (s as Array).size() < 5:
+			continue
+		if i >= plants.size():
+			if String(s[0]) == "" or not Plant.KINDS.has(String(s[0])):
+				continue
+			_add_plant(String(s[0]), int(s[1]), int(s[2]))
+		var p = plants[i]
+		if not is_instance_valid(p):
+			continue
+		(p as Plant).born = float(s[3])
+		(p as Plant).alive = bool(s[4])
+
+
 func _add_plant(kind: String, x: int, ground: int) -> void:
 	var base: Vector2 = Vector2(float(x * TILE) + TILE * 0.5, float(ground * TILE))
 	var p: Plant = Plant.create(kind, plants.size(), base)
@@ -4120,12 +4191,12 @@ func _add_plant(kind: String, x: int, ground: int) -> void:
 	plants.append(p)
 
 
-## Растение, до которого E достаёт из точки pos (null — нет).
+## Растение, до которого E достаёт из точки pos (null — нет). Срубленные — мимо.
 func plant_near(pos: Vector2, reach: float) -> Plant:
 	var best: Plant = null
 	var best_d: float = reach
 	for p in plants:
-		if not is_instance_valid(p):
+		if not is_instance_valid(p) or not (p as Plant).alive:
 			continue
 		var d: float = (p as Plant).reach_point().distance_to(pos)
 		if d < best_d:

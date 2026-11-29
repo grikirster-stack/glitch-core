@@ -242,11 +242,14 @@ const HINT_TALK: String = "[E] — поговорить: %s"
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"
 const HINT_HOUSE_HOME: String = "[E] — домой"
 const HINT_HOUSE_OUT: String = "[E] — выйти из домика"
+const HINT_PLANT: String = "ПКМ — посадить семечко (трава, земля; пальма — песок)"
 const HINT_LIANA: String = "W / S — лезть по лиане · пробел — спрыгнуть"
 ## Растения: потрясти дерево, сорвать цветы; плод в руке — съесть.
 const HINT_SHAKE: String = "[E] — потрясти: %s"
 const HINT_PICK: String = "[E] — сорвать цветы"
 const HINT_RIPENING: String = "%s: плоды ещё зреют"
+const HINT_GROWING: String = "%s растёт: %d %%"
+const HINT_CHOP_TAIL: String = " · ЛКМ — срубить (семечко)"
 const HINT_EAT: String = "ПКМ — съесть"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
@@ -768,9 +771,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
 	if kind == player.ET_PLANT:
 		var pl = tg["node"]
+		if not bool(pl.call("grown")):
+			return HINT_GROWING % [pl.plant_name(), int(round(float(pl.call("growth")) * 100.0))]
 		if Game.flora_at(int(tg.get("plant", 0))) <= 0:
-			return HINT_RIPENING % pl.plant_name()
-		return HINT_PICK if String(pl.kind) == "bush" else HINT_SHAKE % pl.plant_name()
+			return HINT_RIPENING % pl.plant_name() + HINT_CHOP_TAIL
+		return (HINT_PICK if String(pl.kind) == "bush" else HINT_SHAKE % pl.plant_name()) + HINT_CHOP_TAIL
 	if kind == player.ET_REPAIR:
 		return HINT_REPAIR
 	if kind == player.ET_LOAD:
@@ -838,6 +843,8 @@ func _place_hint() -> String:
 	var st: ItemStack = player.inv.selected_stack()
 	if not st.is_empty() and DB.item_food(st.id) > 0.0:
 		return HINT_EAT
+	if not st.is_empty() and World.seed_kind(st.id) != "":
+		return HINT_PLANT
 	if st.is_empty() or DB.item_place(st.id) == "":
 		return ""
 	var cell: Vector2i = player.building_cell

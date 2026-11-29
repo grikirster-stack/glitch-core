@@ -46,6 +46,7 @@ const CI_SECONDS: Dictionary = {
 	"guide_chain": 20,
 	"elytra": 40,
 	"village": 22,
+	"orchard": 15,
 	"dawn_regrow": 12,
 	"campaign_light_late": 15,
 }
@@ -353,6 +354,12 @@ const REGISTRY: Dictionary = {
 		"title": "рассвет восстанавливает мир",
 		"timeout_ms": 60000,
 		"desc": "переход ночи в утро растит руду в тумане по кусочку (не одним кадром) и деревья на лугах вдали от героя",
+	},
+	"orchard": {
+		"file": "orchard.gd",
+		"title": "сад: семечки, пальмы, лианы, вода",
+		"timeout_ms": 60000,
+		"desc": "яблоню трясут и рубят (брёвна и семечки), семечко сажают — растёт новое дерево, сохранение; пальма на берегу, лиана W/S, блок в воду воду не стирает",
 	},
 	"village": {
 		"file": "village.gd",

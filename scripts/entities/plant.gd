@@ -10,11 +10,23 @@ extends Node2D
 ## сорванное отрастает за Balance-время (Game._tick_flora).
 
 ## Вид растения: размер, что даёт, сколько висит на полном растении, за сколько секунд отрастает плод.
+## Экономика семечек (хотелка ребёнка): срубил (ЛКМ, chop с) — logs брёвен и seed:
+## одно семечко всегда, второе — с шансом seed2; посадил (ПКМ) — росток растёт grow с,
+## потом даёт плоды как обычно. Одно дерево → в среднем ~1,4 нового: лес не кончается
+## и понемногу разрастается, если сажать.
 const KINDS: Dictionary = {
-	"sakura": {"name": "Сакура", "item": IDs.I.CHERRY, "max": 5, "regrow": 50.0, "w": 5, "h": 6},
-	"apple": {"name": "Яблоня", "item": IDs.I.APPLE, "max": 4, "regrow": 60.0, "w": 4, "h": 5},
-	"bush": {"name": "Цветочный куст", "item": IDs.I.FLOWER, "max": 3, "regrow": 40.0, "w": 2, "h": 2},
-	"palm": {"name": "Пальма", "item": IDs.I.COCONUT, "max": 3, "regrow": 70.0, "w": 5, "h": 7},
+	"sakura": {"name": "Сакура", "item": IDs.I.CHERRY, "max": 5, "regrow": 50.0, "w": 5, "h": 6,
+		"seed": IDs.I.SEED_SAKURA, "seed2": 0.4, "logs": 3, "chop": 1.6, "grow": 240.0, "soil": "grass"},
+	"apple": {"name": "Яблоня", "item": IDs.I.APPLE, "max": 4, "regrow": 60.0, "w": 4, "h": 5,
+		"seed": IDs.I.SEED_APPLE, "seed2": 0.4, "logs": 3, "chop": 1.4, "grow": 200.0, "soil": "grass"},
+	"bush": {"name": "Цветочный куст", "item": IDs.I.FLOWER, "max": 3, "regrow": 40.0, "w": 2, "h": 2,
+		"seed": IDs.I.SEED_BUSH, "seed2": 0.5, "logs": 0, "chop": 0.5, "grow": 90.0, "soil": "grass"},
+	"palm": {"name": "Пальма", "item": IDs.I.COCONUT, "max": 3, "regrow": 70.0, "w": 5, "h": 7,
+		"seed": IDs.I.SEED_PALM, "seed2": 0.3, "logs": 2, "chop": 1.4, "grow": 260.0, "soil": "sand"},
+}
+## Семечко → вид растения.
+const SEED_KIND: Dictionary = {
+	IDs.I.SEED_SAKURA: "sakura", IDs.I.SEED_APPLE: "apple", IDs.I.SEED_PALM: "palm", IDs.I.SEED_BUSH: "bush",
 }
 ## Ближе — E по растению.
 const REACH: float = 34.0
@@ -37,6 +49,10 @@ const SHADOW: Color = Color(0, 0, 0, 0.22)
 
 var kind: String = "apple"
 var index: int = 0
+## Растёт (срубили — false: узел остаётся, чтобы номера растений не съезжали по сети).
+var alive: bool = true
+## Когда посажено (Game.game_time); −1 — выросло само при создании мира.
+var born: float = -1.0
 ## Сколько плодов висит (зеркало Game.flora для рисунка).
 var fruit: int = 0
 var _t: float = 0.0
@@ -71,6 +87,27 @@ static func info(k: String) -> Dictionary:
 
 func plant_name() -> String:
 	return String(info(kind)["name"])
+
+
+## Доля роста 0..1 (1 — взрослое: плоды, тряска).
+func growth() -> float:
+	if born < 0.0:
+		return 1.0
+	return clampf((Game.game_time - born) / maxf(1.0, float(info(kind)["grow"])), 0.0, 1.0)
+
+
+func grown() -> bool:
+	return alive and growth() >= 1.0
+
+
+## Где растение занимает место (для ЛКМ «срубить»): ствол и крона.
+func hit_rect() -> Rect2:
+	var w: float = float(info(kind)["w"]) * 12.0
+	var h: float = float(info(kind)["h"]) * 16.0
+	if not grown():
+		w = 14.0
+		h = 10.0 + 22.0 * growth()
+	return Rect2(global_position.x - w * 0.5, global_position.y - h, w, h)
 
 
 ## Точка, у которой E достаёт до растения (у ствола).
@@ -118,7 +155,11 @@ func _spawn_petal(burst: bool) -> void:
 
 
 func _draw() -> void:
-	if not _seen or not PixelCanvas.can_draw():
+	if not _seen or not alive or not PixelCanvas.can_draw():
+		return
+	if not grown():
+		cv = PixelCanvas.live(self)
+		_sapling(growth())
 		return
 	var b: Dictionary = _baked_for(kind)
 	var sway: float = roundf(sin(_t * 30.0) * _shake * 3.0)
@@ -137,6 +178,25 @@ func _draw() -> void:
 			_palm_fruit(c)
 		_:
 			_apple_fruit(c)
+
+
+## Росток: стебелёк растёт вверх, листики прибавляются; у пальмы — веер, у сакуры —
+## розовые почки.
+func _sapling(g: float) -> void:
+	var h: float = roundf(6.0 + 22.0 * g)
+	var stem: Color = PALM_TRUNK if kind == "palm" else TRUNK
+	cv.draw_rect(Rect2(-6.0, -1.0, 12.0, 2.0), SHADOW)
+	cv.draw_rect(Rect2(-1.0, -h, 3.0, h), PixelCanvas.edge(stem))
+	cv.draw_rect(Rect2(0.0, -h, 1.0, h), stem)
+	var leaf: Color = {"sakura": SAKURA, "apple": APPLE_LEAF, "palm": PALM_LEAF, "bush": BUSH}.get(kind, BUSH)
+	var pairs: int = 1 + int(g * 3.0)
+	for k in pairs:
+		var y: float = -h + 2.0 + float(k) * 6.0
+		cv.draw_rect(Rect2(-5.0, y, 4.0, 3.0), PixelCanvas.edge(leaf))
+		cv.draw_rect(Rect2(-4.0, y + 1.0, 3.0, 1.0), leaf)
+		cv.draw_rect(Rect2(2.0, y - 1.0, 4.0, 3.0), PixelCanvas.edge(leaf))
+		cv.draw_rect(Rect2(2.0, y, 3.0, 1.0), leaf)
+	cv.draw_rect(Rect2(-2.0, -h - 3.0, 5.0, 3.0), leaf)
 
 
 ## Высота центра кроны.

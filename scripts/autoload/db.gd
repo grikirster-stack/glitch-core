@@ -270,6 +270,10 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.CHERRY, "Вишня", Color("#D81E50"), "cherry", 30, "")
 	_add_item_def(IDs.I.FLOWER, "Цветок", Color("#FF8AC0"), "flower", 30, "")
 	_add_item_def(IDs.I.COCONUT, "Кокос", Color("#8E623E"), "coconut", 30, "")
+	_add_item_def(IDs.I.SEED_SAKURA, "Семечко сакуры", Color("#FFAACC"), "seed", 30, "")
+	_add_item_def(IDs.I.SEED_APPLE, "Семечко яблони", Color("#8CC86A"), "seed", 30, "")
+	_add_item_def(IDs.I.SEED_PALM, "Росток пальмы", Color("#C8A06A"), "seed", 30, "")
+	_add_item_def(IDs.I.SEED_BUSH, "Семечко куста", Color("#FF8AC0"), "seed", 30, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -1850,6 +1854,21 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 8, 4, Color("#6A4030"))
 			_px(img, 9, 3, Color("#5CB88A"))
 			_px(img, 10, 3, Color("#5CB88A"))
+		"seed":
+			# Семечко-капелька цвета дерева и зелёный росток сверху.
+			for y in range(6, 14):
+				for x in range(4, 12):
+					var sx: float = float(x) - 7.5
+					var sy: float = float(y) - 10.0
+					if sx * sx * 1.6 + sy * sy > 14.0 + (y - 6) * 0.6:
+						continue
+					_px(img, x, y, c.lightened(0.2) if sx < -1.0 else (c.darkened(0.18) if sx > 1.5 else c))
+			_px(img, 6, 8, Color(1, 1, 1, 0.7))
+			for y in range(2, 6):
+				_px(img, 8, y, Color("#5CB88A"))
+			_px(img, 9, 2, Color("#7ACB3A"))
+			_px(img, 10, 3, Color("#7ACB3A"))
+			_px(img, 7, 3, Color("#7ACB3A"))
 		"coconut":
 			# Мохнатый коричневый кокос: светлая сторона, три «глазка».
 			for y in range(4, 14):

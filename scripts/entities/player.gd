@@ -546,6 +546,10 @@ func _handle_input(dt: float) -> void:
 		if in_reach and _slash_at(mouse):
 			_lmb_was = true
 			return
+		# Растение под курсором — рубим (брёвна и семечки; хотелка ребёнка).
+		if _chop_plant(mouse, dt):
+			_lmb_was = true
+			return
 		_flag_denied(cell)
 		if first_press and in_reach and World.is_protected(cell):
 			_notify("Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!",
@@ -563,6 +567,7 @@ func _handle_input(dt: float) -> void:
 		mining_progress = 0.0
 		mining_cell = Vector2i(-1, -1)
 		_lmb_was = false
+		_chop_t = 0.0
 
 	# ПКМ ставит, если дотягиваемся. Далеко — одно нажатие говорит «Далеко», но не крутит машину.
 	var rmb: bool = _mouse_down(MOUSE_BUTTON_RIGHT)
@@ -894,6 +899,17 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	var stack: ItemStack = inv.selected_stack()
 	if stack.is_empty():
 		return
+	# Семечко: ПКМ — посадить в клетку над землёй.
+	if World.seed_kind(stack.id) != "":
+		if fresh:
+			var why_seed: String = Game.plant_seed(self, stack.id, cell)
+			if why_seed != "":
+				_notify(why_seed, Color(1.0, 0.75, 0.55))
+			else:
+				inv.remove_at(inv.selected, 1)
+				_sfx_here("place", -10.0, 1.4)
+				_notify("Посажено! Росток вырастет в дерево.", Color(0.7, 1.0, 0.7))
+		return
 	# Еда (яблоко, вишня): ПКМ — съесть, лечит.
 	var food: float = DB.item_food(stack.id)
 	if food > 0.0:
@@ -933,6 +949,34 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			_sfx_here("place_machine", -8.0)
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
+
+
+## Рубка растения ЛКМ: держишь — копится, дорубил — Game.chop_plant (на хосте).
+var _chop_t: float = 0.0
+var _chop_i: int = -1
+
+
+func _chop_plant(mouse: Vector2, dt: float) -> bool:
+	var pl: Plant = World.plant_at(mouse)
+	if pl == null or pl.global_position.distance_to(global_position) > REACH + 8.0:
+		_chop_t = 0.0
+		return false
+	if _chop_i != pl.index:
+		_chop_i = pl.index
+		_chop_t = 0.0
+	_chop_t += dt
+	noise = maxf(noise, 30.0)
+	mining_progress = clampf(_chop_t / float(Plant.info(pl.kind).get("chop", 1.0)), 0.0, 0.99)
+	if fmod(_chop_t, 0.3) < dt:
+		_sfx_here("mine", -12.0, randf_range(0.7, 0.9))
+		pl.shake()
+	if _chop_t >= float(Plant.info(pl.kind).get("chop", 1.0)):
+		_chop_t = 0.0
+		mining_progress = 0.0
+		var line: String = Game.chop_plant(self, pl.index)
+		if line != "":
+			_notify(line, Color(0.85, 1.0, 0.75))
+	return true
 
 
 ## Съесть плод из руки: здоровье вверх (не выше полного).
