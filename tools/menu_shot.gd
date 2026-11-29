@@ -2,10 +2,13 @@ extends SceneTree
 ## Кадр главного меню (для глаз): окно за экраном, PNG в --out=.
 ##   godot --path . --windowed --position -10000,-10000 --resolution 1280x720 \
 ##         --script res://tools/menu_shot.gd -- --out=res://.work/menu.png [--hero]
-## --hero — открыть экран героя (вид, лавка).
+## --hero — открыть экран героя (вид, лавка); --ui=2 — «Размер надписей» 200 % (телефон);
+## --try=часть — примерить следующий вариант части (платный: под строками «Купить»).
 
 var _out: String = "res://.work/menu.png"
 var _hero: bool = false
+var _ui: float = 0.0
+var _try: int = -1
 var _frames: int = 0
 var _menu: Node = null
 
@@ -16,6 +19,10 @@ func _initialize() -> void:
 			_out = a.substr(6)
 		elif a == "--hero":
 			_hero = true
+		elif a.begins_with("--ui="):
+			_ui = float(a.substr(5))
+		elif a.begins_with("--try="):
+			_try = int(a.substr(6))
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 	root.position = Vector2i(-10000, -10000)
 	_menu = load("res://scenes/menu.tscn").instantiate()
@@ -24,6 +31,12 @@ func _initialize() -> void:
 
 func _process(_delta: float) -> bool:
 	_frames += 1
+	if _frames == 5 and _ui > 0.0:
+		var ui: Node = root.get_node("UI")
+		ui.call("set_ui_scale", _ui, false)
+		_menu.call("_fit_menu")
+	if _frames == 15 and _try >= 0:
+		_menu.call("step_part", _try, 1)
 	if _frames == 10 and _hero:
 		if _menu.has_method("_show_hero"):
 			_menu.call("_show_hero")
