@@ -432,9 +432,74 @@ func _critter_input() -> void:
 		_notify(line, Color(0.7, 0.9, 1.0))
 		_sfx_self("pickup", -8.0, 1.6)
 		_e_used = true
+		_e_took = true
 
 
 var _critter_e_prev: bool = false
+## Это нажатие E уже забрал свой вид героя (дверь домика, вещь в нём, рыбка).
+var _e_took: bool = false
+var _talk_e_prev: bool = false
+
+
+## Клиент: разговор с жителем Мурграда. Котики гуляют у каждого свои, поэтому жителя
+## выбирает сам клиент (по своей картинке и подсказке «[E] — поговорить») и шлёт хосту
+## InvOp.TALK; хост принимает задание и отвечает репликой — она встаёт облачком над
+## жителем здесь и приходит уведомлением.
+func _talk_input() -> void:
+	if net_role != NetRole.OWNER:
+		return
+	var e: bool = _key(KEY_E)
+	var fresh: bool = e and not _talk_e_prev
+	_talk_e_prev = e
+	if not fresh or _e_took or dead or _ui_blocking():
+		return
+	var tg: Dictionary = interact_target()
+	if String(tg.get("kind", "")) != ET_CAT:
+		return
+	var npc_i: int = int(tg.get("npc", -1))
+	if npc_i < 0:
+		return
+	var npc = tg.get("node")
+	_sfx_self("cat_meow", -10.0, randf_range(1.1, 1.35))
+	InvOps.send(NetCodec.InvOp.TALK, {"npc": npc_i}, func(ok: bool, line: String) -> void:
+		if ok and line != "" and npc != null and is_instance_valid(npc):
+			npc.say(line))
+
+
+## Хост: разговор героя клиента с жителем npc_i (InvOp.TALK). Житель выбран у клиента —
+## хост проверяет только, что герой у его места или у его домика (в гостях герой клиента
+## стоит в комнате над домиком). Реплика — уведомлением владельцу и в ответе команды.
+const NET_TALK_REACH: float = 160.0
+const NET_HOUSE_REACH: float = 400.0
+
+
+func net_talk(npc_i: int) -> String:
+	if dead or npc_i < 0 or npc_i >= World.village_npcs.size():
+		return ""
+	var npc = World.village_npcs[npc_i]
+	if npc == null or not is_instance_valid(npc) or not _near_village_place(npc_i, npc.home):
+		return ""
+	var line: String = Game.village_talk(self, npc_i)
+	if line != "":
+		_notify("%s: %s" % [Village.npc_name(npc_i), line], Color(1.0, 0.92, 0.75))
+	return line
+
+
+## Хост: герой клиента вздремнул на лежанке в домике жителя npc_i (0xFF — в своём).
+func net_nap(npc_i: int) -> String:
+	var h = World.house_of(-1 if npc_i == 0xFF else npc_i)
+	if dead or h == null or global_position.distance_to(h.door_pos()) > NET_HOUSE_REACH:
+		return ""
+	hp = MAX_HP
+	stats_changed.emit()
+	return "nap"
+
+
+func _near_village_place(npc_i: int, home: Vector2) -> bool:
+	if global_position.distance_to(home) < NET_TALK_REACH:
+		return true
+	var h = World.house_of(npc_i)
+	return h != null and global_position.distance_to(h.door_pos()) < NET_HOUSE_REACH
 
 
 ## Держимся за лиану (World.liana_at): схватились — W или S у лианы; висим, пока
@@ -607,8 +672,10 @@ func _handle_input(dt: float) -> void:
 
 	# Домики Мурграда — вид своего героя: войти и выйти решает сам игрок, хосту
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
+	_e_took = false
 	_house_input()
 	_critter_input()
+	_talk_input()
 	if net_role == NetRole.OWNER:   # СЕТЬ (ADR-002): действия своего героя клиента — у хоста
 		return
 	# В домике мир снаружи не копается и не строится; E — только хозяину (поговорить).
@@ -798,8 +865,10 @@ func _slash_at(mouse: Vector2) -> bool:
 				break
 	# Ночная птица (элитры) — тот же взмах, после фантомов: бой важнее охоты.
 	if foe == null:
+		# Взмах героя клиента приходит с опозданием (пинг + сглаживание марионетки):
+		# хост сверяет и с тем, где птица была долю секунды назад.
 		for b in get_tree().get_nodes_in_group("bird"):
-			if bool(b.get("alive")) and b.global_position.distance_to(mouse) < 20.0:
+			if bool(b.get("alive")) and b.hit_test(mouse, 20.0, net_role == NetRole.PROXY):
 				foe = b
 				break
 	if foe == null:
@@ -1260,6 +1329,7 @@ func _house_input() -> void:
 			return
 		var it: HouseInterior = house.interior
 		if it.door_near(global_position):
+			_e_took = true
 			_leave_house()
 			return
 		var item: Dictionary = it.item_near(global_position)
@@ -1270,6 +1340,11 @@ func _house_input() -> void:
 		if not host.is_empty() and Vector2(host["pos"]).distance_to(global_position) \
 				< it.item_pos(item).distance_to(global_position):
 			return
+		_e_took = true
+		# Здоровье героя клиента считает хост: лежанка — командой, иначе хост вернёт старое.
+		if net_role == NetRole.OWNER and String(item["kind"]) == "bed":
+			var who: int = house.owner_index()
+			InvOps.send(NetCodec.InvOp.NAP, {"npc": who if who >= 0 else 0xFF})
 		var line: String = it.interact(item, self)
 		if line != "":
 			_notify(line, Color(1.0, 0.92, 0.75))
@@ -1278,6 +1353,7 @@ func _house_input() -> void:
 		return
 	var h = World.house_door_near(global_position, VillageHouse.DOOR_REACH)
 	if h != null:
+		_e_took = true
 		_enter_house(h)
 
 
@@ -1609,7 +1685,9 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			if fresh:
 				_toggle_door(cell)
 		ET_CAT:
-			if fresh:
+			# Герой клиента говорит командой InvOp.TALK (жителя выбрал клиент): у хоста
+			# свои котики гуляют иначе, и E прокси попадало мимо.
+			if fresh and net_role != NetRole.PROXY:
 				_talk_to(tg)
 			_e_used = true
 			return
@@ -2342,6 +2420,11 @@ func _sfx_self(id: String, v: float = 0.0, p: float = 1.0) -> void:
 		Sfx.play(id, v, p)
 	else:
 		Sfx.play_at(id, global_position, v, p)
+
+
+## Уведомление этому герою снаружи (птица, событие мира): своему — тостом, прокси — владельцу.
+func tell(text: String, color: Color = Color(0.85, 0.9, 1.0)) -> void:
+	_notify(text, color)
 
 
 ## Личное уведомление: видит только этот игрок. Прокси — владельцу (канал 2).

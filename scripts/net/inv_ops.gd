@@ -498,6 +498,12 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 		Op.CLOSE:
 			_unsubscribe(peer)
 			return {"ok": true, "text": "", "chest": null}
+		Op.TALK:
+			var line: String = p.net_talk(int(a["npc"]))
+			return {"ok": line != "", "text": line, "chest": null}
+		Op.NAP:
+			var said: String = p.net_nap(int(a["npc"]))
+			return {"ok": said != "", "text": said, "chest": null}
 	return res
 
 
