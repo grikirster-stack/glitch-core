@@ -1925,6 +1925,11 @@ func set_tile(x: int, y: int, id: int) -> void:
 	_fluid_mark_cell(x, y + 1)
 	if tilemap:
 		_set_cell_visual(x, y, id, old)
+	# Стройка в небе (выше рельефа генерации): миникарта дорисует её по этому списку.
+	# Только смена твёрдости: вода, текущая над рельефом, список не забивает.
+	if old != id and x < surface.size() and y < surface[x] and sky_changes.size() < SKY_CHANGES_MAX \
+			and DB.tile_solid(old) != DB.tile_solid(id):
+		sky_changes.append(idx)
 	_update_astar(x, y)
 	_update_lights_around(x, y)
 	_defense_on_set_tile(Vector2i(x, y), id)
@@ -2983,6 +2988,11 @@ signal explored_changed(rect: Rect2i)
 signal explored_reset
 
 var explored: PackedByteArray = PackedByteArray()
+## Клетки выше рельефа генерации (World.surface), сменившиеся с прошлого кадра
+## миникарты: постройки в небе. HUD разбирает и очищает список; переполнится —
+## HUD пересоберёт небо целиком.
+var sky_changes: PackedInt32Array = PackedInt32Array()
+const SKY_CHANGES_MAX: int = 4096
 var explore_new: PackedInt32Array = PackedInt32Array()
 var explore_cells: int = 0          ## сколько клеток открыто всего
 # Замеры (сценарий fog_reveal): вызовы открытия, время на них, самый дорогой.

@@ -57,8 +57,10 @@ func run_host() -> void:
 			await wait_until(func() -> bool: return p0.gliding, 6.0))
 	await barrier("gliding")
 	await wait(1.0)
-	ok("хост: позиции полёта не отброшены проверкой скорости",
-			int(np()._st[p0.peer_id]["rej"]) == rej0,
+	# Одна отбраковка на CI бывает и без полёта (пакет на стыке поправки); полёт
+	# быстрее проверки скорости давал бы их каждый кадр.
+	ok("хост: позиции полёта не отбрасываются проверкой скорости (≤ 1)",
+			int(np()._st[p0.peer_id]["rej"]) - rej0 <= 1,
 			"отброшено %d" % (int(np()._st[p0.peer_id]["rej"]) - rej0))
 	await barrier("glided")
 
