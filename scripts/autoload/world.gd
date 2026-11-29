@@ -367,6 +367,10 @@ func generate(p_seed: int) -> void:
 	# --- 10. Вентиляция -------------------------------------------------------
 	_place_vents(rng)
 
+	# --- 10a. Мурград — деревня котиков (docs/cats.md). После вентиляций и без
+	# ГСЧ мира: места вентиляций и остальной мир не сдвигаются.
+	_place_village()
+
 	# --- 11. Страховка: ничего не должно висеть в воздухе --------------------
 	_fix_floating_trees()
 
@@ -3408,3 +3412,114 @@ func net_hero_positions() -> PackedVector2Array:
 ## Шлюз снят (#170). Несколько героев шлюз больше не открывают.
 func update_airlocks_heroes(_heroes: PackedVector2Array, _phantoms: PackedVector2Array) -> void:
 	airlock_tick_us = 0
+
+
+# ------------------------------------------------------------ МУРГРАД (docs/cats.md)
+# Деревня котиков на поверхности: три домика из стеблей под медными крышами,
+# светокристаллы у дверей, табличка и шесть жителей (VillageCat) с заданиями.
+# Место — ровнее всего среди кандидатов слева и справа от базы, подальше от руин
+# и вентиляций; площадка выравнивается так же, как под базу.
+
+## Полуширина площадки деревни, клеток.
+const VILLAGE_HALF: int = 18
+## Сдвиги центров домиков от центра деревни.
+const VILLAGE_HOUSES: Array[int] = [-11, 0, 11]
+## Места жителей относительно центра (между домиками и по краям).
+const VILLAGE_SPOTS: Array[int] = [-16, -7, -4, 4, 7, 16]
+## Кандидаты центра деревни: сдвиг от базы, клеток.
+const VILLAGE_OFFSETS: Array[int] = [64, -64, 84, -84, 104, -104, 128, -128, 156, -156]
+
+## Центр деревни (клетка пола; x = -1 — деревни в этом мире нет).
+var village_cell: Vector2i = Vector2i(-1, -1)
+## Жители текущего мира (VillageCat), по номеру в Village.NPCS.
+var village_npcs: Array = []
+var _village_sign: Node2D = null
+
+
+func _clear_village() -> void:
+	for n in village_npcs:
+		if is_instance_valid(n):
+			n.queue_free()
+	village_npcs.clear()
+	if is_instance_valid(_village_sign):
+		_village_sign.queue_free()
+	_village_sign = null
+	village_cell = Vector2i(-1, -1)
+
+
+func _place_village() -> void:
+	_clear_village()
+	var cx: int = _village_site()
+	if cx < 0:
+		return
+	_flatten(cx, VILLAGE_HALF)
+	var floor_y: int = surface[cx]
+	village_cell = Vector2i(cx, floor_y)
+	for off in VILLAGE_HOUSES:
+		_village_house(cx + off, floor_y)
+	var spot_n: int = mini(VILLAGE_SPOTS.size(), Village.count())
+	for i in spot_n:
+		var at: Vector2 = Vector2(float((cx + VILLAGE_SPOTS[i]) * TILE) + TILE * 0.5,
+				float(floor_y * TILE) - 11.0)
+		var cat: VillageCat = VillageCat.create(i, at)
+		add_world_node(cat)
+		village_npcs.append(cat)
+	var sign: RuinSign = RuinSign.new()
+	sign.title = "Мурград"
+	sign.z_index = 2
+	sign.position = cell_to_world(Vector2i(cx - VILLAGE_HALF + 1, floor_y - 1))
+	add_world_node(sign)
+	_village_sign = sign
+
+
+## Центр площадки: из кандидатов — с наименьшим перепадом высот, без воды, не над
+## руиной и не над вентиляцией (выравнивание засыпало бы их). -1 — места нет.
+func _village_site() -> int:
+	var best: int = -1
+	var best_rough: int = 1 << 30
+	for off in VILLAGE_OFFSETS:
+		var cx: int = W / 2 + off
+		if cx - VILLAGE_HALF < 4 or cx + VILLAGE_HALF > W - 5:
+			continue
+		var lo: int = H
+		var hi: int = 0
+		for x in range(cx - VILLAGE_HALF, cx + VILLAGE_HALF + 1):
+			lo = mini(lo, surface[x])
+			hi = maxi(hi, surface[x])
+		if hi > SEA_LEVEL:
+			continue
+		var blocked: bool = false
+		for rc in ruin_caches:
+			if absi(int(rc.get("cx", -999)) - cx) <= VILLAGE_HALF + 8:
+				blocked = true
+				break
+		for v in vents:
+			if absi(v.x - cx) <= VILLAGE_HALF + 2 and v.y <= lo + 18:
+				blocked = true
+				break
+		if blocked:
+			continue
+		if hi - lo < best_rough:
+			best_rough = hi - lo
+			best = cx
+	return best
+
+
+## Домик 7×5 из стеблей под медной крышей: окно слева, открытая дверь справа,
+## светокристалл у порога — ночью деревню видно издалека.
+func _village_house(hx: int, floor_y: int) -> void:
+	for y in range(floor_y - 5, floor_y):
+		set_tile_raw(hx - 3, y, IDs.T.LOG)
+		set_tile_raw(hx + 3, y, IDs.T.LOG)
+		for x in range(hx - 2, hx + 3):
+			set_tile_raw(x, y, IDs.T.AIR)
+	set_tile_raw(hx - 3, floor_y - 3, IDs.T.GLASS)
+	set_tile_raw(hx + 3, floor_y - 1, IDs.T.DOOR_OPEN)
+	set_tile_raw(hx + 3, floor_y - 2, IDs.T.DOOR_OPEN)
+	for x in range(hx - 4, hx + 5):
+		set_tile_raw(x, floor_y - 6, IDs.T.COPPER_BLOCK)
+	for x in range(hx - 3, hx + 4):
+		set_tile_raw(x, floor_y - 7, IDs.T.COPPER_BLOCK)
+	for x in range(hx - 1, hx + 2):
+		set_tile_raw(x, floor_y - 8, IDs.T.COPPER_BLOCK)
+	set_tile_raw(hx + 4, floor_y - 1, IDs.T.LIGHT_CRYSTAL)

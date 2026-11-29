@@ -498,7 +498,7 @@ class Runner extends Node:
 		for i in Profile.Look.PARTS:
 			in_range = in_range and Profile.Look.part(rl, i) < Avatar.VARIANTS[i]
 		_ok("«Случайно» в пределах вариантов", in_range
-				and menu.color_swatch.color == Avatar.suit_color(rl), "look=%04x" % rl)
+				and menu.color_swatch.color == Avatar.swatch_color(rl), "look=%04x" % rl)
 		_check_net_screens(menu)   # MP-H (#93)
 		_ok("профиль меню — в Net.local_profile (uid, ник, вид)",
 				int(net.local_profile.get("uid", 0)) == menu.profile.uid

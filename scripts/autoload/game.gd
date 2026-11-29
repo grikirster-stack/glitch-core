@@ -102,6 +102,8 @@ func reset_run() -> void:
 	_bird_night = -1
 	for b in get_tree().get_nodes_in_group("bird"):
 		b.queue_free()
+	village = Village.fresh_state()
+	_village_hinted = false
 	stats_mined = 0
 	stats_ore = 0
 	nights_survived = 0
@@ -162,6 +164,7 @@ func _process(delta: float) -> void:
 	advance_clock(delta / DAY_LENGTH)
 	_tick_cat(delta)
 	_tick_birds()
+	_tick_village_hint()
 	_tick_objective(delta)
 
 
@@ -986,6 +989,56 @@ func _tick_cat(delta: float) -> void:
 		cat_hatch_at()
 
 
+# ------------------------------------------------------------ МУРГРАД (docs/cats.md)
+## Задания жителей деревни: [[уровень, принесено], …] по Village.NPCS. Считает хост
+## (одиночная — сама игра), клиенты получают Msg.VILLAGE при каждом изменении.
+var village: Array = Village.fresh_state()
+signal village_changed
+
+
+## Разговор героя p с жителем i (хост): принять принесённое, выдать награду.
+## Возвращает реплику жителя (её показывает облачко и уведомление тому, кто говорил).
+func village_talk(p, i: int) -> String:
+	if not Net.is_authority() or i < 0 or i >= village.size() or p == null:
+		return ""
+	var res: Dictionary = Village.talk(village, i, p.inv)
+	var r: Array = res["reward"]
+	if not r.is_empty():
+		var left: int = p.inv.add(int(r[0]), int(r[1]))
+		if left > 0:
+			p.spawn_item(int(r[0]), left, p.global_position)
+	if int(res["gave"]) > 0:
+		village_changed.emit()
+		if Net.is_host():
+			Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(village))
+	return String(res["say"])
+
+
+## Один раз за забег свободной игры: куда идти к котикам.
+var _village_hinted: bool = false
+
+
+func _tick_village_hint() -> void:
+	if _village_hinted or mission != null or scenario_mode or game_time < 12.0:
+		return
+	_village_hinted = true
+	var p = local_player
+	if World.village_cell.x < 0 or p == null or not is_instance_valid(p):
+		return
+	var dx: float = World.cell_to_world(World.village_cell).x - p.global_position.x
+	if absf(dx) < 30.0 * World.TILE:
+		return
+	notify("Котики Мурграда ждут тебя: иди %s" % ("направо →" if dx > 0.0 else "← налево"),
+			Color(1.0, 0.85, 0.7))
+
+
+## Клиент: состояние деревни с хоста.
+func net_village(payload: PackedByteArray) -> void:
+	var v = bytes_to_var(payload) if payload.size() > 0 else null
+	village = Village.clean_state(v)
+	village_changed.emit()
+
+
 # ------------------------------------------------------------ НОЧНЫЕ ПТИЦЫ
 ## Смена, для которой бросок «прилетят ли птицы» уже сделан (−1 — ещё не было).
 var _bird_night: int = -1
@@ -1337,6 +1390,7 @@ func save_state() -> Dictionary:
 	d["relay_have"] = relay_have.duplicate()
 	d["blueprints"] = blueprints.duplicate()
 	d["core_cell"] = core_cell
+	d["village"] = village.duplicate(true)
 	return d
 
 
@@ -1350,6 +1404,8 @@ func load_state(d: Dictionary) -> void:
 	relay_have = relay_have.duplicate()
 	if d.has("core_cell"):
 		core_cell = d["core_cell"]
+	# Задания Мурграда: файл до котиков — деревня с нуля.
+	village = Village.clean_state(d.get("village", []))
 	core_arcs = int(d.get("core_arcs", core_arcs)) & 0x7F
 	# Поле "research" старых сохранений игнорируется: счётчик данных снят (#169).
 	if d.has("blueprints"):

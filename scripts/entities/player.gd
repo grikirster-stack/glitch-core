@@ -927,6 +927,9 @@ const ET_PHAROS: String = "pharos"              ## жёлтый маяк: E га
 const ET_SPORE_BED: String = "spore_bed"        ## грядка: E забирает волокно с лотка
 const ET_PRESS: String = "press"
 const ET_DOOR: String = "door"                  ## дверь: E открывает и закрывает (#312)
+const ET_CAT: String = "cat"                    ## житель Мурграда: E — поговорить, сдать задание
+## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
+const E_TALK: float = 46.0
 
 ## Сколько секунд держать E над постройкой, чтобы разобрать её (DISMANTLE).
 const DISMANTLE_HOLD: float = 0.9
@@ -945,6 +948,10 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var aimed: Dictionary = _target_at(building_cell, pos, true, powered)
 	if not aimed.is_empty():
 		return aimed
+	# Житель Мурграда рядом — поговорить (docs/cats.md).
+	var npc: Dictionary = _village_target(pos)
+	if not npc.is_empty():
+		return npc
 	var best: Dictionary = {}
 	var best_d: float = INF
 	var off: Dictionary = {}
@@ -988,6 +995,39 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 		return door
 	# Рядом нет ничего с особым действием E — разбор: ближайшая машина.
 	return _dismantle_target(pos)
+
+
+## Ближайший житель Мурграда в радиусе E_TALK ({} — никого). Реестр World.village_npcs —
+## без get_nodes_in_group: HUD спрашивает цель E каждый кадр.
+func _village_target(pos: Vector2) -> Dictionary:
+	var best: Node2D = null
+	var best_d: float = E_TALK
+	for n in World.village_npcs:
+		if not is_instance_valid(n):
+			continue
+		var d: float = (n as Node2D).global_position.distance_to(pos)
+		if d < best_d:
+			best_d = d
+			best = n
+	if best == null:
+		return {}
+	return {"kind": ET_CAT, "cell": World.world_to_cell(best.global_position), "node": best,
+			"pos": best.global_position, "npc": int(best.get("index"))}
+
+
+## Разговор с жителем: на хосте — принять принесённое и выдать награду; реплика —
+## облачком над жителем и уведомлением тому, кто говорил.
+func _talk_to(tg: Dictionary) -> void:
+	var npc = tg.get("node")
+	if npc == null or not is_instance_valid(npc):
+		return
+	var line: String = Game.village_talk(self, int(tg.get("npc", -1)))
+	if line == "":
+		return
+	if _net_view():
+		npc.say(line)
+	_notify("%s: %s" % [Village.npc_name(int(tg["npc"])), line], Color(1.0, 0.92, 0.75))
+	_sfx_here("cat_meow", -10.0, randf_range(1.1, 1.35))
 
 
 ## Дверь под курсором или ближайшая в радиусе E. Открытая и закрытая — одна цель.
@@ -1175,6 +1215,11 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			# помечает луч и сетку пути. Не _set_airlock: тот путь луч не трогает.
 			if fresh:
 				_toggle_door(cell)
+		ET_CAT:
+			if fresh:
+				_talk_to(tg)
+			_e_used = true
+			return
 		ET_LENS:
 			if fresh:
 				tg["node"].insert_lens(self)

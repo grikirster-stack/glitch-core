@@ -86,6 +86,8 @@ const C_FRAME: Color = _PAL["frame"]
 const C_MAP_TOP: Color = _PAL["s_top"]
 const C_MAP_SAND: Color = _PAL["sand"]
 const C_MAP_STONE: Color = _PAL["m_base"]
+## Мурград на миникарте — домик видно всегда: куда идти к котикам, ребёнок знает сразу.
+const C_MAP_VILLAGE: Color = _PAL["fl1"]
 ## Уголки-скобки опасности ночью: длина плеча и толщина, px; отступ от края.
 const BRACKET_LEN: float = 22.0
 const BRACKET_W: float = 3.0
@@ -228,6 +230,8 @@ const HINT_LENS: String = "[E] — вставить линзу"
 const HINT_PHAROS: String = "[E] — прожектор"
 const HINT_SPORE_BED: String = "[E] — забрать волокно"
 const HINT_PRESS: String = "[E] — забрать панели"
+## Житель Мурграда рядом (docs/cats.md).
+const HINT_TALK: String = "[E] — поговорить: %s"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
 const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"
@@ -725,6 +729,8 @@ func _compute_hint(_pos: Vector2) -> String:
 		return bh
 	if kind == player.ET_CHEST:
 		return _pickup_or(HINT_CHEST, tg["node"])
+	if kind == player.ET_CAT:
+		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
 	if kind == player.ET_REPAIR:
 		return HINT_REPAIR
 	if kind == player.ET_LOAD:
@@ -1812,6 +1818,11 @@ func _draw_map_layer() -> void:
 		var tp: Vector2 = (r.position + Vector2((float(t.x) + 0.5) * sx, (float(t.y) + 0.5) * sy)).floor()
 		c.draw_rect(Rect2(tp - Vector2(1, 1), Vector2(3, 3)), C_BIO)
 	stat_map_terminals = nt
+	if World.village_cell.x >= 0:
+		var vp: Vector2 = (r.position + Vector2((float(World.village_cell.x) + 0.5) * sx,
+				(float(World.village_cell.y) - 1.0) * sy)).floor()
+		c.draw_rect(Rect2(vp - Vector2(2, 1), Vector2(5, 3)), C_MAP_VILLAGE)
+		c.draw_rect(Rect2(vp - Vector2(1, 2), Vector2(3, 1)), C_MAP_VILLAGE)
 	# Вентиляции и решётки (#31) — только под открытым туманом.
 	var nv: int = 0
 	var ng: int = 0

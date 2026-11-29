@@ -1,0 +1,152 @@
+class_name VillageCat
+extends Node2D
+## Житель Мурграда (docs/cats.md). Рисуется тем же Avatar, что и герой-котик, —
+## в стиле рисунка ребёнка. Гуляет у своего места, поворачивается к герою, над
+## головой — имя и метка задания («!» есть задание, «?» хватит, чтобы сдать,
+## «…» часть принесена). Разговор — E у жителя (Player, цель ET_CAT): реплика
+## висит облачком над головой. Задания и их состояние — Village и Game.village.
+
+## Насколько далеко житель отходит от своего места, px.
+const WANDER: float = 22.0
+const WALK_SPEED: float = 26.0
+## Ближе — житель смотрит на героя и показывает имя.
+const NOTICE: float = 120.0
+## Сколько секунд висит облачко реплики.
+const SAY_TIME: float = 7.0
+## Ширина облачка в символах (перенос по словам).
+const SAY_COLS: int = 26
+
+var index: int = 0
+var look: int = 0
+var home: Vector2 = Vector2.ZERO
+var facing: int = 1
+var walk_anim: float = 0.0
+var breath: float = 0.0
+var say_text: String = ""
+var say_t: float = 0.0
+var marker: String = ""
+var near: bool = false
+
+var _target_x: float = 0.0
+var _idle_t: float = 0.0
+var _marker_t: float = 0.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _say_lines: PackedStringArray = PackedStringArray()
+
+
+static func create(i: int, at: Vector2) -> VillageCat:
+	var c: VillageCat = VillageCat.new()
+	c.index = i
+	c.look = Village.npc_look(i)
+	c.home = at
+	c.position = at
+	c._target_x = at.x
+	c._rng.seed = 7919 * (i + 1)
+	c.breath = float(i) * 1.7
+	return c
+
+
+func _ready() -> void:
+	add_to_group("village_cat")
+	z_index = 4
+
+
+func _process(delta: float) -> void:
+	breath += delta
+	if say_t > 0.0:
+		say_t = maxf(0.0, say_t - delta)
+	var hero = UI.player
+	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
+	near = hp.is_finite() and hp.distance_to(global_position) < NOTICE
+	if near:
+		# Герой рядом — стоим и смотрим на него.
+		facing = 1 if hp.x >= global_position.x else -1
+		walk_anim = 0.0
+	else:
+		_wander(delta)
+	_marker_t -= delta
+	if _marker_t <= 0.0:
+		_marker_t = 0.25
+		var inv: Inventory = hero.inv if hero != null and is_instance_valid(hero) else null
+		marker = Village.marker(Game.village, index, inv)
+	queue_redraw()
+
+
+## Прогулка у своего места: постоять, пройти пару шагов, снова постоять.
+func _wander(delta: float) -> void:
+	if _idle_t > 0.0:
+		_idle_t -= delta
+		walk_anim = 0.0
+		return
+	var dx: float = _target_x - position.x
+	if absf(dx) < 1.0:
+		_idle_t = _rng.randf_range(1.5, 4.0)
+		_target_x = home.x + _rng.randf_range(-WANDER, WANDER)
+		return
+	facing = 1 if dx > 0.0 else -1
+	var step: float = signf(dx) * minf(absf(dx), WALK_SPEED * delta)
+	position.x += step
+	walk_anim += absf(step) * 0.08
+
+
+## Реплика облачком над головой.
+func say(text: String) -> void:
+	say_text = text
+	say_t = SAY_TIME
+	_say_lines = _wrap(text, SAY_COLS)
+
+
+func _draw() -> void:
+	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath, 1.0 if walk_anim > 0.0 else 0.0,
+			false, false)
+	Avatar.draw(self, lay, look, {"breath": breath})
+	var font: Font = ThemeDB.fallback_font
+	var top: float = -26.0
+	if near:
+		var nm: String = Village.npc_name(index)
+		var w: float = font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+		draw_string(font, Vector2(-w * 0.5, top), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 7,
+				Color(1.0, 0.95, 0.8))
+		top -= 9.0
+	if marker != "" and say_t <= 0.0:
+		var mc: Color = Color("#8CF08C") if marker == "?" else Color("#FFE27A")
+		var bob: float = roundf(sin(breath * 3.0))
+		var mw: float = font.get_string_size(marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		draw_string(font, Vector2(-mw * 0.5, top + bob), marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, mc)
+	if say_t > 0.0 and not _say_lines.is_empty():
+		_draw_bubble(font, top)
+
+
+## Облачко реплики: светлая плашка с хвостиком к жителю, текст 7 px.
+func _draw_bubble(font: Font, top: float) -> void:
+	var fs: int = 7
+	var lh: float = 8.0
+	var w: float = 0.0
+	for l in _say_lines:
+		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var h: float = lh * float(_say_lines.size()) + 4.0
+	var r: Rect2 = Rect2(-w * 0.5 - 3.0, top - h - 2.0, w + 6.0, h)
+	var a: float = clampf(say_t / 0.4, 0.0, 1.0)
+	draw_rect(r.grow(1.0), Color(0.16, 0.12, 0.16, a))
+	draw_rect(r, Color(1.0, 0.97, 0.9, a))
+	draw_rect(Rect2(-1.0, r.end.y, 3.0, 2.0), Color(1.0, 0.97, 0.9, a))
+	for k in _say_lines.size():
+		draw_string(font, Vector2(r.position.x + 3.0, r.position.y + 2.0 + lh * float(k + 1) - 1.0),
+				_say_lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.2, 0.14, 0.18, a))
+
+
+## Перенос по словам на строки не длиннее cols символов.
+static func _wrap(text: String, cols: int) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var line: String = ""
+	for word in text.split(" ", false):
+		if line == "":
+			line = word
+		elif line.length() + 1 + word.length() <= cols:
+			line += " " + word
+		else:
+			out.append(line)
+			line = word
+	if line != "":
+		out.append(line)
+	return out
