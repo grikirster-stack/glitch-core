@@ -212,6 +212,12 @@ func generate(p_seed: int, budget: int) -> void:
 		_bake()
 		return
 	var room: int = maxi(6, budget - 3)
+	# Садик сперва: под него место оставляем до того, как выбрать ширину дома.
+	var garden_p: float = {"garden": 1.0, "hero": 0.7, "elder": 0.5, "smith": 0.35, "alien": 0.45}.get(kind, 0.0)
+	var garden_cells: int = 0
+	if room >= 6 + 4 and r.randf() < garden_p:
+		garden_cells = r.randi_range(3, mini(6, room - 6 - 1))
+		room -= garden_cells + 1
 	var main_cols: int = r.randi_range(6, mini(9, room))
 	match kind:
 		"hero":
@@ -227,11 +233,6 @@ func generate(p_seed: int, budget: int) -> void:
 		wing_cols = r.randi_range(3, mini(4, spare))
 		wing_side = -1 if r.randf() < 0.5 else 1
 		spare -= wing_cols
-	# Садик: заборчик, куст, дерево.
-	var garden_p: float = {"garden": 1.0, "hero": 0.7, "elder": 0.5, "smith": 0.35, "alien": 0.45}.get(kind, 0.0)
-	var garden_cells: int = 0
-	if spare >= 4 and r.randf() < garden_p:
-		garden_cells = mini(spare - 1, r.randi_range(3, 5))
 	main_c0 = wing_cols if wing_side < 0 else 0
 	main_c1 = main_c0 + main_cols
 	body_cols = main_cols + wing_cols

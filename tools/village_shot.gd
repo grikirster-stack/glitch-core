@@ -12,6 +12,7 @@ var _night: bool = false
 ## Кадр изнутри домика жителя (номер) или -1 — улица.
 var _inside: int = -1
 var _cam_cell: Vector2i = Vector2i(0, -5)
+var _zoom: float = 3.0
 
 
 func _initialize() -> void:
@@ -22,6 +23,8 @@ func _initialize() -> void:
 			_night = true
 		elif a.begins_with("--inside="):
 			_inside = int(a.substr(9))
+		elif a.begins_with("--zoom="):
+			_zoom = float(a.substr(7))
 		elif a.begins_with("--cam="):
 			var p: PackedStringArray = a.substr(6).split(",")
 			_cam_cell = Vector2i(int(p[0]), int(p[1]))
@@ -67,11 +70,11 @@ func _run() -> void:
 		player.global_position = world.cell_to_world(Vector2i(vc.x + 1, vc.y - 1))
 		player.set("facing", -1)
 		player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
-		world.reveal_around(vc, 40)
+		world.reveal_around(vc, 60)
 		var cam: Camera2D = player.get("camera")
 		if cam != null:
 			cam.position_smoothing_enabled = false
-			cam.zoom = Vector2(3.0, 3.0)
+			cam.zoom = Vector2(_zoom, _zoom)
 			cam.global_position = world.cell_to_world(vc + _cam_cell)
 			cam.reset_smoothing()
 	if _inside >= 0 and player != null:

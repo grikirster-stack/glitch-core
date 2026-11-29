@@ -3564,19 +3564,19 @@ func update_airlocks_heroes(_heroes: PackedVector2Array, _phantoms: PackedVector
 # руин и вентиляций; площадка выравнивается так же, как под базу.
 
 ## Полуширина площадки деревни, клеток.
-const VILLAGE_HALF: int = 46
+const VILLAGE_HALF: int = 50
 ## Домики на улице — стили VillageHouse.STYLES слева направо. Сами дома собирает
 ## VillageHouse.generate() по сиду мира: ширина участка у каждого своя.
 const VILLAGE_STREET: Array[int] = [0, 1, 2, 3, 4]
 ## Улица: от и до (клетки от центра), минимальный участок дома и зазор между ними.
-const VILLAGE_STREET_X: Vector2i = Vector2i(-30, 34)
+const VILLAGE_STREET_X: Vector2i = Vector2i(-34, 38)
 const VILLAGE_LOT_MIN: int = 9
-const VILLAGE_LOT_MAX: int = 16
+const VILLAGE_LOT_MAX: int = 18
 const VILLAGE_SALT: int = 0x6D757267
 ## Нора разведчика: стиль, комната под деревней — сдвиг, глубина пола, ширина.
-const VILLAGE_BURROW: Array = [5, 40, 14, 12]
+const VILLAGE_BURROW: Array = [5, 44, 14, 12]
 ## Небесный островок звездочёта: стиль, левый край, высота над полом, ширина.
-const VILLAGE_SKY: Array = [6, -46, 21, 10]
+const VILLAGE_SKY: Array = [6, -50, 21, 10]
 ## Кандидаты центра деревни: сдвиг от базы, клеток.
 const VILLAGE_OFFSETS: Array[int] = [80, -80, 100, -100, 124, -124, 150, -150, 176, -176]
 
@@ -3658,7 +3658,7 @@ func _place_village() -> void:
 	var sign: RuinSign = RuinSign.new()
 	sign.title = "Мурград"
 	sign.z_index = 2
-	sign.position = cell_to_world(Vector2i(cx + 44, floor_y - 1))
+	sign.position = cell_to_world(Vector2i(cx + 48, floor_y - 1))
 	add_world_node(sign)
 	_village_sign = sign
 
@@ -3820,7 +3820,7 @@ func _place_plants() -> void:
 	# У деревни: сакура у таблички, яблоня и куст у околицы, а в садиках домов —
 	# свои кусты и деревья (VillageHouse.garden_plants()).
 	if village_cell.x >= 0:
-		for e in [["sakura", 42], ["apple", -40], ["bush", -34]]:
+		for e in [["sakura", 46], ["apple", -44], ["bush", -38]]:
 			var x: int = village_cell.x + int(e[1])
 			_add_plant(String(e[0]), x, village_cell.y)
 			taken.append(x)
