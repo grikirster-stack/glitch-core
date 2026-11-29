@@ -274,6 +274,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.SEED_APPLE, "Семечко яблони", Color("#8CC86A"), "seed", 30, "")
 	_add_item_def(IDs.I.SEED_PALM, "Росток пальмы", Color("#C8A06A"), "seed", 30, "")
 	_add_item_def(IDs.I.SEED_BUSH, "Семечко куста", Color("#FF8AC0"), "seed", 30, "")
+	# Котолёт (docs/rocket.md): доска склада — сундуки в радиусе 8 клеток считаются складом.
+	_add_item_def(IDs.I.STORAGE, "Доска склада", Color("#C08A58"), "storage", 5, "machine:Storage")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -346,6 +348,8 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.LAMP, 1, {IDs.I.CRYSTAL: 1, IDs.I.COAL: 1}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.BURNER, 1, {IDs.I.STONE: 4, IDs.I.SCRAP: 2}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.CHEST, 1, {IDs.I.COPPER_INGOT: 3}, "hand", 0.0, "", "seen")
+	# Доска склада (docs/rocket.md): видна сразу — котолёт и есть большая цель.
+	_recipe(IDs.I.STORAGE, 1, {IDs.I.LOG: 6, IDs.I.COPPER_INGOT: 2}, "hand", 0.0, "")
 	# Маяк — чертёж (#167). Цена из таблицы #171, руками, имя из словаря.
 	_recipe(IDs.I.PHAROS, 1, {IDs.I.IRON_INGOT: 2, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "")
 	# Второе ядро — чертёж 9 (BLUEPRINT_ORDER). Первое лежит в сундуке лагеря.
@@ -1830,6 +1834,28 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 2, 8, Color(0.72, 0.86, 0.42))
 			_px(img, 13, 7, Color(0.86, 0.84, 0.72))
 			_px(img, 13, 8, Color(0.86, 0.84, 0.72))
+		"storage":
+			# Доска на ножке: лист со списком и галочками, сверху — красный нос котолёта.
+			for y in range(9, 15):
+				_px(img, 7, y, c.darkened(0.35))
+				_px(img, 8, y, c.darkened(0.35))
+			for y in range(3, 10):
+				for x in range(2, 14):
+					_px(img, x, y, c)
+			for x in range(2, 14):
+				_px(img, x, 3, c.lightened(0.25))
+				_px(img, x, 9, c.darkened(0.3))
+			for y in range(4, 9):
+				for x in range(4, 12):
+					_px(img, x, y, Color("#F4EAD2"))
+			for k in 3:
+				_px(img, 5, 4 + k * 2 - (1 if k == 0 else 0) + 1, Color("#3FAE5A"))
+				for x in range(7, 11):
+					_px(img, x, 5 + k * 1, Color("#8E7A66"))
+			_px(img, 12, 1, Color("#E8483A"))
+			_px(img, 11, 2, Color("#E8483A"))
+			_px(img, 12, 2, Color("#E8483A"))
+			_px(img, 13, 2, Color("#E8483A"))
 		"spore_bed":
 			# Лоток и росток: грядка узнаётся до установки.
 			for y in range(7, 13):

@@ -89,6 +89,7 @@ static func gather() -> Dictionary:
 	var d: Dictionary = {
 		"version": VERSION,
 		"seed": World.world_seed,
+		"biome": World.biome,   # котолёт: мир какого биома (docs/rocket.md)
 		"world": World.save_state(),
 		"machines": machines,
 		"items": _items_state(),
@@ -96,6 +97,8 @@ static func gather() -> Dictionary:
 		"tech": Tech.save_state(),
 		"threat": Threat.save_state(),
 	}
+	if Game.voyage != null:
+		d["voyage"] = Game.voyage.save_state()
 	var p = Game.player
 	if p != null and is_instance_valid(p):
 		d["player"] = p.save_state()
@@ -147,6 +150,8 @@ static func apply(d: Dictionary) -> bool:
 		last_error = "сетка мира в файле повреждена"
 		return false
 	var sd: int = int(d.get("seed", World.world_seed))
+	# Биом мира (котолёт): старый файл — Мурград.
+	var bio: String = String(d.get("biome", Biomes.MEADOW))
 	# Окна — до инвентаря: предмет «в руке» панели вернётся в старый инвентарь,
 	# а не добавится к загруженному.
 	close_windows()
@@ -157,9 +162,10 @@ static func apply(d: Dictionary) -> bool:
 		World.beams.segments.clear()
 		World._apply_beam_lights()
 	# Другой мир — сначала тот же мир по сиду (терминалы, руины, таблички, лор).
-	if sd != World.world_seed or World.tiles.size() != World.W * World.H:
+	if sd != World.world_seed or bio != World.biome or World.tiles.size() != World.W * World.H:
 		if World.tilemap:
 			World.tilemap.clear()
+		World.biome = bio
 		World.generate(sd)
 		_clear_world_nodes()   # сундуки тайников генерации — их заменят сундуки из файла
 	var wd_load: Dictionary = d.get("world", {})
@@ -187,6 +193,11 @@ static func apply(d: Dictionary) -> bool:
 	Game.load_state(d.get("game", {}))
 	Tech.load_state(d.get("tech", {}))
 	Threat.load_state(d.get("threat", {}))
+	if Game.voyage != null:
+		Game.voyage.load_state(d.get("voyage", {}))
+	if Net.is_host():   # приветствие новым клиентам — с сидом и биомом этого мира
+		Net.session["seed"] = World.world_seed
+		Net.session["biome"] = World.biome
 	_stash_refund(refund)
 	for m in World.machines.values():
 		if m.has_method("relight"):
@@ -622,6 +633,37 @@ static func load_game(s: String = slot) -> bool:
 	return true
 
 
+# ------------------------------------------------------------------ МИРЫ БИОМОВ (котолёт)
+## Мир, из которого улетели, ждёт в слоте «<слот>@<биом>» (Voyage.park_slot). В списке
+## «Загрузить» такие слоты не видны: это часть одной игры, а не отдельные забеги.
+
+## Записать текущий мир в слот (без проверки save_blocker: котолёт пишет и в сети).
+static func save_park(s: String) -> bool:
+	return save_game(s)
+
+
+## Прочитать мир биома из слота. {} — нет файла, битый или от другой игры (сид дома).
+static func read_park(s: String, home_seed: int) -> Dictionary:
+	if not FileAccess.file_exists(path_for(s)):
+		return {}
+	var d: Dictionary = decode(FileAccess.get_file_as_bytes(path_for(s)))
+	if d.is_empty():
+		return {}
+	var v = d.get("voyage", {})
+	if not (v is Dictionary) or int(v.get("home_seed", -1)) != home_seed:
+		return {}
+	return d
+
+
+## Положить мир из файла, не трогая героев (рюкзаки летят с ними).
+static func apply_world_only(d: Dictionary) -> bool:
+	var j: Dictionary = d.duplicate()
+	j.erase("player")
+	j.erase("players")
+	j.erase("session")
+	return apply(j)
+
+
 ## Удалить слот (тесты и сценарии убирают за собой).
 static func remove(s: String) -> void:
 	var dir: DirAccess = DirAccess.open("user://")
@@ -758,7 +800,8 @@ static func slots() -> PackedStringArray:
 			s = s.substr(0, s.length() - sfx.length())
 		elif s.contains(TestEnv.MARK):
 			continue
-		if s != "":
+		# Миры биомов («1@snow») — часть игры, а не отдельное сохранение.
+		if s != "" and not s.contains("@"):
 			out.append(s)
 	return out
 

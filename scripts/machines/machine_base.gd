@@ -84,6 +84,9 @@ static func place_machine(p_kind: String, c: Vector2i) -> bool:
 		# --- Пресс (ADR-006 § 3.2, #314) ---
 		"Press":
 			m = Press.new()
+		# --- Котолёт (docs/rocket.md): доска склада ---
+		"Storage":
+			m = StorageBoard.new()
 		_:
 			# Старый сейв: бур, лента, ТЭЦ и прочие снятые машины (#170).
 			return false

@@ -48,8 +48,11 @@ func _start() -> void:
 
 	Game.reset_run()
 	Threat.reset()
+	# Биом (котолёт): новая игра — Мурград; клиент — мир хоста (биом из приветствия).
+	World.biome = String(Net.session.get("biome", Biomes.MEADOW)) if Net.is_client() else Biomes.MEADOW
 	World.generate(seed_value)
 	Game.tasks_total = World.terminals.size()
+	Game.voyage.reset()   # сид дома и биом — от только что построенного мира
 
 	var sky: SkyBackdrop = SkyBackdrop.new()
 	add_child(sky)

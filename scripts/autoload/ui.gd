@@ -10,6 +10,9 @@ var hud: HUD
 var panel: InventoryPanel
 var journal: JournalPanel
 var pause: PauseMenu
+## Котолёт (docs/rocket.md): окно склада и отсчёт с полётом поверх игры.
+var storage: StoragePanel
+var flight: FlightFx
 var world_fx: WorldFX = null
 var player: Player = null
 ## Включено сенсорное управление (TouchControls.set_enabled): подсказки — про тапы.
@@ -122,6 +125,8 @@ func _apply_scale() -> void:
 	place_full(hud)
 	place_full(panel, panel_scale(InventoryPanel.PANEL) / ui_scale)
 	place_full(journal, panel_scale(Vector2(JournalPanel.W, JournalPanel.H)) / ui_scale)
+	place_full(storage, panel_scale(Vector2(StoragePanel.W, StoragePanel.H)) / ui_scale)
+	place_full(flight)
 	pause.apply_scale(panel_scale(Vector2(PauseMenu.COL_W + 40.0, PauseMenu.DESIGN_H)))
 
 
@@ -155,6 +160,10 @@ func _ready() -> void:
 	add_child(panel)
 	journal = JournalPanel.new()
 	add_child(journal)
+	storage = StoragePanel.new()
+	add_child(storage)
+	flight = FlightFx.new()
+	add_child(flight)
 	pause = PauseMenu.new()   # #119: свой CanvasLayer, работает и при паузе дерева
 	add_child(pause)
 	Game.notification.connect(_on_notification)
@@ -175,9 +184,10 @@ func _notification(what: int) -> void:
 func go_back() -> void:
 	if pause.visible:
 		pause.back()
-	elif panel.visible or journal.visible:
+	elif panel.visible or journal.visible or storage.visible:
 		panel.close()
 		journal.close()
+		storage.close()
 	elif pause.can_pause():
 		pause.open()
 
@@ -250,6 +260,9 @@ func _input(event: InputEvent) -> void:
 		elif k.keycode == KEY_J:
 			toggle_journal()
 			get_viewport().set_input_as_handled()
+		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and storage.visible:
+			storage.close()
+			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_ESCAPE and (panel.visible or journal.visible):
 			panel.close()
 			journal.close()
@@ -317,6 +330,7 @@ func toggle_inventory() -> void:
 	else:
 		if player:
 			journal.close()
+			storage.close()
 			panel.open(player)
 
 
@@ -335,9 +349,17 @@ func open_chest(c: Chest) -> void:
 		panel.open_chest(player, c)
 
 
-## Открыто окно, которое забирает ввод у мира (инвентарь, журнал или пауза).
+## Окно склада (E у доски склада).
+func open_storage() -> void:
+	if player:
+		panel.close()
+		journal.close()
+		storage.open(player)
+
+
+## Открыто окно, которое забирает ввод у мира (инвентарь, журнал, склад или пауза).
 func blocking() -> bool:
-	return panel.visible or journal.visible or pause.visible
+	return panel.visible or journal.visible or pause.visible or (storage != null and storage.visible)
 
 
 ## Пауза (#119): ESC и кнопка «II» на телефоне. Открыт инвентарь или журнал — сначала их.

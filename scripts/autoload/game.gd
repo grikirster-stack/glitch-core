@@ -161,6 +161,9 @@ func reset_run() -> void:
 		UI.hud._pharos_seen = 0
 		UI.hud.raid_line = ""
 		UI.hud.raid_cell = Vector2i(-1, -1)
+	# Котолёт и склад — у каждого забега свои (перелёт вернёт общее сам).
+	if voyage != null:
+		voyage.reset()
 
 
 func _process(delta: float) -> void:
@@ -1944,6 +1947,8 @@ var local_player = null
 const NET_CLOCK_SNAP: float = 0.002
 ## Узел мира по сети (scripts/net/net_world.gd): живёт под Game, без сессии молчит.
 var net_world: NetWorld = null
+## Котолёт: склад, груз, ракета, перелёт в мир другого биома (scripts/world/voyage.gd).
+var voyage: Voyage = null
 ## Клиент: сколько раз часы подтянуты к хосту.
 var net_clock_snaps: int = 0
 ## Узел машин и предметов по сети (scripts/net/net_machines.gd, MP-E #90).
@@ -1951,6 +1956,11 @@ var net_machines: NetMachines = null
 
 
 func _enter_tree() -> void:
+	# Котолёт (docs/rocket.md): склад, ракета и миры биомов.
+	if voyage == null:
+		voyage = Voyage.new()
+		voyage.name = "Voyage"
+		add_child.call_deferred(voyage)
 	if net_world == null:
 		net_world = NetWorld.new()
 		net_world.name = "NetWorld"

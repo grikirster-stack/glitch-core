@@ -47,6 +47,8 @@ enum Msg {
 	VILLAGE,       ## 0: задания Мурграда — var_to_bytes([[уровень, принесено], …]) при изменении.
 	FLORA,         ## 0: плоды растений — var_to_bytes([сколько висит, …]) при изменении.
 	MOBS,          ## 1: котики-ниндзя, Большой Мур и звёздочки, 20 Гц. Пустой кадр — никого.
+	ROCKET,        ## 0: котолёт и склад — var_to_bytes(Voyage.state_dict()) при изменении и раз в 2 с.
+	TRAVEL,        ## 0: перелёт в мир биома — var_to_bytes({seed, biome}); клиент строит мир и просит снимок.
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
@@ -127,7 +129,8 @@ const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid"
 		"nick": TYPE_STRING, "look": TYPE_INT}
 const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "seed": TYPE_INT,
 		"slot": TYPE_INT, "session_name": TYPE_STRING, "nick": TYPE_STRING,
-		"mission": TYPE_STRING}   # ADR-004: id главы кампании ("" — свободная игра)
+		"mission": TYPE_STRING,   # ADR-004: id главы кампании ("" — свободная игра)
+		"biome": TYPE_STRING}     # котолёт: биом мира хоста (PROTO 33)
 
 
 static func encode_hello(d: Dictionary) -> PackedByteArray:
@@ -967,7 +970,9 @@ static func schema_sample() -> PackedByteArray:
 	var parts: Array = [
 		encode_hello({"proto": 1, "build": "dev", "uid": 123456789012, "nick": "Аня", "look": 0x1234}),
 		encode_welcome({"ok": true, "reason": "", "seed": 31337, "slot": 1,
-				"session_name": "Экспедиция", "nick": "Аня 2", "mission": "siege"}),
+				"session_name": "Экспедиция", "nick": "Аня 2", "mission": "siege", "biome": "snow"}),
+		encode_rocket({"b": "snow", "rc": Vector2i(3, 4), "cd": 9.5}),
+		encode_travel(31337, "snow"),
 		encode_roster([{"slot": 0, "peer": 1, "uid": -5, "look": 7, "nick": "Хост"}]),
 		encode_cells(PackedInt32Array([0, 115199]), PackedByteArray([3, 9])),
 		encode_machine_add({"kind": "belt", "cell": Vector2i(3, 4)}),
@@ -1351,7 +1356,8 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## Команды CMD. Только дописывать в конец (иначе — поднять Net.PROTO).
 ## TALK — разговор с жителем Мурграда (клиент сам выбрал жителя: котики гуляют у каждого
 ## свои), NAP — вздремнуть на лежанке в домике (здоровье героя клиента считает хост).
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP }
+## VOYAGE — котолёт: действие u8 (Voyage.Act: сесть, выйти, кнопка, построить, куда) · аргумент u8.
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1432,13 +1438,16 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 			s.put_u8(int(d.get("node", 0)) & 0xFF)
 		InvOp.TALK, InvOp.NAP:
 			s.put_u8(int(d.get("npc", 0)) & 0xFF)
+		InvOp.VOYAGE:
+			s.put_u8(int(d.get("act", 0)) & 0xFF)
+			s.put_u8(int(d.get("arg", 0)) & 0xFF)
 	return s.data_array
 
 
 ## Размер аргументов каждой команды, Б.
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
-		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1}
+		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1461,7 +1470,40 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 			return {"slot": s.get_u8()}
 		InvOp.TALK, InvOp.NAP:
 			return {"npc": s.get_u8()}
+		InvOp.VOYAGE:
+			return {"act": s.get_u8(), "arg": s.get_u8()}
 	return {"node": s.get_u8()}
+
+
+# ------------------------------------------------------------------ КОТОЛЁТ (docs/rocket.md)
+## ROCKET — словарь простых типов (Voyage.state_dict): склад, котолёт, отсчёт, кто на борту.
+## TRAVEL — {seed: int, biome: String}. Объекты не декодируются (bytes_to_var без них).
+
+const ROCKET_MAX: int = 4096
+
+
+static func encode_rocket(d: Dictionary) -> PackedByteArray:
+	return var_to_bytes(d)
+
+
+static func decode_rocket(b: PackedByteArray) -> Dictionary:
+	if b.size() < 4 or b.size() > ROCKET_MAX:
+		return {}
+	var v = bytes_to_var(b)
+	return v if typeof(v) == TYPE_DICTIONARY else {}
+
+
+static func encode_travel(world_seed: int, biome: String) -> PackedByteArray:
+	return var_to_bytes({"seed": world_seed, "biome": biome})
+
+
+static func decode_travel(b: PackedByteArray) -> Dictionary:
+	if b.size() < 4 or b.size() > 256:
+		return {}
+	var v = bytes_to_var(b)
+	if typeof(v) != TYPE_DICTIONARY or typeof(v.get("seed")) != TYPE_INT or typeof(v.get("biome")) != TYPE_STRING:
+		return {}
+	return v
 
 
 ## CHEST: клетка u32 · флаги u8 (CHEST_OPEN, CHEST_CLOSED) · u8 n · n × (u8 id, u16 count).

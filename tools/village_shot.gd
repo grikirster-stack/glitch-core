@@ -117,6 +117,49 @@ func _run() -> void:
 					target = player.global_position + Vector2(60.0, -10.0)
 				else:
 					g.set("state", 0)
+		elif _find in ["rocket", "rocket_cd", "cabin", "storage", "flight", "build"]:
+			# Котолёт (docs/rocket.md): площадка у места высадки, доска склада и сундуки.
+			var v = game.get("voyage")
+			var sp: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var pad: Vector2i = v.find_pad(sp + Vector2i(14, 0))
+			v.rocket_cell = pad
+			v.rocket_build = 0.55 if _find == "build" else 1.0
+			v._sync_rocket_node()
+			var bc: Vector2i = Vector2i(pad.x - 5, pad.y)
+			# Машины — через load: в режиме --script автозагрузки при компиляции не видны.
+			var mbase = load("res://scripts/machines/machine_base.gd")
+			if mbase.place_machine("Storage", bc):
+				mbase.place_machine("Chest", bc + Vector2i(-1, 0))
+				mbase.place_machine("Chest", bc + Vector2i(-2, 0))
+				var ch = world.machines.get(bc + Vector2i(-1, 0))
+				ch.receive_item(IDs.I.STONE, 80)
+				ch.receive_item(IDs.I.LOG, 12)
+				ch.receive_item(IDs.I.APPLE, 8)
+				ch.receive_item(IDs.I.COAL, 5)
+			v._recount()
+			target = v.rocket.door_pos() + Vector2(-30.0, -30.0)
+			if _find == "rocket_cd":
+				v.countdown = 7.4
+			if _find == "flight":
+				v.flight = 2.0
+			if _find == "storage":
+				v.rocket_cell = Vector2i(-1, -1)
+				v._sync_rocket_node()
+				v._recount()
+				target = world.cell_to_world(bc) + Vector2(-40.0, -20.0)
+				player.global_position = target + Vector2(30.0, 0.0)
+				root.get_node("UI").call("open_storage")
+			if _find == "cabin":
+				player.global_position = v.rocket.door_pos() + Vector2(0.0, 4.0)
+				player.call("_enter_house", v.rocket)
+				var it2 = v.rocket.interior
+				player.global_position = it2.door_spawn() + Vector2(70.0, 0.0)
+				target = it2.global_position + Vector2(it2.cols * 8.0, -40.0)
+				var cam4: Camera2D = player.get("camera")
+				if cam4 != null:
+					cam4.global_position = target
+					cam4.reset_smoothing()
+				target = Vector2.INF
 		elif _find == "liana":
 			for l in world.get("lianas"):
 				var lv: Vector3i = l
