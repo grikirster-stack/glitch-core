@@ -164,9 +164,24 @@ const LAMPS: Array[StringName] = [&"lamp", &"lamp2"]
 
 
 ## Индекс части i для рисования: неизвестный этой сборке (≥ VARIANTS[i]) — 0.
+## Скафандра больше нет (решение владельца, ноябрь 2026: «космонавт совсем не нужен»):
+## головы-шлемы 0–3 из старых профилей и чужих сборок рисуются котиком той же по
+## счёту головы.
 static func resolve(look: int, i: int) -> int:
 	var idx: int = Profile.Look.part(look, i)
+	if i == Profile.Look.HELMET:
+		if idx >= VARIANTS[i]:
+			return CAT_HEAD0
+		return idx + CAT_HEAD0 if idx < CAT_HEAD0 else idx
 	return idx if idx < VARIANTS[i] else 0
+
+
+## Сколько вариантов части i можно выбрать в меню и с какого индекса (голова — только
+## котячьи).
+static func pick_range(i: int) -> Vector2i:
+	if i == Profile.Look.HELMET:
+		return Vector2i(CAT_HEAD0, VARIANTS[i])
+	return Vector2i(0, VARIANTS[i])
 
 
 ## Цвет скафандра по look (неизвестный индекс — цвет 0).

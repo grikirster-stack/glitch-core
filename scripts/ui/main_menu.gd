@@ -179,8 +179,8 @@ func _shown_look() -> int:
 
 
 func set_part(i: int, idx: int) -> void:
-	var n: int = Avatar.VARIANTS[i]
-	var v: int = Profile.Look.with_part(_shown_look(), i, posmod(idx, n))
+	var rg: Vector2i = Avatar.pick_range(i)
+	var v: int = Profile.Look.with_part(_shown_look(), i, rg.x + posmod(idx - rg.x, rg.y - rg.x))
 	trial_look = v
 	if Shop.cost(Profile.read_owned(profile_path), v) == 0:
 		profile.look = v
@@ -260,11 +260,12 @@ func _refresh_look() -> void:
 	var owned: PackedStringArray = Profile.read_owned(profile_path)
 	for i in Profile.Look.PARTS:
 		var idx: int = Avatar.resolve(look, i)
-		var n: int = Avatar.VARIANTS[i]
+		var rg: Vector2i = Avatar.pick_range(i)
+		var n: int = rg.y - rg.x
 		var nm: String = Avatar.part_name(look, i, idx)
 		if not Shop.owns(owned, look, i, idx):
 			nm += " · %d рыбок" % Shop.price(look, i, idx)
-		look_labels[i].text = nm if n <= 1 else "%s  %d/%d" % [nm, idx + 1, n]
+		look_labels[i].text = nm if n <= 1 else "%s  %d/%d" % [nm, idx - rg.x + 1, n]
 		look_arrows[i * 2].disabled = n <= 1
 		look_arrows[i * 2 + 1].disabled = n <= 1
 	if color_swatch != null:
@@ -303,10 +304,14 @@ func _build() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
 	if compact == 0:
-		var sub: Label = _label("Экспедиция «Кербер-9». Связь с орбитой потеряна.", 18,
+		var sub: Label = _label("Мурра — планета котиков. Копай, строй и помогай Мурграду!", 18,
 				Color(0.75, 0.82, 0.92))
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		page.add_child(sub)
+		# Ушки котика в превью выше сцены — отступ, чтобы не налезали на подпись.
+		var gap: Control = Control.new()
+		gap.custom_minimum_size = Vector2(0, 26)
+		page.add_child(gap)
 
 	var cols: HBoxContainer = HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 64)

@@ -40,7 +40,6 @@ func _initialize() -> void:
 	for pack in [1, 2, 3]:
 		dress.append({"look": Profile.Look.pack(PackedInt32Array([2, 4, 2, pack]))})
 	dress.append({"look": Profile.DEFAULT_LOOK, "state": {"impostor": true, "lit": true}})
-	dress.append({"look": 0})
 	rows.append(dress)
 	var poses: Array = []
 	var hero: int = Profile.DEFAULT_LOOK
