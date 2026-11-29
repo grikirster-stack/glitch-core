@@ -172,7 +172,8 @@ func _check_floating_trees() -> void:
 			"минимальный %d" % int(st["min_trunk"]))
 	_ok("крона широкая (>=3 клетки)", int(st["min_crown"]) >= 3,
 			"минимальная %d" % int(st["min_crown"]))
-	_ok("деревьев в мире достаточно", int(st["trees"]) >= 30,
+	# Мурград и озёра-оазисы занимают место, зато рядом — сакуры, яблони и пальмы.
+	_ok("деревьев в мире достаточно", int(st["trees"]) >= 20,
 			"деревьев %d" % int(st["trees"]))
 	_check_tree_passable()
 
