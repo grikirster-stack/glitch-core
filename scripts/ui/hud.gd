@@ -2723,6 +2723,9 @@ func day_label() -> String:
 	var s: String = "Смена %d — %s" % [Game.day_number, Game.phase_name()]
 	if Game.signal_sent:
 		s += " · Сигнал отправлен"
+	# Котолёт: в другом биоме — его имя первым (Мурград не пишем — дом).
+	if World.biome != Biomes.MEADOW:
+		s = "%s · %s" % [Biomes.name_of(World.biome), s]
 	return s
 
 

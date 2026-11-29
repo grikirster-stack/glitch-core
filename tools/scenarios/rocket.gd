@@ -81,6 +81,8 @@ func run() -> void:
 	ok("котолёт собирается (сборка < 1)", v.rocket_build < 1.0)
 	await wait_until(func() -> bool: return v.rocket_build >= 1.0, Voyage.BUILD_TIME + 2.0)
 	ok("котолёт собран", v.rocket_build >= 1.0)
+	ok("в трюме груз для «Снега»", v.is_loaded() and v.loaded_for == Biomes.SNOW)
+	await _fuel_and_fort(v)
 	ok("карточка — садись", String(v.card().get("text", "")) == "Садись в котолёт", str(v.card()))
 	# --- На борт
 	player.global_position = v.rocket.door_pos() + Vector2(0.0, 4.0)
@@ -159,6 +161,44 @@ func run() -> void:
 	ok("доска склада там же, где оставили", board is StorageBoard)
 	ok("рюкзак всё тот же", player.inv.count_of(IDs.I.LAMP) == marker)
 	_done()
+
+
+## Этап 2: крепость растёт от башни; ядро у котолёта с дугами — заправка «последней
+## ночью»: ночь, отряд у котолёта; бак полон — можно лететь.
+func _fuel_and_fort(v: Voyage) -> void:
+	ok("без топлива кнопка не стартует", v.launch_block().begins_with("Бак пуст"), v.launch_block())
+	ok("карточка — ядро у котолёта", String(v.card().get("text", "")) == "Поставь ядро у котолёта", str(v.card()))
+	await wait(1.2)
+	var f0: int = v.fort
+	var tx: int = v.rocket_cell.x + 5
+	var ground: int = World.surface[tx]
+	for dy in range(1, 7):
+		World.set_tile(tx, ground - dy, IDs.T.STONE)
+	await wait(1.3)
+	ok("башня из 6 блоков: крепость +16", v.fort >= f0 + 16, "%d → %d" % [f0, v.fort])
+	ok("уровень крепости — с именем", Voyage.level_name(v.fort_level) != "", v.fort_text())
+	var cc: Vector2i = Vector2i(-1, -1)
+	for dx in [-4, -5, -6, 4, 6, 7]:
+		var c: Vector2i = Vector2i(v.rocket_cell.x + dx, World.surface[v.rocket_cell.x + dx] - 1)
+		if MachineBase.place_machine("RainbowCore", c):
+			cc = c
+			break
+	ok("Радужное ядро у котолёта", cc.x >= 0 and Game.core_cell == cc, str(cc))
+	Game.time_of_day = 0.3
+	Game.core_arcs = Game.CORE_ARCS_FULL
+	var started: bool = await wait_until(func() -> bool: return v.fueling, 2.0)
+	ok("семь дуг — заправка пошла", started)
+	ok("последняя ночь: стемнело", Game.is_night())
+	ok("отряд Глюка у котолёта", get_tree().get_nodes_in_group("ninja").size() + get_tree().get_nodes_in_group("phantom").size() > 0)
+	ok("уведомление о последней ночи", _note_has("Последняя ночь"), _last_note())
+	ok("карточка — защищай котолёт", String(v.card().get("text", "")) == "Защищай котолёт!", str(v.card()))
+	v.fuel = 0.995
+	var full: bool = await wait_until(func() -> bool: return v.fuel >= 1.0 and not v.fueling, 3.0)
+	ok("бак полон", full and _note_has("Бак полон"), _last_note())
+	for g in ["ninja", "phantom", "cat_mob", "shuriken"]:
+		for n in get_tree().get_nodes_in_group(g):
+			n.queue_free()
+	Game.time_of_day = 0.3
 
 
 func _done() -> void:

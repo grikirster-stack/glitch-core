@@ -118,7 +118,7 @@ func build() -> void:
 	if v == null:
 		return
 	var said: String = v.build_rocket(player)
-	if said == "" and Net.is_authority() and v.rocket_cell.x >= 0:
+	if said == "" and Net.is_authority() and v.is_loaded():
 		close()
 		return
 	_say(said)
@@ -186,12 +186,12 @@ func _draw() -> void:
 		y += ROW
 	# Кнопка и подсказка.
 	var br: Rect2 = build_rect()
-	var can: bool = bool(v.cargo_ready) and v.rocket_cell.x < 0
-	var caption: String = "ПОСТРОИТЬ КОТОЛЁТ!"
+	var can: bool = bool(v.cargo_ready) and not v.is_loaded()
+	var caption: String = "ЗАГРУЗИТЬ КОТОЛЁТ!" if v.rocket_cell.x >= 0 else "ПОСТРОИТЬ КОТОЛЁТ!"
 	var hint: String = "Клади груз в сундуки рядом с доской (до %d клеток). Носите вместе!" % Voyage.STORE_RADIUS
-	if v.rocket_cell.x >= 0:
-		caption = "КОТОЛЁТ ГОТОВ"
-		hint = "Садитесь все: [E] у дверцы, в кабине — красная кнопка."
+	if v.is_loaded():
+		caption = "ГРУЗ В ТРЮМЕ"
+		hint = "Заправь котолёт (Радужное ядро рядом), потом все на борт — и красная кнопка."
 		can = false
 	elif v.store_chests().is_empty() and Net.is_authority():
 		hint = "Поставь сундуки рядом с доской — это и есть склад."

@@ -21,6 +21,7 @@ const CABIN_ACTIONS: Dictionary = {
 	"seat": "сесть в кресло",
 	"starmap": "выбрать, куда летим",
 	"button": "НАЖАТЬ КРАСНУЮ КНОПКУ",
+	"gauge": "посмотреть бак и крепость",
 }
 
 var rocket: Rocket = null
@@ -50,6 +51,7 @@ func build_cabin(r: Rocket) -> void:
 	for c in [4, 5, 6, 7]:
 		items.append({"kind": "seat", "c": c, "w": 1, "f": 0, "done": false})
 	items.append({"kind": "starmap", "c": 8, "w": 1, "f": 0, "done": false})
+	items.append({"kind": "gauge", "c": 9, "w": 1, "f": 0, "done": false})
 	items.append({"kind": "button", "c": 10, "w": 1, "f": 0, "done": false})
 	windows.clear()
 	for c in [4, 6]:
@@ -75,8 +77,9 @@ func hint_at(gpos: Vector2) -> String:
 	if k == "button" and v2 != null:
 		if float(v2.countdown) >= 0.0:
 			return "[E] — стоп! Отсчёт: %d" % int(ceil(float(v2.countdown)))
-		if int(v2.aboard_n) < int(v2.alive_n):
-			return "На борту %d из %d — ждём: %s" % [int(v2.aboard_n), int(v2.alive_n), String(v2.waiting_for)]
+		var why: String = v2.launch_block()
+		if why != "":
+			return why
 		return "[E] — красная кнопка: летим в «%s»!" % Biomes.name_of(v2.target_biome())
 	if k == "starmap" and v2 != null:
 		return "[E] — куда летим: «%s»" % Biomes.name_of(v2.target_biome())
@@ -106,6 +109,10 @@ func interact(it: Dictionary, p) -> String:
 		"button":
 			_fx.append(["beep", item_pos(it) - global_position + Vector2(0.0, -20.0), 0.6])
 			return v.request_launch(p)
+		"gauge":
+			var hold: String = "груз для «%s»" % Biomes.name_of(v.loaded_for) if v.loaded_for != "" else "пусто"
+			return "Бак: %d%%. Трюм: %s. Крепость: %d — %s." % [int(float(v.fuel) * 100.0), hold, int(v.fort),
+					Voyage.level_name(int(v.fort_level))]
 	return ""
 
 
@@ -172,6 +179,9 @@ func _cabin_item(it: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x - 4.0, b.y - 50.0, 24.0, 24.0), OUT)
 			cv.draw_rect(Rect2(b.x - 3.0, b.y - 49.0, 22.0, 22.0), SCREEN)
 			cv.draw_rect(Rect2(b.x + 5.0, b.y - 26.0, 6.0, 26.0), METAL_DD)
+		"gauge":
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 50.0, 10.0, 34.0), OUT)
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 49.0, 8.0, 32.0), SCREEN)
 		"button":
 			cv.draw_rect(Rect2(b.x - 1.0, b.y - 14.0, 18.0, 14.0), OUT)
 			cv.draw_rect(Rect2(b.x, b.y - 13.0, 16.0, 13.0), METAL_D)
@@ -197,6 +207,11 @@ func _draw_live() -> void:
 		match String(it["kind"]):
 			"starmap":
 				_draw_map(Rect2(b.x - 3.0, b.y - 49.0, 22.0, 22.0), v)
+			"gauge":
+				if v != null:
+					var h: float = roundf(30.0 * clampf(float(v.fuel), 0.0, 1.0))
+					var fc: Color = Color("#7ED957") if float(v.fuel) >= 1.0 else (Color("#F2C230") if bool(v.fueling) else Color("#E8483A"))
+					cv.draw_rect(Rect2(b.x + 5.0, b.y - 18.0 - h, 6.0, h), fc)
 			"button":
 				var ready: bool = v != null and int(v.aboard_n) >= int(v.alive_n)
 				var glow: bool = ready and fmod(_t, 0.9) < 0.45

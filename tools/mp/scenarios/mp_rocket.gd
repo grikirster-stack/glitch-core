@@ -31,6 +31,7 @@ func run_host() -> void:
 	ok("хост: груз собран", v.cargo_ready)
 	ok("хост: котолёт построен", v.build_rocket(me) == "" and v.rocket_cell.x >= 0)
 	v.rocket_build = 1.0
+	v.fuel = 1.0   # заправку проверяет сценарий rocket
 	me.global_position = v.rocket.door_pos() + Vector2(0.0, 4.0)
 	me.call("_enter_house", v.rocket)
 	await wait(0.4)

@@ -37,6 +37,34 @@ const SKY_NEED: int = 12
 const TICK: float = 0.25
 ## Кадр ROCKET и без изменений — раз в столько секунд (новые клиенты, потери).
 const STATE_EVERY: float = 2.0
+## --- Этап 2: крепость, заправка и последняя ночь.
+## Заправка бака, с: всё это время Глюк шлёт отряд на котолёт.
+const FUEL_TIME: float = 90.0
+## Радужное ядро заряжает бак, если стоит не дальше стольких клеток от котолёта.
+const CORE_NEAR: int = 16
+## Дуг ядра для полёта: в новый биом — все семь, по открытому маршруту — три любых.
+const ARCS_NEW: int = 7
+const ARCS_ROUTE: int = 3
+## Крепость считается в квадрате ±FORT_RADIUS клеток вокруг котолёта.
+const FORT_RADIUS: int = 12
+## Здоровье котолёта (щит): тени рядом его точат; на нуле заправка стоит.
+const ROCKET_HP: float = 100.0
+## Тень ближе стольких клеток к котолёту — «у котолёта».
+const RAID_NEAR: int = 6
+const RAID_DPS: float = 4.0     ## урон щиту в секунду от каждой тени рядом
+const HP_REGEN: float = 6.0     ## щит отрастает, пока рядом никого
+const HP_RESUME: float = 40.0   ## на нуле заправка ждёт, пока щит не отрастёт до стольких
+## Уровни крепости: [сила от, имя, ниндзя в отряде, фантомов в отряде].
+const FORT_LEVELS: Array = [
+	[0, "Палатка", 4, 4],
+	[30, "Деревянный форт", 3, 2],
+	[80, "Каменный замок", 2, 1],
+	[150, "Хрустальная цитадель", 1, 0],
+]
+## Блоки, которые строит игрок: из них и считается крепость (только выше земли).
+const FORT_TILES: Array[int] = [IDs.T.STONE, IDs.T.SAND, IDs.T.LOG, IDs.T.GLASS, IDs.T.STEEL_WALL,
+		IDs.T.ROOM_PANEL, IDs.T.DOOR, IDs.T.DOOR_OPEN, IDs.T.COPPER_BLOCK, IDs.T.IRON_BLOCK,
+		IDs.T.CRYSTAL_BLOCK, IDs.T.VENT_GRATE]
 ## Действия InvOp.VOYAGE.
 enum Act { NONE, BOARD_ON, BOARD_OFF, LAUNCH, BUILD, TARGET, STOP }
 
@@ -68,6 +96,9 @@ var cargo_ready: bool = false
 var rocket_cell: Vector2i = Vector2i(-1, -1)
 ## Сборка 0..1 (анимация ступеней).
 var rocket_build: float = 0.0
+## В трюме груз для этого биома ("" — трюм пуст). Груз тратится на каждый рейс:
+## прилетел — трюм пуст, для следующего рейса снова склад и груз.
+var loaded_for: String = ""
 ## Отсчёт (−1 — нет) и полёт (−1 — нет), с.
 var countdown: float = -1.0
 var flight: float = -1.0
@@ -79,6 +110,22 @@ var alive_n: int = 1
 var waiting_for: String = ""
 ## Заданий деревни выполнено в этом мире (открывает следующий биом).
 var village_done: int = 0
+## Бак 0..1, идёт ли заправка, щит котолёта.
+var fuel: float = 0.0
+var fueling: bool = false
+var rocket_hp: float = ROCKET_HP
+## Заправка стоит: щит на нуле или у ядра пропали дуги.
+var fuel_paused: bool = false
+## Сила крепости и её уровень (FORT_LEVELS).
+var fort: int = 0
+var fort_level: int = 0
+## Дуг ядра у котолёта сейчас и сколько надо; ядро достаёт до котолёта.
+var arcs_have: int = 0
+var arcs_need: int = ARCS_NEW
+var core_near: bool = false
+## Теней у котолёта (хост считает, клиенту — числом).
+var raiders_near: int = 0
+var _fort_t: float = 0.0
 
 var rocket: Rocket = null
 var _tick_t: float = 0.0
@@ -125,12 +172,22 @@ func reset_world() -> void:
 	cargo_ready = false
 	rocket_cell = Vector2i(-1, -1)
 	rocket_build = 0.0
+	loaded_for = ""
 	countdown = -1.0
 	flight = -1.0
 	aboard.clear()
 	aboard_n = 0
 	waiting_for = ""
 	village_done = 0
+	fuel = 0.0
+	fueling = false
+	fuel_paused = false
+	rocket_hp = ROCKET_HP
+	fort = 0
+	fort_level = 0
+	arcs_have = 0
+	core_near = false
+	raiders_near = 0
 	_swapped = false
 	_await_snapshot = false
 	_sync_rocket_node()
@@ -155,6 +212,13 @@ func _host_process(delta: float) -> void:
 	if _tick_t <= 0.0:
 		_tick_t = TICK
 		_recount()
+	if rocket_cell.x >= 0 and flight < 0.0:
+		_fort_t -= delta
+		if _fort_t <= 0.0:
+			_fort_t = 1.0
+			fort = fortress_strength()
+			fort_level = level_of(fort)
+		_tick_fuel(delta)
 	if countdown >= 0.0:
 		_count_aboard()
 		if aboard_n < alive_n or aboard_n == 0:
@@ -233,9 +297,9 @@ func _recount() -> void:
 	for id in cargo_need:
 		if int(cargo_have.get(id, 0)) < int(cargo_need[id]):
 			ready = false
-	if ready and not cargo_ready and rocket_cell.x < 0:
-		_team_say("Груз готов! Подойди к доске склада — [E] и «Построить котолёт».",
-				Color(0.5, 1.0, 0.6))
+	if ready and not cargo_ready and not is_loaded():
+		_team_say("Груз готов! Подойди к доске склада — [E] и «%s»." % ("Загрузить котолёт" if rocket_cell.x >= 0
+				else "Построить котолёт"), Color(0.5, 1.0, 0.6))
 	cargo_ready = ready
 	_count_aboard()
 	changed.emit()
@@ -267,6 +331,11 @@ func store_chests() -> Array:
 		if absi(c.x - board_cell.x) <= STORE_RADIUS and absi(c.y - board_cell.y) <= STORE_RADIUS:
 			out.append(m)
 	return out
+
+
+## Котолёт стоит и в трюме груз для выбранного биома.
+func is_loaded() -> bool:
+	return rocket_cell.x >= 0 and loaded_for != "" and loaded_for == target_biome()
 
 
 ## Сколько строк списка уже собрано и всего.
@@ -396,18 +465,27 @@ func build_rocket(hero) -> String:
 		_send_cmd(Act.BUILD, 0)
 		return ""
 	_recount()
-	if rocket_cell.x >= 0:
-		return "Котолёт уже стоит — садись в него!"
+	if is_loaded():
+		return "Котолёт загружен — садись в него!"
 	if board_cell.x < 0:
 		return "Нужна доска склада."
 	if not cargo_ready:
 		return "Груза не хватает: %s." % cargo_text()
+	if rocket_cell.x >= 0:
+		_take_cargo()
+		loaded_for = target_biome()
+		cargo_ready = false
+		_recount()
+		_team_say("Груз в трюме котолёта! Летим в «%s»." % Biomes.name_of(loaded_for), Color(1.0, 0.85, 0.4))
+		Sfx.play("power", -6.0, 1.1)
+		return ""
 	var pad: Vector2i = find_pad(board_cell)
 	if pad.x < 0:
 		return "Нужна ровная площадка рядом со складом: 3 клетки земли и небо над ними."
 	_take_cargo()
 	rocket_cell = pad
 	rocket_build = 0.0
+	loaded_for = target_biome()
 	cargo_ready = false
 	_sync_rocket_node()
 	_recount()
@@ -532,6 +610,27 @@ func _count_aboard() -> void:
 	aboard_n = on
 
 
+## Почему кнопка не стартует ("" — можно лететь). Без побочных эффектов: и для подсказки.
+func launch_block() -> String:
+	if flight >= 0.0:
+		return "Летим!"
+	if rocket_cell.x < 0 or rocket_build < 1.0:
+		return "Котолёт ещё собирается…"
+	if target_biome() == "":
+		return "Лететь пока некуда."
+	if not sky_clear():
+		return "Над котолётом нужно небо! Убери блоки над носом."
+	if not is_loaded():
+		return "Трюм пуст! Собери груз для «%s» на складе и загрузи котолёт у доски." % Biomes.name_of(target_biome())
+	if fuel < 1.0:
+		if fueling:
+			return "Бак заправляется: %d%%. Защищай котолёт!" % int(fuel * 100.0)
+		return "Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: %d/%d." % [arcs_have, arcs_need]
+	if aboard_n < alive_n:
+		return "На борту %d из %d — ждём: %s." % [aboard_n, alive_n, waiting_for]
+	return ""
+
+
 ## Красная кнопка в кабине. Итог — строка герою ("" — пошёл отсчёт или команда ушла).
 func request_launch(hero) -> String:
 	if not Net.is_authority():
@@ -541,18 +640,11 @@ func request_launch(hero) -> String:
 		countdown = -1.0
 		_team_say("Отсчёт остановлен.", Color(1.0, 0.8, 0.5))
 		return ""
-	if flight >= 0.0:
-		return "Летим!"
-	if rocket_cell.x < 0 or rocket_build < 1.0:
-		return "Котолёт ещё собирается…"
-	if not sky_clear():
-		return "Над котолётом нужно небо! Убери блоки над носом."
-	var tb: String = target_biome()
-	if tb == "":
-		return "Лететь пока некуда."
 	_count_aboard()
-	if aboard_n < alive_n:
-		return "На борту %d из %d — ждём: %s." % [aboard_n, alive_n, waiting_for]
+	var why: String = launch_block()
+	if why != "":
+		return why
+	var tb: String = target_biome()
 	countdown = COUNTDOWN
 	_last_cd_sec = -1
 	_team_say("Летим в «%s»! 10… 9… 8…" % Biomes.name_of(tb), Color(1.0, 0.85, 0.4))
@@ -584,6 +676,165 @@ func _landed() -> void:
 			Color(0.7, 0.95, 1.0))
 	arrived.emit(biome)
 	changed.emit()
+
+
+# ------------------------------------------------------------------ ЗАПРАВКА И КРЕПОСТЬ
+
+## Бак (хост): ядро рядом и дуг хватает — заправка; она начинается «последней ночью»:
+## наступает ночь, Глюк шлёт отряд на котолёт (меньше — чем крепче крепость). Тени у
+## котолёта точат щит; на нуле заправка стоит, пока щит не отрастёт.
+func _tick_fuel(delta: float) -> void:
+	var tb: String = target_biome()
+	arcs_need = ARCS_ROUTE if visited.has(tb) else ARCS_NEW
+	core_near = Game.core_placed() and absi(Game.core_cell.x - rocket_cell.x) <= CORE_NEAR \
+			and absi(Game.core_cell.y - rocket_cell.y) <= CORE_NEAR
+	arcs_have = _arc_count(Game.core_arcs) if core_near else 0
+	raiders_near = _raiders_near()
+	if raiders_near > 0:
+		rocket_hp = maxf(0.0, rocket_hp - RAID_DPS * float(raiders_near) * delta)
+	else:
+		rocket_hp = minf(ROCKET_HP, rocket_hp + HP_REGEN * delta)
+	if fuel >= 1.0:
+		fueling = false
+		return
+	var ok_arcs: bool = core_near and arcs_have >= arcs_need
+	if not fueling:
+		if ok_arcs and rocket_build >= 1.0:
+			_start_fueling()
+		return
+	var was: bool = fuel_paused
+	fuel_paused = not ok_arcs or rocket_hp <= 0.0 or (was and rocket_hp < HP_RESUME)
+	if fuel_paused and not was:
+		_team_say("Заправка на паузе: %s" % ("тени точат котолёт — прогони их!" if ok_arcs else
+				"у ядра погасли дуги!"), Color(1.0, 0.6, 0.4))
+	elif was and not fuel_paused:
+		_team_say("Заправка снова идёт!", Color(0.6, 1.0, 0.7))
+	if fuel_paused:
+		return
+	fuel = minf(1.0, fuel + delta / FUEL_TIME)
+	if fuel >= 1.0:
+		fueling = false
+		_team_say("Бак полон! Все на борт — и красная кнопка!", Color(0.5, 1.0, 0.6))
+		Sfx.play("power", -4.0, 1.2)
+
+
+## Последняя ночь: ночь наступает сразу, отряд Глюка идёт на котолёт.
+func _start_fueling() -> void:
+	fueling = true
+	fuel_paused = false
+	if not Game.is_night():
+		Game.time_of_day = Balance.NIGHT_START + 0.005
+	var lv: Array = FORT_LEVELS[fort_level]
+	var extra: int = maxi(0, alive_n - 1)
+	_spawn_raid(int(lv[2]) + extra, int(lv[3]) + extra)
+	_team_say("Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!"
+			% [int(FUEL_TIME), String(lv[1])], Color(1.0, 0.75, 0.4))
+	Sfx.play("alarm", -6.0)
+
+
+## Отряд у котолёта: ниндзя по краям площадки и тени из темноты.
+func _spawn_raid(ninjas: int, phantoms: int) -> void:
+	var base: Vector2 = World.cell_to_world(rocket_cell)
+	var script: GDScript = load("res://scripts/entities/ninja_cat.gd")
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = World.world_seed ^ 0x5EED ^ flights
+	for i in ninjas:
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var ninja = script.create(Vector2.ZERO, r.randi())
+		var p: Vector2 = ninja._stand_at(base.x + side * (220.0 + float(i) * 30.0), base.y)
+		if p.is_finite():
+			ninja.position = p
+			World.add_world_node(ninja)
+		else:
+			ninja.free()
+	for i in phantoms:
+		var side2: float = -1.0 if i % 2 == 0 else 1.0
+		Threat.spawn_phantom("echo", base + Vector2(side2 * (320.0 + float(i) * 40.0), -40.0))
+
+
+func _raiders_near() -> int:
+	var n: int = 0
+	var c: Vector2 = World.cell_to_world(rocket_cell)
+	var reach: float = float(RAID_NEAR * World.TILE)
+	for g in ["ninja", "phantom"]:
+		for e in get_tree().get_nodes_in_group(g):
+			if not is_instance_valid(e) or e.is_queued_for_deletion():
+				continue
+			if g == "ninja" and int(e.get("state")) == NinjaCat.St.FREED:
+				continue
+			if g == "phantom" and not bool(e.get("alive") if e.get("alive") != null else true):
+				continue
+			if (e as Node2D).global_position.distance_to(c) <= reach:
+				n += 1
+	return n
+
+
+static func _arc_count(mask: int) -> int:
+	var n: int = 0
+	var m: int = mask & Game.CORE_ARCS_FULL
+	while m != 0:
+		n += m & 1
+		m >>= 1
+	return n
+
+
+## Сила крепости вокруг котолёта: построенный блок выше земли — 1, башня (столбец из
+## 5+ блоков) — +10, светильник (светокристалл, горелка, маяк) — +5 (до 30), крыша над
+## головой (укрытие) — +10.
+func fortress_strength() -> int:
+	if rocket_cell.x < 0:
+		return 0
+	var s: int = 0
+	var lights: int = 0
+	var roof: bool = false
+	for x in range(rocket_cell.x - FORT_RADIUS, rocket_cell.x + FORT_RADIUS + 1):
+		if x < 0 or x >= World.W:
+			continue
+		var ground: int = World.surface[x]
+		var col: int = 0
+		for y in range(maxi(0, rocket_cell.y - FORT_RADIUS - 6), mini(World.H, ground)):
+			var t: int = World.get_tile(x, y)
+			if FORT_TILES.has(t):
+				s += 1
+				col += 1
+				# Укрытие: под блоком воздух, а ниже — пол.
+				if not roof and y + 2 < ground and World.get_tile(x, y + 1) == IDs.T.AIR \
+						and World.get_tile(x, y + 2) == IDs.T.AIR and absi(x - rocket_cell.x) > 1:
+					for dy in range(3, 6):
+						if World.is_solid_cell(Vector2i(x, y + dy)):
+							roof = true
+							break
+			elif t == IDs.T.LIGHT_CRYSTAL and y < ground - 1:
+				lights += 1
+		if col >= 5:
+			s += 10
+	for c in World.machines:
+		var m = World.machines[c]
+		if absi(c.x - rocket_cell.x) > FORT_RADIUS or absi(c.y - rocket_cell.y) > FORT_RADIUS:
+			continue
+		if m is Burner or m is Pharos:
+			lights += 1
+	s += mini(lights * 5, 30)
+	if roof:
+		s += 10
+	return s
+
+
+static func level_of(strength: int) -> int:
+	var lv: int = 0
+	for i in FORT_LEVELS.size():
+		if strength >= int(FORT_LEVELS[i][0]):
+			lv = i
+	return lv
+
+
+static func level_name(lv: int) -> String:
+	return String(FORT_LEVELS[clampi(lv, 0, FORT_LEVELS.size() - 1)][1])
+
+
+## Строка для HUD: «Крепость 45 — Каменный замок».
+func fort_text() -> String:
+	return "крепость %d — %s" % [fort, level_name(fort_level)]
 
 
 # ------------------------------------------------------------------ ПЕРЕЛЁТ
@@ -780,12 +1031,24 @@ func _place_heroes() -> void:
 func card(always: bool = false) -> Dictionary:
 	var tb: String = target_biome()
 	var title: String = "Котолёт → «%s»" % Biomes.name_of(tb) if tb != "" else "Котолёт"
-	if rocket_cell.x >= 0 and rocket != null and is_instance_valid(rocket):
+	if is_loaded() and rocket != null and is_instance_valid(rocket):
 		var door: Vector2 = rocket.door_pos()
 		if countdown >= 0.0:
 			return {"text": "Отсчёт: %d…" % int(ceil(countdown)), "have": int(COUNTDOWN - ceil(countdown)),
 					"need": int(COUNTDOWN), "icon": IDs.I.STORAGE, "at": door, "title": title,
 					"detail": "выскочить — отсчёт остановится"}
+		if fueling:
+			return {"text": "Защищай котолёт!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,
+					"at": door, "title": title, "detail": "заправка %d%%%s · %s" % [int(fuel * 100.0),
+					" — пауза!" if fuel_paused else "", fort_text()]}
+		if fuel < 1.0:
+			var core_at: Vector2 = World.cell_to_world(Game.core_cell) if Game.core_placed() else door
+			if not core_near:
+				return {"text": "Поставь ядро у котолёта", "have": 0, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,
+						"at": door, "title": title, "detail": "Радужное ядро — не дальше %d клеток · %s" % [CORE_NEAR, fort_text()]}
+			return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,
+					"at": core_at, "title": title, "detail": "дуг %d/%d · потом последняя ночь · %s" % [arcs_have,
+					arcs_need, fort_text()]}
 		var me = Game.player
 		var me_in: bool = me != null and is_instance_valid(me) and me.get("house") is Rocket
 		if not me_in:
@@ -796,14 +1059,15 @@ func card(always: bool = false) -> Dictionary:
 					"at": door, "title": title, "detail": "ждём: %s" % waiting_for}
 		return {"text": "Жми красную кнопку!", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
 				"at": door, "title": title, "detail": "все на борту"}
+	var has_rocket: bool = rocket_cell.x >= 0
 	if board_cell.x >= 0:
 		var at: Vector2 = World.cell_to_world(board_cell)
 		if cargo_ready:
-			return {"text": "Построй котолёт у доски", "have": 1, "need": 1, "icon": IDs.I.STORAGE, "at": at,
-					"title": title, "detail": "груз собран · [E] у доски склада"}
+			return {"text": "Загрузи котолёт у доски" if has_rocket else "Построй котолёт у доски", "have": 1,
+					"need": 1, "icon": IDs.I.STORAGE, "at": at, "title": title, "detail": "груз собран · [E] у доски склада"}
 		return {"text": "Неси груз на склад", "have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1),
 				"icon": _missing_icon(), "at": at, "title": title, "detail": cargo_text()}
-	if not (always or flights > 0 or biome != Biomes.MEADOW):
+	if not (always or has_rocket or flights > 0 or biome != Biomes.MEADOW):
 		return {}
 	var me2 = Game.player
 	if me2 != null and is_instance_valid(me2) and me2.inv.count_of(IDs.I.STORAGE) > 0:
@@ -828,7 +1092,9 @@ func state_dict() -> Dictionary:
 	return {"b": biome, "v": Array(visited), "hs": home_seed, "t": target, "bc": board_cell,
 			"need": cargo_need, "have": cargo_have, "ready": cargo_ready, "rc": rocket_cell,
 			"rb": snappedf(rocket_build, 0.05), "cd": snappedf(countdown, 0.25), "fl": flight >= 0.0,
-			"ab": aboard_n, "al": alive_n, "wait": waiting_for, "vd": village_done, "fn": flights}
+			"ab": aboard_n, "al": alive_n, "wait": waiting_for, "vd": village_done, "fn": flights,
+			"fu": snappedf(fuel, 0.01), "fg": fueling, "fp": fuel_paused, "hp": roundf(rocket_hp),
+			"fo": fort, "fl2": fort_level, "ah": arcs_have, "an": arcs_need, "cn": core_near, "rn": raiders_near, "lf": loaded_for}
 
 
 ## Клиент: состояние хоста.
@@ -870,6 +1136,17 @@ func apply_state(d: Dictionary) -> void:
 	waiting_for = String(d.get("wait", ""))
 	village_done = int(d.get("vd", 0))
 	flights = int(d.get("fn", flights))
+	fuel = float(d.get("fu", 0.0))
+	fueling = bool(d.get("fg", false))
+	fuel_paused = bool(d.get("fp", false))
+	rocket_hp = float(d.get("hp", ROCKET_HP))
+	fort = int(d.get("fo", 0))
+	fort_level = int(d.get("fl2", 0))
+	arcs_have = int(d.get("ah", 0))
+	arcs_need = int(d.get("an", ARCS_NEW))
+	core_near = bool(d.get("cn", false))
+	raiders_near = int(d.get("rn", 0))
+	loaded_for = String(d.get("lf", ""))
 	changed.emit()
 
 
@@ -957,7 +1234,8 @@ func _team_say(text: String, color: Color) -> void:
 
 func save_state() -> Dictionary:
 	return {"biome": biome, "visited": Array(visited), "home_seed": home_seed, "flights": flights,
-			"intro_done": intro_done, "target": target, "rocket_cell": rocket_cell, "rocket_build": rocket_build}
+			"intro_done": intro_done, "target": target, "rocket_cell": rocket_cell, "rocket_build": rocket_build,
+			"fuel": fuel, "rocket_hp": rocket_hp, "loaded_for": loaded_for}
 
 
 func load_state(d: Dictionary) -> void:
@@ -977,6 +1255,10 @@ func load_state(d: Dictionary) -> void:
 	target = String(d.get("target", ""))
 	rocket_cell = d.get("rocket_cell", Vector2i(-1, -1))
 	rocket_build = float(d.get("rocket_build", 1.0))
+	# Заправка — «последняя ночь»: прерванная загрузкой начинается заново (бак — как был).
+	fuel = float(d.get("fuel", 0.0))
+	rocket_hp = float(d.get("rocket_hp", ROCKET_HP))
+	loaded_for = String(d.get("loaded_for", ""))
 	_sync_rocket_node()
 	_tick_t = 0.0
 	changed.emit()
