@@ -500,14 +500,17 @@ static func _cat_layout(head: int, pack: int, f: int, stride: int, up: float, ai
 	lay["helmet"] = mirror(Rect2(-7.0, hy, 14.0, 11.0), f)
 	lay["head_v"] = mirror(Rect2(-6.0, hy, 12.0, 11.0), f)
 	lay["head_h"] = mirror(Rect2(-7.0, hy + 1.0, 14.0, 9.0), f)
-	# Мордочка на пиксель вперёд: видно, куда котик смотрит.
-	lay["eye_b"] = mirror(Rect2(-3.0, hy + 3.0, 3.0, 4.0), f)
+	# Голова повёрнута туда же, куда тело (отзыв ребёнка: «голова и тело смотрят в
+	# разные стороны»): носик-мордочка торчит вперёд, дальний глаз уже ближнего,
+	# нос и рот — у переднего края.
+	lay["snout"] = mirror(Rect2(7.0, hy + 5.0, 1.0, 4.0), f)
+	lay["eye_b"] = mirror(Rect2(-2.0, hy + 3.0, 2.0, 4.0), f)
 	lay["eye_f"] = mirror(Rect2(2.0, hy + 3.0, 3.0, 4.0), f)
-	lay["visor"] = mirror(Rect2(-3.0, hy + 3.0, 8.0, 4.0), f)
-	lay["visor_top"] = mirror(Rect2(-3.0, hy + 3.0, 8.0, 1.0), f)
-	lay["visor_glint"] = mirror(Rect2(-3.0, hy + 3.0, 1.0, 1.0), f)
-	lay["nose"] = mirror(Rect2(0.0, hy + 7.0, 2.0, 1.0), f)
-	lay["mouth"] = mirror(Rect2(0.0, hy + 8.0, 1.0, 1.0), f)
+	lay["visor"] = mirror(Rect2(-2.0, hy + 3.0, 7.0, 4.0), f)
+	lay["visor_top"] = mirror(Rect2(-2.0, hy + 3.0, 7.0, 1.0), f)
+	lay["visor_glint"] = mirror(Rect2(-2.0, hy + 3.0, 1.0, 1.0), f)
+	lay["nose"] = mirror(Rect2(6.0, hy + 6.0, 2.0, 1.0), f)
+	lay["mouth"] = mirror(Rect2(6.0, hy + 8.0, 1.0, 1.0), f)
 	var ear_b: Array = []
 	var ear_f: Array = []
 	if head == CAT_HEAD0 + 3:
@@ -676,20 +679,20 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		var tip_c: Color = CAT_ANT_TIP if not impostor and not hiding else LAMP_OFF
 		_part(canvas, [lay["antenna_tip"], lay["antenna_tip2"]], tip_c, out)
 	# Голова — скруглённый квадрат: крест из двух прямоугольников.
-	_part(canvas, [lay["head_v"], lay["head_h"]], base, out)
+	_part(canvas, [lay["head_v"], lay["head_h"], lay["snout"]], base, out)
 	match pat:
 		"spots":
 			_fill(canvas, [mirror(Rect2(-2.0, hy, 5.0, 2.0), f), mirror(Rect2(3.0, hy, 3.0, 2.0), f),
 					mirror(Rect2(-7.0, hy + 6.0, 3.0, 2.0), f)], p1)
-			_fill(canvas, [mirror(Rect2(-2.0, hy, 4.0, 2.0), f), mirror(Rect2(5.0, hy + 6.0, 2.0, 2.0), f)], p2)
+			_fill(canvas, [mirror(Rect2(-2.0, hy, 4.0, 2.0), f), mirror(Rect2(3.0, hy + 7.0, 2.0, 2.0), f)], p2)
 		"stripes":
 			_fill(canvas, [mirror(Rect2(-2.0, hy, 1.0, 2.0), f), mirror(Rect2(0.0, hy, 1.0, 3.0), f),
 					mirror(Rect2(2.0, hy, 1.0, 2.0), f), mirror(Rect2(-7.0, hy + 6.0, 2.0, 1.0), f),
-					mirror(Rect2(5.0, hy + 6.0, 2.0, 1.0), f), mirror(Rect2(5.0, hy + 8.0, 2.0, 1.0), f)], p1)
+					mirror(Rect2(-7.0, hy + 8.0, 2.0, 1.0), f), mirror(Rect2(3.0, hy + 8.0, 2.0, 1.0), f)], p1)
 		"points":
-			_fill(canvas, [mirror(Rect2(-1.0, hy + 6.0, 5.0, 4.0), f)], p1)
+			_fill(canvas, [mirror(Rect2(3.0, hy + 5.0, 5.0, 5.0), f)], p1)
 		"tuxedo":
-			_fill(canvas, [mirror(Rect2(-1.0, hy + 7.0, 4.0, 3.0), f)], p2)
+			_fill(canvas, [mirror(Rect2(3.0, hy + 7.0, 5.0, 3.0), f)], p2)
 		"stars":
 			_fill(canvas, [mirror(Rect2(-5.0, hy + 1.0, 1.0, 1.0), f), mirror(Rect2(3.0, hy + 1.0, 1.0, 1.0), f),
 					mirror(Rect2(-6.0, hy + 8.0, 1.0, 1.0), f)], p2)
