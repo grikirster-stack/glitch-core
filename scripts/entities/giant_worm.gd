@@ -164,7 +164,7 @@ func _bite_tick(delta: float) -> void:
 	var hero: Node2D = CatMob.nearest_hero(global_position, 24.0)
 	if hero != null:
 		var knock: Vector2 = (hero.global_position - global_position).normalized() * Balance.WORM_BITE_KNOCK
-		hero.damage(Balance.WORM_BITE, knock)
+		hero.damage(Balance.WORM_BITE, knock, "worm")
 		_sound("hit", -4.0, 0.5)
 	_bite_cd = Balance.WORM_BITE_GAP
 	state = St.HUNT

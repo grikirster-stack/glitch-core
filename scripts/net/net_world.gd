@@ -107,6 +107,7 @@ func _ready() -> void:
 	Net.on(NetCodec.Msg.FLUID, _on_fluid)
 	Net.on(NetCodec.Msg.GLOBAL, _on_global)
 	Net.on(NetCodec.Msg.MISSION, _on_mission)   # ADR-004: глава кампании хоста
+	Net.on(NetCodec.Msg.GRAVES, _on_graves)     # могилки героев (Graves)
 	# События глобального состояния — в ближайший такт, а не через секунду.
 	Game.day_started.connect(_mark_global.unbind(1))
 	Game.objective_changed.connect(_mark_global.unbind(1))
@@ -418,6 +419,15 @@ func _apply_snapshot(payload: PackedByteArray) -> void:
 	print("СЕТЬ: мир хоста получен: снимок %d Б, применён за %.1f мс; вход %d мс" % [
 			payload.size(), last_apply_ms, join_total_ms])
 	joined.emit()
+
+
+## Клиент: могилки героев с хоста (новая или цветок) — весь список.
+func _on_graves(sender: int, payload: PackedByteArray) -> void:
+	if not Net.is_client() or sender != 1 or payload.size() > 65536:
+		return
+	var v = bytes_to_var(payload)
+	if v is Array:
+		World.set_graves(v)
 
 
 ## Клиент: состояние главы кампании (кадр MISSION). До снимка — мимо: главу создаст снимок.

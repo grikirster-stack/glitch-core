@@ -246,6 +246,8 @@ const HINT_SPORE_BED: String = "[E] — забрать волокно"
 const HINT_PRESS: String = "[E] — забрать панели"
 ## Житель Мурграда рядом (docs/cats.md).
 const HINT_TALK: String = "[E] — поговорить: %s"
+const HINT_GRAVE: String = "[E] — прочитать: могилка %s"
+const HINT_GRAVE_FLOWER: String = "[E] — положить цветок: %s"
 const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"
 const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"
 const HINT_GIANT_ANGRY: String = "Большой Мур сердится! Возьми в руку вишню, яблоко или кокос — и E"
@@ -800,6 +802,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		return HINT_STORAGE % [vg.cargo_lines_done() if vg != null else 0, vg.cargo_need.size() if vg != null else 0]
 	if kind == player.ET_CAT:
 		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
+	if kind == player.ET_GRAVE:
+		var gi: int = int(tg.get("grave", -1))
+		var gnick: String = String(World.graves[gi]["nick"]) if gi >= 0 and gi < World.graves.size() else ""
+		var gsel: ItemStack = player.inv.selected_stack()
+		return (HINT_GRAVE_FLOWER if not gsel.is_empty() and gsel.id == IDs.I.FLOWER else HINT_GRAVE) % gnick
 	if kind == player.ET_GIANT:
 		var g = tg["node"]
 		if not bool(g.call("angry")):

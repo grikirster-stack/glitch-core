@@ -167,6 +167,19 @@ func _run() -> void:
 			if idx < ps.size():
 				var rc: Rect2i = ps[idx]["rect"]
 				target = world.cell_to_world(rc.position + rc.size / 2)
+		elif _find == "graves":
+			# Могилки (Graves): витрина — все виды мест рядком, у каждой своя форма и украшение.
+			var sp3: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var kinds: Array = ["meadow", "snow", "mushroom", "cave", "deep", "water", "lava", "village", "camp"]
+			var causes: Array = ["fall", "shadow", "", "worm", "lava", "drown", "lava", "giant", "ninja"]
+			var list: Array = []
+			for k in kinds.size():
+				var gx: int = sp3.x + 24 + k * 3
+				list.append({"x": gx, "y": int(world.surface[gx]) - 1, "nick": ["Пятныш", "Рыжик", "Мятка"][k % 3],
+						"coat": (k * 5) % 16, "day": 2 + k, "cause": causes[k], "kind": kinds[k],
+						"seed": 1000 + k * 7777, "flowers": k % 4, "life": 1 + k % 3, "depth": 12})
+			world.call("set_graves", list)
+			target = world.cell_to_world(Vector2i(sp3.x + 24 + 12, int(world.surface[sp3.x + 36]) - 2))
 		elif _find == "blocks":
 			# Сверка блоков: у лагеря — по столбику 2×3 каждого блока, который ставит игрок
 			# (все "tile:" предметы), над ровной землёй; под ними — земля мира.

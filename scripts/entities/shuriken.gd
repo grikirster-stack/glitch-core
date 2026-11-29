@@ -75,7 +75,7 @@ func _physics_process(delta: float) -> void:
 				continue
 			var box: Rect2 = Rect2((h as Node2D).global_position - Player.SIZE * 0.5, Player.SIZE).grow(2.0)
 			if box.has_point(global_position):
-				h.damage(Balance.SHURIKEN_DMG, vel.normalized() * Balance.SHURIKEN_KNOCK)
+				h.damage(Balance.SHURIKEN_DMG, vel.normalized() * Balance.SHURIKEN_KNOCK, "ninja")
 				queue_free()
 				return
 	queue_redraw()

@@ -138,7 +138,7 @@ func _chase(delta: float) -> float:
 			_paw_cd = Balance.GIANT_PAW_GAP
 			if absf(to.x) < Balance.GIANT_PAW_REACH + 10.0 and absf(to.y) < 44.0:
 				var knock: Vector2 = Vector2(float(facing) * Balance.GIANT_PAW_KNOCK, -140.0)
-				offender.damage(Balance.GIANT_PAW_DMG, knock)
+				offender.damage(Balance.GIANT_PAW_DMG, knock, "giant")
 				_sound("hit", -4.0, 0.6)
 		return 0.0
 	if absf(to.x) < Balance.GIANT_PAW_REACH and absf(to.y) < 44.0:
