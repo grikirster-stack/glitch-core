@@ -77,6 +77,11 @@ func _start() -> void:
 			PackReport.run(_args)
 			get_tree().quit(0)
 			return
+		# Ревизия экономики (tools/economy_audit.py): перепись миров биомов и таблиц — и выход.
+		if a.begins_with("--economy-dump="):
+			load("res://tools/economy_dump.gd").run(_args, seed_value)
+			get_tree().quit(0)
+			return
 	for a in _args:
 		if a.begins_with("--home-seed="):   # процесс биома вселенной: сиды от дома
 			Game.voyage.home_seed = int(a.substr(12))

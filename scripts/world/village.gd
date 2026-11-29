@@ -8,39 +8,42 @@ extends RefCounted
 ##
 ## Задание жителя на уровне L — QUESTS[L % n]: предмет и сколько нужно; каждый
 ## новый круг просит больше (STEP за круг, не больше MAX_NEED). Награды по уровню —
-## REWARDS[L % n]: за третье задание разведчика Уголька, например, — элитры.
+## REWARDS[L % n] — стоят столько же или больше, чем просят (docs/economy.md):
+## за железо с глубины (последнее задание круга) разведчик Уголёк отдаёт свои элитры.
 
 ## Жители: имя, вид (Profile.Look: окрас, голова, одёжка, за спиной), чем занят.
 const NPCS: Array = [
 	{"name": "Бабушка Мурлыка", "look": [4, 4, 3, 2], "role": "старейшина",
 		"hello": "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам.",
 		"quests": [[IDs.I.STONE, 20], [IDs.I.CHERRY, 6], [IDs.I.GLASS, 4], [IDs.I.LOG, 12]],
-		"rewards": [[IDs.I.LAMP, 2], [IDs.I.COPPER_INGOT, 4], [IDs.I.COLLECTOR, 1], [IDs.I.CRYSTAL, 3]],
+		"rewards": [[IDs.I.LAMP, 4], [IDs.I.COPPER_INGOT, 4], [IDs.I.COLLECTOR, 1], [IDs.I.CRYSTAL, 3]],
 		"thanks": "Вот это котёнок! Держи гостинец."},
 	{"name": "Рыжик-кузнец", "look": [2, 4, 3, 1], "role": "кузнец",
 		"hello": "Клац-клац! В кузне кончилась руда.",
 		"quests": [[IDs.I.COPPER_ORE, 8], [IDs.I.COAL, 10], [IDs.I.IRON_ORE, 8], [IDs.I.COPPER_INGOT, 5]],
-		"rewards": [[IDs.I.IRON_INGOT, 4], [IDs.I.BURNER, 1], [IDs.I.MIRROR, 2], [IDs.I.CHEST, 1]],
+		"rewards": [[IDs.I.IRON_INGOT, 4], [IDs.I.STEEL_WALL, 8], [IDs.I.MIRROR, 2], [IDs.I.CHEST, 2]],
 		"thanks": "Отличная руда! Вот, сковал тебе."},
 	{"name": "Уголёк-разведчик", "look": [3, 4, 0, 0], "role": "разведчик",
 		"hello": "Тс-с! Я хожу в пещеры, где светятся кристаллы.",
-		"quests": [[IDs.I.CRYSTAL, 3], [IDs.I.SCRAP, 10], [IDs.I.CRYSTAL, 5], [IDs.I.BLACK_BOX, 1]],
-		"rewards": [[IDs.I.LAMP, 3], [IDs.I.COAL, 12], [IDs.I.ELYTRA, 1], [IDs.I.LENS, 1]],
+		# Чёрный ящик вскрывается сам, едва попав в рюкзак (2 кристалла и обрывок) — его не
+		# принести. Последнее задание разведчика — железо с глубины, за него — его элитры.
+		"quests": [[IDs.I.CRYSTAL, 3], [IDs.I.SCRAP, 10], [IDs.I.CRYSTAL, 5], [IDs.I.IRON_ORE, 16]],
+		"rewards": [[IDs.I.LAMP, 3], [IDs.I.COAL, 12], [IDs.I.SIREN, 1], [IDs.I.ELYTRA, 1]],
 		"thanks": "Ты настоящий разведчик! Держи находку."},
 	{"name": "Мятка-садовница", "look": [10, 4, 1, 1], "role": "садовница",
 		"hello": "Мяу! Собери мне цветов с кустов — сплету венок.",
 		"quests": [[IDs.I.FLOWER, 5], [IDs.I.APPLE, 4], [IDs.I.LOG, 10], [IDs.I.SPORE_FIBER, 6]],
-		"rewards": [[IDs.I.SPORE_FIBER, 6], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 12], [IDs.I.DOOR, 2]],
+		"rewards": [[IDs.I.SPORE_FIBER, 8], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 16], [IDs.I.DOOR, 2]],
 		"thanks": "Мур-мур, какая ты умница! Вот тебе из сада."},
 	{"name": "Звёздочка-звездочёт", "look": [12, 6, 2, 2], "role": "звездочёт",
 		"hello": "Ночью прилетают светокрылы. А в небе висит обломок «Кербер-9»!",
 		"quests": [[IDs.I.GLASS, 5], [IDs.I.CRYSTAL, 4], [IDs.I.IRON_INGOT, 4], [IDs.I.COPPER_ORE, 12]],
-		"rewards": [[IDs.I.PRISM, 1], [IDs.I.MIRROR, 3], [IDs.I.LENS, 1], [IDs.I.ELYTRA, 1]],
+		"rewards": [[IDs.I.PRISM, 2], [IDs.I.MIRROR, 3], [IDs.I.LENS, 2], [IDs.I.ACCUMULATOR, 2]],
 		"thanks": "Звёзды говорят: ты молодец! Держи."},
 	{"name": "Зелёнчик", "look": [1, 5, 2, 0], "role": "гость со звёзд",
 		"hello": "Бип-мяу! Я прилетел со звезды. Хочу послать сигнал домой — через Радужное ядро.",
 		"quests": [[IDs.I.CRYSTAL, 2], [IDs.I.COPPER_INGOT, 4], [IDs.I.GLASS, 6], [IDs.I.IRON_INGOT, 6]],
-		"rewards": [[IDs.I.BURNER, 1], [IDs.I.PHAROS, 1], [IDs.I.ACCUMULATOR, 1], [IDs.I.COLLECTOR, 1]],
+		"rewards": [[IDs.I.BURNER, 1], [IDs.I.PHAROS, 1], [IDs.I.ACCUMULATOR, 1], [IDs.I.RAINBOW_CORE, 1]],
 		"thanks": "Бип! Спасибо, друг! Это поможет моему маяку."},
 ]
 ## Биом мира деревни (котолёт): World.generate ставит. В снежном мире котики в шарфиках,
@@ -104,7 +107,8 @@ static func quest(i: int, lvl: int) -> Dictionary:
 		q = BIOME_FIRST[biome]["q"]   # дрова к печке, грибы на суп
 	var lap: int = lvl / qs.size()
 	var need: int = mini(MAX_NEED, int(ceil(float(q[1]) * (1.0 + STEP * float(lap)))))
-	return {"item": int(q[0]), "need": need}
+	# Вишни и яблоки в снегу и грибах не растут — просят местный плод (Biomes.local_item).
+	return {"item": Biomes.local_item(biome, int(q[0])), "need": need}
 
 
 ## Награда за задание уровня lvl: {item, count}.

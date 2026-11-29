@@ -1034,6 +1034,12 @@ func village_talk(p, i: int) -> String:
 		# Рыбки за задание: на каждом новом круге заданий жителя — больше.
 		var lap: int = (int(village[i][0]) - 1) / maxi(1, (Village.npc(i)["quests"] as Array).size())
 		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap)
+		# Сервер: деревня общая — товарищам на связи тоже по рыбке за общее дело
+		# (иначе на четверых задания делятся и лавка вчетверо дальше, docs/economy.md).
+		for h in players:
+			if h != p and h != null and is_instance_valid(h) and not bool(h.get("dead")) \
+					and not bool(h.get("server_ghost")):
+				give_fish(h, FISH_QUEST_TEAM)
 	if int(res["gave"]) > 0:
 		village_changed.emit()
 		if Net.is_host():
@@ -1162,9 +1168,14 @@ func chop_plant(p, i: int) -> String:
 	var seeds: int = 1
 	if grown_up and randf() < float(info.get("seed2", 0.0)):
 		seeds = 2
+	var tail_extra: String = ""
 	var log_item: int = int(info.get("log_item", IDs.I.LOG))   # гигантский гриб — шляпки
 	if logs > 0:
 		p.spawn_item(log_item, logs, at + Vector2(-6.0, 0.0))
+		# И что ещё даёт взрослое растение (ножка гигантского гриба — брёвна).
+		for ex in info.get("extra", []):
+			p.spawn_item(int(ex[0]), int(ex[1]), at + Vector2(0.0, -4.0))
+			tail_extra += " и %s: %d" % [DB.item_name(int(ex[0])).to_lower(), int(ex[1])]
 	p.spawn_item(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0))
 	if int(flora[i]) > 0 and grown_up:
 		p.spawn_item(int(info["item"]), int(flora[i]), at + Vector2(0.0, -6.0))
@@ -1178,6 +1189,7 @@ func chop_plant(p, i: int) -> String:
 	var tail: String = ""
 	if logs > 0:
 		tail = (" и брёвна: %d" % logs) if log_item == IDs.I.LOG else (" и %s: %d" % [DB.item_name(log_item).to_lower(), logs])
+	tail += tail_extra
 	return "Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!" % [
 			String(info["name"]), seeds, tail]
 
@@ -1231,8 +1243,8 @@ signal fish_changed(total: int)
 ## Рыбки за дела (Shop): задание жителя, птица, фантом, ночь, звёзды главы.
 const FISH_QUEST: int = 5
 const FISH_QUEST_LAP: int = 3
+const FISH_QUEST_TEAM: int = 2   ## сервер: товарищам за задание, принесённое другим
 const FISH_BIRD: int = 2
-const FISH_PHANTOM: int = 1
 const FISH_DAWN: int = 3
 const FISH_STAR: int = 5
 

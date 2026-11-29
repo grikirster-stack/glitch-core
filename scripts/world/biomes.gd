@@ -53,37 +53,59 @@ const COLORS: Dictionary = {
 
 ## Груз склада для полёта в биом: id предмета → сколько. Список — «что пригодится
 ## там»: в Снег — дрова, уголь и еда, в Грибной — семечки и свет, в Адский — камень.
+## Цена растёт по цепочке (docs/economy.md): ~7,4 → 8 → 8,8 → 9,6 → 10,5 мин копки.
 static func cargo_full(b: String) -> Dictionary:
 	match b:
 		SNOW:
 			return {IDs.I.LOG: 30, IDs.I.STONE: 80, IDs.I.COAL: 20, IDs.I.COPPER_ORE: 15,
 					IDs.I.IRON_ORE: 8, IDs.I.APPLE: 8, IDs.I.FLOWER: 5}
 		MUSHROOM:
-			return {IDs.I.LOG: 20, IDs.I.LAMP: 10, IDs.I.SPORE_FIBER: 20, IDs.I.GLASS: 10,
-					IDs.I.CRYSTAL: 8, IDs.I.SEED_BUSH: 4}
+			return {IDs.I.LOG: 30, IDs.I.LAMP: 14, IDs.I.SPORE_FIBER: 24, IDs.I.GLASS: 16,
+					IDs.I.CRYSTAL: 14, IDs.I.IRON_INGOT: 8, IDs.I.SEED_BUSH: 4}
 		CITY:
 			return {IDs.I.STONE: 100, IDs.I.GLASS: 20, IDs.I.COPPER_INGOT: 10,
 					IDs.I.IRON_INGOT: 10, IDs.I.PANEL: 20, IDs.I.CHERRY: 8}
 		MOUNTAINS:
-			return {IDs.I.STONE: 100, IDs.I.IRON_ORE: 15, IDs.I.COAL: 25, IDs.I.LOG: 20,
-					IDs.I.LAMP: 6}
+			return {IDs.I.STONE: 120, IDs.I.IRON_ORE: 20, IDs.I.COAL: 25, IDs.I.LOG: 20,
+					IDs.I.LAMP: 8}
 		HELL:
-			return {IDs.I.STONE: 120, IDs.I.CRYSTAL: 12, IDs.I.IRON_INGOT: 12,
-					IDs.I.GLASS: 10, IDs.I.COCONUT: 6}
+			return {IDs.I.STONE: 140, IDs.I.CRYSTAL: 16, IDs.I.IRON_INGOT: 14,
+					IDs.I.GLASS: 14, IDs.I.COCONUT: 6}
 		MEADOW:
 			return {IDs.I.LOG: 30, IDs.I.STONE: 60, IDs.I.COAL: 20, IDs.I.APPLE: 8}
 	return {}
 
 
 ## Груз для рейса: в первый раз — полный список, в открытый биом — четверть (не меньше 1).
-static func cargo(b: String, route_open: bool) -> Dictionary:
-	var full: Dictionary = cargo_full(b)
+## Собирают его в мире, откуда летят (from, по умолчанию — текущий): плод, который там
+## не растёт, заменяется местным (local_item).
+static func cargo(b: String, route_open: bool, from: String = "") -> Dictionary:
+	var here: String = from if from != "" else World.biome
+	var full: Dictionary = {}
+	for id0 in cargo_full(b):
+		var lid: int = local_item(here, int(id0))
+		full[lid] = int(full.get(lid, 0)) + int(cargo_full(b)[id0])
 	if not route_open:
 		return full
 	var out: Dictionary = {}
 	for id in full:
 		out[id] = maxi(1, int(ceil(float(full[id]) * RETURN_SHARE)))
 	return out
+
+
+## Местный плод мира: где нет сакур, яблонь и пальм (снег, грибы — tree_swap), задания
+## и груз просят то, что там растёт: шишки в снегу, грибы в грибном лесу. Свой мир
+## сервера, где эти деревья есть (WorldPack plants.kinds), — без замены.
+const LOCAL_FRUIT: Dictionary = {SNOW: IDs.I.SEED_SPRUCE, MUSHROOM: IDs.I.MUSHROOM}
+const FRUIT_PLANT: Dictionary = {IDs.I.CHERRY: "sakura", IDs.I.APPLE: "apple", IDs.I.COCONUT: "palm"}
+
+
+static func local_item(b: String, id: int) -> int:
+	if not LOCAL_FRUIT.has(b) or not FRUIT_PLANT.has(id):
+		return id
+	if WorldPack.plant_kinds().has(String(FRUIT_PLANT[id])):
+		return id
+	return int(LOCAL_FRUIT[b])
 
 
 ## Атласный «биом» поверхности (DB.BIOMES): 0 — луг, 3 — снег, 4 — мицелий грибного леса.

@@ -30,7 +30,7 @@ const KINDS: Dictionary = {
 	# срубишь — прыгучие шляпки (блоки) и споры. Ночью пятна на шляпке светятся.
 	"mushroom": {"name": "Гигантский гриб", "item": IDs.I.MUSHROOM, "max": 3, "regrow": 55.0, "w": 6, "h": 7,
 		"seed": IDs.I.SPORE, "seed2": 0.5, "logs": 3, "log_item": IDs.I.MUSH_CAP, "chop": 1.2, "grow": 200.0,
-		"soil": "grass"},
+		"soil": "grass", "extra": [[IDs.I.LOG, 2]]},   # ножка — брёвна: в грибном лесу других деревьев нет
 }
 ## Семечко → вид растения.
 const SEED_KIND: Dictionary = {

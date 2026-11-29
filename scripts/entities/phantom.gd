@@ -1786,7 +1786,7 @@ func take_damage(amount: float, from: Vector2) -> void:
 			Threat.raid_repelled()
 		Game.stats_kills += 1
 		Game.notify("Фантом рассеян! Хорошая работа.", Color(0.5, 0.9, 1.0))
-		Game.give_fish(_killer_near(from), Game.FISH_PHANTOM)
+		Game.give_fish(_killer_near(from), int(Balance.PHANTOM_FISH.get(kind, 0)))
 		Sfx.play("craft", -6.0, 0.8)
 		if Net.is_host():   # СЕТЬ: «рассеян» — всей команде
 			_net_killed()
@@ -1807,7 +1807,8 @@ func _killer_near(at: Vector2) -> Node2D:
 	return null
 
 
-## Топливо с фантома (ADR-005 § 6.4, #174): тень отдаёт уголь, мотылёк роя — медь.
+## Добыча с фантома (ADR-005 § 6.4, #174): тень отдаёт уголь, мотылёк роя — медь,
+## копатель — железную руду из породы.
 ## Горелки ещё нет (#164): уголь — то же топливо, которое уже ест ТЭЦ. Уведомления нет —
 ## предмет сам летит к герою. Чёрный ящик — отдельно, как в D2.
 func _drop_loot() -> void:
@@ -1819,6 +1820,9 @@ func _drop_loot() -> void:
 	elif kind == "swarm":
 		id = IDs.I.COPPER_ORE
 		n = Balance.SWARM_DROP_COPPER
+	elif kind == "burrower":
+		id = IDs.I.IRON_ORE
+		n = Balance.BURROWER_DROP_IRON
 	if n <= 0 or id == IDs.I.NONE:
 		return
 	var e: ItemEntity = ItemEntity.new()
