@@ -1911,7 +1911,9 @@ func set_tile(x: int, y: int, id: int) -> void:
 	if tilemap:
 		_set_cell_visual(x, y, id, old)
 	# Стройка в небе (выше рельефа генерации): миникарта дорисует её по этому списку.
-	if old != id and x < surface.size() and y < surface[x] and sky_changes.size() < SKY_CHANGES_MAX:
+	# Только смена твёрдости: вода, текущая над рельефом, список не забивает.
+	if old != id and x < surface.size() and y < surface[x] and sky_changes.size() < SKY_CHANGES_MAX \
+			and DB.tile_solid(old) != DB.tile_solid(id):
 		sky_changes.append(idx)
 	_update_astar(x, y)
 	_update_lights_around(x, y)
