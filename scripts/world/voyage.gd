@@ -1069,6 +1069,8 @@ func card(always: bool = false) -> Dictionary:
 				"icon": _missing_icon(), "at": at, "title": title, "detail": cargo_text()}
 	if not (always or has_rocket or flights > 0 or biome != Biomes.MEADOW):
 		return {}
+	if not has_rocket and (tb == "" or visited.has(tb)):
+		return {}   # новых биомов нет (только обратные рейсы) — карточка о другом
 	var me2 = Game.player
 	if me2 != null and is_instance_valid(me2) and me2.inv.count_of(IDs.I.STORAGE) > 0:
 		return {"text": "Поставь доску склада", "have": 0, "need": 1, "icon": IDs.I.STORAGE,
