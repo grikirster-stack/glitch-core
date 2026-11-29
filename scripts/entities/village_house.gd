@@ -129,6 +129,47 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	queue_redraw()
+	_tick_window_glow()
+
+
+## Ночью окна светятся (как фонари): стёкла рисует дочерний слой с материалом
+## эмиссии — тёмная ночь (CanvasModulate) его не гасит. Днём слой спрятан.
+var _win_glow: Node2D = null
+
+
+func _tick_window_glow() -> void:
+	if not PixelCanvas.can_draw() or windows.is_empty():
+		return
+	if _win_glow == null:
+		_win_glow = Node2D.new()
+		_win_glow.name = "WindowGlow"
+		_win_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_win_glow.draw.connect(_draw_window_glow)
+		add_child(_win_glow)
+	if _win_glow.material == null:
+		var em: Node = get_tree().get_first_node_in_group("emission")
+		if em != null:
+			_win_glow.material = em.get("glow_material")
+	var on: bool = Game.is_night() and not inside
+	if _win_glow.visible != on:
+		_win_glow.visible = on
+		_win_glow.queue_redraw()
+
+
+func _draw_window_glow() -> void:
+	var lc: PixelCanvas = PixelCanvas.live(_win_glow)
+	for w in windows:
+		var at: Vector2 = w[0]
+		var sz: float = float(w[2])
+		if String(w[1]) == "round":
+			lc.draw_circle(at, sz, WINDOW)
+			lc.draw_rect(Rect2(at.x - 1.0, at.y - sz, 2.0, sz * 2.0), FRAME)
+			lc.draw_rect(Rect2(at.x - sz, at.y - 1.0, sz * 2.0, 2.0), FRAME)
+			continue
+		lc.draw_rect(Rect2(at, Vector2(sz, sz)), WINDOW)
+		lc.draw_rect(Rect2(at.x, at.y + sz - 3.0, sz, 3.0), WINDOW.darkened(0.12))
+		lc.draw_rect(Rect2(at.x + sz * 0.5 - 1.0, at.y, 2.0, sz), FRAME)
+		lc.draw_rect(Rect2(at.x, at.y + sz * 0.5 - 1.0, sz, 2.0), FRAME)
 
 
 func s() -> Dictionary:
