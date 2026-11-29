@@ -92,6 +92,18 @@ var _trees: int = 0
 # без уровней вода не умеет растекаться ровным слоем и не может заполнить
 # яму снизу вверх.
 var fluid: PackedByteArray = PackedByteArray()
+# Лава (хотелка ребёнка: «лава должна течь, но быть вязкой»): уровни 0..LAVA_MAX,
+# шаг раз в LAVA_STEP (вода — 0,05 с). Вниз стекает сразу, вбок — по одной порции и
+# только при перепаде ≥ 2: растекается на 2–3 клетки и густо стоит. Вода рядом —
+# лава застывает камнем. Считает хост; клиенты видят тайлы. В сохранение уровни не
+# пишутся: после загрузки каждая клетка лавы — полная.
+const LAVA_MAX: int = 4
+const LAVA_STEP: float = 0.3
+var lava: PackedByteArray = PackedByteArray()
+var _lava_queue: PackedInt32Array = PackedInt32Array()
+var _lava_queued: PackedByteArray = PackedByteArray()
+var _lava_timer: float = 0.0
+var lava_ticks: int = 0
 var _fluid_queue: PackedInt32Array = PackedInt32Array()  # клетки на пересчёт
 var _fluid_queued: PackedByteArray = PackedByteArray()   # флаг «уже в очереди»
 var _fluid_timer: float = 0.0
@@ -384,8 +396,9 @@ func generate(p_seed: int) -> void:
 	# --- 11. Небесный тайник (#60): после деревьев, на своём ГСЧ -----------
 	_place_sky_cache()
 
-	# --- 11a. Вода: уровни по готовому миру ----------------------------------
+	# --- 11a. Вода и лава: уровни по готовому миру ---------------------------
 	_init_fluid_from_tiles()
+	_init_lava_from_tiles()
 
 	# --- 12. Визуализация, свет, поиск пути ----------------------------------
 	var t_sync: int = Time.get_ticks_usec()
@@ -1531,6 +1544,10 @@ func _process(delta: float) -> void:
 	_explore_tick()   # туман войны (#59): работа только при смене клетки героя
 	_defense_tick(delta)   # оборона (#31): шлюзы и решётки, раз в 0.1 с
 	_beams_tick()     # луч (#164): не чаще раза в кадр, только если мир изменился
+	_lava_timer += delta
+	if _lava_timer >= LAVA_STEP:
+		_lava_timer = 0.0
+		_lava_tick()
 	_fluid_timer += delta
 	if _fluid_timer < FLUID_STEP:
 		return
@@ -1771,6 +1788,115 @@ func fluid_pending() -> int:
 
 
 ## Обновляет тайл и картинку клетки по текущему уровню воды.
+# ------------------------------------------------------------ ЛАВА
+func _init_lava_from_tiles() -> void:
+	lava = PackedByteArray()
+	lava.resize(W * H)
+	lava.fill(0)
+	_lava_queued = PackedByteArray()
+	_lava_queued.resize(W * H)
+	_lava_queued.fill(0)
+	_lava_queue = PackedInt32Array()
+	for i in tiles.size():
+		if tiles[i] == IDs.T.LAVA:
+			lava[i] = LAVA_MAX
+
+
+func _lava_mark(idx: int) -> void:
+	if idx < 0 or idx >= _lava_queued.size() or _lava_queued[idx] != 0:
+		return
+	_lava_queued[idx] = 1
+	_lava_queue.append(idx)
+
+
+## Клетка и соседи — в очередь лавы (только те, где лава есть).
+func _lava_mark_around(x: int, y: int) -> void:
+	if lava.size() != W * H:
+		return
+	for d in [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		var c: Vector2i = Vector2i(x, y) + d
+		if c.x < 0 or c.x >= W or c.y < 0 or c.y >= H:
+			continue
+		var i: int = c.y * W + c.x
+		if tiles[i] == IDs.T.LAVA:
+			_lava_mark(i)
+
+
+func lava_level(c: Vector2i) -> int:
+	if c.x < 0 or c.x >= W or c.y < 0 or c.y >= H or lava.size() != W * H:
+		return 0
+	return int(lava[c.y * W + c.x])
+
+
+func _lava_tick() -> void:
+	if not Net.is_authority() or _lava_queue.is_empty():
+		return
+	lava_ticks += 1
+	var batch: PackedInt32Array = _lava_queue
+	_lava_queue = PackedInt32Array()
+	for i in batch.size():
+		_lava_queued[batch[i]] = 0
+	for i in batch.size():
+		_lava_step(batch[i])
+
+
+func _lava_step(idx: int) -> void:
+	if tiles[idx] != IDs.T.LAVA or lava[idx] == 0:
+		return
+	var x: int = idx % W
+	var y: int = idx / W
+	# Вода рядом — лава остывает и становится камнем.
+	for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+		if get_tile(x + d.x, y + d.y) == IDs.T.WATER:
+			lava[idx] = 0
+			set_tile(x, y, IDs.T.STONE)
+			return
+	var level: int = int(lava[idx])
+	# Вниз — сколько влезет.
+	if y + 1 < H:
+		var bi: int = idx + W
+		var b: int = tiles[bi]
+		if b == IDs.T.AIR or (b == IDs.T.LAVA and int(lava[bi]) < LAVA_MAX):
+			var have: int = int(lava[bi]) if b == IDs.T.LAVA else 0
+			var mv: int = mini(level, LAVA_MAX - have)
+			lava[bi] = have + mv
+			level -= mv
+			lava[idx] = level
+			if b != IDs.T.LAVA:
+				set_tile(x, y + 1, IDs.T.LAVA)
+			else:
+				_lava_mark(bi)
+			if level == 0:
+				set_tile(x, y, IDs.T.AIR)
+				return
+			_lava_mark(idx)
+	# Вбок — вязко: по одной порции и только с перепадом ≥ 2.
+	if level < 2:
+		return
+	var order: Array = [-1, 1] if lava_ticks % 2 == 0 else [1, -1]
+	for d in order:
+		if level < 2:
+			break
+		var nx: int = x + int(d)
+		if nx < 0 or nx >= W:
+			continue
+		var ni: int = idx + int(d)
+		var t: int = tiles[ni]
+		if t != IDs.T.AIR and t != IDs.T.LAVA:
+			continue
+		var nl: int = int(lava[ni]) if t == IDs.T.LAVA else 0
+		if nl > level - 2:
+			continue
+		lava[ni] = nl + 1
+		level -= 1
+		lava[idx] = level
+		if t != IDs.T.LAVA:
+			set_tile(nx, y, IDs.T.LAVA)
+		else:
+			_lava_mark(ni)
+		_lava_mark(idx)
+
+
 ## Вытеснить amount порций воды из клетки (x, y): обходом по связанной воде — сначала
 ## вверх — доливаем неполные клетки, а у поверхности наливаем в пустые. Объём воды
 ## сохраняется; уходит он, только если вокруг совсем некуда (сплошной камень).
@@ -1812,6 +1938,7 @@ func _set_fluid_cell(x: int, y: int) -> void:
 	if old == id:
 		return
 	tiles[idx] = id
+	_lava_mark_around(x, y)   # вода пришла к лаве — лава застынет
 	if tilemap:
 		_set_cell_visual(x, y, id, old)
 
@@ -2093,6 +2220,13 @@ func set_tile(x: int, y: int, id: int) -> void:
 	var idx: int = y * W + x
 	var old: int = tiles[idx]
 	tiles[idx] = id
+	if lava.size() == W * H:
+		if id == IDs.T.LAVA:
+			if lava[idx] == 0:
+				lava[idx] = LAVA_MAX
+		else:
+			lava[idx] = 0
+		_lava_mark_around(x, y)
 	var pushed: int = 0
 	if fluid.size() == W * H:
 		if id == IDs.T.WATER:
@@ -3444,6 +3578,7 @@ func load_state(d: Dictionary) -> bool:
 			_update_astar(x, y)
 			_update_lights_around(x, y)
 	fluid = f.duplicate()
+	_init_lava_from_tiles()
 	explored = e.duplicate()
 	var s: PackedInt32Array = d.get("surface", PackedInt32Array())
 	if s.size() == W and s != surface:

@@ -265,6 +265,10 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var swimming: bool = in_water()
 	if swimming:
 		target_speed *= SWIM_SPEED_K
+	# Лава вязкая: в ней еле идёшь и медленно тонешь (и она жжётся — выбирайся прыжком).
+	var in_lava: bool = World.get_tile_v(World.world_to_cell(global_position)) == IDs.T.LAVA
+	if in_lava:
+		target_speed *= 0.35
 
 	# Горизонталь
 	if absf(move_dir) > 0.01:
@@ -306,6 +310,10 @@ func _integrate(dt: float, sprint: bool) -> void:
 		vel.x *= 0.7
 	elif swimming:
 		_swim(dt, jump_held, jump_fresh)
+	elif in_lava:
+		if jump_fresh:
+			vel.y = JUMP_VELOCITY * 0.55
+		vel.y = minf(vel.y + GRAVITY * 0.3 * dt, 45.0)
 	else:
 		# Гравитация
 		vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
