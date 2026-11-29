@@ -77,7 +77,7 @@ func _pick_and_chop(a: Plant, b: Plant) -> void:
 	var said2: String = Game.chop_plant(player, b.index)
 	ok("срубил гриб — прыгучие шляпки", await wait_until(func() -> bool:
 		return player.inv.count_of(IDs.I.MUSH_CAP) >= c0 + 3, 3.0), "«%s»" % said2)
-	ok("и споры", player.inv.count_of(IDs.I.SPORE) > s0)
+	ok("и споры", await wait_until(func() -> bool: return player.inv.count_of(IDs.I.SPORE) > s0, 3.0))
 
 
 ## Площадка из шляпок на ровной земле; падение сверху — отскок, с S — мягко.

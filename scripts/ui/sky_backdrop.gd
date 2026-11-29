@@ -277,11 +277,7 @@ func _ready() -> void:
 	_mat.set_shader_parameter("bio", _v3(DB.pal("bio")))
 	_mat.set_shader_parameter("glow1", _v3(DB.pal("m_glow")))
 	_mat.set_shader_parameter("glow2", _v3(DB.pal("d_glow")))
-	# Стена: основа биома в тени, к его тени ещё темнее (style_concepts._backwall).
-	var bios: Array = [["s_base", "s_dark"], ["m_base", "m_dark"], ["d_base", "d_dark"]]
-	for i in 3:
-		_mat.set_shader_parameter("wall%d" % i, _v3(DB.pal(bios[i][0]).darkened(0.42)))
-		_mat.set_shader_parameter("wall%dd" % i, _v3(DB.pal(bios[i][1]).darkened(0.6)))
+	_set_walls()
 	_rebuild_relief()
 	World.explored_reset.connect(_rebuild_relief)
 
@@ -357,6 +353,18 @@ func _update_phase() -> void:
 		_mat.set_shader_parameter(k, _v3(_pal[0][k] * w.x + _pal[1][k] * w.y + _pal[2][k] * w.z))
 
 
+## Стена за прокопом: основа биома в тени, к его тени ещё темнее (style_concepts._backwall).
+## Верхний слой — земля биома мира (снег — мёрзлая глина, грибной лес — сиреневая).
+func _set_walls() -> void:
+	if _mat == null:
+		return
+	var top: Array = {Biomes.SNOW: ["frost", "frost_d"], Biomes.MUSHROOM: ["myc", "myc_d"]}.get(World.biome, ["s_base", "s_dark"])
+	var bios: Array = [top, ["m_base", "m_dark"], ["d_base", "d_dark"]]
+	for i in 3:
+		_mat.set_shader_parameter("wall%d" % i, _v3(DB.pal(bios[i][0]).darkened(0.42)))
+		_mat.set_shader_parameter("wall%dd" % i, _v3(DB.pal(bios[i][1]).darkened(0.6)))
+
+
 ## Цвета неба и силуэтов по фазам — формулы концепта (style_concepts.gd).
 func _build_palettes() -> void:
 	_pal.clear()
@@ -376,6 +384,7 @@ func _build_palettes() -> void:
 			far = FAR_MUSH
 			far2 = FAR2_MUSH
 			skies = [SKY_DAY_MUSH, SKY_DUSK_MUSH, SKY_NIGHT_MUSH]
+	_set_walls()
 	for i in 3:
 		var sk: Array[Color] = skies[i]
 		var top: Color = sk[0]

@@ -526,7 +526,7 @@ const PAL: Dictionary = {
 	"ice": Color("#BFE6F5"), "ice_d": Color("#86C2DE"), "ice_hi": Color("#F2FCFF"),
 	# Биом «Грибной лес»: сиреневая земля, мицелий поверху (светится бирюзой m_glow),
 	# красная шляпка с белыми пятнами (белое ночью светится — Emission).
-	"myc": Color("#8E7A9A"), "myc_d": Color("#64506E"), "myc_hi": Color("#B09CC0"),
+	"myc": Color("#6E5680"), "myc_d": Color("#4A3858"), "myc_hi": Color("#8E74A2"),
 	"myc_top": Color("#9A72D0"), "myc_top2": Color("#C6A8F0"),
 	"cap": Color("#E0483E"), "cap_d": Color("#A8302E"), "cap_hi": Color("#F47A62"), "cap_spot": Color("#FFF4EA"),
 }
