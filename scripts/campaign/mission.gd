@@ -290,6 +290,9 @@ func win() -> void:
 	stars = star_count()
 	Campaign.mark_done(id)
 	star_record = Profile.write_best_stars(id, stars)
+	# Рыбки за звёзды главы — каждому герою команды (Shop).
+	for h in (Game.players if not Game.players.is_empty() else [Game.local_player]):
+		Game.give_fish(h, stars * Game.FISH_STAR)
 	send_state()
 	Game.set_state(Game.State.WON)
 

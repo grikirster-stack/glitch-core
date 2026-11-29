@@ -194,6 +194,11 @@ func advance_clock(dt: float) -> void:
 	# Мир восстанавливается: руда в тумане и деревья на лугах (хост; в сценариях — по флагу).
 	if Net.is_authority() and (not scenario_mode or regrow_in_scenario):
 		World.start_dawn_regrow(day_number)
+	# Пережил ночь — рыбки каждому живому герою.
+	if Net.is_authority():
+		for h in (players if not players.is_empty() else [local_player]):
+			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
+				give_fish(h, FISH_DAWN)
 	day_started.emit(day_number)
 	notify("Смена %d. Фантомы голоднее." % day_number, Color(0.9, 0.9, 0.7))
 	update_objective()
@@ -1011,6 +1016,9 @@ func village_talk(p, i: int) -> String:
 		var left: int = p.inv.add(int(r[0]), int(r[1]))
 		if left > 0:
 			p.spawn_item(int(r[0]), left, p.global_position)
+		# Рыбки за задание: на каждом новом круге заданий жителя — больше.
+		var lap: int = (int(village[i][0]) - 1) / maxi(1, (Village.npc(i)["quests"] as Array).size())
+		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap)
 	if int(res["gave"]) > 0:
 		village_changed.emit()
 		if Net.is_host():
@@ -1034,6 +1042,42 @@ func _tick_village_hint() -> void:
 		return
 	notify("Котики Мурграда ждут тебя: иди %s" % ("направо →" if dx > 0.0 else "← налево"),
 			Color(1.0, 0.85, 0.7))
+
+
+# ------------------------------------------------------------ РЫБКИ (Shop)
+## Кошелёк своего героя изменился: сколько стало.
+signal fish_changed(total: int)
+## Рыбки за дела (Shop): задание жителя, птица, фантом, ночь, звёзды главы.
+const FISH_QUEST: int = 5
+const FISH_QUEST_LAP: int = 3
+const FISH_BIRD: int = 2
+const FISH_PHANTOM: int = 1
+const FISH_DAWN: int = 3
+const FISH_STAR: int = 5
+
+
+## Дать рыбок герою p (хост и одиночная). Свой герой — в свой профиль, герой
+## клиента — личным событием в профиль клиента.
+func give_fish(p, n: int) -> void:
+	if n <= 0 or p == null or not is_instance_valid(p) or not Net.is_authority():
+		return
+	if int(p.get("net_role")) == 1:   # Player.NetRole.PROXY: без типа — цикл автозагрузок
+		Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_fish(p.global_position, n), int(p.get("peer_id")))
+		return
+	fish_local(n)
+
+
+## Рыбки своему профилю: кошелёк, уведомление, сигнал HUD.
+func fish_local(n: int) -> void:
+	if n <= 0 or (scenario_mode and not fish_in_scenario):
+		return
+	var total: int = Profile.add_fish(n)
+	notify("+%d рыбок — всего %d (лавка героя в меню)" % [n, total], Color(1.0, 0.82, 0.5))
+	fish_changed.emit(total)
+
+
+## Сценарии кошелёк не трогают, пока сценарий сам не разрешит.
+var fish_in_scenario: bool = false
 
 
 ## Клиент: состояние деревни с хоста.

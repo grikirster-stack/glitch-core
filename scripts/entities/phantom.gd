@@ -1786,12 +1786,25 @@ func take_damage(amount: float, from: Vector2) -> void:
 			Threat.raid_repelled()
 		Game.stats_kills += 1
 		Game.notify("Фантом рассеян! Хорошая работа.", Color(0.5, 0.9, 1.0))
+		Game.give_fish(_killer_near(from), Game.FISH_PHANTOM)
 		Sfx.play("craft", -6.0, 0.8)
 		if Net.is_host():   # СЕТЬ: «рассеян» — всей команде
 			_net_killed()
 		_drop_loot()
 		_drop_black_box()
 		queue_free()
+
+
+## Герой ближе всех к точке удара — ему рыбка за рассеянного фантома (Shop).
+## Удар маяка или кота (не героя) далеко от героев — рыбки нет.
+func _killer_near(at: Vector2) -> Node2D:
+	var heroes: Array = Game.players
+	if heroes.is_empty() and Game.local_player != null:
+		heroes = [Game.local_player]
+	for h in heroes:
+		if h != null and is_instance_valid(h) and (h as Node2D).global_position.distance_to(at) < 40.0:
+			return h
+	return null
 
 
 ## Топливо с фантома (ADR-005 § 6.4, #174): тень отдаёт уголь, мотылёк роя — медь.

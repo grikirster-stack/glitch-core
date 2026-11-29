@@ -167,19 +167,52 @@ static func session_for(seed_text: String, hardcore: bool) -> Dictionary:
 	return {"mode": "single", "seed": sd, "hardcore": hardcore}
 
 
+## Вид на примерке (Shop): что видно в превью. В профиль уходит, только если
+## всё в нём куплено или бесплатно; иначе под строками — «Купить за N рыбок».
+var trial_look: int = -1
+var wallet_label: Label = null
+var buy_button: Button = null
+
+
+func _shown_look() -> int:
+	return trial_look if trial_look >= 0 else profile.look
+
+
 func set_part(i: int, idx: int) -> void:
 	var n: int = Avatar.VARIANTS[i]
-	profile.look = Profile.Look.with_part(profile.look, i, posmod(idx, n))
-	profile.save_to(profile_path)
+	var v: int = Profile.Look.with_part(_shown_look(), i, posmod(idx, n))
+	trial_look = v
+	if Shop.cost(Profile.read_owned(profile_path), v) == 0:
+		profile.look = v
+		profile.save_to(profile_path)
 	_refresh_look()
 
 
 func step_part(i: int, d: int) -> void:
-	set_part(i, Avatar.resolve(profile.look, i) + d)
+	set_part(i, Avatar.resolve(_shown_look(), i) + d)
 
 
+## «Случайно» — из того, что уже есть (купленное и бесплатное).
 func randomize_look() -> void:
-	profile.look = Avatar.random_look(_rng)
+	var owned: PackedStringArray = Profile.read_owned(profile_path)
+	var v: int = Profile.DEFAULT_LOOK
+	for k in 40:
+		var cand: int = Avatar.random_look(_rng)
+		if Shop.cost(owned, cand) == 0:
+			v = cand
+			break
+	profile.look = v
+	trial_look = v
+	profile.save_to(profile_path)
+	_refresh_look()
+
+
+## Купить всё недостающее в примеряемом виде (рыбки из профиля).
+func buy_look() -> void:
+	var v: int = _shown_look()
+	if Shop.buy(v, profile_path) <= 0:
+		return
+	profile.look = v
 	profile.save_to(profile_path)
 	_refresh_look()
 
@@ -223,18 +256,31 @@ func _set_game_ui_visible(v: bool) -> void:
 
 
 func _refresh_look() -> void:
+	var look: int = _shown_look()
+	var owned: PackedStringArray = Profile.read_owned(profile_path)
 	for i in Profile.Look.PARTS:
-		var idx: int = Avatar.resolve(profile.look, i)
+		var idx: int = Avatar.resolve(look, i)
 		var n: int = Avatar.VARIANTS[i]
-		var nm: String = Avatar.part_name(profile.look, i, idx)
+		var nm: String = Avatar.part_name(look, i, idx)
+		if not Shop.owns(owned, look, i, idx):
+			nm += " · %d рыбок" % Shop.price(look, i, idx)
 		look_labels[i].text = nm if n <= 1 else "%s  %d/%d" % [nm, idx + 1, n]
 		look_arrows[i * 2].disabled = n <= 1
 		look_arrows[i * 2 + 1].disabled = n <= 1
 	if color_swatch != null:
-		color_swatch.color = Avatar.swatch_color(profile.look)
-	preview.look = profile.look
+		color_swatch.color = Avatar.swatch_color(look)
+	var fish: int = Profile.read_fish(profile_path)
+	var need: int = Shop.cost(owned, look)
+	if wallet_label != null:
+		wallet_label.text = "Рыбки: %d — за задания котиков, птиц и ночи" % fish
+	if buy_button != null:
+		buy_button.visible = need > 0
+		buy_button.disabled = need > fish
+		buy_button.text = "Купить за %d рыбок" % need if need <= fish \
+				else "Нужно %d рыбок (есть %d)" % [need, fish]
+	preview.look = look
 	if hero_preview != null:
-		hero_preview.look = profile.look
+		hero_preview.look = look
 	Net.local_profile = profile.to_net()
 
 
@@ -297,6 +343,13 @@ func _build() -> void:
 	look_box.add_child(head)
 	for i in Profile.Look.PARTS:
 		look_box.add_child(_look_row(i))
+	# Котячья лавка (Shop): кошелёк рыбок и покупка того, что примеряешь.
+	wallet_label = _label("", 16, Color(1.0, 0.85, 0.55))
+	look_box.add_child(wallet_label)
+	buy_button = _button("")
+	buy_button.pressed.connect(buy_look)
+	buy_button.visible = false
+	look_box.add_child(buy_button)
 
 	# --- Правая колонка (детское меню): ник, одна большая «Играть» — следующая глава,
 	# «Продолжить» свой мир, «Главы» и «Свободная игра», «Вместе» и «Настройки», «Выход».

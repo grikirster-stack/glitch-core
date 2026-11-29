@@ -175,6 +175,23 @@ func _hero_under_sky(p: Vector2) -> bool:
 	return p.y <= _surface_y(p.x) + 2.0 * World.TILE
 
 
+## Герой, который ударил (ближайший к точке удара).
+func _nearest_hero_node(at: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_d: float = INF
+	var heroes: Array = Game.players
+	if heroes.is_empty() and Game.local_player != null:
+		heroes = [Game.local_player]
+	for h in heroes:
+		if h == null or not is_instance_valid(h):
+			continue
+		var d: float = (h as Node2D).global_position.distance_squared_to(at)
+		if d < best_d:
+			best_d = d
+			best = h
+	return best
+
+
 func _nearest_hero_pos() -> Vector2:
 	var best: Vector2 = _anchor if _anchor != Vector2.ZERO else global_position
 	var best_d: float = INF
@@ -203,6 +220,7 @@ func take_damage(amount: float, from: Vector2) -> void:
 		return
 	alive = false
 	Sfx.play_at("hit", global_position, -4.0, 1.7)
+	Game.give_fish(_nearest_hero_node(from), Game.FISH_BIRD)
 	if rng.randf() < Balance.BIRD_DROP_ELYTRA:
 		var e: ItemEntity = ItemEntity.new()
 		e.item_id = IDs.I.ELYTRA

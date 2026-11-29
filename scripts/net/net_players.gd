@@ -591,6 +591,11 @@ static func send_notify(peer: int, pos: Vector2, text: String, color: Color, ico
 	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_notify(pos, text, color, icon), peer)
 
 
+## Рыбки — владельцу героя (канал 2): кошелёк в его профиле.
+static func send_fish(peer: int, pos: Vector2, n: int) -> void:
+	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_fish(pos, n), peer)
+
+
 ## Эффект в мире — всем клиентам (канал 0).
 static func send_fx(kind: int, pos: Vector2, arg: int) -> void:
 	Net.send(NetCodec.Msg.EVENT, NetCodec.encode_fx(pos, kind, arg))

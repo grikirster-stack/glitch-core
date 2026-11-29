@@ -52,7 +52,12 @@ func run() -> void:
 	ok("хватает, чтобы сдать, — метка «?»", smith.marker == "?", smith.marker)
 	var r0: Dictionary = Village.reward(SMITH, 0)
 	var had: int = player.inv.count_of(int(r0["item"]))
+	Game.fish_in_scenario = true
+	var fish0: int = Profile.read_fish()
 	await _press_e()
+	ok("за задание — рыбки в кошелёк профиля", Profile.read_fish() == fish0 + Game.FISH_QUEST,
+			"%d → %d" % [fish0, Profile.read_fish()])
+	Game.fish_in_scenario = false
 	ok("принёс всё — награда в рюкзаке", player.inv.count_of(int(r0["item"])) == had + int(r0["count"]),
 			"%s %d → %d" % [DB.item_name(int(r0["item"])), had, player.inv.count_of(int(r0["item"]))])
 	ok("лишнее осталось у героя, задание следующее", int(Game.village[SMITH][0]) == 1

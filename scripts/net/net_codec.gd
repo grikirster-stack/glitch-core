@@ -48,7 +48,7 @@ enum Msg {
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
-enum Ev { NONE, SOUND, NOTIFY, FX, HIT }
+enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH }
 
 ## Позиция в мире: px · POS_SCALE → u16.
 const POS_SCALE: float = 4.0
@@ -755,6 +755,15 @@ static func encode_hit(pos: Vector2, knock: Vector2, stun: float) -> PackedByteA
 	return encode_event(Ev.HIT, pos, a)
 
 
+## Рыбки (котячьи монетки, Shop) — владельцу героя (канал 2): u16 сколько. Кошелёк —
+## в профиле клиента, хост его не видит.
+static func encode_fish(pos: Vector2, n: int) -> PackedByteArray:
+	var a: PackedByteArray = PackedByteArray()
+	a.resize(2)
+	a.encode_u16(0, clampi(n, 0, 0xFFFF))
+	return encode_event(Ev.FISH, pos, a)
+
+
 ## {type, pos, ...} или {} у битого.
 static func decode_event(b: PackedByteArray) -> Dictionary:
 	if b.size() < 5:
@@ -788,6 +797,10 @@ static func decode_event(b: PackedByteArray) -> Dictionary:
 				return {}
 			d["knock"] = Vector2(a.decode_s16(0), a.decode_s16(2))
 			d["stun"] = a.decode_u8(4) / 100.0
+		Ev.FISH:
+			if a.size() != 2:
+				return {}
+			d["fish"] = a.decode_u16(0)
 		_:
 			d["args"] = a
 	return d
