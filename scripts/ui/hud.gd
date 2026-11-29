@@ -251,7 +251,7 @@ const HINT_SHAKE: String = "[E] — потрясти: %s"
 const HINT_PICK: String = "[E] — сорвать цветы"
 const HINT_RIPENING: String = "%s: плоды ещё зреют"
 const HINT_GROWING: String = "%s растёт: %d %%"
-const HINT_CHOP_TAIL: String = " · ЛКМ — срубить (семечко)"
+const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"
 const HINT_EAT: String = "ПКМ — съесть"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"

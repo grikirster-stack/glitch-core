@@ -1172,11 +1172,6 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var npc: Dictionary = _village_target(pos)
 	if not npc.is_empty():
 		return npc
-	# Яблоня, сакура, цветочный куст — потрясти или сорвать.
-	var pl = World.plant_near(pos, Plant.REACH)
-	if pl != null:
-		return {"kind": ET_PLANT, "cell": World.world_to_cell(pl.global_position), "node": pl,
-				"pos": pl.global_position, "plant": int(pl.index)}
 	var best: Dictionary = {}
 	var best_d: float = INF
 	var off: Dictionary = {}
@@ -1218,6 +1213,12 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var door: Dictionary = _door_target(pos)
 	if not door.is_empty():
 		return door
+	# Яблоня, сакура, цветочный куст — потрясти или сорвать. После машин и дверей:
+	# сирена или горелка рядом с деревом важнее (дерево растёт где попало).
+	var pl = World.plant_near(pos, Plant.REACH)
+	if pl != null:
+		return {"kind": ET_PLANT, "cell": World.world_to_cell(pl.global_position), "node": pl,
+				"pos": pl.global_position, "plant": int(pl.index)}
 	# Рядом нет ничего с особым действием E — разбор: ближайшая машина.
 	return _dismantle_target(pos)
 

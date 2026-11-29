@@ -4012,6 +4012,15 @@ func _place_lakes() -> void:
 			hi = maxi(hi, surface[x])
 		if hi - lo > 4 or hi > H - 40:
 			continue
+		# Рядом уже есть вода (лужа или подземный карман) — раскопка пляжа её распечатает,
+		# и она потечёт сама по себе. Такое место пропускаем.
+		var wet: bool = false
+		for x in range(x0 - 8, x1 + 9):
+			for y in range(lo - 8, hi + 10):
+				if get_tile(x, y) == IDs.T.WATER:
+					wet = true
+		if wet:
+			continue
 		var depth: int = r.randi_range(3, 5)
 		_carve_lake(x0, w, hi, depth)
 		lakes.append([x0, w, hi, depth])
