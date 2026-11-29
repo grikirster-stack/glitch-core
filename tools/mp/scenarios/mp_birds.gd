@@ -82,11 +82,34 @@ func run_host() -> void:
 				await wait_until(func() -> bool: return not is_instance_valid(target) or not target.alive, 6.0))
 	await barrier("hit")
 
+	# --- Птица в полёте (не замершая, как выше): клиент 1 бьёт по своей марионетке, а она
+	# отстаёт от хостовой на пинг и сглаживание — хост сверяет и с путём птицы (Bird.hit_test).
+	player.global_position = surface_stand(clampi(sx + 40, 20, World.W - 20))
+	player.vel = Vector2.ZERO
+	var flyer: Bird = null
+	for b in flock:
+		if is_instance_valid(b) and b.alive:
+			flyer = b
+			break
+	ok("хост: птица для удара в полёте есть", flyer != null)
+	if flyer != null:
+		flyer.set("_orbit_r", 40.0)
+		flyer.set("_alt", 2.0)
+		flyer.set("_swoop_in", 999.0)
+		flyer.state = Bird.St.CIRCLE
+		flyer.global_position = p1.global_position + Vector2(-40.0, -40.0)
+		share_put("flyer", flyer.net_id)
+	await barrier("flyer")
+	if flyer != null:
+		ok("хост: взмах клиента 1 сбил птицу в полёте", await wait_until(func() -> bool:
+			return not is_instance_valid(flyer) or not flyer.alive, 12.0))
+	await barrier("flown", -1, 16.0)
+
 	# --- Рассвет: стая улетает.
 	Game.time_of_day = 0.3
 	await barrier("dawn", -1, 25.0)
 	await barrier("done")
-	share_clear(["birds", "aim", "sky"])
+	share_clear(["birds", "aim", "sky", "flyer"])
 	finish()
 
 
@@ -172,6 +195,24 @@ func run_client(i: int) -> void:
 			return player.inv.count_of(IDs.I.ELYTRA) > have, 6.0),
 				"%d → %d" % [have, player.inv.count_of(IDs.I.ELYTRA)])
 	await barrier("hit")
+	await barrier("flyer")
+	if i == 1:
+		var fid = share_get("flyer")
+		var hit: bool = false
+		var t0: float = now()
+		while fid != null and now() - t0 < 12.0:
+			var pup = phs.bird_puppets.get(int(fid))
+			if pup == null or not is_instance_valid(pup):
+				hit = true
+				break
+			if pup.global_position.distance_to(player.global_position) < Player.REACH - 8.0:
+				aim(pup.global_position)
+				press_mouse(MOUSE_BUTTON_LEFT)
+				await wait(0.06)
+				release_mouse(MOUSE_BUTTON_LEFT)
+			await wait(0.06)
+		ok("c1: взмах по марионетке сбил птицу в полёте", hit)
+	await barrier("flown", -1, 16.0)
 	ok("c%d: днём птицы улетели и у клиента" % i, await wait_until(func() -> bool:
 		return phs.bird_puppets.is_empty(), 20.0), "осталось %d" % phs.bird_puppets.size())
 	await barrier("dawn", -1, 25.0)

@@ -1272,7 +1272,9 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## (encode_inv_args); итог — CMD_RESULT, свежий INV владельцу и CHEST подписчикам сундука.
 
 ## Команды CMD. Только дописывать в конец (иначе — поднять Net.PROTO).
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK }
+## TALK — разговор с жителем Мурграда (клиент сам выбрал жителя: котики гуляют у каждого
+## свои), NAP — вздремнуть на лежанке в домике (здоровье героя клиента считает хост).
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1322,7 +1324,8 @@ static func _mark_cell(x: int, y: int) -> Vector2i:
 ##   TAKE_ALL, PUT_ALL, CLOSE, MARK — клетка сундука u32 (cell);
 ##   CRAFT — рецепт u16 (recipe, индекс DB.recipes) · раз u8 (times);
 ##   DROP — откуда u8 · слот u8 · id u8 · n u16 · клетка u32;
-##   SELECT — слот u8 (slot); UNLOCK — узел u8 (node, индекс Tech.ORDER).
+##   SELECT — слот u8 (slot); UNLOCK — узел u8 (node, индекс Tech.ORDER);
+##   TALK, NAP — житель u8 (npc, номер в Village.NPCS; у NAP — хозяин домика, 0xFF — дом героя).
 static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	match op:
@@ -1350,13 +1353,15 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 			s.put_u8(int(d.get("slot", 0)) & 0xFF)
 		InvOp.UNLOCK:
 			s.put_u8(int(d.get("node", 0)) & 0xFF)
+		InvOp.TALK, InvOp.NAP:
+			s.put_u8(int(d.get("npc", 0)) & 0xFF)
 	return s.data_array
 
 
 ## Размер аргументов каждой команды, Б.
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
-		InvOp.UNLOCK: 1}
+		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1377,6 +1382,8 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 					"cell": s.get_u32()}
 		InvOp.SELECT:
 			return {"slot": s.get_u8()}
+		InvOp.TALK, InvOp.NAP:
+			return {"npc": s.get_u8()}
 	return {"node": s.get_u8()}
 
 
@@ -1454,6 +1461,8 @@ static func inv_schema_sample() -> PackedByteArray:
 		encode_inv_args(InvOp.SELECT, {"slot": 9}),
 		encode_inv_args(InvOp.UNLOCK, {"node": 5}),
 		encode_inv_args(InvOp.MARK, {"cell": 4242}),
+		encode_inv_args(InvOp.TALK, {"npc": 3}),
+		encode_inv_args(InvOp.NAP, {"npc": 0xFF}),
 		encode_chest(cell_idx(Vector2i(320, 90)), CHEST_OPEN, [[9, 99], [0, 0], [255, 65535]]),
 		encode_tech(TechEv.UNLOCK, 12, 1),
 		encode_tech(TechEv.FRAGMENT, 0, 0, "…сигнал с глубины 40…"),
