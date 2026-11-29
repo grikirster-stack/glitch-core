@@ -12,7 +12,7 @@ const GRAVITY: float = 900.0
 const MAX_FALL: float = 600.0
 const ACCEL: float = 900.0
 
-enum Kind { NINJA, GIANT }
+enum Kind { NINJA, GIANT, WORM }
 
 ## Флаги строки сети.
 const F_LEFT: int = 1

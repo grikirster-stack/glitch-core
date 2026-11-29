@@ -468,6 +468,8 @@ func on_mobs(d: Dictionary) -> void:
 		if m == null:
 			if int(r["kind"]) == CatMob.Kind.GIANT:
 				m = GiantCat.create(r["pos"], id)
+			elif int(r["kind"]) == CatMob.Kind.WORM:
+				m = GiantWorm.create(r["pos"], id)
 			else:
 				m = NinjaCat.create(r["pos"], id)
 			m.net_puppet = true

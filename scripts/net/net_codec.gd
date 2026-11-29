@@ -1013,7 +1013,8 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([PF2_GLIDE, PF2_ELYTRA, IF_GLIDE]))   # элитры
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы
-	out.append_array(encode_mobs([{"kind": 1, "id": 7, "pos": Vector2(1200.0, 640.5), "flags": 0x29}],
+	out.append_array(encode_mobs([{"kind": 1, "id": 7, "pos": Vector2(1200.0, 640.5), "flags": 0x29},
+			{"kind": 2, "id": 8, "pos": Vector2(1300.0, 1640.5), "flags": 0x0A}],
 			[{"id": 9, "pos": Vector2(1180.25, 630.0), "vel": Vector2(-190.0, 12.0), "reflected": true, "stuck": false}]))
 	out.append_array(schema_sample_phantoms())   # MP-F (#92)
 	out.append_array(schema_sample_cat())   # #176: Msg.CAT

@@ -1334,6 +1334,7 @@ func _tick_mobs() -> void:
 	if scenario_mode and not mobs_in_scenario:
 		return
 	_tick_giant()
+	_tick_worm()
 	if not is_night() or _ninja_night == day_number:
 		return
 	_ninja_night = day_number
@@ -1443,6 +1444,84 @@ func giant_home() -> Vector2:
 
 func giant() -> Node2D:
 	return _giant if _giant != null and is_instance_valid(_giant) else null
+
+
+# --- Большой червь: подземный. Появляется, когда герой глубже WORM_DEPTH клеток; один
+# на мир; побеждённый — до следующего рассвета не возвращается; все поднялись наверх —
+# через 40 с уползает в глубину сам.
+var _worm: Node2D = null
+var _worm_rest_day: int = -1
+var _worm_check_t: float = 0.0
+var _worm_alone_t: float = 0.0
+
+
+func worm() -> Node2D:
+	return _worm if _worm != null and is_instance_valid(_worm) else null
+
+
+func worm_defeated() -> void:
+	_worm_rest_day = day_number
+
+
+func _tick_worm() -> void:
+	var dt: float = get_process_delta_time()
+	_worm_check_t -= dt
+	if _worm_check_t > 0.0:
+		return
+	_worm_check_t = 2.0
+	var deep: Node2D = _deep_hero()
+	var w: Node2D = worm()
+	if w != null:
+		if deep == null or deep.global_position.distance_to(w.global_position) > 1400.0:
+			_worm_alone_t += 2.0
+			if _worm_alone_t > 40.0:
+				w.queue_free()
+				_worm = null
+		else:
+			_worm_alone_t = 0.0
+		return
+	_worm_alone_t = 0.0
+	if deep == null or day_number <= _worm_rest_day:
+		return
+	spawn_worm_near(deep)
+
+
+## Герой глубже WORM_DEPTH клеток под поверхностью (null — таких нет).
+func _deep_hero() -> Node2D:
+	var heroes: Array = players if not players.is_empty() else [local_player]
+	for h in heroes:
+		if h == null or not is_instance_valid(h) or bool(h.get("dead")) or bool(h.get("server_ghost")):
+			continue
+		var c: Vector2i = World.world_to_cell((h as Node2D).global_position)
+		if c.x >= 0 and c.x < World.surface.size() and c.y - int(World.surface[c.x]) > Balance.WORM_DEPTH:
+			return h
+	return null
+
+
+## Червь в мягкой породе в 260–360 px от героя (по горизонтали), на его глубине.
+func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
+	if not Net.is_authority() or hero == null:
+		return null
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = seed if seed >= 0 else (World.world_seed ^ 0x574F524D) + day_number * 613
+	var script: GDScript = load("res://scripts/entities/giant_worm.gd")
+	for tries in 12:
+		var side: float = 1.0 if r.randf() < 0.5 else -1.0
+		var p: Vector2 = hero.global_position + Vector2(side * r.randf_range(260.0, 360.0), r.randf_range(-40.0, 40.0))
+		var c: Vector2i = World.world_to_cell(p)
+		if c.x < 2 or c.x > World.W - 3 or c.y < 2 or c.y > World.H - 3:
+			continue
+		var tid: int = World.get_tile_v(c)
+		if not (DB.tile_diggable(tid) and DB.tile_hard(tid) <= Balance.WORM_DIG_MAX_HARD):
+			continue
+		var w = script.create(World.cell_to_world(c), r.randi())
+		World.add_world_node(w)
+		_worm = w
+		if hero.has_method("tell"):
+			hero.tell("Земля дрожит… рядом Большой червь! Он слепой и идёт на шум — копай тише, свети фонарём; каменную стену он не прогрызёт.",
+					Color(0.95, 0.85, 1.0))
+		return w
+	return null
 
 
 ## Первая ночь удержания: кот выходит из активного ядра.
