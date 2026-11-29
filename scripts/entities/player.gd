@@ -626,6 +626,12 @@ func _slash_at(mouse: Vector2) -> bool:
 			if p.global_position.distance_to(mouse) < 20.0:
 				foe = p
 				break
+	# Ночная птица (элитры) — тот же взмах, после фантомов: бой важнее охоты.
+	if foe == null:
+		for b in get_tree().get_nodes_in_group("bird"):
+			if bool(b.get("alive")) and b.global_position.distance_to(mouse) < 20.0:
+				foe = b
+				break
 	if foe == null:
 		return false
 	# Цель выбрана — нажатие принадлежит удару до отпускания, даже на кулдауне.
@@ -649,11 +655,12 @@ func _touch_aimed_phantom() -> Node2D:
 	var point: Vector2 = tc.get("_aim_point")
 	var best: Node2D = null
 	var best_d: float = 8.0
-	for p in get_tree().get_nodes_in_group("phantom"):
-		var d: float = (p as Node2D).global_position.distance_to(point)
-		if d < best_d:
-			best_d = d
-			best = p
+	for group in ["phantom", "bird"]:
+		for p in get_tree().get_nodes_in_group(group):
+			var d: float = (p as Node2D).global_position.distance_to(point)
+			if d < best_d:
+				best_d = d
+				best = p
 	return best
 
 

@@ -107,6 +107,7 @@ func _begin() -> void:
 	Net.on(NetCodec.Msg.INPUT, _on_input)
 	Net.on(NetCodec.Msg.STATE, _on_state)
 	Net.on(NetCodec.Msg.CAT, _on_cat)
+	Net.on(NetCodec.Msg.BIRDS, _on_birds)
 	Net.on(NetCodec.Msg.OWN, _on_own)
 	Net.on(NetCodec.Msg.INV, _on_inv)
 	Net.on(NetCodec.Msg.EVENT, UI.net_event)
@@ -484,6 +485,16 @@ func _on_cat(sender: int, payload: PackedByteArray) -> void:
 	if row.has("bad"):
 		return
 	phantoms.on_cat(float(_ext_tick) / float(Net.TICK_HZ), row)
+
+
+## Ночные птицы: тот же такт, что STATE. Пустой кадр — птицы улетели.
+func _on_birds(sender: int, payload: PackedByteArray) -> void:
+	if sender != 1 or not Net.is_client():
+		return
+	var rows = NetCodec.decode_birds(payload)
+	if rows == null:
+		return
+	phantoms.on_birds(rows)
 
 
 ## Интерполяция марионетки между пакетами; за последним — экстраполяция не дальше

@@ -1,0 +1,291 @@
+class_name Bird
+extends Node2D
+## Ночная птица. Прилетает стаей не каждую ночь (Balance.BIRD_NIGHT_CHANCE — бросок
+## на ночь в Game._tick_birds), кружит над поверхностью у ближайшего героя и время
+## от времени ныряет к нему — тут её и сбивают взмахом (ЛКМ / тап). Не фантом:
+## не бьёт, турели, сирена и кот её не трогают, в счёт ночи не идёт. Со сбитой
+## птицы падают элитры (Balance.BIRD_DROP_ELYTRA). На рассвете стая улетает вверх.
+##
+## Хост считает ИИ на своём ГСЧ птицы: общий randf() не трогаем, иначе сдвинулись
+## бы фантомы и балансные сценарии. Клиент рисует марионетку по строкам Msg.BIRDS.
+
+const SIZE: Vector2 = Vector2(10.0, 6.0)
+## Взмах ЛКМ попадает ближе этого к точке курсора, px (у фантома — 20).
+const HIT_RADIUS: float = 20.0
+## Дальше от всех героев — птица перелетает к ближайшему, px.
+const LEASH: float = 900.0
+## Нырок длится не дольше, с; после него — набор высоты.
+const SWOOP_MAX: float = 2.2
+## На рассвете птица исчезает, поднявшись так высоко над поверхностью, клеток.
+const LEAVE_ALT: float = 22.0
+## Подсветка удара, с.
+const HURT_TIME: float = 0.25
+
+enum St { CIRCLE, SWOOP, CLIMB, FLEE, LEAVE }
+
+## Номера птиц для сети (u16, 0 — не объявлена).
+static var _next_id: int = 1
+
+var state: int = St.CIRCLE
+var alive: bool = true
+var hp: float = Balance.BIRD_HP
+var vel: Vector2 = Vector2.ZERO
+var facing: int = 1
+## Фаза взмаха крыльев (рисунок).
+var flap: float = 0.0
+var hurt_t: float = 0.0
+var net_puppet: bool = false
+var net_id: int = 0
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+var _orbit_phase: float = 0.0
+var _orbit_r: float = 160.0
+var _alt: float = 6.0
+var _swoop_in: float = 0.0
+var _state_t: float = 0.0
+var _anchor: Vector2 = Vector2.ZERO
+var _anchor_t: float = 0.0
+var _swoop_at: Vector2 = Vector2.ZERO
+## Марионетка: куда тянуться (последняя строка сети).
+var _net_target: Vector2 = Vector2.ZERO
+var _glow: Node2D = null
+
+
+## Птица ещё не в дереве: позицию ставит вызывающий, до add_child.
+static func create(at: Vector2, seed: int) -> Bird:
+	var b: Bird = Bird.new()
+	b.position = at
+	b.rng.seed = seed
+	b.net_id = _next_id
+	_next_id = _next_id % 0xFFFF + 1
+	b._orbit_phase = b.rng.randf() * TAU
+	b._orbit_r = b.rng.randf_range(110.0, 240.0)
+	b._alt = b.rng.randf_range(Balance.BIRD_ALT_MIN, Balance.BIRD_ALT_MAX)
+	b._swoop_in = b.rng.randf_range(2.0, Balance.BIRD_SWOOP_GAP)
+	b.flap = b.rng.randf() * TAU
+	return b
+
+
+func _ready() -> void:
+	add_to_group("bird")
+	z_index = 6
+	_net_target = global_position
+	_glow = Node2D.new()
+	_glow.name = "Glow"
+	_glow.z_as_relative = false
+	_glow.z_index = 6
+	_glow.draw.connect(_paint_glow)
+	add_child(_glow)
+
+
+func _physics_process(delta: float) -> void:
+	if not alive:
+		return
+	hurt_t = maxf(0.0, hurt_t - delta)
+	if net_puppet:
+		flap += delta * 10.0
+		global_position = global_position.lerp(_net_target, minf(1.0, delta * 12.0))
+		return
+	_state_t += delta
+	flap += delta * (15.0 if state == St.SWOOP or state == St.FLEE else 9.0)
+	if state != St.LEAVE and not Game.is_night():
+		_set_state(St.LEAVE)
+	_anchor_t -= delta
+	if _anchor_t <= 0.0:
+		_anchor_t = 1.0
+		_anchor = _nearest_hero_pos()
+	var aim: Vector2 = _aim(delta)
+	var speed: float = Balance.BIRD_SPEED
+	if state == St.SWOOP or state == St.FLEE:
+		speed = Balance.BIRD_SWOOP_SPEED
+	var want: Vector2 = (aim - global_position).limit_length(1.0) * speed
+	if (aim - global_position).length() < 6.0:
+		want = Vector2.ZERO
+	want.y += sin(flap * 0.5) * 14.0
+	vel = vel.move_toward(want, 520.0 * delta)
+	var res: Dictionary = World.move_body(global_position, vel * delta, SIZE, true)
+	global_position = res["position"]
+	if res["hit_x"] or res["hit_y"]:
+		# Упёрлась в склон или дерево: вверх, нырок сорван.
+		vel.y = -Balance.BIRD_SPEED
+		if state == St.SWOOP:
+			_set_state(St.CLIMB)
+	if vel.x < -6.0:
+		facing = -1
+	elif vel.x > 6.0:
+		facing = 1
+	if state == St.LEAVE and global_position.y < _surface_y(global_position.x) - LEAVE_ALT * World.TILE:
+		alive = false
+		queue_free()
+
+
+## Точка, к которой птица летит в этом кадре.
+func _aim(delta: float) -> Vector2:
+	match state:
+		St.LEAVE:
+			return global_position + Vector2(float(facing) * 60.0, -200.0)
+		St.FLEE:
+			if _state_t > 1.4:
+				_set_state(St.CIRCLE)
+			return global_position + Vector2(float(facing) * 80.0, -120.0)
+		St.SWOOP:
+			if _state_t > SWOOP_MAX or global_position.distance_to(_swoop_at) < 10.0:
+				_set_state(St.CLIMB)
+			return _swoop_at
+		St.CLIMB:
+			if _state_t > 1.6:
+				_set_state(St.CIRCLE)
+			return _circle_point()
+	# Круг: ведущая точка бежит по эллипсу над героем.
+	_orbit_phase += delta * Balance.BIRD_SPEED / maxf(_orbit_r, 60.0)
+	if global_position.distance_to(_anchor) > LEASH:
+		global_position = _anchor + Vector2(float(facing) * 420.0, -_alt * World.TILE)
+	_swoop_in -= delta
+	if _swoop_in <= 0.0:
+		_swoop_in = Balance.BIRD_SWOOP_GAP * rng.randf_range(0.6, 1.4)
+		# Ныряет, только если герой под открытым небом — в пещеру птица не полезет.
+		if _hero_under_sky(_anchor):
+			_swoop_at = _anchor + Vector2(rng.randf_range(-24.0, 24.0), -18.0)
+			_set_state(St.SWOOP)
+			return _swoop_at
+	return _circle_point()
+
+
+func _circle_point() -> Vector2:
+	var sy: float = _surface_y(_anchor.x)
+	var base_y: float = minf(sy, _anchor.y) - _alt * World.TILE
+	return Vector2(_anchor.x + cos(_orbit_phase) * _orbit_r,
+			base_y + sin(_orbit_phase * 2.0) * 18.0)
+
+
+func _set_state(s: int) -> void:
+	state = s
+	_state_t = 0.0
+
+
+## Верх поверхности в столбце x, мировые px (нет данных — сам герой).
+func _surface_y(x: float) -> float:
+	var cx: int = clampi(int(floor(x / World.TILE)), 0, maxi(0, World.surface.size() - 1))
+	if World.surface.is_empty():
+		return _anchor.y
+	return float(World.surface[cx] * World.TILE)
+
+
+func _hero_under_sky(p: Vector2) -> bool:
+	return p.y <= _surface_y(p.x) + 2.0 * World.TILE
+
+
+func _nearest_hero_pos() -> Vector2:
+	var best: Vector2 = _anchor if _anchor != Vector2.ZERO else global_position
+	var best_d: float = INF
+	var heroes: Array = Game.players
+	if heroes.is_empty() and Game.local_player != null:
+		heroes = [Game.local_player]
+	for h in heroes:
+		if h == null or not is_instance_valid(h) or bool(h.get("dead")):
+			continue
+		var d: float = global_position.distance_squared_to(h.global_position)
+		if d < best_d:
+			best_d = d
+			best = h.global_position
+	return best
+
+
+## Удар героя. Сбитая птица падает с шансом элитр (свой ГСЧ птицы).
+func take_damage(amount: float, from: Vector2) -> void:
+	if not alive or net_puppet:
+		return
+	hp -= amount
+	hurt_t = HURT_TIME
+	if hp > 0.0:
+		facing = 1 if global_position.x >= from.x else -1
+		_set_state(St.FLEE)
+		return
+	alive = false
+	Sfx.play_at("hit", global_position, -4.0, 1.7)
+	if rng.randf() < Balance.BIRD_DROP_ELYTRA:
+		var e: ItemEntity = ItemEntity.new()
+		e.item_id = IDs.I.ELYTRA
+		e.count = 1
+		e.global_position = global_position
+		World.add_world_node(e)
+		Game.notify("С птицы упали элитры!", Color(0.85, 0.78, 1.0))
+	queue_free()
+
+
+# ------------------------------------------------------------------ СЕТЬ
+
+## Строка Msg.BIRDS.
+func net_row() -> Dictionary:
+	return {"id": net_id, "pos": global_position, "facing_left": facing < 0,
+			"swoop": state == St.SWOOP, "hurt": hurt_t > 0.0}
+
+
+## Марионетка: строка с хоста.
+func net_apply(row: Dictionary) -> void:
+	_net_target = row["pos"]
+	facing = -1 if bool(row.get("facing_left", false)) else 1
+	if bool(row.get("hurt", false)):
+		hurt_t = HURT_TIME
+	state = St.SWOOP if bool(row.get("swoop", false)) else St.CIRCLE
+
+
+# ------------------------------------------------------------------ РИСУНОК
+
+const BODY: Color = Color(0.86, 0.84, 0.96)
+const WING_TIP: Color = Color(0.55, 0.95, 0.92)
+const EDGE: Color = Color(0.20, 0.16, 0.30)
+const EYE: Color = Color(1.0, 0.85, 0.40)
+
+
+func _process(_delta: float) -> void:
+	_sync_glow()
+	queue_redraw()
+	if _glow != null:
+		_glow.queue_redraw()
+
+
+## Ночью мир темнеет (CanvasModulate): птица на материале эмиссии, как кот.
+func _sync_glow() -> void:
+	if _glow == null or _glow.material != null:
+		return
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var em: Node = tree.get_first_node_in_group("emission")
+	if em != null and em.get("glow_material") != null:
+		_glow.material = em.glow_material
+
+
+func _paint_glow() -> void:
+	_paint(_glow)
+
+
+func _draw() -> void:
+	if _glow != null and _glow.material != null:
+		return
+	_paint(self)
+
+
+## Птица лицом вправо: тельце 6×3, крылья — «галочка», машут вверх-вниз.
+func _paint(c: CanvasItem) -> void:
+	var flip: float = -1.0 if facing < 0 else 1.0
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(flip, 1.0))
+	var body: Color = Color(1.0, 0.55, 0.55) if hurt_t > 0.0 else BODY
+	var w: float = roundf(sin(flap) * 4.0)
+	if state == St.SWOOP:
+		w = 3.0   # крылья прижаты — нырок
+	var tip_l: Vector2 = Vector2(-7.0, -1.0 - w)
+	var tip_r: Vector2 = Vector2(5.0, -1.0 - w)
+	c.draw_line(Vector2(-1.0, 0.0), tip_l, EDGE, 3.0)
+	c.draw_line(Vector2(1.0, 0.0), tip_r, EDGE, 3.0)
+	c.draw_line(Vector2(-1.0, 0.0), tip_l, body, 1.0)
+	c.draw_line(Vector2(1.0, 0.0), tip_r, body, 1.0)
+	c.draw_rect(Rect2(tip_l - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), WING_TIP)
+	c.draw_rect(Rect2(tip_r - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), WING_TIP)
+	c.draw_rect(Rect2(-3.0, -1.0, 7.0, 3.0).grow(1.0), EDGE)
+	c.draw_rect(Rect2(-3.0, -1.0, 7.0, 3.0), body)
+	c.draw_rect(Rect2(4.0, -1.0, 2.0, 2.0), body)
+	c.draw_rect(Rect2(5.0, -1.0, 1.0, 1.0), EYE)
+	c.draw_rect(Rect2(6.0, 0.0, 1.0, 1.0), Color(1.0, 0.7, 0.3))
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
