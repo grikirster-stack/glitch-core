@@ -50,6 +50,7 @@ const CI_SECONDS: Dictionary = {
 	"rocket": 40,
 	"snow_biome": 14,
 	"mushroom_biome": 16,
+	"world_pack": 20,
 	"worm": 25,
 	"orchard": 15,
 	"dawn_regrow": 12,
@@ -407,6 +408,12 @@ const REGISTRY: Dictionary = {
 		"title": "биом «Снег»",
 		"timeout_ms": 60000,
 		"desc": "снежная поверхность, лёд на воде (скользко), ёлочки с шишками, без свечников, котики в шарфиках, дрова к печке, снегопад у поверхности",
+	},
+	"world_pack": {
+		"file": "world_pack.gd",
+		"title": "свой мир сервера",
+		"timeout_ms": 90000,
+		"desc": "файл worlds/star_garden.json: свои блоки и рецепты, жилы, постройки, жители и главы, слабая гравитация, падение без урона, прыгучее желе; тот же мир по файлу и сиду; сохранение помнит файл; снятие — обычный мир",
 	},
 	"mushroom_biome": {
 		"file": "mushroom_biome.gd",
@@ -809,6 +816,7 @@ func _reset_world() -> void:
 	if World.tilemap:
 		World.tilemap.clear()
 	World.biome = Biomes.MEADOW
+	WorldPack.clear()   # свой мир сервера прошлого сценария — не дальше
 	World.generate(int(scene.get("seed_value")))
 	Game.reset_run()
 	Threat.reset()

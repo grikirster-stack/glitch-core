@@ -575,9 +575,13 @@ static func read_file(path: String) -> String:
 
 ## Текст файла для приветствия: gzip + base64 ("" — без файла).
 static func wire() -> String:
-	if text == "":
+	return encode_wire(text)
+
+
+static func encode_wire(src: String) -> String:
+	if src == "":
 		return ""
-	return Marshalls.raw_to_base64(text.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+	return Marshalls.raw_to_base64(src.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
 
 
 static func from_wire(s: String) -> String:

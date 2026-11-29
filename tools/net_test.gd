@@ -19,7 +19,7 @@ extends SceneTree
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
 const SCHEMA_PROTO: int = 38
-const SCHEMA_HASH: String = "4a4ce609b1970bd3284685954363211c"
+const SCHEMA_HASH: String = "dff7a9b268508f0b8b2c28fc40f1c66b"
 
 const PORT_BASE: int = 24900
 const LOOP: String = "127.0.0.1"
@@ -121,8 +121,18 @@ func _codec() -> void:
 	var welcome: Dictionary = {"ok": false, "reason": "версии разные: хост 0.5.0, у вас 0.4.2",
 			"seed": 4294967295, "slot": 3, "session_name": "Экспедиция Ани", "nick": "Аня 2",
 			"mission": "siege",   # ADR-004: глава кампании хоста
-			"biome": "snow"}      # котолёт: биом мира хоста (PROTO 33)
+			"biome": "snow",      # котолёт: биом мира хоста (PROTO 33)
+			"pack": ""}           # свой мир сервера (PROTO 38)
 	ok("welcome туда-обратно", NetCodec.decode_welcome(NetCodec.encode_welcome(welcome)) == welcome)
+	# Свой мир сервера: файл мира едет в приветствии (gzip+base64) — большой тоже.
+	var pack_src: String = FileAccess.get_file_as_string("res://worlds/star_garden.json")
+	# --script: класс с автозагрузками — через load(), не по имени (tools/README_TESTS.md).
+	var wp = load("res://scripts/world/world_pack.gd")
+	var wire: String = wp.encode_wire(pack_src)
+	welcome["pack"] = wire
+	var wb: PackedByteArray = NetCodec.encode_welcome(welcome)
+	ok("welcome с файлом мира туда-обратно (%d Б)" % wb.size(), pack_src.length() > 1000
+			and NetCodec.decode_welcome(wb) == welcome and wp.from_wire(wire) == pack_src, str(wb.size()))
 
 	# Список игроков
 	var roster: Array = [{"slot": 0, "peer": 1, "uid": -1, "look": 0, "nick": "Хост"},
