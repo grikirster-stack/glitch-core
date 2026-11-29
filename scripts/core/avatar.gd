@@ -164,9 +164,24 @@ const LAMPS: Array[StringName] = [&"lamp", &"lamp2"]
 
 
 ## Индекс части i для рисования: неизвестный этой сборке (≥ VARIANTS[i]) — 0.
+## Скафандра больше нет (решение владельца, ноябрь 2026: «космонавт совсем не нужен»):
+## головы-шлемы 0–3 из старых профилей и чужих сборок рисуются котиком той же по
+## счёту головы.
 static func resolve(look: int, i: int) -> int:
 	var idx: int = Profile.Look.part(look, i)
+	if i == Profile.Look.HELMET:
+		if idx >= VARIANTS[i]:
+			return CAT_HEAD0
+		return idx + CAT_HEAD0 if idx < CAT_HEAD0 else idx
 	return idx if idx < VARIANTS[i] else 0
+
+
+## Сколько вариантов части i можно выбрать в меню и с какого индекса (голова — только
+## котячьи).
+static func pick_range(i: int) -> Vector2i:
+	if i == Profile.Look.HELMET:
+		return Vector2i(CAT_HEAD0, VARIANTS[i])
+	return Vector2i(0, VARIANTS[i])
 
 
 ## Цвет скафандра по look (неизвестный индекс — цвет 0).
@@ -551,19 +566,24 @@ static func _cat_layout(head: int, pack: int, f: int, stride: int, up: float, ai
 	lay["torso"] = mirror(Rect2(-4.0, by, 8.0, leg - by + 1.0), f)
 	lay["chest"] = mirror(Rect2(0.0, by, 4.0, 2.0), f)
 	lay["chest_led"] = mirror(Rect2(1.0, by, 1.0, 1.0), f)   # бубенчик на ошейнике
-	lay["leg_back"] = mirror(Rect2(-4.0 + bx, leg, 3.0, feet - leg - bl), f)
-	lay["boot_back"] = mirror(Rect2(-4.0 + bx, feet - 2.0 - bl, 3.0, 2.0), f)
-	lay["leg_front"] = mirror(Rect2(1.0 + fx, leg, 3.0, feet - leg - fl), f)
-	lay["boot_front"] = mirror(Rect2(1.0 + fx, feet - 2.0 - fl, 3.0, 2.0), f)
+	# Ножки в профиль: ступни носками вперёд (на клетку длиннее вперёд).
+	lay["leg_back"] = mirror(Rect2(-3.0 + bx, leg, 3.0, feet - leg - bl), f)
+	lay["boot_back"] = mirror(Rect2(-3.0 + bx, feet - 2.0 - bl, 4.0, 2.0), f)
+	lay["leg_front"] = mirror(Rect2(0.0 + fx, leg, 3.0, feet - leg - fl), f)
+	lay["boot_front"] = mirror(Rect2(0.0 + fx, feet - 2.0 - fl, 4.0, 2.0), f)
+	# Лапки (отзыв ребёнка: «руки странно выглядят»): ближняя — пухлая, свисает от
+	# плеча и качается в такт шагу, внизу подушечка; дальняя — за телом, видна краем.
+	# Как на рисунке ребёнка: лапки свисают по бокам тела, а не полоской по животу.
 	if work:
-		lay["arm"] = mirror(Rect2(2.0, by + 2.0, 4.0, 2.0), f)
-		lay["glove"] = mirror(Rect2(6.0, by + 2.0, 2.0, 2.0), f)
+		lay["arm"] = mirror(Rect2(2.0, by + 2.0, 5.0, 2.0), f)
+		lay["glove"] = mirror(Rect2(7.0, by + 1.0, 2.0, 4.0), f)
+		lay["arm_over"] = true
 	else:
 		var ax: float = -1.0 if air else float(stride)
-		lay["arm"] = mirror(Rect2(2.0 + ax, by + 2.0, 2.0, 4.0), f)
-		lay["glove"] = mirror(Rect2(2.0 + ax, by + 6.0, 2.0, 1.0), f)
-		var axb: float = -1.0 if air else -float(stride)
-		lay["arm_back"] = mirror(Rect2(-3.0 + axb, by + 2.0, 2.0, 5.0), f)
+		lay["arm"] = mirror(Rect2(4.0 + ax, by + 1.0, 3.0, 4.0), f)
+		lay["glove"] = mirror(Rect2(4.0 + ax, by + 5.0, 3.0, 2.0), f)
+		var axb: float = 1.0 if air else -float(stride)
+		lay["arm_back"] = mirror(Rect2(-7.0 + axb, by + 1.0, 3.0, 6.0), f)
 	match pack:
 		0:	# рюкзачок за спиной
 			lay["backpack"] = mirror(Rect2(-7.0, by + 1.0, 3.0, 5.0), f)
@@ -648,15 +668,19 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 			_fill(canvas, [_row(tail[1], 1.0), _row(tail[2], 1.0)], p1)
 		"tuxedo":
 			_fill(canvas, [tail[3]], p2)
+	# Дальняя лапка — тенью, за рюкзачком.
+	if lay.has("arm_back"):
+		_part(canvas, [lay["arm_back"]], p1 if pat == "points" else shade, out)
 	# Рюкзачок за спиной.
 	if pack == 0:
 		_part(canvas, [lay["backpack"]], CAT_BAG, out)
 		_fill(canvas, [lay["tank"]], CAT_BAG_HI)
-	# Задняя лапка и задняя нога — тенью.
-	if lay.has("arm_back"):
-		_part(canvas, [lay["arm_back"]], p1 if pat == "points" else shade, out)
+	# Задняя нога — тенью.
 	_part(canvas, [lay["leg_back"]], shade, out)
 	_paw(canvas, lay["boot_back"], pat, p1, p2, true)
+	# Ближняя лапка висит сбоку груди — рисуем до тела: контур тела отделяет её.
+	if not lay.get("arm_over", false):
+		_cat_arm(canvas, lay, pat, base, p1, out, f)
 	# Тело.
 	_part(canvas, [t], base, out)
 	match pat:
@@ -734,12 +758,22 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		3:	# очки-гогглы на лбу
 			_part(canvas, [mirror(Rect2(-6.0, hy + 1.0, 12.0, 1.0), f)], CAT_GOGGLE, out)
 			_part(canvas, [mirror(Rect2(-3.0, hy, 3.0, 2.0), f), mirror(Rect2(2.0, hy, 3.0, 2.0), f)], CAT_LENS, out)
-	# Передняя лапка с розовой подушечкой.
-	_part(canvas, [lay["arm"]], p1 if pat == "points" else base, out)
-	_part(canvas, [lay["glove"]], p1 if pat == "points" else base, out)
-	canvas.draw_rect(_row(lay["glove"], 1.0, true), CAT_PINK)
+	# Лапка вперёд (копает, чинит) — поверх тела.
+	if lay.get("arm_over", false):
+		_cat_arm(canvas, lay, pat, base, p1, out, f)
 	if hiding:
 		canvas.draw_rect(Rect2(-13.0, -21.0, 26.0, 34.0), Color(0.4, 0.9, 1.0, 0.5), false, 1.0)
+
+
+## Ближняя лапка одним силуэтом с подушечкой; розовое пятнышко — снизу спереди.
+static func _cat_arm(canvas: CanvasItem, lay: Dictionary, pat: String, base: Color, p1: Color, out: Color,
+		f: int) -> void:
+	var arm_c: Color = p1 if pat == "points" else base
+	_part(canvas, [lay["arm"], lay["glove"]], arm_c, out)
+	var g: Rect2 = lay["glove"]
+	var pad: Rect2 = Rect2(g.end.x - 2.0, g.end.y - 1.0, 2.0, 1.0) if f > 0 \
+			else Rect2(g.position.x, g.end.y - 1.0, 2.0, 1.0)
+	canvas.draw_rect(pad, CAT_PINK)
 
 
 ## Часть котика: контур 1 px вокруг каждого прямоугольника, потом заливка.

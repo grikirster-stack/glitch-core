@@ -153,7 +153,7 @@ func on_hero_died(p: Player) -> void:
 		due.erase(p)
 		_tell_death(p, -1.0, false)
 		if _all_dead():
-			Game.notify("Экспедиция потеряна: погибли все.", Color(0.92, 0.28, 0.34))
+			Game.notify("Все котики выбились из сил.", Color(0.92, 0.28, 0.34))
 			Game.set_state(Game.State.DEAD)
 		return
 	if _all_dead():

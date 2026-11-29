@@ -146,7 +146,7 @@ func _start() -> void:
 
 
 func _intro_notify() -> void:
-	Game.notify("Экспедиция «Кербер-9». Связь с орбитой потеряна.", Color(0.8, 0.9, 1.0))
+	Game.notify("Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени.", Color(0.8, 0.9, 1.0))
 	Game.notify("Выбери сторону лагеря для мастерской. Панели и дверь уже в рюкзаке.", Color(0.5, 0.95, 0.8))
 	Game.notify("Коллектор под открытым небом даёт белый луч для грядки. %s" % ("Копать — тап к стене, строить — блок в хотбаре."
 			if UI.touch_on else "Копать — ЛКМ, строить — ПКМ."), Color(0.85, 0.85, 0.7))
@@ -520,7 +520,7 @@ func _net_start() -> void:
 	if _net.has("host_port") and not Net.is_host():
 		var port: int = int(_net["host_port"])
 		var bind: String = String(_net.get("bind", "*"))
-		var title: String = "Экспедиция " + String(Net.local_profile.get("nick", Net.DEFAULT_NICK))
+		var title: String = "Мурград " + String(Net.local_profile.get("nick", Net.DEFAULT_NICK))
 		if Net.host(port, bind, seed_value, title) == OK:
 			print("СЕТЬ: хост %s:%d, сид %d" % [bind, port, seed_value])
 			_net_load_save()

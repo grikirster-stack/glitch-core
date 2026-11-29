@@ -242,10 +242,16 @@ const HINT_TALK: String = "[E] — поговорить: %s"
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"
 const HINT_HOUSE_HOME: String = "[E] — домой"
 const HINT_HOUSE_OUT: String = "[E] — выйти из домика"
+const HINT_PLANT: String = "ПКМ — посадить семечко (трава, земля; пальма — песок)"
+const HINT_CATCH: String = "[E] — поймать %s"
+const HINT_SWIM: String = "W / пробел — плыть вверх · S — нырнуть · следи за пузырьками"
+const HINT_LIANA: String = "W / S — лезть по лиане · пробел — спрыгнуть"
 ## Растения: потрясти дерево, сорвать цветы; плод в руке — съесть.
 const HINT_SHAKE: String = "[E] — потрясти: %s"
 const HINT_PICK: String = "[E] — сорвать цветы"
 const HINT_RIPENING: String = "%s: плоды ещё зреют"
+const HINT_GROWING: String = "%s растёт: %d %%"
+const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"
 const HINT_EAT: String = "ПКМ — съесть"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
@@ -582,7 +588,8 @@ func _fill_key() -> void:
 	var frac: float = clampf(player.hp / 100.0, 0.0, 1.0)
 	_key[13] = int(206.0 * frac)
 	_key[14] = int(player.hp)
-	_key[15] = int(148.0 * (1.0 - player.emp_cd / player.emp_max))
+	# Импульс и воздух под водой (пузырьки) — в одном слоте ключа.
+	_key[15] = int(148.0 * (1.0 - player.emp_cd / player.emp_max)) + 1000 * int(ceil(player.air * 2.0))
 	_key[16] = player.inv.selected
 	for s in 10:
 		var st: ItemStack = player.inv.get_slot(s)
@@ -703,6 +710,17 @@ func _compute_hint(_pos: Vector2) -> String:
 			return HINT_HOUSE_OUT
 		var owner: int = door.owner_index()
 		return HINT_HOUSE_HOME if owner < 0 else HINT_HOUSE_IN % Village.npc_name(owner)
+	# Рыбка или рачок рядом — поймать.
+	if World.water_life != null and is_instance_valid(World.water_life):
+		var ci: int = World.water_life.near(player.global_position)
+		if ci >= 0:
+			return HINT_CATCH % World.water_life.critter_name(ci)
+	# Под водой — как плыть.
+	if player.head_in_water():
+		return HINT_SWIM
+	# Лиана рядом — как по ней лазить.
+	if not player.on_ground and World.liana_at(player.global_position):
+		return HINT_LIANA
 	# Элитры: в полёте — как править; в падении с элитрами в рюкзаке — как раскрыть.
 	if player.gliding:
 		return HINT_GLIDE
@@ -764,9 +782,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
 	if kind == player.ET_PLANT:
 		var pl = tg["node"]
+		if not bool(pl.call("grown")):
+			return HINT_GROWING % [pl.plant_name(), int(round(float(pl.call("growth")) * 100.0))]
 		if Game.flora_at(int(tg.get("plant", 0))) <= 0:
-			return HINT_RIPENING % pl.plant_name()
-		return HINT_PICK if String(pl.kind) == "bush" else HINT_SHAKE % pl.plant_name()
+			return HINT_RIPENING % pl.plant_name() + HINT_CHOP_TAIL
+		return (HINT_PICK if String(pl.kind) == "bush" else HINT_SHAKE % pl.plant_name()) + HINT_CHOP_TAIL
 	if kind == player.ET_REPAIR:
 		return HINT_REPAIR
 	if kind == player.ET_LOAD:
@@ -834,6 +854,8 @@ func _place_hint() -> String:
 	var st: ItemStack = player.inv.selected_stack()
 	if not st.is_empty() and DB.item_food(st.id) > 0.0:
 		return HINT_EAT
+	if not st.is_empty() and World.seed_kind(st.id) != "":
+		return HINT_PLANT
 	if st.is_empty() or DB.item_place(st.id) == "":
 		return ""
 	var cell: Vector2i = player.building_cell
@@ -4010,6 +4032,17 @@ func _draw() -> void:
 			draw_rect(Rect2(emp_rect.position + Vector2(1, 1), Vector2((emp_rect.size.x - 2) * ef, emp_rect.size.y - 2)),
 					Color(C_BIO, 0.55))
 			_text_outlined(font, emp_rect.position + Vector2(6, 13), "ИМПУЛЬС [Q]" if not UI.touch_on else "Q", fs, Color(C_LINE, 0.95))
+			# Воздух под водой: ряд пузырьков (есть — светлые, кончились — пустые кружки).
+			if player.air < Player.MAX_AIR - 0.01:
+				var bub: int = int(ceil(player.air))
+				for k in int(Player.MAX_AIR):
+					var bc: Vector2 = emp_rect.position + Vector2(8.0 + float(k) * 14.0, emp_rect.size.y + 10.0)
+					draw_circle(bc, 5.0, Color(C_PLATE, 0.85))
+					if k < bub:
+						draw_circle(bc, 4.0, Color(0.62, 0.86, 1.0))
+						draw_rect(Rect2(bc + Vector2(-2.0, -2.0), Vector2(2.0, 2.0)), Color.WHITE)
+					else:
+						draw_arc(bc, 4.0, 0.0, TAU, 12, Color(0.62, 0.86, 1.0, 0.5), 1.0)
 
 		# Карточка «Сейчас» и одна строка подсказки (#160)
 		_draw_card(font)

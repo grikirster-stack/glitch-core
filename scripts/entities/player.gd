@@ -196,6 +196,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			_integrate(dt, sprint)
 
+	_tick_air(dt)
+
 	# Урон от лавы
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
 	if here == IDs.T.LAVA:
@@ -260,6 +262,13 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var target_speed: float = SPRINT_SPEED if sprint else SPEED
 	if hiding:
 		target_speed = SPEED * 0.4
+	var swimming: bool = in_water()
+	if swimming:
+		target_speed *= SWIM_SPEED_K
+	# Лава вязкая: в ней еле идёшь и медленно тонешь (и она жжётся — выбирайся прыжком).
+	var in_lava: bool = World.get_tile_v(World.world_to_cell(global_position)) == IDs.T.LAVA
+	if in_lava:
+		target_speed *= 0.35
 
 	# Горизонталь
 	if absf(move_dir) > 0.01:
@@ -282,23 +291,42 @@ func _integrate(dt: float, sprint: bool) -> void:
 		jumped = true
 
 	# Элитры: новое нажатие прыжка в воздухе раскрывает крылья (как в Minecraft).
+	# На лиане W — лезть, а не крылья.
 	if jump_fresh and not jumped and not on_ground and _coyote <= 0.0 and not climbing \
-			and _can_glide() and has_elytra():
+			and not World.liana_at(global_position) and _can_glide() and has_elytra():
 		_open_wings()
 		_glide(dt, move_dir)
 		return
 
-	# Гравитация
-	vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
+	# Лиана: W — вверх, S — вниз, ничего — висим; пробел — спрыгнуть.
+	var on_liana: bool = _liana_grab(space_fresh)
+	if on_liana:
+		var up_l: bool = _key(KEY_W) or _key(KEY_UP)
+		var down_l: bool = _key(KEY_S) or _key(KEY_DOWN)
+		vel.y = -CLIMB_SPEED if up_l else (CLIMB_SPEED if down_l else 0.0)
+		# Выше верха лианы не залезть: держимся за её верхушку.
+		if up_l and not World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.2)):
+			vel.y = 0.0
+		vel.x *= 0.7
+	elif swimming:
+		_swim(dt, jump_held, jump_fresh)
+	elif in_lava:
+		if jump_fresh:
+			vel.y = JUMP_VELOCITY * 0.55
+		vel.y = minf(vel.y + GRAVITY * 0.3 * dt, 45.0)
+	else:
+		# Гравитация
+		vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
 
 	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
 	var was_climbing: bool = climbing
-	climbing = not on_ground and jump_held and absf(move_dir) > 0.01 and not hiding \
-			and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1)
-	if climbing:
+	var wall_climb: bool = not on_liana and not swimming and not on_ground and jump_held \
+			and absf(move_dir) > 0.01 and not hiding and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1)
+	climbing = on_liana or wall_climb
+	if wall_climb:
 		vel.y = minf(vel.y, -CLIMB_SPEED)
-		if not was_climbing:
-			_sfx_self("step", -16.0, 1.35)
+	if climbing and not was_climbing:
+		_sfx_self("step", -16.0, 1.35)
 
 	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
 	global_position = res["position"]
@@ -317,6 +345,117 @@ func _integrate(dt: float, sprint: bool) -> void:
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
+
+
+# --- Вода (хотелка ребёнка: «продумать плавание и дыхание под водой»).
+## Плавание: W/↑/пробел — вверх, S/↓ — вниз, без клавиш — тихонько тонем; у поверхности
+## прыжок выпрыгивает на берег. Под водой кончается воздух: MAX_AIR секунд, потом
+## DROWN_DMG здоровья в секунду (мягко — игра детская). Всплыл — воздух быстро вернулся.
+const SWIM_SPEED_K: float = 0.62
+const SWIM_UP: float = 120.0
+const SWIM_DOWN: float = 110.0
+const SWIM_SINK: float = 28.0
+const MAX_AIR: float = 10.0
+const AIR_REFILL: float = 4.0
+const DROWN_DMG: float = 6.0
+## Запас воздуха, с.
+var air: float = MAX_AIR
+var _drown_t: float = 0.0
+var _air_warned: bool = false
+
+
+## Тело в воде (середина тела в клетке воды).
+func in_water() -> bool:
+	return World.get_tile_v(World.world_to_cell(global_position)) == IDs.T.WATER
+
+
+## Голова под водой — дышать нечем.
+func head_in_water() -> bool:
+	return World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, -SIZE.y * 0.4))) == IDs.T.WATER
+
+
+func _swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	if up_held and not head_in_water() and jump_fresh:
+		# У поверхности — выпрыгнуть на берег.
+		vel.y = JUMP_VELOCITY * 0.85
+		return
+	var target: float = SWIM_SINK
+	if not head_in_water() and not down:
+		target = 0.0   # голова над водой — держимся на плаву (выпрыгнуть — прыжком)
+	elif up_held:
+		target = -SWIM_UP
+	elif down:
+		target = SWIM_DOWN
+	vel.y = move_toward(vel.y, target, 520.0 * dt)
+
+
+## Воздух и урон под водой. Считают все, кроме марионетки: урон всё равно проходит
+## только там, где его считают (у клиента — на хосте).
+func _tick_air(dt: float) -> void:
+	if dead:
+		return
+	if head_in_water():
+		air = maxf(0.0, air - dt)
+		if air < 3.0 and not _air_warned and _net_view():
+			_air_warned = true
+			_notify("Котику нужен воздух — всплывай!", Color(0.6, 0.85, 1.0))
+		if air <= 0.0:
+			_drown_t += dt
+			if _drown_t >= 1.0:
+				_drown_t = 0.0
+				damage(DROWN_DMG, Vector2.ZERO)
+	else:
+		air = minf(MAX_AIR, air + AIR_REFILL * dt)
+		_drown_t = 0.0
+		if air >= MAX_AIR:
+			_air_warned = false
+
+
+## Поймать рыбку или рачка в озере (E рядом). Живность у каждого своя — ловим у себя.
+func _critter_input() -> void:
+	if not _net_view() or World.water_life == null or not is_instance_valid(World.water_life):
+		return
+	var e: bool = _key(KEY_E)
+	var fresh: bool = e and not _critter_e_prev
+	_critter_e_prev = e
+	if not fresh or house != null:
+		return
+	var i: int = World.water_life.near(global_position)
+	if i < 0:
+		return
+	var line: String = World.water_life.catch(i)
+	if line != "":
+		_notify(line, Color(0.7, 0.9, 1.0))
+		_sfx_self("pickup", -8.0, 1.6)
+		_e_used = true
+
+
+var _critter_e_prev: bool = false
+
+
+## Держимся за лиану (World.liana_at): схватились — W или S у лианы; висим, пока
+## лиана рядом и не нажат пробел.
+var _liana_hold: bool = false
+
+
+func _liana_grab(space_fresh: bool) -> bool:
+	var here: bool = World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4)) \
+			or World.liana_at(global_position + Vector2(0.0, SIZE.y * 0.45))
+	if not here or hiding or _stun > 0.0 or gliding:
+		_liana_hold = false
+		return false
+	if space_fresh and _liana_hold:
+		_liana_hold = false
+		vel.y = JUMP_VELOCITY * 0.75
+		return false
+	var up: bool = _key(KEY_W) or _key(KEY_UP)
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	if up or down:
+		_liana_hold = true
+	if on_ground and down:
+		_liana_hold = false
+	return _liana_hold
 
 
 ## Элитры в рюкзаке. У марионетки рюкзака нет — бит строки STATE.
@@ -466,6 +605,7 @@ func _handle_input(dt: float) -> void:
 	# Домики Мурграда — вид своего героя: войти и выйти решает сам игрок, хосту
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
 	_house_input()
+	_critter_input()
 	if net_role == NetRole.OWNER:   # СЕТЬ (ADR-002): действия своего героя клиента — у хоста
 		return
 	# В домике мир снаружи не копается и не строится; E — только хозяину (поговорить).
@@ -514,7 +654,14 @@ func _handle_input(dt: float) -> void:
 		if in_reach and _slash_at(mouse):
 			_lmb_was = true
 			return
+		# Растение под курсором — рубим (брёвна и семечки; хотелка ребёнка).
+		if _chop_plant(mouse, dt):
+			_lmb_was = true
+			return
 		_flag_denied(cell)
+		if first_press and in_reach and World.is_protected(cell):
+			_notify("Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!",
+					Color(1.0, 0.75, 0.55))
 		if dig_cell.x >= 0:
 			_do_mining(dig_cell, dt)
 		else:
@@ -528,6 +675,7 @@ func _handle_input(dt: float) -> void:
 		mining_progress = 0.0
 		mining_cell = Vector2i(-1, -1)
 		_lmb_was = false
+		_chop_t = 0.0
 
 	# ПКМ ставит, если дотягиваемся. Далеко — одно нажатие говорит «Далеко», но не крутит машину.
 	var rmb: bool = _mouse_down(MOUSE_BUTTON_RIGHT)
@@ -723,7 +871,8 @@ func dig_target(mouse: Vector2) -> Vector2i:
 ## Можно ли копать клетку: твёрдая, не машина и не слишком крепкая (как _do_mining).
 static func can_dig(c: Vector2i) -> bool:
 	var tid: int = World.get_tile_v(c)
-	return tid != IDs.T.AIR and not DB.is_liquid(tid) and DB.tile_hard(tid) <= 100.0
+	return tid != IDs.T.AIR and not DB.is_liquid(tid) and DB.tile_hard(tid) <= 100.0 \
+			and not World.is_protected(c)
 
 
 ## Нажатая ЛКМ на твёрдую клетку под курсором, которую копать нельзя (упёрлись в другую
@@ -858,6 +1007,17 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	var stack: ItemStack = inv.selected_stack()
 	if stack.is_empty():
 		return
+	# Семечко: ПКМ — посадить в клетку над землёй.
+	if World.seed_kind(stack.id) != "":
+		if fresh:
+			var why_seed: String = Game.plant_seed(self, stack.id, cell)
+			if why_seed != "":
+				_notify(why_seed, Color(1.0, 0.75, 0.55))
+			else:
+				inv.remove_at(inv.selected, 1)
+				_sfx_here("place", -10.0, 1.4)
+				_notify("Посажено! Росток вырастет в дерево.", Color(0.7, 1.0, 0.7))
+		return
 	# Еда (яблоко, вишня): ПКМ — съесть, лечит.
 	var food: float = DB.item_food(stack.id)
 	if food > 0.0:
@@ -897,6 +1057,34 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			_sfx_here("place_machine", -8.0)
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
+
+
+## Рубка растения ЛКМ: держишь — копится, дорубил — Game.chop_plant (на хосте).
+var _chop_t: float = 0.0
+var _chop_i: int = -1
+
+
+func _chop_plant(mouse: Vector2, dt: float) -> bool:
+	var pl: Plant = World.plant_at(mouse)
+	if pl == null or pl.global_position.distance_to(global_position) > REACH + 8.0:
+		_chop_t = 0.0
+		return false
+	if _chop_i != pl.index:
+		_chop_i = pl.index
+		_chop_t = 0.0
+	_chop_t += dt
+	noise = maxf(noise, 30.0)
+	mining_progress = clampf(_chop_t / float(Plant.info(pl.kind).get("chop", 1.0)), 0.0, 0.99)
+	if fmod(_chop_t, 0.3) < dt:
+		_sfx_here("mine", -12.0, randf_range(0.7, 0.9))
+		pl.shake()
+	if _chop_t >= float(Plant.info(pl.kind).get("chop", 1.0)):
+		_chop_t = 0.0
+		mining_progress = 0.0
+		var line: String = Game.chop_plant(self, pl.index)
+		if line != "":
+			_notify(line, Color(0.85, 1.0, 0.75))
+	return true
 
 
 ## Съесть плод из руки: здоровье вверх (не выше полного).
@@ -992,11 +1180,6 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var npc: Dictionary = _village_target(pos)
 	if not npc.is_empty():
 		return npc
-	# Яблоня, сакура, цветочный куст — потрясти или сорвать.
-	var pl = World.plant_near(pos, Plant.REACH)
-	if pl != null:
-		return {"kind": ET_PLANT, "cell": World.world_to_cell(pl.global_position), "node": pl,
-				"pos": pl.global_position, "plant": int(pl.index)}
 	var best: Dictionary = {}
 	var best_d: float = INF
 	var off: Dictionary = {}
@@ -1038,6 +1221,12 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var door: Dictionary = _door_target(pos)
 	if not door.is_empty():
 		return door
+	# Яблоня, сакура, цветочный куст — потрясти или сорвать. После машин и дверей:
+	# сирена или горелка рядом с деревом важнее (дерево растёт где попало).
+	var pl = World.plant_near(pos, Plant.REACH)
+	if pl != null:
+		return {"kind": ET_PLANT, "cell": World.world_to_cell(pl.global_position), "node": pl,
+				"pos": pl.global_position, "plant": int(pl.index)}
 	# Рядом нет ничего с особым действием E — разбор: ближайшая машина.
 	return _dismantle_target(pos)
 
@@ -1831,6 +2020,12 @@ func _draw() -> void:
 		_draw_elytra(lay)
 	Avatar.draw(self, lay, look,
 			{"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath})
+	# Под водой — пузырьки от мордочки вверх.
+	if head_in_water():
+		for k in 3:
+			var ph: float = fmod(_breath * 0.7 + float(k) * 0.33, 1.0)
+			var bp: Vector2 = Vector2(float(facing) * 5.0 + roundf(sin(ph * 9.0 + float(k)) * 2.0), -12.0 - ph * 18.0)
+			draw_rect(Rect2(bp.round(), Vector2(2.0, 2.0)), Color(0.75, 0.92, 1.0, 1.0 - ph))
 
 	# Индикатор копки живёт в мировых координатах (луч смотрит на клетку
 	# сам) — его не зеркалим. Луч — из перчатки.

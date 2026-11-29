@@ -60,8 +60,11 @@ const STYLES: Array = [
 		"roofs": [Color("#8A9AD0"), Color("#B0A0E0")]},
 ]
 
-const OUT: Color = Color("#2A1E24")
-const WINDOW: Color = Color("#FFF27A")
+## Мелкие тёмные детали — мягкий тёмно-сливовый, как тени тайлов (не чёрный).
+const OUT: Color = Color("#4A3A44")
+## Рамы окон и вывески — дерево, как дверь-тайл мира.
+const FRAME: Color = Color("#6A4E44")
+const WINDOW: Color = Color("#FFE9A0")
 const WINDOW_HI: Color = Color("#FFFFFF")
 
 var style: int = 0
@@ -470,6 +473,7 @@ func _palette(st: Dictionary, r: RandomNumberGenerator, kind: String) -> Diction
 	var roof: Color = roofs[r.randi_range(0, roofs.size() - 1)]
 	p["roof"] = roof
 	p["roof_line"] = roof.darkened(0.18)
+	p["wall_mat"] = {"garden": "plank", "alien": "panel", "stars": "panel", "scout": "stone"}.get(kind, "brick")
 	if kind != "hero":
 		var k: float = r.randf_range(-0.07, 0.07)
 		p["wall"] = (st["wall"] as Color).lightened(k) if k > 0.0 else (st["wall"] as Color).darkened(-k)
@@ -649,14 +653,8 @@ func _draw_outside(st: Dictionary) -> void:
 	for p in parts:
 		if String(p["roof"]) in ["dome", "obs"]:
 			_draw_dome_roof(p, st)
-		_poly(_wall_poly(p), st["wall"])
+		_poly(_wall_poly(p), st["wall"], String(st.get("wall_mat", "brick")))
 		_draw_band_roof(p, st)
-	if not _brick_pts.is_empty():
-		cv.draw_multiline(_brick_pts, st["line"], 1.0)
-	for q in _quoins:
-		cv.draw_rect(q, (st["line"] as Color).lightened(0.15))
-	for p in parts:
-		_poly_outline(_wall_poly(p))
 	# Крыши поверх стен ещё раз — их полоса лежит на верхушке стены.
 	for p in parts:
 		_draw_band_roof(p, st)
@@ -685,16 +683,21 @@ func _draw_outside(st: Dictionary) -> void:
 		_big_bush(Vector2(wall_w() + 6.0, 0.0), st)
 
 
-## Контур рисунка: заливка многоугольника и чёрная линия 2 px по краю.
-func _poly(pts: PackedVector2Array, fill: Color) -> void:
+## Заливка многоугольника — сплошная или фактурой материала (кирпич, доски, металл,
+## как тайлы мира) — и обводка 1 px на тон темнее заливки.
+func _poly(pts: PackedVector2Array, fill: Color, mat: String = "") -> void:
+	if mat != "" and cv is PixelCanvas:
+		cv.use_pattern(PixelCanvas.material(mat, fill))
 	cv.draw_colored_polygon(pts, fill)
-	_poly_outline(pts)
+	if cv is PixelCanvas:
+		cv.use_pattern(null)
+	_poly_outline(pts, PixelCanvas.edge(fill))
 
 
-func _poly_outline(pts: PackedVector2Array) -> void:
+func _poly_outline(pts: PackedVector2Array, col: Color = OUT) -> void:
 	var closed: PackedVector2Array = pts.duplicate()
 	closed.append(pts[0])
-	cv.draw_polyline(closed, OUT, 2.0)
+	cv.draw_polyline(closed, col, 1.0)
 
 
 ## Кирпич штрихами в прямоугольнике (нора).
@@ -719,9 +722,9 @@ func _draw_chimney(st: Dictionary) -> void:
 	var top: float = float(chimney["top"])
 	var base: float = float(chimney["base"])
 	_poly(PackedVector2Array([Vector2(x, top), Vector2(x + w, top - 1.0), Vector2(x + w + 1.0, base),
-			Vector2(x + 1.0, base)]), st["wall"])
+			Vector2(x + 1.0, base)]), st["wall"], "brick")
 	_poly(PackedVector2Array([Vector2(x - 3.0, top - 5.0), Vector2(x + w + 3.0, top - 6.0),
-			Vector2(x + w + 3.0, top + 1.0), Vector2(x - 3.0, top + 1.0)]), st["roof"])
+			Vector2(x + w + 3.0, top + 1.0), Vector2(x - 3.0, top + 1.0)]), st["roof"], "shingle")
 
 
 ## Крыша толстой полосой со свесами (двускатная, крутая, односкатная), плоская с
@@ -755,27 +758,24 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 				band.append(pt + Vector2(0.0, -th * 0.4))
 			for i in range(line.size() - 1, -1, -1):
 				band.append(line[i] + Vector2(0.0, th * 0.6))
-			_poly(band, st["roof"])
-			for i in line.size() - 1:
-				var a: Vector2 = line[i]
-				var b: Vector2 = line[i + 1]
-				var n: int = int(a.distance_to(b) / 11.0)
-				var dir: Vector2 = (b - a).normalized()
-				for j in range(1, n):
-					var q: Vector2 = a.lerp(b, float(j) / float(n)) + Vector2(0.0, th * 0.1)
-					cv.draw_line(q, q + dir * 5.0 + Vector2(0.0, -4.0), st["roof_line"], 1.0)
+			_poly(band, st["roof"], "shingle")
+			# Светлая кромка сверху — как верхняя грань тайлов мира.
+			var top_edge: PackedVector2Array = PackedVector2Array()
+			for pt in line:
+				top_edge.append(pt + Vector2(0.0, -th * 0.4 + 1.0))
+			cv.draw_polyline(top_edge, (st["roof"] as Color).lightened(0.25), 1.0)
 		"flat":
 			_poly(PackedVector2Array([Vector2(x0 - ovl * 0.5, y0 - 9.0), Vector2(x1 + ovr * 0.5, y0 - 9.0),
-					Vector2(x1 + ovr * 0.5, y0 + 4.0), Vector2(x0 - ovl * 0.5, y0 + 4.0)]), st["roof"])
+					Vector2(x1 + ovr * 0.5, y0 + 4.0), Vector2(x0 - ovl * 0.5, y0 + 4.0)]), st["roof"], "shingle")
 			if bool(p.get("crenel", false)):
 				var x: float = x0 - ovl * 0.5 + 2.0
 				while x + 9.0 < x1 + ovr * 0.5:
 					_poly(PackedVector2Array([Vector2(x, y0 - 16.0), Vector2(x + 9.0, y0 - 16.0),
-							Vector2(x + 9.0, y0 - 9.0), Vector2(x, y0 - 9.0)]), st["roof"])
+							Vector2(x + 9.0, y0 - 9.0), Vector2(x, y0 - 9.0)]), st["roof"], "shingle")
 					x += 16.0
 		"ledge":
 			_poly(PackedVector2Array([Vector2(x0 - 8.0, y0 - 3.0), Vector2(x1 + 8.0, y0 - 3.0),
-					Vector2(x1 + 8.0, y0 + 6.0), Vector2(x0 - 8.0, y0 + 6.0)]), st["roof"])
+					Vector2(x1 + 8.0, y0 + 6.0), Vector2(x0 - 8.0, y0 + 6.0)]), st["roof"], "shingle")
 
 
 ## Стеклянный купол Зелёнчика с антеннами или обсерватория звездочёта.
@@ -784,7 +784,7 @@ func _draw_dome_roof(p: Dictionary, st: Dictionary) -> void:
 	var c: Vector2 = Vector2(rc.position.x + rc.size.x * 0.5, rc.position.y + 2.0)
 	var rad: float = rc.size.x * 0.5 - 4.0
 	if String(p["roof"]) == "obs":
-		cv.draw_circle(c, rad + 2.0, OUT)
+		cv.draw_circle(c, rad + 1.0, PixelCanvas.edge(st["roof"]))
 		cv.draw_circle(c, rad, st["roof"])
 		cv.draw_line(c + Vector2(-rad * 0.4, -6.0), c + Vector2(-rad * 0.16, -rad * 0.75), st["roof_line"], 2.0)
 		cv.draw_line(c + Vector2(rad * 0.4, -6.0), c + Vector2(rad * 0.16, -rad * 0.75), st["roof_line"], 2.0)
@@ -796,10 +796,10 @@ func _draw_dome_roof(p: Dictionary, st: Dictionary) -> void:
 	for side in [-1.0, 1.0]:
 		var base: Vector2 = c + Vector2(side * rad * 0.35, -rad * 0.9)
 		var tip2: Vector2 = base + Vector2(side * 6.0, -14.0)
-		cv.draw_line(base, tip2, OUT, 2.0)
-		cv.draw_circle(tip2, 4.0, OUT)
+		cv.draw_line(base, tip2, PixelCanvas.edge(st["wall"]), 2.0)
+		cv.draw_circle(tip2, 4.0, PixelCanvas.edge(Color("#7AD85A")))
 		cv.draw_circle(tip2, 3.0, Color("#7AD85A"))
-	cv.draw_circle(c, rad + 2.0, OUT)
+	cv.draw_circle(c, rad + 1.0, PixelCanvas.edge(st["roof"]))
 	cv.draw_circle(c, rad, (st["roof"] as Color))
 	cv.draw_arc(c, rad * 0.7, PI * 1.15, PI * 1.45, 8, Color(1.0, 1.0, 1.0, 0.7), 2.0)
 
@@ -817,11 +817,11 @@ func _draw_garden(st: Dictionary) -> void:
 		var th: float = r.randf_range(6.0, 11.0)
 		cv.draw_line(Vector2(tx, 0.0), Vector2(tx, -th), Color("#3E8E3A"), 1.0)
 		var tc: Color = [Color("#ED1C24"), Color("#FFD84A"), Color("#FF8AC0"), Color("#B07AE0")][r.randi_range(0, 3)]
-		cv.draw_rect(Rect2(tx - 2.0, -th - 3.0, 4.0, 4.0), OUT)
+		cv.draw_rect(Rect2(tx - 2.0, -th - 3.0, 4.0, 4.0), PixelCanvas.edge(tc))
 		cv.draw_rect(Rect2(tx - 1.5, -th - 2.5, 3.0, 3.0), tc)
 	if bool(garden["fence"]):
 		var fc: Color = Color("#FFF6EE")
-		cv.draw_rect(Rect2(x0, -9.0, x1 - x0, 2.0), OUT)
+		cv.draw_rect(Rect2(x0, -9.0, x1 - x0, 2.0), PixelCanvas.edge(fc))
 		var x: float = x0 + 1.0
 		while x < x1 - 2.0:
 			_poly(PackedVector2Array([Vector2(x, 0.0), Vector2(x, -10.0), Vector2(x + 2.0, -13.0),
@@ -830,7 +830,7 @@ func _draw_garden(st: Dictionary) -> void:
 
 
 func _flower_box(at: Vector2, w: float) -> void:
-	cv.draw_rect(Rect2(at, Vector2(w, 7.0)), OUT)
+	cv.draw_rect(Rect2(at, Vector2(w, 7.0)), PixelCanvas.edge(Color("#B8705A")))
 	cv.draw_rect(Rect2(at + Vector2(1.0, 1.0), Vector2(w - 2.0, 5.0)), Color("#B8705A"))
 	var cols: Array = [Color("#ED1C24"), Color("#FFD84A"), Color("#FF8AC0")]
 	var n: int = int(w / 6.0)
@@ -838,38 +838,46 @@ func _flower_box(at: Vector2, w: float) -> void:
 		cv.draw_rect(Rect2(at + Vector2(3.0 + float(k) * 6.0, -3.0), Vector2(3.0, 3.0)), cols[k % 3])
 
 
+## Окно 2×2: деревянная рама в тон двери тайла, тёплый свет, крест рамы.
 func _window(at: Vector2, s: float) -> void:
 	var r: Rect2 = Rect2(at, Vector2(s, s))
-	cv.draw_rect(r.grow(2.0), OUT)
+	cv.draw_rect(r.grow(2.0), FRAME)
+	cv.draw_rect(r.grow(1.0), FRAME.lightened(0.18))
 	cv.draw_rect(r, WINDOW)
+	cv.draw_rect(Rect2(at.x, at.y + s - 3.0, s, 3.0), WINDOW.darkened(0.12))
 	# Блики — живые, мерцают поверх картинки (_draw_live).
-	cv.draw_rect(Rect2(at.x + s * 0.5 - 1.0, at.y, 2.0, s), OUT)
-	cv.draw_rect(Rect2(at.x, at.y + s * 0.5 - 1.0, s, 2.0), OUT)
+	cv.draw_rect(Rect2(at.x + s * 0.5 - 1.0, at.y, 2.0, s), FRAME)
+	cv.draw_rect(Rect2(at.x, at.y + s * 0.5 - 1.0, s, 2.0), FRAME)
 
 
 func _round_window(c: Vector2, r: float) -> void:
-	cv.draw_circle(c, r + 2.0, OUT)
+	cv.draw_circle(c, r + 2.0, FRAME)
 	cv.draw_circle(c, r, WINDOW)
-	cv.draw_rect(Rect2(c.x - 1.0, c.y - r, 2.0, r * 2.0), OUT)
-	cv.draw_rect(Rect2(c.x - r, c.y - 1.0, r * 2.0, 2.0), OUT)
+	cv.draw_rect(Rect2(c.x - 1.0, c.y - r, 2.0, r * 2.0), FRAME)
+	cv.draw_rect(Rect2(c.x - r, c.y - 1.0, r * 2.0, 2.0), FRAME)
 	cv.draw_rect(Rect2(c + Vector2(-r * 0.6, -r * 0.6), Vector2(2.0, 4.0)), Color(1.0, 1.0, 0.86))
 
 
 ## Высокая дверь чуть наискось, белая ручка-треугольник с контуром.
 func _door(at: Vector2, h: float, col: Color) -> void:
-	_poly(PackedVector2Array([at, at + Vector2(1.0, -h), at + Vector2(21.0, -h - 1.0), at + Vector2(23.0, 0.0)]), col)
+	_poly(PackedVector2Array([at, at + Vector2(1.0, -h), at + Vector2(21.0, -h - 1.0), at + Vector2(23.0, 0.0)]), col, "plank")
 	var k: Vector2 = at + Vector2(15.0, -h * 0.48)
-	_poly(PackedVector2Array([k, k + Vector2(5.0, 0.0), k + Vector2(2.5, 4.0)]), Color.WHITE)
+	_poly(PackedVector2Array([k, k + Vector2(5.0, 0.0), k + Vector2(2.5, 4.0)]), Color("#FFF8EE"))
 
 
 ## Большой куст с цветами — по рисунку: кругляши с контуром, много цветков.
 func _big_bush(at: Vector2, st: Dictionary) -> void:
 	var blobs: Array = [[-10.0, -11.0, 12.0], [0.0, -22.0, 12.0], [7.0, -9.0, 10.0], [-10.0, -28.0, 9.0], [2.0, -36.0, 7.0]]
+	var bush: Color = st["bush"]
 	for b in blobs:
-		cv.draw_circle(at + Vector2(b[0], b[1]), b[2] + 2.0, OUT)
+		cv.draw_circle(at + Vector2(b[0], b[1]), b[2] + 1.0, PixelCanvas.edge(bush))
+	if cv is PixelCanvas:
+		cv.use_pattern(PixelCanvas.material("leaf", bush))
 	for b in blobs:
-		cv.draw_circle(at + Vector2(b[0], b[1]), b[2], st["bush"])
-	cv.draw_circle(at + Vector2(-4.0, -7.0), 6.0, (st["bush"] as Color).darkened(0.12))
+		cv.draw_circle(at + Vector2(b[0], b[1]), b[2], bush)
+	if cv is PixelCanvas:
+		cv.use_pattern(null)
+	cv.draw_circle(at + Vector2(-4.0, -7.0), 6.0, bush.darkened(0.12))
 	var spots: Array = [Vector2(-16, -14), Vector2(-6, -26), Vector2(4, -18), Vector2(-12, -32), Vector2(8, -8),
 			Vector2(-2, -10), Vector2(2, -34), Vector2(-14, -22), Vector2(6, -27), Vector2(-8, -4)]
 	for p in spots:
@@ -883,14 +891,14 @@ func _heart(c: Vector2) -> void:
 
 
 func _anvil_sign(c: Vector2) -> void:
-	cv.draw_rect(Rect2(c.x - 9.0, c.y - 7.0, 18.0, 12.0), OUT)
+	cv.draw_rect(Rect2(c.x - 9.0, c.y - 7.0, 18.0, 12.0), FRAME)
 	cv.draw_rect(Rect2(c.x - 8.0, c.y - 6.0, 16.0, 10.0), Color("#F2E6CC"))
-	cv.draw_rect(Rect2(c.x - 5.0, c.y - 3.0, 10.0, 2.0), OUT)
-	cv.draw_rect(Rect2(c.x - 2.0, c.y - 1.0, 4.0, 3.0), OUT)
+	cv.draw_rect(Rect2(c.x - 5.0, c.y - 3.0, 10.0, 2.0), Color("#5E6B78"))
+	cv.draw_rect(Rect2(c.x - 2.0, c.y - 1.0, 4.0, 3.0), Color("#5E6B78"))
 
 
 func _sunflower(at: Vector2) -> void:
-	cv.draw_line(at, at + Vector2(0.0, -34.0), OUT, 3.0)
+	cv.draw_line(at, at + Vector2(0.0, -34.0), PixelCanvas.edge(Color("#5CB88A")), 3.0)
 	cv.draw_line(at, at + Vector2(0.0, -34.0), Color("#5CB88A"), 1.0)
 	var c: Vector2 = at + Vector2(0.0, -38.0)
 	for k in 8:
@@ -903,18 +911,18 @@ func _sunflower(at: Vector2) -> void:
 func _draw_burrow(st: Dictionary) -> void:
 	var w: float = float(st["w"])
 	_poly(PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.0, -50.0), Vector2(16.0, -72.0), Vector2(w - 16.0, -72.0),
-			Vector2(w, -50.0), Vector2(w, 0.0)]), st["wall"])
-	_bricks(0.0, w, -70.0, 0.0, st["line"])
+			Vector2(w, -50.0), Vector2(w, 0.0)]), st["wall"], "stone")
 	var dc: Vector2 = Vector2(door_x() + 11.0, -18.0)
-	cv.draw_circle(dc, 17.0, OUT)
+	var dedge: Color = PixelCanvas.edge(st["door"])
+	cv.draw_circle(dc, 16.0, dedge)
 	cv.draw_circle(dc, 15.0, st["door"])
 	cv.draw_rect(Rect2(dc.x - 15.0, dc.y, 30.0, 18.0), st["door"])
-	cv.draw_rect(Rect2(dc.x - 17.0, dc.y, 2.0, 18.0), OUT)
-	cv.draw_rect(Rect2(dc.x + 15.0, dc.y, 2.0, 18.0), OUT)
+	cv.draw_rect(Rect2(dc.x - 16.0, dc.y, 1.0, 18.0), dedge)
+	cv.draw_rect(Rect2(dc.x + 15.0, dc.y, 1.0, 18.0), dedge)
 	cv.draw_rect(Rect2(dc.x + 7.0, dc.y + 2.0, 4.0, 4.0), Color("#E3B341"))
 	_window(Vector2(14.0, -52.0), 22.0)
 	var lamp: Vector2 = Vector2(w * 0.5 - 6.0, -44.0)
-	cv.draw_line(lamp + Vector2(0.0, -10.0), lamp, OUT, 1.0)
+	cv.draw_line(lamp + Vector2(0.0, -10.0), lamp, FRAME, 1.0)
 	cv.draw_circle(lamp, 6.0 + 0.6 * sin(_t * 4.0), Color(1.0, 0.9, 0.5, 0.35))
 	cv.draw_circle(lamp, 3.0, WINDOW)
 	for p in [Vector2(10.0, 0.0), Vector2(20.0, 0.0)]:

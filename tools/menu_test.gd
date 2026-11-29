@@ -332,8 +332,10 @@ class Runner extends Node:
 		for c in Avatar.CAT_COATS:
 			cat_names[String(c["name"])] = true
 		_ok("16 окрасов котика — у каждого своё имя", cat_names.size() == 16)
-		_ok("голова 0 — скафандр, голова 4 — котик",
-				not Avatar.is_cat(0) and Avatar.is_cat(Profile.Look.with_part(0, Profile.Look.HELMET, 4)))
+		_ok("скафандра нет: голова 0 из старых профилей рисуется котиком, голова 4 — котик",
+				Avatar.is_cat(0) and Avatar.resolve(0, Profile.Look.HELMET) == Avatar.CAT_HEAD0
+				and Avatar.is_cat(Profile.Look.with_part(0, Profile.Look.HELMET, 4))
+				and Avatar.pick_range(Profile.Look.HELMET) == Vector2i(Avatar.CAT_HEAD0, Avatar.VARIANTS[1]))
 		_ok("вид 0 — скафандр концепта A (#E8743B)", Avatar.suit_color(0).is_equal_approx(SUIT_DEFAULT))
 		var distinct: Dictionary = {}
 		for c in Avatar.SUIT_COLORS:
@@ -344,9 +346,13 @@ class Runner extends Node:
 			for idx in Profile.Look.SIZE:
 				var v: int = Profile.Look.with_part(0, i, idx)
 				var want: int = idx if idx < Avatar.VARIANTS[i] else 0
+				if i == Profile.Look.HELMET:
+					# Голова — всегда котик: шлемы 0–3 → котики 4–7, неизвестная — первый котик.
+					want = Avatar.CAT_HEAD0 if idx >= Avatar.VARIANTS[i] \
+							else (idx + Avatar.CAT_HEAD0 if idx < Avatar.CAT_HEAD0 else idx)
 				if Avatar.resolve(v, i) != want:
 					wrong.append("часть %d индекс %d" % [i, idx])
-		_ok("неизвестный индекс рисуется как 0", wrong.is_empty(), str(wrong.slice(0, 4)))
+		_ok("неизвестный индекс рисуется как 0 (голова — первым котиком)", wrong.is_empty(), str(wrong.slice(0, 4)))
 		# Индексы шлема/аксессуара/ранца ≥ 4 (из будущих сборок) — вариант 0.
 		var unk: int = Profile.Look.pack(PackedInt32Array([0, 9, 15, 7]))
 		_ok("неизвестные шлем/аксессуар/ранец — раскладка варианта 0",
@@ -485,7 +491,7 @@ class Runner extends Node:
 				and Profile.Look.part(saved, Profile.Look.PACK) == Avatar.VARIANTS[3] - 1
 				and menu.preview.look == saved, "look=%04x" % saved)
 		_ok("подпись части — имя варианта и номер", String(menu.look_labels[1].text).begins_with(
-				Avatar.variant_name(1, 5)) and String(menu.look_labels[1].text).ends_with("6/8"),
+				Avatar.variant_name(1, 5)) and String(menu.look_labels[1].text).ends_with("2/4"),
 				String(menu.look_labels[1].text))
 		_ok("у котика цвет подписан окрасом", String(menu.look_labels[0].text).begins_with("Зелёнчик"),
 				String(menu.look_labels[0].text))
@@ -673,8 +679,8 @@ class Runner extends Node:
 		_ok("«Назад» Android с «По IP» — экран «Вместе по сети»", menu.current_screen == "together")
 		menu.show_screen("main")
 		menu.net_buttons[0].pressed.emit()
-		_ok("«Создать игру» — форма: имя «Экспедиция <ник>», сид пусто, мест 4, порт из профиля",
-				menu.current_screen == "host" and menu.host_name_edit.text == "Экспедиция Аня"
+		_ok("«Создать игру» — форма: имя «Мурград <ник>», сид пусто, мест 4, порт из профиля",
+				menu.current_screen == "host" and menu.host_name_edit.text == "Мурград Аня"
 				and menu.host_seed_edit.text == "" and menu.host_slots == 4
 				and menu.slot_buttons[2].button_pressed and menu.host_port_edit.text == str(menu.profile.port)
 				and not menu.screens["main"].visible)
@@ -1240,6 +1246,8 @@ func _tap_menu() -> void:
 	_ok("меню целиком помещается в %dx%d" % [int(_menu.size.x), int(_menu.size.y)], out.is_empty(),
 			str(out.slice(0, 3)))
 	print("  (тапы по меню)")
+	# Окрас 6 и шарфик — платные в лавке: в тестовом профиле они уже куплены.
+	Shop.grant(Profile.Look.with_part(_menu.profile.look, Profile.Look.COLOR, 6), TestEnv.file(TMP_PROFILE))
 	_tap(_menu.look_arrows[1])
 	_ok("тап по ▶ цвета: цвет 6", Profile.Look.part(_menu.profile.look, Profile.Look.COLOR) == 6
 			and _menu.preview.look == _menu.profile.look, "look=%d" % _menu.profile.look)
@@ -1305,8 +1313,8 @@ func _check_single(sc: Node) -> void:
 	var look: int = int(lv) if lv is int else -1
 	_ok("мир запущен с сидом из меню", int(sc.get("seed_value")) == 4242, str(sc.get("seed_value")))
 	_ok("хардкор галочкой", sc.get("hardcore") == true)
-	_ok("герой в цвете из профиля", Avatar.resolve(look, Profile.Look.COLOR) == 6
-			and Avatar.suit_color(look) == Avatar.SUIT_COLORS[6], "look=%d" % look)
+	_ok("герой-котик в окрасе из профиля", Avatar.resolve(look, Profile.Look.COLOR) == 6
+			and Avatar.is_cat(look) and Avatar.cat_coat(look) == Avatar.CAT_COATS[6], "look=%d" % look)
 	_ok("после меню пауза снята, HUD виден", not paused and (root.get_node("UI") as CanvasLayer).visible)
 
 

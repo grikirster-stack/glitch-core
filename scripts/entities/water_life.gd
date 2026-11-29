@@ -1,0 +1,166 @@
+class_name WaterLife
+extends Node2D
+## Живность озёр Мурры (хотелка ребёнка: «в воду добавим рыбки, рачки и живность»).
+## Рыбки плавают в толще воды и удирают от котика, рачки ходят по дну боком. E рядом —
+## поймать: +1 рыбка-монетка (котики рыбок любят!). Пойманные через время снова в озере.
+##
+## Живность у каждого игрока своя (как облака и лепестки): по сети не ездит, рыбки за
+## улов идут в свой профиль (Game.fish_local).
+
+## Сколько живёт в одном озере.
+const FISH_PER_LAKE: int = 3
+const CRABS_PER_LAKE: int = 2
+## Ближе — E ловит.
+const CATCH_REACH: float = 20.0
+## Через сколько секунд пойманный снова в озере.
+const RESPAWN: float = 90.0
+const FISH_COLORS: Array = [Color("#F0A040"), Color("#6FB8E8"), Color("#FF8AC0"), Color("#FFE070")]
+const CRAB: Color = Color("#E0604A")
+
+## Живность: {"kind": "fish"|"crab", "pos", "dir", "lake", "speed", "col", "gone", "phase"}.
+var critters: Array = []
+var cv = null
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _t: float = 0.0
+
+
+func _ready() -> void:
+	z_index = 2
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+## Заселить озёра мира (World.lakes).
+func populate(seed_v: int) -> void:
+	_rng.seed = seed_v
+	critters.clear()
+	for li in World.lakes.size():
+		for k in FISH_PER_LAKE:
+			critters.append(_spawn("fish", li))
+		for k in CRABS_PER_LAKE:
+			critters.append(_spawn("crab", li))
+
+
+func _spawn(kind: String, li: int) -> Dictionary:
+	var l: Array = World.lakes[li]
+	var x0: int = int(l[0])
+	var w: int = int(l[1])
+	var level: int = int(l[2])
+	var depth: int = int(l[3])
+	var cx: int = x0 + _rng.randi_range(w / 4, w - w / 4)
+	var pos: Vector2 = World.cell_to_world(Vector2i(cx, level + maxi(0, depth / 2)))
+	if kind == "crab":
+		pos = Vector2(pos.x, _bottom_y(pos.x, level))
+	return {"kind": kind, "pos": pos, "dir": 1 if _rng.randf() < 0.5 else -1, "lake": li,
+			"speed": _rng.randf_range(14.0, 26.0) if kind == "fish" else _rng.randf_range(6.0, 10.0),
+			"col": FISH_COLORS[_rng.randi_range(0, FISH_COLORS.size() - 1)], "gone": 0.0,
+			"phase": _rng.randf() * TAU}
+
+
+## Дно под x: верх первой не-воды под уровнем озера (мировой y лапок рачка).
+func _bottom_y(x: float, level: int) -> float:
+	var c: int = World.world_to_cell(Vector2(x, 0.0)).x
+	var y: int = level
+	while y < level + 12 and World.get_tile(c, y) == IDs.T.WATER:
+		y += 1
+	return float(y * World.TILE) - 1.0
+
+
+func _water_at(p: Vector2) -> bool:
+	return World.get_tile_v(World.world_to_cell(p)) == IDs.T.WATER
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	var hero = UI.player
+	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
+	for c in critters:
+		if float(c["gone"]) > 0.0:
+			c["gone"] = float(c["gone"]) - delta
+			if float(c["gone"]) <= 0.0:
+				var fresh: Dictionary = _spawn(String(c["kind"]), int(c["lake"]))
+				c["pos"] = fresh["pos"]
+			continue
+		var pos: Vector2 = c["pos"]
+		var dir: int = int(c["dir"])
+		var speed: float = float(c["speed"])
+		if String(c["kind"]) == "fish":
+			# Котик близко — рыбка удирает в другую сторону, быстрее.
+			if hp.is_finite() and hp.distance_to(pos) < 40.0:
+				dir = 1 if pos.x > hp.x else -1
+				speed *= 2.2
+			var nxt: Vector2 = pos + Vector2(float(dir) * speed * delta, sin(_t * 1.7 + float(c["phase"])) * 6.0 * delta)
+			if not _water_at(nxt + Vector2(float(dir) * 5.0, 0.0)) or not _water_at(nxt):
+				dir = -dir
+			else:
+				pos = nxt
+		else:
+			var nx: float = pos.x + float(dir) * speed * delta
+			var l: Array = World.lakes[int(c["lake"])]
+			if not _water_at(Vector2(nx + float(dir) * 4.0, pos.y - 4.0)) or fmod(_t + float(c["phase"]), 7.0) < delta:
+				dir = -dir
+			else:
+				pos = Vector2(nx, _bottom_y(nx, int(l[2])))
+		c["pos"] = pos
+		c["dir"] = dir
+	queue_redraw()
+
+
+## Ближайшая живность в радиусе r от точки p (−1 — нет).
+func near(p: Vector2, r: float = CATCH_REACH) -> int:
+	var best: int = -1
+	var best_d: float = r
+	for i in critters.size():
+		var c: Dictionary = critters[i]
+		if float(c["gone"]) > 0.0:
+			continue
+		var d: float = (c["pos"] as Vector2).distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+func critter_name(i: int) -> String:
+	return "рыбку" if String(critters[i]["kind"]) == "fish" else "рачка"
+
+
+## Поймать i: +1 рыбка-монетка в свой профиль, живность вернётся через RESPAWN.
+func catch(i: int) -> String:
+	if i < 0 or i >= critters.size() or float(critters[i]["gone"]) > 0.0:
+		return ""
+	var fish: bool = String(critters[i]["kind"]) == "fish"
+	critters[i]["gone"] = RESPAWN
+	Game.fish_local(1)
+	return "Поймал %s! Котики такое любят: +1 рыбка" % ("рыбку" if fish else "рачка")
+
+
+func _draw() -> void:
+	if not PixelCanvas.can_draw():
+		return
+	cv = PixelCanvas.live(self)
+	for c in critters:
+		if float(c["gone"]) > 0.0:
+			continue
+		var p: Vector2 = (c["pos"] as Vector2).round()
+		var d: float = float(c["dir"])
+		if String(c["kind"]) == "fish":
+			var col: Color = c["col"]
+			var wag: float = roundf(sin(_t * 10.0 + float(c["phase"])))
+			cv.draw_rect(Rect2(p.x - 4.0, p.y - 2.0, 8.0, 4.0), PixelCanvas.edge(col))
+			cv.draw_rect(Rect2(p.x - 3.0, p.y - 1.0, 6.0, 2.0), col)
+			cv.draw_rect(Rect2(p.x - 3.0, p.y - 2.0, 5.0, 1.0), col.lightened(0.25))
+			# Хвостик сзади, машет.
+			var tx: float = p.x - d * 6.0 - (1.0 if d > 0.0 else 0.0)
+			cv.draw_rect(Rect2(tx, p.y - 2.0 + wag, 2.0, 4.0), col.darkened(0.15))
+			cv.draw_rect(Rect2(p.x + d * 2.0 - (0.0 if d > 0.0 else 1.0), p.y - 1.0, 1.0, 1.0), Color("#1A1418"))
+		else:
+			var step: float = roundf(fmod(_t * 6.0, 2.0))
+			cv.draw_rect(Rect2(p.x - 3.0, p.y - 4.0, 7.0, 3.0), PixelCanvas.edge(CRAB))
+			cv.draw_rect(Rect2(p.x - 2.0, p.y - 3.0, 5.0, 2.0), CRAB)
+			# Клешни и ножки.
+			cv.draw_rect(Rect2(p.x - 5.0, p.y - 5.0, 2.0, 2.0), CRAB)
+			cv.draw_rect(Rect2(p.x + 4.0, p.y - 5.0, 2.0, 2.0), CRAB)
+			cv.draw_rect(Rect2(p.x - 3.0 + step, p.y - 1.0, 1.0, 1.0), CRAB.darkened(0.3))
+			cv.draw_rect(Rect2(p.x + 2.0 - step, p.y - 1.0, 1.0, 1.0), CRAB.darkened(0.3))
+			cv.draw_rect(Rect2(p.x - 1.0, p.y - 5.0, 1.0, 1.0), Color("#1A1418"))
+			cv.draw_rect(Rect2(p.x + 1.0, p.y - 5.0, 1.0, 1.0), Color("#1A1418"))

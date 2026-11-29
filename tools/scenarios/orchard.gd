@@ -1,0 +1,225 @@
+extends ScenarioBase
+## Сад Мурры (хотелки ребёнка, ноябрь 2026): деревья, семечки, пальмы, лианы, вода.
+##  * яблоню трясут (E) — падают яблоки;
+##  * яблоню рубят (ЛКМ) — брёвна и 1–2 семечка, дерево исчезает;
+##  * семечко сажают (ПКМ) — росток, через время роста — взрослое дерево с плодами;
+##  * срубленное и посаженное переживает сохранение и загрузку;
+##  * на берегах озёр растут пальмы, кокос — еда;
+##  * по лиане лезут W, висят без клавиш, пробел — спрыгнуть;
+##  * блок в воду воду не стирает: сколько было — столько и осталось.
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	await wait(0.3)
+	var apple: Plant = _find_plant("apple")
+	ok("в мире есть яблоня", apple != null)
+	if apple == null:
+		finish()
+		return
+	# --- Потрясти.
+	stand_at_cell(World.world_to_cell(apple.global_position) + Vector2i(1, -1))
+	player.vel = Vector2.ZERO
+	await wait(0.4)
+	var before: int = Game.flora_at(apple.index)
+	hold(KEY_E)
+	await wait(0.12)
+	release(KEY_E)
+	await wait(0.4)
+	ok("E по яблоне — яблоки падают", Game.flora_at(apple.index) < before, "%d → %d" % [before, Game.flora_at(apple.index)])
+	# --- Срубить.
+	var logs0: int = player.inv.count_of(IDs.I.LOG)
+	var seeds0: int = player.inv.count_of(IDs.I.SEED_APPLE)
+	player.inv.selected = 9
+	aim(apple.hit_rect().get_center())
+	press_mouse(MOUSE_BUTTON_LEFT)
+	ok("ЛКМ по яблоне — срублена", await wait_until(func() -> bool: return not apple.alive, 4.0))
+	release_mouse(MOUSE_BUTTON_LEFT)
+	# Подобрать, что упало у ствола.
+	for k in 3:
+		player.global_position = apple.global_position + Vector2(-6.0 + 6.0 * float(k), -12.0)
+		await wait(0.4)
+	ok("брёвна и семечко — в рюкзаке", player.inv.count_of(IDs.I.LOG) >= logs0 + 3
+			and player.inv.count_of(IDs.I.SEED_APPLE) >= seeds0 + 1,
+			"брёвен %d → %d, семечек %d → %d" % [logs0, player.inv.count_of(IDs.I.LOG), seeds0,
+			player.inv.count_of(IDs.I.SEED_APPLE)])
+	ok("срубленную больше не трясут", World.plant_near(apple.reach_point(), Plant.REACH) != apple)
+	# --- Посадить.
+	var spot: Vector2i = _plant_spot(World.world_to_cell(apple.global_position).x)
+	ok("есть место для ростка", spot.x >= 0, str(spot))
+	if spot.x >= 0:
+		stand_at_cell(spot + Vector2i(-2, 0))
+		player.vel = Vector2.ZERO
+		await wait(0.3)
+		player.inv.add(IDs.I.SEED_APPLE, 1)
+		player.inv.selected = _slot_of(IDs.I.SEED_APPLE)
+		var n0: int = World.plants.size()
+		aim(World.cell_to_world(spot))
+		await wait(0.1)
+		ok("с семечком в руке подсказка — посадить", UI.hud.hint_text == HUD.HINT_PLANT, "«%s»" % UI.hud.hint_text)
+		press_mouse(MOUSE_BUTTON_RIGHT)
+		await wait(0.15)
+		release_mouse(MOUSE_BUTTON_RIGHT)
+		await wait(0.2)
+		ok("ПКМ — посажено: новый росток", World.plants.size() == n0 + 1)
+		if World.plants.size() == n0 + 1:
+			var young: Plant = World.plants[n0]
+			ok("росток растёт, плодов нет", not young.grown() and Game.flora_at(young.index) == 0
+					and young.kind == "apple")
+			Game.game_time += float(Plant.info("apple")["grow"]) + 1.0
+			for k in 6:
+				Game._tick_flora(15.0)
+			ok("выросла — снова яблоня с плодами", young.grown() and Game.flora_at(young.index) > 0,
+					"плодов %d" % Game.flora_at(young.index))
+			# --- Сохранение и загрузка.
+			var saved: Dictionary = Game.save_state()
+			young.alive = false
+			apple.alive = true
+			Game.load_state(saved)
+			ok("срубленное и посаженное переживают сохранение", young.alive and not apple.alive)
+	# --- Пальмы и кокосы.
+	var palm: Plant = _find_plant("palm")
+	ok("на берегу озера растёт пальма", palm != null and World.get_tile_v(World.world_to_cell(palm.global_position)) == IDs.T.SAND)
+	ok("кокос — еда", DB.item_food(IDs.I.COCONUT) > 0.0)
+	# --- Плавание, воздух, рыбки.
+	await _check_water()
+	# --- Лиана.
+	await _check_liana()
+	# --- Вода не исчезает от блока.
+	_check_displace()
+	clear_input()
+	finish()
+
+
+func _find_plant(kind: String) -> Plant:
+	for p in World.plants:
+		if is_instance_valid(p) and (p as Plant).kind == kind and (p as Plant).grown():
+			return p
+	return null
+
+
+func _slot_of(id: int) -> int:
+	for i in player.inv.hotbar_size:
+		var st: ItemStack = player.inv.slots[i]
+		if not st.is_empty() and st.id == id:
+			return i
+	return 0
+
+
+## Клетка над травой в стороне от растений — для ростка.
+func _plant_spot(from_x: int) -> Vector2i:
+	for dx in range(4, 40):
+		for side in [1, -1]:
+			var x: int = from_x + dx * side
+			var c: Vector2i = Vector2i(x, World.surface[x] - 1)
+			if World.plant_denial("apple", c) == "" and absi(World.surface[x - 2] - World.surface[x]) <= 1:
+				return c
+	return Vector2i(-1, -1)
+
+
+func _check_liana() -> void:
+	var at: Vector2 = Vector2.INF
+	for i in World.lianas.size():
+		var l: Vector3i = World.lianas[i]
+		if World.liana_len(i) >= 4:
+			at = World.cell_to_world(Vector2i(l.x, l.y + World.liana_len(i) - 1))
+			break
+	ok("в мире есть лиана", at.is_finite())
+	if not at.is_finite():
+		return
+	player.global_position = at
+	player.vel = Vector2.ZERO
+	hold(KEY_W)
+	await wait(0.4)
+	release(KEY_W)
+	await wait(0.15)
+	var y0: float = player.global_position.y
+	ok("W на лиане — лезем вверх", y0 < at.y - 4.0, "%.0f → %.0f" % [at.y, y0])
+	await wait(0.4)
+
+	ok("без клавиш — висим на лиане", absf(player.global_position.y - y0) < 2.0,
+			"%.0f → %.0f" % [y0, player.global_position.y])
+	hold(KEY_SPACE)
+	await wait(0.1)
+	release(KEY_SPACE)
+	await wait(0.6)
+	ok("пробел — спрыгнули", not player.get("_liana_hold"))
+
+
+func _check_water() -> void:
+	if World.lakes.is_empty():
+		return
+	var l: Array = World.lakes[0]
+	var x: int = int(l[0]) + int(l[1]) / 2
+	var level: int = int(l[2])
+	var bottom: Vector2 = World.cell_to_world(Vector2i(x, level + int(l[3]) - 1))
+	player.global_position = bottom
+	player.vel = Vector2.ZERO
+	await wait(0.15)
+	ok("в озере котик плывёт", player.in_water() and player.head_in_water())
+	hold(KEY_W)
+	await wait(2.4)
+	release(KEY_W)
+	await wait(0.2)
+	ok("W — всплыл, голова над водой", player.global_position.y < bottom.y - 12.0 and not player.head_in_water(),
+			"%.0f → %.0f" % [bottom.y, player.global_position.y])
+	player.global_position = bottom
+	player.vel = Vector2.ZERO
+	player.invuln = 0.0
+	player.hp = Player.MAX_HP
+	player.air = 1.5
+	hold(KEY_S)
+	await wait(4.6)   # первый урон гасит обычное восстановление (+6 раз в 6 с), второй — уже нет
+	release(KEY_S)
+	ok("под водой кончился воздух — котику плохо", player.air <= 0.0 and player.hp < Player.MAX_HP,
+			"воздух %.1f, hp %.0f" % [player.air, player.hp])
+	ok("под водой подсказка про пузырьки", UI.hud.hint_text == HUD.HINT_SWIM or UI.hud.hint_text.begins_with("[E] — поймать"),
+			"«%s»" % UI.hud.hint_text)
+	player.invuln = 1.0e9
+	player.global_position = World.cell_to_world(Vector2i(int(l[0]) - 2, level - 1))
+	player.vel = Vector2.ZERO
+	await wait(1.0)
+	ok("над водой воздух возвращается", player.air > 2.0, "%.1f" % player.air)
+	var wl: WaterLife = World.water_life
+	ok("в озёрах живут рыбки и рачки", wl != null and wl.critters.size() >= 4, "%d" % (wl.critters.size() if wl != null else 0))
+	if wl == null:
+		return
+	var fi: int = -1
+	for i in wl.critters.size():
+		if String(wl.critters[i]["kind"]) == "fish" and float(wl.critters[i]["gone"]) <= 0.0:
+			fi = i
+			break
+	if fi >= 0:
+		Game.fish_in_scenario = true
+		var f0: int = Profile.read_fish()
+		player.global_position = wl.critters[fi]["pos"]
+		player.vel = Vector2.ZERO
+		hold(KEY_E)
+		await wait(0.12)
+		release(KEY_E)
+		await wait(0.2)
+		ok("E у рыбки — поймал: +1 рыбка", Profile.read_fish() == f0 + 1 and float(wl.critters[fi]["gone"]) > 0.0,
+				"%d → %d" % [f0, Profile.read_fish()])
+		Game.fish_in_scenario = false
+
+
+func _check_displace() -> void:
+	if World.lakes.is_empty():
+		ok("в мире есть озеро", false)
+		return
+	var l: Array = World.lakes[0]
+	var x: int = int(l[0]) + int(l[1]) / 2
+	var y: int = int(l[2])
+	var before: int = _lake_water(l)
+	World.set_tile(x, y, IDs.T.STONE)
+	World.set_tile(x + 1, y, IDs.T.STONE)
+	var after: int = _lake_water(l)
+	ok("блок в воду — вода вытеснена, не стёрта", after == before, "порций %d → %d" % [before, after])
+
+
+func _lake_water(l: Array) -> int:
+	var sum: int = 0
+	for x in range(int(l[0]) - 8, int(l[0]) + int(l[1]) + 8):
+		for y in range(int(l[2]) - 6, int(l[2]) + int(l[3]) + 2):
+			sum += World.fluid_level(Vector2i(x, y))
+	return sum

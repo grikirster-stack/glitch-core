@@ -92,6 +92,18 @@ var _trees: int = 0
 # без уровней вода не умеет растекаться ровным слоем и не может заполнить
 # яму снизу вверх.
 var fluid: PackedByteArray = PackedByteArray()
+# Лава (хотелка ребёнка: «лава должна течь, но быть вязкой»): уровни 0..LAVA_MAX,
+# шаг раз в LAVA_STEP (вода — 0,05 с). Вниз стекает сразу, вбок — по одной порции и
+# только при перепаде ≥ 2: растекается на 2–3 клетки и густо стоит. Вода рядом —
+# лава застывает камнем. Считает хост; клиенты видят тайлы. В сохранение уровни не
+# пишутся: после загрузки каждая клетка лавы — полная.
+const LAVA_MAX: int = 4
+const LAVA_STEP: float = 0.3
+var lava: PackedByteArray = PackedByteArray()
+var _lava_queue: PackedInt32Array = PackedInt32Array()
+var _lava_queued: PackedByteArray = PackedByteArray()
+var _lava_timer: float = 0.0
+var lava_ticks: int = 0
 var _fluid_queue: PackedInt32Array = PackedInt32Array()  # клетки на пересчёт
 var _fluid_queued: PackedByteArray = PackedByteArray()   # флаг «уже в очереди»
 var _fluid_timer: float = 0.0
@@ -370,8 +382,13 @@ func generate(p_seed: int) -> void:
 	# --- 10a. Мурград — деревня котиков (docs/cats.md). После вентиляций и без
 	# ГСЧ мира: места вентиляций и остальной мир не сдвигаются.
 	_place_village()
+	# --- 10a'. Озёра-оазисы с песчаными берегами (своё ГСЧ): воды больше, на берегах
+	# растут пальмы, в воде — живность.
+	_place_lakes()
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
+	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
+	_place_lianas()
 
 	# --- 11. Страховка: ничего не должно висеть в воздухе --------------------
 	_fix_floating_trees()
@@ -379,8 +396,9 @@ func generate(p_seed: int) -> void:
 	# --- 11. Небесный тайник (#60): после деревьев, на своём ГСЧ -----------
 	_place_sky_cache()
 
-	# --- 11a. Вода: уровни по готовому миру ----------------------------------
+	# --- 11a. Вода и лава: уровни по готовому миру ---------------------------
 	_init_fluid_from_tiles()
+	_init_lava_from_tiles()
 
 	# --- 12. Визуализация, свет, поиск пути ----------------------------------
 	var t_sync: int = Time.get_ticks_usec()
@@ -1526,6 +1544,10 @@ func _process(delta: float) -> void:
 	_explore_tick()   # туман войны (#59): работа только при смене клетки героя
 	_defense_tick(delta)   # оборона (#31): шлюзы и решётки, раз в 0.1 с
 	_beams_tick()     # луч (#164): не чаще раза в кадр, только если мир изменился
+	_lava_timer += delta
+	if _lava_timer >= LAVA_STEP:
+		_lava_timer = 0.0
+		_lava_tick()
 	_fluid_timer += delta
 	if _fluid_timer < FLUID_STEP:
 		return
@@ -1766,6 +1788,146 @@ func fluid_pending() -> int:
 
 
 ## Обновляет тайл и картинку клетки по текущему уровню воды.
+# ------------------------------------------------------------ ЛАВА
+func _init_lava_from_tiles() -> void:
+	lava = PackedByteArray()
+	lava.resize(W * H)
+	lava.fill(0)
+	_lava_queued = PackedByteArray()
+	_lava_queued.resize(W * H)
+	_lava_queued.fill(0)
+	_lava_queue = PackedInt32Array()
+	for i in tiles.size():
+		if tiles[i] == IDs.T.LAVA:
+			lava[i] = LAVA_MAX
+
+
+func _lava_mark(idx: int) -> void:
+	if idx < 0 or idx >= _lava_queued.size() or _lava_queued[idx] != 0:
+		return
+	_lava_queued[idx] = 1
+	_lava_queue.append(idx)
+
+
+## Клетка и соседи — в очередь лавы (только те, где лава есть).
+func _lava_mark_around(x: int, y: int) -> void:
+	if lava.size() != W * H:
+		return
+	for d in [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		var c: Vector2i = Vector2i(x, y) + d
+		if c.x < 0 or c.x >= W or c.y < 0 or c.y >= H:
+			continue
+		var i: int = c.y * W + c.x
+		if tiles[i] == IDs.T.LAVA:
+			_lava_mark(i)
+
+
+func lava_level(c: Vector2i) -> int:
+	if c.x < 0 or c.x >= W or c.y < 0 or c.y >= H or lava.size() != W * H:
+		return 0
+	return int(lava[c.y * W + c.x])
+
+
+func _lava_tick() -> void:
+	if not Net.is_authority() or _lava_queue.is_empty():
+		return
+	lava_ticks += 1
+	var batch: PackedInt32Array = _lava_queue
+	_lava_queue = PackedInt32Array()
+	for i in batch.size():
+		_lava_queued[batch[i]] = 0
+	for i in batch.size():
+		_lava_step(batch[i])
+
+
+func _lava_step(idx: int) -> void:
+	if tiles[idx] != IDs.T.LAVA or lava[idx] == 0:
+		return
+	var x: int = idx % W
+	var y: int = idx / W
+	# Вода рядом — лава остывает и становится камнем.
+	for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+		if get_tile(x + d.x, y + d.y) == IDs.T.WATER:
+			lava[idx] = 0
+			set_tile(x, y, IDs.T.STONE)
+			return
+	var level: int = int(lava[idx])
+	# Вниз — сколько влезет.
+	if y + 1 < H:
+		var bi: int = idx + W
+		var b: int = tiles[bi]
+		if b == IDs.T.AIR or (b == IDs.T.LAVA and int(lava[bi]) < LAVA_MAX):
+			var have: int = int(lava[bi]) if b == IDs.T.LAVA else 0
+			var mv: int = mini(level, LAVA_MAX - have)
+			lava[bi] = have + mv
+			level -= mv
+			lava[idx] = level
+			if b != IDs.T.LAVA:
+				set_tile(x, y + 1, IDs.T.LAVA)
+			else:
+				_lava_mark(bi)
+			if level == 0:
+				set_tile(x, y, IDs.T.AIR)
+				return
+			_lava_mark(idx)
+	# Вбок — вязко: по одной порции и только с перепадом ≥ 2.
+	if level < 2:
+		return
+	var order: Array = [-1, 1] if lava_ticks % 2 == 0 else [1, -1]
+	for d in order:
+		if level < 2:
+			break
+		var nx: int = x + int(d)
+		if nx < 0 or nx >= W:
+			continue
+		var ni: int = idx + int(d)
+		var t: int = tiles[ni]
+		if t != IDs.T.AIR and t != IDs.T.LAVA:
+			continue
+		var nl: int = int(lava[ni]) if t == IDs.T.LAVA else 0
+		if nl > level - 2:
+			continue
+		lava[ni] = nl + 1
+		level -= 1
+		lava[idx] = level
+		if t != IDs.T.LAVA:
+			set_tile(nx, y, IDs.T.LAVA)
+		else:
+			_lava_mark(ni)
+		_lava_mark(idx)
+
+
+## Вытеснить amount порций воды из клетки (x, y): обходом по связанной воде — сначала
+## вверх — доливаем неполные клетки, а у поверхности наливаем в пустые. Объём воды
+## сохраняется; уходит он, только если вокруг совсем некуда (сплошной камень).
+func _displace_fluid(x: int, y: int, amount: int) -> void:
+	var queue: Array[Vector2i] = [Vector2i(x, y)]
+	var seen: Dictionary = {Vector2i(x, y): true}
+	var guard: int = 0
+	while not queue.is_empty() and amount > 0 and guard < 6000:
+		guard += 1
+		var c: Vector2i = queue.pop_front()
+		for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			var n: Vector2i = c + d
+			if amount <= 0 or seen.has(n) or not in_bounds(n.x, n.y):
+				continue
+			seen[n] = true
+			var ni: int = n.y * W + n.x
+			var t: int = tiles[ni]
+			if t != IDs.T.WATER and t != IDs.T.AIR:
+				continue
+			var room: int = FLUID_MAX - int(fluid[ni])
+			if room > 0:
+				var add: int = mini(room, amount)
+				fluid[ni] = int(fluid[ni]) + add
+				amount -= add
+				_set_fluid_cell(n.x, n.y)
+				_fluid_mark(ni)
+			# Дальше идём только по воде: по сухому воздуху вода не прыгает.
+			if t == IDs.T.WATER:
+				queue.append(n)
+
+
 func _set_fluid_cell(x: int, y: int) -> void:
 	var idx: int = y * W + x
 	if _net_track:   # СЕТЬ (ADR-002): уровень клетки — в батч хоста
@@ -1776,6 +1938,7 @@ func _set_fluid_cell(x: int, y: int) -> void:
 	if old == id:
 		return
 	tiles[idx] = id
+	_lava_mark_around(x, y)   # вода пришла к лаве — лава застынет
 	if tilemap:
 		_set_cell_visual(x, y, id, old)
 
@@ -2057,12 +2220,26 @@ func set_tile(x: int, y: int, id: int) -> void:
 	var idx: int = y * W + x
 	var old: int = tiles[idx]
 	tiles[idx] = id
+	if lava.size() == W * H:
+		if id == IDs.T.LAVA:
+			if lava[idx] == 0:
+				lava[idx] = LAVA_MAX
+		else:
+			lava[idx] = 0
+		_lava_mark_around(x, y)
+	var pushed: int = 0
 	if fluid.size() == W * H:
 		if id == IDs.T.WATER:
 			if fluid[idx] < FLUID_VISIBLE:
 				fluid[idx] = FLUID_MAX
 		else:
+			# Блок в воду — вода не исчезает, а вытесняется к поверхности (отзыв
+			# ребёнка: «замостил блоками — и озеро пропало»). Считает хост.
+			if DB.tile_solid(id) and Net.is_authority():
+				pushed = int(fluid[idx])
 			fluid[idx] = 0
+	if pushed > 0:
+		_displace_fluid(x, y, pushed)
 	# Вода рядом с изменившейся клеткой могла потечь или притечь.
 	_fluid_mark_cell(x, y)
 	_fluid_mark_cell(x - 1, y)
@@ -3401,6 +3578,7 @@ func load_state(d: Dictionary) -> bool:
 			_update_astar(x, y)
 			_update_lights_around(x, y)
 	fluid = f.duplicate()
+	_init_lava_from_tiles()
 	explored = e.duplicate()
 	var s: PackedInt32Array = d.get("surface", PackedInt32Array())
 	if s.size() == W and s != surface:
@@ -3592,6 +3770,9 @@ const VILLAGE_OFFSETS: Array[int] = [80, -80, 100, -100, 124, -124, 150, -150, 1
 
 ## Центр деревни (клетка пола; x = -1 — деревни в этом мире нет).
 var village_cell: Vector2i = Vector2i(-1, -1)
+## Фундамент Мурграда: клетки, которые не копаются (Rect2i в клетках) — пол улицы,
+## пол норы, островок. Иначе подкопал — домик и котик висят в воздухе (отзыв ребёнка).
+var protected_rects: Array[Rect2i] = []
 ## Жители текущего мира (VillageCat), по номеру в Village.NPCS.
 var village_npcs: Array = []
 ## Домики (VillageHouse) текущего мира.
@@ -3605,6 +3786,7 @@ func _clear_village() -> void:
 			n.queue_free()
 	village_npcs.clear()
 	village_houses.clear()
+	protected_rects.clear()
 	if is_instance_valid(_village_sign):
 		_village_sign.queue_free()
 	_village_sign = null
@@ -3622,6 +3804,8 @@ func _place_village() -> void:
 	_flatten(cx, VILLAGE_HALF)
 	var floor_y: int = surface[cx]
 	village_cell = Vector2i(cx, floor_y)
+	# Пол улицы и два ряда под ним (колодец к норе — справа, за улицей).
+	protected_rects.append(Rect2i(cx - VILLAGE_HALF, floor_y, 2 * VILLAGE_HALF - 8, 3))
 	var homes: Dictionary = {}   # житель → точка, где он стоит
 	_place_street(cx, floor_y, homes)
 	# Нора разведчика: комната в породе, к ней колодец у края деревни (вниз —
@@ -3637,6 +3821,7 @@ func _place_village() -> void:
 		set_tile_raw(bx, y, IDs.T.AIR)
 		set_tile_raw(bx - 1, y, IDs.T.AIR)
 	set_tile_raw(bx - bw + 1, bfloor - 1, IDs.T.LIGHT_CRYSTAL)
+	protected_rects.append(Rect2i(bx - bw, bfloor, bw - 1, 3))
 	var burrow: VillageHouse = _village_house_at(int(VILLAGE_BURROW[0]), Vector2i(bx - bw + 2, bfloor), 12)
 	homes[burrow.owner_index()] = Vector2i(bx - bw + 10, bfloor)
 	# Небесный островок: дёрн на камне и лесенка из уступов — 2 клетки вверх,
@@ -3649,6 +3834,7 @@ func _place_village() -> void:
 			set_tile_raw(x, y, IDs.T.AIR)
 		set_tile_raw(x, sy, IDs.T.GRASS)
 		set_tile_raw(x, sy + 1, IDs.T.DIRT)
+	protected_rects.append(Rect2i(sx, sy, sw, 2))
 	var step_y: int = floor_y - 3
 	var k: int = 0
 	while step_y > sy:
@@ -3735,6 +3921,14 @@ func _village_house_at(style: int, cell: Vector2i, budget: int) -> VillageHouse:
 	return h
 
 
+## Клетка — фундамент Мурграда (не копается).
+func is_protected(c: Vector2i) -> bool:
+	for r in protected_rects:
+		if r.has_point(c):
+			return true
+	return false
+
+
 ## Дом жителя i (null — нет).
 func house_of(i: int) -> VillageHouse:
 	for h in village_houses:
@@ -3812,6 +4006,7 @@ var plants: Array = []
 const PLANT_SALT: int = 0x504C4E54   # «PLNT»
 ## Сколько растений по лугам (кроме деревенских), не ближе этого друг к другу.
 const PLANTS_WILD: int = 24
+const PALMS_MAX: int = 6
 const PLANT_GAP: int = 9
 
 
@@ -3870,6 +4065,277 @@ func _place_plants() -> void:
 			continue
 		_add_plant(String(kinds[r.randi_range(0, kinds.size() - 1)]), x, ground)
 		taken.append(x)
+	_place_palms(r, taken)
+
+
+## Пальмы — на песке у воды (берега озёр), до PALMS_MAX штук, не теснее PLANT_GAP.
+func _place_palms(r: RandomNumberGenerator, taken: Array[int]) -> void:
+	var palms: int = 0
+	for x in range(8, W - 9):
+		if palms >= PALMS_MAX:
+			return
+		var ground: int = surface[x]
+		if get_tile(x, ground) != IDs.T.SAND or ground > SEA_LEVEL or absi(x - W / 2) <= 26:
+			continue
+		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
+			continue
+		var near_water: bool = false
+		for c in range(x - 10, x + 11):
+			if c >= 0 and c < W and get_tile(c, surface[c]) == IDs.T.WATER or (c >= 0 and c < W
+					and get_tile(c, surface[c] - 1) == IDs.T.WATER):
+				near_water = true
+				break
+		if not near_water:
+			continue
+		var ok_spot: bool = true
+		for t in taken:
+			if absi(t - x) < PLANT_GAP:
+				ok_spot = false
+				break
+		for c in range(x - 1, x + 2):
+			if absi(surface[c] - ground) > 1 or get_tile(c, ground - 1) != IDs.T.AIR:
+				ok_spot = false
+		if not ok_spot or r.randf() > 0.75:
+			continue
+		_add_plant("palm", x, ground)
+		taken.append(x)
+		palms += 1
+
+
+# ------------------------------------------------------------ ОЗЁРА
+## Озёра на поверхности: [левый край, ширина, уровень воды, глубина]. Вода вровень с
+## самой низкой землёй участка, дно и стенки — песок (вода не утекает в пещеры),
+## по бокам песчаные пляжи. Подальше от базы, деревни и мелких руин.
+var lakes: Array = []
+const LAKE_SALT: int = 0x4C616B65
+const LAKES_MAX: int = 3
+## Рыбки и рачки озёр (WaterLife; у каждого игрока свои).
+var water_life: WaterLife = null
+
+
+func _place_lakes() -> void:
+	lakes.clear()
+	if is_instance_valid(water_life):
+		water_life.queue_free()
+	water_life = null
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ LAKE_SALT
+	var tries: int = 0
+	while lakes.size() < LAKES_MAX and tries < 60:
+		tries += 1
+		var w: int = r.randi_range(14, 22)
+		var x0: int = r.randi_range(16, W - 16 - w)
+		var x1: int = x0 + w
+		if x1 + 6 > W / 2 - 40 and x0 - 6 < W / 2 + 40:
+			continue
+		if village_cell.x >= 0 and x1 + 6 > village_cell.x - VILLAGE_HALF - 12 \
+				and x0 - 6 < village_cell.x + VILLAGE_HALF + 12:
+			continue
+		var clash: bool = false
+		for l in lakes:
+			if x1 + 24 > int(l[0]) and x0 - 24 < int(l[0]) + int(l[1]):
+				clash = true
+		for rc in ruin_caches:
+			if absi(int(rc.get("cx", -999)) - (x0 + x1) / 2) < w and int(rc.get("floor", 999)) < surface[x0] + 14:
+				clash = true
+		if clash:
+			continue
+		var lo: int = H
+		var hi: int = 0
+		for x in range(x0 - 4, x1 + 5):
+			lo = mini(lo, surface[x])
+			hi = maxi(hi, surface[x])
+		if hi - lo > 4 or hi > H - 40:
+			continue
+		# Рядом уже есть вода (лужа или подземный карман) — раскопка пляжа её распечатает,
+		# и она потечёт сама по себе. Такое место пропускаем.
+		var wet: bool = false
+		for x in range(x0 - 8, x1 + 9):
+			for y in range(lo - 8, hi + 10):
+				if get_tile(x, y) == IDs.T.WATER:
+					wet = true
+		if wet:
+			continue
+		var depth: int = r.randi_range(3, 5)
+		_carve_lake(x0, w, hi, depth)
+		lakes.append([x0, w, hi, depth])
+	if not lakes.is_empty():
+		var life: WaterLife = WaterLife.new()
+		add_world_node(life)
+		life.populate(int(world_seed) ^ LAKE_SALT)
+		water_life = life
+
+
+func _carve_lake(x0: int, w: int, level: int, depth: int) -> void:
+	# Пляжи и сам участок — вровень с уровнем воды; деревья — целиком прочь.
+	for x in range(x0 - 4, x0 + w + 4):
+		_remove_tree_at(x)
+		for y in range(0, level):
+			if get_tile(x, y) != IDs.T.AIR and y >= surface[x] - 1:
+				set_tile_raw(x, y, IDs.T.AIR)
+		surface[x] = level
+		set_tile_raw(x, level, IDs.T.SAND)
+		set_tile_raw(x, level + 1, IDs.T.SAND)
+	# Чаша: глубже к середине; вода от уровня вниз, под ней и по бокам — песок.
+	for i in w:
+		var x: int = x0 + i
+		var t: float = (float(i) + 0.5) / float(w)
+		var d: int = maxi(1, int(round(float(depth) * sin(PI * t))))
+		for k in d:
+			set_tile_raw(x, level + k, IDs.T.WATER)
+		for k in 2:
+			set_tile_raw(x, level + d + k, IDs.T.SAND)
+	for i in range(-1, w + 1):
+		var x2: int = x0 + i
+		for y in range(level, level + depth + 3):
+			if get_tile(x2, y) == IDs.T.WATER:
+				continue
+			var by_water: bool = get_tile(x2 - 1, y) == IDs.T.WATER or get_tile(x2 + 1, y) == IDs.T.WATER \
+					or get_tile(x2, y - 1) == IDs.T.WATER
+			if by_water and not DB.tile_solid(get_tile(x2, y)):
+				set_tile_raw(x2, y, IDs.T.SAND)
+
+
+# ------------------------------------------------------------ ЛИАНЫ
+## Лианы: Vector3i(x, верхняя клетка, длина). Висят с потолков пещер у поверхности и
+## из-под крон; лазают по ним W/S. Выкопали опору или застроили — лиана короче или
+## пропала (liana_len считает по тайлам, отдельного состояния нет — и по сети тоже).
+var lianas: Array = []
+var _liana_cells: Dictionary = {}
+var _liana_layer: Node2D = null
+const LIANA_SALT: int = 0x4C69616E
+const LIANAS_MAX: int = 140
+
+
+func _place_lianas() -> void:
+	lianas.clear()
+	_liana_cells.clear()
+	if is_instance_valid(_liana_layer):
+		_liana_layer.queue_free()
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ LIANA_SALT
+	for x in range(6, W - 6):
+		if lianas.size() >= LIANAS_MAX:
+			break
+		if absi(x - W / 2) <= 26:
+			continue
+		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 2:
+			continue
+		var y: int = maxi(1, surface[x] - 12)
+		var y_end: int = mini(H - 10, surface[x] + 45)
+		while y < y_end:
+			var above: int = get_tile(x, y - 1)
+			var hang: bool = above == IDs.T.LEAVES or (DB.tile_solid(above) and y > surface[x])
+			if get_tile(x, y) == IDs.T.AIR and hang and not _liana_cells.has(Vector2i(x - 1, y)):
+				var air: int = 0
+				while air < 9 and get_tile(x, y + air) == IDs.T.AIR:
+					air += 1
+				var chance: float = 0.3 if above == IDs.T.LEAVES else 0.06
+				if air >= 3 and r.randf() < chance:
+					var ln: int = mini(r.randi_range(2, 4) if above == IDs.T.LEAVES else r.randi_range(3, 7), air - 1)
+					lianas.append(Vector3i(x, y, ln))
+					for k in ln:
+						_liana_cells[Vector2i(x, y + k)] = lianas.size() - 1
+					y += air
+					continue
+			y += 1
+	var layer: LianaLayer = LianaLayer.new()
+	add_world_node(layer)
+	_liana_layer = layer
+
+
+## Сколько клеток лианы i висит сейчас (0 — опору выкопали).
+func liana_len(i: int) -> int:
+	if i < 0 or i >= lianas.size():
+		return 0
+	var l: Vector3i = lianas[i]
+	var above: int = get_tile(l.x, l.y - 1)
+	if above != IDs.T.LEAVES and not DB.tile_solid(above):
+		return 0
+	var n: int = 0
+	while n < l.z and get_tile(l.x, l.y + n) == IDs.T.AIR:
+		n += 1
+	return n
+
+
+## В точке p (мировые px) висит лиана — за неё можно держаться.
+func liana_at(p: Vector2) -> bool:
+	var c: Vector2i = world_to_cell(p)
+	var i: int = int(_liana_cells.get(c, -1))
+	if i < 0:
+		return false
+	return c.y - (lianas[i] as Vector3i).y < liana_len(i)
+
+
+## Растение под точкой мира (ЛКМ — срубить); null — нет.
+func plant_at(point: Vector2) -> Plant:
+	for p in plants:
+		if is_instance_valid(p) and (p as Plant).alive and (p as Plant).hit_rect().has_point(point):
+			return p
+	return null
+
+
+## Вид растения из семечка ("" — не семечко).
+func seed_kind(item_id: int) -> String:
+	return String(Plant.SEED_KIND.get(item_id, ""))
+
+
+## Посадить семечко kind в клетку cell (над землёй): почему нельзя ("" — можно).
+func plant_denial(kind: String, cell: Vector2i) -> String:
+	if not in_bounds(cell.x, cell.y) or get_tile_v(cell) != IDs.T.AIR:
+		return "Сажают в пустую клетку над землёй"
+	var soil: int = get_tile(cell.x, cell.y + 1)
+	var want: String = String(Plant.info(kind).get("soil", "grass"))
+	if want == "sand" and soil != IDs.T.SAND:
+		return "Пальма растёт только на песке"
+	if want == "grass" and soil != IDs.T.GRASS and soil != IDs.T.DIRT and soil != IDs.T.MOSS:
+		return "Сажают на траву или землю"
+	for c in range(cell.y - 3, cell.y):
+		if get_tile(cell.x, c) != IDs.T.AIR:
+			return "Над ростком нужно место"
+	for p in plants:
+		if is_instance_valid(p) and (p as Plant).alive \
+				and absi(world_to_cell((p as Plant).global_position).x - cell.x) < 3:
+			return "Слишком близко к другому растению"
+	return ""
+
+
+## Посаженное растение (born — Game.game_time): в конец списка, номера не съезжают.
+func add_planted(kind: String, x: int, ground: int, born: float) -> Plant:
+	_add_plant(kind, x, ground)
+	var p: Plant = plants[plants.size() - 1]
+	p.born = born
+	return p
+
+
+## Растения мира для сети и сохранения: [вид, x, y земли, born, растёт] по номерам.
+func plant_specs() -> Array:
+	var out: Array = []
+	for p in plants:
+		if not is_instance_valid(p):
+			out.append(["", 0, 0, -1.0, false])
+			continue
+		var c: Vector2i = world_to_cell((p as Plant).global_position)
+		out.append([(p as Plant).kind, c.x, c.y, (p as Plant).born, (p as Plant).alive])
+	return out
+
+
+## Применить список растений (клиент — с хоста, загрузка — из сохранения): новые —
+## дописать, срубленные — убрать, посаженные — время посадки.
+func apply_plant_specs(specs: Array) -> void:
+	for i in specs.size():
+		var s = specs[i]
+		if not (s is Array) or (s as Array).size() < 5:
+			continue
+		if i >= plants.size():
+			if String(s[0]) == "" or not Plant.KINDS.has(String(s[0])):
+				continue
+			_add_plant(String(s[0]), int(s[1]), int(s[2]))
+		var p = plants[i]
+		if not is_instance_valid(p):
+			continue
+		(p as Plant).born = float(s[3])
+		(p as Plant).alive = bool(s[4])
 
 
 func _add_plant(kind: String, x: int, ground: int) -> void:
@@ -3879,12 +4345,12 @@ func _add_plant(kind: String, x: int, ground: int) -> void:
 	plants.append(p)
 
 
-## Растение, до которого E достаёт из точки pos (null — нет).
+## Растение, до которого E достаёт из точки pos (null — нет). Срубленные — мимо.
 func plant_near(pos: Vector2, reach: float) -> Plant:
 	var best: Plant = null
 	var best_d: float = reach
 	for p in plants:
-		if not is_instance_valid(p):
+		if not is_instance_valid(p) or not (p as Plant).alive:
 			continue
 		var d: float = (p as Plant).reach_point().distance_to(pos)
 		if d < best_d:
