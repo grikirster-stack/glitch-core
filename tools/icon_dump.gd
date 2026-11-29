@@ -2,7 +2,7 @@ extends SceneTree
 ## Иконка игры (#141, котики — ноябрь 2026): мордочка котика Пятныша на ночном небе Мурры
 ## со спорами, одна строка (подбородок) сдвинута глитчем — Ядро Мурры глючит.
 ##
-## Единственный источник рисунка — карта 16×16 ниже (сетка тайла, 1 символ = 1 пиксель
+## Единственный источник рисунка — карта N×N (32×32) ниже (сетка тайла, 1 символ = 1 пиксель
 ## иконки). Скрипт пишет из неё icon.svg (только <rect> по сетке), а все PNG рендерит
 ## из SVG через Image.load_svg_from_string — то есть из того же рисунка:
 ##   godot --headless --path . --script res://tools/icon_dump.gd
@@ -17,6 +17,11 @@ extends SceneTree
 ##                                                    на тёмном и светлом фоне + adaptive в круге.
 ## Все размеры — целое число пикселей на клетку, поэтому края чёткие без nearest-хаков;
 ## скрипт сам проверяет, что в PNG нет цветов вне палитры (нет размытых краёв).
+
+## Сторона сетки рисунка в клетках (32 — подробная иконка по рисунку детей).
+const N: int = 32
+## Во сколько раз сетка мельче прежней 16×16 (фон — небо, споры, гигант — задан в ней).
+const K: int = N / 16
 
 const OUT_ICON: String = "res://assets/icon/"
 const OUT_SHEET: String = "res://docs/img/app_icon.png"
@@ -55,22 +60,38 @@ const PAL: Dictionary = {
 ## большие тёмные глаза с голубым бликом, розовые щёчки и носик, красный ошейник с
 ## золотым бубенчиком. Пробел — прозрачно (там видно небо).
 const FG: Array[String] = [
-	" S   k      kk  ",
-	"SSS ksk    ktk  ",
-	" S  kssk  kttk  ",
-	"    ksssWkkttWk ",
-	"   kWsWWWWWWWWWk",
-	" kkkWWWWWWWWWWWk",
-	"kWWkWkkkWWWkkkWk",
-	"knnkWkHkWWWkHkWk",
-	"knnkskkukWWkkukk",
-	"kWWkssWWWnWWWWtk",
-	" kWkWnWWkWkWWttk",
-	" kWWkWWWWWWWWttk",
-	"  kWkrrrrYrrrrk ",
-	"  kWkkkkkYkkkk  ",
-	"  kWWk          ",
-	"   kk           ",
+	"                                ",
+	"           k                    ",
+	"     kk    kk                   ",
+	"     kk    ksk             k    ",
+	" kkkkSSkkkkksk            kk    ",
+	"  kSSHSSSkksssk     k    ktk    ",
+	"   kSHSSk kssssk   k  k kttk    ",
+	"    kSSk  ksssssk  k k kttttk   ",
+	"   kSkkSk ksssskkkkkkkkkttttk   ",
+	"   kk  kkkssskkWWWWWttttkkttk   ",
+	"         kskkWWWWWWWWtttttkktk  ",
+	"    kkkk kkWWWWWWWWWWWWtWWWWkk  ",
+	"   kWWnWkkWWWkkkkWWWWWWkkkWWWk  ",
+	"  kWnWWWnkWWkHHkkkWWWWkHHkkWWk  ",
+	"  kWWWWWWkWWkHHkukWWWkkHHkukWWk ",
+	"  kWWnnnWkWWkkkkukWWWkkkkkukWWk ",
+	"  kWWnnnWkWWkkkkukWWWkkkkkukWWk ",
+	"   kWWWWkWWWkkkkukWWWWkkkuktttWk",
+	"   kWWWkWWWsnkkHkWWWWWWkHkktntk ",
+	"   kWWWWkWssssWWWWWWWWWWWWttttk ",
+	"   kWWWWkWssssWWWWWnnWWWWWttttk ",
+	"   kWWWWkkssssWWWWWkkWWWWWtttk  ",
+	"   kWWWWkkWsssWWWWkWWkWWWWtttk  ",
+	"   kWWWk  kssWWWWWWWWWWWWWttk   ",
+	"   kWWWk   kkWWWWWWWWWWWWWkk    ",
+	"  kWWWWk     rrrrrrrrrrrrr      ",
+	"  kWWWWk       rrrkkkkrr        ",
+	"  kWWWWk          kYYk          ",
+	"  kWWWWk          kkkk          ",
+	"  kWWWk                         ",
+	"  kWWWk                         ",
+	"  kkkkk                         ",
 ]
 
 ## Глитч — ровно одна полоса: [строка, первая клетка, последняя клетка, сдвиг].
@@ -93,7 +114,7 @@ const GIANT_R: float = 4.6
 ## Шлем — 16 px на клетку: сетка 16×16 занимает 256 px с отступом 88 (88..344),
 ## то есть целиком внутри центральных 264 px (84..348).
 const AD_SIZE: int = 432
-const AD_CELL: int = 16
+const AD_CELL: int = 256 / N
 const AD_ORIGIN: int = 88
 ## Размеры Windows .ico (все кратны 16 — целое число пикселей на клетку).
 const ICO_SIZES: Array[int] = [16, 32, 48, 64, 128, 256]
@@ -106,8 +127,8 @@ func _init() -> void:
 	var ok: bool = true
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_ICON))
 
-	# 1) icon.svg — полная иконка 16×16 клеток, 128×128 px.
-	var svg_full: String = _svg(Rect2i(0, 0, 16, 16), 128, true, true, false)
+	# 1) icon.svg — полная иконка N×N клеток, 128×128 px.
+	var svg_full: String = _svg(Rect2i(0, 0, N, N), 128, true, true, false)
 	_write_text("res://icon.svg", svg_full)
 
 	# 2) Android: обычная 192 и слои adaptive 432.
@@ -150,7 +171,7 @@ func _apply_glitch() -> Array:
 	var rows: Array = []
 	for y in FG.size():
 		var row: Array = []
-		for x in 16:
+		for x in N:
 			var ch: String = FG[y][x]
 			row.append("" if ch == " " else ch)
 		rows.append(row)
@@ -164,10 +185,10 @@ func _apply_glitch() -> Array:
 		for x in range(x0, x1 + 1):
 			row[x] = "b"                      # старое место — синий канал
 		for x in range(x0, x1 + 1):
-			if x + dx >= 0 and x + dx < 16:
+			if x + dx >= 0 and x + dx < N:
 				row[x + dx] = src[x]
 		var lead: int = x0 + dx if dx < 0 else x1 + dx
-		row[clampi(lead, 0, 15)] = "m"        # передний край — красный канал
+		row[clampi(lead, 0, N - 1)] = "m"        # передний край — красный канал
 		rows[y] = row
 	return rows
 
@@ -175,20 +196,22 @@ func _apply_glitch() -> Array:
 ## Символ переднего плана в клетке (x, y); ниже сетки плечи продолжаются гладкой
 ## строкой 13 (без нагрудника) — для adaptive-иконки, где видно больше вниз.
 func _fg_at(x: int, y: int) -> String:
-	if x < 0 or x >= 16 or y < 0:
+	if x < 0 or x >= N or y < 0 or y >= N:
 		return ""
-	return _fg[y if y < 16 else 13][x]
+	return _fg[y][x]
 
 
 ## Символ фона в клетке: небо ступенями, газовый гигант, споры. Определён на любой клетке.
 func _bg_at(x: int, y: int) -> String:
-	if SPORES.has(Vector2i(x, y)):
+	# Фон задан в клетках прежней сетки 16×16: спора — одна клетка новой сетки.
+	if x % K == 0 and y % K == 0 and SPORES.has(Vector2i(x / K, y / K)):
 		return "*"
-	var d: Vector2 = Vector2(x + 0.5, y + 0.5) - GIANT_C
+	var p: Vector2 = Vector2(x + 0.5, y + 0.5) / float(K)
+	var d: Vector2 = p - GIANT_C
 	if d.length() < GIANT_R:
 		# Освещённый край — снизу справа, остальное в тени.
-		return "p" if (Vector2(x + 0.5, y + 0.5) - GIANT_C + Vector2(1.6, 1.6)).length() >= GIANT_R else "q"
-	return "." if y < 8 else ","
+		return "p" if (p - GIANT_C + Vector2(1.6, 1.6)).length() >= GIANT_R else "q"
+	return "." if y < 8 * K else ","
 
 
 ## SVG из <rect> на сетке клеток: view — какие клетки, size — сторона в px.
@@ -197,7 +220,7 @@ func _svg(view: Rect2i, size: int, with_bg: bool, with_fg: bool, mono: bool) -> 
 	var lines: PackedStringArray = []
 	lines.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%d %d %d %d" shape-rendering="crispEdges">' % [
 		size, size, view.position.x, view.position.y, view.size.x, view.size.y])
-	lines.append("<!-- ГЛИТЧ-КОРЕ: шлем «Кербер-9» (ADR-003). Сгенерировано tools/icon_dump.gd — правьте карту там. -->")
+	lines.append("<!-- ГЛИТЧ-КОРЕ: котик Пятныш машет лапкой (рисунок детей). Сгенерировано tools/icon_dump.gd — правьте карту там. -->")
 	for y in range(view.position.y, view.end.y):
 		var x: int = view.position.x
 		while x < view.end.x:
@@ -216,7 +239,7 @@ func _svg(view: Rect2i, size: int, with_bg: bool, with_fg: bool, mono: bool) -> 
 func _cell(x: int, y: int, with_bg: bool, with_fg: bool, mono: bool) -> String:
 	if with_fg:
 		var f: String = _fg_at(x, y)
-		if mono and f in ["v", "h", "g", "m", "b"]:
+		if mono and f in ["v", "h", "g", "m", "b", "k", "u", "H"]:
 			f = ""
 		if f != "":
 			return f
@@ -227,7 +250,8 @@ func _cell(x: int, y: int, with_bg: bool, with_fg: bool, mono: bool) -> String:
 ## Начало вида дробное (−5.5), поэтому берём целые клетки с запасом (28 клеток = 448 px),
 ## а _render обрезает по 8 px с каждой стороны.
 func _adaptive_view() -> Rect2i:
-	return Rect2i(-6, -6, 28, 28)
+	var o: int = AD_ORIGIN / AD_CELL
+	return Rect2i(-o, -o, AD_SIZE / AD_CELL, AD_SIZE / AD_CELL)
 
 
 ## Рендер SVG в PNG стороной size. Полная иконка (128 px, 16 клеток) масштабируется
@@ -236,13 +260,17 @@ func _adaptive_view() -> Rect2i:
 func _render(svg: String, size: int) -> Image:
 	var img: Image = Image.new()
 	if size == AD_SIZE:
-		var big: String = svg.replace('width="%d" height="%d"' % [AD_SIZE, AD_SIZE], 'width="448" height="448"')
-		img.load_svg_from_string(big, 1.0)
+		# Вид adaptive — целые клетки по AD_CELL px: рендер один к одному.
+		img.load_svg_from_string(svg, 1.0)
 		img.convert(Image.FORMAT_RGBA8)
-		var off: int = (448 - AD_SIZE) / 2
-		return img.get_region(Rect2i(off, off, AD_SIZE, AD_SIZE))
-	img.load_svg_from_string(svg, float(size) / 128.0)
+		return img
+	# Целое число пикселей на клетку: размер не кратен N (16, 48 px) — рисуем
+	# в ближайшем кратном и уменьшаем nearest: края чёткие, цвета — палитры.
+	var base: int = maxi(N, int(ceil(float(size) / float(N))) * N)
+	img.load_svg_from_string(svg, float(base) / 128.0)
 	img.convert(Image.FORMAT_RGBA8)
+	if base != size:
+		img.resize(size, size, Image.INTERPOLATE_NEAREST)
 	return img
 
 
@@ -313,13 +341,13 @@ func _off_palette(img: Image) -> int:
 func _check_safe_zone(fg: Image) -> bool:
 	var lo: int = (AD_SIZE - 264) / 2
 	var hi: int = lo + 264
-	var shoulders_y: int = AD_ORIGIN + 13 * AD_CELL
+	var shoulders_y: int = AD_ORIGIN + N * AD_CELL
 	var bad: int = 0
 	for y in shoulders_y:
 		for x in AD_SIZE:
 			if fg.get_pixel(x, y).a8 > 0 and (x < lo or x >= hi or y < lo):
 				bad += 1
-	print("БЕЗОПАСНАЯ ЗОНА adaptive (шлем и фонарь в %d..%d px): %s" % [lo, hi, "ok" if bad == 0 else "%d px снаружи" % bad])
+	print("БЕЗОПАСНАЯ ЗОНА adaptive (котик и звезда в %d..%d px): %s" % [lo, hi, "ok" if bad == 0 else "%d px снаружи" % bad])
 	return bad == 0
 
 
