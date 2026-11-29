@@ -120,6 +120,11 @@ func _start() -> void:
 	if not Game.in_mission() and not (Net.is_client() and mission_id != ""):
 		_intro_notify()
 
+	# Запись живого прогона для взрослого (#318): настройка «Запись прогона» или --playtest.
+	# В автотестах и сценариях не пишем — там свои замеры.
+	if scenarios.is_empty() and not _args.has("--test") and PlaytestLog.wanted():
+		add_child(PlaytestLog.new())
+
 	# Автотест логики: godot --path . -- --test
 	if _args.has("--test") and scenarios.is_empty():
 		var runner: Node = load("res://tools/test_runner.gd").new()
@@ -288,6 +293,11 @@ func _show_mission_end() -> void:
 		head = "ГЛАВА %d ПРОЙДЕНА" % int(m.chapter) if won else "ГЛАВА ПРОВАЛЕНА"
 	end_screen.show_mission(head, sub, String(m.result_text),
 			Mission.C_WIN if won else Mission.C_LOSE, _stats(), nxt != "")
+	if won:
+		end_screen.stars = int(m.stars) if int(m.stars) > 0 else m.star_count()
+		end_screen.star_marks = m.star_marks()
+		end_screen.star_par = float(m.par_sec)
+		end_screen.star_record = bool(m.get("star_record"))
 
 
 func _on_state_changed(s: int) -> void:

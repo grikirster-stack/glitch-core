@@ -40,6 +40,8 @@ var waves: NightWaves = null
 func _init() -> void:
 	id = "sun"
 	chapter = 5
+	## Третья звезда — быстрее этого (ребёнок; бот-ребёнок проходит в 3–10 раз быстрее).
+	par_sec = 240.0
 	title = "Солнце"
 	brief = "Утро. Коллектор ловит белый свет. В стене ствола спрятаны кристаллы — их покажет маяк."
 	teaches = "коллектор, призма, накопитель; белый показывает руду, синий морозит"
@@ -253,9 +255,11 @@ func _begin_night() -> void:
 	if made.is_empty():
 		return
 	burrower = made[0]
+	announce("НОЧЬ", "Копатель идёт к маяку — синий мороз его держит.", burrower.global_position)
 	_path_from = World.world_to_cell(burrower.global_position)
 	_steer_burrower()
 	waves = NightWaves.new(WAVES, _wave_spot, say)
+	waves.announce_fn = announce
 
 
 ## Клетка выхода волны: «left» — ход у двери, «sky» — небо над маяком.

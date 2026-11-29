@@ -1,0 +1,217 @@
+class_name PlaytestLog
+extends Node
+## Запись живого прогона (#318, ADR-005 § 12.1): взрослый включает «Запись прогона»
+## в настройках, даёт игру ребёнку и потом читает файл. Агент ребёнка не заменит —
+## но протокол должен сниматься сам, без секундомера и без подсказок взрослого.
+##
+## Что пишется (user://playtest/<дата_время>.md, строка — событие, сразу на диск):
+##   * старт: режим, глава, экран, касания;
+##   * каждая новая цель карточки и подсказка под ней — где ребёнок был и что читал;
+##   * простой: ни одного нажатия ≥ IDLE_SEC при живой игре — «скучал или потерялся»;
+##   * гибель, итог главы и звёзды, перезапуск главы;
+##   * свободная игра: первое волокно, налёты (фаза 1–3) и что сломано;
+##   * после второго налёта карточка прячется на HIDE_SEC (протокол #318), и
+##     пишется, что ребёнок сам построил за это время.
+## Сводка в конце файла: длина, целей, простоев и самый долгий, гибелей.
+
+const DIR: String = "user://playtest/"
+## Столько секунд без единого нажатия — простой (живой игрок, не бот: порог выше, чем
+## «ожидание без дела» § 12.1, чтобы не ловить чтение карточки).
+const IDLE_SEC: float = 20.0
+## Протокол #318: после второго налёта помощь скрыта две минуты.
+const HIDE_SEC: float = 120.0
+
+var path: String = ""
+var _f: FileAccess = null
+var _t0: float = 0.0
+var _last_input: float = 0.0
+var _idle_logged: bool = false
+var _card: String = ""
+var _tut: String = ""
+var _dead: bool = false
+var _result: int = -1
+var _raid_phase: int = 0
+var _raid_seen: int = 0
+var _hide_until: float = -1.0
+var _hid_help: bool = false
+var _machines: Dictionary = {}
+var _fiber: bool = false
+## Сводка.
+var goals: int = 0
+var idles: int = 0
+var idle_max: float = 0.0
+var deaths: int = 0
+
+
+## Включена ли запись: флаг --playtest или настройка профиля.
+static func wanted() -> bool:
+	if OS.get_cmdline_user_args().has("--playtest") or OS.get_cmdline_args().has("--playtest"):
+		return true
+	return Profile.read_playtest()
+
+
+func _ready() -> void:
+	add_to_group("playtest_log")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	DirAccess.make_dir_recursive_absolute(DIR)
+	path = DIR + Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_") + ".md"
+	_f = FileAccess.open(path, FileAccess.WRITE)
+	_t0 = Game.game_time
+	_last_input = _now()
+	var m = Game.mission
+	var mode: String = "глава «%s»" % String(m.title) if m != null and is_instance_valid(m) else "свободная игра"
+	_line("# Прогон %s" % Time.get_datetime_string_from_system(false, true))
+	_line("")
+	_line("- режим: %s; экран %s; касания: %s; размер интерфейса %d %%" % [mode,
+			str(get_viewport().get_visible_rect().size), "да" if UI.touch_on else "нет",
+			int(round(UI.ui_scale * 100.0))])
+	_line("")
+	_line("| время | событие |")
+	_line("|---|---|")
+	tree_exiting.connect(_summary)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch \
+			or event is InputEventScreenDrag or event is InputEventJoypadButton:
+		if event.is_pressed() or event is InputEventScreenDrag:
+			var idle: float = _now() - _last_input
+			if _idle_logged:
+				_event("снова играет после %.0f с простоя" % idle)
+			_last_input = _now()
+			_idle_logged = false
+
+
+func _process(_delta: float) -> void:
+	if _f == null:
+		return
+	var hud = UI.hud
+	if hud != null:
+		var c: String = String(hud.get("card_text"))
+		if c != _card and c != "":
+			_card = c
+			goals += 1
+			_event("цель: «%s» %d/%d" % [c, int(hud.get("card_have")), int(hud.get("card_need"))])
+		var tut: String = String(hud.get("tutorial_text"))
+		if tut != _tut and tut != "":
+			_tut = tut
+			_event("подсказка: %s" % tut)
+	_watch_idle()
+	_watch_player()
+	_watch_mission()
+	_watch_free()
+
+
+func _watch_idle() -> void:
+	if get_tree().paused or Game.state != Game.State.PLAYING:
+		_last_input = _now()
+		return
+	var idle: float = _now() - _last_input
+	if idle >= IDLE_SEC and not _idle_logged:
+		_idle_logged = true
+		idles += 1
+		_event("**простой ≥ %d с** на «%s»" % [int(IDLE_SEC), _card])
+	if _idle_logged:
+		idle_max = maxf(idle_max, idle)
+
+
+func _watch_player() -> void:
+	var p = Game.player
+	if p == null or not is_instance_valid(p):
+		return
+	var dead: bool = bool(p.get("dead"))
+	if dead and not _dead:
+		deaths += 1
+		_event("**гибель** на «%s»" % _card)
+	_dead = dead
+
+
+func _watch_mission() -> void:
+	var m = Game.mission
+	if m == null or not is_instance_valid(m):
+		return
+	var r: int = int(m.result)
+	if r == _result:
+		return
+	_result = r
+	if r == Mission.Result.WON:
+		_event("**глава пройдена** за %.0f с, звёзд %d из 3, гибелей %d" % [float(m.elapsed_sec()),
+				int(m.stars), int(m.deaths)])
+	elif r == Mission.Result.LOST:
+		_event("**глава провалена**: %s" % String(m.result_text))
+
+
+## Свободная игра: первое волокно, налёты, скрытая помощь после второго и постройки.
+func _watch_free() -> void:
+	if Game.in_mission():
+		return
+	if not _fiber and bool(Game.guide_fiber):
+		_fiber = true
+		_event("**первое волокно** (первый выпуск мастерской)")
+	var ph: int = int(Game.raid_phase)
+	if ph != _raid_phase:
+		_raid_phase = ph
+		match ph:
+			1:
+				_raid_seen += 1
+				_event("налёт %d: предупреждение" % _raid_seen)
+			2:
+				_event("налёт %d: идёт" % _raid_seen)
+			3:
+				var dmg: String = String(Game.raid_damage)
+				_event("налёт %d: итог — %s" % [_raid_seen, "цело" if dmg == "" else dmg])
+				if _raid_seen == 2 and _hide_until < 0.0:
+					_hide_until = _now() + HIDE_SEC
+					_hid_help = not bool(Game.help_hidden)
+					Game.help_hidden = true
+					_snapshot_machines()
+					_event("помощь скрыта на %d с (протокол #318) — что ребёнок строит сам:" % int(HIDE_SEC))
+	if _hide_until > 0.0:
+		_note_builds()
+		if _now() >= _hide_until:
+			_hide_until = 0.0
+			if _hid_help:
+				Game.help_hidden = false
+			_event("помощь снова видна")
+
+
+func _snapshot_machines() -> void:
+	_machines.clear()
+	for c in World.machines:
+		_machines[c] = true
+
+
+func _note_builds() -> void:
+	for c in World.machines:
+		if _machines.has(c):
+			continue
+		_machines[c] = true
+		var m = World.machines[c]
+		if is_instance_valid(m):
+			_event("— сам поставил: %s" % String(m.get("kind")))
+
+
+func _summary() -> void:
+	if _f == null:
+		return
+	_line("")
+	_line("Итог: %.0f с игры, целей %d, простоев ≥ %d с — %d (самый долгий %.0f с), гибелей %d." % [
+			_now(), goals, int(IDLE_SEC), idles, idle_max, deaths])
+	_f.close()
+	_f = null
+
+
+func _now() -> float:
+	return Game.game_time - _t0
+
+
+func _event(text: String) -> void:
+	var t: float = _now()
+	_line("| %d:%02d | %s |" % [int(t) / 60, int(t) % 60, text.replace("|", "/")])
+
+
+func _line(text: String) -> void:
+	if _f == null:
+		return
+	_f.store_line(text)
+	_f.flush()

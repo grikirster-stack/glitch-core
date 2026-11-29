@@ -622,7 +622,30 @@ func _build_settings_screen() -> void:
 	var calm_button: Button = GlitchFx.menu_toggle(_button(""), profile, profile_path)
 	page.add_child(calm_button)
 	_dim_note(page, "Если от мигания устают глаза — включи.")
+	playtest_button = _button("")
+	playtest_button.pressed.connect(_on_playtest_pressed)
+	_refresh_playtest_button()
+	page.add_child(playtest_button)
+	_dim_note(page, "Для взрослого: игра запишет, где ребёнок застрял и что делал. "
+			+ "Файл — в папке игры, «playtest».")
 	_buttons_row(page, [_back_button()])
+
+
+## «Запись прогона» (#318): да/нет, пишется в профиль. Путь к папке — в подписи кнопки.
+var playtest_button: Button = null
+
+
+func _refresh_playtest_button() -> void:
+	if playtest_button == null:
+		return
+	var on: bool = Profile.read_playtest(profile_path)
+	playtest_button.text = "Запись прогона: %s" % ("да" if on else "нет")
+	playtest_button.tooltip_text = ProjectSettings.globalize_path(PlaytestLog.DIR)
+
+
+func _on_playtest_pressed() -> void:
+	Profile.write_playtest(not Profile.read_playtest(profile_path), profile_path)
+	_refresh_playtest_button()
 
 
 ## Размер хотбара для подписи: из профиля, иначе умолчание экрана (ещё не записано).
@@ -1764,12 +1787,16 @@ func show_campaign() -> void:
 func refresh_campaign() -> void:
 	var done: PackedStringArray = Profile.load_or_create(profile_path).campaign_done
 	profile.campaign_done = done
+	# Звёзды — лучший результат главы (ADR-005 § 12.2): видно, что можно переиграть лучше.
+	var best: Dictionary = Profile.read_stars(profile_path)
 	var pick: String = ""
 	for i in Campaign.CHAPTERS.size():
 		var id: String = Campaign.CHAPTERS[i]
 		var info: Dictionary = Campaign.info(id)
 		var open: bool = Campaign.unlocked(id, done)
 		var mark: String = " — пройдена" if done.has(id) else ("" if open else " — закрыта")
+		if done.has(id) and best.has(id):
+			mark = " — звёзд %d из 3" % int(best[id])
 		campaign_rows[i].text = "%d. %s%s" % [int(info["chapter"]), String(info["title"]), mark]
 		campaign_rows[i].disabled = not open
 		if open and (pick == "" or not done.has(id) and done.has(pick)):

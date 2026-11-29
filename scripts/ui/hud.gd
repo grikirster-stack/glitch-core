@@ -475,7 +475,10 @@ func _process(delta: float) -> void:
 	if _build_fx != null:
 		_build_fx.set("player", player)
 	_update_discovery(delta)
-	var anim: bool = damage_flash > 0.0 or fading or disc_t > 0.0 \
+	var wave_on: bool = _wave_banner_on()
+	if _wave_arrow_on() and _mark != null:
+		_mark.queue_redraw()
+	var anim: bool = damage_flash > 0.0 or fading or disc_t > 0.0 or wave_on \
 			or (Game.game_time < CONTROLS_SEC and Game.game_time > CONTROLS_SEC - 6.0)
 	_fill_key()
 	if anim or _animating or _key != _last_key:
@@ -1973,6 +1976,7 @@ func _draw_mark_layer() -> void:
 	var t0: int = Time.get_ticks_usec()
 	_draw_card_arrow()
 	_draw_raid_arrow()
+	_draw_wave_arrow()
 	stat_us += Time.get_ticks_usec() - t0
 
 
@@ -3902,6 +3906,10 @@ func _draw() -> void:
 	if disc_t > 0.0 and disc_color > 0:
 		_draw_discovery(font, w)
 
+	# ---- Волна главы: «ВОЛНА 2 ИЗ 3» ------------------------------------------
+	if _wave_banner_on():
+		_draw_wave_banner(font, w)
+
 	# ---- Хотбар --------------------------------------------------------------
 	if player:
 		_draw_hotbar(font)
@@ -3979,6 +3987,71 @@ func _draw_controls(font: Font, w: float, ta: float) -> void:
 			x += cap_w + 8.0
 			_text_outlined(font, Vector2(x, y + 19.0), String(it[1]), fb, Color(C_LINE, ta))
 			x += _tw(String(it[1]), fb) + ITEM_GAP
+
+
+## Плашка волны главы (Mission.announce, ADR-005 § 9.1): видна до banner_until.
+func _wave_banner_on() -> bool:
+	var m = Game.mission
+	return m != null and is_instance_valid(m) and String(m.get("banner")) != "" \
+			and float(m.get("banner_until")) > Game.game_time
+
+
+## Стрелка к месту, откуда идёт волна: чуть дольше плашки.
+func _wave_arrow_on() -> bool:
+	var m = Game.mission
+	if m == null or not is_instance_valid(m):
+		return false
+	var at = m.get("warn_at")
+	return at is Vector2 and at != Vector2.INF and float(m.get("warn_until")) > Game.game_time
+
+
+## «ВОЛНА 2 ИЗ 3» крупно по центру и строка пса под ней. Плашка — на треть экрана
+## ниже «Новый цвет!», чтобы не наезжать на неё; на телефоне шрифт тот же.
+func _draw_wave_banner(font: Font, w: float) -> void:
+	var m = Game.mission
+	var left: float = float(m.banner_until) - Game.game_time
+	var a: float = clampf(minf(left / 0.4, (3.0 - left) / 0.15), 0.0, 1.0)
+	var ft: int = int(round(float(UI.FONT["title"]) * 1.4))
+	var fb: int = UI.FONT["body"]
+	var title: String = String(m.banner)
+	var sub: String = _fit_text(String(m.banner_sub), fb, w - 2.0 * PAD - 24.0)
+	var bw: float = minf(maxf(_tw(title, ft), _tw(sub, fb)) + 48.0, w - 2.0 * PAD)
+	var y: float = size.y * 0.33
+	var bh: float = float(ft) + float(fb) + 28.0
+	var r: Rect2 = Rect2((w - bw) * 0.5, y - float(ft) - 6.0, bw, bh)
+	var pulse: float = 0.75 + 0.25 * sin(Game.game_time * 10.0)
+	draw_rect(r, Color(C_PLATE, 0.9 * a))
+	draw_rect(r, Color(C_DANGER, pulse * a), false, 2.0)
+	_text_outlined(font, Vector2((w - _tw(title, ft)) * 0.5, y), title, ft, Color(C_DANGER, a))
+	if sub != "":
+		_text_outlined(font, Vector2((w - _tw(sub, fb)) * 0.5, y + float(fb) + 10.0), sub, fb, Color(C_LINE, a))
+
+
+## Стрелка волны на слое меток: за краем — у края экрана, в кадре — над местом выхода.
+func _draw_wave_arrow() -> void:
+	if _mark == null or not _wave_arrow_on() or player == null or player.camera == null:
+		return
+	var at: Vector2 = Game.mission.warn_at
+	var sp: Vector2 = get_viewport().get_canvas_transform() * at
+	var vis: Rect2 = get_viewport().get_visible_rect().grow(-24.0)
+	var pulse: float = 1.0 + 0.25 * sin(Game.game_time * 10.0)
+	var col: Color = C_DANGER
+	if vis.has_point(sp):
+		# В кадре: стрелка вниз над местом выхода.
+		var tip: Vector2 = sp + Vector2(0.0, -14.0)
+		_mark.draw_colored_polygon(PackedVector2Array([
+			tip, tip + Vector2(-10.0, -14.0) * pulse, tip + Vector2(10.0, -14.0) * pulse]), col)
+		return
+	var mid: Vector2 = vis.get_center()
+	var dir: Vector2 = (sp - mid).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2.RIGHT
+	var edge: Vector2 = _raid_edge(mid, dir, vis)
+	_mark.draw_colored_polygon(PackedVector2Array([
+		edge + dir * 16.0 * pulse,
+		edge + dir.rotated(2.4) * 13.0 * pulse,
+		edge + dir.rotated(-2.4) * 13.0 * pulse,
+	]), col)
 
 
 ## Раз в 0,5 с: какие цвета сейчас горят в лучах мира. Новый за всю игру — плашка,

@@ -1,0 +1,54 @@
+extends "res://tools/scenarios/campaign_common.gd"
+## Запись живого прогона (#318) и звёзды глав (ADR-005 § 12.2).
+## PlaytestLog в сценариях сам не включается — ставим его руками и смотрим файл:
+## цель карточки, простой ≥ 20 с, гибель, итог главы со звёздами.
+## Звёзды: глава «Зеркало» проходится быстро и без гибели — три; профиль хранит лучшее.
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	var m: Mission = start_chapter("mirror")
+	ok("глава «Зеркало» для записи", m != null)
+	if m == null:
+		finish()
+		return
+	var log: PlaytestLog = PlaytestLog.new()
+	scene.add_child(log)
+	await wait(0.5)
+	ok("файл записи создан", FileAccess.file_exists(log.path), log.path)
+	# Простой: ни одного нажатия 21 с игрового времени (ввод сценария — шов, не Input).
+	Engine.time_scale = 8.0
+	await wait_until(func() -> bool: return log.idles >= 1, 30.0)
+	Engine.time_scale = 1.0
+	ok("простой ≥ 20 с записан", log.idles >= 1, "простоев %d" % log.idles)
+	# Гибель героя: пишется один раз на фронт.
+	player.dead = true
+	await wait(0.3)
+	player.dead = false
+	await wait(0.3)
+	ok("гибель записана один раз", log.deaths == 1, str(log.deaths))
+	ok("глава считает гибель для звезды", m.deaths == 1, str(m.deaths))
+	# Победа: звёзды без второй (гибель была), третья — по времени.
+	m.win()
+	await wait(0.5)
+	var marks: Array = m.star_marks()
+	ok("звёзды: пройдена, без гибели — нет", marks.size() == 3 and bool(marks[0]) and not bool(marks[1]),
+			str(marks))
+	ok("звёзд столько, сколько условий", m.stars == m.star_count() and m.stars >= 1, str(m.stars))
+	ok("лучшее в профиле", int(Profile.read_stars().get("mirror", 0)) >= m.stars,
+			str(Profile.read_stars()))
+	ok("рекорд не перезаписывается меньшим", not Profile.write_best_stars("mirror", 0))
+	var es = scene.get("end_screen")
+	ok("экран итога показывает звёзды", es != null and int(es.stars) == m.stars
+			and (es.star_marks as Array).size() == 3, "звёзд %d" % (int(es.stars) if es != null else -1))
+	var log_path: String = log.path
+	log.queue_free()
+	await wait(0.3)
+	var text: String = FileAccess.get_file_as_string(log_path)
+	ok("в файле: цель, простой, гибель, итог и сводка", text.contains("цель: «")
+			and text.contains("простой") and text.contains("гибель") and text.contains("глава пройдена")
+			and text.contains("Итог:"), text.substr(0, 300))
+	DirAccess.remove_absolute(log_path)
+	if es != null:
+		es.hide_end()
+	finish()

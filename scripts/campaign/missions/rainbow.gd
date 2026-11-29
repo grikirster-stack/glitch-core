@@ -35,6 +35,8 @@ var waves: NightWaves = null
 func _init() -> void:
 	id = "rainbow"
 	chapter = 6
+	## Третья звезда — быстрее этого (ребёнок; бот-ребёнок проходит в 3–10 раз быстрее).
+	par_sec = 360.0
 	title = "Радуга"
 	brief = "В сундуке — ядро и топливо на семь цветов. Семь дуг зовут кота. Ночь придёт сама."
 	teaches = "радужное ядро: семь дуг, запуск, кот на ночи осады"
@@ -173,6 +175,7 @@ func _begin_hold() -> void:
 		Game.core_launch()
 	_launched = Game.relay_active
 	waves = NightWaves.new(WAVES, _wave_spot, say)
+	waves.announce_fn = announce
 
 
 ## Клетка выхода волны у ядра: «left» / «right» — тёмный воздух по бокам,
