@@ -13,6 +13,13 @@ func run() -> void:
 	Game.help_hidden = false
 	Game.time_of_day = 0.30
 	hud._guide_work = null
+	# Рука пустая, прицел — на самом герое: прошлый сценарий в прогоне оставляет мышь
+	# где угодно, и «ПКМ — поставить» перебивает причину паузы на плашке.
+	for i in player.inv.hotbar_size:
+		if player.inv.slots[i].is_empty():
+			player.inv.selected = i
+			break
+	aim(player.global_position)
 	var origin: Vector2i = Game.base_mark_cell() + Vector2i(6, 0)
 	_air(origin.x - 2, 0, origin.x + 8, origin.y + 3)
 	ok("грядка для паузы", MachineBase.place_machine("SporeBed", origin))

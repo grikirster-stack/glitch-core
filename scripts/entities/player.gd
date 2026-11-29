@@ -876,7 +876,7 @@ func _slash_at(mouse: Vector2) -> bool:
 				break
 	# Котики-ниндзя и Большой Мур (его взмах только обижает).
 	if foe == null:
-		for group in ["ninja", "giant_cat"]:
+		for group in ["ninja", "worm", "giant_cat"]:
 			for m in get_tree().get_nodes_in_group(group):
 				if not bool(m.get("net_puppet")) and m.hit_test(mouse, 16.0, net_role == NetRole.PROXY):
 					foe = m
@@ -906,7 +906,7 @@ func _touch_aimed_phantom() -> Node2D:
 	var point: Vector2 = tc.get("_aim_point")
 	var best: Node2D = null
 	var best_d: float = 8.0
-	for group in ["phantom", "bird", "ninja", "giant_cat"]:
+	for group in ["phantom", "bird", "ninja", "worm", "giant_cat"]:
 		for p in get_tree().get_nodes_in_group(group):
 			var d: float = (p as Node2D).global_position.distance_to(point)
 			if d < best_d:
@@ -954,7 +954,7 @@ func _empulse() -> void:
 			p.apply_stun(3.0)
 			p.take_damage(10.0, global_position)
 	# Импульс задевает и котиков-мобов: ниндзя — урон, Большого Мура — обижает.
-	for group in ["ninja", "giant_cat"]:
+	for group in ["ninja", "worm", "giant_cat"]:
 		for m in get_tree().get_nodes_in_group(group):
 			if not bool(m.get("net_puppet")) and (m as Node2D).global_position.distance_to(global_position) < 130.0:
 				m.take_damage(30.0, global_position, self)

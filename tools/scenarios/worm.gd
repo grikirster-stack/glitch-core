@@ -1,0 +1,147 @@
+extends ScenarioBase
+## Большой червь (хотелка детей, docs/cats.md «Враги-котики»). Шов ввода.
+##  * появляется, когда герой глубже WORM_DEPTH клеток, — в мягкой породе, с предупреждением;
+##  * тихого героя дальше WORM_HEAR_NEAR не слышит; шумного (копает) — ползёт к нему;
+##  * прогрызает глину (тоннель), а камень и руду — нет;
+##  * кусает с замахом на WORM_BITE;
+##  * взмах по голове ранит и отгоняет его;
+##  * свет ярче WORM_LIGHT_FEAR — уползает;
+##  * побеждённый уползает в глубину, оставляет рудный клубок; до рассвета не возвращается.
+
+var _hero_cell: Vector2i = Vector2i.ZERO
+
+
+func run() -> void:
+	Game.mobs_in_scenario = true
+	Game.fish_in_scenario = false
+	player.invuln = 0.0
+	player.hp = Player.MAX_HP
+	await wait(0.3)
+	_dig_room()
+	await wait(0.3)
+	ok("герой глубоко — глубже %d клеток" % Balance.WORM_DEPTH, Game._deep_hero() == player)
+	Game._worm_rest_day = -1
+	var w: GiantWorm = Game.spawn_worm_near(player, 11) as GiantWorm
+	ok("рядом появился Большой червь — в мягкой породе", w != null)
+	if w == null:
+		_cleanup()
+		finish()
+		return
+	ok("земля дрожит — предупреждение с подсказками", _note_has("Большой червь"))
+	await wait(0.2)
+	# Тихий герой: не слышит.
+	player.noise = 0.0
+	ok("тихого героя издалека не слышит", w._hear() == null,
+			"%.0f px" % w.global_position.distance_to(player.global_position))
+	ok("камень и руду не грызёт, глину — грызёт", not w._passable(_stone_cell()) and GiantWorm._soft(IDs.T.DIRT)
+			and not GiantWorm._soft(IDs.T.STONE) and not GiantWorm._soft(IDs.T.COPPER_ORE))
+	# Шумный герой (копает): ползёт к нему и прорывает тоннель.
+	var d0: float = w.global_position.distance_to(player.global_position)
+	var air0: int = _air_count()
+	var hp0: float = player.hp
+	var bitten: bool = false
+	var t0: float = now()
+	while now() - t0 < 16.0:
+		player.noise = 46.0
+		if player.hp <= hp0 - Balance.WORM_BITE + 0.01:
+			bitten = true
+			break
+		await wait(0.1)
+	var d1: float = w.global_position.distance_to(player.global_position)
+	ok("на шум копки червь ползёт к герою", d1 < d0 - 100.0, "%.0f → %.0f px" % [d0, d1])
+	ok("и прогрызает тоннель в глине", _air_count() > air0, "%d → %d клеток воздуха" % [air0, _air_count()])
+	ok("подполз — кусает на %d" % int(Balance.WORM_BITE), bitten, "%.0f → %.0f" % [hp0, player.hp])
+	# Взмах по голове: ранен и пятится.
+	player.invuln = 1.0e9
+	await wait(0.2)
+	var whp: float = w.hp
+	aim(w.global_position)
+	press_mouse(MOUSE_BUTTON_LEFT)
+	await wait(0.08)
+	release_mouse(MOUSE_BUTTON_LEFT)
+	await wait(0.1)
+	ok("взмах по голове ранит червя", w.hp < whp, "%.0f → %.0f" % [whp, w.hp])
+	ok("и он пятится", w.state == GiantWorm.St.RECOIL)
+	# Свет: уползает.
+	await wait(1.8)
+	var lc: Vector2i = World.world_to_cell(w.global_position)
+	World.set_tile(lc.x, lc.y - 1, IDs.T.LIGHT_CRYSTAL)
+	World.set_tile(lc.x + 1, lc.y - 1, IDs.T.LIGHT_CRYSTAL)
+	await wait(0.4)
+	ok("свет ярче %.1f — червь уползает" % Balance.WORM_LIGHT_FEAR, w.state == GiantWorm.St.RECOIL,
+			"свет %.2f, состояние %d" % [World.light_at(lc), w.state])
+	ok("и говорит, что боится фонарей", _note_has("Фонари его отпугивают"))
+	World.set_tile(lc.x, lc.y - 1, IDs.T.AIR)
+	World.set_tile(lc.x + 1, lc.y - 1, IDs.T.AIR)
+	# Побеждён: рудный клубок, уполз; до рассвета не возвращается.
+	var items0: int = _items_near(w.global_position)
+	var need: int = int(ceil(w.hp / 38.0))
+	var guard: int = 0
+	while w.alive and guard < 20:
+		w.take_damage(38.0, player.global_position, player)
+		guard += 1
+	ok("крепкий: всего %d взмахов (здоровье %d)" % [int(ceil(Balance.WORM_HP / 38.0)), int(Balance.WORM_HP)],
+			not w.alive and guard == need, "%d из %d" % [guard, need])
+	ok("оставил рудный клубок", _items_near(w.global_position) >= items0 + 3,
+			"%d → %d" % [items0, _items_near(w.global_position)])
+	ok("уполз в глубину", await wait_until(func() -> bool: return not is_instance_valid(w), 3.0))
+	Game._worm_check_t = 0.0
+	Game._tick_worm()
+	ok("до рассвета не возвращается", Game.worm() == null)
+	_cleanup()
+	finish()
+
+
+func _cleanup() -> void:
+	for n in get_tree().get_nodes_in_group("cat_mob"):
+		n.queue_free()
+	Game._worm = null
+	Game._worm_rest_day = -1
+	Game.mobs_in_scenario = false
+	player.invuln = 0.0
+	clear_input()
+
+
+## Глиняный пласт глубоко под землёй и в нём комнатка для героя (каменный пол).
+func _dig_room() -> void:
+	var x0: int = clampi(World.world_to_cell(World.spawn_point).x + 60, 40, World.W - 40)
+	var y0: int = World.surface[x0] + Balance.WORM_DEPTH + 10
+	for x in range(x0 - 30, x0 + 31):
+		for y in range(y0 - 7, y0 + 6):
+			World.set_tile(x, y, IDs.T.DIRT)
+	for x in range(x0 - 3, x0 + 4):
+		for y in range(y0 - 3, y0):
+			World.set_tile(x, y, IDs.T.AIR)
+		World.set_tile(x, y0, IDs.T.STONE)
+	_hero_cell = Vector2i(x0, y0 - 1)
+	player.global_position = World.cell_to_world(_hero_cell)
+	player.vel = Vector2.ZERO
+
+
+## Предметов на земле рядом с точкой (рудный клубок).
+func _items_near(p: Vector2) -> int:
+	var n: int = 0
+	for c in scene.get_children():
+		if c is ItemEntity and (c as Node2D).global_position.distance_to(p) < 80.0:
+			n += 1
+	return n
+
+
+func _stone_cell() -> Vector2i:
+	return Vector2i(_hero_cell.x, _hero_cell.y + 1)
+
+
+func _air_count() -> int:
+	var n: int = 0
+	for x in range(_hero_cell.x - 30, _hero_cell.x + 31):
+		for y in range(_hero_cell.y - 6, _hero_cell.y + 7):
+			if World.get_tile(x, y) == IDs.T.AIR:
+				n += 1
+	return n
+
+
+func _note_has(s: String) -> bool:
+	for n in UI.hud.notes:
+		if String(n.get("text", "")).contains(s):
+			return true
+	return false
