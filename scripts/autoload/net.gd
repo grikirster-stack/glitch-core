@@ -761,6 +761,28 @@ func _no_throttle(pp: ENetPacketPeer) -> void:
 	pp.throttle_configure(THROTTLE_INTERVAL_MS, THROTTLE_SCALE, 0)
 
 
+## Котолёт: перелёт строит новый мир — у хоста и у клиентов кадр стоит секунды (на
+## слабом телефоне — дольше обычного таймаута). На время полёта связь терпеливая.
+const PATIENT_MIN_MS: int = 20000
+const PATIENT_MAX_MS: int = 40000
+
+
+func patient_peers(on: bool) -> void:
+	if _peer == null or not is_online():
+		return
+	var ids: Array = peers.keys() if is_host() else [1]
+	for id in ids:
+		if int(id) == multiplayer.get_unique_id():
+			continue
+		var pp: ENetPacketPeer = _peer.get_peer(int(id))
+		if pp == null:
+			continue
+		if on:
+			pp.set_timeout(PEER_TIMEOUT_LIMIT, PATIENT_MIN_MS, PATIENT_MAX_MS)
+		else:
+			pp.set_timeout(PEER_TIMEOUT_LIMIT, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+
+
 # ------------------------------------------------------------------ MP-I (#94): ПАРКОВКА
 ## Хост: игроки, которых сейчас нет в сессии, по uid профиля (§ 4.4, § 4.9):
 ## uid → {nick, look, state = Player.save_state(), stats, dead}. Обрыв или выход кладёт

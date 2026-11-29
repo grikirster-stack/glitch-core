@@ -1498,7 +1498,7 @@ func _enter_house(h) -> void:
 
 
 func _leave_house() -> void:
-	if house is Rocket and Game.voyage != null:
+	if house != null and is_instance_valid(house) and house is Rocket and Game.voyage != null:
 		Game.voyage.set_aboard(self, false)
 	if house != null and is_instance_valid(house):
 		global_position = house.door_pos() + Vector2(0.0, 4.0)

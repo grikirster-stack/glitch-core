@@ -14,7 +14,7 @@ const MARK_ITEM: int = IDs.I.LAMP
 
 func run_host() -> void:
 	ok("хост + клиент вошли", await wait_players(1 + clients, 45.0))
-	ok("прокси клиента с вводом", await wait_proxies(clients, 10.0))
+	ok("прокси клиента с вводом", await wait_proxies(clients, 20.0))
 	var v: Voyage = Game.voyage
 	var me: Player = Game.player
 	me.invuln = 1.0e9
@@ -60,8 +60,19 @@ func run_host() -> void:
 	share_put("tile", c)
 	await barrier("tile")
 	await barrier("done")
+	await wait_exit([0], 15.0)   # клиент ушёл — перелёт обратно ему уже не шлётся
+	# Хост живёт дальше для следующих сценариев: обратно в Мурград того же сида, без
+	# склада и котолёта, и котолёт — с нуля (иначе карточки и мир у других сценариев чужие).
+	ok("хост: обратно в Мурград", v.travel(Biomes.MEADOW) and World.world_seed == home)
+	for mc in [spot, spot + Vector2i(1, 0)]:
+		var m = World.machines.get(mc)
+		if m != null and is_instance_valid(m):
+			m.dismantle()
+	v.reset()
+	Game.time_of_day = 0.3
 	for b in Biomes.ORDER:
 		Save.remove(v.park_slot(b))
+	Save.remove(v.main_slot())
 	share_clear(["rocket_door", "snow_seed", "tile"])
 	finish()
 

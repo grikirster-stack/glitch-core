@@ -135,12 +135,22 @@ var _swapped: bool = false
 ## Клиент: прилёт ещё ждёт снимка хоста (полёт не кончается раньше).
 var _await_snapshot: bool = false
 var _last_cd_sec: int = -1
+## Этот полёт начал хост (мы клиент): мир меняет только кадр TRAVEL.
+var _client_flight: bool = false
 
 
 func _ready() -> void:
 	Net.on(NetCodec.Msg.ROCKET, _on_rocket)
 	Net.on(NetCodec.Msg.TRAVEL, _on_travel)
 	Net.peer_left.connect(func(id: int, _info: Dictionary) -> void: aboard.erase(id))
+	# Связь оборвалась посреди полёта: клиент сам мир не меняет — полёт просто кончается.
+	Net.session_ended.connect(func(_reason: String) -> void:
+		if _client_flight:
+			flight = -1.0
+			countdown = -1.0
+			_await_snapshot = false
+			_client_flight = false
+			Net.patient_peers(false))
 	Game.day_started.connect(_on_day)
 
 
@@ -201,9 +211,9 @@ func _process(delta: float) -> void:
 		return
 	if rocket_build < 1.0 and rocket_cell.x >= 0:
 		rocket_build = minf(1.0, rocket_build + delta / BUILD_TIME)
-	if Net.is_authority():
+	if Net.is_authority() and not _client_flight:
 		_host_process(delta)
-	else:
+	elif Net.is_client():
 		_client_process(delta)
 
 
@@ -308,12 +318,14 @@ func _recount() -> void:
 ## Первая доска склада (по клетке). Прежняя, если ещё стоит, — она и считает.
 func _find_board() -> Vector2i:
 	var prev = World.machines.get(board_cell) if board_cell.x >= 0 else null
-	if prev != null and is_instance_valid(prev) and prev is StorageBoard and not prev.is_queued_for_deletion():
+	if prev != null and is_instance_valid(prev) and not prev.is_queued_for_deletion() and prev is StorageBoard:
 		return board_cell
 	var best: Vector2i = Vector2i(-1, -1)
 	for c in World.machines:
 		var m = World.machines[c]
-		if m is StorageBoard and is_instance_valid(m) and not m.is_queued_for_deletion():
+		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
+			continue
+		if m is StorageBoard:
 			if best.x < 0 or c.y * World.W + c.x < best.y * World.W + best.x:
 				best = c
 	return best
@@ -326,7 +338,7 @@ func store_chests() -> Array:
 		return out
 	for c in World.machines:
 		var m = World.machines[c]
-		if not (m is Chest) or not is_instance_valid(m) or m.is_queued_for_deletion():
+		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or not (m is Chest):
 			continue
 		if absi(c.x - board_cell.x) <= STORE_RADIUS and absi(c.y - board_cell.y) <= STORE_RADIUS:
 			out.append(m)
@@ -655,6 +667,7 @@ func _start_flight() -> void:
 	flight = 0.0
 	_swapped = false
 	flights += 1
+	Net.patient_peers(true)   # перелёт строит мир — у всех кадр стоит секунды
 	Sfx.play("power", 0.0, 0.6)
 
 
@@ -666,6 +679,8 @@ func _keep_heroes_safe() -> void:
 
 
 func _landed() -> void:
+	Net.patient_peers(false)
+	_client_flight = false
 	Sfx.play("place", -2.0, 0.6)
 	if rocket != null and is_instance_valid(rocket):
 		rocket.dust()
@@ -811,6 +826,8 @@ func fortress_strength() -> int:
 	for c in World.machines:
 		var m = World.machines[c]
 		if absi(c.x - rocket_cell.x) > FORT_RADIUS or absi(c.y - rocket_cell.y) > FORT_RADIUS:
+			continue
+		if m == null or not is_instance_valid(m):
 			continue
 		if m is Burner or m is Pharos:
 			lights += 1
@@ -1050,7 +1067,8 @@ func card(always: bool = false) -> Dictionary:
 					"at": core_at, "title": title, "detail": "дуг %d/%d · потом последняя ночь · %s" % [arcs_have,
 					arcs_need, fort_text()]}
 		var me = Game.player
-		var me_in: bool = me != null and is_instance_valid(me) and me.get("house") is Rocket
+		var me_house = me.get("house") if me != null and is_instance_valid(me) else null
+		var me_in: bool = me_house != null and is_instance_valid(me_house) and me_house is Rocket
 		if not me_in:
 			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
 					"at": door, "title": title, "detail": "[E] у дверцы"}
@@ -1133,6 +1151,8 @@ func apply_state(d: Dictionary) -> void:
 	if fl and flight < 0.0:
 		flight = 0.0
 		countdown = -1.0
+		_client_flight = true
+		Net.patient_peers(true)
 	aboard_n = int(d.get("ab", 0))
 	alive_n = int(d.get("al", 1))
 	waiting_for = String(d.get("wait", ""))
@@ -1162,6 +1182,8 @@ func _on_travel(sender: int, payload: PackedByteArray) -> void:
 	var to: String = String(d["biome"])
 	var sd: int = int(d["seed"])
 	var fl_keep: float = flight
+	_client_flight = true
+	Net.patient_peers(true)
 	_take_heroes_out()
 	Save.close_windows()
 	var keep: Dictionary = _keep_global()
