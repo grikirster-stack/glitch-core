@@ -201,6 +201,18 @@ func _check_water() -> void:
 		ok("E у рыбки — поймал: +1 рыбка", Profile.read_fish() == f0 + 1 and float(wl.critters[fi]["gone"]) > 0.0,
 				"%d → %d" % [f0, Profile.read_fish()])
 		Game.fish_in_scenario = false
+	# Озеро слили (отзыв ребёнка: «живность повисла в воздухе») — она падает на дно.
+	for xx in range(int(l[0]), int(l[0]) + int(l[1])):
+		for yy in range(level, level + int(l[3]) + 1):
+			if World.get_tile(xx, yy) == IDs.T.WATER:
+				World.set_fluid(Vector2i(xx, yy), 0)
+	await wait(1.5)
+	var floating: int = 0
+	for c in wl.critters:
+		# Рыбка на суше подпрыгивает «шлёп» — в пределах прыжка от земли это не «в воздухе».
+		if int(c["lake"]) == 0 and float(c["gone"]) <= 0.0 and not World.is_solid_at((c["pos"] as Vector2) + Vector2(0.0, 18.0)):
+			floating += 1
+	ok("озеро слили — рыбки и рачки на дне, а не в воздухе", floating == 0, "в воздухе %d" % floating)
 
 
 func _check_displace() -> void:

@@ -19,6 +19,8 @@ const CRAB: Color = Color("#E0604A")
 
 ## Живность: {"kind": "fish"|"crab", "pos", "dir", "lake", "speed", "col", "gone", "phase"}.
 var critters: Array = []
+## Озёра, которые заселены (своя копия: мир могут пересобрать, и World.lakes уже другие).
+var _lakes: Array = []
 var cv = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _t: float = 0.0
@@ -33,7 +35,8 @@ func _ready() -> void:
 func populate(seed_v: int) -> void:
 	_rng.seed = seed_v
 	critters.clear()
-	for li in World.lakes.size():
+	_lakes = World.lakes.duplicate(true)
+	for li in _lakes.size():
 		for k in FISH_PER_LAKE:
 			critters.append(_spawn("fish", li))
 		for k in CRABS_PER_LAKE:
@@ -41,7 +44,7 @@ func populate(seed_v: int) -> void:
 
 
 func _spawn(kind: String, li: int) -> Dictionary:
-	var l: Array = World.lakes[li]
+	var l: Array = _lakes[li]
 	var x0: int = int(l[0])
 	var w: int = int(l[1])
 	var level: int = int(l[2])
@@ -70,6 +73,10 @@ func _water_at(p: Vector2) -> bool:
 
 
 func _process(delta: float) -> void:
+	# Мир пересобрали — эта живность уже не его.
+	if World.water_life != self:
+		queue_free()
+		return
 	_t += delta
 	var hero = UI.player
 	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
@@ -83,6 +90,21 @@ func _process(delta: float) -> void:
 		var pos: Vector2 = c["pos"]
 		var dir: int = int(c["dir"])
 		var speed: float = float(c["speed"])
+		# Воды нет (озеро слили) — падаем на землю; рыбка на суше шлёпается на месте.
+		if not _water_at(pos):
+			var vy: float = float(c.get("vy", 0.0)) + 600.0 * delta
+			var feet: Vector2 = pos + Vector2(0.0, 3.0 + vy * delta)
+			if World.is_solid_at(feet):
+				vy = 0.0
+				pos.y = floorf(feet.y / float(World.TILE)) * float(World.TILE) - 3.0
+				if String(c["kind"]) == "fish" and fmod(_t + float(c["phase"]), 1.3) < delta:
+					vy = -120.0   # шлёп!
+			else:
+				pos.y += vy * delta
+			c["vy"] = vy
+			c["pos"] = pos
+			continue
+		c["vy"] = 0.0
 		if String(c["kind"]) == "fish":
 			# Котик близко — рыбка удирает в другую сторону, быстрее.
 			if hp.is_finite() and hp.distance_to(pos) < 40.0:
@@ -95,7 +117,7 @@ func _process(delta: float) -> void:
 				pos = nxt
 		else:
 			var nx: float = pos.x + float(dir) * speed * delta
-			var l: Array = World.lakes[int(c["lake"])]
+			var l: Array = _lakes[int(c["lake"])]
 			if not _water_at(Vector2(nx + float(dir) * 4.0, pos.y - 4.0)) or fmod(_t + float(c["phase"]), 7.0) < delta:
 				dir = -dir
 			else:
