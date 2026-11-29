@@ -44,6 +44,7 @@ const CI_SECONDS: Dictionary = {
 	"machine_pickup": 20,
 	"campaign": 20,
 	"guide_chain": 20,
+	"elytra": 40,
 	"campaign_light_late": 15,
 }
 const CI_SECONDS_DEFAULT: float = 4.0
@@ -344,6 +345,12 @@ const REGISTRY: Dictionary = {
 		"title": "ночи глав: баланс",
 		"timeout_ms": 420000,
 		"desc": "ночи «Цвета» и «Солнце» — пассивный и активный бот: врагов, пик, давление, мин. hp, итог",
+	},
+	"elytra": {
+		"file": "elytra.gd",
+		"title": "элитры и ночные птицы",
+		"timeout_ms": 120000,
+		"desc": "второй прыжок в воздухе раскрывает элитры: планирование, пике, горка, пробел и посадка складывают; ночная стая, взмах сбивает птицу, элитры падают; днём стая улетает",
 	},
 	"tree_fell": {
 		"file": "tree_fell.gd",
