@@ -3592,6 +3592,9 @@ func _place_village() -> void:
 	var cx: int = _village_site()
 	if cx < 0:
 		return
+	# Деревья у края площадки — целиком: выравнивание срезало бы им пол-кроны.
+	for x in range(cx - VILLAGE_HALF - 3, cx + VILLAGE_HALF + 4):
+		_remove_tree_at(x)
 	_flatten(cx, VILLAGE_HALF)
 	var floor_y: int = surface[cx]
 	village_cell = Vector2i(cx, floor_y)
@@ -3610,6 +3613,23 @@ func _place_village() -> void:
 	sign.position = cell_to_world(Vector2i(cx - VILLAGE_HALF + 1, floor_y - 1))
 	add_world_node(sign)
 	_village_sign = sign
+
+
+## Дерево со стволом в столбце x — целиком: ствол вверх от земли и крона вокруг верха.
+func _remove_tree_at(x: int) -> void:
+	if x < 0 or x >= W:
+		return
+	var y: int = surface[x] - 1
+	if get_tile(x, y) != IDs.T.TREE:
+		return
+	while y > 0 and get_tile(x, y) == IDs.T.TREE:
+		set_tile_raw(x, y, IDs.T.AIR)
+		y -= 1
+	var top: int = y + 1
+	for cy in range(top - 5, top + 2):
+		for c in range(x - 3, x + 4):
+			if get_tile(c, cy) == IDs.T.LEAVES:
+				set_tile_raw(c, cy, IDs.T.AIR)
 
 
 ## Центр площадки: из кандидатов — с наименьшим перепадом высот, без воды, не над
