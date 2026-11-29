@@ -1,0 +1,366 @@
+class_name PixelFlora
+extends RefCounted
+## Пиксель-арт флоры Мурры по референсам детей (ноябрь 2026): пышная розовая сакура
+## с ветками сквозь крону и ковром лепестков, круглое зелёное дерево с тёмно-бирюзовым
+## низом, осеннее дерево в жёлто-оранжево-красном, сакура на ветру, цветочный куст с
+## розовыми цветочками, лианы с апельсинами и с цветами.
+##
+## Крона — «облако» из шариков-клубов: каждый клуб освещён сверху слева (светлая
+## макушка, тёмный низ справа), стыки клубов темнее, низ кроны — самый тёмный тон,
+## край — неровный блоками 2×2. Цвета — 6 тонов палитры, без сглаживания: 1 пиксель
+## картинки = 1 px мира, как у тайлов. Картинки печём один раз на вид и держим в кэше.
+##
+## Координаты: (0, 0) — земля под стволом; body — ствол, корни, ковёр лепестков;
+## crown — крона с ветками (качается отдельно, когда трясут дерево).
+
+## Тона кроны: от блика к самому тёмному низу.
+const PAL: Dictionary = {
+	"sakura": ["#FFE6F0", "#FCC6DC", "#F6A2C6", "#EA7FAE", "#D45E95", "#AE4479"],
+	"green": ["#C4E066", "#8FC94E", "#5BAE4A", "#378F52", "#2A6C55", "#1E4C44"],
+	"autumn": ["#FFE88E", "#FFC84A", "#FCA23A", "#F27A34", "#D9543F", "#A63A4A"],
+	"bush": ["#7CC25A", "#5BAA48", "#3F8F3A", "#2E7A30", "#226626", "#18501E"],
+}
+## Кора: блик, середина, тень, край.
+const BARK: Dictionary = {
+	"sakura": ["#A0644E", "#7E4636", "#5E3029", "#3E1F1E"],
+	"green": ["#B07650", "#86522F", "#633820", "#3E2418"],
+	"autumn": ["#8E4452", "#70343F", "#56262F", "#3A1820"],
+	"wind": ["#6A4A44", "#4E3430", "#3A2622", "#261816"],
+}
+const W: int = 104
+const H: int = 116
+const GY: int = 112
+const CX: int = 52
+
+static var _cache: Dictionary = {}
+
+
+## Печь картинки можно только с рендером (в headless — тесты и сервер — нет).
+static func can_bake() -> bool:
+	return PixelCanvas.can_draw()
+
+
+## Хэш клетки в 0..1 (свой поток s): фактура, неровный край, лепестки.
+static func h(x: int, y: int, s: int) -> float:
+	var n: int = (x * 374761393 + y * 668265263 + s * 982451653 + 1013904223) & 0xFFFFFFFF
+	n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+	n = n ^ (n >> 16)
+	return float(n & 65535) / 65535.0
+
+
+static func _cols(a: Array) -> PackedColorArray:
+	var out: PackedColorArray = PackedColorArray()
+	for c in a:
+		out.append(Color(String(c)))
+	return out
+
+
+## Дерево вида v: sakura, sakura_wind, apple, apple_autumn. Итог: body, crown
+## (ImageTexture), at — левый верхний угол картинок, crown_c — середина кроны,
+## fruit_y — где висят плоды (от середины кроны), pal — тона кроны (для лепестков).
+static func tree(v: String) -> Dictionary:
+	if _cache.has(v):
+		return _cache[v]
+	var body: Image = Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	var crown: Image = Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	var d: Dictionary = {}
+	match v:
+		"sakura_wind":
+			var bark: PackedColorArray = _cols(BARK["wind"])
+			var th: int = 46
+			var lean: float = 10.0
+			for yy in th:
+				var t: float = float(yy) / float(th - 1)
+				var xc: float = float(CX - 6) + lean * t * t + 1.5 * sin(PI * t * 2.0)
+				var w: float = 7.0 - 3.0 * t + (2.5 * float(3 - yy) if yy < 3 else 0.0)
+				_bark_row(body, xc, w, GY - yy, bark)
+			var tx: int = CX - 6 + int(lean)
+			var ty: int = GY - th
+			var br: Array = [[tx, ty + 4, tx - 14, ty - 10, 2], [tx, ty + 4, tx + 20, ty - 8, 2],
+					[tx, ty + 2, tx + 4, ty - 16, 2]]
+			_canopy(crown, Vector2(tx + 4, ty - 14), Vector2(40, 20), _cols(PAL["sakura"]), 9,
+					{"holes": 0.02, "branches": br, "bark": bark, "wind": 1.0, "scatter": 0.04})
+			d = {"crown_c": Vector2(tx + 4 - CX, ty - 14 - GY), "pal": "sakura", "fruit_y": 12.0}
+		"apple":
+			var bark2: PackedColorArray = _cols(BARK["green"])
+			_trunk(body, 50, 6.0, 5.0, bark2, 0.0, 2)
+			_canopy(crown, Vector2(CX, GY - 64), Vector2(30, 26), _cols(PAL["green"]), 5, {})
+			d = {"crown_c": Vector2(0, -64), "pal": "green", "fruit_y": 4.0}
+		"apple_autumn":
+			var bark3: PackedColorArray = _cols(BARK["autumn"])
+			var th3: int = 44
+			_trunk(body, th3, 8.0, 5.0, bark3, -1.5, 3)
+			var ty3: int = GY - th3
+			var br3: Array = [[CX, ty3 + 6, CX - 28, ty3 - 6, 3], [CX, ty3 + 6, CX + 28, ty3 - 8, 3],
+					[CX, ty3 + 2, CX - 4, ty3 - 20, 2], [CX, ty3 + 4, CX + 14, ty3 - 18, 2]]
+			_canopy(crown, Vector2(CX, GY - 60), Vector2(46, 24), _cols(PAL["autumn"]), 5,
+					{"holes": 0.03, "branches": br3, "bark": bark3, "scatter": 0.06})
+			_carpet(body, 44, _cols(PAL["autumn"]), 7, 0.8)
+			d = {"crown_c": Vector2(0, -60), "pal": "autumn", "fruit_y": 8.0}
+		_:
+			var bark4: PackedColorArray = _cols(BARK["sakura"])
+			var th4: int = 50
+			_trunk(body, th4, 9.0, 5.0, bark4, 2.0, 4)
+			var ty4: int = GY - th4
+			var br4: Array = [[CX + 2, ty4 + 6, CX - 24, ty4 - 8, 3], [CX + 2, ty4 + 6, CX + 24, ty4 - 6, 3],
+					[CX + 1, ty4 + 4, CX - 8, ty4 - 22, 2], [CX + 2, ty4 + 4, CX + 12, ty4 - 20, 2]]
+			_canopy(crown, Vector2(CX, GY - 66), Vector2(44, 26), _cols(PAL["sakura"]), 5,
+					{"branches": br4, "bark": bark4, "scatter": 0.05})
+			_carpet(body, 40, _cols(PAL["sakura"]), 5, 0.7)
+			d = {"crown_c": Vector2(0, -66), "pal": "sakura", "fruit_y": 14.0}
+	d["body"] = ImageTexture.create_from_image(body)
+	d["crown"] = ImageTexture.create_from_image(crown)
+	d["at"] = Vector2(-CX, -GY)
+	_cache[v] = d
+	return d
+
+
+## Цветочный куст (рисунок детей — зелёные плети с розовыми цветочками): кочка листвы.
+## flowers — точки цветков от земли (их рисует Plant, сколько цветов сейчас).
+static func bush() -> Dictionary:
+	if _cache.has("bush"):
+		return _cache["bush"]
+	var img: Image = Image.create_empty(40, 28, false, Image.FORMAT_RGBA8)
+	_canopy(img, Vector2(20, 15), Vector2(16, 10), _cols(PAL["bush"]), 3, {"puffs": 7})
+	var d: Dictionary = {"crown": ImageTexture.create_from_image(img), "at": Vector2(-20, -25),
+		"flowers": [Vector2(-9, -12), Vector2(5, -18), Vector2(10, -9), Vector2(-2, -6), Vector2(-5, -17), Vector2(1, -12)]}
+	_cache["bush"] = d
+	return d
+
+
+## Цветочек с рисунка детей: розовый «плюсик» с персиковой серединкой (3×3).
+static func draw_flower(ci: CanvasItem, p: Vector2) -> void:
+	var pink: Color = Color("#F7B6CF")
+	var mid: Color = Color("#FFD39A")
+	p = p.round()
+	ci.draw_rect(Rect2(p + Vector2(-1, -2), Vector2(1, 1)), pink)
+	ci.draw_rect(Rect2(p + Vector2(-2, -1), Vector2(3, 1)), pink)
+	ci.draw_rect(Rect2(p + Vector2(-1, 0), Vector2(1, 1)), pink)
+	ci.draw_rect(Rect2(p + Vector2(-1, -1), Vector2(1, 1)), mid)
+
+
+# ------------------------------------------------------------------ КРОНА
+
+## Крона-облако в img: центр c, полуоси r, 6 тонов pal. opt: puffs (сколько клубов по
+## кругу), holes (доля просветов внизу), branches ([x0, y0, x1, y1, толщина] — ветки
+## видны в тени кроны и в просветах), bark (их цвета), wind (полосы ветра), scatter
+## (лепестки вокруг кроны).
+static func _canopy(img: Image, c: Vector2, r: Vector2, pal: PackedColorArray, seed: int, opt: Dictionary) -> void:
+	var iw: int = img.get_width()
+	var ih: int = img.get_height()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed * 7919 + 17
+	var puffs: Array = []
+	var np: int = int(opt.get("puffs", 11))
+	var m: float = minf(r.x, r.y)
+	for k in np:
+		var a: float = TAU * float(k) / float(np) + rng.randf_range(-0.2, 0.2)
+		var up: bool = sin(a) < 0.0
+		puffs.append(Vector3(c.x + cos(a) * r.x * (0.62 if up else 0.58),
+				c.y + sin(a) * r.y * (0.55 if up else 0.42),
+				rng.randf_range(0.36, 0.5) * m * (1.1 if up else 1.0)))
+	for k in maxi(2, np / 2):
+		puffs.append(Vector3(c.x + rng.randf_range(-0.45, 0.45) * r.x, c.y + rng.randf_range(-0.3, 0.25) * r.y,
+				rng.randf_range(0.45, 0.6) * m))
+	var n: int = iw * ih
+	var best: PackedFloat32Array = PackedFloat32Array()
+	var second: PackedFloat32Array = PackedFloat32Array()
+	var bi: PackedInt32Array = PackedInt32Array()
+	best.resize(n)
+	second.resize(n)
+	bi.resize(n)
+	best.fill(-1.0e9)
+	second.fill(-1.0e9)
+	bi.fill(-1)
+	for k in puffs.size():
+		var p: Vector3 = puffs[k]
+		for y in range(maxi(0, int(p.y - p.z) - 3), mini(ih, int(p.y + p.z) + 4)):
+			for x in range(maxi(0, int(p.x - p.z) - 3), mini(iw, int(p.x + p.z) + 4)):
+				var dd: float = p.z - Vector2(float(x) + 0.5 - p.x, float(y) + 0.5 - p.y).length()
+				var i: int = y * iw + x
+				if dd > best[i]:
+					second[i] = best[i]
+					best[i] = dd
+					bi[i] = k
+				elif dd > second[i]:
+					second[i] = dd
+	var lv: Vector3 = Vector3(-0.45, -0.75, 0.5).normalized()
+	var top: float = c.y - r.y * 1.1
+	var bot: float = c.y + r.y * 0.95
+	var wind: float = float(opt.get("wind", 0.0))
+	var inside: PackedByteArray = PackedByteArray()
+	inside.resize(n)
+	var val: PackedFloat32Array = PackedFloat32Array()
+	val.resize(n)
+	for i in n:
+		if bi[i] < 0:
+			continue
+		var x: int = i % iw
+		var y: int = i / iw
+		if best[i] + (h(x >> 1, y >> 1, seed) - 0.5) * 2.6 <= 0.0:
+			continue
+		var p2: Vector3 = puffs[bi[i]]
+		var lx: float = (float(x) + 0.5 - p2.x) / p2.z
+		var ly: float = (float(y) + 0.5 - p2.y) / p2.z
+		var lz: float = sqrt(maxf(0.0, 1.0 - lx * lx - ly * ly))
+		var sh: float = lx * lv.x + ly * lv.y + lz * lv.z
+		var g: float = (float(y) - top) / (bot - top)
+		var v: float = 0.62 * (sh + 1.0) * 0.5 + 0.38 * (1.0 - g) + 0.04
+		if best[i] - second[i] < 1.4 and second[i] > -0.3 and lx + ly > 0.2:
+			v -= 0.12
+		if wind > 0.0 and g > 0.2 and sin(float(y) * 0.6 + h(0, y >> 2, seed) * 3.0) > 0.7:
+			v -= 0.1 * wind
+		v += (h(x >> 1, y >> 1, seed + 7) - 0.5) * 0.1
+		inside[i] = 1
+		val[i] = v
+	# Ветки: где они проходят, в тени кроны и в просветах — кора.
+	var bmask: PackedByteArray = PackedByteArray()
+	bmask.resize(n)
+	for b in opt.get("branches", []):
+		var a0: Vector2 = Vector2(float(b[0]), float(b[1]))
+		var a1: Vector2 = Vector2(float(b[2]), float(b[3]))
+		var steps: int = int(maxf(absf(a1.x - a0.x), absf(a1.y - a0.y))) + 1
+		for s in steps:
+			var t: float = float(s) / float(maxi(1, steps - 1))
+			var q: Vector2 = a0.lerp(a1, t)
+			var bw: int = maxi(1, int(round(float(b[4]) * (1.0 - t) + t)))
+			for dx in bw:
+				var bx: int = int(round(q.x)) + dx - bw / 2
+				var by: int = int(round(q.y))
+				if bx >= 0 and bx < iw and by >= 0 and by < ih:
+					bmask[by * iw + bx] = 1
+	var bark: PackedColorArray = opt.get("bark", PackedColorArray())
+	var holes: float = float(opt.get("holes", 0.0 if bark.is_empty() else 0.02))
+	for i in n:
+		if inside[i] == 0:
+			continue
+		var x: int = i % iw
+		var y: int = i / iw
+		var v: float = val[i]
+		var g: float = (float(y) - top) / (bot - top)
+		var hole: bool = holes > 0.0 and g > 0.55 and g < 0.92 and best[i] > 3.0 \
+				and h(x >> 1, y >> 1, seed + 3) < holes
+		if bmask[i] == 1 and not bark.is_empty() and (v < 0.62 or hole):
+			img.set_pixel(x, y, bark[2] if h(x, y, 5) < 0.6 else bark[3])
+			continue
+		if hole:
+			continue
+		var idx: int = clampi(int((1.0 - v) * 6.0), 0, 5)
+		if g > 0.85:
+			idx = mini(5, idx + 1)
+		if (y + 1 >= ih or inside[i + iw] == 0) and g > 0.35:
+			idx = 5
+		if y == 0 or inside[i - iw] == 0:
+			idx = mini(idx, 1 if g < 0.5 else 3)
+		img.set_pixel(x, y, pal[idx])
+	var scatter: float = float(opt.get("scatter", 0.0))
+	if scatter <= 0.0:
+		return
+	for i in n:
+		if inside[i] != 0:
+			continue
+		var x: int = i % iw
+		var y: int = i / iw
+		var g: float = (float(y) - top) / (bot - top)
+		if g < 0.3 or g > 1.6 or h(x, y, seed + 9) >= scatter:
+			continue
+		for o in [Vector2i(-3, 0), Vector2i(3, 0), Vector2i(0, -3), Vector2i(-3, -3), Vector2i(3, -3)]:
+			var xx: int = x + o.x
+			var yy: int = y + o.y
+			if xx >= 0 and xx < iw and yy >= 0 and yy < ih and inside[yy * iw + xx] != 0:
+				img.set_pixel(x, y, pal[1] if h(x, y, 2) < 0.5 else pal[3])
+				break
+
+
+# ------------------------------------------------------------------ СТВОЛ И КОВЁР
+
+## Ствол высотой th: книзу шире (wb), кверху уже (wt), изгиб curve, корни roots рядов.
+static func _trunk(img: Image, th: int, wb: float, wt: float, bark: PackedColorArray, curve: float, roots: int) -> void:
+	for yy in th:
+		var t: float = float(yy) / float(maxi(1, th - 1))
+		var w: float = wb + (wt - wb) * t
+		if yy < roots:
+			w += float(roots - yy) * 2.5
+		_bark_row(img, float(CX) + curve * sin(PI * t), w, GY - yy, bark)
+
+
+## Ряд коры: тёмный край, тень, середина, блик справа, редкие сучки.
+static func _bark_row(img: Image, xc: float, w: float, y: int, bark: PackedColorArray) -> void:
+	var l: int = int(round(xc - w * 0.5))
+	var r: int = int(round(xc + w * 0.5))
+	for x in range(l, r):
+		if x < 0 or x >= img.get_width() or y < 0 or y >= img.get_height():
+			continue
+		var rel: float = (float(x - l) + 0.5) / float(maxi(1, r - l))
+		var col: Color = bark[1]
+		if rel < 0.18 or rel > 0.9:
+			col = bark[3]
+		elif rel < 0.45:
+			col = bark[2]
+		elif rel >= 0.75:
+			col = bark[0]
+		if h(x, y >> 1, 11) < 0.08 and rel > 0.2 and rel < 0.85:
+			col = bark[3] if col == bark[2] else bark[2]
+		img.set_pixel(x, y, col)
+
+
+## Ковёр опавших лепестков или листьев у корней, гуще к стволу.
+static func _carpet(img: Image, half: int, pal: PackedColorArray, seed: int, dens: float) -> void:
+	for x in range(CX - half, CX + half):
+		var f: float = 1.0 - absf(float(x - CX)) / float(half)
+		for dy in 3:
+			if h(x, dy, seed) < dens * f - float(dy) * 0.25:
+				img.set_pixel(x, GY - dy, pal[1 + int(h(x, dy, seed + 1) * 4.0) % 4])
+
+
+# ------------------------------------------------------------------ ЛИАНЫ
+
+## Звено лианы 12×32 (повторяется вниз): коричневый стебель волной, листва в три тона,
+## у вида «orange» — апельсины, у «flower» — розовые цветочки (рисунки детей).
+static func liana_segment(kind: String) -> ImageTexture:
+	var key: String = "liana_" + kind
+	if _cache.has(key):
+		return _cache[key]
+	var img: Image = Image.create_empty(12, 32, false, Image.FORMAT_RGBA8)
+	var leaf: PackedColorArray = _cols(["#A6CF4A", "#78B03A", "#55902E", "#386E24"])
+	if kind == "flower":
+		leaf = _cols(["#5BA84A", "#3F8F35", "#2E7A2A", "#1F5A1E"])
+	var stem: Color = Color("#7A4A2A")
+	var stem_d: Color = Color("#55321C")
+	for y in 32:
+		var sx: int = 5 + int(round(sin(float(y) * TAU / 16.0)))
+		img.set_pixel(sx, y, stem)
+		img.set_pixel(sx + 1, y, stem_d)
+	# Листья: клубки 4×3 по очереди слева и справа, тон — от света сверху слева.
+	for k in 8:
+		var y0: int = k * 4
+		var left: bool = k % 2 == 0
+		var x0: int = 1 if left else 7
+		for yy in 4:
+			for xx in 4:
+				if (xx == 0 or xx == 3) and (yy == 0 or yy == 3):
+					continue
+				var t: int = clampi(xx / 2 + yy / 2 + (0 if left else 1) + int(h(xx, y0 + yy, 31) * 1.5), 0, 3)
+				img.set_pixel(x0 + xx, (y0 + yy) % 32, leaf[t])
+	if kind == "orange":
+		for o in [Vector2i(1, 6), Vector2i(7, 22)]:
+			var oc: PackedColorArray = _cols(["#FFE066", "#F7A21B", "#D9780F"])
+			for yy in 3:
+				for xx in 3:
+					img.set_pixel(o.x + xx, o.y + yy, oc[1])
+			img.set_pixel(o.x + 1, o.y - 1, oc[1])
+			img.set_pixel(o.x + 2, o.y + 2, oc[2])
+			img.set_pixel(o.x + 1, o.y + 3, oc[2])
+			img.set_pixel(o.x + 1, o.y, oc[0])
+	elif kind == "flower":
+		var pink: Color = Color("#F7B6CF")
+		var mid: Color = Color("#FFD39A")
+		for o in [Vector2i(2, 5), Vector2i(8, 13), Vector2i(2, 21), Vector2i(8, 29)]:
+			img.set_pixel(o.x, (o.y - 1) % 32, pink)
+			img.set_pixel(o.x - 1, o.y % 32, pink)
+			img.set_pixel(o.x + 1, o.y % 32, pink)
+			img.set_pixel(o.x, (o.y + 1) % 32, pink)
+			img.set_pixel(o.x, o.y % 32, mid)
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_cache[key] = tex
+	return tex

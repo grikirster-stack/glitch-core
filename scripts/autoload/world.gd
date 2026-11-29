@@ -3777,15 +3777,18 @@ var protected_rects: Array[Rect2i] = []
 var village_npcs: Array = []
 ## Домики (VillageHouse) текущего мира.
 var village_houses: Array = []
+## Фонари и фонтан Мурграда (рисунки детей).
+var village_decor: Array = []
 var _village_sign: Node2D = null
 
 
 func _clear_village() -> void:
-	for n in village_npcs + village_houses:
+	for n in village_npcs + village_houses + village_decor:
 		if is_instance_valid(n):
 			n.queue_free()
 	village_npcs.clear()
 	village_houses.clear()
+	village_decor.clear()
 	protected_rects.clear()
 	if is_instance_valid(_village_sign):
 		_village_sign.queue_free()
@@ -3851,6 +3854,11 @@ func _place_village() -> void:
 		var cat: VillageCat = VillageCat.create(i, at)
 		add_world_node(cat)
 		village_npcs.append(cat)
+	# Площадь под небесным островком — фонтан с крылатой кошкой (рисунок детей).
+	var fountain: VillageFountain = VillageFountain.new()
+	fountain.position = Vector2(float((cx - 48) * TILE), float(floor_y * TILE))
+	add_world_node(fountain)
+	village_decor.append(fountain)
 	var sign: RuinSign = RuinSign.new()
 	sign.title = "Мурград"
 	sign.z_index = 2
@@ -3906,7 +3914,11 @@ func _place_street(cx: int, floor_y: int, homes: Dictionary) -> void:
 			homes[owner] = Vector2i(left + h.npc_col(), floor_y)
 		x += fp.y - fp.x
 		if i < n - 1:
-			set_tile_raw(x + gaps[i + 1] / 2, floor_y - 1, IDs.T.LIGHT_CRYSTAL)
+			# Фонарь по рисунку детей (столбик с фонарём, тёплый свет) — не блок.
+			var lamp: VillageLamp = VillageLamp.new()
+			lamp.position = Vector2(float((x + gaps[i + 1] / 2) * TILE) + TILE * 0.5, float(floor_y * TILE))
+			add_world_node(lamp)
+			village_decor.append(lamp)
 		x += gaps[i + 1]
 
 

@@ -37,14 +37,9 @@ const OUT: Color = Color("#2A1E24")
 const TRUNK: Color = Color("#7B4D33")
 const TRUNK_D: Color = Color("#5E3A26")
 const SAKURA: Color = Color("#FFAACC")
-const SAKURA_D: Color = Color("#F08CB4")
-const PETAL: Color = Color("#FF8FBE")
-const BLOSSOM: Color = Color("#FFF0B0")
 const APPLE_LEAF: Color = Color("#8CC86A")
-const APPLE_LEAF_D: Color = Color("#6EA858")
 const APPLE: Color = Color("#E03A3A")
 const BUSH: Color = Color("#A8D86A")
-const BUSH_D: Color = Color("#86B856")
 const SHADOW: Color = Color(0, 0, 0, 0.22)
 
 var kind: String = "apple"
@@ -134,13 +129,15 @@ func _process(delta: float) -> void:
 	if f < fruit:
 		shake()   # сорвали — у всех в сети крона качается
 	fruit = f
-	if kind == "sakura":
-		if _rng.randf() < delta * 3.0 and _petals.size() < 24:
+	if _sheds() and grown():
+		if _rng.randf() < delta * (3.0 if kind == "sakura" else 1.6) and _petals.size() < 24:
 			_spawn_petal(false)
+		# Сакура на ветру: лепестки сносит влево, как на рисунке.
+		var drift: float = -18.0 if variant() == "sakura_wind" else 0.0
 		var keep: Array = []
 		for p in _petals:
 			p[1] += p[2] * delta
-			p[0] += sin(_t * 2.0 + p[3]) * 10.0 * delta
+			p[0] += (sin(_t * 2.0 + p[3]) * 10.0 + drift) * delta
 			if p[1] < 0.0:
 				keep.append(p)
 		_petals = keep
@@ -148,10 +145,27 @@ func _process(delta: float) -> void:
 
 
 func _spawn_petal(burst: bool) -> void:
+	var t: Dictionary = PixelFlora.tree(variant()) if PixelFlora.can_bake() else {}
+	var c: Vector2 = t.get("crown_c", Vector2(0.0, _crown_y()))
 	var w: float = float(info(kind)["w"]) * 16.0
-	var top: float = -float(info(kind)["h"]) * 16.0
-	_petals.append([_rng.randf_range(-w * 0.5, w * 0.5), _rng.randf_range(top * 0.7, top * 0.35),
+	_petals.append([c.x + _rng.randf_range(-w * 0.5, w * 0.5), c.y + _rng.randf_range(-6.0, 18.0),
 			_rng.randf_range(12.0, 22.0) * (1.6 if burst else 1.0), _rng.randf() * TAU])
+
+
+## Вид картинки (референсы детей): сакура бывает пышной и на ветру, яблоня — зелёной
+## и осенней. Зависит только от номера растения — у всех в сети одинаково.
+func variant() -> String:
+	match kind:
+		"sakura":
+			return "sakura_wind" if index % 3 == 2 else "sakura"
+		"apple":
+			return "apple_autumn" if index % 2 == 1 else "apple"
+	return kind
+
+
+## С кроны что-то падает: лепестки у сакуры, листья у осенней яблони.
+func _sheds() -> bool:
+	return kind == "sakura" or variant() == "apple_autumn"
 
 
 func _draw() -> void:
@@ -161,23 +175,45 @@ func _draw() -> void:
 		cv = PixelCanvas.live(self)
 		_sapling(growth())
 		return
-	var b: Dictionary = _baked_for(kind)
 	var sway: float = roundf(sin(_t * 30.0) * _shake * 3.0)
-	draw_texture(b["body"], b["body_at"])
-	draw_texture(b["crown"], b["crown_at"] + Vector2(sway, 0.0))
-	cv = PixelCanvas.live(self)
-	var c: Vector2 = Vector2(sway, _crown_y())
-	match kind:
-		"sakura":
-			_sakura_fruit(c)
-			for p in _petals:
-				cv.draw_rect(Rect2(Vector2(p[0], p[1]).round(), Vector2(2.0, 2.0)), PETAL)
-		"bush":
-			_bush_flowers(Vector2(roundf(sway * 0.5), _crown_y()))
-		"palm":
-			_palm_fruit(c)
-		_:
-			_apple_fruit(c)
+	if kind == "palm":
+		var b: Dictionary = _baked_for(kind)
+		draw_texture(b["body"], b["body_at"])
+		draw_texture(b["crown"], b["crown_at"] + Vector2(sway, 0.0))
+		cv = PixelCanvas.live(self)
+		_palm_fruit(Vector2(sway, _crown_y()))
+		return
+	if kind == "bush":
+		var bb: Dictionary = PixelFlora.bush()
+		_shadow_live(30.0)
+		var bs: Vector2 = Vector2(roundf(sway * 0.5), 0.0)
+		draw_texture(bb["crown"], bb["at"] + bs)
+		var spots: Array = bb["flowers"]
+		for k in mini(fruit * 2, spots.size()):
+			PixelFlora.draw_flower(self, spots[k] + bs)
+		return
+	# Сакура и яблоня — по референсам детей (PixelFlora): ствол с ковром лепестков,
+	# крона-облако с ветками; плоды и падающие лепестки — поверх.
+	var t: Dictionary = PixelFlora.tree(variant())
+	_shadow_live(float(info(kind)["w"]) * 14.0)
+	draw_texture(t["body"], t["at"])
+	draw_texture(t["crown"], t["at"] + Vector2(sway, 0.0))
+	var c: Vector2 = Vector2(t["crown_c"]) + Vector2(sway, float(t["fruit_y"]))
+	if kind == "sakura":
+		_sakura_fruit(c)
+	else:
+		_apple_fruit(c)
+	var pal: Array = PixelFlora.PAL[String(t["pal"])]
+	for p in _petals:
+		var col: Color = Color(String(pal[1 + int(p[3] * 10.0) % 3]))
+		var sz: Vector2 = Vector2(2.0, 1.0) if int(p[3] * 7.0) % 2 == 0 else Vector2(1.0, 2.0)
+		draw_rect(Rect2(Vector2(p[0], p[1]).round(), sz), col)
+
+
+## Тень под растением (рисуется каждый кадр — две полоски).
+func _shadow_live(w: float) -> void:
+	draw_rect(Rect2(Vector2(roundf(-w * 0.5), -1.0), Vector2(roundf(w), 2.0)), SHADOW)
+	draw_rect(Rect2(Vector2(roundf(-w * 0.35), 1.0), Vector2(roundf(w * 0.7), 1.0)), SHADOW)
 
 
 ## Росток: стебелёк растёт вверх, листики прибавляются; у пальмы — веер, у сакуры —
@@ -204,35 +240,19 @@ func _crown_y() -> float:
 	return _crown_y_of(kind)
 
 
-## Ствол с тенью и крона — пиксельными картинками, одна пара на вид растения.
+## Пальма: ствол с тенью и крона — пиксельными картинками (остальные — PixelFlora).
 func _baked_for(k: String) -> Dictionary:
 	if _baked.has(k):
 		return _baked[k]
 	var w: float = float(info(k)["w"]) * 16.0 + 24.0
 	var h: float = float(info(k)["h"]) * 16.0 + 24.0
 	cv = PixelCanvas.baked(Rect2(-w * 0.5, -h, w, h + 6.0))
-	match k:
-		"sakura":
-			_sakura_body()
-		"bush":
-			_shadow(30.0)
-		"palm":
-			_palm_body()
-		_:
-			_apple_body()
+	_palm_body()
 	var body: ImageTexture = cv.texture()
 	var body_at: Vector2 = cv.top_left()
 	cv = PixelCanvas.baked(Rect2(-w * 0.5, -h, w, h + 6.0))
 	var c: Vector2 = Vector2(0.0, _crown_y_of(k))
-	match k:
-		"sakura":
-			_sakura_crown(c)
-		"bush":
-			_bush_crown(c)
-		"palm":
-			_palm_crown(c)
-		_:
-			_apple_crown(c)
+	_palm_crown(c)
 	_baked[k] = {"body": body, "body_at": body_at, "crown": cv.texture(), "crown_at": cv.top_left()}
 	return _baked[k]
 
@@ -253,84 +273,34 @@ func _shadow(w: float) -> void:
 	cv.draw_rect(Rect2(-w * 0.35, 1.0, w * 0.7, 1.0), SHADOW)
 
 
-## Сакура по рисунку: ствол с корнями врастопырку, большая розовая крона,
-## пятилепестковые цветки, лепестки падают.
-func _sakura_body() -> void:
-	_shadow(70.0)
-	var edge: Color = PixelCanvas.edge(TRUNK)
-	for r in [[-18.0, 2.0], [-10.0, 0.0], [12.0, 1.0], [20.0, 2.0]]:
-		cv.draw_line(Vector2(0.0, -10.0), Vector2(r[0], r[1]), edge, 4.0)
-	for r in [[-18.0, 2.0], [-10.0, 0.0], [12.0, 1.0], [20.0, 2.0]]:
-		cv.draw_line(Vector2(0.0, -10.0), Vector2(r[0], r[1]), TRUNK, 2.0)
-	cv.draw_rect(Rect2(-6.0, -52.0, 12.0, 46.0), edge)
-	_textured_rect(Rect2(-5.0, -52.0, 10.0, 45.0), TRUNK, "stalk")
-	cv.draw_rect(Rect2(1.0, -30.0, 3.0, 5.0), TRUNK_D)   # дупло-пятно, как на рисунке
-	cv.draw_line(Vector2(-3.0, -48.0), Vector2(-16.0, -56.0), edge, 5.0)
-	cv.draw_line(Vector2(-3.0, -48.0), Vector2(-16.0, -56.0), TRUNK, 3.0)
-
-
-func _sakura_crown(c: Vector2) -> void:
-	var blobs: Array = [[0.0, -6.0, 26.0], [-20.0, 2.0, 18.0], [20.0, 2.0, 18.0], [-10.0, -20.0, 18.0], [12.0, -18.0, 18.0]]
-	_crown(c, blobs, SAKURA, SAKURA_D)
-	for k in 7:
-		var p: Vector2 = c + Vector2(-26.0 + float(k) * 9.0, -16.0 + fmod(float(k) * 13.0, 26.0))
-		_blossom(p)
-
-
 ## Вишни висят, пока не сорвали.
 func _sakura_fruit(c: Vector2) -> void:
 	for k in fruit:
-		var fp: Vector2 = c + Vector2(-22.0 + float(k) * 11.0, 16.0 + float(k % 2) * 3.0)
-		cv.draw_rect(Rect2(fp + Vector2(0.0, -5.0), Vector2(1.0, 3.0)), Color("#5C7A3A"))
-		cv.draw_circle(fp, 3.5, PixelCanvas.edge(Color("#D81E50")))
-		cv.draw_circle(fp, 2.5, Color("#D81E50"))
-		cv.draw_rect(Rect2(fp + Vector2(-1.0, -1.0), Vector2(1.0, 1.0)), Color("#FF9AB8"))
-
-
-## Крона из кругляшей: обводка на тон темнее, заливка фактурой шапки-кроны мира,
-## тень снизу слева.
-func _crown(c: Vector2, blobs: Array, col: Color, shade: Color) -> void:
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0], b[1]), b[2] + 1.0, PixelCanvas.edge(col))
-	cv.use_pattern(PixelCanvas.material("leaf", col))
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0], b[1]), b[2], col)
-	cv.use_pattern(PixelCanvas.material("leaf", shade))
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0] - 4.0, b[1] + 5.0), b[2] * 0.45, shade)
-	cv.use_pattern(null)
-
-
-func _textured_rect(r: Rect2, col: Color, mat: String) -> void:
-	cv.use_pattern(PixelCanvas.material(mat, col))
-	cv.draw_rect(r, col)
-	cv.use_pattern(null)
-
-
-func _blossom(p: Vector2) -> void:
-	for o in [Vector2(0, -2), Vector2(-2, 0), Vector2(2, 0), Vector2(-1, 2), Vector2(1, 2)]:
-		cv.draw_rect(Rect2(p + o - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color("#FFD0E4"))
-	cv.draw_rect(Rect2(p - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), BLOSSOM)
-
-
-## Яблоня: ствол, зелёная крона, красные яблоки (сколько висит).
-func _apple_body() -> void:
-	_shadow(54.0)
-	cv.draw_rect(Rect2(-5.0, -40.0, 10.0, 40.0), PixelCanvas.edge(TRUNK))
-	_textured_rect(Rect2(-4.0, -40.0, 8.0, 39.0), TRUNK, "stalk")
-
-
-func _apple_crown(c: Vector2) -> void:
-	var blobs: Array = [[0.0, -4.0, 20.0], [-15.0, 4.0, 14.0], [15.0, 4.0, 14.0], [0.0, -18.0, 14.0]]
-	_crown(c, blobs, APPLE_LEAF, APPLE_LEAF_D)
+		var fp: Vector2 = (c + Vector2(-22.0 + float(k) * 11.0, float([0, 5, 2, 6, 1][k % 5]))).round()
+		# Две вишенки на общем хвостике.
+		draw_rect(Rect2(fp + Vector2(0.0, -5.0), Vector2(1.0, 2.0)), Color("#5C7A3A"))
+		draw_rect(Rect2(fp + Vector2(-2.0, -3.0), Vector2(1.0, 1.0)), Color("#5C7A3A"))
+		draw_rect(Rect2(fp + Vector2(1.0, -3.0), Vector2(1.0, 1.0)), Color("#5C7A3A"))
+		for dx in [-3.0, 1.0]:
+			draw_rect(Rect2(fp + Vector2(dx, -2.0), Vector2(3.0, 3.0)), Color("#C21A48"))
+			draw_rect(Rect2(fp + Vector2(dx, -2.0), Vector2(2.0, 2.0)), Color("#E8325E"))
+			draw_rect(Rect2(fp + Vector2(dx, -2.0), Vector2(1.0, 1.0)), Color("#FFB0C4"))
 
 
 func _apple_fruit(c: Vector2) -> void:
+	var autumn: bool = variant() == "apple_autumn"
+	var body: Color = Color("#E8B030") if autumn else APPLE
+	var dark: Color = Color("#B87818") if autumn else Color("#A82430")
 	for k in fruit:
-		var ap: Vector2 = c + Vector2(-16.0 + float(k) * 11.0, 2.0 + float((k * 7) % 3) * 4.0)
-		cv.draw_circle(ap, 4.5, PixelCanvas.edge(APPLE))
-		cv.draw_circle(ap, 3.5, APPLE)
-		cv.draw_rect(Rect2(ap + Vector2(-2.0, -2.0), Vector2(1.0, 1.0)), Color.WHITE)
+		var ap: Vector2 = (c + Vector2(-16.0 + float(k) * 11.0, float((k * 7) % 3) * 4.0)).round()
+		# Яблочко 5×5 со срезанными углами, бликом и хвостиком.
+		draw_rect(Rect2(ap + Vector2(-2.0, -2.0), Vector2(5.0, 4.0)), body)
+		draw_rect(Rect2(ap + Vector2(-1.0, -3.0), Vector2(3.0, 1.0)), body)
+		draw_rect(Rect2(ap + Vector2(-1.0, 2.0), Vector2(3.0, 1.0)), dark)
+		draw_rect(Rect2(ap + Vector2(2.0, 0.0), Vector2(1.0, 2.0)), dark)
+		draw_rect(Rect2(ap + Vector2(-1.0, -2.0), Vector2(1.0, 1.0)), Color("#FFF2E0"))
+		draw_rect(Rect2(ap + Vector2(0.0, -5.0), Vector2(1.0, 2.0)), Color("#5E3A26"))
+		draw_rect(Rect2(ap + Vector2(1.0, -5.0), Vector2(2.0, 1.0)), Color("#5C9A3A"))
 
 
 ## Пальма у воды: ствол кольцами с наклоном, перья листьев веером, кокосы под кроной.
@@ -394,16 +364,3 @@ func _palm_fruit(c: Vector2) -> void:
 		cv.draw_circle(fp, 3.5, PixelCanvas.edge(COCONUT_C))
 		cv.draw_circle(fp, 2.5, COCONUT_C)
 
-
-## Куст с цветами, как у домика на рисунке ребёнка.
-func _bush_crown(c: Vector2) -> void:
-	_shadow(30.0)
-	var blobs: Array = [[-7.0, 2.0, 9.0], [7.0, 2.0, 9.0], [0.0, -5.0, 9.0]]
-	_crown(c, blobs, BUSH, BUSH_D)
-
-
-func _bush_flowers(c: Vector2) -> void:
-	var spots: Array = [Vector2(-9.0, 0.0), Vector2(5.0, -7.0), Vector2(8.0, 4.0), Vector2(-2.0, 5.0), Vector2(0.0, -3.0)]
-	var cols: Array = [Color("#ED1C24"), Color("#FF8AC0"), Color("#FFD84A")]
-	for k in mini(fruit * 2, spots.size()):
-		cv.draw_rect(Rect2((c + spots[k] - Vector2(1.5, 1.5)).round(), Vector2(3.0, 3.0)), cols[k % cols.size()])
