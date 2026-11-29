@@ -63,11 +63,13 @@ func _process(delta: float) -> void:
 	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
 	# Герой зашёл в гости — хозяин дома, в своей комнате.
 	var h = World.house_of(index)
-	if h != null and h.inside:
-		global_position = Vector2(h.room_x().x + 3.2 * World.TILE, h.floor_left.y - 11.0)
+	if h != null and h.inside and h.interior != null:
+		global_position = h.interior.host_pos()
+		z_index = HouseInterior.Z_ACTOR
 		_at_home_inside = true
 	elif _at_home_inside:
 		_at_home_inside = false
+		z_index = 4
 		position = home
 		_target_x = home.x
 	near = hp.is_finite() and hp.distance_to(global_position) < NOTICE

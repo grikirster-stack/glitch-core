@@ -681,6 +681,15 @@ func _compute_hint(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	if player.hiding:
 		return HINT_HIDING
+	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
+	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:
+		var ih: String = player.house.interior.hint_at(player.global_position)
+		if ih != "":
+			return ih
+		var host: Dictionary = player.interact_target()
+		if not host.is_empty():
+			return HINT_TALK % Village.npc_name(int(host["npc"]))
+		return ""
 	# Домики Мурграда: дверь рядом — войти или выйти.
 	var door = World.house_door_near(player.global_position, VillageHouse.DOOR_REACH)
 	if door != null:

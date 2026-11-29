@@ -7,6 +7,8 @@ extends ScenarioBase
 ##  * хватает, чтобы сдать, — метка «?»;
 ##  * третье задание разведчика Уголька — элитры;
 ##  * состояние деревни переживает сохранение и загрузку;
+##  * в гостях — отдельная карта домика: свои стены, лежанка лечит, у двухэтажного
+##    дома лесенка через люк, секретик даёт рыбки один раз;
 ##  * домики процедурные, из блоков: все разные, участки не налезают друг на друга,
 ##    дверь ведёт в комнату, деревья и кусты садиков — настоящие растения мира.
 
@@ -93,21 +95,38 @@ func run() -> void:
 		ok("у двери подсказка — в гости", UI.hud.hint_text == HUD.HINT_HOUSE_IN % Village.npc_name(SMITH),
 				"«%s»" % UI.hud.hint_text)
 		await _press_e()
-		ok("E у двери — герой внутри, домик показывает комнату", player.house == smith_home and smith_home.inside)
-		await wait(0.3)
-		ok("хозяин дома: Рыжик в своей комнате", absf(smith.global_position.x - smith_home.floor_left.x) < 7.0 * 16.0
-				and absf(smith.global_position.y - (smith_home.floor_left.y - 11.0)) < 2.0)
-		hold(KEY_A)
-		await wait(1.6)
-		release(KEY_A)
-		ok("внутри — от стены до стены", player.global_position.x >= smith_home.inner_x().x - 0.5,
-				"%.0f ≥ %.0f" % [player.global_position.x, smith_home.inner_x().x])
-		player.global_position = smith_home.door_pos() + Vector2(0.0, 5.0)
-		await wait(0.2)
-		ok("внутри у двери подсказка — выйти", UI.hud.hint_text == HUD.HINT_HOUSE_OUT, "«%s»" % UI.hud.hint_text)
-		await _press_e()
-		ok("E у двери изнутри — снаружи, Рыжик вернулся к двери", player.house == null and not smith_home.inside
-				and smith.global_position.distance_to(smith.home) < 2.0)
+		var it: HouseInterior = smith_home.interior
+		ok("E у двери — герой на отдельной карте домика", player.house == smith_home and smith_home.inside
+				and it != null and player.global_position.distance_to(it.door_spawn()) < 4.0)
+		if it != null:
+			await wait(0.3)
+			ok("хозяин дома: Рыжик у себя", smith.global_position.distance_to(it.host_pos()) < 2.0)
+			hold(KEY_A)
+			await wait(1.6)
+			release(KEY_A)
+			ok("внутри — свои стены: дальше левой не уйти", player.global_position.x >= it.global_position.x + 16.0 + 5.0,
+					"%.0f ≥ %.0f" % [player.global_position.x, it.global_position.x + 21.0])
+			ok("внутри мир не копается", player.dig_cell.x < 0)
+			var bed: Dictionary = _item_of(it, "bed")
+			ok("у кузнеца есть лежанка и наковальня", not bed.is_empty() and not _item_of(it, "anvil").is_empty())
+			if not bed.is_empty():
+				player.hp = 40.0
+				player.global_position = it.item_pos(bed)
+				player.vel = Vector2.ZERO
+				await wait(0.3)
+				ok("у лежанки подсказка", UI.hud.hint_text == "[E] — вздремнуть на лежанке", "«%s»" % UI.hud.hint_text)
+				await _press_e()
+				ok("вздремнул — здоровье полное", is_equal_approx(player.hp, Player.MAX_HP), "%.0f" % player.hp)
+			player.global_position = it.door_spawn()
+			player.vel = Vector2.ZERO
+			await wait(0.3)
+			ok("внутри у двери подсказка — выйти", UI.hud.hint_text == HUD.HINT_HOUSE_OUT, "«%s»" % UI.hud.hint_text)
+			await _press_e()
+			ok("E у двери изнутри — снаружи у двери, Рыжик вернулся", player.house == null and not smith_home.inside
+					and smith_home.interior == null
+					and player.global_position.distance_to(smith_home.door_pos()) < 12.0
+					and smith.global_position.distance_to(smith.home) < 2.0)
+	await _check_two_floors()
 
 	# --- Сохранение и загрузка.
 	var saved: Dictionary = Game.save_state()
@@ -129,6 +148,66 @@ func _stand_by(cat: VillageCat) -> void:
 	player.vel = Vector2.ZERO
 	cat.home = cat.global_position
 	await wait(0.3)
+
+
+## Двухэтажный дом старейшины: по лесенке наверх и обратно, секретик — один раз.
+func _check_two_floors() -> void:
+	var home: VillageHouse = World.house_of(0)
+	ok("дом старейшины двухэтажный", home != null and home.has_upper())
+	if home == null or not home.has_upper():
+		return
+	player.global_position = home.door_pos() + Vector2(0.0, 5.0)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	await _press_e()
+	var it: HouseInterior = home.interior
+	ok("внутри два этажа и лесенка", it != null and it.floors == 2 and it.ladder_c >= 0)
+	if it == null or it.ladder_c < 0:
+		return
+	player.global_position = Vector2(it.ladder_x(), it.door_spawn().y)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	ok("у лесенки подсказка", UI.hud.hint_text == "W / S — лезть по лесенке", "«%s»" % UI.hud.hint_text)
+	hold(KEY_W)
+	await wait(1.8)
+	release(KEY_W)
+	await wait(0.4)
+	ok("W по лесенке — на втором этаже, стоит на полу", it.floor_of(player.global_position) == 1 and player.on_ground,
+			"этаж %d, y %.0f" % [it.floor_of(player.global_position), player.global_position.y - it.global_position.y])
+	var sec: Dictionary = _item_of(it, "secret")
+	ok("секретик спрятан наверху", not sec.is_empty() and int(sec["f"]) == 1)
+	if not sec.is_empty():
+		Game.fish_in_scenario = true
+		var fish0: int = Profile.read_fish()
+		player.global_position = it.item_pos(sec)
+		player.vel = Vector2.ZERO
+		await wait(0.3)
+		await _press_e()
+		await _press_e()
+		ok("секретик: +2 рыбки, второй раз — пусто", Profile.read_fish() == fish0 + 2
+				and Profile.read_flag("secrets", it.secret_key()), "%d → %d" % [fish0, Profile.read_fish()])
+		Game.fish_in_scenario = false
+	player.global_position = Vector2(it.ladder_x(), it.global_position.y + it.floor_y(1) - 11.0)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	hold(KEY_S)
+	await wait(1.8)
+	release(KEY_S)
+	await wait(0.4)
+	ok("S по лесенке — снова внизу", it.floor_of(player.global_position) == 0 and player.on_ground,
+			"этаж %d" % it.floor_of(player.global_position))
+	player.global_position = it.door_spawn()
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	await _press_e()
+	ok("вышел из дома старейшины", player.house == null and home.interior == null)
+
+
+func _item_of(it: HouseInterior, kind: String) -> Dictionary:
+	for x in it.items:
+		if String(x["kind"]) == kind:
+			return x
+	return {}
 
 
 func _press_e() -> void:

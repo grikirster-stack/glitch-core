@@ -99,8 +99,8 @@ var _quoins: Array = []
 var cv = null
 var _tex_out: ImageTexture = null
 var _tex_out_at: Vector2 = Vector2.ZERO
-var _tex_in: ImageTexture = null
-var _tex_in_at: Vector2 = Vector2.ZERO
+## Карта «внутри» (HouseInterior), пока свой герой в гостях; иначе null.
+var interior: HouseInterior = null
 
 
 static func create(p_style: int, at_floor_left: Vector2) -> VillageHouse:
@@ -158,6 +158,37 @@ func room_x() -> Vector2:
 func inner_x() -> Vector2:
 	var r: Vector2 = room_x()
 	return Vector2(r.x + 10.0, r.y - 10.0)
+
+
+## Есть второй этаж или мансарда (внутри — лесенка наверх).
+func has_upper() -> bool:
+	for p in parts:
+		if int(p["r0"]) > 0:
+			return true
+	return false
+
+
+## Пристройка: −1 слева, 1 справа, 0 — нет (внутри — кладовка за аркой).
+func wing_side() -> int:
+	for p in parts:
+		if not bool(p["main"]):
+			return -1 if int(p["c0"]) == 0 and main_c0 > 0 else 1
+	return 0
+
+
+## Войти: построить карту домика (своему герою — она видна только ему).
+func open_interior() -> HouseInterior:
+	if interior == null or not is_instance_valid(interior):
+		interior = HouseInterior.new()
+		add_child(interior)
+		interior.build(self)
+	return interior
+
+
+func close_interior() -> void:
+	if interior != null and is_instance_valid(interior):
+		interior.queue_free()
+	interior = null
 
 
 ## Чей дом: номер жителя (Village.NPCS) или -1 — дом героя.
@@ -220,7 +251,6 @@ func generate(p_seed: int, budget: int) -> void:
 	windows.clear()
 	flower_boxes.clear()
 	_tex_out = null
-	_tex_in = null
 	chimney = {}
 	garden = {}
 	deco = {}
@@ -543,12 +573,9 @@ func _bake() -> void:
 
 
 func _draw() -> void:
-	var st: Dictionary = pal if not pal.is_empty() else s()
-	if inside:
-		if _tex_in == null:
-			_bake_inside(st)
-		draw_texture(_tex_in, _tex_in_at)
+	if not PixelCanvas.can_draw():
 		return
+	var st: Dictionary = pal if not pal.is_empty() else s()
 	if _tex_out == null:
 		_bake_outside(st)
 	draw_texture(_tex_out, _tex_out_at)
@@ -562,17 +589,6 @@ func _bake_outside(st: Dictionary) -> void:
 	_draw_outside(st)
 	_tex_out = cv.texture()
 	_tex_out_at = cv.top_left()
-
-
-## Комната внутри — тоже пиксельной картинкой, от левой стены основного блока.
-func _bake_inside(st: Dictionary) -> void:
-	var w: float = room_x().y - room_x().x
-	var h: float = float(H_TILES) * T
-	var shift: float = float(main_c0) * C
-	cv = PixelCanvas.baked(Rect2(-4.0, -h - T * 0.5 - 4.0, w + 8.0, h + T * 0.5 + 8.0))
-	_draw_room(st, w, h, door_x() - shift)
-	_tex_in = cv.texture()
-	_tex_in_at = cv.top_left() + Vector2(shift, 0.0)
 
 
 ## Габарит фасада со всем, что торчит: свесы, труба, купол, антенны, сад, куст.
@@ -907,56 +923,6 @@ func _draw_burrow(st: Dictionary) -> void:
 
 # ------------------------------------------------------------------ ВНУТРИ
 
-func _draw_room(st: Dictionary, w: float, h: float, dx: float) -> void:
-	# Комната: обои светлее стены, пол из досок, плинтус; дверь там же, где снаружи.
-	var room: Rect2 = Rect2(0.0, -h - T * 0.5, w, h + T * 0.5)
-	cv.draw_rect(room.grow(2.0), OUT)
-	cv.draw_rect(room, (st["wall"] as Color).lightened(0.35))
-	for k in int(w / 8.0):
-		cv.draw_rect(Rect2(float(k) * 8.0 + 3.0, room.position.y + 2.0, 1.0, room.size.y - 6.0),
-				(st["wall"] as Color).lightened(0.2))
-	cv.draw_rect(Rect2(0.0, -4.0, w, 4.0), Color("#B08258"))
-	cv.draw_rect(Rect2(0.0, -4.0, w, 1.0), Color("#8E623E"))
-	var door: Rect2 = Rect2(dx, -46.0, 22.0, 46.0)
-	cv.draw_rect(door.grow(1.0), OUT)
-	cv.draw_rect(door, (st["door"] as Color).darkened(0.1))
-	cv.draw_rect(Rect2(door.position.x + 4.0, door.position.y + 4.0, 14.0, 9.0), WINDOW)
-	# Лежанка и миска — у каждого котика.
-	_bed(Vector2(6.0, -4.0), st)
-	_bowl(Vector2(w * 0.5 - 6.0, -4.0))
-	match String(st["kind"]):
-		"elder":
-			_rocking_chair(Vector2(40.0, -4.0))
-			_yarn(Vector2(58.0, -7.0), Color("#D84A5A"))
-			_picture(Vector2(30.0, -h + 6.0), Color("#7FE6D2"))
-		"smith":
-			_anvil(Vector2(40.0, -4.0))
-			_forge(Vector2(60.0, -4.0))
-			_tools_on_wall(Vector2(20.0, -h + 6.0))
-		"hero":
-			_chest_box(Vector2(40.0, -4.0))
-			_picture(Vector2(26.0, -h + 6.0), Color("#FBC4DE"))
-			_yarn(Vector2(64.0, -7.0), Color("#4A90E8"))
-		"garden":
-			for k in 3:
-				_pot(Vector2(36.0 + float(k) * 12.0, -4.0), [Color("#ED1C24"), Color("#FFD84A"), Color("#B07AE0")][k])
-			_watering_can(Vector2(76.0, -4.0))
-		"alien":
-			_console(Vector2(38.0, -4.0))
-			_star(Vector2(30.0, -h + 6.0), 3.0, Color("#FFF200"))
-			_star(Vector2(70.0, -h + 10.0), 2.0, Color("#8CF0E0"))
-		"scout":
-			_map_on_wall(Vector2(24.0, -h + 4.0))
-			_crystal(Vector2(46.0, -4.0), Color("#6FF5E0"))
-			_crystal(Vector2(54.0, -4.0), Color("#6FF5E0"))
-			_backpack(Vector2(66.0, -4.0))
-		"stars":
-			_telescope(Vector2(44.0, -4.0))
-			_star(Vector2(22.0, -h + 6.0), 2.0, Color("#FFE7A0"))
-			_star(Vector2(36.0, -h + 2.0), 2.0, Color("#FFE7A0"))
-			_star(Vector2(60.0, -h + 8.0), 2.0, Color("#FFE7A0"))
-
-
 # ------------------------------------------------------------------ ДЕТАЛИ
 
 func _smoke(at: Vector2, k: float) -> void:
@@ -974,99 +940,3 @@ func _star(c: Vector2, r: float, col: Color) -> void:
 func _crystal(at: Vector2, col: Color) -> void:
 	cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-3.0, 0.0), at + Vector2(0.0, -9.0), at + Vector2(3.0, 0.0)]), OUT)
 	cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-2.0, -1.0), at + Vector2(0.0, -7.0), at + Vector2(2.0, -1.0)]), col)
-
-
-func _bed(at: Vector2, st: Dictionary) -> void:
-	cv.draw_rect(Rect2(at.x - 1.0, at.y - 7.0, 22.0, 7.0), OUT)
-	cv.draw_rect(Rect2(at.x, at.y - 6.0, 20.0, 5.0), (st["roof"] as Color))
-	cv.draw_rect(Rect2(at.x + 2.0, at.y - 8.0, 6.0, 3.0), Color("#FFFCF6"))
-
-
-func _bowl(at: Vector2) -> void:
-	cv.draw_rect(Rect2(at.x - 1.0, at.y - 4.0, 12.0, 4.0), OUT)
-	cv.draw_rect(Rect2(at.x, at.y - 3.0, 10.0, 3.0), Color("#5CA8E8"))
-	cv.draw_rect(Rect2(at.x + 2.0, at.y - 5.0, 6.0, 2.0), Color("#F09A4A"))
-
-
-func _rocking_chair(at: Vector2) -> void:
-	cv.draw_rect(Rect2(at.x, at.y - 18.0, 3.0, 14.0), Color("#8E623E"))
-	cv.draw_rect(Rect2(at.x, at.y - 8.0, 12.0, 3.0), Color("#8E623E"))
-	cv.draw_line(at + Vector2(-2.0, -1.0), at + Vector2(14.0, -1.0), Color("#6A4030"), 2.0)
-
-
-func _yarn(at: Vector2, col: Color) -> void:
-	cv.draw_circle(at, 4.0, OUT)
-	cv.draw_circle(at, 3.0, col)
-	cv.draw_line(at + Vector2(3.0, 2.0), at + Vector2(9.0, 3.0), col, 1.0)
-
-
-func _picture(at: Vector2, col: Color) -> void:
-	cv.draw_rect(Rect2(at.x - 1.0, at.y - 1.0, 16.0, 12.0), Color("#8E623E"))
-	cv.draw_rect(Rect2(at.x + 1.0, at.y + 1.0, 12.0, 8.0), col)
-	cv.draw_rect(Rect2(at.x + 4.0, at.y + 4.0, 4.0, 3.0), Color("#FFFCF6"))
-
-
-func _anvil(at: Vector2) -> void:
-	cv.draw_rect(Rect2(at.x, at.y - 10.0, 14.0, 4.0), Color("#5E6B78"))
-	cv.draw_rect(Rect2(at.x + 4.0, at.y - 6.0, 6.0, 6.0), Color("#4A5560"))
-	cv.draw_rect(Rect2(at.x - 3.0, at.y - 10.0, 4.0, 2.0), Color("#5E6B78"))
-
-
-func _forge(at: Vector2) -> void:
-	cv.draw_rect(Rect2(at.x - 1.0, at.y - 15.0, 18.0, 15.0), OUT)
-	cv.draw_rect(Rect2(at.x, at.y - 14.0, 16.0, 14.0), Color("#8E4A3A"))
-	var fl: float = 0.5 + 0.5 * sin(_t * 9.0)
-	cv.draw_rect(Rect2(at.x + 4.0, at.y - 8.0, 8.0, 6.0), Color(1.0, 0.55 + 0.3 * fl, 0.2))
-
-
-func _tools_on_wall(at: Vector2) -> void:
-	cv.draw_line(at, at + Vector2(0.0, 12.0), Color("#8E623E"), 2.0)
-	cv.draw_rect(Rect2(at.x - 3.0, at.y - 1.0, 7.0, 3.0), Color("#5E6B78"))
-	cv.draw_line(at + Vector2(10.0, 0.0), at + Vector2(10.0, 12.0), Color("#8E623E"), 2.0)
-	cv.draw_rect(Rect2(at.x + 8.0, at.y + 10.0, 5.0, 3.0), Color("#5E6B78"))
-
-
-func _chest_box(at: Vector2) -> void:
-	cv.draw_rect(Rect2(at.x - 1.0, at.y - 11.0, 16.0, 11.0), OUT)
-	cv.draw_rect(Rect2(at.x, at.y - 10.0, 14.0, 10.0), Color("#B08258"))
-	cv.draw_rect(Rect2(at.x, at.y - 6.0, 14.0, 1.0), Color("#6A4030"))
-	cv.draw_rect(Rect2(at.x + 6.0, at.y - 7.0, 2.0, 3.0), Color("#E3B341"))
-
-
-func _pot(at: Vector2, flower: Color) -> void:
-	cv.draw_rect(Rect2(at.x - 1.0, at.y - 6.0, 9.0, 6.0), Color("#B8705A"))
-	cv.draw_line(at + Vector2(3.5, -6.0), at + Vector2(3.5, -13.0), Color("#5CB88A"), 1.0)
-	cv.draw_circle(at + Vector2(3.5, -14.0), 2.5, flower)
-
-
-func _watering_can(at: Vector2) -> void:
-	cv.draw_rect(Rect2(at.x, at.y - 7.0, 8.0, 7.0), Color("#5E9AC8"))
-	cv.draw_line(at + Vector2(8.0, -5.0), at + Vector2(13.0, -9.0), Color("#5E9AC8"), 2.0)
-
-
-func _console(at: Vector2) -> void:
-	cv.draw_rect(Rect2(at.x - 1.0, at.y - 13.0, 30.0, 13.0), OUT)
-	cv.draw_rect(Rect2(at.x, at.y - 12.0, 28.0, 12.0), Color("#22B14C"))
-	for k in 4:
-		var on: bool = fmod(_t * 2.0 + float(k) * 0.7, 2.0) < 1.0
-		cv.draw_rect(Rect2(at.x + 3.0 + float(k) * 6.0, at.y - 9.0, 3.0, 3.0), Color("#FFF200") if on else Color("#8CF0E0"))
-
-
-func _map_on_wall(at: Vector2) -> void:
-	cv.draw_rect(Rect2(at.x - 1.0, at.y - 1.0, 26.0, 16.0), Color("#8E623E"))
-	cv.draw_rect(Rect2(at.x, at.y, 24.0, 14.0), Color("#F2E6CC"))
-	cv.draw_line(at + Vector2(3.0, 10.0), at + Vector2(10.0, 4.0), Color("#D84A5A"), 1.0)
-	cv.draw_line(at + Vector2(10.0, 4.0), at + Vector2(20.0, 9.0), Color("#D84A5A"), 1.0)
-	cv.draw_rect(Rect2(at.x + 19.0, at.y + 8.0, 3.0, 3.0), Color("#D84A5A"))
-
-
-func _backpack(at: Vector2) -> void:
-	cv.draw_rect(Rect2(at.x - 1.0, at.y - 11.0, 11.0, 11.0), OUT)
-	cv.draw_rect(Rect2(at.x, at.y - 10.0, 9.0, 10.0), Color("#8E623E"))
-	cv.draw_rect(Rect2(at.x, at.y - 10.0, 9.0, 3.0), Color("#B08258"))
-
-
-func _telescope(at: Vector2) -> void:
-	cv.draw_line(at, at + Vector2(-5.0, -12.0), Color("#5E6B78"), 2.0)
-	cv.draw_line(at, at + Vector2(5.0, -12.0), Color("#5E6B78"), 2.0)
-	cv.draw_line(at + Vector2(-6.0, -12.0), at + Vector2(14.0, -24.0), Color("#E3DDCD"), 4.0)

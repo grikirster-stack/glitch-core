@@ -117,7 +117,7 @@ func _spawn_petal(burst: bool) -> void:
 
 
 func _draw() -> void:
-	if not _seen:
+	if not _seen or not PixelCanvas.can_draw():
 		return
 	var b: Dictionary = _baked_for(kind)
 	var sway: float = roundf(sin(_t * 30.0) * _shake * 3.0)

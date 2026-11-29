@@ -283,6 +283,25 @@ static func write_shop(fish: int, owned: PackedStringArray, path: String = "") -
 	cfg.save(path)
 
 
+## Флажок профиля «уже было» (секретики в домиках Мурграда и т. п.).
+static func read_flag(section: String, key: String, path: String = "") -> bool:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return false
+	return bool(cfg.get_value(section, key, false))
+
+
+static func write_flag(section: String, key: String, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value(section, key, true)
+	cfg.save(path)
+
+
 ## Добавить рыбок в кошелёк. Возвращает, сколько стало.
 static func add_fish(n: int, path: String = "") -> int:
 	if path == "":

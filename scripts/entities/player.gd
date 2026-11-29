@@ -190,8 +190,11 @@ func _physics_process(delta: float) -> void:
 
 	var sprint: bool = _key(KEY_SHIFT)
 	if net_role != NetRole.PROXY:   # СЕТЬ (ADR-002): прокси не интегрирует — позиция из сети
-		_integrate(dt, sprint)
 		_clamp_in_house()
+		if house != null:
+			_integrate_house(dt, sprint)
+		else:
+			_integrate(dt, sprint)
 
 	# Урон от лавы
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
@@ -464,6 +467,18 @@ func _handle_input(dt: float) -> void:
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
 	_house_input()
 	if net_role == NetRole.OWNER:   # СЕТЬ (ADR-002): действия своего героя клиента — у хоста
+		return
+	# В домике мир снаружи не копается и не строится; E — только хозяину (поговорить).
+	if house != null:
+		dig_cell = Vector2i(-1, -1)
+		mining_progress = 0.0
+		var e_in: bool = _key(KEY_E)
+		if e_in:
+			_do_interact(dt, not _e_prev)
+		else:
+			task_progress = 0.0
+			_e_used = false
+		_e_prev = e_in
 		return
 	# Экран победы/смерти рисуется поверх мира, но ЛКМ/ПКМ опрашиваются каждый кадр
 	# и раньше копали и ставили блоки сквозь него (#214). Клавиши экрана — его _input.
@@ -968,6 +983,8 @@ var _task_cell: Vector2i = Vector2i(-1, -1)
 ## Питания нет (#170): терминал читается всегда. powered оставлен для HUD.
 func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var pos: Vector2 = global_position
+	if house != null:
+		return _house_cat_target(pos)
 	var aimed: Dictionary = _target_at(building_cell, pos, true, powered)
 	if not aimed.is_empty():
 		return aimed
@@ -1025,13 +1042,18 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	return _dismantle_target(pos)
 
 
-# --- Домики Мурграда (VillageHouse): мимо проходишь, у двери E — ты внутри.
+# --- Домики Мурграда (VillageHouse): мимо проходишь, у двери E — ты внутри, на
+# отдельной карте домика (HouseInterior): свои стены, этажи, лесенка, вещи.
 ## Дом, в котором сейчас свой герой (null — снаружи).
 var house: Node2D = null
 var _house_e_prev: bool = false
+var _house_z: int = 0
+## Лезем по лесенке внутри домика.
+var _on_ladder: bool = false
 
 
-## E у двери домика: войти или выйти. Только у своего героя (одиночная и клиент).
+## E у двери домика: войти или выйти; внутри — E по вещи (лежанка, секретик…).
+## Только у своего героя (одиночная и клиент): домик видит только он.
 func _house_input() -> void:
 	if not _net_view():
 		return
@@ -1040,39 +1062,138 @@ func _house_input() -> void:
 	_house_e_prev = e
 	if not fresh:
 		return
-	var h = World.house_door_near(global_position, VillageHouse.DOOR_REACH)
-	if h == null:
-		return
-	if house == h:
-		_leave_house()
-	elif house == null:
-		house = h
-		h.inside = true
+	if house != null:
+		if not is_instance_valid(house) or house.interior == null:
+			_leave_house()
+			return
+		var it: HouseInterior = house.interior
+		if it.door_near(global_position):
+			_leave_house()
+			return
+		var item: Dictionary = it.item_near(global_position)
+		if item.is_empty():
+			return
+		# Хозяин ближе вещи — E говорит с ним (обычная цель E).
+		var host: Dictionary = _house_cat_target(global_position)
+		if not host.is_empty() and Vector2(host["pos"]).distance_to(global_position) \
+				< it.item_pos(item).distance_to(global_position):
+			return
+		var line: String = it.interact(item, self)
+		if line != "":
+			_notify(line, Color(1.0, 0.92, 0.75))
 		_e_used = true
-		_sfx_self("place", -12.0, 1.4)
+		_sfx_self("pickup", -10.0, 1.3)
+		return
+	var h = World.house_door_near(global_position, VillageHouse.DOOR_REACH)
+	if h != null:
+		_enter_house(h)
+
+
+func _enter_house(h) -> void:
+	house = h
+	h.inside = true
+	h.open_interior()
+	global_position = h.interior.door_spawn()
+	vel = Vector2.ZERO
+	_on_ladder = false
+	gliding = false
+	_house_z = z_index
+	z_index = HouseInterior.Z_ACTOR + 1
+	if camera != null:
+		camera.limit_top = -100000
+		camera.reset_smoothing()
+	_e_used = true
+	_sfx_self("place", -12.0, 1.4)
 
 
 func _leave_house() -> void:
 	if house != null and is_instance_valid(house):
+		global_position = house.door_pos() + Vector2(0.0, 4.0)
 		house.inside = false
+		house.close_interior()
 	house = null
+	vel = Vector2.ZERO
+	_on_ladder = false
+	climbing = false
+	z_index = _house_z
+	if camera != null:
+		camera.limit_top = 0
+		camera.reset_smoothing()
 	_e_used = true
 	_sfx_self("place", -12.0, 1.2)
 
 
-## Внутри домика — от стены до стены, не выше потолка комнаты.
+## Домик пропал (мир перестроен) или герой упал — наружу.
 func _clamp_in_house() -> void:
 	if house == null:
 		return
-	if not is_instance_valid(house) or dead:
+	if not is_instance_valid(house) or house.interior == null or dead:
 		_leave_house()
-		return
-	var xs: Vector2 = house.inner_x()
-	global_position.x = clampf(global_position.x, xs.x, xs.y)
-	var ceil_y: float = house.floor_left.y - float(VillageHouse.H_TILES) * VillageHouse.T + SIZE.y * 0.5
-	if global_position.y < ceil_y:
-		global_position.y = ceil_y
-		vel.y = maxf(vel.y, 0.0)
+
+
+## Хозяин домика рядом — поговорить ({} — нет).
+func _house_cat_target(pos: Vector2) -> Dictionary:
+	if house == null or not is_instance_valid(house):
+		return {}
+	var i: int = house.owner_index()
+	if i < 0 or i >= World.village_npcs.size() or not is_instance_valid(World.village_npcs[i]):
+		return {}
+	var npc: Node2D = World.village_npcs[i]
+	if npc.global_position.distance_to(pos) >= E_TALK:
+		return {}
+	return {"kind": ET_CAT, "cell": World.world_to_cell(npc.global_position), "node": npc,
+			"pos": npc.global_position, "npc": i}
+
+
+## Движение внутри домика: ходьба, прыжок, лесенка через люк — по клеткам его карты.
+func _integrate_house(dt: float, sprint: bool) -> void:
+	var it: HouseInterior = house.interior
+	var move_dir: float = 0.0
+	if _key(KEY_A) or _key(KEY_LEFT):
+		move_dir -= 1.0
+	if _key(KEY_D) or _key(KEY_RIGHT):
+		move_dir += 1.0
+	var up: bool = _key(KEY_W) or _key(KEY_UP)
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	var jump_held: bool = _key(KEY_SPACE) or up
+	var jump_fresh: bool = jump_held and not _jump_prev
+	_jump_prev = jump_held
+	invuln = maxf(invuln, 0.3)   # в гостях безопасно
+	var target_speed: float = SPRINT_SPEED if sprint else SPEED
+	if absf(move_dir) > 0.01:
+		vel.x = move_toward(vel.x, move_dir * target_speed, ACCEL * dt)
+		facing = 1 if move_dir > 0.0 else -1
+	else:
+		vel.x = move_toward(vel.x, 0.0, FRICTION * dt)
+	var near_ladder: bool = it.ladder_c >= 0 and it.ladder_at(global_position, SIZE) \
+			and absf(global_position.x - it.ladder_x()) < 10.0
+	if near_ladder and (up or down):
+		_on_ladder = true
+	if not near_ladder or (on_ground and not up and not down):
+		_on_ladder = false
+	if _on_ladder:
+		vel.x *= 0.4
+		global_position.x = move_toward(global_position.x, it.ladder_x(), 60.0 * dt)
+		vel.y = -CLIMB_SPEED if up else (CLIMB_SPEED if down else 0.0)
+	else:
+		if jump_fresh and on_ground and not down:
+			vel.y = JUMP_VELOCITY
+			on_ground = false
+			crouch = CROUCH_TIME
+		vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
+	climbing = _on_ladder
+	var res: Dictionary = it.move_body(global_position, vel * dt, SIZE, _on_ladder or down)
+	global_position = res["position"]
+	if res["hit_y"]:
+		if vel.y > 0.0:
+			on_ground = true
+		vel.y = 0.0
+	else:
+		on_ground = false
+	if res["hit_x"]:
+		vel.x = 0.0
+	_coyote = 0.0
+	in_hole = false
 
 
 ## Ближайший житель Мурграда в радиусе E_TALK ({} — никого). Реестр World.village_npcs —
@@ -2097,13 +2218,19 @@ func net_on_hit(knock: Vector2, stun: float) -> void:
 
 
 ## Владелец: ввод из шва (клавиатура, сценарий, сенсор #81) для пакета ввода.
+## В домике (отдельная карта, видна только своему герою) действия хосту не шлём:
+## иначе прокси на хосте тряс бы деревья и копал улицу вокруг домика.
 func net_input_sample() -> Dictionary:
 	var keys: Dictionary = {}
+	var inside: bool = house != null
 	for code in NetCodec.KEY_BITS:
-		keys[code] = _key(int(code))
+		var down: bool = _key(int(code))
+		if inside and int(code) in [KEY_E, KEY_Q, KEY_X, KEY_V]:
+			down = false
+		keys[code] = down
 	return {"keys": keys, "mouse": _mouse_pos(), "buttons": {
-		MOUSE_BUTTON_LEFT: _mouse_down(MOUSE_BUTTON_LEFT),
-		MOUSE_BUTTON_RIGHT: _mouse_down(MOUSE_BUTTON_RIGHT)}}
+		MOUSE_BUTTON_LEFT: _mouse_down(MOUSE_BUTTON_LEFT) and not inside,
+		MOUSE_BUTTON_RIGHT: _mouse_down(MOUSE_BUTTON_RIGHT) and not inside}}
 
 
 ## Строка пакета состояния (NetCodec, игрок 18 Б).

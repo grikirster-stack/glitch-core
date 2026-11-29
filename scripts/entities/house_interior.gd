@@ -1,0 +1,755 @@
+class_name HouseInterior
+extends Node2D
+## Внутри домика Мурграда — отдельная карта (отзыв ребёнка: «когда провалились
+## внутрь, там отдельная карта домика, и если домик в два этажа — можно полазить
+## по двум этажам и что-то поделать»).
+##
+## Карту собирает build() из чертежа домика (VillageHouse): ширина — от ширины
+## дома, этажей — сколько у дома снаружи (второй этаж или мансарда — наверх по
+## лесенке через люк), пристройка снаружи — кладовка за аркой внутри. Вокруг —
+## тёмный фон во весь экран: улицы не видно, ты в гостях. Стены и полы — своя
+## коллизия (move_body): мир снаружи не мешает, и внутри ничего не копается.
+##
+## Что поделать (E рядом с вещью):
+##   * лежанка — вздремнуть: здоровье полное;
+##   * рыбка-секретик — в каждом домике спрятана одна: +2 рыбки (один раз на мир);
+##   * книжная полка — обрывки историй мира;
+##   * у каждой профессии своё: кресло-качалка старейшины рассказывает про Мурград,
+##     наковальня кузнеца звенит, искрит и учит, горшки садовницы расцветают,
+##     пульт Зелёнчика пищит, карта Уголька открывает окрестности на миникарте,
+##     телескоп Звездочёта показывает небо, мольберт героя — его рисунок.
+
+const C: float = 16.0
+## Комната этажа — 4 клетки в высоту, с перекрытием — 5.
+const ROOM: int = 4
+const STOREY: int = 5
+## Ближе — E по вещи; дверь — чуть дальше.
+const REACH: float = 20.0
+const DOOR_REACH: float = 18.0
+## Поверх мира: фон закрывает улицу, герой и хозяин — ещё выше.
+const Z: int = 40
+const Z_ACTOR: int = 44
+const BACKDROP: Color = Color("#120C16")
+const OUT: Color = Color("#2A1E24")
+const WOOD: Color = Color("#B08258")
+const WOOD_D: Color = Color("#8E623E")
+const WOOD_DD: Color = Color("#6A4030")
+const GLOW: Color = Color("#FFF27A")
+
+enum Cell { AIR, WALL, LADDER, HATCH }
+
+## Подписи вещей для подсказки «[E] — …».
+const ACTIONS: Dictionary = {
+	"bed": "вздремнуть на лежанке",
+	"bowl": "заглянуть в миску",
+	"secret": "что-то блестит… поискать",
+	"shelf": "почитать книжку",
+	"chair": "послушать историю",
+	"yarn": "поиграть с клубком",
+	"anvil": "постучать по наковальне",
+	"forge": "погреться у горна",
+	"chest": "открыть сундучок",
+	"easel": "посмотреть рисунок",
+	"pots": "полить цветы",
+	"console": "нажать кнопки пульта",
+	"map": "посмотреть карту",
+	"backpack": "заглянуть в рюкзак",
+	"telescope": "посмотреть в телескоп",
+	"globe": "покрутить глобус",
+}
+## Ширина вещи в клетках.
+const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map": 2}
+## Вещи по профессии хозяина (первый этаж).
+const PROF: Dictionary = {
+	"elder": ["chair", "yarn"],
+	"smith": ["anvil", "forge"],
+	"hero": ["easel", "chest", "yarn"],
+	"garden": ["pots", "pots"],
+	"alien": ["console"],
+	"scout": ["map", "backpack"],
+	"stars": ["telescope", "globe"],
+}
+const ELDER_TALES: Array = [
+	"Давным-давно Мурград был одной лежанкой под звёздами. Потом пришёл второй котик…",
+	"Говорят, глитч-ночи боятся света. Ставь фонари — и спи спокойно.",
+	"Элитры носили древние котики-летуны. Ищи их в тайниках руин!",
+	"Рыбки — котячьи монетки. За них в лавке героя новые окрасы и одёжка.",
+	"Каждый домик в Мурграде свой. Двух одинаковых не бывает — как котиков.",
+]
+const SMITH_TIPS: Array = [
+	"Дзынь! Кирку не роняй в лаву — не вернётся.",
+	"Дзынь-дзынь! Медь — в кузню, камень — на стены, стекло — на окна.",
+	"Дзынь! Машину забирают обратно клавишей X — смело переставляй.",
+	"Дзынь! Ночью стены из стали держат фантомов лучше камня.",
+]
+const ALIEN_LINES: Array = [
+	"Бип-буп! Связь с родной планетой… Там всё зелёное, даже облака.",
+	"Бип! Пульт показывает: скоро откроются другие миры — горы, снег и грибы!",
+	"Буп-бип-бип! Зелёнчик просит не трогать красную кнопку. Ой.",
+]
+
+var house: VillageHouse = null
+var cols: int = 10
+var rows: int = 6
+var floors: int = 1
+var grid: PackedByteArray = PackedByteArray()
+var door_c: int = 2
+var ladder_c: int = -1
+## Кладовка (от пристройки): колонки [x, y) первого этажа; x < 0 — нет.
+var store: Vector2i = Vector2i(-1, -1)
+## Вещи: {"kind", "c", "w", "f", "done"}.
+var items: Array = []
+## Окна на задней стене: Rect2 в локальных px.
+var windows: Array = []
+var host_c: int = 4
+var cv = null
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _tex: ImageTexture = null
+var _tex_at: Vector2 = Vector2.ZERO
+var _t: float = 0.0
+## Короткие анимации: [вид, центр, сколько осталось].
+var _fx: Array = []
+var _bloom: bool = false
+var _talk_i: int = 0
+
+
+func _ready() -> void:
+	z_as_relative = false
+	z_index = Z
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	for f in _fx:
+		f[2] = float(f[2]) - delta
+	_fx = _fx.filter(func(f: Array) -> bool: return float(f[2]) > 0.0)
+	queue_redraw()
+
+
+# ------------------------------------------------------------------ КАРТА
+
+func build(h: VillageHouse) -> void:
+	house = h
+	_rng.seed = h.signature().hash()
+	floors = 2 if h.has_upper() else 1
+	cols = clampi(h.body_cols + 4, 10, 15)
+	rows = 1 + floors * STOREY
+	grid.resize(cols * rows)
+	grid.fill(Cell.AIR)
+	for r in rows:
+		_put(0, r, Cell.WALL)
+		_put(cols - 1, r, Cell.WALL)
+	for c in cols:
+		_put(c, 0, Cell.WALL)
+		_put(c, rows - 1, Cell.WALL)
+	for f in range(1, floors):
+		for c in cols:
+			_put(c, slab_row(f), Cell.WALL)
+	# Дверь — там же, где снаружи (по доле ширины дома); карта стоит дверью к двери.
+	var dcx: float = h.door_x() + VillageHouse.DOOR_W * 0.5
+	var frac: float = clampf(dcx / maxf(h.wall_w(), 1.0), 0.0, 1.0)
+	door_c = clampi(int(round(frac * float(cols - 3))) + 1, 1, cols - 2)
+	position = Vector2(dcx - (float(door_c) + 0.5) * C, 0.0)
+	if floors > 1:
+		ladder_c = 2 if door_c >= cols / 2 else cols - 3
+		for r in range(slab_row(1) + 1, rows - 1):
+			_put(ladder_c, r, Cell.LADDER)
+		_put(ladder_c, slab_row(1), Cell.HATCH)
+	var ws: int = h.wing_side()
+	if ws != 0:
+		store = Vector2i(1, 4) if ws < 0 else Vector2i(cols - 4, cols - 1)
+	host_c = clampi(cols / 2 + (1 if door_c < cols / 2 else -1), 1, cols - 2)
+	_place_items()
+	_place_windows()
+	# Секретик, найденный в этом мире раньше, уже пуст (флажок профиля).
+	for it in items:
+		if String(it["kind"]) == "secret":
+			it["done"] = Profile.read_flag("secrets", secret_key())
+	_tex = null
+
+
+func slab_row(f: int) -> int:
+	return rows - 1 - f * STOREY
+
+
+## Пол этажа f (локальный y поверхности).
+func floor_y(f: int) -> float:
+	return -float(f * STOREY) * C
+
+
+func _put(c: int, r: int, v: int) -> void:
+	if c >= 0 and c < cols and r >= 0 and r < rows:
+		grid[r * cols + c] = v
+
+
+func cell(c: int, r: int) -> int:
+	if c < 0 or c >= cols or r < 0 or r >= rows:
+		return Cell.WALL
+	return grid[r * cols + c]
+
+
+## Клетка под локальной точкой.
+func cell_at(p: Vector2) -> int:
+	return cell(floori(p.x / C), floori(p.y / C) + rows - 1)
+
+
+func _place_items() -> void:
+	items.clear()
+	var kind: String = String(house.s()["kind"])
+	var taken: Array = []
+	for f in floors:
+		taken.append({})
+	taken[0][door_c] = true
+	if ladder_c >= 0:
+		taken[0][ladder_c] = true
+		taken[1][ladder_c] = true
+	var top: int = floors - 1
+	# Секретик — в кладовке, наверху или где найдётся; лежанка — в спальне наверху.
+	if store.x >= 0 and floors == 1:
+		_add("secret", 0, taken, store)
+	else:
+		_add("secret", top, taken)
+	_add("bed", top, taken)
+	for k in PROF.get(kind, []):
+		_add(String(k), 0, taken)
+	_add("bowl", 0, taken)
+	_add("shelf", top, taken)
+
+
+## Поставить вещь на свободные клетки этажа f (в диапазоне span, если задан).
+func _add(kind: String, f: int, taken: Array, span: Vector2i = Vector2i(1, -1)) -> void:
+	var w: int = int(WIDTH.get(kind, 1))
+	var lo: int = span.x
+	var hi: int = (span.y if span.y > 0 else cols - 1) - w
+	var opts: Array = []
+	for c in range(lo, hi + 1):
+		var ok_c: bool = true
+		for k in w:
+			if taken[f].has(c + k):
+				ok_c = false
+		if ok_c:
+			opts.append(c)
+	if opts.is_empty():
+		return
+	var c0: int = opts[_rng.randi_range(0, opts.size() - 1)]
+	for k in w:
+		taken[f][c0 + k] = true
+	items.append({"kind": kind, "c": c0, "w": w, "f": f, "done": false})
+
+
+func _place_windows() -> void:
+	windows.clear()
+	for f in floors:
+		var n: int = 1 if cols < 12 else 2
+		for k in n:
+			var c: int = _rng.randi_range(2, cols - 4)
+			var r: Rect2 = Rect2(float(c) * C + 2.0, floor_y(f) - float(ROOM) * C + 12.0, 24.0, 22.0)
+			var clash: bool = false
+			for wr in windows:
+				if (wr as Rect2).grow(6.0).intersects(r):
+					clash = true
+			if not clash:
+				windows.append(r)
+
+
+# ------------------------------------------------------------------ ДВИЖЕНИЕ
+
+## Как World.move_body, но по клеткам этой карты. through — сквозь люк (лезем по
+## лесенке или жмём вниз): иначе люк — пол сверху.
+func move_body(gpos: Vector2, motion: Vector2, size: Vector2, through: bool) -> Dictionary:
+	var half: Vector2 = size * 0.5
+	var p: Vector2 = gpos - global_position
+	var hit_x: bool = false
+	var hit_y: bool = false
+	if motion.x != 0.0:
+		p.x += motion.x
+		if _solid_rect(Rect2(p - half, size)):
+			hit_x = true
+			if motion.x > 0.0:
+				p.x = floorf((p.x + half.x) / C) * C - half.x - 0.01
+			else:
+				p.x = (floorf((p.x - half.x) / C) + 1.0) * C + half.x + 0.01
+	if motion.y != 0.0:
+		var prev_bottom: float = p.y + half.y
+		p.y += motion.y
+		var land_hatch: bool = motion.y > 0.0 and not through and _hatch_under(p, half, prev_bottom)
+		if _solid_rect(Rect2(p - half, size)) or land_hatch:
+			hit_y = true
+			if motion.y > 0.0:
+				p.y = floorf((p.y + half.y) / C) * C - half.y - 0.01
+			else:
+				p.y = (floorf((p.y - half.y) / C) + 1.0) * C + half.y + 0.01
+	return {"position": p + global_position, "hit_x": hit_x, "hit_y": hit_y}
+
+
+func _solid_rect(r: Rect2) -> bool:
+	var c0: int = floori(r.position.x / C)
+	var c1: int = floori((r.end.x - 0.001) / C)
+	var r0: int = floori(r.position.y / C) + rows - 1
+	var r1: int = floori((r.end.y - 0.001) / C) + rows - 1
+	for rr in range(r0, r1 + 1):
+		for cc in range(c0, c1 + 1):
+			if cell(cc, rr) == Cell.WALL:
+				return true
+	return false
+
+
+func _hatch_under(p: Vector2, half: Vector2, prev_bottom: float) -> bool:
+	var bottom: float = p.y + half.y
+	var rr: int = floori((bottom - 0.001) / C) + rows - 1
+	var row_top: float = float(rr - (rows - 1)) * C
+	if prev_bottom > row_top + 0.5:
+		return false
+	for cc in range(floori((p.x - half.x) / C), floori((p.x + half.x - 0.001) / C) + 1):
+		if cell(cc, rr) == Cell.HATCH:
+			return true
+	return false
+
+
+## Тело касается лесенки (середина тела над её клеткой).
+func ladder_at(gpos: Vector2, size: Vector2) -> bool:
+	var p: Vector2 = gpos - global_position
+	var c: int = floori(p.x / C)
+	var r0: int = floori((p.y - size.y * 0.5) / C) + rows - 1
+	var r1: int = floori((p.y + size.y * 0.5 + 1.0) / C) + rows - 1
+	for rr in range(r0, r1 + 1):
+		var v: int = cell(c, rr)
+		if v == Cell.LADDER or v == Cell.HATCH:
+			return true
+	return false
+
+
+## Середина лесенки по x (глобально) — на ней герой выравнивается.
+func ladder_x() -> float:
+	return global_position.x + (float(ladder_c) + 0.5) * C
+
+
+# ------------------------------------------------------------------ ТОЧКИ И E
+
+## Где стоит герой, когда вошёл (глобально, центр тела).
+func door_spawn() -> Vector2:
+	return global_position + Vector2((float(door_c) + 0.5) * C, -11.0)
+
+
+func door_near(gpos: Vector2) -> bool:
+	return gpos.distance_to(door_spawn()) < DOOR_REACH
+
+
+## Где стоит хозяин дома (глобально).
+func host_pos() -> Vector2:
+	return global_position + Vector2((float(host_c) + 0.5) * C, -11.0)
+
+
+## Этаж, на котором точка (по высоте).
+func floor_of(gpos: Vector2) -> int:
+	var y: float = gpos.y - global_position.y
+	return clampi(int(floorf(-y / (float(STOREY) * C))), 0, floors - 1)
+
+
+func item_pos(it: Dictionary) -> Vector2:
+	return global_position + Vector2((float(it["c"]) + float(it["w"]) * 0.5) * C, floor_y(int(it["f"])) - 11.0)
+
+
+## Ближайшая вещь в радиусе E на том же этаже ({} — нет) и расстояние до неё.
+func item_near(gpos: Vector2) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d: float = REACH + 8.0
+	var f: int = floor_of(gpos)
+	for it in items:
+		if int(it["f"]) != f:
+			continue
+		var reach: float = REACH + float(int(it["w"]) - 1) * 8.0
+		var d: float = item_pos(it).distance_to(gpos)
+		if d < reach and d < best_d:
+			best_d = d
+			best = it
+	return best
+
+
+## Подсказка внизу экрана: дверь, вещь, лесенка ("" — ничего).
+func hint_at(gpos: Vector2) -> String:
+	if door_near(gpos):
+		return "[E] — выйти из домика"
+	# Стоишь прямо у лесенки — сначала про неё (вещь рядом подождёт).
+	if ladder_c >= 0 and absf(gpos.x - ladder_x()) < 6.0 and ladder_at(gpos, Vector2(12.0, 22.0)):
+		return "W / S — лезть по лесенке"
+	var it: Dictionary = item_near(gpos)
+	if not it.is_empty():
+		return "[E] — %s" % String(ACTIONS.get(String(it["kind"]), "посмотреть"))
+	if ladder_c >= 0 and ladder_at(gpos, Vector2(12.0, 22.0)):
+		return "W / S — лезть по лесенке"
+	return ""
+
+
+## E по вещи: что случилось — строка для уведомления.
+func interact(it: Dictionary, p) -> String:
+	var kind: String = String(it["kind"])
+	var at: Vector2 = item_pos(it) - global_position
+	var host: String = Village.npc_name(house.owner_index()) if house.owner_index() >= 0 else "героя"
+	match kind:
+		"bed":
+			if p.hp >= Player.MAX_HP:
+				return "Мур-р… Ты вздремнул. Здоровье и так полное."
+			p.hp = Player.MAX_HP
+			p.stats_changed.emit()
+			_fx.append(["zzz", at + Vector2(0.0, -14.0), 2.0])
+			return "Мур-р… Ты вздремнул на лежанке — здоровье полное!"
+		"secret":
+			var key: String = secret_key()
+			if bool(it["done"]) or Profile.read_flag("secrets", key):
+				it["done"] = true
+				return "Тут пусто — этот секретик ты уже нашёл."
+			it["done"] = true
+			Profile.write_flag("secrets", key)
+			Game.fish_local(2)
+			_fx.append(["sparkle", at + Vector2(0.0, -10.0), 1.4])
+			return "Секретик! Под подушкой спрятаны рыбки: +2"
+		"bowl":
+			return "Миска: %s. Пахнет рыбкой, но чужое не едим!" % host
+		"shelf":
+			_fx.append(["page", at + Vector2(0.0, -30.0), 1.2])
+			return "Книжка: «%s»" % Lore.fragment(_rng)
+		"chair":
+			_talk_i = (_talk_i + 1) % ELDER_TALES.size()
+			return String(ELDER_TALES[_talk_i])
+		"yarn":
+			_fx.append(["yarn", at, 1.6])
+			return "Клубок покатился — котик за ним! Мяу!"
+		"anvil":
+			_fx.append(["sparks", at + Vector2(0.0, -12.0), 0.7])
+			_talk_i = (_talk_i + 1) % SMITH_TIPS.size()
+			return String(SMITH_TIPS[_talk_i])
+		"forge":
+			_fx.append(["sparks", at + Vector2(0.0, -16.0), 0.5])
+			return "У горна тепло-тепло. Лапки согрелись!"
+		"chest":
+			return "Твой сундучок: камушки, фантики и рисунки. Всё на месте!"
+		"easel":
+			return "Это твой рисунок: розовый домик с трубой, окошком и кустом!"
+		"pots":
+			_bloom = true
+			_fx.append(["drops", at + Vector2(0.0, -20.0), 1.0])
+			return "Ты полил цветы — они расцвели!"
+		"console":
+			_fx.append(["beep", at + Vector2(0.0, -18.0), 1.0])
+			_talk_i = (_talk_i + 1) % ALIEN_LINES.size()
+			return String(ALIEN_LINES[_talk_i])
+		"map":
+			if World.village_cell.x >= 0:
+				World.reveal_around(World.village_cell, 70)
+			return "Уголёк показал тебе карту: окрестности Мурграда открыты на миникарте!"
+		"backpack":
+			return "Рюкзак разведчика: верёвка, фонарик и сухарик в форме рыбки."
+		"telescope":
+			if Game.time_of_day > 0.7 or Game.time_of_day < 0.05:
+				return "В телескоп видно звёзды! Говорят, ночные птицы роняют элитры."
+			return "Днём в телескоп видно только облака. Загляни сюда ночью!"
+		"globe":
+			_fx.append(["spin", at + Vector2(0.0, -16.0), 1.2])
+			return "Глобус Мурры крутится: вот горы, вот снег, вот грибной лес…"
+	return ""
+
+
+## Ключ секретика: мир и дом (в профиле — один раз на мир).
+func secret_key() -> String:
+	return "%d_%d" % [int(World.world_seed), house.style]
+
+
+# ------------------------------------------------------------------ РИСУНОК
+
+func _draw() -> void:
+	if house == null or not PixelCanvas.can_draw():
+		return
+	# Тёмный фон во весь экран: улицы не видно — ты в гостях.
+	draw_rect(Rect2(-2400.0, -1800.0, 4800.0 + float(cols) * C, 3600.0), BACKDROP)
+	if _tex == null:
+		_bake()
+	draw_texture(_tex, _tex_at)
+	cv = PixelCanvas.live(self)
+	_draw_live()
+
+
+func _bake() -> void:
+	var st: Dictionary = house.pal if not house.pal.is_empty() else house.s()
+	cv = PixelCanvas.baked(Rect2(-4.0, -float(rows - 1) * C - 4.0, float(cols) * C + 8.0, float(rows) * C + 8.0))
+	var wall: Color = (st["wall"] as Color).darkened(0.25)
+	var paper: Color = (st["wall"] as Color).lightened(0.35)
+	var stripe: Color = (st["wall"] as Color).lightened(0.18)
+	# Комнаты: обои с полосками и плинтус.
+	for f in floors:
+		var y0: float = floor_y(f) - float(ROOM) * C
+		cv.draw_rect(Rect2(C, y0, float(cols - 2) * C, float(ROOM) * C), paper)
+		var x: float = C + 4.0
+		while x < float(cols - 1) * C - 2.0:
+			cv.draw_rect(Rect2(x, y0 + 2.0, 2.0, float(ROOM) * C - 8.0), stripe)
+			x += 10.0
+		cv.draw_rect(Rect2(C, floor_y(f) - 4.0, float(cols - 2) * C, 4.0), WOOD_D)
+	# Стены — кирпич, перекрытия и пол — доски.
+	for r in rows:
+		for c in cols:
+			if cell(c, r) != Cell.WALL:
+				continue
+			var cp: Vector2 = Vector2(float(c) * C, float(r - (rows - 1)) * C)
+			var slab: bool = r != 0 and c != 0 and c != cols - 1
+			if slab:
+				cv.draw_rect(Rect2(cp, Vector2(C, C)), WOOD)
+				cv.draw_rect(Rect2(cp.x, cp.y + 5.0, C, 1.0), WOOD_D)
+				cv.draw_rect(Rect2(cp.x, cp.y + 11.0, C, 1.0), WOOD_D)
+				cv.draw_rect(Rect2(cp.x + float((c * 7) % 13), cp.y, 1.0, 5.0), WOOD_D)
+			else:
+				cv.draw_rect(Rect2(cp, Vector2(C, C)), wall)
+				cv.draw_rect(Rect2(cp.x + 2.0, cp.y + 4.0, 10.0, 1.0), (st["line"] as Color).darkened(0.2))
+				cv.draw_rect(Rect2(cp.x + 6.0, cp.y + 11.0, 9.0, 1.0), (st["line"] as Color).darkened(0.2))
+	# Толстый контур комнат.
+	for f in floors:
+		var y0: float = floor_y(f) - float(ROOM) * C
+		cv.draw_rect(Rect2(C - 1.0, y0 - 1.0, float(cols - 2) * C + 2.0, float(ROOM) * C + 2.0), OUT, false, 2.0)
+	# Кладовка за аркой.
+	if store.x >= 0:
+		var bx: float = float(store.y if store.x == 1 else store.x) * C
+		_arch(bx)
+	# Лесенка с люком.
+	if ladder_c >= 0:
+		_ladder()
+	_door(st)
+	for it in items:
+		_item(it, st)
+
+
+func _arch(x: float) -> void:
+	var y: float = floor_y(0)
+	cv.draw_rect(Rect2(x - 3.0, y - 44.0, 6.0, 44.0), WOOD_D)
+	cv.draw_rect(Rect2(x - 3.0, y - 44.0, 6.0, 44.0), OUT, false, 1.0)
+	cv.draw_arc(Vector2(x, y - 44.0), 10.0, PI, TAU, 10, WOOD_D, 3.0)
+	cv.draw_rect(Rect2(x - 6.0, y - 64.0, 12.0, 6.0), WOOD_D)
+
+
+func _ladder() -> void:
+	var x: float = float(ladder_c) * C
+	var top: float = floor_y(1) - 2.0
+	var bot: float = floor_y(0)
+	# Люк — тёмный проём в перекрытии.
+	cv.draw_rect(Rect2(x, floor_y(1), C, C), Color("#3A2A30"))
+	cv.draw_rect(Rect2(x + 2.0, top, 2.0, bot - top), OUT)
+	cv.draw_rect(Rect2(x + 12.0, top, 2.0, bot - top), OUT)
+	cv.draw_rect(Rect2(x + 3.0, top, 1.0, bot - top), WOOD)
+	cv.draw_rect(Rect2(x + 13.0, top, 1.0, bot - top), WOOD)
+	var y: float = bot - 5.0
+	while y > top:
+		cv.draw_rect(Rect2(x + 3.0, y, 10.0, 2.0), WOOD_D)
+		y -= 6.0
+
+
+func _door(st: Dictionary) -> void:
+	var x: float = float(door_c) * C - 3.0
+	var y: float = floor_y(0)
+	cv.draw_rect(Rect2(x - 2.0, y - 48.0, 26.0, 48.0), OUT)
+	cv.draw_rect(Rect2(x, y - 46.0, 22.0, 46.0), st["door"])
+	cv.draw_rect(Rect2(x + 4.0, y - 41.0, 14.0, 9.0), GLOW)
+	cv.draw_rect(Rect2(x + 10.0, y - 41.0, 2.0, 9.0), OUT)
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(x + 15.0, y - 24.0), Vector2(x + 20.0, y - 24.0),
+			Vector2(x + 17.5, y - 20.0)]), Color.WHITE)
+	# Коврик у двери.
+	cv.draw_rect(Rect2(x - 4.0, y - 2.0, 30.0, 2.0), Color("#D84A5A"))
+
+
+## Вещь it: рисунок от левого нижнего угла её клеток.
+func _item(it: Dictionary, st: Dictionary) -> void:
+	var b: Vector2 = Vector2(float(it["c"]) * C, floor_y(int(it["f"])))
+	var w: float = float(it["w"]) * C
+	match String(it["kind"]):
+		"bed":
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 12.0, w - 2.0, 12.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 10.0, w - 6.0, 8.0), st["roof"])
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 10.0, w - 6.0, 2.0), (st["roof"] as Color).lightened(0.3))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 15.0, 10.0, 5.0), OUT)
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 14.0, 8.0, 3.0), Color("#FFFCF6"))
+		"bowl":
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 6.0, 12.0, 6.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 5.0, 10.0, 4.0), Color("#5CA8E8"))
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 8.0, 6.0, 3.0), Color("#F09A4A"))
+		"secret":
+			# Подушка-пуфик, из-под неё торчит хвостик рыбки.
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 10.0, 14.0, 10.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 9.0, 12.0, 8.0), Color("#FFAEC9"))
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 9.0, 12.0, 2.0), Color("#FFD0E4"))
+		"shelf":
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 40.0, 14.0, 40.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 39.0, 12.0, 38.0), WOOD_D)
+			var cols_b: Array = [Color("#D84A5A"), Color("#4A90E8"), Color("#FFD84A"), Color("#5CB88A"), Color("#B07AE0")]
+			for shelf in 3:
+				var sy: float = b.y - 37.0 + float(shelf) * 12.0
+				for k in 4:
+					cv.draw_rect(Rect2(b.x + 3.0 + float(k) * 3.0, sy, 2.0, 9.0), cols_b[(k + shelf * 2) % cols_b.size()])
+				cv.draw_rect(Rect2(b.x + 2.0, sy + 9.0, 12.0, 2.0), WOOD_DD)
+		"chair":
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 24.0, 4.0, 20.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 23.0, 2.0, 18.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 12.0, 13.0, 4.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 11.0, 11.0, 2.0), Color("#D84A5A"))
+			cv.draw_arc(Vector2(b.x + 8.0, b.y - 12.0), 9.0, PI * 0.2, PI * 0.8, 8, WOOD_DD, 2.0)
+		"yarn":
+			if not _fx_has("yarn"):
+				_yarn_ball(b + Vector2(8.0, -5.0), Color("#D84A5A") if house.owner_index() == 0 else Color("#4A90E8"))
+		"anvil":
+			cv.draw_rect(Rect2(b.x, b.y - 13.0, 16.0, 6.0), OUT)
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 12.0, 14.0, 4.0), Color("#7A8794"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 8.0, 8.0, 8.0), OUT)
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 8.0, 6.0, 7.0), Color("#5E6B78"))
+		"forge":
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 22.0, w - 4.0, 22.0), OUT)
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 20.0, w - 8.0, 20.0), Color("#8E4A3A"))
+			cv.draw_rect(Rect2(b.x + 9.0, b.y - 12.0, w - 18.0, 9.0), Color("#3A2020"))
+			cv.draw_rect(Rect2(b.x + 12.0, b.y - 40.0, 8.0, 18.0), OUT)
+			cv.draw_rect(Rect2(b.x + 13.0, b.y - 40.0, 6.0, 18.0), Color("#6A3428"))
+		"chest":
+			cv.draw_rect(Rect2(b.x, b.y - 13.0, 16.0, 13.0), OUT)
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 12.0, 14.0, 11.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 8.0, 14.0, 1.0), WOOD_DD)
+			cv.draw_rect(Rect2(b.x + 7.0, b.y - 9.0, 2.0, 3.0), Color("#E3B341"))
+		"easel":
+			cv.draw_line(Vector2(b.x + 3.0, b.y), Vector2(b.x + 8.0, b.y - 30.0), WOOD_D, 2.0)
+			cv.draw_line(Vector2(b.x + 13.0, b.y), Vector2(b.x + 8.0, b.y - 30.0), WOOD_D, 2.0)
+			cv.draw_rect(Rect2(b.x - 1.0, b.y - 30.0, 18.0, 16.0), OUT)
+			cv.draw_rect(Rect2(b.x, b.y - 29.0, 16.0, 14.0), Color("#FFFCF6"))
+			# Рисунок ребёнка: розовый домик с треугольной крышей и кустом.
+			cv.draw_colored_polygon(PackedVector2Array([Vector2(b.x + 3.0, b.y - 22.0), Vector2(b.x + 8.0, b.y - 27.0),
+					Vector2(b.x + 13.0, b.y - 22.0)]), Color("#FBC4DE"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 22.0, 8.0, 6.0), Color("#E6CCDA"))
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 21.0, 2.0, 2.0), GLOW)
+			cv.draw_rect(Rect2(b.x + 9.0, b.y - 20.0, 2.0, 4.0), Color("#F7B8D6"))
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 19.0, 3.0, 3.0), Color("#B5E61D"))
+		"pots":
+			for k in 2:
+				var px: float = b.x + 3.0 + float(k) * 15.0
+				cv.draw_rect(Rect2(px - 1.0, b.y - 9.0, 11.0, 9.0), OUT)
+				cv.draw_rect(Rect2(px, b.y - 8.0, 9.0, 8.0), Color("#B8705A"))
+				cv.draw_rect(Rect2(px + 4.0, b.y - 15.0, 1.0, 6.0), Color("#3E8E3A"))
+		"console":
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 16.0, w - 2.0, 16.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 15.0, w - 4.0, 14.0), Color("#22B14C"))
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 30.0, w - 12.0, 13.0), OUT)
+			cv.draw_rect(Rect2(b.x + 7.0, b.y - 29.0, w - 14.0, 11.0), Color("#103A20"))
+		"map":
+			var my: float = b.y - 46.0
+			cv.draw_rect(Rect2(b.x + 1.0, my, w - 2.0, 20.0), WOOD_D)
+			cv.draw_rect(Rect2(b.x + 3.0, my + 2.0, w - 6.0, 16.0), Color("#F2E6CC"))
+			cv.draw_line(Vector2(b.x + 6.0, my + 14.0), Vector2(b.x + 14.0, my + 6.0), Color("#D84A5A"), 1.0)
+			cv.draw_line(Vector2(b.x + 14.0, my + 6.0), Vector2(b.x + 24.0, my + 12.0), Color("#D84A5A"), 1.0)
+			cv.draw_rect(Rect2(b.x + 23.0, my + 10.0, 3.0, 3.0), Color("#D84A5A"))
+			cv.draw_rect(Rect2(b.x + 8.0, my + 4.0, 3.0, 3.0), Color("#5CB88A"))
+		"backpack":
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 14.0, 12.0, 14.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 13.0, 10.0, 12.0), WOOD_D)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 13.0, 10.0, 4.0), WOOD)
+		"telescope":
+			cv.draw_line(Vector2(b.x + 8.0, b.y), Vector2(b.x + 3.0, b.y - 14.0), Color("#5E6B78"), 2.0)
+			cv.draw_line(Vector2(b.x + 8.0, b.y), Vector2(b.x + 13.0, b.y - 14.0), Color("#5E6B78"), 2.0)
+			cv.draw_line(Vector2(b.x + 2.0, b.y - 14.0), Vector2(b.x + 18.0, b.y - 28.0), OUT, 6.0)
+			cv.draw_line(Vector2(b.x + 2.0, b.y - 14.0), Vector2(b.x + 18.0, b.y - 28.0), Color("#E3DDCD"), 4.0)
+		"globe":
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 6.0, 4.0, 6.0), WOOD_D)
+			cv.draw_circle(Vector2(b.x + 8.0, b.y - 14.0), 7.0, OUT)
+			cv.draw_circle(Vector2(b.x + 8.0, b.y - 14.0), 6.0, Color("#4A90E8"))
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 17.0, 4.0, 3.0), Color("#5CB88A"))
+			cv.draw_rect(Rect2(b.x + 9.0, b.y - 13.0, 3.0, 3.0), Color("#5CB88A"))
+
+
+func _yarn_ball(c: Vector2, col: Color) -> void:
+	cv.draw_circle(c, 5.0, OUT)
+	cv.draw_circle(c, 4.0, col)
+	cv.draw_rect(Rect2(c + Vector2(-2.0, -2.0), Vector2(3.0, 1.0)), col.lightened(0.35))
+	cv.draw_line(c + Vector2(4.0, 3.0), c + Vector2(10.0, 4.0), col, 1.0)
+
+
+func _fx_has(kind: String) -> bool:
+	for f in _fx:
+		if String(f[0]) == kind:
+			return true
+	return false
+
+
+## Что шевелится: небо в окнах, огонь горна, мигание пульта, блеск секретика,
+## цветы после полива и короткие анимации.
+func _draw_live() -> void:
+	var night: bool = Game.time_of_day > 0.7 or Game.time_of_day < 0.05
+	var sky: Color = Color("#2A2850") if night else Color("#9ED8F0")
+	for wr in windows:
+		var r: Rect2 = wr
+		cv.draw_rect(r.grow(2.0), OUT)
+		cv.draw_rect(r, sky)
+		if night:
+			cv.draw_rect(Rect2(r.position + Vector2(5.0, 4.0), Vector2(1.0, 1.0)), Color("#FFE7A0"))
+			cv.draw_rect(Rect2(r.position + Vector2(17.0, 9.0), Vector2(1.0, 1.0)), Color("#FFE7A0"))
+		else:
+			cv.draw_rect(Rect2(r.position + Vector2(3.0, 13.0), Vector2(8.0, 3.0)), Color.WHITE)
+		cv.draw_rect(Rect2(r.position.x + r.size.x * 0.5 - 1.0, r.position.y, 2.0, r.size.y), OUT)
+		cv.draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.5 - 1.0, r.size.x, 2.0), OUT)
+	for it in items:
+		var b: Vector2 = Vector2(float(it["c"]) * C, floor_y(int(it["f"])))
+		match String(it["kind"]):
+			"forge":
+				var fl: float = 0.5 + 0.5 * sin(_t * 9.0)
+				cv.draw_rect(Rect2(b.x + 10.0, b.y - 10.0, 12.0, 6.0), Color(1.0, 0.45 + 0.35 * fl, 0.15))
+				cv.draw_rect(Rect2(b.x + 13.0 + roundf(fl * 3.0), b.y - 13.0, 3.0, 3.0), Color("#FFD84A"))
+			"console":
+				for k in 4:
+					var on: bool = fmod(_t * 2.0 + float(k) * 0.7, 2.0) < 1.0
+					cv.draw_rect(Rect2(b.x + 6.0 + float(k) * 6.0, b.y - 10.0, 3.0, 3.0),
+							Color("#FFF200") if on else Color("#FF7A5A"))
+				var wave: float = floorf(fmod(_t * 8.0, 16.0))
+				cv.draw_rect(Rect2(b.x + 8.0 + wave, b.y - 25.0, 2.0, 2.0), Color("#8CF0E0"))
+			"secret":
+				if not bool(it["done"]):
+					cv.draw_rect(Rect2(b.x + 12.0, b.y - 4.0, 5.0, 3.0), Color("#F09A4A"))
+					cv.draw_rect(Rect2(b.x + 16.0, b.y - 5.0, 2.0, 5.0), Color("#F09A4A"))
+					if fmod(_t, 1.4) < 0.5:
+						cv.draw_rect(Rect2(b.x + 4.0 + roundf(fmod(_t * 7.0, 8.0)), b.y - 14.0, 2.0, 2.0), Color.WHITE)
+			"pots":
+				for k in 2:
+					var px: float = b.x + 3.0 + float(k) * 15.0
+					var col: Color = [Color("#ED1C24"), Color("#FFD84A")][k]
+					var rr: float = 3.5 if _bloom else 1.5
+					cv.draw_circle(Vector2(px + 4.5, b.y - 16.0), rr, col)
+			"yarn":
+				if _fx_has("yarn"):
+					var left: float = 0.0
+					for f in _fx:
+						if String(f[0]) == "yarn":
+							left = float(f[2])
+					var dx: float = roundf((1.6 - left) * 30.0)
+					_yarn_ball(b + Vector2(8.0 + dx, -5.0), Color("#D84A5A") if house.owner_index() == 0 else Color("#4A90E8"))
+	for f in _fx:
+		var at: Vector2 = f[1]
+		var k: float = float(f[2])
+		match String(f[0]):
+			"sparks":
+				for i in 6:
+					var a: float = float(i) * 1.05 + _t * 3.0
+					var d: float = (0.7 - k) * 30.0
+					cv.draw_rect(Rect2((at + Vector2(cos(a), sin(a) - 0.6) * d).round(), Vector2(2.0, 2.0)), Color("#FFD84A"))
+			"zzz":
+				var zy: float = (2.0 - k) * 10.0
+				_z_letter(at + Vector2(roundf(sin(_t * 3.0) * 3.0), -zy))
+				_z_letter(at + Vector2(8.0, -zy - 10.0))
+			"sparkle":
+				for i in 8:
+					var a2: float = float(i) * TAU / 8.0
+					var d2: float = (1.4 - k) * 18.0
+					cv.draw_rect(Rect2((at + Vector2(cos(a2), sin(a2)) * d2).round(), Vector2(2.0, 2.0)), Color("#FFE7A0"))
+			"drops":
+				for i in 4:
+					var dy: float = fmod((1.0 - k) * 40.0 + float(i) * 6.0, 18.0)
+					cv.draw_rect(Rect2(at + Vector2(-6.0 + float(i) * 4.0, dy), Vector2(1.0, 2.0)), Color("#5CA8E8"))
+			"beep", "page", "spin":
+				cv.draw_rect(Rect2((at + Vector2(0.0, -(1.0 - k) * 16.0)).round(), Vector2(3.0, 3.0)), Color("#FFF200"))
+
+
+func _z_letter(at: Vector2) -> void:
+	var p: Vector2 = at.round()
+	cv.draw_rect(Rect2(p, Vector2(5.0, 1.0)), Color.WHITE)
+	cv.draw_rect(Rect2(p + Vector2(3.0, 1.0), Vector2(1.0, 1.0)), Color.WHITE)
+	cv.draw_rect(Rect2(p + Vector2(2.0, 2.0), Vector2(1.0, 1.0)), Color.WHITE)
+	cv.draw_rect(Rect2(p + Vector2(1.0, 3.0), Vector2(1.0, 1.0)), Color.WHITE)
+	cv.draw_rect(Rect2(p + Vector2(0.0, 4.0), Vector2(5.0, 1.0)), Color.WHITE)

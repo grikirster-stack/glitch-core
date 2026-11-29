@@ -20,6 +20,11 @@ var origin: Vector2i = Vector2i.ZERO
 var size: Vector2i = Vector2i.ZERO
 
 
+## Есть ли чем рисовать текстуры: в headless (тесты, сервер) — нет, пропускаем.
+static func can_draw() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+
 static func baked(rect: Rect2) -> PixelCanvas:
 	var pc: PixelCanvas = PixelCanvas.new()
 	pc.origin = Vector2i(floori(rect.position.x), floori(rect.position.y))
