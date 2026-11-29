@@ -81,6 +81,8 @@ func run() -> void:
 	var palm: Plant = _find_plant("palm")
 	ok("на берегу озера растёт пальма", palm != null and World.get_tile_v(World.world_to_cell(palm.global_position)) == IDs.T.SAND)
 	ok("кокос — еда", DB.item_food(IDs.I.COCONUT) > 0.0)
+	# --- Плавание, воздух, рыбки.
+	await _check_water()
 	# --- Лиана.
 	await _check_liana()
 	# --- Вода не исчезает от блока.
@@ -134,6 +136,7 @@ func _check_liana() -> void:
 	var y0: float = player.global_position.y
 	ok("W на лиане — лезем вверх", y0 < at.y - 4.0, "%.0f → %.0f" % [at.y, y0])
 	await wait(0.4)
+
 	ok("без клавиш — висим на лиане", absf(player.global_position.y - y0) < 2.0,
 			"%.0f → %.0f" % [y0, player.global_position.y])
 	hold(KEY_SPACE)
@@ -141,6 +144,63 @@ func _check_liana() -> void:
 	release(KEY_SPACE)
 	await wait(0.6)
 	ok("пробел — спрыгнули", not player.get("_liana_hold"))
+
+
+func _check_water() -> void:
+	if World.lakes.is_empty():
+		return
+	var l: Array = World.lakes[0]
+	var x: int = int(l[0]) + int(l[1]) / 2
+	var level: int = int(l[2])
+	var bottom: Vector2 = World.cell_to_world(Vector2i(x, level + int(l[3]) - 1))
+	player.global_position = bottom
+	player.vel = Vector2.ZERO
+	await wait(0.15)
+	ok("в озере котик плывёт", player.in_water() and player.head_in_water())
+	hold(KEY_W)
+	await wait(2.4)
+	release(KEY_W)
+	await wait(0.2)
+	ok("W — всплыл, голова над водой", player.global_position.y < bottom.y - 12.0 and not player.head_in_water(),
+			"%.0f → %.0f" % [bottom.y, player.global_position.y])
+	player.global_position = bottom
+	player.vel = Vector2.ZERO
+	player.invuln = 0.0
+	player.hp = Player.MAX_HP
+	player.air = 1.5
+	hold(KEY_S)
+	await wait(4.6)   # первый урон гасит обычное восстановление (+6 раз в 6 с), второй — уже нет
+	release(KEY_S)
+	ok("под водой кончился воздух — котику плохо", player.air <= 0.0 and player.hp < Player.MAX_HP,
+			"воздух %.1f, hp %.0f" % [player.air, player.hp])
+	ok("под водой подсказка про пузырьки", UI.hud.hint_text == HUD.HINT_SWIM or UI.hud.hint_text.begins_with("[E] — поймать"),
+			"«%s»" % UI.hud.hint_text)
+	player.invuln = 1.0e9
+	player.global_position = World.cell_to_world(Vector2i(int(l[0]) - 2, level - 1))
+	player.vel = Vector2.ZERO
+	await wait(1.0)
+	ok("над водой воздух возвращается", player.air > 2.0, "%.1f" % player.air)
+	var wl: WaterLife = World.water_life
+	ok("в озёрах живут рыбки и рачки", wl != null and wl.critters.size() >= 4, "%d" % (wl.critters.size() if wl != null else 0))
+	if wl == null:
+		return
+	var fi: int = -1
+	for i in wl.critters.size():
+		if String(wl.critters[i]["kind"]) == "fish" and float(wl.critters[i]["gone"]) <= 0.0:
+			fi = i
+			break
+	if fi >= 0:
+		Game.fish_in_scenario = true
+		var f0: int = Profile.read_fish()
+		player.global_position = wl.critters[fi]["pos"]
+		player.vel = Vector2.ZERO
+		hold(KEY_E)
+		await wait(0.12)
+		release(KEY_E)
+		await wait(0.2)
+		ok("E у рыбки — поймал: +1 рыбка", Profile.read_fish() == f0 + 1 and float(wl.critters[fi]["gone"]) > 0.0,
+				"%d → %d" % [f0, Profile.read_fish()])
+		Game.fish_in_scenario = false
 
 
 func _check_displace() -> void:

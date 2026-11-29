@@ -3974,10 +3974,15 @@ func _place_palms(r: RandomNumberGenerator, taken: Array[int]) -> void:
 var lakes: Array = []
 const LAKE_SALT: int = 0x4C616B65
 const LAKES_MAX: int = 3
+## Рыбки и рачки озёр (WaterLife; у каждого игрока свои).
+var water_life: WaterLife = null
 
 
 func _place_lakes() -> void:
 	lakes.clear()
+	if is_instance_valid(water_life):
+		water_life.queue_free()
+	water_life = null
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = int(world_seed) ^ LAKE_SALT
 	var tries: int = 0
@@ -4010,6 +4015,11 @@ func _place_lakes() -> void:
 		var depth: int = r.randi_range(3, 5)
 		_carve_lake(x0, w, hi, depth)
 		lakes.append([x0, w, hi, depth])
+	if not lakes.is_empty():
+		var life: WaterLife = WaterLife.new()
+		add_world_node(life)
+		life.populate(int(world_seed) ^ LAKE_SALT)
+		water_life = life
 
 
 func _carve_lake(x0: int, w: int, level: int, depth: int) -> void:

@@ -196,6 +196,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			_integrate(dt, sprint)
 
+	_tick_air(dt)
+
 	# Урон от лавы
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
 	if here == IDs.T.LAVA:
@@ -260,6 +262,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var target_speed: float = SPRINT_SPEED if sprint else SPEED
 	if hiding:
 		target_speed = SPEED * 0.4
+	var swimming: bool = in_water()
+	if swimming:
+		target_speed *= SWIM_SPEED_K
 
 	# Горизонталь
 	if absf(move_dir) > 0.01:
@@ -295,19 +300,25 @@ func _integrate(dt: float, sprint: bool) -> void:
 		var up_l: bool = _key(KEY_W) or _key(KEY_UP)
 		var down_l: bool = _key(KEY_S) or _key(KEY_DOWN)
 		vel.y = -CLIMB_SPEED if up_l else (CLIMB_SPEED if down_l else 0.0)
+		# Выше верха лианы не залезть: держимся за её верхушку.
+		if up_l and not World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.2)):
+			vel.y = 0.0
 		vel.x *= 0.7
+	elif swimming:
+		_swim(dt, jump_held, jump_fresh)
 	else:
 		# Гравитация
 		vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
 
 	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
 	var was_climbing: bool = climbing
-	climbing = on_liana or (not on_ground and jump_held and absf(move_dir) > 0.01 and not hiding \
-			and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1))
-	if climbing:
+	var wall_climb: bool = not on_liana and not swimming and not on_ground and jump_held \
+			and absf(move_dir) > 0.01 and not hiding and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1)
+	climbing = on_liana or wall_climb
+	if wall_climb:
 		vel.y = minf(vel.y, -CLIMB_SPEED)
-		if not was_climbing:
-			_sfx_self("step", -16.0, 1.35)
+	if climbing and not was_climbing:
+		_sfx_self("step", -16.0, 1.35)
 
 	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
 	global_position = res["position"]
@@ -328,13 +339,101 @@ func _integrate(dt: float, sprint: bool) -> void:
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
 
 
+# --- Вода (хотелка ребёнка: «продумать плавание и дыхание под водой»).
+## Плавание: W/↑/пробел — вверх, S/↓ — вниз, без клавиш — тихонько тонем; у поверхности
+## прыжок выпрыгивает на берег. Под водой кончается воздух: MAX_AIR секунд, потом
+## DROWN_DMG здоровья в секунду (мягко — игра детская). Всплыл — воздух быстро вернулся.
+const SWIM_SPEED_K: float = 0.62
+const SWIM_UP: float = 120.0
+const SWIM_DOWN: float = 110.0
+const SWIM_SINK: float = 28.0
+const MAX_AIR: float = 10.0
+const AIR_REFILL: float = 4.0
+const DROWN_DMG: float = 6.0
+## Запас воздуха, с.
+var air: float = MAX_AIR
+var _drown_t: float = 0.0
+var _air_warned: bool = false
+
+
+## Тело в воде (середина тела в клетке воды).
+func in_water() -> bool:
+	return World.get_tile_v(World.world_to_cell(global_position)) == IDs.T.WATER
+
+
+## Голова под водой — дышать нечем.
+func head_in_water() -> bool:
+	return World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, -SIZE.y * 0.4))) == IDs.T.WATER
+
+
+func _swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	if up_held and not head_in_water() and jump_fresh:
+		# У поверхности — выпрыгнуть на берег.
+		vel.y = JUMP_VELOCITY * 0.85
+		return
+	var target: float = SWIM_SINK
+	if not head_in_water() and not down:
+		target = 0.0   # голова над водой — держимся на плаву (выпрыгнуть — прыжком)
+	elif up_held:
+		target = -SWIM_UP
+	elif down:
+		target = SWIM_DOWN
+	vel.y = move_toward(vel.y, target, 520.0 * dt)
+
+
+## Воздух и урон под водой. Считают все, кроме марионетки: урон всё равно проходит
+## только там, где его считают (у клиента — на хосте).
+func _tick_air(dt: float) -> void:
+	if dead:
+		return
+	if head_in_water():
+		air = maxf(0.0, air - dt)
+		if air < 3.0 and not _air_warned and _net_view():
+			_air_warned = true
+			_notify("Котику нужен воздух — всплывай!", Color(0.6, 0.85, 1.0))
+		if air <= 0.0:
+			_drown_t += dt
+			if _drown_t >= 1.0:
+				_drown_t = 0.0
+				damage(DROWN_DMG, Vector2.ZERO)
+	else:
+		air = minf(MAX_AIR, air + AIR_REFILL * dt)
+		_drown_t = 0.0
+		if air >= MAX_AIR:
+			_air_warned = false
+
+
+## Поймать рыбку или рачка в озере (E рядом). Живность у каждого своя — ловим у себя.
+func _critter_input() -> void:
+	if not _net_view() or World.water_life == null or not is_instance_valid(World.water_life):
+		return
+	var e: bool = _key(KEY_E)
+	var fresh: bool = e and not _critter_e_prev
+	_critter_e_prev = e
+	if not fresh or house != null:
+		return
+	var i: int = World.water_life.near(global_position)
+	if i < 0:
+		return
+	var line: String = World.water_life.catch(i)
+	if line != "":
+		_notify(line, Color(0.7, 0.9, 1.0))
+		_sfx_self("pickup", -8.0, 1.6)
+		_e_used = true
+
+
+var _critter_e_prev: bool = false
+
+
 ## Держимся за лиану (World.liana_at): схватились — W или S у лианы; висим, пока
 ## лиана рядом и не нажат пробел.
 var _liana_hold: bool = false
 
 
 func _liana_grab(space_fresh: bool) -> bool:
-	var here: bool = World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4))
+	var here: bool = World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4)) \
+			or World.liana_at(global_position + Vector2(0.0, SIZE.y * 0.45))
 	if not here or hiding or _stun > 0.0 or gliding:
 		_liana_hold = false
 		return false
@@ -498,6 +597,7 @@ func _handle_input(dt: float) -> void:
 	# Домики Мурграда — вид своего героя: войти и выйти решает сам игрок, хосту
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
 	_house_input()
+	_critter_input()
 	if net_role == NetRole.OWNER:   # СЕТЬ (ADR-002): действия своего героя клиента — у хоста
 		return
 	# В домике мир снаружи не копается и не строится; E — только хозяину (поговорить).
@@ -1911,6 +2011,12 @@ func _draw() -> void:
 		_draw_elytra(lay)
 	Avatar.draw(self, lay, look,
 			{"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath})
+	# Под водой — пузырьки от мордочки вверх.
+	if head_in_water():
+		for k in 3:
+			var ph: float = fmod(_breath * 0.7 + float(k) * 0.33, 1.0)
+			var bp: Vector2 = Vector2(float(facing) * 5.0 + roundf(sin(ph * 9.0 + float(k)) * 2.0), -12.0 - ph * 18.0)
+			draw_rect(Rect2(bp.round(), Vector2(2.0, 2.0)), Color(0.75, 0.92, 1.0, 1.0 - ph))
 
 	# Индикатор копки живёт в мировых координатах (луч смотрит на клетку
 	# сам) — его не зеркалим. Луч — из перчатки.
