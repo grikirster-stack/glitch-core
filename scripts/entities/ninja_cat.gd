@@ -1,0 +1,247 @@
+class_name NinjaCat
+extends CatMob
+## Котик-ниндзя клана Тени (хотелка детей): чёрный котик в маске и с красной повязкой.
+## Глюк ядра заколдовал котиков — ночью они приходят отрядом (Game._tick_ninjas).
+##
+## Как дерётся:
+##   * держится на расстоянии NINJA_KEEP_MIN–MAX от героя, пританцовывает, прыгает
+##     выше героя;
+##   * замах NINJA_WINDUP — на лапке блестит звёздочка (видно и слышно), потом бросок;
+##     с 5-й смены — веером по три;
+##   * подошёл вплотную — «дымовой шаг»: пуф, и ниндзя уже в стороне;
+##   * два взмаха или одна отражённая звёздочка — и котик расколдован: маска падает,
+##     «Мяу, спасибо!», убегает в дымке. Тому, кто расколдовал, — рыбки.
+## На рассвете отряд исчезает в дыму.
+
+enum St { RUN, WINDUP, FREED }
+
+## Вид ниндзя: окрас «Уголёк» (чёрный с белой грудкой), обычные ушки, без одёжки и рюкзака.
+const LOOK_PARTS: Array = [3, 4, 2, 3]
+const MASK: Color = Color("#24202C")
+const BAND: Color = Color("#D8283A")
+const BAND_D: Color = Color("#A01828")
+const GLINT: Color = Color("#FFFFFF")
+
+var state: int = St.RUN
+var alive: bool = true
+var hp: float = Balance.NINJA_HP
+var look: int = 0
+var _t: float = 0.0
+var _throw_t: float = 1.5
+var _smoke_cd: float = 1.0
+var _freed_t: float = 0.0
+
+
+static func create(at: Vector2, seed: int) -> NinjaCat:
+	var n: NinjaCat = NinjaCat.new()
+	n.kind = CatMob.Kind.NINJA
+	n.position = at
+	n.rng.seed = seed
+	n.look = Profile.Look.pack(PackedInt32Array(LOOK_PARTS))
+	n._throw_t = n.rng.randf_range(1.0, 2.2)
+	n._init_id()
+	return n
+
+
+func _ready() -> void:
+	add_to_group("ninja")
+	add_to_group("cat_mob")
+	z_index = 5
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_net_target = global_position
+	CatMob.puff(global_position)   # появился в дыму
+
+
+func _physics_process(delta: float) -> void:
+	if net_puppet:
+		_puppet_tick(delta)
+		return
+	breath += delta
+	hurt_t = maxf(0.0, hurt_t - delta)
+	_smoke_pulse = maxf(0.0, _smoke_pulse - delta)
+	_smoke_cd -= delta
+	_throw_t -= delta
+	if state == St.FREED:
+		_freed_tick(delta)
+		return
+	if not Game.is_night():
+		# Рассвет: отряд уходит в дым.
+		CatMob.puff(global_position)
+		queue_free()
+		return
+	var hero: Node2D = CatMob.nearest_hero(global_position, 1100.0)
+	var want: float = 0.0
+	if hero != null:
+		var to: Vector2 = hero.global_position - global_position
+		var dist: float = absf(to.x)
+		facing = 1 if to.x >= 0.0 else -1
+		if state == St.WINDUP:
+			_t += delta
+			if _t >= Balance.NINJA_WINDUP:
+				_throw(hero)
+				state = St.RUN
+				_throw_t = Balance.NINJA_THROW_GAP + rng.randf_range(-0.4, 0.4)
+		else:
+			if dist < Balance.NINJA_KEEP_MIN:
+				want = -signf(to.x) * Balance.NINJA_SPEED
+				if dist < 48.0 and _smoke_cd <= 0.0:
+					_smoke_step(hero)
+			elif dist > Balance.NINJA_KEEP_MAX:
+				want = signf(to.x) * Balance.NINJA_SPEED
+			else:
+				want = sin(breath * 1.7 + float(net_id)) * Balance.NINJA_SPEED * 0.35
+			if _throw_t <= 0.0 and to.length() < 300.0 and on_ground and _clear_line(global_position, hero.global_position):
+				state = St.WINDUP
+				_t = 0.0
+				_sound("turret_zap", -12.0, 2.4)
+			if on_ground and to.y < -40.0 and rng.randf() < delta * 2.0:
+				vel.y = Balance.NINJA_JUMP
+				on_ground = false
+	_walk(delta, want, Balance.NINJA_JUMP)
+	_update_flags()
+	queue_redraw()
+
+
+func _update_flags() -> void:
+	flags = 0
+	if state == St.WINDUP:
+		flags |= F_WINDUP
+	if hurt_t > 0.0:
+		flags |= F_HURT
+	if state == St.FREED:
+		flags |= F_FREED
+	if _smoke_pulse > 0.0:
+		flags |= F_SMOKE
+
+
+## Видно ли героя по прямой (нет твёрдых клеток каждые 8 px).
+static func _clear_line(a: Vector2, b: Vector2) -> bool:
+	var n: int = int(a.distance_to(b) / 8.0)
+	for i in range(1, n):
+		if World.is_solid_cell(World.world_to_cell(a.lerp(b, float(i) / float(n)))):
+			return false
+	return true
+
+
+## Бросок: одна звёздочка в героя; с 5-й смены — веером по три.
+func _throw(hero: Node2D) -> void:
+	var hand: Vector2 = global_position + Vector2(float(facing) * 7.0, -5.0)
+	var dir: Vector2 = (hero.global_position - hand).normalized()
+	var angles: Array = [0.0]
+	if Game.day_number >= 5:
+		angles = [-0.18, 0.0, 0.18]
+	for a in angles:
+		var s: Shuriken = Shuriken.create(hand, dir.rotated(float(a)) * Balance.SHURIKEN_SPEED, self)
+		World.add_world_node(s)
+		s.global_position = hand
+	_sound("hit", -10.0, 2.6)
+
+
+## «Дымовой шаг»: пуф — и ниндзя в стороне от героя, на земле.
+func _smoke_step(hero: Node2D) -> void:
+	_smoke_cd = Balance.NINJA_SMOKE_CD
+	var side: float = -signf(hero.global_position.x - global_position.x)
+	if side == 0.0:
+		side = 1.0
+	for k in 2:
+		var x: float = hero.global_position.x + side * rng.randf_range(Balance.NINJA_KEEP_MIN + 20.0, Balance.NINJA_KEEP_MAX)
+		var p: Vector2 = _stand_at(x, hero.global_position.y)
+		if p.is_finite():
+			CatMob.puff(global_position)
+			global_position = p
+			vel = Vector2.ZERO
+			_trail.clear()
+			CatMob.puff(global_position)
+			_smoke_pulse = 0.3
+			_sound("power", -14.0, 1.8)
+			return
+		side = -side
+
+
+## Удар героя (взмах 38, импульс, отражённая звёздочка). from — откуда били.
+func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
+	if not alive or net_puppet or state == St.FREED:
+		return
+	hp -= amount
+	hurt_t = 0.25
+	if hp > 0.0:
+		var hero: Node2D = CatMob.nearest_hero(from, 200.0)
+		if hero != null:
+			_smoke_step(hero)
+		return
+	_free_cat(by if by != null else CatMob.nearest_hero(from, 300.0))
+
+
+## Расколдован: маска слетела, «Мяу, спасибо!», убегает в дымке; рыбки — тому, кто помог.
+func _free_cat(by: Node2D) -> void:
+	alive = false
+	state = St.FREED
+	_freed_t = 0.0
+	remove_from_group("ninja")
+	CatMob.puff(global_position)
+	_sound("cat_meow", -6.0, 1.3)
+	Game.ninjas_freed += 1
+	if by != null and is_instance_valid(by):
+		if by.has_method("tell"):
+			by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!»", Color(1.0, 0.92, 0.75))
+		Game.give_fish(by, Balance.NINJA_FISH)
+
+
+func _freed_tick(delta: float) -> void:
+	_freed_t += delta
+	_walk(delta, float(facing) * -110.0, Balance.NINJA_JUMP)
+	_update_flags()
+	queue_redraw()
+	if _freed_t > 1.6:
+		CatMob.puff(global_position)
+		queue_free()
+
+
+func _puppet_tick(delta: float) -> void:
+	super._puppet_tick(delta)
+	state = St.FREED if (flags & F_FREED) != 0 else (St.WINDUP if (flags & F_WINDUP) != 0 else St.RUN)
+
+
+# ------------------------------------------------------------------ РИСУНОК
+
+func _draw() -> void:
+	if not PixelCanvas.can_draw():
+		return
+	var freed: bool = state == St.FREED
+	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath, clampf(absf(vel.x) / 150.0, 0.0, 1.0),
+			not on_ground and not net_puppet, state == St.WINDUP)
+	var st: Dictionary = {"breath": breath}
+	if hurt_t > 0.0:
+		st["flash"] = 1.0
+	Avatar.draw(self, lay, look, st)
+	if freed:
+		# Маски больше нет — над головой сердечко.
+		var hp0: Vector2 = Vector2(-2.0, -26.0 - _freed_t * 10.0).round()
+		_heart(hp0)
+		return
+	var head: Rect2 = lay["head_h"]
+	# Маска на мордочке под глазами и повязка на лбу с хвостиками за спиной.
+	draw_rect(Rect2(head.position.x, head.position.y + 6.0, head.size.x, 3.0), MASK)
+	draw_rect(Rect2(head.position.x, head.position.y, head.size.x, 2.0), BAND)
+	draw_rect(Rect2(head.position.x, head.position.y + 1.0, head.size.x, 1.0), BAND_D)
+	var back_x: float = head.position.x - 2.0 if facing > 0 else head.end.x
+	var flutter: float = roundf(sin(breath * 9.0))
+	draw_rect(Rect2(back_x, head.position.y + 1.0 + flutter, 2.0, 1.0), BAND)
+	draw_rect(Rect2(back_x - float(facing) * 2.0, head.position.y + 2.0 - flutter, 2.0, 1.0), BAND)
+	if state == St.WINDUP:
+		var g: Rect2 = lay.get("glove", Rect2(7.0, -4.0, 2.0, 2.0))
+		var c: Vector2 = g.get_center().round()
+		draw_rect(Rect2(c + Vector2(-1.0, -1.0), Vector2(3.0, 3.0)), Shuriken.STEEL)
+		if int(breath * 12.0) % 2 == 0:
+			draw_rect(Rect2(c + Vector2(0.0, -3.0), Vector2(1.0, 7.0)), GLINT)
+			draw_rect(Rect2(c + Vector2(-3.0, 0.0), Vector2(7.0, 1.0)), GLINT)
+
+
+func _heart(p: Vector2) -> void:
+	var c: Color = Color("#FF6A8A")
+	draw_rect(Rect2(p + Vector2(0, 0), Vector2(2, 1)), c)
+	draw_rect(Rect2(p + Vector2(3, 0), Vector2(2, 1)), c)
+	draw_rect(Rect2(p + Vector2(-1, 1), Vector2(7, 2)), c)
+	draw_rect(Rect2(p + Vector2(0, 3), Vector2(5, 1)), c)
+	draw_rect(Rect2(p + Vector2(1, 4), Vector2(3, 1)), c)
+	draw_rect(Rect2(p + Vector2(2, 5), Vector2(1, 1)), c)

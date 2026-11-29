@@ -1,0 +1,196 @@
+class_name CatMob
+extends Node2D
+## Общее котиков-«мобов» (хотелка детей, docs/cats.md «Враги-котики»): котики-ниндзя
+## (NinjaCat) и Большой Мур (GiantCat). Ходят по клеткам мира с гравитацией,
+## шагают на ступеньку прыжком; рисуются тем же Avatar, что герой и жители Мурграда.
+##
+## ИИ считает хост (и одиночная игра). Клиент получает строки Msg.MOBS 20 раз в
+## секунду (NetPhantoms) и ведёт марионетку: тянется к позиции хоста, флаги —
+## поза, злость, сон, сердечки, дымок.
+
+const GRAVITY: float = 900.0
+const MAX_FALL: float = 600.0
+const ACCEL: float = 900.0
+
+enum Kind { NINJA, GIANT }
+
+## Флаги строки сети.
+const F_LEFT: int = 1
+const F_WINDUP: int = 2
+const F_HURT: int = 4
+const F_ANGRY: int = 8
+const F_SLEEP: int = 16
+const F_HEARTS: int = 32
+const F_FREED: int = 64
+const F_SMOKE: int = 128
+
+## Номера мобов для сети (u16, 0 — не объявлен).
+static var _next_id: int = 1
+
+var kind: int = Kind.NINJA
+var size: Vector2 = Vector2(12.0, 22.0)
+var vel: Vector2 = Vector2.ZERO
+var facing: int = 1
+var on_ground: bool = false
+var walk_anim: float = 0.0
+var breath: float = 0.0
+var hurt_t: float = 0.0
+var net_puppet: bool = false
+var net_id: int = 0
+## Хост: строка флагов последнего кадра (марионетка — пришедшая).
+var flags: int = 0
+var _net_target: Vector2 = Vector2.ZERO
+var _smoke_pulse: float = 0.0
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Хост: путь за последние кадры — взмах героя клиента целится в марионетку (как у птиц).
+var _trail: PackedVector2Array = PackedVector2Array()
+
+
+func _init_id() -> void:
+	net_id = _next_id
+	_next_id = _next_id % 0xFFFF + 1
+
+
+## Ходьба: скорость к want_vx, гравитация, ступенька — прыжком jump_v.
+func _walk(delta: float, want_vx: float, jump_v: float) -> void:
+	vel.x = move_toward(vel.x, want_vx, ACCEL * delta)
+	vel.y = minf(vel.y + GRAVITY * delta, MAX_FALL)
+	var res: Dictionary = World.move_body(global_position, vel * delta, size)
+	global_position = res["position"]
+	if res["hit_y"]:
+		if vel.y > 0.0:
+			on_ground = true
+		vel.y = 0.0
+	elif absf(vel.y) > 1.0:
+		on_ground = false
+	if res["hit_x"]:
+		if on_ground and absf(want_vx) > 1.0:
+			vel.y = jump_v
+			on_ground = false
+		else:
+			vel.x = 0.0
+	var w: float = float(World.W * World.TILE)
+	global_position.x = clampf(global_position.x, 8.0, w - 8.0)
+	walk_anim += absf(vel.x) * delta * 0.08
+	_trail.append(global_position)
+	if _trail.size() > 24:
+		_trail.remove_at(0)
+
+
+## Попал ли взмах в точку p (lagged — взмах героя клиента: и по пути за ~0,4 с).
+func hit_test(p: Vector2, r: float, lagged: bool = false) -> bool:
+	var box: Rect2 = Rect2(global_position - size * 0.5, size).grow(r * 0.5)
+	if box.has_point(p):
+		return true
+	if lagged:
+		for q in _trail:
+			if Rect2(q - size * 0.5, size).grow(r * 0.5).has_point(p):
+				return true
+	return false
+
+
+## Ближайший живой герой, которого можно задеть (не спрятался, на связи), ближе limit.
+static func nearest_hero(at: Vector2, limit: float = INF) -> Node2D:
+	var best: Node2D = null
+	var best_d: float = limit
+	var heroes: Array = Game.players
+	if heroes.is_empty() and Game.local_player != null:
+		heroes = [Game.local_player]
+	for h in heroes:
+		if h == null or not is_instance_valid(h) or bool(h.get("dead")):
+			continue
+		if h.has_method("net_targetable") and not h.net_targetable():
+			continue
+		var d: float = (h as Node2D).global_position.distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = h
+	return best
+
+
+## Звук в точке: у хоста — и клиентам.
+func _sound(id: String, v: float = 0.0, p: float = 1.0) -> void:
+	Sfx.play_at(id, global_position, v, p)
+	if Net.is_host():
+		NetPlayers.send_sound(global_position, id, v, p)
+
+
+## Первая твёрдая клетка под точкой (с воздухом над ней) в столбце x возле y0:
+## куда встать (центр тела), Vector2.INF — некуда.
+func _stand_at(x: float, y0: float) -> Vector2:
+	var cx: int = clampi(int(floor(x / float(World.TILE))), 1, World.W - 2)
+	var cy0: int = int(floor(y0 / float(World.TILE)))
+	for dy in range(-5, 9):
+		var cy: int = cy0 + dy
+		if cy < 2 or cy >= World.H - 1:
+			continue
+		if World.is_solid_cell(Vector2i(cx, cy)) and not World.is_solid_cell(Vector2i(cx, cy - 1)) \
+				and not World.is_solid_cell(Vector2i(cx, cy - 2)) and (size.y < 30.0 or not World.is_solid_cell(Vector2i(cx, cy - 3))):
+			return Vector2(float(cx * World.TILE) + 8.0, float(cy * World.TILE) - size.y * 0.5 - 0.5)
+	return Vector2.INF
+
+
+# ------------------------------------------------------------------ СЕТЬ
+
+func net_row() -> Dictionary:
+	return {"kind": kind, "id": net_id, "pos": global_position, "flags": flags | (F_LEFT if facing < 0 else 0)}
+
+
+## Марионетка: строка хоста. Дымок (телепорт) — сразу на место, иначе тянемся.
+func net_apply(row: Dictionary) -> void:
+	var f: int = int(row["flags"])
+	var smoke_up: bool = (f & F_SMOKE) != 0 and (flags & F_SMOKE) == 0
+	flags = f
+	facing = -1 if (f & F_LEFT) != 0 else 1
+	_net_target = row["pos"]
+	if smoke_up:
+		CatMob.puff(global_position)
+		global_position = _net_target
+		CatMob.puff(global_position)
+	if (f & F_HURT) != 0:
+		hurt_t = 0.25
+
+
+func _puppet_tick(delta: float) -> void:
+	var before: Vector2 = global_position
+	global_position = global_position.lerp(_net_target, minf(1.0, delta * 12.0))
+	walk_anim += absf(global_position.x - before.x) * 0.08
+	breath += delta
+	hurt_t = maxf(0.0, hurt_t - delta)
+	queue_redraw()
+
+
+# ------------------------------------------------------------------ ДЫМОК
+
+## Облачко дыма (телепорт ниндзя, расколдовал, рассвет): серые квадратики расходятся.
+static func puff(at: Vector2) -> void:
+	if not PixelCanvas.can_draw():
+		return
+	var p: Puff = Puff.new()
+	p.position = at
+	World.add_world_node(p)
+
+
+class Puff extends Node2D:
+	var t: float = 0.0
+
+	func _ready() -> void:
+		z_index = 7
+
+	func _process(delta: float) -> void:
+		t += delta
+		if t > 0.55:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var k: float = t / 0.55
+		var a: float = 1.0 - k
+		for i in 8:
+			var ang: float = TAU * float(i) / 8.0
+			var r: float = 4.0 + 16.0 * k
+			var s: float = roundf(5.0 - 3.0 * k)
+			var p: Vector2 = (Vector2(cos(ang), sin(ang) * 0.7) * r).round()
+			draw_rect(Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s)), Color(0.82, 0.80, 0.86, a))
+		draw_rect(Rect2(-4.0, -4.0, 8.0, 8.0), Color(0.92, 0.90, 0.95, a * 0.8))

@@ -49,6 +49,10 @@ var _cat_spawned: bool = false
 ## Ночные птицы: хост шлёт Msg.BIRDS тем же тактом; клиент — марионетки по номеру.
 var bird_puppets: Dictionary = {}
 var _birds_sent: bool = false
+## Котики-мобы (ниндзя, Большой Мур) и звёздочки: хост шлёт Msg.MOBS тем же тактом.
+var mob_puppets: Dictionary = {}
+var star_puppets: Dictionary = {}
+var _mobs_sent: bool = false
 
 
 func start(p_np: NetPlayers) -> void:
@@ -73,9 +77,11 @@ func _begin() -> void:
 	_cat_id = 0
 	_cat_spawned = false
 	_birds_sent = false
+	_mobs_sent = false
 	_free_puppets()
 	_free_cat()
 	_free_birds()
+	_free_mobs()
 	_hook()
 
 
@@ -89,6 +95,7 @@ func _end(_reason: String = "") -> void:
 	_free_puppets()
 	_free_cat()
 	_free_birds()
+	_free_mobs()
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -137,6 +144,27 @@ func host_sync() -> void:
 		_rows.append((_known[key] as Phantom).net_row())
 	_host_cat()
 	_host_birds()
+	_host_mobs()
+
+
+## Котики-мобы и звёздочки: строки всех каждым тактом; пустой кадр — один раз, когда пропали.
+func _host_mobs() -> void:
+	var mobs: Array = []
+	for n in get_tree().get_nodes_in_group("cat_mob"):
+		var m: CatMob = n as CatMob
+		if m != null and not m.net_puppet and m.is_inside_tree() and not m.is_queued_for_deletion():
+			mobs.append(m.net_row())
+	var stars: Array = []
+	for n in get_tree().get_nodes_in_group("shuriken"):
+		var s: Shuriken = n as Shuriken
+		if s != null and not s.net_puppet and s.is_inside_tree() and not s.is_queued_for_deletion():
+			stars.append(s.net_row())
+	if mobs.is_empty() and stars.is_empty() and not _mobs_sent:
+		return
+	_mobs_sent = not (mobs.is_empty() and stars.is_empty())
+	var payload: PackedByteArray = NetCodec.encode_mobs(mobs, stars)
+	for id in _peers_sent:
+		Net.send(NetCodec.Msg.MOBS, payload, int(id))
 
 
 ## Птицы: строки всех живых птиц каждым тактом; пустой кадр — один раз, когда улетели.
@@ -423,6 +451,70 @@ func on_birds(rows: Array) -> void:
 			(bird_puppets[id] as Node).queue_free()
 		bird_puppets.erase(id)
 		stats["despawned"] = int(stats["despawned"]) + 1
+
+
+## Кадр Msg.MOBS: марионетки котиков-мобов и звёздочек по номерам.
+func on_mobs(d: Dictionary) -> void:
+	if not _active or not Net.is_client():
+		return
+	var host: Node = get_tree().current_scene
+	if host == null:
+		return
+	var seen: Dictionary = {}
+	for r in d["mobs"]:
+		var id: int = int(r["id"])
+		seen[id] = true
+		var m: CatMob = mob_puppets[id] if is_instance_valid(mob_puppets.get(id)) else null
+		if m == null:
+			if int(r["kind"]) == CatMob.Kind.GIANT:
+				m = GiantCat.create(r["pos"], id)
+			else:
+				m = NinjaCat.create(r["pos"], id)
+			m.net_puppet = true
+			m.net_id = id
+			host.add_child(m)
+			m.global_position = r["pos"]
+			mob_puppets[id] = m
+			stats["spawned"] = int(stats["spawned"]) + 1
+		m.net_apply(r)
+	for id in mob_puppets.keys():
+		if seen.has(id):
+			continue
+		if is_instance_valid(mob_puppets[id]):
+			var gone: Node2D = mob_puppets[id]
+			CatMob.puff(gone.global_position)
+			gone.queue_free()
+		mob_puppets.erase(id)
+	var seen_s: Dictionary = {}
+	for r in d["stars"]:
+		var sid: int = int(r["id"])
+		seen_s[sid] = true
+		var s: Shuriken = star_puppets[sid] if is_instance_valid(star_puppets.get(sid)) else null
+		if s == null:
+			s = Shuriken.create(r["pos"], r["vel"], null)
+			s.net_puppet = true
+			s.net_id = sid
+			host.add_child(s)
+			s.global_position = r["pos"]
+			star_puppets[sid] = s
+		s.net_apply(r)
+	for sid in star_puppets.keys():
+		if seen_s.has(sid):
+			continue
+		if is_instance_valid(star_puppets[sid]):
+			(star_puppets[sid] as Node).queue_free()
+		star_puppets.erase(sid)
+
+
+func _free_mobs() -> void:
+	for id in mob_puppets.keys():
+		if is_instance_valid(mob_puppets[id]):
+			(mob_puppets[id] as Node).queue_free()
+	mob_puppets.clear()
+	for id in star_puppets.keys():
+		if is_instance_valid(star_puppets[id]):
+			(star_puppets[id] as Node).queue_free()
+	star_puppets.clear()
 
 
 func _free_birds() -> void:

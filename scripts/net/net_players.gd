@@ -108,6 +108,7 @@ func _begin() -> void:
 	Net.on(NetCodec.Msg.STATE, _on_state)
 	Net.on(NetCodec.Msg.CAT, _on_cat)
 	Net.on(NetCodec.Msg.BIRDS, _on_birds)
+	Net.on(NetCodec.Msg.MOBS, _on_mobs)
 	Net.on(NetCodec.Msg.VILLAGE, _on_village)
 	Net.on(NetCodec.Msg.FLORA, _on_flora)
 	Net.on(NetCodec.Msg.OWN, _on_own)
@@ -514,6 +515,16 @@ func _on_birds(sender: int, payload: PackedByteArray) -> void:
 	if rows == null:
 		return
 	phantoms.on_birds(rows)
+
+
+## Котики-ниндзя, Большой Мур и звёздочки: тот же такт, что STATE.
+func _on_mobs(sender: int, payload: PackedByteArray) -> void:
+	if sender != 1 or not Net.is_client():
+		return
+	var d = NetCodec.decode_mobs(payload)
+	if d == null:
+		return
+	phantoms.on_mobs(d)
 
 
 ## Интерполяция марионетки между пакетами; за последним — экстраполяция не дальше

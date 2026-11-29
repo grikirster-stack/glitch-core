@@ -46,6 +46,7 @@ enum Msg {
 	BIRDS,         ## 1: ночные птицы, 20 Гц. Пустой кадр — птиц нет.
 	VILLAGE,       ## 0: задания Мурграда — var_to_bytes([[уровень, принесено], …]) при изменении.
 	FLORA,         ## 0: плоды растений — var_to_bytes([сколько висит, …]) при изменении.
+	MOBS,          ## 1: котики-ниндзя, Большой Мур и звёздочки, 20 Гц. Пустой кадр — никого.
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
@@ -1012,6 +1013,8 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([PF2_GLIDE, PF2_ELYTRA, IF_GLIDE]))   # элитры
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы
+	out.append_array(encode_mobs([{"kind": 1, "id": 7, "pos": Vector2(1200.0, 640.5), "flags": 0x29}],
+			[{"id": 9, "pos": Vector2(1180.25, 630.0), "vel": Vector2(-190.0, 12.0), "reflected": true, "stuck": false}]))
 	out.append_array(schema_sample_phantoms())   # MP-F (#92)
 	out.append_array(schema_sample_cat())   # #176: Msg.CAT
 	out.append_array(encode_cat({}))   # пустой кадр — кота нет
@@ -1214,6 +1217,79 @@ static func decode_birds(b: PackedByteArray):
 			"hurt": (flags & BF_HURT) != 0,
 		})
 	return rows
+
+
+# ------------------------------------------------------------------ КОТИКИ-МОБЫ
+## Msg.MOBS, канал 1, 20 Гц — тем же тактом, что STATE: котики-ниндзя, Большой Мур
+## (CatMob) и летящие звёздочки (Shuriken). Новых клиент заводит марионетками,
+## пропавших снимает. Кадр: u8 n · n × 8 Б (вид u8 · id u16 · x,y u16 · флаги u8
+## CatMob.F_*) · u8 m · m × 9 Б (id u16 · x,y u16 · vx,vy i8 по 4 px/с · флаги u8:
+## 1 — отражена, 2 — воткнулась). Пустой кадр (0, 0) — никого нет.
+
+const MOB_BYTES: int = 8
+const STAR_BYTES: int = 9
+const MOBS_MAX: int = 16
+const STARS_MAX: int = 48
+
+
+static func encode_mobs(mobs: Array, stars: Array) -> PackedByteArray:
+	var n: int = mini(mobs.size(), MOBS_MAX)
+	var m: int = mini(stars.size(), STARS_MAX)
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(2 + n * MOB_BYTES + m * STAR_BYTES)
+	out.encode_u8(0, n)
+	for i in n:
+		var r: Dictionary = mobs[i]
+		var o: int = 1 + i * MOB_BYTES
+		var pos: Vector2 = r.get("pos", Vector2.ZERO)
+		out.encode_u8(o, int(r.get("kind", 0)) & 0xFF)
+		out.encode_u16(o + 1, int(r.get("id", 0)) & 0xFFFF)
+		out.encode_u16(o + 3, pos_u16(pos.x))
+		out.encode_u16(o + 5, pos_u16(pos.y))
+		out.encode_u8(o + 7, int(r.get("flags", 0)) & 0xFF)
+	var so: int = 1 + n * MOB_BYTES
+	out.encode_u8(so, m)
+	for i in m:
+		var s: Dictionary = stars[i]
+		var o2: int = so + 1 + i * STAR_BYTES
+		var sp: Vector2 = s.get("pos", Vector2.ZERO)
+		var sv: Vector2 = s.get("vel", Vector2.ZERO)
+		out.encode_u16(o2, int(s.get("id", 0)) & 0xFFFF)
+		out.encode_u16(o2 + 2, pos_u16(sp.x))
+		out.encode_u16(o2 + 4, pos_u16(sp.y))
+		out.encode_s8(o2 + 6, clampi(int(round(sv.x / 4.0)), -127, 127))
+		out.encode_s8(o2 + 7, clampi(int(round(sv.y / 4.0)), -127, 127))
+		var f: int = (1 if bool(s.get("reflected", false)) else 0) | (2 if bool(s.get("stuck", false)) else 0)
+		out.encode_u8(o2 + 8, f)
+	return out
+
+
+## {mobs: [{kind, id, pos, flags}], stars: [{id, pos, vel, reflected, stuck}]} или null у битого.
+static func decode_mobs(b: PackedByteArray):
+	if b.size() < 2:
+		return null
+	var n: int = b.decode_u8(0)
+	if n > MOBS_MAX or b.size() < 2 + n * MOB_BYTES:
+		return null
+	var so: int = 1 + n * MOB_BYTES
+	var m: int = b.decode_u8(so)
+	if m > STARS_MAX or b.size() != 2 + n * MOB_BYTES + m * STAR_BYTES:
+		return null
+	var mobs: Array = []
+	for i in n:
+		var o: int = 1 + i * MOB_BYTES
+		mobs.append({"kind": b.decode_u8(o), "id": b.decode_u16(o + 1),
+				"pos": Vector2(u16_pos(b.decode_u16(o + 3)), u16_pos(b.decode_u16(o + 5))),
+				"flags": b.decode_u8(o + 7)})
+	var stars: Array = []
+	for i in m:
+		var o2: int = so + 1 + i * STAR_BYTES
+		var f: int = b.decode_u8(o2 + 8)
+		stars.append({"id": b.decode_u16(o2),
+				"pos": Vector2(u16_pos(b.decode_u16(o2 + 2)), u16_pos(b.decode_u16(o2 + 4))),
+				"vel": Vector2(float(b.decode_s8(o2 + 6)) * 4.0, float(b.decode_s8(o2 + 7)) * 4.0),
+				"reflected": (f & 1) != 0, "stuck": (f & 2) != 0})
+	return {"mobs": mobs, "stars": stars}
 
 
 # ------------------------------------------------------------------ ЛОББИ (MP-H, #93)
