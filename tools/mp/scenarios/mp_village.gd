@@ -4,7 +4,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Жители есть у клиентов (мир по сиду). Клиент 0 подходит к Рыжику и держит E:
 ## хост принимает руду из рюкзака его прокси (INV вернётся владельцу), выдаёт
 ## награду и шлёт реплику лично ему; новое состояние деревни (Msg.VILLAGE) — всем:
-## у клиента 1 задание Рыжика тоже сдвинулось.
+## у клиента 1 задание Рыжика тоже сдвинулось. Жителя выбирает клиент и шлёт InvOp.TALK:
+## у хоста Рыжик нарочно стоит в стороне — котики гуляют у каждого свои.
 
 const SMITH: int = 1
 
@@ -22,11 +23,13 @@ func run_host() -> void:
 	Game.village = Village.fresh_state()
 	Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(Game.village))
 	var smith: VillageCat = World.village_npcs[SMITH]
-	smith.set_process(false)   # стоит на месте: клиент целится в него по сети
-	smith.global_position = smith.home   # там же, где у клиентов (они тоже ставят его домой)
+	smith.set_process(false)
+	# Котики гуляют у каждого свои: у хоста Рыжик отошёл от дома дальше, чем дотягивается E
+	# (у клиента он дома). Разговор всё равно идёт — жителя выбирает клиент (InvOp.TALK).
+	smith.global_position = smith.home + Vector2(-64.0, 0.0)
 	var q: Dictionary = Village.quest(SMITH, 0)
 	p0.inv.add(int(q["item"]), int(q["need"]))
-	var stand: Vector2 = surface_stand(World.world_to_cell(smith.global_position).x + 1)
+	var stand: Vector2 = surface_stand(World.world_to_cell(smith.home).x + 1)
 	ok("клиент 0 у Рыжика", await teleport_proxy(p0, stand, 6.0),
 			"%.0f px" % p0.global_position.distance_to(stand))
 	await barrier("ready")
@@ -67,6 +70,9 @@ func run_client(i: int) -> void:
 				if String(n.get("text", "")).begins_with(Village.npc_name(SMITH)):
 					return true
 			return false, 3.0))
+		var smith_c: VillageCat = World.village_npcs[SMITH]
+		ok("c0: реплика облачком над Рыжиком и у клиента", smith_c.say_t > 0.0 and smith_c.say_text != "",
+				smith_c.say_text)
 	ok("c%d: задание Рыжика сдвинулось и у клиента (Msg.VILLAGE)" % i, await wait_until(func() -> bool:
 		return int(Game.village[SMITH][0]) == 1, 5.0), str(Game.village))
 	await barrier("talked")

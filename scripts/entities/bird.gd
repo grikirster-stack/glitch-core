@@ -20,6 +20,9 @@ const SWOOP_MAX: float = 2.2
 const LEAVE_ALT: float = 22.0
 ## Подсветка удара, с.
 const HURT_TIME: float = 0.25
+## Сколько физических кадров хост помнит путь птицы: взмах героя клиента целится в
+## марионетку, а она отстаёт от хостовой птицы на пинг и сглаживание (до ~0,4 с).
+const TRAIL_N: int = 24
 
 enum St { CIRCLE, SWOOP, CLIMB, FLEE, LEAVE }
 
@@ -48,6 +51,8 @@ var _anchor_t: float = 0.0
 var _swoop_at: Vector2 = Vector2.ZERO
 ## Марионетка: куда тянуться (последняя строка сети).
 var _net_target: Vector2 = Vector2.ZERO
+## Хост: последние TRAIL_N точек пути (старые — в начале).
+var _trail: PackedVector2Array = PackedVector2Array()
 var _glow: Node2D = null
 
 
@@ -87,6 +92,9 @@ func _physics_process(delta: float) -> void:
 		global_position = global_position.lerp(_net_target, minf(1.0, delta * 12.0))
 		return
 	_state_t += delta
+	_trail.append(global_position)
+	if _trail.size() > TRAIL_N:
+		_trail.remove_at(0)
 	flap += delta * (15.0 if state == St.SWOOP or state == St.FLEE else 9.0)
 	if state != St.LEAVE and not Game.is_night():
 		_set_state(St.LEAVE)
@@ -208,6 +216,18 @@ func _nearest_hero_pos() -> Vector2:
 	return best
 
 
+## Попал ли взмах в точку p: ближе r к птице. lagged — взмах героя клиента: годится и
+## точка пути за последние TRAIL_N кадров (он видел птицу там).
+func hit_test(p: Vector2, r: float, lagged: bool = false) -> bool:
+	if global_position.distance_to(p) < r:
+		return true
+	if lagged:
+		for q in _trail:
+			if q.distance_to(p) < r:
+				return true
+	return false
+
+
 ## Удар героя. Сбитая птица падает с шансом элитр (свой ГСЧ птицы).
 func take_damage(amount: float, from: Vector2) -> void:
 	if not alive or net_puppet:
@@ -220,14 +240,19 @@ func take_damage(amount: float, from: Vector2) -> void:
 		return
 	alive = false
 	Sfx.play_at("hit", global_position, -4.0, 1.7)
-	Game.give_fish(_nearest_hero_node(from), Game.FISH_BIRD)
+	var hero: Node2D = _nearest_hero_node(from)
+	Game.give_fish(hero, Game.FISH_BIRD)
 	if rng.randf() < Balance.BIRD_DROP_ELYTRA:
 		var e: ItemEntity = ItemEntity.new()
 		e.item_id = IDs.I.ELYTRA
 		e.count = 1
 		e.global_position = global_position
 		World.add_world_node(e)
-		Game.notify("С птицы упали элитры!", Color(0.85, 0.78, 1.0))
+		# Тому, кто сбил: у героя клиента тост приходит ему, а не хосту.
+		if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
+			hero.tell("С птицы упали элитры!", Color(0.85, 0.78, 1.0))
+		else:
+			Game.notify("С птицы упали элитры!", Color(0.85, 0.78, 1.0))
 	queue_free()
 
 
