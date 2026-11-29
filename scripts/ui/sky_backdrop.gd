@@ -33,6 +33,12 @@ const SKY_DUSK: Array[Color] = [Color("#5E436A"), Color("#F09A6A")]
 const SKY_NIGHT: Array[Color] = [Color("#161220"), Color("#33243C")]
 const FAR: Color = Color("#C7A6B6")
 const FAR2: Color = Color("#B08CA4")
+## Снежный мир (котолёт): холодное голубое небо и снежные дали.
+const SKY_DAY_SNOW: Array[Color] = [Color("#9EBEDC"), Color("#E6F0F8")]
+const SKY_DUSK_SNOW: Array[Color] = [Color("#4A5A86"), Color("#E8A890")]
+const SKY_NIGHT_SNOW: Array[Color] = [Color("#0E1426"), Color("#26324C")]
+const FAR_SNOW: Color = Color("#C6D4E4")
+const FAR2_SNOW: Color = Color("#A8BAD0")
 
 ## Ширина периода силуэтов, px мира: дальний план (мезы) и средний (исполины).
 const FAR_W: int = 640
@@ -233,6 +239,8 @@ var _size: Vector2 = Vector2.ZERO
 var _relief: ImageTexture = null
 ## Палитры фаз: день, сумерки, ночь — {имя uniform: Color}.
 var _pal: Array[Dictionary] = []
+## Биом, под который собраны палитры (сменился перелётом — пересобрать).
+var _pal_biome: String = ""
 
 # ---------------------------------------------- СЧЁТЧИКИ (для замеров)
 ## Время в _process и отрисовке неба, мкс (tools/hud_probe.gd).
@@ -293,6 +301,10 @@ func _process(delta: float) -> void:
 			_mat.set_shader_parameter("cam", c)
 	# Цвета фазы суток и солнце: сверка раз в GRADIENT_CHECK_SEC, в 8-битной точности.
 	_grad_t -= delta
+	if _pal_biome != World.biome:
+		_build_palettes()
+		_key = PackedInt32Array()
+		_grad_t = 0.0
 	if _grad_t <= 0.0:
 		_grad_t = GRADIENT_CHECK_SEC
 		_update_phase()
@@ -342,17 +354,21 @@ func _update_phase() -> void:
 ## Цвета неба и силуэтов по фазам — формулы концепта (style_concepts.gd).
 func _build_palettes() -> void:
 	_pal.clear()
-	var s_dark: Color = DB.pal("s_dark")
+	_pal_biome = World.biome
+	var snow: bool = _pal_biome == "snow"
+	var s_dark: Color = DB.pal("frost_d") if snow else DB.pal("s_dark")
+	var far: Color = FAR_SNOW if snow else FAR
+	var far2: Color = FAR2_SNOW if snow else FAR2
 	for i in 3:
-		var sk: Array[Color] = [SKY_DAY, SKY_DUSK, SKY_NIGHT][i]
+		var sk: Array[Color] = ([SKY_DAY_SNOW, SKY_DUSK_SNOW, SKY_NIGHT_SNOW] if snow else [SKY_DAY, SKY_DUSK, SKY_NIGHT])[i]
 		var top: Color = sk[0]
 		var hor: Color = sk[1]
-		var f1: Color = FAR.lerp(hor, 0.45)
-		var f2: Color = FAR2.lerp(hor, 0.2)
-		var m1: Color = FAR2.lerp(s_dark, 0.35).lerp(hor, 0.25)
+		var f1: Color = far.lerp(hor, 0.45)
+		var f2: Color = far2.lerp(hor, 0.2)
+		var m1: Color = far2.lerp(s_dark, 0.35).lerp(hor, 0.25)
 		var m2: Color = m1.lightened(0.08)
 		if i == 1:
-			f1 = FAR2.lerp(top, 0.5)
+			f1 = far2.lerp(top, 0.5)
 			f2 = top.darkened(0.2)
 			m1 = top.darkened(0.3)
 			m2 = m1.lightened(0.06)

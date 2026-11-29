@@ -274,12 +274,13 @@ func _integrate(dt: float, sprint: bool) -> void:
 	if in_lava:
 		target_speed *= 0.35
 
-	# Горизонталь
+	# Горизонталь. На льду (снежный мир) скользко: разгон и торможение медленнее.
+	var grip: float = ICE_GRIP if on_ground and on_ice() else 1.0
 	if absf(move_dir) > 0.01:
-		vel.x = move_toward(vel.x, move_dir * target_speed, ACCEL * dt)
+		vel.x = move_toward(vel.x, move_dir * target_speed, ACCEL * dt * maxf(grip, 0.35))
 		facing = 1 if move_dir > 0.0 else -1
 	else:
-		vel.x = move_toward(vel.x, 0.0, FRICTION * dt)
+		vel.x = move_toward(vel.x, 0.0, FRICTION * dt * grip)
 
 	# Прыжок: койот-тайм (0.1 с после края) + буфер нажатия (0.12 с).
 	# Двойного прыжка нет: после прыжка _coyote обнуляется, а наземлиться
@@ -369,6 +370,15 @@ var _air_warned: bool = false
 
 
 ## Тело в воде (середина тела в клетке воды).
+## Скольжение на льду: доля обычного трения (1 — как на земле).
+const ICE_GRIP: float = 0.12
+
+
+## Стоит ли герой на льду (клетка под ногами).
+func on_ice() -> bool:
+	return World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))) == IDs.T.ICE
+
+
 func in_water() -> bool:
 	return World.get_tile_v(World.world_to_cell(global_position)) == IDs.T.WATER
 

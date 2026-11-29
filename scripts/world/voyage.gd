@@ -64,7 +64,7 @@ const FORT_LEVELS: Array = [
 ## Блоки, которые строит игрок: из них и считается крепость (только выше земли).
 const FORT_TILES: Array[int] = [IDs.T.STONE, IDs.T.SAND, IDs.T.LOG, IDs.T.GLASS, IDs.T.STEEL_WALL,
 		IDs.T.ROOM_PANEL, IDs.T.DOOR, IDs.T.DOOR_OPEN, IDs.T.COPPER_BLOCK, IDs.T.IRON_BLOCK,
-		IDs.T.CRYSTAL_BLOCK, IDs.T.VENT_GRATE]
+		IDs.T.CRYSTAL_BLOCK, IDs.T.VENT_GRATE, IDs.T.ICE]
 ## Действия InvOp.VOYAGE.
 enum Act { NONE, BOARD_ON, BOARD_OFF, LAUNCH, BUILD, TARGET, STOP }
 

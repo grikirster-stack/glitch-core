@@ -13,6 +13,8 @@ var pause: PauseMenu
 ## Котолёт (docs/rocket.md): окно склада и отсчёт с полётом поверх игры.
 var storage: StoragePanel
 var flight: FlightFx
+## Снегопад снежного мира — под HUD.
+var snow: SnowFx
 var world_fx: WorldFX = null
 var player: Player = null
 ## Включено сенсорное управление (TouchControls.set_enabled): подсказки — про тапы.
@@ -127,6 +129,7 @@ func _apply_scale() -> void:
 	place_full(journal, panel_scale(Vector2(JournalPanel.W, JournalPanel.H)) / ui_scale)
 	place_full(storage, panel_scale(Vector2(StoragePanel.W, StoragePanel.H)) / ui_scale)
 	place_full(flight)
+	place_full(snow)
 	pause.apply_scale(panel_scale(Vector2(PauseMenu.COL_W + 40.0, PauseMenu.DESIGN_H)))
 
 
@@ -154,6 +157,8 @@ func _initial_scale() -> float:
 func _ready() -> void:
 	layer = 10
 	ui_scale = _initial_scale()
+	snow = SnowFx.new()
+	add_child(snow)
 	hud = HUD.new()
 	add_child(hud)
 	panel = InventoryPanel.new()

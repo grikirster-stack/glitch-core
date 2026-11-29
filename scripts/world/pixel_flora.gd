@@ -19,6 +19,9 @@ const PAL: Dictionary = {
 	"green": ["#C4E066", "#8FC94E", "#5BAE4A", "#378F52", "#2A6C55", "#1E4C44"],
 	"autumn": ["#FFE88E", "#FFC84A", "#FCA23A", "#F27A34", "#D9543F", "#A63A4A"],
 	"bush": ["#7CC25A", "#5BAA48", "#3F8F3A", "#2E7A30", "#226626", "#18501E"],
+	# Биом «Снег»: ёлочка (хвоя) и снег на лапах — его тона и для падающих снежинок.
+	"spruce": ["#7FBF8A", "#4E9E6A", "#2F8058", "#226A4C", "#18553E", "#103E2E"],
+	"snowcap": ["#FFFFFF", "#F2F6FB", "#E2ECF6", "#C9D6E6", "#A9C6E8", "#8EAFD6"],
 }
 ## Кора: блик, середина, тень, край.
 const BARK: Dictionary = {
@@ -81,6 +84,12 @@ static func tree(v: String) -> Dictionary:
 			_canopy(crown, Vector2(tx + 4, ty - 14), Vector2(40, 20), _cols(PAL["sakura"]), 9,
 					{"holes": 0.02, "branches": br, "bark": bark, "wind": 1.0, "scatter": 0.04})
 			d = {"crown_c": Vector2(tx + 4 - CX, ty - 14 - GY), "pal": "sakura", "fruit_y": 12.0}
+		"spruce":
+			# Ёлочка снежного мира: четыре яруса хвои, на каждом — снежная шапка.
+			var bark5: PackedColorArray = _cols(BARK["green"])
+			_trunk(body, 20, 5.0, 4.0, bark5, 0.0, 1)
+			_spruce(crown, _cols(PAL["spruce"]), _cols(PAL["snowcap"]))
+			d = {"crown_c": Vector2(0, -58), "pal": "snowcap", "fruit_y": 22.0}
 		"apple":
 			var bark2: PackedColorArray = _cols(BARK["green"])
 			_trunk(body, 50, 6.0, 5.0, bark2, 0.0, 2)
@@ -113,6 +122,54 @@ static func tree(v: String) -> Dictionary:
 	d["at"] = Vector2(-CX, -GY)
 	_cache[v] = d
 	return d
+
+
+## Ярусы ёлочки: снизу широкий, к макушке уже; свет слева, тень справа; край —
+## зубчиками 2 px; по верху каждого яруса — снег.
+static func _spruce(img: Image, pal: PackedColorArray, snow: PackedColorArray) -> void:
+	var tiers: int = 4
+	for k in tiers:
+		var base_y: int = GY - 16 - k * 17
+		var half: float = 30.0 - float(k) * 6.5
+		var hgt: int = 24
+		for yy in hgt:
+			var y: int = base_y - yy
+			var t: float = float(yy) / float(hgt - 1)
+			var w: float = half * (1.0 - t)
+			# Зубчики края: каждые 2 строки край чуть шире.
+			if (yy / 2) % 2 == 0:
+				w += 1.5
+			var x0: int = int(round(float(CX) - w))
+			var x1: int = int(round(float(CX) + w))
+			for x in range(x0, x1 + 1):
+				if x < 0 or x >= W or y < 0 or y >= H:
+					continue
+				var u: float = (float(x) - float(CX - w)) / maxf(1.0, 2.0 * w)
+				var tone: int = clampi(int(u * 3.2) + (2 if yy < 3 else 0), 0, 5)
+				if h(x, y, k) < 0.08:
+					tone = mini(tone + 1, 5)
+				var c: Color = pal[tone]
+				if x == x0 or x == x1:
+					c = pal[5]
+				img.set_pixel(x, y, c)
+			# Снег на лапах: у нижнего края яруса — белые концы веток (по 40 % ширины с
+			# каждой стороны), под ними голубая тень; на макушке — шапка.
+			var paws: bool = yy >= 2 and yy <= 4
+			var cap: bool = k == tiers - 1 and yy >= hgt - 7
+			if paws or cap:
+				for x in range(x0, x1 + 1):
+					if x < 0 or x >= W or y < 0 or y >= H:
+						continue
+					if paws and absf(float(x - CX)) < w * 0.55:
+						continue
+					var sc: Color = snow[0] if yy != 2 or cap else snow[4]
+					if h(x, y, 77) < 0.12:
+						sc = snow[2]
+					img.set_pixel(x, y, sc)
+	# Звёздочка-макушка.
+	var top_y: int = GY - 16 - (tiers - 1) * 17 - 24
+	for p in [Vector2i(0, -2), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(0, 0)]:
+		img.set_pixel(CX + p.x, top_y + p.y, Color("#FFD84A"))
 
 
 ## Цветочный куст (рисунок детей — зелёные плети с розовыми цветочками): кочка листвы.

@@ -43,6 +43,11 @@ const NPCS: Array = [
 		"rewards": [[IDs.I.BURNER, 1], [IDs.I.PHAROS, 1], [IDs.I.ACCUMULATOR, 1], [IDs.I.COLLECTOR, 1]],
 		"thanks": "Бип! Спасибо, друг! Это поможет моему маяку."},
 ]
+## Биом мира деревни (котолёт): World.generate ставит. В снежном мире котики в шарфиках,
+## а у Бабушки Мурлыки первое задание — дрова к печке.
+static var biome: String = "meadow"
+const SNOW_HELLO: String = "Брр, внучек! Печка остывает — принеси дров, согреемся!"
+
 ## Каждый новый круг заданий просит больше: + STEP за круг, не больше MAX_NEED.
 const STEP: float = 0.5
 const MAX_NEED: int = 60
@@ -64,13 +69,16 @@ static func npc_name(i: int) -> String:
 ## Вид жителя для Avatar (u16 Profile.Look).
 static func npc_look(i: int) -> int:
 	var l: Array = npc(i)["look"]
-	return Profile.Look.pack(PackedInt32Array([int(l[0]), int(l[1]), int(l[2]), int(l[3])]))
+	var acc: int = 0 if biome == "snow" else int(l[2])   # снег — у всех шарфики
+	return Profile.Look.pack(PackedInt32Array([int(l[0]), int(l[1]), acc, int(l[3])]))
 
 
 ## Задание жителя i на уровне lvl: {item, need}.
 static func quest(i: int, lvl: int) -> Dictionary:
 	var qs: Array = npc(i)["quests"]
 	var q: Array = qs[posmod(lvl, qs.size())]
+	if biome == "snow" and i == 0 and posmod(lvl, qs.size()) == 0:
+		q = [IDs.I.LOG, 15]   # дрова к печке
 	var lap: int = lvl / qs.size()
 	var need: int = mini(MAX_NEED, int(ceil(float(q[1]) * (1.0 + STEP * float(lap)))))
 	return {"item": int(q[0]), "need": need}
@@ -126,6 +134,8 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 	var have: int = inv.count_of(item) if inv != null else 0
 	if have <= 0:
 		var hello: String = String(npc(i)["hello"]) if lvl == 0 and got == 0 else "Мяу!"
+		if biome == "snow" and i == 0 and lvl == 0 and got == 0:
+			hello = SNOW_HELLO
 		return {"say": "%s %s" % [hello, ask_line(i, lvl, got)], "done": false, "gave": 0, "reward": []}
 	var give: int = mini(have, left)
 	inv.remove_id(item, give)

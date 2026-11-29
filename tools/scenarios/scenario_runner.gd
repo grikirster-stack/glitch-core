@@ -400,6 +400,12 @@ const REGISTRY: Dictionary = {
 		"timeout_ms": 120000,
 		"desc": "доска склада и сундук, груз для «Снега», окно склада, котолёт на площадке, кабина и кнопка, отсчёт (стоп, выскочил), полёт в «Снег», рюкзак с героем, Мурград в своём слоте, сохранение и обратный рейс",
 	},
+	"snow_biome": {
+		"file": "snow_biome.gd",
+		"title": "биом «Снег»",
+		"timeout_ms": 60000,
+		"desc": "снежная поверхность, лёд на воде (скользко), ёлочки с шишками, без свечников, котики в шарфиках, дрова к печке, снегопад у поверхности",
+	},
 	"fall_damage": {
 		"file": "fall_damage.gd",
 		"title": "урон от падения",
@@ -790,9 +796,11 @@ func _reset_world() -> void:
 		if c is ItemEntity:
 			c.get_parent().remove_child(c)
 			c.queue_free()
-	# Мир заново (тайлы, постройки, свет, терминалы).
+	# Мир заново (тайлы, постройки, свет, терминалы). Биом — Мурград: сценарий котолёта
+	# мог кончиться в другом мире.
 	if World.tilemap:
 		World.tilemap.clear()
+	World.biome = Biomes.MEADOW
 	World.generate(int(scene.get("seed_value")))
 	Game.reset_run()
 	Threat.reset()

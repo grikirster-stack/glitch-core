@@ -43,6 +43,12 @@ func run() -> void:
 			and get_tree().get_nodes_in_group("village_cat").size() == Village.count(),
 			"%d" % World.village_npcs.size())
 	Game.village = Village.fresh_state()
+	# Рука пустая: прошлый сценарий в прогоне оставляет предмет в руке и прицел где угодно —
+	# «ПКМ — поставить» перебивала подсказку «поговорить».
+	for i in player.inv.hotbar_size:
+		if player.inv.slots[i].is_empty():
+			player.inv.selected = i
+			break
 
 	# --- Рыжик: задание, часть, всё, награда.
 	var smith: VillageCat = World.village_npcs[SMITH]
@@ -153,6 +159,7 @@ func _stand_by(cat: VillageCat) -> void:
 	var side: int = 1 if World.get_tile(c.x + 1, c.y) == IDs.T.AIR else -1
 	stand_at_cell(Vector2i(c.x + side, c.y))
 	player.vel = Vector2.ZERO
+	aim(cat.global_position)
 	cat.home = cat.global_position
 	await wait(0.3)
 

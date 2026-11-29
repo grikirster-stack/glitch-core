@@ -50,6 +50,9 @@ func _start() -> void:
 	Threat.reset()
 	# Биом (котолёт): новая игра — Мурград; клиент — мир хоста (биом из приветствия).
 	World.biome = String(Net.session.get("biome", Biomes.MEADOW)) if Net.is_client() else Biomes.MEADOW
+	for a in _args:
+		if a.begins_with("--biome=") and Biomes.is_known(a.substr(8)):   # для кадров и сценариев
+			World.biome = a.substr(8)
 	World.generate(seed_value)
 	Game.tasks_total = World.terminals.size()
 	Game.voyage.reset()   # сид дома и биом — от только что построенного мира

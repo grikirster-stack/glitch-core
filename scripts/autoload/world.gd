@@ -169,6 +169,7 @@ func _build_tileset() -> void:
 func generate(p_seed: int) -> void:
 	var t_start: int = Time.get_ticks_usec()
 	world_seed = p_seed
+	Village.biome = biome   # котики в шарфиках и задания — до постройки деревни
 	if _tile_light_pow.size() < IDs.TILE_COUNT:
 		_build_tile_light_table()
 	if _atlas_cache.size() < IDs.TILE_COUNT:
@@ -336,9 +337,10 @@ func generate(p_seed: int) -> void:
 	# Деревья не жмутся друг к другу: между соседними стволами держим
 	# минимальный зазор, иначе лес превращается в сплошную стену.
 	var last_tree_x: int = -TREE_MIN_GAP
+	var snowy: bool = biome == "snow"   # снежный мир: вместо свечников — ёлочки (_place_plants)
 	for x in range(2, W - 2):
 		# Вокруг базы деревьев нет: площадку всё равно выровняют и вычистят.
-		if absi(x - W / 2) <= 18:
+		if absi(x - W / 2) <= 18 or snowy:
 			continue
 		var top: int = surface[x]
 		if get_tile(x, top) != IDs.T.GRASS:
@@ -356,7 +358,7 @@ func generate(p_seed: int) -> void:
 		if get_tile(x, top - 1) != IDs.T.AIR:
 			continue
 		var r: float = rng.randf()
-		if r < 0.045:
+		if r < 0.045 and not snowy:
 			set_tile_raw(x, top - 1, IDs.T.MOSS)
 		elif r < 0.060:
 			set_tile_raw(x, top - 1, IDs.T.LIGHT_CRYSTAL)
@@ -387,6 +389,9 @@ func generate(p_seed: int) -> void:
 	# --- 10a'. Озёра-оазисы с песчаными берегами (своё ГСЧ): воды больше, на берегах
 	# растут пальмы, в воде — живность.
 	_place_lakes()
+	# --- 10a''. Снежный мир: море и озёра сверху замёрзли — лёд.
+	if biome == "snow":
+		_freeze_water()
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
@@ -3176,6 +3181,7 @@ func _sync_all() -> void:
 	var am: int = DB.TEX_ALTS - 1      # фактур — степень двойки
 	var mid: PackedInt32Array = _bio_mid
 	var deep: PackedInt32Array = _bio_deep
+	var surf: int = _bio_surface   # снежный мир: поверхность — снег (биом атласа 3)
 	for y in range(H):
 		var row: int = y * W
 		# Края мира — общим путём (соседи за краем), середина — без проверок границ.
@@ -3201,7 +3207,7 @@ func _sync_all() -> void:
 			n = tiles[i - 1]
 			if n != id and op[n] != 0:
 				m |= 8
-			var bio: int = 2 if y >= deep[x] else (1 if y >= mid[x] else 0)
+			var bio: int = 2 if y >= deep[x] else (1 if y >= mid[x] else surf)
 			var alt: int = ((x * 374761393 + y * 668265263) >> 15) & am
 			tilemap.set_cell(Vector2i(x, y), 0, av[id * nv + (((bio * ta + alt) << 4) | m)])
 	if decor:
@@ -3228,6 +3234,8 @@ var _bio_deep: PackedInt32Array = PackedInt32Array()    # с какой стро
 ## Границы биомов по колонкам: от рельефа, с неровной «ступенькой» ±1–2 клетки
 ## (пары колонок), чтобы граница не была линейкой. Зовётся после генерации и загрузки.
 func _build_biome_rows() -> void:
+	_bio_surface = 3 if biome == "snow" else 0
+	Village.biome = biome
 	_bio_mid.resize(W)
 	_bio_deep.resize(W)
 	for x in W:
@@ -3245,6 +3253,10 @@ func biome_at(x: int, y: int) -> int:
 	return 2 if y >= _bio_deep[x] else (1 if y >= _bio_mid[x] else 0)
 
 
+## Атласный «биом» поверхности: 0 — обычный, 3 — снежный мир (снег и снежные шапки).
+var _bio_surface: int = 0
+
+
 func _cell_variant(x: int, y: int, id: int) -> int:
 	var m: int = 0
 	var n: int = get_tile(x, y - 1)
@@ -3260,7 +3272,10 @@ func _cell_variant(x: int, y: int, id: int) -> int:
 	if n != id and _open_tbl[n] != 0:
 		m |= 8
 	var alt: int = ((x * 374761393 + y * 668265263) >> 15) & (DB.TEX_ALTS - 1)
-	return DB.variant_index(biome_at(x, y), alt, m)
+	var bio: int = biome_at(x, y)
+	if bio == 0:
+		bio = _bio_surface
+	return DB.variant_index(bio, alt, m)
 
 
 ## Клетка атласа, которая должна стоять в (x, y) при текущих тайлах (тесты сверяют тайлмап).
@@ -4053,6 +4068,8 @@ func _place_plants() -> void:
 				_add_plant(String(gp[0]), gx, ground)
 				taken.append(gx)
 	var kinds: Array = ["bush", "bush", "apple", "apple", "sakura"]
+	if biome == "snow":
+		kinds = ["spruce", "spruce", "spruce", "bush"]
 	var tries: int = 0
 	while plants.size() < PLANTS_WILD + 4 and tries < 400:
 		tries += 1
@@ -4079,7 +4096,8 @@ func _place_plants() -> void:
 			continue
 		_add_plant(String(kinds[r.randi_range(0, kinds.size() - 1)]), x, ground)
 		taken.append(x)
-	_place_palms(r, taken)
+	if biome != "snow":
+		_place_palms(r, taken)
 
 
 ## Пальмы — на песке у воды (берега озёр), до PALMS_MAX штук, не теснее PLANT_GAP.
@@ -4208,6 +4226,19 @@ func _carve_lake(x0: int, w: int, level: int, depth: int) -> void:
 					or get_tile(x2, y - 1) == IDs.T.WATER
 			if by_water and not DB.tile_solid(get_tile(x2, y)):
 				set_tile_raw(x2, y, IDs.T.SAND)
+
+
+## Снежный мир: верхний ряд воды на поверхности — лёд (под ним вода и живность).
+func _freeze_water() -> void:
+	for x in W:
+		for y in range(maxi(0, SEA_LEVEL - 12), H - 4):
+			var t: int = get_tile(x, y)
+			if t == IDs.T.WATER:
+				if get_tile(x, y - 1) == IDs.T.AIR:
+					set_tile_raw(x, y, IDs.T.ICE)
+				break
+			if DB.tile_solid(t):
+				break
 
 
 # ------------------------------------------------------------ ЛИАНЫ
@@ -4353,6 +4384,9 @@ func apply_plant_specs(specs: Array) -> void:
 
 
 func _add_plant(kind: String, x: int, ground: int) -> void:
+	# Снежный мир: вместо сакур, яблонь и пальм — ёлочки (у деревни и в садиках тоже).
+	if biome == "snow" and kind in ["sakura", "apple", "palm"]:
+		kind = "spruce"
 	var base: Vector2 = Vector2(float(x * TILE) + TILE * 0.5, float(ground * TILE))
 	var p: Plant = Plant.create(kind, plants.size(), base)
 	add_world_node(p)
