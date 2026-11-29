@@ -95,9 +95,9 @@ func _physics_process(delta: float) -> void:
 				_t = 0.0
 				_sound("turret_zap", -12.0, 2.4)
 			if on_ground and to.y < -40.0 and rng.randf() < delta * 2.0:
-				vel.y = Balance.NINJA_JUMP
+				vel.y = -Balance.NINJA_JUMP
 				on_ground = false
-	_walk(delta, want, Balance.NINJA_JUMP)
+	_walk(delta, want, -Balance.NINJA_JUMP)
 	_update_flags()
 	queue_redraw()
 
@@ -189,7 +189,7 @@ func _free_cat(by: Node2D) -> void:
 
 func _freed_tick(delta: float) -> void:
 	_freed_t += delta
-	_walk(delta, float(facing) * -110.0, Balance.NINJA_JUMP)
+	_walk(delta, float(facing) * -110.0, -Balance.NINJA_JUMP)
 	_update_flags()
 	queue_redraw()
 	if _freed_t > 1.6:
