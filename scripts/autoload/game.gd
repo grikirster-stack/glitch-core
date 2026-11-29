@@ -99,6 +99,9 @@ func reset_run() -> void:
 	cat_charge = Balance.CAT_RECHARGE
 	cat_timer = 0.0
 	_cat_night = false
+	_bird_night = -1
+	for b in get_tree().get_nodes_in_group("bird"):
+		b.queue_free()
 	stats_mined = 0
 	stats_ore = 0
 	nights_survived = 0
@@ -158,6 +161,7 @@ func _process(delta: float) -> void:
 	game_time += delta
 	advance_clock(delta / DAY_LENGTH)
 	_tick_cat(delta)
+	_tick_birds()
 	_tick_objective(delta)
 
 
@@ -980,6 +984,65 @@ func _tick_cat(delta: float) -> void:
 	if signal_sent and is_night() and not _cat_night:
 		_cat_night = true
 		cat_hatch_at()
+
+
+# ------------------------------------------------------------ НОЧНЫЕ ПТИЦЫ
+## Смена, для которой бросок «прилетят ли птицы» уже сделан (−1 — ещё не было).
+var _bird_night: int = -1
+## Сценарии: директор угрозы спит, птицы тоже — пока сценарий сам не разрешит.
+var birds_in_scenario: bool = false
+const BIRD_SALT: int = 0x42495244   # «BIRD»
+
+
+## Ночные птицы (элитры): в свободной игре на каждую ночь один бросок
+## Balance.BIRD_NIGHT_CHANCE по сиду мира и номеру смены — сохранение и загрузка
+## ночь не перебрасывают. В главах кампании ночи короткие и сыграны по сценарию — птиц нет.
+func _tick_birds() -> void:
+	if mission != null or not is_night() or _bird_night == day_number:
+		return
+	if scenario_mode and not birds_in_scenario:
+		return
+	_bird_night = day_number
+	if bird_night_roll(World.world_seed, day_number):
+		spawn_bird_flock()
+
+
+## Прилетят ли птицы в ночь смены day мира seed (шанс BIRD_NIGHT_CHANCE).
+static func bird_night_roll(seed: int, day: int) -> bool:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = (seed ^ BIRD_SALT) + day * 7907
+	return r.randf() < Balance.BIRD_NIGHT_CHANCE
+
+
+## Стая BIRD_FLOCK_MIN–MAX птиц у живого героя, за краем экрана и выше него.
+## Без типа Bird: class_name в автозагрузке замыкает загрузку сцены (как у кота).
+func spawn_bird_flock(seed: int = -1) -> Array:
+	var out: Array = []
+	if not Net.is_authority():
+		return out
+	var heroes: Array = []
+	for h in players:
+		if h != null and is_instance_valid(h) and not bool(h.get("dead")):
+			heroes.append(h)
+	if heroes.is_empty() and local_player != null and is_instance_valid(local_player):
+		heroes.append(local_player)
+	if heroes.is_empty():
+		return out
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = seed if seed >= 0 else (World.world_seed ^ BIRD_SALT) + day_number * 131
+	var hero: Node2D = heroes[r.randi_range(0, heroes.size() - 1)]
+	var script: GDScript = load("res://scripts/entities/bird.gd")
+	var n: int = r.randi_range(Balance.BIRD_FLOCK_MIN, Balance.BIRD_FLOCK_MAX)
+	var side: float = 1.0 if r.randf() < 0.5 else -1.0
+	for i in n:
+		var pos: Vector2 = hero.global_position + Vector2(side * r.randf_range(380.0, 520.0),
+				-r.randf_range(140.0, 220.0))
+		var b = script.create(pos, r.randi())
+		World.add_world_node(b)
+		b.global_position = pos
+		out.append(b)
+	notify("Прилетели ночные птицы. Сбей одну — вдруг выпадут элитры!", Color(0.85, 0.78, 1.0))
+	return out
 
 
 ## Первая ночь удержания: кот выходит из активного ядра.

@@ -843,13 +843,17 @@ func _check_ruin_caches() -> void:
 			no_chest.append(i)
 			continue
 		var items: Array = []
+		var rare: int = 0
 		for s in chest.slots:
 			if not s.is_empty():
 				items.append([s.id, s.count])
-		if items.size() < World.RUIN_CACHE_MIN or items.size() > World.RUIN_CACHE_MAX:
+				if World.RUIN_RARE.has(s.id):
+					rare += 1
+		# Редкая находка (элитры) — сверх 3–6 предметов роли.
+		if items.size() - rare < World.RUIN_CACHE_MIN or items.size() - rare > World.RUIN_CACHE_MAX:
 			bad_n.append("%d:%d" % [i, items.size()])
 		var role: String = String(Lore.ruin_owner(i)["role"])
-		var allowed: Array = []
+		var allowed: Array = World.RUIN_RARE.duplicate()
 		for e in World.RUIN_LOOT.get(role, []):
 			allowed.append(int(e[0]))
 		for it in items:
@@ -865,6 +869,29 @@ func _check_ruin_caches() -> void:
 	_ok("в тайнике 3–6 предметов", bad_n.is_empty(), str(bad_n))
 	_ok("предметы по роли хозяина руины", bad_role.is_empty(), str(bad_role))
 	_ok("содержимое тайника определено сидом", bad_det.is_empty(), str(bad_det))
+	# Элитры в тайнике (5 % на тайник): частота по 4000 тайникам разных миров.
+	var rare_hits: int = 0
+	for s in 400:
+		for k in 10:
+			if World.ruin_rare_roll(1000 + s * 7919, k):
+				rare_hits += 1
+	var rare_rate: float = float(rare_hits) / 4000.0
+	_ok("элитры в тайнике руины ≈ 5 %", rare_rate > 0.035 and rare_rate < 0.065,
+			"%.1f %%" % (rare_rate * 100.0))
+	# Ночные птицы прилетают в ≈ 30 % ночей: бросок по сиду мира и номеру смены.
+	var bird_nights: int = 0
+	for s in 100:
+		for d in range(1, 41):
+			if Game.bird_night_roll(2000 + s * 104729, d):
+				bird_nights += 1
+	var bird_rate: float = float(bird_nights) / 4000.0
+	_ok("ночные птицы ≈ 30 % ночей", bird_rate > 0.27 and bird_rate < 0.33,
+			"%.1f %%" % (bird_rate * 100.0))
+	_ok("бросок ночи определён сидом и сменой",
+			Game.bird_night_roll(31337, 5) == Game.bird_night_roll(31337, 5))
+	_ok("элитры — предмет в стопку по одному, не ставится",
+			DB.item_max_stack(IDs.I.ELYTRA) == 1 and DB.item_place(IDs.I.ELYTRA) == ""
+			and DB.item_name(IDs.I.ELYTRA) == "Элитры")
 	_ok("табличка с именем места из Lore", bad_name.is_empty(), str(bad_name))
 	# Имена по сиду: тот же сид — те же имена, другой сид — другие. Lore после
 	# проверки возвращаем к сиду мира.

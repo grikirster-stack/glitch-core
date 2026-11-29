@@ -18,8 +18,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 27
-const SCHEMA_HASH: String = "9245834c88e09286ad9a7304aedf3a9d"
+const SCHEMA_PROTO: int = 28
+const SCHEMA_HASH: String = "1d153b6645c0deb7115304f18cb48a68"
 
 const PORT_BASE: int = 24900
 const LOOP: String = "127.0.0.1"
@@ -155,13 +155,24 @@ func _codec() -> void:
 	# Состояние 20 Гц
 	var pl: Dictionary = {"slot": 3, "pos": Vector2(10239.75, 0.25), "vel": Vector2(248, -520),
 			"flags": NetCodec.PF_FACING_LEFT | NetCodec.PF_DEAD | NetCodec.PF_ROLLCALL, "hp": 1.0, "mine_cell": 115199,
-			"mine": 0.0, "held": 255, "anim": 1.0, "noise": 255.0}
+			"mine": 0.0, "held": 255, "anim": 1.0, "noise": 255.0,
+			"flags2": NetCodec.PF2_GLIDE | NetCodec.PF2_ELYTRA}
 	var ph: Dictionary = {"id": 65535, "pos": Vector2(0.0, 2880.0), "vel": Vector2(-2048.0, 2032.0),
 			"kind": 7, "state": 3, "facing_left": true, "frozen": false, "stunned": true, "hp": 0.0,
 			"stun": 12.75, "flags": 255}
 	var it: Dictionary = {"id": 1, "pos": Vector2(5000.5, 1440.25), "vel": Vector2(160.0, -320.0)}
 	var sb: PackedByteArray = NetCodec.encode_state(65535, [pl, pl], [ph], [it, it, it])
-	ok("STATE: 5 + 18·nP + 12·nF + 8·nI", sb.size() == 5 + 2 * 18 + 12 + 3 * 8, "%d Б" % sb.size())
+	ok("STATE: 5 + 19·nP + 12·nF + 8·nI", sb.size() == 5 + 2 * 19 + 12 + 3 * 8, "%d Б" % sb.size())
+	# Ночные птицы (Msg.BIRDS): строки туда-обратно, пустой кадр, битый кадр.
+	var birds: Array = [{"id": 65535, "pos": Vector2(10239.75, 0.25), "facing_left": true,
+			"swoop": false, "hurt": true}, {"id": 1, "pos": Vector2(0.0, 2879.75),
+			"facing_left": false, "swoop": true, "hurt": false}]
+	var bb: PackedByteArray = NetCodec.encode_birds(birds)
+	ok("BIRDS: 1 + 7·n", bb.size() == 1 + 2 * NetCodec.BIRD_BYTES, "%d Б" % bb.size())
+	ok("птицы туда-обратно", NetCodec.decode_birds(bb) == birds, str(NetCodec.decode_birds(bb)))
+	ok("пустой кадр птиц — 1 Б, ноль строк", NetCodec.encode_birds([]).size() == 1
+			and (NetCodec.decode_birds(NetCodec.encode_birds([])) as Array).is_empty())
+	ok("битый кадр птиц — null", NetCodec.decode_birds(bb.slice(0, 5)) == null)
 	var sd: Dictionary = NetCodec.decode_state(sb)
 	ok("STATE разобран", sd.size() == 4 and sd["players"].size() == 2 and sd["phantoms"].size() == 1 and sd["items"].size() == 3)
 	if sd.size() == 4:
@@ -346,7 +357,7 @@ func _sizes() -> void:
 	print("  |---|---|---|---|")
 	for r in rows:
 		print("  | %s | %d | %d | %.1f |" % [r[0], r[1], r[2], float(r[2]) / float(r[1])])
-	ok("кодек: игрок 18 Б, фантом 12 Б, предмет 8 Б, ввод 26 Б", rows[0][1] == 18 and rows[1][1] == 12
+	ok("кодек: игрок 19 Б, фантом 12 Б, предмет 8 Б, ввод 26 Б", rows[0][1] == 19 and rows[1][1] == 12
 			and rows[2][1] == 8 and rows[4][1] == 26)
 
 

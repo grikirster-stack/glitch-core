@@ -43,6 +43,7 @@ enum Msg {
 	TEAM,          ## 2: команда — перекличка (G), маска и «глюк» двойника (MP-J, #95)
 	MISSION,       ## 0: глава кампании — этап, задачи, итог (ADR-004)
 	CAT,           ## 1: радужный кот, 20 Гц (#176). Не в STATE: длина фантома не растёт.
+	BIRDS,         ## 1: ночные птицы, 20 Гц. Пустой кадр — птиц нет.
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
@@ -57,7 +58,7 @@ const NO_CELL: int = 0xFFFFFF
 ## Ширина мира в клетках: индекс клетки = y · WORLD_W_CELLS + x.
 const WORLD_W_CELLS: int = 640
 
-const PLAYER_BYTES: int = 18
+const PLAYER_BYTES: int = 19
 const PHANTOM_BYTES: int = 12
 const ITEM_BYTES: int = 8
 const INPUT_BYTES: int = 26
@@ -84,6 +85,9 @@ const PF_SPRINT: int = 16
 const PF_STUN: int = 32
 const PF_HIT: int = 64
 const PF_ROLLCALL: int = 128
+## Второй байт флагов игрока в STATE (первый занят целиком): элитры.
+const PF2_GLIDE: int = 1        ## крылья раскрыты — герой планирует
+const PF2_ELYTRA: int = 2       ## элитры в рюкзаке — сложены за спиной
 
 ## Флаги OWN.
 const OF_HIDING: int = 1
@@ -331,11 +335,11 @@ static func decode_despawn(b: PackedByteArray) -> Dictionary:
 
 
 # ------------------------------------------------------------------ СОСТОЯНИЕ 20 Гц
-## u16 tick, u8 nP + nP × 18, u8 nF + nF × 12, u8 nI + nI × 8.
+## u16 tick, u8 nP + nP × 19, u8 nF + nF × 12, u8 nI + nI × 8.
 ##
-## Игрок (18 Б): slot u8 · x,y u16 · vx,vy s16 (px/с) · флаги u8 (PF_*) · hp u8 (доля) ·
+## Игрок (19 Б): slot u8 · x,y u16 · vx,vy s16 (px/с) · флаги u8 (PF_*) · hp u8 (доля) ·
 ##   клетка копки u24 (NO_CELL — нет) · прогресс копки u8 · предмет в руке u8 ·
-##   фаза шага u8 · шум u8.
+##   фаза шага u8 · шум u8 · флаги-2 u8 (PF2_*: элитры).
 ## Фантом (12 Б): id u16 · x,y u16 · vx,vy s8 (/16) · вид(3)|состояние(2)<<3|
 ##   facing_left<<5|frozen<<6|stunned<<7 · hp u8 (доля) · оглушение u8 (×20) · флаги u8.
 ## Предмет в полёте (8 Б): id u16 · x,y u16 · vx,vy s8 (/16).
@@ -417,6 +421,7 @@ static func _put_player(out: PackedByteArray, o: int, p: Dictionary) -> void:
 	out.encode_u8(o + 15, int(p.get("held", 0)) & 0xFF)
 	out.encode_u8(o + 16, frac_u8(float(p.get("anim", 0.0))))
 	out.encode_u8(o + 17, clampi(roundi(float(p.get("noise", 0.0))), 0, 255))
+	out.encode_u8(o + 18, int(p.get("flags2", 0)) & 0xFF)
 
 
 static func _get_player(b: PackedByteArray, o: int) -> Dictionary:
@@ -431,6 +436,7 @@ static func _get_player(b: PackedByteArray, o: int) -> Dictionary:
 		"held": b.decode_u8(o + 15),
 		"anim": u8_frac(b.decode_u8(o + 16)),
 		"noise": float(b.decode_u8(o + 17)),
+		"flags2": b.decode_u8(o + 18),
 	}
 
 
@@ -988,6 +994,9 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes(SOUNDS))
 	out.append_array(var_to_bytes(Fx.keys()))
 	out.append_array(var_to_bytes([IF_FACING_LEFT, IF_ON_GROUND, IF_EPOCH_SHIFT, OF_EPOCH_SHIFT, PRESS_KEYS]))
+	out.append_array(var_to_bytes([PF2_GLIDE, PF2_ELYTRA, IF_GLIDE]))   # элитры
+	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
+			"swoop": true, "hurt": false}]))   # ночные птицы
 	out.append_array(schema_sample_phantoms())   # MP-F (#92)
 	out.append_array(schema_sample_cat())   # #176: Msg.CAT
 	out.append_array(encode_cat({}))   # пустой кадр — кота нет
@@ -1024,6 +1033,8 @@ enum Fx {
 const IF_FACING_LEFT: int = 1
 const IF_ON_GROUND: int = 2
 const IF_EPOCH_SHIFT: int = 2
+## Бит 4: владелец планирует на элитрах (биты 2–3 — эпоха).
+const IF_GLIDE: int = 16
 ## Эпоха поправки в флагах OWN (биты 5–6).
 const OF_EPOCH_SHIFT: int = 5
 ## Счётчики нажатий пакета ввода по порядку (presses_get i): E, Q, V, G.
@@ -1131,6 +1142,63 @@ static func decode_cat(b: PackedByteArray) -> Dictionary:
 
 static func schema_sample_cat() -> PackedByteArray:
 	return encode_cat({"pos": Vector2(4000.5, 900.25), "state": 1, "facing_left": true, "id": 7})
+
+
+# ------------------------------------------------------------------ НОЧНЫЕ ПТИЦЫ
+## Msg.BIRDS, канал 1, 20 Гц — тем же тактом, что STATE. Появление и исчезновение —
+## по самим строкам: новой птицы клиент заводит марионетку, пропавшую — снимает.
+## Кадр: u8 n · n × 7 Б: id u16 · x,y u16 · флаги u8 (BF_*). Пустой кадр (n = 0) —
+## птиц нет. Строк не больше BIRDS_MAX.
+
+const BIRD_BYTES: int = 7
+const BIRDS_MAX: int = 16
+const BF_LEFT: int = 1          ## смотрит влево
+const BF_SWOOP: int = 2         ## ныряет к герою
+const BF_HURT: int = 4          ## вспышка удара
+
+
+static func encode_birds(rows: Array) -> PackedByteArray:
+	var n: int = mini(rows.size(), BIRDS_MAX)
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(1 + n * BIRD_BYTES)
+	out.encode_u8(0, n)
+	for i in n:
+		var r: Dictionary = rows[i]
+		var o: int = 1 + i * BIRD_BYTES
+		var pos: Vector2 = r.get("pos", Vector2.ZERO)
+		out.encode_u16(o, int(r.get("id", 0)) & 0xFFFF)
+		out.encode_u16(o + 2, pos_u16(pos.x))
+		out.encode_u16(o + 4, pos_u16(pos.y))
+		var flags: int = 0
+		if bool(r.get("facing_left", false)):
+			flags |= BF_LEFT
+		if bool(r.get("swoop", false)):
+			flags |= BF_SWOOP
+		if bool(r.get("hurt", false)):
+			flags |= BF_HURT
+		out.encode_u8(o + 6, flags)
+	return out
+
+
+## Строки птиц [{id, pos, facing_left, swoop, hurt}] или null у битого кадра.
+static func decode_birds(b: PackedByteArray):
+	if b.size() < 1:
+		return null
+	var n: int = b.decode_u8(0)
+	if n > BIRDS_MAX or b.size() != 1 + n * BIRD_BYTES:
+		return null
+	var rows: Array = []
+	for i in n:
+		var o: int = 1 + i * BIRD_BYTES
+		var flags: int = b.decode_u8(o + 6)
+		rows.append({
+			"id": b.decode_u16(o),
+			"pos": Vector2(u16_pos(b.decode_u16(o + 2)), u16_pos(b.decode_u16(o + 4))),
+			"facing_left": (flags & BF_LEFT) != 0,
+			"swoop": (flags & BF_SWOOP) != 0,
+			"hurt": (flags & BF_HURT) != 0,
+		})
+	return rows
 
 
 # ------------------------------------------------------------------ ЛОББИ (MP-H, #93)
