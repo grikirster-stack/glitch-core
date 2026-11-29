@@ -173,6 +173,8 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_HOLE: HINT_HOLE_TOUCH,
 	HINT_SPORE_BED: "[E] — волокно",
 	HINT_PRESS: "Тап E — забрать панели",
+	HINT_ELYTRA: "Прыжок в воздухе — элитры",
+	HINT_GLIDE: "Джойстик вверх/вниз — высота · прыжок — сложить",
 }
 
 const INTRO_LINES: Array = [
@@ -232,6 +234,9 @@ const HINT_LENS: String = "[E] — вставить линзу"
 const HINT_PHAROS: String = "[E] — прожектор"
 const HINT_SPORE_BED: String = "[E] — забрать волокно"
 const HINT_PRESS: String = "[E] — забрать панели"
+## Элитры: в падении — как раскрыть, в полёте — как править.
+const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
+const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"
 
 ## Цепочка обучения: шаги по порядку, TUT_DONE — пройдена (строка скрыта).
 enum Tut { DIG, CRAFT, PLACE, POWER, TERMINAL, DONE }
@@ -669,6 +674,11 @@ func _compute_hint(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	if player.hiding:
 		return HINT_HIDING
+	# Элитры: в полёте — как править; в падении с элитрами в рюкзаке — как раскрыть.
+	if player.gliding:
+		return HINT_GLIDE
+	if not player.on_ground and not player.climbing and player.vel.y > 80.0 and player.has_elytra():
+		return HINT_ELYTRA
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
 	# Цель E выбирает сам герой (Player.interact_target, #116): подсказка и рамка

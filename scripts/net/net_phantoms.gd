@@ -46,6 +46,9 @@ var cat_puppet: RainbowCat = null
 var _cat_buf: Array = []
 var _cat_id: int = 0
 var _cat_spawned: bool = false
+## Ночные птицы: хост шлёт Msg.BIRDS тем же тактом; клиент — марионетки по номеру.
+var bird_puppets: Dictionary = {}
+var _birds_sent: bool = false
 
 
 func start(p_np: NetPlayers) -> void:
@@ -69,8 +72,10 @@ func _begin() -> void:
 	_cat_buf.clear()
 	_cat_id = 0
 	_cat_spawned = false
+	_birds_sent = false
 	_free_puppets()
 	_free_cat()
+	_free_birds()
 	_hook()
 
 
@@ -83,6 +88,7 @@ func _end(_reason: String = "") -> void:
 	_cat_buf.clear()
 	_free_puppets()
 	_free_cat()
+	_free_birds()
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -130,6 +136,22 @@ func host_sync() -> void:
 	for key in _known:
 		_rows.append((_known[key] as Phantom).net_row())
 	_host_cat()
+	_host_birds()
+
+
+## Птицы: строки всех живых птиц каждым тактом; пустой кадр — один раз, когда улетели.
+func _host_birds() -> void:
+	var rows: Array = []
+	for n in get_tree().get_nodes_in_group("bird"):
+		var b: Bird = n as Bird
+		if b != null and b.alive and b.is_inside_tree():
+			rows.append(b.net_row())
+	if rows.is_empty() and not _birds_sent:
+		return
+	_birds_sent = not rows.is_empty()
+	var payload: PackedByteArray = NetCodec.encode_birds(rows)
+	for id in _peers_sent:
+		Net.send(NetCodec.Msg.BIRDS, payload, int(id))
 
 
 ## Строки фантомов в зоне интереса героя (у хоста герой клиента — прокси).
@@ -371,6 +393,43 @@ func _interp_cat(rt: float) -> void:
 		pos = (a["pos"] as Vector2).lerp(last["pos"], f)
 		row = last["row"] if f >= 0.5 else a["row"]
 	cat_puppet.net_apply(pos, row)
+
+
+## Кадр Msg.BIRDS: новые номера — новые марионетки, пропавшие — снимаем.
+func on_birds(rows: Array) -> void:
+	if not _active or not Net.is_client():
+		return
+	var seen: Dictionary = {}
+	for r in rows:
+		var id: int = int(r["id"])
+		seen[id] = true
+		var b: Bird = bird_puppets[id] if is_instance_valid(bird_puppets.get(id)) else null
+		if b == null:
+			var host: Node = get_tree().current_scene
+			if host == null:
+				return
+			b = Bird.create(r["pos"], id)
+			b.net_puppet = true
+			b.net_id = id
+			host.add_child(b)
+			b.global_position = r["pos"]
+			bird_puppets[id] = b
+			stats["spawned"] = int(stats["spawned"]) + 1
+		b.net_apply(r)
+	for id in bird_puppets.keys():
+		if seen.has(id):
+			continue
+		if is_instance_valid(bird_puppets[id]):
+			(bird_puppets[id] as Node).queue_free()
+		bird_puppets.erase(id)
+		stats["despawned"] = int(stats["despawned"]) + 1
+
+
+func _free_birds() -> void:
+	for id in bird_puppets.keys():
+		if is_instance_valid(bird_puppets[id]):
+			(bird_puppets[id] as Node).queue_free()
+	bird_puppets.clear()
 
 
 func _free_cat() -> void:

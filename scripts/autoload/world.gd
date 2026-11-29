@@ -950,6 +950,12 @@ const RUIN_LOOT: Dictionary = {
 			[IDs.I.CHEST, 1, 2], [IDs.I.COAL, 4, 8], [IDs.I.STONE, 4, 8]],
 }
 
+## Редкая находка тайника: элитры с шансом Balance.ELYTRA_RUIN_CHANCE на каждый
+## тайник. Свой поток случайных чисел (сид мира и номер руины): основной набор
+## тайника и остальной мир от броска не сдвигаются.
+const RUIN_RARE_SALT: int = 0x454C5954  # «ELYT»
+const RUIN_RARE: Array = [IDs.I.ELYTRA]
+
 ## Тайники текущего мира, по одному на руину, в порядке генерации:
 ## {index, cell, chest, sign, sign_cell, name, role, owner}.
 var ruin_caches: Array = []
@@ -1053,7 +1059,16 @@ func ruin_cache_loot(i: int, role: String) -> Array:
 	for k in n:
 		var e: Array = pool[k]
 		out.append([int(e[0]), r.randi_range(int(e[1]), int(e[2]))])
+	if ruin_rare_roll(world_seed, i):
+		out.append([IDs.I.ELYTRA, 1])
 	return out
+
+
+## Лежат ли в тайнике i-й руины мира seed элитры (шанс ELYTRA_RUIN_CHANCE).
+static func ruin_rare_roll(seed: int, i: int) -> bool:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = (seed ^ RUIN_RARE_SALT) + i * 104729
+	return r.randf() < Balance.ELYTRA_RUIN_CHANCE
 
 
 ## Сундук хозяина — на полу комнаты у середины, табличка — внутри, у левой стены.

@@ -232,7 +232,7 @@ func _ready() -> void:
 	for b in BUTTONS:
 		if int(b["key"]) != 0:
 			_keys[int(b["key"])] = false
-	for k in [KEY_A, KEY_D, KEY_W]:
+	for k in [KEY_A, KEY_D, KEY_W, KEY_S]:
 		_keys[k] = false
 	_pad = Control.new()
 	_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -860,6 +860,8 @@ func _physics_process(delta: float) -> void:
 	_keys[KEY_A] = stick_vec.x < -DEAD
 	_keys[KEY_D] = stick_vec.x > DEAD
 	_keys[KEY_W] = stick_vec.y < -STICK_JUMP
+	# Джойстик вниз — пике на элитрах (на земле S ничего не делает).
+	_keys[KEY_S] = stick_vec.y > STICK_JUMP
 	_keys[KEY_SPACE] = held("jump")
 	_keys[KEY_SHIFT] = run_latched
 	_keys[KEY_E] = held("e")
@@ -951,10 +953,12 @@ func _update_aim(p: Player) -> void:
 ## иначе (loose) копаемая соседка не дальше AIM_SLOP от тапа — палец промахнулся на полклетки.
 func dig_target(p: Player, tap: Vector2, loose: bool) -> Dictionary:
 	var from: Vector2 = p.global_position
-	for ph in get_tree().get_nodes_in_group("phantom"):
-		var pp: Vector2 = (ph as Node2D).global_position
-		if pp.distance_to(tap) <= PHANTOM_GRAB and pp.distance_to(from) <= Player.REACH:
-			return {"cell": World.world_to_cell(pp), "point": pp, "foe": true}
+	# Фантом, потом ночная птица (элитры): тап рядом с ними — удар, а не копка.
+	for group in ["phantom", "bird"]:
+		for ph in get_tree().get_nodes_in_group(group):
+			var pp: Vector2 = (ph as Node2D).global_position
+			if pp.distance_to(tap) <= PHANTOM_GRAB and pp.distance_to(from) <= Player.REACH:
+				return {"cell": World.world_to_cell(pp), "point": pp, "foe": true}
 	var c: Vector2i = World.world_to_cell(tap)
 	var hit := p.dig_target(tap)
 	if hit != NO_CELL:
