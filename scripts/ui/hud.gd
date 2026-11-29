@@ -669,6 +669,14 @@ func _compute_hint(_pos: Vector2) -> String:
 	# — у того объекта, который сработает по E (под курсором, иначе ближайший).
 	# Питание терминалов — через кэш HUD (_terminal_powered).
 	var tg: Dictionary = player.interact_target(_terminal_powered)
+	# Курсор на своей машине, а в руке предмет: E у неё ничего не делает, но [X]
+	# (и плашка «Забрать» на телефоне) забирает и с полной рукой. Без этой строки
+	# забор было не найти: «поставили два смесителя, а убрать не получается»
+	# (плейтест, ноябрь 2026).
+	var aimed_m = _aimed_pickup()
+	if aimed_m != null and (tg.is_empty() or tg.get("cell") != player.building_cell):
+		_hint_target = _cell_rect(player.building_cell)
+		return _pickup_line(aimed_m)
 	if tg.is_empty():
 		# Пусто вокруг, а герой в яме глубже прыжка — как вылезти (присоски).
 		if place == "" and bool(player.get("in_hole")):
@@ -743,6 +751,21 @@ func _can_show_pickup(m) -> bool:
 	if m is Chest and player != null and not player._chest_empty(m):
 		return false
 	return true
+
+
+## Своя машина под курсором, до которой дотягивается [X] (Player.REACH).
+func _aimed_pickup():
+	if player == null:
+		return null
+	var c: Vector2i = player.building_cell
+	if c.x < 0:
+		return null
+	var m = World.machines.get(c)
+	if m == null or not _can_show_pickup(m) or m.is_queued_for_deletion():
+		return null
+	if World.cell_to_world(c).distance_to(player.global_position) > Player.REACH:
+		return null
+	return m
 
 
 func _pickup_line(m) -> String:

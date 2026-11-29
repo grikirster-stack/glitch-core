@@ -60,6 +60,11 @@ var dig_cell: Vector2i = Vector2i(-1, -1)
 ## на ней красный крест DIG_DENIED_TIME секунд.
 var dig_denied_cell: Vector2i = Vector2i(-1, -1)
 var dig_denied_t: float = 0.0
+## ЛКМ по своей машине её не снимает (это удар и копка), а ребёнок жмёт именно её:
+## «поставили два смесителя, а убрать не получается» (плейтест, ноябрь 2026).
+## Тогда герой говорит, чем забирать, — не чаще раза в PICKUP_TIP_GAP с.
+const PICKUP_TIP_GAP: float = 4.0
+var _pickup_tip_t: float = 0.0
 var _lmb_was: bool = false   ## ЛКМ была нажата в прошлом кадре
 var _x_prev: bool = false    ## X была нажата в прошлом кадре (забор — по фронту)
 var task_progress: float = 0.0
@@ -362,6 +367,7 @@ func _handle_input(dt: float) -> void:
 	dig_cell = dig_target(mouse)
 	var lmb: bool = _mouse_down(MOUSE_BUTTON_LEFT)
 	dig_denied_t = maxf(0.0, dig_denied_t - dt)
+	_pickup_tip_t = maxf(0.0, _pickup_tip_t - dt)
 	if lmb:
 		# Первый кадр нажатия — до _flag_denied: он сам ставит _lmb_was, и проверка
 		# «не _lmb_was» ниже была всегда ложной — обшивку ЛКМ было не снять.
@@ -376,6 +382,8 @@ func _handle_input(dt: float) -> void:
 			_do_mining(dig_cell, dt)
 		else:
 			mining_progress = 0.0
+			if in_reach and first_press:
+				_tip_pickup(cell)
 			# Пустая рука по воздуху с обшивкой — снять фон, один раз на нажатие.
 			if in_reach and first_press and inv.selected_stack().is_empty():
 				_break_sheath(cell)
@@ -708,6 +716,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		return
 	var place: String = DB.item_place(stack.id)
 	if place == "":
+		return
+	# Удержание ПКМ ставит блоки рядом (рисовать стену удобно), а машину — только
+	# новым нажатием: курсор съезжал на соседнюю клетку, и вставала вторая машина
+	# («случайно поставили два смесителя», плейтест, ноябрь 2026).
+	if place.begins_with("machine:") and not fresh:
 		return
 	var why: String = place_denial(cell)
 	if why != "":
@@ -1124,6 +1137,22 @@ func _try_pickup(cell: Vector2i) -> bool:
 		return false
 	_dismantle(m)
 	return true
+
+
+## ЛКМ по своей машине: подсказать, как её забрать (X или плашка «Забрать»).
+func _tip_pickup(cell: Vector2i) -> void:
+	if _pickup_tip_t > 0.0:
+		return
+	var m = World.machines.get(cell)
+	if not _can_dismantle(m):
+		return
+	_pickup_tip_t = PICKUP_TIP_GAP
+	var name: String = DB.item_name(MachineBase.machine_item_id(String(m.kind)))
+	var touch: bool = touch_input.has("keys") or (net_role != NetRole.PROXY and UI.touch_on)
+	if touch:
+		_notify("Забрать «%s»: кнопка «Забрать» внизу" % name, Color(1.0, 0.85, 0.45))
+	else:
+		_notify("Забрать «%s»: наведи и нажми X" % name, Color(1.0, 0.85, 0.45))
 
 
 ## Разобрать постройку: предмет вернётся в инвентарь (нет места — под ноги).
