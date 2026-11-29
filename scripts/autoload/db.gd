@@ -265,6 +265,10 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.PRESS, "Пресс", Color(0.62, 0.48, 0.32), "press", 5, "machine:Press")
 	# Элитры: не ставятся и не крафтятся — тайник руины (5 %) и ночные птицы (10 %).
 	_add_item_def(IDs.I.ELYTRA, "Элитры", Color(0.60, 0.54, 0.78), "elytra", 1, "")
+	# Плоды и цветы (docs/cats.md): растут на яблонях, сакурах и кустах, отрастают.
+	_add_item_def(IDs.I.APPLE, "Яблоко", Color("#E03A3A"), "apple", 30, "")
+	_add_item_def(IDs.I.CHERRY, "Вишня", Color("#D81E50"), "cherry", 30, "")
+	_add_item_def(IDs.I.FLOWER, "Цветок", Color("#FF8AC0"), "flower", 30, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -299,6 +303,14 @@ func item_legacy(id: int) -> bool:
 
 func item_fuel(id: int) -> int:
 	return int(item_def(id).get("fuel", 0))
+
+
+## Еда (docs/cats.md): сколько здоровья даёт, 0 — не ест. ПКМ с ней в руке — съесть.
+const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0}
+
+
+func item_food(id: int) -> float:
+	return float(FOOD.get(id, 0.0))
 
 
 func item_color(id: int) -> Color:
@@ -1823,6 +1835,44 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 				_px(img, 8, y, Color(0.78, 0.92, 0.48))
 			_px(img, 6, 5, Color(0.55, 0.78, 0.32))
 			_px(img, 9, 5, Color(0.55, 0.78, 0.32))
+		"apple":
+			# Красное яблоко с листиком и бликом.
+			for y in range(5, 14):
+				for x in range(3, 13):
+					var dx: float = float(x) - 7.5
+					var dy: float = float(y) - 9.5
+					if dx * dx + dy * dy > 22.0:
+						continue
+					_px(img, x, y, c if dx < 2.0 else c.darkened(0.2))
+			_px(img, 5, 7, Color(1, 1, 1, 0.9))
+			_px(img, 8, 3, Color("#6A4030"))
+			_px(img, 8, 4, Color("#6A4030"))
+			_px(img, 9, 3, Color("#5CB88A"))
+			_px(img, 10, 3, Color("#5CB88A"))
+		"cherry":
+			# Две вишенки на веточках.
+			for p in [Vector2i(5, 10), Vector2i(10, 11)]:
+				for y in range(p.y - 2, p.y + 3):
+					for x in range(p.x - 2, p.x + 3):
+						if absi(x - p.x) + absi(y - p.y) <= 3:
+							_px(img, x, y, c)
+				_px(img, p.x - 1, p.y - 1, Color(1, 1, 1, 0.85))
+			for i in 6:
+				_px(img, 6 + i / 2, 8 - i, Color("#5C7A3A"))
+				_px(img, 10 - i / 3, 9 - i, Color("#5C7A3A"))
+		"flower":
+			# Цветок на стебле: пять лепестков, жёлтая серединка.
+			for y in range(9, 15):
+				_px(img, 8, y, Color("#5CB88A"))
+			_px(img, 9, 12, Color("#7ACB3A"))
+			_px(img, 10, 11, Color("#7ACB3A"))
+			for o in [Vector2i(0, -3), Vector2i(-3, -1), Vector2i(3, -1), Vector2i(-2, 2), Vector2i(2, 2)]:
+				for y in range(-1, 2):
+					for x in range(-1, 2):
+						_px(img, 8 + o.x + x, 6 + o.y + y, c)
+			for y in range(5, 8):
+				for x in range(7, 10):
+					_px(img, x, y, Color("#FFE27A"))
 		"elytra":
 			# Два крыла рядом, острые концы вниз — как элитры Minecraft: ребёнок
 			# узнаёт их в рюкзаке с первого взгляда. Ряд: [y, левый край левого крыла].

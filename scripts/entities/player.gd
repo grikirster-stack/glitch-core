@@ -191,6 +191,7 @@ func _physics_process(delta: float) -> void:
 	var sprint: bool = _key(KEY_SHIFT)
 	if net_role != NetRole.PROXY:   # СЕТЬ (ADR-002): прокси не интегрирует — позиция из сети
 		_integrate(dt, sprint)
+		_clamp_in_house()
 
 	# Урон от лавы
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
@@ -459,6 +460,9 @@ func _handle_input(dt: float) -> void:
 	if inv.hotbar_size > 9 and _key(KEY_0):
 		inv.selected = 9
 
+	# Домики Мурграда — вид своего героя: войти и выйти решает сам игрок, хосту
+	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
+	_house_input()
 	if net_role == NetRole.OWNER:   # СЕТЬ (ADR-002): действия своего героя клиента — у хоста
 		return
 	# Экран победы/смерти рисуется поверх мира, но ЛКМ/ПКМ опрашиваются каждый кадр
@@ -839,6 +843,12 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	var stack: ItemStack = inv.selected_stack()
 	if stack.is_empty():
 		return
+	# Еда (яблоко, вишня): ПКМ — съесть, лечит.
+	var food: float = DB.item_food(stack.id)
+	if food > 0.0:
+		if fresh:
+			_eat(stack.id, food)
+		return
 	var place: String = DB.item_place(stack.id)
 	if place == "":
 		return
@@ -872,6 +882,18 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			_sfx_here("place_machine", -8.0)
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
+
+
+## Съесть плод из руки: здоровье вверх (не выше полного).
+func _eat(id: int, food: float) -> void:
+	if hp >= MAX_HP:
+		_notify("Котик сыт — здоровье полное", Color(0.9, 0.9, 0.8))
+		return
+	hp = minf(MAX_HP, hp + food)
+	inv.remove_at(inv.selected, 1)
+	stats_changed.emit()
+	_sfx_here("pickup", -6.0, 1.5)
+	_notify("Ням! %s: +%d здоровья" % [DB.item_name(id), int(food)], Color(1.0, 0.8, 0.75))
 
 
 ## Обшивка — фон клетки. На стене и на воздухе лежит одинаково: луч её не видит.
@@ -928,6 +950,7 @@ const ET_SPORE_BED: String = "spore_bed"        ## грядка: E забира�
 const ET_PRESS: String = "press"
 const ET_DOOR: String = "door"                  ## дверь: E открывает и закрывает (#312)
 const ET_CAT: String = "cat"                    ## житель Мурграда: E — поговорить, сдать задание
+const ET_PLANT: String = "plant"                ## яблоня, сакура, куст: E — потрясти, сорвать
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -952,6 +975,11 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var npc: Dictionary = _village_target(pos)
 	if not npc.is_empty():
 		return npc
+	# Яблоня, сакура, цветочный куст — потрясти или сорвать.
+	var pl = World.plant_near(pos, Plant.REACH)
+	if pl != null:
+		return {"kind": ET_PLANT, "cell": World.world_to_cell(pl.global_position), "node": pl,
+				"pos": pl.global_position, "plant": int(pl.index)}
 	var best: Dictionary = {}
 	var best_d: float = INF
 	var off: Dictionary = {}
@@ -997,9 +1025,61 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	return _dismantle_target(pos)
 
 
+# --- Домики Мурграда (VillageHouse): мимо проходишь, у двери E — ты внутри.
+## Дом, в котором сейчас свой герой (null — снаружи).
+var house: Node2D = null
+var _house_e_prev: bool = false
+
+
+## E у двери домика: войти или выйти. Только у своего героя (одиночная и клиент).
+func _house_input() -> void:
+	if not _net_view():
+		return
+	var e: bool = _key(KEY_E)
+	var fresh: bool = e and not _house_e_prev
+	_house_e_prev = e
+	if not fresh:
+		return
+	var h = World.house_door_near(global_position, VillageHouse.DOOR_REACH)
+	if h == null:
+		return
+	if house == h:
+		_leave_house()
+	elif house == null:
+		house = h
+		h.inside = true
+		_e_used = true
+		_sfx_self("place", -12.0, 1.4)
+
+
+func _leave_house() -> void:
+	if house != null and is_instance_valid(house):
+		house.inside = false
+	house = null
+	_e_used = true
+	_sfx_self("place", -12.0, 1.2)
+
+
+## Внутри домика — от стены до стены, не выше потолка комнаты.
+func _clamp_in_house() -> void:
+	if house == null:
+		return
+	if not is_instance_valid(house) or dead:
+		_leave_house()
+		return
+	var xs: Vector2 = house.inner_x()
+	global_position.x = clampf(global_position.x, xs.x, xs.y)
+	var ceil_y: float = house.floor_left.y - float(VillageHouse.H_TILES) * VillageHouse.T + SIZE.y * 0.5
+	if global_position.y < ceil_y:
+		global_position.y = ceil_y
+		vel.y = maxf(vel.y, 0.0)
+
+
 ## Ближайший житель Мурграда в радиусе E_TALK ({} — никого). Реестр World.village_npcs —
-## без get_nodes_in_group: HUD спрашивает цель E каждый кадр.
+## без get_nodes_in_group: HUD спрашивает цель E каждый кадр. У двери домика E — дверь.
 func _village_target(pos: Vector2) -> Dictionary:
+	if World.house_door_near(pos, VillageHouse.DOOR_REACH) != null:
+		return {}
 	var best: Node2D = null
 	var best_d: float = E_TALK
 	for n in World.village_npcs:
@@ -1218,6 +1298,14 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_CAT:
 			if fresh:
 				_talk_to(tg)
+			_e_used = true
+			return
+		ET_PLANT:
+			if fresh:
+				var said: String = Game.plant_pick(self, int(tg.get("plant", -1)))
+				if said != "":
+					_notify(said, Color(0.75, 1.0, 0.7))
+					_sfx_here("pickup", -8.0, 1.2)
 			_e_used = true
 			return
 		ET_LENS:

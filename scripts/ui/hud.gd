@@ -232,6 +232,15 @@ const HINT_SPORE_BED: String = "[E] — забрать волокно"
 const HINT_PRESS: String = "[E] — забрать панели"
 ## Житель Мурграда рядом (docs/cats.md).
 const HINT_TALK: String = "[E] — поговорить: %s"
+## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
+const HINT_HOUSE_IN: String = "[E] — в гости: %s"
+const HINT_HOUSE_HOME: String = "[E] — домой"
+const HINT_HOUSE_OUT: String = "[E] — выйти из домика"
+## Растения: потрясти дерево, сорвать цветы; плод в руке — съесть.
+const HINT_SHAKE: String = "[E] — потрясти: %s"
+const HINT_PICK: String = "[E] — сорвать цветы"
+const HINT_RIPENING: String = "%s: плоды ещё зреют"
+const HINT_EAT: String = "ПКМ — съесть"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
 const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"
@@ -672,6 +681,13 @@ func _compute_hint(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	if player.hiding:
 		return HINT_HIDING
+	# Домики Мурграда: дверь рядом — войти или выйти.
+	var door = World.house_door_near(player.global_position, VillageHouse.DOOR_REACH)
+	if door != null:
+		if player.house == door:
+			return HINT_HOUSE_OUT
+		var owner: int = door.owner_index()
+		return HINT_HOUSE_HOME if owner < 0 else HINT_HOUSE_IN % Village.npc_name(owner)
 	# Элитры: в полёте — как править; в падении с элитрами в рюкзаке — как раскрыть.
 	if player.gliding:
 		return HINT_GLIDE
@@ -731,6 +747,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		return _pickup_or(HINT_CHEST, tg["node"])
 	if kind == player.ET_CAT:
 		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
+	if kind == player.ET_PLANT:
+		var pl = tg["node"]
+		if Game.flora_at(int(tg.get("plant", 0))) <= 0:
+			return HINT_RIPENING % pl.plant_name()
+		return HINT_PICK if String(pl.kind) == "bush" else HINT_SHAKE % pl.plant_name()
 	if kind == player.ET_REPAIR:
 		return HINT_REPAIR
 	if kind == player.ET_LOAD:
@@ -796,6 +817,8 @@ func _place_hint() -> String:
 	if player == null:
 		return ""
 	var st: ItemStack = player.inv.selected_stack()
+	if not st.is_empty() and DB.item_food(st.id) > 0.0:
+		return HINT_EAT
 	if st.is_empty() or DB.item_place(st.id) == "":
 		return ""
 	var cell: Vector2i = player.building_cell

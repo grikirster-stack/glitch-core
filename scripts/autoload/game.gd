@@ -104,6 +104,8 @@ func reset_run() -> void:
 		b.queue_free()
 	village = Village.fresh_state()
 	_village_hinted = false
+	flora = []
+	_flora_t.resize(0)
 	stats_mined = 0
 	stats_ore = 0
 	nights_survived = 0
@@ -165,6 +167,7 @@ func _process(delta: float) -> void:
 	_tick_cat(delta)
 	_tick_birds()
 	_tick_village_hint()
+	_tick_flora(delta)
 	World.tick_dawn_regrow()
 	_tick_objective(delta)
 
@@ -1044,6 +1047,96 @@ func _tick_village_hint() -> void:
 			Color(1.0, 0.85, 0.7))
 
 
+# ------------------------------------------------------------ ПЛОДЫ (Plant, docs/cats.md)
+## Сколько плодов висит на каждом растении World.plants. Считает хост, клиентам —
+## Msg.FLORA при изменении. Сорванное отрастает: Plant.KINDS[вид].regrow секунд на плод.
+var flora: Array = []
+var _flora_t: PackedFloat32Array = PackedFloat32Array()
+var _flora_dirty: bool = false
+var _flora_send_t: float = 0.0
+
+
+## Плодов на растении i (нет данных — полное растение).
+func flora_at(i: int) -> int:
+	_ensure_flora()
+	return int(flora[i]) if i >= 0 and i < flora.size() else 0
+
+
+## Состояние по растениям этого мира: новый мир — всё полное.
+func _ensure_flora() -> void:
+	if flora.size() == World.plants.size() and _flora_t.size() == flora.size():
+		return
+	var old: Array = flora
+	flora = []
+	_flora_t.resize(World.plants.size())
+	for i in World.plants.size():
+		var mx: int = int(_plant_info(i)["max"])
+		flora.append(clampi(int(old[i]), 0, mx) if i < old.size() and old.size() == World.plants.size() else mx)
+		_flora_t[i] = 0.0
+
+
+func _tick_flora(delta: float) -> void:
+	_ensure_flora()
+	for i in flora.size():
+		var info: Dictionary = _plant_info(i)
+		if int(flora[i]) >= int(info["max"]):
+			continue
+		_flora_t[i] += delta
+		if _flora_t[i] >= float(info["regrow"]):
+			_flora_t[i] = 0.0
+			flora[i] = int(flora[i]) + 1
+			_flora_dirty = true
+	_flora_send_t -= delta
+	if _flora_dirty and _flora_send_t <= 0.0 and Net.is_host():
+		_flora_send_t = 0.5
+		_flora_dirty = false
+		Net.send(NetCodec.Msg.FLORA, var_to_bytes(flora))
+
+
+## Потрясти дерево или сорвать цветы (хост): плоды падают у кроны или сразу в рюкзак.
+## Возвращает строку для героя.
+func plant_pick(p, i: int) -> String:
+	_ensure_flora()
+	if not Net.is_authority() or p == null or i < 0 or i >= flora.size():
+		return ""
+	var plant = World.plants[i]
+	var info: Dictionary = _plant_info(i)
+	var n: int = int(flora[i])
+	if n <= 0:
+		return "%s: плоды ещё зреют" % String(info["name"])
+	var item: int = int(info["item"])
+	if String(plant.kind) == "bush":
+		flora[i] = 0
+		var left: int = p.inv.add(item, n)
+		if left > 0:
+			p.spawn_item(item, left, p.global_position)
+	else:
+		var take: int = mini(2, n)
+		flora[i] = n - take
+		for k in take:
+			p.spawn_item(item, 1, plant.global_position + Vector2(-10.0 + 20.0 * float(k), -40.0))
+	_flora_dirty = true
+	_flora_send_t = 0.0
+	if Net.is_host():
+		Net.send(NetCodec.Msg.FLORA, var_to_bytes(flora))
+		_flora_dirty = false
+	return "Собрано: %s" % DB.item_name(item)
+
+
+## Вид растения i (Plant.KINDS) — через узел: без типа Plant (цикл автозагрузок).
+func _plant_info(i: int) -> Dictionary:
+	var p = World.plants[i]
+	return p.call("info", String(p.kind))
+
+
+## Клиент: плоды с хоста.
+func net_flora(payload: PackedByteArray) -> void:
+	var v = bytes_to_var(payload) if payload.size() > 0 else null
+	if v is Array:
+		flora = v
+		_flora_t.resize(flora.size())
+
+
 # ------------------------------------------------------------ РЫБКИ (Shop)
 ## Кошелёк своего героя изменился: сколько стало.
 signal fish_changed(total: int)
@@ -1441,6 +1534,7 @@ func save_state() -> Dictionary:
 	d["blueprints"] = blueprints.duplicate()
 	d["core_cell"] = core_cell
 	d["village"] = village.duplicate(true)
+	d["flora"] = flora.duplicate()
 	return d
 
 
@@ -1456,6 +1550,9 @@ func load_state(d: Dictionary) -> void:
 		core_cell = d["core_cell"]
 	# Задания Мурграда: файл до котиков — деревня с нуля.
 	village = Village.clean_state(d.get("village", []))
+	# Плоды: длина — по растениям мира (файл до растений — всё полное).
+	flora = (d.get("flora", []) as Array).duplicate() if d.get("flora") is Array else []
+	_flora_t.resize(0)
 	core_arcs = int(d.get("core_arcs", core_arcs)) & 0x7F
 	# Поле "research" старых сохранений игнорируется: счётчик данных снят (#169).
 	if d.has("blueprints"):

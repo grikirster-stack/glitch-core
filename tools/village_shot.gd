@@ -9,6 +9,9 @@ const HARD_LIMIT: float = 25.0
 var _elapsed: float = 0.0
 var _out: String = "res://docs/img/shots/village.png"
 var _night: bool = false
+## Кадр изнутри домика жителя (номер) или -1 — улица.
+var _inside: int = -1
+var _cam_cell: Vector2i = Vector2i(0, -5)
 
 
 func _initialize() -> void:
@@ -17,6 +20,11 @@ func _initialize() -> void:
 			_out = a.substr(6)
 		elif a == "--night":
 			_night = true
+		elif a.begins_with("--inside="):
+			_inside = int(a.substr(9))
+		elif a.begins_with("--cam="):
+			var p: PackedStringArray = a.substr(6).split(",")
+			_cam_cell = Vector2i(int(p[0]), int(p[1]))
 	if DisplayServer.get_name() == "headless":
 		print("village_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -64,9 +72,20 @@ func _run() -> void:
 		if cam != null:
 			cam.position_smoothing_enabled = false
 			cam.zoom = Vector2(3.0, 3.0)
-			cam.global_position = world.cell_to_world(Vector2i(vc.x, vc.y - 5))
+			cam.global_position = world.cell_to_world(vc + _cam_cell)
 			cam.reset_smoothing()
-	if npcs.size() > 1:
+	if _inside >= 0 and player != null:
+		var h = world.house_of(_inside)
+		if h != null:
+			player.global_position = h.door_pos() + Vector2(-20.0, 5.0)
+			player.set("house", h)
+			h.inside = true
+			var cam2: Camera2D = player.get("camera")
+			if cam2 != null:
+				cam2.zoom = Vector2(5.0, 5.0)
+				cam2.global_position = h.floor_left + Vector2(56.0, -40.0)
+				cam2.reset_smoothing()
+	elif npcs.size() > 1:
 		npcs[1].say("Клац-клац! В кузне кончилась руда. Принеси: Медная руда × 8")
 	var ui: Node = root.get_node_or_null("UI")
 	var hud: Node = ui.get("hud") if ui != null else null

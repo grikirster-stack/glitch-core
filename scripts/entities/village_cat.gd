@@ -29,6 +29,7 @@ var say_t: float = 0.0
 var marker: String = ""
 var near: bool = false
 var show_name: bool = false
+var _at_home_inside: bool = false
 
 var _target_x: float = 0.0
 var _idle_t: float = 0.0
@@ -60,9 +61,18 @@ func _process(delta: float) -> void:
 		say_t = maxf(0.0, say_t - delta)
 	var hero = UI.player
 	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
+	# Герой зашёл в гости — хозяин дома, в своей комнате.
+	var h = World.house_of(index)
+	if h != null and h.inside:
+		global_position = Vector2(h.floor_left.x + 3.2 * World.TILE, h.floor_left.y - 11.0)
+		_at_home_inside = true
+	elif _at_home_inside:
+		_at_home_inside = false
+		position = home
+		_target_x = home.x
 	near = hp.is_finite() and hp.distance_to(global_position) < NOTICE
 	show_name = near and hp.distance_to(global_position) < NAME_DIST and _nearest_to(hp)
-	if near:
+	if near or _at_home_inside:
 		# Герой рядом — стоим и смотрим на него.
 		facing = 1 if hp.x >= global_position.x else -1
 		walk_anim = 0.0

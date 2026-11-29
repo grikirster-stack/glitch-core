@@ -109,6 +109,7 @@ func _begin() -> void:
 	Net.on(NetCodec.Msg.CAT, _on_cat)
 	Net.on(NetCodec.Msg.BIRDS, _on_birds)
 	Net.on(NetCodec.Msg.VILLAGE, _on_village)
+	Net.on(NetCodec.Msg.FLORA, _on_flora)
 	Net.on(NetCodec.Msg.OWN, _on_own)
 	Net.on(NetCodec.Msg.INV, _on_inv)
 	Net.on(NetCodec.Msg.EVENT, UI.net_event)
@@ -486,6 +487,13 @@ func _on_cat(sender: int, payload: PackedByteArray) -> void:
 	if row.has("bad"):
 		return
 	phantoms.on_cat(float(_ext_tick) / float(Net.TICK_HZ), row)
+
+
+## Плоды растений с хоста (при изменении).
+func _on_flora(sender: int, payload: PackedByteArray) -> void:
+	if sender != 1 or not Net.is_client():
+		return
+	Game.net_flora(payload)
 
 
 ## Задания Мурграда с хоста (при каждом изменении).

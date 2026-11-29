@@ -370,6 +370,8 @@ func generate(p_seed: int) -> void:
 	# --- 10a. Мурград — деревня котиков (docs/cats.md). После вентиляций и без
 	# ГСЧ мира: места вентиляций и остальной мир не сдвигаются.
 	_place_village()
+	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
+	_place_plants()
 
 	# --- 11. Страховка: ничего не должно висеть в воздухе --------------------
 	_fix_floating_trees()
@@ -3555,32 +3557,38 @@ func update_airlocks_heroes(_heroes: PackedVector2Array, _phantoms: PackedVector
 
 
 # ------------------------------------------------------------ МУРГРАД (docs/cats.md)
-# Деревня котиков на поверхности: три домика из стеблей под медными крышами,
-# светокристаллы у дверей, табличка и шесть жителей (VillageCat) с заданиями.
-# Место — ровнее всего среди кандидатов слева и справа от базы, подальше от руин
-# и вентиляций; площадка выравнивается так же, как под базу.
+# Деревня котиков: пять домиков по рисунку ребёнка (VillageHouse — фасады, мимо
+# них ходят, внутрь — по E у двери), нора разведчика под деревней и обсерватория
+# звездочёта на небесном островке с лесенкой. У домиков — жители (VillageCat).
+# Место — ровнее всего среди кандидатов слева и справа от базы, подальше от мелких
+# руин и вентиляций; площадка выравнивается так же, как под базу.
 
 ## Полуширина площадки деревни, клеток.
-const VILLAGE_HALF: int = 18
-## Сдвиги центров домиков от центра деревни.
-const VILLAGE_HOUSES: Array[int] = [-11, 0, 11]
-## Места жителей относительно центра (между домиками и по краям).
-const VILLAGE_SPOTS: Array[int] = [-16, -7, -4, 4, 7, 16]
+const VILLAGE_HALF: int = 36
+## Домики на улице: [левый край от центра, стиль VillageHouse.STYLES].
+const VILLAGE_HOUSES: Array = [[-20, 0], [-10, 1], [0, 2], [10, 3], [20, 4]]
+## Нора разведчика: стиль, комната под деревней — сдвиг, глубина пола, ширина.
+const VILLAGE_BURROW: Array = [5, 31, 14, 12]
+## Небесный островок звездочёта: стиль, левый край, высота над полом, ширина.
+const VILLAGE_SKY: Array = [6, -36, 21, 10]
 ## Кандидаты центра деревни: сдвиг от базы, клеток.
-const VILLAGE_OFFSETS: Array[int] = [64, -64, 84, -84, 104, -104, 128, -128, 156, -156]
+const VILLAGE_OFFSETS: Array[int] = [80, -80, 100, -100, 124, -124, 150, -150, 176, -176]
 
 ## Центр деревни (клетка пола; x = -1 — деревни в этом мире нет).
 var village_cell: Vector2i = Vector2i(-1, -1)
 ## Жители текущего мира (VillageCat), по номеру в Village.NPCS.
 var village_npcs: Array = []
+## Домики (VillageHouse) текущего мира.
+var village_houses: Array = []
 var _village_sign: Node2D = null
 
 
 func _clear_village() -> void:
-	for n in village_npcs:
+	for n in village_npcs + village_houses:
 		if is_instance_valid(n):
 			n.queue_free()
 	village_npcs.clear()
+	village_houses.clear()
 	if is_instance_valid(_village_sign):
 		_village_sign.queue_free()
 	_village_sign = null
@@ -3598,21 +3606,85 @@ func _place_village() -> void:
 	_flatten(cx, VILLAGE_HALF)
 	var floor_y: int = surface[cx]
 	village_cell = Vector2i(cx, floor_y)
-	for off in VILLAGE_HOUSES:
-		_village_house(cx + off, floor_y)
-	var spot_n: int = mini(VILLAGE_SPOTS.size(), Village.count())
-	for i in spot_n:
-		var at: Vector2 = Vector2(float((cx + VILLAGE_SPOTS[i]) * TILE) + TILE * 0.5,
-				float(floor_y * TILE) - 11.0)
+	var homes: Dictionary = {}   # житель → точка, где он стоит
+	for h in VILLAGE_HOUSES:
+		var left: int = cx + int(h[0])
+		var house: VillageHouse = _village_house_at(int(h[1]), Vector2i(left, floor_y))
+		var owner: int = house.owner_index()
+		if owner >= 0:
+			homes[owner] = Vector2i(left + VillageHouse.W_TILES + 1, floor_y)
+		set_tile_raw(left + VillageHouse.W_TILES, floor_y - 1, IDs.T.LIGHT_CRYSTAL)
+	# Нора разведчика: комната в породе, к ней колодец у края деревни (вниз —
+	# прыжком, вверх — присосками по стене колодца).
+	var bx: int = cx + int(VILLAGE_BURROW[1])
+	var bfloor: int = floor_y + int(VILLAGE_BURROW[2])
+	var bw: int = int(VILLAGE_BURROW[3])
+	for x in range(bx - bw, bx + 1):
+		for y in range(bfloor - 6, bfloor):
+			set_tile_raw(x, y, IDs.T.AIR)
+		set_tile_raw(x, bfloor, IDs.T.STONE)
+	for y in range(floor_y, bfloor):
+		set_tile_raw(bx, y, IDs.T.AIR)
+		set_tile_raw(bx - 1, y, IDs.T.AIR)
+	set_tile_raw(bx - bw + 1, bfloor - 1, IDs.T.LIGHT_CRYSTAL)
+	var burrow: VillageHouse = _village_house_at(int(VILLAGE_BURROW[0]), Vector2i(bx - bw + 2, bfloor))
+	homes[burrow.owner_index()] = Vector2i(bx - bw + 10, bfloor)
+	# Небесный островок: дёрн на камне и лесенка из уступов — 2 клетки вверх,
+	# 3 вбок; первый уступ высоко, под ним проходят.
+	var sx: int = cx + int(VILLAGE_SKY[1])
+	var sy: int = floor_y - int(VILLAGE_SKY[2])
+	var sw: int = int(VILLAGE_SKY[3])
+	for x in range(sx, sx + sw):
+		for y in range(sy - 12, sy):
+			set_tile_raw(x, y, IDs.T.AIR)
+		set_tile_raw(x, sy, IDs.T.GRASS)
+		set_tile_raw(x, sy + 1, IDs.T.DIRT)
+	var step_y: int = floor_y - 3
+	var k: int = 0
+	while step_y > sy:
+		var stx: int = sx + sw + (1 if k % 2 == 0 else 4)
+		set_tile_raw(stx, step_y, IDs.T.STONE)
+		set_tile_raw(stx + 1, step_y, IDs.T.STONE)
+		step_y -= 2
+		k += 1
+	var dome: VillageHouse = _village_house_at(int(VILLAGE_SKY[0]), Vector2i(sx + 1, sy))
+	homes[dome.owner_index()] = Vector2i(sx + sw - 1, sy)
+	for i in Village.count():
+		var home: Vector2i = homes.get(i, Vector2i(cx, floor_y))
+		var at: Vector2 = Vector2(float(home.x * TILE) + TILE * 0.5, float(home.y * TILE) - 11.0)
 		var cat: VillageCat = VillageCat.create(i, at)
 		add_world_node(cat)
 		village_npcs.append(cat)
 	var sign: RuinSign = RuinSign.new()
 	sign.title = "Мурград"
 	sign.z_index = 2
-	sign.position = cell_to_world(Vector2i(cx - VILLAGE_HALF + 1, floor_y - 1))
+	sign.position = cell_to_world(Vector2i(cx + 34, floor_y - 1))
 	add_world_node(sign)
 	_village_sign = sign
+
+
+## Домик стиля style, левый нижний угол — клетка пола cell.
+func _village_house_at(style: int, cell: Vector2i) -> VillageHouse:
+	var h: VillageHouse = VillageHouse.create(style, Vector2(float(cell.x * TILE), float(cell.y * TILE)))
+	add_world_node(h)
+	village_houses.append(h)
+	return h
+
+
+## Дом жителя i (null — нет).
+func house_of(i: int) -> VillageHouse:
+	for h in village_houses:
+		if is_instance_valid(h) and (h as VillageHouse).owner_index() == i:
+			return h
+	return null
+
+
+## Дверь домика ближе reach px к точке p (null — нет).
+func house_door_near(p: Vector2, reach: float) -> VillageHouse:
+	for h in village_houses:
+		if is_instance_valid(h) and (h as VillageHouse).door_pos().distance_to(p) < reach:
+			return h
+	return null
 
 
 ## Дерево со стволом в столбце x — целиком: ствол вверх от земли и крона вокруг верха.
@@ -3633,7 +3705,7 @@ func _remove_tree_at(x: int) -> void:
 
 
 ## Центр площадки: из кандидатов — с наименьшим перепадом высот, без воды, не над
-## руиной и не над вентиляцией (выравнивание засыпало бы их). -1 — места нет.
+## мелкой руиной и не над вентиляцией (выравнивание и нора засыпали бы их). -1 — места нет.
 func _village_site() -> int:
 	var best: int = -1
 	var best_rough: int = 1 << 30
@@ -3646,15 +3718,16 @@ func _village_site() -> int:
 		for x in range(cx - VILLAGE_HALF, cx + VILLAGE_HALF + 1):
 			lo = mini(lo, surface[x])
 			hi = maxi(hi, surface[x])
-		if hi > SEA_LEVEL:
+		if hi > SEA_LEVEL or lo - int(VILLAGE_SKY[2]) - 12 < 2:
 			continue
 		var blocked: bool = false
 		for rc in ruin_caches:
-			if absi(int(rc.get("cx", -999)) - cx) <= VILLAGE_HALF + 8:
+			if absi(int(rc.get("cx", -999)) - cx) <= VILLAGE_HALF + 8 \
+					and int(rc.get("floor", 999)) <= lo + int(VILLAGE_BURROW[2]) + 8:
 				blocked = true
 				break
 		for v in vents:
-			if absi(v.x - cx) <= VILLAGE_HALF + 2 and v.y <= lo + 18:
+			if absi(v.x - cx) <= VILLAGE_HALF + 2 and v.y <= lo + int(VILLAGE_BURROW[2]) + 4:
 				blocked = true
 				break
 		if blocked:
@@ -3665,21 +3738,82 @@ func _village_site() -> int:
 	return best
 
 
-## Домик 7×4 из стеблей под медной крышей: обшивка изнутри (видно, что это
-## комната), окно слева, открытая дверь справа, светокристалл у порога — ночью
-## деревню видно издалека.
-func _village_house(hx: int, floor_y: int) -> void:
-	for y in range(floor_y - 4, floor_y):
-		set_tile_raw(hx - 3, y, IDs.T.LOG)
-		set_tile_raw(hx + 3, y, IDs.T.LOG)
-		for x in range(hx - 2, hx + 3):
-			set_tile_raw(x, y, IDs.T.AIR)
-			set_sheath(Vector2i(x, y), SHEATH_BACK)
-	set_tile_raw(hx - 3, floor_y - 3, IDs.T.GLASS)
-	set_tile_raw(hx + 3, floor_y - 1, IDs.T.DOOR_OPEN)
-	set_tile_raw(hx + 3, floor_y - 2, IDs.T.DOOR_OPEN)
-	for x in range(hx - 4, hx + 5):
-		set_tile_raw(x, floor_y - 5, IDs.T.COPPER_BLOCK)
-	for x in range(hx - 2, hx + 3):
-		set_tile_raw(x, floor_y - 6, IDs.T.COPPER_BLOCK)
-	set_tile_raw(hx + 4, floor_y - 1, IDs.T.LIGHT_CRYSTAL)
+# ------------------------------------------------------------ ПЛОДОВЫЕ РАСТЕНИЯ (docs/cats.md)
+# Сакуры (рисунок ребёнка), яблони и цветочные кусты — фон, не стены: у деревни и
+# по лугам мира. Места — свой ГСЧ от сида: у всех в сети те же растения в том же
+# порядке; что на них висит — Game.flora.
+
+## Растения текущего мира (Plant), номер — индекс в Game.flora.
+var plants: Array = []
+const PLANT_SALT: int = 0x504C4E54   # «PLNT»
+## Сколько растений по лугам (кроме деревенских), не ближе этого друг к другу.
+const PLANTS_WILD: int = 24
+const PLANT_GAP: int = 9
+
+
+func _clear_plants() -> void:
+	for p in plants:
+		if is_instance_valid(p):
+			p.queue_free()
+	plants.clear()
+
+
+func _place_plants() -> void:
+	_clear_plants()
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ PLANT_SALT
+	var taken: Array[int] = []
+	# У деревни: сакура у таблички, яблоня и кусты у околицы.
+	if village_cell.x >= 0:
+		for e in [["sakura", 30], ["apple", -31], ["bush", 33], ["bush", -29]]:
+			var x: int = village_cell.x + int(e[1])
+			_add_plant(String(e[0]), x, village_cell.y)
+			taken.append(x)
+	var kinds: Array = ["bush", "bush", "apple", "apple", "sakura"]
+	var tries: int = 0
+	while plants.size() < PLANTS_WILD + 4 and tries < 400:
+		tries += 1
+		var x: int = r.randi_range(6, W - 7)
+		var ground: int = surface[x]
+		if absi(x - W / 2) <= 26:
+			continue
+		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
+			continue
+		if get_tile(x, ground) != IDs.T.GRASS or ground > SEA_LEVEL:
+			continue
+		var ok_spot: bool = true
+		for t in taken:
+			if absi(t - x) < PLANT_GAP:
+				ok_spot = false
+				break
+		if not ok_spot:
+			continue
+		for c in range(x - 2, x + 3):
+			if absi(surface[c] - ground) > 1 or get_tile(c, surface[c] - 1) == IDs.T.TREE:
+				ok_spot = false
+				break
+		if not ok_spot:
+			continue
+		_add_plant(String(kinds[r.randi_range(0, kinds.size() - 1)]), x, ground)
+		taken.append(x)
+
+
+func _add_plant(kind: String, x: int, ground: int) -> void:
+	var base: Vector2 = Vector2(float(x * TILE) + TILE * 0.5, float(ground * TILE))
+	var p: Plant = Plant.create(kind, plants.size(), base)
+	add_world_node(p)
+	plants.append(p)
+
+
+## Растение, до которого E достаёт из точки pos (null — нет).
+func plant_near(pos: Vector2, reach: float) -> Plant:
+	var best: Plant = null
+	var best_d: float = reach
+	for p in plants:
+		if not is_instance_valid(p):
+			continue
+		var d: float = (p as Plant).reach_point().distance_to(pos)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best

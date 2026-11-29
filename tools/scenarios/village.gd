@@ -20,12 +20,13 @@ func run() -> void:
 	if vc.x < 0:
 		finish()
 		return
-	var walls: int = 0
-	for off in World.VILLAGE_HOUSES:
-		if World.get_tile(vc.x + off - 3, vc.y - 2) == IDs.T.LOG \
-				and World.get_tile(vc.x + off, vc.y - 6) == IDs.T.COPPER_BLOCK:
-			walls += 1
-	ok("три домика из стеблей под медными крышами", walls == 3, "%d" % walls)
+	ok("семь домиков: пять на улице, нора и обсерватория",
+			World.village_houses.size() == 7, "%d" % World.village_houses.size())
+	var hero_home: VillageHouse = null
+	for h in World.village_houses:
+		if (h as VillageHouse).owner_index() < 0:
+			hero_home = h
+	ok("розовый домик героя по рисунку ребёнка", hero_home != null)
 	ok("шесть жителей в деревне", World.village_npcs.size() == Village.count()
 			and get_tree().get_nodes_in_group("village_cat").size() == Village.count(),
 			"%d" % World.village_npcs.size())
@@ -78,6 +79,32 @@ func run() -> void:
 	await _press_e()
 	ok("третье задание Уголька — элитры", player.inv.count_of(IDs.I.ELYTRA) == wings + 1,
 			"%d → %d" % [wings, player.inv.count_of(IDs.I.ELYTRA)])
+
+	# --- В гости: у двери E — внутри, комната хозяина, хозяин дома; E — наружу.
+	var smith_home: VillageHouse = World.house_of(SMITH)
+	ok("у кузнеца свой домик", smith_home != null)
+	if smith_home != null:
+		player.global_position = smith_home.door_pos() + Vector2(0.0, 5.0)
+		player.vel = Vector2.ZERO
+		await wait(0.3)
+		ok("у двери подсказка — в гости", UI.hud.hint_text == HUD.HINT_HOUSE_IN % Village.npc_name(SMITH),
+				"«%s»" % UI.hud.hint_text)
+		await _press_e()
+		ok("E у двери — герой внутри, домик показывает комнату", player.house == smith_home and smith_home.inside)
+		await wait(0.3)
+		ok("хозяин дома: Рыжик в своей комнате", absf(smith.global_position.x - smith_home.floor_left.x) < 7.0 * 16.0
+				and absf(smith.global_position.y - (smith_home.floor_left.y - 11.0)) < 2.0)
+		hold(KEY_A)
+		await wait(1.6)
+		release(KEY_A)
+		ok("внутри — от стены до стены", player.global_position.x >= smith_home.inner_x().x - 0.5,
+				"%.0f ≥ %.0f" % [player.global_position.x, smith_home.inner_x().x])
+		player.global_position = smith_home.door_pos() + Vector2(0.0, 5.0)
+		await wait(0.2)
+		ok("внутри у двери подсказка — выйти", UI.hud.hint_text == HUD.HINT_HOUSE_OUT, "«%s»" % UI.hud.hint_text)
+		await _press_e()
+		ok("E у двери изнутри — снаружи, Рыжик вернулся к двери", player.house == null and not smith_home.inside
+				and smith.global_position.distance_to(smith.home) < 2.0)
 
 	# --- Сохранение и загрузка.
 	var saved: Dictionary = Game.save_state()
