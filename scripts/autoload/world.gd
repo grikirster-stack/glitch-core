@@ -3592,6 +3592,9 @@ const VILLAGE_OFFSETS: Array[int] = [80, -80, 100, -100, 124, -124, 150, -150, 1
 
 ## Центр деревни (клетка пола; x = -1 — деревни в этом мире нет).
 var village_cell: Vector2i = Vector2i(-1, -1)
+## Фундамент Мурграда: клетки, которые не копаются (Rect2i в клетках) — пол улицы,
+## пол норы, островок. Иначе подкопал — домик и котик висят в воздухе (отзыв ребёнка).
+var protected_rects: Array[Rect2i] = []
 ## Жители текущего мира (VillageCat), по номеру в Village.NPCS.
 var village_npcs: Array = []
 ## Домики (VillageHouse) текущего мира.
@@ -3605,6 +3608,7 @@ func _clear_village() -> void:
 			n.queue_free()
 	village_npcs.clear()
 	village_houses.clear()
+	protected_rects.clear()
 	if is_instance_valid(_village_sign):
 		_village_sign.queue_free()
 	_village_sign = null
@@ -3622,6 +3626,8 @@ func _place_village() -> void:
 	_flatten(cx, VILLAGE_HALF)
 	var floor_y: int = surface[cx]
 	village_cell = Vector2i(cx, floor_y)
+	# Пол улицы и два ряда под ним (колодец к норе — справа, за улицей).
+	protected_rects.append(Rect2i(cx - VILLAGE_HALF, floor_y, 2 * VILLAGE_HALF - 8, 3))
 	var homes: Dictionary = {}   # житель → точка, где он стоит
 	_place_street(cx, floor_y, homes)
 	# Нора разведчика: комната в породе, к ней колодец у края деревни (вниз —
@@ -3637,6 +3643,7 @@ func _place_village() -> void:
 		set_tile_raw(bx, y, IDs.T.AIR)
 		set_tile_raw(bx - 1, y, IDs.T.AIR)
 	set_tile_raw(bx - bw + 1, bfloor - 1, IDs.T.LIGHT_CRYSTAL)
+	protected_rects.append(Rect2i(bx - bw, bfloor, bw - 1, 3))
 	var burrow: VillageHouse = _village_house_at(int(VILLAGE_BURROW[0]), Vector2i(bx - bw + 2, bfloor), 12)
 	homes[burrow.owner_index()] = Vector2i(bx - bw + 10, bfloor)
 	# Небесный островок: дёрн на камне и лесенка из уступов — 2 клетки вверх,
@@ -3649,6 +3656,7 @@ func _place_village() -> void:
 			set_tile_raw(x, y, IDs.T.AIR)
 		set_tile_raw(x, sy, IDs.T.GRASS)
 		set_tile_raw(x, sy + 1, IDs.T.DIRT)
+	protected_rects.append(Rect2i(sx, sy, sw, 2))
 	var step_y: int = floor_y - 3
 	var k: int = 0
 	while step_y > sy:
@@ -3733,6 +3741,14 @@ func _village_house_at(style: int, cell: Vector2i, budget: int) -> VillageHouse:
 	add_world_node(h)
 	village_houses.append(h)
 	return h
+
+
+## Клетка — фундамент Мурграда (не копается).
+func is_protected(c: Vector2i) -> bool:
+	for r in protected_rects:
+		if r.has_point(c):
+			return true
+	return false
 
 
 ## Дом жителя i (null — нет).

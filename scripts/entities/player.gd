@@ -515,6 +515,9 @@ func _handle_input(dt: float) -> void:
 			_lmb_was = true
 			return
 		_flag_denied(cell)
+		if first_press and in_reach and World.is_protected(cell):
+			_notify("Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!",
+					Color(1.0, 0.75, 0.55))
 		if dig_cell.x >= 0:
 			_do_mining(dig_cell, dt)
 		else:
@@ -723,7 +726,8 @@ func dig_target(mouse: Vector2) -> Vector2i:
 ## Можно ли копать клетку: твёрдая, не машина и не слишком крепкая (как _do_mining).
 static func can_dig(c: Vector2i) -> bool:
 	var tid: int = World.get_tile_v(c)
-	return tid != IDs.T.AIR and not DB.is_liquid(tid) and DB.tile_hard(tid) <= 100.0
+	return tid != IDs.T.AIR and not DB.is_liquid(tid) and DB.tile_hard(tid) <= 100.0 \
+			and not World.is_protected(c)
 
 
 ## Нажатая ЛКМ на твёрдую клетку под курсором, которую копать нельзя (упёрлись в другую

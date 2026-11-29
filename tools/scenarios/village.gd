@@ -32,6 +32,13 @@ func run() -> void:
 			hero_home = h
 	ok("розовый домик героя по рисунку ребёнка", hero_home != null)
 	_check_blueprints(vc)
+	var floating: String = ""
+	for npc in World.village_npcs:
+		var below: Vector2i = World.world_to_cell((npc as Node2D).global_position) + Vector2i(0, 1)
+		if not World.is_protected(below) or Player.can_dig(below):
+			floating += " %s" % str(below)
+	ok("фундамент Мурграда не копается: под котиками и домиками", floating == ""
+			and not Player.can_dig(Vector2i(vc.x, vc.y)) and not Player.can_dig(Vector2i(vc.x, vc.y + 2)), floating)
 	ok("шесть жителей в деревне", World.village_npcs.size() == Village.count()
 			and get_tree().get_nodes_in_group("village_cat").size() == Village.count(),
 			"%d" % World.village_npcs.size())
