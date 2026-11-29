@@ -226,12 +226,12 @@ func _refresh_look() -> void:
 	for i in Profile.Look.PARTS:
 		var idx: int = Avatar.resolve(profile.look, i)
 		var n: int = Avatar.VARIANTS[i]
-		look_labels[i].text = Avatar.variant_name(i, idx) if n <= 1 \
-				else "%s  %d/%d" % [Avatar.variant_name(i, idx), idx + 1, n]
+		var nm: String = Avatar.part_name(profile.look, i, idx)
+		look_labels[i].text = nm if n <= 1 else "%s  %d/%d" % [nm, idx + 1, n]
 		look_arrows[i * 2].disabled = n <= 1
 		look_arrows[i * 2 + 1].disabled = n <= 1
 	if color_swatch != null:
-		color_swatch.color = Avatar.suit_color(profile.look)
+		color_swatch.color = Avatar.swatch_color(profile.look)
 	preview.look = profile.look
 	if hero_preview != null:
 		hero_preview.look = profile.look

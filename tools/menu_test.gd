@@ -325,8 +325,15 @@ class Runner extends Node:
 			counts_ok = counts_ok and Avatar.VARIANTS[i] >= 1 and Avatar.VARIANTS[i] <= Profile.Look.SIZE \
 					and (Avatar.VARIANT_NAMES[i] as Array).size() == Avatar.VARIANTS[i]
 		_ok("VARIANTS: 4 части, 1..16 вариантов, подписи есть", counts_ok, str(Avatar.VARIANTS))
-		_ok("V4: 16 цветов, 4 шлема, 4 аксессуара, 4 ранца",
-				Avatar.VARIANTS == PackedInt32Array([16, 4, 4, 4]) and Avatar.SUIT_COLORS.size() == 16)
+		_ok("V4 и котики: 16 цветов (окрасов), 4 шлема и 4 головы котика, 4 аксессуара, 4 ранца",
+				Avatar.VARIANTS == PackedInt32Array([16, 8, 4, 4]) and Avatar.SUIT_COLORS.size() == 16
+				and Avatar.CAT_COATS.size() == 16)
+		var cat_names: Dictionary = {}
+		for c in Avatar.CAT_COATS:
+			cat_names[String(c["name"])] = true
+		_ok("16 окрасов котика — у каждого своё имя", cat_names.size() == 16)
+		_ok("голова 0 — скафандр, голова 4 — котик",
+				not Avatar.is_cat(0) and Avatar.is_cat(Profile.Look.with_part(0, Profile.Look.HELMET, 4)))
 		_ok("вид 0 — скафандр концепта A (#E8743B)", Avatar.suit_color(0).is_equal_approx(SUIT_DEFAULT))
 		var distinct: Dictionary = {}
 		for c in Avatar.SUIT_COLORS:
@@ -380,7 +387,9 @@ class Runner extends Node:
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
 		var p1: Profile = Profile.load_or_create(TestEnv.file(TMP_PROFILE))
 		_ok("нет файла — профиль создан и записан", FileAccess.file_exists(TestEnv.file(TMP_PROFILE)) and p1.uid != 0
-				and p1.nick == Profile.DEFAULT_NICK and p1.look == 0 and p1.port == Profile.DEFAULT_PORT)
+				and p1.nick == Profile.DEFAULT_NICK and p1.look == Profile.DEFAULT_LOOK and p1.port == Profile.DEFAULT_PORT)
+		_ok("герой нового профиля — котик «Пятныш» по рисунку ребёнка", Avatar.is_cat(p1.look)
+				and Avatar.part_name(p1.look, Profile.Look.COLOR, Profile.Look.part(p1.look, Profile.Look.COLOR)) == "Пятныш")
 		var p2: Profile = Profile.load_or_create(TestEnv.file(TMP_PROFILE))
 		_ok("uid создаётся один раз", p2.uid == p1.uid, "%d / %d" % [p1.uid, p2.uid])
 		p2.nick = "Аня-2"
@@ -405,7 +414,22 @@ class Runner extends Node:
 		cfg.save(TestEnv.file(TMP_PROFILE))
 		var p4: Profile = Profile.load_or_create(TestEnv.file(TMP_PROFILE))
 		_ok("битые поля — значения по умолчанию, uid тот же", p4.nick == Profile.DEFAULT_NICK
-				and p4.look == 0 and p4.port == Profile.DEFAULT_PORT and p4.uid == p1.uid)
+				and p4.look == Profile.DEFAULT_LOOK and p4.port == Profile.DEFAULT_PORT and p4.uid == p1.uid)
+		# Профиль версии до котиков (нет флага cats): скафандр один раз становится котиком.
+		var old_cfg: ConfigFile = ConfigFile.new()
+		old_cfg.set_value("profile", "uid", 77)
+		old_cfg.set_value("profile", "nick", "Старый")
+		old_cfg.set_value("profile", "look", Profile.Look.pack(PackedInt32Array([3, 1, 0, 2])))
+		old_cfg.save(TestEnv.file(TMP_PROFILE))
+		var p_old: Profile = Profile.load_or_create(TestEnv.file(TMP_PROFILE))
+		_ok("старый профиль: скафандр стал котиком, окрас и прочее — те же индексы",
+				Avatar.is_cat(p_old.look) and Profile.Look.part(p_old.look, Profile.Look.COLOR) == 3
+				and Profile.Look.part(p_old.look, Profile.Look.PACK) == 2, "look=%04x" % p_old.look)
+		p_old.look = 0
+		p_old.save_to(TestEnv.file(TMP_PROFILE))
+		_ok("скафандр, выбранный после перехода, остаётся скафандром",
+				Profile.load_or_create(TestEnv.file(TMP_PROFILE)).look == 0)
+		p1.save_to(TestEnv.file(TMP_PROFILE))
 		var f: FileAccess = FileAccess.open(TestEnv.file(TMP_PROFILE), FileAccess.WRITE)
 		f.store_string("это не ConfigFile [[[")
 		f.close()
@@ -455,14 +479,16 @@ class Runner extends Node:
 		menu.step_part(Profile.Look.HELMET, 1)
 		menu.step_part(Profile.Look.PACK, -1)
 		var saved: int = Profile.load_or_create(TestEnv.file(TMP_PROFILE)).look
-		_ok("стрелки: цвет 1, шлем 1, ранец по кругу 3, сохранено",
+		_ok("стрелки: цвет 1, голова 5 (котик: усики), ранец по кругу 3, сохранено",
 				Profile.Look.part(saved, Profile.Look.COLOR) == 1
-				and Profile.Look.part(saved, Profile.Look.HELMET) == 1
+				and Profile.Look.part(saved, Profile.Look.HELMET) == 5
 				and Profile.Look.part(saved, Profile.Look.PACK) == Avatar.VARIANTS[3] - 1
 				and menu.preview.look == saved, "look=%04x" % saved)
 		_ok("подпись части — имя варианта и номер", String(menu.look_labels[1].text).begins_with(
-				Avatar.variant_name(1, 1)) and String(menu.look_labels[1].text).ends_with("2/4"),
+				Avatar.variant_name(1, 5)) and String(menu.look_labels[1].text).ends_with("6/8"),
 				String(menu.look_labels[1].text))
+		_ok("у котика цвет подписан окрасом", String(menu.look_labels[0].text).begins_with("Зелёнчик"),
+				String(menu.look_labels[0].text))
 		menu.step_part(Profile.Look.COLOR, -2)
 		_ok("стрелка влево по кругу: цвет 15",
 				Profile.Look.part(menu.profile.look, Profile.Look.COLOR) == Avatar.VARIANTS[0] - 1)
@@ -472,7 +498,7 @@ class Runner extends Node:
 		for i in Profile.Look.PARTS:
 			in_range = in_range and Profile.Look.part(rl, i) < Avatar.VARIANTS[i]
 		_ok("«Случайно» в пределах вариантов", in_range
-				and menu.color_swatch.color == Avatar.suit_color(rl), "look=%04x" % rl)
+				and menu.color_swatch.color == Avatar.swatch_color(rl), "look=%04x" % rl)
 		_check_net_screens(menu)   # MP-H (#93)
 		_ok("профиль меню — в Net.local_profile (uid, ник, вид)",
 				int(net.local_profile.get("uid", 0)) == menu.profile.uid
