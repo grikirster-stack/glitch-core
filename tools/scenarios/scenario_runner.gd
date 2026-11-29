@@ -874,7 +874,7 @@ func _reset_world() -> void:
 		p.inv.add(IDs.I.LAMP, 3)
 		p.inv.add(IDs.I.COAL, 6)
 		p.inv.add(IDs.I.STONE, 4)
-		p.inv.add(IDs.I.SCRAP, 4)
+		p.inv.add(IDs.I.CLAY, 4)
 	p.global_position = World.spawn_point
 	# Показ цели прошлого сценария не должен течь дальше. guide_touch уводит
 	# камеру на 2 с и заканчивается, не дожидаясь возврата; следующий сценарий

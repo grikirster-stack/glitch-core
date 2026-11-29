@@ -9,31 +9,31 @@ func run() -> void:
 	var hud: HUD = UI.hud
 	var bx: int = World.beacon_cell.x
 	await _frames(hud, 3)
-	# Шаг «копай» считает рецепт горелки из db.gd: камень и хлам, не 6 хлама ТЭЦ.
+	# Шаг «копай» считает рецепт горелки из db.gd: камень и глина.
 	var rec: Dictionary = DB.find_recipe_for(IDs.I.BURNER)
 	ok("обучение считает рецепт горелки", int(rec["in"].get(IDs.I.STONE, 0)) == HUD.TUT_STONE
-			and int(rec["in"].get(IDs.I.SCRAP, 0)) == HUD.TUT_SCRAP, str(rec.get("in", {})))
-	# Стартовый набор может нести хлам и камень: строка считает их, не ноль.
-	player.inv.remove_id(IDs.I.SCRAP, player.inv.count_of(IDs.I.SCRAP))
+			and int(rec["in"].get(IDs.I.CLAY, 0)) == HUD.TUT_CLAY, str(rec.get("in", {})))
+	# Стартовый набор может нести глину и камень: строка считает их, не ноль.
+	player.inv.remove_id(IDs.I.CLAY, player.inv.count_of(IDs.I.CLAY))
 	player.inv.remove_id(IDs.I.STONE, player.inv.count_of(IDs.I.STONE))
 	player.inv.add(IDs.I.STONE, 1)
 	# Стартовый набор мог уже дать «крафт» (шаг назад не идёт) — начинаем с «копай».
 	hud.tutorial_step = HUD.Tut.DIG
 	await _frames(hud, 3)
 	await wait(0.3)
-	ok("старт: шаг «копай» 1/4, камень 1/4, хлам 0/2", hud.tutorial_step == HUD.Tut.DIG
+	ok("старт: шаг «копай» 1/4, камень 1/4, глина 0/2", hud.tutorial_step == HUD.Tut.DIG
 			and hud.tutorial_text.begins_with("1/4 Копай")
 			and hud.tutorial_text.contains("камень 1/%d" % HUD.TUT_STONE)
-			and hud.tutorial_text.contains("хлам 0/%d" % HUD.TUT_SCRAP),
+			and hud.tutorial_text.contains("глина 0/%d" % HUD.TUT_CLAY),
 			"«%s»" % hud.tutorial_text)
-	player.inv.add(IDs.I.SCRAP, HUD.TUT_SCRAP)
+	player.inv.add(IDs.I.CLAY, HUD.TUT_CLAY)
 	await wait(0.4)
-	ok("хлам есть, камня мало — ещё «копай»", hud.tutorial_step == HUD.Tut.DIG, "«%s»" % hud.tutorial_text)
+	ok("глина есть, камня мало — ещё «копай»", hud.tutorial_step == HUD.Tut.DIG, "«%s»" % hud.tutorial_text)
 	player.inv.add(IDs.I.STONE, HUD.TUT_STONE - 1)
 	await _step(hud, HUD.Tut.CRAFT)
-	ok("камень 4/4 и хлам 2/2 → шаг «крафт» 2/4", hud.tutorial_step == HUD.Tut.CRAFT
+	ok("камень 4/4 и глина 2/2 → шаг «крафт» 2/4", hud.tutorial_step == HUD.Tut.CRAFT
 			and hud.tutorial_text.begins_with("2/4 Крафт"), "«%s»" % hud.tutorial_text)
-	player.inv.remove_id(IDs.I.SCRAP, HUD.TUT_SCRAP)
+	player.inv.remove_id(IDs.I.CLAY, HUD.TUT_CLAY)
 	player.inv.remove_id(IDs.I.STONE, HUD.TUT_STONE)
 	player.inv.add(IDs.I.BURNER, 1)
 	await _step(hud, HUD.Tut.PLACE)

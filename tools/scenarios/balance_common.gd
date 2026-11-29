@@ -354,10 +354,10 @@ func siege_night(day: int, speed: float) -> Dictionary:
 
 # ------------------------------------------------------------------ РЕЦЕПТЫ
 
-## Сырьё — то, что добывается из тайлов (руда, кристалл, уголь, песок, камень, хлам).
+## Сырьё — то, что добывается из тайлов (руда, кристалл, уголь, песок, камень, хлам, глина).
 static func is_raw(id: int) -> bool:
 	return id in [IDs.I.IRON_ORE, IDs.I.COPPER_ORE, IDs.I.CRYSTAL, IDs.I.COAL,
-			IDs.I.SAND, IDs.I.STONE, IDs.I.SCRAP, IDs.I.LOG]
+			IDs.I.SAND, IDs.I.STONE, IDs.I.SCRAP, IDs.I.LOG, IDs.I.CLAY]
 
 
 ## Рецепт предмета: сначала со станции из prefer (по порядку), иначе любой.

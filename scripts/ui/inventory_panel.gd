@@ -721,7 +721,7 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	if recipes.is_empty():
 		# Пустой список ребёнку непонятен: рецепт открывается первым подбором (#171).
 		var ey: float = _recipe_row_rect(0).position.y + 22.0
-		for line in _wrap("Пока пусто. Накопай камень и хлам — тут появится рецепт горелки. "
+		for line in _wrap("Пока пусто. Накопай камень и глину — тут появится рецепт горелки. "
 				+ "Каждая новая находка открывает новый рецепт.", 424, UI.FONT["body"], 4):
 			_text(Vector2(rx, ey), line, 424, UI.FONT["body"], Color(C_DIM, 0.95))
 			ey += 24

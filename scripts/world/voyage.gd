@@ -1119,7 +1119,7 @@ func card(always: bool = false) -> Dictionary:
 				"at": World.cell_to_world(Game.base_mark_cell()), "title": title,
 				"detail": "рядом с сундуками базы"}
 	return {"text": "Сделай доску склада", "have": 0, "need": 1, "icon": IDs.I.STORAGE, "at": Vector2.INF,
-			"title": title, "detail": "6 волокна стебля и 2 медных слитка"}
+			"title": title, "detail": "6 брёвен и 2 медных слитка"}
 
 
 ## Картинка первой несобранной строки груза.

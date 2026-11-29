@@ -7,10 +7,10 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##  * тот же uid вернулся — позиция, HP, инвентарь как были (у хоста и у клиента).
 
 const WAIT: float = 8.0
-const MARK: int = IDs.I.SCRAP
-## Стартовый набор (#171) уже кладёт 4 хлама. Сценарий добавляет 5 — в парковке 9.
-const STARTER_SCRAP: int = 4
-const MARK_N: int = STARTER_SCRAP + 5
+const MARK: int = IDs.I.CLAY
+## Стартовый набор (#171) уже кладёт 4 глины. Сценарий добавляет 5 — в парковке 9.
+const STARTER_CLAY: int = 4
+const MARK_N: int = STARTER_CLAY + 5
 
 
 # ------------------------------------------------------------------ ХОСТ
