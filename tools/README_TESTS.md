@@ -429,6 +429,21 @@ godot --headless --path . --script res://tools/save_test.gd
 Кадр `docs/img/shots/beam_diagonal.png` — `tools/beam_diagonal_shot.gd`, окно за экраном:
 `timeout 120 godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 --windowed --position -10000,-10000 --resolution 1280x720 --script res://tools/beam_diagonal_shot.gd -- --seed=31337`.
 
+### Интересность: бот-ребёнок и ночи глав (ADR-005 § 9.1, § 12.1)
+
+```
+godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
+      --script res://tools/kid_playtest.gd -- --play=all
+godot --headless --path . -- --scenario=campaign_nights --seed=31337
+```
+
+* `tools/kid_playtest.gd` — проходит главы вводом героя (как ребёнок по карточке) и пишет
+  `.work/kid/play/pace.md`: длина, первое действие и первое новое, нажатий в минуту,
+  простой подряд (цель «жди», врагов рядом нет), пауза между новыми целями, кривая
+  напряжения по 10 с. Пороги — ADR-005 § 12.1. Окно нужно (крафт кликом по панели).
+* `campaign_nights` — ночи «Цвета», «Солнце», «Радуга»: пассивный бот проигрывает или
+  кончает с hp ≤ 40, активный выигрывает; врагов не меньше 8 (финал — 15).
+
 ### Приёмка мастерской (ADR-006, #318)
 
 На каждом из сидов `31337`, `4242`, `12345` запустите основной автотест и сценарии.
