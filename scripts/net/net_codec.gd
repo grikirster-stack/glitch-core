@@ -69,6 +69,8 @@ const ITEM_BYTES: int = 8
 const INPUT_BYTES: int = 26
 const OWN_BYTES: int = 6        ## без поправки позиции; с поправкой — 10
 const HELLO_MAX: int = 512      ## рукопожатие длиннее — мусор
+## Приветствие хоста несёт файл своего мира (gzip+base64) — до 64 КБ.
+const WELCOME_MAX: int = 65536
 const NICK_MAX_BYTES: int = 64  ## 16 символов UTF-8 с запасом
 
 ## Биты клавиш пакета ввода (§ 4.2.3). Дописывать только в конец.
@@ -130,7 +132,8 @@ const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid"
 const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "seed": TYPE_INT,
 		"slot": TYPE_INT, "session_name": TYPE_STRING, "nick": TYPE_STRING,
 		"mission": TYPE_STRING,   # ADR-004: id главы кампании ("" — свободная игра)
-		"biome": TYPE_STRING}     # котолёт: биом мира хоста (PROTO 33)
+		"biome": TYPE_STRING,     # котолёт: биом мира хоста (PROTO 33)
+		"pack": TYPE_STRING}      # свой мир сервера: файл gzip+base64, "" — обычный (PROTO 38)
 
 
 static func encode_hello(d: Dictionary) -> PackedByteArray:
@@ -147,7 +150,7 @@ static func encode_welcome(d: Dictionary) -> PackedByteArray:
 
 
 static func decode_welcome(b: PackedByteArray) -> Dictionary:
-	return _unpick(b, WELCOME_FIELDS)
+	return _unpick(b, WELCOME_FIELDS, WELCOME_MAX)
 
 
 static func _pick(d: Dictionary, fields: Dictionary) -> Dictionary:
@@ -164,8 +167,8 @@ static func _pick(d: Dictionary, fields: Dictionary) -> Dictionary:
 	return out
 
 
-static func _unpick(b: PackedByteArray, fields: Dictionary) -> Dictionary:
-	if b.size() < 4 or b.size() > HELLO_MAX:
+static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELLO_MAX) -> Dictionary:
+	if b.size() < 4 or b.size() > max_size:
 		return {}
 	var v = bytes_to_var(b)
 	if typeof(v) != TYPE_DICTIONARY:

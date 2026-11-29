@@ -90,6 +90,7 @@ static func gather() -> Dictionary:
 		"version": VERSION,
 		"seed": World.world_seed,
 		"biome": World.biome,   # котолёт: мир какого биома (docs/rocket.md)
+		"world_pack": WorldPack.text,   # свой мир сервера (docs/world-packs.md): "" — обычный
 		"world": World.save_state(),
 		"machines": machines,
 		"items": _items_state(),
@@ -152,6 +153,14 @@ static func apply(d: Dictionary) -> bool:
 	var sd: int = int(d.get("seed", World.world_seed))
 	# Биом мира (котолёт): старый файл — Мурград.
 	var bio: String = String(d.get("biome", Biomes.MEADOW))
+	# Свой мир сервера: файл мира из сохранения (старый сейв — обычный мир).
+	var pack_src: String = String(d.get("world_pack", ""))
+	var pack_changed: bool = pack_src != WorldPack.text
+	if pack_changed:
+		var perr: String = WorldPack.apply_text(pack_src)
+		if perr != "":
+			last_error = "файл мира в сохранении: %s" % perr
+			return false
 	# Окна — до инвентаря: предмет «в руке» панели вернётся в старый инвентарь,
 	# а не добавится к загруженному.
 	close_windows()
@@ -162,7 +171,7 @@ static func apply(d: Dictionary) -> bool:
 		World.beams.segments.clear()
 		World._apply_beam_lights()
 	# Другой мир — сначала тот же мир по сиду (терминалы, руины, таблички, лор).
-	if sd != World.world_seed or bio != World.biome or World.tiles.size() != World.W * World.H:
+	if sd != World.world_seed or bio != World.biome or World.tiles.size() != World.W * World.H or pack_changed:
 		if World.tilemap:
 			World.tilemap.clear()
 		World.biome = bio

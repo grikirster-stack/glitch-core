@@ -509,6 +509,9 @@ func chapter_count() -> int:
 
 ## Текст главы i (0..8): 3–5 фраз без заголовка. Пустая строка, если i вне диапазона.
 func chapter(i: int) -> String:
+	var own: Dictionary = WorldPack.chapter(i)   # свой мир сервера: свой текст главы
+	if not own.is_empty() and String(own["text"]) != "":
+		return String(own["text"])
 	_ensure()
 	if i < 0 or i >= _chapters.size():
 		return ""
@@ -517,6 +520,9 @@ func chapter(i: int) -> String:
 
 ## Название главы i.
 func chapter_title(i: int) -> String:
+	var own: Dictionary = WorldPack.chapter(i)
+	if not own.is_empty() and String(own["title"]) != "":
+		return String(own["title"])
 	if i < 0 or i >= CHAPTERS.size():
 		return ""
 	return String(CHAPTERS[i]["title"])

@@ -174,7 +174,7 @@ func _process(delta: float) -> void:
 	if state != State.PLAYING:
 		return
 	game_time += delta
-	advance_clock(delta / DAY_LENGTH)
+	advance_clock(delta / (DAY_LENGTH * WorldPack.day_length()))
 	_tick_cat(delta)
 	_tick_birds()
 	_tick_mobs()
@@ -1098,7 +1098,7 @@ func _tick_flora(delta: float) -> void:
 		if not is_instance_valid(pl) or not bool(pl.call("grown")):
 			continue
 		_flora_t[i] += delta
-		if _flora_t[i] >= float(info["regrow"]):
+		if _flora_t[i] >= float(info["regrow"]) / WorldPack.regrow():
 			_flora_t[i] = 0.0
 			flora[i] = int(flora[i]) + 1
 			_flora_dirty = true
@@ -1282,7 +1282,7 @@ const BIRD_SALT: int = 0x42495244   # «BIRD»
 ## Balance.BIRD_NIGHT_CHANCE по сиду мира и номеру смены — сохранение и загрузка
 ## ночь не перебрасывают. В главах кампании ночи короткие и сыграны по сценарию — птиц нет.
 func _tick_birds() -> void:
-	if mission != null or not is_night() or _bird_night == day_number:
+	if mission != null or not is_night() or _bird_night == day_number or not WorldPack.mob_on("birds"):
 		return
 	if scenario_mode and not birds_in_scenario:
 		return
@@ -1347,9 +1347,11 @@ func _tick_mobs() -> void:
 		return
 	if scenario_mode and not mobs_in_scenario:
 		return
-	_tick_giant()
-	_tick_worm()
-	if not is_night() or _ninja_night == day_number:
+	if WorldPack.mob_on("giant"):
+		_tick_giant()
+	if WorldPack.mob_on("worm"):
+		_tick_worm()
+	if not is_night() or _ninja_night == day_number or not WorldPack.mob_on("ninja"):
 		return
 	_ninja_night = day_number
 	if day_number >= Balance.NINJA_NIGHT_FROM and ninja_night_roll(World.world_seed, day_number):
@@ -1985,7 +1987,7 @@ func _net_client_process(delta: float) -> void:
 	# Смену и ночь клиенту приносит пакет хоста: свои часы их не считают.
 	var saved_nights: int = nights_survived
 	var saved_day: int = day_number
-	advance_clock(delta / DAY_LENGTH)
+	advance_clock(delta / (DAY_LENGTH * WorldPack.day_length()))
 	nights_survived = saved_nights
 	if day_number != saved_day:
 		day_number = saved_day

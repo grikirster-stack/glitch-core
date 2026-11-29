@@ -113,6 +113,8 @@ static func ensure_running(b: String, home_seed: int, session_name: String) -> i
 		args.append("--no-upnp")
 	if bind_ip != "*":
 		args.append("--mp-bind=%s" % bind_ip)
+	if WorldPack.path != "":
+		args.append("--world=%s" % ProjectSettings.globalize_path(WorldPack.path))   # тот же свой мир
 	var pid: int = OS.create_process(OS.get_executable_path(), args)
 	if pid > 0:
 		spawned[b] = pid

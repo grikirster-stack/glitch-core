@@ -58,6 +58,13 @@ func _wanted() -> bool:
 func _process(delta: float) -> void:
 	_t += delta
 	var m: String = mode_of(World.biome)
+	match WorldPack.weather():   # свой мир сервера: погода из файла
+		"snow":
+			m = "snow"
+		"spores":
+			m = "spores"
+		"none":
+			m = ""
 	if m != mode:
 		mode = m
 		_fade = 0.0

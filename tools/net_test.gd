@@ -18,7 +18,7 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 37
+const SCHEMA_PROTO: int = 38
 const SCHEMA_HASH: String = "4a4ce609b1970bd3284685954363211c"
 
 const PORT_BASE: int = 24900

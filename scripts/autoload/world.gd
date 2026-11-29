@@ -127,6 +127,22 @@ func _ready() -> void:
 	_reset_fluid()
 
 
+## Свойства тайлов поменялись (свои блоки мира сервера, WorldPack): таблицы твёрдости,
+## света и открытых сторон — заново. Атлас DB обновлён на месте: тайлсет тот же.
+func refresh_tile_tables() -> void:
+	_build_tile_light_table()
+	_build_atlas_cache()
+	_build_defense_tables()
+
+
+## Порог шума для жилы при множителе богатства m (WorldPack): m = 1 — base,
+## больше — порог ниже (жил больше), m = 0 — порог выше любого шума (жил нет).
+static func ore_threshold(base: float, m: float, k: float = 0.07) -> float:
+	if m <= 0.0:
+		return 2.0
+	return base + (1.0 - m) * k
+
+
 ## Кэш света тайлов по id — чтобы не лезть в словарь DB в горячих циклах.
 func _build_tile_light_table() -> void:
 	_tile_light_pow.resize(IDs.TILE_COUNT)
@@ -232,9 +248,12 @@ func generate(p_seed: int) -> void:
 	var n_crystal: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 0.0085, 2, world_seed + 51)
 
 	# --- 1. Высота поверхности -------------------------------------------------
+	# Свой мир сервера (WorldPack): средняя высота и холмистость (без файла — 44 и 1).
+	var base_h: float = WorldPack.gen("height", 44.0)
+	var hills: float = WorldPack.gen("hills", 1.0)
 	for x in range(W):
-		var h: float = 44.0 + n_height.get_noise_1d(float(x)) * 15.0
-		h += n_hill.get_noise_1d(float(x)) * 5.0
+		var h: float = base_h + n_height.get_noise_1d(float(x)) * 15.0 * hills
+		h += n_hill.get_noise_1d(float(x)) * 5.0 * hills
 		surface[x] = clampi(int(round(h)), 16, H - 20)
 
 	# --- 2. Заливка породы -----------------------------------------------------
@@ -251,7 +270,7 @@ func generate(p_seed: int) -> void:
 				t = IDs.T.BEDROCK
 			elif y == H - 4:
 				t = IDs.T.SCRAP_ORE
-			if crystal_biome and y > top + 2 and rng.randf() < 0.05:
+			if crystal_biome and y > top + 2 and rng.randf() < 0.05 * WorldPack.ore("crystal"):
 				t = IDs.T.CRYSTAL_ORE
 			tiles[y * W + x] = t
 		# Песок у воды
@@ -261,17 +280,22 @@ func generate(p_seed: int) -> void:
 					tiles[y * W + x] = IDs.T.SAND
 
 	# --- 3. Пещеры ------------------------------------------------------------
+	var caves: float = WorldPack.gen("caves", 1.0)
+	var c_thr1: float = 0.40 + (1.0 - caves) * 0.25
+	var c_thr2: float = 0.55 + (1.0 - caves) * 0.20
 	for x in range(W):
+		if caves <= 0.0:
+			break
 		var top: int = surface[x]
 		for y in range(top + 4, H - 3):
 			var fy: float = float(y) * 1.55
 			var v1: float = n_c1.get_noise_2d(float(x), fy)
 			var v2: float = n_c2.get_noise_2d(float(x) * 1.3, fy * 1.1)
-			if v1 > 0.40 or v2 > 0.55:
+			if v1 > c_thr1 or v2 > c_thr2:
 				tiles[y * W + x] = IDs.T.AIR
 
 	# --- 4. Норизонтальные тоннели (удобно строить базу) ----------------------
-	var tunnels: int = 4
+	var tunnels: int = int(WorldPack.gen("tunnels", 4.0))
 	for t in tunnels:
 		var base_y: float = 92.0 + float(t) * 16.0 + rng.randf_range(-6.0, 6.0)
 		var freq: float = rng.randf_range(0.018, 0.032)
@@ -289,6 +313,12 @@ func generate(p_seed: int) -> void:
 	var n_iron: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.16, 2, world_seed + 97)
 	var n_crys: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.14, 2, world_seed + 109)
 	var n_scrap: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.11, 2, world_seed + 131)
+	# Богатство руд мира сервера: множитель 1 — пороги как были, 0 — руды нет.
+	var t_coal: float = ore_threshold(0.60, WorldPack.ore("coal"))
+	var t_scrap: float = ore_threshold(0.66, WorldPack.ore("scrap"))
+	var t_copper: float = ore_threshold(0.63, WorldPack.ore("copper"))
+	var t_iron: float = ore_threshold(0.66, WorldPack.ore("iron"))
+	var t_crys: float = ore_threshold(0.70, WorldPack.ore("crystal"))
 
 	for x in range(W):
 		var top: int = surface[x]
@@ -298,23 +328,23 @@ func generate(p_seed: int) -> void:
 				continue
 			var depth: float = float(y - top) / float(H - top)
 			var v: float = n_coal.get_noise_2d(float(x), float(y))
-			if v > 0.60 and depth > 0.03:
+			if v > t_coal and depth > 0.03:
 				tiles[idx] = IDs.T.COAL_ORE
 				continue
 			v = n_scrap.get_noise_2d(float(x), float(y))
-			if v > 0.66 and depth < 0.35:
+			if v > t_scrap and depth < 0.35:
 				tiles[idx] = IDs.T.SCRAP_ORE
 				continue
 			v = n_copper.get_noise_2d(float(x), float(y))
-			if v > 0.63 and depth > 0.06:
+			if v > t_copper and depth > 0.06:
 				tiles[idx] = IDs.T.COPPER_ORE
 				continue
 			v = n_iron.get_noise_2d(float(x), float(y))
-			if v > 0.66 and depth > 0.22:
+			if v > t_iron and depth > 0.22:
 				tiles[idx] = IDs.T.IRON_ORE
 				continue
 			v = n_crys.get_noise_2d(float(x), float(y))
-			if v > 0.70 and depth > 0.45:
+			if v > t_crys and depth > 0.45:
 				tiles[idx] = IDs.T.CRYSTAL_ORE
 
 	# --- 6. Вода и лава -------------------------------------------------------
@@ -325,10 +355,11 @@ func generate(p_seed: int) -> void:
 				if tiles[y * W + x] == IDs.T.AIR:
 					tiles[y * W + x] = IDs.T.WATER
 	var n_lava: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.06, 2, world_seed + 149)
+	var t_lava: float = ore_threshold(0.55, WorldPack.gen("lava", 1.0), 0.15)
 	for x in range(W):
 		for y in range(126, H - 3):
 			var idx: int = y * W + x
-			if tiles[idx] == IDs.T.AIR and n_lava.get_noise_2d(float(x), float(y)) > 0.55:
+			if tiles[idx] == IDs.T.AIR and n_lava.get_noise_2d(float(x), float(y)) > t_lava:
 				tiles[idx] = IDs.T.LAVA
 
 	# --- 7. Деревья, трава, камни --------------------------------------------
@@ -348,7 +379,7 @@ func generate(p_seed: int) -> void:
 			continue
 		if x - last_tree_x < TREE_MIN_GAP:
 			continue
-		if rng.randf() < TREE_CHANCE:
+		if rng.randf() < TREE_CHANCE * WorldPack.gen("trees", 1.0):
 			_place_tree(x, top, rng)
 			last_tree_x = x
 	# Трава и светящиеся кристаллы — только в пустые клетки над поверхностью.
@@ -393,6 +424,10 @@ func generate(p_seed: int) -> void:
 	# --- 10a''. Снежный мир: море и озёра сверху замёрзли — лёд.
 	if biome == "snow":
 		_freeze_water()
+	# --- 10a'''. Свой мир сервера: свои блоки в породе и на поверхности, постройки.
+	if WorldPack.active():
+		_place_pack_blocks()
+		_place_pack_structures()
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
@@ -1450,6 +1485,148 @@ func _place_base(cx: int) -> void:
 		set_tile_raw(int(px), base - 1, IDs.T.PANEL)
 	# Вентиляция у базы
 	vents.append(Vector2i(cx - 13, base - 1))
+
+
+# ------------------------------------------------------------ СВОЙ МИР СЕРВЕРА (WorldPack)
+
+## Поставленные постройки файла мира: [{name, rect: Rect2i, ok}] (сводка, сценарии).
+var pack_structures: Array = []
+
+
+## Свои блоки файла в породе и на поверхности: gen.where — surface (на траве, как кочки),
+## ground (пятна поверх земли), cave (жилы на средней глубине), deep (жилы у лавы).
+func _place_pack_blocks() -> void:
+	var blocks: Array = WorldPack.data["blocks"]
+	for k in blocks.size():
+		var g: Dictionary = blocks[k]["gen"]
+		var where: String = String(g["where"])
+		var chance: float = float(g["chance"])
+		if where == "none" or chance <= 0.0:
+			continue
+		var tid: int = IDs.T.CUSTOM_0 + k
+		var r: RandomNumberGenerator = RandomNumberGenerator.new()
+		r.seed = world_seed ^ (0x5B10C + k * 7919)
+		var nz: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.14, 2, world_seed + 211 + k * 13)
+		var thr: float = 0.78 - chance * 1.6
+		for x in range(4, W - 4):
+			if absi(x - W / 2) <= 22:
+				continue
+			var top: int = surface[x]
+			match where:
+				"surface":
+					if get_tile(x, top) in [IDs.T.GRASS, IDs.T.SAND] and get_tile(x, top - 1) == IDs.T.AIR \
+							and r.randf() < chance:
+						set_tile_raw(x, top - 1, tid)
+				"ground":
+					if get_tile(x, top) in [IDs.T.GRASS, IDs.T.SAND, IDs.T.DIRT] and nz.get_noise_1d(float(x)) > thr:
+						set_tile_raw(x, top, tid)
+				_:
+					var d0: float = 0.10 if where == "cave" else 0.50
+					var d1: float = 0.50 if where == "cave" else 1.00
+					for y in range(top + 3, H - 3):
+						var depth: float = float(y - top) / float(H - top)
+						if depth < d0 or depth > d1 or get_tile(x, y) != IDs.T.STONE:
+							continue
+						if nz.get_noise_2d(float(x), float(y)) > thr:
+							set_tile_raw(x, y, tid)
+
+
+## Куда постройки файла не встают: лагерь и деревня — отрезки колонок [x0, x1).
+func _pack_keepout() -> Array:
+	var out: Array = [Vector2i(W / 2 - 20, W / 2 + 20)]
+	if village_cell.x >= 0:
+		out.append(Vector2i(village_cell.x - VILLAGE_HALF - 3, village_cell.x + VILLAGE_HALF + 4))
+	return out
+
+
+## Постройки файла: ASCII-рисунок построчно сверху вниз. Символ — блок из legend;
+## пробел — не трогать, точка — воздух. x — сдвиг середины от центра мира (лагеря);
+## place: ground — нижняя строка стоит на выровненной земле, sky — висит depth клеток
+## над землёй, underground — верх на depth клеток под землёй (комната в породе).
+func _place_pack_structures() -> void:
+	pack_structures.clear()
+	for s in WorldPack.data["structures"]:
+		var rows: Array = s["rows"]
+		var hgt: int = rows.size()
+		var wdt: int = 0
+		for row in rows:
+			wdt = maxi(wdt, String(row).length())
+		var x0: int = W / 2 + int(s["x"]) - wdt / 2
+		var rec: Dictionary = {"name": String(s["name"]), "rect": Rect2i(x0, 0, wdt, hgt), "ok": false, "why": ""}
+		pack_structures.append(rec)
+		# Лагерь, деревню и уже поставленные постройки не трогаем: постройка отъезжает
+		# к ближнему свободному месту (деревня стоит по сиду — автор её места не знает).
+		var keep: Array = _pack_keepout()
+		var want: int = x0
+		x0 = -1
+		for d in W:
+			for cand in [want + d, want - d]:
+				if x0 < 0 and cand >= 3 and cand + wdt <= W - 3 and _pack_free(keep, cand, wdt):
+					x0 = cand
+			if x0 >= 0:
+				break
+		if x0 < 0:
+			rec["why"] = "некуда поставить"
+			continue
+		if x0 != want:
+			rec["why"] = "сдвинута на %d от лагеря, деревни или другой постройки" % (x0 - want)
+		rec["rect"] = Rect2i(x0, 0, wdt, hgt)
+		var gy: int = surface[x0 + wdt / 2]
+		var bottom: int = gy - 1
+		match String(s["place"]):
+			"ground":
+				# Выровнять землю под постройкой: ниже — подсыпать, выше — срыть.
+				for x in range(x0, x0 + wdt):
+					for y in range(mini(surface[x], gy), maxi(surface[x], gy) + 1):
+						set_tile_raw(x, y, IDs.T.AIR if y < gy else (IDs.T.GRASS if y == gy else IDs.T.DIRT))
+					surface[x] = gy
+			"sky":
+				bottom = gy - 1 - int(s["depth"])
+			"underground":
+				bottom = gy + int(s["depth"]) + hgt - 1
+		var top_y: int = bottom - hgt + 1
+		if top_y < 2 or bottom > H - 5:
+			rec["why"] = "по высоте не влезает"
+			continue
+		rec["rect"] = Rect2i(x0, top_y, wdt, hgt)
+		var legend: Dictionary = s["legend"]
+		var chests: Array[Vector2i] = []
+		for ry in hgt:
+			var row2: String = String(rows[ry])
+			for cx in row2.length():
+				var ch: String = row2[cx]
+				var cell: Vector2i = Vector2i(x0 + cx, top_y + ry)
+				if ch == " ":
+					continue
+				if ch == ".":
+					set_tile_raw(cell.x, cell.y, IDs.T.AIR)
+					continue
+				var v: int = int(legend.get(ch, -2))
+				if v == -2:
+					continue
+				if v == -3:
+					set_tile_raw(cell.x, cell.y, IDs.T.AIR)
+					chests.append(cell)
+					continue
+				set_tile_raw(cell.x, cell.y, v)
+		for c in chests:
+			if MachineBase.place_machine("Chest", c):
+				var chest: Chest = machines[c]
+				for e in s["chest"]:
+					chest.receive_item(int(e[0]), int(e[1]))
+		rec["ok"] = true
+
+
+func _pack_free(keep: Array, x0: int, wdt: int) -> bool:
+	for z in keep:
+		if x0 < int(z.y) and x0 + wdt > int(z.x):
+			return false
+	for s in pack_structures:
+		if bool(s["ok"]):
+			var r: Rect2i = s["rect"]
+			if x0 < r.end.x + 2 and x0 + wdt > r.position.x - 2:
+				return false
+	return true
 
 
 ## Сундук лагеря высадки: левый край площадки. Справа от центра — коридор
@@ -4069,8 +4246,11 @@ func _place_plants() -> void:
 				_add_plant(String(gp[0]), gx, ground)
 				taken.append(gx)
 	var kinds: Array = Biomes.plant_kinds(biome)
+	if not WorldPack.plant_kinds().is_empty():
+		kinds = WorldPack.plant_kinds()   # свой мир сервера: свои виды растений
+	var wild: int = int(round(float(PLANTS_WILD) * WorldPack.plant_density()))
 	var tries: int = 0
-	while plants.size() < PLANTS_WILD + 4 and tries < 400:
+	while plants.size() < wild + 4 and tries < 400:
 		tries += 1
 		var x: int = r.randi_range(6, W - 7)
 		var ground: int = surface[x]
@@ -4095,7 +4275,8 @@ func _place_plants() -> void:
 			continue
 		_add_plant(String(kinds[r.randi_range(0, kinds.size() - 1)]), x, ground)
 		taken.append(x)
-	if Biomes.native_trees(biome):
+	var own_kinds: Array = WorldPack.plant_kinds()
+	if Biomes.native_trees(biome) and (own_kinds.is_empty() or own_kinds.has("palm")):
 		_place_palms(r, taken)
 
 
@@ -4152,7 +4333,8 @@ func _place_lakes() -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = int(world_seed) ^ LAKE_SALT
 	var tries: int = 0
-	while lakes.size() < LAKES_MAX and tries < 60:
+	var lakes_max: int = int(round(float(LAKES_MAX) * WorldPack.gen("lakes", 1.0)))
+	while lakes.size() < lakes_max and tries < 60 * maxi(1, lakes_max / LAKES_MAX):
 		tries += 1
 		var w: int = r.randi_range(14, 22)
 		var x0: int = r.randi_range(16, W - 16 - w)
@@ -4385,7 +4567,8 @@ func apply_plant_specs(specs: Array) -> void:
 func _add_plant(kind: String, x: int, ground: int) -> void:
 	# Снежный мир и грибной лес: вместо сакур, яблонь и пальм — ёлочки и гигантские
 	# грибы (у деревни и в садиках тоже).
-	if Biomes.tree_swap(biome) != "" and kind in ["sakura", "apple", "palm"]:
+	if Biomes.tree_swap(biome) != "" and kind in ["sakura", "apple", "palm"] \
+			and not WorldPack.plant_kinds().has(kind):
 		kind = Biomes.tree_swap(biome)
 	var base: Vector2 = Vector2(float(x * TILE) + TILE * 0.5, float(ground * TILE))
 	var p: Plant = Plant.create(kind, plants.size(), base)

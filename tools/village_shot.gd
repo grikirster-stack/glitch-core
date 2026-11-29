@@ -160,6 +160,13 @@ func _run() -> void:
 					cam4.global_position = target
 					cam4.reset_smoothing()
 				target = Vector2.INF
+		elif _find.begins_with("pack"):
+			# Свой мир сервера (--world=файл): камера на постройку файла номер N (--find=pack:N).
+			var idx: int = int(_find.get_slice(":", 1)) if _find.contains(":") else 0
+			var ps: Array = world.get("pack_structures")
+			if idx < ps.size():
+				var rc: Rect2i = ps[idx]["rect"]
+				target = world.cell_to_world(rc.position + rc.size / 2)
 		elif _find == "blocks":
 			# Сверка блоков: у лагеря — по столбику 2×3 каждого блока, который ставит игрок
 			# (все "tile:" предметы), над ровной землёй; под ними — земля мира.

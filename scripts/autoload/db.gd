@@ -85,8 +85,91 @@ func _build_tile_defs() -> void:
 		# Биом «Снег» (котолёт): лёд на озёрах и море; по нему скользят.
 		IDs.T.ICE: {"solid": true, "hard": 0.8, "drop": IDs.I.ICE, "light": 0.0, "name": "Лёд", "dig": true},
 		# Биом «Грибной лес»: шляпка гигантского гриба — прыгучий блок.
-		IDs.T.MUSH_CAP: {"solid": true, "hard": 0.6, "drop": IDs.I.MUSH_CAP, "light": 0.0, "name": "Шляпка гриба", "dig": true},
+		IDs.T.MUSH_CAP: {"solid": true, "hard": 0.6, "drop": IDs.I.MUSH_CAP, "light": 0.0, "name": "Шляпка гриба", "dig": true,
+				"bouncy": true},
 	}
+	tile_defs[IDs.T.ICE]["slippery"] = true
+	custom_style.clear()
+	for k in CUSTOM_SLOTS:
+		tile_defs[IDs.T.CUSTOM_0 + k] = _custom_tile_default(k)
+		custom_style.append(_custom_style_default())
+
+
+# ---------------------------------------------------------------- СВОИ БЛОКИ (мир сервера)
+# docs/world-packs.md: восемь слотов своих блоков. Без файла мира они скрыты (как снятые
+# предметы фабрики); файл мира даёт имя, цвета, узор и свойства — атлас перерисовывается.
+
+const CUSTOM_SLOTS: int = 8
+## Узоры своих блоков (рисует _paint_custom).
+const CUSTOM_PATTERNS: Array = ["plain", "bricks", "stone", "planks", "crystal", "metal", "glow",
+		"dots", "stripes", "tiles"]
+## Вид слотов: {colors: [основа, тень, блик], pattern}.
+var custom_style: Array = []
+
+
+func _custom_tile_default(k: int) -> Dictionary:
+	return {"solid": true, "hard": 1.0, "drop": IDs.I.CUSTOM_0 + k, "light": 0.0,
+			"name": "Свой блок %d" % (k + 1), "dig": false, "custom": k}
+
+
+func _custom_style_default() -> Dictionary:
+	return {"colors": [Color("#9A92A6"), Color("#6E667A"), Color("#C2BACE")], "pattern": "plain"}
+
+
+## Отрисовать и включить свои блоки мира. blocks — нормализованные записи WorldPack
+## (слот = порядок), recipes — [{out, amount, in}] по id. Атлас обновляется на месте:
+## тайлсет мира держит ту же текстуру.
+func apply_world_pack(blocks: Array, extra_recipes: Array) -> void:
+	_reset_customs()
+	for k in mini(blocks.size(), CUSTOM_SLOTS):
+		var b: Dictionary = blocks[k]
+		var tid: int = IDs.T.CUSTOM_0 + k
+		var iid: int = IDs.I.CUSTOM_0 + k
+		tile_defs[tid] = {"solid": bool(b["solid"]), "hard": float(b["hard"]), "drop": iid,
+				"light": float(b["light"]), "name": String(b["name"]), "dig": false, "custom": k,
+				"bouncy": bool(b["bouncy"]), "slippery": bool(b["slippery"])}
+		custom_style[k] = {"colors": b["colors"], "pattern": String(b["pattern"])}
+		item_defs[iid]["name"] = String(b["name"])
+		item_defs[iid]["color"] = b["colors"][0]
+		item_defs[iid]["legacy"] = false
+	for r in extra_recipes:
+		recipes.append({"out": int(r["out"]), "amount": int(r["amount"]), "in": r["in"], "station": "hand",
+				"time": 0.0, "name": "", "reveal": "", "pack": true})
+	_refresh_custom_art()
+
+
+## Вернуть свои блоки и рецепты к виду без файла мира.
+func reset_world_pack() -> void:
+	_reset_customs()
+	_refresh_custom_art()
+
+
+func _reset_customs() -> void:
+	custom_style.clear()
+	for k in CUSTOM_SLOTS:
+		custom_style.append(_custom_style_default())
+		tile_defs[IDs.T.CUSTOM_0 + k] = _custom_tile_default(k)
+		if item_defs.has(IDs.I.CUSTOM_0 + k):
+			item_defs[IDs.I.CUSTOM_0 + k]["name"] = "Свой блок %d" % (k + 1)
+			item_defs[IDs.I.CUSTOM_0 + k]["legacy"] = true
+	recipes = recipes.filter(func(r: Dictionary) -> bool: return not bool(r.get("pack", false)))
+
+
+func _refresh_custom_art() -> void:
+	for k in CUSTOM_SLOTS:
+		item_textures.erase(IDs.I.CUSTOM_0 + k)
+	if atlas_texture != null:
+		_build_atlas()
+
+
+## Прыгучий блок (шляпка гриба, свои блоки): упал — подбросило.
+func tile_bouncy(id: int) -> bool:
+	return bool(tile_def(id).get("bouncy", false))
+
+
+## Скользкий блок (лёд, свои блоки): разгон и торможение медленнее.
+func tile_slippery(id: int) -> bool:
+	return bool(tile_def(id).get("slippery", false))
 
 
 func tile_def(id: int) -> Dictionary:
@@ -185,6 +268,9 @@ func tile_color(id: int) -> Color:
 			return PAL["ice"]
 		IDs.T.MUSH_CAP:
 			return PAL["cap"]
+		IDs.T.CUSTOM_0, IDs.T.CUSTOM_1, IDs.T.CUSTOM_2, IDs.T.CUSTOM_3, IDs.T.CUSTOM_4, \
+				IDs.T.CUSTOM_5, IDs.T.CUSTOM_6, IDs.T.CUSTOM_7:
+			return custom_style[id - IDs.T.CUSTOM_0]["colors"][0]
 		_:
 			return PAL["metal_d"]
 
@@ -317,6 +403,10 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.SPORE, "Спора", Color("#B48CE0"), "spore", 30, "")
 	# Глина: копка земли и травы; ставится блоком глины. Горелка — камень и глина.
 	_add_item_def(IDs.I.CLAY, "Глина", PAL["s_hi"], "clay", 99, "tile:%d" % IDs.T.DIRT)
+	# Свои блоки мира сервера: скрыты (legacy), пока файл мира их не опишет.
+	for k in CUSTOM_SLOTS:
+		_add_item_def(IDs.I.CUSTOM_0 + k, "Свой блок %d" % (k + 1), Color("#9A92A6"), "block", 99,
+				"tile:%d" % (IDs.T.CUSTOM_0 + k), 0, true)
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -674,7 +764,12 @@ func _build_atlas() -> void:
 				atlas_cells.append(c)
 				atlas_of_tile[id] = c
 	_tex_cache.clear()
-	atlas_texture = ImageTexture.create_from_image(img)
+	# Перерисовка (свои блоки мира): та же текстура — тайлсет мира её и держит.
+	if atlas_texture != null and atlas_texture.get_width() == img.get_width() \
+			and atlas_texture.get_height() == img.get_height():
+		atlas_texture.update(img)
+	else:
+		atlas_texture = ImageTexture.create_from_image(img)
 
 
 ## Кромки открытых сторон в порядке рендеров: бока, потолок, верх (верх — поверх углов).
@@ -819,8 +914,95 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 		IDs.T.MUSH_CAP:
 			_paint_cap(t, rng)
 		_:
-			_paint_built(t, id, rng)
+			if id >= IDs.T.CUSTOM_0 and id <= IDs.T.CUSTOM_7:
+				_paint_custom(t, custom_style[id - IDs.T.CUSTOM_0], rng)
+			else:
+				_paint_built(t, id, rng)
 	return t
+
+
+## Свой блок мира: узор из CUSTOM_PATTERNS тремя цветами файла (основа, тень, блик).
+## Всё в сетке пикселей тайла, свет слева сверху — как у остальных блоков.
+func _paint_custom(t: Image, st: Dictionary, rng: RandomNumberGenerator) -> void:
+	var cols: Array = st["colors"]
+	var base: Color = cols[0]
+	var dark: Color = cols[1]
+	var hi: Color = cols[2]
+	var n: int = TILE_SIZE - 1
+	match String(st["pattern"]):
+		"bricks":
+			_rect(t, 0, 0, 16, 16, base)
+			for row in 4:
+				var y: int = row * 4
+				_rect(t, 0, y + 3, 16, 1, dark)
+				var off: int = 0 if row % 2 == 0 else 4
+				for bx in range(off, 16 + off, 8):
+					t.set_pixel(posmod(bx + 7, 16), y, dark)
+					t.set_pixel(posmod(bx + 7, 16), y + 1, dark)
+					t.set_pixel(posmod(bx + 7, 16), y + 2, dark)
+					for k in 6:
+						t.set_pixel(posmod(bx + k, 16), y, hi)
+		"stone":
+			_felt(t, base, dark, hi, rng, 0.7)
+			_pebbles(t, dark, hi, rng, 2)
+		"planks":
+			for y in TILE_SIZE:
+				for x in TILE_SIZE:
+					var pc: Color = base
+					if y % 4 == 0:
+						pc = hi
+					elif y % 4 == 3:
+						pc = dark
+					elif rng.randf() < 0.12:
+						pc = base.lerp(dark, 0.5)
+					t.set_pixel(x, y, pc)
+			for y2 in [1, 9]:
+				t.set_pixel(2, y2, dark)
+				t.set_pixel(13, y2 + 4, dark)
+		"crystal":
+			_rect(t, 0, 0, 16, 16, dark)
+			for v in 3:
+				var cx: int = 2 + v * 5
+				var top: int = 2 + (v * 5) % 4
+				_rect(t, cx, top, 3, 14 - top, base)
+				_rect(t, cx, top, 1, 14 - top, hi)
+				t.set_pixel(cx + 1, top, Color.WHITE)
+		"metal":
+			_rect(t, 0, 0, 16, 16, base)
+			_rect(t, 0, 0, 16, 1, hi)
+			_rect(t, 0, 0, 1, 16, hi)
+			_rect(t, 0, n, 16, 1, dark)
+			_rect(t, n, 0, 1, 16, dark)
+			for q in [Vector2i(2, 2), Vector2i(13, 2), Vector2i(2, 13), Vector2i(13, 13)]:
+				t.set_pixel(q.x, q.y, dark)
+				t.set_pixel(q.x - 1, q.y - 1, hi)
+		"glow":
+			_rect(t, 0, 0, 16, 16, dark)
+			_rect(t, 3, 3, 10, 10, base)
+			_rect(t, 5, 5, 6, 6, hi)
+			_rect(t, 7, 7, 2, 2, Color.WHITE)
+		"dots":
+			_felt(t, base, base.lerp(dark, 0.4), base.lerp(hi, 0.3), rng, 0.5)
+			for s in [Vector2i(3, 3), Vector2i(10, 2), Vector2i(7, 8), Vector2i(2, 11), Vector2i(12, 11)]:
+				_rect(t, s.x, s.y, 2, 2, hi)
+		"stripes":
+			for y in TILE_SIZE:
+				for x in TILE_SIZE:
+					t.set_pixel(x, y, hi if ((x + y) / 4) % 2 == 0 else base)
+			_rect(t, 0, n, 16, 1, dark)
+		"tiles":
+			# Кафель: четыре глянцевые плитки 7×7, швы цвета тени, блик в углу каждой.
+			_rect(t, 0, 0, 16, 16, dark)
+			for ty in 2:
+				for tx in 2:
+					_rect(t, tx * 8, ty * 8, 7, 7, base)
+					_rect(t, tx * 8, ty * 8, 7, 1, hi)
+					_rect(t, tx * 8, ty * 8, 1, 7, hi)
+					t.set_pixel(tx * 8 + 2, ty * 8 + 2, Color.WHITE)
+		_:
+			_felt(t, base, base.lerp(dark, 0.5), base.lerp(hi, 0.5), rng, 0.4)
+			_rect(t, 0, 0, 16, 1, hi)
+			_rect(t, 0, n, 16, 1, dark)
 
 
 ## Мицелий (грибной лес): сиреневый пушистый ковёр 3–5 px, нити свисают в землю,

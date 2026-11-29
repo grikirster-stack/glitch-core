@@ -1,0 +1,588 @@
+class_name WorldPack
+extends RefCounted
+## Свой мир сервера (docs/world-packs.md): один JSON-файл описывает карту — рельеф,
+## богатство руд, растения, погоду и небо, свои блоки (до 8), рецепты, постройки
+## «ASCII-рисунком», жителей с их заданиями, главы журнала и правила (длина суток,
+## гравитация, прыжок, урон от падения, опасность ночи, какие мобы есть, стартовый набор).
+##
+## Файл пишет человек или ЛЛМ (tools/worldsmith): проверка — `--pack-check=файл`
+## (ошибки и предупреждения по-русски, сводка мира и картинка-превью), сервер —
+## `--server --world=файл`. Клиенты получают тот же текст в приветствии сети и строят
+## тот же мир; сейв хранит текст, загрузка применяет его снова.
+##
+## Без файла всё как раньше: data пустой, геттеры отдают значения по умолчанию.
+
+const FORMAT: String = "glitch-world/1"
+## Текст файла длиннее — отказ (по сети он идёт в приветствии).
+const MAX_BYTES: int = 48000
+const MAX_STRUCT_W: int = 48
+const MAX_STRUCT_H: int = 40
+const MAX_STRUCTURES: int = 12
+const MAX_RECIPES: int = 16
+const MAX_INTRO: int = 6
+const BIOMES_OK: Array = ["meadow", "snow", "mushroom"]
+const WEATHER_OK: Array = ["auto", "none", "snow", "spores"]
+const WHERE_OK: Array = ["none", "surface", "ground", "cave", "deep"]
+const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom"]
+const MOBS: Array = ["ninja", "worm", "birds", "giant"]
+
+## Применённый мир ({} — обычный).
+static var data: Dictionary = {}
+## Текст применённого файла (сеть, сейв).
+static var text: String = ""
+## Свой блок: ключ → номер слота.
+static var _slots: Dictionary = {}
+## Почему не прочитался файл (read_file).
+static var last_error: String = ""
+## Путь файла (--world=): процессы биомов вселенной получают тот же.
+static var path: String = ""
+
+
+static func active() -> bool:
+	return not data.is_empty()
+
+
+# ------------------------------------------------------------------ ПО УМОЛЧАНИЮ
+
+static func defaults() -> Dictionary:
+	return {
+		"format": FORMAT, "id": "", "title": "", "author": "", "description": "",
+		"lore": {"intro": [], "chapters": []},
+		"world": {"biome": "meadow", "height": 44, "hills": 1.0, "caves": 1.0, "tunnels": 4,
+				"lava": 1.0, "trees": 1.0, "lakes": 1.0,
+				"ores": {"coal": 1.0, "copper": 1.0, "iron": 1.0, "crystal": 1.0, "scrap": 1.0},
+				"plants": {"density": 1.0, "kinds": []},
+				"weather": "auto", "sky": {}},
+		"rules": {"day_length": 1.0, "night_danger": 1.0, "phantoms": true,
+				"mobs": {"ninja": true, "worm": true, "birds": true, "giant": true},
+				"fall_damage": 1.0, "gravity": 1.0, "jump": 1.0, "regrow": 1.0,
+				"starter_kit": null, "starter_extra": []},
+		"blocks": [], "recipes": [], "npcs": [], "structures": [],
+	}
+
+
+# ------------------------------------------------------------------ ГЕТТЕРЫ (без файла — 1.0)
+
+static func _num(sect: String, key: String, def: float) -> float:
+	if data.is_empty():
+		return def
+	return float((data.get(sect, {}) as Dictionary).get(key, def))
+
+
+static func gravity() -> float:
+	return _num("rules", "gravity", 1.0)
+
+
+static func jump() -> float:
+	return _num("rules", "jump", 1.0)
+
+
+static func fall_damage() -> float:
+	return _num("rules", "fall_damage", 1.0)
+
+
+static func day_length() -> float:
+	return _num("rules", "day_length", 1.0)
+
+
+static func night_danger() -> float:
+	if not data.is_empty() and not bool(data["rules"]["phantoms"]):
+		return 0.0
+	return _num("rules", "night_danger", 1.0)
+
+
+static func regrow() -> float:
+	return _num("rules", "regrow", 1.0)
+
+
+static func mob_on(kind: String) -> bool:
+	if data.is_empty():
+		return true
+	return bool((data["rules"]["mobs"] as Dictionary).get(kind, true))
+
+
+static func gen(key: String, def: float) -> float:
+	return _num("world", key, def)
+
+
+static func ore(kind: String) -> float:
+	if data.is_empty():
+		return 1.0
+	return float((data["world"]["ores"] as Dictionary).get(kind, 1.0))
+
+
+## Базовый биом мира файла ("" — нет файла).
+static func biome() -> String:
+	return String(data["world"]["biome"]) if not data.is_empty() else ""
+
+
+## Погода: "snow", "spores", "none" или "" — по биому.
+static func weather() -> String:
+	if data.is_empty():
+		return ""
+	var w: String = String(data["world"]["weather"])
+	return "" if w == "auto" else w
+
+
+## Небо файла: {day: [верх, горизонт], dusk, night, far: [дальний, ближний]} или {}.
+static func sky() -> Dictionary:
+	return data["world"]["sky"] if not data.is_empty() else {}
+
+
+## Растения генератора: виды (пусто — по биому) и множитель числа.
+static func plant_kinds() -> Array:
+	return data["world"]["plants"]["kinds"] if not data.is_empty() else []
+
+
+static func plant_density() -> float:
+	return float(data["world"]["plants"]["density"]) if not data.is_empty() else 1.0
+
+
+static func intro() -> Array:
+	return data["lore"]["intro"] if not data.is_empty() else []
+
+
+## Своя глава журнала i: {title, text} или {}.
+static func chapter(i: int) -> Dictionary:
+	if data.is_empty():
+		return {}
+	var ch: Array = data["lore"]["chapters"]
+	return ch[i] if i >= 0 and i < ch.size() else {}
+
+
+static func title() -> String:
+	return String(data.get("title", "")) if not data.is_empty() else ""
+
+
+# ------------------------------------------------------------------ КЛЮЧИ ПРЕДМЕТОВ И БЛОКОВ
+
+## Предмет по ключу файла: "STONE", "APPLE", "custom:<ключ своего блока>". −1 — нет такого.
+static func item_id(key: String, slots = null) -> int:
+	var sl: Dictionary = slots if slots != null else _slots
+	var k: String = key.strip_edges()
+	if k.begins_with("custom:"):
+		var s: int = int(sl.get(k.substr(7), -1))
+		return IDs.I.CUSTOM_0 + s if s >= 0 else -1
+	var i: int = IDs.I.keys().find(k.to_upper())
+	if i <= 0 or (i >= IDs.I.CUSTOM_0 and i <= IDs.I.CUSTOM_7):
+		return -1
+	if DB.item_legacy(i):
+		return -1
+	return i
+
+
+## Блок по ключу: "STONE", "GLASS", "custom:<ключ>"; "air" — воздух. −1 — нет такого.
+static func tile_id(key: String, slots = null) -> int:
+	var sl: Dictionary = slots if slots != null else _slots
+	var k: String = key.strip_edges()
+	if k.to_lower() == "air":
+		return IDs.T.AIR
+	if k.begins_with("custom:"):
+		var s: int = int(sl.get(k.substr(7), -1))
+		return IDs.T.CUSTOM_0 + s if s >= 0 else -1
+	var i: int = IDs.T.keys().find(k.to_upper())
+	if i < 0 or (i >= IDs.T.CUSTOM_0 and i <= IDs.T.CUSTOM_7):
+		return -1
+	if i in [IDs.T.BEDROCK, IDs.T.RELAY_CORE, IDs.T.AIRLOCK, IDs.T.AIRLOCK_OPEN]:
+		return -1
+	return i
+
+
+# ------------------------------------------------------------------ РАЗБОР И ПРОВЕРКА
+
+## Разобрать и проверить текст файла. {ok, pack, errors, warnings}: pack — нормализованный
+## (числа в пределах, ключи — в id), errors — почему нельзя, warnings — что поправлено.
+static func parse(src: String) -> Dictionary:
+	var errors: Array = []
+	var warns: Array = []
+	if src.to_utf8_buffer().size() > MAX_BYTES:
+		errors.append("файл больше %d байт" % MAX_BYTES)
+		return {"ok": false, "pack": {}, "errors": errors, "warnings": warns}
+	var j: JSON = JSON.new()
+	if j.parse(src) != OK:
+		errors.append("JSON: строка %d: %s" % [j.get_error_line(), j.get_error_message()])
+		return {"ok": false, "pack": {}, "errors": errors, "warnings": warns}
+	if not (j.data is Dictionary):
+		errors.append("корень файла — не объект {}")
+		return {"ok": false, "pack": {}, "errors": errors, "warnings": warns}
+	var src_d: Dictionary = j.data
+	var p: Dictionary = defaults()
+	if String(src_d.get("format", "")) != FORMAT:
+		warns.append("format: ждали «%s»" % FORMAT)
+	for k in src_d.keys():
+		if not p.has(k):
+			warns.append("неизвестный раздел «%s» — пропущен" % k)
+	for k in ["id", "title", "author", "description"]:
+		p[k] = _str(src_d.get(k, ""), 80 if k != "description" else 400)
+	if String(p["id"]) == "":
+		p["id"] = _slug(String(p["title"]))
+	if String(p["title"]) == "":
+		errors.append("нужно название мира: title")
+	_parse_lore(src_d.get("lore", {}), p, warns)
+	_parse_world(src_d.get("world", {}), p, warns)
+	_parse_blocks(src_d.get("blocks", []), p, errors, warns)
+	var slots: Dictionary = {}
+	for k in (p["blocks"] as Array).size():
+		slots[String(p["blocks"][k]["key"])] = k
+	_parse_rules(src_d.get("rules", {}), p, slots, errors, warns)
+	_parse_recipes(src_d.get("recipes", []), p, slots, errors, warns)
+	_parse_npcs(src_d.get("npcs", []), p, slots, errors, warns)
+	_parse_structures(src_d.get("structures", []), p, slots, errors, warns)
+	return {"ok": errors.is_empty(), "pack": p, "errors": errors, "warnings": warns}
+
+
+static func _parse_lore(v, p: Dictionary, warns: Array) -> void:
+	if not (v is Dictionary):
+		return
+	var intro: Array = []
+	for s in _arr(v.get("intro", [])):
+		if intro.size() >= MAX_INTRO:
+			warns.append("lore.intro: больше %d строк — лишние пропущены" % MAX_INTRO)
+			break
+		intro.append(_str(s, 160))
+	p["lore"]["intro"] = intro
+	var chs: Array = []
+	for c in _arr(v.get("chapters", [])):
+		if chs.size() >= 9:
+			warns.append("lore.chapters: глав журнала 9 — лишние пропущены")
+			break
+		if c is Dictionary:
+			chs.append({"title": _str(c.get("title", ""), 40), "text": _str(c.get("text", ""), 700)})
+	p["lore"]["chapters"] = chs
+
+
+static func _parse_world(v, p: Dictionary, warns: Array) -> void:
+	if not (v is Dictionary):
+		return
+	var w: Dictionary = p["world"]
+	var b: String = String(v.get("biome", "meadow"))
+	if not BIOMES_OK.has(b):
+		warns.append("world.biome «%s»: можно %s — взят meadow" % [b, ", ".join(BIOMES_OK)])
+		b = "meadow"
+	w["biome"] = b
+	w["height"] = int(_clamp(v, "height", 44.0, 24.0, 90.0, warns, "world"))
+	for k in [["hills", 0.0, 3.0], ["caves", 0.0, 2.0], ["lava", 0.0, 2.0], ["trees", 0.0, 3.0], ["lakes", 0.0, 3.0]]:
+		w[k[0]] = _clamp(v, k[0], 1.0, k[1], k[2], warns, "world")
+	w["tunnels"] = int(_clamp(v, "tunnels", 4.0, 0.0, 8.0, warns, "world"))
+	var ores = v.get("ores", {})
+	if ores is Dictionary:
+		for k2 in w["ores"].keys():
+			w["ores"][k2] = _clamp(ores, k2, 1.0, 0.0, 3.0, warns, "world.ores")
+	var pl = v.get("plants", {})
+	if pl is Dictionary:
+		w["plants"]["density"] = _clamp(pl, "density", 1.0, 0.0, 3.0, warns, "world.plants")
+		var kinds: Array = []
+		for kk in _arr(pl.get("kinds", [])):
+			if PLANT_KINDS.has(String(kk)):
+				kinds.append(String(kk))
+			else:
+				warns.append("world.plants.kinds: «%s» — нет такого (есть %s)" % [kk, ", ".join(PLANT_KINDS)])
+		w["plants"]["kinds"] = kinds
+	var we: String = String(v.get("weather", "auto"))
+	w["weather"] = we if WEATHER_OK.has(we) else "auto"
+	var sky = v.get("sky", {})
+	if sky is Dictionary and not sky.is_empty():
+		var out: Dictionary = {}
+		for ph in ["day", "dusk", "night", "far"]:
+			var pair: Array = _arr(sky.get(ph, []))
+			if pair.size() == 2 and _is_color(pair[0]) and _is_color(pair[1]):
+				out[ph] = [Color(String(pair[0])), Color(String(pair[1]))]
+			elif sky.has(ph):
+				warns.append("world.sky.%s: нужно два цвета \"#RRGGBB\"" % ph)
+		if out.has("day") and out.has("dusk") and out.has("night"):
+			if not out.has("far"):
+				out["far"] = [(out["day"][0] as Color).lerp(out["day"][1], 0.5), (out["day"][0] as Color).darkened(0.15)]
+			w["sky"] = out
+		else:
+			warns.append("world.sky: нужны day, dusk и night — небо по биому")
+
+
+static func _parse_blocks(v, p: Dictionary, errors: Array, warns: Array) -> void:
+	var out: Array = []
+	for b in _arr(v):
+		if out.size() >= DB.CUSTOM_SLOTS:
+			warns.append("blocks: своих блоков не больше %d — лишние пропущены" % DB.CUSTOM_SLOTS)
+			break
+		if not (b is Dictionary):
+			continue
+		var key: String = _slug(String(b.get("key", "")))
+		if key == "":
+			errors.append("blocks[%d]: нужен key (латиница, цифры, _)" % out.size())
+			continue
+		var cols: Array = []
+		for c in _arr(b.get("colors", [])):
+			if _is_color(c):
+				cols.append(Color(String(c)))
+		if cols.is_empty():
+			errors.append("blocks «%s»: colors — 1–3 цвета \"#RRGGBB\" (основа, тень, блик)" % key)
+			continue
+		if cols.size() < 2:
+			cols.append((cols[0] as Color).darkened(0.3))
+		if cols.size() < 3:
+			cols.append((cols[0] as Color).lightened(0.3))
+		var pat: String = String(b.get("pattern", "plain"))
+		if not DB.CUSTOM_PATTERNS.has(pat):
+			warns.append("blocks «%s»: pattern «%s» — нет такого (есть %s), взят plain" % [key, pat, ", ".join(DB.CUSTOM_PATTERNS)])
+			pat = "plain"
+		var g = b.get("gen", {})
+		var where: String = String(g.get("where", "none")) if g is Dictionary else "none"
+		if not WHERE_OK.has(where):
+			warns.append("blocks «%s»: gen.where «%s» — можно %s" % [key, where, ", ".join(WHERE_OK)])
+			where = "none"
+		out.append({"key": key, "name": _str(b.get("name", key), 32), "colors": cols.slice(0, 3), "pattern": pat,
+				"hard": _clamp(b, "hard", 1.0, 0.2, 6.0, warns, "blocks." + key),
+				"light": _clamp(b, "light", 0.0, 0.0, 1.0, warns, "blocks." + key),
+				"solid": bool(b.get("solid", true)), "bouncy": bool(b.get("bouncy", false)),
+				"slippery": bool(b.get("slippery", false)),
+				"gen": {"where": where, "chance": _clamp(g if g is Dictionary else {}, "chance", 0.02, 0.0, 0.3, warns, "blocks." + key)}})
+	p["blocks"] = out
+
+
+static func _parse_rules(v, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
+	if not (v is Dictionary):
+		return
+	var r: Dictionary = p["rules"]
+	for k in [["day_length", 0.25, 4.0], ["night_danger", 0.0, 3.0], ["fall_damage", 0.0, 3.0],
+			["gravity", 0.3, 2.0], ["jump", 0.5, 2.0], ["regrow", 0.25, 4.0]]:
+		r[k[0]] = _clamp(v, k[0], 1.0, k[1], k[2], warns, "rules")
+	r["phantoms"] = bool(v.get("phantoms", true))
+	var mobs = v.get("mobs", {})
+	if mobs is Dictionary:
+		for m in MOBS:
+			r["mobs"][m] = bool(mobs.get(m, true))
+	if v.has("starter_kit"):
+		r["starter_kit"] = _items(v["starter_kit"], slots, errors, "rules.starter_kit", 12)
+	r["starter_extra"] = _items(v.get("starter_extra", []), slots, errors, "rules.starter_extra", 8)
+
+
+static func _parse_recipes(v, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
+	var out: Array = []
+	for r in _arr(v):
+		if out.size() >= MAX_RECIPES:
+			warns.append("recipes: не больше %d — лишние пропущены" % MAX_RECIPES)
+			break
+		if not (r is Dictionary):
+			continue
+		var oid: int = item_id(String(r.get("out", "")), slots)
+		if oid < 0:
+			errors.append("recipes: out «%s» — нет такого предмета" % r.get("out", ""))
+			continue
+		var ins: Dictionary = {}
+		for pair in _items(r.get("in", []), slots, errors, "recipes «%s».in" % r.get("out", ""), 4):
+			ins[int(pair[0])] = int(ins.get(int(pair[0]), 0)) + int(pair[1])
+		if ins.is_empty():
+			errors.append("recipes «%s»: in — список [[\"ПРЕДМЕТ\", сколько], …]" % r.get("out", ""))
+			continue
+		out.append({"out": oid, "amount": clampi(int(r.get("count", 1)), 1, 99), "in": ins})
+	p["recipes"] = out
+
+
+static func _parse_npcs(v, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
+	var out: Array = []
+	for n in _arr(v):
+		if not (n is Dictionary):
+			continue
+		var i: int = int(n.get("i", -1))
+		if i < 0 or i >= Village.NPCS.size():
+			errors.append("npcs: i — номер жителя 0..%d" % (Village.NPCS.size() - 1))
+			continue
+		var o: Dictionary = {"i": i}
+		for k in ["name", "role", "hello", "thanks"]:
+			if n.has(k):
+				o[k] = _str(n[k], 28 if k == "name" else 160)
+		if n.has("quests"):
+			var q: Array = _items(n["quests"], slots, errors, "npcs[%d].quests" % i, 6)
+			if not q.is_empty():
+				o["quests"] = q
+		if n.has("rewards"):
+			var rw: Array = _items(n["rewards"], slots, errors, "npcs[%d].rewards" % i, 6)
+			if not rw.is_empty():
+				o["rewards"] = rw
+		var look = n.get("look", null)
+		if look is Array and look.size() == 4:
+			o["look"] = [clampi(int(look[0]), 0, 15), clampi(int(look[1]), 4, 7), clampi(int(look[2]), 0, 4),
+					clampi(int(look[3]), 0, 3)]
+		out.append(o)
+	p["npcs"] = out
+
+
+static func _parse_structures(v, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
+	var out: Array = []
+	for s in _arr(v):
+		if out.size() >= MAX_STRUCTURES:
+			warns.append("structures: не больше %d — лишние пропущены" % MAX_STRUCTURES)
+			break
+		if not (s is Dictionary):
+			continue
+		var nm: String = _str(s.get("name", "постройка %d" % (out.size() + 1)), 40)
+		var rows: Array = []
+		for r in _arr(s.get("rows", [])):
+			rows.append(String(r))
+		if rows.is_empty() or rows.size() > MAX_STRUCT_H:
+			errors.append("structures «%s»: rows — 1..%d строк" % [nm, MAX_STRUCT_H])
+			continue
+		var wmax: int = 0
+		for r2 in rows:
+			wmax = maxi(wmax, String(r2).length())
+		if wmax > MAX_STRUCT_W:
+			errors.append("structures «%s»: строка длиннее %d символов" % [nm, MAX_STRUCT_W])
+			continue
+		var legend: Dictionary = {}
+		var lg = s.get("legend", {})
+		if lg is Dictionary:
+			for ch in lg.keys():
+				if String(ch).length() != 1:
+					errors.append("structures «%s»: в legend ключ «%s» — один символ" % [nm, ch])
+					continue
+				var val: String = String(lg[ch])
+				if val == "keep":
+					legend[String(ch)] = -2
+				elif val == "chest":
+					legend[String(ch)] = -3
+				else:
+					var tid: int = tile_id(val, slots)
+					if tid < 0:
+						errors.append("structures «%s»: legend «%s» = «%s» — нет такого блока" % [nm, ch, val])
+						continue
+					legend[String(ch)] = tid
+		# Символы без легенды: пробел — «не трогать», точка — воздух.
+		var unknown: Dictionary = {}
+		for r3 in rows:
+			for c in String(r3):
+				if not legend.has(c) and c != " " and c != ".":
+					unknown[c] = true
+		if not unknown.is_empty():
+			errors.append("structures «%s»: символы без legend: %s" % [nm, "".join(PackedStringArray(unknown.keys()))])
+			continue
+		var place: String = String(s.get("place", "ground"))
+		if not ["ground", "sky", "underground"].has(place):
+			warns.append("structures «%s»: place «%s» — можно ground, sky, underground" % [nm, place])
+			place = "ground"
+		out.append({"name": nm, "x": clampi(int(s.get("x", 40)), -300, 300), "place": place,
+				"depth": clampi(int(s.get("depth", 12)), 0, 60), "rows": rows, "legend": legend,
+				"chest": _items(s.get("chest", []), slots, errors, "structures «%s».chest" % nm, 8)})
+	p["structures"] = out
+
+
+## [["ПРЕДМЕТ", n], …] → [[id, n], …]; ошибки — в errors.
+static func _items(v, slots: Dictionary, errors: Array, where: String, max_n: int) -> Array:
+	var out: Array = []
+	for e in _arr(v):
+		if not (e is Array) or e.size() != 2:
+			errors.append("%s: элемент — [\"ПРЕДМЕТ\", сколько]" % where)
+			continue
+		var id: int = item_id(String(e[0]), slots)
+		if id < 0:
+			errors.append("%s: «%s» — нет такого предмета" % [where, e[0]])
+			continue
+		out.append([id, clampi(int(e[1]), 1, 999)])
+		if out.size() >= max_n:
+			break
+	return out
+
+
+static func _clamp(d, key: String, def: float, lo: float, hi: float, warns: Array, where: String) -> float:
+	if not (d is Dictionary) or not d.has(key):
+		return def
+	var x = d[key]
+	if typeof(x) != TYPE_FLOAT and typeof(x) != TYPE_INT:
+		warns.append("%s.%s: нужно число" % [where, key])
+		return def
+	var f: float = float(x)
+	if f < lo or f > hi:
+		warns.append("%s.%s = %s: можно %s..%s — поправлено" % [where, key, str(x), str(lo), str(hi)])
+	return clampf(f, lo, hi)
+
+
+static func _arr(v) -> Array:
+	return v if v is Array else []
+
+
+static func _str(v, n: int) -> String:
+	return String(v).strip_edges().substr(0, n) if v != null else ""
+
+
+static func _is_color(v) -> bool:
+	var s: String = String(v)
+	return s.begins_with("#") and (s.length() == 7 or s.length() == 9) and s.substr(1).is_valid_hex_number()
+
+
+static func _slug(s: String) -> String:
+	var out: String = ""
+	for c in s.to_lower():
+		var u: int = c.unicode_at(0)
+		if (u >= 0x61 and u <= 0x7A) or (u >= 0x30 and u <= 0x39) or c == "_":
+			out += c
+		elif c == " " or c == "-":
+			out += "_"
+	return out.substr(0, 32)
+
+
+# ------------------------------------------------------------------ ПРИМЕНИТЬ / СНЯТЬ
+
+## Применить текст файла. "" — применён; иначе текст первой ошибки.
+static func apply_text(src: String) -> String:
+	if src.strip_edges() == "":
+		clear()
+		return ""
+	if src == text and active():
+		return ""
+	var r: Dictionary = parse(src)
+	if not bool(r["ok"]):
+		return String(r["errors"][0])
+	apply(r["pack"], src)
+	return ""
+
+
+static func apply(p: Dictionary, src: String) -> void:
+	data = p
+	text = src
+	_slots.clear()
+	for k in (p["blocks"] as Array).size():
+		_slots[String(p["blocks"][k]["key"])] = k
+	DB.apply_world_pack(p["blocks"], p["recipes"])
+	var ov: Dictionary = {}
+	for n in p["npcs"]:
+		ov[int(n["i"])] = n
+	Village.overrides = ov
+	World.refresh_tile_tables()
+
+
+static func clear() -> void:
+	if data.is_empty():
+		return
+	data = {}
+	text = ""
+	_slots.clear()
+	DB.reset_world_pack()
+	Village.overrides = {}
+	World.refresh_tile_tables()
+
+
+## Читать файл с диска (res://, user:// или путь ОС). "" при ошибке — почему, в last_error.
+static func read_file(path: String) -> String:
+	last_error = ""
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		last_error = "не открыть «%s»: %s" % [path, error_string(FileAccess.get_open_error())]
+		return ""
+	var s: String = f.get_as_text()
+	f.close()
+	return s
+
+
+# ------------------------------------------------------------------ СЕТЬ
+
+## Текст файла для приветствия: gzip + base64 ("" — без файла).
+static func wire() -> String:
+	if text == "":
+		return ""
+	return Marshalls.raw_to_base64(text.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+
+
+static func from_wire(s: String) -> String:
+	if s == "":
+		return ""
+	var raw: PackedByteArray = Marshalls.base64_to_raw(s)
+	var out: PackedByteArray = raw.decompress_dynamic(MAX_BYTES * 2, FileAccess.COMPRESSION_GZIP)
+	return out.get_string_from_utf8()

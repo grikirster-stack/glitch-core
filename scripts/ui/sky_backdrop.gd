@@ -247,6 +247,7 @@ var _relief: ImageTexture = null
 var _pal: Array[Dictionary] = []
 ## Биом, под который собраны палитры (сменился перелётом — пересобрать).
 var _pal_biome: String = ""
+var _pal_pack: int = 0
 
 # ---------------------------------------------- СЧЁТЧИКИ (для замеров)
 ## Время в _process и отрисовке неба, мкс (tools/hud_probe.gd).
@@ -303,7 +304,7 @@ func _process(delta: float) -> void:
 			_mat.set_shader_parameter("cam", c)
 	# Цвета фазы суток и солнце: сверка раз в GRADIENT_CHECK_SEC, в 8-битной точности.
 	_grad_t -= delta
-	if _pal_biome != World.biome:
+	if _pal_biome != World.biome or _pal_pack != WorldPack.text.hash():
 		_build_palettes()
 		_key = PackedInt32Array()
 		_grad_t = 0.0
@@ -384,9 +385,16 @@ func _build_palettes() -> void:
 			far = FAR_MUSH
 			far2 = FAR2_MUSH
 			skies = [SKY_DAY_MUSH, SKY_DUSK_MUSH, SKY_NIGHT_MUSH]
+	# Свой мир сервера: небо и дали из файла.
+	_pal_pack = WorldPack.text.hash()
+	var own: Dictionary = WorldPack.sky()
+	if not own.is_empty():
+		skies = [own["day"], own["dusk"], own["night"]]
+		far = own["far"][0]
+		far2 = own["far"][1]
 	_set_walls()
 	for i in 3:
-		var sk: Array[Color] = skies[i]
+		var sk: Array = skies[i]
 		var top: Color = sk[0]
 		var hor: Color = sk[1]
 		var f1: Color = far.lerp(hor, 0.45)
