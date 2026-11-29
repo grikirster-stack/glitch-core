@@ -45,7 +45,7 @@ const CI_SECONDS: Dictionary = {
 	"campaign": 20,
 	"guide_chain": 20,
 	"elytra": 40,
-	"village": 10,
+	"village": 22,
 	"dawn_regrow": 12,
 	"campaign_light_late": 15,
 }
