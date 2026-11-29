@@ -88,6 +88,11 @@ func _run() -> void:
 				if String(p.kind) == "palm":
 					target = p.global_position + Vector2(0.0, -40.0)
 					break
+		elif _find == "lake":
+			var lakes: Array = world.get("lakes")
+			if not lakes.is_empty():
+				var lk: Array = lakes[0]
+				target = world.cell_to_world(Vector2i(int(lk[0]) + int(lk[1]) / 2, int(lk[2]) + 1))
 		elif _find == "liana":
 			for l in world.get("lianas"):
 				var lv: Vector3i = l
