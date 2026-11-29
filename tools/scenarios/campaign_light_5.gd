@@ -96,6 +96,7 @@ func _sun() -> float:
 	var dug: int = await _mine_goal()
 	ok("накопано 3 кристалла штатной копкой", dug >= 3,
 			"копано %d, в инвентаре %d" % [dug, player.inv.count_of(IDs.I.CRYSTAL)])
+	await _climb_out()
 	ok("этап запаса", await wait_stage(3, 2.0), str(mission.stage))
 	var burner: Burner = World.machines.get(LightLate.at(LightLate.BURNER)) as Burner
 	var acc: Accumulator = World.machines.get(LightLate.at(LightLate.ACCUM)) as Accumulator
@@ -392,6 +393,28 @@ func _crystals_open() -> int:
 		if World.get_tile_v(c) == IDs.T.CRYSTAL_ORE and World.is_explored(c):
 			n += 1
 	return n
+
+
+## Со дна ствола наверх — только вводом: прыжок и направление к стене
+## (присоски скафандра). Ребёнок, накопавший нижний кристалл, должен выбраться
+## к горелке сам, без лестницы (бот-ребёнок застревал здесь, ADR-005 § 12.1).
+func _climb_out() -> void:
+	var fl: int = CampaignBase.floor_row()
+	var from: Vector2i = World.world_to_cell(player.global_position)
+	var out: bool = false
+	# Как ребёнок: держит прыжок и направление, у кромки отпускает и прыгает снова.
+	for attempt in 12:
+		var dir_key: int = KEY_D if attempt % 4 < 2 else KEY_A
+		hold_all([KEY_W, dir_key])
+		out = await _until_proc(func() -> bool:
+			return World.world_to_cell(player.global_position).y < fl, 0.9)
+		release_all()
+		if out:
+			break
+		await wait(0.1)
+	print("  [замер] из ствола: %s → %s" % [str(from), str(World.world_to_cell(player.global_position))])
+	ok("со дна ствола герой выбирается сам (прыжок + к стене)", out and from.y >= fl,
+			"с ряда %d, сейчас %d, пол %d" % [from.y, World.world_to_cell(player.global_position).y, fl])
 
 
 ## Три кристалла цели — штатной ЛКМ с клетки слева (#235). Печатает секунды
