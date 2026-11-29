@@ -371,9 +371,13 @@ class Runner extends Node:
 				shapes[i][str(lay)] = true
 		_ok("каждый вариант шлема/аксессуара/ранца даёт полную раскладку", lacking.is_empty(),
 				str(lacking.slice(0, 3)))
-		_ok("варианты частей различаются формой", shapes[1].size() == Avatar.VARIANTS[1]
-				and shapes[2].size() == Avatar.VARIANTS[2] and shapes[3].size() == Avatar.VARIANTS[3],
-				"шлемов %d, аксессуаров %d, ранцев %d" % [shapes[1].size(), shapes[2].size(), shapes[3].size()])
+		# Скафандра нет: головы 0–3 рисуются котиками 4–7 (Avatar.resolve) — различных
+		# голов столько, сколько котячьих; одёжка котика рисуется поверх раскладки
+		# (_draw_cat), форму тела она не меняет; что за спиной — меняет.
+		var cat_heads: int = Avatar.VARIANTS[1] - Avatar.CAT_HEAD0
+		_ok("варианты частей различаются формой: котячьи головы и что за спиной", shapes[1].size() == cat_heads
+				and shapes[2].size() == 1 and shapes[3].size() == Avatar.VARIANTS[3],
+				"голов %d из %d, одёжек %d, за спиной %d" % [shapes[1].size(), cat_heads, shapes[2].size(), shapes[3].size()])
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = 87
 		var out_of: int = 0
