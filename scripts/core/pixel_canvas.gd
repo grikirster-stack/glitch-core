@@ -15,6 +15,11 @@ extends RefCounted
 
 var img: Image = null
 var target: CanvasItem = null
+## Фактура заливки (материал из тайлов мира, см. material()); null — сплошной цвет.
+## Только для запекания: «живой» холст рисует сплошным цветом.
+var pattern: Image = null
+var _pw: int = 16
+var _ph: int = 16
 ## Локальная точка, которой соответствует пиксель (0, 0) картинки.
 var origin: Vector2i = Vector2i.ZERO
 var size: Vector2i = Vector2i.ZERO
@@ -43,6 +48,70 @@ func texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## Заливать дальше фактурой p (null — сплошным цветом).
+func use_pattern(p: Image) -> void:
+	pattern = p
+	if p != null:
+		_pw = p.get_width()
+		_ph = p.get_height()
+
+
+# ------------------------------------------------------------------ МАТЕРИАЛЫ
+## Материалы — фактуры тайлов мира (DB.variant_image), перекрашенные в нужный цвет с
+## сохранением светотени: домики и деревья из той же «войлочной» пастели, что и мир
+## (отзыв: «домики и деревья выбиваются из общего стиля»).
+##   brick — кирпич песчаника, plank — доски (бревно), shingle — доски поперёк (крыша),
+##   panel — металл, felt — войлок глины, leaf — шапка-крона, stalk — ствол-ножка.
+const MATERIAL_TILES: Dictionary = {
+	"brick": IDs.T.SANDSTONE, "plank": IDs.T.LOG, "shingle": IDs.T.LOG, "panel": IDs.T.STEEL,
+	"felt": IDs.T.DIRT, "leaf": IDs.T.LEAVES, "stalk": IDs.T.TREE, "stone": IDs.T.STONE,
+}
+static var _materials: Dictionary = {}
+
+
+static func material(kind: String, tint: Color) -> Image:
+	var key: String = "%s_%s" % [kind, tint.to_html(false)]
+	if _materials.has(key):
+		return _materials[key]
+	var db: Node = Engine.get_main_loop().root.get_node_or_null("DB") if Engine.get_main_loop() is SceneTree else null
+	var src: Image = null
+	if db != null and db.has_method("variant_image"):
+		src = db.variant_image(int(MATERIAL_TILES.get(kind, IDs.T.DIRT)), 0, 1, 0)
+	if src == null:
+		src = Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+		src.fill(Color(0.8, 0.8, 0.8))
+	if kind == "shingle":
+		src.rotate_90(CLOCKWISE)
+	var out: Image = Image.create_empty(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	# Средняя яркость фактуры → цвет tint; светлее и темнее — светотень вокруг него.
+	var mean: float = 0.0
+	var n: int = 0
+	for y in src.get_height():
+		for x in src.get_width():
+			var c: Color = src.get_pixel(x, y)
+			if c.a > 0.5:
+				mean += c.get_luminance()
+				n += 1
+	mean = maxf(0.05, mean / float(maxi(1, n)))
+	for y in src.get_height():
+		for x in src.get_width():
+			var c2: Color = src.get_pixel(x, y)
+			if c2.a <= 0.5:
+				out.set_pixel(x, y, tint)
+				continue
+			var k: float = clampf(c2.get_luminance() / mean, 0.55, 1.5)
+			var col: Color = tint.lightened((k - 1.0) * 0.9) if k > 1.0 else tint.darkened((1.0 - k) * 0.9)
+			col.a = 1.0
+			out.set_pixel(x, y, col)
+	_materials[key] = out
+	return out
+
+
+## Обводка в духе тайлов мира: на тон темнее самой заливки, не чёрная.
+static func edge(c: Color) -> Color:
+	return c.darkened(0.42)
+
+
 ## Куда рисовать запечённую текстуру (локальные координаты левого верха).
 func top_left() -> Vector2:
 	return Vector2(origin)
@@ -61,6 +130,16 @@ func _span(y: int, x0: int, x1: int, c: Color) -> void:
 	var ix0: int = maxi(0, x0 - origin.x)
 	var ix1: int = mini(size.x - 1, x1 - origin.x)
 	if ix1 < ix0:
+		return
+	if pattern != null:
+		var py: int = posmod(y, _ph)
+		for ix in range(ix0, ix1 + 1):
+			var pc: Color = pattern.get_pixel(posmod(ix + origin.x, _pw), py)
+			pc.a = c.a
+			if c.a >= 0.999:
+				img.set_pixel(ix, iy, pc)
+			else:
+				img.set_pixel(ix, iy, img.get_pixel(ix, iy).blend(pc))
 		return
 	if c.a >= 0.999:
 		img.fill_rect(Rect2i(ix0, iy, ix1 - ix0 + 1, 1), c)
