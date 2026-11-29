@@ -1179,7 +1179,8 @@ func _start_hop(port: int) -> void:
 	_take_heroes_out()
 	Save.close_windows()
 	Net.hopping = true
-	Net.leave("перелёт котолёта")
+	# Отложенно: мы внутри разбора пакетов пира — закрывать его прямо здесь нельзя.
+	Net.leave.call_deferred("перелёт котолёта")
 	print("КОТОЛЁТ (клиент): перелёт на порт %d" % port)
 
 

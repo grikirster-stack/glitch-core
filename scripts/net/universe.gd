@@ -150,6 +150,19 @@ static func take_heroes_for(b: String) -> Array:
 	return out
 
 
+## Стереть папку вселенной (герои в пути, живые процессы, маршруты) — для тестов.
+static func wipe() -> void:
+	var base: String = ProjectSettings.globalize_path(dir())
+	for sub in ["heroes/", ""]:
+		var d: DirAccess = DirAccess.open(base + sub)
+		if d == null:
+			continue
+		for fn in d.get_files():
+			d.remove(fn)
+	DirAccess.remove_absolute(base + "heroes")
+	DirAccess.remove_absolute(base)
+
+
 # ------------------------------------------------------------------ МАРШРУТЫ
 
 static func routes() -> PackedStringArray:

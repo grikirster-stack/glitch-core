@@ -16,7 +16,7 @@ func run_host() -> void:
 	Universe.base_port = port
 	Universe.bind_ip = "127.0.0.1"
 	Universe.sleep_after = 60.0
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Universe.dir() + "routes.txt"))
+	Universe.wipe()
 	ok("вселенная включена (выделенный сервер)", Universe.active() and Net.dedicated)
 	var v: Voyage = Game.voyage
 	var p0: Player = hero_of(0)
@@ -43,7 +43,10 @@ func run_host() -> void:
 	if pid > 0:
 		OS.kill(pid)
 	share_clear(["marks"])
+	Universe.wipe()
 	Universe.uname = ""
+	# Хост живёт дальше для следующих сценариев: котолёт и маршруты — с нуля.
+	v.reset()
 	finish()
 
 
