@@ -6,6 +6,8 @@ extends "res://tools/scenarios/campaign_common.gd"
 ## Проверки: ПКМ поставил горелку не туда → [X] забрал и выбрал предмет →
 ## поставил в нужную клетку; глава «Огонь» не считает горелку вне метки;
 ## постоянная машина и полный сундук остаются; смеситель забирается так же;
+## с предметом в руке подсказка забора видна, ЛКМ по машине говорит «нажми X»,
+## удержание ПКМ со сдвигом курсора ставит одну машину, а не две;
 ## тап по плашке включает режим постройки; удержание E у ядра его не снимает;
 ## ЛКМ рядом с фантомом горелку не снимает; клик по карточке цели мир не трогает.
 
@@ -17,6 +19,7 @@ func run() -> void:
 	await _campaign()
 	await _permanent_and_chest()
 	await _mixer()
+	await _full_hand()
 	await _lmb_does_not_pickup()
 	await _core_hold()
 	await _attack_hold()
@@ -195,6 +198,69 @@ func _mixer() -> void:
 			and player.inv.count_of(IDs.I.MIXER) == n0 + 1
 			and player.inv.selected_stack().id == IDs.I.MIXER)
 	ok("уведомление смесителя — «Забрано»", _note_has("Забрано"), _last_note())
+
+
+# -------------------------------------- ПОЛНАЯ РУКА (плейтест, ноябрь 2026)
+# «Поставили два смесителя, а убрать не получается»: с предметом в руке подсказки
+# забора не было, ЛКМ по машине молчал, удержание ПКМ ставило вторую машину.
+
+func _full_hand() -> void:
+	var base: int = stand_in_corridor(2)
+	var cell: Vector2i = Vector2i(-1, -1)
+	for dx in range(4, 12):
+		var c: Vector2i = _free_cell(base, dx, dx)
+		if c.x >= 0 and _free_cell(base, dx + 1, dx + 1).x >= 0:
+			cell = c
+			break
+	var next: Vector2i = cell + Vector2i(1, 0)
+	ok("две свободные клетки подряд для смесителей", cell.x >= 0, str(cell))
+	if cell.x < 0:
+		return
+	# Герой слева от пары клеток: обе в досягаемости ПКМ.
+	player.global_position = Vector2(float((cell.x - 1) * World.TILE) + 8.0,
+			float((cell.y + 1) * World.TILE) - 11.0)
+	player.vel = Vector2.ZERO
+	player.inv.add(IDs.I.MIXER, 2)
+	player.inv.selected = _slot(IDs.I.MIXER)
+	var n0: int = player.inv.count_of(IDs.I.MIXER)
+	aim(World.cell_to_world(cell))
+	await wait(0.15)
+	ok("соседняя клетка в досягаемости", player.place_denial(next) == "",
+			"«%s»" % player.place_denial(next))
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.1)
+	# Курсор съехал на соседнюю клетку, ПКМ всё ещё зажата.
+	aim(World.cell_to_world(next))
+	await wait(0.45)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.15)
+	ok("удержание ПКМ со сдвигом поставило один смеситель, не два",
+			_kind_at(cell) == "Mixer" and _kind_at(next) == ""
+			and player.inv.count_of(IDs.I.MIXER) == n0 - 1,
+			"%s | %s, в рюкзаке %d" % [_kind_at(cell), _kind_at(next), player.inv.count_of(IDs.I.MIXER)])
+
+	# В руке камень, курсор на смесителе: E тут ничего не делает, но X забирает.
+	player.inv.add(IDs.I.STONE, 3)
+	player.inv.selected = _slot(IDs.I.STONE)
+	aim(World.cell_to_world(cell))
+	await wait(0.3)
+	var hud: HUD = UI.hud
+	var want: String = HUD.HINT_PICKUP % DB.item_name(IDs.I.MIXER)
+	ok("с камнем в руке подсказка — забрать смеситель", hud.hint_text == want,
+			"«%s»" % hud.hint_text)
+	press_mouse(MOUSE_BUTTON_LEFT)
+	await wait(0.25)
+	release_mouse(MOUSE_BUTTON_LEFT)
+	await wait(0.1)
+	ok("ЛКМ смеситель не снял", _kind_at(cell) == "Mixer")
+	ok("ЛКМ по смесителю подсказал клавишу X", _note_has("нажми X"), _last_note())
+	hold(KEY_X)
+	await wait(0.2)
+	release(KEY_X)
+	await wait(0.2)
+	ok("X с камнем в руке забрал смеситель", not World.machines.has(cell)
+			and player.inv.count_of(IDs.I.MIXER) == n0,
+			"в рюкзаке %d" % player.inv.count_of(IDs.I.MIXER))
 
 
 # ------------------------------------------------ ЛКМ НЕ ЗАБИРАЕТ
