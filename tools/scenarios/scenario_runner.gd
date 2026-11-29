@@ -45,6 +45,8 @@ const CI_SECONDS: Dictionary = {
 	"campaign": 20,
 	"guide_chain": 20,
 	"elytra": 40,
+	"village": 10,
+	"dawn_regrow": 12,
 	"campaign_light_late": 15,
 }
 const CI_SECONDS_DEFAULT: float = 4.0
@@ -345,6 +347,18 @@ const REGISTRY: Dictionary = {
 		"title": "ночи глав: баланс",
 		"timeout_ms": 420000,
 		"desc": "ночи «Цвета» и «Солнце» — пассивный и активный бот: врагов, пик, давление, мин. hp, итог",
+	},
+	"dawn_regrow": {
+		"file": "dawn_regrow.gd",
+		"title": "рассвет восстанавливает мир",
+		"timeout_ms": 60000,
+		"desc": "переход ночи в утро растит руду в тумане по кусочку (не одним кадром) и деревья на лугах вдали от героя",
+	},
+	"village": {
+		"file": "village.gd",
+		"title": "Мурград: жители и задания",
+		"timeout_ms": 60000,
+		"desc": "деревня котиков: домики, шесть жителей, «[E] — поговорить», задание «принеси», часть копится, награда, метка «?», элитры у Уголька, сохранение",
 	},
 	"elytra": {
 		"file": "elytra.gd",

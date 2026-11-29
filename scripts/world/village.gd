@@ -135,8 +135,8 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 		return {"say": "Спасибо! %s" % ask_line(i, lvl, got), "done": false, "gave": give, "reward": []}
 	var r: Dictionary = reward(i, lvl)
 	state[i] = [lvl + 1, 0]
-	return {"say": "%s %s × %d. А теперь: %s" % [String(npc(i)["thanks"]), DB.item_name(int(r["item"])),
-			int(r["count"]), ask_line(i, lvl + 1, 0).to_lower()],
+	return {"say": "%s %s × %d. Новое задание — %s" % [String(npc(i)["thanks"]), DB.item_name(int(r["item"])),
+			int(r["count"]), ask_line(i, lvl + 1, 0)],
 			"done": true, "gave": give, "reward": [int(r["item"]), int(r["count"])]}
 
 

@@ -9,8 +9,10 @@ extends Node2D
 ## Насколько далеко житель отходит от своего места, px.
 const WANDER: float = 22.0
 const WALK_SPEED: float = 26.0
-## Ближе — житель смотрит на героя и показывает имя.
+## Ближе — житель смотрит на героя.
 const NOTICE: float = 120.0
+## Имя — только у ближайшего жителя и ближе этого: соседние подписи не налезают.
+const NAME_DIST: float = 64.0
 ## Сколько секунд висит облачко реплики.
 const SAY_TIME: float = 7.0
 ## Ширина облачка в символах (перенос по словам).
@@ -26,6 +28,7 @@ var say_text: String = ""
 var say_t: float = 0.0
 var marker: String = ""
 var near: bool = false
+var show_name: bool = false
 
 var _target_x: float = 0.0
 var _idle_t: float = 0.0
@@ -58,6 +61,7 @@ func _process(delta: float) -> void:
 	var hero = UI.player
 	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
 	near = hp.is_finite() and hp.distance_to(global_position) < NOTICE
+	show_name = near and hp.distance_to(global_position) < NAME_DIST and _nearest_to(hp)
 	if near:
 		# Герой рядом — стоим и смотрим на него.
 		facing = 1 if hp.x >= global_position.x else -1
@@ -70,6 +74,15 @@ func _process(delta: float) -> void:
 		var inv: Inventory = hero.inv if hero != null and is_instance_valid(hero) else null
 		marker = Village.marker(Game.village, index, inv)
 	queue_redraw()
+
+
+## Этот житель ближе всех к точке p.
+func _nearest_to(p: Vector2) -> bool:
+	var mine: float = global_position.distance_squared_to(p)
+	for n in World.village_npcs:
+		if n != self and is_instance_valid(n) and (n as Node2D).global_position.distance_squared_to(p) < mine:
+			return false
+	return true
 
 
 ## Прогулка у своего места: постоять, пройти пару шагов, снова постоять.
@@ -102,17 +115,22 @@ func _draw() -> void:
 	Avatar.draw(self, lay, look, {"breath": breath})
 	var font: Font = ThemeDB.fallback_font
 	var top: float = -26.0
-	if near:
+	if show_name:
 		var nm: String = Village.npc_name(index)
 		var w: float = font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+		draw_rect(Rect2(-w * 0.5 - 2.0, top - 7.0, w + 4.0, 9.0), Color(0.13, 0.10, 0.13, 0.75))
 		draw_string(font, Vector2(-w * 0.5, top), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 7,
 				Color(1.0, 0.95, 0.8))
-		top -= 9.0
+		top -= 10.0
 	if marker != "" and say_t <= 0.0:
 		var mc: Color = Color("#8CF08C") if marker == "?" else Color("#FFE27A")
 		var bob: float = roundf(sin(breath * 3.0))
 		var mw: float = font.get_string_size(marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		draw_string(font, Vector2(-mw * 0.5, top + bob), marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, mc)
+		var mp: Vector2 = Vector2(-mw * 0.5, top + bob)
+		# Тёмная обводка: метку видно и на светлом небе, и ночью.
+		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			draw_string(font, mp + o, marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.13, 0.10, 0.13))
+		draw_string(font, mp, marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, mc)
 	if say_t > 0.0 and not _say_lines.is_empty():
 		_draw_bubble(font, top)
 

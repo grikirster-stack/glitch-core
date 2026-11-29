@@ -165,6 +165,7 @@ func _process(delta: float) -> void:
 	_tick_cat(delta)
 	_tick_birds()
 	_tick_village_hint()
+	World.tick_dawn_regrow()
 	_tick_objective(delta)
 
 
@@ -190,6 +191,9 @@ func advance_clock(dt: float) -> void:
 	day_number += 1
 	nights_survived += 1
 	_cat_night = false
+	# Мир восстанавливается: руда в тумане и деревья на лугах (хост; в сценариях — по флагу).
+	if Net.is_authority() and (not scenario_mode or regrow_in_scenario):
+		World.start_dawn_regrow(day_number)
 	day_started.emit(day_number)
 	notify("Смена %d. Фантомы голоднее." % day_number, Color(0.9, 0.9, 0.7))
 	update_objective()
@@ -1044,6 +1048,8 @@ func net_village(payload: PackedByteArray) -> void:
 var _bird_night: int = -1
 ## Сценарии: директор угрозы спит, птицы тоже — пока сценарий сам не разрешит.
 var birds_in_scenario: bool = false
+## Сценарии: отрастание на рассвете — только если сценарий разрешил (балансу не мешает).
+var regrow_in_scenario: bool = false
 const BIRD_SALT: int = 0x42495244   # «BIRD»
 
 

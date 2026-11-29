@@ -473,7 +473,7 @@ func _noise(type: int, freq: float, octaves: int, s: int) -> FastNoiseLite:
 ## ADR-003 V2: это «Свечник» — ствол рисуется стеблем, каждый ряд кроны — шляпкой
 ## с просветом (DB._flora_tile), стебель в просветах — декор-слой. Расстановка
 ## клеток и расход ГСЧ не меняются: мир того же сида не сдвигается.
-func _place_tree(x: int, ground: int, rng: RandomNumberGenerator) -> void:
+func _place_tree(x: int, ground: int, rng: RandomNumberGenerator, live: bool = false) -> void:
 	# Опора: под стволом сплошной грунт, сверху пусто.
 	if not DB.tile_solid(get_tile(x, ground)):
 		return
@@ -511,8 +511,12 @@ func _place_tree(x: int, ground: int, rng: RandomNumberGenerator) -> void:
 				return
 	# Ствол: сплошной столб брёвен от земли до верха.
 	# Ствол — тайл TREE: он не твёрдый, сквозь него можно пройти.
+	# live — дерево выросло посреди игры: set_tile рисует клетку и шлёт её по сети.
 	for y in range(ground - 1, top - 1, -1):
-		set_tile_raw(x, y, IDs.T.TREE)
+		if live:
+			set_tile(x, y, IDs.T.TREE)
+		else:
+			set_tile_raw(x, y, IDs.T.TREE)
 	# Крона: слои листвы снизу вверх.
 	for i in range(layers.size()):
 		var w2: int = layers[i]
@@ -522,7 +526,10 @@ func _place_tree(x: int, ground: int, rng: RandomNumberGenerator) -> void:
 		for c in range(x - w2, x + w2 + 1):
 			if c == x and row2 == top:
 				continue
-			set_tile_raw(c, row2, IDs.T.LEAVES)
+			if live:
+				set_tile(c, row2, IDs.T.LEAVES)
+			else:
+				set_tile_raw(c, row2, IDs.T.LEAVES)
 	_trees += 1
 
 
@@ -1817,6 +1824,7 @@ const _REGROW_DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i
 
 ## Перепись руды по готовому миру. Зовётся в конце generate(); load_state её не трогает.
 func _census_ores() -> void:
+	_regrow_job = {}
 	ore_initial.clear()
 	ore_regrow_last.clear()
 	ore_regrow_dawns = 0
@@ -1897,6 +1905,138 @@ func _regrow_candidates(tid: int) -> Array[int]:
 			if touch:
 				out.append(idx)
 	return out
+
+
+# ------------------------------------------------------------ РАССВЕТ В ИГРЕ (docs/cats.md)
+# Отрастание руды раньше вызывали только сценарии: в игре мир не восстанавливался.
+# Теперь рассвет (Game) запускает его по кусочку — сканировать весь мир за кадр
+# дорого, — и сажает деревья на лугах вдали от героев.
+
+## Работа рассвета: {day, rng, ore_i, row, pool, added}; пусто — нет работы.
+var _regrow_job: Dictionary = {}
+## Рядов мира за кадр при поиске мест для руды (весь мир — ≈ 30 кадров на руду, ≈ 2 с).
+const REGROW_ROWS_PER_FRAME: int = 6
+
+
+## Рассвет смены day: руда отрастёт за несколько кадров, деревья — сразу.
+func start_dawn_regrow(day: int) -> void:
+	if tiles.size() != W * H or explored.size() != W * H or surface.size() != W:
+		return
+	if ore_initial.is_empty():
+		_census_ores()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(world_seed) + day * 100003
+	_regrow_job = {"day": day, "rng": rng, "ore_i": 0, "row": 0, "pool": [] as Array[int], "added": {}}
+	regrow_trees(day)
+
+
+## Кадр работы рассвета (зовёт Game у хоста). Тот же итог, что regrow_ores(day):
+## тот же ГСЧ, та же очередь руд.
+func tick_dawn_regrow() -> void:
+	if _regrow_job.is_empty():
+		return
+	var job: Dictionary = _regrow_job
+	var tid: int = REGROW_ORES[int(job["ore_i"])]
+	var y0: int = int(job["row"])
+	var y1: int = mini(H - 3, y0 + REGROW_ROWS_PER_FRAME)
+	var pool: Array[int] = job["pool"]
+	_regrow_scan(tid, y0, y1, pool)
+	job["row"] = y1
+	if y1 < H - 3:
+		return
+	var added: Dictionary = job["added"]
+	added[tid] = _regrow_apply(tid, pool, job["rng"])
+	job["ore_i"] = int(job["ore_i"]) + 1
+	job["row"] = 0
+	job["pool"] = [] as Array[int]
+	if int(job["ore_i"]) >= REGROW_ORES.size():
+		ore_regrow_last = added
+		ore_regrow_dawns += 1
+		_regrow_job = {}
+
+
+## Работа рассвета ещё идёт (сценарии ждут её конца).
+func dawn_regrow_busy() -> bool:
+	return not _regrow_job.is_empty()
+
+
+## Ряды y0..y1 мира: камень в тумане рядом с рудой tid — в pool.
+func _regrow_scan(tid: int, y0: int, y1: int, pool: Array[int]) -> void:
+	var min_d: int = Balance.ORE_REGROW_MIN_DEPTH
+	for y in range(y0, y1):
+		var row: int = y * W
+		for x in range(W):
+			var idx: int = row + x
+			if tiles[idx] != IDs.T.STONE or explored[idx] != 0:
+				continue
+			if y - surface[x] <= min_d:
+				continue
+			for d in _REGROW_DIRS:
+				var nx: int = x + d.x
+				var ny: int = y + d.y
+				if nx < 0 or ny < 0 or nx >= W or ny >= H:
+					continue
+				if tiles[ny * W + nx] == tid:
+					pool.append(idx)
+					break
+
+
+## Сколько руды tid вернуть и куда (из pool). Возвращает число новых клеток.
+func _regrow_apply(tid: int, pool: Array[int], rng: RandomNumberGenerator) -> int:
+	var initial: int = int(ore_initial.get(str(tid), 0))
+	var want: int = ceili(Balance.ORE_REGROW_RATE * float(initial))
+	var n: int = mini(want, maxi(0, initial - ore_count(tid)))
+	if n <= 0 or pool.is_empty():
+		return 0
+	_regrow_shuffle(pool, rng)
+	var take: int = mini(n, pool.size())
+	for k in take:
+		var idx: int = pool[k]
+		set_tile(idx % W, int(idx / W), tid)
+	return take
+
+
+## Деревья на лугах: до Balance.TREE_REGROW_PER_DAWN за рассвет, на нетронутой траве,
+## не ближе TREE_MIN_GAP к другому стволу, вдали от героев, базы и Мурграда.
+## Возвращает, сколько выросло.
+func regrow_trees(day: int) -> int:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(world_seed) ^ 0x54524545 ^ (day * 7919)
+	var heroes: Array = []
+	for p in Game.players:
+		if p != null and is_instance_valid(p):
+			heroes.append(world_to_cell(p.global_position).x)
+	if heroes.is_empty() and Game.local_player != null and is_instance_valid(Game.local_player):
+		heroes.append(world_to_cell(Game.local_player.global_position).x)
+	var grown: int = 0
+	for attempt in 80:
+		if grown >= Balance.TREE_REGROW_PER_DAWN:
+			break
+		var x: int = rng.randi_range(3, W - 4)
+		var ground: int = surface[x]
+		if get_tile(x, ground) != IDs.T.GRASS or absi(x - W / 2) <= 20:
+			continue
+		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 2:
+			continue
+		var near_hero: bool = false
+		for hx in heroes:
+			if absi(int(hx) - x) < Balance.TREE_REGROW_HERO_GAP:
+				near_hero = true
+				break
+		if near_hero:
+			continue
+		var crowded: bool = false
+		for c in range(x - TREE_MIN_GAP + 1, x + TREE_MIN_GAP):
+			if c >= 0 and c < W and get_tile(c, surface[c] - 1) == IDs.T.TREE:
+				crowded = true
+				break
+		if crowded:
+			continue
+		var before: int = _trees
+		_place_tree(x, ground, rng, true)
+		if _trees > before:
+			grown += 1
+	return grown
 
 
 ## Фишер–Йейтс от ГСЧ рассветa: тот же сид и день — тот же порядок.
@@ -3505,21 +3645,21 @@ func _village_site() -> int:
 	return best
 
 
-## Домик 7×5 из стеблей под медной крышей: окно слева, открытая дверь справа,
-## светокристалл у порога — ночью деревню видно издалека.
+## Домик 7×4 из стеблей под медной крышей: обшивка изнутри (видно, что это
+## комната), окно слева, открытая дверь справа, светокристалл у порога — ночью
+## деревню видно издалека.
 func _village_house(hx: int, floor_y: int) -> void:
-	for y in range(floor_y - 5, floor_y):
+	for y in range(floor_y - 4, floor_y):
 		set_tile_raw(hx - 3, y, IDs.T.LOG)
 		set_tile_raw(hx + 3, y, IDs.T.LOG)
 		for x in range(hx - 2, hx + 3):
 			set_tile_raw(x, y, IDs.T.AIR)
+			set_sheath(Vector2i(x, y), SHEATH_BACK)
 	set_tile_raw(hx - 3, floor_y - 3, IDs.T.GLASS)
 	set_tile_raw(hx + 3, floor_y - 1, IDs.T.DOOR_OPEN)
 	set_tile_raw(hx + 3, floor_y - 2, IDs.T.DOOR_OPEN)
 	for x in range(hx - 4, hx + 5):
+		set_tile_raw(x, floor_y - 5, IDs.T.COPPER_BLOCK)
+	for x in range(hx - 2, hx + 3):
 		set_tile_raw(x, floor_y - 6, IDs.T.COPPER_BLOCK)
-	for x in range(hx - 3, hx + 4):
-		set_tile_raw(x, floor_y - 7, IDs.T.COPPER_BLOCK)
-	for x in range(hx - 1, hx + 2):
-		set_tile_raw(x, floor_y - 8, IDs.T.COPPER_BLOCK)
 	set_tile_raw(hx + 4, floor_y - 1, IDs.T.LIGHT_CRYSTAL)
