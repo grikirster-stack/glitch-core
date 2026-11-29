@@ -167,6 +167,10 @@ func refresh() -> void:
 		lines.append("Глава короткая — сохранять её не нужно.")
 	elif why != "":
 		lines.append("Сохранить нельзя: %s." % why)
+	# Запись живого прогона (#318): взрослый видит, куда она пишется.
+	var log_node: Node = get_tree().get_first_node_in_group("playtest_log")
+	if log_node != null:
+		lines.append("Идёт запись прогона: %s" % ProjectSettings.globalize_path(String(log_node.get("path"))))
 	hint_label.text = "\n".join(lines)
 	title_label.text = "ПАУЗА" if not Net.is_online() else "МЕНЮ"
 

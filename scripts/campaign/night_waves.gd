@@ -22,6 +22,9 @@ var spot_of: Callable
 var say_fn: Callable
 ## func(kind: String) -> Node2D — цель осады копателя (null — пусть ищет сам).
 var siege_of: Callable = Callable()
+## func(title: String, sub: String, at: Vector2) — плашка «ВОЛНА N ИЗ M» и стрелка
+## (Mission.announce). Нет — только реплика say_fn.
+var announce_fn: Callable = Callable()
 ## Кто вышел и кто ещё ждёт: {t, kind, side, ph, led}.
 var entries: Array = []
 ## Сколько волн объявлено и сколько вышло в мир.
@@ -46,9 +49,12 @@ func _init(p_waves: Array, p_spot_of: Callable, p_say: Callable, p_warn: float =
 ## Шаг ночи: t — секунда ночи, hero — герой (для эха).
 func tick(t: float, hero: Node2D) -> void:
 	while warned < waves.size() and t >= float(waves[warned]["at"]) - warn_sec:
-		var line: String = String(waves[warned].get("say", ""))
+		var w: Dictionary = waves[warned]
+		var line: String = String(w.get("say", ""))
 		warned += 1
-		if line != "" and say_fn.is_valid():
+		if announce_fn.is_valid():
+			announce_fn.call("ВОЛНА %d ИЗ %d" % [warned, waves.size()], line, _wave_from(w))
+		elif line != "" and say_fn.is_valid():
 			say_fn.call(line)
 	while out < waves.size() and t >= float(waves[out]["at"]):
 		out += 1
@@ -98,6 +104,15 @@ func first_alive(kind: String) -> Phantom:
 ## Пережито волн: волна пережита, когда вышла следующая. Последнюю засчитывает глава.
 func held() -> int:
 	return maxi(0, out - 1)
+
+
+## Откуда идёт волна: клетка выхода первой строки, в мировых px.
+func _wave_from(w: Dictionary) -> Vector2:
+	var sp: Array = w.get("spawn", [])
+	if sp.is_empty():
+		return Vector2.INF
+	var first: Array = sp[0]
+	return World.cell_to_world(spot_of.call(String(first[1]), String(first[0])))
 
 
 func _live(e: Dictionary) -> Phantom:

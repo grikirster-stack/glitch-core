@@ -581,12 +581,15 @@ func _fix_floating_trees() -> void:
 ## Считает связность в окрестности скола: ствол и крона, которые больше не
 ## связаны с землёй, исчезают. Смотрим только рядом с местом раскола —
 ## перебирать весь мир на каждый скол слишком дорого.
-func fix_floating_near(cell: Vector2i) -> void:
+## Возвращает, что упало: [[клетка, тайл], …] — герой роняет из стеблей брёвна
+## (отзыв ребёнка: «срубил низ — дерево пропало, а брёвна не дало»).
+func fix_floating_near(cell: Vector2i) -> Array:
 	var x0: int = maxi(cell.x - 10, 0)
 	var x1: int = mini(cell.x + 10, W - 1)
 	var y0: int = maxi(cell.y - 18, 0)
 	var y1: int = mini(cell.y + 2, H - 1)
 	var attached: Dictionary = {}
+	var fallen: Array = []
 	var roots: Array[Vector2i] = []
 	for x in range(x0, x1 + 1):
 		for y in range(y0, y1 + 1):
@@ -616,7 +619,9 @@ func fix_floating_near(cell: Vector2i) -> void:
 			if t != IDs.T.TREE and t != IDs.T.LEAVES:
 				continue
 			if not attached.has(Vector2i(x, y)):
+				fallen.append([Vector2i(x, y), t])
 				set_tile(x, y, IDs.T.AIR)
+	return fallen
 
 
 func _flatten(cx: int, half: int) -> void:

@@ -48,6 +48,8 @@ var waves_out: int = 0
 func _init() -> void:
 	id = "colors"
 	chapter = 4
+	## Третья звезда — быстрее этого (ребёнок; бот-ребёнок проходит в 3–10 раз быстрее).
+	par_sec = 150.0
 	title = "Цвета"
 	brief = "Медь горит зелёным. Два луча в смесителе дают жёлтый — его ждёт маяк."
 	teaches = "медь даёт зелёный луч, смесь — жёлтый; прожектор гасит и зажигает по [E]"
@@ -237,8 +239,8 @@ func _begin_night() -> void:
 	hold_time = -1.0
 	# Реплику ночи нельзя запечь в stages(): сенсорный слой включают после
 	# старта главы, и тогда на телефоне остаётся команда [E].
-	say("Эхо идут слева! " + ("Зажги прожектор — тап по маяку." if UI.touch_on
-			else "Зажги прожектор — [E] у маяка."))
+	announce("ВОЛНА 1 ИЗ 3", "Эхо идут слева! " + ("Зажги прожектор — тап по маяку." if UI.touch_on
+			else "Зажги прожектор — [E] у маяка."), World.cell_to_world(_echo_spot()))
 	Game.time_of_day = Balance.NIGHT_START
 	_night_on = true
 	_night_t = 0.0
@@ -325,9 +327,11 @@ func _announce() -> void:
 		_warned += 1
 		match _warned:
 			2:
-				say("Справа эхо и рой! Жуков свет не пугает — бей их у горелки.")
+				announce("ВОЛНА 2 ИЗ 3", "Справа эхо и рой! Жуков свет не пугает — бей их у горелки.",
+						World.cell_to_world(_right_spot()))
 			3:
-				say("Последняя волна! Эхо с двух сторон, рой снова у горелок.")
+				announce("ВОЛНА 3 ИЗ 3", "Последняя волна! Эхо с двух сторон, рой снова у горелок.",
+						World.cell_to_world(_right_spot()))
 	while waves_out < WAVES.size() and _night_t >= float(WAVES[waves_out]["at"]):
 		waves_out += 1
 

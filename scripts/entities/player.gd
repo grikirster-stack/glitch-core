@@ -608,9 +608,21 @@ func _break_tile(cell: Vector2i) -> void:
 	var tid: int = World.get_tile_v(cell)
 	var drop: int = DB.tile_drop(tid)
 	World.set_tile(cell.x, cell.y, IDs.T.AIR)
-	# Сломан ствол или ветка — крона, оставшаяся без опоры, падает.
-	if tid == IDs.T.TREE or tid == IDs.T.LEAVES:
-		World.fix_floating_near(cell)
+	# Сломан ствол или ветка — крона, оставшаяся без опоры, падает. Под деревом
+	# выкопали землю — тоже: раньше оно висело в воздухе. Упавшие стебли дают брёвна,
+	# как срубленные по одному (отзыв ребёнка, ноябрь 2026: «срубил низ — дерево
+	# пропало, а брёвен нет»; выгоднее было рубить сверху вниз — нелогично).
+	var above: int = World.get_tile(cell.x, cell.y - 1)
+	if tid == IDs.T.TREE or tid == IDs.T.LEAVES or above == IDs.T.TREE or above == IDs.T.LEAVES:
+		var fx_left: int = 8
+		for f in World.fix_floating_near(cell):
+			if int(f[1]) != IDs.T.TREE:
+				continue
+			var at: Vector2 = World.cell_to_world(f[0])
+			spawn_item(IDs.I.LOG, 1, at)
+			if fx_left > 0:
+				fx_left -= 1
+				_fx(NetCodec.Fx.CHIP_TILE, at, IDs.T.TREE)
 	_sfx_here("break", -8.0, randf_range(0.9, 1.15))
 	_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), tid)
 	Game.stats_mined += 1

@@ -206,6 +206,57 @@ func save_to(path: String = "") -> Error:
 	return cfg.save(path)
 
 
+## «Запись прогона» (#318): игра пишет user://playtest/*.md для взрослого.
+static func read_playtest(path: String = "") -> bool:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return false
+	var v: Variant = cfg.get_value("access", "playtest", false)
+	return v if v is bool else false
+
+
+static func write_playtest(on: bool, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("access", "playtest", on)
+	cfg.save(path)
+
+
+## Звёзды глав (ADR-005 § 12.2): лучший результат за всё время, id главы → 0..3.
+static func read_stars(path: String = "") -> Dictionary:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return {}
+	var v: Variant = cfg.get_value("campaign", "stars", {})
+	var out: Dictionary = {}
+	if v is Dictionary:
+		for k in v:
+			if k is String and (v[k] is int):
+				out[k] = clampi(int(v[k]), 0, 3)
+	return out
+
+
+## Записать звёзды главы, если их больше прежних. true — новый рекорд.
+static func write_best_stars(id: String, n: int, path: String = "") -> bool:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	var all: Dictionary = read_stars(path)
+	if int(all.get(id, 0)) >= n:
+		return false
+	all[id] = clampi(n, 0, 3)
+	cfg.set_value("campaign", "stars", all)
+	cfg.save(path)
+	return true
+
+
 ## Найденные цвета луча (плашка «Новый цвет!», HUD): бит 1 << маска Beams. Один раз за
 ## всю игру, а не за забег: праздник первого жёлтого не повторяется в каждой главе.
 static func read_colors_seen(path: String = "") -> int:

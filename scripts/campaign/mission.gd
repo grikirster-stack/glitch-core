@@ -76,6 +76,41 @@ var result_text: String = ""
 ## Клиент: только показ состояния хоста.
 var puppet: bool = false
 
+# ------------------------------------------------------------------ ЗВЁЗДЫ (ADR-005 § 12.2)
+## Звёзды главы: ★ пройдена, ★ герой ни разу не погиб, ★ быстрее par_sec.
+## Повод переиграть и видимое мастерство (Мэлоун: вызов; Шелл: награда в конце).
+## Лучшее за всё время — в профиле (Profile.write_best_stars), видно в «Главах».
+var par_sec: float = 180.0
+var stars: int = 0
+## Сколько раз погиб герой за главу (одиночная и хост).
+var deaths: int = 0
+var _t_begin: float = 0.0
+var _hero_dead: bool = false
+## Звёзд больше, чем было в профиле (экран итога говорит «Новый рекорд»).
+var star_record: bool = false
+
+# ------------------------------------------------------------------ ПЛАШКА ВОЛНЫ
+## Крупная плашка «ВОЛНА 2 ИЗ 3» и стрелка, откуда идёт угроза (ADR-005 § 9.1, § 12.2).
+## Ребёнок не читает строку пса в углу — картинка и стрелка доходят сразу (Hodent).
+var banner: String = ""
+var banner_sub: String = ""
+var banner_until: float = -1.0
+var warn_at: Vector2 = Vector2.INF
+var warn_until: float = -1.0
+
+
+## Показать плашку на secs секунд и стрелку к at (Vector2.INF — без стрелки).
+## Строка пса уходит в журнал как раньше.
+func announce(title_text: String, sub: String, at: Vector2 = Vector2.INF, secs: float = 3.0) -> void:
+	banner = title_text
+	banner_sub = sub
+	banner_until = Game.game_time + secs
+	warn_at = at
+	warn_until = Game.game_time + secs + 1.5 if at != Vector2.INF else -1.0
+	if sub != "":
+		say(sub)
+	Sfx.play("alarm", -10.0)
+
 var _stages: Array = []
 var _stages_total: int = 0          ## марионетка: этапов у хоста
 var _latched: Dictionary = {}
@@ -139,6 +174,8 @@ func outro() -> String:
 ## Хост и одиночная: база, время, первый этап. Зовёт Campaign.start.
 func begin() -> void:
 	_stages = stages()
+	_t_begin = Game.game_time
+	deaths = 0
 	Game.time_of_day = start_time
 	for bp in learned:
 		if not Game.blueprints.has(bp):
@@ -161,6 +198,8 @@ func give_kit(p) -> void:
 func _process(delta: float) -> void:
 	if puppet or not Net.is_authority():
 		return
+	if result == Result.RUNNING:
+		_note_death()
 	if result == Result.RUNNING and Game.state == Game.State.PLAYING:
 		if hold_time >= 0.0 and Game.time_of_day > hold_time and Game.time_of_day < hold_time + 0.25:
 			Game.time_of_day = hold_time
@@ -248,7 +287,9 @@ func win() -> void:
 	result_text = outro()
 	goals = []
 	hint = ""
+	stars = star_count()
 	Campaign.mark_done(id)
+	star_record = Profile.write_best_stars(id, stars)
 	send_state()
 	Game.set_state(Game.State.WON)
 
@@ -454,7 +495,8 @@ func state() -> Dictionary:
 		g.append([String(e["text"]), int(e["have"]), int(e["need"]), int(e.get("icon", -1)),
 				e.get("at", Vector2.INF)])
 	return {"id": id, "stage": stage, "stages": _stages.size(), "title": stage_title, "goals": g,
-			"hint": hint, "result": result, "rt": result_title, "rx": result_text}
+			"hint": hint, "result": result, "rt": result_title, "rx": result_text, "st": stars,
+			"sm": star_marks()}
 
 
 func apply_state(d: Dictionary) -> void:
@@ -476,6 +518,44 @@ func apply_state(d: Dictionary) -> void:
 	result = r
 	result_title = String(d.get("rt", result_title))
 	result_text = String(d.get("rx", result_text))
+	stars = int(d.get("st", stars))
+	var sm = d.get("sm", [])
+	if sm is Array and (sm as Array).size() == 3:
+		_marks_net = sm
+
+
+## Звёзды хоста у марионетки (клиент сети): [пройдена, без гибели, быстро].
+var _marks_net: Array = []
+
+
+## Три условия звёзд: [пройдена, без гибели героя, быстрее par_sec].
+func star_marks() -> Array:
+	if puppet and _marks_net.size() == 3:
+		return _marks_net
+	var won: bool = result == Result.WON
+	return [won, won and deaths == 0, won and elapsed_sec() <= par_sec]
+
+
+func star_count() -> int:
+	var n: int = 0
+	for m in star_marks():
+		if bool(m):
+			n += 1
+	return n
+
+
+## Секунды главы от начала.
+func elapsed_sec() -> float:
+	return maxf(0.0, Game.game_time - _t_begin)
+
+
+## Гибель героя — фронт: лежал и встал не считается дважды.
+func _note_death() -> void:
+	var p = Game.player
+	var dead: bool = p != null and is_instance_valid(p) and bool(p.get("dead"))
+	if dead and not _hero_dead:
+		deaths += 1
+	_hero_dead = dead
 
 
 ## Этапов в главе (у марионетки — от хоста).

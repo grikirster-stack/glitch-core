@@ -87,6 +87,9 @@ func run_host() -> void:
 	var got: bool = await wait_until(func() -> bool: return p0.inv.count_of(drop) > drop0, 5.0)
 	ok("хост: дроп подобрал прокси клиента 0 (ближайший живой герой)", got,
 			"%s %d → %d" % [DB.item_name(drop), drop0, p0.inv.count_of(drop)])
+	# Срубленный ствол роняет и остальное дерево брёвнами (#354) — списание
+	# блока меряем от счёта, когда брёвна долетели.
+	var dug_count: int = await _settled_count(p0, drop)
 	ok("хост: свой герой и клиент 1 ничего не подобрали",
 			player.inv.count_of(drop) == host0 and p1.inv.count_of(drop) == p1_0,
 			"хост %d→%d, c1 %d→%d" % [host0, player.inv.count_of(drop),
@@ -100,8 +103,8 @@ func run_host() -> void:
 	# --- Постройка: ПКМ у клиента → тайл из инвентаря прокси.
 	var placed: bool = await wait_until(func() -> bool: return World.get_tile_v(dig) == put, 8.0)
 	ok("хост: блок поставлен клиентом", placed, "%s в %s" % [DB.tile_name(World.get_tile_v(dig)), str(dig)])
-	ok("хост: блок списан из инвентаря прокси", p0.inv.count_of(drop) == drop0,
-			"%d" % p0.inv.count_of(drop))
+	ok("хост: блок списан из инвентаря прокси", p0.inv.count_of(drop) == dug_count - 1,
+			"%d → %d" % [dug_count, p0.inv.count_of(drop)])
 	await barrier("placed")
 
 	# --- Терминал: E у клиента → задание у хоста. Питание не нужно (#170).
@@ -151,6 +154,24 @@ func _mineable_near(pos: Vector2) -> Vector2i:
 				best_score = score
 				best = c
 	return best
+
+
+## Счёт предмета у героя, когда он перестал меняться (1 с без изменений, не
+## дольше 6 с): срубленный ствол роняет и остальное дерево, брёвна долетают не сразу.
+func _settled_count(hero: Player, item: int) -> int:
+	var last: int = hero.inv.count_of(item)
+	var still: float = 0.0
+	var waited: float = 0.0
+	while still < 1.0 and waited < 6.0:
+		await wait(0.1)
+		waited += 0.1
+		var now: int = hero.inv.count_of(item)
+		if now != last:
+			last = now
+			still = 0.0
+		else:
+			still += 0.1
+	return last
 
 
 func _terminal() -> Vector2i:
@@ -209,6 +230,8 @@ func _actor() -> void:
 	ok("c0: дроп в своём инвентаре (INV с хоста)", got,
 			"%s %d → %d" % [DB.item_name(drop), have0, player.inv.count_of(drop)])
 	await barrier("dug")
+	# Брёвна упавшего дерева (#354) доходят в INV позже первого дропа.
+	var have_dug: int = await _settled_count(player, drop)
 	# Постройка: выбрать слот с дропом цифрой (шов ввода), навести, ПКМ.
 	var slot: int = -1
 	for k in player.inv.hotbar_size:
@@ -226,8 +249,9 @@ func _actor() -> void:
 		press_mouse(MOUSE_BUTTON_RIGHT)
 		await wait(0.3)
 		release_mouse(MOUSE_BUTTON_RIGHT)
-		var spent: bool = await wait_until(func() -> bool: return player.inv.count_of(drop) == have0, 4.0)
-		ok("c0: блок списан из своего инвентаря (INV)", spent, "%d" % player.inv.count_of(drop))
+		var spent: bool = await wait_until(func() -> bool: return player.inv.count_of(drop) == have_dug - 1, 4.0)
+		ok("c0: блок списан из своего инвентаря (INV)", spent,
+				"%d → %d" % [have_dug, player.inv.count_of(drop)])
 	await barrier("placed")
 	# Терминал: хост переставил героя к терминалу; держать E.
 	await barrier("term")

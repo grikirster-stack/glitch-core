@@ -32,6 +32,12 @@ var respawn_delay: float = -1.0
 var epilogue: String = ""
 ## Итог главы кампании: есть следующая глава (подсказка «[N] — дальше»).
 var can_next: bool = false
+## Звёзды главы (ADR-005 § 12.2): −1 — экран не главы. star_marks — [пройдена, без
+## гибели, быстро], star_par — секунды третьей звезды, star_record — лучше прежнего.
+var stars: int = -1
+var star_marks: Array = []
+var star_par: float = 0.0
+var star_record: bool = false
 ## Победа свободной игры: кнопка «Остаться на планете» (не кампания, не хардкор).
 var can_stay: bool = false
 ## Прямоугольник кнопки в экранных px (тап и клик); пустой — кнопки нет.
@@ -88,6 +94,9 @@ func show_death(p_epitaph: String, delay: float) -> void:
 
 func hide_end() -> void:
 	visible = false
+	stars = -1
+	star_marks = []
+	star_record = false
 	respawn_delay = -1.0
 	can_next = false
 	can_stay = false
@@ -207,6 +216,8 @@ func _draw_victory(font: Font, a: float) -> void:
 	y += 34
 	draw_string(font, Vector2(0, y), subtitle, HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(0.85, 0.9, 1.0, a))
 	y += 30
+	if stars >= 0:
+		y = _draw_stars(font, a, y)
 	# Эпилог: абзацы — по «\n», перенос по словам внутри колонки.
 	var ew: float = minf(EPILOGUE_MAX_W, w - 64.0)
 	var ex: float = (w - ew) * 0.5
@@ -233,6 +244,45 @@ func _draw_victory(font: Font, a: float) -> void:
 		var by: float = minf(maxf(y + 6.0, size.y - 168.0), prompt_y - 52.0)
 		_draw_stay(font, a, by)
 	_draw_prompt(font, a, prompt_y)
+
+
+## Три звезды главы: выпадают по одной (0,35 с), под ними — за что каждая.
+func _draw_stars(font: Font, a: float, y: float) -> float:
+	var size_px: float = 22.0
+	var gap: float = 96.0
+	var cx: float = size.x * 0.5
+	var labels: Array = ["пройдена", "без гибели", "быстрее %d:%02d" % [int(star_par) / 60, int(star_par) % 60]]
+	for i in 3:
+		var got: bool = i < star_marks.size() and bool(star_marks[i])
+		var appear: float = clampf((t - 0.4 - 0.35 * float(i)) / 0.25, 0.0, 1.0)
+		var pop: float = 1.0 + 0.35 * sin(appear * PI) if got else 1.0
+		var c: Vector2 = Vector2(cx + (float(i) - 1.0) * gap, y + size_px)
+		var pts: PackedVector2Array = _star_points(c, size_px * pop * (appear if got else 1.0),
+				size_px * 0.45 * pop * (appear if got else 1.0))
+		if got and appear > 0.0:
+			draw_colored_polygon(pts, Color(1.0, 0.84, 0.25, a))
+		var outline: PackedVector2Array = pts.duplicate()
+		outline.append(pts[0])
+		draw_polyline(outline, Color(1.0, 0.9, 0.5, 0.9 * a) if got else Color(0.5, 0.55, 0.65, 0.6 * a), 2.0)
+		draw_string(font, Vector2(c.x - gap * 0.5 - 12.0, y + size_px * 2.0 + 16.0), String(labels[i]),
+				HORIZONTAL_ALIGNMENT_CENTER, gap + 24.0, 14,
+				Color(1.0, 0.92, 0.6, a) if got else Color(0.6, 0.64, 0.72, a))
+	y += size_px * 2.0 + 30.0
+	if star_record and t > 1.6:
+		draw_string(font, Vector2(0, y), "Новый рекорд звёзд!", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16,
+				Color(1.0, 0.84, 0.25, a))
+		y += 22.0
+	return y + 6.0
+
+
+## Пять лучей: внешний радиус r, внутренний ri, верхний луч смотрит вверх.
+func _star_points(c: Vector2, r: float, ri: float) -> PackedVector2Array:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for k in 10:
+		var ang: float = -PI * 0.5 + float(k) * PI / 5.0
+		var rr: float = r if k % 2 == 0 else ri
+		pts.append(c + Vector2(cos(ang), sin(ang)) * maxf(rr, 0.01))
+	return pts
 
 
 ## Кнопка «Остаться на планете» под итогами. Прямоугольник — хитбокс тапа и клика.

@@ -120,6 +120,11 @@ func _start() -> void:
 	if not Game.in_mission() and not (Net.is_client() and mission_id != ""):
 		_intro_notify()
 
+	# Запись живого прогона для взрослого (#318): настройка «Запись прогона» или --playtest.
+	# В автотестах и сценариях не пишем — там свои замеры.
+	if scenarios.is_empty() and not _args.has("--test") and PlaytestLog.wanted():
+		add_child(PlaytestLog.new())
+
 	# Автотест логики: godot --path . -- --test
 	if _args.has("--test") and scenarios.is_empty():
 		var runner: Node = load("res://tools/test_runner.gd").new()
@@ -194,9 +199,9 @@ func _grant_starter_blueprints() -> void:
 		Game.blueprint_changed.emit(name)
 
 
-## Имена сценариев из --scenario=walk,mining. С --scenario-shard=K/N — только каждый
-## N-й, начиная с K-го (1..N): CI гоняет реестр частями параллельно, целиком он
-## не влезает в лимит шага.
+## Имена сценариев из --scenario=walk,mining. С --scenario-shard=K/N — только K-я
+## из N частей (1..N): CI гоняет реестр частями параллельно, целиком он не влезает
+## в лимит шага. Части делятся поровну по времени, а не по кругу (см. _shard_of).
 func _scenario_args() -> Array:
 	var out: Array = []
 	var shard: int = 0
@@ -218,11 +223,40 @@ func _scenario_args() -> Array:
 				out.append(name)
 	if shards == 1:
 		return out
+	var owner: PackedInt32Array = _shard_of(out, shards)
 	var mine: Array = []
 	for i in out.size():
-		if i % shards == shard:
+		if owner[i] == shard:
 			mine.append(out[i])
 	return mine
+
+
+## Часть (0..shards-1) для каждого сценария списка: самый долгий по замерам CI —
+## в наименее загруженную часть (жадная раскладка). По кругу три долгих ночных
+## сценария попали в одну часть, и она упёрлась в лимит шага (12 мин), пока две
+## другие шли по 7. Порядок внутри части — как в реестре.
+func _shard_of(names: Array, shards: int) -> PackedInt32Array:
+	var cost: PackedFloat32Array = PackedFloat32Array()
+	for n in names:
+		cost.append(ScenarioRunner.scenario_ci_seconds(String(n)))
+	var order: Array = range(names.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		if cost[a] != cost[b]:
+			return cost[a] > cost[b]
+		return a < b)
+	var sums: PackedFloat32Array = PackedFloat32Array()
+	sums.resize(shards)
+	sums.fill(0.0)
+	var owner: PackedInt32Array = PackedInt32Array()
+	owner.resize(names.size())
+	for i in order:
+		var best: int = 0
+		for s in shards:
+			if sums[s] < sums[best]:
+				best = s
+		sums[best] += cost[i]
+		owner[i] = best
+	return owner
 
 
 ## Печать списка сценариев (удобно для CI и для человека).
@@ -288,6 +322,11 @@ func _show_mission_end() -> void:
 		head = "ГЛАВА %d ПРОЙДЕНА" % int(m.chapter) if won else "ГЛАВА ПРОВАЛЕНА"
 	end_screen.show_mission(head, sub, String(m.result_text),
 			Mission.C_WIN if won else Mission.C_LOSE, _stats(), nxt != "")
+	if won:
+		end_screen.stars = int(m.stars) if int(m.stars) > 0 else m.star_count()
+		end_screen.star_marks = m.star_marks()
+		end_screen.star_par = float(m.par_sec)
+		end_screen.star_record = bool(m.get("star_record"))
 
 
 func _on_state_changed(s: int) -> void:

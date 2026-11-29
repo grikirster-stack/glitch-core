@@ -18,6 +18,36 @@ const DIR: String = "res://tools/scenarios/"
 ## Сценарий может задать свой предел ключом "timeout_ms" в REGISTRY.
 const TIMEOUT_MS: int = 60000
 
+## Сколько секунд сценарий идёт на CI (ubuntu-latest, замер ноября 2026) — для
+## раскладки --scenario-shard по частям поровну. Без записи — 4 с: столько идут
+## почти все короткие. Новый долгий сценарий (дольше 15 с) — дописать сюда,
+## иначе он может перегрузить одну часть и упереть её в лимит шага CI (12 мин).
+const CI_SECONDS: Dictionary = {
+	"campaign_nights": 180,
+	"night_autopilot": 175,
+	"press": 165,
+	"place_all": 75,
+	"touch_controls": 70,
+	"night_survive_1": 60,
+	"hud_no_alloc": 60,
+	"night_siege_3": 45,
+	"night_defended_3": 45,
+	"balance_hand": 45,
+	"fluid_pools": 45,
+	"campaign_light_5": 45,
+	"cheap_win": 35,
+	"touch_build": 35,
+	"spore_bed": 30,
+	"campaign_input": 30,
+	"sky_secret": 25,
+	"beam_solar": 20,
+	"machine_pickup": 20,
+	"campaign": 20,
+	"guide_chain": 20,
+	"campaign_light_late": 15,
+}
+const CI_SECONDS_DEFAULT: float = 4.0
+
 const REGISTRY: Dictionary = {
 	"smoke": {
 		"file": "smoke.gd",
@@ -315,6 +345,18 @@ const REGISTRY: Dictionary = {
 		"timeout_ms": 420000,
 		"desc": "ночи «Цвета» и «Солнце» — пассивный и активный бот: врагов, пик, давление, мин. hp, итог",
 	},
+	"tree_fell": {
+		"file": "tree_fell.gd",
+		"title": "рубка дерева",
+		"timeout_ms": 60000,
+		"desc": "срубленный корень роняет дерево целиком и брёвна за каждый стебель; земля под деревом — дерево падает",
+	},
+	"playtest_record": {
+		"file": "playtest_record.gd",
+		"title": "запись прогона и звёзды",
+		"timeout_ms": 120000,
+		"desc": "PlaytestLog пишет цель, простой ≥ 20 с, гибель и итог; звёзды главы и лучшее в профиле",
+	},
 	"place_all": {
 		"file": "place_all.gd",
 		"title": "всё ставится и всё снимается",
@@ -506,6 +548,11 @@ var _hotbar0: int = -1
 ## Имена всех доступных сценариев.
 static func scenario_names() -> Array:
 	return REGISTRY.keys()
+
+
+## Ожидаемая длительность сценария на CI, секунды (см. CI_SECONDS).
+static func scenario_ci_seconds(name: String) -> float:
+	return float(CI_SECONDS.get(name, CI_SECONDS_DEFAULT))
 
 
 ## Короткое описание сценария.
