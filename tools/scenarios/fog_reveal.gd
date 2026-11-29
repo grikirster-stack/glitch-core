@@ -132,6 +132,9 @@ func run() -> void:
 			and fog.fog_byte(far_l) == 0 and not hud.map_explored_at(caves_l[0]),
 			"%.1f мс на слой тумана и миникарту" % (float(rebuild_us) / 1000.0))
 
+	# --- 5b. Небо и постройки в небе на миникарте (плейтест, ноябрь 2026) -----
+	await _sky_on_minimap(hud)
+
 	# --- 6. Замер: шаг в неисследованное, R подземный и наземный -------------
 	# Шагаем по клетке вдоль закрытого ряда у дна мира слева: каждый шаг
 	# открывает край круга. Медиана по шагам (машина под нагрузкой — среднее
@@ -215,3 +218,29 @@ func _standable(cells: Array) -> Vector2i:
 					and World.get_tile(f.x, f.y - 1) == IDs.T.AIR:
 				return f
 	return Vector2i(-1, -1)
+
+
+## «Строю в воздухе, а на карте воздух не открывается»: открытое небо на миникарте
+## отличается от тумана, блок в небе виден светлым пикселем, снятый — исчезает.
+func _sky_on_minimap(hud: HUD) -> void:
+	var x: int = clampi(World.world_to_cell(player.global_position).x + 6, 0, World.W - 1)
+	var cell: Vector2i = Vector2i(x, maxi(2, World.surface[x] - 14))
+	var px: int = cell.x * HUD.MAP_SIZE.x / World.W
+	var py: int = cell.y * HUD.MAP_SIZE.y / World.H
+	World.reveal_around(cell, 3)
+	await wait(HUD.MAP_CHECK_SEC + 0.2)
+	ok("небо на миникарте открывается: пиксель открыт и сиреневый, не цвет тумана",
+			hud.map_explored_at(cell) and _near(hud._map_img.get_pixel(px, py), HUD.C_MAP_SKY),
+			str(hud._map_img.get_pixel(px, py)))
+	World.set_tile(cell.x, cell.y, IDs.T.STONE)
+	await wait(HUD.MAP_CHECK_SEC + 0.2)
+	ok("блок в небе виден на миникарте", _near(hud._map_img.get_pixel(px, py), HUD.C_MAP_BUILT),
+			str(hud._map_img.get_pixel(px, py)))
+	World.set_tile(cell.x, cell.y, IDs.T.AIR)
+	await wait(HUD.MAP_CHECK_SEC + 0.2)
+	ok("снятый блок с миникарты пропал", _near(hud._map_img.get_pixel(px, py), HUD.C_MAP_SKY),
+			str(hud._map_img.get_pixel(px, py)))
+
+
+func _near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01
