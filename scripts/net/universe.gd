@@ -1,0 +1,231 @@
+class_name Universe
+extends Node
+## Вселенная на своём сервере (docs/rocket.md, этап 4): один процесс на биом.
+##
+##   godot --headless … -- --server --universe=Мурра
+## поднимает Мурград на порту 24642 (Net.GAME_PORT). Остальные биомы — свои процессы на
+## соседних портах (port_of: шаг PORT_STEP — Снег 24652, Грибной 24662…), каждый со своим
+## миром и сохранением. Процесс биома поднимается сам, когда туда летит котолёт, и
+## засыпает (сохраняется и выходит), если в нём SLEEP_AFTER секунд никого нет. Мурград —
+## дом вселенной — не засыпает.
+##
+## Перелёт для игрока: на борту котолёта (на сервере улетают только те, кто сел) сервер
+## пишет его героя (рюкзак, здоровье, вид — Save.hero_entry) в общую папку вселенной
+## heroes/<uid>.bin с пометкой «куда», при надобности поднимает процесс биома и шлёт
+## клиенту TRAVEL с портом: клиент переподключается к тому же адресу на новый порт
+## (Voyage), а сервер биома забирает героя из папки в Net.parked — NetCoop вернёт его
+## при входе по uid, у дверцы котолёта.
+##
+## Общие для вселенной: открытые маршруты routes.txt (в открытый биом рейс — за четверть
+## груза) и «живые» процессы alive_<биом>.txt (метка времени раз в HEARTBEAT с).
+
+const PORT_STEP: int = 10
+const HEARTBEAT: float = 3.0
+## Метка старше — процесс биома считается спящим, надо поднимать.
+const ALIVE_STALE: float = 12.0
+## Без игроков столько секунд — процесс биома сохраняется и выходит (не дом).
+const SLEEP_AFTER: float = 900.0
+const INTAKE_EVERY: float = 1.0
+
+## Имя вселенной ("" — обычная игра). Ставит main.gd по --universe=.
+static var uname: String = ""
+## Порт дома вселенной (Мурград); остальные биомы — от него.
+static var base_port: int = Net.GAME_PORT
+## Засыпание (сценарий ставит короче --universe-sleep=).
+static var sleep_after: float = SLEEP_AFTER
+## Дети, которых поднял этот процесс: биом → pid (сценарий их гасит в конце).
+static var spawned: Dictionary = {}
+## Адрес, на котором слушают процессы биомов ("*" — все; тесты — петля).
+static var bind_ip: String = "*"
+
+var _beat_t: float = 0.0
+var _intake_t: float = 0.0
+var _empty_t: float = 0.0
+
+
+static func active() -> bool:
+	return uname != "" and Net.is_host()
+
+
+## Папка вселенной: user://universe_<имя>/ (в имени — буквы и цифры).
+static func dir() -> String:
+	var s: String = ""
+	for i in uname.length():
+		var c: String = uname[i]
+		var u: int = c.unicode_at(0)
+		var alnum: bool = (u >= 0x30 and u <= 0x39) or (u >= 0x41 and u <= 0x5A) \
+				or (u >= 0x61 and u <= 0x7A) or (u >= 0x410 and u <= 0x44F) or u == 0x401 or u == 0x451
+		s += c if alnum else "_"
+	return "user://universe_%s/" % s
+
+
+static func port_of(b: String) -> int:
+	return base_port + PORT_STEP * maxi(0, Biomes.index_of(b))
+
+
+static func _ensure_dir() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir() + "heroes"))
+
+
+# ------------------------------------------------------------------ ЖИВЫЕ ПРОЦЕССЫ
+
+static func is_alive(b: String) -> bool:
+	var path: String = dir() + "alive_%s.txt" % b
+	if not FileAccess.file_exists(path):
+		return false
+	var t: float = float(FileAccess.get_file_as_string(path).strip_edges())
+	return Time.get_unix_time_from_system() - t < ALIVE_STALE
+
+
+static func _beat(b: String) -> void:
+	_ensure_dir()
+	var f: FileAccess = FileAccess.open(dir() + "alive_%s.txt" % b, FileAccess.WRITE)
+	if f != null:
+		f.store_string("%.1f" % Time.get_unix_time_from_system())
+		f.close()
+
+
+static func _unbeat(b: String) -> void:
+	var d: DirAccess = DirAccess.open(dir())
+	if d != null and d.file_exists("alive_%s.txt" % b):
+		d.remove("alive_%s.txt" % b)
+
+
+## Поднять процесс биома b, если он спит. Итог — pid (−1 — уже живой или не вышло).
+static func ensure_running(b: String, home_seed: int, session_name: String) -> int:
+	if is_alive(b):
+		return -1
+	var args: PackedStringArray = PackedStringArray()
+	# Из редактора и голого движка — путь к проекту; собранная игра знает его сама.
+	if not OS.has_feature("template"):
+		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	args.append("--headless")
+	args.append("--")
+	args.append("--server=%d" % port_of(b))
+	args.append("--universe=%s" % uname)
+	args.append("--universe-port=%d" % base_port)
+	args.append("--universe-sleep=%d" % int(sleep_after))
+	args.append("--biome=%s" % b)
+	args.append("--seed=%d" % Biomes.world_seed(home_seed, b))
+	args.append("--home-seed=%d" % home_seed)
+	args.append("--name=%s · %s" % [session_name.get_slice(" · ", 0), Biomes.name_of(b)])
+	if not Net.upnp_wanted:
+		args.append("--no-upnp")
+	if bind_ip != "*":
+		args.append("--mp-bind=%s" % bind_ip)
+	var pid: int = OS.create_process(OS.get_executable_path(), args)
+	if pid > 0:
+		spawned[b] = pid
+		_beat(b)   # пока поднимается — не поднимать второй
+	print("ВСЕЛЕННАЯ: поднимаю «%s» на порту %d (pid %d)" % [Biomes.name_of(b), port_of(b), pid])
+	return pid
+
+
+# ------------------------------------------------------------------ ГЕРОИ В ПУТИ
+
+## Герой улетел в биом dest: запись для сервера того биома.
+static func write_hero(uid: int, entry: Dictionary, dest: String) -> void:
+	_ensure_dir()
+	var f: FileAccess = FileAccess.open(dir() + "heroes/%d.bin" % uid, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_buffer(var_to_bytes({"dest": dest, "entry": entry, "t": Time.get_unix_time_from_system()}))
+	f.close()
+
+
+## Забрать героев, летящих в биом b: [{uid, entry}]; файлы стираются.
+static func take_heroes_for(b: String) -> Array:
+	var out: Array = []
+	var d: DirAccess = DirAccess.open(dir() + "heroes")
+	if d == null:
+		return out
+	for fn in d.get_files():
+		if not fn.ends_with(".bin"):
+			continue
+		var v = bytes_to_var(FileAccess.get_file_as_bytes(dir() + "heroes/" + fn))
+		if not (v is Dictionary) or String(v.get("dest", "")) != b or not (v.get("entry") is Dictionary):
+			continue
+		out.append({"uid": int(fn.get_basename()), "entry": v["entry"]})
+		d.remove(fn)
+	return out
+
+
+# ------------------------------------------------------------------ МАРШРУТЫ
+
+static func routes() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray([Biomes.MEADOW])
+	var path: String = dir() + "routes.txt"
+	if FileAccess.file_exists(path):
+		for s in FileAccess.get_file_as_string(path).split("\n", false):
+			if Biomes.is_known(s.strip_edges()) and not out.has(s.strip_edges()):
+				out.append(s.strip_edges())
+	return out
+
+
+static func add_route(b: String) -> void:
+	var r: PackedStringArray = routes()
+	if r.has(b):
+		return
+	r.append(b)
+	_ensure_dir()
+	var f: FileAccess = FileAccess.open(dir() + "routes.txt", FileAccess.WRITE)
+	if f != null:
+		f.store_string("\n".join(r))
+		f.close()
+
+
+# ------------------------------------------------------------------ КАДР (сервер биома)
+
+func _process(delta: float) -> void:
+	if not active():
+		return
+	_beat_t -= delta
+	if _beat_t <= 0.0:
+		_beat_t = HEARTBEAT
+		_beat(World.biome)
+	_intake_t -= delta
+	if _intake_t <= 0.0:
+		_intake_t = INTAKE_EVERY
+		_intake()
+	# Засыпание: никого нет — сохраниться и выйти (дом вселенной не спит).
+	var players: int = Net.peers.size() - 1
+	if players > 0 or World.biome == Biomes.MEADOW:
+		_empty_t = 0.0
+	else:
+		_empty_t += delta
+		if _empty_t >= sleep_after:
+			_sleep()
+
+
+## Герои, прилетевшие сюда: в парковку (NetCoop вернёт по uid) — у дверцы котолёта.
+func _intake() -> void:
+	var v = Game.voyage
+	for e in take_heroes_for(World.biome):
+		if v != null and v.rocket_cell.x < 0:
+			v.land_for_universe()
+		var entry: Dictionary = (e["entry"] as Dictionary).duplicate(true)
+		var at: Vector2 = v.rocket.door_pos() + Vector2(0.0, 4.0) if v != null and v.rocket != null else World.spawn_point
+		var st = entry.get("state", {})
+		if st is Dictionary:
+			st["pos"] = at
+			st["vel"] = Vector2.ZERO
+		var uid: int = int(e["uid"])
+		var online = null
+		for p in Game.players:
+			if is_instance_valid(p) and int(p.get("net_uid")) == uid and p != Game.player:
+				online = p
+		if online != null:
+			NetCoop.restore_hero(online, entry)
+			online.global_position = at
+		else:
+			Net.parked[uid] = entry
+		print("ВСЕЛЕННАЯ: прилетел герой uid %d в «%s»" % [uid, Biomes.name_of(World.biome)])
+
+
+func _sleep() -> void:
+	print("ВСЕЛЕННАЯ: в «%s» никого %d с — сохраняюсь и засыпаю" % [Biomes.name_of(World.biome), int(_empty_t)])
+	var slot: String = Save.net_auto_slot(String(Net.session.get("session_name", "")))
+	Save.save_game(slot)
+	_unbeat(World.biome)
+	set_process(false)
+	get_tree().quit(0)

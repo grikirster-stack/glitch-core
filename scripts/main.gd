@@ -53,9 +53,19 @@ func _start() -> void:
 	for a in _args:
 		if a.begins_with("--biome=") and Biomes.is_known(a.substr(8)):   # для кадров и сценариев
 			World.biome = a.substr(8)
+		# Вселенная на своём сервере (docs/rocket.md, этап 4): процесс на биом.
+		elif a.begins_with("--universe="):
+			Universe.uname = a.substr(11).strip_edges()
+		elif a.begins_with("--universe-port="):
+			Universe.base_port = int(a.substr(16))
+		elif a.begins_with("--universe-sleep="):
+			Universe.sleep_after = maxf(5.0, float(a.substr(17)))
 	World.generate(seed_value)
 	Game.tasks_total = World.terminals.size()
 	Game.voyage.reset()   # сид дома и биом — от только что построенного мира
+	for a in _args:
+		if a.begins_with("--home-seed="):   # процесс биома вселенной: сиды от дома
+			Game.voyage.home_seed = int(a.substr(12))
 
 	var sky: SkyBackdrop = SkyBackdrop.new()
 	add_child(sky)
@@ -501,8 +511,8 @@ func _on_net_join_failed(reason: String) -> void:
 
 
 func _on_net_ended(reason: String) -> void:
-	if _net.has("scenario"):
-		return               # харнесс сам решает, провал ли это
+	if _net.has("scenario") or Net.hopping:
+		return               # харнесс сам решает, провал ли это; перелёт — не выход
 	print("СЕТЬ: сессия окончена: %s" % reason)
 	if ResourceLoader.exists(MENU_SCENE):
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
@@ -531,9 +541,11 @@ func _net_start() -> void:
 		Net.upnp_wanted = Net.dedicated and not _net.has("no_upnp")
 		if Net.host(port, bind, seed_value, title, int(_net.get("max", Balance.MP_MAX_PLAYERS))) == OK:
 			print("СЕТЬ: хост %s:%d, сид %d%s" % [bind, port, seed_value, " — выделенный сервер" if Net.dedicated else ""])
+			Net.session["biome"] = World.biome
 			if Net.dedicated:
 				_become_server()
 			_net_load_save()
+			_universe_boot(port, title)
 		else:
 			print("СЕТЬ: " + Net.last_error)
 
@@ -549,6 +561,23 @@ func _become_server() -> void:
 		print("СЕРВЕР: вышел %s (пир %d), игроков %d" % [String(info.get("nick", "?")), id, Net.peers.size() - 1]))
 	print("СЕРВЕР: «%s» ждёт игроков на порту %d (мест %d)" % [String(Net.session.get("session_name", "")),
 			int(Net.session.get("port", Net.GAME_PORT)), Net.max_players - 1])
+
+
+## Вселенная: дом — порт базы; сервер биома берёт свой мир из своего сохранения.
+func _universe_boot(port: int, title: String) -> void:
+	if Universe.uname == "":
+		return
+	var fixed_base: bool = false
+	for a in _args:
+		if a.begins_with("--universe-port="):
+			fixed_base = true
+	if not fixed_base:
+		Universe.base_port = port
+	Universe.bind_ip = String(_net.get("bind", "*"))
+	var slot: String = Save.net_auto_slot(title)
+	if Save.exists(slot) and Save.load_net(slot):
+		print("ВСЕЛЕННАЯ: «%s» — мир из сохранения «%s»" % [Biomes.name_of(World.biome), slot])
+	print("ВСЕЛЕННАЯ «%s»: «%s» на порту %d" % [Universe.uname, Biomes.name_of(World.biome), port])
 
 
 func _net_runner() -> void:

@@ -65,6 +65,8 @@ const FORT_LEVELS: Array = [
 const FORT_TILES: Array[int] = [IDs.T.STONE, IDs.T.SAND, IDs.T.LOG, IDs.T.GLASS, IDs.T.STEEL_WALL,
 		IDs.T.ROOM_PANEL, IDs.T.DOOR, IDs.T.DOOR_OPEN, IDs.T.COPPER_BLOCK, IDs.T.IRON_BLOCK,
 		IDs.T.CRYSTAL_BLOCK, IDs.T.VENT_GRATE, IDs.T.ICE]
+## Клиент: попыток переподключиться к серверу биома (раз в 2 с) — он может подниматься.
+const HOP_TRIES: int = 20
 ## Действия InvOp.VOYAGE.
 enum Act { NONE, BOARD_ON, BOARD_OFF, LAUNCH, BUILD, TARGET, STOP }
 
@@ -128,6 +130,9 @@ var raiders_near: int = 0
 var _fort_t: float = 0.0
 
 var rocket: Rocket = null
+var universe: Universe = null
+## Клиент: перелёт во вселенной — переподключение к серверу биома {ip, port, tries, t}.
+var _hop: Dictionary = {}
 var _tick_t: float = 0.0
 var _state_t: float = 0.0
 var _sent_hash: int = 0
@@ -145,13 +150,19 @@ func _ready() -> void:
 	Net.peer_left.connect(func(id: int, _info: Dictionary) -> void: aboard.erase(id))
 	# Связь оборвалась посреди полёта: клиент сам мир не меняет — полёт просто кончается.
 	Net.session_ended.connect(func(_reason: String) -> void:
-		if _client_flight:
+		if _client_flight and _hop.is_empty():
 			flight = -1.0
 			countdown = -1.0
 			_await_snapshot = false
 			_client_flight = false
 			Net.patient_peers(false))
 	Game.day_started.connect(_on_day)
+	# Вселенная на своём сервере (этап 4): процесс на биом, перелёт — переподключением.
+	universe = Universe.new()
+	universe.name = "Universe"
+	add_child(universe)
+	Net.session_started.connect(_on_session_started)
+	Net.connection_failed.connect(_on_hop_failed)
 
 
 ## Второй рассвет: объявить большую цель — котолёт (раз за игру).
@@ -207,6 +218,8 @@ func reset_world() -> void:
 # ------------------------------------------------------------------ КАДР
 
 func _process(delta: float) -> void:
+	if not _hop.is_empty():
+		_tick_hop(delta)
 	if Game.player == null or not is_instance_valid(Game.player):
 		return
 	if rocket_build < 1.0 and rocket_cell.x >= 0:
@@ -231,7 +244,7 @@ func _host_process(delta: float) -> void:
 		_tick_fuel(delta)
 	if countdown >= 0.0:
 		_count_aboard()
-		if aboard_n < alive_n or aboard_n == 0:
+		if (aboard_n < alive_n and not Universe.active()) or aboard_n == 0:
 			countdown = -1.0
 			_team_say("Отсчёт отменён: кто-то выскочил из котолёта.", Color(1.0, 0.7, 0.4))
 		else:
@@ -245,7 +258,10 @@ func _host_process(delta: float) -> void:
 		_keep_heroes_safe()
 		if flight >= SWAP_AT and not _swapped:
 			_swapped = true
-			travel(target_biome())
+			if Universe.active():
+				_hop_aboard(target_biome())
+			else:
+				travel(target_biome())
 		if flight >= FLIGHT_TIME:
 			flight = -1.0
 			_swapped = false
@@ -289,6 +305,11 @@ func rocket_door_near(p: Vector2):
 
 ## Пересчитать склад (хост): доска, список, сколько лежит, готово ли.
 func _recount() -> void:
+	if Universe.active():
+		var r: PackedStringArray = Universe.routes()
+		if not r.has(biome):
+			r.append(biome)
+		visited = r
 	board_cell = _find_board()
 	village_done = _village_done()
 	var tb: String = target_biome()
@@ -638,6 +659,9 @@ func launch_block() -> String:
 		if fueling:
 			return "Бак заправляется: %d%%. Защищай котолёт!" % int(fuel * 100.0)
 		return "Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: %d/%d." % [arcs_have, arcs_need]
+	if Universe.active():
+		# На своём сервере улетают те, кто сел; остальные остаются в этом биоме.
+		return "" if aboard_n > 0 else "Садитесь в кабину — улетят те, кто на борту."
 	if aboard_n < alive_n:
 		return "На борту %d из %d — ждём: %s." % [aboard_n, alive_n, waiting_for]
 	return ""
@@ -1106,6 +1130,124 @@ func _missing_icon() -> int:
 	return IDs.I.STORAGE
 
 
+# ------------------------------------------------------------------ ВСЕЛЕННАЯ (этап 4)
+
+## Сервер вселенной: те, кто на борту, улетают в процесс биома to — герой в общую папку,
+## клиенту TRAVEL с портом. Котолёт улетает с ними (груз потрачен, бак пуст).
+func _hop_aboard(to: String) -> void:
+	if to == "":
+		return
+	Universe.add_route(to)
+	visited = Universe.routes()
+	Universe.ensure_running(to, home_seed, String(Net.session.get("session_name", "")))
+	var sd: int = Biomes.world_seed(home_seed, to)
+	var n: int = 0
+	for p in Game.players:
+		if p == null or not is_instance_valid(p) or bool(p.get("server_ghost")):
+			continue
+		var id: int = int(p.peer_id) if int(p.peer_id) > 0 else 1
+		if not aboard.has(id) or id == Net.my_id():
+			continue
+		if int(p.net_uid) != 0:
+			Universe.write_hero(int(p.net_uid), Save.hero_entry(p), to)
+		Net.send(NetCodec.Msg.TRAVEL, NetCodec.encode_travel(sd, to, Universe.port_of(to)), id)
+		n += 1
+	print("ВСЕЛЕННАЯ: котолёт унёс %d в «%s» (порт %d)" % [n, Biomes.name_of(to), Universe.port_of(to)])
+	aboard.clear()
+	rocket_cell = Vector2i(-1, -1)
+	loaded_for = ""
+	fuel = 0.0
+	fueling = false
+	_sync_rocket_node()
+
+
+## Сервер биома: прилетели первые — котолёт садится у лагеря (бак пуст, трюм пуст).
+func land_for_universe() -> void:
+	_land_rocket()
+	loaded_for = ""
+	fuel = 0.0
+	_state_t = 0.0
+
+
+## Клиент: переподключиться к серверу биома на том же адресе.
+func _start_hop(port: int) -> void:
+	_hop = {"ip": String(Net.session.get("host_ip", "127.0.0.1")), "port": port, "tries": 0, "t": 0.6}
+	_client_flight = true
+	if flight < 0.0:
+		flight = SWAP_AT
+	_await_snapshot = true
+	_take_heroes_out()
+	Save.close_windows()
+	Net.hopping = true
+	Net.leave("перелёт котолёта")
+	print("КОТОЛЁТ (клиент): перелёт на порт %d" % port)
+
+
+func _tick_hop(delta: float) -> void:
+	if Net.is_online():
+		return
+	_hop["t"] = float(_hop["t"]) - delta
+	if float(_hop["t"]) > 0.0:
+		return
+	_hop["tries"] = int(_hop["tries"]) + 1
+	_hop["t"] = 2.0
+	if int(_hop["tries"]) > HOP_TRIES:
+		_hop_give_up()
+		return
+	if Net.join(String(_hop["ip"]), int(_hop["port"])) != OK:
+		_hop["t"] = 1.5
+
+
+## Сервер биома ещё поднимается — попробовать снова.
+func _on_hop_failed(_reason: String) -> void:
+	if _hop.is_empty():
+		return
+	_hop["t"] = 1.5
+
+
+func _hop_give_up() -> void:
+	print("КОТОЛЁТ (клиент): сервер биома не ответил — в меню")
+	_hop = {}
+	Net.hopping = false
+	_client_flight = false
+	flight = -1.0
+	_await_snapshot = false
+	if ResourceLoader.exists("res://scenes/menu.tscn"):
+		get_tree().change_scene_to_file.call_deferred("res://scenes/menu.tscn")
+
+
+## Клиент вошёл на сервер биома: мир по сиду и биому из приветствия, дальше — снимок.
+func _on_session_started() -> void:
+	if _hop.is_empty() or not Net.is_client():
+		return
+	_hop = {}
+	Net.hopping = false
+	var to: String = String(Net.session.get("biome", Biomes.MEADOW))
+	var sd: int = int(Net.session.get("seed", World.world_seed))
+	var fl_keep: float = flight
+	var keep: Dictionary = _keep_global()
+	_clear_live_world()
+	World.biome = to
+	Game.reset_run()
+	Threat.reset()
+	Threat.set_process(false)
+	if World.tilemap:
+		World.tilemap.clear()
+	World.generate(sd)
+	_restore_global(keep)
+	biome = to
+	if not visited.has(to):
+		visited.append(to)
+	reset_world_keep_global()
+	flight = maxf(fl_keep, SWAP_AT)
+	_client_flight = true
+	_await_snapshot = true
+	Net.patient_peers(true)
+	if Game.net_world != null and not Game.net_world.snapshot_applied.is_connected(_on_snapshot_after_travel):
+		Game.net_world.snapshot_applied.connect(_on_snapshot_after_travel, CONNECT_ONE_SHOT)
+	print("КОТОЛЁТ (клиент): вошёл в «%s», сид %d" % [Biomes.name_of(to), sd])
+
+
 # ------------------------------------------------------------------ СЕТЬ
 
 func state_dict() -> Dictionary:
@@ -1178,6 +1320,9 @@ func _on_travel(sender: int, payload: PackedByteArray) -> void:
 		return
 	var d: Dictionary = NetCodec.decode_travel(payload)
 	if d.is_empty():
+		return
+	if int(d.get("port", 0)) > 0:
+		_start_hop(int(d["port"]))
 		return
 	var to: String = String(d["biome"])
 	var sd: int = int(d["seed"])

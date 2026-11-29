@@ -111,6 +111,8 @@ var sent_bytes: Dictionary = {}
 var _peer: ENetMultiplayerPeer = null
 ## Выделенный сервер (--server): хост — только мир, без своего героя-игрока.
 var dedicated: bool = false
+## Клиент перелетает на сервер другого биома (вселенная): конец сессии — не выход в меню.
+var hopping: bool = false
 ## Просить роутер открыть порт (UPnP): хост из меню и --server (кроме --no-upnp).
 var upnp_wanted: bool = false
 ## Адрес для друзей из интернета ("" — не узнали) и что про него сказать.
