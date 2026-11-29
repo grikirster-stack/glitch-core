@@ -28,6 +28,8 @@ extends Node
 
 ## Клиент: снимок применён, герой в мире хоста.
 signal joined
+## Клиент: любой снимок применён (вход, заново, после перелёта котолёта).
+signal snapshot_applied
 
 ## Сетевой такт: каждый 3-й физический кадр (60 / 20 Гц).
 const TICK_FRAMES: int = 3
@@ -403,6 +405,7 @@ func _apply_snapshot(payload: PackedByteArray) -> void:
 	snapshot_bytes = payload.size()
 	snapshots_got += 1
 	_want_snapshot = false
+	snapshot_applied.emit()
 	if is_joined:
 		print("СЕТЬ: снимок заново: %d Б, %.1f мс" % [payload.size(), last_apply_ms])
 		return
@@ -424,6 +427,17 @@ func _on_mission(sender: int, payload: PackedByteArray) -> void:
 	var d: Dictionary = NetCodec.decode_mission(payload)
 	if not d.is_empty():
 		Campaign.net_apply(d)
+
+
+## Хост: котолёт улетает в другой мир — дельты старого мира клиентам больше не шлём.
+## Клиенты в рассылку вернутся снимком нового мира (просят сами по кадру TRAVEL).
+func stop_for_travel() -> void:
+	if not Net.is_host():
+		return
+	flush(true)
+	synced.clear()
+	_fl_queue = PackedInt32Array()
+	_fl_flag = PackedByteArray()
 
 
 ## Просить снимок заново (расхождение сверки).

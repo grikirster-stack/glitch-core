@@ -490,6 +490,27 @@ var _e_took: bool = false
 var _talk_e_prev: bool = false
 
 
+## Доска склада по E — окно склада у своего героя (одиночная, хост и клиент: окно
+## только показывает состояние Voyage, а кнопки шлют команды хосту сами).
+var _voy_e_prev: bool = false
+
+
+func _voyage_input() -> void:
+	if not _net_view():
+		return
+	var e: bool = _key(KEY_E)
+	var fresh: bool = e and not _voy_e_prev
+	_voy_e_prev = e
+	if not fresh or _e_took or dead or house != null or _ui_blocking():
+		return
+	var tg: Dictionary = interact_target()
+	if String(tg.get("kind", "")) != ET_STORAGE:
+		return
+	_e_took = true
+	_sfx_self("pickup", -12.0, 1.1)
+	UI.open_storage()
+
+
 ## Клиент: разговор с жителем Мурграда. Котики гуляют у каждого свои, поэтому жителя
 ## выбирает сам клиент (по своей картинке и подсказке «[E] — поговорить») и шлёт хосту
 ## InvOp.TALK; хост принимает задание и отвечает репликой — она встаёт облачком над
@@ -723,6 +744,7 @@ func _handle_input(dt: float) -> void:
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
 	_e_took = false
 	_house_input()
+	_voyage_input()
 	_critter_input()
 	_talk_input()
 	if net_role == NetRole.OWNER:   # СЕТЬ (ADR-002): действия своего героя клиента — у хоста
@@ -1316,6 +1338,7 @@ const ET_CAT: String = "cat"                    ## житель Мурграда
 const ET_GIANT: String = "giant"                ## Большой Мур: E — погладить, сердитого — угостить фруктом
 const E_GIANT: float = 44.0
 const ET_PLANT: String = "plant"                ## яблоня, сакура, куст: E — потрясти, сорвать
+const ET_STORAGE: String = "storage"            ## доска склада: E — окно склада (груз котолёта)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -1447,6 +1470,9 @@ func _house_input() -> void:
 		_sfx_self("pickup", -10.0, 1.3)
 		return
 	var h = World.house_door_near(global_position, VillageHouse.DOOR_REACH)
+	# Котолёт (docs/rocket.md): дверца — как у домика, внутри кабина.
+	if h == null and Game.voyage != null:
+		h = Game.voyage.rocket_door_near(global_position)
 	if h != null:
 		_e_took = true
 		_enter_house(h)
@@ -1456,6 +1482,8 @@ func _enter_house(h) -> void:
 	house = h
 	h.inside = true
 	h.open_interior()
+	if h is Rocket and Game.voyage != null:
+		Game.voyage.set_aboard(self, true)
 	global_position = h.interior.door_spawn()
 	vel = Vector2.ZERO
 	_on_ladder = false
@@ -1470,6 +1498,8 @@ func _enter_house(h) -> void:
 
 
 func _leave_house() -> void:
+	if house != null and is_instance_valid(house) and house is Rocket and Game.voyage != null:
+		Game.voyage.set_aboard(self, false)
 	if house != null and is_instance_valid(house):
 		global_position = house.door_pos() + Vector2(0.0, 4.0)
 		house.inside = false
@@ -1705,6 +1735,9 @@ func _target_at(c: Vector2i, pos: Vector2, aimed: bool, powered: Callable,
 			tg["kind"] = ET_SPORE_BED
 		elif m is Press and m.out_buf > 0 and d < E_MACHINE:
 			tg["kind"] = ET_PRESS
+		elif m is StorageBoard and d < E_MACHINE:
+			# Доска склада: E — окно склада (список груза, «Построить котолёт»). Снять — [X].
+			tg["kind"] = ET_STORAGE
 		elif m is Chest and d < E_MACHINE:
 			# Сундук открывается всегда — и пустой (отзыв: «поставили сундук, а положить
 			# в него ничего нельзя»: пустой был только целью разбора). Забрать — [X].
@@ -1814,6 +1847,11 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_CHEST:
 			# Сундук — через сетевую обёртку: у прокси окно открывает владелец (MP-G).
 			_open_chest(tg["node"])
+		ET_STORAGE:
+			# Окно склада открывает вид героя (_voyage_input): здесь E только занята,
+			# чтобы удержание не разобрало доску.
+			_e_used = true
+			return
 		ET_LOAD:
 			# Станок — закинуть предмет из хотбара.
 			var sel: ItemStack = inv.selected_stack()

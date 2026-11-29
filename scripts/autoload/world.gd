@@ -41,6 +41,8 @@ const LIGHT_CHUNKS_X: int = (W + LIGHT_CHUNK - 1) / LIGHT_CHUNK  # чанков 
 const LIGHT_CHUNKS_Y: int = (H + LIGHT_CHUNK - 1) / LIGHT_CHUNK  # чанков по высоте
 
 var world_seed: int = 0
+## Биом мира (котолёт, docs/rocket.md): Biomes.MEADOW — Мурград. Ставится до generate().
+var biome: String = "meadow"
 var tiles: PackedByteArray = PackedByteArray()
 var surface: PackedInt32Array = PackedInt32Array()
 var tilemap: TileMapLayer = null

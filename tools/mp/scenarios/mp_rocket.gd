@@ -1,0 +1,143 @@
+extends "res://tools/mp/scenarios/mp_players_base.gd"
+## mp_rocket: котолёт по сети (docs/rocket.md) — вся компания летит вместе.
+##
+## Хост ставит доску склада и сундук, кладёт груз и строит котолёт; сам садится в кабину.
+## У клиента котолёт тоже стоит (кадр ROCKET), на борту 1 из 2 — ждём его. Клиент садится
+## (InvOp.VOYAGE), хост жмёт кнопку: отсчёт, полёт, кадр TRAVEL — клиент строит мир «Снега»
+## по сиду и просит снимок. После посадки у клиента тот же сид и биом, котолёт, рюкзак на
+## месте, а дельты мира снова идут (хост ставит блок — клиент его видит).
+
+const MARK_ITEM: int = IDs.I.LAMP
+
+
+# ------------------------------------------------------------------ ХОСТ
+
+func run_host() -> void:
+	ok("хост + клиент вошли", await wait_players(1 + clients, 45.0))
+	ok("прокси клиента с вводом", await wait_proxies(clients, 20.0))
+	var v: Voyage = Game.voyage
+	var me: Player = Game.player
+	me.invuln = 1.0e9
+	# Склад у лагеря: доска, сундук, весь груз.
+	var spot: Vector2i = _flat_cell()
+	ok("хост: доска склада и сундук", spot.x >= 0 and MachineBase.place_machine("Storage", spot)
+			and MachineBase.place_machine("Chest", spot + Vector2i(1, 0)))
+	var chest: Chest = World.machines.get(spot + Vector2i(1, 0)) as Chest
+	await wait(0.4)
+	if chest != null:
+		for id in v.cargo_need:
+			chest.receive_item(int(id), int(v.cargo_need[id]))
+	await wait(0.4)
+	ok("хост: груз собран", v.cargo_ready)
+	ok("хост: котолёт построен", v.build_rocket(me) == "" and v.rocket_cell.x >= 0)
+	v.rocket_build = 1.0
+	v.fuel = 1.0   # заправку проверяет сценарий rocket
+	me.global_position = v.rocket.door_pos() + Vector2(0.0, 4.0)
+	me.call("_enter_house", v.rocket)
+	await wait(0.4)
+	ok("хост: на борту 1 из 2 — ждём клиента", v.aboard_n == 1 and v.alive_n == 2, "%d/%d «%s»" % [
+			v.aboard_n, v.alive_n, v.waiting_for])
+	ok("хост: без клиента кнопка не стартует", v.request_launch(me).begins_with("На борту 1 из 2"))
+	share_put("rocket_door", v.rocket.door_pos())
+	# Героя клиента ставит хост (поправка владельцу) — к дверце котолёта.
+	ok("хост: клиент у дверцы", await teleport_proxy(hero_of(0), v.rocket.door_pos() + Vector2(0.0, 4.0), 6.0))
+	await barrier("rocket")
+	ok("хост: клиент сел — на борту 2 из 2", await wait_until(func() -> bool: return v.aboard_n == 2, 6.0),
+			"%d/%d" % [v.aboard_n, v.alive_n])
+	await barrier("aboard")
+	ok("хост: кнопка — отсчёт", v.request_launch(me) == "" and v.countdown > 0.0)
+	v.countdown = 1.0   # короче для теста
+	var home: int = World.world_seed
+	ok("хост: прилетели в «Снег»", await wait_until(func() -> bool: return v.biome == Biomes.SNOW, 8.0))
+	ok("хост: сид «Снега»", World.world_seed == Biomes.world_seed(home, Biomes.SNOW))
+	ok("хост: клиент снова в рассылке мира (снимок)", await wait_until(func() -> bool:
+		return Game.net_world.synced.size() == clients, 10.0), str(Game.net_world.synced))
+	share_put("snow_seed", World.world_seed)
+	await barrier("landed", -1, 40.0)
+	# Дельты после перелёта: блок у котолёта.
+	var c: Vector2i = v.rocket_cell + Vector2i(4, -1)
+	World.set_tile(c.x, c.y, IDs.T.STONE)
+	share_put("tile", c)
+	await barrier("tile")
+	await barrier("done")
+	await wait_exit([0], 15.0)   # клиент ушёл — перелёт обратно ему уже не шлётся
+	# Хост живёт дальше для следующих сценариев: обратно в Мурград того же сида, без
+	# склада и котолёта, и котолёт — с нуля (иначе карточки и мир у других сценариев чужие).
+	ok("хост: обратно в Мурград", v.travel(Biomes.MEADOW) and World.world_seed == home)
+	for mc in [spot, spot + Vector2i(1, 0)]:
+		var m = World.machines.get(mc)
+		if m != null and is_instance_valid(m):
+			m.dismantle()
+	v.reset()
+	Game.time_of_day = 0.3
+	for b in Biomes.ORDER:
+		Save.remove(v.park_slot(b))
+	Save.remove(v.main_slot())
+	share_clear(["rocket_door", "snow_seed", "tile"])
+	finish()
+
+
+# ------------------------------------------------------------------ КЛИЕНТ
+
+func run_client(i: int) -> void:
+	var v: Voyage = Game.voyage
+	player.invuln = 1.0e9
+	await barrier("rocket")
+	var marks: int = player.inv.count_of(MARK_ITEM)
+	ok("c%d: котолёт стоит и у клиента (ROCKET)" % i, await wait_until(func() -> bool:
+		return v.rocket_cell.x >= 0 and v.rocket != null, 5.0))
+	ok("c%d: на борту 1 из 2" % i, v.aboard_n == 1 and v.alive_n == 2, "%d/%d" % [v.aboard_n, v.alive_n])
+	await wait(0.3)
+	hold(KEY_E)
+	await wait(0.15)
+	release(KEY_E)
+	ok("c%d: E у дверцы — в кабине" % i, await wait_until(func() -> bool: return player.house is Rocket, 3.0))
+	await barrier("aboard")
+	ok("c%d: отсчёт виден" % i, await wait_until(func() -> bool:
+		return v.countdown >= 0.0 or v.flight >= 0.0, 5.0))
+	ok("c%d: полёт виден" % i, await wait_until(func() -> bool: return v.flight >= 0.0, 6.0))
+	ok("c%d: мир «Снега» (TRAVEL)" % i, await wait_until(func() -> bool:
+		return World.biome == Biomes.SNOW and v.biome == Biomes.SNOW, 10.0))
+	ok("c%d: снимок нового мира получен" % i, await wait_until(func() -> bool:
+		return not v._await_snapshot, 12.0))
+	var snow_seed = share_get("snow_seed")
+	ok("c%d: сид тот же, что у хоста" % i, await wait_until(func() -> bool:
+		snow_seed = share_get("snow_seed")
+		return snow_seed != null and World.world_seed == int(snow_seed), 8.0), "%d / %s" % [World.world_seed, str(snow_seed)])
+	ok("c%d: котолёт в новом мире" % i, v.rocket_cell.x >= 0 and v.rocket != null)
+	ok("c%d: герой у дверцы котолёта" % i, v.rocket != null
+			and player.global_position.distance_to(v.rocket.door_pos()) < 60.0,
+			"%.0f px" % (player.global_position.distance_to(v.rocket.door_pos()) if v.rocket != null else -1.0))
+	ok("c%d: рюкзак на месте" % i, player.inv.count_of(MARK_ITEM) == marks, "%d" % player.inv.count_of(MARK_ITEM))
+	ok("c%d: посадка" % i, await wait_until(func() -> bool: return v.flight < 0.0, 8.0))
+	await barrier("landed", -1, 40.0)
+	await barrier("tile")
+	var c = share_get("tile")
+	ok("c%d: дельты мира идут после перелёта" % i, c is Vector2i and await wait_until(func() -> bool:
+		return World.get_tile_v(c) == IDs.T.STONE, 5.0))
+	await barrier("done")
+	finish()
+
+
+## Ровное место у лагеря (как в сценарии rocket).
+func _flat_cell() -> Vector2i:
+	var bx: int = World.beacon_cell.x
+	for dx in range(20, 120):
+		for side in [1, -1]:
+			var x: int = bx + side * dx
+			var g: int = World.surface[x]
+			var flat: bool = true
+			for cc in range(x - 3, x + 8):
+				if World.surface[clampi(cc, 0, World.W - 1)] != g:
+					flat = false
+					break
+			if not flat:
+				continue
+			var ok_air: bool = true
+			for cc in range(x - 3, x + 8):
+				for dy in range(1, 10):
+					if World.get_tile(cc, g - dy) != IDs.T.AIR or World.machines.has(Vector2i(cc, g - dy)):
+						ok_air = false
+			if ok_air and World.is_solid_cell(Vector2i(x, g)):
+				return Vector2i(x, g - 1)
+	return Vector2i(-1, -1)

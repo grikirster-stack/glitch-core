@@ -121,6 +121,8 @@ enum I {
 	SEED_APPLE,
 	SEED_PALM,
 	SEED_BUSH,
+	# --- Котолёт (docs/rocket.md): склад и груз для перелёта в другой биом. Только в конец. ---
+	STORAGE,       ## Доска склада: сундуки рядом — склад, на доске список груза для котолёта.
 }
 
 const TILE_COUNT := T.DOOR_OPEN + 1

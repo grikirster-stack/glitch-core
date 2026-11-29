@@ -121,6 +121,10 @@ const HINT_BEACON_WAIT: String = "Рано запускать — ядро на 
 const HINT_BEACON_ARCS: String = "Не хватает дуг — запуск по [E]"
 const HINT_BEACON_HOLD: String = "Отсчёт идёт — держитесь у ядра"
 const HINT_CHEST: String = "[E] — открыть сундук"
+## Котолёт (docs/rocket.md): доска склада и дверца котолёта.
+const HINT_STORAGE: String = "[E] — склад: груз для котолёта %d/%d · [X] — забрать"
+const HINT_ROCKET_IN: String = "[E] — сесть в котолёт"
+const TOUCH_STORAGE: String = "Забрать доску · [E] — склад"
 const HINT_CHEST_PICKUP: String = "[E] — открыть сундук · [X] — забрать"
 ## Телефон: тап по плашке забирает пустой сундук, кнопка [E] открывает.
 const TOUCH_CHEST_PICKUP: String = "Забрать сундук · [E] — открыть"
@@ -673,6 +677,9 @@ func _touch_hint(text: String) -> String:
 		return "Забрать: " + text.substr("[X] — забрать: ".length())
 	if text.begins_with("ЛКМ — забрать: "):
 		return "Забрать: " + text.substr("ЛКМ — забрать: ".length())
+	# Доска склада: тап по плашке забирает, кнопка [E] открывает склад.
+	if text.begins_with("[E] — склад: "):
+		return TOUCH_STORAGE
 	var s: String = text
 	# Разбор: «[E] (удерживать) — разобрать: предмет» → «[E] — разобрать: предмет».
 	if s.begins_with(HINT_DISMANTLE):
@@ -717,6 +724,9 @@ func _compute_hint(_pos: Vector2) -> String:
 			return HINT_HOUSE_OUT
 		var owner: int = door.owner_index()
 		return HINT_HOUSE_HOME if owner < 0 else HINT_HOUSE_IN % Village.npc_name(owner)
+	# Котолёт: дверца рядом — сесть.
+	if Game.voyage != null and Game.voyage.rocket_door_near(player.global_position) != null:
+		return HINT_ROCKET_IN
 	# Рыбка или рачок рядом — поймать.
 	if World.water_life != null and is_instance_valid(World.water_life):
 		var ci: int = World.water_life.near(player.global_position)
@@ -785,6 +795,9 @@ func _compute_hint(_pos: Vector2) -> String:
 		return bh
 	if kind == player.ET_CHEST:
 		return HINT_CHEST_PICKUP if _can_show_pickup(tg["node"]) else HINT_CHEST
+	if kind == player.ET_STORAGE:
+		var vg = Game.voyage
+		return HINT_STORAGE % [vg.cargo_lines_done() if vg != null else 0, vg.cargo_need.size() if vg != null else 0]
 	if kind == player.ET_CAT:
 		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
 	if kind == player.ET_GIANT:
@@ -1000,6 +1013,9 @@ func _compute_tracker() -> void:
 	if _guide_owns_card():
 		_set_guide_card()
 		return
+	# Котолёт (docs/rocket.md): склад начат или котолёт стоит — карточка про него.
+	if _set_voyage_card(false):
+		return
 	# Следующая постройка (ADR-005 § 13): перед ночью — горелка с углём, на этапе дуг —
 	# ядро и луч каждого цвета по порядку. Строка замера (tracker_detail) остаётся этапной.
 	var step: Dictionary = Game.free_build_step()
@@ -1044,6 +1060,9 @@ func _compute_mission() -> void:
 ## ни другого — честно про рассвет: часы сами смену не сменят.
 func _compute_after_signal() -> void:
 	tracker_stage = Game.day_number
+	# После сигнала большая цель — котолёт: доска склада, груз, полёт в новый биом.
+	if _set_voyage_card(true):
+		return
 	var term: Vector2i = _nearest_unread_terminal()
 	if term.x >= 0:
 		var left: int = World.terminals.size()
@@ -1066,6 +1085,22 @@ func _compute_after_signal() -> void:
 	tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number
 	tracker_detail = "рассвет сам не придёт"
 	_set_card("Смени день", Game.day_number, 1, -1, Vector2.INF)
+
+
+## Карточка котолёта (Voyage.card). always — показать и «сделай доску склада»
+## (после сигнала). true — карточка поставлена.
+func _set_voyage_card(always: bool) -> bool:
+	var v = Game.voyage
+	if v == null:
+		return false
+	var c: Dictionary = v.card(always)
+	if c.is_empty():
+		return false
+	tracker_title = String(c.get("title", "Котолёт"))
+	tracker_detail = String(c.get("detail", ""))
+	_set_card(String(c["text"]), int(c.get("have", 0)), int(c.get("need", 1)), int(c.get("icon", -1)),
+			c.get("at", Vector2.INF))
+	return true
 
 
 ## Ближайший непрочитанный терминал. Прочитанные уже вычеркнуты из World.terminals.
@@ -2688,6 +2723,9 @@ func day_label() -> String:
 	var s: String = "Смена %d — %s" % [Game.day_number, Game.phase_name()]
 	if Game.signal_sent:
 		s += " · Сигнал отправлен"
+	# Котолёт: в другом биоме — его имя первым (Мурград не пишем — дом).
+	if World.biome != Biomes.MEADOW:
+		s = "%s · %s" % [Biomes.name_of(World.biome), s]
 	return s
 
 

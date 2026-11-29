@@ -20,6 +20,7 @@ const E_KIND: Dictionary = {
 	"Siren": "siren",
 	"RainbowCore": "beacon",
 	"Chest": "chest",   # сундук по E открывается всегда, и пустой (#374)
+	"Storage": "storage",   # доска склада: E — окно склада (котолёт)
 }
 
 var _down: Dictionary = {}
@@ -61,7 +62,7 @@ func _desktop_item(id: int) -> void:
 		await _machine_x(id, cell)
 		# Второй путь снятия — удержание E пустой рукой (ядро: E — запуск, сундук: E —
 		# открыть; у них снимает только [X]).
-		if kind == "RainbowCore" or kind == "Chest":
+		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage":
 			return
 		_give(id)
 		await _rmb(cell)

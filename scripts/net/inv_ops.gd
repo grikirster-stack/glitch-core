@@ -504,6 +504,10 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 		Op.NAP:
 			var said: String = p.net_nap(int(a["npc"]))
 			return {"ok": said != "", "text": said, "chest": null}
+		Op.VOYAGE:
+			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.
+			var vs: String = Game.voyage.net_cmd(p, int(a["act"]), int(a["arg"])) if Game.voyage != null else ""
+			return {"ok": true, "text": vs, "chest": null}
 	return res
 
 

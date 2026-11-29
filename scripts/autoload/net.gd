@@ -35,7 +35,7 @@ signal public_address_changed
 enum Role { OFFLINE, HOST, CLIENT }
 
 # --- транспорт (§ 9.2: не баланс — калибровочный PR их не трогает)
-const PROTO: int = 32                ## версия протокола: поднимать при смене кодека, IDs, таблиц DB (2 — MP-D: HIT, звуки, Fx; 3 — MP-H: LOBBY; 4 — MP-E: net_state машин, запись предмета в SPAWN; 5 — MP-G: CHEST, TECH, InvOp; 6 — MP-F: фантомы, Ent; 7 — MP-I: COOP; 8 — MP-J: TEAM; 9 — #139: требование релея в COOP RELAY; 10 — ADR-004: MISSION, глава в приветствии; 11 — #164: предмет горелки и рецепт, байт пламени в net_state; 12 — #167: предмет маяка и рецепт; 13 — #165: зеркало, смеситель, призма; 14 — #171: хвост seen в INV, байт иконки в NOTIFY, ручной список на слитках и оптика по подбору; 15 — #166: предметы коллектора и накопителя и их рецепты, байт запаса и байт цвет+режим в net_state накопителя; 16 — #172: сирена, линза, звук сирены; 17 — #175: предмет Радужного ядра и рецепт, дуги u8 и клетка ядра u32 в global, событие COOP CORE; 18 — #176: Ent.CAT, Msg.CAT, звук cat_meow; 19 — #170: рецепты фабрики сняты, предметы остались legacy; 20 — #309: KEY_X в маске ввода, бит 12; ЛКМ/ПКМ/окно сдвинуты на 13–15; 21 — #313: споровое волокно, панель, грядка и её рецепты, хвост net_state грядки; 22 — #312: тайлы панели игрока и двери, предметы двери и обшивки; 23 — #312: обшивка в снимке LAN — x и y по u16, не по байту; 24 — резерв #315; 25 — #314: предмет пресса и его рецепт, хвост net_state пресса; 26 — #315: InvOp.MARK, клетка сундука u32, кнопка метки базы; GLOBAL 42 Б — передачи u16 и метка базы 2×u16, владелец сундука u16 в net_state; 27 — #316: GLOBAL 56 Б — налёт: фаза u8, номер u16, цель 2×u16, награда u16, pad u8, остаток f32; 28 — элитры: предмет ELYTRA, игрок в STATE 19 Б (PF2_*), IF_GLIDE во вводе, Msg.BIRDS; 29 — котики: голова HELMET 4–7, Msg.VILLAGE, Ev.FISH, Msg.FLORA, плоды; 30 — InvOp.TALK и NAP: с жителями Мурграда говорит и клиент; 31 — Msg.MOBS: котики-ниндзя, звёздочки, Большой Мур; 32 — Большой червь, вид WORM в Msg.MOBS)
+const PROTO: int = 33                ## версия протокола: поднимать при смене кодека, IDs, таблиц DB (2 — MP-D: HIT, звуки, Fx; 3 — MP-H: LOBBY; 4 — MP-E: net_state машин, запись предмета в SPAWN; 5 — MP-G: CHEST, TECH, InvOp; 6 — MP-F: фантомы, Ent; 7 — MP-I: COOP; 8 — MP-J: TEAM; 9 — #139: требование релея в COOP RELAY; 10 — ADR-004: MISSION, глава в приветствии; 11 — #164: предмет горелки и рецепт, байт пламени в net_state; 12 — #167: предмет маяка и рецепт; 13 — #165: зеркало, смеситель, призма; 14 — #171: хвост seen в INV, байт иконки в NOTIFY, ручной список на слитках и оптика по подбору; 15 — #166: предметы коллектора и накопителя и их рецепты, байт запаса и байт цвет+режим в net_state накопителя; 16 — #172: сирена, линза, звук сирены; 17 — #175: предмет Радужного ядра и рецепт, дуги u8 и клетка ядра u32 в global, событие COOP CORE; 18 — #176: Ent.CAT, Msg.CAT, звук cat_meow; 19 — #170: рецепты фабрики сняты, предметы остались legacy; 20 — #309: KEY_X в маске ввода, бит 12; ЛКМ/ПКМ/окно сдвинуты на 13–15; 21 — #313: споровое волокно, панель, грядка и её рецепты, хвост net_state грядки; 22 — #312: тайлы панели игрока и двери, предметы двери и обшивки; 23 — #312: обшивка в снимке LAN — x и y по u16, не по байту; 24 — резерв #315; 25 — #314: предмет пресса и его рецепт, хвост net_state пресса; 26 — #315: InvOp.MARK, клетка сундука u32, кнопка метки базы; GLOBAL 42 Б — передачи u16 и метка базы 2×u16, владелец сундука u16 в net_state; 27 — #316: GLOBAL 56 Б — налёт: фаза u8, номер u16, цель 2×u16, награда u16, pad u8, остаток f32; 28 — элитры: предмет ELYTRA, игрок в STATE 19 Б (PF2_*), IF_GLIDE во вводе, Msg.BIRDS; 29 — котики: голова HELMET 4–7, Msg.VILLAGE, Ev.FISH, Msg.FLORA, плоды; 30 — InvOp.TALK и NAP: с жителями Мурграда говорит и клиент; 31 — Msg.MOBS: котики-ниндзя, звёздочки, Большой Мур; 32 — Большой червь, вид WORM в Msg.MOBS; 33 — котолёт: предмет доски склада и рецепт, Msg.ROCKET и TRAVEL, InvOp.VOYAGE, биом в приветствии)
 const GAME_PORT: int = 24642
 const DISCOVERY_PORT: int = 24643
 const TICK_HZ: int = 20              ## пакет состояния
@@ -81,7 +81,8 @@ const CHANNEL_OF: Dictionary = {
 	NetCodec.Msg.FLUID: 0, NetCodec.Msg.MACHINE_ADD: 0, NetCodec.Msg.MACHINE_DEL: 0,
 	NetCodec.Msg.MACHINES: 0, NetCodec.Msg.SPAWN: 0, NetCodec.Msg.DESPAWN: 0,
 	NetCodec.Msg.GLOBAL: 0, NetCodec.Msg.EVENT: 0,
-	NetCodec.Msg.MISSION: 0, NetCodec.Msg.VILLAGE: 0, NetCodec.Msg.FLORA: 0,   # ADR-004; задания Мурграда — тем же каналом: тем же каналом, что GLOBAL, — итог главы раньше состояния забега
+	NetCodec.Msg.MISSION: 0, NetCodec.Msg.VILLAGE: 0, NetCodec.Msg.FLORA: 0,
+	NetCodec.Msg.ROCKET: 0, NetCodec.Msg.TRAVEL: 0,   # котолёт: склад и перелёт — после мира, тем же каналом   # ADR-004; задания Мурграда — тем же каналом: тем же каналом, что GLOBAL, — итог главы раньше состояния забега
 	NetCodec.Msg.STATE: 1, NetCodec.Msg.OWN: 1, NetCodec.Msg.CAT: 1, NetCodec.Msg.BIRDS: 1, NetCodec.Msg.MOBS: 1,
 	NetCodec.Msg.INV: 2, NetCodec.Msg.CMD: 2, NetCodec.Msg.CMD_RESULT: 2,
 	NetCodec.Msg.BARRIER: 2, NetCodec.Msg.BARRIER_PASS: 2,
@@ -393,7 +394,8 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 		var welcome: Dictionary = {"ok": res["ok"], "reason": res["reason"],
 				"seed": int(session.get("seed", 0)) if res["ok"] else 0,
 				"slot": int(res["slot"]), "session_name": String(session.get("session_name", "")),
-				"nick": String(res["nick"]), "mission": String(session.get("mission", ""))}
+				"nick": String(res["nick"]), "mission": String(session.get("mission", "")),
+				"biome": String(session.get("biome", "meadow"))}
 		api.send_auth(id, NetCodec.encode_welcome(welcome))
 		if bool(res["ok"]):
 			_accepted[id] = {"peer": id, "slot": int(res["slot"]), "uid": int(hello["uid"]),
@@ -421,6 +423,7 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 	session["nick"] = String(w["nick"])
 	if String(w["mission"]) != "":   # ADR-004: глава кампании хоста
 		session["mission"] = String(w["mission"])
+	session["biome"] = String(w["biome"])   # котолёт: мир хоста может быть другим биомом
 	api.complete_auth(1)
 
 
@@ -756,6 +759,28 @@ const THROTTLE_SCALE: int = 32       ## ENET_PEER_PACKET_THROTTLE_SCALE
 
 func _no_throttle(pp: ENetPacketPeer) -> void:
 	pp.throttle_configure(THROTTLE_INTERVAL_MS, THROTTLE_SCALE, 0)
+
+
+## Котолёт: перелёт строит новый мир — у хоста и у клиентов кадр стоит секунды (на
+## слабом телефоне — дольше обычного таймаута). На время полёта связь терпеливая.
+const PATIENT_MIN_MS: int = 20000
+const PATIENT_MAX_MS: int = 40000
+
+
+func patient_peers(on: bool) -> void:
+	if _peer == null or not is_online():
+		return
+	var ids: Array = peers.keys() if is_host() else [1]
+	for id in ids:
+		if int(id) == multiplayer.get_unique_id():
+			continue
+		var pp: ENetPacketPeer = _peer.get_peer(int(id))
+		if pp == null:
+			continue
+		if on:
+			pp.set_timeout(PEER_TIMEOUT_LIMIT, PATIENT_MIN_MS, PATIENT_MAX_MS)
+		else:
+			pp.set_timeout(PEER_TIMEOUT_LIMIT, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
 
 
 # ------------------------------------------------------------------ MP-I (#94): ПАРКОВКА
