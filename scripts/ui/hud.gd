@@ -86,6 +86,12 @@ const C_FRAME: Color = _PAL["frame"]
 const C_MAP_TOP: Color = _PAL["s_top"]
 const C_MAP_SAND: Color = _PAL["sand"]
 const C_MAP_STONE: Color = _PAL["m_base"]
+## Небо над рельефом. Раньше пиксели неба были прозрачными, а туман — того же цвета,
+## что плашка: открытое небо выглядело как закрытое («строю в воздухе, а на карте
+## воздух не открывается», плейтест, ноябрь 2026). Теперь открытое небо — сиреневое.
+const C_MAP_SKY: Color = Color("#4E3F5C")
+## Постройки в небе (выше рельефа генерации) — светлым, как эмаль базы.
+const C_MAP_BUILT: Color = _PAL["metal"]
 ## Уголки-скобки опасности ночью: длина плеча и толщина, px; отступ от края.
 const BRACKET_LEN: float = 22.0
 const BRACKET_W: float = 3.0
@@ -1704,11 +1710,18 @@ func _map_rect_now() -> Rect2:
 	return Rect2(size.x - MAP_OFFSET.x, MAP_OFFSET.y, MAP_SIZE.x, MAP_SIZE.y)
 
 
+## Пиксели миникарты (py * MAP_SIZE.x + px), под которыми в небе стоит постройка.
+var _built_px: Dictionary = {}
+
+
 func _update_map(delta: float) -> void:
 	_map_check_t -= delta
 	if _map_check_t <= 0.0:
 		_map_check_t = MAP_CHECK_SEC
 		if _bake_map_if_changed():
+			_map.queue_redraw()
+		elif _apply_sky_changes():
+			_map_tex.update(_map_img)
 			_map.queue_redraw()
 		# Решётки ставит/снимает игрок (#31), копатель их ломает — сверка раз в
 		# MAP_CHECK_SEC по ~15 вентиляциям.
@@ -1763,9 +1776,84 @@ func _bake_map_if_changed() -> bool:
 		elif tid == IDs.T.STONE:
 			c = C_MAP_STONE
 		var y0: int = clampi(int(float(sig[px * 2]) * sy), 0, MAP_SIZE.y - 1)
+		if y0 > 0:
+			_map_img.fill_rect(Rect2i(px, 0, 1, y0), C_MAP_SKY)
 		_map_img.fill_rect(Rect2i(px, y0, 1, MAP_SIZE.y - y0), c)
+	_apply_sky_changes()
+	for fi in _built_px:
+		_paint_sky_px(int(fi) % MAP_SIZE.x, int(fi) / MAP_SIZE.x, true)
 	_map_tex.update(_map_img)
 	return true
+
+
+## Разобрать World.sky_changes: пиксели над изменившимися клетками неба. true — что-то
+## перерисовано. Список переполнился — пересобрать небо целиком.
+func _apply_sky_changes() -> bool:
+	var ch: PackedInt32Array = World.sky_changes
+	if ch.is_empty():
+		return false
+	if ch.size() >= World.SKY_CHANGES_MAX:
+		_scan_sky_built()
+		World.sky_changes.clear()
+		return true
+	var ww: int = World.W
+	var done: Dictionary = {}
+	for idx in ch:
+		var px: int = (idx % ww) * MAP_SIZE.x / ww
+		var py: int = (idx / ww) * MAP_SIZE.y / World.H
+		var fi: int = py * MAP_SIZE.x + px
+		if done.has(fi):
+			continue
+		done[fi] = true
+		var built: bool = _sky_px_built(px, py)
+		if built:
+			_built_px[fi] = true
+		else:
+			_built_px.erase(fi)
+		_paint_sky_px(px, py, built)
+	World.sky_changes.clear()
+	return true
+
+
+## Есть ли в клетках под пикселем миникарты твёрдая постройка выше рельефа.
+## Листва — нет: кроны деревьев на карте были бы рябью.
+func _sky_px_built(px: int, py: int) -> bool:
+	var x0: int = px * World.W / MAP_SIZE.x
+	var x1: int = maxi(x0 + 1, (px + 1) * World.W / MAP_SIZE.x)
+	var y0: int = py * World.H / MAP_SIZE.y
+	var y1: int = maxi(y0 + 1, (py + 1) * World.H / MAP_SIZE.y)
+	for x in range(x0, mini(x1, World.surface.size())):
+		var top: int = World.surface[x]
+		for y in range(y0, mini(y1, top)):
+			var t: int = World.get_tile(x, y)
+			if t != IDs.T.LEAVES and DB.tile_solid(t):
+				return true
+	return false
+
+
+## Пиксель неба: постройка или небо. Пиксели рельефа (ниже его верха) не трогаем.
+func _paint_sky_px(px: int, py: int, built: bool) -> void:
+	if World.surface.is_empty():
+		return
+	var x: int = mini(World.W - 1, int(float(px) * float(World.W) / float(MAP_SIZE.x)))
+	var y0: int = clampi(int(float(World.surface[x]) * float(MAP_SIZE.y) / float(World.H)), 0, MAP_SIZE.y - 1)
+	if py >= y0:
+		return
+	_map_img.set_pixel(px, py, C_MAP_BUILT if built else C_MAP_SKY)
+
+
+## Новый мир или загрузка: найти все постройки в небе заново (одна проверка на
+## пиксель неба — около двух тысяч пикселей).
+func _scan_sky_built() -> void:
+	_built_px.clear()
+	if World.surface.is_empty():
+		return
+	for px in MAP_SIZE.x:
+		var x: int = mini(World.W - 1, int(float(px) * float(World.W) / float(MAP_SIZE.x)))
+		var y0: int = clampi(int(float(World.surface[x]) * float(MAP_SIZE.y) / float(World.H)), 0, MAP_SIZE.y - 1)
+		for py in y0:
+			if _sky_px_built(px, py):
+				_built_px[py * MAP_SIZE.x + px] = true
 
 
 func _draw_map_layer() -> void:
@@ -1864,6 +1952,10 @@ func _on_explored_reset() -> void:
 	_fog_img.fill(Color(C_PLATE, 1.0))   # туман — та же сливовая плашка, непрозрачная
 	_fog_open.fill(0)
 	_fog_dirty = true
+	# Новый мир или загрузка: постройки в небе — заново, рельеф пересоберётся.
+	World.sky_changes.clear()
+	_scan_sky_built()
+	_map_sig = PackedInt32Array()
 	if World.explore_cells == 0:
 		return
 	for py in MAP_SIZE.y:
