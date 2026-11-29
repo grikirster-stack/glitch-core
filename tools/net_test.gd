@@ -434,6 +434,23 @@ func _handshake_table() -> void:
 	var pd: Dictionary = NetS.parse_args(PackedStringArray(["--mp-join=10.0.0.2"]))
 	ok("флаги: --mp-join без порта → 24642", pd.get("join_ip") == "10.0.0.2" and pd.get("join_port") == NetS.GAME_PORT)
 	ok("без флагов --mp-* — пусто", NetS.parse_args(PackedStringArray(["--test", "--seed=1"])).is_empty())
+	var ps: Dictionary = NetS.parse_args(PackedStringArray(["--server", "--name= Мурград ", "--max=40", "--no-upnp"]))
+	ok("флаги: --server → выделенный на 24642, имя без пробелов, --max ≤ 16, --no-upnp",
+			ps.get("dedicated") == true and ps.get("host_port") == NetS.GAME_PORT and ps.get("name") == "Мурград"
+			and ps.get("max") == 16 and ps.get("no_upnp") == true, str(ps))
+	var pp: Dictionary = NetS.parse_args(PackedStringArray(["--server=25001", "--max=0"]))
+	ok("флаги: --server=порт, --max не меньше 1, UPnP по умолчанию",
+			pp.get("dedicated") == true and pp.get("host_port") == 25001 and pp.get("max") == 1
+			and not pp.has("no_upnp"), str(pp))
+	var pb: Dictionary = NetS.parse_args(PackedStringArray(["--server=99999"]))
+	ok("флаги: --server с плохим портом → 24642", pb.get("host_port") == NetS.GAME_PORT, str(pb))
+	var grey: Array = ["10.1.2.3", "127.0.0.1", "172.16.0.1", "172.31.255.1", "192.168.0.10",
+			"100.64.0.1", "100.127.9.9", "169.254.1.1"]
+	var white: Array = ["8.8.8.8", "172.32.0.1", "100.63.1.1", "100.128.0.1", "93.184.216.34", "", "abc", "1.2.3"]
+	var grey_bad: Array = grey.filter(func(ip: String) -> bool: return not PortOpener.is_private_or_cgnat(ip))
+	var white_bad: Array = white.filter(func(ip: String) -> bool: return PortOpener.is_private_or_cgnat(ip))
+	ok("UPnP: «серые» адреса (локальные, CGNAT 100.64/10) распознаны", grey_bad.is_empty(), str(grey_bad))
+	ok("UPnP: «белые» и кривые адреса не считаются серыми", white_bad.is_empty(), str(white_bad))
 	ok("сборка: application/config/version или dev", NetS.build_id() != "", NetS.build_id())
 
 
