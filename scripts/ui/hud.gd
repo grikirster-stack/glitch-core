@@ -121,6 +121,9 @@ const HINT_BEACON_WAIT: String = "Рано запускать — ядро на 
 const HINT_BEACON_ARCS: String = "Не хватает дуг — запуск по [E]"
 const HINT_BEACON_HOLD: String = "Отсчёт идёт — держитесь у ядра"
 const HINT_CHEST: String = "[E] — открыть сундук"
+const HINT_CHEST_PICKUP: String = "[E] — открыть сундук · [X] — забрать"
+## Телефон: тап по плашке забирает пустой сундук, кнопка [E] открывает.
+const TOUCH_CHEST_PICKUP: String = "Забрать сундук · [E] — открыть"
 const HINT_GEN_COAL: String = "[E] — загрузить уголь в ТЭЦ"
 const HINT_GEN_SWITCH: String = "[E] — рубильник ТЭЦ (вкл/выкл) · уголь в руке + [E] — топка"
 const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в горелку"
@@ -161,6 +164,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_BURNER_SWITCH: TOUCH_BURNER_SWITCH,
 	HINT_PICKUP_BURNER: TOUCH_PICKUP_BURNER,
 	HINT_PICKUP_SIREN: TOUCH_PICKUP_SIREN,
+	HINT_CHEST_PICKUP: TOUCH_CHEST_PICKUP,
 	HINT_PICKUP_CORE: TOUCH_PICKUP_CORE,
 	HINT_PLACE: TOUCH_PLACE,
 	HINT_ACCUMULATOR: "[E] — накопитель",
@@ -780,7 +784,7 @@ func _compute_hint(_pos: Vector2) -> String:
 			return HINT_PICKUP_CORE
 		return bh
 	if kind == player.ET_CHEST:
-		return _pickup_or(HINT_CHEST, tg["node"])
+		return HINT_CHEST_PICKUP if _can_show_pickup(tg["node"]) else HINT_CHEST
 	if kind == player.ET_CAT:
 		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
 	if kind == player.ET_GIANT:
