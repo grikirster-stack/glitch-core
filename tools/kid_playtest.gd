@@ -316,6 +316,8 @@ func _place_goal(item: int) -> void:
 
 # ---- «Положи …»
 func _fuel_goal(c: String) -> void:
+	if await _nozzle_up():
+		return
 	var fuel: int = int(ids.I.COAL)
 	if c.contains("мед"):
 		fuel = int(ids.I.COPPER_ORE)
@@ -336,23 +338,35 @@ func _fuel_goal(c: String) -> void:
 	await _frames(6)
 	var m = world.get("machines").get(world.world_to_cell(at))
 	if m != null and is_instance_valid(m):
-		note("E по горелке: слот %d → горит %s, включена %s, топлива %d, цвет %d, носик %d" % [
-				sel_before, str(m.call("burning")), str(m.get("enabled")), int(m.call("fuel_units")),
-				int(m.get("color")), int(m.get("dir"))])
-		var bm = world.get("beams")
-		var mc: Vector2i = world.world_to_cell(at)
-		await _frames(10)
-		note("луч: над горелкой %d, справа %d, dirty %s, сегментов %d, клеток %d; карточка «%s»" % [
-				int(bm.call("color_at", mc + Vector2i(0, -1))), int(bm.call("color_at", mc + Vector2i(1, 0))),
-				str(bm.get("dirty")), (bm.get("segments") as Array).size(), (bm.get("cells") as Dictionary).size(), card()])
-		var mission = game.get("mission")
-		note("глава: _burner_lit = %s, этап %d" % [str(mission.call("_burner_lit")), int(mission.get("stage"))])
-		var ems: Array = bm.get("_emitters")
-		note("источников %d, наша горелка среди них: %s, beam_emit %s, клетка над: тайл %d, машина %s" % [
-				ems.size(), str(ems.has(m)), str(m.call("beam_emit")), int(world.get_tile_v(mc + Vector2i(0, -1))),
-				str(world.get("machines").has(mc + Vector2i(0, -1)))])
+		note("E по горелке: горит %s, топлива %d, цвет %d, носик %d" % [str(m.call("burning")),
+				int(m.call("fuel_units")), int(m.get("color")), int(m.get("dir"))])
 	else:
 		note("E: под целью не горелка")
+
+
+## Подсказка главы просит повернуть носик горелки вверх («ПКМ — носик вверх»):
+## ПКМ по горелке у метки, пока луч не смотрит вверх. Как ребёнок по подсказке.
+func _nozzle_up() -> bool:
+	var m = game.get("mission")
+	if m == null or not is_instance_valid(m) or not String(m.get("hint")).contains("носик вверх"):
+		return false
+	var at: Vector2 = card_at()
+	if at == Vector2.INF:
+		return false
+	var b = world.get("machines").get(world.world_to_cell(at))
+	if b == null or not is_instance_valid(b) or int(b.get("dir")) == 3:
+		return false
+	if at.distance_to(player.global_position) > REACH - 12.0:
+		await walk_to(at.x + (-30.0 if player.global_position.x < at.x else 30.0), 8.0)
+	aim(at)
+	_mb[RMB] = true
+	_apply()
+	await _frames(3)
+	_mb.erase(RMB)
+	_apply()
+	await _frames(4)
+	note("ПКМ по горелке: носик %d" % int(b.get("dir")))
+	return true
 
 
 # ---- «Доведи луч / Сведи лучи / Направь …»: крутим ближайшую оптику у цели.
@@ -451,7 +465,9 @@ func _lamp_off() -> bool:
 	if m == null or not is_instance_valid(m) or String(m.get("id")) != "colors" or int(m.get("stage")) < 3:
 		return false
 	var p = m.call("_pharos")
-	return p != null and int(p.get("color")) == Beams.Y and bool(p.get("lamp_off"))
+	# 3 — жёлтый (Beams.Y). Класс Beams отсюда не трогаем: скрипт --script грузится
+	# раньше автозагрузок, и ранняя компиляция Beams ломала World.beams на весь прогон.
+	return p != null and int(p.get("color")) == 3 and bool(p.get("lamp_off"))
 
 
 func _lamp_pos() -> Vector2:
@@ -494,7 +510,9 @@ func _threats() -> Array:
 
 
 ## Один заход боя: к ближайшему врагу (у машины — к машине), ЛКМ по нему.
+## Хотя бы один кадр ждём всегда: иначе цикл «есть угроза — бой» крутится без кадров.
 func _fight() -> void:
+	await _frames(1)
 	var foes: Array = _threats()
 	if foes.is_empty():
 		return

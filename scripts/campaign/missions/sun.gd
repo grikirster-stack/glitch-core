@@ -108,7 +108,16 @@ func stages() -> Array:
 	]
 
 
+## Запас синего в главе растёт быстрее, чем в свободной игре: этап учит копить,
+## а не ждать. При 1 ед/с шкала 0 → 30 шла 30 с, и делать было нечего (бот-ребёнок,
+## ADR-005 § 12.1: простой ≤ 12 с днём). Множитель — только пока синий входит.
+const STORE_BOOST: float = 2.5
+var _stored_prev: float = 0.0
+
+
 func on_tick(delta: float) -> void:
+	if stage == 3 and result == Result.RUNNING:
+		_boost_store()
 	if not _night_on or result != Result.RUNNING:
 		return
 	_night_t += delta
@@ -208,6 +217,17 @@ func _place_optics() -> void:
 func _blue_burning() -> bool:
 	var b: Burner = World.machines.get(LightLate.at(LightLate.BURNER)) as Burner
 	return b != null and b.burning() and b.color == Beams.B
+
+
+func _boost_store() -> void:
+	var acc: Accumulator = World.machines.get(LightLate.at(LightLate.ACCUM)) as Accumulator
+	if acc == null or acc.color != Beams.B or acc.mode != Accumulator.MODE_STORE:
+		_stored_prev = acc.stored if acc != null else 0.0
+		return
+	var gained: float = acc.stored - _stored_prev
+	if gained > 0.0 and gained < 1.0:
+		acc.stored = minf(acc.stored + gained * (STORE_BOOST - 1.0), Balance.ACCUMULATOR_CAP)
+	_stored_prev = acc.stored
 
 
 func _stored_blue() -> int:
