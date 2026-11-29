@@ -655,6 +655,26 @@ class Runner extends Node:
 		menu.go_back()
 		_ok("«Назад» с экрана героя — главный экран", menu.current_screen == "main")
 		_ok("меню не меньше 100 %", float(menu.menu_scale) >= 1.0, str(menu.menu_scale))
+		# Отзыв с телефона: примерил платную одёжку — «Купить…» вытолкнула «Готово» за экран.
+		menu.show_screen("hero")
+		var kept: int = int(menu.profile.look)
+		var paid: bool = false
+		for k in 4:
+			menu.step_part(Profile.Look.ACCESSORY, 1)
+			if menu.buy_button.visible:
+				paid = true
+				break
+		var done_btn: Button = null
+		for b in menu._hero_page.find_children("*", "Button", true, false):
+			if String((b as Button).text) == "Готово":
+				done_btn = b
+		_ok("телефон: «Готово» — под котиком, слева от строк вида и лавки (не уезжает вниз)",
+				done_btn != null and done_btn.get_parent() != menu.buy_button.get_parent())
+		menu.hero_done()
+		_ok("телефон: «Готово» с некупленной примеркой — главный экран, вид прежний и сказано почему",
+				paid and menu.current_screen == "main" and int(menu.profile.look) == kept
+				and menu.trial_look < 0 and String(menu.status_label.text).contains("не куплен"),
+				String(menu.status_label.text))
 		menu.queue_free()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
 

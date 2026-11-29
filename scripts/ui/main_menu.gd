@@ -118,6 +118,10 @@ func _ready() -> void:
 	if compact == 1:
 		get_viewport().size_changed.connect(_fit_menu)
 		_fit_menu.call_deferred()
+		# Страница выросла (в лавке появилась «Купить…», в лобби — игроки) — снова под экран.
+		for k in screens:
+			(screens[k] as Control).minimum_size_changed.connect(func() -> void:
+				_fit_menu.call_deferred())
 	# Меню — сцена целиком: игровые автозагрузки спят, HUD не виден.
 	if get_parent() == get_tree().root:
 		_paused_tree = true
@@ -517,9 +521,14 @@ func _build_hero_page() -> VBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 32)
 	page.add_child(row)
+	# Слева — котик и «Готово» под ним: строки вида и лавка справа растут вниз, а кнопка
+	# выхода всегда на виду (на телефоне она уезжала за край экрана).
+	var left: VBoxContainer = VBoxContainer.new()
+	left.add_theme_constant_override("separation", 12)
+	row.add_child(left)
 	var stage: Control = Control.new()
 	stage.custom_minimum_size = Vector2(220, 260)
-	row.add_child(stage)
+	left.add_child(stage)
 	hero_preview = AvatarPreview.new()
 	hero_preview.scale = Vector2(PREVIEW_SCALE * 1.3, PREVIEW_SCALE * 1.3)
 	hero_preview.position = Vector2(110, 250 - Avatar.SIZE.y * 0.5 * PREVIEW_SCALE * 1.3)
@@ -533,9 +542,21 @@ func _build_hero_page() -> VBoxContainer:
 	content.add_child(_hero_nick_box)
 	var done: Button = _button("Готово")
 	_style_primary(done)
-	done.pressed.connect(show_screen.bind("main"))
-	page.add_child(done)
+	done.custom_minimum_size = Vector2(220, BUTTON_H)
+	done.pressed.connect(hero_done)
+	left.add_child(done)
 	return content
+
+
+## «Готово» на экране героя. Примеряли некупленное — котик остаётся в прежнем (купленном)
+## виде, и это сказано словами: иначе казалось, что герой выбран, но не сохранился.
+func hero_done() -> void:
+	var unpaid: bool = trial_look >= 0 and trial_look != profile.look
+	trial_look = -1
+	_refresh_look()
+	show_screen("main")
+	if unpaid:
+		status_label.text = "Наряд не куплен — котик в прежнем виде."
 
 
 ## Меню под экран телефона: коэффициент — «Размер надписей», но страница текущего
@@ -546,7 +567,9 @@ func _fit_menu() -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	var need: Vector2 = (screens[current_screen] as Control).get_combined_minimum_size()
 	var f: float = minf(UI.ui_scale, minf((vp.x - 40.0) / maxf(need.x, 1.0), (vp.y - 24.0) / maxf(need.y, 1.0)))
-	f = maxf(1.0, f)
+	# Не влезает и при 100 % — ужимаем (не меньше 60 %): кнопки внизу страницы
+	# («Готово», «Назад») должны оставаться на экране.
+	f = maxf(0.6, f)
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	position = Vector2.ZERO
 	scale = Vector2.ONE * f
