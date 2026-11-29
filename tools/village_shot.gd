@@ -13,6 +13,8 @@ var _night: bool = false
 var _inside: int = -1
 var _cam_cell: Vector2i = Vector2i(0, -5)
 var _zoom: float = 3.0
+## Навести камеру на первую пальму или лиану: --find=palm | --find=liana.
+var _find: String = ""
 
 
 func _initialize() -> void:
@@ -23,6 +25,8 @@ func _initialize() -> void:
 			_night = true
 		elif a.begins_with("--inside="):
 			_inside = int(a.substr(9))
+		elif a.begins_with("--find="):
+			_find = a.substr(7)
 		elif a.begins_with("--zoom="):
 			_zoom = float(a.substr(7))
 		elif a.begins_with("--cam="):
@@ -77,6 +81,28 @@ func _run() -> void:
 			cam.zoom = Vector2(_zoom, _zoom)
 			cam.global_position = world.cell_to_world(vc + _cam_cell)
 			cam.reset_smoothing()
+	if _find != "" and player != null:
+		var target: Vector2 = Vector2.INF
+		if _find == "palm":
+			for p in world.get("plants"):
+				if String(p.kind) == "palm":
+					target = p.global_position + Vector2(0.0, -40.0)
+					break
+		elif _find == "liana":
+			for l in world.get("lianas"):
+				var lv: Vector3i = l
+				if lv.y < int(world.surface[lv.x]) + 2:
+					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
+					break
+		if target.is_finite():
+			player.global_position = target + Vector2(30.0, 0.0)
+			world.reveal_around(world.world_to_cell(target), 30)
+			var cam3: Camera2D = player.get("camera")
+			if cam3 != null:
+				cam3.global_position = target
+				cam3.reset_smoothing()
+		else:
+			print("village_shot: не нашёл ", _find)
 	if _inside >= 0 and player != null:
 		var h = world.house_of(_inside)
 		if h != null:

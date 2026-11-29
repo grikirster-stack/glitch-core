@@ -269,6 +269,7 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.APPLE, "Яблоко", Color("#E03A3A"), "apple", 30, "")
 	_add_item_def(IDs.I.CHERRY, "Вишня", Color("#D81E50"), "cherry", 30, "")
 	_add_item_def(IDs.I.FLOWER, "Цветок", Color("#FF8AC0"), "flower", 30, "")
+	_add_item_def(IDs.I.COCONUT, "Кокос", Color("#8E623E"), "coconut", 30, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -306,7 +307,7 @@ func item_fuel(id: int) -> int:
 
 
 ## Еда (docs/cats.md): сколько здоровья даёт, 0 — не ест. ПКМ с ней в руке — съесть.
-const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0}
+const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0}
 
 
 func item_food(id: int) -> float:
@@ -1849,6 +1850,20 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 8, 4, Color("#6A4030"))
 			_px(img, 9, 3, Color("#5CB88A"))
 			_px(img, 10, 3, Color("#5CB88A"))
+		"coconut":
+			# Мохнатый коричневый кокос: светлая сторона, три «глазка».
+			for y in range(4, 14):
+				for x in range(3, 13):
+					var cx: float = float(x) - 7.5
+					var cy: float = float(y) - 8.5
+					if cx * cx + cy * cy > 24.0:
+						continue
+					var shade: Color = c.lightened(0.18) if cx + cy < -2.0 else (c.darkened(0.2) if cx + cy > 4.0 else c)
+					_px(img, x, y, shade)
+			_px(img, 6, 6, Color("#3A2418"))
+			_px(img, 9, 6, Color("#3A2418"))
+			_px(img, 7, 8, Color("#3A2418"))
+			_px(img, 5, 5, Color(1, 1, 1, 0.5))
 		"cherry":
 			# Две вишенки на веточках.
 			for p in [Vector2i(5, 10), Vector2i(10, 11)]:

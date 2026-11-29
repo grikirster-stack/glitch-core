@@ -282,19 +282,28 @@ func _integrate(dt: float, sprint: bool) -> void:
 		jumped = true
 
 	# Элитры: новое нажатие прыжка в воздухе раскрывает крылья (как в Minecraft).
+	# На лиане W — лезть, а не крылья.
 	if jump_fresh and not jumped and not on_ground and _coyote <= 0.0 and not climbing \
-			and _can_glide() and has_elytra():
+			and not World.liana_at(global_position) and _can_glide() and has_elytra():
 		_open_wings()
 		_glide(dt, move_dir)
 		return
 
-	# Гравитация
-	vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
+	# Лиана: W — вверх, S — вниз, ничего — висим; пробел — спрыгнуть.
+	var on_liana: bool = _liana_grab(space_fresh)
+	if on_liana:
+		var up_l: bool = _key(KEY_W) or _key(KEY_UP)
+		var down_l: bool = _key(KEY_S) or _key(KEY_DOWN)
+		vel.y = -CLIMB_SPEED if up_l else (CLIMB_SPEED if down_l else 0.0)
+		vel.x *= 0.7
+	else:
+		# Гравитация
+		vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
 
 	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
 	var was_climbing: bool = climbing
-	climbing = not on_ground and jump_held and absf(move_dir) > 0.01 and not hiding \
-			and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1)
+	climbing = on_liana or (not on_ground and jump_held and absf(move_dir) > 0.01 and not hiding \
+			and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1))
 	if climbing:
 		vel.y = minf(vel.y, -CLIMB_SPEED)
 		if not was_climbing:
@@ -317,6 +326,29 @@ func _integrate(dt: float, sprint: bool) -> void:
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
+
+
+## Держимся за лиану (World.liana_at): схватились — W или S у лианы; висим, пока
+## лиана рядом и не нажат пробел.
+var _liana_hold: bool = false
+
+
+func _liana_grab(space_fresh: bool) -> bool:
+	var here: bool = World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4))
+	if not here or hiding or _stun > 0.0 or gliding:
+		_liana_hold = false
+		return false
+	if space_fresh and _liana_hold:
+		_liana_hold = false
+		vel.y = JUMP_VELOCITY * 0.75
+		return false
+	var up: bool = _key(KEY_W) or _key(KEY_UP)
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	if up or down:
+		_liana_hold = true
+	if on_ground and down:
+		_liana_hold = false
+	return _liana_hold
 
 
 ## Элитры в рюкзаке. У марионетки рюкзака нет — бит строки STATE.

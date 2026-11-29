@@ -14,6 +14,7 @@ const KINDS: Dictionary = {
 	"sakura": {"name": "Сакура", "item": IDs.I.CHERRY, "max": 5, "regrow": 50.0, "w": 5, "h": 6},
 	"apple": {"name": "Яблоня", "item": IDs.I.APPLE, "max": 4, "regrow": 60.0, "w": 4, "h": 5},
 	"bush": {"name": "Цветочный куст", "item": IDs.I.FLOWER, "max": 3, "regrow": 40.0, "w": 2, "h": 2},
+	"palm": {"name": "Пальма", "item": IDs.I.COCONUT, "max": 3, "regrow": 70.0, "w": 5, "h": 7},
 }
 ## Ближе — E по растению.
 const REACH: float = 34.0
@@ -132,18 +133,15 @@ func _draw() -> void:
 				cv.draw_rect(Rect2(Vector2(p[0], p[1]).round(), Vector2(2.0, 2.0)), PETAL)
 		"bush":
 			_bush_flowers(Vector2(roundf(sway * 0.5), _crown_y()))
+		"palm":
+			_palm_fruit(c)
 		_:
 			_apple_fruit(c)
 
 
 ## Высота центра кроны.
 func _crown_y() -> float:
-	match kind:
-		"sakura":
-			return -70.0
-		"bush":
-			return -10.0
-	return -56.0
+	return _crown_y_of(kind)
 
 
 ## Ствол с тенью и крона — пиксельными картинками, одна пара на вид растения.
@@ -158,6 +156,8 @@ func _baked_for(k: String) -> Dictionary:
 			_sakura_body()
 		"bush":
 			_shadow(30.0)
+		"palm":
+			_palm_body()
 		_:
 			_apple_body()
 	var body: ImageTexture = cv.texture()
@@ -169,6 +169,8 @@ func _baked_for(k: String) -> Dictionary:
 			_sakura_crown(c)
 		"bush":
 			_bush_crown(c)
+		"palm":
+			_palm_crown(c)
 		_:
 			_apple_crown(c)
 	_baked[k] = {"body": body, "body_at": body_at, "crown": cv.texture(), "crown_at": cv.top_left()}
@@ -181,6 +183,8 @@ static func _crown_y_of(k: String) -> float:
 			return -70.0
 		"bush":
 			return -10.0
+		"palm":
+			return -92.0
 	return -56.0
 
 
@@ -267,6 +271,68 @@ func _apple_fruit(c: Vector2) -> void:
 		cv.draw_circle(ap, 4.5, PixelCanvas.edge(APPLE))
 		cv.draw_circle(ap, 3.5, APPLE)
 		cv.draw_rect(Rect2(ap + Vector2(-2.0, -2.0), Vector2(1.0, 1.0)), Color.WHITE)
+
+
+## Пальма у воды: ствол кольцами с наклоном, перья листьев веером, кокосы под кроной.
+const PALM_TRUNK: Color = Color("#C8A06A")
+const PALM_LEAF: Color = Color("#7CC08A")
+const PALM_LEAF_D: Color = Color("#5E9E70")
+const COCONUT_C: Color = Color("#8E623E")
+
+
+## Точка ствола на высоте t (0 — земля, 1 — макушка): ствол чуть изогнут вправо.
+static func _palm_at(t: float) -> Vector2:
+	return Vector2(10.0 * t * t, -88.0 * t)
+
+
+func _palm_body() -> void:
+	_shadow(40.0)
+	var edge: Color = PixelCanvas.edge(PALM_TRUNK)
+	var n: int = 12
+	for i in n:
+		var p: Vector2 = _palm_at(float(i) / float(n))
+		var w: float = 9.0 - float(i) * 0.25
+		cv.draw_rect(Rect2(p.x - w * 0.5 - 1.0, p.y - 8.0, w + 2.0, 9.0), edge)
+	cv.use_pattern(PixelCanvas.material("stalk", PALM_TRUNK))
+	for i in n:
+		var p2: Vector2 = _palm_at(float(i) / float(n))
+		var w2: float = 9.0 - float(i) * 0.25
+		cv.draw_rect(Rect2(p2.x - w2 * 0.5, p2.y - 7.0, w2, 7.0), PALM_TRUNK)
+	cv.use_pattern(null)
+	# Кольца ствола.
+	for i in n:
+		var p3: Vector2 = _palm_at(float(i) / float(n))
+		var w3: float = 9.0 - float(i) * 0.25
+		cv.draw_rect(Rect2(p3.x - w3 * 0.5, p3.y - 1.0, w3, 1.0), PALM_TRUNK.darkened(0.2))
+
+
+func _palm_crown(c: Vector2) -> void:
+	var top: Vector2 = c + Vector2(_palm_at(1.0).x, 0.0)
+	var fronds: Array = [[-1.0, 0.15], [-1.0, -0.35], [-0.5, -0.9], [0.5, -0.9], [1.0, -0.35], [1.0, 0.15]]
+	var polys: Array = []
+	for f in fronds:
+		var dir: Vector2 = Vector2(float(f[0]), float(f[1])).normalized()
+		var tip: Vector2 = top + dir * 30.0 + Vector2(0.0, 10.0 if absf(dir.x) > 0.6 else 0.0)
+		var side: Vector2 = Vector2(-dir.y, dir.x) * 5.0
+		polys.append(PackedVector2Array([top, top + dir * 12.0 + side, tip, top + dir * 12.0 - side]))
+	for pp in polys:
+		var closed: PackedVector2Array = (pp as PackedVector2Array).duplicate()
+		closed.append(pp[0])
+		cv.draw_polyline(closed, PixelCanvas.edge(PALM_LEAF), 2.0)
+	cv.use_pattern(PixelCanvas.material("leaf", PALM_LEAF))
+	for pp in polys:
+		cv.draw_colored_polygon(pp, PALM_LEAF)
+	cv.use_pattern(null)
+	for pp in polys:
+		cv.draw_line(pp[0], pp[2], PALM_LEAF_D, 1.0)
+
+
+func _palm_fruit(c: Vector2) -> void:
+	var top: Vector2 = c + Vector2(_palm_at(1.0).x, 6.0)
+	for k in fruit:
+		var fp: Vector2 = top + Vector2(-5.0 + float(k) * 5.0, float(k % 2) * 2.0)
+		cv.draw_circle(fp, 3.5, PixelCanvas.edge(COCONUT_C))
+		cv.draw_circle(fp, 2.5, COCONUT_C)
 
 
 ## Куст с цветами, как у домика на рисунке ребёнка.

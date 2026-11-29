@@ -370,8 +370,13 @@ func generate(p_seed: int) -> void:
 	# --- 10a. Мурград — деревня котиков (docs/cats.md). После вентиляций и без
 	# ГСЧ мира: места вентиляций и остальной мир не сдвигаются.
 	_place_village()
+	# --- 10a'. Озёра-оазисы с песчаными берегами (своё ГСЧ): воды больше, на берегах
+	# растут пальмы, в воде — живность.
+	_place_lakes()
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
+	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
+	_place_lianas()
 
 	# --- 11. Страховка: ничего не должно висеть в воздухе --------------------
 	_fix_floating_trees()
@@ -3866,6 +3871,7 @@ var plants: Array = []
 const PLANT_SALT: int = 0x504C4E54   # «PLNT»
 ## Сколько растений по лугам (кроме деревенских), не ближе этого друг к другу.
 const PLANTS_WILD: int = 24
+const PALMS_MAX: int = 6
 const PLANT_GAP: int = 9
 
 
@@ -3924,6 +3930,187 @@ func _place_plants() -> void:
 			continue
 		_add_plant(String(kinds[r.randi_range(0, kinds.size() - 1)]), x, ground)
 		taken.append(x)
+	_place_palms(r, taken)
+
+
+## Пальмы — на песке у воды (берега озёр), до PALMS_MAX штук, не теснее PLANT_GAP.
+func _place_palms(r: RandomNumberGenerator, taken: Array[int]) -> void:
+	var palms: int = 0
+	for x in range(8, W - 9):
+		if palms >= PALMS_MAX:
+			return
+		var ground: int = surface[x]
+		if get_tile(x, ground) != IDs.T.SAND or ground > SEA_LEVEL or absi(x - W / 2) <= 26:
+			continue
+		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
+			continue
+		var near_water: bool = false
+		for c in range(x - 10, x + 11):
+			if c >= 0 and c < W and get_tile(c, surface[c]) == IDs.T.WATER or (c >= 0 and c < W
+					and get_tile(c, surface[c] - 1) == IDs.T.WATER):
+				near_water = true
+				break
+		if not near_water:
+			continue
+		var ok_spot: bool = true
+		for t in taken:
+			if absi(t - x) < PLANT_GAP:
+				ok_spot = false
+				break
+		for c in range(x - 1, x + 2):
+			if absi(surface[c] - ground) > 1 or get_tile(c, ground - 1) != IDs.T.AIR:
+				ok_spot = false
+		if not ok_spot or r.randf() > 0.75:
+			continue
+		_add_plant("palm", x, ground)
+		taken.append(x)
+		palms += 1
+
+
+# ------------------------------------------------------------ ОЗЁРА
+## Озёра на поверхности: [левый край, ширина, уровень воды, глубина]. Вода вровень с
+## самой низкой землёй участка, дно и стенки — песок (вода не утекает в пещеры),
+## по бокам песчаные пляжи. Подальше от базы, деревни и мелких руин.
+var lakes: Array = []
+const LAKE_SALT: int = 0x4C616B65
+const LAKES_MAX: int = 3
+
+
+func _place_lakes() -> void:
+	lakes.clear()
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ LAKE_SALT
+	var tries: int = 0
+	while lakes.size() < LAKES_MAX and tries < 60:
+		tries += 1
+		var w: int = r.randi_range(14, 22)
+		var x0: int = r.randi_range(16, W - 16 - w)
+		var x1: int = x0 + w
+		if x1 + 6 > W / 2 - 40 and x0 - 6 < W / 2 + 40:
+			continue
+		if village_cell.x >= 0 and x1 + 6 > village_cell.x - VILLAGE_HALF - 12 \
+				and x0 - 6 < village_cell.x + VILLAGE_HALF + 12:
+			continue
+		var clash: bool = false
+		for l in lakes:
+			if x1 + 24 > int(l[0]) and x0 - 24 < int(l[0]) + int(l[1]):
+				clash = true
+		for rc in ruin_caches:
+			if absi(int(rc.get("cx", -999)) - (x0 + x1) / 2) < w and int(rc.get("floor", 999)) < surface[x0] + 14:
+				clash = true
+		if clash:
+			continue
+		var lo: int = H
+		var hi: int = 0
+		for x in range(x0 - 4, x1 + 5):
+			lo = mini(lo, surface[x])
+			hi = maxi(hi, surface[x])
+		if hi - lo > 4 or hi > H - 40:
+			continue
+		var depth: int = r.randi_range(3, 5)
+		_carve_lake(x0, w, hi, depth)
+		lakes.append([x0, w, hi, depth])
+
+
+func _carve_lake(x0: int, w: int, level: int, depth: int) -> void:
+	# Пляжи и сам участок — вровень с уровнем воды; деревья — целиком прочь.
+	for x in range(x0 - 4, x0 + w + 4):
+		_remove_tree_at(x)
+		for y in range(0, level):
+			if get_tile(x, y) != IDs.T.AIR and y >= surface[x] - 1:
+				set_tile_raw(x, y, IDs.T.AIR)
+		surface[x] = level
+		set_tile_raw(x, level, IDs.T.SAND)
+		set_tile_raw(x, level + 1, IDs.T.SAND)
+	# Чаша: глубже к середине; вода от уровня вниз, под ней и по бокам — песок.
+	for i in w:
+		var x: int = x0 + i
+		var t: float = (float(i) + 0.5) / float(w)
+		var d: int = maxi(1, int(round(float(depth) * sin(PI * t))))
+		for k in d:
+			set_tile_raw(x, level + k, IDs.T.WATER)
+		for k in 2:
+			set_tile_raw(x, level + d + k, IDs.T.SAND)
+	for i in range(-1, w + 1):
+		var x2: int = x0 + i
+		for y in range(level, level + depth + 3):
+			if get_tile(x2, y) == IDs.T.WATER:
+				continue
+			var by_water: bool = get_tile(x2 - 1, y) == IDs.T.WATER or get_tile(x2 + 1, y) == IDs.T.WATER \
+					or get_tile(x2, y - 1) == IDs.T.WATER
+			if by_water and not DB.tile_solid(get_tile(x2, y)):
+				set_tile_raw(x2, y, IDs.T.SAND)
+
+
+# ------------------------------------------------------------ ЛИАНЫ
+## Лианы: Vector3i(x, верхняя клетка, длина). Висят с потолков пещер у поверхности и
+## из-под крон; лазают по ним W/S. Выкопали опору или застроили — лиана короче или
+## пропала (liana_len считает по тайлам, отдельного состояния нет — и по сети тоже).
+var lianas: Array = []
+var _liana_cells: Dictionary = {}
+var _liana_layer: Node2D = null
+const LIANA_SALT: int = 0x4C69616E
+const LIANAS_MAX: int = 140
+
+
+func _place_lianas() -> void:
+	lianas.clear()
+	_liana_cells.clear()
+	if is_instance_valid(_liana_layer):
+		_liana_layer.queue_free()
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ LIANA_SALT
+	for x in range(6, W - 6):
+		if lianas.size() >= LIANAS_MAX:
+			break
+		if absi(x - W / 2) <= 26:
+			continue
+		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 2:
+			continue
+		var y: int = maxi(1, surface[x] - 12)
+		var y_end: int = mini(H - 10, surface[x] + 45)
+		while y < y_end:
+			var above: int = get_tile(x, y - 1)
+			var hang: bool = above == IDs.T.LEAVES or (DB.tile_solid(above) and y > surface[x])
+			if get_tile(x, y) == IDs.T.AIR and hang and not _liana_cells.has(Vector2i(x - 1, y)):
+				var air: int = 0
+				while air < 9 and get_tile(x, y + air) == IDs.T.AIR:
+					air += 1
+				var chance: float = 0.3 if above == IDs.T.LEAVES else 0.06
+				if air >= 3 and r.randf() < chance:
+					var ln: int = mini(r.randi_range(2, 4) if above == IDs.T.LEAVES else r.randi_range(3, 7), air - 1)
+					lianas.append(Vector3i(x, y, ln))
+					for k in ln:
+						_liana_cells[Vector2i(x, y + k)] = lianas.size() - 1
+					y += air
+					continue
+			y += 1
+	var layer: LianaLayer = LianaLayer.new()
+	add_world_node(layer)
+	_liana_layer = layer
+
+
+## Сколько клеток лианы i висит сейчас (0 — опору выкопали).
+func liana_len(i: int) -> int:
+	if i < 0 or i >= lianas.size():
+		return 0
+	var l: Vector3i = lianas[i]
+	var above: int = get_tile(l.x, l.y - 1)
+	if above != IDs.T.LEAVES and not DB.tile_solid(above):
+		return 0
+	var n: int = 0
+	while n < l.z and get_tile(l.x, l.y + n) == IDs.T.AIR:
+		n += 1
+	return n
+
+
+## В точке p (мировые px) висит лиана — за неё можно держаться.
+func liana_at(p: Vector2) -> bool:
+	var c: Vector2i = world_to_cell(p)
+	var i: int = int(_liana_cells.get(c, -1))
+	if i < 0:
+		return false
+	return c.y - (lianas[i] as Vector3i).y < liana_len(i)
 
 
 func _add_plant(kind: String, x: int, ground: int) -> void:

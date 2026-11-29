@@ -242,6 +242,7 @@ const HINT_TALK: String = "[E] — поговорить: %s"
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"
 const HINT_HOUSE_HOME: String = "[E] — домой"
 const HINT_HOUSE_OUT: String = "[E] — выйти из домика"
+const HINT_LIANA: String = "W / S — лезть по лиане · пробел — спрыгнуть"
 ## Растения: потрясти дерево, сорвать цветы; плод в руке — съесть.
 const HINT_SHAKE: String = "[E] — потрясти: %s"
 const HINT_PICK: String = "[E] — сорвать цветы"
@@ -703,6 +704,9 @@ func _compute_hint(_pos: Vector2) -> String:
 			return HINT_HOUSE_OUT
 		var owner: int = door.owner_index()
 		return HINT_HOUSE_HOME if owner < 0 else HINT_HOUSE_IN % Village.npc_name(owner)
+	# Лиана рядом — как по ней лазить.
+	if not player.on_ground and World.liana_at(player.global_position):
+		return HINT_LIANA
 	# Элитры: в полёте — как править; в падении с элитрами в рюкзаке — как раскрыть.
 	if player.gliding:
 		return HINT_GLIDE
