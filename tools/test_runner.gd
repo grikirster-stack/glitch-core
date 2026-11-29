@@ -419,6 +419,19 @@ func _check_data() -> void:
 		if _opaque_pixels(atlas, a * DB.TILE_SIZE) == 0:
 			blank_tiles.append(DB.tile_name(id))
 	_ok("каждый тайл нарисован", blank_tiles.is_empty(), str(blank_tiles))
+	# Сверка блоков: что игрок ставит, то при копке и возвращается (глина, стекло, панель…).
+	var no_return: Array = []
+	for id in DB.item_defs.keys():
+		var pl: String = DB.item_place(int(id))
+		if pl.begins_with("tile:") and not DB.item_legacy(int(id)):
+			var tid: int = int(pl.substr(5))
+			if DB.tile_drop(tid) != int(id):
+				no_return.append("%s → %s → %s" % [DB.item_name(int(id)), DB.tile_name(tid), DB.item_name(DB.tile_drop(tid))])
+	_ok("поставленный блок копается обратно тем же предметом", no_return.is_empty(), str(no_return))
+	# Земля и трава дают глину, а не хлам (хлам — жилы хлама и руины).
+	_ok("земля, трава и кочки дают глину", DB.tile_drop(IDs.T.DIRT) == IDs.I.CLAY
+			and DB.tile_drop(IDs.T.GRASS) == IDs.I.CLAY and DB.tile_drop(IDs.T.MOSS) == IDs.I.CLAY
+			and DB.tile_drop(IDs.T.SCRAP_ORE) == IDs.I.SCRAP)
 	# Копаемость для копателя (§ 4.4): порода — да, построенное — нет.
 	_ok("копатель роет породу, но не постройки",
 			DB.tile_diggable(IDs.T.STONE) and DB.tile_diggable(IDs.T.DIRT)

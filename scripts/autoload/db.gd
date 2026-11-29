@@ -61,8 +61,10 @@ func _build_tile_defs() -> void:
 		IDs.T.WATER: {"solid": false, "hard": 999.0, "drop": 0, "light": 0.0, "name": "Вода"},
 		IDs.T.LAVA: {"solid": false, "hard": 999.0, "drop": 0, "light": 0.4, "name": "Лава"},
 		IDs.T.BEDROCK: {"solid": true, "hard": 999.0, "drop": 0, "light": 0.0, "name": "Коренная порода"},
-		IDs.T.STEEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Сталь"},
-		IDs.T.PANEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Панель"},
+		# Пол и стены старой станции (лагерь, руины): из них ничего не выпадает — имена свои,
+		# чтобы не путать со «Стальной стеной» и «Панелью», которые ставит игрок.
+		IDs.T.STEEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Плита станции"},
+		IDs.T.PANEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Стена станции"},
 		IDs.T.TERMINAL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.25, "name": "Терминал"},
 		IDs.T.GLASS: {"solid": true, "hard": 0.8, "drop": IDs.I.GLASS, "light": 0.0, "name": "Стекло"},
 		IDs.T.COPPER_BLOCK: {"solid": true, "hard": 2.4, "drop": IDs.I.COPPER_BLOCK, "light": 0.0, "name": "Медный блок"},
