@@ -3564,13 +3564,19 @@ func update_airlocks_heroes(_heroes: PackedVector2Array, _phantoms: PackedVector
 # руин и вентиляций; площадка выравнивается так же, как под базу.
 
 ## Полуширина площадки деревни, клеток.
-const VILLAGE_HALF: int = 36
-## Домики на улице: [левый край от центра, стиль VillageHouse.STYLES].
-const VILLAGE_HOUSES: Array = [[-20, 0], [-10, 1], [0, 2], [10, 3], [20, 4]]
+const VILLAGE_HALF: int = 46
+## Домики на улице — стили VillageHouse.STYLES слева направо. Сами дома собирает
+## VillageHouse.generate() по сиду мира: ширина участка у каждого своя.
+const VILLAGE_STREET: Array[int] = [0, 1, 2, 3, 4]
+## Улица: от и до (клетки от центра), минимальный участок дома и зазор между ними.
+const VILLAGE_STREET_X: Vector2i = Vector2i(-30, 34)
+const VILLAGE_LOT_MIN: int = 9
+const VILLAGE_LOT_MAX: int = 16
+const VILLAGE_SALT: int = 0x6D757267
 ## Нора разведчика: стиль, комната под деревней — сдвиг, глубина пола, ширина.
-const VILLAGE_BURROW: Array = [5, 31, 14, 12]
+const VILLAGE_BURROW: Array = [5, 40, 14, 12]
 ## Небесный островок звездочёта: стиль, левый край, высота над полом, ширина.
-const VILLAGE_SKY: Array = [6, -36, 21, 10]
+const VILLAGE_SKY: Array = [6, -46, 21, 10]
 ## Кандидаты центра деревни: сдвиг от базы, клеток.
 const VILLAGE_OFFSETS: Array[int] = [80, -80, 100, -100, 124, -124, 150, -150, 176, -176]
 
@@ -3607,13 +3613,7 @@ func _place_village() -> void:
 	var floor_y: int = surface[cx]
 	village_cell = Vector2i(cx, floor_y)
 	var homes: Dictionary = {}   # житель → точка, где он стоит
-	for h in VILLAGE_HOUSES:
-		var left: int = cx + int(h[0])
-		var house: VillageHouse = _village_house_at(int(h[1]), Vector2i(left, floor_y))
-		var owner: int = house.owner_index()
-		if owner >= 0:
-			homes[owner] = Vector2i(left + VillageHouse.W_TILES + 1, floor_y)
-		set_tile_raw(left + VillageHouse.W_TILES, floor_y - 1, IDs.T.LIGHT_CRYSTAL)
+	_place_street(cx, floor_y, homes)
 	# Нора разведчика: комната в породе, к ней колодец у края деревни (вниз —
 	# прыжком, вверх — присосками по стене колодца).
 	var bx: int = cx + int(VILLAGE_BURROW[1])
@@ -3627,7 +3627,7 @@ func _place_village() -> void:
 		set_tile_raw(bx, y, IDs.T.AIR)
 		set_tile_raw(bx - 1, y, IDs.T.AIR)
 	set_tile_raw(bx - bw + 1, bfloor - 1, IDs.T.LIGHT_CRYSTAL)
-	var burrow: VillageHouse = _village_house_at(int(VILLAGE_BURROW[0]), Vector2i(bx - bw + 2, bfloor))
+	var burrow: VillageHouse = _village_house_at(int(VILLAGE_BURROW[0]), Vector2i(bx - bw + 2, bfloor), 12)
 	homes[burrow.owner_index()] = Vector2i(bx - bw + 10, bfloor)
 	# Небесный островок: дёрн на камне и лесенка из уступов — 2 клетки вверх,
 	# 3 вбок; первый уступ высоко, под ним проходят.
@@ -3647,7 +3647,7 @@ func _place_village() -> void:
 		set_tile_raw(stx + 1, step_y, IDs.T.STONE)
 		step_y -= 2
 		k += 1
-	var dome: VillageHouse = _village_house_at(int(VILLAGE_SKY[0]), Vector2i(sx + 1, sy))
+	var dome: VillageHouse = _village_house_at(int(VILLAGE_SKY[0]), Vector2i(sx + 1, sy), sw - 1)
 	homes[dome.owner_index()] = Vector2i(sx + sw - 1, sy)
 	for i in Village.count():
 		var home: Vector2i = homes.get(i, Vector2i(cx, floor_y))
@@ -3658,14 +3658,68 @@ func _place_village() -> void:
 	var sign: RuinSign = RuinSign.new()
 	sign.title = "Мурград"
 	sign.z_index = 2
-	sign.position = cell_to_world(Vector2i(cx + 34, floor_y - 1))
+	sign.position = cell_to_world(Vector2i(cx + 44, floor_y - 1))
 	add_world_node(sign)
 	_village_sign = sign
 
 
-## Домик стиля style, левый нижний угол — клетка пола cell.
-func _village_house_at(style: int, cell: Vector2i) -> VillageHouse:
-	var h: VillageHouse = VillageHouse.create(style, Vector2(float(cell.x * TILE), float(cell.y * TILE)))
+## Улица Мурграда: участки разной ширины (у кого-то домик-крошка, у кого-то дом с
+## пристройкой и садом), дома собраны по сиду мира. Между участками — фонарики.
+func _place_street(cx: int, floor_y: int, homes: Dictionary) -> void:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ VILLAGE_SALT
+	var span: int = VILLAGE_STREET_X.y - VILLAGE_STREET_X.x
+	var n: int = VILLAGE_STREET.size()
+	var lots: Array[int] = []
+	for i in n:
+		lots.append(VILLAGE_LOT_MIN)
+	var pool: int = span - (n - 1) - VILLAGE_LOT_MIN * n
+	var guard: int = 0
+	while pool > 0 and guard < 200:
+		guard += 1
+		var k: int = r.randi_range(0, n - 1)
+		if lots[k] < VILLAGE_LOT_MAX:
+			lots[k] += 1
+			pool -= 1
+	var houses: Array = []
+	var used: int = 0
+	for i in n:
+		var h: VillageHouse = VillageHouse.new()
+		h.style = VILLAGE_STREET[i]
+		h.generate(r.randi(), lots[i])
+		houses.append(h)
+		var fp: Vector2i = h.footprint()
+		used += fp.y - fp.x
+	# Остаток — в зазоры между участками, поровну с хвостиком.
+	var free: int = maxi(0, span - used)
+	var gaps: Array[int] = []
+	for i in n + 1:
+		gaps.append(free / (n + 1))
+	for i in free % (n + 1):
+		gaps[1 + i % maxi(1, n - 1)] += 1
+	var x: int = cx + VILLAGE_STREET_X.x + gaps[0]
+	for i in n:
+		var h: VillageHouse = houses[i]
+		var fp: Vector2i = h.footprint()
+		var left: int = x - fp.x
+		h.place(Vector2(float(left * TILE), float(floor_y * TILE)))
+		add_world_node(h)
+		village_houses.append(h)
+		var owner: int = h.owner_index()
+		if owner >= 0:
+			homes[owner] = Vector2i(left + h.npc_col(), floor_y)
+		x += fp.y - fp.x
+		if i < n - 1:
+			set_tile_raw(x + gaps[i + 1] / 2, floor_y - 1, IDs.T.LIGHT_CRYSTAL)
+		x += gaps[i + 1]
+
+
+## Домик стиля style, левый нижний угол — клетка пола cell, участок budget клеток.
+func _village_house_at(style: int, cell: Vector2i, budget: int) -> VillageHouse:
+	var h: VillageHouse = VillageHouse.new()
+	h.style = style
+	h.generate(int(world_seed) ^ (VILLAGE_SALT + style * 7919), budget)
+	h.place(Vector2(float(cell.x * TILE), float(cell.y * TILE)))
 	add_world_node(h)
 	village_houses.append(h)
 	return h
@@ -3763,12 +3817,22 @@ func _place_plants() -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = int(world_seed) ^ PLANT_SALT
 	var taken: Array[int] = []
-	# У деревни: сакура у таблички, яблоня и кусты у околицы.
+	# У деревни: сакура у таблички, яблоня и куст у околицы, а в садиках домов —
+	# свои кусты и деревья (VillageHouse.garden_plants()).
 	if village_cell.x >= 0:
-		for e in [["sakura", 30], ["apple", -31], ["bush", 33], ["bush", -29]]:
+		for e in [["sakura", 42], ["apple", -40], ["bush", -34]]:
 			var x: int = village_cell.x + int(e[1])
 			_add_plant(String(e[0]), x, village_cell.y)
 			taken.append(x)
+		for h in village_houses:
+			if not is_instance_valid(h):
+				continue
+			var left: int = int(round((h as VillageHouse).floor_left.x / float(TILE)))
+			var ground: int = int(round((h as VillageHouse).floor_left.y / float(TILE)))
+			for gp in (h as VillageHouse).garden_plants():
+				var gx: int = left + int(gp[1])
+				_add_plant(String(gp[0]), gx, ground)
+				taken.append(gx)
 	var kinds: Array = ["bush", "bush", "apple", "apple", "sakura"]
 	var tries: int = 0
 	while plants.size() < PLANTS_WILD + 4 and tries < 400:

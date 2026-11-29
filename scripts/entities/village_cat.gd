@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 	# Герой зашёл в гости — хозяин дома, в своей комнате.
 	var h = World.house_of(index)
 	if h != null and h.inside:
-		global_position = Vector2(h.floor_left.x + 3.2 * World.TILE, h.floor_left.y - 11.0)
+		global_position = Vector2(h.room_x().x + 3.2 * World.TILE, h.floor_left.y - 11.0)
 		_at_home_inside = true
 	elif _at_home_inside:
 		_at_home_inside = false
