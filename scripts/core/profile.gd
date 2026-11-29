@@ -148,6 +148,8 @@ static func load_or_create(path: String = "") -> Profile:
 	# получает голову котика; окрас и прочее — по тем же индексам, что были у скафандра.
 	if not bool(cfg.get_value("profile", "cats", false)):
 		p.look = migrate_to_cat(p.look)
+		# Свой прежний вид не отнимаем: что в нём платное у котика — даром.
+		Shop.grant(p.look, path)
 		dirty = true
 	var v_ips: Variant = cfg.get_value("net", "recent_ips", PackedStringArray())
 	if v_ips is PackedStringArray or v_ips is Array:
@@ -242,6 +244,74 @@ static func write_playtest(on: bool, path: String = "") -> void:
 	cfg.load(path)
 	cfg.set_value("access", "playtest", on)
 	cfg.save(path)
+
+
+## Рыбки (котячьи монетки, Shop): сколько в кошельке. Живут в профиле — из забега в забег.
+static func read_fish(path: String = "") -> int:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return 0
+	var v: Variant = cfg.get_value("wallet", "fish", 0)
+	return maxi(0, int(v)) if v is int else 0
+
+
+## Купленные варианты вида ("часть:индекс").
+static func read_owned(path: String = "") -> PackedStringArray:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	var out: PackedStringArray = PackedStringArray()
+	if cfg.load(path) != OK:
+		return out
+	var v: Variant = cfg.get_value("shop", "owned", PackedStringArray())
+	if v is PackedStringArray or v is Array:
+		for k in v:
+			if k is String and not out.has(k):
+				out.append(k)
+	return out
+
+
+static func write_shop(fish: int, owned: PackedStringArray, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("wallet", "fish", maxi(0, fish))
+	cfg.set_value("shop", "owned", owned)
+	cfg.save(path)
+
+
+## Флажок профиля «уже было» (секретики в домиках Мурграда и т. п.).
+static func read_flag(section: String, key: String, path: String = "") -> bool:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return false
+	return bool(cfg.get_value(section, key, false))
+
+
+static func write_flag(section: String, key: String, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value(section, key, true)
+	cfg.save(path)
+
+
+## Добавить рыбок в кошелёк. Возвращает, сколько стало.
+static func add_fish(n: int, path: String = "") -> int:
+	if path == "":
+		path = default_path()
+	var total: int = read_fish(path) + maxi(0, n)
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("wallet", "fish", total)
+	cfg.save(path)
+	return total
 
 
 ## Звёзды глав (ADR-005 § 12.2): лучший результат за всё время, id главы → 0..3.

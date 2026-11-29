@@ -86,6 +86,8 @@ const C_FRAME: Color = _PAL["frame"]
 const C_MAP_TOP: Color = _PAL["s_top"]
 const C_MAP_SAND: Color = _PAL["sand"]
 const C_MAP_STONE: Color = _PAL["m_base"]
+## Мурград на миникарте — домик видно всегда: куда идти к котикам, ребёнок знает сразу.
+const C_MAP_VILLAGE: Color = _PAL["fl1"]
 ## Небо над рельефом. Раньше пиксели неба были прозрачными, а туман — того же цвета,
 ## что плашка: открытое небо выглядело как закрытое («строю в воздухе, а на карте
 ## воздух не открывается», плейтест, ноябрь 2026). Теперь открытое небо — сиреневое.
@@ -234,6 +236,17 @@ const HINT_LENS: String = "[E] — вставить линзу"
 const HINT_PHAROS: String = "[E] — прожектор"
 const HINT_SPORE_BED: String = "[E] — забрать волокно"
 const HINT_PRESS: String = "[E] — забрать панели"
+## Житель Мурграда рядом (docs/cats.md).
+const HINT_TALK: String = "[E] — поговорить: %s"
+## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
+const HINT_HOUSE_IN: String = "[E] — в гости: %s"
+const HINT_HOUSE_HOME: String = "[E] — домой"
+const HINT_HOUSE_OUT: String = "[E] — выйти из домика"
+## Растения: потрясти дерево, сорвать цветы; плод в руке — съесть.
+const HINT_SHAKE: String = "[E] — потрясти: %s"
+const HINT_PICK: String = "[E] — сорвать цветы"
+const HINT_RIPENING: String = "%s: плоды ещё зреют"
+const HINT_EAT: String = "ПКМ — съесть"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
 const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"
@@ -674,6 +687,22 @@ func _compute_hint(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	if player.hiding:
 		return HINT_HIDING
+	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
+	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:
+		var ih: String = player.house.interior.hint_at(player.global_position)
+		if ih != "":
+			return ih
+		var host: Dictionary = player.interact_target()
+		if not host.is_empty():
+			return HINT_TALK % Village.npc_name(int(host["npc"]))
+		return ""
+	# Домики Мурграда: дверь рядом — войти или выйти.
+	var door = World.house_door_near(player.global_position, VillageHouse.DOOR_REACH)
+	if door != null:
+		if player.house == door:
+			return HINT_HOUSE_OUT
+		var owner: int = door.owner_index()
+		return HINT_HOUSE_HOME if owner < 0 else HINT_HOUSE_IN % Village.npc_name(owner)
 	# Элитры: в полёте — как править; в падении с элитрами в рюкзаке — как раскрыть.
 	if player.gliding:
 		return HINT_GLIDE
@@ -731,6 +760,13 @@ func _compute_hint(_pos: Vector2) -> String:
 		return bh
 	if kind == player.ET_CHEST:
 		return _pickup_or(HINT_CHEST, tg["node"])
+	if kind == player.ET_CAT:
+		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
+	if kind == player.ET_PLANT:
+		var pl = tg["node"]
+		if Game.flora_at(int(tg.get("plant", 0))) <= 0:
+			return HINT_RIPENING % pl.plant_name()
+		return HINT_PICK if String(pl.kind) == "bush" else HINT_SHAKE % pl.plant_name()
 	if kind == player.ET_REPAIR:
 		return HINT_REPAIR
 	if kind == player.ET_LOAD:
@@ -796,6 +832,8 @@ func _place_hint() -> String:
 	if player == null:
 		return ""
 	var st: ItemStack = player.inv.selected_stack()
+	if not st.is_empty() and DB.item_food(st.id) > 0.0:
+		return HINT_EAT
 	if st.is_empty() or DB.item_place(st.id) == "":
 		return ""
 	var cell: Vector2i = player.building_cell
@@ -1902,6 +1940,11 @@ func _draw_map_layer() -> void:
 		var tp: Vector2 = (r.position + Vector2((float(t.x) + 0.5) * sx, (float(t.y) + 0.5) * sy)).floor()
 		c.draw_rect(Rect2(tp - Vector2(1, 1), Vector2(3, 3)), C_BIO)
 	stat_map_terminals = nt
+	if World.village_cell.x >= 0:
+		var vp: Vector2 = (r.position + Vector2((float(World.village_cell.x) + 0.5) * sx,
+				(float(World.village_cell.y) - 1.0) * sy)).floor()
+		c.draw_rect(Rect2(vp - Vector2(2, 1), Vector2(5, 3)), C_MAP_VILLAGE)
+		c.draw_rect(Rect2(vp - Vector2(1, 2), Vector2(3, 1)), C_MAP_VILLAGE)
 	# Вентиляции и решётки (#31) — только под открытым туманом.
 	var nv: int = 0
 	var ng: int = 0

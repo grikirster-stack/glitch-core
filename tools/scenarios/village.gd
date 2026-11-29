@@ -1,0 +1,311 @@
+extends ScenarioBase
+## Мурград — деревня котиков (docs/cats.md). Только шов ввода, как у человека.
+##  * в мире есть деревня: три домика из стеблей под медными крышами, шесть жителей;
+##  * у жителя подсказка «[E] — поговорить», над головой метка задания «!»;
+##  * E без нужного — житель говорит, что принести (облачко и уведомление);
+##  * принёс часть — задание копится; принёс всё — награда в рюкзак и новое задание;
+##  * хватает, чтобы сдать, — метка «?»;
+##  * третье задание разведчика Уголька — элитры;
+##  * состояние деревни переживает сохранение и загрузку;
+##  * в гостях — отдельная карта домика: свои стены, лежанка лечит, у двухэтажного
+##    дома лесенка через люк, секретик даёт рыбки один раз;
+##  * домики процедурные, из блоков: все разные, участки не налезают друг на друга,
+##    дверь ведёт в комнату, деревья и кусты садиков — настоящие растения мира.
+
+const SMITH: int = 1      ## Рыжик-кузнец: первое задание — медная руда
+const SCOUT: int = 2      ## Уголёк-разведчик: на третьем задании — элитры
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	await wait(0.3)
+	var vc: Vector2i = World.village_cell
+	ok("в мире есть Мурград", vc.x >= 0, str(vc))
+	if vc.x < 0:
+		finish()
+		return
+	ok("семь домиков: пять на улице, нора и обсерватория",
+			World.village_houses.size() == 7, "%d" % World.village_houses.size())
+	var hero_home: VillageHouse = null
+	for h in World.village_houses:
+		if (h as VillageHouse).owner_index() < 0:
+			hero_home = h
+	ok("розовый домик героя по рисунку ребёнка", hero_home != null)
+	_check_blueprints(vc)
+	ok("шесть жителей в деревне", World.village_npcs.size() == Village.count()
+			and get_tree().get_nodes_in_group("village_cat").size() == Village.count(),
+			"%d" % World.village_npcs.size())
+	Game.village = Village.fresh_state()
+
+	# --- Рыжик: задание, часть, всё, награда.
+	var smith: VillageCat = World.village_npcs[SMITH]
+	await _stand_by(smith)
+	await wait(0.4)
+	ok("подсказка — поговорить с Рыжиком", UI.hud.hint_text == HUD.HINT_TALK % Village.npc_name(SMITH),
+			"«%s»" % UI.hud.hint_text)
+	ok("над жителем метка задания «!»", smith.marker == "!", smith.marker)
+	await _press_e()
+	var q0: Dictionary = Village.quest(SMITH, 0)
+	ok("житель сказал, что принести (облачко и уведомление)", smith.say_t > 0.0
+			and smith.say_text.contains(DB.item_name(int(q0["item"]))) and _note_has("Принеси"),
+			smith.say_text)
+	player.inv.add(int(q0["item"]), 3)
+	await _press_e()
+	ok("принёс часть — задание копится", int(Game.village[SMITH][0]) == 0 and int(Game.village[SMITH][1]) == 3
+			and player.inv.count_of(int(q0["item"])) == 0, str(Game.village[SMITH]))
+	player.inv.add(int(q0["item"]), int(q0["need"]))
+	await wait(0.4)
+	ok("хватает, чтобы сдать, — метка «?»", smith.marker == "?", smith.marker)
+	var r0: Dictionary = Village.reward(SMITH, 0)
+	var had: int = player.inv.count_of(int(r0["item"]))
+	Game.fish_in_scenario = true
+	var fish0: int = Profile.read_fish()
+	await _press_e()
+	ok("за задание — рыбки в кошелёк профиля", Profile.read_fish() == fish0 + Game.FISH_QUEST,
+			"%d → %d" % [fish0, Profile.read_fish()])
+	Game.fish_in_scenario = false
+	ok("принёс всё — награда в рюкзаке", player.inv.count_of(int(r0["item"])) == had + int(r0["count"]),
+			"%s %d → %d" % [DB.item_name(int(r0["item"])), had, player.inv.count_of(int(r0["item"]))])
+	ok("лишнее осталось у героя, задание следующее", int(Game.village[SMITH][0]) == 1
+			and int(Game.village[SMITH][1]) == 0 and player.inv.count_of(int(q0["item"])) == 3,
+			"%s, руды %d" % [str(Game.village[SMITH]), player.inv.count_of(int(q0["item"]))])
+	ok("житель благодарит и даёт новое задание",
+			smith.say_text.contains("Новое задание") and smith.say_text.contains(
+					DB.item_name(int(Village.quest(SMITH, 1)["item"]))), smith.say_text)
+
+	# --- Уголёк: на третьем задании — элитры.
+	var scout: VillageCat = World.village_npcs[SCOUT]
+	Game.village[SCOUT] = [2, 0]
+	var q2: Dictionary = Village.quest(SCOUT, 2)
+	player.inv.add(int(q2["item"]), int(q2["need"]))
+	var wings: int = player.inv.count_of(IDs.I.ELYTRA)
+	await _stand_by(scout)
+	await wait(0.3)
+	await _press_e()
+	ok("третье задание Уголька — элитры", player.inv.count_of(IDs.I.ELYTRA) == wings + 1,
+			"%d → %d" % [wings, player.inv.count_of(IDs.I.ELYTRA)])
+
+	# --- В гости: у двери E — внутри, комната хозяина, хозяин дома; E — наружу.
+	var smith_home: VillageHouse = World.house_of(SMITH)
+	ok("у кузнеца свой домик", smith_home != null)
+	if smith_home != null:
+		player.global_position = smith_home.door_pos() + Vector2(0.0, 5.0)
+		player.vel = Vector2.ZERO
+		await wait(0.3)
+		ok("у двери подсказка — в гости", UI.hud.hint_text == HUD.HINT_HOUSE_IN % Village.npc_name(SMITH),
+				"«%s»" % UI.hud.hint_text)
+		await _press_e()
+		var it: HouseInterior = smith_home.interior
+		ok("E у двери — герой на отдельной карте домика", player.house == smith_home and smith_home.inside
+				and it != null and player.global_position.distance_to(it.door_spawn()) < 4.0)
+		if it != null:
+			await wait(0.3)
+			ok("хозяин дома: Рыжик у себя", smith.global_position.distance_to(it.host_pos()) < 2.0)
+			hold(KEY_A)
+			await wait(1.6)
+			release(KEY_A)
+			ok("внутри — свои стены: дальше левой не уйти", player.global_position.x >= it.global_position.x + 16.0 + 5.0,
+					"%.0f ≥ %.0f" % [player.global_position.x, it.global_position.x + 21.0])
+			ok("внутри мир не копается", player.dig_cell.x < 0)
+			var bed: Dictionary = _item_of(it, "bed")
+			ok("у кузнеца есть лежанка и наковальня", not bed.is_empty() and not _item_of(it, "anvil").is_empty())
+			if not bed.is_empty():
+				player.hp = 40.0
+				player.global_position = it.item_pos(bed)
+				player.vel = Vector2.ZERO
+				await wait(0.3)
+				ok("у лежанки подсказка", UI.hud.hint_text == "[E] — вздремнуть на лежанке", "«%s»" % UI.hud.hint_text)
+				await _press_e()
+				ok("вздремнул — здоровье полное", is_equal_approx(player.hp, Player.MAX_HP), "%.0f" % player.hp)
+			player.global_position = it.door_spawn()
+			player.vel = Vector2.ZERO
+			await wait(0.3)
+			ok("внутри у двери подсказка — выйти", UI.hud.hint_text == HUD.HINT_HOUSE_OUT, "«%s»" % UI.hud.hint_text)
+			await _press_e()
+			ok("E у двери изнутри — снаружи у двери, Рыжик вернулся", player.house == null and not smith_home.inside
+					and smith_home.interior == null
+					and player.global_position.distance_to(smith_home.door_pos()) < 12.0
+					and smith.global_position.distance_to(smith.home) < 2.0)
+	await _check_two_floors()
+
+	# --- Сохранение и загрузка.
+	var saved: Dictionary = Game.save_state()
+	var keep: Array = Game.village.duplicate(true)
+	Game.village = Village.fresh_state()
+	Game.load_state(saved)
+	ok("задания деревни переживают сохранение", Game.village == keep, str(Game.village))
+	ok("битое состояние — деревня с нуля", Village.clean_state("мур") == Village.fresh_state()
+			and Village.clean_state([[3, 2]]).size() == Village.count())
+	clear_input()
+	finish()
+
+
+## Встать рядом с жителем, лицом к нему.
+func _stand_by(cat: VillageCat) -> void:
+	var c: Vector2i = World.world_to_cell(cat.global_position)
+	var side: int = 1 if World.get_tile(c.x + 1, c.y) == IDs.T.AIR else -1
+	stand_at_cell(Vector2i(c.x + side, c.y))
+	player.vel = Vector2.ZERO
+	cat.home = cat.global_position
+	await wait(0.3)
+
+
+## Двухэтажный дом старейшины: по лесенке наверх и обратно, секретик — один раз.
+func _check_two_floors() -> void:
+	var home: VillageHouse = World.house_of(0)
+	ok("дом старейшины двухэтажный", home != null and home.has_upper())
+	if home == null or not home.has_upper():
+		return
+	player.global_position = home.door_pos() + Vector2(0.0, 5.0)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	await _press_e()
+	var it: HouseInterior = home.interior
+	ok("внутри два этажа и лесенка", it != null and it.floors == 2 and it.ladder_c >= 0)
+	if it == null or it.ladder_c < 0:
+		return
+	player.global_position = Vector2(it.ladder_x(), it.door_spawn().y)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	ok("у лесенки подсказка", UI.hud.hint_text == "W / S — лезть по лесенке", "«%s»" % UI.hud.hint_text)
+	hold(KEY_W)
+	await wait(1.8)
+	release(KEY_W)
+	await wait(0.4)
+	ok("W по лесенке — на втором этаже, стоит на полу", it.floor_of(player.global_position) == 1 and player.on_ground,
+			"этаж %d, y %.0f" % [it.floor_of(player.global_position), player.global_position.y - it.global_position.y])
+	var sec: Dictionary = _item_of(it, "secret")
+	ok("секретик спрятан наверху", not sec.is_empty() and int(sec["f"]) == 1)
+	if not sec.is_empty():
+		Game.fish_in_scenario = true
+		var fish0: int = Profile.read_fish()
+		player.global_position = it.item_pos(sec)
+		player.vel = Vector2.ZERO
+		await wait(0.3)
+		await _press_e()
+		await _press_e()
+		ok("секретик: +2 рыбки, второй раз — пусто", Profile.read_fish() == fish0 + 2
+				and Profile.read_flag("secrets", it.secret_key()), "%d → %d" % [fish0, Profile.read_fish()])
+		Game.fish_in_scenario = false
+	player.global_position = Vector2(it.ladder_x(), it.global_position.y + it.floor_y(1) - 11.0)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	hold(KEY_S)
+	await wait(1.8)
+	release(KEY_S)
+	await wait(0.4)
+	ok("S по лесенке — снова внизу", it.floor_of(player.global_position) == 0 and player.on_ground,
+			"этаж %d" % it.floor_of(player.global_position))
+	player.global_position = it.door_spawn()
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	await _press_e()
+	ok("вышел из дома старейшины", player.house == null and home.interior == null)
+
+
+func _item_of(it: HouseInterior, kind: String) -> Dictionary:
+	for x in it.items:
+		if String(x["kind"]) == kind:
+			return x
+	return {}
+
+
+func _press_e() -> void:
+	hold(KEY_E)
+	await wait(0.12)
+	release(KEY_E)
+	await wait(0.2)
+
+
+func _note_has(part: String) -> bool:
+	for n in UI.hud.notes:
+		if String(n.get("text", "")).contains(part):
+			return true
+	return false
+
+
+## Чертежи домиков: улица этого мира и сотня сидов генератора.
+func _check_blueprints(vc: Vector2i) -> void:
+	var street: Array = []
+	var sigs: Dictionary = {}
+	for h in World.village_houses:
+		var vh: VillageHouse = h
+		if absf(vh.floor_left.y - float(vc.y * World.TILE)) < 1.0:
+			street.append(vh)
+		sigs[vh.signature()] = true
+	ok("пять домиков на улице, двух одинаковых нет", street.size() == 5
+			and sigs.size() == World.village_houses.size(), "%d улица, %d разных" % [street.size(), sigs.size()])
+	street.sort_custom(func(a: VillageHouse, b: VillageHouse) -> bool: return a.floor_left.x < b.floor_left.x)
+	var overlap: String = ""
+	var bad_door: String = ""
+	for i in street.size():
+		var a: VillageHouse = street[i]
+		var a_left: int = int(round(a.floor_left.x / float(World.TILE)))
+		if a.door_x() < float(a.main_c0) * VillageHouse.C or a.door_x() + VillageHouse.DOOR_W > float(a.main_c1) * VillageHouse.C:
+			bad_door += " %d" % a.owner_index()
+		if i + 1 < street.size():
+			var b: VillageHouse = street[i + 1]
+			var b_left: int = int(round(b.floor_left.x / float(World.TILE)))
+			if a_left + a.footprint().y > b_left + b.footprint().x:
+				overlap += " %d|%d" % [a.owner_index(), b.owner_index()]
+	ok("участки домиков не налезают друг на друга", overlap == "", overlap)
+	ok("дверь каждого дома — в его комнате", bad_door == "", bad_door)
+	var missing: String = ""
+	var garden_plants: int = 0
+	for vh in street:
+		var left: int = int(round((vh as VillageHouse).floor_left.x / float(World.TILE)))
+		for gp in (vh as VillageHouse).garden_plants():
+			garden_plants += 1
+			var want: float = float((left + int(gp[1])) * World.TILE) + World.TILE * 0.5
+			var found: bool = false
+			for p in World.plants:
+				if is_instance_valid(p) and absf((p as Plant).position.x - want) < 1.0 and (p as Plant).kind == String(gp[0]):
+					found = true
+			if not found:
+				missing += " %s@%d" % [String(gp[0]), left + int(gp[1])]
+	ok("кусты и деревья садиков — настоящие растения мира", missing == "", "%d в садах%s" % [garden_plants, missing])
+	# Генератор сам по себе: сто сидов на каждую профессию улицы.
+	var seen: Dictionary = {}
+	var roofs: Dictionary = {}
+	var trees: int = 0
+	var wings: int = 0
+	var two_floors: int = 0
+	var gardens: int = 0
+	var too_wide: int = 0
+	var same_again: bool = true
+	for st in [0, 1, 2, 3, 4]:
+		for k in 100:
+			var t: VillageHouse = VillageHouse.new()
+			t.style = st
+			var budget: int = 9 + k % 10
+			t.generate(1000 + k * 31 + st, budget)
+			var sig: String = t.signature()
+			seen[sig] = true
+			var fp: Vector2i = t.footprint()
+			if fp.y - fp.x > budget + 2:
+				too_wide += 1
+			for p in t.parts:
+				roofs[String(p["roof"])] = true
+				if int(p["r0"]) > 0:
+					two_floors += 1
+				if not bool(p["main"]):
+					wings += 1
+			if not t.garden.is_empty():
+				gardens += 1
+				if String(t.garden.get("tree", "")) != "":
+					trees += 1
+			var again: VillageHouse = VillageHouse.new()
+			again.style = st
+			again.generate(1000 + k * 31 + st, budget)
+			same_again = same_again and again.signature() == sig
+			t.free()
+			again.free()
+	ok("генератор: тот же сид — тот же дом (по сети у всех одинаково)", same_again)
+	ok("генератор: из 500 домов разных чертежей больше 300", seen.size() > 300, "%d" % seen.size())
+	ok("генератор: все крыши в ходу", roofs.has("gable") and roofs.has("steep") and roofs.has("flat")
+			and roofs.has("shed_l") and roofs.has("shed_r") and roofs.has("dome") and roofs.has("ledge"),
+			str(roofs.keys()))
+	ok("генератор: пристройки, вторые этажи, садики и деревья встречаются",
+			wings > 30 and two_floors > 60 and gardens > 80 and trees > 50,
+			"пристроек %d, этажей %d, садов %d, деревьев %d" % [wings, two_floors, gardens, trees])
+	ok("генератор: дом с садом влезает в свой участок", too_wide == 0, "%d шире" % too_wide)

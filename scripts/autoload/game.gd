@@ -102,6 +102,10 @@ func reset_run() -> void:
 	_bird_night = -1
 	for b in get_tree().get_nodes_in_group("bird"):
 		b.queue_free()
+	village = Village.fresh_state()
+	_village_hinted = false
+	flora = []
+	_flora_t.resize(0)
 	stats_mined = 0
 	stats_ore = 0
 	nights_survived = 0
@@ -162,6 +166,9 @@ func _process(delta: float) -> void:
 	advance_clock(delta / DAY_LENGTH)
 	_tick_cat(delta)
 	_tick_birds()
+	_tick_village_hint()
+	_tick_flora(delta)
+	World.tick_dawn_regrow()
 	_tick_objective(delta)
 
 
@@ -187,6 +194,14 @@ func advance_clock(dt: float) -> void:
 	day_number += 1
 	nights_survived += 1
 	_cat_night = false
+	# Мир восстанавливается: руда в тумане и деревья на лугах (хост; в сценариях — по флагу).
+	if Net.is_authority() and (not scenario_mode or regrow_in_scenario):
+		World.start_dawn_regrow(day_number)
+	# Пережил ночь — рыбки каждому живому герою.
+	if Net.is_authority():
+		for h in (players if not players.is_empty() else [local_player]):
+			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
+				give_fish(h, FISH_DAWN)
 	day_started.emit(day_number)
 	notify("Смена %d. Фантомы голоднее." % day_number, Color(0.9, 0.9, 0.7))
 	update_objective()
@@ -986,11 +1001,197 @@ func _tick_cat(delta: float) -> void:
 		cat_hatch_at()
 
 
+# ------------------------------------------------------------ МУРГРАД (docs/cats.md)
+## Задания жителей деревни: [[уровень, принесено], …] по Village.NPCS. Считает хост
+## (одиночная — сама игра), клиенты получают Msg.VILLAGE при каждом изменении.
+var village: Array = Village.fresh_state()
+signal village_changed
+
+
+## Разговор героя p с жителем i (хост): принять принесённое, выдать награду.
+## Возвращает реплику жителя (её показывает облачко и уведомление тому, кто говорил).
+func village_talk(p, i: int) -> String:
+	if not Net.is_authority() or i < 0 or i >= village.size() or p == null:
+		return ""
+	var res: Dictionary = Village.talk(village, i, p.inv)
+	var r: Array = res["reward"]
+	if not r.is_empty():
+		var left: int = p.inv.add(int(r[0]), int(r[1]))
+		if left > 0:
+			p.spawn_item(int(r[0]), left, p.global_position)
+		# Рыбки за задание: на каждом новом круге заданий жителя — больше.
+		var lap: int = (int(village[i][0]) - 1) / maxi(1, (Village.npc(i)["quests"] as Array).size())
+		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap)
+	if int(res["gave"]) > 0:
+		village_changed.emit()
+		if Net.is_host():
+			Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(village))
+	return String(res["say"])
+
+
+## Один раз за забег свободной игры: куда идти к котикам.
+var _village_hinted: bool = false
+
+
+func _tick_village_hint() -> void:
+	if _village_hinted or mission != null or scenario_mode or game_time < 12.0:
+		return
+	_village_hinted = true
+	var p = local_player
+	if World.village_cell.x < 0 or p == null or not is_instance_valid(p):
+		return
+	var dx: float = World.cell_to_world(World.village_cell).x - p.global_position.x
+	if absf(dx) < 30.0 * World.TILE:
+		return
+	notify("Котики Мурграда ждут тебя: иди %s" % ("направо →" if dx > 0.0 else "← налево"),
+			Color(1.0, 0.85, 0.7))
+
+
+# ------------------------------------------------------------ ПЛОДЫ (Plant, docs/cats.md)
+## Сколько плодов висит на каждом растении World.plants. Считает хост, клиентам —
+## Msg.FLORA при изменении. Сорванное отрастает: Plant.KINDS[вид].regrow секунд на плод.
+var flora: Array = []
+var _flora_t: PackedFloat32Array = PackedFloat32Array()
+var _flora_dirty: bool = false
+var _flora_send_t: float = 0.0
+
+
+## Плодов на растении i (нет данных — полное растение).
+func flora_at(i: int) -> int:
+	_ensure_flora()
+	return int(flora[i]) if i >= 0 and i < flora.size() else 0
+
+
+## Состояние по растениям этого мира: новый мир — всё полное.
+func _ensure_flora() -> void:
+	if flora.size() == World.plants.size() and _flora_t.size() == flora.size():
+		return
+	var old: Array = flora
+	flora = []
+	_flora_t.resize(World.plants.size())
+	for i in World.plants.size():
+		var mx: int = int(_plant_info(i)["max"])
+		flora.append(clampi(int(old[i]), 0, mx) if i < old.size() and old.size() == World.plants.size() else mx)
+		_flora_t[i] = 0.0
+
+
+func _tick_flora(delta: float) -> void:
+	_ensure_flora()
+	for i in flora.size():
+		var info: Dictionary = _plant_info(i)
+		if int(flora[i]) >= int(info["max"]):
+			continue
+		_flora_t[i] += delta
+		if _flora_t[i] >= float(info["regrow"]):
+			_flora_t[i] = 0.0
+			flora[i] = int(flora[i]) + 1
+			_flora_dirty = true
+	_flora_send_t -= delta
+	if _flora_dirty and _flora_send_t <= 0.0 and Net.is_host():
+		_flora_send_t = 0.5
+		_flora_dirty = false
+		Net.send(NetCodec.Msg.FLORA, var_to_bytes(flora))
+
+
+## Потрясти дерево или сорвать цветы (хост): плоды падают у кроны или сразу в рюкзак.
+## Возвращает строку для героя.
+func plant_pick(p, i: int) -> String:
+	_ensure_flora()
+	if not Net.is_authority() or p == null or i < 0 or i >= flora.size():
+		return ""
+	var plant = World.plants[i]
+	if not is_instance_valid(plant):
+		return ""
+	var info: Dictionary = _plant_info(i)
+	var n: int = int(flora[i])
+	if n <= 0:
+		return "%s: плоды ещё зреют" % String(info["name"])
+	var item: int = int(info["item"])
+	if String(plant.kind) == "bush":
+		flora[i] = 0
+		var left: int = p.inv.add(item, n)
+		if left > 0:
+			p.spawn_item(item, left, p.global_position)
+	else:
+		var take: int = mini(2, n)
+		flora[i] = n - take
+		for k in take:
+			p.spawn_item(item, 1, plant.global_position + Vector2(-10.0 + 20.0 * float(k), -40.0))
+	_flora_dirty = true
+	_flora_send_t = 0.0
+	if Net.is_host():
+		Net.send(NetCodec.Msg.FLORA, var_to_bytes(flora))
+		_flora_dirty = false
+	return "Собрано: %s" % DB.item_name(item)
+
+
+## Вид растения i (Plant.KINDS) — через узел: без типа Plant (цикл автозагрузок).
+func _plant_info(i: int) -> Dictionary:
+	var p = World.plants[i] if i >= 0 and i < World.plants.size() else null
+	if p == null or not is_instance_valid(p):
+		# Мир уже разобран (выход в меню), а список ещё не перестроен — растения нет.
+		return {"max": 0, "regrow": 1.0e9, "name": "", "item": 0}
+	return p.call("info", String(p.kind))
+
+
+## Клиент: плоды с хоста.
+func net_flora(payload: PackedByteArray) -> void:
+	var v = bytes_to_var(payload) if payload.size() > 0 else null
+	if v is Array:
+		flora = v
+		_flora_t.resize(flora.size())
+
+
+# ------------------------------------------------------------ РЫБКИ (Shop)
+## Кошелёк своего героя изменился: сколько стало.
+signal fish_changed(total: int)
+## Рыбки за дела (Shop): задание жителя, птица, фантом, ночь, звёзды главы.
+const FISH_QUEST: int = 5
+const FISH_QUEST_LAP: int = 3
+const FISH_BIRD: int = 2
+const FISH_PHANTOM: int = 1
+const FISH_DAWN: int = 3
+const FISH_STAR: int = 5
+
+
+## Дать рыбок герою p (хост и одиночная). Свой герой — в свой профиль, герой
+## клиента — личным событием в профиль клиента.
+func give_fish(p, n: int) -> void:
+	if n <= 0 or p == null or not is_instance_valid(p) or not Net.is_authority():
+		return
+	if int(p.get("net_role")) == 1:   # Player.NetRole.PROXY: без типа — цикл автозагрузок
+		Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_fish(p.global_position, n), int(p.get("peer_id")))
+		return
+	fish_local(n)
+
+
+## Рыбки своему профилю: кошелёк, уведомление, сигнал HUD.
+func fish_local(n: int) -> void:
+	if n <= 0 or (scenario_mode and not fish_in_scenario):
+		return
+	var total: int = Profile.add_fish(n)
+	notify("+%d рыбок — всего %d (лавка героя в меню)" % [n, total], Color(1.0, 0.82, 0.5))
+	fish_changed.emit(total)
+
+
+## Сценарии кошелёк не трогают, пока сценарий сам не разрешит.
+var fish_in_scenario: bool = false
+
+
+## Клиент: состояние деревни с хоста.
+func net_village(payload: PackedByteArray) -> void:
+	var v = bytes_to_var(payload) if payload.size() > 0 else null
+	village = Village.clean_state(v)
+	village_changed.emit()
+
+
 # ------------------------------------------------------------ НОЧНЫЕ ПТИЦЫ
 ## Смена, для которой бросок «прилетят ли птицы» уже сделан (−1 — ещё не было).
 var _bird_night: int = -1
 ## Сценарии: директор угрозы спит, птицы тоже — пока сценарий сам не разрешит.
 var birds_in_scenario: bool = false
+## Сценарии: отрастание на рассвете — только если сценарий разрешил (балансу не мешает).
+var regrow_in_scenario: bool = false
 const BIRD_SALT: int = 0x42495244   # «BIRD»
 
 
@@ -1337,6 +1538,8 @@ func save_state() -> Dictionary:
 	d["relay_have"] = relay_have.duplicate()
 	d["blueprints"] = blueprints.duplicate()
 	d["core_cell"] = core_cell
+	d["village"] = village.duplicate(true)
+	d["flora"] = flora.duplicate()
 	return d
 
 
@@ -1350,6 +1553,11 @@ func load_state(d: Dictionary) -> void:
 	relay_have = relay_have.duplicate()
 	if d.has("core_cell"):
 		core_cell = d["core_cell"]
+	# Задания Мурграда: файл до котиков — деревня с нуля.
+	village = Village.clean_state(d.get("village", []))
+	# Плоды: длина — по растениям мира (файл до растений — всё полное).
+	flora = (d.get("flora", []) as Array).duplicate() if d.get("flora") is Array else []
+	_flora_t.resize(0)
 	core_arcs = int(d.get("core_arcs", core_arcs)) & 0x7F
 	# Поле "research" старых сохранений игнорируется: счётчик данных снят (#169).
 	if d.has("blueprints"):

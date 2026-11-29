@@ -1,0 +1,153 @@
+class_name Village
+extends RefCounted
+## Мурград — деревня котиков на поверхности (docs/cats.md). Здесь — жители, их
+## задания «принеси» и что они говорят. Дома и места жителей ставит World
+## (_place_village), самих котиков рисует VillageCat, состояние заданий живёт в
+## Game.village ([[уровень, принесено], …] по жителю) — оно сохраняется и по сети
+## общее для всей команды: принести может любой, награда — тому, кто принёс.
+##
+## Задание жителя на уровне L — QUESTS[L % n]: предмет и сколько нужно; каждый
+## новый круг просит больше (STEP за круг, не больше MAX_NEED). Награды по уровню —
+## REWARDS[L % n]: за третье задание разведчика Уголька, например, — элитры.
+
+## Жители: имя, вид (Profile.Look: окрас, голова, одёжка, за спиной), чем занят.
+const NPCS: Array = [
+	{"name": "Бабушка Мурлыка", "look": [4, 4, 3, 2], "role": "старейшина",
+		"hello": "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам.",
+		"quests": [[IDs.I.STONE, 20], [IDs.I.CHERRY, 6], [IDs.I.GLASS, 4], [IDs.I.LOG, 12]],
+		"rewards": [[IDs.I.LAMP, 2], [IDs.I.COPPER_INGOT, 4], [IDs.I.COLLECTOR, 1], [IDs.I.CRYSTAL, 3]],
+		"thanks": "Вот это котёнок! Держи гостинец."},
+	{"name": "Рыжик-кузнец", "look": [2, 4, 3, 1], "role": "кузнец",
+		"hello": "Клац-клац! В кузне кончилась руда.",
+		"quests": [[IDs.I.COPPER_ORE, 8], [IDs.I.COAL, 10], [IDs.I.IRON_ORE, 8], [IDs.I.COPPER_INGOT, 5]],
+		"rewards": [[IDs.I.IRON_INGOT, 4], [IDs.I.BURNER, 1], [IDs.I.MIRROR, 2], [IDs.I.CHEST, 1]],
+		"thanks": "Отличная руда! Вот, сковал тебе."},
+	{"name": "Уголёк-разведчик", "look": [3, 4, 0, 0], "role": "разведчик",
+		"hello": "Тс-с! Я хожу в пещеры, где светятся кристаллы.",
+		"quests": [[IDs.I.CRYSTAL, 3], [IDs.I.SCRAP, 10], [IDs.I.CRYSTAL, 5], [IDs.I.BLACK_BOX, 1]],
+		"rewards": [[IDs.I.LAMP, 3], [IDs.I.COAL, 12], [IDs.I.ELYTRA, 1], [IDs.I.LENS, 1]],
+		"thanks": "Ты настоящий разведчик! Держи находку."},
+	{"name": "Мятка-садовница", "look": [10, 4, 1, 1], "role": "садовница",
+		"hello": "Мяу! Собери мне цветов с кустов — сплету венок.",
+		"quests": [[IDs.I.FLOWER, 5], [IDs.I.APPLE, 4], [IDs.I.LOG, 10], [IDs.I.SPORE_FIBER, 6]],
+		"rewards": [[IDs.I.SPORE_FIBER, 6], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 12], [IDs.I.DOOR, 2]],
+		"thanks": "Мур-мур, какая ты умница! Вот тебе из сада."},
+	{"name": "Звёздочка-звездочёт", "look": [12, 6, 2, 2], "role": "звездочёт",
+		"hello": "Ночью прилетают светокрылы. А в небе висит обломок «Кербер-9»!",
+		"quests": [[IDs.I.GLASS, 5], [IDs.I.CRYSTAL, 4], [IDs.I.IRON_INGOT, 4], [IDs.I.COPPER_ORE, 12]],
+		"rewards": [[IDs.I.PRISM, 1], [IDs.I.MIRROR, 3], [IDs.I.LENS, 1], [IDs.I.ELYTRA, 1]],
+		"thanks": "Звёзды говорят: ты молодец! Держи."},
+	{"name": "Зелёнчик", "look": [1, 5, 2, 0], "role": "гость со звёзд",
+		"hello": "Бип-мяу! Я прилетел со звезды. Хочу послать сигнал домой — через Радужное ядро.",
+		"quests": [[IDs.I.CRYSTAL, 2], [IDs.I.COPPER_INGOT, 4], [IDs.I.GLASS, 6], [IDs.I.IRON_INGOT, 6]],
+		"rewards": [[IDs.I.BURNER, 1], [IDs.I.PHAROS, 1], [IDs.I.ACCUMULATOR, 1], [IDs.I.COLLECTOR, 1]],
+		"thanks": "Бип! Спасибо, друг! Это поможет моему маяку."},
+]
+## Каждый новый круг заданий просит больше: + STEP за круг, не больше MAX_NEED.
+const STEP: float = 0.5
+const MAX_NEED: int = 60
+
+
+## Сколько жителей.
+static func count() -> int:
+	return NPCS.size()
+
+
+static func npc(i: int) -> Dictionary:
+	return NPCS[clampi(i, 0, NPCS.size() - 1)]
+
+
+static func npc_name(i: int) -> String:
+	return String(npc(i)["name"])
+
+
+## Вид жителя для Avatar (u16 Profile.Look).
+static func npc_look(i: int) -> int:
+	var l: Array = npc(i)["look"]
+	return Profile.Look.pack(PackedInt32Array([int(l[0]), int(l[1]), int(l[2]), int(l[3])]))
+
+
+## Задание жителя i на уровне lvl: {item, need}.
+static func quest(i: int, lvl: int) -> Dictionary:
+	var qs: Array = npc(i)["quests"]
+	var q: Array = qs[posmod(lvl, qs.size())]
+	var lap: int = lvl / qs.size()
+	var need: int = mini(MAX_NEED, int(ceil(float(q[1]) * (1.0 + STEP * float(lap)))))
+	return {"item": int(q[0]), "need": need}
+
+
+## Награда за задание уровня lvl: {item, count}.
+static func reward(i: int, lvl: int) -> Dictionary:
+	var rs: Array = npc(i)["rewards"]
+	var r: Array = rs[posmod(lvl, rs.size())]
+	return {"item": int(r[0]), "count": int(r[1])}
+
+
+## Новое состояние деревни: у каждого жителя уровень 0, принесено 0.
+static func fresh_state() -> Array:
+	var out: Array = []
+	for i in NPCS.size():
+		out.append([0, 0])
+	return out
+
+
+## Состояние из файла или сети: битое и чужое — свежее, длина — по жителям.
+static func clean_state(v) -> Array:
+	var out: Array = fresh_state()
+	if not (v is Array):
+		return out
+	for i in mini((v as Array).size(), out.size()):
+		var e = v[i]
+		if e is Array and (e as Array).size() >= 2:
+			out[i] = [maxi(0, int(e[0])), maxi(0, int(e[1]))]
+	return out
+
+
+## Строка задания: «Принеси: Камень × 12».
+static func ask_line(i: int, lvl: int, got: int) -> String:
+	var q: Dictionary = quest(i, lvl)
+	var left: int = maxi(0, int(q["need"]) - got)
+	if got > 0:
+		return "Принеси ещё: %s × %d (из %d)" % [DB.item_name(int(q["item"])), left, int(q["need"])]
+	return "Принеси: %s × %d" % [DB.item_name(int(q["item"])), int(q["need"])]
+
+
+## Разговор с жителем i: забрать из инвентаря inv нужное (сколько есть), при
+## выполненном задании выдать награду и открыть следующее. Меняет state.
+## Возвращает {"say": что сказал житель, "done": задание выполнено, "gave": сколько
+## принято, "reward": [предмет, число] или []}.
+static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
+	var e: Array = state[i]
+	var lvl: int = int(e[0])
+	var got: int = int(e[1])
+	var q: Dictionary = quest(i, lvl)
+	var item: int = int(q["item"])
+	var left: int = int(q["need"]) - got
+	var have: int = inv.count_of(item) if inv != null else 0
+	if have <= 0:
+		var hello: String = String(npc(i)["hello"]) if lvl == 0 and got == 0 else "Мяу!"
+		return {"say": "%s %s" % [hello, ask_line(i, lvl, got)], "done": false, "gave": 0, "reward": []}
+	var give: int = mini(have, left)
+	inv.remove_id(item, give)
+	got += give
+	if got < int(q["need"]):
+		state[i] = [lvl, got]
+		return {"say": "Спасибо! %s" % ask_line(i, lvl, got), "done": false, "gave": give, "reward": []}
+	var r: Dictionary = reward(i, lvl)
+	state[i] = [lvl + 1, 0]
+	return {"say": "%s %s × %d. Новое задание — %s" % [String(npc(i)["thanks"]), DB.item_name(int(r["item"])),
+			int(r["count"]), ask_line(i, lvl + 1, 0)],
+			"done": true, "gave": give, "reward": [int(r["item"]), int(r["count"])]}
+
+
+## Метка над жителем для этого инвентаря: "!" — есть задание, "?" — хватит, чтобы сдать
+## (как в больших онлайн-играх), "..." — часть уже принесли.
+static func marker(state: Array, i: int, inv: Inventory) -> String:
+	if i < 0 or i >= state.size():
+		return ""
+	var lvl: int = int(state[i][0])
+	var got: int = int(state[i][1])
+	var q: Dictionary = quest(i, lvl)
+	if inv != null and inv.count_of(int(q["item"])) >= int(q["need"]) - got:
+		return "?"
+	return "..." if got > 0 else "!"

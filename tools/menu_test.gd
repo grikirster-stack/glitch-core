@@ -490,8 +490,24 @@ class Runner extends Node:
 		_ok("у котика цвет подписан окрасом", String(menu.look_labels[0].text).begins_with("Зелёнчик"),
 				String(menu.look_labels[0].text))
 		menu.step_part(Profile.Look.COLOR, -2)
-		_ok("стрелка влево по кругу: цвет 15",
-				Profile.Look.part(menu.profile.look, Profile.Look.COLOR) == Avatar.VARIANTS[0] - 1)
+		_ok("стрелка влево по кругу: цвет 15 на примерке",
+				Profile.Look.part(menu._shown_look(), Profile.Look.COLOR) == Avatar.VARIANTS[0] - 1)
+		# Котячья лавка (Shop): «Глитч» платный — в профиль не ушёл, видна кнопка покупки.
+		var price15: int = Shop.price(menu._shown_look(), Profile.Look.COLOR, 15)
+		_ok("платный окрас: цена на подписи, профиль не тронут, кнопка «Купить» видна",
+				price15 > 0 and String(menu.look_labels[0].text).contains("%d рыбок" % price15)
+				and Profile.Look.part(menu.profile.look, Profile.Look.COLOR) == 1
+				and menu.buy_button.visible and menu.buy_button.disabled,
+				"%s / %s" % [menu.look_labels[0].text, menu.buy_button.text])
+		Profile.write_shop(price15 + 7, PackedStringArray(), TestEnv.file(TMP_PROFILE))
+		menu._refresh_look()
+		_ok("рыбок хватает — кнопка активна", not menu.buy_button.disabled, menu.buy_button.text)
+		menu.buy_look()
+		_ok("покупка: рыбки списаны, окрас куплен и надет",
+				Profile.read_fish(TestEnv.file(TMP_PROFILE)) == 7
+				and Profile.read_owned(TestEnv.file(TMP_PROFILE)).has(Shop.key(Profile.Look.COLOR, 15))
+				and Profile.Look.part(Profile.load_or_create(TestEnv.file(TMP_PROFILE)).look, Profile.Look.COLOR) == 15
+				and not menu.buy_button.visible)
 		menu.randomize_look()
 		var rl: int = menu.profile.look
 		var in_range: bool = true
@@ -499,6 +515,14 @@ class Runner extends Node:
 			in_range = in_range and Profile.Look.part(rl, i) < Avatar.VARIANTS[i]
 		_ok("«Случайно» в пределах вариантов", in_range
 				and menu.color_swatch.color == Avatar.swatch_color(rl), "look=%04x" % rl)
+		var all_cats: bool = Avatar.is_cat(rl)
+		for k in 12:
+			menu.randomize_look()
+			all_cats = all_cats and Avatar.is_cat(menu.profile.look)
+		menu.profile.look = rl
+		menu.profile.save_to(menu.profile_path)
+		menu._refresh_look()
+		_ok("«Случайно» — всегда котик, не человечек (отзыв ребёнка)", all_cats)
 		_check_net_screens(menu)   # MP-H (#93)
 		_ok("профиль меню — в Net.local_profile (uid, ник, вид)",
 				int(net.local_profile.get("uid", 0)) == menu.profile.uid

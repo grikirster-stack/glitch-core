@@ -108,6 +108,8 @@ func _begin() -> void:
 	Net.on(NetCodec.Msg.STATE, _on_state)
 	Net.on(NetCodec.Msg.CAT, _on_cat)
 	Net.on(NetCodec.Msg.BIRDS, _on_birds)
+	Net.on(NetCodec.Msg.VILLAGE, _on_village)
+	Net.on(NetCodec.Msg.FLORA, _on_flora)
 	Net.on(NetCodec.Msg.OWN, _on_own)
 	Net.on(NetCodec.Msg.INV, _on_inv)
 	Net.on(NetCodec.Msg.EVENT, UI.net_event)
@@ -487,6 +489,20 @@ func _on_cat(sender: int, payload: PackedByteArray) -> void:
 	phantoms.on_cat(float(_ext_tick) / float(Net.TICK_HZ), row)
 
 
+## Плоды растений с хоста (при изменении).
+func _on_flora(sender: int, payload: PackedByteArray) -> void:
+	if sender != 1 or not Net.is_client():
+		return
+	Game.net_flora(payload)
+
+
+## Задания Мурграда с хоста (при каждом изменении).
+func _on_village(sender: int, payload: PackedByteArray) -> void:
+	if sender != 1 or not Net.is_client():
+		return
+	Game.net_village(payload)
+
+
 ## Ночные птицы: тот же такт, что STATE. Пустой кадр — птицы улетели.
 func _on_birds(sender: int, payload: PackedByteArray) -> void:
 	if sender != 1 or not Net.is_client():
@@ -581,6 +597,11 @@ static func send_sound(pos: Vector2, id: String, volume_db: float, pitch: float)
 ## Личное уведомление — только владельцу (канал 2). icon — предмет в кадре (#171).
 static func send_notify(peer: int, pos: Vector2, text: String, color: Color, icon: int = 0) -> void:
 	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_notify(pos, text, color, icon), peer)
+
+
+## Рыбки — владельцу героя (канал 2): кошелёк в его профиле.
+static func send_fish(peer: int, pos: Vector2, n: int) -> void:
+	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_fish(pos, n), peer)
 
 
 ## Эффект в мире — всем клиентам (канал 0).

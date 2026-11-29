@@ -404,6 +404,9 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 		NetCodec.Ev.HIT:
 			if player != null:
 				player.net_on_hit(e["knock"], float(e["stun"]))
+		NetCodec.Ev.FISH:
+			rec["fish"] = int(e["fish"])
+			Game.fish_local(int(e["fish"]))
 	net_events.append(rec)
 	if net_events.size() > NET_EVENT_LOG:
 		net_events.pop_front()

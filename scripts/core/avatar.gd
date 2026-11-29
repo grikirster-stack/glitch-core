@@ -187,6 +187,19 @@ static func random_look(rng: RandomNumberGenerator) -> int:
 	return Profile.Look.pack(parts)
 
 
+## Случайный котик: голова — одна из котячьих, остальное — любое. «Случайно» в
+## меню даёт котика: герои Мурграда — котики (отзыв ребёнка: «жму рандом — а там
+## человечек»). Скафандр по-прежнему выбирается стрелками головы.
+static func random_cat_look(rng: RandomNumberGenerator) -> int:
+	var parts: PackedInt32Array = PackedInt32Array()
+	for i in Profile.Look.PARTS:
+		if i == Profile.Look.HELMET:
+			parts.append(rng.randi_range(CAT_HEAD0, VARIANTS[i] - 1))
+		else:
+			parts.append(rng.randi_range(0, VARIANTS[i] - 1))
+	return Profile.Look.pack(parts)
+
+
 # ------------------------------------------------------------------ РАСКЛАДКА
 
 ## Раскладка частей героя в его локальных координатах (центр корпуса 12×22 —
