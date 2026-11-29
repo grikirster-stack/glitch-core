@@ -515,6 +515,14 @@ class Runner extends Node:
 			in_range = in_range and Profile.Look.part(rl, i) < Avatar.VARIANTS[i]
 		_ok("«Случайно» в пределах вариантов", in_range
 				and menu.color_swatch.color == Avatar.swatch_color(rl), "look=%04x" % rl)
+		var all_cats: bool = Avatar.is_cat(rl)
+		for k in 12:
+			menu.randomize_look()
+			all_cats = all_cats and Avatar.is_cat(menu.profile.look)
+		menu.profile.look = rl
+		menu.profile.save_to(menu.profile_path)
+		menu._refresh_look()
+		_ok("«Случайно» — всегда котик, не человечек (отзыв ребёнка)", all_cats)
 		_check_net_screens(menu)   # MP-H (#93)
 		_ok("профиль меню — в Net.local_profile (uid, ник, вид)",
 				int(net.local_profile.get("uid", 0)) == menu.profile.uid

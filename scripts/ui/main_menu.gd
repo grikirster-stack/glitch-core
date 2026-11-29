@@ -192,12 +192,12 @@ func step_part(i: int, d: int) -> void:
 	set_part(i, Avatar.resolve(_shown_look(), i) + d)
 
 
-## «Случайно» — из того, что уже есть (купленное и бесплатное).
+## «Случайно» — котик из того, что уже есть (купленное и бесплатное).
 func randomize_look() -> void:
 	var owned: PackedStringArray = Profile.read_owned(profile_path)
 	var v: int = Profile.DEFAULT_LOOK
-	for k in 40:
-		var cand: int = Avatar.random_look(_rng)
+	for k in 60:
+		var cand: int = Avatar.random_cat_look(_rng)
 		if Shop.cost(owned, cand) == 0:
 			v = cand
 			break

@@ -1100,6 +1100,8 @@ func plant_pick(p, i: int) -> String:
 	if not Net.is_authority() or p == null or i < 0 or i >= flora.size():
 		return ""
 	var plant = World.plants[i]
+	if not is_instance_valid(plant):
+		return ""
 	var info: Dictionary = _plant_info(i)
 	var n: int = int(flora[i])
 	if n <= 0:
@@ -1125,7 +1127,10 @@ func plant_pick(p, i: int) -> String:
 
 ## Вид растения i (Plant.KINDS) — через узел: без типа Plant (цикл автозагрузок).
 func _plant_info(i: int) -> Dictionary:
-	var p = World.plants[i]
+	var p = World.plants[i] if i >= 0 and i < World.plants.size() else null
+	if p == null or not is_instance_valid(p):
+		# Мир уже разобран (выход в меню), а список ещё не перестроен — растения нет.
+		return {"max": 0, "regrow": 1.0e9, "name": "", "item": 0}
 	return p.call("info", String(p.kind))
 
 
