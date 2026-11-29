@@ -100,6 +100,14 @@ func reset_run() -> void:
 	cat_timer = 0.0
 	_cat_night = false
 	_bird_night = -1
+	# Котики-мобы и червь — у каждого забега свои (новая игра не наследует обиды и отдых).
+	_ninja_night = -1
+	ninjas_freed = 0
+	_giant = null
+	_giant_seed = -1
+	_worm = null
+	_worm_rest_day = -1
+	_worm_alone_t = 0.0
 	for b in get_tree().get_nodes_in_group("bird"):
 		b.queue_free()
 	village = Village.fresh_state()
