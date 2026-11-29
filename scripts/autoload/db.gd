@@ -2509,6 +2509,32 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 						col = c.darkened(0.28)
 					_px(img, x, y, col)
 					_px(img, 15 - x, y, col)
+		"firework":
+			# Ракета салюта: красная гильза с белой полосой, жёлтый нос, палочка
+			# снизу и искры по бокам — фейерверк узнаётся и на крошечной ячейке.
+			for y in range(4, 11):
+				for x in range(6, 10):
+					var fc: Color = c
+					if x == 6:
+						fc = c.lightened(0.3)
+					elif x == 9:
+						fc = c.darkened(0.3)
+					if y == 7:
+						fc = Color("#F4EAD2") if x < 9 else Color("#C8BCA6")
+					_px(img, x, y, fc)
+			_px(img, 7, 2, Color("#FFE27A"))
+			_px(img, 8, 2, Color("#E0B040"))
+			for x in range(6, 10):
+				_px(img, x, 3, Color("#FFE27A") if x < 8 else Color("#E0B040"))
+			for y in range(11, 15):
+				_px(img, 8, y, Color("#8E623E"))
+			_px(img, 7, 11, Color("#5A3A22"))
+			_px(img, 3, 3, Color("#5AD8FF"))
+			_px(img, 12, 2, Color("#FF8AD8"))
+			_px(img, 13, 5, Color("#7CFF7A"))
+			_px(img, 2, 6, Color("#FFE27A"))
+			_px(img, 11, 12, Color("#FFD080"))
+			_px(img, 4, 13, Color("#FF5A6E"))
 		"bag":
 			# Мешок с вещами: пузатый, завязан верёвочкой, свет слева.
 			for y in range(6, 14):

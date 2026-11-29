@@ -2155,14 +2155,27 @@ func _tip_pickup(cell: Vector2i) -> void:
 ## Первые элитры забега: сказать, как раскрыть крылья (ПК и телефон по-разному).
 ## Владелец клиента подсказку получает от своего прокси на хосте — сам молчит.
 func _on_item_first_seen(id: int) -> void:
-	if id != IDs.I.ELYTRA or net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+	if (id != IDs.I.ELYTRA and id != IDs.I.FIREWORK) or net_role == NetRole.OWNER \
+			or net_role == NetRole.PUPPET:
 		return
 	var touch: bool = touch_input.has("keys") or (net_role != NetRole.PROXY and UI.touch_on)
+	if id == IDs.I.FIREWORK:
+		var how: String = "кнопка «Ракета»" if touch else "F"
+		if has_elytra():
+			_notify("Фейерверк! В полёте на элитрах — %s: рывок вверх. С земли — взлёт" % how,
+					Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
+		else:
+			_notify("Фейерверк! %s — салют. С элитрами он поднимет в небо" % how.capitalize(),
+					Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
+		return
 	if touch:
 		_notify("Элитры! В прыжке нажми прыжок ещё раз — полетишь", Color(0.85, 0.78, 1.0), IDs.I.ELYTRA)
 	else:
 		_notify("Элитры! В прыжке нажми пробел ещё раз — полетишь. W — вверх, S — пике",
 				Color(0.85, 0.78, 1.0), IDs.I.ELYTRA)
+	# Рецепт фейерверка открылся вместе с элитрами (DB, reveal "elytra").
+	_notify("Новый рецепт: фейерверк (уголь + цветок) — поднимет тебя в небо",
+			Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
 
 
 ## Разобрать постройку: предмет вернётся в инвентарь (нет места — под ноги).
