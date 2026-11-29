@@ -1034,7 +1034,7 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 	if String(rec["name"]) != DB.item_name(out_id):
 		res = "%s → %s" % [String(rec["name"]), res]
 	out.append(_line(res, C_TEXT, out_id))
-	out.append(_line("Станция: руками · сразу", C_DIM))
+	out.append(_line("Делается лапками · сразу", C_DIM))
 	for id in rec["in"].keys():
 		var need: int = int(rec["in"][id])
 		var have: int = _have(id)

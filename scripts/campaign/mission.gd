@@ -30,7 +30,7 @@ extends Node
 ## при каждой смене и раз в NET_RESEND_SEC. Базу клиент получает обычным снимком мира.
 
 ## Голос главы — бортовой ИИ станции «Кербер-9».
-const VOICE: String = "ПЁС"
+const VOICE: String = "МУРЛЫКА"
 const C_VOICE: Color = Color(0.55, 0.9, 1.0)
 const C_WIN: Color = Color(0.4, 1.0, 0.7)
 const C_LOSE: Color = Color(1.0, 0.45, 0.4)
@@ -316,7 +316,7 @@ func on_game_state(s: int) -> void:
 	if s == Game.State.WON:
 		win()
 	elif s == Game.State.DEAD:
-		lose("Экспедиция погибла.")
+		lose("Котик выбился из сил.")
 
 
 # ------------------------------------------------------------------ ВОЛНЫ

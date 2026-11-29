@@ -1064,7 +1064,7 @@ func _back_button(to: String = "main") -> Button:
 func _build_host_screen() -> void:
 	var page: VBoxContainer = _net_page("Создать игру")
 	screens["host"] = page
-	host_name_edit = _edit("Экспедиция <ник>")
+	host_name_edit = _edit("Мурград <ник>")
 	host_name_edit.max_length = NAME_MAX + 8
 	_field_row(page, "Имя игры", host_name_edit)
 	host_seed_edit = _edit("сид: случайный")
@@ -1104,7 +1104,7 @@ func _build_host_screen() -> void:
 func show_host_form() -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
-	host_name_edit.text = ("Экспедиция " + profile.nick).substr(0, NAME_MAX)
+	host_name_edit.text = ("Мурград " + profile.nick).substr(0, NAME_MAX)
 	host_seed_edit.text = ""
 	clear_host_load()   # #132
 	set_host_mission("")   # ADR-004

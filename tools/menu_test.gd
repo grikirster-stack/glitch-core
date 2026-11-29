@@ -679,8 +679,8 @@ class Runner extends Node:
 		_ok("«Назад» Android с «По IP» — экран «Вместе по сети»", menu.current_screen == "together")
 		menu.show_screen("main")
 		menu.net_buttons[0].pressed.emit()
-		_ok("«Создать игру» — форма: имя «Экспедиция <ник>», сид пусто, мест 4, порт из профиля",
-				menu.current_screen == "host" and menu.host_name_edit.text == "Экспедиция Аня"
+		_ok("«Создать игру» — форма: имя «Мурград <ник>», сид пусто, мест 4, порт из профиля",
+				menu.current_screen == "host" and menu.host_name_edit.text == "Мурград Аня"
 				and menu.host_seed_edit.text == "" and menu.host_slots == 4
 				and menu.slot_buttons[2].button_pressed and menu.host_port_edit.text == str(menu.profile.port)
 				and not menu.screens["main"].visible)

@@ -816,7 +816,7 @@ func _signal_finish() -> void:
 	var again: bool = signal_sent
 	signal_sent = true
 	if again:
-		notify("ВТОРАЯ ПЕРЕДАЧА. Сигнал снова ушёл на орбиту.", Color(0.4, 1.0, 0.7))
+		notify("ВТОРОЙ СИГНАЛ. Он снова ушёл к звёздам.", Color(0.4, 1.0, 0.7))
 	else:
 		notify("СИГНАЛ УШЁЛ. База остаётся.", Color(0.4, 1.0, 0.7))
 	_publish_signal()

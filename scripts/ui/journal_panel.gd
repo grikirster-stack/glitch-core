@@ -165,7 +165,7 @@ func _draw_text(o: Vector2, font: Font) -> void:
 	if selected < 0:
 		draw_string(font, Vector2(x, o.y + 56), "ЗАПИСЕЙ НЕТ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
 		draw_multiline_string(font, Vector2(x, o.y + 80),
-				"Журнал экипажа хранят терминалы станции. Удерживайте E у терминала, чтобы прочитать главу.",
+				"Журналы людей с упавшего «Кербер-9» хранят терминалы в руинах. Держи E у терминала — прочитаешь главу.",
 				HORIZONTAL_ALIGNMENT_LEFT, TEXT_W, UI.FONT["small"], 4, Color(0.62, 0.65, 0.72))
 		return
 	draw_string(font, Vector2(x, o.y + 56), "Глава %d. %s" % [selected + 1, Lore.chapter_title(selected)],

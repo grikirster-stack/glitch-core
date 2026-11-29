@@ -38,7 +38,7 @@ func run() -> void:
 	await _move(row.position + Vector2(60, 12))
 	var tip: String = _joined(panel._tooltip_for(panel._hover_target()))
 	ok("подсказка называет вход словами и «есть/нужно»", tip.contains("Медная руда — есть 0 / нужно 2"), tip)
-	ok("подсказка называет выход и станцию", tip.contains("Медный слиток") and tip.contains("Станция: руками"), tip)
+	ok("подсказка называет выход и как делается", tip.contains("Медный слиток") and tip.contains("Делается лапками"), tip)
 	ok("подсказка объясняет нехватку", tip.contains("Не хватает: Медная руда (ещё 2)"), tip)
 
 	# ---- 2. Клик с нехваткой --------------------------------------------------------

@@ -70,9 +70,9 @@ func show_end(p_title: String, p_subtitle: String, p_color: Color, p_stats: Arra
 	queue_redraw()
 
 
-## Победа: сигнал ушёл на орбиту — эпилог экспедиции и итоги.
+## Победа: Радужное ядро зажглось — эпилог Мурры и итоги.
 func show_victory(p_epilogue: String, p_stats: Array) -> void:
-	show_end("ЭВАКУАЦИЯ", "Сигнал принят на орбите. Капсула уходит вверх.",
+	show_end("МУРРА СПАСЕНА", "Радужный кот вышел из ядра, и тени ушли под землю.",
 			Color(0.40, 1.0, 0.78), p_stats)
 	epilogue = p_epilogue
 
