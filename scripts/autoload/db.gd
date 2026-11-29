@@ -73,6 +73,8 @@ func _build_tile_defs() -> void:
 		IDs.T.ROOM_PANEL: {"solid": true, "hard": 3.0, "drop": IDs.I.PANEL, "light": 0.0, "name": "Панель"},
 		IDs.T.DOOR: {"solid": true, "hard": 2.0, "drop": IDs.I.DOOR, "light": 0.0, "name": "Дверь"},
 		IDs.T.DOOR_OPEN: {"solid": false, "hard": 2.0, "drop": IDs.I.DOOR, "light": 0.0, "name": "Дверь (открыта)"},
+		# Биом «Снег» (котолёт): лёд на озёрах и море; по нему скользят.
+		IDs.T.ICE: {"solid": true, "hard": 0.8, "drop": IDs.I.ICE, "light": 0.0, "name": "Лёд", "dig": true},
 	}
 
 
@@ -155,6 +157,8 @@ func tile_color(id: int) -> Color:
 			return PAL["metal"]
 		IDs.T.DOOR, IDs.T.DOOR_OPEN:
 			return PAL["hazard"]
+		IDs.T.ICE:
+			return PAL["ice"]
 		_:
 			return PAL["metal_d"]
 
@@ -276,6 +280,9 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.SEED_BUSH, "Семечко куста", Color("#FF8AC0"), "seed", 30, "")
 	# Котолёт (docs/rocket.md): доска склада — сундуки в радиусе 8 клеток считаются складом.
 	_add_item_def(IDs.I.STORAGE, "Доска склада", Color("#C08A58"), "storage", 5, "machine:Storage")
+	# Биом «Снег»: лёд ставится блоком; шишка — семечко ёлочки.
+	_add_item_def(IDs.I.ICE, "Лёд", Color("#BFE6F5"), "ice", 99, "tile:%d" % IDs.T.ICE)
+	_add_item_def(IDs.I.SEED_SPRUCE, "Шишка", Color("#8E623E"), "cone", 30, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -505,10 +512,16 @@ const PAL: Dictionary = {
 	# флора V2: сиреневые пузыри пузырника и трутовиков
 	"fl2": Color("#DCCDEA"), "fl2_d": Color("#A68FBC"),
 	"interact": Color("#FFF1A8"), "danger": Color("#F0306A"),
+	# Биом «Снег» (котолёт): снег, мёрзлая глина, лёд.
+	"snow": Color("#F2F6FB"), "snow_d": Color("#C9D6E6"), "snow_hi": Color("#FFFFFF"), "snow_blue": Color("#A9C6E8"),
+	"frost": Color("#B9C2D0"), "frost_d": Color("#8C97AA"), "frost_hi": Color("#DCE4EE"),
+	"ice": Color("#BFE6F5"), "ice_d": Color("#86C2DE"), "ice_hi": Color("#F2FCFF"),
 }
 
 enum VK { ONE, TOP, NAT, FLORA }
-const BIOMES: int = 3       ## 0 поверхность, 1 средние пещеры, 2 глубина у лавы
+## 0 поверхность, 1 средние пещеры, 2 глубина у лавы, 3 — поверхность снежного мира (котолёт):
+## снег вместо лишайника, мёрзлая глина, на открытом верху — снежная шапка.
+const BIOMES: int = 4
 const TEX_ALTS: int = 4     ## фактур на биом: World выбирает по хэшу клетки — меньше повторов
 const MASKS: int = 16
 const VARIANTS: int = BIOMES * TEX_ALTS * MASKS
@@ -533,7 +546,7 @@ func _tile_vkind(id: int) -> int:
 		IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.MOSS, \
 				IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE:
 			return VK.NAT
-		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA:
+		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA, IDs.T.ICE:
 			return VK.TOP
 		IDs.T.TREE, IDs.T.LEAVES:
 			return VK.FLORA
@@ -693,13 +706,15 @@ func _bio_cols(bio: int) -> Array:
 			return [pal("m_base"), pal("m_dark"), pal("m_hi"), pal("m_glow")]
 		2:
 			return [pal("d_base"), pal("d_dark"), pal("d_hi"), pal("d_glow")]
+		3:
+			return [pal("frost"), pal("frost_d"), pal("frost_hi"), pal("snow")]
 	return [pal("s_base"), pal("s_dark"), pal("s_hi"), pal("s_top")]
 
 
 ## Камень биома: на поверхности чуть темнее глины и слоится (видно, где кончается мягкое).
 func _rock_cols(bio: int) -> Array:
 	var bc: Array = _bio_cols(bio)
-	if bio == 0:
+	if bio == 0 or bio == 3:
 		return [(bc[0] as Color).lerp(bc[1], 0.25), bc[1], (bc[0] as Color).lerp(bc[2], 0.5), bc[2]]
 	return bc
 
@@ -738,7 +753,10 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_clay(t, bio, rng)
 		IDs.T.GRASS:
 			_paint_clay(t, bio, _rng_for(IDs.T.DIRT, bio, alt))
-			_paint_lichen(t, bio, rng)
+			if bio == 3:
+				_paint_snow(t, rng)
+			else:
+				_paint_lichen(t, bio, rng)
 		IDs.T.SAND, IDs.T.SANDSTONE:
 			_paint_sand(t, bio, rng, id == IDs.T.SANDSTONE)
 		IDs.T.MOSS:
@@ -751,9 +769,48 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_water(t)
 		IDs.T.LAVA:
 			_paint_lava(t, rng)
+		IDs.T.ICE:
+			_paint_ice(t, rng)
 		_:
 			_paint_built(t, id, rng)
 	return t
+
+
+## Снег (снежный мир): белая шапка 5–8 px с голубыми тенями и искрами, ниже — мёрзлая глина.
+func _paint_snow(t: Image, rng: RandomNumberGenerator) -> void:
+	var d: int = 6
+	for x in TILE_SIZE:
+		if x % 2 == 0:
+			d = 5 + rng.randi_range(0, 3)
+		for y in d:
+			var c: Color = pal("snow")
+			var r: float = rng.randf()
+			if r < 0.08:
+				c = pal("snow_d")
+			elif r > 0.94:
+				c = pal("snow_hi")
+			t.set_pixel(x, y, c)
+		t.set_pixel(x, d, pal("snow_blue"))
+		if rng.randf() < 0.3:
+			t.set_pixel(x, d + 1, pal("snow_d"))
+		t.set_pixel(x, 0, pal("snow_hi"))
+
+
+## Лёд: голубой, светлые косые блики и тёмные трещинки.
+func _paint_ice(t: Image, rng: RandomNumberGenerator) -> void:
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var c: Color = pal("ice")
+			if (x + y) % 9 == 0 or (x + y) % 9 == 1:
+				c = pal("ice_hi")
+			elif rng.randf() < 0.05:
+				c = pal("ice_d")
+			t.set_pixel(x, y, c)
+	var cx: int = rng.randi_range(3, 12)
+	for y in range(4, 14):
+		if rng.randf() < 0.4:
+			cx = clampi(cx + (1 if rng.randf() > 0.5 else -1), 1, TILE_SIZE - 2)
+		t.set_pixel(cx, y, pal("ice_d"))
 
 
 # --------------------------------------------------- фактуры породы
@@ -814,7 +871,7 @@ func _paint_rock(t: Image, bio: int, alt: int, rng: RandomNumberGenerator) -> vo
 	var hi: Color = rc[2]
 	_felt(t, base, dark, hi, rng, 0.7)
 	match bio:
-		0:
+		0, 3:
 			# Пласт: горизонтальный шов с разрывами — камень «слоится», глина нет.
 			var sy: int = rng.randi_range(5, 11)
 			for x in TILE_SIZE:
@@ -902,7 +959,10 @@ func _paint_sand(t: Image, bio: int, rng: RandomNumberGenerator, layered: bool) 
 func _paint_moss(t: Image, bio: int, rng: RandomNumberGenerator) -> void:
 	var base: Color = pal("s_top")
 	var hi: Color = pal("s_top2")
-	if bio == 1:
+	if bio == 3:
+		base = pal("snow_d")
+		hi = pal("snow_hi")
+	elif bio == 1:
 		base = pal("m_hi")
 		hi = pal("m_glow")
 	elif bio == 2:
@@ -952,7 +1012,7 @@ func _edge_overlays(id: int, bio: int) -> Array:
 		bottom.set_pixel(x, yb, dark)
 		var h: float = rng.randf()
 		match bio:
-			0:
+			0, 3:
 				if h < 0.25:
 					bottom.set_pixel(x, yb - 1, dark)
 			1:
@@ -985,6 +1045,12 @@ func _edge_overlays(id: int, bio: int) -> Array:
 				top.set_pixel(x, 0, pal("m_hi"))
 				if h1 < 0.14:
 					top.set_pixel(x, 0, pal("m_glow"))
+			3:
+				# Снежная шапка на любом открытом верху: 2–3 px белого с голубой тенью.
+				var sd: int = 2 + (1 if h1 < 0.4 else 0)
+				for yy in sd:
+					top.set_pixel(x, yy, pal("snow_hi") if yy == 0 else pal("snow"))
+				top.set_pixel(x, sd, pal("snow_blue"))
 			2:
 				top.set_pixel(x, 0, pal("d_hi"))
 				if h1 < 0.15:
@@ -1008,6 +1074,12 @@ func _top_overlay(id: int) -> Image:
 				t.set_pixel(x, 0, pal("lava_hi"))
 				if rng.randf() < 0.6:
 					t.set_pixel(x, 1, pal("lava_hi"))
+		IDs.T.ICE:
+			# Иней по верху льда.
+			for x in TILE_SIZE:
+				t.set_pixel(x, 0, pal("snow_hi"))
+				if rng.randf() < 0.5:
+					t.set_pixel(x, 1, pal("snow"))
 		_:
 			# Лишайник прорастает на верхней кромке техники (ADR-003 § 4.1).
 			var share: float = 0.38 if id == IDs.T.STEEL else 0.25
@@ -1834,6 +1906,21 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 2, 8, Color(0.72, 0.86, 0.42))
 			_px(img, 13, 7, Color(0.86, 0.84, 0.72))
 			_px(img, 13, 8, Color(0.86, 0.84, 0.72))
+		"ice":
+			for y in range(2, 14):
+				for x in range(2, 14):
+					_px(img, x, y, c if (x + y) % 7 > 1 else Color("#F2FCFF"))
+			for x in range(2, 14):
+				_px(img, x, 2, Color("#FFFFFF"))
+				_px(img, x, 13, c.darkened(0.25))
+		"cone":
+			# Шишка: чешуйки ёлочкой.
+			for y in range(3, 14):
+				var hw: int = 1 + mini(y - 3, 13 - y) / 2
+				for x in range(8 - hw, 8 + hw + 1):
+					_px(img, x, y, c if (x + y) % 2 == 0 else c.darkened(0.3))
+			_px(img, 8, 2, Color("#4E7A3A"))
+			_px(img, 9, 1, Color("#4E7A3A"))
 		"storage":
 			# Доска на ножке: лист со списком и галочками, сверху — красный нос котолёта.
 			for y in range(9, 15):

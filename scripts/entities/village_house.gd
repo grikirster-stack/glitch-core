@@ -766,6 +766,8 @@ func _draw_chimney(st: Dictionary) -> void:
 			Vector2(x + 1.0, base)]), st["wall"], "brick")
 	_poly(PackedVector2Array([Vector2(x - 3.0, top - 5.0), Vector2(x + w + 3.0, top - 6.0),
 			Vector2(x + w + 3.0, top + 1.0), Vector2(x - 3.0, top + 1.0)]), st["roof"], "shingle")
+	if Village.biome == "snow":
+		cv.draw_rect(Rect2(x - 3.0, top - 8.0, w + 6.0, 3.0), SNOW)
 
 
 ## Крыша толстой полосой со свесами (двускатная, крутая, односкатная), плоская с
@@ -805,9 +807,14 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 			for pt in line:
 				top_edge.append(pt + Vector2(0.0, -th * 0.4 + 1.0))
 			cv.draw_polyline(top_edge, (st["roof"] as Color).lightened(0.25), 1.0)
+			if Village.biome == "snow":
+				_snow_cap(line, th)
 		"flat":
 			_poly(PackedVector2Array([Vector2(x0 - ovl * 0.5, y0 - 9.0), Vector2(x1 + ovr * 0.5, y0 - 9.0),
 					Vector2(x1 + ovr * 0.5, y0 + 4.0), Vector2(x0 - ovl * 0.5, y0 + 4.0)]), st["roof"], "shingle")
+			if Village.biome == "snow" and not bool(p.get("crenel", false)):
+				cv.draw_rect(Rect2(x0 - ovl * 0.5, y0 - 12.0, x1 - x0 + (ovl + ovr) * 0.5, 3.0), SNOW)
+				cv.draw_rect(Rect2(x0 - ovl * 0.5, y0 - 9.0, x1 - x0 + (ovl + ovr) * 0.5, 1.0), SNOW_D)
 			if bool(p.get("crenel", false)):
 				var x: float = x0 - ovl * 0.5 + 2.0
 				while x + 9.0 < x1 + ovr * 0.5:
@@ -817,6 +824,30 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 		"ledge":
 			_poly(PackedVector2Array([Vector2(x0 - 8.0, y0 - 3.0), Vector2(x1 + 8.0, y0 - 3.0),
 					Vector2(x1 + 8.0, y0 + 6.0), Vector2(x0 - 8.0, y0 + 6.0)]), st["roof"], "shingle")
+
+
+## Снежный мир: снег лежит по верху крыши толстым валиком, со свеса — сосульки.
+const SNOW: Color = Color("#F6FAFF")
+const SNOW_D: Color = Color("#BFD3EA")
+const ICICLE: Color = Color("#D8EEFA")
+
+
+func _snow_cap(line: PackedVector2Array, th: float) -> void:
+	for k in 4:
+		var cap: PackedVector2Array = PackedVector2Array()
+		for pt in line:
+			cap.append(pt + Vector2(0.0, -th * 0.4 - 2.0 + float(k)))
+		cv.draw_polyline(cap, SNOW_D if k == 3 else SNOW, 1.0)
+	# Сосульки по нижнему краю полосы — у свесов.
+	for i in line.size() - 1:
+		var a: Vector2 = line[i] + Vector2(0.0, th * 0.6)
+		var b: Vector2 = line[i + 1] + Vector2(0.0, th * 0.6)
+		var n: int = int(a.distance_to(b) / 9.0)
+		for j in n:
+			var t: float = (float(j) + 0.5) / float(maxi(n, 1))
+			var p: Vector2 = a.lerp(b, t).round()
+			var ln: float = 2.0 + float((j * 7 + i * 3) % 3)
+			cv.draw_rect(Rect2(p.x, p.y, 1.0, ln), ICICLE)
 
 
 ## Стеклянный купол Зелёнчика с антеннами или обсерватория звездочёта.

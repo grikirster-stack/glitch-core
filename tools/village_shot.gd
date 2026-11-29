@@ -83,9 +83,9 @@ func _run() -> void:
 			cam.reset_smoothing()
 	if _find != "" and player != null:
 		var target: Vector2 = Vector2.INF
-		if _find == "palm":
+		if _find == "palm" or _find == "spruce":
 			for p in world.get("plants"):
-				if String(p.kind) == "palm":
+				if String(p.kind) == _find:
 					target = p.global_position + Vector2(0.0, -40.0)
 					break
 		elif _find == "lake":

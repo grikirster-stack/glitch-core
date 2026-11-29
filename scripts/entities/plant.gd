@@ -23,10 +23,14 @@ const KINDS: Dictionary = {
 		"seed": IDs.I.SEED_BUSH, "seed2": 0.5, "logs": 0, "chop": 0.5, "grow": 90.0, "soil": "grass"},
 	"palm": {"name": "Пальма", "item": IDs.I.COCONUT, "max": 3, "regrow": 70.0, "w": 5, "h": 7,
 		"seed": IDs.I.SEED_PALM, "seed2": 0.3, "logs": 2, "chop": 1.4, "grow": 260.0, "soil": "sand"},
+	# Биом «Снег»: ёлочка — потрясёшь, падают шишки (они же семечки), срубишь — брёвна.
+	"spruce": {"name": "Ёлочка", "item": IDs.I.SEED_SPRUCE, "max": 3, "regrow": 60.0, "w": 4, "h": 7,
+		"seed": IDs.I.SEED_SPRUCE, "seed2": 0.4, "logs": 4, "chop": 1.5, "grow": 240.0, "soil": "grass"},
 }
 ## Семечко → вид растения.
 const SEED_KIND: Dictionary = {
 	IDs.I.SEED_SAKURA: "sakura", IDs.I.SEED_APPLE: "apple", IDs.I.SEED_PALM: "palm", IDs.I.SEED_BUSH: "bush",
+	IDs.I.SEED_SPRUCE: "spruce",
 }
 ## Ближе — E по растению.
 const REACH: float = 34.0
@@ -165,7 +169,7 @@ func variant() -> String:
 
 ## С кроны что-то падает: лепестки у сакуры, листья у осенней яблони.
 func _sheds() -> bool:
-	return kind == "sakura" or variant() == "apple_autumn"
+	return kind == "sakura" or kind == "spruce" or variant() == "apple_autumn"
 
 
 func _draw() -> void:
@@ -201,6 +205,8 @@ func _draw() -> void:
 	var c: Vector2 = Vector2(t["crown_c"]) + Vector2(sway, float(t["fruit_y"]))
 	if kind == "sakura":
 		_sakura_fruit(c)
+	elif kind == "spruce":
+		_cone_fruit(c)
 	else:
 		_apple_fruit(c)
 	var pal: Array = PixelFlora.PAL[String(t["pal"])]
@@ -224,7 +230,8 @@ func _sapling(g: float) -> void:
 	cv.draw_rect(Rect2(-6.0, -1.0, 12.0, 2.0), SHADOW)
 	cv.draw_rect(Rect2(-1.0, -h, 3.0, h), PixelCanvas.edge(stem))
 	cv.draw_rect(Rect2(0.0, -h, 1.0, h), stem)
-	var leaf: Color = {"sakura": SAKURA, "apple": APPLE_LEAF, "palm": PALM_LEAF, "bush": BUSH}.get(kind, BUSH)
+	var leaf: Color = {"sakura": SAKURA, "apple": APPLE_LEAF, "palm": PALM_LEAF, "bush": BUSH,
+			"spruce": Color("#2F8058")}.get(kind, BUSH)
 	var pairs: int = 1 + int(g * 3.0)
 	for k in pairs:
 		var y: float = -h + 2.0 + float(k) * 6.0
@@ -271,6 +278,15 @@ static func _crown_y_of(k: String) -> float:
 func _shadow(w: float) -> void:
 	cv.draw_rect(Rect2(-w * 0.5, -1.0, w, 2.0), SHADOW)
 	cv.draw_rect(Rect2(-w * 0.35, 1.0, w * 0.7, 1.0), SHADOW)
+
+
+## Шишки висят под нижними лапами ёлочки.
+func _cone_fruit(c: Vector2) -> void:
+	for k in fruit:
+		var fp: Vector2 = (c + Vector2(-14.0 + float(k) * 14.0, float([0, 4, 1][k % 3]))).round()
+		draw_rect(Rect2(fp + Vector2(-2.0, -1.0), Vector2(4.0, 6.0)), OUT)
+		draw_rect(Rect2(fp + Vector2(-1.0, 0.0), Vector2(2.0, 4.0)), Color("#8E623E"))
+		draw_rect(Rect2(fp + Vector2(-1.0, 1.0), Vector2(1.0, 1.0)), Color("#B08258"))
 
 
 ## Вишни висят, пока не сорвали.
