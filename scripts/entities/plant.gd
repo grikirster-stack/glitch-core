@@ -27,11 +27,11 @@ const SAKURA: Color = Color("#FFAACC")
 const SAKURA_D: Color = Color("#F08CB4")
 const PETAL: Color = Color("#FF8FBE")
 const BLOSSOM: Color = Color("#FFF0B0")
-const APPLE_LEAF: Color = Color("#7ACB3A")
-const APPLE_LEAF_D: Color = Color("#5CA83A")
+const APPLE_LEAF: Color = Color("#8CC86A")
+const APPLE_LEAF_D: Color = Color("#6EA858")
 const APPLE: Color = Color("#E03A3A")
-const BUSH: Color = Color("#B5E61D")
-const BUSH_D: Color = Color("#8CC24A")
+const BUSH: Color = Color("#A8D86A")
+const BUSH_D: Color = Color("#86B856")
 const SHADOW: Color = Color(0, 0, 0, 0.22)
 
 var kind: String = "apple"
@@ -193,26 +193,21 @@ func _shadow(w: float) -> void:
 ## пятилепестковые цветки, лепестки падают.
 func _sakura_body() -> void:
 	_shadow(70.0)
+	var edge: Color = PixelCanvas.edge(TRUNK)
 	for r in [[-18.0, 2.0], [-10.0, 0.0], [12.0, 1.0], [20.0, 2.0]]:
-		cv.draw_line(Vector2(0.0, -10.0), Vector2(r[0], r[1]), OUT, 4.0)
+		cv.draw_line(Vector2(0.0, -10.0), Vector2(r[0], r[1]), edge, 4.0)
 	for r in [[-18.0, 2.0], [-10.0, 0.0], [12.0, 1.0], [20.0, 2.0]]:
 		cv.draw_line(Vector2(0.0, -10.0), Vector2(r[0], r[1]), TRUNK, 2.0)
-	cv.draw_rect(Rect2(-7.0, -52.0, 14.0, 46.0), OUT)
-	cv.draw_rect(Rect2(-5.0, -52.0, 10.0, 45.0), TRUNK)
-	cv.draw_rect(Rect2(-2.0, -46.0, 2.0, 36.0), TRUNK_D)
-	cv.draw_rect(Rect2(1.0, -30.0, 3.0, 5.0), Color("#C88A78"))   # дупло-пятно, как на рисунке
-	cv.draw_line(Vector2(-3.0, -48.0), Vector2(-16.0, -56.0), OUT, 5.0)
+	cv.draw_rect(Rect2(-6.0, -52.0, 12.0, 46.0), edge)
+	_textured_rect(Rect2(-5.0, -52.0, 10.0, 45.0), TRUNK, "stalk")
+	cv.draw_rect(Rect2(1.0, -30.0, 3.0, 5.0), TRUNK_D)   # дупло-пятно, как на рисунке
+	cv.draw_line(Vector2(-3.0, -48.0), Vector2(-16.0, -56.0), edge, 5.0)
 	cv.draw_line(Vector2(-3.0, -48.0), Vector2(-16.0, -56.0), TRUNK, 3.0)
 
 
 func _sakura_crown(c: Vector2) -> void:
 	var blobs: Array = [[0.0, -6.0, 26.0], [-20.0, 2.0, 18.0], [20.0, 2.0, 18.0], [-10.0, -20.0, 18.0], [12.0, -18.0, 18.0]]
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0], b[1]), b[2] + 2.0, OUT)
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0], b[1]), b[2], SAKURA)
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0] - 4.0, b[1] + 5.0), b[2] * 0.45, SAKURA_D)
+	_crown(c, blobs, SAKURA, SAKURA_D)
 	for k in 7:
 		var p: Vector2 = c + Vector2(-26.0 + float(k) * 9.0, -16.0 + fmod(float(k) * 13.0, 26.0))
 		_blossom(p)
@@ -223,9 +218,29 @@ func _sakura_fruit(c: Vector2) -> void:
 	for k in fruit:
 		var fp: Vector2 = c + Vector2(-22.0 + float(k) * 11.0, 16.0 + float(k % 2) * 3.0)
 		cv.draw_rect(Rect2(fp + Vector2(0.0, -5.0), Vector2(1.0, 3.0)), Color("#5C7A3A"))
-		cv.draw_circle(fp, 3.5, OUT)
+		cv.draw_circle(fp, 3.5, PixelCanvas.edge(Color("#D81E50")))
 		cv.draw_circle(fp, 2.5, Color("#D81E50"))
 		cv.draw_rect(Rect2(fp + Vector2(-1.0, -1.0), Vector2(1.0, 1.0)), Color("#FF9AB8"))
+
+
+## Крона из кругляшей: обводка на тон темнее, заливка фактурой шапки-кроны мира,
+## тень снизу слева.
+func _crown(c: Vector2, blobs: Array, col: Color, shade: Color) -> void:
+	for b in blobs:
+		cv.draw_circle(c + Vector2(b[0], b[1]), b[2] + 1.0, PixelCanvas.edge(col))
+	cv.use_pattern(PixelCanvas.material("leaf", col))
+	for b in blobs:
+		cv.draw_circle(c + Vector2(b[0], b[1]), b[2], col)
+	cv.use_pattern(PixelCanvas.material("leaf", shade))
+	for b in blobs:
+		cv.draw_circle(c + Vector2(b[0] - 4.0, b[1] + 5.0), b[2] * 0.45, shade)
+	cv.use_pattern(null)
+
+
+func _textured_rect(r: Rect2, col: Color, mat: String) -> void:
+	cv.use_pattern(PixelCanvas.material(mat, col))
+	cv.draw_rect(r, col)
+	cv.use_pattern(null)
 
 
 func _blossom(p: Vector2) -> void:
@@ -237,25 +252,19 @@ func _blossom(p: Vector2) -> void:
 ## Яблоня: ствол, зелёная крона, красные яблоки (сколько висит).
 func _apple_body() -> void:
 	_shadow(54.0)
-	cv.draw_rect(Rect2(-6.0, -40.0, 12.0, 40.0), OUT)
-	cv.draw_rect(Rect2(-4.0, -40.0, 8.0, 39.0), TRUNK)
-	cv.draw_rect(Rect2(-1.0, -34.0, 2.0, 30.0), TRUNK_D)
+	cv.draw_rect(Rect2(-5.0, -40.0, 10.0, 40.0), PixelCanvas.edge(TRUNK))
+	_textured_rect(Rect2(-4.0, -40.0, 8.0, 39.0), TRUNK, "stalk")
 
 
 func _apple_crown(c: Vector2) -> void:
 	var blobs: Array = [[0.0, -4.0, 20.0], [-15.0, 4.0, 14.0], [15.0, 4.0, 14.0], [0.0, -18.0, 14.0]]
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0], b[1]), b[2] + 2.0, OUT)
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0], b[1]), b[2], APPLE_LEAF)
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0] - 3.0, b[1] + 4.0), b[2] * 0.45, APPLE_LEAF_D)
+	_crown(c, blobs, APPLE_LEAF, APPLE_LEAF_D)
 
 
 func _apple_fruit(c: Vector2) -> void:
 	for k in fruit:
 		var ap: Vector2 = c + Vector2(-16.0 + float(k) * 11.0, 2.0 + float((k * 7) % 3) * 4.0)
-		cv.draw_circle(ap, 4.5, OUT)
+		cv.draw_circle(ap, 4.5, PixelCanvas.edge(APPLE))
 		cv.draw_circle(ap, 3.5, APPLE)
 		cv.draw_rect(Rect2(ap + Vector2(-2.0, -2.0), Vector2(1.0, 1.0)), Color.WHITE)
 
@@ -264,11 +273,7 @@ func _apple_fruit(c: Vector2) -> void:
 func _bush_crown(c: Vector2) -> void:
 	_shadow(30.0)
 	var blobs: Array = [[-7.0, 2.0, 9.0], [7.0, 2.0, 9.0], [0.0, -5.0, 9.0]]
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0], b[1]), b[2] + 2.0, OUT)
-	for b in blobs:
-		cv.draw_circle(c + Vector2(b[0], b[1]), b[2], BUSH)
-	cv.draw_circle(c + Vector2(-4.0, 6.0), 4.0, BUSH_D)
+	_crown(c, blobs, BUSH, BUSH_D)
 
 
 func _bush_flowers(c: Vector2) -> void:
