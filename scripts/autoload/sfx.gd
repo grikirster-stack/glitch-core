@@ -33,6 +33,7 @@ const GAP_MS: Dictionary = {
 	"swarm": 120,
 	"doppel_whisper": 1500,
 	"cat_meow": 400,
+	"firework_pop": 90,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -42,6 +43,8 @@ const LAZY: Dictionary = {
 	"doppel_whisper": RATE,
 	"siren": RATE,
 	"cat_meow": RATE,
+	"firework_whoosh": RATE,
+	"firework_pop": RATE,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -233,6 +236,10 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_siren()
 		"cat_meow":
 			return _syn_cat_meow()
+		"firework_whoosh":
+			return _syn_firework_whoosh()
+		"firework_pop":
+			return _syn_firework_pop()
 	return PackedFloat32Array()
 
 
@@ -440,6 +447,47 @@ func _syn_cat_meow() -> PackedFloat32Array:
 		phase += TAU * f / float(RATE)
 		var env: float = sin(PI * syllable) * (1.0 - t * 0.35)
 		data[i] = sin(phase) * env * 0.55
+	return data
+
+
+## Фейерверк взлетает: шипение шума, которое поднимается вверх и стихает.
+func _syn_firework_whoosh() -> PackedFloat32Array:
+	var n: int = int(0.55 * RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 5150
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	var phase: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		# Фильтр открывается: шум всё выше (свист ракеты).
+		var k: float = lerpf(0.08, 0.6, t)
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * k
+		phase += TAU * lerpf(700.0, 1900.0, t) / float(RATE)
+		var env: float = minf(1.0, t * 20.0) * (1.0 - t) * (1.0 - t)
+		data[i] = (lp * 0.7 + sin(phase) * 0.12) * env
+	return data
+
+
+## Хлопок салюта: удар, гулкий спад и треск искр после.
+func _syn_firework_pop() -> PackedFloat32Array:
+	var n: int = int(0.9 * RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 4242
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	var crack: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.12
+		var boom: float = lp * exp(-t * 14.0) * 1.6
+		# Треск: редкие щелчки, гуще в середине.
+		if t > 0.12 and rng.randf() < 0.004 * (1.0 - t):
+			crack = rng.randf_range(0.5, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+		crack *= 0.82
+		data[i] = boom + crack * 0.5 * (1.0 - t)
 	return data
 
 

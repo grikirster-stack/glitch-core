@@ -639,6 +639,9 @@ static func play_fx(kind: int, pos: Vector2, arg: int) -> void:
 			UI.flash_ring(pos, Color(0.4, 0.9, 1.0))
 		NetCodec.Fx.SLASH:
 			UI.spawn_slash(pos)
+		NetCodec.Fx.FIREWORK:
+			if UI.fireworks != null and is_instance_valid(UI.fireworks):
+				UI.fireworks.launch(pos, arg)
 
 
 # ------------------------------------------------------------------ НИК НАД ГОЛОВОЙ

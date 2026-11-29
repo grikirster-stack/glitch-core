@@ -407,6 +407,8 @@ func _build_item_defs() -> void:
 	for k in CUSTOM_SLOTS:
 		_add_item_def(IDs.I.CUSTOM_0 + k, "Свой блок %d" % (k + 1), Color("#9A92A6"), "block", 99,
 				"tile:%d" % (IDs.T.CUSTOM_0 + k), 0, true)
+	# Фейерверк: F или ПКМ — на элитрах рывок вверх, без них — салют (не ставится).
+	_add_item_def(IDs.I.FIREWORK, "Фейерверк", Color("#E8503A"), "firework", 30, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -507,6 +509,10 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.SPORE_BED, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 2}, "hand", 0.0, "")
 	# Пресс — чертёж PRESS (#314). Панели руками остаются: тот же выход, что у станка.
 	_recipe(IDs.I.PRESS, 1, {IDs.I.IRON_INGOT: 2, IDs.I.LOG: 2}, "hand", 0.0, "")
+	# Фейерверк (элитры набирают высоту): уголь — порох, цветок — краска искр.
+	# Виден, когда в рюкзаке побывали элитры: без крыльев это только салют.
+	_recipe(IDs.I.FIREWORK, Balance.FIREWORK_CRAFT_OUT,
+			{IDs.I.COAL: 1, IDs.I.FLOWER: 1}, "hand", 0.0, "", "elytra")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -532,6 +538,10 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if Game.blueprint_name(out_id) != "" and not Game.has_blueprint(out_id):
 		return false
 	if String(r.get("reveal", "")) == "seen" and not _ingredient_seen(r, who):
+		return false
+	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
+	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
+			and not _seen_now(out_id, who):
 		return false
 	return true
 

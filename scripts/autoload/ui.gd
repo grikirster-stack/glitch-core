@@ -16,6 +16,8 @@ var flight: FlightFx
 ## Снегопад снежного мира — под HUD.
 var snow: SnowFx
 var world_fx: WorldFX = null
+## Салют и след фейерверка (FireworkFx в сцене main.gd).
+var fireworks: FireworkFx = null
 var player: Player = null
 ## Включено сенсорное управление (TouchControls.set_enabled): подсказки — про тапы.
 var touch_on: bool = false

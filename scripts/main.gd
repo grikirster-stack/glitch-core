@@ -92,6 +92,8 @@ func _start() -> void:
 	world_fx = WorldFX.new()
 	add_child(world_fx)
 	UI.world_fx = world_fx
+	UI.fireworks = FireworkFx.new()   # салют и след фейерверка (элитры)
+	add_child(UI.fireworks)
 	add_child(FogLayer.new())   # туман войны (#59), поверх мира и WorldFX
 
 	tint = CanvasModulate.new()
