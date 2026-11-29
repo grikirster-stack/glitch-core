@@ -1818,10 +1818,12 @@ func _apply_sky_changes() -> bool:
 ## Есть ли в клетках под пикселем миникарты твёрдая постройка выше рельефа.
 ## Листва — нет: кроны деревьев на карте были бы рябью.
 func _sky_px_built(px: int, py: int) -> bool:
-	var x0: int = px * World.W / MAP_SIZE.x
-	var x1: int = maxi(x0 + 1, (px + 1) * World.W / MAP_SIZE.x)
-	var y0: int = py * World.H / MAP_SIZE.y
-	var y1: int = maxi(y0 + 1, (py + 1) * World.H / MAP_SIZE.y)
+	# Клетки пикселя — ровно те, что прямое отображение (c · MAP / мир) кладёт в этот
+	# пиксель: обратное деление с отбрасыванием теряло крайний ряд.
+	var x0: int = (px * World.W + MAP_SIZE.x - 1) / MAP_SIZE.x
+	var x1: int = ((px + 1) * World.W + MAP_SIZE.x - 1) / MAP_SIZE.x
+	var y0: int = (py * World.H + MAP_SIZE.y - 1) / MAP_SIZE.y
+	var y1: int = ((py + 1) * World.H + MAP_SIZE.y - 1) / MAP_SIZE.y
 	for x in range(x0, mini(x1, World.surface.size())):
 		var top: int = World.surface[x]
 		for y in range(y0, mini(y1, top)):
