@@ -238,12 +238,33 @@ func _add(kind: String, f: int, taken: Array, span: Vector2i = Vector2i(1, -1)) 
 	items.append({"kind": kind, "c": c0, "w": w, "f": f, "done": false})
 
 
+## Окна на задней стене — мимо двери, лесенки и высокой мебели (полка, горн, карта…).
+const TALL: Array = ["shelf", "forge", "map", "console", "easel", "telescope"]
+
+
 func _place_windows() -> void:
 	windows.clear()
 	for f in floors:
+		var busy: Dictionary = {}
+		if f == 0:
+			busy[door_c] = true
+			busy[door_c + 1] = true
+			busy[door_c - 1] = true
+		if ladder_c >= 0:
+			busy[ladder_c] = true
+		for it in items:
+			if int(it["f"]) == f and String(it["kind"]) in TALL:
+				for k in int(it["w"]):
+					busy[int(it["c"]) + k] = true
+		var opts: Array = []
+		for c in range(1, cols - 2):
+			if not busy.has(c) and not busy.has(c + 1):
+				opts.append(c)
 		var n: int = 1 if cols < 12 else 2
 		for k in n:
-			var c: int = _rng.randi_range(2, cols - 4)
+			if opts.is_empty():
+				break
+			var c: int = opts.pop_at(_rng.randi_range(0, opts.size() - 1))
 			var r: Rect2 = Rect2(float(c) * C + 2.0, floor_y(f) - float(ROOM) * C + 12.0, 24.0, 22.0)
 			var clash: bool = false
 			for wr in windows:
@@ -515,6 +536,8 @@ func _bake() -> void:
 	_door(st)
 	for it in items:
 		_item(it, st)
+	_tex = cv.texture()
+	_tex_at = cv.top_left()
 
 
 func _arch(x: float) -> void:

@@ -80,13 +80,12 @@ func _run() -> void:
 	if _inside >= 0 and player != null:
 		var h = world.house_of(_inside)
 		if h != null:
-			player.global_position = h.door_pos() + Vector2(-20.0, 5.0)
-			player.set("house", h)
-			h.inside = true
+			player.call("_enter_house", h)
+			var it = h.interior
 			var cam2: Camera2D = player.get("camera")
-			if cam2 != null:
-				cam2.zoom = Vector2(5.0, 5.0)
-				cam2.global_position = h.floor_left + Vector2(56.0, -40.0)
+			if cam2 != null and it != null:
+				cam2.zoom = Vector2(_zoom, _zoom)
+				cam2.global_position = it.global_position + Vector2(float(it.cols) * 8.0, -float(it.rows) * 8.0 + 16.0)
 				cam2.reset_smoothing()
 	elif npcs.size() > 1:
 		npcs[1].say("Клац-клац! В кузне кончилась руда. Принеси: Медная руда × 8")
