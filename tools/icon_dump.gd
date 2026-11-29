@@ -1,129 +1,155 @@
 extends SceneTree
-## Иконка игры (#141, котики — ноябрь 2026): мордочка котика Пятныша на ночном небе Мурры
-## со спорами, одна строка (подбородок) сдвинута глитчем — Ядро Мурры глючит.
+## Иконка игры (#141; котики — ноябрь 2026) — ПИКСЕЛЬ-АРТ по рисунку детей: мордочка
+## котика Пятныша крупным планом — коричневое ушко и большое светлое ушко, хохолок,
+## бежевое пятно на лбу с полосками, огромные синие глаза с бликами, розовый носик,
+## ротик «уголком», рыжее и бежевое пятна на щёчках, усы, лапка с розовыми подушечками,
+## жёлтая звёздочка, красный ошейник с золотым бубенчиком. Фон — закатное небо Мурры
+## ступенями с дизерингом, бледный газовый гигант и споры.
 ##
-## Единственный источник рисунка — карта N×N (32×32) ниже (сетка тайла, 1 символ = 1 пиксель
-## иконки). Скрипт пишет из неё icon.svg (только <rect> по сетке), а все PNG рендерит
-## из SVG через Image.load_svg_from_string — то есть из того же рисунка:
+## Единственный источник рисунка — карта 64×64 ниже (1 символ = 1 пиксель иконки).
+## Скрипт пишет из неё icon.svg (только <rect> по сетке) и рендерит все PNG из SVG:
 ##   godot --headless --path . --script res://tools/icon_dump.gd
 ## Выход:
-##   res://icon.svg                                 — иконка проекта, 128×128 (8 px на клетку);
+##   res://icon.svg                                 — иконка проекта, 128×128 (2 px на клетку);
 ##   res://assets/icon/icon_192.png                 — Android launcher_icons/main_192x192;
-##   res://assets/icon/adaptive_foreground_432.png  — Android adaptive: шлем, плечи, глитч;
-##   res://assets/icon/adaptive_background_432.png  — Android adaptive: небо, споры, гигант;
+##   res://assets/icon/adaptive_foreground_432.png  — Android adaptive: котик и звёздочка;
+##   res://assets/icon/adaptive_background_432.png  — Android adaptive: небо;
 ##   res://assets/icon/adaptive_monochrome_432.png  — Android 13+ (тематические иконки);
 ##   res://assets/icon/icon.ico                     — Windows: 16…256 px, PNG внутри;
-##   res://docs/img/app_icon.png                    — лист для README: 192/96/48/32 px
-##                                                    на тёмном и светлом фоне + adaptive в круге.
-## Все размеры — целое число пикселей на клетку, поэтому края чёткие без nearest-хаков;
-## скрипт сам проверяет, что в PNG нет цветов вне палитры (нет размытых краёв).
+##   res://docs/img/app_icon.png                    — лист для README.
+## Края чёткие (целое число пикселей на клетку); скрипт проверяет, что в PNG нет цветов
+## вне палитры — то есть нет размытых краёв.
 
-## Сторона сетки рисунка в клетках (32 — подробная иконка по рисунку детей).
-const N: int = 32
-## Во сколько раз сетка мельче прежней 16×16 (фон — небо, споры, гигант — задан в ней).
-const K: int = N / 16
+## Сторона сетки рисунка в клетках.
+const N: int = 64
 
 const OUT_ICON: String = "res://assets/icon/"
 const OUT_SHEET: String = "res://docs/img/app_icon.png"
 
-## Палитра — только цвета ADR-003: концепт A «Споровый луг» (§ 4.1) + кобальтовое железо из B.
 const PAL: Dictionary = {
-	".": "#161220",   # небо ночь, верх
-	",": "#33243C",   # небо ночь, низ
-	"p": "#5D4A68",   # газовый гигант в тени (порода средних пещер)
-	"q": "#3D3049",   # его тёмная сторона (тень пещер)
-	"*": "#7FE6D2",   # светящиеся споры / свечение мицелия
-	"k": "#1E1719",   # контур (уголь)
-	"W": "#FFFCF6",   # белая шёрстка котика
-	"e": "#E3DDCD",   # тень ткани (металл базы, эмаль)
-	"g": "#9A9E94",   # ворот шлема (хлам)
-	"v": "#2F4C5A",   # визор
-	"h": "#7FE6D2",   # блик визора — в нём отражаются споры
-	"L": "#FFE7A0",   # фонарь
-	"o": "#E8743B",   # скафандр по умолчанию
-	"c": "#8CF0C8",   # огонёк на нагруднике (экран терминала)
-	"m": "#F0306A",   # глитч: красный канал (опасность)
-	"b": "#4A7DF0",   # глитч: синий канал (кобальтовое железо)
-	# --- Котик Пятныш (docs/cats.md) ---
-	"s": "#8E5A3A",   # коричневые пятна и ушко
-	"t": "#D8B898",   # бежевое пятнышко
-	"u": "#4A90E8",   # голубые глаза
-	"H": "#FFFFFF",   # блик в глазу
-	"n": "#FFAEC9",   # розовый носик и ушко изнутри
-	"Y": "#E3B341",   # золотой бубенчик
-	"r": "#E03A3A",   # красный ошейник
-	"S": "#FFE34A",   # жёлтая звёздочка
+	"k": "#1E1719",
+	"W": "#FFFFFF",
+	"B": "#2E6FD8",
+	"D": "#1C3F9E",
+	"P": "#0E1330",
+	"L": "#6FB6F6",
+	"s": "#6E4636",
+	"i": "#B98A84",
+	"o": "#E8B48C",
+	"O": "#C9875A",
+	"t": "#DCC3AA",
+	"f": "#E8C9AE",
+	"r": "#E59A5C",
+	"n": "#F4ABA8",
+	"m": "#E07878",
+	"c": "#C8302E",
+	"Y": "#E8B030",
+	"y": "#FFF3C0",
+	"S": "#F9D36A",
+	"e": "#8A6A5A",
+	"x": "#14101A",
+	"1": "#6B4C9A",   # небо, ступень 1
+	"2": "#7E5AA8",   # небо, ступень 2
+	"3": "#9367B2",   # небо, ступень 3
+	"4": "#AC76B8",   # небо, ступень 4
+	"5": "#C487B9",   # небо, ступень 5
+	"6": "#DA9FB8",   # небо, ступень 6
+	"7": "#EDB6B3",   # небо, ступень 7
+	"8": "#F6C6B0",   # небо, ступень 8
+	"M": "#F3D9A8",   # газовый гигант (бледный, на закате)
+	"N": "#DDBB8E",   # его тень
+	"*": "#FFF6D8",   # споры
 }
 
-## Передний план — по рисунку детей для иконки (ноябрь 2026): котик Пятныш машет лапкой
-## с розовыми подушечками, рядом жёлтая звёздочка; коричневое и бежевое ушки, пятна,
-## большие тёмные глаза с голубым бликом, розовые щёчки и носик, красный ошейник с
-## золотым бубенчиком. Пробел — прозрачно (там видно небо).
+## Котик и звёздочка (пробел — прозрачно, там видно небо).
 const FG: Array[String] = [
-	"                                ",
-	"           k                    ",
-	"     kk    kk                   ",
-	"     kk    ksk             k    ",
-	" kkkkSSkkkkksk            kk    ",
-	"  kSSHSSSkksssk     k    ktk    ",
-	"   kSHSSk kssssk   k  k kttk    ",
-	"    kSSk  ksssssk  k k kttttk   ",
-	"   kSkkSk ksssskkkkkkkkkttttk   ",
-	"   kk  kkkssskkWWWWWttttkkttk   ",
-	"         kskkWWWWWWWWtttttkktk  ",
-	"    kkkk kkWWWWWWWWWWWWtWWWWkk  ",
-	"   kWWnWkkWWWkkkkWWWWWWkkkWWWk  ",
-	"  kWnWWWnkWWkHHkkkWWWWkHHkkWWk  ",
-	"  kWWWWWWkWWkHHkukWWWkkHHkukWWk ",
-	"  kWWnnnWkWWkkkkukWWWkkkkkukWWk ",
-	"  kWWnnnWkWWkkkkukWWWkkkkkukWWk ",
-	"   kWWWWkWWWkkkkukWWWWkkkuktttWk",
-	"   kWWWkWWWsnkkHkWWWWWWkHkktntk ",
-	"   kWWWWkWssssWWWWWWWWWWWWttttk ",
-	"   kWWWWkWssssWWWWWnnWWWWWttttk ",
-	"   kWWWWkkssssWWWWWkkWWWWWtttk  ",
-	"   kWWWWkkWsssWWWWkWWkWWWWtttk  ",
-	"   kWWWk  kssWWWWWWWWWWWWWttk   ",
-	"   kWWWk   kkWWWWWWWWWWWWWkk    ",
-	"  kWWWWk     rrrrrrrrrrrrr      ",
-	"  kWWWWk       rrrkkkkrr        ",
-	"  kWWWWk          kYYk          ",
-	"  kWWWWk          kkkk          ",
-	"  kWWWk                         ",
-	"  kWWWk                         ",
-	"  kkkkk                         ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"               kk                                               ",
+	"               kkk                                              ",
+	"               kkskk                                            ",
+	"               kksskk                                           ",
+	"       k       kkssskk                                          ",
+	"      kSk      kkissskk    k    k                               ",
+	"      kSk   kk kksissskk   kkkkkk                               ",
+	"   kkkSSSkkkk  kksisssskk kkkkkk kkk                   kkkkkkkkk",
+	"    kSSSSSk    kksissssskkk     WWfkkkkk     kkkkkkkkkkkkkkkkkkk",
+	"     kSSSk     kksisssssskkWWWWWWffkkkkkkkkkkkkkkkkkWWWWWWWWWkk ",
+	"    kSSkSSk    kksiisssskkkWWWWWffffkkkkkkWWWWWWWWWWWWWWWWWWWek ",
+	"    kSk kSk    kkssisskkkWWkkkkkfffffffffWWWWWWWWWWWWWWWWWWeee  ",
+	"    kk   kk    kkssikkkooWWWWWWffffffffffWWWWWWWWWWWWWWWWeeekk  ",
+	"    kk    kkkk kksskoooooWWWWWWWfffffffffWWWWWWWWWWWWWeeeeWkk   ",
+	"    k        kWWkkkoooooWWWWWWWWWfffffffWWWWWWWWWWWWeeeWWWkkW   ",
+	"            kkkkkooooooWWWWWWWWWWWrrrrrWWWWWWWWWWWeeeWWWWWkk    ",
+	"             WWkkoooooWWxkkkkkWWWWWWWWWWWWWWWWWWeeeWWWWWWkkW    ",
+	"             WWWkkWWWWWkkBBBBBkkWWWWWWkkkkkWWWeeeWWWWWWWkkW     ",
+	"             WkWWWWWWWxkWWBBBBBkWWWWkkBBBBBkkWeWWWWWWWWWkkW     ",
+	"             WkkkWWWWWkBWWBBPPBBkWWWkWWBBBBBkWWWWWWWWWWkkW      ",
+	"             kkkkWWWWxkBBBBPPPPBkWWkBWWBBPPBBkWWWWWWWWkkWW      ",
+	"             kkkkWWWWxkBBBDPPPPDkWWkBBBBPPPPBkWWWWWWWWkkW       ",
+	"       kkkkkkkkkkWWWWWkBBDDDPPDDkWWkBBBDPPPPDkWWWWWWWkkWW       ",
+	"      kkkkkkkkkkWWWWWWkLBDDDDDWDkWWkBBDDDPPDDkWWWWWWtktWWW      ",
+	"      kWWWWWWWWkkWWWWWWkLLDDDDDkWWWkLBDDDDDWDkWWWttttttttWW     ",
+	"      kWnnnnnWWWkkOOOOOkkLLLLDkknnWWkLLDDDDDkWWWttttttttttW     ",
+	"      kkWnWnWnWWWkkOOOOOWkkkkkWmnnmWkkLLLLDkkWWtttttttttttWW    ",
+	"       kkWnnnWWWWWkkOOOOWWWWWWWWnnWWWWkkkkkWWWtttttttttttttW    ",
+	"       kkknnnWWWWWWkkOOOWWWWWWWWWWWWWWWWWWWWWWtttttttttttWWW    ",
+	"        kkknWWWWWWWWkkOOWWWWWWWkWWWWWWWWWWWWWWttttttttttttWW    ",
+	"         kkkWWWWWWWWWkkOWWWWWWkkkkWWWWWWWWWWWWtttttttkkkkkkkW   ",
+	"          kkkWWWWWWWWWkkWWWWWWkkWkWWWWWWWWWWWWtttttttkkttWWkk   ",
+	"           kkWWWWWWWWWkkWWWWWWkWWWkWWWWWWWWWWWtttttttkkkkkWW    ",
+	"            kkWWWWWWWWWkkWWWWWWWWWWWWWWWWWWWWWWtttttkkkktWkkk   ",
+	"             kkWWWWWWWWWkWccWWWWWWWWWWWWWWWWWWWWtkkkkkttWWW kk  ",
+	"              kkWWWWWWWWkkccccWkkWWWWccckWWWWWWWkktttWWWWW      ",
+	"               kkWWWWWWWW WccccckkcccccckkkkkkWWWWWWWWWW        ",
+	"                kkWWWWWW    ccckkkcccWWWWWWWWWWWWWWWWW          ",
+	"                 kkWWWWW     kkYyYkcccc  WWWWWWWWW              ",
+	"                  kkWWWW      kYYYk                             ",
+	"                   kkWW       kkYkk                             ",
+	"                    kWW        kkk                              ",
+	"                    kkW                                         ",
+	"                     kk                                         ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
 ]
 
-## Глитч — ровно одна полоса: [строка, первая клетка, последняя клетка, сдвиг].
-## Нижняя строка визора съезжает на 2 клетки назад, в ткань шлема: передний край
-## сдвинутого куска — красный канал, дыра на старом месте — синий (кобальт). Всё внутри
-## силуэта шлема, поэтому снаружи иконка остаётся чистым квадратом.
-const GLITCH: Array = []
-
-## Споры в небе (клетки сетки; за пределами 0..15 — только для фона adaptive-иконки).
+## Споры в небе (клетки; за пределами 0..63 — только для фона adaptive-иконки).
 const SPORES: Array[Vector2i] = [
-	Vector2i(1, 7), Vector2i(14, 5), Vector2i(15, 10), Vector2i(0, 12),
-	Vector2i(-2, 3), Vector2i(17, 2), Vector2i(-3, 14), Vector2i(18, 15), Vector2i(7, -3),
+	Vector2i(8, 4), Vector2i(28, 5), Vector2i(60, 27), Vector2i(4, 52), Vector2i(60, 58),
+	Vector2i(22, 60), Vector2i(46, 59), Vector2i(-10, 20), Vector2i(74, 40), Vector2i(30, -12),
 ]
+## Газовый гигант: центр и радиус в клетках.
+const GIANT_C: Vector2 = Vector2(53.5, 9.5)
+const GIANT_R: float = 6.5
 
-## Газовый гигант — пиксельный диск в левом верхнем углу (центр и радиус в клетках).
-const GIANT_C: Vector2 = Vector2(-0.5, -0.5)
-const GIANT_R: float = 4.6
-
-## Adaptive-иконка Android: 432 px, видимая область 288, безопасная зона — круг 264.
-## Шлем — 16 px на клетку: сетка 16×16 занимает 256 px с отступом 88 (88..344),
-## то есть целиком внутри центральных 264 px (84..348).
+## Adaptive-иконка Android: 432 px, безопасная зона — круг 264 в центре. Котик — 3 px
+## на клетку: сетка 64×64 занимает 192 px с отступом 120 (120..312).
 const AD_SIZE: int = 432
-const AD_CELL: int = 256 / N
-const AD_ORIGIN: int = 88
-## Размеры Windows .ico (все кратны 16 — целое число пикселей на клетку).
+const AD_CELL: int = 3
+const AD_ORIGIN: int = 120
+## Размеры Windows .ico.
 const ICO_SIZES: Array[int] = [16, 32, 48, 64, 128, 256]
 
-var _fg: Array = []   # [y][x] -> символ палитры или "" (прозрачно), после глитча
+var _fg: Array = []
 
 
 func _init() -> void:
-	_fg = _apply_glitch()
 	var ok: bool = true
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_ICON))
 
@@ -166,52 +192,30 @@ func _init() -> void:
 
 # ------------------------------------------------------------------ РИСУНОК
 
-## Карта переднего плана [y][x] после глитч-полосы; пробел карты → "" (прозрачно).
-func _apply_glitch() -> Array:
-	var rows: Array = []
-	for y in FG.size():
-		var row: Array = []
-		for x in N:
-			var ch: String = FG[y][x]
-			row.append("" if ch == " " else ch)
-		rows.append(row)
-	for gl in GLITCH:
-		var y: int = gl[0]
-		var x0: int = gl[1]
-		var x1: int = gl[2]
-		var dx: int = gl[3]
-		var src: Array = rows[y].duplicate()
-		var row: Array = src.duplicate()
-		for x in range(x0, x1 + 1):
-			row[x] = "b"                      # старое место — синий канал
-		for x in range(x0, x1 + 1):
-			if x + dx >= 0 and x + dx < N:
-				row[x + dx] = src[x]
-		var lead: int = x0 + dx if dx < 0 else x1 + dx
-		row[clampi(lead, 0, N - 1)] = "m"        # передний край — красный канал
-		rows[y] = row
-	return rows
-
-
 ## Символ переднего плана в клетке (x, y); ниже сетки плечи продолжаются гладкой
 ## строкой 13 (без нагрудника) — для adaptive-иконки, где видно больше вниз.
 func _fg_at(x: int, y: int) -> String:
 	if x < 0 or x >= N or y < 0 or y >= N:
 		return ""
-	return _fg[y][x]
+	var ch: String = FG[y][x]
+	return "" if ch == " " else ch
 
 
-## Символ фона в клетке: небо ступенями, газовый гигант, споры. Определён на любой клетке.
+## Символ фона в клетке: закатное небо ступенями (дизеринг Байера 2×2 на стыках),
+## бледный газовый гигант, споры. Определён на любой клетке (и за краем — для adaptive).
 func _bg_at(x: int, y: int) -> String:
-	# Фон задан в клетках прежней сетки 16×16: спора — одна клетка новой сетки.
-	if x % K == 0 and y % K == 0 and SPORES.has(Vector2i(x / K, y / K)):
+	if SPORES.has(Vector2i(x, y)):
 		return "*"
-	var p: Vector2 = Vector2(x + 0.5, y + 0.5) / float(K)
+	var p: Vector2 = Vector2(x + 0.5, y + 0.5)
 	var d: Vector2 = p - GIANT_C
 	if d.length() < GIANT_R:
-		# Освещённый край — снизу справа, остальное в тени.
-		return "p" if (p - GIANT_C + Vector2(1.6, 1.6)).length() >= GIANT_R else "q"
-	return "." if y < 8 * K else ","
+		return "N" if d.x + d.y > 3.0 else "M"
+	var t: float = clampf(float(y + 4) / float(N + 8), 0.0, 1.0) * 7.0
+	var base: int = int(floor(t))
+	var bayer: Array = [0.125, 0.625, 0.875, 0.375]
+	if t - float(base) > bayer[(y & 1) * 2 + (x & 1)]:
+		base += 1
+	return str(clampi(base, 0, 7) + 1)
 
 
 ## SVG из <rect> на сетке клеток: view — какие клетки, size — сторона в px.
@@ -220,7 +224,7 @@ func _svg(view: Rect2i, size: int, with_bg: bool, with_fg: bool, mono: bool) -> 
 	var lines: PackedStringArray = []
 	lines.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%d %d %d %d" shape-rendering="crispEdges">' % [
 		size, size, view.position.x, view.position.y, view.size.x, view.size.y])
-	lines.append("<!-- ГЛИТЧ-КОРЕ: котик Пятныш машет лапкой (рисунок детей). Сгенерировано tools/icon_dump.gd — правьте карту там. -->")
+	lines.append("<!-- ГЛИТЧ-КОРЕ: котик Пятныш машет лапкой (пиксель-арт по рисунку детей). Сгенерировано tools/icon_dump.gd — правьте карту там. -->")
 	for y in range(view.position.y, view.end.y):
 		var x: int = view.position.x
 		while x < view.end.x:
@@ -239,7 +243,7 @@ func _svg(view: Rect2i, size: int, with_bg: bool, with_fg: bool, mono: bool) -> 
 func _cell(x: int, y: int, with_bg: bool, with_fg: bool, mono: bool) -> String:
 	if with_fg:
 		var f: String = _fg_at(x, y)
-		if mono and f in ["v", "h", "g", "m", "b", "k", "u", "H"]:
+		if mono and f in ["k", "x", "P", "D", "B", "L"]:
 			f = ""
 		if f != "":
 			return f
