@@ -88,6 +88,18 @@ var view_zoom: ViewZoom = null
 var dead: bool = false
 ## Лезет по стене на присосках (кадр назад). Читают HUD и вид героя.
 var climbing: bool = false
+# --- Элитры (как в Minecraft) ---
+## Крылья раскрыты — герой планирует. Свой герой считает сам (_glide); прокси хоста
+## берёт флаг из пакета ввода, марионетка — из строки STATE.
+var gliding: bool = false
+## Тангаж полёта, рад: плюс — нос вниз. Физика планирования и рисунок крыльев.
+var glide_pitch: float = 0.0
+## Элитры в рюкзаке у марионетки (её рюкзака клиент не видит — бит строки STATE).
+var net_elytra: bool = false
+var _glide_speed: float = 0.0
+## Сваливание: скорость упала ниже GLIDE_STALL — нос вниз, пока не разгонимся.
+var _stalled: bool = false
+var _space_prev: bool = false
 ## Стоит в яме глубже прыжка: стены с обеих сторон выше 2 клеток (подсказка HUD).
 var in_hole: bool = false
 var _regen: float = 0.0
@@ -132,6 +144,7 @@ var _dismantle_cell: Vector2i = Vector2i(-1, -1)
 
 func _ready() -> void:
 	inv = Inventory.new(36, hotbar_from_profile())
+	inv.item_first_seen.connect(_on_item_first_seen)
 	if not _net_view():   # СЕТЬ (ADR-002): камера только у своего героя
 		z_index = 5
 		return
@@ -189,7 +202,9 @@ func _physics_process(delta: float) -> void:
 	_breath += dt * (2.0 if absf(vel.x) > 10.0 else 1.0)
 
 	# Шаги: звук по фазе шага, громче и выше на бегу. Стоящий игрок молчит.
-	_update_step(prev_phase, walk_anim, sprint)
+	# В полёте на элитрах ногами не шагают.
+	if not gliding:
+		_update_step(prev_phase, walk_anim, sprint)
 
 	# Шум: покой — тишина, ходьба — тихо, бег — громко (сравнимо с копкой).
 	var noise_target: float = 0.0
@@ -214,10 +229,15 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Прыжок ловим по фронту нажатия: кладём нажатие в буфер и ждём
 	# либо приземления, либо конца койот-тайма.
 	var jump_held: bool = _key(KEY_SPACE) or _key(KEY_W) or _key(KEY_UP)
-	if jump_held and not _jump_prev:
+	var jump_fresh: bool = jump_held and not _jump_prev
+	if jump_fresh:
 		_jump_buffer = JUMP_BUFFER
 	_jump_prev = jump_held
 	_jump_buffer = maxf(0.0, _jump_buffer - dt)
+	# Пробел отдельно от W/↑: в полёте W — нос вверх, а пробел складывает крылья.
+	var space_down: bool = _key(KEY_SPACE)
+	var space_fresh: bool = space_down and not _space_prev
+	_space_prev = space_down
 
 	var move_dir: float = 0.0
 	if not hiding and _stun <= 0.0:
@@ -225,6 +245,13 @@ func _integrate(dt: float, sprint: bool) -> void:
 			move_dir -= 1.0
 		if _key(KEY_D) or _key(KEY_RIGHT):
 			move_dir += 1.0
+
+	if gliding:
+		if space_fresh or not _can_glide():
+			_close_wings()
+		else:
+			_glide(dt, move_dir)
+			return
 
 	var target_speed: float = SPRINT_SPEED if sprint else SPEED
 	if hiding:
@@ -240,6 +267,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Прыжок: койот-тайм (0.1 с после края) + буфер нажатия (0.12 с).
 	# Двойного прыжка нет: после прыжка _coyote обнуляется, а наземлиться
 	# можно только на твёрдом.
+	var jumped: bool = false
 	if not hiding and _stun <= 0.0 and _jump_buffer > 0.0 and (on_ground or _coyote > 0.0):
 		crouch = CROUCH_TIME
 		vel.y = JUMP_VELOCITY
@@ -247,6 +275,14 @@ func _integrate(dt: float, sprint: bool) -> void:
 		_coyote = 0.0
 		_jump_buffer = 0.0
 		noise = maxf(noise, 20.0)
+		jumped = true
+
+	# Элитры: новое нажатие прыжка в воздухе раскрывает крылья (как в Minecraft).
+	if jump_fresh and not jumped and not on_ground and _coyote <= 0.0 and not climbing \
+			and _can_glide() and has_elytra():
+		_open_wings()
+		_glide(dt, move_dir)
+		return
 
 	# Гравитация
 	vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
@@ -277,6 +313,88 @@ func _integrate(dt: float, sprint: bool) -> void:
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
+
+
+## Элитры в рюкзаке. У марионетки рюкзака нет — бит строки STATE.
+func has_elytra() -> bool:
+	if net_role == NetRole.PUPPET:
+		return net_elytra
+	return inv != null and inv.count_of(IDs.I.ELYTRA) > 0
+
+
+## Можно ли держать крылья открытыми: не в укрытии, не оглушён, не в воде и лаве.
+func _can_glide() -> bool:
+	if hiding or _stun > 0.0 or dead:
+		return false
+	return not DB.is_liquid(World.get_tile_v(World.world_to_cell(global_position)))
+
+
+## Раскрыть крылья: скорость и наклон берём из текущего движения.
+func _open_wings() -> void:
+	gliding = true
+	climbing = false
+	_stalled = false
+	_jump_buffer = 0.0
+	if absf(vel.x) > 1.0:
+		facing = 1 if vel.x > 0.0 else -1
+	_glide_speed = maxf(vel.length(), Balance.GLIDE_STALL + 30.0)
+	glide_pitch = clampf(atan2(vel.y, maxf(absf(vel.x), 1.0)),
+			-Balance.GLIDE_PITCH_CLIMB, Balance.GLIDE_PITCH_DIVE)
+	_sfx_self("pickup", -9.0, 0.55)
+
+
+func _close_wings() -> void:
+	if not gliding:
+		return
+	gliding = false
+	_stalled = false
+	_sfx_self("place", -16.0, 0.7)
+
+
+## Планирование: скорость вдоль траектории растёт в пике и тает при наборе высоты.
+## W/↑ — нос вверх, S/↓ — пике, A/D против взгляда — разворот (часть скорости теряется).
+func _glide(dt: float, move_dir: float) -> void:
+	var up: bool = _key(KEY_W) or _key(KEY_UP)
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	if absf(move_dir) > 0.01 and int(signf(move_dir)) != facing:
+		facing = int(signf(move_dir))
+		_glide_speed *= Balance.GLIDE_TURN_KEEP
+	if _glide_speed < Balance.GLIDE_STALL:
+		_stalled = true
+	elif _glide_speed > Balance.GLIDE_STALL * 1.8:
+		_stalled = false
+	var target: float = Balance.GLIDE_PITCH
+	if down:
+		target = Balance.GLIDE_PITCH_DIVE
+	elif up:
+		target = -Balance.GLIDE_PITCH_CLIMB
+	if _stalled:
+		target = maxf(target, Balance.GLIDE_PITCH_DIVE * 0.8)
+	glide_pitch = move_toward(glide_pitch, target, Balance.GLIDE_PITCH_RATE * dt)
+	var acc: float = Balance.GLIDE_GRAVITY * sin(glide_pitch) - Balance.GLIDE_DRAG * _glide_speed
+	_glide_speed = clampf(_glide_speed + acc * dt, 0.0, Balance.GLIDE_MAX_SPEED)
+	vel = Vector2(float(facing) * cos(glide_pitch), sin(glide_pitch)) * _glide_speed
+	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
+	global_position = res["position"]
+	on_ground = false
+	if res["hit_y"]:
+		if vel.y > 0.0:
+			# Сели: крылья складываются, разбег гаснет трением.
+			on_ground = true
+			vel.y = 0.0
+			_close_wings()
+		else:
+			# Потолок: нос вниз, часть скорости в удар.
+			vel.y = 0.0
+			glide_pitch = maxf(glide_pitch, 0.35)
+			_glide_speed *= 0.7
+	if res["hit_x"]:
+		# Врезались в стену: крылья складываются, падаем (урона нет — игра детская).
+		vel.x = 0.0
+		_close_wings()
+	_coyote = COYOTE_TIME if on_ground else 0.0
+	in_hole = false
+	noise = maxf(noise, NOISE_WALK)
 
 
 ## Стена вплотную сбоку dir (−1 / 1): твёрдая клетка у головы или у самых ног.
@@ -1155,6 +1273,19 @@ func _tip_pickup(cell: Vector2i) -> void:
 		_notify("Забрать «%s»: наведи и нажми X" % name, Color(1.0, 0.85, 0.45))
 
 
+## Первые элитры забега: сказать, как раскрыть крылья (ПК и телефон по-разному).
+## Владелец клиента подсказку получает от своего прокси на хосте — сам молчит.
+func _on_item_first_seen(id: int) -> void:
+	if id != IDs.I.ELYTRA or net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		return
+	var touch: bool = touch_input.has("keys") or (net_role != NetRole.PROXY and UI.touch_on)
+	if touch:
+		_notify("Элитры! В прыжке нажми прыжок ещё раз — полетишь", Color(0.85, 0.78, 1.0), IDs.I.ELYTRA)
+	else:
+		_notify("Элитры! В прыжке нажми пробел ещё раз — полетишь. W — вверх, S — пике",
+				Color(0.85, 0.78, 1.0), IDs.I.ELYTRA)
+
+
 ## Разобрать постройку: предмет вернётся в инвентарь (нет места — под ноги).
 func _dismantle(m: MachineBase) -> void:
 	var had_lens: bool = m is Pharos and bool(m.get("lens"))
@@ -1349,6 +1480,7 @@ func _die() -> void:
 	hp = 0.0
 	dead = true
 	hiding = false
+	gliding = false
 	hide_timer = 0.0
 	vel = Vector2.ZERO
 	task_progress = 0.0
@@ -1388,6 +1520,7 @@ func respawn_at(pos: Vector2) -> void:
 	hp = MAX_HP
 	dead = false
 	hiding = false
+	gliding = false
 	hide_timer = 0.0
 	hide_cd = 0.0
 	invuln = 2.0
@@ -1411,7 +1544,7 @@ func _sfx(n: String, v: float = 0.0, p: float = 1.0) -> void:
 ## Ключи — см. Avatar.layout: body, torso, helmet, visor*, arm, glove, backpack,
 ## tank, leg_*, boot_* — Rect2; light — Vector2 (место фонаря на шлеме).
 func body_layout() -> Dictionary:
-	var air: bool = not on_ground and not hiding and absf(vel.y) > 40.0
+	var air: bool = (not on_ground and not hiding and absf(vel.y) > 40.0) or gliding
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, _breath, absf(vel.x) / SPEED, air, _works_ahead())
 	if crouch > 0.0:
 		lay = lay.duplicate()
@@ -1433,12 +1566,43 @@ func _draw() -> void:
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
 	var lay: Dictionary = body_layout()
+	if not hiding and has_elytra():
+		_draw_elytra(lay)
 	Avatar.draw(self, lay, look,
 			{"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath})
 
 	# Индикатор копки живёт в мировых координатах (луч смотрит на клетку
 	# сам) — его не зеркалим. Луч — из перчатки.
 	_draw_mining_fx((lay["glove"] as Rect2).get_center())
+
+
+const WING: Color = Color(0.60, 0.54, 0.78)
+const WING_FAR: Color = Color(0.42, 0.37, 0.58)
+const WING_EDGE: Color = Color(0.88, 0.84, 0.98)
+
+
+## Элитры за спиной: сложенные — узкий клин вдоль ранца, в полёте — два крыла
+## назад и вверх. Наклон крыльев следует тангажу: в пике они прижаты.
+func _draw_elytra(lay: Dictionary) -> void:
+	var bp: Rect2 = lay.get("backpack", Rect2(-6.0, -8.0, 4.0, 10.0))
+	var f: float = float(facing)
+	var a: Vector2 = Vector2(bp.get_center().x, bp.position.y + 1.0)
+	if not gliding:
+		draw_colored_polygon(PackedVector2Array([a, a + Vector2(-f * 4.0, 2.0),
+				a + Vector2(-f * 4.0, 12.0), a + Vector2(-f * 2.0, 14.0), a + Vector2(0.0, 10.0)]), WING_FAR)
+		return
+	var sweep: float = clampf(glide_pitch, -0.6, 1.2) * 5.0
+	var flutter: float = roundf(sin(_breath * 9.0) * 0.6)
+	var far: PackedVector2Array = PackedVector2Array([a, a + Vector2(-f * 15.0, -9.0 + sweep),
+			a + Vector2(-f * 20.0, -6.0 + sweep + flutter), a + Vector2(-f * 13.0, 1.0 + sweep * 0.5),
+			a + Vector2(-f * 3.0, 5.0)])
+	var near: PackedVector2Array = PackedVector2Array([a + Vector2(0.0, 1.0),
+			a + Vector2(-f * 13.0, -5.0 + sweep), a + Vector2(-f * 19.0, -1.0 + sweep + flutter),
+			a + Vector2(-f * 11.0, 4.0 + sweep * 0.5), a + Vector2(-f * 2.0, 7.0)])
+	draw_colored_polygon(far, WING_FAR)
+	draw_colored_polygon(near, WING)
+	draw_line(near[0], near[1], WING_EDGE, 1.0)
+	draw_line(near[1], near[2], WING_EDGE, 1.0)
 
 
 ## Индикатор копки: контур клетки, полоса прогресса и резак-луч из перчатки.
@@ -1824,9 +1988,14 @@ func net_state_row(slot: int) -> Dictionary:
 	var mc: int = NetCodec.NO_CELL
 	if mining_cell.x >= 0 and mining_progress > 0.0:
 		mc = mining_cell.y * NetCodec.WORLD_W_CELLS + mining_cell.x
+	var flags2: int = 0
+	if gliding:
+		flags2 |= NetCodec.PF2_GLIDE
+	if has_elytra():
+		flags2 |= NetCodec.PF2_ELYTRA
 	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / MAX_HP,
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
-		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise}
+		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2}
 
 
 ## Личное состояние прокси для владельца (OWN); эпоху и поправку ведёт NetPlayers.
@@ -1905,6 +2074,11 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	rollcall_t = 1.0 if (flags & NetCodec.PF_ROLLCALL) != 0 else 0.0
 	hp = float(row["hp"]) * MAX_HP
 	net_held = int(row["held"])
+	var flags2: int = int(row.get("flags2", 0))
+	gliding = (flags2 & NetCodec.PF2_GLIDE) != 0
+	net_elytra = (flags2 & NetCodec.PF2_ELYTRA) != 0
+	if gliding:
+		glide_pitch = atan2(v.y, maxf(absf(v.x), 1.0))
 	_net_apply_mining(row)
 
 

@@ -13,7 +13,11 @@ func run() -> void:
 	var bad: Array = []
 	for c in caches:
 		var chest = c["chest"]
-		var n: int = _items(chest).size()
+		# Редкая находка (элитры, 5 %) — сверх 3–6 предметов роли.
+		var n: int = 0
+		for it in _items(chest):
+			if not World.RUIN_RARE.has(int(it[0])):
+				n += 1
 		if chest == null or not is_instance_valid(chest) or World.machines.get(c["cell"]) != chest \
 				or n < World.RUIN_CACHE_MIN or n > World.RUIN_CACHE_MAX:
 			bad.append("%d:%d" % [int(c["index"]), n])

@@ -263,6 +263,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.SPORE_BED, "Споровая грядка", Color(0.55, 0.72, 0.38), "spore_bed", 5, "machine:SporeBed")
 	# Пресс (#314): только в конец, после грядки. Стак 5 — станок, не расходник.
 	_add_item_def(IDs.I.PRESS, "Пресс", Color(0.62, 0.48, 0.32), "press", 5, "machine:Press")
+	# Элитры: не ставятся и не крафтятся — тайник руины (5 %) и ночные птицы (10 %).
+	_add_item_def(IDs.I.ELYTRA, "Элитры", Color(0.60, 0.54, 0.78), "elytra", 1, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -1821,6 +1823,24 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 				_px(img, 8, y, Color(0.78, 0.92, 0.48))
 			_px(img, 6, 5, Color(0.55, 0.78, 0.32))
 			_px(img, 9, 5, Color(0.55, 0.78, 0.32))
+		"elytra":
+			# Два крыла рядом, острые концы вниз — как элитры Minecraft: ребёнок
+			# узнаёт их в рюкзаке с первого взгляда. Ряд: [y, левый край левого крыла].
+			var rows: Array = [[2, 5], [3, 4], [4, 3], [5, 2], [6, 2], [7, 2], [8, 2],
+					[9, 2], [10, 2], [11, 2], [12, 2], [13, 2]]
+			var inner: Array = [7, 7, 7, 7, 7, 6, 6, 5, 5, 4, 3, 2]
+			for i in rows.size():
+				var y: int = int(rows[i][0])
+				var x0: int = int(rows[i][1])
+				var x1: int = int(inner[i])
+				for x in range(x0, x1 + 1):
+					var col: Color = c
+					if x == x0 or y == 2:
+						col = c.lightened(0.28)
+					elif (x + y) % 4 == 0:
+						col = c.darkened(0.28)
+					_px(img, x, y, col)
+					_px(img, 15 - x, y, col)
 		"bag":
 			for y in range(5, 14):
 				var half: int = 5 - int(absf(float(y) - 10.0) * 0.5)

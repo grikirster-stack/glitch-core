@@ -284,6 +284,9 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 			p.vel = d["vel"]
 			p.facing = -1 if (flags & NetCodec.IF_FACING_LEFT) != 0 else 1
 			p.on_ground = (flags & NetCodec.IF_ON_GROUND) != 0
+			p.gliding = (flags & NetCodec.IF_GLIDE) != 0
+			if p.gliding:
+				p.glide_pitch = atan2(p.vel.y, maxf(absf(p.vel.x), 1.0))
 			st["applied"] = pos
 		else:
 			st["rej"] = int(st["rej"]) + 1
@@ -399,6 +402,8 @@ func _client_tick() -> void:
 			flags |= NetCodec.IF_FACING_LEFT
 		if own.on_ground:
 			flags |= NetCodec.IF_ON_GROUND
+		if own.gliding:
+			flags |= NetCodec.IF_GLIDE
 		Net.send(NetCodec.Msg.INPUT, NetCodec.encode_input({"seq": _seq,
 			"keys": NetCodec.keys_mask(keys, s["buttons"], UI.blocking()), "mouse": s["mouse"],
 			"slot": own.inv.selected, "presses": _presses, "pos": own.global_position,
