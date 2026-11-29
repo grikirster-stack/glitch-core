@@ -202,6 +202,18 @@ func _run() -> void:
 				for dy3 in range(1, 12):
 					world.set_tile(x0 + k * 3 + 2, gy - dy3, 0)
 			target = world.cell_to_world(Vector2i(x0 + ids2.size() * 3 / 2, gy - 3))
+		elif _find == "fireworks":
+			# Фейерверки: герой на элитрах в рывке (след искр) и салют над ним.
+			var sp4: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var gx2: int = sp4.x + 20
+			target = world.cell_to_world(Vector2i(gx2, int(world.surface[gx2]) - 9))
+			player.inv.add(IDs.I.ELYTRA, 1)
+			player.inv.add(IDs.I.FIREWORK, 5)
+			player.set("gliding", true)
+			player.set("boost_t", 30.0)
+			player.set("glide_pitch", -0.8)
+			player.set("facing", 1)
+			player.set("vel", Vector2(180.0, -200.0))
 		elif _find == "liana":
 			for l in world.get("lianas"):
 				var lv: Vector3i = l
@@ -235,6 +247,21 @@ func _run() -> void:
 		hud.set("tutorial_text", "")
 		hud.set("notes", [])
 	await _frames(10)
+	if _find == "fireworks":
+		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.
+		var fx2 = root.get_node("UI").get("fireworks")
+		var c0: Vector2 = player.get_viewport().get_camera_2d().get_screen_center_position()
+		var t0: int = Time.get_ticks_msec()
+		fx2.burst(c0 + Vector2(-120.0, -60.0), 3)
+		fx2.burst(c0 + Vector2(110.0, -70.0), 8)
+		fx2.launch(c0 + Vector2(-60.0, 70.0), 5)
+		await _frames(4)
+		fx2.burst(c0 + Vector2(0.0, -95.0), 1)
+		await _frames(8)
+		print("village_shot: салют %d мс" % (Time.get_ticks_msec() - t0))
+		print("village_shot: искр %d, ракет %d, хлопков %d, герой %s, камера %s" % [fx2.sparks.size(),
+				fx2.rockets.size(), fx2.stat_bursts, str(player.global_position),
+				str(player.get_viewport().get_camera_2d().get_screen_center_position())])
 	var img: Image = root.get_texture().get_image()
 	var path: String = ProjectSettings.globalize_path(_out)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())

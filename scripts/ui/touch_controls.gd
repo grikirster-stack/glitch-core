@@ -1298,13 +1298,14 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 			_pad.draw_rect(Rect2(flare, Vector2(beam * 2.0, beam * 2.0)), ink)
 		"fw":
 			# Ракета салюта: гильза, нос и искры — как иконка фейерверка.
-			var w: float = 6.0 * _k
-			var top: Vector2 = c + Vector2(0, dy - 14.0 * _k)
-			_pad.draw_rect(Rect2(top + Vector2(-w * 0.5, 4.0 * _k), Vector2(w, 14.0 * _k)), Color("#FF7A5A"))
-			_pad.draw_colored_polygon(PackedVector2Array([top, top + Vector2(w * 0.5 + 1.0 * _k, 5.0 * _k),
-					top + Vector2(-w * 0.5 - 1.0 * _k, 5.0 * _k)]), Color("#FFE27A"))
-			_pad.draw_line(c + Vector2(0, dy + 4.0 * _k), c + Vector2(0, dy + 12.0 * _k), ink, 2.0 * _k)
-			for sp in [Vector2(-11, -8), Vector2(11, -10), Vector2(-9, 4), Vector2(10, 2)]:
+			var w: float = 8.0 * _k
+			var top: Vector2 = c + Vector2(0, dy - 18.0 * _k)
+			_pad.draw_rect(Rect2(top + Vector2(-w * 0.5, 6.0 * _k), Vector2(w, 16.0 * _k)), Color("#FF7A5A"))
+			_pad.draw_rect(Rect2(top + Vector2(-w * 0.5, 12.0 * _k), Vector2(w, 3.0 * _k)), ink)
+			_pad.draw_colored_polygon(PackedVector2Array([top, top + Vector2(w * 0.5 + 1.0 * _k, 6.0 * _k),
+					top + Vector2(-w * 0.5 - 1.0 * _k, 6.0 * _k)]), Color("#FFE27A"))
+			_pad.draw_line(c + Vector2(0, dy + 4.0 * _k), c + Vector2(0, dy + 13.0 * _k), ink, 2.0 * _k)
+			for sp in [Vector2(-13, -10), Vector2(13, -12), Vector2(-11, 4), Vector2(12, 2)]:
 				_pad.draw_rect(Rect2(c + Vector2(0, dy) + sp * _k - Vector2(1.5, 1.5) * _k,
 						Vector2(3.0, 3.0) * _k), ink)
 		"pause":
