@@ -200,6 +200,7 @@ func _physics_process(delta: float) -> void:
 			_integrate(dt, sprint)
 
 	_tick_air(dt)
+	_tick_fall()
 
 	# Урон от лавы
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
@@ -413,6 +414,54 @@ func _tick_air(dt: float) -> void:
 		_drown_t = 0.0
 		if air >= MAX_AIR:
 			_air_warned = false
+
+
+## Урон от падения: от точки, где герой начал падать «камнем» (быстрее FALL_FREE_SPEED),
+## до земли. Считает тот, кто считает урон: одиночная, свой герой хоста, прокси у хоста
+## (позиция, скорость и «на земле» — из пакета ввода). Телепорт (возрождение, поправка,
+## дверь домика) — не падение.
+var _fall_from: float = INF
+var _fall_prev: Vector2 = Vector2.INF
+## Последнее падение: сколько клеток и сколько урона (для HUD, сценариев).
+var last_fall_tiles: float = 0.0
+var last_fall_damage: float = 0.0
+
+
+func _tick_fall() -> void:
+	var y: float = global_position.y
+	# Больше 6 клеток за кадр — телепорт (у прокси с запасом на пачку пакетов ввода).
+	var jumped: bool = _fall_prev.is_finite() and global_position.distance_to(_fall_prev) > 96.0
+	_fall_prev = global_position
+	if jumped or not _net_takes_damage() or house != null or gliding or climbing or _liana_hold or in_water():
+		_fall_from = INF
+		return
+	if on_ground:
+		if _fall_from < INF:
+			_land(y - _fall_from)
+		_fall_from = INF
+		return
+	if vel.y > Balance.FALL_FREE_SPEED:
+		if _fall_from == INF:
+			# Скорость FALL_FREE_SPEED набирается за v²/2g px от вершины — их и добавляем.
+			_fall_from = y - Balance.FALL_FREE_SPEED * Balance.FALL_FREE_SPEED / (2.0 * GRAVITY)
+	else:
+		_fall_from = INF
+
+
+func _land(fall_px: float) -> void:
+	var tiles: float = fall_px / float(World.TILE)
+	last_fall_tiles = tiles
+	last_fall_damage = 0.0
+	# Целые клетки — как видит игрок: «12 клеток: −36» сходится в уме.
+	var whole: int = roundi(tiles)
+	if float(whole) <= Balance.FALL_SAFE_TILES or invuln > 0.0:
+		return
+	var dmg: float = (float(whole) - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE
+	last_fall_damage = dmg
+	damage(dmg, Vector2.ZERO)
+	_sfx_here("hit", -4.0, 0.7)
+	if not dead:
+		_notify("Ой! Упал с высоты %d клеток: −%d здоровья" % [whole, int(dmg)], Color(1.0, 0.7, 0.6))
 
 
 ## Поймать рыбку или рачка в озере (E рядом). Живность у каждого своя — ловим у себя.
@@ -2328,6 +2377,8 @@ func load_state(d: Dictionary) -> void:
 	global_position = d.get("pos", global_position)
 	vel = d.get("vel", Vector2.ZERO)
 	on_ground = bool(d.get("on_ground", false))
+	_fall_from = INF   # загрузка — не падение
+	_fall_prev = Vector2.INF
 	facing = int(d.get("facing", facing))
 	hp = float(d.get("hp", MAX_HP))
 	var src: Array = d.get("inv", [])

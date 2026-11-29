@@ -331,6 +331,14 @@ const GLIDE_PITCH: float = 0.21         ## ровное планирование
 const GLIDE_PITCH_DIVE: float = 1.13    ## пике, рад (≈ 65° вниз)
 const GLIDE_PITCH_CLIMB: float = 0.61   ## задрать нос, рад (≈ 35° вверх; знак — в коде)
 const GLIDE_PITCH_RATE: float = 3.5     ## как быстро нос доходит до цели, рад/с
+## Урон от падения (отзыв: «падая с высоты, герой не получает урон»). Считается падение
+## «камнем» — быстрее FALL_FREE_SPEED (спуск по лиане и лесенке медленнее, 84 px/с). До
+## FALL_SAFE_TILES клеток — не больно (прыжок ≈ 3 клетки, уступ 5 — без урона), дальше —
+## FALL_DMG_PER_TILE за клетку: 10 клеток — 24, 15 — 54, ≈ 23 клетки — 100 (насмерть
+## с полного здоровья). Вода, элитры, лиана и лесенка — без урона.
+const FALL_SAFE_TILES: float = 6.0
+const FALL_DMG_PER_TILE: float = 6.0
+const FALL_FREE_SPEED: float = 150.0
 const GLIDE_STALL: float = 90.0         ## медленнее — сваливание: нос сам идёт вниз, px/с
 const GLIDE_MAX_SPEED: float = 560.0    ## потолок скорости (позиция в сети: ≤ бег + падение)
 const GLIDE_TURN_KEEP: float = 0.6      ## доля скорости после разворота A/D
