@@ -23,6 +23,7 @@ func run_host() -> void:
 	Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(Game.village))
 	var smith: VillageCat = World.village_npcs[SMITH]
 	smith.set_process(false)   # стоит на месте: клиент целится в него по сети
+	smith.global_position = smith.home   # там же, где у клиентов (они тоже ставят его домой)
 	var q: Dictionary = Village.quest(SMITH, 0)
 	p0.inv.add(int(q["item"]), int(q["need"]))
 	var stand: Vector2 = surface_stand(World.world_to_cell(smith.global_position).x + 1)
@@ -43,6 +44,12 @@ func run_host() -> void:
 
 func run_client(i: int) -> void:
 	await barrier("in")
+	# Рыжик у клиента тоже стоит дома: гуляя, он уходил от героя — подсказка «поговорить»
+	# пропадала (флак CI).
+	if World.village_npcs.size() > SMITH:
+		var smith: VillageCat = World.village_npcs[SMITH]
+		smith.set_process(false)
+		smith.global_position = smith.home
 	ok("c%d: жители Мурграда есть и у клиента" % i, World.village_npcs.size() == Village.count(),
 			"%d" % World.village_npcs.size())
 	await barrier("ready")
