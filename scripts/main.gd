@@ -520,12 +520,29 @@ func _net_start() -> void:
 	if _net.has("host_port") and not Net.is_host():
 		var port: int = int(_net["host_port"])
 		var bind: String = String(_net.get("bind", "*"))
-		var title: String = "Мурград " + String(Net.local_profile.get("nick", Net.DEFAULT_NICK))
-		if Net.host(port, bind, seed_value, title) == OK:
-			print("СЕТЬ: хост %s:%d, сид %d" % [bind, port, seed_value])
+		var title: String = String(_net.get("name", "Мурград " + String(Net.local_profile.get("nick", Net.DEFAULT_NICK))))
+		Net.dedicated = bool(_net.get("dedicated", false))
+		Net.upnp_wanted = Net.dedicated and not _net.has("no_upnp")
+		if Net.host(port, bind, seed_value, title, int(_net.get("max", Balance.MP_MAX_PLAYERS))) == OK:
+			print("СЕТЬ: хост %s:%d, сид %d%s" % [bind, port, seed_value, " — выделенный сервер" if Net.dedicated else ""])
+			if Net.dedicated:
+				_become_server()
 			_net_load_save()
 		else:
 			print("СЕТЬ: " + Net.last_error)
+
+
+## Выделенный сервер (--server): свой герой — невидимый «сервер» (не играет, не цель
+## фантомам, не считается в команде); в консоль — кто вошёл и вышел.
+func _become_server() -> void:
+	if player != null and is_instance_valid(player):
+		player.server_ghost = true
+	Net.peer_joined.connect(func(id: int, info: Dictionary) -> void:
+		print("СЕРВЕР: вошёл %s (пир %d), игроков %d" % [String(info.get("nick", "?")), id, Net.peers.size() - 1]))
+	Net.peer_left.connect(func(id: int, info: Dictionary) -> void:
+		print("СЕРВЕР: вышел %s (пир %d), игроков %d" % [String(info.get("nick", "?")), id, Net.peers.size() - 1]))
+	print("СЕРВЕР: «%s» ждёт игроков на порту %d (мест %d)" % [String(Net.session.get("session_name", "")),
+			int(Net.session.get("port", Net.GAME_PORT)), Net.max_players - 1])
 
 
 func _net_runner() -> void:

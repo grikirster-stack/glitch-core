@@ -982,6 +982,8 @@ func _build_net_screens() -> void:
 	Net.connection_failed.connect(_on_net_failed)
 	Net.session_ended.connect(_on_net_ended)
 	Net.roster_changed.connect(_refresh_lobby)
+	if not Net.public_address_changed.is_connected(_refresh_lobby):
+		Net.public_address_changed.connect(_refresh_lobby)
 	_net_wired = true
 	if NetLobby.last_reason != "":
 		status_label.text = "Сеть: " + NetLobby.last_reason
@@ -1179,6 +1181,10 @@ func create_game() -> void:
 	profile.save_to(profile_path)
 	Net.local_profile = profile.to_net()
 	_use_lobby()
+	# Игра через интернет: роутер сам откроет порт (UPnP), в лобби — адрес для друзей.
+	# Тесты и привязка к петле — без роутера.
+	Net.dedicated = false
+	Net.upnp_wanted = net_bind == "*"
 	if lobby.host(int(f["port"]), net_bind, sd, String(f["name"]), int(f["slots"]), discovery_port) != OK:
 		host_error_label.text = "Не удалось создать игру: " + NetLobby.last_reason
 		lobby.queue_free()
@@ -1473,8 +1479,10 @@ func _refresh_lobby() -> void:
 		var addrs: PackedStringArray = PackedStringArray()
 		for ip in ips:
 			addrs.append("%s:%d" % [ip, port] if port != Net.GAME_PORT else ip)
-		lobby_info.text = ("Адрес для «По IP»: " + ", ".join(addrs)) if not addrs.is_empty() \
+		lobby_info.text = ("В локальной сети: «По IP» → " + ", ".join(addrs)) if not addrs.is_empty() \
 				else "Адресов в локальной сети нет — войти можно только с этого компьютера"
+		if Net.public_note != "":
+			lobby_info.text += "\n" + Net.public_note
 		if lobby.discovery_error != "":
 			lobby_info.text += "\n" + lobby.discovery_error
 	else:
@@ -1485,6 +1493,8 @@ func _refresh_lobby() -> void:
 	lobby_rows.clear()
 	var waiting: Array = []
 	for e in Net.roster():
+		if (int(e["look"]) & 0xFFFF) == Net.SERVER_LOOK:
+			continue   # выделенный сервер — не игрок
 		var peer: int = int(e["peer"])
 		var rdy: bool = lobby.is_ready(peer)
 		lobby_rows.append({"peer": peer, "nick": String(e["nick"]), "ready": rdy, "look": int(e["look"])})

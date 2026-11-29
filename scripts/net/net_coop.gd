@@ -181,7 +181,7 @@ func on_own_died_client() -> void:
 func _all_dead() -> bool:
 	var n: int = 0
 	for h in Game.players:
-		if not is_instance_valid(h):
+		if not is_instance_valid(h) or bool(h.server_ghost):
 			continue
 		if not h.dead:
 			return false
@@ -358,7 +358,7 @@ func _on_state(s: int) -> void:
 func _rows() -> Array:
 	var out: Array = []
 	for h in Game.players:
-		if is_instance_valid(h):
+		if is_instance_valid(h) and not bool(h.server_ghost):
 			out.append([String(h.nick), int(h.net_stats.get("deaths", 0))])
 	for uid in Net.parked:
 		var e: Dictionary = Net.parked[uid]

@@ -142,6 +142,9 @@ func host_time() -> float:
 func _on_peer_joined(id: int, info: Dictionary) -> void:
 	if not _active or id == Net.my_id():
 		return
+	# Выделенный сервер (--server): у хоста нет героя — марионетку не заводим.
+	if (int(info.get("look", 0)) & 0xFFFF) == Net.SERVER_LOOK:
+		return
 	if heroes.has(id):
 		var h: Player = heroes[id]
 		h.nick = String(info.get("nick", h.nick))

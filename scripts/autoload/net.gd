@@ -29,6 +29,8 @@ signal session_ended(reason: String)
 ## Клиент не вошёл: отказ хоста с причиной или хост не отвечает.
 signal connection_failed(reason: String)
 signal roster_changed
+## Узнали (или не узнали) адрес для друзей из интернета — см. public_address/public_note.
+signal public_address_changed
 
 enum Role { OFFLINE, HOST, CLIENT }
 
@@ -58,6 +60,10 @@ const JOIN_TIMEOUT_MS: int = 5000    ## клиент: хост не ответи
 const SPARE_CONNECTIONS: int = 2
 ## Отказанный пир отключается через столько мс — чтобы ответ с причиной успел уйти.
 const REJECT_LINGER_MS: int = 500
+## Выделенный сервер (--server): у хоста нет своего героя — запись в списке игроков
+## с этим видом клиенты не рисуют и не считают (мир живёт, играют только клиенты).
+const SERVER_LOOK: int = 0xFFFF
+const SERVER_NICK: String = "Сервер"
 const NICK_MIN: int = 2
 const NICK_MAX: int = 16
 const DEFAULT_NICK: String = "Игрок"
@@ -102,6 +108,14 @@ var join_ms: int = -1
 var sent_bytes: Dictionary = {}
 
 var _peer: ENetMultiplayerPeer = null
+## Выделенный сервер (--server): хост — только мир, без своего героя-игрока.
+var dedicated: bool = false
+## Просить роутер открыть порт (UPnP): хост из меню и --server (кроме --no-upnp).
+var upnp_wanted: bool = false
+## Адрес для друзей из интернета ("" — не узнали) и что про него сказать.
+var public_address: String = ""
+var public_note: String = ""
+var _opener: PortOpener = null
 var _handlers: Dictionary = {}       ## Msg → Callable(sender: int, payload: PackedByteArray)
 var _accepted: Dictionary = {}       ## хост: принятые, но ещё не вошедшие пиры (держат слот)
 var _rejected: Dictionary = {}       ## хост: peer_id → мс отказа (отключим после REJECT_LINGER_MS)
@@ -153,7 +167,9 @@ func host(port: int, bind_ip: String, p_seed: int, session_name: String,
 		p_max_players: int = Balance.MP_MAX_PLAYERS) -> int:
 	if is_online():
 		leave()
-	max_players = clampi(p_max_players, 1, Balance.MP_MAX_PLAYERS)
+	# Выделенный сервер сам места не занимает: игроков — сколько обычно, плюс он.
+	var extra: int = 1 if dedicated else 0
+	max_players = clampi(p_max_players + extra, 1, Balance.MP_MAX_PLAYERS + extra)
 	var p: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	p.set_bind_ip(bind_ip)
 	var err: int = p.create_server(port, max_players - 1 + SPARE_CONNECTIONS)
@@ -172,9 +188,36 @@ func host(port: int, bind_ip: String, p_seed: int, session_name: String,
 	peers.clear()
 	peers[1] = {"peer": 1, "slot": 0, "uid": int(local_profile.get("uid", 0)), "nick": nick,
 			"look": int(local_profile.get("look", 0)) & 0xFFFF}
+	if dedicated:
+		peers[1]["nick"] = SERVER_NICK
+		peers[1]["look"] = SERVER_LOOK
+		session["nick"] = SERVER_NICK
 	set_process(true)
 	session_started.emit()
+	if upnp_wanted:
+		_open_public(port)
 	return OK
+
+
+## Игра через интернет: попросить роутер открыть порт и узнать внешний адрес.
+func _open_public(port: int) -> void:
+	public_address = ""
+	public_note = "Открываем порт %d на роутере…" % port
+	_opener = PortOpener.new()
+	_opener.name = "PortOpener"
+	add_child(_opener)
+	_opener.finished.connect(func(ok: bool, ip: String, note: String) -> void:
+		public_address = ("%s:%d" % [ip, port]) if ok and ip != "" and not PortOpener.is_private_or_cgnat(ip) else ""
+		if note != "":
+			public_note = "Через интернет: " + note
+		elif public_address != "":
+			public_note = "Друзья из интернета: «По IP» → %s" % public_address
+		else:
+			public_note = "Через интернет: внешний адрес не узнали — см. docs/server.md"
+		print("СЕТЬ: " + public_note)
+		public_address_changed.emit())
+	public_address_changed.emit()
+	_opener.open(port)
 
 
 # ------------------------------------------------------------------ КЛИЕНТ
@@ -210,6 +253,12 @@ func join(ip: String, port: int) -> int:
 
 ## Закончить сессию (хост закрывает сервер, клиент отключается).
 func leave(reason: String = "") -> void:
+	if _opener != null and is_instance_valid(_opener):
+		_opener.close()
+		_opener.queue_free()
+	_opener = null
+	public_address = ""
+	public_note = ""
 	if _peer != null:
 		_peer.close()
 	_peer = null
@@ -616,6 +665,7 @@ func _dispatch(data: PackedByteArray) -> void:
 # ------------------------------------------------------------------ КОМАНДНАЯ СТРОКА
 
 ## Флаги сети (§ 4.6): --mp-host[=порт], --mp-join=ip[:порт], --nick=, --look=,
+## --server[=порт] (выделенный сервер, см. docs/server.md), --name=, --max=N, --no-upnp,
 ## --mp-bind=ip, --mp-scenario=<имя|all>, --mp-clients=N, --mp-role=i,
 ## --mp-uid=N, --mp-proto=N (два последних — для тестов). Неизвестное игнорируется.
 static func parse_args(args: PackedStringArray) -> Dictionary:
@@ -625,6 +675,20 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			o["host_port"] = GAME_PORT
 		elif a.begins_with("--mp-host="):
 			o["host_port"] = _port_or(a.substr(10), GAME_PORT)
+		elif a == "--server":
+			# Выделенный сервер: хост без своего героя, порт открывается через UPnP.
+			o["dedicated"] = true
+			if not o.has("host_port"):
+				o["host_port"] = GAME_PORT
+		elif a.begins_with("--server="):
+			o["dedicated"] = true
+			o["host_port"] = _port_or(a.substr(9), GAME_PORT)
+		elif a.begins_with("--name="):
+			o["name"] = a.substr(7).strip_edges()
+		elif a.begins_with("--max="):
+			o["max"] = clampi(int(a.substr(6)), 1, 16)
+		elif a == "--no-upnp":
+			o["no_upnp"] = true
 		elif a.begins_with("--mp-join="):
 			var addr: String = a.substr(10).strip_edges()
 			var port: int = GAME_PORT
