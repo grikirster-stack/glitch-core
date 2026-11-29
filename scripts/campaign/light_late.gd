@@ -60,15 +60,14 @@ static func crystal_cell(row: int) -> Vector2i:
 	return Vector2i(World.beacon_cell.x + CampaignBase.SHAFT_X0 - 1, CampaignBase.floor_row() + row)
 
 
-## Ближайший ещё не накопанный кристалл цели. Нет цели — ближайший в стене.
-## Метка карточки смотрит сюда: клетка, до которой герой достаёт копкой.
+## Ближайший к герою ещё не накопанный кристалл — в колонке цели или в стене:
+## «Накопай 3 кристалла» засчитывает любые. Раньше метка держалась колонки цели,
+## и после двух верхних звала на дно ствола, хотя кристаллы стены светились рядом
+## (бот-ребёнок застревал там на 4 минуты, ADR-005 § 12.1).
 static func nearest_crystal() -> Vector2i:
-	var goal: Vector2i = _nearest_of(goal_cells(), true)
-	if goal.x >= 0:
-		return goal
-	var wall: Vector2i = _nearest_of(_wall_cells(), true)
-	if wall.x >= 0:
-		return wall
+	var any: Vector2i = _nearest_of(goal_cells() + _wall_cells(), true)
+	if any.x >= 0:
+		return any
 	return crystal_cell(int(CRYSTAL_ROWS[0]))
 
 

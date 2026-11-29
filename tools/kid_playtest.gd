@@ -251,6 +251,10 @@ func _dig_goal(c: String) -> void:
 	if near == Vector2.INF:
 		near = player.global_position
 	var target: Vector2i = _nearest_tile(want, near, 14)
+	# Как ребёнок: то, что светится рядом и достаётся рукой, — раньше дальней метки.
+	var close: Vector2i = _nearest_tile(want, player.global_position, 5)
+	if close.x >= 0 and world.cell_to_world(close).distance_to(player.global_position) <= REACH - 4.0:
+		target = close
 	if target.x < 0:
 		target = _nearest_tile(want, player.global_position, 20)
 	if target.x < 0:
@@ -673,9 +677,10 @@ func walk_to(x: float, tol: float = 8.0, timeout: float = 15.0) -> void:
 			if absf(player.global_position.x - last_x) < 2.0:
 				stuck += 1
 				jumps += 1
-				if jumps <= 2:
-					# Прыжок, а у стены — присоски: держим прыжок и направление.
-					await tap_key(KEY_W, 0.2 if jumps == 1 else 1.4)
+				if jumps <= 6:
+					# Прыжок, а у стены — присоски: держим прыжок и направление; у кромки
+					# отпускаем и прыгаем снова (так выбираются из ствола, campaign_light_5).
+					await tap_key(KEY_W, 0.2 if jumps == 1 else 0.9)
 				else:
 					tunnels += 1
 					var head: Vector2i = world.world_to_cell(player.global_position + Vector2(dir * 12.0, -6.0))
