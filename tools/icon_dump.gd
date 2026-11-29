@@ -1,170 +1,287 @@
 extends SceneTree
-## Иконка игры (#141; котики — ноябрь 2026): по рисунку детей — мордочка котика Пятныша
-## крупным планом: коричневое ушко, большое ушко с белым, бежевое пятно с полосками на
-## лбу, огромные синие глаза с бликами, розовый носик, рыжее и бежевое пятна на щёчках,
-## лапка с розовыми подушечками машет, жёлтая звёздочка, красный ошейник с бубенчиком.
-## Фон — небо Мурры на закате, бледный газовый гигант и споры.
+## Иконка игры (#141; котики — ноябрь 2026) — ПИКСЕЛЬ-АРТ по рисунку детей: мордочка
+## котика Пятныша крупным планом — коричневое ушко и большое светлое ушко, хохолок,
+## бежевое пятно на лбу с полосками, огромные синие глаза с бликами, розовый носик,
+## ротик «уголком», рыжее и бежевое пятна на щёчках, усы, лапка с розовыми подушечками,
+## жёлтая звёздочка, красный ошейник с золотым бубенчиком. Фон — закатное небо Мурры
+## ступенями с дизерингом, бледный газовый гигант и споры.
 ##
-## Рисунок — вектор (SVG ниже, координаты как у рисунка детей 768×504). Скрипт пишет
-## icon.svg и рендерит из него все PNG через Image.load_svg_from_string:
+## Единственный источник рисунка — карта 64×64 ниже (1 символ = 1 пиксель иконки).
+## Скрипт пишет из неё icon.svg (только <rect> по сетке) и рендерит все PNG из SVG:
 ##   godot --headless --path . --script res://tools/icon_dump.gd
 ## Выход:
-##   res://icon.svg                                 — иконка проекта, 128×128;
+##   res://icon.svg                                 — иконка проекта, 128×128 (2 px на клетку);
 ##   res://assets/icon/icon_192.png                 — Android launcher_icons/main_192x192;
-##   res://assets/icon/adaptive_foreground_432.png  — Android adaptive: котик и звезда;
+##   res://assets/icon/adaptive_foreground_432.png  — Android adaptive: котик и звёздочка;
 ##   res://assets/icon/adaptive_background_432.png  — Android adaptive: небо;
 ##   res://assets/icon/adaptive_monochrome_432.png  — Android 13+ (тематические иконки);
 ##   res://assets/icon/icon.ico                     — Windows: 16…256 px, PNG внутри;
-##   res://docs/img/app_icon.png                    — лист для README: 192/96/48/32 px
-##                                                    на тёмном и светлом фоне + adaptive в круге.
+##   res://docs/img/app_icon.png                    — лист для README.
+## Края чёткие (целое число пикселей на клетку); скрипт проверяет, что в PNG нет цветов
+## вне палитры — то есть нет размытых краёв.
+
+## Сторона сетки рисунка в клетках.
+const N: int = 64
 
 const OUT_ICON: String = "res://assets/icon/"
 const OUT_SHEET: String = "res://docs/img/app_icon.png"
-const ICO_SIZES: Array[int] = [16, 32, 48, 64, 128, 256]
+
+const PAL: Dictionary = {
+	"k": "#1E1719",
+	"W": "#FFFFFF",
+	"B": "#2E6FD8",
+	"D": "#1C3F9E",
+	"P": "#0E1330",
+	"L": "#6FB6F6",
+	"s": "#6E4636",
+	"i": "#B98A84",
+	"o": "#E8B48C",
+	"O": "#C9875A",
+	"t": "#DCC3AA",
+	"f": "#E8C9AE",
+	"r": "#E59A5C",
+	"n": "#F4ABA8",
+	"m": "#E07878",
+	"c": "#C8302E",
+	"Y": "#E8B030",
+	"y": "#FFF3C0",
+	"S": "#F9D36A",
+	"e": "#8A6A5A",
+	"x": "#14101A",
+	"1": "#6B4C9A",   # небо, ступень 1
+	"2": "#7E5AA8",   # небо, ступень 2
+	"3": "#9367B2",   # небо, ступень 3
+	"4": "#AC76B8",   # небо, ступень 4
+	"5": "#C487B9",   # небо, ступень 5
+	"6": "#DA9FB8",   # небо, ступень 6
+	"7": "#EDB6B3",   # небо, ступень 7
+	"8": "#F6C6B0",   # небо, ступень 8
+	"M": "#F3D9A8",   # газовый гигант (бледный, на закате)
+	"N": "#DDBB8E",   # его тень
+	"*": "#FFF6D8",   # споры
+}
+
+## Котик и звёздочка (пробел — прозрачно, там видно небо).
+const FG: Array[String] = [
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"               kk                                               ",
+	"               kkk                                              ",
+	"               kkskk                                            ",
+	"               kksskk                                           ",
+	"       k       kkssskk                                          ",
+	"      kSk      kkissskk    k    k                               ",
+	"      kSk   kk kksissskk   kkkkkk                               ",
+	"   kkkSSSkkkk  kksisssskk kkkkkk kkk                   kkkkkkkkk",
+	"    kSSSSSk    kksissssskkk     WWfkkkkk     kkkkkkkkkkkkkkkkkkk",
+	"     kSSSk     kksisssssskkWWWWWWffkkkkkkkkkkkkkkkkkWWWWWWWWWkk ",
+	"    kSSkSSk    kksiisssskkkWWWWWffffkkkkkkWWWWWWWWWWWWWWWWWWWek ",
+	"    kSk kSk    kkssisskkkWWkkkkkfffffffffWWWWWWWWWWWWWWWWWWeee  ",
+	"    kk   kk    kkssikkkooWWWWWWffffffffffWWWWWWWWWWWWWWWWeeekk  ",
+	"    kk    kkkk kksskoooooWWWWWWWfffffffffWWWWWWWWWWWWWeeeeWkk   ",
+	"    k        kWWkkkoooooWWWWWWWWWfffffffWWWWWWWWWWWWeeeWWWkkW   ",
+	"            kkkkkooooooWWWWWWWWWWWrrrrrWWWWWWWWWWWeeeWWWWWkk    ",
+	"             WWkkoooooWWxkkkkkWWWWWWWWWWWWWWWWWWeeeWWWWWWkkW    ",
+	"             WWWkkWWWWWkkBBBBBkkWWWWWWkkkkkWWWeeeWWWWWWWkkW     ",
+	"             WkWWWWWWWxkWWBBBBBkWWWWkkBBBBBkkWeWWWWWWWWWkkW     ",
+	"             WkkkWWWWWkBWWBBPPBBkWWWkWWBBBBBkWWWWWWWWWWkkW      ",
+	"             kkkkWWWWxkBBBBPPPPBkWWkBWWBBPPBBkWWWWWWWWkkWW      ",
+	"             kkkkWWWWxkBBBDPPPPDkWWkBBBBPPPPBkWWWWWWWWkkW       ",
+	"       kkkkkkkkkkWWWWWkBBDDDPPDDkWWkBBBDPPPPDkWWWWWWWkkWW       ",
+	"      kkkkkkkkkkWWWWWWkLBDDDDDWDkWWkBBDDDPPDDkWWWWWWtktWWW      ",
+	"      kWWWWWWWWkkWWWWWWkLLDDDDDkWWWkLBDDDDDWDkWWWttttttttWW     ",
+	"      kWnnnnnWWWkkOOOOOkkLLLLDkknnWWkLLDDDDDkWWWttttttttttW     ",
+	"      kkWnWnWnWWWkkOOOOOWkkkkkWmnnmWkkLLLLDkkWWtttttttttttWW    ",
+	"       kkWnnnWWWWWkkOOOOWWWWWWWWnnWWWWkkkkkWWWtttttttttttttW    ",
+	"       kkknnnWWWWWWkkOOOWWWWWWWWWWWWWWWWWWWWWWtttttttttttWWW    ",
+	"        kkknWWWWWWWWkkOOWWWWWWWkWWWWWWWWWWWWWWttttttttttttWW    ",
+	"         kkkWWWWWWWWWkkOWWWWWWkkkkWWWWWWWWWWWWtttttttkkkkkkkW   ",
+	"          kkkWWWWWWWWWkkWWWWWWkkWkWWWWWWWWWWWWtttttttkkttWWkk   ",
+	"           kkWWWWWWWWWkkWWWWWWkWWWkWWWWWWWWWWWtttttttkkkkkWW    ",
+	"            kkWWWWWWWWWkkWWWWWWWWWWWWWWWWWWWWWWtttttkkkktWkkk   ",
+	"             kkWWWWWWWWWkWccWWWWWWWWWWWWWWWWWWWWtkkkkkttWWW kk  ",
+	"              kkWWWWWWWWkkccccWkkWWWWccckWWWWWWWkktttWWWWW      ",
+	"               kkWWWWWWWW WccccckkcccccckkkkkkWWWWWWWWWW        ",
+	"                kkWWWWWW    ccckkkcccWWWWWWWWWWWWWWWWW          ",
+	"                 kkWWWWW     kkYyYkcccc  WWWWWWWWW              ",
+	"                  kkWWWW      kYYYk                             ",
+	"                   kkWW       kkYkk                             ",
+	"                    kWW        kkk                              ",
+	"                    kkW                                         ",
+	"                     kk                                         ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+	"                                                                ",
+]
+
+## Споры в небе (клетки; за пределами 0..63 — только для фона adaptive-иконки).
+const SPORES: Array[Vector2i] = [
+	Vector2i(8, 4), Vector2i(28, 5), Vector2i(60, 27), Vector2i(4, 52), Vector2i(60, 58),
+	Vector2i(22, 60), Vector2i(46, 59), Vector2i(-10, 20), Vector2i(74, 40), Vector2i(30, -12),
+]
+## Газовый гигант: центр и радиус в клетках.
+const GIANT_C: Vector2 = Vector2(53.5, 9.5)
+const GIANT_R: float = 6.5
+
+## Adaptive-иконка Android: 432 px, безопасная зона — круг 264 в центре. Котик — 3 px
+## на клетку: сетка 64×64 занимает 192 px с отступом 120 (120..312).
 const AD_SIZE: int = 432
-## Безопасная зона adaptive-иконки (Android): круг 264 px в центре слоя 432.
-const AD_SAFE: int = 264
-## Середина рисунка котика (в координатах рисунка детей) и куда её ставим.
-const ART_C: Vector2 = Vector2(374.0, 263.0)
+const AD_CELL: int = 3
+const AD_ORIGIN: int = 120
+## Размеры Windows .ico.
+const ICO_SIZES: Array[int] = [16, 32, 48, 64, 128, 256]
 
-## Фон 768×768: закатное небо Мурры, бледный гигант, споры.
-const BG: String = """<defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-<stop offset="0" stop-color="#7E5AA8"/><stop offset="0.55" stop-color="#C98BB9"/><stop offset="1" stop-color="#F6C6B0"/>
-</linearGradient></defs>
-<rect width="768" height="768" fill="url(#sky)"/>
-<circle cx="640" cy="120" r="70" fill="#F3D9A8" opacity="0.55"/>
-<g fill="#FFF6D8" opacity="0.9"><circle cx="560" cy="60" r="5"/><circle cx="700" cy="250" r="4"/><circle cx="60" cy="640" r="5"/><circle cx="720" cy="690" r="4"/><circle cx="420" cy="40" r="3"/><circle cx="250" cy="720" r="4"/></g>"""
-
-## Котик и звёздочка (координаты рисунка детей 768×504).
-const FG: String = """<g stroke="#1A1418" stroke-linecap="round" stroke-linejoin="round">
-<!-- голова: белая шёрстка -->
-<path d="M170 190 C 200 150, 260 140, 320 128 L 400 112 L 500 125 L 735 100 L 640 260 C 690 320, 690 380, 640 410 C 600 440, 520 440, 450 432 C 400 440, 330 432, 300 410 C 250 380, 205 320, 185 270 C 175 240, 165 215, 170 190 Z" fill="#FFFFFF" stroke="none"/>
-<!-- правое ухо: белое внутри, длинная бурая линия -->
-<path d="M495 125 L 735 100 L 598 280" fill="none" stroke-width="9"/>
-<path d="M528 218 C 580 190, 640 165, 692 140" fill="none" stroke="#8A6A5A" stroke-width="7"/>
-<!-- правая щека: бежевое пушистое пятно -->
-<path d="M560 285 C 600 260, 640 280, 650 300 L 668 322 L 640 330 L 662 345 L 636 352 C 650 380, 640 395, 615 398 L 600 405 C 560 410, 528 395, 522 365 C 515 330, 528 300, 560 285 Z" fill="#DCC3AA" stroke="none"/>
-<!-- лоб: бежево-рыжее пятно с полосками -->
-<path d="M368 150 C 372 118, 410 108, 445 112 C 470 118, 480 140, 474 165 C 466 188, 430 196, 402 190 C 380 186, 366 170, 368 150 Z" fill="#E8C9AE" stroke="none"/>
-<path d="M376 172 C 400 190, 450 192, 472 168 C 468 186, 440 198, 404 194 C 388 190, 378 182, 376 172 Z" fill="#E59A5C" stroke="none"/>
-<path d="M414 104 L 416 130 M 434 114 L 434 134 M 452 120 L 452 136 M 470 124 L 470 134" fill="none" stroke-width="7"/>
-<!-- хохолок сверху -->
-<path d="M318 112 L 328 84 L 340 106 L 352 92 L 360 110 L 376 82 L 384 100 L 398 108" fill="none" stroke-width="4"/>
-<!-- левое ухо: тёмно-коричневое -->
-<path d="M205 195 L 203 26 L 318 130 C 290 140, 250 160, 205 195 Z" fill="#6E4636" stroke-width="7"/>
-<path d="M222 78 C 228 110, 236 140, 240 160" fill="none" stroke="#B98A84" stroke-width="5"/>
-<!-- под ухом рыжее пятно -->
-<path d="M205 196 C 230 172, 268 156, 300 150 C 300 175, 280 200, 250 206 C 230 210, 214 206, 205 196 Z" fill="#E8B48C" stroke="none"/>
-<!-- левая щека: рыже-коричневое пятно -->
-<path d="M222 292 C 245 280, 280 290, 290 315 C 296 340, 288 362, 275 372 C 255 360, 236 335, 222 292 Z" fill="#C9875A" stroke="none"/>
-<!-- контур головы слева и бровка -->
-<path d="M168 186 C 190 190, 205 200, 218 214" fill="none" stroke-width="6"/>
-<path d="M330 146 C 342 142, 356 144, 366 150" fill="none" stroke-width="5"/>
-<path d="M495 125 L 500 126" fill="none" stroke-width="9"/>
-<!-- усы -->
-<path d="M182 226 L 214 236 M 172 242 L 210 250 M 168 258 L 204 262" fill="none" stroke-width="3"/>
-<path d="M600 350 C 630 348, 660 352, 682 360 M 604 366 C 636 370, 664 380, 690 392" fill="none" stroke-width="3.5"/>
-<path d="M548 404 C 570 396, 590 386, 606 380 M 586 396 C 600 390, 616 384, 632 372" fill="none" stroke-width="5"/>
-<!-- глаза -->
-<ellipse cx="316" cy="248" rx="56" ry="53" fill="#14101A" stroke="none"/>
-<ellipse cx="316" cy="250" rx="45" ry="43" fill="#2E6FD8" stroke="none"/>
-<ellipse cx="320" cy="262" rx="38" ry="30" fill="#1C3F9E" stroke="none"/>
-<circle cx="322" cy="258" r="20" fill="#0E1330" stroke="none"/>
-<circle cx="302" cy="230" r="14" fill="#FFFFFF" stroke="none"/>
-<circle cx="338" cy="274" r="5" fill="#FFFFFF" stroke="none"/>
-<path d="M283 268 C 290 284, 305 292, 322 292" fill="none" stroke="#6FB6F6" stroke-width="5"/>
-<ellipse cx="460" cy="262" rx="56" ry="53" fill="#14101A" stroke="none"/>
-<ellipse cx="460" cy="264" rx="45" ry="43" fill="#2E6FD8" stroke="none"/>
-<ellipse cx="464" cy="276" rx="38" ry="30" fill="#1C3F9E" stroke="none"/>
-<circle cx="466" cy="272" r="20" fill="#0E1330" stroke="none"/>
-<circle cx="440" cy="243" r="14" fill="#FFFFFF" stroke="none"/>
-<circle cx="482" cy="288" r="5" fill="#FFFFFF" stroke="none"/>
-<circle cx="470" cy="262" r="3" fill="#E8584A" stroke="none"/>
-<circle cx="452" cy="282" r="2.5" fill="#F2C14A" stroke="none"/>
-<path d="M427 282 C 434 298, 449 306, 466 306" fill="none" stroke="#6FB6F6" stroke-width="5"/>
-<!-- носик и ротик -->
-<path d="M362 298 C 372 290, 392 290, 400 298 C 400 312, 390 322, 381 324 C 372 322, 362 312, 362 298 Z" fill="#F4ABA8" stroke="none"/>
-<path d="M372 312 C 378 318, 386 318, 392 312" fill="none" stroke="#E07878" stroke-width="3"/>
-<path d="M356 356 L 372 344 L 388 356" fill="none" stroke-width="5"/>
-<!-- лапка с подушечками -->
-<path d="M268 494 C 220 420, 150 360, 104 310 C 92 292, 104 270, 128 268 C 150 266, 172 268, 186 276 C 230 300, 270 350, 300 402 L 300 408 C 280 440, 275 470, 268 494 Z" fill="#FFFFFF" stroke="none"/>
-<path d="M268 494 C 220 420, 150 360, 104 310 C 92 292, 104 270, 128 268 C 150 266, 172 268, 186 276 C 230 300, 270 350, 300 402" fill="none" stroke-width="8"/>
-<ellipse cx="152" cy="324" rx="18" ry="16" fill="#F4A7A8" stroke="none"/>
-<ellipse cx="124" cy="301" rx="7" ry="6" fill="#F4A7A8" stroke="none"/>
-<ellipse cx="138" cy="292" rx="7" ry="6" fill="#F4A7A8" stroke="none"/>
-<ellipse cx="154" cy="295" rx="7" ry="6" fill="#F4A7A8" stroke="none"/>
-<!-- ошейник с бубенчиком -->
-<path d="M318 402 C 335 420, 360 428, 380 428 C 410 428, 432 418, 452 410 L 520 414" fill="none" stroke-width="6"/>
-<path d="M322 404 C 338 418, 360 424, 380 424 C 408 424, 430 414, 450 408" fill="none" stroke="#C8302E" stroke-width="12"/>
-<circle cx="372" cy="428" r="19" fill="#E8B030" stroke-width="4"/>
-<path d="M360 432 L 384 432 M 372 432 L 372 444" fill="none" stroke-width="4"/>
-<circle cx="365" cy="420" r="5" fill="#FFF3C0" stroke="none"/>
-</g>
-<!-- звёздочка -->
-<path d="M72 35 L 88 78 L 132 74 L 100 104 L 116 150 L 76 126 L 40 160 L 50 114 L 12 98 L 58 86 Z" fill="#F9D36A" stroke="#1A1418" stroke-width="7" stroke-linejoin="round"/>
-<path d="M128 150 L 140 162" stroke="#1A1418" stroke-width="6" stroke-linecap="round"/>"""
+var _fg: Array = []
 
 
 func _init() -> void:
 	var ok: bool = true
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_ICON))
-	var svg_full: String = _svg(true, true, 1.0, false)
-	_write_text("res://icon.svg", _svg(true, true, 1.0, false, 128))
+
+	# 1) icon.svg — полная иконка N×N клеток, 128×128 px.
+	var svg_full: String = _svg(Rect2i(0, 0, N, N), 128, true, true, false)
+	_write_text("res://icon.svg", svg_full)
+
+	# 2) Android: обычная 192 и слои adaptive 432.
 	var icon192: Image = _render(svg_full, 192)
 	ok = _save(icon192, OUT_ICON + "icon_192.png") and ok
-	# Adaptive: котик ужат так, чтобы целиком лечь в безопасный круг.
-	var s: float = 0.55
-	var fg: Image = _render(_svg(false, true, s, false), AD_SIZE)
-	var bg: Image = _render(_svg(true, false, 1.0, false), AD_SIZE)
-	var mono: Image = _mono(fg)
+	var ad_view: Rect2i = _adaptive_view()
+	var fg: Image = _render(_svg(ad_view, AD_SIZE, false, true, false), AD_SIZE)
+	var bg: Image = _render(_svg(ad_view, AD_SIZE, true, false, false), AD_SIZE)
+	var mono: Image = _render(_svg(ad_view, AD_SIZE, false, true, true), AD_SIZE)
 	ok = _save(fg, OUT_ICON + "adaptive_foreground_432.png") and ok
 	ok = _save(bg, OUT_ICON + "adaptive_background_432.png") and ok
 	ok = _save(mono, OUT_ICON + "adaptive_monochrome_432.png") and ok
 	ok = _check_safe_zone(fg) and ok
+
+	# 3) Windows .ico — PNG внутри (так умеет и Windows Vista+, и экспорт Godot).
 	var ico_imgs: Array[Image] = []
-	for sz in ICO_SIZES:
-		ico_imgs.append(_render(svg_full, sz))
+	for s in ICO_SIZES:
+		ico_imgs.append(_render(svg_full, s))
 	ok = _write_ico(ico_imgs, OUT_ICON + "icon.ico") and ok
+
+	# 4) Лист предпросмотра для README.
 	ok = _save(_sheet(svg_full, fg, bg), OUT_SHEET) and ok
+
+	# Проверка: в каждом PNG только цвета палитры (края не размыты).
+	var checks: Dictionary = {"icon_192": icon192, "fg": fg, "bg": bg, "mono": mono}
+	for s in [16, 32, 48, 96]:
+		checks["icon_%d" % s] = _render(svg_full, s)
+	for key in checks:
+		var bad: int = _off_palette(checks[key])
+		print("ПАЛИТРА %s: %s" % [key, "ok" if bad == 0 else "%d пикселей вне палитры" % bad])
+		ok = ok and bad == 0
 	print("ИТОГ icon_dump: %s" % ("ok" if ok else "ОШИБКИ"))
 	quit(0 if ok else 1)
 
 
-## SVG 768×768 (size — ширина и высота в файле). Котик: середина рисунка в центр,
-## масштаб k вокруг центра.
-func _svg(with_bg: bool, with_fg: bool, k: float, _mono_unused: bool, size: int = 768) -> String:
-	var out: String = '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 768 768">\n' % [size, size]
-	out += "<!-- ГЛИТЧ-КОРЕ: котик Пятныш машет лапкой (рисунок детей). Сгенерировано tools/icon_dump.gd — правьте рисунок там. -->\n"
-	if with_bg:
-		out += BG + "\n"
+# ------------------------------------------------------------------ РИСУНОК
+
+## Символ переднего плана в клетке (x, y); ниже сетки плечи продолжаются гладкой
+## строкой 13 (без нагрудника) — для adaptive-иконки, где видно больше вниз.
+func _fg_at(x: int, y: int) -> String:
+	if x < 0 or x >= N or y < 0 or y >= N:
+		return ""
+	var ch: String = FG[y][x]
+	return "" if ch == " " else ch
+
+
+## Символ фона в клетке: закатное небо ступенями (дизеринг Байера 2×2 на стыках),
+## бледный газовый гигант, споры. Определён на любой клетке (и за краем — для adaptive).
+func _bg_at(x: int, y: int) -> String:
+	if SPORES.has(Vector2i(x, y)):
+		return "*"
+	var p: Vector2 = Vector2(x + 0.5, y + 0.5)
+	var d: Vector2 = p - GIANT_C
+	if d.length() < GIANT_R:
+		return "N" if d.x + d.y > 3.0 else "M"
+	var t: float = clampf(float(y + 4) / float(N + 8), 0.0, 1.0) * 7.0
+	var base: int = int(floor(t))
+	var bayer: Array = [0.125, 0.625, 0.875, 0.375]
+	if t - float(base) > bayer[(y & 1) * 2 + (x & 1)]:
+		base += 1
+	return str(clampi(base, 0, 7) + 1)
+
+
+## SVG из <rect> на сетке клеток: view — какие клетки, size — сторона в px.
+## mono — силуэт для монохромной иконки: всё белым, визор (с глитчем) и ворот вырезаны.
+func _svg(view: Rect2i, size: int, with_bg: bool, with_fg: bool, mono: bool) -> String:
+	var lines: PackedStringArray = []
+	lines.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%d %d %d %d" shape-rendering="crispEdges">' % [
+		size, size, view.position.x, view.position.y, view.size.x, view.size.y])
+	lines.append("<!-- ГЛИТЧ-КОРЕ: котик Пятныш машет лапкой (пиксель-арт по рисунку детей). Сгенерировано tools/icon_dump.gd — правьте карту там. -->")
+	for y in range(view.position.y, view.end.y):
+		var x: int = view.position.x
+		while x < view.end.x:
+			var ch: String = _cell(x, y, with_bg, with_fg, mono)
+			var run: int = 1
+			while x + run < view.end.x and _cell(x + run, y, with_bg, with_fg, mono) == ch:
+				run += 1
+			if ch != "":
+				var col: String = "#FFFFFF" if mono else PAL[ch]
+				lines.append('<rect x="%d" y="%d" width="%d" height="1" fill="%s"/>' % [x, y, run, col])
+			x += run
+	lines.append("</svg>")
+	return "\n".join(lines) + "\n"
+
+
+func _cell(x: int, y: int, with_bg: bool, with_fg: bool, mono: bool) -> String:
 	if with_fg:
-		out += '<g transform="translate(384 384) scale(%.3f) translate(%.1f %.1f)">\n' % [k, -ART_C.x, -ART_C.y]
-		out += FG + "\n</g>\n"
-	return out + "</svg>\n"
+		var f: String = _fg_at(x, y)
+		if mono and f in ["k", "x", "P", "D", "B", "L"]:
+			f = ""
+		if f != "":
+			return f
+	return _bg_at(x, y) if with_bg else ""
 
 
+## Вид adaptive-иконки в клетках: 432 px при 16 px на клетку, клетка (0,0) — на 88 px.
+## Начало вида дробное (−5.5), поэтому берём целые клетки с запасом (28 клеток = 448 px),
+## а _render обрезает по 8 px с каждой стороны.
+func _adaptive_view() -> Rect2i:
+	var o: int = AD_ORIGIN / AD_CELL
+	return Rect2i(-o, -o, AD_SIZE / AD_CELL, AD_SIZE / AD_CELL)
+
+
+## Рендер SVG в PNG стороной size. Полная иконка (128 px, 16 клеток) масштабируется
+## в size/128 — при size, кратном 16, это целое число пикселей на клетку.
+## Adaptive-слой (вид 28 клеток) рендерится в 448 px и обрезается до 432: клетка 0 → 88 px.
 func _render(svg: String, size: int) -> Image:
 	var img: Image = Image.new()
-	img.load_svg_from_string(svg, float(size) / 768.0)
+	if size == AD_SIZE:
+		# Вид adaptive — целые клетки по AD_CELL px: рендер один к одному.
+		img.load_svg_from_string(svg, 1.0)
+		img.convert(Image.FORMAT_RGBA8)
+		return img
+	# Целое число пикселей на клетку: размер не кратен N (16, 48 px) — рисуем
+	# в ближайшем кратном и уменьшаем nearest: края чёткие, цвета — палитры.
+	var base: int = maxi(N, int(ceil(float(size) / float(N))) * N)
+	img.load_svg_from_string(svg, float(base) / 128.0)
 	img.convert(Image.FORMAT_RGBA8)
+	if base != size:
+		img.resize(size, size, Image.INTERPOLATE_NEAREST)
 	return img
 
 
-## Монохромный слой Android 13+: контуры — белые, заливки — полупрозрачные.
-func _mono(fg: Image) -> Image:
-	var m: Image = fg.duplicate()
-	for y in m.get_height():
-		for x in m.get_width():
-			var c: Color = m.get_pixel(x, y)
-			if c.a <= 0.0:
-				continue
-			var dark: bool = c.get_luminance() < 0.35
-			m.set_pixel(x, y, Color(1, 1, 1, c.a * (1.0 if dark else 0.38)))
-	return m
+# ------------------------------------------------------------------ ЛИСТ ПРЕДПРОСМОТРА
 
-
-## Лист для README: тёмная и светлая полоса, иконка 192/96/48/32 и adaptive в круге.
+## Две полосы (тёмная #1E1719 и светлая #F3E2C8): иконка 192, 96, 48, 32 px и
+## adaptive-иконка Android под круглой маской (видимая область 288 px → 192).
 func _sheet(svg_full: String, fg: Image, bg: Image) -> Image:
 	var sizes: Array[int] = [192, 96, 48, 32]
 	var pad: int = 32
@@ -176,7 +293,7 @@ func _sheet(svg_full: String, fg: Image, bg: Image) -> Image:
 	var sheet: Image = Image.create_empty(w, band * 2, false, Image.FORMAT_RGBA8)
 	var round_icon: Image = _adaptive_preview(fg, bg, 192)
 	for i in 2:
-		var back: Color = Color("#1E1719") if i == 0 else Color("#F3E2C8")
+		var back: Color = Color(PAL["k"]) if i == 0 else Color("#F3E2C8")   # уголь / горизонт дня
 		sheet.fill_rect(Rect2i(0, band * i, w, band), back)
 		var x: int = pad
 		for s in sizes:
@@ -187,14 +304,15 @@ func _sheet(svg_full: String, fg: Image, bg: Image) -> Image:
 	return sheet
 
 
-## Как лаунчер покажет adaptive-иконку: видимые 288 px из 432 под круглой маской.
+## Как лаунчер покажет adaptive-иконку: фон + передний план, видимые 288 px из 432,
+## уменьшение до size (nearest, только для предпросмотра) и круглая маска.
 func _adaptive_preview(fg: Image, bg: Image, size: int) -> Image:
 	var comp: Image = bg.duplicate()
 	comp.blend_rect(fg, Rect2i(0, 0, AD_SIZE, AD_SIZE), Vector2i.ZERO)
 	var vis: int = 288
 	var o: int = (AD_SIZE - vis) / 2
 	var crop: Image = comp.get_region(Rect2i(o, o, vis, vis))
-	crop.resize(size, size, Image.INTERPOLATE_LANCZOS)
+	crop.resize(size, size, Image.INTERPOLATE_NEAREST)
 	var r: float = size * 0.5
 	for y in size:
 		for x in size:
@@ -203,16 +321,37 @@ func _adaptive_preview(fg: Image, bg: Image, size: int) -> Image:
 	return crop
 
 
-## Котик и звезда adaptive-иконки целиком внутри безопасного круга (264 px в центре).
-func _check_safe_zone(fg: Image) -> bool:
-	var c: float = float(AD_SIZE) * 0.5
-	var r: float = float(AD_SAFE) * 0.5
+# ------------------------------------------------------------------ ПРОВЕРКИ И ЗАПИСЬ
+
+## Сколько пикселей не совпадают ни с одним цветом палитры (или полупрозрачны).
+func _off_palette(img: Image) -> int:
+	var allowed: Dictionary = {}
+	for ch in PAL:
+		allowed[Color(PAL[ch]).to_rgba32() | 0xFF] = true
+	allowed[Color.WHITE.to_rgba32()] = true
 	var bad: int = 0
-	for y in AD_SIZE:
-		for x in AD_SIZE:
-			if fg.get_pixel(x, y).a8 > 8 and Vector2(x + 0.5 - c, y + 0.5 - c).length() > r:
+	for y in img.get_height():
+		for x in img.get_width():
+			var c: Color = img.get_pixel(x, y)
+			if c.a8 == 0:
+				continue
+			if c.a8 != 255 or not allowed.has(c.to_rgba32()):
 				bad += 1
-	print("БЕЗОПАСНАЯ ЗОНА adaptive (круг %d px): %s" % [AD_SAFE, "ok" if bad == 0 else "%d px снаружи" % bad])
+	return bad
+
+
+## Передний план adaptive-иконки весь внутри центральных 264 px, кроме плеч,
+## которые нарочно уходят вниз за край (их может срезать маска — так и задумано).
+func _check_safe_zone(fg: Image) -> bool:
+	var lo: int = (AD_SIZE - 264) / 2
+	var hi: int = lo + 264
+	var shoulders_y: int = AD_ORIGIN + N * AD_CELL
+	var bad: int = 0
+	for y in shoulders_y:
+		for x in AD_SIZE:
+			if fg.get_pixel(x, y).a8 > 0 and (x < lo or x >= hi or y < lo):
+				bad += 1
+	print("БЕЗОПАСНАЯ ЗОНА adaptive (котик и звезда в %d..%d px): %s" % [lo, hi, "ok" if bad == 0 else "%d px снаружи" % bad])
 	return bad == 0
 
 
@@ -238,18 +377,18 @@ func _write_ico(imgs: Array[Image], path: String) -> bool:
 	if f == null:
 		print("ОШИБКА записи %s" % path)
 		return false
-	f.store_16(0)
-	f.store_16(1)
+	f.store_16(0)               # зарезервировано
+	f.store_16(1)               # тип: иконка
 	f.store_16(imgs.size())
 	var offset: int = 6 + 16 * imgs.size()
 	for i in imgs.size():
 		var s: int = imgs[i].get_width()
-		f.store_8(0 if s >= 256 else s)
-		f.store_8(0 if s >= 256 else s)
-		f.store_8(0)
-		f.store_8(0)
-		f.store_16(1)
-		f.store_16(32)
+		f.store_8(0 if s >= 256 else s)   # ширина (0 = 256)
+		f.store_8(0 if s >= 256 else s)   # высота
+		f.store_8(0)            # цветов в палитре
+		f.store_8(0)            # зарезервировано
+		f.store_16(1)           # плоскостей
+		f.store_16(32)          # бит на пиксель
 		f.store_32(datas[i].size())
 		f.store_32(offset)
 		offset += datas[i].size()
