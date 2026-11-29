@@ -109,6 +109,9 @@ const MP_REGISTRY: Dictionary = {
 		"timeout_ms": 240000, "manual": true,
 		"desc": "N героев в своих тёмных точках с 3 лампами, бьют подошедших; ночь штатным директором с формулами N: смерти, встречи и урон на героя, трафик"},
 	# mp_balance_siege снят: база была из ТЭЦ и буров (#170). Ручной прогон больше не зовёт файл.
+	"mp_dig_shot": {"file": "mp_dig_shot.gd", "title": "сеть: кадры подкопа у клиента", "clients": 1,
+		"timeout_ms": 120000, "manual": true, "windowed": true,
+		"desc": "хост копает ход до входа клиента (снимок) и после (дельты); кадры хоста и клиента в .work/mp_dig_*.png — фон хода должен совпадать"},
 	"mp_balance_mining": {"file": "mp_balance_mining.gd", "title": "баланс сети: добыча командой", "clients": 3,
 		"timeout_ms": 180000, "manual": true,
 		"desc": "N героев одновременно копают свои жилы железной руды своим швом (клиент — через прокси): с/ед от ЛКМ до руды в своём инвентаре"},
@@ -247,7 +250,12 @@ func _open_server(name: String) -> bool:
 ## Запустить клиента i (отдельный headless-процесс).
 func launch(i: int) -> void:
 	var uid: int = _sc.client_uid(i)
-	var args: PackedStringArray = PackedStringArray(["--headless", "--path",
+	# "windowed" в реестре — клиент с окном за экраном (кадры для глаз, ручные сценарии).
+	var lead: Array = ["--headless"]
+	if bool(MP_REGISTRY.get(mp_name, {}).get("windowed", false)):
+		lead = ["--windowed", "--position", "-10000,-10000", "--resolution", "1280x720",
+				"--audio-driver", "Dummy"]
+	var args: PackedStringArray = PackedStringArray(lead + ["--path",
 			ProjectSettings.globalize_path("res://"), "--",
 			"--mp-join=%s:%d" % [LOOPBACK, port], "--mp-role=%d" % i,
 			"--mp-scenario=%s" % mp_name, "--seed=%d" % int(scene.get("seed_value")),

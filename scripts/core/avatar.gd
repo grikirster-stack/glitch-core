@@ -232,11 +232,11 @@ static func random_cat_look(rng: RandomNumberGenerator) -> int:
 ## Словарь общий (кэш) и только для чтения: дополнять — через duplicate().
 static func layout(look: int, facing: int, walk: float, breath: float, move: float,
 		air: bool, work: bool) -> Dictionary:
-	var helm: int = (look >> 4) & 0xF
+	# Голова — через resolve: шлемы 0–3 старых профилей, чужих сборок и сценариев —
+	# котик той же по счёту головы (по сети и в двойнике космонавт больше не рисуется).
+	var helm: int = resolve(look, Profile.Look.HELMET)
 	var acc: int = (look >> 8) & 0xF
 	var pack: int = (look >> 12) & 0xF
-	if helm >= VARIANTS[1]:
-		helm = 0
 	if acc >= VARIANTS[2]:
 		acc = 0
 	if pack >= VARIANTS[3]:

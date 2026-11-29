@@ -1199,7 +1199,7 @@ class Runner extends Node:
 		return p
 
 
-	## Шаг: ведущая нога на 2 px вперёд (разница двух фаз), корпус кренится на 1 px.
+	## Шаг: ведущая лапка на 2 px вперёд (разница двух фаз), корпус — не дальше 1 px.
 	## Раскладка — body_layout, то же, что рисует Avatar. Поза задаётся прямо.
 	func _a3_stride() -> void:
 		var w0: float = player.walk_anim
@@ -1222,8 +1222,9 @@ class Runner extends Node:
 		player.on_ground = g0
 		var step: float = (fore["leg_front"] as Rect2).position.x - (back["leg_front"] as Rect2).position.x
 		var lean: float = (fore["torso"] as Rect2).position.x - (idle["torso"] as Rect2).position.x
-		_ok("шаг на 2 px и крен корпуса на 1 px",
-				is_equal_approx(step, 2.0) and is_equal_approx(lean, 1.0),
+		# Герой — котик (скафандра нет): лапка шагает на 2 px, корпус не кренится больше 1 px.
+		_ok("шаг на 2 px, корпус не дальше 1 px",
+				is_equal_approx(step, 2.0) and absf(lean) <= 1.0,
 				"нога %+.0f px, торс %+.0f px" % [step, lean])
 
 
