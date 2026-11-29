@@ -46,35 +46,38 @@ const PAL: Dictionary = {
 	"H": "#FFFFFF",   # блик в глазу
 	"n": "#FFAEC9",   # розовый носик и ушко изнутри
 	"Y": "#E3B341",   # золотой бубенчик
+	"r": "#E03A3A",   # красный ошейник
+	"S": "#FFE34A",   # жёлтая звёздочка
 }
 
-## Передний план: мордочка Пятныша — героя-котика по рисунку ребёнка: белый, коричневое
-## ушко и пятна, бежевое пятнышко на лбу, большие голубые глаза, розовый носик, золотой
-## бубенчик на ошейнике. Пробел — прозрачно (там видно небо).
+## Передний план — по рисунку детей для иконки (ноябрь 2026): котик Пятныш машет лапкой
+## с розовыми подушечками, рядом жёлтая звёздочка; коричневое и бежевое ушки, пятна,
+## большие тёмные глаза с голубым бликом, розовые щёчки и носик, красный ошейник с
+## золотым бубенчиком. Пробел — прозрачно (там видно небо).
 const FG: Array[String] = [
-	"  kk        kk  ",
-	" kssk      kWWk ",
-	" ksssk    kWnWk ",
-	" kssssWWWWWWWWk ",
-	" kssWWWttWWWWWk ",
-	"kWWWWWWttWWWWWWk",
-	"kWWkkkWWWWkkkWWk",
-	"kWkkuHkWWkkuHkWk",
-	"kWkkuukWWkkuukWk",
-	"ksWkkkWWWWkkkWWk",
-	"kssWWWWnnWWWWtWk",
-	"kssWWWWWkWWWWttk",
-	" kWWWWkkWkkWWWk ",
-	"  kWWWWWWWWWWk  ",
-	"   kkkkYYkkkk   ",
-	"       YY       ",
+	" S   k      kk  ",
+	"SSS ksk    ktk  ",
+	" S  kssk  kttk  ",
+	"    ksssWkkttWk ",
+	"   kWsWWWWWWWWWk",
+	" kkkWWWWWWWWWWWk",
+	"kWWkWkkkWWWkkkWk",
+	"knnkWkHkWWWkHkWk",
+	"knnkskkukWWkkukk",
+	"kWWkssWWWnWWWWtk",
+	" kWkWnWWkWkWWttk",
+	" kWWkWWWWWWWWttk",
+	"  kWkrrrrYrrrrk ",
+	"  kWkkkkkYkkkk  ",
+	"  kWWk          ",
+	"   kk           ",
 ]
 
 ## Глитч — ровно одна полоса: [строка, первая клетка, последняя клетка, сдвиг].
 ## Нижняя строка визора съезжает на 2 клетки назад, в ткань шлема: передний край
 ## сдвинутого куска — красный канал, дыра на старом месте — синий (кобальт). Всё внутри
 ## силуэта шлема, поэтому снаружи иконка остаётся чистым квадратом.
-const GLITCH: Array = [[13, 3, 12, -1]]
+const GLITCH: Array = []
 
 ## Споры в небе (клетки сетки; за пределами 0..15 — только для фона adaptive-иконки).
 const SPORES: Array[Vector2i] = [
