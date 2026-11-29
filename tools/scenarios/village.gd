@@ -6,7 +6,9 @@ extends ScenarioBase
 ##  * принёс часть — задание копится; принёс всё — награда в рюкзак и новое задание;
 ##  * хватает, чтобы сдать, — метка «?»;
 ##  * третье задание разведчика Уголька — элитры;
-##  * состояние деревни переживает сохранение и загрузку.
+##  * состояние деревни переживает сохранение и загрузку;
+##  * домики процедурные, из блоков: все разные, участки не налезают друг на друга,
+##    дверь ведёт в комнату, деревья и кусты садиков — настоящие растения мира.
 
 const SMITH: int = 1      ## Рыжик-кузнец: первое задание — медная руда
 const SCOUT: int = 2      ## Уголёк-разведчик: на третьем задании — элитры
@@ -27,6 +29,7 @@ func run() -> void:
 		if (h as VillageHouse).owner_index() < 0:
 			hero_home = h
 	ok("розовый домик героя по рисунку ребёнка", hero_home != null)
+	_check_blueprints(vc)
 	ok("шесть жителей в деревне", World.village_npcs.size() == Village.count()
 			and get_tree().get_nodes_in_group("village_cat").size() == Village.count(),
 			"%d" % World.village_npcs.size())
@@ -140,3 +143,90 @@ func _note_has(part: String) -> bool:
 		if String(n.get("text", "")).contains(part):
 			return true
 	return false
+
+
+## Чертежи домиков: улица этого мира и сотня сидов генератора.
+func _check_blueprints(vc: Vector2i) -> void:
+	var street: Array = []
+	var sigs: Dictionary = {}
+	for h in World.village_houses:
+		var vh: VillageHouse = h
+		if absf(vh.floor_left.y - float(vc.y * World.TILE)) < 1.0:
+			street.append(vh)
+		sigs[vh.signature()] = true
+	ok("пять домиков на улице, двух одинаковых нет", street.size() == 5
+			and sigs.size() == World.village_houses.size(), "%d улица, %d разных" % [street.size(), sigs.size()])
+	street.sort_custom(func(a: VillageHouse, b: VillageHouse) -> bool: return a.floor_left.x < b.floor_left.x)
+	var overlap: String = ""
+	var bad_door: String = ""
+	for i in street.size():
+		var a: VillageHouse = street[i]
+		var a_left: int = int(round(a.floor_left.x / float(World.TILE)))
+		if a.door_x() < float(a.main_c0) * VillageHouse.C or a.door_x() + VillageHouse.DOOR_W > float(a.main_c1) * VillageHouse.C:
+			bad_door += " %d" % a.owner_index()
+		if i + 1 < street.size():
+			var b: VillageHouse = street[i + 1]
+			var b_left: int = int(round(b.floor_left.x / float(World.TILE)))
+			if a_left + a.footprint().y > b_left + b.footprint().x:
+				overlap += " %d|%d" % [a.owner_index(), b.owner_index()]
+	ok("участки домиков не налезают друг на друга", overlap == "", overlap)
+	ok("дверь каждого дома — в его комнате", bad_door == "", bad_door)
+	var missing: String = ""
+	var garden_plants: int = 0
+	for vh in street:
+		var left: int = int(round((vh as VillageHouse).floor_left.x / float(World.TILE)))
+		for gp in (vh as VillageHouse).garden_plants():
+			garden_plants += 1
+			var want: float = float((left + int(gp[1])) * World.TILE) + World.TILE * 0.5
+			var found: bool = false
+			for p in World.plants:
+				if is_instance_valid(p) and absf((p as Plant).position.x - want) < 1.0 and (p as Plant).kind == String(gp[0]):
+					found = true
+			if not found:
+				missing += " %s@%d" % [String(gp[0]), left + int(gp[1])]
+	ok("кусты и деревья садиков — настоящие растения мира", missing == "", "%d в садах%s" % [garden_plants, missing])
+	# Генератор сам по себе: сто сидов на каждую профессию улицы.
+	var seen: Dictionary = {}
+	var roofs: Dictionary = {}
+	var trees: int = 0
+	var wings: int = 0
+	var two_floors: int = 0
+	var gardens: int = 0
+	var too_wide: int = 0
+	var same_again: bool = true
+	for st in [0, 1, 2, 3, 4]:
+		for k in 100:
+			var t: VillageHouse = VillageHouse.new()
+			t.style = st
+			var budget: int = 9 + k % 10
+			t.generate(1000 + k * 31 + st, budget)
+			var sig: String = t.signature()
+			seen[sig] = true
+			var fp: Vector2i = t.footprint()
+			if fp.y - fp.x > budget + 2:
+				too_wide += 1
+			for p in t.parts:
+				roofs[String(p["roof"])] = true
+				if int(p["r0"]) > 0:
+					two_floors += 1
+				if not bool(p["main"]):
+					wings += 1
+			if not t.garden.is_empty():
+				gardens += 1
+				if String(t.garden.get("tree", "")) != "":
+					trees += 1
+			var again: VillageHouse = VillageHouse.new()
+			again.style = st
+			again.generate(1000 + k * 31 + st, budget)
+			same_again = same_again and again.signature() == sig
+			t.free()
+			again.free()
+	ok("генератор: тот же сид — тот же дом (по сети у всех одинаково)", same_again)
+	ok("генератор: из 500 домов разных чертежей больше 300", seen.size() > 300, "%d" % seen.size())
+	ok("генератор: все крыши в ходу", roofs.has("gable") and roofs.has("steep") and roofs.has("flat")
+			and roofs.has("shed_l") and roofs.has("shed_r") and roofs.has("dome") and roofs.has("ledge"),
+			str(roofs.keys()))
+	ok("генератор: пристройки, вторые этажи, садики и деревья встречаются",
+			wings > 30 and two_floors > 60 and gardens > 80 and trees > 50,
+			"пристроек %d, этажей %d, садов %d, деревьев %d" % [wings, two_floors, gardens, trees])
+	ok("генератор: дом с садом влезает в свой участок", too_wide == 0, "%d шире" % too_wide)

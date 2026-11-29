@@ -164,8 +164,10 @@ func footprint() -> Vector2i:
 	var l: int = -1
 	var r: int = body_cols + 2
 	if not garden.is_empty():
-		l = mini(l, int(garden["c0"]) - 1)
-		r = maxi(r, int(garden["c1"]) + 1)
+		# Крона дерева шире его клетки — ещё две клетки наружу.
+		var crown: int = 2 if String(garden.get("tree", "")) != "" else 0
+		l = mini(l, int(garden["c0"]) - 1 - (crown if int(garden["side"]) < 0 else 0))
+		r = maxi(r, int(garden["c1"]) + 1 + (crown if int(garden["side"]) > 0 else 0))
 	if int(deco.get("bigbush", 0)) < 0:
 		l = mini(l, -2)
 	return Vector2i(l, r)
@@ -174,6 +176,16 @@ func footprint() -> Vector2i:
 ## Где стоит хозяин: колонка клетки от левого края корпуса (справа от дома).
 func npc_col() -> int:
 	return body_cols + 1
+
+
+## Отпечаток чертежа (для проверок «двух одинаковых не бывает»).
+func signature() -> String:
+	var bits: PackedStringArray = PackedStringArray()
+	for p in parts:
+		bits.append("%d-%d/%d-%d:%s" % [int(p["c0"]), int(p["c1"]), int(p["r0"]), int(p["r1"]), String(p["roof"])])
+	bits.append("w%d d%.0f c%s g%s t%s" % [windows.size(), door_left, str(not chimney.is_empty()),
+			str(garden.get("c1", 0) if not garden.is_empty() else "-"), String(garden.get("tree", ""))])
+	return " ".join(bits)
 
 
 ## Растения садика: [[вид Plant, колонка от левого края корпуса], …].
@@ -215,9 +227,9 @@ func generate(p_seed: int, budget: int) -> void:
 	# Садик сперва: под него место оставляем до того, как выбрать ширину дома.
 	var garden_p: float = {"garden": 1.0, "hero": 0.7, "elder": 0.5, "smith": 0.35, "alien": 0.45}.get(kind, 0.0)
 	var garden_cells: int = 0
-	if room >= 6 + 4 and r.randf() < garden_p:
-		garden_cells = r.randi_range(3, mini(6, room - 6 - 1))
-		room -= garden_cells + 1
+	if room >= 6 + 6 and r.randf() < garden_p:
+		garden_cells = r.randi_range(3, mini(5, room - 6 - 3))
+		room -= garden_cells + 3
 	var main_cols: int = r.randi_range(6, mini(9, room))
 	match kind:
 		"hero":
@@ -366,9 +378,11 @@ func generate(p_seed: int, budget: int) -> void:
 		garden = {"side": side, "c0": g0, "c1": g1, "fence": r.randf() < 0.75,
 				"bush": "bush", "bush_c": g1 - 1 if side < 0 else g0,
 				"tree": "", "tree_c": 0, "tulips": r.randi_range(2, 5), "tulip_seed": r.randi()}
-		if garden_cells >= 4 and r.randf() < (1.0 if kind == "garden" else 0.7):
+		if r.randf() < (1.0 if kind == "garden" else 0.75):
 			garden["tree"] = "apple" if r.randf() < 0.55 else "sakura"
-			garden["tree_c"] = g0 + 1 if side < 0 else g1 - 2
+			garden["tree_c"] = g0 if side < 0 else g1 - 1
+			if garden_cells <= 3:
+				garden["bush"] = ""
 	# Большой куст с цветами (как на рисунке) — у стены без садика.
 	var bush_side: int = 0
 	if kind == "hero":
