@@ -144,7 +144,12 @@ func _rmb_boost() -> void:
 func _takeoff() -> void:
 	clear_input()
 	player.gliding = false
-	var cx: int = World.world_to_cell(_start).x
+	# Взлёт с самой высокой точки трассы: впереди нет холма, в который упрёмся крылом.
+	var x0: int = World.world_to_cell(_start).x
+	var cx: int = x0
+	for x in range(x0, mini(x0 + RUN_TILES, World.W - 8)):
+		if _first_solid_y(x) < _first_solid_y(cx):
+			cx = x
 	stand_at_cell(Vector2i(cx, _first_solid_y(cx) - 1))
 	player.vel = Vector2.ZERO
 	await wait(0.4)
@@ -164,6 +169,30 @@ func _takeoff() -> void:
 	print("  [замер] взлёт с земли на фейерверке: %.1f клеток за 1.5 с" % rise)
 	ok("взлёт поднял выше 10 клеток", rise >= 10.0, "%.1f" % rise)
 	ok("взлёт потратил одну ракету", player.inv.count_of(IDs.I.FIREWORK) == have - 1)
+	clear_input()
+	# Взлёт вплотную к стене в 8 клеток: ракета тащит вверх вдоль стены, крылья не складываются.
+	player.gliding = false
+	player.boost_t = 0.0
+	var ground: int = _first_solid_y(cx)
+	stand_at_cell(Vector2i(cx, ground - 1))
+	player.vel = Vector2.ZERO
+	for dy in range(1, 9):
+		World.set_tile(cx + 1, ground - dy, IDs.T.STONE)
+	for dy in range(1, 12):
+		World.set_tile(cx, ground - 1 - dy, IDs.T.AIR)
+	await wait(0.4)
+	var yw: float = player.global_position.y
+	hold(KEY_D)
+	await _tap(KEY_F)
+	top = yw
+	for i in 30:
+		await wait(0.05)
+		top = minf(top, player.global_position.y)
+	var wall_rise: float = (yw - top) / float(World.TILE)
+	print("  [замер] взлёт у стены: %.1f клеток" % wall_rise)
+	ok("у стены ракета вытаскивает наверх (выше стены в 8 клеток)", wall_rise >= 8.0, "%.1f" % wall_rise)
+	for dy in range(1, 9):
+		World.set_tile(cx + 1, ground - dy, IDs.T.AIR)
 	clear_input()
 
 
@@ -203,7 +232,8 @@ func _ceiling() -> void:
 	await _launch()
 	var hi: Vector2 = Vector2(_start.x, -(Balance.FIREWORK_CEILING + 4.0) * float(World.TILE))
 	player.global_position = hi
-	player.vel = Vector2(150.0, 0.0)
+	player.vel = Vector2(120.0, 0.0)
+	player.set("_glide_speed", 120.0)   # без запаса скорости: подъём — только от тяги
 	hold(KEY_W)
 	await _tap(KEY_F)
 	var top: float = hi.y

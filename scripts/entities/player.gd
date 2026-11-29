@@ -780,8 +780,10 @@ func _glide(dt: float, move_dir: float) -> void:
 			_glide_speed *= 0.7
 	if res["hit_x"]:
 		# Врезались в стену: крылья складываются, падаем (урона нет — игра детская).
+		# На фейерверке вверх — скользим по стене дальше: ракета вытаскивает на уступ.
 		vel.x = 0.0
-		_close_wings()
+		if not (boost and vel.y < 0.0):
+			_close_wings()
 	_coyote = COYOTE_TIME if on_ground else 0.0
 	in_hole = false
 	noise = maxf(noise, NOISE_WALK)
@@ -839,7 +841,9 @@ func _firework_boost() -> void:
 			on_ground = false
 			_coyote = 0.0
 		_open_wings()
-		glide_pitch = minf(glide_pitch, -Balance.FIREWORK_PITCH)
+		# С земли — круто вверх, как ракета: у стены или холма крыло не упрётся сразу.
+		var steep: float = Balance.FIREWORK_PITCH_CLIMB if on_ground or vel.y < 0.0 else Balance.FIREWORK_PITCH
+		glide_pitch = minf(glide_pitch, -steep)
 		_glide_speed = maxf(_glide_speed, Balance.GLIDE_STALL * 2.0)
 	boost_t = Balance.FIREWORK_TIME
 	if UI.fireworks != null and is_instance_valid(UI.fireworks):
