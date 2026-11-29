@@ -347,6 +347,47 @@ const BIRD_SWOOP_GAP: float = 7.0       ## пауза между нырками 
 const BIRD_ALT_MIN: float = 4.0         ## высота круга над поверхностью, клеток
 const BIRD_ALT_MAX: float = 9.0
 
+# ---------------------------------------- Котики-ниндзя и Большой Мур (хотелка детей, docs/cats.md)
+## Расчёт (docs/cats.md, «Враги-котики»): взмах героя 38 раз в 0,45 с (≈ 84 урона/с),
+## здоровье героя 100, после удара 0,6 с неуязвимости.
+## Ниндзя: 2 взмаха или 1 отражённая звёздочка. Звёздочка 7 урона раз в ~2,4 с — пара
+## ниндзя без увёрток снимает ~5,8 ед./с (≈ 17 с до нуля), а заметить бросок можно
+## за ~1,3 с (замах 0,6 с + полёт 130 px при 190 px/с) — прыжок или взмах спасают.
+const NINJA_HP: float = 60.0
+const NINJA_SPEED: float = 150.0          ## бег, px/с — медленнее героя (168)
+const NINJA_JUMP: float = -330.0          ## прыжок ниндзя выше геройского (−305)
+const NINJA_KEEP_MIN: float = 90.0        ## держится не ближе к герою, px
+const NINJA_KEEP_MAX: float = 170.0       ## и не дальше
+const NINJA_WINDUP: float = 0.6           ## замах перед броском (блик на лапке), с
+const NINJA_THROW_GAP: float = 2.4        ## между бросками, с (±0,4)
+const NINJA_SMOKE_CD: float = 4.0         ## «дымовой шаг» прочь от героя не чаще, с
+const NINJA_NIGHT_FROM: int = 2           ## с какой смены приходят
+const NINJA_NIGHT_CHANCE: float = 0.5     ## шанс, что этой ночью придёт отряд
+const NINJA_SQUAD: int = 2                ## отряд: 2 + по одному на каждого игрока сверх первого
+const NINJA_SQUAD_MAX: int = 5
+const NINJA_FISH: int = 3                 ## рыбок тому, кто расколдовал
+const SHURIKEN_SPEED: float = 190.0
+const SHURIKEN_DMG: float = 7.0
+const SHURIKEN_KNOCK: float = 80.0
+const SHURIKEN_LIFE: float = 2.5
+const SHURIKEN_REFLECT_DMG: float = 60.0  ## отражённая взмахом звёздочка расколдовывает сразу
+## Большой Мур: добрый великан. Обидели (взмах, импульс) — медленно идёт за обидчиком
+## и бьёт лапой: 14 урона раз в ~2,1 с (замах 0,5 + пауза 1,6) — стоять рядом ≈ 15 с до
+## нуля; идёт 58 px/с — от него легко уйти (герой 168), но он не отстаёт сам.
+const GIANT_WANDER_SPEED: float = 22.0
+const GIANT_CHASE_SPEED: float = 58.0
+const GIANT_WANDER: float = 160.0         ## гуляет у дома ± px
+const GIANT_PAW_DMG: float = 14.0
+const GIANT_PAW_KNOCK: float = 260.0
+const GIANT_PAW_REACH: float = 30.0
+const GIANT_PAW_WINDUP: float = 0.5
+const GIANT_PAW_GAP: float = 1.6
+const GIANT_ANGER: float = 30.0           ## сколько дуется после обиды, с (каждый удар +10, не больше 60)
+const GIANT_ANGER_MAX: float = 60.0
+const GIANT_GIVE_UP_PX: float = 640.0     ## обидчик дальше 40 клеток 8 с — Мур идёт домой
+const GIANT_PET_HEAL: float = 25.0        ## погладить спокойного Мура — столько здоровья
+const GIANT_PET_CD: float = 40.0          ## одному герою — не чаще, с
+
 # ---------------------------------------- ADR-002 Сеть и кооператив (docs/adr/0002-multiplayer.md)
 ## Секция зарезервирована MP-A (#86, § 9.2). Транспортные числа (порты, частоты,
 ## таймауты) — константы Net, а не Balance: калибровочный PR (MP-K) их не трогает.

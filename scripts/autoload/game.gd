@@ -166,6 +166,7 @@ func _process(delta: float) -> void:
 	advance_clock(delta / DAY_LENGTH)
 	_tick_cat(delta)
 	_tick_birds()
+	_tick_mobs()
 	_tick_village_hint()
 	_tick_flora(delta)
 	World.tick_dawn_regrow()
@@ -1312,6 +1313,136 @@ func spawn_bird_flock(seed: int = -1) -> Array:
 		out.append(b)
 	notify("Прилетели ночные птицы. Сбей одну — вдруг выпадут элитры!", Color(0.85, 0.78, 1.0))
 	return out
+
+
+# ------------------------------------------------------------ КОТИКИ-НИНДЗЯ И БОЛЬШОЙ МУР
+## Хотелка детей (docs/cats.md, «Враги-котики»). Ниндзя приходят ночью отрядом (бросок
+## на ночь по сиду и смене, как у птиц), Большой Мур живёт на лугу у Мурграда.
+## Без типов NinjaCat/GiantCat: class_name в автозагрузке замыкает загрузку сцены.
+var ninjas_freed: int = 0
+## Сценарии: мобов нет, пока сценарий сам не разрешит.
+var mobs_in_scenario: bool = false
+var _ninja_night: int = -1
+var _giant: Node2D = null
+var _giant_seed: int = -1
+const NINJA_SALT: int = 0x4E494E4A   # «NINJ»
+
+
+func _tick_mobs() -> void:
+	if mission != null or not Net.is_authority():
+		return
+	if scenario_mode and not mobs_in_scenario:
+		return
+	_tick_giant()
+	if not is_night() or _ninja_night == day_number:
+		return
+	_ninja_night = day_number
+	if day_number >= Balance.NINJA_NIGHT_FROM and ninja_night_roll(World.world_seed, day_number):
+		spawn_ninja_squad()
+
+
+## Придут ли ниндзя в ночь смены day мира seed (шанс NINJA_NIGHT_CHANCE).
+static func ninja_night_roll(seed: int, day: int) -> bool:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = (seed ^ NINJA_SALT) + day * 7919
+	return r.randf() < Balance.NINJA_NIGHT_CHANCE
+
+
+## Отряд у живого героя: NINJA_SQUAD + по одному на каждого игрока сверх первого
+## (+1 с 5-й смены), не больше NINJA_SQUAD_MAX; встают на землю за краем экрана.
+func spawn_ninja_squad(seed: int = -1) -> Array:
+	var out: Array = []
+	if not Net.is_authority():
+		return out
+	var heroes: Array = []
+	for h in players:
+		if h != null and is_instance_valid(h) and not bool(h.get("dead")) and not bool(h.get("server_ghost")):
+			heroes.append(h)
+	if heroes.is_empty() and local_player != null and is_instance_valid(local_player):
+		heroes.append(local_player)
+	if heroes.is_empty():
+		return out
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = seed if seed >= 0 else (World.world_seed ^ NINJA_SALT) + day_number * 977
+	var hero: Node2D = heroes[r.randi_range(0, heroes.size() - 1)]
+	var n: int = mini(Balance.NINJA_SQUAD_MAX, Balance.NINJA_SQUAD + maxi(0, heroes.size() - 1)
+			+ (1 if day_number >= 5 else 0))
+	var script: GDScript = load("res://scripts/entities/ninja_cat.gd")
+	var side: float = 1.0 if r.randf() < 0.5 else -1.0
+	for i in n:
+		var ninja = script.create(Vector2.ZERO, r.randi())
+		var placed: bool = false
+		for tries in 2:
+			var x: float = hero.global_position.x + side * (300.0 + float(i) * 36.0 + r.randf_range(0.0, 50.0))
+			var p: Vector2 = ninja._stand_at(x, hero.global_position.y)
+			if p.is_finite():
+				ninja.position = p   # сцена мира в начале координат: position = место в мире
+				World.add_world_node(ninja)
+				out.append(ninja)
+				placed = true
+				break
+			side = -side
+		if not placed:
+			ninja.free()
+	if not out.is_empty():
+		for h in heroes:
+			if h.has_method("tell"):
+				h.tell("Ночью пришли котики-ниндзя клана Тени! Звёздочку можно отбить взмахом — она полетит обратно и расколдует котика.",
+						Color(0.85, 0.78, 1.0))
+	return out
+
+
+## Большой Мур: один на мир, живёт на лугу у Мурграда. Пропал (новый мир, сценарий
+## пересобрал сцену) — появляется снова у дома.
+func _tick_giant() -> void:
+	if _giant != null and is_instance_valid(_giant) and _giant_seed == World.world_seed:
+		return
+	if _giant_seed == World.world_seed and _giant == null:
+		return   # места для дома в этом мире нет — не искать каждый кадр
+	if _giant != null and is_instance_valid(_giant):
+		_giant.queue_free()
+	_giant = null
+	_giant_seed = World.world_seed
+	var home: Vector2 = giant_home()
+	if not home.is_finite():
+		return
+	_giant = load("res://scripts/entities/giant_cat.gd").create(home, World.world_seed)
+	World.add_world_node(_giant)
+
+
+## Дом Большого Мура: ровный луг с травой в 75–135 клетках от Мурграда (или от старта),
+## подальше от старта, с местом над землёй под великана.
+func giant_home() -> Vector2:
+	if World.surface.size() != World.W:
+		return Vector2.INF
+	var start_x: int = World.world_to_cell(World.spawn_point).x
+	var vx: int = World.village_cell.x if World.village_cell.x >= 0 else start_x
+	for k in 60:
+		for side in [1, -1]:
+			var x: int = vx + side * (75 + k)
+			if x < 12 or x > World.W - 12 or absi(x - start_x) < 30:
+				continue
+			var g: int = World.surface[x]
+			if World.get_tile(x, g) != IDs.T.GRASS:
+				continue
+			var ok_spot: bool = true
+			for c in range(x - 3, x + 4):
+				if absi(World.surface[c] - g) > 1:
+					ok_spot = false
+					break
+				for up in range(1, 4):
+					if World.is_solid_cell(Vector2i(c, World.surface[c] - up)):
+						ok_spot = false
+						break
+				if not ok_spot:
+					break
+			if ok_spot:
+				return Vector2(float(x * World.TILE) + 8.0, float(g * World.TILE) - 21.5)
+	return Vector2.INF
+
+
+func giant() -> Node2D:
+	return _giant if _giant != null and is_instance_valid(_giant) else null
 
 
 ## Первая ночь удержания: кот выходит из активного ядра.

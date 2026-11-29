@@ -858,6 +858,9 @@ func _slash_at(mouse: Vector2) -> bool:
 	if touch_swing:
 		aimed = _touch_aimed_phantom()
 	var foe: Node = aimed
+	# Звёздочка ниндзя рядом с героем или под курсором — взмах отбивает её обратно.
+	if foe == null and slash_cd <= 0.0 and _deflect_shuriken(mouse):
+		return true
 	if foe == null:
 		for p in get_tree().get_nodes_in_group("phantom"):
 			if p.global_position.distance_to(mouse) < 20.0:
@@ -870,6 +873,15 @@ func _slash_at(mouse: Vector2) -> bool:
 		for b in get_tree().get_nodes_in_group("bird"):
 			if bool(b.get("alive")) and b.hit_test(mouse, 20.0, net_role == NetRole.PROXY):
 				foe = b
+				break
+	# Котики-ниндзя и Большой Мур (его взмах только обижает).
+	if foe == null:
+		for group in ["ninja", "giant_cat"]:
+			for m in get_tree().get_nodes_in_group(group):
+				if not bool(m.get("net_puppet")) and m.hit_test(mouse, 16.0, net_role == NetRole.PROXY):
+					foe = m
+					break
+			if foe != null:
 				break
 	if foe == null:
 		return false
@@ -894,7 +906,7 @@ func _touch_aimed_phantom() -> Node2D:
 	var point: Vector2 = tc.get("_aim_point")
 	var best: Node2D = null
 	var best_d: float = 8.0
-	for group in ["phantom", "bird"]:
+	for group in ["phantom", "bird", "ninja", "giant_cat"]:
 		for p in get_tree().get_nodes_in_group(group):
 			var d: float = (p as Node2D).global_position.distance_to(point)
 			if d < best_d:
@@ -906,9 +918,31 @@ func _touch_aimed_phantom() -> Node2D:
 func _hit_phantom(p: Node, at: Vector2) -> bool:
 	slash_cd = 0.45
 	_sfx_here("hit", -6.0, 1.4)
-	p.take_damage(38.0, global_position)
+	if p is CatMob:
+		p.take_damage(38.0, global_position, self)   # котику-мобу важно, кто ударил
+	else:
+		p.take_damage(38.0, global_position)
 	_make_slash_fx(at)
 	return true
+
+
+## Отбить звёздочку ниндзя: летит к герою ближе 26 px или под курсором ближе 14 px.
+## Отражённая летит в бросившего и расколдовывает его.
+func _deflect_shuriken(mouse: Vector2) -> bool:
+	for s in get_tree().get_nodes_in_group("shuriken"):
+		var sh: Shuriken = s as Shuriken
+		if sh == null or sh.net_puppet or sh.reflected or sh.stuck > 0.0:
+			continue
+		var near_me: float = sh.global_position.distance_to(global_position)
+		# Герою клиента — с запасом на пинг: звёздочка у хоста уже ближе, чем он видел.
+		var reach: float = 34.0 if net_role == NetRole.PROXY else 26.0
+		if near_me < reach or (sh.global_position.distance_to(mouse) < 14.0 and near_me < REACH):
+			slash_cd = 0.3
+			sh.reflect(self)
+			_sfx_here("hit", -4.0, 2.4)
+			_make_slash_fx(sh.global_position)
+			return true
+	return false
 
 
 func _empulse() -> void:
@@ -919,6 +953,11 @@ func _empulse() -> void:
 		if p.global_position.distance_to(global_position) < 130.0:
 			p.apply_stun(3.0)
 			p.take_damage(10.0, global_position)
+	# Импульс задевает и котиков-мобов: ниндзя — урон, Большого Мура — обижает.
+	for group in ["ninja", "giant_cat"]:
+		for m in get_tree().get_nodes_in_group(group):
+			if not bool(m.get("net_puppet")) and (m as Node2D).global_position.distance_to(global_position) < 130.0:
+				m.take_damage(30.0, global_position, self)
 
 
 ## Клетка, которую копнёт ЛКМ с курсором в точке mouse: первая твёрдая клетка на луче от
@@ -1225,6 +1264,8 @@ const ET_SPORE_BED: String = "spore_bed"        ## грядка: E забира�
 const ET_PRESS: String = "press"
 const ET_DOOR: String = "door"                  ## дверь: E открывает и закрывает (#312)
 const ET_CAT: String = "cat"                    ## житель Мурграда: E — поговорить, сдать задание
+const ET_GIANT: String = "giant"                ## Большой Мур: E — погладить, сердитого — угостить фруктом
+const E_GIANT: float = 44.0
 const ET_PLANT: String = "plant"                ## яблоня, сакура, куст: E — потрясти, сорвать
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
@@ -1252,6 +1293,11 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var npc: Dictionary = _village_target(pos)
 	if not npc.is_empty():
 		return npc
+	# Большой Мур рядом — погладить или угостить.
+	for g in get_tree().get_nodes_in_group("giant_cat"):
+		if (g as Node2D).global_position.distance_to(pos) < E_GIANT:
+			return {"kind": ET_GIANT, "cell": World.world_to_cell(g.global_position), "node": g,
+					"pos": (g as Node2D).global_position}
 	var best: Dictionary = {}
 	var best_d: float = INF
 	var off: Dictionary = {}
@@ -1689,6 +1735,14 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			# свои котики гуляют иначе, и E прокси попадало мимо.
 			if fresh and net_role != NetRole.PROXY:
 				_talk_to(tg)
+			_e_used = true
+			return
+		ET_GIANT:
+			var g = tg.get("node")
+			if fresh and g != null and is_instance_valid(g) and not bool(g.get("net_puppet")):
+				var line: String = g.pet(self)
+				if line != "":
+					_notify(line, Color(1.0, 0.85, 0.9))
 			_e_used = true
 			return
 		ET_PLANT:

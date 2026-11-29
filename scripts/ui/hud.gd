@@ -238,6 +238,9 @@ const HINT_SPORE_BED: String = "[E] — забрать волокно"
 const HINT_PRESS: String = "[E] — забрать панели"
 ## Житель Мурграда рядом (docs/cats.md).
 const HINT_TALK: String = "[E] — поговорить: %s"
+const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"
+const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"
+const HINT_GIANT_ANGRY: String = "Большой Мур сердится! Возьми в руку вишню, яблоко или кокос — и E"
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"
 const HINT_HOUSE_HOME: String = "[E] — домой"
@@ -780,6 +783,14 @@ func _compute_hint(_pos: Vector2) -> String:
 		return _pickup_or(HINT_CHEST, tg["node"])
 	if kind == player.ET_CAT:
 		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
+	if kind == player.ET_GIANT:
+		var g = tg["node"]
+		if not bool(g.call("angry")):
+			return HINT_GIANT_PET
+		var sel: ItemStack = player.inv.selected_stack()
+		if not sel.is_empty() and GiantCat.FOODS.has(sel.id):
+			return HINT_GIANT_FEED
+		return HINT_GIANT_ANGRY
 	if kind == player.ET_PLANT:
 		var pl = tg["node"]
 		if not bool(pl.call("grown")):
