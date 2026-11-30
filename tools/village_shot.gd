@@ -167,7 +167,7 @@ func _run() -> void:
 					target = player.global_position + Vector2(60.0, -10.0)
 				else:
 					g.set("state", 0)
-		elif _find in ["rocket", "rocket_cd", "cabin", "storage", "flight", "build"]:
+		elif _find in ["rocket", "rocket_cd", "cabin", "cabin_map", "storage", "flight", "build"]:
 			# Котолёт (docs/rocket.md): площадка у места высадки, доска склада и сундуки.
 			var v = game.get("voyage")
 			var sp: Vector2i = world.world_to_cell(world.get("spawn_point"))
@@ -199,7 +199,7 @@ func _run() -> void:
 				target = world.cell_to_world(bc) + Vector2(-40.0, -20.0)
 				player.global_position = target + Vector2(30.0, 0.0)
 				root.get_node("UI").call("open_storage")
-			if _find == "cabin":
+			if _find == "cabin" or _find == "cabin_map":
 				player.global_position = v.rocket.door_pos() + Vector2(0.0, 4.0)
 				player.call("_enter_house", v.rocket)
 				var it2 = v.rocket.interior
@@ -210,6 +210,9 @@ func _run() -> void:
 					cam4.global_position = target
 					cam4.reset_smoothing()
 				target = Vector2.INF
+				if _find == "cabin_map":
+					# Карта в кабине — вид телескопа от бортового компьютера.
+					root.get_node("UI").call("open_telescope", player, true)
 		elif _find.begins_with("pack"):
 			# Свой мир сервера (--world=файл): камера на постройку файла номер N (--find=pack:N).
 			var idx: int = int(_find.get_slice(":", 1)) if _find.contains(":") else 0
@@ -343,6 +346,27 @@ func _run() -> void:
 	if hud != null:
 		hud.set("tutorial_text", "")
 		hud.set("notes", [])
+	if _find == "inventory" and ui != null and player != null:
+		# Полный рюкзак (отзыв: «когда предметов много, на телефоне криво и через тап странно»).
+		var inv = player.get("inv")
+		var ids_list: Array = [IDs.I.STONE, IDs.I.CLAY, IDs.I.LOG, IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.IRON_ORE,
+				IDs.I.CRYSTAL, IDs.I.SAND, IDs.I.GLASS, IDs.I.LAMP, IDs.I.FLOWER, IDs.I.APPLE, IDs.I.CHERRY,
+				IDs.I.SEED_APPLE, IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.PANEL, IDs.I.DOOR, IDs.I.CHEST,
+				IDs.I.FIREWORK, IDs.I.SCRAP, IDs.I.SPORE_FIBER, IDs.I.ICE, IDs.I.MUSHROOM, IDs.I.SEED_SPRUCE,
+				IDs.I.BURNER, IDs.I.MIRROR, IDs.I.STEEL_WALL, IDs.I.COCONUT, IDs.I.SEED_BUSH]
+		for id in ids_list:
+			inv.add(int(id), 7)
+		if OS.get_cmdline_user_args().has("--chest"):
+			var mbase = load("res://scripts/machines/machine_base.gd")
+			var cc: Vector2i = world.world_to_cell(player.global_position) + Vector2i(1, 0)
+			world.set_tile(cc.x, cc.y, 0)
+			if mbase.place_machine("Chest", cc):
+				var ch = world.machines.get(cc)
+				ch.receive_item(IDs.I.STONE, 40)
+				ch.receive_item(IDs.I.COAL, 9)
+				ui.call("open_chest", ch)
+		else:
+			ui.get("panel").call("open", player)
 	if _find == "skills" and ui != null:
 		# Навыки котика (docs/economy.md): пауза на странице навыков, часть уже выучена.
 		var sk = load("res://scripts/core/skills.gd")

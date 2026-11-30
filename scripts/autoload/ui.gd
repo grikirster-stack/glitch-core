@@ -376,13 +376,14 @@ func open_storage() -> void:
 
 
 ## Телескоп звездочёта (E у телескопа в обсерватории). false — то же нажатие E его закрыло.
-func open_telescope(p) -> bool:
+## cabin — карта в кабине котолёта: тот же вид, говорит бортовой компьютер, а не Звёздочка.
+func open_telescope(p, cabin: bool = false) -> bool:
 	if p == null or telescope == null:
 		return false
 	panel.close()
 	journal.close()
 	storage.close()
-	return telescope.open(p)
+	return telescope.open(p, cabin)
 
 
 ## Открыто окно, которое забирает ввод у мира (инвентарь, журнал, склад, телескоп или пауза).

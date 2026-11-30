@@ -24,6 +24,10 @@ extends Control
 ## касаний включена), поле ввода на телефоне открывает экранную клавиатуру.
 
 const GAME_SCENE: String = "res://scenes/main.tscn"
+## Название игры (отзыв: «раз всё так поменялось — придумать новое»; выбор — «Мур-Глитч»:
+## планета Мурра и глюк её ядра). Имя проекта (config/name) прежнее — ГЛИТЧ-КОРЕ: от него
+## папка сохранений, профиль с рыбками и окрасами у детей на месте.
+const GAME_TITLE: String = "Мур-Глитч"
 ## Один тихий запрос при открытии меню (#300). Адрес официального репозитория.
 const UPDATE_URL: String = UpdateCheck.RELEASES_URL
 const UPDATE_TIMEOUT: float = 8.0
@@ -108,6 +112,8 @@ func _ready() -> void:
 		profile_path = Profile.default_path()
 	profile = Profile.load_or_create(profile_path)
 	theme = make_theme()
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_title(GAME_TITLE)
 	_build()
 	_start_update_check()  # #300
 	_build_net_screens()   # MP-H (#93)
@@ -304,7 +310,7 @@ func _build() -> void:
 
 	if compact < 0:
 		compact = 1 if detect_compact() else 0
-	var title: Label = _label("ГЛИТЧ-КОРЕ", 48, ACCENT)
+	var title: Label = _label(GAME_TITLE.to_upper(), 48, ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
 	if compact == 0:

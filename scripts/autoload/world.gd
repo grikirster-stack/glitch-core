@@ -747,6 +747,7 @@ func _flatten(cx: int, half: int, floor_y: int = -1) -> void:
 ## трещины, не лестница от травы.
 const RUIN_ROOM_H: int = 5             # воздух внутри: герой (22 px) встаёт, над ним ещё клетка
 const RUIN_SHALLOW: int = 2            # сколько руин оставить в мелкой пещере
+const RUIN_MIN_COVER: int = 9          # пол руины ниже самой низкой травы над ней: терминал в 8, порода над потолком ≥ 3
 const RUIN_DEPTH_SALT: int = 0x42555259  # «BURY»
 
 
@@ -764,6 +765,7 @@ func _place_ruin(cx: int, rng: RandomNumberGenerator, index: int = 0) -> void:
 	var door: int = int(spot["door"])
 	_carve_ruin_room(cx, half, base)
 	_link_ruin(cx, half, base, door, int(spot["link_x"]), int(spot["link_y"]))
+	_plug_ruin_pits(cx, half, base)
 	# Нижний ряд (base - 1): терминал у правого края, лампа в центре, окна.
 	# Их колонки стены обходят: раньше стены заполняли весь ряд, и окна, лампа
 	# и терминал руины не ставились ни на одном сиде (#29).
@@ -803,12 +805,18 @@ func _ruin_bury_spot(cx: int, half: int, index: int) -> Dictionary:
 	var lo: int = 8 if shallow else 22
 	var hi: int = 18 if shallow else 62
 	var want: int = top + r.randi_range(lo, hi) + (index % 5) * (2 if shallow else 4)
-	var floor_y: int = clampi(want, top + 7, H - 8)
+	# Земля над комнатой не ровная: мерить от самой низкой травы над всей шириной, иначе
+	# на склоне терминал оказывался в 5 клетках от травы, над станцией — одна клетка
+	# породы (сид 1). Пол — не выше RUIN_MIN_COVER от неё.
+	var low_top: int = top
+	for x in range(cx - half - 1, cx + half + 2):
+		low_top = maxi(low_top, surface[clampi(x, 0, W - 1)])
+	var floor_y: int = clampi(maxi(want, low_top + RUIN_MIN_COVER), top + 7, H - 8)
 	# Не одна горизонталь: соседние руины разводим по глубине.
 	if index > 0 and ruin_caches.size() > 0:
 		var prev: int = int(ruin_caches[ruin_caches.size() - 1].get("floor", floor_y))
 		if absi(floor_y - prev) < 6:
-			floor_y = clampi(floor_y + (8 if floor_y <= prev else -8), top + 7, H - 8)
+			floor_y = clampi(floor_y + (8 if floor_y <= prev else -8), low_top + RUIN_MIN_COVER, H - 8)
 	var door: int = -1 if r.randf() < 0.5 else 1
 	var link: Vector2i = _ruin_pick_link(cx, half, floor_y, door)
 	# Мелкая руина, чей ход выходит на траву, опускается, пока полость не
@@ -944,6 +952,27 @@ func _link_ruin(cx: int, half: int, floor_y: int, door: int, link_x: int, link_y
 			if get_tile(x, y + 1) == IDs.T.LAVA:
 				set_tile_raw(x, y + 1, IDs.T.STONE)
 	_carve_pocket(outside, door_y, shaft_x, door_y)
+
+
+## Над руиной (её колонки и клетка за стеной) — не колодец с травы прямо к потолку:
+## воронка из-под дёрна, что доходит до комнаты ближе 6 клеток, засыпается камнем, —
+## остаётся ямка в 2 клетки. Далёкие ходы (нора разведчика, пещеры) не трогаем.
+func _plug_ruin_pits(cx: int, half: int, floor_y: int) -> void:
+	var ceil_y: int = floor_y - RUIN_ROOM_H
+	for x in range(cx - half - 1, cx + half + 2):
+		if x < 1 or x >= W - 1:
+			continue
+		var top: int = surface[x]
+		var run: int = 0
+		for y in range(top + 1, floor_y - 1):
+			if get_tile(x, y) == IDs.T.AIR:
+				run += 1
+			else:
+				break
+		if run < 5 or top + run < ceil_y - 6:
+			continue
+		for y in range(top + 3, mini(top + 1 + run, ceil_y - 1)):
+			set_tile_raw(x, y, IDs.T.STONE)
 
 
 ## Закрыть сторону двери панелью: карман вёл на траву, станция остаётся в породе.
