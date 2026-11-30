@@ -84,6 +84,27 @@ const BAKERY: int = -3
 const TOWN_STYLES: Array = [7, 8, 9]
 const BAKERY_STYLE: int = 10
 
+## Домики по краю (Village.biome) — снаружи и внутри одно и то же (HouseInterior):
+##   snow — бревенчатая изба: стены из брёвен, снег на крыше, сосульки, сугробы у стен,
+##          иней на окнах; внутри — печка и шкура на полу;
+##   mountains — каменное шале: стены из камня, крыши сланцевые, у стены поленница;
+##          внутри — стойка с кирками горняков и печка;
+##   hell — дом из базальта с железной крышей: окна светятся жаром, из трубы искры;
+##          внутри — вентилятор и лавовая лампа;
+##   mushroom — стены как ножка гриба, крыши-шляпки, у стен светятся грибочки;
+##          внутри — грибочки-ночники;
+##   city — внутри часы и картина (снаружи домики горожан и пекарня, World).
+## wall_tint и tint — к какому цвету и насколько сдвинуть стены профессии (дом героя —
+## вдвое меньше: он как на рисунке), roofs — крыши края, window — свет окон.
+const BIOME_LOOK: Dictionary = {
+	"snow": {"wall_mat": "plank", "wall_tint": Color("#A8724A"), "tint": 0.55},
+	"mountains": {"wall_mat": "stone", "wall_tint": Color("#9C9AA6"), "tint": 0.55,
+		"roofs": [Color("#5E6B78"), Color("#4E5A6A"), Color("#6E5A50")]},
+	"hell": {"wall_mat": "stone", "wall_tint": Color("#4E3038"), "tint": 0.65, "roof_mat": "panel",
+		"roofs": [Color("#6A5A5E"), Color("#7A5040"), Color("#4E4A56")], "window": Color("#FFB060")},
+	"mushroom": {"wall_mat": "stalk", "wall_tint": Color("#F4EBCF"), "tint": 0.5},
+}
+
 ## Мелкие тёмные детали — мягкий тёмно-сливовый, как тени тайлов (не чёрный).
 const OUT: Color = Color("#4A3A44")
 ## Рамы окон и вывески — дерево, как дверь-тайл мира.
@@ -545,8 +566,11 @@ func _pick_slots(slots: Array, n: int, r: RandomNumberGenerator) -> Array:
 func _palette(st: Dictionary, r: RandomNumberGenerator, kind: String) -> Dictionary:
 	var p: Dictionary = st.duplicate()
 	var roofs: Array = st.get("roofs", [st["roof"]])
+	var look: Dictionary = BIOME_LOOK.get(Village.biome, {})
 	if Village.biome == "mushroom":
 		roofs = MUSH_ROOFS   # грибной лес: крыши-шляпки
+	elif look.has("roofs") and kind != "hero":
+		roofs = look["roofs"]
 	var roof: Color = roofs[r.randi_range(0, roofs.size() - 1)]
 	p["roof"] = roof
 	p["roof_line"] = roof.darkened(0.18)
@@ -554,6 +578,16 @@ func _palette(st: Dictionary, r: RandomNumberGenerator, kind: String) -> Diction
 	if kind != "hero":
 		var k: float = r.randf_range(-0.07, 0.07)
 		p["wall"] = (st["wall"] as Color).lightened(k) if k > 0.0 else (st["wall"] as Color).darkened(-k)
+	# Край: из чего стены, какая крыша и какой свет в окнах (BIOME_LOOK).
+	if String(st["arch"]) != "burrow":
+		if look.has("wall_mat") and kind != "alien":
+			p["wall_mat"] = look["wall_mat"]
+		if look.has("wall_tint"):
+			var amt: float = float(look["tint"]) * (0.5 if kind == "hero" else 1.0)
+			p["wall"] = (p["wall"] as Color).lerp(look["wall_tint"], amt)
+			p["line"] = (p["line"] as Color).lerp((look["wall_tint"] as Color).darkened(0.2), amt)
+	p["roof_mat"] = String(look.get("roof_mat", "shingle"))
+	p["window"] = look.get("window", WINDOW)
 	return p
 
 
@@ -697,9 +731,12 @@ func _draw_live(st: Dictionary) -> void:
 	if String(st["arch"]) == "burrow":
 		return
 	if not chimney.is_empty():
-		_smoke(Vector2(float(chimney["x"]) + float(chimney["w"]) * 0.5, float(chimney["top"]) - 3.0),
-				float(chimney["smoke"]))
+		var top_c: Vector2 = Vector2(float(chimney["x"]) + float(chimney["w"]) * 0.5, float(chimney["top"]) - 3.0)
+		_smoke(top_c, float(chimney["smoke"]))
+		if Village.biome == "hell":
+			_embers(top_c)
 	var glow: float = 0.55 + 0.45 * sin(_t * 2.0)
+	var hot: bool = Village.biome == "hell"
 	for w in windows:
 		if String(w[1]) != "sq":
 			continue
@@ -707,7 +744,8 @@ func _draw_live(st: Dictionary) -> void:
 		var sz: float = float(w[2])
 		for o in [Vector2(4.0, 3.0), Vector2(sz * 0.5 + 3.0, 3.0), Vector2(4.0, sz * 0.5 + 2.0),
 				Vector2(sz * 0.5 + 3.0, sz * 0.5 + 2.0)]:
-			cv.draw_rect(Rect2((at + o).round(), Vector2(3.0, 6.0)), Color(1.0, 1.0, 0.86, glow))
+			cv.draw_rect(Rect2((at + o).round(), Vector2(3.0, 6.0)),
+					Color(1.0, 0.82, 0.55, glow) if hot else Color(1.0, 1.0, 0.86, glow))
 	if bool(deco.get("lights", false)):
 		var blink: bool = fmod(_t, 1.2) < 0.6
 		var n: int = int(wall_w() / 20.0)
@@ -759,6 +797,90 @@ func _draw_outside(st: Dictionary) -> void:
 	_door(Vector2(door_left, 0.0), door_h, st["door"])
 	if bool(deco.get("sunflower", false)) and int(deco.get("bigbush", 0)) <= 0:
 		_sunflower(Vector2(wall_w() + 8.0, 0.0))
+	_draw_biome_outside()
+
+
+## Мелочи края у стен (BIOME_LOOK): сугробы, поленница, светящиеся грибочки, сажа.
+func _draw_biome_outside() -> void:
+	match Village.biome:
+		"snow":
+			_snowdrifts()
+		"mountains":
+			var side: int = _free_side()
+			if side != 0:
+				_woodpile(Vector2(-24.0 if side < 0 else wall_w() + 3.0, 0.0))
+		"mushroom":
+			for x in [6.0, wall_w() - 12.0]:
+				if absf(x - door_left - DOOR_W * 0.5) > 18.0:
+					_glow_shroom(Vector2(x, 0.0))
+		"hell":
+			# Сажа над окнами — у печей Адского края жарко.
+			for w in windows:
+				if String(w[1]) == "sq":
+					var at: Vector2 = w[0]
+					cv.draw_rect(Rect2(at.x + 2.0, at.y - 6.0, float(w[2]) - 4.0, 2.0), Color(0.12, 0.08, 0.1, 0.35))
+
+
+## Сторона у стены без садика и большого куста: -1 слева, 1 справа, 0 — обе заняты.
+func _free_side() -> int:
+	var busy: Dictionary = {}
+	if not garden.is_empty():
+		busy[int(garden["side"])] = true
+	if int(deco.get("bigbush", 0)) != 0:
+		busy[int(deco["bigbush"])] = true
+	if not busy.has(1):
+		return 1
+	if not busy.has(-1):
+		return -1
+	return 0
+
+
+## Иней по углам окна — снежный край.
+func _frost(r: Rect2) -> void:
+	var fc: Color = Color(0.94, 0.98, 1.0, 0.9)
+	for p in [r.position, Vector2(r.end.x - 4.0, r.position.y), Vector2(r.position.x, r.end.y - 4.0)]:
+		cv.draw_rect(Rect2(p, Vector2(4.0, 1.0)), fc)
+		cv.draw_rect(Rect2(p, Vector2(1.0, 4.0)), fc)
+		cv.draw_rect(Rect2(p + Vector2(1.0, 1.0), Vector2(1.0, 1.0)), fc)
+	cv.draw_rect(Rect2(r.end.x - 4.0, r.end.y - 1.0, 4.0, 1.0), fc)
+	cv.draw_rect(Rect2(r.end.x - 1.0, r.end.y - 4.0, 1.0, 4.0), fc)
+
+
+## Сугробы вдоль стены (мимо двери): белые бугорки с голубой тенью.
+func _snowdrifts() -> void:
+	var x: float = 0.0
+	var k: int = 0
+	while x < wall_w() - 4.0:
+		var w: float = 10.0 + float((k * 7) % 5)
+		if x + w < door_left - 2.0 or x > door_left + DOOR_W + 2.0:
+			var h: float = 3.0 + float((k * 3) % 3)
+			cv.draw_rect(Rect2(x + 1.0, -h, w - 2.0, h), SNOW)
+			cv.draw_rect(Rect2(x, -h + 1.0, w, h - 1.0), SNOW)
+			cv.draw_rect(Rect2(x + 2.0, -1.0, w - 4.0, 1.0), SNOW_D)
+		x += w
+		k += 1
+
+
+## Поленница у стены каменного шале: брёвна торцами в три ряда, сверху навес.
+func _woodpile(at: Vector2) -> void:
+	cv.draw_rect(Rect2(at.x - 1.0, at.y - 21.0, 23.0, 3.0), Color("#5E6B78"))
+	for row in 3:
+		var n: int = 4 - (row % 2)
+		var ox: float = 1.0 + (2.5 if row % 2 == 1 else 0.0)
+		for k in n:
+			var c: Vector2 = at + Vector2(ox + float(k) * 5.0 + 2.0, -3.0 - float(row) * 5.0)
+			cv.draw_circle(c, 2.6, Color("#6A4030"))
+			cv.draw_circle(c, 1.8, Color("#D8A868"))
+			cv.draw_rect(Rect2(c.round(), Vector2(1.0, 1.0)), Color("#A8703E"))
+
+
+## Грибочек у стены: ножка и шляпка, ночью пятнышки светятся (палитра эмиссии).
+func _glow_shroom(at: Vector2) -> void:
+	cv.draw_rect(Rect2(at.x + 2.0, at.y - 5.0, 2.0, 5.0), Color("#F4EBCF"))
+	cv.draw_rect(Rect2(at.x, at.y - 8.0, 6.0, 3.0), Color("#A880E0"))
+	cv.draw_rect(Rect2(at.x + 1.0, at.y - 9.0, 4.0, 1.0), Color("#A880E0"))
+	cv.draw_rect(Rect2(at.x + 1.0, at.y - 7.0, 1.0, 1.0), DB.pal("bio"))
+	cv.draw_rect(Rect2(at.x + 4.0, at.y - 8.0, 1.0, 1.0), DB.pal("bio"))
 
 
 ## Заливка многоугольника — сплошная или фактурой материала (кирпич, доски, металл,
@@ -802,7 +924,7 @@ func _draw_chimney(st: Dictionary) -> void:
 	_poly(PackedVector2Array([Vector2(x, top), Vector2(x + w, top - 1.0), Vector2(x + w + 1.0, base),
 			Vector2(x + 1.0, base)]), st["wall"], "brick")
 	_poly(PackedVector2Array([Vector2(x - 3.0, top - 5.0), Vector2(x + w + 3.0, top - 6.0),
-			Vector2(x + w + 3.0, top + 1.0), Vector2(x - 3.0, top + 1.0)]), st["roof"], "shingle")
+			Vector2(x + w + 3.0, top + 1.0), Vector2(x - 3.0, top + 1.0)]), st["roof"], _roof_mat(st))
 	if Village.biome == "snow":
 		cv.draw_rect(Rect2(x - 3.0, top - 8.0, w + 6.0, 3.0), SNOW)
 
@@ -838,7 +960,7 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 				band.append(pt + Vector2(0.0, -th * 0.4))
 			for i in range(line.size() - 1, -1, -1):
 				band.append(line[i] + Vector2(0.0, th * 0.6))
-			_poly(band, st["roof"], "shingle")
+			_poly(band, st["roof"], _roof_mat(st))
 			# Светлая кромка сверху — как верхняя грань тайлов мира.
 			var top_edge: PackedVector2Array = PackedVector2Array()
 			for pt in line:
@@ -850,7 +972,7 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 				_mush_spots(line, th)
 		"flat":
 			_poly(PackedVector2Array([Vector2(x0 - ovl * 0.5, y0 - 9.0), Vector2(x1 + ovr * 0.5, y0 - 9.0),
-					Vector2(x1 + ovr * 0.5, y0 + 4.0), Vector2(x0 - ovl * 0.5, y0 + 4.0)]), st["roof"], "shingle")
+					Vector2(x1 + ovr * 0.5, y0 + 4.0), Vector2(x0 - ovl * 0.5, y0 + 4.0)]), st["roof"], _roof_mat(st))
 			if Village.biome == "snow" and not bool(p.get("crenel", false)):
 				cv.draw_rect(Rect2(x0 - ovl * 0.5, y0 - 12.0, x1 - x0 + (ovl + ovr) * 0.5, 3.0), SNOW)
 				cv.draw_rect(Rect2(x0 - ovl * 0.5, y0 - 9.0, x1 - x0 + (ovl + ovr) * 0.5, 1.0), SNOW_D)
@@ -858,11 +980,16 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 				var x: float = x0 - ovl * 0.5 + 2.0
 				while x + 9.0 < x1 + ovr * 0.5:
 					_poly(PackedVector2Array([Vector2(x, y0 - 16.0), Vector2(x + 9.0, y0 - 16.0),
-							Vector2(x + 9.0, y0 - 9.0), Vector2(x, y0 - 9.0)]), st["roof"], "shingle")
+							Vector2(x + 9.0, y0 - 9.0), Vector2(x, y0 - 9.0)]), st["roof"], _roof_mat(st))
 					x += 16.0
 		"ledge":
 			_poly(PackedVector2Array([Vector2(x0 - 8.0, y0 - 3.0), Vector2(x1 + 8.0, y0 - 3.0),
-					Vector2(x1 + 8.0, y0 + 6.0), Vector2(x0 - 8.0, y0 + 6.0)]), st["roof"], "shingle")
+					Vector2(x1 + 8.0, y0 + 6.0), Vector2(x0 - 8.0, y0 + 6.0)]), st["roof"], _roof_mat(st))
+
+
+## Фактура крыши: доски-черепица, у Адского края — железо (BIOME_LOOK roof_mat).
+func _roof_mat(st: Dictionary) -> String:
+	return String(st.get("roof_mat", "shingle"))
 
 
 ## Грибной лес: крыши — шляпки грибов (мухомор, сиреневая, янтарная) в пятнышках.
@@ -972,18 +1099,21 @@ func _flower_box(at: Vector2, w: float) -> void:
 ## Окно 2×2: деревянная рама в тон двери тайла, тёплый свет, крест рамы.
 func _window(at: Vector2, s: float) -> void:
 	var r: Rect2 = Rect2(at, Vector2(s, s))
+	var wc: Color = pal.get("window", WINDOW)
 	cv.draw_rect(r.grow(2.0), FRAME)
 	cv.draw_rect(r.grow(1.0), FRAME.lightened(0.18))
-	cv.draw_rect(r, WINDOW)
-	cv.draw_rect(Rect2(at.x, at.y + s - 3.0, s, 3.0), WINDOW.darkened(0.12))
+	cv.draw_rect(r, wc)
+	cv.draw_rect(Rect2(at.x, at.y + s - 3.0, s, 3.0), wc.darkened(0.12))
 	# Блики — живые, мерцают поверх картинки (_draw_live).
 	cv.draw_rect(Rect2(at.x + s * 0.5 - 1.0, at.y, 2.0, s), FRAME)
 	cv.draw_rect(Rect2(at.x, at.y + s * 0.5 - 1.0, s, 2.0), FRAME)
+	if Village.biome == "snow":
+		_frost(r)
 
 
 func _round_window(c: Vector2, r: float) -> void:
 	cv.draw_circle(c, r + 2.0, FRAME)
-	cv.draw_circle(c, r, WINDOW)
+	cv.draw_circle(c, r, pal.get("window", WINDOW))
 	cv.draw_rect(Rect2(c.x - 1.0, c.y - r, 2.0, r * 2.0), FRAME)
 	cv.draw_rect(Rect2(c.x - r, c.y - 1.0, r * 2.0, 2.0), FRAME)
 	cv.draw_rect(Rect2(c + Vector2(-r * 0.6, -r * 0.6), Vector2(2.0, 4.0)), Color(1.0, 1.0, 0.86))
@@ -1082,6 +1212,16 @@ func _smoke(at: Vector2, k: float) -> void:
 		var ph: float = fmod(_t * 0.6 * k + float(i) * 0.33, 1.0)
 		var p: Vector2 = at + Vector2(sin(ph * 6.0 + float(i)) * 3.0, -ph * 26.0)
 		cv.draw_circle(p, 2.5 + ph * 3.0, Color(0.95, 0.92, 0.95, 0.55 * (1.0 - ph)))
+
+
+## Искры из трубы Адского края: оранжевые точки летят вверх и гаснут.
+func _embers(at: Vector2) -> void:
+	for i in 4:
+		var ph: float = fmod(_t * 0.9 + float(i) * 0.27, 1.0)
+		var p: Vector2 = at + Vector2(sin(ph * 9.0 + float(i) * 2.0) * 4.0, -ph * 30.0)
+		var c: Color = Color("#FFD86E") if ph < 0.4 else Color("#FF7A2E")
+		c.a = 1.0 - ph
+		cv.draw_rect(Rect2(p.round(), Vector2(1.0, 1.0)), c)
 
 
 func _star(c: Vector2, r: float, col: Color) -> void:

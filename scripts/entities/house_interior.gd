@@ -57,9 +57,33 @@ const ACTIONS: Dictionary = {
 	"telescope": "посмотреть в телескоп: куда летит котолёт",
 	"globe": "покрутить глобус",
 	"oven": "испечь вишнёвый пирог (3 вишни + уголь)",
+	"stove": "погреться у печки",
+	"picks": "посмотреть кирки горняков",
+	"fan": "включить вентилятор",
+	"lava_lamp": "посмотреть на лавовую лампу",
+	"glowcaps": "погладить грибочки-ночники",
+	"clock": "посмотреть на часы",
+	"picture": "посмотреть картину",
 }
 ## Ширина вещи в клетках.
 const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map": 2, "oven": 2}
+## Вещи края (Village.biome, как VillageHouse.BIOME_LOOK снаружи): в Снегу печка, в
+## Горах кирки горняков и печка, в Адском краю вентилятор и лавовая лампа, в Грибном
+## лесу грибочки-ночники, в Городе часы и картина.
+const BIOME_PROPS: Dictionary = {
+	"snow": ["stove"],
+	"mountains": ["picks", "stove"],
+	"hell": ["fan", "lava_lamp"],
+	"mushroom": ["glowcaps"],
+	"city": ["clock", "picture"],
+}
+## Стены комнаты по краю: основа и линии (брёвна, камень, базальт, грибные обои).
+const BIOME_ROOM: Dictionary = {
+	"snow": [Color("#C08A5A"), Color("#8E5E3A")],
+	"mountains": [Color("#A8A6B0"), Color("#7E7C88")],
+	"hell": [Color("#5A3A40"), Color("#3A2228")],
+	"mushroom": [Color("#E6D6F2"), Color("#C8B0E0")],
+}
 ## Вещи по профессии хозяина (первый этаж).
 const PROF: Dictionary = {
 	"elder": ["chair", "yarn"],
@@ -218,6 +242,12 @@ func _place_items() -> void:
 		_add(String(k), 0, taken)
 	_add("bowl", 0, taken)
 	_add("shelf", top, taken)
+	# Вещи края — на первом этаже, нет места — наверху.
+	for k2 in BIOME_PROPS.get(Village.biome, []):
+		var n0: int = items.size()
+		_add(String(k2), 0, taken)
+		if items.size() == n0 and floors > 1:
+			_add(String(k2), top, taken)
 
 
 ## Поставить вещь на свободные клетки этажа f (в диапазоне span, если задан).
@@ -242,7 +272,8 @@ func _add(kind: String, f: int, taken: Array, span: Vector2i = Vector2i(1, -1)) 
 
 
 ## Окна на задней стене — мимо двери, лесенки и высокой мебели (полка, горн, карта…).
-const TALL: Array = ["shelf", "forge", "map", "console", "easel", "telescope", "oven"]
+const TALL: Array = ["shelf", "forge", "map", "console", "easel", "telescope", "oven", "stove", "picks",
+		"fan", "clock", "picture"]
 
 
 func _place_windows() -> void:
@@ -475,6 +506,25 @@ func interact(it: Dictionary, p) -> String:
 		"globe":
 			_fx.append(["spin", at + Vector2(0.0, -16.0), 1.2])
 			return "Глобус Мурры крутится: вот горы, вот снег, вот грибной лес…"
+		"stove":
+			_fx.append(["sparks", at + Vector2(0.0, -14.0), 0.5])
+			return "У печки тепло-тепло! Лапки отогрелись — на морозе без печки никуда."
+		"picks":
+			return "Кирки горняков: эта — для меди, эта — для железа. В Горах руды больше!"
+		"fan":
+			_fx.append(["fan", at, 3.0])
+			return "Вжжж! Вентилятор гонит прохладу — в Адском краю без него жарко."
+		"lava_lamp":
+			return "Лавовая лампа: пузыри всплывают и тонут. Красиво — и совсем не обжигает!"
+		"glowcaps":
+			_fx.append(["sparkle", at + Vector2(0.0, -8.0), 1.0])
+			return "Грибочки-ночники светятся мягко. Тсс, они спят."
+		"clock":
+			var night_now: bool = Game.time_of_day > 0.7 or Game.time_of_day < 0.05
+			return "Тик-так! На часах смена %d, сейчас %s." % [Game.day_number,
+					"ночь — пора спать" if night_now else "день — пора строить"]
+		"picture":
+			return "Картина: фонтан Мурграда с крылатой кошкой и радугой."
 		"oven":
 			# Печь пекарни: у клиента пекёт хост (вишни и уголь в инвентаре героя — у него).
 			_fx.append(["sparks", at + Vector2(0.0, -14.0), 0.6])
@@ -532,15 +582,20 @@ func _bake() -> void:
 	var wall: Color = (st["wall"] as Color).darkened(0.25)
 	var paper: Color = (st["wall"] as Color).lightened(0.35)
 	var stripe: Color = (st["wall"] as Color).lightened(0.18)
-	# Комнаты: обои с полосками и плинтус.
+	# Комнаты: обои с полосками и плинтус; в других краях — брёвна, камень, базальт.
 	for f in floors:
 		var y0: float = floor_y(f) - float(ROOM) * C
-		cv.draw_rect(Rect2(C, y0, float(cols - 2) * C, float(ROOM) * C), paper)
-		var x: float = C + 4.0
-		while x < float(cols - 1) * C - 2.0:
-			cv.draw_rect(Rect2(x, y0 + 2.0, 2.0, float(ROOM) * C - 8.0), stripe)
-			x += 10.0
+		if BIOME_ROOM.has(Village.biome):
+			_room_wall(y0)
+		else:
+			cv.draw_rect(Rect2(C, y0, float(cols - 2) * C, float(ROOM) * C), paper)
+			var x: float = C + 4.0
+			while x < float(cols - 1) * C - 2.0:
+				cv.draw_rect(Rect2(x, y0 + 2.0, 2.0, float(ROOM) * C - 8.0), stripe)
+				x += 10.0
 		cv.draw_rect(Rect2(C, floor_y(f) - 4.0, float(cols - 2) * C, 4.0), WOOD_D)
+	if Village.biome == "snow":
+		_fur_rug()
 	# Стены — кирпич, перекрытия и пол — доски.
 	for r in rows:
 		for c in cols:
@@ -573,6 +628,63 @@ func _bake() -> void:
 		_item(it, st)
 	_tex = cv.texture()
 	_tex_at = cv.top_left()
+
+
+## Стена комнаты в краю (BIOME_ROOM): Снег — брёвна сруба, Горы — каменная кладка,
+## Адский край — базальт с огненными трещинками, Грибной лес — обои в пятнышках.
+func _room_wall(y0: float) -> void:
+	var base: Color = BIOME_ROOM[Village.biome][0]
+	var line: Color = BIOME_ROOM[Village.biome][1]
+	var x0: float = C
+	var w: float = float(cols - 2) * C
+	var h: float = float(ROOM) * C
+	cv.draw_rect(Rect2(x0, y0, w, h), base)
+	match Village.biome:
+		"snow":
+			var y: float = y0 + 7.0
+			while y < y0 + h:
+				cv.draw_rect(Rect2(x0, y, w, 1.0), line)
+				cv.draw_rect(Rect2(x0, y - 6.0, w, 1.0), base.lightened(0.12))
+				y += 8.0
+		"mountains", "hell":
+			var row: int = 0
+			var yy: float = y0
+			while yy < y0 + h:
+				cv.draw_rect(Rect2(x0, yy, w, 1.0), line)
+				var xx: float = x0 + (8.0 if row % 2 == 1 else 0.0)
+				while xx < x0 + w:
+					cv.draw_rect(Rect2(xx, yy, 1.0, 8.0), line)
+					xx += 16.0
+				yy += 8.0
+				row += 1
+			if Village.biome == "hell":
+				# Огненные трещинки в базальте (тот же жар, что у трещин глубины).
+				var k: int = 0
+				var cx: float = x0 + 10.0
+				while cx < x0 + w - 8.0:
+					var cy: float = y0 + 10.0 + float((k * 13) % 30)
+					cv.draw_rect(Rect2(cx, cy, 3.0, 1.0), DB.pal("d_glow"))
+					cv.draw_rect(Rect2(cx + 2.0, cy + 1.0, 1.0, 3.0), DB.pal("d_glow"))
+					cx += 37.0
+					k += 1
+		"mushroom":
+			var k2: int = 0
+			var sx: float = x0 + 6.0
+			while sx < x0 + w - 4.0:
+				var sy: float = y0 + 8.0 + float((k2 * 11) % 36)
+				cv.draw_rect(Rect2(sx, sy, 3.0, 2.0), line)
+				sx += 13.0
+				k2 += 1
+
+
+## Пушистая шкура на полу избы (Снег): белая с серыми пятнами.
+func _fur_rug() -> void:
+	var y: float = floor_y(0)
+	var x: float = float(cols) * C * 0.5 - 18.0
+	cv.draw_rect(Rect2(x, y - 3.0, 36.0, 3.0), Color("#F2EEE8"))
+	cv.draw_rect(Rect2(x + 2.0, y - 4.0, 32.0, 1.0), Color("#F2EEE8"))
+	for k in 4:
+		cv.draw_rect(Rect2(x + 5.0 + float(k) * 8.0, y - 3.0, 3.0, 1.0), Color("#B8B4B0"))
 
 
 func _arch(x: float) -> void:
@@ -712,6 +824,67 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_circle(Vector2(b.x + 8.0, b.y - 14.0), 6.0, Color("#4A90E8"))
 			cv.draw_rect(Rect2(b.x + 5.0, b.y - 17.0, 4.0, 3.0), Color("#5CB88A"))
 			cv.draw_rect(Rect2(b.x + 9.0, b.y - 13.0, 3.0, 3.0), Color("#5CB88A"))
+		"stove":
+			# Чугунная печка-буржуйка с трубой в потолок, топка светится.
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 18.0, 14.0, 18.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 17.0, 12.0, 16.0), Color("#4E4A56"))
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 17.0, 12.0, 2.0), Color("#6A6676"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 11.0, 8.0, 6.0), Color("#2A1E24"))
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 64.0, 4.0, 46.0), OUT)
+			cv.draw_rect(Rect2(b.x + 7.0, b.y - 64.0, 2.0, 46.0), Color("#5E5A66"))
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 1.0, 2.0, 1.0), OUT)
+			cv.draw_rect(Rect2(b.x + 12.0, b.y - 1.0, 2.0, 1.0), OUT)
+		"picks":
+			# Стойка на стене: две кирки крест-накрест и фонарик горняка.
+			var py: float = b.y - 44.0
+			cv.draw_rect(Rect2(b.x + 1.0, py + 20.0, 14.0, 3.0), WOOD_DD)
+			cv.draw_line(Vector2(b.x + 3.0, py + 20.0), Vector2(b.x + 12.0, py + 4.0), WOOD_D, 2.0)
+			cv.draw_line(Vector2(b.x + 13.0, py + 20.0), Vector2(b.x + 4.0, py + 4.0), WOOD_D, 2.0)
+			cv.draw_line(Vector2(b.x + 8.0, py + 1.0), Vector2(b.x + 15.0, py + 6.0), Color("#9CA6B4"), 2.0)
+			cv.draw_line(Vector2(b.x + 8.0, py + 1.0), Vector2(b.x + 1.0, py + 6.0), Color("#C8885A"), 2.0)
+			_paint_nugget_dot(Vector2(b.x + 4.0, py + 26.0), Color("#E2CDB2"))
+			_paint_nugget_dot(Vector2(b.x + 10.0, py + 26.0), Color("#FFA862"))
+		"fan":
+			# Вентилятор на стене: решётка и лопасти (крутятся в _draw_live).
+			var fc: Vector2 = Vector2(b.x + 8.0, b.y - 40.0)
+			cv.draw_circle(fc, 8.0, OUT)
+			cv.draw_circle(fc, 7.0, Color("#9CA6B4"))
+			cv.draw_circle(fc, 5.0, Color("#3E3A44"))
+			cv.draw_rect(Rect2(fc.x - 1.0, fc.y + 7.0, 2.0, 6.0), OUT)
+		"lava_lamp":
+			# Лавовая лампа на тумбочке: колба с оранжевыми пузырями (живые).
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 6.0, 12.0, 6.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 5.0, 10.0, 4.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 24.0, 8.0, 18.0), OUT)
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 23.0, 6.0, 16.0), Color("#5A1E28"))
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 26.0, 6.0, 2.0), Color("#C8A040"))
+		"glowcaps":
+			# Грибочки-ночники в горшке: шляпки с пятнышками (светятся, _draw_live).
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 6.0, 12.0, 6.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 5.0, 10.0, 4.0), Color("#B8705A"))
+			for g in [[4.0, 11.0], [9.0, 15.0], [12.0, 9.0]]:
+				var gx: float = b.x + float(g[0])
+				var gh: float = float(g[1])
+				cv.draw_rect(Rect2(gx, b.y - gh, 1.0, gh - 5.0), Color("#F4EBCF"))
+		"clock":
+			# Часы на стене: круглый циферблат (стрелки идут в _draw_live).
+			var cc: Vector2 = Vector2(b.x + 8.0, b.y - 44.0)
+			cv.draw_circle(cc, 7.0, OUT)
+			cv.draw_circle(cc, 6.0, Color("#FFF8EA"))
+			for k in 4:
+				var a: float = float(k) * PI * 0.5
+				cv.draw_rect(Rect2((cc + Vector2(cos(a), sin(a)) * 4.5).round(), Vector2(1.0, 1.0)), OUT)
+		"picture":
+			# Картина в раме: фонтан с крылатой кошкой и радуга.
+			var pr: Rect2 = Rect2(b.x - 2.0, b.y - 52.0, 20.0, 16.0)
+			cv.draw_rect(pr.grow(1.0), OUT)
+			cv.draw_rect(pr, Color("#C8A040"))
+			cv.draw_rect(pr.grow(-2.0), Color("#9ED8F0"))
+			for k in 3:
+				cv.draw_rect(Rect2(pr.position.x + 3.0, pr.position.y + 3.0 + float(k), 14.0, 1.0),
+						[Color("#ED1C24"), Color("#FFD84A"), Color("#5CB88A")][k])
+			cv.draw_rect(Rect2(pr.position.x + 6.0, pr.position.y + 10.0, 8.0, 3.0), Color("#8E9AA8"))
+			cv.draw_rect(Rect2(pr.position.x + 9.0, pr.position.y + 7.0, 2.0, 3.0), Color("#FFFFFF"))
 		"oven":
 			# Печь пекарни: кирпичный купол, топка с огнём, на полке — пирог.
 			var brick: Color = Color("#C0603A")
@@ -726,6 +899,13 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x + 4.0, b.y - 31.0, 24.0, 4.0), Color("#E0A458"))
 			cv.draw_rect(Rect2(b.x + 8.0, b.y - 32.0, 3.0, 1.0), Color("#D81E50"))
 			cv.draw_rect(Rect2(b.x + 16.0, b.y - 32.0, 3.0, 1.0), Color("#D81E50"))
+
+
+## Самородок руды на полочке у кирок (как на рисунке детей): кружок с бликом.
+func _paint_nugget_dot(c: Vector2, col: Color) -> void:
+	cv.draw_rect(Rect2(c.x - 2.0, c.y - 2.0, 5.0, 4.0), OUT)
+	cv.draw_rect(Rect2(c.x - 1.0, c.y - 1.0, 3.0, 2.0), col)
+	cv.draw_rect(Rect2(c.x - 1.0, c.y - 1.0, 1.0, 1.0), col.lightened(0.5))
 
 
 func _yarn_ball(c: Vector2, col: Color) -> void:
@@ -747,6 +927,9 @@ func _fx_has(kind: String) -> bool:
 func _draw_live() -> void:
 	var night: bool = Game.time_of_day > 0.7 or Game.time_of_day < 0.05
 	var sky: Color = Color("#2A2850") if night else Color("#9ED8F0")
+	var view: Array = WINDOW_VIEW.get(Village.biome, [])
+	if not view.is_empty():
+		sky = view[1] if night else view[0]
 	for wr in windows:
 		var r: Rect2 = wr
 		cv.draw_rect(r.grow(2.0), OUT)
@@ -754,13 +937,53 @@ func _draw_live() -> void:
 		if night:
 			cv.draw_rect(Rect2(r.position + Vector2(5.0, 4.0), Vector2(1.0, 1.0)), Color("#FFE7A0"))
 			cv.draw_rect(Rect2(r.position + Vector2(17.0, 9.0), Vector2(1.0, 1.0)), Color("#FFE7A0"))
-		else:
+		elif view.is_empty():
 			cv.draw_rect(Rect2(r.position + Vector2(3.0, 13.0), Vector2(8.0, 3.0)), Color.WHITE)
+		_window_view(r)
 		cv.draw_rect(Rect2(r.position.x + r.size.x * 0.5 - 1.0, r.position.y, 2.0, r.size.y), OUT)
 		cv.draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.5 - 1.0, r.size.x, 2.0), OUT)
+		if Village.biome == "snow":
+			# Иней в верхних углах стекла.
+			var frost: Color = Color(0.94, 0.98, 1.0)
+			cv.draw_rect(Rect2(r.position, Vector2(3.0, 1.0)), frost)
+			cv.draw_rect(Rect2(r.position, Vector2(1.0, 3.0)), frost)
+			cv.draw_rect(Rect2(r.end.x - 3.0, r.position.y, 3.0, 1.0), frost)
+			cv.draw_rect(Rect2(r.end.x - 1.0, r.position.y, 1.0, 3.0), frost)
 	for it in items:
 		var b: Vector2 = Vector2(float(it["c"]) * C, floor_y(int(it["f"])))
 		match String(it["kind"]):
+			"stove":
+				var fl2: float = 0.5 + 0.5 * sin(_t * 8.0)
+				cv.draw_rect(Rect2(b.x + 5.0, b.y - 9.0, 6.0, 3.0), Color(1.0, 0.45 + 0.35 * fl2, 0.15))
+				cv.draw_rect(Rect2(b.x + 7.0, b.y - 10.0, 2.0, 1.0), Color("#FFD84A"))
+			"fan":
+				var spin: float = _t * (14.0 if _fx_has("fan") else 2.0)
+				var fc: Vector2 = Vector2(b.x + 8.0, b.y - 40.0)
+				for k in 3:
+					var a: float = spin + float(k) * TAU / 3.0
+					cv.draw_line(fc, fc + Vector2(cos(a), sin(a)) * 4.5, Color("#E3DDCD"), 2.0)
+				cv.draw_rect(Rect2(fc.x - 1.0, fc.y - 1.0, 2.0, 2.0), OUT)
+			"lava_lamp":
+				for k in 2:
+					var ph: float = fmod(_t * 0.25 + float(k) * 0.5, 1.0)
+					var by: float = b.y - 9.0 - (sin(ph * PI) * 12.0)
+					cv.draw_rect(Rect2(b.x + 6.0 + float(k) * 2.0, roundf(by), 3.0, 3.0), DB.pal("lava"))
+					cv.draw_rect(Rect2(b.x + 6.0 + float(k) * 2.0, roundf(by), 1.0, 1.0), DB.pal("lava_hi"))
+			"glowcaps":
+				var pulse: bool = fmod(_t, 2.4) < 1.6
+				for g in [[4.0, 11.0], [9.0, 15.0], [12.0, 9.0]]:
+					var gx: float = b.x + float(g[0])
+					var gy: float = b.y - float(g[1])
+					cv.draw_rect(Rect2(gx - 2.0, gy - 2.0, 5.0, 2.0), Color("#A880E0"))
+					cv.draw_rect(Rect2(gx - 1.0, gy - 3.0, 3.0, 1.0), Color("#A880E0"))
+					if pulse:
+						cv.draw_rect(Rect2(gx, gy - 2.0, 1.0, 1.0), DB.pal("bio"))
+			"clock":
+				var cc: Vector2 = Vector2(b.x + 8.0, b.y - 44.0)
+				var hour_a: float = Game.time_of_day * TAU * 2.0 - PI * 0.5
+				var min_a: float = Game.time_of_day * TAU * 24.0 - PI * 0.5
+				cv.draw_line(cc, cc + Vector2(cos(hour_a), sin(hour_a)) * 3.0, OUT, 1.0)
+				cv.draw_line(cc, cc + Vector2(cos(min_a), sin(min_a)) * 5.0, Color("#D84A5A"), 1.0)
 			"forge":
 				var fl: float = 0.5 + 0.5 * sin(_t * 9.0)
 				cv.draw_rect(Rect2(b.x + 10.0, b.y - 10.0, 12.0, 6.0), Color(1.0, 0.45 + 0.35 * fl, 0.15))
@@ -816,6 +1039,44 @@ func _draw_live() -> void:
 					cv.draw_rect(Rect2(at + Vector2(-6.0 + float(i) * 4.0, dy), Vector2(1.0, 2.0)), Color("#5CA8E8"))
 			"beep", "page", "spin":
 				cv.draw_rect(Rect2((at + Vector2(0.0, -(1.0 - k) * 16.0)).round(), Vector2(3.0, 3.0)), Color("#FFF200"))
+
+
+## Вид из окна по краю: небо днём и ночью (Снег — морозное с снежинками, Горы —
+## вершины, Адский край — рыжее зарево с искрами, Грибной — сиреневое, Город — крыши).
+const WINDOW_VIEW: Dictionary = {
+	"snow": [Color("#CFE6F5"), Color("#1E2A48")],
+	"mountains": [Color("#A8C8E8"), Color("#222A48")],
+	"hell": [Color("#F08048"), Color("#5A1E1E")],
+	"mushroom": [Color("#D8C0F0"), Color("#2E2048")],
+	"city": [Color("#F8D8A8"), Color("#2A2850")],
+}
+
+
+func _window_view(r: Rect2) -> void:
+	var bot: float = r.end.y
+	match Village.biome:
+		"snow":
+			for k in 4:
+				var fy: float = fmod(_t * 6.0 + float(k) * 5.5, r.size.y)
+				cv.draw_rect(Rect2(r.position.x + 3.0 + float(k) * 5.0, roundf(r.position.y + fy), 1.0, 1.0), Color.WHITE)
+			cv.draw_rect(Rect2(r.position.x, bot - 3.0, r.size.x, 3.0), Color("#F6FAFF"))
+		"mountains":
+			cv.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x, bot), Vector2(r.position.x + 8.0, bot - 12.0),
+					Vector2(r.position.x + 14.0, bot - 6.0), Vector2(r.position.x + 19.0, bot - 14.0),
+					Vector2(r.end.x, bot - 8.0), Vector2(r.end.x, bot)]), Color("#7E7C88"))
+			cv.draw_rect(Rect2(r.position.x + 18.0, bot - 14.0, 2.0, 1.0), Color("#F6FAFF"))
+		"hell":
+			cv.draw_rect(Rect2(r.position.x, bot - 4.0, r.size.x, 4.0), DB.pal("lava"))
+			for k in 3:
+				var ey: float = fmod(_t * 9.0 + float(k) * 6.0, r.size.y - 4.0)
+				cv.draw_rect(Rect2(r.position.x + 4.0 + float(k) * 7.0, roundf(bot - 4.0 - ey), 1.0, 1.0), DB.pal("lava_hi"))
+		"mushroom":
+			cv.draw_rect(Rect2(r.position.x + 4.0, bot - 9.0, 2.0, 9.0), Color("#F4EBCF"))
+			cv.draw_rect(Rect2(r.position.x + 1.0, bot - 12.0, 8.0, 3.0), Color("#E0483E"))
+		"city":
+			cv.draw_rect(Rect2(r.position.x, bot - 7.0, 9.0, 7.0), Color("#8E5A7A"))
+			cv.draw_rect(Rect2(r.position.x + 12.0, bot - 10.0, 12.0, 10.0), Color("#5E8EC8"))
+			cv.draw_rect(Rect2(r.position.x + 15.0, bot - 8.0, 2.0, 2.0), Color("#FFE9A0"))
 
 
 func _z_letter(at: Vector2) -> void:
