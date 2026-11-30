@@ -290,7 +290,7 @@ func _chest_slot_rect(i: int) -> Rect2:
 ## Верх сетки сундука. На ПК — 100. На телефоне ряд кнопок 48 px не влезает
 ## в 42 px между низом сетки (210) и подписью «ВЫ» (252), поэтому сетка выше.
 func _chest_grid_y() -> float:
-	return 74.0 if UI.touch_on else 100.0
+	return 92.0 if UI.touch_on else 100.0
 
 
 ## Высота кнопок сундука. На телефоне не меньше 48 логических px (NN/g, 1 см).
@@ -302,13 +302,13 @@ func _chest_btn_h() -> float:
 func _take_all_rect() -> Rect2:
 	if not UI.touch_on:
 		return Rect2(_panel_pos() + Vector2(16, 214), Vector2(147, 22))
-	return Rect2(_panel_pos() + Vector2(16, 184), Vector2(96, _chest_btn_h()))
+	return Rect2(_panel_pos() + Vector2(16, 210), Vector2(96, _chest_btn_h()))
 
 
 func _put_all_rect() -> Rect2:
 	if not UI.touch_on:
 		return Rect2(_panel_pos() + Vector2(169, 214), Vector2(147, 22))
-	return Rect2(_panel_pos() + Vector2(116, 184), Vector2(96, _chest_btn_h()))
+	return Rect2(_panel_pos() + Vector2(116, 210), Vector2(96, _chest_btn_h()))
 
 
 ## «Сделать меткой базы». ПК: под «Забрать/Сложить», 22 px, мышь попадает в центр.
@@ -320,8 +320,8 @@ func _mark_rect() -> Rect2:
 	if not UI.touch_on:
 		# Под «Забрать/Сложить» (они кончаются на 236). Сетка инвентаря ниже.
 		return Rect2(_panel_pos() + Vector2(16, 240), Vector2(300, 22))
-	# «Забрать/Сложить/переложить» кончаются на 232. Кнопка — под ними.
-	return Rect2(_panel_pos() + Vector2(16, 236), Vector2(304, 48))
+	# «Забрать/Сложить/переложить» кончаются на 258. Кнопка — под ними.
+	return Rect2(_panel_pos() + Vector2(16, 262), Vector2(304, 48))
 
 
 ## «Переложить»: тот же перенос стопки, что Shift+ЛКМ. Только на телефоне и
@@ -329,23 +329,23 @@ func _mark_rect() -> Rect2:
 func _move_rect() -> Rect2:
 	if not UI.touch_on or chest == null:
 		return Rect2()
-	return Rect2(_panel_pos() + Vector2(216, 184), Vector2(100, _chest_btn_h()))
+	return Rect2(_panel_pos() + Vector2(216, 210), Vector2(100, _chest_btn_h()))
 
 
 ## «Осмотр» и «закрыть» — только на телефоне. На ПК подсказка по наведению,
 ## закрытие — I / Esc; прямоугольники пустые, клик их не ловит.
+## Телефон: обе — в шапке панели, справа от вкладки и в правом углу; сетки ниже их
+## не задевают ни с сундуком, ни без (раньше ряд кнопок налезал на подпись «ВЫ»).
 func _inspect_rect() -> Rect2:
 	if not UI.touch_on:
 		return Rect2()
-	var y: float = 288.0 if chest != null else 78.0
-	return Rect2(_panel_pos() + Vector2(16, y), Vector2(148, 48))
+	return Rect2(_panel_pos() + Vector2(214, 20), Vector2(150, 48))
 
 
 func _close_rect() -> Rect2:
 	if not UI.touch_on:
 		return Rect2()
-	var y: float = 288.0 if chest != null else 78.0
-	return Rect2(_panel_pos() + Vector2(172, y), Vector2(148, 48))
+	return Rect2(_panel_pos() + Vector2(PANEL.x - 124.0, 14), Vector2(110, 48))
 
 
 ## Крупная ячейка телефона: 48 логических px, 6 колонок. ПК остаётся на INV_SLOT.
@@ -363,9 +363,18 @@ func _touch_rows() -> int:
 	return int(ceil(float(player.inv.size) / float(TOUCH_COLS)))
 
 
-## Сколько строк крупной сетки видно между подписью и низом панели.
+## Сколько строк крупной сетки видно между подписью и низом панели. Сундук открыт —
+## три (над ними сундук и его кнопки); закрыт — весь рюкзак, листать не нужно
+## (отзыв: «когда предметов много, на телефоне криво»: сетка шла поверх подсказки сундука).
 func _touch_vis_rows() -> int:
-	return 3
+	if chest != null:
+		return 3
+	return maxi(1, mini(_touch_rows(), TOUCH_ROWS_FREE))
+
+
+## Строк крупной сетки без сундука: 6 × 48 от 84 кончаются на 380, ниже — строка про
+## сундук, дуги и подсказка.
+const TOUCH_ROWS_FREE: int = 6
 
 
 func _inv_max_scroll() -> int:
@@ -381,8 +390,9 @@ func _inv_y() -> float:
 		# Четыре ряда кончаются на 460, дуги стоят на 492.
 		# Кнопка метки: базовая линия 256, чернила до ~272. «ВЫ» — ниже.
 		return 292.0 if chest != null else 258.0
-	# Кнопки сундука кончаются на 336. «ВЫ» на 6 px выше сетки.
-	return 344.0 if chest != null else 134.0
+	# Сундук: сетка 92…206, кнопки до 258, метка до 310. «ВЫ» на 6 px выше сетки.
+	# Без сундука сетка сразу под вкладкой и кнопками шапки (они кончаются на 68).
+	return 330.0 if chest != null else 84.0
 
 
 ## Колонок в верхнем ряду — ровно хотбар; рюкзак всегда по 10 (#161).
@@ -619,6 +629,8 @@ func _mark_foreign() -> bool:
 
 func _draw_chest(origin: Vector2) -> void:
 	_tag = "chest"
+	if chest == null and UI.touch_on:
+		return   # телефон: подсказка — одной строкой под сеткой (_draw_inventory), рюкзак — во весь рост
 	if chest == null:
 		# Место сундука: подсказка, как его открыть.
 		var box: Rect2 = Rect2(origin + Vector2(16, 78), Vector2(300, 158))
@@ -646,13 +658,11 @@ func _draw_chest(origin: Vector2) -> void:
 		if not player.inv.slots[i].is_empty():
 			has_pack = true
 			break
-	_button(_take_all_rect(), "Забрать всё", has_chest)
-	_button(_put_all_rect(), "Сложить всё", has_pack)
+	_button(_take_all_rect(), "Забрать" if UI.touch_on else "Забрать всё", has_chest)
+	_button(_put_all_rect(), "Сложить" if UI.touch_on else "Сложить всё", has_pack)
 	_button(_mark_rect(), _mark_label(), _mark_enabled())
 	if UI.touch_on:
 		_button(_move_rect(), "переложить", _quick_latch)
-		_button(_inspect_rect(), "осмотр", not _inspect.is_empty())
-		_button(_close_rect(), "закрыть", true)
 
 
 ## Запертая ячейка («Большой рюкзак»): тёмная, с замочком. Что там лежит (старое
@@ -672,7 +682,9 @@ func _button(r: Rect2, label: String, enabled: bool) -> void:
 	var hot: bool = enabled and r.has_point(mouse_pos)
 	draw_rect(r, Color(0.14, 0.26, 0.34) if hot else (Color(0.11, 0.18, 0.24) if enabled else Color(0.10, 0.11, 0.14)))
 	draw_rect(r, Color(0.45, 0.8, 1.0, 0.7) if enabled else Color(1, 1, 1, 0.12), false, 1.0)
-	_text(r.position + Vector2(4, 16), label, r.size.x - 8, UI.FONT["small"], C_TEXT if enabled else Color(0.5, 0.53, 0.6),
+	# Крупная кнопка телефона (48) — подпись посередине по высоте, не прижата к верху.
+	var base_y: float = 16.0 if r.size.y < 30.0 else floorf(r.size.y * 0.5 + float(UI.FONT["small"]) * 0.35)
+	_text(r.position + Vector2(4, base_y), label, r.size.x - 8, UI.FONT["small"], C_TEXT if enabled else Color(0.5, 0.53, 0.6),
 			HORIZONTAL_ALIGNMENT_CENTER, r)
 
 
@@ -680,11 +692,13 @@ func _draw_inventory(origin: Vector2) -> void:
 	_tag = "inv"
 	var inv_y: float = _inv_y()
 	if _touch_grid():
-		_text(origin + Vector2(16, inv_y - 6), "ВЫ · палец листает", 280, UI.FONT["small"], C_HEAD)
-		if chest == null:
-			_button(_inspect_rect(), "осмотр", not _inspect.is_empty())
-			_button(_close_rect(), "закрыть", true)
-		var clip: Rect2 = Rect2(origin + Vector2(12, inv_y), Vector2(TOUCH_COLS * TOUCH_CELL + 8, _touch_vis_rows() * TOUCH_CELL + 8))
+		_inv_scroll = clampi(_inv_scroll, 0, _inv_max_scroll())
+		var scrolls: bool = _inv_max_scroll() > 0
+		_text(origin + Vector2(16, inv_y - 6), "ВЫ · листай пальцем ▲▼" if scrolls else "ВЫ · верхний ряд — хотбар",
+				300, UI.FONT["small"], C_HEAD)
+		_button(_inspect_rect(), "осмотр", not _inspect.is_empty())
+		_button(_close_rect(), "закрыть", true)
+		var clip: Rect2 = _inv_grid_rect()
 		draw_rect(clip, Color(1, 1, 1, 0.04), false, 1.0)
 		for i in player.inv.size:
 			if not _inv_slot_hit(i):
@@ -695,9 +709,18 @@ func _draw_inventory(origin: Vector2) -> void:
 				_draw_lock(rt)
 			if i < player.inv.hotbar_size:
 				_str(rt.position + Vector2(3, 11), str((i + 1) % 10), UI.FONT["small"], Color(0.75, 0.88, 1.0, 0.55))
-		if _inv_max_scroll() > 0:
-			_text(origin + Vector2(16, inv_y + _touch_vis_rows() * TOUCH_CELL + 16),
-					"%d / %d" % [_inv_scroll + 1, _inv_max_scroll() + 1], 120, UI.FONT["small"], C_DIM)
+		# Хотбар (первые hotbar_size ячеек — ровно верхний ряд при 6 колонках) отделён чертой.
+		var hb_row: int = int(ceil(float(player.inv.hotbar_size) / float(TOUCH_COLS))) - _inv_scroll
+		if hb_row > 0 and hb_row < _touch_vis_rows():
+			var ly: float = floorf(inv_y + 6 + hb_row * TOUCH_CELL - 2.0) + 0.5
+			draw_line(Vector2(clip.position.x + 2, ly), Vector2(clip.end.x - 2, ly), Color(0.5, 0.8, 1.0, 0.45), 1.0)
+		var below: float = clip.end.y + 16.0
+		if scrolls:
+			_text(Vector2(origin.x + 16, below), "▲▼ ряды %d–%d из %d" % [_inv_scroll + 1,
+					_inv_scroll + _touch_vis_rows(), _touch_rows()], 200, UI.FONT["small"], C_DIM)
+		elif chest == null:
+			_text(Vector2(origin.x + 16, below), "Сундук: подойди к нему и нажми E — его ячейки будут здесь.",
+					320, UI.FONT["small"], C_DIM)
 		return
 	var cols: int = _hotbar_cols()
 	var keys: String = "1-0" if cols >= Inventory.HOTBAR_MAX else "1-%d" % cols
@@ -776,11 +799,17 @@ func _draw_goal(origin: Vector2) -> void:
 	# Телефон, сундук открыт: три ряда кончаются на 494. Дуги — под ними, выше тоста.
 	# Закрытый сундук на телефоне оставляет дуги на 530.
 	# ПК, сундук открыт: сетка кончается на 438, дуги на 492, выше тоста (513).
-	var y: float = origin.y + (530.0 if UI.touch_on and chest == null else (508.0 if UI.touch_on else (492.0 if chest != null else 496.0)))
+	var y: float = origin.y + (492.0 if chest != null else 496.0)
+	var x0: float = origin.x
+	if UI.touch_on:
+		# Телефон: слева внизу — строка обратной связи и подсказка, дуги им мешали (налезали
+		# друг на друга). Дуги — справа, под списком рецептов.
+		y = origin.y + 506.0
+		x0 = origin.x + 376.0
 	var need: int = Game.arc_need()
 	var lit: int = Game.core_arcs & need
 	var label: String = "Дуги %d/%d" % [Game.core_arc_count(), Game.arc_need_count()]
-	_text(Vector2(origin.x + 16.0, y), label, 80.0, UI.FONT["small"], Color(C_DIM, 0.9))
+	_text(Vector2(x0 + 16.0, y), label, 80.0, UI.FONT["small"], Color(C_DIM, 0.9))
 	var drawn: int = 0
 	for i in Game.CORE_ARC_COLOR.size():
 		if (need & (1 << i)) == 0:
@@ -788,9 +817,9 @@ func _draw_goal(origin: Vector2) -> void:
 		var col: Color = Color(0.35, 0.37, 0.40)
 		if (lit & (1 << i)) != 0:
 			col = Beams.COLOR[Game.CORE_ARC_COLOR[i]]
-		draw_rect(Rect2(origin.x + 96.0 + float(drawn) * 14.0, y - 10.0, 10.0, 10.0), col)
+		draw_rect(Rect2(x0 + 96.0 + float(drawn) * 14.0, y - 10.0, 10.0, 10.0), col)
 		drawn += 1
-	_draw_cat_chip(origin, y)
+	_draw_cat_chip(Vector2(x0, origin.y), y)
 
 
 ## Значок кота и полоска заряда — справа от дуг, в блоке цели.

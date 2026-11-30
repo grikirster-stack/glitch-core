@@ -332,6 +332,27 @@ func _run() -> void:
 	if hud != null:
 		hud.set("tutorial_text", "")
 		hud.set("notes", [])
+	if _find == "inventory" and ui != null and player != null:
+		# Полный рюкзак (отзыв: «когда предметов много, на телефоне криво и через тап странно»).
+		var inv = player.get("inv")
+		var ids_list: Array = [IDs.I.STONE, IDs.I.CLAY, IDs.I.LOG, IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.IRON_ORE,
+				IDs.I.CRYSTAL, IDs.I.SAND, IDs.I.GLASS, IDs.I.LAMP, IDs.I.FLOWER, IDs.I.APPLE, IDs.I.CHERRY,
+				IDs.I.SEED_APPLE, IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.PANEL, IDs.I.DOOR, IDs.I.CHEST,
+				IDs.I.FIREWORK, IDs.I.SCRAP, IDs.I.SPORE_FIBER, IDs.I.ICE, IDs.I.MUSHROOM, IDs.I.SEED_SPRUCE,
+				IDs.I.BURNER, IDs.I.MIRROR, IDs.I.STEEL_WALL, IDs.I.COCONUT, IDs.I.SEED_BUSH]
+		for id in ids_list:
+			inv.add(int(id), 7)
+		if OS.get_cmdline_user_args().has("--chest"):
+			var mbase = load("res://scripts/machines/machine_base.gd")
+			var cc: Vector2i = world.world_to_cell(player.global_position) + Vector2i(1, 0)
+			world.set_tile(cc.x, cc.y, 0)
+			if mbase.place_machine("Chest", cc):
+				var ch = world.machines.get(cc)
+				ch.receive_item(IDs.I.STONE, 40)
+				ch.receive_item(IDs.I.COAL, 9)
+				ui.call("open_chest", ch)
+		else:
+			ui.get("panel").call("open", player)
 	if _find == "skills" and ui != null:
 		# Навыки котика (docs/economy.md): пауза на странице навыков, часть уже выучена.
 		var sk = load("res://scripts/core/skills.gd")
