@@ -47,6 +47,8 @@ func run_host() -> void:
 	var t0: float = Game.game_time   # отсчёты NetCoop идут в _process — меряем теми же часами (часы забега)
 	kill(p0)
 	ok("Аня погибла (прокси)", p0.dead and p0.hp <= 0.0)
+	ok("могилка Ани на месте гибели (хост)", not World.graves.is_empty()
+			and String(World.graves[-1]["nick"]) == String(p0.nick), str(World.graves.size()))
 	var bag: ItemEntity = bag_of(client_uid(0))
 	ok("мешок с хотбаром Ани — на месте смерти, владелец по uid", bag != null
 			and bag.global_position.distance_to(p0.global_position) < 24.0,
@@ -124,6 +126,8 @@ func run_client(i: int) -> void:
 		var a: Player = hero_of(0)
 		ok("c1: марионетка Ани мертва (флаг в STATE)",
 				await wait_until(func() -> bool: return a != null and a.dead, WAIT))
+		ok("c1: могилка Ани пришла с хоста (Msg.GRAVES)", await wait_until(func() -> bool:
+			return not World.graves.is_empty() and a != null and String(World.graves[-1]["nick"]) == String(a.nick), WAIT))
 		await barrier("respawned")
 		ok("c1: Аня снова жива", await wait_until(func() -> bool: return a != null and not a.dead, WAIT))
 	await barrier("done")

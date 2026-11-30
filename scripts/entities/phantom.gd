@@ -490,7 +490,7 @@ func _physics_process(delta: float) -> void:
 	elif not harmless and state == St.CHASE and target_machine == null and not frozen and dist < 22.0 \
 			and stun <= 0.0 and player.has_method("damage"):
 		var knock: Vector2 = (player.global_position - global_position).normalized() * 190.0
-		player.damage(dmg, knock)
+		player.damage(dmg, knock, "shadow")
 		if Game.players.size() > 1:   # СЕТЬ: удар по товарищу слышен в его точке
 			Sfx.play_at("hit", player.global_position, -4.0, 0.8)
 		else:

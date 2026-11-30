@@ -205,7 +205,7 @@ func _physics_process(delta: float) -> void:
 	# Урон от лавы
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
 	if here == IDs.T.LAVA:
-		damage(18.0 * dt, Vector2.ZERO)
+		damage(18.0 * dt, Vector2.ZERO, "lava")
 
 	var prev_phase: float = walk_anim
 	walk_anim += absf(vel.x) * dt * 0.08
@@ -375,6 +375,8 @@ var _air_warned: bool = false
 
 
 ## Тело в воде (середина тела в клетке воды).
+## Отчего последний урон (для надписи на могилке): fall, lava, drown, shadow, ninja, worm, giant.
+var last_cause: String = ""
 ## Скольжение на льду: доля обычного трения (1 — как на земле).
 const ICE_GRIP: float = 0.12
 ## Прыгучая шляпка гриба (грибной лес): прыжок с неё выше во столько раз; упал на неё
@@ -461,7 +463,7 @@ func _tick_air(dt: float) -> void:
 			_drown_t += dt
 			if _drown_t >= 1.0:
 				_drown_t = 0.0
-				damage(DROWN_DMG, Vector2.ZERO)
+				damage(DROWN_DMG, Vector2.ZERO, "drown")
 	else:
 		air = minf(MAX_AIR, air + AIR_REFILL * dt)
 		_drown_t = 0.0
@@ -516,7 +518,7 @@ func _land(fall_px: float) -> void:
 	if dmg <= 0.0:
 		return
 	last_fall_damage = dmg
-	damage(dmg, Vector2.ZERO)
+	damage(dmg, Vector2.ZERO, "fall")
 	_sfx_here("hit", -4.0, 0.7)
 	if not dead:
 		_notify("Ой! Упал с высоты %d клеток: −%d здоровья" % [whole, int(dmg)], Color(1.0, 0.7, 0.6))
@@ -567,6 +569,27 @@ func _voyage_input() -> void:
 	_e_took = true
 	_sfx_self("pickup", -12.0, 1.1)
 	UI.open_storage()
+
+
+## Могилка (Graves): с цветком в руке — положить цветок, иначе — прочитать надпись.
+## Считает тот, у кого герой (одиночная, хост для героя клиента): цветок тратится здесь,
+## надпись приходит владельцу уведомлением.
+func _grave_interact(i: int) -> void:
+	if i < 0 or i >= World.graves.size():
+		return
+	var rec: Dictionary = World.graves[i]
+	var sel: ItemStack = inv.selected_stack()
+	if not sel.is_empty() and sel.id == IDs.I.FLOWER:
+		if World.grave_flower(i):
+			inv.remove_at(inv.selected, 1)
+			_notify("Ты положил цветок на могилку %s. Мур!" % String(rec["nick"]), Color(1.0, 0.8, 0.9))
+			_sfx_here("pickup", -10.0, 1.3)
+		else:
+			_notify("На могилке %s уже полно цветов." % String(rec["nick"]), Color(1.0, 0.85, 0.75))
+		return
+	var lines: PackedStringArray = Graves.epitaph(rec)
+	_notify("%s. %s" % [lines[0], lines[1]], Color(0.9, 0.88, 1.0))
+	_notify(" ".join(lines.slice(2)), Color(0.8, 0.8, 0.95))
 
 
 ## Клиент: разговор с жителем Мурграда. Котики гуляют у каждого свои, поэтому жителя
@@ -1397,6 +1420,7 @@ const ET_GIANT: String = "giant"                ## Большой Мур: E — 
 const E_GIANT: float = 44.0
 const ET_PLANT: String = "plant"                ## яблоня, сакура, куст: E — потрясти, сорвать
 const ET_STORAGE: String = "storage"            ## доска склада: E — окно склада (груз котолёта)
+const ET_GRAVE: String = "grave"                ## могилка героя: E — надпись, с цветком — положить цветок
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -1475,6 +1499,12 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	if pl != null:
 		return {"kind": ET_PLANT, "cell": World.world_to_cell(pl.global_position), "node": pl,
 				"pos": pl.global_position, "plant": int(pl.index)}
+	# Могилка героя — прочитать надпись или положить цветок (Graves).
+	var gi: int = World.grave_near(pos, Graves.REACH)
+	if gi >= 0:
+		var gn: Node2D = World.grave_node(gi)
+		return {"kind": ET_GRAVE, "cell": World.world_to_cell(gn.global_position + Vector2(0.0, -8.0)), "node": gn,
+				"pos": gn.global_position, "grave": gi}
 	# Рядом нет ничего с особым действием E — разбор: ближайшая машина.
 	return _dismantle_target(pos)
 
@@ -1910,6 +1940,11 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			# чтобы удержание не разобрало доску.
 			_e_used = true
 			return
+		ET_GRAVE:
+			if fresh:
+				_grave_interact(int(tg.get("grave", -1)))
+			_e_used = true
+			return
 		ET_LOAD:
 			# Станок — закинуть предмет из хотбара.
 			var sel: ItemStack = inv.selected_stack()
@@ -2188,9 +2223,11 @@ func collect(item_id: int, count: int) -> int:
 	return left
 
 
-func damage(amount: float, knock: Vector2) -> void:
+func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 	if invuln > 0.0 or dead or not _net_takes_damage():   # СЕТЬ: урон считает хост
 		return
+	if cause != "":
+		last_cause = cause   # для надписи на могилке (Graves)
 	hp -= amount
 	invuln = 0.6
 	stats_changed.emit()
@@ -2219,6 +2256,12 @@ func _die() -> void:
 	mining_progress = 0.0
 	Game.stats_deaths += 1
 	_net_own_bag(drop_hotbar_bag())   # СЕТЬ (ADR-002 § 4.7): мешок — сначала владельцу
+	# Могилка на месте гибели — своя у каждого места (Graves). Ставит тот, кто считает урон.
+	if Net.is_authority() and not Game.in_mission():
+		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", "Котик"))
+		World.add_grave(Graves.make(global_position, who, Avatar.resolve(look, Profile.Look.COLOR),
+				Game.day_number, last_cause))
+	last_cause = ""
 	died.emit()
 
 

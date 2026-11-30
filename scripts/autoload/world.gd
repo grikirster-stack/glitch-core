@@ -238,6 +238,9 @@ func generate(p_seed: int) -> void:
 	if sheathmap:
 		sheathmap.clear()
 
+	graves.clear()   # могилки — у каждого мира свои
+	_rebuild_graves()
+
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = world_seed
 
@@ -1485,6 +1488,79 @@ func _place_base(cx: int) -> void:
 		set_tile_raw(int(px), base - 1, IDs.T.PANEL)
 	# Вентиляция у базы
 	vents.append(Vector2i(cx - 13, base - 1))
+
+
+# ------------------------------------------------------------ МОГИЛКИ (Graves)
+
+## Могилки этого мира: записи Graves (сохранение, снимок входа, Msg.GRAVES).
+var graves: Array = []
+var _grave_nodes: Array = []
+
+
+## Поставить могилку (тот, кто считает урон). Старые сверх Graves.MAX уходят.
+func add_grave(rec: Dictionary) -> void:
+	if rec.is_empty():
+		return
+	graves.append(rec)
+	while graves.size() > Graves.MAX:
+		graves.pop_front()
+	_rebuild_graves()
+	send_graves()
+
+
+## Заменить список (загрузка, снимок, сеть).
+func set_graves(list: Array) -> void:
+	graves.clear()
+	for v in list:
+		var r: Dictionary = Graves.sanitize(v)
+		if not r.is_empty():
+			graves.append(r)
+	_rebuild_graves()
+
+
+## Положить цветок на могилку i. false — уже полна цветов.
+func grave_flower(i: int) -> bool:
+	if i < 0 or i >= graves.size() or int(graves[i]["flowers"]) >= Graves.MAX_FLOWERS:
+		return false
+	graves[i]["flowers"] = int(graves[i]["flowers"]) + 1
+	_rebuild_graves()
+	send_graves()
+	return true
+
+
+## Ближайшая могилка в reach от pos (−1 — нет).
+func grave_near(pos: Vector2, reach: float) -> int:
+	var best: int = -1
+	var best_d: float = reach
+	for i in _grave_nodes.size():
+		var n = _grave_nodes[i]
+		if not is_instance_valid(n):
+			continue
+		var d: float = (n as Node2D).global_position.distance_to(pos)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+func grave_node(i: int) -> Node2D:
+	return _grave_nodes[i] if i >= 0 and i < _grave_nodes.size() and is_instance_valid(_grave_nodes[i]) else null
+
+
+func send_graves() -> void:
+	if Net.is_host():
+		Net.send(NetCodec.Msg.GRAVES, var_to_bytes(graves))
+
+
+func _rebuild_graves() -> void:
+	for n in _grave_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_grave_nodes.clear()
+	for r in graves:
+		var g: Grave = Grave.create(r)
+		add_world_node(g)
+		_grave_nodes.append(g)
 
 
 # ------------------------------------------------------------ СВОЙ МИР СЕРВЕРА (WorldPack)
@@ -3733,6 +3809,8 @@ func save_state() -> Dictionary:
 		"ore_regrow_dawns": ore_regrow_dawns,
 		# Обшивка (#312): только ненулевые клетки. Старый файл поля не имеет — пусто.
 		"sheath": sheath_save(),
+		# Могилки героев (Graves): старый файл — без них.
+		"graves": graves.duplicate(true),
 	}
 
 
@@ -3829,6 +3907,7 @@ func load_state(d: Dictionary) -> bool:
 		_census_ores()
 	ore_regrow_dawns = int(d.get("ore_regrow_dawns", ore_regrow_dawns))
 	sheath_load(d.get("sheath", PackedByteArray()), int(d.get("sheath_wide", 1)) != 0)
+	set_graves(d.get("graves", []) if d.get("graves", []) is Array else [])
 	return true
 
 
