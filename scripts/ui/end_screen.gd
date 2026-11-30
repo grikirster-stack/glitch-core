@@ -221,6 +221,10 @@ func _draw_victory(font: Font, a: float) -> void:
 	# Эпилог: абзацы — по «\n», перенос по словам внутри колонки.
 	var ew: float = minf(EPILOGUE_MAX_W, w - 64.0)
 	var ex: float = (w - ew) * 0.5
+	if Game.first_flight() and Game.mission.id == "post_snow" and Game.mission.result == Mission.Result.WON and ew >= 500:
+		_draw_postcard(Vector2(ex,y-12),Game.mission.cargo == "light")
+		ex += 124.0
+		ew -= 124.0
 	var line_h: float = font.get_height(EPILOGUE_FONT) + 2.0
 	for para in epilogue.split("\n", false):
 		var ps: Vector2 = font.get_multiline_string_size(para, HORIZONTAL_ALIGNMENT_CENTER, ew, EPILOGUE_FONT)
@@ -286,6 +290,23 @@ func _star_points(c: Vector2, r: float, ri: float) -> PackedVector2Array:
 
 
 ## Кнопка «Остаться на планете» под итогами. Прямоугольник — хитбокс тапа и клика.
+func _draw_postcard(at: Vector2, lamps: bool) -> void:
+	draw_rect(Rect2(at,Vector2(112,64)),Color("#efdab0"))
+	draw_rect(Rect2(at+Vector2(4,4),Vector2(104,56)),Color("#425876"))
+	var ridge := PackedVector2Array([at+Vector2(4,38),at+Vector2(28,14),at+Vector2(47,35),
+		at+Vector2(64,23),at+Vector2(89,39),at+Vector2(108,27),at+Vector2(108,60),at+Vector2(4,60)])
+	draw_colored_polygon(ridge,Color("#dae8e8"))
+	draw_rect(Rect2(at+Vector2(73,32),Vector2(23,17)),Color("#9e7262"))
+	draw_rect(Rect2(at+Vector2(76,24),Vector2(3,10)),Color("#796367"))
+	draw_rect(Rect2(at+Vector2(88,24),Vector2(3,10)),Color("#796367"))
+	for i in 3: draw_rect(Rect2(at+Vector2(75+i*7,38),Vector2(4,5)),Color("#ffdb84"))
+	for i in 4:
+		var p := at+Vector2(13+i*15,49-i*2)
+		draw_line(p,p-Vector2(0,8),Color("#735951"),2)
+		if lamps: draw_circle(p-Vector2(0,9),3,Color("#f8c861"))
+		elif i<3: draw_line(p-Vector2(0,5),p+Vector2(15,-7),Color("#986d54"),3)
+
+
 func _draw_stay(font: Font, a: float, y: float) -> float:
 	var label: String = "Остаться на планете"
 	var fs: int = 22

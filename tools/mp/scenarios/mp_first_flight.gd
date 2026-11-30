@@ -1,0 +1,39 @@
+extends "res://tools/mp/scenarios/mp_coop_base.gd"
+const WAIT := 18.0
+
+
+func _init() -> void:
+	auto_launch = false
+
+
+func run_host() -> void:
+	Net.session["mission"] = "postcard"
+	var m = Campaign.start(scene,"postcard")
+	for key in ["table","shutter"]:
+		player.global_position = m.pos(key)
+		m.operate(player,key,0,m.station_version(key),m.stage)
+	World.spawn_point = m.pos("puddle")-Vector2(0,8)
+	launch([0])
+	ok("проводник подключился к начатой главе",await wait_players(2,45))
+	await barrier("journal")
+	ok("общий ритм набран с устройства клиента",await wait_until(func(): return m.stage==1,WAIT))
+	await barrier("signal")
+	finish()
+
+
+func run_client(_i: int) -> void:
+	ok("на входе получены уже найденные улики",await wait_until(func(): return Game.first_flight() and Game.mission.found.has("shutter"),WAIT))
+	var m = Game.mission
+	await barrier("journal")
+	var t := player.interact_target()
+	ok("E у отражения открывает станцию новичку",t.get("key")=="puddle",str(t.get("kind")))
+	m.open_station("puddle")
+	for button in [0,0,1,3]:
+		var before: int = m.station_version("puddle")
+		m.press(button)
+		if not await wait_until(func(): return m.station_version("puddle")>before,WAIT):
+			ok("подтверждение нажатия клиенту",false)
+			break
+	ok("новая задача пришла обоим; окошко закрылось",m.stage==1 and m.opened=="")
+	await barrier("signal")
+	finish()

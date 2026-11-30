@@ -1,0 +1,208 @@
+extends "res://tools/scenarios/campaign_common.gd"
+## Cross chapter regression. Interactions use the same station commands as a
+## client. Moving the test actor between landmarks keeps this a logic test.
+const Tool = preload("res://scripts/campaign/flight_instrument.gd")
+var m
+var max_packet := 0
+
+
+func run() -> void:
+	await get_tree().process_frame
+	_postcard()
+	_radio()
+	_freight(false)
+	_freight(true)
+	_launch()
+	_rescue("light")
+	_rescue("bridge")
+	ok("кадр главы входит в лимит сети",max_packet <= NetCodec.MISSION_MAX,str(max_packet))
+	finish()
+
+
+func _start(id: String) -> void:
+	m = start_chapter(id)
+	if id == "post_snow":
+		end_chapter()
+		World.biome = Biomes.SNOW
+		World.generate(Biomes.world_seed(Campaign.SEED,Biomes.SNOW))
+		Game.voyage.reset()
+		m = Campaign.start(scene,id)
+		mission = m
+	m.evaluate()
+
+
+func _tap(key: String, buttons: String = "0") -> void:
+	player.global_position = m.action_point(key)
+	m.open_station(key)
+	for digit in buttons:
+		m.operate(player,key,int(digit),m.station_version(key),m.stage)
+		max_packet = maxi(max_packet,NetCodec.encode_mission(m.state()).size())
+	m.close_station()
+
+
+func _path(key: String) -> void:
+	var kind: String = m.mechanism(key)
+	if Tool.Crossing.handles(kind):
+		var solution: String = {"deck":"03","deck_far":"0001123","gallery":"1121123","gallery_far":"2112111123"}[kind]
+		_tap(key,solution)
+		return
+	for mask in 16:
+		if Tool.trace(kind,mask).back() == Tool.outlet(kind):
+			var buttons := ""
+			for bit in 4:
+				if mask & (1<<bit): buttons += str(bit)
+			_tap(key,buttons+"4")
+			return
+	ok("найден маршрут "+key,false)
+
+
+func _postcard() -> void:
+	_start("postcard")
+	player.global_position = m.pos("table")+Vector2(200,0)
+	m.operate(player,"table",0,0,0)
+	ok("дальнее нажатие и ранний телескоп отклонены",not m.found.has("table") and not m.available("scope"))
+	_tap("table")
+	m.active_run = true
+	m._checkpoint()
+	_tap("shutter")
+	_tap("puddle","1113")
+	ok("чужой ритм не засчитан",m.stage==0)
+	_tap("puddle","0013")
+	_tap("creek","00001001001114222332200433111333314")
+	_path("loft")
+	_tap("card","01")
+	var wire: Dictionary = m.state()
+	var copy = Campaign.create("postcard")
+	copy.puppet = true
+	copy.apply_state(wire)
+	ok("вход посреди главы восстанавливает открытку и цель",copy.stage==3 and copy.found.has("card") and not copy.goals.is_empty())
+	copy.free()
+	m.active_run = true
+	m._checkpoint()
+	m.found.clear()
+	m.resume_checkpoint()
+	ok("с диска вернулась контрольная точка обсерватории",m.stage==3 and m.found.has("card"))
+	_tap("scope","4333322556")
+	ok("открытка и верный адрес открывают главу связи",m.result==Mission.Result.WON and Campaign.unlocked("post_radio",Profile.load_or_create().campaign_done))
+
+
+func _radio() -> void:
+	_start("post_radio")
+	_tap("ryzh")
+	_tap("probe","012")
+	_tap("glass","1")
+	m.on_tick(0)
+	# Crafting leaves an actual item, then the player places it in the empty socket.
+	var crafted := true
+	for item in [IDs.I.COPPER_INGOT,IDs.I.COPPER_INGOT,IDs.I.MIRROR]:
+		var recipe := DB.find_recipe_for(item)
+		var check := InvOps.craft_check(player,recipe)
+		if check.code != "ok":
+			crafted = false
+			break
+		InvOps.do_craft(player,recipe,null)
+	ok("зеркало изготовлено из полученного стекла и руды",crafted and player.inv.count_of(IDs.I.MIRROR)==1)
+	m.on_tick(0)
+	for key in ["receive","workshop"]:
+		var corner: Vector2i = m.positions[key]
+		var a = CampaignBase.put("Mirror",corner)
+		a.dir = 0
+		World.machines[corner+Vector2i(0,-2)].dir = 0
+		World.machines[corner+Vector2i(-3,0)]._process(0.1)
+		World.beams.rebuild()
+		m.on_tick(0)
+		m.evaluate()
+	ok("приём и передача проверены лучами мира",m.stage==2,str(m.found))
+	_tap("call","0013")
+	_tap("fault","1")
+	_tap("crew","0")
+	_tap("manifest")
+	ok("глава связи пройдена после обеих расшифровок",m.result==Mission.Result.WON)
+
+
+func _tow(key: String) -> void:
+	for tick in 1400:
+		var p: Vector2 = m.runners[0]
+		var dir: float = signf(m.pos(key).x-p.x)
+		player.global_position = m._surface_pos(move_toward(p.x,m.pos(key).x,45))
+		m.on_tick(0.15)
+		if absf(m.pos(key).x-p.x)<24 or dir==0: break
+
+
+func _freight(upper: bool) -> void:
+	_start("post_cargo")
+	_tap("order","2")
+	_tap("sled")
+	if upper:
+		_tap("timber")
+		_path("bridge")
+	else:
+		_path("drain")
+		_tap("gate")
+	_tap("coal")
+	ok("удалённые сани не получают уголь",not m.found.has("coal"))
+	_tow("coal")
+	_tap("coal")
+	_tap("tracks")
+	_tow("lens")
+	_tap("lens")
+	_tow("unload")
+	_tap("unload","313311310000220201123332311310")
+	_tap("kit","02" if upper else "12")
+	_tap("hull","00000111013223313221322013311")
+	ok("сани доставили груз, собран котолёт и сохранён выбор",m.result==Mission.Result.WON and is_instance_valid(Game.voyage.rocket) and m.cargo==("bridge" if upper else "light"),str(m.found))
+
+
+func _launch() -> void:
+	_start("post_launch")
+	_tap("shield","012")
+	_tap("west")
+	_tap("east")
+	var ship: Vector2i = Game.voyage.rocket_cell
+	World.set_tile(ship.x-4,ship.y,IDs.T.STEEL_WALL)
+	m.on_tick(0)
+	_tap("trial")
+	if is_instance_valid(m.trial_enemy): m.trial_enemy.queue_free()
+	m.on_tick(0)
+	m.evaluate()
+	ok("после пробной волны открылись шесть дуг",m.stage==2 and Game.arc_need_count()==6)
+	for color in [Beams.R,Beams.G,Beams.B,Beams.R|Beams.G,Beams.R|Beams.B,Beams.G|Beams.B]: Game.core_feed(color)
+	m.evaluate()
+	var v = Game.voyage
+	v._tick_fuel(0)
+	v._tick_fuel(1)
+	ok("насос начал настоящую 90-секундную заправку",m.stage==3 and v.fueling and v.fuel>0 and v.fuel<0.02)
+	v._tick_fuel(89)
+	m.evaluate()
+	v.set_aboard(player,true)
+	ok("старт по кнопке экипажа",v.request_launch(player)=="")
+	v._host_process(v.COUNTDOWN+0.01)
+	v._host_process(v.FLIGHT_TIME+0.01)
+	m.evaluate()
+	ok("победа только после посадки в снежном мире",Game.mission==m and World.biome==Biomes.SNOW and m.result==Mission.Result.WON)
+
+
+func _rescue(selected: String) -> void:
+	_start("post_snow")
+	m.cargo = selected
+	_tap("crate",("02" if selected == "bridge" else "12") if m.replay_loadout else "0")
+	_tap("pipe","0013")
+	_tap("tisha")
+	_tap("prints","00001001001114222332200433133314")
+	_tap("iva")
+	_path("cross1")
+	_path("cross2")
+	_tap("ember")
+	ok("переход открыл путь троим",m.stage==2 and m.runners.size()==3,m.cargo)
+	if m.runners.size() == 3:
+		for tick in 1200:
+			var p: Vector2 = m.runners[0]
+			player.global_position = m._surface_pos(move_toward(p.x,m.pos("home").x,50))
+			m.on_tick(0.12)
+			if m.found.has("home"): break
+	m.evaluate()
+	_tap("stove")
+	_tap("ridge")
+	_path("beacon")
+	_tap("reply","0013")
+	ok("трое согрелись, Мурград ответил — "+selected,m.result==Mission.Result.WON,str(m.found))

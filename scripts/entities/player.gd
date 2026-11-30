@@ -575,7 +575,7 @@ func _critter_input() -> void:
 	var e: bool = _key(KEY_E)
 	var fresh: bool = e and not _critter_e_prev
 	_critter_e_prev = e
-	if not fresh or house != null:
+	if not fresh or _e_took or house != null:
 		return
 	var i: int = World.water_life.near(global_position)
 	if i < 0:
@@ -608,6 +608,10 @@ func _voyage_input() -> void:
 	if not fresh or _e_took or dead or house != null or _ui_blocking():
 		return
 	var tg: Dictionary = interact_target()
+	if String(tg.get("kind", "")) == "flight_station":
+		_e_took = true
+		Game.mission.open_station(tg.key)
+		return
 	if String(tg.get("kind", "")) != ET_STORAGE:
 		return
 	_e_took = true
@@ -1253,8 +1257,8 @@ func _handle_input(dt: float) -> void:
 	# Домики Мурграда — вид своего героя: войти и выйти решает сам игрок, хосту
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
 	_e_took = false
-	_house_input()
 	_voyage_input()
+	_house_input()
 	_critter_input()
 	_talk_input()
 	_firework_input(dt)
@@ -1892,6 +1896,9 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var pos: Vector2 = global_position
 	if house != null:
 		return _house_cat_target(pos)
+	if Game.first_flight():
+		var post: Dictionary = Game.mission.target_at(pos)
+		if not post.is_empty(): return post
 	var aimed: Dictionary = _target_at(building_cell, pos, true, powered)
 	if not aimed.is_empty():
 		return aimed
@@ -1984,7 +1991,7 @@ func _house_input() -> void:
 	var e: bool = _key(KEY_E)
 	var fresh: bool = e and not _house_e_prev
 	_house_e_prev = e
-	if not fresh:
+	if not fresh or _e_took:
 		return
 	if house != null:
 		if not is_instance_valid(house) or house.interior == null:

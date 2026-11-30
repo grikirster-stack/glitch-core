@@ -15,7 +15,7 @@ func run() -> void:
 ## Общая проверка глав G1–G3: текст цели на карточке ≤ 6 слов.
 func _goal_words() -> void:
 	var long: Array = []
-	for id in Campaign.CHAPTERS:
+	for id in Campaign.LIGHT_CHAPTERS:
 		var m: Mission = Campaign.create(id)
 		if m == null:
 			long.append(id)

@@ -194,6 +194,9 @@ func _notification(what: int) -> void:
 ## «Назад» Android в забеге (#149) — как ESC: открытое окно закрыть, иначе пауза; в паузе —
 ## назад из предупреждения или «Продолжить». В меню «Назад» ведёт MainMenu.go_back.
 func go_back() -> void:
+	if Game.first_flight() and Game.mission.opened != "":
+		Game.mission.close_station()
+		return
 	if pause.visible:
 		pause.back()
 	elif panel.visible or journal.visible or storage.visible or telescope.visible:
@@ -263,6 +266,11 @@ func bind(p: Player) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if Game.first_flight() and Game.mission.opened != "":
+		if event is InputEventKey and event.pressed and (event.keycode == KEY_ESCAPE or (event.keycode == KEY_J and Game.mission.opened == "@journal")):
+			Game.mission.close_station()
+			get_viewport().set_input_as_handled()
+		return
 	if pause.visible:
 		return   # пауза (#119) забирает клавиши; ESC в ней ловит сама панель
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -354,6 +362,10 @@ func toggle_inventory() -> void:
 
 ## J: журнал поверх игры. Окно одно за раз: инвентарь при этом закрывается.
 func toggle_journal() -> void:
+	if Game.first_flight():
+		panel.close()
+		Game.mission.open_station("@journal")
+		return
 	if journal.visible:
 		journal.close()
 	else:
@@ -388,6 +400,7 @@ func open_telescope(p, cabin: bool = false) -> bool:
 
 ## Открыто окно, которое забирает ввод у мира (инвентарь, журнал, склад, телескоп или пауза).
 func blocking() -> bool:
+	if Game.first_flight() and Game.mission.opened != "": return true
 	return panel.visible or journal.visible or pause.visible or (storage != null and storage.visible) \
 			or (telescope != null and telescope.visible)
 

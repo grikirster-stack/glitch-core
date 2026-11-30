@@ -847,6 +847,9 @@ func _compute_hint(_pos: Vector2) -> String:
 	# — у того объекта, который сработает по E (под курсором, иначе ближайший).
 	# Питание терминалов — через кэш HUD (_terminal_powered).
 	var tg: Dictionary = player.interact_target(_terminal_powered)
+	if tg.get("kind") == "flight_station":
+		_hint_target = _cell_rect(tg.cell)
+		return "[E] — " + String(tg.label)
 	# Курсор на своей машине, а в руке предмет: E у неё ничего не делает, но [X]
 	# (и плашка «Забрать» на телефоне) забирает и с полной рукой. Без этой строки
 	# забор было не найти: «поставили два смесителя, а убрать не получается»

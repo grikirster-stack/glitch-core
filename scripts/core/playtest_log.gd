@@ -30,6 +30,7 @@ var _card: String = ""
 var _tut: String = ""
 var _dead: bool = false
 var _result: int = -1
+var _flight_stage: int = -1
 var _raid_phase: int = 0
 var _raid_seen: int = 0
 var _hide_until: float = -1.0
@@ -130,6 +131,9 @@ func _watch_mission() -> void:
 	var m = Game.mission
 	if m == null or not is_instance_valid(m):
 		return
+	if Game.first_flight() and m.stage != _flight_stage and m.result == Mission.Result.RUNNING:
+		_flight_stage = m.stage
+		_event("Глава %d, эпизод %d. %s (%.0f с от начала главы)" % [m.chapter,m.stage+1,m.stage_title,m.elapsed_sec()])
 	var r: int = int(m.result)
 	if r == _result:
 		return

@@ -521,6 +521,10 @@ func in_mission() -> bool:
 	return mission != null and is_instance_valid(mission)
 
 
+func first_flight() -> bool:
+	return in_mission() and mission.has_method("open_station")
+
+
 ## Этап, до которого игрок дошёл. Раньше ядро — этапы 1–3 (горелка, добыть, ночь).
 func objective_target() -> int:
 	if relay_active or state == State.WON:
@@ -733,12 +737,12 @@ func core_missing_names() -> Array:
 
 ## Маска дуг до запуска. Глава ждёт семь, свободная игра — шесть.
 func arc_need() -> int:
-	return CORE_ARCS_FULL if in_mission() else CORE_ARCS_FREE
+	return CORE_ARCS_FULL if in_mission() and not first_flight() else CORE_ARCS_FREE
 
 
 ## Сколько дуг нужно зажечь: 7 в главе, 6 в свободной игре.
 func arc_need_count() -> int:
-	return 7 if in_mission() else 6
+	return 7 if arc_need() == CORE_ARCS_FULL else 6
 
 
 ## Картинка этапа для карточки «Сейчас». В главе картинку даёт цель главы.
@@ -1635,6 +1639,7 @@ func continue_run() -> void:
 ## Глава сначала сдаёт детали (relay_req), потом запускает, если набрано всё.
 ## hero — кто держит E. true — отсчёт пошёл.
 func try_finish(hero = null) -> bool:
+	if first_flight(): return false
 	if in_mission():
 		return _try_finish_parts(hero)
 	return core_launch()
@@ -1709,6 +1714,7 @@ func _relay_say(hero, text: String, color: Color, team: bool) -> void:
 ## своих задач: её ворота — детали, не горелка.
 ## Иначе — чего не хватает (цвета, в главе — детали). true — отсчёт пошёл.
 func core_launch() -> bool:
+	if first_flight(): return false
 	if not Net.is_authority():   # СЕТЬ (ADR-002): ядро запускает хост
 		return false
 	if relay_active or not core_placed():
@@ -1783,7 +1789,7 @@ func core_feed(color: int) -> void:
 ## Бит дуги по маске цвета. 0 — смесь или чужой бит.
 ## В свободной игре белый не зажигает дугу (#212). В главе «Радуга» — зажигает.
 func _arc_bit(color: int) -> int:
-	if color == Beams.W and not in_mission():
+	if color == Beams.W and arc_need() == CORE_ARCS_FREE:
 		return 0
 	var i: int = CORE_ARC_COLOR.find(color)
 	if i < 0:

@@ -690,13 +690,14 @@ class Runner extends Node:
 				and menu.screens.has("together") and menu.screens.has("settings") and menu.current_screen == "main"
 				and not menu.screens["host"].visible and menu.screens["main"].visible)
 		_ok("детское меню: «Играть» — глава 1, сеть и сид не на первом экране",
-				menu.play_chapter == "dig" and menu.play_button.text.contains("глава 1")
+				menu.play_chapter == "postcard" and menu.play_button.text.contains("глава 1")
 				and not menu.net_buttons[0].is_visible_in_tree() and not menu.seed_edit.is_visible_in_tree(),
 				menu.play_button.text)
 		var all_chapters: PackedStringArray = PackedStringArray(load("res://scripts/campaign/campaign.gd").CHAPTERS)
 		_ok("«Играть»: следующая — первая непройденная открытая; всё пройдено — пусто",
-				menu.next_chapter(PackedStringArray()) == "dig"
-				and menu.next_chapter(PackedStringArray(["dig", "fire"])) == "mirror"
+				menu.next_chapter(PackedStringArray()) == "postcard"
+				and menu.next_chapter(PackedStringArray(["dig", "fire"])) == "postcard"
+				and menu.next_chapter(PackedStringArray(["postcard","post_radio"])) == "post_cargo"
 				and menu.next_chapter(all_chapters) == "")
 		menu.show_screen("ip")
 		menu.go_back()

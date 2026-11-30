@@ -617,7 +617,7 @@ func refresh_play() -> void:
 		return
 	var info: Dictionary = Campaign.info(play_chapter)
 	play_button.text = "▶  Играть: глава %d" % int(info["chapter"])
-	play_hint_label.text = "«%s» — глава %d из %d. Каждая — 3–5 минут." % [String(info["title"]),
+	play_hint_label.text = "Первый рейс Мурграда · «%s» · глава %d из %d" % [String(info["title"]),
 			int(info["chapter"]), Campaign.CHAPTERS.size()]
 
 
@@ -1869,7 +1869,7 @@ var host_mission: String = ""
 func _build_campaign_screen() -> void:
 	var page: VBoxContainer = _net_page("Главы")
 	screens["campaign"] = page
-	var sub: Label = _label("Каждая глава — одна новая идея и 3–5 минут игры. "
+	var sub: Label = _label("Первый рейс Мурграда. Проведи почтовый котолёт к троим котикам в Снегу. "
 			+ "Следующая открывается, когда пройдена предыдущая.",
 			16, DIM_COLOR)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -67,6 +67,9 @@ func _start() -> void:
 			Universe.base_port = int(a.substr(16))
 		elif a.begins_with("--universe-sleep="):
 			Universe.sleep_after = maxf(5.0, float(a.substr(17)))
+	if mission_id == "post_snow" and not Net.is_client():
+		World.biome = Biomes.SNOW
+		seed_value = Biomes.world_seed(Campaign.SEED, Biomes.SNOW)
 	World.generate(seed_value)
 	Game.tasks_total = World.terminals.size()
 	Game.voyage.reset()   # сид дома и биом — от только что построенного мира
@@ -187,6 +190,8 @@ func _start() -> void:
 
 	_net_start()   # СЕТЬ (ADR-002): --mp-host, сетевые сценарии --mp-scenario
 	_menu_load()   # МЕНЮ «Загрузить» (#132): одиночная игра из сохранения
+	if Game.first_flight() and Net.is_authority():
+		Game.mission.resume_checkpoint()
 
 
 func _intro_notify() -> void:
@@ -382,6 +387,7 @@ func _show_mission_end() -> void:
 		head = "ГЛАВА %d ПРОЙДЕНА" % int(m.chapter) if won else "ГЛАВА ПРОВАЛЕНА"
 	end_screen.show_mission(head, sub, String(m.result_text),
 			Mission.C_WIN if won else Mission.C_LOSE, _stats(), nxt != "")
+	end_screen.can_stay = won and m.id == "post_snow" and not Net.is_online()
 	if won:
 		end_screen.stars = int(m.stars) if int(m.stars) > 0 else m.star_count()
 		end_screen.star_marks = m.star_marks()
@@ -403,6 +409,10 @@ func _on_state_changed(s: int) -> void:
 
 ## «Остаться на планете» (ADR-005 § 6.4, #174): мир тот же, ядро на месте, новой цели нет.
 func _stay_on_planet() -> void:
+	if Game.state == Game.State.WON and Game.first_flight() and Game.mission.id == "post_snow" and not Net.is_online():
+		Game.set_state(Game.State.PLAYING)
+		end_screen.hide_end()
+		return
 	if Game.state != Game.State.WON or hardcore or Game.in_mission():
 		return
 	Game.continue_run()
@@ -588,6 +598,7 @@ func _net_start() -> void:
 		if Net.host(port, bind, seed_value, title, int(_net.get("max", Balance.MP_MAX_PLAYERS))) == OK:
 			print("СЕТЬ: хост %s:%d, сид %d%s" % [bind, port, seed_value, " — выделенный сервер" if Net.dedicated else ""])
 			Net.session["biome"] = World.biome
+			if Game.in_mission(): Net.session["mission"] = Game.mission.id
 			Net.session["pack"] = WorldPack.wire()   # свой мир: клиенты строят тот же
 			if Net.dedicated:
 				_become_server()
