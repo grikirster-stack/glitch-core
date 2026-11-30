@@ -31,6 +31,9 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			ins[ik[int(k)]] = int(r["in"][k])
 		recipes.append({"out": ik[int(r["out"])], "amount": int(r["amount"]), "in": ins,
 				"blueprint": Game.blueprint_name(int(r["out"])) != "", "reveal": String(r.get("reveal", ""))})
+	# Печь пекарни (Город котиков, HouseInterior.bake) — тоже рецепт: вишни и уголь → пирог.
+	recipes.append({"out": "PIE", "amount": 1, "in": {"CHERRY": Balance.PIE_CHERRIES, "COAL": Balance.PIE_COAL},
+			"blueprint": false, "reveal": "", "station": "oven"})
 	var plant_script: GDScript = load("res://scripts/entities/plant.gd")
 	var plants: Dictionary = {}
 	for k2 in plant_script.KINDS.keys():
@@ -50,7 +53,7 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 		loot["terminal"].append([ik[int(e2[0])], int(e2[1]), int(e2[2])])
 	var biomes: Dictionary = {}
 	var keep_biome: String = World.biome
-	for b in [Biomes.MEADOW, Biomes.SNOW, Biomes.MUSHROOM]:
+	for b in Biomes.ORDER:
 		World.biome = b
 		if World.tilemap:
 			World.tilemap.clear()
@@ -92,13 +95,25 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			"night_end": Balance.NIGHT_END, "tasks_to_open": Biomes.TASKS_TO_OPEN, "return_share": Biomes.RETURN_SHARE,
 			"mp_budget_per_player": Balance.MP_BUDGET_PER_PLAYER, "elytra_ruin": Balance.ELYTRA_RUIN_CHANCE,
 			"blueprints": Balance.BLUEPRINT_ORDER, "black_box_crystals": Balance.BLACK_BOX_CRYSTALS,
-			"black_box_chance": Balance.BLACK_BOX_CHANCE}
+			"black_box_chance": Balance.BLACK_BOX_CHANCE, "hero_speed": Player.SPEED, "tile": World.TILE,
+			"fatigue": {"max": Balance.FATIGUE_MAX, "base": Balance.FATIGUE_BASE, "move": Balance.FATIGUE_MOVE,
+				"work": Balance.FATIGUE_WORK, "night_k": Balance.FATIGUE_NIGHT_K, "tired": Balance.FATIGUE_TIRED,
+				"exhausted": Balance.FATIGUE_EXHAUSTED, "bed_rate": Balance.SLEEP_BED_RATE,
+				"ground_rate": Balance.SLEEP_GROUND_RATE, "ground_wake": Balance.SLEEP_GROUND_WAKE},
+			"fatigue_food": _keyed(Balance.FATIGUE_FOOD, ik)}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "  "))
 	f.close()
 	print("ECONOMY_DUMP %s" % out_path)
+
+
+static func _keyed(d: Dictionary, ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for k in d.keys():
+		out[ik[int(k)]] = d[k]
+	return out
 
 
 static func _keys(pairs: Array, ik: Array) -> Array:
@@ -141,6 +156,18 @@ static func _census(b: String, ik: Array, tk: Array) -> Dictionary:
 					ds.append(maxi(0, y2 - top2))
 		ds.sort()
 		near20[ore] = ds[mini(19, ds.size() - 1)] if not ds.is_empty() else -1
+	# Песок и лёд — на поверхности (берега, озёра): сколько колонок идти от лагеря до
+	# 20-й клетки (цена — дорога туда и обратно, а не шахта).
+	var walk20: Dictionary = {}
+	for surf in ["SAND", "ICE"]:
+		var dxs: Array = []
+		for x3 in range(0, World.W):
+			var top3: int = World.surface[x3]
+			for y3 in range(maxi(0, top3 - 3), mini(World.H, top3 + 6)):
+				if tk[World.get_tile(x3, y3)] == surf:
+					dxs.append(absi(x3 - cx))
+		dxs.sort()
+		walk20[surf] = dxs[mini(19, dxs.size() - 1)] if not dxs.is_empty() else -1
 	var plants: Dictionary = {}
 	for p in World.plants:
 		plants[String(p.kind)] = int(plants.get(String(p.kind), 0)) + 1
@@ -153,4 +180,5 @@ static func _census(b: String, ik: Array, tk: Array) -> Dictionary:
 			qs.append({"item": ik[int(q["item"])], "need": int(q["need"]),
 					"reward": ik[int(rw.get("item", 0))] if not rw.is_empty() else "", "rcount": int(rw.get("count", 0))})
 		quests.append({"name": Village.npc_name(i), "quests": qs})
-	return {"counts": counts, "depth_q1": med, "near20": near20, "plants": plants, "quests": quests}
+	return {"counts": counts, "depth_q1": med, "near20": near20, "walk20": walk20, "plants": plants,
+			"quests": quests, "village_dx": absi(World.village_cell.x - cx) if World.village_cell.x >= 0 else -1}

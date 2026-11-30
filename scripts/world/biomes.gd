@@ -67,7 +67,7 @@ static func cargo_full(b: String) -> Dictionary:
 					IDs.I.IRON_INGOT: 10, IDs.I.PANEL: 20, IDs.I.CHERRY: 8}
 		MOUNTAINS:
 			return {IDs.I.STONE: 120, IDs.I.IRON_ORE: 20, IDs.I.COAL: 25, IDs.I.LOG: 20,
-					IDs.I.LAMP: 8}
+					IDs.I.LAMP: 8, IDs.I.COCONUT: 4}   # кокосы в горы — там пальм нет
 		HELL:
 			return {IDs.I.STONE: 140, IDs.I.CRYSTAL: 16, IDs.I.IRON_INGOT: 14,
 					IDs.I.GLASS: 14, IDs.I.COCONUT: 6}

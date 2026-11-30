@@ -15,8 +15,10 @@ extends RefCounted
 const NPCS: Array = [
 	{"name": "Бабушка Мурлыка", "look": [4, 4, 3, 2], "role": "старейшина",
 		"hello": "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам.",
-		"quests": [[IDs.I.STONE, 20], [IDs.I.CHERRY, 6], [IDs.I.GLASS, 4], [IDs.I.LOG, 12]],
-		"rewards": [[IDs.I.LAMP, 4], [IDs.I.COPPER_INGOT, 4], [IDs.I.COLLECTOR, 1], [IDs.I.CRYSTAL, 3]],
+		# Ревизия баланса (docs/economy.md § 7): вишен 10, а не 6 — второе задание не
+		# легче первого вдвое; за 12 брёвен — 5 кристаллов (в грибном лесу брёвна дороже).
+		"quests": [[IDs.I.STONE, 20], [IDs.I.CHERRY, 10], [IDs.I.GLASS, 8], [IDs.I.LOG, 12]],
+		"rewards": [[IDs.I.LAMP, 4], [IDs.I.COPPER_INGOT, 4], [IDs.I.COLLECTOR, 2], [IDs.I.CRYSTAL, 5]],
 		"thanks": "Вот это котёнок! Держи гостинец."},
 	{"name": "Рыжик-кузнец", "look": [2, 4, 3, 1], "role": "кузнец",
 		"hello": "Клац-клац! В кузне кончилась руда.",
@@ -27,13 +29,13 @@ const NPCS: Array = [
 		"hello": "Тс-с! Я хожу в пещеры, где светятся кристаллы.",
 		# Чёрный ящик вскрывается сам, едва попав в рюкзак (2 кристалла и обрывок) — его не
 		# принести. Последнее задание разведчика — железо с глубины, за него — его элитры.
-		"quests": [[IDs.I.CRYSTAL, 3], [IDs.I.SCRAP, 10], [IDs.I.CRYSTAL, 5], [IDs.I.IRON_ORE, 16]],
+		"quests": [[IDs.I.CRYSTAL, 3], [IDs.I.SCRAP, 10], [IDs.I.CRYSTAL, 4], [IDs.I.IRON_ORE, 12]],
 		"rewards": [[IDs.I.LAMP, 3], [IDs.I.COAL, 12], [IDs.I.SIREN, 1], [IDs.I.ELYTRA, 1]],
 		"thanks": "Ты настоящий разведчик! Держи находку."},
 	{"name": "Мятка-садовница", "look": [10, 4, 1, 1], "role": "садовница",
 		"hello": "Мяу! Собери мне цветов с кустов — сплету венок.",
 		"quests": [[IDs.I.FLOWER, 5], [IDs.I.APPLE, 4], [IDs.I.LOG, 10], [IDs.I.SPORE_FIBER, 6]],
-		"rewards": [[IDs.I.SPORE_FIBER, 8], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 16], [IDs.I.DOOR, 2]],
+		"rewards": [[IDs.I.SPORE_FIBER, 8], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 24], [IDs.I.DOOR, 2]],
 		"thanks": "Мур-мур, какая ты умница! Вот тебе из сада."},
 	{"name": "Звёздочка-звездочёт", "look": [12, 6, 2, 2], "role": "звездочёт",
 		"hello": "Мур! В мой телескоп видно миры, куда летает котолёт. Загляни ко мне в обсерваторию!",
@@ -42,8 +44,8 @@ const NPCS: Array = [
 		"thanks": "Звёзды говорят: ты молодец! Держи."},
 	{"name": "Зелёнчик", "look": [1, 5, 2, 0], "role": "гость со звёзд",
 		"hello": "Бип-мяу! Я прилетел со звезды. Хочу послать сигнал домой — через Радужное ядро.",
-		"quests": [[IDs.I.CRYSTAL, 2], [IDs.I.COPPER_INGOT, 4], [IDs.I.GLASS, 6], [IDs.I.IRON_INGOT, 6]],
-		"rewards": [[IDs.I.BURNER, 1], [IDs.I.PHAROS, 1], [IDs.I.ACCUMULATOR, 1], [IDs.I.RAINBOW_CORE, 1]],
+		"quests": [[IDs.I.CRYSTAL, 2], [IDs.I.COPPER_INGOT, 4], [IDs.I.GLASS, 10], [IDs.I.IRON_INGOT, 6]],
+		"rewards": [[IDs.I.BURNER, 2], [IDs.I.PHAROS, 1], [IDs.I.ACCUMULATOR, 1], [IDs.I.RAINBOW_CORE, 1]],
 		"thanks": "Бип! Спасибо, друг! Это поможет моему маяку."},
 ]
 ## Биом мира деревни (котолёт): World.generate ставит. В снежном мире котики в шарфиках,
@@ -52,13 +54,14 @@ const NPCS: Array = [
 static var biome: String = "meadow"
 const SNOW_HELLO: String = "Брр, внучек! Печка остывает — принеси дров, согреемся!"
 const MUSH_HELLO: String = "Ох, внучек, сварим грибной суп! Грибочки растут у ножек больших грибов — потряси их."
-## Первое задание Бабушки Мурлыки (житель 0) в биоме: [предмет, сколько], приветствие.
+## Первое задание Бабушки Мурлыки (житель 0) в биоме: [предмет, сколько], приветствие и
+## своя награда "r" (иначе — обычная): за фонари — не фонари (ревизия баланса, § 7).
 const BIOME_FIRST: Dictionary = {
 	"snow": {"q": [IDs.I.LOG, 15], "hello": SNOW_HELLO},
 	"mushroom": {"q": [IDs.I.MUSHROOM, 10], "hello": MUSH_HELLO},
-	"city": {"q": [IDs.I.PIE, 3], "hello": CITY_HELLO},
-	"mountains": {"q": [IDs.I.IRON_ORE, 12], "hello": MOUNT_HELLO},
-	"hell": {"q": [IDs.I.LAMP, 6], "hello": HELL_HELLO},
+	"city": {"q": [IDs.I.PIE, 3], "hello": CITY_HELLO, "r": [IDs.I.LAMP, 6]},
+	"mountains": {"q": [IDs.I.IRON_ORE, 12], "hello": MOUNT_HELLO, "r": [IDs.I.CHEST, 3]},
+	"hell": {"q": [IDs.I.LAMP, 6], "hello": HELL_HELLO, "r": [IDs.I.GLASS, 16]},
 }
 const CITY_HELLO: String = "Мур, внучек! В Городе праздник — испеки в пекарне вишнёвые пироги! Вишни — на сакурах, печку топят углём."
 const MOUNT_HELLO: String = "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."
@@ -121,6 +124,10 @@ static func quest(i: int, lvl: int) -> Dictionary:
 static func reward(i: int, lvl: int) -> Dictionary:
 	var rs: Array = npc(i)["rewards"]
 	var r: Array = rs[posmod(lvl, rs.size())]
+	var own_r: bool = overrides.has(i) and (overrides[i] as Dictionary).has("rewards")
+	if i == 0 and posmod(lvl, rs.size()) == 0 and not own_r and BIOME_FIRST.has(biome) \
+			and (BIOME_FIRST[biome] as Dictionary).has("r"):
+		r = BIOME_FIRST[biome]["r"]   # праздник в Городе — фонари, в горах — сундуки под руду
 	return {"item": int(r[0]), "count": int(r[1])}
 
 
