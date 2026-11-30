@@ -6,7 +6,9 @@ extends ScenarioBase
 ##  * срубленное и посаженное переживает сохранение и загрузку;
 ##  * на берегах озёр растут пальмы, кокос — еда;
 ##  * по лиане лезут W, висят без клавиш, пробел — спрыгнуть;
-##  * блок в воду воду не стирает: сколько было — столько и осталось.
+##  * блок в воду воду не стирает: сколько было — столько и осталось;
+##  * рубится вся нарисованная крона (край кроны осенней яблони и сакуры, макушка пальмы);
+##  * на телефоне тап по кроне и удержание рубят дерево и куст (рамка — по растению).
 
 
 func run() -> void:
@@ -77,6 +79,10 @@ func run() -> void:
 			apple.alive = true
 			Game.load_state(saved)
 			ok("срубленное и посаженное переживают сохранение", young.alive and not apple.alive)
+	# --- Хитбокс — вся нарисованная крона.
+	_check_crowns()
+	# --- Телефон: тап по кроне — рубка.
+	await _check_touch_chop()
 	# --- Пальмы и кокосы.
 	var palm: Plant = _find_plant("palm")
 	ok("на берегу озера растёт пальма", palm != null and World.get_tile_v(World.world_to_cell(palm.global_position)) == IDs.T.SAND)
@@ -89,6 +95,77 @@ func run() -> void:
 	_check_displace()
 	clear_input()
 	finish()
+
+
+## Край кроны (там, где нарисованы листья) — это дерево: раньше хитбокс был уже кроны
+## (у осенней яблони ±24 px при кроне ±41) — «некоторые деревья не ломаются никак».
+func _check_crowns() -> void:
+	var probes: Dictionary = {
+		"apple_autumn": [Vector2(-38.0, -62.0), Vector2(38.0, -62.0), Vector2(0.0, -84.0)],
+		"sakura": [Vector2(-38.0, -70.0), Vector2(38.0, -70.0), Vector2(0.0, -92.0)],
+		"apple": [Vector2(-27.0, -66.0), Vector2(27.0, -66.0), Vector2(0.0, -88.0)],
+		"palm": [Vector2(36.0, -105.0), Vector2(0.0, -118.0)],
+	}
+	var miss: Array = []
+	for v in probes:
+		# Номер растения задаёт вид картинки: яблоня с нечётным — осенняя.
+		var p: Plant = Plant.create(String(v).get_slice("_", 0), 1 if v == "apple_autumn" else 0, Vector2(1000.0, 1000.0))
+		scene.add_child(p)
+		ok("вид картинки — %s" % v, p.variant() == v, p.variant())
+		for off in probes[v]:
+			if not p.hit_rect().has_point(p.global_position + off):
+				miss.append("%s %s" % [v, off])
+		ok("ствол под землёй — не дерево (%s)" % v, not p.hit_rect().has_point(p.global_position + Vector2(0.0, 4.0)))
+		p.free()
+	ok("край и макушка кроны — в хитбоксе (осенняя яблоня, сакура, яблоня, пальма)", miss.is_empty(), str(miss))
+
+
+## Телефон: тап по кроне яблони и удержание — рубится, как ЛКМ; рамка прицела — по
+## дереву. Потом куст. Растения — узлы, луч копки их не видит: до починки тап по
+## дереву не рубил вовсе (после #408 деревьев-клеток не осталось).
+func _check_touch_chop() -> void:
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	ok("сенсорное управление есть", tc != null)
+	if tc == null:
+		return
+	clear_input()
+	tc.set_enabled(true)
+	tc.build_mode = false
+	for kind in ["sakura", "bush"]:
+		var pl: Plant = _find_plant(kind)
+		if pl == null:
+			pl = _find_plant("apple")
+		ok("для тапа есть растение (%s)" % kind, pl != null)
+		if pl == null:
+			continue
+		stand_at_cell(World.world_to_cell(pl.global_position) + Vector2i(2, -1))
+		player.vel = Vector2.ZERO
+		player.inv.selected = 9
+		player.camera.reset_smoothing()
+		await wait(0.3)
+		var r: Rect2 = pl.hit_rect()
+		var tap: Vector2 = Vector2(r.position.x + r.size.x * 0.3, r.position.y + r.size.y * 0.35)
+		_touch(1, _screen(tap), true)
+		var aimed: bool = await wait_until(func() -> bool: return tc.aim_plant == pl, 1.0)
+		ok("тап по %s — прицел на растении (рамка по нему)" % pl.plant_name(), aimed, "прицел %s" % str(tc.aim_cell))
+		var chopped: bool = await wait_until(func() -> bool: return not pl.alive, 5.0)
+		_touch(1, _screen(tap), false)
+		ok("держишь палец — %s срублено" % pl.plant_name(), chopped)
+		await wait(0.2)
+	tc.set_enabled(false)
+	clear_input()
+
+
+func _screen(world: Vector2) -> Vector2:
+	return get_viewport().get_canvas_transform() * world
+
+
+func _touch(index: int, pos: Vector2, pressed: bool) -> void:
+	var e: InputEventScreenTouch = InputEventScreenTouch.new()
+	e.index = index
+	e.position = get_viewport().get_final_transform() * pos
+	e.pressed = pressed
+	Input.parse_input_event(e)
 
 
 func _find_plant(kind: String) -> Plant:

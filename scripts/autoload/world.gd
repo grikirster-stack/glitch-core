@@ -4999,12 +4999,19 @@ func liana_at(p: Vector2) -> bool:
 	return c.y - (lianas[i] as Vector3i).y < liana_len(i)
 
 
-## Растение под точкой мира (ЛКМ — срубить); null — нет.
+## Растение под точкой мира (ЛКМ — срубить); null — нет. Кроны соседей заходят друг
+## на друга (и куст под кроной) — берём то, чей ствол ближе к точке по горизонтали.
 func plant_at(point: Vector2) -> Plant:
+	var best: Plant = null
+	var best_d: float = INF
 	for p in plants:
-		if is_instance_valid(p) and (p as Plant).alive and (p as Plant).hit_rect().has_point(point):
-			return p
-	return null
+		if not is_instance_valid(p) or not (p as Plant).alive or not (p as Plant).hit_rect().has_point(point):
+			continue
+		var d: float = absf((p as Plant).global_position.x - point.x)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
 
 
 ## Вид растения из семечка ("" — не семечко).

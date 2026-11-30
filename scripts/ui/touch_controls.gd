@@ -152,6 +152,8 @@ var build_mode: bool = false
 var aim_cell: Vector2i = NO_CELL
 ## Цель — фантом (бьём его), а не клетка.
 var aim_foe: bool = false
+## Цель — растение под пальцем (рубим, пока держишь); null — нет. Рамка — по кроне.
+var aim_plant: Plant = null
 ## Бег защёлкой: тап — бежать, ещё тап — идти. Держать кнопку и джойстик
 ## одновременно неудобно.
 var run_latched: bool = false
@@ -305,6 +307,7 @@ func release_all() -> void:
 	_pinch_b = -1
 	aim_cell = NO_CELL
 	aim_foe = false
+	aim_plant = null
 	stick_vec = Vector2.ZERO
 	for k in _keys:
 		_keys[k] = false
@@ -841,6 +844,7 @@ func _pinch_start(index: int, pos: Vector2) -> void:
 	_world_spent = true
 	aim_cell = NO_CELL
 	aim_foe = false
+	aim_plant = null
 	_aim_dir = -1
 	_mbtn[MOUSE_BUTTON_LEFT] = false
 	_mbtn[MOUSE_BUTTON_RIGHT] = false
@@ -940,6 +944,7 @@ func _update_aim(p: Player) -> void:
 			_world_loose = false
 	aim_cell = NO_CELL
 	aim_foe = false
+	aim_plant = null
 	_aim_dir = -1
 	# Удержание стройки только показывает клетку: «уже поставлено» не глушит
 	# рамку. Трата — на отпускании, один раз (Player._place_cd и fresh).
@@ -955,6 +960,7 @@ func _update_aim(p: Player) -> void:
 	aim_cell = t["cell"]
 	_aim_point = t["point"]
 	aim_foe = t.has("foe")
+	aim_plant = t.get("plant") as Plant
 	var turn: MachineBase = World.machines.get(aim_cell) if build_mode else null
 	if turn != null and turn.can_turn:
 		# Стрелка — куда встанет машина после отпускания, не куда смотрит сейчас.
@@ -988,6 +994,12 @@ func dig_target(p: Player, tap: Vector2, loose: bool) -> Dictionary:
 			if mp.is_finite() and mp.distance_to(tap) <= PHANTOM_GRAB + mob.size.y * 0.5 \
 					and mp.distance_to(from) <= Player.REACH:
 				return {"cell": World.world_to_cell(mp), "point": mp, "foe": true}
+	# Дерево или куст под пальцем — рубим, как ЛКМ на компьютере (Player._chop_plant):
+	# растения — узлы, не клетки, луч копки их не видит (после #408 деревьев-клеток нет —
+	# на телефоне они не рубились вовсе). Ствол должен быть в досягаемости героя.
+	var pl: Plant = World.plant_at(tap)
+	if pl != null and pl.global_position.distance_to(from) <= Player.REACH + 8.0:
+		return {"cell": World.world_to_cell(tap), "point": tap, "plant": pl}
 	var c: Vector2i = World.world_to_cell(tap)
 	var hit := p.dig_target(tap)
 	if hit != NO_CELL:
@@ -1227,6 +1239,13 @@ func _draw_aim(p: Player) -> void:
 		return
 	if aim_foe:
 		col = C_FOE
+	if aim_plant != null and is_instance_valid(aim_plant) and aim_plant.alive and not build_mode:
+		# Рамка по дереву целиком: видно, что рубим именно его.
+		var pr: Rect2 = aim_plant.hit_rect()
+		var sr: Rect2 = Rect2(xf * pr.position, pr.size * zoom)
+		_pad.draw_rect(sr, Color(col, 0.10))
+		_pad.draw_rect(sr.grow(1.0), Color(col, 0.85), false, 2.0)
+		return
 	var r: Rect2 = Rect2(xf * Vector2(aim_cell * World.TILE), Vector2(World.TILE, World.TILE) * zoom)
 	_pad.draw_rect(r, Color(col, 0.18))
 	_pad.draw_rect(r.grow(1.0), Color(col, 0.95), false, 2.5)
