@@ -185,6 +185,9 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_PRESS: "Тап E — забрать панели",
 	HINT_ELYTRA: "Прыжок в воздухе — элитры",
 	HINT_GLIDE: "Джойстик вверх/вниз — высота · прыжок — сложить",
+	HINT_GLIDE_FW: "«Ракета» — вверх! · джойстик — нос · прыжок — сложить",
+	HINT_FW_TAKEOFF: "«Ракета» — взлететь",
+	HINT_FW_SALUTE: "«Ракета» — салют!",
 }
 
 const INTRO_LINES: Array = [
@@ -269,6 +272,10 @@ const HINT_EAT: String = "ПКМ — съесть"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
 const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"
+## Фейерверк в рюкзаке: в полёте — рывок, на земле с элитрами — взлёт, без элитр — салют.
+const HINT_GLIDE_FW: String = "[F] — фейерверк: вверх! · [W]/[S] — нос · [Пробел] — сложить"
+const HINT_FW_TAKEOFF: String = "[F] — взлететь на фейерверке"
+const HINT_FW_SALUTE: String = "[F] или ПКМ — салют!"
 
 ## Цепочка обучения: шаги по порядку, TUT_DONE — пройдена (строка скрыта).
 enum Tut { DIG, CRAFT, PLACE, POWER, TERMINAL, DONE }
@@ -739,14 +746,20 @@ func _compute_hint(_pos: Vector2) -> String:
 	# Под водой — как плыть.
 	if player.head_in_water():
 		return HINT_SWIM
-	# Лиана рядом — как по ней лазить.
+	# Лиана рядом в воздухе — как по ней лазить. Стоя на земле — ниже, если руке нечего
+	# ставить и E некуда (лиана к небесному островку свисает до самой площади).
 	if not player.on_ground and World.liana_at(player.global_position):
 		return HINT_LIANA
 	# Элитры: в полёте — как править; в падении с элитрами в рюкзаке — как раскрыть.
+	var fw: bool = player.inv.count_of(IDs.I.FIREWORK) > 0
 	if player.gliding:
-		return HINT_GLIDE
+		return HINT_GLIDE_FW if fw else HINT_GLIDE
 	if not player.on_ground and not player.climbing and player.vel.y > 80.0 and player.has_elytra():
 		return HINT_ELYTRA
+	# Фейерверк в руке: с элитрами — взлёт, без них — салют.
+	var held: ItemStack = player.inv.selected_stack()
+	if fw and not held.is_empty() and held.id == IDs.I.FIREWORK:
+		return HINT_FW_TAKEOFF if player.has_elytra() else HINT_FW_SALUTE
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
 	# Цель E выбирает сам герой (Player.interact_target, #116): подсказка и рамка
@@ -765,6 +778,10 @@ func _compute_hint(_pos: Vector2) -> String:
 		# Пусто вокруг, а герой в яме глубже прыжка — как вылезти (присоски).
 		if place == "" and bool(player.get("in_hole")):
 			return HINT_HOLE
+		# Лиана до самой земли (к небесному островку): стоишь у её низа — W, и полез.
+		if place == "" and player.on_ground \
+				and World.liana_at(player.global_position + Vector2(0.0, Player.SIZE.y * 0.45)):
+			return HINT_LIANA
 		return place
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
 	if place != "" and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT:

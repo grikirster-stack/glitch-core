@@ -53,6 +53,7 @@ const CI_SECONDS: Dictionary = {
 	"world_pack": 20,
 	"graves": 12,
 	"economy": 8,
+	"fireworks": 20,
 	"worm": 25,
 	"orchard": 15,
 	"dawn_regrow": 12,
@@ -416,6 +417,12 @@ const REGISTRY: Dictionary = {
 		"title": "экономика",
 		"timeout_ms": 60000,
 		"desc": "в каждом биоме задания жителей и груз котолёта добываются на месте, снятые предметы нигде не выпадают, элитры — одна награда-веха, рыбки за тени по силе",
+	},
+	"fireworks": {
+		"file": "fireworks.gd",
+		"title": "фейерверки",
+		"timeout_ms": 90000,
+		"desc": "рецепт с элитрами, F в полёте — рывок вверх (одна ракета, искры, бит STATE), ПКМ с ракетой в руке, взлёт с земли, салют без элитр, потолок над миром",
 	},
 	"graves": {
 		"file": "graves.gd",

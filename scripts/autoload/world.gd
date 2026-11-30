@@ -4021,7 +4021,7 @@ func update_airlocks_heroes(_heroes: PackedVector2Array, _phantoms: PackedVector
 # ------------------------------------------------------------ МУРГРАД (docs/cats.md)
 # Деревня котиков: пять домиков по рисунку ребёнка (VillageHouse — фасады, мимо
 # них ходят, внутрь — по E у двери), нора разведчика под деревней и обсерватория
-# звездочёта на небесном островке с лесенкой. У домиков — жители (VillageCat).
+# звездочёта на летучем островке с лианой. У домиков — жители (VillageCat).
 # Место — ровнее всего среди кандидатов слева и справа от базы, подальше от мелких
 # руин и вентиляций; площадка выравнивается так же, как под базу.
 
@@ -4038,7 +4038,9 @@ const VILLAGE_SALT: int = 0x6D757267
 ## Нора разведчика: стиль, комната под деревней — сдвиг, глубина пола, ширина.
 const VILLAGE_BURROW: Array = [5, 44, 14, 12]
 ## Небесный островок звездочёта: стиль, левый край, высота над полом, ширина.
-const VILLAGE_SKY: Array = [6, -50, 21, 10]
+## Обсерватория — на участке VILLAGE_SKY_DOME слева, справа — котик и свечник с лианой.
+const VILLAGE_SKY: Array = [6, -50, 21, 12]
+const VILLAGE_SKY_DOME: int = 9
 ## Кандидаты центра деревни: сдвиг от базы, клеток.
 const VILLAGE_OFFSETS: Array[int] = [80, -80, 100, -100, 124, -124, 150, -150, 176, -176]
 
@@ -4053,6 +4055,9 @@ var village_npcs: Array = []
 var village_houses: Array = []
 ## Фонари и фонтан Мурграда (рисунки детей).
 var village_decor: Array = []
+## Лианы Мурграда (Vector3i как World.lianas): к небесному островку и корешки под ним.
+## _place_lianas дописывает их в общий список после диких.
+var village_lianas: Array = []
 var _village_sign: Node2D = null
 
 
@@ -4063,6 +4068,7 @@ func _clear_village() -> void:
 	village_npcs.clear()
 	village_houses.clear()
 	village_decor.clear()
+	village_lianas.clear()
 	protected_rects.clear()
 	if is_instance_valid(_village_sign):
 		_village_sign.queue_free()
@@ -4101,27 +4107,40 @@ func _place_village() -> void:
 	protected_rects.append(Rect2i(bx - bw, bfloor, bw - 1, 3))
 	var burrow: VillageHouse = _village_house_at(int(VILLAGE_BURROW[0]), Vector2i(bx - bw + 2, bfloor), 12)
 	homes[burrow.owner_index()] = Vector2i(bx - bw + 10, bfloor)
-	# Небесный островок: дёрн на камне и лесенка из уступов — 2 клетки вверх,
-	# 3 вбок; первый уступ высоко, под ним проходят.
+	# Небесный островок звездочёта — летучий остров, а не плита в воздухе (плейтест:
+	# «звездочёт висит в воздухе»): дёрн и земля сверху, снизу каменный конус, на
+	# кончике — светокристалл, на нём островок и парит (ночью светится). На правом
+	# краю — свечник, его шляпка нависает над обрывом, и с неё до самой площади
+	# свисает лиана: W — лезть, наверху шаг влево — и ты на островке. Свечник и
+	# лиана не твёрдые — проходишь насквозь. Под островком — корешки.
 	var sx: int = cx + int(VILLAGE_SKY[1])
 	var sy: int = floor_y - int(VILLAGE_SKY[2])
 	var sw: int = int(VILLAGE_SKY[3])
-	for x in range(sx, sx + sw):
+	for x in range(sx, sx + sw + 3):
 		for y in range(sy - 12, sy):
 			set_tile_raw(x, y, IDs.T.AIR)
+	for x in range(sx, sx + sw):
 		set_tile_raw(x, sy, IDs.T.GRASS)
 		set_tile_raw(x, sy + 1, IDs.T.DIRT)
-	protected_rects.append(Rect2i(sx, sy, sw, 2))
-	var step_y: int = floor_y - 3
-	var k: int = 0
-	while step_y > sy:
-		var stx: int = sx + sw + (1 if k % 2 == 0 else 4)
-		set_tile_raw(stx, step_y, IDs.T.STONE)
-		set_tile_raw(stx + 1, step_y, IDs.T.STONE)
-		step_y -= 2
-		k += 1
-	var dome: VillageHouse = _village_house_at(int(VILLAGE_SKY[0]), Vector2i(sx + 1, sy), sw - 1)
-	homes[dome.owner_index()] = Vector2i(sx + sw - 1, sy)
+	var depth: int = _sky_island_underside(sx, sy, sw)
+	protected_rects.append(Rect2i(sx, sy, sw, 2 + depth))
+	# Свечник на краю: стебель 4 клетки, шляпка в два ряда — правый край над обрывом.
+	var tx: int = sx + sw - 1
+	for y in range(sy - 4, sy):
+		set_tile_raw(tx, y, IDs.T.TREE)
+	for x in range(tx - 1, tx + 3):
+		set_tile_raw(x, sy - 5, IDs.T.LEAVES)
+	for x in range(tx, tx + 2):
+		set_tile_raw(x, sy - 6, IDs.T.LEAVES)
+	protected_rects.append(Rect2i(tx - 1, sy - 6, 4, 6))
+	village_lianas.clear()
+	# Лиана с края шляпки до пола площади.
+	village_lianas.append(Vector3i(tx + 2, sy - 4, floor_y - sy + 4))
+	# Корешки под островком: короткие, за них тоже можно ухватиться.
+	village_lianas.append(Vector3i(sx + 1, sy + 3, 3))
+	village_lianas.append(Vector3i(sx + sw - 2, sy + 3, 2))
+	var dome: VillageHouse = _village_house_at(int(VILLAGE_SKY[0]), Vector2i(sx + 1, sy), VILLAGE_SKY_DOME)
+	homes[dome.owner_index()] = Vector2i(sx + sw - 2, sy)
 	for i in Village.count():
 		var home: Vector2i = homes.get(i, Vector2i(cx, floor_y))
 		var at: Vector2 = Vector2(float(home.x * TILE) + TILE * 0.5, float(home.y * TILE) - 11.0)
@@ -4205,6 +4224,26 @@ func _village_house_at(style: int, cell: Vector2i, budget: int) -> VillageHouse:
 	add_world_node(h)
 	village_houses.append(h)
 	return h
+
+
+## Низ небесного островка: каменный конус под дёрном, по клетке с краю на ряд,
+## на кончике — светокристалл. Возвращает глубину конуса в рядах.
+func _sky_island_underside(sx: int, sy: int, sw: int) -> int:
+	var k: int = 0
+	while true:
+		var x0: int = sx + 1 + k
+		var x1: int = sx + sw - 2 - k
+		if x1 - x0 < 1:
+			break
+		var y: int = sy + 2 + k
+		var tip: bool = x1 - x0 <= 2
+		for x in range(x0, x1 + 1):
+			var t: int = IDs.T.DIRT if k == 0 else IDs.T.STONE
+			if tip and absi(2 * x - (x0 + x1)) <= 1:
+				t = IDs.T.LIGHT_CRYSTAL
+			set_tile_raw(x, y, t)
+		k += 1
+	return k
 
 
 ## Клетка — фундамент Мурграда (не копается).
@@ -4311,7 +4350,8 @@ func _place_plants() -> void:
 	# У деревни: сакура у таблички, яблоня и куст у околицы, а в садиках домов —
 	# свои кусты и деревья (VillageHouse.garden_plants()).
 	if village_cell.x >= 0:
-		for e in [["sakura", 46], ["apple", -44], ["bush", -38]]:
+		# Куст — не под лианой к небесному островку (cx − 37): там E — «лезть», а не цветы.
+		for e in [["sakura", 46], ["apple", -44], ["bush", -41]]:
 			var x: int = village_cell.x + int(e[1])
 			_add_plant(String(e[0]), x, village_cell.y)
 			taken.append(x)
@@ -4544,6 +4584,12 @@ func _place_lianas() -> void:
 					y += air
 					continue
 			y += 1
+	# Лианы Мурграда (к небесному островку) — после диких: порядок диких не меняется.
+	for vl in village_lianas:
+		var l3: Vector3i = vl
+		lianas.append(l3)
+		for k in l3.z:
+			_liana_cells[Vector2i(l3.x, l3.y + k)] = lianas.size() - 1
 	var layer: LianaLayer = LianaLayer.new()
 	add_world_node(layer)
 	_liana_layer = layer

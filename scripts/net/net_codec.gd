@@ -83,6 +83,9 @@ const KEY_BITS: Array = [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_UP, KEY_S
 const BIT_LMB: int = 13
 const BIT_RMB: int = 14
 const BIT_WINDOW: int = 15      ## у клиента открыто окно (инвентарь, журнал)
+## Клавиши после бита окна: F — фейерверк. Бит = KEY_BITS_HI_FROM + индекс.
+const KEY_BITS_HI: Array = [KEY_F]
+const KEY_BITS_HI_FROM: int = 16
 
 ## Флаги игрока в STATE.
 const PF_FACING_LEFT: int = 1
@@ -96,6 +99,7 @@ const PF_ROLLCALL: int = 128
 ## Второй байт флагов игрока в STATE (первый занят целиком): элитры.
 const PF2_GLIDE: int = 1        ## крылья раскрыты — герой планирует
 const PF2_ELYTRA: int = 2       ## элитры в рюкзаке — сложены за спиной
+const PF2_BOOST: int = 4        ## летит на фейерверке — за спиной след искр
 
 ## Флаги OWN.
 const OF_HIDING: int = 1
@@ -549,7 +553,8 @@ static func decode_own(b: PackedByteArray) -> Dictionary:
 
 
 # ------------------------------------------------------------------ ВВОД КЛИЕНТА (26 Б)
-## seq u16 · клавиши u32 (KEY_BITS 0–12, BIT_LMB 13, BIT_RMB 14, BIT_WINDOW 15) · мышь 2×u16 ·
+## seq u16 · клавиши u32 (KEY_BITS 0–12, BIT_LMB 13, BIT_RMB 14, BIT_WINDOW 15, KEY_BITS_HI
+## с 16: F) · мышь 2×u16 ·
 ## слот u8 · счётчики нажатий E/Q/V/G по 4 бита (u16) · позиция 2×f32 ·
 ## скорость 2×s16 · флаги u8 (1 — facing_left, 2 — on_ground).
 
@@ -590,7 +595,11 @@ static func decode_input(b: PackedByteArray) -> Dictionary:
 
 ## Бит клавиши в маске ввода (-1 — клавиша по сети не ходит).
 static func key_bit(code: int) -> int:
-	return KEY_BITS.find(code)
+	var i: int = KEY_BITS.find(code)
+	if i >= 0:
+		return i
+	i = KEY_BITS_HI.find(code)
+	return KEY_BITS_HI_FROM + i if i >= 0 else -1
 
 
 ## Маска клавиш из словаря {код: нажата} шва ввода Player (keys/mouse_buttons).
@@ -614,6 +623,8 @@ static func mask_to_input(mask: int) -> Dictionary:
 	var keys: Dictionary = {}
 	for i in KEY_BITS.size():
 		keys[KEY_BITS[i]] = (mask & (1 << i)) != 0
+	for i in KEY_BITS_HI.size():
+		keys[KEY_BITS_HI[i]] = (mask & (1 << (KEY_BITS_HI_FROM + i))) != 0
 	return {"keys": keys, "mouse_buttons": {
 		MOUSE_BUTTON_LEFT: (mask & (1 << BIT_LMB)) != 0,
 		MOUSE_BUTTON_RIGHT: (mask & (1 << BIT_RMB)) != 0,
@@ -1020,6 +1031,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes(Fx.keys()))
 	out.append_array(var_to_bytes([IF_FACING_LEFT, IF_ON_GROUND, IF_EPOCH_SHIFT, OF_EPOCH_SHIFT, PRESS_KEYS]))
 	out.append_array(var_to_bytes([PF2_GLIDE, PF2_ELYTRA, IF_GLIDE]))   # элитры
+	out.append_array(var_to_bytes([KEY_BITS_HI, KEY_BITS_HI_FROM, PF2_BOOST]))   # фейерверки
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы
 	out.append_array(encode_mobs([{"kind": 1, "id": 7, "pos": Vector2(1200.0, 640.5), "flags": 0x29},
@@ -1044,7 +1056,7 @@ static func schema_sample() -> PackedByteArray:
 ## Звуки EVENT.SOUND: id u8 — индекс здесь. Только дописывать в конец (иначе — PROTO).
 const SOUNDS: Array = ["mine", "break", "place", "pickup", "craft", "place_machine", "hit",
 		"alarm", "power", "step", "vent_hum", "turret_zap", "swarm", "doppel_whisper", "brownout",
-		"siren", "cat_meow"]
+		"siren", "cat_meow", "firework_whoosh", "firework_pop"]
 
 ## Виды EVENT.FX (аргумент — в скобках). Только дописывать в конец.
 enum Fx {
@@ -1053,6 +1065,7 @@ enum Fx {
 	CHIP_REPAIR,   ## крошка ремонта в клетке точки
 	RING_EMP,      ## кольцо импульса Q
 	SLASH,         ## удар по фантому
+	FIREWORK,      ## салют: ракета вверх и разноцветный взрыв (сид цвета)
 }
 
 ## Флаги пакета ввода (младшие биты u8): взгляд влево, на земле; биты 2–3 — эпоха

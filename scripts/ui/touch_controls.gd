@@ -121,7 +121,7 @@ const PULSE_FRAMES: int = 3
 ## успеет лечь второй палец щипка, и щипок ничего не копнёт.
 const PINCH_WAIT: int = 4
 ## Длина ключа видимого состояния (см. _fill_key).
-const KEY_LEN: int = 16
+const KEY_LEN: int = 17
 ## Без касания столько секунд — контролы гаснут. Касание сбрасывает отсчёт.
 const AUTO_HIDE_SEC: float = 15.0
 ## Плавное гашение и появление, с. Пока идёт fade, ввод ещё жив: палец, лёгший
@@ -141,6 +141,7 @@ const BUTTONS: Array = [
 	{"id": "build", "key": 0, "glyph": "", "cap": "копать"},   # подпись — по режиму (#149)
 	{"id": "g", "key": KEY_G, "glyph": "G", "cap": "перекличка"},   # только в сети (rollcall_shown)
 	{"id": "pause", "key": 0, "glyph": "", "cap": "меню"},   # #119: ESC на телефоне
+	{"id": "fw", "key": KEY_F, "glyph": "", "cap": "ракета"},   # фейерверк: только с ним в рюкзаке
 ]
 
 ## Включено ли сенсорное управление (видно и читает касания).
@@ -386,7 +387,15 @@ func _shown(id: String, blocking: bool) -> bool:
 		return false
 	if id == "v":
 		return _v_ready()
+	if id == "fw":
+		return _fw_ready()
 	return id != "g" or rollcall_shown()
+
+
+## Кнопка «ракета»: фейерверк в рюкзаке. С элитрами — рывок вверх, без них — салют.
+func _fw_ready() -> bool:
+	var p: Player = _player()
+	return p != null and p.inv != null and p.inv.count_of(IDs.I.FIREWORK) > 0
 
 
 ## Импульс готов: тот же emp_cd, что пускает Player._empulse. Кнопку рисуем и
@@ -531,6 +540,8 @@ func _layout(sz: Vector2) -> void:
 		"v": v,
 		"g": Vector2(v.x - step, q.y) if one_row else Vector2(q.x - step, q.y),
 		"build": build,
+		# «ракета» — над прыжком: в полёте большой палец уже там.
+		"fw": Vector2(jump.x, jump.y - jr - g - r),
 	}
 	btn_radius = {}
 	for id in btn_center:
@@ -581,6 +592,8 @@ func _layout_portrait(sz: Vector2, r: float, jr: float, m: float, g: float,
 		"v": v,
 		"g": gg,
 		"build": build,
+		# «ракета» — слева от E в нижнем ряду: выше — полоса хотбара.
+		"fw": Vector2(e.x - step, e.y),
 	}
 	btn_radius = {}
 	for id in btn_center:
@@ -872,6 +885,7 @@ func _physics_process(delta: float) -> void:
 	_keys[KEY_Q] = _shown("q", blocking) and held("q") and _q_ready()
 	_keys[KEY_V] = _shown("v", blocking) and held("v")
 	_keys[KEY_G] = held("g")
+	_keys[KEY_F] = _shown("fw", blocking) and held("fw")
 	for id in _btn_pulse:
 		_btn_pulse[id] = maxi(0, int(_btn_pulse[id]) - 1)
 	# Пока палец на экране, кнопки мыши — только наши: эмулированный клик
@@ -1147,6 +1161,7 @@ func _fill_key() -> void:
 	# Q на месте всегда; дуга перезарядки — в _key[9]. V появляется и пропадает.
 	_key[14] = 1 if _player() != null else 0
 	_key[15] = 1 if _v_ready() else 0
+	_key[16] = 1 if _fw_ready() else 0
 	# Альфа в ключе не нужна: modulate круга не зависит от _draw_pad.
 
 
@@ -1281,6 +1296,18 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 				_pad.draw_rect(Rect2(glove + o, Vector2(beam, beam)), ink)
 			var flare: Vector2 = glove + Vector2(3.0 * (beam + gap) - beam * 0.5, -3.0 * (beam + gap) - beam * 0.5)
 			_pad.draw_rect(Rect2(flare, Vector2(beam * 2.0, beam * 2.0)), ink)
+		"fw":
+			# Ракета салюта: гильза, нос и искры — как иконка фейерверка.
+			var w: float = 8.0 * _k
+			var top: Vector2 = c + Vector2(0, dy - 18.0 * _k)
+			_pad.draw_rect(Rect2(top + Vector2(-w * 0.5, 6.0 * _k), Vector2(w, 16.0 * _k)), Color("#FF7A5A"))
+			_pad.draw_rect(Rect2(top + Vector2(-w * 0.5, 12.0 * _k), Vector2(w, 3.0 * _k)), ink)
+			_pad.draw_colored_polygon(PackedVector2Array([top, top + Vector2(w * 0.5 + 1.0 * _k, 6.0 * _k),
+					top + Vector2(-w * 0.5 - 1.0 * _k, 6.0 * _k)]), Color("#FFE27A"))
+			_pad.draw_line(c + Vector2(0, dy + 4.0 * _k), c + Vector2(0, dy + 13.0 * _k), ink, 2.0 * _k)
+			for sp in [Vector2(-13, -10), Vector2(13, -12), Vector2(-11, 4), Vector2(12, 2)]:
+				_pad.draw_rect(Rect2(c + Vector2(0, dy) + sp * _k - Vector2(1.5, 1.5) * _k,
+						Vector2(3.0, 3.0) * _k), ink)
 		"pause":
 			# Две полосы паузы.
 			var bh: float = 12.0 * _k

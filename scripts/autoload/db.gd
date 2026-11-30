@@ -407,6 +407,8 @@ func _build_item_defs() -> void:
 	for k in CUSTOM_SLOTS:
 		_add_item_def(IDs.I.CUSTOM_0 + k, "Свой блок %d" % (k + 1), Color("#9A92A6"), "block", 99,
 				"tile:%d" % (IDs.T.CUSTOM_0 + k), 0, true)
+	# Фейерверк: F или ПКМ — на элитрах рывок вверх, без них — салют (не ставится).
+	_add_item_def(IDs.I.FIREWORK, "Фейерверк", Color("#E8503A"), "firework", 30, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -507,6 +509,10 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.SPORE_BED, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 2}, "hand", 0.0, "")
 	# Пресс — чертёж PRESS (#314). Панели руками остаются: тот же выход, что у станка.
 	_recipe(IDs.I.PRESS, 1, {IDs.I.IRON_INGOT: 2, IDs.I.LOG: 2}, "hand", 0.0, "")
+	# Фейерверк (элитры набирают высоту): уголь — порох, цветок — краска искр.
+	# Виден, когда в рюкзаке побывали элитры: без крыльев это только салют.
+	_recipe(IDs.I.FIREWORK, Balance.FIREWORK_CRAFT_OUT,
+			{IDs.I.COAL: 1, IDs.I.FLOWER: 1}, "hand", 0.0, "", "elytra")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -532,6 +538,10 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if Game.blueprint_name(out_id) != "" and not Game.has_blueprint(out_id):
 		return false
 	if String(r.get("reveal", "")) == "seen" and not _ingredient_seen(r, who):
+		return false
+	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
+	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
+			and not _seen_now(out_id, who):
 		return false
 	return true
 
@@ -2499,6 +2509,32 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 						col = c.darkened(0.28)
 					_px(img, x, y, col)
 					_px(img, 15 - x, y, col)
+		"firework":
+			# Ракета салюта: красная гильза с белой полосой, жёлтый нос, палочка
+			# снизу и искры по бокам — фейерверк узнаётся и на крошечной ячейке.
+			for y in range(4, 11):
+				for x in range(6, 10):
+					var fc: Color = c
+					if x == 6:
+						fc = c.lightened(0.3)
+					elif x == 9:
+						fc = c.darkened(0.3)
+					if y == 7:
+						fc = Color("#F4EAD2") if x < 9 else Color("#C8BCA6")
+					_px(img, x, y, fc)
+			_px(img, 7, 2, Color("#FFE27A"))
+			_px(img, 8, 2, Color("#E0B040"))
+			for x in range(6, 10):
+				_px(img, x, 3, Color("#FFE27A") if x < 8 else Color("#E0B040"))
+			for y in range(11, 15):
+				_px(img, 8, y, Color("#8E623E"))
+			_px(img, 7, 11, Color("#5A3A22"))
+			_px(img, 3, 3, Color("#5AD8FF"))
+			_px(img, 12, 2, Color("#FF8AD8"))
+			_px(img, 13, 5, Color("#7CFF7A"))
+			_px(img, 2, 6, Color("#FFE27A"))
+			_px(img, 11, 12, Color("#FFD080"))
+			_px(img, 4, 13, Color("#FF5A6E"))
 		"bag":
 			# Мешок с вещами: пузатый, завязан верёвочкой, свет слева.
 			for y in range(6, 14):

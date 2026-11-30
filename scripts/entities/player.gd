@@ -97,6 +97,14 @@ var glide_pitch: float = 0.0
 ## Элитры в рюкзаке у марионетки (её рюкзака клиент не видит — бит строки STATE).
 var net_elytra: bool = false
 var _glide_speed: float = 0.0
+## Рывок на фейерверке, с (Balance.FIREWORK_*): тяга вдоль носа. Считает тот, кто
+## двигает героя (свой, владелец у клиента); прокси хоста ставит его для следа и STATE.
+var boost_t: float = 0.0
+## Марионетка летит на фейерверке (бит PF2_BOOST строки STATE).
+var net_boost: bool = false
+var _fw_prev: bool = false
+var _fw_cd: float = 0.0
+var _fw_trail_acc: float = 0.0
 ## Сваливание: скорость упала ниже GLIDE_STALL — нос вниз, пока не разгонимся.
 var _stalled: bool = false
 var _space_prev: bool = false
@@ -173,6 +181,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if net_role == NetRole.PUPPET:   # СЕТЬ (ADR-002): марионетку двигает NetPlayers
 		_net_puppet_tick(delta)
+		_tick_firework_trail(delta)
 		return
 	var dt: float = delta
 	invuln = maxf(0.0, invuln - dt)
@@ -201,6 +210,9 @@ func _physics_process(delta: float) -> void:
 
 	_tick_air(dt)
 	_tick_fall()
+	if net_role == NetRole.PROXY:
+		boost_t = maxf(0.0, boost_t - dt)   # свой и владелец гасят рывок в _glide
+	_tick_firework_trail(dt)
 
 	# Урон от лавы
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
@@ -710,6 +722,7 @@ func _close_wings() -> void:
 		return
 	gliding = false
 	_stalled = false
+	boost_t = 0.0
 	_sfx_self("place", -16.0, 0.7)
 
 
@@ -721,7 +734,13 @@ func _glide(dt: float, move_dir: float) -> void:
 	if absf(move_dir) > 0.01 and int(signf(move_dir)) != facing:
 		facing = int(signf(move_dir))
 		_glide_speed *= Balance.GLIDE_TURN_KEEP
-	if _glide_speed < Balance.GLIDE_STALL:
+	# Фейерверк: тяга вдоль носа, нос сам идёт вверх, сваливания нет. Над миром
+	# (выше FIREWORK_CEILING клеток) тяга гаснет — в космос котик не улетит.
+	var boost: bool = boost_t > 0.0
+	boost_t = maxf(0.0, boost_t - dt)
+	if boost:
+		_stalled = false
+	elif _glide_speed < Balance.GLIDE_STALL:
 		_stalled = true
 	elif _glide_speed > Balance.GLIDE_STALL * 1.8:
 		_stalled = false
@@ -729,12 +748,21 @@ func _glide(dt: float, move_dir: float) -> void:
 	if down:
 		target = Balance.GLIDE_PITCH_DIVE
 	elif up:
-		target = -Balance.GLIDE_PITCH_CLIMB
+		target = -(Balance.FIREWORK_PITCH_CLIMB if boost else Balance.GLIDE_PITCH_CLIMB)
+	elif boost:
+		target = -Balance.FIREWORK_PITCH
 	if _stalled:
 		target = maxf(target, Balance.GLIDE_PITCH_DIVE * 0.8)
 	glide_pitch = move_toward(glide_pitch, target, Balance.GLIDE_PITCH_RATE * dt)
 	var acc: float = Balance.GLIDE_GRAVITY * sin(glide_pitch) - Balance.GLIDE_DRAG * _glide_speed
-	_glide_speed = clampf(_glide_speed + acc * dt, 0.0, Balance.GLIDE_MAX_SPEED)
+	var cap: float = Balance.GLIDE_MAX_SPEED
+	if boost and global_position.y > -Balance.FIREWORK_CEILING * float(World.TILE):
+		acc += Balance.FIREWORK_THRUST
+		cap = Balance.FIREWORK_MAX_SPEED
+	# После рывка скорость выше потолка планирования не срезается разом — её съедает
+	# сопротивление.
+	cap = maxf(cap, minf(_glide_speed, Balance.FIREWORK_MAX_SPEED))
+	_glide_speed = clampf(_glide_speed + acc * dt, 0.0, cap)
 	vel = Vector2(float(facing) * cos(glide_pitch), sin(glide_pitch)) * _glide_speed
 	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
 	global_position = res["position"]
@@ -752,11 +780,97 @@ func _glide(dt: float, move_dir: float) -> void:
 			_glide_speed *= 0.7
 	if res["hit_x"]:
 		# Врезались в стену: крылья складываются, падаем (урона нет — игра детская).
+		# На фейерверке вверх — скользим по стене дальше: ракета вытаскивает на уступ.
 		vel.x = 0.0
-		_close_wings()
+		if not (boost and vel.y < 0.0):
+			_close_wings()
 	_coyote = COYOTE_TIME if on_ground else 0.0
 	in_hole = false
 	noise = maxf(noise, NOISE_WALK)
+
+
+## Фейерверк: F (из любого места рюкзака) или ПКМ с ним в руке. С элитрами — рывок
+## (с земли — подскок и крылья носом вверх), без них — салют. Ракету тратит авторитет
+## (свой герой, прокси хоста), рывок считает тот, кто двигает героя (свой, владелец
+## у клиента): у клиента рывок не ждёт ответа хоста.
+func _firework_input(dt: float) -> void:
+	_fw_cd = maxf(0.0, _fw_cd - dt)
+	var sel: ItemStack = inv.selected_stack()
+	var in_hand: bool = not sel.is_empty() and sel.id == IDs.I.FIREWORK
+	var f_key: bool = _key(KEY_F)
+	var down: bool = f_key or (in_hand and _mouse_down(MOUSE_BUTTON_RIGHT))
+	var fresh: bool = down and not _fw_prev
+	_fw_prev = down
+	if not fresh or _fw_cd > 0.0 or house != null or hiding:
+		return
+	if _ui_blocking() or _end_screen_open():
+		return
+	if inv.count_of(IDs.I.FIREWORK) <= 0:
+		if f_key and _net_view() and has_elytra():
+			_notify("Фейерверков нет. Уголь + цветок — два фейерверка", Color(1.0, 0.8, 0.6), IDs.I.FIREWORK)
+		return
+	_fw_cd = Balance.FIREWORK_COOLDOWN
+	var fly: bool = has_elytra() and _can_glide()
+	if net_role == NetRole.LOCAL or net_role == NetRole.PROXY:
+		if in_hand:
+			inv.remove_at(inv.selected, 1)
+		else:
+			inv.remove_id(IDs.I.FIREWORK, 1)
+		fireworks_used += 1
+		if fly:
+			boost_t = Balance.FIREWORK_TIME
+			_sfx_here("firework_whoosh", -4.0, 1.15)
+		else:
+			_salute()
+	if fly and (net_role == NetRole.LOCAL or net_role == NetRole.OWNER):
+		_firework_boost()
+
+
+## Сколько фейерверков истратил этот герой (сценарии, сводка).
+var fireworks_used: int = 0
+
+
+## Рывок на фейерверке (свой герой, владелец): с земли — подскок и крылья, в воздухе —
+## крылья, если сложены; тяга — в _glide, пока идёт boost_t.
+func _firework_boost() -> void:
+	if not gliding:
+		if on_ground or _coyote > 0.0:
+			crouch = CROUCH_TIME
+			vel.y = minf(vel.y, JUMP_VELOCITY * 0.8)
+			on_ground = false
+			_coyote = 0.0
+		_open_wings()
+		# С земли — круто вверх, как ракета: у стены или холма крыло не упрётся сразу.
+		var steep: float = Balance.FIREWORK_PITCH_CLIMB if on_ground or vel.y < 0.0 else Balance.FIREWORK_PITCH
+		glide_pitch = minf(glide_pitch, -steep)
+		_glide_speed = maxf(_glide_speed, Balance.GLIDE_STALL * 2.0)
+	boost_t = Balance.FIREWORK_TIME
+	if UI.fireworks != null and is_instance_valid(UI.fireworks):
+		UI.fireworks.puff(global_position + Vector2(0.0, 4.0), vel)
+
+
+## Салют без элитр (или в воде): ракета из лап вверх, хлопок — у всех в сети.
+func _salute() -> void:
+	_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(float(facing) * 4.0, -SIZE.y * 0.5), randi() & 0xFF)
+	_sfx_here("firework_whoosh", -6.0, 0.95)
+
+
+## Летит ли герой на фейерверке (след искр). Марионетка — бит PF2_BOOST.
+func boosting() -> bool:
+	if net_role == NetRole.PUPPET:
+		return net_boost and gliding
+	return boost_t > 0.0 and gliding
+
+
+## След искр за спиной в рывке: рисует каждый процесс сам (свой, прокси, марионетка).
+func _tick_firework_trail(dt: float) -> void:
+	if not boosting() or UI.fireworks == null or not is_instance_valid(UI.fireworks):
+		_fw_trail_acc = 0.0
+		return
+	_fw_trail_acc += dt
+	while _fw_trail_acc >= 0.025:
+		_fw_trail_acc -= 0.025
+		UI.fireworks.trail(global_position + Vector2(-float(facing) * 5.0, 3.0), vel)
 
 
 ## Стена вплотную сбоку dir (−1 / 1): твёрдая клетка у головы или у самых ног.
@@ -828,6 +942,7 @@ func _handle_input(dt: float) -> void:
 	_voyage_input()
 	_critter_input()
 	_talk_input()
+	_firework_input(dt)
 	if net_role == NetRole.OWNER:   # СЕТЬ (ADR-002): действия своего героя клиента — у хоста
 		return
 	# В домике мир снаружи не копается и не строится; E — только хозяину (поговорить).
@@ -882,8 +997,12 @@ func _handle_input(dt: float) -> void:
 			return
 		_flag_denied(cell)
 		if first_press and in_reach and World.is_protected(cell):
-			_notify("Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!",
-					Color(1.0, 0.75, 0.55))
+			var pt: int = World.get_tile_v(cell)
+			if pt == IDs.T.TREE or pt == IDs.T.LEAVES:
+				_notify("Этот свечник держит лиану к островку звездочёта — его не рубят!", Color(1.0, 0.75, 0.55))
+			else:
+				_notify("Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!",
+						Color(1.0, 0.75, 0.55))
 		if dig_cell.x >= 0:
 			_do_mining(dig_cell, dt)
 		else:
@@ -1437,6 +1556,8 @@ var _task_cell: Vector2i = Vector2i(-1, -1)
 ## объекта); иначе — ближайший к герою. Терминал без питания — цель, только
 ## Питания нет (#170): терминал читается всегда. powered оставлен для HUD.
 func interact_target(powered: Callable = Callable()) -> Dictionary:
+	if not is_inside_tree():
+		return {}   # сессия кончилась, сцена уходит, а HUD ещё дорисовывает кадр
 	var pos: Vector2 = global_position
 	if house != null:
 		return _house_cat_target(pos)
@@ -2043,14 +2164,27 @@ func _tip_pickup(cell: Vector2i) -> void:
 ## Первые элитры забега: сказать, как раскрыть крылья (ПК и телефон по-разному).
 ## Владелец клиента подсказку получает от своего прокси на хосте — сам молчит.
 func _on_item_first_seen(id: int) -> void:
-	if id != IDs.I.ELYTRA or net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+	if (id != IDs.I.ELYTRA and id != IDs.I.FIREWORK) or net_role == NetRole.OWNER \
+			or net_role == NetRole.PUPPET:
 		return
 	var touch: bool = touch_input.has("keys") or (net_role != NetRole.PROXY and UI.touch_on)
+	if id == IDs.I.FIREWORK:
+		var how: String = "кнопка «Ракета»" if touch else "F"
+		if has_elytra():
+			_notify("Фейерверк! В полёте на элитрах — %s: рывок вверх. С земли — взлёт" % how,
+					Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
+		else:
+			_notify("Фейерверк! %s — салют. С элитрами он поднимет в небо" % how.capitalize(),
+					Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
+		return
 	if touch:
 		_notify("Элитры! В прыжке нажми прыжок ещё раз — полетишь", Color(0.85, 0.78, 1.0), IDs.I.ELYTRA)
 	else:
 		_notify("Элитры! В прыжке нажми пробел ещё раз — полетишь. W — вверх, S — пике",
 				Color(0.85, 0.78, 1.0), IDs.I.ELYTRA)
+	# Рецепт фейерверка открылся вместе с элитрами (DB, reveal "elytra").
+	_notify("Новый рецепт: фейерверк (уголь + цветок) — поднимет тебя в небо",
+			Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
 
 
 ## Разобрать постройку: предмет вернётся в инвентарь (нет места — под ноги).
@@ -2766,9 +2900,9 @@ func net_on_hit(knock: Vector2, stun: float) -> void:
 func net_input_sample() -> Dictionary:
 	var keys: Dictionary = {}
 	var inside: bool = house != null
-	for code in NetCodec.KEY_BITS:
+	for code in NetCodec.KEY_BITS + NetCodec.KEY_BITS_HI:
 		var down: bool = _key(int(code))
-		if inside and int(code) in [KEY_E, KEY_Q, KEY_X, KEY_V]:
+		if inside and int(code) in [KEY_E, KEY_Q, KEY_X, KEY_V, KEY_F]:
 			down = false
 		keys[code] = down
 	return {"keys": keys, "mouse": _mouse_pos(), "buttons": {
@@ -2803,6 +2937,8 @@ func net_state_row(slot: int) -> Dictionary:
 		flags2 |= NetCodec.PF2_GLIDE
 	if has_elytra():
 		flags2 |= NetCodec.PF2_ELYTRA
+	if boosting():
+		flags2 |= NetCodec.PF2_BOOST
 	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / MAX_HP,
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
 		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2}
@@ -2887,6 +3023,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	var flags2: int = int(row.get("flags2", 0))
 	gliding = (flags2 & NetCodec.PF2_GLIDE) != 0
 	net_elytra = (flags2 & NetCodec.PF2_ELYTRA) != 0
+	net_boost = (flags2 & NetCodec.PF2_BOOST) != 0
 	if gliding:
 		glide_pitch = atan2(v.y, maxf(absf(v.x), 1.0))
 	_net_apply_mining(row)

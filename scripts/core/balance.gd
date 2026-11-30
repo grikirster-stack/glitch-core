@@ -320,6 +320,7 @@ const SKY_LOOT: Dictionary = {
 	IDs.I.COLLECTOR: [1, 1],
 	IDs.I.PHAROS: [1, 1],
 	IDs.I.BURNER: [1, 1],
+	IDs.I.FIREWORK: [3, 6],   # небесный тайник — тем, кто долетел: есть чем подняться выше
 }
 
 # ------------------------------------------------ Элитры и ночные птицы
@@ -346,6 +347,21 @@ const FALL_FREE_SPEED: float = 150.0
 const GLIDE_STALL: float = 90.0         ## медленнее — сваливание: нос сам идёт вниз, px/с
 const GLIDE_MAX_SPEED: float = 560.0    ## потолок скорости (позиция в сети: ≤ бег + падение)
 const GLIDE_TURN_KEEP: float = 0.6      ## доля скорости после разворота A/D
+## Фейерверк (F или ПКМ с ним в руке): на элитрах — рывок, как ракета в Minecraft.
+## Тяга FIREWORK_THRUST вдоль носа FIREWORK_TIME секунд; нос сам идёт вверх на
+## FIREWORK_PITCH (≈ 26°), с ↑ — круче, до FIREWORK_PITCH_CLIMB (≈ 63°), без сваливания.
+## Установившаяся скорость на подъёме (тяга − g·sin − сопротивление = 0):
+## ≈ 260 px/с при 63°. Один фейерверк с ↑ поднимает ≈ на 23 клетки (с разгоном после
+## рывка), без клавиш ≈ на 15 и далеко вперёд; с земли с ↑ — ≈ 19. С земли —
+## сам прыжок и крылья носом вверх. Выше FIREWORK_CEILING клеток над миром тяги нет.
+const FIREWORK_THRUST: float = 1000.0   ## px/с² вдоль носа
+const FIREWORK_TIME: float = 1.2        ## с одной ракеты (новая — продлевает до этого)
+const FIREWORK_MAX_SPEED: float = 640.0 ## потолок скорости в рывке, px/с
+const FIREWORK_PITCH: float = 0.45      ## нос в рывке без клавиш, рад (вверх)
+const FIREWORK_PITCH_CLIMB: float = 1.1 ## нос в рывке с ↑, рад (вверх)
+const FIREWORK_CEILING: float = 12.0    ## клеток выше верхнего края мира — тяга гаснет
+const FIREWORK_COOLDOWN: float = 0.35   ## с между ракетами (держишь F — не съест все)
+const FIREWORK_CRAFT_OUT: int = 2       ## уголь + цветок → столько фейерверков
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05
 const BIRD_NIGHT_CHANCE: float = 0.30   ## шанс, что этой ночью прилетит стая

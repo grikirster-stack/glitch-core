@@ -161,6 +161,10 @@ class BeamBand extends Node2D:
 
 ## Отрезки текущего кадра: {a, b, color}. Рисует _beam_node, не сам WorldFX.
 var _beam_queue: Array = []
+## Сколько отрезков луча в последнем рисунке полосы и сколько раз она рисовалась
+## (сценарий beam_burner: убрали горелку — полоса перерисована пустой).
+var beam_painted: int = 0
+var beam_paints: int = 0
 
 
 func _ready() -> void:
@@ -604,6 +608,15 @@ func _draw_core_arcs() -> void:
 ## альфе > 0.98. Перерисовка — только когда beams.changed (см. _process).
 func _draw_beams(view: Rect2) -> void:
 	if World.beams == null or World.beams.segments.is_empty():
+		# Последний луч погас (убрали горелку): полоса и кресты обрыва — свои узлы,
+		# они держат прошлый рисунок, пока их не перерисуют. Перерисовать пустыми —
+		# иначе луч висел в воздухе без горелки (плейтест, ноябрь 2026).
+		_beam_queue.clear()
+		_mark_queue.clear()
+		if _beam_node != null:
+			_beam_node.queue_redraw()
+		if _mark_node != null:
+			_mark_node.queue_redraw()
 		return
 	var t0: int = Time.get_ticks_usec()
 	var tile: float = float(World.TILE)
@@ -623,6 +636,8 @@ func _draw_beams(view: Rect2) -> void:
 
 ## Полоса на своём узле: тот же мир, z родителя 20, под туманом.
 func _paint_beam(band: Node2D) -> void:
+	beam_painted = _beam_queue.size()
+	beam_paints += 1
 	for q in _beam_queue:
 		band.draw_line(q["a"], q["b"], q["color"], 4.0)
 	_beam_queue.clear()
