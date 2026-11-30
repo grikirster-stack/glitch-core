@@ -59,6 +59,12 @@ func _accumulates() -> void:
 
 
 func _tired_and_cherry() -> void:
+	# Пустая лапа: с блоком в руке подсказка — куда его ставить (она важнее «пора спать»),
+	# а прошлый сценарий в общем прогоне мог оставить в руке что угодно.
+	for k in player.inv.hotbar_size:
+		if player.inv.slots[k].is_empty():
+			player.inv.selected = k
+			break
 	player.fatigue = Balance.FATIGUE_TIRED + 1.0
 	await wait(0.4)
 	ok("устал — уведомление «пора спать»", _note_has("Котик устал"), _last_note())
