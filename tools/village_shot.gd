@@ -166,6 +166,91 @@ func _run() -> void:
 			world.set_tile(lx + 10, g - 2, int(IDs.T.LIGHT_DOOR))
 			player.global_position = world.cell_to_world(Vector2i(lx - 1, g - 1))
 			target = world.cell_to_world(Vector2i(lx + 5, g - 4))
+		elif _find == "ski_lift":
+			# Канатка (docs/ski.md, пакет 2): гора из снега, опора на краю плато и опора
+			# у подножия, канат над склоном, котик едет в гондоле.
+			var lx0: int = vc.x + 34
+			var lg: int = int(world.surface[lx0])
+			var ltop: int = lg - 12
+			for x in range(lx0 - 2, lx0 + 30):
+				for y in range(ltop - 8, lg + 1):
+					world.set_tile(x, y, 0)
+				world.set_tile(x, lg, int(IDs.T.SNOW))
+			for x in range(lx0, lx0 + 5):
+				for y in range(ltop, lg):
+					world.set_tile(x, y, int(IDs.T.SNOW))
+			for i in 9:
+				world.set_tile(lx0 + 5 + i, ltop + i, int(IDs.T.SNOW_RAMP_L))
+				for y in range(ltop + i + 1, lg):
+					world.set_tile(lx0 + 5 + i, y, int(IDs.T.SNOW))
+			var lrun: int = ltop + 9
+			for x in range(lx0 + 14, lx0 + 30):
+				for y in range(lrun, lg):
+					world.set_tile(x, y, int(IDs.T.SNOW))
+			for p in world.get("plants"):
+				var ppx: float = (p as Node2D).global_position.x
+				if ppx > float((lx0 - 4) * 16) and ppx < float((lx0 + 32) * 16):
+					(p as Node2D).visible = false
+			world.reveal_around(Vector2i(lx0 + 12, ltop), 40)
+			var mbl = load("res://scripts/machines/machine_base.gd")
+			var pa: Vector2i = Vector2i(lx0 + 4, ltop - 1)
+			var pb: Vector2i = Vector2i(lx0 + 22, lrun - 1)
+			mbl.place_machine("Pylon", pa)
+			mbl.place_machine("Pylon", pb)
+			var cw = world.get("cableway")
+			print("village_shot: канат ", cw.can_link(pa, pb))
+			cw.link(pa, pb)
+			cw.add_cabin(pb)
+			var cab: Dictionary = cw.cabins[0]
+			cab["f"] = 0.45
+			cab["goal"] = pa
+			cab["st"] = 1
+			player.set("riding", int(cab["id"]))
+			player.set("facing", -1)
+			player.global_position = cw.seat(cab)
+			var inv2 = player.get("inv")
+			inv2.slots[0] = ItemStack.new(int(IDs.I.SKIS), 1)
+			inv2.selected = 0
+			target = world.cell_to_world(Vector2i(lx0 + 13, ltop + 3))
+		elif _find == "lift":
+			# Автоматический лифт (docs/ski.md, пакет 2): шахта в клетку шириной, опора на
+			# дне и опора над шахтой, огонёк светит в нижнюю — кабинка ходит сама.
+			var sx2: int = vc.x + 40
+			var g2: int = int(world.surface[sx2])
+			for y in range(g2 - 4, g2 + 12):
+				world.set_tile(sx2, y, 0)
+			for x in range(sx2 - 4, sx2 + 5):
+				for y in range(g2 - 4, g2):
+					world.set_tile(x, y, 0)
+				world.set_tile(x, g2, int(IDs.T.STONE) if x != sx2 else 0)
+			for x in range(sx2 - 4, sx2):
+				for y in range(g2 + 9, g2 + 12):
+					world.set_tile(x, y, 0)
+				world.set_tile(x, g2 + 12, int(IDs.T.STONE))
+			world.set_tile(sx2, g2 + 12, int(IDs.T.STONE))
+			world.set_tile(sx2 - 4, g2 + 11, int(IDs.T.LIGHT_CRYSTAL))
+			world.reveal_around(Vector2i(sx2, g2 + 5), 30)
+			var mb3 = load("res://scripts/machines/machine_base.gd")
+			var lo: Vector2i = Vector2i(sx2, g2 + 11)
+			var hi: Vector2i = Vector2i(sx2, g2 - 1)
+			mb3.place_machine("Pylon", lo)
+			mb3.place_machine("Pylon", hi)
+			mb3.place_machine("Ember", Vector2i(sx2 - 3, g2 + 11))
+			var em = world.machines.get(Vector2i(sx2 - 3, g2 + 11))
+			em.dir = 0
+			em._on_turned()
+			em.add_coal(3)
+			var cw2 = world.get("cableway")
+			print("village_shot: лифт ", cw2.can_link(lo, hi))
+			cw2.link(lo, hi)
+			cw2.add_cabin(lo)
+			var cab2: Dictionary = cw2.cabins[0]
+			cab2["f"] = 0.4
+			cab2["goal"] = hi
+			cab2["st"] = 1
+			player.set("riding", int(cab2["id"]))
+			player.global_position = cw2.seat(cab2)
+			target = world.cell_to_world(Vector2i(sx2 + 3, g2 + 8))
 		elif _find == "ski" or _find == "ski_air":
 			# Горнолыжный курорт (docs/ski.md): склон из горок ◣, выкат, трамплин ◢ и
 			# котик на санках (ski) или на сноуборде в сальто над трамплином (ski_air).
@@ -421,7 +506,7 @@ func _run() -> void:
 				if lv.y < int(world.surface[lv.x]) + 2:
 					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
 					break
-		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski"):
+		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)

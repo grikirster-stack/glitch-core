@@ -27,6 +27,8 @@ const E_KIND: Dictionary = {
 	"Shutter": "logic",
 	"Lever": "logic",
 	"Button": "logic",
+	# Канатка: E — позвать гондолу (с тросом — натянуть канат); держать E — разобрать.
+	"Pylon": "logic",
 }
 
 var _down: Dictionary = {}
@@ -376,8 +378,10 @@ func _placeables() -> Array:
 		var id: int = int(k)
 		if id == IDs.I.NONE:
 			continue
-		# Шейпер не ставится — он лепит снег (место "shape:", проверяет ski_slope).
-		if DB.item_place(id) != "" and not DB.item_place(id).begins_with("shape:"):
+		# Шейпер не ставится — он лепит снег (место "shape:", проверяет ski_slope); гондола
+		# вешается на канат у опоры ("gondola:", проверяет cableway).
+		var pl: String = DB.item_place(id)
+		if pl != "" and not pl.begins_with("shape:") and not pl.begins_with("gondola:"):
 			out.append(id)
 	out.sort()
 	return out

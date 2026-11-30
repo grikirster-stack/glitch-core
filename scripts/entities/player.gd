@@ -237,6 +237,8 @@ func _physics_process(delta: float) -> void:
 			_integrate_sleep(dt)
 		elif house != null:
 			_integrate_house(dt, sprint)
+		elif riding >= 0:
+			_integrate_ride(dt)
 		else:
 			_integrate(dt, sprint)
 
@@ -546,7 +548,7 @@ func on_snow() -> bool:
 ## Рисовать доску под ногами и не шагать: предмет для катания в руке, а под ногами снег
 ## или пусто (летим). Считается у всех — и у марионетки (предмет в руке из сети).
 func ski_pose() -> bool:
-	if ski_gear() == 0 or gliding or sleeping or hiding or in_water():
+	if ski_gear() == 0 or gliding or sleeping or hiding or in_water() or riding >= 0 or net_ride:
 		return false
 	if on_snow():
 		return true
@@ -697,7 +699,8 @@ func _tick_fall() -> void:
 	# Больше 6 клеток за кадр — телепорт (у прокси с запасом на пачку пакетов ввода).
 	var jumped: bool = _fall_prev.is_finite() and global_position.distance_to(_fall_prev) > 96.0
 	_fall_prev = global_position
-	if jumped or not _net_takes_damage() or house != null or gliding or climbing or _liana_hold or in_water():
+	if jumped or not _net_takes_damage() or house != null or gliding or climbing or _liana_hold or in_water() \
+			or riding >= 0 or net_ride:
 		_fall_from = INF
 		return
 	if on_ground:
@@ -1408,6 +1411,10 @@ func _handle_input(dt: float) -> void:
 	_firework_input(dt)
 	if net_role == NetRole.OWNER:   # СЕТЬ (ADR-002): действия своего героя клиента — у хоста
 		return
+	# В гондоле канатки мир не копается и не строится: E и прыжок — выйти (_ride_input).
+	if riding >= 0 or net_ride:
+		_drop_world_aim()
+		return
 	# В домике мир снаружи не копается и не строится; E — только хозяину (поговорить).
 	if house != null:
 		dig_cell = Vector2i(-1, -1)
@@ -1886,6 +1893,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		if fresh:
 			_shape_snow(cell)
 		return
+	# Гондола (канатка): вешается на канат у опоры под курсором.
+	if place.begins_with("gondola:"):
+		if fresh:
+			_hang_gondola(cell)
+		return
 	# Удержание ПКМ ставит блоки рядом (рисовать стену удобно), а машину — только
 	# новым нажатием: курсор съезжал на соседнюю клетку, и вставала вторая машина
 	# («случайно поставили два смесителя», плейтест, ноябрь 2026).
@@ -1910,12 +1922,73 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	elif place.begins_with("machine:"):
 		# «machine:» — 8 символов, вид машины начинается с девятого.
 		var kind: String = place.substr(8)
+		if kind == "Pylon" and not Pylon.room_ok(cell):
+			if fresh:
+				_notify("Опоре нужно место: клетка и ещё две над ней — пустые", Color(1.0, 0.6, 0.5))
+			return
 		if MachineBase.place_machine(kind, cell):
 			_stamp_placed(kind, cell)
 			inv.remove_at(inv.selected, 1)
 			_sfx_here("place_machine", -8.0)
+			if kind == "Pylon":
+				_pylon_placed(cell)
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
+
+
+## Опора поставлена: трос в рюкзаке — канат сам натягивается к ближайшей опоре.
+func _pylon_placed(c: Vector2i) -> void:
+	var cw: Cableway = World.cableway
+	if cw == null:
+		return
+	var best: Dictionary = cw.best_link(c)
+	if not best.has("to"):
+		var why: String = String(best.get("why", ""))
+		if why != "":
+			_notify(why, Color(1.0, 0.75, 0.55))
+		else:
+			_notify("Опора стоит. Поставь вторую не дальше %d клеток — и натяни между ними трос" % int(Balance.CABLE_RANGE),
+					Color(0.8, 0.92, 1.0), IDs.I.CABLE)
+		return
+	if inv.count_of(IDs.I.CABLE) <= 0:
+		_notify("Опора рядом есть! Нужен трос (медный и железный слитки) — с ним E по опоре натянет канат",
+				Color(0.8, 0.92, 1.0), IDs.I.CABLE)
+		return
+	var to: Vector2i = best["to"]
+	cw.link(c, to)
+	inv.remove_id(IDs.I.CABLE, 1)
+	var tiles: int = roundi(Cableway.station(c).distance_to(Cableway.station(to)) / float(World.TILE))
+	_notify("Канат натянут сам: %d клеток (трос из рюкзака)" % tiles, Color(0.8, 0.92, 1.0), IDs.I.CABLE)
+
+
+## Повесить гондолу на канат опоры у курсора (клетка опоры или её мачта).
+func _hang_gondola(cell: Vector2i) -> void:
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_d: float = INF
+	var aim: Vector2 = World.cell_to_world(cell)
+	for dy in range(-1, Pylon.MAST_CELLS + 1):
+		for dx in range(-1, 2):
+			var c: Vector2i = cell + Vector2i(dx, dy)
+			var m = World.machines.get(c)
+			if m == null or not (m is Pylon):
+				continue
+			var d: float = World.cell_to_world(c).distance_to(aim)
+			if d < best_d:
+				best_d = d
+				best = c
+	if best.x < 0:
+		_notify("Гондолу вешают у опоры с канатом: наведи на опору", Color(1.0, 0.75, 0.55), IDs.I.PYLON)
+		return
+	if World.cell_to_world(best).distance_to(global_position) > REACH + float(World.TILE):
+		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
+		return
+	var why: String = World.cableway.add_cabin(best)
+	if why != "":
+		_notify(why, Color(1.0, 0.75, 0.55))
+		return
+	inv.remove_at(inv.selected, 1)
+	_sfx_here("place_machine", -8.0, 1.2)
+	_notify("Гондола на канате! E у кабинки — сесть и поехать", Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
 
 
 ## Шейпер достаёт до клетки и она из снега (формы — DB.shape_next).
@@ -2063,6 +2136,7 @@ const ET_BED: String = "bed"                    ## лежанка: E — пос�
 const ET_FOUNTAIN: String = "fountain"          ## фонтан желаний: E — попить, с цветком — желание
 const ET_GRAVE: String = "grave"                ## могилка героя: E — надпись, с цветком — положить цветок
 const ET_LOGIC: String = "logic"                ## логика на лучах: рычаг, кнопка, заслонка, стекло, огонёк
+const ET_GONDOLA: String = "gondola"            ## гондола канатки: E — сесть или выйти (решает свой герой)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -2087,6 +2161,9 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	if Game.first_flight():
 		var post: Dictionary = Game.mission.target_at(pos)
 		if not post.is_empty(): return post
+	var gondola: Dictionary = _cabin_target(pos)
+	if not gondola.is_empty():
+		return gondola
 	var aimed: Dictionary = _target_at(building_cell, pos, true, powered)
 	if not aimed.is_empty():
 		return aimed
@@ -2181,6 +2258,19 @@ func _local_interaction_input() -> void:
 	_local_e_prev = e
 	if not fresh or _ui_blocking():
 		return
+	# Канатка: в гондоле E — выйти на остановке; у стоящей гондолы — сесть.
+	if riding >= 0:
+		_e_took = true
+		_e_used = true
+		_ride_exit(false)
+		return
+	if house == null and World.cableway != null:
+		var cab: Dictionary = World.cableway.cabin_near(global_position, CABIN_REACH)
+		if not cab.is_empty():
+			_e_took = true
+			_e_used = true
+			_ride_board(cab)
+			return
 	if house != null:
 		if not is_instance_valid(house) or house.interior == null:
 			_leave_house()
@@ -2227,6 +2317,117 @@ func _local_interaction_input() -> void:
 		_e_took = true
 		_sfx_self("pickup", -12.0, 1.1)
 		UI.open_storage()
+
+
+# --- Канатка (docs/ski.md, пакет 2): гондола. Сесть и выйти решает свой герой (как
+# дверь домика); хост узнаёт о седоке по биту IF_RIDE и сам отправляет гондолу.
+## Гондола, в которой сидит свой герой (id), −1 — не едет.
+var riding: int = -1
+## Прокси: владелец едет в гондоле (IF_RIDE).
+var net_ride: bool = false
+## До гондолы дотягиваются E, px от кабинки.
+const CABIN_REACH: float = 8.0
+var _ride_tip: bool = false
+
+
+## Едет ли этот герой в гондоле cab (свой — по id, прокси — по биту и месту).
+func rides(cab: Dictionary) -> bool:
+	if net_role == NetRole.PROXY:
+		return net_ride and World.cableway != null \
+				and global_position.distance_to(World.cableway.seat(cab)) < 24.0
+	return riding >= 0 and riding == int(cab.get("id", -1))
+
+
+func _ride_board(cab: Dictionary) -> void:
+	if int(cab["st"]) != Cableway.ST_STOP:
+		_notify("Гондола едет — подожди её у опоры", Color(0.8, 0.92, 1.0))
+		return
+	riding = int(cab["id"])
+	gliding = false
+	climbing = false
+	vel = Vector2.ZERO
+	global_position = World.cableway.seat(cab)
+	on_ground = true
+	_fall_from = INF
+	_sfx_self("place", -12.0, 1.4)
+	if not _ride_tip:
+		_ride_tip = true
+		_notify("Ты в гондоле! Сейчас поедет на другой конец каната. E — выйти на опоре, пробел — выпрыгнуть",
+				Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
+
+
+## Выйти из гондолы: E — только на опоре (рядом с полом станции), пробел — выпрыгнуть.
+func _ride_exit(jump: bool) -> void:
+	var cw: Cableway = World.cableway
+	var cab: Dictionary = cw.cabin_by_id(riding) if cw != null else {}
+	if cab.is_empty():
+		riding = -1
+		return
+	if not jump and int(cab["st"]) != Cableway.ST_STOP:
+		_notify("Гондола едет — выйти можно на опоре. Пробел — выпрыгнуть", Color(0.8, 0.92, 1.0))
+		return
+	riding = -1
+	var fl: Vector2 = cw.cabin_floor(cab)
+	if jump:
+		vel = Vector2(float(facing) * 90.0, JUMP_VELOCITY * 0.7)
+		on_ground = false
+		return
+	# Шаг из кабинки: на пол под ней, а если там пусто (верх шахты лифта) — вбок на твёрдое.
+	var half: Vector2 = SIZE * 0.5
+	for dx in [0.0, 10.0 * float(facing), -10.0 * float(facing), 16.0, -16.0]:
+		var c: Vector2 = fl + Vector2(dx, -half.y - 0.5)
+		if World.rect_solid_hero(Rect2(c - half, SIZE)):
+			continue
+		if World.rect_solid_hero(Rect2(c + Vector2(-half.x, half.y), Vector2(SIZE.x, 3.0))):
+			global_position = c
+			vel = Vector2.ZERO
+			return
+	vel = Vector2.ZERO
+
+
+## Едет в гондоле: тело стоит на её полу; A / D — повернуться, пробел — выпрыгнуть.
+func _integrate_ride(dt: float) -> void:
+	var cw: Cableway = World.cableway
+	var cab: Dictionary = cw.cabin_by_id(riding) if cw != null else {}
+	if cab.is_empty():
+		riding = -1   # гондолу сняли (опору разобрали) — падаем
+		on_ground = false
+		return
+	var to: Vector2 = cw.seat(cab)
+	vel = ((to - global_position) / maxf(dt, 0.001)).limit_length(Balance.CABIN_SPEED * 1.5)
+	global_position = to
+	on_ground = true
+	_coyote = 0.0
+	if _key(KEY_A) or _key(KEY_LEFT):
+		facing = -1
+	elif _key(KEY_D) or _key(KEY_RIGHT):
+		facing = 1
+	var space_down: bool = _key(KEY_SPACE)
+	var space_fresh: bool = space_down and not _space_prev
+	_space_prev = space_down
+	if space_fresh:
+		_ride_exit(true)
+
+
+## Цель E «гондола» (рамка и подсказка HUD): едешь — выйти, рядом — сесть.
+func _cabin_target(pos: Vector2) -> Dictionary:
+	var cw: Cableway = World.cableway
+	if cw == null or cw.cabins.is_empty():
+		return {}
+	var cab: Dictionary = {}
+	if riding >= 0:
+		cab = cw.cabin_by_id(riding)
+	if cab.is_empty() and net_ride:
+		cab = cw.cabin_near(pos, CABIN_REACH)
+	var aboard: bool = not cab.is_empty()
+	if cab.is_empty():
+		cab = cw.cabin_near(pos, CABIN_REACH)
+	if cab.is_empty():
+		return {}
+	var fl: Vector2 = cw.cabin_floor(cab)
+	return {"kind": ET_GONDOLA, "cell": World.world_to_cell(fl + Vector2(0.0, -8.0)), "node": null,
+			"pos": fl + Vector2(0.0, -Cableway.CAB_H * 0.5), "riding": aboard,
+			"moving": int(cab["st"]) == Cableway.ST_GO}
 
 
 func _enter_house(h) -> void:
@@ -2615,9 +2816,9 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_CHEST:
 			# Сундук — через сетевую обёртку: у прокси окно открывает владелец (MP-G).
 			_open_chest(tg["node"])
-		ET_STORAGE:
-			# Окно склада открывает вид героя: здесь E только занята,
-			# чтобы удержание не разобрало доску.
+		ET_STORAGE, ET_GONDOLA:
+			# Окно склада и гондолу (сесть, выйти) решает вид героя: здесь E только
+			# занята, чтобы удержание не разобрало доску или опору рядом.
 			_e_used = true
 			return
 		ET_BED:
@@ -2700,6 +2901,20 @@ func _say_core_blocked() -> void:
 ## Пустая рука не нужна. Постоянная постройка базы и непустой сундук остаются
 ## на месте — игроку говорят, почему. true — команда обработана.
 func _try_pickup(cell: Vector2i) -> bool:
+	# Гондола под курсором (канатка): пустую — в рюкзак.
+	if World.cableway != null and not World.machines.has(cell):
+		var cab: Dictionary = World.cableway.cabin_near(World.cell_to_world(cell), 0.0)
+		if not cab.is_empty():
+			if World.cableway.riders(cab) > 0:
+				_notify("В гондоле кто-то едет", Color(1.0, 0.6, 0.5))
+				return true
+			World.cableway.remove_cabin(int(cab["id"]))
+			var left: int = inv.add(IDs.I.GONDOLA, 1)
+			if left > 0:
+				spawn_item(IDs.I.GONDOLA, left, global_position)
+			_sfx_here("pickup", -10.0, 1.1)
+			_notify("Забрано: гондола", Color(0.8, 0.9, 0.75))
+			return true
 	var m = World.machines.get(cell)
 	if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
 		return false

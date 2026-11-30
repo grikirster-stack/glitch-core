@@ -62,6 +62,8 @@ var camp_chest_cell: Vector2i = Vector2i(-1, -1)
 var spawn_point: Vector2 = Vector2.ZERO
 var lights: Array[Dictionary] = []
 var machines: Dictionary = {}       # Vector2i -> Node (машина)
+## Канатка (docs/ski.md, пакет 2): канаты между опорами и гондолы.
+var cableway: Cableway = null
 
 ## Лучи света (ADR-005, #164). Перестраиваются в _process, не чаще раза в кадр.
 var beams: Beams = Beams.new()
@@ -177,6 +179,9 @@ func _build_tileset() -> void:
 	add_child(tilemap)
 	decor = preload("res://scripts/world/decor.gd").new()   # ADR-003 V2: декор-слой флоры
 	add_child(decor)
+	cableway = Cableway.new()
+	cableway.name = "Cableway"
+	add_child(cableway)
 	_build_sheath_layer(ts)
 
 
@@ -186,6 +191,8 @@ func generate(p_seed: int) -> void:
 	var t_start: int = Time.get_ticks_usec()
 	world_seed = p_seed
 	_light_doors_reset()
+	if cableway != null:
+		cableway.reset()
 	Village.biome = biome   # котики в шарфиках и задания — до постройки деревни
 	if _tile_light_pow.size() < IDs.TILE_COUNT:
 		_build_tile_light_table()
@@ -4263,6 +4270,8 @@ func save_state() -> Dictionary:
 		"graves": graves.duplicate(true),
 		# Фонтан желаний: цветы в чаше. Старый файл — пусто.
 		"fountain_flowers": fountain_flowers,
+		# Канатка: канаты и гондолы. Старый файл — пусто.
+		"cable": cableway.state_dict() if cableway != null else {},
 	}
 
 
@@ -4360,6 +4369,8 @@ func load_state(d: Dictionary) -> bool:
 		_census_ores()
 	ore_regrow_dawns = int(d.get("ore_regrow_dawns", ore_regrow_dawns))
 	sheath_load(d.get("sheath", PackedByteArray()), int(d.get("sheath_wide", 1)) != 0)
+	if cableway != null:
+		cableway.set_state(d.get("cable", {}) if d.get("cable", {}) is Dictionary else {})
 	set_graves(d.get("graves", []) if d.get("graves", []) is Array else [])
 	fountain_flowers = clampi(int(d.get("fountain_flowers", 0)), 0, VillageFountain.MAX_FLOWERS)
 	var ff: VillageFountain = fountain()

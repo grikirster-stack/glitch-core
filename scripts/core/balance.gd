@@ -367,6 +367,12 @@ const SKI_FRICTION: float = 90.0     ## трение по ровному сне�
 const SKI_BRAKE: float = 700.0       ## S или стрелка против хода, px/с²
 const SKI_AIR_BRAKE: float = 160.0   ## стрелка против хода в полёте, px/с²
 const SKI_LAUNCH_MIN: float = 140.0  ## медленнее этого с горки не подбрасывает, px/с
+## Канатка (docs/ski.md, пакет 2): опоры, трос, гондола, лифт.
+const CABLE_RANGE: float = 24.0      ## канат между опорами — не длиннее, клеток
+const CABIN_SPEED: float = 80.0      ## гондола по канату, px/с (лифт — так же)
+const CABIN_RIDE_WAIT: float = 2.0   ## сел или приехал с седоком — через столько с едет дальше
+const CABIN_AUTO_WAIT: float = 2.5   ## автоматика (луч в опору): стоянка на конце, с
+const CABLE_SYNC: float = 0.5        ## хост шлёт гондолы в пути не реже, с
 const FALL_SAFE_TILES: float = 6.0
 const FALL_DMG_PER_TILE: float = 6.0
 const FALL_FREE_SPEED: float = 150.0

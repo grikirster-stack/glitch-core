@@ -108,6 +108,7 @@ func _ready() -> void:
 	Net.on(NetCodec.Msg.GLOBAL, _on_global)
 	Net.on(NetCodec.Msg.MISSION, _on_mission)   # ADR-004: глава кампании хоста
 	Net.on(NetCodec.Msg.GRAVES, _on_graves)     # могилки героев (Graves)
+	Net.on(NetCodec.Msg.CABLE, _on_cable)       # канатка: канаты и гондолы (Cableway)
 	# События глобального состояния — в ближайший такт, а не через секунду.
 	Game.day_started.connect(_mark_global.unbind(1))
 	Game.objective_changed.connect(_mark_global.unbind(1))
@@ -430,6 +431,15 @@ func _on_graves(sender: int, payload: PackedByteArray) -> void:
 	var v = bytes_to_var(payload)
 	if v is Array:
 		World.set_graves(v)
+
+
+## Клиент: канатка хоста — канаты и гондолы (Cableway.state_dict).
+func _on_cable(sender: int, payload: PackedByteArray) -> void:
+	if not Net.is_client() or sender != 1 or payload.size() > 65536 or World.cableway == null:
+		return
+	var v = bytes_to_var(payload)
+	if v is Dictionary:
+		World.cableway.set_state(v, true)
 
 
 ## Клиент: состояние главы кампании (кадр MISSION). До снимка — мимо: главу создаст снимок.
