@@ -834,8 +834,7 @@ func _firework_input(dt: float) -> void:
 		return
 	if inv.count_of(IDs.I.FIREWORK) <= 0:
 		if f_key and _net_view() and has_elytra():
-			Game.notify("Фейерверков нет. Уголь + цветок — два фейерверка", Color(1.0, 0.8, 0.6),
-					IDs.I.FIREWORK)
+			_notify("Фейерверков нет. Уголь + цветок — два фейерверка", Color(1.0, 0.8, 0.6), IDs.I.FIREWORK)
 		return
 	_fw_cd = Balance.FIREWORK_COOLDOWN
 	var fly: bool = has_elytra() and _can_glide()
@@ -1037,7 +1036,7 @@ func _sleep_input() -> void:
 			_notify("Котик проснулся раньше времени", Color(0.9, 0.9, 0.8))
 	elif _net_view() and _sleep_note_cd <= 0.0:
 		_sleep_note_cd = 3.0
-		Game.notify("Котик крепко спит… Zzz. Проснётся, когда чуть отдохнёт", Color(0.8, 0.8, 1.0))
+		_notify("Котик крепко спит… Zzz. Проснётся, когда чуть отдохнёт", Color(0.8, 0.8, 1.0))
 
 
 ## Спит: ввода нет, только сила тяжести (в домике — лежит на месте).
