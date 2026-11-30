@@ -872,9 +872,9 @@ func _reset_world() -> void:
 	if RainbowCat.live != null and is_instance_valid(RainbowCat.live):
 		RainbowCat.live.queue_free()
 		RainbowCat.live = null
-	# Выпавшие предметы — тоже.
+	# Убираем и прежнюю главу: пока она в сцене, хост рассылает клиентам её задачи.
 	for c in scene.get_children():
-		if c is ItemEntity:
+		if c is ItemEntity or c is Mission:
 			c.get_parent().remove_child(c)
 			c.queue_free()
 	# Мир заново (тайлы, постройки, свет, терминалы). Биом — Мурград: сценарий котолёта

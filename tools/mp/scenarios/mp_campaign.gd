@@ -24,6 +24,8 @@ func run_host() -> void:
 	Net.session["mission"] = MISSION
 	var m: Mission = Campaign.start(scene, MISSION)
 	ok("хост: глава запущена", m != null and Game.in_mission())
+	var chapters: Array = scene.get_children().filter(func(child: Node) -> bool: return child is Mission)
+	ok("хост: в сцене только текущая глава", chapters == [m], str(chapters))
 	if m == null:
 		finish()
 		return
