@@ -189,6 +189,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_FW_TAKEOFF: "«Ракета» — взлететь",
 	HINT_FW_SALUTE: "«Ракета» — салют!",
 	HINT_BED: "Тап E — поспать на лежанке",
+	HINT_BED_PICKUP: "Тап E — поспать на лежанке",
 	HINT_TIRED: "Котик устал — пора спать: лежанка или домик",
 }
 
@@ -325,6 +326,7 @@ func _draw_sleep_overlay(font: Font, w: float, h: float) -> void:
 
 ## Лежанка (усталость и сон).
 const HINT_BED: String = "[E] — поспать на лежанке"
+const HINT_BED_PICKUP: String = "[E] — поспать на лежанке · [X] — забрать"
 const HINT_TIRED: String = "Котик устал — пора спать: лежанка [E] или домик"
 const HINT_SLEEPY: String = "Котик засыпает на ходу! Скорее на лежанку"
 ## Фейерверк в рюкзаке: в полёте — рывок, на земле с элитрами — взлёт, без элитр — салют.
@@ -881,7 +883,7 @@ func _compute_hint(_pos: Vector2) -> String:
 	if kind == player.ET_CHEST:
 		return HINT_CHEST_PICKUP if _can_show_pickup(tg["node"]) else HINT_CHEST
 	if kind == player.ET_BED:
-		return _pickup_or(HINT_BED, tg["node"])
+		return HINT_BED_PICKUP if _can_show_pickup(tg["node"]) else HINT_BED
 	if kind == player.ET_STORAGE:
 		var vg = Game.voyage
 		return HINT_STORAGE % [vg.cargo_lines_done() if vg != null else 0, vg.cargo_need.size() if vg != null else 0]
