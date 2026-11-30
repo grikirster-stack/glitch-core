@@ -116,7 +116,7 @@ static func is_valid_nick(raw: String) -> bool:
 
 ## Профиль для рукопожатия: Net.local_profile = profile.to_net().
 func to_net() -> Dictionary:
-	return {"uid": uid, "nick": nick, "look": look & 0xFFFF}
+	return {"uid": uid, "nick": nick, "look": look & 0xFFFF, "skills": read_skills()}
 
 
 # ------------------------------------------------------------------ ФАЙЛ
@@ -263,6 +263,26 @@ static func write_fatigue(on: bool, path: String = "") -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.load(path)
 	cfg.set_value("access", "fatigue", on)
+	cfg.save(path)
+
+
+## Навыки котика (Skills): уровни, упакованные Skills.pack. Живут в профиле, как рыбки.
+static func read_skills(path: String = "") -> int:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return 0
+	var v: Variant = cfg.get_value("skills", "levels", 0)
+	return int(v) if v is int else 0
+
+
+static func write_skills(v: int, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("skills", "levels", v)
 	cfg.save(path)
 
 

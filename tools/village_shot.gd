@@ -81,7 +81,7 @@ func _run() -> void:
 			cam.zoom = Vector2(_zoom, _zoom)
 			cam.global_position = world.cell_to_world(vc + _cam_cell)
 			cam.reset_smoothing()
-	if _find != "" and player != null:
+	if _find != "" and _find != "skills" and player != null:
 		var target: Vector2 = Vector2.INF
 		if _find == "palm" or _find == "spruce" or _find == "mushroom":
 			for p in world.get("plants"):
@@ -282,6 +282,13 @@ func _run() -> void:
 	if hud != null:
 		hud.set("tutorial_text", "")
 		hud.set("notes", [])
+	if _find == "skills" and ui != null:
+		# Навыки котика (docs/economy.md): пауза на странице навыков, часть уже выучена.
+		var sk = load("res://scripts/core/skills.gd")
+		sk.profile_path = "user://shot_skills.cfg"
+		Profile.write_shop(135, PackedStringArray(), sk.profile_path)
+		Profile.write_skills(sk.pack({"dig": 2, "run": 1, "luck": 3}), sk.profile_path)
+		ui.get("pause").call("show_skills", true)
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца

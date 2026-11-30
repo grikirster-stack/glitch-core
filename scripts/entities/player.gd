@@ -78,6 +78,8 @@ var invuln: float = 0.0
 var slash_cd: float = 0.0
 var emp_cd: float = 0.0
 var emp_max: float = 8.0
+## Перезарядка импульса без навыка, с.
+const EMP_BASE: float = 8.0
 var walk_anim: float = 0.0
 ## Присед перед прыжком, с: торс сжат на 1 px, пока таймер не истёк (только рисунок).
 var crouch: float = 0.0
@@ -124,6 +126,9 @@ var _sleep_note_cd: float = 0.0
 ## старый флаг «не спит» героя не поднимает.
 var _sleep_hold_t: float = 0.0
 var _hp_said: int = -1
+## Навыки котика (Skills): {id: уровень}. Свой герой — из профиля; прокси хоста — из
+## рукопожатия клиента и команды InvOp.SKILLS; марионетке не нужны.
+var skills: Dictionary = {}
 ## Сваливание: скорость упала ниже GLIDE_STALL — нос вниз, пока не разгонимся.
 var _stalled: bool = false
 var _space_prev: bool = false
@@ -301,7 +306,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 			_glide(dt, move_dir)
 			return
 
-	var target_speed: float = (SPRINT_SPEED if sprint else SPEED) * fatigue_work_k()
+	var target_speed: float = (SPRINT_SPEED if sprint else SPEED) * fatigue_work_k() * Skills.run_k(skills)
 	if hiding:
 		target_speed = SPEED * 0.4
 	var swimming: bool = in_water()
@@ -1007,7 +1012,7 @@ func _tick_fatigue(dt: float) -> void:
 		gain += Balance.FATIGUE_WORK
 	if Game.is_night():
 		gain *= Balance.FATIGUE_NIGHT_K
-	fatigue = minf(Balance.FATIGUE_MAX, fatigue + gain * WorldPack.fatigue() * dt)
+	fatigue = minf(Balance.FATIGUE_MAX, fatigue + gain * WorldPack.fatigue() * Skills.fatigue_k(skills) * dt)
 	_fatigue_notes()
 	if fatigue >= Balance.FATIGUE_MAX and _can_collapse():
 		_collapse()
@@ -1141,6 +1146,12 @@ func _tick_sleep_anim(dt: float) -> void:
 ## Очень устал — бег и копка медленнее.
 func fatigue_work_k() -> float:
 	return Balance.FATIGUE_SLOW if fatigue >= Balance.FATIGUE_EXHAUSTED else 1.0
+
+
+## Навыки котика: уровни и всё, что от них зависит сразу (перезарядка импульса).
+func apply_skills(d: Dictionary) -> void:
+	skills = d.duplicate()
+	emp_max = EMP_BASE * Skills.pulse_k(skills)
 
 
 ## Глазки слипаются: устал (своя усталость или бит марионетки).
@@ -1500,6 +1511,7 @@ func _deflect_shuriken(mouse: Vector2) -> bool:
 
 
 func _empulse() -> void:
+	emp_max = EMP_BASE * Skills.pulse_k(skills)   # «Заряд Зелёнчика»
 	emp_cd = emp_max
 	_sfx_here("power", -8.0)
 	_fx(NetCodec.Fx.RING_EMP, global_position)
@@ -1560,7 +1572,7 @@ func _do_mining(cell: Vector2i, dt: float) -> void:
 	if mining_cell != cell:
 		mining_cell = cell
 		mining_progress = 0.0
-	mining_progress += dt / maxf(0.15, DB.tile_hard(tid)) * fatigue_work_k()
+	mining_progress += dt / maxf(0.15, DB.tile_hard(tid)) * fatigue_work_k() * Skills.dig_k(skills)
 	noise = maxf(noise, 46.0)
 	if fmod(mining_progress, 0.35) < dt:
 		_sfx_here("mine", -14.0, randf_range(0.85, 1.2))
@@ -1596,6 +1608,10 @@ func _break_tile(cell: Vector2i) -> void:
 		Game.stats_ore += 1
 	if drop != IDs.I.NONE:
 		spawn_item(drop, 1, World.cell_to_world(cell))
+		# «Котячья удача»: в руде — вторая.
+		if _ore_drop(drop) and randf() < Skills.luck(skills):
+			spawn_item(drop, 1, World.cell_to_world(cell) + Vector2(0.0, -4.0))
+			_notify("Котячья удача! Ещё %s" % DB.item_name(drop).to_lower(), Color(1.0, 0.9, 0.5), drop)
 	# Обшивка на сломанной клетке остаётся: это фон, не часть тайла.
 
 
@@ -2681,6 +2697,7 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 		return
 	if cause != "":
 		last_cause = cause   # для надписи на могилке (Graves)
+	amount *= Skills.damage_k(skills)   # «Тёплая шубка»
 	hp -= amount
 	invuln = 0.6
 	stats_changed.emit()

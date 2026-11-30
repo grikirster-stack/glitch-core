@@ -82,7 +82,10 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 		"hero": {"hp": 100.0, "swing": 38.0, "fall_safe": Balance.FALL_SAFE_TILES, "fall_per_tile": Balance.FALL_DMG_PER_TILE},
 		"drops": {"shade_coal": Balance.SHADE_DROP_COAL, "swarm_copper": Balance.SWARM_DROP_COPPER,
 				"burrower_iron": Balance.BURROWER_DROP_IRON}}
-	var econ: Dictionary = {"quest_team": Game.FISH_QUEST_TEAM,
+	var skills: Dictionary = {}
+	for s in Skills.LIST:
+		skills[String(s["name"])] = s["prices"]
+	var econ: Dictionary = {"quest_team": Game.FISH_QUEST_TEAM, "skills": skills,
 			"fish": {"quest": Game.FISH_QUEST, "quest_lap": Game.FISH_QUEST_LAP, "dawn": Game.FISH_DAWN,
 			"bird": Game.FISH_BIRD, "star": Game.FISH_STAR},
 			"shop": Shop.PRICES, "day_length": Balance.DAY_LENGTH, "night_start": Balance.NIGHT_START,

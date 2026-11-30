@@ -504,6 +504,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 		Op.NAP:
 			var said: String = p.net_nap(int(a["npc"]))
 			return {"ok": said != "", "text": said, "chest": null}
+		Op.SKILLS:
+			# Клиент выучил навык (рыбки — в его профиле): хост считает копку, урон и
+			# усталость его героя — берёт новые уровни.
+			p.apply_skills(Skills.unpack(int(a["v"])))
+			return {"ok": true, "text": "", "chest": null}
 		Op.VOYAGE:
 			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.
 			var vs: String = Game.voyage.net_cmd(p, int(a["act"]), int(a["arg"])) if Game.voyage != null else ""

@@ -103,6 +103,10 @@ func _start() -> void:
 
 	player = Player.new()
 	player.look = int(Net.local_profile.get("look", 0)) & 0xFFFF   # вид из профиля (MP-B, #87)
+	# Навыки котика (Skills) — из профиля. Сценарии и автотест — без них: прокачка игрока
+	# не должна менять замеры.
+	if scenarios.is_empty() and not _args.has("--test") and not _net.has("scenario"):
+		player.apply_skills(Skills.load_profile())
 	_net_hero(player)   # СЕТЬ (ADR-002): роль своего героя — до _ready (камера только у своего)
 	player.add_to_group("player")
 	add_child(player)
