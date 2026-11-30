@@ -27,6 +27,8 @@ const E_KIND: Dictionary = {
 	"Shutter": "logic",
 	"Lever": "logic",
 	"Button": "logic",
+	# Канатка: E — позвать гондолу (с тросом — натянуть канат); держать E — разобрать.
+	"Pylon": "logic",
 }
 
 var _down: Dictionary = {}
