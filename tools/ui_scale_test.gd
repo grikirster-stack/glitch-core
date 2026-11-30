@@ -180,7 +180,7 @@ func _t_layout(scene: Node) -> void:
 	_ok("HUD: при 100/150/200/250 % блоки (hp, импульс, статус, сутки, отсчёт, миникарта, хотбар, подсказка, "
 			+ "уведомления) не пересекаются и не выходят за экран; кнопки тач-раскладки их не накрывают",
 			bad.is_empty(), "\n       ".join(bad.slice(0, 8)))
-	_ok("телефон: HUD в нижней трети, плашка без «…», хотбар у нижнего края, карточка компактна если есть",
+	_ok("телефон: хотбар и цель в нижней трети, плашка без «…», хотбар у нижнего края, карточка компактна если есть",
 			phone_bad.is_empty(), "\n       ".join(phone_bad.slice(0, 8)))
 	_ok("HUD: layout_rects() отдаёт блоки", hud.layout_rects().size() >= 5, str(hud.layout_rects().size()))
 	_ok("мир не меняется от коэффициента: камера и зум те же",
@@ -334,12 +334,24 @@ func _circle_hits(c: Vector2, rad: float, r: Rect2) -> bool:
 func _phone_band(hud: HUD, named: Dictionary, tc: TouchControls, s: float, tag: String) -> void:
 	var sz: Vector2 = hud.size
 	var band_y: float = sz.y * (2.0 / 3.0) - 0.5
+	var top_y: float = sz.y * HUD.TOUCH_TOP + 0.5
 	var above: Array = []
 	for kk in named:
 		var r: Rect2 = named[kk]
-		if r.has_area() and r.position.y < band_y:
-			above.append("%s %s" % [kk, r])
-	_ok("тач: весь HUD в нижней трети", above.is_empty(), "%s %s" % [tag, ", ".join(above)])
+		if not r.has_area() or r.position.y >= band_y:
+			continue
+		# Здоровье, усталость, импульс, оповещения, миникарта и сутки — в верхней полосе.
+		if String(kk) in HUD.TOUCH_TOP_IDS and r.end.y <= top_y:
+			continue
+		above.append("%s %s" % [kk, r])
+	_ok("тач: HUD в верхней полосе и нижней трети, середина — поле", above.is_empty(),
+			"%s %s" % [tag, ", ".join(above)])
+	if hud.player != null:
+		var miss: Array = []
+		for need in ["hp", "emp", "map", "day"]:
+			if not named.has(need) or not (named[need] as Rect2).has_area():
+				miss.append(need)
+		_ok("тач: видны здоровье, импульс, миникарта и сутки", miss.is_empty(), "%s нет %s" % [tag, str(miss)])
 	var player: Rect2 = Rect2(sz * 0.5 - Vector2(24, 32), Vector2(48, 64))
 	var hit: Array = []
 	for kk in named:

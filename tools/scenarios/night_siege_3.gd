@@ -15,24 +15,27 @@ const TARGET_LOST: int = 1
 func run() -> void:
 	Game.time_of_day = 0.30
 	await wait_game(0.3)
+	_open_siege_approach()
 	var base: Dictionary = build_base(false)
 	ok("база поставлена: %d машин" % base["machines"].size(), bool(base["ok"]))
 	var lit: int = _light_siege_burners(base["machines"])
 	ok("три горелки горят (рой открыт)", lit == Balance.SWARM_BURNERS, "%d" % lit)
-	# Директор сам выпускает рой из открытого устья рядом с базой.
-	# На 4242 случайная вентиляция вела в изолированную пещеру под базой.
-	var old_vents: Array[Vector2i] = World.vents
-	var mouth: Vector2i = World.beacon_cell + Vector2i(20, -2)
-	for y in range(mouth.y - 1, mouth.y + 2):
-		for x in range(mouth.x - 1, mouth.x + 2):
-			World.set_tile(x, y, IDs.T.AIR)
-	World.vents = [mouth]
 	var res: Dictionary = await siege_night(3, SPEED)
-	World.vents = old_vents
 	metric("night3_lost", float(res["lost"]), "машин потеряно за ночь 3 без обороны")
 	ok("ночь 3 без обороны: потеряно ≥ %d машины" % TARGET_LOST, int(res["lost"]) >= TARGET_LOST,
 			"%d" % int(res["lost"]))
 	finish()
+
+
+## Один открытый выход к базе. Подземные вентиляции могут вывести рой в
+## изолированную пещеру, в которой он не доберётся до горелок за всю ночь.
+func _open_siege_approach() -> void:
+	var bx: int = World.beacon_cell.x
+	var row: int = World.beacon_cell.y
+	for x in range(bx + 2, bx + 21):
+		for y in range(row - 3, row + 1):
+			World.set_tile(x, y, IDs.T.AIR)
+	World.vents.assign([Vector2i(bx + 19, row - 2)])
 
 
 ## Горелки рядом с базой, с углём: рою есть куда лететь, ночи есть бюджет.

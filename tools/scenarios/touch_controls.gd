@@ -86,11 +86,12 @@ func _plate_text_checks() -> void:
 	var old_hash: int = hud._hint_hash
 	var old_tut: String = hud.tutorial_text
 	var old_done: bool = hud._intro_done
-	var old_voyage_card: bool = hud._voyage_card_active
 	var old_time: float = Game.game_time
 	var old_stage: int = Game.objective_stage
-	# Здесь проверяем запасные строки плашки без активной цели котолёта.
+	var old_voyage: bool = hud._voyage_card_active
+	var old_help_hidden: bool = Game.help_hidden
 	hud._voyage_card_active = false
+	Game.help_hidden = true
 	hud.hint_text = ""
 	hud._hint_hash = "".hash()
 	hud.tutorial_text = ""
@@ -128,11 +129,12 @@ func _plate_text_checks() -> void:
 	hud.hint_text = ""
 	ok("десктоп: пустая подсказка остаётся пустой", hud._plate_text() == "")
 	tc.set_enabled(true)
+	Game.help_hidden = old_help_hidden
+	hud._voyage_card_active = old_voyage
 	hud.hint_text = old_hint
 	hud._hint_hash = old_hash
 	hud.tutorial_text = old_tut
 	hud._intro_done = old_done
-	hud._voyage_card_active = old_voyage_card
 	Game.game_time = old_time
 	Game.objective_stage = old_stage
 
