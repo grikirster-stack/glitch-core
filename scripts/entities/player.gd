@@ -548,7 +548,7 @@ func on_snow() -> bool:
 ## Рисовать доску под ногами и не шагать: предмет для катания в руке, а под ногами снег
 ## или пусто (летим). Считается у всех — и у марионетки (предмет в руке из сети).
 func ski_pose() -> bool:
-	if ski_gear() == 0 or gliding or sleeping or hiding or in_water():
+	if ski_gear() == 0 or gliding or sleeping or hiding or in_water() or riding >= 0 or net_ride:
 		return false
 	if on_snow():
 		return true

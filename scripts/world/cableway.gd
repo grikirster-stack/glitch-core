@@ -22,6 +22,13 @@ const ST_STOP: int = 0
 const ST_GO: int = 1
 ## Шаг проверки «гондола проходит под канатом», px.
 const CLEAR_STEP: float = 4.0
+## Толщина пола кабинки, px: седок стоит на нём, а низ кабинки может чиркнуть о край
+## склона или плато у станции (тело седока — выше, в стену не попадает).
+const FLOOR: float = 3.0
+## У станции (ближе стольких px) кабинке можно задеть угол края, с которого уходит канат.
+const STATION_SLACK: float = 24.0
+## Низ кабинки по краям может чиркнуть о снег на столько px (середина — нет).
+const CORNER_SLACK: float = 8.0
 
 ## Связи опор: клетка → [клетки соседей] (не больше двух).
 var links: Dictionary = {}
@@ -35,9 +42,18 @@ var _sync_t: float = 0.0
 var departures: int = 0
 
 
+## Передняя стенка кабинок — поверх седока: котик стоит внутри, а не перед гондолой.
+var _front: Node2D = null
+
+
 func _ready() -> void:
 	z_index = 4   # над тайлами и постройками, под героем: котик сидит «в окне»
 	process_physics_priority = -1   # раньше героев: седок встаёт на место гондолы этого кадра
+	_front = Node2D.new()
+	_front.name = "Front"
+	_front.z_index = 2   # 4 + 2 = 6: поверх героя (5)
+	_front.draw.connect(_draw_fronts)
+	add_child(_front)
 
 
 # ------------------------------------------------------------------ ГЕОМЕТРИЯ
@@ -57,9 +73,9 @@ func cabin_floor(cab: Dictionary) -> Vector2:
 	return station(cab["a"]).lerp(station(cab["b"]), float(cab["f"]))
 
 
-## Где сидит седок: середина тела героя на полу кабинки.
+## Где стоит седок: середина тела героя на полу кабинки (пол — FLOOR px толщиной).
 func seat(cab: Dictionary) -> Vector2:
-	return cabin_floor(cab) + Vector2(0.0, -Player.SIZE.y * 0.5 - 0.5)
+	return cabin_floor(cab) + Vector2(0.0, -Player.SIZE.y * 0.5 - FLOOR)
 
 
 ## Прямоугольник кабинки с полом в точке f.
@@ -75,7 +91,7 @@ func reset() -> void:
 	_next_id = 1
 	dirty = true
 	departures = 0
-	queue_redraw()
+	queue_redraw_all()
 
 
 func linked(c: Vector2i) -> Array:
@@ -127,9 +143,17 @@ func path_blocked(a: Vector2i, b: Vector2i) -> String:
 	var n: int = maxi(1, int(ceil(sa.distance_to(sb) / CLEAR_STEP)))
 	for i in n + 1:
 		var f: Vector2 = sa.lerp(sb, float(i) / float(n))
+		# У самой станции кабинка может чиркнуть углом о край плато или склона, с
+		# которого уходит канат: станция стоит на краю — это нормально.
+		if i > 0 and i < n and (f.distance_to(sa) < STATION_SLACK or f.distance_to(sb) < STATION_SLACK):
+			continue
+		# Середина кабинки (подвес и седок) — до самого пола; края — с запасом CORNER_SLACK
+		# снизу: углом кабинка может задеть край склона, над которым проходит.
 		var r: Rect2 = cabin_rect(f)
-		r.size.y -= 0.5
-		if World.rect_solid(r):
+		var core: Rect2 = Rect2(f.x - 2.0, r.position.y, 4.0, CAB_H - FLOOR + 0.5)
+		var body: Rect2 = Rect2(r.position, Vector2(CAB_W, CAB_H - CORNER_SLACK))
+		# Снежные горки — по их треугольнику: канат над склоном (docs/ski.md).
+		if World.rect_solid_hero(core) or World.rect_solid_hero(body):
 			return "Гондоле не пройти: под канатом земля или стена"
 	return ""
 
@@ -346,7 +370,7 @@ func _physics_process(delta: float) -> void:
 	var authority: bool = Net.is_authority()
 	for cab in cabins:
 		_tick(cab, delta, authority)
-	queue_redraw()
+	queue_redraw_all()
 	_net_send(delta)
 
 
@@ -395,7 +419,13 @@ func _tick(cab: Dictionary, dt: float, authority: bool) -> void:
 
 func _changed() -> void:
 	dirty = true
+	queue_redraw_all()
+
+
+func queue_redraw_all() -> void:
 	queue_redraw()
+	if _front != null:
+		_front.queue_redraw()
 
 
 # ------------------------------------------------------------------ СЕТЬ И СОХРАНЕНИЕ
@@ -452,7 +482,7 @@ func set_state(d: Dictionary, smooth: bool = false) -> void:
 	for cab in cabins:
 		_next_id = maxi(_next_id, int(cab["id"]) + 1)
 	dirty = false
-	queue_redraw()
+	queue_redraw_all()
 
 
 func _net_send(delta: float) -> void:
@@ -521,3 +551,19 @@ func _draw_cabin(cab: Dictionary) -> void:
 	elif int(cab["st"]) == ST_GO:
 		lamp = Color("#FFD86E")
 	draw_rect(Rect2(fl.x + 3.0, r.position.y - 2.0, 2.0, 2.0), lamp)
+
+
+## Передняя стенка: низ кабинки до пояса седока и стойки по краям — поверх героя.
+func _draw_fronts() -> void:
+	for cab in cabins:
+		var fl: Vector2 = cabin_floor(cab).round()
+		var r: Rect2 = cabin_rect(fl)
+		_front.draw_rect(Rect2(r.position.x, r.end.y - 11.0, r.size.x, 11.0), C_CAB)
+		_front.draw_rect(Rect2(r.position.x, r.end.y - 11.0, r.size.x, 1.0), C_CAB_HI)
+		_front.draw_rect(Rect2(r.position.x, r.end.y - FLOOR, r.size.x, FLOOR), C_CAB_D)
+		_front.draw_rect(Rect2(r.position.x, r.position.y, 2.0, r.size.y), C_CAB)
+		_front.draw_rect(Rect2(r.end.x - 2.0, r.position.y, 2.0, r.size.y), C_CAB_D)
+		_front.draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 4.0), C_CAB_D)
+		_front.draw_rect(Rect2(r.position.x + 1.0, r.position.y + 1.0, r.size.x - 2.0, 1.0), C_CAB_HI)
+		# Номер-табличка на дверце: жёлтая полоска.
+		_front.draw_rect(Rect2(fl.x - 3.0, r.end.y - 8.0, 6.0, 2.0), Color("#E3B341"))

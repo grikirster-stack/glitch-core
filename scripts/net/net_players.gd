@@ -290,7 +290,10 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 	if ((flags >> NetCodec.IF_EPOCH_SHIFT) & 3) == int(st["epoch"]):
 		st["corr"] = false       # поправка принята; пакеты до неё (другая эпоха) не верим
 		var dt: float = clampf(float(steps) / float(Net.INPUT_HZ), 1.0 / float(Net.INPUT_HZ), 1.0)
-		if position_ok(p.global_position, pos, dt):
+		# В гондоле (IF_RIDE) — только скорость: у станции на краю плато кабинка с
+		# седоком может чиркнуть углом о снег, это не стена.
+		var riding: bool = (flags & NetCodec.IF_RIDE) != 0
+		if position_ok(p.global_position, pos, dt, riding):
 			p.global_position = pos
 			p.vel = d["vel"]
 			p.facing = -1 if (flags & NetCodec.IF_FACING_LEFT) != 0 else 1
@@ -310,10 +313,12 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 
 
 ## Правдоподобие позиции владельца (§ 4.2.3): скорость и не в стене.
-static func position_ok(from: Vector2, to: Vector2, dt: float) -> bool:
+static func position_ok(from: Vector2, to: Vector2, dt: float, riding: bool = false) -> bool:
 	var limit: float = (Player.SPRINT_SPEED + Player.MAX_FALL) * dt * POS_FACTOR + POS_SLACK
 	if from.distance_to(to) > limit:
 		return false
+	if riding:
+		return true
 	return not World.rect_solid_hero(Rect2(to - Player.SIZE * 0.5, Player.SIZE))   # горки — по поверхности
 
 
