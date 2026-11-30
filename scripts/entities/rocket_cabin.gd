@@ -4,7 +4,8 @@ extends HouseInterior
 ## иллюминаторы со звёздами, карта биомов и большая красная кнопка.
 ##
 ##   * кресло — «пристегнулся», сколько на борту и кого ждём;
-##   * карта биомов — куда летим (E — следующий открытый биом по кругу);
+##   * карта биомов — куда летим: E открывает вид телескопа (TelescopeView) в режиме
+##     бортового компьютера — миры, маршрут, груз и «Летим туда!»;
 ##   * красная кнопка — старт: когда на борту все живые герои, отсчёт 10 с
 ##     (ещё раз — стоп). Вышел из кабины во время отсчёта — отсчёт отменён.
 ## Ходьба, стены и дверь — от HouseInterior (move_body, door_near, item_near).
@@ -82,7 +83,8 @@ func hint_at(gpos: Vector2) -> String:
 			return why
 		return "[E] — красная кнопка: летим в «%s»!" % Biomes.name_of(v2.target_biome())
 	if k == "starmap" and v2 != null:
-		return "[E] — куда летим: «%s»" % Biomes.name_of(v2.target_biome())
+		var tb: String = String(v2.target_biome())
+		return "[E] — карта миров: куда летим%s" % ((" (сейчас — «%s»)" % Biomes.name_of(tb)) if tb != "" else "")
 	return "[E] — %s" % String(CABIN_ACTIONS.get(k, "посмотреть"))
 
 
@@ -98,14 +100,11 @@ func interact(it: Dictionary, p) -> String:
 						String(v.waiting_for)]
 			return "Пристегнулся! Все на борту — жми красную кнопку!"
 		"starmap":
+			# Карта — тот же вид миров, что телескоп звездочёта: планеты, маршрут, груз,
+			# «Летим туда!» (Voyage.pick_target). Звёздочки тут нет — говорит котолёт.
 			_fx.append(["beep", item_pos(it) - global_position + Vector2(0.0, -30.0), 1.0])
-			var nxt: String = v.cycle_target(1)
-			if nxt == "":
-				return "Карта: лететь пока некуда. %s" % v.locked_reason(Biomes.next_of(v.biome))
-			var said: String = v.pick_target(p, nxt)
-			if said == "" and not Net.is_authority():
-				return "Карта: летим в «%s»." % Biomes.name_of(nxt)
-			return said
+			UI.open_telescope(p, true)
+			return ""
 		"button":
 			_fx.append(["beep", item_pos(it) - global_position + Vector2(0.0, -20.0), 0.6])
 			return v.request_launch(p)
