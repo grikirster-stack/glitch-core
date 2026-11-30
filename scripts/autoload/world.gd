@@ -460,6 +460,8 @@ func generate(p_seed: int) -> void:
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
 	_place_lianas()
+	# --- 10d. Таблички «Мурград →» от лагеря — по готовой траве (озёра уже вырыты).
+	_place_village_signs()
 
 	# --- 11. Страховка: ничего не должно висеть в воздухе --------------------
 	_fix_floating_trees()
@@ -1500,6 +1502,10 @@ func sky_plan() -> Dictionary:
 	for _k in Balance.SKY_TRIES:
 		var x0: int = r.randi_range(Balance.SKY_EDGE_GAP, W - 9 - span)
 		if absi(x0 + w / 2 - W / 2) < Balance.SKY_BASE_GAP:
+			continue
+		# Мурград на острове в небе — обломок рядом с ним не вешаем.
+		if village_mode == V_SKY and village_cell.x >= 0 \
+				and absi(x0 + span / 2 - village_cell.x) < VILLAGE_HALF + span + 8:
 			continue
 		var ground: int = sky_ground(x0 - 2, x0 + span + 1)
 		# Днище — ground - clearance - 1, пол — на 2 выше, верх обломков — на 4 выше пола.
@@ -4321,6 +4327,44 @@ const VILLAGE_OFFSETS: Array[int] = [80, -80, 100, -100, 124, -124, 150, -150, 1
 
 ## Центр деревни (клетка пола; x = -1 — деревни в этом мире нет).
 var village_cell: Vector2i = Vector2i(-1, -1)
+
+# ------------------------------------------------ СПРЯТАННЫЙ МУРГРАД (docs/hidden_village.md)
+## Отзыв: «деревню прятать по всей карте… на небе или под землёй глубоко, чтоб искать
+## было интересно, а не просто пройтись по земле». Где стоит — по сиду мира и краю.
+const V_SURFACE: int = 0
+const V_SKY: int = 1
+const V_DEEP: int = 2
+const VILLAGE_MODE_SALT: int = 0x48494445   # «HIDE»
+## Шансы [трава, небо, глубина] по краю. Город котиков — на виду.
+const VILLAGE_MODE_ODDS: Dictionary = {
+	"meadow": [0.4, 0.3, 0.3], "snow": [0.25, 0.25, 0.5], "mushroom": [0.3, 0.3, 0.4],
+	"mountains": [0.2, 0.5, 0.3], "hell": [0.2, 0.5, 0.3], "city": [1.0, 0.0, 0.0],
+}
+## Спрятанная деревня — подальше от лагеря: с лагеря не видно.
+const VILLAGE_HIDE_OFFSETS: Array[int] = [110, -110, 125, -125, 140, -140, 155, -155, 170, -170,
+		185, -185, 200, -200, 215, -215, 230, -230, 245, -245]
+## Остров: пол над самой высокой травой под ним; толщина; нора в толще; звездочёт выше.
+const VILLAGE_SKY_LIFT: int = 18
+const VILLAGE_SKY_TOP: int = 20
+const VILLAGE_ISLAND_DEPTH: int = 11
+const VILLAGE_ISLAND_GAP: int = 6
+const VILLAGE_ISLAND_BELLY: int = 5
+const VILLAGE_ISLAND_BURROW: int = 9
+const VILLAGE_SKY_STAR: int = 13
+## Пещера: пол под самой низкой травой над ней (пробуем глубины по очереди: руины и
+## вентиляции не задеваем); высота свода (двухэтажный дом с крышей).
+const VILLAGE_DEEP_TRIES: Array[int] = [36, 44, 52, 60, 30, 68]
+const VILLAGE_CAVE_H: int = 16
+## Таблички «Мурград →» по траве от лагеря: шаг, клеток.
+const VILLAGE_SIGN_STEP: int = 36
+## Где деревня (V_*). Принудительно — village_force (−1 — по сиду): раннер сценариев
+## ставит V_SURFACE старым сценариям деревни, hidden_village проверяет все три.
+var village_mode: int = V_SURFACE
+var village_force: int = -1
+## Левый край пола небесного островка звездочёта.
+var star_island: Vector2i = Vector2i(-1, -1)
+## Таблички-указатели к деревне (RuinSign), от лагеря к деревне.
+var village_signs: Array = []
 ## Фундамент Мурграда: клетки, которые не копаются (Rect2i в клетках) — пол улицы,
 ## пол норы, островок. Иначе подкопал — домик и котик висят в воздухе (отзыв ребёнка).
 var protected_rects: Array[Rect2i] = []
@@ -4350,22 +4394,50 @@ func _clear_village() -> void:
 	if is_instance_valid(_village_sign):
 		_village_sign.queue_free()
 	_village_sign = null
+	for s in village_signs:
+		if is_instance_valid(s):
+			s.queue_free()
+	village_signs.clear()
 	village_cell = Vector2i(-1, -1)
+	star_island = Vector2i(-1, -1)
+	village_mode = V_SURFACE
 
 
 func _place_village() -> void:
 	_clear_village()
 	_village_floor = -1
-	var cx: int = _village_site()
-	if cx < 0:
-		cx = _village_valley()
-	if cx < 0:
-		return
-	# Деревья у края площадки — целиком: выравнивание срезало бы им пол-кроны.
-	for x in range(cx - VILLAGE_HALF - 3, cx + VILLAGE_HALF + 4):
-		_remove_tree_at(x)
-	_flatten(cx, VILLAGE_HALF, _village_floor)
-	var floor_y: int = surface[cx]
+	village_mode = _pick_village_mode()
+	var cx: int = -1
+	var floor_y: int = -1
+	# Спрятанный Мурград (docs/hidden_village.md): остров в небе или пещера глубоко.
+	# Не нашлось места — на ступень проще: небо → глубина → трава.
+	if village_mode == V_SKY:
+		var s: Vector2i = _village_sky_site()
+		if s.x >= 0:
+			cx = s.x
+			floor_y = s.y
+			_build_village_island(cx, floor_y)
+		else:
+			village_mode = V_DEEP
+	if village_mode == V_DEEP and cx < 0:
+		var d: Vector2i = _village_deep_site()
+		if d.x >= 0:
+			cx = d.x
+			floor_y = d.y
+			_carve_village_cave(cx, floor_y)
+		else:
+			village_mode = V_SURFACE
+	if village_mode == V_SURFACE:
+		cx = _village_site()
+		if cx < 0:
+			cx = _village_valley()
+		if cx < 0:
+			return
+		# Деревья у края площадки — целиком: выравнивание срезало бы им пол-кроны.
+		for x in range(cx - VILLAGE_HALF - 3, cx + VILLAGE_HALF + 4):
+			_remove_tree_at(x)
+		_flatten(cx, VILLAGE_HALF, _village_floor)
+		floor_y = surface[cx]
 	village_cell = Vector2i(cx, floor_y)
 	# Пол улицы и два ряда под ним (колодец к норе — справа, за улицей).
 	protected_rects.append(Rect2i(cx - VILLAGE_HALF, floor_y, 2 * VILLAGE_HALF - 8, 3))
@@ -4374,7 +4446,8 @@ func _place_village() -> void:
 	# Нора разведчика: комната в породе, к ней колодец у края деревни (вниз —
 	# прыжком, вверх — присосками по стене колодца).
 	var bx: int = cx + int(VILLAGE_BURROW[1])
-	var bfloor: int = floor_y + int(VILLAGE_BURROW[2])
+	# На острове нора — в толще острова, не под ним в воздухе.
+	var bfloor: int = floor_y + (VILLAGE_ISLAND_BURROW if village_mode == V_SKY else int(VILLAGE_BURROW[2]))
 	var bw: int = int(VILLAGE_BURROW[3])
 	for x in range(bx - bw, bx + 1):
 		for y in range(bfloor - 6, bfloor):
@@ -4394,8 +4467,16 @@ func _place_village() -> void:
 	# свисает лиана: W — лезть, наверху шаг влево — и ты на островке. Свечник и
 	# лиана не твёрдые — проходишь насквозь. Под островком — корешки.
 	var sx: int = cx + int(VILLAGE_SKY[1])
-	var sy: int = floor_y - int(VILLAGE_SKY[2])
 	var sw: int = int(VILLAGE_SKY[3])
+	# Под островком звездочёта — пол деревни; у пещеры — трава над ней (звездочёт
+	# смотрит на звёзды, а не в потолок пещеры): лиана тогда свисает до травы.
+	var below: int = floor_y
+	if village_mode == V_DEEP:
+		below = H
+		for x in range(sx, sx + sw + 4):
+			below = mini(below, surface[clampi(x, 0, W - 1)])
+	var sy: int = maxi(3, below - (int(VILLAGE_SKY[2]) if village_mode != V_SKY else VILLAGE_SKY_STAR))
+	star_island = Vector2i(sx, sy)
 	for x in range(sx, sx + sw + 3):
 		for y in range(sy - 12, sy):
 			set_tile_raw(x, y, IDs.T.AIR)
@@ -4407,8 +4488,10 @@ func _place_village() -> void:
 	# На правом краю — сакура (растение, _place_plants): крона нависает над обрывом.
 	var tx: int = sx + sw - 1
 	village_lianas.clear()
-	# Лиана с края кроны до пола площади (держится за сакуру, World.liana_len).
-	village_lianas.append(Vector3i(tx + 2, sy - 4, floor_y - sy + 4))
+	# Лиана с края кроны до пола площади (держится за сакуру, World.liana_len); у
+	# пещеры — до травы над ней.
+	var liana_to: int = floor_y if village_mode != V_DEEP else surface[clampi(tx + 2, 0, W - 1)]
+	village_lianas.append(Vector3i(tx + 2, sy - 4, liana_to - sy + 4))
 	# Корешки под островком: короткие, за них тоже можно ухватиться.
 	village_lianas.append(Vector3i(sx + 1, sy + 3, 3))
 	village_lianas.append(Vector3i(sx + sw - 2, sy + 3, 2))
@@ -4433,7 +4516,209 @@ func _place_village() -> void:
 	sign.position = cell_to_world(Vector2i(cx + 48, floor_y - 1))
 	add_world_node(sign)
 	_village_sign = sign
+	if village_mode == V_SKY:
+		_village_island_lianas(cx, floor_y)
 
+
+
+## Где этот мир прячет деревню: принудительно (village_force), кампания и свой мир
+## сервера — на траве (их главы и постройки ставятся у деревни), иначе — по сиду и краю.
+func _pick_village_mode() -> int:
+	if village_force >= 0:
+		return village_force
+	if world_seed == 31337 or WorldPack.active():   # Campaign.SEED: главы кампании — на траве
+		return V_SURFACE
+	var odds: Array = VILLAGE_MODE_ODDS.get(biome, [1.0, 0.0, 0.0])
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ VILLAGE_MODE_SALT
+	var roll: float = r.randf()
+	var acc: float = 0.0
+	for k in odds.size():
+		acc += float(odds[k])
+		if roll < acc:
+			return k
+	return V_SURFACE
+
+
+## Кандидаты центра спрятанной деревни: дальние сдвиги от лагеря в порядке по сиду.
+func _village_hide_candidates() -> Array[int]:
+	var out: Array[int] = []
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ (VILLAGE_MODE_SALT + 1)
+	var offs: Array = VILLAGE_HIDE_OFFSETS.duplicate()
+	for k in range(offs.size() - 1, 0, -1):
+		var j: int = r.randi_range(0, k)
+		var t = offs[k]
+		offs[k] = offs[j]
+		offs[j] = t
+	for off in offs:
+		var cx: int = W / 2 + int(off)
+		if cx - VILLAGE_HALF - 4 >= 4 and cx + VILLAGE_HALF + 4 <= W - 5:
+			out.append(cx)
+	return out
+
+
+## Остров в небе: пол на VILLAGE_SKY_LIFT выше самой высокой травы под ним (но не
+## выше VILLAGE_SKY_TOP: над ним ещё островок звездочёта). Где трава выше — под
+## островом ложбина (_build_village_island). Из кандидатов — где земля ниже всего.
+## Vector2i(центр, пол) или (-1, -1).
+func _village_sky_site() -> Vector2i:
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_lo: int = -1
+	for cx in _village_hide_candidates():
+		var lo: int = H
+		var hi: int = 0
+		for x in range(cx - VILLAGE_HALF - 3, cx + VILLAGE_HALF + 4):
+			lo = mini(lo, surface[x])
+			hi = maxi(hi, surface[x])
+		if hi > SEA_LEVEL + 4:
+			continue   # под островом море — лиане не на что опереться
+		if lo > best_lo:
+			best_lo = lo
+			best = Vector2i(cx, maxi(VILLAGE_SKY_TOP, lo - VILLAGE_SKY_LIFT))
+	return best
+
+
+## Пещера глубоко: пол на VILLAGE_DEEP… ниже самой низкой травы, выше лавы. Пещера с
+## норой не задевает руины и вентиляции (из вентиляции лезут фантомы — не в деревню):
+## глубина подбирается из VILLAGE_DEEP_TRIES. (-1, -1) — места нет.
+func _village_deep_site() -> Vector2i:
+	for cx in _village_hide_candidates():
+		var hi: int = 0
+		for x in range(cx - VILLAGE_HALF - 3, cx + VILLAGE_HALF + 4):
+			hi = maxi(hi, surface[x])
+		for deep in VILLAGE_DEEP_TRIES:
+			var floor_y: int = hi + int(deep)
+			var bottom: int = floor_y + int(VILLAGE_BURROW[2]) + 4
+			if bottom >= 124:
+				continue
+			var top: int = floor_y - VILLAGE_CAVE_H - 4
+			var blocked: bool = false
+			for rc in ruin_caches:
+				var rf: int = int(rc.get("floor", -999))
+				if absi(int(rc.get("cx", -999)) - cx) <= VILLAGE_HALF + 12 and rf >= top - 1 \
+						and rf - RUIN_ROOM_H - 2 <= bottom:
+					blocked = true
+					break
+			for v in vents:
+				if not blocked and absi(v.x - cx) <= VILLAGE_HALF + 4 and v.y >= top - 3 and v.y <= bottom + 3:
+					blocked = true
+			if not blocked:
+				return Vector2i(cx, floor_y)
+	return Vector2i(-1, -1)
+
+
+## Летучий остров деревни: дёрн, земля, каменная толща (в ней — нора разведчика), к
+## краям тоньше; снизу светокристаллы — остров видно с земли и ночью.
+func _build_village_island(cx: int, floor_y: int) -> void:
+	var x0: int = cx - VILLAGE_HALF - 2
+	var x1: int = cx + VILLAGE_HALF + 2
+	for x in range(x0, x1 + 1):
+		for y in range(maxi(1, floor_y - VILLAGE_CAVE_H - 4), floor_y):
+			set_tile_raw(x, y, IDs.T.AIR)
+		var edge: int = mini(x - x0, x1 - x)
+		var depth: int = VILLAGE_ISLAND_DEPTH if edge >= 6 else maxi(2, VILLAGE_ISLAND_DEPTH - (6 - edge) * 2)
+		# Снизу — каменное брюшко к середине: летучий остров, а не плита.
+		var u: float = float(x - cx) / float(VILLAGE_HALF + 2)
+		depth += int(round(VILLAGE_ISLAND_BELLY * maxf(0.0, 1.0 - u * u)))
+		# Ложбина под островом: земля не ближе VILLAGE_ISLAND_GAP к его днищу — будто
+		# остров поднялся из неё. Новая трава и глина сверху, руда и пещеры глубже целы.
+		var ground: int = floor_y + VILLAGE_ISLAND_DEPTH + VILLAGE_ISLAND_BELLY + VILLAGE_ISLAND_GAP
+		if surface[x] < ground:
+			for y in range(surface[x], ground):
+				set_tile_raw(x, y, IDs.T.AIR)
+			set_tile_raw(x, ground, IDs.T.GRASS)
+			for y in range(ground + 1, ground + 4):
+				if get_tile(x, y) == IDs.T.AIR or get_tile(x, y) == IDs.T.STONE:
+					set_tile_raw(x, y, IDs.T.DIRT)
+			surface[x] = ground
+		for k in depth:
+			var t: int = IDs.T.STONE
+			if k == 0:
+				t = IDs.T.GRASS
+			elif k <= 3:
+				t = IDs.T.DIRT
+			set_tile_raw(x, floor_y + k, t)
+		if edge >= 3 and (x - x0) % 9 == 4:
+			set_tile_raw(x, floor_y + depth, IDs.T.LIGHT_CRYSTAL)
+	protected_rects.append(Rect2i(x0, floor_y, x1 - x0 + 1, VILLAGE_ISLAND_DEPTH + VILLAGE_ISLAND_BELLY))
+
+
+## Лианы с краёв острова до травы: W — лезть наверх (отзыв: искать интересно, а
+## не обидно — кто нашёл остров, тот на него заберётся и без элитр).
+func _village_island_lianas(cx: int, floor_y: int) -> void:
+	# Справа — не над норой разведчика (cx + 32 … cx + 44): там под полом комната.
+	for x in [cx - VILLAGE_HALF + 2, cx + VILLAGE_HALF - 30]:
+		var top: int = floor_y + 1
+		while top < H - 1 and is_solid_cell(Vector2i(x, top)):
+			top += 1
+		var ground: int = surface[clampi(x, 0, W - 1)]
+		if ground - top >= 3:
+			village_lianas.append(Vector3i(x, top, ground - top))
+
+
+## Пещера деревни: свод высотой VILLAGE_CAVE_H, каменная оболочка (вода и лава снаружи
+## не протекут), пол — лишайник, на своде — фонари через каждые 8 клеток.
+func _carve_village_cave(cx: int, floor_y: int) -> void:
+	var x0: int = cx - VILLAGE_HALF - 2
+	var x1: int = cx + VILLAGE_HALF + 2
+	var top: int = floor_y - VILLAGE_CAVE_H
+	for x in range(x0 - 3, x1 + 4):
+		for y in range(top - 3, floor_y + 4):
+			if x < 1 or x >= W - 1 or y < 1 or y >= H - 3:
+				continue
+			var t: int = get_tile(x, y)
+			if t == IDs.T.WATER or t == IDs.T.LAVA:
+				set_tile_raw(x, y, IDs.T.STONE)
+	for x in range(x0, x1 + 1):
+		# Свод неровный: к краям ниже, как у настоящей пещеры.
+		var edge: int = mini(x - x0, x1 - x)
+		var roof: int = top + maxi(0, 4 - edge / 2)
+		for y in range(roof, floor_y):
+			set_tile_raw(x, y, IDs.T.AIR)
+		set_tile_raw(x, floor_y, IDs.T.GRASS)
+		for y in range(floor_y + 1, floor_y + 4):
+			set_tile_raw(x, y, IDs.T.DIRT)
+		if edge >= 4 and (x - x0) % 8 == 4:
+			set_tile_raw(x, roof, IDs.T.LIGHT_CRYSTAL)
+	protected_rects.append(Rect2i(x0, floor_y, x1 - x0 + 1, 3))
+
+
+## Таблички «Мурград →» по траве от лагеря к деревне через VILLAGE_SIGN_STEP клеток.
+## У спрятанной последняя — над пещерой или под островом: «↓ глубоко — копай!» или
+## «↑ в небе!». Не в воде и не на крыше постройки.
+func _place_village_signs() -> void:
+	if village_cell.x < 0:
+		return
+	var dir: int = 1 if village_cell.x > W / 2 else -1
+	var arrow: String = "Мурград →" if dir > 0 else "← Мурград"
+	var x: int = W / 2 + dir * 24
+	while absi(village_cell.x - x) > VILLAGE_HALF + 6:
+		_village_sign_at(x, arrow, "До Мурграда ещё %d шагов — по табличкам" % absi(village_cell.x - x))
+		x += dir * VILLAGE_SIGN_STEP
+	match village_mode:
+		V_SKY:
+			_village_sign_at(village_cell.x - dir * (VILLAGE_HALF - 4), "↑ Мурград в небе!",
+					"Мурград — на острове в небе! Лезь по лиане у края острова")
+		V_DEEP:
+			_village_sign_at(village_cell.x, "↓ Мурград глубоко!",
+					"Мурград — глубоко под землёй. Копай вниз прямо здесь!")
+
+
+func _village_sign_at(x: int, title: String, notice: String) -> void:
+	for dx in [0, 1, -1, 2, -2, 3, -3, 4, -4]:
+		var cx: int = clampi(x + int(dx), 2, W - 3)
+		var g: int = surface[cx]
+		if get_tile(cx, g - 1) != IDs.T.AIR or get_tile(cx, g) == IDs.T.WATER or not is_solid_cell(Vector2i(cx, g)):
+			continue
+		var sign: RuinSign = RuinSign.new()
+		sign.title = title
+		sign.notice = notice
+		sign.z_index = 2
+		sign.position = cell_to_world(Vector2i(cx, g - 1))
+		add_world_node(sign)
+		village_signs.append(sign)
+		return
 
 ## Город котиков (Biomes.CITY, «густой город и пекарня»): ещё домики горожан по обе
 ## стороны от Мурграда — на ровных площадках, с садиками и фонарями между ними; первый
@@ -4797,8 +5082,8 @@ func _place_plants() -> void:
 			taken.append(x)
 		# Небесный островок звездочёта: на краю — сакура, с её кроны до площади свисает
 		# лиана (раньше — свечник из тайлов). Её не рубят: иначе к звездочёту не залезть.
-		var sky_x: int = village_cell.x + int(VILLAGE_SKY[1]) + int(VILLAGE_SKY[3]) - 1
-		_sky_plant = _add_plant("sakura", sky_x, village_cell.y - int(VILLAGE_SKY[2]))
+		var sky_x: int = star_island.x + int(VILLAGE_SKY[3]) - 1
+		_sky_plant = _add_plant("sakura", sky_x, star_island.y)
 		_sky_plant.no_chop = true
 		for h in village_houses:
 			if not is_instance_valid(h):

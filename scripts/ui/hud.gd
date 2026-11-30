@@ -2135,7 +2135,9 @@ func _draw_map_layer() -> void:
 		var tp: Vector2 = (r.position + Vector2((float(t.x) + 0.5) * sx, (float(t.y) + 0.5) * sy)).floor()
 		c.draw_rect(Rect2(tp - Vector2(1, 1), Vector2(3, 3)), C_BIO)
 	stat_map_terminals = nt
-	if World.village_cell.x >= 0:
+	# Значок деревни — только когда её место открыто: иначе миникарта подсказывает
+	# спрятанный Мурград (docs/hidden_village.md) раньше, чем ребёнок его нашёл.
+	if village_on_map():
 		var vp: Vector2 = (r.position + Vector2((float(World.village_cell.x) + 0.5) * sx,
 				(float(World.village_cell.y) - 1.0) * sy)).floor()
 		c.draw_rect(Rect2(vp - Vector2(2, 1), Vector2(5, 3)), C_MAP_VILLAGE)
@@ -2239,6 +2241,16 @@ func _open_fog_px(px: int, py: int) -> void:
 		_fog_open[py * MAP_SIZE.x + px] = 1
 		_fog_img.set_pixel(px, py, Color(0, 0, 0, 0))
 		_fog_dirty = true
+
+
+## Значок Мурграда на миникарте: деревня есть и её место уже открыто (туман снят над
+## улицей). До того — ни точки: спрятанный Мурград ищут по табличкам и мурчанию.
+func village_on_map() -> bool:
+	if World.village_cell.x < 0:
+		return false
+	return World.is_explored(World.village_cell + Vector2i(0, -2)) \
+			or World.is_explored(World.village_cell + Vector2i(-20, -2)) \
+			or World.is_explored(World.village_cell + Vector2i(20, -2))
 
 
 ## Открыт ли туман миникарты над клеткой мира (для сценария fog_reveal).
