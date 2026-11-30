@@ -169,6 +169,8 @@ static func apply(d: Dictionary) -> bool:
 	# Машины снесены: их лучи больше не светят. Новые зажгутся после постановки.
 	if World.beams != null:
 		World.beams.cells.clear()
+		World.beams.strong_cells.clear()
+		World.beams.lit_doors.clear()
 		World.beams.segments.clear()
 		World._apply_beam_lights()
 	# Другой мир — сначала тот же мир по сиду (терминалы, руины, таблички, лор).
@@ -217,6 +219,7 @@ static func apply(d: Dictionary) -> bool:
 		World.beams.mark_dirty()
 		World.beams.rebuild()
 		World._apply_beam_lights()
+		World.update_light_doors()
 	# Экран смерти — прочь: после загрузки герой жив и в мире.
 	var sc: Node = World.get_tree().current_scene
 	if sc != null:

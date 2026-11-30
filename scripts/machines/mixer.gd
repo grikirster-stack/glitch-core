@@ -22,6 +22,7 @@ var _accepted: bool = false
 
 func _init() -> void:
 	kind = "Mixer"
+	beam_logic = true
 	z_index = 3
 	can_turn = true
 	beam_passer = true

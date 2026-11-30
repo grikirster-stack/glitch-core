@@ -21,6 +21,12 @@ const E_KIND: Dictionary = {
 	"RainbowCore": "beacon",
 	"Chest": "chest",   # сундук по E открывается всегда, и пустой (#374)
 	"Storage": "storage",   # доска склада: E — окно склада (котолёт)
+	# Логика на лучах: E — переключить (цвет, режим, рычаг, кнопка); держать E — разобрать.
+	"Ember": "logic",
+	"ColorGlass": "logic",
+	"Shutter": "logic",
+	"Lever": "logic",
+	"Button": "logic",
 }
 
 var _down: Dictionary = {}

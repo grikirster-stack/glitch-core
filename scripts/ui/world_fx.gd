@@ -627,7 +627,9 @@ func _draw_beams(view: Rect2) -> void:
 		if view.size != Vector2.ZERO and not view.grow(tile * 4.0).intersects(Rect2(a, b - a).abs()):
 			continue
 		var col: Color = span["color"]
-		_beam_queue.append({"a": a, "b": b, "color": Color(col.r, col.g, col.b, float(span["alpha"]))})
+		# Тонкий луч огонька (docs/logic.md) — ниточка в 2 px: сигнал, а не свет.
+		_beam_queue.append({"a": a, "b": b, "color": Color(col.r, col.g, col.b, float(span["alpha"])),
+				"w": 2.0 if bool(s.get("faint", false)) else 4.0})
 	if _beam_node != null:
 		_beam_node.queue_redraw()
 	_draw_beam_breaks(view, tile)
@@ -639,7 +641,7 @@ func _paint_beam(band: Node2D) -> void:
 	beam_painted = _beam_queue.size()
 	beam_paints += 1
 	for q in _beam_queue:
-		band.draw_line(q["a"], q["b"], q["color"], 4.0)
+		band.draw_line(q["a"], q["b"], q["color"], float(q.get("w", 4.0)))
 	_beam_queue.clear()
 
 

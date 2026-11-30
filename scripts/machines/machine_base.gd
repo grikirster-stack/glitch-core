@@ -7,7 +7,7 @@ extends Node2D
 
 ## Машины, чья отрисовка зависит от времени (пламя горелки):
 ## им нужна перерисовка каждый кадр.
-const TIME_ANIMATED: Array[String] = ["Burner", "Siren", "RainbowCore"]
+const TIME_ANIMATED: Array[String] = ["Burner", "Siren", "RainbowCore", "Ember"]
 ## Шанс, что разрушенная машина оставит свой предмет (§ 4.4).
 const DESTROY_DROP_CHANCE: float = 0.5
 ## Сколько осколков разлетается при разрушении.
@@ -108,6 +108,17 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Усталость и сон: лежанка ---
 		"CatBed":
 			m = CatBed.new()
+		# --- Логика на лучах (docs/logic.md) ---
+		"Ember":
+			m = Ember.new()
+		"ColorGlass":
+			m = ColorGlass.new()
+		"Shutter":
+			m = Shutter.new()
+		"Lever":
+			m = Lever.new()
+		"Button":
+			m = BeamButton.new()
 	if m != null:
 		m.kind = p_kind
 	return m
@@ -150,6 +161,9 @@ func _on_turned() -> void:
 ## Постройка пропускает или преобразует луч (зеркало, смеситель, призма).
 ## База и горелка гасят: у них флаг выключен, Beams пишет в клетку код 1.
 var beam_passer: bool = false
+## Пропускает и тонкий сигнальный луч огонька (оптика и логика, docs/logic.md).
+## Накопитель — нет: тонкий луч гаснет в нём, не копится.
+var beam_logic: bool = false
 
 
 ## Что луч делает, попав в эту постройку. in_dir — откуда пришёл (0 вправо …),

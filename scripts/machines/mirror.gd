@@ -14,6 +14,7 @@ extends MachineBase
 
 func _init() -> void:
 	kind = "Mirror"
+	beam_logic = true
 	z_index = 3
 	can_turn = true
 	turn_steps = 8

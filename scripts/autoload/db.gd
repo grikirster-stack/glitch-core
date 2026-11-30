@@ -90,6 +90,11 @@ func _build_tile_defs() -> void:
 		# Биом «Грибной лес»: шляпка гигантского гриба — прыгучий блок.
 		IDs.T.MUSH_CAP: {"solid": true, "hard": 0.6, "drop": IDs.I.MUSH_CAP, "light": 0.0, "name": "Шляпка гриба", "dig": true,
 				"bouncy": true},
+		# Логика на лучах (docs/logic.md): дверь открывает луч, а не E. Крепче деревянной —
+		# кодовый замок не прокопать за пару секунд.
+		IDs.T.LIGHT_DOOR: {"solid": true, "hard": 3.0, "drop": IDs.I.LIGHT_DOOR, "light": 0.0, "name": "Дверь на луче"},
+		IDs.T.LIGHT_DOOR_OPEN: {"solid": false, "hard": 3.0, "drop": IDs.I.LIGHT_DOOR, "light": 0.0,
+				"name": "Дверь на луче (открыта)"},
 	}
 	tile_defs[IDs.T.ICE]["slippery"] = true
 	custom_style.clear()
@@ -269,6 +274,8 @@ func tile_color(id: int) -> Color:
 			return PAL["metal"]
 		IDs.T.DOOR, IDs.T.DOOR_OPEN:
 			return PAL["hazard"]
+		IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR_OPEN:
+			return PAL["bio"]
 		IDs.T.ICE:
 			return PAL["ice"]
 		IDs.T.MUSH_CAP:
@@ -418,6 +425,14 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.CAT_BED, "Лежанка", Color("#F08AB0"), "cat_bed", 5, "machine:CatBed")
 	# Вишнёвый пирог: печь пекарни в Городе котиков (HouseInterior.bake) — праздничное задание.
 	_add_item_def(IDs.I.PIE, "Вишнёвый пирог", Color("#C8743A"), "pie", 20, "")
+	# Логика на лучах (docs/logic.md): огонёк — сигнальный источник, остальное — «провода»
+	# и «выключатели» для луча; дверь на луче — блок, открывается лучом.
+	_add_item_def(IDs.I.EMBER, "Огонёк", Color("#FFB24A"), "burner", 10, "machine:Ember")
+	_add_item_def(IDs.I.COLOR_GLASS, "Цветное стекло", Color("#E87AB8"), "glass", 30, "machine:ColorGlass")
+	_add_item_def(IDs.I.SHUTTER, "Заслонка", Color("#8E9AA8"), "mixer", 10, "machine:Shutter")
+	_add_item_def(IDs.I.LEVER, "Рычаг", Color("#B08A5A"), "mirror", 10, "machine:Lever")
+	_add_item_def(IDs.I.BUTTON, "Кнопка", Color("#E0503C"), "lamp", 10, "machine:Button")
+	_add_item_def(IDs.I.LIGHT_DOOR, "Дверь на луче", Color("#7FE6D2"), "door", 99, "tile:%d" % IDs.T.LIGHT_DOOR)
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -526,6 +541,14 @@ func _build_recipes() -> void:
 	# Виден, когда в рюкзаке побывали элитры: без крыльев это только салют.
 	_recipe(IDs.I.FIREWORK, Balance.FIREWORK_CRAFT_OUT,
 			{IDs.I.COAL: 1, IDs.I.FLOWER: 1}, "hand", 0.0, "", "elytra")
+	# Логика на лучах (docs/logic.md): видна, как только в руках побывала горелка или
+	# зеркало — луч уже знаком. Дешёвая: кодовый замок строят из пяти-шести блоков.
+	_recipe(IDs.I.EMBER, 1, {IDs.I.COAL: 3, IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.COLOR_GLASS, 2, {IDs.I.GLASS: 2, IDs.I.FLOWER: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.SHUTTER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.LEVER, 1, {IDs.I.STONE: 2, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.BUTTON, 2, {IDs.I.STONE: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.LIGHT_DOOR, 2, {IDs.I.LOG: 2, IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -551,6 +574,11 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if Game.blueprint_name(out_id) != "" and not Game.has_blueprint(out_id):
 		return false
 	if String(r.get("reveal", "")) == "seen" and not _ingredient_seen(r, who):
+		return false
+	# Логика на лучах: строка появляется, когда в руках побывала горелка или зеркало
+	# (или уже сам блок логики).
+	if String(r.get("reveal", "")) == "light" and not _seen_now(IDs.I.BURNER, who) \
+			and not _seen_now(IDs.I.MIRROR, who) and not _seen_now(out_id, who):
 		return false
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
 	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
@@ -2021,6 +2049,28 @@ func _paint_built(t: Image, id: int, rng: RandomNumberGenerator) -> void:
 			_rect(t, 0, 0, 16, 2, wood)
 			_rect(t, 0, 14, 16, 2, wood)
 			_rect(t, 11, 7, 2, 2, pal("hazard"))
+		IDs.T.LIGHT_DOOR:
+			# Дверь на луче: стальная рама, бирюзовое стекло-«глазок» посередине —
+			# тёмный, пока луча нет (дверь заперта). Видно, что это не деревянная дверь.
+			var ldf: Color = pal("frame")
+			_rect(t, 0, 0, 16, 16, ldf)
+			_rect(t, 1, 1, 14, 14, pal("metal_d"))
+			_rect(t, 2, 2, 12, 12, pal("metal"))
+			_rect(t, 2, 2, 12, 1, pal("metal_hi"))
+			_rect(t, 7, 1, 2, 14, pal("metal_d"))
+			_rect(t, 5, 5, 6, 6, ldf)
+			_rect(t, 6, 6, 4, 4, pal("screen"))
+			_rect(t, 6, 6, 2, 1, pal("bio").darkened(0.45))
+		IDs.T.LIGHT_DOOR_OPEN:
+			# Открыта лучом: створки разъехались к краям, глазок горит бирюзой.
+			var fr2: Color = pal("frame")
+			_rect(t, 0, 0, 3, 16, fr2)
+			_rect(t, 13, 0, 3, 16, fr2)
+			_rect(t, 1, 1, 1, 14, pal("metal"))
+			_rect(t, 14, 1, 1, 14, pal("metal"))
+			_rect(t, 0, 0, 16, 2, fr2)
+			_rect(t, 0, 14, 16, 2, fr2)
+			_rect(t, 6, 0, 4, 2, pal("bio"))
 
 
 # --------------------------------------------------- читаемость (ADR-003 § 5)
