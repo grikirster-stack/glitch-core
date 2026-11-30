@@ -282,7 +282,7 @@ func _t_craft() -> void:
 	# Регресс: id предметов не должны «съезжать» относительно enum.
 	_ok("названия предметов на месте",
 			DB.item_name(IDs.I.COPPER_ORE) == "Медная руда"
-			and DB.item_name(IDs.I.LAMP) == "Светокристалл"
+			and DB.item_name(IDs.I.LAMP) == "Фонарь"
 			and DB.item_name(IDs.I.BURNER) == "Горелка")
 	_ok("стак руды больше 1", DB.item_max_stack(IDs.I.COPPER_ORE) > 1)
 	_ok("бур снят, горелка ставится", DB.item_place(IDs.I.DRILL) == ""
@@ -454,7 +454,9 @@ func _check_style_v1(atlas: Image) -> void:
 		for v in DB.VARIANTS:
 			var c: Vector2i = DB.atlas_var[id * DB.VARIANTS + v]
 			var n: int = _opaque_pixels(atlas, c * DB.TILE_SIZE) if c.x >= 0 else 0
-			var need: int = DB.TILE_SIZE * DB.TILE_SIZE if DB.tile_solid(id) and id != IDs.T.GLASS else 1
+			# Стекло и фонарь твёрдые, но сквозь них видно фон.
+			var see_through: bool = id == IDs.T.GLASS or id == IDs.T.LIGHT_CRYSTAL
+			var need: int = DB.TILE_SIZE * DB.TILE_SIZE if DB.tile_solid(id) and not see_through else 1
 			if n < need:
 				holes.append("%s/%d" % [DB.tile_name(id), v])
 				break
