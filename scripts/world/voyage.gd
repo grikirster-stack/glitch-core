@@ -42,8 +42,7 @@ const STATE_EVERY: float = 2.0
 const FUEL_TIME: float = 90.0
 ## Радужное ядро заряжает бак, если стоит не дальше стольких клеток от котолёта.
 const CORE_NEAR: int = 16
-## Дуг ядра для полёта: в новый биом — все семь, по открытому маршруту — три любых.
-const ARCS_NEW: int = 7
+## Для нового маршрута нужны все дуги свободной игры, для знакомого — три.
 const ARCS_ROUTE: int = 3
 ## Крепость считается в квадрате ±FORT_RADIUS клеток вокруг котолёта.
 const FORT_RADIUS: int = 12
@@ -83,7 +82,7 @@ var visited: PackedStringArray = PackedStringArray([Biomes.MEADOW])
 var home_seed: int = 0
 ## Перелётов за игру (журнал, сценарии).
 var flights: int = 0
-## Новая цель «котолёт» уже объявлена (раз за игру, на втором рассвете).
+## Подсказка о телескопе уже показана (раз за игру, на втором рассвете).
 var intro_done: bool = false
 
 # --- этот мир
@@ -123,7 +122,7 @@ var fort: int = 0
 var fort_level: int = 0
 ## Дуг ядра у котолёта сейчас и сколько надо; ядро достаёт до котолёта.
 var arcs_have: int = 0
-var arcs_need: int = ARCS_NEW
+var arcs_need: int = Game.arc_need_count()
 var core_near: bool = false
 ## Теней у котолёта (хост считает, клиенту — числом).
 var raiders_near: int = 0
@@ -165,13 +164,11 @@ func _ready() -> void:
 	Net.connection_failed.connect(_on_hop_failed)
 
 
-## Второй рассвет: объявить большую цель — котолёт (раз за игру).
+## Второй рассвет: показать, где посмотреть миры на маршруте.
 func _on_day(day: int) -> void:
 	if intro_done or day < 2 or not Net.is_authority() or Game.scenario_mode or Game.in_mission():
 		return
 	intro_done = true
-	_team_say("Новая большая цель — котолёт! Сделай доску склада, поставь рядом сундуки и копи груз: полетим в «%s»!"
-			% Biomes.name_of(target_biome()), Color(1.0, 0.85, 0.4))
 	_team_say("Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке",
 			Color(0.8, 0.85, 1.0))
 
@@ -445,7 +442,7 @@ func target_biome() -> String:
 	for b in Biomes.ORDER:
 		if can_fly_to(b):
 			return b
-	return nxt if nxt != "" else ""
+	return ""
 
 
 ## Список биомов для карты: [{id, name, open, here, visited, why}].
@@ -504,6 +501,8 @@ func build_rocket(hero) -> String:
 		return "Котолёт загружен — садись в него!"
 	if board_cell.x < 0:
 		return "Нужна доска склада."
+	if target_biome() == "":
+		return "Сначала открой маршрут в другой биом."
 	if not cargo_ready:
 		return "Груза не хватает: %s." % cargo_text()
 	if rocket_cell.x >= 0:
@@ -524,7 +523,7 @@ func build_rocket(hero) -> String:
 	cargo_ready = false
 	_sync_rocket_node()
 	_recount()
-	_team_say("Котолёт собран! Садитесь все: [E] у дверцы — и красная кнопка в кабине.",
+	_team_say("Котолёт собран! Для заправки зажги дуги Радужного ядра рядом с ним.",
 			Color(1.0, 0.85, 0.4))
 	Sfx.play("power", -4.0, 0.9)
 	return ""
@@ -596,6 +595,9 @@ func sky_clear() -> bool:
 func _sync_rocket_node() -> void:
 	if rocket_cell.x < 0:
 		if rocket != null and is_instance_valid(rocket):
+			# Пока очередь удаления ждёт конца кадра, старый корпус уже не должен
+			# проверять грунт и записывать своё положение в состояние нового мира.
+			rocket.set_process(false)
 			rocket.queue_free()
 		rocket = null
 		return
@@ -729,10 +731,10 @@ func _landed() -> void:
 ## котолёта точат щит; на нуле заправка стоит, пока щит не отрастёт.
 func _tick_fuel(delta: float) -> void:
 	var tb: String = target_biome()
-	arcs_need = ARCS_ROUTE if visited.has(tb) else ARCS_NEW
+	arcs_need = ARCS_ROUTE if visited.has(tb) else Game.arc_need_count()
 	core_near = Game.core_placed() and absi(Game.core_cell.x - rocket_cell.x) <= CORE_NEAR \
 			and absi(Game.core_cell.y - rocket_cell.y) <= CORE_NEAR
-	arcs_have = _arc_count(Game.core_arcs) if core_near else 0
+	arcs_have = Game.core_arc_count() if core_near else 0
 	raiders_near = _raiders_near()
 	if raiders_near > 0:
 		rocket_hp = maxf(0.0, rocket_hp - RAID_DPS * float(raiders_near) * delta)
@@ -810,15 +812,6 @@ func _raiders_near() -> int:
 				continue
 			if (e as Node2D).global_position.distance_to(c) <= reach:
 				n += 1
-	return n
-
-
-static func _arc_count(mask: int) -> int:
-	var n: int = 0
-	var m: int = mask & Game.CORE_ARCS_FULL
-	while m != 0:
-		n += m & 1
-		m >>= 1
 	return n
 
 
@@ -1073,10 +1066,12 @@ func _place_heroes() -> void:
 # ------------------------------------------------------------------ КАРТОЧКА «СЕЙЧАС»
 
 ## Шаг котолёта для карточки HUD: {text, have, need, icon, at, title, detail} или {} —
-## котолёт ещё не начат (always — показать и «сделай доску склада»).
+## перелёт ещё не начат (always включает подсказки по подготовке склада).
 func card(always: bool = false) -> Dictionary:
 	var tb: String = target_biome()
 	var title: String = "Котолёт → «%s»" % Biomes.name_of(tb) if tb != "" else "Котолёт"
+	if flight >= 0.0:
+		return {"text": "Котолёт в полёте", "title": title, "detail": "Дождись посадки", "icon": IDs.I.STORAGE}
 	if is_loaded() and rocket != null and is_instance_valid(rocket):
 		var door: Vector2 = rocket.door_pos()
 		if countdown >= 0.0:
@@ -1090,7 +1085,7 @@ func card(always: bool = false) -> Dictionary:
 		if fuel < 1.0:
 			var core_at: Vector2 = World.cell_to_world(Game.core_cell) if Game.core_placed() else door
 			if not core_near:
-				return {"text": "Поставь ядро у котолёта", "have": 0, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,
+				return {"text": "Поставь ядро у котолёта", "icon": IDs.I.RAINBOW_CORE,
 						"at": door, "title": title, "detail": "Радужное ядро — не дальше %d клеток · %s" % [CORE_NEAR, fort_text()]}
 			return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,
 					"at": core_at, "title": title, "detail": "дуг %d/%d · потом последняя ночь · %s" % [arcs_have,
@@ -1098,33 +1093,103 @@ func card(always: bool = false) -> Dictionary:
 		var me = Game.player
 		var me_house = me.get("house") if me != null and is_instance_valid(me) else null
 		var me_in: bool = me_house != null and is_instance_valid(me_house) and me_house is Rocket
+		if not sky_clear():
+			return {"text": "Освободи небо над котолётом", "at": door, "title": title,
+					"detail": "Убери блоки над носом котолёта"}
 		if not me_in:
 			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
-					"at": door, "title": title, "detail": "[E] у дверцы"}
+					"at": door, "title": title, "detail": "Войди через дверцу котолёта"}
 		if aboard_n < alive_n:
 			return {"text": "Ждём всех на борт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
 					"at": door, "title": title, "detail": "ждём: %s" % waiting_for}
 		return {"text": "Жми красную кнопку!", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
 				"at": door, "title": title, "detail": "все на борту"}
 	var has_rocket: bool = rocket_cell.x >= 0
+	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный
+	# рейс и уже начатый склад сохраняют собственный список груза.
+	var next: String = Biomes.next_of(_frontier())
+	if next != "" and not can_fly_to(next) and (tb == "" or (target == "" and board_cell.x < 0)):
+		return _village_card(next)
+	if tb == "":
+		return {}
 	if board_cell.x >= 0:
 		var at: Vector2 = World.cell_to_world(board_cell)
 		if cargo_ready:
 			return {"text": "Загрузи котолёт у доски" if has_rocket else "Построй котолёт у доски", "have": 1,
-					"need": 1, "icon": IDs.I.STORAGE, "at": at, "title": title, "detail": "груз собран · [E] у доски склада"}
-		return {"text": "Неси груз на склад", "have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1),
-				"icon": _missing_icon(), "at": at, "title": title, "detail": cargo_text()}
+					"need": 1, "icon": IDs.I.STORAGE, "at": at, "title": title, "detail": "Груз собран · открой доску склада"}
+		if store_chests().is_empty():
+			return _store_item_card(IDs.I.CHEST, at, title)
+		var item: int = _missing_icon()
+		return {"text": "Неси груз на склад", "have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1), "counter": "Груз",
+				"icon": item, "at": at, "title": title, "detail": "В сундук · %s %d/%d" % [
+				DB.item_name(item), int(cargo_have.get(item, 0)), int(cargo_need.get(item, 0))]}
 	if not (always or has_rocket or flights > 0 or biome != Biomes.MEADOW):
 		return {}
-	if not has_rocket and (tb == "" or visited.has(tb)):
+	if not has_rocket and visited.has(tb) and target == "":
 		return {}   # новых биомов нет (только обратные рейсы) — карточка о другом
-	var me2 = Game.player
-	if me2 != null and is_instance_valid(me2) and me2.inv.count_of(IDs.I.STORAGE) > 0:
-		return {"text": "Поставь доску склада", "have": 0, "need": 1, "icon": IDs.I.STORAGE,
-				"at": World.cell_to_world(Game.base_mark_cell()), "title": title,
-				"detail": "рядом с сундуками базы"}
-	return {"text": "Сделай доску склада", "have": 0, "need": 1, "icon": IDs.I.STORAGE, "at": Vector2.INF,
-			"title": title, "detail": "6 брёвен и 2 медных слитка"}
+	return _store_item_card(IDs.I.STORAGE, World.cell_to_world(Game.base_mark_cell()), title)
+
+
+func _village_card(next: String) -> Dictionary:
+	var state: Array = Game.village[0]
+	var quest := Village.quest(0, int(state[0]))
+	var item := int(quest["item"])
+	var remaining := int(quest["need"]) - int(state[1])
+	var at := Vector2.INF
+	if not World.village_npcs.is_empty() and is_instance_valid(World.village_npcs[0]):
+		at = World.village_npcs[0].home
+	var action := "Собери припасы"
+	if is_instance_valid(Game.player) and Game.player.inv.count_of(item) >= remaining:
+		action = "Отнеси жителям"
+	return {"text": "%s · %s ×%d" % [action, DB.item_name(item), remaining], "icon": item,
+			"have": village_done, "need": Biomes.TASKS_TO_OPEN, "counter": "Поручения", "at": at,
+			"title": "Маршрут в «%s»" % Biomes.name_of(next), "detail": "Поручение · %s" % Village.npc_name(0)}
+
+
+## Следующее доступное действие для склада. Количество берём из рецепта и рюкзака
+## местного героя, груз после постройки считается отдельно по общим сундукам.
+func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
+	var p = Game.player
+	if not is_instance_valid(p):
+		return {}
+	var board := item == IDs.I.STORAGE
+	if p.inv.count_of(item) > 0:
+		return {"text": "Поставь доску склада" if board else "Поставь сундук у доски",
+				"icon": item, "at": at, "title": title, "detail": "Доска и сундук — в пределах %d клеток" % STORE_RADIUS}
+	var inputs: Dictionary = DB.find_recipe_for(item)["in"]
+	var logs: int = p.inv.count_of(IDs.I.LOG)
+	if logs < int(inputs.get(IDs.I.LOG, 0)):
+		var tree: Plant = _nearest_log_plant(p.global_position)
+		var hint := "Сруби дерево и подбери брёвна"
+		if tree != null and tree.kind == "mushroom":
+			hint = "Сруби гигантский гриб и подбери брёвна"
+		return {"text": "Собери брёвна для склада", "have": logs, "need": inputs[IDs.I.LOG],
+				"icon": IDs.I.LOG, "at": tree.reach_point() if tree != null else Vector2.INF, "title": title, "detail": hint}
+	var ingots: int = p.inv.count_of(IDs.I.COPPER_INGOT)
+	var need: int = int(inputs[IDs.I.COPPER_INGOT])
+	if ingots < need:
+		var ore: int = p.inv.count_of(IDs.I.COPPER_ORE)
+		var per_ingot: int = int(DB.find_recipe_for(IDs.I.COPPER_INGOT)["in"][IDs.I.COPPER_ORE])
+		if ore < per_ingot:
+			return {"text": "Добудь медную руду", "have": ore, "need": (need - ingots) * per_ingot,
+					"icon": IDs.I.COPPER_ORE, "title": title, "detail": "Из руды сделай слитки для склада"}
+		return {"text": "Сделай медный слиток", "have": ingots, "need": need,
+				"icon": IDs.I.COPPER_INGOT, "title": title, "detail": "Открой рецепт на карточке"}
+	return {"text": "Сделай доску склада" if board else "Сделай сундук", "icon": item, "title": title,
+			"detail": "Открой рецепт на карточке"}
+
+
+func _nearest_log_plant(origin: Vector2) -> Plant:
+	var best: Plant = null
+	var distance := INF
+	for plant: Plant in World.plants:
+		if not is_instance_valid(plant) or plant.no_chop or not plant.grown() or int(Plant.info(plant.kind)["logs"]) == 0:
+			continue
+		var d := plant.global_position.distance_squared_to(origin)
+		if d < distance:
+			best = plant
+			distance = d
+	return best
 
 
 ## Картинка первой несобранной строки груза.
@@ -1313,7 +1378,7 @@ func apply_state(d: Dictionary) -> void:
 	fort = int(d.get("fo", 0))
 	fort_level = int(d.get("fl2", 0))
 	arcs_have = int(d.get("ah", 0))
-	arcs_need = int(d.get("an", ARCS_NEW))
+	arcs_need = int(d.get("an", Game.arc_need_count()))
 	core_near = bool(d.get("cn", false))
 	raiders_near = int(d.get("rn", 0))
 	loaded_for = String(d.get("lf", ""))
