@@ -376,7 +376,8 @@ func _placeables() -> Array:
 		var id: int = int(k)
 		if id == IDs.I.NONE:
 			continue
-		if DB.item_place(id) != "":
+		# Шейпер не ставится — он лепит снег (место "shape:", проверяет ski_slope).
+		if DB.item_place(id) != "" and not DB.item_place(id).begins_with("shape:"):
 			out.append(id)
 	out.sort()
 	return out

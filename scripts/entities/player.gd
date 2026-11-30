@@ -326,10 +326,18 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var gear: int = ski_gear()
 	var was_ground: bool = on_ground
 	var uphill: float = 0.0
+	_ski_up_t = maxf(0.0, _ski_up_t - dt)
 	skiing = gear != 0 and not swimming and not in_lava and not hiding and _stun <= 0.0 \
 			and ((on_ground and on_snow()) or (not on_ground and _ski_air))
 	if skiing:
 		uphill = _ski(dt, move_dir, gear)
+		# Край трамплина: последние пиксели тело едет по самому ребру горки, где под
+		# серединой уже пусто, — скорость подъёма помним SKI_LIP_TIME.
+		if uphill > 0.0:
+			_ski_up = uphill
+			_ski_up_t = SKI_LIP_TIME
+		elif _ski_up_t > 0.0 and on_ground and vel.x * float(sign(vel.x)) > 0.0:
+			uphill = minf(_ski_up, absf(vel.x))
 	else:
 		# Горизонталь. На льду (снежный мир) скользко: разгон и торможение медленнее.
 		var grip: float = ICE_GRIP if on_ground and on_ice() else 1.0
@@ -505,6 +513,10 @@ var ski_jumps: int = 0
 var last_ski_launch: float = 0.0
 var ski_soft_landings: int = 0
 var _ski_tip_t: float = -100.0
+## Скорость подъёма на горку недавно (край трамплина) и сколько её ещё помнить, с.
+var _ski_up: float = 0.0
+var _ski_up_t: float = 0.0
+const SKI_LIP_TIME: float = 0.12
 
 
 ## Предмет для катания в руке (IDs.I.SLED / SKIS / SNOWBOARD) или 0. Марионетка — по
@@ -3153,7 +3165,7 @@ func _draw_ski_gear(id: int) -> void:
 	var col: Color = DB.item_color(id)
 	var dark: Color = col.darkened(0.35)
 	var hi: Color = col.lightened(0.3)
-	var steel: Color = Color("#C8D2DE")
+	var steel: Color = Color("#7E8CA4")
 	var out: Color = DB.ICON_OUT
 	var f: float = float(facing)
 	var foot: float = SIZE.y * 0.5
