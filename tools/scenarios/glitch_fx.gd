@@ -36,10 +36,12 @@ func run() -> void:
 	var calm0: bool = GlitchFx.calm
 	GlitchFx.set_calm(false)
 	fx.reset()   # паузы событий от прошлых сценариев (релей, питание) — долой
+	_quiet_world()
 	await wait(0.6)
 
 	# --- 1. Простой: эффект не идёт, _process выключен, новых узлов нет.
 	var n0: int = get_tree().get_node_count()
+	var before: Dictionary = _node_paths()
 	var n_max: int = n0
 	var f0: int = fx.stat_fired + fx.stat_calm
 	var t0: float = now_proc()
@@ -48,8 +50,17 @@ func run() -> void:
 		n_max = maxi(n_max, get_tree().get_node_count())
 	ok("простой: эффекта нет, _process выключен", not fx.active() and not fx.is_processing()
 			and fx.stat_fired + fx.stat_calm == f0)
+	var fresh: Array = []
+	var now_paths: Dictionary = _node_paths()
+	for pth in now_paths:
+		if not before.has(pth):
+			var nd: Node = get_tree().root.get_node_or_null(NodePath(pth))
+			var scr: String = ""
+			if nd != null and nd.get_script() != null:
+				scr = (nd.get_script() as Script).resource_path.get_file()
+			fresh.append("%s %s" % [pth, scr])
 	ok("простой: 0 новых узлов", n_max == n0 and get_tree().get_node_count() == n0,
-			"%d → %d (макс %d)" % [n0, get_tree().get_node_count(), n_max])
+			"%d → %d (макс %d) %s" % [n0, get_tree().get_node_count(), n_max, str(fresh.slice(0, 6))])
 
 	var bp: Vector2 = World.cell_to_world(World.beacon_cell)
 	# --- 2. Старт ядра (этап удержания + отсчёт) — блоки у излучателя.
@@ -261,3 +272,33 @@ func _shot_after(name: String, at: Vector2) -> void:
 	out.save_png(path)
 	print("ГЛИТЧ-КАДР: ", path)
 	_before = null
+
+
+## Пути всех узлов дерева — какой узел появился в простое (подсказка к провалу).
+func _node_paths() -> Dictionary:
+	var out: Dictionary = {}
+	var stack: Array = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		out[String(n.get_path())] = true
+		for c in n.get_children():
+			stack.append(c)
+	return out
+
+
+## Простой — про глитч, а не про мир: прошлые сценарии в том же прогоне могли оставить
+## сердитого Большого Мура (ломает стены — блоки падают предметами), ночных врагов и
+## предметы на земле. Мур — гулять у дома, ночь — день, врагов и предметов нет.
+func _quiet_world() -> void:
+	Game.time_of_day = 0.3
+	Threat.reset()
+	for g in get_tree().get_nodes_in_group("giant_cat"):
+		var gc: GiantCat = g as GiantCat
+		if gc != null:
+			gc.state = GiantCat.St.WANDER
+			gc.anger = 0.0
+			gc.offender = null
+			gc.global_position = gc.home
+	for n in scene.find_children("*", "", true, false):
+		if n is ItemEntity:
+			n.queue_free()
