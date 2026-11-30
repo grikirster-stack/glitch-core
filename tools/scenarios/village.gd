@@ -140,6 +140,7 @@ func run() -> void:
 					and player.global_position.distance_to(smith_home.door_pos()) < 12.0
 					and smith.global_position.distance_to(smith.home) < 2.0)
 	await _check_two_floors()
+	await _check_sky_island(vc)
 
 	# --- Сохранение и загрузка.
 	var saved: Dictionary = Game.save_state()
@@ -151,6 +152,55 @@ func run() -> void:
 			and Village.clean_state([[3, 2]]).size() == Village.count())
 	clear_input()
 	finish()
+
+
+## Небесный островок звездочёта (плейтест: «звездочёт висит в воздухе»): под дёрном
+## каменный конус со светокристаллом, со шляпки свечника до площади свисает лиана —
+## с площади W по лиане, наверху шаг влево, и герой на островке у звездочёта.
+func _check_sky_island(vc: Vector2i) -> void:
+	var sx: int = vc.x + int(World.VILLAGE_SKY[1])
+	var sy: int = vc.y - int(World.VILLAGE_SKY[2])
+	var sw: int = int(World.VILLAGE_SKY[3])
+	var cone: int = 0
+	var crystal: bool = false
+	for y in range(sy + 2, sy + 10):
+		var row: int = 0
+		for x in range(sx, sx + sw):
+			var t: int = World.get_tile(x, y)
+			if World.is_solid_cell(Vector2i(x, y)):
+				row += 1
+			if t == IDs.T.LIGHT_CRYSTAL:
+				crystal = true
+		if row > 0:
+			cone += 1
+	ok("островок не плита: под дёрном конус из 3+ рядов, на кончике светокристалл",
+			cone >= 3 and crystal, "рядов %d, кристалл %s" % [cone, str(crystal)])
+	ok("конус островка не копается", not Player.can_dig(Vector2i(sx + sw / 2, sy + 3)))
+	var rope: Vector3i = Vector3i(-1, -1, 0)
+	for i in World.lianas.size():
+		var l: Vector3i = World.lianas[i]
+		if l.x > sx and l.x <= sx + sw + 3 and l.y + World.liana_len(i) >= vc.y - 1:
+			rope = l
+	ok("с островка до площади свисает лиана", rope.x >= 0, str(rope))
+	if rope.x < 0:
+		return
+	stand_at_cell(Vector2i(rope.x, vc.y - 1))
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+	ok("под лианой подсказка — лезть", UI.hud.hint_text == HUD.HINT_LIANA, "«%s»" % UI.hud.hint_text)
+	hold(KEY_W)
+	var top: bool = await wait_until(func() -> bool:
+		return World.world_to_cell(player.global_position).y <= sy - 3, 12.0)
+	ok("по лиане — наверх, выше островка", top, str(World.world_to_cell(player.global_position)))
+	hold(KEY_A)
+	var landed: bool = await wait_until(func() -> bool:
+		var c: Vector2i = World.world_to_cell(player.global_position)
+		return player.on_ground and c.y == sy - 1 and c.x >= sx and c.x < sx + sw, 4.0)
+	release(KEY_A)
+	release(KEY_W)
+	ok("шаг влево — герой стоит на островке у звездочёта", landed,
+			str(World.world_to_cell(player.global_position)))
+	clear_input()
 
 
 ## Встать рядом с жителем, лицом к нему.

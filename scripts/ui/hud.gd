@@ -735,8 +735,10 @@ func _compute_hint(_pos: Vector2) -> String:
 	# Под водой — как плыть.
 	if player.head_in_water():
 		return HINT_SWIM
-	# Лиана рядом — как по ней лазить.
-	if not player.on_ground and World.liana_at(player.global_position):
+	# Лиана рядом — как по ней лазить. И стоя под ней на земле: лиана к небесному
+	# островку звездочёта свисает до самой площади — W, и полез.
+	if World.liana_at(player.global_position) \
+			or (player.on_ground and World.liana_at(player.global_position + Vector2(0.0, -Player.SIZE.y * 0.4))):
 		return HINT_LIANA
 	# Элитры: в полёте — как править; в падении с элитрами в рюкзаке — как раскрыть.
 	if player.gliding:
