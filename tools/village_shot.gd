@@ -125,13 +125,31 @@ func _run() -> void:
 			world.set_tile(wx - 2, wy - 5, int(IDs.T.LIGHT_CRYSTAL))
 			world.set_tile(wx + 8, wy - 5, int(IDs.T.LIGHT_CRYSTAL))
 			target = world.cell_to_world(Vector2i(wx, wy - 2))
-		elif _find == "giant" or _find == "ninja":
+		elif _find == "giant" or _find == "ninja" or _find == "giant_smash":
 			# Котики-мобы (docs/cats.md): Большой Мур у дома; ниндзя — отряд ночью у героя.
 			var game2: Node = root.get_node("Game")
 			game2.call("_tick_giant")
 			var g = game2.call("giant")
 			if g != null:
 				target = g.global_position + Vector2(-20.0, -10.0)
+				if _find == "giant_smash":
+					# Сердитый Мур упёрся в стену из блоков — «БАМ!», стена трескается.
+					var gc0: Vector2i = world.world_to_cell(g.global_position)
+					var wx: int = gc0.x + 2
+					var fy: int = int(world.surface[wx])
+					for y in range(fy - 5, fy):
+						world.set_tile(wx, y, 17)   # стена станции (обшивка)
+						world.set_tile(wx + 1, y, 1)
+					g.set("facing", 1)
+					g.set("state", 2)   # сердится
+					g.set("_smash_t", 0.4)
+					g.set("_bam_t", 0.8)
+					g.get("_cracks")[Vector2i(wx, fy - 2)] = 2.0
+					g.get("_cracks")[Vector2i(wx, fy - 3)] = 2.0
+					g.set_physics_process(false)
+					g.queue_redraw()
+					player.global_position = world.cell_to_world(Vector2i(wx + 6, fy - 1))
+					target = g.global_position + Vector2(24.0, -14.0)
 				if _find == "ninja":
 					player.global_position = g.global_position + Vector2(-260.0, 0.0)
 					game2.set("time_of_day", 0.80)
