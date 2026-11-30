@@ -25,7 +25,8 @@ func run() -> void:
 			"%d против %d" % [m["iron"], base["iron"]])
 	ok("в Горах ёлочки", int(m["spruce"]) > 0 and int(m["sakura"]) == 0)
 	ok("Мурград есть и в Горах — в долине, если ровного места нет", World.village_cell.x >= 0
-			and World.village_houses.size() >= 8, "деревня %s" % World.village_cell)
+			and World.village_houses.size() == int(base["houses"]),
+			"деревня %s, домиков %d" % [World.village_cell, World.village_houses.size()])
 	ok("Бабушка просит железо для кузни", int(Village.quest(0, 0)["item"]) == IDs.I.IRON_ORE)
 	_make(Biomes.HELL)
 	await wait(0.2)
