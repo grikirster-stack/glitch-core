@@ -306,11 +306,11 @@ func _build_item_defs() -> void:
 	# Порядок _item() задаёт id по порядку: 1 == NONE-заглушка.
 	item_defs[IDs.I.NONE] = {"id": 0, "name": "—", "color": Color(0, 0, 0, 0), "shape": "none", "stack": 1, "place": "", "fuel": 0}
 
-	# Цвета сырья — палитра ADR-003 (PAL): железо кобальтовое, кристалл бирюзовый.
-	_item("Медная руда", PAL["copper"], "ore")
-	_item("Железная руда", PAL["iron"], "ore")
-	_item("Кристалл глитча", PAL["crystal"], "shard")
-	_item("Уголь", PAL["coal"].lightened(0.06), "coal")
+	# Цвета сырья — палитра ADR-003 (PAL) и рисунки детей: железо кремовое, кристалл бирюзовый.
+	_item("Медная руда", PAL["copper"], "nug_copper")
+	_item("Железная руда", PAL["iron"], "nug_iron")
+	_item("Кристалл глитча", PAL["crystal"], "crystal_claw")
+	_item("Уголь", PAL["coal"].lightened(0.06), "nug_coal")
 	_item("Хлам", PAL["scrap"], "scrap")
 	_item("Песок", PAL["sand"], "pile")
 	_item("Бревно", WOOD, "log")
@@ -643,7 +643,7 @@ const PAL: Dictionary = {
 	"bed": Color("#241A22"),
 	# руды (узор у каждой свой — ADR-003 § 3.2)
 	"copper": Color("#F08C3C"), "copper_d": Color("#8E4220"),
-	"iron": Color("#4A7DF0"), "iron_d": Color("#1C3478"),
+	"iron": Color("#E2CDB2"), "iron_d": Color("#6E4C3A"),   # кремовое железо с рисунка детей
 	"coal": Color("#1E1719"), "coal_hi": Color("#F4E6CF"),
 	"crystal": Color("#6FF5E0"), "crystal_d": Color("#21807E"),
 	"scrap": Color("#9A9E94"), "scrap_d": Color("#4E423C"),
@@ -1462,9 +1462,201 @@ func _ore_pattern(id: int, alt: int) -> Image:
 	return _tex_cache[key]
 
 
+## Руды по рисункам детей (ноябрь 2026, docs/img/kids/ores.png): три пухлых самородка
+## в породе — уголь чёрный, железо кремовое с рыжеватым ободком, медь оранжевая с
+## зеленцой на кончиках; кристалл глитча — бирюзовая друза-«лапка». Маски 16×16
+## ('#' — самородок); ободок, тень, блик и контур считаются по соседям клетки.
+const ORE_NUGGET_MASK: Array = [
+	"................",
+	"................",
+	".....###........",
+	"....#####.......",
+	"...######.......",
+	"...#####........",
+	"....###.....##..",
+	"...........###..",
+	"..........####..",
+	"...##.....####..",
+	"..####....###...",
+	"..#####...##....",
+	"..#####.........",
+	"...###..........",
+	"................",
+	"................",
+]
+## Кристалл в жиле — поменьше, чтобы вокруг была видна порода.
+const CRYSTAL_ORE_MASK: Array = [
+	"................",
+	"................",
+	"......####......",
+	".....#######....",
+	"....########....",
+	"...###.######...",
+	"...##..##.####..",
+	"...#..##..##.#..",
+	".....##...##....",
+	".....##...##....",
+	"....##....#.....",
+	"....#...........",
+	"................",
+	"................",
+	"................",
+	"................",
+]
+## Кристалл-предмет — во всю иконку, как на рисунке.
+const CRYSTAL_ICON_MASK: Array = [
+	"................",
+	".....######.....",
+	"....#########...",
+	"...##########...",
+	"..###########...",
+	".####.#######...",
+	".###..########..",
+	".##...##.#####..",
+	".#....##.##.###.",
+	".....##..##..##.",
+	".....##..##...#.",
+	"....##...##.....",
+	"....##...##.....",
+	"....#....#......",
+	"................",
+	"................",
+]
+## Цвета самородков: контур, светлый край, тело, тёмный край, блик, акцент (крапинки
+## угля, патина меди). Железо — ободок темнее середины, как колечки на рисунке.
+const NUGGET_PAL: Dictionary = {
+	IDs.T.COAL_ORE: [Color("#4E4A56"), Color("#2E2B36"), Color("#1C1A22"), Color("#100E14"),
+			Color("#6A6676"), Color("#2A2731")],
+	IDs.T.IRON_ORE: [Color("#6E4C3A"), Color("#C9A888"), Color("#E2CDB2"), Color("#A88262"),
+			Color("#F8F0E4"), Color("#E2CDB2")],
+	IDs.T.COPPER_ORE: [Color("#8A4426"), Color("#FFC48A"), Color("#FFA862"), Color("#D9783C"),
+			Color("#FFE2BC"), Color("#B9B45E")],
+}
+## Металл железного слитка и блока (руда — кремовая, металл — серебристый).
+const IRON_METAL: Color = Color(0.80, 0.84, 0.89)
+## Иконки сырья — те же самородки (форма предмета → тайл руды).
+const NUGGET_SHAPES: Dictionary = {"nug_coal": IDs.T.COAL_ORE, "nug_iron": IDs.T.IRON_ORE,
+		"nug_copper": IDs.T.COPPER_ORE}
+
+
+## Клетки маски: mirror — зеркально по x, transpose — x и y местами (вторая раскладка).
+static func _mask_cells(rows: Array, mirror: bool, transpose: bool) -> Dictionary:
+	var m: Dictionary = {}
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			if row[x] != "#":
+				continue
+			var c: Vector2i = Vector2i(y, x) if transpose else Vector2i(x, y)
+			if mirror:
+				c.x = TILE_SIZE - 1 - c.x
+			m[c] = true
+	return m
+
+
+## Связные куски маски (по четырём соседям) — самородки по отдельности.
+static func _mask_blobs(m: Dictionary) -> Array:
+	var seen: Dictionary = {}
+	var blobs: Array = []
+	for c in m.keys():
+		if seen.has(c):
+			continue
+		var blob: Array = []
+		var queue: Array = [c]
+		seen[c] = true
+		while not queue.is_empty():
+			var q: Vector2i = queue.pop_back()
+			blob.append(q)
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = q + d
+				if m.has(n) and not seen.has(n):
+					seen[n] = true
+					queue.append(n)
+		blobs.append(blob)
+	return blobs
+
+
+## Контур 1 px снаружи маски цветом col.
+static func _outline_mask(t: Image, m: Dictionary, col: Color) -> void:
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var c: Vector2i = Vector2i(x, y)
+			if m.has(c):
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if m.has(c + d):
+					t.set_pixel(x, y, col)
+					break
+
+
+## Три самородка руды id (NUGGET_PAL): светлый край сверху-слева, тёмный снизу-справа,
+## блик в верхней трети, у угля крапинки, у меди патина на кончиках. outline — свой
+## контур цвета руды (у иконки снаружи ещё общий контур outline_icon).
+func _paint_nuggets(t: Image, id: int, mirror: bool, transpose: bool, outline: bool) -> void:
+	var col: Array = NUGGET_PAL[id]
+	var m: Dictionary = _mask_cells(ORE_NUGGET_MASK, mirror, transpose)
+	if outline:
+		_outline_mask(t, m, col[0])
+	for blob in _mask_blobs(m):
+		var lo: Vector2i = Vector2i(TILE_SIZE, TILE_SIZE)
+		var hi: Vector2i = Vector2i(-1, -1)
+		for c in blob:
+			lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+			hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+		for c in blob:
+			var cc: Color = col[2]
+			if not m.has(c + Vector2i(0, 1)) or not m.has(c + Vector2i(1, 0)):
+				cc = col[3]
+			elif not m.has(c + Vector2i(0, -1)) or not m.has(c + Vector2i(-1, 0)):
+				cc = col[1]
+			elif id == IDs.T.COAL_ORE and (c.x * 2 + c.y) % 3 == 0:
+				cc = col[5]
+			t.set_pixel(c.x, c.y, cc)
+		var hp: Vector2i = Vector2i(roundi(lo.x + (hi.x - lo.x) * 0.3), roundi(lo.y + (hi.y - lo.y) * 0.3))
+		if m.has(hp):
+			t.set_pixel(hp.x, hp.y, col[4])
+			if blob.size() > 14 and m.has(hp + Vector2i(1, 0)):
+				t.set_pixel(hp.x + 1, hp.y, col[4])
+		if id == IDs.T.COPPER_ORE:
+			# Патина — два пикселя дальше всего вниз-влево от середины самородка.
+			var mid: Vector2 = Vector2(lo + hi) * 0.5
+			blob.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+				return (mid.x - a.x) + (a.y - mid.y) > (mid.x - b.x) + (b.y - mid.y))
+			for k in mini(2, blob.size()):
+				t.set_pixel(blob[k].x, blob[k].y, col[5])
+
+
+## Друза-«лапка» кристалла: бирюза палитры, правые грани и верх светлее, кончики
+## белые (светятся ночью — точные цвета эмиссии), левые грани в тени, косые грани.
+func _paint_crystal(t: Image, rows: Array, mirror: bool, outline: bool) -> void:
+	var cr: Color = pal("crystal")
+	var m: Dictionary = _mask_cells(rows, mirror, false)
+	if outline:
+		_outline_mask(t, m, pal("crystal_d"))
+	for c in m.keys():
+		var cc: Color = cr
+		if not m.has(c + Vector2i(0, 1)) and c.y >= 8:
+			cc = Color.WHITE
+		elif not m.has(c + Vector2i(1, 0)):
+			cc = cr.lightened(0.4)
+		elif not m.has(c + Vector2i(-1, 0)) and c.y >= 6:
+			cc = cr.darkened(0.3)
+		elif not m.has(c + Vector2i(0, -1)):
+			cc = cr.lightened(0.4)
+		elif (c.x + c.y) % 5 == 0 and c.y < 7:
+			cc = cr.darkened(0.15)
+		t.set_pixel(c.x, c.y, cc)
+
+
 ## Руды: у каждой свой УЗОР (ADR-003 § 3.2), тёмный контур 1 px и блик —
 ## их различают и при дальтонизме. mirror — зеркальная фактура.
 func _paint_ore(t: Image, id: int, mirror: bool, rng: RandomNumberGenerator) -> void:
+	if NUGGET_PAL.has(id):
+		_paint_nuggets(t, id, mirror, rng.randf() < 0.5, true)
+		return
+	if id == IDs.T.CRYSTAL_ORE:
+		_paint_crystal(t, CRYSTAL_ORE_MASK, mirror, true)
+		return
 	var p: Image = _new_tile()
 	var dk: Color = Color.BLACK
 	match id:
@@ -1774,8 +1966,9 @@ func _paint_built(t: Image, id: int, rng: RandomNumberGenerator) -> void:
 			for k in 5:
 				t.set_pixel(4 + k, 9 - k, pal("copper").lightened(0.3))
 		IDs.T.IRON_BLOCK:
-			_paint_block(t, pal("iron").lerp(mt, 0.35), rng)
-			_rect(t, 3, 3, 4, 3, pal("iron").lerp(mh, 0.5))
+			# Блок — из слитков: серебристый металл (руда кремовая, слиток — нет).
+			_paint_block(t, IRON_METAL.lerp(mt, 0.25), rng)
+			_rect(t, 3, 3, 4, 3, IRON_METAL.lerp(mh, 0.5))
 		IDs.T.CRYSTAL_BLOCK:
 			_paint_block(t, pal("crystal_d"), rng)
 			for v in 3:
@@ -1946,6 +2139,11 @@ static func outline_icon(img: Image) -> void:
 
 func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator) -> void:
 	match shape:
+		"nug_coal", "nug_iron", "nug_copper":
+			# Сырьё — самородки с рисунка детей, как в жиле.
+			_paint_nuggets(img, int(NUGGET_SHAPES[shape]), false, false, true)
+		"crystal_claw":
+			_paint_crystal(img, CRYSTAL_ICON_MASK, false, false)
 		"ore":
 			# Кусок породы пещер (сиреневый камень) с самородками руды — как жила в мире.
 			_chunk(img, [pal("m_hi"), pal("m_base"), pal("m_dark")], rng)
