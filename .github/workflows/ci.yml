@@ -89,6 +89,7 @@ jobs:
       - name: Метрики баланса (ревизия экономики)
         timeout-minutes: 6
         run: |
+          mkdir -p .tools
           for s in 31337 4242 12345; do
             godot --headless --path . -- --economy-dump=.tools/economy_$s.json --seed=$s
             python3 tools/economy_audit.py .tools/economy_$s.json --check > .tools/economy_$s.md

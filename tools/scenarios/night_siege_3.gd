@@ -19,7 +19,16 @@ func run() -> void:
 	ok("база поставлена: %d машин" % base["machines"].size(), bool(base["ok"]))
 	var lit: int = _light_siege_burners(base["machines"])
 	ok("три горелки горят (рой открыт)", lit == Balance.SWARM_BURNERS, "%d" % lit)
+	# Директор сам выпускает рой из открытого устья рядом с базой.
+	# На 4242 случайная вентиляция вела в изолированную пещеру под базой.
+	var old_vents: Array[Vector2i] = World.vents
+	var mouth: Vector2i = World.beacon_cell + Vector2i(20, -2)
+	for y in range(mouth.y - 1, mouth.y + 2):
+		for x in range(mouth.x - 1, mouth.x + 2):
+			World.set_tile(x, y, IDs.T.AIR)
+	World.vents = [mouth]
 	var res: Dictionary = await siege_night(3, SPEED)
+	World.vents = old_vents
 	metric("night3_lost", float(res["lost"]), "машин потеряно за ночь 3 без обороны")
 	ok("ночь 3 без обороны: потеряно ≥ %d машины" % TARGET_LOST, int(res["lost"]) >= TARGET_LOST,
 			"%d" % int(res["lost"]))
