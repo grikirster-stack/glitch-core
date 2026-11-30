@@ -103,6 +103,14 @@ func reset_run() -> void:
 	# Котики-мобы и червь — у каждого забега свои (новая игра не наследует обиды и отдых).
 	_ninja_night = -1
 	ninjas_freed = 0
+	# Живые мобы прошлого мира — прочь, а не только ссылки: забытый червь полз по
+	# новому миру и грыз его глину (сценарий «свой мир сервера» после «одёжки по
+	# биомам»: три клетки тоннеля — и «тот же сид — тот же мир» не сходился).
+	for group in ["cat_mob", "shuriken"]:
+		for m in get_tree().get_nodes_in_group(group):
+			if is_instance_valid(m) and m.get_parent() != null:
+				m.get_parent().remove_child(m)
+				m.queue_free()
 	_giant = null
 	_giant_seed = -1
 	_worm = null
