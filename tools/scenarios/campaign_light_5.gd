@@ -293,16 +293,16 @@ func _six(own: float) -> void:
 	var ids: Array = ["dig", "fire", "mirror", "colors", "sun", "rainbow"]
 	print("  [замер] главы 5–6: %.1f с; шесть в списке %s" % [own, str(_chapters_end_with(ids))])
 	print("  [пауза] сумма шести глав считается по логам campaign+late+5, лимит 600 с")
-	ok("шесть глав в CHAPTERS по порядку", _chapters_end_with(ids), str(Campaign.CHAPTERS))
+	ok("шесть глав в CHAPTERS по порядку", _chapters_end_with(ids), str(Campaign.LIGHT_CHAPTERS))
 	ok("главы 5–6 ≤ 10 минут", own <= SIX and own > 0.0, "%.1f с" % own)
 
 
 func _chapters_end_with(tail: Array) -> bool:
-	if Campaign.CHAPTERS.size() < tail.size():
+	if Campaign.LIGHT_CHAPTERS.size() < tail.size():
 		return false
-	var off: int = Campaign.CHAPTERS.size() - tail.size()
+	var off: int = Campaign.LIGHT_CHAPTERS.size() - tail.size()
 	for i in tail.size():
-		if Campaign.CHAPTERS[off + i] != tail[i]:
+		if Campaign.LIGHT_CHAPTERS[off + i] != tail[i]:
 			return false
 	return true
 

@@ -412,6 +412,8 @@ func _apply_snapshot(payload: PackedByteArray) -> void:
 		return
 	if d.get("mission") is Dictionary:   # ADR-004: глава кампании — марионеткой
 		Campaign.net_apply(d["mission"])
+		if Game.first_flight() and is_instance_valid(Game.player):
+			Game.player.global_position = World.spawn_point
 	is_joined = true
 	# От Net.join() (Net._join_t0): рукопожатие, мир по сиду (main.gd строит его в
 	# обработчике session_started — раньше или позже нашего), просьба и снимок.
@@ -432,6 +434,16 @@ func _on_graves(sender: int, payload: PackedByteArray) -> void:
 
 ## Клиент: состояние главы кампании (кадр MISSION). До снимка — мимо: главу создаст снимок.
 func _on_mission(sender: int, payload: PackedByteArray) -> void:
+	if Net.is_host() and synced.has(sender) and Game.first_flight():
+		var command := NetCodec.decode_mission(payload)
+		if command.get("id") != Game.mission.id or typeof(command.get("key")) != TYPE_STRING \
+				or typeof(command.get("button")) != TYPE_INT or typeof(command.get("rev")) != TYPE_INT \
+				or typeof(command.get("stage")) != TYPE_INT: return
+		for h in Game.players:
+			if is_instance_valid(h) and h.peer_id == sender:
+				Game.mission.operate(h,command.key,command.button,command.rev,command.stage)
+				break
+		return
 	if not Net.is_client() or sender != 1 or not is_joined:
 		return
 	var d: Dictionary = NetCodec.decode_mission(payload)

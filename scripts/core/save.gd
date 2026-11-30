@@ -65,7 +65,8 @@ static func exists(s: String = slot) -> bool:
 static func save_blocker() -> String:
 	if Net.is_client():   # СЕТЬ (ADR-002 § 4.9): сохраняет только хост
 		return NET_HOST_SAVES
-	if Game.in_mission():   # ADR-004: глава короткая и начинается с готовой базы
+	if Game.first_flight(): return "путевой журнал автоматически сохраняет этапы рейса"
+	if Game.in_mission():
 		return MISSION_NO_SAVE
 	var p = Game.player
 	if p == null or not is_instance_valid(p):

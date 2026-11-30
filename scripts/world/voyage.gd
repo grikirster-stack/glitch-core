@@ -243,7 +243,7 @@ func _host_process(delta: float) -> void:
 		_tick_fuel(delta)
 	if countdown >= 0.0:
 		_count_aboard()
-		if (aboard_n < alive_n and not Universe.active()) or aboard_n == 0:
+		if (aboard_n < alive_n and (not Universe.active() or Game.first_flight())) or aboard_n == 0:
 			countdown = -1.0
 			_team_say("Отсчёт отменён: кто-то выскочил из котолёта.", Color(1.0, 0.7, 0.4))
 		else:
@@ -257,7 +257,7 @@ func _host_process(delta: float) -> void:
 		_keep_heroes_safe()
 		if flight >= SWAP_AT and not _swapped:
 			_swapped = true
-			if Universe.active():
+			if Universe.active() and not Game.first_flight():
 				_hop_aboard(target_biome())
 			else:
 				travel(target_biome())
@@ -434,6 +434,7 @@ func _frontier() -> String:
 
 ## Биом, куда сейчас собираем груз.
 func target_biome() -> String:
+	if Game.first_flight(): return Biomes.SNOW if biome == Biomes.MEADOW else ""
 	if target != "" and can_fly_to(target):
 		return target
 	var nxt: String = Biomes.next_of(_frontier())
@@ -649,6 +650,8 @@ func _count_aboard() -> void:
 
 ## Почему кнопка не стартует ("" — можно лететь). Без побочных эффектов: и для подсказки.
 func launch_block() -> String:
+	if Game.first_flight() and (Game.mission.id != "post_launch" or Game.mission.stage != 3):
+		return "Экипаж готовит площадку к рейсу."
 	if flight >= 0.0:
 		return "Летим!"
 	if rocket_cell.x < 0 or rocket_build < 1.0:
@@ -663,7 +666,7 @@ func launch_block() -> String:
 		if fueling:
 			return "Бак заправляется: %d%%. Защищай котолёт!" % int(fuel * 100.0)
 		return "Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: %d/%d." % [arcs_have, arcs_need]
-	if Universe.active():
+	if Universe.active() and not Game.first_flight():
 		# На своём сервере улетают те, кто сел; остальные остаются в этом биоме.
 		return "" if aboard_n > 0 else "Садитесь в кабину — улетят те, кто на борту."
 	if aboard_n < alive_n:
@@ -730,6 +733,7 @@ func _landed() -> void:
 ## наступает ночь, Глюк шлёт отряд на котолёт (меньше — чем крепче крепость). Тени у
 ## котолёта точат щит; на нуле заправка стоит, пока щит не отрастёт.
 func _tick_fuel(delta: float) -> void:
+	if Game.first_flight() and (Game.mission.id != "post_launch" or Game.mission.stage != 3 or biome == Biomes.SNOW): return
 	var tb: String = target_biome()
 	arcs_need = ARCS_ROUTE if visited.has(tb) else Game.arc_need_count()
 	core_near = Game.core_placed() and absi(Game.core_cell.x - rocket_cell.x) <= CORE_NEAR \
@@ -897,6 +901,8 @@ func travel(to: String) -> bool:
 		return false
 	var keep: Dictionary = _keep_global()
 	var from: String = biome
+	var story = Game.mission if Game.first_flight() else null
+	var story_time := Game.game_time
 	# Полёт ещё идёт (экран в звёздах): мир новый, а таймер полёта — тот же.
 	var fl_keep: float = flight
 	_take_heroes_out()
@@ -906,16 +912,19 @@ func travel(to: String) -> bool:
 	# Прежний мир — в его слот: котолёт улетел, его там нет.
 	var rc: Vector2i = rocket_cell
 	rocket_cell = Vector2i(-1, -1)
-	var parked_ok: bool = Save.save_park(park_slot(from))
+	var parked_ok: bool = story != null or Save.save_park(park_slot(from))
 	rocket_cell = rc
 	if not parked_ok:
 		push_warning("Котолёт: мир «%s» не записан: %s" % [from, Save.last_error])
 	var loaded: bool = false
-	var d: Dictionary = Save.read_park(park_slot(to), home_seed)
+	var d: Dictionary = {} if story != null else Save.read_park(park_slot(to), home_seed)
 	if not d.is_empty():
 		loaded = Save.apply_world_only(d)
 	if not loaded:
 		_fresh_world(to, keep)
+	if story != null:
+		Game.mission = story
+		Game.game_time = story_time
 	_restore_global(keep)
 	biome = to
 	World.biome = to
@@ -926,7 +935,7 @@ func travel(to: String) -> bool:
 	_swapped = fl_keep >= 0.0
 	_land_rocket()
 	_place_heroes()
-	Save.save_park(main_slot())
+	if story == null: Save.save_park(main_slot())
 	if Net.is_host():
 		Net.session["seed"] = World.world_seed
 		Net.session["biome"] = to
@@ -1297,9 +1306,11 @@ func _on_session_started() -> void:
 	var sd: int = int(Net.session.get("seed", World.world_seed))
 	var fl_keep: float = flight
 	var keep: Dictionary = _keep_global()
+	var story = Game.mission if Game.first_flight() else null
 	_clear_live_world()
 	World.biome = to
 	Game.reset_run()
+	if story != null: Game.mission = story
 	Threat.reset()
 	Threat.set_process(false)
 	if World.tilemap:

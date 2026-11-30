@@ -545,6 +545,8 @@ const REGISTRY: Dictionary = {
 	"campaign_input": {"file": "campaign_input.gd", "title": "главы «Огонь» и «Цвета» обычным вводом",
 		"timeout_ms": 180000,
 		"desc": "носик горелки и рубильник прожектора через обработчики игрока; линза — отдельное действие"},
+	"first_flight": {"file": "first_flight.gd", "title": "Первый рейс Мурграда", "timeout_ms": 180000,
+		"desc": "Пять глав, обе дороги для груза, совместимый снимок, возврат к журналу и посадка в Снегу."},
 	"campaign": {"file": "campaign_light.gd", "title": "кампания «Свет»: главы 1–2",
 		"timeout_ms": 180000,
 		"desc": "«Копай» и «Огонь»: бот проходит каждую за ≤ 120 с, цель на карточке ≤ 6 слов, победа и профиль"},
@@ -870,9 +872,9 @@ func _reset_world() -> void:
 	if RainbowCat.live != null and is_instance_valid(RainbowCat.live):
 		RainbowCat.live.queue_free()
 		RainbowCat.live = null
-	# Выпавшие предметы — тоже.
+	# Убираем и прежнюю главу: пока она в сцене, хост рассылает клиентам её задачи.
 	for c in scene.get_children():
-		if c is ItemEntity:
+		if c is ItemEntity or c is Mission:
 			c.get_parent().remove_child(c)
 			c.queue_free()
 	# Мир заново (тайлы, постройки, свет, терминалы). Биом — Мурград: сценарий котолёта

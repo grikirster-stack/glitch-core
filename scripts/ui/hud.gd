@@ -800,6 +800,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		if not host.is_empty():
 			return HINT_TALK % Village.npc_name(int(host["npc"]))
 		return ""
+	if Game.first_flight():
+		var station: Dictionary = Game.mission.target_at(player.global_position)
+		if not station.is_empty():
+			_hint_target = _cell_rect(station.cell)
+			return "[E] — " + String(station.label)
 	# Домики Мурграда: дверь рядом — войти или выйти.
 	var door = World.house_door_near(player.global_position, VillageHouse.DOOR_REACH)
 	if door != null:

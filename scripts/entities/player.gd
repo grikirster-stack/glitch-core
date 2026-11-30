@@ -575,7 +575,7 @@ func _critter_input() -> void:
 	var e: bool = _key(KEY_E)
 	var fresh: bool = e and not _critter_e_prev
 	_critter_e_prev = e
-	if not fresh or house != null:
+	if not fresh or _e_took or house != null:
 		return
 	var i: int = World.water_life.near(global_position)
 	if i < 0:
@@ -592,27 +592,6 @@ var _critter_e_prev: bool = false
 ## Это нажатие E уже забрал свой вид героя (дверь домика, вещь в нём, рыбка).
 var _e_took: bool = false
 var _talk_e_prev: bool = false
-
-
-## Доска склада по E — окно склада у своего героя (одиночная, хост и клиент: окно
-## только показывает состояние Voyage, а кнопки шлют команды хосту сами).
-var _voy_e_prev: bool = false
-
-
-func _voyage_input() -> void:
-	if not _net_view():
-		return
-	var e: bool = _key(KEY_E)
-	var fresh: bool = e and not _voy_e_prev
-	_voy_e_prev = e
-	if not fresh or _e_took or dead or house != null or _ui_blocking():
-		return
-	var tg: Dictionary = interact_target()
-	if String(tg.get("kind", "")) != ET_STORAGE:
-		return
-	_e_took = true
-	_sfx_self("pickup", -12.0, 1.1)
-	UI.open_storage()
 
 
 ## Фонтан желаний: смена, в которую герой уже пил и загадывал желание (раз за смену).
@@ -1253,8 +1232,7 @@ func _handle_input(dt: float) -> void:
 	# Домики Мурграда — вид своего героя: войти и выйти решает сам игрок, хосту
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
 	_e_took = false
-	_house_input()
-	_voyage_input()
+	_local_interaction_input()
 	_critter_input()
 	_talk_input()
 	_firework_input(dt)
@@ -1892,6 +1870,9 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var pos: Vector2 = global_position
 	if house != null:
 		return _house_cat_target(pos)
+	if Game.first_flight():
+		var post: Dictionary = Game.mission.target_at(pos)
+		if not post.is_empty(): return post
 	var aimed: Dictionary = _target_at(building_cell, pos, true, powered)
 	if not aimed.is_empty():
 		return aimed
@@ -1970,21 +1951,21 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 # отдельной карте домика (HouseInterior): свои стены, этажи, лесенка, вещи.
 ## Дом, в котором сейчас свой герой (null — снаружи).
 var house: Node2D = null
-var _house_e_prev: bool = false
+var _local_e_prev: bool = false
 var _house_z: int = 0
 ## Лезем по лесенке внутри домика.
 var _on_ladder: bool = false
 
 
-## E у двери домика: войти или выйти; внутри — E по вещи (лежанка, секретик…).
-## Только у своего героя (одиночная и клиент): домик видит только он.
-func _house_input() -> void:
+## Одно нажатие E у своего героя. Снаружи сначала сюжетная станция, затем дверь
+## домика или кабины, затем доска склада. Доска часто стоит рядом с котолётом.
+func _local_interaction_input() -> void:
 	if not _net_view():
 		return
 	var e: bool = _key(KEY_E)
-	var fresh: bool = e and not _house_e_prev
-	_house_e_prev = e
-	if not fresh:
+	var fresh: bool = e and not _local_e_prev
+	_local_e_prev = e
+	if not fresh or _ui_blocking():
 		return
 	if house != null:
 		if not is_instance_valid(house) or house.interior == null:
@@ -2014,6 +1995,12 @@ func _house_input() -> void:
 		_e_used = true
 		_sfx_self("pickup", -10.0, 1.3)
 		return
+	if Game.first_flight():
+		var station: Dictionary = Game.mission.target_at(global_position)
+		if not station.is_empty():
+			_e_took = true
+			Game.mission.open_station(station.key)
+			return
 	var h = World.house_door_near(global_position, VillageHouse.DOOR_REACH)
 	# Котолёт (docs/rocket.md): дверца — как у домика, внутри кабина.
 	if h == null and Game.voyage != null:
@@ -2021,6 +2008,11 @@ func _house_input() -> void:
 	if h != null:
 		_e_took = true
 		_enter_house(h)
+		return
+	if interact_target().get("kind") == ET_STORAGE:
+		_e_took = true
+		_sfx_self("pickup", -12.0, 1.1)
+		UI.open_storage()
 
 
 func _enter_house(h) -> void:
@@ -2402,7 +2394,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			# Сундук — через сетевую обёртку: у прокси окно открывает владелец (MP-G).
 			_open_chest(tg["node"])
 		ET_STORAGE:
-			# Окно склада открывает вид героя (_voyage_input): здесь E только занята,
+			# Окно склада открывает вид героя: здесь E только занята,
 			# чтобы удержание не разобрало доску.
 			_e_used = true
 			return
