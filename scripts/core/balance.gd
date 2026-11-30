@@ -392,7 +392,11 @@ const SLEEP_MIN: float = 8.0
 ## Фонтан желаний в Мурграде: попить — раз за смену бодрит и лечит.
 const FOUNTAIN_DRINK_FATIGUE: float = 30.0
 const FOUNTAIN_DRINK_HEAL: float = 15.0
-const FATIGUE_FOOD: Dictionary = {IDs.I.CHERRY: 12.0, IDs.I.COCONUT: 8.0, IDs.I.APPLE: 5.0, IDs.I.MUSHROOM: 5.0}
+const FATIGUE_FOOD: Dictionary = {IDs.I.CHERRY: 12.0, IDs.I.COCONUT: 8.0, IDs.I.APPLE: 5.0, IDs.I.MUSHROOM: 5.0,
+		IDs.I.PIE: 35.0}
+## Пекарня Города котиков: вишнёвый пирог из стольких вишен и угля для печки.
+const PIE_CHERRIES: int = 3
+const PIE_COAL: int = 1
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05
 const BIRD_NIGHT_CHANCE: float = 0.30   ## шанс, что этой ночью прилетит стая

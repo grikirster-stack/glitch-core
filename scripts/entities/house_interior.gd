@@ -56,9 +56,10 @@ const ACTIONS: Dictionary = {
 	"backpack": "заглянуть в рюкзак",
 	"telescope": "посмотреть в телескоп: куда летит котолёт",
 	"globe": "покрутить глобус",
+	"oven": "испечь вишнёвый пирог (3 вишни + уголь)",
 }
 ## Ширина вещи в клетках.
-const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map": 2}
+const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map": 2, "oven": 2}
 ## Вещи по профессии хозяина (первый этаж).
 const PROF: Dictionary = {
 	"elder": ["chair", "yarn"],
@@ -68,6 +69,8 @@ const PROF: Dictionary = {
 	"alien": ["console"],
 	"scout": ["map", "backpack"],
 	"stars": ["telescope", "globe"],
+	"town": ["yarn", "pots"],
+	"bakery": ["oven", "shelf"],
 }
 const ELDER_TALES: Array = [
 	"Давным-давно Мурград был одной лежанкой под звёздами. Потом пришёл второй котик…",
@@ -239,7 +242,7 @@ func _add(kind: String, f: int, taken: Array, span: Vector2i = Vector2i(1, -1)) 
 
 
 ## Окна на задней стене — мимо двери, лесенки и высокой мебели (полка, горн, карта…).
-const TALL: Array = ["shelf", "forge", "map", "console", "easel", "telescope"]
+const TALL: Array = ["shelf", "forge", "map", "console", "easel", "telescope", "oven"]
 
 
 func _place_windows() -> void:
@@ -472,7 +475,36 @@ func interact(it: Dictionary, p) -> String:
 		"globe":
 			_fx.append(["spin", at + Vector2(0.0, -16.0), 1.2])
 			return "Глобус Мурры крутится: вот горы, вот снег, вот грибной лес…"
+		"oven":
+			# Печь пекарни: у клиента пекёт хост (вишни и уголь в инвентаре героя — у него).
+			_fx.append(["sparks", at + Vector2(0.0, -14.0), 0.6])
+			if p != null and p.get("net_role") == Player.NetRole.OWNER:
+				InvOps.send(NetCodec.InvOp.BAKE, {}, func(_ok: bool, text: String) -> void:
+					if text != "":
+						p._notify(text, Color(1.0, 0.85, 0.6)))
+				return ""
+			return HouseInterior.bake(p)
 	return ""
+
+
+## Печь пекарни (Город котиков): 3 вишни и уголь — вишнёвый пирог. Считает тот, у кого
+## инвентарь героя (одиночная, хост; клиенту — команда InvOp.BAKE). Строка — что сказать.
+static func bake(p) -> String:
+	if p == null or not is_instance_valid(p):
+		return ""
+	var inv: Inventory = p.get("inv")
+	var cherry: int = Biomes.local_item(World.biome, IDs.I.CHERRY)
+	var have_c: int = inv.count_of(cherry)
+	var have_coal: int = inv.count_of(IDs.I.COAL)
+	if have_c < Balance.PIE_CHERRIES or have_coal < Balance.PIE_COAL:
+		return "Для пирога нужно: %s × %d и уголь для печки (есть %d и %d). Вишни — на сакурах." % [
+				DB.item_name(cherry), Balance.PIE_CHERRIES, have_c, have_coal]
+	inv.remove_id(cherry, Balance.PIE_CHERRIES)
+	inv.remove_id(IDs.I.COAL, Balance.PIE_COAL)
+	var left: int = inv.add(IDs.I.PIE, 1)
+	if left > 0 and p.has_method("spawn_item"):
+		p.spawn_item(IDs.I.PIE, left, p.global_position)
+	return "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."
 
 
 ## Ключ секретика: мир и дом (в профиле — один раз на мир).
@@ -680,6 +712,20 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_circle(Vector2(b.x + 8.0, b.y - 14.0), 6.0, Color("#4A90E8"))
 			cv.draw_rect(Rect2(b.x + 5.0, b.y - 17.0, 4.0, 3.0), Color("#5CB88A"))
 			cv.draw_rect(Rect2(b.x + 9.0, b.y - 13.0, 3.0, 3.0), Color("#5CB88A"))
+		"oven":
+			# Печь пекарни: кирпичный купол, топка с огнём, на полке — пирог.
+			var brick: Color = Color("#C0603A")
+			cv.draw_rect(Rect2(b.x - 1.0, b.y - 27.0, 34.0, 27.0), OUT)
+			cv.draw_rect(Rect2(b.x, b.y - 26.0, 32.0, 26.0), brick)
+			for k in 4:
+				cv.draw_rect(Rect2(b.x, b.y - 22.0 + float(k) * 6.0, 32.0, 1.0), brick.darkened(0.25))
+			cv.draw_rect(Rect2(b.x + 9.0, b.y - 14.0, 14.0, 10.0), OUT)
+			cv.draw_rect(Rect2(b.x + 10.0, b.y - 13.0, 12.0, 9.0), Color("#3A1E14"))
+			cv.draw_rect(Rect2(b.x + 12.0, b.y - 8.0, 8.0, 4.0), Color("#FF8A2A"))
+			cv.draw_rect(Rect2(b.x + 14.0, b.y - 10.0, 4.0, 3.0), Color("#FFE27A"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 31.0, 24.0, 4.0), Color("#E0A458"))
+			cv.draw_rect(Rect2(b.x + 8.0, b.y - 32.0, 3.0, 1.0), Color("#D81E50"))
+			cv.draw_rect(Rect2(b.x + 16.0, b.y - 32.0, 3.0, 1.0), Color("#D81E50"))
 
 
 func _yarn_ball(c: Vector2, col: Color) -> void:
