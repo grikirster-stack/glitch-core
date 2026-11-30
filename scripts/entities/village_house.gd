@@ -479,6 +479,8 @@ func generate(p_seed: int, budget: int) -> void:
 			deco["heart"] = true
 		"smith":
 			deco["anvil"] = true
+		"bakery":
+			deco["pie"] = true
 		"garden":
 			deco["sunflower"] = r.randf() < 0.6
 		"alien":
@@ -739,8 +741,12 @@ func _draw_outside(st: Dictionary) -> void:
 			_round_window(w[0], float(w[2]))
 		else:
 			_window(w[0], float(w[2]))
+			if bool(deco.get("pie", false)) and (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C:
+				_awning(w[0], float(w[2]))
 	if bool(deco.get("heart", false)):
 		_heart(Vector2(door_left + DOOR_W * 0.5, -56.0))
+	if bool(deco.get("pie", false)):
+		_pie_sign(Vector2(door_left + DOOR_W * 0.5, -58.0))
 	if bool(deco.get("anvil", false)):
 		var ax: float = door_left + DOOR_W + 14.0
 		if ax > float(main_c1) * C - 12.0:
@@ -1001,6 +1007,38 @@ func _anvil_sign(c: Vector2) -> void:
 	cv.draw_rect(Rect2(c.x - 8.0, c.y - 6.0, 16.0, 10.0), Color("#F2E6CC"))
 	cv.draw_rect(Rect2(c.x - 5.0, c.y - 3.0, 10.0, 2.0), Color("#5E6B78"))
 	cv.draw_rect(Rect2(c.x - 2.0, c.y - 1.0, 4.0, 3.0), Color("#5E6B78"))
+
+
+## Вывеска пекарни над дверью: на дощечке — вишнёвый пирог (как иконка предмета).
+func _pie_sign(c: Vector2) -> void:
+	cv.draw_rect(Rect2(c.x - 1.0, c.y - 12.0, 2.0, 4.0), FRAME)
+	cv.draw_rect(Rect2(c.x - 13.0, c.y - 8.0, 26.0, 16.0), FRAME)
+	cv.draw_rect(Rect2(c.x - 12.0, c.y - 7.0, 24.0, 14.0), Color("#F2E6CC"))
+	# Корочка пирога — полукруг, под ним противень.
+	cv.draw_rect(Rect2(c.x - 9.0, c.y + 3.0, 18.0, 2.0), Color("#8E5A34"))
+	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-8.0, 3.0), c + Vector2(-7.0, -1.0),
+			c + Vector2(-4.0, -3.0), c + Vector2(4.0, -3.0), c + Vector2(7.0, -1.0),
+			c + Vector2(8.0, 3.0)]), Color("#E0A050"))
+	cv.draw_rect(Rect2(c.x - 6.0, c.y - 2.0, 12.0, 1.0), Color("#F4C878"))
+	for d in [Vector2(-4.0, 0.0), Vector2(0.0, -1.0), Vector2(4.0, 0.0)]:
+		cv.draw_rect(Rect2(c + d - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color("#C8283A"))
+
+
+## Полосатый навес над окном пекарни (красный и кремовый).
+func _awning(at: Vector2, sz: float) -> void:
+	var x0: float = at.x - 4.0
+	var w: float = sz + 8.0
+	var y: float = at.y - 7.0
+	var k: int = 0
+	var x: float = x0
+	while x < x0 + w:
+		var sw: float = minf(4.0, x0 + w - x)
+		var col: Color = Color("#D8483E") if k % 2 == 0 else Color("#F6EAD2")
+		cv.draw_rect(Rect2(x, y, sw, 5.0), col)
+		cv.draw_rect(Rect2(x, y + 5.0, sw, 2.0), col.darkened(0.15))
+		x += 4.0
+		k += 1
+	cv.draw_rect(Rect2(x0, y - 1.0, w, 1.0), Color("#8E3A30"))
 
 
 func _sunflower(at: Vector2) -> void:

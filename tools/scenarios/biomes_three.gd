@@ -24,6 +24,8 @@ func run() -> void:
 	ok("железной руды больше, чем в Мурграде", int(m["iron"]) > int(base["iron"]) * 1.2,
 			"%d против %d" % [m["iron"], base["iron"]])
 	ok("в Горах ёлочки", int(m["spruce"]) > 0 and int(m["sakura"]) == 0)
+	ok("Мурград есть и в Горах — в долине, если ровного места нет", World.village_cell.x >= 0
+			and World.village_houses.size() >= 8, "деревня %s" % World.village_cell)
 	ok("Бабушка просит железо для кузни", int(Village.quest(0, 0)["item"]) == IDs.I.IRON_ORE)
 	_make(Biomes.HELL)
 	await wait(0.2)

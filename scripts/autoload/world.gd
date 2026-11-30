@@ -713,20 +713,25 @@ func fix_floating_near(cell: Vector2i) -> Array:
 	return fallen
 
 
-func _flatten(cx: int, half: int) -> void:
+func _flatten(cx: int, half: int, floor_y: int = -1) -> void:
 	## Расчищает площадку под базу: ровный грунт и открытое небо над ней.
+	## floor_y >= 0 — пол на этой высоте (долина в горах), иначе — по самой высокой клетке.
 	var base: int = H
 	for x in range(cx - half, cx + half + 1):
 		if x < 0 or x >= W:
 			continue
 		base = mini(base, surface[x])
+	if floor_y >= 0:
+		base = floor_y
 	for x in range(cx - half, cx + half + 1):
 		if x < 0 or x >= W:
 			continue
+		var old: int = surface[x]
 		surface[x] = base
 		for y in range(0, base):
 			set_tile_raw(x, y, IDs.T.AIR)
-		for y in range(base, mini(H, base + 16)):
+		var fill_to: int = base + 16 if floor_y < 0 else maxi(base + 16, old + 1)
+		for y in range(base, mini(H, fill_to)):
 			if y == base:
 				set_tile_raw(x, y, IDs.T.GRASS)
 			elif y <= base + 3:
@@ -1056,6 +1061,8 @@ var ruin_cache_ms: float = 0.0         # сколько генерация та�
 class RuinSign extends Node2D:
 	const SHOW_DIST: float = 160.0     # 10 клеток: руина шире 13 клеток, тайник — у середины
 	var title: String = ""
+	## Подсказка при первом подходе ("" — «Руина: «title»»): у деревни и пекарни своя.
+	var notice: String = ""
 	var alpha: float = 0.0
 	var announced: bool = false
 
@@ -1069,7 +1076,7 @@ class RuinSign extends Node2D:
 			queue_redraw()
 		if near and not announced:
 			announced = true
-			Game.notify("Руина: «%s»" % title, Color(1.0, 0.92, 0.7))
+			Game.notify(notice if notice != "" else "Руина: «%s»" % title, Color(1.0, 0.92, 0.7))
 
 	func _draw() -> void:
 		draw_rect(Rect2(-1.0, -3.0, 2.0, 11.0), Color(0.35, 0.33, 0.30))
@@ -4098,13 +4105,16 @@ func _clear_village() -> void:
 
 func _place_village() -> void:
 	_clear_village()
+	_village_floor = -1
 	var cx: int = _village_site()
+	if cx < 0:
+		cx = _village_valley()
 	if cx < 0:
 		return
 	# Деревья у края площадки — целиком: выравнивание срезало бы им пол-кроны.
 	for x in range(cx - VILLAGE_HALF - 3, cx + VILLAGE_HALF + 4):
 		_remove_tree_at(x)
-	_flatten(cx, VILLAGE_HALF)
+	_flatten(cx, VILLAGE_HALF, _village_floor)
 	var floor_y: int = surface[cx]
 	village_cell = Vector2i(cx, floor_y)
 	# Пол улицы и два ряда под ним (колодец к норе — справа, за улицей).
@@ -4175,6 +4185,7 @@ func _place_village() -> void:
 	village_decor.append(fountain)
 	var sign: RuinSign = RuinSign.new()
 	sign.title = "Мурград"
+	sign.notice = "Деревня котиков «Мурград»"
 	sign.z_index = 2
 	sign.position = cell_to_world(Vector2i(cx + 48, floor_y - 1))
 	add_world_node(sign)
@@ -4230,6 +4241,7 @@ func _place_city_houses() -> void:
 				bakery = h
 				var sign: RuinSign = RuinSign.new()
 				sign.title = "Пекарня"
+				sign.notice = "Пекарня: печь внутри — вишни и уголь в пирог"
 				sign.z_index = 2
 				sign.position = cell_to_world(Vector2i(left_lot - 1, floor_y - 1))
 				add_world_node(sign)
@@ -4457,6 +4469,51 @@ func _village_site() -> int:
 		if hi - lo < best_rough:
 			best_rough = hi - lo
 			best = cx
+	return best
+
+
+## Пол деревни-долины (_village_valley) или -1 — обычное выравнивание по верху.
+var _village_floor: int = -1
+
+
+## Горы (Biomes.GEN peaks): вершины выше небесного островка — ровного места нет ни у
+## одного кандидата. Тогда деревня — в долине: площадка срезается вниз до средней
+## высоты (не ниже, чем нужно островку над ней), по краям — скальные стены долины.
+## Вода и руины — как в _village_site. -1 — и так места нет.
+func _village_valley() -> int:
+	var best: int = -1
+	var best_rough: int = 1 << 30
+	var sky_floor: int = int(VILLAGE_SKY[2]) + 14
+	for off in VILLAGE_OFFSETS:
+		var cx: int = W / 2 + off
+		if cx - VILLAGE_HALF < 4 or cx + VILLAGE_HALF > W - 5:
+			continue
+		var lo: int = H
+		var hi: int = 0
+		var sum: int = 0
+		for x in range(cx - VILLAGE_HALF, cx + VILLAGE_HALF + 1):
+			lo = mini(lo, surface[x])
+			hi = maxi(hi, surface[x])
+			sum += surface[x]
+		if hi > SEA_LEVEL:
+			continue
+		var floor_y: int = clampi(int(round(float(sum) / float(2 * VILLAGE_HALF + 1))), sky_floor, SEA_LEVEL - 1)
+		var blocked: bool = false
+		for rc in ruin_caches:
+			if absi(int(rc.get("cx", -999)) - cx) <= VILLAGE_HALF + 8 \
+					and int(rc.get("floor", 999)) <= floor_y + int(VILLAGE_BURROW[2]) + 8:
+				blocked = true
+				break
+		for v in vents:
+			if absi(v.x - cx) <= VILLAGE_HALF + 2 and v.y <= floor_y + int(VILLAGE_BURROW[2]) + 4:
+				blocked = true
+				break
+		if blocked:
+			continue
+		if hi - lo < best_rough:
+			best_rough = hi - lo
+			best = cx
+			_village_floor = floor_y
 	return best
 
 
