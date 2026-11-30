@@ -125,6 +125,20 @@ func _run() -> void:
 			world.set_tile(wx - 2, wy - 5, int(IDs.T.LIGHT_CRYSTAL))
 			world.set_tile(wx + 8, wy - 5, int(IDs.T.LIGHT_CRYSTAL))
 			target = world.cell_to_world(Vector2i(wx, wy - 2))
+		elif _find == "worm_shaft":
+			# Шахта героя сквозь глиняные пласты (#418): червь появляется в пласте и ползёт.
+			var sx: int = vc.x + 40
+			var top: int = int(world.surface[sx])
+			var bottom: int = top + Balance.WORM_DEPTH + 12
+			for y in range(top - 1, bottom + 1):
+				world.set_tile(sx, y, 0)
+				world.set_tile(sx + 1, y, 0)
+			world.reveal_around(Vector2i(sx, bottom - 10), 40)
+			player.global_position = world.cell_to_world(Vector2i(sx, bottom))
+			var wm2 = game.call("spawn_worm_near", player, 11)
+			if wm2 != null:
+				player.set("noise", 46.0)
+			target = world.cell_to_world(Vector2i(sx, bottom - 8))
 		elif _find == "giant" or _find == "ninja" or _find == "giant_smash":
 			# Котики-мобы (docs/cats.md): Большой Мур у дома; ниндзя — отряд ночью у героя.
 			var game2: Node = root.get_node("Game")

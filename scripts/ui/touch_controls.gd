@@ -973,6 +973,21 @@ func dig_target(p: Player, tap: Vector2, loose: bool) -> Dictionary:
 			var pp: Vector2 = (ph as Node2D).global_position
 			if pp.distance_to(tap) <= PHANTOM_GRAB and pp.distance_to(from) <= Player.REACH:
 				return {"cell": World.world_to_cell(pp), "point": pp, "foe": true}
+	# Ниндзя и червь (у червя — любое колечко тела): тап по ним — удар, а не копка
+	# стены за спиной. Большой Мур — только рассерженный: мирного тап не обижает.
+	for group in ["ninja", "worm", "giant_cat"]:
+		for m in get_tree().get_nodes_in_group(group):
+			var mob: CatMob = m as CatMob
+			if mob == null or (mob.flags & CatMob.F_FREED) != 0:
+				continue
+			if group == "giant_cat" and (mob.flags & CatMob.F_ANGRY) == 0:
+				continue
+			var mp: Vector2 = mob.global_position
+			if mob is GiantWorm:
+				mp = (mob as GiantWorm).body_point(tap, PHANTOM_GRAB * 2.0)
+			if mp.is_finite() and mp.distance_to(tap) <= PHANTOM_GRAB + mob.size.y * 0.5 \
+					and mp.distance_to(from) <= Player.REACH:
+				return {"cell": World.world_to_cell(mp), "point": mp, "foe": true}
 	var c: Vector2i = World.world_to_cell(tap)
 	var hit := p.dig_target(tap)
 	if hit != NO_CELL:

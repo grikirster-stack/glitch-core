@@ -30,6 +30,14 @@ const MOUTH: Color = Color("#3A1E2E")
 const TOOTH: Color = Color("#FFF6E8")
 ## Шаг между колечками по следу головы, px.
 const SEG_GAP: float = 8.0
+## Куда смотрит голова, px: эту клетку червь проверяет и грызёт.
+const AHEAD: float = 9.0
+## Путь к герою: пересчёт, с; окно поиска вокруг головы, клеток; предел клеток поиска.
+const ROUTE_EVERY: float = 0.75
+const ROUTE_SPAN: Vector2i = Vector2i(40, 28)
+const ROUTE_MAX: int = 6000
+const ROUTE_DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+		Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
 
 var state: int = St.WANDER
 ## Червь биома (BiomeStyle.worm): имя, цвета, украшение, что грызёт сверх мягкой породы.
@@ -47,6 +55,10 @@ var _light_said: bool = false
 ## След головы (новые — в конце) — по нему лежат колечки.
 var _path: PackedVector2Array = PackedVector2Array()
 var _glow: Node2D = null
+## Путь к герою клетками (_follow_route) и когда его пересчитать.
+var _route: Array[Vector2i] = []
+var _route_t: float = 0.0
+var _route_goal: Vector2i = Vector2i(-1, -1)
 
 
 static func create(at: Vector2, seed: int) -> GiantWorm:
@@ -82,9 +94,17 @@ func _physics_process(delta: float) -> void:
 		if em != null:
 			_glow.material = em.get("glow_material")
 	if net_puppet:
+		var before: Vector2 = global_position
 		_puppet_tick(delta)
 		_remember()
+		# Голова марионетки смотрит, куда ползёт (рот и усики), а не всегда влево.
+		var moved: Vector2 = global_position - before
+		if moved.length() > 0.2:
+			dir = moved.normalized()
+		var was: int = state
 		state = St.SINK if (flags & F_FREED) != 0 else (St.BITE if (flags & F_WINDUP) != 0 else St.HUNT)
+		if state != was and (state == St.SINK or state == St.BITE):
+			_t = 0.0   # уползает в глубину — колечки сжимаются с начала, как у хоста
 		_glow.queue_redraw()
 		return
 	hurt_t = maxf(0.0, hurt_t - delta)
@@ -137,13 +157,85 @@ func _think(delta: float) -> void:
 			_t = 0.0
 			_sound("power", -6.0, 0.4)
 			return
-		_crawl(delta, to.normalized(), Balance.WORM_SPEED)
+		if not _follow_route(target_pos, delta, Balance.WORM_SPEED):
+			_crawl(delta, to.normalized(), Balance.WORM_SPEED)
 	else:
 		_wander_t -= delta
 		if _wander_t <= 0.0:
 			_wander_t = rng.randf_range(2.0, 4.0)
 			dir = Vector2.from_angle(rng.randf() * TAU)
 		_crawl(delta, dir, Balance.WORM_WANDER_SPEED)
+
+
+## Ползёт к цели по пути через проходимые клетки (поиск в ширину раз в ROUTE_EVERY с
+## или когда цель сменила клетку), а не напрямую: в извилистом пласте глины или в
+## пещере червь, ползущий напрямик, упирался в камень и замирал (#418). Клетка за
+## клеткой — к центру следующей, мягкую грызёт. Пути нет — false (ползёт напрямую и
+## упрётся в стену, как раньше: герой услышит, откуда шуршит).
+func _follow_route(goal_pos: Vector2, delta: float, speed: float) -> bool:
+	var goal: Vector2i = World.world_to_cell(goal_pos)
+	_route_t -= delta
+	if _route_t <= 0.0 or goal != _route_goal:
+		_route_t = ROUTE_EVERY
+		_route_goal = goal
+		_route = _find_route(World.world_to_cell(global_position), goal)
+	if _route.is_empty():
+		return false
+	var nxt: Vector2i = _route[0]
+	var to: Vector2 = World.cell_to_world(nxt) - global_position
+	if to.length() < 2.0:
+		_route.remove_at(0)
+		return true
+	dir = dir.lerp(to.normalized(), minf(1.0, delta * 8.0)).normalized()
+	if World.is_solid_cell(nxt):
+		if not _passable(nxt):
+			_route.clear()   # кто-то поставил камень на пути — пересчитать
+			_route_t = 0.0
+			return false
+		_dig_t += delta
+		if _dig_t < Balance.WORM_DIG_TIME:
+			return true
+		_dig_t = 0.0
+		World.set_tile(nxt.x, nxt.y, IDs.T.AIR)
+	global_position += to.normalized() * minf(speed * delta, to.length())
+	_remember()
+	return true
+
+
+## Путь клетками от from до to (без from) по проходимым червю клеткам, 8 соседей, в
+## окне ROUTE_SPAN вокруг from; пустой — пути нет или уже на месте.
+func _find_route(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if from == to:
+		return out
+	var prev: Dictionary = {from: from}
+	var q: Array[Vector2i] = [from]
+	var head: int = 0
+	var end: Vector2i = Vector2i(-1, -1)
+	while head < q.size() and head < ROUTE_MAX:
+		var c: Vector2i = q[head]
+		head += 1
+		for o in ROUTE_DIRS:
+			var n: Vector2i = c + o
+			if prev.has(n) or absi(n.x - from.x) > ROUTE_SPAN.x or absi(n.y - from.y) > ROUTE_SPAN.y:
+				continue
+			if n != to and not _passable(n):
+				continue
+			prev[n] = c
+			if n == to:
+				end = n
+				break
+			q.append(n)
+		if end.x >= 0:
+			break
+	if end.x < 0:
+		return out
+	var c2: Vector2i = end
+	while c2 != from:
+		out.append(c2)
+		c2 = prev[c2]
+	out.reverse()
+	return out
 
 
 ## Кого слышит: ближайшего героя ближе WORM_HEAR_NEAR или шумного ближе WORM_HEAR_FAR.
@@ -186,7 +278,7 @@ func _crawl(delta: float, want: Vector2, speed: float) -> void:
 	var best_score: float = -INF
 	for k in 8:
 		var cand: Vector2 = want.rotated([0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, PI][k])
-		var c: Vector2i = World.world_to_cell(global_position + cand * 10.0)
+		var c: Vector2i = World.world_to_cell(global_position + cand * AHEAD)
 		if not _passable(c):
 			continue
 		var score: float = cand.dot(want) + cand.dot(dir) * 0.3
@@ -200,7 +292,13 @@ func _crawl(delta: float, want: Vector2, speed: float) -> void:
 		dir = best   # разворот — сразу, без «нулевого» направления посередине
 	else:
 		dir = dir.lerp(best, minf(1.0, delta * 6.0)).normalized()
-	var ahead: Vector2i = World.world_to_cell(global_position + dir * 9.0)
+	var ahead: Vector2i = World.world_to_cell(global_position + dir * AHEAD)
+	var free: Vector2i = World.world_to_cell(global_position + best * AHEAD)
+	if ahead != free and not _passable(ahead):
+		# Плавный поворот смотрит в камень (голова у края клетки) — сразу в свободную
+		# клетку: иначе червь замирал на углу пласта, грызя нерушимый камень (#418).
+		dir = best
+		ahead = free
 	var tid: int = World.get_tile_v(ahead)
 	if World.is_solid_cell(ahead):
 		# Мягкая порода — грызём; потом проходим.
@@ -315,10 +413,29 @@ func _update_flags() -> void:
 		flags |= F_FREED
 
 
+## Взмах попадает и по голове, и по любому колечку тела: ребёнок бьёт по червю, а не
+## целится в голову. У героя клиента взмах приходит с запасом на пинг — тело и так
+## лежит на следе головы.
 func hit_test(p: Vector2, r: float, lagged: bool = false) -> bool:
-	if not alive:
+	if not alive or state == St.SINK:
 		return false
-	return super.hit_test(p, r, lagged)
+	if super.hit_test(p, r, lagged):
+		return true
+	return body_point(p, r).is_finite()
+
+
+## Ближайшая к p точка тела (голова или колечко), если она ближе r (+ радиус колечка);
+## иначе Vector2.INF. Тап на телефоне берёт её целью удара.
+func body_point(p: Vector2, r: float) -> Vector2:
+	var segs: PackedVector2Array = segments()
+	var best: Vector2 = Vector2.INF
+	var best_d: float = INF
+	for k in segs.size():
+		var d: float = segs[k].distance_to(p) - _seg_radius(k)
+		if d <= r * 0.5 and d < best_d:
+			best_d = d
+			best = segs[k]
+	return best
 
 
 # ------------------------------------------------------------------ РИСУНОК
