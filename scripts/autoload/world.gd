@@ -4240,8 +4240,14 @@ func _place_city_houses() -> void:
 			if lx > 2 and lx < W - 3 and absi(surface[lx] - floor_y) <= 1:
 				var lamp: VillageLamp = VillageLamp.new()
 				lamp.position = Vector2(float(lx * TILE) + TILE * 0.5, float(surface[lx] * TILE))
+				var lc: Vector2i = Vector2i(lx + 1, surface[lx] - VillageLamp.LANTERN_ROW)
+				if get_tile_v(lc) != IDs.T.AIR:
+					lamp.side = -1
+					lc = Vector2i(lx - 1, surface[lx] - VillageLamp.LANTERN_ROW)
 				add_world_node(lamp)
 				village_decor.append(lamp)
+				if get_tile_v(lc) == IDs.T.AIR:
+					set_tile_raw(lc.x, lc.y, IDs.T.LIGHT_CRYSTAL)
 			x += dir * (wc + r.randi_range(3, 6))
 
 

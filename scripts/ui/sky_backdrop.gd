@@ -45,6 +45,24 @@ const SKY_DUSK_MUSH: Array[Color] = [Color("#3C2C6A"), Color("#D088B8")]
 const SKY_NIGHT_MUSH: Array[Color] = [Color("#0E0A1E"), Color("#24183E")]
 const FAR_MUSH: Color = Color("#B49ACC")
 const FAR2_MUSH: Color = Color("#9478B4")
+## Горы: ясное синее небо и сизые дальние хребты.
+const SKY_DAY_MNT: Array[Color] = [Color("#6E9ED6"), Color("#D8E8F4")]
+const SKY_DUSK_MNT: Array[Color] = [Color("#3E4A7A"), Color("#F0A87A")]
+const SKY_NIGHT_MNT: Array[Color] = [Color("#0C1022"), Color("#222A48")]
+const FAR_MNT: Color = Color("#9AA8C0")
+const FAR2_MNT: Color = Color("#7A88A4")
+## Адский край: дымное багровое небо и тёмные дали.
+const SKY_DAY_HELL: Array[Color] = [Color("#7A2A22"), Color("#F09A5A")]
+const SKY_DUSK_HELL: Array[Color] = [Color("#3A1218"), Color("#E0603A")]
+const SKY_NIGHT_HELL: Array[Color] = [Color("#140608"), Color("#3A1210")]
+const FAR_HELL: Color = Color("#6A2A2A")
+const FAR2_HELL: Color = Color("#4A1A1E")
+## Город котиков: тёплое золотистое небо и сиреневые крыши вдали.
+const SKY_DAY_CITY: Array[Color] = [Color("#E0B898"), Color("#FBEAD0")]
+const SKY_DUSK_CITY: Array[Color] = [Color("#6A4A7A"), Color("#F8B070")]
+const SKY_NIGHT_CITY: Array[Color] = [Color("#141024"), Color("#30244A")]
+const FAR_CITY: Color = Color("#C8A8B8")
+const FAR2_CITY: Color = Color("#A888A0")
 
 ## Ширина периода силуэтов, px мира: дальний план (мезы) и средний (исполины).
 const FAR_W: int = 640
@@ -359,7 +377,8 @@ func _update_phase() -> void:
 func _set_walls() -> void:
 	if _mat == null:
 		return
-	var top: Array = {Biomes.SNOW: ["frost", "frost_d"], Biomes.MUSHROOM: ["myc", "myc_d"]}.get(World.biome, ["s_base", "s_dark"])
+	var top: Array = {Biomes.SNOW: ["frost", "frost_d"], Biomes.MUSHROOM: ["myc", "myc_d"],
+			Biomes.HELL: ["d_base", "d_dark"]}.get(World.biome, ["s_base", "s_dark"])
 	var bios: Array = [top, ["m_base", "m_dark"], ["d_base", "d_dark"]]
 	for i in 3:
 		_mat.set_shader_parameter("wall%d" % i, _v3(DB.pal(bios[i][0]).darkened(0.42)))
@@ -385,6 +404,19 @@ func _build_palettes() -> void:
 			far = FAR_MUSH
 			far2 = FAR2_MUSH
 			skies = [SKY_DAY_MUSH, SKY_DUSK_MUSH, SKY_NIGHT_MUSH]
+		Biomes.MOUNTAINS:
+			far = FAR_MNT
+			far2 = FAR2_MNT
+			skies = [SKY_DAY_MNT, SKY_DUSK_MNT, SKY_NIGHT_MNT]
+		Biomes.HELL:
+			s_dark = DB.pal("d_dark")
+			far = FAR_HELL
+			far2 = FAR2_HELL
+			skies = [SKY_DAY_HELL, SKY_DUSK_HELL, SKY_NIGHT_HELL]
+		Biomes.CITY:
+			far = FAR_CITY
+			far2 = FAR2_CITY
+			skies = [SKY_DAY_CITY, SKY_DUSK_CITY, SKY_NIGHT_CITY]
 	# Свой мир сервера: небо и дали из файла.
 	_pal_pack = WorldPack.text.hash()
 	var own: Dictionary = WorldPack.sky()
