@@ -162,36 +162,19 @@ func _t_world() -> void:
 	_next(2)
 
 
-## Деревья не должны висеть в воздухе: ствол стоит на грунте, листва связана
-## со стволом. Плюс форма: у дерева есть высокий ствол и широкая крона.
+## Деревья — только новые (отзыв: «старые деревья не вписываются»): свечников из
+## тайлов в мире нет, зато сакур, яблонь и пальм-растений хватает; ничего не висит.
 func _check_floating_trees() -> void:
 	var bad: Array = World.floating_tree_cells()
 	_ok("деревья не висят в воздухе", bad.is_empty(), str(bad.slice(0, 6)))
 	var st: Dictionary = _tree_stats()
-	_ok("ствол у дерева высокий (>=5 брёвен)", int(st["min_trunk"]) >= 5,
-			"минимальный %d" % int(st["min_trunk"]))
-	_ok("крона широкая (>=3 клетки)", int(st["min_crown"]) >= 3,
-			"минимальная %d" % int(st["min_crown"]))
-	# Мурград и озёра-оазисы занимают место, зато рядом — сакуры, яблони и пальмы.
-	_ok("деревьев в мире достаточно", int(st["trees"]) >= 20,
-			"деревьев %d" % int(st["trees"]))
-	_check_tree_passable()
-
-
-## Сквозь ствол дерева должен проходить игрок: лес не запирает его между
-## стволами. Проверяем клетку земли у каждого дерева — там, где стоит игрок.
-func _check_tree_passable() -> void:
-	var trunks: int = 0
-	var solid_trunks: int = 0
-	for x in range(World.W):
-		var ground: int = World.surface[x]
-		if World.get_tile(x, ground - 1) != IDs.T.TREE:
-			continue
-		trunks += 1
-		if World.rect_solid(World.cell_rect(Vector2i(x, ground - 1))):
-			solid_trunks += 1
-	_ok("ствол дерева проходимый", trunks > 0 and solid_trunks == 0,
-			"стволов %d, твёрдых %d" % [trunks, solid_trunks])
+	_ok("свечников из тайлов нет — только новые деревья", int(st["trees"]) == 0,
+			"стволов-тайлов %d" % int(st["trees"]))
+	var grown: int = 0
+	for p in World.plants:
+		if is_instance_valid(p) and p.alive and String(p.kind) in ["sakura", "apple", "palm"]:
+			grown += 1
+	_ok("деревьев в мире достаточно", grown >= 20, "сакур, яблонь и пальм %d" % grown)
 
 
 ## Статистика по деревьям: сколько деревьев, какая минимальная высота ствола

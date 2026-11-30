@@ -230,6 +230,7 @@ func generate(p_seed: int) -> void:
 	_light_max_radius = 0.0
 	_light_reach = 1
 	_trees = 0
+	tree_spots.clear()
 	_defense_reset()
 	# Обшивка — слой прошлого мира. Без сброса новая глава рисует чужой фон.
 	if sheath.size() != W * H:
@@ -392,7 +393,10 @@ func generate(p_seed: int) -> void:
 		if x - last_tree_x < TREE_MIN_GAP:
 			continue
 		if rng.randf() < TREE_CHANCE * WorldPack.gen("trees", float(Biomes.gen(biome, "trees", 1.0))):
-			_place_tree(x, top, rng)
+			# Свечников из тайлов больше нет (отзыв: «старые деревья не вписываются —
+			# оставляем только новые»): место запоминаем, там вырастет сакура или
+			# яблоня (_place_plants). ГСЧ тратится как прежде — мир не сдвигается.
+			_tree_spot(x, top, rng)
 			last_tree_x = x
 	# Трава и светящиеся кристаллы — только в пустые клетки над поверхностью.
 	for x in range(2, W - 2):
@@ -551,6 +555,24 @@ func _noise(type: int, freq: float, octaves: int, s: int) -> FastNoiseLite:
 ## ADR-003 V2: это «Свечник» — ствол рисуется стеблем, каждый ряд кроны — шляпкой
 ## с просветом (DB._flora_tile), стебель в просветах — декор-слой. Расстановка
 ## клеток и расход ГСЧ не меняются: мир того же сида не сдвигается.
+## Места бывших свечников: столбцы, где дерево выросло бы (те же проверки и тот же
+## расход ГСЧ, что у _place_tree). Там _place_plants сажает новые деревья.
+var tree_spots: Array[int] = []
+
+
+func _tree_spot(x: int, ground: int, rng: RandomNumberGenerator) -> void:
+	if not DB.tile_solid(get_tile(x, ground)) or get_tile(x, ground - 1) != IDs.T.AIR:
+		return
+	var crown_w: int = rng.randi_range(1, 2)
+	for c in range(x - crown_w, x + crown_w + 1):
+		if c < 1 or c >= W - 1:
+			return
+		if absi(surface[c] - ground) > 1:
+			return
+	rng.randi_range(5, 8)   # высота ствола — как у _place_tree
+	tree_spots.append(x)
+
+
 func _place_tree(x: int, ground: int, rng: RandomNumberGenerator, live: bool = false) -> void:
 	# Опора: под стволом сплошной грунт, сверху пусто.
 	if not DB.tile_solid(get_tile(x, ground)):
@@ -2470,9 +2492,10 @@ func _regrow_apply(tid: int, pool: Array[int], rng: RandomNumberGenerator) -> in
 	return take
 
 
-## Деревья на лугах: до Balance.TREE_REGROW_PER_DAWN за рассвет, на нетронутой траве,
-## не ближе TREE_MIN_GAP к другому стволу, вдали от героев, базы и Мурграда.
-## Возвращает, сколько выросло.
+## Деревья на лугах: до Balance.TREE_REGROW_PER_DAWN ростков за рассвет — новые деревья
+## (сакура и яблоня, в Снегу ёлочка, в грибном лесу гриб), на нетронутой траве, не
+## ближе TREE_MIN_GAP к другому растению, вдали от героев, базы и Мурграда. Росток
+## растёт сам (Plant.growth). Возвращает, сколько посажено.
 func regrow_trees(day: int) -> int:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = int(world_seed) ^ 0x54524545 ^ (day * 7919)
@@ -2500,16 +2523,21 @@ func regrow_trees(day: int) -> int:
 		if near_hero:
 			continue
 		var crowded: bool = false
-		for c in range(x - TREE_MIN_GAP + 1, x + TREE_MIN_GAP):
-			if c >= 0 and c < W and get_tile(c, surface[c] - 1) == IDs.T.TREE:
+		for p in plants:
+			if is_instance_valid(p) and (p as Plant).alive \
+					and absi(world_to_cell((p as Plant).global_position).x - x) < TREE_MIN_GAP:
 				crowded = true
 				break
 		if crowded:
 			continue
-		var before: int = _trees
-		_place_tree(x, ground, rng, true)
-		if _trees > before:
-			grown += 1
+		var kind: String = Biomes.tree_swap(biome)
+		if kind == "":
+			kind = "sakura" if rng.randf() < 0.5 else "apple"
+		if plant_denial(kind, Vector2i(x, ground - 1)) != "":
+			continue
+		add_planted(kind, x, ground, Game.game_time)
+		Game.note_planted()
+		grown += 1
 	return grown
 
 
@@ -4183,17 +4211,10 @@ func _place_village() -> void:
 		set_tile_raw(x, sy + 1, IDs.T.DIRT)
 	var depth: int = _sky_island_underside(sx, sy, sw)
 	protected_rects.append(Rect2i(sx, sy, sw, 2 + depth))
-	# Свечник на краю: стебель 4 клетки, шляпка в два ряда — правый край над обрывом.
+	# На правом краю — сакура (растение, _place_plants): крона нависает над обрывом.
 	var tx: int = sx + sw - 1
-	for y in range(sy - 4, sy):
-		set_tile_raw(tx, y, IDs.T.TREE)
-	for x in range(tx - 1, tx + 3):
-		set_tile_raw(x, sy - 5, IDs.T.LEAVES)
-	for x in range(tx, tx + 2):
-		set_tile_raw(x, sy - 6, IDs.T.LEAVES)
-	protected_rects.append(Rect2i(tx - 1, sy - 6, 4, 6))
 	village_lianas.clear()
-	# Лиана с края шляпки до пола площади.
+	# Лиана с края кроны до пола площади (держится за сакуру, World.liana_len).
 	village_lianas.append(Vector3i(tx + 2, sy - 4, floor_y - sy + 4))
 	# Корешки под островком: короткие, за них тоже можно ухватиться.
 	village_lianas.append(Vector3i(sx + 1, sy + 3, 3))
@@ -4561,6 +4582,7 @@ const PLANT_GAP: int = 9
 
 
 func _clear_plants() -> void:
+	_sky_plant = null
 	for p in plants:
 		if is_instance_valid(p):
 			p.queue_free()
@@ -4580,6 +4602,11 @@ func _place_plants() -> void:
 			var x: int = village_cell.x + int(e[1])
 			_add_plant(String(e[0]), x, village_cell.y)
 			taken.append(x)
+		# Небесный островок звездочёта: на краю — сакура, с её кроны до площади свисает
+		# лиана (раньше — свечник из тайлов). Её не рубят: иначе к звездочёту не залезть.
+		var sky_x: int = village_cell.x + int(VILLAGE_SKY[1]) + int(VILLAGE_SKY[3]) - 1
+		_sky_plant = _add_plant("sakura", sky_x, village_cell.y - int(VILLAGE_SKY[2]))
+		_sky_plant.no_chop = true
 		for h in village_houses:
 			if not is_instance_valid(h):
 				continue
@@ -4622,6 +4649,47 @@ func _place_plants() -> void:
 	var own_kinds: Array = WorldPack.plant_kinds()
 	if Biomes.native_trees(biome) and (own_kinds.is_empty() or own_kinds.has("palm")):
 		_place_palms(r, taken)
+	if Biomes.native_trees(biome) and own_kinds.is_empty():
+		_place_spot_trees(taken)
+
+
+## Сакура на островке звездочёта (держит лиану; null — деревни нет).
+var _sky_plant: Plant = null
+const SPOT_TREE_SALT: int = 0x54525350   # «TRSP»
+## Сколько новых деревьев встаёт на местах бывших свечников.
+const SPOT_TREES_MAX: int = 22
+
+
+## Сакуры и яблони на местах бывших свечников (tree_spots): лес из новых деревьев
+## там же, где был старый, — не теснее PLANT_GAP, мимо базы, Мурграда и озёр.
+func _place_spot_trees(taken: Array[int]) -> void:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ SPOT_TREE_SALT
+	var n: int = 0
+	for x in tree_spots:
+		if n >= SPOT_TREES_MAX:
+			return
+		var ground: int = surface[x]
+		if absi(x - W / 2) <= 26 or get_tile(x, ground) != IDs.T.GRASS or ground > SEA_LEVEL:
+			continue
+		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
+			continue
+		var ok_spot: bool = true
+		for t in taken:
+			if absi(t - x) < PLANT_GAP:
+				ok_spot = false
+				break
+		if not ok_spot:
+			continue
+		for c in range(x - 2, x + 3):
+			if absi(surface[c] - ground) > 1 or get_tile(c, surface[c] - 1) != IDs.T.AIR:
+				ok_spot = false
+				break
+		if not ok_spot:
+			continue
+		_add_plant("sakura" if r.randf() < 0.55 else "apple", x, ground)
+		taken.append(x)
+		n += 1
 
 
 ## Пальмы — на песке у воды (берега озёр), до PALMS_MAX штук, не теснее PLANT_GAP.
@@ -4772,6 +4840,8 @@ func _freeze_water() -> void:
 ## пропала (liana_len считает по тайлам, отдельного состояния нет — и по сети тоже).
 var lianas: Array = []
 var _liana_cells: Dictionary = {}
+## Лианы, что свисают с кроны растения (номер лианы → Plant): держатся, пока оно живо.
+var _liana_anchor: Dictionary = {}
 var _liana_layer: Node2D = null
 const LIANA_SALT: int = 0x4C69616E
 const LIANAS_MAX: int = 140
@@ -4810,9 +4880,13 @@ func _place_lianas() -> void:
 					continue
 			y += 1
 	# Лианы Мурграда (к небесному островку) — после диких: порядок диких не меняется.
-	for vl in village_lianas:
-		var l3: Vector3i = vl
+	# Первая свисает с кроны сакуры на островке: держится за растение, не за тайл.
+	_liana_anchor.clear()
+	for vi in village_lianas.size():
+		var l3: Vector3i = village_lianas[vi]
 		lianas.append(l3)
+		if vi == 0 and _sky_plant != null:
+			_liana_anchor[lianas.size() - 1] = _sky_plant
 		for k in l3.z:
 			_liana_cells[Vector2i(l3.x, l3.y + k)] = lianas.size() - 1
 	var layer: LianaLayer = LianaLayer.new()
@@ -4825,9 +4899,14 @@ func liana_len(i: int) -> int:
 	if i < 0 or i >= lianas.size():
 		return 0
 	var l: Vector3i = lianas[i]
-	var above: int = get_tile(l.x, l.y - 1)
-	if above != IDs.T.LEAVES and not DB.tile_solid(above):
-		return 0
+	var anchor = _liana_anchor.get(i)
+	if anchor != null:
+		if not is_instance_valid(anchor) or not bool(anchor.alive):
+			return 0
+	else:
+		var above: int = get_tile(l.x, l.y - 1)
+		if above != IDs.T.LEAVES and not DB.tile_solid(above):
+			return 0
 	var n: int = 0
 	while n < l.z and get_tile(l.x, l.y + n) == IDs.T.AIR:
 		n += 1
@@ -4921,7 +5000,7 @@ func apply_plant_specs(specs: Array) -> void:
 		(p as Plant).alive = bool(s[4])
 
 
-func _add_plant(kind: String, x: int, ground: int) -> void:
+func _add_plant(kind: String, x: int, ground: int) -> Plant:
 	# Снежный мир и грибной лес: вместо сакур, яблонь и пальм — ёлочки и гигантские
 	# грибы (у деревни и в садиках тоже).
 	if Biomes.tree_swap(biome) != "" and kind in ["sakura", "apple", "palm"] \
@@ -4931,6 +5010,7 @@ func _add_plant(kind: String, x: int, ground: int) -> void:
 	var p: Plant = Plant.create(kind, plants.size(), base)
 	add_world_node(p)
 	plants.append(p)
+	return p
 
 
 ## Растение, до которого E достаёт из точки pos (null — нет). Срубленные — мимо.
