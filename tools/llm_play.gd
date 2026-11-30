@@ -263,6 +263,10 @@ func _control_loop() -> void:
 
 func _start_batch(actions: Array) -> void:
 	_started_actions = 0
+	_dig_max = 0.0
+	_dig_broken = []
+	_dig_used = false
+	_dig_watch_cell = Vector2i(-1, -1)
 	_queue = actions.duplicate()
 	_next_action()
 
@@ -283,6 +287,10 @@ func _finish_batch(interrupted: Dictionary = {}) -> void:
 		"start_frame": _start_frame, "end_frame": Engine.get_process_frames(), "status": state}
 	if not interrupted.is_empty():
 		ack["interrupted"] = interrupted
+	# Копка за батч (#421): после отпускания ЛКМ mining_progress в статусе уже 0 — итог тут.
+	if _dig_used:
+		ack["dig"] = {"max_progress": snappedf(_dig_max, 0.01), "broken": _dig_broken.duplicate(),
+			"last": _dig_last.duplicate()}
 	_write_json("ack.json", ack)
 
 
@@ -561,6 +569,7 @@ func _write_status() -> Dictionary:
 			"phys_vel": _phys_vel,
 			"walk": _phys_walk,
 			"mining": _num(player, "mining_progress"),
+			"dig": _dig_status(),
 			"tiles": _tiles_around(),
 		}
 		var inv = player.get("inv")
@@ -878,6 +887,8 @@ func _logs_around(c: Vector2i) -> Array:
 
 func _on_phys() -> void:
 	_phys_n += 1
+	if player != null and is_instance_valid(player) and _batch_active:
+		_track_dig()
 	if player != null and is_instance_valid(player):
 		_phys_vel = _v2(player, "vel")
 		_phys_walk = _num(player, "walk_anim")
@@ -885,6 +896,81 @@ func _on_phys() -> void:
 			_keep_watch()
 		if _watch and not _requested_input.is_empty():
 			player.set("test_input", _safe_input(_requested_input))
+
+
+# --- Копка (#421): что копается, сколько держать ЛКМ и почему не копается.
+var _dig_max: float = 0.0
+var _dig_broken: Array = []
+var _dig_used: bool = false
+var _dig_watch_cell := Vector2i(-1, -1)
+var _dig_watch_tile: int = -1
+var _dig_last: Dictionary = {}
+
+
+func _lmb_held() -> bool:
+	var ti = player.get("test_input")
+	if not (ti is Dictionary):
+		return false
+	var b = ti.get("mouse_buttons", {})
+	return b is Dictionary and bool(b.get(MOUSE_BUTTON_LEFT, false))
+
+
+func _track_dig() -> void:
+	_dig_max = maxf(_dig_max, float(player.mining_progress))
+	if _dig_watch_cell.x >= 0 and int(world.get_tile_v(_dig_watch_cell)) == 0 and _dig_watch_tile != 0:
+		_dig_broken.append([_dig_watch_cell.x, _dig_watch_cell.y])
+		_dig_watch_cell = Vector2i(-1, -1)
+	if not _lmb_held():
+		return
+	_dig_used = true
+	_dig_last = _dig_status()
+	var ti: Dictionary = player.get("test_input")
+	var c: Vector2i = player.dig_target(ti.get("mouse", Vector2.ZERO))
+	if c.x >= 0 and c != _dig_watch_cell:
+		_dig_watch_cell = c
+		_dig_watch_tile = int(world.get_tile_v(c))
+
+
+## Копка под курсором: цель (первая твёрдая по лучу), тайл, сколько секунд держать ЛКМ
+## с учётом усталости и навыков, прогресс и почему копка не идёт ("" — идёт или ЛКМ нет).
+func _dig_status() -> Dictionary:
+	var ti = player.get("test_input")
+	var mouse: Vector2 = ti.get("mouse", Vector2.ZERO) if ti is Dictionary else Vector2.ZERO
+	var lmb: bool = _lmb_held()
+	if not lmb:
+		return {"lmb": false, "progress": snappedf(float(player.mining_progress), 0.01)}
+	var aim: Vector2i = world.world_to_cell(mouse)
+	var target: Vector2i = player.dig_target(mouse)
+	var cell: Vector2i = target if target.x >= 0 else aim
+	var tid: int = int(world.get_tile_v(cell))
+	var db: Node = root.get_node("DB")
+	var hard: float = float(db.tile_hard(tid))
+	var k: float = maxf(0.01, float(player.fatigue_work_k()) * float(_skills_db.dig_k(player.skills)))
+	var why: String = ""
+	if lmb:
+		if _footing_note == "keep_floor":
+			why = "watch: под этой клеткой обрыв — пол под котом не копается (снимите watch или копайте рядом)"
+		elif ui.blocking():
+			why = "открыто окно — мир не копается"
+		elif player.house != null:
+			why = "котик в домике"
+		elif target.x < 0:
+			if tid == 0:
+				why = "под курсором воздух"
+			elif world.is_protected(aim):
+				why = "клетка защищена (фундамент Мурграда)"
+			elif hard > 100.0:
+				why = "клетку не копают (%s)" % db.tile_name(tid)
+			elif world.cell_to_world(aim).distance_to(player.global_position) > player.REACH:
+				why = "далеко: до клетки больше %.0f px" % player.REACH
+			else:
+				why = "по пути луча другая твёрдая клетка"
+		elif target != aim:
+			why = "копается не клетка под курсором, а первая на луче %s" % str([target.x, target.y])
+	return {"lmb": lmb, "aim": [aim.x, aim.y], "target": [target.x, target.y] if target.x >= 0 else null,
+		"tile": db.tile_name(tid) if tid != 0 else "",
+		"seconds": snappedf(maxf(0.15, hard) / k, 0.01) if tid != 0 and hard <= 100.0 else null,
+		"progress": snappedf(float(player.mining_progress), 0.01), "why": why}
 
 
 func _notice(event: String) -> void:
