@@ -22,6 +22,11 @@ const MASK: Color = Color("#24202C")
 const BAND: Color = Color("#D8283A")
 const BAND_D: Color = Color("#A01828")
 const GLINT: Color = Color("#FFFFFF")
+## Глаза заколдованного ниндзя (отзыв «глаза у ниндзя»: у чёрного котика тёмные глаза на
+## тёмной шерсти пропадали): светлая прорезь и зрачок цвета глюка, ночью светится
+## (слой эмиссии, как пятнышки червя). Расколдован — обычные котячьи глаза.
+const EYE_SLIT: Color = Color("#F2ECE0")
+const EYE_GLOW: Color = Color("#7FE6D2")
 
 var state: int = St.RUN
 var alive: bool = true
@@ -29,6 +34,9 @@ var hp: float = Balance.NINJA_HP
 var look: int = 0
 ## Клан биома (BiomeStyle.NINJA): Тени на лугу, Метели в снегу, Спор в грибном лесу…
 var clan: Dictionary = {}
+## Зрачки на слое эмиссии: ночью светятся.
+var _eyes: Node2D = null
+var _eye_rects: Array = []
 var _t: float = 0.0
 var _throw_t: float = 1.5
 var _smoke_cd: float = 1.0
@@ -55,6 +63,10 @@ func _ready() -> void:
 	z_index = 5
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_net_target = global_position
+	_eyes = Node2D.new()
+	_eyes.name = "Eyes"
+	_eyes.draw.connect(_draw_eyes)
+	add_child(_eyes)
 	CatMob.puff(global_position)   # появился в дыму
 
 
@@ -220,11 +232,22 @@ func _draw() -> void:
 	if hurt_t > 0.0:
 		st["flash"] = 1.0
 	Avatar.draw(self, lay, look, st)
+	_eye_rects.clear()
 	if freed:
 		# Маски больше нет — над головой сердечко.
 		var hp0: Vector2 = Vector2(-2.0, -26.0 - _freed_t * 10.0).round()
 		_heart(hp0)
+		_sync_eyes()
 		return
+	# Глаза в прорези маски: светлый белок, зрачок цвета глюка — его рисует слой эмиссии.
+	for key in ["eye_b", "eye_f"]:
+		var e: Rect2 = lay.get(key, Rect2())
+		if e.size == Vector2.ZERO:
+			continue
+		draw_rect(Rect2(e.position.x, e.position.y + 1.0, e.size.x, e.size.y - 1.0), EYE_SLIT)
+		var px: float = e.end.x - 1.0 if facing > 0 else e.position.x
+		_eye_rects.append(Rect2(px, e.position.y + 1.0, 1.0, 2.0))
+	_sync_eyes()
 	var head: Rect2 = lay["head_h"]
 	# Маска на мордочке под глазами и повязка на лбу с хвостиками за спиной.
 	var band: Color = clan.get("band", BAND)
@@ -255,3 +278,19 @@ func _heart(p: Vector2) -> void:
 	draw_rect(Rect2(p + Vector2(0, 3), Vector2(5, 1)), c)
 	draw_rect(Rect2(p + Vector2(1, 4), Vector2(3, 1)), c)
 	draw_rect(Rect2(p + Vector2(2, 5), Vector2(1, 1)), c)
+
+
+## Слой зрачков: материал эмиссии, как только он есть в мире; перерисовка вместе с телом.
+func _sync_eyes() -> void:
+	if _eyes == null:
+		return
+	if _eyes.material == null and is_inside_tree():
+		var em: Node = get_tree().get_first_node_in_group("emission")
+		if em != null:
+			_eyes.material = em.get("glow_material")
+	_eyes.queue_redraw()
+
+
+func _draw_eyes() -> void:
+	for r in _eye_rects:
+		_eyes.draw_rect(r, EYE_GLOW)
