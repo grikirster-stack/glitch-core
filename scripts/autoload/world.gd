@@ -4698,6 +4698,13 @@ func plant_denial(kind: String, cell: Vector2i) -> String:
 		if is_instance_valid(p) and (p as Plant).alive \
 				and absi(world_to_cell((p as Plant).global_position).x - cell.x) < 3:
 			return "Слишком близко к другому растению"
+	# Фонтан Мурграда стоит на траве узлом, не тайлами: в чаше дерево не сажаем.
+	var fn: VillageFountain = fountain()
+	if fn != null:
+		var at: Vector2 = cell_to_world(cell)
+		if absf(at.x - fn.global_position.x) < VillageFountain.W * 0.5 + TILE \
+				and absf(at.y - fn.global_position.y) < 3.0 * TILE:
+			return "Тут фонтан — посади в стороне"
 	return ""
 
 
