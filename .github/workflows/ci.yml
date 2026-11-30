@@ -38,6 +38,12 @@ jobs:
         timeout-minutes: 5
         run: godot --headless --path . --import
 
+      - name: Файловый драйвер агента, одиночная игра и два кота в лобби
+        timeout-minutes: 6
+        run: |
+          python3 -B tools/llm_smoke.py
+          python3 -B tools/llm_smoke.py --coop
+
       - name: Автотесты (сид 31337)
         timeout-minutes: 5
         run: godot --headless --path . -- --test --seed=31337
