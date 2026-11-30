@@ -146,9 +146,9 @@ func reset_run() -> void:
 	raid_remain = 0.0
 	raid_checked = Vector2i(-1, -1)
 	raid_damage = ""
-	# Цепочка новичка (C3, #317): защёлка только растёт, помощь видна, итог налёта пуст.
+	# Пошаговую помощь по мастерской игрок выбирает в HUD.
 	guide_latch = 0
-	help_hidden = false
+	help_hidden = true
 	raid_note = ""
 	guide_fiber = false
 	guide_lit = false
@@ -480,8 +480,8 @@ var raid_damage: String = ""
 ## Цепочка новичка (C3, #317). Защёлка только растёт: откат шага запрещён.
 ## 0 ничего, 1 каркас, 2 дверь, 3 грядка, 4 белый луч, 5 волокно, 6 сундук, 7 комната.
 var guide_latch: int = 0
-## Помощь скрыта кнопкой. Новый забег — видна. Старый файл поля не знает — тоже видна.
-var help_hidden: bool = false
+## «?» включает пошаговую помощь по мастерской. По умолчанию HUD ведёт к перелёту.
+var help_hidden: bool = true
 ## Итог налёта, который HUD снял, пока фаза была 3. Threat строку стирает сам.
 var raid_note: String = ""
 ## Волокно уже было в этом забеге. Грядка может исчезнуть — шаг не откатывается.
@@ -1879,7 +1879,7 @@ const SAVE_FIELDS: Array[String] = [
 	"raid_active", "raid_phase", "raid_number", "raid_target",  # налёт (ADR-006 § 4, #316)
 	"raid_reward_id", "raid_remain", "raid_checked", "raid_damage",
 	"blueprints",                        # чертежи команды (ADR-005 § 7.1, #169)
-	"guide_latch", "help_hidden", "raid_note", "guide_fiber", "guide_lit",  # цепочка новичка (C3, #317)
+	"guide_latch", "raid_note", "guide_fiber", "guide_lit",
 ]
 
 
@@ -1893,6 +1893,7 @@ func save_state() -> Dictionary:
 	d["village"] = village.duplicate(true)
 	d["flora"] = flora.duplicate()
 	d["plants"] = World.plant_specs()
+	d["workshop_help"] = not help_hidden
 	return d
 
 
@@ -1971,20 +1972,14 @@ func load_state(d: Dictionary) -> void:
 		raid_checked = d.get("raid_checked", Vector2i(-1, -1))
 		raid_damage = String(d.get("raid_damage", ""))
 		raid_active = bool(d.get("raid_active", raid_phase == 2))
-	# Старый файл цепочки не знает. Грязную защёлку и скрытую помощь не оставляем:
-	# новый забег и старый сейв начинают с видимой помощи и пустого итога.
-	if not d.has("guide_latch"):
-		guide_latch = 0
-		help_hidden = false
-		raid_note = ""
-		guide_fiber = false
-		guide_lit = false
-	else:
-		guide_latch = int(d.get("guide_latch", 0))
-		help_hidden = bool(d.get("help_hidden", false))
-		raid_note = String(d.get("raid_note", ""))
-		guide_fiber = bool(d.get("guide_fiber", false))
-		guide_lit = bool(d.get("guide_lit", false))
+	guide_latch = int(d.get("guide_latch", 0))
+	# В прежних мирах помощь включалась сама. Продолжаем начатую мастерскую,
+	# если игрок её не скрыл; новый явный выбор сохраняется даже на первом шаге.
+	var started_workshop := guide_latch > 1 and not bool(d.get("help_hidden", false))
+	help_hidden = not bool(d.get("workshop_help", started_workshop))
+	raid_note = String(d.get("raid_note", ""))
+	guide_fiber = bool(d.get("guide_fiber", false))
+	guide_lit = bool(d.get("guide_lit", false))
 	_raid_was = raid_active
 	set_state(State.PLAYING)
 	_apply_blueprint_flag()         # --blueprints=all важнее файла: сценарии так и ждут

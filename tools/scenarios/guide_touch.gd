@@ -3,8 +3,8 @@ extends ScenarioBase
 ## Тап по карточке — тот же показ, что клик. Вводные 15 с шаг не прячут.
 
 
-const CARD: String = "Поставь каркас у лагеря"
-const PLATE: String = "Поставь каркас: тап панелью у лагеря"
+const CARD: String = "Поставь панель у лагеря"
+const PLATE: String = "Выбери панель для стены · тап у лагеря"
 
 
 func run() -> void:

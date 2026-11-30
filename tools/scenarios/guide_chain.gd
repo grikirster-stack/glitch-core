@@ -4,14 +4,14 @@ extends ScenarioBase
 ## Сторона не зашита: каркас собирается и на восток, и на запад.
 
 
-const CARD_FRAME: String = "Поставь каркас у лагеря"
+const CARD_FRAME: String = "Поставь панель у лагеря"
 const CARD_DOOR: String = "Поставь дверь"
-const CARD_BED: String = "Поставь грядку"
+const CARD_BED: String = "Сделай споровую грядку"
 const CARD_BEAM: String = "Подведи белый луч"
 const CARD_FIBER: String = "Забери волокно"
 const CARD_CHEST: String = "Поставь сундук у выхода"
 const CARD_ROOM: String = "Закрой комнату дверью"
-const PLATE_FRAME: String = "Поставь каркас: ПКМ панелью у лагеря"
+const PLATE_FRAME: String = "Выбери панель для стены · ПКМ у лагеря"
 
 
 func run() -> void:
@@ -33,7 +33,7 @@ func run() -> void:
 	player.vel = Vector2.ZERO
 	aim(player.global_position + Vector2(40, 0))
 	await _frames(hud, 3)
-	ok("старт: карточка «Поставь каркас у лагеря»", hud.card_text == CARD_FRAME, "«%s»" % hud.card_text)
+	ok("мастерская: первая панель стены", hud.card_text == CARD_FRAME, "«%s»" % hud.card_text)
 	ok("карточка не длиннее 6 слов", hud.card_text.split(" ", false).size() <= 6, hud.card_text)
 	ok("плашка шага равна строке каркаса", hud.plate_text() == PLATE_FRAME, "«%s»" % hud.plate_text())
 	var t0: float = Game.game_time
@@ -85,7 +85,7 @@ func _side(sign: int) -> Vector2i:
 	ok("дверь встала", World.get_tile_v(door) == IDs.T.DOOR or World.get_tile_v(door) == IDs.T.DOOR_OPEN,
 			str(World.get_tile_v(door)))
 	await _frames(hud, 2)
-	ok("после двери карточка «Поставь грядку»", hud.card_text == CARD_BED, "«%s»" % hud.card_text)
+	ok("после двери карточка открывает рецепт грядки", hud.card_text == CARD_BED, "«%s»" % hud.card_text)
 	var bed_item: int = await _craft(IDs.I.SPORE_BED)
 	ok("грядка скрафчена из набора", bed_item > 0)
 	var bed_cell: Vector2i = Vector2i(x0 + sign * 2, floor_y - 1)

@@ -12,8 +12,8 @@ const CANVASES: Array = [
 	{"canvas": Vector2(1080, 2400), "scale": 2.5},
 	{"canvas": Vector2(1280, 2844), "scale": 2.5},
 ]
-const PLATE: String = "Поставь каркас: тап панелью у лагеря"
-const CARD: String = "Поставь каркас у лагеря"
+const PLATE: String = "Выбери панель для стены · тап у лагеря"
+const CARD: String = "Поставь панель у лагеря"
 ## Набор в порядке give_starter_kit: лампа, уголь, камень, хлам, панель, дверь, волокно.
 const KIT: Array = [IDs.I.LAMP, IDs.I.COAL, IDs.I.STONE, IDs.I.SCRAP, IDs.I.PANEL, IDs.I.DOOR, IDs.I.LOG]
 const KIT_N: Array = [3, 6, 4, 4, 2, 1, 1]

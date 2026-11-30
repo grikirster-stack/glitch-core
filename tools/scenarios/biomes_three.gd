@@ -28,6 +28,7 @@ func run() -> void:
 			and World.village_houses.size() == int(base["houses"]),
 			"деревня %s, домиков %d" % [World.village_cell, World.village_houses.size()])
 	ok("Бабушка просит железо для кузни", int(Village.quest(0, 0)["item"]) == IDs.I.IRON_ORE)
+	_mountain_route()
 	_make(Biomes.HELL)
 	await wait(0.2)
 	var h: Dictionary = _stats()
@@ -51,6 +52,38 @@ func run() -> void:
 	_make(Biomes.MEADOW)
 	await wait(0.2)
 	finish()
+
+
+func _mountain_route() -> void:
+	var v := Game.voyage
+	var hud: HUD = UI.hud
+	v._recount()
+	hud._compute_tracker()
+	ok("новый мир в Горах: поручения ведут к жителю и открывают Адский край",
+			hud.card_text == "Собери припасы · %s ×12" % DB.item_name(IDs.I.IRON_ORE)
+			and hud.card_at == World.village_npcs[0].home
+			and hud.tracker_title.contains(Biomes.name_of(Biomes.HELL))
+			and hud.tracker_detail.contains(Village.npc_name(0))
+			and hud.card_have == 0 and hud.card_need == Biomes.TASKS_TO_OPEN, hud.tracker_detail)
+	ok("у закрытого рейса ещё нет списка груза", v.target_biome() == "" and v.cargo_need.is_empty())
+	var was_touch := UI.touch_on
+	UI.touch_on = true
+	ok("на телефоне подписан счётчик поручений", hud._card_line_text() == hud.card_text + "  Поручения 0/5",
+			hud._card_line_text())
+	UI.touch_on = was_touch
+	for i in Biomes.TASKS_TO_OPEN:
+		var q := Village.quest(i, 0)
+		player.inv.add(int(q["item"]), int(q["need"]))
+		if i == 0:
+			hud._compute_tracker()
+			ok("руда в рюкзаке — пора отнести", hud.card_text == "Отнеси жителям · Железная руда ×12", hud.card_text)
+		Game.village_talk(player, i)
+		v._recount()
+		hud._compute_tracker()
+		if i + 1 < Biomes.TASKS_TO_OPEN:
+			ok("поручение засчитано в HUD", hud.card_have == i + 1 and v.target_biome() == "", hud.card_text)
+	ok("пятый житель открывает сбор склада для рейса", v.target_biome() == Biomes.HELL
+			and not v.cargo_need.is_empty() and hud.card_text == "Собери брёвна для склада", hud.card_text)
 
 
 func _bake() -> void:
