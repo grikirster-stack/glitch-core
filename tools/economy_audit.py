@@ -20,6 +20,8 @@ DIG_K = 1.45          # с на единицу твёрдости (balance_hand:
 TRIP = 25.0           # единиц руды на один спуск
 CAVE_SHARE = 0.6      # доля шахты, которую копать (остальное — пещеры, тоннели)
 DAY_DIG = 148.8       # секунд чистой копки в световом дне (balance_hand)
+TILE_PX = 16.0
+HERO_SPEED = 168.0    # px/с (Player.SPEED); переопределяется выгрузкой
 SPECIAL = {"ELYTRA": 600.0, "LOOT_BAG": 0.0}   # чёрный ящик вскрывается сам — не предмет обмена
 # Редкие награды-вехи: дороже задания нарочно (элитры — за последнее задание разведчика).
 RARE_REWARD = {"ELYTRA"}
@@ -39,16 +41,26 @@ def raw_values(d, biome):
     bio = d["biomes"][biome]
     near = bio["near20"]
     v = {}
+    walk = bio.get("walk20", {})
     for item, tile in ORE_TILE.items():
         cnt = bio["counts"].get(tile, 0)
-        if cnt < 50 or near.get(tile, -1) < 0:   # редкое (светокристаллы на траве) — не источник
+        if cnt < 50:   # редкое (светокристаллы на траве) — не источник
+            continue
+        if near.get(tile, -1) < 0:
+            # На поверхности, но далеко от лагеря (песок у озёр): дорога туда и обратно
+            # на поход TRIP единиц.
+            dx = walk.get(tile, -1)
+            if dx < 0:
+                continue
+            road = 2.0 * dx * TILE_PX / HERO_SPEED
+            v[item] = round(dig(t[tile]["hard"]) + road / TRIP, 2)
             continue
         depth = max(0, near[tile])
         shaft = CAVE_SHARE * DIG_K * (2 * 0.5 + max(0, depth - 4) * 1.4)
         v[item] = round(dig(t[tile]["hard"]) + shaft / TRIP, 2)
     v["STONE"] = round(dig(1.4), 2)
     v["CLAY"] = round(dig(0.5), 2)
-    if "SAND" in v:
+    if "SAND" in v and near.get("SAND", -1) >= 0:
         v["SAND"] = round(v["SAND"] + 0.4, 2)    # песок — на берегах, к ним идти
     # Растения этого биома.
     plants = bio["plants"]
@@ -93,13 +105,16 @@ def fmt(s):
 
 
 def main():
+    global HERO_SPEED
     d = json.load(open(sys.argv[1], encoding="utf-8"))
+    HERO_SPEED = float(d["econ"].get("hero_speed", HERO_SPEED))
     items = d["items"]
     name = lambda k: items.get(k, {}).get("name", k)
     out = []
     w = out.append
     w("# Экономика: ревизия блоков, ресурсов, юнитов и технологий\n")
-    w("Сгенерировано `tools/economy_audit.py` по выгрузке `--economy-dump` (сид 31337). Цена — секунды работы: копка (секундомер бота), спуск к жиле, сбор и рубка, крафт — сумма входов.\n")
+    w("Сгенерировано `tools/economy_audit.py` по выгрузке `--economy-dump` (сид 31337). Цена — секунды работы: копка (секундомер бота), спуск к жиле или дорога к песку, сбор и рубка, крафт — сумма входов. "
+      "Метрики баланса (§ 7) проверяет CI на сидах 31337, 4242 и 12345 (`--check`): метрика вне цели — красная сборка.\n")
     vals = {}
     for b in d["biomes"]:
         vals[b] = item_values(d, raw_values(d, b))
@@ -245,11 +260,153 @@ def main():
     w("Предметы, которые никуда не идут (не ставятся, не едятся, не в рецептах и заданиях): " + (", ".join(noways) if noways else "нет") + ".\n")
     tiles_unused = [v["name"] for k, v in d["tiles"].items() if k in ("COPPER_BLOCK", "IRON_BLOCK", "CRYSTAL_BLOCK", "AIRLOCK", "AIRLOCK_OPEN")]
     w("Блоки только из старых сохранений (не генерируются, не ставятся): " + ", ".join(tiles_unused) + ".\n")
-    w("## 7. Найдено\n")
-    for s in issues:
+    # --- 7. Метрики баланса (лучшие практики: источники и стоки, кривая прогрессии,
+    # темп наград). Каждая — формула, цель и факт; вне цели — в «Критические проблемы».
+    w("## 7. Метрики баланса\n")
+    w("Методика: экономика «источники → стоки» и цепочки ценности (Daniel Cook, Lostgarden), "
+      "соотношение стоков и источников и время до цели (Machinations, GDC «Sustainable Game Economies»), "
+      "S-кривая прогрессии: награды часто в начале, ровный ритм потом (Ian Schreiber, «Game Balance»). "
+      "Для 10-летнего: первая награда — в первую минуту работы, следующая цель — не дальше двух смен.\n")
+    w("| Метрика | Формула | Цель | Факт | |")
+    w("|---|---|---|---|---|")
+    crit = []
+
+    def metric(title, formula, target, fact, good, why=""):
+        w(f"| {title} | {formula} | {target} | {fact} | {'✅' if good else '❌'} |")
+        if not good:
+            crit.append(f"{title}: {fact} (цель {target}){' — ' + why if why else ''}")
+
+    # 7.1 Первая награда: самое лёгкое и самое тяжёлое первое задание жителей Мурграда.
+    first = []
+    for npc in d["biomes"]["meadow"]["quests"]:
+        q = npc["quests"][0]
+        c = base.get(q["item"])
+        if c:
+            first.append((c * q["need"], npc["name"]))
+    first.sort()
+    metric("Первая награда", "мин. цена 1-го задания жителя", "≤ 60 с работы",
+           f"{fmt(first[0][0])} ({first[0][1]})", first[0][0] <= 60.0)
+    metric("Любое первое задание", "макс. цена 1-го задания", "≤ 2 мин",
+           f"{fmt(first[-1][0])} ({first[-1][1]})", first[-1][0] <= 120.0)
+    # 7.2 Честность наград: доля заданий с наградой 0,7–3 цены задания (все биомы).
+    fair = total_q = 0
+    unfair = []
+    for b, bio in d["biomes"].items():
+        for npc in bio["quests"]:
+            for lvl, q in enumerate(npc["quests"]):
+                cost = vals[b].get(q["item"])
+                rv = vals[b].get(q["reward"], base.get(q["reward"]))
+                if not cost or not rv or q["reward"] in RARE_REWARD:
+                    continue
+                total_q += 1
+                ratio = rv * q["rcount"] / (cost * q["need"])
+                if 0.7 <= ratio <= 3.0:
+                    fair += 1
+                else:
+                    unfair.append(f"{BIOME_RU[b]}: {npc['name']} ур.{lvl + 1} ×{ratio:.1f}")
+    share = fair / max(1, total_q)
+    metric("Честные награды", "доля заданий с наградой 0,7–3 цены", "≥ 90 %", f"{share * 100:.0f} % из {total_q}",
+           share >= 0.9, "; ".join(unfair[:6]))
+    # 7.3 Лестница заданий: следующий уровень не легче прошлого вдвое и не тяжелее втрое.
+    jumps = []
+    for npc in d["biomes"]["meadow"]["quests"]:
+        prev = None
+        for lvl, q in enumerate(npc["quests"]):
+            c = base.get(q["item"])
+            if not c:
+                prev = None
+                continue
+            cost = c * q["need"]
+            if prev and (cost < prev * 0.5 or cost > prev * 3.0):
+                jumps.append(f"{npc['name']} {lvl}→{lvl + 1}: {fmt(prev)} → {fmt(cost)}")
+            prev = cost
+    metric("Лестница заданий", "цена ур. n+1 / ур. n", "0,5–3", "ровно" if not jumps else "; ".join(jumps[:4]),
+           not jumps)
+    # 7.4 Рыбки: время до первой покупки, до самой дорогой, все стоки.
+    prices = [p for v2 in e["shop"].values() for p in v2 if p > 0] + [p for v2 in skills.values() for p in v2]
+    cheapest = min([v2[0] for v2 in skills.values()] + [p for v2 in e["shop"].values() for p in v2 if p > 0])
+    metric("Первая покупка", "мин. цена / доход за смену", "≤ 1,5 смены", f"{cheapest / income_1:.1f} смены",
+           cheapest / income_1 <= 1.5)
+    metric("Самая дорогая цель", "макс. цена / доход за смену", "≤ 5 смен", f"{max(prices) / income_1:.1f} смены",
+           max(prices) / income_1 <= 5.0)
+    hours = (shop_total + sum(sum(v2) for v2 in skills.values())) / income_1 * e["day_length"] / 3600.0
+    metric("Стоки рыбок", "(лавка + навыки) / доход в час", "3–8 ч", f"{hours:.1f} ч", 3.0 <= hours <= 8.0,
+           "мало — рыбки копятся без цели; много — цели недостижимы")
+    # 7.5 Цепочка котолёта: каждый рейс не дешевле прошлого и не дороже в 1,35 раза;
+    # одна вещь — не больше 60 % цены груза (иначе гринд одного ресурса).
+    costs = []
+    heavy = []
+    for i2, b in enumerate(order[1:], start=1):
+        frm = order[i2 - 1]
+        vv = vals.get(frm, base)
+        parts = {k: vv.get(k, base.get(k, 0)) * n for k, n in d["cargo"].get(b, {}).items()}
+        tot = sum(parts.values())
+        costs.append((b, tot))
+        if parts:
+            top_k = max(parts, key=parts.get)
+            if parts[top_k] / tot > 0.6:
+                heavy.append(f"{BIOME_RU[b]}: {name(top_k)} {parts[top_k] / tot * 100:.0f} %")
+    steps = [costs[k][1] / costs[k - 1][1] for k in range(1, len(costs))]
+    bad_steps = [f"{BIOME_RU[costs[k][0]]} ×{steps[k - 1]:.2f}" for k in range(1, len(costs)) if not 0.95 <= steps[k - 1] <= 1.35]
+    metric("Рост груза по цепочке", "цена рейса n / рейса n−1", "0,95–1,35",
+           " → ".join(f"×{s:.2f}" for s in steps), not bad_steps, "; ".join(bad_steps))
+    metric("Груз без гринда", "доля самой дорогой вещи в грузе", "≤ 60 %", "; ".join(heavy) if heavy else "везде ≤ 60 %",
+           not heavy)
+    # 7.6 Стоки ресурсов: у сырья не меньше двух применений (рецепты, задания, груз, еда, топливо).
+    sinks = defaultdict(set)
+    for r in d["recipes"]:
+        for k in r["in"]:
+            sinks[k].add("рецепт")
+    for bio in d["biomes"].values():
+        for npc in bio["quests"]:
+            for q in npc["quests"]:
+                sinks[q["item"]].add("задание")
+    for cg in d["cargo"].values():
+        for k in cg:
+            sinks[k].add("груз")
+    for k, v2 in items.items():
+        if v2.get("food"):
+            sinks[k].add("еда")
+        if v2.get("fuel"):
+            sinks[k].add("топливо")
+        if v2.get("place"):
+            sinks[k].add("ставится")
+    raw_keys = [k for k in raw_values(d, "meadow") if k not in SPECIAL and not items.get(k, {}).get("legacy")]
+    thin = [f"{name(k)} ({', '.join(sorted(sinks[k])) or 'никуда'})" for k in raw_keys
+            if len(sinks[k]) < 2 and not k.startswith("SEED") and k != "SPORE"]
+    metric("Применений у сырья", "стоков у ресурса", "≥ 2", "у всех" if not thin else "; ".join(thin), not thin)
+    # 7.7 Усталость: смешанная игра (половина — работа, 80 % — на ходу) до «устал» и до
+    # «валится с ног» в сменах.
+    fz = e.get("fatigue")
+    if fz:
+        rate = fz["base"] + fz["move"] * 0.8 + fz["work"] * 0.5
+        tired = fz["tired"] / rate / e["day_length"]
+        drop = fz["max"] / rate / e["day_length"]
+        metric("Усталость: до «устал»", "70 / скорость усталости", "1–2,5 смены", f"{tired:.1f} смены", 1.0 <= tired <= 2.5)
+        metric("Усталость: до «валится»", "100 / скорость усталости", "1,5–3 смены", f"{drop:.1f} смены", 1.5 <= drop <= 3.0)
+    # 7.8 Бой: ранние враги (до 3-й ночи) убивают героя не быстрее чем за 4 удара.
+    fast = [f"{k}: {math.ceil(100 / p['dmg'])}" for k, p in m["phantoms"].items() if p["from_night"] <= 3 and math.ceil(100 / p["dmg"]) < 4]
+    metric("Ранние враги", "ударов до гибели героя", "≥ 4", "везде ≥ 4" if not fast else "; ".join(fast), not fast)
+    # 7.9 Песок и стекло: стекло просят в заданиях и грузе — песок у лагеря не дальше 120 колонок.
+    far_sand = []
+    for b, bio in d["biomes"].items():
+        if bio["near20"].get("SAND", -1) < 0:
+            dx = bio.get("walk20", {}).get("SAND", -1)
+            if dx < 0 or dx > 120:
+                far_sand.append(f"{BIOME_RU[b]}: {dx if dx >= 0 else 'нет'}")
+    metric("Песок для стекла", "колонок до 20-й клетки песка", "≤ 120", "везде рядом" if not far_sand else "; ".join(far_sand),
+           not far_sand)
+    w("")
+    w("## 8. Критические проблемы\n")
+    if not crit and not issues:
+        w("Нет: все метрики в цели.\n")
+    for s in crit + issues:
         w(f"- {s}")
+    w("")
     print("\n".join(out))
-    print("\nISSUES=" + json.dumps(issues, ensure_ascii=False), file=sys.stderr)
+    print("\nISSUES=" + json.dumps(crit + issues, ensure_ascii=False), file=sys.stderr)
+    if "--check" in sys.argv and (crit or issues):
+        sys.exit(1)
 
 
 if __name__ == "__main__":

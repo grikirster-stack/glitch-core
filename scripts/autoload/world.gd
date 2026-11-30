@@ -358,6 +358,10 @@ func generate(p_seed: int) -> void:
 			if v > t_crys and depth > 0.45:
 				tiles[idx] = IDs.T.CRYSTAL_ORE
 
+	# --- 5b. Песчаные карманы: песок для стекла не только у далёких озёр (ревизия
+	# баланса, docs/economy.md § 7 «Песок для стекла»). Своё ГСЧ — мир не сдвигается.
+	_place_sand_pockets()
+
 	# --- 6. Вода и лава -------------------------------------------------------
 	# Адский край: моря — лавовые.
 	var sea: int = IDs.T.LAVA if bool(Biomes.gen(biome, "lava_sea", false)) else IDs.T.WATER
@@ -555,6 +559,36 @@ func _noise(type: int, freq: float, octaves: int, s: int) -> FastNoiseLite:
 ## ADR-003 V2: это «Свечник» — ствол рисуется стеблем, каждый ряд кроны — шляпкой
 ## с просветом (DB._flora_tile), стебель в просветах — декор-слой. Расстановка
 ## клеток и расход ГСЧ не меняются: мир того же сида не сдвигается.
+## Песчаные карманы под травой у лагеря: SAND_POCKETS линз песка 5–8 × 3–4 клетки на
+## глубине 4–14, в 24–110 колонках от лагеря по обе стороны. Только вместо камня и
+## земли — руда, пещеры и вода не трогаются.
+const SAND_SALT: int = 0x53414E44   # «SAND»
+const SAND_POCKETS: int = 6
+
+
+func _place_sand_pockets() -> void:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ SAND_SALT
+	for k in SAND_POCKETS:
+		var side: int = 1 if k % 2 == 0 else -1
+		var cx: int = W / 2 + side * r.randi_range(24, 110)
+		var top: int = surface[clampi(cx, 0, W - 1)]
+		var cy: int = top + r.randi_range(4, 14)
+		var hw: int = r.randi_range(3, 4)
+		var hh: int = r.randi_range(1, 2)
+		for y in range(cy - hh, cy + hh + 1):
+			for x in range(cx - hw, cx + hw + 1):
+				if x < 1 or x >= W - 1 or y >= H - 3:
+					continue
+				var fx: float = float(x - cx) / float(hw)
+				var fy: float = float(y - cy) / float(hh + 0.5)
+				if fx * fx + fy * fy > 1.0 or y <= surface[x] + 2:
+					continue
+				var idx: int = y * W + x
+				if tiles[idx] == IDs.T.STONE or tiles[idx] == IDs.T.DIRT:
+					tiles[idx] = IDs.T.SAND
+
+
 ## Места бывших свечников: столбцы, где дерево выросло бы (те же проверки и тот же
 ## расход ГСЧ, что у _place_tree). Там _place_plants сажает новые деревья.
 var tree_spots: Array[int] = []
