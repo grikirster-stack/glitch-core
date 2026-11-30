@@ -146,11 +146,13 @@ func _stay() -> void:
 	if hud != null:
 		hud._compute_tracker()
 	# Котолёт (docs/rocket.md): после сигнала большая цель — доска склада и полёт.
-	ok("после сигнала карточка зовёт к котолёту", hud != null and hud.card_text == "Сделай доску склада"
+	ok("после сигнала карточка зовёт к котолёту", hud != null and hud.card_text == "Собери брёвна для склада"
 			and hud.tracker_title.begins_with("Котолёт"), "«%s» «%s»" % [hud.card_text, hud.tracker_title])
 	# Лететь некуда (все биомы открыты) — карточка о делах этого мира, как раньше.
 	var visited0: PackedStringArray = Game.voyage.visited.duplicate()
 	Game.voyage.visited = PackedStringArray(Biomes.ORDER)
+	ok("все миры посещены, новый склад не требуется", Game.voyage.card(true).is_empty(),
+			"цель «%s», площадка %s, доска %s" % [Game.voyage.target, Game.voyage.rocket_cell, Game.voyage.board_cell])
 	if hud != null:
 		hud._compute_tracker()
 	ok("карточка: «Смена %d · Сигнал отправлен»" % Game.day_number,

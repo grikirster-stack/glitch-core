@@ -27,10 +27,41 @@ func run() -> void:
 		_done()
 		return
 	var home: int = World.world_seed
+	var hud: HUD = UI.hud
+	hud._compute_tracker()
+	ok("новый мир: 4 из 6 брёвен и дерево для склада", hud.card_text == "Собери брёвна для склада"
+			and hud.card_have == 4 and hud.card_need == 6 and hud.card_at.is_finite(), hud.card_text)
+	var island_tree: Plant = World._sky_plant
+	var harvestable: Plant = v._nearest_log_plant(island_tree.global_position) if is_instance_valid(island_tree) else null
+	ok("у звёздочёта указатель ведёт к дереву, которое можно срубить", harvestable != null and not harvestable.no_chop)
+	var tree := v._nearest_log_plant(player.global_position)
+	if tree != null:
+		player.global_position = tree.reach_point()
+		Game.chop_plant(player, tree.index)
+	ok("срубили дерево и подобрали брёвна", await wait_until(func() -> bool:
+		return hud.card_text == "Сделай доску склада", 4.0), hud.card_text)
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	hud._card_hit.gui_input.emit(click)
+	ok("нажатие на цель открыло рецепт доски", UI.panel.visible and UI.panel._flash_rec == DB.find_recipe_for(IDs.I.STORAGE))
+	UI.panel._craft(DB.find_recipe_for(IDs.I.STORAGE))
+	UI.panel.close()
+	hud._compute_tracker()
+	ok("сделали доску: теперь её можно поставить", hud.card_text == "Поставь доску склада", hud.card_text)
 	# --- Склад
 	var spot: Vector2i = _flat_cell()
 	ok("ровное место для склада", spot.x >= 0, str(spot))
-	ok("доска склада поставлена", MachineBase.place_machine("Storage", spot))
+	stand_at_cell(spot + Vector2i.LEFT * 2)
+	for i in player.inv.slots.size():
+		if player.inv.slots[i].id == IDs.I.STORAGE:
+			player.inv.selected = i
+			break
+	player._do_place(spot)
+	ok("доска склада поставлена", World.machines.get(spot) is StorageBoard and player.inv.count_of(IDs.I.STORAGE) == 0)
+	v._recount()
+	hud._compute_tracker()
+	ok("у доски без сундука сначала нужен сундук", hud.card_text == "Сделай сундук", hud.card_text)
 	ok("сундук рядом поставлен", MachineBase.place_machine("Chest", spot + Vector2i(1, 0)))
 	var chest: Chest = World.machines.get(spot + Vector2i(1, 0)) as Chest
 	await wait(0.4)
@@ -39,6 +70,9 @@ func run() -> void:
 	ok("список груза для «Снега» не пустой", v.cargo_need.size() >= 5, str(v.cargo_need))
 	ok("груз ещё не собран", not v.cargo_ready)
 	ok("карточка — нести груз", String(v.card().get("text", "")) == "Неси груз на склад", str(v.card()))
+	hud._compute_tracker()
+	ok("HUD ведёт к общему складу", hud.card_text == "Неси груз на склад"
+			and hud.card_at == World.cell_to_world(spot), hud.card_text)
 	# Сундук дальше радиуса склад не считает.
 	var far_chest: Chest = null
 	for dx in range(Voyage.STORE_RADIUS + 2, Voyage.STORE_RADIUS + 12):
@@ -143,6 +177,11 @@ func run() -> void:
 	var landed: bool = await wait_until(func() -> bool: return v.flight < 0.0, Voyage.FLIGHT_TIME)
 	ok("полёт закончился — посадка", landed and _note_has("Посадка"), _last_note())
 	ok("доски склада в новом мире нет", v.board_cell.x < 0)
+	hud._compute_tracker()
+	var snow_action := "Отнеси жителям" if player.inv.count_of(IDs.I.LOG) >= 15 else "Собери припасы"
+	ok("после посадки — поручения для следующего мира", hud.card_text == snow_action + " · Бревно ×15"
+			and hud.card_need == Biomes.TASKS_TO_OPEN and hud.card_have == 0 and hud.card_at.is_finite(),
+			hud.card_text)
 	# --- Сохранение и загрузка в «Снеге»
 	ok("сохранение в «Снеге»", Save.save_game(SLOT))
 	World.biome = Biomes.MEADOW
@@ -185,9 +224,17 @@ func _fuel_and_fort(v: Voyage) -> void:
 			break
 	ok("Радужное ядро у котолёта", cc.x >= 0 and Game.core_cell == cc, str(cc))
 	Game.time_of_day = 0.3
-	Game.core_arcs = Game.CORE_ARCS_FULL
+	var core: RainbowCore = World.machines.get(cc) as RainbowCore
+	if core == null:
+		return
+	for color in [Beams.R, Beams.G, Beams.B, Beams.Y, Beams.C, Beams.W]:
+		core.beam_receive(color)
+	await wait(0.35)
+	ok("пять цветных дуг и белый луч: до заправки ещё одна дуга",
+			v.arcs_have == 5 and v.arcs_need == 6 and not v.fueling)
+	core.beam_receive(Beams.M)
 	var started: bool = await wait_until(func() -> bool: return v.fueling, 2.0)
-	ok("семь дуг — заправка пошла", started)
+	ok("шесть доступных дуг — заправка пошла", started and v.arcs_have == 6)
 	ok("последняя ночь: стемнело", Game.is_night())
 	ok("отряд Глюка у котолёта", get_tree().get_nodes_in_group("ninja").size() + get_tree().get_nodes_in_group("phantom").size() > 0)
 	ok("уведомление о последней ночи", _note_has("Последняя ночь"), _last_note())

@@ -5,9 +5,9 @@ extends SceneTree
 ##
 ##   timeout 120 /tmp/godot47/Godot --path . --audio-driver Dummy --disable-vsync \
 ##         --fixed-fps 60 --windowed --position -10000,-10000 --resolution 1280x720 \
-##         --script res://tools/freeplay_goal_shot.gd -- --seed=31337
+##         --script res://tools/freeplay_goal_shot.gd -- --seed=31337 --biome=mountains
 ##
-## Одна короткая карточка «Поставь горелку». Подсказки и хотбар на кадре погашены.
+## Первая карточка свободной игры в текущем биоме.
 
 const OUT: String = "res://docs/img/shots/freeplay_goal.png"
 const HARD_LIMIT: float = 20.0
@@ -61,15 +61,12 @@ func _run() -> void:
 	if int(world.world_seed) != 31337:
 		world.generate(31337)
 	game.set_process(false)
-	game.set("state", 1)
-	game.set("game_time", 40.0)
-	game.set("time_of_day", 0.35)
-	game.set("objective_stage", 1)
-	game.set("tasks_done", 0)
-	game.set("blueprints", PackedStringArray())
 	var p: Node2D = scene.get("player")
-	# Левее лагеря: карточка слева экрана, терминал остаётся в кадре.
+	# Для поручения показываем деревню, для склада — стартовую площадку.
 	var stand: Vector2 = world.cell_to_world(world.beacon_cell + Vector2i(-8, 1))
+	if world.biome == "mountains" and world.village_cell.x >= 0:
+		stand = world.cell_to_world(world.village_cell + Vector2i(1, -1))
+	world.reveal_around(world.world_to_cell(stand), 60)
 	p.set_physics_process(false)
 	p.set_process(false)
 	p.global_position = stand
@@ -99,7 +96,7 @@ func _run() -> void:
 	print("снято: %s (%dx%d), код %d; карточка «%s» %d / %d" % [
 		OUT, img.get_width(), img.get_height(), err,
 		hud.get("card_text"), int(hud.get("card_have")), int(hud.get("card_need"))])
-	quit(0 if err == OK and String(hud.get("card_text")) == "Поставь горелку" else 1)
+	quit(0 if err == OK and bool(hud.get("_voyage_card_active")) else 1)
 
 
 func _quiet(hud: Node) -> void:

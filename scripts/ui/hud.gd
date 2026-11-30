@@ -365,6 +365,8 @@ var card_have: int = 0
 var card_need: int = 0
 var card_icon: int = -1
 var card_at: Vector2 = Vector2.INF
+var _voyage_card_active: bool = false
+var _voyage_counter: String = ""
 ## Подсказка-картинка главы 6: три смеси (R+G, G+B, R+B) под заголовком.
 var card_mix: bool = false
 ## Маркер на экране: false — цели нет или она за кадром (тогда стрелка).
@@ -527,6 +529,7 @@ func _ready() -> void:
 	# «Скрыть» на карточке и «?» когда помощь погашена. Не кнопки боя.
 	_guide_hide = _guide_button("Скрыть", _on_guide_hide)
 	_guide_help = _guide_button("?", _on_guide_help)
+	_guide_help.tooltip_text = "Подсказки по строительству мастерской"
 	_map_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
 	_map_tex = ImageTexture.create_from_image(_map_img)
 	_fog_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
@@ -1058,7 +1061,7 @@ func _update_state(delta: float) -> void:
 		_compute_tracker()
 		_compute_tutorial()
 		_state_hash = hash([card_text, card_have, card_need, card_icon, card_at, card_mark_on,
-				tutorial_text])
+				tutorial_text, _voyage_card_active, tracker_title, tracker_detail, Game.help_hidden])
 	_update_card_look(delta)
 	_update_card_mark()
 
@@ -1066,13 +1069,21 @@ func _update_state(delta: float) -> void:
 ## Карточка «Сейчас» (#160): одна невыполненная цель. tracker_* заполняется тем же
 ## смыслом — его ещё читает замер сети, на экран он не идёт. Этап 0 показываем как первый.
 func _compute_tracker() -> void:
+	_voyage_card_active = false
 	if Game.in_mission():
 		_compute_mission()
 		return
 	mission_lines = []
-	# После сигнала — одно следующее дело в этом забеге, не «ночь идёт».
-	# Мета-прогресса между забегами нет (ADR-005 § 6.4). Пока ядро снова
-	# удерживают, карточка остаётся «Держись у ядра».
+	if _guide_owns_card():
+		tracker_title = "Световая мастерская"
+		tracker_detail = guide_plate
+		_set_guide_card()
+		return
+	# У старых миров без стартовых чертежей сохраняем начатый проект сигнала.
+	# Построенный склад и в таком мире ведёт к перелёту.
+	var legacy_signal := Game.objective_stage > 1 and not Game.has_blueprint("SPORE_BED")
+	if not Game.relay_active and _set_voyage_card(not legacy_signal or Game.signal_sent):
+		return
 	if Game.signal_sent and not Game.relay_active:
 		_compute_after_signal()
 		return
@@ -1118,15 +1129,7 @@ func _compute_tracker() -> void:
 			have = maxi(0, int(Balance.RELAY_TIME) - left)
 			need = int(Balance.RELAY_TIME)
 			words = "Держись у ядра"
-			tracker_detail = "до эвакуации %d:%02d" % [left / 60, left % 60]
-	# Цепочка новичка (мастерская) важнее цели: иначе «Поставь горелку» затирает
-	# её шаг. Скрытая помощь карточку цели не трогает — её читает трекер.
-	if _guide_owns_card():
-		_set_guide_card()
-		return
-	# Котолёт (docs/rocket.md): склад начат или котолёт стоит — карточка про него.
-	if _set_voyage_card(false):
-		return
+			tracker_detail = "до отправки сигнала %d:%02d" % [left / 60, left % 60]
 	# Следующая постройка (ADR-005 § 13): перед ночью — горелка с углём, на этапе дуг —
 	# ядро и луч каждого цвета по порядку. Строка замера (tracker_detail) остаётся этапной.
 	var step: Dictionary = Game.free_build_step()
@@ -1171,9 +1174,6 @@ func _compute_mission() -> void:
 ## ни другого — честно про рассвет: часы сами смену не сменят.
 func _compute_after_signal() -> void:
 	tracker_stage = Game.day_number
-	# После сигнала большая цель — котолёт: доска склада, груз, полёт в новый биом.
-	if _set_voyage_card(true):
-		return
 	var term: Vector2i = _nearest_unread_terminal()
 	if term.x >= 0:
 		var left: int = World.terminals.size()
@@ -1198,8 +1198,7 @@ func _compute_after_signal() -> void:
 	_set_card("Смени день", Game.day_number, 1, -1, Vector2.INF)
 
 
-## Карточка котолёта (Voyage.card). always — показать и «сделай доску склада»
-## (после сигнала). true — карточка поставлена.
+## always включает подготовку склада до установки первой доски.
 func _set_voyage_card(always: bool) -> bool:
 	var v = Game.voyage
 	if v == null:
@@ -1207,6 +1206,8 @@ func _set_voyage_card(always: bool) -> bool:
 	var c: Dictionary = v.card(always)
 	if c.is_empty():
 		return false
+	_voyage_card_active = true
+	_voyage_counter = String(c.get("counter", ""))
 	tracker_title = String(c.get("title", "Котолёт"))
 	tracker_detail = String(c.get("detail", ""))
 	_set_card(String(c["text"]), int(c.get("have", 0)), int(c.get("need", 1)), int(c.get("icon", -1)),
@@ -1298,17 +1299,15 @@ func _pharos_at() -> Vector2:
 	return Vector2.INF
 
 
-## В свободной мастерской чтение терминала не прерывает обучение. Старые
-## забеги без стартовых чертежей продолжают уже начатый проект сигнала.
 func _guide_owns_card() -> bool:
-	if Game.help_hidden or Game.in_mission():
+	return not Game.help_hidden and _workshop_available()
+
+
+func _workshop_available() -> bool:
+	if Game.in_mission() or Game.relay_active or guide_line == "":
 		return false
-	if Game.signal_sent or Game.relay_active:
-		return false
-	var workshop := Game.has_blueprint("SPORE_BED") and Game.has_blueprint("COLLECTOR")
-	if not workshop and (Game.free_powered() or Game.objective_stage > 1):
-		return false
-	return guide_step > 0 and guide_line != ""
+	var v := Game.voyage
+	return v == null or (not v.fueling and v.countdown < 0.0 and v.flight < 0.0)
 
 
 ## Плашка шага важнее пустого прицела, только пока игрок сам смотрит в мир.
@@ -1421,14 +1420,17 @@ func _fill_guide(step: int) -> void:
 	var take: String = "тап [E]" if touch else "[E]"
 	match step:
 		1:
-			guide_line = "Поставь каркас у лагеря"
-			guide_plate = "Поставь каркас: %s панелью у лагеря" % place
+			guide_line = "Поставь панель у лагеря"
+			guide_plate = "Выбери панель для стены · %s у лагеря" % place
 		2:
 			guide_line = "Поставь дверь"
-			guide_plate = "Поставь дверь: %s у каркаса" % place
+			guide_plate = "Выбери дверь · %s рядом с панелью" % place
 		3:
 			guide_line = "Поставь грядку"
-			guide_plate = "Поставь грядку: крафт I, %s у каркаса" % place
+			guide_plate = "Выбери грядку · %s у стены" % place
+			if player != null and player.inv.count_of(IDs.I.SPORE_BED) == 0:
+				guide_line = "Сделай споровую грядку"
+				guide_plate = "Открой рецепт на карточке"
 		4:
 			guide_line = "Подведи белый луч"
 			guide_plate = "Подведи белый луч: коллектор под открытым небом"
@@ -1642,12 +1644,12 @@ func _lay_guide_buttons(L: Dictionary, card: Rect2) -> void:
 		_guide_hide.position = br.position
 		_guide_hide.size = br.size
 		L["guide_hide"] = br
-	var show_help: bool = Game.help_hidden and not Game.in_mission()
+	var show_help: bool = Game.help_hidden and _workshop_available()
 	_place_help_button(L, show_help, card)
 
 
 func _lay_guide_help_band(L: Dictionary, band: float) -> void:
-	if not Game.help_hidden or Game.in_mission():
+	if not Game.help_hidden or not _workshop_available():
 		if _guide_help != null:
 			_guide_help.visible = false
 		return
@@ -1688,7 +1690,7 @@ func _hide_guide_hide() -> void:
 func _place_guide_help_alone() -> void:
 	if _guide_help == null:
 		return
-	if not Game.help_hidden or Game.in_mission():
+	if not Game.help_hidden or not _workshop_available():
 		_guide_help.visible = false
 		return
 	if _lay.has("guide_help"):
@@ -2886,6 +2888,8 @@ func _plate_text() -> String:
 		# Чужое действие под прицелом важнее шага. Пустой прицел — шаг цепочки.
 		if _guide_plate_wins(hint_text):
 			return guide_plate
+		if hint_text == "" and _voyage_card_active:
+			return tracker_detail
 		return hint_text
 	var short: String = _touch_hint(hint_text)
 	if short != "" and not _guide_plate_wins(hint_text):
@@ -2893,6 +2897,8 @@ func _plate_text() -> String:
 	# Шаг цепочки важнее вводных строк: иначе 15 с телефон не видит действие.
 	if _guide_owns_card() and guide_plate != "":
 		return guide_plate
+	if _voyage_card_active:
+		return tracker_detail
 	var intro: String = _intro_line()
 	if intro != "":
 		return intro
@@ -3219,7 +3225,7 @@ func _compute_layout() -> Dictionary:
 		_fit_card_title(L, cw)
 		_lay_guide_buttons(L, L["card"])
 		y0 = card_y + ch + 4.0
-	elif Game.help_hidden and not Game.in_mission():
+	elif Game.help_hidden and _workshop_available():
 		_place_help_button(L, true, Rect2(CARD_X, CARD_Y, 28.0, 28.0))
 	# На телефоне между низом верхнего стека и верхом нижней плашки — не меньше
 	# 40 логических px мира. На ПК зазор прежний (4).
@@ -3726,7 +3732,9 @@ func _card_line_text() -> String:
 	if card_text == "":
 		return ""
 	if _guide_owns_card():
-		return "Показать · " + card_text
+		return _guide_card_action() + " · " + card_text
+	if _voyage_card_active:
+		return "%s  %s" % [card_text, _voyage_progress()] if card_need > 1 else card_text
 	var st: int = 1
 	var total: int = Game.OBJECTIVE_STAGES
 	if Game.in_mission() and Game.mission != null:
@@ -4525,6 +4533,8 @@ func _card_width() -> float:
 	var ft: int = _card_title_font()
 	var fb: int = _card_sub_font()
 	var tw: float = _tw(card_text, ft)
+	if _voyage_card_active and not UI.touch_on:
+		tw = maxf(tw, _tw(_voyage_caption(), fb))
 	if card_need > 1:
 		tw = maxf(tw, _tw("%d / %d" % [card_have, card_need], fb))
 	if card_mix:
@@ -4532,6 +4542,20 @@ func _card_width() -> float:
 	if not UI.touch_on:
 		return CARD_ICON + 16.0 + tw + 12.0
 	return 8.0 + _card_icon() + 12.0 + tw + 12.0
+
+
+func _voyage_caption() -> String:
+	if card_need > 1:
+		return "%s · %s" % [_voyage_progress(), tracker_title]
+	return tracker_title
+
+
+func _voyage_progress() -> String:
+	return ("%s %d/%d" % [_voyage_counter, card_have, card_need]).strip_edges()
+
+
+func _guide_card_action() -> String:
+	return "Рецепт" if card_text.begins_with("Сделай") else "Показать"
 
 
 ## Заголовок и счётчик, вписанные в карточку: title → body → «…». На телефоне счётчик
@@ -4621,9 +4645,13 @@ func _draw_card(font: Font) -> void:
 		# ПК: те же координаты, что были до телефона. Текст уже вписан, длинная цель не лезет на карту.
 		_text_outlined(font, Vector2(tx, r.position.y + 8.0 + float(ft)), title, ft, C_LINE)
 		if _guide_owns_card():
-			_text_outlined(font, Vector2(tx, r.end.y - 5.0), "Показать", UI.FONT["small"], C_BIO)
+			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _guide_card_action(), UI.FONT["small"], C_BIO)
 		elif card_mix:
 			_draw_mix_row(Vector2(tx, r.position.y + 8.0 + float(ft) + 6.0))
+		elif _voyage_card_active:
+			var sf := _card_sub_font()
+			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text(_voyage_caption(), sf, r.end.x - tx - 8.0),
+					sf, C_BIO)
 		elif card_need > 1:
 			var sf2: int = int(_lay.get("card_sub_font", UI.FONT["body"]))
 			var counter2: String = String(_lay.get("card_counter", "%d / %d" % [card_have, card_need]))
