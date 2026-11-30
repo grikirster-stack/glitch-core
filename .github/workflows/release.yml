@@ -403,5 +403,5 @@ jobs:
             } >> "$notes"
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "ГЛИТЧ-КОРЕ $TAG" --notes-file "$notes" \
+            --title "Мур-Глитч $TAG" --notes-file "$notes" \
             out/*.apk out/*.zip
