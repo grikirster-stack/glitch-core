@@ -70,7 +70,10 @@ func _build_tile_defs() -> void:
 		IDs.T.COPPER_BLOCK: {"solid": true, "hard": 2.4, "drop": IDs.I.COPPER_BLOCK, "light": 0.0, "name": "Медный блок"},
 		IDs.T.IRON_BLOCK: {"solid": true, "hard": 2.8, "drop": IDs.I.IRON_BLOCK, "light": 0.0, "name": "Железный блок"},
 		IDs.T.CRYSTAL_BLOCK: {"solid": true, "hard": 2.6, "drop": IDs.I.CRYSTAL_BLOCK, "light": 0.2, "name": "Кристальный блок"},
-		IDs.T.LIGHT_CRYSTAL: {"solid": true, "hard": 0.6, "drop": IDs.I.LAMP, "light": 1.0, "name": "Светокристалл"},
+		# Фонарь (бывший светокристалл, id тот же — старые сохранения светят фонарями):
+		# ставится в любую свободную клетку, забирается копкой; твёрдый, как фонарь в
+		# Майнкрафте, — на нём можно стоять, луч он задерживает (главы «Свет» на этом стоят).
+		IDs.T.LIGHT_CRYSTAL: {"solid": true, "hard": 0.6, "drop": IDs.I.LAMP, "light": 1.0, "name": "Фонарь"},
 		IDs.T.MOSS: {"solid": true, "hard": 0.6, "drop": IDs.I.CLAY, "light": 0.0, "name": "Лишайниковая кочка", "dig": true},
 		IDs.T.RELAY_CORE: {"solid": true, "hard": 999.0, "drop": 0, "light": 0.5, "name": "Релей-ядро"},
 		# --- ADR-001 § 4.4: оборона базы. Поведение шлюза и решётки — #31, здесь только данные.
@@ -254,7 +257,9 @@ func tile_color(id: int) -> Color:
 			return PAL["metal_d"]
 		IDs.T.GLASS:
 			return PAL["water_hi"]
-		IDs.T.LIGHT_CRYSTAL, IDs.T.RELAY_CORE:
+		IDs.T.LIGHT_CRYSTAL:
+			return LANTERN_COLS["y"]
+		IDs.T.RELAY_CORE:
 			return PAL["bio"]
 		IDs.T.STEEL_WALL:
 			return PAL["frame"]
@@ -329,7 +334,7 @@ func _build_item_defs() -> void:
 	_item("Сундук", Color(0.55, 0.36, 0.20), "chest", 10, "machine:Chest")
 	_item("Угольная ТЭЦ", Color(0.35, 0.35, 0.40), "gen", 5, "", 0, true)
 	_item("Солнечная панель", Color(0.25, 0.40, 0.72), "solar", 5, "", 0, true)
-	_item("Светокристалл", Color(1.0, 0.91, 0.64), "lamp", 99, "tile:%d" % IDs.T.LIGHT_CRYSTAL)
+	_item("Фонарь", Color(1.0, 0.91, 0.64), "lamp", 99, "tile:%d" % IDs.T.LIGHT_CRYSTAL)
 
 	_item("Медный блок", Color(0.80, 0.46, 0.26), "block", 99, "", 0, true)
 	_item("Железный блок", Color(0.85, 0.88, 0.92), "block", 99, "", 0, true)
@@ -836,6 +841,47 @@ func _build_glow() -> void:
 			a = pow(a, 2.0)
 			img2.set_pixel(x, y, Color(1.0, 0.92, 0.72, a))
 	glow_texture = ImageTexture.create_from_image(img2)
+
+
+## Фонарь в клетке 16×16 (тот же, что висит на столбиках Мурграда, VillageLamp):
+## o — контур, d/m/l — рама, g — тёмное стекло; y/Y/w — огонёк. Цвета огонька —
+## из списка Emission.glow_colors (d_glow, lava_hi, белый): ночью стекло светится само.
+const LANTERN: PackedStringArray = [
+	"....ooo....",
+	"...o...o...",
+	"....ooo....",
+	".....o.....",
+	"..ooooooo..",
+	".omllllldo.",
+	"ooooooooooo",
+	".odgdgdgdo.",
+	".odyYdYydo.",
+	".odYwdwYdo.",
+	".odYwwwYdo.",
+	".odyYwYydo.",
+	".odgyyygdo.",
+	"ooooooooooo",
+	".ommmmmmmo.",
+	"..ooooooo..",
+]
+const LANTERN_COLS: Dictionary = {
+	"o": Color("#2E2018"), "d": Color("#5A4030"), "m": Color("#7A5A40"), "l": Color("#9A7656"),
+	"g": Color("#B8741E"), "y": Color("#FF9A5C"), "Y": Color("#FFD86E"), "w": Color(1, 1, 1),
+}
+
+
+## Нарисовать фонарь в картинку img, левый верхний угол — (ox, oy).
+static func paint_lantern(img: Image, ox: int, oy: int) -> void:
+	for r in LANTERN.size():
+		var row: String = LANTERN[r]
+		for c in row.length():
+			var ch: String = row[c]
+			if ch == ".":
+				continue
+			var px: int = ox + c
+			var py: int = oy + r
+			if px >= 0 and py >= 0 and px < img.get_width() and py < img.get_height():
+				img.set_pixel(px, py, LANTERN_COLS[ch])
 
 
 func _new_tile() -> Image:
@@ -1718,15 +1764,8 @@ func _paint_built(t: Image, id: int, rng: RandomNumberGenerator) -> void:
 				t.set_pixel(3 + k, 9 - k, Color(1, 1, 1, 0.7))
 				t.set_pixel(4 + k, 12 - k, Color(1, 1, 1, 0.45))
 		IDs.T.LIGHT_CRYSTAL:
-			# Светоблок: клетка с живой светящейся колонией.
-			_rect(t, 0, 0, 16, 16, pal("m_dark"))
-			_rect(t, 4, 3, 8, 10, pal("bio"))
-			_rect(t, 6, 5, 4, 6, pal("bio_core"))
-			_rect(t, 0, 0, 16, 2, fr)
-			_rect(t, 0, 14, 16, 2, fr)
-			for x in [0, 5, 10, 15]:
-				_rect(t, x, 2, 1, 12, fr)
-			_rect(t, 0, 0, 16, 1, fr.lightened(0.2))
+			# Фонарь Мурграда (рисунок детей): кольцо, тёмная рама, огонёк за стеклом.
+			paint_lantern(t, 2, 0)
 		IDs.T.COPPER_BLOCK:
 			_paint_block(t, pal("copper").darkened(0.08), rng)
 			for k in 5:
@@ -2088,11 +2127,7 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			for x in range(7, 9):
 				_px(img, x, 12, Color(0.8, 0.85, 0.9))
 		"lamp":
-			for y in range(3, 11):
-				for x in range(4, 12):
-					_px(img, x, y, c)
-			for x in range(4, 12):
-				_px(img, x, 11, c.darkened(0.4))
+			paint_lantern(img, 2, 0)   # фонарь — как в мире
 		# --- ADR-001 (#24): иконки новых предметов ---
 		"inserter":
 			# Стойка и рука с захватом.

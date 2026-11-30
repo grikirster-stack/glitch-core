@@ -404,8 +404,8 @@ func generate(p_seed: int) -> void:
 		var r: float = rng.randf()
 		if r < 0.045 and biome != Biomes.SNOW and biome != Biomes.HELL:
 			set_tile_raw(x, top - 1, IDs.T.MOSS)
-		elif r < 0.060:
-			set_tile_raw(x, top - 1, IDs.T.LIGHT_CRYSTAL)
+		# r < 0.060 — раньше светокристалл на лугу. Теперь светильник один — фонарь, а
+		# фонари в поле не растут: бросок оставлен, чтобы мир на том же сиде не сдвинулся.
 
 	# --- 8. Руины станции -----------------------------------------------------
 	# Большинство под землёй: прогулка по траве не снимает главы и тайники.
@@ -4292,11 +4292,19 @@ func _place_street(cx: int, floor_y: int, homes: Dictionary) -> void:
 			homes[owner] = Vector2i(left + h.npc_col(), floor_y)
 		x += fp.y - fp.x
 		if i < n - 1:
-			# Фонарь по рисунку детей (столбик с фонарём, тёплый свет) — не блок.
+			# Столбик фонаря по рисунку детей — узор улицы, а сам фонарь на его кронштейне —
+			# обычный фонарь-светильник (тайл): светит, его можно забрать и повесить обратно.
+			var lx: int = x + gaps[i + 1] / 2
 			var lamp: VillageLamp = VillageLamp.new()
-			lamp.position = Vector2(float((x + gaps[i + 1] / 2) * TILE) + TILE * 0.5, float(floor_y * TILE))
+			var cell: Vector2i = Vector2i(lx + 1, floor_y - VillageLamp.LANTERN_ROW)
+			if is_protected(cell) or get_tile_v(cell) != IDs.T.AIR:
+				lamp.side = -1
+				cell = Vector2i(lx - 1, floor_y - VillageLamp.LANTERN_ROW)
+			lamp.position = Vector2(float(lx * TILE) + TILE * 0.5, float(floor_y * TILE))
 			add_world_node(lamp)
 			village_decor.append(lamp)
+			if get_tile_v(cell) == IDs.T.AIR:
+				set_tile_raw(cell.x, cell.y, IDs.T.LIGHT_CRYSTAL)
 		x += gaps[i + 1]
 
 
