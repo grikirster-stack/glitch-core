@@ -658,8 +658,8 @@ func _draw_chest(origin: Vector2) -> void:
 		if not player.inv.slots[i].is_empty():
 			has_pack = true
 			break
-	_button(_take_all_rect(), "Забрать всё", has_chest)
-	_button(_put_all_rect(), "Сложить всё", has_pack)
+	_button(_take_all_rect(), "Забрать" if UI.touch_on else "Забрать всё", has_chest)
+	_button(_put_all_rect(), "Сложить" if UI.touch_on else "Сложить всё", has_pack)
 	_button(_mark_rect(), _mark_label(), _mark_enabled())
 	if UI.touch_on:
 		_button(_move_rect(), "переложить", _quick_latch)
@@ -681,7 +681,7 @@ func _draw_inventory(origin: Vector2) -> void:
 	if _touch_grid():
 		_inv_scroll = clampi(_inv_scroll, 0, _inv_max_scroll())
 		var scrolls: bool = _inv_max_scroll() > 0
-		_text(origin + Vector2(16, inv_y - 6), "ВЫ · верхний ряд — хотбар" + (" · листай пальцем" if scrolls else ""),
+		_text(origin + Vector2(16, inv_y - 6), "ВЫ · листай пальцем ▲▼" if scrolls else "ВЫ · верхний ряд — хотбар",
 				300, UI.FONT["small"], C_HEAD)
 		_button(_inspect_rect(), "осмотр", not _inspect.is_empty())
 		_button(_close_rect(), "закрыть", true)
