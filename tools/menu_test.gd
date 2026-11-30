@@ -325,8 +325,8 @@ class Runner extends Node:
 			counts_ok = counts_ok and Avatar.VARIANTS[i] >= 1 and Avatar.VARIANTS[i] <= Profile.Look.SIZE \
 					and (Avatar.VARIANT_NAMES[i] as Array).size() == Avatar.VARIANTS[i]
 		_ok("VARIANTS: 4 части, 1..16 вариантов, подписи есть", counts_ok, str(Avatar.VARIANTS))
-		_ok("V4 и котики: 16 цветов (окрасов), 4 шлема и 4 головы котика, 4 аксессуара, 4 ранца",
-				Avatar.VARIANTS == PackedInt32Array([16, 8, 4, 4]) and Avatar.SUIT_COLORS.size() == 16
+		_ok("V4 и котики: 16 цветов (окрасов), 4 шлема и 4 головы котика, 5 одёжек (с грибной шляпкой), 4 ранца",
+				Avatar.VARIANTS == PackedInt32Array([16, 8, 5, 4]) and Avatar.SUIT_COLORS.size() == 16
 				and Avatar.CAT_COATS.size() == 16)
 		var cat_names: Dictionary = {}
 		for c in Avatar.CAT_COATS:

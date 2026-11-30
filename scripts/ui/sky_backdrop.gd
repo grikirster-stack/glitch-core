@@ -39,6 +39,12 @@ const SKY_DUSK_SNOW: Array[Color] = [Color("#4A5A86"), Color("#E8A890")]
 const SKY_NIGHT_SNOW: Array[Color] = [Color("#0E1426"), Color("#26324C")]
 const FAR_SNOW: Color = Color("#C6D4E4")
 const FAR2_SNOW: Color = Color("#A8BAD0")
+## Грибной лес: сиреневое небо с бирюзовым горизонтом, лиловые дали.
+const SKY_DAY_MUSH: Array[Color] = [Color("#B49AD8"), Color("#DCEAE6")]
+const SKY_DUSK_MUSH: Array[Color] = [Color("#3C2C6A"), Color("#D088B8")]
+const SKY_NIGHT_MUSH: Array[Color] = [Color("#0E0A1E"), Color("#24183E")]
+const FAR_MUSH: Color = Color("#B49ACC")
+const FAR2_MUSH: Color = Color("#9478B4")
 
 ## Ширина периода силуэтов, px мира: дальний план (мезы) и средний (исполины).
 const FAR_W: int = 640
@@ -271,11 +277,7 @@ func _ready() -> void:
 	_mat.set_shader_parameter("bio", _v3(DB.pal("bio")))
 	_mat.set_shader_parameter("glow1", _v3(DB.pal("m_glow")))
 	_mat.set_shader_parameter("glow2", _v3(DB.pal("d_glow")))
-	# Стена: основа биома в тени, к его тени ещё темнее (style_concepts._backwall).
-	var bios: Array = [["s_base", "s_dark"], ["m_base", "m_dark"], ["d_base", "d_dark"]]
-	for i in 3:
-		_mat.set_shader_parameter("wall%d" % i, _v3(DB.pal(bios[i][0]).darkened(0.42)))
-		_mat.set_shader_parameter("wall%dd" % i, _v3(DB.pal(bios[i][1]).darkened(0.6)))
+	_set_walls()
 	_rebuild_relief()
 	World.explored_reset.connect(_rebuild_relief)
 
@@ -351,16 +353,40 @@ func _update_phase() -> void:
 		_mat.set_shader_parameter(k, _v3(_pal[0][k] * w.x + _pal[1][k] * w.y + _pal[2][k] * w.z))
 
 
+## Стена за прокопом: основа биома в тени, к его тени ещё темнее (style_concepts._backwall).
+## Верхний слой — земля биома мира (снег — мёрзлая глина, грибной лес — сиреневая).
+func _set_walls() -> void:
+	if _mat == null:
+		return
+	var top: Array = {Biomes.SNOW: ["frost", "frost_d"], Biomes.MUSHROOM: ["myc", "myc_d"]}.get(World.biome, ["s_base", "s_dark"])
+	var bios: Array = [top, ["m_base", "m_dark"], ["d_base", "d_dark"]]
+	for i in 3:
+		_mat.set_shader_parameter("wall%d" % i, _v3(DB.pal(bios[i][0]).darkened(0.42)))
+		_mat.set_shader_parameter("wall%dd" % i, _v3(DB.pal(bios[i][1]).darkened(0.6)))
+
+
 ## Цвета неба и силуэтов по фазам — формулы концепта (style_concepts.gd).
 func _build_palettes() -> void:
 	_pal.clear()
 	_pal_biome = World.biome
-	var snow: bool = _pal_biome == "snow"
-	var s_dark: Color = DB.pal("frost_d") if snow else DB.pal("s_dark")
-	var far: Color = FAR_SNOW if snow else FAR
-	var far2: Color = FAR2_SNOW if snow else FAR2
+	var s_dark: Color = DB.pal("s_dark")
+	var far: Color = FAR
+	var far2: Color = FAR2
+	var skies: Array = [SKY_DAY, SKY_DUSK, SKY_NIGHT]
+	match _pal_biome:
+		Biomes.SNOW:
+			s_dark = DB.pal("frost_d")
+			far = FAR_SNOW
+			far2 = FAR2_SNOW
+			skies = [SKY_DAY_SNOW, SKY_DUSK_SNOW, SKY_NIGHT_SNOW]
+		Biomes.MUSHROOM:
+			s_dark = DB.pal("myc_d")
+			far = FAR_MUSH
+			far2 = FAR2_MUSH
+			skies = [SKY_DAY_MUSH, SKY_DUSK_MUSH, SKY_NIGHT_MUSH]
+	_set_walls()
 	for i in 3:
-		var sk: Array[Color] = ([SKY_DAY_SNOW, SKY_DUSK_SNOW, SKY_NIGHT_SNOW] if snow else [SKY_DAY, SKY_DUSK, SKY_NIGHT])[i]
+		var sk: Array[Color] = skies[i]
 		var top: Color = sk[0]
 		var hor: Color = sk[1]
 		var f1: Color = far.lerp(hor, 0.45)

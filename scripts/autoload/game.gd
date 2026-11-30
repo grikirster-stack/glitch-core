@@ -1162,8 +1162,9 @@ func chop_plant(p, i: int) -> String:
 	var seeds: int = 1
 	if grown_up and randf() < float(info.get("seed2", 0.0)):
 		seeds = 2
+	var log_item: int = int(info.get("log_item", IDs.I.LOG))   # гигантский гриб — шляпки
 	if logs > 0:
-		p.spawn_item(IDs.I.LOG, logs, at + Vector2(-6.0, 0.0))
+		p.spawn_item(log_item, logs, at + Vector2(-6.0, 0.0))
 	p.spawn_item(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0))
 	if int(flora[i]) > 0 and grown_up:
 		p.spawn_item(int(info["item"]), int(flora[i]), at + Vector2(0.0, -6.0))
@@ -1174,7 +1175,9 @@ func chop_plant(p, i: int) -> String:
 	if Net.is_host():
 		_send_flora()
 		_flora_dirty = false
-	var tail: String = (" и брёвна: %d" % logs) if logs > 0 else ""
+	var tail: String = ""
+	if logs > 0:
+		tail = (" и брёвна: %d" % logs) if log_item == IDs.I.LOG else (" и %s: %d" % [DB.item_name(log_item).to_lower(), logs])
 	return "Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!" % [
 			String(info["name"]), seeds, tail]
 

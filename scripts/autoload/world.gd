@@ -337,10 +337,11 @@ func generate(p_seed: int) -> void:
 	# Деревья не жмутся друг к другу: между соседними стволами держим
 	# минимальный зазор, иначе лес превращается в сплошную стену.
 	var last_tree_x: int = -TREE_MIN_GAP
-	var snowy: bool = biome == "snow"   # снежный мир: вместо свечников — ёлочки (_place_plants)
+	# Снежный мир и грибной лес: вместо свечников — ёлочки и гигантские грибы (_place_plants).
+	var own_trees: bool = not Biomes.native_trees(biome)
 	for x in range(2, W - 2):
 		# Вокруг базы деревьев нет: площадку всё равно выровняют и вычистят.
-		if absi(x - W / 2) <= 18 or snowy:
+		if absi(x - W / 2) <= 18 or own_trees:
 			continue
 		var top: int = surface[x]
 		if get_tile(x, top) != IDs.T.GRASS:
@@ -358,7 +359,7 @@ func generate(p_seed: int) -> void:
 		if get_tile(x, top - 1) != IDs.T.AIR:
 			continue
 		var r: float = rng.randf()
-		if r < 0.045 and not snowy:
+		if r < 0.045 and biome != Biomes.SNOW:
 			set_tile_raw(x, top - 1, IDs.T.MOSS)
 		elif r < 0.060:
 			set_tile_raw(x, top - 1, IDs.T.LIGHT_CRYSTAL)
@@ -3234,7 +3235,7 @@ var _bio_deep: PackedInt32Array = PackedInt32Array()    # с какой стро
 ## Границы биомов по колонкам: от рельефа, с неровной «ступенькой» ±1–2 клетки
 ## (пары колонок), чтобы граница не была линейкой. Зовётся после генерации и загрузки.
 func _build_biome_rows() -> void:
-	_bio_surface = 3 if biome == "snow" else 0
+	_bio_surface = Biomes.atlas_surface(biome)
 	Village.biome = biome
 	_bio_mid.resize(W)
 	_bio_deep.resize(W)
@@ -3253,7 +3254,7 @@ func biome_at(x: int, y: int) -> int:
 	return 2 if y >= _bio_deep[x] else (1 if y >= _bio_mid[x] else 0)
 
 
-## Атласный «биом» поверхности: 0 — обычный, 3 — снежный мир (снег и снежные шапки).
+## Атласный «биом» поверхности (Biomes.atlas_surface): 0 — луг, 3 — снег, 4 — мицелий.
 var _bio_surface: int = 0
 
 
@@ -4067,9 +4068,7 @@ func _place_plants() -> void:
 				var gx: int = left + int(gp[1])
 				_add_plant(String(gp[0]), gx, ground)
 				taken.append(gx)
-	var kinds: Array = ["bush", "bush", "apple", "apple", "sakura"]
-	if biome == "snow":
-		kinds = ["spruce", "spruce", "spruce", "bush"]
+	var kinds: Array = Biomes.plant_kinds(biome)
 	var tries: int = 0
 	while plants.size() < PLANTS_WILD + 4 and tries < 400:
 		tries += 1
@@ -4096,7 +4095,7 @@ func _place_plants() -> void:
 			continue
 		_add_plant(String(kinds[r.randi_range(0, kinds.size() - 1)]), x, ground)
 		taken.append(x)
-	if biome != "snow":
+	if Biomes.native_trees(biome):
 		_place_palms(r, taken)
 
 
@@ -4384,9 +4383,10 @@ func apply_plant_specs(specs: Array) -> void:
 
 
 func _add_plant(kind: String, x: int, ground: int) -> void:
-	# Снежный мир: вместо сакур, яблонь и пальм — ёлочки (у деревни и в садиках тоже).
-	if biome == "snow" and kind in ["sakura", "apple", "palm"]:
-		kind = "spruce"
+	# Снежный мир и грибной лес: вместо сакур, яблонь и пальм — ёлочки и гигантские
+	# грибы (у деревни и в садиках тоже).
+	if Biomes.tree_swap(biome) != "" and kind in ["sakura", "apple", "palm"]:
+		kind = Biomes.tree_swap(biome)
 	var base: Vector2 = Vector2(float(x * TILE) + TILE * 0.5, float(ground * TILE))
 	var p: Plant = Plant.create(kind, plants.size(), base)
 	add_world_node(p)

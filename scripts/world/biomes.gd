@@ -86,6 +86,42 @@ static func cargo(b: String, route_open: bool) -> Dictionary:
 	return out
 
 
+## Атласный «биом» поверхности (DB.BIOMES): 0 — луг, 3 — снег, 4 — мицелий грибного леса.
+static func atlas_surface(b: String) -> int:
+	match b:
+		SNOW:
+			return 3
+		MUSHROOM:
+			return 4
+	return 0
+
+
+## Какие растения сажает генератор мира (вперемешку, с повторами — чаще).
+static func plant_kinds(b: String) -> Array:
+	match b:
+		SNOW:
+			return ["spruce", "spruce", "spruce", "bush"]
+		MUSHROOM:
+			return ["mushroom", "mushroom", "mushroom", "bush"]
+	return ["bush", "bush", "apple", "apple", "sakura"]
+
+
+## Дерево деревни и садиков в этом биоме: сакуры, яблони и пальмы заменяются
+## ёлочкой в снегу и гигантским грибом в грибном лесу ("" — без замены).
+static func tree_swap(b: String) -> String:
+	match b:
+		SNOW:
+			return "spruce"
+		MUSHROOM:
+			return "mushroom"
+	return ""
+
+
+## Деревья-свечники из тайлов и пальмы у озёр — только в биомах без своих деревьев.
+static func native_trees(b: String) -> bool:
+	return tree_swap(b) == ""
+
+
 static func name_of(b: String) -> String:
 	return String(NAMES.get(b, b))
 

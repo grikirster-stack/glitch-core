@@ -17,7 +17,7 @@ const LOOK_PARTS: Array = [4, 4, 0, 3]
 const SCALE: float = 2.0
 const NAME: String = "Большой Мур"
 ## Чем можно угостить.
-const FOODS: Array = [IDs.I.CHERRY, IDs.I.APPLE, IDs.I.COCONUT]
+const FOODS: Array = [IDs.I.CHERRY, IDs.I.APPLE, IDs.I.COCONUT, IDs.I.MUSHROOM]
 
 var state: int = St.WANDER
 var home: Vector2 = Vector2.ZERO

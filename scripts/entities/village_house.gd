@@ -511,6 +511,8 @@ func _pick_slots(slots: Array, n: int, r: RandomNumberGenerator) -> Array:
 func _palette(st: Dictionary, r: RandomNumberGenerator, kind: String) -> Dictionary:
 	var p: Dictionary = st.duplicate()
 	var roofs: Array = st.get("roofs", [st["roof"]])
+	if Village.biome == "mushroom":
+		roofs = MUSH_ROOFS   # грибной лес: крыши-шляпки
 	var roof: Color = roofs[r.randi_range(0, roofs.size() - 1)]
 	p["roof"] = roof
 	p["roof_line"] = roof.darkened(0.18)
@@ -809,6 +811,8 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 			cv.draw_polyline(top_edge, (st["roof"] as Color).lightened(0.25), 1.0)
 			if Village.biome == "snow":
 				_snow_cap(line, th)
+			elif Village.biome == "mushroom":
+				_mush_spots(line, th)
 		"flat":
 			_poly(PackedVector2Array([Vector2(x0 - ovl * 0.5, y0 - 9.0), Vector2(x1 + ovr * 0.5, y0 - 9.0),
 					Vector2(x1 + ovr * 0.5, y0 + 4.0), Vector2(x0 - ovl * 0.5, y0 + 4.0)]), st["roof"], "shingle")
@@ -824,6 +828,26 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 		"ledge":
 			_poly(PackedVector2Array([Vector2(x0 - 8.0, y0 - 3.0), Vector2(x1 + 8.0, y0 - 3.0),
 					Vector2(x1 + 8.0, y0 + 6.0), Vector2(x0 - 8.0, y0 + 6.0)]), st["roof"], "shingle")
+
+
+## Грибной лес: крыши — шляпки грибов (мухомор, сиреневая, янтарная) в пятнышках.
+const MUSH_ROOFS: Array = [Color("#E0483E"), Color("#A880E0"), Color("#F2A03A")]
+const MUSH_SPOT: Color = Color("#FFF4EA")
+
+
+## Пятнышки по полосе крыши: через неравные промежутки, круглые 3×2 и 2×2.
+func _mush_spots(line: PackedVector2Array, th: float) -> void:
+	for seg in line.size() - 1:
+		var a: Vector2 = line[seg]
+		var b: Vector2 = line[seg + 1]
+		var n: int = maxi(1, int(a.distance_to(b) / 14.0))
+		for k in n:
+			var f: float = (float(k) + 0.5 + 0.3 * sin(float(k * 7 + seg))) / float(n)
+			var p: Vector2 = a.lerp(b, clampf(f, 0.05, 0.95)) + Vector2(0.0, -th * 0.4 + 4.0 + float((k * 5) % 7))
+			var big: bool = (k + seg) % 2 == 0
+			cv.draw_rect(Rect2(p.round(), Vector2(3.0 if big else 2.0, 2.0)), MUSH_SPOT)
+			if big:
+				cv.draw_rect(Rect2(p.round() + Vector2(1.0, -1.0), Vector2(1.0, 1.0)), MUSH_SPOT)
 
 
 ## Снежный мир: снег лежит по верху крыши толстым валиком, со свеса — сосульки.

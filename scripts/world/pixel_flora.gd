@@ -22,6 +22,17 @@ const PAL: Dictionary = {
 	# Биом «Снег»: ёлочка (хвоя) и снег на лапах — его тона и для падающих снежинок.
 	"spruce": ["#7FBF8A", "#4E9E6A", "#2F8058", "#226A4C", "#18553E", "#103E2E"],
 	"snowcap": ["#FFFFFF", "#F2F6FB", "#E2ECF6", "#C9D6E6", "#A9C6E8", "#8EAFD6"],
+	# Биом «Грибной лес»: шляпки гигантских грибов — мухомор, сиреневый и янтарный.
+	"mush_red": ["#FFB09A", "#F47A62", "#E0483E", "#C23A36", "#A8302E", "#7E2228"],
+	"mush_violet": ["#E6C8FF", "#C6A8F0", "#A880E0", "#8C62C8", "#6E48A8", "#523486"],
+	"mush_amber": ["#FFE6A0", "#FFC860", "#F2A03A", "#D8802E", "#B05E26", "#84421E"],
+	# Ножка гриба: блик, середина, тень, край.
+	"stalk": ["#FFF8EC", "#F2E6D0", "#D8C8AE", "#AE9C84", "#86765F", "#5E5244"],
+}
+## Пятна на шляпке: белые у мухомора (Color.WHITE — ночью светятся, Emission),
+## бирюзовые m_glow у сиреневого (тоже светятся), кремовые у янтарного (не светятся).
+const MUSH_SPOTS: Dictionary = {
+	"mush_red": "#FFFFFF", "mush_violet": "#7FE6D2", "mush_amber": "#FFF4D8",
 }
 ## Кора: блик, середина, тень, край.
 const BARK: Dictionary = {
@@ -90,6 +101,14 @@ static func tree(v: String) -> Dictionary:
 			_trunk(body, 20, 5.0, 4.0, bark5, 0.0, 1)
 			_spruce(crown, _cols(PAL["spruce"]), _cols(PAL["snowcap"]))
 			d = {"crown_c": Vector2(0, -58), "pal": "snowcap", "fruit_y": 22.0}
+		"mushroom_red", "mushroom_violet", "mushroom_amber":
+			# Гигантский гриб грибного леса: ножка с юбочкой, шляпка-купол с пятнами.
+			var key: String = "mush_" + v.get_slice("_", 1)
+			var hgt: int = {"mushroom_red": 62, "mushroom_violet": 72, "mushroom_amber": 54}[v]
+			_mush_stalk(body, hgt, _cols(PAL["stalk"]))
+			_mush_cap(crown, GY - hgt, {"mushroom_red": 42, "mushroom_violet": 34, "mushroom_amber": 46}[v],
+					_cols(PAL[key]), Color(String(MUSH_SPOTS[key])), v.length())
+			d = {"crown_c": Vector2(0, -hgt - 10), "pal": key, "fruit_y": float(hgt + 10)}
 		"apple":
 			var bark2: PackedColorArray = _cols(BARK["green"])
 			_trunk(body, 50, 6.0, 5.0, bark2, 0.0, 2)
@@ -170,6 +189,88 @@ static func _spruce(img: Image, pal: PackedColorArray, snow: PackedColorArray) -
 	var top_y: int = GY - 16 - (tiers - 1) * 17 - 24
 	for p in [Vector2i(0, -2), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(0, 0)]:
 		img.set_pixel(CX + p.x, top_y + p.y, Color("#FFD84A"))
+
+
+## Ножка гигантского гриба: снизу шире (12 px), к шляпке уже (8 px), свет слева;
+## на двух третях — юбочка с подтёками, у земли — бугорок и корешки мицелия.
+static func _mush_stalk(img: Image, hgt: int, st: PackedColorArray) -> void:
+	for yy in hgt:
+		var t: float = float(yy) / float(maxi(1, hgt - 1))
+		var w: float = 6.5 - 2.5 * t + (3.0 * float(4 - yy) / 4.0 if yy < 4 else 0.0)
+		var y: int = GY - yy
+		var x0: int = int(round(float(CX) - w))
+		var x1: int = int(round(float(CX) + w))
+		for x in range(x0, x1 + 1):
+			var u: float = float(x - x0) / maxf(1.0, float(x1 - x0))
+			var tone: int = clampi(int(u * 3.5), 0, 3)
+			if h(x, y, 21) < 0.07:
+				tone = mini(tone + 1, 4)
+			img.set_pixel(x, y, st[5] if x == x0 or x == x1 else st[tone])
+	# Юбочка: волнистое кольцо шире ножки, с тенью снизу.
+	var ry: int = GY - int(float(hgt) * 0.68)
+	for x in range(CX - 9, CX + 10):
+		var drop: int = 2 + (1 if (x + 1) % 4 == 0 else 0)
+		for k in drop:
+			img.set_pixel(x, ry + k, st[1] if k == 0 else st[2])
+		img.set_pixel(x, ry + drop, st[4])
+	img.set_pixel(CX - 10, ry + 1, st[5])
+	img.set_pixel(CX + 10, ry + 1, st[5])
+	# Корешки мицелия у земли.
+	for k in [-12, -9, 9, 12]:
+		img.set_pixel(CX + k, GY, Color("#9A72D0"))
+		img.set_pixel(CX + k + (1 if k > 0 else -1), GY, Color("#C6A8F0"))
+
+
+## Шляпка: купол-полуэллипс с центром основания (CX, base_y), полуширина rx; тон от
+## блика слева сверху к тени справа; снизу пластинки; пятна — кружками 2–4 px.
+static func _mush_cap(img: Image, base_y: int, rx: int, pal: PackedColorArray, spot: Color, s: int) -> void:
+	var ry: float = float(rx) * 0.62
+	for yy in range(0, int(ry) + 1):
+		var y: int = base_y - yy
+		var half: float = float(rx) * sqrt(maxf(0.0, 1.0 - pow(float(yy) / ry, 2.0)))
+		var x0: int = int(round(float(CX) - half))
+		var x1: int = int(round(float(CX) + half))
+		for x in range(x0, x1 + 1):
+			if x < 0 or x >= W or y < 0:
+				continue
+			# Свет слева сверху: тон по наклону к блику.
+			var lx: float = (float(x - CX) + float(rx) * 0.35) / float(rx)
+			var ly: float = float(yy) / ry
+			var lit: float = clampf(0.55 - lx * 0.5 + ly * 0.45, 0.0, 1.0)
+			var tone: int = clampi(5 - int(lit * 5.5), 0, 5)
+			if h(x, y, 33 + s) < 0.06:
+				tone = mini(tone + 1, 5)
+			var c: Color = pal[tone]
+			if x == x0 or x == x1 or yy == int(ry):
+				c = pal[5]
+			img.set_pixel(x, y, c)
+	# Пластинки снизу: тёмная полоса 3 px с прожилками, уже шляпки.
+	for yy in 3:
+		var y2: int = base_y + 1 + yy
+		var half2: float = float(rx) * (0.92 - 0.12 * float(yy))
+		for x in range(int(round(CX - half2)), int(round(CX + half2)) + 1):
+			var g: Color = Color("#E8D8C0") if (x % 3 != 0) else Color("#B8A68E")
+			img.set_pixel(x, y2, g.darkened(0.12 * float(yy)))
+	# Пятна.
+	var n: int = 7 + rx / 10
+	for k in n:
+		var a: float = h(k, s, 91)
+		var b: float = h(k, s, 92)
+		var px: int = CX + int((a * 2.0 - 1.0) * float(rx) * 0.78)
+		var dy: float = b * ry * 0.85 + 3.0
+		var py: int = base_y - int(dy)
+		# Только внутри купола (с отступом от края).
+		var lim: float = float(rx) * sqrt(maxf(0.0, 1.0 - pow(dy / ry, 2.0))) - 3.0
+		if absf(float(px - CX)) > lim:
+			continue
+		var r: int = 1 + int(h(k, s, 93) * 2.2)
+		for oy in range(-r, r + 1):
+			for ox in range(-r - 1, r + 2):
+				if Vector2(float(ox) * 0.8, float(oy)).length() <= float(r) + 0.2:
+					var qx: int = px + ox
+					var qy: int = py + oy
+					if qx >= 0 and qx < W and qy >= 0 and qy < base_y:
+						img.set_pixel(qx, qy, spot)
 
 
 ## Цветочный куст (рисунок детей — зелёные плети с розовыми цветочками): кочка листвы.
