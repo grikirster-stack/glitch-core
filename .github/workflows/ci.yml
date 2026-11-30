@@ -135,19 +135,20 @@ jobs:
           if-no-files-found: ignore
 
   # Игровые сценарии (tools/scenarios, issue #71): бот играет через шов ввода.
-  # Весь реестр (--scenario=all) с кампанией идёт ~18 мин на сид, поэтому сиды и
-  # части реестра (--scenario-shard=K/3: каждый третий сценарий) — параллельными
-  # джобами матрицы. fail-fast выключен: провал в одной джобе не должен прятать
+  # Весь реестр (--scenario=all) с кампанией идёт ~32 мин на сид (замер 30.11.2026),
+  # поэтому сиды и части реестра (--scenario-shard=K/4, поровну по времени —
+  # ScenarioRunner.CI_SECONDS) — параллельными джобами матрицы. При трёх частях
+  # самая долгая шла 12 мин и упиралась в лимит шага. fail-fast выключен: провал в одной джобе не должен прятать
   # результат остальных.
   scenarios:
-    name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
+    name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         seed: [31337, 4242, 12345]
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -167,12 +168,12 @@ jobs:
 
       # Лог — в файл и в артефакт: при провале видно весь прогон, а в конце шага
       # печатаются только провалы с именем сценария.
-      - name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
+      - name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/4)
         timeout-minutes: 12
         run: |
           set +e -o pipefail   # не выходить на провале: сначала напечатать сводку
           mkdir -p .tools
-          godot --headless --path . -- --scenario=all --scenario-shard=${{ matrix.shard }}/3 \
+          godot --headless --path . -- --scenario=all --scenario-shard=${{ matrix.shard }}/4 \
             --seed=${{ matrix.seed }} 2>&1 \
             | tee .tools/scenarios_${{ matrix.seed }}_${{ matrix.shard }}.log
           rc=$?
