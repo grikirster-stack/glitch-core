@@ -1493,8 +1493,12 @@ static func decode_rocket(b: PackedByteArray) -> Dictionary:
 	return v if typeof(v) == TYPE_DICTIONARY else {}
 
 
-static func encode_travel(world_seed: int, biome: String) -> PackedByteArray:
-	return var_to_bytes({"seed": world_seed, "biome": biome})
+## port > 0 — вселенная на своём сервере: переподключиться к этому порту того же адреса.
+static func encode_travel(world_seed: int, biome: String, port: int = 0) -> PackedByteArray:
+	var d: Dictionary = {"seed": world_seed, "biome": biome}
+	if port > 0:
+		d["port"] = port
+	return var_to_bytes(d)
 
 
 static func decode_travel(b: PackedByteArray) -> Dictionary:

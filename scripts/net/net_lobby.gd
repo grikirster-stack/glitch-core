@@ -263,6 +263,8 @@ func _on_session_started() -> void:
 
 
 func _on_session_ended(reason: String) -> void:
+	if Net.hopping:
+		return   # котолёт перелетает на сервер другого биома — не выход в меню
 	last_reason = reason
 	if discovery != null:
 		discovery.stop()
