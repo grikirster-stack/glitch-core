@@ -1556,6 +1556,8 @@ var _task_cell: Vector2i = Vector2i(-1, -1)
 ## объекта); иначе — ближайший к герою. Терминал без питания — цель, только
 ## Питания нет (#170): терминал читается всегда. powered оставлен для HUD.
 func interact_target(powered: Callable = Callable()) -> Dictionary:
+	if not is_inside_tree():
+		return {}   # сессия кончилась, сцена уходит, а HUD ещё дорисовывает кадр
 	var pos: Vector2 = global_position
 	if house != null:
 		return _house_cat_target(pos)
