@@ -18,6 +18,8 @@ const LEASH: float = 900.0
 const SWOOP_MAX: float = 2.2
 ## На рассвете птица исчезает, поднявшись так высоко над поверхностью, клеток.
 const LEAVE_ALT: float = 22.0
+## Утром упёрлась в навес дольше этого, с, — дальше летит сквозь него.
+const LEAVE_STUCK: float = 0.6
 ## Подсветка удара, с.
 const HURT_TIME: float = 0.25
 ## Сколько физических кадров хост помнит путь птицы: взмах героя клиента целится в
@@ -49,6 +51,8 @@ var _state_t: float = 0.0
 var _anchor: Vector2 = Vector2.ZERO
 var _anchor_t: float = 0.0
 var _swoop_at: Vector2 = Vector2.ZERO
+## Сколько секунд утром птица упирается в навес (LEAVE_STUCK).
+var _leave_block: float = 0.0
 ## Марионетка: куда тянуться (последняя строка сети).
 var _net_target: Vector2 = Vector2.ZERO
 ## Хост: последние TRAIL_N точек пути (старые — в начале).
@@ -111,11 +115,29 @@ func _physics_process(delta: float) -> void:
 		want = Vector2.ZERO
 	want.y += sin(flap * 0.5) * 14.0
 	vel = vel.move_toward(want, 520.0 * delta)
+	# Утром, застряв под навесом (днище небесного островка, нависшая скала) дольше
+	# LEAVE_STUCK, птица улетает сквозь него: стая обязана покинуть мир до полудня.
+	if state == St.LEAVE and _leave_block >= LEAVE_STUCK:
+		global_position += vel * delta
+		if global_position.y < _surface_y(global_position.x) - LEAVE_ALT * World.TILE:
+			alive = false
+			queue_free()
+		return
 	var res: Dictionary = World.move_body(global_position, vel * delta, SIZE, true)
 	global_position = res["position"]
+	if state == St.LEAVE and (res["hit_x"] or res["hit_y"]):
+		_leave_block += delta
 	if res["hit_x"] or res["hit_y"]:
-		# Упёрлась в склон или дерево: вверх, нырок сорван.
-		vel.y = -Balance.BIRD_SPEED
+		if res["hit_y"] and vel.y < 0.0:
+			# Потолок над головой (днище небесного островка, нависшая скала): вверх не
+			# пробиться — в сторону, пока не выйдет из-под навеса. Раньше птица билась
+			# вверх и висела под островком до утра и после.
+			vel = Vector2(float(facing) * Balance.BIRD_SPEED * 1.5, 0.0)
+		else:
+			# Упёрлась в склон или дерево: вверх, нырок сорван.
+			vel.y = -Balance.BIRD_SPEED
+		if res["hit_x"]:
+			facing = -facing
 		if state == St.SWOOP:
 			_set_state(St.CLIMB)
 	if vel.x < -6.0:
