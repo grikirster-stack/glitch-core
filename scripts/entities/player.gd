@@ -2728,8 +2728,8 @@ func _draw() -> void:
 	elif tired() and not sleeping:
 		# Устал: время от времени над головой проплывает «z».
 		var ph: float = fmod(_breath * 0.35, 1.0)
-		if ph < 0.45:
-			_draw_zzz(Vector2(float(facing) * 6.0, -18.0 - ph * 10.0), 1.0 - ph * 2.0)
+		if ph < 0.6:
+			_draw_zzz(Vector2(float(facing) * 6.0, -18.0 - ph * 10.0), 1.0 - ph * 1.4)
 	# Под водой — пузырьки от мордочки вверх.
 	if head_in_water():
 		for k in 3:
@@ -2755,7 +2755,10 @@ func _draw_sleepy_eyes(lay: Dictionary, closed: bool) -> void:
 			draw_rect(e, coat)
 			draw_rect(Rect2(e.position.x, e.end.y - 1.0, e.size.x, 1.0), Color("#2A1E24"))
 		else:
-			draw_rect(Rect2(e.position, Vector2(e.size.x, ceilf(e.size.y * 0.5))), coat)
+			# Веко наполовину: шерсть сверху и тёмная кромка века.
+			var lid: float = ceilf(e.size.y * 0.5)
+			draw_rect(Rect2(e.position, Vector2(e.size.x, lid)), coat)
+			draw_rect(Rect2(e.position + Vector2(0.0, lid), Vector2(e.size.x, 1.0)), Color("#2A1E24"))
 
 
 ## «z Z» над спящим (или одна «z» у уставшего) — белые пиксельные буквы.
@@ -2763,9 +2766,9 @@ func _draw_zzz(at: Vector2, alpha: float) -> void:
 	var t: float = fmod(_breath * 0.5, 2.0)
 	var c: Color = Color(0.88, 0.92, 1.0, clampf(alpha, 0.0, 1.0))
 	var p1: Vector2 = (at + Vector2(0.0, -t * 4.0)).round()
-	_z_glyph(p1, 3.0, c)
+	_z_glyph(p1, 4.0, c)
 	if alpha >= 1.0:
-		_z_glyph((at + Vector2(-float(facing) * 6.0, -8.0 - t * 4.0)).round(), 4.0, Color(c, 1.0 - t * 0.35))
+		_z_glyph((at + Vector2(-float(facing) * 7.0, -9.0 - t * 4.0)).round(), 5.0, Color(c, 1.0 - t * 0.35))
 
 
 func _z_glyph(p: Vector2, s: float, c: Color) -> void:

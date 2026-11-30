@@ -214,14 +214,36 @@ func _run() -> void:
 			player.set("glide_pitch", -0.8)
 			player.set("facing", 1)
 			player.set("vel", Vector2(180.0, -200.0))
+		elif _find in ["sleep", "collapse", "tired"]:
+			# Усталость и сон: лежанка у лагеря, герой спит на ней (sleep), свалился с ног
+			# рядом (collapse) или зевает (tired).
+			var sp5: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx5: int = sp5.x + 6
+			var by5: int = int(world.surface[bx5]) - 1
+			for dx5 in range(-3, 4):
+				for dy5 in range(0, 4):
+					world.set_tile(bx5 + dx5, by5 - dy5, 0)
+			var mb5 = load("res://scripts/machines/machine_base.gd")
+			mb5.place_machine("CatBed", Vector2i(bx5, by5))
+			var bed5 = world.machines.get(Vector2i(bx5, by5))
+			target = world.cell_to_world(Vector2i(bx5, by5 - 1))
+			player.set("look", Profile.DEFAULT_LOOK)
+			if _find == "sleep":
+				player.set("fatigue", 60.0)
+				player.call("sleep_on_bed", bed5.call("sleep_spot"))
+			elif _find == "collapse":
+				player.set("fatigue", 99.99)
+			else:
+				player.set("fatigue", 80.0)
 		elif _find == "liana":
 			for l in world.get("lianas"):
 				var lv: Vector3i = l
 				if lv.y < int(world.surface[lv.x]) + 2:
 					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
 					break
-		if target.is_finite():
+		if target.is_finite() and _find != "sleep":
 			player.global_position = target + Vector2(30.0, 0.0)
+		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
 			var cam3: Camera2D = player.get("camera")
 			if cam3 != null:
@@ -247,6 +269,8 @@ func _run() -> void:
 		hud.set("tutorial_text", "")
 		hud.set("notes", [])
 	await _frames(10)
+	if _find in ["sleep", "collapse", "tired"]:
+		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.
 		var fx2 = root.get_node("UI").get("fireworks")

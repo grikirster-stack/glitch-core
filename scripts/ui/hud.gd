@@ -318,7 +318,7 @@ func _draw_sleep_overlay(font: Font, w: float, h: float) -> void:
 	else:
 		var span: float = Balance.FATIGUE_MAX - Balance.SLEEP_GROUND_WAKE
 		var got: float = clampf((Balance.FATIGUE_MAX - player.fatigue) / span, 0.0, 1.0)
-		line = "Свалился с ног… встанет через %d %%" % int((1.0 - got) * 100.0)
+		line = "Свалился с ног… сил набирается: %d %%" % int(got * 100.0)
 	var fs: int = UI.FONT["body"]
 	var lw: float = _tw(line, fs)
 	_text_outlined(font, Vector2((w - lw) * 0.5, h * 0.36 + 30.0), line, fs, Color(C_LINE, 0.9))
