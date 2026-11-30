@@ -166,6 +166,60 @@ func _run() -> void:
 			world.set_tile(lx + 10, g - 2, int(IDs.T.LIGHT_DOOR))
 			player.global_position = world.cell_to_world(Vector2i(lx - 1, g - 1))
 			target = world.cell_to_world(Vector2i(lx + 5, g - 4))
+		elif _find == "ski" or _find == "ski_air":
+			# Горнолыжный курорт (docs/ski.md): склон из горок ◣, выкат, трамплин ◢ и
+			# котик на санках (ski) или на сноуборде в сальто над трамплином (ski_air).
+			var sx0: int = vc.x + 34
+			var g0: int = int(world.surface[sx0])
+			var top: int = g0 - 12
+			for x in range(sx0 - 2, sx0 + 30):
+				for y in range(top - 8, g0 + 1):
+					world.set_tile(x, y, 0)
+				world.set_tile(x, g0, int(IDs.T.SNOW))
+			for x in range(sx0, sx0 + 5):
+				for y in range(top, g0):
+					world.set_tile(x, y, int(IDs.T.SNOW))
+			for i in 9:
+				world.set_tile(sx0 + 5 + i, top + i, int(IDs.T.SNOW_RAMP_L))
+				for y in range(top + i + 1, g0):
+					world.set_tile(sx0 + 5 + i, y, int(IDs.T.SNOW))
+			var run: int = top + 9
+			for x in range(sx0 + 14, sx0 + 30):
+				for y in range(run, g0):
+					world.set_tile(x, y, int(IDs.T.SNOW))
+			var jx: int = sx0 + 20
+			world.set_tile(jx, run - 1, int(IDs.T.SNOW_RAMP_R))
+			world.set_tile(jx + 1, run - 2, int(IDs.T.SNOW_RAMP_R))
+			world.set_tile(jx + 1, run - 1, int(IDs.T.SNOW))
+			world.set_tile(jx + 2, run - 2, int(IDs.T.SNOW_HALF))
+			for x in range(jx + 3, sx0 + 30):
+				for y in range(run, g0):
+					world.set_tile(x, y, 0)
+			world.reveal_around(Vector2i(sx0 + 12, top), 40)
+			var inv = player.get("inv")
+			var gear: int = int(IDs.I.SLED) if _find == "ski" else int(IDs.I.SNOWBOARD)
+			inv.slots[0] = ItemStack.new(gear, 1)
+			inv.selected = 0
+			player.set("facing", 1)
+			for p in world.get("plants"):
+				var px: float = (p as Node2D).global_position.x
+				if px > float((sx0 - 4) * 16) and px < float((sx0 + 32) * 16):
+					(p as Node2D).visible = false
+			if _find == "ski":
+				# Стоит на горке ◣ углом: левый край тела — на снегу (World.move_hero).
+				player.global_position = Vector2(float((sx0 + 9) * 16 + 10), float((top + 4) * 16 + 4) - 11.0)
+				player.set("vel", Vector2(220.0, 0.0))
+				player.set("on_ground", true)
+				player.set_physics_process(false)
+			else:
+				player.global_position = Vector2(float((jx + 3) * 16), float((run - 5) * 16))
+				player.set("vel", Vector2(260.0, -120.0))
+				player.set("on_ground", false)
+				player.set("_ski_air", true)
+				player.set("ski_trick", 0.3)
+				player.set_physics_process(false)
+			player.call("queue_redraw")
+			target = world.cell_to_world(Vector2i(sx0 + 14, top + 4) if _find == "ski" else Vector2i(jx, run - 4))
 		elif _find == "worm_shaft":
 			# Шахта героя сквозь глиняные пласты (#418): червь появляется в пласте и ползёт.
 			var sx: int = vc.x + 40
@@ -367,7 +421,7 @@ func _run() -> void:
 				if lv.y < int(world.surface[lv.x]) + 2:
 					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
 					break
-		if target.is_finite() and _find != "sleep" and _find != "bakery_in":
+		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski"):
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)

@@ -95,6 +95,16 @@ func _build_tile_defs() -> void:
 		IDs.T.LIGHT_DOOR: {"solid": true, "hard": 3.0, "drop": IDs.I.LIGHT_DOOR, "light": 0.0, "name": "Дверь на луче"},
 		IDs.T.LIGHT_DOOR_OPEN: {"solid": false, "hard": 3.0, "drop": IDs.I.LIGHT_DOOR, "light": 0.0,
 				"name": "Дверь на луче (открыта)"},
+		# Горнолыжный курорт (docs/ski.md): снег ставится блоком, шейпер лепит из него
+		# горки и полублок. Для луча, воды и мобов это целая клетка; герой ходит по самой
+		# поверхности горки (World.move_hero, поле slope). Червь их не роет: склон строили долго.
+		IDs.T.SNOW: {"solid": true, "hard": 0.35, "drop": IDs.I.SNOW, "light": 0.0, "name": "Снежный блок"},
+		IDs.T.SNOW_RAMP_R: {"solid": true, "hard": 0.35, "drop": IDs.I.SNOW, "light": 0.0, "name": "Снежная горка",
+				"slope": SLOPE_R},
+		IDs.T.SNOW_RAMP_L: {"solid": true, "hard": 0.35, "drop": IDs.I.SNOW, "light": 0.0, "name": "Снежная горка",
+				"slope": SLOPE_L},
+		IDs.T.SNOW_HALF: {"solid": true, "hard": 0.3, "drop": IDs.I.SNOW, "light": 0.0, "name": "Снежный полублок",
+				"slope": SLOPE_HALF},
 	}
 	tile_defs[IDs.T.ICE]["slippery"] = true
 	custom_style.clear()
@@ -193,7 +203,62 @@ func tile_hard(id: int) -> float:
 
 
 func tile_drop(id: int) -> int:
+	# Снежный мир: снег и сугробы сверху дают снег — из него строят горки (docs/ski.md).
+	if (id == IDs.T.GRASS or id == IDs.T.MOSS) and World.biome == "snow":
+		return IDs.I.SNOW
 	return int(tile_def(id).get("drop", 0))
+
+
+## Форма снежного тайла для героя (docs/ski.md): 0 — обычная клетка, SLOPE_R — горка ◢
+## (поверхность поднимается вправо), SLOPE_L — горка ◣, SLOPE_HALF — полублок.
+const SLOPE_R: int = 1
+const SLOPE_L: int = 2
+const SLOPE_HALF: int = 3
+
+
+func tile_slope(id: int) -> int:
+	return int(tile_def(id).get("slope", 0))
+
+
+## Высота поверхности снежной формы над низом клетки, px, в точке lx ∈ [0, TILE_SIZE].
+static func slope_height(kind: int, lx: float) -> float:
+	match kind:
+		SLOPE_R:
+			return clampf(lx, 0.0, float(TILE_SIZE))
+		SLOPE_L:
+			return clampf(float(TILE_SIZE) - lx, 0.0, float(TILE_SIZE))
+		SLOPE_HALF:
+			return float(TILE_SIZE) * 0.5
+	return float(TILE_SIZE)
+
+
+## Шейпер: следующая форма снега. Снег и сугробы снежного мира — как снежный блок.
+## -1 — это не снег, шейпер его не берёт.
+func shape_next(id: int) -> int:
+	match id:
+		IDs.T.SNOW:
+			return IDs.T.SNOW_RAMP_R
+		IDs.T.SNOW_RAMP_R:
+			return IDs.T.SNOW_RAMP_L
+		IDs.T.SNOW_RAMP_L:
+			return IDs.T.SNOW_HALF
+		IDs.T.SNOW_HALF:
+			return IDs.T.SNOW
+		IDs.T.GRASS, IDs.T.MOSS:
+			if World.biome == "snow":
+				return IDs.T.SNOW_RAMP_R
+	return -1
+
+
+## Снежная поверхность — по ней едут санки, лыжи и сноуборд: снежные блоки и горки,
+## лёд, а в снежном мире — снег и сугробы.
+func tile_snowy(id: int) -> bool:
+	match id:
+		IDs.T.SNOW, IDs.T.SNOW_RAMP_R, IDs.T.SNOW_RAMP_L, IDs.T.SNOW_HALF, IDs.T.ICE:
+			return true
+		IDs.T.GRASS, IDs.T.MOSS:
+			return World.biome == "snow"
+	return false
 
 
 func tile_light(id: int) -> float:
@@ -278,6 +343,8 @@ func tile_color(id: int) -> Color:
 			return PAL["bio"]
 		IDs.T.ICE:
 			return PAL["ice"]
+		IDs.T.SNOW, IDs.T.SNOW_RAMP_R, IDs.T.SNOW_RAMP_L, IDs.T.SNOW_HALF:
+			return PAL["snow"]
 		IDs.T.MUSH_CAP:
 			return PAL["cap"]
 		IDs.T.CUSTOM_0, IDs.T.CUSTOM_1, IDs.T.CUSTOM_2, IDs.T.CUSTOM_3, IDs.T.CUSTOM_4, \
@@ -433,6 +500,14 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.LEVER, "Рычаг", Color("#B08A5A"), "mirror", 10, "machine:Lever")
 	_add_item_def(IDs.I.BUTTON, "Кнопка", Color("#E0503C"), "lamp", 10, "machine:Button")
 	_add_item_def(IDs.I.LIGHT_DOOR, "Дверь на луче", Color("#7FE6D2"), "door", 99, "tile:%d" % IDs.T.LIGHT_DOOR)
+	# Горнолыжный курорт (docs/ski.md): снег ставится снежным блоком; шейпер не ставится —
+	# ПКМ им по снегу меняет форму клетки (место "shape:" — на телефоне это режим стройки).
+	# Санки, лыжи и сноуборд — в руке: по снегу герой едет (Player._ski).
+	_add_item_def(IDs.I.SNOW, "Снег", PAL["snow"], "snow", 99, "tile:%d" % IDs.T.SNOW)
+	_add_item_def(IDs.I.SHAPER, "Шейпер", Color("#A9C6E8"), "shaper", 1, "shape:snow")
+	_add_item_def(IDs.I.SLED, "Санки", Color("#C0392B"), "sled", 1, "")
+	_add_item_def(IDs.I.SKIS, "Лыжи", Color("#2E86DE"), "skis", 1, "")
+	_add_item_def(IDs.I.SNOWBOARD, "Сноуборд", Color("#8E44AD"), "snowboard", 1, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -549,6 +624,13 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.LEVER, 1, {IDs.I.STONE: 2, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.BUTTON, 2, {IDs.I.STONE: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.LIGHT_DOOR, 2, {IDs.I.LOG: 2, IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
+	# Горнолыжный курорт (docs/ski.md): видно, как только в руках побывал снег (или сам
+	# предмет), а в снежном мире — сразу. Из снега — ещё и лёд: скользкая дорожка.
+	_recipe(IDs.I.SHAPER, 1, {IDs.I.IRON_INGOT: 1, IDs.I.LOG: 1}, "hand", 0.0, "", "snow")
+	_recipe(IDs.I.SLED, 1, {IDs.I.LOG: 4, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "snow")
+	_recipe(IDs.I.SKIS, 1, {IDs.I.LOG: 4, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "snow")
+	_recipe(IDs.I.SNOWBOARD, 1, {IDs.I.LOG: 3, IDs.I.COPPER_INGOT: 1, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "snow")
+	_recipe(IDs.I.ICE, 1, {IDs.I.SNOW: 4}, "hand", 0.0, "", "snow")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -579,6 +661,10 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# (или уже сам блок логики).
 	if String(r.get("reveal", "")) == "light" and not _seen_now(IDs.I.BURNER, who) \
 			and not _seen_now(IDs.I.MIRROR, who) and not _seen_now(out_id, who):
+		return false
+	# Горнолыжный курорт: строка появляется со снегом в руках или в снежном мире.
+	if String(r.get("reveal", "")) == "snow" and World.biome != "snow" and not _seen_now(IDs.I.SNOW, who) \
+			and not _seen_now(out_id, who):
 		return false
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
 	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
@@ -1003,6 +1089,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_lava(t, rng)
 		IDs.T.ICE:
 			_paint_ice(t, rng)
+		IDs.T.SNOW, IDs.T.SNOW_RAMP_R, IDs.T.SNOW_RAMP_L, IDs.T.SNOW_HALF:
+			_paint_snow_shape(t, tile_slope(id), rng)
 		IDs.T.MUSH_CAP:
 			_paint_cap(t, rng)
 		_:
@@ -1156,6 +1244,56 @@ func _paint_snow(t: Image, rng: RandomNumberGenerator) -> void:
 		if rng.randf() < 0.3:
 			t.set_pixel(x, d + 1, pal("snow_d"))
 		t.set_pixel(x, 0, pal("snow_hi"))
+
+
+## Снежный блок и снежные формы шейпера (docs/ski.md): плотный снег пластами, кромка
+## поверхности белая с искрами, низ и дальний край — в голубой тени. Горка — треугольник
+## лесенкой по пикселю: над склоном пусто (видно небо или стену за ней).
+func _paint_snow_shape(t: Image, kind: int, rng: RandomNumberGenerator) -> void:
+	var n: int = TILE_SIZE
+	for x in n:
+		var top: int = 0
+		match kind:
+			SLOPE_R:
+				top = n - 1 - x
+			SLOPE_L:
+				top = x
+			SLOPE_HALF:
+				top = n / 2
+		for y in range(top, n):
+			var depth: int = y - top
+			var c: Color = pal("snow")
+			if depth == 0:
+				c = pal("snow_hi")
+			elif y >= n - 1:
+				c = pal("snow_blue")
+			elif y % 5 == 4 and depth > 2:
+				c = pal("snow_d")   # пласты утоптанного снега
+			elif (kind == SLOPE_R and x == n - 1) or (kind == SLOPE_L and x == 0) \
+					or (kind != SLOPE_R and kind != SLOPE_L and x == n - 1):
+				c = pal("snow_d")   # тень на крутом боку
+			else:
+				var r: float = rng.randf()
+				if r < 0.06:
+					c = pal("snow_d")
+				elif r > 0.95:
+					c = pal("snow_hi")
+			t.set_pixel(x, y, c)
+	# Искорки на поверхности: пара голубых бликов под самой кромкой.
+	for k in 2:
+		var sx: int = rng.randi_range(2, n - 3)
+		var sy: int = 0
+		match kind:
+			SLOPE_R:
+				sy = n - 1 - sx + 2
+			SLOPE_L:
+				sy = sx + 2
+			SLOPE_HALF:
+				sy = n / 2 + 2
+			_:
+				sy = 2
+		if sy < n - 1:
+			t.set_pixel(sx, sy, pal("snow_blue"))
 
 
 ## Лёд: голубой, светлые косые блики и тёмные трещинки.
@@ -2827,6 +2965,70 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 						col = c.darkened(0.28)
 					_px(img, x, y, col)
 					_px(img, 15 - x, y, col)
+		"shaper":
+			# Шейпер: деревянная ручка наискось, стальная лопатка-треугольник ◢ — та самая
+			# горка, которую он лепит из снежного блока; на лопатке — снежок.
+			for i in 7:
+				_px(img, 2 + i, 13 - i, WOOD_D if i % 2 == 0 else WOOD)
+				_px(img, 3 + i, 13 - i, WOOD_HI if i < 3 else WOOD)
+			for y in range(2, 10):
+				for x in range(16 - y + 1, 15):
+					var bc: Color = Color("#C8D2DE")
+					if x == 15 - y + 2:
+						bc = Color("#F2F6FB")
+					elif x == 14 or y == 9:
+						bc = Color("#7E8CA4")
+					_px(img, x, y, bc)
+			_px(img, 12, 5, PAL["snow_hi"])
+			_px(img, 13, 4, PAL["snow"])
+		"sled":
+			# Санки сбоку: красное сиденье из реек, ножки и стальной полоз с завитком спереди.
+			for x in range(2, 13):
+				_px(img, x, 6, c.lightened(0.3))
+				_px(img, x, 7, c)
+				_px(img, x, 8, c.darkened(0.25))
+			for lx in [3, 7, 11]:
+				_px(img, lx, 9, Color("#5E6B78"))
+				_px(img, lx, 10, Color("#5E6B78"))
+			for x in range(1, 14):
+				_px(img, x, 11, Color("#C8D2DE") if x < 12 else Color("#9AA6B6"))
+			_px(img, 14, 10, Color("#C8D2DE"))
+			_px(img, 15, 9, Color("#C8D2DE"))
+			_px(img, 15, 8, Color("#9AA6B6"))
+			_px(img, 14, 7, Color("#9AA6B6"))
+			# верёвочка спереди
+			_px(img, 13, 6, Color("#E8C08A"))
+			_px(img, 14, 5, Color("#E8C08A"))
+		"skis":
+			# Две лыжи наискось, носы загнуты вверх, на середине — крепления.
+			for k in 2:
+				var ox: int = k * 4
+				for i in 11:
+					var x: int = 1 + ox + i
+					var y: int = 13 - i + (0 if i < 9 else 0)
+					_px(img, x, y, c.lightened(0.25) if i % 3 == 0 else c)
+					_px(img, x + 1, y, c.darkened(0.2))
+				_px(img, 12 + ox, 2, c.lightened(0.3))
+				_px(img, 13 + ox, 2, c.lightened(0.3))
+				_px(img, 6 + ox, 8, Color("#2A1E24"))
+				_px(img, 7 + ox, 7, Color("#2A1E24"))
+		"snowboard":
+			# Доска наискось: скруглённые концы, полоса и два крепления.
+			for i in 12:
+				var x: int = 2 + i
+				var y: int = 13 - i
+				for w in range(-1, 2):
+					var bc: Color = c
+					if w == -1:
+						bc = c.lightened(0.28)
+					elif w == 1:
+						bc = c.darkened(0.25)
+					if i == 5 or i == 6:
+						bc = Color("#FFD86E")
+					_px(img, x + w, y + w, bc)
+			for b in [Vector2i(5, 9), Vector2i(10, 4)]:
+				_px(img, b.x, b.y, Color("#2A1E24"))
+				_px(img, b.x + 1, b.y + 1, Color("#2A1E24"))
 		"cat_bed":
 			# Лежанка: плетёная корзинка, розовая подушка, на ней свернулся клубочком «z».
 			for x in range(3, 13):

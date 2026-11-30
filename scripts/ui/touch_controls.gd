@@ -1059,6 +1059,9 @@ func _nearest_pickup(p: Player) -> Vector2i:
 func place_target(p: Player, tap: Vector2) -> Dictionary:
 	var from: Vector2 = p.global_position
 	var c: Vector2i = World.world_to_cell(tap)
+	# Шейпер (docs/ski.md): цель — снежная клетка под пальцем, тап меняет её форму.
+	if DB.item_place(p.inv.selected_stack().id).begins_with("shape:"):
+		return _cell_target(c) if p.can_shape_at(c) else {}
 	if _in_reach(from, c):
 		var m = World.machines.get(c)
 		if (m != null and m.can_turn) or p.can_place_at(c):

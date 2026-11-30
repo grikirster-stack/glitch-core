@@ -193,6 +193,10 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_FOUNTAIN_WISH: "Тап E — бросить цветок: желание",
 	HINT_BED_PICKUP: "Тап E — поспать на лежанке",
 	HINT_TIRED: "Котик устал — пора спать: лежанка или домик",
+	HINT_SHAPE: "Тапни снег — сменить форму: горка, полублок",
+	HINT_SHAPE_SNOW: "Шейпер лепит снег: тапни снежный блок",
+	HINT_RIDE: "Катись с горки! Джойстик вниз — тормоз",
+	HINT_RIDE_SNOW: "Санки едут по снегу — найди горку",
 }
 
 const INTRO_LINES: Array = [
@@ -276,6 +280,11 @@ const HINT_RIPENING: String = "%s: плоды ещё зреют"
 const HINT_GROWING: String = "%s растёт: %d %%"
 const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"
 const HINT_EAT: String = "ПКМ — съесть"
+## Горнолыжный курорт (docs/ski.md).
+const HINT_SHAPE: String = "ПКМ — слепить из снега: горка вверх вправо → влево → полублок → блок"
+const HINT_SHAPE_SNOW: String = "Шейпер лепит снег: наведи на снежный блок или снег"
+const HINT_RIDE: String = "Катись с горки! A / D — толкаться · S — тормоз"
+const HINT_RIDE_SNOW: String = "Санки, лыжи и доска едут по снегу — найди снежную горку"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
 const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"
@@ -1008,9 +1017,14 @@ func _place_hint() -> String:
 		return HINT_EAT
 	if not st.is_empty() and World.seed_kind(st.id) != "":
 		return HINT_PLANT
+	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
+	if not st.is_empty() and Balance.SKI_GEAR.has(st.id):
+		return HINT_RIDE if bool(player.call("on_snow")) or not player.on_ground else HINT_RIDE_SNOW
 	if st.is_empty() or DB.item_place(st.id) == "":
 		return ""
 	var cell: Vector2i = player.building_cell
+	if DB.item_place(st.id).begins_with("shape:"):
+		return HINT_SHAPE if cell.x >= 0 and bool(player.call("can_shape_at", cell)) else HINT_SHAPE_SNOW
 	if cell.x < 0 or not player.can_place_at(cell):
 		return ""
 	if World.cell_to_world(cell).distance_to(player.global_position) > Player.REACH:
