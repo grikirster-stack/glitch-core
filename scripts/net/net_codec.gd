@@ -134,11 +134,12 @@ static func frame_payload(data: PackedByteArray) -> PackedByteArray:
 
 
 # ------------------------------------------------------------------ РУКОПОЖАТИЕ (auth)
-## hello: {proto, build, uid, nick, look}; welcome: {ok, reason, seed, slot,
+## hello: {proto, build, uid, nick, look, skills}; welcome: {ok, reason, seed, slot,
 ## session_name, nick}. Словари простых типов — var_to_bytes без объектов.
 
 const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid": TYPE_INT,
-		"nick": TYPE_STRING, "look": TYPE_INT}
+		"nick": TYPE_STRING, "look": TYPE_INT,
+		"skills": TYPE_INT}   # навыки котика (Skills.pack, PROTO 43)
 const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "seed": TYPE_INT,
 		"slot": TYPE_INT, "session_name": TYPE_STRING, "nick": TYPE_STRING,
 		"mission": TYPE_STRING,   # ADR-004: id главы кампании ("" — свободная игра)
@@ -1388,7 +1389,7 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## TALK — разговор с жителем Мурграда (клиент сам выбрал жителя: котики гуляют у каждого
 ## свои), NAP — вздремнуть на лежанке в домике (здоровье героя клиента считает хост).
 ## VOYAGE — котолёт: действие u8 (Voyage.Act: сесть, выйти, кнопка, построить, куда) · аргумент u8.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE }
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1472,13 +1473,15 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 		InvOp.VOYAGE:
 			s.put_u8(int(d.get("act", 0)) & 0xFF)
 			s.put_u8(int(d.get("arg", 0)) & 0xFF)
+		InvOp.SKILLS:
+			s.put_u16(int(d.get("v", 0)) & 0xFFFF)
 	return s.data_array
 
 
 ## Размер аргументов каждой команды, Б.
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
-		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2}
+		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1503,6 +1506,8 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 			return {"npc": s.get_u8()}
 		InvOp.VOYAGE:
 			return {"act": s.get_u8(), "arg": s.get_u8()}
+		InvOp.SKILLS:
+			return {"v": s.get_u16()}
 	return {"node": s.get_u8()}
 
 

@@ -1267,10 +1267,18 @@ func fish_local(n: int) -> void:
 	var total: int = Profile.add_fish(n)
 	notify("+%d рыбок — всего %d (лавка героя в меню)" % [n, total], Color(1.0, 0.82, 0.5))
 	fish_changed.emit(total)
+	# Хватает на навык котика — подсказать, где учиться (раз за смену).
+	var cheap: int = Skills.cheapest_next(Skills.load_profile())
+	if cheap > 0 and total >= cheap and _skill_hint_day != day_number:
+		_skill_hint_day = day_number
+		notify("Рыбок хватает на навык котика! %s" % ("Пауза → «Навыки котика»" if UI.touch_on
+				else "[K] — навыки котика"), Color(1.0, 0.9, 0.55))
 
 
 ## Сценарии кошелёк не трогают, пока сценарий сам не разрешит.
 var fish_in_scenario: bool = false
+## Смена, в которую уже подсказали «хватает на навык».
+var _skill_hint_day: int = -1
 
 
 ## Клиент: состояние деревни с хоста.

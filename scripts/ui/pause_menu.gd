@@ -53,6 +53,15 @@ var save_button: Button
 var restart_button: Button
 var exit_button: Button
 var quit_button: Button
+## «Навыки котика» (Skills): кнопка в пунктах и своя страница — рыбки и шесть навыков.
+var skills_button: Button
+var skills_box: VBoxContainer
+var skills_fish: Label
+var skills_status: Label
+## Строки навыков: {id, name: Label, line: Label, buy: Button} по Skills.LIST.
+var skill_rows: Array = []
+## Страницу открыли клавишей K (не из паузы): «Назад» закрывает, а не ведёт к пунктам.
+var _skills_direct: bool = false
 ## Предупреждение «забег не сохранён»: подпись и кнопки.
 var confirm_box: VBoxContainer
 var confirm_label: Label
@@ -173,6 +182,8 @@ func refresh() -> void:
 		lines.append("Идёт запись прогона: %s" % ProjectSettings.globalize_path(String(log_node.get("path"))))
 	hint_label.text = "\n".join(lines)
 	title_label.text = "ПАУЗА" if not Net.is_online() else "МЕНЮ"
+	if skills_button != null:
+		skills_button.text = "Навыки котика (рыбок: %d)" % Profile.read_fish(Skills.profile_path)
 
 
 ## Идёт глава кампании в одиночной игре.
@@ -251,6 +262,8 @@ func _input(event: InputEvent) -> void:
 func back() -> void:
 	if confirm_box.visible:
 		_show_items()
+	elif skills_box.visible and not _skills_direct:
+		_show_items()
 	else:
 		close()
 
@@ -302,6 +315,9 @@ func _build() -> void:
 	save_button = _button("Сохранить")
 	save_button.pressed.connect(func() -> void: save_run())
 	_items.add_child(save_button)
+	skills_button = _button("Навыки котика")
+	skills_button.pressed.connect(show_skills.bind(false))
+	_items.add_child(skills_button)
 	restart_button = _button("Начать главу заново")
 	restart_button.pressed.connect(restart_chapter)
 	restart_button.visible = false
@@ -328,6 +344,8 @@ func _build() -> void:
 	confirm_back_button.pressed.connect(_show_items)
 	confirm_box.add_child(confirm_back_button)
 
+	_build_skills(page)
+
 	status_label = _label("", UI.FONT["small"], OK_COLOR)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -338,11 +356,136 @@ func _build() -> void:
 func _show_items() -> void:
 	_items.visible = true
 	confirm_box.visible = false
+	skills_box.visible = false
+	hint_label.visible = true
+	refresh()
 	if visible:
 		continue_button.grab_focus()
 
 
+# ------------------------------------------------------------------ НАВЫКИ КОТИКА
+
+## Страница навыков: рыбки, шесть строк «навык — что даёт — купить», «Назад».
+func _build_skills(page: VBoxContainer) -> void:
+	skills_box = VBoxContainer.new()
+	skills_box.add_theme_constant_override("separation", 6)
+	skills_box.visible = false
+	page.add_child(skills_box)
+	skills_fish = _label("", UI.FONT["body"], Color(1.0, 0.82, 0.5))
+	skills_fish.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	skills_box.add_child(skills_fish)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(COL_W, 300)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	skills_box.add_child(scroll)
+	var rows: VBoxContainer = VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 6)
+	rows.custom_minimum_size = Vector2(COL_W - 12.0, 0)
+	scroll.add_child(rows)
+	skill_rows.clear()
+	for s in Skills.LIST:
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		rows.add_child(row)
+		var text: VBoxContainer = VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.add_theme_constant_override("separation", 0)
+		row.add_child(text)
+		var name_l: Label = _label("", UI.FONT["body"], ACCENT)
+		text.add_child(name_l)
+		var line_l: Label = _label("", UI.FONT["small"], DIM)
+		line_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line_l.custom_minimum_size = Vector2(COL_W - 150.0, 0)
+		text.add_child(line_l)
+		var buy: Button = Button.new()
+		buy.custom_minimum_size = Vector2(124, BUTTON_H * 0.8)
+		buy.focus_mode = Control.FOCUS_ALL
+		buy.pressed.connect(buy_skill.bind(String(s["id"])))
+		row.add_child(buy)
+		skill_rows.append({"id": String(s["id"]), "name": name_l, "line": line_l, "buy": buy})
+	skills_status = _label("", UI.FONT["small"], OK_COLOR)
+	skills_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	skills_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	skills_status.custom_minimum_size = Vector2(COL_W, 0)
+	skills_box.add_child(skills_status)
+	var back_b: Button = _button("Назад")
+	back_b.pressed.connect(back)
+	skills_box.add_child(back_b)
+
+
+## Открыть страницу навыков. direct — клавишей K из игры (пауза открывается сама).
+func show_skills(direct: bool = false) -> void:
+	if not visible:
+		open()
+		if not visible:
+			return
+	_skills_direct = direct
+	_items.visible = false
+	confirm_box.visible = false
+	hint_label.visible = false
+	skills_box.visible = true
+	skills_status.text = ""
+	title_label.text = "НАВЫКИ КОТИКА"
+	refresh_skills()
+	if not skill_rows.is_empty():
+		(skill_rows[0]["buy"] as Button).grab_focus()
+
+
+## Подписи навыков: уровень звёздочками, что даёт сейчас и дальше, цена.
+func refresh_skills() -> void:
+	var have: Dictionary = Skills.load_profile()
+	var fish: int = Profile.read_fish(Skills.profile_path)
+	skills_fish.text = "Рыбок: %d — учи навыки у жителей Мурграда" % fish
+	for r in skill_rows:
+		var id: String = String(r["id"])
+		var s: Dictionary = Skills.info(id)
+		var lv: int = Skills.level(have, id)
+		var pips: String = "★".repeat(lv) + "☆".repeat(Skills.MAX_LEVEL - lv)
+		(r["name"] as Label).text = "%s  %s" % [String(s["name"]), pips]
+		var teacher: String = Village.npc_name(int(s["teacher"]))
+		var b: Button = r["buy"]
+		if lv >= Skills.MAX_LEVEL:
+			(r["line"] as Label).text = "Выучено: %s" % Skills.effect_text(id, lv)
+			b.text = "Выучено"
+			b.disabled = true
+		else:
+			var now: String = (" (сейчас %d %%)" % roundi(Skills.bonus(id, lv) * 100.0)) if lv > 0 else ""
+			(r["line"] as Label).text = "%s: %s%s" % [teacher, Skills.effect_text(id, lv + 1), now]
+			var price: int = Skills.next_price(have, id)
+			b.text = "%d рыбок" % price
+			b.disabled = fish < price
+			b.tooltip_text = "" if fish >= price else "Не хватает: нужно %d, есть %d" % [price, fish]
+	if skills_button != null:
+		skills_button.text = "Навыки котика (рыбок: %d)" % fish
+
+
+## Купить следующий уровень навыка id: рыбки — из профиля, навык — своему герою сразу;
+## у клиента хост узнаёт новые уровни командой InvOp.SKILLS.
+func buy_skill(id: String) -> void:
+	var why: String = Skills.buy(id)
+	if why != "":
+		skills_status.text = why
+		skills_status.add_theme_color_override("font_color", WARN)
+		refresh_skills()
+		return
+	var now: Dictionary = Skills.load_profile()
+	var p = UI.player
+	if p != null and is_instance_valid(p) and p.has_method("apply_skills"):
+		p.apply_skills(now)
+	if Net.is_client():
+		InvOps.send(NetCodec.InvOp.SKILLS, {"v": Skills.pack(now)})
+	Net.local_profile["skills"] = Skills.pack(now)
+	var s: Dictionary = Skills.info(id)
+	skills_status.text = "Выучено: «%s» %s — %s!" % [String(s["name"]), "★".repeat(Skills.level(now, id)),
+			Skills.effect_text(id, Skills.level(now, id))]
+	skills_status.add_theme_color_override("font_color", OK_COLOR)
+	Game.fish_changed.emit(Profile.read_fish(Skills.profile_path))
+	Sfx.play("craft", -6.0, 1.2)
+	refresh_skills()
+
+
 func _show_confirm() -> void:
+	skills_box.visible = false
 	var why: String = save_blocked()
 	if in_chapter():
 		confirm_label.text = "Выйти из главы? Потом она начнётся сначала."

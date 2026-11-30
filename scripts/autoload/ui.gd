@@ -273,6 +273,9 @@ func _input(event: InputEvent) -> void:
 		elif k.keycode == KEY_J:
 			toggle_journal()
 			get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_K and pause.can_pause():   # навыки котика (Skills)
+			pause.show_skills(true)
+			get_viewport().set_input_as_handled()
 		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and storage.visible:
 			storage.close()
 			get_viewport().set_input_as_handled()

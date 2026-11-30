@@ -18,8 +18,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 42
-const SCHEMA_HASH: String = "d85b9daa49c93a057d4633d5b82b6b6d"
+const SCHEMA_PROTO: int = 43
+const SCHEMA_HASH: String = "a625bafffb6c628a150811c4df998dc2"
 
 const PORT_BASE: int = 24900
 const LOOP: String = "127.0.0.1"
@@ -108,7 +108,7 @@ func _codec() -> void:
 
 	# Рукопожатие
 	var hello: Dictionary = {"proto": 1, "build": "0.5.0", "uid": -9223372036854775807, "nick": "Аня",
-			"look": 0xFFFF}
+			"look": 0xFFFF, "skills": Skills.pack({"dig": 3, "luck": 1})}
 	ok("hello туда-обратно", NetCodec.decode_hello(NetCodec.encode_hello(hello)) == hello)
 	ok("hello: мусор → {}", NetCodec.decode_hello(PackedByteArray([1, 2, 3])).is_empty())
 	ok("hello: не словарь → {}", NetCodec.decode_hello(var_to_bytes([1, 2])).is_empty())

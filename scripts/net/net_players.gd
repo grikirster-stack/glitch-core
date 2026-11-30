@@ -150,12 +150,16 @@ func _on_peer_joined(id: int, info: Dictionary) -> void:
 		var h: Player = heroes[id]
 		h.nick = String(info.get("nick", h.nick))
 		h.look = int(info.get("look", h.look)) & 0xFFFF
+		if Net.is_host():
+			h.apply_skills(Skills.unpack(int(info.get("skills", 0))))
 		return
 	var p: Player = Player.new()
 	p.net_role = Player.NetRole.PROXY if Net.is_host() else Player.NetRole.PUPPET
 	p.peer_id = id
 	p.look = int(info.get("look", 0)) & 0xFFFF
 	p.nick = String(info.get("nick", ""))
+	if Net.is_host():   # навыки героя клиента: копку, урон, усталость считает хост
+		p.apply_skills(Skills.unpack(int(info.get("skills", 0))))
 	main.add_child(p)
 	p.global_position = World.spawn_point
 	p.add_child(NickTag.new())
