@@ -450,6 +450,7 @@ func _begin_night() -> void:
 	_relay_seen = Game.relay_active
 	night_players = players_online()
 	budget = night_budget_n(threat_level(), night_players, night_day, Game.relay_active)
+	budget *= WorldPack.night_danger()   # свой мир сервера: опасность ночи (0 — теней нет)
 	roster = plan_roster(budget, night_day, Game.relay_active, _doppels_alive())
 	# Эхо — первым (разведка), остальное вперемешку. Рой, если открыт, — сразу
 	# за разведчиком: иначе эхо занимает cap, и стая не выходит за ночь

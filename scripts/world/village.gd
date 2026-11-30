@@ -68,7 +68,19 @@ static func count() -> int:
 
 
 static func npc(i: int) -> Dictionary:
-	return NPCS[clampi(i, 0, NPCS.size() - 1)]
+	var base: Dictionary = NPCS[clampi(i, 0, NPCS.size() - 1)]
+	if overrides.is_empty() or not overrides.has(i):
+		return base
+	# Свой мир сервера (WorldPack): имя, роль, реплики, задания, награды и вид — из файла.
+	var d: Dictionary = base.duplicate()
+	for k in overrides[i].keys():
+		if k != "i":
+			d[k] = overrides[i][k]
+	return d
+
+
+## Жители своего мира сервера (WorldPack): номер → поля поверх NPCS.
+static var overrides: Dictionary = {}
 
 
 static func npc_name(i: int) -> String:
@@ -78,7 +90,8 @@ static func npc_name(i: int) -> String:
 ## Вид жителя для Avatar (u16 Profile.Look).
 static func npc_look(i: int) -> int:
 	var l: Array = npc(i)["look"]
-	var acc: int = int(BIOME_ACC.get(biome, l[2]))   # снег — шарфики, грибы — шляпки
+	var own: bool = overrides.has(i) and (overrides[i] as Dictionary).has("look")
+	var acc: int = int(l[2]) if own else int(BIOME_ACC.get(biome, l[2]))   # снег — шарфики, грибы — шляпки
 	return Profile.Look.pack(PackedInt32Array([int(l[0]), int(l[1]), acc, int(l[3])]))
 
 
@@ -86,7 +99,8 @@ static func npc_look(i: int) -> int:
 static func quest(i: int, lvl: int) -> Dictionary:
 	var qs: Array = npc(i)["quests"]
 	var q: Array = qs[posmod(lvl, qs.size())]
-	if BIOME_FIRST.has(biome) and i == 0 and posmod(lvl, qs.size()) == 0:
+	var own_q: bool = overrides.has(i) and (overrides[i] as Dictionary).has("quests")
+	if BIOME_FIRST.has(biome) and i == 0 and posmod(lvl, qs.size()) == 0 and not own_q:
 		q = BIOME_FIRST[biome]["q"]   # дрова к печке, грибы на суп
 	var lap: int = lvl / qs.size()
 	var need: int = mini(MAX_NEED, int(ceil(float(q[1]) * (1.0 + STEP * float(lap)))))
@@ -143,7 +157,8 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 	var have: int = inv.count_of(item) if inv != null else 0
 	if have <= 0:
 		var hello: String = String(npc(i)["hello"]) if lvl == 0 and got == 0 else "Мяу!"
-		if BIOME_FIRST.has(biome) and i == 0 and lvl == 0 and got == 0:
+		if BIOME_FIRST.has(biome) and i == 0 and lvl == 0 and got == 0 \
+				and not (overrides.has(i) and (overrides[i] as Dictionary).has("hello")):
 			hello = String(BIOME_FIRST[biome]["hello"])
 		return {"say": "%s %s" % [hello, ask_line(i, lvl, got)], "done": false, "gave": 0, "reward": []}
 	var give: int = mini(have, left)

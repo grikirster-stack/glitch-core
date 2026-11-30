@@ -1,0 +1,590 @@
+{
+  "format": "glitch-world/1",
+  "id": "star_garden",
+  "title": "Звёздный сад",
+  "author": "Мурра и ЛЛМ",
+  "description": "Летающий сад среди планет: розовый кафель, голубые бассейны, Мур-Луна в небе и котики-монахи. Прыгать легко — гравитация слабая.",
+  "lore": {
+    "intro": [
+      "Звёздный сад — остров среди планет, где всегда видно звёзды.",
+      "Днём Мур-Луна дремлет в небе, ночью её глаза светятся.",
+      "Гравитация тут слабая: прыгай высоко, падать не больно.",
+      "Котики-монахи в оранжевых плащах ждут помощи — подойди и нажми E."
+    ],
+    "chapters": [
+      {
+        "title": "Колыбельная Луны",
+        "text": "Мур-Луна засыпает под колыбельную из звёздной пыли. Если пыль кончается, Луна ворочается, и в саду становится темно. Монахи собирают пыль в пещерах под кафелем."
+      },
+      {
+        "title": "Правила сада",
+        "text": "Не бегай по бассейнам. Не дразни звёздных медуз. Желе можно — оно прыгучее. Если упал с террасы — не страшно: сад держит котиков мягко."
+      },
+      {
+        "title": "Кафель",
+        "text": "Розовый кафель делают из камня и песка, белый — из камня и стекла. Чем больше кафеля, тем ярче сад видят с соседних планет."
+      },
+      {
+        "title": "Звёздная пыль",
+        "text": "Тёмно-синие жилы с искрами — это звёздная пыль. Четыре горсти пыли спекаются в кристалл глитча. Монахи меняют пыль на фонари."
+      },
+      {
+        "title": "Лунный камень",
+        "text": "Глубоко внизу светится лунный камень. Из него и угля получаются оранжевые фонари — такие висят в коридорах арок."
+      },
+      {
+        "title": "Дом-голова",
+        "text": "Первый дом сада построили в виде головы: рот — дверь, язык — прыгучая горка. Говорят, дом улыбается, когда в нём гости."
+      },
+      {
+        "title": "Звёздное зеркало",
+        "text": "Звездочёт Луми полирует зеркало, в котором видны другие миры. Ему нужны стекло, лунный камень и кристаллы."
+      },
+      {
+        "title": "Медузы",
+        "text": "Звёздные медузы похожи на прыгучее желе. Из цветов и звёздной пыли можно сварить своё желе и строить батуты."
+      },
+      {
+        "title": "Ночные тени",
+        "text": "Тени в саду редкие и робкие — сад светится. Но фонари всё равно стоит зажечь: так спокойнее спать."
+      }
+    ]
+  },
+  "world": {
+    "biome": "meadow",
+    "height": 42,
+    "hills": 0.6,
+    "caves": 0.7,
+    "tunnels": 2,
+    "lava": 0.3,
+    "trees": 0.0,
+    "lakes": 2.0,
+    "ores": {
+      "coal": 0.8,
+      "copper": 1.0,
+      "iron": 0.8,
+      "crystal": 1.5,
+      "scrap": 0.2
+    },
+    "plants": {
+      "density": 1.3,
+      "kinds": [
+        "sakura",
+        "bush",
+        "mushroom",
+        "bush"
+      ]
+    },
+    "weather": "spores",
+    "sky": {
+      "day": [
+        "#3A3A8A",
+        "#B890E0"
+      ],
+      "dusk": [
+        "#1E1A5A",
+        "#E07AB8"
+      ],
+      "night": [
+        "#06061C",
+        "#1E1446"
+      ],
+      "far": [
+        "#8A70C8",
+        "#6A50A8"
+      ]
+    }
+  },
+  "rules": {
+    "day_length": 1.5,
+    "night_danger": 0.5,
+    "phantoms": true,
+    "mobs": {
+      "ninja": false,
+      "worm": false,
+      "birds": true,
+      "giant": true
+    },
+    "fall_damage": 0.0,
+    "gravity": 0.6,
+    "jump": 1.0,
+    "regrow": 1.5,
+    "starter_extra": [
+      [
+        "custom:kafel_pink",
+        20
+      ],
+      [
+        "custom:star_jelly",
+        6
+      ],
+      [
+        "custom:orange_lamp",
+        4
+      ]
+    ]
+  },
+  "blocks": [
+    {
+      "key": "kafel_pink",
+      "name": "Розовый кафель",
+      "colors": [
+        "#F4A6C8",
+        "#C9789C",
+        "#FFD6E8"
+      ],
+      "pattern": "tiles",
+      "hard": 1.2,
+      "gen": {
+        "where": "ground",
+        "chance": 0.08
+      }
+    },
+    {
+      "key": "kafel_white",
+      "name": "Белый кафель",
+      "colors": [
+        "#F2EEF6",
+        "#B8B0C8",
+        "#FFFFFF"
+      ],
+      "pattern": "tiles",
+      "hard": 1.2
+    },
+    {
+      "key": "pool",
+      "name": "Голубая плитка",
+      "colors": [
+        "#5FC8E8",
+        "#2E8FB8",
+        "#BFF0FF"
+      ],
+      "pattern": "tiles",
+      "hard": 1.2
+    },
+    {
+      "key": "orange_lamp",
+      "name": "Оранжевый фонарь",
+      "colors": [
+        "#FF9A3A",
+        "#8A3E1A",
+        "#FFE0A0"
+      ],
+      "pattern": "glow",
+      "hard": 0.6,
+      "light": 0.9
+    },
+    {
+      "key": "star_jelly",
+      "name": "Звёздное желе",
+      "colors": [
+        "#E8D8FF",
+        "#A890D8",
+        "#FFFFFF"
+      ],
+      "pattern": "dots",
+      "hard": 0.4,
+      "bouncy": true,
+      "gen": {
+        "where": "surface",
+        "chance": 0.03
+      }
+    },
+    {
+      "key": "moon",
+      "name": "Лунный камень",
+      "colors": [
+        "#FFF0B8",
+        "#C8A850",
+        "#FFFFFF"
+      ],
+      "pattern": "crystal",
+      "hard": 2.0,
+      "light": 0.5,
+      "gen": {
+        "where": "deep",
+        "chance": 0.05
+      }
+    },
+    {
+      "key": "stardust",
+      "name": "Звёздная пыль",
+      "colors": [
+        "#3A3470",
+        "#20184A",
+        "#C8C0FF"
+      ],
+      "pattern": "dots",
+      "hard": 1.6,
+      "gen": {
+        "where": "cave",
+        "chance": 0.06
+      }
+    }
+  ],
+  "recipes": [
+    {
+      "out": "custom:kafel_pink",
+      "count": 4,
+      "in": [
+        [
+          "STONE",
+          2
+        ],
+        [
+          "SAND",
+          1
+        ]
+      ]
+    },
+    {
+      "out": "custom:kafel_white",
+      "count": 4,
+      "in": [
+        [
+          "STONE",
+          2
+        ],
+        [
+          "GLASS",
+          1
+        ]
+      ]
+    },
+    {
+      "out": "custom:pool",
+      "count": 4,
+      "in": [
+        [
+          "GLASS",
+          2
+        ],
+        [
+          "custom:stardust",
+          1
+        ]
+      ]
+    },
+    {
+      "out": "custom:orange_lamp",
+      "count": 2,
+      "in": [
+        [
+          "COAL",
+          1
+        ],
+        [
+          "custom:moon",
+          1
+        ]
+      ]
+    },
+    {
+      "out": "custom:star_jelly",
+      "count": 2,
+      "in": [
+        [
+          "FLOWER",
+          2
+        ],
+        [
+          "custom:stardust",
+          1
+        ]
+      ]
+    },
+    {
+      "out": "CRYSTAL",
+      "count": 1,
+      "in": [
+        [
+          "custom:stardust",
+          4
+        ]
+      ]
+    }
+  ],
+  "npcs": [
+    {
+      "i": 0,
+      "name": "Настоятельница Мурлыка",
+      "role": "старшая монахиня",
+      "look": [
+        2,
+        4,
+        2,
+        2
+      ],
+      "hello": "Тише, котёнок… Мур-Луна спит. Принеси звёздной пыли — сложим ей колыбельную.",
+      "quests": [
+        [
+          "custom:stardust",
+          8
+        ],
+        [
+          "FLOWER",
+          6
+        ],
+        [
+          "custom:moon",
+          4
+        ],
+        [
+          "GLASS",
+          6
+        ]
+      ],
+      "rewards": [
+        [
+          "LAMP",
+          3
+        ],
+        [
+          "custom:orange_lamp",
+          6
+        ],
+        [
+          "ELYTRA",
+          1
+        ],
+        [
+          "LENS",
+          1
+        ]
+      ],
+      "thanks": "Луна улыбается во сне. Держи — это от всего сада."
+    },
+    {
+      "i": 2,
+      "name": "Брат Уголёк",
+      "role": "монах-хранитель",
+      "look": [
+        2,
+        6,
+        2,
+        2
+      ],
+      "hello": "Мы, коты в оранжевых плащах, бережём сад. Под кафелем спит звёздная пыль."
+    },
+    {
+      "i": 4,
+      "name": "Звездочёт Луми",
+      "role": "звездочёт",
+      "look": [
+        8,
+        6,
+        2,
+        2
+      ],
+      "hello": "Моё звёздное зеркало показывает другие миры! Помоги отполировать его.",
+      "quests": [
+        [
+          "GLASS",
+          5
+        ],
+        [
+          "custom:moon",
+          3
+        ],
+        [
+          "CRYSTAL",
+          4
+        ],
+        [
+          "MIRROR",
+          2
+        ]
+      ],
+      "rewards": [
+        [
+          "PRISM",
+          1
+        ],
+        [
+          "MIRROR",
+          2
+        ],
+        [
+          "LENS",
+          1
+        ],
+        [
+          "custom:star_jelly",
+          8
+        ]
+      ],
+      "thanks": "В зеркале блеснула новая звезда — это ты!"
+    }
+  ],
+  "structures": [
+    {
+      "name": "Арка-пончик",
+      "x": -32,
+      "place": "ground",
+      "legend": {
+        "W": "custom:kafel_white",
+        "L": "custom:orange_lamp"
+      },
+      "rows": [
+        "   WWWWW   ",
+        "  WW...WW  ",
+        " WW.....WW ",
+        " W...L...W ",
+        "WW.......WW",
+        "W.........W",
+        "W.........W",
+        "W.........W",
+        "W.........W"
+      ]
+    },
+    {
+      "name": "Арка-пончик 2",
+      "x": -46,
+      "place": "ground",
+      "legend": {
+        "W": "custom:kafel_white",
+        "L": "custom:orange_lamp"
+      },
+      "rows": [
+        "   WWWWW   ",
+        "  WW...WW  ",
+        " WW.....WW ",
+        " W...L...W ",
+        "WW.......WW",
+        "W.........W",
+        "W.........W",
+        "W.........W",
+        "W.........W"
+      ]
+    },
+    {
+      "name": "Терраса с бассейном",
+      "x": -84,
+      "place": "ground",
+      "legend": {
+        "P": "custom:kafel_pink",
+        "B": "custom:pool",
+        "~": "WATER",
+        "L": "custom:orange_lamp"
+      },
+      "rows": [
+        "L......................L",
+        "P~~~~~~~~~~~~~~~~~~~~~~P",
+        "PB~~~~~~~~~~~~~~~~~~~~BP",
+        "PBBBBBBBBBBBBBBBBBBBBBBP",
+        "PPPPPPPPPPPPPPPPPPPPPPPP"
+      ]
+    },
+    {
+      "name": "Дом-голова",
+      "x": 150,
+      "place": "ground",
+      "legend": {
+        "P": "custom:kafel_pink",
+        "E": "custom:orange_lamp",
+        "J": "custom:star_jelly",
+        "W": "custom:kafel_white"
+      },
+      "rows": [
+        "    PPPPPP    ",
+        "  PPPPPPPPPP  ",
+        " PPPPPPPPPPPP ",
+        " PPEEPPPPEEPP ",
+        " PPEEPPPPEEPP ",
+        "PPPPPPPPPPPPPP",
+        "PPPPPPPPPPPPPP",
+        "PPPP......PPPP",
+        "PPP........PPP",
+        "PPP........PPP",
+        "PP..........PP",
+        "WWJJJJJJJJJJWW"
+      ]
+    },
+    {
+      "name": "Мур-Луна",
+      "x": -125,
+      "place": "sky",
+      "depth": 20,
+      "legend": {
+        "Y": "custom:moon"
+      },
+      "rows": [
+        "   YYYYY   ",
+        " YYYYYYYYY ",
+        "YYY.YYY.YYY",
+        "YYYYYYYYYYY",
+        "YY.YYYYY.YY",
+        " YYY...YYY ",
+        "   YYYYY   "
+      ]
+    },
+    {
+      "name": "Обсерватория Луми",
+      "x": 172,
+      "place": "ground",
+      "legend": {
+        "W": "custom:kafel_white",
+        "G": "GLASS",
+        "L": "custom:orange_lamp",
+        "C": "chest",
+        "D": "DOOR"
+      },
+      "rows": [
+        "  GGGGG  ",
+        " GG...GG ",
+        "WG..L..GW",
+        "W.......W",
+        "W.......W",
+        "WWWW.WWWW",
+        "W.......W",
+        "W..C....W",
+        "D.......W",
+        "WWWWWWWWW"
+      ],
+      "chest": [
+        [
+          "LENS",
+          1
+        ],
+        [
+          "MIRROR",
+          2
+        ],
+        [
+          "custom:moon",
+          4
+        ]
+      ]
+    },
+    {
+      "name": "Зал звёздной пыли",
+      "x": -160,
+      "place": "underground",
+      "depth": 10,
+      "legend": {
+        "S": "custom:stardust",
+        "L": "custom:orange_lamp",
+        "C": "chest",
+        "B": "custom:pool"
+      },
+      "rows": [
+        "SSSSSSSSSSSSSS",
+        "S............S",
+        "S..L......L..S",
+        "S............S",
+        "S.....C......S",
+        "BBBBBBBBBBBBBB"
+      ],
+      "chest": [
+        [
+          "custom:stardust",
+          12
+        ],
+        [
+          "ELYTRA",
+          1
+        ]
+      ]
+    }
+  ]
+}

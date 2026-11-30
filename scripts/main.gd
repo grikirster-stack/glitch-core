@@ -46,10 +46,17 @@ func _start() -> void:
 		get_tree().quit(0)
 		return
 
+	# Свой мир сервера (docs/world-packs.md): клиент — текст из приветствия хоста, хост и
+	# одиночная — файл --world=. --pack-reference печатает справку для ЛЛМ и выходит.
+	if not _apply_world_pack():
+		return
+
 	Game.reset_run()
 	Threat.reset()
 	# Биом (котолёт): новая игра — Мурград; клиент — мир хоста (биом из приветствия).
 	World.biome = String(Net.session.get("biome", Biomes.MEADOW)) if Net.is_client() else Biomes.MEADOW
+	if WorldPack.active() and not Net.is_client():
+		World.biome = WorldPack.biome()   # базовый биом своего мира
 	for a in _args:
 		if a.begins_with("--biome=") and Biomes.is_known(a.substr(8)):   # для кадров и сценариев
 			World.biome = a.substr(8)
@@ -63,6 +70,13 @@ func _start() -> void:
 	World.generate(seed_value)
 	Game.tasks_total = World.terminals.size()
 	Game.voyage.reset()   # сид дома и биом — от только что построенного мира
+	# Проверка файла мира (для автора и ЛЛМ): сводка, предупреждения, картинка — и выход.
+	# godot --headless --path . -- --pack-check=worlds/x.json [--pack-preview=x.png] [--seed=N]
+	for a in _args:
+		if a.begins_with("--pack-check="):
+			PackReport.run(_args)
+			get_tree().quit(0)
+			return
 	for a in _args:
 		if a.begins_with("--home-seed="):   # процесс биома вселенной: сиды от дома
 			Game.voyage.home_seed = int(a.substr(12))
@@ -162,6 +176,12 @@ func _start() -> void:
 
 
 func _intro_notify() -> void:
+	if WorldPack.active() and not WorldPack.intro().is_empty():
+		# Свой мир сервера: своё вступление вместо истории Мурры.
+		Game.notify("Мир «%s»" % WorldPack.title(), Color(1.0, 0.9, 0.55))
+		for line in WorldPack.intro():
+			Game.notify(String(line), Color(0.8, 0.9, 1.0))
+		return
 	Game.notify("Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени.", Color(0.8, 0.9, 1.0))
 	Game.notify("Выбери сторону лагеря для мастерской. Панели и дверь уже в рюкзаке.", Color(0.5, 0.95, 0.8))
 	Game.notify("Коллектор под открытым небом даёт белый луч для грядки. %s" % ("Копать — тап к стене, строить — блок в хотбаре."
@@ -174,6 +194,17 @@ func give_starter_kit(p: Player) -> void:
 	if Game.in_mission():
 		Game.mission.give_kit(p)
 		return
+	if WorldPack.active():
+		# Свой мир сервера: свой стартовый набор (если задан) и добавка к нему.
+		var own = WorldPack.data["rules"]["starter_kit"]
+		if own is Array:
+			for e in own:
+				p.inv.add(int(e[0]), int(e[1]))
+			for e2 in WorldPack.data["rules"]["starter_extra"]:
+				p.inv.add(int(e2[0]), int(e2[1]))
+			return
+		for e3 in WorldPack.data["rules"]["starter_extra"]:
+			p.inv.add(int(e3[0]), int(e3[1]))
 	p.inv.add(IDs.I.LAMP, 3)
 	p.inv.add(IDs.I.COAL, 6)
 	p.inv.add(IDs.I.STONE, 4)
@@ -537,17 +568,59 @@ func _net_start() -> void:
 		var port: int = int(_net["host_port"])
 		var bind: String = String(_net.get("bind", "*"))
 		var title: String = String(_net.get("name", "Мурград " + String(Net.local_profile.get("nick", Net.DEFAULT_NICK))))
+		if WorldPack.active() and not _net.has("name"):
+			title = WorldPack.title()   # свой мир сервера: имя в списке серверов
 		Net.dedicated = bool(_net.get("dedicated", false))
 		Net.upnp_wanted = Net.dedicated and not _net.has("no_upnp")
 		if Net.host(port, bind, seed_value, title, int(_net.get("max", Balance.MP_MAX_PLAYERS))) == OK:
 			print("СЕТЬ: хост %s:%d, сид %d%s" % [bind, port, seed_value, " — выделенный сервер" if Net.dedicated else ""])
 			Net.session["biome"] = World.biome
+			Net.session["pack"] = WorldPack.wire()   # свой мир: клиенты строят тот же
 			if Net.dedicated:
 				_become_server()
 			_net_load_save()
 			_universe_boot(port, title)
 		else:
 			print("СЕТЬ: " + Net.last_error)
+
+
+## Свой мир: применить файл (хост, одиночная) или текст хоста (клиент). false — выйти
+## (справка напечатана или файл с ошибкой: сервер с чужим миром не поднимаем).
+func _apply_world_pack() -> bool:
+	if _args.has("--pack-reference"):
+		print(JSON.stringify(PackReport.reference_data(), "  "))
+		get_tree().quit(0)
+		return false
+	if Net.is_client():
+		var err0: String = WorldPack.apply_text(WorldPack.from_wire(String(Net.session.get("pack", ""))))
+		if err0 != "":
+			print("МИР: файл хоста не применился: %s" % err0)
+		return true
+	var path: String = ""
+	for a in _args:
+		if a.begins_with("--world="):
+			path = a.substr(8)
+		elif a.begins_with("--pack-check="):
+			path = a.substr(13)
+	if path == "":
+		WorldPack.clear()
+		return true
+	var src: String = WorldPack.read_file(path)
+	var r: Dictionary = WorldPack.parse(src) if WorldPack.last_error == "" else {"ok": false, "errors": [WorldPack.last_error], "warnings": []}
+	for wmsg in r.get("warnings", []):
+		print("МИР: предупреждение: %s" % wmsg)
+	if not bool(r["ok"]):
+		for e in r["errors"]:
+			print("МИР: ошибка: %s" % e)
+		for a2 in _args:
+			if a2.begins_with("--pack-check="):
+				print("PACK_REPORT " + JSON.stringify({"ok": false, "errors": r["errors"], "warnings": r["warnings"]}))
+		get_tree().quit(2)
+		return false
+	WorldPack.apply(r["pack"], src)
+	WorldPack.path = path
+	print("МИР: «%s» (%s)" % [WorldPack.title(), path])
+	return true
 
 
 ## Выделенный сервер (--server): свой герой — невидимый «сервер» (не играет, не цель

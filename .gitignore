@@ -7,3 +7,8 @@ _shot.png
 
 # Сборки экспорта (export_presets.cfg, issue #80)
 build/
+
+# Конструктор миров (tools/worldsmith): промпт, черновики и превью — не в репозиторий
+worlds/_prompt.md
+worlds/draft.json
+worlds/*.preview.png

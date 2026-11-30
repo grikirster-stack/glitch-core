@@ -289,7 +289,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	if not hiding and _stun <= 0.0 and _jump_buffer > 0.0 and (on_ground or _coyote > 0.0):
 		crouch = CROUCH_TIME
 		# С прыгучей шляпки гриба прыжок выше (грибной лес).
-		vel.y = JUMP_VELOCITY * (CAP_JUMP_K if on_ground and on_cap() else 1.0)
+		vel.y = JUMP_VELOCITY * WorldPack.jump() * (CAP_JUMP_K if on_ground and on_cap() else 1.0)
 		on_ground = false
 		_coyote = 0.0
 		_jump_buffer = 0.0
@@ -321,8 +321,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 			vel.y = JUMP_VELOCITY * 0.55
 		vel.y = minf(vel.y + GRAVITY * 0.3 * dt, 45.0)
 	else:
-		# Гравитация
-		vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
+		# Гравитация (правило мира сервера: низкая — прыжки выше, падение плавнее).
+		var g: float = WorldPack.gravity()
+		vel.y = minf(vel.y + GRAVITY * g * dt, MAX_FALL * sqrt(g))
 
 	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
 	var was_climbing: bool = climbing
@@ -391,7 +392,7 @@ var last_bounce: float = 0.0
 func on_cap() -> bool:
 	var y: float = SIZE.y * 0.5 + 2.0
 	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
-		if World.get_tile_v(World.world_to_cell(global_position + Vector2(dx, y))) == IDs.T.MUSH_CAP:
+		if DB.tile_bouncy(World.get_tile_v(World.world_to_cell(global_position + Vector2(dx, y)))):
 			return true
 	return false
 
@@ -418,7 +419,7 @@ func _cap_bounce(impact: float, jump_held: bool) -> void:
 
 ## Стоит ли герой на льду (клетка под ногами).
 func on_ice() -> bool:
-	return World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))) == IDs.T.ICE
+	return DB.tile_slippery(World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))))
 
 
 func in_water() -> bool:
@@ -511,7 +512,9 @@ func _land(fall_px: float) -> void:
 	if on_cap():
 		_notify("Шляпка гриба мягкая — упал и не ушибся!", Color(0.95, 0.8, 1.0))
 		return
-	var dmg: float = (float(whole) - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE
+	var dmg: float = (float(whole) - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
+	if dmg <= 0.0:
+		return
 	last_fall_damage = dmg
 	damage(dmg, Vector2.ZERO)
 	_sfx_here("hit", -4.0, 0.7)
