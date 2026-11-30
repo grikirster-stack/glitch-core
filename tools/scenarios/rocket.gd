@@ -31,6 +31,9 @@ func run() -> void:
 	hud._compute_tracker()
 	ok("новый мир: 4 из 6 брёвен и дерево для склада", hud.card_text == "Собери брёвна для склада"
 			and hud.card_have == 4 and hud.card_need == 6 and hud.card_at.is_finite(), hud.card_text)
+	var island_tree: Plant = World._sky_plant
+	var harvestable: Plant = v._nearest_log_plant(island_tree.global_position) if is_instance_valid(island_tree) else null
+	ok("у звёздочёта указатель ведёт к дереву, которое можно срубить", harvestable != null and not harvestable.no_chop)
 	var tree := v._nearest_log_plant(player.global_position)
 	if tree != null:
 		player.global_position = tree.reach_point()

@@ -1183,7 +1183,7 @@ func _nearest_log_plant(origin: Vector2) -> Plant:
 	var best: Plant = null
 	var distance := INF
 	for plant: Plant in World.plants:
-		if not is_instance_valid(plant) or not plant.grown() or int(Plant.info(plant.kind)["logs"]) == 0:
+		if not is_instance_valid(plant) or plant.no_chop or not plant.grown() or int(Plant.info(plant.kind)["logs"]) == 0:
 			continue
 		var d := plant.global_position.distance_squared_to(origin)
 		if d < distance:
