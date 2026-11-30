@@ -68,6 +68,8 @@ var strong_cells: Dictionary = {}
 ## перестроения: закрытая — упёрся, открытая — прошёл насквозь. World открывает створку.
 var lit_doors: Dictionary = {}
 var _lit_doors_pass: Dictionary = {}
+## Сейчас трассируется тонкий луч (обрывы для него не пишутся).
+var _tracing_faint: bool = false
 ## Сегменты для отрисовки: {from, to, color, strength}. strength — доля длины
 ## у начала сегмента (1 у источника, меньше к концу).
 ## Сегмент нулевой длины или нулевой силы не кладётся.
@@ -322,6 +324,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 		var sx: int = step.x
 		var sy: int = step.y
 		var thin: bool = faint != 0
+		_tracing_faint = thin
 
 		var fx: int = x
 		var fy: int = y
@@ -458,6 +461,10 @@ func _deliver(segs: Array) -> void:
 func _add_break(breaks: Array[Dictionary], index: Dictionary, cell: Vector2i, color: int, reason: String,
 		dir: int = -1, remaining: int = 0) -> void:
 	if color == 0:
+		return
+	# Тонкий луч огонька кончается в воздухе по своей природе: это не обрыв, о котором
+	# надо кричать, — без искры и без «Свет не дотянулся».
+	if _tracing_faint:
 		return
 	var key := Vector3i(cell.x, cell.y, color if reason == "wall" else -color)
 	if index.has(key):

@@ -4592,7 +4592,8 @@ func _update_discovery(delta: float) -> void:
 	if disc_t > 0.5:
 		return
 	var present: int = 0
-	var cells: Dictionary = World.beams.cells
+	# Только сильные лучи: тонкий луч огонька маяк не кормит — «под красным жжёт» был бы враньём.
+	var cells: Dictionary = World.beams.strong_cells
 	for k in cells:
 		var v: int = int(cells[k]) & 7
 		if v > 0:

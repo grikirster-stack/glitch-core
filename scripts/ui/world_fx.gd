@@ -686,6 +686,9 @@ static func _span_wall(s: Dictionary) -> bool:
 	var to: Vector2i = s["to"]
 	if not World.is_solid_cell(to):
 		return false
+	# Тонкий луч огонька обрывов не пишет: стена в to — и есть грань.
+	if bool(s.get("faint", false)):
+		return true
 	for p in World.beams.break_points:
 		if p["cell"] == to and str(p["reason"]) == "wall":
 			return true
