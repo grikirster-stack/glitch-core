@@ -883,6 +883,11 @@ func _compute_hint(_pos: Vector2) -> String:
 	_hint_target = _cell_rect(tg["cell"])
 	if kind == player.ET_BURNER:
 		return _pickup_or(burner_hint(tg["node"]), tg["node"])
+	if kind == player.ET_LOGIC:
+		# Телефон: плашка — кнопка «Забрать», переключает кнопка [E]. ПК: что сделает E.
+		if UI.touch_on:
+			return _pickup_or(String(tg["node"].logic_hint()), tg["node"])
+		return String(tg["node"].logic_hint()) + _dismantle_tail(tg["node"])
 	if kind == player.ET_ACCUMULATOR:
 		return _pickup_or(HINT_ACCUMULATOR + _dismantle_tail(tg["node"]), tg["node"])
 	if kind == player.ET_SIREN:
@@ -4587,7 +4592,8 @@ func _update_discovery(delta: float) -> void:
 	if disc_t > 0.5:
 		return
 	var present: int = 0
-	var cells: Dictionary = World.beams.cells
+	# Только сильные лучи: тонкий луч огонька маяк не кормит — «под красным жжёт» был бы враньём.
+	var cells: Dictionary = World.beams.strong_cells
 	for k in cells:
 		var v: int = int(cells[k]) & 7
 		if v > 0:

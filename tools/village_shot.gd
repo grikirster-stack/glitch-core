@@ -125,6 +125,40 @@ func _run() -> void:
 			world.set_tile(wx - 2, wy - 5, int(IDs.T.LIGHT_CRYSTAL))
 			world.set_tile(wx + 8, wy - 5, int(IDs.T.LIGHT_CRYSTAL))
 			target = world.cell_to_world(Vector2i(wx, wy - 2))
+		elif _find == "logic":
+			# Кодовый замок (docs/logic.md): два рычага — две заслонки «ДА» — дверь на луче.
+			var lx: int = vc.x + 46
+			var g: int = int(world.surface[lx])
+			for x in range(lx - 2, lx + 14):
+				for y in range(g - 9, g):
+					world.set_tile(x, y, 0)
+				world.set_tile(x, g, int(IDs.T.STONE))
+			var mb = load("res://scripts/machines/machine_base.gd")
+			var put = func(kind: String, c: Vector2i, d: int):
+				mb.place_machine(kind, c)
+				var m = world.machines.get(c)
+				m.dir = d
+				m._on_turned()
+				return m
+			var a = put.call("Ember", Vector2i(lx, g - 1), 0)
+			a.add_coal(3)
+			var s1 = put.call("Shutter", Vector2i(lx + 3, g - 1), 0)
+			s1.set_mode(1)
+			var s2 = put.call("Shutter", Vector2i(lx + 6, g - 1), 0)
+			s2.set_mode(1)
+			var gl = put.call("ColorGlass", Vector2i(lx + 8, g - 1), 0)
+			gl.set_filter(1)
+			for k in 2:
+				var cx: int = lx + 3 + k * 3
+				var e = put.call("Ember", Vector2i(cx, g - 6), 1)
+				e.add_coal(3)
+				e.set_color(2 if k == 0 else 4)
+				var lv = put.call("Lever", Vector2i(cx, g - 4), 0)
+				lv.set_on(true)
+			world.set_tile(lx + 10, g - 1, int(IDs.T.LIGHT_DOOR))
+			world.set_tile(lx + 10, g - 2, int(IDs.T.LIGHT_DOOR))
+			player.global_position = world.cell_to_world(Vector2i(lx - 1, g - 1))
+			target = world.cell_to_world(Vector2i(lx + 5, g - 4))
 		elif _find == "worm_shaft":
 			# Шахта героя сквозь глиняные пласты (#418): червь появляется в пласте и ползёт.
 			var sx: int = vc.x + 40

@@ -9,6 +9,7 @@ extends MachineBase
 
 func _init() -> void:
 	kind = "Prism"
+	beam_logic = true
 	z_index = 3
 	can_turn = true
 	beam_passer = true

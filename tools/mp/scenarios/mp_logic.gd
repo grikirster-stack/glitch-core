@@ -1,0 +1,103 @@
+extends "res://tools/mp/scenarios/mp_players_base.gd"
+## mp_logic: логика на лучах по сети (docs/logic.md).
+##
+## Хост строит в небе: огонёк → рычаг → дверь на луче (две клетки) на каменном полу.
+## Клиент стоит у рычага и жмёт E: у хоста рычаг включён (команда идёт прокси), дверь
+## открылась целиком; у клиента — тот же рычаг (net_state), тонкий луч за рычагом
+## (свой перестроенный луч) и открытая дверь (дельты тайлов). Ещё E — всё обратно.
+
+var _o: Vector2i = Vector2i.ZERO
+
+
+func run_host() -> void:
+	ok("хост + клиент вошли", await wait_players(1 + clients, 45.0))
+	ok("прокси клиента с вводом", await wait_proxies(clients, 10.0))
+	await barrier("in")
+	var p0: Player = hero_of(0)
+	if p0 == null:
+		finish()
+		return
+	Game.time_of_day = 0.3
+	_o = Vector2i(clampi(World.world_to_cell(World.spawn_point).x + 40, 30, World.W - 40), 8)
+	for y in range(_o.y - 4, _o.y + 3):
+		for x in range(_o.x - 2, _o.x + 16):
+			World.set_tile(x, y, IDs.T.AIR)
+	for x in range(_o.x - 2, _o.x + 16):
+		World.set_tile(x, _o.y + 1, IDs.T.STONE)
+	var door_x: int = _o.x + 10
+	World.set_tile(door_x, _o.y, IDs.T.LIGHT_DOOR)
+	World.set_tile(door_x, _o.y - 1, IDs.T.LIGHT_DOOR)
+	MachineBase.place_machine("Ember", _o)
+	(World.machines[_o] as Ember).add_coal(2)
+	var lever_c: Vector2i = _o + Vector2i(4, 0)
+	MachineBase.place_machine("Lever", lever_c)
+	await wait(0.5)
+	ok("клиент у рычага", await teleport_proxy(p0, World.cell_to_world(lever_c + Vector2i(2, 0)) + Vector2(0.0, -3.0)))
+	share_put("logic", [_o.x, _o.y, lever_c.x, lever_c.y, door_x])
+	await barrier("built")
+	var lv: Lever = World.machines.get(lever_c) as Lever
+	ok("хост: E клиента включил рычаг", await wait_until(func() -> bool: return lv != null and lv.on, 6.0))
+	ok("хост: дверь открылась целиком", await wait_until(func() -> bool: return _door_open(door_x, _o.y), 3.0))
+	await barrier("open")
+	ok("хост: второе E клиента выключил рычаг", await wait_until(func() -> bool: return lv != null and not lv.on, 6.0))
+	ok("хост: дверь закрылась", await wait_until(func() -> bool:
+		return World.get_tile(door_x, _o.y) == IDs.T.LIGHT_DOOR, 3.0))
+	await barrier("closed")
+	await barrier("done")
+	share_clear(["logic"])
+	finish()
+
+
+func run_client(_i: int) -> void:
+	await barrier("in")
+	await barrier("built")
+	var s = share_get("logic")
+	if not (s is Array):
+		ok("c0: план площадки пришёл", false)
+		await barrier("open")
+		await barrier("closed")
+		await barrier("done")
+		finish()
+		return
+	var lever_c: Vector2i = Vector2i(int(s[2]), int(s[3]))
+	var door_x: int = int(s[4])
+	var y: int = int(s[1])
+	var ember_c: Vector2i = Vector2i(int(s[0]), y)
+	ok("c0: рычаг и огонёк пришли (net)", await wait_until(func() -> bool: return _built(lever_c, ember_c), 5.0))
+	for k in player.inv.hotbar_size:
+		if player.inv.slots[k].is_empty():
+			player.inv.selected = k
+			break
+	await _press_e(lever_c)
+	var lv: Lever = World.machines.get(lever_c) as Lever
+	ok("c0: рычаг включён и у клиента", await wait_until(func() -> bool: return lv != null and lv.on, 4.0))
+	ok("c0: тонкий луч за рычагом (свой луч клиента)", await wait_until(func() -> bool:
+		return World.beams.color_at(lever_c + Vector2i(2, 0)) == Beams.R, 3.0),
+			"цвет %d" % World.beams.color_at(lever_c + Vector2i(2, 0)))
+	ok("c0: дверь открыта и у клиента", await wait_until(func() -> bool: return _door_open(door_x, y), 4.0))
+	await barrier("open")
+	await _press_e(lever_c)
+	ok("c0: рычаг выключен", await wait_until(func() -> bool: return lv != null and not lv.on, 4.0))
+	ok("c0: дверь закрылась и у клиента", await wait_until(func() -> bool:
+		return World.get_tile(door_x, y) == IDs.T.LIGHT_DOOR, 4.0))
+	await barrier("closed")
+	clear_input()
+	await barrier("done")
+	finish()
+
+
+func _door_open(x: int, y: int) -> bool:
+	return World.get_tile(x, y) == IDs.T.LIGHT_DOOR_OPEN and World.get_tile(x, y - 1) == IDs.T.LIGHT_DOOR_OPEN
+
+
+func _built(lever_c: Vector2i, ember_c: Vector2i) -> bool:
+	return World.machines.get(lever_c) is Lever and World.machines.get(ember_c) is Ember
+
+
+func _press_e(c: Vector2i) -> void:
+	aim(World.cell_to_world(c))
+	await wait(0.3)
+	hold(KEY_E)
+	await wait(0.2)
+	release(KEY_E)
+	await wait(0.2)

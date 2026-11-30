@@ -39,12 +39,15 @@ const COLOR: Array[Color] = [
 ## Защита от петель: кольцо зеркал и смеситель, который кормит сам себя.
 const MAX_RAYS: int = 64
 const MAX_STEPS: int = 4096
-## Полей луча в очереди: x, y, dir, color, left, len, budget.
-const RAY: int = 7
+## Полей луча в очереди: x, y, dir, color, left, len, budget, faint.
+## faint — тонкий сигнальный луч огонька (docs/logic.md): логика его видит, а
+## свет, маяк, ядро, грядка и накопитель — нет.
+const RAY: int = 8
 ## Два прохода мало, если цепочка преобразователей кормит саму себя цветом.
 ## Повторяем, пока карта клеток не успокоится. Смеситель копит входы между
-## проходами и отдаёт смесь только со второго — поэтому одного мало.
-const MAX_PASSES: int = 8
+## проходами и отдаёт смесь только со второго — поэтому одного мало. Заслонка
+## (логика) решает по прошлому проходу: каждый уровень схемы — ещё проход.
+const MAX_PASSES: int = 12
 
 ## Направления: 0 вправо, 1 вниз, 2 влево, 3 вверх, затем четыре диагонали.
 ## 4 вправо-вниз, 5 влево-вниз, 6 влево-вверх, 7 вправо-вверх.
@@ -59,6 +62,14 @@ const DIR_N: int = 8
 ## Публичный вид — словарь; внутри прохода маска лежит в плоском массиве мира,
 ## чтобы 20 горелок укладывались в 1 мс (порог сценария, не 300 мкс CI).
 var cells: Dictionary = {}
+## Клетки, где прошёл хоть один «сильный» луч (не тонкий огонька): только они светят.
+var strong_cells: Dictionary = {}
+## Индексы клеток (y * W + x) дверей на луче, в которые попал луч последнего
+## перестроения: закрытая — упёрся, открытая — прошёл насквозь. World открывает створку.
+var lit_doors: Dictionary = {}
+var _lit_doors_pass: Dictionary = {}
+## Сейчас трассируется тонкий луч (обрывы для него не пишутся).
+var _tracing_faint: bool = false
 ## Сегменты для отрисовки: {from, to, color, strength}. strength — доля длины
 ## у начала сегмента (1 у источника, меньше к концу).
 ## Сегмент нулевой длины или нулевой силы не кладётся.
@@ -126,6 +137,7 @@ func rebuild() -> int:
 		_reset_pass_inputs()
 		next_segs = []
 		next_breaks = []
+		_lit_doors_pass = {}
 		_trace(next_segs, next_breaks)
 		var sig: int = _seg_sig(next_segs) ^ _break_sig(next_breaks)
 		kept = next_segs
@@ -141,6 +153,7 @@ func rebuild() -> int:
 	changed += 1
 	_cells_from_segs(next_cells, kept)
 	cells = next_cells
+	lit_doors = _lit_doors_pass
 	segments = kept
 	break_points = next_breaks
 	_deliver(kept)
@@ -164,20 +177,26 @@ func _seg_sig(segs: Array) -> int:
 	for s in segs:
 		h = (h * 33) ^ (int(s["from"].x) * 73856093) ^ (int(s["from"].y) * 19349663)
 		h ^= (int(s["to"].x) * 83492791) ^ int(s["to"].y) ^ (int(s["color"]) << 8) ^ int(s["air"])
+		if bool(s.get("faint", false)):
+			h ^= 0x5A5A5A
 	return h
 
 
 ## Клетки луча — прямые отрезки сегментов, не список индексов из горячего цикла.
 func _cells_from_segs(into: Dictionary, segs: Array) -> void:
 	into.clear()
+	strong_cells = {}
 	for s in segs:
 		var step: Vector2i = DIR[int(s["dir"]) & 7]
 		var x: int = int(s["from"].x) + step.x
 		var y: int = int(s["from"].y) + step.y
 		var col: int = int(s["color"])
+		var strong: bool = not bool(s.get("faint", false))
 		for _i in int(s["air"]):
 			var c: Vector2i = Vector2i(x, y)
 			into[c] = int(into.get(c, 0)) | col
+			if strong:
+				strong_cells[c] = int(strong_cells.get(c, 0)) | col
 			x += step.x
 			y += step.y
 
@@ -279,6 +298,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 			q.append(length)
 			q.append(length)
 			q.append(length)
+			q.append(1 if e.size() >= 4 and bool(e[3]) else 0)
 			if q.size() >= MAX_RAYS * RAY:
 				break
 		if q.size() >= MAX_RAYS * RAY:
@@ -295,6 +315,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 		if length <= 0 or left <= 0:
 			continue
 		var budget: int = q[ri + 6]
+		var faint: int = q[ri + 7]
 		ri += RAY
 		if color == 0:
 			continue
@@ -302,7 +323,8 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 		var step: Vector2i = DIR[dir & 7]
 		var sx: int = step.x
 		var sy: int = step.y
-
+		var thin: bool = faint != 0
+		_tracing_faint = thin
 
 		var fx: int = x
 		var fy: int = y
@@ -316,7 +338,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 				# Край мира — та же стена: искра на последней освещённой клетке.
 				if walked > 0:
 					_add_break(breaks, break_index, Vector2i(x, y), color, "wall")
-				_close_seg(next_segs, Vector2i(fx, fy), Vector2i(x, y), dir, color, seg_left, length, walked)
+				_close_seg(next_segs, Vector2i(fx, fy), Vector2i(x, y), dir, color, seg_left, length, walked, thin)
 				break
 			var nidx: int = ny * w + nx
 			# Наискосок сквозь угол двух стен не идём: обе боковые клетки
@@ -324,14 +346,16 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 			if sx != 0 and sy != 0 and _corner_blocked(x, y, sx, sy, w, h, solid, tiles):
 				if walked > 0:
 					_add_break(breaks, break_index, Vector2i(x, y), color, "wall")
-				_close_seg(next_segs, Vector2i(fx, fy), Vector2i(x, y), dir, color, seg_left, length, walked)
+				_close_seg(next_segs, Vector2i(fx, fy), Vector2i(x, y), dir, color, seg_left, length, walked, thin)
 				break
 			var occ: int = _occ[nidx]
 			if occ != 0:
-				_close_seg(next_segs, Vector2i(fx, fy), Vector2i(x, y), dir, color, seg_left, length, walked)
+				_close_seg(next_segs, Vector2i(fx, fy), Vector2i(x, y), dir, color, seg_left, length, walked, thin)
 				if occ >= 2 and q.size() < MAX_RAYS * RAY:
 					var node = _occ_nodes[occ]
-					if is_instance_valid(node):
+					# Тонкий луч огонька — только логике и оптике (beam_logic): накопитель
+					# его не копит, он гаснет в корпусе, как в глушителе.
+					if is_instance_valid(node) and (not thin or bool(node.get("beam_logic"))):
 						var outs: Array = node.beam_pass(dir, color)
 						# Клетка зеркала/призмы — и есть плата. Остаток left
 						# ещё не вычел шаг в эту клетку: вычитаем его здесь.
@@ -358,16 +382,25 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 								q.append(out_left)
 								q.append(span)
 								q.append(out_budget)
+								q.append(faint)
 				elif occ == 1:
 					# Глушитель (маяк, горелка): конец линии, не обрыв в воздухе.
 					pass
 				break
-			if solid[tiles[nidx]] != 0:
+			var tid: int = tiles[nidx]
+			if solid[tid] != 0:
 				# Упирается в породу: линия доходит до стены, сквозь неё не идёт.
-				# Искра — на клетке стены, у грани, куда пришёл луч.
-				_add_break(breaks, break_index, Vector2i(nx, ny), color, "wall", dir, left - 1)
-				_close_seg(next_segs, Vector2i(fx, fy), Vector2i(nx, ny), dir, color, seg_left, length, walked)
+				# Искра — на клетке стены, у грани, куда пришёл луч. Закрытая дверь
+				# на луче — не искра, а «позвонил в дверь»: World её откроет.
+				if tid == IDs.T.LIGHT_DOOR:
+					_lit_doors_pass[nidx] = true
+				else:
+					_add_break(breaks, break_index, Vector2i(nx, ny), color, "wall", dir, left - 1)
+				_close_seg(next_segs, Vector2i(fx, fy), Vector2i(nx, ny), dir, color, seg_left, length, walked, thin)
 				break
+			# Открытая дверь на луче держится, пока луч идёт сквозь неё.
+			if tid == IDs.T.LIGHT_DOOR_OPEN:
+				_lit_doors_pass[nidx] = true
 			# Воздух и жидкость. Клетка источника в карту не пишется — луч из носика.
 			x = nx
 			y = ny
@@ -376,7 +409,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 		if walked > 0 and left <= 0:
 			# Бюджет кончился в воздухе: маркер в последней освещённой клетке.
 			_add_break(breaks, break_index, Vector2i(x, y), color, "budget")
-			next_segs.append(_seg(fx, fy, x, y, dir, color, seg_left, length, walked))
+			next_segs.append(_seg(fx, fy, x, y, dir, color, seg_left, length, walked, thin))
 
 
 ## Цвет, который упёрся в постройку: OR всех входов. Сообщаем только если карта
@@ -402,6 +435,9 @@ func _deliver(segs: Array) -> void:
 	var w: int = World.W
 	var hgt: int = World.H
 	for s in segs:
+		# Тонкий луч огонька маяк, ядро и грядку не кормит: он только для логики.
+		if bool(s.get("faint", false)):
+			continue
 		# Конец линии для рисования может лежать в стене. За её дальней
 		# гранью приёмник света уже не получает.
 		if World.is_solid_cell(s["to"]):
@@ -426,6 +462,10 @@ func _add_break(breaks: Array[Dictionary], index: Dictionary, cell: Vector2i, co
 		dir: int = -1, remaining: int = 0) -> void:
 	if color == 0:
 		return
+	# Тонкий луч огонька кончается в воздухе по своей природе: это не обрыв, о котором
+	# надо кричать, — без искры и без «Свет не дотянулся».
+	if _tracing_faint:
+		return
 	var key := Vector3i(cell.x, cell.y, color if reason == "wall" else -color)
 	if index.has(key):
 		if color == W and dir >= 0:
@@ -446,15 +486,17 @@ func _add_break(breaks: Array[Dictionary], index: Dictionary, cell: Vector2i, co
 	breaks.append(point)
 
 
-func _close_seg(segs: Array, from: Vector2i, to: Vector2i, dir: int, color: int, seg_left: int, length: int, air: int) -> void:
+func _close_seg(segs: Array, from: Vector2i, to: Vector2i, dir: int, color: int, seg_left: int, length: int, air: int,
+		thin: bool = false) -> void:
 	# Нулевая длина и нулевая сила не рисуются и в карту не входят.
 	if air <= 0 or length <= 0 or seg_left <= 0:
 		return
-	segs.append(_seg(from.x, from.y, to.x, to.y, dir, color, seg_left, length, air))
+	segs.append(_seg(from.x, from.y, to.x, to.y, dir, color, seg_left, length, air, thin))
 
 
-func _seg(fx: int, fy: int, tx: int, ty: int, dir: int, color: int, seg_left: int, length: int, air: int) -> Dictionary:
-	return {
+func _seg(fx: int, fy: int, tx: int, ty: int, dir: int, color: int, seg_left: int, length: int, air: int,
+		thin: bool = false) -> Dictionary:
+	var s: Dictionary = {
 		"from": Vector2i(fx, fy),
 		"to": Vector2i(tx, ty),
 		"dir": dir,
@@ -462,6 +504,9 @@ func _seg(fx: int, fy: int, tx: int, ty: int, dir: int, color: int, seg_left: in
 		"air": air,
 		"strength": clampf(float(seg_left) / float(maxi(1, length)), 0.0, 1.0),
 	}
+	if thin:
+		s["faint"] = true
+	return s
 
 
 ## Подпись карты и сегментов: смена — повод перерисовать и зажечь свет заново.

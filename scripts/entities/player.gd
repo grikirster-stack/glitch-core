@@ -1853,6 +1853,7 @@ const ET_STORAGE: String = "storage"            ## доска склада: E �
 const ET_BED: String = "bed"                    ## лежанка: E — поспать
 const ET_FOUNTAIN: String = "fountain"          ## фонтан желаний: E — попить, с цветком — желание
 const ET_GRAVE: String = "grave"                ## могилка героя: E — надпись, с цветком — положить цветок
+const ET_LOGIC: String = "logic"                ## логика на лучах: рычаг, кнопка, заслонка, стекло, огонёк
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -2266,6 +2267,9 @@ func _target_at(c: Vector2i, pos: Vector2, aimed: bool, powered: Callable,
 			tg["kind"] = ET_REPAIR
 		elif m is Burner and d < E_MACHINE:
 			tg["kind"] = ET_BURNER
+		elif m.has_method("logic_hint") and d < E_MACHINE:
+			# Логика на лучах (docs/logic.md): E — переключить; забрать — [X].
+			tg["kind"] = ET_LOGIC
 		elif m is Accumulator and d < E_MACHINE:
 			tg["kind"] = ET_ACCUMULATOR
 		elif m is Siren and d < E_MACHINE:
@@ -2354,6 +2358,11 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 				tg["node"].interact(self)
 			_e_used = true
 			return
+		ET_LOGIC:
+			# Одно нажатие — одно переключение: держать E рычаг не дёргает. Держать
+			# дольше DISMANTLE_HOLD пустой рукой — разобрать, как горелку (ниже).
+			if fresh:
+				tg["node"].interact(self)
 		ET_BURNER, ET_ACCUMULATOR, ET_SIREN:
 			# Горелка: топливо — топка, пустая рука — рубильник (#164);
 			# накопитель: рубильник «копить / отдавать» (#166);

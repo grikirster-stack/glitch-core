@@ -185,6 +185,7 @@ func _build_tileset() -> void:
 func generate(p_seed: int) -> void:
 	var t_start: int = Time.get_ticks_usec()
 	world_seed = p_seed
+	_light_doors_reset()
 	Village.biome = biome   # котики в шарфиках и задания — до постройки деревни
 	if _tile_light_pow.size() < IDs.TILE_COUNT:
 		_build_tile_light_table()
@@ -218,6 +219,8 @@ func generate(p_seed: int) -> void:
 	_beam_lights.clear()
 	if beams != null:
 		beams.cells.clear()
+		beams.strong_cells.clear()
+		beams.lit_doors.clear()
 		beams.segments.clear()
 		# Подпись прошлого мира совпадает с пустой картой. Без сброса rebuild
 		# новой главы видит «ту же» подпись и не записывает луч (#215).
@@ -3197,14 +3200,125 @@ func damage_grate(c: Vector2i, amount: float) -> bool:
 ## клетки луча. Не чаще раза в кадр. Клиент считает сам — состояния машин
 ## уже пришли от хоста, трассировка детерминирована.
 func _beams_tick() -> void:
-	if beams == null or not beams.dirty:
+	if beams == null:
+		return
+	# Дверь на луче ждёт, пока герой выйдет из проёма, — пробуем закрыть снова.
+	if _light_door_wait > 0.0:
+		_light_door_wait -= get_process_delta_time()
+		if _light_door_wait <= 0.0:
+			update_light_doors()
+	if not beams.dirty:
 		return
 	var before: int = beams.changed
 	beams.rebuild()
 	if beams.changed != before:
 		_apply_beam_lights()
+	update_light_doors()
 	# Сообщение смотрит на набор обрывов, не на changed: первый обрыв тоже говорят.
 	_note_beam_breaks()
+
+
+# ------------------------------------------------ ДВЕРЬ НА ЛУЧЕ (docs/logic.md)
+## Открытые лучом клетки дверей (индекс y * W + x). Считает хост: клиентам двери
+## едут обычными дельтами тайлов.
+var _light_open: Dictionary = {}
+## После генерации и загрузки открытые двери надо найти в тайлах заново.
+var _light_scan: bool = true
+## Кто-то стоит в проёме — закрыть позже, с.
+var _light_door_wait: float = 0.0
+const LIGHT_DOOR_RETRY: float = 0.25
+
+
+func _light_doors_reset() -> void:
+	_light_open.clear()
+	_light_scan = true
+	_light_door_wait = 0.0
+
+
+## После перестроения луча: створки, в которые бьёт луч, — открыть целиком (все
+## связные клетки двери, до LIGHT_DOOR_GROUP_MAX), остальные открытые — закрыть.
+## Если в проёме стоит герой, фантом или моб — не захлопываем, ждём.
+func update_light_doors() -> void:
+	if beams == null or not Net.is_authority() or tiles.size() != W * H:
+		return
+	if _light_scan:
+		_light_scan = false
+		_light_open.clear()
+		var from: int = 0
+		while true:
+			var at: int = tiles.find(IDs.T.LIGHT_DOOR_OPEN, from)
+			if at < 0:
+				break
+			_light_open[at] = true
+			from = at + 1
+	var want: Dictionary = {}
+	for k in beams.lit_doors.keys():
+		if want.has(int(k)):
+			continue
+		for j in light_door_group(int(k)):
+			want[j] = true
+	for idx in want.keys():
+		if tiles[idx] == IDs.T.LIGHT_DOOR:
+			set_tile(idx % W, idx / W, IDs.T.LIGHT_DOOR_OPEN)
+			Sfx.play_at("place", cell_to_world(Vector2i(idx % W, idx / W)), -14.0, 1.5)
+		_light_open[idx] = true
+	var waiting: bool = false
+	for idx in _light_open.keys():
+		if want.has(idx):
+			continue
+		if tiles[idx] != IDs.T.LIGHT_DOOR_OPEN:
+			_light_open.erase(idx)
+			continue
+		var c: Vector2i = Vector2i(idx % W, idx / W)
+		if _body_in_cell(c):
+			waiting = true
+			continue
+		set_tile(c.x, c.y, IDs.T.LIGHT_DOOR)
+		Sfx.play_at("place", cell_to_world(c), -14.0, 0.8)
+		_light_open.erase(idx)
+	_light_door_wait = LIGHT_DOOR_RETRY if waiting else 0.0
+
+
+## Связные клетки двери на луче (закрытые и открытые) вокруг idx, не больше группы.
+func light_door_group(idx: int) -> Array[int]:
+	var out: Array[int] = []
+	var seen: Dictionary = {idx: true}
+	var q: Array[int] = [idx]
+	while not q.is_empty() and out.size() < Balance.LIGHT_DOOR_GROUP_MAX:
+		var i: int = q.pop_front()
+		var t: int = tiles[i]
+		if t != IDs.T.LIGHT_DOOR and t != IDs.T.LIGHT_DOOR_OPEN:
+			continue
+		out.append(i)
+		var x: int = i % W
+		var y: int = i / W
+		for o in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+			var nx: int = x + o.x
+			var ny: int = y + o.y
+			if nx < 0 or ny < 0 or nx >= W or ny >= H:
+				continue
+			var ni: int = ny * W + nx
+			if not seen.has(ni):
+				seen[ni] = true
+				q.append(ni)
+	return out
+
+
+## В клетке стоит герой, фантом или котик-моб: дверь не захлопывать.
+func _body_in_cell(c: Vector2i) -> bool:
+	var r: Rect2 = Rect2(Vector2(c * TILE), Vector2(TILE, TILE)).grow(-1.0)
+	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+	for h in heroes:
+		if h != null and is_instance_valid(h) and not bool(h.get("dead")):
+			var hp: Vector2 = (h as Node2D).global_position
+			if Rect2(hp - Vector2(6.0, 11.0), Vector2(12.0, 22.0)).intersects(r):
+				return true
+	for group in ["phantom", "cat_mob"]:
+		for n in get_tree().get_nodes_in_group(group):
+			if is_instance_valid(n) and Rect2((n as Node2D).global_position - Vector2(6.0, 8.0),
+					Vector2(12.0, 16.0)).intersects(r):
+				return true
+	return false
 
 
 ## Свет луча: на каждую клетку — источник 20 px. Белый ярче. Старые ручки
@@ -3213,8 +3327,9 @@ func _apply_beam_lights() -> void:
 	for c in _beam_lights.keys():
 		remove_light_source(_beam_lights[c])
 	_beam_lights.clear()
-	for c in beams.cells.keys():
-		var mask: int = int(beams.cells[c])
+	# Только «сильные» лучи: тонкий луч огонька (docs/logic.md) не светит и фантомов не гонит.
+	for c in beams.strong_cells.keys():
+		var mask: int = int(beams.strong_cells[c])
 		if mask == 0:
 			continue
 		var power: float = Balance.BEAM_LIGHT_WHITE if mask == Beams.W else Balance.BEAM_LIGHT
@@ -3992,6 +4107,7 @@ func load_state(d: Dictionary) -> bool:
 	# Ряды сравниваются нативно: цикл скрипта идёт лишь по изменённым рядам.
 	var old: PackedByteArray = tiles
 	tiles = t.duplicate()
+	_light_doors_reset()
 	load_changed_cells = 0
 	for y in H:
 		var row: int = y * W
