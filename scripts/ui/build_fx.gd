@@ -73,6 +73,11 @@ func _collect() -> void:
 	var place: String = DB.item_place(stack.id)
 	if place == "" or World.machines.has(hover):
 		return
+	# Шейпер (docs/ski.md): под курсором — контур формы, в которую превратится снег.
+	if place.begins_with("shape:"):
+		_ghost = {"cell": hover, "item": 0, "ok": bool(player.call("can_shape_at", hover)),
+				"shape": DB.shape_next(World.get_tile_v(hover))}
+		return
 	var near: bool = World.cell_to_world(hover).distance_to(player.global_position) <= REACH
 	var ok: bool = near and player.can_place_at(hover)
 	_ghost = {"cell": hover, "item": int(stack.id), "ok": ok}
@@ -89,10 +94,32 @@ func _draw() -> void:
 	var cell: Vector2i = _ghost["cell"]
 	var r: Rect2 = Rect2(Vector2(cell) * t, Vector2(t, t))
 	var col: Color = C_OK if bool(_ghost["ok"]) else C_BAD
+	if _ghost.has("shape"):
+		var nxt: int = int(_ghost["shape"])
+		if nxt >= 0:
+			_draw_shape(r, DB.tile_slope(nxt), Color(1, 1, 1, 0.55 if bool(_ghost["ok"]) else 0.25))
+		draw_rect(r.grow(1.0), Color(col, 0.9), false, 1.5)
+		return
 	var tex: ImageTexture = DB.item_texture(int(_ghost["item"]))
 	if tex != null:
 		draw_texture_rect(tex, r, false, Color(1, 1, 1, 0.55 if bool(_ghost["ok"]) else 0.3))
 	draw_rect(r.grow(1.0), Color(col, 0.9), false, 1.5)
+
+
+## Контур снежной формы в клетке r: блок, горка ◢ / ◣ или полублок.
+func _draw_shape(r: Rect2, kind: int, c: Color) -> void:
+	var pts: PackedVector2Array = PackedVector2Array()
+	match kind:
+		DB.SLOPE_R:
+			pts = PackedVector2Array([r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)])
+		DB.SLOPE_L:
+			pts = PackedVector2Array([Vector2(r.position.x, r.end.y), r.position, r.end])
+		DB.SLOPE_HALF:
+			pts = PackedVector2Array([Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y),
+					r.end, Vector2(r.position.x, r.end.y)])
+		_:
+			pts = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	draw_colored_polygon(pts, c)
 
 
 ## Пунктир из носика: по клеткам воздуха, до первой твёрдой клетки или постройки.

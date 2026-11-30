@@ -2888,6 +2888,175 @@ func move_body(pos: Vector2, motion: Vector2, size: Vector2, phantom: bool = fal
 	return {"position": p, "hit_x": hit_x, "hit_y": hit_y, "on_ground": on_ground}
 
 
+# ------------------------------------------------------------ СНЕЖНЫЕ ГОРКИ (docs/ski.md)
+# Горки ◢ ◣ и полублок — твёрдые клетки для луча, воды, мобов и A*, а герой ходит по их
+# настоящей поверхности: въезжает на горку, скатывается с неё, шагает на полублок без
+# прыжка и не подпрыгивает «ступеньками» на спуске. Нет горок рядом — та же move_body.
+
+## На сколько px герой сам шагает вверх, стоя на земле: полублок — да, целая клетка — нет.
+const SLOPE_STEP: float = 8.0
+## Шагов деления пополам при поиске точки касания (точность — доли пикселя).
+const SLOPE_BISECT: int = 10
+
+
+## Форма снега в клетке (DB.SLOPE_*), 0 — обычная.
+func slope_at(c: Vector2i) -> int:
+	return _slope_tbl[get_tile_v(c)]
+
+
+## Прямоугольник упирается во что-то твёрдое для героя: целые клетки — как rect_solid,
+## горки и полублок — по их треугольнику (полосе) внутри клетки.
+func rect_solid_hero(r: Rect2) -> bool:
+	var x0: int = int(floor(r.position.x / TILE))
+	var x1: int = int(floor((r.position.x + r.size.x - 0.01) / TILE))
+	var y0: int = int(floor(r.position.y / TILE))
+	var y1: int = int(floor((r.position.y + r.size.y - 0.01) / TILE))
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var t: int = get_tile(x, y)
+			if _hero_solid_tbl[t] != 0:
+				return true
+			var k: int = _slope_tbl[t]
+			if k == 0:
+				continue
+			var cx0: float = float(x * TILE)
+			var a: float = maxf(r.position.x, cx0) - cx0
+			var b: float = minf(r.end.x, cx0 + TILE) - cx0
+			var h: float = maxf(DB.slope_height(k, a), DB.slope_height(k, b))
+			if r.end.y > float((y + 1) * TILE) - h + 0.01:
+				return true
+	return false
+
+
+func _hero_blocked(p: Vector2, size: Vector2) -> bool:
+	return rect_solid_hero(Rect2(p - size * 0.5, size))
+
+
+## Есть ли снежные формы рядом с телом и его ходом (с запасом в клетку на шаг и прилипание).
+func _slopes_near(pos: Vector2, motion: Vector2, size: Vector2) -> bool:
+	var half: Vector2 = size * 0.5
+	var lo: Vector2 = Vector2(minf(pos.x, pos.x + motion.x), minf(pos.y, pos.y + motion.y)) - half
+	var hi: Vector2 = Vector2(maxf(pos.x, pos.x + motion.x), maxf(pos.y, pos.y + motion.y)) + half
+	var x0: int = int(floor(lo.x / TILE)) - 1
+	var x1: int = int(floor(hi.x / TILE)) + 1
+	var y0: int = int(floor(lo.y / TILE)) - 1
+	var y1: int = int(floor(hi.y / TILE)) + 1
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			if _slope_tbl[get_tile(x, y)] != 0:
+				return true
+	return false
+
+
+## Ход героя (свой, прокси, сон): как move_body, но горки — по поверхности. grounded —
+## стоял на земле до хода: тогда он сам шагает вверх до SLOPE_STEP px (на горку, на
+## полублок) и прилипает к спуску, а не слетает с него. Без горок рядом — move_body.
+func move_hero(pos: Vector2, motion: Vector2, size: Vector2, grounded: bool = false) -> Dictionary:
+	if _slope_tbl.is_empty() or not _slopes_near(pos, motion, size):
+		return move_body(pos, motion, size)
+	var p: Vector2 = pos
+	var hit_x: bool = false
+	var hit_y: bool = false
+	var on_ground: bool = false
+	var stepped: bool = false
+	# Тело уже в горке (её поставили рядом, сеть подвинула) — выталкиваем вверх.
+	if _hero_blocked(p, size):
+		for k in range(1, TILE + 1):
+			if not _hero_blocked(p - Vector2(0.0, float(k)), size):
+				p.y -= float(k)
+				break
+	if motion.x != 0.0:
+		var nx: Vector2 = p + Vector2(motion.x, 0.0)
+		if not _hero_blocked(nx, size):
+			p = nx
+		else:
+			var cap: float = maxf(SLOPE_STEP, absf(motion.x) + 1.0)
+			if grounded and not _hero_blocked(nx - Vector2(0.0, cap), size) \
+					and not _hero_blocked(p - Vector2(0.0, cap), size):
+				# Шаг вверх: самый маленький подъём, на котором тело проходит.
+				var lo: float = 0.0
+				var hi: float = cap
+				for i in SLOPE_BISECT:
+					var mid: float = (lo + hi) * 0.5
+					if _hero_blocked(nx - Vector2(0.0, mid), size):
+						lo = mid
+					else:
+						hi = mid
+				p = nx - Vector2(0.0, hi)
+				stepped = true
+			else:
+				hit_x = true
+				var lo2: float = 0.0
+				var hi2: float = 1.0
+				for i in SLOPE_BISECT:
+					var mid2: float = (lo2 + hi2) * 0.5
+					if _hero_blocked(p + Vector2(motion.x * mid2, 0.0), size):
+						hi2 = mid2
+					else:
+						lo2 = mid2
+				p.x += motion.x * lo2
+	if motion.y != 0.0:
+		var ny: Vector2 = p + Vector2(0.0, motion.y)
+		if not _hero_blocked(ny, size):
+			p = ny
+		else:
+			hit_y = true
+			on_ground = motion.y > 0.0
+			var lo3: float = 0.0
+			var hi3: float = 1.0
+			for i in SLOPE_BISECT:
+				var mid3: float = (lo3 + hi3) * 0.5
+				if _hero_blocked(p + Vector2(0.0, motion.y * mid3), size):
+					hi3 = mid3
+				else:
+					lo3 = mid3
+			p.y += motion.y * lo3
+	# Прилипнуть к спуску: шёл по земле и не прыгал — съезжаем по горке, а не скачем.
+	if grounded and not on_ground and not stepped and motion.y >= 0.0:
+		var snap: float = maxf(SLOPE_STEP, absf(motion.x) + 2.0)
+		if _hero_blocked(p + Vector2(0.0, snap), size):
+			var lo4: float = 0.0
+			var hi4: float = snap
+			for i in SLOPE_BISECT:
+				var mid4: float = (lo4 + hi4) * 0.5
+				if _hero_blocked(p + Vector2(0.0, mid4), size):
+					hi4 = mid4
+				else:
+					lo4 = mid4
+			p.y += lo4
+			hit_y = true
+			on_ground = true
+	return {"position": p, "hit_x": hit_x, "hit_y": hit_y, "on_ground": on_ground}
+
+
+## Наклон под ногами героя: -1 — горка спускается влево (◢), 1 — вправо (◣), 0 — ровно.
+## foot — точка середины ступней (низ тела) в мировых px.
+func slope_down_dir(foot: Vector2) -> int:
+	for dy in [2.0, 7.0]:
+		var k: int = slope_at(world_to_cell(foot + Vector2(0.0, dy)))
+		if k == DB.SLOPE_R:
+			return -1
+		if k == DB.SLOPE_L:
+			return 1
+		if k == DB.SLOPE_HALF or _hero_solid_tbl[get_tile_v(world_to_cell(foot + Vector2(0.0, dy)))] != 0:
+			return 0
+	return 0
+
+
+## На сколько px ниже ступней поверхность горки под серединой тела (тело стоит на горке
+## углом коробки): рисунок героя опускают на столько, и лапы стоят на снегу.
+func slope_sink(foot: Vector2) -> float:
+	for dy in [1.0, 7.0]:
+		var c: Vector2i = world_to_cell(foot + Vector2(0.0, dy))
+		var k: int = slope_at(c)
+		if k == DB.SLOPE_R or k == DB.SLOPE_L:
+			var surf: float = float((c.y + 1) * TILE) - DB.slope_height(k, foot.x - float(c.x * TILE))
+			return clampf(surf - foot.y, 0.0, 8.0)
+		if k != 0 or _hero_solid_tbl[get_tile_v(c)] != 0:
+			return 0.0
+	return 0.0
+
+
 # ------------------------------------------------------------ ОБОРОНА (#31, #170)
 # Стальная стена и решётка вентиляции. Шлюз снят (ADR-005 § 4.1): тайлы
 # AIRLOCK остаются в enum, но не открываются и при загрузке становятся камнем.
@@ -2922,6 +3091,9 @@ var vents_sealed: Dictionary = {}
 var airlock_tick_us: int = 0
 
 var _solid_tbl: PackedByteArray = PackedByteArray()
+## Снежные формы (docs/ski.md): форма по id (DB.SLOPE_*) и «твёрдое для героя» без них.
+var _slope_tbl: PackedByteArray = PackedByteArray()
+var _hero_solid_tbl: PackedByteArray = PackedByteArray()
 var _psolid_tbl: PackedByteArray = PackedByteArray()
 var _dig_tbl: PackedByteArray = PackedByteArray()
 var _defense_t: float = 0.0
@@ -2942,9 +3114,13 @@ func _build_defense_tables() -> void:
 	_solid_tbl.resize(IDs.TILE_COUNT)
 	_psolid_tbl.resize(IDs.TILE_COUNT)
 	_dig_tbl.resize(IDs.TILE_COUNT)
+	_slope_tbl.resize(IDs.TILE_COUNT)
+	_hero_solid_tbl.resize(IDs.TILE_COUNT)
 	for id in range(IDs.TILE_COUNT):
 		var solid: bool = DB.tile_solid(id)
 		_solid_tbl[id] = 1 if solid else 0
+		_slope_tbl[id] = DB.tile_slope(id)
+		_hero_solid_tbl[id] = 1 if solid and _slope_tbl[id] == 0 else 0
 		_psolid_tbl[id] = 1 if solid or id == IDs.T.AIRLOCK or id == IDs.T.AIRLOCK_OPEN else 0
 		_dig_tbl[id] = 1 if DB.tile_diggable(id) and DB.tile_hard(id) <= Balance.BURROWER_DIG_MAX_HARD else 0
 

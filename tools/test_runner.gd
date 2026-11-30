@@ -437,8 +437,9 @@ func _check_style_v1(atlas: Image) -> void:
 		for v in DB.VARIANTS:
 			var c: Vector2i = DB.atlas_var[id * DB.VARIANTS + v]
 			var n: int = _opaque_pixels(atlas, c * DB.TILE_SIZE) if c.x >= 0 else 0
-			# Стекло и фонарь твёрдые, но сквозь них видно фон.
-			var see_through: bool = id == IDs.T.GLASS or id == IDs.T.LIGHT_CRYSTAL
+			# Стекло и фонарь твёрдые, но сквозь них видно фон; снежные горки и полублок —
+			# треугольник и полоса (docs/ski.md): над склоном пусто.
+			var see_through: bool = id == IDs.T.GLASS or id == IDs.T.LIGHT_CRYSTAL or DB.tile_slope(id) != 0
 			var need: int = DB.TILE_SIZE * DB.TILE_SIZE if DB.tile_solid(id) and not see_through else 1
 			if n < need:
 				holes.append("%s/%d" % [DB.tile_name(id), v])

@@ -353,6 +353,20 @@ const GLIDE_PITCH_RATE: float = 3.5     ## как быстро нос доход
 ## FALL_SAFE_TILES клеток — не больно (прыжок ≈ 3 клетки, уступ 5 — без урона), дальше —
 ## FALL_DMG_PER_TILE за клетку: 10 клеток — 24, 15 — 54, ≈ 23 клетки — 100 (насмерть
 ## с полного здоровья). Вода, элитры, лиана и лесенка — без урона.
+## Горнолыжный курорт (docs/ski.md): санки, лыжи и сноуборд в руке — катание по снегу.
+##   max — предел скорости, px/с (с бегом и падением — в допуске позиции сети, NetPlayers);
+##   push — разгон своими силами (толчок палками, ногой), px/с², до push_max px/с;
+##   slope — разгон с горки вниз, px/с²; launch — доля скорости подъёма в подброс с
+##   трамплина. Санки — устойчивые и медленные, лыжи — быстрые, доска — выше всех прыгает.
+const SKI_GEAR: Dictionary = {
+	IDs.I.SLED: {"max": 380.0, "push": 160.0, "push_max": 150.0, "slope": 520.0, "launch": 0.8},
+	IDs.I.SKIS: {"max": 440.0, "push": 320.0, "push_max": 230.0, "slope": 560.0, "launch": 0.85},
+	IDs.I.SNOWBOARD: {"max": 420.0, "push": 220.0, "push_max": 180.0, "slope": 560.0, "launch": 1.0},
+}
+const SKI_FRICTION: float = 90.0     ## трение по ровному снегу, px/с²
+const SKI_BRAKE: float = 700.0       ## S или стрелка против хода, px/с²
+const SKI_AIR_BRAKE: float = 160.0   ## стрелка против хода в полёте, px/с²
+const SKI_LAUNCH_MIN: float = 140.0  ## медленнее этого с горки не подбрасывает, px/с
 const FALL_SAFE_TILES: float = 6.0
 const FALL_DMG_PER_TILE: float = 6.0
 const FALL_FREE_SPEED: float = 150.0

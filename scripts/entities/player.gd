@@ -252,12 +252,15 @@ func _physics_process(delta: float) -> void:
 		damage(18.0 * dt, Vector2.ZERO, "lava")
 
 	var prev_phase: float = walk_anim
-	walk_anim += absf(vel.x) * dt * 0.08
+	# На санках и лыжах ноги не шагают — едем (docs/ski.md).
+	var riding: bool = ski_pose()
+	if not riding:
+		walk_anim += absf(vel.x) * dt * 0.08
 	_breath += dt * (2.0 if absf(vel.x) > 10.0 else 1.0)
 
 	# Шаги: звук по фазе шага, громче и выше на бегу. Стоящий игрок молчит.
 	# В полёте на элитрах ногами не шагают.
-	if not gliding:
+	if not gliding and not riding:
 		_update_step(prev_phase, walk_anim, sprint)
 
 	# Шум: покой — тишина, ходьба — тихо, бег — громко (сравнимо с копкой).
@@ -318,13 +321,23 @@ func _integrate(dt: float, sprint: bool) -> void:
 	if in_lava:
 		target_speed *= 0.35
 
-	# Горизонталь. На льду (снежный мир) скользко: разгон и торможение медленнее.
-	var grip: float = ICE_GRIP if on_ground and on_ice() else 1.0
-	if absf(move_dir) > 0.01:
-		vel.x = move_toward(vel.x, move_dir * target_speed, ACCEL * dt * maxf(grip, 0.35))
-		facing = 1 if move_dir > 0.0 else -1
+	# Санки, лыжи, сноуборд в руке (docs/ski.md): по снегу едем — свой разгон и трение;
+	# в полёте с трамплина разгон сохраняется.
+	var gear: int = ski_gear()
+	var was_ground: bool = on_ground
+	var uphill: float = 0.0
+	skiing = gear != 0 and not swimming and not in_lava and not hiding and _stun <= 0.0 \
+			and ((on_ground and on_snow()) or (not on_ground and _ski_air))
+	if skiing:
+		uphill = _ski(dt, move_dir, gear)
 	else:
-		vel.x = move_toward(vel.x, 0.0, FRICTION * dt * grip)
+		# Горизонталь. На льду (снежный мир) скользко: разгон и торможение медленнее.
+		var grip: float = ICE_GRIP if on_ground and on_ice() else 1.0
+		if absf(move_dir) > 0.01:
+			vel.x = move_toward(vel.x, move_dir * target_speed, ACCEL * dt * maxf(grip, 0.35))
+			facing = 1 if move_dir > 0.0 else -1
+		else:
+			vel.x = move_toward(vel.x, 0.0, FRICTION * dt * grip)
 
 	# Прыжок: койот-тайм (0.1 с после края) + буфер нажатия (0.12 с).
 	# Двойного прыжка нет: после прыжка _coyote обнуляется, а наземлиться
@@ -334,6 +347,10 @@ func _integrate(dt: float, sprint: bool) -> void:
 		crouch = CROUCH_TIME
 		# С прыгучей шляпки гриба прыжок выше (грибной лес).
 		vel.y = JUMP_VELOCITY * WorldPack.jump() * (CAP_JUMP_K if on_ground and on_cap() else 1.0)
+		# Прыжок с горки вверх на лыжах — ещё и подброс трамплина: выше, чем с места.
+		if uphill >= Balance.SKI_LAUNCH_MIN:
+			vel.y = minf(vel.y, -uphill * float(Balance.SKI_GEAR[gear]["launch"]) + JUMP_VELOCITY * 0.4)
+			_ski_launch(gear)
 		on_ground = false
 		_coyote = 0.0
 		_jump_buffer = 0.0
@@ -379,11 +396,11 @@ func _integrate(dt: float, sprint: bool) -> void:
 	if climbing and not was_climbing:
 		_sfx_self("step", -16.0, 1.35)
 
-	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
+	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground and not jumped)
 	global_position = res["position"]
 	var impact: float = vel.y
 	if res["hit_y"]:
-		if vel.y > 0.0:
+		if vel.y > 0.0 or res["on_ground"]:
 			on_ground = true
 		vel.y = 0.0
 	if res["hit_x"]:
@@ -392,6 +409,19 @@ func _integrate(dt: float, sprint: bool) -> void:
 		on_ground = false
 	elif impact > 0.0 and on_ground:
 		_cap_bounce(impact, jump_held)
+	# Трамплин: ехал на горку вверх и слетел с её края — подбрасывает (docs/ski.md).
+	if was_ground and not on_ground and not jumped and uphill >= Balance.SKI_LAUNCH_MIN:
+		vel.y = minf(vel.y, -uphill * float(Balance.SKI_GEAR[gear]["launch"]))
+		_ski_launch(gear)
+	if on_ground:
+		_ski_air = false
+		ski_trick = 0.0
+	elif gear != 0 and was_ground and absf(vel.x) > SPEED:
+		_ski_air = true   # слетел с разгона: в полёте скорость не гасим
+	elif gear == 0:
+		_ski_air = false
+	if _ski_air and not on_ground:
+		ski_trick += dt
 
 	# Койот-тайм: пока стоим на земле — окно живёт, слетели — гаснет.
 	if on_ground:
@@ -461,6 +491,130 @@ func _cap_bounce(impact: float, jump_held: bool) -> void:
 	_fall_from = INF
 	crouch = CROUCH_TIME
 	_sfx_self("step", -8.0, 1.6)
+
+
+# --- Горнолыжный курорт (docs/ski.md): санки, лыжи, сноуборд, трамплин.
+## Едет на санках, лыжах или сноуборде (кадр _integrate): ноги не шагают, под ними — доска.
+var skiing: bool = false
+## Слетел с разгона (трамплин, край склона): в полёте скорость не гасится.
+var _ski_air: bool = false
+## Секунды в полёте после трамплина: сноуборд крутит сальто (рисунок).
+var ski_trick: float = 0.0
+## Трамплинов за забег и последний подброс, px/с (сценарии, HUD).
+var ski_jumps: int = 0
+var last_ski_launch: float = 0.0
+var ski_soft_landings: int = 0
+var _ski_tip_t: float = -100.0
+
+
+## Предмет для катания в руке (IDs.I.SLED / SKIS / SNOWBOARD) или 0. Марионетка — по
+## предмету в руке из сети.
+func ski_gear() -> int:
+	var id: int = 0
+	if net_role == NetRole.PUPPET:
+		id = net_held
+	elif inv != null:
+		id = inv.selected_stack().id
+	return id if Balance.SKI_GEAR.has(id) else 0
+
+
+## Под ногами снег (санки едут): середина или край ступни на снежной клетке.
+func on_snow() -> bool:
+	var y: float = SIZE.y * 0.5 + 2.0
+	for dx in [0.0, -SIZE.x * 0.45, SIZE.x * 0.45]:
+		for dy in [0.0, 6.0]:
+			var t: int = World.get_tile_v(World.world_to_cell(global_position + Vector2(dx, y + dy)))
+			if DB.tile_snowy(t):
+				return true
+			if t != IDs.T.AIR:
+				break
+	return false
+
+
+## Рисовать доску под ногами и не шагать: предмет для катания в руке, а под ногами снег
+## или пусто (летим). Считается у всех — и у марионетки (предмет в руке из сети).
+func ski_pose() -> bool:
+	if ski_gear() == 0 or gliding or sleeping or hiding or in_water():
+		return false
+	if on_snow():
+		return true
+	return World.get_tile_v(World.world_to_cell(foot_point() + Vector2(0.0, 3.0))) == IDs.T.AIR
+
+
+## Середина ступней в мировых px.
+func foot_point() -> Vector2:
+	return global_position + Vector2(0.0, SIZE.y * 0.5)
+
+
+## Шаг катания по снегу: горка разгоняет вниз, стрелки — толчок палками до push_max,
+## против хода и S — тормоз, по ровному — лёгкое трение. Вверх по горке со стрелкой —
+## «ёлочкой», медленно. Возвращает скорость подъёма на горку (для трамплина), 0 — не вверх.
+func _ski(dt: float, move_dir: float, gear: int) -> float:
+	var g: Dictionary = Balance.SKI_GEAR[gear]
+	var top: float = float(g["max"])
+	if not on_ground:
+		# В полёте разгон сохраняется; стрелка против хода чуть гасит, по ходу — не разгоняет.
+		if absf(move_dir) > 0.01:
+			if vel.x * move_dir < 0.0:
+				vel.x = move_toward(vel.x, 0.0, Balance.SKI_AIR_BRAKE * dt)
+			elif absf(vel.x) < SPEED:
+				vel.x = move_toward(vel.x, move_dir * SPEED, ACCEL * 0.5 * dt)
+		return 0.0
+	var sd: int = World.slope_down_dir(foot_point())
+	var brake: bool = _key(KEY_S) or _key(KEY_DOWN)
+	var uphill_walk: bool = sd != 0 and absf(move_dir) > 0.01 and move_dir * float(sd) < 0.0
+	if uphill_walk and absf(vel.x) < float(g["push_max"]) * 0.5 + 1.0:
+		# «Ёлочкой» вверх по горке: медленно, но не скатываешься.
+		vel.x = move_toward(vel.x, move_dir * float(g["push_max"]) * 0.5, float(g["push"]) * dt)
+	else:
+		if sd != 0:
+			vel.x += float(sd) * float(g["slope"]) * dt
+		if absf(move_dir) > 0.01:
+			if vel.x * move_dir < -1.0:
+				vel.x = move_toward(vel.x, 0.0, Balance.SKI_BRAKE * dt)
+			elif absf(vel.x) < float(g["push_max"]):
+				vel.x = move_toward(vel.x, move_dir * float(g["push_max"]), float(g["push"]) * dt)
+		if sd == 0:
+			vel.x = move_toward(vel.x, 0.0, Balance.SKI_FRICTION * dt)
+	if brake:
+		vel.x = move_toward(vel.x, 0.0, Balance.SKI_BRAKE * dt)
+	vel.x = clampf(vel.x, -top, top)
+	if absf(vel.x) > 8.0:
+		facing = 1 if vel.x > 0.0 else -1
+	elif absf(move_dir) > 0.01:
+		facing = 1 if move_dir > 0.0 else -1
+	if sd != 0 and vel.x * float(sd) < 0.0:
+		return absf(vel.x)
+	return 0.0
+
+
+## Подбросило с трамплина: счёт, звук и (не чаще раза в 20 с) подсказка, как сесть.
+func _ski_launch(gear: int) -> void:
+	_ski_air = true
+	ski_trick = 0.0
+	ski_jumps += 1
+	last_ski_launch = -vel.y
+	_coyote = 0.0
+	crouch = CROUCH_TIME
+	_sfx_self("step", -6.0, 1.8)
+	var now: float = float(Time.get_ticks_msec()) / 1000.0
+	if now - _ski_tip_t < 20.0:
+		return
+	_ski_tip_t = now
+	var what: String = "Сноуборд крутит сальто! " if gear == IDs.I.SNOWBOARD else ""
+	if has_elytra():
+		_notify("Трамплин! %sПробел в воздухе — раскрыть элитры" % what, Color(0.75, 0.9, 1.0))
+	else:
+		_notify("Трамплин! %sСадись на склон по ходу — по ровному больно" % what, Color(0.75, 0.9, 1.0))
+
+
+## Мягкая посадка (docs/ski.md): на санках, лыжах или доске сел на горку, которая идёт
+## вниз по ходу движения, — без урона, как настоящий прыгун с трамплина.
+func _soft_ski_landing() -> bool:
+	if ski_gear() == 0 or absf(vel.x) < 40.0:
+		return false
+	var sd: int = World.slope_down_dir(foot_point())
+	return sd != 0 and vel.x * float(sd) > 0.0
 
 
 ## Стоит ли герой на льду (клетка под ногами).
@@ -557,6 +711,10 @@ func _land(fall_px: float) -> void:
 		return
 	if on_cap():
 		_notify("Шляпка гриба мягкая — упал и не ушибся!", Color(0.95, 0.8, 1.0))
+		return
+	if _soft_ski_landing():
+		ski_soft_landings += 1
+		_notify("Мягко сел на склон с %d клеток — как настоящий прыгун!" % whole, Color(0.75, 0.95, 1.0))
 		return
 	var dmg: float = (float(whole) - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
 	if dmg <= 0.0:
@@ -849,7 +1007,7 @@ func _glide(dt: float, move_dir: float) -> void:
 	cap = maxf(cap, minf(_glide_speed, Balance.FIREWORK_MAX_SPEED))
 	_glide_speed = clampf(_glide_speed + acc * dt, 0.0, cap)
 	vel = Vector2(float(facing) * cos(glide_pitch), sin(glide_pitch)) * _glide_speed
-	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
+	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE)
 	global_position = res["position"]
 	on_ground = false
 	if res["hit_y"]:
@@ -1106,7 +1264,7 @@ func _integrate_sleep(dt: float) -> void:
 		vel = Vector2.ZERO
 		return
 	vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * dt, MAX_FALL)
-	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
+	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground)
 	global_position = res["position"]
 	if res["hit_y"]:
 		if vel.y > 0.0:
@@ -1711,6 +1869,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	var place: String = DB.item_place(stack.id)
 	if place == "":
 		return
+	# Шейпер (docs/ski.md): ПКМ по снегу — следующая форма клетки; сам он не ставится.
+	if place.begins_with("shape:"):
+		if fresh:
+			_shape_snow(cell)
+		return
 	# Удержание ПКМ ставит блоки рядом (рисовать стену удобно), а машину — только
 	# новым нажатием: курсор съезжал на соседнюю клетку, и вставала вторая машина
 	# («случайно поставили два смесителя», плейтест, ноябрь 2026).
@@ -1741,6 +1904,40 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			_sfx_here("place_machine", -8.0)
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
+
+
+## Шейпер достаёт до клетки и она из снега (формы — DB.shape_next).
+func can_shape_at(cell: Vector2i) -> bool:
+	if not World.in_bounds(cell.x, cell.y) or World.machines.has(cell):
+		return false
+	if World.cell_to_world(cell).distance_to(global_position) > REACH:
+		return false
+	return DB.shape_next(World.get_tile_v(cell)) >= 0
+
+
+## Шейпер: снежный блок → горка ◢ → горка ◣ → полублок → снова блок. Форма, в которой
+## застрял бы герой (блок на его месте), не ставится. Сколько раз лепили — счёт.
+var shaped: int = 0
+
+
+func _shape_snow(cell: Vector2i) -> void:
+	if World.cell_to_world(cell).distance_to(global_position) > REACH:
+		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
+		return
+	var tid: int = World.get_tile_v(cell)
+	var next: int = DB.shape_next(tid)
+	if next < 0 or World.machines.has(cell) or World.is_protected(cell):
+		_notify("Шейпер лепит только снег: снежный блок, горку, полублок (снег копают в снежном мире)",
+				Color(1.0, 0.75, 0.55), IDs.I.SNOW)
+		return
+	World.set_tile(cell.x, cell.y, next)
+	if World.rect_solid_hero(Rect2(global_position - SIZE * 0.5, SIZE)):
+		World.set_tile(cell.x, cell.y, tid)
+		_notify(DENY_HERO, Color(1.0, 0.6, 0.5))
+		return
+	shaped += 1
+	_sfx_here("place", -12.0, 1.5)
+	_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), next)
 
 
 ## Рубка растения ЛКМ: держишь — копится, дорубил — Game.chop_plant (на хосте).
@@ -2863,15 +3060,32 @@ func _draw() -> void:
 	# Сон: котик лежит на боку — тот же рисунок, повёрнутый на четверть оборота
 	# головой вперёд (пиксели остаются пикселями). Валится с ног — плавно.
 	var lie: float = sleep_anim
+	var ride: int = 0
+	var shifted: bool = false
 	if lie > 0.0:
 		var e: float = lie * lie * (3.0 - 2.0 * lie)
 		draw_set_transform(Vector2(0.0, 5.0 * e).round(), float(facing) * PI * 0.5 * e, Vector2.ONE)
-	elif not hiding and has_elytra():
-		_draw_elytra(lay)
+	else:
+		# Горка (docs/ski.md): тело стоит на склоне углом — рисунок опускаем, чтобы лапы
+		# (и санки) стояли на снегу. Сноуборд в полёте после трамплина крутит сальто.
+		ride = ski_gear() if ski_pose() else 0
+		var sink: float = roundf(World.slope_sink(foot_point())) if on_ground else 0.0
+		var spin: float = 0.0
+		if ride == IDs.I.SNOWBOARD and not on_ground and ski_trick > 0.0 and ski_trick < SKI_FLIP_TIME:
+			spin = -float(facing) * TAU * (ski_trick / SKI_FLIP_TIME)
+		if sink > 0.0 or spin != 0.0:
+			draw_set_transform(Vector2(0.0, sink), spin, Vector2.ONE)
+			shifted = true
+		if not hiding and has_elytra():
+			_draw_elytra(lay)
 	Avatar.draw(self, lay, look, {"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath,
 			"outfit": BiomeStyle.outfit(World.biome)})   # в Снегу — ушанка и варежки (BiomeStyle)
+	if ride != 0:
+		_draw_ski_gear(ride)
 	if lie > 0.0 or tired():
 		_draw_sleepy_eyes(lay, lie > 0.5)
+	if shifted:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if lie > 0.0:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if sleeping and lie >= 1.0:
@@ -2927,6 +3141,52 @@ func _z_glyph(p: Vector2, s: float, c: Color) -> void:
 	for k in range(1, int(s) - 1):
 		draw_rect(Rect2(p + Vector2(s - 1.0 - float(k), float(k)), Vector2(1.0, 1.0)), c)
 	draw_rect(Rect2(p + Vector2(0.0, s - 1.0), Vector2(s, 1.0)), c)
+
+
+## Сальто сноуборда после трамплина: один оборот за столько секунд (рисунок).
+const SKI_FLIP_TIME: float = 0.7
+
+
+## Санки, лыжи или сноуборд под лапами — по склону наклонены вместе с горкой. Пиксельные
+## прямоугольники и многоугольники цвета предмета (как иконка в рюкзаке).
+func _draw_ski_gear(id: int) -> void:
+	var col: Color = DB.item_color(id)
+	var dark: Color = col.darkened(0.35)
+	var hi: Color = col.lightened(0.3)
+	var steel: Color = Color("#C8D2DE")
+	var out: Color = DB.ICON_OUT
+	var f: float = float(facing)
+	var foot: float = SIZE.y * 0.5
+	# Наклон горки под ногами: ◢ — нос доски вверх вправо, ◣ — влево.
+	var ang: float = 0.0
+	if on_ground:
+		var sd: int = World.slope_down_dir(foot_point())
+		ang = PI * 0.25 * float(sd)
+	var parts: Array = []   # [x0, y0, w, h, цвет] в осях доски: x вдоль хода, y вниз от ступней
+	match id:
+		IDs.I.SLED:
+			# Санки: сиденье-рейки под котиком, ножки и стальной полоз с завитком спереди.
+			parts = [[-8.0, -3.0, 15.0, 1.0, hi], [-8.0, -2.0, 15.0, 1.0, col], [-8.0, -1.0, 15.0, 1.0, dark],
+					[-6.0, 0.0, 1.0, 2.0, Color("#5E6B78")], [4.0, 0.0, 1.0, 2.0, Color("#5E6B78")],
+					[-9.0, 2.0, 18.0, 1.0, steel], [9.0, 0.0, 1.0, 2.0, steel], [8.0, -1.0, 1.0, 1.0, steel]]
+		IDs.I.SKIS:
+			# Две лыжи: дальняя темнее, носы загнуты вверх по ходу.
+			parts = [[-10.0, -1.0, 19.0, 1.0, dark], [9.0, -2.0, 1.0, 1.0, dark],
+					[-9.0, 0.0, 20.0, 1.0, col], [11.0, -1.0, 1.0, 1.0, col], [12.0, -2.0, 1.0, 1.0, hi],
+					[-2.0, -1.0, 3.0, 1.0, out]]
+		IDs.I.SNOWBOARD:
+			# Доска: скруглённые концы, жёлтая полоса, крепления под лапами.
+			parts = [[-8.0, 0.0, 16.0, 2.0, col], [-9.0, 0.0, 1.0, 1.0, col], [8.0, 0.0, 1.0, 1.0, col],
+					[-8.0, 0.0, 16.0, 1.0, hi], [-1.0, 0.0, 2.0, 2.0, Color("#FFD86E")],
+					[-5.0, -1.0, 3.0, 1.0, out], [2.0, -1.0, 3.0, 1.0, out]]
+	for pt in parts:
+		var r: Rect2 = Rect2(float(pt[0]) * f, float(pt[1]), float(pt[2]), float(pt[3]))
+		if f < 0.0:
+			r.position.x -= float(pt[2])   # зеркало по ходу: нос всегда впереди
+		var pts: PackedVector2Array = PackedVector2Array()
+		for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			pts.append((c.rotated(ang) + Vector2(0.0, foot)))
+		draw_colored_polygon(pts, pt[4])
 
 
 const WING: Color = Color(0.60, 0.54, 0.78)
@@ -3518,9 +3778,10 @@ func _net_puppet_tick(dt: float) -> void:
 	_hit_flash = maxf(0.0, _hit_flash - dt)
 	_step_gap = maxf(0.0, _step_gap - dt)
 	var prev_phase: float = walk_anim
-	walk_anim += absf(vel.x) * dt * 0.08
+	if not ski_pose():
+		walk_anim += absf(vel.x) * dt * 0.08
+		_update_step(prev_phase, walk_anim, net_sprint)
 	_breath += dt * (2.0 if absf(vel.x) > 10.0 else 1.0)
-	_update_step(prev_phase, walk_anim, net_sprint)
 	queue_redraw()
 
 

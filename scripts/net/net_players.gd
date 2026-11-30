@@ -313,7 +313,7 @@ static func position_ok(from: Vector2, to: Vector2, dt: float) -> bool:
 	var limit: float = (Player.SPRINT_SPEED + Player.MAX_FALL) * dt * POS_FACTOR + POS_SLACK
 	if from.distance_to(to) > limit:
 		return false
-	return not World.rect_solid(Rect2(to - Player.SIZE * 0.5, Player.SIZE))
+	return not World.rect_solid_hero(Rect2(to - Player.SIZE * 0.5, Player.SIZE))   # горки — по поверхности
 
 
 ## Счётчики нажатий E/Q/V/G: каждое новое нажатие — хотя бы один кадр «нажата» у
