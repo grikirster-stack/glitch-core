@@ -23,6 +23,10 @@ var _seed: int = 31337
 var _look: int = 0
 var _step: bool = false
 var _start_frame: int = 0
+var _deaths: int = 0
+var _death_cell: Array = []
+var _expected_deaths: int = -1
+var _started_actions: int = 0
 var _route_target := Vector2i(-1, -1)
 var _inspect_cell := Vector2i(-1, -1)
 var _shaft_rect := Rect2i()
@@ -165,13 +169,23 @@ func _boot() -> void:
 
 ## Локальный игрок: на клиенте scene.player — прокси, а мой котик — Game.local_player.
 func _pick_player() -> void:
-	if game != null:
-		var lp = game.get("local_player")
-		if lp != null and is_instance_valid(lp):
-			player = lp
-			return
-	if scene != null:
+	var local = game.get("local_player") if game != null else null
+	if is_instance_valid(local):
+		player = local
+	elif scene != null:
 		player = scene.get("player")
+	if is_instance_valid(player) and not player.died.is_connected(_on_local_death):
+		player.died.connect(_on_local_death)
+
+
+func _on_local_death() -> void:
+	_deaths += 1
+	_death_cell = _cell_of(player.global_position)
+	if _expected_deaths >= 0:
+		_guarding = false
+		_cur_keys.clear()
+		_cur_buttons.clear()
+		_apply_input({}, Vector2.ZERO, {})
 
 
 func _in_game() -> bool:
@@ -202,9 +216,12 @@ func _control_loop() -> void:
 			_last_status = Time.get_ticks_msec()
 			_write_status()
 		if _batch_active:
-			_remaining -= root.get_process_delta_time()
-			if _remaining <= 0.000001:
-				_next_action()
+			if _expected_deaths >= 0 and (_expected_deaths != _deaths or player.dead):
+				_finish_batch({"started": _started_actions, "remaining": maxf(0.0, _remaining)})
+			else:
+				_remaining -= root.get_process_delta_time()
+				if _remaining <= 0.000001:
+					_next_action()
 			if _batch_active:
 				continue
 		if _step or _tick % 4 == 0:
@@ -237,10 +254,15 @@ func _control_loop() -> void:
 				if target is Array and target.size() == 2:
 					_route_target = Vector2i(int(target[0]), int(target[1]))
 				_start_frame = Engine.get_process_frames()
-				_start_batch(cmd.get("actions", []))
+				_expected_deaths = int(cmd.get("if_deaths", -1))
+				if _expected_deaths >= 0 and (_expected_deaths != _deaths or player.dead):
+					_finish_batch({"started": 0, "remaining": 0.0})
+				else:
+					_start_batch(cmd.get("actions", []))
 
 
 func _start_batch(actions: Array) -> void:
+	_started_actions = 0
 	_queue = actions.duplicate()
 	_next_action()
 
@@ -248,17 +270,29 @@ func _start_batch(actions: Array) -> void:
 var _queue: Array = []
 
 
+func _finish_batch(interrupted: Dictionary = {}) -> void:
+	_batch_active = false
+	_expected_deaths = -1
+	_queue.clear()
+	_cur_keys.clear()
+	_cur_buttons.clear()
+	_apply_input({}, Vector2.ZERO, {})
+	_shot()
+	var state := _write_status()
+	var ack := {"seq": _last_seq, "t": Time.get_ticks_msec(),
+		"start_frame": _start_frame, "end_frame": Engine.get_process_frames(), "status": state}
+	if not interrupted.is_empty():
+		ack["interrupted"] = interrupted
+	_write_json("ack.json", ack)
+
+
 ## Следующее действие батча; когда очередь пуста — отпускаем ввод и пишем ack.
 func _next_action() -> void:
 	if _queue.is_empty():
-		_batch_active = false
-		_apply_input({}, Vector2.ZERO, {})
-		_shot()
-		var state := _write_status()
-		_write_json("ack.json", {"seq": _last_seq, "t": Time.get_ticks_msec(),
-			"start_frame": _start_frame, "end_frame": Engine.get_process_frames(), "status": state})
+		_finish_batch()
 		return
 	var a: Dictionary = _queue.pop_front()
+	_started_actions += 1
 	var only = a.get("dig_only", [])
 	_dig_only = Vector2i(int(only[0]), int(only[1])) if only is Array and only.size() == 2 else Vector2i(-1, -1)
 	if a.has("zoom") and player.get("view_zoom") != null:
@@ -498,6 +532,8 @@ func _write_status() -> Dictionary:
 	st["t"] = Time.get_ticks_msec()
 	if player != null and is_instance_valid(player):
 		var pos: Vector2 = player.global_position
+		st["life"] = {"deaths": _deaths, "last_death_cell": _death_cell,
+			"hardcore": bool(scene.hardcore)}
 		st["player"] = {"pos": [pos.x, pos.y], "cell": _cell_of(pos), "nick": player.nick,
 			"look": player.look, "peer": player.peer_id, "hp": player.hp}
 		st["diag"] = {
@@ -923,7 +959,7 @@ func _player_list() -> Array:
 			out.append({
 				"name": str(n.name),
 				"nick": n.nick, "peer": n.peer_id, "look": n.look,
-				"sleeping": n.sleeping,
+				"sleeping": n.sleeping, "dead": n.dead,
 				"role": role,
 				"pos": [n.global_position.x, n.global_position.y],
 				"in_tree": n.is_inside_tree(),

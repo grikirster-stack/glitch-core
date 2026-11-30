@@ -14,7 +14,7 @@ def check(godot, coop, port):
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         def start(role, nick, look):
             game = PlayerSession(godot, root, Path(tmp) / role, role=role, nick=nick,
-                                 look=look, port=port)
+                                 look=look, port=port, harness="res://tools/llm_smoke_fixture.gd")
             stack.callback(game.close)
             return game
 
@@ -50,6 +50,22 @@ def check(godot, coop, port):
                 return all(abs(peers.get(b["player"]["nick"], b["player"]["pos"][0])
                                - b["player"]["pos"][0]) > 24 for b in before)
             camera.wait("status.json", both_moved, timeout=8)
+        actor = actors[-1]
+        (actor.directory / "test-death").touch()
+        ack, st = actor.play([{"dur": 30}, {"ui_key": 73}], if_deaths=0)
+        assert st["diag"]["dead"] and st["life"]["deaths"] == 1, st["life"]
+        assert st["life"]["last_death_cell"] and ack["interrupted"]["started"] == 1, ack["interrupted"]
+        assert ack["interrupted"]["remaining"] > 0
+        if coop:
+            assert camera.status()["life"]["deaths"] == 0
+        deadline = time.monotonic() + 60
+        while st["diag"]["dead"] and time.monotonic() < deadline:
+            _, st = actor.play([{"dur": 1.0}])
+        assert not st["diag"]["dead"] and st["player"]["hp"] > 0, st["player"]
+        ack, st = actor.play([{"ui_key": 73}], if_deaths=0)
+        assert ack["interrupted"]["started"] == 0 and not st["panel"]["open"]
+        ack, st = actor.play([{"ui_key": 73}], if_deaths=1)
+        assert "interrupted" not in ack and st["panel"]["open"]
         for actor in actors:
             log = actor.log.read_text(encoding="utf-8")
             assert "SCRIPT ERROR" not in log and "ERROR:" not in log, log[-1600:]
