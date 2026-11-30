@@ -1,0 +1,153 @@
+extends RefCounted
+## Выгрузка для ревизии экономики (tools/economy_audit.py, docs/economy.md):
+##   godot --headless --path . -- --economy-dump=.work/economy.json --seed=31337
+## Строит мир каждого биома и пишет перепись: руды (сколько и на какой глубине),
+## растения, задания и награды жителей в этом биоме, груз котолёта в следующий биом;
+## плюс рецепты, предметы, тайники, мобы, рыбки и лавка.
+
+static func run(args: PackedStringArray, seed_value: int) -> void:
+	var out_path: String = ""
+	for a in args:
+		if a.begins_with("--economy-dump="):
+			out_path = a.substr(15)
+	var ik: Array = IDs.I.keys()
+	var tk: Array = IDs.T.keys()
+	var items: Dictionary = {}
+	for id in DB.item_defs.keys():
+		if int(id) == 0:
+			continue
+		var d: Dictionary = DB.item_def(int(id))
+		items[ik[int(id)]] = {"name": d["name"], "stack": d["stack"], "place": d["place"], "legacy": d.get("legacy", false),
+				"food": DB.item_food(int(id)), "fuel": float(Balance.FUEL.get(int(id), 0.0))}
+	var tiles: Dictionary = {}
+	for t in range(1, IDs.TILE_COUNT):
+		var td: Dictionary = DB.tile_def(t)
+		tiles[tk[t]] = {"name": td.get("name", ""), "hard": td.get("hard", 0.0), "solid": td.get("solid", false),
+				"drop": ik[int(td.get("drop", 0))], "dig": td.get("dig", false)}
+	var recipes: Array = []
+	for r in DB.recipes:
+		var ins: Dictionary = {}
+		for k in r["in"].keys():
+			ins[ik[int(k)]] = int(r["in"][k])
+		recipes.append({"out": ik[int(r["out"])], "amount": int(r["amount"]), "in": ins,
+				"blueprint": Game.blueprint_name(int(r["out"])) != "", "reveal": String(r.get("reveal", ""))})
+	var plant_script: GDScript = load("res://scripts/entities/plant.gd")
+	var plants: Dictionary = {}
+	for k2 in plant_script.KINDS.keys():
+		var pk: Dictionary = plant_script.KINDS[k2]
+		plants[k2] = {"item": ik[int(pk["item"])], "max": pk["max"], "regrow": pk["regrow"], "seed": ik[int(pk["seed"])],
+				"seed2": pk["seed2"], "logs": pk["logs"], "log_item": ik[int(pk.get("log_item", IDs.I.LOG))],
+				"chop": pk["chop"], "grow": pk["grow"], "extra": _keys(pk.get("extra", []), ik)}
+	var loot: Dictionary = {"ruin": {}, "sky": {}, "terminal": []}
+	for role in World.RUIN_LOOT.keys():
+		var arr: Array = []
+		for e in World.RUIN_LOOT[role]:
+			arr.append([ik[int(e[0])], int(e[1]), int(e[2])])
+		loot["ruin"][role] = arr
+	for id2 in Balance.SKY_LOOT.keys():
+		loot["sky"][ik[int(id2)]] = Balance.SKY_LOOT[id2]
+	for e2 in Balance.TERMINAL_GIFT_POOL:
+		loot["terminal"].append([ik[int(e2[0])], int(e2[1]), int(e2[2])])
+	var biomes: Dictionary = {}
+	var keep_biome: String = World.biome
+	for b in [Biomes.MEADOW, Biomes.SNOW, Biomes.MUSHROOM]:
+		World.biome = b
+		if World.tilemap:
+			World.tilemap.clear()
+		World.generate(seed_value)
+		biomes[b] = _census(b, ik, tk)
+	World.biome = keep_biome
+	if World.tilemap:
+		World.tilemap.clear()
+	World.generate(seed_value)
+	# Груз — в мире, откуда летят (местные плоды вместо тех, что там не растут).
+	var cargo: Dictionary = {}
+	for bi in range(1, Biomes.ORDER.size()):
+		var b2: String = Biomes.ORDER[bi]
+		var cg: Dictionary = {}
+		var full: Dictionary = Biomes.cargo(b2, false, Biomes.ORDER[bi - 1])
+		for id3 in full.keys():
+			cg[ik[int(id3)]] = int(full[id3])
+		cargo[b2] = cg
+	var ph: Dictionary = Balance.PHANTOMS.duplicate(true)
+	for pk2 in ph.keys():
+		ph[pk2]["fish"] = int(Balance.PHANTOM_FISH.get(pk2, 0))
+	var mobs: Dictionary = {"phantoms": ph,
+		"ninja": {"hp": Balance.NINJA_HP, "dmg": Balance.SHURIKEN_DMG, "gap": Balance.NINJA_THROW_GAP, "fish": Balance.NINJA_FISH,
+				"from_night": Balance.NINJA_NIGHT_FROM, "chance": Balance.NINJA_NIGHT_CHANCE, "squad": Balance.NINJA_SQUAD},
+		"giant": {"dmg": Balance.GIANT_PAW_DMG, "gap": Balance.GIANT_PAW_GAP, "heal": Balance.GIANT_PET_HEAL},
+		"worm": {"hp": Balance.WORM_HP, "dmg": Balance.WORM_BITE, "gap": Balance.WORM_BITE_GAP, "fish": Balance.WORM_FISH,
+				"depth": Balance.WORM_DEPTH},
+		"bird": {"hp": Balance.BIRD_HP, "elytra": Balance.BIRD_DROP_ELYTRA, "night_chance": Balance.BIRD_NIGHT_CHANCE, "fish": Game.FISH_BIRD},
+		"hero": {"hp": 100.0, "swing": 38.0, "fall_safe": Balance.FALL_SAFE_TILES, "fall_per_tile": Balance.FALL_DMG_PER_TILE},
+		"drops": {"shade_coal": Balance.SHADE_DROP_COAL, "swarm_copper": Balance.SWARM_DROP_COPPER,
+				"burrower_iron": Balance.BURROWER_DROP_IRON}}
+	var econ: Dictionary = {"quest_team": Game.FISH_QUEST_TEAM,
+			"fish": {"quest": Game.FISH_QUEST, "quest_lap": Game.FISH_QUEST_LAP, "dawn": Game.FISH_DAWN,
+			"bird": Game.FISH_BIRD, "star": Game.FISH_STAR},
+			"shop": Shop.PRICES, "day_length": Balance.DAY_LENGTH, "night_start": Balance.NIGHT_START,
+			"night_end": Balance.NIGHT_END, "tasks_to_open": Biomes.TASKS_TO_OPEN, "return_share": Biomes.RETURN_SHARE,
+			"mp_budget_per_player": Balance.MP_BUDGET_PER_PLAYER, "elytra_ruin": Balance.ELYTRA_RUIN_CHANCE,
+			"blueprints": Balance.BLUEPRINT_ORDER, "black_box_crystals": Balance.BLACK_BOX_CRYSTALS,
+			"black_box_chance": Balance.BLACK_BOX_CHANCE}
+	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
+			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
+	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(data, "  "))
+	f.close()
+	print("ECONOMY_DUMP %s" % out_path)
+
+
+static func _keys(pairs: Array, ik: Array) -> Array:
+	var out: Array = []
+	for e in pairs:
+		out.append([ik[int(e[0])], int(e[1])])
+	return out
+
+
+static func _census(b: String, ik: Array, tk: Array) -> Dictionary:
+	var counts: Dictionary = {}
+	var depths: Dictionary = {}
+	var cx: int = World.W / 2
+	for x in range(maxi(0, cx - 200), mini(World.W, cx + 200)):
+		var top: int = World.surface[x]
+		for y in range(0, World.H):
+			var t: int = World.get_tile(x, y)
+			if t == IDs.T.AIR:
+				continue
+			var key: String = tk[t]
+			counts[key] = int(counts.get(key, 0)) + 1
+			if not depths.has(key):
+				depths[key] = []
+			if (depths[key] as Array).size() < 4000:
+				depths[key].append(y - top)
+	var med: Dictionary = {}
+	for k in depths.keys():
+		var arr: Array = depths[k]
+		arr.sort()
+		med[k] = arr[arr.size() / 4] if not arr.is_empty() else 0   # нижний квартиль: ближайшие к поверхности
+	# Ближайшая руда у лагеря: глубина 20-й клетки каждого вида в ±80 колонках (шахта
+	# до неё — цена спуска).
+	var near20: Dictionary = {}
+	for ore in ["COAL_ORE", "COPPER_ORE", "IRON_ORE", "CRYSTAL_ORE", "SCRAP_ORE", "SAND", "LIGHT_CRYSTAL", "ICE"]:
+		var ds: Array = []
+		for x2 in range(cx - 80, cx + 80):
+			var top2: int = World.surface[x2]
+			for y2 in range(maxi(0, top2 - 3), World.H):
+				if tk[World.get_tile(x2, y2)] == ore:
+					ds.append(maxi(0, y2 - top2))
+		ds.sort()
+		near20[ore] = ds[mini(19, ds.size() - 1)] if not ds.is_empty() else -1
+	var plants: Dictionary = {}
+	for p in World.plants:
+		plants[String(p.kind)] = int(plants.get(String(p.kind), 0)) + 1
+	var quests: Array = []
+	for i in Village.count():
+		var qs: Array = []
+		for lvl in 4:
+			var q: Dictionary = Village.quest(i, lvl)
+			var rw: Dictionary = Village.reward(i, lvl)
+			qs.append({"item": ik[int(q["item"])], "need": int(q["need"]),
+					"reward": ik[int(rw.get("item", 0))] if not rw.is_empty() else "", "rcount": int(rw.get("count", 0))})
+		quests.append({"name": Village.npc_name(i), "quests": qs})
+	return {"counts": counts, "depth_q1": med, "near20": near20, "plants": plants, "quests": quests}

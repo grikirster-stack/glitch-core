@@ -86,16 +86,17 @@ func run() -> void:
 			smith.say_text.contains("Новое задание") and smith.say_text.contains(
 					DB.item_name(int(Village.quest(SMITH, 1)["item"]))), smith.say_text)
 
-	# --- Уголёк: на третьем задании — элитры.
+	# --- Уголёк: за железо с глубины (четвёртое задание) — элитры.
 	var scout: VillageCat = World.village_npcs[SCOUT]
-	Game.village[SCOUT] = [2, 0]
-	var q2: Dictionary = Village.quest(SCOUT, 2)
+	Game.village[SCOUT] = [3, 0]
+	var q2: Dictionary = Village.quest(SCOUT, 3)
 	player.inv.add(int(q2["item"]), int(q2["need"]))
 	var wings: int = player.inv.count_of(IDs.I.ELYTRA)
 	await _stand_by(scout)
 	await wait(0.3)
 	await _press_e()
-	ok("третье задание Уголька — элитры", player.inv.count_of(IDs.I.ELYTRA) == wings + 1,
+	ok("за железо с глубины Уголёк даёт элитры", int(q2["item"]) == IDs.I.IRON_ORE
+			and player.inv.count_of(IDs.I.ELYTRA) == wings + 1,
 			"%d → %d" % [wings, player.inv.count_of(IDs.I.ELYTRA)])
 
 	# --- В гости: у двери E — внутри, комната хозяина, хозяин дома; E — наружу.
