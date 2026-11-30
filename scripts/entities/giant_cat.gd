@@ -249,7 +249,7 @@ func _draw() -> void:
 		move = 0.0 if state == St.NAP else 0.5
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath * (0.4 if state == St.NAP else 1.0),
 			move, false, _paw_t > 0.0)
-	var st: Dictionary = {"breath": breath}
+	var st: Dictionary = {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)}   # и Мур в ушанке
 	if hurt_t > 0.0:
 		st["flash"] = 1.0
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(SCALE, SCALE))

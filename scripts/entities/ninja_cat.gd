@@ -16,6 +16,7 @@ extends CatMob
 enum St { RUN, WINDUP, FREED }
 
 ## Вид ниндзя: окрас «Уголёк» (чёрный с белой грудкой), обычные ушки, без одёжки и рюкзака.
+## В других биомах — свой клан (BiomeStyle.NINJA): окрас, повязка, звёздочка, одёжка.
 const LOOK_PARTS: Array = [3, 4, 2, 3]
 const MASK: Color = Color("#24202C")
 const BAND: Color = Color("#D8283A")
@@ -26,6 +27,8 @@ var state: int = St.RUN
 var alive: bool = true
 var hp: float = Balance.NINJA_HP
 var look: int = 0
+## Клан биома (BiomeStyle.NINJA): Тени на лугу, Метели в снегу, Спор в грибном лесу…
+var clan: Dictionary = {}
 var _t: float = 0.0
 var _throw_t: float = 1.5
 var _smoke_cd: float = 1.0
@@ -37,7 +40,10 @@ static func create(at: Vector2, seed: int) -> NinjaCat:
 	n.kind = CatMob.Kind.NINJA
 	n.position = at
 	n.rng.seed = seed
-	n.look = Profile.Look.pack(PackedInt32Array(LOOK_PARTS))
+	n.clan = BiomeStyle.ninja(World.biome)
+	var parts: PackedInt32Array = PackedInt32Array(LOOK_PARTS)
+	parts[Profile.Look.COLOR] = int(n.clan.get("coat", LOOK_PARTS[0]))
+	n.look = Profile.Look.pack(parts)
 	n._throw_t = n.rng.randf_range(1.0, 2.2)
 	n._init_id()
 	return n
@@ -210,7 +216,7 @@ func _draw() -> void:
 	var freed: bool = state == St.FREED
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath, clampf(absf(vel.x) / 150.0, 0.0, 1.0),
 			not on_ground and not net_puppet, state == St.WINDUP)
-	var st: Dictionary = {"breath": breath}
+	var st: Dictionary = {"breath": breath, "outfit": clan.get("outfit", {})}
 	if hurt_t > 0.0:
 		st["flash"] = 1.0
 	Avatar.draw(self, lay, look, st)
@@ -221,17 +227,21 @@ func _draw() -> void:
 		return
 	var head: Rect2 = lay["head_h"]
 	# Маска на мордочке под глазами и повязка на лбу с хвостиками за спиной.
-	draw_rect(Rect2(head.position.x, head.position.y + 6.0, head.size.x, 3.0), MASK)
-	draw_rect(Rect2(head.position.x, head.position.y, head.size.x, 2.0), BAND)
-	draw_rect(Rect2(head.position.x, head.position.y + 1.0, head.size.x, 1.0), BAND_D)
+	var band: Color = clan.get("band", BAND)
+	var band_d: Color = band.darkened(0.3)
+	var face_wear: bool = (clan.get("outfit", {}) as Dictionary).has("face")
+	if not face_wear:   # в респираторе маска не нужна
+		draw_rect(Rect2(head.position.x, head.position.y + 6.0, head.size.x, 3.0), MASK)
+	draw_rect(Rect2(head.position.x, head.position.y, head.size.x, 2.0), band)
+	draw_rect(Rect2(head.position.x, head.position.y + 1.0, head.size.x, 1.0), band_d)
 	var back_x: float = head.position.x - 2.0 if facing > 0 else head.end.x
 	var flutter: float = roundf(sin(breath * 9.0))
-	draw_rect(Rect2(back_x, head.position.y + 1.0 + flutter, 2.0, 1.0), BAND)
-	draw_rect(Rect2(back_x - float(facing) * 2.0, head.position.y + 2.0 - flutter, 2.0, 1.0), BAND)
+	draw_rect(Rect2(back_x, head.position.y + 1.0 + flutter, 2.0, 1.0), band)
+	draw_rect(Rect2(back_x - float(facing) * 2.0, head.position.y + 2.0 - flutter, 2.0, 1.0), band)
 	if state == St.WINDUP:
 		var g: Rect2 = lay.get("glove", Rect2(7.0, -4.0, 2.0, 2.0))
 		var c: Vector2 = g.get_center().round()
-		draw_rect(Rect2(c + Vector2(-1.0, -1.0), Vector2(3.0, 3.0)), Shuriken.STEEL)
+		draw_rect(Rect2(c + Vector2(-1.0, -1.0), Vector2(3.0, 3.0)), Shuriken.color_of(String(clan.get("star", "star"))))
 		if int(breath * 12.0) % 2 == 0:
 			draw_rect(Rect2(c + Vector2(0.0, -3.0), Vector2(1.0, 7.0)), GLINT)
 			draw_rect(Rect2(c + Vector2(-3.0, 0.0), Vector2(7.0, 1.0)), GLINT)

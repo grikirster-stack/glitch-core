@@ -15,6 +15,8 @@ var _cam_cell: Vector2i = Vector2i(0, -5)
 var _zoom: float = 3.0
 ## Навести камеру на первую пальму или лиану: --find=palm | --find=liana.
 var _find: String = ""
+## Мир другого биома (--biome=snow): одёжка котиков и враги края (BiomeStyle).
+var _biome: String = ""
 
 
 func _initialize() -> void:
@@ -29,6 +31,8 @@ func _initialize() -> void:
 			_find = a.substr(7)
 		elif a.begins_with("--zoom="):
 			_zoom = float(a.substr(7))
+		elif a.begins_with("--biome="):
+			_biome = a.substr(8)
 		elif a.begins_with("--cam="):
 			var p: PackedStringArray = a.substr(6).split(",")
 			_cam_cell = Vector2i(int(p[0]), int(p[1]))
@@ -60,6 +64,12 @@ func _process(delta: float) -> bool:
 func _run() -> void:
 	var world: Node = root.get_node("World")
 	var game: Node = root.get_node("Game")
+	if _biome != "":
+		world.set("biome", _biome)
+		if world.get("tilemap"):
+			world.get("tilemap").clear()
+		world.call("generate", int(world.get("world_seed")))
+		game.call("reset_run")
 	game.set("time_of_day", 0.80 if _night else 0.30)
 	game.set("game_time", 30.0)
 	await _frames(6)
@@ -93,6 +103,28 @@ func _run() -> void:
 			if not lakes.is_empty():
 				var lk: Array = lakes[0]
 				target = world.cell_to_world(Vector2i(int(lk[0]) + int(lk[1]) / 2, int(lk[2]) + 1))
+		elif _find == "worm":
+			# Червь края (BiomeStyle.WORMS): комната в глубине, червь рядом, свет фонарей.
+			var wx: int = vc.x + 20
+			var wy: int = int(world.surface[wx]) + 34
+			for x in range(wx - 12, wx + 13):
+				for y in range(wy - 5, wy + 1):
+					world.set_tile(x, y, 0)   # воздух
+				world.set_tile(x, wy + 1, 1)   # камень под лапами
+			player.global_position = world.cell_to_world(Vector2i(wx - 6, wy))
+			var wm = game.call("spawn_worm_near", player, 11)
+			if wm != null:
+				# След головы заново: червь вытянулся волной справа налево.
+				var head: Vector2 = world.cell_to_world(Vector2i(wx + 2, wy - 2))
+				wm.set("_path", PackedVector2Array())
+				for k in 60:
+					wm.global_position = head + Vector2(90.0 - float(k) * 1.5, roundf(sin(float(k) * 0.12) * 6.0))
+					wm.call("_remember")
+				wm.set_physics_process(false)
+				wm.set("dir", Vector2.LEFT)
+			world.set_tile(wx - 2, wy - 5, int(IDs.T.LIGHT_CRYSTAL))
+			world.set_tile(wx + 8, wy - 5, int(IDs.T.LIGHT_CRYSTAL))
+			target = world.cell_to_world(Vector2i(wx, wy - 2))
 		elif _find == "giant" or _find == "ninja":
 			# Котики-мобы (docs/cats.md): Большой Мур у дома; ниндзя — отряд ночью у героя.
 			var game2: Node = root.get_node("Game")

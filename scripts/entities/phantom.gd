@@ -203,9 +203,53 @@ func _ready() -> void:
 		return
 	add_to_group("phantom")
 	z_index = 5
+	_land = BiomeStyle.phantom(World.biome)
+	var sp: Color = _land.get("spore", Color(0, 0, 0, 0))
+	if sp.a > 0.0:
+		_tip = Color(sp, BIO_TIP.a)
+		_bio = sp
 	jitter = randf() * 10.0
 	_flank_side = 1.0 if randf() < 0.5 else -1.0
 	_apply_kind()
+
+
+## Тени перенимают кусочек края, где бродят (BiomeStyle.PHANTOMS): шапочку и цвет спор.
+var _land: Dictionary = {}
+var _tip: Color = BIO_TIP
+var _bio: Color = BIO
+
+
+## Шапочка края на макушке (top — верх головы, cx — середина): снежная шапка, грибочек,
+## цилиндр, камешек, рожки, песчаная чалма. Рисуется внутри _face — смотрит куда фантом.
+func _draw_land_hat(cx: float, top: float) -> void:
+	match String(_land.get("hat", "")):
+		"snow":
+			draw_rect(Rect2(cx - 4.0, top - 1.0, 8.0, 2.0), Color("#F4FAFF"))
+			draw_rect(Rect2(cx - 2.0, top - 2.0, 4.0, 1.0), Color("#F4FAFF"))
+			draw_rect(Rect2(cx - 4.0, top + 1.0, 1.0, 2.0), Color("#BFE6F5"))   # сосулька
+			draw_rect(Rect2(cx + 2.0, top + 1.0, 1.0, 1.0), Color("#BFE6F5"))
+		"mushroom":
+			draw_rect(Rect2(cx - 3.0, top - 3.0, 6.0, 2.0), Color("#E0483E"))
+			draw_rect(Rect2(cx - 2.0, top - 4.0, 4.0, 1.0), Color("#E0483E"))
+			draw_rect(Rect2(cx - 2.0, top - 3.0, 1.0, 1.0), Color("#FFF4EA"))
+			draw_rect(Rect2(cx + 1.0, top - 4.0, 1.0, 1.0), Color("#FFF4EA"))
+			draw_rect(Rect2(cx - 1.0, top - 1.0, 2.0, 1.0), Color("#F4E6D0"))
+		"tophat":
+			draw_rect(Rect2(cx - 4.0, top - 1.0, 8.0, 1.0), Color("#1A1620"))
+			draw_rect(Rect2(cx - 2.0, top - 5.0, 4.0, 4.0), Color("#1A1620"))
+			draw_rect(Rect2(cx - 2.0, top - 2.0, 4.0, 1.0), Color("#D8283A"))
+		"rock":
+			draw_rect(Rect2(cx - 3.0, top - 2.0, 6.0, 2.0), Color("#8E929C"))
+			draw_rect(Rect2(cx - 2.0, top - 3.0, 3.0, 1.0), Color("#B8BCC4"))
+		"horns":
+			draw_rect(Rect2(cx - 4.0, top - 2.0, 1.0, 2.0), Color("#FF8A2A"))
+			draw_rect(Rect2(cx - 5.0, top - 3.0, 1.0, 1.0), Color("#FFE27A"))
+			draw_rect(Rect2(cx + 3.0, top - 2.0, 1.0, 2.0), Color("#FF8A2A"))
+			draw_rect(Rect2(cx + 4.0, top - 3.0, 1.0, 1.0), Color("#FFE27A"))
+		"sand":
+			draw_rect(Rect2(cx - 4.0, top - 2.0, 8.0, 2.0), Color("#E8D2B0"))
+			draw_rect(Rect2(cx - 3.0, top - 3.0, 5.0, 1.0), Color("#D4B07A"))
+			draw_rect(Rect2(cx - 6.0, top - 1.0, 2.0, 3.0), Color("#E8D2B0"))   # хвостик чалмы
 
 
 ## Параметры типа из Balance.PHANTOMS.
@@ -2215,7 +2259,8 @@ func _draw_echo() -> void:
 		var life: float = fmod(t * 0.9 + float(i) * 0.27, 1.0)
 		var sx: float = ECHO_SPORE_X[i] + (1.0 if life > 0.5 and i % 2 == 0 else 0.0)
 		var sz: float = 2.0 if i == 1 and life < 0.3 else 1.0
-		draw_rect(Rect2(sx, -10.0 - floorf(life * 7.0), sz, sz), Color(BIO, 0.9 * (1.0 - life)))
+		draw_rect(Rect2(sx, -10.0 - floorf(life * 7.0), sz, sz), Color(_bio, 0.9 * (1.0 - life)))
+	_draw_land_hat(0.0, -9.0)
 	_face(false)
 	_draw_status(t, -19.0)
 
@@ -2404,7 +2449,8 @@ func _draw_shade() -> void:
 		var x: float = -6.0 + float(k) * 2.0
 		var hl: float = 2.0 + float((k * 7 + 3) % 3) + (1.0 if sin(t * 3.0 + k * 1.3) > 0.3 else 0.0)
 		draw_rect(Rect2(x, 6.0, 1.0, hl), col)
-		draw_rect(Rect2(x, 6.0 + hl, 1.0, 1.0), BIO_TIP)
+		draw_rect(Rect2(x, 6.0 + hl, 1.0, 1.0), _tip)
+	_draw_land_hat(0.0, -11.0)
 	_face(false)
 	_draw_status(t, -16.0)
 
@@ -2432,7 +2478,7 @@ func _draw_burrower() -> void:
 		var x: float = -9.0 + float(k) * 4.0
 		draw_rect(Rect2(x, floor_y - h, 4.0, h), col if k % 2 == 0 else col_dark)
 		draw_rect(Rect2(x, floor_y - h, 4.0, 1.0), col_hi)
-		draw_rect(Rect2(x + 1.0, floor_y - h - 1.0, 2.0, 1.0), BIO_TIP)
+		draw_rect(Rect2(x + 1.0, floor_y - h - 1.0, 2.0, 1.0), _tip)
 	draw_rect(Rect2(-9.0, floor_y - 1.0, 16.0, 1.0), col.darkened(0.4))
 	# Глаз на головном сегменте.
 	draw_rect(Rect2(4.0, floor_y - 6.0, 2.0, 1.0), DANGER)
@@ -2443,6 +2489,7 @@ func _draw_burrower() -> void:
 	draw_rect(Rect2(11.0, floor_y - 5.0, 1.0, 2.0), DRILL_HI)
 	if state == St.CHASE and stun <= 0.0:
 		_sparks_at_bit(floor_y)
+	_draw_land_hat(5.0, floor_y - BURROWER_SEG_H[BURROWER_SEG_H.size() - 1] - 1.0)
 	_face(false)
 	_draw_status(t, floor_y - 14.0)
 
@@ -2470,7 +2517,7 @@ func _draw_doppel() -> void:
 	if frozen and sin(t * 7.0) > 0.3:
 		draw_rect(Rect2(r.position - Vector2(1.0, 0.0), r.size), SPLIT_RED)
 		draw_rect(Rect2(r.position + Vector2(1.0, 0.0), r.size), SPLIT_CYAN)
-	Avatar.draw(self, lay, lk, {"breath": t, "impostor": true,
+	Avatar.draw(self, lay, lk, {"breath": t, "impostor": true, "outfit": BiomeStyle.outfit(World.biome),
 			"lit": sin(t * rate) > 0.1, "tint": STUN_TINT, "tint_k": 0.55 if stun > 0.0 else 0.0})
 	if NetTeam.lamp_state(self) == NetTeam.Lamp.RED:   # СЕТЬ (MP-J): на перекличке — красный
 		Avatar.draw_rollcall(self, lay, false)

@@ -1507,6 +1507,8 @@ var _worm: Node2D = null
 var _worm_rest_day: int = -1
 var _worm_check_t: float = 0.0
 var _worm_alone_t: float = 0.0
+## Попыток появиться (сид точек у каждой свой).
+var _worm_tries: int = 0
 
 
 func worm() -> Node2D:
@@ -1552,27 +1554,31 @@ func _deep_hero() -> Node2D:
 	return null
 
 
-## Червь в мягкой породе в 260–360 px от героя (по горизонтали), на его глубине.
+## Червь в 260–360 px от героя (по горизонтали), на его глубине: в своей породе (мягкой,
+## у Каменного — и в камне) или в пустоте пещеры у стены. Раньше — только в мягкой
+## породе, а глубже 40 клеток её почти нет: червя было не найти (отзыв, ноябрь 2026).
+## Каждая попытка — свои точки (_worm_tries): стоишь на месте — всё равно найдёт.
 func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 	if not Net.is_authority() or hero == null:
 		return null
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
-	r.seed = seed if seed >= 0 else (World.world_seed ^ 0x574F524D) + day_number * 613
+	_worm_tries += 1
+	r.seed = seed if seed >= 0 else (World.world_seed ^ 0x574F524D) + day_number * 613 + _worm_tries * 7919
 	var script: GDScript = load("res://scripts/entities/giant_worm.gd")
-	for tries in 12:
+	var st: Dictionary = BiomeStyle.worm(World.biome)
+	for tries in 24:
 		var side: float = 1.0 if r.randf() < 0.5 else -1.0
 		var p: Vector2 = hero.global_position + Vector2(side * r.randf_range(260.0, 360.0), r.randf_range(-40.0, 40.0))
 		var c: Vector2i = World.world_to_cell(p)
 		if c.x < 2 or c.x > World.W - 3 or c.y < 2 or c.y > World.H - 3:
 			continue
-		var tid: int = World.get_tile_v(c)
-		if not (DB.tile_diggable(tid) and DB.tile_hard(tid) <= Balance.WORM_DIG_MAX_HARD):
+		if not script.passable_for(c, st):
 			continue
 		var w = script.create(World.cell_to_world(c), r.randi())
 		World.add_world_node(w)
 		_worm = w
 		if hero.has_method("tell"):
-			hero.tell("Земля дрожит… рядом Большой червь! Он слепой и идёт на шум — копай тише, свети фонарём; каменную стену он не прогрызёт.",
+			hero.tell("%s Шуршит %s." % [String(st.get("tip", "")), "справа" if side > 0.0 else "слева"],
 					Color(0.95, 0.85, 1.0))
 		return w
 	return null

@@ -14,6 +14,10 @@ extends CatMob
 ##
 ## Считает хост: голова движется, тело — колечки по следу головы (и у клиента: строка
 ## сети — только голова, Msg.MOBS вид WORM).
+##
+## В каждом биоме червь свой (BiomeStyle.WORMS): Ледяной в Снегу (сосульки на колечках),
+## Грибной в Грибном лесу (грибочки), Каменный в Горах (грызёт и камень), Огненный в
+## Адском краю (плавает в лаве), Песчаный в Дюнах (ныряет в песчаник), Трубный в Городе.
 
 enum St { WANDER, HUNT, BITE, RECOIL, SINK }
 
@@ -28,6 +32,8 @@ const TOOTH: Color = Color("#FFF6E8")
 const SEG_GAP: float = 8.0
 
 var state: int = St.WANDER
+## Червь биома (BiomeStyle.worm): имя, цвета, украшение, что грызёт сверх мягкой породы.
+var style: Dictionary = BiomeStyle.WORMS["meadow"]
 var alive: bool = true
 var hp: float = Balance.WORM_HP
 var dir: Vector2 = Vector2.LEFT
@@ -46,6 +52,7 @@ var _glow: Node2D = null
 static func create(at: Vector2, seed: int) -> GiantWorm:
 	var w: GiantWorm = GiantWorm.new()
 	w.kind = CatMob.Kind.WORM
+	w.style = BiomeStyle.worm(World.biome)
 	w.size = Vector2(16.0, 16.0)
 	w.position = at
 	w.rng.seed = seed
@@ -119,7 +126,7 @@ func _think(delta: float) -> void:
 	if World.light_at(World.world_to_cell(global_position)) > Balance.WORM_LIGHT_FEAR:
 		if not _light_said and hero != null and hero.has_method("tell"):
 			_light_said = true
-			hero.tell("Червь щурится от света и уползает! Фонари его отпугивают.", Color(0.85, 0.95, 1.0))
+			hero.tell("%s щурится от света и уползает! Фонари его отпугивают." % worm_name(), Color(0.85, 0.95, 1.0))
 		state = St.RECOIL
 		_wander_t = 1.0
 		return
@@ -201,7 +208,7 @@ func _crawl(delta: float, want: Vector2, speed: float) -> void:
 		if _dig_t < Balance.WORM_DIG_TIME:
 			return
 		_dig_t = 0.0
-		if _soft(tid) and not World.is_protected(ahead) and not World.machines.has(ahead):
+		if chews(tid) and not World.is_protected(ahead) and not World.machines.has(ahead):
 			World.set_tile(ahead.x, ahead.y, IDs.T.AIR)
 		else:
 			return
@@ -216,15 +223,33 @@ static func _soft(tid: int) -> bool:
 	return DB.tile_diggable(tid) and DB.tile_hard(tid) <= Balance.WORM_DIG_MAX_HARD
 
 
+## Что грызёт червь этого биома: мягкую породу и свои тайлы (Каменный — камень).
+func chews(tid: int) -> bool:
+	return _soft(tid) or (style.get("digs", []) as Array).has(tid)
+
+
+## Имя червя биома: «Ледяной червь», «Каменный червь»…
+func worm_name() -> String:
+	return String(style.get("name", "Большой червь"))
+
+
 ## Куда можно ползти: мягкая порода; или воздух рядом со стеной (вдоль стен, не по небу).
 func _passable(c: Vector2i) -> bool:
+	return GiantWorm.passable_for(c, style)
+
+
+## Клетка проходима для червя биома st (и годится, чтобы он там появился): своя порода,
+## или пустота пещеры у стены; вода — нет; лава — только Огненному.
+static func passable_for(c: Vector2i, st: Dictionary) -> bool:
 	if c.x < 1 or c.y < 1 or c.x >= World.W - 1 or c.y >= World.H - 1:
 		return false
 	var tid: int = World.get_tile_v(c)
-	if tid == IDs.T.WATER or tid == IDs.T.LAVA or World.machines.has(c):
+	if tid == IDs.T.WATER or World.machines.has(c):
+		return false
+	if tid == IDs.T.LAVA and not bool(st.get("lava", false)):
 		return false
 	if World.is_solid_cell(c):
-		return _soft(tid) and not World.is_protected(c)
+		return (_soft(tid) or (st.get("digs", []) as Array).has(tid)) and not World.is_protected(c)
 	for o in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, 1), Vector2i(-1, 1)]:
 		if World.is_solid_cell(c + o):
 			return true
@@ -259,7 +284,7 @@ func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 	Game.worm_defeated()
 	if hero != null and is_instance_valid(hero):
 		if hero.has_method("tell"):
-			hero.tell("Большой червь уполз в глубину и оставил рудный клубок!", Color(0.95, 0.85, 1.0))
+			hero.tell("%s уполз в глубину и оставил рудный клубок!" % worm_name(), Color(0.95, 0.85, 1.0))
 		Game.give_fish(hero, Balance.WORM_FISH)
 
 
@@ -327,16 +352,21 @@ func _draw() -> void:
 	var cv: PixelCanvas = PixelCanvas.live(self)
 	var segs: PackedVector2Array = segments()
 	var wig: float = sin(_t * 6.0)
-	# Хвост → голова: контур, тело, светлое брюшко, тёмное колечко.
+	var body0: Color = style.get("body", BODY)
+	var dark: Color = style.get("dark", BODY_D)
+	var belly: Color = style.get("belly", BELLY)
+	var deco: String = String(style.get("deco", ""))
+	# Хвост → голова: контур, тело, светлое брюшко, тёмное колечко, украшение биома.
 	for k in range(segs.size() - 1, -1, -1):
 		var p: Vector2 = (segs[k] - global_position + Vector2(0.0, roundf(sin(_t * 5.0 + float(k)) * 1.0))).round()
 		var r: float = _seg_radius(k)
-		var body: Color = BODY.lerp(Color(1, 1, 1), 0.6) if hurt_t > 0.0 else BODY
+		var body: Color = body0.lerp(Color(1, 1, 1), 0.6) if hurt_t > 0.0 else body0
 		cv.draw_circle(p, r + 1.0, OUT)
 		cv.draw_circle(p, r, body)
-		cv.draw_circle(p + Vector2(0.0, r * 0.35), r * 0.55, BELLY)
+		cv.draw_circle(p + Vector2(0.0, r * 0.35), r * 0.55, belly)
 		if k > 0:
-			cv.draw_rect(Rect2(p + Vector2(-r, -1.0), Vector2(r * 2.0, 1.0)), BODY_D)
+			cv.draw_rect(Rect2(p + Vector2(-r, -1.0), Vector2(r * 2.0, 1.0)), dark)
+			_draw_deco(cv, deco, p, r, k, k == segs.size() - 1)
 	# Голова: рот (открыт в замахе), усики.
 	var hd: Vector2 = Vector2.ZERO
 	var face: Vector2 = dir if dir != Vector2.ZERO else Vector2.LEFT
@@ -354,20 +384,58 @@ func _draw() -> void:
 		cv.draw_line(a0, a1, OUT, 1.0)
 
 
+## Украшение колечка k биома (BiomeStyle.WORMS deco): сосульки снизу у Ледяного,
+## грибочки на спине у Грибного, каменные пластины у Каменного, заклёпки у Трубного,
+## песчаный гребень у Песчаного. Тлеющие трещинки Огненного — на слое свечения.
+func _draw_deco(cv: PixelCanvas, deco: String, p: Vector2, r: float, k: int, last: bool) -> void:
+	match deco:
+		"icicles":
+			if k % 2 == 0:
+				var ice_len: float = 2.0 + float(k % 3)
+				draw_rect(Rect2(p + Vector2(-1.0, r - 1.0), Vector2(2.0, ice_len)), Color("#F2FAFF"))
+				draw_rect(Rect2(p + Vector2(0.0, r - 1.0 + ice_len), Vector2(1.0, 1.0)), Color("#BFE6F5"))
+			draw_rect(Rect2(p + Vector2(-2.0, -r), Vector2(4.0, 1.0)), Color("#FFFFFF"))   # иней на спине
+		"caps":
+			if k % 3 == 1:
+				var top: Vector2 = p + Vector2(0.0, -r - 1.0)
+				cv.draw_rect(Rect2(top + Vector2(-3.0, -2.0), Vector2(6.0, 2.0)), Color("#E0483E"))
+				cv.draw_rect(Rect2(top + Vector2(-2.0, -3.0), Vector2(4.0, 1.0)), Color("#E0483E"))
+				draw_rect(Rect2(top + Vector2(-2.0, -2.0), Vector2(1.0, 1.0)), Color("#FFF4EA"))
+				draw_rect(Rect2(top + Vector2(1.0, -3.0), Vector2(1.0, 1.0)), Color("#FFF4EA"))
+				draw_rect(Rect2(top + Vector2(-1.0, 0.0), Vector2(2.0, 1.0)), Color("#F4E6D0"))
+		"plates":
+			draw_rect(Rect2(p + Vector2(-r + 1.0, -r), Vector2(r * 2.0 - 2.0, 2.0)), Color("#6E727C"))
+			draw_rect(Rect2(p + Vector2(-r + 2.0, -r), Vector2(2.0, 1.0)), Color("#B8BCC4"))
+		"bolts":
+			draw_rect(Rect2(p + Vector2(-r + 1.0, -1.0), Vector2(1.0, 1.0)), Color("#E0D8C8"))
+			draw_rect(Rect2(p + Vector2(r - 2.0, -1.0), Vector2(1.0, 1.0)), Color("#E0D8C8"))
+		"sand":
+			if k % 2 == 0:
+				draw_rect(Rect2(p + Vector2(-1.0, -r - 2.0), Vector2(2.0, 2.0)), Color("#A07A48"))
+			if last:   # за хвостом — облачко песка
+				var puff: float = fmod(_t * 2.0, 1.0)
+				draw_rect(Rect2(p + Vector2(-6.0 - puff * 4.0, r - 2.0 - puff * 3.0), Vector2(2.0, 2.0)), Color(0.94, 0.86, 0.69, 1.0 - puff))
+
+
 ## Светящиеся пятнышки на колечках — слой эмиссии: в тёмной пещере червя видно.
 func _draw_spots() -> void:
 	if not PixelCanvas.can_draw():
 		return
+	var spot: Color = style.get("spot", SPOT)
 	var segs: PackedVector2Array = segments()
 	for k in segs.size():
 		if k % 2 == 1:
 			continue
 		var p: Vector2 = (segs[k] - global_position + Vector2(0.0, roundf(sin(_t * 5.0 + float(k)) * 1.0))).round()
 		var r: float = _seg_radius(k)
-		_glow.draw_rect(Rect2(p + Vector2(-1.0, -r * 0.5), Vector2(2.0, 2.0)), SPOT)
+		_glow.draw_rect(Rect2(p + Vector2(-1.0, -r * 0.5), Vector2(2.0, 2.0)), spot)
+		if String(style.get("deco", "")) == "embers":
+			# Огненный червь: между колечками тлеют трещинки.
+			var flick: float = 0.6 + 0.4 * sin(_t * 9.0 + float(k))
+			_glow.draw_rect(Rect2(p + Vector2(-r + 1.0, 0.0), Vector2(r * 2.0 - 2.0, 1.0)), Color(1.0, 0.55, 0.15, flick))
 	var face: Vector2 = dir if dir != Vector2.ZERO else Vector2.LEFT
 	var side: Vector2 = Vector2(-face.y, face.x)
 	var wig: float = sin(_t * 6.0)
 	for s in [-1.0, 1.0]:
 		var tip: Vector2 = (-face * 2.0 + side * 3.0 * s - face * 4.0 + side * (3.0 + wig) * s + Vector2(0.0, -3.0)).round()
-		_glow.draw_rect(Rect2(tip + Vector2(-1.0, -1.0), Vector2(2.0, 2.0)), SPOT)
+		_glow.draw_rect(Rect2(tip + Vector2(-1.0, -1.0), Vector2(2.0, 2.0)), spot)

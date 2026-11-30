@@ -41,6 +41,8 @@ var flap: float = 0.0
 var hurt_t: float = 0.0
 var net_puppet: bool = false
 var net_id: int = 0
+## Птица края (BiomeStyle.BIRDS): снежная сова в Снегу, грибной мотылёк в Грибном лесу…
+var look: Dictionary = {}
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _orbit_phase: float = 0.0
@@ -78,6 +80,7 @@ static func create(at: Vector2, seed: int) -> Bird:
 func _ready() -> void:
 	add_to_group("bird")
 	z_index = 6
+	look = BiomeStyle.bird(World.biome)
 	_net_target = global_position
 	_glow = Node2D.new()
 	_glow.name = "Glow"
@@ -336,21 +339,30 @@ func _draw() -> void:
 func _paint(c: CanvasItem) -> void:
 	var flip: float = -1.0 if facing < 0 else 1.0
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(flip, 1.0))
-	var body: Color = Color(1.0, 0.55, 0.55) if hurt_t > 0.0 else BODY
+	var body0: Color = look.get("body", BODY)
+	var edge: Color = look.get("edge", EDGE)
+	var tip: Color = look.get("tip", WING_TIP)
+	var body: Color = Color(1.0, 0.55, 0.55) if hurt_t > 0.0 else body0
 	var w: float = roundf(sin(flap) * 4.0)
 	if state == St.SWOOP:
 		w = 3.0   # крылья прижаты — нырок
 	var tip_l: Vector2 = Vector2(-7.0, -1.0 - w)
 	var tip_r: Vector2 = Vector2(5.0, -1.0 - w)
-	c.draw_line(Vector2(-1.0, 0.0), tip_l, EDGE, 3.0)
-	c.draw_line(Vector2(1.0, 0.0), tip_r, EDGE, 3.0)
+	c.draw_line(Vector2(-1.0, 0.0), tip_l, edge, 3.0)
+	c.draw_line(Vector2(1.0, 0.0), tip_r, edge, 3.0)
 	c.draw_line(Vector2(-1.0, 0.0), tip_l, body, 1.0)
 	c.draw_line(Vector2(1.0, 0.0), tip_r, body, 1.0)
-	c.draw_rect(Rect2(tip_l - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), WING_TIP)
-	c.draw_rect(Rect2(tip_r - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), WING_TIP)
-	c.draw_rect(Rect2(-3.0, -1.0, 7.0, 3.0).grow(1.0), EDGE)
+	c.draw_rect(Rect2(tip_l - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), tip)
+	c.draw_rect(Rect2(tip_r - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), tip)
+	c.draw_rect(Rect2(-3.0, -1.0, 7.0, 3.0).grow(1.0), edge)
 	c.draw_rect(Rect2(-3.0, -1.0, 7.0, 3.0), body)
 	c.draw_rect(Rect2(4.0, -1.0, 2.0, 2.0), body)
-	c.draw_rect(Rect2(5.0, -1.0, 1.0, 1.0), EYE)
-	c.draw_rect(Rect2(6.0, 0.0, 1.0, 1.0), Color(1.0, 0.7, 0.3))
+	c.draw_rect(Rect2(5.0, -1.0, 1.0, 1.0), look.get("eye", EYE))
+	c.draw_rect(Rect2(6.0, 0.0, 1.0, 1.0), look.get("beak", Color(1.0, 0.7, 0.3)))
+	if look.get("tufts", false):   # сова: ушки-пёрышки
+		c.draw_rect(Rect2(4.0, -3.0, 1.0, 2.0), edge)
+		c.draw_rect(Rect2(3.0, -2.0, 1.0, 1.0), body)
+	if look.get("horns", false):   # огнептица: хохолок-пламя
+		c.draw_rect(Rect2(4.0, -3.0, 1.0, 2.0), tip)
+		c.draw_rect(Rect2(3.0, -4.0, 1.0, 2.0), body)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

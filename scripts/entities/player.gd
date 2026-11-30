@@ -2829,8 +2829,8 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0.0, 5.0 * e).round(), float(facing) * PI * 0.5 * e, Vector2.ONE)
 	elif not hiding and has_elytra():
 		_draw_elytra(lay)
-	Avatar.draw(self, lay, look,
-			{"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath})
+	Avatar.draw(self, lay, look, {"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath,
+			"outfit": BiomeStyle.outfit(World.biome)})   # в Снегу — ушанка и варежки (BiomeStyle)
 	if lie > 0.0 or tired():
 		_draw_sleepy_eyes(lay, lie > 0.5)
 	if lie > 0.0:
