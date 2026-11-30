@@ -33,6 +33,8 @@ const FIRST_STAR: float = 1.6
 const STAR_LIFE: float = 0.9
 
 var player = null
+## Открыт с карты в кабине котолёта (RocketCabin): подсказки — от бортового компьютера.
+var cabin: bool = false
 ## Какой мир сейчас разглядываем (индекс в Biomes.ORDER).
 var sel: int = 0
 var note: String = ""
@@ -58,11 +60,13 @@ func _ready() -> void:
 		_stars.append(Vector3(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0), r.randf_range(0.3, 1.0)))
 
 
-## Открыть: смотрим на мир, куда сейчас собираем груз (или на свой).
-func open(p) -> bool:
+## Открыть: смотрим на мир, куда сейчас собираем груз (или на свой). from_cabin —
+## карта в кабине котолёта: вместо Звёздочки подсказывает бортовой компьютер.
+func open(p, from_cabin: bool = false) -> bool:
 	if Time.get_ticks_msec() - closed_ms < 350:
 		return false
 	player = p
+	cabin = from_cabin
 	note = ""
 	var v = Game.voyage
 	var b: String = ""
@@ -507,13 +511,17 @@ func _draw_info(font: Font, v) -> void:
 	if cargo != "":
 		draw_string(font, Vector2(24, float(lay["cargo"]) + fs), cargo, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48.0,
 				fs, C_DIM)
-	# Звёздочка в углу и её реплика.
-	var say: String = note if note != "" else stargazer_line()
+	# Звёздочка в углу и её реплика (в кабине котолёта — бортовой компьютер).
+	var say: String = note if note != "" else (cabin_line() if cabin else stargazer_line())
 	var plate: Rect2 = lay["plate"]
 	draw_rect(plate, Color(0.1, 0.09, 0.14, 0.92))
 	draw_rect(plate, C_BRASS, false, 1.0)
-	_draw_stargazer(plate.position + Vector2(30, 52))
-	draw_string(font, plate.position + Vector2(64, 24), "Звёздочка:", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_BRASS_HI)
+	if cabin:
+		_draw_console(plate.position + Vector2(30, 46))
+	else:
+		_draw_stargazer(plate.position + Vector2(30, 52))
+	draw_string(font, plate.position + Vector2(64, 24), "Бортовой компьютер:" if cabin else "Звёздочка:",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_BRASS_HI)
 	draw_string(font, plate.position + Vector2(64, 46), say, HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 76.0, fs,
 			C_WARN if note != "" else C_TEXT)
 	var keys: String = "Тап по планете или ◀ ▶ — смотреть миры   × — закрыть" if UI.touch_on \
@@ -572,6 +580,32 @@ func stargazer_line() -> String:
 		return "Новый мир откроется, когда поможешь котикам: заданий %d из %d." % [mini(int(v.village_done),
 				Biomes.TASKS_TO_OPEN), Biomes.TASKS_TO_OPEN]
 	return "Носи груз на склад. Собранное видно на доске склада — и здесь, в телескопе!"
+
+
+## Бортовой компьютер котолёта: куда летим и что держит старт (Voyage.launch_block).
+func cabin_line() -> String:
+	var v = Game.voyage
+	if v == null:
+		return "Бип! Выбери мир."
+	var tb: String = String(v.target_biome())
+	if tb == "":
+		return "Бип! Лететь пока некуда: %s" % v.locked_reason(Biomes.next_of(v.biome))
+	var why: String = String(v.launch_block())
+	if why == "":
+		return "Курс на «%s»! Все на борт — и красная кнопка." % Biomes.name_of(tb)
+	return "Курс на «%s». %s" % [Biomes.name_of(tb), why]
+
+
+## Экран бортового компьютера: рамка, зелёные строки, мигающая лампочка.
+func _draw_console(c: Vector2) -> void:
+	var r: Rect2 = Rect2(c + Vector2(-18, -16), Vector2(36, 28))
+	draw_rect(r.grow(2.0), C_FRAME)
+	draw_rect(r, Color("#1E2A3A"))
+	for k in 3:
+		var w: float = [24.0, 16.0, 20.0][k]
+		draw_rect(Rect2(r.position + Vector2(5, 6 + k * 7), Vector2(w, 3)), Color(0.45, 0.95, 0.6))
+	if int(_t * 2.0) % 2 == 0:
+		draw_rect(Rect2(r.end + Vector2(-8, -8), Vector2(4, 4)), Color("#E8483A"))
 
 
 ## Звёздочка: голова и плечи (тот же рисунок, что у жителя), уменьшенная.
