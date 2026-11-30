@@ -58,7 +58,31 @@ const STYLES: Array = [
 		"wall": Color("#56669A"), "line": Color("#3A4A7A"), "roof": Color("#8A9AD0"), "roof_line": Color("#6A7AB0"),
 		"door": Color("#2A365C"), "bush": Color("#9ED36A"), "flower": Color("#FFE7A0"),
 		"roofs": [Color("#8A9AD0"), Color("#B0A0E0")]},
+	# Город котиков (Biomes.CITY): домики горожан трёх окрасок и пекарня. owner -2 —
+	# горожанин (в гости), -3 — пекарня (печь: вишнёвый пирог).
+	{"owner": TOWN, "kind": "town", "arch": "house", "w": 96,
+		"wall": Color("#F2E2C4"), "line": Color("#D8B88E"), "roof": Color("#5E8EC8"), "roof_line": Color("#4A6EA0"),
+		"door": Color("#4A6EA0"), "bush": Color("#8CC24A"), "flower": Color("#F07AA8"),
+		"roofs": [Color("#5E8EC8"), Color("#D86A5A"), Color("#6CC494")]},
+	{"owner": TOWN, "kind": "town", "arch": "house", "w": 96,
+		"wall": Color("#C8E0F0"), "line": Color("#94B8D4"), "roof": Color("#E8A050"), "roof_line": Color("#C07A30"),
+		"door": Color("#C07A30"), "bush": Color("#7ACB3A"), "flower": Color("#FFD84A"),
+		"roofs": [Color("#E8A050"), Color("#A88CCB"), Color("#8E4A3A")]},
+	{"owner": TOWN, "kind": "town", "arch": "house", "w": 112,
+		"wall": Color("#F4C8C8"), "line": Color("#D89A9A"), "roof": Color("#8E5A7A"), "roof_line": Color("#6A3E5A"),
+		"door": Color("#6A3E5A"), "bush": Color("#9ED36A"), "flower": Color("#FFFFFF"),
+		"roofs": [Color("#8E5A7A"), Color("#5E6B78"), Color("#6CC494")]},
+	{"owner": BAKERY, "kind": "bakery", "arch": "house", "w": 112,
+		"wall": Color("#F6E6C0"), "line": Color("#D8B878"), "roof": Color("#C0603A"), "roof_line": Color("#984428"),
+		"door": Color("#8E5A34"), "bush": Color("#8CC24A"), "flower": Color("#E0483E"),
+		"roofs": [Color("#C0603A")]},
 ]
+## Хозяин дома: горожанин Города котиков и пекарня (не житель Мурграда).
+const TOWN: int = -2
+const BAKERY: int = -3
+## Стили домиков Города: горожане и пекарня (индексы в STYLES).
+const TOWN_STYLES: Array = [7, 8, 9]
+const BAKERY_STYLE: int = 10
 
 ## Мелкие тёмные детали — мягкий тёмно-сливовый, как тени тайлов (не чёрный).
 const OUT: Color = Color("#4A3A44")
@@ -381,7 +405,7 @@ func generate(p_seed: int, budget: int) -> void:
 			side_r = false
 		elif String(top["roof"]) == "shed_r":
 			side_r = true
-		var cw: float = 24.0 if kind == "smith" else 16.0
+		var cw: float = 24.0 if kind == "smith" or kind == "bakery" else 16.0
 		var tx0: float = float(top["c0"]) * C
 		var cx: float = tx0 + top_w * (0.70 if side_r else 0.16)
 		if kind == "hero":
@@ -389,7 +413,7 @@ func generate(p_seed: int, budget: int) -> void:
 		var line_y: float = _roof_y(top, cx + cw * 0.5)
 		var peak_y: float = -float(top["r1"]) * C - float(top["rise"])
 		var top_y: float = minf(line_y - r.randf_range(1.6, 2.4) * C, peak_y + r.randf_range(2.0, 12.0))
-		chimney = {"x": cx, "w": cw, "top": top_y, "base": line_y + 8.0, "smoke": 1.8 if kind == "smith" else 1.0}
+		chimney = {"x": cx, "w": cw, "top": top_y, "base": line_y + 8.0, "smoke": 1.8 if kind == "smith" or kind == "bakery" else 1.0}
 	# Дверь: слот в 2 клетки на первом этаже основного блока.
 	var door_c: int
 	if kind == "hero":

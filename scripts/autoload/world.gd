@@ -253,8 +253,10 @@ func generate(p_seed: int) -> void:
 
 	# --- 1. Высота поверхности -------------------------------------------------
 	# Свой мир сервера (WorldPack): средняя высота и холмистость (без файла — 44 и 1).
-	var base_h: float = WorldPack.gen("height", 44.0)
-	var hills: float = WorldPack.gen("hills", 1.0)
+	# Биом (Горы — высокие и крутые, Город — ровный) — Biomes.GEN; файл мира сверху.
+	var base_h: float = WorldPack.gen("height", float(Biomes.gen(biome, "height", 44.0)))
+	var hills: float = WorldPack.gen("hills", float(Biomes.gen(biome, "hills", 1.0)))
+	var peaks: int = int(Biomes.gen(biome, "peaks", -1))
 	for x in range(W):
 		var h: float = base_h + n_height.get_noise_1d(float(x)) * 15.0 * hills
 		h += n_hill.get_noise_1d(float(x)) * 5.0 * hills
@@ -264,9 +266,12 @@ func generate(p_seed: int) -> void:
 	for x in range(W):
 		var top: int = surface[x]
 		var crystal_biome: bool = n_crystal.get_noise_1d(float(x)) > 0.34
+		var rock_top: bool = top < peaks   # Горы: выше линии вершин — голая скала
 		for y in range(top, H):
 			var t: int = IDs.T.STONE
-			if y == top:
+			if rock_top and y <= top + 3:
+				t = IDs.T.STONE
+			elif y == top:
 				t = IDs.T.GRASS
 			elif y <= top + 3:
 				t = IDs.T.DIRT
@@ -284,7 +289,7 @@ func generate(p_seed: int) -> void:
 					tiles[y * W + x] = IDs.T.SAND
 
 	# --- 3. Пещеры ------------------------------------------------------------
-	var caves: float = WorldPack.gen("caves", 1.0)
+	var caves: float = WorldPack.gen("caves", float(Biomes.gen(biome, "caves", 1.0)))
 	var c_thr1: float = 0.40 + (1.0 - caves) * 0.25
 	var c_thr2: float = 0.55 + (1.0 - caves) * 0.20
 	for x in range(W):
@@ -318,11 +323,12 @@ func generate(p_seed: int) -> void:
 	var n_crys: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.14, 2, world_seed + 109)
 	var n_scrap: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.11, 2, world_seed + 131)
 	# Богатство руд мира сервера: множитель 1 — пороги как были, 0 — руды нет.
-	var t_coal: float = ore_threshold(0.60, WorldPack.ore("coal"))
-	var t_scrap: float = ore_threshold(0.66, WorldPack.ore("scrap"))
-	var t_copper: float = ore_threshold(0.63, WorldPack.ore("copper"))
-	var t_iron: float = ore_threshold(0.66, WorldPack.ore("iron"))
-	var t_crys: float = ore_threshold(0.70, WorldPack.ore("crystal"))
+	# Биом тоже богаче или беднее рудой (Горы — железом, Адский край — углём и кристаллом).
+	var t_coal: float = ore_threshold(0.60, WorldPack.ore("coal") * Biomes.ore(biome, "coal"))
+	var t_scrap: float = ore_threshold(0.66, WorldPack.ore("scrap") * Biomes.ore(biome, "scrap"))
+	var t_copper: float = ore_threshold(0.63, WorldPack.ore("copper") * Biomes.ore(biome, "copper"))
+	var t_iron: float = ore_threshold(0.66, WorldPack.ore("iron") * Biomes.ore(biome, "iron"))
+	var t_crys: float = ore_threshold(0.70, WorldPack.ore("crystal") * Biomes.ore(biome, "crystal"))
 
 	for x in range(W):
 		var top: int = surface[x]
@@ -352,14 +358,16 @@ func generate(p_seed: int) -> void:
 				tiles[idx] = IDs.T.CRYSTAL_ORE
 
 	# --- 6. Вода и лава -------------------------------------------------------
+	# Адский край: моря — лавовые.
+	var sea: int = IDs.T.LAVA if bool(Biomes.gen(biome, "lava_sea", false)) else IDs.T.WATER
 	for x in range(W):
 		var top: int = surface[x]
 		if top > SEA_LEVEL:
 			for y in range(SEA_LEVEL, top):
 				if tiles[y * W + x] == IDs.T.AIR:
-					tiles[y * W + x] = IDs.T.WATER
+					tiles[y * W + x] = sea
 	var n_lava: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.06, 2, world_seed + 149)
-	var t_lava: float = ore_threshold(0.55, WorldPack.gen("lava", 1.0), 0.15)
+	var t_lava: float = ore_threshold(0.55, WorldPack.gen("lava", float(Biomes.gen(biome, "lava", 1.0))), 0.15)
 	for x in range(W):
 		for y in range(126, H - 3):
 			var idx: int = y * W + x
@@ -383,7 +391,7 @@ func generate(p_seed: int) -> void:
 			continue
 		if x - last_tree_x < TREE_MIN_GAP:
 			continue
-		if rng.randf() < TREE_CHANCE * WorldPack.gen("trees", 1.0):
+		if rng.randf() < TREE_CHANCE * WorldPack.gen("trees", float(Biomes.gen(biome, "trees", 1.0))):
 			_place_tree(x, top, rng)
 			last_tree_x = x
 	# Трава и светящиеся кристаллы — только в пустые клетки над поверхностью.
@@ -394,7 +402,7 @@ func generate(p_seed: int) -> void:
 		if get_tile(x, top - 1) != IDs.T.AIR:
 			continue
 		var r: float = rng.randf()
-		if r < 0.045 and biome != Biomes.SNOW:
+		if r < 0.045 and biome != Biomes.SNOW and biome != Biomes.HELL:
 			set_tile_raw(x, top - 1, IDs.T.MOSS)
 		elif r < 0.060:
 			set_tile_raw(x, top - 1, IDs.T.LIGHT_CRYSTAL)
@@ -422,9 +430,12 @@ func generate(p_seed: int) -> void:
 	# --- 10a. Мурград — деревня котиков (docs/cats.md). После вентиляций и без
 	# ГСЧ мира: места вентиляций и остальной мир не сдвигаются.
 	_place_village()
+	# --- 10a+. Город котиков: ещё домики вдоль улиц, пекарня ближе всех к Мурграду.
+	_place_city_houses()
 	# --- 10a'. Озёра-оазисы с песчаными берегами (своё ГСЧ): воды больше, на берегах
-	# растут пальмы, в воде — живность.
-	_place_lakes()
+	# растут пальмы, в воде — живность. В Адском краю оазисов нет — там лава.
+	if not bool(Biomes.gen(biome, "lava_sea", false)):
+		_place_lakes()
 	# --- 10a''. Снежный мир: море и озёра сверху замёрзли — лёд.
 	if biome == "snow":
 		_freeze_water()
@@ -4168,6 +4179,70 @@ func _place_village() -> void:
 	sign.position = cell_to_world(Vector2i(cx + 48, floor_y - 1))
 	add_world_node(sign)
 	_village_sign = sign
+
+
+## Город котиков (Biomes.CITY, «густой город и пекарня»): ещё домики горожан по обе
+## стороны от Мурграда — на ровных площадках, с садиками и фонарями между ними; первый
+## справа от деревни — пекарня с вывеской (печь: вишнёвый пирог, HouseInterior.bake).
+## Своё ГСЧ — остальной мир не сдвигается. База, площадка деревни и море — мимо.
+const CITY_SALT: int = 0x43495459   # «CITY»
+var bakery: VillageHouse = null
+
+
+func _place_city_houses() -> void:
+	bakery = null
+	var want: int = int(Biomes.gen(biome, "houses", 0))
+	if want <= 0:
+		return
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ CITY_SALT
+	var vx: int = village_cell.x if village_cell.x >= 0 else W / 2
+	# Справа от деревни, потом слева — к краям мира.
+	var starts: Array = [[vx + VILLAGE_HALF + 6, 1], [vx - VILLAGE_HALF - 6, -1]]
+	var placed: int = 0
+	for s in starts:
+		var x: int = int(s[0])
+		var dir: int = int(s[1])
+		while placed < want and x > 20 and x < W - 20:
+			var style: int = VillageHouse.BAKERY_STYLE if bakery == null and dir > 0 \
+					else int(VillageHouse.TOWN_STYLES[r.randi() % VillageHouse.TOWN_STYLES.size()])
+			var h: VillageHouse = VillageHouse.new()
+			h.style = style
+			h.generate(r.randi(), r.randi_range(10, 13))
+			var fp: Vector2i = h.footprint()
+			var wc: int = fp.y - fp.x
+			var left_lot: int = x if dir > 0 else x - wc
+			var cx: int = left_lot + wc / 2
+			var near_base: bool = absi(cx - W / 2) < 26 + wc / 2
+			var wet: bool = surface[clampi(cx, 0, W - 1)] >= SEA_LEVEL - 1
+			if near_base or wet:
+				x += dir * (wc + 4)
+				continue
+			for xx in range(left_lot - 2, left_lot + wc + 3):
+				_remove_tree_at(xx)
+			_flatten(cx, wc / 2 + 1)
+			var floor_y: int = surface[cx]
+			h.place(Vector2(float((left_lot - fp.x) * TILE), float(floor_y * TILE)))
+			add_world_node(h)
+			village_houses.append(h)
+			protected_rects.append(Rect2i(left_lot, floor_y, wc, 2))
+			if style == VillageHouse.BAKERY_STYLE:
+				bakery = h
+				var sign: RuinSign = RuinSign.new()
+				sign.title = "Пекарня"
+				sign.z_index = 2
+				sign.position = cell_to_world(Vector2i(left_lot - 1, floor_y - 1))
+				add_world_node(sign)
+				village_decor.append(sign)
+			placed += 1
+			# Фонарь на столбике между участками — обычный фонарь-светильник на кронштейне.
+			var lx: int = left_lot + wc + 1 if dir > 0 else left_lot - 2
+			if lx > 2 and lx < W - 3 and absi(surface[lx] - floor_y) <= 1:
+				var lamp: VillageLamp = VillageLamp.new()
+				lamp.position = Vector2(float(lx * TILE) + TILE * 0.5, float(surface[lx] * TILE))
+				add_world_node(lamp)
+				village_decor.append(lamp)
+			x += dir * (wc + r.randi_range(3, 6))
 
 
 ## Улица Мурграда: участки разной ширины (у кого-то домик-крошка, у кого-то дом с

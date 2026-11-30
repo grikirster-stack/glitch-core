@@ -407,7 +407,9 @@ func hint_at(gpos: Vector2) -> String:
 func interact(it: Dictionary, p) -> String:
 	var kind: String = String(it["kind"])
 	var at: Vector2 = item_pos(it) - global_position
-	var host: String = Village.npc_name(house.owner_index()) if house.owner_index() >= 0 else "героя"
+	var oi: int = house.owner_index()
+	var host: String = Village.npc_name(oi) if oi >= 0 else ("пекарни" if oi == VillageHouse.BAKERY else
+			("горожанина" if oi == VillageHouse.TOWN else "героя"))
 	match kind:
 		"bed":
 			# Лежанка в домике — как своя (усталость и сон): котик ложится, спит быстро

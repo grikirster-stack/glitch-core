@@ -96,7 +96,8 @@ static func cargo(b: String, route_open: bool, from: String = "") -> Dictionary:
 ## Местный плод мира: где нет сакур, яблонь и пальм (снег, грибы — tree_swap), задания
 ## и груз просят то, что там растёт: шишки в снегу, грибы в грибном лесу. Свой мир
 ## сервера, где эти деревья есть (WorldPack plants.kinds), — без замены.
-const LOCAL_FRUIT: Dictionary = {SNOW: IDs.I.SEED_SPRUCE, MUSHROOM: IDs.I.MUSHROOM}
+const LOCAL_FRUIT: Dictionary = {SNOW: IDs.I.SEED_SPRUCE, MUSHROOM: IDs.I.MUSHROOM,
+		MOUNTAINS: IDs.I.SEED_SPRUCE, HELL: IDs.I.MUSHROOM}
 const FRUIT_PLANT: Dictionary = {IDs.I.CHERRY: "sakura", IDs.I.APPLE: "apple", IDs.I.COCONUT: "palm"}
 
 
@@ -115,6 +116,8 @@ static func atlas_surface(b: String) -> int:
 			return 3
 		MUSHROOM:
 			return 4
+		HELL:
+			return 2   # красная порода глубин — и на поверхности: выжженная земля
 	return 0
 
 
@@ -125,18 +128,50 @@ static func plant_kinds(b: String) -> Array:
 			return ["spruce", "spruce", "spruce", "bush"]
 		MUSHROOM:
 			return ["mushroom", "mushroom", "mushroom", "bush"]
+		MOUNTAINS:
+			return ["spruce", "spruce", "bush", "apple"]
+		HELL:
+			return ["mushroom", "bush"]
+		CITY:
+			return ["sakura", "apple", "bush", "bush"]
 	return ["bush", "bush", "apple", "apple", "sakura"]
 
 
 ## Дерево деревни и садиков в этом биоме: сакуры, яблони и пальмы заменяются
-## ёлочкой в снегу и гигантским грибом в грибном лесу ("" — без замены).
+## ёлочкой в снегу и горах, гигантским грибом в грибном лесу и в Адском краю
+## («огненные грибы»; "" — без замены).
 static func tree_swap(b: String) -> String:
 	match b:
-		SNOW:
+		SNOW, MOUNTAINS:
 			return "spruce"
-		MUSHROOM:
+		MUSHROOM, HELL:
 			return "mushroom"
 	return ""
+
+
+## Генератор мира по биому (World.generate, поверх — свой мир сервера WorldPack):
+##   height — средняя высота поверхности (меньше — выше над морем), hills — холмистость,
+##   caves — пещеры, lava — лава в глубине, trees — свечники, ores — богатство руд,
+##   peaks — выше этой строки поверхность — голая скала (горы), lava_sea — моря и озёра
+##   лавы вместо воды (Адский край), houses — сколько ещё домиков вдоль улиц (Город).
+const GEN: Dictionary = {
+	MOUNTAINS: {"height": 40.0, "hills": 2.6, "caves": 1.25, "trees": 0.5, "peaks": 30,
+		"ores": {"coal": 1.4, "copper": 1.4, "iron": 1.7, "crystal": 1.3}},
+	HELL: {"height": 46.0, "hills": 1.3, "caves": 1.15, "lava": 2.6, "trees": 0.0, "lava_sea": true,
+		"ores": {"coal": 1.6, "crystal": 1.5, "iron": 1.2}},
+	CITY: {"height": 44.0, "hills": 0.25, "caves": 0.7, "trees": 0.3, "houses": 14,
+		"ores": {"copper": 1.2, "scrap": 1.6}},
+}
+
+
+## Параметр генератора key для биома b (def — как в Мурграде).
+static func gen(b: String, key: String, def):
+	return (GEN.get(b, {}) as Dictionary).get(key, def)
+
+
+## Множитель руды kind в биоме b (1 — как в Мурграде).
+static func ore(b: String, kind: String) -> float:
+	return float(((GEN.get(b, {}) as Dictionary).get("ores", {}) as Dictionary).get(kind, 1.0))
 
 
 ## Деревья-свечники из тайлов и пальмы у озёр — только в биомах без своих деревьев.

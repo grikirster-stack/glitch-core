@@ -262,6 +262,8 @@ const HINT_GIANT_ANGRY: String = "Большой Мур сердится! Воз
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"
 const HINT_HOUSE_HOME: String = "[E] — домой"
+const HINT_TOWN_HOUSE: String = "[E] — в гости к горожанину"
+const HINT_BAKERY: String = "[E] — в пекарню: испечь вишнёвый пирог"
 const HINT_HOUSE_OUT: String = "[E] — выйти из домика"
 const HINT_PLANT: String = "ПКМ — посадить семечко (трава, земля; пальма — песок)"
 const HINT_CATCH: String = "[E] — поймать %s"
@@ -801,6 +803,10 @@ func _compute_hint(_pos: Vector2) -> String:
 		if player.house == door:
 			return HINT_HOUSE_OUT
 		var owner: int = door.owner_index()
+		if owner == VillageHouse.BAKERY:
+			return HINT_BAKERY
+		if owner == VillageHouse.TOWN:
+			return HINT_TOWN_HOUSE
 		return HINT_HOUSE_HOME if owner < 0 else HINT_HOUSE_IN % Village.npc_name(owner)
 	# Котолёт: дверца рядом — сесть.
 	if Game.voyage != null and Game.voyage.rocket_door_near(player.global_position) != null:
