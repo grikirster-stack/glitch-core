@@ -18,6 +18,7 @@ func run() -> void:
 	player.apply_skills({})
 	await wait(0.3)
 	_pack()
+	_teacher()
 	await _window()
 	await _effects()
 	UI.pause.close()
@@ -28,6 +29,14 @@ func run() -> void:
 	player.fatigue = 0.0
 	clear_input()
 	finish()
+
+
+func _teacher() -> void:
+	var st: Array = Village.fresh_state()
+	st[1] = [1, 0]
+	var say: String = String(Village.talk(st, 1, Inventory.new())["say"])   # пустой рюкзак: нечего сдать
+	ok("знакомый житель напоминает, чему учит (Рыжик — «Острые коготки»)",
+			say.contains("Острые коготки") and say.contains("Навыки котика"), say)
 
 
 func _pack() -> void:

@@ -161,6 +161,11 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 	var have: int = inv.count_of(item) if inv != null else 0
 	if have <= 0:
 		var hello: String = String(npc(i)["hello"]) if lvl == 0 and got == 0 else "Мяу!"
+		if lvl >= 1 and got == 0:
+			# Знакомы — житель напоминает, чему учит за рыбки (Skills, пауза → «Навыки котика»).
+			var sk: String = Skills.taught_by(i)
+			if sk != "":
+				hello = "Мяу! А ещё я учу навыку «%s» — загляни в «Навыки котика»." % sk
 		if BIOME_FIRST.has(biome) and i == 0 and lvl == 0 and got == 0 \
 				and not (overrides.has(i) and (overrides[i] as Dictionary).has("hello")):
 			hello = String(BIOME_FIRST[biome]["hello"])

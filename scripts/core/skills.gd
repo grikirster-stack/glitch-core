@@ -55,6 +55,14 @@ static func info(id: String) -> Dictionary:
 	return {}
 
 
+## Навык, которому учит житель i (Village.NPCS), — название или "".
+static func taught_by(i: int) -> String:
+	for s in LIST:
+		if int(s["teacher"]) == i:
+			return String(s["name"])
+	return ""
+
+
 static func level(skills: Dictionary, id: String) -> int:
 	return clampi(int(skills.get(id, 0)), 0, MAX_LEVEL)
 
