@@ -144,6 +144,12 @@ func _mineable_near(pos: Vector2) -> Vector2i:
 			var d: float = World.cell_to_world(c).distance_to(pos)
 			if d > MAX_DIST or d < 14.0:
 				continue
+			# Не опора героя: выкопал клетку под лапами — он в неё провалится, и блок
+			# обратно не встанет («Пересекается с героем»).
+			var cell_r: Rect2 = Rect2(Vector2(c * World.TILE), Vector2(World.TILE, World.TILE))
+			var feet: Rect2 = Rect2(pos - Player.SIZE * 0.5, Player.SIZE).grow_individual(1.0, 0.0, 1.0, 40.0)
+			if cell_r.intersects(feet):
+				continue
 			# Копка идёт по лучу от центра клетки героя: клетка за соседом не копается.
 			var origin: Vector2 = World.cell_to_world(pc)
 			var hit: Vector2i = World.first_solid_on_ray(origin, World.cell_to_world(c), true, true)
