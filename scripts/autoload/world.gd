@@ -361,6 +361,8 @@ func generate(p_seed: int) -> void:
 	# --- 5b. Песчаные карманы: песок для стекла не только у далёких озёр (ревизия
 	# баланса, docs/economy.md § 7 «Песок для стекла»). Своё ГСЧ — мир не сдвигается.
 	_place_sand_pockets()
+	# --- 5c. Глиняные пласты на глубине — дорожки Большого червя (#418).
+	_place_worm_clay()
 
 	# --- 6. Вода и лава -------------------------------------------------------
 	# Адский край: моря — лавовые.
@@ -587,6 +589,47 @@ func _place_sand_pockets() -> void:
 				var idx: int = y * W + x
 				if tiles[idx] == IDs.T.STONE or tiles[idx] == IDs.T.DIRT:
 					tiles[idx] = IDs.T.SAND
+
+
+## Глиняные пласты на глубине (#418): мягкая «червивая» глина, по которой ползает
+## Большой червь. Раньше мягкая порода лежала только в 3 клетках под травой, а червь
+## появляется глубже WORM_DEPTH: шахта героя шла сквозь сплошной камень, и червь,
+## появившись в замкнутой пещерке, до героя не добирался (замер: 0 из 22 шахт на лугу).
+## Теперь CLAY_DEPTHS — извилистые пласты толщиной 2–3 клетки, идут вдоль рельефа на
+## своей глубине под поверхностью, с разрывами. Любая шахта глубже WORM_DEPTH уже
+## пересекла пласт — червь приползает по нему. Только вместо камня: руда, пещеры, вода
+## и песок не трогаются. Свой шум и ГСЧ — остальной мир не сдвигается. Каменному червю
+## (Горы — грызёт камень) пласты не нужны.
+const CLAY_SALT: int = 0x434C4159   # «CLAY»
+## Средняя глубина пластов под поверхностью, клеток (первый — чуть выше WORM_DEPTH).
+const CLAY_DEPTHS: Array[int] = [23, 35, 48, 62]
+## Порог шума разрыва пласта: выше — разрыв (около пятой части длины).
+const CLAY_GAP: float = 0.42
+
+
+func _place_worm_clay() -> void:
+	if (BiomeStyle.worm(biome).get("digs", []) as Array).has(IDs.T.STONE):
+		return
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ CLAY_SALT
+	var n_gap: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.05, 2, int(world_seed) ^ CLAY_SALT)
+	for k in CLAY_DEPTHS.size():
+		var base: float = float(CLAY_DEPTHS[k]) + r.randf_range(-1.5, 1.5)
+		var freq: float = r.randf_range(0.035, 0.06)
+		var phase: float = r.randf_range(0.0, TAU)
+		var amp: float = r.randf_range(2.0, 3.5)
+		for x in range(1, W - 1):
+			if n_gap.get_noise_2d(float(x), float(k) * 97.0) > CLAY_GAP:
+				continue
+			var wave: float = sin(float(x) * freq + phase)
+			var mid: int = surface[x] + int(round(base + wave * amp))
+			var thick: int = 3 if sin(float(x) * freq * 2.7 + phase * 1.3) > 0.2 else 2
+			for y in range(mid, mid + thick):
+				if y >= H - 5:
+					break
+				var idx: int = y * W + x
+				if tiles[idx] == IDs.T.STONE:
+					tiles[idx] = IDs.T.DIRT
 
 
 ## Места бывших свечников: столбцы, где дерево выросло бы (те же проверки и тот же

@@ -6,7 +6,8 @@ extends ScenarioBase
 ##  * кусает с замахом на WORM_BITE;
 ##  * взмах по голове ранит и отгоняет его;
 ##  * свет ярче WORM_LIGHT_FEAR — уползает;
-##  * побеждённый уползает в глубину, оставляет рудный клубок; до рассвета не возвращается.
+##  * побеждённый уползает в глубину, оставляет рудный клубок; до рассвета не возвращается;
+##  * в настоящей шахте героя (#418) появляется в глиняном пласте или пещере и доползает.
 
 var _hero_cell: Vector2i = Vector2i.ZERO
 
@@ -88,8 +89,41 @@ func run() -> void:
 	Game._worm_check_t = 0.0
 	Game._tick_worm()
 	ok("до рассвета не возвращается", Game.worm() == null)
+	await _natural_shaft()
 	_cleanup()
 	finish()
+
+
+## Настоящая шахта героя сквозь породу края (#418): червь появляется в глиняном пласте
+## или пещере и по пути через них доползает до героя, а не упирается в камень.
+func _natural_shaft() -> void:
+	Game._worm_rest_day = -1
+	Game._worm = null
+	var x: int = clampi(World.world_to_cell(World.spawn_point).x - 90, 40, World.W - 40)
+	var top: int = World.surface[x]
+	var bottom: int = top + Balance.WORM_DEPTH + 9
+	for y in range(top - 2, bottom + 1):
+		World.set_tile(x, y, IDs.T.AIR)
+		World.set_tile(x + 1, y, IDs.T.AIR)
+	if not World.is_solid_cell(Vector2i(x, bottom + 1)):
+		World.set_tile(x, bottom + 1, IDs.T.STONE)
+	player.invuln = 1.0e9
+	player.global_position = World.cell_to_world(Vector2i(x, bottom))
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+	var w: GiantWorm = Game.spawn_worm_near(player) as GiantWorm
+	ok("в настоящей шахте червь появился", w != null)
+	if w == null:
+		return
+	var d0: float = w.global_position.distance_to(player.global_position)
+	var came: bool = await wait_until(func() -> bool:
+		player.noise = 46.0
+		return is_instance_valid(w) and w.global_position.distance_to(player.global_position) < 28.0, 20.0)
+	ok("и по глине и пещерам дополз до героя в шахте", came, "%.0f → %.0f px" % [d0,
+			w.global_position.distance_to(player.global_position) if is_instance_valid(w) else -1.0])
+	if is_instance_valid(w):
+		w.queue_free()
+	Game._worm = null
 
 
 func _cleanup() -> void:

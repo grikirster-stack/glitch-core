@@ -1438,11 +1438,15 @@ func _slash_at(mouse: Vector2) -> bool:
 			if bool(b.get("alive")) and b.hit_test(mouse, 20.0, net_role == NetRole.PROXY):
 				foe = b
 				break
-	# Котики-ниндзя и Большой Мур (его взмах только обижает).
+	# Котики-ниндзя, червь и Большой Мур (его взмах только обижает). У клиента это
+	# марионетки: урон считает хост по прокси героя (#417), здесь — взмах и вспышка,
+	# а клетка за спиной моба не копается.
 	if foe == null:
 		for group in ["ninja", "worm", "giant_cat"]:
 			for m in get_tree().get_nodes_in_group(group):
-				if not bool(m.get("net_puppet")) and m.hit_test(mouse, 16.0, net_role == NetRole.PROXY):
+				if bool(m.get("net_puppet")) and (int(m.get("flags")) & CatMob.F_FREED) != 0:
+					continue
+				if m.hit_test(mouse, 16.0, net_role == NetRole.PROXY):
 					foe = m
 					break
 			if foe != null:

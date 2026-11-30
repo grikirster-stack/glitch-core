@@ -1573,10 +1573,18 @@ func _deep_hero() -> Node2D:
 	return null
 
 
-## Червь в 260–360 px от героя (по горизонтали), на его глубине: в своей породе (мягкой,
-## у Каменного — и в камне) или в пустоте пещеры у стены. Раньше — только в мягкой
-## породе, а глубже 40 клеток её почти нет: червя было не найти (отзыв, ноябрь 2026).
-## Каждая попытка — свои точки (_worm_tries): стоишь на месте — всё равно найдёт.
+## Червь в 15–24 клетках от героя (по горизонтали, ±8 по высоте; не дальше, чем он
+## слышит копку — WORM_HEAR_FAR): в своей породе
+## (мягкой, у Каменного — и в камне) или в пустоте пещеры у стены. Сначала — в клетках,
+## откуда он доползёт до героя (поиск в ширину от героя по проходимым червю клеткам,
+## #418): раньше он чаще появлялся в замкнутой пещерке за камнем и до героя не добирался.
+## Нет таких — в любой проходимой (шуршит за стеной: копай к нему). Каждая попытка —
+## свои точки (_worm_tries): стоишь на месте — всё равно найдёт.
+const WORM_SPAWN_NEAR: int = 15
+const WORM_SPAWN_FAR: int = 24
+const WORM_SPAWN_DY: int = 8
+
+
 func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 	if not Net.is_authority() or hero == null:
 		return null
@@ -1585,22 +1593,62 @@ func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 	r.seed = seed if seed >= 0 else (World.world_seed ^ 0x574F524D) + day_number * 613 + _worm_tries * 7919
 	var script: GDScript = load("res://scripts/entities/giant_worm.gd")
 	var st: Dictionary = BiomeStyle.worm(World.biome)
-	for tries in 24:
-		var side: float = 1.0 if r.randf() < 0.5 else -1.0
-		var p: Vector2 = hero.global_position + Vector2(side * r.randf_range(260.0, 360.0), r.randf_range(-40.0, 40.0))
-		var c: Vector2i = World.world_to_cell(p)
-		if c.x < 2 or c.x > World.W - 3 or c.y < 2 or c.y > World.H - 3:
-			continue
-		if not script.passable_for(c, st):
-			continue
-		var w = script.create(World.cell_to_world(c), r.randi())
-		World.add_world_node(w)
-		_worm = w
-		if hero.has_method("tell"):
-			hero.tell("%s Шуршит %s." % [String(st.get("tip", "")), "справа" if side > 0.0 else "слева"],
-					Color(0.95, 0.85, 1.0))
-		return w
-	return null
+	var hc: Vector2i = World.world_to_cell(hero.global_position)
+	var near: Array[Vector2i] = []
+	var any: Array[Vector2i] = []
+	var reach: Dictionary = _worm_reach(hc, st, script)
+	# Доползёт — и с пласта повыше (шахта ведёт вниз): окно по высоте шире.
+	for dx in range(WORM_SPAWN_NEAR, WORM_SPAWN_FAR + 1):
+		for side in [-1, 1]:
+			for dy in range(-WORM_SPAWN_DY - 4, WORM_SPAWN_DY + 5):
+				var c: Vector2i = Vector2i(hc.x + dx * side, hc.y + dy)
+				if c.x < 2 or c.x > World.W - 3 or c.y < 2 or c.y > World.H - 3:
+					continue
+				# Слышит копку героя сразу (WORM_HEAR_FAR): шуршит — и ползёт на шум.
+				if Vector2(float(dx), float(dy)).length() * float(World.TILE) > Balance.WORM_HEAR_FAR - 20.0:
+					continue
+				if reach.has(c):
+					near.append(c)
+				elif absi(dy) <= WORM_SPAWN_DY and script.passable_for(c, st) \
+						and World.light_at(c) <= Balance.WORM_LIGHT_FEAR:
+					any.append(c)
+	var pool: Array[Vector2i] = near if not near.is_empty() else any
+	if pool.is_empty():
+		return null
+	var at: Vector2i = pool[r.randi() % pool.size()]
+	var w = script.create(World.cell_to_world(at), r.randi())
+	World.add_world_node(w)
+	_worm = w
+	if hero.has_method("tell"):
+		hero.tell("%s Шуршит %s." % [String(st.get("tip", "")), "справа" if at.x > hc.x else "слева"],
+				Color(0.95, 0.85, 1.0))
+	return w
+
+
+## Клетки, откуда червь края st доползёт до героя в клетке hc: поиск в ширину от героя
+## по проходимым червю клеткам (passable_for) в окне вокруг него. Свет — не дорога:
+## в освещённой клетке червь не появляется (сразу уполз бы).
+func _worm_reach(hc: Vector2i, st: Dictionary, script: GDScript) -> Dictionary:
+	var seen: Dictionary = {hc: true}
+	var out: Dictionary = {}
+	var q: Array[Vector2i] = [hc]
+	var head: int = 0
+	var span: int = WORM_SPAWN_FAR + 2
+	while head < q.size() and head < 4000:
+		var c: Vector2i = q[head]
+		head += 1
+		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+				Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var nc: Vector2i = c + o
+			if seen.has(nc) or absi(nc.x - hc.x) > span or absi(nc.y - hc.y) > WORM_SPAWN_DY + 6:
+				continue
+			seen[nc] = true
+			if not script.passable_for(nc, st):
+				continue
+			q.append(nc)
+			if World.light_at(nc) <= Balance.WORM_LIGHT_FEAR:
+				out[nc] = true
+	return out
 
 
 ## Первая ночь удержания: кот выходит из активного ядра.
