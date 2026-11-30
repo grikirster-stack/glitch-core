@@ -718,6 +718,9 @@ func _draw_inventory(origin: Vector2) -> void:
 		if scrolls:
 			_text(Vector2(origin.x + 16, below), "▲▼ ряды %d–%d из %d" % [_inv_scroll + 1,
 					_inv_scroll + _touch_vis_rows(), _touch_rows()], 200, UI.FONT["small"], C_DIM)
+		elif chest == null and player.inv.open < player.inv.size:
+			_text(Vector2(origin.x + 16, below), "Замочки откроет «Большой рюкзак». Лишнее — в сундук.",
+					320, UI.FONT["small"], C_DIM)
 		elif chest == null:
 			_text(Vector2(origin.x + 16, below), "Сундук: подойди к нему и нажми E — его ячейки будут здесь.",
 					320, UI.FONT["small"], C_DIM)
