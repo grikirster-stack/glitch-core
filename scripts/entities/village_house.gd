@@ -270,9 +270,17 @@ func signature() -> String:
 	return " ".join(bits)
 
 
-## Растения садика: [[вид Plant, колонка от левого края корпуса], …].
+## Растения у дома: [[вид Plant, колонка от левого края корпуса], …] — куст и дерево
+## садика и большой куст у стены. Все — настоящие растения мира (World._place_plants):
+## такие же кусты, как в поле, с них рвут цветы (отзыв ребёнка: «кусты возле домиков
+## сделать такими же, как обычные»).
 func garden_plants() -> Array:
 	var out: Array = []
+	var bb: int = int(deco.get("bigbush", 0))
+	if bb < 0:
+		out.append(["bush", -1])
+	elif bb > 0:
+		out.append(["bush", body_cols])
 	if garden.is_empty():
 		return out
 	if String(garden.get("bush", "")) != "":
@@ -689,8 +697,7 @@ func _draw_outside(st: Dictionary) -> void:
 		_draw_burrow(st)
 		return
 	_draw_garden(st)
-	if int(deco.get("bigbush", 0)) < 0:
-		_big_bush(Vector2(-4.0, 0.0), st)
+	# Большой куст у стены — настоящее растение мира (garden_plants), не рисунок фасада.
 	if not chimney.is_empty():
 		_draw_chimney(st)
 	for p in parts:
@@ -720,10 +727,8 @@ func _draw_outside(st: Dictionary) -> void:
 		for sp in [Vector2(10.0, -h1 + 8.0), Vector2(wall_w() - 14.0, -h1 + 22.0), Vector2(wall_w() * 0.3, -20.0)]:
 			_star(sp, 2.0, Color("#FFE7A0"))
 	_door(Vector2(door_left, 0.0), door_h, st["door"])
-	if bool(deco.get("sunflower", false)):
+	if bool(deco.get("sunflower", false)) and int(deco.get("bigbush", 0)) <= 0:
 		_sunflower(Vector2(wall_w() + 8.0, 0.0))
-	if int(deco.get("bigbush", 0)) > 0:
-		_big_bush(Vector2(wall_w() + 6.0, 0.0), st)
 
 
 ## Заливка многоугольника — сплошная или фактурой материала (кирпич, доски, металл,
@@ -959,25 +964,6 @@ func _door(at: Vector2, h: float, col: Color) -> void:
 	_poly(PackedVector2Array([at, at + Vector2(1.0, -h), at + Vector2(21.0, -h - 1.0), at + Vector2(23.0, 0.0)]), col, "plank")
 	var k: Vector2 = at + Vector2(15.0, -h * 0.48)
 	_poly(PackedVector2Array([k, k + Vector2(5.0, 0.0), k + Vector2(2.5, 4.0)]), Color("#FFF8EE"))
-
-
-## Большой куст с цветами — по рисунку: кругляши с контуром, много цветков.
-func _big_bush(at: Vector2, st: Dictionary) -> void:
-	var blobs: Array = [[-10.0, -11.0, 12.0], [0.0, -22.0, 12.0], [7.0, -9.0, 10.0], [-10.0, -28.0, 9.0], [2.0, -36.0, 7.0]]
-	var bush: Color = st["bush"]
-	for b in blobs:
-		cv.draw_circle(at + Vector2(b[0], b[1]), b[2] + 1.0, PixelCanvas.edge(bush))
-	if cv is PixelCanvas:
-		cv.use_pattern(PixelCanvas.material("leaf", bush))
-	for b in blobs:
-		cv.draw_circle(at + Vector2(b[0], b[1]), b[2], bush)
-	if cv is PixelCanvas:
-		cv.use_pattern(null)
-	cv.draw_circle(at + Vector2(-4.0, -7.0), 6.0, bush.darkened(0.12))
-	var spots: Array = [Vector2(-16, -14), Vector2(-6, -26), Vector2(4, -18), Vector2(-12, -32), Vector2(8, -8),
-			Vector2(-2, -10), Vector2(2, -34), Vector2(-14, -22), Vector2(6, -27), Vector2(-8, -4)]
-	for p in spots:
-		cv.draw_rect(Rect2(at + Vector2(p.x, p.y), Vector2(3.0, 3.0)), st["flower"])
 
 
 func _heart(c: Vector2) -> void:
