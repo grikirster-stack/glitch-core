@@ -65,6 +65,9 @@ func _find_tree(from_x: int = -1) -> Dictionary:
 			var c: Vector2i = Vector2i(x, y)
 			if World.get_tile_v(c) != IDs.T.TREE:
 				continue
+			# Свечник небесного островка держит лиану — фундамент Мурграда, не рубится.
+			if World.is_protected(c):
+				continue
 			if not World.is_solid_cell(c + Vector2i(0, 1)):
 				continue
 			var n: int = _tree_cells_above(c)

@@ -998,8 +998,12 @@ func _handle_input(dt: float) -> void:
 			return
 		_flag_denied(cell)
 		if first_press and in_reach and World.is_protected(cell):
-			_notify("Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!",
-					Color(1.0, 0.75, 0.55))
+			var pt: int = World.get_tile_v(cell)
+			if pt == IDs.T.TREE or pt == IDs.T.LEAVES:
+				_notify("Этот свечник держит лиану к островку звездочёта — его не рубят!", Color(1.0, 0.75, 0.55))
+			else:
+				_notify("Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!",
+						Color(1.0, 0.75, 0.55))
 		if dig_cell.x >= 0:
 			_do_mining(dig_cell, dt)
 		else:

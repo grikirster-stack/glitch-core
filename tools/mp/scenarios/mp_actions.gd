@@ -47,8 +47,11 @@ func run_host() -> void:
 	ok("клиент 1 переставлен поправкой", await teleport_proxy(p1, surface_stand(sx + 70)))
 	# Клиент 0 — за пределы базы (там сталь), к рыхлому грунту и камню.
 	var dig: Vector2i = Vector2i(-1, -1)
-	for k in 12:
-		var spot0: Vector2 = surface_stand(sx + 24 + k * 3)
+	# Вправо, потом влево: у Мурграда пол — дёрн и земля, их дроп блоком не ставится
+	# (раньше выручали каменные ступеньки к небесному островку — их больше нет).
+	for k in 48:
+		var off: int = 24 + (k % 24) * 3
+		var spot0: Vector2 = surface_stand(sx + off if k < 24 else sx - off)
 		dig = _mineable_near(spot0)
 		if dig.x >= 0:
 			ok("клиент 0 переставлен поправкой к месту копки", await teleport_proxy(p0, spot0))
