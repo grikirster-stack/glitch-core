@@ -84,7 +84,48 @@ func run() -> void:
 
 	_bench(origin)
 	_save_roundtrip(origin, burner)
+	await _removed_no_ghost(origin)
 	finish()
+
+
+## Плейтест: «луч от горелки остался после того, как я убрал горелку». Полоса луча —
+## свой узел WorldFX; когда гас последний луч, её не перерисовывали, и старая линия
+## висела в воздухе. Убрали единственную горелку — полоса перерисована пустой.
+func _removed_no_ghost(origin: Vector2i) -> void:
+	var fx: WorldFX = UI.world_fx
+	var b: Burner = World.machines.get(origin) as Burner
+	if fx == null or b == null:
+		ok("горелка и WorldFX для проверки «призрака» есть", false)
+		return
+	# Остальные источники мира гасим: проверяем случай «последний луч погас».
+	var others: Array = []
+	for m in World.machines.values():
+		if m != b and is_instance_valid(m) and m.has_method("beam_emit"):
+			others.append(m)
+	for m in others:
+		m.set_process(false)
+		World.machines.erase(m.cell)
+	World.beams.note_machines()
+	# Герой (и камера) у горелки: полоса рисуется только в кадре камеры.
+	player.global_position = World.cell_to_world(origin + Vector2i(3, -1))
+	player.vel = Vector2.ZERO
+	if player.camera != null:
+		player.camera.reset_smoothing()
+	await wait(0.2)
+	ok("луч горелки нарисован полосой", fx.beam_painted > 0, "отрезков %d" % fx.beam_painted)
+	var paints0: int = fx.beam_paints
+	b.dismantle()
+	await wait(0.2)
+	ok("горелку убрали — лучей в мире нет", World.beams.segments.is_empty() and World.beams.color_at(origin + Vector2i(1, 0)) == 0,
+			"сегментов %d" % World.beams.segments.size())
+	ok("полоса луча перерисована пустой (луч не висит без горелки)",
+			fx.beam_paints > paints0 and fx.beam_painted == 0,
+			"рисунков %d → %d, отрезков %d" % [paints0, fx.beam_paints, fx.beam_painted])
+	for m in others:
+		if is_instance_valid(m):
+			World.machines[m.cell] = m
+			m.set_process(true)
+	World.beams.note_machines()
 
 
 ## Коридор воздуха на len клеток вправо и пару клеток вокруг — луч не цепляет породу.
