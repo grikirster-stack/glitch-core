@@ -4366,7 +4366,8 @@ func _place_plants() -> void:
 	# У деревни: сакура у таблички, яблоня и куст у околицы, а в садиках домов —
 	# свои кусты и деревья (VillageHouse.garden_plants()).
 	if village_cell.x >= 0:
-		for e in [["sakura", 46], ["apple", -44], ["bush", -38]]:
+		# Куст — не под лианой к небесному островку (cx − 37): там E — «лезть», а не цветы.
+		for e in [["sakura", 46], ["apple", -44], ["bush", -41]]:
 			var x: int = village_cell.x + int(e[1])
 			_add_plant(String(e[0]), x, village_cell.y)
 			taken.append(x)
