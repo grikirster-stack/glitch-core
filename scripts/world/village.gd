@@ -36,7 +36,7 @@ const NPCS: Array = [
 		"rewards": [[IDs.I.SPORE_FIBER, 8], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 16], [IDs.I.DOOR, 2]],
 		"thanks": "Мур-мур, какая ты умница! Вот тебе из сада."},
 	{"name": "Звёздочка-звездочёт", "look": [12, 6, 2, 2], "role": "звездочёт",
-		"hello": "Ночью прилетают светокрылы. А в небе висит обломок «Кербер-9»!",
+		"hello": "Мур! В мой телескоп видно миры, куда летает котолёт. Загляни ко мне в обсерваторию!",
 		"quests": [[IDs.I.GLASS, 5], [IDs.I.CRYSTAL, 4], [IDs.I.IRON_INGOT, 4], [IDs.I.COPPER_ORE, 12]],
 		"rewards": [[IDs.I.PRISM, 2], [IDs.I.MIRROR, 3], [IDs.I.LENS, 2], [IDs.I.ACCUMULATOR, 2]],
 		"thanks": "Звёзды говорят: ты молодец! Держи."},

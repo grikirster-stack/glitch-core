@@ -12,6 +12,8 @@ var journal: JournalPanel
 var pause: PauseMenu
 ## Котолёт (docs/rocket.md): окно склада и отсчёт с полётом поверх игры.
 var storage: StoragePanel
+## Телескоп звездочёта: миры котолёта (TelescopeView).
+var telescope: TelescopeView
 var flight: FlightFx
 ## Снегопад снежного мира — под HUD.
 var snow: SnowFx
@@ -130,6 +132,7 @@ func _apply_scale() -> void:
 	place_full(panel, panel_scale(InventoryPanel.PANEL) / ui_scale)
 	place_full(journal, panel_scale(Vector2(JournalPanel.W, JournalPanel.H)) / ui_scale)
 	place_full(storage, panel_scale(Vector2(StoragePanel.W, StoragePanel.H)) / ui_scale)
+	place_full(telescope)
 	place_full(flight)
 	place_full(snow)
 	pause.apply_scale(panel_scale(Vector2(PauseMenu.COL_W + 40.0, PauseMenu.DESIGN_H)))
@@ -169,6 +172,8 @@ func _ready() -> void:
 	add_child(journal)
 	storage = StoragePanel.new()
 	add_child(storage)
+	telescope = TelescopeView.new()
+	add_child(telescope)
 	flight = FlightFx.new()
 	add_child(flight)
 	pause = PauseMenu.new()   # #119: свой CanvasLayer, работает и при паузе дерева
@@ -191,10 +196,11 @@ func _notification(what: int) -> void:
 func go_back() -> void:
 	if pause.visible:
 		pause.back()
-	elif panel.visible or journal.visible or storage.visible:
+	elif panel.visible or journal.visible or storage.visible or telescope.visible:
 		panel.close()
 		journal.close()
 		storage.close()
+		telescope.close()
 	elif pause.can_pause():
 		pause.open()
 
@@ -269,6 +275,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and storage.visible:
 			storage.close()
+			get_viewport().set_input_as_handled()
+		elif telescope != null and telescope.visible and telescope.key(k.keycode):
 			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_ESCAPE and (panel.visible or journal.visible):
 			panel.close()
@@ -364,9 +372,20 @@ func open_storage() -> void:
 		storage.open(player)
 
 
-## Открыто окно, которое забирает ввод у мира (инвентарь, журнал, склад или пауза).
+## Телескоп звездочёта (E у телескопа в обсерватории). false — то же нажатие E его закрыло.
+func open_telescope(p) -> bool:
+	if p == null or telescope == null:
+		return false
+	panel.close()
+	journal.close()
+	storage.close()
+	return telescope.open(p)
+
+
+## Открыто окно, которое забирает ввод у мира (инвентарь, журнал, склад, телескоп или пауза).
 func blocking() -> bool:
-	return panel.visible or journal.visible or pause.visible or (storage != null and storage.visible)
+	return panel.visible or journal.visible or pause.visible or (storage != null and storage.visible) \
+			or (telescope != null and telescope.visible)
 
 
 ## Пауза (#119): ESC и кнопка «II» на телефоне. Открыт инвентарь или журнал — сначала их.

@@ -1976,6 +1976,12 @@ func _integrate_house(dt: float, sprint: bool) -> void:
 	var up: bool = _key(KEY_W) or _key(KEY_UP)
 	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
 	var jump_held: bool = _key(KEY_SPACE) or up
+	# Открыто окно (телескоп, рюкзак): A/D и пробел — окну, котик стоит.
+	if _ui_blocking():
+		move_dir = 0.0
+		up = false
+		down = false
+		jump_held = false
 	var jump_fresh: bool = jump_held and not _jump_prev
 	_jump_prev = jump_held
 	invuln = maxf(invuln, 0.3)   # в гостях безопасно
