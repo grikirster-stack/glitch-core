@@ -34,6 +34,27 @@ static func create(at: Vector2, v: Vector2, by: Node2D) -> Shuriken:
 func _ready() -> void:
 	add_to_group("shuriken")
 	z_index = 6
+	style = String(BiomeStyle.ninja(World.biome).get("star", "star"))
+
+
+## Звёздочка клана биома (BiomeStyle.NINJA): стальная, снежинка, спора, камешек, огонёк, песчаная.
+var style: String = "star"
+
+
+## Основной цвет звёздочки стиля (и блеск на лапке ниндзя перед броском).
+static func color_of(st: String) -> Color:
+	match st:
+		"snowflake":
+			return Color("#E6FAFF")
+		"spore":
+			return Color("#B48CFF")
+		"rock":
+			return Color("#8E929C")
+		"fire":
+			return Color("#FF8A2A")
+		"sand":
+			return Color("#E0B868")
+	return STEEL
 
 
 func _physics_process(delta: float) -> void:
@@ -116,7 +137,10 @@ const GOLD: Color = Color("#FFD84A")
 
 ## Звёздочка 7×7: «плюс» и «крестик» по очереди — крутится.
 func _draw() -> void:
-	var c: Color = GOLD if reflected else STEEL
+	var c: Color = GOLD if reflected else color_of(style)
+	if not reflected and style != "star" and style != "sand":
+		_draw_style(c)
+		return
 	var x_shape: bool = int(_spin) % 2 == 1
 	var pts: Array = [Vector2(0, -3), Vector2(0, 3), Vector2(-3, 0), Vector2(3, 0)]
 	if x_shape:
@@ -128,3 +152,47 @@ func _draw() -> void:
 		draw_rect(Rect2(p, Vector2(1, 1)), c)
 	draw_rect(Rect2(-1, -1, 3, 3), c)
 	draw_rect(Rect2(0, 0, 1, 1), STEEL_D)
+
+
+## Звёздочки других кланов: снежинка (шесть лучиков), спора (шарик с шипами и светом),
+## камешек (неровный), огонёк (язычок с жёлтой серединкой). Вращение — сменой граней.
+func _draw_style(c: Color) -> void:
+	var turn: bool = int(_spin) % 2 == 1
+	match style:
+		"snowflake":
+			# Снежинка: крестик и косой крестик — вращаясь, меняются местами.
+			var line: Array = []
+			var dots: Array = []
+			for k in range(-3, 4):
+				if turn:
+					line.append(Vector2(k, k))
+					line.append(Vector2(k, -k))
+				else:
+					line.append(Vector2(0, k))
+					line.append(Vector2(k, 0))
+			dots = [Vector2(-2, -2), Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2)] if not turn \
+					else [Vector2(0, -2), Vector2(0, 2), Vector2(-2, 0), Vector2(2, 0)]
+			for p in line + dots:
+				draw_rect(Rect2((p as Vector2) - Vector2(1, 1), Vector2(3, 3)), Color("#4A90E8"))
+			for p in line + dots:
+				draw_rect(Rect2(p, Vector2(1, 1)), c)
+			draw_rect(Rect2(0, 0, 1, 1), Color.WHITE)
+		"spore":
+			draw_rect(Rect2(-2, -2, 5, 5), OUT)
+			draw_rect(Rect2(-1, -1, 3, 3), c)
+			var tips: Array = [Vector2(0, -3), Vector2(0, 3), Vector2(-3, 0), Vector2(3, 0)] if not turn \
+					else [Vector2(-2, -2), Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2)]
+			for p in tips:
+				draw_rect(Rect2(p, Vector2(1, 1)), Color("#B5FF6A"))
+		"rock":
+			draw_rect(Rect2(-2, -2, 5, 4), OUT)
+			draw_rect(Rect2(-1, -3, 3, 1), OUT)
+			draw_rect(Rect2(-1, -1, 3, 2), c)
+			draw_rect(Rect2(-1, -2, 2, 1), c.lightened(0.25))
+			draw_rect(Rect2(1, 0, 1, 1), c.darkened(0.3))
+		"fire":
+			var lick: float = -1.0 if turn else 0.0
+			draw_rect(Rect2(-2, -2, 5, 5), Color("#7A2418"))
+			draw_rect(Rect2(-1 + lick, -3, 1, 1), c)
+			draw_rect(Rect2(-1, -1, 3, 3), c)
+			draw_rect(Rect2(0, 0, 1, 1), Color("#FFE27A"))

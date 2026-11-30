@@ -105,6 +105,27 @@ const CAT_CAPE: Color = Color("#6A4AA8")
 const CAT_ANT_TIP: Color = Color("#7AD85A")
 const CAT_MUSH: Color = Color("#E0483E")     ## грибная шляпка (жители грибного леса)
 const CAT_MUSH_SPOT: Color = Color("#FFF4EA")
+## Одёжка биома (BiomeStyle.OUTFITS, state["outfit"]): ушанка, варежки, валенки, каска,
+## огнеупорный шлем, респиратор, очки от песка.
+const FUR_HAT: Color = Color("#6B4A34")      ## верх ушанки
+const FUR_TRIM: Color = Color("#EFE4CF")     ## меховой отворот и ушки ушанки
+const FUR_TRIM_D: Color = Color("#CDBB9C")
+const BADGE: Color = Color("#FFD84A")        ## значок-рыбка на ушанке
+const MITTEN: Color = Color("#D84A5A")
+const MITTEN_CUFF: Color = Color("#F4EEE6")
+const VALENKI: Color = Color("#8A8494")
+const VALENKI_HI: Color = Color("#ABA5B6")
+const MINER: Color = Color("#F2C230")        ## каска шахтёра
+const MINER_D: Color = Color("#C0921E")
+const FIRE_HELM: Color = Color("#D4D0C8")    ## огнеупорный шлем
+const FIRE_HELM_D: Color = Color("#9A968E")
+const FIRE_STRIPE: Color = Color("#FF8A2A")
+const RESP: Color = Color("#6E7884")         ## респиратор
+const RESP_D: Color = Color("#3A3F48")
+const SAND_LENS: Color = Color("#F2B84A")    ## очки от песка
+const SAND_STRAP: Color = Color("#5E4430")
+## Шапки, под которыми ушек не видно.
+const HATS_OVER_EARS: Array = ["ushanka", "miner", "fire"]
 
 
 ## Голова-котик (часть HELMET ≥ CAT_HEAD0 и известна этой сборке).
@@ -670,9 +691,16 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 			_fill(canvas, [_row(tail[1], 1.0), _row(tail[2], 1.0)], p1)
 		"tuxedo":
 			_fill(canvas, [tail[3]], p2)
+	# Одёжка биома на лапках: варежки и валенки (BiomeStyle.OUTFITS).
+	var outfit: Dictionary = state.get("outfit", {})
+	var hat: String = String(outfit.get("hat", ""))
+	var mittens: bool = String(outfit.get("paws", "")) == "mittens"
+	var valenki: bool = String(outfit.get("feet", "")) == "valenki"
 	# Дальняя лапка — тенью, за рюкзачком.
 	if lay.has("arm_back"):
 		_part(canvas, [lay["arm_back"]], p1 if pat == "points" else shade, out)
+		if mittens:
+			canvas.draw_rect(_row(lay["arm_back"], 2.0, true), MITTEN.darkened(0.2))
 	# Рюкзачок за спиной.
 	if pack == 0:
 		_part(canvas, [lay["backpack"]], CAT_BAG, out)
@@ -680,9 +708,11 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 	# Задняя нога — тенью.
 	_part(canvas, [lay["leg_back"]], shade, out)
 	_paw(canvas, lay["boot_back"], pat, p1, p2, true)
+	if valenki:
+		_valenok(canvas, lay["boot_back"], true)
 	# Ближняя лапка висит сбоку груди — рисуем до тела: контур тела отделяет её.
 	if not lay.get("arm_over", false):
-		_cat_arm(canvas, lay, pat, base, p1, out, f)
+		_cat_arm(canvas, lay, pat, base, p1, out, f, mittens)
 	# Тело.
 	_part(canvas, [t], base, out)
 	match pat:
@@ -707,11 +737,15 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 	# Передняя нога.
 	_part(canvas, [lay["leg_front"]], base, out)
 	_paw(canvas, lay["boot_front"], pat, p1, p2, false)
+	if valenki:
+		_valenok(canvas, lay["boot_front"], false)
 	# Ушки: у пятнистого переднее ушко — тёмным пятном, как на рисунке.
 	var ear_f_c: Color = p1 if pat == "spots" or pat == "points" else base
 	var ear_b_c: Color = p1 if pat == "points" else base
-	_part(canvas, lay["ear_back"], ear_b_c, out)
-	_part(canvas, lay["ear_front"], ear_f_c, out)
+	var ears_hidden: bool = HATS_OVER_EARS.has(hat)
+	if not ears_hidden:
+		_part(canvas, lay["ear_back"], ear_b_c, out)
+		_part(canvas, lay["ear_front"], ear_f_c, out)
 	# Усики-антенны.
 	if lay.has("antenna"):
 		_part(canvas, lay["antenna"], p1 if pat == "stripes" else base.darkened(0.25), out)
@@ -736,7 +770,7 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 			_fill(canvas, [mirror(Rect2(-5.0, hy + 1.0, 1.0, 1.0), f), mirror(Rect2(3.0, hy + 1.0, 1.0, 1.0), f),
 					mirror(Rect2(-6.0, hy + 8.0, 1.0, 1.0), f)], p2)
 	# Хохолок пятнистого — три волоска над макушкой, как на рисунке.
-	if pat == "spots":
+	if pat == "spots" and hat == "":
 		_part(canvas, [mirror(Rect2(-1.0, hy - 1.0, 1.0, 1.0), f), mirror(Rect2(1.0, hy - 1.0, 1.0, 1.0), f)], p2, out)
 	# Глаза: большие, блик сверху у края, радужка снизу с другой стороны.
 	for k in ["eye_b", "eye_f"]:
@@ -750,7 +784,11 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		canvas.draw_rect(gl, Color.WHITE if not hiding else Color(0.6, 0.6, 0.6))
 	canvas.draw_rect(lay["nose"], CAT_PINK)
 	canvas.draw_rect(lay["mouth"], out)
-	# Одёжка.
+	# Одёжка. Под шапкой биома своя шапочка, бантик и очки не видны (шарфик — на шее).
+	if hat != "" and acc != 0:
+		acc = 2
+	if outfit.has("eyes") and acc == 3:
+		acc = 2
 	match acc:
 		0:	# шарфик с хвостиком
 			_part(canvas, [mirror(Rect2(-5.0, by - 1.0, 10.0, 2.0), f), mirror(Rect2(-6.0, by, 2.0, 4.0), f)], CAT_SCARF, out)
@@ -761,26 +799,94 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 			_part(canvas, [mirror(Rect2(-6.0, hy + 1.0, 12.0, 1.0), f)], CAT_GOGGLE, out)
 			_part(canvas, [mirror(Rect2(-3.0, hy, 3.0, 2.0), f), mirror(Rect2(2.0, hy, 3.0, 2.0), f)], CAT_LENS, out)
 		4:	# грибная шляпка: красный купол с белыми пятнышками между ушками
-			_part(canvas, [mirror(Rect2(-7.0, hy - 2.0, 14.0, 2.0), f), mirror(Rect2(-5.0, hy - 4.0, 10.0, 2.0), f),
-					mirror(Rect2(-3.0, hy - 5.0, 6.0, 1.0), f)], CAT_MUSH, out)
-			_fill(canvas, [mirror(Rect2(-4.0, hy - 3.0, 2.0, 1.0), f), mirror(Rect2(1.0, hy - 4.0, 2.0, 1.0), f),
-					mirror(Rect2(4.0, hy - 2.0, 1.0, 1.0), f)], CAT_MUSH_SPOT)
+			_mush_hat(canvas, f, hy, out)
+	if not outfit.is_empty():
+		_draw_outfit(canvas, outfit, f, hy, out)
 	# Лапка вперёд (копает, чинит) — поверх тела.
 	if lay.get("arm_over", false):
-		_cat_arm(canvas, lay, pat, base, p1, out, f)
+		_cat_arm(canvas, lay, pat, base, p1, out, f, mittens)
 	if hiding:
 		canvas.draw_rect(Rect2(-13.0, -21.0, 26.0, 34.0), Color(0.4, 0.9, 1.0, 0.5), false, 1.0)
 
 
 ## Ближняя лапка одним силуэтом с подушечкой; розовое пятнышко — снизу спереди.
 static func _cat_arm(canvas: CanvasItem, lay: Dictionary, pat: String, base: Color, p1: Color, out: Color,
-		f: int) -> void:
+		f: int, mittens: bool = false) -> void:
 	var arm_c: Color = p1 if pat == "points" else base
 	_part(canvas, [lay["arm"], lay["glove"]], arm_c, out)
 	var g: Rect2 = lay["glove"]
+	if mittens:
+		# Варежка: красная вязаная, белый отворот сверху.
+		canvas.draw_rect(g, MITTEN)
+		canvas.draw_rect(_row(g, 1.0), MITTEN_CUFF)
+		return
 	var pad: Rect2 = Rect2(g.end.x - 2.0, g.end.y - 1.0, 2.0, 1.0) if f > 0 \
 			else Rect2(g.position.x, g.end.y - 1.0, 2.0, 1.0)
 	canvas.draw_rect(pad, CAT_PINK)
+
+
+## Валенок на лапке: серый войлок, у ближнего — светлая кромка голенища.
+static func _valenok(canvas: CanvasItem, r: Rect2, back: bool) -> void:
+	canvas.draw_rect(r, VALENKI.darkened(0.2) if back else VALENKI)
+	if not back:
+		canvas.draw_rect(_row(r, 1.0), VALENKI_HI)
+
+
+## Грибная шляпка: красный купол с белыми пятнышками между ушками.
+static func _mush_hat(canvas: CanvasItem, f: int, hy: float, out: Color) -> void:
+	_part(canvas, [mirror(Rect2(-7.0, hy - 2.0, 14.0, 2.0), f), mirror(Rect2(-5.0, hy - 4.0, 10.0, 2.0), f),
+			mirror(Rect2(-3.0, hy - 5.0, 6.0, 1.0), f)], CAT_MUSH, out)
+	_fill(canvas, [mirror(Rect2(-4.0, hy - 3.0, 2.0, 1.0), f), mirror(Rect2(1.0, hy - 4.0, 2.0, 1.0), f),
+			mirror(Rect2(4.0, hy - 2.0, 1.0, 1.0), f)], CAT_MUSH_SPOT)
+
+
+## Контур 1 px вокруг всех прямоугольников, потом заливка каждого своим цветом
+## (части одной вещи разного цвета — один силуэт).
+static func _parts(canvas: CanvasItem, rs: Array, cols: Array, out: Color) -> void:
+	for r in rs:
+		canvas.draw_rect((r as Rect2).grow(1.0), out)
+	for i in rs.size():
+		canvas.draw_rect(rs[i], cols[i])
+
+
+## Одёжка биома поверх головы (BiomeStyle.OUTFITS): шапка, респиратор, очки.
+static func _draw_outfit(canvas: CanvasItem, outfit: Dictionary, f: int, hy: float, out: Color) -> void:
+	match String(outfit.get("hat", "")):
+		"ushanka":
+			# Ушанка: меховой верх, светлый отворот на лбу, ушко-клапан сбоку с завязкой,
+			# на отвороте — значок-рыбка.
+			_parts(canvas, [mirror(Rect2(-5.0, hy - 5.0, 10.0, 1.0), f), mirror(Rect2(-6.0, hy - 4.0, 12.0, 3.0), f),
+					mirror(Rect2(-7.0, hy - 1.0, 14.0, 2.0), f), mirror(Rect2(-7.0, hy + 1.0, 3.0, 5.0), f)],
+					[FUR_HAT, FUR_HAT, FUR_TRIM, FUR_TRIM], out)
+			_fill(canvas, [mirror(Rect2(-5.0, hy - 1.0, 1.0, 1.0), f), mirror(Rect2(0.0, hy, 1.0, 1.0), f),
+					mirror(Rect2(-6.0, hy + 3.0, 1.0, 1.0), f), mirror(Rect2(-3.0, hy - 3.0, 1.0, 1.0), f),
+					mirror(Rect2(2.0, hy - 4.0, 1.0, 1.0), f)], FUR_TRIM_D)
+			_fill(canvas, [mirror(Rect2(-6.0, hy + 6.0, 1.0, 2.0), f)], FUR_HAT)
+			_fill(canvas, [mirror(Rect2(3.0, hy - 1.0, 2.0, 2.0), f)], BADGE)
+		"miner":
+			# Каска шахтёра с фонариком спереди.
+			_parts(canvas, [mirror(Rect2(-1.0, hy - 5.0, 2.0, 1.0), f), mirror(Rect2(-5.0, hy - 4.0, 10.0, 2.0), f),
+					mirror(Rect2(-6.0, hy - 2.0, 12.0, 2.0), f), mirror(Rect2(-7.0, hy, 15.0, 1.0), f),
+					mirror(Rect2(5.0, hy - 4.0, 2.0, 2.0), f)],
+					[MINER_D, MINER, MINER, MINER_D, LAMP], out)
+		"fire":
+			# Огнеупорный шлем: серебристый купол с оранжевой полосой, сзади — щиток на шею.
+			_parts(canvas, [mirror(Rect2(-5.0, hy - 4.0, 10.0, 2.0), f), mirror(Rect2(-6.0, hy - 2.0, 12.0, 2.0), f),
+					mirror(Rect2(-8.0, hy - 1.0, 3.0, 7.0), f), mirror(Rect2(-6.0, hy, 14.0, 1.0), f)],
+					[FIRE_HELM, FIRE_HELM, FIRE_HELM_D, FIRE_HELM_D], out)
+			_fill(canvas, [mirror(Rect2(-6.0, hy - 2.0, 12.0, 1.0), f)], FIRE_STRIPE)
+		"mushroom":
+			_mush_hat(canvas, f, hy, out)
+	if String(outfit.get("eyes", "")) == "goggles":
+		# Очки от песка подняты на лоб: ремешок и два янтарных стекла.
+		_part(canvas, [mirror(Rect2(-6.0, hy + 1.0, 12.0, 1.0), f)], SAND_STRAP, out)
+		_part(canvas, [mirror(Rect2(-3.0, hy, 3.0, 2.0), f), mirror(Rect2(2.0, hy, 3.0, 2.0), f)], SAND_LENS, out)
+	if String(outfit.get("face", "")) == "respirator":
+		# Респиратор на мордочке под глазами: маска, фильтр с жёлтой полосой, ремешок назад.
+		_part(canvas, [mirror(Rect2(-6.0, hy + 8.0, 9.0, 1.0), f)], RESP_D, out)
+		_parts(canvas, [mirror(Rect2(3.0, hy + 7.0, 5.0, 3.0), f), mirror(Rect2(7.0, hy + 6.0, 2.0, 4.0), f)],
+				[RESP, RESP_D], out)
+		_fill(canvas, [mirror(Rect2(7.0, hy + 8.0, 2.0, 1.0), f)], HAZARD)
 
 
 ## Часть котика: контур 1 px вокруг каждого прямоугольника, потом заливка.

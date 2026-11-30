@@ -124,7 +124,7 @@ func say(text: String) -> void:
 func _draw() -> void:
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath, 1.0 if walk_anim > 0.0 else 0.0,
 			false, false)
-	Avatar.draw(self, lay, look, {"breath": breath})
+	Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
 	var font: Font = ThemeDB.fallback_font
 	var top: float = -26.0
 	if show_name:

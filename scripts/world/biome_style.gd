@@ -1,0 +1,136 @@
+class_name BiomeStyle
+extends RefCounted
+## Как выглядят котики и враги в каждом биоме (хотелка детей, ноябрь 2026: «если там
+## холодно, коты в шапках-ушанках и варежках, если дюна — в респираторах; червь в
+## каждом биоме свой, и все враги выглядят по-своему»).
+##
+## Только данные и выбор по биому — рисуют сами: Avatar (одёжка котиков), NinjaCat
+## и Shuriken (клан и звёздочка), GiantWorm (червь), Bird (ночная птица), Phantom
+## (тени ядра перенимают кусочек своего края). Сети нечего передавать: все игроки
+## одного мира в одном биоме (World.biome), каждый рисует сам.
+##
+## Биомы будущего (Город, Горы, Адский край, Дюны) уже одеты: когда их мир появится,
+## котики и враги в нём сразу будут свои.
+
+## Дюны — биома ещё нет в цепочке котолёта (Biomes.ORDER), одёжка и враги придуманы.
+const DESERT: String = "desert"
+
+## Одёжка котиков биома: герой и товарищи, жители Мурграда, Большой Мур, двойник.
+##   hat   — "ushanka" ушанка, "miner" каска с фонариком, "fire" огнеупорный шлем,
+##           "mushroom" грибная шляпка, "" — своя одёжка героя;
+##   paws  — "mittens" варежки;
+##   feet  — "valenki" валенки;
+##   face  — "respirator" респиратор;
+##   eyes  — "goggles" очки от песка на лбу;
+##   why   — зачем (уведомление при прилёте).
+const OUTFITS: Dictionary = {
+	"snow": {"hat": "ushanka", "paws": "mittens", "feet": "valenki",
+		"why": "В Снегу холодно — котики в ушанках, варежках и валенках!"},
+	"mushroom": {"hat": "mushroom",
+		"why": "В Грибном лесу все носят грибные шляпки — от спор."},
+	"mountains": {"hat": "miner", "paws": "mittens",
+		"why": "В Горах тёмные пещеры — у котиков каски с фонариком."},
+	"hell": {"hat": "fire", "face": "respirator",
+		"why": "В Адском краю жарко и дымно — огнеупорный шлем и респиратор!"},
+	DESERT: {"face": "respirator", "eyes": "goggles",
+		"why": "В Дюнах песок летит в нос — котики в респираторах и очках."},
+}
+
+## Клан котиков-ниндзя: окрас (Avatar.CAT_COATS), повязка, звёздочка, одёжка.
+##   star — "star" стальная, "snowflake" снежинка, "spore" спора, "rock" камешек,
+##          "fire" огонёк, "sand" песчаная (Shuriken рисует).
+const NINJA: Dictionary = {
+	"meadow": {"clan": "Тени", "coat": 3, "band": Color("#D8283A"), "star": "star"},
+	"snow": {"clan": "Метели", "coat": 5, "band": Color("#4A90E8"), "star": "snowflake",
+		"outfit": {"paws": "mittens"}},
+	"mushroom": {"clan": "Спор", "coat": 9, "band": Color("#5CC870"), "star": "spore"},
+	"city": {"clan": "Крыш", "coat": 11, "band": Color("#E0C040"), "star": "star"},
+	"mountains": {"clan": "Скал", "coat": 4, "band": Color("#6E9A3A"), "star": "rock"},
+	"hell": {"clan": "Пепла", "coat": 3, "band": Color("#FF8A2A"), "star": "fire",
+		"outfit": {"face": "respirator"}},
+	DESERT: {"clan": "Барханов", "coat": 14, "band": Color("#2FA39A"), "star": "sand",
+		"outfit": {"face": "respirator"}},
+}
+
+## Большой червь биома: имя, тело, тёмное колечко, брюшко, светящиеся пятнышки,
+## украшение колечек (deco), что он грызёт сверх мягкой породы (digs — тайлы), плавает
+## ли в лаве (lava) и что дрожит, когда он рядом (tip — уведомление).
+##   deco — "" нет, "icicles" сосульки, "caps" грибочки, "plates" каменные пластины,
+##          "embers" тлеющие трещинки, "bolts" заклёпки, "sand" песчаный гребень.
+const WORMS: Dictionary = {
+	"meadow": {"name": "Большой червь", "body": Color("#C9779E"), "dark": Color("#8E4A72"),
+		"belly": Color("#E8A7C2"), "spot": Color("#7FE6D2"), "deco": "",
+		"tip": "Земля дрожит… рядом Большой червь! Он слепой и идёт на шум — копай тише, свети фонарём; каменную стену он не прогрызёт."},
+	"snow": {"name": "Ледяной червь", "body": Color("#BFDDF2"), "dark": Color("#7EA6CC"),
+		"belly": Color("#F2FAFF"), "spot": Color("#8CF0FF"), "deco": "icicles", "digs": [IDs.T.ICE],
+		"tip": "Лёд трещит… рядом Ледяной червь! Грызёт лёд и снег, идёт на шум; камень и свет фонаря его останавливают."},
+	"mushroom": {"name": "Грибной червь", "body": Color("#9A72D0"), "dark": Color("#6A4AA8"),
+		"belly": Color("#CDB6E6"), "spot": Color("#B5FF6A"), "deco": "caps",
+		"tip": "Грибница шевелится… рядом Грибной червь! Слепой, идёт на шум, боится света; камень не прогрызёт."},
+	"city": {"name": "Трубный червь", "body": Color("#A08C78"), "dark": Color("#6A5A4C"),
+		"belly": Color("#CDBFA8"), "spot": Color("#FFE27A"), "deco": "bolts",
+		"tip": "Трубы гудят… рядом Трубный червь! Слепой, идёт на шум, боится света; камень не прогрызёт."},
+	"mountains": {"name": "Каменный червь", "body": Color("#8E929C"), "dark": Color("#5C6068"),
+		"belly": Color("#B8BCC4"), "spot": Color("#7FE6D2"), "deco": "plates", "digs": [IDs.T.STONE, IDs.T.SANDSTONE],
+		"tip": "Скалы гудят… рядом Каменный червь! Грызёт даже камень — спасают стальная стена, руда и свет фонаря."},
+	"hell": {"name": "Огненный червь", "body": Color("#C4482E"), "dark": Color("#7A2418"),
+		"belly": Color("#FF9A5C"), "spot": Color("#FFE27A"), "deco": "embers", "lava": true,
+		"tip": "Лава булькает… рядом Огненный червь! Плавает в лаве, идёт на шум, боится света; камень не прогрызёт."},
+	DESERT: {"name": "Песчаный червь", "body": Color("#D4B07A"), "dark": Color("#A07A48"),
+		"belly": Color("#F0DCB0"), "spot": Color("#F2B84A"), "deco": "sand", "digs": [IDs.T.SANDSTONE],
+		"tip": "Песок шуршит… рядом Песчаный червь! Ныряет в песок и песчаник, идёт на шум; свет фонаря его отпугивает."},
+}
+
+## Ночная птица биома: тельце, контур, кончики крыльев, глаз, клюв; kind — подпись;
+## tufts — ушки-пёрышки (сова), horns — рожки-перья (огнептица).
+const BIRDS: Dictionary = {
+	"meadow": {"kind": "ночная птица", "body": Color(0.86, 0.84, 0.96), "edge": Color(0.20, 0.16, 0.30),
+		"tip": Color(0.55, 0.95, 0.92), "eye": Color(1.0, 0.85, 0.40), "beak": Color(1.0, 0.7, 0.3)},
+	"snow": {"kind": "снежная сова", "body": Color("#FFFFFF"), "edge": Color("#4A5A70"),
+		"tip": Color("#9AB8D8"), "eye": Color("#FFC83A"), "beak": Color("#3A3238"), "tufts": true},
+	"mushroom": {"kind": "грибной мотылёк", "body": Color("#B48CFF"), "edge": Color("#3A2458"),
+		"tip": Color("#7FE6D2"), "eye": Color("#B5FF6A"), "beak": Color("#E07AA8")},
+	"city": {"kind": "голубь", "body": Color("#8A94A8"), "edge": Color("#2E3440"),
+		"tip": Color("#5CC8B0"), "eye": Color("#FF8A5C"), "beak": Color("#E8C8B0")},
+	"mountains": {"kind": "горный орёл", "body": Color("#6A5040"), "edge": Color("#241A14"),
+		"tip": Color("#F4EEE6"), "eye": Color("#FFE27A"), "beak": Color("#E0C040")},
+	"hell": {"kind": "огнептица", "body": Color("#FF7A2A"), "edge": Color("#5A1A10"),
+		"tip": Color("#FFE27A"), "eye": Color("#FFFFFF"), "beak": Color("#FFE27A"), "horns": true},
+	DESERT: {"kind": "гриф", "body": Color("#9A7A5A"), "edge": Color("#2E2218"),
+		"tip": Color("#E8D2B0"), "eye": Color("#F2B84A"), "beak": Color("#E8C8A0")},
+}
+
+## Тени ядра перенимают кусочек края, где бродят: шапочку на макушку и цвет спор.
+##   hat — "" нет, "snow" снежная шапка, "mushroom" грибочек, "tophat" цилиндр,
+##         "rock" камешек, "horns" рожки, "sand" песчаная чалма.
+const PHANTOMS: Dictionary = {
+	"meadow": {"hat": "", "spore": Color(0, 0, 0, 0)},   # прозрачный — свои споры (Phantom.BIO_TIP)
+	"snow": {"hat": "snow", "spore": Color("#E6FAFF")},
+	"mushroom": {"hat": "mushroom", "spore": Color("#B5FF6A")},
+	"city": {"hat": "tophat", "spore": Color("#FFE27A")},
+	"mountains": {"hat": "rock", "spore": Color("#B8C8D8")},
+	"hell": {"hat": "horns", "spore": Color("#FF9A5C")},
+	DESERT: {"hat": "sand", "spore": Color("#F2B84A")},
+}
+
+
+## Одёжка котиков в биоме b ({} — своя одёжка, как в Мурграде).
+static func outfit(b: String) -> Dictionary:
+	return OUTFITS.get(b, {})
+
+
+## Клан ниндзя биома b (нет своего — клан Тени).
+static func ninja(b: String) -> Dictionary:
+	return NINJA.get(b, NINJA["meadow"])
+
+
+static func worm(b: String) -> Dictionary:
+	return WORMS.get(b, WORMS["meadow"])
+
+
+static func bird(b: String) -> Dictionary:
+	return BIRDS.get(b, BIRDS["meadow"])
+
+
+static func phantom(b: String) -> Dictionary:
+	return PHANTOMS.get(b, PHANTOMS["meadow"])

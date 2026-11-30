@@ -15,6 +15,8 @@ var _cam_cell: Vector2i = Vector2i(0, -5)
 var _zoom: float = 3.0
 ## Навести камеру на первую пальму или лиану: --find=palm | --find=liana.
 var _find: String = ""
+## Мир другого биома (--biome=snow): одёжка котиков и враги края (BiomeStyle).
+var _biome: String = ""
 
 
 func _initialize() -> void:
@@ -29,6 +31,8 @@ func _initialize() -> void:
 			_find = a.substr(7)
 		elif a.begins_with("--zoom="):
 			_zoom = float(a.substr(7))
+		elif a.begins_with("--biome="):
+			_biome = a.substr(8)
 		elif a.begins_with("--cam="):
 			var p: PackedStringArray = a.substr(6).split(",")
 			_cam_cell = Vector2i(int(p[0]), int(p[1]))
@@ -60,6 +64,12 @@ func _process(delta: float) -> bool:
 func _run() -> void:
 	var world: Node = root.get_node("World")
 	var game: Node = root.get_node("Game")
+	if _biome != "":
+		world.set("biome", _biome)
+		if world.get("tilemap"):
+			world.get("tilemap").clear()
+		world.call("generate", int(world.get("world_seed")))
+		game.call("reset_run")
 	game.set("time_of_day", 0.80 if _night else 0.30)
 	game.set("game_time", 30.0)
 	await _frames(6)

@@ -715,6 +715,9 @@ func _landed() -> void:
 		p.invuln = maxf(float(p.invuln), 3.0)
 	Game.notify("Посадка! Это «%s»: %s." % [Biomes.name_of(biome), String(Biomes.BLURBS.get(biome, ""))],
 			Color(0.7, 0.95, 1.0))
+	var why: String = String(BiomeStyle.outfit(biome).get("why", ""))
+	if why != "":
+		Game.notify(why, Color(0.95, 0.9, 0.75))   # одёжка края: ушанка, шляпка, респиратор
 	arrived.emit(biome)
 	changed.emit()
 
