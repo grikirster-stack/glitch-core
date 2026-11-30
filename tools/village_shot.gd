@@ -263,6 +263,13 @@ func _run() -> void:
 				cam2.reset_smoothing()
 	elif npcs.size() > 1:
 		npcs[1].say("Клац-клац! В кузне кончилась руда. Принеси: Медная руда × 8")
+	if _find == "telescope" and player != null:
+		# Телескоп звездочёта: в обсерватории (дом жителя 4), вид в небо — миры котолёта.
+		var hs = world.house_of(4)
+		if hs != null:
+			player.call("_enter_house", hs)
+			await _frames(3)
+			root.get_node("UI").call("open_telescope", player)
 	var ui: Node = root.get_node_or_null("UI")
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud != null:
