@@ -72,7 +72,7 @@ func _map_positions() -> void:
 		positions.hull = pad
 		positions.kit = pad+Vector2i(6,0)
 	if chapter == 1 and World.village_cell.x >= 0:
-		var island := World.village_cell + Vector2i(World.VILLAGE_SKY[1],-int(World.VILLAGE_SKY[2])-1)
+		var island := World.star_island + Vector2i(0,-1)
 		positions.vine = island + Vector2i(10,0)
 		positions.card = island + Vector2i(7,0)
 		positions.scope = island + Vector2i(2,0)

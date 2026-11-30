@@ -120,6 +120,7 @@ func reset_run() -> void:
 		b.queue_free()
 	village = Village.fresh_state()
 	_village_hinted = false
+	village_warmth = 0
 	flora = []
 	_flora_t.resize(0)
 	stats_mined = 0
@@ -1064,17 +1065,78 @@ var _village_hinted: bool = false
 
 
 func _tick_village_hint() -> void:
+	_tick_village_warmth()
 	if _village_hinted or mission != null or scenario_mode or game_time < 12.0:
 		return
 	_village_hinted = true
 	var p = local_player
 	if World.village_cell.x < 0 or p == null or not is_instance_valid(p):
 		return
-	var dx: float = World.cell_to_world(World.village_cell).x - p.global_position.x
+	var text: String = village_hint_text(p.global_position)
+	if text != "":
+		notify(text, Color(1.0, 0.85, 0.7))
+
+
+## Куда идти к котикам (docs/hidden_village.md): не только направо или налево, но и
+## вверх или вниз — спрятанный Мурград бывает на острове в небе и в пещере глубоко.
+## Пусто — деревня рядом и на виду.
+func village_hint_text(from: Vector2) -> String:
+	if World.village_cell.x < 0:
+		return ""
+	var dx: float = World.cell_to_world(World.village_cell).x - from.x
+	var side: String = "направо →" if dx > 0.0 else "← налево"
+	match World.village_mode:
+		World.V_SKY:
+			return "Котики Мурграда живут на острове в небе: иди %s по табличкам и смотри вверх ↑" % side
+		World.V_DEEP:
+			return "Котики Мурграда живут глубоко под землёй: иди %s по табличкам, у последней копай вниз ↓" % side
 	if absf(dx) < 30.0 * World.TILE:
+		return ""
+	return "Котики Мурграда ждут тебя: иди %s по табличкам" % side
+
+
+## «Горячо-холодно»: ближе VILLAGE_WARM клеток — «Слышно мурчание!», ближе VILLAGE_HOT —
+## «Совсем рядом!» со стрелкой. Пока Мурград не найден (его место не открыто в тумане).
+## Своему герою, раз на ступень за забег; сценарий включает это флагом.
+const VILLAGE_WARM: float = 60.0
+const VILLAGE_HOT: float = 30.0
+var village_warmth: int = 0
+var warmth_in_scenario: bool = false
+var _warmth_t: float = 0.0
+
+
+func _tick_village_warmth() -> void:
+	if (scenario_mode and not warmth_in_scenario) or mission != null or World.village_cell.x < 0:
 		return
-	notify("Котики Мурграда ждут тебя: иди %s" % ("направо →" if dx > 0.0 else "← налево"),
-			Color(1.0, 0.85, 0.7))
+	_warmth_t -= get_process_delta_time()
+	if _warmth_t > 0.0:
+		return
+	_warmth_t = 1.0
+	var p = local_player
+	if p == null or not is_instance_valid(p) or village_warmth >= 3:
+		return
+	var vc: Vector2 = World.cell_to_world(World.village_cell)
+	var d: Vector2 = (vc - (p as Node2D).global_position) / float(World.TILE)
+	var dist: float = d.length()
+	# Нашёл: стоит на улице или уже видел её (туман над деревней снят).
+	if dist < 12.0 or World.is_explored(World.village_cell + Vector2i(0, -2)):
+		village_warmth = 3
+		return
+	var where: String = "впереди"
+	if d.y < -6.0:
+		where = "наверху ↑"
+	elif d.y > 6.0:
+		where = "внизу ↓"
+	elif d.x > 0.0:
+		where = "справа →"
+	else:
+		where = "← слева"
+	if dist < VILLAGE_HOT and village_warmth < 2:
+		village_warmth = 2
+		notify("Совсем рядом! Мурград %s" % where, Color(1.0, 0.8, 0.95))
+	elif dist < VILLAGE_WARM and village_warmth < 1:
+		village_warmth = 1
+		notify("Слышно мурчание! Мурград где-то %s" % where, Color(1.0, 0.85, 0.9))
 
 
 # ------------------------------------------------------------ ПЛОДЫ (Plant, docs/cats.md)

@@ -45,6 +45,7 @@ const CI_SECONDS: Dictionary = {
 	"campaign_input": 30,
 	"worm": 28,
 	"logic_blocks": 15,
+	"hidden_village": 15,
 	"fatigue": 28,
 	"elytra": 26,
 	"village": 25,
@@ -410,6 +411,12 @@ const REGISTRY: Dictionary = {
 		"title": "логика на лучах: огонёк, стекло, заслонка, рычаг, кнопка, дверь",
 		"timeout_ms": 60000,
 		"desc": "огонёк — тонкий луч, не светит и маяк не кормит, днём от солнца; цветное стекло пропускает свой цвет; рычаг и кнопка; заслонка НЕ/ДА и И из двух; дверь на луче открывается створкой и ждёт героя в проёме; E героя; сохранение",
+	},
+	"hidden_village": {
+		"file": "hidden_village.gd",
+		"title": "спрятанный Мурград: трава, небо, глубина",
+		"timeout_ms": 90000,
+		"desc": "по сиду — трава, остров в небе или пещера; жители и домики на твёрдом; лианы к острову, фонари в пещере; таблички с «↑»/«↓»; подсказка вверх/вниз; горячо-холодно; значок на миникарте только после находки",
 	},
 	"worm": {
 		"file": "worm.gd",
@@ -916,6 +923,9 @@ func _reset_world() -> void:
 		World.tilemap.clear()
 	World.biome = Biomes.MEADOW
 	WorldPack.clear()   # свой мир сервера прошлого сценария — не дальше
+	# Старые сценарии деревни идут по траве; спрятанный Мурград (в небе и глубоко)
+	# проверяет hidden_village сам — ставит village_force и снимает его.
+	World.village_force = World.V_SURFACE
 	World.generate(int(scene.get("seed_value")))
 	Game.reset_run()
 	Threat.reset()

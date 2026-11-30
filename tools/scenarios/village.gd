@@ -162,8 +162,8 @@ func run() -> void:
 ## каменный конус со светокристаллом, со шляпки свечника до площади свисает лиана —
 ## с площади W по лиане, наверху шаг влево, и герой на островке у звездочёта.
 func _check_sky_island(vc: Vector2i) -> void:
-	var sx: int = vc.x + int(World.VILLAGE_SKY[1])
-	var sy: int = vc.y - int(World.VILLAGE_SKY[2])
+	var sx: int = World.star_island.x
+	var sy: int = World.star_island.y
 	var sw: int = int(World.VILLAGE_SKY[3])
 	var cone: int = 0
 	var crystal: bool = false

@@ -17,6 +17,8 @@ var _zoom: float = 3.0
 var _find: String = ""
 ## Мир другого биома (--biome=snow): одёжка котиков и враги края (BiomeStyle).
 var _biome: String = ""
+## Где Мурград (--village=sky|deep|surface, docs/hidden_village.md); −1 — по сиду.
+var _village: int = -1
 
 
 func _initialize() -> void:
@@ -33,6 +35,8 @@ func _initialize() -> void:
 			_zoom = float(a.substr(7))
 		elif a.begins_with("--biome="):
 			_biome = a.substr(8)
+		elif a.begins_with("--village="):
+			_village = {"surface": 0, "sky": 1, "deep": 2}.get(a.substr(10), -1)
 		elif a.begins_with("--cam="):
 			var p: PackedStringArray = a.substr(6).split(",")
 			_cam_cell = Vector2i(int(p[0]), int(p[1]))
@@ -64,8 +68,11 @@ func _process(delta: float) -> bool:
 func _run() -> void:
 	var world: Node = root.get_node("World")
 	var game: Node = root.get_node("Game")
-	if _biome != "":
-		world.set("biome", _biome)
+	if _village >= 0:
+		world.set("village_force", _village)
+	if _biome != "" or _village >= 0:
+		if _biome != "":
+			world.set("biome", _biome)
 		if world.get("tilemap"):
 			world.get("tilemap").clear()
 		world.call("generate", int(world.get("world_seed")))
