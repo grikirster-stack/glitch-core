@@ -55,7 +55,7 @@ var _light_said: bool = false
 ## След головы (новые — в конце) — по нему лежат колечки.
 var _path: PackedVector2Array = PackedVector2Array()
 var _glow: Node2D = null
-## Путь к герою клетками (_route_dir) и когда его пересчитать.
+## Путь к герою клетками (_follow_route) и когда его пересчитать.
 var _route: Array[Vector2i] = []
 var _route_t: float = 0.0
 var _route_goal: Vector2i = Vector2i(-1, -1)
@@ -157,7 +157,8 @@ func _think(delta: float) -> void:
 			_t = 0.0
 			_sound("power", -6.0, 0.4)
 			return
-		_crawl(delta, _route_dir(target_pos, delta), Balance.WORM_SPEED)
+		if not _follow_route(target_pos, delta, Balance.WORM_SPEED):
+			_crawl(delta, to.normalized(), Balance.WORM_SPEED)
 	else:
 		_wander_t -= delta
 		if _wander_t <= 0.0:
@@ -166,27 +167,39 @@ func _think(delta: float) -> void:
 		_crawl(delta, dir, Balance.WORM_WANDER_SPEED)
 
 
-## Куда ползти к цели: по пути через проходимые клетки (поиск в ширину раз в ROUTE_EVERY
-## с или когда цель сменила клетку), а не напрямую: в извилистом пласте глины или в
-## пещере червь, ползущий напрямик, упирался в камень и замирал (#418). Нет пути —
-## напрямую (упрётся в стену, как раньше: герой услышит, откуда шуршит).
-func _route_dir(goal_pos: Vector2, delta: float) -> Vector2:
+## Ползёт к цели по пути через проходимые клетки (поиск в ширину раз в ROUTE_EVERY с
+## или когда цель сменила клетку), а не напрямую: в извилистом пласте глины или в
+## пещере червь, ползущий напрямик, упирался в камень и замирал (#418). Клетка за
+## клеткой — к центру следующей, мягкую грызёт. Пути нет — false (ползёт напрямую и
+## упрётся в стену, как раньше: герой услышит, откуда шуршит).
+func _follow_route(goal_pos: Vector2, delta: float, speed: float) -> bool:
 	var goal: Vector2i = World.world_to_cell(goal_pos)
-	var here: Vector2i = World.world_to_cell(global_position)
 	_route_t -= delta
 	if _route_t <= 0.0 or goal != _route_goal:
 		_route_t = ROUTE_EVERY
 		_route_goal = goal
-		_route = _find_route(here, goal)
-	# Пройденное — срезать: голова уже в клетке пути — идём к следующим.
-	var k: int = _route.find(here)
-	if k >= 0:
-		_route = _route.slice(k + 1)
+		_route = _find_route(World.world_to_cell(global_position), goal)
 	if _route.is_empty():
-		return (goal_pos - global_position).normalized()
-	var wp: Vector2i = _route[mini(1, _route.size() - 1)]
-	var to: Vector2 = World.cell_to_world(wp) - global_position
-	return to.normalized() if to.length() > 0.5 else (goal_pos - global_position).normalized()
+		return false
+	var nxt: Vector2i = _route[0]
+	var to: Vector2 = World.cell_to_world(nxt) - global_position
+	if to.length() < 2.0:
+		_route.remove_at(0)
+		return true
+	dir = dir.lerp(to.normalized(), minf(1.0, delta * 8.0)).normalized()
+	if World.is_solid_cell(nxt):
+		if not _passable(nxt):
+			_route.clear()   # кто-то поставил камень на пути — пересчитать
+			_route_t = 0.0
+			return false
+		_dig_t += delta
+		if _dig_t < Balance.WORM_DIG_TIME:
+			return true
+		_dig_t = 0.0
+		World.set_tile(nxt.x, nxt.y, IDs.T.AIR)
+	global_position += to.normalized() * minf(speed * delta, to.length())
+	_remember()
+	return true
 
 
 ## Путь клетками от from до to (без from) по проходимым червю клеткам, 8 соседей, в

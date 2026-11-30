@@ -99,9 +99,16 @@ func run() -> void:
 func _natural_shaft() -> void:
 	Game._worm_rest_day = -1
 	Game._worm = null
+	# Тёмное дно: у фонаря или светящейся руды червь не подползает (боится света).
 	var x: int = clampi(World.world_to_cell(World.spawn_point).x - 90, 40, World.W - 40)
 	var top: int = World.surface[x]
 	var bottom: int = top + Balance.WORM_DEPTH + 9
+	for k in 12:
+		if _dark_shaft(x, bottom):
+			break
+		x = clampi(x - 7, 40, World.W - 40)
+		top = World.surface[x]
+		bottom = top + Balance.WORM_DEPTH + 9
 	for y in range(top - 2, bottom + 1):
 		World.set_tile(x, y, IDs.T.AIR)
 		World.set_tile(x + 1, y, IDs.T.AIR)
@@ -124,6 +131,15 @@ func _natural_shaft() -> void:
 	if is_instance_valid(w):
 		w.queue_free()
 	Game._worm = null
+
+
+## В нижних 8 клетках шахты (x, x + 1) свет не пугает червя.
+func _dark_shaft(x: int, bottom: int) -> bool:
+	for y in range(bottom - 8, bottom + 1):
+		for dx in 2:
+			if World.light_at(Vector2i(x + dx, y)) > Balance.WORM_LIGHT_FEAR * 0.5:
+				return false
+	return true
 
 
 func _cleanup() -> void:
