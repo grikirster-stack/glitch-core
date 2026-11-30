@@ -70,9 +70,10 @@ func _build_tile_defs() -> void:
 		IDs.T.COPPER_BLOCK: {"solid": true, "hard": 2.4, "drop": IDs.I.COPPER_BLOCK, "light": 0.0, "name": "Медный блок"},
 		IDs.T.IRON_BLOCK: {"solid": true, "hard": 2.8, "drop": IDs.I.IRON_BLOCK, "light": 0.0, "name": "Железный блок"},
 		IDs.T.CRYSTAL_BLOCK: {"solid": true, "hard": 2.6, "drop": IDs.I.CRYSTAL_BLOCK, "light": 0.2, "name": "Кристальный блок"},
-		# Фонарь (бывший светокристалл, id тот же — старые сохранения светят фонарями): не
-		# блок, а светильник — сквозь него ходят, ставится и в воздух, забирается копкой.
-		IDs.T.LIGHT_CRYSTAL: {"solid": false, "hard": 0.6, "drop": IDs.I.LAMP, "light": 1.0, "name": "Фонарь"},
+		# Фонарь (бывший светокристалл, id тот же — старые сохранения светят фонарями):
+		# ставится в любую свободную клетку, забирается копкой; твёрдый, как фонарь в
+		# Майнкрафте, — на нём можно стоять, луч он задерживает (главы «Свет» на этом стоят).
+		IDs.T.LIGHT_CRYSTAL: {"solid": true, "hard": 0.6, "drop": IDs.I.LAMP, "light": 1.0, "name": "Фонарь"},
 		IDs.T.MOSS: {"solid": true, "hard": 0.6, "drop": IDs.I.CLAY, "light": 0.0, "name": "Лишайниковая кочка", "dig": true},
 		IDs.T.RELAY_CORE: {"solid": true, "hard": 999.0, "drop": 0, "light": 0.5, "name": "Релей-ядро"},
 		# --- ADR-001 § 4.4: оборона базы. Поведение шлюза и решётки — #31, здесь только данные.
