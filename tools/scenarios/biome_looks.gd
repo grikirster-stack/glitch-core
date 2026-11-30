@@ -1,0 +1,173 @@
+extends ScenarioBase
+## Одёжка и враги по биомам (BiomeStyle; хотелка детей: «если холодно — коты в ушанках
+## и варежках, если дюна — в респираторах; червь и все враги в каждом биоме свои»).
+##  * у каждого биома цепочки котолёта (и у будущих Дюн) — свой клан ниндзя, свой червь,
+##    своя ночная птица и шапочка теней; имена червей и кланов не повторяются;
+##  * одёжка: Снег — ушанка, варежки, валенки; Грибной лес — шляпка; Горы — каска;
+##    Адский край — огнеупорный шлем и респиратор; Дюны — респиратор и очки;
+##  * Каменный червь грызёт камень, Большой — нет; руду — никто; Огненный плавает в лаве;
+##  * червя можно найти: на любой глубине в камне с пещерами он появляется рядом почти
+##    всегда с первой попытки (раньше — только в мягкой породе, которой внизу почти нет);
+##  * в мире «Снег»: одёжка героя — ушанка; ниндзя клана Метели белые, звёздочки-снежинки;
+##    червь — Ледяной, «лёд трещит»; птицы — снежные совы; тени в снежных шапках.
+
+var _seed0: int = 0
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	_seed0 = World.world_seed
+	Game.mobs_in_scenario = true
+	await wait(0.2)
+	_table()
+	_worm_rules()
+	await _worm_found()
+	_make(Biomes.SNOW)
+	await wait(0.3)
+	await _snow()
+	_make(Biomes.MEADOW)
+	await wait(0.2)
+	ok("дома, на лугу, — своя одёжка героя и клан Тени", BiomeStyle.outfit(World.biome).is_empty()
+			and String(BiomeStyle.ninja(World.biome)["clan"]) == "Тени")
+	Game.mobs_in_scenario = false
+	finish()
+
+
+func _table() -> void:
+	var lands: Array = Array(Biomes.ORDER) + [BiomeStyle.DESERT]
+	var missing: Array = []
+	var worms: Dictionary = {}
+	var clans: Dictionary = {}
+	for b in lands:
+		for t in [BiomeStyle.NINJA, BiomeStyle.WORMS, BiomeStyle.BIRDS, BiomeStyle.PHANTOMS]:
+			if not (t as Dictionary).has(b):
+				missing.append(b)
+		worms[String(BiomeStyle.worm(b)["name"])] = true
+		clans[String(BiomeStyle.ninja(b)["clan"])] = true
+	ok("у каждого края свои ниндзя, червь, птица и тени", missing.is_empty(), str(missing))
+	ok("черви и кланы не повторяются", worms.size() == lands.size() and clans.size() == lands.size(),
+			"%d червей, %d кланов на %d краёв" % [worms.size(), clans.size(), lands.size()])
+	var snow: Dictionary = BiomeStyle.outfit(Biomes.SNOW)
+	ok("Снег: ушанка, варежки, валенки", snow.get("hat") == "ushanka" and snow.get("paws") == "mittens"
+			and snow.get("feet") == "valenki")
+	ok("Дюны: респиратор и очки; Адский край — респиратор и огнеупорный шлем",
+			BiomeStyle.outfit(BiomeStyle.DESERT).get("face") == "respirator"
+			and BiomeStyle.outfit(BiomeStyle.DESERT).get("eyes") == "goggles"
+			and BiomeStyle.outfit(Biomes.HELL).get("face") == "respirator"
+			and BiomeStyle.outfit(Biomes.HELL).get("hat") == "fire")
+	ok("Горы — каска, Грибной лес — шляпка", BiomeStyle.outfit(Biomes.MOUNTAINS).get("hat") == "miner"
+			and BiomeStyle.outfit(Biomes.MUSHROOM).get("hat") == "mushroom")
+	var why_all: bool = true
+	for b in BiomeStyle.OUTFITS:
+		why_all = why_all and String(BiomeStyle.OUTFITS[b].get("why", "")) != ""
+	ok("про каждую одёжку есть слово при посадке", why_all)
+
+
+func _worm_rules() -> void:
+	var w: GiantWorm = GiantWorm.create(Vector2.ZERO, 1)
+	w.style = BiomeStyle.worm(Biomes.MOUNTAINS)
+	var rock: bool = w.chews(IDs.T.STONE) and not w.chews(IDs.T.COPPER_ORE) and not w.chews(IDs.T.STEEL_WALL)
+	w.style = BiomeStyle.worm(Biomes.MEADOW)
+	var meadow: bool = not w.chews(IDs.T.STONE) and w.chews(IDs.T.DIRT)
+	ok("Каменный червь грызёт камень (не руду и не стальную стену), Большой — только мягкую породу",
+			rock and meadow)
+	var c: Vector2i = Vector2i(World.W / 2, World.H - 20)
+	var was: int = World.get_tile_v(c)
+	World.set_tile(c.x, c.y, IDs.T.LAVA)
+	ok("Огненный червь плавает в лаве, остальные её обходят",
+			GiantWorm.passable_for(c, BiomeStyle.worm(Biomes.HELL))
+			and not GiantWorm.passable_for(c, BiomeStyle.worm(Biomes.MEADOW)))
+	World.set_tile(c.x, c.y, was)
+	w.free()
+
+
+## 30 случайных глубоких точек мира как есть (камень, пещеры, руда): червь появляется рядом.
+func _worm_found() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 4242
+	var found: int = 0
+	var tries: int = 0
+	var said: bool = false
+	var keep: Vector2 = player.global_position
+	for n in 30:
+		var x: int = rng.randi_range(40, World.W - 40)
+		var y: int = mini(World.surface[x] + rng.randi_range(Balance.WORM_DEPTH + 3, 90), World.H - 8)
+		player.global_position = World.cell_to_world(Vector2i(x, y))
+		Game._worm_rest_day = -1
+		var w: Node2D = null
+		for k in 2:
+			tries += 1
+			w = Game.spawn_worm_near(player)
+			if w != null:
+				break
+		if w != null:
+			found += 1
+			said = said or _note_has("Шуршит")
+			w.queue_free()
+		Game._worm = null
+	player.global_position = keep
+	player.vel = Vector2.ZERO
+	await wait(0.1)
+	print("  [замер] червь нашёлся в %d точках из 30 (%d попыток)" % [found, tries])
+	ok("червь появляется на глубине и среди камня (≥ 27 из 30 точек за 2 попытки)", found >= 27,
+			"%d из 30" % found)
+	ok("и говорит, с какой стороны шуршит", said)
+
+
+func _snow() -> void:
+	ok("мир — «Снег»", World.biome == Biomes.SNOW)
+	ok("одёжка героя в Снегу — ушанка (её рисует Avatar)", BiomeStyle.outfit(World.biome).get("hat") == "ushanka")
+	var at: Vector2 = player.global_position + Vector2(80.0, -20.0)
+	var n: NinjaCat = NinjaCat.create(at, 5)
+	ok("ниндзя клана Метели: белые, синяя повязка, в варежках",
+			String(n.clan.get("clan", "")) == "Метели" and Profile.Look.part(n.look, Profile.Look.COLOR) == 5
+			and (n.clan.get("outfit", {}) as Dictionary).get("paws") == "mittens", str(n.clan.get("clan")))
+	n.free()
+	var s: Shuriken = Shuriken.create(at, Vector2(-100.0, 0.0), null)
+	World.add_world_node(s)
+	ok("звёздочки — снежинки", s.style == "snowflake")
+	s.queue_free()
+	var b: Bird = Bird.create(at + Vector2(0.0, -60.0), 3)
+	World.add_world_node(b)
+	ok("ночные птицы — снежные совы", String(b.look.get("kind", "")) == "снежная сова")
+	b.queue_free()
+	var ph: Phantom = Phantom.create("shade")
+	ph.position = at
+	World.add_world_node(ph)
+	ok("тени в Снегу — в снежных шапках", is_instance_valid(ph) and String(ph._land.get("hat", "")) == "snow")
+	if is_instance_valid(ph):
+		ph.queue_free()
+	# Червь края.
+	var x: int = World.W / 2
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] + Balance.WORM_DEPTH + 20))
+	Game._worm_rest_day = -1
+	var w: GiantWorm = null
+	for k in 4:
+		w = Game.spawn_worm_near(player) as GiantWorm
+		if w != null:
+			break
+	ok("в Снегу — Ледяной червь, «лёд трещит»", w != null and w.worm_name() == "Ледяной червь"
+			and _note_has("Ледяной червь"), w.worm_name() if w != null else "нет")
+	if w != null:
+		w.queue_free()
+	Game._worm = null
+	await wait(0.1)
+
+
+func _make(b: String) -> void:
+	World.biome = b
+	if World.tilemap:
+		World.tilemap.clear()
+	World.generate(_seed0)
+	Game.reset_run()
+	Threat.reset()
+	Game.tasks_total = World.terminals.size()
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+
+
+func _note_has(s: String) -> bool:
+	for n in UI.hud.notes:
+		if String(n.get("text", "")).contains(s):
+			return true
+	return false
