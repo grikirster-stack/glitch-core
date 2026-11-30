@@ -27,7 +27,10 @@ func run_client(_i: int) -> void:
 	await barrier("journal")
 	var t := player.interact_target()
 	ok("E у отражения открывает станцию новичку",t.get("key")=="puddle",str(t.get("kind")))
-	m.open_station("puddle")
+	hold(KEY_E)
+	var opened: bool = await wait_until(func(): return m.opened == "puddle",WAIT)
+	release(KEY_E)
+	ok("клавиша E открыла пульт отражения",opened)
 	for button in [0,0,1,3]:
 		var before: int = m.station_version("puddle")
 		m.press(button)

@@ -800,6 +800,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		if not host.is_empty():
 			return HINT_TALK % Village.npc_name(int(host["npc"]))
 		return ""
+	if Game.first_flight():
+		var station: Dictionary = Game.mission.target_at(player.global_position)
+		if not station.is_empty():
+			_hint_target = _cell_rect(station.cell)
+			return "[E] — " + String(station.label)
 	# Домики Мурграда: дверь рядом — войти или выйти.
 	var door = World.house_door_near(player.global_position, VillageHouse.DOOR_REACH)
 	if door != null:
@@ -847,9 +852,6 @@ func _compute_hint(_pos: Vector2) -> String:
 	# — у того объекта, который сработает по E (под курсором, иначе ближайший).
 	# Питание терминалов — через кэш HUD (_terminal_powered).
 	var tg: Dictionary = player.interact_target(_terminal_powered)
-	if tg.get("kind") == "flight_station":
-		_hint_target = _cell_rect(tg.cell)
-		return "[E] — " + String(tg.label)
 	# Курсор на своей машине, а в руке предмет: E у неё ничего не делает, но [X]
 	# (и плашка «Забрать» на телефоне) забирает и с полной рукой. Без этой строки
 	# забор было не найти: «поставили два смесителя, а убрать не получается»
