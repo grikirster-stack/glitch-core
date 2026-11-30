@@ -6,10 +6,13 @@ extends RefCounted
 ##
 ##   * Острые коготки (Рыжик-кузнец) — копка быстрее;
 ##   * Быстрые лапки (Уголёк-разведчик) — ходьба и бег быстрее;
-##   * Тёплая шубка (Бабушка Мурлыка) — удары больнее не бьют: урон меньше;
+##   * Крепкий котик (Бабушка Мурлыка) — здоровья больше (вместо «Тёплой шубки»:
+##     полоску здоровья видно, проценты урона — нет; купленные уровни шубки стали им);
 ##   * Бодрый котик (Мятка-садовница) — усталость копится медленнее;
 ##   * Котячья удача (Звёздочка-звездочёт) — шанс найти в руде вторую;
-##   * Заряд Зелёнчика (Зелёнчик) — импульс Q перезаряжается быстрее.
+##   * Заряд Зелёнчика (Зелёнчик) — импульс Q перезаряжается быстрее;
+##   * Большой рюкзак (Уголёк-разведчик) — рюкзак шире: он конечен (BAG_BASE ячеек с
+##     хотбаром), лишнее — в сундук; каждый уровень открывает ряд из BAG_STEP ячеек.
 ##
 ## Числа — в таблице ниже: умеренные, чтобы прокачанный котик был сильнее, но ночь и
 ## тени оставались интересными. Цена растёт с уровнем: вся прокачка ≈ 800 рыбок
@@ -21,11 +24,18 @@ extends RefCounted
 
 const DIG: String = "dig"
 const RUN: String = "run"
-const FUR: String = "fur"
+const HP: String = "hp"
 const VIGOR: String = "vigor"
 const LUCK: String = "luck"
 const PULSE: String = "pulse"
+const BAG: String = "bag"
 const MAX_LEVEL: int = 3
+## Рюкзак без навыка: столько ячеек вместе с хотбаром (на телефоне — три ряда по 6),
+## каждый уровень «Большого рюкзака» — ещё ряд. Все уровни — полный рюкзак (36).
+const BAG_BASE: int = 18
+const BAG_STEP: int = 6
+## Здоровье за уровень «Крепкого котика».
+const HP_STEP: float = 15.0
 
 ## Порядок — и в окне, и в упаковке (по 2 бита). Только дописывать в конец.
 ## per — прибавка за уровень (доля), teacher — житель (Village.NPCS), line — что даёт.
@@ -34,14 +44,17 @@ const LIST: Array = [
 		"line": "копка быстрее на %d %%", "icon": "claw"},
 	{"id": RUN, "name": "Быстрые лапки", "teacher": 2, "per": 0.06, "prices": [20, 40, 70],
 		"line": "ходит и бегает быстрее на %d %%", "icon": "paw"},
-	{"id": FUR, "name": "Тёплая шубка", "teacher": 0, "per": 0.10, "prices": [25, 50, 80],
-		"line": "урон меньше на %d %%", "icon": "fur"},
+	# Место бывшей «Тёплой шубки» (биты в профиле по порядку LIST — купленное не пропадает).
+	{"id": HP, "name": "Крепкий котик", "teacher": 0, "per": HP_STEP, "prices": [25, 50, 80],
+		"line": "здоровье +%d", "icon": "heart", "abs": true},
 	{"id": VIGOR, "name": "Бодрый котик", "teacher": 3, "per": 0.15, "prices": [15, 30, 50],
 		"line": "усталость копится медленнее на %d %%", "icon": "moon"},
 	{"id": LUCK, "name": "Котячья удача", "teacher": 4, "per": 0.10, "prices": [25, 50, 90],
 		"line": "шанс второй руды %d %%", "icon": "star"},
 	{"id": PULSE, "name": "Заряд Зелёнчика", "teacher": 5, "per": 0.15, "prices": [20, 40, 70],
 		"line": "импульс Q перезаряжается быстрее на %d %%", "icon": "bolt"},
+	{"id": BAG, "name": "Большой рюкзак", "teacher": 2, "per": float(BAG_STEP), "prices": [20, 40, 60],
+		"line": "рюкзак +%d ячеек", "icon": "bag", "abs": true},
 ]
 
 ## Путь профиля для покупок ("" — обычный профиль). Сценарии подменяют на свой файл.
@@ -57,10 +70,11 @@ static func info(id: String) -> Dictionary:
 
 ## Навык, которому учит житель i (Village.NPCS), — название или "".
 static func taught_by(i: int) -> String:
+	var names: PackedStringArray = PackedStringArray()
 	for s in LIST:
 		if int(s["teacher"]) == i:
-			return String(s["name"])
-	return ""
+			names.append(String(s["name"]))
+	return "» и «".join(names)
 
 
 static func level(skills: Dictionary, id: String) -> int:
@@ -72,9 +86,11 @@ static func bonus(id: String, lv: int) -> float:
 	return float(info(id).get("per", 0.0)) * float(clampi(lv, 0, MAX_LEVEL))
 
 
-## Что даёт уровень lv словами: «копка быстрее на 30 %».
+## Что даёт уровень lv словами: «копка быстрее на 30 %», «здоровье +30».
 static func effect_text(id: String, lv: int) -> String:
-	return String(info(id).get("line", "%d")) % roundi(bonus(id, lv) * 100.0)
+	var s: Dictionary = info(id)
+	var v: float = bonus(id, lv) if bool(s.get("abs", false)) else bonus(id, lv) * 100.0
+	return String(s.get("line", "%d")) % roundi(v)
 
 
 ## Цена следующего уровня (0 — уже всё выучено).
@@ -106,9 +122,14 @@ static func run_k(skills: Dictionary) -> float:
 	return 1.0 + bonus(RUN, level(skills, RUN))
 
 
-## Урон по герою: множитель (меньше 1).
-static func damage_k(skills: Dictionary) -> float:
-	return 1.0 - bonus(FUR, level(skills, FUR))
+## Здоровье сверх 100 («Крепкий котик»).
+static func hp_bonus(skills: Dictionary) -> float:
+	return bonus(HP, level(skills, HP))
+
+
+## Ячеек рюкзака вместе с хотбаром («Большой рюкзак»): 18, 24, 30, 36.
+static func bag_slots(skills: Dictionary) -> int:
+	return BAG_BASE + BAG_STEP * level(skills, BAG)
 
 
 ## Усталость: множитель прироста (меньше 1).
@@ -128,7 +149,7 @@ static func pulse_k(skills: Dictionary) -> float:
 
 # ------------------------------------------------------------------ УПАКОВКА
 
-## Уровни → число: по 2 бита на навык в порядке LIST (12 бит).
+## Уровни → число: по 2 бита на навык в порядке LIST (7 навыков — 14 бит, u16 в сети).
 static func pack(skills: Dictionary) -> int:
 	var v: int = 0
 	for i in LIST.size():

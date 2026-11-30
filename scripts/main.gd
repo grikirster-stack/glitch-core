@@ -105,7 +105,8 @@ func _start() -> void:
 	player.look = int(Net.local_profile.get("look", 0)) & 0xFFFF   # вид из профиля (MP-B, #87)
 	# Навыки котика (Skills) — из профиля. Сценарии и автотест — без них: прокачка игрока
 	# не должна менять замеры.
-	if scenarios.is_empty() and not _args.has("--test") and not _net.has("scenario"):
+	Game.bag_limit = scenarios.is_empty() and not _args.has("--test") and not _net.has("scenario")
+	if Game.bag_limit:
 		player.apply_skills(Skills.load_profile())
 	_net_hero(player)   # СЕТЬ (ADR-002): роль своего героя — до _ready (камера только у своего)
 	player.add_to_group("player")
@@ -241,7 +242,7 @@ func give_starter_kit(p: Player) -> void:
 func _kit_backpack(p: Player, id: int, amount: int) -> void:
 	if amount <= 0:
 		return
-	var left: int = Inventory.stack_into(p.inv.slots, id, amount, p.inv.hotbar_size)
+	var left: int = Inventory.stack_into(p.inv.slots, id, amount, p.inv.hotbar_size, mini(p.inv.open, p.inv.size))
 	if left != amount:
 		p.inv.mark_seen(id)
 		p.inv.changed.emit()
