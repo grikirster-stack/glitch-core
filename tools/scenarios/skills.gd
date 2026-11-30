@@ -40,10 +40,10 @@ func _teacher() -> void:
 
 
 func _pack() -> void:
-	var d: Dictionary = {"dig": 3, "run": 1, "fur": 2, "vigor": 0, "luck": 3, "pulse": 2}
+	var d: Dictionary = {"dig": 3, "run": 1, "hp": 2, "vigor": 0, "luck": 3, "pulse": 2, "bag": 3}
 	var back: Dictionary = Skills.unpack(Skills.pack(d))
 	d.erase("vigor")
-	ok("уровни навыков — туда и обратно (12 бит)", back == d and Skills.pack(d) < 4096, str(back))
+	ok("уровни семи навыков — туда и обратно (14 бит, u16 в сети)", back == d and Skills.pack(d) < 16384, str(back))
 	ok("цены растут с уровнем, вся прокачка — сотни рыбок", Skills.next_price({}, "dig") < Skills.next_price({"dig": 2}, "dig"))
 
 
@@ -55,7 +55,8 @@ func _window() -> void:
 	ok("K — страница «Навыки котика»", pm.visible and pm.skills_box.visible, "пауза %s" % str(pm.visible))
 	if not pm.visible:
 		pm.show_skills(true)
-	ok("на странице — рыбки и шесть навыков", pm.skills_fish.text.contains("200") and pm.skill_rows.size() == 6,
+	ok("на странице — рыбки и семь навыков", pm.skills_fish.text.contains("200") and pm.skill_rows.size() == Skills.LIST.size()
+			and Skills.LIST.size() == 7,
 			pm.skills_fish.text)
 	var dig_row: Dictionary = pm.skill_rows[0]
 	ok("у навыка — учитель и что даёт, цена на кнопке", (dig_row["line"] as Label).text.contains("Рыжик")
@@ -101,14 +102,15 @@ func _effects() -> void:
 	var v0: float = await _walk_speed({})
 	var v3: float = await _walk_speed({"run": 3})
 	ok("«Быстрые лапки» 3 — шаг быстрее ≈ на 18 %", v3 > v0 * 1.12 and v3 < v0 * 1.25, "%.0f против %.0f" % [v3, v0])
-	# Урон.
-	player.apply_skills({"fur": 3})
-	player.invuln = 0.0
+	# Здоровье.
+	player.hp = Player.MAX_HP
+	player.apply_skills({"hp": 3})
+	ok("«Крепкий котик» 3 — здоровье 145, полное осталось полным", absf(player.max_hp() - 145.0) < 0.01
+			and absf(player.hp - 145.0) < 0.01, "%.0f / %.0f" % [player.hp, player.max_hp()])
+	player.apply_skills({})
+	ok("без навыка — снова 100", absf(player.hp - 100.0) < 0.01 and absf(player.max_hp() - 100.0) < 0.01)
 	player.hp = 100.0
-	player.damage(20.0, Vector2.ZERO, "test")
-	ok("«Тёплая шубка» 3 — урон меньше на 30 %", absf(player.hp - 86.0) < 0.5, "%.1f" % player.hp)
-	player.invuln = 1.0e9
-	player.hp = 100.0
+	_bag()
 	# Усталость.
 	player.apply_skills({})
 	player.fatigue = 0.0
@@ -185,6 +187,37 @@ func _press(code: int) -> void:
 func _frames(n: int) -> void:
 	for _i in n:
 		await get_tree().process_frame
+
+
+## Рюкзак конечен в настоящей игре (Game.bag_limit): 18 ячеек, «Большой рюкзак» — +6 за уровень.
+func _bag() -> void:
+	var keep: Array = []
+	for s in player.inv.slots:
+		keep.append(ItemStack.new(s.id, s.count))
+		s.id = IDs.I.NONE
+		s.count = 0
+	Game.bag_limit = true
+	player.apply_skills({})
+	ok("рюкзак без навыка — 18 ячеек", player.inv.open == Skills.BAG_BASE, str(player.inv.open))
+	var kinds: Array = [IDs.I.STONE, IDs.I.CLAY, IDs.I.LOG, IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.IRON_ORE,
+			IDs.I.CRYSTAL, IDs.I.SAND, IDs.I.GLASS, IDs.I.LAMP, IDs.I.FLOWER, IDs.I.APPLE, IDs.I.CHERRY,
+			IDs.I.SEED_APPLE, IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.PANEL, IDs.I.DOOR, IDs.I.CHEST,
+			IDs.I.FIREWORK]
+	var left: int = 0
+	for id in kinds:
+		left += player.inv.add(int(id), 1)
+	ok("20 разных предметов — влезло 18, два остались (в сундук!)", left == 2 and player.inv.is_full(),
+			"не влезло %d" % left)
+	player.inv.swap(0, Skills.BAG_BASE)
+	ok("в запертую ячейку не положить", player.inv.slots[Skills.BAG_BASE].is_empty())
+	player.apply_skills({"bag": 3})
+	ok("«Большой рюкзак» 3 — все 36 ячеек", player.inv.open == 36)
+	ok("и оставшиеся два влезли", player.inv.add(IDs.I.SCRAP, 1) == 0 and player.inv.add(IDs.I.SPORE_FIBER, 1) == 0)
+	Game.bag_limit = false
+	player.apply_skills({})
+	ok("в сценариях и тестах рюкзак весь", player.inv.open == 36)
+	for i in keep.size():
+		player.inv.slots[i] = keep[i]
 
 
 func _select_empty() -> void:

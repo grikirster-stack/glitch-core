@@ -667,7 +667,7 @@ func _fill_key() -> void:
 		_key[12] = 0
 		return
 	_key[12] = 1
-	var frac: float = clampf(player.hp / 100.0, 0.0, 1.0)
+	var frac: float = clampf(player.hp / player.max_hp(), 0.0, 1.0)
 	_key[13] = int(206.0 * frac)
 	_key[14] = int(player.hp)
 	# Импульс и воздух под водой (пузырьки) — в одном слоте ключа.
@@ -4179,7 +4179,7 @@ func _draw() -> void:
 		if _lay.has("hp"):
 			var hp_rect: Rect2 = _lay["hp"]
 			draw_rect(hp_rect, C_PLATE)
-			var frac: float = clampf(player.hp / 100.0, 0.0, 1.0)
+			var frac: float = clampf(player.hp / player.max_hp(), 0.0, 1.0)
 			# Здоровье — цвет скафандра; мало здоровья — цвет угрозы.
 			var hp_col: Color = C_HP if frac > 0.35 else C_DANGER
 			var hp_fill: Rect2 = Rect2(hp_rect.position + Vector2(2, 2), Vector2((hp_rect.size.x - 4) * frac, hp_rect.size.y - 4))

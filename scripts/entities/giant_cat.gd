@@ -353,7 +353,8 @@ func pet(by: Node2D) -> String:
 		return "Мур-р… %s уже доволен. Приходи попозже!" % NAME
 	_pet_at[key] = Game.game_time
 	var was: float = float(by.get("hp"))
-	by.set("hp", minf(Player.MAX_HP, was + Balance.GIANT_PET_HEAL))
+	var top: float = float(by.call("max_hp")) if by.has_method("max_hp") else Player.MAX_HP
+	by.set("hp", minf(top, was + Balance.GIANT_PET_HEAL))
 	if by.has_signal("stats_changed"):
 		by.emit_signal("stats_changed")
 	if state == St.NAP:

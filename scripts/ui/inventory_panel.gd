@@ -655,6 +655,19 @@ func _draw_chest(origin: Vector2) -> void:
 		_button(_close_rect(), "закрыть", true)
 
 
+## Запертая ячейка («Большой рюкзак»): тёмная, с замочком. Что там лежит (старое
+## сохранение) — видно сквозь затемнение, забрать можно.
+func _draw_lock(r: Rect2) -> void:
+	draw_rect(r, Color(0.02, 0.02, 0.04, 0.62))
+	var c: Vector2 = (r.get_center() - Vector2(4, 4)).round()
+	var lock: Color = Color(0.62, 0.66, 0.74, 0.85)
+	draw_rect(Rect2(c + Vector2(2, 0), Vector2(4, 1)), lock)
+	draw_rect(Rect2(c + Vector2(1, 1), Vector2(1, 3)), lock)
+	draw_rect(Rect2(c + Vector2(6, 1), Vector2(1, 3)), lock)
+	draw_rect(Rect2(c + Vector2(0, 4), Vector2(8, 5)), lock)
+	draw_rect(Rect2(c + Vector2(3, 6), Vector2(2, 2)), Color(0.08, 0.08, 0.1))
+
+
 func _button(r: Rect2, label: String, enabled: bool) -> void:
 	var hot: bool = enabled and r.has_point(mouse_pos)
 	draw_rect(r, Color(0.14, 0.26, 0.34) if hot else (Color(0.11, 0.18, 0.24) if enabled else Color(0.10, 0.11, 0.14)))
@@ -678,6 +691,8 @@ func _draw_inventory(origin: Vector2) -> void:
 				continue
 			var rt: Rect2 = _inv_slot_rect(i)
 			_draw_slot(rt, _shown(player.inv.slots, NetCodec.Box.INV, i), i < player.inv.hotbar_size)
+			if not player.inv.is_open(i):
+				_draw_lock(rt)
 			if i < player.inv.hotbar_size:
 				_str(rt.position + Vector2(3, 11), str((i + 1) % 10), UI.FONT["small"], Color(0.75, 0.88, 1.0, 0.55))
 		if _inv_max_scroll() > 0:
@@ -700,6 +715,8 @@ func _draw_inventory(origin: Vector2) -> void:
 	for i in player.inv.size:
 		var r: Rect2 = _inv_slot_rect(i)
 		_draw_slot(r, _shown(player.inv.slots, NetCodec.Box.INV, i), i < player.inv.hotbar_size)
+		if not player.inv.is_open(i):
+			_draw_lock(r)
 		if i < player.inv.hotbar_size:
 			# Клавиша ячейки хотбара — как на HUD: 1…9, 0.
 			_str(r.position + Vector2(3, 11), str((i + 1) % 10), UI.FONT["small"], Color(0.75, 0.88, 1.0, 0.55))
@@ -1448,6 +1465,10 @@ func _tone_color(tone: int) -> Color:
 
 
 func _click_inv(index: int, right: bool) -> void:
+	# Запертая ячейка («Большой рюкзак»): забрать оттуда можно, положить — нет.
+	if not player.inv.is_open(index) and not held.is_empty():
+		_feedback(InvOps.LOCKED_SLOT, C_WARN, {}, false)
+		return
 	if Net.is_client():   # СЕТЬ (ADR-002): рука — окно, перекладывает хост
 		_net_click(NetCodec.Box.INV, index, right)
 		return

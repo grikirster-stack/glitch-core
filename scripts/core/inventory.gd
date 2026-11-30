@@ -10,6 +10,10 @@ signal item_first_seen(id: int)
 var slots: Array[ItemStack] = []
 var size: int = 36
 var hotbar_size: int = 10
+## Открытых ячеек — первые open (Skills «Большой рюкзак»: рюкзак конечен, лишнее — в
+## сундук). Остальные заперты: туда не кладут; что там лежало (старое сохранение) — можно
+## забрать. По умолчанию открыто всё (тесты, сценарии); в игре — Player.apply_skills.
+var open: int = 36
 var selected: int = 0
 ## Что уже попадало в рюкзак за этот забег (id → true). Пишет Save, не профиль.
 var seen_items: Dictionary = {}
@@ -51,11 +55,26 @@ static func default_hotbar(touchscreen: bool, args: PackedStringArray) -> int:
 func slot_max(id: int) -> int:
 	return _item_max_stack(id)
 
+## Ячейка открыта (не заперта «Большим рюкзаком»).
+func is_open(i: int) -> bool:
+	return i >= 0 and i < mini(open, size)
+
+
+## Сколько ячеек открыто: не меньше хотбара и не больше рюкзака.
+func set_open(n: int) -> void:
+	var next: int = clampi(n, hotbar_size, size)
+	if next == open:
+		return
+	open = next
+	changed.emit()
+
+
 func can_add(id: int, amount: int = 1) -> bool:
 	if id == IDs.I.NONE or amount <= 0:
 		return false
 	var space: int = 0
-	for s in slots:
+	for i in mini(open, size):
+		var s: ItemStack = slots[i]
 		if s.is_empty():
 			space += slot_max(id)
 		elif s.id == id:
@@ -68,7 +87,7 @@ func can_add(id: int, amount: int = 1) -> bool:
 func add(id: int, amount: int = 1) -> int:
 	if id == IDs.I.NONE or amount <= 0:
 		return amount
-	var left: int = stack_into(slots, id, amount)
+	var left: int = stack_into(slots, id, amount, 0, mini(open, size))
 	if left != amount:
 		mark_seen(id)
 		changed.emit()
@@ -160,6 +179,9 @@ func swap(a: int, b: int) -> void:
 		return
 	if a < 0 or b < 0 or a >= size or b >= size:
 		return
+	# В запертую ячейку не кладут: обмен — только если оттуда забирают в пустую.
+	if (not is_open(b) and not slots[a].is_empty()) or (not is_open(a) and not slots[b].is_empty()):
+		return
 	var tmp: ItemStack = slots[a]
 	slots[a] = slots[b]
 	slots[b] = tmp
@@ -167,7 +189,7 @@ func swap(a: int, b: int) -> void:
 
 ## Раскладывает часть стопки a в свободный слот (или в существующую того же типа).
 func split_into(a: int, b: int) -> void:
-	if a < 0 or b < 0 or a >= size or b >= size or a == b:
+	if a < 0 or b < 0 or a >= size or b >= size or a == b or not is_open(b):
 		return
 	var sa: ItemStack = slots[a]
 	var sb: ItemStack = slots[b]
@@ -196,13 +218,13 @@ func selected_stack() -> ItemStack:
 	return get_slot(selected)
 
 func is_full() -> bool:
-	for s in slots:
-		if s.is_empty():
+	for i in mini(open, size):
+		if slots[i].is_empty():
 			return false
 	return true
 
 func first_empty() -> int:
-	for i in size:
+	for i in mini(open, size):
 		if slots[i].is_empty():
 			return i
 	return -1
@@ -220,7 +242,7 @@ func set_hotbar_size(n: int) -> Array[ItemStack]:
 			var s: ItemStack = slots[i]
 			if s.is_empty():
 				continue
-			var left: int = stack_into(slots, s.id, s.count, hotbar_size)
+			var left: int = stack_into(slots, s.id, s.count, hotbar_size, mini(open, size))
 			if left > 0:
 				spilled.append(ItemStack.new(s.id, left))
 			slots[i] = ItemStack.new()

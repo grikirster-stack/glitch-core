@@ -369,7 +369,7 @@ func _steer(delta: float) -> void:
 			else:
 				continue
 		var dist: float = ph.global_position.distance_to(hero.global_position)
-		if dist <= HIT_PX or hero.hp < Player.MAX_HP - 0.5:
+		if dist <= HIT_PX or hero.hp < hero.max_hp() - 0.5:
 			if not echo_struck:
 				echo_struck = true
 				strike_at = _night_t
