@@ -106,14 +106,32 @@ func grown() -> bool:
 	return alive and growth() >= 1.0
 
 
-## Где растение занимает место (для ЛКМ «срубить»): ствол и крона.
+## Где растение нарисовано (для ЛКМ и тапа «срубить»): ствол и вся крона — по
+## непрозрачным пикселям картинок PixelFlora (замер ноября 2026, +1–2 px запаса), низ —
+## земля под стволом. Раньше прямоугольник считался из w × 12 px: у осенней яблони
+## половина кроны (±41 px при ±24) и верх кроны не рубились — «некоторые деревья не
+## ломаются никак». Картинки печёт только рендер, а рубит хост (и выделенный сервер без
+## рендера) — поэтому числа, а не get_used_rect().
+const HIT: Dictionary = {
+	"sakura": Rect2(-43.0, -95.0, 86.0, 95.0),
+	"sakura_wind": Rect2(-28.0, -85.0, 72.0, 85.0),
+	"apple": Rect2(-31.0, -93.0, 63.0, 93.0),
+	"apple_autumn": Rect2(-42.0, -87.0, 85.0, 87.0),
+	"spruce": Rect2(-32.0, -95.0, 66.0, 95.0),
+	"mushroom_red": Rect2(-43.0, -90.0, 87.0, 90.0),
+	"mushroom_violet": Rect2(-35.0, -95.0, 71.0, 95.0),
+	"mushroom_amber": Rect2(-47.0, -84.0, 95.0, 84.0),
+	"bush": Rect2(-16.0, -24.0, 32.0, 24.0),
+	"palm": Rect2(-22.0, -122.0, 64.0, 122.0),
+}
+
+
 func hit_rect() -> Rect2:
-	var w: float = float(info(kind)["w"]) * 12.0
-	var h: float = float(info(kind)["h"]) * 16.0
 	if not grown():
-		w = 14.0
-		h = 10.0 + 22.0 * growth()
-	return Rect2(global_position.x - w * 0.5, global_position.y - h, w, h)
+		var h: float = 10.0 + 22.0 * growth()
+		return Rect2(global_position.x - 7.0, global_position.y - h, 14.0, h)
+	var r: Rect2 = HIT.get(variant(), HIT.get(kind, Rect2(-30.0, -90.0, 60.0, 90.0)))
+	return Rect2(global_position + r.position, r.size)
 
 
 ## Точка, у которой E достаёт до растения (у ствола).
