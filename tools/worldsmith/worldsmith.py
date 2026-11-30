@@ -99,7 +99,7 @@ SYSTEM = """Ты — конструктор миров детской игры �
           "plants":{"density":0..3,"kinds":[...]},"weather":"auto|none|snow|spores",
           "sky":{"day":[верх,горизонт],"dusk":[..],"night":[..],"far":[..]}},
  "rules":{"day_length","night_danger","phantoms","mobs":{"ninja","worm","birds","giant"},
-          "fall_damage","gravity","jump","regrow","starter_kit"|"starter_extra":[["ПРЕДМЕТ",n]]},
+          "fall_damage","gravity","jump","regrow","fatigue","starter_kit"|"starter_extra":[["ПРЕДМЕТ",n]]},
  "blocks":[{"key","name","colors":["#осн","#тень","#блик"],"pattern","hard","light","solid",
            "bouncy","slippery","gen":{"where":"none|surface|ground|cave|deep","chance":0..0.3}}],
  "recipes":[{"out":"КЛЮЧ","count":n,"in":[["КЛЮЧ",n],...]}],

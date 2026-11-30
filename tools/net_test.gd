@@ -18,8 +18,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 40
-const SCHEMA_HASH: String = "fb477effea0d4a29e41ae869c67d5af8"
+const SCHEMA_PROTO: int = 41
+const SCHEMA_HASH: String = "85f36267530d56f59201c97ceeae349d"
 
 const PORT_BASE: int = 24900
 const LOOP: String = "127.0.0.1"
@@ -219,14 +219,16 @@ func _codec() -> void:
 	ok("STATE пустой", NetCodec.decode_state(NetCodec.encode_state(1, [], [], [])).get("tick") == 1)
 
 	# Свой герой
-	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_HIDING | NetCodec.OF_STUN, "hide_timer": 6.0, "emp_cd": 8.0, "seq_ack": 65535}
+	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_HIDING | NetCodec.OF_STUN | NetCodec.OF_SLEEP,
+			"hide_timer": 6.0, "emp_cd": 8.0, "seq_ack": 65535, "fatigue": 87.0, "bed": true}
 	var ob: PackedByteArray = NetCodec.encode_own(own)
-	ok("OWN без поправки — 6 Б, туда-обратно", ob.size() == 6 and NetCodec.decode_own(ob) == own, str(NetCodec.decode_own(ob)))
+	ok("OWN без поправки — 7 Б (с усталостью и сном), туда-обратно", ob.size() == 7 and NetCodec.decode_own(ob) == own,
+			str(NetCodec.decode_own(ob)))
 	var own2: Dictionary = own.duplicate()
 	own2["correction"] = Vector2(10240, 2880)
 	var ob2: PackedByteArray = NetCodec.encode_own(own2)
-	ok("OWN с поправкой — 10 Б, туда-обратно", ob2.size() == 10 and NetCodec.decode_own(ob2) == own2)
-	ok("OWN: флаг поправки без поправки → {}", NetCodec.decode_own(ob2.slice(0, 6)).is_empty())
+	ok("OWN с поправкой — 11 Б, туда-обратно", ob2.size() == 11 and NetCodec.decode_own(ob2) == own2)
+	ok("OWN: флаг поправки без поправки → {}", NetCodec.decode_own(ob2.slice(0, 7)).is_empty())
 
 	# Ввод клиента
 	var keys: Dictionary = {KEY_A: true, KEY_SPACE: true, KEY_G: true, KEY_S: true, KEY_D: false}

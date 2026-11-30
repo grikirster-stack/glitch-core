@@ -105,6 +105,25 @@ var net_boost: bool = false
 var _fw_prev: bool = false
 var _fw_cd: float = 0.0
 var _fw_trail_acc: float = 0.0
+# --- Усталость и сон (Balance.FATIGUE_*, хотелка детей) ---
+## Усталость 0..FATIGUE_MAX. Копит тот, кто считает здоровье (свой герой, прокси хоста);
+## владельцу клиента — байт отдыха OWN, марионетке — только биты «спит» и «устал».
+var fatigue: float = 0.0
+## Спит. На лежанке (sleep_bed) — быстро и лечит, проснуться — прыжок; свалился с ног —
+## медленно и встаёт сам, не выспавшись.
+var sleeping: bool = false
+var sleep_bed: bool = false
+## Рисунок: 0 — стоит, 1 — лежит на боку (котик валится с ног за SLEEP_TIP_TIME).
+var sleep_anim: float = 0.0
+## Марионетка: «устал» (бит PF2_TIRED) — глазки слипаются.
+var net_tired: bool = false
+var _fatigue_said: int = 0
+var _wake_prev: bool = true
+var _sleep_note_cd: float = 0.0
+## Владелец клиента лёг на лежанку в домике сам: пока хост не подтвердил сон (OWN),
+## старый флаг «не спит» героя не поднимает.
+var _sleep_hold_t: float = 0.0
+var _hp_said: int = -1
 ## Сваливание: скорость упала ниже GLIDE_STALL — нос вниз, пока не разгонимся.
 var _stalled: bool = false
 var _space_prev: bool = false
@@ -182,6 +201,7 @@ func _physics_process(delta: float) -> void:
 	if net_role == NetRole.PUPPET:   # СЕТЬ (ADR-002): марионетку двигает NetPlayers
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
+		_tick_sleep_anim(delta)
 		return
 	var dt: float = delta
 	invuln = maxf(0.0, invuln - dt)
@@ -199,11 +219,17 @@ func _physics_process(delta: float) -> void:
 		if _regen > 6.0 and hp < MAX_HP:
 			_regen = 0.0
 			hp = minf(MAX_HP, hp + 6.0)
+	if _net_takes_damage():
+		_tick_fatigue(dt)
+	_tick_sleep_anim(dt)
 
-	var sprint: bool = _key(KEY_SHIFT)
+	# Очень устал — бега нет (Balance.FATIGUE_EXHAUSTED).
+	var sprint: bool = _key(KEY_SHIFT) and fatigue < Balance.FATIGUE_EXHAUSTED
 	if net_role != NetRole.PROXY:   # СЕТЬ (ADR-002): прокси не интегрирует — позиция из сети
 		_clamp_in_house()
-		if house != null:
+		if sleeping:
+			_integrate_sleep(dt)
+		elif house != null:
 			_integrate_house(dt, sprint)
 		else:
 			_integrate(dt, sprint)
@@ -275,7 +301,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 			_glide(dt, move_dir)
 			return
 
-	var target_speed: float = SPRINT_SPEED if sprint else SPEED
+	var target_speed: float = (SPRINT_SPEED if sprint else SPEED) * fatigue_work_k()
 	if hiding:
 		target_speed = SPEED * 0.4
 	var swimming: bool = in_water()
@@ -653,8 +679,9 @@ func net_nap(npc_i: int) -> String:
 	var h = World.house_of(-1 if npc_i == 0xFF else npc_i)
 	if dead or h == null or global_position.distance_to(h.door_pos()) > NET_HOUSE_REACH:
 		return ""
-	hp = MAX_HP
-	stats_changed.emit()
+	# Лежанка в домике — сон, как у своей (быстро и лечит); прокси лежит у двери.
+	if not sleep_on_bed(Vector2.INF):
+		return ""
 	return "nap"
 
 
@@ -873,6 +900,183 @@ func _tick_firework_trail(dt: float) -> void:
 		UI.fireworks.trail(global_position + Vector2(-float(facing) * 5.0, 3.0), vel)
 
 
+## ------------------------------------------------------------------ УСТАЛОСТЬ И СОН
+## Хотелка детей: котику нужно спать. Копит тот, кто считает здоровье (свой герой,
+## прокси хоста). Устал — зевает и подсказка; очень устал — медленнее; на пределе
+## валится с ног и спит на земле. Лежанка (своя постройка или в домике Мурграда) —
+## сон быстрее и лечит. Вишня и другие плоды чуть-чуть бодрят (Balance.FATIGUE_FOOD).
+func _tick_fatigue(dt: float) -> void:
+	_sleep_note_cd = maxf(0.0, _sleep_note_cd - dt)
+	var on: bool = Game.fatigue_on()
+	if sleeping:
+		var rate: float = Balance.SLEEP_BED_RATE if sleep_bed else Balance.SLEEP_GROUND_RATE
+		fatigue = maxf(0.0, fatigue - rate * dt)
+		if sleep_bed and hp < MAX_HP:
+			hp = minf(MAX_HP, hp + Balance.SLEEP_BED_HEAL * dt)
+			if int(hp) != _hp_said:
+				_hp_said = int(hp)
+				stats_changed.emit()
+		var rested: bool = (fatigue <= 0.0 and hp >= MAX_HP) if sleep_bed \
+				else (fatigue <= Balance.SLEEP_GROUND_WAKE or not on)
+		if rested:
+			wake_up(true)
+		return
+	if not on:
+		fatigue = 0.0
+		_fatigue_said = 0
+		return
+	var gain: float = Balance.FATIGUE_BASE
+	var moving: bool = absf(vel.x) > MOVE_EPS
+	if moving:
+		gain += Balance.FATIGUE_MOVE
+	if (moving and _key(KEY_SHIFT)) or mining_progress > 0.0 or _chop_t > 0.0 or in_water() \
+			or climbing or _liana_hold or slash_cd > 0.0:
+		gain += Balance.FATIGUE_WORK
+	if Game.is_night():
+		gain *= Balance.FATIGUE_NIGHT_K
+	fatigue = minf(Balance.FATIGUE_MAX, fatigue + gain * WorldPack.fatigue() * dt)
+	_fatigue_notes()
+	if fatigue >= Balance.FATIGUE_MAX and _can_collapse():
+		_collapse()
+
+
+## Подсказки по порогам: один раз на «устал» и один раз на «валится с ног».
+func _fatigue_notes() -> void:
+	if fatigue < Balance.FATIGUE_TIRED - 10.0:
+		_fatigue_said = 0
+		return
+	if _fatigue_said < 1 and fatigue >= Balance.FATIGUE_TIRED:
+		_fatigue_said = 1
+		_notify("Котик устал и зевает. Пора спать: лежанка (E) или домик в Мурграде. Вишня чуть-чуть бодрит",
+				Color(0.75, 0.8, 1.0), IDs.I.CAT_BED)
+	elif _fatigue_said < 2 and fatigue >= Balance.FATIGUE_EXHAUSTED:
+		_fatigue_said = 2
+		_notify("Котик засыпает на ходу! Ещё чуть-чуть — и уснёт прямо тут", Color(1.0, 0.75, 0.6), IDs.I.CAT_BED)
+
+
+## Свалиться можно на земле: в воде, на лиане, в полёте и в укрытии — терпит до земли.
+func _can_collapse() -> bool:
+	return on_ground and not in_water() and not gliding and not climbing and not _liana_hold \
+			and not hiding and house == null and not dead
+
+
+## Котик свалился с ног и уснул на месте (медленно, встанет сам, не выспавшись).
+func _collapse() -> void:
+	_begin_sleep(false)
+	sleep_anim = 0.0   # валится с ног — падение рисуется
+	_notify("Котик свалился с ног и уснул… Zzz. На лежанке выспаться быстрее и безопаснее",
+			Color(0.8, 0.8, 1.0), IDs.I.CAT_BED)
+	_sfx_here("place", -6.0, 0.55)
+
+
+## Уснуть на лежанке в точке at (ступни): своя постройка или лежанка в домике.
+## false — не уснул (бодрый и здоровый, уже спит, погиб).
+func sleep_on_bed(at: Vector2) -> bool:
+	if dead:
+		return false
+	if sleeping:
+		return true
+	if fatigue < Balance.SLEEP_MIN and hp >= MAX_HP:
+		_notify("Котик ещё бодрый — спать не хочется. Приходи, когда устанет!", Color(0.85, 0.9, 1.0))
+		return false
+	if at != Vector2.INF and (net_role == NetRole.LOCAL or net_role == NetRole.OWNER):
+		global_position = at
+	_begin_sleep(true)
+	if net_role == NetRole.OWNER:
+		_sleep_hold_t = 1.5   # хост подтвердит сон пакетом OWN чуть позже
+	sleep_anim = 1.0   # на лежанку ложатся, а не валятся
+	var how: String = "прыжок" if touch_input.has("keys") or (net_role != NetRole.PROXY and UI.touch_on) else "пробел"
+	_notify("Мур-р… Котик уснул на лежанке. Проснуться — %s" % how, Color(0.85, 0.85, 1.0), IDs.I.CAT_BED)
+	return true
+
+
+func _begin_sleep(bed: bool) -> void:
+	sleeping = true
+	sleep_bed = bed
+	vel = Vector2.ZERO
+	mining_progress = 0.0
+	mining_cell = Vector2i(-1, -1)
+	task_progress = 0.0
+	_wake_prev = true   # зажатая клавиша не будит в тот же кадр
+	_hp_said = int(hp)
+	if gliding:
+		_close_wings()
+
+
+## Проснуться. rested — выспался сам (не разбудили и не встал раньше).
+func wake_up(rested: bool) -> void:
+	if not sleeping:
+		return
+	var was_bed: bool = sleep_bed
+	sleeping = false
+	sleep_bed = false
+	_sleep_hold_t = 0.0
+	_fatigue_said = 0
+	stats_changed.emit()
+	if not rested:
+		return
+	if fatigue <= 0.5:
+		_notify("Котик выспался — бодрый и весёлый!", Color(0.75, 1.0, 0.8))
+	elif not was_bed:
+		_notify("Котик проснулся, но не выспался. На лежанке сон быстрее", Color(0.9, 0.85, 0.7), IDs.I.CAT_BED)
+
+
+## Сон: на лежанке прыжок или шаг будит (решает тот, кто считает сон); свалился с
+## ног — спит, пока не отдохнёт, и нажатия только напоминают об этом.
+func _sleep_input() -> void:
+	var want: bool = _key(KEY_SPACE) or _key(KEY_W) or _key(KEY_UP) or _key(KEY_A) or _key(KEY_D) \
+			or _key(KEY_LEFT) or _key(KEY_RIGHT)
+	var fresh: bool = want and not _wake_prev
+	_wake_prev = want
+	if not fresh:
+		return
+	if sleep_bed:
+		if _net_takes_damage():
+			wake_up(false)
+			_notify("Котик проснулся раньше времени", Color(0.9, 0.9, 0.8))
+	elif _net_view() and _sleep_note_cd <= 0.0:
+		_sleep_note_cd = 3.0
+		_notify("Котик крепко спит… Zzz. Проснётся, когда чуть отдохнёт", Color(0.8, 0.8, 1.0))
+
+
+## Спит: ввода нет, только сила тяжести (в домике — лежит на месте).
+func _integrate_sleep(dt: float) -> void:
+	_sleep_hold_t = maxf(0.0, _sleep_hold_t - dt)
+	vel.x = move_toward(vel.x, 0.0, FRICTION * dt)
+	# В домике и на лежанке лежит на месте: подушка чуть выше пола.
+	if house != null or sleep_bed:
+		vel = Vector2.ZERO
+		return
+	vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * dt, MAX_FALL)
+	var res: Dictionary = World.move_body(global_position, vel * dt, SIZE)
+	global_position = res["position"]
+	if res["hit_y"]:
+		if vel.y > 0.0:
+			on_ground = true
+		vel.y = 0.0
+	else:
+		on_ground = false
+	if res["hit_x"]:
+		vel.x = 0.0
+
+
+## Падение «с ног» и подъём — рисунок (у всех, марионетка — по биту).
+func _tick_sleep_anim(dt: float) -> void:
+	sleep_anim = move_toward(sleep_anim, 1.0 if sleeping else 0.0, dt / Balance.SLEEP_TIP_TIME)
+
+
+## Очень устал — бег и копка медленнее.
+func fatigue_work_k() -> float:
+	return Balance.FATIGUE_SLOW if fatigue >= Balance.FATIGUE_EXHAUSTED else 1.0
+
+
+## Глазки слипаются: устал (своя усталость или бит марионетки).
+func tired() -> bool:
+	if net_role == NetRole.PUPPET:
+		return net_tired
+	return fatigue >= Balance.FATIGUE_TIRED
+
+
 ## Стена вплотную сбоку dir (−1 / 1): твёрдая клетка у головы или у самых ног.
 ## Ноги — до последнего пикселя: лезем, пока ступни не выше кромки, и сходим на уступ.
 func touching_wall(dir: int) -> bool:
@@ -925,6 +1129,12 @@ func _update_step(prev_phase: float, phase: float, sprint: bool) -> void:
 
 func _handle_input(dt: float) -> void:
 	if dead:
+		return
+	# Спит: мир не копается, E и действия молчат — только «проснуться» на лежанке.
+	if sleeping:
+		_drop_world_aim()
+		task_progress = 0.0
+		_sleep_input()
 		return
 	# Выбор слота хотбара. Клавиши 1–0 всегда читаются (пакет ввода несёт 10 бит),
 	# но ячейки за hotbar_size не выбираются: при хотбаре 6 цифры 7–0 ничего не делают (#161).
@@ -1277,7 +1487,7 @@ func _do_mining(cell: Vector2i, dt: float) -> void:
 	if mining_cell != cell:
 		mining_cell = cell
 		mining_progress = 0.0
-	mining_progress += dt / maxf(0.15, DB.tile_hard(tid))
+	mining_progress += dt / maxf(0.15, DB.tile_hard(tid)) * fatigue_work_k()
 	noise = maxf(noise, 46.0)
 	if fmod(mining_progress, 0.35) < dt:
 		_sfx_here("mine", -14.0, randf_range(0.85, 1.2))
@@ -1471,14 +1681,23 @@ func _chop_plant(mouse: Vector2, dt: float) -> bool:
 
 ## Съесть плод из руки: здоровье вверх (не выше полного).
 func _eat(id: int, food: float) -> void:
-	if hp >= MAX_HP:
+	# Плоды чуть-чуть бодрят (Balance.FATIGUE_FOOD): уставший котик ест и с полным здоровьем.
+	var perk: float = minf(float(Balance.FATIGUE_FOOD.get(id, 0.0)), fatigue)
+	if hp >= MAX_HP and perk < 1.0:
 		_notify("Котик сыт — здоровье полное", Color(0.9, 0.9, 0.8))
 		return
-	hp = minf(MAX_HP, hp + food)
+	var heal: float = minf(MAX_HP, hp + food) - hp
+	hp += heal
+	fatigue -= perk
 	inv.remove_at(inv.selected, 1)
 	stats_changed.emit()
 	_sfx_here("pickup", -6.0, 1.5)
-	_notify("Ням! %s: +%d здоровья" % [DB.item_name(id), int(food)], Color(1.0, 0.8, 0.75))
+	var parts: PackedStringArray = PackedStringArray()
+	if heal >= 1.0:
+		parts.append("+%d здоровья" % int(heal))
+	if perk >= 1.0:
+		parts.append("−%d усталости" % int(perk))
+	_notify("Ням! %s: %s" % [DB.item_name(id), ", ".join(parts)], Color(1.0, 0.8, 0.75))
 
 
 ## Обшивка — фон клетки. На стене и на воздухе лежит одинаково: луч её не видит.
@@ -1539,6 +1758,7 @@ const ET_GIANT: String = "giant"                ## Большой Мур: E — 
 const E_GIANT: float = 44.0
 const ET_PLANT: String = "plant"                ## яблоня, сакура, куст: E — потрясти, сорвать
 const ET_STORAGE: String = "storage"            ## доска склада: E — окно склада (груз котолёта)
+const ET_BED: String = "bed"                    ## лежанка: E — поспать
 const ET_GRAVE: String = "grave"                ## могилка героя: E — надпись, с цветком — положить цветок
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
@@ -1944,6 +2164,9 @@ func _target_at(c: Vector2i, pos: Vector2, aimed: bool, powered: Callable,
 			tg["kind"] = ET_SPORE_BED
 		elif m is Press and m.out_buf > 0 and d < E_MACHINE:
 			tg["kind"] = ET_PRESS
+		elif m is CatBed and d < CatBed.REACH:
+			# Лежанка: E — поспать. Снять — [X].
+			tg["kind"] = ET_BED
 		elif m is StorageBoard and d < E_MACHINE:
 			# Доска склада: E — окно склада (список груза, «Построить котолёт»). Снять — [X].
 			tg["kind"] = ET_STORAGE
@@ -2059,6 +2282,12 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_STORAGE:
 			# Окно склада открывает вид героя (_voyage_input): здесь E только занята,
 			# чтобы удержание не разобрало доску.
+			_e_used = true
+			return
+		ET_BED:
+			# Лежанка: уснуть (считает тот, кто считает сон, — свой герой или прокси).
+			if fresh:
+				sleep_on_bed((tg["node"] as CatBed).sleep_spot())
 			_e_used = true
 			return
 		ET_GRAVE:
@@ -2365,6 +2594,9 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 	hp -= amount
 	invuln = 0.6
 	stats_changed.emit()
+	if sleeping:
+		wake_up(false)
+		_notify("Ай! Котика разбудили", Color(1.0, 0.7, 0.6))
 	vel += knock
 	# Локальная реакция: вспышка корпуса, короткая заморозка ввода,
 	# лёгкая трясучка камеры. Игра остаётся управляемой.
@@ -2384,6 +2616,8 @@ func _die() -> void:
 	dead = true
 	hiding = false
 	gliding = false
+	sleeping = false
+	sleep_bed = false
 	hide_timer = 0.0
 	vel = Vector2.ZERO
 	task_progress = 0.0
@@ -2430,6 +2664,11 @@ func respawn_at(pos: Vector2) -> void:
 	dead = false
 	hiding = false
 	gliding = false
+	sleeping = false
+	sleep_bed = false
+	sleep_anim = 0.0
+	fatigue = 0.0   # новая жизнь — со свежими силами
+	_fatigue_said = 0
 	hide_timer = 0.0
 	hide_cd = 0.0
 	invuln = 2.0
@@ -2475,10 +2714,27 @@ func _draw() -> void:
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
 	var lay: Dictionary = body_layout()
-	if not hiding and has_elytra():
+	# Сон: котик лежит на боку — тот же рисунок, повёрнутый на четверть оборота
+	# головой вперёд (пиксели остаются пикселями). Валится с ног — плавно.
+	var lie: float = sleep_anim
+	if lie > 0.0:
+		var e: float = lie * lie * (3.0 - 2.0 * lie)
+		draw_set_transform(Vector2(0.0, 5.0 * e).round(), float(facing) * PI * 0.5 * e, Vector2.ONE)
+	elif not hiding and has_elytra():
 		_draw_elytra(lay)
 	Avatar.draw(self, lay, look,
 			{"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath})
+	if lie > 0.0 or tired():
+		_draw_sleepy_eyes(lay, lie > 0.5)
+	if lie > 0.0:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if sleeping and lie >= 1.0:
+			_draw_zzz(Vector2(-float(facing) * 4.0, -2.0), 1.0)
+	elif tired() and not sleeping:
+		# Устал: время от времени над головой проплывает «z».
+		var ph: float = fmod(_breath * 0.35, 1.0)
+		if ph < 0.6:
+			_draw_zzz(Vector2(float(facing) * 6.0, -18.0 - ph * 10.0), 1.0 - ph * 1.4)
 	# Под водой — пузырьки от мордочки вверх.
 	if head_in_water():
 		for k in 3:
@@ -2489,6 +2745,42 @@ func _draw() -> void:
 	# Индикатор копки живёт в мировых координатах (луч смотрит на клетку
 	# сам) — его не зеркалим. Луч — из перчатки.
 	_draw_mining_fx((lay["glove"] as Rect2).get_center())
+
+
+## Глазки: спит — закрыты (шерсть и тёмная чёрточка), устал — веки опущены наполовину.
+func _draw_sleepy_eyes(lay: Dictionary, closed: bool) -> void:
+	if not Avatar.is_cat(look):
+		return
+	var coat: Color = Avatar.cat_coat(look)["base"]
+	for key in ["eye_b", "eye_f"]:
+		var e: Rect2 = lay.get(key, Rect2())
+		if e.size == Vector2.ZERO:
+			continue
+		if closed:
+			draw_rect(e, coat)
+			draw_rect(Rect2(e.position.x, e.end.y - 1.0, e.size.x, 1.0), Color("#2A1E24"))
+		else:
+			# Веко наполовину: шерсть сверху и тёмная кромка века.
+			var lid: float = ceilf(e.size.y * 0.5)
+			draw_rect(Rect2(e.position, Vector2(e.size.x, lid)), coat)
+			draw_rect(Rect2(e.position + Vector2(0.0, lid), Vector2(e.size.x, 1.0)), Color("#2A1E24"))
+
+
+## «z Z» над спящим (или одна «z» у уставшего) — белые пиксельные буквы.
+func _draw_zzz(at: Vector2, alpha: float) -> void:
+	var t: float = fmod(_breath * 0.5, 2.0)
+	var c: Color = Color(0.88, 0.92, 1.0, clampf(alpha, 0.0, 1.0))
+	var p1: Vector2 = (at + Vector2(0.0, -t * 4.0)).round()
+	_z_glyph(p1, 4.0, c)
+	if alpha >= 1.0:
+		_z_glyph((at + Vector2(-float(facing) * 7.0, -9.0 - t * 4.0)).round(), 5.0, Color(c, 1.0 - t * 0.35))
+
+
+func _z_glyph(p: Vector2, s: float, c: Color) -> void:
+	draw_rect(Rect2(p, Vector2(s, 1.0)), c)
+	for k in range(1, int(s) - 1):
+		draw_rect(Rect2(p + Vector2(s - 1.0 - float(k), float(k)), Vector2(1.0, 1.0)), c)
+	draw_rect(Rect2(p + Vector2(0.0, s - 1.0), Vector2(s, 1.0)), c)
 
 
 const WING: Color = Color(0.60, 0.54, 0.78)
@@ -2642,7 +2934,7 @@ func save_state() -> Dictionary:
 		"seen": inv.seen_items.keys(),
 		"hiding": hiding, "hide_timer": hide_timer, "hide_cd": hide_cd,
 		"invuln": invuln, "emp_cd": emp_cd, "slash_cd": slash_cd, "noise": noise,
-		"regen": _regen,
+		"regen": _regen, "fatigue": fatigue,
 	}
 
 
@@ -2677,6 +2969,10 @@ func load_state(d: Dictionary) -> void:
 	slash_cd = float(d.get("slash_cd", 0.0))
 	noise = float(d.get("noise", 0.0))
 	_regen = float(d.get("regen", 0.0))
+	fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, Balance.FATIGUE_MAX)
+	sleeping = false   # загрузка — котик проснулся
+	sleep_bed = false
+	sleep_anim = 0.0
 	dead = false
 	mining_progress = 0.0
 	mining_cell = Vector2i(-1, -1)
@@ -2939,6 +3235,10 @@ func net_state_row(slot: int) -> Dictionary:
 		flags2 |= NetCodec.PF2_ELYTRA
 	if boosting():
 		flags2 |= NetCodec.PF2_BOOST
+	if sleeping:
+		flags2 |= NetCodec.PF2_SLEEP
+	if tired():
+		flags2 |= NetCodec.PF2_TIRED
 	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / MAX_HP,
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
 		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2}
@@ -2955,8 +3255,10 @@ func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 		flags |= NetCodec.OF_STUN
 	if invuln > 0.0:
 		flags |= NetCodec.OF_INVULN
+	if sleeping:
+		flags |= NetCodec.OF_SLEEP
 	var d: Dictionary = {"hp": hp / MAX_HP, "flags": flags, "hide_timer": hide_timer,
-		"emp_cd": emp_cd, "seq_ack": seq_ack}
+		"emp_cd": emp_cd, "seq_ack": seq_ack, "fatigue": fatigue, "bed": sleep_bed}
 	if correction:
 		d["correction"] = global_position
 	return d
@@ -2978,6 +3280,7 @@ func net_apply_own(d: Dictionary) -> void:
 		_stun = maxf(_stun, 1.0 / float(Net.TICK_HZ))
 	if (flags & NetCodec.OF_INVULN) != 0:
 		invuln = maxf(invuln, 1.0 / float(Net.TICK_HZ))
+	_net_apply_rest(d, (flags & NetCodec.OF_SLEEP) != 0)
 	if d.has("correction") and epoch != net_epoch:
 		net_epoch = epoch
 		global_position = d["correction"]
@@ -2998,6 +3301,25 @@ func net_apply_own(d: Dictionary) -> void:
 		_stun = 0.0
 		stats_changed.emit()
 		net_respawned.emit()
+
+
+## Владелец: усталость и сон с хоста. Уснул на лежанке — лечь на неё (позицию героя
+## клиента ведёт он сам); лёг сам в домике — короткий «запас», пока хост не подтвердил.
+func _net_apply_rest(d: Dictionary, now_sleep: bool) -> void:
+	fatigue = float(d.get("fatigue", fatigue))
+	if now_sleep and not sleeping:
+		var bed: bool = bool(d.get("bed", false))
+		_begin_sleep(bed)
+		sleep_anim = 1.0 if bed else 0.0
+		if bed and house == null:
+			var b = World.bed_near(global_position, CatBed.REACH)
+			if b != null:
+				global_position = b.sleep_spot()
+	elif now_sleep:
+		sleep_bed = bool(d.get("bed", sleep_bed))
+	elif sleeping and _sleep_hold_t <= 0.0:
+		sleeping = false
+		sleep_bed = false
 
 
 ## Владелец: своя строка состояния — копка и предмет в руке (рисует индикатор копки).
@@ -3024,6 +3346,8 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	gliding = (flags2 & NetCodec.PF2_GLIDE) != 0
 	net_elytra = (flags2 & NetCodec.PF2_ELYTRA) != 0
 	net_boost = (flags2 & NetCodec.PF2_BOOST) != 0
+	sleeping = (flags2 & NetCodec.PF2_SLEEP) != 0
+	net_tired = (flags2 & NetCodec.PF2_TIRED) != 0
 	if gliding:
 		glide_pitch = atan2(v.y, maxf(absf(v.x), 1.0))
 	_net_apply_mining(row)

@@ -87,6 +87,9 @@ static func place_machine(p_kind: String, c: Vector2i) -> bool:
 		# --- Котолёт (docs/rocket.md): доска склада ---
 		"Storage":
 			m = StorageBoard.new()
+		# --- Усталость и сон: лежанка ---
+		"CatBed":
+			m = CatBed.new()
 		_:
 			# Старый сейв: бур, лента, ТЭЦ и прочие снятые машины (#170).
 			return false

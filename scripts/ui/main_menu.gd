@@ -703,6 +703,11 @@ func _build_settings_screen() -> void:
 	var calm_button: Button = GlitchFx.menu_toggle(_button(""), profile, profile_path)
 	page.add_child(calm_button)
 	_dim_note(page, "Если от мигания устают глаза — включи.")
+	fatigue_button = _button("")
+	fatigue_button.pressed.connect(_on_fatigue_pressed)
+	_refresh_fatigue_button()
+	page.add_child(fatigue_button)
+	_dim_note(page, "Котик устаёт и хочет спать: лежанка, домик или прямо на земле.")
 	playtest_button = _button("")
 	playtest_button.pressed.connect(_on_playtest_pressed)
 	_refresh_playtest_button()
@@ -710,6 +715,21 @@ func _build_settings_screen() -> void:
 	_dim_note(page, "Для взрослого: игра запишет, где ребёнок застрял и что делал. "
 			+ "Файл — в папке игры, «playtest».")
 	_buttons_row(page, [_back_button()])
+
+
+## «Усталость и сон»: да/нет, пишется в профиль (Profile.read_fatigue).
+var fatigue_button: Button = null
+
+
+func _refresh_fatigue_button() -> void:
+	if fatigue_button == null:
+		return
+	fatigue_button.text = "Усталость и сон: %s" % ("да" if Profile.read_fatigue(profile_path) else "нет")
+
+
+func _on_fatigue_pressed() -> void:
+	Profile.write_fatigue(not Profile.read_fatigue(profile_path), profile_path)
+	_refresh_fatigue_button()
 
 
 ## «Запись прогона» (#318): да/нет, пишется в профиль. Путь к папке — в подписи кнопки.

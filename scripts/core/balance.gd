@@ -362,6 +362,34 @@ const FIREWORK_PITCH_CLIMB: float = 1.1 ## нос в рывке с ↑, рад (
 const FIREWORK_CEILING: float = 12.0    ## клеток выше верхнего края мира — тяга гаснет
 const FIREWORK_COOLDOWN: float = 0.35   ## с между ракетами (держишь F — не съест все)
 const FIREWORK_CRAFT_OUT: int = 2       ## уголь + цветок → столько фейерверков
+
+# ------------------------------------------------ Усталость и сон
+## Хотелка детей: герою нужно спать. Усталость 0..FATIGUE_MAX копится, пока котик не
+## спит: просто так FATIGUE_BASE в секунду, на ходу ещё FATIGUE_MOVE, за работой (бег,
+## копка, рубка, плавание, лиана, взмах) ещё FATIGUE_WORK, ночью ×FATIGUE_NIGHT_K.
+## Обычная игра (половина — ходьба, 40 % — работа) — ≈ 0,21 в секунду днём: со свежих
+## сил до «устал» (FATIGUE_TIRED) ≈ 5,5 мин, до «валится с ног» ≈ 8 мин — две смены.
+## Устал — зевает, подсказка «пора спать». Очень устал (FATIGUE_EXHAUSTED) — бег и копка
+## медленнее (×FATIGUE_SLOW), бега нет. На FATIGUE_MAX котик сам валится и спит на земле:
+## SLEEP_GROUND_RATE в секунду, встаёт на SLEEP_GROUND_WAKE (≈ 19 с, не выспавшись).
+## Лежанка (своя, в домике Мурграда) — SLEEP_BED_RATE: со 100 до 0 за ≈ 7 с и лечит.
+## Еда чуть бодрит: FATIGUE_FOOD (вишня — больше всех).
+const FATIGUE_MAX: float = 100.0
+const FATIGUE_BASE: float = 0.10
+const FATIGUE_MOVE: float = 0.06
+const FATIGUE_WORK: float = 0.20
+const FATIGUE_NIGHT_K: float = 1.3
+const FATIGUE_TIRED: float = 70.0
+const FATIGUE_EXHAUSTED: float = 90.0
+const FATIGUE_SLOW: float = 0.8
+const SLEEP_GROUND_RATE: float = 4.0
+const SLEEP_GROUND_WAKE: float = 25.0
+const SLEEP_BED_RATE: float = 14.0
+const SLEEP_BED_HEAL: float = 12.0      ## здоровья в секунду на лежанке
+const SLEEP_TIP_TIME: float = 0.45      ## котик валится с ног — столько длится падение
+## Лежанке хватает усталости меньше этого и полного здоровья — «ещё не хочется спать».
+const SLEEP_MIN: float = 8.0
+const FATIGUE_FOOD: Dictionary = {IDs.I.CHERRY: 12.0, IDs.I.COCONUT: 8.0, IDs.I.APPLE: 5.0, IDs.I.MUSHROOM: 5.0}
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05
 const BIRD_NIGHT_CHANCE: float = 0.30   ## шанс, что этой ночью прилетит стая

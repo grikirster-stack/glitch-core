@@ -410,12 +410,12 @@ func interact(it: Dictionary, p) -> String:
 	var host: String = Village.npc_name(house.owner_index()) if house.owner_index() >= 0 else "героя"
 	match kind:
 		"bed":
-			if p.hp >= Player.MAX_HP:
-				return "Мур-р… Ты вздремнул. Здоровье и так полное."
-			p.hp = Player.MAX_HP
-			p.stats_changed.emit()
-			_fx.append(["zzz", at + Vector2(0.0, -14.0), 2.0])
-			return "Мур-р… Ты вздремнул на лежанке — здоровье полное!"
+			# Лежанка в домике — как своя (усталость и сон): котик ложится, спит быстро
+			# и лечится; прыжок — проснуться. Уведомление пишет сам герой.
+			var spot: Vector2 = item_pos(it) + Vector2(0.0, -9.0)
+			if p.sleep_on_bed(spot):
+				_fx.append(["zzz", at + Vector2(0.0, -14.0), 2.0])
+			return ""
 		"secret":
 			var key: String = secret_key()
 			if bool(it["done"]) or Profile.read_flag("secrets", key):

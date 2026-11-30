@@ -130,7 +130,10 @@ func run() -> void:
 				await wait(0.3)
 				ok("у лежанки подсказка", UI.hud.hint_text == "[E] — вздремнуть на лежанке", "«%s»" % UI.hud.hint_text)
 				await _press_e()
-				ok("вздремнул — здоровье полное", is_equal_approx(player.hp, Player.MAX_HP), "%.0f" % player.hp)
+				# Лежанка — сон (усталость и сон): котик ложится, лечится и просыпается сам.
+				ok("на лежанке котик уснул", player.sleeping and player.sleep_bed)
+				var rested: bool = await wait_until(func() -> bool: return not player.sleeping, 10.0)
+				ok("вздремнул — здоровье полное", rested and is_equal_approx(player.hp, Player.MAX_HP), "%.0f" % player.hp)
 			player.global_position = it.door_spawn()
 			player.vel = Vector2.ZERO
 			await wait(0.3)

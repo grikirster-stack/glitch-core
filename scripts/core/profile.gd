@@ -246,6 +246,26 @@ static func write_playtest(on: bool, path: String = "") -> void:
 	cfg.save(path)
 
 
+## «Усталость и сон» (хотелка детей): да — котику нужно спать. Для взрослого: можно выключить.
+static func read_fatigue(path: String = "") -> bool:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return true
+	var v: Variant = cfg.get_value("access", "fatigue", true)
+	return v if v is bool else true
+
+
+static func write_fatigue(on: bool, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("access", "fatigue", on)
+	cfg.save(path)
+
+
 ## Рыбки (котячьи монетки, Shop): сколько в кошельке. Живут в профиле — из забега в забег.
 static func read_fish(path: String = "") -> int:
 	if path == "":

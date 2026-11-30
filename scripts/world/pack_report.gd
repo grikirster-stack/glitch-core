@@ -50,7 +50,7 @@ static func reference_data() -> Dictionary:
 				"sky": "{day:[верх,горизонт], dusk:[…], night:[…], far:[дальний,ближний]} — цвета #RRGGBB"},
 		"rules": {"day_length": "0.25..4 (1 = 240 с)", "night_danger": "0..3 (1)", "phantoms": "true/false",
 				"mobs": WorldPack.MOBS, "fall_damage": "0..3 (1)", "gravity": "0.3..2 (1)", "jump": "0.5..2 (1)",
-				"regrow": "0.25..4 (1)", "starter_kit": "[[\"ПРЕДМЕТ\", n], …] — вместо обычного",
+				"regrow": "0.25..4 (1)", "fatigue": "0..3 (1; 0 — без усталости и сна)", "starter_kit": "[[\"ПРЕДМЕТ\", n], …] — вместо обычного",
 				"starter_extra": "[[\"ПРЕДМЕТ\", n], …] — в добавку"},
 		"blocks": {"max": DB.CUSTOM_SLOTS, "patterns": DB.CUSTOM_PATTERNS, "gen.where": WorldPack.WHERE_OK,
 				"fields": "key, name, colors[1..3], pattern, hard 0.2..6, light 0..1, solid, bouncy, slippery, gen{where, chance 0..0.3}",

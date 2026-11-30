@@ -158,6 +158,8 @@ func _start() -> void:
 		_intro_notify()
 
 	# Запись живого прогона для взрослого (#318): настройка «Запись прогона» или --playtest.
+	# Усталость и сон (настройка профиля): копит хост, клиенту приходит в OWN.
+	Game.fatigue_pref = Profile.read_fatigue()
 	# В автотестах и сценариях не пишем — там свои замеры.
 	if scenarios.is_empty() and not _args.has("--test") and PlaytestLog.wanted():
 		add_child(PlaytestLog.new())

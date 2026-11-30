@@ -66,7 +66,7 @@ const MAP_OFFSET: Vector2 = Vector2(194, 46)
 ## Длина ключа состояния (см. _fill_key). [46..61] — команда в сети (MP-J).
 ## [62] — подпись раскладки, [63..66] — карточка: иконка, have, need, маркер (#160).
 ## [67] — открыто ли окно (UI.blocking): подсказка управления прячется под окнами.
-const KEY_LEN: int = 68
+const KEY_LEN: int = 70
 
 # ------------------------------------------------- ЦВЕТА (ADR-003 V6, «Споровый луг»)
 ## Палитра мира — DB.PAL (V1); здесь только её роли в HUD и цвета плашек концепта
@@ -188,6 +188,9 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_GLIDE_FW: "«Ракета» — вверх! · джойстик — нос · прыжок — сложить",
 	HINT_FW_TAKEOFF: "«Ракета» — взлететь",
 	HINT_FW_SALUTE: "«Ракета» — салют!",
+	HINT_BED: "Тап E — поспать на лежанке",
+	HINT_BED_PICKUP: "Тап E — поспать на лежанке",
+	HINT_TIRED: "Котик устал — пора спать: лежанка или домик",
 }
 
 const INTRO_LINES: Array = [
@@ -272,6 +275,60 @@ const HINT_EAT: String = "ПКМ — съесть"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
 const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"
+## Полоса усталости на ПК: когда видна. Клиент копит её не сам — видна всегда, у хоста
+## своя настройка; в одиночной — пока усталость включена (настройка, правило мира).
+func rest_shown() -> bool:
+	return player != null and (Net.is_client() or Game.fatigue_on())
+
+
+## Полоса «УСТАЛОСТЬ»: луна, заливка (голубая → сиреневая → красная к пределу).
+func _draw_rest(r: Rect2, font: Font, fs: int) -> void:
+	draw_rect(r, C_PLATE)
+	var frac: float = clampf(player.fatigue / Balance.FATIGUE_MAX, 0.0, 1.0)
+	var col: Color = C_REST.lerp(C_REST_HI, clampf((frac - 0.4) / 0.4, 0.0, 1.0))
+	if player.fatigue >= Balance.FATIGUE_EXHAUSTED:
+		col = C_DANGER
+	var fill: Rect2 = Rect2(r.position + Vector2(2, 2), Vector2((r.size.x - 4.0) * frac, r.size.y - 4.0))
+	draw_rect(fill, Color(col, 0.75))
+	draw_rect(Rect2(fill.position, Vector2(fill.size.x, 2.0)), Color(col.lightened(0.3), 0.8))
+	draw_rect(r, Color(C_LINE, 0.35), false, 1.0)
+	# Месяц: круг и «откушенный» круг цветом плашки.
+	var mc: Vector2 = r.position + Vector2(12.0, r.size.y * 0.5)
+	draw_circle(mc, 6.0, Color("#FFE9A8"))
+	draw_circle(mc + Vector2(3.0, -2.0), 5.0, C_PLATE)
+	var label: String = "СОН Zz" if player.sleeping else "УСТАЛОСТЬ"
+	_text_outlined(font, r.position + Vector2(22, 17), label, fs, Color(C_LINE, 0.95))
+
+
+## Затемнение сна и надпись посередине: «Zzz… котик спит», отдых и как проснуться.
+func _draw_sleep_overlay(font: Font, w: float, h: float) -> void:
+	if player == null or not player.sleeping:
+		return
+	var k: float = clampf(player.sleep_anim, 0.0, 1.0)
+	draw_rect(Rect2(0, 0, w, h), Color(0.04, 0.02, 0.10, 0.42 * k))
+	var fb: int = UI.FONT["title"]
+	var title: String = "Zzz… котик спит"
+	var tw: float = _tw(title, fb)
+	_text_outlined(font, Vector2((w - tw) * 0.5, h * 0.36), title, fb, Color(0.86, 0.88, 1.0))
+	var rest: float = 1.0 - player.fatigue / Balance.FATIGUE_MAX
+	var line: String
+	if player.sleep_bed:
+		var how: String = "прыжок" if UI.touch_on else "пробел"
+		line = "Отдых %d %% · %s — проснуться" % [int(rest * 100.0), how]
+	else:
+		var span: float = Balance.FATIGUE_MAX - Balance.SLEEP_GROUND_WAKE
+		var got: float = clampf((Balance.FATIGUE_MAX - player.fatigue) / span, 0.0, 1.0)
+		line = "Свалился с ног… сил набирается: %d %%" % int(got * 100.0)
+	var fs: int = UI.FONT["body"]
+	var lw: float = _tw(line, fs)
+	_text_outlined(font, Vector2((w - lw) * 0.5, h * 0.36 + 30.0), line, fs, Color(C_LINE, 0.9))
+
+
+## Лежанка (усталость и сон).
+const HINT_BED: String = "[E] — поспать на лежанке"
+const HINT_BED_PICKUP: String = "[E] — поспать на лежанке · [X] — забрать"
+const HINT_TIRED: String = "Котик устал — пора спать: лежанка [E] или домик"
+const HINT_SLEEPY: String = "Котик засыпает на ходу! Скорее на лежанку"
 ## Фейерверк в рюкзаке: в полёте — рывок, на земле с элитрами — взлёт, без элитр — салют.
 const HINT_GLIDE_FW: String = "[F] — фейерверк: вверх! · [W]/[S] — нос · [Пробел] — сложить"
 const HINT_FW_TAKEOFF: String = "[F] — взлететь на фейерверке"
@@ -610,6 +667,9 @@ func _fill_key() -> void:
 	_key[14] = int(player.hp)
 	# Импульс и воздух под водой (пузырьки) — в одном слоте ключа.
 	_key[15] = int(148.0 * (1.0 - player.emp_cd / player.emp_max)) + 1000 * int(ceil(player.air * 2.0))
+	# Усталость и сон: полоса, затемнение сна и надпись.
+	_key[68] = int(player.fatigue)
+	_key[69] = (1 if player.sleeping else 0) + (2 if player.sleep_bed else 0) + 4 * int(player.sleep_anim * 8.0)
 	_key[16] = player.inv.selected
 	for s in 10:
 		var st: ItemStack = player.inv.get_slot(s)
@@ -717,6 +777,8 @@ func _set_hint(h: String) -> void:
 
 func _compute_hint(_pos: Vector2) -> String:
 	_hint_target = Rect2()
+	if player.sleeping:
+		return ""   # спит: посередине экрана своя надпись (_draw_sleep_overlay)
 	if player.hiding:
 		return HINT_HIDING
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
@@ -760,6 +822,11 @@ func _compute_hint(_pos: Vector2) -> String:
 	var held: ItemStack = player.inv.selected_stack()
 	if fw and not held.is_empty() and held.id == IDs.I.FIREWORK:
 		return HINT_FW_TAKEOFF if player.has_elytra() else HINT_FW_SALUTE
+	# Валится с ног — важнее всего, кроме самой лежанки рядом.
+	if player.fatigue >= Balance.FATIGUE_EXHAUSTED and not player.sleeping:
+		var tgb: Dictionary = player.interact_target(_terminal_powered)
+		if String(tgb.get("kind", "")) != player.ET_BED:
+			return HINT_SLEEPY
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
 	# Цель E выбирает сам герой (Player.interact_target, #116): подсказка и рамка
@@ -782,6 +849,8 @@ func _compute_hint(_pos: Vector2) -> String:
 		if place == "" and player.on_ground \
 				and World.liana_at(player.global_position + Vector2(0.0, Player.SIZE.y * 0.45)):
 			return HINT_LIANA
+		if place == "" and player.tired():
+			return HINT_TIRED
 		return place
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
 	if place != "" and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT:
@@ -816,6 +885,8 @@ func _compute_hint(_pos: Vector2) -> String:
 		return bh
 	if kind == player.ET_CHEST:
 		return HINT_CHEST_PICKUP if _can_show_pickup(tg["node"]) else HINT_CHEST
+	if kind == player.ET_BED:
+		return HINT_BED_PICKUP if _can_show_pickup(tg["node"]) else HINT_BED
 	if kind == player.ET_STORAGE:
 		var vg = Game.voyage
 		return HINT_STORAGE % [vg.cargo_lines_done() if vg != null else 0, vg.cargo_need.size() if vg != null else 0]
@@ -2451,6 +2522,10 @@ const ROW_H: float = 24.0
 ## Ширина полос здоровья и импульса, высота здоровья и импульса.
 const HP_W: float = 160.0
 const HP_H: float = 24.0
+## Полоса усталости справа от здоровья (ПК): луна и заливка.
+const REST_W: float = 118.0
+const C_REST: Color = Color("#8EA6FF")
+const C_REST_HI: Color = Color("#B07CFF")
 const EMP_H: float = 16.0
 ## Ширина полосы суток.
 const STRIP_W: float = 112.0
@@ -2520,14 +2595,14 @@ func layout_screen_rect(key: String) -> Rect2:
 func covers_screen(pos: Vector2) -> bool:
 	_ensure_layout()
 	var point := pos / UI.ui_scale
-	for key in ["card", "hp", "emp", "day", "countdown", "map", "team", "hint", "notes", "status"]:
+	for key in ["card", "hp", "emp", "rest", "day", "countdown", "map", "team", "hint", "notes", "status"]:
 		var r: Rect2 = _lay.get(key, Rect2())
 		if r.has_point(point):
 			return true
 	return false
 
 
-const LAYOUT_RECTS: Array = ["hp", "emp", "card", "status", "day", "countdown", "map", "team", "hotbar",
+const LAYOUT_RECTS: Array = ["hp", "emp", "rest", "card", "status", "day", "countdown", "map", "team", "hotbar",
 		"hint", "notes"]
 
 
@@ -2564,7 +2639,7 @@ func _layout_sig() -> int:
 			team_mates.size(), night_countdown, Game.day_number, Game.phase_name(), tsig,
 			player != null, _hotbar_count(), card_text, card_have, card_need, Game.signal_sent,
 			1 if UI.touch_on else 0, 1 if _intro_done else 0, _intro_index(),
-			1 if _player_acting() else 0])
+			1 if _player_acting() else 0, rest_shown()])
 
 
 ## Узел TouchControls, если сенсорное управление включено (иначе null).
@@ -2926,6 +3001,8 @@ func _compute_layout() -> Dictionary:
 		if player:
 			L["hp"] = Rect2(PAD, 8.0, HP_W, HP_H)
 			L["emp"] = Rect2(PAD, 8.0 + HP_H + 4.0, HP_W, EMP_H)
+			if rest_shown():
+				L["rest"] = Rect2(PAD + HP_W + 6.0, 8.0, REST_W, HP_H)
 		var dw: float = maxf(_tw(day_label(), fs), STRIP_W)
 		L["day"] = Rect2(w - PAD - dw, 6.0, dw, 34.0)
 		if night_countdown >= 0:
@@ -4087,6 +4164,7 @@ func _draw() -> void:
 
 	if damage_flash > 0.0:
 		draw_rect(Rect2(0, 0, w, h), Color(C_DANGER, damage_flash * 0.25))
+	_draw_sleep_overlay(font, w, h)
 
 	# ---- Здоровье ------------------------------------------------------------
 	if player:
@@ -4122,6 +4200,9 @@ func _draw() -> void:
 						draw_rect(Rect2(bc + Vector2(-2.0, -2.0), Vector2(2.0, 2.0)), Color.WHITE)
 					else:
 						draw_arc(bc, 4.0, 0.0, TAU, 12, Color(0.62, 0.86, 1.0, 0.5), 1.0)
+
+		if _lay.has("rest"):
+			_draw_rest(_lay["rest"], font, fs)
 
 		# Карточка «Сейчас» и одна строка подсказки (#160)
 		_draw_card(font)

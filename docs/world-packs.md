@@ -55,7 +55,7 @@ python tools/worldsmith/worldsmith.py --check worlds/clouds.json     # пров�
 | `world.plants` | `kinds` — какие растения (`sakura`, `apple`, `bush`, `palm`, `spruce`, `mushroom`), `density` |
 | `world.weather` | `auto` (по биому), `none`, `snow`, `spores` |
 | `world.sky` | небо: `day`, `dusk`, `night` — по паре цветов (верх, горизонт), `far` — дали |
-| `rules` | `day_length` (1 = 240 с), `night_danger` (0 — теней нет), `phantoms`, `mobs` (`ninja`, `worm`, `birds`, `giant`), `fall_damage`, `gravity` (0.3..2), `jump`, `regrow`, `starter_kit` (вместо обычного), `starter_extra` (в добавку) |
+| `rules` | `day_length` (1 = 240 с), `night_danger` (0 — теней нет), `phantoms`, `mobs` (`ninja`, `worm`, `birds`, `giant`), `fall_damage`, `gravity` (0.3..2), `jump`, `regrow`, `fatigue` (0 — без усталости и сна, 2 — вдвое быстрее), `starter_kit` (вместо обычного), `starter_extra` (в добавку) |
 | `blocks` | до 8 своих блоков: `key`, `name`, `colors` (основа, тень, блик), `pattern` (`plain`, `bricks`, `stone`, `planks`, `crystal`, `metal`, `glow`, `dots`, `stripes`, `tiles`), `hard`, `light`, `solid`, `bouncy`, `slippery`, `gen` {`where`: `surface`/`ground`/`cave`/`deep`, `chance`} |
 | `recipes` | до 16 рецептов руками: `{out, count, in: [["КЛЮЧ", n], …]}` |
 | `npcs` | жители по номеру `i` 0..5: `name`, `role`, `hello`, `thanks`, `quests`, `rewards`, `look` [окрас 0..15, голова 4..7, одёжка 0..4, за спиной 0..3] |
