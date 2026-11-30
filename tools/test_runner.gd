@@ -1058,13 +1058,16 @@ func _ruin_surface_shaft(cx: int, half: int, floor_y: int) -> bool:
 		var top: int = int(World.surface[x])
 		var air: int = 0
 		# Непрерывный воздух от травы до двери — лестница. Пещера ниже породы не считается.
+		# Колодец — если доходит до комнаты (ближе 6 клеток к потолку): нора разведчика
+		# Мурграда над глубокой руиной (сид 1, руина 5: 13 клеток хода, до потолка ещё 40
+		# клеток камня) — не колодец к двери.
 		var run: int = 0
 		for y in range(top + 1, floor_y - 1):
 			if World.get_tile(x, y) == IDs.T.AIR:
 				run += 1
 			else:
 				break
-		if run >= 6:
+		if run >= 6 and top + run >= floor_y - World.RUIN_ROOM_H - 6:
 			return true
 	return false
 
