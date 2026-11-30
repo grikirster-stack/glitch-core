@@ -1389,7 +1389,7 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## TALK — разговор с жителем Мурграда (клиент сам выбрал жителя: котики гуляют у каждого
 ## свои), NAP — вздремнуть на лежанке в домике (здоровье героя клиента считает хост).
 ## VOYAGE — котолёт: действие u8 (Voyage.Act: сесть, выйти, кнопка, построить, куда) · аргумент u8.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS }
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1481,7 +1481,7 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 ## Размер аргументов каждой команды, Б.
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
-		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2}
+		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2, InvOp.BAKE: 0}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1508,6 +1508,8 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 			return {"act": s.get_u8(), "arg": s.get_u8()}
 		InvOp.SKILLS:
 			return {"v": s.get_u16()}
+		InvOp.BAKE:
+			return {"bake": true}   # печь пекарни: без аргументов
 	return {"node": s.get_u8()}
 
 

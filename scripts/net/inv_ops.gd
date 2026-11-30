@@ -508,6 +508,10 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 		Op.NAP:
 			var said: String = p.net_nap(int(a["npc"]))
 			return {"ok": said != "", "text": said, "chest": null}
+		Op.BAKE:
+			# Печь пекарни Города котиков: вишни и уголь — из инвентаря героя клиента (хост).
+			var baked: String = HouseInterior.bake(p)
+			return {"ok": baked.begins_with("Пирог"), "text": baked, "chest": null}
 		Op.SKILLS:
 			# Клиент выучил навык (рыбки — в его профиле): хост считает копку, урон и
 			# усталость его героя — берёт новые уровни.

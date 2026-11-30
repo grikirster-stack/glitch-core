@@ -416,6 +416,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.FIREWORK, "Фейерверк", Color("#E8503A"), "firework", 30, "")
 	# Лежанка: корзинка с подушкой — E, и котик спит (усталость и сон).
 	_add_item_def(IDs.I.CAT_BED, "Лежанка", Color("#F08AB0"), "cat_bed", 5, "machine:CatBed")
+	# Вишнёвый пирог: печь пекарни в Городе котиков (HouseInterior.bake) — праздничное задание.
+	_add_item_def(IDs.I.PIE, "Вишнёвый пирог", Color("#C8743A"), "pie", 20, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -453,7 +455,8 @@ func item_fuel(id: int) -> int:
 
 
 ## Еда (docs/cats.md): сколько здоровья даёт, 0 — не ест. ПКМ с ней в руке — съесть.
-const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0, IDs.I.MUSHROOM: 15.0}
+const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0, IDs.I.MUSHROOM: 15.0,
+		IDs.I.PIE: 50.0}
 
 
 func item_food(id: int) -> float:
@@ -2326,6 +2329,22 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 				_px(img, x, 12, Color(0.8, 0.85, 0.9))
 		"lamp":
 			paint_lantern(img, 2, 0)   # фонарь — как в мире
+		"pie":
+			# Вишнёвый пирог: золотистая корочка, решётка из теста, вишенки в окошках.
+			var crust: Color = Color("#E0A458")
+			var crust_d: Color = Color("#B07034")
+			var berry: Color = Color("#D81E50")
+			for y in range(7, 13):
+				var inset: int = 1 if y == 7 or y == 12 else 0
+				for x in range(2 + inset, 14 - inset):
+					_px(img, x, y, crust_d if y == 12 else crust)
+			for x in range(3, 13):
+				_px(img, x, 6, crust_d)
+			for x in [4, 7, 10]:
+				_px(img, x, 8, berry)
+				_px(img, x + 1, 10, berry)
+			for x in range(3, 13, 3):
+				_px(img, x, 9, Color("#FFE0A0"))
 		# --- ADR-001 (#24): иконки новых предметов ---
 		"inserter":
 			# Стойка и рука с захватом.

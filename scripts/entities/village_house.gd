@@ -58,7 +58,31 @@ const STYLES: Array = [
 		"wall": Color("#56669A"), "line": Color("#3A4A7A"), "roof": Color("#8A9AD0"), "roof_line": Color("#6A7AB0"),
 		"door": Color("#2A365C"), "bush": Color("#9ED36A"), "flower": Color("#FFE7A0"),
 		"roofs": [Color("#8A9AD0"), Color("#B0A0E0")]},
+	# Город котиков (Biomes.CITY): домики горожан трёх окрасок и пекарня. owner -2 —
+	# горожанин (в гости), -3 — пекарня (печь: вишнёвый пирог).
+	{"owner": TOWN, "kind": "town", "arch": "house", "w": 96,
+		"wall": Color("#F2E2C4"), "line": Color("#D8B88E"), "roof": Color("#5E8EC8"), "roof_line": Color("#4A6EA0"),
+		"door": Color("#4A6EA0"), "bush": Color("#8CC24A"), "flower": Color("#F07AA8"),
+		"roofs": [Color("#5E8EC8"), Color("#D86A5A"), Color("#6CC494")]},
+	{"owner": TOWN, "kind": "town", "arch": "house", "w": 96,
+		"wall": Color("#C8E0F0"), "line": Color("#94B8D4"), "roof": Color("#E8A050"), "roof_line": Color("#C07A30"),
+		"door": Color("#C07A30"), "bush": Color("#7ACB3A"), "flower": Color("#FFD84A"),
+		"roofs": [Color("#E8A050"), Color("#A88CCB"), Color("#8E4A3A")]},
+	{"owner": TOWN, "kind": "town", "arch": "house", "w": 112,
+		"wall": Color("#F4C8C8"), "line": Color("#D89A9A"), "roof": Color("#8E5A7A"), "roof_line": Color("#6A3E5A"),
+		"door": Color("#6A3E5A"), "bush": Color("#9ED36A"), "flower": Color("#FFFFFF"),
+		"roofs": [Color("#8E5A7A"), Color("#5E6B78"), Color("#6CC494")]},
+	{"owner": BAKERY, "kind": "bakery", "arch": "house", "w": 112,
+		"wall": Color("#F6E6C0"), "line": Color("#D8B878"), "roof": Color("#C0603A"), "roof_line": Color("#984428"),
+		"door": Color("#8E5A34"), "bush": Color("#8CC24A"), "flower": Color("#E0483E"),
+		"roofs": [Color("#C0603A")]},
 ]
+## Хозяин дома: горожанин Города котиков и пекарня (не житель Мурграда).
+const TOWN: int = -2
+const BAKERY: int = -3
+## Стили домиков Города: горожане и пекарня (индексы в STYLES).
+const TOWN_STYLES: Array = [7, 8, 9]
+const BAKERY_STYLE: int = 10
 
 ## Мелкие тёмные детали — мягкий тёмно-сливовый, как тени тайлов (не чёрный).
 const OUT: Color = Color("#4A3A44")
@@ -381,7 +405,7 @@ func generate(p_seed: int, budget: int) -> void:
 			side_r = false
 		elif String(top["roof"]) == "shed_r":
 			side_r = true
-		var cw: float = 24.0 if kind == "smith" else 16.0
+		var cw: float = 24.0 if kind == "smith" or kind == "bakery" else 16.0
 		var tx0: float = float(top["c0"]) * C
 		var cx: float = tx0 + top_w * (0.70 if side_r else 0.16)
 		if kind == "hero":
@@ -389,7 +413,7 @@ func generate(p_seed: int, budget: int) -> void:
 		var line_y: float = _roof_y(top, cx + cw * 0.5)
 		var peak_y: float = -float(top["r1"]) * C - float(top["rise"])
 		var top_y: float = minf(line_y - r.randf_range(1.6, 2.4) * C, peak_y + r.randf_range(2.0, 12.0))
-		chimney = {"x": cx, "w": cw, "top": top_y, "base": line_y + 8.0, "smoke": 1.8 if kind == "smith" else 1.0}
+		chimney = {"x": cx, "w": cw, "top": top_y, "base": line_y + 8.0, "smoke": 1.8 if kind == "smith" or kind == "bakery" else 1.0}
 	# Дверь: слот в 2 клетки на первом этаже основного блока.
 	var door_c: int
 	if kind == "hero":
@@ -455,6 +479,8 @@ func generate(p_seed: int, budget: int) -> void:
 			deco["heart"] = true
 		"smith":
 			deco["anvil"] = true
+		"bakery":
+			deco["pie"] = true
 		"garden":
 			deco["sunflower"] = r.randf() < 0.6
 		"alien":
@@ -715,8 +741,12 @@ func _draw_outside(st: Dictionary) -> void:
 			_round_window(w[0], float(w[2]))
 		else:
 			_window(w[0], float(w[2]))
+			if bool(deco.get("pie", false)) and (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C:
+				_awning(w[0], float(w[2]))
 	if bool(deco.get("heart", false)):
 		_heart(Vector2(door_left + DOOR_W * 0.5, -56.0))
+	if bool(deco.get("pie", false)):
+		_pie_sign(Vector2(door_left + DOOR_W * 0.5, -58.0))
 	if bool(deco.get("anvil", false)):
 		var ax: float = door_left + DOOR_W + 14.0
 		if ax > float(main_c1) * C - 12.0:
@@ -977,6 +1007,38 @@ func _anvil_sign(c: Vector2) -> void:
 	cv.draw_rect(Rect2(c.x - 8.0, c.y - 6.0, 16.0, 10.0), Color("#F2E6CC"))
 	cv.draw_rect(Rect2(c.x - 5.0, c.y - 3.0, 10.0, 2.0), Color("#5E6B78"))
 	cv.draw_rect(Rect2(c.x - 2.0, c.y - 1.0, 4.0, 3.0), Color("#5E6B78"))
+
+
+## Вывеска пекарни над дверью: на дощечке — вишнёвый пирог (как иконка предмета).
+func _pie_sign(c: Vector2) -> void:
+	cv.draw_rect(Rect2(c.x - 1.0, c.y - 12.0, 2.0, 4.0), FRAME)
+	cv.draw_rect(Rect2(c.x - 13.0, c.y - 8.0, 26.0, 16.0), FRAME)
+	cv.draw_rect(Rect2(c.x - 12.0, c.y - 7.0, 24.0, 14.0), Color("#F2E6CC"))
+	# Корочка пирога — полукруг, под ним противень.
+	cv.draw_rect(Rect2(c.x - 9.0, c.y + 3.0, 18.0, 2.0), Color("#8E5A34"))
+	cv.draw_colored_polygon(PackedVector2Array([c + Vector2(-8.0, 3.0), c + Vector2(-7.0, -1.0),
+			c + Vector2(-4.0, -3.0), c + Vector2(4.0, -3.0), c + Vector2(7.0, -1.0),
+			c + Vector2(8.0, 3.0)]), Color("#E0A050"))
+	cv.draw_rect(Rect2(c.x - 6.0, c.y - 2.0, 12.0, 1.0), Color("#F4C878"))
+	for d in [Vector2(-4.0, 0.0), Vector2(0.0, -1.0), Vector2(4.0, 0.0)]:
+		cv.draw_rect(Rect2(c + d - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color("#C8283A"))
+
+
+## Полосатый навес над окном пекарни (красный и кремовый).
+func _awning(at: Vector2, sz: float) -> void:
+	var x0: float = at.x - 4.0
+	var w: float = sz + 8.0
+	var y: float = at.y - 7.0
+	var k: int = 0
+	var x: float = x0
+	while x < x0 + w:
+		var sw: float = minf(4.0, x0 + w - x)
+		var col: Color = Color("#D8483E") if k % 2 == 0 else Color("#F6EAD2")
+		cv.draw_rect(Rect2(x, y, sw, 5.0), col)
+		cv.draw_rect(Rect2(x, y + 5.0, sw, 2.0), col.darkened(0.15))
+		x += 4.0
+		k += 1
+	cv.draw_rect(Rect2(x0, y - 1.0, w, 1.0), Color("#8E3A30"))
 
 
 func _sunflower(at: Vector2) -> void:

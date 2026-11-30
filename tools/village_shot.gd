@@ -84,7 +84,7 @@ func _run() -> void:
 		player.global_position = world.cell_to_world(Vector2i(vc.x + 1, vc.y - 1))
 		player.set("facing", -1)
 		player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
-		world.reveal_around(vc, 60)
+		world.reveal_around(vc, 60 if _biome == "" else 130)
 		var cam: Camera2D = player.get("camera")
 		if cam != null:
 			cam.position_smoothing_enabled = false
@@ -295,13 +295,24 @@ func _run() -> void:
 				world.set("fountain_flowers", 4)
 				fn.call("play", 3, 4)
 				target = fn.call("pool_center") + Vector2(0.0, -20.0)
+		elif _find == "bakery" or _find == "bakery_in":
+			# Пекарня Города котиков: вывеска и фонари снаружи или печь внутри.
+			var bk = world.get("bakery")
+			if bk != null:
+				target = bk.door_pos() + Vector2(0.0, -24.0)
+				if _find == "bakery_in":
+					player.global_position = bk.door_pos()
+					player.call("_enter_house", bk)
+					var itb = bk.interior
+					if itb != null:
+						target = itb.global_position + Vector2(float(itb.cols) * 8.0, -float(itb.rows) * 8.0 + 16.0)
 		elif _find == "liana":
 			for l in world.get("lianas"):
 				var lv: Vector3i = l
 				if lv.y < int(world.surface[lv.x]) + 2:
 					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
 					break
-		if target.is_finite() and _find != "sleep":
+		if target.is_finite() and _find != "sleep" and _find != "bakery_in":
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)

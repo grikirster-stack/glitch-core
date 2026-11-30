@@ -253,8 +253,10 @@ func generate(p_seed: int) -> void:
 
 	# --- 1. Высота поверхности -------------------------------------------------
 	# Свой мир сервера (WorldPack): средняя высота и холмистость (без файла — 44 и 1).
-	var base_h: float = WorldPack.gen("height", 44.0)
-	var hills: float = WorldPack.gen("hills", 1.0)
+	# Биом (Горы — высокие и крутые, Город — ровный) — Biomes.GEN; файл мира сверху.
+	var base_h: float = WorldPack.gen("height", float(Biomes.gen(biome, "height", 44.0)))
+	var hills: float = WorldPack.gen("hills", float(Biomes.gen(biome, "hills", 1.0)))
+	var peaks: int = int(Biomes.gen(biome, "peaks", -1))
 	for x in range(W):
 		var h: float = base_h + n_height.get_noise_1d(float(x)) * 15.0 * hills
 		h += n_hill.get_noise_1d(float(x)) * 5.0 * hills
@@ -264,9 +266,12 @@ func generate(p_seed: int) -> void:
 	for x in range(W):
 		var top: int = surface[x]
 		var crystal_biome: bool = n_crystal.get_noise_1d(float(x)) > 0.34
+		var rock_top: bool = top < peaks   # Горы: выше линии вершин — голая скала
 		for y in range(top, H):
 			var t: int = IDs.T.STONE
-			if y == top:
+			if rock_top and y <= top + 3:
+				t = IDs.T.STONE
+			elif y == top:
 				t = IDs.T.GRASS
 			elif y <= top + 3:
 				t = IDs.T.DIRT
@@ -284,7 +289,7 @@ func generate(p_seed: int) -> void:
 					tiles[y * W + x] = IDs.T.SAND
 
 	# --- 3. Пещеры ------------------------------------------------------------
-	var caves: float = WorldPack.gen("caves", 1.0)
+	var caves: float = WorldPack.gen("caves", float(Biomes.gen(biome, "caves", 1.0)))
 	var c_thr1: float = 0.40 + (1.0 - caves) * 0.25
 	var c_thr2: float = 0.55 + (1.0 - caves) * 0.20
 	for x in range(W):
@@ -318,11 +323,12 @@ func generate(p_seed: int) -> void:
 	var n_crys: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.14, 2, world_seed + 109)
 	var n_scrap: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.11, 2, world_seed + 131)
 	# Богатство руд мира сервера: множитель 1 — пороги как были, 0 — руды нет.
-	var t_coal: float = ore_threshold(0.60, WorldPack.ore("coal"))
-	var t_scrap: float = ore_threshold(0.66, WorldPack.ore("scrap"))
-	var t_copper: float = ore_threshold(0.63, WorldPack.ore("copper"))
-	var t_iron: float = ore_threshold(0.66, WorldPack.ore("iron"))
-	var t_crys: float = ore_threshold(0.70, WorldPack.ore("crystal"))
+	# Биом тоже богаче или беднее рудой (Горы — железом, Адский край — углём и кристаллом).
+	var t_coal: float = ore_threshold(0.60, WorldPack.ore("coal") * Biomes.ore(biome, "coal"))
+	var t_scrap: float = ore_threshold(0.66, WorldPack.ore("scrap") * Biomes.ore(biome, "scrap"))
+	var t_copper: float = ore_threshold(0.63, WorldPack.ore("copper") * Biomes.ore(biome, "copper"))
+	var t_iron: float = ore_threshold(0.66, WorldPack.ore("iron") * Biomes.ore(biome, "iron"))
+	var t_crys: float = ore_threshold(0.70, WorldPack.ore("crystal") * Biomes.ore(biome, "crystal"))
 
 	for x in range(W):
 		var top: int = surface[x]
@@ -352,14 +358,16 @@ func generate(p_seed: int) -> void:
 				tiles[idx] = IDs.T.CRYSTAL_ORE
 
 	# --- 6. Вода и лава -------------------------------------------------------
+	# Адский край: моря — лавовые.
+	var sea: int = IDs.T.LAVA if bool(Biomes.gen(biome, "lava_sea", false)) else IDs.T.WATER
 	for x in range(W):
 		var top: int = surface[x]
 		if top > SEA_LEVEL:
 			for y in range(SEA_LEVEL, top):
 				if tiles[y * W + x] == IDs.T.AIR:
-					tiles[y * W + x] = IDs.T.WATER
+					tiles[y * W + x] = sea
 	var n_lava: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.06, 2, world_seed + 149)
-	var t_lava: float = ore_threshold(0.55, WorldPack.gen("lava", 1.0), 0.15)
+	var t_lava: float = ore_threshold(0.55, WorldPack.gen("lava", float(Biomes.gen(biome, "lava", 1.0))), 0.15)
 	for x in range(W):
 		for y in range(126, H - 3):
 			var idx: int = y * W + x
@@ -383,7 +391,7 @@ func generate(p_seed: int) -> void:
 			continue
 		if x - last_tree_x < TREE_MIN_GAP:
 			continue
-		if rng.randf() < TREE_CHANCE * WorldPack.gen("trees", 1.0):
+		if rng.randf() < TREE_CHANCE * WorldPack.gen("trees", float(Biomes.gen(biome, "trees", 1.0))):
 			_place_tree(x, top, rng)
 			last_tree_x = x
 	# Трава и светящиеся кристаллы — только в пустые клетки над поверхностью.
@@ -394,7 +402,7 @@ func generate(p_seed: int) -> void:
 		if get_tile(x, top - 1) != IDs.T.AIR:
 			continue
 		var r: float = rng.randf()
-		if r < 0.045 and biome != Biomes.SNOW:
+		if r < 0.045 and biome != Biomes.SNOW and biome != Biomes.HELL:
 			set_tile_raw(x, top - 1, IDs.T.MOSS)
 		# r < 0.060 — раньше светокристалл на лугу. Теперь светильник один — фонарь, а
 		# фонари в поле не растут: бросок оставлен, чтобы мир на том же сиде не сдвинулся.
@@ -422,9 +430,12 @@ func generate(p_seed: int) -> void:
 	# --- 10a. Мурград — деревня котиков (docs/cats.md). После вентиляций и без
 	# ГСЧ мира: места вентиляций и остальной мир не сдвигаются.
 	_place_village()
+	# --- 10a+. Город котиков: ещё домики вдоль улиц, пекарня ближе всех к Мурграду.
+	_place_city_houses()
 	# --- 10a'. Озёра-оазисы с песчаными берегами (своё ГСЧ): воды больше, на берегах
-	# растут пальмы, в воде — живность.
-	_place_lakes()
+	# растут пальмы, в воде — живность. В Адском краю оазисов нет — там лава.
+	if not bool(Biomes.gen(biome, "lava_sea", false)):
+		_place_lakes()
 	# --- 10a''. Снежный мир: море и озёра сверху замёрзли — лёд.
 	if biome == "snow":
 		_freeze_water()
@@ -702,20 +713,25 @@ func fix_floating_near(cell: Vector2i) -> Array:
 	return fallen
 
 
-func _flatten(cx: int, half: int) -> void:
+func _flatten(cx: int, half: int, floor_y: int = -1) -> void:
 	## Расчищает площадку под базу: ровный грунт и открытое небо над ней.
+	## floor_y >= 0 — пол на этой высоте (долина в горах), иначе — по самой высокой клетке.
 	var base: int = H
 	for x in range(cx - half, cx + half + 1):
 		if x < 0 or x >= W:
 			continue
 		base = mini(base, surface[x])
+	if floor_y >= 0:
+		base = floor_y
 	for x in range(cx - half, cx + half + 1):
 		if x < 0 or x >= W:
 			continue
+		var old: int = surface[x]
 		surface[x] = base
 		for y in range(0, base):
 			set_tile_raw(x, y, IDs.T.AIR)
-		for y in range(base, mini(H, base + 16)):
+		var fill_to: int = base + 16 if floor_y < 0 else maxi(base + 16, old + 1)
+		for y in range(base, mini(H, fill_to)):
 			if y == base:
 				set_tile_raw(x, y, IDs.T.GRASS)
 			elif y <= base + 3:
@@ -1074,6 +1090,8 @@ var ruin_cache_ms: float = 0.0         # сколько генерация та�
 class RuinSign extends Node2D:
 	const SHOW_DIST: float = 160.0     # 10 клеток: руина шире 13 клеток, тайник — у середины
 	var title: String = ""
+	## Подсказка при первом подходе ("" — «Руина: «title»»): у деревни и пекарни своя.
+	var notice: String = ""
 	var alpha: float = 0.0
 	var announced: bool = false
 
@@ -1087,7 +1105,7 @@ class RuinSign extends Node2D:
 			queue_redraw()
 		if near and not announced:
 			announced = true
-			Game.notify("Руина: «%s»" % title, Color(1.0, 0.92, 0.7))
+			Game.notify(notice if notice != "" else "Руина: «%s»" % title, Color(1.0, 0.92, 0.7))
 
 	func _draw() -> void:
 		draw_rect(Rect2(-1.0, -3.0, 2.0, 11.0), Color(0.35, 0.33, 0.30))
@@ -4116,13 +4134,16 @@ func _clear_village() -> void:
 
 func _place_village() -> void:
 	_clear_village()
+	_village_floor = -1
 	var cx: int = _village_site()
+	if cx < 0:
+		cx = _village_valley()
 	if cx < 0:
 		return
 	# Деревья у края площадки — целиком: выравнивание срезало бы им пол-кроны.
 	for x in range(cx - VILLAGE_HALF - 3, cx + VILLAGE_HALF + 4):
 		_remove_tree_at(x)
-	_flatten(cx, VILLAGE_HALF)
+	_flatten(cx, VILLAGE_HALF, _village_floor)
 	var floor_y: int = surface[cx]
 	village_cell = Vector2i(cx, floor_y)
 	# Пол улицы и два ряда под ним (колодец к норе — справа, за улицей).
@@ -4193,10 +4214,82 @@ func _place_village() -> void:
 	village_decor.append(fountain)
 	var sign: RuinSign = RuinSign.new()
 	sign.title = "Мурград"
+	sign.notice = "Деревня котиков «Мурград»"
 	sign.z_index = 2
 	sign.position = cell_to_world(Vector2i(cx + 48, floor_y - 1))
 	add_world_node(sign)
 	_village_sign = sign
+
+
+## Город котиков (Biomes.CITY, «густой город и пекарня»): ещё домики горожан по обе
+## стороны от Мурграда — на ровных площадках, с садиками и фонарями между ними; первый
+## справа от деревни — пекарня с вывеской (печь: вишнёвый пирог, HouseInterior.bake).
+## Своё ГСЧ — остальной мир не сдвигается. База, площадка деревни и море — мимо.
+const CITY_SALT: int = 0x43495459   # «CITY»
+var bakery: VillageHouse = null
+
+
+func _place_city_houses() -> void:
+	bakery = null
+	var want: int = int(Biomes.gen(biome, "houses", 0))
+	if want <= 0:
+		return
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ CITY_SALT
+	var vx: int = village_cell.x if village_cell.x >= 0 else W / 2
+	# Справа от деревни, потом слева — к краям мира.
+	var starts: Array = [[vx + VILLAGE_HALF + 6, 1], [vx - VILLAGE_HALF - 6, -1]]
+	var placed: int = 0
+	for s in starts:
+		var x: int = int(s[0])
+		var dir: int = int(s[1])
+		while placed < want and x > 20 and x < W - 20:
+			var style: int = VillageHouse.BAKERY_STYLE if bakery == null and dir > 0 \
+					else int(VillageHouse.TOWN_STYLES[r.randi() % VillageHouse.TOWN_STYLES.size()])
+			var h: VillageHouse = VillageHouse.new()
+			h.style = style
+			h.generate(r.randi(), r.randi_range(10, 13))
+			var fp: Vector2i = h.footprint()
+			var wc: int = fp.y - fp.x
+			var left_lot: int = x if dir > 0 else x - wc
+			var cx: int = left_lot + wc / 2
+			var near_base: bool = absi(cx - W / 2) < 26 + wc / 2
+			var wet: bool = surface[clampi(cx, 0, W - 1)] >= SEA_LEVEL - 1
+			if near_base or wet:
+				x += dir * (wc + 4)
+				continue
+			for xx in range(left_lot - 2, left_lot + wc + 3):
+				_remove_tree_at(xx)
+			_flatten(cx, wc / 2 + 1)
+			var floor_y: int = surface[cx]
+			h.place(Vector2(float((left_lot - fp.x) * TILE), float(floor_y * TILE)))
+			add_world_node(h)
+			village_houses.append(h)
+			protected_rects.append(Rect2i(left_lot, floor_y, wc, 2))
+			if style == VillageHouse.BAKERY_STYLE:
+				bakery = h
+				var sign: RuinSign = RuinSign.new()
+				sign.title = "Пекарня"
+				sign.notice = "Пекарня: печь внутри — вишни и уголь в пирог"
+				sign.z_index = 2
+				sign.position = cell_to_world(Vector2i(left_lot - 1, floor_y - 1))
+				add_world_node(sign)
+				village_decor.append(sign)
+			placed += 1
+			# Фонарь на столбике между участками — обычный фонарь-светильник на кронштейне.
+			var lx: int = left_lot + wc + 1 if dir > 0 else left_lot - 2
+			if lx > 2 and lx < W - 3 and absi(surface[lx] - floor_y) <= 1:
+				var lamp: VillageLamp = VillageLamp.new()
+				lamp.position = Vector2(float(lx * TILE) + TILE * 0.5, float(surface[lx] * TILE))
+				var lc: Vector2i = Vector2i(lx + 1, surface[lx] - VillageLamp.LANTERN_ROW)
+				if get_tile_v(lc) != IDs.T.AIR:
+					lamp.side = -1
+					lc = Vector2i(lx - 1, surface[lx] - VillageLamp.LANTERN_ROW)
+				add_world_node(lamp)
+				village_decor.append(lamp)
+				if get_tile_v(lc) == IDs.T.AIR:
+					set_tile_raw(lc.x, lc.y, IDs.T.LIGHT_CRYSTAL)
+			x += dir * (wc + r.randi_range(3, 6))
 
 
 ## Улица Мурграда: участки разной ширины (у кого-то домик-крошка, у кого-то дом с
@@ -4405,6 +4498,51 @@ func _village_site() -> int:
 		if hi - lo < best_rough:
 			best_rough = hi - lo
 			best = cx
+	return best
+
+
+## Пол деревни-долины (_village_valley) или -1 — обычное выравнивание по верху.
+var _village_floor: int = -1
+
+
+## Горы (Biomes.GEN peaks): вершины выше небесного островка — ровного места нет ни у
+## одного кандидата. Тогда деревня — в долине: площадка срезается вниз до средней
+## высоты (не ниже, чем нужно островку над ней), по краям — скальные стены долины.
+## Вода и руины — как в _village_site. -1 — и так места нет.
+func _village_valley() -> int:
+	var best: int = -1
+	var best_rough: int = 1 << 30
+	var sky_floor: int = int(VILLAGE_SKY[2]) + 14
+	for off in VILLAGE_OFFSETS:
+		var cx: int = W / 2 + off
+		if cx - VILLAGE_HALF < 4 or cx + VILLAGE_HALF > W - 5:
+			continue
+		var lo: int = H
+		var hi: int = 0
+		var sum: int = 0
+		for x in range(cx - VILLAGE_HALF, cx + VILLAGE_HALF + 1):
+			lo = mini(lo, surface[x])
+			hi = maxi(hi, surface[x])
+			sum += surface[x]
+		if hi > SEA_LEVEL:
+			continue
+		var floor_y: int = clampi(int(round(float(sum) / float(2 * VILLAGE_HALF + 1))), sky_floor, SEA_LEVEL - 1)
+		var blocked: bool = false
+		for rc in ruin_caches:
+			if absi(int(rc.get("cx", -999)) - cx) <= VILLAGE_HALF + 8 \
+					and int(rc.get("floor", 999)) <= floor_y + int(VILLAGE_BURROW[2]) + 8:
+				blocked = true
+				break
+		for v in vents:
+			if absi(v.x - cx) <= VILLAGE_HALF + 2 and v.y <= floor_y + int(VILLAGE_BURROW[2]) + 4:
+				blocked = true
+				break
+		if blocked:
+			continue
+		if hi - lo < best_rough:
+			best_rough = hi - lo
+			best = cx
+			_village_floor = floor_y
 	return best
 
 

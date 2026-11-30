@@ -40,6 +40,8 @@ static func mode_of(b: String) -> String:
 			return "snow"
 		Biomes.MUSHROOM:
 			return "spores"
+		Biomes.HELL:
+			return "embers"   # Адский край: искры и пепел поднимаются от лавы
 	return ""
 
 
@@ -100,6 +102,16 @@ func _draw() -> void:
 				draw_rect(Rect2(p + Vector2(-2.0, s * 0.5 - 1.0), Vector2(s + 4.0, 2.0)), Color(c, c.a * 0.5))
 		return
 	var night: float = _night()
+	if mode == "embers":
+		for e in _spores:
+			var es: float = float(e[3]) * 2.0
+			var flick: float = 0.55 + 0.45 * sin(_t * 7.0 + float(e[4]) * 5.0)
+			var ec: Color = Color("#FFB040") if int(float(e[4]) * 3.0) % 3 != 0 else Color("#FF6A2A")
+			if int(float(e[4]) * 7.0) % 5 == 0:
+				ec = Color("#8A7E7A")   # пепел
+			ec.a = (0.45 + 0.4 * flick) * _fade
+			draw_rect(Rect2(Vector2(float(e[0]) * sz.x, float(e[1]) * sz.y).round(), Vector2(es, es)), ec)
+		return
 	for s2 in _spores:
 		var ss: float = float(s2[3]) * 2.0
 		var sc: Color = Color("#E6D6FF") if int(float(s2[4]) * 3.0) % 3 != 0 else Color("#7FE6D2")
