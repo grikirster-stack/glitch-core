@@ -4,7 +4,7 @@ extends ScenarioBase
 ##  * переход ночи в утро (Game.advance_clock) запускает работу рассвета;
 ##  * руда в тумане отрастает по кусочку — за несколько кадров, а не одним;
 ##  * итог тот же, что у прежнего regrow_ores (тот же ГСЧ и очередь руд);
-##  * на лугах вдали от героя вырастают деревья, у героя — нет.
+##  * на лугах вдали от героя вырастают ростки новых деревьев, у героя — нет.
 
 
 func run() -> void:
@@ -45,19 +45,16 @@ func run() -> void:
 	finish()
 
 
-## Стволы у земли (нижняя клетка TREE на твёрдом).
+## Живые деревья-растения (сакуры, яблони, ёлочки, грибы; свечников из тайлов нет).
 func _trunks() -> int:
-	var n: int = 0
-	for x in World.W:
-		var top: int = World.surface[x]
-		if World.get_tile(x, top - 1) == IDs.T.TREE:
-			n += 1
-	return n
+	return _trunks_near(World.W / 2, World.W)
 
 
 func _trunks_near(cx: int, r: int) -> int:
 	var n: int = 0
-	for x in range(maxi(0, cx - r), mini(World.W, cx + r + 1)):
-		if World.get_tile(x, World.surface[x] - 1) == IDs.T.TREE:
+	for p in World.plants:
+		if not is_instance_valid(p) or not p.alive or String(p.kind) == "bush":
+			continue
+		if absi(World.world_to_cell(p.global_position).x - cx) <= r:
 			n += 1
 	return n

@@ -1161,6 +1161,8 @@ func chop_plant(p, i: int) -> String:
 	var plant = World.plants[i]
 	if not is_instance_valid(plant) or not bool(plant.alive):
 		return ""
+	if bool(plant.get("no_chop")):
+		return "Эта сакура держит лиану к Звездочёту — её не рубят."
 	var info: Dictionary = _plant_info(i)
 	var at: Vector2 = plant.global_position + Vector2(0.0, -10.0)
 	var grown_up: bool = bool(plant.call("grown"))
@@ -1213,6 +1215,15 @@ func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
 		_send_flora()
 		_flora_dirty = false
 	return ""
+
+
+## Мир сам посадил росток (рассвет, World.regrow_trees): плоды — пусто, клиентам —
+## новый список растений.
+func note_planted() -> void:
+	_ensure_flora()
+	flora[flora.size() - 1] = 0
+	_flora_dirty = true
+	_flora_send_t = 0.0
 
 
 ## Вид растения i (Plant.KINDS) — через узел: без типа Plant (цикл автозагрузок).

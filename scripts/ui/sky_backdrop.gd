@@ -64,7 +64,7 @@ const SKY_NIGHT_CITY: Array[Color] = [Color("#141024"), Color("#30244A")]
 const FAR_CITY: Color = Color("#C8A8B8")
 const FAR2_CITY: Color = Color("#A888A0")
 
-## Ширина периода силуэтов, px мира: дальний план (мезы) и средний (исполины).
+## Ширина периода силуэтов, px мира: дальний план (даль края) и средний (деревья).
 const FAR_W: int = 640
 const FAR_H: int = 96
 const MID_W: int = 960
@@ -227,7 +227,7 @@ void fragment() {
 				col = fm < 1.5 ? far2 : (fm < 2.5 ? far1 : far_alt);
 			}
 		}
-		// 6. Средний план: исполинские свечники; ночью светятся кончики пластинок.
+		// 6. Средний план: деревья края (сакуры, ёлочки, грибы); ночью светятся огоньки.
 		int my = int(hz) + 6 - p.y;
 		if (my > 0 && my <= MID_H) {
 			int mx = imod(p.x + int(floor(cam.x * par.y)), MID_W);
@@ -288,8 +288,6 @@ func _ready() -> void:
 	_view.draw.connect(func() -> void: stat_redraws += 1)
 	add_child(_view)
 	_build_palettes()
-	_mat.set_shader_parameter("far_mask", ImageTexture.create_from_image(_bake_far()))
-	_mat.set_shader_parameter("mid_mask", ImageTexture.create_from_image(_bake_mid()))
 	_mat.set_shader_parameter("sea", float(World.SEA_LEVEL * World.TILE))
 	_mat.set_shader_parameter("par_hor", PAR_HORIZON)
 	_mat.set_shader_parameter("par", Vector3(PAR_FAR, PAR_MID, PAR_SPORES))
@@ -388,6 +386,11 @@ func _set_walls() -> void:
 ## Цвета неба и силуэтов по фазам — формулы концепта (style_concepts.gd).
 func _build_palettes() -> void:
 	_pal.clear()
+	if _mask_biome != World.biome:
+		# Силуэты дальнего и среднего плана — свои у края (новые деревья, горы, грибы).
+		_mask_biome = World.biome
+		_mat.set_shader_parameter("far_mask", ImageTexture.create_from_image(_bake_far(_mask_biome)))
+		_mat.set_shader_parameter("mid_mask", ImageTexture.create_from_image(_bake_mid(_mask_biome)))
 	_pal_biome = World.biome
 	var s_dark: Color = DB.pal("s_dark")
 	var far: Color = FAR
@@ -447,8 +450,14 @@ func _build_palettes() -> void:
 				"far2": f2, "mid1": m1, "mid2": m2})
 
 
-## Маска дальнего плана FAR_W×FAR_H (низ — горизонт): 1 холмы, 2 и 3 — мезы двух тонов.
-func _bake_far() -> Image:
+## Край, под который запечены силуэты (новый мир — новые силуэты).
+var _mask_biome: String = "-"
+
+
+## Маска дальнего плана FAR_W×FAR_H (низ — основание): холмы и даль края —
+## круглые кроны далёких деревьев (луг, Город), вершины (Снег, Горы), шляпки
+## грибов (Грибной лес), скалы-столбы (Адский край). 40 — холмы, 80/120 — два тона.
+func _bake_far(b: String = "") -> Image:
 	var img: Image = Image.create_empty(FAR_W, FAR_H, false, Image.FORMAT_L8)
 	img.fill(Color(0, 0, 0))
 	var by: int = FAR_H
@@ -458,18 +467,62 @@ func _bake_far() -> Image:
 		var sw: int = 6 + int(_h(i, 3, 61) * 6) * 2
 		var cw: int = sw * 3 + int(_h(i, 4, 61) * 16)
 		var v: Color = Color8(80, 80, 80) if i % 2 == 0 else Color8(120, 120, 120)
-		for dx in [0, -FAR_W, FAR_W]:   # шов периода: края мезы переносим на другую сторону
-			img.fill_rect(Rect2i(mx + dx, by - mh, sw, mh), v)
-			img.fill_rect(Rect2i(mx + dx - (cw - sw) / 2, by - mh - 6, cw, 6), v)
-			img.fill_rect(Rect2i(mx + dx - (cw - sw) / 2 + 4, by - mh - 10, cw - 8, 4), v)
+		for dx in [0, -FAR_W, FAR_W]:   # шов периода: края переносим на другую сторону
+			var x0: int = mx + dx
+			match b:
+				Biomes.SNOW, Biomes.MOUNTAINS:
+					# Вершина ступенями: каждая ступень уже и выше.
+					var steps: int = 6
+					for k in steps:
+						var half: int = int(float(cw) * 0.5 * (1.0 - float(k) / float(steps)))
+						img.fill_rect(Rect2i(x0 - half, by - mh * (k + 1) / steps - 4, half * 2, mh / steps + 4), v)
+				Biomes.MUSHROOM:
+					img.fill_rect(Rect2i(x0, by - mh, sw / 2 + 2, mh), v)
+					_dome(img, x0 + sw / 4 + 1, by - mh, cw / 2, 10, v)
+				Biomes.HELL:
+					img.fill_rect(Rect2i(x0, by - mh, sw, mh), v)
+					img.fill_rect(Rect2i(x0 - 3, by - mh - 4, sw + 6, 4), v)
+				_:
+					# Далёкое дерево: короткий ствол и пышная круглая крона из кругов.
+					var r0: int = 8 + cw / 6
+					var cy0: int = by - mh / 3 - r0
+					img.fill_rect(Rect2i(x0 - 1, cy0, 3, by - cy0), v)
+					_disc(img, x0, cy0, r0, v)
+					_disc(img, x0 - r0 * 2 / 3, cy0 + r0 / 3, r0 * 2 / 3, v)
+					_disc(img, x0 + r0 * 2 / 3, cy0 + r0 / 4, r0 * 2 / 3, v)
 	for x in range(0, FAR_W, 4):
 		var hh: int = 6 + int((sin(TAU * float(x) / float(FAR_W) * 3.0) * 0.5 + 0.5) * 8.0 + _h(x / 4, 0, 62) * 4.0)
 		img.fill_rect(Rect2i(x, by - hh, 4, hh), Color8(40, 40, 40))
 	return img
 
 
-## Маска среднего плана MID_W×MID_H (низ — основание): 1 исполин, 2 блик, 3 кончик пластинки.
-func _bake_mid() -> Image:
+## Купол из прямоугольников: центр cx, низ y, полуширина half, высота h (h < 0 —
+## купол вниз, низ кроны). Маски — только fill_rect.
+static func _dome(img: Image, cx: int, y: int, half: int, h: int, v: Color) -> void:
+	var rows: int = absi(h)
+	if rows == 0 or half <= 0:
+		return
+	for k in rows:
+		var f: float = float(k) / float(rows)
+		var w: int = int(float(half) * sqrt(maxf(0.0, 1.0 - f * f)))
+		var yy: int = y - k - 1 if h > 0 else y + k
+		img.fill_rect(Rect2i(cx - w, yy, w * 2, 1), v)
+
+
+## Круг из прямоугольников-строк (маски — только fill_rect).
+static func _disc(img: Image, cx: int, cy: int, r: int, v: Color) -> void:
+	if r <= 0:
+		return
+	for dy in range(-r, r + 1):
+		var w: int = int(sqrt(float(r * r - dy * dy)))
+		img.fill_rect(Rect2i(cx - w, cy + dy, w * 2 + 1, 1), v)
+
+
+## Маска среднего плана MID_W×MID_H (низ — основание): 1 силуэт, 2 светлый бок,
+## 3 огонёк (ночью светится). Новые деревья края: сакуры и яблони с круглыми кронами
+## (луг, Город), ёлочки со снегом (Снег, Горы), гигантские грибы в пятнышках (Грибной
+## лес, Адский край) — как растения мира, а не прежние свечники.
+func _bake_mid(b: String = "") -> Image:
 	var img: Image = Image.create_empty(MID_W, MID_H, false, Image.FORMAT_L8)
 	img.fill(Color(0, 0, 0))
 	var c1: Color = Color8(40, 40, 40)
@@ -479,15 +532,42 @@ func _bake_mid() -> Image:
 	for i in 6:
 		var mx: int = 60 + i * 160 + int(_h(i, 1, 71) * 60.0)
 		var mh: int = 64 + int(_h(i, 2, 71) * 40.0)
-		img.fill_rect(Rect2i(mx, by - mh, 8, mh), c1)
-		img.fill_rect(Rect2i(mx + 6, by - mh, 2, mh), c2)
-		img.fill_rect(Rect2i(mx - 22, by - mh - 8, 52, 8), c1)
-		img.fill_rect(Rect2i(mx - 18, by - mh - 12, 44, 4), c2)
-		img.fill_rect(Rect2i(mx - 12, by - mh + 22, 32, 5), c1)
-		for k in 6:
-			var gl: int = 4 + (k % 3) * 3
-			img.fill_rect(Rect2i(mx - 20 + k * 9, by - mh, 1, gl), c1)
-			img.fill_rect(Rect2i(mx - 20 + k * 9, by - mh + gl, 1, 1), c3)
+		match b:
+			Biomes.SNOW, Biomes.MOUNTAINS:
+				# Ёлочка: ствол и четыре яруса, светлый край — снег на лапах.
+				img.fill_rect(Rect2i(mx - 3, by - 14, 6, 14), c1)
+				for k in 4:
+					var half: int = 34 - k * 7
+					var ty: int = by - 14 - k * (mh / 5)
+					for r in 14:
+						var w: int = int(float(half) * float(r) / 14.0) + 2
+						img.fill_rect(Rect2i(mx - w, ty - 14 + r, w * 2, 1), c1)
+					img.fill_rect(Rect2i(mx - half / 2, ty - 15 + 7, half, 1), c2)
+			Biomes.MUSHROOM, Biomes.HELL:
+				# Гигантский гриб: толстая ножка, купол-шляпка, пятнышки светятся ночью.
+				img.fill_rect(Rect2i(mx - 5, by - mh, 10, mh), c1)
+				img.fill_rect(Rect2i(mx + 3, by - mh, 2, mh), c2)
+				_dome(img, mx, by - mh + 4, 42, 30, c1)
+				for k in 5:
+					var sx: int = mx - 28 + k * 13
+					var sy: int = by - mh - 6 - int(_h(i, k, 73) * 16.0)
+					img.fill_rect(Rect2i(sx, sy, 3, 2), c3)
+			_:
+				# Сакура или яблоня: короткий ствол, пышная круглая крона из кругов
+				# (как у растений мира), светлый бок слева сверху, огоньки-цветы.
+				var r1: int = 22 + int(_h(i, 3, 71) * 8.0)
+				var cy: int = by - mh + r1
+				img.fill_rect(Rect2i(mx - 4, cy, 8, by - cy), c1)
+				img.fill_rect(Rect2i(mx + 2, cy, 2, by - cy), c2)
+				_disc(img, mx, cy, r1, c1)
+				_disc(img, mx - r1 * 3 / 4, cy + r1 / 3, r1 * 3 / 4, c1)
+				_disc(img, mx + r1 * 3 / 4, cy + r1 / 4, r1 * 3 / 4, c1)
+				_disc(img, mx - r1 / 3, cy - r1 / 2, r1 * 2 / 3, c1)
+				_disc(img, mx - r1 / 2, cy - r1 / 2, r1 / 3, c2)
+				for k in 5:
+					var fx: int = mx - r1 + int(_h(i, k, 74) * float(r1 * 2))
+					var fy: int = cy - r1 / 2 + int(_h(i, k, 75) * float(r1))
+					img.fill_rect(Rect2i(fx, fy, 2, 2), c3)
 	return img
 
 

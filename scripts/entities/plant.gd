@@ -54,6 +54,8 @@ const SHADOW: Color = Color(0, 0, 0, 0.22)
 var kind: String = "apple"
 var index: int = 0
 ## Растёт (срубили — false: узел остаётся, чтобы номера растений не съезжали по сети).
+## Дерево не рубят (сакура на островке звездочёта держит лиану, World._place_plants).
+var no_chop: bool = false
 var alive: bool = true
 ## Когда посажено (Game.game_time); −1 — выросло само при создании мира.
 var born: float = -1.0
