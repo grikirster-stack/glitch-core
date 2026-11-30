@@ -8,7 +8,8 @@ import time
 
 class PlayerSession:
     def __init__(self, godot, project, directory, *, nick, look, role="single",
-                 seed=31337, port=24700, movie=False, fps=30, resolution="1280x720"):
+                 seed=31337, port=24700, movie=False, fps=30, resolution="1280x720",
+                 harness="res://tools/llm_play.gd"):
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=False)
         self.seq = 0
@@ -28,7 +29,7 @@ class PlayerSession:
             cmd += ["--headless"]
             if role == "single":
                 cmd += ["--fixed-fps", str(fps)]
-        cmd += ["--script", "res://tools/llm_play.gd", "--", f"--mp={role}",
+        cmd += ["--script", str(harness), "--", f"--mp={role}",
                 f"--nick={nick}", f"--look={look}", f"--seed={seed}", f"--port={port}",
                 f"--res={resolution}", f"--io={self.directory.as_posix()}"]
         if role == "single":

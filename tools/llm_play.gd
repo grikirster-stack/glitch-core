@@ -24,6 +24,9 @@ var _look: int = 0
 var _step: bool = false
 var _start_frame: int = 0
 var _route_target := Vector2i(-1, -1)
+var _inspect_cell := Vector2i(-1, -1)
+var _shaft_rect := Rect2i()
+var _dig_only := Vector2i(-1, -1)
 var _role: String = "single"
 var _nick: String = "Пятныш"
 var _port: int = 24700
@@ -46,6 +49,17 @@ var _cur_buttons: Dictionary = {}
 var _cur_screen: Vector2 = Vector2(-1.0, -1.0)
 var _tick: int = 0
 var _last_status: int = 0
+var _watch: bool = false
+var _guarding: bool = false
+var _guard_events: Array = []
+var _last_guard: String = ""
+var _raid_notice: String = ""
+var _skills_db: GDScript
+var _profile_db: GDScript
+var _balance: GDScript
+var _pack: GDScript
+var _requested_input: Dictionary = {}
+var _footing_note: String = ""
 
 
 func _initialize() -> void:
@@ -84,6 +98,10 @@ func _initialize() -> void:
 		quit(2)
 		return
 	ids = load("res://scripts/core/ids.gd")
+	_skills_db = load("res://scripts/core/skills.gd")
+	_profile_db = load("res://scripts/core/profile.gd")
+	_balance = load("res://scripts/core/balance.gd")
+	_pack = load("res://scripts/world/world_pack.gd")
 	_boot.call_deferred()
 
 
@@ -203,10 +221,19 @@ func _control_loop() -> void:
 					return
 			if cmd != null:
 				_last_seq = int(cmd.get("seq", 0))
+				_watch = bool(cmd.get("watch", _watch))
 				if cmd.get("quit", false):
 					quit()
 					return
 				var target = cmd.get("route_to", [])
+				var point = cmd.get("inspect_cell", [])
+				var shaft = cmd.get("shaft_view", null)
+				if shaft is Dictionary:
+					_shaft_rect = Rect2i(int(shaft.left), int(shaft.top), 2, clampi(int(shaft.depth) + 1, 1, 65))
+				elif shaft is bool and not shaft:
+					_shaft_rect = Rect2i()
+				if point is Array and point.size() == 2:
+					_inspect_cell = Vector2i(int(point[0]), int(point[1]))
 				if target is Array and target.size() == 2:
 					_route_target = Vector2i(int(target[0]), int(target[1]))
 				_start_frame = Engine.get_process_frames()
@@ -232,6 +259,8 @@ func _next_action() -> void:
 			"start_frame": _start_frame, "end_frame": Engine.get_process_frames(), "status": state})
 		return
 	var a: Dictionary = _queue.pop_front()
+	var only = a.get("dig_only", [])
+	_dig_only = Vector2i(int(only[0]), int(only[1])) if only is Array and only.size() == 2 else Vector2i(-1, -1)
 	if a.has("zoom") and player.get("view_zoom") != null:
 		player.get("view_zoom").zoom_to(float(a["zoom"]))
 	if a.has("hud") and hud != null:
@@ -251,7 +280,7 @@ func _next_action() -> void:
 				var click := InputEventMouseButton.new()
 				click.position = Vector2(float(pos[0]), float(pos[1]))
 				click.global_position = click.position
-				click.button_index = MOUSE_BUTTON_LEFT
+				click.button_index = int(a.get("button", MOUSE_BUTTON_LEFT))
 				click.pressed = down
 				root.push_input(click, true)
 	_cur_keys = _to_int_dict(a.get("keys", {}))
@@ -278,7 +307,126 @@ func _apply_input(keys: Dictionary, mouse: Vector2, buttons: Dictionary, screen:
 	# Экранный курсор — для кликов по панелям UI (крафт, инвентарь).
 	if screen.x >= 0.0:
 		ti["screen_mouse"] = screen
-	player.set("test_input", ti)
+	_requested_input = ti
+	player.set("test_input", _safe_input(ti) if _watch else ti)
+
+
+# Число клеток свободного падения от лап до первой поверхности. Короткий корешок
+# по дороге не считается посадкой. У удаляемого из-под ног блока проверяем дно под ним.
+func _landing(x: int, foot: float, skip: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+	var start := floori((foot + 0.1) / world.TILE)
+	for y in range(start, start + 41):
+		var c := Vector2i(x, y)
+		if c == skip:
+			continue
+		var tile: int = world.get_tile_v(c)
+		var wet: bool = tile == ids.T.WATER
+		var lava: bool = tile == ids.T.LAVA
+		if not wet and not lava and not world.is_solid_cell(c):
+			continue
+		var tiles := maxf(0.0, (y * world.TILE - foot) / world.TILE)
+		var soft: bool = wet or root.get_node("DB").tile_bouncy(tile)
+		var dmg := 0.0 if soft else maxf(0, roundi(tiles) - _balance.FALL_SAFE_TILES) * float(_balance.FALL_DMG_PER_TILE) * float(_pack.fall_damage())
+		return {"cell": [x,y], "drop": snappedf(tiles, 0.1), "damage": dmg, "unsafe": lava or dmg > 0.0,
+			"surface": "lava" if lava else ("water" if wet else ("cap" if soft else "solid"))}
+	return {"cell": [], "drop": 40, "damage": null, "unsafe": true, "surface": "unknown"}
+
+
+func _vines(c: Vector2i, radius: int) -> Array:
+	var found: Array = []
+	for i in world.lianas.size():
+		var v: Vector3i = world.lianas[i]
+		if absi(c.x - v.x) > radius or c.y < v.y - radius or c.y > v.y + v.z + radius:
+			continue
+		var length: int = world.liana_len(i)
+		if length > 0:
+			found.append({"x": v.x, "top": v.y, "bottom": v.y + length - 1})
+	return found
+
+
+func _footing_status() -> Dictionary:
+	var c: Vector2i = world.world_to_cell(player.global_position)
+	var foot: float = player.global_position.y + player.SIZE.y * 0.5
+	return {"safe_tiles": _balance.FALL_SAFE_TILES, "damage_per_tile": _balance.FALL_DMG_PER_TILE * _pack.fall_damage(),
+		"left": _landing(c.x-1, foot), "below": _landing(c.x, foot), "right": _landing(c.x+1, foot),
+		"vines": _vines(c, 24), "holding_vine": player._liana_hold, "decision": _footing_note,
+		"last_tiles": player.last_fall_tiles, "last_damage": player.last_fall_damage}
+
+
+func _footing_event(what: String) -> void:
+	if _footing_note != what:
+		_notice(what)
+	_footing_note = what
+
+
+func _safe_input(raw: Dictionary) -> Dictionary:
+	if player.house != null or player.dead or player.gliding or player.in_water() or ui.blocking():
+		return raw
+	var keys: Dictionary = raw["keys"].duplicate()
+	var buttons: Dictionary = raw.mouse_buttons.duplicate()
+	var pos: Vector2 = player.global_position
+	var c: Vector2i = world.world_to_cell(pos)
+	var foot: float = pos.y + player.SIZE.y * 0.5
+	var side := int(bool(keys.get(KEY_D) or keys.get(KEY_RIGHT))) - int(bool(keys.get(KEY_A) or keys.get(KEY_LEFT)))
+	var below := _landing(c.x, foot)
+	var reason := ""
+	if not _guarding and buttons.get(MOUSE_BUTTON_LEFT) and _dig_only.x >= 0 and player.dig_target(raw.mouse) != _dig_only:
+		buttons.erase(MOUSE_BUTTON_LEFT)
+	# На длинной лиане не отпускать хват над обрывом. Вниз — S вплоть до земли.
+	if below.unsafe and world.liana_at(pos) and (player._liana_hold or not player.on_ground):
+		var exit_safe := false
+		if side and not world.is_solid_cell(c + Vector2i(side, 0)):
+			for n in [1, 2]:
+				var ledge := _landing(c.x + n * side, foot)
+				if not ledge.unsafe and ledge.drop <= 2.0:
+					exit_safe = true
+					break
+		if not exit_safe:
+			for k in [KEY_SPACE, KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT]:
+				keys.erase(k)
+			if not player._liana_hold and not keys.get(KEY_W) and not keys.get(KEY_UP):
+				keys[KEY_S] = true
+			reason = "hold_vine"
+	elif side and not player.climbing:
+		var friction: float = player.FRICTION * (player.ICE_GRIP if player.on_ice() else 1.0)
+		var brake: float = player.vel.x * player.vel.x / (2.0 * friction)
+		var ahead := floori((pos.x + side * (player.SIZE.x * 0.5 + 4.0 + brake)) / world.TILE)
+		for x in range(c.x + side, ahead + side, side):
+			if not _landing(x, foot).unsafe:
+				continue
+			var reachable := false
+			for vine in _vines(c, 3):
+				if (vine.x - c.x) * side < 0 or vine.top > c.y or vine.bottom < c.y:
+					continue
+				# Спуск годится, только если от нижнего конца до опоры безопасно.
+				if absi(vine.x - c.x) <= 2 and not _landing(vine.x, (vine.bottom + 1) * world.TILE).unsafe:
+					reachable = true
+					break
+			# В воздухе новый пробел раскрывает имеющиеся крылья. До фактического
+			# раскрытия горизонтальный ввод всё ещё проверяется по кромке.
+			if player.on_ground or not player.has_elytra() or not player._can_glide():
+				keys.erase(KEY_SPACE)
+			keys.erase(KEY_W)
+			keys.erase(KEY_UP)
+			if reachable:
+				keys[KEY_S] = true
+				reason = "approach_vine"
+			else:
+				for k in [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_SHIFT]:
+					keys.erase(k)
+				reason = "stop_at_drop"
+			break
+	if buttons.get(MOUSE_BUTTON_LEFT) and raw.mouse.y > pos.y and player.on_ground:
+		var block: Vector2i = player.dig_target(raw.mouse)
+		var floor_y := floori((foot + 0.2) / world.TILE)
+		if block.y == floor_y and absf((block.x + 0.5) * world.TILE - pos.x) < world.TILE and _landing(block.x, foot, block).unsafe:
+			buttons.erase(MOUSE_BUTTON_LEFT)
+			reason = "keep_floor"
+	if reason != "":
+		_footing_event(reason)
+	else:
+		_footing_note = ""
+	return raw.merged({"keys": keys, "mouse_buttons": buttons}, true)
 
 
 func _to_int_dict(d) -> Dictionary:
@@ -397,6 +545,28 @@ func _write_status() -> Dictionary:
 		var nearby := _threats()
 		st["threats"] = nearby.filter(func(t): return t.kind == "phantom" and t.d < 160.0).size()
 		st["nearby_threats"] = nearby
+		st["movement"] = {"wall_left": player.touching_wall(-1), "wall_right": player.touching_wall(1),
+			"climbing": player.climbing, "ground": player.on_ground, "water": player.in_water(),
+			"ice": player.on_ice(), "cap": player.on_cap(), "liana": world.liana_at(pos),
+			"ladder": player.get("_on_ladder"), "elytra": player.has_elytra(), "can_glide": player._can_glide(),
+			"gliding": player.gliding, "boosting": player.boosting(), "fatigue": player.fatigue, "air": player.air,
+			"shift_key": KEY_SHIFT}
+		st["danger"] = {"night": game.is_night(), "relay": game.relay_active,
+			"raid": ["quiet", "warning", "contact", "over"][game.raid_phase], "number": game.raid_number,
+			"remaining": game.raid_remain, "target": [game.raid_target.x, game.raid_target.y],
+			"announcement": str(hud.raid_line) if hud != null else "", "emp_cd": player.emp_cd,
+			"watch": _watch, "events": _guard_events.duplicate()}
+		st["training"] = _training_status()
+		st["rest"] = _rest_status()
+		st["footing"] = _footing_status()
+		if _shaft_rect.has_area():
+			st["shaft_view"] = _shaft_status()
+		if _inspect_cell.x >= 0 and world.in_bounds(_inspect_cell.x, _inspect_cell.y):
+			var tile: int = world.get_tile_v(_inspect_cell)
+			st["inspected"] = {"cell": [_inspect_cell.x, _inspect_cell.y], "tile": tile,
+				"solid": world.is_solid_cell(_inspect_cell), "panel": tile == ids.T.ROOM_PANEL, "air": tile == ids.T.AIR,
+				"reachable": player.dig_target(world.cell_to_world(_inspect_cell)) == _inspect_cell,
+				"hard": root.get_node("DB").tile_hard(tile)}
 		st["panel"] = _panel_status()
 		if _route_target.x >= 0:
 			st["route"] = _route()
@@ -471,7 +641,68 @@ func _panel_status() -> Dictionary:
 			var center: Vector2 = panel.get_global_transform_with_canvas() * panel._recipe_row_rect(i - first).get_center()
 			rows.append({"item": rec.out, "name": _item_name(rec.out), "status": panel._recipe_code(rec),
 				"click": [center.x, center.y]})
-	return {"open": panel != null and panel.visible, "recipes": rows}
+	return {"open": panel != null and panel.visible, "recipes": rows,
+		"scroll": panel.scroll, "max_scroll": panel._max_scroll() if panel.visible else 0}
+
+
+func _training_status() -> Dictionary:
+	var fish: int = _profile_db.read_fish(_skills_db.profile_path)
+	var menu = ui.pause
+	var open: bool = menu != null and menu.visible and menu.skills_box.visible
+	var options: Array = []
+	for s in _skills_db.LIST:
+		var lv: int = _skills_db.level(player.skills, s.id)
+		var price: int = _skills_db.next_price(player.skills, s.id)
+		var option := {"id": s.id, "name": s.name, "level": lv, "price": price,
+			"affordable": price > 0 and fish >= price, "next": _skills_db.effect_text(s.id, lv + 1) if price else ""}
+		if open:
+			for row in menu.skill_rows:
+				if row.id == s.id:
+					var btn: Button = row.buy
+					var xy := btn.get_global_transform_with_canvas() * (btn.size * 0.5)
+					option["click"] = [xy.x, xy.y]
+					break
+		options.append(option)
+	return {"fish": fish, "open": open, "skills": options}
+
+
+func _rest_status() -> Dictionary:
+	var shelters: Array = []
+	for h in world.village_houses:
+		if is_instance_valid(h):
+			var door: Vector2 = h.door_pos()
+			shelters.append({"at": [door.x,door.y], "cell": _cell_of(door), "owner": h.owner_index()})
+	var room := {}
+	if player.house != null and player.house.interior != null:
+		var inside = player.house.interior
+		var door: Vector2 = inside.door_spawn()
+		room = {"door":[door.x,door.y],"ladder_x":inside.ladder_x(), "bed":[]}
+		for item in inside.items:
+			if item.kind == "bed":
+				var pos: Vector2 = inside.item_pos(item)
+				room.bed = [pos.x,pos.y]
+				break
+	return {"enabled":game.fatigue_on(), "fatigue":player.fatigue, "tired_at":_balance.FATIGUE_TIRED,
+		"exhausted_at":_balance.FATIGUE_EXHAUSTED,"minimum":_balance.SLEEP_MIN,
+		"sleeping":player.sleeping,"on_bed":player.sleep_bed,"max_hp":player.max_hp(),"houses":shelters,"room":room}
+
+
+func _shaft_status() -> Array:
+	var tiles: Array = []
+	var db := root.get_node("DB")
+	for y in range(_shaft_rect.position.y, _shaft_rect.end.y):
+		for x in range(_shaft_rect.position.x, _shaft_rect.end.x):
+			var c := Vector2i(x, y)
+			if not world.in_bounds(x, y):
+				continue
+			var at: Vector2 = world.cell_to_world(c)
+			var tid: int = world.get_tile_v(c)
+			var near: bool = at.distance_to(player.global_position) <= player.REACH
+			tiles.append({"cell": [x,y], "solid": world.is_solid_cell(c), "air": tid == ids.T.AIR,
+				"panel": tid == ids.T.ROOM_PANEL, "hard": db.tile_hard(tid), "diggable": player.can_dig(c),
+				"occupied": world.machines.has(c), "reachable": near and player.dig_target(at) == c,
+				"placeable": near and player.place_denial(c) == ""})
+	return tiles
 
 
 func _route() -> Dictionary:
@@ -614,6 +845,66 @@ func _on_phys() -> void:
 	if player != null and is_instance_valid(player):
 		_phys_vel = _v2(player, "vel")
 		_phys_walk = _num(player, "walk_anim")
+		if (_watch or _guarding) and _phys_n % 3 == 0:
+			_keep_watch()
+		if _watch and not _requested_input.is_empty():
+			player.set("test_input", _safe_input(_requested_input))
+
+
+func _notice(event: String) -> void:
+	_guard_events.append({"event": event, "frame": Engine.get_process_frames(), "cell": _cell_of(player.global_position)})
+	if _guard_events.size() > 24:
+		_guard_events.pop_front()
+
+
+func _keep_watch() -> void:
+	var phase := "%s/%s" % [game.raid_number, game.raid_phase]
+	if phase != _raid_notice:
+		_raid_notice = phase
+		if game.raid_phase in [1, 2]:
+			_notice("raid_warning" if game.raid_phase == 1 else "raid_contact")
+	var danger: Array = []
+	if _watch and not player.dead and not player.hiding and not player.sleeping and player.house == null and not ui.blocking():
+		danger = _threats()
+	if danger.is_empty() or danger[0].d >= 130.0:
+		if _guarding:
+			if _batch_active:
+				_apply_input(_cur_keys, _cur_mouse, _cur_buttons, _cur_screen)
+			else:
+				_apply_input({}, Vector2.ZERO, {})
+		_guarding = false
+		_last_guard = ""
+		return
+	var foe: Dictionary = danger[0]
+	var at := Vector2(foe.pos[0], foe.pos[1])
+	var keys: Dictionary = _cur_keys.duplicate() if _batch_active else {}
+	var buttons := {}
+	var decision := "watch_" + str(foe.kind)
+	if foe.kind == "giant_cat" or player.hp <= player.max_hp() * 0.35:
+		keys.clear()
+		keys[KEY_A if at.x >= player.global_position.x else KEY_D] = true
+		keys[KEY_W] = true
+		keys[KEY_SHIFT] = true
+		decision = "retreat"
+	elif foe.d < player.REACH:
+		buttons[MOUSE_BUTTON_LEFT] = true
+		decision = "swipe_" + str(foe.kind)
+	if foe.kind == "phantom" and player.emp_cd <= 0.0 and not _neutral_giant_nearby():
+		buttons.clear()
+		keys[KEY_Q] = true
+		decision = "pulse"
+	if decision != _last_guard:
+		_notice(decision)
+		_last_guard = decision
+	_guarding = true
+	_apply_input(keys, at, buttons)
+
+
+func _neutral_giant_nearby() -> bool:
+	for cat in get_nodes_in_group("giant_cat"):
+		if cat.state != cat.St.ANGRY and player.global_position.distance_to(cat.global_position) < 130.0:
+			return true
+	return false
 
 
 var _phys_n: int = 0
@@ -632,6 +923,7 @@ func _player_list() -> Array:
 			out.append({
 				"name": str(n.name),
 				"nick": n.nick, "peer": n.peer_id, "look": n.look,
+				"sleeping": n.sleeping,
 				"role": role,
 				"pos": [n.global_position.x, n.global_position.y],
 				"in_tree": n.is_inside_tree(),
@@ -669,9 +961,12 @@ func _threats() -> Array:
 	var out: Array = []
 	if player == null or not is_instance_valid(player):
 		return out
-	for kind in ["phantom", "ninja"]:
+	for kind in ["phantom", "ninja", "worm", "giant_cat"]:
 		for n in get_nodes_in_group(kind):
-			if not n.alive or (kind == "phantom" and n.harmless) or (kind == "ninja" and n.state == n.St.FREED):
+			if kind == "giant_cat":
+				if n.state != n.St.ANGRY:
+					continue
+			elif not n.alive or (kind == "phantom" and n.harmless) or (kind == "ninja" and n.state == n.St.FREED) or (kind == "worm" and n.state == n.St.SINK):
 				continue
 			var pos: Vector2 = n.global_position
 			var d := pos.distance_to(player.global_position)
