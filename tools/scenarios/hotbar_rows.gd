@@ -134,7 +134,9 @@ func _one(canvas: Vector2, scale: float, night: bool, with_note: bool) -> void:
 	# прежнее правило, не дыра. Нарисованная обязана быть в нижней трети
 	# и не закрывать плашку, карточку, отсчёт и хотбар.
 	if with_note and note.has_area():
-		packed = packed and note.position.y + 0.5 >= band
+		# Заметка — в нижней трети или в верхней полосе телефона (HUD.TOUCH_TOP).
+		var in_top: bool = note.end.y <= UI.hud.size.y * HUD.TOUCH_TOP + 0.5
+		packed = packed and (note.position.y + 0.5 >= band or in_top)
 		packed = packed and not note.intersects(hint) and not note.intersects(card) and not note.intersects(bar)
 		if night:
 			packed = packed and not note.intersects(cd)

@@ -2517,9 +2517,20 @@ const CARD_LINE_PAD_MIN: float = 2.0
 ## Ниже FONT.small полоса не обещает: только если щель между захватами
 ## уже шести слов. Текст не режем, «…» нет.
 const CARD_FONT_LINE_MIN: int = 10
-## Телефон: весь HUD в нижней трети. Верх и центр — игровое поле.
+## Телефон: карточка цели, плашка и хотбар — в нижней трети, центр — игровое поле.
 ## Доля высоты, с которой блок может начинаться (position.y ≥ size.y * 2/3 − 0.5).
 const TOUCH_BAND: float = 2.0 / 3.0
+## Телефон: верхняя полоса (отзыв: «не видно здоровье, усталость, цели, оповещения и
+## миникарту»). Слева здоровье, усталость и импульс, под ними — оповещения; справа —
+## миникарта и сутки. Низ полосы — не ниже TOUCH_TOP высоты; центр с героем свободен.
+const TOUCH_TOP: float = 0.42
+## Блоки, которым на телефоне место в верхней полосе (остальные — в нижней трети).
+const TOUCH_TOP_IDS: Array = ["hp", "emp", "rest", "map", "day", "notes"]
+const HP_W_TOP: float = 120.0
+const REST_W_TOP: float = 112.0
+const MAP_SIZE_TOP: Vector2 = Vector2(150, 42)
+## Уведомлений в верхней полосе — не больше стольких строк.
+const TOP_NOTES_MAX: int = 2
 ## Полосы здоровья и импульса на телефоне уже: в нижней трети рядом с карточкой.
 const HP_W_TOUCH: float = 96.0
 ## Миникарта на телефоне уже и ниже: 186×52 в нижней трети не помещается.
@@ -2836,6 +2847,33 @@ func _fit_text(text: String, fs: int, max_w: float) -> String:
 	return text.left(lo).strip_edges(false, true) + "…"
 
 
+## Текст по словам в строки шириной max_w, не больше max_lines (последняя — с «…»).
+func _wrap_text(text: String, fs: int, max_w: float, max_lines: int) -> Array:
+	var out: Array = []
+	if max_lines <= 1 or _tw(text, fs) <= max_w:
+		out.append(_fit_text(text, fs, max_w))
+		return out
+	var words: PackedStringArray = text.split(" ", false)
+	var cur: String = ""
+	var wi: int = 0
+	while wi < words.size():
+		var probe: String = words[wi] if cur == "" else cur + " " + words[wi]
+		if _tw(probe, fs) <= max_w or cur == "":
+			cur = probe
+			wi += 1
+			continue
+		out.append(cur)
+		cur = ""
+		if out.size() == max_lines - 1:
+			break
+	var rest: String = cur
+	if wi < words.size():
+		rest = " ".join(words.slice(wi)) if rest == "" else rest + " " + " ".join(words.slice(wi))
+	if rest != "":
+		out.append(_fit_text(rest, fs, max_w))
+	return out
+
+
 func day_label() -> String:
 	var s: String = "Смена %d — %s" % [Game.day_number, Game.phase_name()]
 	if Game.signal_sent:
@@ -3132,6 +3170,7 @@ func _compute_layout() -> Dictionary:
 	if touch and _plate_text() != "":
 		stack_top -= hint_h + gap
 	if touch:
+		_place_touch_strip(L, tb)
 		_place_touch_top(L, tb, h * TOUCH_BAND, portrait, stack_top)
 		if L.has("card"):
 			stack_top = minf(stack_top, (L["card"] as Rect2).position.y)
@@ -3457,6 +3496,11 @@ func _place_touch_card(L: Dictionary, tb: Dictionary, band: float, hint_top: flo
 	var line: String = _card_line_text()
 	if line == "":
 		return Rect2()
+	# «×» помощника стоит внутри полосы справа: его ширину — в нужную ширину, иначе
+	# цель режется «…» при свободном месте.
+	var guide_w: float = 0.0
+	if _guide_owns_card() and _guide_hide != null:
+		guide_w = (_guide_hide as Button).get_combined_minimum_size().x
 	var w: float = size.x
 	var line_h: float = CARD_H_TOUCH_LINE
 	var card_gap: float = HINT_GAP_LAND if not portrait else HINT_GAP_TOUCH
@@ -3487,7 +3531,7 @@ func _place_touch_card(L: Dictionary, tb: Dictionary, band: float, hint_top: flo
 	var fs: int = UI.FONT["small"]
 	var pad: float = CARD_LINE_PAD
 	var icon: float = CARD_ICON_LINE
-	var text_w: float = _tw(line, fs)
+	var text_w: float = (_tw(line, fs) + guide_w)
 	var need: float = pad + icon + pad + text_w + pad
 	# Сумерки: справа остаётся полоса отсчёта (#310). Иначе карточка на 200–250 %
 	# занимает всю ширину ряда, и «НОЧЬ ЧЕРЕЗ» пропадает. Кегль цели не трогаем —
@@ -3540,7 +3584,7 @@ func _place_touch_card(L: Dictionary, tb: Dictionary, band: float, hint_top: flo
 		picked = _card_pick_reserved(line_h, need, band, floor_y, L, grabs, cd_reserve)
 	while not picked.has_area() and fs > CARD_FONT_LINE_MIN:
 		fs -= 1
-		text_w = _tw(line, fs)
+		text_w = (_tw(line, fs) + guide_w)
 		need = text_w
 		picked = _card_pick_reserved(line_h, need, band, floor_y, L, grabs, cd_reserve)
 	if not picked.has_area() and cd_reserve > 0.0 and not cd_keep:
@@ -3561,9 +3605,9 @@ func _place_touch_card(L: Dictionary, tb: Dictionary, band: float, hint_top: flo
 			yb -= 1.0
 		if forced.has_area():
 			picked = forced
-			while fs > CARD_FONT_LINE_MIN and _tw(line, fs) > picked.size.x + 0.5:
+			while fs > CARD_FONT_LINE_MIN and (_tw(line, fs) + guide_w) > picked.size.x + 0.5:
 				fs -= 1
-			text_w = _tw(line, fs)
+			text_w = (_tw(line, fs) + guide_w)
 			pad = 0.0
 			icon = 0.0
 	if not picked.has_area():
@@ -3578,9 +3622,9 @@ func _place_touch_card(L: Dictionary, tb: Dictionary, band: float, hint_top: flo
 					best = gap
 			yb += 1.0
 		picked = best if best.has_area() else Rect2(0.0, y0, w, line_h)
-		while fs > CARD_FONT_LINE_MIN and _tw(line, fs) > picked.size.x + 0.5:
+		while fs > CARD_FONT_LINE_MIN and (_tw(line, fs) + guide_w) > picked.size.x + 0.5:
 			fs -= 1
-		text_w = _tw(line, fs)
+		text_w = (_tw(line, fs) + guide_w)
 	var cr: Rect2 = picked
 	if cr.size.x > text_w + 0.5 and pad <= 0.5 and icon <= 0.5:
 		var room: float = cr.size.x - text_w
@@ -3732,7 +3776,8 @@ func _card_line_text() -> String:
 	if card_text == "":
 		return ""
 	if _guide_owns_card():
-		return _guide_card_action() + " · " + card_text
+		# На телефоне действие обозначено значком, чтобы оставить место для цели.
+		return card_text if UI.touch_on else _guide_card_action() + " · " + card_text
 	if _voyage_card_active:
 		return "%s  %s" % [card_text, _voyage_progress()] if card_need > 1 else card_text
 	var st: int = 1
@@ -3805,12 +3850,12 @@ func _place_touch_top(L: Dictionary, tb: Dictionary, band: float, portrait: bool
 	# Карта после карточки: карточка важнее, карта берёт оставшийся карман.
 	# Карта — ужатая 96×28, в нижней трети, не на кнопках. Сначала правый край,
 	# не влезла — карман над рядом боя (кнопки не двигаем). 186×52 сюда не лезет.
-	var map_r: Rect2 = _touch_map_rect(tb, band, h, [L.get("hint", Rect2()), L.get("hotbar", Rect2()), L.get("card", Rect2())])
+	var map_r: Rect2 = Rect2() if L.has("map") else _touch_map_rect(tb, band, h, [L.get("hint", Rect2()), L.get("hotbar", Rect2()), L.get("card", Rect2())])
 	if map_r.has_area():
 		L["map"] = map_r
 		taken.append(map_r)
 	# Ландшафт: полоса HP 4 px сразу под хотбаром. Ниже края — скрыта.
-	if not portrait and player and L.has("hotbar"):
+	if not portrait and player and L.has("hotbar") and not L.has("hp"):
 		var hb: Rect2 = L["hotbar"]
 		var strip: Rect2 = Rect2(hb.position.x, hb.end.y, hb.size.x, 4.0)
 		if strip.end.y <= h + 0.5 and strip.position.y + 0.5 >= band and not _hits(strip, taken):
@@ -3845,7 +3890,7 @@ func _place_touch_top(L: Dictionary, tb: Dictionary, band: float, portrait: bool
 				room = ceiling - y
 	# Сутки — справа, над картой, если полоса 34 px влезает.
 	var dw: float = maxf(_tw(day_label(), fs), STRIP_W)
-	if room + 0.5 >= 34.0:
+	if room + 0.5 >= 34.0 and not L.has("day"):
 		var dx: float = w - PAD - dw
 		if L.has("map"):
 			dx = minf(dx, (L["map"] as Rect2).position.x - 8.0 - dw)
@@ -3905,6 +3950,86 @@ func _place_touch_top(L: Dictionary, tb: Dictionary, band: float, portrait: bool
 			# съедает карман, и строке заметки (24) остаётся 6 px.
 			ceiling = reserved.position.y
 	_place_touch_notes(L, tb, taken, band, ceiling)
+
+
+## Телефон: верхняя полоса. Слева — здоровье, рядом усталость, под ними импульс и
+## оповещения (до TOP_NOTES_MAX строк, по левому краю); справа — миникарта и под ней
+## сутки. Всё — над TOUCH_TOP высоты, мимо кнопок и их захватов: центр с героем и
+## нижняя треть с хотбаром и целью — как были.
+func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
+	if player == null:
+		return
+	var w: float = size.x
+	var limit: float = size.y * TOUCH_TOP
+	var fs: int = UI.FONT["small"]
+	var fb: int = UI.FONT["body"]
+	var grabs: Array = _grab_circles()
+	var taken: Array = tb.values()
+	var free := func(r: Rect2) -> bool:
+		return r.end.y <= limit + 0.5 and r.position.x >= -0.5 and r.end.x <= w + 0.5 \
+				and not _hits(r, taken) and not _hits_grab(r, grabs)
+	var y: float = PAD
+	var left_bottom: float = y
+	var hp: Rect2 = Rect2(PAD, y, HP_W_TOP, HP_H)
+	var emp: Rect2 = Rect2(PAD, y + HP_H + 3.0, HP_W_TOP, EMP_H)
+	if free.call(hp) and free.call(emp):
+		L["hp"] = hp
+		L["emp"] = emp
+		taken.append(hp)
+		taken.append(emp)
+		left_bottom = emp.end.y
+		# Пузырьки воздуха рисуются под импульсом — оставляем им ряд.
+		left_bottom += 14.0
+		if rest_shown():
+			var rest: Rect2 = Rect2(hp.end.x + 4.0, y, REST_W_TOP, HP_H)
+			if free.call(rest):
+				L["rest"] = rest
+				taken.append(rest)
+	var map_r: Rect2 = Rect2(w - PAD - MAP_SIZE_TOP.x, y, MAP_SIZE_TOP.x, MAP_SIZE_TOP.y)
+	if free.call(map_r):
+		L["map"] = map_r
+		taken.append(map_r)
+		var dw: float = maxf(_tw(day_label(), fs), STRIP_W)
+		var dr: Rect2 = Rect2(w - PAD - dw, map_r.end.y + 2.0, dw, 34.0)
+		if not free.call(dr):
+			dr = Rect2(map_r.position.x - 8.0 - dw, y, dw, 34.0)
+		if free.call(dr):
+			L["day"] = dr
+			taken.append(dr)
+	# Оповещения — под здоровьем, по левому краю, свежее снизу.
+	if notes.is_empty():
+		return
+	var max_w: float = minf(w * 0.42, 320.0)
+	var cnt: int = mini(notes.size() + 1, TOP_NOTES_MAX + 1)
+	while cnt > 0:
+		var nr0: Rect2 = Rect2(PAD, left_bottom + 4.0, max_w, float(cnt) * ROW_H)
+		if free.call(nr0):
+			break
+		cnt -= 1
+	if cnt <= 0:
+		return
+	# Строки снизу вверх: свежее оповещение — внизу и целиком (до двух строк),
+	# старые — по строке. src — номер оповещения у строки (цвет, иконка, затухание).
+	var lines: Array = []
+	var src: Array = []
+	var nw: float = 0.0
+	var k: int = 0
+	while lines.size() < cnt and k < notes.size():
+		var ni: int = notes.size() - 1 - k
+		var nt: Dictionary = notes[ni]
+		var pad: float = 22.0 if int(nt.get("icon", 0)) > 0 else 0.0
+		var room_lines: int = mini(2, cnt - lines.size()) if k == 0 else 1
+		var parts: Array = _wrap_text(String(nt["text"]), fb, max_w - pad, room_lines)
+		parts.reverse()
+		for part in parts:
+			lines.append(part)
+			src.append(ni)
+			nw = maxf(nw, _tw(String(part), fb) + pad)
+		k += 1
+	L["notes"] = Rect2(PAD, left_bottom + 4.0, nw, float(lines.size()) * ROW_H)
+	L["note_lines"] = lines
+	L["note_src"] = src
+	L["notes_left"] = true
 
 
 ## Справа от карточки, в её ряду. Выше и ниже ряда на 250 % портрета щели нет.
@@ -4059,7 +4184,7 @@ func _hits(r: Rect2, taken: Array) -> bool:
 
 ## Уведомления телефона: одна-две строки над плашкой, не на кнопках и не выше нижней трети.
 func _place_touch_notes(L: Dictionary, tb: Dictionary, taken: Array, band: float, ceiling: float) -> void:
-	if notes.is_empty():
+	if notes.is_empty() or L.has("notes"):
 		return
 	var w: float = size.x
 	var fb: int = UI.FONT["body"]
@@ -4210,7 +4335,7 @@ func _draw() -> void:
 			var ef: float = 1.0 - player.emp_cd / player.emp_max
 			draw_rect(Rect2(emp_rect.position + Vector2(1, 1), Vector2((emp_rect.size.x - 2) * ef, emp_rect.size.y - 2)),
 					Color(C_BIO, 0.55))
-			_text_outlined(font, emp_rect.position + Vector2(6, 13), "ИМПУЛЬС [Q]" if not UI.touch_on else "Q", fs, Color(C_LINE, 0.95))
+			_text_outlined(font, emp_rect.position + Vector2(6, 13), "ИМПУЛЬС [Q]" if not UI.touch_on else "ИМПУЛЬС", fs, Color(C_LINE, 0.95))
 			# Воздух под водой: ряд пузырьков (есть — светлые, кончились — пустые кружки).
 			if player.air < Player.MAX_AIR - 0.01:
 				var bub: int = int(ceil(player.air))
@@ -4272,18 +4397,24 @@ func _draw() -> void:
 		var nr: Rect2 = _lay["notes"]
 		var lines: Array = _lay["note_lines"]
 		var y: float = nr.end.y - 6.0
+		var src: Array = _lay.get("note_src", [])
 		for i in lines.size():
-			var n: Dictionary = notes[notes.size() - 1 - i]
+			var ni: int = int(src[i]) if i < src.size() else notes.size() - 1 - i
+			if ni < 0 or ni >= notes.size():
+				continue
+			var n: Dictionary = notes[ni]
 			var a: float = clampf(float(n["ttl"]) / 1.5, 0.0, 1.0)
 			var tw: float = _tw(String(lines[i]), fb)
 			var icon_id: int = int(n.get("icon", 0))
 			var pad: float = 22.0 if icon_id > 0 else 0.0
+			# Телефон, верхняя полоса: по левому краю (иконка, потом текст).
+			var tx: float = nr.position.x + pad if bool(_lay.get("notes_left", false)) else nr.end.x - tw
 			if icon_id > 0:
 				var tex: ImageTexture = DB.item_texture(icon_id)
 				if tex:
-					draw_texture_rect(tex, Rect2(nr.end.x - tw - 20.0, y - 14.0, 16.0, 16.0), false,
+					draw_texture_rect(tex, Rect2(tx - 20.0, y - 14.0, 16.0, 16.0), false,
 							Color(1, 1, 1, a))
-			_text_outlined(font, Vector2(nr.end.x - tw, y), String(lines[i]), fb,
+			_text_outlined(font, Vector2(tx, y), String(lines[i]), fb,
 					Color(n["color"].r, n["color"].g, n["color"].b, a))
 			y -= ROW_H
 

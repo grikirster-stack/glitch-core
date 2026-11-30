@@ -31,27 +31,21 @@ func _cleanup() -> void:
 	Game.time_of_day = 0.3
 
 
-## Ровное место на поверхности: герой стоит, справа и слева земля.
-func _flat_spot() -> Vector2:
-	var sx: int = World.world_to_cell(World.spawn_point).x
-	for dx in range(10, 200):
-		for side in [1, -1]:
-			var x: int = sx + side * dx
-			var g: int = World.surface[x]
-			var flat: bool = true
-			for c in range(x - 14, x + 15):
-				if absi(World.surface[clampi(c, 0, World.W - 1)] - g) > 1:
-					flat = false
-					break
-			if flat:
-				return Vector2(float(x * World.TILE) + 8.0, float(g * World.TILE) - 11.5)
-	return World.spawn_point
+## Открытая площадка для бросков в обе стороны, включая места появления отряда.
+func _ninja_clearing() -> Vector2:
+	var x: int = World.beacon_cell.x - 55
+	var row: int = World.surface[x]
+	for c in range(x - 26, x + 27):
+		World.set_tile(c, row, IDs.T.STONE)
+		for y in range(row - 4, row):
+			World.set_tile(c, y, IDs.T.AIR)
+	return Vector2(World.cell_to_world(Vector2i(x, row)).x, row * World.TILE - Player.SIZE.y * 0.5)
 
 
 # ------------------------------------------------------------------ НИНДЗЯ
 
 func _ninjas() -> void:
-	player.global_position = _flat_spot()
+	player.global_position = _ninja_clearing()
 	player.vel = Vector2.ZERO
 	player.invuln = 0.0
 	player.hp = Player.MAX_HP

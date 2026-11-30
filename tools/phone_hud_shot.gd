@@ -102,6 +102,7 @@ func _run() -> void:
 	var game: Node = root.get_node("Game")
 	scene.set("scenario_mode", true)
 	game.set("scenario_mode", true)
+	game.set("fatigue_in_scenario", true)   # полоса усталости — как в игре
 	game.set("time_of_day", 0.40)
 	root.size = capture_size
 	root.get_node("UI").call("set_ui_scale", ui_scale, false)

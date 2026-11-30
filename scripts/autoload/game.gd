@@ -1373,6 +1373,7 @@ func spawn_bird_flock(seed: int = -1) -> Array:
 	for i in n:
 		var pos: Vector2 = hero.global_position + Vector2(side * r.randf_range(380.0, 520.0),
 				-r.randf_range(140.0, 220.0))
+		pos = script.clear_spawn_position(pos)
 		var b = script.create(pos, r.randi())
 		World.add_world_node(b)
 		b.global_position = pos

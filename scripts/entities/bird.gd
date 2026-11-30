@@ -77,6 +77,15 @@ static func create(at: Vector2, seed: int) -> Bird:
 	return b
 
 
+## Появление и перелёт к герою могут прийтись на склон или небесный остров.
+static func clear_spawn_position(at: Vector2) -> Vector2:
+	var half: Vector2 = SIZE * 0.5
+	at.x = clampf(at.x, half.x, World.W * World.TILE - half.x)
+	while World.rect_solid(Rect2(at - half, SIZE), true):
+		at.y -= World.TILE
+	return at
+
+
 func _ready() -> void:
 	add_to_group("bird")
 	z_index = 6
@@ -172,7 +181,7 @@ func _aim(delta: float) -> Vector2:
 	# Круг: ведущая точка бежит по эллипсу над героем.
 	_orbit_phase += delta * Balance.BIRD_SPEED / maxf(_orbit_r, 60.0)
 	if global_position.distance_to(_anchor) > LEASH:
-		global_position = _anchor + Vector2(float(facing) * 420.0, -_alt * World.TILE)
+		global_position = clear_spawn_position(_anchor + Vector2(float(facing) * 420.0, -_alt * World.TILE))
 	_swoop_in -= delta
 	if _swoop_in <= 0.0:
 		_swoop_in = Balance.BIRD_SWOOP_GAP * rng.randf_range(0.6, 1.4)
