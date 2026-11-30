@@ -235,6 +235,13 @@ func _run() -> void:
 				player.set("fatigue", 99.99)
 			else:
 				player.set("fatigue", 80.0)
+		elif _find == "fountain":
+			# Фонтан желаний: цветы в чаше, радуга над крылатой кошкой, герой рядом.
+			var fn = world.call("fountain")
+			if fn != null:
+				world.set("fountain_flowers", 4)
+				fn.call("play", 3, 4)
+				target = fn.call("pool_center") + Vector2(0.0, -20.0)
 		elif _find == "liana":
 			for l in world.get("lianas"):
 				var lv: Vector3i = l

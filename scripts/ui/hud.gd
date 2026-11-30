@@ -189,6 +189,8 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_FW_TAKEOFF: "«Ракета» — взлететь",
 	HINT_FW_SALUTE: "«Ракета» — салют!",
 	HINT_BED: "Тап E — поспать на лежанке",
+	HINT_FOUNTAIN: "Тап E — попить · с цветком — желание",
+	HINT_FOUNTAIN_WISH: "Тап E — бросить цветок: желание",
 	HINT_BED_PICKUP: "Тап E — поспать на лежанке",
 	HINT_TIRED: "Котик устал — пора спать: лежанка или домик",
 }
@@ -324,6 +326,9 @@ func _draw_sleep_overlay(font: Font, w: float, h: float) -> void:
 	_text_outlined(font, Vector2((w - lw) * 0.5, h * 0.36 + 30.0), line, fs, Color(C_LINE, 0.9))
 
 
+## Фонтан желаний Мурграда.
+const HINT_FOUNTAIN: String = "[E] — попить из фонтана · с цветком в руке — желание"
+const HINT_FOUNTAIN_WISH: String = "[E] — бросить цветок в фонтан и загадать желание"
 ## Лежанка (усталость и сон).
 const HINT_BED: String = "[E] — поспать на лежанке"
 const HINT_BED_PICKUP: String = "[E] — поспать на лежанке · [X] — забрать"
@@ -889,6 +894,9 @@ func _compute_hint(_pos: Vector2) -> String:
 		return HINT_STORAGE % [vg.cargo_lines_done() if vg != null else 0, vg.cargo_need.size() if vg != null else 0]
 	if kind == player.ET_CAT:
 		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
+	if kind == player.ET_FOUNTAIN:
+		var fsel: ItemStack = player.inv.selected_stack()
+		return HINT_FOUNTAIN_WISH if not fsel.is_empty() and fsel.id == IDs.I.FLOWER else HINT_FOUNTAIN
 	if kind == player.ET_GRAVE:
 		var gi: int = int(tg.get("grave", -1))
 		var gnick: String = String(World.graves[gi]["nick"]) if gi >= 0 and gi < World.graves.size() else ""

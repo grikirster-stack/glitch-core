@@ -609,6 +609,79 @@ func _voyage_input() -> void:
 	UI.open_storage()
 
 
+## Фонтан желаний: смена, в которую герой уже пил и загадывал желание (раз за смену).
+var fountain_drink_day: int = -1
+var fountain_wish_day: int = -1
+
+
+## Фонтан желаний (считает тот, у кого герой: одиночная, хост для героя клиента).
+## С цветком в руке — бросить цветок и загадать желание: подарок крылатой кошки и радуга.
+## Иначе — попить (раз за смену: бодрит и лечит) или, если уже пил, побрызгаться.
+func _fountain_interact(fn) -> void:
+	if fn == null or not is_instance_valid(fn):
+		return
+	var day: int = Game.day_number
+	var sel: ItemStack = inv.selected_stack()
+	var pos: Vector2 = (fn as VillageFountain).pool_center()
+	if not sel.is_empty() and sel.id == IDs.I.FLOWER:
+		if fountain_wish_day == day:
+			_notify("Сегодня ты уже загадал желание. Крылатая кошка ждёт тебя завтра!", Color(0.85, 0.9, 1.0))
+			_fx(NetCodec.Fx.FOUNTAIN, pos, (VillageFountain.Ev.SPLASH << 4) | World.fountain_flowers)
+			return
+		fountain_wish_day = day
+		inv.remove_at(inv.selected, 1)
+		var n: int = mini(World.fountain_flowers + 1, VillageFountain.MAX_FLOWERS)
+		var who: int = hash(nick) if nick != "" else int(peer_id)
+		var gift: Array = VillageFountain.wish_gift(int(World.world_seed), day, who, World.biome)
+		var big: bool = int(gift[0]) == 0 and int(gift[1]) >= 5
+		_fx(NetCodec.Fx.FOUNTAIN, pos, ((VillageFountain.Ev.RAINBOW if big else VillageFountain.Ev.WISH) << 4) | n)
+		_sfx_here("cat_meow", -4.0, 1.25)
+		var what: String
+		if int(gift[0]) == 0:
+			Game.give_fish(self, int(gift[1]))
+			what = "рыбки ×%d" % int(gift[1])
+		else:
+			var left: int = inv.add(int(gift[0]), int(gift[1]))
+			if left > 0:
+				spawn_item(int(gift[0]), left, global_position)
+			what = "%s ×%d" % [DB.item_name(int(gift[0])), int(gift[1])]
+		if big:
+			_notify("Радуга! Крылатая кошка расправила крылья — желание сбылось: %s!" % what,
+					Color(1.0, 0.9, 0.5), IDs.I.FLOWER)
+		else:
+			_notify("Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!" % what,
+					Color(1.0, 0.85, 0.95), IDs.I.FLOWER)
+		_village_cheer(pos)
+		return
+	if fountain_drink_day != day:
+		fountain_drink_day = day
+		var tired_off: float = minf(Balance.FOUNTAIN_DRINK_FATIGUE, fatigue)
+		fatigue -= tired_off
+		hp = minf(MAX_HP, hp + Balance.FOUNTAIN_DRINK_HEAL)
+		stats_changed.emit()
+		_fx(NetCodec.Fx.FOUNTAIN, pos, (VillageFountain.Ev.DRINK << 4) | World.fountain_flowers)
+		_sfx_here("pickup", -8.0, 0.8)
+		_notify("Котик попил из фонтана — свежо! Бодрость и +%d здоровья. С цветком в руке — загадай желание"
+				% int(Balance.FOUNTAIN_DRINK_HEAL), Color(0.7, 0.9, 1.0))
+		return
+	_fx(NetCodec.Fx.FOUNTAIN, pos, (VillageFountain.Ev.SPLASH << 4) | World.fountain_flowers)
+	_sfx_here("pickup", -10.0, 1.6)
+	_notify("Котик сунул лапку в воду — брызги! Брр, мокро. Попить снова можно завтра", Color(0.75, 0.9, 1.0))
+
+
+## Жители рядом радуются желанию: ближний к фонтану говорит облачком.
+func _village_cheer(at: Vector2) -> void:
+	var best = null
+	var best_d: float = 220.0
+	for c in World.village_npcs:
+		if c != null and is_instance_valid(c) and (c as Node2D).global_position.distance_to(at) < best_d:
+			best_d = (c as Node2D).global_position.distance_to(at)
+			best = c
+	if best != null and best.has_method("say"):
+		best.say(["Мур! Желание обязательно сбудется!", "Ой, радуга! Крылатая кошка тебя любит!",
+				"Загадал? Только никому не говори!"][randi() % 3])
+
+
 ## Могилка (Graves): с цветком в руке — положить цветок, иначе — прочитать надпись.
 ## Считает тот, у кого герой (одиночная, хост для героя клиента): цветок тратится здесь,
 ## надпись приходит владельцу уведомлением.
@@ -1759,6 +1832,7 @@ const E_GIANT: float = 44.0
 const ET_PLANT: String = "plant"                ## яблоня, сакура, куст: E — потрясти, сорвать
 const ET_STORAGE: String = "storage"            ## доска склада: E — окно склада (груз котолёта)
 const ET_BED: String = "bed"                    ## лежанка: E — поспать
+const ET_FOUNTAIN: String = "fountain"          ## фонтан желаний: E — попить, с цветком — желание
 const ET_GRAVE: String = "grave"                ## могилка героя: E — надпись, с цветком — положить цветок
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
@@ -1844,6 +1918,11 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 		var gn: Node2D = World.grave_node(gi)
 		return {"kind": ET_GRAVE, "cell": World.world_to_cell(gn.global_position + Vector2(0.0, -8.0)), "node": gn,
 				"pos": gn.global_position, "grave": gi}
+	# Фонтан желаний Мурграда — попить или загадать желание с цветком.
+	var fn = World.fountain_near(pos, VillageFountain.REACH)
+	if fn != null:
+		return {"kind": ET_FOUNTAIN, "cell": World.world_to_cell(fn.pool_center()), "node": fn,
+				"pos": fn.pool_center()}
 	# Рядом нет ничего с особым действием E — разбор: ближайшая машина.
 	return _dismantle_target(pos)
 
@@ -2297,6 +2376,11 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_GRAVE:
 			if fresh:
 				_grave_interact(int(tg.get("grave", -1)))
+			_e_used = true
+			return
+		ET_FOUNTAIN:
+			if fresh:
+				_fountain_interact(tg["node"])
 			_e_used = true
 			return
 		ET_LOAD:
@@ -2939,6 +3023,7 @@ func save_state() -> Dictionary:
 		"hiding": hiding, "hide_timer": hide_timer, "hide_cd": hide_cd,
 		"invuln": invuln, "emp_cd": emp_cd, "slash_cd": slash_cd, "noise": noise,
 		"regen": _regen, "fatigue": fatigue,
+		"fountain_drink": fountain_drink_day, "fountain_wish": fountain_wish_day,
 	}
 
 
@@ -2974,6 +3059,8 @@ func load_state(d: Dictionary) -> void:
 	noise = float(d.get("noise", 0.0))
 	_regen = float(d.get("regen", 0.0))
 	fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, Balance.FATIGUE_MAX)
+	fountain_drink_day = int(d.get("fountain_drink", -1))
+	fountain_wish_day = int(d.get("fountain_wish", -1))
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0
