@@ -2061,6 +2061,17 @@ const ORE_PAL: Dictionary = {
 
 # ------------------------------------------------------- ТЕКСТУРЫ ПРЕДМЕТОВ
 
+## Иконка предмета из готовой картинки (MachineIcons: постройка, как она стоит в мире).
+func set_item_image(id: int, img: Image) -> void:
+	# Та же текстура, новая картинка: кто уже держит иконку (панели, предмет на земле),
+	# сразу видит новую, а не освобождённую старую.
+	var tex: ImageTexture = item_textures.get(id)
+	if tex != null:
+		tex.set_image(img)
+	else:
+		item_textures[id] = ImageTexture.create_from_image(img)
+
+
 func item_texture(id: int) -> ImageTexture:
 	if item_textures.has(id):
 		return item_textures[id]

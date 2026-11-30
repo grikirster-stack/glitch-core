@@ -48,7 +48,7 @@ const STATE_ON: Dictionary = {"powered": true, "power_active": true, "enabled": 
 		"efficiency": 1.0, "progress": 0.6}
 ## Поля «стоит / без питания».
 const STATE_OFF: Dictionary = {"powered": false, "power_active": false, "efficiency": 0.0,
-		"progress": 0.0}
+		"progress": 0.0, "enabled": false}
 ## Доп. поля по виду машины: что сделать, чтобы состояние было видно на картинке.
 ## Предметы задаются id, поэтому словарь собирается в _machine_extra().
 
@@ -105,6 +105,14 @@ func _run() -> void:
 	scene.set("scenario_mode", true)
 	game.set("scenario_mode", true)
 
+	if windowed:
+		# Иконки построек — снимки их вида в мире (MachineIcons): ждём, пока снимутся.
+		# Класс грузим уже после автозагрузок: ссылка при разборе ломает его компиляцию.
+		var mi: GDScript = load("res://scripts/ui/machine_icons.gd")
+		for i in 240:
+			if bool(mi.get("done")):
+				break
+			await process_frame
 	_dump_items()
 	_dump_tiles()
 	_print_md()
@@ -172,11 +180,16 @@ func _tile_image(id: int) -> Image:
 func _dump_items() -> void:
 	var ids: Array = db.item_defs.keys()
 	ids.sort()
+	var n: int = 0
 	for id in ids:
 		if int(id) == IDs.I.NONE:
 			continue
+		# Снятая фабрика и свои блоки миров сервера в справочник не идут.
+		if bool(db.item_def(int(id)).get("legacy", false)) or _item_slug(int(id)).begins_with("custom_"):
+			continue
 		_save(_upscale(_item_image(int(id)), PIXEL_SCALE), "items/%s.png" % _item_slug(int(id)))
-	print("иконок предметов: %d" % (ids.size() - 1))
+		n += 1
+	print("иконок предметов: %d" % n)
 
 
 func _dump_tiles() -> void:
@@ -325,6 +338,10 @@ func _machine_kinds() -> Dictionary:
 ## Что ещё выставить машине, чтобы состояние читалось на картинке.
 func _machine_extra(kind: String, on: bool) -> Dictionary:
 	match kind:
+		"Burner":
+			return {"color": 1, "burn_left": 10.0, "_lit": true, "_lit_color": 1} if on else {}
+		"Pharos":
+			return {"lit_color": 3} if on else {}
 		"CoalGen":
 			return {"fuel": Balance.COAL_BURN * 0.7} if on else {"fuel": 0.0}
 		"Analyzer":
@@ -416,7 +433,9 @@ func _dump_world_views() -> void:
 			continue
 		var scr: GDScript = load(path)
 		var probe: Node2D = scr.new()
-		var two: bool = probe.consumes_power() or float(probe.get("power_radius")) > 0.0
+		# Два кадра — у тех, что горят и гаснут (горелка с рубильником, маяк, грядка):
+		# старые машины с питанием сняты (#170), у новых признак — поле enabled/lit.
+		var two: bool = "enabled" in probe or "_lit" in probe or "lit_color" in probe
 		probe.free()
 		for on in ([true, false] if two else [true]):
 			var m: Node2D = scr.new()

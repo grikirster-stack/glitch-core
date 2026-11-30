@@ -17,6 +17,7 @@ var _nights_at_death: int = 0
 
 func _ready() -> void:
 	_args = OS.get_cmdline_user_args()
+	MachineIcons.bake(get_tree())   # иконки построек — их вид в мире (не в headless)
 	if _net_boot():   # СЕТЬ (ADR-002): меню или вход по сети — мир позже (_start)
 		return
 	_start()

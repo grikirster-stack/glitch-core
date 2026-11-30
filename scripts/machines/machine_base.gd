@@ -50,6 +50,24 @@ static func place_machine(p_kind: String, c: Vector2i) -> bool:
 		return false
 	if World.get_tile_v(c) != IDs.T.AIR:
 		return false
+	var m: MachineBase = create(p_kind)
+	if m == null:
+		# Старый сейв: бур, лента, ТЭЦ и прочие снятые машины (#170).
+		return false
+	m.cell = c
+	m.kind = p_kind
+	m.global_position = World.cell_to_world(c)
+	m.position = m.global_position
+	World.machines[c] = m
+	World.add_world_node(m)
+	if World.beams != null:
+		World.beams.note_machines()
+	return true
+
+
+## Узел постройки вида p_kind, ещё не в мире (null — такого вида больше нет). Им же
+## MachineIcons рисует иконку постройки — её настоящий вид в мире.
+static func create(p_kind: String) -> MachineBase:
 	var m: MachineBase = null
 	match p_kind:
 		"Chest":
@@ -90,18 +108,9 @@ static func place_machine(p_kind: String, c: Vector2i) -> bool:
 		# --- Усталость и сон: лежанка ---
 		"CatBed":
 			m = CatBed.new()
-		_:
-			# Старый сейв: бур, лента, ТЭЦ и прочие снятые машины (#170).
-			return false
-	m.cell = c
-	m.kind = p_kind
-	m.global_position = World.cell_to_world(c)
-	m.position = m.global_position
-	World.machines[c] = m
-	World.add_world_node(m)
-	if World.beams != null:
-		World.beams.note_machines()
-	return true
+	if m != null:
+		m.kind = p_kind
+	return m
 
 
 func _process(delta: float) -> void:
