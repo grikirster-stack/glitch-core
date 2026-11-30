@@ -508,6 +508,11 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.SLED, "Санки", Color("#C0392B"), "sled", 1, "")
 	_add_item_def(IDs.I.SKIS, "Лыжи", Color("#2E86DE"), "skis", 1, "")
 	_add_item_def(IDs.I.SNOWBOARD, "Сноуборд", Color("#8E44AD"), "snowboard", 1, "")
+	# Канатка (docs/ski.md, пакет 2): опора — постройка; трос — канат между опорами;
+	# гондола вешается на канат (место "gondola:" — на телефоне это режим стройки).
+	_add_item_def(IDs.I.PYLON, "Опора канатки", Color("#7E8CA4"), "pylon", 10, "machine:Pylon")
+	_add_item_def(IDs.I.CABLE, "Трос", Color("#5E6B78"), "cable", 30, "")
+	_add_item_def(IDs.I.GONDOLA, "Гондола", Color("#D64541"), "gondola", 5, "gondola:1")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -631,6 +636,11 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.SKIS, 1, {IDs.I.LOG: 4, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "snow")
 	_recipe(IDs.I.SNOWBOARD, 1, {IDs.I.LOG: 3, IDs.I.COPPER_INGOT: 1, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "snow")
 	_recipe(IDs.I.ICE, 1, {IDs.I.SNOW: 4}, "hand", 0.0, "", "snow")
+	# Канатка (docs/ski.md, пакет 2): видна, как только в рюкзаке побывал железный слиток.
+	# Нужна не только на горе: вертикальный канат — лифт в шахту или на башню.
+	_recipe(IDs.I.PYLON, 1, {IDs.I.IRON_INGOT: 1, IDs.I.LOG: 3}, "hand", 0.0, "", "iron")
+	_recipe(IDs.I.CABLE, 2, {IDs.I.IRON_INGOT: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "iron")
+	_recipe(IDs.I.GONDOLA, 1, {IDs.I.IRON_INGOT: 2, IDs.I.LOG: 2, IDs.I.GLASS: 1}, "hand", 0.0, "", "iron")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -661,6 +671,10 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# (или уже сам блок логики).
 	if String(r.get("reveal", "")) == "light" and not _seen_now(IDs.I.BURNER, who) \
 			and not _seen_now(IDs.I.MIRROR, who) and not _seen_now(out_id, who):
+		return false
+	# Канатка: строка появляется с железным слитком в руках.
+	if String(r.get("reveal", "")) == "iron" and not _seen_now(IDs.I.IRON_INGOT, who) \
+			and not _seen_now(out_id, who):
 		return false
 	# Горнолыжный курорт: строка появляется со снегом в руках или в снежном мире.
 	if String(r.get("reveal", "")) == "snow" and World.biome != "snow" and not _seen_now(IDs.I.SNOW, who) \
@@ -3029,6 +3043,55 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			for b in [Vector2i(5, 9), Vector2i(10, 4)]:
 				_px(img, b.x, b.y, Color("#2A1E24"))
 				_px(img, b.x + 1, b.y + 1, Color("#2A1E24"))
+		"cable":
+			# Трос: моток стального каната — три витка и хвостик с крючком.
+			for k in 3:
+				var r0: float = 5.5 - float(k) * 1.3
+				for y in range(2, 14):
+					for x in range(1, 14):
+						var d: float = Vector2((float(x) - 7.0) / 1.15, float(y) - 8.0).length()
+						if absf(d - r0) < 0.55:
+							_px(img, x, y, c.lightened(0.35) if y < 8 else c)
+			for i in 4:
+				_px(img, 12 + i / 2, 11 + i, c.darkened(0.2))
+			_px(img, 14, 14, Color("#C8D2DE"))
+			_px(img, 15, 13, Color("#C8D2DE"))
+		"gondola":
+			# Гондола: красная кабинка с окном, крыша и подвес к ролику на канате.
+			for x in range(0, 16):
+				_px(img, x, 1, Color("#5E6B78"))
+			_px(img, 7, 0, Color("#C8D2DE"))
+			_px(img, 8, 0, Color("#C8D2DE"))
+			_px(img, 7, 2, Color("#5E6B78"))
+			_px(img, 8, 2, Color("#5E6B78"))
+			for y in range(3, 15):
+				for x in range(3, 13):
+					var gc: Color = c
+					if y <= 4:
+						gc = c.darkened(0.3)
+					elif y >= 7 and y <= 10 and x >= 5 and x <= 10:
+						gc = Color("#BFE6F5") if (x + y) % 5 != 0 else Color("#F2FCFF")
+					elif x == 3:
+						gc = c.lightened(0.2)
+					elif x == 12 or y == 14:
+						gc = c.darkened(0.25)
+					_px(img, x, y, gc)
+		"pylon":
+			# Опора: решётчатая мачта, ролик наверху, канат уходит в обе стороны.
+			for y in range(3, 15):
+				_px(img, 6, y, c)
+				_px(img, 9, y, c.darkened(0.25))
+				if y % 3 == 0:
+					_px(img, 7, y, c.lightened(0.2))
+					_px(img, 8, y, c.lightened(0.2))
+			for x in range(4, 12):
+				_px(img, x, 14, c.darkened(0.35))
+			for x in range(5, 11):
+				_px(img, x, 3, Color("#E3B341"))
+			_px(img, 7, 2, Color("#2A1E24"))
+			_px(img, 8, 2, Color("#2A1E24"))
+			for x in range(0, 16):
+				_px(img, x, 1 if x < 6 or x > 9 else 2, Color("#5E6B78"))
 		"cat_bed":
 			# Лежанка: плетёная корзинка, розовая подушка, на ней свернулся клубочком «z».
 			for x in range(3, 13):

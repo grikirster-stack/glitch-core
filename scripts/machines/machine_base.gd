@@ -119,6 +119,9 @@ static func create(p_kind: String) -> MachineBase:
 			m = Lever.new()
 		"Button":
 			m = BeamButton.new()
+		# --- Канатка (docs/ski.md, пакет 2) ---
+		"Pylon":
+			m = Pylon.new()
 	if m != null:
 		m.kind = p_kind
 	return m

@@ -197,6 +197,12 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_SHAPE_SNOW: "Шейпер лепит снег: тапни снежный блок",
 	HINT_RIDE: "Катись с горки! Джойстик вниз — тормоз",
 	HINT_RIDE_SNOW: "Санки едут по снегу — найди горку",
+	HINT_CABLE: "Трос: [E] у опоры — натянуть канат",
+	HINT_GONDOLA_PLACE: "Тапни опору с канатом — повесить гондолу",
+	HINT_GONDOLA_IN: "[E] — сесть в гондолу",
+	HINT_GONDOLA_WAIT: "Гондола едет — подожди у опоры",
+	HINT_GONDOLA_OUT: "[E] — выйти · прыжок — выпрыгнуть",
+	HINT_GONDOLA_RIDE: "Гондола едет… прыжок — выпрыгнуть",
 }
 
 const INTRO_LINES: Array = [
@@ -285,6 +291,13 @@ const HINT_SHAPE: String = "ПКМ — слепить из снега: горк�
 const HINT_SHAPE_SNOW: String = "Шейпер лепит снег: наведи на снежный блок или снег"
 const HINT_RIDE: String = "Катись с горки! A / D — толкаться · S — тормоз"
 const HINT_RIDE_SNOW: String = "Санки, лыжи и доска едут по снегу — найди снежную горку"
+## Канатка (docs/ski.md, пакет 2).
+const HINT_CABLE: String = "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
+const HINT_GONDOLA_PLACE: String = "ПКМ по опоре с канатом — повесить гондолу"
+const HINT_GONDOLA_IN: String = "[E] — сесть в гондолу"
+const HINT_GONDOLA_WAIT: String = "Гондола едет — подожди у опоры"
+const HINT_GONDOLA_OUT: String = "[E] — выйти · пробел — выпрыгнуть"
+const HINT_GONDOLA_RIDE: String = "Гондола едет… пробел — выпрыгнуть"
 ## Элитры: в падении — как раскрыть, в полёте — как править.
 const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
 const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"
@@ -881,7 +894,8 @@ func _compute_hint(_pos: Vector2) -> String:
 			return HINT_TIRED
 		return place
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
-	if place != "" and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT:
+	if place != "" and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT \
+			and String(tg["kind"]) != player.ET_GONDOLA:
 		_hint_target = Rect2()
 		return place
 	# Виды цели — константы Player.ET_*, через экземпляр (класс Player здесь не
@@ -889,6 +903,11 @@ func _compute_hint(_pos: Vector2) -> String:
 	var kind: String = String(tg["kind"])
 	if kind == player.ET_TERMINAL_OFF:
 		return HINT_TERMINAL
+	if kind == player.ET_GONDOLA:
+		_hint_target = Rect2()
+		if bool(tg.get("riding", false)):
+			return HINT_GONDOLA_RIDE if bool(tg.get("moving", false)) else HINT_GONDOLA_OUT
+		return HINT_GONDOLA_WAIT if bool(tg.get("moving", false)) else HINT_GONDOLA_IN
 	_hint_target = _cell_rect(tg["cell"])
 	if kind == player.ET_BURNER:
 		return _pickup_or(burner_hint(tg["node"]), tg["node"])
@@ -1018,11 +1037,15 @@ func _place_hint() -> String:
 	if not st.is_empty() and World.seed_kind(st.id) != "":
 		return HINT_PLANT
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
+	if not st.is_empty() and st.id == IDs.I.CABLE:
+		return HINT_CABLE
 	if not st.is_empty() and Balance.SKI_GEAR.has(st.id):
 		return HINT_RIDE if bool(player.call("on_snow")) or not player.on_ground else HINT_RIDE_SNOW
 	if st.is_empty() or DB.item_place(st.id) == "":
 		return ""
 	var cell: Vector2i = player.building_cell
+	if DB.item_place(st.id).begins_with("gondola:"):
+		return HINT_GONDOLA_PLACE
 	if DB.item_place(st.id).begins_with("shape:"):
 		return HINT_SHAPE if cell.x >= 0 and bool(player.call("can_shape_at", cell)) else HINT_SHAPE_SNOW
 	if cell.x < 0 or not player.can_place_at(cell):

@@ -89,7 +89,7 @@ const CHANNEL_OF: Dictionary = {
 	NetCodec.Msg.MACHINES: 0, NetCodec.Msg.SPAWN: 0, NetCodec.Msg.DESPAWN: 0,
 	NetCodec.Msg.GLOBAL: 0, NetCodec.Msg.EVENT: 0,
 	NetCodec.Msg.MISSION: 0, NetCodec.Msg.VILLAGE: 0, NetCodec.Msg.FLORA: 0,
-	NetCodec.Msg.ROCKET: 0, NetCodec.Msg.TRAVEL: 0, NetCodec.Msg.GRAVES: 0,   # могилки — после мира   # котолёт: склад и перелёт — после мира, тем же каналом   # ADR-004; задания Мурграда — тем же каналом: тем же каналом, что GLOBAL, — итог главы раньше состояния забега
+	NetCodec.Msg.ROCKET: 0, NetCodec.Msg.TRAVEL: 0, NetCodec.Msg.GRAVES: 0, NetCodec.Msg.CABLE: 0,   # могилки — после мира   # котолёт: склад и перелёт — после мира, тем же каналом   # ADR-004; задания Мурграда — тем же каналом: тем же каналом, что GLOBAL, — итог главы раньше состояния забега
 	NetCodec.Msg.STATE: 1, NetCodec.Msg.OWN: 1, NetCodec.Msg.CAT: 1, NetCodec.Msg.BIRDS: 1, NetCodec.Msg.MOBS: 1,
 	NetCodec.Msg.INV: 2, NetCodec.Msg.CMD: 2, NetCodec.Msg.CMD_RESULT: 2,
 	NetCodec.Msg.BARRIER: 2, NetCodec.Msg.BARRIER_PASS: 2,

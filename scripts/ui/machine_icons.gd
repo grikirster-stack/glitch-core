@@ -46,6 +46,7 @@ func _run() -> void:
 		# Только рисунок: логика (луч, топка, рост) не нужна.
 		m.set_process(false)
 		m.set_physics_process(false)
+		m.set_meta("icon", true)   # высокие постройки (опора канатки) рисуются в клетку
 		m.position = Vector2(SIZE, SIZE) * 0.5
 		vp.add_child(m)
 		m.queue_redraw()
