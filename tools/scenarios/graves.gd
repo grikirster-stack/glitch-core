@@ -46,7 +46,7 @@ func run() -> void:
 	player.global_position = World.cell_to_world(cave)
 	await _kill("shadow")
 	ok("в пещере — горка камней или обсидиан", _last_kind() in ["cave", "deep"] and int(_last()["depth"]) > 3, str(_last()))
-	ok("в надписи — глубина", Graves.epitaph(_last())[2].contains("клеток"), Graves.epitaph(_last())[2])
+	ok("в надписи — глубина", Graves.epitaph(_last())[2].contains("под землёй"), Graves.epitaph(_last())[2])
 	# 5. У лавы.
 	var lava: Vector2i = _lava_cell()
 	if lava.x >= 0:

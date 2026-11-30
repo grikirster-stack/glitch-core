@@ -621,7 +621,9 @@ func _fill_key() -> void:
 
 func _update_hint(delta: float) -> void:
 	_hint_t -= delta
-	if player == null:
+	# Сессия кончилась (выход в меню): герой уже снят со сцены, а HUD ещё живёт кадр —
+	# цели E у героя вне дерева не ищем (get_tree() пуст, mp_lobby на CI).
+	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
 		_set_hint("")
 		_hint_target = Rect2()
 		return
