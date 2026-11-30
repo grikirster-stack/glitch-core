@@ -240,6 +240,7 @@ func generate(p_seed: int) -> void:
 
 	graves.clear()   # могилки — у каждого мира свои
 	_rebuild_graves()
+	fountain_flowers = 0
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = world_seed
@@ -3811,6 +3812,8 @@ func save_state() -> Dictionary:
 		"sheath": sheath_save(),
 		# Могилки героев (Graves): старый файл — без них.
 		"graves": graves.duplicate(true),
+		# Фонтан желаний: цветы в чаше. Старый файл — пусто.
+		"fountain_flowers": fountain_flowers,
 	}
 
 
@@ -3908,6 +3911,10 @@ func load_state(d: Dictionary) -> bool:
 	ore_regrow_dawns = int(d.get("ore_regrow_dawns", ore_regrow_dawns))
 	sheath_load(d.get("sheath", PackedByteArray()), int(d.get("sheath_wide", 1)) != 0)
 	set_graves(d.get("graves", []) if d.get("graves", []) is Array else [])
+	fountain_flowers = clampi(int(d.get("fountain_flowers", 0)), 0, VillageFountain.MAX_FLOWERS)
+	var ff: VillageFountain = fountain()
+	if ff != null:
+		ff.flowers = fountain_flowers
 	return true
 
 
@@ -4055,6 +4062,8 @@ var village_npcs: Array = []
 var village_houses: Array = []
 ## Фонари и фонтан Мурграда (рисунки детей).
 var village_decor: Array = []
+## Фонтан желаний (VillageFountain): сколько цветов плавает в чаше (сохранение и снимок).
+var fountain_flowers: int = 0
 ## Лианы Мурграда (Vector3i как World.lianas): к небесному островку и корешки под ним.
 ## _place_lianas дописывает их в общий список после диких.
 var village_lianas: Array = []
@@ -4150,6 +4159,7 @@ func _place_village() -> void:
 	# Площадь под небесным островком — фонтан с крылатой кошкой (рисунок детей).
 	var fountain: VillageFountain = VillageFountain.new()
 	fountain.position = Vector2(float((cx - 48) * TILE), float(floor_y * TILE))
+	fountain.flowers = fountain_flowers
 	add_world_node(fountain)
 	village_decor.append(fountain)
 	var sign: RuinSign = RuinSign.new()
@@ -4244,6 +4254,30 @@ func _sky_island_underside(sx: int, sy: int, sw: int) -> int:
 			set_tile_raw(x, y, t)
 		k += 1
 	return k
+
+
+## Фонтан желаний Мурграда (null — деревни нет).
+func fountain() -> VillageFountain:
+	for n in village_decor:
+		if n is VillageFountain and is_instance_valid(n):
+			return n
+	return null
+
+
+## Фонтан ближе reach px к точке p — середине чаши (null — далеко или нет).
+func fountain_near(p: Vector2, reach: float) -> VillageFountain:
+	var f: VillageFountain = fountain()
+	if f == null or f.pool_center().distance_to(p) > reach:
+		return null
+	return f
+
+
+## Событие фонтана (Fx.FOUNTAIN, arg — вид << 4 | цветов в чаше): у всех в сети.
+func fountain_event(arg: int) -> void:
+	fountain_flowers = clampi(arg & 0x0F, 0, VillageFountain.MAX_FLOWERS)
+	var f: VillageFountain = fountain()
+	if f != null:
+		f.play((arg >> 4) & 0x0F, fountain_flowers)
 
 
 ## Лежанка (CatBed) ближе reach px к точке p (null — нет). Смотрит клетки рядом, не все машины.
@@ -4664,6 +4698,13 @@ func plant_denial(kind: String, cell: Vector2i) -> String:
 		if is_instance_valid(p) and (p as Plant).alive \
 				and absi(world_to_cell((p as Plant).global_position).x - cell.x) < 3:
 			return "Слишком близко к другому растению"
+	# Фонтан Мурграда стоит на траве узлом, не тайлами: в чаше дерево не сажаем.
+	var fn: VillageFountain = fountain()
+	if fn != null:
+		var at: Vector2 = cell_to_world(cell)
+		if absf(at.x - fn.global_position.x) < VillageFountain.W * 0.5 + TILE \
+				and absf(at.y - fn.global_position.y) < 3.0 * TILE:
+			return "Тут фонтан — посади в стороне"
 	return ""
 
 

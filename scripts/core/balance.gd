@@ -389,6 +389,9 @@ const SLEEP_BED_HEAL: float = 12.0      ## здоровья в секунду н
 const SLEEP_TIP_TIME: float = 0.45      ## котик валится с ног — столько длится падение
 ## Лежанке хватает усталости меньше этого и полного здоровья — «ещё не хочется спать».
 const SLEEP_MIN: float = 8.0
+## Фонтан желаний в Мурграде: попить — раз за смену бодрит и лечит.
+const FOUNTAIN_DRINK_FATIGUE: float = 30.0
+const FOUNTAIN_DRINK_HEAL: float = 15.0
 const FATIGUE_FOOD: Dictionary = {IDs.I.CHERRY: 12.0, IDs.I.COCONUT: 8.0, IDs.I.APPLE: 5.0, IDs.I.MUSHROOM: 5.0}
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05

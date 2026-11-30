@@ -642,6 +642,8 @@ static func play_fx(kind: int, pos: Vector2, arg: int) -> void:
 		NetCodec.Fx.FIREWORK:
 			if UI.fireworks != null and is_instance_valid(UI.fireworks):
 				UI.fireworks.launch(pos, arg)
+		NetCodec.Fx.FOUNTAIN:
+			World.fountain_event(arg)
 
 
 # ------------------------------------------------------------------ НИК НАД ГОЛОВОЙ
