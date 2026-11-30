@@ -88,6 +88,10 @@ static func reset_stats() -> void:
 ## Переложить до n предметов из src[si] в dst[di]: в пустую ячейку — сколько просили,
 ## в ту же стопку — сколько влезет, в другой предмет — обмен стопками (только swap и
 ## только если берётся вся стопка). Возвращает, сколько переложено (обмен — вся стопка).
+## Запертая ячейка рюкзака (Skills «Большой рюкзак»): сюда не кладут.
+const LOCKED_SLOT: String = "Ячейка заперта: рюкзак шире с навыком «Большой рюкзак» (пауза → «Навыки котика»)."
+
+
 static func xfer(src: Array, si: int, dst: Array, di: int, n: int, swap: bool = false) -> int:
 	if si < 0 or si >= src.size() or di < 0 or di >= dst.size() or n <= 0:
 		return 0
@@ -149,7 +153,7 @@ static func quick_from_inv(inv: Inventory, chest: Chest, index: int) -> Dictiona
 		where = "в сундук"
 		chest.queue_redraw()
 	elif index < inv.hotbar_size:
-		left = Inventory.stack_into(inv.slots, id, s.count, inv.hotbar_size)
+		left = Inventory.stack_into(inv.slots, id, s.count, inv.hotbar_size, mini(inv.open, inv.size))
 		where = "в рюкзак"
 	else:
 		left = Inventory.stack_into(inv.slots, id, s.count, 0, inv.hotbar_size)
@@ -558,6 +562,9 @@ func _exec_move(p: Player, op: int, a: Dictionary) -> Dictionary:
 					break
 	if tslot < 0 or tslot >= dst.size():
 		res["text"] = "Места нет."
+		return res
+	if to == Box.INV and not p.inv.is_open(tslot):
+		res["text"] = LOCKED_SLOT
 		return res
 	var k: int = xfer(src, fslot, dst, tslot, n, (int(a["flags"]) & NetCodec.MOVE_SWAP) != 0)
 	if ch != null:

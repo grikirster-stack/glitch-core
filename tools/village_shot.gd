@@ -338,6 +338,9 @@ func _run() -> void:
 	if _find == "inventory" and ui != null and player != null:
 		# Полный рюкзак (отзыв: «когда предметов много, на телефоне криво и через тап странно»).
 		var inv = player.get("inv")
+		if OS.get_cmdline_user_args().has("--bag"):
+			game.set("bag_limit", true)   # рюкзак как в игре: 18 ячеек, остальные заперты
+			player.call("apply_skills", {})
 		var ids_list: Array = [IDs.I.STONE, IDs.I.CLAY, IDs.I.LOG, IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.IRON_ORE,
 				IDs.I.CRYSTAL, IDs.I.SAND, IDs.I.GLASS, IDs.I.LAMP, IDs.I.FLOWER, IDs.I.APPLE, IDs.I.CHERRY,
 				IDs.I.SEED_APPLE, IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.PANEL, IDs.I.DOOR, IDs.I.CHEST,

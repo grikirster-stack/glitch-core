@@ -449,7 +449,7 @@ func refresh_skills() -> void:
 			b.text = "Выучено"
 			b.disabled = true
 		else:
-			var now: String = (" (сейчас %d %%)" % roundi(Skills.bonus(id, lv) * 100.0)) if lv > 0 else ""
+			var now: String = (" (сейчас: %s)" % Skills.effect_text(id, lv)) if lv > 0 else ""
 			(r["line"] as Label).text = "%s: %s%s" % [teacher, Skills.effect_text(id, lv + 1), now]
 			var price: int = Skills.next_price(have, id)
 			b.text = "%d рыбок" % price

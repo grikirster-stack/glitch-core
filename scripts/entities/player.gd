@@ -175,7 +175,8 @@ var _dismantle_cell: Vector2i = Vector2i(-1, -1)
 
 
 func _ready() -> void:
-	inv = Inventory.new(36, hotbar_from_profile())
+	inv = Inventory.new(BAG_ALL, hotbar_from_profile())
+	inv.set_open(bag_open)
 	inv.item_first_seen.connect(_on_item_first_seen)
 	if not _net_view():   # СЕТЬ (ADR-002): камера только у своего героя
 		z_index = 5
@@ -221,9 +222,9 @@ func _physics_process(delta: float) -> void:
 	if net_role != NetRole.OWNER:   # СЕТЬ (ADR-002): укрытие и HP героя клиента считает хост
 		_tick_hide(dt)
 		_regen += dt
-		if _regen > 6.0 and hp < MAX_HP:
+		if _regen > 6.0 and hp < max_hp():
 			_regen = 0.0
-			hp = minf(MAX_HP, hp + 6.0)
+			hp = minf(max_hp(), hp + 6.0)
 	if _net_takes_damage():
 		_tick_fatigue(dt)
 	_tick_sleep_anim(dt)
@@ -662,7 +663,7 @@ func _fountain_interact(fn) -> void:
 		fountain_drink_day = day
 		var tired_off: float = minf(Balance.FOUNTAIN_DRINK_FATIGUE, fatigue)
 		fatigue -= tired_off
-		hp = minf(MAX_HP, hp + Balance.FOUNTAIN_DRINK_HEAL)
+		hp = minf(max_hp(), hp + Balance.FOUNTAIN_DRINK_HEAL)
 		stats_changed.emit()
 		_fx(NetCodec.Fx.FOUNTAIN, pos, (VillageFountain.Ev.DRINK << 4) | World.fountain_flowers)
 		_sfx_here("pickup", -8.0, 0.8)
@@ -989,12 +990,12 @@ func _tick_fatigue(dt: float) -> void:
 	if sleeping:
 		var rate: float = Balance.SLEEP_BED_RATE if sleep_bed else Balance.SLEEP_GROUND_RATE
 		fatigue = maxf(0.0, fatigue - rate * dt)
-		if sleep_bed and hp < MAX_HP:
-			hp = minf(MAX_HP, hp + Balance.SLEEP_BED_HEAL * dt)
+		if sleep_bed and hp < max_hp():
+			hp = minf(max_hp(), hp + Balance.SLEEP_BED_HEAL * dt)
 			if int(hp) != _hp_said:
 				_hp_said = int(hp)
 				stats_changed.emit()
-		var rested: bool = (fatigue <= 0.0 and hp >= MAX_HP) if sleep_bed \
+		var rested: bool = (fatigue <= 0.0 and hp >= max_hp()) if sleep_bed \
 				else (fatigue <= Balance.SLEEP_GROUND_WAKE or not on)
 		if rested:
 			wake_up(true)
@@ -1054,7 +1055,7 @@ func sleep_on_bed(at: Vector2) -> bool:
 		return false
 	if sleeping:
 		return true
-	if fatigue < Balance.SLEEP_MIN and hp >= MAX_HP:
+	if fatigue < Balance.SLEEP_MIN and hp >= max_hp():
 		_notify("Котик ещё бодрый — спать не хочется. Приходи, когда устанет!", Color(0.85, 0.9, 1.0))
 		return false
 	if at != Vector2.INF and (net_role == NetRole.LOCAL or net_role == NetRole.OWNER):
@@ -1148,10 +1149,30 @@ func fatigue_work_k() -> float:
 	return Balance.FATIGUE_SLOW if fatigue >= Balance.FATIGUE_EXHAUSTED else 1.0
 
 
-## Навыки котика: уровни и всё, что от них зависит сразу (перезарядка импульса).
+## Навыки котика: уровни и всё, что от них зависит сразу: перезарядка импульса, здоровье
+## («Крепкий котик»; было полное — остаётся полным), открытые ячейки рюкзака («Большой
+## рюкзак»; рюкзак конечен только в настоящей игре — Game.bag_limit, сценарии и тесты
+## держат весь). До _ready инвентаря ещё нет — ячейки откроет _ready.
 func apply_skills(d: Dictionary) -> void:
+	var full: bool = hp >= max_hp() - 0.01
 	skills = d.duplicate()
 	emp_max = EMP_BASE * Skills.pulse_k(skills)
+	bag_open = Skills.bag_slots(skills) if Game.bag_limit else BAG_ALL
+	if inv != null:
+		inv.set_open(bag_open)
+	if full:
+		hp = max_hp()
+	hp = minf(hp, max_hp())
+
+
+## Здоровье полное: 100 и «Крепкий котик» сверху.
+func max_hp() -> float:
+	return MAX_HP + Skills.hp_bonus(skills)
+
+
+## Ячеек рюкзака всего; открыто — bag_open (Skills «Большой рюкзак»).
+const BAG_ALL: int = 36
+var bag_open: int = BAG_ALL
 
 
 ## Глазки слипаются: устал (своя усталость или бит марионетки).
@@ -1772,10 +1793,10 @@ func _chop_plant(mouse: Vector2, dt: float) -> bool:
 func _eat(id: int, food: float) -> void:
 	# Плоды чуть-чуть бодрят (Balance.FATIGUE_FOOD): уставший котик ест и с полным здоровьем.
 	var perk: float = minf(float(Balance.FATIGUE_FOOD.get(id, 0.0)), fatigue)
-	if hp >= MAX_HP and perk < 1.0:
+	if hp >= max_hp() and perk < 1.0:
 		_notify("Котик сыт — здоровье полное", Color(0.9, 0.9, 0.8))
 		return
-	var heal: float = minf(MAX_HP, hp + food) - hp
+	var heal: float = minf(max_hp(), hp + food) - hp
 	hp += heal
 	fatigue -= perk
 	inv.remove_at(inv.selected, 1)
@@ -2689,7 +2710,21 @@ func collect(item_id: int, count: int) -> int:
 	if left < count:
 		_sfx_here("pickup", -16.0, randf_range(0.95, 1.15))
 		stats_changed.emit()
+	if left > 0:
+		_bag_full_note()
 	return left
+
+
+## Рюкзак полон, а предмет рядом лежит: подсказать, что делать (не чаще раза в 20 с).
+var _bag_note_t: float = -1.0e9
+
+
+func _bag_full_note() -> void:
+	if Game.game_time - _bag_note_t < 20.0:
+		return
+	_bag_note_t = Game.game_time
+	var more: String = " или выучи «Большой рюкзак» (пауза → «Навыки котика»)" if inv.open < inv.size else ""
+	_notify("Рюкзак полон! Сложи лишнее в сундук%s." % more, Color(1.0, 0.8, 0.45))
 
 
 func damage(amount: float, knock: Vector2, cause: String = "") -> void:
@@ -2697,7 +2732,6 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 		return
 	if cause != "":
 		last_cause = cause   # для надписи на могилке (Graves)
-	amount *= Skills.damage_k(skills)   # «Тёплая шубка»
 	hp -= amount
 	invuln = 0.6
 	stats_changed.emit()
@@ -2767,7 +2801,7 @@ func drop_hotbar_bag() -> ItemEntity:
 func respawn_at(pos: Vector2) -> void:
 	global_position = pos
 	vel = Vector2.ZERO
-	hp = MAX_HP
+	hp = max_hp()
 	dead = false
 	hiding = false
 	gliding = false
@@ -3053,7 +3087,7 @@ func load_state(d: Dictionary) -> void:
 	_fall_from = INF   # загрузка — не падение
 	_fall_prev = Vector2.INF
 	facing = int(d.get("facing", facing))
-	hp = float(d.get("hp", MAX_HP))
+	hp = float(d.get("hp", max_hp()))
 	var src: Array = d.get("inv", [])
 	for i in inv.size:
 		var e = src[i] if i < src.size() else null
@@ -3151,7 +3185,7 @@ var server_ghost: bool = false
 
 func _ghost_tick() -> void:
 	dead = false
-	hp = MAX_HP
+	hp = max_hp()
 	invuln = 1.0e9
 	hiding = true
 	visible = false
@@ -3349,7 +3383,7 @@ func net_state_row(slot: int) -> Dictionary:
 		flags2 |= NetCodec.PF2_SLEEP
 	if tired():
 		flags2 |= NetCodec.PF2_TIRED
-	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / MAX_HP,
+	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / max_hp(),
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
 		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2}
 
@@ -3367,7 +3401,7 @@ func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 		flags |= NetCodec.OF_INVULN
 	if sleeping:
 		flags |= NetCodec.OF_SLEEP
-	var d: Dictionary = {"hp": hp / MAX_HP, "flags": flags, "hide_timer": hide_timer,
+	var d: Dictionary = {"hp": hp / max_hp(), "flags": flags, "hide_timer": hide_timer,
 		"emp_cd": emp_cd, "seq_ack": seq_ack, "fatigue": fatigue, "bed": sleep_bed}
 	if correction:
 		d["correction"] = global_position
@@ -3379,7 +3413,7 @@ func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 func net_apply_own(d: Dictionary) -> void:
 	var flags: int = int(d["flags"])
 	var epoch: int = (flags >> NetCodec.OF_EPOCH_SHIFT) & 3
-	var new_hp: float = float(d["hp"]) * MAX_HP
+	var new_hp: float = float(d["hp"]) * max_hp()
 	if absf(new_hp - hp) > 0.01:
 		hp = new_hp
 		stats_changed.emit()
@@ -3450,7 +3484,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	if (flags & NetCodec.PF_HIT) != 0 and _hit_flash <= 0.0:
 		_hit_flash = HIT_FLASH
 	rollcall_t = 1.0 if (flags & NetCodec.PF_ROLLCALL) != 0 else 0.0
-	hp = float(row["hp"]) * MAX_HP
+	hp = float(row["hp"]) * max_hp()
 	net_held = int(row["held"])
 	var flags2: int = int(row.get("flags2", 0))
 	gliding = (flags2 & NetCodec.PF2_GLIDE) != 0
