@@ -654,6 +654,11 @@ const REGISTRY: Dictionary = {
 		"desc": "следующий налёт берёт другой вход снаружи, если он есть"},
 	"raid_touch_repair": {"file": "raid_touch_repair.gd", "title": "налёт: починка с телефона", "timeout_ms": 90000,
 		"desc": "тап по виртуальной E чинит вставшее устройство камнем"},
+	"llm_seam": {
+		"file": "llm_seam.gd",
+		"title": "шов ИИ-агента",
+		"desc": "внешний агент: клавиши двигают героя, мышь — мировая точка, цель — хитбокс кроны",
+	},
 	}
 
 var scene: Node = null
