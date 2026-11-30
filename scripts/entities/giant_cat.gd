@@ -9,6 +9,12 @@ extends CatMob
 ## замахом (GIANT_PAW_DMG, отбрасывает). Убить его нельзя — каждый удар только
 ## продлевает обиду. Успокаивается сам (GIANT_ANGER с), когда обидчик далеко или
 ## погиб — или если угостить его фруктом (E с вишней, яблоком или кокосом в руке).
+##
+## Стеной его не удержать: упёрся в преграду, которую не перепрыгнуть, — замах и «БАМ!»
+## (GIANT_SMASH_*): стена перед ним во весь рост рассыпается, блоки выпадают предметами,
+## постройки — разобранными. Домики Мурграда, терминалы и коренную породу не трогает.
+## Гуляющий спокойный Мур чужие стены не ломает — разворачивается; ломает, только если
+## его заперли с обеих сторон.
 
 enum St { WANDER, NAP, ANGRY, HOME }
 
@@ -31,6 +37,16 @@ var _paw_t: float = 0.0
 var _paw_cd: float = 0.0
 var _hearts_t: float = 0.0
 var _hiss_t: float = 0.0
+## Преграда: сколько упирается, замах удара по стене, ударов впустую, трещины в клетках.
+var _block_t: float = 0.0
+var _smash_t: float = 0.0
+var _smash_miss: int = 0
+var _bam_t: float = 0.0
+var _last_x: float = 0.0
+var _cracks: Dictionary = {}
+## Гуляющий: когда упирался слева и справа (Game.game_time) — заперли ли его.
+var _blocked_l: float = -1.0e9
+var _blocked_r: float = -1.0e9
 ## Кого когда гладили (id героя → Game.game_time).
 var _pet_at: Dictionary = {}
 var show_name: bool = false
@@ -77,6 +93,16 @@ func _physics_process(delta: float) -> void:
 	_hearts_t = maxf(0.0, _hearts_t - delta)
 	_hiss_t = maxf(0.0, _hiss_t - delta)
 	_paw_cd = maxf(0.0, _paw_cd - delta)
+	_bam_t = maxf(0.0, _bam_t - delta)
+	if _smash_t > 0.0:
+		# Замах по стене: стоит, лапа поднята; на исходе — удар.
+		_smash_t -= delta
+		if _smash_t <= 0.0:
+			_smash()
+		_walk(delta, 0.0, -280.0)
+		_update_flags()
+		queue_redraw()
+		return
 	var want: float = 0.0
 	match state:
 		St.WANDER:
@@ -95,9 +121,132 @@ func _physics_process(delta: float) -> void:
 			else:
 				facing = 1 if dx > 0.0 else -1
 				want = signf(dx) * Balance.GIANT_WANDER_SPEED * 1.5
+	_last_x = global_position.x
 	_walk(delta, want, -280.0)
+	_check_blocked(delta, want)
 	_update_flags()
 	queue_redraw()
+
+
+# ------------------------------------------------------------------ ПРЕГРАДА
+
+## Шёл, а не сдвинулся: перед ним стена. Сердитый и идущий домой — замах по стене;
+## гуляющий — разворот (и удар, если упирался с обеих сторон — заперли).
+func _check_blocked(delta: float, want: float) -> void:
+	if absf(want) < 1.0 or absf(global_position.x - _last_x) > absf(want) * delta * 0.25:
+		_block_t = 0.0
+		return
+	if _wall_cells().is_empty():
+		_block_t = 0.0
+		return
+	_block_t += delta
+	if _block_t < Balance.GIANT_SMASH_STUCK:
+		return
+	_block_t = 0.0
+	if state == St.WANDER:
+		var now: float = Game.game_time
+		if want < 0.0:
+			_blocked_l = now
+		else:
+			_blocked_r = now
+		if now - _blocked_l > Balance.GIANT_CAGED or now - _blocked_r > Balance.GIANT_CAGED:
+			# Не заперт — просто разворачивается и гуляет в другую сторону.
+			_target_x = global_position.x - signf(want) * rng.randf_range(40.0, Balance.GIANT_WANDER)
+			return
+	_smash_t = Balance.GIANT_SMASH_WINDUP
+	_sound("cat_meow", -6.0, 0.5)
+
+
+## Клетки стены перед Муром во весь рост (твёрдые), сверху вниз.
+func _wall_cells() -> Array:
+	var out: Array = []
+	var fx: float = global_position.x + float(facing) * (size.x * 0.5 + 4.0)
+	var cx: int = int(floor(fx / float(World.TILE)))
+	var top: int = int(floor((global_position.y - size.y * 0.5) / float(World.TILE)))
+	var bottom: int = int(floor((global_position.y + size.y * 0.5 - 1.0) / float(World.TILE)))
+	for cy in range(top, bottom + 1):
+		var c: Vector2i = Vector2i(cx, cy)
+		if World.in_bounds(c.x, c.y) and World.is_solid_cell(c):
+			out.append(c)
+	return out
+
+
+## Можно ли разбить клетку: не домик Мурграда, не терминал, не коренная порода.
+static func smashable(c: Vector2i) -> bool:
+	var tid: int = World.get_tile_v(c)
+	if World.is_protected(c) or tid == IDs.T.TERMINAL or tid == IDs.T.RELAY_CORE:
+		return false
+	var m = World.machines.get(c)
+	if m != null and bool(m.get("permanent")):
+		return false
+	return DB.tile_hard(tid) < 100.0
+
+
+## Удар по стене: трещина в каждой клетке во весь рост; треснула до конца — рассыпалась,
+## блок выпал предметом (постройка — разобранной, с содержимым).
+func _smash() -> void:
+	var cells: Array = _wall_cells()
+	var broke: int = 0
+	var blocked: bool = false
+	for c in cells:
+		if not smashable(c):
+			blocked = true
+			continue
+		var tid: int = World.get_tile_v(c)
+		var crack: float = float(_cracks.get(c, 0.0)) + Balance.GIANT_SMASH_POWER
+		UI.spawn_chip(c, DB.tile_color(tid))
+		if crack + 0.001 < DB.tile_hard(tid):
+			_cracks[c] = crack
+			continue
+		_cracks.erase(c)
+		_break_cell(c, tid)
+		broke += 1
+	_bam_t = 0.8
+	_sound("break", -2.0, 0.55)
+	_sound("hit", -6.0, 0.4)
+	if broke == 0 and blocked:
+		_smash_miss += 1
+		if _smash_miss >= Balance.GIANT_SMASH_TRIES:
+			# Несокрушимое (домик, терминал): сдаётся и идёт домой.
+			_smash_miss = 0
+			if state == St.ANGRY:
+				_calm(false)
+			elif state == St.HOME:
+				home = global_position
+				state = St.WANDER
+	else:
+		_smash_miss = 0
+	if broke > 0 and state == St.ANGRY and offender != null and is_instance_valid(offender) \
+			and offender.has_method("tell") and not _told_smash:
+		_told_smash = true
+		offender.tell("БАМ! %s ломает стену — от него не спрячешься. Угости его фруктом!" % NAME,
+				Color(1.0, 0.6, 0.5))
+
+
+var _told_smash: bool = false
+
+
+func _break_cell(c: Vector2i, tid: int) -> void:
+	var m = World.machines.get(c)
+	if m != null and m.has_method("dismantle"):
+		var item: int = m.dismantle()
+		if item != IDs.I.NONE:
+			_drop(item, 1, World.cell_to_world(c))
+		if World.get_tile_v(c) == tid and DB.tile_solid(tid):
+			World.set_tile(c.x, c.y, IDs.T.AIR)
+		return
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	var drop: int = DB.tile_drop(tid)
+	if drop != IDs.I.NONE and drop != 0:
+		_drop(drop, 1, World.cell_to_world(c))
+
+
+func _drop(id: int, n: int, at: Vector2) -> void:
+	var e: ItemEntity = ItemEntity.new()
+	e.item_id = id
+	e.count = n
+	e.position = at + Vector2(rng.randf_range(-3.0, 3.0), -2.0)
+	World.add_world_node(e)
 
 
 ## Прогулка у дома: постоять, пройти пару шагов, снова постоять.
@@ -152,6 +301,7 @@ func _calm(fed: bool) -> void:
 	state = St.HOME
 	anger = 0.0
 	offender = null
+	_told_smash = false
 	_far_t = 0.0
 	_paw_t = 0.0
 	if fed:
@@ -217,7 +367,7 @@ func _update_flags() -> void:
 		flags |= F_ANGRY
 	if state == St.NAP:
 		flags |= F_SLEEP
-	if _paw_t > 0.0:
+	if _paw_t > 0.0 or _smash_t > 0.0:
 		flags |= F_WINDUP
 	if hurt_t > 0.0:
 		flags |= F_HURT
@@ -248,7 +398,7 @@ func _draw() -> void:
 	if net_puppet:
 		move = 0.0 if state == St.NAP else 0.5
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath * (0.4 if state == St.NAP else 1.0),
-			move, false, _paw_t > 0.0)
+			move, false, _paw_t > 0.0 or _smash_t > 0.0)
 	var st: Dictionary = {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)}   # и Мур в ушанке
 	if hurt_t > 0.0:
 		st["flash"] = 1.0
@@ -280,6 +430,19 @@ func _draw() -> void:
 				Color(0.85, 0.9, 1.0, 1.0 - zt * 0.4))
 		draw_string(font, Vector2(19.0, top - 4.0 - zt * 6.0).round(), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 10,
 				Color(0.85, 0.9, 1.0, 1.0 - zt * 0.5))
+	# Трещины в стене после удара (сталь и руда — с двух ударов).
+	for c in _cracks:
+		var o: Vector2 = World.cell_to_world(c) - global_position - Vector2(8.0, 8.0)
+		var crack: Color = Color(0.1, 0.07, 0.09, 0.85)
+		for p in [Vector2(7, 1), Vector2(8, 3), Vector2(6, 5), Vector2(7, 7), Vector2(9, 9), Vector2(8, 11),
+				Vector2(10, 13), Vector2(4, 8), Vector2(3, 9), Vector2(12, 6), Vector2(13, 5)]:
+			draw_rect(Rect2(o + (p as Vector2), Vector2(1.0, 1.0)), crack)
+	if _bam_t > 0.0:
+		var bs: String = "БАМ!"
+		var bw: float = font.get_string_size(bs, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var bx: float = float(facing) * 22.0 - bw * 0.5
+		draw_rect(Rect2(bx - 3.0, -22.0, bw + 6.0, 13.0), Color(1.0, 0.92, 0.55))
+		draw_string(font, Vector2(bx, -12.0), bs, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#7A2418"))
 	if _hiss_t > 0.0:
 		var hs: String = "ШШШ!"
 		var hw: float = font.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
