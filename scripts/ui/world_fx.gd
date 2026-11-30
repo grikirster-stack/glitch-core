@@ -956,7 +956,7 @@ func _glow_color(pos: Vector2) -> Color:
 			return GLOW_LAVA
 		IDs.T.CRYSTAL_ORE, IDs.T.CRYSTAL_BLOCK:
 			return GLOW_CRYSTAL
-		IDs.T.LIGHT_CRYSTAL, IDs.T.RELAY_CORE:
+		IDs.T.RELAY_CORE:
 			return GLOW_BIO
 		IDs.T.TERMINAL:
 			return GLOW_SCREEN

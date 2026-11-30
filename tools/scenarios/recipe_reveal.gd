@@ -20,7 +20,7 @@ func run() -> void:
 	var names: PackedStringArray = PackedStringArray()
 	for r in hand:
 		names.append(DB.item_name(int(r["out"])))
-	ok("со старта виден светокристалл", names.has("Светокристалл"), ", ".join(names))
+	ok("со старта виден фонарь", names.has("Фонарь"), ", ".join(names))
 	ok("со старта нет стекла: песка ещё не было", not names.has("Стекло"), ", ".join(names))
 	ok("со старта нет медного слитка: руда не в стартовом наборе", not names.has("Медный слиток"))
 	if IDs.I.has("BURNER"):

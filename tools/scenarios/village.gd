@@ -177,7 +177,7 @@ func _check_sky_island(vc: Vector2i) -> void:
 				crystal = true
 		if row > 0:
 			cone += 1
-	ok("островок не плита: под дёрном конус из 3+ рядов, на кончике светокристалл",
+	ok("островок не плита: под дёрном конус из 3+ рядов, под кончиком фонарь",
 			cone >= 3 and crystal, "рядов %d, кристалл %s" % [cone, str(crystal)])
 	ok("конус островка не копается", not Player.can_dig(Vector2i(sx + sw / 2, sy + 3)))
 	var rope: Vector3i = Vector3i(-1, -1, 0)

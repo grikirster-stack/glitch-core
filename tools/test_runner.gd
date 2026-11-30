@@ -282,7 +282,7 @@ func _t_craft() -> void:
 	# Регресс: id предметов не должны «съезжать» относительно enum.
 	_ok("названия предметов на месте",
 			DB.item_name(IDs.I.COPPER_ORE) == "Медная руда"
-			and DB.item_name(IDs.I.LAMP) == "Светокристалл"
+			and DB.item_name(IDs.I.LAMP) == "Фонарь"
 			and DB.item_name(IDs.I.BURNER) == "Горелка")
 	_ok("стак руды больше 1", DB.item_max_stack(IDs.I.COPPER_ORE) > 1)
 	_ok("бур снят, горелка ставится", DB.item_place(IDs.I.DRILL) == ""
