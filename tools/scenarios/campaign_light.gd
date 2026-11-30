@@ -144,9 +144,9 @@ func _fire() -> void:
 	if not _started("fire"):
 		return
 	var t0: float = now()
-	# § 13: горелку собирают сами. В наборе — уголь и хлам, горелки нет.
-	ok("набор: 3 угля и 2 хлама, горелки нет", player.inv.count_of(IDs.I.BURNER) == 0
-			and player.inv.count_of(IDs.I.COAL) == 3 and player.inv.count_of(IDs.I.SCRAP) == 2)
+	# § 13: горелку собирают сами. В наборе — уголь и глина, горелки нет.
+	ok("набор: 3 угля и 2 глины, горелки нет", player.inv.count_of(IDs.I.BURNER) == 0
+			and player.inv.count_of(IDs.I.COAL) == 3 and player.inv.count_of(IDs.I.CLAY) == 2)
 	await wait(0.3)
 	ok("карточка «Накопай 4 камня»", _card_is("Накопай 4 камня"), _card_text())
 	var spot: Vector2i = mission.call("stone_spot")

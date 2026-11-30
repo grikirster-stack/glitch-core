@@ -160,6 +160,28 @@ func _run() -> void:
 					cam4.global_position = target
 					cam4.reset_smoothing()
 				target = Vector2.INF
+		elif _find == "blocks":
+			# Сверка блоков: у лагеря — по столбику 2×3 каждого блока, который ставит игрок
+			# (все "tile:" предметы), над ровной землёй; под ними — земля мира.
+			var db: Node = root.get_node("DB")
+			var sp2: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var ids2: Array = []
+			for iid in db.item_defs.keys():
+				var pl: String = db.item_place(int(iid))
+				if pl.begins_with("tile:") and not db.item_legacy(int(iid)):
+					ids2.append(int(pl.substr(5)))
+			var x0: int = sp2.x + 4
+			var gy: int = int(world.surface[x0])
+			for k in ids2.size():
+				for dx in 2:
+					var cx: int = x0 + k * 3 + dx
+					for dy in range(1, 12):
+						world.set_tile(cx, gy - dy, 0)
+					for dy2 in range(0, 3):
+						world.set_tile(cx, gy - 1 - dy2, int(ids2[k]))
+				for dy3 in range(1, 12):
+					world.set_tile(x0 + k * 3 + 2, gy - dy3, 0)
+			target = world.cell_to_world(Vector2i(x0 + ids2.size() * 3 / 2, gy - 3))
 		elif _find == "liana":
 			for l in world.get("lianas"):
 				var lv: Vector3i = l

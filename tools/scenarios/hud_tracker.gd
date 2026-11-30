@@ -99,9 +99,9 @@ func _build_steps() -> void:
 	var b3: Dictionary = Game.burner_step_for(false, false, 1, 0, 0)
 	var b4: Dictionary = Game.burner_step_for(false, true, 0, 0, 0)
 	var b5: Dictionary = Game.burner_step_for(true, true, 0, 0, 0)
-	ok("горелка: камень → хлам → сделай → поставь → уголь → готово",
+	ok("горелка: камень → глина → сделай → поставь → уголь → готово",
 			String(b0.get("text")) == "Накопай 4 камня" and int(b0.get("have")) == 1
-			and String(b1.get("text")) == "Накопай 2 хлама"
+			and String(b1.get("text")) == "Накопай 2 глины"
 			and String(b2.get("text")) == "Сделай горелку"
 			and String(b3.get("text")) == "Поставь горелку у базы"
 			and String(b4.get("text")) == "Положи уголь в горелку" and b5.is_empty(),

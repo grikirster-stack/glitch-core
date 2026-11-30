@@ -270,10 +270,10 @@ const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Проб�
 
 ## Цепочка обучения: шаги по порядку, TUT_DONE — пройдена (строка скрыта).
 enum Tut { DIG, CRAFT, PLACE, POWER, TERMINAL, DONE }
-## Горелка — рецепт db.gd: 4 камня и 2 хлама. Шаг «копай» считает оба (раньше —
+## Горелка — рецепт db.gd: 4 камня и 2 глины. Шаг «копай» считает оба (раньше —
 ## 6 хлама от снятой ТЭЦ: ребёнок с готовым набором копал лишний хлам).
 const TUT_STONE: int = 4
-const TUT_SCRAP: int = 2
+const TUT_CLAY: int = 2
 ## Номер шага на плашке «N/4». POWER снят (#170) и не показывается: без этой
 ## таблицы шаг «терминал» выходил «5/4».
 const TUT_NUM: Dictionary = {Tut.DIG: 1, Tut.CRAFT: 2, Tut.PLACE: 3, Tut.TERMINAL: 4}
@@ -981,12 +981,12 @@ func _compute_tracker() -> void:
 			have = 0
 			need = 1
 			words = "Поставь горелку"
-			tracker_detail = "камень и хлам · у базы"
+			tracker_detail = "камень и глина · у базы"
 		2:
 			have = Game.stats_ore
 			need = Balance.FREE_ORE_NEED
 			words = "Накопай руды"
-			tracker_detail = "руда %d/%d · хлам не считается" % [have, need]
+			tracker_detail = "руда %d/%d · камень и глина не считаются" % [have, need]
 		3:
 			have = mini(Game.nights_survived, Balance.FREE_NIGHTS_NEED)
 			need = Balance.FREE_NIGHTS_NEED
@@ -1645,12 +1645,12 @@ func _compute_tutorial() -> void:
 		tutorial_text = ""
 		return
 	var lvl: int = Tut.DIG
-	var scrap: int = 0
+	var clay: int = 0
 	var stone: int = 0
 	if player != null:
-		scrap = player.inv.count_of(IDs.I.SCRAP)
+		clay = player.inv.count_of(IDs.I.CLAY)
 		stone = player.inv.count_of(IDs.I.STONE)
-	# Питания нет (#170): хлам → крафт горелки → поставить → терминал.
+	# Питания нет (#170): камень и глина → крафт горелки → поставить → терминал.
 	# Цепочку закрывает прочитанный терминал (tasks_done), а не этап 1:
 	# горелка ставится раньше, и шаг «держи E» должен успеть показаться.
 	if Game.tasks_done > 0 or Game.objective_stage >= 4:
@@ -1659,15 +1659,15 @@ func _compute_tutorial() -> void:
 		lvl = Tut.TERMINAL
 	elif player != null and player.inv.count_of(IDs.I.BURNER) > 0:
 		lvl = Tut.PLACE
-	elif scrap >= TUT_SCRAP and stone >= TUT_STONE:
+	elif clay >= TUT_CLAY and stone >= TUT_STONE:
 		lvl = Tut.CRAFT
 	tutorial_step = maxi(tutorial_step, lvl)
 	var n: int = int(TUT_NUM.get(tutorial_step, 4))
 	match tutorial_step:
 		Tut.DIG:
-			tutorial_text = "%d/4 Копай: %s — камень %d/%d, хлам %d/%d" % [n,
+			tutorial_text = "%d/4 Копай: %s — камень %d/%d, глина %d/%d" % [n,
 					"тап" if UI.touch_on else "ЛКМ", mini(stone, TUT_STONE), TUT_STONE,
-					mini(scrap, TUT_SCRAP), TUT_SCRAP]
+					mini(clay, TUT_CLAY), TUT_CLAY]
 		Tut.CRAFT:
 			tutorial_text = "%d/4 Крафт: I — «Горелка»" % n
 		Tut.PLACE:

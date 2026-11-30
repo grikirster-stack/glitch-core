@@ -410,7 +410,7 @@ func is_powered(_p: Vector2) -> bool:
 ## Шесть этапов свободной игры. Этап выводится из состояния забега раз в
 ## OBJECTIVE_CHECK_INTERVAL и только растёт:
 ##   1. Поставить горелку — живая Burner на карте (или уже прочитанный терминал).
-##   2. Добыть — сломать Balance.FREE_ORE_NEED клеток руды (не хлам и не камень).
+##   2. Добыть — сломать Balance.FREE_ORE_NEED клеток руды (не глину и не камень).
 ##   3. Пережить ночь — рассвет после ночи, nights_survived ≥ FREE_NIGHTS_NEED.
 ##   4. Зажечь шесть дуг — луч чистого цвета в клетку ядра ставит бит core_arcs.
 ##      Белый (маска 7) дугу не зажигает: это ясный свет шахты, не седьмой цвет.
@@ -560,7 +560,7 @@ func _free_burner_placed() -> bool:
 	return false
 
 
-## Добыть: руда руками, не хлам поверхности и не белый свет коллектора.
+## Добыть: руда руками, не глина поверхности и не белый свет коллектора.
 func free_mined() -> bool:
 	return stats_ore >= Balance.FREE_ORE_NEED
 
@@ -584,9 +584,9 @@ func free_ready() -> bool:
 ## Решение — чистые функции (*_step_for), их сценарий hud_tracker проверяет без мира;
 ## free_build_step() читает состояние забега.
 
-## Горелка — рецепт DB: 4 камня и 2 хлама.
+## Горелка — рецепт DB: 4 камня и 2 глины.
 const BURNER_STONE: int = 4
-const BURNER_SCRAP: int = 2
+const BURNER_CLAY: int = 2
 ## Порядок дуг для ребёнка (биты CORE_ARC_COLOR): сначала чистые топлива у поверхности
 ## (уголь, медь), потом первая смесь, потом глубокий кристалл и смеси с ним.
 const ARC_ORDER: Array[int] = [0, 1, 3, 2, 4, 5]
@@ -599,18 +599,18 @@ const ARC_MIX_TEXT: Dictionary = {
 
 ## Шаг к первой горящей горелке. lit — горелка уже горит; placed — стоит хоть одна;
 ## burners — горелок в рюкзаке. {} — шаг не нужен. {text, have, need, icon}.
-static func burner_step_for(lit: bool, placed: bool, burners: int, stone: int, scrap: int) -> Dictionary:
+static func burner_step_for(lit: bool, placed: bool, burners: int, stone: int, clay: int) -> Dictionary:
 	if lit:
 		return {}
 	if placed:
 		return {"text": "Положи уголь в горелку", "have": 0, "need": 1, "icon": IDs.I.COAL}
 	if burners > 0:
 		return {"text": "Поставь горелку у базы", "have": 0, "need": 1, "icon": IDs.I.BURNER}
-	if stone >= BURNER_STONE and scrap >= BURNER_SCRAP:
+	if stone >= BURNER_STONE and clay >= BURNER_CLAY:
 		return {"text": "Сделай горелку", "have": 0, "need": 1, "icon": IDs.I.BURNER}
 	if stone < BURNER_STONE:
 		return {"text": "Накопай 4 камня", "have": stone, "need": BURNER_STONE, "icon": IDs.I.STONE}
-	return {"text": "Накопай 2 хлама", "have": scrap, "need": BURNER_SCRAP, "icon": IDs.I.SCRAP}
+	return {"text": "Накопай 2 глины", "have": clay, "need": BURNER_CLAY, "icon": IDs.I.CLAY}
 
 
 ## Следующая дуга по ARC_ORDER. lit / need — маски дуг; mixer_bp — чертёж смесителя;
@@ -661,7 +661,7 @@ func free_build_step() -> Dictionary:
 				break
 			placed = m
 		var d: Dictionary = burner_step_for(lit, placed != null, inv.count_of(IDs.I.BURNER),
-				inv.count_of(IDs.I.STONE), inv.count_of(IDs.I.SCRAP))
+				inv.count_of(IDs.I.STONE), inv.count_of(IDs.I.CLAY))
 		if not d.is_empty():
 			d["at"] = (placed as Node2D).global_position if placed != null and d["icon"] == IDs.I.COAL \
 					else (World.cell_to_world(base_mark_cell()) if d["icon"] == IDs.I.BURNER else Vector2.INF)
@@ -801,7 +801,7 @@ func _enter_stage(s: int) -> void:
 	var bp: Vector2 = _core_pos()
 	match s:
 		2:
-			notify("Цель 2/6: накопай %d руды. Хлам не считается." % Balance.FREE_ORE_NEED,
+			notify("Цель 2/6: накопай %d руды. Камень и глина не считаются." % Balance.FREE_ORE_NEED,
 					Color(0.95, 0.85, 0.45))
 		3:
 			notify("Цель 3/6: переживи ночь. Дождись рассвета.", Color(0.7, 0.75, 1.0))

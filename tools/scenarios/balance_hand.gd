@@ -43,7 +43,7 @@ func run() -> void:
 	# Стартовый набор (как в ScenarioRunner._reset_world и в обычной игре).
 	# Медной руды в наборе нет (#171): слиток открывается первым подбором.
 	var kit: Dictionary = {}
-	for id in [IDs.I.COAL, IDs.I.STONE, IDs.I.SCRAP]:
+	for id in [IDs.I.COAL, IDs.I.STONE, IDs.I.CLAY]:
 		expand(int(id), _start_count(int(id)), ["hand"], kit)
 	for id in kit.keys():
 		need[id] = maxi(0, int(need.get(id, 0)) - int(kit[id]))
@@ -110,7 +110,7 @@ func _start_count(id: int) -> int:
 	match id:
 		IDs.I.COAL: return 6
 		IDs.I.STONE: return 4
-		IDs.I.SCRAP: return 4
+		IDs.I.CLAY: return 4
 	return 0
 
 

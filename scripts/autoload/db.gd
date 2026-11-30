@@ -5,6 +5,12 @@ extends Node
 const TILE_SIZE: int = 16
 const ATLAS_COLS: int = 32  # ADR-003 V1: ~1080 клеток вариантов (биом × фактура × маска)
 
+## Дерево: брёвна сакур, яблонь и ёлочек (кора PixelFlora «green») — блок, иконка, дверь.
+const WOOD: Color = Color("#A86E44")
+const WOOD_D: Color = Color("#7A4A2C")
+const WOOD_HI: Color = Color("#C89260")
+const WOOD_OUT: Color = Color("#4A2C1E")
+
 var item_defs: Dictionary = {}
 var tile_defs: Dictionary = {}
 var relay_req: Dictionary = {}
@@ -36,11 +42,12 @@ func _build_tile_defs() -> void:
 	tile_defs = {
 		IDs.T.AIR: {"solid": false, "hard": 0.0, "drop": 0, "light": 0.0, "name": "Воздух"},
 		IDs.T.STONE: {"solid": true, "hard": 1.4, "drop": IDs.I.STONE, "light": 0.0, "name": "Камень", "dig": true},
-		IDs.T.DIRT: {"solid": true, "hard": 0.5, "drop": IDs.I.SCRAP, "light": 0.0, "name": "Глина", "dig": true},
-		IDs.T.GRASS: {"solid": true, "hard": 0.6, "drop": IDs.I.SCRAP, "light": 0.0, "name": "Лишайник", "dig": true},
+		# Земля и трава дают глину (её и ставят); хлам — только из жил хлама и руин.
+		IDs.T.DIRT: {"solid": true, "hard": 0.5, "drop": IDs.I.CLAY, "light": 0.0, "name": "Глина", "dig": true},
+		IDs.T.GRASS: {"solid": true, "hard": 0.6, "drop": IDs.I.CLAY, "light": 0.0, "name": "Лишайник", "dig": true},
 		IDs.T.SAND: {"solid": true, "hard": 0.4, "drop": IDs.I.SAND, "light": 0.0, "name": "Песок", "dig": true},
 		IDs.T.SANDSTONE: {"solid": true, "hard": 1.2, "drop": IDs.I.STONE, "light": 0.0, "name": "Песчаник", "dig": true},
-		IDs.T.LOG: {"solid": true, "hard": 1.0, "drop": IDs.I.LOG, "light": 0.0, "name": "Волокно стебля", "dig": true},
+		IDs.T.LOG: {"solid": true, "hard": 1.0, "drop": IDs.I.LOG, "light": 0.0, "name": "Брёвна", "dig": true},
 		# Ствол дерева: выглядит как бревно, но сквозь него можно пройти —
 		# лес не должен запирать игрока в клетке между стволами.
 		# Отображаемые имена — под мир Кобальта-9 (ADR-003, решение #102); id прежние.
@@ -54,15 +61,17 @@ func _build_tile_defs() -> void:
 		IDs.T.WATER: {"solid": false, "hard": 999.0, "drop": 0, "light": 0.0, "name": "Вода"},
 		IDs.T.LAVA: {"solid": false, "hard": 999.0, "drop": 0, "light": 0.4, "name": "Лава"},
 		IDs.T.BEDROCK: {"solid": true, "hard": 999.0, "drop": 0, "light": 0.0, "name": "Коренная порода"},
-		IDs.T.STEEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Сталь"},
-		IDs.T.PANEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Панель"},
+		# Пол и стены старой станции (лагерь, руины): из них ничего не выпадает — имена свои,
+		# чтобы не путать со «Стальной стеной» и «Панелью», которые ставит игрок.
+		IDs.T.STEEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Плита станции"},
+		IDs.T.PANEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Стена станции"},
 		IDs.T.TERMINAL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.25, "name": "Терминал"},
-		IDs.T.GLASS: {"solid": true, "hard": 0.8, "drop": 0, "light": 0.0, "name": "Стекло"},
+		IDs.T.GLASS: {"solid": true, "hard": 0.8, "drop": IDs.I.GLASS, "light": 0.0, "name": "Стекло"},
 		IDs.T.COPPER_BLOCK: {"solid": true, "hard": 2.4, "drop": IDs.I.COPPER_BLOCK, "light": 0.0, "name": "Медный блок"},
 		IDs.T.IRON_BLOCK: {"solid": true, "hard": 2.8, "drop": IDs.I.IRON_BLOCK, "light": 0.0, "name": "Железный блок"},
 		IDs.T.CRYSTAL_BLOCK: {"solid": true, "hard": 2.6, "drop": IDs.I.CRYSTAL_BLOCK, "light": 0.2, "name": "Кристальный блок"},
 		IDs.T.LIGHT_CRYSTAL: {"solid": true, "hard": 0.6, "drop": IDs.I.LAMP, "light": 1.0, "name": "Светокристалл"},
-		IDs.T.MOSS: {"solid": true, "hard": 0.6, "drop": IDs.I.SCRAP, "light": 0.0, "name": "Лишайниковая кочка", "dig": true},
+		IDs.T.MOSS: {"solid": true, "hard": 0.6, "drop": IDs.I.CLAY, "light": 0.0, "name": "Лишайниковая кочка", "dig": true},
 		IDs.T.RELAY_CORE: {"solid": true, "hard": 999.0, "drop": 0, "light": 0.5, "name": "Релей-ядро"},
 		# --- ADR-001 § 4.4: оборона базы. Поведение шлюза и решётки — #31, здесь только данные.
 		IDs.T.STEEL_WALL: {"solid": true, "hard": Balance.STEEL_WALL_HARD, "drop": IDs.I.STEEL_WALL, "light": 0.0, "name": "Стальная стена"},
@@ -101,7 +110,18 @@ func tile_light(id: int) -> float:
 
 
 func tile_name(id: int) -> String:
+	var by_biome: Dictionary = BIOME_TILE_NAMES.get(id, {})
+	if by_biome.has(World.biome):
+		return String(by_biome[World.biome])
 	return String(tile_def(id).get("name", "?"))
+
+
+## Имя природного тайла в мире биома (котолёт): поверхность одна, а выглядит по-разному.
+const BIOME_TILE_NAMES: Dictionary = {
+	IDs.T.GRASS: {"snow": "Снег", "mushroom": "Мицелий"},
+	IDs.T.DIRT: {"snow": "Мёрзлая глина"},
+	IDs.T.MOSS: {"snow": "Сугроб", "mushroom": "Кочка мицелия"},
+}
 
 
 ## Роет ли копатель этот тайл (ADR-001 § 4.4). Флаг "dig" задаётся явно в tile_defs:
@@ -123,7 +143,9 @@ func tile_color(id: int) -> Color:
 			return PAL["sand"]
 		IDs.T.SANDSTONE:
 			return PAL["sand_d"]
-		IDs.T.LOG, IDs.T.TREE:
+		IDs.T.LOG:
+			return WOOD
+		IDs.T.TREE:
 			return PAL["fl3"]
 		IDs.T.LEAVES:
 			return PAL["fl1"]
@@ -197,10 +219,10 @@ func _build_item_defs() -> void:
 	_item("Медная руда", PAL["copper"], "ore")
 	_item("Железная руда", PAL["iron"], "ore")
 	_item("Кристалл глитча", PAL["crystal"], "shard")
-	_item("Уголь", PAL["coal"].lightened(0.06), "lump")
-	_item("Хлам", PAL["scrap"], "lump")
+	_item("Уголь", PAL["coal"].lightened(0.06), "coal")
+	_item("Хлам", PAL["scrap"], "scrap")
 	_item("Песок", PAL["sand"], "pile")
-	_item("Волокно стебля", PAL["fl3"].darkened(0.08), "log")
+	_item("Бревно", WOOD, "log")
 	_item("Камень", Color(0.42, 0.44, 0.47), "ore")
 
 	_item("Медный слиток", Color(0.86, 0.53, 0.30), "ingot")
@@ -221,7 +243,7 @@ func _build_item_defs() -> void:
 	_item("Сундук", Color(0.55, 0.36, 0.20), "chest", 10, "machine:Chest")
 	_item("Угольная ТЭЦ", Color(0.35, 0.35, 0.40), "gen", 5, "", 0, true)
 	_item("Солнечная панель", Color(0.25, 0.40, 0.72), "solar", 5, "", 0, true)
-	_item("Светокристалл", Color(1.0, 0.91, 0.64), "lamp", 20, "tile:%d" % IDs.T.LIGHT_CRYSTAL)
+	_item("Светокристалл", Color(1.0, 0.91, 0.64), "lamp", 99, "tile:%d" % IDs.T.LIGHT_CRYSTAL)
 
 	_item("Медный блок", Color(0.80, 0.46, 0.26), "block", 99, "", 0, true)
 	_item("Железный блок", Color(0.85, 0.88, 0.92), "block", 99, "", 0, true)
@@ -230,7 +252,9 @@ func _build_item_defs() -> void:
 	# Дополнительные строительные блоки, доступные сразу.
 	_add_item_def(IDs.I.STONE, "Камень", Color(0.44, 0.46, 0.50), "block", 99, "tile:%d" % IDs.T.STONE)
 	_add_item_def(IDs.I.SAND, "Песок", PAL["sand"], "pile", 99, "tile:%d" % IDs.T.SAND)
-	_add_item_def(IDs.I.LOG, "Волокно стебля", PAL["fl3"].darkened(0.08), "log", 99, "tile:%d" % IDs.T.LOG)
+	_add_item_def(IDs.I.LOG, "Бревно", WOOD, "log", 99, "tile:%d" % IDs.T.LOG)
+	# Стекло ставится блоком (окна), а выкопанное возвращается стеклом.
+	_add_item_def(IDs.I.GLASS, "Стекло", Color(0.62, 0.85, 0.91), "glass", 99, "tile:%d" % IDs.T.GLASS)
 
 	# --- ADR-001 (#24): новые предметы по явным id, чтобы порядок _item() выше не сдвигался.
 	# Фабрика снята (#170): place пустой, legacy=true. Id не сдвигаются.
@@ -241,7 +265,7 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.FLOODLIGHT, "Прожектор", Color(0.95, 0.90, 0.60), "floodlight", 10, "", 0, true)
 	_add_item_def(IDs.I.STEEL_WALL, "Стальная стена", Color(0.58, 0.62, 0.68), "wall", 99, "tile:%d" % IDs.T.STEEL_WALL)
 	_add_item_def(IDs.I.AIRLOCK, "Шлюз", Color(0.85, 0.70, 0.20), "airlock", 10, "", 0, true)
-	_add_item_def(IDs.I.VENT_GRATE, "Решётка", Color(0.50, 0.55, 0.60), "grate", 20, "tile:%d" % IDs.T.VENT_GRATE)
+	_add_item_def(IDs.I.VENT_GRATE, "Решётка", Color(0.50, 0.55, 0.60), "grate", 99, "tile:%d" % IDs.T.VENT_GRATE)
 	# Релей до F1: антенна остаётся предметом, но не ставится и не крафтится.
 	_add_item_def(IDs.I.RELAY_ANTENNA, "Антенна релея", Color(0.35, 0.95, 0.80), "antenna", 1, "", 0, true)
 	_add_item_def(IDs.I.BLACK_BOX, "Чёрный ящик", Color(0.90, 0.35, 0.20), "blackbox", 20, "")
@@ -266,7 +290,7 @@ func _build_item_defs() -> void:
 	# выход ручного рецепта и будущего пресса (#314). Грядка ставится руками.
 	_add_item_def(IDs.I.SPORE_FIBER, "Споровое волокно", Color(0.72, 0.86, 0.42), "fiber", 99, "")
 	_add_item_def(IDs.I.PANEL, "Панель", Color(0.78, 0.80, 0.74), "panel", 99, "tile:%d" % IDs.T.ROOM_PANEL)
-	_add_item_def(IDs.I.DOOR, "Дверь", Color(0.72, 0.55, 0.28), "door", 20, "tile:%d" % IDs.T.DOOR)
+	_add_item_def(IDs.I.DOOR, "Дверь", Color(0.72, 0.55, 0.28), "door", 99, "tile:%d" % IDs.T.DOOR)
 	_add_item_def(IDs.I.SHEATH, "Обшивка", Color(0.55, 0.62, 0.48), "sheath", 99, "sheath:1")
 	_add_item_def(IDs.I.SPORE_BED, "Споровая грядка", Color(0.55, 0.72, 0.38), "spore_bed", 5, "machine:SporeBed")
 	# Пресс (#314): только в конец, после грядки. Стак 5 — станок, не расходник.
@@ -291,6 +315,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.MUSH_CAP, "Шляпка гриба", Color("#E0483E"), "mush_cap", 99, "tile:%d" % IDs.T.MUSH_CAP)
 	_add_item_def(IDs.I.MUSHROOM, "Гриб", Color("#C9865A"), "mushroom", 30, "")
 	_add_item_def(IDs.I.SPORE, "Спора", Color("#B48CE0"), "spore", 30, "")
+	# Глина: копка земли и травы; ставится блоком глины. Горелка — камень и глина.
+	_add_item_def(IDs.I.CLAY, "Глина", PAL["s_hi"], "clay", 99, "tile:%d" % IDs.T.DIRT)
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -361,7 +387,7 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.IRON_INGOT, 1, {IDs.I.IRON_ORE: 2}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.GLASS, 1, {IDs.I.SAND: 2}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.LAMP, 1, {IDs.I.CRYSTAL: 1, IDs.I.COAL: 1}, "hand", 0.0, "", "seen")
-	_recipe(IDs.I.BURNER, 1, {IDs.I.STONE: 4, IDs.I.SCRAP: 2}, "hand", 0.0, "", "seen")
+	_recipe(IDs.I.BURNER, 1, {IDs.I.STONE: 4, IDs.I.CLAY: 2}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.CHEST, 1, {IDs.I.COPPER_INGOT: 3}, "hand", 0.0, "", "seen")
 	# Доска склада (docs/rocket.md): видна сразу — котолёт и есть большая цель.
 	_recipe(IDs.I.STORAGE, 1, {IDs.I.LOG: 6, IDs.I.COPPER_INGOT: 2}, "hand", 0.0, "")
@@ -373,7 +399,8 @@ func _build_recipes() -> void:
 	# На плавильне стены нет: первый подходящий рецепт съел бы сталь линии
 	# в стену, и релей оставался бы без 24 пластин.
 	_recipe(IDs.I.STEEL_WALL, 4, {IDs.I.IRON_INGOT: 2, IDs.I.COAL: 1}, "hand", 0.0, "")
-	_recipe(IDs.I.VENT_GRATE, 1, {IDs.I.IRON_INGOT: 2}, "hand", 0.0, "")
+	# Решётка — из хлама и слитка (хлам из руин и жил хлама; им же чинят машины).
+	_recipe(IDs.I.VENT_GRATE, 2, {IDs.I.IRON_INGOT: 1, IDs.I.SCRAP: 2}, "hand", 0.0, "")
 	# Оптика (#165). Зеркало и призма — по подбору, смеситель — чертёж MIXER.
 	_recipe(IDs.I.MIRROR, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.MIXER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 2}, "hand", 0.0, "")
@@ -1300,21 +1327,29 @@ func _paint_lava(t: Image, rng: RandomNumberGenerator) -> void:
 			t.set_pixel(x, y, col)
 
 
-## Волокно стебля свечника, сложенное блоком (тайл LOG): кремовые волокна,
-## обвязка и фаска.
+## Брёвна (тайл LOG): два бревна поперёк клетки, как стена избушки — кора тонами
+## дерева сакур и яблонь (WOOD), блик сверху, тёмный стык снизу, редкий сучок.
 func _paint_fiber(t: Image, rng: RandomNumberGenerator) -> void:
-	var f: Color = pal("fl3")
-	var fd: Color = pal("fl3").darkened(0.16)
-	for x in TILE_SIZE:
-		var col: Color = f if x % 3 != 0 else fd
-		col = col.lightened(rng.randf_range(-0.03, 0.03))
-		for y in TILE_SIZE:
-			t.set_pixel(x, y, col)
-	for x in TILE_SIZE:
-		for y in [4, 11]:
-			t.set_pixel(x, y, pal("fl1_d"))
-		t.set_pixel(x, 0, f.lightened(0.15))
-		t.set_pixel(x, TILE_SIZE - 1, fd.darkened(0.2))
+	for half in 2:
+		var y0: int = half * 8
+		for x in TILE_SIZE:
+			for k in 8:
+				var c: Color = WOOD
+				if k == 0:
+					c = WOOD_HI
+				elif k == 6:
+					c = WOOD_D
+				elif k == 7:
+					c = WOOD_OUT
+				elif rng.randf() < 0.16:
+					c = WOOD_D.lerp(WOOD, 0.4)   # штрихи коры
+				t.set_pixel(x, y0 + k, c)
+		# Сучок: тёмное колечко со светлой серединкой.
+		var kx: int = rng.randi_range(2, 12)
+		t.set_pixel(kx, y0 + 3, WOOD_OUT)
+		t.set_pixel(kx + 1, y0 + 3, WOOD_D)
+		t.set_pixel(kx, y0 + 4, WOOD_D)
+		t.set_pixel(kx + 1, y0 + 2, WOOD_HI)
 
 
 # --------------------------------------------------- флора (ADR-003 V2, #104)
@@ -1603,22 +1638,84 @@ func item_texture(id: int) -> ImageTexture:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 4242 + id * 131
 	var col: Color = def.get("color", Color.MAGENTA)
-	_paint_item(img, String(def.get("shape", "lump")), col, rng)
+	var place: String = String(def.get("place", ""))
+	if place.begins_with("tile:"):
+		img = block_icon(int(place.substr(5)))
+	else:
+		_paint_item(img, String(def.get("shape", "lump")), col, rng)
+		outline_icon(img)
 	var tex: ImageTexture = ImageTexture.create_from_image(img)
 	item_textures[id] = tex
 	return tex
 
 
+## Кусок породы для иконок: неровный ком 11×9, свет слева сверху (3 тона).
+func _chunk(img: Image, tones: Array, rng: RandomNumberGenerator) -> void:
+	for y in range(3, 14):
+		for x in range(2, 14):
+			var d: float = Vector2((float(x) - 7.5) / 6.0, (float(y) - 8.5) / 5.2).length()
+			if d > 1.0 - rng.randf_range(0.0, 0.08):
+				continue
+			var lit: float = (float(x) - 7.5) * 0.08 + (float(y) - 8.5) * 0.12
+			var tc: Color = tones[1]
+			if lit < -0.35:
+				tc = tones[0]
+			elif lit > 0.35:
+				tc = tones[2]
+			_px(img, x, y, tc)
+
+
+## Тёмный контур иконок и кромка блоков: тот же сливовый, что у героев и домиков.
+const ICON_OUT: Color = Color("#2A1E24")
+
+
+## Иконка блока = сам блок, как он выглядит в мире (лицо тайла в биоме луга), со
+## скруглённой тёмной кромкой: в рюкзаке и в мире один и тот же рисунок.
+func block_icon(tid: int) -> Image:
+	var vk: int = _tile_vkind(tid)
+	var mask: int = 0
+	if vk == VK.TOP or tid == IDs.T.SAND or tid == IDs.T.GRASS:
+		mask = 1
+	var img: Image = variant_image(tid, 0, 0, mask)
+	var n: int = TILE_SIZE - 1
+	for k in TILE_SIZE:
+		for p in [Vector2i(k, 0), Vector2i(k, n), Vector2i(0, k), Vector2i(n, k)]:
+			var c: Color = img.get_pixel(p.x, p.y)
+			# Прозрачное (стекло, решётка) кромку не получает целиком — только рамку.
+			img.set_pixel(p.x, p.y, ICON_OUT if c.a > 0.05 or tid == IDs.T.GLASS else c)
+	for p2 in [Vector2i(0, 0), Vector2i(n, 0), Vector2i(0, n), Vector2i(n, n)]:
+		img.set_pixel(p2.x, p2.y, Color(0, 0, 0, 0))
+	return img
+
+
+## Контур 1 px вокруг силуэта иконки (по четырём соседям): все предметы читаются
+## одинаково на любом фоне — в рюкзаке, в хотбаре и на земле.
+static func outline_icon(img: Image) -> void:
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var src: Image = img.duplicate()
+	for y in h:
+		for x in w:
+			if src.get_pixel(x, y).a > 0.1:
+				continue
+			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q: Vector2i = Vector2i(x, y) + o
+				if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h and src.get_pixel(q.x, q.y).a > 0.5:
+					img.set_pixel(x, y, ICON_OUT)
+					break
+
+
 func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator) -> void:
 	match shape:
 		"ore":
-			_paint_item(img, "block", Color(0.40, 0.42, 0.46), rng)
-			for i in 4:
-				var cx: int = rng.randi_range(2, 13)
-				var cy: int = rng.randi_range(2, 13)
-				_px(img, cx, cy, c)
-				_px(img, cx + 1, cy, c.lightened(0.2))
-				_px(img, cx, cy + 1, c.darkened(0.2))
+			# Кусок породы пещер (сиреневый камень) с самородками руды — как жила в мире.
+			_chunk(img, [pal("m_hi"), pal("m_base"), pal("m_dark")], rng)
+			for s in [Vector2i(5, 6), Vector2i(9, 5), Vector2i(7, 9), Vector2i(10, 9)]:
+				var sp: Vector2i = s + Vector2i(rng.randi_range(-1, 0), rng.randi_range(0, 1))
+				_px(img, sp.x, sp.y, c)
+				_px(img, sp.x + 1, sp.y, c.lightened(0.3))
+				_px(img, sp.x, sp.y + 1, c.darkened(0.25))
+				_px(img, sp.x + 1, sp.y + 1, c)
 		"block":
 			for y in range(TILE_SIZE):
 				for x in range(TILE_SIZE):
@@ -1629,21 +1726,45 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 						cc = cc.darkened(0.22)
 					_px(img, x, y, cc)
 		"ingot":
-			for y in range(4, 12):
-				var w: int = 10 - int(abs(y - 8)) * 0
-				var half: int = 5 - int(abs(y - 8))
-				for x in range(8 - half, 8 + half):
-					_px(img, x, y, c.lightened(0.15 if y < 6 else 0.0))
+			# Слиток-брусок: светлая верхняя грань, лицевая грань, тень справа и снизу.
+			for x in range(4, 12):
+				_px(img, x, 5, c.lightened(0.45))
+				_px(img, x, 6, c.lightened(0.3))
+			_px(img, 3, 6, c.lightened(0.3))
+			for y in range(7, 11):
+				for x in range(2, 14):
+					var ic: Color = c
+					if x >= 12:
+						ic = c.darkened(0.25)
+					elif y == 7:
+						ic = c.lightened(0.1)
+					_px(img, x, y, ic)
+			for x in range(2, 14):
+				_px(img, x, 11, c.darkened(0.4))
+			_px(img, 4, 8, c.lightened(0.55))
+			_px(img, 5, 8, c.lightened(0.4))
 		"plate":
 			for y in range(5, 11):
 				for x in range(3, 13):
 					_px(img, x, y, c.lightened(0.22 if y == 5 else 0.0))
 		"shard":
-			for y in range(3, 14):
-				var half: int = int((y - 2) * 0.8)
-				for x in range(8 - half, 8 + half):
-					_px(img, x, y, c.lightened(0.25 if x > 8 else 0.0))
-			_px(img, 8, 2, c.lightened(0.5))
+			# Друза: три кристалла-столбика с гранями, как в жиле кристалла в мире.
+			for spec in [[4, 6, 3], [7, 2, 3], [10, 5, 3]]:
+				var x0: int = int(spec[0])
+				var top: int = int(spec[1])
+				var w: int = int(spec[2])
+				for y in range(top, 14):
+					for x in range(x0, x0 + w):
+						var sc: Color = c
+						if x == x0:
+							sc = c.lightened(0.35)
+						elif x == x0 + w - 1:
+							sc = c.darkened(0.25)
+						if y == top:
+							sc = Color("#E8FFF8") if x == x0 + w / 2 else c.lightened(0.2)
+						_px(img, x, y, sc)
+			for x in range(3, 14):
+				_px(img, x, 14, c.darkened(0.45))
 		"lump":
 			for y in range(TILE_SIZE):
 				for x in range(TILE_SIZE):
@@ -1656,12 +1777,42 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 				for x in range(8 - half, 8 + half):
 					_px(img, x, y, c.lightened(rng.randf_range(-0.05, 0.08)))
 		"log":
-			for y in range(TILE_SIZE):
-				for x in range(TILE_SIZE):
-					_px(img, x, y, c.lightened(rng.randf_range(-0.05, 0.05)))
-			for x in range(3, 13):
-				_px(img, x, 3, c.lightened(0.2))
-				_px(img, x, 12, c.darkened(0.25))
+			# Бревно наискось: кора тонами дерева, справа — спил с годовыми кольцами.
+			for y in range(5, 12):
+				for x in range(1, 11):
+					var bc: Color = WOOD
+					if y == 5:
+						bc = WOOD_HI
+					elif y >= 10:
+						bc = WOOD_D
+					elif rng.randf() < 0.2:
+						bc = WOOD_D.lerp(WOOD, 0.4)
+					_px(img, x, y, bc)
+			for y in range(4, 13):
+				for x in range(10, 15):
+					var dd: float = Vector2(float(x) - 12.0, (float(y) - 8.0) * 0.6).length()
+					if dd <= 2.6:
+						var rc: Color = Color("#E8C08A") if dd < 0.9 or (dd > 1.6 and dd < 2.1) else Color("#C89260")
+						_px(img, x, y, rc)
+			_px(img, 12, 8, WOOD_D)
+		"coal":
+			# Уголь: угловатый тёмный ком с синими бликами.
+			_chunk(img, [Color("#4A4452"), Color("#2A2630"), Color("#16131A")], rng)
+			for s in [Vector2i(6, 5), Vector2i(7, 5), Vector2i(10, 8), Vector2i(5, 10)]:
+				_px(img, s.x, s.y, Color("#C8CEE8"))
+		"scrap":
+			# Хлам: гаечка-шестерёнка и болтик — обломки станции из руин.
+			var gc: Color = c
+			for y in range(3, 12):
+				for x in range(2, 11):
+					var r: float = Vector2(float(x) - 6.0, float(y) - 7.0).length()
+					var tooth: bool = (x == 6 or y == 7) and r <= 4.6
+					if (r <= 3.4 or tooth) and r > 1.2:
+						_px(img, x, y, gc.lightened(0.2) if x + y < 12 else gc)
+			for y in range(9, 14):
+				_px(img, 12, y, gc.darkened(0.15))
+			for x in range(11, 14):
+				_px(img, x, 9, gc.lightened(0.25))
 		"glass":
 			for y in range(TILE_SIZE):
 				for x in range(TILE_SIZE):
@@ -1813,11 +1964,22 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 7, 2, c.lightened(0.4))
 			_px(img, 8, 2, c.lightened(0.4))
 		"blackbox":
-			for y in range(5, 12):
+			# Бортовой самописец станции: оранжевый ящик с ручкой, полосами и огоньком.
+			for x in range(6, 10):
+				_px(img, x, 3, Color("#5A5060"))
+			_px(img, 6, 4, Color("#5A5060"))
+			_px(img, 9, 4, Color("#5A5060"))
+			for y in range(5, 13):
 				for x in range(3, 13):
-					_px(img, x, y, c)
+					var bc2: Color = c
+					if y == 5:
+						bc2 = c.lightened(0.25)
+					elif x == 12 or y == 12:
+						bc2 = c.darkened(0.3)
+					_px(img, x, y, bc2)
 			for x in range(3, 13):
-				_px(img, x, 5, c.lightened(0.25))
+				if (x / 2) % 2 == 0:
+					_px(img, x, 9, Color("#2A1E24"))
 			_px(img, 11, 7, Color(0.3, 1.0, 0.4))
 		"burner":
 			# Корпус и окно топки; носик вправо — туда бьёт луч.
@@ -2156,12 +2318,22 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					_px(img, x, y, col)
 					_px(img, 15 - x, y, col)
 		"bag":
-			for y in range(5, 14):
-				var half: int = 5 - int(absf(float(y) - 10.0) * 0.5)
+			# Мешок с вещами: пузатый, завязан верёвочкой, свет слева.
+			for y in range(6, 14):
+				var half: int = 5 - int(absf(float(y) - 10.5) * 0.6)
 				for x in range(8 - half, 8 + half):
-					_px(img, x, y, c.lightened(rng.randf_range(-0.05, 0.08)))
+					var gc2: Color = c
+					if x < 8 - half + 2:
+						gc2 = c.lightened(0.18)
+					elif x >= 8 + half - 2 or y == 13:
+						gc2 = c.darkened(0.2)
+					_px(img, x, y, gc2)
 			for x in range(6, 10):
-				_px(img, x, 4, c.darkened(0.3))
+				_px(img, x, 5, Color("#C8A060"))
+			for x in range(6, 10):
+				_px(img, x, 4, c.lightened(0.1))
+			_px(img, 5, 3, c.lightened(0.1))
+			_px(img, 10, 3, c.lightened(0.1))
 
 
 func _px(img: Image, x: int, y: int, c: Color) -> void:

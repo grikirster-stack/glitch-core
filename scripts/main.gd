@@ -177,8 +177,8 @@ func give_starter_kit(p: Player) -> void:
 	p.inv.add(IDs.I.LAMP, 3)
 	p.inv.add(IDs.I.COAL, 6)
 	p.inv.add(IDs.I.STONE, 4)
-	p.inv.add(IDs.I.SCRAP, 4)
-	# Панель, дверь и волокно стебля — в хотбаре. Волокно стебля и есть дроп
+	p.inv.add(IDs.I.CLAY, 4)
+	# Панель, дверь и брёвна — в хотбаре. Бревно и есть дроп
 	# копки (IDs.I.LOG): если оно лежит только в рюкзаке, добыча докладывается
 	# туда, а цифра выбирает лишь хотбар — клиент не может поставить блок.
 	# Обшивка, слиток и стекло — в рюкзак. Девятый слот хотбара пуст: новая
@@ -189,7 +189,7 @@ func give_starter_kit(p: Player) -> void:
 	_kit_backpack(p, IDs.I.SHEATH, Balance.ROOM_KIT_SHEATH)
 	_kit_backpack(p, IDs.I.COPPER_INGOT, Balance.STARTER_COPPER_INGOT)
 	_kit_backpack(p, IDs.I.GLASS, Balance.STARTER_GLASS)
-	# Камень и хлам — чтобы горелка открылась, когда предмет появится (C1).
+	# Камень и глина — чтобы горелка открылась, когда предмет появится (C1).
 	# Медной руды в наборе нет: слиток открывается первым подбором.
 
 
