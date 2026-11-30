@@ -568,8 +568,10 @@ func _draw() -> void:
 	_text(origin + Vector2(16, 26), "ИНВЕНТАРЬ И КРАФТ", 360, UI.FONT["body"], C_TITLE)
 
 	# ---- Вкладки -------------------------------------------------------------
+	# Одна вкладка («Крафт») не рисуется: выбирать нечего, а на телефоне она
+	# налезала на «осмотр» и подпись «ВЫ» (отзыв: «артефакты в инвентаре»).
 	_tag = "tabs"
-	for i in TABS.size():
+	for i in (TABS.size() if TABS.size() > 1 else 0):
 		var r: Rect2 = _tab_rect(i)
 		var active: bool = (station_tab == i)
 		draw_rect(r, Color(0.16, 0.24, 0.34) if active else Color(0.10, 0.12, 0.16))
@@ -719,8 +721,9 @@ func _draw_inventory(origin: Vector2) -> void:
 			_text(Vector2(origin.x + 16, below), "▲▼ ряды %d–%d из %d" % [_inv_scroll + 1,
 					_inv_scroll + _touch_vis_rows(), _touch_rows()], 200, UI.FONT["small"], C_DIM)
 		elif chest == null and player.inv.open < player.inv.size:
-			_text(Vector2(origin.x + 16, below), "Замочки откроет «Большой рюкзак». Лишнее — в сундук.",
+			_text(Vector2(origin.x + 16, below), "Замочки — навык «Большой рюкзак».",
 					320, UI.FONT["small"], C_DIM)
+			_text(Vector2(origin.x + 16, below + 16.0), "Лишнее — в сундук.", 320, UI.FONT["small"], C_DIM)
 		elif chest == null:
 			_text(Vector2(origin.x + 16, below), "Сундук: подойди к нему и нажми E — его ячейки будут здесь.",
 					320, UI.FONT["small"], C_DIM)
@@ -1013,7 +1016,7 @@ func _hover_target() -> Dictionary:
 	for i in player.inv.size:
 		if _inv_slot_hit(i) and _inv_slot_rect(i).has_point(p):
 			return {"kind": "inv", "i": i}
-	for i in TABS.size():
+	for i in (TABS.size() if TABS.size() > 1 else 0):
 		if _tab_rect(i).has_point(p):
 			return {"kind": "tab", "i": i}
 	var recipes: Array = _recipes(String(STATIONS[station_tab]))
@@ -1385,8 +1388,8 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 				_craft(recipes[i])
 			queue_redraw()
 			return
-	# Вкладки
-	for i in TABS.size():
+	# Вкладки (одна — не рисуется и не нажимается)
+	for i in (TABS.size() if TABS.size() > 1 else 0):
 		if _tab_rect(i).has_point(pos):
 			station_tab = i
 			scroll = 0
