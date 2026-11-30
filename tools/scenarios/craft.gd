@@ -3,10 +3,7 @@ extends ScenarioBase
 ##
 ## Панель открывается настоящей клавишей I — так же, как у человека.
 ##
-## Замечание: кликнуть по рецепту мышью нельзя — в scripts/ui/inventory_panel.gd
-## в _click() тернарник затесался внутрь Rect2(...), и обработчик падает с
-## «Nonexistent 'Rect2' constructor», не доходя до ветки рецептов. Поэтому
-## здесь вызывается тот же метод панели, куда попадает клик: _craft(recipe).
+## Рецепт выбираем кликом по видимой строке через обычную доставку событий GUI.
 
 func run() -> void:
 	# Заготовка: руда на ручной крафт.
@@ -33,9 +30,19 @@ func run() -> void:
 		finish()
 		return
 
-	# Крафтим — тем же методом, что вызывает клик по рецепту.
+	# Рецепт должен быть открыт находкой руды и виден после прокрутки.
 	var panel: InventoryPanel = UI.panel
-	panel._craft(rec)
+	panel.focus_recipe(IDs.I.COPPER_INGOT)
+	var row: int = panel._recipes("hand").find(rec) - panel.scroll
+	ok("строка слитка видна", row >= 0 and row < panel.RECIPE_ROWS)
+	var pos := panel.get_global_transform_with_canvas() * panel._recipe_row_rect(row).get_center()
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.position = pos
+		ev.global_position = pos
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		get_viewport().push_input(ev, true)
 	await wait(0.3)
 	var ingots: int = player.inv.count_of(IDs.I.COPPER_INGOT)
 	ok("слиток получен", ingots > 0, "слитков %d" % ingots)
