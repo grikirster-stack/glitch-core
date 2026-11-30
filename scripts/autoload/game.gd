@@ -1287,6 +1287,24 @@ var _bird_night: int = -1
 var birds_in_scenario: bool = false
 ## Сценарии: отрастание на рассвете — только если сценарий разрешил (балансу не мешает).
 var regrow_in_scenario: bool = false
+## Сценарии: усталость и сон молчат, пока сценарий сам не разрешит (длинные прогоны
+## бота валились бы с ног посреди проверки). Автотест --test — тоже без усталости.
+var fatigue_in_scenario: bool = false
+## Настройка «Усталость и сон» из профиля (Profile.read_fatigue); main.gd читает при старте.
+var fatigue_pref: bool = true
+var _fatigue_test: int = -1
+
+
+## Копится ли усталость: настройка профиля, правило своего мира (rules.fatigue), не глава
+## кампании (там ночи сыграны по сценарию), не сценарий и не автотест.
+func fatigue_on() -> bool:
+	if not fatigue_pref or WorldPack.fatigue() <= 0.0 or mission != null:
+		return false
+	if scenario_mode and not fatigue_in_scenario:
+		return false
+	if _fatigue_test < 0:
+		_fatigue_test = 1 if OS.get_cmdline_user_args().has("--test") else 0
+	return _fatigue_test == 0 or fatigue_in_scenario
 const BIRD_SALT: int = 0x42495244   # «BIRD»
 
 

@@ -68,7 +68,7 @@ const PLAYER_BYTES: int = 19
 const PHANTOM_BYTES: int = 12
 const ITEM_BYTES: int = 8
 const INPUT_BYTES: int = 26
-const OWN_BYTES: int = 6        ## без поправки позиции; с поправкой — 10
+const OWN_BYTES: int = 7        ## без поправки позиции; с поправкой — 11
 const HELLO_MAX: int = 512      ## рукопожатие длиннее — мусор
 ## Приветствие хоста несёт файл своего мира (gzip+base64) — до 64 КБ.
 const WELCOME_MAX: int = 65536
@@ -100,6 +100,8 @@ const PF_ROLLCALL: int = 128
 const PF2_GLIDE: int = 1        ## крылья раскрыты — герой планирует
 const PF2_ELYTRA: int = 2       ## элитры в рюкзаке — сложены за спиной
 const PF2_BOOST: int = 4        ## летит на фейерверке — за спиной след искр
+const PF2_SLEEP: int = 8        ## спит: лежит на боку, над ним «Zz»
+const PF2_TIRED: int = 16       ## устал: зевает, глазки слипаются
 
 ## Флаги OWN.
 const OF_HIDING: int = 1
@@ -107,6 +109,9 @@ const OF_DEAD: int = 2
 const OF_STUN: int = 4
 const OF_INVULN: int = 8
 const OF_CORRECTION: int = 16   ## за флагами следует поправка позиции 2×u16
+const OF_SLEEP: int = 128       ## герой спит (на лежанке или свалился с ног)
+## Байт отдыха OWN: усталость 0..100 (7 бит) и бит «спит на лежанке».
+const REST_BED: int = 0x80
 
 
 # ------------------------------------------------------------------ КАДР
@@ -511,8 +516,9 @@ static func _get_item(b: PackedByteArray, o: int) -> Dictionary:
 
 
 # ------------------------------------------------------------------ СВОЙ ГЕРОЙ (OWN)
-## hp u8 (доля) · флаги u8 (OF_*) · hide_timer u8 (×40) · emp_cd u8 (×20) · seq_ack u16
-## [+ поправка позиции 2×u16, если OF_CORRECTION]. 6 или 10 Б.
+## hp u8 (доля) · флаги u8 (OF_*) · hide_timer u8 (×40) · emp_cd u8 (×20) · seq_ack u16 ·
+## отдых u8 (усталость 0..100 в 7 битах, REST_BED — на лежанке)
+## [+ поправка позиции 2×u16, если OF_CORRECTION]. 7 или 11 Б.
 
 static func encode_own(d: Dictionary) -> PackedByteArray:
 	var flags: int = int(d.get("flags", 0)) & 0xFF & ~OF_CORRECTION
@@ -526,10 +532,14 @@ static func encode_own(d: Dictionary) -> PackedByteArray:
 	out.encode_u8(2, clampi(roundi(float(d.get("hide_timer", 0.0)) * 40.0), 0, 255))
 	out.encode_u8(3, clampi(roundi(float(d.get("emp_cd", 0.0)) * 20.0), 0, 255))
 	out.encode_u16(4, int(d.get("seq_ack", 0)) & 0xFFFF)
+	var rest: int = clampi(roundi(float(d.get("fatigue", 0.0))), 0, 100)
+	if bool(d.get("bed", false)):
+		rest |= REST_BED
+	out.encode_u8(6, rest)
 	if has_corr:
 		var c: Vector2 = d["correction"]
-		out.encode_u16(6, pos_u16(c.x))
-		out.encode_u16(8, pos_u16(c.y))
+		out.encode_u16(7, pos_u16(c.x))
+		out.encode_u16(9, pos_u16(c.y))
 	return out
 
 
@@ -546,9 +556,11 @@ static func decode_own(b: PackedByteArray) -> Dictionary:
 		"hide_timer": b.decode_u8(2) / 40.0,
 		"emp_cd": b.decode_u8(3) / 20.0,
 		"seq_ack": b.decode_u16(4),
+		"fatigue": float(b.decode_u8(6) & 0x7F),
+		"bed": (b.decode_u8(6) & REST_BED) != 0,
 	}
 	if has_corr:
-		d["correction"] = Vector2(u16_pos(b.decode_u16(6)), u16_pos(b.decode_u16(8)))
+		d["correction"] = Vector2(u16_pos(b.decode_u16(7)), u16_pos(b.decode_u16(9)))
 	return d
 
 
@@ -1032,6 +1044,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([IF_FACING_LEFT, IF_ON_GROUND, IF_EPOCH_SHIFT, OF_EPOCH_SHIFT, PRESS_KEYS]))
 	out.append_array(var_to_bytes([PF2_GLIDE, PF2_ELYTRA, IF_GLIDE]))   # элитры
 	out.append_array(var_to_bytes([KEY_BITS_HI, KEY_BITS_HI_FROM, PF2_BOOST]))   # фейерверки
+	out.append_array(var_to_bytes([OF_SLEEP, REST_BED, PF2_SLEEP, PF2_TIRED, OWN_BYTES]))   # усталость и сон
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы
 	out.append_array(encode_mobs([{"kind": 1, "id": 7, "pos": Vector2(1200.0, 640.5), "flags": 0x29},

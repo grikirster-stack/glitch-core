@@ -55,7 +55,7 @@ static func defaults() -> Dictionary:
 				"weather": "auto", "sky": {}},
 		"rules": {"day_length": 1.0, "night_danger": 1.0, "phantoms": true,
 				"mobs": {"ninja": true, "worm": true, "birds": true, "giant": true},
-				"fall_damage": 1.0, "gravity": 1.0, "jump": 1.0, "regrow": 1.0,
+				"fall_damage": 1.0, "gravity": 1.0, "jump": 1.0, "regrow": 1.0, "fatigue": 1.0,
 				"starter_kit": null, "starter_extra": []},
 		"blocks": [], "recipes": [], "npcs": [], "structures": [],
 	}
@@ -79,6 +79,11 @@ static func jump() -> float:
 
 static func fall_damage() -> float:
 	return _num("rules", "fall_damage", 1.0)
+
+
+## Усталость (Balance.FATIGUE_*): 0 — котики не устают, 2 — устают вдвое быстрее.
+static func fatigue() -> float:
+	return _num("rules", "fatigue", 1.0)
 
 
 static func day_length() -> float:
@@ -343,7 +348,7 @@ static func _parse_rules(v, p: Dictionary, slots: Dictionary, errors: Array, war
 		return
 	var r: Dictionary = p["rules"]
 	for k in [["day_length", 0.25, 4.0], ["night_danger", 0.0, 3.0], ["fall_damage", 0.0, 3.0],
-			["gravity", 0.3, 2.0], ["jump", 0.5, 2.0], ["regrow", 0.25, 4.0]]:
+			["gravity", 0.3, 2.0], ["jump", 0.5, 2.0], ["regrow", 0.25, 4.0], ["fatigue", 0.0, 3.0]]:
 		r[k[0]] = _clamp(v, k[0], 1.0, k[1], k[2], warns, "rules")
 	r["phantoms"] = bool(v.get("phantoms", true))
 	var mobs = v.get("mobs", {})

@@ -409,6 +409,8 @@ func _build_item_defs() -> void:
 				"tile:%d" % (IDs.T.CUSTOM_0 + k), 0, true)
 	# Фейерверк: F или ПКМ — на элитрах рывок вверх, без них — салют (не ставится).
 	_add_item_def(IDs.I.FIREWORK, "Фейерверк", Color("#E8503A"), "firework", 30, "")
+	# Лежанка: корзинка с подушкой — E, и котик спит (усталость и сон).
+	_add_item_def(IDs.I.CAT_BED, "Лежанка", Color("#F08AB0"), "cat_bed", 5, "machine:CatBed")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -509,6 +511,9 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.SPORE_BED, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 2}, "hand", 0.0, "")
 	# Пресс — чертёж PRESS (#314). Панели руками остаются: тот же выход, что у станка.
 	_recipe(IDs.I.PRESS, 1, {IDs.I.IRON_INGOT: 2, IDs.I.LOG: 2}, "hand", 0.0, "")
+	# Лежанка (усталость и сон): плетёнка из брёвен и подушка из цветов. Видна, как
+	# только в рюкзаке побывало бревно или цветок.
+	_recipe(IDs.I.CAT_BED, 1, {IDs.I.LOG: 3, IDs.I.FLOWER: 2}, "hand", 0.0, "", "seen")
 	# Фейерверк (элитры набирают высоту): уголь — порох, цветок — краска искр.
 	# Виден, когда в рюкзаке побывали элитры: без крыльев это только салют.
 	_recipe(IDs.I.FIREWORK, Balance.FIREWORK_CRAFT_OUT,
@@ -2509,6 +2514,31 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 						col = c.darkened(0.28)
 					_px(img, x, y, col)
 					_px(img, 15 - x, y, col)
+		"cat_bed":
+			# Лежанка: плетёная корзинка, розовая подушка, на ней свернулся клубочком «z».
+			for x in range(3, 13):
+				_px(img, x, 6, Color("#8E5E36"))
+			for y in range(7, 10):
+				for x in range(3, 13):
+					_px(img, x, y, c if y > 7 or x < 5 or x > 10 else Color("#FFC2D8"))
+			for x in range(4, 12):
+				_px(img, x, 7, Color("#FFC2D8") if x < 9 else c)
+			for y in range(9, 14):
+				for x in range(2, 14):
+					var wc: Color = Color("#C08A58")
+					if y == 9:
+						wc = Color("#E0B07A")
+					elif (x + y) % 3 == 0:
+						wc = Color("#8E5E36")
+					_px(img, x, y, wc)
+			for x in range(3, 13):
+				_px(img, x, 14, Color("#8E5E36"))
+			# «z» над подушкой.
+			for x in range(9, 13):
+				_px(img, x, 1, Color("#E8F0FF"))
+				_px(img, x, 4, Color("#E8F0FF"))
+			_px(img, 11, 2, Color("#E8F0FF"))
+			_px(img, 10, 3, Color("#E8F0FF"))
 		"firework":
 			# Ракета салюта: красная гильза с белой полосой, жёлтый нос, палочка
 			# снизу и искры по бокам — фейерверк узнаётся и на крошечной ячейке.

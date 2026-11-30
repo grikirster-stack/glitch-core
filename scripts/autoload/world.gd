@@ -4246,6 +4246,22 @@ func _sky_island_underside(sx: int, sy: int, sw: int) -> int:
 	return k
 
 
+## Лежанка (CatBed) ближе reach px к точке p (null — нет). Смотрит клетки рядом, не все машины.
+func bed_near(p: Vector2, reach: float) -> Node:
+	var c: Vector2i = world_to_cell(p)
+	var best: Node = null
+	var best_d: float = reach
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var m = machines.get(c + Vector2i(dx, dy))
+			if m != null and is_instance_valid(m) and m is CatBed and not m.is_queued_for_deletion():
+				var d: float = (m as Node2D).global_position.distance_to(p)
+				if d <= best_d:
+					best_d = d
+					best = m
+	return best
+
+
 ## Клетка — фундамент Мурграда (не копается).
 func is_protected(c: Vector2i) -> bool:
 	for r in protected_rects:
