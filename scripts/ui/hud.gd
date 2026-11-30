@@ -808,10 +808,9 @@ func _compute_hint(_pos: Vector2) -> String:
 	# Под водой — как плыть.
 	if player.head_in_water():
 		return HINT_SWIM
-	# Лиана рядом — как по ней лазить. И стоя под ней на земле: лиана к небесному
-	# островку звездочёта свисает до самой площади — W, и полез.
-	if World.liana_at(player.global_position) \
-			or (player.on_ground and World.liana_at(player.global_position + Vector2(0.0, -Player.SIZE.y * 0.4))):
+	# Лиана рядом в воздухе — как по ней лазить. Стоя на земле — ниже, если руке нечего
+	# ставить и E некуда (лиана к небесному островку свисает до самой площади).
+	if not player.on_ground and World.liana_at(player.global_position):
 		return HINT_LIANA
 	# Элитры: в полёте — как править; в падении с элитрами в рюкзаке — как раскрыть.
 	var fw: bool = player.inv.count_of(IDs.I.FIREWORK) > 0
@@ -846,6 +845,10 @@ func _compute_hint(_pos: Vector2) -> String:
 		# Пусто вокруг, а герой в яме глубже прыжка — как вылезти (присоски).
 		if place == "" and bool(player.get("in_hole")):
 			return HINT_HOLE
+		# Лиана до самой земли (к небесному островку): стоишь у её низа — W, и полез.
+		if place == "" and player.on_ground \
+				and World.liana_at(player.global_position + Vector2(0.0, Player.SIZE.y * 0.45)):
+			return HINT_LIANA
 		if place == "" and player.tired():
 			return HINT_TIRED
 		return place
