@@ -5,6 +5,11 @@ extends Control
 ## зелёным). Открывается N или из журнала (J → вкладка «Тетрадь схем»; на телефоне —
 ## кнопка J). Схема «Кодовый замок» — задание Звездочёта (Game.lock_quest).
 ##
+## «Построить по схеме» — призрак схемы перед котиком (GhostPlan): ставь блоки в
+## призраки, они сами повернутся и настроятся. «Запомнить мою схему» — блоки логики
+## вокруг котика становятся страницей «Мои схемы» (профиль, из мира в мир); «В мир» —
+## схема в тетради этого мира (Game.world_schemes: сохранение и сеть — видят все).
+##
 ## Открытая тетрадь, как журнал, забирает ввод у мира (UI.blocking()).
 
 const W: float = 820.0
@@ -16,7 +21,7 @@ const ROW: float = 34.0
 const PAGE_X: float = 270.0
 const PAGE_W: float = 534.0
 const DIAG_Y: float = 96.0
-const DIAG_H: float = 170.0
+const DIAG_H: float = 150.0
 const CELL: float = 34.0
 const ICON: float = 26.0
 const C_TEXT: Color = Color(0.95, 0.9, 0.72)
@@ -29,58 +34,73 @@ const C_MISS: Color = Color(1.0, 0.72, 0.5)
 ## [x0, y0, x1, y1, цвет Beams], steps — шаги, quest — задание Звездочёта.
 const PAGES: Array = [
 	{"title": "Автодверь", "line": "Нажал кнопку — дверь открыта 2 секунды.",
-		"cells": [[0, 1, IDs.I.EMBER, ""], [2, 1, IDs.I.BUTTON, ""], [5, 1, IDs.I.LIGHT_DOOR, ""], [5, 0, IDs.I.LIGHT_DOOR, ""]],
+		"cells": [[0, 1, IDs.I.EMBER, "", 0, Beams.R], [2, 1, IDs.I.BUTTON, "", -1, -1],
+			[5, 1, IDs.I.LIGHT_DOOR, "", -1, -1], [5, 0, IDs.I.LIGHT_DOOR, "", -1, -1]],
 		"beams": [[0, 1, 5, 1, Beams.R]],
 		"steps": ["Огонёк — носиком к двери (ПКМ поворачивает).", "Между ними — кнопка.",
 			"E по кнопке — луч бежит в дверь, и она открывается вся.", "Две двери друг над другом — одна створка."]},
 	{"title": "Подошёл — открылось", "line": "Встал на плитку перед дверью — дверь открыта.",
-		"cells": [[0, 1, IDs.I.EMBER, ""], [2, 1, IDs.I.PLATE, ""], [5, 1, IDs.I.LIGHT_DOOR, ""], [5, 0, IDs.I.LIGHT_DOOR, ""]],
+		"cells": [[0, 1, IDs.I.EMBER, "", 0, Beams.R], [2, 1, IDs.I.PLATE, "", -1, -1],
+			[5, 1, IDs.I.LIGHT_DOOR, "", -1, -1], [5, 0, IDs.I.LIGHT_DOOR, "", -1, -1]],
 		"beams": [[0, 1, 5, 1, Beams.R]],
 		"steps": ["Нажимная плитка лежит на полу перед дверью.", "Огонёк светит сквозь плитку в дверь.",
 			"Встал — луч прошёл, дверь открыта. Ушёл — закрылась.", "Добавь датчик «ДЕНЬ» — ночью не откроется."]},
 	{"title": "Кодовый замок", "line": "Дверь открывается, только когда включены ОБА рычага.", "quest": true,
-		"cells": [[0, 3, IDs.I.EMBER, ""], [2, 3, IDs.I.SHUTTER, "ДА"], [4, 3, IDs.I.SHUTTER, "ДА"],
-			[7, 3, IDs.I.LIGHT_DOOR, ""], [7, 2, IDs.I.LIGHT_DOOR, ""],
-			[2, 0, IDs.I.EMBER, ""], [2, 1, IDs.I.LEVER, ""], [4, 0, IDs.I.EMBER, ""], [4, 1, IDs.I.LEVER, ""]],
+		"cells": [[0, 3, IDs.I.EMBER, "", 0, Beams.R], [2, 3, IDs.I.SHUTTER, "ДА", 0, Shutter.MODE_YES],
+			[4, 3, IDs.I.SHUTTER, "ДА", 0, Shutter.MODE_YES],
+			[7, 3, IDs.I.LIGHT_DOOR, "", -1, -1], [7, 2, IDs.I.LIGHT_DOOR, "", -1, -1],
+			[2, 0, IDs.I.EMBER, "", 1, Beams.G], [2, 1, IDs.I.LEVER, "", -1, -1],
+			[4, 0, IDs.I.EMBER, "", 1, Beams.G], [4, 1, IDs.I.LEVER, "", -1, -1]],
 		"beams": [[0, 3, 7, 3, Beams.R], [2, 0, 2, 3, Beams.G], [4, 0, 4, 3, Beams.G]],
 		"steps": ["Главный огонёк светит в дверь через две заслонки. E по заслонке — режим «ДА».",
 			"Над каждой заслонкой — свой огонёк носиком вниз и рычаг.",
 			"Включены оба рычага — луч проходит, дверь открыта. Один — закрыта.",
 			"Хитрость: третья заслонка «НЕ» с рычагом-ловушкой запирает замок."]},
 	{"title": "Выключатель с памятью", "line": "Нажал — дверь открыта насовсем, нажал ещё — закрыта.",
-		"cells": [[0, 1, IDs.I.EMBER, ""], [2, 1, IDs.I.BUTTON, ""], [4, 1, IDs.I.LATCH, ""],
-			[7, 1, IDs.I.LIGHT_DOOR, ""], [7, 0, IDs.I.LIGHT_DOOR, ""]],
+		"cells": [[0, 1, IDs.I.EMBER, "", 0, Beams.R], [2, 1, IDs.I.BUTTON, "", -1, -1], [4, 1, IDs.I.LATCH, "", -1, -1],
+			[7, 1, IDs.I.LIGHT_DOOR, "", -1, -1], [7, 0, IDs.I.LIGHT_DOOR, "", -1, -1]],
 		"beams": [[0, 1, 4, 1, Beams.R], [4, 1, 7, 1, Beams.R]],
 		"steps": ["Огонёк → кнопка → защёлка → дверь.", "Импульс кнопки включает защёлку — она светит дальше сама.",
 			"Второе нажатие выключает. Так же с плиткой: встал — свет насовсем.", "E по защёлке — переключить руками."]},
 	{"title": "Мигалка", "line": "Лампа мигает сама: луч то есть, то нет.",
-		"cells": [[0, 1, IDs.I.EMBER, ""], [2, 1, IDs.I.BLINKER, "1 с"], [4, 1, IDs.I.SIGNAL_LAMP, ""]],
+		"cells": [[0, 1, IDs.I.EMBER, "", 0, Beams.G], [2, 1, IDs.I.BLINKER, "1 с", 2, -1], [4, 1, IDs.I.SIGNAL_LAMP, "", -1, -1]],
 		"beams": [[0, 1, 4, 1, Beams.G]],
 		"steps": ["Огонёк → мигалка → цветная лампа.", "ПКМ по мигалке — чаще или реже: 0,2 · 0,5 · 1 · 2 с.",
 			"Вместо лампы — салютница: салют каждую секунду!"]},
 	{"title": "Мелодия", "line": "Пианино играют по очереди — сами, по кругу.",
-		"cells": [[0, 1, IDs.I.EMBER, ""], [1, 1, IDs.I.BLINKER, "2 с"], [3, 1, IDs.I.PIANO, "ДО"], [4, 1, IDs.I.DELAY, ""],
-			[5, 1, IDs.I.PIANO, "МИ"], [6, 1, IDs.I.DELAY, ""], [7, 1, IDs.I.PIANO, "СОЛЬ"], [8, 1, IDs.I.DELAY, ""],
-			[9, 1, IDs.I.PIANO, "ДО"]],
+		"cells": [[0, 1, IDs.I.EMBER, "", 0, Beams.B], [1, 1, IDs.I.BLINKER, "2 с", 3, -1], [3, 1, IDs.I.PIANO, "ДО", 0, -1],
+			[4, 1, IDs.I.DELAY, "", 3, -1], [5, 1, IDs.I.PIANO, "МИ", 2, -1], [6, 1, IDs.I.DELAY, "", 3, -1],
+			[7, 1, IDs.I.PIANO, "СОЛЬ", 4, -1], [8, 1, IDs.I.DELAY, "", 3, -1], [9, 1, IDs.I.PIANO, "ДО", 7, -1]],
 		"beams": [[0, 1, 9, 1, Beams.B]],
 		"steps": ["Луч идёт сквозь пианино дальше: пианино → задержка → пианино…",
 			"ПКМ по пианино — нота, по задержке — пауза: 0,1 · 0,2 · 0,3 · 0,5 · 1 · 2 с.",
 			"Мигалка в начале — мелодия звучит сама. Вместо неё кнопка — по нажатию.",
 			"Звучит у всех по сети в один такт."]},
 	{"title": "Сигнализация", "line": "Враг подошёл — «мяу!» и салют в небо.",
-		"cells": [[0, 1, IDs.I.EMBER, ""], [2, 1, IDs.I.SENSOR, "ВРАГ"], [4, 1, IDs.I.PIANO, "СИ"], [6, 1, IDs.I.LAUNCHER, ""]],
+		"cells": [[0, 1, IDs.I.EMBER, "", 0, Beams.R], [2, 1, IDs.I.SENSOR, "ВРАГ", 2, -1], [4, 1, IDs.I.PIANO, "СИ", 6, -1],
+			[6, 1, IDs.I.LAUNCHER, "", -1, -1]],
 		"beams": [[0, 1, 6, 1, Beams.R]],
 		"steps": ["Датчик: E — режим «ВРАГ» (враг ближе 8 клеток).", "Пианино мяукает и пропускает луч дальше — в салютницу.",
 			"Поставь у входа в базу — услышишь, что идут тени."]},
 	{"title": "Автомат с угощением", "line": "Встал на плитку — получил яблоко.",
-		"cells": [[0, 2, IDs.I.EMBER, ""], [2, 2, IDs.I.PLATE, ""], [4, 2, IDs.I.DISPENSER, "→"], [4, 1, IDs.I.CHEST, ""],
-			[6, 2, IDs.I.APPLE, ""]],
+		"cells": [[0, 2, IDs.I.EMBER, "", 0, Beams.R], [2, 2, IDs.I.PLATE, "", -1, -1], [4, 2, IDs.I.DISPENSER, "→", 0, -1],
+			[4, 1, IDs.I.CHEST, "", -1, -1], [6, 2, IDs.I.APPLE, "", -1, -1]],
 		"beams": [[0, 2, 4, 2, Beams.R]],
 		"steps": ["Раздатчик берёт предмет из сундука рядом и бросает вперёд (ПКМ — куда).",
 			"Положи в сундук яблоки, вишни или фонари.", "Встал на плитку — одна штука. С мигалкой — раздаёт сам."]},
 ]
+## Своих схем в профиле не больше; схем мира (сервера) — не больше.
+const MINE_MAX: int = 12
+const WORLD_MAX: int = 24
+const CELLS_MAX: int = 48
 
+## Открытая страница — номер в pages(): сначала встроенные, потом «мои», потом схемы мира.
 var page: int = 0
+## Сдвиг списка слева (колесо или палец), строк.
+var list_scroll: int = 0
+var _drag_acc: float = 0.0
+## Последняя строка-ответ тетради («Запомнила!», «Рядом нет блоков…») — проверки.
+var last_note: String = ""
 
 
 func _ready() -> void:
@@ -93,9 +113,10 @@ func _ready() -> void:
 ## сразу на «Кодовом замке».
 func open(p: int = -1) -> void:
 	if p >= 0:
-		page = clampi(p, 0, PAGES.size() - 1)
+		page = clampi(p, 0, pages().size() - 1)
 	elif Game.lock_quest == 1:
 		page = quest_page()
+	page = clampi(page, 0, pages().size() - 1)
 	visible = true
 	queue_redraw()
 
@@ -111,15 +132,74 @@ static func quest_page() -> int:
 	return 0
 
 
-## Что нужно для страницы i: предмет → сколько (без яблока-«угощения»).
+## Все страницы: [{src: "base" | "mine" | "world", i: номер в своём списке, s: схема}].
+static func pages() -> Array:
+	var out: Array = []
+	for i in PAGES.size():
+		out.append({"src": "base", "i": i, "s": PAGES[i]})
+	var mine: Array = Profile.read_schemes()
+	for i in mine.size():
+		var c: Dictionary = clean(mine[i])
+		if not c.is_empty():
+			out.append({"src": "mine", "i": i, "s": c})
+	for i in Game.world_schemes.size():
+		out.append({"src": "world", "i": i, "s": Game.world_schemes[i]})
+	return out
+
+
+func current() -> Dictionary:
+	var ps: Array = pages()
+	return ps[clampi(page, 0, ps.size() - 1)]
+
+
+## Что нужно для встроенной страницы i: предмет → сколько (без угощения).
 static func need(i: int) -> Dictionary:
+	return need_of(PAGES[i])
+
+
+static func need_of(s: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
-	for c in PAGES[i]["cells"]:
+	for c in s.get("cells", []):
 		var id: int = int(c[2])
-		if id == IDs.I.APPLE:
+		if GhostPlan.kind_of(id) == "" and not GhostPlan.TILE_ITEMS.has(id):
 			continue
 		out[id] = int(out.get(id, 0)) + 1
 	return out
+
+
+## Схема из файла, сети или профиля — только простые поля и в пределах: битое — {}.
+static func clean(v) -> Dictionary:
+	if not (v is Dictionary):
+		return {}
+	var d: Dictionary = v
+	var cells: Array = []
+	for c in d.get("cells", []):
+		if not (c is Array) or (c as Array).size() < 4:
+			continue
+		var item: int = int(c[2])
+		if not DB.item_defs.has(item) or item == IDs.I.NONE:
+			continue
+		var x: int = int(c[0])
+		var y: int = int(c[1])
+		if x < 0 or y < 0 or x > 24 or y > 16:
+			continue
+		cells.append([x, y, item, String(c[3]).left(6), int(c[4]) if c.size() > 4 else -1,
+				int(c[5]) if c.size() > 5 else -1])
+		if cells.size() >= CELLS_MAX:
+			break
+	if cells.is_empty():
+		return {}
+	var beams: Array = []
+	for b in d.get("beams", []):
+		if b is Array and (b as Array).size() >= 5 and beams.size() < 24:
+			beams.append([clampi(int(b[0]), 0, 24), clampi(int(b[1]), 0, 16), clampi(int(b[2]), 0, 24),
+					clampi(int(b[3]), 0, 16), int(b[4]) & 7])
+	var steps: Array = []
+	for st in d.get("steps", []):
+		if steps.size() < 4:
+			steps.append(String(st).left(120))
+	return {"title": String(d.get("title", "Схема")).left(40), "line": String(d.get("line", "")).left(120),
+			"cells": cells, "beams": beams, "steps": steps, "by": String(d.get("by", "")).left(24)}
 
 
 func _panel_pos() -> Vector2:
@@ -135,8 +215,46 @@ func _tab_rect() -> Rect2:
 	return Rect2(_panel_pos() + Vector2(W - 200.0, 8.0), Vector2(152.0, 30.0))
 
 
-func _row_rect(i: int) -> Rect2:
-	return Rect2(_panel_pos() + Vector2(LIST_X, LIST_Y + float(i) * ROW), Vector2(LIST_W, ROW - 4.0))
+## Строки списка слева: страницы и заголовки разделов. [{kind: "page"|"head"|"capture", page, text}].
+func _rows() -> Array:
+	var out: Array = []
+	var ps: Array = pages()
+	var last: String = ""
+	for i in ps.size():
+		var src: String = String(ps[i]["src"])
+		if src != last and src != "base":
+			out.append({"kind": "head", "text": "МОИ СХЕМЫ" if src == "mine" else "СХЕМЫ ЭТОГО МИРА"})
+		last = src
+		out.append({"kind": "page", "page": i})
+	out.append({"kind": "capture", "text": "+ Запомнить мою схему"})
+	return out
+
+
+const LIST_ROWS: int = 12
+
+
+func _row_rect(k: int) -> Rect2:
+	return Rect2(_panel_pos() + Vector2(LIST_X, LIST_Y + float(k) * ROW), Vector2(LIST_W, ROW - 4.0))
+
+
+## Кнопки страницы: построить (или убрать призрак), поделиться с миром и удалить — у своих.
+func _buttons() -> Array:
+	var o: Vector2 = _panel_pos()
+	var out: Array = []
+	var x: float = o.x + PAGE_X
+	var y: float = o.y + H - 104.0
+	var cur: Dictionary = current()
+	var building: bool = GhostPlan.active != null and is_instance_valid(GhostPlan.active)
+	out.append({"id": "build", "text": "Построить по схеме", "r": Rect2(Vector2(x, y), Vector2(190, 32))})
+	x += 198.0
+	if building:
+		out.append({"id": "stop", "text": "Убрать призрак", "r": Rect2(Vector2(x, y), Vector2(150, 32))})
+		x += 158.0
+	if String(cur["src"]) == "mine":
+		out.append({"id": "share", "text": "В мир", "r": Rect2(Vector2(x, y), Vector2(80, 32))})
+		x += 88.0
+		out.append({"id": "del", "text": "Удалить", "r": Rect2(Vector2(x, y), Vector2(88, 32))})
+	return out
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -144,14 +262,28 @@ func _gui_input(event: InputEvent) -> void:
 		var mb: InputEventMouseButton = event
 		if not mb.pressed:
 			return
+		var over_list: bool = mb.position.x < _panel_pos().x + LIST_X + LIST_W + 8.0
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			page = maxi(0, page - 1)
+			if over_list:
+				list_scroll = maxi(0, list_scroll - 1)
+			else:
+				page = maxi(0, page - 1)
 			queue_redraw()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			page = mini(PAGES.size() - 1, page + 1)
+			if over_list:
+				list_scroll = mini(list_scroll + 1, maxi(0, _rows().size() - LIST_ROWS))
+			else:
+				page = mini(pages().size() - 1, page + 1)
 			queue_redraw()
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			click(mb.position)
+	elif event is InputEventScreenDrag:
+		_drag_acc += (event as InputEventScreenDrag).relative.y
+		while absf(_drag_acc) >= ROW:
+			var step: int = -1 if _drag_acc > 0.0 else 1
+			_drag_acc -= ROW * float(-step)
+			list_scroll = clampi(list_scroll + step, 0, maxi(0, _rows().size() - LIST_ROWS))
+		queue_redraw()
 	elif event is InputEventMouseMotion:
 		queue_redraw()
 
@@ -164,11 +296,79 @@ func click(pos: Vector2) -> void:
 		close()
 		UI.toggle_journal()
 		return
-	for i in PAGES.size():
-		if _row_rect(i).has_point(pos):
-			page = i
+	for b in _buttons():
+		if (b["r"] as Rect2).has_point(pos):
+			press(String(b["id"]))
+			return
+	var rows: Array = _rows()
+	for k in LIST_ROWS:
+		var ri: int = k + list_scroll
+		if ri >= rows.size():
+			break
+		if _row_rect(k).has_point(pos):
+			var row: Dictionary = rows[ri]
+			if row["kind"] == "page":
+				page = int(row["page"])
+			elif row["kind"] == "capture":
+				capture()
 			queue_redraw()
 			return
+
+
+## Кнопка страницы: build — призрак перед котиком; stop — убрать; share — схему в мир;
+## del — удалить свою.
+func press(id: String) -> void:
+	var cur: Dictionary = current()
+	match id:
+		"build":
+			var p = UI.player
+			if p == null or not is_instance_valid(p):
+				return
+			var s: Dictionary = cur["s"]
+			GhostPlan.start(s, GhostPlan.anchor_for(p, s))
+			close()
+			_say("Призрак схемы «%s» — перед тобой. Ставь блоки в призраки: повернутся сами!" % String(s["title"]))
+		"stop":
+			GhostPlan.stop()
+			_say("Призрак убран.")
+		"share":
+			var nick: String = String(UI.player.nick) if UI.player != null else "котик"
+			Game.share_scheme(cur["s"], nick)
+			_say("Схема «%s» — в тетради этого мира: её увидят все, кто здесь играет." % String(cur["s"]["title"]))
+		"del":
+			var mine: Array = Profile.read_schemes()
+			var i: int = int(cur["i"])
+			if i >= 0 and i < mine.size():
+				mine.remove_at(i)
+				Profile.write_schemes(mine)
+			page = clampi(page - 1, 0, pages().size() - 1)
+			_say("Схема удалена.")
+	queue_redraw()
+
+
+## «Запомнить мою схему»: блоки логики вокруг котика — новая страница «Моя схема N».
+func capture() -> void:
+	var p = UI.player
+	if p == null or not is_instance_valid(p):
+		return
+	var nick: String = String(p.nick) if String(p.nick) != "" else "котик"
+	var s: Dictionary = GhostPlan.capture(World.world_to_cell(p.global_position), nick)
+	if s.is_empty():
+		_say("Рядом нет блоков логики. Построй схему и встань рядом с ней.")
+		return
+	var mine: Array = Profile.read_schemes()
+	s["title"] = "Моя схема %d" % (mine.size() + 1)
+	mine.append(clean(s))
+	while mine.size() > MINE_MAX:
+		mine.remove_at(0)
+	Profile.write_schemes(mine)
+	page = PAGES.size() + mine.size() - 1
+	_say("Запомнила «%s»: %d блоков. Её можно построить где угодно и отправить в мир." % [s["title"], (s["cells"] as Array).size()])
+
+
+func _say(text: String) -> void:
+	last_note = text
+	Game.notify(text, Color(0.75, 0.95, 1.0))
 
 
 ## Стрелки ↑↓ листают (UI передаёт клавиши, пока тетрадь открыта).
@@ -176,7 +376,7 @@ func key(code: int) -> bool:
 	if code == KEY_UP or code == KEY_W:
 		page = maxi(0, page - 1)
 	elif code == KEY_DOWN or code == KEY_S:
-		page = mini(PAGES.size() - 1, page + 1)
+		page = mini(pages().size() - 1, page + 1)
 	else:
 		return false
 	queue_redraw()
@@ -203,38 +403,66 @@ func _draw() -> void:
 	_draw_list(font)
 	_draw_page(o, font)
 	draw_string(font, o + Vector2(16, H - 10),
-			"Тап по схеме — открыть   × — закрыть" if UI.touch_on
+			"Тап по схеме — открыть   палец — листать   × — закрыть" if UI.touch_on
 			else "ЛКМ по схеме — открыть   ↑↓ — листать   N — закрыть   J — журнал",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
 
 
 func _draw_list(font: Font) -> void:
 	var mp: Vector2 = get_local_mouse_position()
-	for i in PAGES.size():
-		var r: Rect2 = _row_rect(i)
+	var rows: Array = _rows()
+	var ps: Array = pages()
+	for k in LIST_ROWS:
+		var ri: int = k + list_scroll
+		if ri >= rows.size():
+			break
+		var row: Dictionary = rows[ri]
+		var r: Rect2 = _row_rect(k)
+		if row["kind"] == "head":
+			draw_string(font, r.position + Vector2(8, 22), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10,
+					UI.FONT["small"], Color(0.85, 0.8, 0.6))
+			continue
+		if row["kind"] == "capture":
+			draw_rect(r, Color(0.10, 0.16, 0.14, 0.9) if not r.has_point(mp) else Color(0.14, 0.22, 0.18, 0.95))
+			draw_rect(r, Color(0.55, 0.95, 0.6, 0.6), false, 1.0)
+			draw_string(font, r.position + Vector2(8, 21), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10,
+					UI.FONT["small"], C_OK)
+			continue
+		var i: int = int(row["page"])
 		if i == page:
 			draw_rect(r, Color(0.22, 0.2, 0.12, 0.9))
 		elif r.has_point(mp):
 			draw_rect(r, Color(0.14, 0.14, 0.11, 0.9))
-		var p: Dictionary = PAGES[i]
-		var title: String = "%d. %s" % [i + 1, String(p["title"])]
+		var s: Dictionary = ps[i]["s"]
+		var title: String = String(s["title"])
+		if String(ps[i]["src"]) == "base":
+			title = "%d. %s" % [i + 1, title]
 		var col: Color = C_TEXT
-		if bool(p.get("quest", false)) and Game.lock_quest == 1:
+		if bool(s.get("quest", false)) and Game.lock_quest == 1:
 			title += "  ★"
 			col = Color(1.0, 0.86, 0.45)
-		elif bool(p.get("quest", false)) and Game.lock_quest >= 2:
+		elif bool(s.get("quest", false)) and Game.lock_quest >= 2:
 			title += "  ✓"
 		draw_string(font, r.position + Vector2(8, 21), title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, UI.FONT["small"], col)
+	if rows.size() > LIST_ROWS:
+		var r0: Rect2 = _row_rect(0)
+		var h: float = float(LIST_ROWS) * ROW
+		var bar_h: float = h * float(LIST_ROWS) / float(rows.size())
+		var bar_y: float = r0.position.y + (h - bar_h) * float(list_scroll) / float(maxi(1, rows.size() - LIST_ROWS))
+		draw_rect(Rect2(Vector2(r0.end.x + 4.0, bar_y), Vector2(3.0, bar_h)), Color(1, 1, 1, 0.25))
 
 
 func _draw_page(o: Vector2, font: Font) -> void:
-	var p: Dictionary = PAGES[page]
+	var cur: Dictionary = current()
+	var p: Dictionary = cur["s"]
 	var x: float = o.x + PAGE_X
 	draw_line(Vector2(x - 10, o.y + 60), Vector2(x - 10, o.y + H - 26), Color(1, 1, 1, 0.1), 1.0)
 	draw_string(font, Vector2(x, o.y + 76), String(p["title"]), HORIZONTAL_ALIGNMENT_LEFT, PAGE_W, UI.FONT["body"], C_TEXT)
-	var line: String = String(p["line"])
+	var line: String = String(p.get("line", ""))
 	if bool(p.get("quest", false)) and Game.lock_quest == 1:
 		line = "★ Задание Звездочёта: собери у обсерватории. " + line
+	elif String(cur["src"]) == "world" and String(p.get("by", "")) != "":
+		line = "Схема котика %s — из тетради этого мира." % String(p["by"])
 	draw_string(font, Vector2(x, o.y + 94), line, HORIZONTAL_ALIGNMENT_LEFT, PAGE_W, UI.FONT["small"], C_DIM)
 	var box: Rect2 = Rect2(Vector2(x, o.y + DIAG_Y + 8.0), Vector2(PAGE_W, DIAG_H))
 	draw_rect(box, Color(0.10, 0.12, 0.16))
@@ -243,7 +471,7 @@ func _draw_page(o: Vector2, font: Font) -> void:
 	var y: float = box.end.y + 22.0
 	var n: int = 1
 	var fs: int = UI.FONT["small"]
-	for st in p["steps"]:
+	for st in p.get("steps", []):
 		# Шаг в две строки, если не влез: перенос по словам, а не обрезка.
 		var text: String = String(st)
 		var h: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, PAGE_W - 22, fs).y
@@ -251,45 +479,59 @@ func _draw_page(o: Vector2, font: Font) -> void:
 		draw_multiline_string(font, Vector2(x + 22, y), text, HORIZONTAL_ALIGNMENT_LEFT, PAGE_W - 22, fs, 2, C_TEXT)
 		y += maxf(20.0, h) + 4.0
 		n += 1
-	_draw_need(Vector2(x, o.y + H - 62.0), font)
+		if y > o.y + H - 116.0:
+			break
+	var mp: Vector2 = get_local_mouse_position()
+	for b in _buttons():
+		var r: Rect2 = b["r"]
+		var hot: bool = r.has_point(mp)
+		var main: bool = b["id"] == "build"
+		draw_rect(r, (Color(0.16, 0.30, 0.20) if main else Color(0.14, 0.14, 0.12)).lightened(0.12 if hot else 0.0))
+		draw_rect(r, C_OK if main else C_EDGE, false, 1.0)
+		draw_string(font, r.position + Vector2(0, 22), String(b["text"]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs,
+				C_TEXT)
+	_draw_need(Vector2(x, o.y + H - 62.0), font, p)
 
 
-## Клетки схемы по центру рамки: лучи линиями цвета, поверх — иконки построек.
+## Клетки схемы по центру рамки: лучи линиями цвета, поверх — иконки построек. Большая
+## своя схема — клетки мельче, чтобы влезла.
 func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
 	var cols: int = 1
 	var rows: int = 1
-	for c in p["cells"]:
+	for c in p.get("cells", []):
 		cols = maxi(cols, int(c[0]) + 1)
 		rows = maxi(rows, int(c[1]) + 1)
-	var org: Vector2 = box.position + (box.size - Vector2(float(cols), float(rows)) * CELL) * 0.5
+	var cell: float = minf(CELL, minf((box.size.x - 16.0) / float(cols), (box.size.y - 24.0) / float(rows)))
+	var icon: float = cell * ICON / CELL
+	var org: Vector2 = box.position + (box.size - Vector2(float(cols), float(rows)) * cell) * 0.5
 	for gy in rows:
 		for gx in cols:
-			draw_rect(Rect2(org + Vector2(gx, gy) * CELL, Vector2(CELL, CELL)), Color(1, 1, 1, 0.03), false, 1.0)
-	for b in p["beams"]:
-		var a: Vector2 = org + (Vector2(float(b[0]), float(b[1])) + Vector2(0.5, 0.5)) * CELL
-		var z: Vector2 = org + (Vector2(float(b[2]), float(b[3])) + Vector2(0.5, 0.5)) * CELL
+			draw_rect(Rect2(org + Vector2(gx, gy) * cell, Vector2(cell, cell)), Color(1, 1, 1, 0.03), false, 1.0)
+	for b in p.get("beams", []):
+		var a: Vector2 = org + (Vector2(float(b[0]), float(b[1])) + Vector2(0.5, 0.5)) * cell
+		var z: Vector2 = org + (Vector2(float(b[2]), float(b[3])) + Vector2(0.5, 0.5)) * cell
 		var col: Color = Beams.COLOR[int(b[4]) & 7]
-		draw_line(a, z, Color(col, 0.35), 6.0)
+		draw_line(a, z, Color(col, 0.35), maxf(3.0, cell * 0.18))
 		draw_line(a, z, col, 2.0)
-	for c in p["cells"]:
-		var at: Vector2 = org + Vector2(float(c[0]), float(c[1])) * CELL
-		var r: Rect2 = Rect2(at + Vector2(CELL - ICON, CELL - ICON) * 0.5, Vector2(ICON, ICON))
+	for c in p.get("cells", []):
+		var at: Vector2 = org + Vector2(float(c[0]), float(c[1])) * cell
+		var r: Rect2 = Rect2(at + Vector2(cell - icon, cell - icon) * 0.5, Vector2(icon, icon))
 		draw_rect(r.grow(2.0), Color(0.06, 0.07, 0.09, 0.9))
 		var tex: Texture2D = DB.item_texture(int(c[2]))
 		if tex != null:
 			draw_texture_rect(tex, r, false)
 		var tag: String = String(c[3])
-		if tag != "":
-			draw_string(font, Vector2(at.x - 8.0, at.y + CELL + 12.0), tag, HORIZONTAL_ALIGNMENT_CENTER, CELL + 16.0,
+		if tag != "" and cell >= 24.0:
+			draw_string(font, Vector2(at.x - 8.0, at.y + cell + 12.0), tag, HORIZONTAL_ALIGNMENT_CENTER, cell + 16.0,
 					UI.FONT["small"], Color(1.0, 0.86, 0.45))
 
 
 ## «Нужно:» — иконки и сколько; хватает в рюкзаке — зелёным.
-func _draw_need(at: Vector2, font: Font) -> void:
+func _draw_need(at: Vector2, font: Font, p: Dictionary) -> void:
 	draw_string(font, at + Vector2(0, 20), "Нужно:", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_DIM)
 	var x: float = at.x + 64.0
 	var inv = UI.player.inv if UI.player != null and is_instance_valid(UI.player) else null
-	var nd: Dictionary = need(page)
+	var nd: Dictionary = need_of(p)
 	for id in nd.keys():
 		var tex: Texture2D = DB.item_texture(int(id))
 		var r: Rect2 = Rect2(Vector2(x, at.y + 2.0), Vector2(24, 24))

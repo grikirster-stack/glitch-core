@@ -10,6 +10,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Пакет 3: огонёк → кнопка → защёлка → задержка 0,5 с → пианино. Хост жмёт кнопку: у
 ## клиента защёлка включилась (свой такт и net_state хоста), за ней луч, через задержку
 ## мяукнуло пианино клиента. E хоста по защёлке — у клиента выключена сразу (счётчик E).
+## Тетрадь схем: призрак клиента настраивает постройку у хоста (InvOp.SETUP); схема
+## клиента «В мир» — у хоста в тетради мира и обратно у клиента (Msg.SCHEME_UP / SCHEMES).
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -106,6 +108,22 @@ func run_host() -> void:
 	lt.interact(null)
 	ok("хост: E — защёлка выключена", lt != null and not lt.on)
 	await barrier("unlatched")
+	# Тетрадь схем: призрак клиента настраивает постройку у хоста (InvOp.SETUP), схема
+	# клиента «В мир» — в тетради мира хоста и обратно всем (Msg.SCHEME_UP / SCHEMES).
+	Game.set_world_schemes([])
+	var sc: Vector2i = Vector2i(_o.x + 12, y2)
+	MachineBase.place_machine("Delay", sc)
+	await wait(0.5)
+	await barrier("setup_built")
+	var sd: BeamDelay = World.machines.get(sc) as BeamDelay
+	ok("хост: призрак клиента настроил задержку (InvOp.SETUP) — 1 с", await wait_until(func() -> bool:
+		return sd != null and sd.dir == 4, 5.0), "dir %d" % (sd.dir if sd != null else -1))
+	await barrier("setup_done")
+	ok("хост: схема клиента «В мир» — в тетради мира, автор — его котик", await wait_until(func() -> bool:
+		return Game.world_schemes.size() == 1 and String(Game.world_schemes[0]["by"]) == String(p0.nick), 5.0),
+			"%d" % Game.world_schemes.size())
+	await barrier("shared")
+	Game.set_world_schemes([])
 	await barrier("done")
 	share_clear(["logic"])
 	finish()
@@ -174,6 +192,19 @@ func run_client(_i: int) -> void:
 	ok("c0: E хоста по защёлке — у клиента выключена сразу", await wait_until(func() -> bool:
 		return lt != null and not lt.on, 1.2))
 	await barrier("unlatched")
+	await barrier("setup_built")
+	var sc: Vector2i = Vector2i(x0 + 12, y2)
+	ok("c0: задержка для призрака пришла", await wait_until(func() -> bool: return World.machines.get(sc) is BeamDelay, 5.0))
+	GhostPlan.setup_cell(sc, 4, -1)
+	ok("c0: и у клиента задержка 1 с (net_state)", await wait_until(func() -> bool:
+		var d = World.machines.get(sc)
+		return d is BeamDelay and int(d.dir) == 4, 5.0))
+	await barrier("setup_done")
+	Game.share_scheme(SchemeBook.PAGES[0], String(player.nick))
+	await barrier("shared")
+	ok("c0: тетрадь мира пришла обратно — схема клиента в ней", await wait_until(func() -> bool:
+		return Game.world_schemes.size() == 1 and String(Game.world_schemes[0]["by"]) == String(player.nick), 5.0),
+			"%d" % Game.world_schemes.size())
 	await barrier("done")
 	finish()
 

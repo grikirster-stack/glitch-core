@@ -522,6 +522,16 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			# усталость его героя — берёт новые уровни.
 			p.apply_skills(Skills.unpack(int(a["v"])))
 			return {"ok": true, "text": "", "chest": null}
+		Op.SETUP:
+			# Призрак схемы (GhostPlan): клиент поставил блок в призрак — хост поворачивает и
+			# настраивает его, как на схеме. Только рядом с героем.
+			var sc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
+			var sm = World.machines.get(sc)
+			if sm == null or not is_instance_valid(sm) or World.cell_to_world(sc).distance_to(p.global_position) > 24.0 * World.TILE:
+				res["text"] = "Постройка далеко."
+				return res
+			GhostPlan.configure(sm, int(a["dir"]), int(a["mode"]))
+			return {"ok": true, "text": "", "chest": null}
 		Op.VOYAGE:
 			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.
 			var vs: String = Game.voyage.net_cmd(p, int(a["act"]), int(a["arg"])) if Game.voyage != null else ""

@@ -93,6 +93,7 @@ func reset_run() -> void:
 	relay_active = false
 	relay_timer = 0.0
 	lock_quest = 0
+	world_schemes = []
 	core_arcs = 0
 	core_cell = Vector2i(-1, -1)
 	core_cells = []
@@ -1106,6 +1107,53 @@ func _lock_quest_talk(p) -> String:
 			int(res["keys"]), trap]
 
 
+## Тетрадь этого мира (SchemeBook «Схемы этого мира»): схемы, которые котики
+## отправили «В мир». Живут в сохранении мира и в снимке входа, по сети — Msg.SCHEMES
+## (хост всем при изменении), клиент отправляет свою Msg.SCHEME_UP.
+var world_schemes: Array = []
+signal world_schemes_changed
+
+
+func set_world_schemes(v) -> void:
+	world_schemes = []
+	if v is Array:
+		for s in v:
+			var c: Dictionary = SchemeBook.clean(s)
+			if not c.is_empty() and world_schemes.size() < SchemeBook.WORLD_MAX:
+				world_schemes.append(c)
+	world_schemes_changed.emit()
+
+
+## «В мир»: схема s от котика by — в тетрадь этого мира. Клиент — хосту.
+func share_scheme(s: Dictionary, by: String) -> void:
+	var c: Dictionary = SchemeBook.clean(s)
+	if c.is_empty():
+		return
+	c["by"] = by.left(24)
+	if not Net.is_authority():
+		Net.send(NetCodec.Msg.SCHEME_UP, var_to_bytes(c))
+		return
+	add_world_scheme(c)
+
+
+## Хост и одиночная: добавить схему мира (та же — по названию и автору — заменяется),
+## старые сверх WORLD_MAX уходят; клиентам — весь список.
+func add_world_scheme(s: Dictionary) -> void:
+	var c: Dictionary = SchemeBook.clean(s)
+	if c.is_empty():
+		return
+	for i in range(world_schemes.size() - 1, -1, -1):
+		var o: Dictionary = world_schemes[i]
+		if String(o["title"]) == String(c["title"]) and String(o["by"]) == String(c["by"]):
+			world_schemes.remove_at(i)
+	world_schemes.append(c)
+	while world_schemes.size() > SchemeBook.WORLD_MAX:
+		world_schemes.remove_at(0)
+	world_schemes_changed.emit()
+	if Net.is_host():
+		Net.send(NetCodec.Msg.SCHEMES, var_to_bytes(world_schemes))
+
+
 ## Один раз за забег свободной игры: куда идти к котикам.
 var _village_hinted: bool = false
 
@@ -2079,6 +2127,7 @@ func save_state() -> Dictionary:
 	d["flora"] = flora.duplicate()
 	d["plants"] = World.plant_specs()
 	d["workshop_help"] = not help_hidden
+	d["world_schemes"] = world_schemes.duplicate(true)
 	return d
 
 
@@ -2094,6 +2143,7 @@ func load_state(d: Dictionary) -> void:
 		core_cell = d["core_cell"]
 	# Задания Мурграда: файл до котиков — деревня с нуля.
 	village = Village.clean_state(d.get("village", []))
+	set_world_schemes(d.get("world_schemes", []))
 	# Плоды: длина — по растениям мира (файл до растений — всё полное).
 	if d.get("plants") is Array:
 		World.apply_plant_specs(d["plants"])
