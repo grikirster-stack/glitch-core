@@ -2,6 +2,8 @@
 
     python tools/video/resort_music.py videos/ski-resort/voice/music.wav 116          # курорт
     python tools/video/resort_music.py videos/worm-hunt/voice/music.wav 100 cave      # подземелье
+    python tools/video/resort_music.py videos/star-seed/voice/star.wav 80 star        # Вечные норы
+    python tools/video/resort_music.py videos/star-seed/voice/fly.wav 80 fly          # пробуждение и полёт
 
 C — Am — F — G | C — Em — F — G, 132 уд/мин: квадратная мелодия, треугольный бас,
 арпеджио, бочка, шум-малый, хэты и бубенцы на слабые доли; ФНЧ 5 кГц.
@@ -38,6 +40,32 @@ CAVE_MELODY = [
     [77, None, 76, 74, 72, None, 69, None],
     [74, None, 77, 76, 74, None, 72, 74],
     [76, None, 71, None, 68, 71, 64, None],
+]
+
+
+# «Звёздное зёрнышко»: ре минор, медленно и таинственно — Вечные норы и спящий Мурлит.
+STAR_CHORDS = [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55], [55, 58, 62], [46, 50, 53], [53, 57, 60], [57, 61, 64]]
+STAR_MELODY = [
+    [74, None, None, 77, 76, None, 74, None],
+    [74, None, 70, None, 69, None, None, None],
+    [72, None, 69, 72, 77, None, 76, None],
+    [76, None, 72, None, 67, None, None, None],
+    [74, None, 79, None, 77, 74, 70, None],
+    [74, None, 77, 74, 70, None, None, None],
+    [72, 74, 77, None, 81, None, 77, None],
+    [76, None, 73, None, 69, None, None, None],
+]
+# Пробуждение и полёт: фа мажор, светло — F — C — Dm — B♭ | F — C — B♭ — C.
+FLY_CHORDS = [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55], [46, 50, 53], [48, 52, 55]]
+FLY_MELODY = [
+    [77, None, 81, 84, 81, None, 77, 79],
+    [81, 79, 76, None, 72, 76, 79, None],
+    [81, None, 77, 74, 77, None, 81, 84],
+    [82, None, 81, 77, 74, None, 77, None],
+    [77, 81, 84, 89, 84, 81, 77, 81],
+    [84, None, 79, 76, 72, 76, 79, None],
+    [82, 86, 89, 86, 82, 81, 77, 74],
+    [76, None, 79, 77, 76, 74, 72, None],
 ]
 
 
@@ -110,6 +138,10 @@ def main(path, seconds, mood="snow"):
     rng = np.random.default_rng(7)
     if mood == "cave":
         loop = np.concatenate([bar(i, rng, CAVE_CHORDS, CAVE_MELODY, 104, False) for i in range(8)])
+    elif mood == "star":
+        loop = np.concatenate([bar(i, rng, STAR_CHORDS, STAR_MELODY, 84, True) for i in range(8)])
+    elif mood == "fly":
+        loop = np.concatenate([bar(i, rng, FLY_CHORDS, FLY_MELODY, 120, True) for i in range(8)])
     else:
         loop = np.concatenate([bar(i, rng) for i in range(8)])
     track = np.tile(loop, int(np.ceil(seconds * SR / len(loop))))[:int(seconds * SR)]

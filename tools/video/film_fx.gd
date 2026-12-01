@@ -1,0 +1,175 @@
+extends Node2D
+## Съёмка роликов (tools/llm_play.gd, setup "say" и "cat"): облачка реплик над героями
+## и радужным котом и кот-«актёр», которого водит режиссёр. Игра этого узла не знает:
+## его ставит харнесс хоста, а хост пишет видео.
+##
+## Облачко — как у жителей Мурграда (VillageCat): светлая плашка с хвостиком, текст
+## печатается по буквам, у каждого героя своя рамка. Кот-актёр — настоящий
+## RainbowCat (его видят и клиенты по сети), только летает не сам, а куда скажут:
+## к точке, за героем или стоит на месте.
+
+const FONT_SIZE: int = 8
+const LINE_H: float = 9.0
+const COLS: int = 26
+## Букв в секунду: реплика печатается, пока её говорят.
+const TYPE_CPS: float = 24.0
+const FADE: float = 0.25
+const C_PAPER: Color = Color(1.0, 0.97, 0.9)
+const C_INK: Color = Color(0.2, 0.14, 0.18)
+const C_EDGE: Color = Color(0.16, 0.12, 0.16)
+
+var game: Node = null
+## Рамка облачка по нику (или "@cat").
+var edge_colors: Dictionary = {}
+## Облачка: {who, lines, chars, t, life}.
+var bubbles: Array = []
+
+var cat: Node2D = null
+## "": стоит; "to": летит к точке; "follow": держится у героя со сдвигом.
+var cat_mode: String = ""
+var cat_to: Vector2 = Vector2.ZERO
+var cat_speed: float = 110.0
+var cat_follow: String = ""
+var cat_off: Vector2 = Vector2.ZERO
+var _cat_vel: Vector2 = Vector2.ZERO
+var _bob: float = 0.0
+
+
+func _ready() -> void:
+	z_as_relative = false
+	z_index = 60
+
+
+func say(who: String, text: String, life: float) -> void:
+	bubbles = bubbles.filter(func(b): return String(b["who"]) != who)
+	if text.strip_edges() == "":
+		return
+	var lines: PackedStringArray = _wrap(text, COLS)
+	var chars: int = 0
+	for l in lines:
+		chars += l.length()
+	bubbles.append({"who": who, "lines": lines, "chars": chars, "t": 0.0,
+			"life": maxf(life, float(chars) / TYPE_CPS + 1.0)})
+
+
+func hush() -> void:
+	bubbles.clear()
+
+
+## Кот-актёр: tree уже есть, кот создан Game.cat_hatch_at. Сам он больше не летает.
+func take_cat(c: Node2D) -> void:
+	cat = c
+	cat.set("net_puppet", true)
+	cat_mode = ""
+	_cat_vel = Vector2.ZERO
+
+
+func cat_alive() -> bool:
+	return cat != null and is_instance_valid(cat) and not cat.is_queued_for_deletion()
+
+
+func _process(delta: float) -> void:
+	_bob += delta
+	for b in bubbles:
+		b["t"] = float(b["t"]) + delta
+	bubbles = bubbles.filter(func(b): return float(b["t"]) < float(b["life"]))
+	_steer_cat(delta)
+	queue_redraw()
+
+
+func _steer_cat(delta: float) -> void:
+	if not cat_alive():
+		return
+	var aim: Vector2 = cat.global_position
+	if cat_mode == "to":
+		aim = cat_to
+	elif cat_mode == "follow":
+		var h: Node2D = _hero(cat_follow)
+		if h != null:
+			aim = h.global_position + cat_off
+	var to: Vector2 = aim - cat.global_position
+	# Мягкий подлёт: разгон и торможение, лёгкое покачивание в полёте.
+	var want: Vector2 = Vector2.ZERO
+	if to.length() > 1.0:
+		var sp: float = minf(cat_speed, to.length() * 3.0)
+		want = to.normalized() * sp
+	_cat_vel = _cat_vel.move_toward(want, maxf(cat_speed, 60.0) * 3.0 * delta)
+	var bob: Vector2 = Vector2(0.0, sin(_bob * 3.0) * 6.0 * delta)
+	cat.global_position += _cat_vel * delta + bob
+	if _cat_vel.x < -6.0:
+		cat.set("facing", -1)
+	elif _cat_vel.x > 6.0:
+		cat.set("facing", 1)
+
+
+func _hero(nick: String) -> Node2D:
+	if game == null:
+		return null
+	for h in game.players:
+		if is_instance_valid(h) and String(h.nick) == nick:
+			return h
+	return null
+
+
+## Точка над головой говорящего (мир). INF — его нет.
+func _anchor(who: String) -> Vector2:
+	if who == "@cat":
+		return cat.global_position + Vector2(0.0, -14.0) if cat_alive() else Vector2.INF
+	var h: Node2D = _hero(who)
+	if h == null:
+		return Vector2.INF
+	return h.global_position + Vector2(0.0, -24.0)
+
+
+func _draw() -> void:
+	var font: Font = ThemeDB.fallback_font
+	for b in bubbles:
+		var at: Vector2 = _anchor(String(b["who"]))
+		if not at.is_finite():
+			continue
+		_bubble(font, b, at - global_position)
+
+
+func _bubble(font: Font, b: Dictionary, at: Vector2) -> void:
+	var t: float = float(b["t"])
+	var life: float = float(b["life"])
+	var a: float = clampf(minf(t / FADE, (life - t) / FADE), 0.0, 1.0)
+	var shown: int = int(t * TYPE_CPS)
+	var lines: PackedStringArray = b["lines"]
+	var w: float = 0.0
+	for l in lines:
+		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	var h: float = LINE_H * float(lines.size()) + 4.0
+	var r: Rect2 = Rect2(roundf(at.x - w * 0.5 - 4.0), roundf(at.y - h - 3.0), roundf(w + 8.0), h)
+	var edge: Color = edge_colors.get(String(b["who"]), C_EDGE)
+	draw_rect(r.grow(2.0), Color(C_EDGE, a))
+	draw_rect(r.grow(1.0), Color(edge, a))
+	draw_rect(r, Color(C_PAPER, a))
+	# Хвостик к говорящему: две ступеньки.
+	draw_rect(Rect2(roundf(at.x) - 2.0, r.end.y, 4.0, 2.0), Color(edge, a))
+	draw_rect(Rect2(roundf(at.x) - 1.0, r.end.y + 2.0, 2.0, 1.0), Color(edge, a))
+	var left: int = shown
+	for k in lines.size():
+		var l: String = lines[k]
+		if left <= 0:
+			break
+		var part: String = l.substr(0, mini(left, l.length()))
+		left -= l.length()
+		draw_string(font, Vector2(r.position.x + 4.0, r.position.y + 2.0 + LINE_H * float(k + 1) - 1.0),
+				part, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(C_INK, a))
+
+
+static func _wrap(text: String, cols: int) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var line: String = ""
+	for word in text.split(" ", false):
+		if line == "":
+			line = word
+		elif line.length() + 1 + word.length() <= cols:
+			line += " " + word
+		else:
+			out.append(line)
+			line = word
+	if line != "":
+		out.append(line)
+	return out

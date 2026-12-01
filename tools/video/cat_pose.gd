@@ -3,8 +3,8 @@ extends SceneTree
 ## (tools/video/youtube_pack.py). Рисует тот же Avatar.draw, что герой в игре.
 ##   godot --path . --windowed --position -10000,-10000 --resolution 1280x720 \
 ##         --script res://tools/video/cat_pose.gd -- --out=res://videos/brand/cats
-## Пишет <out>/<имя>.png для каждой позы из POSES: Тим (вид 73) и Кира (вид 67), как в
-## роликах; snow — в ушанке, варежках и валенках (одёжка Снежного края).
+## Пишет <out>/<имя>.png для каждой позы из POSES: Тим (вид 73), Кира (вид 67) и Зелёнчик
+## (вид 8785), как в роликах; snow — в ушанке, варежках и валенках (одёжка Снежного края).
 
 const CELL: Vector2 = Vector2(44.0, 52.0)
 const SCALE: float = 14.0
@@ -22,6 +22,9 @@ const POSES: Dictionary = {
 	"tim_snow_jump": [73, 1, 0.0, 0.0, true, false, true],
 	"kira_snow": [67, -1, 0.0, 0.0, false, false, true],
 	"kira_snow_jump": [67, -1, 0.0, 0.0, true, false, true],
+	# Зелёнчик в плаще странника (вид 8785) — «Звёздное зёрнышко».
+	"zel_stand": [8785, 1, 0.0, 0.0, false, false, false],
+	"zel_jump": [8785, -1, 0.0, 0.0, true, false, false],
 }
 
 var _out: String = "res://videos/brand/cats"
