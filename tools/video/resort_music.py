@@ -1,6 +1,7 @@
-"""Фоновая музыка ролика курорта: весёлый зимний чиптюн, синтез на numpy (свой, без лицензий).
+"""Фоновая музыка роликов: чиптюн, синтез на numpy (свой, без лицензий).
 
-    python tools/video/resort_music.py videos/ski-resort/voice/music.wav 116
+    python tools/video/resort_music.py videos/ski-resort/voice/music.wav 116          # курорт
+    python tools/video/resort_music.py videos/worm-hunt/voice/music.wav 100 cave      # подземелье
 
 C — Am — F — G | C — Em — F — G, 132 уд/мин: квадратная мелодия, треугольный бас,
 арпеджио, бочка, шум-малый, хэты и бубенцы на слабые доли; ФНЧ 5 кГц.
@@ -23,6 +24,20 @@ MELODY = [
     [79, None, 76, 74, 71, 74, 76, None],
     [77, 81, 84, 81, 77, 76, 74, 72],
     [74, None, 79, 77, 76, 74, 72, None],
+]
+
+
+# Подземелье: ля минор, медленнее, загадочно — Am — F — C — E (червь шуршит).
+CAVE_CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [52, 56, 59], [57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]]
+CAVE_MELODY = [
+    [69, None, 72, None, 76, 74, 72, None],
+    [69, None, 65, None, 69, 72, 69, None],
+    [67, None, 64, 67, 72, None, 71, 72],
+    [71, None, 68, None, 64, None, 68, 71],
+    [69, 72, 76, None, 81, None, 79, 76],
+    [77, None, 76, 74, 72, None, 69, None],
+    [74, None, 77, 76, 74, None, 72, 74],
+    [76, None, 71, None, 68, 71, 64, None],
 ]
 
 
@@ -53,16 +68,18 @@ def tri(f, n):
     return 2 * np.abs(2 * ((t * f) % 1.0) - 1) - 1
 
 
-def bar(i, rng):
-    bar_n = int(4 * 60.0 / BPM * SR)
+def bar(i, rng, chords=None, melody=None, bpm=None, bells=True):
+    chords = chords or CHORDS
+    melody = melody or MELODY
+    bar_n = int(4 * 60.0 / (bpm or BPM) * SR)
     out = np.zeros(bar_n)
-    ch = CHORDS[i % 8]
+    ch = chords[i % 8]
     q, eighth, six = bar_n // 4, bar_n // 8, bar_n // 16
     for b in range(4):
         out[b * q:(b + 1) * q] += 0.32 * tri(freq(ch[0] - 12 if b % 2 == 0 else ch[0]), q) * env(q, d=0.15, s=0.5, r=0.03)
     for k in range(16):
         out[k * six:(k + 1) * six] += 0.07 * square(freq(ch[k % 3] + 12), six, 0.25) * env(six, d=0.04, s=0.3, r=0.01)
-    for k, m in enumerate(MELODY[i % 8]):
+    for k, m in enumerate(melody[i % 8]):
         if m is not None:
             out[k * eighth:(k + 1) * eighth] += 0.13 * square(freq(m), eighth) * env(eighth, d=0.06, s=0.55, r=0.02)
     for b in range(4):
@@ -80,6 +97,8 @@ def bar(i, rng):
         t = np.arange(n) / SR
         out[k * eighth:k * eighth + n] += 0.035 * rng.uniform(-1, 1, n) * np.exp(-t * 120)
     for k in range(1, 16, 2):
+        if not bells:
+            break
         n = int(0.06 * SR)
         t = np.arange(n) / SR
         bell = sum(np.sin(2 * np.pi * f * t) for f in (2637, 3520, 4186)) / 3
@@ -87,9 +106,12 @@ def bar(i, rng):
     return out
 
 
-def main(path, seconds):
+def main(path, seconds, mood="snow"):
     rng = np.random.default_rng(7)
-    loop = np.concatenate([bar(i, rng) for i in range(8)])
+    if mood == "cave":
+        loop = np.concatenate([bar(i, rng, CAVE_CHORDS, CAVE_MELODY, 104, False) for i in range(8)])
+    else:
+        loop = np.concatenate([bar(i, rng) for i in range(8)])
     track = np.tile(loop, int(np.ceil(seconds * SR / len(loop))))[:int(seconds * SR)]
     track[:SR] *= np.linspace(0, 1, SR)
     track[-3 * SR:] *= np.linspace(1, 0, 3 * SR)
@@ -102,4 +124,5 @@ def main(path, seconds):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "music.wav", float(sys.argv[2]) if len(sys.argv) > 2 else 116.0)
+    main(sys.argv[1] if len(sys.argv) > 1 else "music.wav", float(sys.argv[2]) if len(sys.argv) > 2 else 116.0,
+         sys.argv[3] if len(sys.argv) > 3 else "snow")

@@ -5,11 +5,13 @@ extends CatMob
 ## усиками и большим ртом. Появляется, когда герой спустился глубже WORM_DEPTH клеток.
 ##
 ## Минусы для героя: роет мягкую породу (глина, песок, лишайник, брёвна) — может
-## прорыть путь в землянку; кусает с замахом (WORM_BITE); крепкий (WORM_HP — 8 взмахов).
+## прорыть путь в землянку; кусает с замахом (WORM_BITE); крепкий (WORM_HP — 8 взмахов,
+## на охоту толпой — крепче: WORM_PARTY_HP за каждого ещё одного героя рядом).
 ## Плюсы: медленный — от него легко уйти; слепой — идёт на шум (копка, бег), тихого
 ## героя слышит только вблизи; боится света (фонарь, лампа, луч) — уползает; камень и руду
 ## не прогрызает — каменная стена его останавливает; после себя оставляет готовые
-## тоннели. Каждый удар отгоняет его на WORM_RECOIL. Побеждённый уползает в глубину и
+## тоннели. Каждый удар отгоняет его на WORM_RECOIL, но каждый WORM_SNAP_HITS-й злит:
+## червь огрызается — сразу замах укуса, пора отскочить. Побеждённый уползает в глубину и
 ## оставляет рудный клубок (уголь, медь, железо, иногда кристалл), а герою — рыбки.
 ##
 ## Считает хост: голова движется, тело — колечки по следу головы (и у клиента: строка
@@ -52,6 +54,10 @@ var _dig_t: float = 0.0
 var _bite_cd: float = 0.0
 var _wander_t: float = 0.0
 var _light_said: bool = false
+## Удары, которые он вытерпел: каждый WORM_SNAP_HITS-й — огрызается.
+var _hits_taken: int = 0
+## Колечки сжаты после удара (WORM_HIT_SHIELD): пока > 0, взмах не проходит.
+var _shield_t: float = 0.0
 ## След головы (новые — в конце) — по нему лежат колечки.
 var _path: PackedVector2Array = PackedVector2Array()
 var _glow: Node2D = null
@@ -110,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	hurt_t = maxf(0.0, hurt_t - delta)
 	_bite_cd = maxf(0.0, _bite_cd - delta)
 	_heard_t = maxf(0.0, _heard_t - delta)
+	_shield_t = maxf(0.0, _shield_t - delta)
 	match state:
 		St.SINK:
 			_t += delta
@@ -364,12 +371,22 @@ func _remember() -> void:
 
 ## Удар героя: колечки вздрагивают, червь пятится. Побеждённый уползает в глубину.
 func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
-	if net_puppet or not alive:
-		return
+	if net_puppet or not alive or _shield_t > 0.0:
+		return   # колечки ещё сжаты после прошлого удара
 	hp -= amount
 	hurt_t = 0.25
+	_shield_t = Balance.WORM_HIT_SHIELD
 	dir = (global_position - from).normalized()
 	if hp > 0.0:
+		_hits_taken += 1
+		if state == St.BITE:
+			return   # замах не сбить: укус всё равно будет — отскочи
+		if _hits_taken % Balance.WORM_SNAP_HITS == 0:
+			# Огрызается: не пятится, а сразу замахивается (виден всем: F_WINDUP).
+			state = St.BITE
+			_t = 0.0
+			_sound("power", -6.0, 0.4)
+			return
 		state = St.RECOIL
 		_wander_t = Balance.WORM_RECOIL
 		return
