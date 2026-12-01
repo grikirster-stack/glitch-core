@@ -1,0 +1,57 @@
+class_name PressurePlate
+extends Lever
+## Нажимная плитка (docs/logic.md, пакет 2): луч проходит сквозь неё, пока на плитке
+## стоит котик, житель или враг. Автодверь «подошёл — открылось», ловушка, звонок.
+## Кто стоит — считает хост (раз в PLATE_CHECK с); клиент видит «нажата» битом net_state.
+
+const PLATE_CHECK: float = 0.1
+var _check_t: float = 0.0
+
+
+func _init() -> void:
+	super()
+	kind = "Plate"
+	z_index = 1   # под котиком: он на ней стоит
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if not Net.is_authority() or not is_inside_tree():
+		return
+	_check_t -= delta
+	if _check_t > 0.0:
+		return
+	_check_t = PLATE_CHECK
+	set_on(pressed_now())
+
+
+## Кто-то в клетке плитки: герой (живой), житель Мурграда или враг.
+func pressed_now() -> bool:
+	var r: Rect2 = Rect2(World.cell_to_world(cell) - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
+	for p in Game.players:
+		if is_instance_valid(p) and not p.dead and not bool(p.get("server_ghost")):
+			if Rect2(p.global_position - Player.SIZE * 0.5, Player.SIZE).intersects(r.grow(-2.0)):
+				return true
+	for g in ["village_cat", "phantom", "cat_mob"]:
+		for n in get_tree().get_nodes_in_group(g):
+			if n is Node2D and r.grow(4.0).has_point((n as Node2D).global_position):
+				return true
+	return false
+
+
+## E плитку не переключает — на неё встают. Удержание E пустой рукой — разобрать.
+func interact(_p) -> void:
+	pass
+
+
+func logic_hint() -> String:
+	return "Нажимная плитка: встань на неё — луч пройдёт" + (" (нажата)" if on else "")
+
+
+func _draw() -> void:
+	# Плоская каменная плитка на полу клетки с медной рамкой; нажата — вдавлена и горит.
+	var y: float = 5.0 if not on else 6.5
+	draw_rect(Rect2(-8.0, 7.0, 16.0, 1.0), C_FRAME)
+	draw_rect(Rect2(-7.0, y, 14.0, 8.0 - y), Color("#C8743A"))
+	draw_rect(Rect2(-6.0, y, 12.0, 1.0), Color("#E39A5E"))
+	_draw_lamp(Vector2(0.0, y - 1.0), C_BIO if on else C_SCREEN)

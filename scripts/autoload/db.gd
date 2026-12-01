@@ -516,6 +516,12 @@ func _build_item_defs() -> void:
 	# Курорт (docs/ski.md, пакет 3): табло рекордов и прокат за рыбок — постройки.
 	_add_item_def(IDs.I.SCOREBOARD, "Табло курорта", Color("#2E3A4A"), "scoreboard", 5, "machine:Scoreboard")
 	_add_item_def(IDs.I.SKI_RENTAL, "Прокат", Color("#C0392B"), "rental", 5, "machine:SkiRental")
+	# Логика, пакет 2 (docs/logic.md): входы (плитка, датчик) и выходы (лампа, пианино, салют).
+	_add_item_def(IDs.I.PLATE, "Нажимная плитка", Color("#C8743A"), "mirror", 10, "machine:Plate")
+	_add_item_def(IDs.I.SENSOR, "Датчик", Color("#FFD23F"), "lamp", 10, "machine:Sensor")
+	_add_item_def(IDs.I.SIGNAL_LAMP, "Цветная лампа", Color("#7FE6D2"), "lamp", 10, "machine:SignalLamp")
+	_add_item_def(IDs.I.PIANO, "Мяу-пианино", Color("#8B5A2B"), "mixer", 10, "machine:Piano")
+	_add_item_def(IDs.I.LAUNCHER, "Салютница", Color("#C0392B"), "burner", 10, "machine:Launcher")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -647,6 +653,12 @@ func _build_recipes() -> void:
 	# Курорт: табло и прокат — со снегом в рюкзаке или в снежном мире.
 	_recipe(IDs.I.SCOREBOARD, 1, {IDs.I.GLASS: 2, IDs.I.COPPER_INGOT: 2, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "snow")
 	_recipe(IDs.I.SKI_RENTAL, 1, {IDs.I.LOG: 6, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "snow")
+	# Логика, пакет 2: видна вместе с первым набором («light»). Дешёвая — схемы из многих блоков.
+	_recipe(IDs.I.PLATE, 2, {IDs.I.STONE: 2, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.SENSOR, 1, {IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.SIGNAL_LAMP, 2, {IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.PIANO, 1, {IDs.I.LOG: 2, IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.LAUNCHER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.COAL: 2, IDs.I.FLOWER: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
