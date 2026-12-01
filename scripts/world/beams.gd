@@ -140,12 +140,16 @@ func clear() -> void:
 	dirty = true
 
 
-## Часы логики: догнать такт по времени забега. Первый раз, после загрузки и при
-## большом скачке часов — встать на нужный такт без шагов; часы отстали назад
-## (пакет хоста) — подождать.
+## Часы логики: догнать такт по времени забега. Первый раз, новый забег, загрузка и
+## большой скачок вперёд — встать на нужный такт без шагов. Часы чуть отстали назад
+## (поправка клиента по пакету хоста, ≤ LOGIC_BACK тактов) — подождать, чтобы не
+## считать такт дважды; дальше назад — это уже новые часы, встать на них.
+const LOGIC_BACK: int = 2
+
+
 func clock(game_time: float) -> void:
 	var want: int = int(floor(game_time * float(Balance.LOGIC_HZ)))
-	if logic_tick < 0 or want < logic_tick - 2 * Balance.LOGIC_HZ or want > logic_tick + 4 * Balance.LOGIC_HZ:
+	if logic_tick < 0 or want < logic_tick - LOGIC_BACK or want > logic_tick + 4 * Balance.LOGIC_HZ:
 		logic_tick = want
 		return
 	var n: int = 0
