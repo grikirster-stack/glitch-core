@@ -69,6 +69,9 @@ const HELL_HELLO: String = "Кхе-кхе, внучек! Тут от дыма т
 ## Одёжка жителей в биоме (индекс аксессуара котика): шарфики в снегу, шляпки в грибах.
 const BIOME_ACC: Dictionary = {"snow": 0, "mushroom": 4}
 
+## Звёздочка-звездочёт (номер в NPCS): телескоп, задание «кодовый замок» (Game.lock_quest).
+const STARGAZER: int = 4
+
 ## Каждый новый круг заданий просит больше: + STEP за круг, не больше MAX_NEED.
 const STEP: float = 0.5
 const MAX_NEED: int = 60

@@ -522,6 +522,11 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.SIGNAL_LAMP, "Цветная лампа", Color("#7FE6D2"), "lamp", 10, "machine:SignalLamp")
 	_add_item_def(IDs.I.PIANO, "Мяу-пианино", Color("#8B5A2B"), "mixer", 10, "machine:Piano")
 	_add_item_def(IDs.I.LAUNCHER, "Салютница", Color("#C0392B"), "burner", 10, "machine:Launcher")
+	# Логика, пакет 3 (docs/logic.md): память и время, раздатчик.
+	_add_item_def(IDs.I.LATCH, "Защёлка", Color("#5FA8D3"), "mixer", 10, "machine:Latch")
+	_add_item_def(IDs.I.DELAY, "Задержка", Color("#B08A5A"), "mirror", 10, "machine:Delay")
+	_add_item_def(IDs.I.BLINKER, "Мигалка", Color("#FFB24A"), "lamp", 10, "machine:Blinker")
+	_add_item_def(IDs.I.DISPENSER, "Раздатчик", Color("#8E9AA8"), "mixer", 10, "machine:Dispenser")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -659,6 +664,11 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.SIGNAL_LAMP, 2, {IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.PIANO, 1, {IDs.I.LOG: 2, IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.LAUNCHER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.COAL: 2, IDs.I.FLOWER: 1}, "hand", 0.0, "", "light")
+	# Логика, пакет 3: память и время. Задержки нужны цепочкой (мелодия) — по две.
+	_recipe(IDs.I.LATCH, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1, IDs.I.COAL: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.DELAY, 2, {IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.BLINKER, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.DISPENSER, 1, {IDs.I.IRON_INGOT: 1, IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 2}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,

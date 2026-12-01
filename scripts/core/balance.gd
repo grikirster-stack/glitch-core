@@ -55,6 +55,18 @@ const SIGNAL_LAMP_RADIUS: float = 2.5    ## свет цветной лампы, 
 const SIGNAL_LAMP_LIGHT: float = 0.25    ## сила света: фантомов не гонит, ночь не заменяет
 const LAUNCHER_COOLDOWN: float = 0.6     ## салютница: не чаще раза в столько с
 const LAUNCHER_HEIGHT: int = 7           ## салют рвётся на столько клеток выше салютницы
+## Логика, пакет 3 (docs/logic.md): память и время. Луч считается тактами LOGIC_HZ раз
+## в секунду; номер такта — от часов забега (Game.game_time), поэтому у всех в сети
+## один и тот же. Задержка — столько тактов (ПКМ по кругу), мигалка — столько тактов
+## горит и столько же гаснет.
+const LOGIC_HZ: int = 10
+const DELAY_TICKS: Array[int] = [1, 2, 3, 5, 10, 20]
+const BLINK_TICKS: Array[int] = [2, 5, 10, 20]
+## Клиент: защёлка у себя не так, как у хоста, дольше стольких с — берёт хостовую.
+const LATCH_SYNC_GRACE: float = 0.8
+## Раздатчик: не чаще раза в столько с; предмет вылетает вперёд с такой скоростью, px/с.
+const DISPENSER_COOLDOWN: float = 0.3
+const DISPENSER_TOSS: float = 90.0
 ## Створка двери на луче: сколько клеток двери открываются вместе (связные соседи).
 const LIGHT_DOOR_GROUP_MAX: int = 8
 

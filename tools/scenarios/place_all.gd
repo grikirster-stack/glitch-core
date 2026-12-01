@@ -35,6 +35,11 @@ const E_KIND: Dictionary = {
 	"SignalLamp": "logic",
 	"Piano": "logic",
 	"Launcher": "logic",
+	# Логика, пакет 3: защёлка, задержка, мигалка, раздатчик — E по-своему, держать E — разобрать.
+	"Latch": "logic",
+	"Delay": "logic",
+	"Blinker": "logic",
+	"Dispenser": "logic",
 	# Прокат курорта: E — взять санки, лыжи или доску за рыбок; снимает только [X].
 	"SkiRental": "rental",
 }

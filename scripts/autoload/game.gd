@@ -92,6 +92,7 @@ func reset_run() -> void:
 	game_time = 0.0
 	relay_active = false
 	relay_timer = 0.0
+	lock_quest = 0
 	core_arcs = 0
 	core_cell = Vector2i(-1, -1)
 	core_cells = []
@@ -1038,6 +1039,10 @@ signal village_changed
 func village_talk(p, i: int) -> String:
 	if not Net.is_authority() or i < 0 or i >= village.size() or p == null:
 		return ""
+	if i == Village.STARGAZER:
+		var lock_say: String = _lock_quest_talk(p)
+		if lock_say != "":
+			return lock_say
 	var res: Dictionary = Village.talk(village, i, p.inv)
 	var r: Array = res["reward"]
 	if not r.is_empty():
@@ -1058,6 +1063,47 @@ func village_talk(p, i: int) -> String:
 		if Net.is_host():
 			Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(village))
 	return String(res["say"])
+
+
+## Задание Звездочёта (docs/logic.md, пакет 3): «собери кодовый замок для обсерватории».
+## 0 — не давала, 1 — дала, 2 — замок принят. Даёт, когда герою открыты рецепты логики
+## (в руках побывала горелка или зеркало) и сдать ему пока нечего. Замок проверяет
+## CodeLock: дверь на луче у обсерватории держат хотя бы два рычага.
+var lock_quest: int = 0
+const LOCK_QUEST_FISH: int = 12
+## Награда: мигалка и задержки — собрать мелодию, что играет сама.
+const LOCK_QUEST_REWARD: Array = [[IDs.I.BLINKER, 1], [IDs.I.DELAY, 4]]
+const LOCK_QUEST_OFFER: String = "Мур! По ночам к телескопу лезут тени. Собери у входа в обсерваторию кодовый замок: дверь на луче, которая открывается, только когда включены два рычага. Схема — в тетради схем (J → «Тетрадь схем»). Будет готово — открой дверь своим кодом и позови меня!"
+
+
+## Реплика Звездочёта про замок или "" — обычный разговор (задание «принеси»).
+func _lock_quest_talk(p) -> String:
+	if lock_quest >= 2 or World.village_npcs.size() <= Village.STARGAZER:
+		return ""
+	var can_hand_in: bool = Village.marker(village, Village.STARGAZER, p.inv) == "?"
+	if lock_quest == 0:
+		var logic_open: bool = DB.recipe_unlocked(DB.find_recipe_for(IDs.I.LEVER), p)
+		if not logic_open or can_hand_in:
+			return ""
+		lock_quest = 1
+		return LOCK_QUEST_OFFER
+	var npc = World.village_npcs[Village.STARGAZER]
+	if npc == null or not is_instance_valid(npc):
+		return ""
+	var res: Dictionary = CodeLock.check(World.world_to_cell(npc.home))
+	if not bool(res["ok"]):
+		if can_hand_in:
+			return ""   # принёс задание «принеси» — сначала его
+		return CodeLock.hint(String(res["why"]))
+	lock_quest = 2
+	for r in LOCK_QUEST_REWARD:
+		var left: int = p.inv.add(int(r[0]), int(r[1]))
+		if left > 0:
+			p.spawn_item(int(r[0]), left, p.global_position)
+	give_fish(p, LOCK_QUEST_FISH)
+	var trap: String = " И ловушка для чужих — хитро!" if int(res["traps"]) > 0 else ""
+	return "Замок работает: %d рычага держат дверь, без кода не войти!%s Держи мигалку и четыре задержки — собери мелодию, что играет сама (в тетради — «Мелодия»)." % [
+			int(res["keys"]), trap]
 
 
 ## Один раз за забег свободной игры: куда идти к котикам.
@@ -2018,6 +2064,7 @@ const SAVE_FIELDS: Array[String] = [
 	"raid_reward_id", "raid_remain", "raid_checked", "raid_damage",
 	"blueprints",                        # чертежи команды (ADR-005 § 7.1, #169)
 	"guide_latch", "raid_note", "guide_fiber", "guide_lit",
+	"lock_quest",                        # задание Звездочёта: кодовый замок (docs/logic.md)
 ]
 
 

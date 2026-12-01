@@ -138,6 +138,15 @@ static func create(p_kind: String) -> MachineBase:
 			m = MeowPiano.new()
 		"Launcher":
 			m = FireworkLauncher.new()
+		# --- Логика, пакет 3: память и время (docs/logic.md) ---
+		"Latch":
+			m = BeamLatch.new()
+		"Delay":
+			m = BeamDelay.new()
+		"Blinker":
+			m = BeamBlinker.new()
+		"Dispenser":
+			m = Dispenser.new()
 	if m != null:
 		m.kind = p_kind
 	return m

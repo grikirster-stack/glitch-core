@@ -168,10 +168,7 @@ static func apply(d: Dictionary) -> bool:
 	_clear_world_nodes()
 	# Машины снесены: их лучи больше не светят. Новые зажгутся после постановки.
 	if World.beams != null:
-		World.beams.cells.clear()
-		World.beams.strong_cells.clear()
-		World.beams.lit_doors.clear()
-		World.beams.segments.clear()
+		World.beams.clear()
 		World._apply_beam_lights()
 	# Другой мир — сначала тот же мир по сиду (терминалы, руины, таблички, лор).
 	if sd != World.world_seed or bio != World.biome or World.tiles.size() != World.W * World.H or pack_changed:

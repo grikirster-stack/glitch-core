@@ -3,6 +3,8 @@ extends MachineBase
 ## Мяу-пианино (docs/logic.md, пакет 2): луч зажёгся — котик мяукает своей нотой.
 ## Нота — ПКМ по кругу: до, ре, ми, фа, соль, ля, си, до. Несколько пианино и кнопки —
 ## котячий синтезатор; с огоньком и рычагами — мелодия. E — сыграть ноту самому.
+## Луч идёт сквозь пианино дальше (пакет 3): «пианино → задержка → пианино → …» — одна
+## кнопка играет мелодию, а с мигалкой в начале она звучит сама по кругу.
 ## Луч каждый считает сам — по сети нота звучит у всех без пакетов; E — звук хоста всем.
 
 const NOTES: Array[String] = ["ДО", "РЕ", "МИ", "ФА", "СОЛЬ", "ЛЯ", "СИ", "ДО"]
@@ -30,17 +32,25 @@ func beam_reset_inputs() -> void:
 	_lit_now = false
 
 
-func beam_pass(_in_dir: int, color: int) -> Array:
-	if (color & 7) != 0:
-		_lit_now = true
-	return []
+func beam_pass(in_dir: int, color: int) -> Array:
+	var c: int = color & 7
+	if c == 0:
+		return []
+	_lit_now = true
+	return [[in_dir & 7, c]]
+
+
+## Нота звучит в такт логики (Beams.clock): луч зажёгся — на ближайшем такте. Так
+## мелодия «пианино → задержка → пианино» идёт ровно, шаг в шаг с задержками, и у всех
+## в сети на одном и том же такте.
+func logic_step(_tick: int) -> void:
+	if lit and not _was_lit:
+		play()
+	_was_lit = lit
 
 
 func _process(delta: float) -> void:
 	super(delta)
-	if lit and not _was_lit:
-		play()
-	_was_lit = lit
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta * 3.0)
 		queue_redraw()
