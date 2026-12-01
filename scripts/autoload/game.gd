@@ -1687,12 +1687,25 @@ func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 		return null
 	var at: Vector2i = pool[r.randi() % pool.size()]
 	var w = script.create(World.cell_to_world(at), r.randi())
+	w.hp = Balance.WORM_HP * (1.0 + Balance.WORM_PARTY_HP * float(_worm_party(hero) - 1))
 	World.add_world_node(w)
 	_worm = w
 	if hero.has_method("tell"):
 		hero.tell("%s Шуршит %s." % [String(st.get("tip", "")), "справа" if at.x > hc.x else "слева"],
 				Color(0.95, 0.85, 1.0))
 	return w
+
+
+## Герои рядом с hero (он сам тоже), живые: на столько крепче червь (WORM_PARTY_HP).
+func _worm_party(hero: Node2D) -> int:
+	var n: int = 1
+	var heroes: Array = players if not players.is_empty() else [local_player]
+	for h in heroes:
+		if h == null or h == hero or not is_instance_valid(h) or bool(h.get("dead")) or bool(h.get("server_ghost")):
+			continue
+		if (h as Node2D).global_position.distance_to(hero.global_position) < Balance.WORM_PARTY_RADIUS:
+			n += 1
+	return n
 
 
 ## Клетки, откуда червь края st доползёт до героя в клетке hc: поиск в ширину от героя

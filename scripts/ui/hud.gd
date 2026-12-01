@@ -383,7 +383,8 @@ var mission_lines: Array[String] = []
 ## Карточка «Сейчас»: одна невыполненная цель. card_text — ≤ 6 слов; card_icon —
 ## IDs.I или −1 (пиктограмма этапа); card_at — мировая точка или INF.
 var card_text: String = ""
-## Съёмка (харнесс, setup.quiet_card): карточка «Сейчас» не рисуется — кадр чище.
+## Съёмка (харнесс, setup.quiet_card): карточка «Сейчас» и строка её шага над
+## хотбаром не рисуются — кадр чище.
 var quiet_card: bool = false
 var card_have: int = 0
 var card_need: int = 0
@@ -2995,7 +2996,7 @@ func _plate_text() -> String:
 		# Чужое действие под прицелом важнее шага. Пустой прицел — шаг цепочки.
 		if _guide_plate_wins(hint_text):
 			return guide_plate
-		if hint_text == "" and _voyage_card_active:
+		if hint_text == "" and _voyage_card_active and not quiet_card:
 			return tracker_detail
 		return hint_text
 	var short: String = _touch_hint(hint_text)
@@ -3004,7 +3005,7 @@ func _plate_text() -> String:
 	# Шаг цепочки важнее вводных строк: иначе 15 с телефон не видит действие.
 	if _guide_owns_card() and guide_plate != "":
 		return guide_plate
-	if _voyage_card_active:
+	if _voyage_card_active and not quiet_card:
 		return tracker_detail
 	var intro: String = _intro_line()
 	if intro != "":
@@ -4516,7 +4517,7 @@ func _draw() -> void:
 	# На телефоне три строки CONTROLS_TOUCH закрывали карточку и мир: ввод —
 	# одна строка в нижней плашке (_intro_line). На ПК — клавиши картинками, под окнами,
 	# паузой и баннером «Новый цвет!» не видна.
-	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking() and disc_t <= 0.0:
+	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking() and disc_t <= 0.0 and not quiet_card:
 		_draw_controls(font, w, clampf((CONTROLS_SEC - Game.game_time) / 6.0, 0.0, 1.0))
 
 	# ---- Ночь: уголки-скобки опасности по краям (ADR-003 § 3.2) ------------

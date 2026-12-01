@@ -72,6 +72,48 @@ def segment(out, src, fps_src, a, b, speed=1.0, game_vol=0.8, title=None, label=
     return dur
 
 
+def mix(joined, voices, music, total, out, music_vol=0.20):
+    """Голос поверх склейки joined: voices — [(файл, секунда)], игра и музыка (если файл
+    есть) под голосом тише (sidechain), голос громче. total — длина ролика, с."""
+    music = Path(music)
+    has_music = music.exists()
+    cmd = [str(FFMPEG), "-y", "-v", "error", "-i", str(joined)]
+    for path, _ in voices:
+        cmd += ["-i", str(path)]
+    if has_music:
+        cmd += ["-i", str(music)]
+    parts = []
+    for k, (_, t) in enumerate(voices, 1):
+        ms_ = int(t * 1000)
+        parts.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms_}|{ms_},volume=1.8[n{k}]")
+    keys = "[key][key2]" if has_music else "[key]"
+    parts.append("".join(f"[n{k}]" for k in range(1, len(voices) + 1))
+                 + f"amix=inputs={len(voices)}:normalize=0:duration=longest,apad,atrim=0:{total:.3f},"
+                 + f"asplit={3 if has_music else 2}[nar]{keys}")
+    parts.append("[0:a][key]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=400[duck]")
+    if has_music:
+        mi = len(voices) + 1
+        parts.append(f"[{mi}:a]aresample=48000,aformat=channel_layouts=stereo,volume={music_vol:.2f},apad,"
+                     f"atrim=0:{total:.3f},afade=t=out:st={max(0.0, total - 2.0):.2f}:d=2[mus]")
+        parts.append("[mus][key2]sidechaincompress=threshold=0.03:ratio=4:attack=30:release=600[mduck]")
+        parts.append("[duck][nar][mduck]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[a]")
+    else:
+        parts.append("[duck][nar]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]")
+    cmd += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[a]", "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)]
+    subprocess.run(cmd, check=True)
+
+
+def concat(files, tmp):
+    """Склейка кусков одного формата без перекодирования → tmp/joined.mp4."""
+    lst = tmp / "list.txt"
+    lst.write_text("".join(f"file '{f.as_posix()}'\n" for f in files), encoding="utf-8")
+    joined = tmp / "joined.mp4"
+    subprocess.run([str(FFMPEG), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
+                    "-c", "copy", str(joined)], check=True)
+    return joined
+
+
 def main(take, take_show=None):
     take_show = take_show or take
     mb, _ = marks(take, "build")
@@ -117,49 +159,19 @@ def main(take, take_show=None):
         voices += [(name, at + off) for name, off in vs]
         files.append(out)
         at += d
-    lst = tmp / "list.txt"
-    lst.write_text("".join(f"file '{f.as_posix()}'\n" for f in files), encoding="utf-8")
-    joined = tmp / "joined.mp4"
-    subprocess.run([str(FFMPEG), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
-                    "-c", "copy", str(joined)], check=True)
-    # Голос поверх: игра и музыка под голосом тише (sidechain), голос громче.
-    music = VID / "voice" / "music.wav"
-    cmd = [str(FFMPEG), "-y", "-v", "error", "-i", str(joined)]
-    for name, _ in voices:
-        cmd += ["-i", str(voice(name))]
-    if music.exists():
-        cmd += ["-i", str(music)]
-    parts = []
-    for k, (name, t) in enumerate(voices, 1):
-        ms_ = int(t * 1000)
-        parts.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms_}|{ms_},volume=1.8[n{k}]")
-    keys = "[key]" if not music.exists() else "[key][key2]"
-    parts.append("".join(f"[n{k}]" for k in range(1, len(voices) + 1))
-                 + f"amix=inputs={len(voices)}:normalize=0:duration=longest,apad,atrim=0:{at:.3f},"
-                 + f"asplit={2 if not music.exists() else 3}[nar]{keys}")
-    parts.append("[0:a][key]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=400[duck]")
-    if music.exists():
-        mi = len(voices) + 1
-        parts.append(f"[{mi}:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.20,apad,"
-                     f"atrim=0:{at:.3f},afade=t=out:st={max(0.0, at - 2.0):.2f}:d=2[mus]")
-        parts.append("[mus][key2]sidechaincompress=threshold=0.03:ratio=4:attack=30:release=600[mduck]")
-        parts.append("[duck][nar][mduck]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[a]")
-    else:
-        parts.append("[duck][nar]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]")
+    joined = concat(files, tmp)
     out = VID / "ski_resort.mp4"
-    cmd += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[a]", "-c:v", "copy",
-            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)]
-    subprocess.run(cmd, check=True)
+    mix(joined, [(voice(name), t) for name, t in voices], VID / "voice" / "music.wav", at, out)
     vertical(out, VID / "ski_resort_vertical.mp4")
     print(VID / "ski_resort.mp4", round(at, 1), "с")
     for name, t in voices:
         print(f"  {t:6.1f} с  {name}")
 
 
-def vertical(src, out):
+def vertical(src, out, title="Горнолыжный курорт котиков", sub="Мур-Глитч · строим вдвоём по сети"):
     """Телефон, 1080×1920: кадр по центру на размытом увеличенном фоне, заголовок сверху."""
-    title = _text("Горнолыжный курорт котиков", 64, "white", "h*0.14")
-    sub = _text("Мур-Глитч · строим вдвоём по сети", 40, "0xFFD86E", "h*0.14+90")
+    title = _text(title, 64, "white", "h*0.14")
+    sub = _text(sub, 40, "0xFFD86E", "h*0.14+90")
     vf = ("[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
           "boxblur=24:2,eq=brightness=-0.10[bg];[b]scale=1080:-2:flags=neighbor[fg];"
           f"[bg][fg]overlay=(W-w)/2:(H-h)/2,{title},{sub}[v]")

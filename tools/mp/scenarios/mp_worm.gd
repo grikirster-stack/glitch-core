@@ -34,8 +34,17 @@ func run_host() -> void:
 	p0.hp = Player.MAX_HP
 	ok("хост: глубоко — герой клиента", Game._deep_hero() == p0)
 	Game._worm_rest_day = -1
+	# Охота толпой (WORM_PARTY_HP): герой хоста рядом с героем клиента — их двое.
+	var me: Node2D = Game.local_player
+	if me != null and is_instance_valid(me):
+		var keep: Vector2 = me.global_position
+		me.global_position = p0.global_position + Vector2(-40.0, 0.0)
+		ok("хост: рядом с героем клиента второй герой — червь будет крепче", Game._worm_party(p0) == 2)
+		me.global_position = keep
 	var w: GiantWorm = Game.spawn_worm_near(p0, 11) as GiantWorm
 	ok("хост: червь появился рядом с героем клиента", w != null)
+	ok("хост: один герой рядом — здоровье червя обычное (%d)" % int(Balance.WORM_HP),
+			w != null and is_equal_approx(w.hp, Balance.WORM_HP), "%.0f" % (w.hp if w != null else -1.0))
 	if w == null:
 		await barrier("worm")
 		await barrier("bitten")

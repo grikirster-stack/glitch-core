@@ -66,6 +66,7 @@ var _requested_input: Dictionary = {}
 var _throttle: int = 0
 var _throttle_t: int = 0
 var _clock_out: String = ""
+var _lobby_reason: String = ""
 var _clock_in: String = ""
 var _clock_offset: int = -2147483648
 var _footing_note: String = ""
@@ -174,8 +175,10 @@ func _boot() -> void:
 			if lobby2._got_state and not lobby2.started and not lobby2.my_ready:
 				lobby2.set_ready(true)
 			await process_frame
+		if is_instance_valid(lobby2):
+			_lobby_reason = " (" + str(lobby2.last_reason) + ")"
 	if not _in_game():
-		push_error("Лобби не запустило игру: " + _role)
+		push_error("Лобби не запустило игру: " + _role + _lobby_reason)
 		quit(2)
 		return
 	scene = current_scene
@@ -1244,8 +1247,14 @@ func _threats() -> Array:
 ##   {"glide": ±1}                        — шагнуть с края в сторону и спуститься на элитрах;
 ##   {"board": [x, y]}                    — к опоре: позвать гондолу (E по опоре), дождаться, сесть;
 ##   {"ride": true, "max": 60}            — ехать до остановки и выйти (E); [x, y] — выйти у этой опоры.
+##   {"fight": "worm", "max": 60, "dodge": true, "wait_hit": 0} — бой с червём: ждать, пока приползёт,
+##                                          бить ЛКМ в досягаемости, отскочить, когда замахнулся (dodge);
+##                                          wait_hit — сначала стоять, пока не укусит (или столько с);
+##                                          ok — червь побеждён (уполз); at — где был в последний раз;
+##                                          hits — удары, что сняли здоровье (у клиента 0: считает хост);
+##                                          bitten — через сколько с укусил при wait_hit (−1 — нет).
 const MACROS: Array = ["goto", "dig", "place", "shape", "use", "turn", "select", "hold", "wait_cabin", "tower", "wait",
-		"glide", "board", "ride"]
+		"glide", "board", "ride", "fight"]
 var _macro_log: Array = []
 var _trace = null
 var _macro_abort: bool = false
@@ -1336,6 +1345,17 @@ func _run_macro(a: Dictionary) -> void:
 			res["ok"] = 1 if why_r == "" else 0
 			if why_r != "":
 				res["fail"].append(["ride", why_r])
+		"fight":
+			var why_f: String = await _m_fight(String(a["fight"]), float(a.get("max", 60.0)), bool(a.get("advance", true)),
+					bool(a.get("dodge", true)), float(a.get("wait_hit", 0.0)))
+			res["ok"] = 1 if why_f == "" else 0
+			if why_f != "":
+				res["fail"].append([a["fight"], why_f])
+			res["hits"] = _fight_hits
+			res["at"] = [_fight_last.x, _fight_last.y]
+			if float(a.get("wait_hit", 0.0)) > 0.0:
+				res["bitten"] = snappedf(_fight_bitten, 0.01)
+			res["hurt"] = _fight_hurt.duplicate()
 		"wait":
 			var tw: float = 0.0
 			_apply_input({}, _cur_mouse, {})
@@ -1711,6 +1731,88 @@ func _m_ride(maxt: float, at: Vector2i = Vector2i(-1, -1)) -> String:
 	return "не вышел"
 
 
+## Бой (съёмка «Охота на червя»): ближайший живой моб группы group. Ждёт, пока он
+## приползёт (червь идёт на шум); ближе досягаемости — целится в голову и бьёт ЛКМ;
+## замахнулся рядом (BITE) — шаг назад; далеко на том же уровне — подходит (advance).
+## "" — враг побеждён (уполз в глубину), иначе причина.
+var _fight_hits: int = 0
+var _fight_last: Vector2i = Vector2i(-1, -1)
+## wait_hit: через сколько секунд игры укусил (−1 — не дождались).
+var _fight_bitten: float = -1.0
+## Урон герою в бою: [с от начала, сколько, состояние врага].
+var _fight_hurt: Array = []
+
+
+func _m_fight(group: String, maxt: float, advance: bool, dodge: bool = true, wait_hit: float = 0.0) -> String:
+	var t: float = 0.0
+	var seen: bool = false
+	var swing_t: float = 0.0
+	_fight_hits = 0
+	_fight_bitten = -1.0
+	_fight_hurt = []
+	# Съёмка: сначала дать врагу укусить (или подождать wait_hit с) — драма, потом бой.
+	if wait_hit > 0.0:
+		var hp_w: float = player.hp
+		var tw: float = 0.0
+		while tw < wait_hit and player.hp >= hp_w and not _macro_abort and not player.dead:
+			_apply_input({}, _cur_mouse, {})
+			tw += await _frame()
+		t += tw
+		_fight_bitten = tw if player.hp < hp_w else -1.0
+	while t < maxt and not _macro_abort:
+		if player.dead:
+			_apply_input({}, _cur_mouse, {})
+			return "погиб"
+		var foe: Node2D = null
+		var best: float = INF
+		for n in get_nodes_in_group(group):
+			if not is_instance_valid(n) or not (n is Node2D):
+				continue
+			if group == "worm" and n.state == n.St.SINK:
+				continue
+			var d: float = (n as Node2D).global_position.distance_to(player.global_position)
+			if d < best:
+				best = d
+				foe = n
+		if foe == null:
+			if seen:
+				_apply_input({}, _cur_mouse, {})
+				for k in 10:
+					await _frame()
+				return ""
+			_apply_input({}, _cur_mouse, {})
+			t += await _frame()
+			continue
+		seen = true
+		var at: Vector2 = foe.global_position
+		_fight_last = world.world_to_cell(at)
+		var dx: float = at.x - player.global_position.x
+		var keys: Dictionary = {}
+		var buttons: Dictionary = {}
+		var winding: bool = group == "worm" and foe.state == foe.St.BITE
+		if dodge and winding and best < 34.0:
+			keys[KEY_A if dx > 0.0 else KEY_D] = true    # отскок от укуса
+		elif best < player.REACH - 8.0:
+			swing_t -= 1.0 / float(Engine.physics_ticks_per_second)
+			if swing_t <= 0.0:
+				swing_t = 0.12
+			# Короткие взмахи: нажали — отпустили (каждый взмах — новое нажатие ЛКМ).
+			if swing_t > 0.06:
+				buttons[MOUSE_BUTTON_LEFT] = true
+		elif advance and absf(at.y - player.global_position.y) < 40.0 and absf(dx) > 30.0:
+			keys[KEY_D if dx > 0.0 else KEY_A] = true
+		var hp0: float = float(foe.get("hp")) if foe.get("hp") != null else -1.0
+		var my_hp: float = player.hp
+		_apply_input(keys, at, buttons)
+		t += await _frame()
+		if player.hp < my_hp - 0.01 and _fight_hurt.size() < 40:
+			_fight_hurt.append([snappedf(t, 0.01), snappedf(my_hp - player.hp, 0.1), int(foe.state)])
+		if hp0 >= 0.0 and foe != null and is_instance_valid(foe) and foe.get("hp") != null and float(foe.get("hp")) < hp0:
+			_fight_hits += 1
+	_apply_input({}, _cur_mouse, {})
+	return "не победили" if seen else "враг не пришёл"
+
+
 func _m_wait_cabin(want: String, maxt: float) -> bool:
 	var cw = world.get("cableway")
 	var t: float = 0.0
@@ -1855,6 +1957,22 @@ func _tick_cam() -> void:
 	var want: Vector2 = Vector2.INF
 	if _cam_at.is_finite():
 		want = _cam_at
+	elif _cam_follow.begins_with("@"):
+		# Съёмка: за мобом группы («@worm» — Большой червь), пока он есть. «@worm|Тим» —
+		# посередине между червём и героем Тим (оба в кадре, пока червь ползёт к нему),
+		# червя нет — за героем.
+		var parts: PackedStringArray = _cam_follow.substr(1).split("|")
+		for n in get_nodes_in_group(parts[0]):
+			if is_instance_valid(n) and n is Node2D:
+				want = (n as Node2D).global_position
+				break
+		if parts.size() > 1:
+			for h in game.players:
+				if is_instance_valid(h) and String(h.nick) == parts[1]:
+					want = h.global_position if not want.is_finite() else (want + h.global_position) * 0.5
+					break
+		if not want.is_finite() and _cam_pos.is_finite():
+			want = _cam_pos   # уполз — камера стоит, где была
 	elif _cam_follow != "":
 		for h in game.players:
 			if is_instance_valid(h) and String(h.nick) == _cam_follow:

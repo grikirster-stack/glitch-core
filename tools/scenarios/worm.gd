@@ -4,7 +4,7 @@ extends ScenarioBase
 ##  * тихого героя дальше WORM_HEAR_NEAR не слышит; шумного (копает) — ползёт к нему;
 ##  * прогрызает глину (тоннель), а камень и руду — нет;
 ##  * кусает с замахом на WORM_BITE;
-##  * взмах по голове ранит и отгоняет его;
+##  * взмах по голове ранит и отгоняет его, а каждый WORM_SNAP_HITS-й — злит (огрызается);
 ##  * свет ярче WORM_LIGHT_FEAR — уползает;
 ##  * побеждённый уползает в глубину, оставляет рудный клубок; до рассвета не возвращается;
 ##  * в настоящей шахте героя (#418) появляется в глиняном пласте или пещере и доползает.
@@ -24,6 +24,8 @@ func run() -> void:
 	Game._worm_rest_day = -1
 	var w: GiantWorm = Game.spawn_worm_near(player, 11) as GiantWorm
 	ok("рядом появился Большой червь — в мягкой породе", w != null)
+	ok("охотник один — здоровье %d (вдвоём +%d%%)" % [int(Balance.WORM_HP), int(Balance.WORM_PARTY_HP * 100.0)],
+			w != null and is_equal_approx(w.hp, Balance.WORM_HP))
 	if w == null:
 		_cleanup()
 		finish()
@@ -77,10 +79,23 @@ func run() -> void:
 	# Побеждён: рудный клубок, уполз; до рассвета не возвращается.
 	var items0: int = _items_near(w.global_position)
 	var need: int = int(ceil(w.hp / 38.0))
+	# Колечки сжаты после удара: второй взмах сразу следом не проходит.
+	w._shield_t = 0.0
+	w.take_damage(38.0, player.global_position, player)
+	var hp_after: float = w.hp
+	w.take_damage(38.0, player.global_position, player)
+	ok("сразу второй удар не проходит — колечки сжаты %.1f с" % Balance.WORM_HIT_SHIELD, is_equal_approx(w.hp, hp_after),
+			"%.0f → %.0f" % [hp_after, w.hp])
+	need = int(ceil(w.hp / 38.0))
 	var guard: int = 0
+	var snapped: bool = false
 	while w.alive and guard < 20:
+		w._shield_t = 0.0   # взмахи с паузой больше WORM_HIT_SHIELD
 		w.take_damage(38.0, player.global_position, player)
 		guard += 1
+		if w.alive and w._hits_taken == Balance.WORM_SNAP_HITS:
+			snapped = w.state == GiantWorm.St.BITE
+	ok("каждый %d-й удар злит: огрызается — сразу замах укуса" % Balance.WORM_SNAP_HITS, snapped)
 	ok("крепкий: всего %d взмахов (здоровье %d)" % [int(ceil(Balance.WORM_HP / 38.0)), int(Balance.WORM_HP)],
 			not w.alive and guard == need, "%d из %d" % [guard, need])
 	ok("оставил рудный клубок", _items_near(w.global_position) >= items0 + 3,

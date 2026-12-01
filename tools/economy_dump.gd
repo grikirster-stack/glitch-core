@@ -79,7 +79,7 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 		"ninja": {"hp": Balance.NINJA_HP, "dmg": Balance.SHURIKEN_DMG, "gap": Balance.NINJA_THROW_GAP, "fish": Balance.NINJA_FISH,
 				"from_night": Balance.NINJA_NIGHT_FROM, "chance": Balance.NINJA_NIGHT_CHANCE, "squad": Balance.NINJA_SQUAD},
 		"giant": {"dmg": Balance.GIANT_PAW_DMG, "gap": Balance.GIANT_PAW_GAP, "heal": Balance.GIANT_PET_HEAL},
-		"worm": {"hp": Balance.WORM_HP, "dmg": Balance.WORM_BITE, "gap": Balance.WORM_BITE_GAP, "fish": Balance.WORM_FISH,
+		"worm": {"hp": Balance.WORM_HP, "party": Balance.WORM_PARTY_HP, "dmg": Balance.WORM_BITE, "gap": Balance.WORM_BITE_GAP, "fish": Balance.WORM_FISH,
 				"depth": Balance.WORM_DEPTH},
 		"bird": {"hp": Balance.BIRD_HP, "elytra": Balance.BIRD_DROP_ELYTRA, "night_chance": Balance.BIRD_NIGHT_CHANCE, "fish": Game.FISH_BIRD},
 		"hero": {"hp": 100.0, "swing": 38.0, "fall_safe": Balance.FALL_SAFE_TILES, "fall_per_tile": Balance.FALL_DMG_PER_TILE},
