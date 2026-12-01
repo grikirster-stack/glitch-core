@@ -46,7 +46,7 @@ VIDEOS = {
         "hook_text": ["ТРАМПЛИН…", "И БУМ!"],
         "music": "voice/music.wav",
         "music_from": 70.0,
-        "outro_title": "КИРА ТЕБЯ НАСМЕШИЛА?",
+        "outro_title": "КИР ТЕБЯ НАСМЕШИЛ?",
         "outro_big": "СТАВЬ ЛАЙК!",
         "cats": ("tim_snow", "kira_snow"),
         "vertical": ("Горнолыжный курорт котиков", "Мур-Глитч · строим вдвоём по сети"),
@@ -62,12 +62,12 @@ VIDEOS = {
             ["n07_lever", 56.4, "Тим включает рычаг — и гондола теперь ходит сама. Автоматика!"],
             ["n08_kira", 60.8, "Кира на санках! Трамплин... Но здоровье не прокачано, а внизу ровная площадка. Ой! Могилка. Табло пишет: БУМ!"],
             ["n09_tim", 77.0, "Теперь Тим, на лыжах. У него здоровье прокачано на три звезды. Полёт — тридцать шесть метров! Жёсткая посадка, но Тим цел. Новый рекорд курорта!"],
-            ["n10_back", 93.0, "Кира вернулась! Теперь у неё сноуборд, элитры и фейерверк."],
+            ["n10_back", 93.0, "Кир вернулся! Теперь у него сноуборд, элитры и фейерверк."],
             ["n11_fly", 98.6, "Сальто, крылья, ракета — выше башни лифта! Разворот — и мягкая посадка."],
             ["n12_outro", 106.0, "Курорт готов! Эту карту можно загрузить на свой сервер — и кататься всем вместе."],
         ],
         "hook_say": "Ой-ой-ой! Кира, тормози-и!",
-        "outro_say": "Если Кира тебя насмешила — ставь лайк! Подписывайся на канал Кирборг и жми колокольчик — в следующий раз прыгнем ещё дальше!",
+        "outro_say": "Если Кир тебя насмешил — ставь лайк! Подписывайся на канал Кирборг и жми колокольчик — в следующий раз прыгнем ещё дальше!",
         # Главы: [с от начала ролика, название] (каждая ≥ 10 с — правило YouTube).
         "chapters": [
             [6.2, "Стройка курорта вдвоём (ускорено ×6)"],
@@ -130,6 +130,27 @@ VIDEOS = {
         "hook_say": "Проснись, Мурлит!",
         "outro_say": "Понравилась сказка про Зелёнчика? Ставь лайк и подписывайся на канал Кирборг — "
                      "впереди новые приключения котиков Мурры!",
+    },
+    "lets-play": {
+        "name": "lets_play",
+        "main": "lets_play.mp4",
+        "game": "tmp/joined.mp4",
+        "edit": "edit.json",             # крючок, голоса и главы — из coop_edit.py
+        "hook_crop": (640, 380, 1.3),
+        "hook_text": ["ПЕРВАЯ НОЧЬ…", "ФАНТОМЫ!"],
+        "music": "voice/fly.wav",
+        "music_from": 30.0,
+        "outro_title": "СЕРИЯ 2 УЖЕ СКОРО!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "cats": ("tim_stand", "kira_stand"),
+        "vertical": ("Первый раз в Мур-Глитч!", "Тим и Кира · вдвоём по сети"),
+        # Ролик длиннее 3 минут — в Shorts только лучшее (секунды lets_play.mp4):
+        # знакомство, деревня, доска с грузом, добыча ×3, ночь с фантомом, утро.
+        "shorts_cut": [(2.5, 12.0), (65.4, 81.0), (100.5, 122.5), (132.7, 152.5), (198.0, 236.0),
+                       (238.8, 256.0)],
+        "cover": "youtube/thumb_shorts.jpg",
+        "hook_say": "Вон он! Летит на нас!",
+        "outro_say": "Понравилось? Ставь лайк и подписывайся на канал Кирборг — в следующей серии строим котолёт!",
     },
 }
 
@@ -248,11 +269,35 @@ def concat(parts, out):
     run(cmd)
 
 
-def shorts(final, cfg, vid, out):
+def shorts_cut(final, cfg, tl, out):
+    """Shorts не длиннее 3 минут: крючок + куски основного ролика (shorts_cut, секунды
+    main-файла) + концовка. На стыках — короткое затухание звука, чтобы не щёлкало."""
+    parts = [(0.0, tl["hook"])]
+    parts += [(tl["main_at"] + a, tl["main_at"] + b) for a, b in cfg["shorts_cut"]]
+    parts.append((tl["outro_at"], tl["total"]))
+    chains, labels = [], ""
+    for i, (a, b) in enumerate(parts):
+        d = b - a
+        chains.append(f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS[v{i}]")
+        chains.append(f"[0:a]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS,"
+                      f"afade=t=in:d=0.08,afade=t=out:st={max(0.0, d - 0.08):.3f}:d=0.08[a{i}]")
+        labels += f"[v{i}][a{i}]"
+    graph = ";".join(chains) + f";{labels}concat=n={len(parts)}:v=1:a=1[v][a]"
+    run([FF, "-y", "-v", "error", "-i", final, "-filter_complex", graph, "-map", "[v]", "-map", "[a]",
+         *VCODEC, *ACODEC, out])
+    return sum(b - a for a, b in parts)
+
+
+def shorts(final, cfg, vid, out, tl=None):
     """Вертикальная версия: кадр по центру на размытом фоне, заголовок сверху; в конце —
-    0,6 с обложки (её выбирают кадром-превью Shorts)."""
+    0,6 с обложки (её выбирают кадром-превью Shorts). Длинный ролик (shorts_cut в
+    настройках) сначала сокращается до самых интересных кусков."""
     tmp = vid / "youtube" / "tmp"
     vert = tmp / "vert.mp4"
+    if cfg.get("shorts_cut"):
+        cut = tmp / "shorts_cut.mp4"
+        shorts_cut(final, cfg, tl, cut)
+        final = cut
     RE.vertical(final, vert, *cfg["vertical"])
     cover = vid / cfg["cover"]
     run([FF, "-y", "-v", "error", "-i", vert, "-loop", "1", "-t", "0.6", "-i", cover,
@@ -339,6 +384,19 @@ def make_srt(key, t0, dm):
     srt(cues, vid / "youtube" / f"{cfg['name']}.ru.srt")
 
 
+def chapter_marks(chapters):
+    """Главы для описания: YouTube требует от 0:00 и не короче 10 с каждую — метка
+    сдвигается вперёд до 10 с после предыдущей (крючок с заставкой длятся около 9,8 с)."""
+    out, prev = [], None
+    for t, name in chapters:
+        s = int(t)
+        if prev is not None:
+            s = max(s, prev + 10)
+        out.append(["%d:%02d" % (s // 60, s % 60), name])
+        prev = s
+    return out
+
+
 def main(key):
     cfg = cfg_of(key)
     vid = ROOT / "videos" / key
@@ -357,15 +415,21 @@ def main(key):
     chapters = [[0.0, "Самый весёлый момент и заставка"]] + [[t0 + t, n] for t, n in cfg["chapters"]]
     total = duration(final)
     tl = {"hook": dh, "intro": di, "main": dm, "outro": do, "total": total, "main_at": t0, "outro_at": t0 + dm,
-          "chapters": [["%d:%02d" % (int(t) // 60, int(t) % 60), n] for t, n in chapters]}
+          "chapters": chapter_marks(chapters)}
     (yt / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False, indent=1), encoding="utf-8")
-    shorts(final, cfg, vid, yt / f"{cfg['name']}_shorts.mp4")
+    shorts(final, cfg, vid, yt / f"{cfg['name']}_shorts.mp4", tl)
     print(json.dumps(tl, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args and args[0] == "--srt":   # только субтитры по готовому timeline.json
+    if args and args[0] == "--shorts":   # только Shorts по готовому ролику и timeline.json
+        for k in (args[1:] or list(VIDEOS)):
+            c = cfg_of(k)
+            v = ROOT / "videos" / k
+            tl = json.loads((v / "youtube" / "timeline.json").read_text(encoding="utf-8"))
+            shorts(v / "youtube" / f"{c['name']}_youtube.mp4", c, v, v / "youtube" / f"{c['name']}_shorts.mp4", tl)
+    elif args and args[0] == "--srt":   # только субтитры по готовому timeline.json
         for k in (args[1:] or list(VIDEOS)):
             tl = json.loads((ROOT / "videos" / k / "youtube" / "timeline.json").read_text(encoding="utf-8"))
             make_srt(k, tl["main_at"], tl["main"])

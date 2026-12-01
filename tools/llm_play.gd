@@ -405,6 +405,7 @@ func _next_action() -> void:
 				click.position = Vector2(float(pos[0]), float(pos[1]))
 				click.global_position = click.position
 				click.button_index = int(a.get("button", MOUSE_BUTTON_LEFT))
+				click.shift_pressed = bool(a.get("shift", false))   # Shift+ЛКМ — переложить стопку
 				click.pressed = down
 				root.push_input(click, true)
 	_cur_keys = _to_int_dict(a.get("keys", {}))
@@ -786,8 +787,33 @@ func _panel_status() -> Dictionary:
 			var center: Vector2 = panel.get_global_transform_with_canvas() * panel._recipe_row_rect(i - first).get_center()
 			rows.append({"item": rec.out, "name": _item_name(rec.out), "status": panel._recipe_code(rec),
 				"click": [center.x, center.y]})
-	return {"open": panel != null and panel.visible, "recipes": rows,
+	var out: Dictionary = {"open": panel != null and panel.visible, "recipes": rows,
 		"scroll": panel.scroll, "max_scroll": panel._max_scroll() if panel.visible else 0}
+	# Другие окна, что забирают ввод: склад (доска) и телескоп.
+	out["storage"] = ui.get("storage") != null and ui.get("storage").visible
+	out["telescope"] = ui.get("telescope") != null and ui.get("telescope").visible
+	if panel != null and panel.visible:
+		# Ячейки рюкзака и кнопки сундука — экранные центры для click (Shift+ЛКМ — стопку в сундук).
+		var xf: Transform2D = panel.get_global_transform_with_canvas()
+		var inv = player.get("inv")
+		var slots: Array = []
+		for i in inv.slots.size():
+			var it = inv.slots[i]
+			if it == null or it.is_empty():
+				continue
+			var r: Rect2 = panel._inv_slot_rect(i)
+			if r.size.x <= 0.0:
+				continue
+			var cc: Vector2 = xf * r.get_center()
+			slots.append({"slot": i, "item": int(it.id), "n": int(it.count), "click": [cc.x, cc.y]})
+		out["inv"] = slots
+		out["chest_open"] = panel.chest != null
+		if panel.chest != null:
+			var pa: Vector2 = xf * panel._put_all_rect().get_center()
+			var ta: Vector2 = xf * panel._take_all_rect().get_center()
+			out["put_all"] = [pa.x, pa.y]
+			out["take_all"] = [ta.x, ta.y]
+	return out
 
 
 func _training_status() -> Dictionary:
@@ -1489,8 +1515,21 @@ func _m_dig(c: Vector2i, per: float, walk: bool) -> String:
 
 
 ## Слот хотбара с предметом id → клавиша 1…0. false — в хотбаре нет.
+## Лежит в рюкзаке — переложить в выбранную ячейку хотбара, как перетащил бы игрок
+## (у своего героя хоста и одиночной; клиенту инвентарь меняет хост).
 func _m_select(id: int) -> bool:
 	var inv = player.get("inv")
+	if root.get_node("Net").is_authority():
+		var in_bar: bool = false
+		for i in inv.hotbar_size:
+			if int(inv.slots[i].id) == id:
+				in_bar = true
+				break
+		if not in_bar:
+			for j in range(inv.hotbar_size, inv.slots.size()):
+				if int(inv.slots[j].id) == id:
+					inv.swap(int(inv.selected), j)
+					break
 	for i in inv.hotbar_size:
 		if int(inv.slots[i].id) == id:
 			if int(inv.selected) == i:
@@ -1991,6 +2030,11 @@ func _setup(s: Dictionary) -> void:
 			world.get("beams").mark_dirty()
 	if s.has("cat"):
 		_film_cat(s["cat"])
+	for ph in s.get("phantom", []):
+		# Фантом в точке мира (px): {"kind": "echo", "at": [x, y], "seek": true} — ночь для кадра.
+		var at: Array = ph.get("at", [0, 0])
+		root.get_node("Threat").call("spawn_phantom", String(ph.get("kind", "echo")),
+				Vector2(float(at[0]), float(at[1])), {"seek": bool(ph.get("seek", true))})
 	if s.has("time"):
 		game.time_of_day = float(s["time"])
 	if s.has("freeze"):

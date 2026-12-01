@@ -965,6 +965,8 @@ func net_talk(npc_i: int) -> String:
 	var line: String = Game.village_talk(self, npc_i)
 	if line != "":
 		_notify("%s: %s" % [Village.npc_name(npc_i), line], Color(1.0, 0.92, 0.75))
+		# Житель отвечает облачком и у хоста: стоящий рядом товарищ видит разговор.
+		npc.say(line)
 	return line
 
 
