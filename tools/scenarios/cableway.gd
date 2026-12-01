@@ -30,6 +30,7 @@ func run() -> void:
 	await _call_and_auto()
 	await _save_load()
 	await _remove_pylon()
+	_crash_record()
 	clear_input()
 	_empty_bag()
 	finish()
@@ -110,6 +111,11 @@ func _ride() -> void:
 	await wait(1.0)
 	await _press(KEY_E)
 	ok("E в пути не выпускает", player.riding >= 0)
+	# B стоит на полу — остановка по пути (можно выйти), потом едет дальше сама.
+	var halted: bool = await wait_until(func() -> bool:
+		var c3: Dictionary = cw.cabin_by_id(player.riding)
+		return cw.cabin_stop(c3) == _b() and int(c3["st"]) == Cableway.ST_STOP, 4.0)
+	ok("по пути — остановка у опоры на площадке (B)", halted, "гондола %s" % str(cw.cabin_by_id(player.riding)))
 	var up: bool = await wait_until(func() -> bool:
 		return cw.cabin_stop(cw.cabin_by_id(player.riding)) == _c() and int(cw.cabin_by_id(player.riding)["st"]) == Cableway.ST_STOP, 9.0)
 	ok("доехала по канату и лифтом вверх до опоры C", up, "гондола %s" % str(cw.cabin_by_id(player.riding)))
@@ -192,6 +198,21 @@ func _remove_pylon() -> void:
 	var got: int = _items_of(IDs.I.CABLE) + _items_of(IDs.I.GONDOLA) + player.inv.count_of(IDs.I.CABLE) \
 			+ player.inv.count_of(IDs.I.GONDOLA) - items0
 	ok("тросы и гондола вернулись (2 троса + гондола)", got >= 3, "вернулось %d" % got)
+
+
+## Табло: разбился в полёте — заезд «БУМ!» всё равно записан (рюкзак уже в могилке,
+## санок в руке нет — раньше такой заезд терялся).
+func _crash_record() -> void:
+	var cw: Cableway = World.cableway
+	_empty_bag()
+	player._jr_from = player.global_position - Vector2(20.0 * float(World.TILE), 0.0)
+	player._jr_air = 1.2
+	player.dead = true
+	player._tick_ski_records(1.0 / 60.0)
+	player.dead = false
+	var last: Array = cw.rec_last
+	ok("разбился с трамплина — на табло «БУМ!» с ником и метрами", String(last[0]) == "jump" and bool(last[3])
+			and absf(float(last[1]) - 20.0) < 0.2, str(last))
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ

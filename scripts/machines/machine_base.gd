@@ -122,6 +122,11 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Канатка (docs/ski.md, пакет 2) ---
 		"Pylon":
 			m = Pylon.new()
+		# --- Курорт (docs/ski.md, пакет 3) ---
+		"Scoreboard":
+			m = Scoreboard.new()
+		"SkiRental":
+			m = SkiRental.new()
 	if m != null:
 		m.kind = p_kind
 	return m

@@ -63,6 +63,11 @@ var _profile_db: GDScript
 var _balance: GDScript
 var _pack: GDScript
 var _requested_input: Dictionary = {}
+var _throttle: int = 0
+var _throttle_t: int = 0
+var _clock_out: String = ""
+var _clock_in: String = ""
+var _clock_offset: int = -2147483648
 var _footing_note: String = ""
 
 
@@ -85,6 +90,22 @@ func _initialize() -> void:
 			_out_dir = a.trim_prefix("--io=")
 		elif a == "--step":
 			_step = true
+		elif a == "--real-files":
+			# Съёмка: обычные имена сохранений и профиля (без «~t<pid>» тестового прогона):
+			# карту курорта сохраняют и грузят между запусками. APPDATA у процесса свой.
+			TestEnv._active = 0
+		elif a.begins_with("--clock-out="):
+			# Съёмка: хост пишет номер своего кадра в файл каждый кадр (часы для клиента).
+			_clock_out = a.substr(12)
+		elif a.begins_with("--clock-in="):
+			# Клиент без окна идёт кадр в кадр с хостом: не обгоняет его часы (--fixed-fps
+			# у обоих — кадр есть время игры). Хост в Movie Maker то 3, то 8 кадров/с.
+			_clock_in = a.substr(11)
+		elif a.begins_with("--throttle="):
+			# Съёмка по сети (docs/llm-agent.md): процесс без окна держит столько кадров
+			# в секунду, сколько успевает записывать хост в Movie Maker, — часы игры у
+			# обоих идут одинаково (--fixed-fps у обоих).
+			_throttle = maxi(1, int(a.substr(11)))
 		elif a.begins_with("--res="):
 			var wh: PackedStringArray = a.substr(6).split("x")
 			if wh.size() == 2:
@@ -193,6 +214,31 @@ func _in_game() -> bool:
 	return sc != null and str(sc.scene_file_path) == GAME_SCENE
 
 
+## Клиент съёмки: ждать, пока хост не догонит (его кадр — в файле --clock-in). Смещение
+## кадров берём при первом чтении; ждём не дольше 2 с за кадр (хост мог зависнуть).
+func _clock_wait() -> void:
+	var own: int = Engine.get_process_frames()
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 2000:
+		var host: int = _read_clock()
+		if host < 0:
+			return
+		if _clock_offset == -2147483648:
+			_clock_offset = host - own
+		if own + _clock_offset <= host:
+			return
+		OS.delay_msec(15)
+
+
+func _read_clock() -> int:
+	var f := FileAccess.open(_clock_in, FileAccess.READ)
+	if f == null:
+		return -1
+	var s: String = f.get_as_text().strip_edges()
+	f.close()
+	return int(s) if s.is_valid_int() else -1
+
+
 ## Ждать n кадров.
 func _frames(n: int) -> void:
 	for i in n:
@@ -204,6 +250,19 @@ func _frames(n: int) -> void:
 func _control_loop() -> void:
 	while true:
 		await process_frame
+		if _throttle > 0:
+			var now_us: int = Time.get_ticks_usec()
+			var wait_ms: int = int((1000000 / _throttle - (now_us - _throttle_t)) / 1000)
+			if wait_ms > 0:
+				OS.delay_msec(wait_ms)
+			_throttle_t = Time.get_ticks_usec()
+		if _clock_out != "":
+			var fo := FileAccess.open(_clock_out, FileAccess.WRITE)
+			if fo != null:
+				fo.store_string(str(Engine.get_process_frames()))
+				fo.close()
+		if _clock_in != "":
+			_clock_wait()
 		_tick += 1
 		_fps_n += 1.0
 		if player == null or not is_instance_valid(player):
@@ -275,6 +334,7 @@ var _queue: Array = []
 
 
 func _finish_batch(interrupted: Dictionary = {}) -> void:
+	_macro_abort = true
 	_batch_active = false
 	_expected_deaths = -1
 	_queue.clear()
@@ -291,6 +351,15 @@ func _finish_batch(interrupted: Dictionary = {}) -> void:
 	if _dig_used:
 		ack["dig"] = {"max_progress": snappedf(_dig_max, 0.01), "broken": _dig_broken.duplicate(),
 			"last": _dig_last.duplicate()}
+	if not _macro_log.is_empty():
+		ack["macro"] = _macro_log.duplicate(true)
+		_macro_log.clear()
+	if _save_result:
+		ack["saved"] = true
+		_save_result = false
+	if not _probe.is_empty():
+		ack["probe"] = _probe
+		_probe = {}
 	_write_json("ack.json", ack)
 
 
@@ -301,6 +370,16 @@ func _next_action() -> void:
 		return
 	var a: Dictionary = _queue.pop_front()
 	_started_actions += 1
+	# Макросы (съёмка, docs/llm-agent.md): дойти, копать, ставить, лепить, нажать E —
+	# по кадрам через тот же шов ввода, что и обычные действия (и по сети — как у игрока).
+	for mk in MACROS:
+		if a.has(mk):
+			_remaining = INF
+			_batch_active = true
+			_run_macro(a)
+			return
+	if a.has("setup"):
+		_setup(a["setup"])
 	var only = a.get("dig_only", [])
 	_dig_only = Vector2i(int(only[0]), int(only[1])) if only is Array and only.size() == 2 else Vector2i(-1, -1)
 	if a.has("zoom") and player.get("view_zoom") != null:
@@ -571,6 +650,7 @@ func _write_status() -> Dictionary:
 			"mining": _num(player, "mining_progress"),
 			"dig": _dig_status(),
 			"tiles": _tiles_around(),
+			"net": _net_stats(),
 		}
 		var inv = player.get("inv")
 		if inv != null:
@@ -601,6 +681,19 @@ func _write_status() -> Dictionary:
 			"remaining": game.raid_remain, "target": [game.raid_target.x, game.raid_target.y],
 			"announcement": str(hud.raid_line) if hud != null else "", "emp_cd": player.emp_cd,
 			"watch": _watch, "events": _guard_events.duplicate()}
+		var cw = world.get("cableway")
+		if cw != null:
+			var cabs: Array = []
+			for cab in cw.cabins:
+				var fl: Vector2 = cw.cabin_floor(cab)
+				cabs.append({"id": cab["id"], "a": [cab["a"].x, cab["a"].y], "b": [cab["b"].x, cab["b"].y],
+					"f": snappedf(float(cab["f"]), 0.01), "st": cab["st"], "goal": [cab["goal"].x, cab["goal"].y],
+					"floor": [snappedf(fl.x, 0.1), snappedf(fl.y, 0.1)], "powered": cw.powered(cab)})
+			var links: Array = []
+			for k in cw.links.keys():
+				links.append([k.x, k.y, (cw.links[k] as Array).map(func(v): return [v.x, v.y])])
+			st["cable"] = {"cabins": cabs, "links": links, "riding": int(player.riding),
+				"rec_jump": cw.rec_jump, "rec_speed": cw.rec_speed, "rec_last": cw.rec_last}
 		st["training"] = _training_status()
 		st["rest"] = _rest_status()
 		st["footing"] = _footing_status()
@@ -655,8 +748,12 @@ func _write_status() -> Dictionary:
 			var d: int = absi(cell.x - pc.x) + absi(cell.y - pc.y)
 			if d <= 40:
 				var m = world.get("machines")[cell]
-				near.append({"cell": [cell.x, cell.y], "kind": String(m.get("kind")),
-					"dir": int(m.get("dir"))})
+				var mi: Dictionary = {"cell": [cell.x, cell.y], "kind": String(m.get("kind")), "dir": int(m.get("dir"))}
+				if m.has_method("gear"):
+					mi["gear"] = int(m.call("gear"))   # прокат: что выдаст по E
+				if m.get("on") != null:
+					mi["on"] = bool(m.get("on"))       # рычаг
+				near.append(mi)
 		st["machines"] = near
 	if game != null:
 		st["game"] = {"time": float(game.get("game_time")), "state": int(game.get("state")),
@@ -808,6 +905,31 @@ func _item_name(id: int) -> String:
 	return str(id)
 
 
+## Трафик и здоровье связи (замер съёмки): байт отправлено по типам сообщений с начала
+## сессии, время, а у хоста — по каждому прокси: пакетов ввода, отброшенных позиций,
+## поправок владельцу.
+func _net_stats() -> Dictionary:
+	var net: Node = root.get_node("Net")
+	if not net.is_online():
+		return {}
+	var names: Dictionary = {}
+	var msg_enum: Dictionary = load("res://scripts/net/net_codec.gd").Msg
+	for k in msg_enum.keys():
+		names[int(msg_enum[k])] = String(k)
+	var sent: Dictionary = {}
+	for m in net.sent_bytes:
+		sent[String(names.get(int(m), str(m)))] = int(net.sent_bytes[m])
+	var out: Dictionary = {"ms": Time.get_ticks_msec(), "frame": Engine.get_process_frames(), "sent": sent}
+	var np = current_scene.get("net_players") if current_scene != null else null
+	if np != null and np.get("_st") is Dictionary:
+		var peers: Dictionary = {}
+		for id in np._st:
+			var st: Dictionary = np._st[id]
+			peers[str(id)] = {"rx": int(st.get("rx", 0)), "rej": int(st.get("rej", 0)), "corr": int(st.get("corr_n", 0))}
+		out["peers"] = peers
+	return out
+
+
 ## Тайлы вокруг котика и ближайшие деревья — как миникарта.
 func _tiles_around() -> Dictionary:
 	var out: Dictionary = {}
@@ -887,6 +1009,13 @@ func _logs_around(c: Vector2i) -> Array:
 
 func _on_phys() -> void:
 	_phys_n += 1
+	if _freeze_time and game != null:
+		game.time_of_day = _freeze_at
+	if _rested and game != null and root.get_node("Net").is_authority():
+		for h in game.players:
+			if is_instance_valid(h):
+				h.fatigue = 0.0
+	_tick_cam()
 	if player != null and is_instance_valid(player) and _batch_active:
 		_track_dig()
 	if player != null and is_instance_valid(player):
@@ -1096,3 +1225,642 @@ func _threats() -> Array:
 				out.append({"kind": kind, "d": d, "cell": _cell_of(pos), "pos": [pos.x, pos.y]})
 	out.sort_custom(func(a, b): return a.d < b.d)
 	return out
+
+
+# ------------------------------------------------------------------ МАКРОСЫ (съёмка)
+# Длинные действия одним полем партии; каждое идёт по кадрам через шов ввода героя —
+# как у живого игрока, и у клиента по сети (прокси на хосте). Итог — ack.macro.
+#   {"goto": [x, y], "max": 12}          — дойти до столбца x (прыжки и присоски у стен);
+#   {"dig": [[x, y], …], "per": 4}       — копать клетки по очереди (дальние — подойти);
+#   {"place": [[x, y], …], "item": id}   — поставить предмет id (из хотбара) в клетки;
+#   {"shape": [[x, y, тайл], …]}         — шейпером довести клетку до формы;
+#   {"use": [x, y], "key": 69, "n": 1}   — навести и нажать клавишу (E — 69, X — 88);
+#   {"turn": [x, y], "n": 1}             — ПКМ по постройке n раз (поворот, выбор проката);
+#   {"select": id}                       — взять предмет id в руку (клавиша ячейки хотбара);
+#   {"hold": {"keys": {...}}, "until": "ground|stop|air|launch", "max": 8} — держать до события;
+#   {"wait_cabin": "stop|go", "max": 20} — ждать гондолу (в которой едет герой или любую).
+##   {"tower": n, "item": id}             — столбом вверх: прыжок и блок под лапы, n раз;
+##   {"wait": с}                          — просто подождать (ввод отпущен);
+##   {"glide": ±1}                        — шагнуть с края в сторону и спуститься на элитрах;
+##   {"board": [x, y]}                    — к опоре: позвать гондолу (E по опоре), дождаться, сесть;
+##   {"ride": true, "max": 60}            — ехать до остановки и выйти (E); [x, y] — выйти у этой опоры.
+const MACROS: Array = ["goto", "dig", "place", "shape", "use", "turn", "select", "hold", "wait_cabin", "tower", "wait",
+		"glide", "board", "ride"]
+var _macro_log: Array = []
+var _trace = null
+var _macro_abort: bool = false
+
+
+func _run_macro(a: Dictionary) -> void:
+	_macro_abort = false
+	var res: Dictionary = {"ok": 0, "fail": []}
+	var kind: String = ""
+	for mk in MACROS:
+		if a.has(mk):
+			kind = mk
+			break
+	res["kind"] = kind
+	match kind:
+		"goto":
+			var g: Array = a["goto"]
+			if await _m_goto(Vector2i(int(g[0]), int(g[1])), float(a.get("max", 12.0)), bool(a.get("sprint", true))):
+				res["ok"] = 1
+			else:
+				res["fail"].append([g, "не дошёл"])
+		"dig":
+			for c in a["dig"]:
+				if _macro_abort:
+					break
+				var why: String = await _m_dig(Vector2i(int(c[0]), int(c[1])), float(a.get("per", 4.0)), bool(a.get("walk", true)))
+				if why == "":
+					res["ok"] = int(res["ok"]) + 1
+				else:
+					res["fail"].append([c, why])
+		"place":
+			var id: int = int(a.get("item", 0))
+			for c in a["place"]:
+				if _macro_abort:
+					break
+				var why2: String = await _m_place(Vector2i(int(c[0]), int(c[1])), id, bool(a.get("walk", true)))
+				if why2 == "":
+					res["ok"] = int(res["ok"]) + 1
+				else:
+					res["fail"].append([c, why2])
+		"shape":
+			for c in a["shape"]:
+				if _macro_abort:
+					break
+				var why3: String = await _m_shape(Vector2i(int(c[0]), int(c[1])), int(c[2]), bool(a.get("walk", true)))
+				if why3 == "":
+					res["ok"] = int(res["ok"]) + 1
+				else:
+					res["fail"].append([c, why3])
+		"use":
+			var u: Array = a["use"]
+			for k in int(a.get("n", 1)):
+				await _m_press(world.cell_to_world(Vector2i(int(u[0]), int(u[1]))), int(a.get("key", KEY_E)), {})
+			res["ok"] = 1
+		"turn":
+			var tt: Array = a["turn"]
+			for k in int(a.get("n", 1)):
+				await _m_press(world.cell_to_world(Vector2i(int(tt[0]), int(tt[1]))), -1, {MOUSE_BUTTON_RIGHT: true})
+			res["ok"] = 1
+		"select":
+			res["ok"] = 1 if await _m_select(int(a["select"])) else 0
+			if int(res["ok"]) == 0:
+				res["fail"].append([a["select"], "нет в хотбаре"])
+		"hold":
+			_trace = [] if bool(a.get("trace", false)) else null
+			res["ok"] = 1 if await _m_hold(a.get("hold", {}), String(a.get("until", "")), float(a.get("max", 6.0))) else 0
+			if _trace != null:
+				res["trace"] = _trace
+				_trace = null
+		"wait_cabin":
+			res["ok"] = 1 if await _m_wait_cabin(String(a["wait_cabin"]), float(a.get("max", 20.0))) else 0
+		"tower":
+			res["ok"] = await _m_tower(int(a["tower"]), int(a.get("item", 0)))
+			if int(res["ok"]) < int(a["tower"]):
+				res["fail"].append([a["tower"], "столб не достроен"])
+		"glide":
+			res["ok"] = 1 if await _m_glide(int(a["glide"]), float(a.get("max", 10.0))) else 0
+		"board":
+			var bc: Array = a["board"]
+			var why_b: String = await _m_board(Vector2i(int(bc[0]), int(bc[1])), float(a.get("max", 60.0)))
+			res["ok"] = 1 if why_b == "" else 0
+			if why_b != "":
+				res["fail"].append([bc, why_b])
+		"ride":
+			var rt = a["ride"]
+			var at: Vector2i = Vector2i(int(rt[0]), int(rt[1])) if rt is Array and rt.size() == 2 else Vector2i(-1, -1)
+			var why_r: String = await _m_ride(float(a.get("max", 60.0)), at)
+			res["ok"] = 1 if why_r == "" else 0
+			if why_r != "":
+				res["fail"].append(["ride", why_r])
+		"wait":
+			var tw: float = 0.0
+			_apply_input({}, _cur_mouse, {})
+			while tw < float(a["wait"]) and not _macro_abort:
+				tw += await _frame()
+			res["ok"] = 1
+	_apply_input({}, _cur_mouse, {})
+	_macro_log.append(res)
+	_remaining = 0.0
+
+
+func _frame() -> float:
+	await physics_frame
+	return 1.0 / float(Engine.physics_ticks_per_second)
+
+
+func _hero_cell() -> Vector2i:
+	return world.world_to_cell(player.global_position)
+
+
+## Дойти до столбца клетки target: A/D, бег, прыжок и присоски у стены, спуск в ямы.
+func _m_goto(target: Vector2i, maxt: float, sprint: bool) -> bool:
+	var t: float = 0.0
+	var best: float = INF
+	var since_best: float = 0.0
+	var tx: float = float(target.x * world.TILE) + float(world.TILE) * 0.5
+	while t < maxt and not _macro_abort:
+		if player.dead:
+			return false
+		var pos: Vector2 = player.global_position
+		var dx: float = tx - pos.x
+		if absf(dx) < 4.0 and player.on_ground:
+			_apply_input({}, _cur_mouse, {})
+			for i in 3:
+				await _frame()
+			return true
+		var side: int = 1 if dx > 0.0 else -1
+		var keys: Dictionary = {(KEY_D if side > 0 else KEY_A): true}
+		if sprint and absf(dx) > 40.0:
+			keys[KEY_SHIFT] = true
+		var foot: Vector2 = pos + Vector2(float(side) * (player.SIZE.x * 0.5 + 3.0), player.SIZE.y * 0.5 - 4.0)
+		var wall: bool = player.touching_wall(side) or world.is_solid_at(foot)
+		if wall or since_best > 0.6:
+			keys[KEY_W] = true   # прыжок, у стены — присоски вверх
+		# Тормоз у цели: не проскочить.
+		if absf(dx) < 14.0 and absf(float(player.vel.x)) > 90.0:
+			keys = {(KEY_A if side > 0 else KEY_D): true}
+		_apply_input(keys, _cur_mouse, {})
+		t += await _frame()
+		if absf(dx) < best - 1.0:
+			best = absf(dx)
+			since_best = 0.0
+		else:
+			since_best += 1.0 / float(Engine.physics_ticks_per_second)
+		if since_best > 3.0:
+			return false
+	return false
+
+
+## Клетка в досягаемости копки/стройки (как Player.REACH, с запасом).
+func _in_reach(c: Vector2i, slack: float = 6.0) -> bool:
+	return world.cell_to_world(c).distance_to(player.global_position) <= player.REACH - slack
+
+
+## Встать так, чтобы клетка c была в досягаемости: рядом по столбцу, со стороны героя.
+func _approach(c: Vector2i) -> void:
+	if _in_reach(c):
+		return
+	var side: int = 1 if player.global_position.x > world.cell_to_world(c).x else -1
+	await _m_goto(Vector2i(c.x + side * 2, c.y), 10.0, true)
+
+
+func _m_dig(c: Vector2i, per: float, walk: bool) -> String:
+	if int(world.get_tile_v(c)) == 0:
+		return ""
+	if walk:
+		await _approach(c)
+	if not _in_reach(c, 0.0):
+		return "далеко"
+	var mouse: Vector2 = world.cell_to_world(c)
+	var t: float = 0.0
+	while t < per and not _macro_abort:
+		if int(world.get_tile_v(c)) == 0:
+			_apply_input({}, mouse, {})
+			await _frame()
+			return ""
+		_apply_input({}, mouse, {MOUSE_BUTTON_LEFT: true})
+		t += await _frame()
+	_apply_input({}, mouse, {})
+	await _frame()
+	return "" if int(world.get_tile_v(c)) == 0 else String(_dig_status().get("why", "не успел"))
+
+
+## Слот хотбара с предметом id → клавиша 1…0. false — в хотбаре нет.
+func _m_select(id: int) -> bool:
+	var inv = player.get("inv")
+	for i in inv.hotbar_size:
+		if int(inv.slots[i].id) == id:
+			if int(inv.selected) == i:
+				return true
+			var key: int = KEY_0 if i == 9 else KEY_1 + i
+			for k in 3:
+				_apply_input({key: true}, _cur_mouse, {})
+				await _frame()
+			_apply_input({}, _cur_mouse, {})
+			for k in 4:
+				await _frame()
+				if int(inv.selected) == i:
+					return true
+			return int(inv.selected) == i
+	return false
+
+
+## Есть ли в клетке что-то (тайл или постройка) — поставлено.
+func _occupied(c: Vector2i) -> bool:
+	return int(world.get_tile_v(c)) != 0 or world.get("machines").has(c)
+
+
+## Тело героя задевает клетку c (ставить в неё нельзя — «пересекается с героем»).
+func _hits_hero(c: Vector2i) -> bool:
+	var r: Rect2 = Rect2(Vector2(c * world.TILE), Vector2(world.TILE, world.TILE))
+	return r.intersects(Rect2(player.global_position - player.SIZE * 0.5, player.SIZE).grow(1.0))
+
+
+func _m_place(c: Vector2i, id: int, walk: bool) -> String:
+	if id > 0 and not await _m_select(id):
+		return "нет в хотбаре"
+	if walk:
+		await _approach(c)
+		if _hits_hero(c):
+			# Стоим в клетке или вплотную: шаг назад, от клетки.
+			var away: int = 1 if player.global_position.x > world.cell_to_world(c).x else -1
+			await _m_goto(Vector2i(c.x + away * 2, c.y), 3.0, false)
+	if not _in_reach(c, 0.0):
+		return "далеко"
+	var gondola: bool = String(root.get_node("DB").item_place(id)).begins_with("gondola:")
+	var before: int = (world.get("cableway").cabins as Array).size() if gondola else 0
+	var mouse: Vector2 = world.cell_to_world(c)
+	# До трёх нажатий: по сети нажатие ловит прокси на хосте, оно может прийти, когда
+	# прокси ещё в клетке или далеко.
+	for attempt in 3:
+		await _hold_input({}, mouse, {MOUSE_BUTTON_RIGHT: true}, 3)
+		_apply_input({}, mouse, {})
+		for k in 20:
+			await _frame()
+			if gondola and (world.get("cableway").cabins as Array).size() > before:
+				return ""
+			if not gondola and _occupied(c):
+				return ""
+		if _hits_hero(c):
+			var away: int = 1 if player.global_position.x > world.cell_to_world(c).x else -1
+			await _m_goto(Vector2i(c.x + away * 2, c.y), 3.0, false)
+	return "не встало"
+
+
+func _m_shape(c: Vector2i, want: int, walk: bool) -> String:
+	if not await _m_select(int(ids.I.SHAPER)):
+		return "нет шейпера"
+	if walk:
+		await _approach(c)
+	var mouse: Vector2 = world.cell_to_world(c)
+	for n in 5:
+		if int(world.get_tile_v(c)) == want:
+			return ""
+		await _m_press(mouse, -1, {MOUSE_BUTTON_RIGHT: true})
+		for k in 8:
+			await _frame()
+	return "" if int(world.get_tile_v(c)) == want else "форма не та"
+
+
+## Навести на точку и нажать: клавишу key (−1 — нет) и/или кнопки мыши, ~0,12 с.
+func _m_press(mouse: Vector2, key: int, buttons: Dictionary) -> void:
+	var keys: Dictionary = {key: true} if key >= 0 else {}
+	_apply_input({}, mouse, {})
+	await _frame()
+	await _hold_input(keys, mouse, buttons, 4)
+	await _hold_input({}, mouse, {}, 4)
+
+
+## Подержать ввод не меньше ticks физкадров и двух кадров процесса. По сети хост берёт
+## клавиши из последнего пакета своего кадра: в съёмке (--fixed-fps, 2–6 физкадров на
+## кадр) нажатие короче кадра терялось — столб не рос, опора не вставала.
+func _hold_input(keys: Dictionary, mouse: Vector2, buttons: Dictionary, ticks: int) -> void:
+	var f0: int = Engine.get_process_frames()
+	var k: int = 0
+	while (k < ticks or Engine.get_process_frames() - f0 < 2) and k < 600:
+		_apply_input(keys, mouse, buttons)
+		await _frame()
+		k += 1
+
+
+func _m_hold(h: Dictionary, until: String, maxt: float) -> bool:
+	var keys: Dictionary = _to_int_dict(h.get("keys", {}))
+	var buttons: Dictionary = _to_int_dict(h.get("buttons", {}))
+	var m = h.get("mouse", null)
+	var mouse: Vector2 = Vector2(float(m.get("x", 0.0)), float(m.get("y", 0.0))) if m is Dictionary else _cur_mouse
+	var t: float = 0.0
+	var was_air: bool = false
+	while t < maxt and not _macro_abort:
+		_apply_input(keys, mouse, buttons)
+		t += await _frame()
+		if _trace != null and int(_phys_n) % 3 == 0:
+			_trace.append([snappedf(player.global_position.x / 16.0, 0.01), snappedf(player.global_position.y / 16.0, 0.01),
+				roundi(player.vel.x), roundi(player.vel.y), player.on_ground])
+		if not player.on_ground:
+			was_air = true
+		match until:
+			"ground":
+				if was_air and player.on_ground:
+					return true
+			"air":
+				if not player.on_ground:
+					return true
+			"launch":
+				# Подбросило вверх (трамплин), а не просто сошёл с уступа.
+				if not player.on_ground and float(player.vel.y) < -80.0:
+					return true
+			"stop":
+				if t > 0.3 and absf(float(player.vel.x)) < 5.0 and player.on_ground:
+					return true
+	return until == ""
+
+
+## Столбом вверх: прыжок, над своей клеткой — блок под лапы, приземлиться на него. Итог —
+## сколько блоков встало. По сети блок ставит прокси: жмём ПКМ, пока лапы над клеткой.
+func _m_tower(n: int, id: int) -> int:
+	if id > 0 and not await _m_select(id):
+		return 0
+	var built: int = 0
+	for k in n:
+		if _macro_abort or player.dead:
+			break
+		# Дождаться опоры под лапами и встать ровно на середину клетки: краем лап котик
+		# стоит и на соседнем уступе — тогда столб уезжал на клетку выше (съёмка курорта).
+		var tg: float = 0.0
+		while not player.on_ground and tg < 2.0:
+			_apply_input({}, _cur_mouse, {})
+			tg += await _frame()
+		await _center_x(world.world_to_cell(player.global_position).x)
+		tg = 0.0
+		while not player.on_ground and tg < 2.0:   # с уступа мог соскользнуть вниз
+			_apply_input({}, _cur_mouse, {})
+			tg += await _frame()
+		var foot: float = player.global_position.y + player.SIZE.y * 0.5
+		var c: Vector2i = world.world_to_cell(Vector2(player.global_position.x, foot - 4.0))
+		var mouse: Vector2 = world.cell_to_world(c)
+		var t: float = 0.0
+		var placed: bool = false
+		while t < 1.6 and not _macro_abort:
+			var keys: Dictionary = {KEY_W: true} if t < 0.25 else {}
+			var above: bool = player.global_position.y + player.SIZE.y * 0.5 < float(c.y * world.TILE) - 3.0
+			# ПКМ держим, пока лапы над клеткой: блок встаёт и по сети (хост видит последний
+			# пакет кадра — мигание кнопкой по физкадрам на съёмке терялось).
+			var btn: Dictionary = {MOUSE_BUTTON_RIGHT: true} if above else {}
+			_apply_input(keys, mouse, btn)
+			t += await _frame()
+			if _occupied(c):
+				placed = true
+				break
+		_apply_input({}, mouse, {})
+		if not placed:
+			break
+		built += 1
+		var tl: float = 0.0
+		while not player.on_ground and tl < 1.5:
+			tl += await _frame()
+	return built
+
+
+## Встать на середину столбца cx: короткими нажатиями A/D, пока лапы не над одной клеткой.
+func _center_x(cx: int) -> void:
+	var mid: float = float(cx * world.TILE) + float(world.TILE) * 0.5
+	var slack: float = (float(world.TILE) - player.SIZE.x) * 0.5 - 0.5
+	for i in 60:
+		if _macro_abort:
+			return
+		var dx: float = mid - player.global_position.x
+		if absf(dx) <= slack and absf(float(player.vel.x)) < 20.0:
+			break
+		var keys: Dictionary = {}
+		if absf(dx) > slack:
+			keys = {(KEY_D if dx > 0.0 else KEY_A): true}
+		_apply_input(keys, _cur_mouse, {})
+		await _frame()
+		_apply_input({}, _cur_mouse, {})
+		await _frame()
+		await _frame()
+	_apply_input({}, _cur_mouse, {})
+
+
+## Шаг с края и спуск на элитрах (S — пике, чтобы не улететь далеко). Без элитр — просто шаг.
+func _m_glide(side: int, maxt: float) -> bool:
+	var dir_key: int = KEY_D if side > 0 else KEY_A
+	var t: float = 0.0
+	while player.on_ground and t < 3.0 and not _macro_abort:
+		_apply_input({dir_key: true}, _cur_mouse, {})
+		t += await _frame()
+	var opened: bool = false
+	t = 0.0
+	while not player.on_ground and t < maxt and not _macro_abort:
+		var keys: Dictionary = {dir_key: true}
+		if not player.gliding and not opened and float(player.vel.y) > 60.0:
+			keys[KEY_SPACE] = true   # новое нажатие прыжка в воздухе — крылья
+			opened = true
+		elif player.gliding:
+			keys[KEY_S] = true
+		_apply_input(keys, _cur_mouse, {})
+		t += await _frame()
+		if opened and not player.gliding and not player.on_ground and t > 0.6 and float(player.vel.y) > 200.0:
+			opened = false   # не раскрылись — ещё раз
+	_apply_input({}, _cur_mouse, {})
+	for k in 4:
+		await _frame()
+	return player.on_ground
+
+
+## Гондола линии опоры c (пусто — нет).
+func _cabin_of(c: Vector2i) -> Dictionary:
+	return world.get("cableway").cabin_on_line(c)
+
+
+## К опоре c: позвать гондолу и сесть.
+func _m_board(c: Vector2i, maxt: float) -> String:
+	var cw = world.get("cableway")
+	await _m_goto(c, 12.0, true)
+	var t: float = 0.0
+	var called: float = -10.0
+	while t < maxt and not _macro_abort:
+		if int(player.riding) >= 0:
+			return ""
+		var cab: Dictionary = _cabin_of(c)
+		if cab.is_empty():
+			return "на линии нет гондолы"
+		var here: bool = cw.cabin_stop(cab) == c and int(cab["st"]) == 0
+		if here:
+			await _m_goto(c, 3.0, false)
+			await _m_press(world.cell_to_world(c), KEY_E, {})
+			for k in 10:
+				await _frame()
+				if int(player.riding) >= 0:
+					return ""
+			t += 0.5
+			continue
+		if int(cab["st"]) == 0 and t - called > 3.0:
+			await _m_press(world.cell_to_world(c), KEY_E, {})   # позвать
+			called = t
+		_apply_input({}, world.cell_to_world(c), {})
+		t += await _frame()
+	return "не сел"
+
+
+## Ехать до остановки и выйти: E, пока не выпустит.
+func _m_ride(maxt: float, at: Vector2i = Vector2i(-1, -1)) -> String:
+	var cw = world.get("cableway")
+	var t: float = 0.0
+	var moved: bool = false
+	while t < maxt and not _macro_abort:
+		if int(player.riding) < 0:
+			return "" if moved else "не в гондоле"
+		var cab: Dictionary = cw.cabin_by_id(int(player.riding))
+		if cab.is_empty():
+			return "гондола пропала"
+		if int(cab["st"]) == 1:
+			moved = true
+		elif moved and (at.x < 0 or cw.cabin_stop(cab) == at):
+			await _m_press(player.global_position, KEY_E, {})
+			for k in 6:
+				await _frame()
+			if int(player.riding) < 0:
+				return ""
+		_apply_input({}, _cur_mouse, {})
+		t += await _frame()
+	return "не вышел"
+
+
+func _m_wait_cabin(want: String, maxt: float) -> bool:
+	var cw = world.get("cableway")
+	var t: float = 0.0
+	while t < maxt and not _macro_abort:
+		var cab: Dictionary = cw.cabin_by_id(int(player.riding)) if int(player.riding) >= 0 else {}
+		if cab.is_empty() and not (cw.cabins as Array).is_empty():
+			cab = cw.cabins[0]
+		if not cab.is_empty():
+			var st: int = int(cab["st"])
+			if (want == "stop" and st == 0 and t > 0.5) or (want == "go" and st == 1):
+				return true
+		_apply_input({}, _cur_mouse, {})
+		t += await _frame()
+	return false
+
+
+# ------------------------------------------------------------------ ПОДГОТОВКА СЪЁМКИ
+## {"setup": {"fish": N, "skills": {"hp": 3, "dig": 3}, "give": [[ник|"*", id, n], …],
+##   "time": 0.3, "freeze": true, "teleport": [[ник, x, y], …], "save": "слот",
+##   "cam": {"follow": ник, "at": [x, y], "zoom": 2.2, "smooth": 6}, "clear_inv": true|ник|[ники],
+##   "rested": true, "set": [[x, y, тайл], …], "fill": [x0, y0, x1, y1, тайл], "probe": [x0, y0, x1, y1],
+##   "reveal": [x0, y0, x1, y1]}}
+## fish, skills, cam и reveal — свой процесс (у каждого свой APPDATA); остальное — только хост
+## (инвентари героев и мир у него). probe — карта тайлов в ack.probe.
+func _setup(s: Dictionary) -> void:
+	var prof: GDScript = _profile_db
+	if s.has("cam"):
+		# Камера съёмки: следить за героем по нику ("" — за своим), точка и зум.
+		var cs: Dictionary = s["cam"]
+		_cam_follow = String(cs.get("follow", ""))
+		var at = cs.get("at", null)
+		_cam_at = Vector2(float(at[0]), float(at[1])) if at is Array and at.size() == 2 else Vector2.INF
+		if cs.has("zoom") and player.get("view_zoom") != null:
+			player.get("view_zoom").zoom_to(float(cs["zoom"]))
+		if cs.has("smooth"):
+			_cam_smooth = float(cs["smooth"])
+	if s.has("fog"):
+		# Съёмка: false — без тумана войны (и без затемнения вне круга обзора героя).
+		for n in current_scene.get_children():
+			if n.get_script() != null and n.get_script().get_global_name() == "FogLayer":
+				n.visible = bool(s["fog"])
+	if s.has("reveal"):
+		# Съёмка: открыть туман над прямоугольником [x0, y0, x1, y1] (у себя — туман свой).
+		var rv: Array = s["reveal"]
+		var cells: Array = []
+		for y in range(int(rv[1]), int(rv[3]) + 1):
+			for x in range(int(rv[0]), int(rv[2]) + 1):
+				cells.append(Vector2i(x, y))
+		world.reveal_cells(cells)
+	if s.has("fish"):
+		var have: int = int(prof.read_fish(_skills_db.profile_path))
+		var want: int = int(s["fish"])
+		if want > have:
+			prof.add_fish(want - have, _skills_db.profile_path)
+		game.fish_changed.emit(int(prof.read_fish(_skills_db.profile_path)))
+	if s.has("skills"):
+		var sk: Dictionary = {}
+		for k in s["skills"]:
+			sk[String(k)] = clampi(int(s["skills"][k]), 0, _skills_db.MAX_LEVEL)
+		prof.write_skills(_skills_db.pack(sk), _skills_db.profile_path)
+		player.apply_skills(sk)
+		var net: Node = root.get_node("Net")
+		net.local_profile["skills"] = _skills_db.pack(sk)
+		if net.is_client():
+			var invops: GDScript = load("res://scripts/net/inv_ops.gd")
+			invops.send(load("res://scripts/net/net_codec.gd").InvOp.SKILLS, {"v": _skills_db.pack(sk)})
+		player.hp = player.max_hp()
+	if not root.get_node("Net").is_authority():
+		return
+	if s.has("time"):
+		game.time_of_day = float(s["time"])
+	if s.has("freeze"):
+		_freeze_time = bool(s["freeze"])
+		_freeze_at = float(game.time_of_day)
+	if s.has("clear_inv"):
+		var who = s["clear_inv"]   # true — все, ник или список ников
+		for h in game.players:
+			if is_instance_valid(h) and (who is bool and bool(who) or (who is String and String(h.nick) == who)
+					or (who is Array and (who as Array).has(String(h.nick)))):
+				for i in h.inv.slots.size():
+					h.inv.slots[i] = load("res://scripts/core/item_stack.gd").new()
+				h.inv.changed.emit()
+	for g in s.get("give", []):
+		for h in game.players:
+			if not is_instance_valid(h):
+				continue
+			if String(g[0]) == "*" or String(h.nick) == String(g[0]):
+				h.inv.add(int(g[1]), int(g[2]))
+	for tp in s.get("teleport", []):
+		for h in game.players:
+			if is_instance_valid(h) and String(h.nick) == String(tp[0]):
+				# Прокси: следующий пакет владельца хост отбросит (далеко) и пошлёт поправку.
+				h.global_position = Vector2(float(tp[1]), float(tp[2]))
+				h.vel = Vector2.ZERO
+	if s.has("rested"):
+		_rested = bool(s["rested"])
+	# Подготовка тестовой площадки (не для кадра): тайлы напрямую, как редактор карты.
+	for st in s.get("set", []):
+		world.set_tile(int(st[0]), int(st[1]), int(st[2]))
+	if s.has("fill"):
+		var fl: Array = s["fill"]
+		for y in range(int(fl[1]), int(fl[3]) + 1):
+			for x in range(int(fl[0]), int(fl[2]) + 1):
+				world.set_tile(x, y, int(fl[4]))
+	if s.has("probe"):
+		# Карта тайлов прямоугольника [x0, y0, x1, y1] — строки id (ack.probe), для режиссёра.
+		var pr: Array = s["probe"]
+		var rows: Array = []
+		for y in range(int(pr[1]), int(pr[3]) + 1):
+			var row: Array = []
+			for x in range(int(pr[0]), int(pr[2]) + 1):
+				row.append(world.get_tile(x, y))
+			rows.append(row)
+		_probe = {"at": [int(pr[0]), int(pr[1])], "rows": rows}
+	if s.has("save"):
+		var save: GDScript = load("res://scripts/core/save.gd")
+		_save_result = bool(save.call("save_game", String(s["save"])))
+
+
+var _freeze_time: bool = false
+var _rested: bool = false
+var _cam_follow: String = ""
+var _cam_at: Vector2 = Vector2.INF
+var _cam_smooth: float = 6.0
+var _cam_pos: Vector2 = Vector2.INF
+var _freeze_at: float = 0.3
+var _save_result: bool = false
+var _probe: Dictionary = {}
+
+
+
+## Камера съёмки: за героем по нику (у хоста прокси и марионетки — тоже узлы) или в точку.
+func _tick_cam() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var cam = player.get("camera")
+	if cam == null:
+		return
+	var want: Vector2 = Vector2.INF
+	if _cam_at.is_finite():
+		want = _cam_at
+	elif _cam_follow != "":
+		for h in game.players:
+			if is_instance_valid(h) and String(h.nick) == _cam_follow:
+				want = h.global_position
+	if not want.is_finite():
+		if _cam_pos.is_finite():
+			_cam_pos = Vector2.INF
+			cam.position = Vector2.ZERO
+		return
+	var dt: float = 1.0 / float(Engine.physics_ticks_per_second)
+	_cam_pos = want if not _cam_pos.is_finite() else _cam_pos.lerp(want, clampf(dt * _cam_smooth, 0.0, 1.0))
+	cam.global_position = _cam_pos

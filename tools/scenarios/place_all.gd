@@ -29,6 +29,8 @@ const E_KIND: Dictionary = {
 	"Button": "logic",
 	# Канатка: E — позвать гондолу (с тросом — натянуть канат); держать E — разобрать.
 	"Pylon": "logic",
+	# Прокат курорта: E — взять санки, лыжи или доску за рыбок; снимает только [X].
+	"SkiRental": "rental",
 }
 
 var _down: Dictionary = {}
@@ -69,8 +71,8 @@ func _desktop_item(id: int) -> void:
 		await _machine_e(id, kind, cell)
 		await _machine_x(id, cell)
 		# Второй путь снятия — удержание E пустой рукой (ядро: E — запуск, сундук: E —
-		# открыть; у них снимает только [X]).
-		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage":
+		# открыть, прокат: E — взять напрокат; у них снимает только [X]).
+		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental":
 			return
 		_give(id)
 		await _rmb(cell)

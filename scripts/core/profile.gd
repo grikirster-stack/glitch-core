@@ -342,6 +342,20 @@ static func write_flag(section: String, key: String, path: String = "") -> void:
 	cfg.save(path)
 
 
+## Потратить n рыбок из кошелька (прокат курорта). false — не хватает, кошелёк не тронут.
+static func spend_fish(n: int, path: String = "") -> bool:
+	if path == "":
+		path = default_path()
+	var have: int = read_fish(path)
+	if n <= 0 or have < n:
+		return false
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("wallet", "fish", have - n)
+	cfg.save(path)
+	return true
+
+
 ## Добавить рыбок в кошелёк. Возвращает, сколько стало.
 static func add_fish(n: int, path: String = "") -> int:
 	if path == "":

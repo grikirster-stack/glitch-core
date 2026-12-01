@@ -368,11 +368,19 @@ const SKI_BRAKE: float = 700.0       ## S или стрелка против х�
 const SKI_AIR_BRAKE: float = 160.0   ## стрелка против хода в полёте, px/с²
 const SKI_LAUNCH_MIN: float = 140.0  ## медленнее этого с горки не подбрасывает, px/с
 ## Канатка (docs/ski.md, пакет 2): опоры, трос, гондола, лифт.
-const CABLE_RANGE: float = 24.0      ## канат между опорами — не длиннее, клеток
+const CABLE_RANGE: float = 64.0      ## канат между опорами — не длиннее, клеток (пролёт над трамплином)
 const CABIN_SPEED: float = 80.0      ## гондола по канату, px/с (лифт — так же)
-const CABIN_RIDE_WAIT: float = 2.0   ## сел или приехал с седоком — через столько с едет дальше
+const CABIN_RIDE_WAIT: float = 2.0   ## сел в стоящую — через столько с едет
+const CABIN_ARRIVE_WAIT: float = 4.0 ## приехал с седоком — стоит столько с (успеть выйти), потом назад
 const CABIN_AUTO_WAIT: float = 2.5   ## автоматика (луч в опору): стоянка на конце, с
-const CABLE_SYNC: float = 0.5        ## хост шлёт гондолы в пути не реже, с
+const CABIN_HALT_WAIT: float = 3.0   ## остановка по пути (опора у площадки): стоит столько с
+const CABLE_SYNC: float = 2.0        ## хост шлёт поправку гондол в пути не реже, с (события — сразу)
+## Курорт (docs/ski.md, пакет 3): прокат за рыбок и рекорды табло.
+const RENT_PRICE: Dictionary = {IDs.I.SLED: 3, IDs.I.SKIS: 5, IDs.I.SNOWBOARD: 6}
+const RENT_REACH: float = 40.0       ## прокат слышит героя ближе стольких px
+const JUMP_MIN_TILES: float = 2.0    ## прыжок короче — не считается (просто кочка)
+const JUMP_MIN_AIR: float = 0.35     ## и в воздухе не меньше, с
+const RUN_MIN_SPEED: float = 120.0   ## заезд для рекорда скорости: быстрее, px/с
 const FALL_SAFE_TILES: float = 6.0
 const FALL_DMG_PER_TILE: float = 6.0
 const FALL_FREE_SPEED: float = 150.0

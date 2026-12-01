@@ -555,8 +555,10 @@ class Runner extends Node:
 		if _mine_cell.x < 0:
 			_next(ST_INTERACT_SETUP)
 			return
-		_ok("тайл пробит", world.get_tile_v(_mine_cell) == IDs.T.AIR,
-				"тайл=%d" % int(world.get_tile_v(_mine_cell)))
+		# Пробитую клетку у озера сразу заливает вода (сид 601) — она тоже «пробита».
+		var mined: int = int(world.get_tile_v(_mine_cell))
+		_ok("тайл пробит", mined == IDs.T.AIR or mined == IDs.T.WATER or mined == IDs.T.LAVA,
+				"тайл=%d" % mined)
 		_ok("прогресс копания сброшен", float(player.mining_progress) <= 0.0001,
 				"progress=%.4f" % float(player.mining_progress))
 		_set_mouse_button(MOUSE_BUTTON_LEFT, false)

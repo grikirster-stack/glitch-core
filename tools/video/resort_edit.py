@@ -1,0 +1,142 @@
+"""Монтаж ролика «Горнолыжный курорт» из записи режиссёра (resort_director.py).
+
+    python tools/video/resort_edit.py take7
+
+Берёт videos/ski-resort/raw/<take>_build.avi (стройка, 15 к/с) и <take>_show.avi (шоу,
+30 к/с) с метками кадров (<take>_*_marks.json), озвучку videos/ski-resort/voice/*.mp3 и
+склеивает videos/ski-resort/ski_resort.mp4: стройка — таймлапс без звука игры, шоу —
+в реальном времени со звуком игры, ожидания гондолы — ускорены. Голос кладётся поверх
+всего ролика по своим отметкам (может переходить через склейку), звук игры под голосом
+приглушается (sidechain).
+"""
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+VID = ROOT / "videos" / "ski-resort"
+FFMPEG = ROOT / ".tools" / "ffmpeg" / "ffmpeg.exe"
+FONT = "C\\:/Windows/Fonts/segoeuib.ttf"
+
+
+def marks(take, part):
+    d = json.loads((VID / "raw" / f"{take}_{part}_marks.json").read_text(encoding="utf-8"))
+    return {m[0]: int(m[1]) for m in d["marks"]}, d
+
+
+def voice(name):
+    return VID / "voice" / f"{name}.mp3"
+
+
+def _text(t, size, color, y, until=None):
+    en = f":enable='lt(t,{until})'" if until else ""
+    return (f"drawtext=fontfile='{FONT}':text='{t}':fontsize={size}:fontcolor={color}:borderw=4:"
+            f"bordercolor=0x1B2330:x=(w-text_w)/2:y={y}{en}")
+
+
+def segment(out, src, fps_src, a, b, speed=1.0, game_vol=0.8, title=None, label=None, hold=0.0, fade_out=0.0):
+    """Кусок [a, b] (кадры источника) → out; speed > 1 — таймлапс без звука игры;
+    hold — заморозить первый кадр на столько секунд (заставка). Возвращает длину, с."""
+    t0, t1 = a / fps_src, b / fps_src
+    dur = (t1 - t0) / speed + hold
+    vf = f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps=30,scale=1280:720:flags=neighbor"
+    if hold > 0:
+        vf += f",tpad=start_mode=clone:start_duration={hold:.2f}"
+    if title:
+        big, small = title
+        until = hold + 1.5
+        vf += "," + _text(big, 56, "white", "h*0.28", until) + "," + _text(small, 30, "0xFFD86E", "h*0.28+74", until)
+    if label:
+        vf += (f",drawtext=fontfile='{FONT}':text='{label}':fontsize=26:fontcolor=white:borderw=3:"
+               f"bordercolor=0x1B2330:x=w-text_w-24:y=h-text_h-20")
+    if fade_out > 0:
+        vf += f",fade=t=out:st={max(0.0, dur - fade_out):.2f}:d={fade_out:.2f}"
+    vf += "[v]"
+    if speed == 1.0 and game_vol > 0:
+        af = f"[0:a]asetpts=PTS-STARTPTS,volume={game_vol:.2f}"
+        if hold > 0:
+            ms = int(hold * 1000)
+            af += f",adelay={ms}|{ms}"
+        af += f",apad,atrim=0:{dur:.3f}[a]"
+    else:
+        af = f"anullsrc=r=48000:cl=stereo,atrim=0:{dur:.3f}[a]"
+    cmd = [str(FFMPEG), "-y", "-v", "error", "-ss", f"{t0:.3f}", "-to", f"{t1:.3f}", "-i", str(src),
+           "-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.3f}",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+           "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(out)]
+    subprocess.run(cmd, check=True)
+    return dur
+
+
+def main(take):
+    mb, _ = marks(take, "build")
+    ms, _ = marks(take, "show")
+    build = VID / "raw" / f"{take}_build.avi"
+    show = VID / "raw" / f"{take}_show.avi"
+    tmp = VID / "tmp"
+    tmp.mkdir(exist_ok=True)
+    B, S = 15, 30
+    # (файл-источник, к/с, от, до, параметры, [(голос, сек от начала куска)])
+    plan = [
+        # 1. Пустая долина у Мурграда — заставка (первый кадр стоит, потом жизнь).
+        (build, B, mb["стройка"] - 40, mb["стройка"],
+         {"title": ("Горнолыжный курорт", "Мур-Глитч · два котика строят по сети"), "hold": 3.5, "game_vol": 0.0},
+         [("n01_intro", 0.6)]),
+        # 2. Стройка — таймлапс ×6.
+        (build, B, mb["стройка"], mb["стройка готова"], {"speed": 6.0, "label": "ускорено ×6"},
+         [("n02_dig", 0.8), ("n03_slope", 8.4), ("n04_lift", 21.6)]),
+        # 3. Готовый курорт, общий план.
+        (build, B, mb["стройка готова"], mb["стройка готова"] + 60, {"game_vol": 0.0}, []),
+        # 4. Прокат у входа.
+        (show, S, ms["прокат"] - 20, ms["гондола вверх"] + 30, {"game_vol": 0.7}, [("n05_rent", 0.2)]),
+        # 5. Гондола наверх — ускорено ×3.
+        (show, S, ms["гондола вверх"] + 30, ms["рычаг"], {"speed": 3.0, "label": "ускорено ×3"}, [("n06_up", 1.5)]),
+        # 6. Рычаг и заезд Киры на санках.
+        (show, S, ms["рычаг"], ms["табло после Киры"] + 75, {"game_vol": 0.8},
+         [("n07_lever", 0.1), ("n08_kira", 4.5)]),
+        # 7. Тим на лыжах — рекорд.
+        (show, S, ms["Тим едет"], ms["рекорд Тима"] + 150, {"game_vol": 0.8}, [("n09_tim", 0.6)]),
+        # 8. Кира снова: прокат и гондола — ускорено ×3.
+        (show, S, ms["Кира снова"], ms["Кира летит"], {"speed": 3.0, "label": "ускорено ×3"}, [("n10_back", 0.6)]),
+        # 9. Сноуборд, элитры, фейерверк.
+        (show, S, ms["Кира летит"], ms["финал"], {"game_vol": 0.8}, [("n11_fly", 0.4)]),
+        # 10. Финал: общий план, гондола ходит сама.
+        (show, S, ms["финал"], ms["конец"], {"game_vol": 0.7, "fade_out": 1.5}, [("n12_outro", 0.8)]),
+    ]
+    at = 0.0
+    voices = []
+    files = []
+    for i, (src, fps, a, b, kw, vs) in enumerate(plan, 1):
+        out = tmp / f"{i:02d}.mp4"
+        d = segment(out, src, fps, a, b, **kw)
+        voices += [(name, at + off) for name, off in vs]
+        files.append(out)
+        at += d
+    lst = tmp / "list.txt"
+    lst.write_text("".join(f"file '{f.as_posix()}'\n" for f in files), encoding="utf-8")
+    joined = tmp / "joined.mp4"
+    subprocess.run([str(FFMPEG), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
+                    "-c", "copy", str(joined)], check=True)
+    # Голос поверх: игра под голосом тише (sidechain), голос громче.
+    cmd = [str(FFMPEG), "-y", "-v", "error", "-i", str(joined)]
+    for name, _ in voices:
+        cmd += ["-i", str(voice(name))]
+    parts = []
+    for k, (name, t) in enumerate(voices, 1):
+        ms_ = int(t * 1000)
+        parts.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms_}|{ms_},volume=1.8[n{k}]")
+    parts.append("".join(f"[n{k}]" for k in range(1, len(voices) + 1))
+                 + f"amix=inputs={len(voices)}:normalize=0:duration=longest,apad,atrim=0:{at:.3f},asplit=2[nar][key]")
+    parts.append("[0:a][key]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=400[duck]")
+    parts.append("[duck][nar]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]")
+    cmd += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[a]", "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(VID / "ski_resort.mp4")]
+    subprocess.run(cmd, check=True)
+    print(VID / "ski_resort.mp4", round(at, 1), "с")
+    for name, t in voices:
+        print(f"  {t:6.1f} с  {name}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "take7")

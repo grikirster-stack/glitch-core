@@ -244,6 +244,8 @@ func _physics_process(delta: float) -> void:
 
 	_tick_air(dt)
 	_tick_fall()
+	if _net_takes_damage():
+		_tick_ski_records(dt)
 	if net_role == NetRole.PROXY:
 		boost_t = maxf(0.0, boost_t - dt)   # свой и владелец гасят рывок в _glide
 	_tick_firework_trail(dt)
@@ -254,15 +256,16 @@ func _physics_process(delta: float) -> void:
 		damage(18.0 * dt, Vector2.ZERO, "lava")
 
 	var prev_phase: float = walk_anim
-	# На санках и лыжах ноги не шагают — едем (docs/ski.md).
-	var riding: bool = ski_pose()
-	if not riding:
+	# На санках и лыжах ноги не шагают — едем (docs/ski.md), под ними шуршит снег.
+	var ride_pose: bool = ski_pose()
+	if not ride_pose:
 		walk_anim += absf(vel.x) * dt * 0.08
 	_breath += dt * (2.0 if absf(vel.x) > 10.0 else 1.0)
+	_tick_swish(dt, ride_pose)
 
 	# Шаги: звук по фазе шага, громче и выше на бегу. Стоящий игрок молчит.
 	# В полёте на элитрах ногами не шагают.
-	if not gliding and not riding:
+	if not gliding and not ride_pose:
 		_update_step(prev_phase, walk_anim, sprint)
 
 	# Шум: покой — тишина, ходьба — тихо, бег — громко (сравнимо с копкой).
@@ -602,6 +605,66 @@ func _ski(dt: float, move_dir: float, gear: int) -> float:
 	return 0.0
 
 
+## Снег шуршит под санками и лыжами: чем быстрее, тем чаще и громче (каждый процесс сам).
+var _swish_d: float = 0.0
+
+
+func _tick_swish(dt: float, ride_pose: bool) -> void:
+	if not ride_pose or not on_ground or absf(vel.x) < 110.0:
+		_swish_d = 0.0
+		return
+	_swish_d += absf(vel.x) * dt
+	if _swish_d >= 44.0:
+		_swish_d = 0.0
+		_sfx_self("ski_swish", -15.0 + minf(9.0, absf(vel.x) / 50.0), randf_range(0.9, 1.15))
+
+
+## Рекорды табло (считает тот, кто считает урон: одиночная, хост за себя и прокси):
+## прыжок — от отрыва до посадки с предметом для катания в руке; заезд — лучшая
+## скорость, пока не остановился.
+var _jr_from: Vector2 = Vector2.INF
+var _jr_air: float = 0.0
+var _run_top: float = 0.0
+
+
+func _tick_ski_records(dt: float) -> void:
+	var cw: Cableway = World.cableway
+	if cw == null:
+		return
+	# Разбился в полёте: рюкзак уже в могилке (санок в руке нет) — заезд всё равно на табло.
+	if dead and _jr_from.is_finite():
+		var crash: float = absf(global_position.x - _jr_from.x) / float(World.TILE)
+		if _jr_air >= Balance.JUMP_MIN_AIR and crash >= Balance.JUMP_MIN_TILES:
+			cw.note_jump(self, crash, true)
+		_jr_from = Vector2.INF
+		_run_top = 0.0
+		return
+	if ski_gear() == 0 or house != null or riding >= 0 or net_ride:
+		_jr_from = Vector2.INF
+		_run_top = 0.0
+		return
+	var spd: float = absf(vel.x)
+	if on_ground or dead or gliding:
+		if _jr_from.is_finite():
+			var tiles: float = absf(global_position.x - _jr_from.x) / float(World.TILE)
+			if _jr_air >= Balance.JUMP_MIN_AIR and tiles >= Balance.JUMP_MIN_TILES and not gliding:
+				cw.note_jump(self, tiles, dead)
+				if not dead:
+					_sfx_here("ski_land", -6.0, randf_range(0.9, 1.1))
+			_jr_from = Vector2.INF
+		if on_ground and on_snow():
+			_run_top = maxf(_run_top, spd)
+		if (spd < 40.0 or dead) and _run_top >= Balance.RUN_MIN_SPEED:
+			cw.note_speed(self, Cableway.kmh(_run_top))
+			_run_top = 0.0
+		return
+	if not _jr_from.is_finite():
+		_jr_from = global_position
+		_jr_air = 0.0
+	_jr_air += dt
+	_run_top = maxf(_run_top, spd)
+
+
 ## Подбросило с трамплина: счёт, звук и (не чаще раза в 20 с) подсказка, как сесть.
 func _ski_launch(gear: int) -> void:
 	_ski_air = true
@@ -610,7 +673,7 @@ func _ski_launch(gear: int) -> void:
 	last_ski_launch = -vel.y
 	_coyote = 0.0
 	crouch = CROUCH_TIME
-	_sfx_self("step", -6.0, 1.8)
+	_sfx_self("ski_jump", -4.0, randf_range(0.95, 1.08))
 	var now: float = float(Time.get_ticks_msec()) / 1000.0
 	if now - _ski_tip_t < 20.0:
 		return
@@ -1926,6 +1989,10 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if fresh:
 				_notify("Опоре нужно место: клетка и ещё две над ней — пустые", Color(1.0, 0.6, 0.5))
 			return
+		if (kind == "Scoreboard" and not Scoreboard.room_ok(cell)) or (kind == "SkiRental" and not SkiRental.room_ok(cell)):
+			if fresh:
+				_notify("Тут тесно: нужна клетка и пустое место над ней", Color(1.0, 0.6, 0.5))
+			return
 		if MachineBase.place_machine(kind, cell):
 			_stamp_placed(kind, cell)
 			inv.remove_at(inv.selected, 1)
@@ -2137,6 +2204,7 @@ const ET_FOUNTAIN: String = "fountain"          ## фонтан желаний: 
 const ET_GRAVE: String = "grave"                ## могилка героя: E — надпись, с цветком — положить цветок
 const ET_LOGIC: String = "logic"                ## логика на лучах: рычаг, кнопка, заслонка, стекло, огонёк
 const ET_GONDOLA: String = "gondola"            ## гондола канатки: E — сесть или выйти (решает свой герой)
+const ET_RENTAL: String = "rental"              ## прокат курорта: E — взять за рыбок (платит свой герой)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -2313,10 +2381,48 @@ func _local_interaction_input() -> void:
 		_e_took = true
 		_enter_house(h)
 		return
-	if interact_target().get("kind") == ET_STORAGE:
+	var tgk: Dictionary = interact_target()
+	if tgk.get("kind") == ET_STORAGE:
 		_e_took = true
 		_sfx_self("pickup", -12.0, 1.1)
 		UI.open_storage()
+	elif tgk.get("kind") == ET_RENTAL:
+		_e_took = true
+		_e_used = true
+		_rent(tgk["node"] as SkiRental)
+
+
+## Прокат курорта: рыбки — из своего кошелька, предмет кладёт тот, у кого инвентарь
+## героя (свой — сразу, герою клиента — хост по InvOp.RENT; отказ — рыбки назад).
+func _rent(m: SkiRental) -> void:
+	if m == null or not is_instance_valid(m):
+		return
+	var id: int = m.gear()
+	var cost: int = SkiRental.price(id)
+	var free: bool = Game.scenario_mode and not Game.fish_in_scenario
+	if not free and not Profile.spend_fish(cost):
+		_notify("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы" % [
+				SkiRental.fish(cost), Profile.read_fish()], Color(1.0, 0.75, 0.55))
+		return
+	if not free:
+		Game.fish_changed.emit(Profile.read_fish())
+	var what: String = DB.item_name(id).to_lower()
+	if net_role == NetRole.OWNER:
+		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
+			if not ok:
+				if not free:
+					Game.fish_changed.emit(Profile.add_fish(cost))
+				_notify(text if text != "" else "Прокат не выдал — рыбки вернулись", Color(1.0, 0.75, 0.55)))
+	else:
+		var why: String = SkiRental.hand_out(self, id)
+		if why != "":
+			if not free:
+				Game.fish_changed.emit(Profile.add_fish(cost))
+			_notify(why, Color(1.0, 0.75, 0.55))
+			return
+		_select_item(id)
+	_sfx_self("coin", -6.0)   # монетка — тому, кто платит (рыбки свои)
+	_notify("Прокат: %s за %s — катись с горки!" % [what, SkiRental.fish(cost, true)], Color(1.0, 0.86, 0.5), id)
 
 
 # --- Канатка (docs/ski.md, пакет 2): гондола. Сесть и выйти решает свой герой (как
@@ -2326,7 +2432,7 @@ var riding: int = -1
 ## Прокси: владелец едет в гондоле (IF_RIDE).
 var net_ride: bool = false
 ## До гондолы дотягиваются E, px от кабинки.
-const CABIN_REACH: float = 8.0
+const CABIN_REACH: float = 12.0
 var _ride_tip: bool = false
 
 
@@ -2352,7 +2458,7 @@ func _ride_board(cab: Dictionary) -> void:
 	_sfx_self("place", -12.0, 1.4)
 	if not _ride_tip:
 		_ride_tip = true
-		_notify("Ты в гондоле! Сейчас поедет на другой конец каната. E — выйти на опоре, пробел — выпрыгнуть",
+		_notify("Ты в гондоле! Едет до конца каната и стоит у площадок по пути. E — выйти на остановке, пробел — выпрыгнуть",
 				Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
 
 
@@ -2677,6 +2783,8 @@ func _target_at(c: Vector2i, pos: Vector2, aimed: bool, powered: Callable,
 			tg["kind"] = ET_REPAIR
 		elif m is Burner and d < E_MACHINE:
 			tg["kind"] = ET_BURNER
+		elif m is SkiRental and d < Balance.RENT_REACH:
+			tg["kind"] = ET_RENTAL
 		elif m.has_method("logic_hint") and d < E_MACHINE:
 			# Логика на лучах (docs/logic.md): E — переключить; забрать — [X].
 			tg["kind"] = ET_LOGIC
@@ -2816,7 +2924,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_CHEST:
 			# Сундук — через сетевую обёртку: у прокси окно открывает владелец (MP-G).
 			_open_chest(tg["node"])
-		ET_STORAGE, ET_GONDOLA:
+		ET_STORAGE, ET_GONDOLA, ET_RENTAL:
 			# Окно склада и гондолу (сесть, выйти) решает вид героя: здесь E только
 			# занята, чтобы удержание не разобрало доску или опору рядом.
 			_e_used = true
@@ -3200,6 +3308,7 @@ func _die() -> void:
 		World.add_grave(Graves.make(global_position, who, Avatar.resolve(look, Profile.Look.COLOR),
 				Game.day_number, last_cause))
 	last_cause = ""
+	queue_redraw()
 	died.emit()
 
 
@@ -3281,6 +3390,10 @@ func _works_ahead() -> bool:
 
 
 func _draw() -> void:
+	# Погиб — на месте только могилка и мешок: тело не стоит столбиком до возрождения
+	# (у прокси хоста и марионеток кадр не перерисовывался — котик «стоял» 15 с, съёмка курорта).
+	if dead:
+		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
 	var lay: Dictionary = body_layout()
@@ -3931,6 +4044,7 @@ func net_apply_own(d: Dictionary) -> void:
 		vel = Vector2.ZERO
 		task_progress = 0.0
 		mining_progress = 0.0
+		queue_redraw()
 		died.emit()
 	elif dead and not now_dead:
 		dead = false
@@ -3971,7 +4085,10 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	facing = -1 if (flags & NetCodec.PF_FACING_LEFT) != 0 else 1
 	on_ground = (flags & NetCodec.PF_ON_GROUND) != 0
 	hiding = (flags & NetCodec.PF_HIDING) != 0
+	var was_dead: bool = dead
 	dead = (flags & NetCodec.PF_DEAD) != 0
+	if dead != was_dead:
+		queue_redraw()
 	net_sprint = (flags & NetCodec.PF_SPRINT) != 0
 	if (flags & NetCodec.PF_HIT) != 0 and _hit_flash <= 0.0:
 		_hit_flash = HIT_FLASH
@@ -4005,10 +4122,12 @@ func _net_puppet_tick(dt: float) -> void:
 	_hit_flash = maxf(0.0, _hit_flash - dt)
 	_step_gap = maxf(0.0, _step_gap - dt)
 	var prev_phase: float = walk_anim
-	if not ski_pose():
+	var ride_pose: bool = ski_pose()
+	if not ride_pose:
 		walk_anim += absf(vel.x) * dt * 0.08
 		_update_step(prev_phase, walk_anim, net_sprint)
 	_breath += dt * (2.0 if absf(vel.x) > 10.0 else 1.0)
+	_tick_swish(dt, ride_pose)
 	queue_redraw()
 
 
