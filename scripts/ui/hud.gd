@@ -383,6 +383,8 @@ var mission_lines: Array[String] = []
 ## Карточка «Сейчас»: одна невыполненная цель. card_text — ≤ 6 слов; card_icon —
 ## IDs.I или −1 (пиктограмма этапа); card_at — мировая точка или INF.
 var card_text: String = ""
+## Съёмка (харнесс, setup.quiet_card): карточка «Сейчас» не рисуется — кадр чище.
+var quiet_card: bool = false
 var card_have: int = 0
 var card_need: int = 0
 var card_icon: int = -1
@@ -1785,7 +1787,7 @@ func _on_guide_help() -> void:
 
 ## Записать карточку. Текст длиннее 6 слов режется — полный текст глав правит G*.
 func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> void:
-	card_text = _card_words(text, CARD_WORDS)
+	card_text = "" if quiet_card else _card_words(text, CARD_WORDS)
 	card_have = maxi(0, have)
 	card_need = maxi(0, need)
 	card_icon = icon

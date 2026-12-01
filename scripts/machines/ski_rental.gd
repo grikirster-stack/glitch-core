@@ -81,9 +81,9 @@ func _draw() -> void:
 	draw_rect(Rect2(r.position.x - 3.0, r.position.y, r.size.x + 6.0, 1.0), C_AWN.darkened(0.3))
 	# Вывеска «ПРОКАТ».
 	var font: Font = ThemeDB.fallback_font
-	draw_rect(Rect2(r.position.x + 1.0, r.position.y - 14.0, r.size.x - 2.0, 8.0), Color("#2E3A4A"))
-	draw_string(font, Vector2(r.position.x + 3.0, r.position.y - 7.5), "ПРОКАТ", HORIZONTAL_ALIGNMENT_LEFT,
-			r.size.x - 4.0, 7, Color("#FFD86E"))
+	draw_rect(Rect2(r.position.x - 1.0, r.position.y - 14.0, r.size.x + 2.0, 8.0), Color("#2E3A4A"))
+	draw_string(font, Vector2(r.position.x, r.position.y - 7.5), "ПРОКАТ", HORIZONTAL_ALIGNMENT_CENTER,
+			r.size.x, 6, Color("#FFD86E"))
 	# Витрина: выбранный предмет его иконкой и цена.
 	var win: Rect2 = Rect2(r.position.x + 4.0, r.position.y + 5.0, 22.0, 16.0)
 	draw_rect(win.grow(1.0), C_WOOD_D)
@@ -91,8 +91,18 @@ func _draw() -> void:
 	var tex: Texture2D = DB.item_texture(gear())
 	if tex != null:
 		draw_texture_rect(tex, Rect2(win.position + Vector2(3.0, 0.0), Vector2(16.0, 16.0)), false)
-	draw_string(font, Vector2(r.position.x + 5.0, r.end.y - 3.0), fish(price(gear())),
-			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 6.0, 7, Color("#FFF1A8"))
+	# Цена: число и пиксельная рыбка (словом «рыбки» не влезало в домик).
+	var label: String = str(price(gear()))
+	var lx: float = r.position.x + 7.0
+	draw_string(font, Vector2(lx, r.end.y - 3.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#FFF1A8"))
+	var fx: float = lx + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 2.0
+	var fy: float = r.end.y - 8.0
+	var fish_c: Color = Color("#FF9F43")
+	draw_rect(Rect2(fx, fy, 6.0, 3.0), fish_c)
+	draw_rect(Rect2(fx + 1.0, fy - 1.0, 4.0, 5.0), fish_c)
+	draw_rect(Rect2(fx + 6.0, fy - 1.0, 1.0, 5.0), fish_c.darkened(0.15))
+	draw_rect(Rect2(fx + 7.0, fy - 2.0, 1.0, 7.0), fish_c.darkened(0.15))
+	draw_rect(Rect2(fx + 1.0, fy, 1.0, 1.0), Color("#2E3A4A"))
 
 
 func _draw_icon() -> void:

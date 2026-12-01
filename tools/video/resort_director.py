@@ -386,7 +386,7 @@ def rent(cat, gear, side=-1):
 def phase_show(tim, kira):
     # 1. Вход: оба на перроне у Мурграда, прокат. Гондолу — вниз, к перрону.
     tim.act([{"setup": {"teleport": [["Тим", *stand(451, LEDGE_ROW)], ["Кира", *stand(447, LEDGE_ROW)]],
-                        "time": 0.31, "freeze": True, "reveal": REVEAL, "fog": False,
+                        "time": 0.31, "freeze": True, "reveal": REVEAL, "fog": False, "quiet_card": True,
                         "rested": True, "cam": {"at": [449 * 16, 36 * 16], "zoom": 2.2, "smooth": 4}}}])
     tim.act([{"setup": {"skills": {"hp": 3, "dig": 3}}}])
     kira.act([{"setup": {"skills": {"hp": 0, "dig": 3}}}])

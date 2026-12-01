@@ -1732,7 +1732,7 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "time": 0.3, "freeze": true, "teleport": [[ник, x, y], …], "save": "слот",
 ##   "cam": {"follow": ник, "at": [x, y], "zoom": 2.2, "smooth": 6}, "clear_inv": true|ник|[ники],
 ##   "rested": true, "set": [[x, y, тайл], …], "fill": [x0, y0, x1, y1, тайл], "probe": [x0, y0, x1, y1],
-##   "reveal": [x0, y0, x1, y1]}}
+##   "reveal": [x0, y0, x1, y1], "fog": false, "quiet_card": true}}
 ## fish, skills, cam и reveal — свой процесс (у каждого свой APPDATA); остальное — только хост
 ## (инвентари героев и мир у него). probe — карта тайлов в ack.probe.
 func _setup(s: Dictionary) -> void:
@@ -1747,6 +1747,9 @@ func _setup(s: Dictionary) -> void:
 			player.get("view_zoom").zoom_to(float(cs["zoom"]))
 		if cs.has("smooth"):
 			_cam_smooth = float(cs["smooth"])
+	if s.has("quiet_card") and hud != null:
+		hud.quiet_card = bool(s["quiet_card"])   # съёмка: без карточки задания
+		hud.card_text = ""
 	if s.has("fog"):
 		# Съёмка: false — без тумана войны (и без затемнения вне круга обзора героя).
 		for n in current_scene.get_children():
