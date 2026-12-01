@@ -2421,7 +2421,7 @@ func _rent(m: SkiRental) -> void:
 			_notify(why, Color(1.0, 0.75, 0.55))
 			return
 		_select_item(id)
-	Sfx.play_at("coin", m.global_position, -6.0)
+	_sfx_self("coin", -6.0)   # монетка — тому, кто платит (рыбки свои)
 	_notify("Прокат: %s за %s — катись с горки!" % [what, SkiRental.fish(cost, true)], Color(1.0, 0.86, 0.5), id)
 
 
