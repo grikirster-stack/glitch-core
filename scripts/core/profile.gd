@@ -323,6 +323,33 @@ static func write_shop(fish: int, owned: PackedStringArray, path: String = "") -
 	cfg.save(path)
 
 
+## Свои схемы тетради (SchemeBook «Мои схемы»): [схема, …] — из мира в мир.
+static func read_schemes(path: String = "") -> Array:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return []
+	# Проверку полей делает тетрадь (SchemeBook.clean): профиль не тянет автозагрузки —
+	# его читают и инструменты --script.
+	var v: Variant = cfg.get_value("schemes", "mine", [])
+	var out: Array = []
+	if v is Array:
+		for s in v:
+			if s is Dictionary:
+				out.append(s)
+	return out
+
+
+static func write_schemes(list: Array, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("schemes", "mine", list)
+	cfg.save(path)
+
+
 ## Флажок профиля «уже было» (секретики в домиках Мурграда и т. п.).
 static func read_flag(section: String, key: String, path: String = "") -> bool:
 	if path == "":

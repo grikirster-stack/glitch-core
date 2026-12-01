@@ -108,6 +108,8 @@ func _ready() -> void:
 	Net.on(NetCodec.Msg.GLOBAL, _on_global)
 	Net.on(NetCodec.Msg.MISSION, _on_mission)   # ADR-004: глава кампании хоста
 	Net.on(NetCodec.Msg.GRAVES, _on_graves)     # могилки героев (Graves)
+	Net.on(NetCodec.Msg.SCHEMES, _on_schemes)   # тетрадь этого мира (SchemeBook)
+	Net.on(NetCodec.Msg.SCHEME_UP, _on_scheme_up)
 	Net.on(NetCodec.Msg.CABLE, _on_cable)       # канатка: канаты и гондолы (Cableway)
 	# События глобального состояния — в ближайший такт, а не через секунду.
 	Game.day_started.connect(_mark_global.unbind(1))
@@ -431,6 +433,28 @@ func _on_graves(sender: int, payload: PackedByteArray) -> void:
 	var v = bytes_to_var(payload)
 	if v is Array:
 		World.set_graves(v)
+
+
+## Клиент: тетрадь этого мира с хоста — весь список схем.
+func _on_schemes(sender: int, payload: PackedByteArray) -> void:
+	if not Net.is_client() or sender != 1 or payload.size() > 262144:
+		return
+	var v = bytes_to_var(payload)
+	if v is Array:
+		Game.set_world_schemes(v)
+
+
+## Хост: схема клиента «В мир» — автор по нику его героя, в тетрадь мира и всем.
+func _on_scheme_up(sender: int, payload: PackedByteArray) -> void:
+	if not Net.is_host() or sender == 1 or payload.size() > 32768:
+		return
+	var v = bytes_to_var(payload)
+	if not (v is Dictionary):
+		return
+	var s: Dictionary = v
+	var nick: String = String(Net.peers.get(sender, {}).get("nick", "котик"))
+	s["by"] = nick
+	Game.add_world_scheme(s)
 
 
 ## Клиент: канатка хоста — канаты и гондолы (Cableway.state_dict).

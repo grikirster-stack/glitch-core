@@ -51,6 +51,8 @@ enum Msg {
 	TRAVEL,        ## 0: перелёт в мир биома — var_to_bytes({seed, biome}); клиент строит мир и просит снимок.
 	GRAVES,        ## 0: могилки героев — var_to_bytes([запись Graves, …]) при изменении (новая, цветок).
 	CABLE,         ## 0: канатка — var_to_bytes(Cableway.state_dict()) при изменении и раз в 0,5 с, пока гондола едет.
+	SCHEMES,       ## 0: тетрадь этого мира — var_to_bytes([схема, …]) при изменении (хост → все).
+	SCHEME_UP,     ## 2: клиент → хост: своя схема «В мир» — var_to_bytes(схема).
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
@@ -1393,7 +1395,7 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## TALK — разговор с жителем Мурграда (клиент сам выбрал жителя: котики гуляют у каждого
 ## свои), NAP — вздремнуть на лежанке в домике (здоровье героя клиента считает хост).
 ## VOYAGE — котолёт: действие u8 (Voyage.Act: сесть, выйти, кнопка, построить, куда) · аргумент u8.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT }
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1481,6 +1483,10 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 			s.put_u16(int(d.get("v", 0)) & 0xFFFF)
 		InvOp.RENT:
 			s.put_u8(int(d.get("item", 0)) & 0xFF)
+		InvOp.SETUP:
+			s.put_u32(int(d.get("cell", CELL_NONE)) & 0xFFFFFFFF)
+			s.put_u8(int(d.get("dir", 0xFF)) & 0xFF)
+			s.put_u8(int(d.get("mode", 0xFF)) & 0xFF)
 	return s.data_array
 
 
@@ -1488,7 +1494,7 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
 		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2, InvOp.BAKE: 0,
-		InvOp.RENT: 1}
+		InvOp.RENT: 1, InvOp.SETUP: 6}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1519,6 +1525,9 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 			return {"bake": true}   # печь пекарни: без аргументов
 		InvOp.RENT:
 			return {"item": s.get_u8()}   # прокат курорта: какой предмет (рыбки клиент уже отдал)
+		InvOp.SETUP:
+			# Призрак схемы (GhostPlan): клетка постройки, направление и режим (0xFF — не трогать).
+			return {"cell": s.get_u32(), "dir": s.get_u8(), "mode": s.get_u8()}
 	return {"node": s.get_u8()}
 
 
