@@ -894,6 +894,11 @@ class Runner extends Node:
 			["Kerber-PC", "kerber-pc", NetScript.GAME_PORT],
 			["localhost:24650", "localhost", 24650],
 			["pc.local", "pc.local", NetScript.GAME_PORT],
+			# Туннель Playit (#436): имя с портом и ссылка целиком — схема и хвост «/…» отброшены.
+			["woody-vie.tun.ply.gg:51164", "woody-vie.tun.ply.gg", 51164],
+			["https://woody-vie.tun.ply.gg:51164", "woody-vie.tun.ply.gg", 51164],
+			[" HTTPS://Woody-Vie.tun.ply.gg:51164/play ", "woody-vie.tun.ply.gg", 51164],
+			["udp://1.2.3.4:5000/", "1.2.3.4", 5000],
 		]
 		var bad: Array = []
 		for row in addr_ok:
@@ -903,7 +908,8 @@ class Runner extends Node:
 		_ok("адрес: IPv4[:порт] и имя хоста приняты (%d)" % addr_ok.size(), bad.is_empty(), str(bad))
 		var addr_bad: Array = ["", "  ", "256.1.1.1", "1.2.3", "1.2.3.4.5", "01.2.3.4", "1.2.3.4:0",
 				"1.2.3.4:65536", "1.2.3.4:", "1.2.3.4:abc", "1.2.3.4:-5", ":24642", "::1", "[::1]:24642",
-				"-pc", "pc-", "пк.дом", "a b", "a..b", "1.2.3.4:+80"]
+				"-pc", "pc-", "пк.дом", "a b", "a..b", "1.2.3.4:+80", "https://", "http://:80",
+				"https://[::1]:24642", "1.2.3.4://"]
 		var passed: Array = []
 		var no_reason: Array = []
 		for a in addr_bad:
@@ -914,6 +920,14 @@ class Runner extends Node:
 				no_reason.append(a)
 		_ok("адрес: неверные отклонены с причиной (%d)" % addr_bad.size(), passed.is_empty()
 				and no_reason.is_empty(), "прошли %s, без причины %s" % [str(passed), str(no_reason)])
+		var hint_err: String = String(mm.parse_address("плохой адрес")["error"])
+		_ok("адрес: в ошибке — подсказка формата «имя:порт»", hint_err.contains("имя:порт"), hint_err)
+		# Разные версии (#436): кому обновляться — по причине от хоста.
+		var vh_host: String = mm.version_hint("версии разные: протокол хоста 54, у вас 55")
+		var vh_me: String = mm.version_hint("версии разные: хост 0.13.18, у вас 0.13.9")
+		_ok("версии разные: подсказка, кому обновиться", vh_host.contains("хоста") and vh_me.contains("У тебя")
+				and mm.version_hint("версии разные: хост dev, у вас 0.13.18") == "" and mm.version_hint("мест нет") == "",
+				"%s / %s" % [vh_host, vh_me])
 		# Форма хоста.
 		var f0: Dictionary = mm.host_form("Экспедиция Аня", "", 4, "")
 		var f1: Dictionary = mm.host_form("  Тест  ", "4242", 2, "25000")
