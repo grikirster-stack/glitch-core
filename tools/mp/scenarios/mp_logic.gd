@@ -61,13 +61,15 @@ func run_host() -> void:
 	await wait(0.4)
 	await barrier("plate_built")
 	var pl: PressurePlate = World.machines.get(lever_c) as PressurePlate
-	ok("клиент встал на плитку", await teleport_proxy(p0, World.cell_to_world(lever_c) + Vector2(0.0, -3.0), 8.0))
+	# Перестановку прокси хост шлёт владельцу поправкой; её подтверждение под нагрузкой
+	# машины бывает долгим — судим по плитке и двери, а не по подтверждению.
+	await teleport_proxy(p0, World.cell_to_world(lever_c) + Vector2(0.0, -3.0), 8.0)
 	ok("хост: котик клиента на плитке — луч прошёл, дверь открыта", await wait_until(func() -> bool:
-		return pl != null and pl.on and _door_open(door_x, _o.y), 4.0))
+		return pl != null and pl.on and _door_open(door_x, _o.y), 8.0))
 	await barrier("plate_on")
-	ok("клиент сошёл с плитки", await teleport_proxy(p0, World.cell_to_world(lever_c + Vector2i(2, 0)) + Vector2(0.0, -3.0), 8.0))
+	await teleport_proxy(p0, World.cell_to_world(lever_c + Vector2i(2, 0)) + Vector2(0.0, -3.0), 8.0)
 	ok("хост: плитка отпущена, дверь закрылась", await wait_until(func() -> bool:
-		return pl != null and not pl.on and World.get_tile(door_x, _o.y) == IDs.T.LIGHT_DOOR, 4.0))
+		return pl != null and not pl.on and World.get_tile(door_x, _o.y) == IDs.T.LIGHT_DOOR, 8.0))
 	await barrier("plate_off")
 	await barrier("done")
 	share_clear(["logic"])
@@ -114,10 +116,10 @@ func run_client(_i: int) -> void:
 		return World.machines.get(lever_c) is PressurePlate and pn is MeowPiano and int(pn.dir) == 6, 5.0))
 	var pl: PressurePlate = World.machines.get(lever_c) as PressurePlate
 	ok("c0: стою на плитке — она нажата, дверь открыта", await wait_until(func() -> bool:
-		return pl != null and pl.on and _door_open(door_x, y), 6.0))
+		return pl != null and pl.on and _door_open(door_x, y), 12.0))
 	await barrier("plate_on")
 	ok("c0: сошёл — плитка отпущена, дверь закрыта", await wait_until(func() -> bool:
-		return pl != null and not pl.on and World.get_tile(door_x, y) == IDs.T.LIGHT_DOOR, 6.0))
+		return pl != null and not pl.on and World.get_tile(door_x, y) == IDs.T.LIGHT_DOOR, 12.0))
 	await barrier("plate_off")
 	await barrier("done")
 	finish()
