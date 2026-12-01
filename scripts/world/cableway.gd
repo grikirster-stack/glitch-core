@@ -9,8 +9,10 @@ extends Node2D
 ## двух канатов: линия — цепочка без колец. На линии одна гондола.
 ##
 ## Решает хост (одиночная — сам): связи, «поехали», «стой». Клиент получает Msg.CABLE
-## при каждом изменении и раз в Balance.CABLE_SYNC с, пока гондола едет; между
-## кадрами сам двигает её по тем же правилам, но не трогает с места и не меняет цель.
+## целиком при каждом изменении (канал мира надёжный), а пока гондола едет — раз в
+## Balance.CABLE_SYNC с только гондолы (поправка дрейфа, без канатов и рекордов). Между
+## кадрами клиент сам двигает её по тем же правилам, но не трогает с места и не меняет
+## цель: движение детерминировано, по сети — только события, как в Factorio.
 
 ## Кабинка: ширина и высота, px. Уже клетки — лифту хватает шахты в одну клетку.
 const CAB_W: float = 14.0
@@ -552,7 +554,14 @@ func queue_redraw_all() -> void:
 
 # ------------------------------------------------------------------ СЕТЬ И СОХРАНЕНИЕ
 
-func state_dict() -> Dictionary:
+## Состояние для сохранения и сети. full = false — только гондолы (поправка в пути).
+func state_dict(full: bool = true) -> Dictionary:
+	var c: Array = []
+	for cab in cabins:
+		c.append([int(cab["id"]), cab["a"].x, cab["a"].y, cab["b"].x, cab["b"].y, float(cab["f"]),
+				cab["goal"].x, cab["goal"].y, int(cab["st"]), float(cab["wait"])])
+	if not full:
+		return {"c": c, "n": _next_id}
 	var l: Array = []
 	for k in links.keys():
 		var a: Vector2i = k
@@ -560,10 +569,6 @@ func state_dict() -> Dictionary:
 			var bb: Vector2i = b
 			if a.y * World.W + a.x < bb.y * World.W + bb.x:
 				l.append([a.x, a.y, bb.x, bb.y])
-	var c: Array = []
-	for cab in cabins:
-		c.append([int(cab["id"]), cab["a"].x, cab["a"].y, cab["b"].x, cab["b"].y, float(cab["f"]),
-				cab["goal"].x, cab["goal"].y, int(cab["st"]), float(cab["wait"])])
 	return {"l": l, "c": c, "n": _next_id, "rj": rec_jump.duplicate(), "rs": rec_speed.duplicate(),
 			"rl": rec_last.duplicate(), "rt": maxi(0, 8000 - (Time.get_ticks_msec() - rec_ms))}
 
@@ -571,7 +576,9 @@ func state_dict() -> Dictionary:
 ## Положить состояние (загрузка, вход в сеть, Msg.CABLE у клиента). smooth — клиент:
 ## своя гондола в пути не дёргается назад на пару пикселей запоздалого кадра.
 func set_state(d: Dictionary, smooth: bool = false) -> void:
-	links.clear()
+	var full: bool = d.has("l")   # без «l» — поправка гондол в пути: канаты и рекорды прежние
+	if full:
+		links.clear()
 	for e in d.get("l", []):
 		if not (e is Array) or e.size() < 4:
 			continue
@@ -604,20 +611,19 @@ func set_state(d: Dictionary, smooth: bool = false) -> void:
 	_next_id = maxi(int(d.get("n", 1)), 1)
 	for cab in cabins:
 		_next_id = maxi(_next_id, int(cab["id"]) + 1)
-	var rj = d.get("rj", [0.0, ""])
-	var rs = d.get("rs", [0, ""])
-	var rl = d.get("rl", ["", 0.0, "", false])
-	if rj is Array and rj.size() == 2:
-		rec_jump = [float(rj[0]), String(rj[1])]
-	if rs is Array and rs.size() == 2:
-		rec_speed = [int(rs[0]), String(rs[1])]
-	if rl is Array and rl.size() == 4:
-		rec_last = [String(rl[0]), float(rl[1]), String(rl[2]), bool(rl[3])]
-	# Мигание «новый рекорд» — сколько ещё осталось у хоста.
-	rec_ms = Time.get_ticks_msec() - (8000 - int(d.get("rt", 0)))
-	for m in World.machines.values():
-		if is_instance_valid(m) and String(m.kind) == "Scoreboard":
-			m.queue_redraw()
+	if full:
+		var rj = d.get("rj", [0.0, ""])
+		var rs = d.get("rs", [0, ""])
+		var rl = d.get("rl", ["", 0.0, "", false])
+		if rj is Array and rj.size() == 2:
+			rec_jump = [float(rj[0]), String(rj[1])]
+		if rs is Array and rs.size() == 2:
+			rec_speed = [int(rs[0]), String(rs[1])]
+		if rl is Array and rl.size() == 4:
+			rec_last = [String(rl[0]), float(rl[1]), String(rl[2]), bool(rl[3])]
+		# Мигание «новый рекорд» — сколько ещё осталось у хоста.
+		rec_ms = Time.get_ticks_msec() - (8000 - int(d.get("rt", 0)))
+		_redraw_boards()
 	dirty = false
 	queue_redraw_all()
 
@@ -633,9 +639,9 @@ func _net_send(delta: float) -> void:
 			moving = true
 			break
 	if dirty or (moving and _sync_t <= 0.0):
+		Net.send(NetCodec.Msg.CABLE, var_to_bytes(state_dict(dirty)))
 		dirty = false
 		_sync_t = Balance.CABLE_SYNC
-		Net.send(NetCodec.Msg.CABLE, var_to_bytes(state_dict()))
 
 
 # ------------------------------------------------------------------ РИСУНОК

@@ -35,8 +35,9 @@ const PAD_SEARCH: int = 18
 const SKY_NEED: int = 12
 ## Пересчёт склада у хоста, с.
 const TICK: float = 0.25
-## Кадр ROCKET и без изменений — раз в столько секунд (новые клиенты, потери).
-const STATE_EVERY: float = 2.0
+## Кадр ROCKET и без изменений — раз в столько секунд: канал мира надёжный, повтор —
+## только страховка; новому игроку состояние уходит сразу (peer_joined).
+const STATE_EVERY: float = 10.0
 ## --- Этап 2: крепость, заправка и последняя ночь.
 ## Заправка бака, с: всё это время Глюк шлёт отряд на котолёт.
 const FUEL_TIME: float = 90.0
@@ -147,6 +148,8 @@ func _ready() -> void:
 	Net.on(NetCodec.Msg.ROCKET, _on_rocket)
 	Net.on(NetCodec.Msg.TRAVEL, _on_travel)
 	Net.peer_left.connect(func(id: int, _info: Dictionary) -> void: aboard.erase(id))
+	# Новый игрок получает состояние сразу, а не на следующем повторе (STATE_EVERY).
+	Net.peer_joined.connect(func(_id: int, _info: Dictionary) -> void: _state_t = 0.0)
 	# Связь оборвалась посреди полёта: клиент сам мир не меняет — полёт просто кончается.
 	Net.session_ended.connect(func(_reason: String) -> void:
 		if _client_flight and _hop.is_empty():

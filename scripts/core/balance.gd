@@ -374,7 +374,7 @@ const CABIN_RIDE_WAIT: float = 2.0   ## сел в стоящую — через 
 const CABIN_ARRIVE_WAIT: float = 4.0 ## приехал с седоком — стоит столько с (успеть выйти), потом назад
 const CABIN_AUTO_WAIT: float = 2.5   ## автоматика (луч в опору): стоянка на конце, с
 const CABIN_HALT_WAIT: float = 3.0   ## остановка по пути (опора у площадки): стоит столько с
-const CABLE_SYNC: float = 0.5        ## хост шлёт гондолы в пути не реже, с
+const CABLE_SYNC: float = 2.0        ## хост шлёт поправку гондол в пути не реже, с (события — сразу)
 ## Курорт (docs/ski.md, пакет 3): прокат за рыбок и рекорды табло.
 const RENT_PRICE: Dictionary = {IDs.I.SLED: 3, IDs.I.SKIS: 5, IDs.I.SNOWBOARD: 6}
 const RENT_REACH: float = 40.0       ## прокат слышит героя ближе стольких px

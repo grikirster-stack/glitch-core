@@ -650,6 +650,7 @@ func _write_status() -> Dictionary:
 			"mining": _num(player, "mining_progress"),
 			"dig": _dig_status(),
 			"tiles": _tiles_around(),
+			"net": _net_stats(),
 		}
 		var inv = player.get("inv")
 		if inv != null:
@@ -902,6 +903,31 @@ func _item_name(id: int) -> String:
 	if db != null and db.has_method("item_name"):
 		return str(db.call("item_name", id))
 	return str(id)
+
+
+## Трафик и здоровье связи (замер съёмки): байт отправлено по типам сообщений с начала
+## сессии, время, а у хоста — по каждому прокси: пакетов ввода, отброшенных позиций,
+## поправок владельцу.
+func _net_stats() -> Dictionary:
+	var net: Node = root.get_node("Net")
+	if not net.is_online():
+		return {}
+	var names: Dictionary = {}
+	var msg_enum: Dictionary = load("res://scripts/net/net_codec.gd").Msg
+	for k in msg_enum.keys():
+		names[int(msg_enum[k])] = String(k)
+	var sent: Dictionary = {}
+	for m in net.sent_bytes:
+		sent[String(names.get(int(m), str(m)))] = int(net.sent_bytes[m])
+	var out: Dictionary = {"ms": Time.get_ticks_msec(), "frame": Engine.get_process_frames(), "sent": sent}
+	var np = current_scene.get("net_players") if current_scene != null else null
+	if np != null and np.get("_st") is Dictionary:
+		var peers: Dictionary = {}
+		for id in np._st:
+			var st: Dictionary = np._st[id]
+			peers[str(id)] = {"rx": int(st.get("rx", 0)), "rej": int(st.get("rej", 0)), "corr": int(st.get("corr_n", 0))}
+		out["peers"] = peers
+	return out
 
 
 ## Тайлы вокруг котика и ближайшие деревья — как миникарта.
