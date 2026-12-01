@@ -18,7 +18,7 @@ const TILE_ITEMS: Dictionary = {IDs.I.LIGHT_DOOR: [IDs.T.LIGHT_DOOR, IDs.T.LIGHT
 ## Постройки логики, которые тетрадь запоминает («Запомнить мою схему»).
 const LOGIC_KINDS: Array[String] = ["Ember", "Lever", "Button", "Shutter", "ColorGlass", "Plate", "Sensor",
 		"SignalLamp", "Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Mirror", "Mixer", "Prism",
-		"Chest", "Burner", "Collector"]
+		"Chest", "Burner", "Collector", "Neuron"]
 ## Сколько клеток вокруг котика запоминает «Запомнить мою схему» (влево-вправо, вверх, вниз).
 const CAPTURE_HALF_W: int = 9
 const CAPTURE_UP: int = 7
@@ -294,7 +294,7 @@ func _draw() -> void:
 			draw_rect(Rect2(r.position.x, y0, 1.0, 2.0), edge)
 			draw_rect(Rect2(r.end.x - 1.0, y0, 1.0, 2.0), edge)
 		# Стрелка направления для тех, у кого оно — сторона света (огонёк, раздатчик).
-		if int(e["dir"]) >= 0 and (e["kind"] == "Ember" or e["kind"] == "Dispenser"):
+		if int(e["dir"]) >= 0 and (e["kind"] == "Ember" or e["kind"] == "Dispenser" or e["kind"] == "Neuron"):
 			var dv: Vector2 = Vector2(Beams.DIR[int(e["dir"]) & 3])
 			draw_rect(Rect2(at + dv * 6.0 - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color(1.0, 0.86, 0.45, a + 0.3))
 	if _done_t < 0.0 and not cells.is_empty():

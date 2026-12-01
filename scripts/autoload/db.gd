@@ -527,6 +527,7 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.DELAY, "Задержка", Color("#B08A5A"), "mirror", 10, "machine:Delay")
 	_add_item_def(IDs.I.BLINKER, "Мигалка", Color("#FFB24A"), "lamp", 10, "machine:Blinker")
 	_add_item_def(IDs.I.DISPENSER, "Раздатчик", Color("#8E9AA8"), "mixer", 10, "machine:Dispenser")
+	_add_item_def(IDs.I.NEURON, "Нейрон", Color("#7E6BB0"), "mixer", 10, "machine:Neuron")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -669,6 +670,8 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.DELAY, 2, {IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.BLINKER, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.DISPENSER, 1, {IDs.I.IRON_INGOT: 1, IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 2}, "hand", 0.0, "", "light")
+	# Нейрон (пакет 4): медь — «провода», стекло — глазок, кристалл — «память» весов.
+	_recipe(IDs.I.NEURON, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,

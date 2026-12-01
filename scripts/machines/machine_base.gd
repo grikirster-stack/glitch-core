@@ -147,6 +147,9 @@ static func create(p_kind: String) -> MachineBase:
 			m = BeamBlinker.new()
 		"Dispenser":
 			m = Dispenser.new()
+		# --- Логика, пакет 4: нейрон-перцептрон (docs/logic.md) ---
+		"Neuron":
+			m = Neuron.new()
 	if m != null:
 		m.kind = p_kind
 	return m

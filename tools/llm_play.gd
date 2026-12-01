@@ -791,6 +791,19 @@ func _panel_status() -> Dictionary:
 		"scroll": panel.scroll, "max_scroll": panel._max_scroll() if panel.visible else 0}
 	# Другие окна, что забирают ввод: склад (доска) и телескоп.
 	out["storage"] = ui.get("storage") != null and ui.get("storage").visible
+	var np = ui.get("neuron")
+	if np != null and np.visible and np.neuron != null and is_instance_valid(np.neuron):
+		# Окно нейрона: что видно и экранные центры кнопок (click или setup.neuron_press).
+		var nx: Transform2D = np.get_global_transform_with_canvas()
+		var nb: Dictionary = {}
+		var rects: Dictionary = np.buttons()
+		for k in rects:
+			var nc: Vector2 = nx * (rects[k] as Rect2).get_center()
+			nb[k] = [nc.x, nc.y]
+		var nr = np.neuron
+		out["neuron"] = {"cell": [nr.cell.x, nr.cell.y], "firing": nr.firing, "weights": Array(nr.weights),
+			"threshold": nr.threshold, "sum": nr.total(), "lessons": nr.lessons, "mistakes": nr.mistakes,
+			"note": np.note, "buttons": nb}
 	out["telescope"] = ui.get("telescope") != null and ui.get("telescope").visible
 	if panel != null and panel.visible:
 		# Ячейки рюкзака и кнопки сундука — экранные центры для click (Shift+ЛКМ — стопку в сундук).
@@ -1982,6 +1995,17 @@ func _setup(s: Dictionary) -> void:
 			ui.open_telescope(player)
 		elif ui.get("telescope") != null:
 			ui.get("telescope").close()
+	if s.has("neuron_ui"):
+		# Окно нейрона своего героя: [x, y] — открыть у нейрона в клетке, false — закрыть.
+		var nu = s["neuron_ui"]
+		var np = ui.get("neuron")
+		if nu is Array and nu.size() == 2:
+			ui.call("open_neuron", world.get("machines").get(Vector2i(int(nu[0]), int(nu[1]))))
+		elif np != null:
+			np.close()
+	if s.has("neuron_press") and ui.get("neuron") != null and ui.get("neuron").visible:
+		# Кнопка окна нейрона по имени: yes, no, reset, t-, t+, w-:грань, w+:грань (как ЛКМ).
+		ui.get("neuron").press(String(s["neuron_press"]))
 	if not root.get_node("Net").is_authority():
 		return
 	if s.has("peace"):
@@ -2014,6 +2038,20 @@ func _setup(s: Dictionary) -> void:
 			if world.get("beams") != null:
 				world.get("beams").note_machines()
 				world.get("beams").mark_dirty()
+	for ns in s.get("neuron", []):
+		# Нейрон напрямую (хост): {"at": [x, y], "w": {"грань": вес}, "t": порог, "reset": true, "teach": 0|1}.
+		var nn = world.get("machines").get(Vector2i(int(ns["at"][0]), int(ns["at"][1])))
+		if nn == null or not nn.has_method("teach"):
+			continue
+		if bool(ns.get("reset", false)):
+			nn.call("reset_learning")
+		var nw: Dictionary = ns.get("w", {})
+		for side in nw:
+			nn.call("set_weight", int(side), int(nw[side]))
+		if ns.has("t"):
+			nn.call("set_threshold", int(ns["t"]))
+		if ns.has("teach"):
+			nn.call("teach", int(ns["teach"]) != 0)
 	for ms in s.get("machine_set", []):
 		# Свойства постройки: [x, y, {поле: значение}] (накопитель — запас и цвет, рычаг — on).
 		var mm = world.get("machines").get(Vector2i(int(ms[0]), int(ms[1])))
