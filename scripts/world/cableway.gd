@@ -40,6 +40,13 @@ var dirty: bool = false
 var _sync_t: float = 0.0
 ## Замер для сценариев: сколько раз гондола отправлялась сама (автоматика, седок).
 var departures: int = 0
+## Рекорды курорта (табло): [метры, ник]; последний заезд — [вид, число, ник, разбился].
+## Метр — клетка. Считает хост (одиночная — сам), клиенту — в Msg.CABLE.
+var rec_jump: Array = [0.0, ""]
+var rec_speed: Array = [0, ""]
+var rec_last: Array = ["", 0.0, "", false]
+## Когда (мс) поставлен последний рекорд: табло мигает.
+var rec_ms: int = -100000
 
 
 ## Передняя стенка кабинок — поверх седока: котик стоит внутри, а не перед гондолой.
@@ -91,6 +98,10 @@ func reset() -> void:
 	_next_id = 1
 	dirty = true
 	departures = 0
+	rec_jump = [0.0, ""]
+	rec_speed = [0, ""]
+	rec_last = ["", 0.0, "", false]
+	rec_ms = -100000
 	queue_redraw_all()
 
 
@@ -340,7 +351,63 @@ func _go(cab: Dictionary, goal: Vector2i) -> void:
 	cab["st"] = ST_GO
 	cab["wait"] = 0.0
 	departures += 1
+	sound(cabin_floor(cab) - Vector2(0.0, CAB_H * 0.5), "gondola_go", -8.0)
 	_changed()
+
+
+## Звук курорта в точке: у себя и (хост) всем по сети.
+static func sound(at: Vector2, id: String, db: float = 0.0, pitch: float = 1.0) -> void:
+	Sfx.play_at(id, at, db, pitch)
+	if Net.is_host():
+		NetPlayers.send_sound(at, id, db, pitch)
+
+
+# ------------------------------------------------------------------ РЕКОРДЫ (табло)
+
+## Прыжок героя p: tiles клеток по горизонтали; crashed — разбился при посадке.
+func note_jump(p, tiles: float, crashed: bool) -> void:
+	if not Net.is_authority():
+		return
+	var nick: String = _nick_of(p)
+	rec_last = ["jump", snappedf(tiles, 0.1), nick, crashed]
+	if not crashed and tiles > float(rec_jump[0]) + 0.05:
+		rec_jump = [snappedf(tiles, 0.1), nick]
+		_record(p, "Рекорд курорта: прыжок %d м!" % roundi(tiles))
+	_changed()
+
+
+## Заезд героя p закончился: лучшая скорость kmh (км/ч, клетка — метр).
+func note_speed(p, kmh: int) -> void:
+	if not Net.is_authority() or kmh <= 0:
+		return
+	var nick: String = _nick_of(p)
+	if rec_last[0] != "jump" or Time.get_ticks_msec() - rec_ms > 3000:
+		rec_last = ["speed", float(kmh), nick, false]
+	if kmh > int(rec_speed[0]):
+		rec_speed = [kmh, nick]
+		_record(p, "Рекорд курорта: скорость %d км/ч!" % kmh)
+	_changed()
+
+
+func _record(p, text: String) -> void:
+	rec_ms = Time.get_ticks_msec()
+	if p != null and is_instance_valid(p) and p.has_method("tell"):
+		p.tell(text, Color(1.0, 0.86, 0.4))
+	for m in World.machines.values():
+		if is_instance_valid(m) and String(m.kind) == "Scoreboard":
+			sound(m.global_position + Vector2(0.0, -24.0), "fanfare", -4.0)
+			m.queue_redraw()
+
+
+static func _nick_of(p) -> String:
+	var nick: String = String(p.get("nick")) if p != null and is_instance_valid(p) else ""
+	if nick == "":
+		nick = "Котик"
+	return nick.substr(0, 10)
+
+
+static func kmh(px_s: float) -> int:
+	return roundi(px_s / float(World.TILE) * 3.6)
 
 
 ## Линия опоры получает луч (автоматика): хоть одна её опора горит.
@@ -394,6 +461,7 @@ func _tick(cab: Dictionary, dt: float, authority: bool) -> void:
 				cab["b"] = line[1]
 				cab["f"] = 0.0
 			if authority:
+				sound(cabin_floor(cab) - Vector2(0.0, CAB_H * 0.5), "gondola_bell", -6.0)
 				_changed()
 		return
 	if not authority:
@@ -442,7 +510,8 @@ func state_dict() -> Dictionary:
 	for cab in cabins:
 		c.append([int(cab["id"]), cab["a"].x, cab["a"].y, cab["b"].x, cab["b"].y, float(cab["f"]),
 				cab["goal"].x, cab["goal"].y, int(cab["st"]), float(cab["wait"])])
-	return {"l": l, "c": c, "n": _next_id}
+	return {"l": l, "c": c, "n": _next_id, "rj": rec_jump.duplicate(), "rs": rec_speed.duplicate(),
+			"rl": rec_last.duplicate(), "rt": maxi(0, 8000 - (Time.get_ticks_msec() - rec_ms))}
 
 
 ## Положить состояние (загрузка, вход в сеть, Msg.CABLE у клиента). smooth — клиент:
@@ -481,6 +550,20 @@ func set_state(d: Dictionary, smooth: bool = false) -> void:
 	_next_id = maxi(int(d.get("n", 1)), 1)
 	for cab in cabins:
 		_next_id = maxi(_next_id, int(cab["id"]) + 1)
+	var rj = d.get("rj", [0.0, ""])
+	var rs = d.get("rs", [0, ""])
+	var rl = d.get("rl", ["", 0.0, "", false])
+	if rj is Array and rj.size() == 2:
+		rec_jump = [float(rj[0]), String(rj[1])]
+	if rs is Array and rs.size() == 2:
+		rec_speed = [int(rs[0]), String(rs[1])]
+	if rl is Array and rl.size() == 4:
+		rec_last = [String(rl[0]), float(rl[1]), String(rl[2]), bool(rl[3])]
+	# Мигание «новый рекорд» — сколько ещё осталось у хоста.
+	rec_ms = Time.get_ticks_msec() - (8000 - int(d.get("rt", 0)))
+	for m in World.machines.values():
+		if is_instance_valid(m) and String(m.kind) == "Scoreboard":
+			m.queue_redraw()
 	dirty = false
 	queue_redraw_all()
 

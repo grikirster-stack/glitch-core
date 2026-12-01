@@ -512,6 +512,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			# Печь пекарни Города котиков: вишни и уголь — из инвентаря героя клиента (хост).
 			var baked: String = HouseInterior.bake(p)
 			return {"ok": baked.begins_with("Пирог"), "text": baked, "chest": null}
+		Op.RENT:
+			# Прокат курорта: рыбки клиент отдал из своего кошелька — хост кладёт предмет,
+			# если герой у проката и такой предмет там выдают.
+			var rented: String = SkiRental.hand_out(p, int(a["item"]))
+			return {"ok": rented == "", "text": rented, "chest": null}
 		Op.SKILLS:
 			# Клиент выучил навык (рыбки — в его профиле): хост считает копку, урон и
 			# усталость его героя — берёт новые уровни.

@@ -513,6 +513,9 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.PYLON, "Опора канатки", Color("#7E8CA4"), "pylon", 10, "machine:Pylon")
 	_add_item_def(IDs.I.CABLE, "Трос", Color("#5E6B78"), "cable", 30, "")
 	_add_item_def(IDs.I.GONDOLA, "Гондола", Color("#D64541"), "gondola", 5, "gondola:1")
+	# Курорт (docs/ski.md, пакет 3): табло рекордов и прокат за рыбок — постройки.
+	_add_item_def(IDs.I.SCOREBOARD, "Табло курорта", Color("#2E3A4A"), "scoreboard", 5, "machine:Scoreboard")
+	_add_item_def(IDs.I.SKI_RENTAL, "Прокат", Color("#C0392B"), "rental", 5, "machine:SkiRental")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -641,6 +644,9 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.PYLON, 1, {IDs.I.IRON_INGOT: 1, IDs.I.LOG: 3}, "hand", 0.0, "", "iron")
 	_recipe(IDs.I.CABLE, 2, {IDs.I.IRON_INGOT: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "iron")
 	_recipe(IDs.I.GONDOLA, 1, {IDs.I.IRON_INGOT: 2, IDs.I.LOG: 2, IDs.I.GLASS: 1}, "hand", 0.0, "", "iron")
+	# Курорт: табло и прокат — со снегом в рюкзаке или в снежном мире.
+	_recipe(IDs.I.SCOREBOARD, 1, {IDs.I.GLASS: 2, IDs.I.COPPER_INGOT: 2, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "snow")
+	_recipe(IDs.I.SKI_RENTAL, 1, {IDs.I.LOG: 6, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "snow")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -3076,6 +3082,32 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					elif x == 12 or y == 14:
 						gc = c.darkened(0.25)
 					_px(img, x, y, gc)
+		"scoreboard":
+			# Табло: тёмная доска на двух ножках, жёлтые светодиодные строчки.
+			for y in range(2, 11):
+				for x in range(1, 15):
+					_px(img, x, y, c if (x + y) % 7 != 0 else c.lightened(0.1))
+			for row in [4, 6, 8]:
+				for x in range(3, 13):
+					if (x + row) % 3 != 0:
+						_px(img, x, row, Color("#FFD86E") if row != 4 else Color("#7FE6D2"))
+			for y in range(11, 15):
+				_px(img, 4, y, Color("#5E6B78"))
+				_px(img, 11, y, Color("#5E6B78"))
+		"rental":
+			# Прокат: красный навес-полоска, окошко и лыжи у стенки.
+			for x in range(1, 15):
+				_px(img, x, 2, c if x % 2 == 0 else Color("#F2F6FB"))
+				_px(img, x, 3, c.darkened(0.2) if x % 2 == 0 else Color("#C9D6E6"))
+			for y in range(4, 15):
+				for x in range(2, 14):
+					_px(img, x, y, WOOD if (y % 3 != 0) else WOOD_D)
+			for y in range(6, 10):
+				for x in range(4, 10):
+					_px(img, x, y, Color("#BFE6F5"))
+			for y in range(4, 15):
+				_px(img, 12, y, Color("#2E86DE"))
+			_px(img, 12, 3, Color("#2E86DE"))
 		"pylon":
 			# Опора: решётчатая мачта, ролик наверху, канат уходит в обе стороны.
 			for y in range(3, 15):

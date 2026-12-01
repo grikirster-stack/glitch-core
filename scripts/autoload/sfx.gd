@@ -34,6 +34,8 @@ const GAP_MS: Dictionary = {
 	"doppel_whisper": 1500,
 	"cat_meow": 400,
 	"firework_pop": 90,
+	"ski_swish": 110,
+	"gondola_bell": 400,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -45,6 +47,14 @@ const LAZY: Dictionary = {
 	"cat_meow": RATE,
 	"firework_whoosh": RATE,
 	"firework_pop": RATE,
+	# Курорт (docs/ski.md): снег под лыжами, трамплин, посадка, гондола, касса, рекорд.
+	"ski_swish": RATE,
+	"ski_jump": RATE,
+	"ski_land": RATE,
+	"gondola_go": RATE,
+	"gondola_bell": RATE,
+	"coin": RATE,
+	"fanfare": RATE,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -240,6 +250,20 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_firework_whoosh()
 		"firework_pop":
 			return _syn_firework_pop()
+		"ski_swish":
+			return _syn_ski_swish()
+		"ski_jump":
+			return _syn_ski_jump()
+		"ski_land":
+			return _syn_ski_land()
+		"gondola_go":
+			return _syn_gondola_go()
+		"gondola_bell":
+			return _syn_gondola_bell()
+		"coin":
+			return _syn_coin()
+		"fanfare":
+			return _syn_fanfare()
 	return PackedFloat32Array()
 
 
@@ -488,6 +512,137 @@ func _syn_firework_pop() -> PackedFloat32Array:
 			crack = rng.randf_range(0.5, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0)
 		crack *= 0.82
 		data[i] = boom + crack * 0.5 * (1.0 - t)
+	return data
+
+
+# --- Курорт (docs/ski.md) ---
+
+## Снег под лыжами: мягкое «ш-ш» — шум сквозь фильтр, быстрая атака и хвост.
+func _syn_ski_swish() -> PackedFloat32Array:
+	var n: int = int(0.26 * RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7711
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	var hp_prev: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		var x: float = rng.randf_range(-1.0, 1.0)
+		lp += (x - lp) * 0.35
+		var hi: float = lp - hp_prev * 0.6   # срезаем низ: снег шипит, а не гудит
+		hp_prev = lp
+		var env: float = minf(1.0, t * 12.0) * pow(1.0 - t, 1.6)
+		data[i] = hi * env * 0.55
+	return data
+
+
+## Трамплин: «у-у-ух!» — свист вверх и шорох снега, срывающегося с края.
+func _syn_ski_jump() -> PackedFloat32Array:
+	var n: int = int(0.6 * RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 9090
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var phase: float = 0.0
+	var lp: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		phase += TAU * lerpf(320.0, 980.0, t * t) / float(RATE)
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * lerpf(0.5, 0.15, t)
+		var env: float = minf(1.0, t * 10.0) * (1.0 - t)
+		data[i] = (sin(phase) * 0.35 + lp * 0.3 * (1.0 - t)) * env
+	return data
+
+
+## Посадка в снег: мягкое «пф» — низкий шлепок и рассыпающийся снег.
+func _syn_ski_land() -> PackedFloat32Array:
+	var n: int = int(0.32 * RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 3131
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	var phase: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.2
+		phase += TAU * lerpf(140.0, 60.0, t) / float(RATE)
+		data[i] = (sin(phase) * exp(-t * 9.0) * 0.6 + lp * exp(-t * 5.0) * 0.5)
+	return data
+
+
+## Гондола трогается: щелчок зажима и гул мотора, набирающего ход.
+func _syn_gondola_go() -> PackedFloat32Array:
+	var n: int = int(0.9 * RATE)
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var phase: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		var f: float = lerpf(55.0, 110.0, minf(1.0, t * 1.6))
+		phase += TAU * f / float(RATE)
+		var saw: float = 2.0 * (phase / TAU - floor(phase / TAU + 0.5))
+		var hum: float = saw * 0.3 * minf(1.0, t * 4.0) * (1.0 - t)
+		var clank: float = 0.0
+		if t < 0.06:
+			clank = sin(TAU * 1600.0 * float(i) / float(RATE)) * (1.0 - t / 0.06) * 0.5
+		data[i] = hum + clank
+	return data
+
+
+## Станция: «динь-дон» — два колокольчика с мягким звоном.
+func _syn_gondola_bell() -> PackedFloat32Array:
+	var n: int = int(1.1 * RATE)
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	for i in n:
+		var s: float = float(i) / float(RATE)
+		var v: float = 0.0
+		for note in [[0.0, 988.0], [0.42, 784.0]]:
+			var dt: float = s - float(note[0])
+			if dt < 0.0:
+				continue
+			var f: float = float(note[1])
+			v += (sin(TAU * f * dt) + 0.35 * sin(TAU * f * 2.01 * dt)) * exp(-dt * 4.5) * 0.32
+		data[i] = v
+	return data
+
+
+## Касса проката: «дзынь!» — две монетки и звонок.
+func _syn_coin() -> PackedFloat32Array:
+	var n: int = int(0.45 * RATE)
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	for i in n:
+		var s: float = float(i) / float(RATE)
+		var v: float = 0.0
+		for note in [[0.0, 1319.0], [0.09, 1976.0]]:
+			var dt: float = s - float(note[0])
+			if dt >= 0.0:
+				v += sin(TAU * float(note[1]) * dt) * exp(-dt * 9.0) * 0.35
+		data[i] = v
+	return data
+
+
+## Новый рекорд на табло: «та-да-да-а!» — три ноты вверх, последняя длинная.
+func _syn_fanfare() -> PackedFloat32Array:
+	var n: int = int(1.15 * RATE)
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var notes: Array = [[0.0, 0.14, 523.0], [0.15, 0.14, 659.0], [0.30, 0.8, 784.0]]
+	for i in n:
+		var s: float = float(i) / float(RATE)
+		var v: float = 0.0
+		for nt in notes:
+			var dt: float = s - float(nt[0])
+			if dt < 0.0 or dt > float(nt[1]):
+				continue
+			var f: float = float(nt[2])
+			var sq: float = 1.0 if sin(TAU * f * dt) >= 0.0 else -1.0
+			var env: float = minf(1.0, dt * 60.0) * (1.0 - dt / float(nt[1])) ** 0.6
+			v += (sq * 0.18 + sin(TAU * f * 2.0 * dt) * 0.1) * env
+		data[i] = v
 	return data
 
 

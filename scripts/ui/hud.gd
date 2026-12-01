@@ -903,6 +903,9 @@ func _compute_hint(_pos: Vector2) -> String:
 	var kind: String = String(tg["kind"])
 	if kind == player.ET_TERMINAL_OFF:
 		return HINT_TERMINAL
+	if kind == player.ET_RENTAL:
+		_hint_target = _cell_rect(tg["cell"])
+		return String(tg["node"].hint())
 	if kind == player.ET_GONDOLA:
 		_hint_target = Rect2()
 		if bool(tg.get("riding", false)):
