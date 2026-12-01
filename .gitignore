@@ -12,3 +12,6 @@ build/
 worlds/_prompt.md
 worlds/draft.json
 worlds/*.preview.png
+
+# Записи и монтаж видео (tools/video) — не в репозиторий
+videos/

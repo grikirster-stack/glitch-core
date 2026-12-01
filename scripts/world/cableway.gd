@@ -348,6 +348,7 @@ func call_to(c: Vector2i) -> String:
 
 func _go(cab: Dictionary, goal: Vector2i) -> void:
 	cab["goal"] = goal
+	cab.erase("halt")
 	cab["st"] = ST_GO
 	cab["wait"] = 0.0
 	departures += 1
@@ -373,6 +374,7 @@ func note_jump(p, tiles: float, crashed: bool) -> void:
 	if not crashed and tiles > float(rec_jump[0]) + 0.05:
 		rec_jump = [snappedf(tiles, 0.1), nick]
 		_record(p, "Рекорд курорта: прыжок %d м!" % roundi(tiles))
+	_redraw_boards()
 	_changed()
 
 
@@ -386,7 +388,16 @@ func note_speed(p, kmh: int) -> void:
 	if kmh > int(rec_speed[0]):
 		rec_speed = [kmh, nick]
 		_record(p, "Рекорд курорта: скорость %d км/ч!" % kmh)
+	_redraw_boards()
 	_changed()
+
+
+## Табло перерисовываются только по событию (и мигают после рекорда): «БУМ!» и
+## «последний заезд» без рекорда тоже должны появиться сразу.
+static func _redraw_boards() -> void:
+	for m in World.machines.values():
+		if is_instance_valid(m) and String(m.kind) == "Scoreboard":
+			m.queue_redraw()
 
 
 func _record(p, text: String) -> void:
@@ -451,8 +462,19 @@ func _tick(cab: Dictionary, dt: float, authority: bool) -> void:
 			return
 		var goal_p: float = float(w["cum"][gi])
 		var p: float = float(w["p"])
-		var np: float = move_toward(p, goal_p, Balance.CABIN_SPEED * dt)
+		# Остановка по пути: промежуточная опора у площадки — там можно выйти и сесть.
+		var hi: int = _next_halt(line, w["cum"], p, goal_p)
+		var to_p: float = goal_p if hi < 0 else float(w["cum"][hi])
+		var np: float = move_toward(p, to_p, Balance.CABIN_SPEED * dt)
 		_put(cab, w, np)
+		if hi >= 0 and absf(np - to_p) < 0.01:
+			cab["st"] = ST_STOP
+			cab["wait"] = 0.0
+			if authority:
+				cab["halt"] = true   # хост: постоять HALT_WAIT и ехать дальше к goal
+				sound(cabin_floor(cab) - Vector2(0.0, CAB_H * 0.5), "gondola_bell", -9.0, 1.15)
+				_changed()
+			return
 		if absf(np - goal_p) < 0.01:
 			cab["st"] = ST_STOP
 			cab["wait"] = 0.0
@@ -469,6 +491,11 @@ func _tick(cab: Dictionary, dt: float, authority: bool) -> void:
 	if not authority:
 		return
 	cab["wait"] = float(cab["wait"]) + dt
+	if bool(cab.get("halt", false)):
+		# Остановка по пути: постояла — едет дальше, к той же цели (с седоками и без).
+		if float(cab["wait"]) >= Balance.CABIN_HALT_WAIT:
+			_go(cab, cab["goal"])
+		return
 	var auto: bool = powered(cab)
 	var n: int = riders(cab)
 	if not auto and n == 0:
@@ -485,6 +512,31 @@ func _tick(cab: Dictionary, dt: float, authority: bool) -> void:
 	var total: float = float(w2["cum"][line2.size() - 1])
 	var to_end: Vector2i = line2[line2.size() - 1] if float(w2["p"]) <= total * 0.5 else line2[0]
 	_go(cab, to_end)
+
+
+## Ближайшая остановка между p и goal_p (индекс опоры в line, −1 — нет): промежуточная
+## опора, у которой можно выйти на площадку (Balance.CABIN_HALT_WAIT стоянки).
+func _next_halt(line: Array, cum: Array, p: float, goal_p: float) -> int:
+	var best: int = -1
+	var best_d: float = INF
+	for i in range(1, line.size() - 1):
+		var ci: float = float(cum[i])
+		if absf(ci - p) < 0.5 or absf(ci - goal_p) < 0.5:
+			continue
+		if (ci - p) * (goal_p - p) <= 0.0 or absf(ci - p) > absf(goal_p - p):
+			continue
+		if absf(ci - p) < best_d and halt_ok(line[i]):
+			best_d = absf(ci - p)
+			best = i
+	return best
+
+
+## У опоры c есть куда выйти: твёрдый пол под ней или рядом (площадка, перрон).
+static func halt_ok(c: Vector2i) -> bool:
+	for dx in [-1, 0, 1]:
+		if World.is_solid_cell(c + Vector2i(dx, 1)):
+			return true
+	return false
 
 
 func _changed() -> void:

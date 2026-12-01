@@ -905,6 +905,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		return HINT_TERMINAL
 	if kind == player.ET_RENTAL:
 		_hint_target = _cell_rect(tg["cell"])
+		# Телефон: плашка «Забрать прокат» (тап — в руку), взять напрокат — кнопка [E],
+		# выбрать санки, лыжи или доску — тап по прокату в режиме стройки (как поворот).
+		if UI.touch_on:
+			var th: String = String(tg["node"].touch_hint())
+			return ("Забрать прокат · " + th) if _can_show_pickup(tg["node"]) else th
 		return String(tg["node"].hint())
 	if kind == player.ET_GONDOLA:
 		_hint_target = Rect2()

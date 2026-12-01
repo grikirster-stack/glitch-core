@@ -86,7 +86,7 @@ func _draw() -> void:
 	var col: Color = C_TITLE
 	if String(last[0]) == "jump":
 		if bool(last[3]):
-			line = "ОЙ! %s УПАЛ С %d м" % [String(last[2]).to_upper(), roundi(float(last[1]))]
+			line = "БУМ! %s · %d м" % [String(last[2]).to_upper(), roundi(float(last[1]))]
 			col = C_RED
 		else:
 			line = "ПОСЛЕДНИЙ %d м · %s" % [roundi(float(last[1])), String(last[2])]

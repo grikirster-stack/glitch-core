@@ -45,7 +45,19 @@ static func room_ok(c: Vector2i) -> bool:
 
 func hint() -> String:
 	var id: int = gear()
-	return "[E] — взять %s за %d рыбок · ПКМ — выбрать" % [DB.item_name(id).to_lower(), price(id)]
+	return "[E] — взять %s за %s · ПКМ — выбрать" % [DB.item_name(id).to_lower(), fish(price(id), true)]
+
+
+## Телефон: выбрать — тап по прокату в режиме стройки (как поворот), взять — кнопка [E].
+func touch_hint() -> String:
+	var id: int = gear()
+	return "[E] — %s за %s" % [DB.item_name(id).to_lower(), fish(price(id), true)]
+
+
+## «3 рыбки», «5 рыбок»; acc — после «за» («за 1 рыбку»).
+static func fish(n: int, acc: bool = false) -> String:
+	var forms: PackedStringArray = ["рыбку" if acc else "рыбка", "рыбки", "рыбок"]
+	return "%d %s" % [n, Lore._plural(n, forms)]
 
 
 func _draw() -> void:
@@ -79,7 +91,7 @@ func _draw() -> void:
 	var tex: Texture2D = DB.item_texture(gear())
 	if tex != null:
 		draw_texture_rect(tex, Rect2(win.position + Vector2(3.0, 0.0), Vector2(16.0, 16.0)), false)
-	draw_string(font, Vector2(r.position.x + 5.0, r.end.y - 3.0), "%d рыбок" % price(gear()),
+	draw_string(font, Vector2(r.position.x + 5.0, r.end.y - 3.0), fish(price(gear())),
 			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 6.0, 7, Color("#FFF1A8"))
 
 

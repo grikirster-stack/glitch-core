@@ -629,7 +629,17 @@ var _run_top: float = 0.0
 
 func _tick_ski_records(dt: float) -> void:
 	var cw: Cableway = World.cableway
-	if cw == null or ski_gear() == 0 or house != null or riding >= 0 or net_ride:
+	if cw == null:
+		return
+	# Разбился в полёте: рюкзак уже в могилке (санок в руке нет) — заезд всё равно на табло.
+	if dead and _jr_from.is_finite():
+		var crash: float = absf(global_position.x - _jr_from.x) / float(World.TILE)
+		if _jr_air >= Balance.JUMP_MIN_AIR and crash >= Balance.JUMP_MIN_TILES:
+			cw.note_jump(self, crash, true)
+		_jr_from = Vector2.INF
+		_run_top = 0.0
+		return
+	if ski_gear() == 0 or house != null or riding >= 0 or net_ride:
 		_jr_from = Vector2.INF
 		_run_top = 0.0
 		return
@@ -2391,8 +2401,8 @@ func _rent(m: SkiRental) -> void:
 	var cost: int = SkiRental.price(id)
 	var free: bool = Game.scenario_mode and not Game.fish_in_scenario
 	if not free and not Profile.spend_fish(cost):
-		_notify("Нужно %d рыбок, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы" % [
-				cost, Profile.read_fish()], Color(1.0, 0.75, 0.55))
+		_notify("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы" % [
+				SkiRental.fish(cost), Profile.read_fish()], Color(1.0, 0.75, 0.55))
 		return
 	if not free:
 		Game.fish_changed.emit(Profile.read_fish())
@@ -2412,7 +2422,7 @@ func _rent(m: SkiRental) -> void:
 			return
 		_select_item(id)
 	Sfx.play_at("coin", m.global_position, -6.0)
-	_notify("Прокат: %s за %d рыбок — катись с горки!" % [what, cost], Color(1.0, 0.86, 0.5), id)
+	_notify("Прокат: %s за %s — катись с горки!" % [what, SkiRental.fish(cost, true)], Color(1.0, 0.86, 0.5), id)
 
 
 # --- Канатка (docs/ski.md, пакет 2): гондола. Сесть и выйти решает свой герой (как
@@ -2448,7 +2458,7 @@ func _ride_board(cab: Dictionary) -> void:
 	_sfx_self("place", -12.0, 1.4)
 	if not _ride_tip:
 		_ride_tip = true
-		_notify("Ты в гондоле! Сейчас поедет на другой конец каната. E — выйти на опоре, пробел — выпрыгнуть",
+		_notify("Ты в гондоле! Едет до конца каната и стоит у площадок по пути. E — выйти на остановке, пробел — выпрыгнуть",
 				Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
 
 
@@ -3298,6 +3308,7 @@ func _die() -> void:
 		World.add_grave(Graves.make(global_position, who, Avatar.resolve(look, Profile.Look.COLOR),
 				Game.day_number, last_cause))
 	last_cause = ""
+	queue_redraw()
 	died.emit()
 
 
@@ -3379,6 +3390,10 @@ func _works_ahead() -> bool:
 
 
 func _draw() -> void:
+	# Погиб — на месте только могилка и мешок: тело не стоит столбиком до возрождения
+	# (у прокси хоста и марионеток кадр не перерисовывался — котик «стоял» 15 с, съёмка курорта).
+	if dead:
+		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
 	var lay: Dictionary = body_layout()
@@ -4029,6 +4044,7 @@ func net_apply_own(d: Dictionary) -> void:
 		vel = Vector2.ZERO
 		task_progress = 0.0
 		mining_progress = 0.0
+		queue_redraw()
 		died.emit()
 	elif dead and not now_dead:
 		dead = false
@@ -4069,7 +4085,10 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	facing = -1 if (flags & NetCodec.PF_FACING_LEFT) != 0 else 1
 	on_ground = (flags & NetCodec.PF_ON_GROUND) != 0
 	hiding = (flags & NetCodec.PF_HIDING) != 0
+	var was_dead: bool = dead
 	dead = (flags & NetCodec.PF_DEAD) != 0
+	if dead != was_dead:
+		queue_redraw()
 	net_sprint = (flags & NetCodec.PF_SPRINT) != 0
 	if (flags & NetCodec.PF_HIT) != 0 and _hit_flash <= 0.0:
 		_hit_flash = HIT_FLASH
