@@ -425,7 +425,7 @@ def phase_show(tim, kira):
     cam(tim, at=[(SCOREBOARD[0] + 8) * 16, 52 * 16], zoom=2.2, smooth=3)
     mark(tim, "рекорд Тима")
     tim.act([{"wait": 5.0}])
-    # 6. Кира вернулась (после могилки) — сноуборд и элитры: улетает и садится мягко.
+    # 6. Кира (Кир) вернулся (после могилки) — сноуборд и элитры: улетает и садится мягко.
     deadline = time.time() + 120
     while kira.status().get("diag", {}).get("dead") and time.time() < deadline:
         time.sleep(1.0)

@@ -37,8 +37,8 @@
 | Парящий остров среди планет | Островок звездочёта, а в конце — телескоп Звёздочки: миры-планеты в окуляре и падающая звезда |
 
 Реплики (голоса MiniMax): рассказчица — Russian_BrightHeroine, Зелёнчик —
-Russian_ReliableMan (чуть выше), Тим — Russian_Bad-temperedBoy, Кира —
-Russian_HandsomeChildhoodFriend, Радужный кот — Russian_AttractiveGuy (медленно, с эхом).
+Russian_ReliableMan (чуть выше), Тим — Russian_Bad-temperedBoy, Кир (Кира) —
+Spanish_EnergeticBoy, Радужный кот — Russian_AttractiveGuy (медленно, с эхом).
 Полный текст — `tools/video/star_director.py` (LINES).
 
 Чему учит: белый луч и призма (три цвета), рычаг и задержки как «провода с часиками»,
