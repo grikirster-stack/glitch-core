@@ -368,9 +368,10 @@ const SKI_BRAKE: float = 700.0       ## S или стрелка против х�
 const SKI_AIR_BRAKE: float = 160.0   ## стрелка против хода в полёте, px/с²
 const SKI_LAUNCH_MIN: float = 140.0  ## медленнее этого с горки не подбрасывает, px/с
 ## Канатка (docs/ski.md, пакет 2): опоры, трос, гондола, лифт.
-const CABLE_RANGE: float = 24.0      ## канат между опорами — не длиннее, клеток
+const CABLE_RANGE: float = 32.0      ## канат между опорами — не длиннее, клеток
 const CABIN_SPEED: float = 80.0      ## гондола по канату, px/с (лифт — так же)
-const CABIN_RIDE_WAIT: float = 2.0   ## сел или приехал с седоком — через столько с едет дальше
+const CABIN_RIDE_WAIT: float = 2.0   ## сел в стоящую — через столько с едет
+const CABIN_ARRIVE_WAIT: float = 4.0 ## приехал с седоком — стоит столько с (успеть выйти), потом назад
 const CABIN_AUTO_WAIT: float = 2.5   ## автоматика (луч в опору): стоянка на конце, с
 const CABLE_SYNC: float = 0.5        ## хост шлёт гондолы в пути не реже, с
 ## Курорт (docs/ski.md, пакет 3): прокат за рыбок и рекорды табло.

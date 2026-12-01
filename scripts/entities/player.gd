@@ -2422,7 +2422,7 @@ var riding: int = -1
 ## Прокси: владелец едет в гондоле (IF_RIDE).
 var net_ride: bool = false
 ## До гондолы дотягиваются E, px от кабинки.
-const CABIN_REACH: float = 8.0
+const CABIN_REACH: float = 12.0
 var _ride_tip: bool = false
 
 

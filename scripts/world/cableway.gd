@@ -461,6 +461,8 @@ func _tick(cab: Dictionary, dt: float, authority: bool) -> void:
 				cab["b"] = line[1]
 				cab["f"] = 0.0
 			if authority:
+				# Седок успевает выйти: на конце стоянка дольше, чем после посадки.
+				cab["wait"] = Balance.CABIN_RIDE_WAIT - Balance.CABIN_ARRIVE_WAIT
 				sound(cabin_floor(cab) - Vector2(0.0, CAB_H * 0.5), "gondola_bell", -6.0)
 				_changed()
 		return
