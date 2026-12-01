@@ -5,6 +5,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Клиент стоит у рычага и жмёт E: у хоста рычаг включён (команда идёт прокси), дверь
 ## открылась целиком; у клиента — тот же рычаг (net_state), тонкий луч за рычагом
 ## (свой перестроенный луч) и открытая дверь (дельты тайлов). Ещё E — всё обратно.
+## Пакет 2: вместо рычага — нажимная плитка; котик клиента встал — дверь открыта и у
+## хоста, и у клиента; сошёл — закрылась. Нота пианино «СИ» (dir 6) доходит до клиента.
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -43,6 +45,30 @@ func run_host() -> void:
 	ok("хост: дверь закрылась", await wait_until(func() -> bool:
 		return World.get_tile(door_x, _o.y) == IDs.T.LIGHT_DOOR, 3.0))
 	await barrier("closed")
+	# Пакет 2: нажимная плитка вместо рычага (на неё ставим котика клиента) и пианино
+	# с нотой «СИ» (dir 6 — свой байт net_state: в общем помещается только 0..3).
+	var old = World.machines.get(lever_c)
+	World.machines.erase(lever_c)
+	if old != null and is_instance_valid(old):
+		old.queue_free()
+	World.beams.note_machines()
+	MachineBase.place_machine("Plate", lever_c)
+	var piano_c: Vector2i = _o + Vector2i(13, 0)
+	MachineBase.place_machine("Piano", piano_c)
+	var pn: MeowPiano = World.machines.get(piano_c) as MeowPiano
+	pn.dir = 6
+	pn._on_turned()
+	await wait(0.4)
+	await barrier("plate_built")
+	var pl: PressurePlate = World.machines.get(lever_c) as PressurePlate
+	ok("клиент встал на плитку", await teleport_proxy(p0, World.cell_to_world(lever_c) + Vector2(0.0, -3.0), 8.0))
+	ok("хост: котик клиента на плитке — луч прошёл, дверь открыта", await wait_until(func() -> bool:
+		return pl != null and pl.on and _door_open(door_x, _o.y), 4.0))
+	await barrier("plate_on")
+	ok("клиент сошёл с плитки", await teleport_proxy(p0, World.cell_to_world(lever_c + Vector2i(2, 0)) + Vector2(0.0, -3.0), 8.0))
+	ok("хост: плитка отпущена, дверь закрылась", await wait_until(func() -> bool:
+		return pl != null and not pl.on and World.get_tile(door_x, _o.y) == IDs.T.LIGHT_DOOR, 4.0))
+	await barrier("plate_off")
 	await barrier("done")
 	share_clear(["logic"])
 	finish()
@@ -82,6 +108,17 @@ func run_client(_i: int) -> void:
 		return World.get_tile(door_x, y) == IDs.T.LIGHT_DOOR, 4.0))
 	await barrier("closed")
 	clear_input()
+	await barrier("plate_built")
+	ok("c0: плитка и пианино с нотой «СИ» пришли (net_state)", await wait_until(func() -> bool:
+		var pn = World.machines.get(Vector2i(int(s[0]) + 13, y))
+		return World.machines.get(lever_c) is PressurePlate and pn is MeowPiano and int(pn.dir) == 6, 5.0))
+	var pl: PressurePlate = World.machines.get(lever_c) as PressurePlate
+	ok("c0: стою на плитке — она нажата, дверь открыта", await wait_until(func() -> bool:
+		return pl != null and pl.on and _door_open(door_x, y), 6.0))
+	await barrier("plate_on")
+	ok("c0: сошёл — плитка отпущена, дверь закрыта", await wait_until(func() -> bool:
+		return pl != null and not pl.on and World.get_tile(door_x, y) == IDs.T.LIGHT_DOOR, 6.0))
+	await barrier("plate_off")
 	await barrier("done")
 	finish()
 

@@ -1,0 +1,103 @@
+class_name MeowPiano
+extends MachineBase
+## Мяу-пианино (docs/logic.md, пакет 2): луч зажёгся — котик мяукает своей нотой.
+## Нота — ПКМ по кругу: до, ре, ми, фа, соль, ля, си, до. Несколько пианино и кнопки —
+## котячий синтезатор; с огоньком и рычагами — мелодия. E — сыграть ноту самому.
+## Луч каждый считает сам — по сети нота звучит у всех без пакетов; E — звук хоста всем.
+
+const NOTES: Array[String] = ["ДО", "РЕ", "МИ", "ФА", "СОЛЬ", "ЛЯ", "СИ", "ДО"]
+const SEMI: Array[int] = [0, 2, 4, 5, 7, 9, 11, 12]
+
+var lit: bool = false
+var _lit_now: bool = false
+var _was_lit: bool = false
+## Сколько раз прозвучало (проверки).
+var plays: int = 0
+var _flash: float = 0.0
+
+
+func _init() -> void:
+	kind = "Piano"
+	z_index = 3
+	beam_passer = true
+	beam_logic = true
+	can_turn = true
+	turn_steps = NOTES.size()
+
+
+func beam_reset_inputs() -> void:
+	lit = _lit_now
+	_lit_now = false
+
+
+func beam_pass(_in_dir: int, color: int) -> Array:
+	if (color & 7) != 0:
+		_lit_now = true
+	return []
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if lit and not _was_lit:
+		play()
+	_was_lit = lit
+	if _flash > 0.0:
+		_flash = maxf(0.0, _flash - delta * 3.0)
+		queue_redraw()
+
+
+## Мяукнуть своей нотой (у себя). pitch — 2^(полутонов/12).
+func play() -> void:
+	plays += 1
+	_flash = 1.0
+	Sfx.play_at("cat_meow", global_position, -4.0, pow(2.0, float(SEMI[dir % SEMI.size()]) / 12.0))
+	queue_redraw()
+
+
+## E: сыграть самому. Хост — ещё и всем по сети (у прокси E считает хост).
+func interact(_p) -> void:
+	play()
+	if Net.is_host():
+		NetPlayers.send_sound(global_position, "cat_meow", -4.0, pow(2.0, float(SEMI[dir % SEMI.size()]) / 12.0))
+
+
+## Нота (dir 0..7) — свой байт: в общем байте флагов MachineBase помещается только 0..3.
+func net_state() -> PackedByteArray:
+	var b: PackedByteArray = super()
+	b.append(dir & 7)
+	return b
+
+
+func apply_net_state(b: PackedByteArray) -> int:
+	var o: int = super(b)
+	if o < 0 or b.size() < o + 1:
+		return -1
+	var d: int = int(b[o]) & 7
+	if d != dir:
+		dir = d
+		queue_redraw()
+	return o + 1
+
+
+func logic_hint() -> String:
+	return "Мяу-пианино, нота %s: луч — мяу · ПКМ — другая нота · [E] — сыграть" % NOTES[dir % NOTES.size()]
+
+
+func _draw() -> void:
+	# Деревянный корпус и восемь клавиш; своя — подсвечена, звучит — вспыхивает.
+	draw_rect(Rect2(-8.0, -6.0, 16.0, 14.0), C_FRAME)
+	draw_rect(Rect2(-7.0, -5.0, 14.0, 12.0), Color("#8B5A2B"))
+	for i in 8:
+		var x: float = -7.0 + float(i) * 1.75
+		var mine: bool = i == dir % 8
+		var key: Color = Color("#F2F6FB")
+		if mine:
+			key = Color("#FFD86E").lerp(Color.WHITE, _flash * 0.6)
+		draw_rect(Rect2(x, 0.0, 1.5, 7.0), key)
+	for i in [0, 1, 3, 4, 5]:
+		draw_rect(Rect2(-6.0 + float(i) * 1.75, 0.0, 1.0, 4.0), Color("#1B2330"))
+	# Ушки котика на крышке и нотка.
+	draw_rect(Rect2(-6.0, -8.0, 2.0, 2.0), C_FRAME)
+	draw_rect(Rect2(4.0, -8.0, 2.0, 2.0), C_FRAME)
+	draw_rect(Rect2(-1.0, -4.0, 1.0, 3.0), Color("#FFD86E") if lit or _flash > 0.0 else Color("#5E6B78"))
+	draw_rect(Rect2(-1.0, -2.0, 2.0, 1.0), Color("#FFD86E") if lit or _flash > 0.0 else Color("#5E6B78"))

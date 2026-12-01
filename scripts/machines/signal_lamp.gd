@@ -1,0 +1,79 @@
+class_name SignalLamp
+extends MachineBase
+## Цветная лампа (docs/logic.md, пакет 2): загорается цветом луча, который в неё бьёт
+## (и тонкого луча огонька). Выход схемы: «горит / не горит» видно издалека. Светит
+## слабо (SIGNAL_LAMP_LIGHT): ночную оборону не заменяет. Луч каждый считает сам —
+## лампа у всех в сети горит одинаково, без пакетов.
+
+## Цвет луча (маска Beams, 0 — не горит) на последнем перестроении.
+var lit_color: int = 0
+var _color_now: int = 0
+var _light: Dictionary = {}
+
+
+func _init() -> void:
+	kind = "SignalLamp"
+	z_index = 3
+	beam_passer = true
+	beam_logic = true
+
+
+func beam_reset_inputs() -> void:
+	if lit_color != _color_now:
+		lit_color = _color_now
+		_relight()
+		queue_redraw()
+	_color_now = 0
+
+
+func beam_pass(_in_dir: int, color: int) -> Array:
+	_color_now |= color & 7
+	return []
+
+
+func _relight() -> void:
+	if not _light.is_empty():
+		World.remove_light_source(_light)
+		_light = {}
+	if lit_color != 0 and is_inside_tree():
+		_light = World.add_light_source(global_position, Balance.SIGNAL_LAMP_RADIUS * float(World.TILE),
+				Balance.SIGNAL_LAMP_LIGHT)
+
+
+func _exit_tree() -> void:
+	if not _light.is_empty():
+		World.remove_light_source(_light)
+		_light = {}
+
+
+func interact(_p) -> void:
+	pass
+
+
+func logic_hint() -> String:
+	return "Цветная лампа: горит цветом луча" + (" — горит" if lit_color != 0 else " — луча нет")
+
+
+func lamp_color() -> Color:
+	var r: float = 1.0 if (lit_color & Beams.R) != 0 else 0.0
+	var g: float = 1.0 if (lit_color & Beams.G) != 0 else 0.0
+	var b: float = 1.0 if (lit_color & Beams.B) != 0 else 0.0
+	var c: Color = Color(r, g, b)
+	return c.lerp(Color.WHITE, 0.25)
+
+
+func _draw() -> void:
+	# Медный цоколь и стеклянная колба; горит — колба цвета луча и ореол.
+	draw_rect(Rect2(-5.0, 4.0, 10.0, 4.0), C_FRAME)
+	draw_rect(Rect2(-4.0, 4.0, 8.0, 2.0), Color("#C8743A"))
+	if lit_color != 0:
+		var c: Color = lamp_color()
+		draw_circle(Vector2(0.0, -3.0), 11.0, Color(c, 0.18))
+		draw_circle(Vector2(0.0, -3.0), 7.0, Color(c, 0.25))
+		draw_rect(Rect2(-4.0, -8.0, 8.0, 12.0), C_FRAME)
+		draw_rect(Rect2(-3.0, -7.0, 6.0, 10.0), c)
+		draw_rect(Rect2(-2.0, -6.0, 2.0, 3.0), c.lightened(0.6))
+	else:
+		draw_rect(Rect2(-4.0, -8.0, 8.0, 12.0), C_FRAME)
+		draw_rect(Rect2(-3.0, -7.0, 6.0, 10.0), Color("#3A4658"))
+		draw_rect(Rect2(-2.0, -6.0, 1.0, 3.0), Color("#5E6B78"))

@@ -49,6 +49,12 @@ const EMBER_FUEL_MAX: int = 8
 const BEAM_LEN_EMBER: int = 16
 ## Кнопка пропускает луч столько секунд после нажатия.
 const BUTTON_SECONDS: float = 2.0
+## Логика, пакет 2 (docs/logic.md): датчик врага, цветная лампа, салютница.
+const SENSOR_RANGE: float = 8.0          ## датчик «ВРАГ»: враг ближе стольких клеток
+const SIGNAL_LAMP_RADIUS: float = 2.5    ## свет цветной лампы, клеток (слабый, как терминал)
+const SIGNAL_LAMP_LIGHT: float = 0.25    ## сила света: фантомов не гонит, ночь не заменяет
+const LAUNCHER_COOLDOWN: float = 0.6     ## салютница: не чаще раза в столько с
+const LAUNCHER_HEIGHT: int = 7           ## салют рвётся на столько клеток выше салютницы
 ## Створка двери на луче: сколько клеток двери открываются вместе (связные соседи).
 const LIGHT_DOOR_GROUP_MAX: int = 8
 

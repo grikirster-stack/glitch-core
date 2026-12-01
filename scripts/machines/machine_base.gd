@@ -127,6 +127,17 @@ static func create(p_kind: String) -> MachineBase:
 			m = Scoreboard.new()
 		"SkiRental":
 			m = SkiRental.new()
+		# --- Логика, пакет 2: входы и выходы (docs/logic.md) ---
+		"Plate":
+			m = PressurePlate.new()
+		"Sensor":
+			m = BeamSensor.new()
+		"SignalLamp":
+			m = SignalLamp.new()
+		"Piano":
+			m = MeowPiano.new()
+		"Launcher":
+			m = FireworkLauncher.new()
 	if m != null:
 		m.kind = p_kind
 	return m
