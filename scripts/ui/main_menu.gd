@@ -1288,7 +1288,7 @@ func show_browser() -> void:
 func _build_ip_screen() -> void:
 	var page: VBoxContainer = _net_page("Подключиться по IP")
 	screens["ip"] = page
-	ip_edit = _edit("192.168.1.20, 192.168.1.20:24642 или имя компьютера")
+	ip_edit = _edit("192.168.1.20, 192.168.1.20:24642 или имя:порт")
 	ip_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
 	ip_edit.text_submitted.connect(func(_t: String) -> void: connect_by_ip())
 	page.add_child(ip_edit)
@@ -1300,8 +1300,9 @@ func _build_ip_screen() -> void:
 	_recent_box = VBoxContainer.new()
 	_recent_box.add_theme_constant_override("separation", 6)
 	page.add_child(_recent_box)
-	var hint: Label = _label("Адрес хоста виден на его экране лобби. Порт по умолчанию — %d." % Net.GAME_PORT,
-			15, DIM_COLOR)
+	var hint: Label = _label(("Адрес хоста виден на его экране лобби. Порт по умолчанию — %d. Сервер в интернете "
+			+ "(Playit и другие туннели) — имя с портом: %s; ссылку https://… можно вставить целиком.")
+			% [Net.GAME_PORT, ADDR_EXAMPLE], 15, DIM_COLOR)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(NET_W, 0)
 	page.add_child(hint)
@@ -1335,16 +1336,32 @@ func show_ip() -> void:
 	show_screen("ip")
 
 
+## Пример адреса в подсказках: имя туннеля Playit с портом (#436).
+const ADDR_EXAMPLE: String = "woody-vie.tun.ply.gg:51164"
+## Формат адреса для сообщений об ошибке.
+const ADDR_FORMAT: String = "имя:порт или IPv4:порт, например " + ADDR_EXAMPLE
+## Сколько ждать ответа DNS на имя хоста, мс.
+const DNS_TIMEOUT_MS: int = 6000
+
+
 ## Разбор адреса «Подключиться по IP» (чистая функция — таблица в menu_test):
-## IPv4[:порт] или имя хоста[:порт]. Итог: {ok, host, port, error}.
+## IPv4[:порт] или имя хоста[:порт]. Ссылку вставляют целиком (#436): схема «https://»,
+## «udp://» и хвост «/…» отбрасываются. Итог: {ok, host, port, error}.
 static func parse_address(text: String, default_port: int = Net.GAME_PORT) -> Dictionary:
 	var res: Dictionary = {"ok": false, "host": "", "port": default_port, "error": ""}
 	var s: String = text.strip_edges()
+	var scheme: int = s.find("://")
+	if scheme > 0 and s.substr(0, scheme).is_valid_identifier():
+		s = s.substr(scheme + 3)
+	var slash: int = s.find("/")
+	if slash >= 0:
+		s = s.substr(0, slash)
+	s = s.strip_edges()
 	if s.is_empty():
-		res["error"] = "введите адрес"
+		res["error"] = "введите адрес: %s" % ADDR_FORMAT
 		return res
 	if s.count(":") > 1 or s.begins_with("["):
-		res["error"] = "IPv6 не поддерживается — введите IPv4"
+		res["error"] = "IPv6 не поддерживается — введите IPv4 или %s" % ADDR_FORMAT
 		return res
 	var h: String = s
 	var colon: int = s.find(":")
@@ -1372,7 +1389,7 @@ static func parse_address(text: String, default_port: int = Net.GAME_PORT) -> Di
 		res["error"] = "неверный IPv4: нужно четыре числа 0–255 через точку"
 		return res
 	if not _valid_hostname(h):
-		res["error"] = "недопустимый адрес «%s»" % h
+		res["error"] = "недопустимый адрес «%s» — нужно %s" % [h, ADDR_FORMAT]
 		return res
 	res["ok"] = true
 	res["host"] = h.to_lower()
@@ -1398,15 +1415,91 @@ func connect_by_ip() -> void:
 	if not bool(a["ok"]):
 		ip_error_label.text = "Адрес: " + String(a["error"])
 		return
+	ip_error_label.text = ""
 	var host: String = String(a["host"])
-	var ip: String = host
-	if not LanDiscovery.is_ipv4(host):
-		ip = IP.resolve_hostname(host, IP.TYPE_IPV4)
-		if ip == "":
-			ip_error_label.text = "Адрес: компьютер «%s» не найден" % host
-			return
 	var port: int = int(a["port"])
-	connect_to(ip, port, host if port == Net.GAME_PORT else "%s:%d" % [host, port])
+	var remember: String = host if port == Net.GAME_PORT else "%s:%d" % [host, port]
+	if LanDiscovery.is_ipv4(host):
+		connect_to(host, port, remember)
+		return
+	# Имя хоста (Playit и другие туннели, #436): DNS в фоне — меню не замирает, «Отмена»
+	# работает. Ошибка имени — своё сообщение, не «хост не отвечает».
+	_dns_seq += 1
+	var seq: int = _dns_seq
+	connect_label.add_theme_color_override("font_color", Color(0.9, 0.93, 1.0))
+	connect_label.text = "Ищу адрес «%s»…" % host
+	connect_back_button.text = "Отмена"
+	show_screen("connecting")
+	var ip: String = await _resolve_ipv4(host)
+	if seq != _dns_seq or not screens["connecting"].visible:
+		return   # отменили или начали заново
+	if ip.begins_with("!"):
+		_show_ip_error(ip.substr(1))
+		return
+	connect_to(ip, port, remember)
+
+
+## Номер текущего поиска имени: «Отмена» и новый поиск делают старый ответ ненужным.
+var _dns_seq: int = 0
+
+
+## IPv4 имени хоста без заморозки меню. Ошибка — строка с «!» в начале.
+func _resolve_ipv4(host: String) -> String:
+	var id: int = IP.resolve_hostname_queue_item(host, IP.TYPE_IPV4)
+	if id == IP.RESOLVER_INVALID_ID:
+		var direct: String = IP.resolve_hostname(host, IP.TYPE_IPV4)
+		return direct if direct != "" else "!имя «%s» не найдено (DNS) — проверь адрес и интернет" % host
+	var t0: int = Time.get_ticks_msec()
+	while IP.get_resolve_item_status(id) == IP.RESOLVER_STATUS_WAITING:
+		if Time.get_ticks_msec() - t0 > DNS_TIMEOUT_MS:
+			IP.erase_resolve_item(id)
+			return "!DNS не ответил за %d с — проверь интернет" % (DNS_TIMEOUT_MS / 1000)
+		await get_tree().process_frame
+	var status: int = IP.get_resolve_item_status(id)
+	var ip: String = IP.get_resolve_item_address(id) if status == IP.RESOLVER_STATUS_DONE else ""
+	IP.erase_resolve_item(id)
+	if ip == "" or not LanDiscovery.is_ipv4(ip):
+		if IP.resolve_hostname(host, IP.TYPE_IPV6) != "":
+			return "!у «%s» только IPv6-адрес, а игра подключается по IPv4" % host
+		return "!имя «%s» не найдено (DNS) — проверь адрес и интернет" % host
+	return ip
+
+
+## Кому обновляться, если версии разные (причина приходит от хоста, #436): протокол или
+## сборка хоста старше — обновить сервер, младше — свою игру. Иначе "".
+static func version_hint(reason: String) -> String:
+	if not reason.begins_with("версии разные"):
+		return ""
+	var re: RegEx = RegEx.create_from_string("(?:протокол хоста|хост) ([0-9.]+|dev), у вас ([0-9.]+|dev)")
+	var m: RegExMatch = re.search(reason)
+	if m == null:
+		return ""
+	var c: int = _version_cmp(m.get_string(1), m.get_string(2))
+	if c < 0:
+		return "У хоста версия старее — пусть обновит игру или сервер."
+	if c > 0:
+		return "У тебя версия старее — обнови игру (ссылка «скачать» внизу главного меню)."
+	return ""
+
+
+## Сравнение версий «0.13.18» и номеров протокола: −1, 0, 1. «dev» — неизвестно (0).
+static func _version_cmp(a: String, b: String) -> int:
+	if a == "dev" or b == "dev":
+		return 0
+	var pa: PackedStringArray = a.split(".")
+	var pb: PackedStringArray = b.split(".")
+	for i in maxi(pa.size(), pb.size()):
+		var x: int = int(pa[i]) if i < pa.size() else 0
+		var y: int = int(pb[i]) if i < pb.size() else 0
+		if x != y:
+			return -1 if x < y else 1
+	return 0
+
+
+## Ошибка адреса: назад на экран «По IP», причина под полем.
+func _show_ip_error(text: String) -> void:
+	ip_error_label.text = "Адрес: " + text
+	show_screen("ip")
 
 
 # ------------------------------------------------------------------ ПОДКЛЮЧЕНИЕ
@@ -1456,6 +1549,14 @@ func _on_net_failed(reason: String) -> void:
 	lobby = null
 	connect_label.add_theme_color_override("font_color", ERR_COLOR)
 	connect_label.text = "Ошибка: " + reason
+	var vh: String = version_hint(reason)
+	if vh != "":
+		connect_label.text += "\n" + vh
+	if reason == Net.R_NO_HOST:
+		# Адрес верный, но по UDP никто не ответил (#436): чаще всего сервер выключен, порт
+		# закрыт для UDP или сеть (школа, работа, мобильный) режет UDP.
+		connect_label.text += ("\nИгра ходит по UDP. Проверь, что сервер запущен и порт открыт для UDP "
+				+ "(в Playit — туннель UDP или TCP+UDP). В некоторых сетях UDP закрыт — попробуй другую сеть.")
 	connect_back_button.text = "Назад"
 	show_screen("connecting")
 
