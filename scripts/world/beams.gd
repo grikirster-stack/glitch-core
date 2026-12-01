@@ -100,6 +100,16 @@ var _receivers: Array = []
 var _emitters: Array = []
 ## Сколько построек на карте пропускают луч. 0 — одного прохода хватает (C1).
 var _passers: int = 0
+## Такт логики (docs/logic.md, пакет 3): номер — floor(game_time · LOGIC_HZ), у хоста и
+## клиентов один и тот же (часы забега приходят от хоста). Защёлка, задержка и мигалка
+## делают logic_step(такт) раз в такт и читают вход последнего перестроения луча.
+var logic_tick: int = -1
+## Сколько тактов сделано (проверки).
+var logic_steps: int = 0
+var _clocked: Array = []
+## Больше стольких тактов за кадр не догоняем: часы клиента прыгнули по пакету хоста —
+## дальше просто идём с нового места.
+const LOGIC_CATCHUP: int = 3
 
 
 func _init() -> void:
@@ -114,6 +124,40 @@ func color_at(cell: Vector2i) -> int:
 ## Пометить луч устаревшим. Само перестроение — в World._process, не чаще кадра.
 func mark_dirty() -> void:
 	dirty = true
+
+
+## Забыть картину луча (загрузка забега): клетки, сегменты и подпись. Без сброса
+## подписи перестроение того же самого мира (F5 и сразу F9) решило бы, что ничего не
+## изменилось, и оставило бы карту пустой.
+func clear() -> void:
+	cells.clear()
+	strong_cells.clear()
+	lit_doors.clear()
+	segments.clear()
+	break_points.clear()
+	_sig = 0
+	changed += 1
+	dirty = true
+
+
+## Часы логики: догнать такт по времени забега. Первый раз, после загрузки и при
+## большом скачке часов — встать на нужный такт без шагов; часы отстали назад
+## (пакет хоста) — подождать.
+func clock(game_time: float) -> void:
+	var want: int = int(floor(game_time * float(Balance.LOGIC_HZ)))
+	if logic_tick < 0 or want < logic_tick - 2 * Balance.LOGIC_HZ or want > logic_tick + 4 * Balance.LOGIC_HZ:
+		logic_tick = want
+		return
+	var n: int = 0
+	while logic_tick < want and n < LOGIC_CATCHUP:
+		logic_tick += 1
+		n += 1
+		logic_steps += 1
+		for m in _clocked:
+			if is_instance_valid(m) and not m.is_queued_for_deletion():
+				m.logic_step(logic_tick)
+	if logic_tick < want:
+		logic_tick = want
 
 
 ## Перестроить карту и сегменты. Повторяет проход, пока карта цветов меняется,
@@ -206,12 +250,15 @@ func _cells_from_segs(into: Dictionary, segs: Array) -> void:
 func note_machines() -> void:
 	_emitters.clear()
 	_receivers.clear()
+	_clocked.clear()
 	_passers = 0
 	for m in World.machines.values():
 		if not is_instance_valid(m) or m.is_queued_for_deletion():
 			continue
 		if m.has_method("beam_emit"):
 			_emitters.append(m)
+		if m.has_method("logic_step"):
+			_clocked.append(m)
 		if m.has_method("beam_receive"):
 			_receivers.append(m)
 		# Зеркало, смеситель, призма: beam_pass и проход, пока карта не успокоится.

@@ -1,7 +1,8 @@
 class_name JournalPanel
 extends Control
 ## Журнал экспедиции (клавиша J; ADR-001, § 4.9): экипаж «Кербер-9», главы
-## журнала, обрывки из чёрных ящиков и полученные чертежи (#169).
+## журнала, обрывки из чёрных ящиков и полученные чертежи (#169). Вкладка «Тетрадь
+## схем» — готовые схемы на лучах (SchemeBook, docs/logic.md).
 ##
 ## Тексты — из `Lore` (детерминированы сидом мира), что прочитано и найдено —
 ## из `Tech` (`read_chapters`, `fragments`). Неоткрытая глава видна строкой «▒▒▒».
@@ -96,9 +97,17 @@ func _close_rect() -> Rect2:
 	return Rect2(_panel_pos() + Vector2(W - 38.0, 8.0), Vector2(30.0, 30.0))
 
 
+## Вкладка «Тетрадь схем» (N; на телефоне — отсюда): готовые схемы на лучах.
+func _schemes_rect() -> Rect2:
+	return Rect2(_panel_pos() + Vector2(W - 200.0, 8.0), Vector2(152.0, 30.0))
+
+
 func _click(pos: Vector2) -> void:
 	if _close_rect().has_point(pos):
 		close()
+		return
+	if _schemes_rect().has_point(pos):
+		UI.toggle_schemes()
 		return
 	for i in Lore.chapter_count():
 		if _chapter_rect(i).has_point(pos) and Tech.is_chapter_read(i):
@@ -115,8 +124,13 @@ func _draw() -> void:
 	draw_string(font, o + Vector2(16, 26), "ЖУРНАЛ ЭКСПЕДИЦИИ «%s»" % Lore.CREW_NAME,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"], Color(0.95, 0.9, 0.72))
 	draw_string(font, o + Vector2(16, 26), "глав %d/%d · обрывков %d" % [Tech.read_chapters.size(),
-			Lore.chapter_count(), Tech.fragments.size()], HORIZONTAL_ALIGNMENT_RIGHT, W - 72, UI.FONT["small"],
+			Lore.chapter_count(), Tech.fragments.size()], HORIZONTAL_ALIGNMENT_RIGHT, W - 232, UI.FONT["small"],
 			Color(0.65, 0.65, 0.58))
+	var sr: Rect2 = _schemes_rect()
+	draw_rect(sr, Color(0.12, 0.12, 0.10))
+	draw_rect(sr, Color(0.75, 0.68, 0.45, 0.8), false, 1.0)
+	draw_string(font, sr.position + Vector2(0, 21), "Тетрадь схем ›", HORIZONTAL_ALIGNMENT_CENTER, sr.size.x,
+			UI.FONT["small"], Color(0.95, 0.9, 0.72))
 	var cr: Rect2 = _close_rect()
 	draw_rect(cr, Color(0.12, 0.12, 0.10))
 	draw_rect(cr, Color(0.75, 0.68, 0.45, 0.8), false, 1.0)

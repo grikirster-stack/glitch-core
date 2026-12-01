@@ -7,6 +7,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## (свой перестроенный луч) и открытая дверь (дельты тайлов). Ещё E — всё обратно.
 ## Пакет 2: вместо рычага — нажимная плитка; котик клиента встал — дверь открыта и у
 ## хоста, и у клиента; сошёл — закрылась. Нота пианино «СИ» (dir 6) доходит до клиента.
+## Пакет 3: огонёк → кнопка → защёлка → задержка 0,5 с → пианино. Хост жмёт кнопку: у
+## клиента защёлка включилась (свой такт и net_state хоста), за ней луч, через задержку
+## мяукнуло пианино клиента. E хоста по защёлке — у клиента выключена сразу (счётчик E).
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -71,6 +74,27 @@ func run_host() -> void:
 	ok("хост: плитка отпущена, дверь закрылась", await wait_until(func() -> bool:
 		return pl != null and not pl.on and World.get_tile(door_x, _o.y) == IDs.T.LIGHT_DOOR, 8.0))
 	await barrier("plate_off")
+	# Пакет 3: память и время.
+	var y2: int = _o.y - 2
+	MachineBase.place_machine("Ember", Vector2i(_o.x, y2))
+	(World.machines[Vector2i(_o.x, y2)] as Ember).add_coal(2)
+	MachineBase.place_machine("Button", Vector2i(_o.x + 2, y2))
+	MachineBase.place_machine("Latch", Vector2i(_o.x + 4, y2))
+	MachineBase.place_machine("Delay", Vector2i(_o.x + 6, y2))
+	var dl: BeamDelay = World.machines.get(Vector2i(_o.x + 6, y2)) as BeamDelay
+	dl.dir = 3
+	dl._on_turned()
+	MachineBase.place_machine("Piano", Vector2i(_o.x + 8, y2))
+	await wait(0.6)
+	await barrier("time_built")
+	var bt: BeamButton = World.machines.get(Vector2i(_o.x + 2, y2)) as BeamButton
+	var lt: BeamLatch = World.machines.get(Vector2i(_o.x + 4, y2)) as BeamLatch
+	bt.press()
+	ok("хост: импульс кнопки — защёлка включилась", await wait_until(func() -> bool: return lt != null and lt.on, 2.0))
+	await barrier("latched")
+	lt.interact(null)
+	ok("хост: E — защёлка выключена", lt != null and not lt.on)
+	await barrier("unlatched")
 	await barrier("done")
 	share_clear(["logic"])
 	finish()
@@ -121,6 +145,24 @@ func run_client(_i: int) -> void:
 	ok("c0: сошёл — плитка отпущена, дверь закрыта", await wait_until(func() -> bool:
 		return pl != null and not pl.on and World.get_tile(door_x, y) == IDs.T.LIGHT_DOOR, 12.0))
 	await barrier("plate_off")
+	await barrier("time_built")
+	var y2: int = y - 2
+	var x0: int = int(s[0])
+	ok("c0: защёлка, задержка «0,5 с» и пианино пришли", await wait_until(func() -> bool:
+		var d = World.machines.get(Vector2i(x0 + 6, y2))
+		return (World.machines.get(Vector2i(x0 + 4, y2)) is BeamLatch and d is BeamDelay and int(d.dir) == 3
+				and World.machines.get(Vector2i(x0 + 8, y2)) is MeowPiano), 5.0))
+	var lt: BeamLatch = World.machines.get(Vector2i(x0 + 4, y2)) as BeamLatch
+	var pn: MeowPiano = World.machines.get(Vector2i(x0 + 8, y2)) as MeowPiano
+	var plays0: int = pn.plays if pn != null else 0
+	ok("c0: хост нажал кнопку — защёлка включилась и у клиента, за ней луч", await wait_until(func() -> bool:
+		return lt != null and lt.on and World.beams.color_at(Vector2i(x0 + 5, y2)) == Beams.R, 4.0))
+	ok("c0: через задержку мяукнуло пианино клиента (свой такт)", await wait_until(func() -> bool:
+		return pn != null and pn.plays > plays0, 4.0), "%d" % ((pn.plays - plays0) if pn != null else -1))
+	await barrier("latched")
+	ok("c0: E хоста по защёлке — у клиента выключена сразу", await wait_until(func() -> bool:
+		return lt != null and not lt.on, 1.2))
+	await barrier("unlatched")
 	await barrier("done")
 	finish()
 

@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Автозагрузка интерфейса: HUD, окно инвентаря, журнал (J), пауза (ESC, #119),
+## Автозагрузка интерфейса: HUD, окно инвентаря, журнал (J), тетрадь схем (N), пауза (ESC, #119),
 ## проброс эффектов в мир. Телефон (#149): системная «Назад» Android — как ESC
 ## (go_back; само приложение не закрывается: application/config/quit_on_go_back = false),
 ## свернули приложение — пауза и автосохранение (app_paused). Одиночная игра
@@ -9,6 +9,8 @@ extends CanvasLayer
 var hud: HUD
 var panel: InventoryPanel
 var journal: JournalPanel
+## Тетрадь схем на лучах (N или вкладка журнала; docs/logic.md, пакет 3).
+var schemes: SchemeBook
 var pause: PauseMenu
 ## Котолёт (docs/rocket.md): окно склада и отсчёт с полётом поверх игры.
 var storage: StoragePanel
@@ -131,6 +133,7 @@ func _apply_scale() -> void:
 	place_full(hud)
 	place_full(panel, panel_scale(InventoryPanel.PANEL) / ui_scale)
 	place_full(journal, panel_scale(Vector2(JournalPanel.W, JournalPanel.H)) / ui_scale)
+	place_full(schemes, panel_scale(Vector2(SchemeBook.W, SchemeBook.H)) / ui_scale)
 	place_full(storage, panel_scale(Vector2(StoragePanel.W, StoragePanel.H)) / ui_scale)
 	place_full(telescope)
 	place_full(flight)
@@ -143,6 +146,7 @@ func open_craft(item_id: int) -> void:
 	if player == null:
 		return
 	journal.close()
+	schemes.close()
 	if not panel.visible:
 		panel.open(player)
 	panel.focus_recipe(item_id)
@@ -170,6 +174,8 @@ func _ready() -> void:
 	add_child(panel)
 	journal = JournalPanel.new()
 	add_child(journal)
+	schemes = SchemeBook.new()
+	add_child(schemes)
 	storage = StoragePanel.new()
 	add_child(storage)
 	telescope = TelescopeView.new()
@@ -199,9 +205,10 @@ func go_back() -> void:
 		return
 	if pause.visible:
 		pause.back()
-	elif panel.visible or journal.visible or storage.visible or telescope.visible:
+	elif panel.visible or journal.visible or schemes.visible or storage.visible or telescope.visible:
 		panel.close()
 		journal.close()
+		schemes.close()
 		storage.close()
 		telescope.close()
 	elif pause.can_pause():
@@ -281,6 +288,11 @@ func _input(event: InputEvent) -> void:
 		elif k.keycode == KEY_J:
 			toggle_journal()
 			get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_N:   # тетрадь схем на лучах
+			toggle_schemes()
+			get_viewport().set_input_as_handled()
+		elif schemes.visible and schemes.key(k.keycode):
+			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_K and pause.can_pause():   # навыки котика (Skills)
 			pause.show_skills(true)
 			get_viewport().set_input_as_handled()
@@ -289,9 +301,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif telescope != null and telescope.visible and telescope.key(k.keycode):
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_ESCAPE and (panel.visible or journal.visible):
+		elif k.keycode == KEY_ESCAPE and (panel.visible or journal.visible or schemes.visible):
 			panel.close()
 			journal.close()
+			schemes.close()
 			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_ESCAPE and pause.can_pause():   # окон нет — пауза (#119)
 			pause.open()
@@ -356,6 +369,7 @@ func toggle_inventory() -> void:
 	else:
 		if player:
 			journal.close()
+			schemes.close()
 			storage.close()
 			panel.open(player)
 
@@ -370,12 +384,25 @@ func toggle_journal() -> void:
 		journal.close()
 	else:
 		panel.close()
+		schemes.close()
 		journal.open()
+
+
+## N: тетрадь схем (docs/logic.md). Окно одно за раз. page ≥ 0 — открыть на этой схеме.
+func toggle_schemes(page: int = -1) -> void:
+	if schemes.visible and page < 0:
+		schemes.close()
+		return
+	panel.close()
+	journal.close()
+	storage.close()
+	schemes.open(page)
 
 
 func open_chest(c: Chest) -> void:
 	if player:
 		journal.close()
+		schemes.close()
 		panel.open_chest(player, c)
 
 
@@ -384,6 +411,7 @@ func open_storage() -> void:
 	if player:
 		panel.close()
 		journal.close()
+		schemes.close()
 		storage.open(player)
 
 
@@ -394,6 +422,7 @@ func open_telescope(p, cabin: bool = false) -> bool:
 		return false
 	panel.close()
 	journal.close()
+	schemes.close()
 	storage.close()
 	return telescope.open(p, cabin)
 
@@ -402,16 +431,17 @@ func open_telescope(p, cabin: bool = false) -> bool:
 func blocking() -> bool:
 	if Game.first_flight() and Game.mission.opened != "": return true
 	return panel.visible or journal.visible or pause.visible or (storage != null and storage.visible) \
-			or (telescope != null and telescope.visible)
+			or (telescope != null and telescope.visible) or (schemes != null and schemes.visible)
 
 
 ## Пауза (#119): ESC и кнопка «II» на телефоне. Открыт инвентарь или журнал — сначала их.
 func toggle_pause() -> void:
 	if pause.visible:
 		pause.close()
-	elif panel.visible or journal.visible:
+	elif panel.visible or journal.visible or schemes.visible:
 		panel.close()
 		journal.close()
+		schemes.close()
 	else:
 		pause.open()
 

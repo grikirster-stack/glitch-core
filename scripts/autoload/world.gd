@@ -3400,6 +3400,8 @@ func _beams_tick() -> void:
 		_light_door_wait -= get_process_delta_time()
 		if _light_door_wait <= 0.0:
 			update_light_doors()
+	# Такт логики (память и время, docs/logic.md): защёлка, задержка, мигалка.
+	beams.clock(Game.game_time)
 	if not beams.dirty:
 		return
 	var before: int = beams.changed
