@@ -576,7 +576,9 @@ func state_dict(full: bool = true) -> Dictionary:
 ## Положить состояние (загрузка, вход в сеть, Msg.CABLE у клиента). smooth — клиент:
 ## своя гондола в пути не дёргается назад на пару пикселей запоздалого кадра.
 func set_state(d: Dictionary, smooth: bool = false) -> void:
-	var full: bool = d.has("l")   # без «l» — поправка гондол в пути: канаты и рекорды прежние
+	# Без «l», но с «c» — поправка гондол в пути: канаты и рекорды прежние. Пустой
+	# словарь (старый файл без канатки) — сброс всего.
+	var full: bool = d.has("l") or not d.has("c")
 	if full:
 		links.clear()
 	for e in d.get("l", []):

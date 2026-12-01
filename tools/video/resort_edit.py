@@ -1,13 +1,16 @@
 """Монтаж ролика «Горнолыжный курорт» из записи режиссёра (resort_director.py).
 
-    python tools/video/resort_edit.py take7
+    python tools/video/resort_edit.py take7            # стройка и шоу из одного дубля
+    python tools/video/resort_edit.py take7 take8      # стройка из take7, шоу из take8
 
 Берёт videos/ski-resort/raw/<take>_build.avi (стройка, 15 к/с) и <take>_show.avi (шоу,
 30 к/с) с метками кадров (<take>_*_marks.json), озвучку videos/ski-resort/voice/*.mp3 и
 склеивает videos/ski-resort/ski_resort.mp4: стройка — таймлапс без звука игры, шоу —
 в реальном времени со звуком игры, ожидания гондолы — ускорены. Голос кладётся поверх
-всего ролика по своим отметкам (может переходить через склейку), звук игры под голосом
-приглушается (sidechain).
+всего ролика по своим отметкам (может переходить через склейку), звук игры и музыка
+(voice/music.wav, tools/video/resort_music.py) под голосом приглушаются (sidechain).
+Вертикальная версия для телефона — ski_resort_vertical.mp4 (1080×1920, кадр по центру
+на размытом фоне, заголовок сверху).
 """
 import json
 from pathlib import Path
@@ -69,11 +72,12 @@ def segment(out, src, fps_src, a, b, speed=1.0, game_vol=0.8, title=None, label=
     return dur
 
 
-def main(take):
+def main(take, take_show=None):
+    take_show = take_show or take
     mb, _ = marks(take, "build")
-    ms, _ = marks(take, "show")
+    ms, _ = marks(take_show, "show")
     build = VID / "raw" / f"{take}_build.avi"
-    show = VID / "raw" / f"{take}_show.avi"
+    show = VID / "raw" / f"{take_show}_show.avi"
     tmp = VID / "tmp"
     tmp.mkdir(exist_ok=True)
     B, S = 15, 30
@@ -118,25 +122,51 @@ def main(take):
     joined = tmp / "joined.mp4"
     subprocess.run([str(FFMPEG), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
                     "-c", "copy", str(joined)], check=True)
-    # Голос поверх: игра под голосом тише (sidechain), голос громче.
+    # Голос поверх: игра и музыка под голосом тише (sidechain), голос громче.
+    music = VID / "voice" / "music.wav"
     cmd = [str(FFMPEG), "-y", "-v", "error", "-i", str(joined)]
     for name, _ in voices:
         cmd += ["-i", str(voice(name))]
+    if music.exists():
+        cmd += ["-i", str(music)]
     parts = []
     for k, (name, t) in enumerate(voices, 1):
         ms_ = int(t * 1000)
         parts.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms_}|{ms_},volume=1.8[n{k}]")
+    keys = "[key]" if not music.exists() else "[key][key2]"
     parts.append("".join(f"[n{k}]" for k in range(1, len(voices) + 1))
-                 + f"amix=inputs={len(voices)}:normalize=0:duration=longest,apad,atrim=0:{at:.3f},asplit=2[nar][key]")
+                 + f"amix=inputs={len(voices)}:normalize=0:duration=longest,apad,atrim=0:{at:.3f},"
+                 + f"asplit={2 if not music.exists() else 3}[nar]{keys}")
     parts.append("[0:a][key]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=400[duck]")
-    parts.append("[duck][nar]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]")
+    if music.exists():
+        mi = len(voices) + 1
+        parts.append(f"[{mi}:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.20,apad,"
+                     f"atrim=0:{at:.3f},afade=t=out:st={max(0.0, at - 2.0):.2f}:d=2[mus]")
+        parts.append("[mus][key2]sidechaincompress=threshold=0.03:ratio=4:attack=30:release=600[mduck]")
+        parts.append("[duck][nar][mduck]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[a]")
+    else:
+        parts.append("[duck][nar]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]")
+    out = VID / "ski_resort.mp4"
     cmd += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[a]", "-c:v", "copy",
-            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(VID / "ski_resort.mp4")]
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)]
     subprocess.run(cmd, check=True)
+    vertical(out, VID / "ski_resort_vertical.mp4")
     print(VID / "ski_resort.mp4", round(at, 1), "с")
     for name, t in voices:
         print(f"  {t:6.1f} с  {name}")
 
 
+def vertical(src, out):
+    """Телефон, 1080×1920: кадр по центру на размытом увеличенном фоне, заголовок сверху."""
+    title = _text("Горнолыжный курорт котиков", 64, "white", "h*0.14")
+    sub = _text("Мур-Глитч · строим вдвоём по сети", 40, "0xFFD86E", "h*0.14+90")
+    vf = ("[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+          "boxblur=24:2,eq=brightness=-0.10[bg];[b]scale=1080:-2:flags=neighbor[fg];"
+          f"[bg][fg]overlay=(W-w)/2:(H-h)/2,{title},{sub}[v]")
+    subprocess.run([str(FFMPEG), "-y", "-v", "error", "-i", str(src), "-filter_complex", vf, "-map", "[v]",
+                    "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+                    "-c:a", "copy", "-movflags", "+faststart", str(out)], check=True)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "take7")
+    main(sys.argv[1] if len(sys.argv) > 1 else "take7", sys.argv[2] if len(sys.argv) > 2 else None)

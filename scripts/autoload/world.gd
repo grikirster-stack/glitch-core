@@ -459,6 +459,10 @@ func generate(p_seed: int) -> void:
 	# --- 10a''. Снежный мир: море и озёра сверху замёрзли — лёд.
 	if biome == "snow":
 		_freeze_water()
+	# --- 10a''+. Снежный край: готовый горнолыжный курорт котиков (без ГСЧ мира).
+	ski_resort = {}
+	if biome == "snow" and not WorldPack.active():
+		_place_ski_resort()
 	# --- 10a'''. Свой мир сервера: свои блоки в породе и на поверхности, постройки.
 	if WorldPack.active():
 		_place_pack_blocks()
@@ -5497,6 +5501,159 @@ func _freeze_water() -> void:
 				break
 			if DB.tile_solid(t):
 				break
+
+
+# ------------------------------------------------------------ ГОРНОЛЫЖНЫЙ КУРОРТ
+## Снежный край (docs/ski.md): готовый курорт котиков — найти, покататься и построить
+## рядом свой. Та же схема, что в ролике про курорт, только вместо котлована —
+## посадочный склон ◣: на лыжах и доске сядешь мягко, санки и перелёт — больно.
+## Место — по рельефу, без ГСЧ (мир не сдвигается): подальше от Мурграда, с другой
+## стороны от лагеря, где меньше всего копать и подсыпать. Высота — от пола gy.
+##   x0      нижняя станция (опора) и табличка; x0+3 — прокат;
+##   x0+1…7  площадка старта (ряд gy−16) на столбе x0+7; у её края — верхняя станция,
+##           огонёк x0+4 светит через рычаг x0+2 в опору: рычаг включён — гондола
+##           ходит сама (днём огонёк горит от солнца, ночью — на угле);
+##   x0+8…17 склон ◣ на опорах x0+12 и x0+16; выкат x0+18…24 (снег) на опоре x0+20;
+##           трамплин ◢◢ (x0+24, x0+25) на опоре x0+25; край — x0+26;
+##   x0+45…49 посадочный склон ◣ (пять клеток до земли), за ним — ровный снег и табло;
+##   x0+58   лифт: опоры внизу и вверху, башня x0+59. Канат над всем курортом.
+const SKI_WIDTH: int = 62          # от x0−1 до x0+60
+const SKI_TOP: int = 16            # площадка старта — на столько выше пола
+var ski_resort: Dictionary = {}    # {"x0", "gy", "rect", "pylons": [A, B, C, D]} — нет курорта: {}
+
+
+func _place_ski_resort() -> void:
+	ski_resort = {}
+	var site: Vector2i = _ski_site()
+	if site.x < 0:
+		return
+	var x0: int = site.x
+	var gy: int = site.y
+	# Площадка: ровный снежный пол gy, над ним до верха постройки — воздух.
+	for x in range(x0 - 1, x0 + SKI_WIDTH - 1):
+		var old: int = surface[x]
+		for y in range(gy - SKI_TOP - 6, gy):
+			set_tile_raw(x, y, IDs.T.AIR)
+		for y in range(gy, maxi(gy + 4, old + 1)):
+			set_tile_raw(x, y, IDs.T.SNOW if y == gy else (IDs.T.DIRT if y <= gy + 3 else IDs.T.STONE))
+		surface[x] = gy
+	for i in range(tree_spots.size() - 1, -1, -1):
+		if tree_spots[i] >= x0 - 3 and tree_spots[i] <= x0 + SKI_WIDTH + 1:
+			tree_spots.remove_at(i)
+	var top: int = gy - SKI_TOP
+	# Стартовая башня и площадка.
+	for y in range(top + 1, gy):
+		set_tile_raw(x0 + 7, y, IDs.T.STONE)
+	for x in range(x0 + 1, x0 + 8):
+		set_tile_raw(x, top, IDs.T.STONE)
+	# Склон ◣, опоры под ним, выкат и трамплин.
+	for k in 10:
+		set_tile_raw(x0 + 8 + k, top + k, IDs.T.SNOW_RAMP_L)
+	for e in [[12, top + 5], [16, top + 9], [20, gy - 5], [25, gy - 7]]:
+		for y in range(int(e[1]), gy):
+			set_tile_raw(x0 + int(e[0]), y, IDs.T.STONE)
+	for x in range(x0 + 18, x0 + 25):
+		set_tile_raw(x, gy - 6, IDs.T.SNOW)
+	set_tile_raw(x0 + 24, gy - 7, IDs.T.SNOW_RAMP_R)
+	set_tile_raw(x0 + 25, gy - 8, IDs.T.SNOW_RAMP_R)
+	# Посадочный склон: горка ◣ и снег под ней до пола.
+	for k in 5:
+		var lx: int = x0 + 45 + k
+		set_tile_raw(lx, gy - 5 + k, IDs.T.SNOW_RAMP_L)
+		for y in range(gy - 4 + k, gy):
+			set_tile_raw(lx, y, IDs.T.SNOW)
+	# Башня лифта (верх — на две клетки ниже станции: там остановки нет, это угол).
+	for y in range(top + 2, gy):
+		set_tile_raw(x0 + 59, y, IDs.T.STONE)
+	# Канатка: перрон — старт (остановка) — над трамплином — лифт — дно.
+	var pa: Vector2i = Vector2i(x0, gy - 1)
+	var pb: Vector2i = Vector2i(x0, top - 1)
+	var pc: Vector2i = Vector2i(x0 + 58, top - 1)
+	var pd: Vector2i = Vector2i(x0 + 58, gy - 1)
+	for c in [pa, pb, pc, pd]:
+		MachineBase.place_machine("Pylon", c)
+	if cableway != null:
+		cableway.link(pa, pb)
+		cableway.link(pb, pc)
+		cableway.link(pc, pd)
+		cableway.add_cabin(pd)
+	MachineBase.place_machine("SkiRental", Vector2i(x0 + 3, gy - 1))
+	MachineBase.place_machine("Scoreboard", Vector2i(x0 + 53, gy - 1))
+	if MachineBase.place_machine("Lever", Vector2i(x0 + 2, top - 1)):
+		(machines[Vector2i(x0 + 2, top - 1)] as Lever).set_on(true)
+	if MachineBase.place_machine("Ember", Vector2i(x0 + 4, top - 1)):
+		var em: Ember = machines[Vector2i(x0 + 4, top - 1)] as Ember
+		em.dir = 2
+		em._on_turned()
+		em.add_coal(4)
+	_ski_sign(x0 - 2, gy, "Горнолыжный курорт",
+			"Курорт котиков! Прокат — санки, лыжи, доска за рыбок. Гондола наверх — E у опоры. Садись на склон по ходу — мягко")
+	var side: int = signi(x0 - W / 2)
+	_ski_sign(W / 2 + side * 22, surface[W / 2 + side * 22], "Курорт →" if side > 0 else "← Курорт",
+			"Горнолыжный курорт — в %d шагах: склон, трамплин и канатка" % absi(x0 - W / 2))
+	ski_resort = {"x0": x0, "gy": gy, "rect": Rect2i(x0 - 1, top - 4, SKI_WIDTH, SKI_TOP + 5),
+			"pylons": [pa, pb, pc, pd]}
+
+
+## Место курорта: (x0, пол) или (−1, −1). С другой стороны лагеря от Мурграда, не
+## ближе 40 клеток к лагерю, мимо озёр и построек; меньше всего земляных работ.
+func _ski_site() -> Vector2i:
+	var side: int = -1 if village_cell.x > W / 2 else 1
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_cost: int = 1 << 30
+	for pass_i in 2:
+		for d in range(40, W / 2 - SKI_WIDTH - 4):
+			var x0: int = W / 2 + side * d if side > 0 else W / 2 - d - SKI_WIDTH
+			if x0 < 4 or x0 + SKI_WIDTH > W - 4:
+				continue
+			if not _ski_free(x0 - 3, x0 + SKI_WIDTH + 2):
+				continue
+			var hs: Array = []
+			for x in range(x0 - 1, x0 + SKI_WIDTH - 1):
+				hs.append(surface[x])
+			hs.sort()
+			var gy: int = int(hs[hs.size() / 2])
+			if gy > SEA_LEVEL - 2 or gy - SKI_TOP - 8 < 2 or gy + 8 > H - 6:
+				continue
+			var cost: int = 0
+			for h in hs:
+				cost += absi(int(h) - gy)
+			cost += d / 8   # при равной работе — ближе к лагерю: найти легче
+			if cost < best_cost:
+				best_cost = cost
+				best = Vector2i(x0, gy)
+		if best.x >= 0:
+			return best
+		side = -side   # с той стороны места нет — по другую, за Мурградом
+	return best
+
+
+func _ski_free(a: int, b: int) -> bool:
+	for z in _pack_keepout():
+		if a < int(z.y) + 12 and b > int(z.x) - 12:
+			return false
+	for l in lakes:
+		if a < int(l[0]) + int(l[1]) + 6 and b > int(l[0]) - 6:
+			return false
+	for x in range(maxi(0, a), mini(W, b)):
+		for y in range(maxi(0, surface[x] - 8), mini(H, surface[x] + 2)):
+			var t: int = get_tile(x, y)
+			if t == IDs.T.WATER or t == IDs.T.ICE or t == IDs.T.LAVA:
+				return false
+	return true
+
+
+func _ski_sign(x: int, g: int, title: String, notice: String) -> void:
+	var cx: int = clampi(x, 2, W - 3)
+	if get_tile(cx, g - 1) != IDs.T.AIR:
+		return
+	var sign: RuinSign = RuinSign.new()
+	sign.title = title
+	sign.notice = notice
+	sign.z_index = 2
+	sign.position = cell_to_world(Vector2i(cx, g - 1))
+	add_world_node(sign)
+	village_signs.append(sign)
 
 
 # ------------------------------------------------------------ ЛИАНЫ
