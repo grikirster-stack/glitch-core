@@ -111,7 +111,35 @@ VIDEOS = {
             [37.1, "Победа: рудный клубок и домой"],
         ],
     },
+    "star-seed": {
+        "name": "star_seed",
+        "main": "star_seed.mp4",
+        "game": "tmp/joined.mp4",
+        # Крючок, голоса и главы — из монтажа (star_edit.py пишет edit.json): кадры сцен
+        # меняются от дубля к дублю.
+        "edit": "edit.json",
+        "hook_crop": (640, 330, 1.25),   # пробуждение Мурлита крупно
+        "hook_text": ["ПРОСНИСЬ,", "МУРЛИТ!"],
+        "music": "voice/fly.wav",
+        "music_from": 20.0,
+        "outro_title": "ЗЕЛЁНЧИК ДОЛЕТЕЛ ДОМОЙ!",
+        "outro_big": "СТАВЬ ЛАЙК!",
+        "cats": ("zel_stand", "kira_stand"),
+        "vertical": ("Звёздное зёрнышко", "Мур-Глитч · сказка про Зелёнчика"),
+        "cover": "youtube/thumb_shorts.jpg",
+        "hook_say": "Проснись, Мурлит!",
+        "outro_say": "Понравилась сказка про Зелёнчика? Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые приключения котиков Мурры!",
+    },
 }
+
+
+def cfg_of(key):
+    """Конфиг ролика; поля из edit.json монтажа (крючок, голоса, главы) — поверх."""
+    cfg = dict(VIDEOS[key])
+    if "edit" in cfg:
+        cfg.update(json.loads((ROOT / "videos" / key / cfg["edit"]).read_text(encoding="utf-8")))
+    return cfg
 
 
 def run(cmd):
@@ -302,7 +330,7 @@ def srt(cues, out):
 
 def make_srt(key, t0, dm):
     """Субтитры по голосу: реплика крючка, голос ролика со сдвигом t0, реплика концовки."""
-    cfg = VIDEOS[key]
+    cfg = cfg_of(key)
     vid = ROOT / "videos" / key
     cues = [(0.25, duration(vid / "voice" / "yt_hook.mp3"), cfg["hook_say"])]
     for name, t, text in cfg["voices"]:
@@ -312,7 +340,7 @@ def make_srt(key, t0, dm):
 
 
 def main(key):
-    cfg = VIDEOS[key]
+    cfg = cfg_of(key)
     vid = ROOT / "videos" / key
     yt = vid / "youtube"
     tmp = yt / "tmp"

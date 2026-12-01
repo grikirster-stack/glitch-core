@@ -1253,8 +1253,11 @@ func _threats() -> Array:
 ##                                          ok — червь побеждён (уполз); at — где был в последний раз;
 ##                                          hits — удары, что сняли здоровье (у клиента 0: считает хост);
 ##                                          bitten — через сколько с укусил при wait_hit (−1 — нет).
+##   {"rocket": ±1, "until_row": r, "max": 8, "gap": 0.5} — взлёт на элитрах с фейерверками: ↑ и
+##                                          сторона ±1 зажаты, F — раз в gap с, пока ряд героя > until_row;
+##   {"face": ±1}                         — повернуться лицом влево (−1) или вправо (1), не сходя с места.
 const MACROS: Array = ["goto", "dig", "place", "shape", "use", "turn", "select", "hold", "wait_cabin", "tower", "wait",
-		"glide", "board", "ride", "fight"]
+		"glide", "board", "ride", "fight", "rocket", "face"]
 var _macro_log: Array = []
 var _trace = null
 var _macro_abort: bool = false
@@ -1356,6 +1359,19 @@ func _run_macro(a: Dictionary) -> void:
 			if float(a.get("wait_hit", 0.0)) > 0.0:
 				res["bitten"] = snappedf(_fight_bitten, 0.01)
 			res["hurt"] = _fight_hurt.duplicate()
+		"rocket":
+			res["ok"] = 1 if await _m_rocket(int(a["rocket"]), int(a.get("until_row", -1000)), float(a.get("max", 8.0)),
+					float(a.get("gap", 0.5))) else 0
+			res["at"] = [_hero_cell().x, _hero_cell().y]
+		"face":
+			var fk: int = KEY_D if int(a["face"]) > 0 else KEY_A
+			for k in 2:
+				_apply_input({fk: true}, _cur_mouse, {})
+				await _frame()
+			_apply_input({}, _cur_mouse, {})
+			for k in 6:
+				await _frame()
+			res["ok"] = 1
 		"wait":
 			var tw: float = 0.0
 			_apply_input({}, _cur_mouse, {})
@@ -1365,6 +1381,29 @@ func _run_macro(a: Dictionary) -> void:
 	_apply_input({}, _cur_mouse, {})
 	_macro_log.append(res)
 	_remaining = 0.0
+
+
+## Взлёт на фейерверках: ↑ и сторона зажаты, F — короткими нажатиями раз в gap с.
+## true — герой поднялся выше ряда until_row.
+func _m_rocket(side: int, until_row: int, maxt: float, gap: float) -> bool:
+	var t: float = 0.0
+	var next_f: float = 0.0
+	var sk: int = KEY_D if side > 0 else KEY_A
+	while t < maxt and not _macro_abort:
+		if player.dead:
+			return false
+		if _hero_cell().y <= until_row:
+			_apply_input({}, _cur_mouse, {})
+			return true
+		var keys: Dictionary = {KEY_W: true, sk: true}
+		if t >= next_f:
+			keys[KEY_F] = true
+			if t >= next_f + 0.05:
+				next_f = t + gap
+		_apply_input(keys, _cur_mouse, {})
+		t += await _frame()
+	_apply_input({}, _cur_mouse, {})
+	return _hero_cell().y <= until_row
 
 
 func _frame() -> float:
@@ -1883,8 +1922,75 @@ func _setup(s: Dictionary) -> void:
 			var invops: GDScript = load("res://scripts/net/inv_ops.gd")
 			invops.send(load("res://scripts/net/net_codec.gd").InvOp.SKILLS, {"v": _skills_db.pack(sk)})
 		player.hp = player.max_hp()
+	# --- Съёмка роликов (tools/video/film_fx.gd): облачка реплик, вход в дом, телескоп.
+	if s.has("say_colors"):
+		for k in s["say_colors"]:
+			_film().edge_colors[String(k)] = Color(String(s["say_colors"][k]))
+	if s.has("say"):
+		var sv = s["say"]
+		for one in (sv if sv is Array else [sv]):
+			_film().say(String(one.get("who", "")), String(one.get("text", "")), float(one.get("t", 4.0)))
+	if s.has("hush"):
+		_film().hush()
+	if s.has("house"):
+		# Войти в дом жителя (номер в Village.NPCS): своему герою — как E у двери.
+		for hs in world.get("village_houses"):
+			if is_instance_valid(hs) and int(hs.owner_index()) == int(s["house"]):
+				player.call("_enter_house", hs)
+				break
+	if s.has("telescope"):
+		if bool(s["telescope"]):
+			ui.open_telescope(player)
+		elif ui.get("telescope") != null:
+			ui.get("telescope").close()
 	if not root.get_node("Net").is_authority():
 		return
+	if s.has("peace"):
+		# Съёмка: без фантомов, птиц, ниндзя, червя и великана (как в сценариях), без усталости.
+		game.scenario_mode = bool(s["peace"])
+		if bool(s["peace"]):
+			for n in get_nodes_in_group("phantom"):
+				if is_instance_valid(n):
+					n.queue_free()
+	if s.has("npc_hide"):
+		# Спрятать жителей (номера Village.NPCS): у героя-«актёра» в деревне есть двойник.
+		for n in world.get("village_npcs"):
+			if is_instance_valid(n):
+				n.visible = not (s["npc_hide"] as Array).has(int(n.index))
+	for b in s.get("build", []):
+		# Постройка напрямую, как редактор карты: [x, y, вид, направление, режим].
+		var bc: Vector2i = Vector2i(int(b[0]), int(b[1]))
+		var mbs: GDScript = load("res://scripts/machines/machine_base.gd")
+		if not world.get("machines").has(bc):
+			mbs.call("place_machine", String(b[2]), bc)
+		var gp: GDScript = load("res://scripts/world/ghost_plan.gd")
+		gp.call("configure", world.get("machines").get(bc), int(b[3]) if b.size() > 3 else -1,
+				int(b[4]) if b.size() > 4 else -1)
+	for u in s.get("unbuild", []):
+		var uc: Vector2i = Vector2i(int(u[0]), int(u[1]))
+		var um = world.get("machines").get(uc)
+		if um != null and is_instance_valid(um):
+			world.get("machines").erase(uc)
+			um.queue_free()
+			if world.get("beams") != null:
+				world.get("beams").note_machines()
+				world.get("beams").mark_dirty()
+	for ms in s.get("machine_set", []):
+		# Свойства постройки: [x, y, {поле: значение}] (накопитель — запас и цвет, рычаг — on).
+		var mm = world.get("machines").get(Vector2i(int(ms[0]), int(ms[1])))
+		if mm == null or not is_instance_valid(mm):
+			continue
+		var props: Dictionary = ms[2]
+		for k in props:
+			if String(k) == "on" and mm.has_method("set_on"):
+				mm.call("set_on", bool(props[k]))
+			else:
+				mm.set(String(k), props[k])
+		mm.queue_redraw()
+		if world.get("beams") != null:
+			world.get("beams").mark_dirty()
+	if s.has("cat"):
+		_film_cat(s["cat"])
 	if s.has("time"):
 		game.time_of_day = float(s["time"])
 	if s.has("freeze"):
@@ -1936,6 +2042,7 @@ func _setup(s: Dictionary) -> void:
 
 
 var _freeze_time: bool = false
+var _film_fx: Node2D = null
 var _rested: bool = false
 var _cam_follow: String = ""
 var _cam_at: Vector2 = Vector2.INF
@@ -1945,6 +2052,45 @@ var _freeze_at: float = 0.3
 var _save_result: bool = false
 var _probe: Dictionary = {}
 
+
+
+## Узел съёмки (облачка, кот-актёр) — один на процесс, в мире.
+func _film() -> Node2D:
+	if _film_fx == null or not is_instance_valid(_film_fx):
+		_film_fx = (load("res://tools/video/film_fx.gd") as GDScript).new()
+		_film_fx.set("game", game)
+		world.add_world_node(_film_fx)
+	return _film_fx
+
+
+## Кот-актёр (хост): {"hatch": [x, y]} — выходит в точке (мир, px); {"to": [x, y], "speed": px/с};
+## {"follow": ник, "off": [dx, dy]}; {"stay": true}; {"home": true} — улетает и садится в ядро.
+func _film_cat(cs: Dictionary) -> void:
+	var fx: Node2D = _film()
+	if cs.has("hatch"):
+		var hp: Array = cs["hatch"]
+		game.set("cat_state", 0)   # Game.CatState.IN_CORE
+		game.set("cat_charge", float(_balance.CAT_RECHARGE))
+		var c = game.call("cat_hatch_at", Vector2(float(hp[0]), float(hp[1])))
+		if c != null:
+			fx.take_cat(c)
+	if cs.has("speed"):
+		fx.cat_speed = float(cs["speed"])
+	if cs.has("to"):
+		var tp: Array = cs["to"]
+		fx.cat_mode = "to"
+		fx.cat_to = Vector2(float(tp[0]), float(tp[1]))
+	if cs.has("follow"):
+		fx.cat_mode = "follow"
+		fx.cat_follow = String(cs["follow"])
+		var off: Array = cs.get("off", [0, -30])
+		fx.cat_off = Vector2(float(off[0]), float(off[1]))
+	if cs.has("stay"):
+		fx.cat_mode = ""
+	if cs.has("bye") and fx.cat_alive():
+		fx.cat.queue_free()
+		fx.cat = null
+		game.set("cat_state", 0)   # снова в ядре
 
 
 ## Камера съёмки: за героем по нику (у хоста прокси и марионетки — тоже узлы) или в точку.
