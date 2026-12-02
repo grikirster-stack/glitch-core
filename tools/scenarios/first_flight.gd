@@ -62,12 +62,20 @@ func _postcard() -> void:
 	m.operate(player,"table",0,0,0)
 	ok("дальнее нажатие и ранний телескоп отклонены",not m.found.has("table") and not m.available("scope"))
 	_tap("table")
+	UI.toggle_journal()
+	ok("журнал открывается на текущем действии после разговора",
+			m.desk.body.text.begins_with("Сейчас — Закрой ставню кузницы") and m.desk.body.text.contains(m.hint),
+			m.desk.body.text)
+	ok("улика Бабушки остаётся в записях", m.desk.status.text.contains(m.stations.table.text))
+	m.close_station()
 	m.active_run = true
 	m._checkpoint()
 	_tap("shutter")
 	_tap("puddle","1113")
 	ok("чужой ритм не засчитан",m.stage==0)
 	_tap("puddle","0013")
+	UI.hud._compute_tracker()
+	ok("карточка предлагает обе точки наблюдения", UI.hud.card_text.contains("крыши") and UI.hud.card_text.contains("заводи"), UI.hud.card_text)
 	_tap("creek","00001001001114222332200433111333314")
 	_path("loft")
 	_tap("card","01")
@@ -82,6 +90,9 @@ func _postcard() -> void:
 	m.found.clear()
 	m.resume_checkpoint()
 	ok("с диска вернулась контрольная точка обсерватории",m.stage==3 and m.found.has("card"))
+	UI.toggle_journal()
+	ok("после загрузки журнал ведёт к телескопу", m.desk.body.text.begins_with("Сейчас — " + m.stations.scope.label))
+	m.close_station()
 	_tap("scope","4333322556")
 	ok("открытка и верный адрес открывают главу связи",m.result==Mission.Result.WON and Campaign.unlocked("post_radio",Profile.load_or_create().campaign_done))
 
@@ -135,9 +146,13 @@ func _freight(upper: bool) -> void:
 	_tap("sled")
 	if upper:
 		_tap("timber")
+		ok("после балок подсказка ведёт на настил", m.hint.contains("к верхнему настилу"), m.hint)
 		_path("bridge")
 	else:
 		_path("drain")
+		UI.hud._compute_tracker()
+		ok("после расчистки слива подсказка и метка ведут к воротам",
+				m.hint.contains("к нижним воротам") and UI.hud.card_at == m.pos("gate"), m.hint)
 		_tap("gate")
 	_tap("coal")
 	ok("удалённые сани не получают уголь",not m.found.has("coal"))
@@ -172,7 +187,12 @@ func _launch() -> void:
 	v._tick_fuel(0)
 	v._tick_fuel(1)
 	ok("насос начал настоящую 90-секундную заправку",m.stage==3 and v.fueling and v.fuel>0 and v.fuel<0.02)
-	v._tick_fuel(89)
+	UI.toggle_journal()
+	v._tick_fuel(1)
+	m.evaluate()
+	ok("открытый журнал обновил счётчик заправки", m.desk.body.text.contains("2/90"), m.desk.body.text)
+	m.close_station()
+	v._tick_fuel(88)
 	m.evaluate()
 	v.set_aboard(player,true)
 	ok("старт по кнопке экипажа",v.request_launch(player)=="")

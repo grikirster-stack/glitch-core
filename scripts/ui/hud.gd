@@ -401,6 +401,7 @@ var card_look_left: float = 0.0
 ## Цепочка новичка (C3, #317). Одна ближайшая строка, не счётчик шагов.
 ## guide_step — факт мира; guide_pause — почему грядка стоит; guide_show — «Показать».
 var guide_step: int = 0
+var _guide_collector_at := Vector2.INF
 var _guide_work = null
 var guide_line: String = ""
 var guide_plate: String = ""
@@ -1495,11 +1496,7 @@ func _fill_guide(step: int) -> void:
 				guide_line = "Сделай споровую грядку"
 				guide_plate = "Открой рецепт на карточке"
 		4:
-			guide_line = "Подведи белый луч"
-			guide_plate = "Подведи белый луч: коллектор под открытым небом"
-			guide_pause = _guide_pause_line()
-			if guide_pause != "":
-				guide_plate = guide_pause
+			_guide_first_beam()
 		5:
 			var bed = _guide_bed()
 			guide_line = "Забери волокно" if bed != null and int(bed.tray) > 0 else "Дождись первого волокна"
@@ -1536,8 +1533,10 @@ func _set_guide_card() -> void:
 	var at: Vector2 = _guide_at()
 	var icon: int = IDs.I.PANEL
 	match guide_step:
-		3, 4, 5:
+		3, 5:
 			icon = IDs.I.SPORE_BED
+		4:
+			icon = IDs.I.COLLECTOR
 		6:
 			icon = IDs.I.CHEST
 		2, 7:
@@ -1545,11 +1544,58 @@ func _set_guide_card() -> void:
 	_set_card(guide_line, 0, 1, icon, at)
 
 
+## До первого волокна подсказываем, как провести прямой луч к грядке.
+func _guide_first_beam() -> void:
+	_guide_collector_at = Vector2.INF
+	guide_line = "Подведи белый луч"
+	guide_pause = _guide_pause_line()
+	guide_plate = guide_pause
+	if guide_pause != SporeBed.ST_DARK:
+		return
+	var bed: SporeBed = _guide_bed()
+	var collector: Collector = null
+	var nearest := Balance.BEAM_LEN_WHITE + 1
+	for machine in World.machines.values():
+		if not is_instance_valid(machine) or not machine is Collector: continue
+		var offset: Vector2i = machine.cell - bed.cell
+		var distance := absi(offset.x) + absi(offset.y)
+		if distance < nearest:
+			nearest = distance
+			collector = machine
+	if collector == null:
+		if player != null and player.inv.count_of(IDs.I.COLLECTOR) > 0:
+			guide_line = "Поставь коллектор у грядки"
+			guide_plate = "На уровне грядки, под открытым небом"
+		elif Game.has_blueprint(IDs.I.COLLECTOR):
+			guide_line = "Сделай коллектор"
+			guide_plate = "Открой рецепт на карточке"
+		return
+	_guide_collector_at = collector.global_position
+	if collector.raid_stopped:
+		guide_line = "Почини коллектор"
+		guide_plate = MachineBase.REPAIR_AFTER_RAID
+	elif not collector.sky_open:
+		guide_line = "Открой небо над коллектором"
+		guide_plate = "Убери крышу над коллектором"
+	else:
+		var delta_cell := bed.cell - collector.cell
+		if delta_cell.x != 0 and delta_cell.y != 0:
+			guide_line = "Поставь коллектор на уровне грядки"
+			guide_plate = "Оставь прямой проход для луча"
+		elif delta_cell.sign() != Beams.DIR[collector.dir]:
+			guide_line = "Поверни коллектор к грядке"
+			guide_plate = "«Строить» · тап по коллектору" if UI.touch_on else "Правая кнопка мыши по коллектору"
+		else:
+			guide_plate = "Проверь путь от коллектора до грядки"
+
+
 ## Куда вести «Показать»: к устройству шага, не к выдуманной клетке.
 func _guide_at() -> Vector2:
 	var anchor: Vector2i = Game.base_mark_cell()
 	if guide_step == 1:
 		return World.cell_to_world(anchor)
+	if guide_step == 4 and _guide_collector_at != Vector2.INF:
+		return _guide_collector_at
 	if guide_step >= 4 and guide_step <= 6:
 		var bed = _guide_bed()
 		if bed != null:
@@ -1657,7 +1703,7 @@ func _guide_pause_line() -> String:
 	var wall: Vector2i = _guide_white_wall(bed)
 	if wall.x >= 0:
 		return "Луч перекрыт: стена (%d, %d)" % [wall.x, wall.y]
-	return "Нет белого луча"
+	return SporeBed.ST_DARK
 
 
 ## Белая стена на луче к этой грядке. Нет честной клетки — (-1, -1), не выдумка.
@@ -4864,6 +4910,9 @@ func _draw_card(font: Font) -> void:
 			var counter2: String = String(_lay.get("card_counter", "%d / %d" % [card_have, card_need]))
 			_text_outlined(font, Vector2(tx, r.position.y + 8.0 + float(ft) + 4.0 + float(sf2)),
 					counter2, sf2, C_BIO.lerp(C_LINE, 0.25))
+		elif Game.first_flight():
+			var fs := _card_sub_font()
+			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text("J — путевой журнал", fs, r.end.x - tx - 8.0), fs, C_BIO)
 
 
 ## Три смеси на карточке: R+G, G+B, R+B. Квадраты, без букв и клавиш.

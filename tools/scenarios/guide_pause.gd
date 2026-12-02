@@ -64,6 +64,18 @@ func run() -> void:
 	World.set_tile(col_cell.x - 1, col_cell.y, IDs.T.STONE)
 	_flush()
 	ok("обрыв луча в противоположную сторону не объясняет остановку", hud._guide_white_wall(bed).x < 0)
+	ok("карточка указывает на развёрнутый коллектор", await wait_until(func() -> bool:
+		return (hud.card_text == "Поверни коллектор к грядке" and hud.card_at == col.global_position
+				and hud.guide_plate.contains("Правая кнопка мыши")), 1.5), hud.card_text)
+	var was_touch := UI.touch_on
+	UI.touch_on = true
+	ok("на телефоне назван поворот тапом в режиме стройки", await wait_until(func() -> bool:
+		return hud.guide_plate == "«Строить» · тап по коллектору", 1.5), hud.guide_plate)
+	UI.touch_on = was_touch
+	World.set_tile(col_cell.x, col_cell.y - 2, IDs.T.STONE)
+	ok("крыша над коллектором даёт отдельную подсказку", await wait_until(func() -> bool:
+		return hud.card_text == "Открой небо над коллектором", 1.5), hud.card_text)
+	World.set_tile(col_cell.x, col_cell.y - 2, IDs.T.AIR)
 	col.dir = 0
 	World.set_tile(wall.x, wall.y, IDs.T.AIR)
 	World.set_tile(origin.x - 2, origin.y, IDs.T.AIR)

@@ -15,8 +15,11 @@ func run_host() -> void:
 	World.spawn_point = m.pos("puddle")-Vector2(0,8)
 	launch([0])
 	ok("проводник подключился к начатой главе",await wait_players(2,45))
+	UI.toggle_journal()
 	await barrier("journal")
 	ok("общий ритм набран с устройства клиента",await wait_until(func(): return m.stage==1,WAIT))
+	ok("журнал хоста обновился после действия товарища", m.desk.body.text.begins_with("Сейчас — Ищи блик с крыши или заводи"), m.desk.body.text)
+	m.close_station()
 	await barrier("signal")
 	finish()
 
@@ -24,6 +27,9 @@ func run_host() -> void:
 func run_client(_i: int) -> void:
 	ok("на входе получены уже найденные улики",await wait_until(func(): return Game.first_flight() and Game.mission.found.has("shutter"),WAIT))
 	var m = Game.mission
+	UI.toggle_journal()
+	ok("в журнале подключившегося игрока сразу указана лужа", m.desk.body.text.begins_with("Сейчас — Зарисуй вспышки в луже"), m.desk.body.text)
+	m.close_station()
 	await barrier("journal")
 	var t := player.interact_target()
 	ok("E у отражения открывает станцию новичку",t.get("key")=="puddle",str(t.get("kind")))

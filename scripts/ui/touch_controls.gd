@@ -998,7 +998,7 @@ func dig_target(p: Player, tap: Vector2, loose: bool) -> Dictionary:
 	# растения — узлы, не клетки, луч копки их не видит (после #408 деревьев-клеток нет —
 	# на телефоне они не рубились вовсе). Ствол должен быть в досягаемости героя.
 	var pl: Plant = World.plant_at(tap)
-	if pl != null and pl.global_position.distance_to(from) <= Player.REACH + 8.0:
+	if pl != null and pl.global_position.distance_to(from) <= Player.CHOP_REACH:
 		return {"cell": World.world_to_cell(tap), "point": tap, "plant": pl}
 	var c: Vector2i = World.world_to_cell(tap)
 	var hit := p.dig_target(tap)

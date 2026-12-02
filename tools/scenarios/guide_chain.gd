@@ -7,7 +7,6 @@ extends ScenarioBase
 const CARD_FRAME: String = "Поставь панель у лагеря"
 const CARD_DOOR: String = "Поставь дверь"
 const CARD_BED: String = "Сделай споровую грядку"
-const CARD_BEAM: String = "Подведи белый луч"
 const CARD_FIBER: String = "Забери волокно"
 const CARD_CHEST: String = "Поставь сундук у выхода"
 const CARD_ROOM: String = "Закрой комнату дверью"
@@ -96,14 +95,31 @@ func _side(sign: int) -> Vector2i:
 	ok("грядка стоит", bed != null, str(bed_cell))
 	if bed == null:
 		return Vector2i(-1, -1)
-	await _frames(hud, 2)
-	ok("без луча карточка «Подведи белый луч»", hud.card_text == CARD_BEAM, "«%s»" % hud.card_text)
+	ok("без источника карточка предлагает сделать коллектор", await wait_until(func() -> bool:
+		return hud.card_text == "Сделай коллектор", 1.5), hud.card_text)
+	var event: InputEvent
+	if sign > 0:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		event = click
+	else:
+		var tap := InputEventScreenTouch.new()
+		tap.pressed = true
+		event = tap
+	hud._card_hit.gui_input.emit(event)
+	ok("карточка открыла рюкзак на рецепте коллектора", UI.panel.visible
+			and UI.panel._flash_rec.get("out") == IDs.I.COLLECTOR)
 	var col_cell: Vector2i = Vector2i(x0 + sign * 2 - 3, floor_y - 1)
 	if sign < 0:
 		col_cell = Vector2i(bed_cell.x + 3, bed_cell.y)
 	World.set_tile(col_cell.x, col_cell.y, IDs.T.AIR)
 	var col_item: int = await _craft(IDs.I.COLLECTOR)
+	UI.panel.close()
 	ok("коллектор скрафчен из набора", col_item > 0)
+	ok("готовый коллектор пора поставить у грядки", await wait_until(func() -> bool:
+		return hud.card_text == "Поставь коллектор у грядки" and hud.guide_plate.contains("небом"), 1.5),
+			hud.card_text)
 	ok("коллектор в руке", _select(IDs.I.COLLECTOR))
 	await _place(col_cell)
 	var col: Collector = World.machines.get(col_cell) as Collector

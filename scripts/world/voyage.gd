@@ -1172,10 +1172,14 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 	var logs: int = p.inv.count_of(IDs.I.LOG)
 	if logs < int(inputs.get(IDs.I.LOG, 0)):
 		var tree: Plant = _nearest_log_plant(p.global_position)
+		var action := "Собери брёвна для склада"
 		var hint := "Сруби дерево и подбери брёвна"
 		if tree != null and tree.kind == "mushroom":
 			hint = "Сруби гигантский гриб и подбери брёвна"
-		return {"text": "Собери брёвна для склада", "have": logs, "need": inputs[IDs.I.LOG],
+		if tree != null and tree.global_position.distance_to(p.global_position) <= Player.CHOP_REACH:
+			var on_plant := "на грибе" if tree.kind == "mushroom" else "на стволе"
+			action = ("«Копать» — держи палец " if UI.touch_on else "Зажми левую кнопку мыши ") + on_plant
+		return {"text": action, "have": logs, "need": inputs[IDs.I.LOG],
 				"icon": IDs.I.LOG, "at": tree.reach_point() if tree != null else Vector2.INF, "title": title, "detail": hint}
 	var ingots: int = p.inv.count_of(IDs.I.COPPER_INGOT)
 	var need: int = int(inputs[IDs.I.COPPER_INGOT])
