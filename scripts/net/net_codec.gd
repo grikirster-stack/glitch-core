@@ -1395,7 +1395,7 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## TALK — разговор с жителем Мурграда (клиент сам выбрал жителя: котики гуляют у каждого
 ## свои), NAP — вздремнуть на лежанке в домике (здоровье героя клиента считает хост).
 ## VOYAGE — котолёт: действие u8 (Voyage.Act: сесть, выйти, кнопка, построить, куда) · аргумент u8.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP }
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1446,7 +1446,8 @@ static func _mark_cell(x: int, y: int) -> Vector2i:
 ##   CRAFT — рецепт u16 (recipe, индекс DB.recipes) · раз u8 (times);
 ##   DROP — откуда u8 · слот u8 · id u8 · n u16 · клетка u32;
 ##   SELECT — слот u8 (slot); UNLOCK — узел u8 (node, индекс Tech.ORDER);
-##   TALK, NAP — житель u8 (npc, номер в Village.NPCS; у NAP — хозяин домика, 0xFF — дом героя).
+##   TALK, NAP — житель u8 (npc, номер в Village.NPCS; у NAP — хозяин домика, 0xFF — дом героя);
+##   NEURON — клетка u32 (cell) · команда u8 (act, Neuron.ACT_*) · аргумент u8 (arg).
 static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	match op:
@@ -1487,6 +1488,10 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 			s.put_u32(int(d.get("cell", CELL_NONE)) & 0xFFFFFFFF)
 			s.put_u8(int(d.get("dir", 0xFF)) & 0xFF)
 			s.put_u8(int(d.get("mode", 0xFF)) & 0xFF)
+		InvOp.NEURON:
+			s.put_u32(int(d.get("cell", CELL_NONE)) & 0xFFFFFFFF)
+			s.put_u8(int(d.get("act", 0)) & 0xFF)
+			s.put_u8(int(d.get("arg", 0)) & 0xFF)
 	return s.data_array
 
 
@@ -1494,7 +1499,7 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
 		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2, InvOp.BAKE: 0,
-		InvOp.RENT: 1, InvOp.SETUP: 6}
+		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1528,6 +1533,9 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 		InvOp.SETUP:
 			# Призрак схемы (GhostPlan): клетка постройки, направление и режим (0xFF — не трогать).
 			return {"cell": s.get_u32(), "dir": s.get_u8(), "mode": s.get_u8()}
+		InvOp.NEURON:
+			# Окно нейрона (Neuron.net_cmd): клетка, команда (урок, вес, порог, сброс), аргумент.
+			return {"cell": s.get_u32(), "act": s.get_u8(), "arg": s.get_u8()}
 	return {"node": s.get_u8()}
 
 

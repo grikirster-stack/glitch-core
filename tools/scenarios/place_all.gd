@@ -40,6 +40,8 @@ const E_KIND: Dictionary = {
 	"Delay": "logic",
 	"Blinker": "logic",
 	"Dispenser": "logic",
+	# Логика, пакет 4: нейрон — E открывает окно весов и уроков; снимает только [X].
+	"Neuron": "neuron",
 	# Прокат курорта: E — взять санки, лыжи или доску за рыбок; снимает только [X].
 	"SkiRental": "rental",
 }
@@ -82,8 +84,9 @@ func _desktop_item(id: int) -> void:
 		await _machine_e(id, kind, cell)
 		await _machine_x(id, cell)
 		# Второй путь снятия — удержание E пустой рукой (ядро: E — запуск, сундук: E —
-		# открыть, прокат: E — взять напрокат; у них снимает только [X]).
-		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental":
+		# открыть, прокат: E — взять напрокат, нейрон: E — окно; у них снимает только [X]).
+		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental" \
+				or kind == "Neuron":
 			return
 		_give(id)
 		await _rmb(cell)

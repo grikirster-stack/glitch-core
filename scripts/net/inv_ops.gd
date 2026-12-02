@@ -532,6 +532,15 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 				return res
 			GhostPlan.configure(sm, int(a["dir"]), int(a["mode"]))
 			return {"ok": true, "text": "", "chest": null}
+		Op.NEURON:
+			# Окно нейрона у клиента: урок, вес, порог, сброс — считает хост. Только рядом с героем.
+			var nc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
+			var nm = World.machines.get(nc)
+			if not (nm is Neuron) or World.cell_to_world(nc).distance_to(p.global_position) > 24.0 * World.TILE:
+				res["text"] = "Нейрон далеко."
+				return res
+			var said: String = (nm as Neuron).net_cmd(p, int(a["act"]), int(a["arg"]))
+			return {"ok": true, "text": said, "chest": null}
 		Op.VOYAGE:
 			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.
 			var vs: String = Game.voyage.net_cmd(p, int(a["act"]), int(a["arg"])) if Game.voyage != null else ""

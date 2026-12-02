@@ -2207,6 +2207,7 @@ const ET_GRAVE: String = "grave"                ## могилка героя: E 
 const ET_LOGIC: String = "logic"                ## логика на лучах: рычаг, кнопка, заслонка, стекло, огонёк
 const ET_GONDOLA: String = "gondola"            ## гондола канатки: E — сесть или выйти (решает свой герой)
 const ET_RENTAL: String = "rental"              ## прокат курорта: E — взять за рыбок (платит свой герой)
+const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -2388,6 +2389,10 @@ func _local_interaction_input() -> void:
 		_e_took = true
 		_sfx_self("pickup", -12.0, 1.1)
 		UI.open_storage()
+	elif tgk.get("kind") == ET_NEURON:
+		_e_took = true
+		_sfx_self("pickup", -12.0, 1.25)
+		UI.open_neuron(tgk["node"])
 	elif tgk.get("kind") == ET_RENTAL:
 		_e_took = true
 		_e_used = true
@@ -2787,6 +2792,9 @@ func _target_at(c: Vector2i, pos: Vector2, aimed: bool, powered: Callable,
 			tg["kind"] = ET_BURNER
 		elif m is SkiRental and d < Balance.RENT_REACH:
 			tg["kind"] = ET_RENTAL
+		elif m is Neuron and d < E_MACHINE:
+			# Нейрон (docs/logic.md, пакет 4): E — окно весов и уроков. Снять — [X].
+			tg["kind"] = ET_NEURON
 		elif m.has_method("logic_hint") and d < E_MACHINE:
 			# Логика на лучах (docs/logic.md): E — переключить; забрать — [X].
 			tg["kind"] = ET_LOGIC
@@ -2926,7 +2934,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_CHEST:
 			# Сундук — через сетевую обёртку: у прокси окно открывает владелец (MP-G).
 			_open_chest(tg["node"])
-		ET_STORAGE, ET_GONDOLA, ET_RENTAL:
+		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON:
 			# Окно склада и гондолу (сесть, выйти) решает вид героя: здесь E только
 			# занята, чтобы удержание не разобрало доску или опору рядом.
 			_e_used = true

@@ -12,6 +12,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## мяукнуло пианино клиента. E хоста по защёлке — у клиента выключена сразу (счётчик E).
 ## Тетрадь схем: призрак клиента настраивает постройку у хоста (InvOp.SETUP); схема
 ## клиента «В мир» — у хоста в тетради мира и обратно у клиента (Msg.SCHEME_UP / SCHEMES).
+## Пакет 4: окно нейрона у клиента — вес и урок командой InvOp.NEURON, считает хост; веса,
+## порог и «горит» — у клиента по net_state.
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -124,6 +126,18 @@ func run_host() -> void:
 			"%d" % Game.world_schemes.size())
 	await barrier("shared")
 	Game.set_world_schemes([])
+	# Пакет 4: нейрон. Окно клиента шлёт команды (InvOp.NEURON) — вес и урок считает хост,
+	# веса и порог едут клиенту в net_state.
+	var nc: Vector2i = Vector2i(_o.x + 14, _o.y - 4)   # в стороне от проводов пакета 3
+	MachineBase.place_machine("Neuron", nc)
+	await wait(0.5)
+	await barrier("neuron_built")
+	var nr: Neuron = World.machines.get(nc) as Neuron
+	ok("хост: окно клиента — вес слева 3 и урок «надо гореть» (InvOp.NEURON)", await wait_until(func() -> bool:
+		return nr != null and nr.weights[2] == 3 and nr.lessons == 1 and nr.threshold == 0 and nr.firing, 6.0),
+			"веса %s, порог %d, уроков %d" % [str(Array(nr.weights)) if nr != null else "-",
+					nr.threshold if nr != null else -99, nr.lessons if nr != null else -1])
+	await barrier("neuron_done")
 	await barrier("done")
 	share_clear(["logic"])
 	finish()
@@ -205,6 +219,19 @@ func run_client(_i: int) -> void:
 	ok("c0: тетрадь мира пришла обратно — схема клиента в ней", await wait_until(func() -> bool:
 		return Game.world_schemes.size() == 1 and String(Game.world_schemes[0]["by"]) == String(player.nick), 5.0),
 			"%d" % Game.world_schemes.size())
+	await barrier("neuron_built")
+	var nc: Vector2i = Vector2i(x0 + 14, y - 4)
+	ok("c0: нейрон пришёл", await wait_until(func() -> bool: return World.machines.get(nc) is Neuron, 5.0))
+	var nr: Neuron = World.machines.get(nc) as Neuron
+	if nr != null:
+		var said: Array = []
+		nr.command(player, Neuron.ACT_WEIGHT, Neuron.weight_arg(2, 3))
+		nr.command(player, Neuron.ACT_TEACH, 1, func(t: String) -> void: said.append(t))
+		ok("c0: хост ответил на урок", await wait_until(func() -> bool: return not said.is_empty(), 5.0), str(said))
+		ok("c0: вес, порог и урок вернулись в net_state — нейрон горит и у клиента", await wait_until(func() -> bool:
+			return nr.weights[2] == 3 and nr.threshold == 0 and nr.lessons == 1 and nr.firing, 5.0),
+				"веса %s, порог %d" % [str(Array(nr.weights)), nr.threshold])
+	await barrier("neuron_done")
 	await barrier("done")
 	finish()
 
