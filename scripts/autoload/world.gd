@@ -2915,6 +2915,11 @@ func slope_at(c: Vector2i) -> int:
 	return _slope_tbl[get_tile_v(c)]
 
 
+## Клетка твёрдая для героя целиком (горки и полублок — нет: у них своя форма, slope_at).
+func is_hero_solid_cell(c: Vector2i) -> bool:
+	return _hero_solid_tbl[get_tile_v(c)] != 0
+
+
 ## Прямоугольник упирается во что-то твёрдое для героя: целые клетки — как rect_solid,
 ## горки и полублок — по их треугольнику (полосе) внутри клетки.
 func rect_solid_hero(r: Rect2) -> bool:

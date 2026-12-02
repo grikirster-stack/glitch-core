@@ -7,6 +7,7 @@ extends ScenarioBase
 ##  * пешком: на горку и на полублок — без прыжка, со ступеньки горки вниз — не скачет;
 ##  * санки: с горки сами разгоняются, по ровному катятся и тормозят S;
 ##  * трамплин: с края горки вверх подбрасывает; сел на склон по ходу — без урона;
+##    склон «лесенкой» из снежных блоков — тоже склон: посадка на ступень по ходу мягкая;
 ##  * с высоты на ровный снег и с санками больно (элитр нет — внизу не спастись).
 
 var _o: Vector2i = Vector2i.ZERO
@@ -238,6 +239,25 @@ func _landings() -> void:
 	await wait(0.1)
 	ok("на горку по ходу с ещё большей высоты — мягко", player.hp >= player.max_hp() - 0.01
 			and player.ski_soft_landings == soft0 + 1,
+			"здоровье %.0f, падение %.1f клеток" % [player.hp, player.last_fall_tiles])
+	# Склон «лесенкой» из снежных блоков (как длинный спуск Космосклона): ступени по 3 клетки,
+	# вниз по одной. С той же высоты на ступень по ходу — мягко (раньше было −48).
+	_clear(Rect2i(x0 - 1, 0, 50, f + 2))
+	for s in 8:
+		for k in 3:
+			World.set_tile(x0 + 20 + s * 3 + k, f - 8 + s, IDs.T.SNOW)
+	_hold(IDs.I.SKIS)
+	player.hp = player.max_hp()
+	soft0 = player.ski_soft_landings
+	stand_at_cell(Vector2i(x0 + 21, f - 23))
+	player.vel = Vector2(120.0, 0.0)
+	player.on_ground = false
+	player.set("_ski_air", true)
+	await wait(0.1)
+	await wait_until(func() -> bool: return player.on_ground, 4.0)
+	await wait(0.1)
+	ok("на склон-лесенку по ходу — мягко", player.hp >= player.max_hp() - 0.01
+			and player.ski_soft_landings == soft0 + 1 and player.last_fall_tiles > 8.0,
 			"здоровье %.0f, падение %.1f клеток" % [player.hp, player.last_fall_tiles])
 	player.invuln = 1.0e9
 	_clear(Rect2i(x0 - 1, 0, 50, f + 2))
