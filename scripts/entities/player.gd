@@ -692,7 +692,31 @@ func _soft_ski_landing() -> bool:
 	if ski_gear() == 0 or absf(vel.x) < 40.0:
 		return false
 	var sd: int = World.slope_down_dir(foot_point())
-	return sd != 0 and vel.x * float(sd) > 0.0
+	if sd != 0 and vel.x * float(sd) > 0.0:
+		return true
+	return _stair_down_ahead(1 if vel.x > 0.0 else -1)
+
+
+## Склон «лесенкой» из снежных блоков (Космосклон, самодельные трассы): под лапами снег, а
+## в пределах Balance.SKI_STAIR_LOOK клеток по ходу ступень кончается и ниже на 1–2 клетки
+## есть следующая (или там горка). Тогда посадка — на склон, мягкая. Ровная площадка
+## (котлован курорта) и обрыв в пустоту — нет: там больно, как прежде.
+func _stair_down_ahead(dir: int) -> bool:
+	if not on_snow():
+		return false
+	var under: Vector2i = World.world_to_cell(foot_point() + Vector2(0.0, 2.0))
+	for k in range(1, Balance.SKI_STAIR_LOOK + 1):
+		var c: Vector2i = under + Vector2i(dir * k, 0)
+		if World.slope_at(c) != 0:
+			return true
+		if World.is_hero_solid_cell(c):
+			continue
+		for dy in [1, 2]:
+			var below: Vector2i = c + Vector2i(0, dy)
+			if World.slope_at(below) != 0 or World.is_hero_solid_cell(below):
+				return true
+		return false
+	return false
 
 
 ## Стоит ли герой на льду (клетка под ногами).
