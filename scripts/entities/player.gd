@@ -3286,12 +3286,13 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 		wake_up(false)
 		_notify("Ай! Котика разбудили", Color(1.0, 0.7, 0.6))
 	vel += knock
-	# Локальная реакция: вспышка корпуса, короткая заморозка ввода,
-	# лёгкая трясучка камеры. Игра остаётся управляемой.
+	# Урон при приземлении не прерывает движение, в том числе катание с разгона.
+	var stun: float = 0.0 if cause == "fall" else HIT_STUN
+	if stun > 0.0:
+		_stun = stun
 	_hit_flash = HIT_FLASH
-	_stun = HIT_STUN
 	_shake = HIT_SHAKE
-	_feedback_hit(knock)
+	_feedback_hit(knock, stun)
 	if hp <= 0.0:
 		_die()
 
@@ -3879,10 +3880,10 @@ func _fx(kind: int, pos: Vector2, arg: int = 0) -> void:
 
 
 ## Удар по герою: вспышка экрана и тряска — своему; прокси шлёт владельцу удар
-## с отбрасыванием (движение у владельца, § 4.2.3).
-func _feedback_hit(knock: Vector2) -> void:
+## с отбрасыванием и длительностью заморозки ввода (движение у владельца, § 4.2.3).
+func _feedback_hit(knock: Vector2, stun: float) -> void:
 	if net_role == NetRole.PROXY:
-		NetPlayers.send_hit(peer_id, global_position, knock, HIT_STUN)
+		NetPlayers.send_hit(peer_id, global_position, knock, stun)
 	elif _net_view():
 		UI.flash_damage()
 
