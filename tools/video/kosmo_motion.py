@@ -65,6 +65,38 @@ WORD = {"f02": {"three": 3.36, "two": 4.02, "one": 4.72, "go": 5.88},
         "b02": {"brakes": 2.91}, "g02": {"ogo": 1.47, "march": 2.54}, "e03": {"sily": 1.75},
         "d04": {"lechu": 1.29}, "a04": {"lyzhi": 5.11}, "h01": {"best": 0.4}, "f05": {"first": 0.2}}
 
+# --- Настройки проекта. Этот файл — и движок, и монтажный лист «Космосклона»; другие ролики
+# (dawn_motion.py) подменяют эти имена перед build(): функции берут их в момент вызова.
+PROJECT = "kosmosklon_motion"          # имя файлов горизонтального ролика
+SHORTS_NAME = "kosmosklon_shorts_v"    # имя файлов вертикальных Shorts
+CLOCK_LABEL = "REC"                    # подпись на плашке часов
+NAMES = {"tim": ("ТИМ", LILAC), "kir": ("КИР", YEL)}
+GAME_VOL = {"party": 2.2, "race": 0.9, "hook": 0.8}
+GAME_VOL_DEFAULT = 0.75
+HOOK_TEXT = ["ГДЕ ТУТ", "ТОРМОЗА?!"]
+HOOK_SHOUT_AT = 1.82
+HOOK_SAY = "Ой-ой-ой! Где тут тормоза?!"
+OUTRO_Q = "ПОНРАВИЛИСЬ КАНИКУЛЫ?"
+OUTRO_SAY = "Понравились наши каникулы? Ставь лайк и подписывайся на канал KirBorgG — завтра прыгнем ещё дальше!"
+OUTRO_CATS = ("tim_snow", "kira_snow")
+OUTRO_TIMES = (2.75, 3.7, 5.2)         # ЛАЙК, ПОДПИСКА, название канала (с начала концовки)
+END_SEGS = []                          # [(вид, секунды)] после последней главы: «dive», «card»…
+END_MUSIC = {}                         # вид → стиль музыки (None — тишина)
+SPECIAL = {}                           # вид → функция кадра (renderer, seg, j, size) → Image
+NO_WHIP = set()                        # виды сегментов, в которые входим без хлыста
+EXTRA_AUDIO = None                     # (tl, fx, sr) → звуки особых сегментов
+EXTRA_VOICES = None                    # (tl) → [(время, ключ)] — реплики в особых сегментах
+LAST_SETTERS = set()                   # особые сегменты, чей кадр — «последний кадр» для следующих
+
+
+def voice_file(key):
+    return VID / "voice" / f"{key}.mp3"
+
+
+def fmt_hour(h):
+    m = int(round(h * 60)) % 1440
+    return f"{m // 60:02d}:{m % 60:02d}"
+
 
 def ffprobe_dur(path):
     out = subprocess.run([str(FP), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
@@ -76,7 +108,7 @@ def vdur(key):
     cache = OUT / "vdur.json"
     d = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
     if key not in d:
-        d[key] = ffprobe_dur(VID / "voice" / f"{key}.mp3")
+        d[key] = ffprobe_dur(voice_file(key))
         OUT.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(d), encoding="utf-8")
     return d[key]
@@ -407,6 +439,8 @@ def build(mode="youtube"):
             cx, cy, z = camera_arrays(clip, src, 100 + ci * 10 + k, aspect)
             segs.append(Seg("raw", len(src), src=src, cx=cx, cy=cy, z=z, clip=clip, chapter=ci, part=ch["key"],
                             first=(k == 0)))
+    for kind, sec in END_SEGS:
+        segs.append(Seg(kind, int(round(sec * FPS)), chapter=-1, part=kind))
     if mode == "youtube":
         segs.append(Seg("outro", int(OUTRO_LEN * FPS), chapter=-1, part="outro"))
     else:
@@ -430,7 +464,7 @@ def _whips(tl):
     cuts = []
     for k in range(1, len(segs)):
         a, b = segs[k - 1], segs[k]
-        if a.chapter != b.chapter or a.part != b.part:
+        if (a.chapter != b.chapter or a.part != b.part) and b.kind not in NO_WHIP:
             cuts.append(k)
     tl["cuts"] = [segs[k].i0 for k in cuts]
     w = 16
@@ -455,6 +489,39 @@ def out_time(tl, src_frame, part=None):
     return None
 
 
+def kosmo_events(tl, at, add, sfx, chs):
+    """Надписи «Космосклона» по словам реплик."""
+    if tl["mode"] == "youtube":
+        add(at("a01", off=0.6), 4.2, "tags", pts=[("ТИМ · сноуборд", 999, 382, LILAC), ("КИР · первый раз!", 691, 382, YEL)])
+    add(at("a04", "lyzhi", -0.05), 1.4, "shout", lines=["БЕРУ ЛЫЖИ!"], y=0.2, small=True)
+    add(at("b02", "brakes", -0.05), 1.5, "shout", lines=["ГДЕ ТОРМОЗА?!"], y=0.2)
+    add(at("b03", off=0.05), 1.8, "arrow", text="ЖМИ ВНИЗ!")
+    add(at("b04", off=1.3), 1.6, "shout", lines=["Я САМ!"], y=0.2, small=True)
+    add(at("c05", off=0.1), 2.6, "key", letter="E", text="у опоры")
+    add(at("d04", "lechu", -0.05), 1.8, "stretch", text="ЛЕЧУ-У-У!")
+    add(at("e03", "sily", -0.1), 2.0, "bar", text="СИЛЫ")
+    for word, txt, big in [("three", "3", True), ("two", "2", True), ("one", "1", True), ("go", "ПОЕХАЛИ!", False)]:
+        t = at("f02", word, -0.03)
+        add(t, 0.62 if big else 1.2, "count", text=txt)
+        if t is not None:
+            sfx.append((t, "count", {"m": 72 if big else 84}))
+    for i, (word, txt, col) in enumerate([("les", "ЛЕС", GREEN), ("tunnel", "ТОННЕЛЬ", (170, 176, 196)),
+                                         ("lava", "ПЕЩЕРА С ЛАВОЙ", ORANGE)]):
+        t = at("f03", word, -0.05)
+        if t is not None:
+            add(t, (at("f03") + 4.6) - t, "callout", text=txt, color=col, row=i)
+    add(at("f04", off=0.0), 1.8, "warn", text="НЕ В ЛАВУ!")
+    add(at("f05", "first", -0.05), 2.0, "winner", text="Я ПЕРВЫЙ!")
+    add(at("g02", "march", -0.1), 2.6, "counter", n=48, text="МЯУ-ПИАНИНО")
+    night_t = [t0 for ci, t0 in chs if tl["chapters"][ci]["key"] == "night"]
+    if at("h01") is not None:
+        st = max(at("h01", "best"), (night_t[0] + 2.25) if night_t else 0)
+        add(st, 3.2, "snowtext", text="ЛУЧШИЙ ДЕНЬ КАНИКУЛ!")
+
+
+PROJECT_EVENTS = kosmo_events
+
+
 def _events(tl):
     """Голоса, надписи и звуки: всё по времени выхода."""
     segs = tl["segs"]
@@ -464,13 +531,15 @@ def _events(tl):
     sfx = []       # (t, name, params)
     hook = segs[0]
     voices.append((0.12, "yt_hook"))
-    ev.append((1.82, 3.95, "shout", {"lines": ["ГДЕ ТУТ", "ТОРМОЗА?!"], "y": 0.11, "line_delay": 0.7}))
+    ev.append((HOOK_SHOUT_AT, 3.95, "shout", {"lines": HOOK_TEXT, "y": 0.11, "line_delay": 0.7}))
     tl["hook_end"] = hook.n / FPS
     # Голоса в главах — там, где кадр записи их реплики.
     for key, f in VO.items():
         t = out_time(tl, f)
         if t is not None:
             voices.append((t, key))
+    if EXTRA_VOICES is not None:
+        voices += EXTRA_VOICES(tl)
     voices.sort()
     # Пересечения: следующий не раньше конца предыдущего + 0,15 с.
     fixed = []
@@ -478,7 +547,7 @@ def _events(tl):
     for t, key in voices:
         t = max(t, end + 0.15)
         fixed.append((t, key))
-        end = t + (vdur(key) if key != "yt_hook" else ffprobe_dur(VID / "voice" / "yt_hook.mp3"))
+        end = t + vdur(key)
     voices = fixed
     vt = {k: t for t, k in voices}
     tl["voices"] = voices
@@ -510,40 +579,11 @@ def _events(tl):
         if t is not None:
             ev.append((t, t + dur, kind, p))
 
-    # Подписи героев при первом появлении.
-    if mode == "youtube":
-        add(at("a01", off=0.6), 4.2, "tags", pts=[("ТИМ · сноуборд", 999, 382, LILAC), ("КИР · первый раз!", 691, 382, YEL)])
-    add(at("a04", "lyzhi", -0.05), 1.4, "shout", lines=["БЕРУ ЛЫЖИ!"], y=0.2, small=True)
-    add(at("b02", "brakes", -0.05), 1.5, "shout", lines=["ГДЕ ТОРМОЗА?!"], y=0.2)
-    add(at("b03", off=0.05), 1.8, "arrow", text="ЖМИ ВНИЗ!")
-    add(at("b04", off=1.3), 1.6, "shout", lines=["Я САМ!"], y=0.2, small=True)
-    add(at("c05", off=0.1), 2.6, "key", letter="E", text="у опоры")
-    add(at("d04", "lechu", -0.05), 1.8, "stretch", text="ЛЕЧУ-У-У!")
-    add(at("e03", "sily", -0.1), 2.0, "bar", text="СИЛЫ")
-    for word, txt, big in [("three", "3", True), ("two", "2", True), ("one", "1", True), ("go", "ПОЕХАЛИ!", False)]:
-        t = at("f02", word, -0.03)
-        add(t, 0.62 if big else 1.2, "count", text=txt)
-        if t is not None:
-            sfx.append((t, "count", {"m": 72 if big else 84}))
-    for i, (word, txt, col) in enumerate([("les", "ЛЕС", GREEN), ("tunnel", "ТОННЕЛЬ", (170, 176, 196)),
-                                         ("lava", "ПЕЩЕРА С ЛАВОЙ", ORANGE)]):
-        t = at("f03", word, -0.05)
-        if t is not None:
-            add(t, (at("f03") + 4.6) - t, "callout", text=txt, color=col, row=i)
-    add(at("f04", off=0.0), 1.8, "warn", text="НЕ В ЛАВУ!")
-    add(at("f05", "first", -0.05), 2.0, "winner", text="Я ПЕРВЫЙ!")
-    add(at("g02", "march", -0.1), 2.6, "counter", n=48, text="МЯУ-ПИАНИНО")
-    night_t = [t0 for ci, t0 in chs if tl["chapters"][ci]["key"] == "night"]
-    if at("h01") is not None:
-        st = max(at("h01", "best"), (night_t[0] + 2.25) if night_t else 0)
-        add(st, 3.2, "snowtext", text="ЛУЧШИЙ ДЕНЬ КАНИКУЛ!")
-    for t0, t1, kind, p in list(ev):
-        if kind in ("shout", "stretch", "winner", "warn", "count"):
-            pass
+    PROJECT_EVENTS(tl, at, add, sfx, chs)
     # Ускорения — значок «▶▶».
     for sg in segs:
         if sg.kind == "raw" and sg.clip.get("fast"):
-            ev.append((sg.t0 + 0.1, sg.t0 + sg.n / FPS - 0.1, "fast", {"text": "×2"}))
+            ev.append((sg.t0 + 0.1, sg.t0 + sg.n / FPS - 0.1, "fast", {"text": sg.clip.get("fast_label", "×2")}))
     # Рапид — «шшш» и удар на приземлении.
     for sg in segs:
         if sg.kind != "raw":
@@ -567,12 +607,13 @@ def _events(tl):
     tl["sfx"] = sorted(sfx, key=lambda e: e[0])
     # Субтитры (Shorts): фразы по 2–4 слова, длительность по числу букв.
     caps = []
-    lines = LINES()
+    lines = dict(LINES())
+    lines["yt_hook"] = HOOK_SAY
     for t, key in voices:
-        text = lines.get(key) if key != "yt_hook" else "Ой-ой-ой! Где тут тормоза?!"
+        text = lines.get(key)
         if not text:
             continue
-        d = vdur(key) if key != "yt_hook" else ffprobe_dur(VID / "voice" / "yt_hook.mp3")
+        d = vdur(key)
         words = text.replace("—", " — ").split()
         chunks, cur = [], []
         for wd in words:
@@ -597,8 +638,8 @@ def _events(tl):
 class Reader:
     """Кадры записи по порядку (ffmpeg → rawvideo); назад — переоткрыть."""
 
-    def __init__(self, path=RAW, w=SW, h=SH, fps=SFPS):
-        self.path, self.w, self.h, self.fps = path, w, h, fps
+    def __init__(self, path=None, w=SW, h=SH, fps=SFPS):
+        self.path, self.w, self.h, self.fps = path or RAW, w, h, fps
         self.proc = None
         self.pos = -1
         self.cache = {}
@@ -761,8 +802,7 @@ class Renderer:
         self.reader = Reader()
         self.brand = None
         self.flakes = self._flakes()
-        self.cats = {k: Image.open(BRAND / "cats" / f"{k}.png").convert("RGBA")
-                     for k in ["tim_snow", "kira_snow", "tim_snow_jump", "kira_snow_jump"]}
+        self.cats = {k: Image.open(BRAND / "cats" / f"{k}.png").convert("RGBA") for k in OUTRO_CATS}
         self.last_main = None
 
     # --- снежинки переднего плана (боке): глубже — крупнее и быстрее сдвигаются камерой
@@ -901,6 +941,7 @@ class Renderer:
         rect = (0, 0, W, H)
         cam = None
         if sg.kind == "raw":
+            self.cur_s = sg.src[j]
             img, cam = self.raw_image(sg, j, (W, H), 16 / 9)
             img = self.dof(img, self.title_dof(t))
             if sg.part not in ("race",) or not (5500 <= sg.src[j] <= 5880):
@@ -908,6 +949,10 @@ class Renderer:
             self.last_main = img if sg.part not in ("hook",) else self.last_main
         elif sg.kind == "intro":
             img = self.intro(j, (W, H))
+        elif sg.kind in SPECIAL:
+            img = SPECIAL[sg.kind](self, sg, j, (W, H))
+            if sg.kind in LAST_SETTERS:
+                self.last_main = img
         else:
             img = self.outro(j, t - sg.t0, (W, H))
         self.overlays(img, t, sg, j, cam, rect)
@@ -919,6 +964,7 @@ class Renderer:
         canvas = Image.new("RGB", (W, H), INK)
         cam = None
         if sg.kind == "raw":
+            self.cur_s = sg.src[j]
             arr = self.src_frame(sg, j)
             cx, cy, z = self.cam_at(sg, j)
             # Фон: тот же кадр крупнее и в расфокусе, движется медленнее окна (глубина).
@@ -933,6 +979,9 @@ class Renderer:
             fg = self.dof(fg, self.title_dof(t) * 0.6)
             self.draw_flakes(fg, t, cam[0], cam[1], cam[2], alpha=0.7)
             self._window(canvas, fg, win)
+            self.last_fg, self.last_bg = fg, canvas.copy()
+        elif sg.kind in SPECIAL:
+            canvas = SPECIAL[sg.kind](self, sg, j, (W, H))
         else:
             img = self.outro(j, t - sg.t0, (W, H))
             canvas = img
@@ -1004,9 +1053,11 @@ class Renderer:
         if not hasattr(self, "_outro_bg") or self._outro_bg.size != (W, H):
             base = self.last_main
             if base is None:
-                arr = self.reader.get(7200)
+                base = getattr(self, "last_bg", None)
+            if base is None:
+                arr = self.reader.get(int(MARKS["marks"][-1][1]) - 10)
                 base = Image.fromarray(arr)
-            if self.mode != "youtube":
+            if self.mode != "youtube" and base.width > base.height:
                 base = base.resize((int(H * 16 / 9), H), Image.BILINEAR).crop((int(H * 16 / 9 - W) // 2, 0,
                                                                                int(H * 16 / 9 - W) // 2 + W, H))
             small = base.resize((W // 6, H // 6), Image.BILINEAR).filter(ImageFilter.GaussianBlur(3))
@@ -1018,11 +1069,11 @@ class Renderer:
         v = self.mode != "youtube"
         cy0 = H * (0.30 if not v else 0.28)
         # «Понравились каникулы?» — слово за словом.
-        q = text_img("ПОНРАВИЛИСЬ КАНИКУЛЫ?", "bahn", 88 if not v else 66, LILAC, stroke=7, wdth=82, shadow=4)
+        q = text_img(OUTRO_Q, "bahn", 88 if not v else 66, LILAC, stroke=7, wdth=82, shadow=4)
         a = ease_out(t / 0.4)
         place(img, q, W / 2, cy0 - 40 * (1 - a), alpha=a)
         # Две плашки: ЛАЙК и ПОДПИСКА — выпрыгивают по очереди (в такт голосу).
-        times = (2.75, 3.7, 5.2) if not v else (0.8, 1.4, 2.0)
+        times = OUTRO_TIMES if not v else (0.8, 1.4, 2.0)
         for k, (txt, bg, at) in enumerate([("ЛАЙК", YEL, times[0]), ("ПОДПИСКА", RED, times[1])]):
             p = pill(txt, "black", 84 if not v else 70, INK if k == 0 else SNOWC, bg, padx=44, pady=18)
             e = ease_out_back((t - at) / 0.35, 2.2)
@@ -1044,7 +1095,7 @@ class Renderer:
             y = cy0 + (330 if not v else 480) + sy * (1 - e) + 6 * math.sin(t * 3 + k)
             place(img, im, x, y, rot=(1 - e) * rng.uniform(-60, 60), alpha=min(1, (t - st) / 0.15))
         # Котики выглядывают снизу и подпрыгивают по очереди.
-        for k, (name_c, side) in enumerate([("tim_snow", -1), ("kira_snow", 1)]):
+        for k, (name_c, side) in enumerate([(OUTRO_CATS[0], -1), (OUTRO_CATS[1], 1)]):
             c = self.cats[name_c]
             s = (H * (0.30 if not v else 0.17)) / c.height
             ci = c.resize((int(c.width * s), int(c.height * s)), Image.NEAREST)
@@ -1069,6 +1120,7 @@ class Renderer:
         chs = self.tl["chapter_t"]
         if chs and chs[0][1] - 0.5 <= t and sg.kind == "raw" and sg.part != "hook":
             self.clock(img, t, (40, 30) if not v else (36, 64))
+        self._ev_t = t
         if v:
             busy = any(t0 <= t <= t1 for t0, t1, kind, _ in self.tl["events"]
                        if kind in ("shout", "arrow", "stretch", "count", "winner", "warn"))
@@ -1086,7 +1138,13 @@ class Renderer:
     def clock_value(self, t):
         """(минуты дня, прогресс прокрутки или None, минуты «откуда»)."""
         chs = self.tl["chapter_t"]
-        hours = [self.tl["chapters"][ci]["hour"] for ci, _ in chs]
+        # Минуты дня по главам; через полночь — дальше счёт (22:00 → 06:00 = +8 ч).
+        mins = []
+        for ci, _ in chs:
+            m = int(round(self.tl["chapters"][ci]["hour"] * 60))
+            while mins and m < mins[-1]:
+                m += 1440
+            mins.append(m)
         times = [t0 for _, t0 in chs]
         end_t = self.tl["segs"][-1].t0
         k = 0
@@ -1094,16 +1152,26 @@ class Renderer:
             if t >= t0 - 0.5:
                 k = i
         nxt_t = times[k + 1] if k + 1 < len(times) else end_t
-        h0 = hours[k] * 60
-        h1 = hours[k + 1] * 60 if k + 1 < len(hours) else h0
+        h0 = mins[k]
+        h1 = mins[k + 1] if k + 1 < len(mins) else h0
         span = (h1 - h0) * 0.8
+        ch_k = self.tl["chapters"][chs[k][0]]
+        if "clock_to" in ch_k:
+            # Своя скорость часов в главе: к её концу — ровно clock_to (дальше — прокрутка).
+            span = (int(round(ch_k["clock_to"] * 60)) - h0 % 1440) % 1440
         tt = t - times[k]
         if tt < 0:
             # Прокрутка к часу главы k (последние 0,5 с перед ней).
-            prev = hours[k - 1] * 60 + int((h0 - hours[k - 1] * 60) * 0.8) if k > 0 else h0
-            return h0, ease_out((tt + 0.5) / 0.5), prev
+            prev = h0
+            if k > 0:
+                pch = self.tl["chapters"][chs[k - 1][0]]
+                if "clock_to" in pch:
+                    prev = int(round(pch["clock_to"] * 60))
+                else:
+                    prev = mins[k - 1] + int((h0 - mins[k - 1]) * 0.8)
+            return h0 % 1440, ease_out((tt + 0.5) / 0.5), prev % 1440
         m = h0 + int(span * min(1.0, tt / max(1e-3, nxt_t - 0.5 - times[k])))
-        return m, None, None
+        return m % 1440, None, None
 
     def clock(self, img, t, at):
         x, y = at
@@ -1112,16 +1180,27 @@ class Renderer:
             ImageDraw.Draw(pl).rounded_rectangle((0, 0, 319, 103), radius=22, fill=INK + (190,), outline=(255, 255, 255, 60),
                                                  width=2)
             self._plate = pl
+        ring = 0.0
+        for t0, t1, kind, p in self.tl["events"]:
+            if kind == "ring" and t0 <= t <= t1:
+                ring = 1.0
+        if ring:
+            # Будильник звенит: плашка дрожит и краснеет.
+            x += 6 * math.sin(t * 70)
+            y += 3 * math.cos(t * 55)
         img.paste(self._plate, (int(x), int(y)), self._plate)
-        if (t % 1.0) < 0.6:
+        if ring:
+            ImageDraw.Draw(img).rounded_rectangle((x, y, x + 319, y + 103), radius=22, outline=RED, width=5)
+        if (t % 1.0) < 0.6 or ring:
             ImageDraw.Draw(img).ellipse((x + 22, y + 20, x + 42, y + 40), fill=RED)
-        rec = text_img("REC", "bahn", 26, SNOWC, wdth=100)
+        rec = text_img(CLOCK_LABEL, "bahn", 26, SNOWC, wdth=100)
         img.paste(rec, (int(x + 50), int(y + 14)), rec)
+        dx = max(120, 50 + rec.width + 6)
         m, prog, frm = self.clock_value(t)
         txt = f"{m // 60:02d}:{m % 60:02d}"
         if prog is None:
             ti = text_img(txt, "bahn", 64, YEL, wdth=80)
-            img.paste(ti, (int(x + 120), int(y + 10)), ti)
+            img.paste(ti, (int(x + dx), int(y + 10)), ti)
             return
         old = f"{frm // 60:02d}:{frm % 60:02d}"
         f = font("bahn", 64, 80)
@@ -1145,14 +1224,15 @@ class Renderer:
                 if 0.05 < pk < 0.95:
                     ch = ch.filter(ImageFilter.GaussianBlur(1.5))
                 box.paste(ch, (int(xk), int(2 - dy)), ch)
-        img.paste(box, (int(x + 120), int(y + 10)), box)
+        img.paste(box, (int(x + dx), int(y + 10)), box)
 
     def captions(self, img, t):
         W, H = img.size
         for t0, t1, text, who in self.tl["captions"]:
             if t0 <= t < t1:
                 e = ease_out_back((t - t0) / 0.18, 1.6)
-                col = YEL if who == "kir" else SNOWC
+                name, tag_col = NAMES.get(who, (who.upper(), SNOWC))
+                col = YEL if tag_col == YEL else SNOWC
                 lines = [text]
                 if font("black", 76).getlength(text) > W - 120:
                     words = text.split()
@@ -1161,8 +1241,7 @@ class Renderer:
                 for k, ln in enumerate(lines):
                     im = text_img(ln.upper(), "black", 76, col, stroke=8, shadow=6)
                     place(img, im, W / 2, 1790 + k * 92 - (len(lines) - 1) * 46, scale=0.85 + 0.15 * e)
-                name = "КИР" if who == "kir" else "ТИМ"
-                tag = pill(name, "bahn", 34, INK, YEL if who == "kir" else LILAC, padx=18, pady=6)
+                tag = pill(name, "bahn", 34, INK, tag_col, padx=18, pady=6)
                 place(img, tag, W / 2, 1690 - (len(lines) - 1) * 40, alpha=min(1, (t - t0) / 0.1))
                 break
 
@@ -1193,7 +1272,7 @@ class Renderer:
                 sc = 1 - 0.7 * out
             place(img, im, x, y, scale=sc, rot=-14 * fly, alpha=min(1, (lt - st) / 0.12) * (1 - out))
         if not v:
-            hour = text_img(f"{p['hour']:02d}:00", "bahn", 76, YEL, stroke=6, wdth=80, shadow=3)
+            hour = text_img(fmt_hour(p["hour"]), "bahn", 76, YEL, stroke=6, wdth=80, shadow=3)
             e = ease_out((lt - 0.0) / 0.35)
             place(img, hour, cx, cy - size * 0.78 - 20 * (1 - e), alpha=e * (1 - out))
         if p.get("sub") and not v:
@@ -1209,7 +1288,8 @@ class Renderer:
         out = ease_in((lt - (dur - 0.22)) / 0.22)
         rng = np.random.default_rng(int(max(0.0, lt) * 30))
         for li, line in enumerate(p["lines"]):
-            ls = letters(line, "black", size, YEL if li == len(p["lines"]) - 1 else SNOWC, 10)
+            col = p.get("color", YEL if li == len(p["lines"]) - 1 else SNOWC)
+            ls = letters(line, "black", size, col, 10)
             cy = y0 + rh * p.get("y", 0.2) + li * size * 1.0
             for k, (im, dx) in enumerate(ls):
                 st = li * p.get("line_delay", 0.12) + k * 0.02
@@ -1300,7 +1380,7 @@ class Renderer:
 
     def ev_callout(self, img, lt, dur, p, cam, rect):
         x0, y0, rw, rh = rect
-        icon = {0: "tree", 1: "tunnel", 2: "lava"}[p["row"]]
+        icon = p.get("icon", {0: "tree", 1: "tunnel", 2: "lava"}.get(p["row"]))
         pl = pill(p["text"], "black", 44 if rw > 1200 else 40, INK, p["color"], padx=22, pady=10, icon=icon)
         e = ease_out_back(lt / 0.35, 1.8)
         out = ease_in((lt - (dur - 0.3)) / 0.3)
@@ -1423,7 +1503,7 @@ def audio(tl, out_wav):
     for sg in tl["segs"]:
         if sg.kind != "raw":
             continue
-        vol = {"party": 2.2, "race": 0.9, "hook": 0.8}.get(sg.part, 0.75)
+        vol = GAME_VOL.get(sg.part, GAME_VOL_DEFAULT)
         sp = np.diff(sg.src, append=sg.src[-1] + 0.5) * FPS / SFPS
         j = 0
         while j < sg.n:
@@ -1454,12 +1534,12 @@ def audio(tl, out_wav):
     # Голоса.
     vo = np.zeros((n, 2), np.float32)
     for t, key in tl["voices"]:
-        a = load_audio(VID / "voice" / f"{key}.mp3")
+        a = load_audio(voice_file(key))
         o0 = int(t * sr)
         vo[o0:o0 + len(a)] += a[:max(0, n - o0)] * 1.0
     if tl["mode"] == "youtube":
         outro = tl["segs"][-1]
-        a = load_audio(VID / "voice" / "yt_outro.mp3")
+        a = load_audio(voice_file("yt_outro"))
         o0 = int((outro.t0 + 0.45) * sr)
         vo[o0:o0 + len(a)] += a[:max(0, n - o0)]
     # Музыка: главы — свои стили; заставка — тихо (у неё свой звук).
@@ -1470,6 +1550,13 @@ def audio(tl, out_wav):
         nxt = secs[k + 1][0] if k + 1 < len(secs) else tl["segs"][-1].t0
         secs[k][1] = nxt
     outro = tl["segs"][-1]
+    for sg in tl["segs"]:
+        if sg.kind in END_MUSIC:
+            # Особые сегменты: своя музыка или тишина; главе — конец до них.
+            for k in range(len(secs)):
+                if isinstance(secs[k], list) and secs[k][1] > sg.t0 >= secs[k][0]:
+                    secs[k][1] = sg.t0
+            secs.append([sg.t0, sg.t0 + sg.n / FPS, END_MUSIC[sg.kind]])
     secs.append((outro.t0, total, "outro"))
     music = SC.score([tuple(s) for s in secs], total).astype(np.float32)
     music = np.pad(music, ((0, n - len(music)), (0, 0)))
@@ -1500,6 +1587,9 @@ def audio(tl, out_wav):
             continue
         SC.add(fx, s, t)
     fx2 = np.stack([fx, fx], 1)
+    if EXTRA_AUDIO is not None:
+        EXTRA_AUDIO(tl, fx, sr)
+        fx2 = np.stack([fx, fx], 1)
     mix = game * 0.9 + vo * 1.25 + music * 0.36 + fx2 * 0.6
     mix = mix[:int(total * sr)]
     # Громкость: голос — опора. Нормируем по 99,5-му перцентилю, пики — мягкий лимитер с колено 0,8.
@@ -1533,10 +1623,11 @@ def render(tl, i0, i1, out_path):
                             "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
                             "-pix_fmt", "yuv420p", "-r", str(FPS), str(out_path)], stdin=subprocess.PIPE)
     t_start = time.time()
-    # Для концовки нужен последний кадр главы — прогреваем.
-    if tl["segs"][-1].i0 <= i0:
-        main_last = tl["segs"][-2]
-        r.frame(main_last.i0 + main_last.n - 1)
+    # Особым сегментам и концовке нужен последний кадр главы — прогреваем.
+    first, _ = r.locate(i0)
+    if first.kind not in ("raw", "intro"):
+        prev = [sg for sg in tl["segs"] if (sg.kind == "raw" or sg.kind in LAST_SETTERS) and sg.i0 + sg.n <= i0][-1]
+        r.frame(prev.i0 + prev.n - 1)
     for i in range(i0, i1):
         img = r.frame(i)
         enc.stdin.write(img.tobytes())
@@ -1549,7 +1640,7 @@ def render(tl, i0, i1, out_path):
 
 
 def name_of(mode):
-    return "kosmosklon_motion" if mode == "youtube" else "kosmosklon_shorts_v"
+    return PROJECT if mode == "youtube" else SHORTS_NAME
 
 
 def main():
@@ -1595,24 +1686,24 @@ def main():
         return
     if cmd == "srt":
         # Субтитры по голосам (время выхода) и главы для описания.
-        lines = LINES()
-        lines["yt_hook"] = "Ой-ой-ой! Где тут тормоза?!"
+        lines = dict(LINES())
+        lines["yt_hook"] = HOOK_SAY
         fmt = lambda x: f"{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(round(x % 1 * 1000)) % 1000:03d}"
         rows = []
         for k, (t, key) in enumerate(tl["voices"], 1):
-            d = vdur(key) if key != "yt_hook" else ffprobe_dur(VID / "voice" / "yt_hook.mp3")
-            name = "Кир" if SPEAKER.get(key) == "kir" else "Тим"
+            d = vdur(key)
+            name = NAMES.get(SPEAKER.get(key, "tim"), ("",))[0].capitalize()
             rows.append(f"{k}\n{fmt(t + 0.1)} --> {fmt(t + d - 0.05)}\n{name}: {lines[key]}\n")
         if mode == "youtube":
             t = tl["segs"][-1].t0 + 0.45
             rows.append(f"{len(rows) + 1}\n{fmt(t)} --> {fmt(t + vdur('yt_outro') - 0.05)}\n"
-                        "Понравились наши каникулы? Ставь лайк и подписывайся на канал KirBorgG — завтра прыгнем ещё дальше!\n")
+                        f"{OUTRO_SAY}\n")
         out = OUT / f"{name_of(mode)}.ru.srt"
         out.write_text("\n".join(rows), encoding="utf-8")
         print(out)
         for ci, t0 in tl["chapter_t"]:
             ch = tl["chapters"][ci]
-            print(f"{int(t0 // 60)}:{int(t0 % 60):02d} {ch['hour']:02d}:00 {ch['title']}")
+            print(f"{int(t0 // 60)}:{int(t0 % 60):02d} {fmt_hour(ch['hour'])} {ch['title']}")
         print("концовка", round(tl["segs"][-1].t0, 2), "всего", round(tl["total_n"] / FPS, 2))
         return
     if cmd == "stills":
@@ -1623,9 +1714,13 @@ def main():
         d.mkdir(exist_ok=True)
         ims = []
         for t in sorted(ts):
-            if tl["segs"][-1].i0 <= int(t * FPS) and r.last_main is None:
-                ml = tl["segs"][-2]
-                r.frame(ml.i0 + ml.n - 1)
+            sgt, _ = r.locate(int(t * FPS))
+            if sgt.kind not in ("raw", "intro"):
+                ml = [sg for sg in tl["segs"] if (sg.kind == "raw" or sg.kind in LAST_SETTERS)
+                      and sg.i0 + sg.n <= int(t * FPS)][-1]
+                if getattr(r, "_warm", None) != ml.i0:
+                    r.frame(ml.i0 + ml.n - 1)
+                    r._warm = ml.i0
             im = r.frame(int(t * FPS))
             im.save(d / f"{mode}_{t:07.2f}.png")
             ims.append(im)
