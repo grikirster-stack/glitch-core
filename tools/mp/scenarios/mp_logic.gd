@@ -15,6 +15,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Пакет 4: окно нейрона у клиента — вес и урок командой InvOp.NEURON, считает хост; веса,
 ## порог и «горит» — у клиента по net_state.
 
+const PLATE_WAIT: float = 12.0
+
 var _o: Vector2i = Vector2i.ZERO
 
 
@@ -68,26 +70,14 @@ func run_host() -> void:
 	await wait(0.4)
 	await barrier("plate_built")
 	var pl: PressurePlate = World.machines.get(lever_c) as PressurePlate
-	# Перестановку прокси хост шлёт владельцу поправкой; её подтверждение под нагрузкой
-	# машины бывает долгим — судим по плитке и двери, а не по подтверждению.
-	# Поправка прокси под нагрузкой CI иногда теряется — клиент возвращает котика на
-	# старое место. Тогда переставляем ещё раз (до трёх попыток).
-	var pressed: bool = false
-	for attempt in 3:
-		await teleport_proxy(p0, World.cell_to_world(lever_c) + Vector2(0.0, -3.0), 4.0)
-		pressed = await wait_until(func() -> bool: return pl != null and pl.on and _door_open(door_x, _o.y), 4.0)
-		if pressed:
-			break
-	ok("хост: котик клиента на плитке — луч прошёл, дверь открыта", pressed)
+	# Клиент сам подходит к плитке. Хост видит его обычное движение по сети.
+	var pressed: bool = await wait_until(func() -> bool:
+		return pl != null and pl.on and _door_open(door_x, _o.y), PLATE_WAIT)
+	ok("хост: котик клиента на плитке — луч прошёл, дверь открыта", pressed,
+			"прокси %s, центр плитки %s, нажата %s" % [p0.global_position, World.cell_to_world(lever_c), pl != null and pl.on])
 	await barrier("plate_on")
-	var released: bool = false
-	for attempt in 3:
-		await teleport_proxy(p0, World.cell_to_world(lever_c + Vector2i(2, 0)) + Vector2(0.0, -3.0), 4.0)
-		released = await wait_until(func() -> bool:
-			return pl != null and not pl.on and World.get_tile(door_x, _o.y) == IDs.T.LIGHT_DOOR, 4.0)
-		if released:
-			break
-	ok("хост: плитка отпущена, дверь закрылась", released)
+	ok("хост: плитка отпущена, дверь закрылась", await wait_until(func() -> bool:
+		return pl != null and not pl.on and World.get_tile(door_x, _o.y) == IDs.T.LIGHT_DOOR, PLATE_WAIT))
 	await barrier("plate_off")
 	# Пакет 3: память и время.
 	var y2: int = _o.y - 2
@@ -182,11 +172,13 @@ func run_client(_i: int) -> void:
 		var pn = World.machines.get(Vector2i(int(s[0]) + 13, y))
 		return World.machines.get(lever_c) is PressurePlate and pn is MeowPiano and int(pn.dir) == 6, 5.0))
 	var pl: PressurePlate = World.machines.get(lever_c) as PressurePlate
+	await _walk_to(lever_c)
 	ok("c0: стою на плитке — она нажата, дверь открыта", await wait_until(func() -> bool:
-		return pl != null and pl.on and _door_open(door_x, y), 26.0))
+		return pl != null and pl.on and _door_open(door_x, y), PLATE_WAIT))
 	await barrier("plate_on")
+	await _walk_to(lever_c + Vector2i(2, 0))
 	ok("c0: сошёл — плитка отпущена, дверь закрыта", await wait_until(func() -> bool:
-		return pl != null and not pl.on and World.get_tile(door_x, y) == IDs.T.LIGHT_DOOR, 26.0))
+		return pl != null and not pl.on and World.get_tile(door_x, y) == IDs.T.LIGHT_DOOR, PLATE_WAIT))
 	await barrier("plate_off")
 	await barrier("time_built")
 	var y2: int = y - 2
@@ -242,6 +234,18 @@ func _door_open(x: int, y: int) -> bool:
 
 func _built(lever_c: Vector2i, ember_c: Vector2i) -> bool:
 	return World.machines.get(lever_c) is Lever and World.machines.get(ember_c) is Ember
+
+
+func _walk_to(c: Vector2i) -> void:
+	var target_x: float = World.cell_to_world(c).x
+	var dir: float = signf(target_x - player.global_position.x)
+	var key: int = KEY_A if dir < 0.0 else KEY_D
+	var deadline: float = now() + 4.0
+	hold(key)
+	# Отпускаем клавишу чуть раньше центра, учитывая торможение на каменном полу.
+	while dir * (target_x - player.global_position.x) > Player.SIZE.x * 0.5 and now() < deadline:
+		await get_tree().physics_frame
+	release(key)
 
 
 func _press_e(c: Vector2i) -> void:
