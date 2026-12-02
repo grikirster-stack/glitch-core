@@ -235,18 +235,46 @@ func _in_game() -> bool:
 
 ## Клиент съёмки: ждать, пока хост не догонит (его кадр — в файле --clock-in). Смещение
 ## кадров берём при первом чтении; ждём не дольше 2 с за кадр (хост мог зависнуть).
+## Файл в этот миг может переписывать хост (#462): тогда берём прошлое значение, а не
+## пропускаем ожидание — иначе клиент убегает вперёд на сотни кадров и потом стоит.
 func _clock_wait() -> void:
 	var own: int = Engine.get_process_frames()
 	var t0: int = Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 2000:
 		var host: int = _read_clock()
 		if host < 0:
-			return
+			if _clock_last < 0:
+				return
+			host = _clock_last
+		else:
+			_clock_last = host
 		if _clock_offset == -2147483648:
 			_clock_offset = host - own
 		if own + _clock_offset <= host:
 			return
-		OS.delay_msec(15)
+		OS.delay_msec(2)
+
+
+## Последний кадр хоста, который удалось прочитать (-1 — ещё ни разу).
+var _clock_last: int = -1
+
+
+## Хост: номер своего кадра — в файл часов. Сначала во временный файл, потом переименование:
+## читатель не увидит пустой файл (#462). Не вышло переименовать (Windows: файл открыт
+## клиентом) — пишем на месте, как раньше.
+func _write_clock() -> void:
+	var text: String = str(Engine.get_process_frames())
+	var tmp: String = _clock_out + ".tmp"
+	var fo := FileAccess.open(tmp, FileAccess.WRITE)
+	if fo != null:
+		fo.store_string(text)
+		fo.close()
+		if DirAccess.rename_absolute(tmp, _clock_out) == OK:
+			return
+	fo = FileAccess.open(_clock_out, FileAccess.WRITE)
+	if fo != null:
+		fo.store_string(text)
+		fo.close()
 
 
 func _read_clock() -> int:
@@ -276,10 +304,7 @@ func _control_loop() -> void:
 				OS.delay_msec(wait_ms)
 			_throttle_t = Time.get_ticks_usec()
 		if _clock_out != "":
-			var fo := FileAccess.open(_clock_out, FileAccess.WRITE)
-			if fo != null:
-				fo.store_string(str(Engine.get_process_frames()))
-				fo.close()
+			_write_clock()
 		if _clock_in != "":
 			_clock_wait()
 		_tick += 1
