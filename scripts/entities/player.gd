@@ -191,11 +191,11 @@ func _ready() -> void:
 	camera.limit_right = World.W * World.TILE
 	camera.limit_bottom = World.H * World.TILE
 	camera.limit_smoothed = true
-	add_child(camera)
-	camera.make_current()
 	view_zoom = ViewZoom.new()
 	view_zoom.camera = camera
+	view_zoom.add_child(camera)
 	add_child(view_zoom)   # зум из профиля — в своём _ready
+	camera.make_current()
 	z_index = 5
 
 

@@ -47,6 +47,10 @@ var ui_scale: float = 1.0
 signal ui_scale_changed
 
 
+func touch_portrait(canvas: Vector2) -> bool:
+	return touch_on and canvas.y > canvas.x * 1.2
+
+
 ## Логических px в миллиметре: dpi экрана, окно в физических px, холст (viewport) — как
 ## в TouchControls._scale.
 static func px_per_mm(dpi: int, win: Vector2, vp: Vector2) -> float:

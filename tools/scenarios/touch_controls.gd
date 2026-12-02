@@ -151,6 +151,7 @@ func _layout_checks() -> void:
 	var saved_scale: float = UI.ui_scale
 	tc.force_insets = Vector4.ZERO
 	tc.force_team_rows = 0
+	_portrait_thumb_targets()
 	_layout_on(LANDSCAPE, false, "ландшафт")
 	_layout_on(PORTRAIT, true, "портрет")
 	# Вырез: краевые элементы уходят внутрь. На desktop отступы нулевые — ветка выше.
@@ -176,11 +177,35 @@ func _layout_checks() -> void:
 	tc._relayout()
 
 
+func _portrait_thumb_targets() -> void:
+	var canvas := Vector2(1280, 2276)   # 540×960 на экране, масштаб интерфейса 100 %
+	var saved_slots: int = player.inv.hotbar_size
+	player.inv.hotbar_size = 6
+	UI.ui_scale = 1.0
+	UI.hud.size = canvas
+	tc.force_k = 1.0
+	tc._layout(canvas)
+	var bar: Rect2 = UI.hud.hotbar_screen_rect()
+	var stick_w: float = 2.0 * tc.stick_radius / canvas.x
+	var button_w: float = 2.0 * float(tc.btn_radius["e"]) / canvas.x
+	ok("портрет: стик ≥ 27 %, действие ≥ 13 %, пояс из шести слотов занимает 73–80 % ширины",
+			stick_w >= 0.27 and button_w >= 0.13 and bar.size.x / canvas.x >= 0.73
+			and bar.size.x / canvas.x <= 0.80, "стик %.1f %%, действие %.1f %%, пояс %.1f %%" % [
+				stick_w * 100.0, button_w * 100.0, bar.size.x / canvas.x * 100.0])
+	var taps_ok: bool = tc.control_at(tc.stick_center + Vector2.RIGHT * tc.stick_radius * 0.95) == "stick"
+	for id in ["jump", "e", "run", "build"]:
+		var edge: Vector2 = tc.btn_center[id] + Vector2.UP * float(tc.btn_radius[id]) * 0.95
+		taps_ok = taps_ok and tc.control_at(edge) == id
+	for i in 6:
+		var slot: Rect2 = UI.hud.hotbar_slot_rect(i)
+		var edge: Vector2 = slot.end - Vector2(4, 4)
+		taps_ok = taps_ok and tc.hotbar_slot_at(edge) == i and tc.control_at(edge) == ""
+	ok("палец на краю стика, четырёх действий и всех шести ячеек попадает в свой элемент", taps_ok)
+	player.inv.hotbar_size = saved_slots
+
+
 func _layout_on(canvas: Vector2, portrait: bool, tag: String) -> void:
-	# Портрет: dpi 420, окно 1080×2400 под холст 1280×2844 — пол MIN_MM (10 мм),
-	# k упирается в 1.6 (как ui_scale_test): диаметр там около 7,8 мм, потолок
-	# не поднимаем. Ландшафт 1280×720 — desktop/headless: dpi не раздувает
-	# кнопки, k = 1. Иначе колонка I уехала бы.
+	# Базовый масштаб из DPI. В портрете нижнее управление также учитывает ширину.
 	var win: Vector2 = Vector2(1080, 2400) if portrait else canvas
 	var ppm: float = UI.px_per_mm(420, win, canvas) if portrait else 0.0
 	tc.force_k = clampf(TouchControls.MIN_MM * ppm / (TouchControls.BTN_R * 2.0), 1.0, 1.6) if ppm > 0.0 else 1.0

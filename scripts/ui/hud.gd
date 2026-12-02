@@ -1781,8 +1781,6 @@ func _place_help_button(L: Dictionary, on: bool, near: Rect2) -> void:
 	if not on:
 		return
 	var r: Rect2 = Rect2(near.end.x + 4.0, near.position.y, 28.0, minf(28.0, near.size.y))
-	if UI.touch_on and r.position.y + 0.5 < size.y * TOUCH_BAND:
-		r.position.y = size.y * TOUCH_BAND
 	if r.end.x > size.x - 2.0:
 		r.position.x = maxf(2.0, near.position.x - r.size.x - 4.0)
 	_guide_help.position = r.position
@@ -2685,7 +2683,7 @@ const SLOT_COUNT: int = 10
 ## На 6 ячейках шаг = min(42 × 10 / hotbar_size, 64) — ячейка крупнее 42 px (#161).
 const SLOT_TOUCH: float = 42.0
 const SLOT_TOUCH_MAX: float = 64.0
-## Портрет: полоса над рядом боя, шаг 82 (ячейка 78 + зазор 4). 78 лог. px при 250 %
+## Портрет: полоса над рядом боя, минимальный шаг 82 (ячейка 78 + зазор 4). 78 лог. px при 250 %
 ## на 1080×2400 ≈ 9.95 мм — пол MIN_MM. Уже 36 номер слота не рисуется (_draw_hotbar).
 const SLOT_PORTRAIT: float = 82.0
 const SLOT_DIGIT_MIN: float = 36.0
@@ -2696,7 +2694,7 @@ const HOTBAR_BOTTOM: float = 32.0
 
 var _lay: Dictionary = {}
 var _lay_sig: int = -1
-## Портрет: сколько ячеек в ряду (не больше 5). 0 — не портрет, один ряд.
+## Портрет: сколько ячеек в ряду. 0 — обычная однострочная раскладка.
 var _portrait_cols: int = 0
 
 ## Прямоугольники блоков HUD в логических px — для теста «ничего не наезжает»: здоровье, импульс,
@@ -3173,7 +3171,7 @@ func _compute_layout() -> Dictionary:
 	var fs: int = UI.FONT["small"]
 	var tb: Dictionary = _touch_rects()
 	var touch: bool = UI.touch_on
-	var portrait: bool = touch and h > w * 1.2
+	var portrait: bool = UI.touch_portrait(size)
 	# На ПК верх экрана — здоровье, импульс, сутки, карта. На телефоне эти блоки
 	# кладёт _place_touch_top: верх и центр — игровое поле, HUD только в нижней трети.
 	if not touch:
@@ -3204,13 +3202,16 @@ func _compute_layout() -> Dictionary:
 	var hx: float = 0.0
 	var hy: float = 0.0
 	var hint_max: float = minf(w - 2.0 * PAD, 600.0)
+	var band: float = h * TOUCH_BAND
 	if portrait:
 		# Щели между стиком и E нет: ячейка там сжималась до 27 px (3.4 мм).
 		# Шесть ячеек по 78 на 432 не влезают в один ряд (сжатие давало 66, прятание
 		# уносило дверь и волокно). Второй ряд — только когда все слоты не влезают
 		# в один при ячейке 82. На 512 шесть ещё влезают: лишний ряд съедает плашку.
 		# Кнопки не двигаем. Ландшафт — ниже, в щели, без второго ряда.
-		var fit: float = w - 2.0 * PAD
+		var tc: Node = _touch()
+		var insets: Vector4 = tc._layout_insets / UI.ui_scale if tc != null else Vector4.ZERO
+		var fit: float = w - insets.x - insets.z - 2.0 * PAD
 		var cols: int = n_slots
 		var one_w: float = SLOT_PORTRAIT * float(n_slots) - 4.0
 		if one_w > fit + 0.5:
@@ -3219,9 +3220,10 @@ func _compute_layout() -> Dictionary:
 				cols -= 1
 		_portrait_cols = cols
 		var rows_n: int = int(ceil(float(n_slots) / float(cols)))
-		slot = SLOT_PORTRAIT
+		# На невысоком DPI шесть ячеек занимали всего 38 % ширины портрета.
+		slot = maxf(SLOT_PORTRAIT, floorf((0.76 * fit + 4.0) / float(cols)))
 		hb_w = slot * float(cols) - 4.0
-		hx = clampf((w - hb_w) * 0.5, PAD, maxf(PAD, w - PAD - hb_w))
+		hx = insets.x + PAD + maxf(0.0, (fit - hb_w) * 0.5)
 		var cell_h: float = slot - 4.0
 		# Низ полосы — у верхнего захвата стика и нижнего ряда боя
 		# (прыжок, бег, E, копать). Меню сверху и Q/V/G в захват не входят:
@@ -3229,9 +3231,8 @@ func _compute_layout() -> Dictionary:
 		var grab_top: float = _combat_grab_top(h)
 		var block_h: float = cell_h * float(rows_n) + 4.0 * float(rows_n - 1)
 		hy = grab_top - block_h
-		var band_y: float = h * (2.0 / 3.0)
-		if hy + 0.5 < band_y:
-			hy = band_y
+		# При крупном интерфейсе двум рядам всё ещё нужны цель и подсказка над ними.
+		band = minf(band, hy - CARD_H_TOUCH_LINE - ROW_H - 2.0 * HINT_GAP_TOUCH)
 		lo = PAD
 		hi = w - PAD
 		hint_max = hi - lo
@@ -3292,7 +3293,7 @@ func _compute_layout() -> Dictionary:
 		stack_top -= hint_h + gap
 	if touch:
 		_place_touch_strip(L, tb)
-		_place_touch_top(L, tb, h * TOUCH_BAND, portrait, stack_top)
+		_place_touch_top(L, tb, band, portrait, stack_top)
 		if L.has("card"):
 			stack_top = minf(stack_top, (L["card"] as Rect2).position.y)
 	var plate: String = _plate_text()
@@ -3324,7 +3325,7 @@ func _compute_layout() -> Dictionary:
 				# иначе она закрывает слоты 0–4, и дверь с волокном не выбрать.
 				# Два ряда на 432 поднимают хотбар к границе трети: щели в 34 px
 				# (строка 24 + зазор 10) нет. Зазоры сжимаем до 4, плашку не прячем.
-				slot_r = _portrait_hint_slot(L, hx0, hy, hw, hint_h, gap, h * TOUCH_BAND)
+				slot_r = _portrait_hint_slot(L, hx0, hy, hw, hint_h, gap, band)
 				if slot_r.has_area() and slot_r.size.x + 0.5 < hw:
 					hw = slot_r.size.x
 					var shorter: String = _touch_plate_fit(ht, hfont, maxf(48.0, hw - side))
@@ -3366,7 +3367,7 @@ func _compute_layout() -> Dictionary:
 				stack_top = minf(stack_top, slot_r.position.y)
 	if touch:
 		if not L.has("card"):
-			_lay_guide_help_band(L, h * TOUCH_BAND)
+			_lay_guide_help_band(L, band)
 		_drop_grab_hits(L)
 		return L
 	# ---- Слева: карточка «Сейчас» (x=14, y=54), под ней — одна строка подсказки
@@ -4163,8 +4164,6 @@ func _countdown_beside_card(card: Rect2, taken: Array) -> Rect2:
 	if x0 < card.end.x + 2.0:
 		return Rect2()
 	var cr: Rect2 = Rect2(x0, card.position.y, need, card.size.y)
-	if cr.position.y + 0.5 < size.y * TOUCH_BAND:
-		return Rect2()
 	if cr.end.x > size.x + 0.5 or _hits(cr, taken):
 		return Rect2()
 	if _hits_grab(cr, _grab_circles()):
@@ -5082,6 +5081,8 @@ func _slot_font() -> int:
 
 func _draw_hotbar(font: Font) -> void:
 	var fs: int = _slot_font()
+	if _portrait_cols > 0:
+		fs = maxi(fs, roundi(float(fs) * float(_lay["slot"]) / SLOT_PORTRAIT))
 	for i in _hotbar_shown():
 		var r: Rect2 = hotbar_slot_logical(i)
 		var sel: bool = (player.inv.selected == i)
@@ -5103,7 +5104,7 @@ func _draw_hotbar(font: Font) -> void:
 				_text_outlined(font, Vector2(r.end.x - _tw(str(st.count), fs) - 3.0, r.end.y - 4.0), str(st.count), fs,
 						Color(C_LINE, 0.95))
 		if r.size.x >= SLOT_DIGIT_MIN:   # в узкой ячейке номер налез бы на значок
-			draw_string(font, r.position + Vector2(3, 13), str((i + 1) % 10),
+			draw_string(font, r.position + Vector2(3, fs - 1), str((i + 1) % 10),
 					HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(C_INTERACT, 0.8) if sel else Color(C_LINE, 0.45))
 
 

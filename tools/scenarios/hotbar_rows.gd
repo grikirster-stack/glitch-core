@@ -98,7 +98,9 @@ func _one(canvas: Vector2, scale: float, night: bool, with_note: bool) -> void:
 	UI.hud._ensure_layout()
 	var tag: String = "%.0f×%.0f%s%s" % [logical.x, logical.y, "/ночь" if night else "", "/заметка" if with_note else ""]
 	var bar: Rect2 = UI.hud.layout_rect("hotbar")
-	var band: float = logical.y * (2.0 / 3.0)
+	# Два ряда и увеличенные кнопки занимают низ экрана. Над поясом остаются
+	# две строки, а верхние 60 % — игровое поле (герой на 40 % высоты).
+	var band: float = logical.y * 0.60
 	var grab: float = UI.hud._combat_grab_top(logical.y)
 	var cell: Rect2 = UI.hud.hotbar_slot_logical(0)
 	var row1: Rect2 = UI.hud.hotbar_slot_logical(5)
@@ -114,9 +116,9 @@ func _one(canvas: Vector2, scale: float, night: bool, with_note: bool) -> void:
 			and UI.hud.hotbar_slot_logical(9).has_area(),
 			"ячейка %.1f, ряд0 %.1f, ряд1 %.1f" % [cell.size.x, cell.position.y, row1.position.y])
 	ok("%s оба ряда выше захватов боя и в нижней трети" % tag,
-			bar.position.y + 0.5 >= band and bar.end.y <= grab + 0.5
+			bar.position.y + 0.5 >= logical.y * (2.0 / 3.0) and bar.end.y <= grab + 0.5
 			and row1.end.y <= grab + 0.5,
-			"хотбар y %.1f–%.1f, треть %.1f, захват %.1f" % [bar.position.y, bar.end.y, band, grab])
+			"хотбар y %.1f–%.1f, захват %.1f" % [bar.position.y, bar.end.y, grab])
 	# Пустая плашка — провал, не «не закрывает». Живой текст обязан иметь прямоугольник.
 	ok("%s живая плашка нарисована" % tag, plate != "" and hint.has_area(),
 			"текст «%s», rect %s" % [plate, str(hint)])
@@ -149,9 +151,9 @@ func _one(canvas: Vector2, scale: float, night: bool, with_note: bool) -> void:
 			slot_clear = false
 		if note.has_area() and note.intersects(sr):
 			slot_clear = false
-	ok("%s плашка и карточка в нижней трети, над рядом, без пересечений" % tag,
+	ok("%s плашка и карточка внизу, над рядом, без пересечений" % tag,
 			packed and slot_clear,
-			"плашка %s карточка %s отсчёт %s верх ряда %.1f треть %.1f" % [
+			"плашка %s карточка %s отсчёт %s верх ряда %.1f граница %.1f" % [
 				str(hint), str(card), str(cd), cell.position.y, band])
 	var readable: bool = hint.has_area() and hint.size.y + 0.5 >= 18.0 and hint.size.x + 0.5 >= 48.0
 	if night and cd.has_area():
