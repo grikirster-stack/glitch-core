@@ -81,3 +81,7 @@ python tools/video/youtube_pack.py kosmosklon                    # крючок,
 
 Ролик: `videos/kosmosklon/youtube/kosmosklon_youtube.mp4` (4:02), Shorts — 2:57, описание для
 загрузки — `videos/kosmosklon/youtube/youtube.md`.
+
+**Перемонтаж (motion-версия, декабрь 2026):** виртуальная камера, кинетическая типографика,
+своя музыка по главам, вертикальные Shorts — `docs/video_kosmosklon_motion.md`
+(`tools/video/kosmo_motion.py`).
