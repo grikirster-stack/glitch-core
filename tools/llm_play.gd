@@ -69,6 +69,9 @@ var _clock_out: String = ""
 var _lobby_reason: String = ""
 var _clock_in: String = ""
 var _clock_offset: int = -2147483648
+var _join_ip: String = "127.0.0.1"
+var _join_port: int = -1
+var _load_slot: String = ""
 var _footing_note: String = ""
 
 
@@ -107,6 +110,17 @@ func _initialize() -> void:
 			# в секунду, сколько успевает записывать хост в Movie Maker, — часы игры у
 			# обоих идут одинаково (--fixed-fps у обоих).
 			_throttle = maxi(1, int(a.substr(11)))
+		elif a.begins_with("--join="):
+			# Клиент: войти на чужой сервер «адрес:порт» (по умолчанию — свой хост 127.0.0.1:--port).
+			var addr: String = a.substr(7).strip_edges()
+			var colon: int = addr.rfind(":")
+			if colon > 0:
+				_join_port = int(addr.substr(colon + 1))
+				addr = addr.substr(0, colon)
+			_join_ip = addr
+		elif a.begins_with("--load="):
+			# Хост: загрузить сохранение (слот save_<слот>.sav в данных игры) — как «Загрузить» в лобби.
+			_load_slot = a.substr(7)
 		elif a.begins_with("--res="):
 			var wh: PackedStringArray = a.substr(6).split("x")
 			if wh.size() == 2:
@@ -151,6 +165,8 @@ func _boot() -> void:
 			push_error(str(lobby.last_reason))
 			quit(2)
 			return
+		if _load_slot != "":
+			net.get("session")["load"] = _load_slot
 		_write_json("lobby.json", {"port": _port})
 		var deadline: int = Time.get_ticks_msec() + 120000
 		while Time.get_ticks_msec() < deadline and not _in_game():
@@ -164,7 +180,7 @@ func _boot() -> void:
 		net.set("upnp_wanted", false)
 		var LobbyS2: GDScript = load("res://scripts/net/net_lobby.gd")
 		var lobby2 = LobbyS2.ensure(self)
-		if lobby2.join("127.0.0.1", _port) != OK:
+		if lobby2.join(_join_ip, _join_port if _join_port > 0 else _port) != OK:
 			push_error(str(lobby2.last_reason))
 			quit(2)
 			return
@@ -1318,7 +1334,7 @@ func _threats() -> Array:
 #   {"use": [x, y], "key": 69, "n": 1}   — навести и нажать клавишу (E — 69, X — 88);
 #   {"turn": [x, y], "n": 1}             — ПКМ по постройке n раз (поворот, выбор проката);
 #   {"select": id}                       — взять предмет id в руку (клавиша ячейки хотбара);
-#   {"hold": {"keys": {...}}, "until": "ground|stop|air|launch", "max": 8} — держать до события;
+#   {"hold": {"keys": {...}}, "until": "ground|stop|air|launch|x<566|x>120", "max": 8} — держать до события;
 #   {"wait_cabin": "stop|go", "max": 20} — ждать гондолу (в которой едет герой или любую).
 ##   {"tower": n, "item": id}             — столбом вверх: прыжок и блок под лапы, n раз;
 ##   {"wait": с}                          — просто подождать (ввод отпущен);
@@ -1692,6 +1708,11 @@ func _m_hold(h: Dictionary, until: String, maxt: float) -> bool:
 				roundi(player.vel.x), roundi(player.vel.y), player.on_ground])
 		if not player.on_ground:
 			was_air = true
+		# «x<566» / «x>120» — держать, пока герой не перейдёт столбец (спуск до станции).
+		if until.begins_with("x<") and player.global_position.x / 16.0 < float(until.substr(2)):
+			return true
+		if until.begins_with("x>") and player.global_position.x / 16.0 > float(until.substr(2)):
+			return true
 		match until:
 			"ground":
 				if was_air and player.on_ground:
@@ -2076,6 +2097,29 @@ func _setup(s: Dictionary) -> void:
 	if s.has("neuron_press") and ui.get("neuron") != null and ui.get("neuron").visible:
 		# Кнопка окна нейрона по имени: yes, no, reset, t-, t+, w-:грань, w+:грань (как ЛКМ).
 		ui.get("neuron").press(String(s["neuron_press"]))
+	# Пробы — только чтение: у клиента мир тот же (снимок хоста), их можно и на чужом сервере.
+	if s.has("mprobe"):
+		# Постройки в прямоугольнике [x0, y0, x1, y1]: вид, направление, включена (ack.mprobe).
+		var mr: Array = s["mprobe"]
+		var found: Array = []
+		for m in world.get("machines").values():
+			if not is_instance_valid(m):
+				continue
+			var mc: Vector2i = m.cell
+			if mc.x >= int(mr[0]) and mc.y >= int(mr[1]) and mc.x <= int(mr[2]) and mc.y <= int(mr[3]):
+				found.append({"cell": [mc.x, mc.y], "kind": String(m.kind), "dir": int(m.dir),
+					"on": m.get("on"), "mode": m.get("mode")})
+		_mprobe = found
+	if s.has("probe"):
+		# Карта тайлов прямоугольника [x0, y0, x1, y1] — строки id (ack.probe), для режиссёра.
+		var pr: Array = s["probe"]
+		var rows: Array = []
+		for y in range(int(pr[1]), int(pr[3]) + 1):
+			var row: Array = []
+			for x in range(int(pr[0]), int(pr[2]) + 1):
+				row.append(world.get_tile(x, y))
+			rows.append(row)
+		_probe = {"at": [int(pr[0]), int(pr[1])], "rows": rows}
 	if not root.get_node("Net").is_authority():
 		return
 	if s.has("peace"):
@@ -2085,6 +2129,10 @@ func _setup(s: Dictionary) -> void:
 			for n in get_nodes_in_group("phantom"):
 				if is_instance_valid(n):
 					n.queue_free()
+	for cc in s.get("cabin_call", []):
+		# Гондолу линии — к опоре [x, y] (подготовка кадра: кабина ждёт у станции, как после E).
+		if world.get("cableway") != null:
+			world.get("cableway").call_to(Vector2i(int(cc[0]), int(cc[1])))
 	if s.has("npc_hide"):
 		# Спрятать жителей (номера Village.NPCS): у героя-«актёра» в деревне есть двойник.
 		for n in world.get("village_npcs"):
@@ -2172,6 +2220,11 @@ func _setup(s: Dictionary) -> void:
 				h.vel = Vector2.ZERO
 	if s.has("rested"):
 		_rested = bool(s["rested"])
+	if s.has("invuln"):
+		# Съёмка: героям не больно столько секунд (падения, лава) — 0 снимает.
+		for h in game.players:
+			if is_instance_valid(h):
+				h.invuln = float(s["invuln"])
 	if s.has("sleepy"):
 		# Сонные герои (ники): усталость не ниже SLEEPY — E по лежанке укладывает спать, сон
 		# не кончается сам. Пустой список — отпустить (на лежанке выспятся за миг).
@@ -2203,28 +2256,6 @@ func _setup(s: Dictionary) -> void:
 		for y in range(int(fl[1]), int(fl[3]) + 1):
 			for x in range(int(fl[0]), int(fl[2]) + 1):
 				world.set_tile(x, y, int(fl[4]))
-	if s.has("mprobe"):
-		# Постройки в прямоугольнике [x0, y0, x1, y1]: вид, направление, включена (ack.mprobe).
-		var mr: Array = s["mprobe"]
-		var found: Array = []
-		for m in world.get("machines").values():
-			if not is_instance_valid(m):
-				continue
-			var mc: Vector2i = m.cell
-			if mc.x >= int(mr[0]) and mc.y >= int(mr[1]) and mc.x <= int(mr[2]) and mc.y <= int(mr[3]):
-				found.append({"cell": [mc.x, mc.y], "kind": String(m.kind), "dir": int(m.dir),
-					"on": m.get("on"), "mode": m.get("mode")})
-		_mprobe = found
-	if s.has("probe"):
-		# Карта тайлов прямоугольника [x0, y0, x1, y1] — строки id (ack.probe), для режиссёра.
-		var pr: Array = s["probe"]
-		var rows: Array = []
-		for y in range(int(pr[1]), int(pr[3]) + 1):
-			var row: Array = []
-			for x in range(int(pr[0]), int(pr[2]) + 1):
-				row.append(world.get_tile(x, y))
-			rows.append(row)
-		_probe = {"at": [int(pr[0]), int(pr[1])], "rows": rows}
 	if s.has("save"):
 		var save: GDScript = load("res://scripts/core/save.gd")
 		_save_result = bool(save.call("save_game", String(s["save"])))

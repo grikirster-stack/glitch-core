@@ -15,3 +15,5 @@ worlds/*.preview.png
 
 # Записи и монтаж видео (tools/video) — не в репозиторий
 videos/
+# Подмена версии для входа бота на релизный сервер (tools/video/server_probe.py)
+override.cfg
