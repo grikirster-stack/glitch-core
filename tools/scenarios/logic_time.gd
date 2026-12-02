@@ -35,6 +35,7 @@ func run() -> void:
 	await _melody()
 	await _dispenser()
 	await _mixer_delay()
+	await _delay_door()
 	await _save_load()
 	clear_input()
 	finish()
@@ -54,6 +55,31 @@ func _mixer_delay() -> void:
 			"цвет за задержкой %d" % _col(c + Vector2i(3, 0)))
 	for v in [c + Vector2i(0, -2), c, c + Vector2i(1, 0)]:
 		_remove(v)
+	await _settle()
+
+
+## Задержка вплотную к двери на луче (Страж рассвета): луч из задержки сразу упирается в
+## дверь — отрезок нулевой длины. Перестроение не видело перемены, и дверь не открывалась.
+func _delay_door() -> void:
+	var c: Vector2i = _o + Vector2i(30, 30)
+	var e: Ember = _put("Ember", c, 0) as Ember
+	e.add_coal(4)
+	var lv: MachineBase = _put("Lever", c + Vector2i(1, 0), 0)
+	_put("Delay", c + Vector2i(2, 0), 0)
+	var door: Vector2i = c + Vector2i(3, 0)
+	World.set_tile(door.x, door.y, IDs.T.LIGHT_DOOR)
+	await _settle()
+	lv.call("set_on", true)
+	await wait(0.6)
+	ok("задержка вплотную к двери на луче: дверь открывается",
+			World.get_tile_v(door) == IDs.T.LIGHT_DOOR_OPEN, "тайл двери %d" % World.get_tile_v(door))
+	lv.call("set_on", false)
+	await wait(0.6)
+	ok("луч погас — дверь у задержки закрылась", World.get_tile_v(door) == IDs.T.LIGHT_DOOR,
+			"тайл двери %d" % World.get_tile_v(door))
+	for v in [c, c + Vector2i(1, 0), c + Vector2i(2, 0)]:
+		_remove(v)
+	World.set_tile(door.x, door.y, IDs.T.AIR)
 	await _settle()
 
 

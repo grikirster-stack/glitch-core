@@ -28,6 +28,14 @@ var bubbles: Array = []
 ## шрифтом с тёмной обводкой, появляются плавно.
 var tags: Array = []
 
+## Ореол Стража (ролик «Страж рассвета»): кольцо красных ламп вокруг клетки-«головы».
+## Лампы зажигаются по очереди, пока горит постройка-источник (нейрон — firing), и гаснут,
+## когда она гаснет. {"at": [x, y], "src": [x, y], "n": 12, "r": 13.0, "force": true|false}.
+var halo: Dictionary = {}
+## Сколько ламп горит: 0..1 (по кругу от верхней).
+var halo_k: float = 0.0
+var _halo_node: Node2D = null
+
 var cat: Node2D = null
 ## "": стоит; "to": летит к точке; "follow": держится у героя со сдвигом.
 var cat_mode: String = ""
@@ -42,6 +50,22 @@ var _bob: float = 0.0
 func _ready() -> void:
 	z_as_relative = false
 	z_index = 60
+	_halo_node = Node2D.new()
+	_halo_node.z_as_relative = false
+	_halo_node.z_index = 4   # над постройками (z 3), под героем (z 5)
+	_halo_node.draw.connect(_draw_halo)
+	add_child(_halo_node)
+
+
+## Облачка, подписи и ореол светят сами: ночная тьма мира (CanvasModulate) их не гасит —
+## материал свечения слоя Emission, как у радужного кота.
+func _sync_glow() -> void:
+	if material != null:
+		return
+	var em: Node = get_tree().get_first_node_in_group("emission") if get_tree() != null else null
+	if em != null and em.get("glow_material") != null:
+		material = em.glow_material
+		_halo_node.material = em.glow_material
 
 
 func say(who: String, text: String, life: float) -> void:
@@ -58,6 +82,36 @@ func say(who: String, text: String, life: float) -> void:
 
 func hush() -> void:
 	bubbles.clear()
+
+
+## Ореол: словарь (см. halo) или пустой — убрать.
+func set_halo(h: Dictionary) -> void:
+	if h.is_empty():
+		halo = {}
+		halo_k = 0.0
+		return
+	var at: Array = h.get("at", halo.get("at", [0, 0]))
+	var src: Array = h.get("src", halo.get("src", at))
+	halo = {"at": Vector2(float(at[0]), float(at[1])), "src": Vector2i(int(src[0]), int(src[1])),
+			"n": int(h.get("n", halo.get("n", 12))), "r": float(h.get("r", halo.get("r", 13.0))),
+			"force": h.get("force", null)}
+
+
+## Горит ли источник ореола: force (true/false) или свойство постройки в клетке src.
+func _halo_on() -> bool:
+	if halo.get("force") != null:
+		return bool(halo["force"])
+	var w: Node = get_node_or_null("/root/World")
+	if w == null:
+		return false
+	var m = w.get("machines").get(halo["src"])
+	if m == null or not is_instance_valid(m):
+		return false
+	for prop in ["firing", "on", "lit"]:
+		var v = m.get(prop)
+		if v != null:
+			return bool(v)
+	return false
 
 
 ## Подписи: [{"at": [клетка x, клетка y] (дробные — от угла клетки), "text": "…", "color": "#hex"}].
@@ -90,6 +144,11 @@ func _process(delta: float) -> void:
 		g["t"] = float(g["t"]) + delta
 	bubbles = bubbles.filter(func(b): return float(b["t"]) < float(b["life"]))
 	_steer_cat(delta)
+	_sync_glow()
+	if not halo.is_empty():
+		# Зажигаются по очереди за 0,8 с, гаснут быстрее.
+		halo_k = move_toward(halo_k, 1.0 if _halo_on() else 0.0, delta * (1.25 if _halo_on() else 2.5))
+	_halo_node.queue_redraw()
 	queue_redraw()
 
 
@@ -127,10 +186,20 @@ func _hero(nick: String) -> Node2D:
 	return null
 
 
-## Точка над головой говорящего (мир). INF — его нет.
+## Точка над головой говорящего (мир). INF — его нет. Кроме героев: "@cat" — кот-актёр,
+## "@npc:4" — житель Мурграда по номеру в Village.NPCS, "@at:351.5,38" — точка (клетки).
 func _anchor(who: String) -> Vector2:
 	if who == "@cat":
 		return cat.global_position + Vector2(0.0, -14.0) if cat_alive() else Vector2.INF
+	if who.begins_with("@at:"):
+		var xy: PackedStringArray = who.substr(4).split(",")
+		return Vector2(float(xy[0]) * 16.0, float(xy[1]) * 16.0) if xy.size() == 2 else Vector2.INF
+	if who.begins_with("@npc:"):
+		var w: Node = get_node_or_null("/root/World")
+		for n in (w.get("village_npcs") if w != null else []):
+			if is_instance_valid(n) and int(n.get("index")) == int(who.substr(5)) and (n as Node2D).visible:
+				return (n as Node2D).global_position + Vector2(0.0, -26.0)
+		return Vector2.INF
 	var h: Node2D = _hero(who)
 	if h == null:
 		return Vector2.INF
@@ -153,6 +222,30 @@ func _draw() -> void:
 		if not at.is_finite():
 			continue
 		_bubble(font, b, at - global_position)
+
+
+## Ореол: лампы по кругу. Тёмные — бордовые стекляшки; горящие — оранжевое ядро,
+## красная оправа и мягкое свечение; всё кольцо чуть дышит.
+func _draw_halo() -> void:
+	if halo.is_empty():
+		return
+	var c: Vector2 = Vector2(halo["at"]) * 16.0 + Vector2(8.0, 8.0) - global_position
+	var n: int = maxi(3, int(halo["n"]))
+	var r: float = float(halo["r"])
+	var lit_n: float = halo_k * float(n)
+	var pulse: float = 0.85 + 0.15 * sin(_bob * 5.0)
+	if halo_k > 0.0:
+		_halo_node.draw_circle(c, r + 7.0, Color(1.0, 0.3, 0.12, 0.10 * halo_k * pulse))
+		_halo_node.draw_circle(c, r + 3.0, Color(1.0, 0.45, 0.2, 0.08 * halo_k * pulse))
+	for i in n:
+		var ang: float = -PI * 0.5 + TAU * float(i) / float(n)
+		var p: Vector2 = (c + Vector2(cos(ang), sin(ang)) * r).round()
+		var k: float = clampf(lit_n - float(i), 0.0, 1.0)
+		if k > 0.0:
+			_halo_node.draw_circle(p, 4.5, Color(1.0, 0.35, 0.15, 0.30 * k * pulse))
+		_halo_node.draw_rect(Rect2(p - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color("#2A0A0A"))
+		_halo_node.draw_rect(Rect2(p - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("#6E1A16").lerp(Color("#FF4A2A"), k))
+		_halo_node.draw_rect(Rect2(p - Vector2(0.5, 1.0), Vector2(2.0, 2.0)), Color("#8E2A22").lerp(Color("#FFD9A0"), k))
 
 
 func _bubble(font: Font, b: Dictionary, at: Vector2) -> void:

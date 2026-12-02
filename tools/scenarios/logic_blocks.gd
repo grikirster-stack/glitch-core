@@ -5,6 +5,7 @@ extends ScenarioBase
 ##    цвет; днём под небом горит от солнца (уголь цел), ночью жжёт уголь;
 ##  * цветное стекло: белый коллектора сквозь красное — красный; синий сквозь красное — нет;
 ##  * рычаг: выключен — луч гаснет, включён — идёт дальше; E героя — одно переключение;
+##    навёл на рычаг над нейроном и сразу E — щёлкнул рычаг, а не окно нейрона;
 ##  * кнопка: E — луч проходит BUTTON_SECONDS, потом сам гаснет;
 ##  * заслонка: «НЕ» — луч в бок закрывает проход, «ДА» — открывает; две «ДА» — И;
 ##  * дверь на луче: луч в нижнюю клетку открывает всю створку из двух клеток, погас —
@@ -33,6 +34,7 @@ func run() -> void:
 	await _shutter()
 	await _door()
 	await _hero_e()
+	await _aim_and_e()
 	await _save_load()
 	clear_input()
 	finish()
@@ -240,6 +242,33 @@ func _hero_e() -> void:
 	await wait(0.15)
 	ok("ещё E — выключил", not lv.on)
 	_remove(c)
+
+
+## Навёл и в том же кадре нажал E (ролик «Страж рассвета»): цель — клетка под курсором
+## этого кадра. Рычаг над нейроном, герой под нейроном: раньше E брала клетку прошлого
+## кадра — нейрон — и открывала его окно, а рычаг не щёлкал.
+func _aim_and_e() -> void:
+	var c: Vector2i = _o + Vector2i(30, 20)
+	for x in range(c.x - 3, c.x + 4):
+		World.set_tile(x, c.y + 3, IDs.T.STONE)
+	_put("Neuron", c + Vector2i(0, 1), 2)
+	var lv: Lever = _put("Lever", c, 0) as Lever
+	player.global_position = World.cell_to_world(c + Vector2i(0, 2)) + Vector2(0.0, -3.0)
+	player.vel = Vector2.ZERO
+	aim(World.cell_to_world(c + Vector2i(0, 1)))
+	await wait(0.3)
+	aim(World.cell_to_world(c))
+	hold(KEY_E)
+	await wait(0.3)
+	release(KEY_E)
+	await wait(0.15)
+	var window: bool = UI.neuron != null and UI.neuron.visible
+	ok("навёл на рычаг над нейроном и сразу E — щёлкнул рычаг, окно нейрона не открылось",
+			lv.on and not window, "рычаг %s, окно нейрона %s" % [lv.on, window])
+	if window:
+		UI.neuron.close()
+	_remove(c)
+	_remove(c + Vector2i(0, 1))
 
 
 func _save_load() -> void:

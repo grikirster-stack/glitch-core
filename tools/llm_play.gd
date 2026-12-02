@@ -1081,10 +1081,20 @@ func _logs_around(c: Vector2i) -> Array:
 func _on_phys() -> void:
 	_phys_n += 1
 	if _freeze_time and game != null:
+		if not _lapse.is_empty():
+			_lapse["t"] = float(_lapse["t"]) + 1.0 / float(Engine.physics_ticks_per_second)
+			var lk: float = clampf(float(_lapse["t"]) / float(_lapse["sec"]), 0.0, 1.0)
+			_freeze_at = fposmod(float(_lapse["from"]) + float(_lapse["d"]) * lk, 1.0)
+			if lk >= 1.0:
+				_lapse = {}
 		game.time_of_day = _freeze_at
-	if _rested and game != null and root.get_node("Net").is_authority():
+	if game != null and root.get_node("Net").is_authority():
 		for h in game.players:
-			if is_instance_valid(h):
+			if not is_instance_valid(h):
+				continue
+			if _sleepy.has(String(h.nick)):
+				h.fatigue = maxf(float(h.fatigue), SLEEPY)
+			elif _rested:
 				h.fatigue = 0.0
 	_tick_cam()
 	if player != null and is_instance_valid(player) and _batch_active:
@@ -1954,9 +1964,13 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "time": 0.3, "freeze": true, "teleport": [[ник, x, y], …], "save": "слот",
 ##   "cam": {"follow": ник, "at": [x, y], "zoom": 2.2, "smooth": 6}, "clear_inv": true|ник|[ники],
 ##   "rested": true, "set": [[x, y, тайл], …], "fill": [x0, y0, x1, y1, тайл], "probe": [x0, y0, x1, y1],
-##   "reveal": [x0, y0, x1, y1], "fog": false, "quiet_card": true}}
-## fish, skills, cam и reveal — свой процесс (у каждого свой APPDATA); остальное — только хост
-## (инвентари героев и мир у него). probe — карта тайлов в ack.probe.
+##   "reveal": [x0, y0, x1, y1], "fog": false, "quiet_card": true,
+##   "sheath": [x0, y0, x1, y1, код], "halo": {"at": [x, y], "src": [x, y]} | false,
+##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
+##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры]}}
+## fish, skills, cam, reveal, облачка, подписи, ореол, обшивка и телескоп — свой процесс (у
+## каждого свой APPDATA и свой кадр); остальное — только хост (инвентари героев и мир у
+## него). probe — карта тайлов в ack.probe.
 func _setup(s: Dictionary) -> void:
 	var prof: GDScript = _profile_db
 	if s.has("cam"):
@@ -2015,6 +2029,19 @@ func _setup(s: Dictionary) -> void:
 		_film().hush()
 	if s.has("tags"):
 		_film().set_tags(s["tags"])
+	if s.has("halo"):
+		# Ореол ламп вокруг клетки (film_fx): {"at": [x, y], "src": [x, y], "n", "r", "force"}; false — убрать.
+		_film().set_halo(s["halo"] if s["halo"] is Dictionary else {})
+	if s.has("sheath"):
+		# Обшивка (фон клетки) прямоугольником [x0, y0, x1, y1, код] — у себя (фон в кадре хоста).
+		var sh: Array = s["sheath"]
+		for y in range(int(sh[1]), int(sh[3]) + 1):
+			for x in range(int(sh[0]), int(sh[2]) + 1):
+				world.set_sheath(Vector2i(x, y), int(sh[4]) if sh.size() > 4 else 1)
+	if s.has("telescope_sel") and ui.get("telescope") != null:
+		# Телескоп: какой мир разглядываем (номер в Biomes.ORDER) — как стрелки ◀ ▶.
+		ui.get("telescope").sel = int(s["telescope_sel"])
+		ui.get("telescope").queue_redraw()
 	if s.has("decor"):
 		# Съёмка: спрятать украшения деревни (фонтан и т. п.) — чтобы не заслоняли постройку.
 		for n in world.get("village_decor"):
@@ -2122,6 +2149,7 @@ func _setup(s: Dictionary) -> void:
 	if s.has("freeze"):
 		_freeze_time = bool(s["freeze"])
 		_freeze_at = float(game.time_of_day)
+		_lapse = {}
 	if s.has("clear_inv"):
 		var who = s["clear_inv"]   # true — все, ник или список ников
 		for h in game.players:
@@ -2144,6 +2172,29 @@ func _setup(s: Dictionary) -> void:
 				h.vel = Vector2.ZERO
 	if s.has("rested"):
 		_rested = bool(s["rested"])
+	if s.has("sleepy"):
+		# Сонные герои (ники): усталость не ниже SLEEPY — E по лежанке укладывает спать, сон
+		# не кончается сам. Пустой список — отпустить (на лежанке выспятся за миг).
+		_sleepy = []
+		for nk in s["sleepy"]:
+			_sleepy.append(String(nk))
+		game.fatigue_in_scenario = not _sleepy.is_empty()
+	for fs in s.get("fatigue", []):
+		for h in game.players:
+			if is_instance_valid(h) and String(h.nick) == String(fs[0]):
+				h.fatigue = float(fs[1])
+	if s.has("time_lapse"):
+		# Таймлапс суток: часы стоят (freeze) и идут к "to" за "sec" с (через полночь — вперёд).
+		var tl: Dictionary = s["time_lapse"]
+		_freeze_time = true
+		_freeze_at = float(game.time_of_day)
+		_lapse = {"from": _freeze_at, "d": fposmod(float(tl.get("to", 0.1)) - _freeze_at, 1.0),
+				"sec": maxf(0.1, float(tl.get("sec", 8.0))), "t": 0.0}
+	if s.has("visited") and game.voyage != null:
+		# Телескоп: эти миры «уже видели» (цвета и приметы вместо силуэта с «?»).
+		for b in s["visited"]:
+			if not game.voyage.visited.has(String(b)):
+				game.voyage.visited.append(String(b))
 	# Подготовка тестовой площадки (не для кадра): тайлы напрямую, как редактор карты.
 	for st in s.get("set", []):
 		world.set_tile(int(st[0]), int(st[1]), int(st[2]))
@@ -2182,6 +2233,11 @@ func _setup(s: Dictionary) -> void:
 var _freeze_time: bool = false
 var _film_fx: Node2D = null
 var _rested: bool = false
+## Сонные герои (setup "sleepy") и их усталость — выше «устал», лежанка примет.
+var _sleepy: Array = []
+const SLEEPY: float = 75.0
+## Таймлапс суток (setup "time_lapse"): {from, d, sec, t}.
+var _lapse: Dictionary = {}
 var _cam_follow: String = ""
 var _cam_at: Vector2 = Vector2.INF
 var _cam_smooth: float = 6.0
@@ -2268,5 +2324,7 @@ func _tick_cam() -> void:
 			cam.position = Vector2.ZERO
 		return
 	var dt: float = 1.0 / float(Engine.physics_ticks_per_second)
-	_cam_pos = want if not _cam_pos.is_finite() else _cam_pos.lerp(want, clampf(dt * _cam_smooth, 0.0, 1.0))
+	# smooth ≤ 0 — склейка: камера сразу в точке (раньше lerp с нулём стоял на месте).
+	_cam_pos = want if not _cam_pos.is_finite() or _cam_smooth <= 0.0 \
+			else _cam_pos.lerp(want, clampf(dt * _cam_smooth, 0.0, 1.0))
 	cam.global_position = _cam_pos

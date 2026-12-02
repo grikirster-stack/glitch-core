@@ -452,6 +452,9 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 				# на луче — не искра, а «позвонил в дверь»: World её откроет.
 				if tid == IDs.T.LIGHT_DOOR:
 					_lit_doors_pass[nidx] = true
+					# Источник вплотную к двери — отрезок нулевой длины, в подписи его нет:
+					# без этого задержка у самой двери её не открывала (ролик «Страж рассвета»).
+					_hit_sig = (_hit_sig * 31) ^ (nidx * 8 + (dir & 7)) ^ (1 << 29)
 				else:
 					_add_break(breaks, break_index, Vector2i(nx, ny), color, "wall", dir, left - 1)
 				_close_seg(next_segs, Vector2i(fx, fy), Vector2i(nx, ny), dir, color, seg_left, length, walked, thin)

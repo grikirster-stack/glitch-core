@@ -1470,6 +1470,11 @@ func _handle_input(dt: float) -> void:
 	# Домики Мурграда — вид своего героя: войти и выйти решает сам игрок, хосту
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
 	_e_took = false
+	# Цель E — по клетке под курсором ЭТОГО кадра: навёл и сразу нажал E — раньше E брала
+	# клетку прошлого кадра (рычаг над нейроном открывал окно нейрона, лежанка под
+	# огоньком — огонёк). Дальше по кадру building_cell ставится так же.
+	if house == null and not _ui_blocking():
+		building_cell = World.world_to_cell(_mouse_pos())
 	_local_interaction_input()
 	_critter_input()
 	_talk_input()
