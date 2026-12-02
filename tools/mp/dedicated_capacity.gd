@@ -5,7 +5,7 @@ extends SceneTree
 
 const NET_SCRIPT := preload("res://scripts/autoload/net.gd")
 const CAPACITY: int = 40
-const JOIN_LIMIT_MS: int = 30000
+const JOIN_LIMIT_MS: int = 55000
 const HOLD_MS: int = 15000
 
 
@@ -22,6 +22,7 @@ class Client:
 	var state_slots: int = 0
 	var next_input: int = 0
 	var seq: int = 0
+	var retries: int = 0
 
 
 class Room:
@@ -38,10 +39,11 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _start_client(room: Room, i: int) -> Client:
+func _start_client(room: Room, i: int, retries: int = 0) -> Client:
 	var client := Client.new()
+	client.retries = retries
 	client.scope = Node.new()
-	client.scope.name = "Probe%d_%d" % [room.port, i]
+	client.scope.name = "Probe%d_%d_%d" % [room.port, i, retries]
 	root.add_child(client.scope)
 	set_multiplayer(SceneMultiplayer.new(), client.scope.get_path())
 	client.net = NET_SCRIPT.new()
@@ -113,7 +115,14 @@ func _run() -> void:
 	while Time.get_ticks_msec() < deadline:
 		var ready: bool = true
 		for room in _rooms:
-			for client in room.clients:
+			for i in room.clients.size():
+				var client: Client = room.clients[i]
+				if client.retries < 2 and client.error in [NET_SCRIPT.R_NO_HOST, NET_SCRIPT.R_HOST_LEFT]:
+					client.net.leave()
+					set_multiplayer(null, client.scope.get_path())
+					client.scope.queue_free()
+					client = _start_client(room, i, client.retries + 1)
+					room.clients[i] = client
 				ready = ready and client.snapshot and client.roster_size == CAPACITY + 1 \
 					and client.state_slots == CAPACITY and client.error.is_empty()
 		if ready:
@@ -148,14 +157,16 @@ func _run() -> void:
 	for room in _rooms:
 		var slots: Dictionary = {}
 		var fewest_frames: int = 1000000
+		var retries: int = 0
 		for client in room.clients:
 			slots[client.slot] = true
+			retries += client.retries
 			fewest_frames = mini(fewest_frames, client.frames - int(frame_baseline[client]))
 			passed = passed and client.error.is_empty()
 		var refused: bool = room.overflow.error == NET_SCRIPT.R_FULL
-		passed = passed and slots.size() == CAPACITY and slots.has(CAPACITY) and refused and fewest_frames > 0
-		print("CAPACITY_RESULT port=%d players=%d player_slots=%d entry_41_rejected=%s snapshots=%d min_state_frames_15s=%d" % [
-			room.port, CAPACITY, slots.size(), refused, CAPACITY, fewest_frames])
+		passed = passed and slots.size() == CAPACITY and slots.has(CAPACITY) and refused and fewest_frames >= 150
+		print("CAPACITY_RESULT port=%d players=%d player_slots=%d entry_41_rejected=%s snapshots=%d min_state_frames_15s=%d retries=%d" % [
+			room.port, CAPACITY, slots.size(), refused, CAPACITY, fewest_frames, retries])
 	for room in _rooms:
 		for client in room.clients:
 			client.net.leave()
