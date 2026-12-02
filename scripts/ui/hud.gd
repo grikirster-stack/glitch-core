@@ -3221,7 +3221,9 @@ func _compute_layout() -> Dictionary:
 		_portrait_cols = cols
 		var rows_n: int = int(ceil(float(n_slots) / float(cols)))
 		# На невысоком DPI шесть ячеек занимали всего 38 % ширины портрета.
-		slot = maxf(SLOT_PORTRAIT, floorf((0.76 * fit + 4.0) / float(cols)))
+		slot = SLOT_PORTRAIT
+		if rows_n == 1:
+			slot = maxf(slot, floorf((0.76 * fit + 4.0) / float(cols)))
 		hb_w = slot * float(cols) - 4.0
 		hx = insets.x + PAD + maxf(0.0, (fit - hb_w) * 0.5)
 		var cell_h: float = slot - 4.0
@@ -3945,7 +3947,11 @@ func _place_touch_top(L: Dictionary, tb: Dictionary, band: float, portrait: bool
 	# Отсчёт до цели (#310): иначе карточка занимает всю ширину ряда, и резерв
 	# справа уже некуда деть. Секунды не должны ждать, пока цель сядет.
 	if night_countdown >= 0:
-		var early: Rect2 = _place_touch_countdown(w, band, ceiling, tb.values(), L.get("hotbar", Rect2()))
+		var hotbar: Rect2 = L.get("hotbar", Rect2())
+		var early: Rect2 = _place_touch_countdown(w, h * TOUCH_BAND, ceiling, tb.values(), hotbar)
+		# В тесном портрете без кармана сбоку отсчёт поднимается в ряд цели.
+		if not early.has_area() and band < h * TOUCH_BAND:
+			early = _place_touch_countdown(w, band, ceiling, tb.values(), hotbar)
 		if early.has_area():
 			L["countdown"] = early
 			taken.append(early)
@@ -4186,6 +4192,7 @@ func _place_touch_countdown(w: float, band: float, ceiling: float, taken: Array,
 	var need: float = _tw(_countdown_label(), fb) + 8.0
 	var wide: Rect2 = _countdown_slot(w, band, ceiling, taken, need, hotbar)
 	if wide.has_area():
+		_countdown_font = fb
 		return wide
 	fb = UI.FONT["small"]
 	need = _tw(_countdown_label(), fb) + 8.0
