@@ -168,7 +168,7 @@ def main(key):
     body = yt / "tmp_portrait" / "shorts_body.mp4"
     YP.concat(parts, body)
     still = frame(vid / "tmp_portrait" / "joined.mp4", edit_p["hook"][0] + 2.6, yt / "tmp_portrait" / "thumb_src.png")
-    cats_p = [(p["cats"][0], 0.24, 0.20, False), (p["cats"][1], 0.76, 0.20, False)]
+    cats_p = [(p["cats"][0], 0.24, 0.20, False), (p["cats"][1], 0.76, 0.20, False)] if p.get("shorts_cats", True) else []
     YA.thumbnail(still, (p["thumb_portrait"][0], p["thumb_portrait"][1]), p["thumb_portrait"][2], p["thumbs"]["a"],
                  str(yt / "thumb_shorts.jpg"), cats=cats_p, sticker_text=p["thumbs"]["sticker"], sticker_at=(0.5, 0.72),
                  size=(1080, 1920), lines_y=0.16, line_size=150)
@@ -205,10 +205,15 @@ def main(key):
     YA.thumbnail(still, (p["hook_crop"][0], p["hook_crop"][1]), 1.5, p["thumbs"]["a"], str(yt / "thumb_a.jpg"), cats=cats,
                  sticker_text=p["thumbs"]["sticker"])
     CARDS.set_size(1280, 720)
-    kind, at, seconds, params = p["thumb_b_card"]            # превью B — кадр motion-вставки
-    card = CARDS.FRAMES[kind](at, seconds, **params).convert("RGB")
-    YA.thumbnail(card, (640, 360), 1.0, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
-                 sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_b", (0.36, 0.66)))
+    if "thumb_b_card" in p:                                   # превью B — кадр motion-вставки
+        kind, at, seconds, params = p["thumb_b_card"]
+        card = CARDS.FRAMES[kind](at, seconds, **params).convert("RGB")
+        YA.thumbnail(card, (640, 360), 1.0, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
+                     sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_b", (0.36, 0.66)))
+    else:                                                     # или другой момент опыта
+        other = frame(vid / "tmp" / "joined.mp4", edit["hook"][0] + p.get("thumb_b_shift", 0.5), yt / "tmp" / "thumb_b_src.png")
+        YA.thumbnail(other, (p["hook_crop"][0], p["hook_crop"][1]), 1.9, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
+                     sticker_text=p["thumbs"]["sticker"])
     youtube_md(ep, key, yt, tl, dm, shorts_len)
     print(json.dumps(tl, ensure_ascii=False, indent=1))
 
