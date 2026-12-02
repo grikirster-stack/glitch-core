@@ -61,7 +61,8 @@ func use_pattern(p: Image) -> void:
 ## сохранением светотени: домики и деревья из той же «войлочной» пастели, что и мир
 ## (отзыв: «домики и деревья выбиваются из общего стиля»).
 ##   brick — кирпич песчаника, plank — доски (бревно), shingle — доски поперёк (крыша),
-##   panel — металл, felt — войлок глины, leaf — шапка-крона, stalk — ствол-ножка.
+##   panel — металл, felt — войлок глины, leaf — шапка-крона, stalk — ствол-ножка;
+##   logs — сруб из брёвен (рисуется сам, _logs).
 const MATERIAL_TILES: Dictionary = {
 	"brick": IDs.T.SANDSTONE, "plank": IDs.T.LOG, "shingle": IDs.T.LOG, "panel": IDs.T.STEEL,
 	"felt": IDs.T.DIRT, "leaf": IDs.T.LEAVES, "stalk": IDs.T.TREE, "stone": IDs.T.STONE,
@@ -72,6 +73,9 @@ static var _materials: Dictionary = {}
 static func material(kind: String, tint: Color) -> Image:
 	var key: String = "%s_%s" % [kind, tint.to_html(false)]
 	if _materials.has(key):
+		return _materials[key]
+	if kind == "logs":
+		_materials[key] = _logs(tint)
 		return _materials[key]
 	var db: Node = Engine.get_main_loop().root.get_node_or_null("DB") if Engine.get_main_loop() is SceneTree else null
 	var src: Image = null
@@ -104,6 +108,30 @@ static func material(kind: String, tint: Color) -> Image:
 			col.a = 1.0
 			out.set_pixel(x, y, col)
 	_materials[key] = out
+	return out
+
+
+## Сруб (домики по рисунку детей): брёвна лежат рядами по 8 px — светлый верх бревна,
+## тело с волокнами и сучками, тень снизу и тёмный паз между брёвнами. Ряды совпадают с
+## сеткой y кратно 8, так что торцы брёвен у углов (VillageHouse._log_ends) встают в лад.
+static func _logs(tint: Color) -> Image:
+	var w: int = 48
+	var out: Image = Image.create_empty(w, 8, false, Image.FORMAT_RGBA8)
+	var rows: Array = [tint.lightened(0.22), tint.lightened(0.08), tint, tint, tint.darkened(0.04),
+			tint.darkened(0.1), tint.darkened(0.24), tint.darkened(0.46)]
+	for y in 8:
+		for x in w:
+			out.set_pixel(x, y, rows[y])
+	# Волокна — короткие тёмные штрихи; сучок — тёмная точка со светлым ободком.
+	for x in w:
+		if (x * 5 + 3) % 11 < 3:
+			out.set_pixel(x, 3, tint.darkened(0.12))
+		if (x * 7 + 1) % 13 < 2:
+			out.set_pixel(x, 4, tint.darkened(0.16))
+	for kx in [9, 31]:
+		out.set_pixel(kx, 3, tint.darkened(0.32))
+		out.set_pixel(kx + 1, 3, tint.darkened(0.2))
+		out.set_pixel(kx, 2, tint.lightened(0.1))
 	return out
 
 
