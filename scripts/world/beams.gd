@@ -70,6 +70,8 @@ var lit_doors: Dictionary = {}
 var _lit_doors_pass: Dictionary = {}
 ## Сейчас трассируется тонкий луч (обрывы для него не пишутся).
 var _tracing_faint: bool = false
+## Подпись входов в постройки за проход (клетка, откуда, цвет) — см. rebuild().
+var _hit_sig: int = 0
 ## Сегменты для отрисовки: {from, to, color, strength}. strength — доля длины
 ## у начала сегмента (1 у источника, меньше к концу).
 ## Сегмент нулевой длины или нулевой силы не кладётся.
@@ -186,8 +188,12 @@ func rebuild() -> int:
 		next_segs = []
 		next_breaks = []
 		_lit_doors_pass = {}
+		_hit_sig = 0
 		_trace(next_segs, next_breaks)
-		var sig: int = _seg_sig(next_segs) ^ _break_sig(next_breaks)
+		# Вход в соседнюю постройку — сегмент нулевой длины, его в списке нет. Без _hit_sig
+		# «смеситель → задержка» вплотную давал ту же подпись, проходы кончались рано, и
+		# задержка так и не видела вход.
+		var sig: int = _seg_sig(next_segs) ^ _break_sig(next_breaks) ^ _hit_sig
 		kept = next_segs
 		if sig == prev_sig:
 			break
@@ -407,6 +413,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 					# Тонкий луч огонька — только логике и оптике (beam_logic): накопитель
 					# его не копит, он гаснет в корпусе, как в глушителе.
 					if is_instance_valid(node) and (not thin or bool(node.get("beam_logic"))):
+						_hit_sig = (_hit_sig * 31) ^ (nidx * 8 + (dir & 7)) ^ (color << 24) ^ (int(thin) << 28)
 						var outs: Array = node.beam_pass(dir, color)
 						# Клетка зеркала/призмы — и есть плата. Остаток left
 						# ещё не вычел шаг в эту клетку: вычитаем его здесь.

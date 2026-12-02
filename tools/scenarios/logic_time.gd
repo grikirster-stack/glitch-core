@@ -34,9 +34,27 @@ func run() -> void:
 	await _blinker()
 	await _melody()
 	await _dispenser()
+	await _mixer_delay()
 	await _save_load()
 	clear_input()
 	finish()
+
+
+## Смеситель вплотную к задержке (пульт перцептрона в ролике): вход в соседнюю постройку —
+## сегмент нулевой длины; проходы луча кончались раньше, чем задержка видела вход.
+func _mixer_delay() -> void:
+	var c: Vector2i = _o + Vector2i(20, 30)
+	var e: Ember = _put("Ember", c + Vector2i(0, -2), 1) as Ember
+	e.add_coal(4)
+	_put("Mixer", c, 0)
+	_put("Delay", c + Vector2i(1, 0), 0)
+	await _settle()
+	await wait(0.4)
+	ok("смеситель вплотную к задержке: луч выходит из задержки", _col(c + Vector2i(3, 0)) != 0,
+			"цвет за задержкой %d" % _col(c + Vector2i(3, 0)))
+	for v in [c + Vector2i(0, -2), c, c + Vector2i(1, 0)]:
+		_remove(v)
+	await _settle()
 
 
 func _recipes() -> void:

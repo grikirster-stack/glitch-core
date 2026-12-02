@@ -363,6 +363,9 @@ func _finish_batch(interrupted: Dictionary = {}) -> void:
 	if not _probe.is_empty():
 		ack["probe"] = _probe
 		_probe = {}
+	if not _mprobe.is_empty():
+		ack["mprobe"] = _mprobe
+		_mprobe = []
 	_write_json("ack.json", ack)
 
 
@@ -627,6 +630,11 @@ func _write_status() -> Dictionary:
 			"hardcore": bool(scene.hardcore)}
 		st["player"] = {"pos": [pos.x, pos.y], "cell": _cell_of(pos), "nick": player.nick,
 			"look": player.look, "peer": player.peer_id, "hp": player.hp}
+		# Что сделает E сейчас (вид цели и клетка) — съёмка и разбор промахов.
+		var et: Dictionary = player.interact_target()
+		if not et.is_empty():
+			var etc = et.get("cell", Vector2i(-1, -1))
+			st["player"]["target"] = [String(et.get("kind", "")), [etc.x, etc.y] if etc is Vector2i else []]
 		st["diag"] = {
 			"vel": _v2(player, "vel"),
 			"hiding": _flag(player, "hiding"),
@@ -804,6 +812,27 @@ func _panel_status() -> Dictionary:
 		out["neuron"] = {"cell": [nr.cell.x, nr.cell.y], "firing": nr.firing, "weights": Array(nr.weights),
 			"threshold": nr.threshold, "sum": nr.total(), "lessons": nr.lessons, "mistakes": nr.mistakes,
 			"note": np.note, "buttons": nb}
+	# Все нейроны мира: горит ли, какие входы горят, веса и порог (съёмка, проверки).
+	var neurons: Array = []
+	for m in world.get("machines").values():
+		if is_instance_valid(m) and m.has_method("teach"):
+			var lit: Array = []
+			for side in 4:
+				if m.input_lit(side):
+					lit.append(side)
+			neurons.append({"cell": [m.cell.x, m.cell.y], "dir": int(m.dir), "firing": m.firing, "lit": lit,
+				"weights": Array(m.weights), "threshold": m.threshold, "lessons": m.lessons, "mistakes": m.mistakes})
+	out["neurons"] = neurons
+	# Логика у входа и выхода: рычаги, кнопки, плитки, датчики — «on»; лампы — горят ли.
+	var logic: Dictionary = {}
+	for m in world.get("machines").values():
+		if not is_instance_valid(m):
+			continue
+		if m.has_method("set_on") and m.get("on") != null:
+			logic["%d,%d" % [m.cell.x, m.cell.y]] = bool(m.get("on"))
+		elif m.get("lit_color") != null:
+			logic["%d,%d" % [m.cell.x, m.cell.y]] = int(m.get("lit_color")) != 0
+	out["levers"] = logic
 	out["telescope"] = ui.get("telescope") != null and ui.get("telescope").visible
 	if panel != null and panel.visible:
 		# Ячейки рюкзака и кнопки сундука — экранные центры для click (Shift+ЛКМ — стопку в сундук).
@@ -1984,6 +2013,13 @@ func _setup(s: Dictionary) -> void:
 			_film().say(String(one.get("who", "")), String(one.get("text", "")), float(one.get("t", 4.0)))
 	if s.has("hush"):
 		_film().hush()
+	if s.has("tags"):
+		_film().set_tags(s["tags"])
+	if s.has("decor"):
+		# Съёмка: спрятать украшения деревни (фонтан и т. п.) — чтобы не заслоняли постройку.
+		for n in world.get("village_decor"):
+			if is_instance_valid(n):
+				n.visible = bool(s["decor"])
 	if s.has("house"):
 		# Войти в дом жителя (номер в Village.NPCS): своему герою — как E у двери.
 		for hs in world.get("village_houses"):
@@ -1999,7 +2035,14 @@ func _setup(s: Dictionary) -> void:
 		# Окно нейрона своего героя: [x, y] — открыть у нейрона в клетке, false — закрыть.
 		var nu = s["neuron_ui"]
 		var np = ui.get("neuron")
-		if nu is Array and nu.size() == 2:
+		if nu is Dictionary:
+			# {"at": [x, y], "dock": 1} — окно у правого края, мир виден слева.
+			var at: Array = nu.get("at", [])
+			if np != null:
+				np.dock = int(nu.get("dock", 0))
+			if at.size() == 2:
+				ui.call("open_neuron", world.get("machines").get(Vector2i(int(at[0]), int(at[1]))))
+		elif nu is Array and nu.size() == 2:
 			ui.call("open_neuron", world.get("machines").get(Vector2i(int(nu[0]), int(nu[1]))))
 		elif np != null:
 			np.close()
@@ -2072,7 +2115,8 @@ func _setup(s: Dictionary) -> void:
 		# Фантом в точке мира (px): {"kind": "echo", "at": [x, y], "seek": true} — ночь для кадра.
 		var at: Array = ph.get("at", [0, 0])
 		root.get_node("Threat").call("spawn_phantom", String(ph.get("kind", "echo")),
-				Vector2(float(at[0]), float(at[1])), {"seek": bool(ph.get("seek", true))})
+				Vector2(float(at[0]), float(at[1])), {"seek": bool(ph.get("seek", true)),
+				"harmless": bool(ph.get("harmless", false))})
 	if s.has("time"):
 		game.time_of_day = float(s["time"])
 	if s.has("freeze"):
@@ -2108,6 +2152,18 @@ func _setup(s: Dictionary) -> void:
 		for y in range(int(fl[1]), int(fl[3]) + 1):
 			for x in range(int(fl[0]), int(fl[2]) + 1):
 				world.set_tile(x, y, int(fl[4]))
+	if s.has("mprobe"):
+		# Постройки в прямоугольнике [x0, y0, x1, y1]: вид, направление, включена (ack.mprobe).
+		var mr: Array = s["mprobe"]
+		var found: Array = []
+		for m in world.get("machines").values():
+			if not is_instance_valid(m):
+				continue
+			var mc: Vector2i = m.cell
+			if mc.x >= int(mr[0]) and mc.y >= int(mr[1]) and mc.x <= int(mr[2]) and mc.y <= int(mr[3]):
+				found.append({"cell": [mc.x, mc.y], "kind": String(m.kind), "dir": int(m.dir),
+					"on": m.get("on"), "mode": m.get("mode")})
+		_mprobe = found
 	if s.has("probe"):
 		# Карта тайлов прямоугольника [x0, y0, x1, y1] — строки id (ack.probe), для режиссёра.
 		var pr: Array = s["probe"]
@@ -2133,6 +2189,7 @@ var _cam_pos: Vector2 = Vector2.INF
 var _freeze_at: float = 0.3
 var _save_result: bool = false
 var _probe: Dictionary = {}
+var _mprobe: Array = []
 
 
 

@@ -670,8 +670,9 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.DELAY, 2, {IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.BLINKER, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.DISPENSER, 1, {IDs.I.IRON_INGOT: 1, IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 2}, "hand", 0.0, "", "light")
-	# Нейрон (пакет 4): медь — «провода», стекло — глазок, кристалл — «память» весов.
-	_recipe(IDs.I.NEURON, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "light")
+	# Нейрон (пакет 4): медь — «провода», стекло — глазок, кристалл — «память» весов. Поздний
+	# «чип»: первый дарит Звездочёт за кодовый замок, рецепт — когда чип побывал в руках.
+	_recipe(IDs.I.NEURON, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "chip")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -710,6 +711,9 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# Горнолыжный курорт: строка появляется со снегом в руках или в снежном мире.
 	if String(r.get("reveal", "")) == "snow" and World.biome != "snow" and not _seen_now(IDs.I.SNOW, who) \
 			and not _seen_now(out_id, who):
+		return false
+	# Чип «Нейрон»: строка появляется, когда чип уже побывал в руках (награда Звездочёта).
+	if String(r.get("reveal", "")) == "chip" and not _seen_now(out_id, who):
 		return false
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
 	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
