@@ -9,6 +9,7 @@ extends Node2D
 ## к точке, за героем или стоит на месте.
 
 const FONT_SIZE: int = 8
+const TAG_SIZE: int = 7
 const LINE_H: float = 9.0
 const COLS: int = 26
 ## Букв в секунду: реплика печатается, пока её говорят.
@@ -23,6 +24,9 @@ var game: Node = null
 var edge_colors: Dictionary = {}
 ## Облачка: {who, lines, chars, t, life}.
 var bubbles: Array = []
+## Подписи к блокам (научпоп): {"at": Vector2 мир, "text", "color": Color, "t"} — мелким
+## шрифтом с тёмной обводкой, появляются плавно.
+var tags: Array = []
 
 var cat: Node2D = null
 ## "": стоит; "to": летит к точке; "follow": держится у героя со сдвигом.
@@ -56,6 +60,16 @@ func hush() -> void:
 	bubbles.clear()
 
 
+## Подписи: [{"at": [клетка x, клетка y] (дробные — от угла клетки), "text": "…", "color": "#hex"}].
+## Пустой список — убрать все.
+func set_tags(list: Array) -> void:
+	tags.clear()
+	for e in list:
+		var at: Array = e.get("at", [0, 0])
+		tags.append({"at": Vector2(float(at[0]) * 16.0, float(at[1]) * 16.0), "text": String(e.get("text", "")),
+				"color": Color(String(e.get("color", "#FFFFFF"))), "t": 0.0})
+
+
 ## Кот-актёр: tree уже есть, кот создан Game.cat_hatch_at. Сам он больше не летает.
 func take_cat(c: Node2D) -> void:
 	cat = c
@@ -72,6 +86,8 @@ func _process(delta: float) -> void:
 	_bob += delta
 	for b in bubbles:
 		b["t"] = float(b["t"]) + delta
+	for g in tags:
+		g["t"] = float(g["t"]) + delta
 	bubbles = bubbles.filter(func(b): return float(b["t"]) < float(b["life"]))
 	_steer_cat(delta)
 	queue_redraw()
@@ -123,6 +139,15 @@ func _anchor(who: String) -> Vector2:
 
 func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
+	for g in tags:
+		var a: float = clampf(float(g["t"]) / 0.4, 0.0, 1.0)
+		var txt: String = String(g["text"])
+		var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE).x
+		var p: Vector2 = Vector2(g["at"]) - global_position - Vector2(tw * 0.5, 0.0)
+		draw_rect(Rect2(roundf(p.x) - 2.0, roundf(p.y) - TAG_SIZE + 1.0, roundf(tw) + 4.0, TAG_SIZE + 2.0),
+				Color(0.08, 0.07, 0.1, 0.78 * a))
+		draw_string(font, Vector2(roundf(p.x), roundf(p.y)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE,
+				Color(Color(g["color"]), a))
 	for b in bubbles:
 		var at: Vector2 = _anchor(String(b["who"]))
 		if not at.is_finite():

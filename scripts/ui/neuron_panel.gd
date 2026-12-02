@@ -31,6 +31,8 @@ const R_LAMP: float = 128.0
 
 var player = null
 var neuron: Neuron = null
+## Где окно: 0 — по центру, 1 — у правого края, −1 — у левого (съёмка: мир виден рядом).
+var dock: int = 0
 ## Строка обратной связи (что сказал урок).
 var note: String = ""
 var _note_t: float = 0.0
@@ -72,7 +74,12 @@ func _process(delta: float) -> void:
 
 
 func _o() -> Vector2:
-	return Vector2((size.x - W) * 0.5, (size.y - H) * 0.5)
+	var x: float = (size.x - W) * 0.5
+	if dock > 0:
+		x = size.x - W - 12.0
+	elif dock < 0:
+		x = 12.0
+	return Vector2(x, (size.y - H) * 0.5)
 
 
 func _center() -> Vector2:

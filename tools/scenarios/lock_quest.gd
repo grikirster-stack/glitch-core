@@ -92,12 +92,16 @@ func run() -> void:
 	ok("оба рычага — дверь открыта", opened)
 	var bl0: int = player.inv.count_of(IDs.I.BLINKER)
 	var dl0: int = player.inv.count_of(IDs.I.DELAY)
+	var nr0: int = player.inv.count_of(IDs.I.NEURON)
+	var chip_recipe: Dictionary = DB.find_recipe_for(IDs.I.NEURON)
+	ok("рецепт чипа «Нейрон» до награды не виден", not chip_recipe.is_empty() and not DB.recipe_unlocked(chip_recipe, player))
 	var res: Dictionary = CodeLock.check(hc)
 	ok("проверка: два рычага-ключа", bool(res["ok"]) and int(res["keys"]) == 2, str(res))
 	say = Game.village_talk(player, SG)
 	ok("Звёздочка приняла замок", Game.lock_quest == 2 and say.begins_with("Замок работает"), say)
-	ok("награда — мигалка и четыре задержки", player.inv.count_of(IDs.I.BLINKER) == bl0 + 1
-			and player.inv.count_of(IDs.I.DELAY) == dl0 + 4)
+	ok("награда — мигалка, четыре задержки и чип «Нейрон»", player.inv.count_of(IDs.I.BLINKER) == bl0 + 1
+			and player.inv.count_of(IDs.I.DELAY) == dl0 + 4 and player.inv.count_of(IDs.I.NEURON) == nr0 + 1)
+	ok("чип побывал в руках — рецепт нейрона открыт", DB.recipe_unlocked(chip_recipe, player))
 	await _settle()
 	ok("проверка вернула рычаги и дверь как были", (levers[0] as Lever).on and (levers[1] as Lever).on
 			and World.get_tile(door.x, door.y) == IDs.T.LIGHT_DOOR_OPEN)
