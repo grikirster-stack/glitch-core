@@ -180,9 +180,10 @@ func host(port: int, bind_ip: String, p_seed: int, session_name: String,
 		p_max_players: int = Balance.MP_MAX_PLAYERS) -> int:
 	if is_online():
 		leave()
-	# Выделенный сервер сам места не занимает: игроков — сколько обычно, плюс он.
+	# Запись выделенного сервера в списке занимает слот 0 отдельно от игроков.
 	var extra: int = 1 if dedicated else 0
-	max_players = clampi(p_max_players + extra, 1, Balance.MP_MAX_PLAYERS + extra)
+	var limit: int = Balance.MP_DEDICATED_MAX_PLAYERS if dedicated else Balance.MP_MAX_PLAYERS
+	max_players = clampi(p_max_players, 1 - extra, limit) + extra
 	var p: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	p.set_bind_ip(bind_ip)
 	var err: int = p.create_server(port, max_players - 1 + SPARE_CONNECTIONS)
@@ -704,7 +705,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		elif a.begins_with("--name="):
 			o["name"] = a.substr(7).strip_edges()
 		elif a.begins_with("--max="):
-			o["max"] = clampi(int(a.substr(6)), 1, 16)
+			o["max"] = clampi(int(a.substr(6)), 1, Balance.MP_DEDICATED_MAX_PLAYERS)
 		elif a == "--no-upnp":
 			o["no_upnp"] = true
 		elif a.begins_with("--mp-join="):

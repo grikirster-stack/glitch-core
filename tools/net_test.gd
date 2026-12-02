@@ -459,10 +459,10 @@ func _handshake_table() -> void:
 	var pd: Dictionary = NetS.parse_args(PackedStringArray(["--mp-join=10.0.0.2"]))
 	ok("флаги: --mp-join без порта → 24642", pd.get("join_ip") == "10.0.0.2" and pd.get("join_port") == NetS.GAME_PORT)
 	ok("без флагов --mp-* — пусто", NetS.parse_args(PackedStringArray(["--test", "--seed=1"])).is_empty())
-	var ps: Dictionary = NetS.parse_args(PackedStringArray(["--server", "--name= Мурград ", "--max=40", "--no-upnp"]))
-	ok("флаги: --server → выделенный на 24642, имя без пробелов, --max ≤ 16, --no-upnp",
+	var ps: Dictionary = NetS.parse_args(PackedStringArray(["--server", "--name= Мурград ", "--max=100", "--no-upnp"]))
+	ok("флаги: --server → выделенный на 24642, имя без пробелов, --max ≤ 40, --no-upnp",
 			ps.get("dedicated") == true and ps.get("host_port") == NetS.GAME_PORT and ps.get("name") == "Мурград"
-			and ps.get("max") == 16 and ps.get("no_upnp") == true, str(ps))
+			and ps.get("max") == 40 and ps.get("no_upnp") == true, str(ps))
 	var pp: Dictionary = NetS.parse_args(PackedStringArray(["--server=25001", "--max=0"]))
 	ok("флаги: --server=порт, --max не меньше 1, UPnP по умолчанию",
 			pp.get("dedicated") == true and pp.get("host_port") == 25001 and pp.get("max") == 1

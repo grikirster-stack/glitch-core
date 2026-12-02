@@ -368,18 +368,29 @@ static func decode_despawn(b: PackedByteArray) -> Dictionary:
 ## Предмет в полёте (8 Б): id u16 · x,y u16 · vx,vy s8 (/16).
 
 static func encode_state(tick: int, players: Array, phantoms: Array, items: Array) -> PackedByteArray:
+	return encode_state_for_peer(encode_state_players(tick, players), phantoms, items)
+
+
+## Заголовок и строки игроков одинаковы для всех получателей данного такта.
+static func encode_state_players(tick: int, players: Array) -> PackedByteArray:
 	var np: int = mini(players.size(), 255)
-	var nf: int = mini(phantoms.size(), 255)
-	var ni: int = mini(items.size(), 255)
 	var out: PackedByteArray = PackedByteArray()
-	out.resize(5 + np * PLAYER_BYTES + nf * PHANTOM_BYTES + ni * ITEM_BYTES)
+	out.resize(3 + np * PLAYER_BYTES)
 	out.encode_u16(0, tick & 0xFFFF)
-	var o: int = 2
-	out.encode_u8(o, np)
-	o += 1
+	out.encode_u8(2, np)
+	var o: int = 3
 	for i in np:
 		_put_player(out, o, players[i])
 		o += PLAYER_BYTES
+	return out
+
+
+static func encode_state_for_peer(players: PackedByteArray, phantoms: Array, items: Array) -> PackedByteArray:
+	var nf: int = mini(phantoms.size(), 255)
+	var ni: int = mini(items.size(), 255)
+	var out: PackedByteArray = players.duplicate()
+	var o: int = out.size()
+	out.resize(o + 2 + nf * PHANTOM_BYTES + ni * ITEM_BYTES)
 	out.encode_u8(o, nf)
 	o += 1
 	for i in nf:

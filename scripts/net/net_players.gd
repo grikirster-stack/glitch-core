@@ -354,11 +354,12 @@ func _send_state() -> void:
 	for id in heroes:
 		rows.append((heroes[id] as Player).net_state_row(_slot_of(int(id))))
 	var tick: int = (_frame / STATE_EVERY) & 0xFFFF
+	var players: PackedByteArray = NetCodec.encode_state_players(tick, rows)
 	# MP-F (#92): пакет — каждому клиенту свой, фантомы — в зоне интереса его героя.
 	# Предметы MP-E (#90) идут своими SPAWN-обновлениями, строки предметов пусты.
 	phantoms.host_sync()
 	for id in _st:
-		Net.send(NetCodec.Msg.STATE, NetCodec.encode_state(tick, rows, phantoms.rows_for(heroes[id]), []), int(id))
+		Net.send(NetCodec.Msg.STATE, NetCodec.encode_state_for_peer(players, phantoms.rows_for(heroes[id]), []), int(id))
 
 
 func _send_own(id: int) -> void:

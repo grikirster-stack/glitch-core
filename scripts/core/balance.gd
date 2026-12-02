@@ -560,6 +560,7 @@ const WORM_SEGMENTS: int = 9
 ## Секция зарезервирована MP-A (#86, § 9.2). Транспортные числа (порты, частоты,
 ## таймауты) — константы Net, а не Balance: калибровочный PR (MP-K) их не трогает.
 const MP_MAX_PLAYERS: int = 4                ## хост + 3 клиента (§ 4.1)
+const MP_DEDICATED_MAX_PLAYERS: int = 40      ## клиенты выделенного сервера, без его записи в списке
 const MP_BUDGET_PER_PLAYER: float = 0.5      ## бюджет ночи × (1 + k·(N−1)) (§ 4.7)
 const MP_CAP_PER_PLAYER: int = 2             ## + к cap за каждого игрока сверх первого, не выше MAX_PHANTOMS
 const MP_INTERVAL_PER_PLAYER: float = 0.35   ## интервал спавна ÷ (1 + k·(N−1))
