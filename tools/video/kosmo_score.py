@@ -46,7 +46,16 @@ STYLES = {
     "party":   dict(lead=False, bell=False, arp=False, bass="long", pad=True, drums="none", vol=0.35),
     "night":   dict(lead=False, bell=True, arp=False, bass="long", pad=True, drums="none", vol=0.65, slow=True),
     "outro":   dict(lead=True, bell=True, arp=True, bass="long", pad=True, drums="light", vol=0.75, final=True),
+    "cave":    dict(lead=False, bell=True, arp=True, bass="long", pad=True, drums="light", vol=0.7, minor=True),
 }
+# Пещера: ля минор — Am — F — C — E (червь шуршит), тема на ступень ниже и в миноре.
+CHORDS_MINOR = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [52, 56, 59]]
+THEME_MINOR = [
+    [69, None, 72, None, 76, 74, 72, None],
+    [69, None, 65, None, 69, 72, 69, None],
+    [67, None, 64, 67, 72, None, 71, 72],
+    [71, None, 68, None, 64, None, 68, 71],
+]
 
 
 def hz(m):
@@ -145,13 +154,15 @@ def section(style, dur, bar0=0):
     beat = BEAT * (1.25 if slow else 1.0)
     bar = beat * 4
     bars = int(np.ceil(dur / bar)) + 1
-    theme = THEME_B if st.get("theme_b") else THEME
+    theme = THEME_MINOR if st.get("minor") else (THEME_B if st.get("theme_b") else THEME)
     for b in range(bars):
         t0 = b * bar
         if t0 >= dur + 0.01:
             break
         k = (bar0 + b) % 4
         chord = (CHORDS_A if (bar0 + b) // 4 % 2 == 0 else CHORDS_B)[k]
+        if st.get("minor"):
+            chord = CHORDS_MINOR[k]
         last = st.get("final") and t0 + bar >= dur - 0.01
         if last:
             chord = CHORDS_A[0]

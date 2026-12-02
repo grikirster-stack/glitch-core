@@ -87,6 +87,7 @@ NO_WHIP = set()                        # виды сегментов, в кот�
 EXTRA_AUDIO = None                     # (tl, fx, sr) → звуки особых сегментов
 EXTRA_VOICES = None                    # (tl) → [(время, ключ)] — реплики в особых сегментах
 LAST_SETTERS = set()                   # особые сегменты, чей кадр — «последний кадр» для следующих
+PROJECT_OVERLAY = None                 # (renderer, img, t, seg, j, cam, rect) — своя плашка ролика (глубиномер…)
 
 
 def voice_file(key):
@@ -559,7 +560,7 @@ def _events(tl):
     tl["chapter_t"] = chs
     for ci, t0 in chs:
         ch = tl["chapters"][ci]
-        ev.append((t0 + 0.1, t0 + 2.2, "title", {"hour": ch["hour"], "title": ch["title"], "sub": ch.get("sub", "")}))
+        ev.append((t0 + 0.1, t0 + 2.2, "title", {"hour": ch.get("hour"), "title": ch["title"], "sub": ch.get("sub", "")}))
         sfx.append((t0 - 0.3, "whoosh", {}))
         sfx.append((t0 - 0.45, "roll", {}))
         sfx.append((t0 + 0.12, "pop", {"f0": 820}))
@@ -595,7 +596,7 @@ def _events(tl):
                 if t0 is not None and t1 is not None:
                     sfx.append((t0 - 0.2, "whoosh", {"up": True, "vol": 0.35}))
                     sfx.append((t1, "hit", {"vol": 0.45}))
-                    ev.append((t0, t1, "slowmo", {}))
+                    ev.append((t0, t1, "slowmo", {"sp": sp}))
     for t0, t1, kind, p in ev:
         if kind in ("shout", "stretch", "winner", "warn"):
             sfx.append((t0, "pop", {"f0": 640}))
@@ -1118,8 +1119,10 @@ class Renderer:
         x0, y0, rw, rh = rect
         # Часы влога: со старта первой главы до конца.
         chs = self.tl["chapter_t"]
-        if chs and chs[0][1] - 0.5 <= t and sg.kind == "raw" and sg.part != "hook":
+        if CLOCK_LABEL and chs and chs[0][1] - 0.5 <= t and sg.kind == "raw" and sg.part != "hook":
             self.clock(img, t, (40, 30) if not v else (36, 64))
+        if PROJECT_OVERLAY is not None:
+            PROJECT_OVERLAY(self, img, t, sg, j, cam, rect)
         self._ev_t = t
         if v:
             busy = any(t0 <= t <= t1 for t0, t1, kind, _ in self.tl["events"]
@@ -1271,7 +1274,7 @@ class Renderer:
                 y = y + (target[1] - y) * out * 0.75
                 sc = 1 - 0.7 * out
             place(img, im, x, y, scale=sc, rot=-14 * fly, alpha=min(1, (lt - st) / 0.12) * (1 - out))
-        if not v:
+        if not v and p.get("hour") is not None:
             hour = text_img(fmt_hour(p["hour"]), "bahn", 76, YEL, stroke=6, wdth=80, shadow=3)
             e = ease_out((lt - 0.0) / 0.35)
             place(img, hour, cx, cy - size * 0.78 - 20 * (1 - e), alpha=e * (1 - out))
@@ -1475,7 +1478,8 @@ class Renderer:
 
     def ev_slowmo(self, img, lt, dur, p, cam, rect):
         x0, y0, rw, rh = rect
-        pl = pill("РАПИД ×0,5", "black", 36, SNOWC, INK, padx=18, pady=8)
+        sp = p.get("sp", 0.5)
+        pl = pill(f"РАПИД ×{sp:g}".replace(".", ","), "black", 36, SNOWC, INK, padx=18, pady=8)
         a = min(1, lt / 0.2) * (1 - ease_in((lt - (dur - 0.2)) / 0.2))
         place(img, pl, x0 + rw - pl.width / 2 - 36, y0 + 70, alpha=a)
 
@@ -1592,13 +1596,15 @@ def audio(tl, out_wav):
         fx2 = np.stack([fx, fx], 1)
     mix = game * 0.9 + vo * 1.25 + music * 0.36 + fx2 * 0.6
     mix = mix[:int(total * sr)]
-    # Громкость: голос — опора. Нормируем по 99,5-му перцентилю, пики — мягкий лимитер с колено 0,8.
+    # Громкость: голос — опора. Нормируем по 99,5-му перцентилю, пики — мягкий лимитер: колено 0,7,
+    # потолок 0,84 (−1,5 дБ), чтобы после AAC межотсчётные пики не уходили выше 0 дБ.
     ref = np.percentile(np.abs(mix), 99.5)
     mix *= 0.6 / max(ref, 1e-6)
     peak = float(np.abs(mix).max())
     ax = np.abs(mix)
-    over = ax > 0.8
-    mix[over] = np.sign(mix[over]) * (0.8 + 0.18 * np.tanh((ax[over] - 0.8) / 0.18))
+    over = ax > 0.7
+    mix[over] = np.sign(mix[over]) * (0.7 + 0.14 * np.tanh((ax[over] - 0.7) / 0.14))
+    mix *= 0.89    # −1 дБ: громкость около −14 LUFS (норма YouTube), true peak после AAC ниже 0 дБ
     # Отчёт по главам: RMS (дБ) голоса, музыки, игры, звуков.
     marks = [(0.0, "hook")] + ([(tl["segs"][1].t0, "intro")] if tl["mode"] == "youtube" else []) + [(t, tl["chapters"][ci]["key"]) for ci, t in tl["chapter_t"]] + [(tl["segs"][-1].t0, "outro")]
     g = 0.6 / max(ref, 1e-6)
@@ -1703,7 +1709,7 @@ def main():
         print(out)
         for ci, t0 in tl["chapter_t"]:
             ch = tl["chapters"][ci]
-            print(f"{int(t0 // 60)}:{int(t0 % 60):02d} {fmt_hour(ch['hour'])} {ch['title']}")
+            print(f"{int(t0 // 60)}:{int(t0 % 60):02d} {fmt_hour(ch['hour']) if ch.get('hour') is not None else ''} {ch['title']}")
         print("концовка", round(tl["segs"][-1].t0, 2), "всего", round(tl["total_n"] / FPS, 2))
         return
     if cmd == "stills":
