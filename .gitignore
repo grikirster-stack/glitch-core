@@ -17,3 +17,6 @@ worlds/*.preview.png
 videos/
 # Подмена версии для входа бота на релизный сервер (tools/video/server_probe.py)
 override.cfg
+
+# Ключи озвучки (tools/video/physics_tts.py) — не в репозиторий
+.env.secrets

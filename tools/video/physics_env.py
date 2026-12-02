@@ -1,0 +1,52 @@
+"""Пути съёмки для серии «Физика с котиками Мурры» на любой машине.
+
+Готовые режиссёры и монтаж (resort_director, resort_edit, youtube_pack) ждут Windows-сборки в
+.tools/. Здесь пути подменяются при импорте: Godot — из переменной GODOT, .tools/godot или PATH;
+ffmpeg — из .tools/ffmpeg или PATH; шрифт — первый найденный жирный с кириллицей.
+"""
+import os
+from pathlib import Path
+import shutil
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import resort_director as RD  # noqa: E402
+import resort_edit as RE  # noqa: E402
+
+ROOT = RD.ROOT
+
+
+def _first(paths):
+    for p in paths:
+        if p and Path(p).is_file():
+            return Path(p)
+    return None
+
+
+GODOT = _first([os.environ.get("GODOT"), RD.GODOT, ROOT / ".tools/godot/godot", shutil.which("godot"),
+                Path.home() / "godot-4.7.2/godot"])
+FFMPEG = _first([RE.FFMPEG, ROOT / ".tools/ffmpeg/ffmpeg", shutil.which("ffmpeg")])
+FFPROBE = _first([RE.FFMPEG.with_name("ffprobe.exe"), ROOT / ".tools/ffmpeg/ffprobe", shutil.which("ffprobe")])
+FONT_BLACK = _first(["C:/Windows/Fonts/seguibl.ttf", os.environ.get("PHYSICS_FONT_BLACK"),
+                     "/usr/share/fonts/truetype/noto/NotoSans-Black.ttf",
+                     "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Black.ttf",
+                     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"])
+FONT_BOLD = _first(["C:/Windows/Fonts/segoeuib.ttf", os.environ.get("PHYSICS_FONT_BOLD"),
+                    "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+                    "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf",
+                    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"])
+
+if GODOT is None or FFMPEG is None or FFPROBE is None:
+    raise SystemExit(f"Нет Godot или ffmpeg: GODOT={GODOT} FFMPEG={FFMPEG} FFPROBE={FFPROBE}")
+
+RD.GODOT = GODOT
+RE.FFMPEG = FFMPEG
+if not Path("C:/Windows/Fonts/segoeuib.ttf").is_file():
+    RE.FONT = str(FONT_BOLD).replace(":", "\\:")
+
+
+def duration(path):
+    import subprocess
+    out = subprocess.run([str(FFPROBE), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                          str(path)], capture_output=True, text=True, check=True).stdout
+    return float(out.strip())
