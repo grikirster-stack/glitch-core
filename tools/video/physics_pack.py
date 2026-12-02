@@ -103,7 +103,7 @@ def youtube_md(ep, key, yt, tl, dm, shorts_len):
 Что запомнить:
 {remember}
 
-Попробуй дома: положи на солнце рядом белый и чёрный лист бумаги и через несколько минут потрогай оба.
+{p["yt_home"]}
 
 Понравилось? Ставь лайк 👍 и подписывайся на KirBorgG 🔔 — впереди новые опыты котиков Мурры!
 
@@ -114,7 +114,7 @@ def youtube_md(ep, key, yt, tl, dm, shorts_len):
 
 **Значок видео:** `thumb_a.jpg`. В «Проверке и сравнении» (Test & Compare) добавить `thumb_b.jpg`.
 
-**Плейлист:** «Физика с котиками: тепло» (новый; серию можно добавить и в «Мур-Глитч — игра про котиков»).
+**Плейлист:** «{p.get("yt_playlist", "Физика с котиками: тепло")}» (серию можно добавить и в «Мур-Глитч — игра про котиков»).
 
 **Аудитория:** рекомендация — «Да, это видео для детей», как у прошлых научно-популярных роликов канала.
 
@@ -135,7 +135,7 @@ def youtube_md(ep, key, yt, tl, dm, shorts_len):
 ## Shorts
 
 - Файл `{key}_shorts.mp4` ({mmss(shorts_len)}): кроп во всю высоту кадра, окно едет за говорящим; вставки нарисованы вертикальными.
-- Название: `{p["hook_text"][0].capitalize()} {p["hook_text"][1].lower()} Как солнце греет через космос #shorts`
+- Название: `{p["yt_shorts"]} #shorts`
 - Обложка — кадр из последних 0,6 с ролика (`thumb_shorts.jpg`).
 - В описании — ссылка на полное видео.
 
@@ -205,9 +205,10 @@ def main(key):
     YA.thumbnail(still, (p["hook_crop"][0], p["hook_crop"][1]), 1.5, p["thumbs"]["a"], str(yt / "thumb_a.jpg"), cats=cats,
                  sticker_text=p["thumbs"]["sticker"])
     CARDS.set_size(1280, 720)
-    space = CARDS.space_frame(5.4, 6.9, word="").convert("RGB")
-    YA.thumbnail(space, (640, 360), 1.0, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
-                 sticker_text=p["thumbs"]["sticker"], sticker_at=(0.36, 0.66))
+    kind, at, seconds, params = p["thumb_b_card"]            # превью B — кадр motion-вставки
+    card = CARDS.FRAMES[kind](at, seconds, **params).convert("RGB")
+    YA.thumbnail(card, (640, 360), 1.0, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
+                 sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_b", (0.36, 0.66)))
     youtube_md(ep, key, yt, tl, dm, shorts_len)
     print(json.dumps(tl, ensure_ascii=False, indent=1))
 

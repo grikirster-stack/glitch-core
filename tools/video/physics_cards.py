@@ -344,6 +344,8 @@ def summary_frame(t, seconds, bg=None, rows=(), head="ЗАПОМНИ"):
                 wx = ix - 24 + j * 24 + 5 * math.sin(t * 5 + j)
                 if heat * (1 - up / 50) > 0.35:
                     d.rectangle((wx - 3, y - 54 - up, wx + 3, y - 46 - up), fill=(255, 150, 70, 255))
+        elif kind in FLAME:
+            _flame(d, ix, y - 4, FLAME[kind], t)
         else:   # mirror
             _dashes(d, ix - 130, ix - 20, y, t)
             _dashes(d, y - 44, y - 96, ix, t, vertical=True)
@@ -357,6 +359,76 @@ def summary_frame(t, seconds, bg=None, rows=(), head="ЗАПОМНИ"):
     return img
 
 
+# ------------------------------------------------------------------ 4. ГОНКА: растущие полоски
+FLAME = {"red": (255, 104, 80), "green": (116, 222, 126), "blue": (112, 172, 255)}
+
+
+def _flame(d, x, y, color, t, s=1.0):
+    """Пиксельный язычок пламени: ступеньки сужаются кверху и дрожат."""
+    flick = 3 * math.sin(t * 9 + x * 0.05)
+    light = tuple(min(255, c + 70) for c in color)
+    for w, h, dy in ((52, 22, 20), (42, 20, 0), (28, 20, -20), (14, 16, -38 + flick)):
+        d.rectangle((x - w * s / 2, y + (dy - h / 2) * s, x + w * s / 2, y + (dy + h / 2) * s), fill=INK + (255,))
+        d.rectangle((x - w * s / 2 + 5, y + (dy - h / 2) * s + 5, x + w * s / 2 - 5, y + (dy + h / 2) * s - 3),
+                    fill=color + (255,))
+    d.rectangle((x - 9 * s, y + 4 * s, x + 9 * s, y + 24 * s), fill=light + (255,))
+
+
+def bars_frame(t, seconds, title="", rows=(), unit="с", champion="ЧЕМПИОН!"):
+    """Полоски растут с одной скоростью, как горело топливо: короткая останавливается раньше."""
+    img = Image.new("RGB", (LW, LH))
+    d = ImageDraw.Draw(img)
+    for y in range(LH):
+        k = y / LH
+        d.line((0, y, LW, y), fill=(int(14 + 14 * k), int(12 + 8 * k), int(30 + 22 * k)))
+    for sx, sy, layer in _STARS:
+        par = (0.12, 0.3, 0.55)[int(layer * 3)]
+        x = (sx * 420 - t * 14 * par * 6) % 420 - 50
+        c = int(70 + 90 * par / 0.55)
+        d.point((x, (sy * LH + t * 3 * par) % LH), fill=(c, c, min(255, c + 30)))
+    img = img.resize((W, H), Image.NEAREST).convert("RGBA")
+    d = ImageDraw.Draw(img)
+    words(d, W / 2, H * (0.22 if PORTRAIT else 0.15), title, fit(title, 76 if PORTRAIT else 64, W - 100), WHITE, t, 0.1)
+    vmax = max(v for _, v, _ in rows)
+    grow = vmax * ease_io((t - 0.7) / 2.6)
+    x0 = 110 if PORTRAIT else 360
+    full = W - x0 - (230 if PORTRAIT else 240)
+    ys = [H * k for k in ((0.40, 0.54, 0.68) if PORTRAIT else (0.40, 0.58, 0.76))]
+    for (label, value, color_name), y in zip(rows, ys):
+        color = FLAME[color_name]
+        shown = min(value, grow)
+        done = grow >= value
+        w = full * shown / vmax
+        if PORTRAIT:
+            outlined(d, (x0, y - 62), label, 44, WHITE, 6, anchor="lm", shadow=3)
+        else:
+            outlined(d, (x0 - 90, y), label, fit(label, 44, x0 - 130), WHITE, 6, anchor="rm", shadow=3)
+            _flame(d, x0 - 46, y - 4, color, t, 0.8)
+        d.rectangle((x0, y - 30, x0 + max(8, w), y + 30), fill=color + (255,), outline=INK + (255,), width=6)
+        pop = 1.0 + (0.22 * math.exp(-max(0.0, grow - value) * 0.5) if done and value < vmax else 0.0)
+        outlined(d, (x0 + max(8, w) + 24, y), f"{int(round(shown))} {unit}", 54 * pop, YELLOW if done else WHITE, 7,
+                 anchor="lm")
+        if done and value == vmax and champion:
+            u = (t - 3.5) / 0.3
+            if u > 0:
+                f = font(40 * ease_back(u))
+                cx, cy = x0 + w * 0.5, y + (78 if PORTRAIT else 70)
+                box = d.textbbox((cx, cy), champion, font=f, anchor="mm")
+                d.rounded_rectangle((box[0] - 22, box[1] - 10, box[2] + 22, box[3] + 10), radius=14, fill=YELLOW + (255,),
+                                    outline=INK + (255,), width=6)
+                d.text((cx, cy), champion, font=f, fill=INK + (255,), anchor="mm")
+    return img
+
+
+def bars_events(rows):
+    vmax = max(v for _, v, _ in rows)
+    ev = [(0.1, "pop", 0), (0.7, "whoosh", 2.6)]
+    # ease_io: полоска доходит до доли q в момент, близкий к 0,7 + 2,6·q — этого хватает для щелчка.
+    ev += [(0.7 + 2.6 * (0.5 + (v / vmax - 0.5) * 0.8), "blip", 660.0 + 220 * i) for i, (_, v, _) in enumerate(rows) if v < vmax]
+    ev += [(3.3, "ding", 1046.5), (3.5, "pop", 0)]
+    return ev
+
+
 def render(kind, out_dir, seconds, **params):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -367,13 +439,18 @@ def render(kind, out_dir, seconds, **params):
         events = title_events(params["big"])
     elif kind == "space":
         events = space_events()
+    elif kind == "bars":
+        events = bars_events(params["rows"])
     else:
         events = [(0.1, "pop", 0)] + [(row[0], "pop", 0) for row in params["rows"]] + [(params["rows"][-1][0] + 0.5, "ding", 784.0)]
         params = dict(params)
         params["bg"] = ImageEnhance.Brightness(params["bg"].convert("RGB").resize((W, H)).filter(
             ImageFilter.GaussianBlur(9))).enhance(0.42)
-    draw = {"title": title_frame, "space": space_frame, "summary": summary_frame}[kind]
+    draw = FRAMES[kind]
     for i in range(n):
         draw(i / FPS, seconds, **params).save(out_dir / f"{i:04d}.png", compress_level=1)
     sfx(out_dir / "sfx.wav", seconds, events)
     return n
+
+
+FRAMES = {"title": title_frame, "space": space_frame, "summary": summary_frame, "bars": bars_frame}
