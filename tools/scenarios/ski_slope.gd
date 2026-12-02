@@ -213,12 +213,17 @@ func _landings() -> void:
 	player.invuln = 0.0
 	player.hp = player.max_hp()
 	stand_at_cell(Vector2i(x0 + 4, f - 15))
+	var landing_speed: float = 200.0
+	player.vel.x = landing_speed
 	player.on_ground = false
+	player.set("_ski_air", true)
 	await wait(0.1)
 	await wait_until(func() -> bool: return player.on_ground, 4.0)
 	await wait(0.1)
 	ok("на ровный снег с 14 клеток — больно и с санками", player.hp < player.max_hp() - 10.0,
 			"здоровье %.0f, падение %.1f клеток" % [player.hp, player.last_fall_tiles])
+	ok("после жёсткой посадки санки продолжают катиться", player.vel.x > landing_speed - 20.0,
+			"скорость %.0f → %.0f px/с" % [landing_speed, player.vel.x])
 	# Тот же прыжок на горку вниз по ходу — мягко.
 	for i in 16:
 		World.set_tile(x0 + 15 + i, f - 16 + i, IDs.T.SNOW_RAMP_L)
