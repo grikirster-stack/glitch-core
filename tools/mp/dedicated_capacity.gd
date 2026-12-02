@@ -16,6 +16,7 @@ class Client:
 	var error: String = ""
 	var roster_size: int = 0
 	var snapshot: bool = false
+	var next_snapshot: int = 0
 	var position: Vector2 = Vector2.INF
 	var frames: int = 0
 	var state_slots: int = 0
@@ -37,7 +38,7 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _start_client(room: Room, i: int, spare: bool) -> Client:
+func _start_client(room: Room, i: int) -> Client:
 	var client := Client.new()
 	client.scope = Node.new()
 	client.scope.name = "Probe%d_%d" % [room.port, i]
@@ -47,10 +48,7 @@ func _start_client(room: Room, i: int, spare: bool) -> Client:
 	client.net.name = "Net"
 	client.net.local_profile = {"uid": room.port * 10000 + i + 1, "nick": "Check %02d" % (i + 1), "look": 0}
 	client.scope.add_child(client.net)
-	client.net.session_started.connect(func():
-		client.slot = int(client.net.session.get("slot", -1))
-		if not spare:
-			client.net.send_on(2, NetCodec.Msg.SNAPSHOT, PackedByteArray()))
+	client.net.session_started.connect(func(): client.slot = int(client.net.session.get("slot", -1)))
 	client.net.connection_failed.connect(func(reason: String): client.error = reason)
 	client.net.session_ended.connect(func(reason: String): client.error = reason)
 	client.net.roster_changed.connect(func(): client.roster_size = client.net.peers.size())
@@ -77,6 +75,9 @@ func _tick_inputs() -> void:
 	var now: int = Time.get_ticks_msec()
 	for room in _rooms:
 		for client in room.clients:
+			if client.slot > 0 and not client.snapshot and now >= client.next_snapshot:
+				client.next_snapshot = now + 800
+				client.net.send_on(2, NetCodec.Msg.SNAPSHOT, PackedByteArray())
 			if not client.position.is_finite() or now < client.next_input:
 				continue
 			client.next_input = now + 50
@@ -104,9 +105,9 @@ func _run() -> void:
 
 	for i in CAPACITY:
 		for room in _rooms:
-			room.clients.append(_start_client(room, i, false))
-		if i % 4 == 3:
-			await create_timer(0.06).timeout
+			room.clients.append(_start_client(room, i))
+		await create_timer(0.18).timeout
+		_tick_inputs()
 
 	var deadline: int = Time.get_ticks_msec() + JOIN_LIMIT_MS
 	while Time.get_ticks_msec() < deadline:
@@ -121,16 +122,18 @@ func _run() -> void:
 		await process_frame
 	if Time.get_ticks_msec() >= deadline:
 		for room in _rooms:
-			print("CAPACITY_FAILED port=%d joined=%d snapshots=%d errors=%s" % [
+			print("CAPACITY_FAILED port=%d joined=%d snapshots=%d full_rosters=%d full_state=%d errors=%s" % [
 				room.port,
 				room.clients.filter(func(c): return c.slot > 0).size(),
 				room.clients.filter(func(c): return c.snapshot).size(),
+				room.clients.filter(func(c): return c.roster_size == CAPACITY + 1).size(),
+				room.clients.filter(func(c): return c.state_slots == CAPACITY).size(),
 				room.clients.filter(func(c): return not c.error.is_empty()).map(func(c): return c.error)])
 		quit(3)
 		return
 
 	for room in _rooms:
-		room.overflow = _start_client(room, CAPACITY, true)
+		room.overflow = _start_client(room, CAPACITY)
 	print("CAPACITY_JOINED rooms=%d clients_per_room=%d" % [_rooms.size(), CAPACITY])
 	var frame_baseline: Dictionary = {}
 	for room in _rooms:
