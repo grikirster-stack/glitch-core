@@ -1,5 +1,5 @@
 class_name ViewZoom
-extends Node
+extends Node2D
 ## Зум камеры своего героя: ближе — рассмотреть, дальше — увидеть картину целиком.
 ##
 ## ПК: колесо мыши (и прокрутка трекпада) — шаг STEP, + и − (и на цифровом блоке) —
@@ -8,7 +8,7 @@ extends Node
 ## ведёт TouchControls — set_now() без доводки, зум идёт ровно за пальцами.
 ##
 ## Зум не трогаем, пока открыта панель или пауза (колесо там листает списки) и вне
-## забега. Камера при зуме остаётся на герое: он в центре кадра, как и был.
+## забега. В портрете герой выше центра, чтобы пальцы не закрывали землю перед ним.
 ##
 ## Выбранный зум живёт в профиле ([view] zoom, Profile.read_zoom/write_zoom) и
 ## переживает перезапуск. Пишем не на каждый шаг колеса, а через SAVE_DELAY после
@@ -30,6 +30,8 @@ const STEP: float = 1.2
 const SMOOTH: float = 14.0
 ## Через сколько секунд после последнего изменения зум уходит в профиль.
 const SAVE_DELAY: float = 1.0
+## Доля высоты кадра над героем в сенсорном портрете.
+const PORTRAIT_HERO_Y: float = 0.40
 
 ## Камера героя (Player создаёт её и этот узел вместе).
 var camera: Camera2D = null
@@ -116,6 +118,8 @@ func _process(delta: float) -> void:
 		if absf(current - target) < 0.002:
 			current = target
 		_apply()
+	else:
+		_frame_player(get_viewport().get_visible_rect().size)
 	if _save_t >= 0.0:
 		_save_t -= delta
 		if _save_t < 0.0:
@@ -131,3 +135,11 @@ func _exit_tree() -> void:
 func _apply() -> void:
 	if camera != null:
 		camera.zoom = Vector2(current, current)
+		_frame_player(get_viewport().get_visible_rect().size)
+
+
+## Сдвигаем родителя камеры: её границы мира, показ цели и тряска продолжают работать.
+func _frame_player(canvas: Vector2) -> void:
+	var focus_y: float = canvas.y * (0.5 - PORTRAIT_HERO_Y) / camera.zoom.y if UI.touch_portrait(canvas) else 0.0
+	if not is_equal_approx(position.y, focus_y):
+		position.y = focus_y

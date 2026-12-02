@@ -205,19 +205,20 @@ func stages() -> Array:
 		var tasks := []
 		for task in scene.tasks:
 			var key: String = String(task).get_slice("|",0)
-			tasks.append([stations[key].label, _count.bind(task), _icon(key), _point.bind(task), _instruction(key)])
+			var route: Array = ScriptBook.ROUTES.get(task, [])
+			var label: String = stations[key].label if route.is_empty() else route[0]
+			var help: String = _instruction(key) if route.is_empty() else route[1]
+			tasks.append([label, _count.bind(task), _icon(key), _point.bind(task), help])
 		steps.append({"title":scene.title,"hint":scene.line,"say":[scene.line],"goals":tasks})
 	return steps
 
 
 func _instruction(key: String) -> String:
 	if key == "table": return "Белый огонёк пробежал по скатерти. Подойди к Бабушке и нажми E."
-	if key == "shutter": return "Закрой ставню у Рыжика. Если блик остался, его даёт другая лампа."
+	if key == "shutter": return "Нажми E у ставни Рыжика. Посмотри, погаснет ли белый блик."
 	if key == "puddle": return "Белые полоски отражаются в воде. Присмотрись и запомни их длину."
 	if key == "forge": return "В рюкзаке (I) выплави два медных слитка. Сделай зеркало из слитков и стекла. Запас у верстака."
 	if key == "receive": return "Поставь своё зеркало на пустой поворот у метки. Поверни его и верхнее зеркало до вспышки маяка."
-	if key in ["eaves","workshop"]: return "Клик по зеркалу поворачивает грань. Проведи луч от горелки к маяку через оба поворота."
-	if key == "bridge": return "Для верхнего пути возьми балки под навесом. Для нижнего открой слив и ворота."
 	if key == "arcs": return "Уголь, медь, кристалл дают три цвета. По очереди своди пары в смесителе."
 	if key in ["fuel","land","home","defend"]: return stations[key].text
 	return "Подойди к метке и нажми E. " + String(stations[key].text) if key in ["coal","lens","unload"] else "Метка указывает место. Подойди и нажми E."
@@ -232,14 +233,23 @@ func _icon(key: String) -> int:
 		_: return IDs.I.LAMP
 
 
+func live_hint() -> String:
+	if id == "post_cargo" and stage == 1:
+		if found.has("timber"): return "Балки у тебя. Подойди к верхнему настилу и нажми E."
+		if found.has("drain"): return "Вода ушла. Подойди к нижним воротам и нажми E."
+	return super()
+
+
 func _point(task: String) -> Vector2:
 	if task == "home" and not runners.is_empty():
 		for p in runners:
 			if Vector2(p).distance_to(pos("home")) > 56 and is_instance_valid(Game.player) and Vector2(p).distance_to(Game.player.global_position)>PARTY_REACH:
 				return p
 	if task == "land" and is_instance_valid(Game.voyage.rocket): return Game.voyage.rocket.door_pos()
-	for k in task.split("|"):
+	var alternatives := task.split("|")
+	for k in alternatives:
 		if available(k): return pos(k)
+	for k in alternatives:
 		for dep in String(stations[k].prior).split(" ",false):
 			if not _achieved(dep): return _point(dep)
 	return pos(task.get_slice("|",0))
@@ -485,6 +495,13 @@ func on_tick(dt: float) -> void:
 func _enter(i: int) -> void:
 	super(i)
 	_schedule_checkpoint()
+
+
+func evaluate() -> void:
+	var previous_goals := goals
+	super()
+	if opened == "@journal" and goals != previous_goals:
+		desk.refresh()
 
 
 func outro() -> String:

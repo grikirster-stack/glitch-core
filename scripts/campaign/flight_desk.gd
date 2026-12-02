@@ -100,6 +100,7 @@ func show_station() -> void:
 	page = ""
 	show()
 	refresh()
+	scroll.scroll_vertical = 0
 
 
 func refresh() -> void:
@@ -108,17 +109,32 @@ func refresh() -> void:
 	_size_content.call_deferred()
 	if key == "@journal":
 		heading.text = "Путевой журнал · " + mission.title
+		body.text = ""
 		var lines := PackedStringArray()
-		var ep: int = mini(mission.stage,mission.book.episodes.size()-1)
+		var remaining := PackedStringArray()
+		var has_completed_goal := false
+		for goal in mission.goals:
+			if goal.have >= goal.need:
+				has_completed_goal = true
+				continue
+			var task := String(goal.text)
+			if goal.need > 1: task += "  %d/%d" % [goal.have, goal.need]
+			if body.text.is_empty():
+				body.text = "Сейчас — " + task + "\n" + mission.hint
+			else:
+				remaining.append(task)
+		var ep: int = mini(mission.stage, mission.book.episodes.size() - 1)
+		var scene: Dictionary = mission.book.episodes[ep]
+		if not has_completed_goal and scene.line != mission.hint: lines.append(scene.line)
+		if not remaining.is_empty():
+			lines.append("Ещё в этом этапе\n" + "\n".join(remaining))
 		for n in range(1,mission.chapter):
 			var earlier: Dictionary = mission.ScriptBook.chapter(n)
 			lines.append(str(earlier.title)+"\n"+str(earlier.outro))
 		if mission.chapter >= 4: lines.append("Третий груз — "+("мостовой набор" if mission.cargo=="bridge" else "световой набор")+".")
-		lines.append(mission.book.episodes[ep].line)
 		for k in mission.found:
 			if mission.stations.has(k): lines.append("✓  " + str(mission.stations[k].text))
-		body.text = "\n\n".join(lines)
-		status.text = " · ".join(mission.goals.map(func(g): return str(g.text)))
+		status.text = "\n\n".join(lines)
 		drawing.hide()
 		choices.hide()
 		page = key

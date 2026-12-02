@@ -18,6 +18,7 @@ const CLIMB_SPEED: float = 84.0
 const GRAVITY: float = 900.0
 const MAX_FALL: float = 520.0
 const REACH: float = 5.6 * 16.0
+const CHOP_REACH: float = REACH + 8.0
 ## Сколько секунд горит красный крест на клетке, которую копать нельзя.
 const DIG_DENIED_TIME: float = 0.3
 const MAX_HP: float = 100.0
@@ -190,11 +191,11 @@ func _ready() -> void:
 	camera.limit_right = World.W * World.TILE
 	camera.limit_bottom = World.H * World.TILE
 	camera.limit_smoothed = true
-	add_child(camera)
-	camera.make_current()
 	view_zoom = ViewZoom.new()
 	view_zoom.camera = camera
+	view_zoom.add_child(camera)
 	add_child(view_zoom)   # зум из профиля — в своём _ready
+	camera.make_current()
 	z_index = 5
 
 
@@ -2106,7 +2107,7 @@ var _chop_i: int = -1
 
 func _chop_plant(mouse: Vector2, dt: float) -> bool:
 	var pl: Plant = World.plant_at(mouse)
-	if pl == null or pl.global_position.distance_to(global_position) > REACH + 8.0:
+	if pl == null or pl.global_position.distance_to(global_position) > CHOP_REACH:
 		_chop_t = 0.0
 		return false
 	if _chop_i != pl.index:

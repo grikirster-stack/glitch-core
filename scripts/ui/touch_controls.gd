@@ -55,8 +55,7 @@ extends CanvasLayer
 ## справа снизу — «копать»/«строить», E, бег, прыжок (ниже уведомлений, правее
 ## хотбара); справа под миникартой — J, I, ниже — Q и V. Q рисуется всегда: на
 ## перезарядке — дуга по кромке, шов её не жмёт. V — только рядом с вентиляцией.
-## Размер кнопки — не меньше MIN_MM
-## на экране (в портрете потолок k = 1.6 не даёт дотянуть до пола — P2).
+## Размер кнопок учитывает DPI, а в портрете нижние контролы также растут с шириной экрана.
 ## Портрет (тач и высота > 1.2 ширины, как HUD._compute_layout): стик слева внизу,
 ## кнопки действий справа внизу, меню/журнал/инвентарь справа сверху — внутри
 ## safe-area и выше полосы хотбара. Краевые элементы прижаты к DisplayServer
@@ -98,8 +97,9 @@ const STICK_GRAB: float = 1.3
 const BTN_GRAB: float = 1.12
 ## Минимальный диаметр кнопки на экране, мм. Крупнее BTN_R — раскладка растёт.
 ## Пол 10 мм — NN/g «Touch Targets on Touchscreens» (2019); 9 мм был ниже него.
-## Портрет по-прежнему упирается в потолок k = 1.6 (P2): там диаметр около 7,8 мм.
 const MIN_MM: float = 10.0
+## Основание стика занимает 28 % безопасной ширины портрета.
+const PORTRAIT_STICK_WIDTH: float = 0.28
 ## Мёртвая зона джойстика по горизонтали и порог «вверх — прыжок» (доля радиуса).
 const DEAD: float = 0.28
 const STICK_JUMP: float = 0.6
@@ -455,7 +455,7 @@ func _relayout() -> void:
 
 ## Портрет — как HUD._compute_layout: тач и высота > 1.2 ширины. Иначе ландшафт.
 func _portrait(sz: Vector2) -> bool:
-	return UI.touch_on and sz.y > sz.x * 1.2
+	return UI.touch_portrait(sz)
 
 
 ## Отступы safe-area в px канваса контрола: (лево, верх, право, низ).
@@ -507,7 +507,7 @@ func _layout(sz: Vector2) -> void:
 	var right: float = inset.z
 	var bottom: float = inset.w
 	if _portrait(sz):
-		_layout_portrait(sz, r, jr, m, g, left, top_in, right, bottom)
+		_layout_portrait(sz, r, m, g, left, top_in, right, bottom)
 		return
 	# Ландшафт. «копать»/«строить» — в ряду боя, не над стиком. Отступы нулевые
 	# на desktop — колонка I/J/паузы на прежних местах.
@@ -556,13 +556,19 @@ func _layout(sz: Vector2) -> void:
 ## (HUD.right_column_bottom). Нижний ряд — выше полосы хотбара (хотбар сидит
 ## над верхом стика/кнопок). Q/V/G — справа, ниже карточки «Сейчас» (HUD кладёт
 ## её под ряд меню): слева накрыли бы карточку, над стиком — полосу хотбара.
-func _layout_portrait(sz: Vector2, r: float, jr: float, m: float, g: float,
+func _layout_portrait(sz: Vector2, r: float, m: float, g: float,
 		left: float, top_in: float, right: float, bottom: float) -> void:
 	var step: float = 2.0 * r + g
-	stick_center = Vector2(left + m + 10.0 * _k + stick_radius, sz.y - bottom - m - stick_radius)
-	var jump: Vector2 = Vector2(sz.x - right - m - jr, sz.y - bottom - m - jr)
-	var run: Vector2 = Vector2(jump.x, jump.y - jr - g - r)
-	var e: Vector2 = Vector2(jump.x - jr - g - r, jump.y)
+	var k: float = maxf(_k, (sz.x - left - right) * PORTRAIT_STICK_WIDTH / (2.0 * STICK_R))
+	stick_radius = STICK_R * k
+	var margin: float = 24.0 * k
+	var action_r: float = BTN_R * k
+	var jump_r: float = JUMP_R * k
+	var action_step: float = jump_r + 14.0 * k + action_r
+	stick_center = Vector2(left + margin + 10.0 * k + stick_radius, sz.y - bottom - margin - stick_radius)
+	var jump: Vector2 = Vector2(sz.x - right - margin - jump_r, sz.y - bottom - margin - jump_r)
+	var run: Vector2 = jump - Vector2(0, action_step)
+	var e: Vector2 = jump - Vector2(action_step, 0)
 	var build: Vector2 = Vector2(e.x, run.y)
 	# Меню / журнал / инвентарь — правый верх, под вырезом и под правым столбцом
 	# HUD (миникарта, плашка команды: HUD.right_column_bottom — как ландшафт).
@@ -570,11 +576,7 @@ func _layout_portrait(sz: Vector2, r: float, jr: float, m: float, g: float,
 	# задания опускается под этот ряд сама.
 	var col_bottom: float = HUD.right_column_bottom(sz.x / UI.ui_scale, _layout_team) * UI.ui_scale
 	var row_y: float = maxf(top_in + m + r, col_bottom + 8.0 + r)
-	# Горизонталь — у правого края, не у выреза. Левый отступ safe-area (панель
-	# задач на desktop, вырез слева) сдвигал бы ряд на карточку «Сейчас»: HUD
-	# режет её только по миникарте и сам этот ряд не двигает. Верхний вырез
-	# поднимает ряд (row_y), правый — нижние действия.
-	var inv: Vector2 = Vector2(sz.x - m - r, row_y)
+	var inv: Vector2 = Vector2(sz.x - right - m - r, row_y)
 	var journal: Vector2 = Vector2(inv.x - step, row_y)
 	var pause: Vector2 = Vector2(inv.x - 2.0 * step, row_y)
 	# Q, V, G — правый край, ниже карточки «Сейчас». HUD опускает её под ряд
@@ -596,11 +598,14 @@ func _layout_portrait(sz: Vector2, r: float, jr: float, m: float, g: float,
 		"g": gg,
 		"build": build,
 		# «ракета» — слева от E в нижнем ряду: выше — полоса хотбара.
-		"fw": Vector2(e.x - step, e.y),
+		"fw": Vector2(e.x - (2.0 * action_r + 14.0 * k), e.y),
 	}
 	btn_radius = {}
 	for id in btn_center:
-		btn_radius[id] = jr if id == "jump" else r
+		btn_radius[id] = r
+	for id in ["build", "e", "run", "fw"]:
+		btn_radius[id] = action_r
+	btn_radius["jump"] = jump_r
 
 
 ## Что под пальцем: "stick", id кнопки или "". При открытой панели живы только I и J,
@@ -998,7 +1003,7 @@ func dig_target(p: Player, tap: Vector2, loose: bool) -> Dictionary:
 	# растения — узлы, не клетки, луч копки их не видит (после #408 деревьев-клеток нет —
 	# на телефоне они не рубились вовсе). Ствол должен быть в досягаемости героя.
 	var pl: Plant = World.plant_at(tap)
-	if pl != null and pl.global_position.distance_to(from) <= Player.REACH + 8.0:
+	if pl != null and pl.global_position.distance_to(from) <= Player.CHOP_REACH:
 		return {"cell": World.world_to_cell(tap), "point": tap, "plant": pl}
 	var c: Vector2i = World.world_to_cell(tap)
 	var hit := p.dig_target(tap)
@@ -1280,54 +1285,56 @@ func _draw_aim_arrow(r: Rect2, col: Color) -> void:
 func _draw_stick() -> void:
 	var c: Vector2 = stick_center
 	var r: float = stick_radius
+	var k: float = r / STICK_R
 	_pad.draw_circle(c, r, Color(1, 1, 1, 0.22))
-	_pad.draw_arc(c, r, 0.0, TAU, 48, Color(1, 1, 1, 0.62), 2.0 * _k, true)
+	_pad.draw_arc(c, r, 0.0, TAU, 48, Color(1, 1, 1, 0.62), 2.0 * k, true)
 	# Стрелки: влево/вправо — идти, вверх — прыжок.
 	var a: Color = Color(1, 1, 1, 0.35)
-	var s: float = 9.0 * _k
+	var s: float = 9.0 * k
 	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP]:
-		var tip: Vector2 = c + d * (r - 10.0 * _k)
+		var tip: Vector2 = c + d * (r - 10.0 * k)
 		var back: Vector2 = tip - d * s
 		var side: Vector2 = Vector2(-d.y, d.x) * s * 0.8
 		_pad.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), a)
-	var knob: Vector2 = c + stick_vec * (r - KNOB_R * _k * 0.5)
+	var knob: Vector2 = c + stick_vec * (r - KNOB_R * k * 0.5)
 	var held_now: bool = _stick_finger >= 0
-	_pad.draw_circle(knob, KNOB_R * _k, Color(0.75, 0.9, 1.0, 0.78 if held_now else 0.40))
-	_pad.draw_arc(knob, KNOB_R * _k, 0.0, TAU, 32, Color(1, 1, 1, 0.55), 2.0 * _k, true)
+	_pad.draw_circle(knob, KNOB_R * k, Color(0.75, 0.9, 1.0, 0.78 if held_now else 0.40))
+	_pad.draw_arc(knob, KNOB_R * k, 0.0, TAU, 32, Color(1, 1, 1, 0.55), 2.0 * k, true)
 
 
 func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, p: Player) -> void:
 	var c: Vector2 = btn_center[id]
 	var r: float = float(btn_radius[id])
+	var k: float = stick_radius / STICK_R if id in ["build", "e", "run", "jump", "fw"] else _k
 	var fill: Color = Color(0.55, 0.85, 1.0, 0.36) if on else Color(1, 1, 1, 0.12)
 	if id == "build" and not on:
 		fill = Color(C_DIG, 0.3)   # режим виден и без подписи: «копать» — тёплый, «строить» — голубой
 	_pad.draw_circle(c, r, fill)
-	_pad.draw_arc(c, r, 0.0, TAU, 40, Color(1, 1, 1, 0.65 if on else 0.35), 2.0 * _k, true)
+	_pad.draw_arc(c, r, 0.0, TAU, 40, Color(1, 1, 1, 0.65 if on else 0.35), 2.0 * k, true)
 	var ink: Color = Color(1, 1, 1, 0.92)
-	var dy: float = -6.0 * _k
+	var dy: float = -6.0 * k
 	match id:
 		"jump":
-			var s: float = 16.0 * _k
+			var s: float = 16.0 * k
 			var tip: Vector2 = c + Vector2(0, dy - s)
 			_pad.draw_colored_polygon(PackedVector2Array([tip, c + Vector2(s, dy + s * 0.6),
 					c + Vector2(-s, dy + s * 0.6)]), ink)
 		"run":
 			for i in 2:
-				var x: float = (-8.0 + 12.0 * float(i)) * _k
-				_pad.draw_polyline(PackedVector2Array([c + Vector2(x - 5.0 * _k, dy - 11.0 * _k),
-						c + Vector2(x + 5.0 * _k, dy), c + Vector2(x - 5.0 * _k, dy + 11.0 * _k)]),
-						ink, 3.0 * _k, true)
+				var x: float = (-8.0 + 12.0 * float(i)) * k
+				_pad.draw_polyline(PackedVector2Array([c + Vector2(x - 5.0 * k, dy - 11.0 * k),
+						c + Vector2(x + 5.0 * k, dy), c + Vector2(x - 5.0 * k, dy + 11.0 * k)]),
+						ink, 3.0 * k, true)
 		"build" when build_mode:
 			# Блок из четырёх клеток — «строить».
-			var q: float = 9.0 * _k
+			var q: float = 9.0 * k
 			for i in 4:
-				var o: Vector2 = Vector2(float(i % 2) - 1.0, float(i / 2) - 1.0) * (q + 2.0 * _k)
-				_pad.draw_rect(Rect2(c + Vector2(0, dy) + o + Vector2(1.0, 1.0) * _k, Vector2(q, q)), ink)
+				var o: Vector2 = Vector2(float(i % 2) - 1.0, float(i / 2) - 1.0) * (q + 2.0 * k)
+				_pad.draw_rect(Rect2(c + Vector2(0, dy) + o + Vector2(1.0, 1.0) * k, Vector2(q, q)), ink)
 		"build":
 			# Свет из перчатки — «копать»: короткий столбик квадратов и вспышка.
-			var beam: float = 4.0 * _k
-			var gap: float = 2.0 * _k
+			var beam: float = 4.0 * k
+			var gap: float = 2.0 * k
 			var mid: Vector2 = c + Vector2(0, dy)
 			var glove: Vector2 = mid + Vector2(-beam, beam * 1.5)
 			_pad.draw_rect(Rect2(glove, Vector2(beam, beam)), ink)
@@ -1338,26 +1345,26 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 			_pad.draw_rect(Rect2(flare, Vector2(beam * 2.0, beam * 2.0)), ink)
 		"fw":
 			# Ракета салюта: гильза, нос и искры — как иконка фейерверка.
-			var w: float = 8.0 * _k
-			var top: Vector2 = c + Vector2(0, dy - 18.0 * _k)
-			_pad.draw_rect(Rect2(top + Vector2(-w * 0.5, 6.0 * _k), Vector2(w, 16.0 * _k)), Color("#FF7A5A"))
-			_pad.draw_rect(Rect2(top + Vector2(-w * 0.5, 12.0 * _k), Vector2(w, 3.0 * _k)), ink)
-			_pad.draw_colored_polygon(PackedVector2Array([top, top + Vector2(w * 0.5 + 1.0 * _k, 6.0 * _k),
-					top + Vector2(-w * 0.5 - 1.0 * _k, 6.0 * _k)]), Color("#FFE27A"))
-			_pad.draw_line(c + Vector2(0, dy + 4.0 * _k), c + Vector2(0, dy + 13.0 * _k), ink, 2.0 * _k)
+			var w: float = 8.0 * k
+			var top: Vector2 = c + Vector2(0, dy - 18.0 * k)
+			_pad.draw_rect(Rect2(top + Vector2(-w * 0.5, 6.0 * k), Vector2(w, 16.0 * k)), Color("#FF7A5A"))
+			_pad.draw_rect(Rect2(top + Vector2(-w * 0.5, 12.0 * k), Vector2(w, 3.0 * k)), ink)
+			_pad.draw_colored_polygon(PackedVector2Array([top, top + Vector2(w * 0.5 + 1.0 * k, 6.0 * k),
+					top + Vector2(-w * 0.5 - 1.0 * k, 6.0 * k)]), Color("#FFE27A"))
+			_pad.draw_line(c + Vector2(0, dy + 4.0 * k), c + Vector2(0, dy + 13.0 * k), ink, 2.0 * k)
 			for sp in [Vector2(-13, -10), Vector2(13, -12), Vector2(-11, 4), Vector2(12, 2)]:
-				_pad.draw_rect(Rect2(c + Vector2(0, dy) + sp * _k - Vector2(1.5, 1.5) * _k,
-						Vector2(3.0, 3.0) * _k), ink)
+				_pad.draw_rect(Rect2(c + Vector2(0, dy) + sp * k - Vector2(1.5, 1.5) * k,
+						Vector2(3.0, 3.0) * k), ink)
 		"pause":
 			# Две полосы паузы.
-			var bh: float = 12.0 * _k
+			var bh: float = 12.0 * k
 			for x in [-6.5, 2.5]:
-				_pad.draw_rect(Rect2(c + Vector2(float(x) * _k, dy - bh), Vector2(4.0 * _k, bh * 2.0)), ink)
+				_pad.draw_rect(Rect2(c + Vector2(float(x) * k, dy - bh), Vector2(4.0 * k, bh * 2.0)), ink)
 		_:
-			var fs: int = int(28.0 * _k)
+			var fs: int = int(28.0 * k)
 			_pad.draw_string(font, Vector2(c.x - r, c.y + dy + fs * 0.36), glyph,
 					HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, ink)
-	var cs: int = maxi(int(UI.FONT["small"]), int(12.0 * _k))
+	var cs: int = maxi(int(UI.FONT["small"]), int(12.0 * k))
 	_pad.draw_string(font, Vector2(c.x - r, c.y + r * 0.62), cap, HORIZONTAL_ALIGNMENT_CENTER,
 			r * 2.0, cs, Color(1, 1, 1, 0.75))
 	# Перезарядка импульса и прогресс удержания E — дугой по кромке.
@@ -1367,5 +1374,5 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 	elif id == "e" and p.task_progress > 0.0:
 		frac = p.task_progress
 	if frac >= 0.0:
-		_pad.draw_arc(c, r - 3.0 * _k, -PI * 0.5, -PI * 0.5 + TAU * clampf(frac, 0.0, 1.0), 40,
-				Color(0.4, 0.9, 1.0, 0.9), 4.0 * _k, true)
+		_pad.draw_arc(c, r - 3.0 * k, -PI * 0.5, -PI * 0.5 + TAU * clampf(frac, 0.0, 1.0), 40,
+				Color(0.4, 0.9, 1.0, 0.9), 4.0 * k, true)

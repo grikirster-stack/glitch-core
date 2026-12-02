@@ -84,8 +84,37 @@ func run() -> void:
 
 	# Следующие сценарии процесса — с зумом по умолчанию.
 	vz.set_now(ViewZoom.DEFAULT)
+	await _portrait_framing()
+	vz.set_now(ViewZoom.DEFAULT)
 	Profile.write_zoom(ViewZoom.DEFAULT)
 	finish()
+
+
+func _portrait_framing() -> void:
+	var window := get_window()
+	var base := window.content_scale_size
+	var aspect := window.content_scale_aspect
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	var was_enabled: bool = tc.enabled
+	tc.set_enabled(true)
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	window.content_scale_size = Vector2i(720, 1280)
+	await get_tree().process_frame
+	for zoom in [ViewZoom.DEFAULT, ViewZoom.MAX]:
+		vz.set_now(zoom)
+		player.camera.reset_smoothing()
+		player.camera.force_update_scroll()
+		var canvas := get_viewport().get_visible_rect().size
+		var hero := player.get_global_transform_with_canvas().origin
+		ok("портрет: герой на 40 %% высоты при зуме %.1f" % zoom,
+				canvas.y > canvas.x and absf(hero.y / canvas.y - 0.4) < 0.015,
+				"y %.1f из %.1f" % [hero.y, canvas.y])
+	window.content_scale_size = base
+	window.content_scale_aspect = aspect
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok("поворот в ландшафт возвращает камеру к герою", vz.position.is_zero_approx())
+	tc.set_enabled(was_enabled)
 
 
 func _wheel(button: int) -> void:

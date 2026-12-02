@@ -37,7 +37,17 @@ func run() -> void:
 	var tree := v._nearest_log_plant(player.global_position)
 	if tree != null:
 		player.global_position = tree.reach_point()
-		Game.chop_plant(player, tree.index)
+		hud._compute_tracker()
+		ok("у ствола карточка учит рубить", hud.card_text == "Зажми левую кнопку мыши на стволе", hud.card_text)
+		var was_touch := UI.touch_on
+		UI.touch_on = true
+		hud._compute_tracker()
+		ok("на телефоне видны режим и жест", hud.card_text == "«Копать» — держи палец на стволе", hud.card_text)
+		UI.touch_on = was_touch
+		aim(tree.hit_rect().get_center())
+		press_mouse(MOUSE_BUTTON_LEFT)
+		ok("удержание на стволе срубило дерево", await wait_until(func() -> bool: return not tree.alive, 4.0))
+		release_mouse(MOUSE_BUTTON_LEFT)
 	ok("срубили дерево и подобрали брёвна", await wait_until(func() -> bool:
 		return hud.card_text == "Сделай доску склада", 4.0), hud.card_text)
 	var click := InputEventMouseButton.new()
