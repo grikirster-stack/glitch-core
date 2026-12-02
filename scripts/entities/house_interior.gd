@@ -585,7 +585,9 @@ func _bake() -> void:
 	# Комнаты: обои с полосками и плинтус; в других краях — брёвна, камень, базальт.
 	for f in floors:
 		var y0: float = floor_y(f) - float(ROOM) * C
-		if BIOME_ROOM.has(Village.biome):
+		if house.cabin():
+			_log_wall(y0, st)
+		elif BIOME_ROOM.has(Village.biome):
 			_room_wall(y0)
 		else:
 			cv.draw_rect(Rect2(C, y0, float(cols - 2) * C, float(ROOM) * C), paper)
@@ -675,6 +677,14 @@ func _room_wall(y0: float) -> void:
 				cv.draw_rect(Rect2(sx, sy, 3.0, 2.0), line)
 				sx += 13.0
 				k2 += 1
+
+
+## Сруб изнутри (Луг, Снег, Горы — как снаружи): те же брёвна в тон дома, посветлее.
+func _log_wall(y0: float, st: Dictionary) -> void:
+	var tint: Color = (st["wall"] as Color).lightened(0.2)
+	cv.use_pattern(PixelCanvas.material("logs", tint))
+	cv.draw_rect(Rect2(C, y0, float(cols - 2) * C, float(ROOM) * C), tint)
+	cv.use_pattern(null)
 
 
 ## Пушистая шкура на полу избы (Снег): белая с серыми пятнами.
@@ -930,19 +940,27 @@ func _draw_live() -> void:
 	var view: Array = WINDOW_VIEW.get(Village.biome, [])
 	if not view.is_empty():
 		sky = view[1] if night else view[0]
+	# Окна сруба (Луг, Снег, Горы) — арочные, как снаружи.
+	var arch: bool = house.cabin()
+	var frame: Color = VillageHouse.CABIN_FRAME if arch else OUT
 	for wr in windows:
 		var r: Rect2 = wr
-		cv.draw_rect(r.grow(2.0), OUT)
-		cv.draw_rect(r, sky)
+		if arch:
+			r = Rect2(r.position.x, r.position.y - 4.0, r.size.x, r.size.y + 4.0)
+			VillageHouse.arch_fill(cv, r, frame, 2.0)
+			VillageHouse.arch_fill(cv, r, sky)
+		else:
+			cv.draw_rect(r.grow(2.0), OUT)
+			cv.draw_rect(r, sky)
 		if night:
 			cv.draw_rect(Rect2(r.position + Vector2(5.0, 4.0), Vector2(1.0, 1.0)), Color("#FFE7A0"))
 			cv.draw_rect(Rect2(r.position + Vector2(17.0, 9.0), Vector2(1.0, 1.0)), Color("#FFE7A0"))
 		elif view.is_empty():
 			cv.draw_rect(Rect2(r.position + Vector2(3.0, 13.0), Vector2(8.0, 3.0)), Color.WHITE)
 		_window_view(r)
-		cv.draw_rect(Rect2(r.position.x + r.size.x * 0.5 - 1.0, r.position.y, 2.0, r.size.y), OUT)
-		cv.draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.5 - 1.0, r.size.x, 2.0), OUT)
-		if Village.biome == "snow":
+		cv.draw_rect(Rect2(r.position.x + r.size.x * 0.5 - 1.0, r.position.y, 2.0, r.size.y), frame)
+		cv.draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.5 - 1.0, r.size.x, 2.0), frame)
+		if Village.biome == "snow" and not arch:
 			# Иней в верхних углах стекла.
 			var frost: Color = Color(0.94, 0.98, 1.0)
 			cv.draw_rect(Rect2(r.position, Vector2(3.0, 1.0)), frost)
