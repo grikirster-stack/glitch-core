@@ -1,9 +1,9 @@
 """Съёмка летсплея «Первый раз в Мур-Глитч — вдвоём по сети» (серия 1).
 
-Тим (хост, пишет видео) и Кира — Кир, мальчик (клиент) — играют настоящую свободную игру с нуля, как
+Тим (хост, пишет видео) и Кир (клиент) — играют настоящую свободную игру с нуля, как
 будто впервые: читают задание на карточке, договариваются, кто что делает, рубят
 яблоню, крафтят доску склада и сундук в рюкзаке, находят Мурград, узнают список груза
-для котолёта, делят работу (Кира наверху — брёвна, яблоки, цветы; Тим в шахте — камень,
+для котолёта, делят работу (Кир наверху — брёвна, яблоки, цветы; Тим в шахте — камень,
 уголь, медь), носят груз на склад, отбиваются от фантомов в первую ночь и встречают утро.
 
 Всё — обычным вводом через харнесс (tools/llm_play.gd): клавиши, мышь, клики по
@@ -31,7 +31,7 @@ BASE = ROOT / ".work" / "coop"
 VID = ROOT / "videos" / "lets-play"
 RAW = VID / "raw"
 I = RD.I
-TIM, KIRA = "Тим", "Кира"
+TIM, KIRA = "Тим", "Кир"      # Кир — мальчик: ник над котиком, облачка и реплики
 
 # ------------------------------------------------------------------ МИР (сид 31337, луг)
 SEED = 31337
@@ -95,7 +95,7 @@ SPEAKER = {
     "f05": KIRA, "f06": TIM, "g01": KIRA, "g02": TIM, "g03": KIRA, "g04": TIM,
 }
 CAST = {TIM: {"voice": "Russian_Bad-temperedBoy", "speed": 1.05, "pitch": 1},
-        KIRA: {"voice": "Spanish_EnergeticBoy", "speed": 1.0, "pitch": 0}}   # Кира — мальчик (Кир)
+        KIRA: {"voice": "Spanish_EnergeticBoy", "speed": 1.0, "pitch": 0}}   # Кир — мальчик
 COLORS = {TIM: "#9070C0", KIRA: "#F2D24A"}
 VO = []
 DUR = {}
@@ -299,7 +299,7 @@ def episode(tim, kira):
     say(tim, "a04")
     say(tim, "a05", pause=0.2)
     say(tim, "a06", pause=0.2)
-    # 2. Тим рубит яблоню, Кира убегает направо.
+    # 2. Тим рубит яблоню, Кир убегает направо.
     mark(tim, "рубка")
     para(lambda: chop(tim, APPLE_CAMP, side=1),
          lambda: kira.act([{"goto": [GRANNY_X - 6, 41], "max": 30}]))
@@ -316,9 +316,9 @@ def episode(tim, kira):
     craft(tim, "Сундук")
     tim.act([{"wait": 1.0}])
     ui_close(tim)
-    # 4. Кира находит Мурград (камера Киры).
+    # 4. Кир находит Мурград (камера Кира).
     ack = tim.act([{"hud": False}, {"setup": {"cam": {"follow": KIRA, "zoom": 2.3, "smooth": 50}}}, {"wait": 0.3}])
-    mark(tim, "кира-деревня", ack)
+    mark(tim, "кир-деревня", ack)
     say(tim, "b01")
     tim.act([{"setup": {"cam": {"follow": KIRA, "smooth": 6}}}])
     say(tim, "b02", pause=0.3)
@@ -360,7 +360,7 @@ def episode(tim, kira):
         if k < 2:
             # Камера Киры: что он собирает наверху.
             ack = tim.act([{"hud": False}, {"setup": {"cam": {"follow": KIRA, "smooth": 50}}}, {"wait": 6.0}])
-            mark(tim, f"кира-сбор{k}", ack)
+            mark(tim, f"кир-сбор{k}", ack)
             ack = tim.act([{"hud": True}, {"setup": {"cam": {"follow": ""}}}])
             mark(tim, f"тим-шахта{k + 1}", ack)
     LOG.append(["медь у Тима", inv_count(tim, I["COPPER_ORE"]), "камень", inv_count(tim, I["STONE"])])
@@ -422,7 +422,7 @@ def episode(tim, kira):
 
 
 def kira_gather(kira):
-    """Кира наверху: трясёт яблоню у Мурграда, рвёт цветы с кустов, рубит яблоню."""
+    """Кир наверху: трясёт яблоню у Мурграда, рвёт цветы с кустов, рубит яблоню."""
     out = []
     out.append(shake(kira, APPLE_VILLAGE, side=-1, n=2).get("macro"))
     for b in BUSHES:
@@ -447,7 +447,7 @@ def launch(movie=None, fps=30, port=24870):
         time.sleep(0.5)
     for attempt in range(5):
         if kira.proc is not None and kira.proc.poll() is None:
-            kira.proc.kill()   # прошлая попытка ещё жива — второй «Киры» на хосте не нужно
+            kira.proc.kill()   # прошлая попытка ещё жива — второго «Кира» на хосте не нужно
             time.sleep(1.0)
         kira.start([f"--port={port}", "--look=67", "--real-files"], {"APPDATA": str(BASE / "app_kira")},
                    fps=fps, clock_in=clock if movie else None)
@@ -468,7 +468,7 @@ def launch(movie=None, fps=30, port=24870):
                     break
             if ok:
                 break
-            raise RuntimeError("Кира не в мире")
+            raise RuntimeError("Кир не в мире")
         except RuntimeError:
             if attempt == 4:
                 raise
