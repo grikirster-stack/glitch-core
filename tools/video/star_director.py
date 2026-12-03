@@ -1,7 +1,7 @@
 """Съёмка «Звёздное зёрнышко» — ролик по мотивам ретро-фильма про странника, каменную
 голову-великана и духа, открывающего путь домой (разбор — docs/video_star_seed.md).
 
-Три процесса tools/llm_play.gd по сети: хост Тим (пишет видео), клиенты Кира и Зелёнчик.
+Три процесса tools/llm_play.gd по сети: хост Тим (пишет видео), клиенты Кир и Зелёнчик.
 Сцена строится напрямую (setup fill/set/build): Вечные норы под западным краем Мурграда —
 зал с головой Мурлита, нора, шахта с люками на луче до улицы Мурграда. Реплики — облачка
 над героями (tools/video/film_fx.gd) и голоса videos/star-seed/voice/*.mp3: режиссёр
@@ -162,8 +162,8 @@ LINES = {
     "n04": "С тех пор Мурлит больше не спит. А если ночью заглянуть в телескоп Звёздочки — "
            "звезда Мурлуга подмигивает котикам Мурры.",
 }
-SPEAKER = {"z": "Зелёнчик", "t": "Тим", "k": "Кира", "c": "@cat", "n": None}
-COLORS = {"Зелёнчик": "#5BC236", "Тим": "#9070C0", "Кира": "#F2D24A", "@cat": "#6FF5E0"}
+SPEAKER = {"z": "Зелёнчик", "t": "Тим", "k": "Кир", "c": "@cat", "n": None}
+COLORS = {"Зелёнчик": "#5BC236", "Тим": "#9070C0", "Кир": "#F2D24A", "@cat": "#6FF5E0"}
 VO = []          # [реплика, кадр хоста] — для монтажа
 
 
@@ -259,7 +259,7 @@ def shot(x, y, zoom, smooth=1.2):
 
 
 def film(tim, kira, zel):
-    zelc, kirac = "Зелёнчик", "Кира"
+    zelc, kirac = "Зелёнчик", "Кир"
     walk = lambda cat, x, mx=10, sprint=False: cat.act([{"goto": [x, FLOOR - 1], "sprint": sprint, "max": mx}])
     # 0. Сцена: сумерки в норах, без врагов; зал и машины; трое на местах.
     tim.act([{"setup": {"peace": True, "time": DUSK, "freeze": True, "rested": True, "fog": False,
@@ -370,7 +370,7 @@ class Cat(RD.Cat):
 
 def launch(movie=None, fps=30, port=24830):
     tim = Cat("tim", "Тим", BASE / "tim", "host")
-    kira = Cat("kira", "Кира", BASE / "kira", "client")
+    kira = Cat("kira", "Кир", BASE / "kira", "client")
     zel = Cat("zel", "Зелёнчик", BASE / "zel", "client")
     clock = BASE / "clock.txt"
     BASE.mkdir(parents=True, exist_ok=True)

@@ -65,3 +65,7 @@ python tools/video/youtube_pack.py dawn-guard               # крючок, за
 Ролик: `videos/dawn-guard/youtube/dawn_guard_youtube.mp4` (3:35), Shorts — 2:51, описание для
 загрузки — `videos/dawn-guard/youtube/youtube.md`. Схема Стража — страница тетради схем
 «Страж рассвета».
+
+**Перемонтаж (motion-версия, декабрь 2026):** облёт деталей Стража, схема нейрона по словам,
+звонящие часы, новая сцена выбора пути из референса (две арки), вертикальные Shorts —
+`docs/video_dawn_guard_motion.md` (`tools/video/dawn_motion.py` на движке `kosmo_motion.py`).
