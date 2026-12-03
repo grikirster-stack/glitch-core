@@ -228,6 +228,12 @@ class Runner extends Node:
 				_flag("scary", s)
 				break
 
+		# 5а. Эпилог называет мир котиков. Раньше это держалось на удаче: одна из трёх первых
+		# строк обходилась без «Мурры» и «Радужного», и сценарий relay падал на сиде, где она выпала.
+		var ep: String = String(lore.epilogue({}))
+		if ep.find("Радужн") < 0 and ep.find("Мурр") < 0:
+			_flag("epilogue_world", s)
+
 		# 6. Один сид — один вывод (между прогонами лор собирается по другому сиду).
 		lore.generate(s + 1)
 		lore.generate(s)
@@ -300,6 +306,7 @@ class Runner extends Node:
 			["unique", "имена и позывные в семёрке не повторяются"],
 			["row", "строка журнала: кличка с позывным ≤ %d знаков, роль ≤ %d" % [ROW_NAME_MAX, ROW_ROLE_MAX]],
 			["places", "имена мест непустые, руины и тоннели различаются"],
+			["epilogue_world", "эпилог называет Мурру или Радужное ядро"],
 		]
 		for row in rows:
 			var key: String = String(row[0])
