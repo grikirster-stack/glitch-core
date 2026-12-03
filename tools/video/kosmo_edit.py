@@ -23,7 +23,7 @@ VID = ROOT / "videos" / "kosmosklon"
 FPS = 30
 TITLE = ("24 часа на Космосклоне", "влог с горнолыжного курорта · Мур-Глитч")
 HOLD = 2.5
-ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS)]
+ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", *RE.COLOR_TAGS, "-r", str(FPS)]
 AENC = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
 SCENES = ["старт", "спуск", "гондола", "трамплины", "обед", "гонка", "вечеринка", "отбой", "конец"]
 GAME_VOL = {"вечеринка": 1.25, "гонка": 0.9}
@@ -50,7 +50,7 @@ def segment(out, src, a, b, card=None, speed=1.0, game_vol=0.8, title=None, hold
     """Кусок записи [a, b] (кадры) → out, с меткой влога в начале (card)."""
     t0, t1 = a / FPS, b / FPS
     dur = (t1 - t0) / speed + hold
-    vf = f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps=30,scale=1280:720:flags=neighbor"
+    vf = f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps=30,scale=1280:720:flags=neighbor{RE.TV709}"
     if hold > 0:
         vf += f",tpad=start_mode=clone:start_duration={hold:.2f}"
     if title:
