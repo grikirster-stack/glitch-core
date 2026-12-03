@@ -360,6 +360,20 @@ def summary_frame(t, seconds, bg=None, rows=(), head="ЗАПОМНИ"):
                           outline=INK + (255,), width=5)
         elif kind in ("magnet", "attract", "repel"):
             _magnets(d, ix, y, kind, t - t0)
+        elif kind == "spin":            # круговая стрелка: что-то крутится
+            a0 = (t - t0) * 220
+            d.arc((ix - 40, y - 40, ix + 40, y + 40), a0, a0 + 290, fill=INK + (255,), width=14)
+            d.arc((ix - 40, y - 40, ix + 40, y + 40), a0, a0 + 290, fill=YELLOW + (255,), width=8)
+            r, ang = 40, math.radians(a0 + 290)
+            hx, hy = ix + r * math.cos(ang), y + r * math.sin(ang)
+            tx, ty = -math.sin(ang), math.cos(ang)       # касательная по ходу дуги
+            nx, ny = math.cos(ang), math.sin(ang)
+            d.polygon([(hx + tx * 20, hy + ty * 20), (hx + nx * 14, hy + ny * 14), (hx - nx * 14, hy - ny * 14)],
+                      fill=YELLOW + (255,), outline=INK + (255,))
+        elif kind == "bolt":            # молния: ток
+            k = 1.0 + 0.08 * math.sin((t - t0) * 8)
+            pts = [(-10, -46), (20, -46), (4, -8), (24, -8), (-14, 46), (-2, 6), (-20, 6)]
+            d.polygon([(ix + px * k, y + py * k) for px, py in pts], fill=YELLOW + (255,), outline=INK + (255,), width=5)
         else:   # mirror
             _dashes(d, ix - 130, ix - 20, y, t)
             _dashes(d, y - 44, y - 96, ix, t, vertical=True)
