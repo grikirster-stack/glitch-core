@@ -225,9 +225,9 @@ const DISC_SEC: float = 4.0
 ## Порядок, если в кадре сразу несколько новых: основные, потом смеси, белый.
 const DISC_ORDER: Array[int] = [1, 2, 4, 3, 6, 5, 7]
 const DISC_TEXT: Dictionary = {
-	1: "Маяк под красным жжёт фантомов",
+	1: "Маяк под красным жжёт теней",
 	2: "Маяк под зелёным чинит постройки",
-	4: "Маяк под синим морозит фантомов",
+	4: "Маяк под синим морозит теней",
 	3: "Маяк под жёлтым светит ярко — эхо уходит",
 	6: "Маяк под голубым ставит купол-щит",
 	5: "Маяк под пурпурным манит рой к себе",
@@ -318,10 +318,12 @@ func _draw_rest(r: Rect2, font: Font, fs: int) -> void:
 	draw_rect(fill, Color(col, 0.75))
 	draw_rect(Rect2(fill.position, Vector2(fill.size.x, 2.0)), Color(col.lightened(0.3), 0.8))
 	draw_rect(r, Color(C_LINE, 0.35), false, 1.0)
-	# Месяц: круг и «откушенный» круг цветом плашки.
+	# Месяц: круг и «откушенный» круг. Под ним — тёмный кружок: на заливке полосы «откус»
+	# цветом плашки превращался в тёмное пятно рядом с месяцем, и месяц переставал читаться.
 	var mc: Vector2 = r.position + Vector2(12.0, r.size.y * 0.5)
+	draw_circle(mc, 8.5, C_REST_BADGE)
 	draw_circle(mc, 6.0, Color("#FFE9A8"))
-	draw_circle(mc + Vector2(3.0, -2.0), 5.0, C_PLATE)
+	draw_circle(mc + Vector2(3.0, -2.0), 5.0, C_REST_BADGE)
 	var label: String = "СОН Zz" if player.sleeping else "УСТАЛОСТЬ"
 	_text_outlined(font, r.position + Vector2(22, 17), label, fs, Color(C_LINE, 0.95))
 
@@ -497,6 +499,13 @@ var _mouse: Vector2 = Vector2(-1.0, -1.0)
 ## Клетка цели карточки и фаза мигания рамки (0/1).
 var _card_cell: Vector2i = Vector2i(-9999, -9999)
 var _card_blink: int = 0
+## Что стрелка цели показывала в прошлый раз: шаги до цели и «под окном».
+var _card_dist: int = -1
+var _card_covered: bool = false
+## Число на нарисованной стрелке цели (−1 — стрелки на экране нет) и её рамка в лог. px:
+## сценарии проверяют, что число живое и рамка не лежит на джойстике.
+var card_arrow_dist: int = -1
+var card_arrow_rect: Rect2 = Rect2()
 ## Клетка, которую копнёт ЛКМ (рамка), и клетка под курсором, которую копать нельзя (красный
 ## крест), в экранных px; пустой Rect2i — нет. Рисуются слоем прицела.
 var _dig_rect: Rect2i = Rect2i()
@@ -1815,8 +1824,19 @@ func _place_guide_buttons(card: Rect2) -> void:
 func _guide_button(label: String, cb: Callable) -> Button:
 	var b: Button = Button.new()
 	b.text = label
-	b.flat = true
-	b.add_theme_font_size_override("font_size", UI.FONT["small"])
+	# Кнопка на плашке с рамкой: плоский серый «?» без фона на мире терялся, и было не понять,
+	# что это кнопка, которая возвращает подсказки.
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = C_PLATE
+	box.border_color = Color(C_INTERACT, 0.8)
+	box.set_border_width_all(1)
+	box.content_margin_left = 6.0
+	box.content_margin_right = 6.0
+	for state in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(state, box)
+	b.add_theme_color_override("font_color", C_INTERACT)
+	b.add_theme_color_override("font_hover_color", C_LINE)
+	b.add_theme_font_size_override("font_size", UI.FONT["body"] if label == "?" else UI.FONT["small"])
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.visible = false
@@ -1926,6 +1946,14 @@ func _update_card_mark() -> void:
 		var vis: Rect2 = get_viewport().get_visible_rect().grow(-8.0)
 		on = vis.encloses(sr)
 	var blink: int = int(Game.game_time * 4.0) % 2
+	# Стрелка у края экрана: число на ней — шаги до цели. Слой стрелки перерисовывался только
+	# при смене цели, и число застывало, пока герой шёл. Теперь — на каждой новой клетке,
+	# а под открытым окном (рюкзак, дневник, пауза) стрелка прячется.
+	var dist: int = _card_distance()
+	var covered: bool = UI.blocking()
+	var arrow_stale: bool = not on and (dist != _card_dist or covered != _card_covered)
+	_card_dist = dist
+	_card_covered = covered
 	if on != card_mark_on or cell != _card_cell or (on and blink != _card_blink):
 		card_mark_on = on
 		_card_cell = cell
@@ -1935,6 +1963,17 @@ func _update_card_mark() -> void:
 		_redraw_world_mark()
 		if _mark != null:
 			_mark.queue_redraw()
+	elif arrow_stale and _mark != null:
+		_mark.queue_redraw()
+
+
+## Шагов до цели карточки по клеткам (по горизонтали и вертикали); −1 — цели нет.
+func _card_distance() -> int:
+	if card_at == Vector2.INF or player == null:
+		return -1
+	var cell: Vector2i = World.world_to_cell(card_at)
+	var here: Vector2i = World.world_to_cell(player.global_position)
+	return absi(cell.x - here.x) + absi(cell.y - here.y)
 
 
 ## Клик или тап по карточке: камера на 2 с уезжает к цели и возвращается.
@@ -2198,6 +2237,19 @@ func _scan_sky_built() -> void:
 				_built_px[py * MAP_SIZE.x + px] = true
 
 
+## Терминалы руин, которые видны на миникарте: только под открытым туманом. Отдельной
+## функцией — её зовут и слой карты, и автотест. Сам слой вне _draw звать нельзя: движок
+## пишет ошибку на каждый вызов рисования (так в логе --test набегало 17 строк шума).
+func map_ruin_terminals() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for t in World.terminals:
+		if int(World.terminal_chapters.get(t, -1)) < Lore.BASE_TERMINALS:
+			continue
+		if map_explored_at(t):
+			out.append(t)
+	return out
+
+
 func _draw_map_layer() -> void:
 	var t0: int = Time.get_ticks_usec()
 	stat_map_redraws += 1
@@ -2222,16 +2274,11 @@ func _draw_map_layer() -> void:
 	var sy: float = r.size.y / float(World.H)
 	# Терминалы руин — только под открытым туманом. Иначе разрез миникарты
 	# (сталь комнаты под травой) ведёт к плюшке, как точки на карте.
-	var nt: int = 0
-	for t in World.terminals:
-		if int(World.terminal_chapters.get(t, -1)) < Lore.BASE_TERMINALS:
-			continue
-		if not map_explored_at(t):
-			continue
-		nt += 1
+	var ruin_terms: Array[Vector2i] = map_ruin_terminals()
+	for t in ruin_terms:
 		var tp: Vector2 = (r.position + Vector2((float(t.x) + 0.5) * sx, (float(t.y) + 0.5) * sy)).floor()
 		c.draw_rect(Rect2(tp - Vector2(1, 1), Vector2(3, 3)), C_BIO)
-	stat_map_terminals = nt
+	stat_map_terminals = ruin_terms.size()
 	# Значок деревни — только когда её место открыто: иначе миникарта подсказывает
 	# спрятанный Мурград (docs/hidden_village.md) раньше, чем ребёнок его нашёл.
 	if village_on_map():
@@ -2435,6 +2482,13 @@ func _drop_world_mark() -> void:
 func _redraw_world_mark() -> void:
 	if _world_mark != null and is_instance_valid(_world_mark):
 		_world_mark.queue_redraw()
+
+
+## Материал мирового слоя подсказок (Emission, all_emit): рамка интерактива, клавиша «E» и
+## рамка цели ночью остаются яркими — CanvasModulate мира их не гасит.
+func set_mark_material(m: Material) -> void:
+	if _world_mark != null and is_instance_valid(_world_mark):
+		_world_mark.material = m
 
 
 ## Доля удержания E (0..1): разбор постройки или чтение терминала.
@@ -2650,6 +2704,11 @@ const REST_W_TOP: float = 112.0
 const MAP_SIZE_TOP: Vector2 = Vector2(150, 42)
 ## Уведомлений в верхней полосе — не больше стольких строк.
 const TOP_NOTES_MAX: int = 2
+## Длинное оповещение на телефоне: шаг строк мелкого кегля и ширина блока — доля экрана
+## и потолок, px. В три строки по 17 px оно умещается под здоровьем в верхней полосе.
+const NOTE_ROW_SMALL: float = 17.0
+const TOP_NOTE_WIDE: float = 0.62
+const TOP_NOTE_WIDE_MAX: float = 420.0
 ## Полосы здоровья и импульса на телефоне уже: в нижней трети рядом с карточкой.
 const HP_W_TOUCH: float = 96.0
 ## Миникарта на телефоне уже и ниже: 186×52 в нижней трети не помещается.
@@ -2661,6 +2720,10 @@ const CARD_LOOK_SEC: float = 2.0
 ## Стрелка у края экрана: сторона квадрата и отступ от края, px.
 const CARD_ARROW: float = 28.0
 const CARD_ARROW_PAD: float = 36.0
+## Значок цели в рамке стрелки, px, и сколько раз рамку можно отодвинуть на 8 px от
+## джойстика и кнопок телефона (24 × 8 = 192 px — шире захвата джойстика).
+const CARD_ARROW_ICON: float = 18.0
+const CARD_ARROW_NUDGES: int = 24
 
 ## Поля экрана и шаг строк текста (FONT.body + плашка), px.
 const PAD: float = 8.0
@@ -2672,6 +2735,8 @@ const HP_H: float = 24.0
 const REST_W: float = 118.0
 const C_REST: Color = Color("#8EA6FF")
 const C_REST_HI: Color = Color("#B07CFF")
+## Кружок под месяцем: цвет плашки без прозрачности.
+const C_REST_BADGE: Color = Color("#221A20")
 const EMP_H: float = 16.0
 ## Ширина полосы суток.
 const STRIP_W: float = 112.0
@@ -2981,8 +3046,15 @@ func _wrap_text(text: String, fs: int, max_w: float, max_lines: int) -> Array:
 			cur = probe
 			wi += 1
 			continue
+		# Тире строку не начинает: на новую строку уходит и слово перед ним
+		# («…по пути. E» / «— выйти» читалось как обрыв).
+		var carry: String = ""
+		var cut: int = cur.rfind(" ")
+		if words[wi] in ["—", "–"] and cut > 0:
+			carry = cur.substr(cut + 1)
+			cur = cur.substr(0, cut)
 		out.append(cur)
-		cur = ""
+		cur = carry
 		if out.size() == max_lines - 1:
 			break
 	var rest: String = cur
@@ -4140,16 +4212,29 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 	# Оповещения — под здоровьем, по левому краю, свежее снизу.
 	if notes.is_empty():
 		return
+	# Свежее оповещение важно прочитать целиком. Влезает в две строки основным кеглем — так
+	# и рисуем. Не влезает — берём мелкий (FONT.small: на телефоне при 250 % это 3,2 мм),
+	# блок шире и до трёх строк. Раньше длинная подсказка обрывалась «…» на середине.
+	var newest: Dictionary = notes[notes.size() - 1]
+	var newest_pad: float = 22.0 if int(newest.get("icon", 0)) > 0 else 0.0
 	var max_w: float = minf(w * 0.42, 320.0)
-	var cnt: int = mini(notes.size() + 1, TOP_NOTES_MAX + 1)
+	var nf: int = fb
+	var row: float = ROW_H
+	var own_max: int = 2
+	if _wrap_text(String(newest["text"]), fb, max_w - newest_pad, own_max + 1).size() > own_max:
+		nf = fs
+		row = NOTE_ROW_SMALL
+		own_max = 3
+		max_w = minf(w * TOP_NOTE_WIDE, TOP_NOTE_WIDE_MAX)
+	var cnt: int = mini(notes.size() + own_max - 1, TOP_NOTES_MAX + own_max - 1)
 	while cnt > 0:
-		var nr0: Rect2 = Rect2(PAD, left_bottom + 4.0, max_w, float(cnt) * ROW_H)
+		var nr0: Rect2 = Rect2(PAD, left_bottom + 4.0, max_w, float(cnt) * row)
 		if free.call(nr0):
 			break
 		cnt -= 1
 	if cnt <= 0:
 		return
-	# Строки снизу вверх: свежее оповещение — внизу и целиком (до двух строк),
+	# Строки снизу вверх: свежее оповещение — внизу и целиком (до own_max строк),
 	# старые — по строке. src — номер оповещения у строки (цвет, иконка, затухание).
 	var lines: Array = []
 	var src: Array = []
@@ -4159,18 +4244,20 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 		var ni: int = notes.size() - 1 - k
 		var nt: Dictionary = notes[ni]
 		var pad: float = 22.0 if int(nt.get("icon", 0)) > 0 else 0.0
-		var room_lines: int = mini(2, cnt - lines.size()) if k == 0 else 1
-		var parts: Array = _wrap_text(String(nt["text"]), fb, max_w - pad, room_lines)
+		var room_lines: int = mini(own_max, cnt - lines.size()) if k == 0 else 1
+		var parts: Array = _wrap_text(String(nt["text"]), nf, max_w - pad, room_lines)
 		parts.reverse()
 		for part in parts:
 			lines.append(part)
 			src.append(ni)
-			nw = maxf(nw, _tw(String(part), fb) + pad)
+			nw = maxf(nw, _tw(String(part), nf) + pad)
 		k += 1
-	L["notes"] = Rect2(PAD, left_bottom + 4.0, nw, float(lines.size()) * ROW_H)
+	L["notes"] = Rect2(PAD, left_bottom + 4.0, nw, float(lines.size()) * row)
 	L["note_lines"] = lines
 	L["note_src"] = src
 	L["notes_left"] = true
+	L["note_font"] = nf
+	L["note_row"] = row
 
 
 ## Справа от карточки, в её ряду. Выше и ниже ряда на 250 % портрета щели нет.
@@ -4536,7 +4623,10 @@ func _draw() -> void:
 	if _lay.has("notes"):
 		var nr: Rect2 = _lay["notes"]
 		var lines: Array = _lay["note_lines"]
-		var y: float = nr.end.y - 6.0
+		# Телефон, длинное оповещение: мелкий кегль и свой шаг строк (_place_touch_strip).
+		var nf: int = int(_lay.get("note_font", fb))
+		var row: float = float(_lay.get("note_row", ROW_H))
+		var y: float = nr.end.y - (6.0 if row >= ROW_H else 4.0)
 		var src: Array = _lay.get("note_src", [])
 		for i in lines.size():
 			var ni: int = int(src[i]) if i < src.size() else notes.size() - 1 - i
@@ -4544,7 +4634,7 @@ func _draw() -> void:
 				continue
 			var n: Dictionary = notes[ni]
 			var a: float = clampf(float(n["ttl"]) / 1.5, 0.0, 1.0)
-			var tw: float = _tw(String(lines[i]), fb)
+			var tw: float = _tw(String(lines[i]), nf)
 			var icon_id: int = int(n.get("icon", 0))
 			var pad: float = 22.0 if icon_id > 0 else 0.0
 			# Телефон, верхняя полоса: по левому краю (иконка, потом текст).
@@ -4556,9 +4646,9 @@ func _draw() -> void:
 				if tex:
 					draw_texture_rect(tex, Rect2(tx - 20.0, y - 14.0, 16.0, 16.0), false,
 							Color(1, 1, 1, a))
-			_text_outlined(font, Vector2(tx, y), String(lines[i]), fb,
+			_text_outlined(font, Vector2(tx, y), String(lines[i]), nf,
 					Color(n["color"].r, n["color"].g, n["color"].b, a))
-			y -= ROW_H
+			y -= row
 
 	# ---- «Новый цвет!» --------------------------------------------------------
 	if disc_t > 0.0 and disc_color > 0:
@@ -4573,7 +4663,8 @@ func _draw() -> void:
 		_draw_hotbar(font)
 
 	# ---- Подсказки -----------------------------------------------------------
-	if _lay.has("hint"):
+	# Под открытым окном подсказка не нужна: край рюкзака резал её строку пополам.
+	if _lay.has("hint") and not UI.blocking():
 		var hr: Rect2 = _lay["hint"]
 		var hf: int = int(_lay.get("hint_font", fb))
 		draw_rect(hr, C_PLATE)
@@ -4988,11 +5079,12 @@ func _draw_stage_glyph(r: Rect2, stage: int) -> void:
 ## Стрелка-квадрат у края экрана и расстояние в клетках. Рамка на клетке цели —
 ## в мировом слое (_draw_card_frame): экранный прямоугольник отставал от камеры.
 func _draw_card_arrow() -> void:
-	if card_at == Vector2.INF or player == null or card_mark_on:
+	card_arrow_dist = -1
+	card_arrow_rect = Rect2()
+	if card_at == Vector2.INF or player == null or card_mark_on or UI.blocking():
 		return
 	var inv_s: float = 1.0 / UI.ui_scale
 	var xf: Transform2D = get_viewport().get_canvas_transform()
-	var cell: Vector2i = World.world_to_cell(card_at)
 	var vis: Rect2 = get_viewport().get_visible_rect()
 	var center: Vector2 = vis.get_center()
 	var target: Vector2 = xf * card_at
@@ -5008,18 +5100,36 @@ func _draw_card_arrow() -> void:
 		scale = minf(scale, half.y / absf(dir.y))
 	var tip: Vector2 = (center + dir * scale) * inv_s
 	var box: float = CARD_ARROW
-	var br: Rect2 = Rect2(tip - Vector2(box, box) * 0.5, Vector2(box, box))
+	var dist: int = _card_distance()
+	var label: String = "%d" % dist
+	var fs: int = UI.FONT["body"]
+	# Значок цели рядом с числом: «до брёвен 29 шагов», а не просто «29» в рамке.
+	var tex: ImageTexture = DB.item_texture(card_icon) if card_icon >= 0 else null
+	var num_w: float = maxf(box, _tw(label, fs) + 8.0)
+	var bw: float = num_w + (CARD_ARROW_ICON + 6.0 if tex != null else 0.0)
+	var br: Rect2 = Rect2(tip - Vector2(bw, box) * 0.5, Vector2(bw, box))
+	br.position.x = clampf(br.position.x, PAD, maxf(PAD, size.x - PAD - bw))
+	# Телефон: рамка не ложится на джойстик и кнопки — отодвигаем её от края к центру экрана.
+	if UI.touch_on:
+		var grabs: Array = _grab_circles()
+		var step: int = 0
+		while step < CARD_ARROW_NUDGES and _hits_grab(br.grow(4.0), grabs):
+			br.position -= dir * 8.0
+			step += 1
 	_mark.draw_rect(br, C_PLATE)
 	_mark.draw_rect(br, C_INTERACT, false, 2.0)
 	# Носик стрелки — маленький квадрат со стороны цели.
-	var nose: Vector2 = dir * (box * 0.55)
+	var nose: Vector2 = Vector2(dir.x * (bw * 0.5 + 1.5), dir.y * (box * 0.5 + 1.5))
 	_mark.draw_rect(Rect2(br.get_center() + nose - Vector2(4, 4), Vector2(8, 8)), C_INTERACT)
-	var dist: int = absi(cell.x - World.world_to_cell(player.global_position).x) \
-			+ absi(cell.y - World.world_to_cell(player.global_position).y)
-	var label: String = "%d" % dist
-	var fs: int = UI.FONT["body"]
-	_mark.draw_string(ThemeDB.fallback_font, br.position + Vector2(0, 20), label,
-			HORIZONTAL_ALIGNMENT_CENTER, br.size.x, fs, C_LINE)
+	var tx: float = br.position.x
+	if tex != null:
+		_mark.draw_texture_rect(tex, Rect2(br.position.x + 5.0, br.position.y + (box - CARD_ARROW_ICON) * 0.5,
+				CARD_ARROW_ICON, CARD_ARROW_ICON), false)
+		tx += CARD_ARROW_ICON + 6.0
+	_mark.draw_string(ThemeDB.fallback_font, Vector2(tx, br.position.y + 20.0), label,
+			HORIZONTAL_ALIGNMENT_CENTER, num_w, fs, C_LINE)
+	card_arrow_dist = dist
+	card_arrow_rect = br
 
 
 ## Блок под карточкой: одна строка подсказки (что не влезло — уже отброшено).

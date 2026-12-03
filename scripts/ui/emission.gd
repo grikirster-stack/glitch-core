@@ -66,6 +66,10 @@ func _ready() -> void:
 		var line: Node = UI.world_fx.get_node_or_null("BeamLine")
 		if line is CanvasItem and (line as CanvasItem).material == null:
 			(line as CanvasItem).material = tile_material
+	# Рамка «можно взаимодействовать» и клавиша «E» над предметом — подсказка, а не часть мира:
+	# ночью она тускнела вместе с ним, и её было не найти.
+	if UI.hud != null and UI.hud.has_method("set_mark_material"):
+		UI.hud.set_mark_material(glow_material)
 	_apply()
 
 

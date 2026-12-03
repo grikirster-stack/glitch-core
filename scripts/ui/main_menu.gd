@@ -694,33 +694,56 @@ func _build_together_screen() -> void:
 func _build_settings_screen() -> void:
 	var page: VBoxContainer = _net_page("Настройки")
 	screens["settings"] = page
+	# Телефон: настройки в две колонки. В одну страница выше экрана, _fit_menu ужимал её почти
+	# до 100 %, и пояснения выходили 1,7 мм — в том числе «Мелко? Нажми…». В две колонки
+	# страница ниже и растёт до ~160 % (2,4 мм). На ПК — одна колонка, как было.
+	var two: bool = compact == 1
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2 if two else 1
+	grid.add_theme_constant_override("h_separation", int(SETTINGS_GAP))
+	grid.add_theme_constant_override("v_separation", 10)
+	page.add_child(grid)
+	var cell_w: float = (NET_W - SETTINGS_GAP) * 0.5 if two else NET_W
 	ui_scale_button = _button("")
 	ui_scale_button.tooltip_text = "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
 	ui_scale_button.pressed.connect(_on_ui_scale_pressed)
 	_refresh_ui_scale_button()
-	page.add_child(ui_scale_button)
-	_dim_note(page, "Мелко? Нажми — надписи и кнопки в игре станут крупнее.")
+	_setting_cell(grid, cell_w, ui_scale_button, "Мелко? Нажми — надписи и кнопки в игре станут крупнее.")
 	hotbar_button = _button("")
 	hotbar_button.tooltip_text = "Сколько ячеек в хотбаре: 6 крупнее на телефоне, 10 — на клавиатуре. Лишние вещи уходят в рюкзак"
 	hotbar_button.pressed.connect(_on_hotbar_pressed)
 	_refresh_hotbar_button()
-	page.add_child(hotbar_button)
-	_dim_note(page, "Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.")
+	_setting_cell(grid, cell_w, hotbar_button,
+			"Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.")
 	var calm_button: Button = GlitchFx.menu_toggle(_button(""), profile, profile_path)
-	page.add_child(calm_button)
-	_dim_note(page, "Если от мигания устают глаза — включи.")
+	_setting_cell(grid, cell_w, calm_button, "Если от мигания устают глаза — включи.")
 	fatigue_button = _button("")
 	fatigue_button.pressed.connect(_on_fatigue_pressed)
 	_refresh_fatigue_button()
-	page.add_child(fatigue_button)
-	_dim_note(page, "Котик устаёт и хочет спать: лежанка, домик или прямо на земле.")
+	_setting_cell(grid, cell_w, fatigue_button, "Котик устаёт и хочет спать: лежанка, домик или прямо на земле.")
 	playtest_button = _button("")
 	playtest_button.pressed.connect(_on_playtest_pressed)
 	_refresh_playtest_button()
-	page.add_child(playtest_button)
-	_dim_note(page, "Для взрослого: игра запишет, где ребёнок застрял и что делал. "
+	_setting_cell(grid, cell_w, playtest_button, "Для взрослого: игра запишет, где ребёнок застрял и что делал. "
 			+ "Файл — в папке игры, «playtest».")
 	_buttons_row(page, [_back_button()])
+
+
+## Зазор между колонками настроек на телефоне, px.
+const SETTINGS_GAP: float = 16.0
+
+
+## Ячейка настройки: кнопка и пояснение под ней, шириной w.
+func _setting_cell(grid: GridContainer, w: float, b: Button, note: String) -> void:
+	var cell: VBoxContainer = VBoxContainer.new()
+	cell.add_theme_constant_override("separation", 4)
+	cell.custom_minimum_size = Vector2(w, 0)
+	grid.add_child(cell)
+	cell.add_child(b)
+	var l: Label = _label(note, 16, DIM_COLOR)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(w, 0)
+	cell.add_child(l)
 
 
 ## «Усталость и сон»: да/нет, пишется в профиль (Profile.read_fatigue).
