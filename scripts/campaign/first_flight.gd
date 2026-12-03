@@ -3,7 +3,15 @@ extends Mission
 const ScriptBook = preload("res://scripts/campaign/flight_script.gd")
 const Instrument = preload("res://scripts/campaign/flight_instrument.gd")
 const REACH := 48.0
-const PARTY_REACH := 135.0
+## Ведомые (сани, котики) идут за проводником не дальше PARTY_REACH. Раньше — 135 px и
+## 62–90 px/с при шаге героя 168: сани отставали за пару секунд, и ребёнок тащил их
+## триста клеток вдвое медленнее своей ходьбы (аудит 2026-12 § 10). Теперь они чуть
+## медленнее шага: ведёшь, а не ждёшь, но спринтом всё ещё можно убежать.
+const PARTY_REACH := 220.0
+const SLED_SPEED := 150.0
+const SLED_LOADED_SPEED := 132.0
+const CREW_SPEED := 136.0
+const CATCH_UP_SPEED := 190.0
 var book: Dictionary
 var stations: Dictionary = {}
 var found: Dictionary = {}
@@ -19,6 +27,10 @@ var ack: Dictionary = {}
 var open_version := 0
 var trial_live := false
 var trial_enemy: Node
+var trial_left := 0.0
+## Пробная тень выходит в стольких клетках от героя и живёт не дольше TRIAL_SEC.
+const TRIAL_AWAY := 15
+const TRIAL_SEC := 30.0
 var raid_step := 0
 var desk
 var marker
@@ -38,8 +50,12 @@ func configure(which: String, number: int) -> void:
 	brief = book.brief
 	teaches = book.teaches
 	par_sec = float(book.minutes + 5) * 60.0
-	start_time = 0.32
-	hold_time = start_time if chapter != 4 else -1.0
+	# «Ночь на стартовой площадке» начинается под вечер и ждёт: ночь наступает вместе с
+	# заправкой (Voyage._start_fueling, _enter снимает удержание). Раньше время шло само с
+	# утра: глава про ночь начиналась днём, а закат приходил посреди головоломки с дугами.
+	# Чуть раньше сумерек: в сумерках HUD ведёт отсчёт «НОЧЬ ЧЕРЕЗ 12 с», а время стоит.
+	start_time = 0.32 if chapter != 4 else Balance.DUSK_START - 0.015
+	hold_time = start_time
 	for s in book.spots: stations[s.key] = s
 
 
@@ -83,7 +99,16 @@ func _map_positions() -> void:
 				positions["table" if owner == 0 else "shutter"] = Vector2i(x,World.surface[x]-1)
 
 
+## Строки «Первого рейса» говорит рассказчик: Бабушка Мурлыка — героиня первой главы
+## («МУРЛЫКА: Бабушка Мурлыка зовёт тебя к столу»), а в Снегу её и вовсе нет.
+func voice() -> String:
+	return ""
+
+
 func pos(key: String) -> Vector2:
+	# Починил настил в кладовой — сумку подтянули по нему: карточку берут тут же. Раньше
+	# настил строил ступени к островку в шестидесяти клетках отсюда, и стрелка вела в небо.
+	if key == "card" and found.has("loft") and not found.has("vine"): key = "loft"
 	return World.cell_to_world(positions[key]) if positions.has(key) else Vector2.INF
 
 
@@ -100,17 +125,16 @@ func build() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(Profile.default_path()) == OK:
 		cargo = str(cfg.get_value("post_route","cargo","bridge"))
+	# Сначала все лестницы, потом площадки на земле: площадка под чужой лестницей остаётся
+	# проходимой (ступени она не сносит), а лестница не замуровывает станцию.
+	var grounded: Array = []
 	for s in book.spots:
 		var c: Vector2i = positions[s.key]
 		if chapter == 1 and s.key in ["vine","card","scope"] and World.village_cell.x >= 0: continue
-		if int(s.height) > 0:
-			for j in range(0, int(s.height)+1, 2):
-				var t := c + Vector2i(-j,j)
-				CampaignBase.fill(t.x-1,t.y+1,t.x+1,t.y+1,IDs.T.PANEL)
-				CampaignBase.fill(t.x-1,t.y-1,t.x+1,t.y,IDs.T.AIR)
-		else:
-			CampaignBase.fill(c.x-1,c.y-1,c.x+1,c.y,IDs.T.AIR)
-			CampaignBase.fill(c.x-1,c.y+1,c.x+1,c.y+1,IDs.T.STONE)
+		if chapter == 2 and s.key in ["eaves","workshop","receive"]: continue   # двор строит _radio_yard
+		if int(s.height) > 0: _stairs(c, _toward_start(c))
+		else: grounded.append(c)
+	for c in grounded: _pocket(c)
 	if chapter == 3:
 		runners = [pos("sled")]
 		var pad: Vector2i = positions.hull
@@ -128,17 +152,102 @@ func build() -> void:
 		Game.player.global_position = World.spawn_point
 
 
+## Ступени к станции на высоте — брёвна: в деревне и в «Снегу» это мостки, а не плиты руин.
+const STEP_TILE := IDs.T.LOG
+const STEPS_MAX := 30
+const STEP_HEADROOM := 2
+const STEP_PORCH_MAX := 8
+
+
+## В какую сторону спускать лестницу: к старту главы. Раньше — всегда на запад, и к станции
+## западнее старта («крыша» главы 1, «вывеска» главы 2) герой приходил под нависающий верх.
+func _toward_start(c: Vector2i) -> int:
+	return 1 if c.x < start_x else -1
+
+
+## Лестница от площадки станции c в сторону side (−1 — запад, 1 — восток) до самой земли.
+## Ступень — две клетки, шаг — три вбок и две вниз: между ступенями зазор в клетку, и под
+## лестницей проходят в полный рост. Прежние плиты шли внахлёст и на высоте головы
+## перегораживали тропу: в «Снегу» из-под них выкапывались (аудит 2026-12 § 10).
+## Длину задаёт рельеф, а не высота станции: на склоне короткая лестница висела в воздухе.
+## deck = false — площадку не трогать (радиодвор стоит на своём полу).
+func _stairs(c: Vector2i, side: int, deck: bool = true) -> void:
+	if deck:
+		CampaignBase.fill(c.x-1,c.y-1,c.x+1,c.y,IDs.T.AIR)
+		CampaignBase.fill(c.x-1,c.y+1,c.x+1,c.y+1,STEP_TILE)
+		# Бортик на дальнем краю: лестница лежит на тропе, и по ней, как по горке, заходят
+		# на площадку, а с другого края — обрыв в десять клеток (−24 здоровья, плейтест).
+		var edge := c.x - side*2
+		if edge > 2 and edge < World.W-3:
+			CampaignBase.fill(edge,c.y-1,edge,c.y-1,IDs.T.AIR)
+			CampaignBase.fill(edge,c.y,edge,c.y+1,STEP_TILE)
+	for k in range(1,STEPS_MAX):
+		var near := c.x + side*3*k
+		var far := near + side
+		var row := c.y + 1 + 2*k
+		if mini(near,far) < 2 or maxi(near,far) > World.W-3 or row > World.H-4: break
+		# Земля: дальше ступень легла бы в грунт, с предыдущей на неё просто сходят.
+		if World.is_solid_cell(Vector2i(near,row)) or World.is_solid_cell(Vector2i(far,row)): break
+		_step(near, far, row, side)
+
+
+## Одна ступень: место для прыжка над ней и над зазором, потом сами брёвна.
+## Низкая ступень (_step_blocks) становится крыльцом: под ней брёвна
+## до самого грунта. Под висящей низко на подъёме не подпрыгнуть — голова упирается в бревно,
+## и склон у пруда в «Снегу» оказывался заперт; через крыльцо перелезают с любой стороны.
+func _step(near: int, far: int, row: int, side: int) -> void:
+	var gap := near - side
+	CampaignBase.fill(mini(gap,far),row-4,maxi(gap,far),row-1,IDs.T.AIR)
+	CampaignBase.fill(mini(near,far),row,maxi(near,far),row,STEP_TILE)
+	if not _step_blocks(mini(near,far), maxi(near,far), row): return
+	for x in [near, far]:
+		for y in range(row+1, mini(_ground_below(x, row), row + STEP_PORCH_MAX)):
+			World.set_tile(x, y, STEP_TILE)
+
+
+## Мешает ли ступень идущему под ней: над самой высокой землёй под ступенью и рядом с ней
+## должно остаться две клетки — рост героя. Тогда и на уступ под ступенью запрыгнуть можно:
+## с нижней земли до бревна на высоту уступа больше.
+func _step_blocks(left: int, right: int, row: int) -> bool:
+	var top := World.H
+	for x in range(left-1, right+2): top = mini(top, _ground_below(x, row))
+	return top - row - 1 < STEP_HEADROOM
+
+
+## Первая твёрдая клетка под row в столбце x (край мира — тоже «земля»).
+func _ground_below(x: int, row: int) -> int:
+	var y := row + 1
+	while y < World.H-1 and not World.is_solid_cell(Vector2i(x,y)): y += 1
+	return y
+
+
+## Площадка станции на земле: три клетки пола и два ряда воздуха над ним. Ступени чужой
+## лестницы остаются на месте.
+func _pocket(c: Vector2i) -> void:
+	for x in range(c.x-1,c.x+2):
+		for y in [c.y-1,c.y]:
+			if World.get_tile(x,y) != STEP_TILE: World.set_tile(x,y,IDs.T.AIR)
+		if World.get_tile(x,c.y+1) != STEP_TILE: World.set_tile(x,c.y+1,IDs.T.STONE)
+
+
 func _radio_yard() -> void:
 	for key in ["eaves","workshop","receive"]:
 		var c: Vector2i = positions[key]
 		# The forward line has two existing mirrors. The return line has an empty socket.
 		CampaignBase.fill(c.x-3,c.y-4,c.x+5,c.y,IDs.T.AIR)
 		CampaignBase.fill(c.x-3,c.y+1,c.x+5,c.y+1,IDs.T.PANEL)
+		# Двор на высоте («вывеска» над крышей): лестница от края его пола, со стороны старта.
+		if int(stations[key].height) > 0:
+			var side := _toward_start(c)
+			_stairs(Vector2i(c.x + (4 if side > 0 else -2), c.y), side, false)
 		var source := c+Vector2i(-3,0)
 		var upper := c+Vector2i(0,-2)
 		CampaignBase.put("Burner",source,{"dir":0})
-		if key != "receive": CampaignBase.put("Mirror",c,{"dir":1})
-		CampaignBase.put("Mirror",upper,{"dir":1})
+		# Зеркала двора не снять, но крутить их — задача главы: без turn_free игрок слышал
+		# «Это часть базы — её не поворачивают», и глава не проходилась (аудит 2026-12 § 10).
+		for at in ([upper] if key == "receive" else [c, upper]):
+			var mirror := CampaignBase.put("Mirror",at,{"dir":1})
+			if mirror != null: mirror.turn_free = true
 		CampaignBase.put("Pharos",upper+Vector2i(5,0))
 		radio_cells[key] = upper+Vector2i(4,0)
 	CampaignBase.put("Chest",Vector2i(positions.forge)+Vector2i(2,0),{"items":[[IDs.I.COPPER_ORE,24],[IDs.I.GLASS,6],[IDs.I.COAL,30]]})
@@ -153,16 +262,23 @@ func _radio_tick() -> void:
 			if is_instance_valid(burner): burner.add_fuel(IDs.I.COAL,8)
 	if found.has("glass") and not found.has("forge") and (heroes_have(IDs.I.MIRROR)>0 or World.machines.has(positions.receive)):
 		found.forge = true
+		_told("forge")
 		_schedule_checkpoint()
 	for key in radio_cells:
 		if available(key) and World.beams.color_at(radio_cells[key]) != 0:
 			found[key] = true
-			say("Получен ответный импульс." if key == "receive" else "Загорелась вывеска почты!")
+			_told(key)
 			_schedule_checkpoint()
 
 
+## Где разломы на пути саней и котиков. В главе 3 — западнее Мурграда: раньше ямы резали
+## площадь у фонтана, и он вместе с деревом повисал над провалом.
+func _crossings() -> Array:
+	return [-54,-61] if chapter == 3 else [-38,-46]
+
+
 func _cut_crossings() -> void:
-	for dx in [-38,-46]:
+	for dx in _crossings():
 		var x: int = start_x+dx
 		var y := World.surface[x]
 		CampaignBase.fill(x-2,y-2,x+2,y+3,IDs.T.AIR)
@@ -171,12 +287,27 @@ func _cut_crossings() -> void:
 
 func _span(dx: int, lower: bool) -> void:
 	var x := start_x+dx
+	var west := _ground_below(x-4, World.surface[x-4]-5)
+	var east := _ground_below(x+4, World.surface[x+4]-5)
+	if absi(west-east) > 1:
+		_ramp(x, west, east, lower)
+		return
 	var y := World.surface[x] + (2 if lower else 0)
 	CampaignBase.fill(x-3,y-2,x+3,y-1,IDs.T.AIR)
 	CampaignBase.fill(x-3,y,x+3,y,IDs.T.PANEL)
 	if lower:
 		World.set_tile(x-3,y,IDs.T.LIGHT_CRYSTAL)
 		World.set_tile(x+3,y,IDs.T.LIGHT_CRYSTAL)
+
+
+## Переход на склоне («Снег»): берега трещины на разной высоте, и ровный мост упирался
+## в стену под площадкой станции — герой вёл котиков домой и не мог выйти наверх.
+## Мост идёт ступеньками по клетке от берега к берегу, над каждой — три клетки воздуха.
+func _ramp(x: int, west: int, east: int, lamps: bool) -> void:
+	for i in range(-3,4):
+		var row := roundi(lerpf(float(west),float(east),float(i+3)/6.0))
+		CampaignBase.fill(x+i,row-3,x+i,row-1,IDs.T.AIR)
+		World.set_tile(x+i,row,IDs.T.LIGHT_CRYSTAL if lamps and absi(i) == 3 else IDs.T.PANEL)
 
 
 func _launch_pad() -> void:
@@ -213,15 +344,92 @@ func stages() -> Array:
 	return steps
 
 
+## Подсказка под карточкой: куда идти и что нажать. Раньше у половины станций она была одна
+## на всех — «Метка указывает место. Подойди и нажми E.»
+const INSTRUCTION := {
+	"table": "Бабушка Мурлыка стоит рядом. Подойди к ней и нажми E.",
+	"shutter": "Иди за стрелкой к кузнице Рыжика. У окна со ставней нажми E.",
+	"puddle": "Иди за стрелкой к луже на дороге. Нажми E.",
+	"card": "Сумка рядом. Подойди к ней и нажми E.",
+	"scope": "Телескоп стоит на островке в небе. Лезь по лиане у фонтана: держи W.",
+	"ryzh": "Рыжик ждёт у почты. Подойди к нему и нажми E.",
+	"probe": "Иди за стрелкой к пульту почты. Нажми E.",
+	"glass": "Иди за стрелкой в сортировочную, к посылкам. Нажми E.",
+	"forge": "Открой рюкзак (I). Нажми «Медный слиток» два раза, потом «Зеркало». Медь про запас — в сундуке у верстака.",
+	"receive": "Иди за стрелкой к лучу «обратно». Возьми своё зеркало в лапу и поставь на пустое место у метки.",
+	"call": "Обе лампы горят! Иди за стрелкой к почте и нажми E.",
+	"crew": "Почта Снега отвечает. Иди за стрелкой и нажми E.",
+	"fault": "Почта Снега отвечает. Иди за стрелкой и нажми E.",
+	"manifest": "Иди за стрелкой на склад. Нажми E.",
+	"order": "Доска с заказами рядом. Подойди и нажми E.",
+	"sled": "Иди за стрелкой к саням. Нажми E.",
+	"coal": "Веди сани за стрелкой к углю. У метки нажми E.",
+	"tracks": "Иди за стрелкой к полке, где лежала линза. Нажми E.",
+	"lens": "Веди сани за стрелкой в сад Мятки. У метки нажми E.",
+	"unload": "Веди сани за стрелкой к ангару. У метки нажми E.",
+	"kit": "Иди за стрелкой к ящикам у ангара. Нажми E.",
+	"hull": "Иди за стрелкой к котолёту. Нажми E.",
+	"shield": "Пульт щита стоит у котолёта. Подойди и нажми E.",
+	"west": "Иди за стрелкой к краю площадки. У метки нажми E.",
+	"east": "Иди за стрелкой и залезь на уступ. У метки нажми E.",
+	"trial": "Иди за стрелкой к пульту. Нажми E.",
+	"arcs": "Возьми топливо в лапу и нажми E у горелки. Уголь — красный, медь — зелёный, кристалл — синий.",
+	"crate": "Ящик с оранжевой лентой рядом. Подойди и нажми E.",
+	"prints": "Иди за стрелкой по следам. У метки нажми E.",
+	"iva": "Иди за стрелкой дальше в лес. Нажми E рядом с Ивой.",
+	"pipe": "Иди за стрелкой к крыльцу почты. Нажми E.",
+	"tisha": "Иди за стрелкой к котельной за прудом. Нажми E рядом с Тишей.",
+	"cross1": "Иди за стрелкой к трещине, к первой ленточке. Нажми E.",
+	"cross2": "Иди за стрелкой ко второй ленточке. Нажми E.",
+	"ember": "Переход готов! Иди за стрелкой к Угольку и нажми E.",
+	"stove": "Иди за стрелкой к печке на почте. Нажми E.",
+	"beacon": "Маяк стоит на высокой площадке. Поднимись к нему и нажми E.",
+	"reply": "Телескоп стоит на площадке у почты. Поднимись и нажми E.",
+}
+
+
 func _instruction(key: String) -> String:
-	if key == "table": return "Белый огонёк пробежал по скатерти. Подойди к Бабушке и нажми E."
-	if key == "shutter": return "Нажми E у ставни Рыжика. Посмотри, погаснет ли белый блик."
-	if key == "puddle": return "Белые полоски отражаются в воде. Присмотрись и запомни их длину."
-	if key == "forge": return "В рюкзаке (I) выплави два медных слитка. Сделай зеркало из слитков и стекла. Запас у верстака."
-	if key == "receive": return "Поставь своё зеркало на пустой поворот у метки. Поверни его и верхнее зеркало до вспышки маяка."
-	if key == "arcs": return "Уголь, медь, кристалл дают три цвета. По очереди своди пары в смесителе."
 	if key in ["fuel","land","home","defend"]: return stations[key].text
-	return "Подойди к метке и нажми E. " + String(stations[key].text) if key in ["coal","lens","unload"] else "Метка указывает место. Подойди и нажми E."
+	return String(INSTRUCTION.get(key,"Иди за стрелкой. У метки нажми E."))
+
+
+## Дело сделано — Бабушка говорит, что из этого вышло (ScriptBook.AFTER).
+func _told(key: String) -> void:
+	var after := String(stations[key].after) if stations.has(key) else ""
+	if after != "": say(after)
+
+
+## Текст в окне станции. У перехода через трещину он свой для моста и для фонарей.
+func station_text(key: String) -> String:
+	if not stations.has(key): return ""
+	var text := String(stations[key].text)
+	if stations[key].kind == "cross":
+		text += " У тебя складной мост: поставь опоры и балки." if cargo == "bridge" else " У тебя фонари: впереди тёмный ход, освети его повороты."
+	return text
+
+
+## Надпись на единственной кнопке станции ("" — обычная).
+func button_label(key: String) -> String:
+	return String(stations[key].button) if stations.has(key) else ""
+
+
+## Что записано в журнале о сделанном: итог, а у разговора — сама реплика.
+func record(key: String) -> String:
+	var after := String(stations[key].after)
+	return after if after != "" else String(stations[key].text)
+
+
+## Облик котика станции — один и тот же у метки, в окне и в отряде. Уголёк — тот самый
+## разведчик из Мурграда (Village.SCOUT), Бабушка и Рыжик — жители деревни.
+const CREW_LOOK := {"iva": 0x8642, "tisha": 0xb652}
+
+
+func look_of(key: String) -> int:
+	match key:
+		"table": return Village.npc_look(Village.ELDER)
+		"ryzh": return Village.npc_look(Village.SMITH)
+		"ember": return Village.npc_look(Village.SCOUT)
+	return int(CREW_LOOK.get(key,absi(key.hash()) & 0xffff))
 
 
 func _icon(key: String) -> int:
@@ -235,9 +443,98 @@ func _icon(key: String) -> int:
 
 func live_hint() -> String:
 	if id == "post_cargo" and stage == 1:
-		if found.has("timber"): return "Балки у тебя. Подойди к верхнему настилу и нажми E."
-		if found.has("drain"): return "Вода ушла. Подойди к нижним воротам и нажми E."
+		if found.has("timber"): return "Балки у тебя. Иди за стрелкой к ямам и построй мост: нажми E."
+		if found.has("drain"): return "Вода ушла. Иди за стрелкой к нижним воротам и нажми E."
+	if id == "post_cargo" and stage in [1,2] and _party_lost():
+		return "Сани стоят на тормозе. Вернись к ним и нажми E." if brake else "Сани отстали. Вернись к ним — они поедут за тобой."
+	if id == "post_snow" and stage == 2 and not found.has("home") and _party_lost():
+		return "Котики отстали. Вернись к ним — они пойдут за тобой."
+	if id == "post_launch" and trial_live:
+		return ("Тень рядом! Тапай по ней — бей лапой." if UI.touch_on else "Тень рядом! Щёлкай по ней — бей лапой.")+" Импульс (Q) её оглушит."
+	if id == "post_launch" and stage == 2:
+		var next_arc := _arcs_hint()
+		if next_arc != "": return next_arc
+	if id == "post_radio" and stage == 1:
+		var mirrors := _radio_hint()
+		if mirrors != "": return mirrors
 	return super()
+
+
+## У двора с зеркалами: как их крутить. Ребёнок стоял перед зеркалом и не знал кнопки —
+## подсказка главы говорила только «поверни зеркала».
+func _radio_hint() -> String:
+	if not is_instance_valid(Game.player): return ""
+	var turn := "Тапни зеркало — оно повернётся." if UI.touch_on else "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся."
+	var here: Vector2 = Game.player.global_position
+	if not _achieved("eaves|workshop"):
+		for key in ["eaves","workshop"]:
+			if here.distance_to(pos(key)) < YARD_NEAR: return turn+" Красный луч должен дойти до лампы."
+	elif found.has("forge") and not found.has("receive") and here.distance_to(pos("receive")) < YARD_NEAR:
+		if World.machines.has(positions.receive): return turn+" Красный луч должен дойти до лампы."
+		return "Возьми своё зеркало в лапу и поставь на пустое место у метки."
+	return ""
+
+
+const YARD_NEAR := 150.0
+
+
+## Какую дугу зажигать следующей и что для этого сделать с горелками прямо сейчас. Раньше
+## подсказка была одна на все шесть дуг («три пары сведи через смеситель»): горелка съедала
+## всю стопку угля и четыре минуты светила красным, а про выключатель (E пустой лапой)
+## ребёнку никто не говорил.
+const ARC_NAME := ["Красная дуга","Зелёная дуга","Синяя дуга","Жёлтая дуга = красный + зелёный",
+	"Голубая дуга = зелёный + синий","Пурпурная дуга = красный + синий"]
+## Цвет пламени: [какую горелку, чем её топят].
+const FLAME := {Beams.R: ["красную","уголь"], Beams.G: ["зелёную","медь"], Beams.B: ["синюю","кристалл"]}
+
+
+func _arcs_hint() -> String:
+	var want := -1
+	for i in Game.ARC_ORDER:
+		if (Game.arc_need() & (1 << i)) != 0 and (Game.core_arcs & (1 << i)) == 0:
+			want = i
+			break
+	if want < 0: return ""
+	var mask: int = Game.CORE_ARC_COLOR[want]
+	var lit := 0
+	var asleep := 0
+	for c in World.machines:
+		var m = World.machines[c]
+		if not is_instance_valid(m) or String(m.kind) != "Burner": continue
+		if bool(m.call("burning")): lit |= int(m.get("color"))
+		else: asleep |= _burner_color(m)
+	var steps := PackedStringArray()
+	var switches := false
+	for color in [Beams.R,Beams.G,Beams.B]:
+		if (mask & color) == 0 or (lit & color) != 0: continue
+		if (asleep & color) != 0:
+			steps.append("включи %s" % FLAME[color][0])
+			switches = true
+		else: steps.append("положи %s в пустую горелку" % FLAME[color][1])
+	for color in [Beams.R,Beams.G,Beams.B]:
+		if (lit & color) != 0 and (mask & color) == 0:
+			steps.append("выключи %s" % FLAME[color][0])
+			switches = true
+	if steps.is_empty(): return "%s: свет уже идёт к ядру!" % ARC_NAME[want]
+	return "%s: %s%s." % [ARC_NAME[want],", ".join(steps)," (E пустой лапой)" if switches else ""]
+
+
+## Чем заряжена негорящая горелка (маска Beams; 0 — пустая).
+func _burner_color(m) -> int:
+	if float(m.get("burn_left")) > 0.0 and int(m.get("color")) != 0: return int(m.get("color"))
+	var stock: Array = m.get("fuel")
+	return int(m.call("_color_of",int(stock[0][0]))) if not stock.is_empty() else 0
+
+
+## Ведомые остались без проводника: до ближайшего героя дальше PARTY_REACH.
+func _party_lost() -> bool:
+	if runners.is_empty(): return false
+	for p in runners:
+		var alone := true
+		for h in heroes():
+			if Vector2(p).distance_to(h.global_position) <= PARTY_REACH: alone = false
+		if alone: return true
+	return false
 
 
 func _point(task: String) -> Vector2:
@@ -246,13 +543,23 @@ func _point(task: String) -> Vector2:
 			if Vector2(p).distance_to(pos("home")) > 56 and is_instance_valid(Game.player) and Vector2(p).distance_to(Game.player.global_position)>PARTY_REACH:
 				return p
 	if task == "land" and is_instance_valid(Game.voyage.rocket): return Game.voyage.rocket.door_pos()
+	# Груз ждут у метки, а сани остались позади: стрелка ведёт к саням, не к пустой метке.
+	if chapter == 3 and stations.has(task) and stations[task].kind == "load" and available(task) \
+			and _party_lost() and Vector2(runners[0]).distance_to(pos(task)) > REACH:
+		return runners[0]
+	# Два равных пути — стрелка ведёт к ближнему (раньше всегда к первому в списке).
 	var alternatives := task.split("|")
+	var near := Vector2.INF
+	var from: Vector2 = Game.player.global_position if is_instance_valid(Game.player) else Vector2.ZERO
 	for k in alternatives:
-		if available(k): return pos(k)
+		if available(k) and (near == Vector2.INF or from.distance_squared_to(pos(k)) < from.distance_squared_to(near)): near = pos(k)
+	if near != Vector2.INF: return near
 	for k in alternatives:
 		for dep in String(stations[k].prior).split(" ",false):
-			if not _achieved(dep): return _point(dep)
-	return pos(task.get_slice("|",0))
+			if _achieved(dep): continue
+			var step := _point(dep)
+			if near == Vector2.INF or from.distance_squared_to(step) < from.distance_squared_to(near): near = step
+	return near if near != Vector2.INF else pos(task.get_slice("|",0))
 
 
 func _achieved(task: String) -> bool:
@@ -340,7 +647,7 @@ func action_point(key: String) -> Vector2:
 
 
 func action_label(key: String) -> String:
-	if key == "@cargo": return "Поменять последний ящик"
+	if key == "@cargo": return "Поменять третий ящик"
 	if key == "@sled": return "Отпустить тормоз" if brake else "Закрепить сани"
 	return str(stations[key].label)
 
@@ -349,7 +656,7 @@ func mechanism(key: String) -> String:
 	if key == "@cargo" or (key == "crate" and replay_loadout): return "kit"
 	if key == "@sled": return "sled"
 	if key == "prints": return "trail"
-	if key == "unload": return "shunt"
+	if key == "shield": return "guard"
 	if key == "hull": return "stow"
 	if stations[key].kind == "cross":
 		if cargo == "bridge": return "deck" if key == "cross1" else "deck_far"
@@ -396,18 +703,25 @@ func operate(hero, key: String, button: int, rev: int, at_stage: int) -> void:
 	station_versions[key] = revision
 	controls[key] = v
 	if (kind == "load" or key == "unload") and (runners.is_empty() or Vector2(runners[0]).distance_to(pos(key)) > REACH):
-		v["note"] = "Сани ещё далеко. Вернись к полозьям и подведи их к метке."
+		v["note"] = "Сани ещё далеко. Приведи их сюда и попробуй снова."
 	elif kind == "trial" and trial_live:
-		v["note"] = "Тень ещё на площадке. Выйди к ней."
+		v["note"] = "Тень ещё здесь. Прогони её!"
 	elif Instrument.operate(kind,v,button):
 		if kind == "kit": cargo = "bridge" if int(v.n) == 1 else "light"
 		if key == "@sled": brake = not brake
 		elif key == "trial":
 			trial_live = true
-			var made := Threat.spawn_phantom("echo",pos("west"),{})
+			trial_left = TRIAL_SEC
+			var made := Threat.spawn_phantom("echo",_trial_spot(hero),{})
 			trial_enemy = made.front() if not made.is_empty() else null
+			# Днём эхо за 120 px героя не замечает и уходит вглубь: «проба» кончалась сама
+			# собой, тени никто не видел. Тревога ведёт её к герою сразу.
+			if is_instance_valid(trial_enemy): trial_enemy.alert = TRIAL_SEC
+			announce("Пробная тень","Тень идёт слева! Свет её гонит. Удар лапой — тоже.",_trial_spot(hero))
 		else:
-			if key != "@cargo": found[key] = true
+			if key != "@cargo":
+				found[key] = true
+				_told(key)
 			if key == "glass": hero.inv.add(IDs.I.GLASS,1)
 			_effect(key)
 		controls.erase(key)
@@ -421,24 +735,24 @@ func operate(hero, key: String, button: int, rev: int, at_stage: int) -> void:
 
 func _effect(key: String) -> void:
 	match key:
-		"loft":
-			var end: Vector2i = positions.card
-			for j in range(2,22,2):
-				var t := end+Vector2i(j,j)
-				CampaignBase.fill(t.x-1,t.y-1,t.x+1,t.y,IDs.T.AIR)
-				CampaignBase.fill(t.x-1,t.y+1,t.x+1,t.y+1,IDs.T.PANEL)
 		"sled": brake = false
 		"bridge","gate":
-			_span(-38,key=="gate")
-			_span(-46,key=="gate")
-		"cross1": _span(-38,cargo=="light")
-		"cross2": _span(-46,cargo=="light")
+			for dx in _crossings(): _span(dx,key=="gate")
+		"cross1": _span(_crossings()[0],cargo=="light")
+		"cross2": _span(_crossings()[1],cargo=="light")
 		"ember": runners = [pos("ember"),pos("ember")+Vector2(14,0),pos("ember")+Vector2(26,0)]
 		"hull":
 			Game.voyage.rocket_cell = positions.hull
 			Game.voyage.rocket_build = 1.0
 			Game.voyage.loaded_for = Biomes.SNOW
 			Game.voyage._sync_rocket_node()
+
+
+## Где выходит пробная тень: на площадке, слева от героя, в пределах экрана.
+func _trial_spot(hero) -> Vector2:
+	var pad: Vector2i = positions.arcs
+	var col := clampi(World.world_to_cell(hero.global_position).x - TRIAL_AWAY, pad.x-14, pad.x+9)
+	return World.cell_to_world(Vector2i(col, pad.y-1))
 
 
 func _surface_pos(x: float) -> Vector2:
@@ -467,7 +781,10 @@ func _move_runners(dt: float) -> void:
 		if aim == Vector2.INF: continue
 		var spacing := 9.0 + i*9.0
 		if absf(aim.x-p.x) > spacing:
-			var speed := 62.0 if chapter == 5 else (67.0 if found.has("coal") or found.has("lens") else 90.0)
+			var speed := CREW_SPEED if chapter == 5 else (SLED_LOADED_SPEED if found.has("coal") or found.has("lens") else SLED_SPEED)
+			# Отстали больше чем на полпути до потери — догоняют: шагом ведомых не потерять,
+			# убежать от них можно только бегом.
+			if reach > PARTY_REACH*0.5: speed = maxf(speed,CATCH_UP_SPEED)
 			runners[i] = _surface_pos(move_toward(p.x,aim.x-signf(aim.x-p.x)*spacing,speed*dt))
 
 
@@ -477,22 +794,36 @@ func on_tick(dt: float) -> void:
 		found.defend = true
 		_schedule_checkpoint()
 	_move_runners(dt)
-	if trial_live and (not is_instance_valid(trial_enemy) or trial_enemy.is_queued_for_deletion()):
-		trial_live = false
-		found.trial = true
-		_schedule_checkpoint()
+	if trial_live:
+		trial_left -= dt
+		var gone: bool = not is_instance_valid(trial_enemy) or trial_enemy.is_queued_for_deletion()
+		# Проба не должна запирать главу: стена удержала тень TRIAL_SEC — защита сработала.
+		if not gone and trial_left <= 0.0:
+			trial_enemy.queue_free()
+			gone = true
+		if gone:
+			trial_live = false
+			found.trial = true
+			say("Тень отступила. Защита держит!")
+			_schedule_checkpoint()
 	if chapter == 4 and stage == 3 and World.biome != Biomes.SNOW:
 		var fuel: float = Game.voyage.fuel
 		if raid_step < 2 and fuel >= [0.35,0.72][raid_step]:
 			raid_step += 1
-			Game.voyage._spawn_raid(1,1)
-			announce("Тени на площадке","Рой у эстакады!" if raid_step==1 else "Прикрой дверь в кабину!",pos("east") if raid_step==1 else pos("land"))
+			# Враги приходят по нарастающей: сначала новый враг один, потом оба вместе.
+			if raid_step == 1:
+				Game.voyage._spawn_raid(1,0)
+				announce("Котик-ниндзя!","Он заколдован и бросает звёздочки. Отбей звёздочку взмахом лапы!",pos("east"))
+			else:
+				Game.voyage._spawn_raid(1,1)
+				announce("Тени идут!","Тень и ниндзя у двери котолёта!",pos("land"))
 	if chapter == 5 and stage == 2 and not found.has("home") and _count("home").x >= 3:
 		found.home = true
 		_schedule_checkpoint()
 
 
 func _enter(i: int) -> void:
+	if chapter == 4 and i >= 3: hold_time = -1.0
 	super(i)
 	_schedule_checkpoint()
 
@@ -507,7 +838,7 @@ func evaluate() -> void:
 func outro() -> String:
 	var message := str(book.outro)
 	if chapter in [3,4,5]:
-		message += " Твой груз — %s." % ("два мостовых пролёта" if cargo == "bridge" else "фонари для галереи")
+		message += " Твой третий ящик — %s." % ("складной мост" if cargo == "bridge" else "фонари")
 	return message
 
 
@@ -573,7 +904,7 @@ func resume_checkpoint() -> void:
 	_t_begin = Game.game_time - float(d.get("elapsed",0.0))
 	deaths = int(d.get("deaths",0))
 	_enter(clampi(int(d.get("episode",0)),0,book.episodes.size()-1))
-	say("Мы вернулись к записи в путевом журнале.")
+	say("Продолжаем с того места, где остановились.")
 
 
 func _schedule_checkpoint() -> void:

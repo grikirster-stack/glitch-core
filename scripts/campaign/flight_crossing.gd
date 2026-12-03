@@ -14,14 +14,14 @@ static func handles(kind: String) -> bool:
 
 
 static func options(kind: String) -> Array:
-	if kind in BRIDGES: return ["Сдвинуть ближнюю опору","Сдвинуть дальнюю опору","Поменять балки местами","Проверить пролёт"]
-	return ["←  Предыдущая ниша","Следующая ниша  →","Установить / забрать фонарь","Провести котиков"]
+	if kind in BRIDGES: return ["Левая опора  →","Правая опора  →","Поменять балки местами","Проверить мост"]
+	return ["←  Назад","Вперёд  →","Поставить / убрать фонарь","Проверить"]
 
 
 static func readout(kind: String,v: Dictionary) -> String:
 	if kind in BRIDGES:
-		return "Сплошной столбик — скала. Пунктир — осыпь. Балки достают на %d и %d деления от берега. Проверь оба конца моста." % [4 if v.get("swap",false) else 2,2 if v.get("swap",false) else 4]
-	return "Свет идёт по прямой до поворота. Выбери ниши у поворотов и установи фонари. Видимый участок отмечен светлым."
+		return "Серый столбик — крепкий камень, штрихи — рыхлая земля. Голубые опоры должны стоять на камне, а жёлтые балки — доставать до них. Слева балка в %d шага, справа — в %d." % [4 if v.get("swap",false) else 2,2 if v.get("swap",false) else 4]
+	return "Свет идёт только прямо. Поставь фонарь на каждом повороте — и светлая дорожка дойдёт до конца. Белое колечко — где ты сейчас."
 
 
 static func _lane(kind: String) -> Array:
@@ -44,7 +44,7 @@ static func operate(kind: String,v: Dictionary,b: int) -> bool:
 		else:
 			var far := kind=="deck_far"
 			if a==(3 if far else 1) and z==(2 if far else 0) and bool(v.get("swap",false))==far: return true
-			v.note = "Опора качается или конец балки висит в воздухе. Сверь длину с рисками над скалой."
+			v.note = "Мост шатается. Каждая опора должна стоять на сером столбике, и до неё должна доставать балка."
 		return false
 	var route := _lane(kind)
 	var cursor := int(v.get("at",1))
@@ -53,10 +53,10 @@ static func operate(kind: String,v: Dictionary,b: int) -> bool:
 	elif b==2:
 		if lamps.has(cursor): lamps.erase(cursor)
 		elif lamps.size() < (3 if kind=="gallery_far" else 2): lamps.append(cursor)
-		else: v.note = "Все фонари уже стоят. Сними один из предыдущей ниши."
+		else: v.note = "Фонари кончились. Убери один и поставь его на повороте."
 		v.lamps = lamps
 	elif _visible_end(route,lamps) == route.size()-1: return true
-	else: v.note = "Последний освещённый поворот отмечен. Дальше экипаж теряет дорогу."
+	else: v.note = "Дальше темно. Поставь фонарь там, где кончается светлая дорожка."
 	return false
 
 

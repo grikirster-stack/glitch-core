@@ -5,6 +5,8 @@ const AMBER := Color("#ffd178")
 const LIGHT := Color("#88e4d1")
 const WOOD := Color("#b18062")
 const INK := Color("#3a3640")
+## Трое из Снега в порядке отряда: Уголёк, Ива, Тиша.
+const CREW := ["ember","iva","tisha"]
 
 
 func _ready() -> void:
@@ -13,7 +15,53 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	age += dt
+	cast_left -= dt
+	if cast_left <= 0.0:
+		cast_left = 1.0
+		_cast()
 	queue_redraw()
+
+
+func _exit_tree() -> void:
+	# Глава кончилась — Уголёк снова дома, жители расходятся по своим местам сами.
+	var scout := _villager(Village.SCOUT)
+	if scout != null: scout.visible = true
+
+
+## Жители деревни играют в главе самих себя. Раньше у станции рисовали кота-двойника:
+## рядом с настоящей Бабушкой стояла вторая, а «пропавший» Уголёк гулял по Мурграду.
+const CAST := {"table": Village.ELDER, "ryzh": Village.SMITH, "lens": Village.GARDENER}
+var cast_left := 0.0
+
+
+func _villager(index: int) -> VillageCat:
+	for n in World.village_npcs:
+		if is_instance_valid(n) and int(n.index) == index: return n
+	return null
+
+
+## Жителя ставим к его станции, пока она нужна; Уголька в деревне нет — он в Снегу.
+func _cast() -> void:
+	if not is_instance_valid(mission): return
+	var scout := _villager(Village.SCOUT)
+	if scout != null: scout.visible = false
+	for key in CAST:
+		if not mission.stations.has(key) or mission.found.has(key): continue
+		var actor := _villager(CAST[key])
+		var spot: Vector2 = mission.pos(key)
+		if actor == null or not spot.is_finite(): continue
+		var stand := spot+Vector2(-14 if key == "lens" else 0,-3)
+		if actor.home.distance_to(stand) < 1.0: continue
+		actor.home = stand
+		actor.position = stand
+		actor._target_x = stand.x
+
+
+## Настоящий житель уже стоит у станции — двойника не рисуем.
+func _played_by_villager(key: String) -> bool:
+	if not CAST.has(key): return false
+	var actor := _villager(CAST[key])
+	return actor != null and actor.global_position.distance_to(mission.pos(key)) < 48.0
 
 
 func _draw() -> void:
@@ -21,7 +69,7 @@ func _draw() -> void:
 	if mission.result == Mission.Result.WON and mission.chapter == 5:
 		for i in 3:
 			draw_set_transform(mission.pos("stove")+Vector2((i-1)*21,0),0,Vector2.ONE)
-			_cat([0x3311,0x8642,0xb652][i])
+			_cat(mission.look_of(CREW[i]))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		return
 	if mission.result != Mission.Result.RUNNING: return
@@ -35,12 +83,14 @@ func _draw() -> void:
 		var active: bool = mission.available(key)
 		if not active and not mission.found.has(key) and key not in ["shutter","puddle"]: continue
 		draw_set_transform(p,0,Vector2.ONE)
-		_prop(key, mission.stations[key].kind)
-		if active: _pin()
+		# Двор с зеркалами сам себе метка: рисунок станции закрывал нижнее зеркало.
+		var yard: bool = mission.radio_cells.has(key)
+		if not yard: _prop(key, mission.stations[key].kind)
+		if active: _pin(-58.0 if yard else -28.0)
 	if mission.can_swap_cargo():
 		draw_set_transform(mission.action_point("@cargo"),0,Vector2.ONE)
 		_box(Vector2.ZERO)
-		_pin()
+		_pin(-28.0)
 	for i in mission.runners.size():
 		var p: Vector2 = mission.runners[i]
 		draw_set_transform(p,0,Vector2.ONE)
@@ -52,14 +102,16 @@ func _draw() -> void:
 			if mission.found.has("lens"): _box(Vector2(7,-3))
 			if mission.brake: draw_line(Vector2(-11,2),Vector2(-14,9),AMBER,2)
 		else:
-			_cat([0x3311,0x8642,0xb652][i%3])
+			_cat(mission.look_of(CREW[i%3]))
 			draw_string(ThemeDB.fallback_font,Vector2(-15,-19),["Уголёк","Ива","Тиша"][i%3],HORIZONTAL_ALIGNMENT_LEFT,-1,7,AMBER)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 
-func _pin() -> void:
-	var tip := Vector2(0,-28+sin(age*3)*1.5)
-	draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(-3,-5),tip+Vector2(3,-5)]),AMBER)
+## Стрелка над станцией. Была 6 × 5 px без обводки и терялась на снегу и на светлом небе.
+func _pin(height: float) -> void:
+	var tip := Vector2(0,height+sin(age*3)*2.0)
+	draw_colored_polygon(PackedVector2Array([tip+Vector2(0,2),tip+Vector2(-7,-8),tip+Vector2(7,-8)]),INK)
+	draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(-5,-7),tip+Vector2(5,-7)]),AMBER)
 
 
 func _box(at: Vector2) -> void:
@@ -74,8 +126,8 @@ func _cat(look: int) -> void:
 
 func _prop(key: String, kind: String) -> void:
 	if kind == "cat":
-		if key in ["tisha","ember","iva"] and not mission.runners.is_empty(): return
-		_cat(Village.npc_look(0) if key == "table" else (Village.npc_look(1) if key == "ryzh" else absi(key.hash()) & 0xffff))
+		if key in CREW and not mission.runners.is_empty(): return
+		if not _played_by_villager(key): _cat(mission.look_of(key))
 		if key == "table":
 			draw_rect(Rect2(5,-3,17,2),WOOD)
 			draw_rect(Rect2(7,-1,2,8),WOOD)

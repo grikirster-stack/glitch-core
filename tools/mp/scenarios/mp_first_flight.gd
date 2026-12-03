@@ -18,7 +18,7 @@ func run_host() -> void:
 	UI.toggle_journal()
 	await barrier("journal")
 	ok("общий ритм набран с устройства клиента",await wait_until(func(): return m.stage==1,WAIT))
-	ok("журнал хоста обновился после действия товарища", m.desk.body.text.begins_with("Сейчас — Ищи блик с крыши или заводи"), m.desk.body.text)
+	ok("журнал хоста обновился после действия товарища", m.desk.body.text.begins_with("Сейчас — Найди огонёк: вышка или заводь"), m.desk.body.text)
 	m.close_station()
 	await barrier("signal")
 	finish()

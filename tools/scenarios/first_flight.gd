@@ -75,7 +75,7 @@ func _postcard() -> void:
 	ok("чужой ритм не засчитан",m.stage==0)
 	_tap("puddle","0013")
 	UI.hud._compute_tracker()
-	ok("карточка предлагает обе точки наблюдения", UI.hud.card_text.contains("крыши") and UI.hud.card_text.contains("заводи"), UI.hud.card_text)
+	ok("карточка предлагает обе точки наблюдения", UI.hud.card_text.contains("вышка") and UI.hud.card_text.contains("заводь"), UI.hud.card_text)
 	_tap("creek","00001001001114222332200433111333314")
 	_path("loft")
 	_tap("card","01")
@@ -114,11 +114,20 @@ func _radio() -> void:
 		InvOps.do_craft(player,recipe,null)
 	ok("зеркало изготовлено из полученного стекла и руды",crafted and player.inv.count_of(IDs.I.MIRROR)==1)
 	m.on_tick(0)
+	# Зеркала двора — постройка главы (permanent), но крутить их и есть задача: без turn_free
+	# игрок слышал «Это часть базы», а этот тест выставлял dir напрямую и тупика не видел.
+	var fixed: MachineBase = World.machines[Vector2i(m.positions.workshop)]
+	var was: int = fixed.dir
+	player._do_place(Vector2i(m.positions.workshop))
+	ok("ПКМ героя поворачивает зеркало двора", fixed.permanent and fixed.turn_free and fixed.dir != was, "dir %d → %d" % [was, fixed.dir])
 	for key in ["receive","workshop"]:
 		var corner: Vector2i = m.positions[key]
-		var a = CampaignBase.put("Mirror",corner)
-		a.dir = 0
-		World.machines[corner+Vector2i(0,-2)].dir = 0
+		var a = World.machines.get(corner)
+		if a == null: a = CampaignBase.put("Mirror",corner)
+		for mirror in [a, World.machines[corner+Vector2i(0,-2)]]:
+			for click in 8:
+				if mirror.dir == 0: break
+				mirror.turn()
 		World.machines[corner+Vector2i(-3,0)]._process(0.1)
 		World.beams.rebuild()
 		m.on_tick(0)
@@ -146,7 +155,7 @@ func _freight(upper: bool) -> void:
 	_tap("sled")
 	if upper:
 		_tap("timber")
-		ok("после балок подсказка ведёт на настил", m.hint.contains("к верхнему настилу"), m.hint)
+		ok("после балок подсказка ведёт строить мост", m.hint.contains("построй мост"), m.hint)
 		_path("bridge")
 	else:
 		_path("drain")
@@ -162,7 +171,7 @@ func _freight(upper: bool) -> void:
 	_tow("lens")
 	_tap("lens")
 	_tow("unload")
-	_tap("unload","313311310000220201123332311310")
+	_tap("unload")
 	_tap("kit","02" if upper else "12")
 	_tap("hull","00000111013223313221322013311")
 	ok("сани доставили груз, собран котолёт и сохранён выбор",m.result==Mission.Result.WON and is_instance_valid(Game.voyage.rocket) and m.cargo==("bridge" if upper else "light"),str(m.found))

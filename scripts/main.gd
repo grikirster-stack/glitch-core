@@ -387,7 +387,7 @@ func _show_mission_end() -> void:
 	if head == "":
 		head = "ГЛАВА %d ПРОЙДЕНА" % int(m.chapter) if won else "ГЛАВА ПРОВАЛЕНА"
 	end_screen.show_mission(head, sub, String(m.result_text),
-			Mission.C_WIN if won else Mission.C_LOSE, _stats(), nxt != "")
+			Mission.C_WIN if won else Mission.C_LOSE, _mission_stats(m), nxt != "")
 	end_screen.can_stay = won and m.id == "post_snow" and not Net.is_online()
 	if won:
 		end_screen.stars = int(m.stars) if int(m.stars) > 0 else m.star_count()
@@ -424,6 +424,15 @@ func _stats() -> Array:
 	if net_coop != null:   # СЕТЬ (MP-I): итоги команды и личные по игрокам
 		return _base_stats() + net_coop.stats_lines()
 	return _base_stats()
+
+
+## Итоги главы «Первого рейса»: время и передышки — то, за что дают звёзды. Счётчики
+## свободной игры («добыто блоков», «выполнено заданий: 0 из 0») к главе не относятся.
+func _mission_stats(m) -> Array:
+	if not Game.first_flight() or net_coop != null:
+		return _stats()
+	var sec: int = int(m.elapsed_sec())
+	return ["Время главы: %d:%02d" % [sec / 60, sec % 60], "Передышек: %d" % int(m.deaths)]
 
 
 func _base_stats() -> Array:

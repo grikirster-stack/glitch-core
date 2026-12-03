@@ -71,6 +71,12 @@ const BIOME_ACC: Dictionary = {"snow": 0, "mushroom": 4}
 
 ## Звёздочка-звездочёт (номер в NPCS): телескоп, задание «кодовый замок» (Game.lock_quest).
 const STARGAZER: int = 4
+## Жители, которые играют в кампании «Первый рейс» (FirstFlight.look_of, flight_markers):
+## Бабушка и Рыжик встречают героя у станций, Мятка стережёт линзу, а Уголёк улетел в Снег.
+const ELDER: int = 0
+const SMITH: int = 1
+const SCOUT: int = 2
+const GARDENER: int = 3
 
 ## Каждый новый круг заданий просит больше: + STEP за круг, не больше MAX_NEED.
 const STEP: float = 0.5

@@ -278,8 +278,8 @@ func _draw_victory(font: Font, a: float) -> void:
 		draw_multiline_string(font, Vector2(ex, y + font.get_ascent(EPILOGUE_FONT)), para,
 				HORIZONTAL_ALIGNMENT_CENTER, ew, EPILOGUE_FONT, -1, Color(0.92, 0.94, 1.0, a))
 		y += maxf(ps.y, line_h) + 6.0
-	# Итоги — две колонки по центру.
-	y += 10.0
+	# Итоги — две колонки по центру; от текста их отделяет строка воздуха.
+	y += 22.0
 	var col_w: float = minf(320.0, (w - 64.0) * 0.5)
 	var half: int = ceili(float(stats.size()) / 2.0)
 	for i in stats.size():
@@ -294,13 +294,18 @@ func _draw_victory(font: Font, a: float) -> void:
 		# клавиш. На 960×540 остаётся под итогами, на 720 — не тонет в них.
 		var by: float = minf(maxf(y + 6.0, size.y - 168.0), prompt_y - 52.0)
 		_draw_stay(font, a, by)
+	# Подсказка клавиш стоит на уровне хотбара, а он просвечивает сквозь затемнение:
+	# под строкой — своя тёмная полоса.
+	draw_rect(Rect2(0.0, prompt_y - 26.0, size.x, 38.0), Color(0.02, 0.02, 0.05, 0.92 * a))
 	_draw_prompt(font, a, prompt_y)
 
 
 ## Три звезды главы: выпадают по одной (0,35 с), под ними — за что каждая.
 func _draw_stars(font: Font, a: float, y: float) -> float:
 	var size_px: float = 22.0
-	var gap: float = 96.0
+	# Шаг между звёздами — по самой длинной подписи («без передышек», «быстрее 17:00»):
+	# при 96 px соседние подписи наезжали друг на друга.
+	var gap: float = minf(150.0, (size.x - 48.0) / 3.0)
 	var cx: float = size.x * 0.5
 	var labels: Array = ["пройдена", "без передышек", "быстрее %d:%02d" % [int(star_par) / 60, int(star_par) % 60]]
 	for i in 3:
@@ -315,10 +320,10 @@ func _draw_stars(font: Font, a: float, y: float) -> float:
 		var outline: PackedVector2Array = pts.duplicate()
 		outline.append(pts[0])
 		draw_polyline(outline, Color(1.0, 0.9, 0.5, 0.9 * a) if got else Color(0.5, 0.55, 0.65, 0.6 * a), 2.0)
-		draw_string(font, Vector2(c.x - gap * 0.5 - 12.0, y + size_px * 2.0 + 16.0), String(labels[i]),
-				HORIZONTAL_ALIGNMENT_CENTER, gap + 24.0, 14,
+		draw_string(font, Vector2(c.x - gap * 0.5 + 4.0, y + size_px * 2.0 + 16.0), String(labels[i]),
+				HORIZONTAL_ALIGNMENT_CENTER, gap - 8.0, 14,
 				Color(1.0, 0.92, 0.6, a) if got else Color(0.6, 0.64, 0.72, a))
-	y += size_px * 2.0 + 30.0
+	y += size_px * 2.0 + 44.0
 	if star_record and t > 1.6:
 		draw_string(font, Vector2(0, y), "Новый рекорд звёзд!", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16,
 				Color(1.0, 0.84, 0.25, a))

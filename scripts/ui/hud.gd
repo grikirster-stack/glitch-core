@@ -131,7 +131,10 @@ const TOUCH_CHEST_PICKUP: String = "Забрать сундук · [E] — от�
 const HINT_GEN_COAL: String = "[E] — загрузить уголь в ТЭЦ"
 const HINT_GEN_SWITCH: String = "[E] — рубильник ТЭЦ (вкл/выкл) · уголь в руке + [E] — топка"
 const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в горелку"
-const HINT_BURNER_SWITCH: String = "[E] — рубильник горелки (вкл/выкл) · топливо в руке + [E] — топка"
+## Коротко: прежняя строка («рубильник горелки (вкл/выкл) · топливо в руке + [E] — топка»)
+## не влезала в плашку и обрывалась на «т…». Про топливо говорит HINT_BURNER_FUEL — она
+## встаёт на это место сама, едва топливо окажется в лапе.
+const HINT_BURNER_SWITCH: String = "[E] — включить или выключить горелку"
 const HINT_ACCUMULATOR: String = "[E] — накопитель: копить / отдавать"
 const HINT_SOLAR_SWITCH: String = "[E] — рубильник генератора (вкл/выкл)"
 ## Подсказка управления на телефоне (#149); на ПК — CONTROLS_CAPS картинками клавиш.
@@ -4680,7 +4683,8 @@ func _draw() -> void:
 	# На телефоне три строки CONTROLS_TOUCH закрывали карточку и мир: ввод —
 	# одна строка в нижней плашке (_intro_line). На ПК — клавиши картинками, под окнами,
 	# паузой и баннером «Новый цвет!» не видна.
-	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking() and disc_t <= 0.0 and not quiet_card:
+	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking() and disc_t <= 0.0 and not quiet_card \
+			and _controls_wanted():
 		_draw_controls(font, w, clampf((CONTROLS_SEC - Game.game_time) / 6.0, 0.0, 1.0))
 
 	# ---- Ночь: уголки-скобки опасности по краям (ADR-003 § 3.2) ------------
@@ -4696,6 +4700,12 @@ func _draw() -> void:
 func _card_width_line() -> float:
 	var line: String = _card_line_text() if UI.touch_on else card_text
 	return CARD_LINE_PAD + CARD_ICON_LINE + CARD_LINE_PAD + _tw(line, UI.FONT["small"]) + CARD_LINE_PAD
+
+## Нужна ли подсказка управления. В «Первом рейсе» — только в первой главе: дальше ребёнок
+## клавиши уже знает, а плашка 22 секунды закрывала середину экрана в начале каждой главы.
+func _controls_wanted() -> bool:
+	return not (Game.first_flight() and int(Game.mission.chapter) > 1)
+
 
 ## Подсказка управления на ПК: два ряда «клавиш» с подписью. Под ними — плашка: на
 ## светлом небе текст без неё не читается. Телефон — одна строка в нижней плашке.
@@ -4813,6 +4823,11 @@ func _update_discovery(delta: float) -> void:
 		return
 	_disc_check = 0.5
 	if disc_t > 0.5:
+		return
+	# «Первый рейс»: праздник цвета — только в главе про шесть дуг. В главе про почту
+	# плашка «Маяк под красным жжёт теней» выскакивала посреди задачи с зеркалами, и цвет
+	# считался найденным ещё до того, как он что-то значил.
+	if Game.first_flight() and int(Game.mission.chapter) != 4:
 		return
 	var present: int = 0
 	# Только сильные лучи: тонкий луч огонька маяк не кормит — «под красным жжёт» был бы враньём.

@@ -1952,7 +1952,8 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	if turnable != null and turnable.can_turn:
 		# Постройки базы и глав (permanent: разобрать нельзя) не крутятся: тап мимо
 		# зеркала по горелке лагеря уводил луч, и глава ломалась без объяснения (плейтест).
-		if turnable.permanent:
+		# Исключение — turn_free: зеркала главы стоят на месте, но повернуть их — и есть задача.
+		if turnable.permanent and not turnable.turn_free:
 			if fresh:
 				_notify("Это часть базы — её не поворачивают.", Color(1.0, 0.8, 0.5))
 			return
@@ -2698,7 +2699,8 @@ func _village_target(pos: Vector2) -> Dictionary:
 	var best: Node2D = null
 	var best_d: float = E_TALK
 	for n in World.village_npcs:
-		if not is_instance_valid(n):
+		# Невидимый житель в отъезде (Уголёк в «Первом рейсе» улетел в Снег): с ним не говорят.
+		if not is_instance_valid(n) or not (n as Node2D).visible:
 			continue
 		var d: float = (n as Node2D).global_position.distance_to(pos)
 		if d < best_d:
