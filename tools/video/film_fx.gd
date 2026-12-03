@@ -1,7 +1,6 @@
 extends Node2D
-## Съёмка роликов (tools/llm_play.gd, setup "say" и "cat"): облачка реплик над героями
-## и радужным котом и кот-«актёр», которого водит режиссёр. Игра этого узла не знает:
-## его ставит харнесс хоста, а хост пишет видео.
+## Съёмка роликов (tools/llm_play.gd): облачка реплик, приборы, частицы и кот-«актёр».
+## Харнесс создаёт этот узел в процессе, который получил команду съёмки.
 ##
 ## Облачко — как у жителей Мурграда (VillageCat): светлая плашка с хвостиком, текст
 ## печатается по буквам, у каждого героя своя рамка. Кот-актёр — настоящий
@@ -32,6 +31,151 @@ var tags: Array = []
 ## электроскопа. В игре нет температуры, тока и зарядов — число в кадре ведёт режиссёр.
 ## id → {kind, at (px мира), min, max, value, to, rate, unit, label, color, t}.
 var gauges: Dictionary = {}
+
+## У каждого облака свои часы, частицы и сид. Координаты внутри лупы — в пикселях мира.
+var dots: Dictionary[String, DotCloud] = {}
+
+
+class DotCloud:
+	var rect := Rect2(0, 0, 3, 2)  # углы лупы в клетках
+	var mode := "solid"
+	var color := Color("#BFE6F5")
+	var temp := 0.5
+	var target := 0.5
+	var rate := 0.0
+	var drift := Vector2.ZERO  # px мира / с
+	var big := false
+	var dust := Vector2.ZERO
+	var dust_velocity := Vector2.ZERO
+	var rng := RandomNumberGenerator.new()
+	var phase := PackedVector2Array()
+	var velocity := PackedVector2Array()
+	## Положение (x, y) и радиус пузырька. При смене режима частицы сохраняют номера.
+	var points := PackedVector3Array()
+	var previous := PackedVector3Array()
+	var blend := 1.0
+	var clock := 0.0
+	var offset := Vector2.ZERO
+
+	func _init(cloud_seed: int) -> void:
+		rng.seed = cloud_seed
+
+	func configure(e: Dictionary, default_count: int) -> bool:
+		var next_mode: String = e.get("mode", mode)
+		if next_mode not in ["solid", "liquid", "gas", "bubbles", "lattice"]:
+			return false
+		if e.has("rect"):
+			var r = e.rect
+			if not r is Array or r.size() != 4:
+				return false
+			var origin := Vector2(r[0], r[1])
+			var area := Rect2(origin, Vector2(r[2], r[3]) - origin).abs()
+			if not area.has_area():
+				return false
+			var scale_by := area.size / rect.size
+			dust *= scale_by
+			for i in previous.size():
+				previous[i] *= Vector3(scale_by.x, scale_by.y, 1.0)
+			for i in points.size():
+				points[i] *= Vector3(scale_by.x, scale_by.y, 1.0)
+			rect = area
+		if next_mode != mode:
+			previous = points.duplicate()
+			blend = 0.0
+			mode = next_mode
+		if e.has("color"):
+			color = Color.from_string(e.color, color)
+		if e.has("drift") and e.drift is Array and e.drift.size() == 2:
+			drift = Vector2(e.drift[0], e.drift[1])
+		if e.has("temp"):
+			temp = clampf(e.temp, 0.0, 1.0)
+			target = temp
+			rate = 0.0
+		if e.has("to"):
+			target = clampf(e.to, 0.0, 1.0)
+			var sec: float = e.get("sec", 0.0)
+			if sec > 0.0:
+				rate = absf(target - temp) / sec
+			else:
+				temp = target
+				rate = 0.0
+		if e.has("big"):
+			if e.big and not big:
+				dust = rect.size * 8.0
+				dust_velocity = Vector2.ZERO
+			big = bool(e.big)
+		var n := maxi(0, int(e.get("n", default_count)))
+		while phase.size() < n:
+			phase.append(Vector2(rng.randf(), rng.randf()))
+			velocity.append(Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(12.0, 23.0))
+		points.resize(n)
+		advance(0.0)
+		return true
+
+	func _pose(i: int, span: Vector2, cols: int, rows: int) -> Vector3:
+		var p := phase[i]
+		var travel := velocity[i] * clock / span
+		var xy := Vector2.ZERO
+		var radius := 1.0
+		match mode:
+			"solid", "lattice" when mode == "solid" or i % 2 == 0:
+				var k := i if mode == "solid" else i >> 1
+				xy = Vector2((k % cols + 0.5) / cols, (floorf(float(k) / cols) + 0.5) / rows)
+				if mode == "solid":
+					var shake := Vector2(sin(clock * 12.0 + p.x * TAU), cos(clock * 13.0 + p.y * TAU))
+					xy += shake * temp * 1.6 / span
+			"lattice":
+				# Электроны проходят через край в соседний период решётки.
+				xy = (p + travel + offset / span).posmod(1.0)
+				var grid := Vector2(cols, rows)
+				var cell := (xy * grid).floor()
+				if int(cell.y) * cols + int(cell.x) < ceili(points.size() * 0.5):
+					var node_xy := (cell + Vector2(0.5, 0.5)) / grid
+					var gap := (xy - node_xy) * span
+					var clearance := minf(3.0, 0.4 * minf(span.x / cols, span.y / rows))
+					if gap.length_squared() < clearance * clearance:
+						xy = node_xy + gap.normalized() * clearance / span
+			"gas":
+				xy = Vector2(pingpong(p.x + travel.x, 1.0), pingpong(p.y + travel.y, 1.0))
+			"liquid":
+				xy.x = pingpong(p.x + travel.x * 0.65, 1.0)
+				xy.y = 0.79 + 0.17 * sin(p.y * TAU + clock * 1.8) + 0.04 * sin(xy.x * TAU + clock)
+			"bubbles":
+				var rise := fposmod(p.y + clock * (9.0 + absf(velocity[i].y)) / span.y, 1.0)
+				xy = Vector2(p.x + 0.04 * sin(p.y * TAU + rise * TAU), 1.0 - rise)
+				radius = 1.0 + 2.0 * rise
+		xy = xy.clamp(Vector2.ZERO, Vector2.ONE) * span
+		return Vector3(xy.x, xy.y, radius)
+
+	func advance(dt: float) -> void:
+		temp = move_toward(temp, target, rate * dt)
+		clock += dt * (0.18 + temp * 1.82)
+		offset += drift * dt
+		blend = minf(1.0, blend + dt / 0.75)
+		var size_px := rect.size * 16.0
+		var margin := (size_px * 0.5).min(Vector2(4, 4))
+		var span := (size_px - 2.0 * margin).max(Vector2(0.001, 0.001))
+		var nodes := ceili(points.size() * 0.5) if mode == "lattice" else points.size()
+		var cols := clampi(roundi(sqrt(nodes * span.x / span.y)), 1, maxi(1, nodes))
+		var rows := maxi(1, ceili(float(nodes) / cols))
+		var weight := smoothstep(0.0, 1.0, blend)
+		for i in points.size():
+			var pose := _pose(i, span, cols, rows) + Vector3(margin.x, margin.y, 0.0)
+			if i < previous.size():
+				pose = previous[i].lerp(pose, weight)
+			if big and dt > 0.0:
+				# Импульс даёт приближающаяся мелкая частица, пропускаем перенос через край.
+				var motion := Vector2(pose.x - points[i].x, pose.y - points[i].y)
+				var contact := dust - Vector2(pose.x, pose.y)
+				if contact.length_squared() < 25.0 and motion.length_squared() < 16.0:
+					var normal := contact.normalized()
+					dust_velocity += normal * maxf(0.0, motion.dot(normal)) * 3.0
+			points[i] = pose
+		if blend >= 1.0:
+			previous.clear()
+		if big:
+			dust = (dust + dust_velocity * dt).clamp(margin, size_px - margin)
+			dust_velocity *= exp(-2.2 * dt)
 
 ## Ореол Стража (ролик «Страж рассвета»): кольцо красных ламп вокруг клетки-«головы».
 ## Лампы зажигаются по очереди, пока горит постройка-источник (нейрон — firing), и гаснут,
@@ -177,6 +321,43 @@ func gauges_state() -> Dictionary:
 	return out
 
 
+func set_dots(list, world_seed: int) -> void:
+	if list is Array and not list.is_empty():
+		for e in list:
+			if not e is Dictionary:
+				continue
+			var id := String(e.get("id", "dots"))
+			var cloud: DotCloud = dots.get(id)
+			var count := 36
+			if cloud == null:
+				cloud = DotCloud.new(world_seed ^ id.hash())
+			else:
+				count = cloud.points.size()
+			if cloud.configure(e, count):
+				dots[id] = cloud
+	elif list is Array or (list is bool and not list):
+		dots.clear()
+
+
+func dots_state() -> Dictionary:
+	var out := {}
+	for id in dots:
+		var c := dots[id]
+		var particles := []
+		for p in c.points:
+			particles.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1), snappedf(p.z, 0.1)])
+		out[id] = {"mode": c.mode, "n": c.points.size(), "temp": snappedf(c.temp, 0.001), "to": c.target,
+				"rect": [c.rect.position.x, c.rect.position.y, c.rect.end.x, c.rect.end.y],
+				"color": "#" + c.color.to_html(false), "drift": [c.drift.x, c.drift.y], "points": particles,
+				"big": c.big, "dust": [snappedf(c.dust.x, 0.1), snappedf(c.dust.y, 0.1)] if c.big else []}
+	return out
+
+
+func _physics_process(delta: float) -> void:
+	for id in dots:
+		dots[id].advance(delta)
+
+
 ## Кот-актёр: tree уже есть, кот создан Game.cat_hatch_at. Сам он больше не летает.
 func take_cat(c: Node2D) -> void:
 	cat = c
@@ -266,6 +447,8 @@ func _anchor(who: String) -> Vector2:
 
 func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
+	for id in dots:
+		_draw_dots(dots[id])
 	for g in tags:
 		var a: float = clampf(float(g["t"]) / 0.4, 0.0, 1.0)
 		var txt: String = String(g["text"])
@@ -282,6 +465,39 @@ func _draw() -> void:
 		if not at.is_finite():
 			continue
 		_bubble(font, b, at - global_position)
+
+
+func _draw_dots(c: DotCloud) -> void:
+	var corner := (c.rect.position * 16.0 - global_position).round()
+	var frame := Rect2(corner, (c.rect.size * 16.0).round())
+	draw_rect(frame, Color("#162333e8"))
+	draw_rect(frame, Color(c.color, 0.60), false, -1.0)
+	for i in c.points.size():
+		var dot := c.points[i]
+		var p := corner + Vector2(dot.x, dot.y).round()
+		if c.mode == "bubbles":
+			var r := roundi(dot.z)
+			var inset := 2 if r >= 3 else 1
+			var edge := 2 * (r - inset) + 1
+			# Ступенчатый контур и блик оставляют середину пузырька прозрачной.
+			for side in [-1, 1]:
+				draw_rect(Rect2(p.x - r + inset, p.y + side * r, edge, 1), c.color)
+				draw_rect(Rect2(p.x + side * r, p.y - r + inset, 1, edge), c.color)
+				if inset == 2:
+					for sx in [-2, 2]:
+						draw_rect(Rect2(p.x + sx, p.y + side * 2, 1, 1), c.color)
+			draw_rect(Rect2(p.x - r + 1, p.y - r + 1, 1, 1), Color.WHITE)
+		elif c.mode == "lattice" and i % 2 == 0:
+			draw_rect(Rect2(p - Vector2.ONE, Vector2(3, 3)), c.color.darkened(0.3))
+			draw_rect(Rect2(p, Vector2.ONE), c.color)
+		else:
+			var col := Color("#ffe28c") if c.mode == "lattice" else c.color
+			draw_rect(Rect2(p - Vector2.ONE, Vector2(2, 2)), col)
+	if c.big:
+		var p := corner + c.dust.round()
+		draw_rect(Rect2(p.x - 3, p.y - 2, 7, 5), Color("#e6a14c"))
+		draw_rect(Rect2(p.x - 2, p.y - 3, 5, 7), Color("#e6a14c"))
+		draw_rect(Rect2(p.x - 1, p.y - 2, 2, 2), Color("#fff1b2"))
 
 
 ## Плашка с текстом по центру точки p (как у подписей): значение и подпись прибора.
