@@ -36,6 +36,14 @@ def check(godot, coop, port):
             _, st = camera.play([{"ui_key": 73, "dur": 0.25}])
             assert st["panel"]["open"] and st["panel"]["recipes"]
             camera.play([{"ui_key": 73, "dur": 0.1}])
+            # Прибор съёмки (#452): значение идёт к цели за время игры и видно в статусе.
+            _, st = camera.play([{"setup": {"gauge": [{"id": "t", "kind": "thermo", "at": [0, 0], "min": 0, "max": 100,
+                                                       "value": 20, "to": 60, "sec": 1.0}]}, "dur": 0.5}])
+            assert 35 <= st["film"]["gauges"]["t"] <= 45, st["film"]
+            _, st = camera.play([{"dur": 1.0}])
+            assert st["film"]["gauges"]["t"] == 60, st["film"]
+            _, st = camera.play([{"setup": {"gauge": False}, "dur": 0.1}])
+            assert st["film"]["gauges"] == {}, st["film"]
         for i, actor in enumerate(actors):
             actor.submit([{"keys": {("65" if i else "68"): True, "87": True}, "dur": 0.85}])
         after = [actor.result()[1] for actor in actors]
