@@ -110,6 +110,12 @@ func run_client(i: int) -> void:
 			"%.0f px" % (player.global_position.distance_to(v.rocket.door_pos()) if v.rocket != null else -1.0))
 	ok("c%d: рюкзак на месте" % i, player.inv.count_of(MARK_ITEM) == marks, "%d" % player.inv.count_of(MARK_ITEM))
 	ok("c%d: посадка" % i, await wait_until(func() -> bool: return v.flight < 0.0, 8.0))
+	# Хост переставил прокси к дверце сам: первый пакет клиента в новом мире — не «скачок»,
+	# и поправка не возвращает героя в координаты старого мира.
+	await wait(1.5)
+	ok("c%d: и через 1,5 с после посадки — у дверцы" % i, v.rocket != null
+			and player.global_position.distance_to(v.rocket.door_pos()) < 60.0,
+			"%.0f px" % (player.global_position.distance_to(v.rocket.door_pos()) if v.rocket != null else -1.0))
 	await barrier("landed", -1, 40.0)
 	await barrier("tile")
 	var c = share_get("tile")
