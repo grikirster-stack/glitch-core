@@ -666,7 +666,8 @@ func _write_status() -> Dictionary:
 	st["seq"] = _last_seq
 	st["t"] = Time.get_ticks_msec()
 	if _film_fx != null and is_instance_valid(_film_fx):
-		st["film"] = {"gauges": _film_fx.call("gauges_state"), "dots": _film_fx.call("dots_state")}
+		st["film"] = {"gauges": _film_fx.call("gauges_state"), "dots": _film_fx.call("dots_state"),
+				"glow": _film_fx.call("glow_state")}
 	if player != null and is_instance_valid(player):
 		var pos: Vector2 = player.global_position
 		st["life"] = {"deaths": _deaths, "last_death_cell": _death_cell,
@@ -2079,6 +2080,8 @@ func _setup(s: Dictionary) -> void:
 		_film().set_tags(s["tags"])
 	if s.has("dots"):
 		_film().set_dots(s["dots"], world.world_seed)
+	if s.has("glow"):
+		_film().set_glow(s["glow"])
 	if s.has("gauge"):
 		# Приборы в мире (film_fx, #452): [{id, kind, at, min, max, value, to, sec, unit, label, color}] или false.
 		_film().set_gauges(s["gauge"])

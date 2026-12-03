@@ -1,5 +1,5 @@
 extends Node2D
-## Съёмка роликов (tools/llm_play.gd): облачка реплик, приборы, частицы и кот-«актёр».
+## Съёмка роликов (tools/llm_play.gd): облачка реплик, приборы, частицы, тепло и кот-«актёр».
 ## Харнесс создаёт этот узел в процессе, который получил команду съёмки.
 ##
 ## Облачко — как у жителей Мурграда (VillageCat): светлая плашка с хвостиком, текст
@@ -17,6 +17,8 @@ const FADE: float = 0.25
 const C_PAPER: Color = Color(1.0, 0.97, 0.9)
 const C_INK: Color = Color(0.2, 0.14, 0.18)
 const C_EDGE: Color = Color(0.16, 0.12, 0.16)
+const C_COLD := Color("#4c9aff")
+const C_HOT := Color("#ff5036")
 
 var game: Node = null
 ## Рамка облачка по нику (или "@cat").
@@ -34,6 +36,7 @@ var gauges: Dictionary = {}
 
 ## У каждого облака свои часы, частицы и сид. Координаты внутри лупы — в пикселях мира.
 var dots: Dictionary[String, DotCloud] = {}
+var heat_areas: Dictionary[String, HeatArea] = {}
 
 
 class DotCloud:
@@ -183,7 +186,7 @@ class DotCloud:
 var halo: Dictionary = {}
 ## Сколько ламп горит: 0..1 (по кругу от верхней).
 var halo_k: float = 0.0
-var _halo_node: Node2D = null
+var _tile_overlay: Node2D = null
 
 var cat: Node2D = null
 ## "": стоит; "to": летит к точке; "follow": держится у героя со сдвигом.
@@ -199,11 +202,12 @@ var _bob: float = 0.0
 func _ready() -> void:
 	z_as_relative = false
 	z_index = 60
-	_halo_node = Node2D.new()
-	_halo_node.z_as_relative = false
-	_halo_node.z_index = 4   # над постройками (z 3), под героем (z 5)
-	_halo_node.draw.connect(_draw_halo)
-	add_child(_halo_node)
+	_tile_overlay = Node2D.new()
+	_tile_overlay.z_as_relative = false
+	_tile_overlay.z_index = 4   # над постройками (z 3), под героем (z 5)
+	_tile_overlay.draw.connect(_draw_heat)
+	_tile_overlay.draw.connect(_draw_halo)
+	add_child(_tile_overlay)
 
 
 ## Облачка, подписи и ореол светят сами: ночная тьма мира (CanvasModulate) их не гасит —
@@ -214,7 +218,7 @@ func _sync_glow() -> void:
 	var em: Node = get_tree().get_first_node_in_group("emission") if get_tree() != null else null
 	if em != null and em.get("glow_material") != null:
 		material = em.glow_material
-		_halo_node.material = em.glow_material
+		_tile_overlay.material = em.glow_material
 
 
 func say(who: String, text: String, life: float) -> void:
@@ -356,6 +360,60 @@ func dots_state() -> Dictionary:
 func _physics_process(delta: float) -> void:
 	for id in dots:
 		dots[id].advance(delta)
+	for id in heat_areas:
+		heat_areas[id].elapsed += delta
+
+
+func set_glow(list) -> void:
+	if list is bool and not list:
+		heat_areas.clear()
+		return
+	if not list is Array:
+		return
+	if list.is_empty():
+		heat_areas.clear()
+	for e in list:
+		if not e is Dictionary:
+			continue
+		var id := String(e.get("id", "glow"))
+		var area: HeatArea = heat_areas.get(id)
+		if area == null:
+			area = HeatArea.new()
+		area.configure(e)
+		if area.start.is_empty():
+			heat_areas.erase(id)
+		else:
+			heat_areas[id] = area
+
+
+func glow_state() -> Dictionary:
+	var out := {}
+	for id in heat_areas:
+		var area := heat_areas[id]
+		var cells := []
+		for cell in area.start:
+			cells.append([cell.x, cell.y, snappedf(area.level(cell), 0.001)])
+		out[id] = {"cells": cells, "pulse": area.pulse}
+		if area.target >= 0.0:
+			out[id]["to"] = area.target
+		if area.speed > 0.0:
+			out[id]["spread"] = {"from": [area.source.x, area.source.y], "speed": area.speed}
+	return out
+
+
+func _draw_heat() -> void:
+	for id in heat_areas:
+		var area := heat_areas[id]
+		var flicker := 0.80 + 0.20 * cos(TAU * area.elapsed)
+		for cell in area.start:
+			var heat := 2.0 * area.level(cell) - 1.0
+			if is_zero_approx(heat):
+				continue
+			var col := C_COLD if heat < 0.0 else C_HOT
+			col.a = 0.65 * absf(heat)
+			if area.pulse and heat > 0.0:
+				col.a *= flicker
+			_tile_overlay.draw_rect(Rect2(Vector2(cell) * 16.0 - global_position, Vector2(16, 16)), col)
 
 
 ## Кот-актёр: tree уже есть, кот создан Game.cat_hatch_at. Сам он больше не летает.
@@ -387,7 +445,7 @@ func _process(delta: float) -> void:
 	if not halo.is_empty():
 		# Зажигаются по очереди за 0,8 с, гаснут быстрее.
 		halo_k = move_toward(halo_k, 1.0 if _halo_on() else 0.0, delta * (1.25 if _halo_on() else 2.5))
-	_halo_node.queue_redraw()
+	_tile_overlay.queue_redraw()
 	queue_redraw()
 
 
@@ -577,17 +635,17 @@ func _draw_halo() -> void:
 	var lit_n: float = halo_k * float(n)
 	var pulse: float = 0.85 + 0.15 * sin(_bob * 5.0)
 	if halo_k > 0.0:
-		_halo_node.draw_circle(c, r + 7.0, Color(1.0, 0.3, 0.12, 0.10 * halo_k * pulse))
-		_halo_node.draw_circle(c, r + 3.0, Color(1.0, 0.45, 0.2, 0.08 * halo_k * pulse))
+		_tile_overlay.draw_circle(c, r + 7.0, Color(1.0, 0.3, 0.12, 0.10 * halo_k * pulse))
+		_tile_overlay.draw_circle(c, r + 3.0, Color(1.0, 0.45, 0.2, 0.08 * halo_k * pulse))
 	for i in n:
 		var ang: float = -PI * 0.5 + TAU * float(i) / float(n)
 		var p: Vector2 = (c + Vector2(cos(ang), sin(ang)) * r).round()
 		var k: float = clampf(lit_n - float(i), 0.0, 1.0)
 		if k > 0.0:
-			_halo_node.draw_circle(p, 4.5, Color(1.0, 0.35, 0.15, 0.30 * k * pulse))
-		_halo_node.draw_rect(Rect2(p - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color("#2A0A0A"))
-		_halo_node.draw_rect(Rect2(p - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("#6E1A16").lerp(Color("#FF4A2A"), k))
-		_halo_node.draw_rect(Rect2(p - Vector2(0.5, 1.0), Vector2(2.0, 2.0)), Color("#8E2A22").lerp(Color("#FFD9A0"), k))
+			_tile_overlay.draw_circle(p, 4.5, Color(1.0, 0.35, 0.15, 0.30 * k * pulse))
+		_tile_overlay.draw_rect(Rect2(p - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color("#2A0A0A"))
+		_tile_overlay.draw_rect(Rect2(p - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("#6E1A16").lerp(Color("#FF4A2A"), k))
+		_tile_overlay.draw_rect(Rect2(p - Vector2(0.5, 1.0), Vector2(2.0, 2.0)), Color("#8E2A22").lerp(Color("#FFD9A0"), k))
 
 
 func _bubble(font: Font, b: Dictionary, at: Vector2) -> void:
@@ -633,3 +691,89 @@ static func _wrap(text: String, cols: int) -> PackedStringArray:
 	if line != "":
 		out.append(line)
 	return out
+
+
+## У каждой клетки своё начальное значение и расстояние по материалу от источника.
+## Кадр и статус вычисляют температуру по одним часам, в игровых секундах.
+class HeatArea:
+	const NEIGHBORS := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	var start: Dictionary[Vector2i, float] = {}
+	var distance: Dictionary[Vector2i, int] = {}
+	var source := Vector2i.ZERO
+	var speed := 0.0
+	var target := -1.0
+	var duration := 0.0
+	var elapsed := 0.0
+	var pulse := false
+
+	func level(cell: Vector2i) -> float:
+		var initial: float = start.get(cell, 0.5)
+		if target < 0.0 or not start.has(cell):
+			return initial
+		var local_time := elapsed
+		if speed > 0.0:
+			if not distance.has(cell):
+				return initial
+			local_time -= distance[cell] / speed
+		if duration <= 0.0:
+			return target
+		return lerpf(initial, target, clampf(local_time / duration, 0.0, 1.0))
+
+	func configure(e: Dictionary) -> void:
+		pulse = bool(e.get("pulse", pulse))
+		if not (e.has("cells") or e.has("rect") or e.has("t") or e.has("to") or e.has("spread")):
+			return
+		var cells: Array[Vector2i] = []
+		if e.has("cells"):
+			if not e.cells is Array:
+				return
+			for xy in e.cells:
+				if xy is Array and xy.size() == 2:
+					cells.append(Vector2i(xy[0], xy[1]))
+		elif e.has("rect"):
+			var r = e.rect
+			if not r is Array or r.size() != 4:
+				return
+			for y in range(mini(r[1], r[3]), maxi(r[1], r[3]) + 1):
+				for x in range(mini(r[0], r[2]), maxi(r[0], r[2]) + 1):
+					cells.append(Vector2i(x, y))
+		else:
+			cells.assign(start.keys())
+		var wave = e.get("spread", {})
+		if not wave is Dictionary:
+			return
+		if not wave.is_empty():
+			var origin = wave.get("from")
+			if not origin is Array or origin.size() != 2 or float(wave.get("speed", 0.0)) <= 0.0:
+				return
+		# При новой команде начинаем с температуры, видимой в этот момент.
+		var next: Dictionary[Vector2i, float] = {}
+		for cell in cells:
+			next[cell] = clampf(e.t, 0.0, 1.0) if e.has("t") else level(cell)
+		start = next
+		elapsed = 0.0
+		speed = 0.0
+		distance.clear()
+		target = clampf(e.to, 0.0, 1.0) if e.has("to") else -1.0
+		duration = maxf(0.0, e.get("sec", 0.0))
+		if not wave.is_empty():
+			source = Vector2i(wave.from[0], wave.from[1])
+			speed = float(wave.speed)
+			duration = 1.0 / speed
+			target = clampf(wave.get("to", e.get("to", 1.0)), 0.0, 1.0)
+			_trace_wave()
+
+	func _trace_wave() -> void:
+		if not start.has(source):
+			return
+		var queue: Array[Vector2i] = [source]
+		distance[source] = 0
+		var i := 0
+		while i < queue.size():
+			var cell := queue[i]
+			i += 1
+			for step: Vector2i in NEIGHBORS:
+				var neighbor := cell + step
+				if start.has(neighbor) and not distance.has(neighbor):
+					distance[neighbor] = distance[cell] + 1
+					queue.append(neighbor)
