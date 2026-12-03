@@ -448,6 +448,8 @@ func _next_action() -> void:
 		player.get("view_zoom").zoom_to(float(a["zoom"]))
 	if a.has("hud") and hud != null:
 		hud.visible = bool(a["hud"])
+	if a.has("desk"):
+		_desk_press(a["desk"])
 	if a.has("ui_key"):
 		var key := InputEventKey.new()
 		key.keycode = int(a["ui_key"])
@@ -779,6 +781,7 @@ func _write_status() -> Dictionary:
 				"reachable": player.dig_target(world.cell_to_world(_inspect_cell)) == _inspect_cell,
 				"hard": root.get_node("DB").tile_hard(tile)}
 		st["panel"] = _panel_status()
+		st["mission"] = _mission_status()
 		if _route_target.x >= 0:
 			st["route"] = _route()
 	# Жители Мурграда: где и кто (деревня с заданиями).
@@ -849,6 +852,68 @@ func _write_status() -> Dictionary:
 				"core_arcs": int(game.get("core_arcs"))})
 	_write_json("status.json", st)
 	return st
+
+
+## Пульт станции «Первого рейса» (docs/llm-agent.md): номер кнопки — нажать её, как пальцем
+## (сигнал pressed самой кнопки, тот же путь, что и у клика); "close" — «Вернуться в мир».
+func _desk_press(what) -> void:
+	var m = game.get("mission") if game != null else null
+	if m == null or not is_instance_valid(m) or m.get("desk") == null:
+		return
+	var desk = m.get("desk")
+	if not is_instance_valid(desk) or not desk.visible:
+		return
+	if what is String:
+		if what == "close":
+			m.close_station()
+		return
+	var i: int = int(what)
+	if i >= 0 and i < desk.choices.get_child_count():
+		(desk.choices.get_child(i) as Button).pressed.emit()
+
+
+## Глава кампании: этап, задачи, подсказка, станции «Первого рейса» и открытый пульт —
+## заголовок, текст, показания и подписи кнопок. По этому агент играет главу, как ребёнок:
+## читает карточку, идёт к метке, жмёт E, читает пульт и выбирает кнопку.
+func _mission_status() -> Dictionary:
+	var m = game.get("mission") if game != null else null
+	if m == null or not is_instance_valid(m):
+		return {}
+	var out: Dictionary = {"id": str(m.id), "chapter": int(m.chapter), "title": str(m.title),
+		"stage": int(m.stage), "stage_title": str(m.stage_title), "hint": str(m.hint),
+		"result": int(m.result), "result_title": str(m.result_title), "result_text": str(m.result_text)}
+	var goals: Array = []
+	for g in m.goals:
+		var at = g.get("at", Vector2.INF)
+		goals.append({"text": str(g.get("text", "")), "have": int(g.get("have", 0)), "need": int(g.get("need", 1)),
+			"at": _cell_of(at) if at is Vector2 and at != Vector2.INF else null})
+	out["goals"] = goals
+	if m.get("stations") is Dictionary:
+		var stations: Array = []
+		for key in m.stations:
+			var p: Vector2 = m.pos(key)
+			stations.append({"key": str(key), "label": str(m.stations[key].label), "kind": str(m.stations[key].kind),
+				"cell": _cell_of(p) if p != Vector2.INF else null,
+				"open": bool(m.available(key)), "done": bool(m.found.has(key))})
+		out["stations"] = stations
+		out["opened"] = str(m.opened)
+		# Сани (глава 3) и трое спасённых (глава 5): где они сейчас и держит ли их тормоз.
+		var runners: Array = []
+		if m.get("runners") is Array:
+			for p in m.runners:
+				runners.append(_cell_of(Vector2(p)))
+		out["runners"] = runners
+		out["brake"] = bool(m.get("brake"))
+		out["cargo"] = str(m.get("cargo"))
+		var desk = m.get("desk")
+		if desk != null and is_instance_valid(desk) and desk.visible:
+			var options: Array = []
+			if desk.choices.visible:
+				for b in desk.choices.get_children():
+					options.append(str((b as Button).text))
+			out["desk"] = {"heading": str(desk.heading.text), "body": str(desk.body.text),
+				"status": str(desk.status.text), "options": options}
+	return out
 
 
 func _panel_status() -> Dictionary:
@@ -2042,7 +2107,7 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "time": 0.3, "freeze": true, "teleport": [[ник, x, y], …], "save": "слот",
 ##   "cam": {"follow": ник, "at": [x, y], "zoom": 2.2, "smooth": 6}, "clear_inv": true|ник|[ники],
 ##   "rested": true, "set": [[x, y, тайл], …], "fill": [x0, y0, x1, y1, тайл], "probe": [x0, y0, x1, y1],
-##   "reveal": [x0, y0, x1, y1], "fog": false, "quiet_card": true,
+##   "reveal": [x0, y0, x1, y1], "fog": false, "quiet_card": true, "ui_scale": 2.5,
 ##   "sheath": [x0, y0, x1, y1, код], "halo": {"at": [x, y], "src": [x, y]} | false,
 ##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
 ##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры]}}
@@ -2064,6 +2129,9 @@ func _setup(s: Dictionary) -> void:
 	if s.has("quiet_card") and hud != null:
 		hud.quiet_card = bool(s["quiet_card"])   # съёмка: без карточки задания
 		hud.card_text = ""
+	if s.has("ui_scale"):
+		# Проверка окон на телефоне: «Размер интерфейса» (1.0…2.5), в профиль не пишется.
+		root.get_node("UI").call("set_ui_scale", float(s["ui_scale"]), false)
 	if s.has("fog"):
 		# Съёмка: false — без тумана войны (и без затемнения вне круга обзора героя).
 		for n in current_scene.get_children():
