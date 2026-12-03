@@ -1,5 +1,5 @@
 extends Node2D
-## Съёмка роликов (tools/llm_play.gd): облачка реплик, приборы, частицы, тепло и кот-«актёр».
+## Съёмка роликов (tools/llm_play.gd): реплики, приборы, частицы, тепло, линии поля и кот-«актёр».
 ## Харнесс создаёт этот узел в процессе, который получил команду съёмки.
 ##
 ## Облачко — как у жителей Мурграда (VillageCat): светлая плашка с хвостиком, текст
@@ -37,6 +37,7 @@ var gauges: Dictionary = {}
 ## У каждого облака свои часы, частицы и сид. Координаты внутри лупы — в пикселях мира.
 var dots: Dictionary[String, DotCloud] = {}
 var heat_areas: Dictionary[String, HeatArea] = {}
+var line_figures: Dictionary[String, LineFigure] = {}
 
 
 class DotCloud:
@@ -362,6 +363,32 @@ func _physics_process(delta: float) -> void:
 		dots[id].advance(delta)
 	for id in heat_areas:
 		heat_areas[id].elapsed += delta
+	for id in line_figures:
+		line_figures[id].advance(delta)
+
+
+func set_lines(list) -> void:
+	if (list is bool and not list) or (list is Array and list.is_empty()):
+		line_figures.clear()
+		return
+	if not list is Array:
+		return
+	for e in list:
+		if not e is Dictionary:
+			continue
+		var id := String(e.get("id", "line"))
+		var figure: LineFigure = line_figures.get(id)
+		if figure == null:
+			figure = LineFigure.new()
+		if figure.configure(e):
+			line_figures[id] = figure
+
+
+func lines_state() -> Dictionary:
+	var out := {}
+	for id in line_figures:
+		out[id] = line_figures[id].state()
+	return out
 
 
 func set_glow(list) -> void:
@@ -505,6 +532,10 @@ func _anchor(who: String) -> Vector2:
 
 func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
+	if not line_figures.is_empty():
+		var canvas := PixelCanvas.live(self)
+		for id in line_figures:
+			line_figures[id].draw(canvas, global_position)
 	for id in dots:
 		_draw_dots(dots[id])
 	for g in tags:
@@ -777,3 +808,189 @@ class HeatArea:
 				if start.has(neighbor) and not distance.has(neighbor):
 					distance[neighbor] = distance[cell] + 1
 					queue.append(neighbor)
+
+
+## Расстояние отсчитывается вдоль всей ломаной. Концы штриха могут лежать на разных звеньях.
+class LineStroke:
+	var points := PackedVector2Array()
+	var distances := PackedFloat64Array()
+	var length := 0.0
+
+	func _init(vertices: PackedVector2Array) -> void:
+		for p in vertices:
+			if not points.is_empty():
+				var step := points[-1].distance_to(p)
+				if is_zero_approx(step):
+					continue
+				length += step
+			points.append(p)
+			distances.append(length)
+
+	func _on_segment(i: int, s: float) -> Vector2:
+		return points[i - 1].lerp(points[i], (s - distances[i - 1]) / (distances[i] - distances[i - 1]))
+
+	func point_at(s: float) -> Vector2:
+		var i := clampi(distances.bsearch(s), 1, points.size() - 1)
+		return _on_segment(i, s)
+
+	func paint(cv: PixelCanvas, origin: Vector2, begin: float, end: float, color: Color) -> void:
+		var s := maxf(begin, 0.0)
+		var i := maxi(1, distances.bsearch(s, false))
+		while s < end and i < points.size():
+			# PixelCanvas ограничивает длину одного прохода Брезенхема 4096 шагами.
+			var until := minf(minf(end, distances[i]), s + 2048.0)
+			cv.draw_line(_on_segment(i, s) - origin, _on_segment(i, until) - origin, color)
+			s = until
+			if s >= distances[i]:
+				i += 1
+
+
+class LineFigure:
+	const TILE := 16.0
+	const PITCH := 10.0  # период бегущих штрихов, px мира
+	var spec := {"kind": "arrow", "n": 4, "len": 3.0, "dir": 1, "color": "#a8e8f5",
+			"flow": 0.0, "grow": 0.0, "filings": false}
+	var strokes: Array[LineStroke] = []
+	var color := Color.WHITE
+	var elapsed := 0.0
+	var phase := 0.0
+
+	static func _pair(v) -> bool:
+		return v is Array and v.size() == 2 and (v[0] is int or v[0] is float) and (v[1] is int or v[1] is float)
+
+	static func _world(xy: Array) -> Vector2:
+		return Vector2(xy[0], xy[1]) * TILE
+
+	func configure(change: Dictionary) -> bool:
+		var options := spec.merged(change, true)
+		var paths: Array[LineStroke] = []
+		var count := maxi(1, int(options.n))
+		options.n = count
+		options.dir = -1 if float(options.dir) < 0 else 1
+		options.grow = maxf(0.0, float(options.grow))
+		options.flow = float(options.flow)
+		match options.kind:
+			"arrow", "path":
+				var pts = options.get("pts")
+				if not pts is Array:
+					return false
+				var vertices := PackedVector2Array()
+				for xy in pts:
+					if not _pair(xy):
+						return false
+					vertices.append(_world(xy))
+				paths.append(LineStroke.new(vertices))
+			"field_bar", "field_wire":
+				if not _pair(options.get("at")) or float(options.len) <= 0.0:
+					return false
+				var center := _world(options.at)
+				var extent := float(options.len) * TILE
+				for i in range(1, count + 1):
+					var k := float(i) / count
+					if options.kind == "field_bar":
+						for side: int in [-1, 1]:
+							paths.append(_bar_arc(center, extent, k, side))
+					else:
+						paths.append(_ring(center, extent * k, options.dir))
+			"field_uniform":
+				var r = options.get("rect")
+				if not r is Array or r.size() != 4 or not _pair(r.slice(0, 2)) or not _pair(r.slice(2)):
+					return false
+				var a := _world(r.slice(0, 2))
+				var b := _world(r.slice(2))
+				if a.x == b.x or a.y == b.y:
+					return false
+				for i in count:
+					var y := lerpf(minf(a.y, b.y), maxf(a.y, b.y), (i + 0.5) / count)
+					var ends := PackedVector2Array([Vector2(minf(a.x, b.x), y), Vector2(maxf(a.x, b.x), y)])
+					if options.dir < 0:
+						ends.reverse()
+					paths.append(LineStroke.new(ends))
+			_:
+				return false
+		for path in paths:
+			if path.points.size() < 2:
+				return false
+		if change.has("grow"):
+			elapsed = 0.0
+		strokes = paths
+		spec = options
+		color = Color.from_string(spec.color, Color.WHITE)
+		return true
+
+	static func _bar_arc(center: Vector2, width: float, k: float, side: int) -> LineStroke:
+		var north := center - Vector2(width * 0.5, 0)
+		var south := center + Vector2(width * 0.5, 0)
+		var bow := side * width * (0.12 + 0.95 * k)
+		var reach := width * (k * k * 0.9 - 0.15)
+		var curve := Curve2D.new()
+		curve.add_point(north, Vector2.ZERO, Vector2(-reach, bow))
+		curve.add_point(south, Vector2(reach, bow))
+		curve.bake_interval = 2.0
+		return LineStroke.new(curve.get_baked_points())
+
+	static func _ring(center: Vector2, radius: float, direction: int) -> LineStroke:
+		var vertices := PackedVector2Array()
+		var steps := maxi(16, ceili(TAU * radius / 3.0))
+		for i in steps:
+			vertices.append(center + Vector2.from_angle(direction * TAU * i / steps) * radius)
+		vertices.append(vertices[0])
+		return LineStroke.new(vertices)
+
+	func advance(dt: float) -> void:
+		elapsed += dt
+		phase = fposmod(phase + float(spec.flow) * TILE * dt, PITCH)
+
+	func progress() -> float:
+		return minf(1.0, elapsed / float(spec.grow)) if spec.grow > 0 else 1.0
+
+	func state() -> Dictionary:
+		var result := spec.duplicate()
+		result["progress"] = snappedf(progress(), 0.001)
+		result["phase_px"] = snappedf(phase, 0.001)
+		var tips := []
+		for path in strokes:
+			var tip := path.point_at(path.length * progress()) / TILE
+			tips.append([snappedf(tip.x, 0.001), snappedf(tip.y, 0.001)])
+		result["tips"] = tips
+		return result
+
+	func draw(cv: PixelCanvas, origin: Vector2) -> void:
+		var field: bool = String(spec.kind).begins_with("field_")
+		var filings: bool = field and bool(spec.filings)
+		for i in strokes.size():
+			var path := strokes[i]
+			var visible := path.length * progress()
+			if not filings:
+				path.paint(cv, origin, 0.0, visible, color if spec.flow == 0 else color.darkened(0.55))
+			if filings or spec.flow != 0:
+				var start := phase - PITCH
+				if filings:
+					start += fposmod(i * 3.7, PITCH)
+					if start > 0:
+						start -= PITCH
+				var dash := 3.0 if filings else 4.0
+				while start < visible:
+					path.paint(cv, origin, start, minf(start + dash, visible), color)
+					start += PITCH
+			if not filings and spec.kind != "path":
+				var head := visible if spec.kind == "arrow" else path.length * 0.5
+				if head >= 1.0 and head <= visible:
+					var tip := path.point_at(head)
+					var tangent := (tip - path.point_at(maxf(0.0, head - 1.0))).normalized()
+					var wing := minf(3.0, head * 0.5)
+					for side: int in [-1, 1]:
+						cv.draw_line(tip - origin, tip - origin - wing * tangent + side * wing * 0.7 * tangent.orthogonal(), color)
+		if spec.kind == "field_bar":
+			var center := _world(spec.at) - origin
+			var half := float(spec.len) * TILE * 0.5
+			cv.draw_rect(Rect2(center.x - half, center.y - 2, half, 5), Color("#f27464"))
+			cv.draw_rect(Rect2(center.x, center.y - 2, half, 5), Color("#509ee0"))
+		elif spec.kind == "field_wire":
+			var center := _world(spec.at) - origin
+			cv.draw_circle(center, 3.5, color, false)
+			if spec.dir > 0:  # ток вглубь кадра — крестик, к зрителю — точка
+				cv.draw_line(center - Vector2.ONE, center + Vector2.ONE, color)
+				cv.draw_line(center + Vector2(-1, 1), center + Vector2(1, -1), color)
+			else:
+				cv.draw_rect(Rect2(center, Vector2.ONE), color)
