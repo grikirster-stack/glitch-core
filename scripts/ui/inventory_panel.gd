@@ -772,7 +772,9 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 			_text(Vector2(rx, ey), line, 424, UI.FONT["body"], Color(C_DIM, 0.95))
 			ey += 24
 	_tag = "recipes"
-	var y: float = origin.y + 116 + RECIPE_ROWS * RECIPE_H + 6
+	# Базовая линия строки — ниже рамки седьмого рецепта на высоту букв: при +6 «Чертежи»
+	# наезжали на его нижний край, едва рецептов набиралось семь.
+	var y: float = origin.y + 116 + RECIPE_ROWS * RECIPE_H + 14
 	# Иконку следующего чертежа не рисуем: она была чужим предметом рядом со строкой.
 	_text(Vector2(rx, y), _blueprint_line(), 424, UI.FONT["small"], Color(0.45, 0.95, 1.0))
 	if recipes.size() > RECIPE_ROWS:
