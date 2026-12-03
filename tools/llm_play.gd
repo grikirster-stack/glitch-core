@@ -150,6 +150,8 @@ func _boot() -> void:
 	game = root.get_node("Game")
 	ui = root.get_node("UI")
 	hud = ui.get("hud")
+	if _role != "single":
+		(get_multiplayer() as SceneMultiplayer).peer_packet.connect(_on_film_packet)
 	var net: Node = root.get_node("Net")
 	net.set("local_profile", {"uid": 0, "nick": _nick, "look": _look})
 	if _role == "single":
@@ -671,7 +673,7 @@ func _write_status() -> Dictionary:
 	if _film_fx != null and is_instance_valid(_film_fx):
 		st["film"] = {"gauges": _film_fx.call("gauges_state"), "dots": _film_fx.call("dots_state"),
 				"glow": _film_fx.call("glow_state"), "lines": _film_fx.call("lines_state"),
-				"sprites": _film_fx.call("sprites_state")}
+				"sprites": _film_fx.call("sprites_state"), "arc": _film_fx.call("arc_state")}
 	if player != null and is_instance_valid(player):
 		var pos: Vector2 = player.global_position
 		st["life"] = {"deaths": _deaths, "last_death_cell": _death_cell,
@@ -2090,6 +2092,11 @@ func _setup(s: Dictionary) -> void:
 		_film().set_lines(s["lines"])
 	if s.has("sprite"):
 		_film().set_sprites(s["sprite"])
+	if s.has("arc"):
+		var source := get_multiplayer().get_unique_id()
+		var arc: Dictionary = _film().start_arc(s["arc"], source)
+		if _role != "single" and not arc.is_empty():
+			_send_film_arc(arc, source)
 	if s.has("gauge"):
 		# Приборы в мире (film_fx, #452): [{id, kind, at, min, max, value, to, sec, unit, label, color}] или false.
 		_film().set_gauges(s["gauge"])
@@ -2398,6 +2405,28 @@ func _film() -> Node2D:
 		_film_fx.set("game", game)
 		world.add_world_node(_film_fx)
 	return _film_fx
+
+
+## Отдельный пакет съёмки: обычная игра его пропускает. Хост раздаёт серию
+## остальным камерам, а отправитель уже запустил её у себя.
+func _send_film_arc(arc: Dictionary, source: int) -> void:
+	var api := get_multiplayer() as SceneMultiplayer
+	var packet := JSON.stringify({"film_arc": arc, "source": source}).to_utf8_buffer()
+	for peer in api.get_peers():
+		if peer != source:
+			api.send_bytes(packet, peer, MultiplayerPeer.TRANSFER_MODE_RELIABLE)
+
+
+func _on_film_packet(peer: int, packet: PackedByteArray) -> void:
+	if not _in_game() or packet.size() > 1024 or (_role == "client" and peer != 1):
+		return
+	var msg = JSON.parse_string(packet.get_string_from_utf8())
+	if not msg is Dictionary or not msg.has("film_arc"):
+		return
+	var source := peer if _role == "host" else int(msg.get("source", 1))
+	var arc: Dictionary = _film().start_arc(msg.film_arc, source)
+	if _role == "host" and not arc.is_empty():
+		_send_film_arc(arc, source)
 
 
 ## Кот-актёр (хост): {"hatch": [x, y]} — выходит в точке (мир, px); {"to": [x, y], "speed": px/с};
