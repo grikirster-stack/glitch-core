@@ -37,22 +37,26 @@ static func trace(kind: String, mask: int) -> Array:
 static func options(kind: String) -> Array:
 	if Crossing.handles(kind): return Crossing.options(kind)
 	if Field.handles(kind): return Field.options(kind)
-	if kind in RAYS: return ["I  ↻","II  ↻","III  ↻","IV  ↻","Проверить путь"]
+	if kind in RAYS: return ["Уголок 1  ↻","Уголок 2  ↻","Уголок 3  ↻","Уголок 4  ↻","Проверить"]
 	match kind:
 		"scope": return Scope.options()
-		"signal","observe": return ["Короткая  ·","Длинная  —","Стереть","Передать"]
-		"probe": return ["Питание","Наружная линия","Обратная линия"]
-		"glass": return ["Ящик с пером","Ящик с бокалом","Ящик с лапой"]
-		"crew": return ["Трое котиков","Четверо котиков","Три погасших фонаря"]
-		"fault": return ["Сменить печку","Привезти линзу и уголь","Привезти антенну"]
+		# «Передать» у наблюдения было чужой кнопкой: вспышки в луже не передают, а записывают.
+		"signal": return ["Короткая  ·","Длинная  —","Стереть","Отправить"]
+		"observe": return ["Короткая  ·","Длинная  —","Стереть","Записать"]
+		"probe": return ["Включить питание","Проверить луч «туда»","Проверить луч «обратно»"]
+		# Щит котолёта раньше открывался пультом почты: «Питание / Наружная / Обратная линия».
+		"guard": return ["Включить щит","Проверить слева","Проверить справа"]
+		"glass": return ["Посылка с пером","Посылка с бокалом","Посылка с лапой"]
+		"crew": return ["Трое котиков","Четверо котиков","Там никого нет"]
+		"fault": return ["Новую печку","Уголь и линзу для маяка","Антенну"]
 		"order": return ["Кирпич и стекло","Дрова и карта","Уголь и линза"]
-		"kit": return ["Развернуть мост","Испытать фонари","Закрепить ящик"]
-		"trial": return ["Дать пробный сигнал"]
-		"shutter": return ["Задвинуть ставню"]
-		"card": return ["Перевернуть","Убрать в журнал"]
-		"load": return ["Закрепить груз"]
+		"kit": return ["Складной мост","Фонари","Беру этот!"]
+		"trial": return ["Позвать тень"]
+		"shutter": return ["Закрыть ставню"]
+		"card": return ["Перевернуть","Взять с собой"]
+		"load": return ["Погрузить"]
 		"sled": return ["Отпустить тормоз"]
-		"cat": return ["Записать в журнал"]
+		"cat": return ["Понятно!"]
 		_: return ["Готово"]
 
 
@@ -61,13 +65,18 @@ static func readout(kind: String, v: Dictionary) -> String:
 	if Field.handles(kind): return Field.readout(kind,v)
 	var n := int(v.get("n",0))
 	if kind in RAYS:
-		return "Начало слева. Конец отмечен кольцом. Поворачивай секции I–IV."
+		return "Линия идёт слева. Поворачивай уголки 1–4, пока она не дойдёт до кольца."
 	match kind:
 		"scope": return Scope.readout(v)
-		"signal","observe": return "Лента   %s" % String(v.get("tape","")).replace("s","·  ").replace("l","—  ")
-		"probe": return "Питание %s   ·   Выход %s   ·   Вход %s" % ["●" if n & 1 else "○","×" if n & 2 else "○","×" if n & 4 else "○"]
-		"kit": return ["Выбери комплект для испытания.","Два пролёта соединяют берега разлома.","Фонари освещают соседние повороты галереи."][n]
-		"card": return "Лицевая сторона · две трубы" if n == 0 else "Оборот · · —   Почта Снега"
+		"signal","observe":
+			var tape := String(v.get("tape",""))
+			return "Твоя запись:   %s" % (tape.replace("s","·  ").replace("l","—  ") if tape != "" else "пока пусто")
+		"probe": return "Питание: %s   ·   Луч «туда»: %s   ·   Луч «обратно»: %s" % [
+			"горит" if n & 1 else "выключено","сломан!" if n & 2 else "?","сломан!" if n & 4 else "?"]
+		"guard": return "Щит: %s   ·   Слева: %s   ·   Справа: %s" % [
+			"включён" if n & 1 else "выключен","дыра!" if n & 2 else "?","дыра!" if n & 4 else "?"]
+		"kit": return ["Посмотри оба набора и выбери один.","Мост: перекинешь через трещину и пройдёшь поверху.","Фонари: осветишь тёмный ход и пройдёшь понизу."][n]
+		"card": return "Спереди: дом с двумя трубами." if n == 0 else "Сзади: точка, точка, тире — и подпись «Почта Снега»."
 	return ""
 
 
@@ -83,7 +92,7 @@ static func operate(kind: String, v: Dictionary, button: int) -> bool:
 			v["n"] = n ^ (1 << button)
 			return false
 		if trace(kind,n).back() == outlet(kind): return true
-		v["note"] = "Посмотри, у какой секции путь уходит мимо кольца."
+		v["note"] = "Линия уходит мимо кольца. Поверни уголок, после которого она сворачивает не туда."
 		return false
 	match kind:
 		"scope": return Scope.operate(v,button)
@@ -93,24 +102,24 @@ static func operate(kind: String, v: Dictionary, button: int) -> bool:
 			elif button == 2: v["tape"] = ""
 			elif tape == "ssl": return true
 			else:
-				v["note"] = "Ответа нет. Дождись начала следующей серии вспышек."
+				v["note"] = "Не тот рисунок. Посмотри ещё раз: сколько коротких и сколько длинных?"
 				v["tape"] = ""
-		"probe":
+		"probe","guard":
 			if button == 0: v["n"] = n | 1
 			elif n & 1: v["n"] = n | (1 << button)
-			else: v["note"] = "Сначала нужен пробный импульс от питания."
+			else: v["note"] = "Сначала включи питание." if kind == "probe" else "Сначала включи щит."
 			return int(v.get("n",0)) == 7
 		"kit":
 			if button < 2: v["n"] = button+1
 			elif n > 0: return true
-			else: v["note"] = "Сначала испытай один из двух комплектов."
+			else: v["note"] = "Сначала выбери: мост или фонари."
 		"card":
 			if button == 0: v["n"] = 1 - n
 			elif n == 1: return true
-			else: v["note"] = "На обороте тоже есть рисунок."
+			else: v["note"] = "Сначала переверни открытку: сзади тоже что-то есть."
 		"glass","crew","fault","order":
 			var correct: int = {"glass":1,"crew":0,"fault":1,"order":2}[kind]
 			if button == correct: return true
-			v["note"] = {"glass":"Внутри глухо шуршит упаковка.","crew":"Посчитай силуэты. Последняя вспышка стоит отдельно.","fault":"От печки идёт дым. Рассмотри стекло маяка.","order":"Сверь груз с ответом снежной станции."}[kind]
+			v["note"] = {"glass":"Тут что-то мягко шуршит. Стекло хрупкое — что из нарисованного бьётся?","crew":"Посчитай хвосты на ленте ещё раз.","fault":"Печка цела — ей нечем топиться. А стекло маяка треснуло.","order":"Не тот. Печке нужно топливо, а маяку — новое стекло."}[kind]
 		_: return true
 	return false

@@ -3571,16 +3571,26 @@ func _note_beam_breaks() -> void:
 	var text: String = ""
 	var color: Color = Color(1.0, 0.78, 0.45)
 	if wall:
-		text = "Луч оборван: стена"
+		text = "Луч упёрся в стену"
 		if sink != "":
-			text = "Луч оборван: стена. %s теряет свет" % sink
+			text = "Луч упёрся в стену. %s теряет свет" % sink
 	elif budget:
 		text = "Свет не дотянулся"
 		color = Color(0.45, 0.9, 0.85)
 		if sink != "":
 			text = "Свет не дотянулся. %s теряет свет" % sink
-	if text != "":
+	# Крутишь зеркало — луч упирается в стену на каждом щелчке: одну и ту же строку
+	# не повторяем чаще раза в BEAM_NOTE_GAP секунд, иначе она вытесняет из ленты всё остальное.
+	var now: float = Time.get_ticks_msec() * 0.001
+	if text != "" and (text != _beam_note_text or now - _beam_note_at > BEAM_NOTE_GAP):
+		_beam_note_text = text
+		_beam_note_at = now
 		Game.notify(text, color)
+
+
+const BEAM_NOTE_GAP: float = 12.0
+var _beam_note_text: String = ""
+var _beam_note_at: float = -100.0
 
 
 func _beam_break_signature() -> int:

@@ -779,9 +779,17 @@ func _start_fueling() -> void:
 		Game.time_of_day = Balance.NIGHT_START + 0.005
 	var lv: Array = FORT_LEVELS[fort_level]
 	var extra: int = maxi(0, alive_n - 1)
-	_spawn_raid(int(lv[2]) + extra, int(lv[3]) + extra)
-	_team_say("Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!"
-			% [int(FUEL_TIME), String(lv[1])], Color(1.0, 0.75, 0.4))
+	if Game.first_flight():
+		# Первый рейс кампании: отряд ведёт глава — пара на старте и по паре на 35 % и 72 %
+		# бака (FirstFlight.on_tick). Полный отряд «Палатки» (4 ниндзя и 4 тени разом)
+		# снимал ребёнку две трети здоровья за пару секунд (аудит 2026-12 § 10).
+		_spawn_raid(1 + extra, 1 + extra)
+		_team_say("Заправка началась: %d секунд. Тени идут к котолёту — прогони их от корпуса!"
+				% int(FUEL_TIME), Color(1.0, 0.75, 0.4))
+	else:
+		_spawn_raid(int(lv[2]) + extra, int(lv[3]) + extra)
+		_team_say("Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!"
+				% [int(FUEL_TIME), String(lv[1])], Color(1.0, 0.75, 0.4))
 	Sfx.play("alarm", -6.0)
 
 
