@@ -274,7 +274,7 @@ def build_hook(cfg, vid, tmp):
           f"[v0][cap]overlay=0:0,fade=t=out:st={d - 0.25:.2f}:d=0.25[v]")
     af = (f"[0:a]asetpts=PTS-STARTPTS,volume=0.85,aresample=48000[g];"
           f"[2:a]aresample=48000,aformat=channel_layouts=stereo,adelay=250|250,volume=1.9[s];"
-          f"[g][s]amix=inputs=2:normalize=0:duration=first,afade=t=out:st={d - 0.3:.2f}:d=0.3,alimiter=limit=0.95[a]")
+          f"[g][s]amix=inputs=2:normalize=0:duration=first,afade=t=out:st={d - 0.3:.2f}:d=0.3,{RE.LIMITER}[a]")
     run([FF, "-y", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{d:.3f}", "-i", vid / cfg["game"],
          "-loop", "1", "-t", f"{d:.3f}", "-i", cap, "-i", say,
          "-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[a]", "-t", f"{d:.3f}", *VCODEC, *ACODEC, out])
@@ -314,7 +314,7 @@ def build_outro(cfg, vid, tmp, main):
           f"[4:a]aresample=48000,aformat=channel_layouts=stereo,atrim=start={cfg['music_from']:.1f},"
           f"asetpts=PTS-STARTPTS,volume=0.22,afade=t=in:st=0:d=0.6,afade=t=out:st={d - 1.6:.2f}:d=1.6[m];"
           f"[m][key]sidechaincompress=threshold=0.03:ratio=4:attack=30:release=500[md];"
-          f"[md][s1]amix=inputs=2:normalize=0:duration=longest,apad,atrim=0:{d:.3f},alimiter=limit=0.95[a]")
+          f"[md][s1]amix=inputs=2:normalize=0:duration=longest,apad,atrim=0:{d:.3f},{RE.LIMITER}[a]")
     run([FF, "-y", "-v", "error", "-loop", "1", "-t", f"{d:.3f}", "-i", card,
          "-loop", "1", "-t", f"{d:.3f}", "-i", tmp / "cat_l.png", "-loop", "1", "-t", f"{d:.3f}", "-i", tmp / "cat_r.png",
          "-i", say, "-i", music, "-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[a]", "-t", f"{d:.3f}",

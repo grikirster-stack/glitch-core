@@ -797,6 +797,12 @@ func find_recipe_for(item_id: int) -> Dictionary:
 # Какую клетку показать, решает World.cell_atlas() по соседям и глубине:
 # id тайла, сохранение и сеть от вариантов не зависят (ADR-003 § 8).
 
+## Настил мастерской (тайл STEEL): шов досок и медный гвоздик. Ушко терминала изнутри.
+const PLANK_SEAM: Color = Color("#8E5A3A")
+const PLANK_NAIL: Color = Color("#C98A4B")
+const TERMINAL_EAR: Color = Color("#F2A8B8")
+const TERMINAL_BACK: Color = Color("#4A4650")
+
 ## Палитра: PAL.spore из tools/style_concepts.gd, железо — из PAL.reef.
 const PAL: Dictionary = {
 	# поверхность: глина, лишайник
@@ -2130,14 +2136,21 @@ func _paint_built(t: Image, id: int, rng: RandomNumberGenerator) -> void:
 	var fr: Color = pal("frame")
 	match id:
 		IDs.T.STEEL:
-			# Пол базы: кремовая эмаль, жёлтая полоса, заклёпки рамы.
-			_rect(t, 0, 0, 16, 16, mt)
+			# Настил мастерской котиков: две кремовые доски, шов между ними, один стык на
+			# верхней доске и медные гвоздики. Раньше это была плита базы людей — эмаль
+			# с жёлтой полосой разметки и заклёпками рамы (аудит декабря 2026, § 2).
+			var plank: Color = mt.lerp(pal("hazard"), 0.16)
+			var seam: Color = md.lerp(PLANK_SEAM, 0.35)
+			_rect(t, 0, 0, 16, 16, plank)
 			_rect(t, 0, 0, 16, 1, mh)
-			_rect(t, 0, 15, 16, 1, md)
-			_rect(t, 15, 0, 1, 16, md)
-			_rect(t, 0, 6, 16, 2, pal("hazard").lerp(mt, 0.25))
-			for q in [Vector2i(2, 3), Vector2i(13, 3), Vector2i(2, 12), Vector2i(13, 12)]:
-				t.set_pixel(q.x, q.y, fr)
+			_rect(t, 0, 7, 16, 1, seam)
+			_rect(t, 0, 8, 16, 1, plank.lightened(0.35))
+			_rect(t, 0, 15, 16, 1, seam)
+			_rect(t, 5, 1, 1, 6, seam)
+			for q in [Vector2i(2, 3), Vector2i(8, 3), Vector2i(13, 3), Vector2i(3, 11), Vector2i(12, 11)]:
+				t.set_pixel(q.x, q.y, PLANK_NAIL)
+			for q in [Vector2i(10, 5), Vector2i(11, 5), Vector2i(6, 13), Vector2i(7, 13)]:
+				t.set_pixel(q.x, q.y, plank.darkened(0.08))
 		IDs.T.PANEL:
 			# Стенная панель: рёбра эмали на тёмном.
 			_rect(t, 0, 0, 16, 16, md)
@@ -2153,14 +2166,27 @@ func _paint_built(t: Image, id: int, rng: RandomNumberGenerator) -> void:
 			for q in [Vector2i(2, 2), Vector2i(13, 2), Vector2i(2, 13), Vector2i(13, 13)]:
 				t.set_pixel(q.x, q.y, mh)
 		IDs.T.TERMINAL:
-			_rect(t, 0, 0, 16, 16, md)
-			_rect(t, 0, 0, 16, 1, mh)
-			_rect(t, 2, 2, 12, 8, pal("screen"))
-			for l in 3:
-				_rect(t, 3, 3 + l * 2, rng.randi_range(3, 9), 1, pal("screen_hi"))
-			_rect(t, 3, 12, 2, 2, pal("hazard"))
-			_rect(t, 7, 12, 2, 2, fr)
-			_rect(t, 11, 12, 2, 2, fr)
+			# Терминал котиков: ушки над корпусом, экран со строчками и кнопка-лапка.
+			# Был серый ящик с экраном — пульт базы людей. Тайл твёрдый, поэтому остаётся
+			# сплошным квадратом (ADR-003, проверка V1): ушки — светлые на тёмной верхней
+			# полосе, а не вырез в прозрачность.
+			_rect(t, 0, 0, 16, 4, TERMINAL_BACK)
+			for ear_x in [1, 10]:
+				_rect(t, ear_x, 2, 5, 2, mh)
+				_rect(t, ear_x + 1, 1, 3, 1, mh)
+				_rect(t, ear_x + 2, 0, 1, 1, mh)
+				_rect(t, ear_x + 2, 1, 1, 3, TERMINAL_EAR)
+			_rect(t, 0, 4, 16, 12, md)
+			_rect(t, 0, 4, 16, 1, mh)
+			_rect(t, 2, 6, 12, 5, pal("screen"))
+			for l in 2:
+				_rect(t, 3, 7 + l * 2, rng.randi_range(4, 9), 1, pal("screen_hi"))
+			# Лапка: подушечка и три пальчика.
+			_rect(t, 3, 13, 3, 2, pal("hazard"))
+			for toe_x in [2, 4, 6]:
+				t.set_pixel(toe_x, 12, pal("hazard"))
+			_rect(t, 9, 13, 2, 2, fr)
+			_rect(t, 12, 13, 2, 2, fr)
 		IDs.T.RELAY_CORE:
 			_rect(t, 0, 0, 16, 16, fr)
 			_rect(t, 1, 1, 14, 14, md)
@@ -2664,23 +2690,27 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 7, 2, c.lightened(0.4))
 			_px(img, 8, 2, c.lightened(0.4))
 		"blackbox":
-			# Бортовой самописец станции: оранжевый ящик с ручкой, полосами и огоньком.
-			for x in range(6, 10):
-				_px(img, x, 3, Color("#5A5060"))
-			_px(img, 6, 4, Color("#5A5060"))
-			_px(img, 9, 4, Color("#5A5060"))
+			# Шкатулка теней: коробочка с крышкой и золотой застёжкой, из-под крышки торчит
+			# записка. Раньше — оранжевый «чёрный ящик» людей с глазами-полосами и огоньком.
+			for y in range(2, 5):
+				for x in range(5, 10):
+					_px(img, x, y, Color("#FFF6E0"))
+			for x in range(6, 9):
+				_px(img, x, 3, Color("#B9A58C"))
 			for y in range(5, 13):
 				for x in range(3, 13):
 					var bc2: Color = c
-					if y == 5:
-						bc2 = c.lightened(0.25)
+					if y <= 6:
+						bc2 = c.lightened(0.28 if y == 5 else 0.14)
+					elif y == 7:
+						bc2 = c.darkened(0.35)
 					elif x == 12 or y == 12:
 						bc2 = c.darkened(0.3)
 					_px(img, x, y, bc2)
-			for x in range(3, 13):
-				if (x / 2) % 2 == 0:
-					_px(img, x, 9, Color("#2A1E24"))
-			_px(img, 11, 7, Color(0.3, 1.0, 0.4))
+			for y in range(7, 10):
+				for x in range(7, 9):
+					_px(img, x, y, Color("#F2C84B"))
+			_px(img, 7, 8, Color("#9A6A1E"))
 		"burner":
 			# Корпус и окно топки; носик вправо — туда бьёт луч.
 			for y in range(3, 13):
@@ -2702,10 +2732,11 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			for y in range(6, 13):
 				for x in range(4, 12):
 					_px(img, x, y, Color(0.10, 0.11, 0.14))
-			var arcs: Array[Color] = [
-				Color("#FFD86E"), Color(1.0, 1.0, 0.43), Color("#7FE6D2"), Color(0.44, 1.0, 1.0),
-				Color("#6FF5E0"), Color(1.0, 0.85, 1.0), Color.WHITE,
-			]
+			# Цвета — те же, что у лучей, в порядке радуги; седьмой — белый.
+			var arcs: Array[Color] = []
+			for mask in Beams.RAINBOW:
+				arcs.append(Beams.COLOR[mask])
+			arcs.append(Color.WHITE)
 			for i in arcs.size():
 				_px(img, 3 + i, 3, arcs[i])
 				_px(img, 3 + i, 4, arcs[i].darkened(0.25))
@@ -2834,12 +2865,20 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 9, 8, Color(0.95, 0.82, 0.35))
 			_px(img, 9, 9, Color(0.95, 0.82, 0.35))
 		"sheath":
-			# Тонкая накладка: фон, не стена.
-			for y in range(5, 11):
+			# Тонкая накладка на стену (фон, не стена): три тона и заклёпки по углам, как у
+			# остальных предметов. Раньше — плоский полупрозрачный прямоугольник с одной линией.
+			for y in range(4, 12):
 				for x in range(2, 14):
-					_px(img, x, y, Color(c.r, c.g, c.b, 0.85))
-			for x in range(3, 13):
-				_px(img, x, 7, c.lightened(0.3))
+					var sc: Color = c
+					if y == 4:
+						sc = c.lightened(0.3)
+					elif y == 11 or x == 13:
+						sc = c.darkened(0.3)
+					elif (x + y) % 4 == 0:
+						sc = c.darkened(0.12)
+					_px(img, x, y, sc)
+			for p in [Vector2i(3, 5), Vector2i(12, 5), Vector2i(3, 10), Vector2i(12, 10)]:
+				_px(img, p.x, p.y, c.lightened(0.5))
 		"press":
 			# Плита со щелью: вход и выход читаются ещё в руке.
 			for y in range(4, 13):

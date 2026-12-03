@@ -1829,7 +1829,7 @@ func take_damage(amount: float, from: Vector2) -> void:
 		if raid:
 			Threat.raid_repelled()
 		Game.stats_kills += 1
-		Game.notify("Фантом рассеян! Хорошая работа.", Color(0.5, 0.9, 1.0))
+		Game.notify("Тень рассеяна! Хорошая работа.", Color(0.5, 0.9, 1.0))
 		Game.give_fish(_killer_near(from), int(Balance.PHANTOM_FISH.get(kind, 0)))
 		Sfx.play("craft", -6.0, 0.8)
 		if Net.is_host():   # СЕТЬ: «рассеян» — всей команде
@@ -2034,7 +2034,7 @@ func _net_dig_fx(cell: Vector2i, t: int) -> void:
 
 ## Хост: фантом рассеян — уведомление и звук всей команде (канал 0).
 func _net_killed() -> void:
-	Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(global_position, "Фантом рассеян! Хорошая работа.",
+	Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(global_position, "Тень рассеяна! Хорошая работа.",
 			Color(0.5, 0.9, 1.0)))
 	NetPlayers.send_sound(global_position, "craft", -6.0, 0.8)
 

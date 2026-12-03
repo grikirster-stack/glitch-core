@@ -28,6 +28,16 @@ const COL_W: float = 420.0
 ## Высота колонки паузы с запасом (заголовок, подсказка, четыре кнопки, статус), px: по ней
 ## UI подбирает коэффициент, чтобы пауза влезала в экран (#159).
 const DESIGN_H: float = 460.0
+## Поля подложки слева и справа от колонки, px. Вместе с COL_W дают те самые COL_W + 40,
+## по которым UI подбирает коэффициент паузы.
+const PLATE_PAD: float = 20.0
+## Навыки в две колонки: ширина одной и зазор, px. Семь строк в одну колонку не влезали
+## в окно прокрутки — пятая обрезалась посередине. В две — видны все без прокрутки.
+const SKILL_COL_W: float = 400.0
+const SKILL_GAP: float = 20.0
+const SKILL_BUY_W: float = 124.0
+## Высота окна навыков в две колонки, px: четыре строки. Вся страница — не выше DESIGN_H.
+const SKILL_ROWS_H2: float = 296.0
 const BUTTON_H: float = MainMenu.BUTTON_H
 const ACCENT: Color = MainMenu.ACCENT
 const DIM: Color = Color(0.72, 0.78, 0.88)
@@ -60,6 +70,9 @@ var skills_fish: Label
 var skills_status: Label
 ## Строки навыков: {id, name: Label, line: Label, buy: Button} по Skills.LIST.
 var skill_rows: Array = []
+## Окно прокрутки и сетка строк навыков: колонок две, если экран по ширине позволяет.
+var skills_scroll: ScrollContainer
+var skills_grid: GridContainer
 ## Страницу открыли клавишей K (не из паузы): «Назад» закрывает, а не ведёт к пунктам.
 var _skills_direct: bool = false
 ## Предупреждение «забег не сохранён»: подпись и кнопки.
@@ -292,10 +305,25 @@ func _build() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(center)
+	# Подложка под колонкой: без неё сквозь затемнение читались карточка цели и подсказка
+	# HUD, и строки навыков ложились текстом на текст (аудит интерфейса, § 9).
+	var plate: PanelContainer = PanelContainer.new()
+	var plate_box: StyleBoxFlat = StyleBoxFlat.new()
+	plate_box.bg_color = Color(0.03, 0.04, 0.08, 0.94)
+	plate_box.border_color = Color(ACCENT, 0.35)
+	plate_box.set_border_width_all(1)
+	plate_box.set_corner_radius_all(6)
+	plate_box.content_margin_left = PLATE_PAD
+	plate_box.content_margin_right = PLATE_PAD
+	plate_box.content_margin_top = 8.0
+	plate_box.content_margin_bottom = 8.0
+	plate.add_theme_stylebox_override("panel", plate_box)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(plate)
 	var page: VBoxContainer = VBoxContainer.new()
 	page.custom_minimum_size = Vector2(COL_W, 0)
 	page.add_theme_constant_override("separation", 10)
-	center.add_child(page)
+	plate.add_child(page)
 
 	title_label = _label("ПАУЗА", UI.FONT["title"], ACCENT)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -358,6 +386,7 @@ func _show_items() -> void:
 	confirm_box.visible = false
 	skills_box.visible = false
 	hint_label.visible = true
+	status_label.visible = true
 	refresh()
 	if visible:
 		continue_button.grab_focus()
@@ -374,19 +403,21 @@ func _build_skills(page: VBoxContainer) -> void:
 	skills_fish = _label("", UI.FONT["body"], Color(1.0, 0.82, 0.5))
 	skills_fish.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skills_box.add_child(skills_fish)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(COL_W, 300)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	skills_box.add_child(scroll)
-	var rows: VBoxContainer = VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 6)
-	rows.custom_minimum_size = Vector2(COL_W - 12.0, 0)
-	scroll.add_child(rows)
+	skills_scroll = ScrollContainer.new()
+	skills_scroll.custom_minimum_size = Vector2(COL_W, 300)
+	skills_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	skills_box.add_child(skills_scroll)
+	skills_grid = GridContainer.new()
+	skills_grid.columns = 1
+	skills_grid.add_theme_constant_override("v_separation", 6)
+	skills_grid.add_theme_constant_override("h_separation", int(SKILL_GAP))
+	skills_scroll.add_child(skills_grid)
 	skill_rows.clear()
 	for s in Skills.LIST:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		rows.add_child(row)
+		row.custom_minimum_size = Vector2(SKILL_COL_W - 12.0, 0)
+		skills_grid.add_child(row)
 		var text: VBoxContainer = VBoxContainer.new()
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_theme_constant_override("separation", 0)
@@ -395,10 +426,10 @@ func _build_skills(page: VBoxContainer) -> void:
 		text.add_child(name_l)
 		var line_l: Label = _label("", UI.FONT["small"], DIM)
 		line_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line_l.custom_minimum_size = Vector2(COL_W - 150.0, 0)
+		line_l.custom_minimum_size = Vector2(SKILL_COL_W - 12.0 - 8.0 - SKILL_BUY_W, 0)
 		text.add_child(line_l)
 		var buy: Button = Button.new()
-		buy.custom_minimum_size = Vector2(124, BUTTON_H * 0.8)
+		buy.custom_minimum_size = Vector2(SKILL_BUY_W, BUTTON_H * 0.8)
 		buy.focus_mode = Control.FOCUS_ALL
 		buy.pressed.connect(buy_skill.bind(String(s["id"])))
 		row.add_child(buy)
@@ -409,6 +440,7 @@ func _build_skills(page: VBoxContainer) -> void:
 	skills_status.custom_minimum_size = Vector2(COL_W, 0)
 	skills_box.add_child(skills_status)
 	var back_b: Button = _button("Назад")
+	back_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER   # в две колонки страница шире кнопки
 	back_b.pressed.connect(back)
 	skills_box.add_child(back_b)
 
@@ -423,12 +455,27 @@ func show_skills(direct: bool = false) -> void:
 	_items.visible = false
 	confirm_box.visible = false
 	hint_label.visible = false
+	_fit_skills()
 	skills_box.visible = true
+	status_label.visible = false   # строка «Сохранено» — про пункты паузы; здесь место нужно строкам навыков
 	skills_status.text = ""
 	title_label.text = "НАВЫКИ КОТИКА"
 	refresh_skills()
 	if not skill_rows.is_empty():
 		(skill_rows[0]["buy"] as Button).grab_focus()
+
+
+## Две колонки навыков — когда они с полями подложки влезают в экран по ширине (ПК и
+## телефон лёжа); иначе одна с прокруткой, как раньше (телефон стоя).
+func skills_two_columns() -> bool:
+	return root.size.x >= SKILL_COL_W * 2.0 + SKILL_GAP + 2.0 * PLATE_PAD + 2.0 * UI.PANEL_MARGIN
+
+
+func _fit_skills() -> void:
+	var two: bool = skills_two_columns()
+	skills_grid.columns = 2 if two else 1
+	skills_scroll.custom_minimum_size = Vector2(SKILL_COL_W * 2.0 + SKILL_GAP, SKILL_ROWS_H2) if two \
+			else Vector2(maxf(COL_W, SKILL_COL_W), 300.0)
 
 
 ## Подписи навыков: уровень звёздочками, что даёт сейчас и дальше, цена.
@@ -457,6 +504,8 @@ func refresh_skills() -> void:
 			b.tooltip_text = "" if fish >= price else "Не хватает: нужно %d, есть %d" % [price, fish]
 	if skills_button != null:
 		skills_button.text = "Навыки котика (рыбок: %d)" % fish
+	# Пустая строка итога покупки места не занимает: на телефоне оно нужно четвёртому ряду.
+	skills_status.visible = skills_status.text != ""
 
 
 ## Купить следующий уровень навыка id: рыбки — из профиля, навык — своему герою сразу;
@@ -486,6 +535,7 @@ func buy_skill(id: String) -> void:
 
 func _show_confirm() -> void:
 	skills_box.visible = false
+	status_label.visible = true
 	var why: String = save_blocked()
 	if in_chapter():
 		confirm_label.text = "Выйти из главы? Потом она начнётся сначала."

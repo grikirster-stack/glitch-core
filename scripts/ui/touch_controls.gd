@@ -88,6 +88,9 @@ const LAYER: int = 15
 ## Touchscreens», 2019). На мониторе k = 1, кнопки не раздуваются.
 const BTN_R: float = 48.0
 const JUMP_R: float = 58.0
+## Кегль подписи кнопки при k = 1 и ширина круга на высоте подписи (доля радиуса).
+const CAP_FONT: float = 17.0
+const CAP_CHORD: float = 1.62
 ## Джойстик: радиус основания и ручки, px.
 const STICK_R: float = 100.0
 const KNOB_R: float = 42.0
@@ -129,15 +132,17 @@ const AUTO_HIDE_SEC: float = 15.0
 const FADE_SEC: float = 0.25
 
 ## Кнопки: id, клавиша шва (0 — действие без клавиши), подпись крупно и мелко.
-## Раскладка — в _layout().
+## Раскладка — в _layout(). Буква остаётся только там, где на неё ссылается подсказка
+## («[E] — открыть», «[V] — укрытие»). Рюкзак, дневник и импульс — картинкой: буквы I, J и Q
+## ребёнку на телефоне ничего не говорят (аудит интерфейса, docs/audit-2026-12.md § 9).
 const BUTTONS: Array = [
 	{"id": "jump", "key": KEY_SPACE, "glyph": "", "cap": "прыжок"},
 	{"id": "run", "key": KEY_SHIFT, "glyph": "", "cap": "бег"},
 	{"id": "e", "key": KEY_E, "glyph": "E", "cap": "держать"},
-	{"id": "q", "key": KEY_Q, "glyph": "Q", "cap": "импульс"},
+	{"id": "q", "key": KEY_Q, "glyph": "", "cap": "импульс"},
 	{"id": "v", "key": KEY_V, "glyph": "V", "cap": "укрытие"},
-	{"id": "inv", "key": 0, "glyph": "I", "cap": "инвентарь"},
-	{"id": "journal", "key": 0, "glyph": "J", "cap": "журнал"},
+	{"id": "inv", "key": 0, "glyph": "", "cap": "рюкзак"},
+	{"id": "journal", "key": 0, "glyph": "", "cap": "дневник"},
 	{"id": "build", "key": 0, "glyph": "", "cap": "копать"},   # подпись — по режиму (#149)
 	{"id": "g", "key": KEY_G, "glyph": "G", "cap": "перекличка"},   # только в сети (rollcall_shown)
 	{"id": "pause", "key": 0, "glyph": "", "cap": "меню"},   # #119: ESC на телефоне
@@ -1360,13 +1365,45 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 			var bh: float = 12.0 * k
 			for x in [-6.5, 2.5]:
 				_pad.draw_rect(Rect2(c + Vector2(float(x) * k, dy - bh), Vector2(4.0 * k, bh * 2.0)), ink)
+		"inv":
+			# Рюкзак: ручка, корпус, клапан и карман.
+			var o: Vector2 = c + Vector2(0, dy - 2.0 * k)
+			var shade: Color = Color(0.05, 0.06, 0.10, 0.55)
+			_pad.draw_arc(o + Vector2(0, -11.0 * k), 5.0 * k, PI, TAU, 12, ink, 3.0 * k, true)
+			_pad.draw_rect(Rect2(o + Vector2(-12.0, -11.0) * k, Vector2(24.0, 24.0) * k), ink)
+			_pad.draw_rect(Rect2(o + Vector2(-12.0, -3.0) * k, Vector2(24.0, 2.5) * k), shade)
+			_pad.draw_rect(Rect2(o + Vector2(-7.0, 3.0) * k, Vector2(14.0, 7.0) * k), shade)
+		"journal":
+			# Раскрытая книга: две страницы и строчки.
+			var o: Vector2 = c + Vector2(0, dy - 1.0 * k)
+			var shade: Color = Color(0.05, 0.06, 0.10, 0.55)
+			for side in [-1.0, 1.0]:
+				var sx: float = float(side)
+				_pad.draw_colored_polygon(PackedVector2Array([
+						o + Vector2(sx * 1.5, -8.0) * k, o + Vector2(sx * 15.0, -11.0) * k,
+						o + Vector2(sx * 15.0, 9.0) * k, o + Vector2(sx * 1.5, 12.0) * k]), ink)
+				for row in 3:
+					var ly: float = -4.0 + 5.0 * float(row)
+					_pad.draw_line(o + Vector2(sx * 4.5, ly + 0.6) * k, o + Vector2(sx * 12.0, ly - 1.0) * k,
+							shade, 1.6 * k)
+		"q":
+			# Импульс: огонёк и две расходящиеся волны.
+			var o: Vector2 = c + Vector2(0, dy - 1.0 * k)
+			_pad.draw_circle(o, 4.5 * k, ink)
+			_pad.draw_arc(o, 10.0 * k, 0.0, TAU, 32, ink, 2.5 * k, true)
+			_pad.draw_arc(o, 16.0 * k, 0.0, TAU, 40, Color(ink, 0.55), 2.0 * k, true)
 		_:
 			var fs: int = int(28.0 * k)
 			_pad.draw_string(font, Vector2(c.x - r, c.y + dy + fs * 0.36), glyph,
 					HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, ink)
-	var cs: int = maxi(int(UI.FONT["small"]), int(12.0 * k))
+	# Подпись: 17 px на базовой кнопке (было 14 — на телефоне 6,1″ это 1,3 мм, не прочесть).
+	# Длинное слово сжимается до ширины круга на высоте подписи, но не мельче FONT.small.
+	var cs: int = maxi(int(UI.FONT["small"]), int(CAP_FONT * k))
+	var cap_room: float = r * CAP_CHORD
+	while cs > int(UI.FONT["small"]) and font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x > cap_room:
+		cs -= 1
 	_pad.draw_string(font, Vector2(c.x - r, c.y + r * 0.62), cap, HORIZONTAL_ALIGNMENT_CENTER,
-			r * 2.0, cs, Color(1, 1, 1, 0.75))
+			r * 2.0, cs, Color(1, 1, 1, 0.82))
 	# Перезарядка импульса и прогресс удержания E — дугой по кромке.
 	var frac: float = -1.0
 	if id == "q" and p.emp_cd > 0.0:

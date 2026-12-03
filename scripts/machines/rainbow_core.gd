@@ -66,7 +66,25 @@ func _exit_tree() -> void:
 	Game.core_note_removed(cell)
 
 
+## Иконка в рюкзаке (MachineIcons снимает клетку 16×16): куб и радуга из шести столбиков
+## над ним. В мире дуги стоят выше клетки и в снимок не попадали — главный предмет игры
+## лежал в рюкзаке пустым тёмным прямоугольником.
+func _draw_icon() -> void:
+	var body: Rect2 = Rect2(-7.0, 0.0, 14.0, 8.0)
+	draw_rect(body, C_FRAME)
+	draw_rect(body.grow(-1.0), C_SCREEN)
+	draw_rect(Rect2(-6.0, 1.0, 12.0, 1.0), C_METAL_D)
+	draw_rect(Rect2(-2.0, 3.0, 4.0, 3.0), Color(1.0, 1.0, 1.0, 0.9))
+	var heights: Array[float] = [3.0, 5.0, 6.0, 6.0, 5.0, 3.0]
+	for k in Beams.RAINBOW.size():
+		var h: float = heights[k]
+		draw_rect(Rect2(-6.0 + float(k) * 2.0, -1.0 - h, 2.0, h), Beams.COLOR[Beams.RAINBOW[k]])
+
+
 func _draw() -> void:
+	if has_meta("icon"):
+		_draw_icon()
+		return
 	# Тёмный куб: это предмет в мире, не тайл базы.
 	var body: Rect2 = Rect2(-7.0, -3.0, 14.0, 11.0)
 	draw_rect(body, C_FRAME)

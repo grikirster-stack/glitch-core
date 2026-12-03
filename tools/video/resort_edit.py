@@ -30,6 +30,12 @@ FONT = "C\\:/Windows/Fonts/segoeuib.ttf"
 TV709 = (":out_range=tv:out_color_matrix=bt709,format=yuv420p,"
          "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709")
 COLOR_TAGS = ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+# Лимитер в конце сведения. Прежний «alimiter=limit=0.95» истинный пик не держал: он смотрит на
+# отсчёты 48 кГц, а пик между отсчётами выше (у kosmosklon_motion выходило +1,4 dBTP), и по
+# умолчанию ещё возвращает уровень к 0 dB (level). Здесь лимитер работает на 192 кГц — вчетверо
+# чаще, пик между отсчётами ему виден, — держит −1,5 dBFS и уровень обратно не поднимает.
+# На сигнале с резкими всплесками: было +2,3 dBTP, стало −1,3 (verify_export.py --self-test).
+LIMITER = "aresample=192000,alimiter=limit=0.84:level=disabled,aresample=48000"
 
 
 def marks(take, part):
@@ -105,9 +111,9 @@ def mix(joined, voices, music, total, out, music_vol=0.20):
         parts.append(f"[{mi}:a]aresample=48000,aformat=channel_layouts=stereo,volume={music_vol:.2f},apad,"
                      f"atrim=0:{total:.3f},afade=t=out:st={max(0.0, total - 2.0):.2f}:d=2[mus]")
         parts.append("[mus][key2]sidechaincompress=threshold=0.03:ratio=4:attack=30:release=600[mduck]")
-        parts.append("[duck][nar][mduck]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[a]")
+        parts.append(f"[duck][nar][mduck]amix=inputs=3:normalize=0:duration=first,{LIMITER}[a]")
     else:
-        parts.append("[duck][nar]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]")
+        parts.append(f"[duck][nar]amix=inputs=2:normalize=0:duration=first,{LIMITER}[a]")
     cmd += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[a]", "-c:v", "copy",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)]
     subprocess.run(cmd, check=True)

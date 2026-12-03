@@ -65,7 +65,8 @@ func _draw() -> void:
 	var tint: Color = Beams.COLOR[filter]
 	# Рама и цветное стекло; сквозь него прошёл луч — стекло ярче и блик горит.
 	draw_rect(Rect2(-7.0, -7.0, 14.0, 14.0), C_FRAME)
-	var lit: bool = _passed != 0
+	# В рюкзаке (MachineIcons) стекло нарисовано «горящим»: тёмное оно было бурым квадратом.
+	var lit: bool = _passed != 0 or has_meta("icon")
 	draw_rect(Rect2(-6.0, -6.0, 12.0, 12.0), tint.darkened(0.15) if lit else tint.darkened(0.55))
 	draw_rect(Rect2(-6.0, -6.0, 12.0, 1.0), tint.lightened(0.35))
 	draw_rect(Rect2(-5.0, -4.0, 1.0, 5.0), tint.lightened(0.5) if lit else tint.darkened(0.25))

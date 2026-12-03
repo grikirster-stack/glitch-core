@@ -338,7 +338,7 @@ static func menu_toggle(btn: Button, p: Profile, path: String) -> Button:
 	btn.toggle_mode = true
 	btn.button_pressed = p.less_glitch
 	btn.text = _toggle_text(p.less_glitch)
-	btn.tooltip_text = "Без экранных глитч-эффектов; фантомы не мерцают"
+	btn.tooltip_text = "Без экранных глитч-эффектов; тени не мерцают"
 	btn.toggled.connect(func(on: bool) -> void:
 			btn.text = _toggle_text(on)
 			p.less_glitch = on

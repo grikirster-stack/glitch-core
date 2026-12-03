@@ -20,6 +20,14 @@ const EPILOGUE_MAX_W: float = 760.0
 const EPILOGUE_FONT: int = 15
 const STATS_FONT: int = 15
 const STATS_ROW: float = 21.0
+## Холст, на который рассчитана раскладка, px: с итогами или эпилогом (DESIGN) и короткий
+## экран без них — передышка (DESIGN_SHORT). Экран живёт в своём слое и «Размер интерфейса»
+## сам не получает: на телефоне строка эпилога была 1,4 мм. Теперь он растёт, насколько
+## раскладка влезает в холст, но не больше коэффициента интерфейса (fit).
+const DESIGN: Vector2 = Vector2(960, 540)
+const DESIGN_SHORT: Vector2 = Vector2(720, 360)
+## Поля подзаголовка по краям, px: длинные добрые слова переносятся, а не уходят за экран.
+const SUBTITLE_PAD: float = 32.0
 ## Передышка — бывший экран «ТЕБЯ НАШЛИ» старой страшилки. Котик выбился из сил и скоро
 ## проснётся: заголовок спокойный, цвет тёплый, а не тревожный красный.
 const REST_TITLE: String = "ПЕРЕДЫШКА"
@@ -55,6 +63,34 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+	get_viewport().size_changed.connect(fit)
+	UI.ui_scale_changed.connect(fit)
+	fit()
+
+
+## Коэффициент экрана для холста vp при «Размере интерфейса» ui: раскладка (design) должна
+## влезть целиком. На мониторе при 100 % — ровно 1, как было.
+static func fit_scale(vp: Vector2, design: Vector2, ui: float) -> float:
+	return clampf(minf(vp.x / design.x, vp.y / design.y), 1.0, maxf(1.0, ui))
+
+
+## Короткий экран: только заголовок, слова и отсчёт (передышка в одиночной игре).
+func _short() -> bool:
+	return stats.is_empty() and epilogue == "" and not net_death
+
+
+## Подогнать экран под холст: Control сжат в k раз и при этом закрывает холст целиком.
+## Зовётся при смене содержимого, размера окна и «Размера интерфейса».
+func fit() -> void:
+	if not is_inside_tree():
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var k: float = fit_scale(vp, DESIGN_SHORT if _short() else DESIGN, UI.ui_scale)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	scale = Vector2.ONE * k
+	position = Vector2.ZERO
+	size = vp / k
+	queue_redraw()
 
 
 func show_end(p_title: String, p_subtitle: String, p_color: Color, p_stats: Array) -> void:
@@ -71,7 +107,7 @@ func show_end(p_title: String, p_subtitle: String, p_color: Color, p_stats: Arra
 	net_watch = ""
 	visible = true
 	t = 0.0
-	queue_redraw()
+	fit()
 
 
 ## Победа: Радужное ядро зажглось — эпилог Мурры и итоги.
@@ -79,6 +115,7 @@ func show_victory(p_epilogue: String, p_stats: Array) -> void:
 	show_end("МУРРА СПАСЕНА", "Радужный кот вышел из ядра, и тени ушли под землю.",
 			Color(0.40, 1.0, 0.78), p_stats)
 	epilogue = p_epilogue
+	fit()
 
 
 ## Итог главы кампании (ADR-004): заголовок, глава, текст абзацами — раскладкой эпилога.
@@ -88,6 +125,7 @@ func show_mission(p_title: String, p_subtitle: String, p_text: String, p_color: 
 	show_end(p_title, p_subtitle, p_color, p_stats)
 	epilogue = p_text if p_text != "" else " "
 	can_next = p_next
+	fit()
 
 
 ## Экран передышки: добрые слова из Lore и отсчёт до пробуждения в лагере.
@@ -139,8 +177,9 @@ func _input(event: InputEvent) -> void:
 			restart_requested.emit()
 		return
 	# Клик мышью Control с MOUSE_FILTER_STOP забирает в _gui_input и до _input
-	# не доводит. Тап (и клик, если GUI его пропустил) обрабатываем здесь.
-	_on_pointer(event)
+	# не доводит. Тап (и клик, если GUI его пропустил) обрабатываем здесь. Сюда событие
+	# приходит в px холста, а кнопка лежит в логических px экрана (он сжат в fit).
+	_on_pointer(make_input_local(event))
 
 
 ## Погасить клавишу в текущем вьюпорте.
@@ -197,8 +236,12 @@ func _draw() -> void:
 	var cy: float = size.y * 0.30
 	var bob: float = sin(t * 2.0) * 3.0
 	draw_string(font, Vector2(0, cy + bob), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 52, Color(color.r, color.g, color.b, a))
-	draw_string(font, Vector2(0, cy + 44), subtitle, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color(0.85, 0.9, 1.0, a))
-	var y: float = cy + 90
+	# Добрые слова бывают длиннее экрана телефона: переносим по словам, итоги сдвигаем ниже.
+	var sub_w: float = size.x - 2.0 * SUBTITLE_PAD
+	var sub_h: float = font.get_multiline_string_size(subtitle, HORIZONTAL_ALIGNMENT_CENTER, sub_w, 20).y
+	draw_multiline_string(font, Vector2(SUBTITLE_PAD, cy + 44), subtitle, HORIZONTAL_ALIGNMENT_CENTER, sub_w, 20, -1,
+			Color(0.85, 0.9, 1.0, a))
+	var y: float = cy + 90 + maxf(0.0, sub_h - font.get_height(20))
 	for s in stats:
 		draw_string(font, Vector2(0, y), String(s), HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color(0.8, 0.85, 0.95, a))
 		y += 26
@@ -340,6 +383,13 @@ func _draw_prompt(font: Font, a: float, y: float) -> void:
 		line = "[N] — следующая глава   [R] — заново"
 	elif can_stay:
 		line = "[C] — остаться на планете   [R] — новая попытка"
+	# На телефоне клавиш нет: тап по экрану делает то же (_on_pointer).
+	if UI.touch_on:
+		line = "Тапни — новая попытка"
+		if can_next:
+			line = "Тапни — следующая глава"
+		elif can_stay:
+			line = "Кнопка — остаться · тап мимо — новая попытка"
 	draw_string(font, Vector2(0, y), line,
 			HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.95, 0.7, a * blink))
 
@@ -365,6 +415,7 @@ func show_net_death(p_epitaph: String, delay: float, wipe: bool = false) -> void
 	if not (visible and net_death):
 		show_end(REST_TITLE, p_epitaph, REST_COLOR, [])
 		net_death = true
+		fit()
 	net_spectator = delay < 0.0
 	net_wipe = wipe
 	respawn_delay = -1.0 if net_spectator else t + delay

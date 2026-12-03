@@ -48,7 +48,23 @@ func logic_hint() -> String:
 	return "Нажимная плитка: встань на неё — луч пройдёт" + (" (нажата)" if on else "")
 
 
+## Иконка в рюкзаке: плитка потолще и стрелка «наступи». В мире плитка — полоска в три
+## пикселя у пола, и её снимок в ячейке хотбара почти не было видно.
+func _draw_icon() -> void:
+	draw_rect(Rect2(-8.0, 7.0, 16.0, 1.0), C_FRAME)
+	draw_rect(Rect2(-7.0, 2.0, 14.0, 5.0), Color("#C8743A"))
+	draw_rect(Rect2(-7.0, 2.0, 14.0, 1.0), Color("#E39A5E"))
+	draw_rect(Rect2(-7.0, 6.0, 14.0, 1.0), Color("#9A5226"))
+	draw_rect(Rect2(-1.0, -8.0, 2.0, 5.0), C_METAL)
+	draw_rect(Rect2(-3.0, -4.0, 6.0, 1.0), C_METAL)
+	draw_rect(Rect2(-2.0, -3.0, 4.0, 1.0), C_METAL)
+	draw_rect(Rect2(-1.0, -2.0, 2.0, 1.0), C_METAL)
+
+
 func _draw() -> void:
+	if has_meta("icon"):
+		_draw_icon()
+		return
 	# Плоская каменная плитка на полу клетки с медной рамкой; нажата — вдавлена и горит.
 	var y: float = 5.0 if not on else 6.5
 	draw_rect(Rect2(-8.0, 7.0, 16.0, 1.0), C_FRAME)

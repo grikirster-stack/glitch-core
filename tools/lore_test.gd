@@ -389,7 +389,7 @@ class Runner extends Node:
 		_ok("эпитафия не пуста и без хвостов", ep != "" and ep.find("{") < 0 and ep.find("}") < 0, ep)
 		var full: String = String(lore.epilogue(STATS))
 		_ok("эпилог: семь цветов и статистика на месте",
-				full.find("7") >= 0 and full.find("5 смен") >= 0 and full.find("21 фантом") >= 0
+				full.find("7") >= 0 and full.find("5 смен") >= 0 and full.find("21 тень") >= 0
 				and full.find("2 раза") >= 0 and full.find("45 минут") >= 0, full.replace("\n", " ⏎ "))
 		_ok("эпилог без статистики не пуст", String(lore.epilogue({})) != "")
 

@@ -13,7 +13,7 @@ extends SceneTree
 const HARD_LIMIT: float = 25.0
 ## Ближайший пиксель полного цвета луча к центру креста, экранные px.
 const BEAM_NEAR_MAX: float = 12.0
-## Полный цвет: каналы в 0.04 от Beams.COLOR (золото #FFD86E).
+## Полный цвет: каналы в 0.04 от Beams.COLOR[Beams.R] (красный луч).
 const FULL_EPS: float = 0.04
 ## Белый крест: все каналы высокие и близки друг к другу.
 const CROSS_MIN: float = 0.85
@@ -310,9 +310,19 @@ func _cross_world(world: Node, cell: Vector2i) -> Vector2:
 
 ## Ближайший пиксель полного цвета луча к центру креста, экранные px.
 func _beam_to_cross(img: Image, world: Node, cell: Vector2i) -> float:
+	return _beam_to_cross_of(img, world, cell)
+
+
+## Цвет красного луча — из игры, а не копией в инструменте.
+func _red_beam() -> Color:
+	var beams: GDScript = load("res://scripts/world/beams.gd")
+	return beams.COLOR[beams.R]
+
+
+func _beam_to_cross_of(img: Image, world: Node, cell: Vector2i) -> float:
 	var canvas: Transform2D = root.get_canvas_transform()
 	var px: Vector2 = canvas * _cross_world(world, cell)
-	var beam: Color = Color("#FFD86E")
+	var beam: Color = _red_beam()
 	var best: float = 1.0e9
 	var r: int = 96
 	var x0: int = int(floor(px.x)) - r
@@ -336,7 +346,7 @@ func _leg_gaps(img: Image, world: Node) -> String:
 	var tile: float = float(world.get("TILE"))
 	var zoom: float = canvas.get_scale().x
 	var half: float = tile * zoom * 0.5
-	var beam: Color = Color("#FFD86E")
+	var beam: Color = _red_beam()
 	var fx: GDScript = load("res://scripts/ui/world_fx.gd")
 	var use_span: bool = fx.has_method("beam_span")
 	var bad: PackedStringArray = PackedStringArray()
