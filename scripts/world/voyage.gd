@@ -1063,13 +1063,15 @@ func _force_pad(c: Vector2i) -> Vector2i:
 	return Vector2i(x, ground - 1)
 
 
-## Свой герой — у дверцы котолёта. Прокси встанут сами: позицию шлёт их клиент.
+## Все герои — у дверцы котолёта. Прокси хост переставляет сам: это поправка владельцу
+## (NetPlayers._correct). Иначе первый пакет клиента после посадки — скачок через пол-мира,
+## проверка скорости его отвергает и возвращает героя туда, где прокси стоял в старом мире.
 func _place_heroes() -> void:
 	var at: Vector2 = rocket.door_pos() + Vector2(0.0, 4.0) if rocket != null else World.spawn_point
 	for p in Game.players:
 		if p == null or not is_instance_valid(p):
 			continue
-		if p == Game.player:
+		if p == Game.player or Net.is_host():
 			p.global_position = at
 			p.vel = Vector2.ZERO
 		p.invuln = maxf(float(p.invuln), 3.0)
