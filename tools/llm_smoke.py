@@ -91,6 +91,40 @@ def check_glow(camera):
     assert frame(False, 0) == {}
 
 
+def check_lines(camera):
+    def frame(figures, duration):
+        setup = {} if figures is None else {"lines": figures}
+        ack, state = camera.play([{"setup": setup, "dur": duration}])
+        lines = state["film"]["lines"]
+        disk = camera.wait("status.json", lambda s: s.get("seq") == ack["seq"])
+        assert disk["film"]["lines"] == lines
+        return lines
+
+    pts = [[350, 40], [351, 40], [351, 40], [351, 37]]
+    arrow = {"id": "up", "kind": "arrow", "pts": pts, "flow": 1, "grow": 2}
+    bar = {"id": "bar", "kind": "field_bar", "at": [350, 38], "len": 3, "n": 3, "grow": 2}
+    wire = {"id": "cw", "kind": "field_wire", "at": [350, 38], "len": 2, "n": 2, "grow": 2}
+    uniform = {"id": "flat", "kind": "field_uniform", "rect": [0, 0, 4, 3], "n": 3}
+    state = frame([arrow, dict(arrow, id="back", kind="path", flow=-1), bar, wire,
+                   dict(wire, id="ccw", dir=-1, filings=True), uniform], 0.5)
+    assert 0.24 <= state["up"]["progress"] <= 0.26
+    assert abs(state["up"]["tips"][0][0] - 351) < 0.05 and abs(state["up"]["tips"][0][1] - 40) < 0.05
+    assert abs(state["up"]["phase_px"] - 8) < 0.3 and abs(state["back"]["phase_px"] - 2) < 0.3
+    assert len(state["bar"]["tips"]) == 6 and all(y < 38 for _, y in state["bar"]["tips"][::2])
+    assert all(y > 38 for _, y in state["bar"]["tips"][1::2])
+    assert state["cw"]["tips"][-1][1] > 39.9 and state["ccw"]["tips"][-1][1] < 36.1
+    assert state["ccw"]["filings"] and state["flat"]["tips"] == [[4, 0.5], [4, 1.5], [4, 2.5]]
+    # Смена опилок и цвета оставляет положение растущей линии и часы остальных фигур.
+    state = frame([{"id": "ccw", "filings": False}, {"id": "up", "color": "#ffa060"}], 0.5)
+    assert not state["ccw"]["filings"] and 0.49 <= state["up"]["progress"] <= 0.51
+    assert abs(state["up"]["tips"][0][1] - 39) < 0.05
+    state = frame(None, 1)
+    assert state["up"]["tips"] == [[351, 37]] and state["up"]["progress"] == 1
+    assert state["bar"]["tips"] == [[351.5, 38]] * 6
+    assert state["cw"]["tips"] == state["ccw"]["tips"] == [[351, 38], [352, 38]]
+    assert frame(False, 0) == {}
+
+
 def check(godot, coop, port):
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
@@ -109,12 +143,16 @@ def check(godot, coop, port):
         if coop:
             camera.wait("status.json", lambda s: len(s["diag"]["players"]) == 2)
             _, client = actors[1].play([{"setup": {"dots": [{"id": "client", "mode": "gas"}],
-                                                    "glow": [{"id": "wire", "cells": [[1, 0]], "t": 1}]}, "dur": 0.1}])
+                                                    "glow": [{"id": "wire", "cells": [[1, 0]], "t": 1}],
+                                                    "lines": [{"id": "force", "kind": "arrow", "pts": [[1, 0], [1, 2]]}]},
+                                         "dur": 0.1}])
             assert "client" in client["film"]["dots"]
             assert client["film"]["glow"]["wire"]["cells"] == [[1, 0, 1]]
+            assert client["film"]["lines"]["force"]["tips"] == [[1, 2]]
             _, host = camera.play([{"dur": 0.1}])
             assert not host.get("film", {}).get("dots")
             assert not host.get("film", {}).get("glow")
+            assert not host.get("film", {}).get("lines")
         else:
             assert len(before[0]["diag"]["players"]) == 1
             time.sleep(0.35)
@@ -135,6 +173,7 @@ def check(godot, coop, port):
             assert st["film"]["gauges"] == {}, st["film"]
             check_dots(camera)
             check_glow(camera)
+            check_lines(camera)
         for i, actor in enumerate(actors):
             actor.submit([{"keys": {("65" if i else "68"): True, "87": True}, "dur": 0.85}])
         after = [actor.result()[1] for actor in actors]
