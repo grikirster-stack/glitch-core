@@ -2664,23 +2664,27 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 7, 2, c.lightened(0.4))
 			_px(img, 8, 2, c.lightened(0.4))
 		"blackbox":
-			# Бортовой самописец станции: оранжевый ящик с ручкой, полосами и огоньком.
-			for x in range(6, 10):
-				_px(img, x, 3, Color("#5A5060"))
-			_px(img, 6, 4, Color("#5A5060"))
-			_px(img, 9, 4, Color("#5A5060"))
+			# Шкатулка теней: коробочка с крышкой и золотой застёжкой, из-под крышки торчит
+			# записка. Раньше — оранжевый «чёрный ящик» людей с глазами-полосами и огоньком.
+			for y in range(2, 5):
+				for x in range(5, 10):
+					_px(img, x, y, Color("#FFF6E0"))
+			for x in range(6, 9):
+				_px(img, x, 3, Color("#B9A58C"))
 			for y in range(5, 13):
 				for x in range(3, 13):
 					var bc2: Color = c
-					if y == 5:
-						bc2 = c.lightened(0.25)
+					if y <= 6:
+						bc2 = c.lightened(0.28 if y == 5 else 0.14)
+					elif y == 7:
+						bc2 = c.darkened(0.35)
 					elif x == 12 or y == 12:
 						bc2 = c.darkened(0.3)
 					_px(img, x, y, bc2)
-			for x in range(3, 13):
-				if (x / 2) % 2 == 0:
-					_px(img, x, 9, Color("#2A1E24"))
-			_px(img, 11, 7, Color(0.3, 1.0, 0.4))
+			for y in range(7, 10):
+				for x in range(7, 9):
+					_px(img, x, y, Color("#F2C84B"))
+			_px(img, 7, 8, Color("#9A6A1E"))
 		"burner":
 			# Корпус и окно топки; носик вправо — туда бьёт луч.
 			for y in range(3, 13):
@@ -2702,10 +2706,11 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			for y in range(6, 13):
 				for x in range(4, 12):
 					_px(img, x, y, Color(0.10, 0.11, 0.14))
-			var arcs: Array[Color] = [
-				Color("#FFD86E"), Color(1.0, 1.0, 0.43), Color("#7FE6D2"), Color(0.44, 1.0, 1.0),
-				Color("#6FF5E0"), Color(1.0, 0.85, 1.0), Color.WHITE,
-			]
+			# Цвета — те же, что у лучей, в порядке радуги; седьмой — белый.
+			var arcs: Array[Color] = []
+			for mask in Beams.RAINBOW:
+				arcs.append(Beams.COLOR[mask])
+			arcs.append(Color.WHITE)
 			for i in arcs.size():
 				_px(img, 3 + i, 3, arcs[i])
 				_px(img, 3 + i, 4, arcs[i].darkened(0.25))
@@ -2834,12 +2839,20 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 9, 8, Color(0.95, 0.82, 0.35))
 			_px(img, 9, 9, Color(0.95, 0.82, 0.35))
 		"sheath":
-			# Тонкая накладка: фон, не стена.
-			for y in range(5, 11):
+			# Тонкая накладка на стену (фон, не стена): три тона и заклёпки по углам, как у
+			# остальных предметов. Раньше — плоский полупрозрачный прямоугольник с одной линией.
+			for y in range(4, 12):
 				for x in range(2, 14):
-					_px(img, x, y, Color(c.r, c.g, c.b, 0.85))
-			for x in range(3, 13):
-				_px(img, x, 7, c.lightened(0.3))
+					var sc: Color = c
+					if y == 4:
+						sc = c.lightened(0.3)
+					elif y == 11 or x == 13:
+						sc = c.darkened(0.3)
+					elif (x + y) % 4 == 0:
+						sc = c.darkened(0.12)
+					_px(img, x, y, sc)
+			for p in [Vector2i(3, 5), Vector2i(12, 5), Vector2i(3, 10), Vector2i(12, 10)]:
+				_px(img, p.x, p.y, c.lightened(0.5))
 		"press":
 			# Плита со щелью: вход и выход читаются ещё в руке.
 			for y in range(4, 13):

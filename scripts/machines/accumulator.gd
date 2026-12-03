@@ -182,11 +182,18 @@ func _mark_beam() -> void:
 func _draw() -> void:
 	_draw_body(BODY, true, false)
 	# Шкала цвета запаса: снизу вверх, высота по stored/CAP.
+	# В рюкзаке (MachineIcons) шкала нарисована заряженной на две трети: пустой накопитель
+	# читался как дверь.
+	var icon: bool = has_meta("icon")
 	var gauge: Color = C_SCREEN
 	if color > 0 and color < Beams.COLOR.size():
 		gauge = Beams.COLOR[color]
+	if icon:
+		gauge = Beams.COLOR[Beams.Y]
 	draw_rect(Rect2(-3.0, -5.0, 4.0, 10.0), C_SOOT)
 	var h: float = roundf(10.0 * clampf(stored / Balance.ACCUMULATOR_CAP, 0.0, 1.0))
+	if icon:
+		h = 7.0
 	if h > 0.0:
 		draw_rect(Rect2(-3.0, 5.0 - h, 4.0, h), gauge)
 	_draw_nozzle()

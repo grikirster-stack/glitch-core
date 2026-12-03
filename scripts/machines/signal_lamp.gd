@@ -54,22 +54,23 @@ func logic_hint() -> String:
 	return "Цветная лампа: горит цветом луча" + (" — горит" if lit_color != 0 else " — луча нет")
 
 
+## Цвет колбы — тот же, что у луча (Beams.COLOR): красный луч — красная лампа.
 func lamp_color() -> Color:
-	var r: float = 1.0 if (lit_color & Beams.R) != 0 else 0.0
-	var g: float = 1.0 if (lit_color & Beams.G) != 0 else 0.0
-	var b: float = 1.0 if (lit_color & Beams.B) != 0 else 0.0
-	var c: Color = Color(r, g, b)
-	return c.lerp(Color.WHITE, 0.25)
+	return Beams.COLOR[lit_color & 7] if (lit_color & 7) != 0 else Color.WHITE
 
 
 func _draw() -> void:
 	# Медный цоколь и стеклянная колба; горит — колба цвета луча и ореол.
+	# В рюкзаке (MachineIcons) лампа нарисована горящей жёлтым и без ореола: выключенная
+	# она была серым прямоугольником и на лампу не походила.
+	var icon: bool = has_meta("icon")
 	draw_rect(Rect2(-5.0, 4.0, 10.0, 4.0), C_FRAME)
 	draw_rect(Rect2(-4.0, 4.0, 8.0, 2.0), Color("#C8743A"))
-	if lit_color != 0:
-		var c: Color = lamp_color()
-		draw_circle(Vector2(0.0, -3.0), 11.0, Color(c, 0.18))
-		draw_circle(Vector2(0.0, -3.0), 7.0, Color(c, 0.25))
+	if lit_color != 0 or icon:
+		var c: Color = Beams.COLOR[Beams.Y] if icon else lamp_color()
+		if not icon:
+			draw_circle(Vector2(0.0, -3.0), 11.0, Color(c, 0.18))
+			draw_circle(Vector2(0.0, -3.0), 7.0, Color(c, 0.25))
 		draw_rect(Rect2(-4.0, -8.0, 8.0, 12.0), C_FRAME)
 		draw_rect(Rect2(-3.0, -7.0, 6.0, 10.0), c)
 		draw_rect(Rect2(-2.0, -6.0, 2.0, 3.0), c.lightened(0.6))
