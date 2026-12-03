@@ -9,6 +9,52 @@ import time
 from llm_session import PlayerSession
 
 
+def check_dots(camera):
+    rect = [350, 36, 353, 38]  # 48 × 32 px
+    clouds = [{"id": mode, "mode": mode, "rect": rect, "n": 36}
+              for mode in ("solid", "liquid", "gas", "bubbles", "lattice")]
+    clouds[0].update(temp=0.2, to=0.9, sec=1)
+    clouds[2]["big"] = 1
+    clouds[4]["drift"] = [12, 0]
+
+    def frame(dots, duration):
+        setup = {} if dots is None else {"dots": dots}
+        _, state = camera.play([{"setup": setup, "dur": duration}])
+        return state["film"]["dots"]
+
+    first = frame(clouds, 0.5)
+    assert 0.50 < first["solid"]["temp"] < 0.60, first["solid"]["temp"]
+    assert frame(False, 0.1) == {}
+    assert frame(clouds, 0.5) == first, "Одинаковые сид и команды дали разные дубли"
+    after = frame(None, 0.5)
+    assert after["solid"]["temp"] == 0.9
+    for mode, cloud in after.items():
+        assert cloud["n"] == len(cloud["points"]) == 36 and cloud["rect"] == rect
+        assert all(0 <= x < 48 and 0 <= y < 32 for x, y, _ in cloud["points"]), mode
+        assert cloud["points"] != first[mode]["points"], mode
+    assert after["lattice"]["points"][::2] == first["lattice"]["points"][::2]
+    assert after["lattice"]["points"][1::2] != first["lattice"]["points"][1::2]
+    assert after["gas"]["dust"] != first["gas"]["dust"]
+    gas_y = [p[1] for p in after["gas"]["points"]]
+    assert min(gas_y) < 10 and max(gas_y) > 22
+    assert min(p[1] for p in after["liquid"]["points"]) >= 18
+    rising = [(a, b) for a, b in zip(first["bubbles"]["points"], after["bubbles"]["points"]) if b[1] < a[1]]
+    assert len(rising) > 10 and all(b[2] > a[2] for a, b in rising)
+
+    # Сразу после смены режима можно узнать каждую частицу на прежнем узле.
+    melting = frame([{"id": "solid", "mode": "liquid"}], 0)
+    for old, new in zip(after["solid"]["points"], melting["solid"]["points"]):
+        assert abs(new[0] - old[0]) < 1 and abs(new[1] - old[1]) < 1
+    melted = frame(None, 1)
+    assert melted["solid"]["mode"] == "liquid"
+    assert min(p[1] for p in melted["solid"]["points"]) >= 18
+    assert frame([], 0) == {}
+    still = frame([dict(clouds[4], drift=[0, 0])], 0.5)["lattice"]["points"]
+    assert still[::2] == first["lattice"]["points"][::2]
+    assert still[1::2] != first["lattice"]["points"][1::2]
+    assert frame(False, 0) == {}
+
+
 def check(godot, coop, port):
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
@@ -26,6 +72,10 @@ def check(godot, coop, port):
         before = [a.status() for a in actors]
         if coop:
             camera.wait("status.json", lambda s: len(s["diag"]["players"]) == 2)
+            _, client = actors[1].play([{"setup": {"dots": [{"id": "client", "mode": "gas"}]}, "dur": 0.1}])
+            assert "client" in client["film"]["dots"]
+            _, host = camera.play([{"dur": 0.1}])
+            assert not host.get("film", {}).get("dots")
         else:
             assert len(before[0]["diag"]["players"]) == 1
             time.sleep(0.35)
@@ -44,6 +94,7 @@ def check(godot, coop, port):
             assert st["film"]["gauges"]["t"] == 60, st["film"]
             _, st = camera.play([{"setup": {"gauge": False}, "dur": 0.1}])
             assert st["film"]["gauges"] == {}, st["film"]
+            check_dots(camera)
         for i, actor in enumerate(actors):
             actor.submit([{"keys": {("65" if i else "68"): True, "87": True}, "dur": 0.85}])
         after = [actor.result()[1] for actor in actors]
