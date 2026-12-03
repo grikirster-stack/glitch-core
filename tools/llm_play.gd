@@ -407,6 +407,9 @@ func _finish_batch(interrupted: Dictionary = {}) -> void:
 	if not _mprobe.is_empty():
 		ack["mprobe"] = _mprobe
 		_mprobe = []
+	if _launch_reply != "~":
+		ack["launch"] = _launch_reply
+		_launch_reply = "~"
 	_write_json("ack.json", ack)
 
 
@@ -2137,6 +2140,17 @@ func _setup(s: Dictionary) -> void:
 	if s.has("neuron_press") and ui.get("neuron") != null and ui.get("neuron").visible:
 		# Кнопка окна нейрона по имени: yes, no, reset, t-, t+, w-:грань, w+:грань (как ЛКМ).
 		ui.get("neuron").press(String(s["neuron_press"]))
+	if s.has("aboard") and game.voyage != null:
+		# Свой герой — в кабину котолёта (true, как E у дверцы) или наружу (false). У клиента
+		# «на борту» уходит хосту командой, как у живого игрока.
+		var rk = game.voyage.get("rocket")
+		if bool(s["aboard"]) and player.get("house") == null and rk != null and is_instance_valid(rk):
+			player.call("_enter_house", rk)
+		elif not bool(s["aboard"]) and player.get("house") != null:
+			player.call("_leave_house")
+	if s.has("launch") and game.voyage != null:
+		# Красная кнопка кабины (как E по ней): ответ — ack.launch ("" — пошёл отсчёт).
+		_launch_reply = String(game.voyage.request_launch(player))
 	# Пробы — только чтение: у клиента мир тот же (снимок хоста), их можно и на чужом сервере.
 	if s.has("mprobe"):
 		# Постройки в прямоугольнике [x0, y0, x1, y1]: вид, направление, включена (ack.mprobe).
@@ -2147,8 +2161,17 @@ func _setup(s: Dictionary) -> void:
 				continue
 			var mc: Vector2i = m.cell
 			if mc.x >= int(mr[0]) and mc.y >= int(mr[1]) and mc.x <= int(mr[2]) and mc.y <= int(mr[3]):
-				found.append({"cell": [mc.x, mc.y], "kind": String(m.kind), "dir": int(m.dir),
-					"on": m.get("on"), "mode": m.get("mode")})
+				var mi: Dictionary = {"cell": [mc.x, mc.y], "kind": String(m.kind), "dir": int(m.dir),
+					"on": m.get("on"), "mode": m.get("mode")}
+				# Что горит в схеме (съёмка, разбор дубля): нейрон, заслонка, горелка, маяк, смеситель.
+				for f in ["firing", "color", "active", "lit"]:
+					if m.get(f) != null:
+						mi[f] = m.get(f)
+				if m.has_method("is_open"):
+					mi["open"] = bool(m.call("is_open"))
+				if m.has_method("burning"):
+					mi["burning"] = bool(m.call("burning"))
+				found.append(mi)
 		_mprobe = found
 	if s.has("probe"):
 		# Карта тайлов прямоугольника [x0, y0, x1, y1] — строки id (ack.probe), для режиссёра.
@@ -2160,6 +2183,16 @@ func _setup(s: Dictionary) -> void:
 				row.append(world.get_tile(x, y))
 			rows.append(row)
 		_probe = {"at": [int(pr[0]), int(pr[1])], "rows": rows}
+	if s.has("beamprobe") and world.get("beams") != null:
+		# Лучи прямоугольника [x0, y0, x1, y1]: маска цвета в каждой клетке (ack.probe.beams).
+		var bp: Array = s["beamprobe"]
+		var brows: Array = []
+		for y in range(int(bp[1]), int(bp[3]) + 1):
+			var brow: Array = []
+			for x in range(int(bp[0]), int(bp[2]) + 1):
+				brow.append(int(world.get("beams").color_at(Vector2i(x, y))))
+			brows.append(brow)
+		_probe["beams"] = brows
 	if not root.get_node("Net").is_authority():
 		return
 	if s.has("peace"):
@@ -2173,6 +2206,42 @@ func _setup(s: Dictionary) -> void:
 		# Гондолу линии — к опоре [x, y] (подготовка кадра: кабина ждёт у станции, как после E).
 		if world.get("cableway") != null:
 			world.get("cableway").call_to(Vector2i(int(cc[0]), int(cc[1])))
+	if s.has("rocket") and game.voyage != null:
+		# Котолёт для кадра: {"near": [x, y], "to": биом, "fuel": 1} — собран на площадке
+		# рядом с клеткой, в трюме груз для «to», бак полон (склад, груз и последняя ночь — за
+		# кадром); false — убрать.
+		var v = game.voyage
+		var rs = s["rocket"]
+		if rs is Dictionary:
+			var near: Array = rs.get("near", [])
+			if near.size() == 2:
+				var pad: Vector2i = v.find_pad(Vector2i(int(near[0]), int(near[1])))
+				if pad.x >= 0:
+					v.rocket_cell = pad
+					v.rocket_build = 1.0
+			if rs.has("to"):
+				v.target = String(rs["to"])
+				v.loaded_for = String(rs["to"])
+			v.fuel = float(rs.get("fuel", 1.0))
+		else:
+			v.rocket_cell = Vector2i(-1, -1)
+		v.call("_sync_rocket_node")
+		v.changed.emit()
+	for ws in s.get("worm", []):
+		# Червь края в клетке (хост): {"at": [x, y], "hp": здоровье, "seed": n} — лава годится
+		# Огненному. Как сам он появляется (герой глубже WORM_DEPTH), кадру не дождаться.
+		var wsc: GDScript = load("res://scripts/entities/giant_worm.gd")
+		var wat: Array = ws.get("at", [0, 0])
+		var wm = wsc.call("create", world.cell_to_world(Vector2i(int(wat[0]), int(wat[1]))), int(ws.get("seed", 7)))
+		if ws.has("hp"):
+			wm.hp = float(ws["hp"])
+		world.add_world_node(wm)
+	if s.has("worm_sink"):
+		# Червь уходит в глубину (как побеждённый, но без рудного клубка и рыбок): кадр «уплыл».
+		for wn in get_nodes_in_group("worm"):
+			if is_instance_valid(wn) and wn.alive:
+				wn.state = wn.St.SINK
+				wn.set("_t", 0.0)
 	if s.has("npc_hide"):
 		# Спрятать жителей (номера Village.NPCS): у героя-«актёра» в деревне есть двойник.
 		for n in world.get("village_npcs"):
@@ -2317,6 +2386,8 @@ var _freeze_at: float = 0.3
 var _save_result: bool = false
 var _probe: Dictionary = {}
 var _mprobe: Array = []
+## Ответ красной кнопки котолёта (setup "launch") для ack; "~" — не жали.
+var _launch_reply: String = "~"
 
 
 

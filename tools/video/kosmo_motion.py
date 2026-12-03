@@ -81,6 +81,8 @@ OUTRO_SAY = "Понравились наши каникулы? Ставь лай
 OUTRO_CATS = ("tim_snow", "kira_snow")
 OUTRO_TIMES = (2.75, 3.7, 5.2)         # ЛАЙК, ПОДПИСКА, название канала (с начала концовки)
 END_SEGS = []                          # [(вид, секунды)] после последней главы: «dive», «card»…
+START_SEGS = []                        # [(вид, секунды)] перед первой главой (после заставки): «recap»…;
+                                       # или {"youtube": […], "shorts": […]} — свои для каждого монтажа
 END_MUSIC = {}                         # вид → стиль музыки (None — тишина)
 SPECIAL = {}                           # вид → функция кадра (renderer, seg, j, size) → Image
 NO_WHIP = set()                        # виды сегментов, в которые входим без хлыста
@@ -88,6 +90,7 @@ EXTRA_AUDIO = None                     # (tl, fx, sr) → звуки особы�
 EXTRA_VOICES = None                    # (tl) → [(время, ключ)] — реплики в особых сегментах
 LAST_SETTERS = set()                   # особые сегменты, чей кадр — «последний кадр» для следующих
 PROJECT_OVERLAY = None                 # (renderer, img, t, seg, j, cam, rect) — своя плашка ролика (глубиномер…)
+FLAKES = "snow"                        # частицы переднего плана: "snow" снежинки вниз, "embers" искры вверх
 
 
 def voice_file(key):
@@ -410,6 +413,9 @@ def build(mode="youtube"):
     if mode == "youtube":
         intro_n = int(round(ffprobe_dur(BRAND / "kirborgg_intro.mp4") * FPS))
         segs.append(Seg("intro", intro_n, chapter=-1, part="intro"))
+    starts = START_SEGS.get(mode, []) if isinstance(START_SEGS, dict) else START_SEGS
+    for kind, sec in starts:
+        segs.append(Seg(kind, int(round(sec * FPS)), chapter=-1, part=kind))
     main_from = len(segs)
     chapters = [dict(ch, clips=[dict(c) for c in ch["clips"]]) for ch in chapters]
     for ci, ch in enumerate(chapters):
@@ -810,13 +816,16 @@ class Renderer:
     def _flakes(self):
         rng = np.random.default_rng(7)
         out = []
+        embers = FLAKES == "embers"
         for k in range(14):
             r = rng.uniform(5, 20)
             im = Image.new("RGBA", (int(r * 4), int(r * 4)), (0, 0, 0, 0))
-            ImageDraw.Draw(im).ellipse((r, r, 3 * r, 3 * r), fill=(255, 255, 255, int(rng.uniform(70, 150))))
+            col = (255, int(rng.uniform(120, 200)), 60) if embers else (255, 255, 255)
+            ImageDraw.Draw(im).ellipse((r, r, 3 * r, 3 * r), fill=col + (int(rng.uniform(70, 150)),))
             im = im.filter(ImageFilter.GaussianBlur(r * 0.45))
+            vy = rng.uniform(0.03, 0.07)
             out.append({"im": im, "x": rng.uniform(0, 1), "y": rng.uniform(0, 1), "vx": rng.uniform(-0.01, 0.02),
-                        "vy": rng.uniform(0.03, 0.07), "depth": 1.2 + r / 10.0, "ph": rng.uniform(0, 6.28)})
+                        "vy": -vy * 0.8 if embers else vy, "depth": 1.2 + r / 10.0, "ph": rng.uniform(0, 6.28)})
         return out
 
     def draw_flakes(self, frame, t, cx, cy, z, alpha=1.0):

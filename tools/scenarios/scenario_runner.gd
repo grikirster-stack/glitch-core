@@ -44,6 +44,7 @@ const CI_SECONDS: Dictionary = {
 	"guide_chain": 32,
 	"campaign_input": 30,
 	"worm": 28,
+	"fire_worm_lava": 9,
 	"logic_blocks": 15,
 	"logic_io": 15,
 	"logic_time": 20,
@@ -658,6 +659,10 @@ const REGISTRY: Dictionary = {
 		"desc": "уголь → маяк жжёт эхо в 5 клетках за ≤ 5 с, за стеной молчит; урон/с и мкс кадра"},
 	"pharos_yellow": {"file": "pharos_yellow.gd", "title": "маяк под жёлтым", "timeout_ms": 30000,
 		"desc": "жёлтый луч на входе: свет ≥ 2.0 в 4 клетках, эхо рядом уходит в FLEE за 2 с"},
+	"pharos_adjacent": {"file": "pharos_adjacent.gd", "title": "маяк вплотную", "timeout_ms": 30000,
+		"desc": "маяк у горелки — красный, у смесителя — жёлтый прожектор, за заслонкой «ДА» — по тонкому лучу в бок"},
+	"fire_worm_lava": {"file": "fire_worm_lava.gd", "title": "Огненный червь в лаве", "timeout_ms": 40000,
+		"desc": "своя лава ему не свет, прожектор — свет; лава проходима только ему; плывёт к шумному герою и не пятится"},
 	"pharos_green": {"file": "pharos_green.gd", "title": "маяк под зелёным", "timeout_ms": 30000,
 		"desc": "медь → маяк чинит соседа 40 → 100 за ≤ 9 с и сам не теряет HP"},
 	# --- Свет: зеркало, смеситель, призма (ADR-005, #165) ---

@@ -1776,7 +1776,7 @@ func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 				if reach.has(c):
 					near.append(c)
 				elif absi(dy) <= WORM_SPAWN_DY and script.passable_for(c, st) \
-						and World.light_at(c) <= Balance.WORM_LIGHT_FEAR:
+						and script.scary_light(c, st) <= Balance.WORM_LIGHT_FEAR:
 					any.append(c)
 	var pool: Array[Vector2i] = near if not near.is_empty() else any
 	if pool.is_empty():
@@ -1825,7 +1825,7 @@ func _worm_reach(hc: Vector2i, st: Dictionary, script: GDScript) -> Dictionary:
 			if not script.passable_for(nc, st):
 				continue
 			q.append(nc)
-			if World.light_at(nc) <= Balance.WORM_LIGHT_FEAR:
+			if script.scary_light(nc, st) <= Balance.WORM_LIGHT_FEAR:
 				out[nc] = true
 	return out
 
