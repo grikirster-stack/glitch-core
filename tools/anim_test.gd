@@ -898,17 +898,20 @@ class Runner extends Node:
 	func _s_cat_trail() -> void:
 		var pts: Array = world_fx.cat_pts if world_fx != null else []
 		_ok("след кота длиннее пяти точек", pts.size() >= 5, "точек %d" % pts.size())
+		# Лента следа рисует все полосы радуги разом: цвета берём у неё, а не у точек.
 		var colors: Dictionary = {}
 		var stale: int = 0
 		var life: float = 1.5
 		var bal: Node = get_tree().root.get_node_or_null("Balance")
 		if bal != null:
 			life = float(bal.get("CAT_TRAIL_LIFE"))
+		if world_fx != null and world_fx.has_method("trail_band_colors"):
+			for band_color in world_fx.trail_band_colors():
+				colors[band_color] = true
 		for p in pts:
-			colors[p["color"]] = true
 			if float(p["t"]) > life:
 				stale += 1
-		_ok("след кота разноцветный", colors.size() >= 2, "цветов %d" % colors.size())
+		_ok("след кота — радуга из шести полос", colors.size() >= 6, "цветов %d" % colors.size())
 		var still: bool = not _trail_ref.is_empty() and world_fx != null and _trail_ref in world_fx.cat_pts
 		var aged: float = float(_trail_ref.get("t", -1.0)) if still else -1.0
 		var grew: float = aged - _trail_age0

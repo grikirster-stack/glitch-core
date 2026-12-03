@@ -91,7 +91,8 @@ var steams: Array = []
 var steam_vents: Array = []
 ## Дуги турели: {pts: PackedVector2Array, t, color}.
 var arcs: Array = []
-## След кота: {pos, t, color, light}. Свет живёт CAT_TRAIL_LIFE и гаснет вместе с точкой.
+## След кота: {pos, t, light}. Свет живёт CAT_TRAIL_LIFE и гаснет вместе с точкой.
+## Цвета у точки нет: лента рисует все шесть полос радуги разом (_on_trail_draw).
 var cat_pts: Array = []
 
 var show_power: bool = false:
@@ -477,11 +478,10 @@ func _on_pharos_fired(from: Vector2, to: Vector2, color: Color) -> void:
 	spawn_arc(from, to, color)
 
 
-## Точка следа кота (#176). Цвета — по кругу семи. Старше 30 — свет снимается.
+## Точка следа кота (#176). Старше 30 — свет снимается.
 func cat_trail(pos: Vector2) -> void:
-	var col: Color = Beams.COLOR[1 + (cat_pts.size() % 7)]
 	var light: Dictionary = World.add_light_source(pos, 24.0, Balance.CAT_TRAIL_LIGHT)
-	cat_pts.append({"pos": pos, "t": 0.0, "color": col, "light": light})
+	cat_pts.append({"pos": pos, "t": 0.0, "light": light})
 	while cat_pts.size() > CAT_TRAIL:
 		_drop_cat_point(0)
 	_dirty = true
@@ -699,7 +699,7 @@ static func _span_wall(s: Dictionary) -> bool:
 ## На 1280×720 при зуме 2.4 клетка ~38 px, линия луча 4 px — крест шире линии
 ## и читается без лупы. Меньше 8 px на этом кадре тонет в шапке луча.
 const BREAK_MARK_PX: float = 10.0
-## Белый крест: красный луч — золото (#FFD86E), белый от него далеко по каналам.
+## Белый крест: от красного луча (#FF5A52) и остальных цветных белый далеко по каналам.
 const BREAK_MARK: Color = Color(1.0, 1.0, 1.0, 1.0)
 
 
@@ -859,18 +859,30 @@ func set_glow_material(m: Material) -> void:
 		_mark_node.material = m
 
 
-## Ширина ленты следа, px. Было 2 (полилиния) — на зуме игры нитка, не шлейф.
-const TRAIL_WIDTH: float = 7.0
+## Ширина ленты следа, px: шесть полос радуги по 1,5 px. Было 2 (полилиния) — на зуме
+## игры нитка, потом 7 одним цветом на сегмент — пёстрый пунктир, а не радуга.
+const TRAIL_WIDTH: float = 9.0
 
 
-## Лента следа: прямоугольник на сегмент, цвет точки, альфа гаснет за 1,5 с.
-## Семь цветов идут по кругу — это и есть радуга за котом.
+## Цвета полос ленты сверху вниз — порядок радуги. Отдельной функцией: её же читает anim_test.
+static func trail_band_colors() -> Array[Color]:
+	var out: Array[Color] = []
+	for mask in Beams.RAINBOW:
+		out.append(Beams.COLOR[mask])
+	return out
+
+
+## Лента следа — радуга: шесть полос во всю длину (Beams.RAINBOW), красная сверху, альфа
+## гаснет за 1,5 с. Полосы — линии, а не многоугольники: тонкий четырёхугольник на коротком
+## сегменте движок не всегда может разбить на треугольники.
 func _on_trail_draw() -> void:
 	var n: int = cat_pts.size()
 	if n < 2:
 		return
 	var life: float = Balance.CAT_TRAIL_LIFE
-	var half: float = TRAIL_WIDTH * 0.5
+	var band_colors: Array[Color] = trail_band_colors()
+	var bands: int = band_colors.size()
+	var band_w: float = TRAIL_WIDTH / float(bands)
 	for i in range(n - 1):
 		var a: Vector2 = cat_pts[i]["pos"]
 		var b: Vector2 = cat_pts[i + 1]["pos"]
@@ -878,11 +890,15 @@ func _on_trail_draw() -> void:
 		if d.length_squared() < 0.25:
 			continue
 		var dir: Vector2 = d.normalized()
-		var side: Vector2 = Vector2(-dir.y, dir.x) * half
-		var col: Color = cat_pts[i]["color"]
-		col.a = clampf(1.0 - float(cat_pts[i]["t"]) / life, 0.0, 1.0)
-		_trail_node.draw_colored_polygon(PackedVector2Array([
-			a - side, a + side, b + side, b - side]), col)
+		var up: Vector2 = Vector2(-dir.y, dir.x)
+		if up.y > 0.0 or (is_zero_approx(up.y) and up.x > 0.0):
+			up = -up   # красная полоса сверху, куда бы кот ни летел
+		var alpha: float = clampf(1.0 - float(cat_pts[i]["t"]) / life, 0.0, 1.0)
+		for k in bands:
+			var off: Vector2 = up * (TRAIL_WIDTH * 0.5 - band_w * (float(k) + 0.5))
+			var col: Color = band_colors[k]
+			col.a = alpha
+			_trail_node.draw_line(a + off, b + off, col, band_w)
 
 
 ## Слой ореолов: свечение источников света под остальными эффектами.
