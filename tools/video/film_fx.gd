@@ -39,6 +39,91 @@ var dots: Dictionary[String, DotCloud] = {}
 var heat_areas: Dictionary[String, HeatArea] = {}
 var line_figures: Dictionary[String, LineFigure] = {}
 var sprites: Dictionary[String, ExperimentSprite] = {}
+## Свой WorldFX вне дерева: он хранит и старит только съёмочные дуги.
+## Их рисует film_fx своей пиксельной кистью на материале свечения.
+var _arc_fx: Node
+var _sky_flash: ColorRect
+var _bursts: Dictionary[int, Dictionary] = {}
+var _last_burst: Dictionary = {}
+
+
+## Один отправитель может сменить свой дубль, не сбивая серию другой камеры.
+func start_arc(value, source: int) -> Dictionary:
+	if not value is Dictionary:
+		return {}
+	var world: Node = get_node("/root/World")
+	var bounds := Rect2(0, 0, world.W, world.H)
+	var points: Array[Vector2] = []
+	for key in ["from", "to"]:
+		var xy = value.get(key)
+		if not LineFigure._pair(xy):
+			return {}
+		var cell := Vector2(xy[0], xy[1])
+		if not cell.is_finite() or not bounds.has_point(cell):
+			return {}
+		points.append((cell + Vector2(0.5, 0.5)) * float(world.TILE))
+	var tint = value.get("color", "#8CEBFF")
+	if not tint is String or not Color.html_is_valid(tint):
+		return {}
+	for key in ["n", "gap", "flash"]:
+		if value.has(key) and not ExperimentSprite._number(value[key]):
+			return {}
+	var spec := {"from": value.from, "to": value.to, "color": "#" + Color.html(tint).to_html(false),
+			"n": clampi(int(value.get("n", 1)), 1, 64), "gap": maxf(0.0, value.get("gap", 0.12)),
+			"flash": clampf(value.get("flash", 0.0), 0.0, 1.0)}
+	if _arc_fx == null:
+		_arc_fx = load("res://scripts/ui/world_fx.gd").new()
+	_last_burst = {"spec": spec, "from": points[0], "to": points[1], "fired": 0, "wait": 0.0}
+	_bursts[source] = _last_burst
+	_advance_burst(source, 0.0)
+	_update_sky_flash()
+	queue_redraw()
+	return spec
+
+
+func _advance_burst(source: int, delta: float) -> void:
+	var burst := _bursts[source]
+	var spec: Dictionary = burst.spec
+	burst.wait -= delta
+	while burst.wait <= 0.000001 and burst.fired < spec.n:
+		_arc_fx.spawn_arc(burst.from, burst.to, Color(spec.color))
+		burst.bolt = _arc_fx.arcs.back()
+		burst.bolt.flash = spec.flash
+		get_node("/root/Sfx").play_at("turret_zap", burst.to, -8.0)
+		burst.fired += 1
+		burst.wait += spec.gap
+	if burst.fired == spec.n:
+		_bursts.erase(source)
+
+
+func _update_sky_flash() -> void:
+	var strength := 0.0
+	for bolt in _arc_fx.arcs:
+		strength = maxf(strength, bolt.flash * (1.0 - float(bolt.t) / _arc_fx.ARC_LIFE))
+	if strength > 0.0 and _sky_flash == null:
+		var layer := CanvasLayer.new()
+		layer.layer = -1  # над SkyBackdrop, под миром и HUD
+		add_child(layer)
+		_sky_flash = ColorRect.new()
+		_sky_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_sky_flash)
+		_sky_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _sky_flash != null:
+		_sky_flash.color = Color(0.88, 0.95, 1.0, strength)
+		_sky_flash.visible = strength > 0.0
+
+
+func arc_state() -> Dictionary:
+	if _last_burst.is_empty():
+		return {}
+	var visible_now: bool = _arc_fx.arcs.has(_last_burst.bolt)
+	return _last_burst.spec.merged({"fired": _last_burst.fired, "visible": visible_now,
+			"flash_now": _sky_flash.color.a if _sky_flash != null else 0.0})
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_arc_fx):
+		_arc_fx.free()
 
 
 class DotCloud:
@@ -360,6 +445,11 @@ func dots_state() -> Dictionary:
 
 
 func _physics_process(delta: float) -> void:
+	if _arc_fx != null and (not _arc_fx.arcs.is_empty() or not _bursts.is_empty()):
+		_arc_fx._advance_effects(delta)
+		for source in _bursts.keys():
+			_advance_burst(source, delta)
+		_update_sky_flash()
 	for id in dots:
 		dots[id].advance(delta)
 	for id in heat_areas:
@@ -559,6 +649,12 @@ func _anchor(who: String) -> Vector2:
 
 func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
+	if _arc_fx != null and not _arc_fx.arcs.is_empty():
+		var cv := PixelCanvas.live(self)
+		for bolt in _arc_fx.arcs:
+			var k: float = 1.0 - float(bolt.t) / _arc_fx.ARC_LIFE
+			cv.draw_polyline(bolt.pts, Color(bolt.color, 0.65 * k), 3)
+			cv.draw_polyline(bolt.pts, Color(Color.WHITE, k), 1)
 	if not sprites.is_empty() or not line_figures.is_empty():
 		var canvas := PixelCanvas.live(self)
 		for id in sprites:
