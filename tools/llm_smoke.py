@@ -55,6 +55,42 @@ def check_dots(camera):
     assert frame(False, 0) == {}
 
 
+def check_glow(camera):
+    def frame(regions, duration):
+        setup = {} if regions is None else {"glow": regions}
+        ack, state = camera.play([{"setup": setup, "dur": duration}])
+        glow = state["film"]["glow"]
+        disk = camera.wait("status.json", lambda s: s.get("seq") == ack["seq"])
+        assert disk["film"]["glow"] == glow
+        return glow
+
+    def levels(state, name):
+        return {(x, y): t for x, y, t in state[name]["cells"]}
+
+    # До конца U-образного мостика по материалу четыре шага; справа отдельный островок.
+    path = [[0, 0], [0, 1], [1, 1], [2, 1], [2, 0], [4, 1]]
+    fast = {"id": "fast", "cells": path, "t": 0.1, "spread": {"from": [0, 0], "speed": 2, "to": 0.9}}
+    slow = dict(fast, id="slow", spread=dict(fast["spread"], speed=1))
+    panel = {"id": "panel", "rect": [10, 5, 11, 6], "t": 0, "to": 1, "sec": 1, "pulse": True}
+    state = frame([fast, slow, panel], 0.75)
+    hot = levels(state, "fast")
+    assert hot[0, 0] == 0.9 and 0.45 <= hot[0, 1] <= 0.57 and hot[1, 1] == 0.1, hot
+    cold = levels(state, "slow")
+    assert 0.65 <= cold[0, 0] <= 0.75 and cold[0, 1] == 0.1, cold
+    wall = levels(state, "panel")
+    assert set(wall) == {(10, 5), (11, 5), (10, 6), (11, 6)} and all(0.73 <= t <= 0.79 for t in wall.values())
+    assert state["panel"]["pulse"]
+    # Новая цель продолжает с текущего значения, даже если нагрев ещё идёт.
+    state = frame([{"id": "panel", "to": 0, "sec": 1, "pulse": False}], 0.5)
+    assert not state["panel"]["pulse"] and all(0.35 <= t <= 0.41 for t in levels(state, "panel").values())
+    assert levels(state, "fast")[2, 0] == 0.1
+    state = frame(None, 1.5)
+    assert set(levels(state, "panel").values()) == {0}
+    hot = levels(state, "fast")
+    assert hot[2, 0] == 0.9 and hot[4, 1] == 0.1 and levels(state, "slow")[2, 0] == 0.1
+    assert frame(False, 0) == {}
+
+
 def check(godot, coop, port):
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
@@ -72,10 +108,13 @@ def check(godot, coop, port):
         before = [a.status() for a in actors]
         if coop:
             camera.wait("status.json", lambda s: len(s["diag"]["players"]) == 2)
-            _, client = actors[1].play([{"setup": {"dots": [{"id": "client", "mode": "gas"}]}, "dur": 0.1}])
+            _, client = actors[1].play([{"setup": {"dots": [{"id": "client", "mode": "gas"}],
+                                                    "glow": [{"id": "wire", "cells": [[1, 0]], "t": 1}]}, "dur": 0.1}])
             assert "client" in client["film"]["dots"]
+            assert client["film"]["glow"]["wire"]["cells"] == [[1, 0, 1]]
             _, host = camera.play([{"dur": 0.1}])
             assert not host.get("film", {}).get("dots")
+            assert not host.get("film", {}).get("glow")
         else:
             assert len(before[0]["diag"]["players"]) == 1
             time.sleep(0.35)
@@ -95,6 +134,7 @@ def check(godot, coop, port):
             _, st = camera.play([{"setup": {"gauge": False}, "dur": 0.1}])
             assert st["film"]["gauges"] == {}, st["film"]
             check_dots(camera)
+            check_glow(camera)
         for i, actor in enumerate(actors):
             actor.submit([{"keys": {("65" if i else "68"): True, "87": True}, "dur": 0.85}])
         after = [actor.result()[1] for actor in actors]
