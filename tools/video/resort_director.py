@@ -1,6 +1,6 @@
 """Съёмка «Горнолыжный курорт»: два котика по сети строят курорт в снежном мире.
 
-Режиссёр управляет двумя процессами tools/llm_play.gd (хост Тим и клиент Кира) через
+Режиссёр управляет двумя процессами tools/llm_play.gd (хост Тим и клиент Кир) через
 файловый протокол (docs/llm-agent.md) и макросы харнесса: копать, ставить, строить
 столбом, лепить шейпером, ехать, прыгать. Хост пишет видео Movie Maker; клиент без окна
 идёт с ним кадр в кадр (--clock-out / --clock-in), чтобы часы игры у обоих совпадали.
@@ -204,11 +204,11 @@ def phase_setup(tim, kira, cam=True):
         ["Тим", I["STONE"], 99], ["Тим", I["SNOW"], 30], ["Тим", I["SHAPER"], 1], ["Тим", I["PYLON"], 2],
         ["Тим", I["CABLE"], 1], ["Тим", I["EMBER"], 1], ["Тим", I["LEVER"], 1], ["Тим", I["SKI_RENTAL"], 1],
         ["Тим", I["ELYTRA"], 1],
-        ["Кира", I["STONE"], 40], ["Кира", I["PYLON"], 2], ["Кира", I["CABLE"], 2], ["Кира", I["GONDOLA"], 1],
-        ["Кира", I["SCOREBOARD"], 1], ["Кира", I["ELYTRA"], 1],
+        ["Кир", I["STONE"], 40], ["Кир", I["PYLON"], 2], ["Кир", I["CABLE"], 2], ["Кир", I["GONDOLA"], 1],
+        ["Кир", I["SCOREBOARD"], 1], ["Кир", I["ELYTRA"], 1],
     ]
     tim.act([{"setup": {"time": 0.31, "freeze": True, "rested": True, "clear_inv": True, "give": give, "reveal": REVEAL, "fog": False,
-                        "teleport": [["Тим", *stand(*TIM_START)], ["Кира", *stand(*KIRA_START)]]}}], timeout=120)
+                        "teleport": [["Тим", *stand(*TIM_START)], ["Кир", *stand(*KIRA_START)]]}}], timeout=120)
     tim.act([{"setup": {"fish": 40, "skills": {"hp": 3, "dig": 3}}}], timeout=60)
     kira.act([{"setup": {"fish": 40, "skills": {"hp": 0, "dig": 3}}}], timeout=60)
     if cam:
@@ -267,7 +267,7 @@ def turn_ember(tim):
 
 
 def kira_build(kira, ev_pb, pit_all):
-    """Кира: котлован (весь, сверху вниз), нижняя станция P1, башня лифта, P2 и канат
+    """Кир: котлован (весь, сверху вниз), нижняя станция P1, башня лифта, P2 и канат
     над трамплином, гондола, табло."""
     check(kira, kira.act([{"dig": pit_all, "per": 4}], timeout=2400), "котлован", allow=len(pit_all))
     check(kira, kira.act([{"place": [list(P1)], "item": I["PYLON"]}]), "станция на дне")
@@ -307,6 +307,68 @@ def phase_build(tim, kira, probe):
 KEY_D, KEY_SPACE = 68, 32
 CAM_WIDE = {"at": [478.5 * 16, 40 * 16], "zoom": 1.1, "smooth": 3}
 MARKS = []   # (метка, кадр хоста, время) — для монтажа и озвучки
+VO = []      # [реплика, кадр хоста] — облачка героев в шоу
+RESULT = {}  # рекорды табло после заездов — для рассказчицы в монтаже
+VID = ROOT / "videos" / "ski-resort"
+
+# Реплики героев в шоу — облачками над говорящим (Кир — мальчик). Рассказчица и крючок
+# кладутся в монтаже (tools/video/ski_motion.py), их текст — там.
+LINES = {
+    "k01": "Курорт открыт! Чур, я первый! Мне санки!",
+    "t01": "А мне лыжи — они самые быстрые.",
+    "k02": "Ух ты, гондола сама остановилась у старта!",
+    "t02": "Включаю рычаг — теперь гондола будет ездить сама.",
+    "k03": "Поехали-и-и!",
+    "t03": "Здоровье у меня — три звезды. Смотри, как надо!",
+    "k04": "Я вернулся! Теперь у меня сноуборд, элитры и фейерверк!",
+    "t04": "Вот это курорт! Сохраняем карту — пусть на сервере катаются все!",
+}
+SPEAKER = {"t": "Тим", "k": "Кир"}
+SAY_COLORS = {"Тим": "#9070C0", "Кир": "#F2D24A"}
+VOICES = {
+    "n": {"voice_id": "Russian_BrightHeroine", "speed": 1.0, "pitch": 0},
+    "t": {"voice_id": "Russian_Bad-temperedBoy", "speed": 1.05, "pitch": 1},
+    "k": {"voice_id": "Spanish_EnergeticBoy", "speed": 1.0, "pitch": 0},
+}
+
+
+def vdur(key):
+    probe = ROOT / ".tools" / "ffmpeg" / "ffprobe.exe"
+    out = subprocess.run([str(probe), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                          str(VID / "voice" / f"{key}.mp3")], capture_output=True, text=True, check=True).stdout
+    return float(out.strip())
+
+
+def tts(lines=None, who_of=None):
+    """Голоса (MiniMax, ключ MINIMAX_API_KEY). Файлы с тем же голосом и текстом не перезаписываются."""
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import physics_tts as PT
+    lines = lines or LINES
+    done_file = VID / "voice" / "_done.json"
+    done = json.loads(done_file.read_text(encoding="utf-8")) if done_file.exists() else {}
+    key = None
+    for name, text in lines.items():
+        who = (who_of or {}).get(name, name[0])
+        out = VID / "voice" / f"{name}.mp3"
+        stamp = f"{VOICES[who]['voice_id']}|{text}"
+        if out.exists() and done.get(name) == stamp:
+            continue
+        key = key or PT.api_key()
+        out.write_bytes(PT.synth(text, VOICES[who], key))
+        done[name] = stamp
+        done_file.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("[tts]", name, out.stat().st_size, flush=True)
+
+
+def say(tim, key, pause=0.4):
+    """Реплика облачком над говорящим; хост ждёт длину голоса во времени игры."""
+    d = vdur(key)
+    ack = tim.act([{"setup": {"say": {"who": SPEAKER[key[0]], "text": LINES[key], "t": d + 1.0}}, "dur": 0.0},
+                   {"wait": max(0.05, d + pause)}])
+    VO.append([key, ack.get("start_frame")])
+    print(f"[vo] {key} frame={ack.get('start_frame')} {d:.1f} с", flush=True)
+    return ack
 
 
 def mark(tim, label):
@@ -385,66 +447,82 @@ def rent(cat, gear, side=-1):
 
 def phase_show(tim, kira):
     # 1. Вход: оба на перроне у Мурграда, прокат. Гондолу — вниз, к перрону.
-    tim.act([{"setup": {"teleport": [["Тим", *stand(451, LEDGE_ROW)], ["Кира", *stand(447, LEDGE_ROW)]],
+    tim.act([{"setup": {"teleport": [["Тим", *stand(451, LEDGE_ROW)], ["Кир", *stand(447, LEDGE_ROW)]],
                         "time": 0.31, "freeze": True, "reveal": REVEAL, "fog": False, "quiet_card": True,
-                        "rested": True, "cam": {"at": [449 * 16, 36 * 16], "zoom": 2.2, "smooth": 4}}}])
+                        "rested": True, "say_colors": SAY_COLORS,
+                        "cam": {"at": [449 * 16, 36 * 16], "zoom": 2.2, "smooth": 4}}}])
     tim.act([{"setup": {"skills": {"hp": 3, "dig": 3}}}])
     kira.act([{"setup": {"skills": {"hp": 0, "dig": 3}}}])
     tim.act([{"wait": 1.0}, {"use": list(P_A)}])   # позвать гондолу к перрону
     mark(tim, "прокат")
+    say(tim, "k01", pause=0.2)
     rent(kira, I["SLED"], -1)
+    say(tim, "t01", pause=0.2)
     rent(tim, I["SKIS"], 1)
     # 2. Подъём: оба в гондолу у перрона, наверх, выход у площадки старта.
     mark(tim, "гондола вверх")
     cam(tim, follow="Тим", zoom=2.0, smooth=4)
-    both(lambda: check(kira, kira.act([{"board": list(P_A), "max": 90}]), "Кира: села"),
+    both(lambda: check(kira, kira.act([{"board": list(P_A), "max": 90}]), "Кир: сел"),
          lambda: check(tim, tim.act([{"wait": 0.8}, {"board": list(P_A), "max": 90}]), "Тим: сел"))
-    both(lambda: check(kira, kira.act([{"ride": list(P_B), "max": 60}, {"goto": [449, 25], "sprint": False}]), "Кира: наверху"),
+    both(lambda: check(kira, kira.act([{"ride": list(P_B), "max": 60}, {"goto": [449, 25], "sprint": False}]), "Кир: наверху"),
          lambda: check(tim, tim.act([{"ride": list(P_B), "max": 60}, {"goto": [451, 25], "sprint": False}]), "Тим: наверху"))
+    say(tim, "k02", pause=0.3)
     # 3. Автоматика: Тим включает рычаг — огонёк светит в опору, гондола ходит сама.
     mark(tim, "рычаг")
+    say(tim, "t02", pause=0.0)
     check(tim, tim.act([{"goto": [LEVER[0] + 1, 25], "sprint": False}, {"use": list(LEVER)}, {"wait": 2.0}]), "Тим: рычаг")
     tim.act([{"goto": [452, 25], "sprint": False}])
-    # 4. Кира на санках: без прокачки здоровья — посадка на ровное больно, могилка.
-    mark(tim, "Кира едет")
-    cam(tim, follow="Кира", zoom=2.0, smooth=5)
+    # 4. Кир на санках: без прокачки здоровья — посадка на ровное больно, могилка.
+    say(tim, "k03", pause=0.0)
+    mark(tim, "Кир едет")
+    cam(tim, follow="Кир", zoom=2.0, smooth=5)
     ack_k = run_down(kira, I["SLED"])
     print("[kira] заезд:", ack_k.get("status", {}).get("player"), flush=True)
     time.sleep(1.0)
-    print("[табло]", tim.status().get("cable", {}).get("rec_last"), flush=True)
+    RESULT["kir_sled"] = tim.status().get("cable", {})
+    print("[табло]", RESULT["kir_sled"].get("rec_last"), flush=True)
     tim.act([{"wait": 4.0}])
-    mark(tim, "табло после Киры")
+    mark(tim, "табло после Кира")
     cam(tim, at=[(SCOREBOARD[0] + 6) * 16, 52 * 16], zoom=2.2, smooth=3)
     tim.act([{"wait": 3.0}])
     # 5. Тим на лыжах: здоровье прокачано — выжил, рекорд на табло.
-    mark(tim, "Тим едет")
     cam(tim, follow="Тим", zoom=2.0, smooth=5)
     tim.act([{"goto": [450, 25], "sprint": False}])
+    mark(tim, "Тим едет")
+    say(tim, "t03", pause=0.1)
     ack_t = run_down(tim, I["SKIS"])
     print("[tim] заезд:", ack_t.get("status", {}).get("player"), flush=True)
     cam(tim, at=[(SCOREBOARD[0] + 8) * 16, 52 * 16], zoom=2.2, smooth=3)
     mark(tim, "рекорд Тима")
     tim.act([{"wait": 5.0}])
-    # 6. Кира (Кир) вернулся (после могилки) — сноуборд и элитры: улетает и садится мягко.
+    RESULT["tim_skis"] = tim.status().get("cable", {})
+    print("[табло]", {k: RESULT["tim_skis"].get(k) for k in ("rec_jump", "rec_speed", "rec_last")}, flush=True)
+    # 6. Кир вернулся (после могилки) — сноуборд и элитры: улетает и садится мягко.
     deadline = time.time() + 120
     while kira.status().get("diag", {}).get("dead") and time.time() < deadline:
         time.sleep(1.0)
-    tim.act([{"setup": {"teleport": [["Кира", *stand(448, LEDGE_ROW)]],
-                        "give": [["Кира", I["ELYTRA"], 1], ["Кира", I["FIREWORK"], 3]]}}])
+    tim.act([{"setup": {"teleport": [["Кир", *stand(448, LEDGE_ROW)]],
+                        "give": [["Кир", I["ELYTRA"], 1], ["Кир", I["FIREWORK"], 3]]}}])
     kira.act([{"wait": 1.0}])
-    mark(tim, "Кира снова")
-    cam(tim, follow="Кира", zoom=2.2, smooth=5)
+    mark(tim, "Кир снова")
+    cam(tim, follow="Кир", zoom=2.2, smooth=5)
+    say(tim, "k04", pause=0.2)
     rent(kira, I["SNOWBOARD"], -1)
     check(kira, kira.act([{"board": list(P_A), "max": 120}, {"ride": list(P_B), "max": 90},
-                          {"goto": [450, 25], "sprint": False}]), "Кира: наверх")
-    mark(tim, "Кира летит")
+                          {"goto": [450, 25], "sprint": False}]), "Кир: наверх")
+    mark(tim, "Кир летит")
     ack_k2 = run_down(kira, I["SNOWBOARD"], elytra=True)
     print("[kira] полёт:", ack_k2.get("status", {}).get("player"), flush=True)
     kira.act([{"wait": 2.0}])
     # 7. Финал: оба у табло, общий план курорта, гондола ходит сама.
     mark(tim, "финал")
+    # Тим у края кадра на общем плане — его облачко резалось бы: реплика крупно, потом общий план.
+    cam(tim, follow="Тим", zoom=2.2, smooth=4)
+    tim.act([{"wait": 1.5}])
+    say(tim, "t04", pause=0.6)
     cam(tim, **CAM_WIDE)
-    tim.act([{"wait": 8.0}])
+    tim.act([{"wait": 4.0}])
+    RESULT["final"] = tim.status().get("cable", {})
     mark(tim, "конец")
 
 
@@ -454,10 +532,10 @@ RAW = ROOT / "videos" / "ski-resort" / "raw"
 
 
 def launch(load=None, movie=None, fps=30, port=24813):
-    """Хост Тим (снежный мир сида 31337 или сохранение load) и клиент Кира. С movie хост
+    """Хост Тим (снежный мир сида 31337 или сохранение load) и клиент Кир. С movie хост
     пишет видео, клиент идёт с ним кадр в кадр (--clock-out / --clock-in)."""
     tim = Cat("tim", "Тим", BASE / "tim", "host")
-    kira = Cat("kira", "Кира", BASE / "kira", "client")
+    kira = Cat("kira", "Кир", BASE / "kira", "client")
     clock = BASE / "clock.txt"
     if clock.exists():
         clock.unlink()
@@ -484,6 +562,8 @@ def run_part(take, part, mode):
     if movie is not None and movie.exists():
         movie.unlink()
     MARKS.clear()
+    VO.clear()
+    RESULT.clear()
     state = {"take": take, "part": part}
     tim, kira = launch(load=None if part == "build" else "resort_movie_built", movie=movie,
                        fps=15 if part == "build" else 30)
@@ -498,12 +578,14 @@ def run_part(take, part, mode):
             tim.act([{"wait": 4.0}, {"setup": {"save": "resort_movie_built"}}])
             mark(tim, "сохранено")
         else:
-            tim.act([{"hud": True}])
+            tim.act([{"hud": False}])
             phase_show(tim, kira)
             tim.act([{"setup": {"save": "ski_resort"}}])
         state["ok"] = not state.get("build_errors")
     finally:
         state["marks"] = list(MARKS)
+        state["vo"] = list(VO)
+        state["result"] = dict(RESULT)
         (RAW / f"{take}_{part}_marks.json").write_text(json.dumps(state, ensure_ascii=False, indent=1),
                                                        encoding="utf-8")
         for c in (kira, tim):
@@ -516,7 +598,11 @@ def main():
     ap.add_argument("--mode", choices=["fast", "movie"], default="fast")
     ap.add_argument("--take", default="take1")
     ap.add_argument("--part", choices=["build", "show", "all"], default="all")
+    ap.add_argument("--tts", action="store_true", help="только голоса реплик (MiniMax)")
     a = ap.parse_args()
+    if a.tts:
+        tts()
+        return
     parts = ["build", "show"] if a.part == "all" else [a.part]
     for p in parts:
         st = run_part(a.take, p, a.mode)

@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -47,28 +48,33 @@ def synth(text, voice, key):
         "voice_setting": {"voice_id": voice["voice_id"], "speed": voice["speed"], "vol": 1.0, "pitch": voice["pitch"]},
         "audio_setting": {"sample_rate": 32000, "bitrate": 128000, "format": "mp3", "channel": 1},
     }
-    last = ""
-    for host in HOSTS:
-        request = urllib.request.Request(
-            host + "/v1/t2a_v2",
-            data=json.dumps(body).encode("utf-8"),
-            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=120) as response:
-                answer = json.loads(response.read())
-        except urllib.error.HTTPError as error:
-            last = f"{host}: HTTP {error.code}"
-            continue
-        except Exception as error:  # noqa: BLE001
-            last = f"{host}: {type(error).__name__}"
-            continue
-        base = answer.get("base_resp") or {}
-        audio = (answer.get("data") or {}).get("audio")
-        if base.get("status_code") == 0 and audio:
-            return bytes.fromhex(audio)
-        last = f"{host}: {base.get('status_code')} {base.get('status_msg')}"
-    raise RuntimeError("MiniMax не ответил звуком: " + last)
+    errors = []
+    # Частые запросы подряд сервис иногда отбивает (лимит) — тогда пауза и ещё попытка.
+    for attempt in range(4):
+        if attempt:
+            time.sleep(8 * attempt)
+        errors = []
+        for host in HOSTS:
+            request = urllib.request.Request(
+                host + "/v1/t2a_v2",
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=120) as response:
+                    answer = json.loads(response.read())
+            except urllib.error.HTTPError as error:
+                errors.append(f"{host}: HTTP {error.code}")
+                continue
+            except Exception as error:  # noqa: BLE001
+                errors.append(f"{host}: {type(error).__name__}")
+                continue
+            base = answer.get("base_resp") or {}
+            audio = (answer.get("data") or {}).get("audio")
+            if base.get("status_code") == 0 and audio:
+                return bytes.fromhex(audio)
+            errors.append(f"{host}: {base.get('status_code')} {base.get('status_msg')}")
+    raise RuntimeError("MiniMax не ответил звуком: " + "; ".join(errors))
 
 
 def main(voice_dir, lines_file):

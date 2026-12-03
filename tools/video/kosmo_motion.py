@@ -587,7 +587,7 @@ def _events(tl):
             ev.append((sg.t0 + 0.1, sg.t0 + sg.n / FPS - 0.1, "fast", {"text": sg.clip.get("fast_label", "×2")}))
     # Рапид — «шшш» и удар на приземлении.
     for sg in segs:
-        if sg.kind != "raw":
+        if sg.kind != "raw" or sg.clip.get("quiet_speed"):
             continue
         for f0, f1, sp in sg.clip.get("speed", []):
             if sp < 1:
