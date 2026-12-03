@@ -810,8 +810,13 @@ func on_tick(dt: float) -> void:
 		var fuel: float = Game.voyage.fuel
 		if raid_step < 2 and fuel >= [0.35,0.72][raid_step]:
 			raid_step += 1
-			Game.voyage._spawn_raid(1,1)
-			announce("Тени идут!","Тени справа, у уступа!" if raid_step==1 else "Тени у двери котолёта!",pos("east") if raid_step==1 else pos("land"))
+			# Враги приходят по нарастающей: сначала новый враг один, потом оба вместе.
+			if raid_step == 1:
+				Game.voyage._spawn_raid(1,0)
+				announce("Котик-ниндзя!","Он заколдован и бросает звёздочки. Отбей звёздочку взмахом лапы!",pos("east"))
+			else:
+				Game.voyage._spawn_raid(1,1)
+				announce("Тени идут!","Тень и ниндзя у двери котолёта!",pos("land"))
 	if chapter == 5 and stage == 2 and not found.has("home") and _count("home").x >= 3:
 		found.home = true
 		_schedule_checkpoint()
