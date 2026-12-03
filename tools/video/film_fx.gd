@@ -28,6 +28,11 @@ var bubbles: Array = []
 ## шрифтом с тёмной обводкой, появляются плавно.
 var tags: Array = []
 
+## Приборы в мире (научпоп, #452): градусник, стрелочный прибор, компас, «усики»
+## электроскопа. В игре нет температуры, тока и зарядов — число в кадре ведёт режиссёр.
+## id → {kind, at (px мира), min, max, value, to, rate, unit, label, color, t}.
+var gauges: Dictionary = {}
+
 ## Ореол Стража (ролик «Страж рассвета»): кольцо красных ламп вокруг клетки-«головы».
 ## Лампы зажигаются по очереди, пока горит постройка-источник (нейрон — firing), и гаснут,
 ## когда она гаснет. {"at": [x, y], "src": [x, y], "n": 12, "r": 13.0, "force": true|false}.
@@ -124,6 +129,54 @@ func set_tags(list: Array) -> void:
 				"color": Color(String(e.get("color", "#FFFFFF"))), "t": 0.0})
 
 
+## Приборы: список {id, kind, at: [x, y], min, max, value, to, sec, unit, label, color}
+## или false — убрать все. Запись с тем же id меняет прибор, а не создаёт второй.
+## kind: thermo — столбик; dial — стрелка; compass — value в градусах от «вверх»;
+## leaves — раскрытие листочков 0…1. to и sec — плавный ход к значению за время игры.
+func set_gauges(list) -> void:
+	if not (list is Array) or (list as Array).is_empty():
+		gauges.clear()
+		return
+	for e in list:
+		var id: String = String(e.get("id", "g"))
+		var fresh: bool = not gauges.has(id)
+		var g: Dictionary = gauges.get(id, {"kind": "thermo", "at": Vector2.ZERO, "min": 0.0, "max": 100.0,
+				"value": 0.0, "to": 0.0, "rate": 0.0, "unit": "", "label": "", "color": Color("#FF6A4D"), "t": 0.0})
+		for k in ["kind", "unit", "label"]:
+			if e.has(k):
+				g[k] = String(e[k])
+		for k in ["min", "max"]:
+			if e.has(k):
+				g[k] = float(e[k])
+		if e.has("at"):
+			g["at"] = Vector2(float(e["at"][0]) * 16.0, float(e["at"][1]) * 16.0)
+		if e.has("color"):
+			g["color"] = Color(String(e["color"]))
+		if e.has("value"):
+			g["value"] = float(e["value"])
+			g["to"] = float(e["value"])
+			g["rate"] = 0.0
+		elif fresh:
+			g["value"] = float(g["min"])
+			g["to"] = float(g["min"])
+		if e.has("to"):
+			g["to"] = float(e["to"])
+			if e.has("sec") and float(e["sec"]) > 0.0:
+				g["rate"] = absf(float(g["to"]) - float(g["value"])) / float(e["sec"])
+			else:
+				g["value"] = float(g["to"])
+				g["rate"] = 0.0
+		gauges[id] = g
+
+
+## Показания приборов для статуса харнесса: id → значение.
+func gauges_state() -> Dictionary:
+	var out: Dictionary = {}
+	for id in gauges:
+		out[id] = snappedf(float(gauges[id]["value"]), 0.01)
+	return out
+
+
 ## Кот-актёр: tree уже есть, кот создан Game.cat_hatch_at. Сам он больше не летает.
 func take_cat(c: Node2D) -> void:
 	cat = c
@@ -142,6 +195,11 @@ func _process(delta: float) -> void:
 		b["t"] = float(b["t"]) + delta
 	for g in tags:
 		g["t"] = float(g["t"]) + delta
+	for id in gauges:
+		var gg: Dictionary = gauges[id]
+		gg["t"] = float(gg["t"]) + delta
+		if float(gg["rate"]) > 0.0:
+			gg["value"] = move_toward(float(gg["value"]), float(gg["to"]), float(gg["rate"]) * delta)
 	bubbles = bubbles.filter(func(b): return float(b["t"]) < float(b["life"]))
 	_steer_cat(delta)
 	_sync_glow()
@@ -217,11 +275,79 @@ func _draw() -> void:
 				Color(0.08, 0.07, 0.1, 0.78 * a))
 		draw_string(font, Vector2(roundf(p.x), roundf(p.y)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE,
 				Color(Color(g["color"]), a))
+	for id in gauges:
+		_draw_gauge(font, gauges[id])
 	for b in bubbles:
 		var at: Vector2 = _anchor(String(b["who"]))
 		if not at.is_finite():
 			continue
 		_bubble(font, b, at - global_position)
+
+
+## Плашка с текстом по центру точки p (как у подписей): значение и подпись прибора.
+func _plate(font: Font, p: Vector2, txt: String, col: Color, a: float) -> void:
+	if txt == "":
+		return
+	var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE).x
+	var q: Vector2 = Vector2(roundf(p.x - tw * 0.5), roundf(p.y))
+	draw_rect(Rect2(q.x - 2.0, q.y - TAG_SIZE + 1.0, roundf(tw) + 4.0, TAG_SIZE + 2.0), Color(0.08, 0.07, 0.1, 0.78 * a))
+	draw_string(font, q, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE, Color(col, a))
+
+
+## Прибор (#452). Рисунок — пиксельный, в размерах мира: клетка — 16 px.
+func _draw_gauge(font: Font, g: Dictionary) -> void:
+	var a: float = clampf(float(g["t"]) / 0.3, 0.0, 1.0)
+	var c: Vector2 = (Vector2(g["at"]) - global_position).round()
+	var lo: float = float(g["min"])
+	var hi: float = float(g["max"])
+	var v: float = float(g["value"])
+	var k: float = clampf((v - lo) / maxf(0.0001, hi - lo), 0.0, 1.0)
+	var ink: Color = Color(C_EDGE, a)
+	var paper: Color = Color(C_PAPER, a)
+	var col: Color = Color(Color(g["color"]), a)
+	var num: String = ("%d" % roundi(v)) if hi - lo >= 20.0 else ("%.1f" % v)
+	var below: float = 22.0
+	match String(g["kind"]):
+		"dial":
+			draw_rect(Rect2(c.x - 16.0, c.y - 12.0, 32.0, 23.0), ink)
+			draw_rect(Rect2(c.x - 15.0, c.y - 11.0, 30.0, 21.0), paper)
+			var pivot: Vector2 = c + Vector2(0.0, 7.0)
+			for i in 7:
+				var ta: float = lerpf(-1.05, 1.05, float(i) / 6.0)
+				var td: Vector2 = Vector2(sin(ta), -cos(ta))
+				draw_line(pivot + td * (12.0 if i % 3 == 0 else 13.5), pivot + td * 15.5, ink, 1.0)
+			var na: float = lerpf(-1.05, 1.05, k)
+			draw_line(pivot, pivot + Vector2(sin(na), -cos(na)) * 14.0, col, 1.5)
+			draw_circle(pivot, 2.0, ink)
+			_plate(font, c + Vector2(0.0, 20.0), num + String(g["unit"]), Color.WHITE, a)
+			below = 29.0
+		"compass":
+			draw_circle(c, 12.0, ink)
+			draw_circle(c, 11.0, paper)
+			var ca: float = deg_to_rad(v)
+			var cd: Vector2 = Vector2(sin(ca), -cos(ca))
+			draw_line(c, c + cd * 9.0, Color(0.9, 0.25, 0.2, a), 2.5)
+			draw_line(c, c - cd * 9.0, Color(0.3, 0.5, 0.9, a), 2.5)
+			draw_circle(c, 1.5, ink)
+		"leaves":
+			draw_line(c + Vector2(0.0, -10.0), c + Vector2(0.0, 2.0), ink, 2.0)
+			draw_circle(c + Vector2(0.0, -14.0), 4.5, ink)
+			draw_circle(c + Vector2(0.0, -14.0), 3.5, col)
+			var sp: float = 0.06 + 0.8 * k
+			for s in [-1.0, 1.0]:
+				draw_line(c + Vector2(0.0, 2.0), c + Vector2(0.0, 2.0) + Vector2(sin(sp) * s, cos(sp)) * 14.0, col, 2.0)
+		_:
+			draw_rect(Rect2(c.x - 4.0, c.y - 20.0, 8.0, 34.0), ink)
+			draw_rect(Rect2(c.x - 3.0, c.y - 19.0, 6.0, 32.0), paper)
+			draw_circle(c + Vector2(0.0, 15.0), 6.5, ink)
+			draw_circle(c + Vector2(0.0, 15.0), 5.5, col)
+			var h: float = 4.0 + 26.0 * k
+			draw_rect(Rect2(c.x - 1.5, c.y + 12.0 - h, 3.0, h), col)
+			for i in 6:
+				draw_rect(Rect2(c.x + 4.0, c.y + 9.0 - float(i) * 5.2, 3.0 if i % 5 == 0 else 2.0, 1.0), ink)
+			_plate(font, c + Vector2(16.0, -4.0), num + String(g["unit"]), Color.WHITE, a)
+			below = 29.0
+	_plate(font, c + Vector2(0.0, below), String(g["label"]), Color(C_PAPER), a)
 
 
 ## Ореол: лампы по кругу. Тёмные — бордовые стекляшки; горящие — оранжевое ядро,
