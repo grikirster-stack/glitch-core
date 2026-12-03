@@ -10,6 +10,31 @@ import time
 from llm_session import PlayerSession
 
 
+def check_npc_hide(camera, coop):
+    def frame(setup):
+        _, state = camera.play([{"setup": setup, "dur": 0.6}])
+        return state["npcs"]
+
+    def hidden(residents):
+        return {n["idx"] for n in residents if not n["visible"]}
+
+    def on_set(n):
+        x, y = n["cell"]
+        return 325 <= x <= 403 and 0 <= y <= 60  # площадка T09 и ближайшие дома на лугу
+
+    day = frame({"time": 0.30, "freeze": True})
+    nearby = [n["idx"] for n in day if on_set(n)]
+    assert set(nearby) == {0, 1, 4} and not hidden(day), day
+    for setup in ({"npc_hide": nearby}, {"time": 0.80}, {"time": 0.30}):
+        residents = frame(setup)
+        assert hidden(residents) == set(nearby)
+        assert not any(n["visible"] and on_set(n) for n in residents)
+    if not coop:
+        assert hidden(frame({"test_regenerate_world": True})) == set(nearby)
+    assert hidden(frame({"npc_hide": [1]})) == {1}
+    assert not hidden(frame({"npc_hide": [], "freeze": False}))
+
+
 def check_dots(camera):
     rect = [350, 36, 353, 38]  # 48 × 32 px
     clouds = [{"id": mode, "mode": mode, "rect": rect, "n": 36}
@@ -324,6 +349,7 @@ def check(godot, coop, port):
         assert ack["interrupted"]["started"] == 0 and not st["panel"]["open"]
         ack, st = actor.play([{"ui_key": 73}], if_deaths=1)
         assert "interrupted" not in ack and st["panel"]["open"]
+        check_npc_hide(camera, coop)
         for actor in actors:
             log = actor.log.read_text(encoding="utf-8")
             assert "SCRIPT ERROR" not in log and "ERROR:" not in log, log[-1600:]
