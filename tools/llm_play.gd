@@ -795,8 +795,9 @@ func _write_status() -> Dictionary:
 				var progress: Array = game.village[i]
 				var q: Dictionary = village.quest(i, int(progress[0]))
 				npcs.append({"cell": [cc.x, cc.y], "idx": i, "name": village.npc_name(i),
-					"near": bool(n.near), "say": str(n.say_text), "quest": {"level": progress[0],
-					"delivered": progress[1], "item": q.item, "name": _item_name(q.item), "need": q.need}})
+					"visible": n.is_visible_in_tree(), "near": bool(n.near), "say": str(n.say_text),
+					"quest": {"level": progress[0], "delivered": progress[1], "item": q.item,
+							"name": _item_name(q.item), "need": q.need}})
 	st["npcs"] = npcs
 	if hud != null:
 		var at_v = _raw(hud, "card_at")
@@ -2262,11 +2263,8 @@ func _setup(s: Dictionary) -> void:
 			if is_instance_valid(wn) and wn.alive:
 				wn.state = wn.St.SINK
 				wn.set("_t", 0.0)
-	if s.has("npc_hide"):
-		# Спрятать жителей (номера Village.NPCS): у героя-«актёра» в деревне есть двойник.
-		for n in world.get("village_npcs"):
-			if is_instance_valid(n):
-				n.visible = not (s["npc_hide"] as Array).has(int(n.index))
+	if s.get("npc_hide") is Array:
+		_set_hidden_npcs(s["npc_hide"])
 	for b in s.get("build", []):
 		# Постройка напрямую, как редактор карты: [x, y, вид, направление, режим].
 		var bc: Vector2i = Vector2i(int(b[0]), int(b[1]))
@@ -2392,6 +2390,7 @@ func _setup(s: Dictionary) -> void:
 
 var _freeze_time: bool = false
 var _film_fx: Node2D = null
+var _hidden_npcs: Array[int] = []
 var _rested: bool = false
 ## Сонные герои (setup "sleepy") и их усталость — выше «устал», лежанка примет.
 var _sleepy: Array = []
@@ -2409,6 +2408,28 @@ var _mprobe: Array = []
 ## Ответ красной кнопки котолёта (setup "launch") для ack; "~" — не жали.
 var _launch_reply: String = "~"
 
+
+
+func _set_hidden_npcs(indices: Array) -> void:
+	_hidden_npcs.clear()
+	for id in indices:
+		# JSON читает номера как float, а Array.has различает float и int.
+		if (id is int or id is float) and id == int(id):
+			_hidden_npcs.append(int(id))
+	for npc in world.village_npcs:
+		if is_instance_valid(npc):
+			npc.visible = not _hidden_npcs.has(npc.index)
+	if not _hidden_npcs.is_empty() and not node_added.is_connected(_hide_new_npc):
+		node_added.connect(_hide_new_npc)
+	elif _hidden_npcs.is_empty() and node_added.is_connected(_hide_new_npc):
+		node_added.disconnect(_hide_new_npc)
+
+
+## При пересоздании деревни у нового узла тот же номер жителя.
+func _hide_new_npc(node: Node) -> void:
+	var script: Script = node.get_script()
+	if script != null and script.get_global_name() == &"VillageCat" and _hidden_npcs.has(node.index):
+		node.hide()
 
 
 ## Узел съёмки (облачка, кот-актёр) — один на процесс, в мире.
