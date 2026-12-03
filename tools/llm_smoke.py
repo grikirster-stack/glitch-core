@@ -1,5 +1,6 @@
 """Проверка настоящих процессов llm_play, включая двух независимо управляемых котов."""
 import argparse
+import math
 import sys
 from contextlib import ExitStack
 from pathlib import Path
@@ -158,6 +159,53 @@ def check_sprites(camera):
     assert frame(False, 0) == {}
 
 
+def check_say_style(camera):
+    speech = "Солнце греет землю, а лучи согревают воду и котиков на крыше"
+    assert len(speech) == 60
+    player = camera.status()["player"]
+    who = player["nick"]
+    x = round(player["pos"][0])
+
+    def frame(setup, duration=0.1):
+        _, state = camera.play([{"setup": setup, "dur": duration}])
+        return state, state["film"]["bubbles"][who]
+
+    def inside(bubble, start, end):
+        left, right = bubble["bounds"]
+        assert start <= left < right <= end, bubble
+        assert bubble["tip"] == [x - 1, x + 1], bubble
+        assert max(map(len, bubble["lines"])) <= 18
+
+    say = {"who": who, "text": speech, "t": 12}
+    _, default = frame({"say": say})
+    assert default["bounds"][0] < x - 3 and abs(sum(default["bounds"]) / 2 - x) <= 1
+    _, left = frame({"say_style": {"cols": 18, "clamp": [x - 3, x + 115]}, "say": say})
+    inside(left, x - 3, x + 115)
+    assert left["bounds"][0] == x - 3 and " ".join(left["lines"]) == speech
+    _, right = frame({"say_style": {"clamp": [x - 115, x + 3]}})
+    inside(right, x - 115, x + 3)
+    assert right["bounds"][1] == x + 3
+
+    # Центральный кроп 404×720 из 1280×720. Границы пересчитываются при движении камеры.
+    crop = [438 / 1280, 842 / 1280]
+    for offset in (55, -55):
+        state, bubble = frame({"cam": {"at": [x + offset, player["pos"][1]], "zoom": 3.4, "smooth": 0},
+                               "say_style": {"clamp": crop}}, 1)
+        cam = state["cam"]
+        half = 202 / cam["zoom"]  # половина кропа логического кадра 1280×720
+        lo, hi = math.ceil(cam["pos"][0] - half), math.floor(cam["pos"][0] + half)
+        inside(bubble, lo, hi)
+        assert bubble["bounds"][0] == lo if offset > 0 else bubble["bounds"][1] == hi
+
+    word = "Ш" * 60
+    _, narrow = frame({"say_style": {"clamp": [x - 3, x + 42]}, "say": {**say, "text": word}})
+    inside(narrow, x - 3, x + 42)
+    assert "".join(narrow["lines"]) == word
+    _, reset = frame({"say_style": False, "say": say, "cam": {"zoom": 1}})
+    assert reset == default
+    camera.play([{"setup": {"hush": True}, "dur": 0}])
+
+
 def check_arc(camera):
     def frame(setup, duration):
         ack, state = camera.play([{"setup": setup, "dur": duration}])
@@ -245,6 +293,7 @@ def check(godot, coop, port):
             check_lines(camera)
             check_sprites(camera)
             check_arc(camera)
+            check_say_style(camera)
         for i, actor in enumerate(actors):
             actor.submit([{"keys": {("65" if i else "68"): True, "87": True}, "dur": 0.85}])
         after = [actor.result()[1] for actor in actors]

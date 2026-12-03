@@ -75,6 +75,18 @@ var _load_slot: String = ""
 var _footing_note: String = ""
 
 
+## MovieWriter выбирает размер AVI до _initialize(), ещё при создании SceneTree.
+func _init() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--res="):
+			var wh := arg.trim_prefix("--res=").split("x")
+			if wh.size() == 2 and int(wh[0]) > 0 and int(wh[1]) > 0:
+				_res = Vector2i(int(wh[0]), int(wh[1]))
+	if not Engine.get_write_movie_path().is_empty():
+		ProjectSettings.set_setting("display/window/size/window_width_override", _res.x)
+		ProjectSettings.set_setting("display/window/size/window_height_override", _res.y)
+
+
 func _initialize() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 	root.position = Vector2i(-10000, -10000)
@@ -121,11 +133,9 @@ func _initialize() -> void:
 		elif a.begins_with("--load="):
 			# Хост: загрузить сохранение (слот save_<слот>.sav в данных игры) — как «Загрузить» в лобби.
 			_load_slot = a.substr(7)
-		elif a.begins_with("--res="):
-			var wh: PackedStringArray = a.substr(6).split("x")
-			if wh.size() == 2:
-				_res = Vector2i(int(wh[0]), int(wh[1]))
 	root.size = _res
+	if _res.x < _res.y:
+		root.content_scale_size = _res
 	if _role not in ["single", "host", "client"] or (_step and _role != "single"):
 		push_error("Ожидание между кадрами (--step) доступно только в одиночной игре; проверьте --mp.")
 		quit(2)
@@ -673,7 +683,8 @@ func _write_status() -> Dictionary:
 	if _film_fx != null and is_instance_valid(_film_fx):
 		st["film"] = {"gauges": _film_fx.call("gauges_state"), "dots": _film_fx.call("dots_state"),
 				"glow": _film_fx.call("glow_state"), "lines": _film_fx.call("lines_state"),
-				"sprites": _film_fx.call("sprites_state"), "arc": _film_fx.call("arc_state")}
+				"sprites": _film_fx.call("sprites_state"), "arc": _film_fx.call("arc_state"),
+				"bubbles": _film_fx.call("bubbles_state")}
 	if player != null and is_instance_valid(player):
 		var pos: Vector2 = player.global_position
 		st["life"] = {"deaths": _deaths, "last_death_cell": _death_cell,
@@ -2073,6 +2084,8 @@ func _setup(s: Dictionary) -> void:
 			invops.send(load("res://scripts/net/net_codec.gd").InvOp.SKILLS, {"v": _skills_db.pack(sk)})
 		player.hp = player.max_hp()
 	# --- Съёмка роликов (tools/video/film_fx.gd): облачка реплик, вход в дом, телескоп.
+	if s.has("say_style"):
+		_film().set_say_style(s["say_style"])
 	if s.has("say_colors"):
 		for k in s["say_colors"]:
 			_film().edge_colors[String(k)] = Color(String(s["say_colors"][k]))

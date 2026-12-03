@@ -25,6 +25,8 @@ var game: Node = null
 var edge_colors: Dictionary = {}
 ## Облачка: {who, lines, chars, t, life}.
 var bubbles: Array = []
+var _say_cols := 0  # исходный перенос по словам до COLS
+var _say_clamp := Vector2(-INF, INF)
 ## Подписи к блокам (научпоп): {"at": Vector2 мир, "text", "color": Color, "t"} — мелким
 ## шрифтом с тёмной обводкой, появляются плавно.
 var tags: Array = []
@@ -312,12 +314,36 @@ func say(who: String, text: String, life: float) -> void:
 	bubbles = bubbles.filter(func(b): return String(b["who"]) != who)
 	if text.strip_edges() == "":
 		return
-	var lines: PackedStringArray = _wrap(text, COLS)
-	var chars: int = 0
-	for l in lines:
-		chars += l.length()
-	bubbles.append({"who": who, "lines": lines, "chars": chars, "t": 0.0,
-			"life": maxf(life, float(chars) / TYPE_CPS + 1.0)})
+	var b := {"who": who, "text": text, "t": 0.0, "life": life}
+	_shape_bubble(b, _say_bounds())
+	bubbles.append(b)
+
+
+func set_say_style(style) -> void:
+	if style is bool and not style:
+		_say_cols = 0
+		_say_clamp = Vector2(-INF, INF)
+	elif style is Dictionary:
+		if ExperimentSprite._number(style.get("cols")) and int(style.cols) >= 1:
+			_say_cols = int(style.cols)
+		var span = style.get("clamp")
+		if span is bool and not span:
+			_say_clamp = Vector2(-INF, INF)
+		elif LineFigure._pair(span):
+			var bounds := Vector2(span[0], span[1])
+			if bounds.is_finite() and bounds.x < bounds.y:
+				_say_clamp = bounds
+
+
+## Границы в локальных пикселях слоя. Доли кадра следуют за камерой и зумом.
+func _say_bounds() -> Vector2:
+	if _say_clamp.x >= 0.0 and _say_clamp.y <= 1.0:
+		var view := get_viewport_rect()
+		var inv := get_global_transform_with_canvas().affine_inverse()
+		var left := inv * Vector2(view.position.x + view.size.x * _say_clamp.x, 0)
+		var right := inv * Vector2(view.position.x + view.size.x * _say_clamp.y, 0)
+		return Vector2(ceilf(left.x), floorf(right.x))
+	return Vector2(ceilf(_say_clamp.x - global_position.x), floorf(_say_clamp.y - global_position.x))
 
 
 func hush() -> void:
@@ -807,25 +833,74 @@ func _draw_halo() -> void:
 		_tile_overlay.draw_rect(Rect2(p - Vector2(0.5, 1.0), Vector2(2.0, 2.0)), Color("#8E2A22").lerp(Color("#FFD9A0"), k))
 
 
+func _shape_bubble(b: Dictionary, bounds: Vector2) -> void:
+	var limit := bounds.y - bounds.x - 12.0  # два поля по 4 px и две рамки по 2 px
+	if b.get("limit") == limit and b.get("cols") == _say_cols:
+		return
+	var lines := _wrap(b.text, _say_cols, limit)
+	var w: float = 0.0
+	var chars := 0
+	for l in lines:
+		w = maxf(w, _text_width(l))
+		chars += l.length()
+	b.life = maxf(b.life, float(chars) / TYPE_CPS + 1.0)
+	b.merge({"limit": limit, "cols": _say_cols, "lines": lines, "w": w}, true)
+
+
+func _bubble_rect(b: Dictionary, at: Vector2) -> Rect2:
+	var bounds := _say_bounds()
+	_shape_bubble(b, bounds)
+	var h: float = LINE_H * b.lines.size() + 4.0
+	var width := roundf(float(b.w) + 8.0)
+	if width + 4.0 > bounds.y - bounds.x:
+		return Rect2()  # даже одна буква с рамкой не помещается
+	var x := clampf(roundf(at.x - float(b.w) * 0.5 - 4.0), bounds.x + 2.0, bounds.y - width - 2.0)
+	return Rect2(x, roundf(at.y - h - 3.0), width, h)
+
+
+func bubbles_state() -> Dictionary:
+	var state := {}
+	for b in bubbles:
+		var at := _anchor(b.who)
+		if at.is_finite():
+			var rect := _bubble_rect(b, at - global_position)
+			if rect.has_area():
+				var border := rect.grow(2)
+				var tip := _tail_step(rect, at.x - global_position.x, 1)
+				state[b.who] = {"lines": b.lines, "bounds": [border.position.x + global_position.x,
+						border.end.x + global_position.x], "tip": [tip.position.x + global_position.x,
+						tip.end.x + global_position.x] if tip.has_area() else []}
+	return state
+
+
+func _tail_step(r: Rect2, speaker_x: float, half_width: int) -> Rect2:
+	var border := r.grow(2)
+	var x := roundf(speaker_x)
+	if x < border.position.x or x > border.end.x:
+		return Rect2()
+	var left := maxf(x - half_width, border.position.x)
+	var right := minf(x + half_width, border.end.x)
+	return Rect2(left, r.end.y + (2 if half_width == 1 else 0), right - left, half_width)
+
+
 func _bubble(font: Font, b: Dictionary, at: Vector2) -> void:
+	var r := _bubble_rect(b, at)
+	if not r.has_area():
+		return
 	var t: float = float(b["t"])
 	var life: float = float(b["life"])
 	var a: float = clampf(minf(t / FADE, (life - t) / FADE), 0.0, 1.0)
-	var shown: int = int(t * TYPE_CPS)
 	var lines: PackedStringArray = b["lines"]
-	var w: float = 0.0
-	for l in lines:
-		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
-	var h: float = LINE_H * float(lines.size()) + 4.0
-	var r: Rect2 = Rect2(roundf(at.x - w * 0.5 - 4.0), roundf(at.y - h - 3.0), roundf(w + 8.0), h)
 	var edge: Color = edge_colors.get(String(b["who"]), C_EDGE)
 	draw_rect(r.grow(2.0), Color(C_EDGE, a))
 	draw_rect(r.grow(1.0), Color(edge, a))
 	draw_rect(r, Color(C_PAPER, a))
 	# Хвостик к говорящему: две ступеньки.
-	draw_rect(Rect2(roundf(at.x) - 2.0, r.end.y, 4.0, 2.0), Color(edge, a))
-	draw_rect(Rect2(roundf(at.x) - 1.0, r.end.y + 2.0, 2.0, 1.0), Color(edge, a))
-	var left: int = shown
+	for step in [2, 1]:
+		var tail := _tail_step(r, at.x, step)
+		if tail.has_area():
+			draw_rect(tail, Color(edge, a))
+	var left := int(t * TYPE_CPS)
 	for k in lines.size():
 		var l: String = lines[k]
 		if left <= 0:
@@ -836,16 +911,31 @@ func _bubble(font: Font, b: Dictionary, at: Vector2) -> void:
 				part, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(C_INK, a))
 
 
-static func _wrap(text: String, cols: int) -> PackedStringArray:
+static func _text_width(text: String) -> float:
+	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+
+
+static func _wrap(text: String, cols: int, limit: float) -> PackedStringArray:
+	var split_long := cols > 0 or not is_inf(limit)
+	if cols == 0:
+		cols = COLS
 	var out: PackedStringArray = PackedStringArray()
 	var line: String = ""
 	for word in text.split(" ", false):
-		if line == "":
-			line = word
-		elif line.length() + 1 + word.length() <= cols:
-			line += " " + word
-		else:
+		if not line.is_empty():
+			var joined := line + " " + word
+			if joined.length() <= cols and (is_inf(limit) or _text_width(joined) <= limit):
+				line = joined
+				continue
 			out.append(line)
+		if split_long and (word.length() > cols or _text_width(word) > limit):
+			line = ""
+			for ch in word:
+				if not line.is_empty() and (line.length() >= cols or _text_width(line + ch) > limit):
+					out.append(line)
+					line = ""
+				line += ch
+		else:
 			line = word
 	if line != "":
 		out.append(line)

@@ -79,13 +79,11 @@ class Shoot:
         print("[log]", *row, flush=True)
 
 
-PORTRAIT = None              # {"cx": столбец центра площадки} — вертикальный дубль 540×960
-
-
 class Cat(CD.Cat):
     """Ждём ответа не дольше пяти минут: клиент изредка замирает на файле часов записи."""
 
     lost = False
+    portrait_center = None   # столбец центра площадки в вертикальном дубле
 
     def act(self, actions, timeout=300, **extra):
         return super().act(actions, timeout=timeout, **extra)
@@ -108,11 +106,11 @@ def stand(x, ground=G + 1):
 
 def cam(tim, at=None, zoom=None, follow=None, smooth=4):
     c = {"smooth": smooth}
-    if PORTRAIT and at is not None:
+    if tim.portrait_center is not None and at is not None:
         # Узкий кадр: площадка по центру, облачка не режутся краем; горизонт ниже середины.
-        x = at[0] if (zoom or 0) >= 4.0 else min(max(at[0], PORTRAIT["cx"] - 0.6), PORTRAIT["cx"] + 0.6)
+        x = at[0] if (zoom or 0) >= 4.0 else min(max(at[0], tim.portrait_center - 0.6), tim.portrait_center + 0.6)
         at = (x, at[1] - 2.0)
-    if PORTRAIT and zoom is not None and zoom < 4.0:
+    if tim.portrait_center is not None and zoom is not None and zoom < 4.0:
         zoom = 3.0
     if at is not None:
         c["at"] = [at[0] * 16, at[1] * 16]
@@ -187,10 +185,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("episode")
     ap.add_argument("--mode", choices=["fast", "movie"], default="fast")
-    ap.add_argument("--take", default="a1")
+    ap.add_argument("--take")
     ap.add_argument("--quick", action="store_true", help="реплики по 0,3 с — проверить действия")
     ap.add_argument("--portrait", action="store_true", help="вертикальный дубль 540×960 для Shorts")
     a = ap.parse_args()
+    if a.take is None:
+        a.take = "a1_portrait" if a.portrait else "a1"
     if a.episode == "recon":
         base = ROOT / ".work" / "physics" / "run" / "recon"
         tim, kir = launch(base)
@@ -218,11 +218,12 @@ def main():
     movie = shoot.raw / f"{a.take}.avi" if a.mode == "movie" else None
     if movie is not None and movie.exists():
         movie.unlink()
-    global PORTRAIT
-    PORTRAIT = {"cx": ep.CENTER} if a.portrait else None
     tim, kir = launch(shoot.base, movie=movie, res="540x960" if a.portrait else "1280x720")
     state = {"take": a.take, "episode": a.episode, "portrait": a.portrait}
     try:
+        if a.portrait:
+            tim.portrait_center = ep.CENTER
+            tim.act([{"setup": {"say_style": {"cols": 18, "clamp": [0, 1]}}, "dur": 0}])
         ep.run(shoot, tim, kir)
         state["ok"] = True
     finally:
