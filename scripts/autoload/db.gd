@@ -797,6 +797,12 @@ func find_recipe_for(item_id: int) -> Dictionary:
 # Какую клетку показать, решает World.cell_atlas() по соседям и глубине:
 # id тайла, сохранение и сеть от вариантов не зависят (ADR-003 § 8).
 
+## Настил мастерской (тайл STEEL): шов досок и медный гвоздик. Ушко терминала изнутри.
+const PLANK_SEAM: Color = Color("#8E5A3A")
+const PLANK_NAIL: Color = Color("#C98A4B")
+const TERMINAL_EAR: Color = Color("#F2A8B8")
+const TERMINAL_BACK: Color = Color("#4A4650")
+
 ## Палитра: PAL.spore из tools/style_concepts.gd, железо — из PAL.reef.
 const PAL: Dictionary = {
 	# поверхность: глина, лишайник
@@ -2130,14 +2136,21 @@ func _paint_built(t: Image, id: int, rng: RandomNumberGenerator) -> void:
 	var fr: Color = pal("frame")
 	match id:
 		IDs.T.STEEL:
-			# Пол базы: кремовая эмаль, жёлтая полоса, заклёпки рамы.
-			_rect(t, 0, 0, 16, 16, mt)
+			# Настил мастерской котиков: две кремовые доски, шов между ними, один стык на
+			# верхней доске и медные гвоздики. Раньше это была плита базы людей — эмаль
+			# с жёлтой полосой разметки и заклёпками рамы (аудит декабря 2026, § 2).
+			var plank: Color = mt.lerp(pal("hazard"), 0.16)
+			var seam: Color = md.lerp(PLANK_SEAM, 0.35)
+			_rect(t, 0, 0, 16, 16, plank)
 			_rect(t, 0, 0, 16, 1, mh)
-			_rect(t, 0, 15, 16, 1, md)
-			_rect(t, 15, 0, 1, 16, md)
-			_rect(t, 0, 6, 16, 2, pal("hazard").lerp(mt, 0.25))
-			for q in [Vector2i(2, 3), Vector2i(13, 3), Vector2i(2, 12), Vector2i(13, 12)]:
-				t.set_pixel(q.x, q.y, fr)
+			_rect(t, 0, 7, 16, 1, seam)
+			_rect(t, 0, 8, 16, 1, plank.lightened(0.35))
+			_rect(t, 0, 15, 16, 1, seam)
+			_rect(t, 5, 1, 1, 6, seam)
+			for q in [Vector2i(2, 3), Vector2i(8, 3), Vector2i(13, 3), Vector2i(3, 11), Vector2i(12, 11)]:
+				t.set_pixel(q.x, q.y, PLANK_NAIL)
+			for q in [Vector2i(10, 5), Vector2i(11, 5), Vector2i(6, 13), Vector2i(7, 13)]:
+				t.set_pixel(q.x, q.y, plank.darkened(0.08))
 		IDs.T.PANEL:
 			# Стенная панель: рёбра эмали на тёмном.
 			_rect(t, 0, 0, 16, 16, md)
@@ -2153,14 +2166,27 @@ func _paint_built(t: Image, id: int, rng: RandomNumberGenerator) -> void:
 			for q in [Vector2i(2, 2), Vector2i(13, 2), Vector2i(2, 13), Vector2i(13, 13)]:
 				t.set_pixel(q.x, q.y, mh)
 		IDs.T.TERMINAL:
-			_rect(t, 0, 0, 16, 16, md)
-			_rect(t, 0, 0, 16, 1, mh)
-			_rect(t, 2, 2, 12, 8, pal("screen"))
-			for l in 3:
-				_rect(t, 3, 3 + l * 2, rng.randi_range(3, 9), 1, pal("screen_hi"))
-			_rect(t, 3, 12, 2, 2, pal("hazard"))
-			_rect(t, 7, 12, 2, 2, fr)
-			_rect(t, 11, 12, 2, 2, fr)
+			# Терминал котиков: ушки над корпусом, экран со строчками и кнопка-лапка.
+			# Был серый ящик с экраном — пульт базы людей. Тайл твёрдый, поэтому остаётся
+			# сплошным квадратом (ADR-003, проверка V1): ушки — светлые на тёмной верхней
+			# полосе, а не вырез в прозрачность.
+			_rect(t, 0, 0, 16, 4, TERMINAL_BACK)
+			for ear_x in [1, 10]:
+				_rect(t, ear_x, 2, 5, 2, mh)
+				_rect(t, ear_x + 1, 1, 3, 1, mh)
+				_rect(t, ear_x + 2, 0, 1, 1, mh)
+				_rect(t, ear_x + 2, 1, 1, 3, TERMINAL_EAR)
+			_rect(t, 0, 4, 16, 12, md)
+			_rect(t, 0, 4, 16, 1, mh)
+			_rect(t, 2, 6, 12, 5, pal("screen"))
+			for l in 2:
+				_rect(t, 3, 7 + l * 2, rng.randi_range(4, 9), 1, pal("screen_hi"))
+			# Лапка: подушечка и три пальчика.
+			_rect(t, 3, 13, 3, 2, pal("hazard"))
+			for toe_x in [2, 4, 6]:
+				t.set_pixel(toe_x, 12, pal("hazard"))
+			_rect(t, 9, 13, 2, 2, fr)
+			_rect(t, 12, 13, 2, 2, fr)
 		IDs.T.RELAY_CORE:
 			_rect(t, 0, 0, 16, 16, fr)
 			_rect(t, 1, 1, 14, 14, md)
