@@ -1,5 +1,5 @@
 extends Node2D
-## Съёмка роликов (tools/llm_play.gd): реплики, приборы, частицы, тепло, линии поля и кот-«актёр».
+## Съёмка роликов (tools/llm_play.gd): реплики, приборы, частицы, тепло, линии поля, реквизит и кот-«актёр».
 ## Харнесс создаёт этот узел в процессе, который получил команду съёмки.
 ##
 ## Облачко — как у жителей Мурграда (VillageCat): светлая плашка с хвостиком, текст
@@ -38,6 +38,7 @@ var gauges: Dictionary = {}
 var dots: Dictionary[String, DotCloud] = {}
 var heat_areas: Dictionary[String, HeatArea] = {}
 var line_figures: Dictionary[String, LineFigure] = {}
+var sprites: Dictionary[String, ExperimentSprite] = {}
 
 
 class DotCloud:
@@ -365,6 +366,32 @@ func _physics_process(delta: float) -> void:
 		heat_areas[id].elapsed += delta
 	for id in line_figures:
 		line_figures[id].advance(delta)
+	for id in sprites:
+		sprites[id].advance(delta)
+
+
+func set_sprites(list) -> void:
+	if (list is bool and not list) or (list is Array and list.is_empty()):
+		sprites.clear()
+		return
+	if not list is Array:
+		return
+	for entry in list:
+		if not entry is Dictionary:
+			continue
+		var id := String(entry.get("id", "sprite"))
+		var sprite: ExperimentSprite = sprites.get(id)
+		if sprite == null:
+			sprite = ExperimentSprite.new()
+		if sprite.configure(entry):
+			sprites[id] = sprite
+
+
+func sprites_state() -> Dictionary:
+	var out := {}
+	for id in sprites:
+		out[id] = sprites[id].state()
+	return out
 
 
 func set_lines(list) -> void:
@@ -532,8 +559,13 @@ func _anchor(who: String) -> Vector2:
 
 func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
-	if not line_figures.is_empty():
+	if not sprites.is_empty() or not line_figures.is_empty():
 		var canvas := PixelCanvas.live(self)
+		for id in sprites:
+			var sprite := sprites[id]
+			draw_set_transform((sprite.cell * 16.0 - global_position).round(), 0.0, Vector2.ONE * sprite.size_factor)
+			sprite.draw(canvas)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		for id in line_figures:
 			line_figures[id].draw(canvas, global_position)
 	for id in dots:
@@ -994,3 +1026,277 @@ class LineFigure:
 				cv.draw_line(center + Vector2(-1, 1), center + Vector2(1, -1), color)
 			else:
 				cv.draw_rect(Rect2(center, Vector2.ONE), color)
+
+
+## Реквизит опытов. Размеры рисунков заданы в пикселях мира при scale=1.
+class ExperimentSprite:
+	const DEFAULTS := {
+		"wheel": {"spin": 0.0}, "frame": {"spin": 0.0}, "coil": {"magnet": -1.0},
+		"ring": {"swing": 0.0, "cut": false}, "atom": {"n": 3, "speed": 0.25},
+		"drop": {"wet": 0.0}, "aurora": {"k": 1.0}, "screw": {"turn": 1}, "filament": {"heat": 0.0},
+	}
+	const OUT := Color("#2A1E24")
+	const STEEL := Color("#C8CED8")
+	const SHADE := Color("#7A8290")
+	const COPPER := Color("#D9783C")
+	const AMBER := Color("#FFC48A")
+	const RED := Color("#F27464")
+	const BLUE := Color("#509EE0")
+	const MINT := Color("#8CF0E0")
+	const CREAM := Color("#FFF4EA")
+	const ACCEL := 2.0  # оборотов/с² для колеса
+	var kind := ""
+	var cell := Vector2.ZERO
+	var size_factor := 1.0
+	var params: Dictionary = {}
+	var phase := 0.0  # обороты
+	var spin_now := 0.0
+
+	static func _number(v) -> bool:
+		return (v is int or v is float) and is_finite(float(v))
+
+	func configure(e: Dictionary) -> bool:
+		var new_kind = e.get("kind", kind)
+		if not new_kind is String or not DEFAULTS.has(new_kind):
+			return false
+		var xy = e.get("at", [cell.x, cell.y])
+		var zoom = e.get("scale", size_factor)
+		if not (xy is Array and xy.size() == 2 and _number(xy[0]) and _number(xy[1])):
+			return false
+		if not _number(zoom) or zoom <= 0 or (e.has("angle") and not _number(e.angle)):
+			return false
+		var next: Dictionary = (params if new_kind == kind else DEFAULTS[new_kind]).duplicate()
+		for key in next:
+			if not e.has(key):
+				continue
+			var value = e[key]
+			if key == "cut":
+				if not value is bool:
+					return false
+			elif not _number(value):
+				return false
+			match key:
+				"magnet", "swing": next[key] = clampf(value, -1.0, 1.0)
+				"wet", "k", "heat": next[key] = clampf(value, 0.0, 1.0)
+				"n": next[key] = maxi(0, int(value))
+				"turn": next[key] = signf(value)
+				_: next[key] = value
+		if new_kind != kind:
+			phase = 0.0
+			spin_now = 0.0
+		if new_kind == "frame" and e.has("angle"):
+			phase = fposmod(float(e.angle) / 360.0, 1.0)
+			if not e.has("spin"):
+				next.spin = 0.0
+		kind = new_kind
+		cell = Vector2(xy[0], xy[1])
+		size_factor = zoom
+		params = next
+		return true
+
+	func advance(dt: float) -> void:
+		var turns := 0.0
+		match kind:
+			"wheel":
+				var before := spin_now
+				var ramp := minf(dt, absf(float(params.spin) - before) / ACCEL)
+				spin_now = move_toward(before, params.spin, ACCEL * dt)
+				turns = 0.5 * (before + spin_now) * ramp + spin_now * (dt - ramp)
+			"frame": turns = params.spin * dt
+			"atom": turns = params.speed * dt
+			"screw": turns = params.turn * dt
+			"aurora": turns = 0.1 * dt
+			_: return
+		phase = fposmod(phase + turns, 1.0)
+
+	func state() -> Dictionary:
+		var result := params.duplicate()
+		result.merge({"kind": kind, "at": [snappedf(cell.x, 0.0001), snappedf(cell.y, 0.0001)], "scale": size_factor})
+		if kind in ["wheel", "frame", "atom", "screw"]:
+			result["angle"] = fposmod(snappedf(phase * 360.0, 0.01), 360.0)
+		if kind == "wheel":
+			result["spin_now"] = snappedf(spin_now, 0.001)
+		if kind == "aurora":
+			result["phase"] = snappedf(phase, 0.001)
+		return result
+
+	func draw(cv: PixelCanvas) -> void:
+		match kind:
+			"wheel": _wheel(cv)
+			"frame": _frame(cv)
+			"coil": _coil(cv)
+			"ring": _ring(cv)
+			"atom": _atom(cv)
+			"drop": _drop(cv)
+			"aurora": _aurora(cv)
+			"screw": _screw(cv)
+			"filament": _filament(cv)
+
+	static func _box(cv: PixelCanvas, rect: Rect2, color: Color) -> void:
+		cv.draw_rect(rect.grow(1), OUT)
+		cv.draw_rect(rect, color)
+
+	static func _disc(cv: PixelCanvas, center: Vector2, radius: float, color: Color) -> void:
+		cv.draw_circle(center, radius + 1.0, OUT)
+		cv.draw_circle(center, radius, color)
+
+	static func _stroke(cv: PixelCanvas, pts: PackedVector2Array, color: Color, width := 1.0) -> void:
+		cv.draw_polyline(pts, OUT, width + 2.0)
+		cv.draw_polyline(pts, color, width)
+
+	static func _face(cv: PixelCanvas, pts: PackedVector2Array, color: Color) -> void:
+		cv.draw_colored_polygon(pts, color)
+		var edge := pts.duplicate()
+		edge.append(pts[0])
+		cv.draw_polyline(edge, OUT)
+
+	static func _ellipse(center: Vector2, radii: Vector2, tilt := 0.0, a := 0.0, b := TAU) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		var steps := maxi(4, ceili(absf(b - a) * maxf(radii.x, radii.y) / 1.5))
+		for j in range(steps + 1):
+			var p := Vector2.from_angle(lerpf(a, b, float(j) / steps)) * radii
+			pts.append(center + p.rotated(tilt))
+		return pts
+
+	func _wheel(cv: PixelCanvas) -> void:
+		_stroke(cv, [Vector2(-9, 15), Vector2.ZERO, Vector2(9, 15)], SHADE, 3)
+		_box(cv, Rect2(-12, 14, 24, 3), STEEL)
+		_stroke(cv, _ellipse(Vector2.ZERO, Vector2(9, 9)), COPPER, 2)
+		for i in 8:
+			var u := Vector2.from_angle(TAU * (phase + i / 8.0))
+			var v := Vector2(-u.y, u.x)
+			cv.draw_line(Vector2.ZERO, u * 10, AMBER)
+			var blade := COPPER.lerp(AMBER, 0.25 - u.y * 0.25)
+			_face(cv, [u * 8, u * 14 - v * 3, u * 16 + v, u * 11 + v * 3], blade)
+			cv.draw_line(u * 14 - v * 2, u * 15 + v, AMBER)
+		_disc(cv, Vector2.ZERO, 3.5, STEEL)
+		cv.draw_rect(Rect2(-1, -1, 2, 2), OUT)
+
+	func _frame(cv: PixelCanvas) -> void:
+		_box(cv, Rect2(-21, -10, 6, 16), RED)
+		_box(cv, Rect2(15, -10, 6, 16), BLUE)
+		cv.draw_rect(Rect2(-20, -9, 2, 12), RED.lightened(0.35))
+		cv.draw_rect(Rect2(16, -9, 2, 12), BLUE.lightened(0.35))
+		_stroke(cv, [Vector2(0, -13), Vector2(0, 14)], SHADE)
+		# Вид под небольшим углом: при повороте рамка видна с ребра.
+		var side := Vector2(11 * cos(phase * TAU), 3 * sin(phase * TAU))
+		var top := Vector2(0, -9)
+		var bottom := Vector2(0, 5)
+		_stroke(cv, [bottom - side, top - side, top + side, bottom + side, bottom - side], COPPER, 2)
+		cv.draw_line(top + side, bottom + side, AMBER)
+		var axle := Vector2(0, 11)
+		for i in 2:
+			var a := phase * TAU + i * PI
+			cv.draw_line(bottom + side * cos(i * PI) * 0.3, axle + Vector2(4 * cos(a), 0), COPPER)
+			_stroke(cv, _ellipse(axle, Vector2(6, 3), 0, a + 0.19, a + PI - 0.19), AMBER, 2)
+		_box(cv, Rect2(-11, 10, 4, 3), SHADE)
+		_box(cv, Rect2(7, 10, 4, 3), SHADE)
+
+	func _coil(cv: PixelCanvas) -> void:
+		_stroke(cv, [Vector2(-10, 8.5), Vector2(-15, 11), Vector2(-19, 11)], COPPER)
+		_stroke(cv, [Vector2(10, 8.5), Vector2(14, 11), Vector2(18, 11)], AMBER)
+		# Дальние полувитки проходят за магнитом, ближние перекрывают его.
+		for layer in 2:
+			if layer == 1:
+				var x := 17.0 * float(params.magnet)
+				_box(cv, Rect2(x - 9, -3, 18, 6), RED)
+				cv.draw_rect(Rect2(x, -3, 9, 6), BLUE)
+				cv.draw_line(Vector2(x - 8, -2), Vector2(x + 7, -2), CREAM)
+			for i in 5:
+				var cx := -10.0 + 4.0 * i
+				var pts := _ellipse(Vector2(cx, 0), Vector2(3.0, 8.5), 0.0, PI * (layer + 0.5), PI * (layer + 1.5))
+				for j in pts.size():
+					pts[j].x += 2.0 * (layer + float(j) / (pts.size() - 1))
+				_stroke(cv, pts, AMBER if layer == 1 else COPPER, 2)
+
+	func _ring(cv: PixelCanvas) -> void:
+		var pivot := Vector2(0, -15)
+		var center := pivot + Vector2(0, 21).rotated(-0.65 * float(params.swing))
+		var rim := Vector2(8, 8)
+		_stroke(cv, [pivot, center - Vector2(0, 8)], STEEL)
+		_box(cv, Rect2(-5, -17, 10, 3), SHADE)
+		var gap := 0.45 if params.cut else 0.0
+		_stroke(cv, _ellipse(center, rim, 0.0, gap, TAU - gap), COPPER, 3)
+		cv.draw_polyline(_ellipse(center, rim, 0.0, PI, 1.6 * PI), AMBER)
+
+	func _atom(cv: PixelCanvas) -> void:
+		var n: int = params.n
+		var orbits := mini(3, n)
+		var radii := Vector2(15, 6)
+		for orbit in orbits:
+			_stroke(cv, _ellipse(Vector2.ZERO, radii, orbit * PI / orbits), SHADE)
+		_disc(cv, Vector2(1, -2), 3, AMBER)
+		_disc(cv, Vector2(-2, 1), 3, RED)
+		_disc(cv, Vector2(2, 2), 2, COPPER)
+		for i in n:
+			var tilt := (i % orbits) * PI / orbits
+			var pos := (Vector2.from_angle(TAU * (phase + float(i) / n)) * radii).rotated(tilt)
+			_disc(cv, pos, 2.2, MINT)
+			cv.draw_rect(Rect2(pos.round() - Vector2.ONE, Vector2.ONE), CREAM)
+
+	func _drop(cv: PixelCanvas) -> void:
+		_box(cv, Rect2(-22, 10, 44, 3), SHADE)
+		cv.draw_line(Vector2(-21, 10), Vector2(20, 10), STEEL)
+		var wet: float = params.wet
+		var contact := lerpf(2.65, 1.0, wet)
+		var radii := Vector2(lerpf(8, 21, wet), lerpf(15.5, 3.8, wet) / (1.0 - cos(contact)))
+		var center := Vector2(0, 9.0 + radii.y * cos(contact))
+		_face(cv, _ellipse(center, radii, 0, -PI / 2 - contact, -PI / 2 + contact), BLUE)
+		cv.draw_polyline(_ellipse(center + Vector2(0, 1), radii * 0.78, 0, -2.35, -1.65), MINT, 2)
+
+	func _aurora(cv: PixelCanvas) -> void:
+		var k: float = params.k
+		if k <= 0.0:
+			return
+		for x in range(-30, 31):
+			var t := (x + 30.0) / 60.0
+			var taper := pow(maxf(0, sin(PI * t)), 0.65)
+			var wave := TAU * (t + phase)
+			var ray := pow(0.5 + 0.5 * sin(x * 0.57 + 2.0 * sin(wave)), 3.0)
+			var base := roundf(3.0 * sin(wave) + 3.5 * sin(2.0 * wave + t) + 6)
+			var h := roundi(taper * (11.0 + 4.0 * cos(wave - 0.5) + 8.0 * ray))
+			if h < 1:
+				continue
+			var a := k * taper
+			cv.draw_rect(Rect2(x, base - h - 1, 1, h + 3), Color(OUT, a * 0.48))
+			cv.draw_rect(Rect2(x, base - h, 1, h), Color(Color("#AD8BD7"), a * (0.25 + 0.35 * ray)))
+			cv.draw_rect(Rect2(x, base - h * 0.75, 1, h * 0.75), Color(BLUE, a * 0.52))
+			cv.draw_rect(Rect2(x, base - h * (0.3 + 0.32 * ray), 1, h * (0.3 + 0.32 * ray) + 1), Color(MINT, a * 0.82))
+			cv.draw_rect(Rect2(x, base, 1, 1), Color(CREAM, a * 0.55))
+
+	func _screw(cv: PixelCanvas) -> void:
+		var pts := PackedVector2Array()
+		for i in 55:
+			var t := i / 54.0
+			var radius := 5.0 * minf(1, (1.0 - t) * 5.0)
+			pts.append(Vector2(radius * sin(TAU * (phase + 2.5 * t)), lerpf(-4, 14, t)))
+		_stroke(cv, pts, STEEL, 2)
+		for i in range(1, pts.size()):
+			if cos(TAU * (phase + 2.5 * i / 54.0)) < 0:
+				cv.draw_line(pts[i - 1], pts[i], SHADE, 2)
+		_stroke(cv, [Vector2(0, -10), Vector2(0, -5), pts[0]], SHADE, 2)
+		var end := Vector2(12.0 * cos(TAU * phase), 2.0 * sin(TAU * phase))
+		var handle := Vector2(0, -11)
+		_stroke(cv, [handle - end, handle + end], COPPER, 4)
+		_disc(cv, handle + end, 2, AMBER)
+
+	func _filament(cv: PixelCanvas) -> void:
+		var heat: float = params.heat
+		var bulb := PackedVector2Array([Vector2(-5, 8), Vector2(-6, 4), Vector2(-10, -2), Vector2(-10, -9),
+			Vector2(-7, -13), Vector2(-3, -15), Vector2(3, -15), Vector2(7, -13), Vector2(10, -9),
+			Vector2(10, -2), Vector2(6, 4), Vector2(5, 8)])
+		_face(cv, bulb, Color(BLUE, 0.23))
+		cv.draw_polyline([Vector2(-8, -6), Vector2(-8, -9), Vector2(-5, -12)], CREAM)
+		if heat > 0.0:
+			cv.draw_circle(Vector2(0, -4), 4 + 5 * heat, Color(AMBER, 0.34 * heat))
+		cv.draw_line(Vector2(-3, 9), Vector2(-5, -4), STEEL)
+		cv.draw_line(Vector2(3, 9), Vector2(5, -4), STEEL)
+		var wire := PackedVector2Array()
+		for i in 7:
+			wire.append(Vector2(-5 + 10.0 * i / 6.0, -4 - (i % 2) * 3))
+		var glow := COPPER.lerp(CREAM, heat * heat)
+		_stroke(cv, wire, OUT.lerp(glow, heat))
+		_box(cv, Rect2(-5, 8, 10, 6), SHADE)
+		for y in [9, 12]:
+			cv.draw_line(Vector2(-5, y + 1), Vector2(4, y - 1), STEEL)
+		_box(cv, Rect2(-2, 15, 4, 1), COPPER)
