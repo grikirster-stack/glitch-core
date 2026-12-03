@@ -26,6 +26,7 @@ func start(scene: Node) -> void:
 	_t_profile()
 	_t_layout(scene)
 	_t_status_fit(UI.hud)
+	_t_long_note(UI.hud)
 	_t_panels()
 	_t_fonts_grep()
 	done = true
@@ -730,6 +731,53 @@ func _t_status_fit(hud: HUD) -> void:
 	UI.set_ui_scale(s0, false)
 	hud.size = sz0
 	hud._lay_sig = -1
+
+
+## ПК, 1280×720, 100 %: длинная подсказка (гондола — 106 знаков, самая длинная в игре)
+## читается целиком в две строки, без «…», и висит дольше короткой. Старое оповещение под
+## ней остаётся одной строкой.
+func _t_long_note(hud: HUD) -> void:
+	var s0: float = UI.ui_scale
+	var sz0: Vector2 = hud.size
+	var notes0: Array = hud.notes.duplicate(true)
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls") as TouchControls
+	var touch0: bool = tc != null and tc.enabled
+	if tc != null:
+		tc.set_enabled(false)
+	UI.set_ui_scale(1.0, false)
+	hud.size = Vector2(1280, 720)
+	var long_text: String = "Ты в гондоле! Едет до конца каната и стоит у площадок по пути. E — выйти на остановке, пробел — выпрыгнуть"
+	hud.notes = [
+		{"text": "Подобран уголь × 3", "color": Color.WHITE, "ttl": 5.0, "icon": 0},
+		{"text": long_text, "color": Color.WHITE, "ttl": HUD.note_ttl(long_text), "icon": 0},
+	]
+	hud._note_serial += 1
+	hud._lay_sig = -1
+	var rect: Rect2 = hud.layout_rect("notes")
+	var lines: Array = hud._lay.get("note_lines", [])
+	var src: Array = hud._lay.get("note_src", [])
+	var joined: String = "%s %s" % [lines[1], lines[0]] if lines.size() >= 2 else ""
+	var dots: bool = false
+	for line in lines:
+		if String(line).ends_with("…"):
+			dots = true
+	_ok("ПК 100 %: длинная подсказка целиком в две строки, без «…»",
+			lines.size() == 3 and joined == long_text and not dots and rect.has_area()
+			and src == [1, 1, 0] and String(lines[2]) == "Подобран уголь × 3",
+			"строк %d, src %s: %s" % [lines.size(), str(src), str(lines)])
+	_ok("блок оповещений не шире 620 px и не выходит за экран",
+			rect.size.x <= 620.0 and Rect2(Vector2.ZERO, hud.size).grow(0.5).encloses(rect), str(rect))
+	_ok("длинная подсказка висит дольше короткой, но не дольше %.0f с" % HUD.NOTE_TTL_MAX,
+			is_equal_approx(HUD.note_ttl("Подобран уголь × 3"), HUD.NOTE_TTL)
+			and HUD.note_ttl(long_text) > HUD.NOTE_TTL + 3.0 and HUD.note_ttl(long_text) <= HUD.NOTE_TTL_MAX,
+			"%.1f с и %.1f с" % [HUD.note_ttl("Подобран уголь × 3"), HUD.note_ttl(long_text)])
+	hud.notes = notes0
+	hud._note_serial += 1
+	UI.set_ui_scale(s0, false)
+	hud.size = sz0
+	hud._lay_sig = -1
+	if tc != null:
+		tc.set_enabled(touch0)
 
 
 # --------------------------------------------------------------------------- панели

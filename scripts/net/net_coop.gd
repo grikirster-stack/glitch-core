@@ -5,7 +5,7 @@ extends Node
 ## Смерть (D11), только хост решает:
 ##   * погибший — мешок с хотбаром на месте смерти (Player._die), первые
 ##     Balance.MP_BAG_OWNER_LOCK с его поднимает только владелец (ItemEntity.net_may_take);
-##   * экран «ТЕБЯ НАШЛИ» с отсчётом Balance.MP_RESPAWN_DELAY, камера — за живым
+##   * экран «ПЕРЕДЫШКА» с отсчётом Balance.MP_RESPAWN_DELAY, камера — за живым
 ##     товарищем (A/D — следующий); респаун в капсуле на базе, часы НЕ двигаются;
 ##   * погибли все живые разом (вайп) — правило одиночной: через Balance.RESPAWN_DELAY
 ##     все на базе, часы к рассвету;
@@ -233,15 +233,15 @@ func _respawn(h: Player, text: String) -> void:
 ## Вайп — правило одиночной (main._respawn): все на базе, часы к рассвету.
 func _respawn_text() -> String:
 	if Game.core_placed():
-		return "У ядра. Мешок с вещами остался на месте гибели."
-	return "Капсула на базе. Мешок с вещами остался на месте гибели."
+		return "Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг."
+	return "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг."
 
 
 func _wipe_respawn() -> void:
 	wipe_left = -1.0
 	for h in Game.players:
 		if is_instance_valid(h) and h.dead:
-			_respawn(h, "Капсулы на базе. Мешки с вещами остались на местах гибели.")
+			_respawn(h, "Котики проснулись в лагере. Мешки с вещами ждут там, где они прилегли.")
 	if not Game.in_mission():   # ADR-004: в главе ночь не перематывается — её надо пережить
 		Game.time_of_day = Balance.NIGHT_END - 0.0005
 		Game.advance_clock(0.001)
@@ -354,7 +354,7 @@ func _on_state(s: int) -> void:
 			[Game.stats_mined, Game.stats_crafted, Game.stats_kills, Game.stats_deaths], players))
 
 
-## [[ник, смертей], …] — герои на связи, потом запаркованные.
+## [[ник, передышек], …] — герои на связи, потом запаркованные.
 func _rows() -> Array:
 	var out: Array = []
 	for h in Game.players:
@@ -367,7 +367,7 @@ func _rows() -> Array:
 
 
 static func _line(nick: String, deaths: int) -> String:
-	return "%s: смертей %d" % [nick, deaths]
+	return "%s: передышек %d" % [nick, deaths]
 
 
 ## Строки личной статистики для экрана итогов (main._stats).

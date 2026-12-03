@@ -401,7 +401,7 @@ func _on_state_changed(s: int) -> void:
 		_show_mission_end()
 		return
 	if s == Game.State.DEAD:
-		end_screen.show_end("ТЕБЯ НАШЛИ", Lore.epitaph(), Color(0.92, 0.28, 0.34), _stats())
+		end_screen.show_end(EndScreen.REST_TITLE, Lore.epitaph(), EndScreen.REST_COLOR, _stats())
 	elif s == Game.State.WON:
 		end_screen.show_victory(Lore.epilogue(Game.epilogue_stats()), _stats())
 		# Хардкор — без изменений: смерть и победа завершают забег, остаться нельзя.
@@ -430,9 +430,9 @@ func _base_stats() -> Array:
 	return [
 		"Добыто блоков: %d" % Game.stats_mined,
 		"Изготовлено предметов: %d" % Game.stats_crafted,
-		"Уничтожено фантомов: %d" % Game.stats_kills,
+		"Рассеяно теней: %d" % Game.stats_kills,
 		"Выполнено заданий: %d из %d" % [Game.tasks_done, Game.tasks_total],
-		"Смертей: %d" % Game.stats_deaths,
+		"Передышек: %d" % Game.stats_deaths,
 		"Время в игре: %d:%02d" % [int(Game.game_time) / 60, int(Game.game_time) % 60],
 	]
 
@@ -455,7 +455,7 @@ func _take_screenshot() -> void:
 
 # ------------------------------------------------- СМЕРТЬ И РЕСПАУН (ADR-001 § 4.8, #29)
 ## --hardcore — пермасмерть: смерть заканчивает забег (экран с эпитафией и итогами).
-## Без флага: экран «ТЕБЯ НАШЛИ» с эпитафией, через Balance.RESPAWN_DELAY — респаун
+## Без флага: экран «ПЕРЕДЫШКА» с добрыми словами, через Balance.RESPAWN_DELAY — респаун
 ## в капсуле на базе, время прыгает к рассвету (ночь проиграна). Мешок с хотбаром
 ## остаётся на месте смерти (Player.drop_hotbar_bag).
 var hardcore: bool = false
@@ -483,9 +483,9 @@ func _respawn() -> void:
 	var at_core: bool = Game.core_placed()
 	player.respawn_at(Game.respawn_point())
 	end_screen.hide_end()
-	var where: String = "У ядра." if at_core else "Капсула на базе."
+	var where: String = "Котик проснулся у ядра." if at_core else "Котик проснулся в лагере."
 	if Game.in_mission():   # ADR-004: ночь главы не перематывается — её надо пережить
-		Game.notify("%s Мешок с вещами остался на месте гибели." % where, Color(1.0, 0.85, 0.6))
+		Game.notify("%s Мешок с вещами ждёт там, где он прилёг." % where, Color(1.0, 0.85, 0.6))
 		return
 	var nights0: int = _nights_at_death
 	# К рассвету — ровно одна новая смена. За RESPAWN_DELAY ночь могла уже кончиться
@@ -495,7 +495,7 @@ func _respawn() -> void:
 		Game.advance_clock(0.001)
 	elif Game.time_of_day < Balance.NIGHT_END or Game.time_of_day >= Balance.NIGHT_START:
 		Game.time_of_day = Balance.NIGHT_END
-	Game.notify("%s Мешок с вещами остался на месте гибели." % where, Color(1.0, 0.85, 0.6))
+	Game.notify("%s Мешок с вещами ждёт там, где он прилёг." % where, Color(1.0, 0.85, 0.6))
 
 
 # ------------------------------------------------- СЕТЬ (ADR-002, MP-A #86)

@@ -32,7 +32,7 @@ TITLE = ("Страж рассвета", "Мур-Глитч · робот-буд�
 HOLD = 2.5
 # Окуляр телескопа в кадре 1280×720 (TelescopeView): квадрат вокруг круга.
 TELE_CROP = (392, 0, 496, 496)
-ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS)]
+ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", *RE.COLOR_TAGS, "-r", str(FPS)]
 AENC = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
 
 
@@ -74,7 +74,7 @@ def telescope(out, src, a, b):
     """Окуляр крупно: квадрат вокруг круга телескопа на чёрном 16:9, с проявлением."""
     x, y, w, h = TELE_CROP
     d = (b - a) / FPS
-    vf = (f"[0:v]setpts=PTS-STARTPTS,fps=30,crop={w}:{h}:{x}:{y},scale=-2:680:flags=neighbor,"
+    vf = (f"[0:v]setpts=PTS-STARTPTS,fps=30,crop={w}:{h}:{x}:{y},scale=-2:680:flags=neighbor{RE.TV709},"
           f"pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,fade=t=in:st=0:d=0.6[v]")
     af = f"[0:a]asetpts=PTS-STARTPTS,volume=0.6,apad,atrim=0:{d:.3f}[a]"
     subprocess.run([str(RE.FFMPEG), "-y", "-v", "error", "-ss", f"{a / FPS:.3f}", "-to", f"{b / FPS:.3f}", "-i", str(src),

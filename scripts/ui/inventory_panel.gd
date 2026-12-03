@@ -598,7 +598,7 @@ func _mark_label() -> String:
 	if _mark_here():
 		return "Это метка базы"
 	if _mark_camp():
-		return "Капсула меткой не становится"
+		return "Сундук лагеря меткой не становится"
 	if _mark_foreign():
 		return "Чужой — метку ставит хозяин"
 	return "Сделать меткой базы"

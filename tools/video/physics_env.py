@@ -23,8 +23,11 @@ def _first(paths):
     return None
 
 
+# Godot: переменная GODOT, .tools проекта, PATH, домашняя папка, C:/tools/godot (обычное место на Windows,
+# когда .tools в рабочей копии нет — она не в репозитории).
 GODOT = _first([os.environ.get("GODOT"), RD.GODOT, ROOT / ".tools/godot/godot", shutil.which("godot"),
-                Path.home() / "godot-4.7.2/godot"])
+                shutil.which("godot4"), Path.home() / "godot-4.7.2/godot",
+                *sorted(Path("C:/tools/godot").glob("Godot_v*_console.exe"), reverse=True)])
 FFMPEG = _first([RE.FFMPEG, ROOT / ".tools/ffmpeg/ffmpeg", shutil.which("ffmpeg")])
 FFPROBE = _first([RE.FFMPEG.with_name("ffprobe.exe"), ROOT / ".tools/ffmpeg/ffprobe", shutil.which("ffprobe")])
 FONT_BLACK = _first(["C:/Windows/Fonts/seguibl.ttf", os.environ.get("PHYSICS_FONT_BLACK"),
@@ -37,7 +40,9 @@ FONT_BOLD = _first(["C:/Windows/Fonts/segoeuib.ttf", os.environ.get("PHYSICS_FON
                     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"])
 
 if GODOT is None or FFMPEG is None or FFPROBE is None:
-    raise SystemExit(f"Нет Godot или ffmpeg: GODOT={GODOT} FFMPEG={FFMPEG} FFPROBE={FFPROBE}")
+    raise SystemExit(f"Нет Godot или ffmpeg: GODOT={GODOT} FFMPEG={FFMPEG} FFPROBE={FFPROBE}. "
+                     "Задайте переменную окружения GODOT (путь к Godot 4.7.2, консольная сборка) "
+                     "или положите ffmpeg в PATH либо в .tools/ffmpeg.")
 
 RD.GODOT = GODOT
 RE.FFMPEG = FFMPEG

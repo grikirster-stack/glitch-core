@@ -1058,9 +1058,9 @@ func _stop_dusk_hum() -> void:
 	_dusk_hums.clear()
 
 
-# ------------------------------------------------------------------ ЧЁРНЫЙ ЯЩИК
+# ------------------------------------------------------------------ ШКАТУЛКА ТЕНЕЙ
 
-## Подключаемся к инвентарю игрока: подобранный чёрный ящик вскрывается сразу.
+## Подключаемся к инвентарю игрока: подобранная шкатулка открывается сразу.
 func _bind_inventory() -> void:
 	if Game.players.size() > 1:   # СЕТЬ (ADR-002 § 4.2.5): инвентари товарищей
 		_net_bind_inventories()
@@ -1089,7 +1089,7 @@ func _on_inventory_changed() -> void:
 		open_black_box()
 
 
-## Вскрыть чёрный ящик (#169): 2 кристалла в инвентарь (не влезло — на пол) и обрывок.
+## Открыть шкатулку (#169): 2 кристалла в инвентарь (не влезло — на пол) и записка.
 func open_black_box() -> void:
 	var hero = Game.player
 	var n: int = Balance.BLACK_BOX_CRYSTALS
@@ -1101,10 +1101,10 @@ func open_black_box() -> void:
 	var text: String = Lore.fragment(_rng)
 	Tech.add_fragment(text)
 	var where: String = "на пол" if left == n else ("в инвентарь" if left == 0 else "часть на пол")
-	Game.notify("Чёрный ящик: +%d кристалла (%s). «%s»" % [n, where, text], Color(0.95, 0.6, 0.35))
+	Game.notify("Шкатулка: +%d кристалла (%s). Записка: «%s»" % [n, where, text], Color(0.95, 0.6, 0.35))
 	if Net.is_host():   # СЕТЬ (ADR-002 § 4.2.5): обрывок — команде, уведомление всем
 		Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(Vector2.ZERO,
-				"Чёрный ящик: +%d кристалла. «%s»" % [n, text], Color(0.95, 0.6, 0.35)))
+				"Шкатулка: +%d кристалла. Записка: «%s»" % [n, text], Color(0.95, 0.6, 0.35)))
 
 
 # ------------------------------------------------------------------ СЛУЖЕБНОЕ

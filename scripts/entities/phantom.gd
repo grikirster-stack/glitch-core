@@ -1876,8 +1876,8 @@ func _drop_loot() -> void:
 	World.add_world_node(e)
 
 
-## Чёрный ящик: шанс BLACK_BOX_CHANCE, у двойника — всегда. Стая роя делит
-## шанс на всех, иначе рой оказался бы самым щедрым на данные.
+## Шкатулка теней: шанс BLACK_BOX_CHANCE, у двойника — всегда. Стая роя делит
+## шанс на всех, иначе рой оказался бы самым щедрым на записки.
 func _drop_black_box() -> void:
 	var chance: float = Balance.BLACK_BOX_CHANCE
 	if kind == "doppel":

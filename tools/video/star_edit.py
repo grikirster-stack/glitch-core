@@ -51,12 +51,12 @@ def telescope(out, src, a, b):
     """Окуляр крупно: квадрат вокруг круга телескопа, на чёрном 16:9."""
     x, y, w, h = TELE_CROP
     d = (b - a) / FPS
-    vf = (f"[0:v]setpts=PTS-STARTPTS,fps=30,crop={w}:{h}:{x}:{y},scale=-2:680:flags=neighbor,"
+    vf = (f"[0:v]setpts=PTS-STARTPTS,fps=30,crop={w}:{h}:{x}:{y},scale=-2:680:flags=neighbor{RE.TV709},"
           f"pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,fade=t=in:st=0:d=0.6,fade=t=out:st={d - 1.2:.2f}:d=1.2[v]")
     af = f"[0:a]asetpts=PTS-STARTPTS,volume=0.6,apad,atrim=0:{d:.3f}[a]"
     subprocess.run([str(RE.FFMPEG), "-y", "-v", "error", "-ss", f"{a / FPS:.3f}", "-to", f"{b / FPS:.3f}", "-i", str(src),
                     "-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[a]", "-t", f"{d:.3f}",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", *RE.COLOR_TAGS,
                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(out)], check=True)
     return d
 

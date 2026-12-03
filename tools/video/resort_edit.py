@@ -21,6 +21,15 @@ ROOT = Path(__file__).resolve().parents[2]
 VID = ROOT / "videos" / "ski-resort"
 FFMPEG = ROOT / ".tools" / "ffmpeg" / "ffmpeg.exe"
 FONT = "C\\:/Windows/Fonts/segoeuib.ttf"
+# Запись Godot (MJPEG в AVI) идёт в полном диапазоне яркости (yuvj420p, матрица BT.601). Если её
+# просто перекодировать, H.264 остаётся помеченным «pc / bt470bg» (ffprobe пишет yuvj420p): часть
+# плееров и площадок показывает такой ролик блёклым или с проваленными тенями. Хвост TV709
+# дописывается к фильтру scale первого кодирования из AVI (пересчёт диапазона и матрицы, формат
+# и подписи кадров), COLOR_TAGS — к параметрам кодека: выходит обычный yuv420p, диапазон «tv»,
+# BT.709. Проверка готового файла — verify_export.py.
+TV709 = (":out_range=tv:out_color_matrix=bt709,format=yuv420p,"
+         "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709")
+COLOR_TAGS = ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 
 
 def marks(take, part):
@@ -43,7 +52,7 @@ def segment(out, src, fps_src, a, b, speed=1.0, game_vol=0.8, title=None, label=
     hold — заморозить первый кадр на столько секунд (заставка). Возвращает длину, с."""
     t0, t1 = a / fps_src, b / fps_src
     dur = (t1 - t0) / speed + hold
-    vf = f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps=30,scale=1280:720:flags=neighbor"
+    vf = f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps=30,scale=1280:720:flags=neighbor{TV709}"
     if hold > 0:
         vf += f",tpad=start_mode=clone:start_duration={hold:.2f}"
     if title:
@@ -66,7 +75,7 @@ def segment(out, src, fps_src, a, b, speed=1.0, game_vol=0.8, title=None, label=
         af = f"anullsrc=r=48000:cl=stereo,atrim=0:{dur:.3f}[a]"
     cmd = [str(FFMPEG), "-y", "-v", "error", "-ss", f"{t0:.3f}", "-to", f"{t1:.3f}", "-i", str(src),
            "-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.3f}",
-           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", *COLOR_TAGS,
            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(out)]
     subprocess.run(cmd, check=True)
     return dur

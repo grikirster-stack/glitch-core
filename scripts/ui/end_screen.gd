@@ -20,6 +20,10 @@ const EPILOGUE_MAX_W: float = 760.0
 const EPILOGUE_FONT: int = 15
 const STATS_FONT: int = 15
 const STATS_ROW: float = 21.0
+## Передышка — бывший экран «ТЕБЯ НАШЛИ» старой страшилки. Котик выбился из сил и скоро
+## проснётся: заголовок спокойный, цвет тёплый, а не тревожный красный.
+const REST_TITLE: String = "ПЕРЕДЫШКА"
+const REST_COLOR: Color = Color(1.0, 0.74, 0.45)
 
 var title: String = ""
 var subtitle: String = ""
@@ -86,9 +90,9 @@ func show_mission(p_title: String, p_subtitle: String, p_text: String, p_color: 
 	can_next = p_next
 
 
-## Экран смерти с эпитафией и отсчётом до респауна в капсуле.
+## Экран передышки: добрые слова из Lore и отсчёт до пробуждения в лагере.
 func show_death(p_epitaph: String, delay: float) -> void:
-	show_end("ТЕБЯ НАШЛИ", p_epitaph, Color(0.92, 0.28, 0.34), [])
+	show_end(REST_TITLE, p_epitaph, REST_COLOR, [])
 	respawn_delay = delay
 
 
@@ -200,7 +204,7 @@ func _draw() -> void:
 		y += 26
 	if respawn_delay >= 0.0:
 		var left: int = ceili(maxf(0.0, respawn_delay - t))
-		draw_string(font, Vector2(0, size.y * 0.78), "Капсула на базе через %d с…" % left,
+		draw_string(font, Vector2(0, size.y * 0.78), "Котик проснётся через %d с…" % left,
 				HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.95, 0.7, a))
 		return
 	_draw_prompt(font, a, size.y * 0.78)
@@ -255,7 +259,7 @@ func _draw_stars(font: Font, a: float, y: float) -> float:
 	var size_px: float = 22.0
 	var gap: float = 96.0
 	var cx: float = size.x * 0.5
-	var labels: Array = ["пройдена", "без гибели", "быстрее %d:%02d" % [int(star_par) / 60, int(star_par) % 60]]
+	var labels: Array = ["пройдена", "без передышек", "быстрее %d:%02d" % [int(star_par) / 60, int(star_par) % 60]]
 	for i in 3:
 		var got: bool = i < star_marks.size() and bool(star_marks[i])
 		var appear: float = clampf((t - 0.4 - 0.35 * float(i)) / 0.25, 0.0, 1.0)
@@ -342,7 +346,7 @@ func _draw_prompt(font: Font, a: float, y: float) -> void:
 
 # ------------------------------------------------- СЕТЬ (ADR-002 § 4.7, MP-I #94)
 ## Смерть в сети: экран не закрывает мир — камера идёт за живым товарищем (NetCoop,
-## A/D — следующий), сверху «ТЕБЯ НАШЛИ», эпитафия и отсчёт до капсулы. Время забега не
+## A/D — следующий), сверху «ПЕРЕДЫШКА», добрые слова и отсчёт до пробуждения. Время забега не
 ## двигается. delay < 0 — --hardcore: зритель до конца забега. Вайп (погибли все)
 ## меняет отсчёт на одиночный (Balance.RESPAWN_DELAY) — тем же вызовом.
 
@@ -359,7 +363,7 @@ var net_wipe: bool = false
 ## Показать (или обновить отсчёт, если экран уже открыт) смерть в сети.
 func show_net_death(p_epitaph: String, delay: float, wipe: bool = false) -> void:
 	if not (visible and net_death):
-		show_end("ТЕБЯ НАШЛИ", p_epitaph, Color(0.92, 0.28, 0.34), [])
+		show_end(REST_TITLE, p_epitaph, REST_COLOR, [])
 		net_death = true
 	net_spectator = delay < 0.0
 	net_wipe = wipe
@@ -382,14 +386,14 @@ func _draw_net_death(a: float) -> void:
 	draw_string(font, Vector2(0, 52), title, HORIZONTAL_ALIGNMENT_CENTER, w, 40,
 			Color(color.r, color.g, color.b, a))
 	draw_string(font, Vector2(0, 84), subtitle, HORIZONTAL_ALIGNMENT_CENTER, w, 17, Color(0.85, 0.9, 1.0, a))
-	var eyes: String = "Глазами: %s · A/D — следующий" % net_watch if net_watch != "" else "Живых рядом нет"
+	var eyes: String = "Глазами: %s · A/D — следующий" % net_watch if net_watch != "" else "Рядом никого нет"
 	draw_string(font, Vector2(0, 108), eyes, HORIZONTAL_ALIGNMENT_CENTER, w, 14, Color(0.7, 0.85, 1.0, a))
 	var line: String
 	if net_spectator:
 		line = "Хардкор: ты — зритель до конца забега."
 	elif net_wipe:
-		line = "Погибла вся команда. Капсулы на базе через %d с — к рассвету…" % ceili(net_respawn_left())
+		line = "Вся команда выбилась из сил. Проснётесь через %d с — к рассвету…" % ceili(net_respawn_left())
 	else:
-		line = "Капсула на базе через %d с…" % ceili(net_respawn_left())
+		line = "Котик проснётся через %d с…" % ceili(net_respawn_left())
 	draw_string(font, Vector2(0, size.y - 26.0), line, HORIZONTAL_ALIGNMENT_CENTER, w, 20,
 			Color(1.0, 0.95, 0.7, a))

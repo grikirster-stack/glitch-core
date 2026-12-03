@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="ГЛИТЧ-КОРЕ"
-config/description="Террария + Факторио + Амонг Ас на чужой планете."
+config/description="Пиксельная песочница про котиков, которые строят машины из света."
 run/main_scene="res://scenes/main.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")

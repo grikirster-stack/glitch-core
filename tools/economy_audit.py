@@ -22,7 +22,7 @@ CAVE_SHARE = 0.6      # доля шахты, которую копать (ост
 DAY_DIG = 148.8       # секунд чистой копки в световом дне (balance_hand)
 TILE_PX = 16.0
 HERO_SPEED = 168.0    # px/с (Player.SPEED); переопределяется выгрузкой
-SPECIAL = {"ELYTRA": 600.0, "LOOT_BAG": 0.0}   # чёрный ящик вскрывается сам — не предмет обмена
+SPECIAL = {"ELYTRA": 600.0, "LOOT_BAG": 0.0}   # шкатулка теней открывается сама — не предмет обмена
 # Редкие награды-вехи: дороже задания нарочно (элитры — за последнее задание разведчика).
 RARE_REWARD = {"ELYTRA"}
 ORE_TILE = {"COAL": "COAL_ORE", "COPPER_ORE": "COPPER_ORE", "IRON_ORE": "IRON_ORE", "CRYSTAL": "CRYSTAL_ORE",
@@ -229,7 +229,7 @@ def main():
     sw = m["hero"]["swing"]
     for k, p in m["phantoms"].items():
         drop = {"shade": f", {m['drops']['shade_coal']} угля", "swarm": f", {m['drops']['swarm_copper']} медной руды",
-                "burrower": f", {m['drops'].get('burrower_iron', 0)} железной руды", "doppel": ", чёрный ящик"}.get(k, "")
+                "burrower": f", {m['drops'].get('burrower_iron', 0)} железной руды", "doppel": ", шкатулка"}.get(k, "")
         w(f"| тень «{k}» (с ночи {p['from_night']}) | {p['hp']:.0f} | {math.ceil(p['hp'] / sw)} | {p['dmg']:.0f} | {math.ceil(100 / p['dmg'])} | {p.get('fish', 1)} рыб.{drop} |")
     w(f"| котик-ниндзя | {m['ninja']['hp']:.0f} | {math.ceil(m['ninja']['hp'] / sw)} | {m['ninja']['dmg']:.0f} | {math.ceil(100 / m['ninja']['dmg'])} | {m['ninja']['fish']} рыбки |")
     wp = m["worm"]["hp"] * (1.0 + m["worm"].get("party", 0.0))   # вдвоём крепче (WORM_PARTY_HP)

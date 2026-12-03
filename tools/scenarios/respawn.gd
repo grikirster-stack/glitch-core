@@ -1,6 +1,6 @@
 extends ScenarioBase
 ## Смерть и респаун (ADR-001 § 4.8, #29): герой гибнет ночью у базы →
-## экран «ТЕБЯ НАШЛИ» с эпитафией из Lore, хотбар падает мешком на месте смерти,
+## экран «ПЕРЕДЫШКА» с добрыми словами из Lore, хотбар падает мешком на месте смерти,
 ## основной инвентарь остаётся, Game.stats_deaths + 1. Через RESPAWN_DELAY —
 ## респаун в капсуле на базе, время у рассвета, новая смена. Мешок ждёт на месте
 ## и подбирается целиком. В конце — --hardcore: смерть заканчивает забег.
@@ -29,7 +29,8 @@ func run() -> void:
 	ok("смерть посчитана", Game.stats_deaths == deaths0 + 1, "%d → %d" % [deaths0, Game.stats_deaths])
 	ok("забег не окончен (не hardcore)", Game.state == Game.State.PLAYING, "state=%d" % Game.state)
 	var es: EndScreen = scene.get("end_screen")
-	ok("экран «ТЕБЯ НАШЛИ»", es.visible and es.title == "ТЕБЯ НАШЛИ", es.title)
+	ok("экран «ПЕРЕДЫШКА»: спокойный заголовок, не «ТЕБЯ НАШЛИ»", es.visible and es.title == EndScreen.REST_TITLE
+			and es.title == "ПЕРЕДЫШКА" and es.color == EndScreen.REST_COLOR, es.title)
 	ok("эпитафия из Lore", es.subtitle != "" and es.respawn_delay > 0.0, es.subtitle)
 	var hot_left: int = 0
 	for i in player.inv.hotbar_size:
@@ -82,7 +83,7 @@ func run() -> void:
 	scene.set("hardcore", false)
 	ok("hardcore: забег окончен", Game.state == Game.State.DEAD, "state=%d" % Game.state)
 	ok("hardcore: экран с эпитафией", es.visible and es.subtitle != "" and es.respawn_delay < 0.0, es.subtitle)
-	ok("hardcore: смерти в итогах", es.stats.has("Смертей: %d" % (deaths0 + 2)), str(es.stats))
+	ok("hardcore: передышки в итогах", es.stats.has("Передышек: %d" % (deaths0 + 2)), str(es.stats))
 	finish()
 
 

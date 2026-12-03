@@ -1168,23 +1168,24 @@ func _carve_pocket(x0: int, y0: int, x1: int, y1: int) -> void:
 const RUIN_CACHE_MIN: int = 3          # минимум разных предметов в тайнике
 const RUIN_CACHE_MAX: int = 6          # максимум разных предметов в тайнике
 const RUIN_CACHE_SALT: int = 0x52554E53  # «RUNS»: свой поток случайных чисел
-## Что хозяин руины хранил у себя: роль → [[предмет, мин, макс], ...]. В пуле
+## Что хозяин мастерской хранил у себя: роль котика Первой семёрки (Lore.ROLES) →
+## [[предмет, мин, макс], ...]. В пуле
 ## не меньше RUIN_CACHE_MAX позиций, чтобы тайник набирался без повторов.
 ## Фабрика снята (#170): в тайниках слитки, стекло, уголь, кристаллы и свет.
 const RUIN_LOOT: Dictionary = {
-	"капитан": [[IDs.I.CRYSTAL, 2, 4], [IDs.I.GLASS, 2, 4], [IDs.I.IRON_INGOT, 3, 6],
+	"вожак": [[IDs.I.CRYSTAL, 2, 4], [IDs.I.GLASS, 2, 4], [IDs.I.IRON_INGOT, 3, 6],
 			[IDs.I.COPPER_INGOT, 2, 4], [IDs.I.LAMP, 1, 3], [IDs.I.COLLECTOR, 1, 1]],
-	"инженер": [[IDs.I.COPPER_INGOT, 4, 8], [IDs.I.IRON_INGOT, 4, 8], [IDs.I.COAL, 4, 8],
+	"мастер": [[IDs.I.COPPER_INGOT, 4, 8], [IDs.I.IRON_INGOT, 4, 8], [IDs.I.COAL, 4, 8],
 			[IDs.I.GLASS, 2, 6], [IDs.I.BURNER, 1, 1], [IDs.I.CHEST, 1, 1]],
-	"медик": [[IDs.I.SCRAP, 4, 10], [IDs.I.GLASS, 3, 6], [IDs.I.SAND, 4, 8],
+	"лекарь": [[IDs.I.SCRAP, 4, 10], [IDs.I.GLASS, 3, 6], [IDs.I.SAND, 4, 8],
 			[IDs.I.LAMP, 1, 2], [IDs.I.CRYSTAL, 1, 3], [IDs.I.COAL, 2, 4]],
-	"геолог": [[IDs.I.COPPER_ORE, 6, 12], [IDs.I.IRON_ORE, 6, 12], [IDs.I.CRYSTAL, 2, 5],
+	"рудокоп": [[IDs.I.COPPER_ORE, 6, 12], [IDs.I.IRON_ORE, 6, 12], [IDs.I.CRYSTAL, 2, 5],
 			[IDs.I.COAL, 6, 12], [IDs.I.STONE, 6, 12], [IDs.I.IRON_INGOT, 2, 4]],
-	"связист": [[IDs.I.COPPER_INGOT, 3, 6], [IDs.I.CRYSTAL, 2, 5], [IDs.I.GLASS, 2, 4],
+	"звонарь": [[IDs.I.COPPER_INGOT, 3, 6], [IDs.I.CRYSTAL, 2, 5], [IDs.I.GLASS, 2, 4],
 			[IDs.I.IRON_INGOT, 2, 4], [IDs.I.PHAROS, 1, 1], [IDs.I.COLLECTOR, 1, 1]],
-	"пилот": [[IDs.I.COAL, 8, 16], [IDs.I.CRYSTAL, 1, 2], [IDs.I.IRON_INGOT, 3, 6],
+	"летун": [[IDs.I.COAL, 8, 16], [IDs.I.CRYSTAL, 1, 2], [IDs.I.IRON_INGOT, 3, 6],
 			[IDs.I.GLASS, 2, 4], [IDs.I.BURNER, 1, 1], [IDs.I.LAMP, 1, 3]],
-	"техник": [[IDs.I.IRON_INGOT, 3, 6], [IDs.I.COPPER_INGOT, 3, 6], [IDs.I.GLASS, 2, 6],
+	"фонарщик": [[IDs.I.IRON_INGOT, 3, 6], [IDs.I.COPPER_INGOT, 3, 6], [IDs.I.GLASS, 2, 6],
 			[IDs.I.CHEST, 1, 2], [IDs.I.COAL, 4, 8], [IDs.I.STONE, 4, 8]],
 }
 
@@ -1245,8 +1246,8 @@ func _clear_ruin_caches() -> void:
 
 
 ## Подарок терминала главы chapter: [[предмет, число], ...], 2–3 вида из
-## Balance.TERMINAL_GIFT_POOL. Роль места (капитан, инженер, … — как у тайника
-## руины) выбирает, какие виды; на базе роли нет — берётся «капитан» и «инженер».
+## Balance.TERMINAL_GIFT_POOL. Роль места (вожак, мастер, … — как у тайника
+## руины) выбирает, какие виды; на базе роли нет — берутся ключи BASE_GIFT_KEYS.
 ## Зависит только от сида мира и номера главы: тот же терминал — тот же подарок.
 func terminal_gift(chapter: int) -> Array:
 	var role: String = _terminal_gift_role(chapter)
@@ -1272,6 +1273,12 @@ func terminal_gift(chapter: int) -> Array:
 	return out
 
 
+## Ключи подарка двух терминалов лагеря. От строки зависит только hash() — какие
+## предметы из пула выпадут; слова прежние, чтобы подарки лагеря в мире кампании
+## (сид 31337) остались теми же. Игрок их не видит.
+const BASE_GIFT_KEYS: Array = ["капитан", "инженер"]
+
+
 ## Роль места терминала главы: руина — роль хозяина, база — по номеру главы.
 func _terminal_gift_role(chapter: int) -> String:
 	if chapter >= Lore.BASE_TERMINALS:
@@ -1279,13 +1286,13 @@ func _terminal_gift_role(chapter: int) -> String:
 		var role: String = String(owner.get("role", ""))
 		if role != "":
 			return role
-	return "капитан" if posmod(chapter, 2) == 0 else "инженер"
+	return String(BASE_GIFT_KEYS[posmod(chapter, 2)])
 
 
 ## Содержимое тайника i-й руины: [[предмет, число], ...], 3–6 разных предметов
 ## из пула роли хозяина. Зависит только от сида мира, номера руины и роли.
 func ruin_cache_loot(i: int, role: String) -> Array:
-	var pool: Array = (RUIN_LOOT[role] if RUIN_LOOT.has(role) else RUIN_LOOT["техник"]).duplicate()
+	var pool: Array = (RUIN_LOOT[role] if RUIN_LOOT.has(role) else RUIN_LOOT["фонарщик"]).duplicate()
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = (world_seed ^ RUIN_CACHE_SALT) + i * 7919
 	var n: int = mini(r.randi_range(RUIN_CACHE_MIN, RUIN_CACHE_MAX), pool.size())
@@ -1384,9 +1391,9 @@ func _ruin_floor_cell(x: int, base: int) -> Vector2i:
 
 
 # ------------------------------------------------------------ НЕБЕСНЫЙ ТАЙНИК
-# Высоко над рельефом висит обломок корабля «Кербер-9» (#60): стальной пол,
-# днище и корма из панелей, иллюминатор, сундук с редким грузом (Balance.SKY_LOOT)
-# и бортовой самописец с обрывком журнала (Lore.fragment). Допрыгнуть нельзя —
+# Высоко над рельефом висит небесный чердак Первой семёрки (#60) — кусочек их старой
+# воздушной почты: стальной пол, днище и корма из панелей, круглое окошко, сундук с
+# редким грузом (Balance.SKY_LOOT) и шкатулка с запиской (Lore.fragment). Допрыгнуть нельзя —
 # только достроиться лестницей из блоков (блоки ставятся прямо в воздух).
 # Всё считается своим ГСЧ от сида мира: поток случайных чисел генерации мира не
 # сдвигается, остальной мир остаётся прежним. Издалека обломок — тёмный силуэт
@@ -1402,7 +1409,7 @@ func _ruin_floor_cell(x: int, base: int) -> Vector2i:
 # и, с шансом SKY_DEBRIS_CHANCE, малый обломок обшивки справа, выше пола.
 
 const SKY_SALT: int = 0x534B5946       # «SKYF»: свой поток случайных чисел
-const SKY_PLACES: Array = ["Грузовой отсек", "Кормовой отсек", "Шлюзовой отсек", "Рубка"]
+const SKY_PLACES: Array = ["Небесный чердак", "Облачная кладовая", "Смотровая вышка", "Воздушная почта"]
 
 ## Тайник текущего мира (пусто — обломок не поместился): {cell, chest, wreck,
 ## x0, x1, floor_y, bottom, ground, clearance, debris, name, fragment}.
@@ -1437,12 +1444,12 @@ class SkyWreck extends Node2D:
 			queue_redraw()
 		if near and not announced:
 			announced = true
-			Game.notify("Обломок в небе: «%s»" % title, Color(0.8, 0.9, 1.0))
+			Game.notify("Небесный тайник: %s" % title, Color(0.8, 0.9, 1.0))
 		if not opened and chest != null and is_instance_valid(chest) \
 				and UI.panel != null and UI.panel.visible and UI.panel.chest == chest:
 			opened = true
 			if Tech.add_fragment(fragment):
-				Game.notify("Самописец: найден обрывок журнала (J).", Color(1.0, 0.85, 0.5))
+				Game.notify("Шкатулка: внутри записка для дневника (J).", Color(1.0, 0.85, 0.5))
 
 	func _draw() -> void:
 		var t: float = float(World.TILE)
@@ -1507,7 +1514,7 @@ func sky_plan() -> Dictionary:
 	var w: int = r.randi_range(9, 11)
 	var span: int = w + (6 if debris else 1)    # колонок от носа до края обломков
 	var want: int = r.randi_range(Balance.SKY_CLEARANCE_MIN, Balance.SKY_CLEARANCE_MAX)
-	var title: String = "%s «%s»" % [SKY_PLACES[r.randi() % SKY_PLACES.size()], Lore.CREW_NAME]
+	var title: String = "%s %s" % [SKY_PLACES[r.randi() % SKY_PLACES.size()], Lore.CREW_NAME_GEN]
 	var dx: int = r.randi_range(3, 4)
 	var dy: int = r.randi_range(1, 3)
 	for _k in Balance.SKY_TRIES:
@@ -1549,7 +1556,7 @@ func sky_cache_loot() -> Array:
 	return out
 
 
-## Обрывок журнала в самописце: свой поток (2), тот же сид — тот же текст.
+## Записка в шкатулке небесного чердака: свой поток (2), тот же сид — тот же текст.
 func sky_fragment() -> String:
 	return Lore.fragment(_sky_rng(2))
 
