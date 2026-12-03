@@ -421,9 +421,15 @@ func _echo_spot() -> Vector2i:
 
 # ------------------------------------------------------------------ СЛУЖЕБНОЕ
 
+## Кто говорит строки главы ("" — рассказчик без имени).
+func voice() -> String:
+	return VOICE
+
+
 ## Реплика ПСА: всем (в сети — и товарищам).
 func say(text: String, color: Color = C_VOICE) -> void:
-	var line: String = "%s: %s" % [VOICE, text]
+	var who: String = voice()
+	var line: String = "%s: %s" % [who, text] if who != "" else text
 	if Net.is_host():
 		NetCoop.team_notify(line, color)
 	else:

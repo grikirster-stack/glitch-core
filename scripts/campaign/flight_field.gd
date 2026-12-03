@@ -3,13 +3,16 @@ extends RefCounted
 ## The surveyor walks a chart and takes bearings; each pair of landmarks fixes
 ## a different sighting. Only visited landmarks reveal a bearing.
 const SURVEY := ["bearing","trail","align"]
-const YARDS := ["shunt","stow"]
+## Сокобан в главе один — погрузка котолёта. Второй («разгрузка у ангара», 30 ходов подряд
+## перед этим) убран: два одинаковых пульта друг за другом съедали конец главы.
+const YARDS := ["stow"]
 const DIR := [Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN,Vector2i.RIGHT]
-const COMPASS := ["С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"]
-const YARD := [
-	["#########","#.. .   #","# # #   #","# $   $ #","#   $   #","#  @    #","#########"],
-	["##########","#  .   . #","#  #  #  #","#   $ $  #","# $ #    #","#   .  @ #","##########"]]
+## Стороны света словами: «ЮВ» ребёнок не читает, а «справа внизу» видит на карте сам.
+const COMPASS := ["вверху","справа вверху","справа","справа внизу","внизу","слева внизу","слева","слева вверху"]
+const YARD := ["##########","#  .   . #","#  #  #  #","#   $ $  #","# $ #    #","#   .  @ #","##########"]
 const MAP := ["###########","#A    #   #","# ### # # #","# #     # #","#   ##    #","###    ## #","#B  #    @#","###########"]
+## Буквы на карте латинские (так проще в MAP), на экране — русские «А» и «Б».
+const FLAG_NAME := {"A":"А","B":"Б"}
 
 
 static func handles(kind: String) -> bool:
@@ -17,8 +20,7 @@ static func handles(kind: String) -> bool:
 
 
 static func rows(kind: String) -> Array:
-	if kind in SURVEY: return MAP
-	return YARD[1 if kind == "stow" else 0]
+	return MAP if kind in SURVEY else YARD
 
 
 static func initial(kind: String) -> Dictionary:
@@ -34,7 +36,7 @@ static func initial(kind: String) -> Dictionary:
 
 
 static func options(kind: String) -> Array:
-	return ["←  Влево","↑  Вверх","↓  Вниз","→  Вправо","Снять пеленг" if kind in SURVEY else "Начать расстановку заново"]
+	return ["←  Влево","↑  Вверх","↓  Вниз","→  Вправо","Посмотреть отсюда" if kind in SURVEY else "Начать заново"]
 
 
 static func destination(kind: String) -> Vector2i:
@@ -62,9 +64,10 @@ static func operate(kind: String, state: Dictionary, button: int) -> bool:
 		var ground: String = map[p.y][p.x]
 		if ground in ["A","B"]:
 			state.flags = int(state.flags) | (1 if ground == "A" else 2)
-			state.note = "Ориентир %s · %s" % [ground,compass(p,destination(kind))]
+			state.note = "С флажка %s видно: искать надо %s." % [FLAG_NAME[ground],compass(p,destination(kind))]
 		elif int(state.flags) == 3 and p == destination(kind): return true
-		else: state.note = "Проверь оба ориентира. Искомая точка видна с обеих отметок."
+		elif int(state.flags) != 3: state.note = "Сначала дойди до флажков А и Б и посмотри с каждого."
+		else: state.note = "Не здесь. Встань на клетку с колечком — там сходятся оба взгляда."
 		return false
 	if button < 0 or button > 3: return false
 	var next: Vector2i = p + DIR[button]
@@ -73,7 +76,7 @@ static func operate(kind: String, state: Dictionary, button: int) -> bool:
 	if i >= 0:
 		var beyond: Vector2i = next + DIR[button]
 		if map[beyond.y][beyond.x] == "#" or boxes.has(beyond):
-			state.note = "Полозья упёрлись. Подойди к ящику с другой стороны."
+			state.note = "Ящик упёрся. Зайди к нему с другой стороны."
 			return false
 		boxes[i] = beyond
 	state.p = next
@@ -84,20 +87,25 @@ static func operate(kind: String, state: Dictionary, button: int) -> bool:
 
 
 static func readout(kind: String, v: Dictionary) -> String:
-	if kind in YARDS: return "Доставь три ящика на кольца. Тележка толкает один ящик перед собой. Стрелки двигают тележку."
+	if kind in YARDS: return "Жёлтый кружок — твоя тележка. Толкай ею ящики на кольца. Тележка двигает один ящик перед собой."
 	var d := destination(kind)
 	var a := Vector2i(1,1)
 	var b := Vector2i(1,6)
 	var flags := int(v.get("flags",0))
-	return "Сними пеленг в A и B. Найди общую точку и проверь её.  A %s    B %s" % [
-		(compass(a,d)+" · около "+str(roundi(Vector2(a).distance_to(Vector2(d))))+" клеток") if flags & 1 else "—",
-		(compass(b,d)+" · около "+str(roundi(Vector2(b).distance_to(Vector2(d))))+" клеток") if flags & 2 else "—"]
+	if flags == 0: return "Жёлтый кружок — это ты. Дойди до флажка А, потом до флажка Б. На каждом нажми «Посмотреть отсюда»."
+	if flags != 3: return "Теперь дойди до второго флажка и посмотри с него.   %s" % _sighting("А" if flags & 1 else "Б", a if flags & 1 else b, d)
+	return "Оба взгляда сходятся на клетке с колечком. Встань на неё и нажми «Посмотреть отсюда».   %s   %s" % [_sighting("А",a,d),_sighting("Б",b,d)]
+
+
+static func _sighting(flag_name: String, from: Vector2i, to: Vector2i) -> String:
+	return "%s: %s, шагов %d." % [flag_name,compass(from,to),roundi(Vector2(from).distance_to(Vector2(to)))]
 
 
 static func paint(view: Control,kind: String,raw: Dictionary) -> void:
 	var state := raw if raw.has("p") else initial(kind)
 	var map := rows(kind)
-	var unit := minf(view.size.y/(map.size()+0.3),20.0)
+	# Клетка — до 30 px (было 20 при высоте схемы 106, то есть 13): карту видно без лупы.
+	var unit := minf(minf(view.size.y/(map.size()+0.3),view.size.x/(String(map[0]).length()+0.3)),30.0)
 	var origin := (view.size-Vector2(String(map[0]).length(),map.size())*unit)*0.5
 	for y in map.size():
 		for x in String(map[y]).length():
@@ -106,9 +114,11 @@ static func paint(view: Control,kind: String,raw: Dictionary) -> void:
 			var tile: String = map[y][x]
 			view.draw_rect(rect,Color("#526274") if tile == "#" else Color("#293845"))
 			if tile in ["A","B"]:
-				view.draw_string(ThemeDB.fallback_font,rect.position+Vector2(1,unit-1),tile,HORIZONTAL_ALIGNMENT_CENTER,unit,roundi(unit)-1,Color("#ffe197"))
-			if tile == ".": view.draw_arc(rect.get_center(),unit*0.37,0,TAU,12,Color("#86e5d4"),2)
-			if state.boxes.has(p): view.draw_rect(rect.grow(-2),Color("#bb895b"))
+				view.draw_string(ThemeDB.fallback_font,rect.position+Vector2(0,unit*0.8),FLAG_NAME[tile],HORIZONTAL_ALIGNMENT_CENTER,unit,roundi(unit*0.8),Color("#ffe197"))
+			if tile == ".": view.draw_arc(rect.get_center(),unit*0.37,0,TAU,16,Color("#86e5d4"),maxf(2.0,unit*0.1))
+			if state.boxes.has(p):
+				view.draw_rect(rect.grow(-2),Color("#bb895b"))
+				view.draw_rect(Rect2(rect.position+Vector2(unit*0.42,2),Vector2(unit*0.16,unit-5)),Color("#ffd77e"))
 			if state.p == p: view.draw_circle(rect.get_center(),unit*0.31,Color("#fff0ac"))
 			if kind in SURVEY and tile != "#" and int(state.flags) == 3:
 				var d := destination(kind)
@@ -117,8 +127,8 @@ static func paint(view: Control,kind: String,raw: Dictionary) -> void:
 				var clue_a := same_bearing(a,p,d)
 				var clue_b := same_bearing(b,p,d)
 				if clue_a or clue_b:
-					view.draw_circle(rect.position+Vector2(2,2),1.7,Color("#aae3ce") if clue_a else Color("#bc9fd4"))
-				if clue_a and clue_b: view.draw_arc(rect.get_center(),unit*0.43,0,TAU,12,Color("#ffe394"),1)
+					view.draw_circle(rect.get_center(),unit*0.1,Color("#aae3ce") if clue_a else Color("#bc9fd4"))
+				if clue_a and clue_b: view.draw_arc(rect.get_center(),unit*0.42,0,TAU,20,Color("#ffe394"),maxf(2.0,unit*0.1))
 
 
 static func same_bearing(anchor: Vector2i, p: Vector2i, target: Vector2i) -> bool:

@@ -7,12 +7,12 @@ const DIR := [Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN,Vector2i.RIGHT]
 
 
 static func options() -> Array:
-	return ["←  Повернуть","↑  Поднять","↓  Опустить","→  Повернуть","Сменить мир","Сменить объектив","Отметить на карте"]
+	return ["←  Влево","↑  Вверх","↓  Вниз","→  Вправо","Другой мир","Ближе / дальше","Это он!"]
 
 
 static func readout(v: Dictionary) -> String:
-	return "%s   ·   %s   ·   На открытке две трубы, в окне позывной · · —" % [
-		WORLDS[int(v.get("world",0))], ["обзорный объектив","поисковый объектив","точный объектив"][int(v.get("zoom",0))]]
+	return "Мир: %s   ·   %s   ·   Ищи дом с двумя трубами" % [
+		WORLDS[int(v.get("world",0))], ["смотрим издалека","смотрим поближе","смотрим совсем близко"][int(v.get("zoom",0))]]
 
 
 static func operate(v: Dictionary,b: int) -> bool:
@@ -23,24 +23,25 @@ static func operate(v: Dictionary,b: int) -> bool:
 		v.p = Vector2i.ZERO
 	elif b==5: v.zoom = (int(v.get("zoom",0))+1)%3
 	elif p==SIGHTS[2] and int(v.get("world",0))==1 and int(v.get("zoom",0))==2: return true
-	elif int(v.get("zoom",0))!=2: v.note = "Цель слишком мелкая. Наведи перекрестие и возьми точный объектив."
-	elif p==SIGHTS[0]: v.note = "Это лёд. На воде отражаются даже далёкие окна."
-	elif p==SIGHTS[1]: v.note = "Дом близко, но над крышей всего один дымник."
-	else: v.note = "Ответа в перекрестии нет. Вернись к широкому обзору и сверись с открыткой."
+	elif int(v.get("zoom",0))!=2: v.note = "Слишком мелко — не разглядеть. Наведи кружок на дом и нажимай «Ближе / дальше»."
+	elif p==SIGHTS[0]: v.note = "Это лёд на озере. В нём только отражаются чужие окна."
+	elif p==SIGHTS[1]: v.note = "У этого дома одна труба. А на открытке — две."
+	else: v.note = "В кружке пусто. Отодвинься и поищи дом с двумя трубами."
 	return false
 
 
-static func paint(view: Control,v: Dictionary,age: float) -> void:
+## grow — во сколько раз схема выше базовых 106 px: всё поле зрения растёт вместе с ней.
+static func paint(view: Control,v: Dictionary,age: float,grow: float = 1.0) -> void:
 	var world := int(v.get("world",0))
 	var zoom := int(v.get("zoom",0))
 	var center := view.size*0.5
 	var aim: Vector2i = v.get("p",Vector2i.ZERO)
-	var scale: float = [0.8,1.5,2.4][zoom]
+	var scale: float = [0.8,1.5,2.4][zoom]*grow
 	var sky: Color = [Color("#434e56"),Color("#54677f"),Color("#55405f")][world]
 	view.draw_rect(Rect2(Vector2.ZERO,view.size),sky)
 	for i in 25:
 		var p := center+(Vector2(posmod(i*71,420)-210,posmod(i*39,100)-50)-Vector2(aim)*6.0)*scale
-		view.draw_circle(p,1.1,Color("#ece4bf"))
+		view.draw_circle(p,1.1*grow,Color("#ece4bf"))
 	for i in SIGHTS.size():
 		var s := center+(Vector2(SIGHTS[i])-Vector2(aim))*Vector2(20,12)*scale
 		if not Rect2(Vector2.ZERO,view.size).grow(24).has_point(s): continue
@@ -57,6 +58,6 @@ static func paint(view: Control,v: Dictionary,age: float) -> void:
 			var signal_lit := world==1 and i==2 and flash
 			view.draw_rect(Rect2(-1,0,3,3),Color("#fff6bb") if signal_lit else Color("#515968"))
 	view.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	view.draw_arc(center,10,0,TAU,30,Color("#a9e4d5"),1)
+	view.draw_arc(center,10*grow,0,TAU,30,Color("#a9e4d5"),maxf(1.0,grow))
 	for axis in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
-		view.draw_line(center+axis*11,center+axis*17,Color("#a9e4d5"),1)
+		view.draw_line(center+axis*11*grow,center+axis*17*grow,Color("#a9e4d5"),maxf(1.0,grow))

@@ -43,6 +43,9 @@ var turn_steps: int = 4
 ## Неразборная постройка: её нельзя снять и вернуть в инвентарь (постройки
 ## кампании, тайники руин). Ставится кодом мира, не игроком.
 var permanent: bool = false
+## Постройку главы разобрать нельзя, а крутить нужно: зеркала радиодвора в «Первом
+## рейсе». Без флага неразборная постройка не крутится (тап мимо уводил луч лагеря).
+var turn_free: bool = false
 
 
 static func place_machine(p_kind: String, c: Vector2i) -> bool:
@@ -448,7 +451,7 @@ func _draw_progress(y: float) -> void:
 ## Состояние машины для файла сохранения. kind и cell нужны Save, чтобы
 ## поставить машину заново (place_machine), остальное — её внутреннее состояние.
 func save_state() -> Dictionary:
-	return {
+	var d: Dictionary = {
 		"kind": kind,
 		"cell": cell,
 		"dir": dir,
@@ -460,6 +463,10 @@ func save_state() -> Dictionary:
 		"permanent": permanent,
 		"raid_stopped": raid_stopped,
 	}
+	# Ключ есть только у поворотных построек главы: чужой сейв и пакет сети не растут.
+	if turn_free:
+		d["turn_free"] = true
+	return d
 
 
 ## Восстановить состояние после place_machine. Неизвестные ключи игнорируются,
@@ -474,6 +481,7 @@ func load_state(d: Dictionary) -> void:
 	progress = float(d.get("progress", progress))
 	work_time = float(d.get("work_time", work_time))
 	permanent = bool(d.get("permanent", permanent))
+	turn_free = bool(d.get("turn_free", turn_free))
 	raid_stopped = bool(d.get("raid_stopped", false))
 	_output = load_counts(d.get("output", {}))
 	_output_count = 0
