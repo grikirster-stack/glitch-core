@@ -202,6 +202,15 @@ def extra_voices(tl):
 
 def lp_events(tl, at, add, sfx, chs):
     yt = tl["mode"] == "youtube"
+    starts = sorted(t0 for _, t0 in tl.get("chapter_t", []))
+
+    def till_chapter(t, dur):
+        """Плашка не заезжает на карточку следующей главы."""
+        if t is None:
+            return dur
+        nxt = [s for s in starts if s > t + 0.5]
+        return min(dur, nxt[0] - t - 0.2) if nxt else dur
+
     # Кто есть кто.
     add(at("a01", off=0.3), 3.2, "callout", text="ТИМ · ХОСТ, ПИШЕТ ВИДЕО", color=E.LILAC, row=1, icon=None)
     add(at("a02", off=0.3), 3.0, "callout", text="КИР · ЗАШЁЛ ПО СЕТИ", color=E.YEL, row=0, icon=None)
@@ -223,10 +232,12 @@ def lp_events(tl, at, add, sfx, chs):
     rows = cargo()
     if rows:
         if yt:
-            add(at("c03", "list", -0.1), E.vdur("c03") + 1.0, "cargo", rows=rows, fill=False,
-                title="ГРУЗ ДЛЯ КОТОЛЁТА")
-            add(at("e03", off=0.0), E.vdur("e03") + 3.0, "cargo", rows=rows, fill=True, title="ПРИНЕСЛИ ЗА ДЕНЬ")
-        add(at("g02", off=0.0), E.vdur("g02") + 1.6, "cargo", rows=rows, fill=True, title="ЕЩЁ НУЖНО", left=True)
+            t = at("c03", "list", -0.1)
+            add(t, till_chapter(t, E.vdur("c03") + 1.0), "cargo", rows=rows, fill=False, title="ГРУЗ ДЛЯ КОТОЛЁТА")
+            t = at("e03", off=0.0)
+            add(t, till_chapter(t, E.vdur("e03") + 3.0), "cargo", rows=rows, fill=True, title="ПРИНЕСЛИ ЗА ДЕНЬ")
+        t = at("g02", off=0.0)
+        add(t, till_chapter(t, E.vdur("g02") + 1.6), "cargo", rows=rows, fill=True, title="ЕЩЁ НУЖНО", left=True)
     # Делёж ролей.
     t = at("c04", "share", -0.1)
     if t is not None:
