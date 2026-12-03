@@ -3836,6 +3836,28 @@ func light_at(c: Vector2i) -> float:
 	return total
 
 
+## Сколько из light_at(c) дают тайлы вида tid — например, лава Огненному червю: своё
+## свечение лавы он светом не считает (GiantWorm.scary_light).
+func tile_light_near(c: Vector2i, tid: int) -> float:
+	if tid < 0 or tid >= _tile_light_pow.size() or _tile_light_pow[tid] <= LIGHT_MIN:
+		return 0.0
+	var power: float = _tile_light_pow[tid]
+	var radius: float = LIGHT_BASE_RADIUS + power * LIGHT_RADIUS_PER_POWER
+	var reach: int = int(ceil(radius / float(TILE)))
+	var cp: Vector2 = cell_to_world(c)
+	var total: float = 0.0
+	for y in range(maxi(c.y - reach, 0), mini(c.y + reach, H - 1) + 1):
+		for x in range(maxi(c.x - reach, 0), mini(c.x + reach, W - 1) + 1):
+			if tiles[y * W + x] != tid:
+				continue
+			var entry = _light_cells.get(Vector2i(x, y))
+			if entry == null:
+				continue
+			if cp.distance_squared_to(entry["pos"]) < float(entry["radius"]) * float(entry["radius"]):
+				total += float(entry["power"])
+	return total
+
+
 ## Источники света, чей радиус пересекает прямоугольник (в мировых координатах).
 ## Нужен для отсечения света вне камеры.
 func get_lights_near(rect: Rect2) -> Array:

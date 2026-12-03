@@ -150,7 +150,7 @@ func _think(delta: float) -> void:
 		state = St.WANDER
 		target_pos = Vector2.INF
 	# Свет — уползает (и говорит об этом один раз).
-	if World.light_at(World.world_to_cell(global_position)) > Balance.WORM_LIGHT_FEAR:
+	if scary_light(World.world_to_cell(global_position), style) > Balance.WORM_LIGHT_FEAR:
 		if not _light_said and hero != null and hero.has_method("tell"):
 			_light_said = true
 			hero.tell("%s щурится от света и уползает! Фонари его отпугивают." % worm_name(), Color(0.85, 0.95, 1.0))
@@ -344,21 +344,32 @@ func _passable(c: Vector2i) -> bool:
 
 
 ## Клетка проходима для червя биома st (и годится, чтобы он там появился): своя порода,
-## или пустота пещеры у стены; вода — нет; лава — только Огненному.
+## или пустота пещеры у стены; вода — нет; лава — только Огненному, зато вся: он в ней
+## плавает, а не ползёт вдоль берега.
 static func passable_for(c: Vector2i, st: Dictionary) -> bool:
 	if c.x < 1 or c.y < 1 or c.x >= World.W - 1 or c.y >= World.H - 1:
 		return false
 	var tid: int = World.get_tile_v(c)
 	if tid == IDs.T.WATER or World.machines.has(c):
 		return false
-	if tid == IDs.T.LAVA and not bool(st.get("lava", false)):
-		return false
+	if tid == IDs.T.LAVA:
+		return bool(st.get("lava", false))
 	if World.is_solid_cell(c):
 		return (_soft(tid) or (st.get("digs", []) as Array).has(tid)) and not World.is_protected(c)
 	for o in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, 1), Vector2i(-1, 1)]:
 		if World.is_solid_cell(c + o):
 			return true
 	return false
+
+
+## Свет, которого боится червь биома st (Balance.WORM_LIGHT_FEAR): фонари, лампы, лучи.
+## Огненному червю свечение своей лавы — не свет: иначе в озере он всё время пятился
+## от неё и до героя не доплывал.
+static func scary_light(c: Vector2i, st: Dictionary) -> float:
+	var light: float = World.light_at(c)
+	if bool(st.get("lava", false)):
+		light -= World.tile_light_near(c, IDs.T.LAVA)
+	return light
 
 
 func _remember() -> void:
