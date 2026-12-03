@@ -1,6 +1,12 @@
 extends "res://tools/llm_play.gd"
 ## Временный каталог теста общий для обоих процессов. Урон всегда считает хост.
 
+func _setup(s: Dictionary) -> void:
+	super(s)
+	if _role == "single" and s.get("test_regenerate_world", false):
+		world.generate(world.world_seed)
+
+
 func _start_batch(actions: Array) -> void:
 	super(actions)
 	var marker := _out_dir.path_join("test-death")
