@@ -68,6 +68,10 @@ var strong_cells: Dictionary = {}
 ## перестроения: закрытая — упёрся, открытая — прошёл насквозь. World открывает створку.
 var lit_doors: Dictionary = {}
 var _lit_doors_pass: Dictionary = {}
+## Приёмник вплотную к источнику или к постройке на пути (маяк у смесителя, у заслонки,
+## у горелки): отрезка нулевой длины нет в списке, и маяк не загорался. Индекс клетки →
+## маска цвета за проход; _deliver добавляет её к концам отрезков (ролик «Страж рассвета 2»).
+var _adj_hits: Dictionary = {}
 ## Сейчас трассируется тонкий луч (обрывы для него не пишутся).
 var _tracing_faint: bool = false
 ## Подпись входов в постройки за проход (клетка, откуда, цвет) — см. rebuild().
@@ -188,6 +192,7 @@ func rebuild() -> int:
 		next_segs = []
 		next_breaks = []
 		_lit_doors_pass = {}
+		_adj_hits = {}
 		_hit_sig = 0
 		_trace(next_segs, next_breaks)
 		# Вход в соседнюю постройку — сегмент нулевой длины, его в списке нет. Без _hit_sig
@@ -442,8 +447,11 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 								q.append(out_budget)
 								q.append(faint)
 				elif occ == 1:
-					# Глушитель (маяк, горелка): конец линии, не обрыв в воздухе.
-					pass
+					# Глушитель (маяк, горелка): конец линии, не обрыв в воздухе. Приёмнику
+					# вплотную отрезка нет — цвет ему запоминаем отдельно (тонкий не кормит).
+					if not thin:
+						_adj_hits[nidx] = int(_adj_hits.get(nidx, 0)) | color
+						_hit_sig = (_hit_sig * 31) ^ (nidx * 8 + (dir & 7)) ^ (color << 24) ^ (1 << 30)
 				break
 			var tid: int = tiles[nidx]
 			if solid[tid] != 0:
@@ -510,6 +518,8 @@ func _deliver(segs: Array) -> void:
 			continue
 		var key: int = y * w + x
 		hit[key] = int(hit.get(key, 0)) | int(s["color"])
+	for key in _adj_hits:
+		hit[key] = int(hit.get(key, 0)) | int(_adj_hits[key])
 	for m in _receivers:
 		if not is_instance_valid(m) or m.is_queued_for_deletion():
 			continue

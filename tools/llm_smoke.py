@@ -158,6 +158,32 @@ def check_sprites(camera):
     assert frame(False, 0) == {}
 
 
+def check_arc(camera):
+    def frame(setup, duration):
+        ack, state = camera.play([{"setup": setup, "dur": duration}])
+        arc = state["film"]["arc"]
+        disk = camera.wait("status.json", lambda s: s.get("seq") == ack["seq"])
+        assert disk["film"]["arc"] == arc
+        return arc
+
+    bolt = {"from": [352, 20], "to": [352, 38], "n": 3, "gap": 0.3, "flash": 0.4, "color": "#ffc878"}
+    arc = frame({"arc": bolt}, 0.04)
+    assert bolt.items() <= arc.items() and arc["fired"] == 1 and arc["visible"] and 0 < arc["flash_now"] <= 0.4
+    arc = frame({}, 0.16)
+    assert arc["fired"] == 1 and not arc["visible"] and arc["flash_now"] == 0
+    assert frame({}, 0.13)["fired"] == 2
+    arc = frame({}, 0.55)
+    assert arc["fired"] == 3 and not arc["visible"] and arc["flash_now"] == 0
+    spark = {"from": [351.5, 38], "to": [352, 38]}
+    frame({"arc": {**bolt, "gap": 0.7}}, 0)
+    arc = frame({"arc": spark}, 0)
+    assert arc["from"] == spark["from"] and arc["n"] == arc["fired"] == 1 and arc["visible"] and arc["flash"] == 0
+    arc = frame({}, 0.75)
+    assert arc["fired"] == 1 and not arc["visible"] and arc["flash_now"] == 0
+    assert frame({"arc": {**spark, "gap": 0, "n": 4}}, 0)["fired"] == 4
+    assert frame({"arc": {"from": [], "to": [1, 0]}}, 0)["fired"] == 4
+
+
 def check(godot, coop, port):
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
@@ -189,6 +215,13 @@ def check(godot, coop, port):
             assert not host.get("film", {}).get("glow")
             assert not host.get("film", {}).get("lines")
             assert not host.get("film", {}).get("sprites")
+            for sender, observer, y in [(camera, actors[1], 20), (actors[1], camera, 37)]:
+                bolt = {"from": [352, y], "to": [352, 38], "n": 3, "gap": 0.12, "flash": 0.4}
+                _, own = sender.play([{"setup": {"arc": bolt}, "dur": 0.45}])
+                assert own["film"]["arc"]["fired"] == 3
+                remote = observer.wait("status.json", lambda s: s.get("film", {}).get("arc", {}).get("from") == bolt["from"]
+                                       and s["film"]["arc"]["fired"] == 3, timeout=8)
+                assert bolt.items() <= remote["film"]["arc"].items()
         else:
             assert len(before[0]["diag"]["players"]) == 1
             time.sleep(0.35)
@@ -211,6 +244,7 @@ def check(godot, coop, port):
             check_glow(camera)
             check_lines(camera)
             check_sprites(camera)
+            check_arc(camera)
         for i, actor in enumerate(actors):
             actor.submit([{"keys": {("65" if i else "68"): True, "87": True}, "dur": 0.85}])
         after = [actor.result()[1] for actor in actors]

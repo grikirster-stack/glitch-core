@@ -69,3 +69,6 @@ python tools/video/youtube_pack.py dawn-guard               # крючок, за
 **Перемонтаж (motion-версия, декабрь 2026):** облёт деталей Стража, схема нейрона по словам,
 звонящие часы, новая сцена выбора пути из референса (две арки), вертикальные Shorts —
 `docs/video_dawn_guard_motion.md` (`tools/video/dawn_motion.py` на движке `kosmo_motion.py`).
+
+**Серия 2 — «Огненное озеро»:** перелёт на котолёте в Адский край и новое тело Стража с жёлтым
+прожектором против Огненного червя — [video_dawn_guard_2.md](video_dawn_guard_2.md).

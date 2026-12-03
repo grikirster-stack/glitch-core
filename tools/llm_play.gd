@@ -150,6 +150,8 @@ func _boot() -> void:
 	game = root.get_node("Game")
 	ui = root.get_node("UI")
 	hud = ui.get("hud")
+	if _role != "single":
+		(get_multiplayer() as SceneMultiplayer).peer_packet.connect(_on_film_packet)
 	var net: Node = root.get_node("Net")
 	net.set("local_profile", {"uid": 0, "nick": _nick, "look": _look})
 	if _role == "single":
@@ -407,6 +409,9 @@ func _finish_batch(interrupted: Dictionary = {}) -> void:
 	if not _mprobe.is_empty():
 		ack["mprobe"] = _mprobe
 		_mprobe = []
+	if _launch_reply != "~":
+		ack["launch"] = _launch_reply
+		_launch_reply = "~"
 	_write_json("ack.json", ack)
 
 
@@ -668,7 +673,7 @@ func _write_status() -> Dictionary:
 	if _film_fx != null and is_instance_valid(_film_fx):
 		st["film"] = {"gauges": _film_fx.call("gauges_state"), "dots": _film_fx.call("dots_state"),
 				"glow": _film_fx.call("glow_state"), "lines": _film_fx.call("lines_state"),
-				"sprites": _film_fx.call("sprites_state")}
+				"sprites": _film_fx.call("sprites_state"), "arc": _film_fx.call("arc_state")}
 	if player != null and is_instance_valid(player):
 		var pos: Vector2 = player.global_position
 		st["life"] = {"deaths": _deaths, "last_death_cell": _death_cell,
@@ -2087,6 +2092,11 @@ func _setup(s: Dictionary) -> void:
 		_film().set_lines(s["lines"])
 	if s.has("sprite"):
 		_film().set_sprites(s["sprite"])
+	if s.has("arc"):
+		var source := get_multiplayer().get_unique_id()
+		var arc: Dictionary = _film().start_arc(s["arc"], source)
+		if _role != "single" and not arc.is_empty():
+			_send_film_arc(arc, source)
 	if s.has("gauge"):
 		# Приборы в мире (film_fx, #452): [{id, kind, at, min, max, value, to, sec, unit, label, color}] или false.
 		_film().set_gauges(s["gauge"])
@@ -2137,6 +2147,17 @@ func _setup(s: Dictionary) -> void:
 	if s.has("neuron_press") and ui.get("neuron") != null and ui.get("neuron").visible:
 		# Кнопка окна нейрона по имени: yes, no, reset, t-, t+, w-:грань, w+:грань (как ЛКМ).
 		ui.get("neuron").press(String(s["neuron_press"]))
+	if s.has("aboard") and game.voyage != null:
+		# Свой герой — в кабину котолёта (true, как E у дверцы) или наружу (false). У клиента
+		# «на борту» уходит хосту командой, как у живого игрока.
+		var rk = game.voyage.get("rocket")
+		if bool(s["aboard"]) and player.get("house") == null and rk != null and is_instance_valid(rk):
+			player.call("_enter_house", rk)
+		elif not bool(s["aboard"]) and player.get("house") != null:
+			player.call("_leave_house")
+	if s.has("launch") and game.voyage != null:
+		# Красная кнопка кабины (как E по ней): ответ — ack.launch ("" — пошёл отсчёт).
+		_launch_reply = String(game.voyage.request_launch(player))
 	# Пробы — только чтение: у клиента мир тот же (снимок хоста), их можно и на чужом сервере.
 	if s.has("mprobe"):
 		# Постройки в прямоугольнике [x0, y0, x1, y1]: вид, направление, включена (ack.mprobe).
@@ -2147,8 +2168,17 @@ func _setup(s: Dictionary) -> void:
 				continue
 			var mc: Vector2i = m.cell
 			if mc.x >= int(mr[0]) and mc.y >= int(mr[1]) and mc.x <= int(mr[2]) and mc.y <= int(mr[3]):
-				found.append({"cell": [mc.x, mc.y], "kind": String(m.kind), "dir": int(m.dir),
-					"on": m.get("on"), "mode": m.get("mode")})
+				var mi: Dictionary = {"cell": [mc.x, mc.y], "kind": String(m.kind), "dir": int(m.dir),
+					"on": m.get("on"), "mode": m.get("mode")}
+				# Что горит в схеме (съёмка, разбор дубля): нейрон, заслонка, горелка, маяк, смеситель.
+				for f in ["firing", "color", "active", "lit"]:
+					if m.get(f) != null:
+						mi[f] = m.get(f)
+				if m.has_method("is_open"):
+					mi["open"] = bool(m.call("is_open"))
+				if m.has_method("burning"):
+					mi["burning"] = bool(m.call("burning"))
+				found.append(mi)
 		_mprobe = found
 	if s.has("probe"):
 		# Карта тайлов прямоугольника [x0, y0, x1, y1] — строки id (ack.probe), для режиссёра.
@@ -2160,6 +2190,16 @@ func _setup(s: Dictionary) -> void:
 				row.append(world.get_tile(x, y))
 			rows.append(row)
 		_probe = {"at": [int(pr[0]), int(pr[1])], "rows": rows}
+	if s.has("beamprobe") and world.get("beams") != null:
+		# Лучи прямоугольника [x0, y0, x1, y1]: маска цвета в каждой клетке (ack.probe.beams).
+		var bp: Array = s["beamprobe"]
+		var brows: Array = []
+		for y in range(int(bp[1]), int(bp[3]) + 1):
+			var brow: Array = []
+			for x in range(int(bp[0]), int(bp[2]) + 1):
+				brow.append(int(world.get("beams").color_at(Vector2i(x, y))))
+			brows.append(brow)
+		_probe["beams"] = brows
 	if not root.get_node("Net").is_authority():
 		return
 	if s.has("peace"):
@@ -2173,6 +2213,42 @@ func _setup(s: Dictionary) -> void:
 		# Гондолу линии — к опоре [x, y] (подготовка кадра: кабина ждёт у станции, как после E).
 		if world.get("cableway") != null:
 			world.get("cableway").call_to(Vector2i(int(cc[0]), int(cc[1])))
+	if s.has("rocket") and game.voyage != null:
+		# Котолёт для кадра: {"near": [x, y], "to": биом, "fuel": 1} — собран на площадке
+		# рядом с клеткой, в трюме груз для «to», бак полон (склад, груз и последняя ночь — за
+		# кадром); false — убрать.
+		var v = game.voyage
+		var rs = s["rocket"]
+		if rs is Dictionary:
+			var near: Array = rs.get("near", [])
+			if near.size() == 2:
+				var pad: Vector2i = v.find_pad(Vector2i(int(near[0]), int(near[1])))
+				if pad.x >= 0:
+					v.rocket_cell = pad
+					v.rocket_build = 1.0
+			if rs.has("to"):
+				v.target = String(rs["to"])
+				v.loaded_for = String(rs["to"])
+			v.fuel = float(rs.get("fuel", 1.0))
+		else:
+			v.rocket_cell = Vector2i(-1, -1)
+		v.call("_sync_rocket_node")
+		v.changed.emit()
+	for ws in s.get("worm", []):
+		# Червь края в клетке (хост): {"at": [x, y], "hp": здоровье, "seed": n} — лава годится
+		# Огненному. Как сам он появляется (герой глубже WORM_DEPTH), кадру не дождаться.
+		var wsc: GDScript = load("res://scripts/entities/giant_worm.gd")
+		var wat: Array = ws.get("at", [0, 0])
+		var wm = wsc.call("create", world.cell_to_world(Vector2i(int(wat[0]), int(wat[1]))), int(ws.get("seed", 7)))
+		if ws.has("hp"):
+			wm.hp = float(ws["hp"])
+		world.add_world_node(wm)
+	if s.has("worm_sink"):
+		# Червь уходит в глубину (как побеждённый, но без рудного клубка и рыбок): кадр «уплыл».
+		for wn in get_nodes_in_group("worm"):
+			if is_instance_valid(wn) and wn.alive:
+				wn.state = wn.St.SINK
+				wn.set("_t", 0.0)
 	if s.has("npc_hide"):
 		# Спрятать жителей (номера Village.NPCS): у героя-«актёра» в деревне есть двойник.
 		for n in world.get("village_npcs"):
@@ -2317,6 +2393,8 @@ var _freeze_at: float = 0.3
 var _save_result: bool = false
 var _probe: Dictionary = {}
 var _mprobe: Array = []
+## Ответ красной кнопки котолёта (setup "launch") для ack; "~" — не жали.
+var _launch_reply: String = "~"
 
 
 
@@ -2327,6 +2405,28 @@ func _film() -> Node2D:
 		_film_fx.set("game", game)
 		world.add_world_node(_film_fx)
 	return _film_fx
+
+
+## Отдельный пакет съёмки: обычная игра его пропускает. Хост раздаёт серию
+## остальным камерам, а отправитель уже запустил её у себя.
+func _send_film_arc(arc: Dictionary, source: int) -> void:
+	var api := get_multiplayer() as SceneMultiplayer
+	var packet := JSON.stringify({"film_arc": arc, "source": source}).to_utf8_buffer()
+	for peer in api.get_peers():
+		if peer != source:
+			api.send_bytes(packet, peer, MultiplayerPeer.TRANSFER_MODE_RELIABLE)
+
+
+func _on_film_packet(peer: int, packet: PackedByteArray) -> void:
+	if not _in_game() or packet.size() > 1024 or (_role == "client" and peer != 1):
+		return
+	var msg = JSON.parse_string(packet.get_string_from_utf8())
+	if not msg is Dictionary or not msg.has("film_arc"):
+		return
+	var source := peer if _role == "host" else int(msg.get("source", 1))
+	var arc: Dictionary = _film().start_arc(msg.film_arc, source)
+	if _role == "host" and not arc.is_empty():
+		_send_film_arc(arc, source)
 
 
 ## Кот-актёр (хост): {"hatch": [x, y]} — выходит в точке (мир, px); {"to": [x, y], "speed": px/с};
