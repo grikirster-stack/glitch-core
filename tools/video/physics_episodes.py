@@ -3650,3 +3650,172 @@ class T05:
 
 
 EPISODES["t05"] = T05
+
+
+# ------------------------------------------------------------------ T06. ДВА СПОСОБА СОГРЕТЬ ЛАПЫ
+
+class T06:
+    """Два способа согреть лапы. Тим трёт лапы и копает камень, Кир садится к печке. Настоящее: печка
+    (горелка игры с углём и плитой), камни и то, что Тим сам их выкапывает. Постановка: температуры
+    у котиков в игре нет — градусники (setup gauge) и тёплый воздух у печки (setup glow) ведёт режиссёр;
+    «трёт лапы» — Тим быстро вертится на месте, отдельного движения в игре нет."""
+
+    TITLE = ("Два способа согреть лапы", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ПОТРИ ЛАПЫ —", "СТАНЕТ ТЕПЛО!")
+    OVEN, KIR_START, KIR_FIRE, TIM_X = 360, 363, 361, 365
+    ROCKS = (367, 368, 369)                    # три камня в ряду 41
+    COLD, WARM = 10, 32                        # «температура лап» до и после
+    THERMO_KIR_X, THERMO_TIM_X = 362.4, 366.0
+    TALL = {"cam": 37.4, "thermo": 35.2}       # в узком кадре облачко реплики в три строки — градусники выше
+    WIDE = {"cam": 36.4, "thermo": 36.0}       # камера выше: градусники под надписью крючка
+    CENTER = 364.0
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Брр! Лапы замёрзли. Как согреться?"),
+        "t01": ("t", "Потри лапы! Тру-тру-тру!"),
+        "n01": ("n", "Тим потёр лапы — и они потеплели. А теперь он копает камень. Лапы работают, и их частицы "
+                     "движутся быстрее. Это первый способ: работа."),
+        "k02": ("k", "А я копать не хочу. Я к огню!"),
+        "n02": ("n", "Кир просто сидит у печки. Тепло само идёт от горячего огня к холодным лапам. "
+                     "Это второй способ: теплопередача."),
+        "n03": ("n", "Способы разные, а итог один: внутренняя энергия лап выросла. По тёплым лапам и не угадаешь, "
+                     "тёрли их или грели у огня."),
+        "n04": ("n", "Согреть можно работой или теплопередачей. И помни: тепло само идёт только от горячего к холодному."),
+    }
+    CUT = [("старт", 0, "тру", 0, {"hold": 2.5}), ("тру", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Лапы замёрзли"), ("тру", "Первый способ: работа"), ("огонь", "Второй способ: теплопередача"),
+                ("итог", "Итог один"), ("вывод", "Что запомнить")]
+    HOOK = ("тру", -15, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n04", 0.0, 8.5, {"rows": [
+            (0.3, "sun", "СПОСОБ ПЕРВЫЙ: РАБОТА", "", 0, (255, 216, 110)),
+            (2.0, "red", "СПОСОБ ВТОРОЙ: ТЕПЛОПЕРЕДАЧА", "", 0, (255, 255, 255)),
+            (4.4, "ice", "ТЕПЛО ИДЁТ ОТ ГОРЯЧЕГО К ХОЛОДНОМУ", "", 0, (255, 255, 255))]}),
+    ]
+    PACK = {
+        "hook_text": ["ПОТРИ ЛАПЫ —", "СТАНЕТ ТЕПЛО!"],
+        "hook_say": "Тру-тру-тру… Ой, теплеет!",
+        "hook_crop": (700, 430, 1.0),          # центр нужен превью: Тим и его градусник
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 1050, 1.1),
+        "shorts_cats": False,
+        "outro_title": "РАБОТА ИЛИ ТЕПЛОПЕРЕДАЧА!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь два способа согреться. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ПОТРИ ЛАПЫ —", "СТАНЕТ ТЕПЛО!"], "b": ["ДВА СПОСОБА", "СОГРЕТЬСЯ"], "sticker": "ТРУ-ТРУ!"},
+        "thumb_b_shift": 3.0,
+        "yt_title": "Два способа согреть лапы: работа и теплопередача | Мур-Глитч",
+        "yt_alt": ["Почему руки теплеют, если их потереть? Опыт котиков",
+                   "Как согреться без огня: работа и теплопередача"],
+        "yt_about": [
+            "У Кира замёрзли лапы. Тим знает два способа согреться: потереть лапы и поработать — или сесть к огню. "
+            "Котики в игре «Мур-Глитч» пробуют оба и сравнивают градусники.",
+            "Печка и камни в ролике настоящие, Тим копает сам. А вот температуры у котиков в игре нет: градусники "
+            "и тёплый воздух у печки нарисовали мы.",
+        ],
+        "yt_remember": ["согреть тело можно двумя способами;",
+                        "первый — работа: трение, удары, копание;",
+                        "второй — теплопередача: тепло приходит от горячего тела;",
+                        "само тепло идёт только от горячего к холодному."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "тепло",
+                    "как согреться", "трение", "работа", "теплопередача", "внутренняя энергия",
+                    "почему руки теплеют", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #опыты",
+        "yt_home": "Потри ладошки двадцать раз — это работа. А теперь возьми в руки тёплую кружку — это теплопередача. "
+                   "Ладошки согрелись оба раза!",
+        "yt_shorts": "Потри лапы — станет тепло! Два способа согреться",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        OVEN, ROCKS = cls.OVEN, cls.ROCKS
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        steel = T.get("STEEL", T["STONE"])
+        prepare(tim, kir)
+        tim.act([{"setup": {"set": [[OVEN, 39, steel]] + [[x, 41, T["STONE"]] for x in ROCKS],
+                            "build": [[OVEN, 41, "Burner", 3]]}},
+                 {"setup": {"machine_set": [[OVEN, 41, {"enabled": True, "fuel": [[I["COAL"], 8]]}]],
+                            "skills": {"dig": 3}, "teleport": [[TIM] + PD.stand(cls.TIM_X)]}}, {"wait": 0.5}])
+        kir.act([{"goto": [cls.KIR_START, G], "max": 16}, {"wait": 0.3}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": -1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, L["cam"]), zoom=3.4, smooth=0)
+
+        def paws():
+            gauges = (tim.status().get("film") or {}).get("gauges") or {}
+            return {k: round(float(v), 1) for k, v in gauges.items()}
+
+        def rocks_left():
+            return sum(1 for x in ROCKS if tile(tim, (x, 41)) == T["STONE"])
+
+        thermo = {"kind": "thermo", "min": 0, "max": 40, "value": cls.COLD, "unit": "°"}
+        base = [{"at": [OVEN + 0.5, 42.5], "text": "печка", "color": C_HOT},
+                {"at": [ROCKS[1] + 0.5, 42.5], "text": "камни", "color": C_NOTE}]
+        tim.act([{"setup": {"tags": base,
+                            "gauge": [dict(thermo, id="kir", at=[cls.THERMO_KIR_X, L["thermo"]], label="лапы Кира", color="#5CC8FF"),
+                                      dict(thermo, id="tim", at=[cls.THERMO_TIM_X, L["thermo"]], label="лапы Тима", color="#5CC8FF")]}}])
+        S.note("до опыта: лапы", paws(), "камней", rocks_left())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Замёрзли.
+        S.say(tim, "k01", pause=0.3)
+        # 2. Первый способ: потёр лапы (вертится на месте) и выкопал три камня.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "тру", ack)
+        S.say(tim, "t01", pause=0.0, block=False)
+        rub = cls.COLD + 8
+        tim.act([{"setup": {"gauge": [{"id": "tim", "to": rub, "sec": 2.6, "color": "#FF6A4D"}]}}])
+        wiggle = []
+        for _ in range(8):
+            wiggle += [{"face": 1}, {"wait": 0.14}, {"face": -1}, {"wait": 0.14}]
+        tim.act(wiggle)
+        tim.act([{"wait": max(0.3, S.dur["t01"] - 2.4)}])
+        S.note("потёр лапы", paws())
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": 2.4}, {"face": 1}])
+        helped = []
+        for n, x in enumerate(ROCKS, 1):
+            tim.act([{"dig": [[x, 41]], "per": 4}])
+            if tile(tim, (x, 41)) == T["STONE"]:
+                helped.append(x)
+                tim.act([{"setup": {"set": [[x, 41, T["AIR"]]]}}])
+            warm = rub + (cls.WARM - rub) * n / len(ROCKS)
+            tim.act([{"setup": {"gauge": [{"id": "tim", "to": warm, "sec": 0.8}]}}])
+        S.note("камни, которые убрал режиссёр", helped, "осталось камней", rocks_left(), "лапы", paws())
+        tags = base + [{"at": [cls.THERMO_TIM_X, L["thermo"] - 2.1], "text": "работа", "color": C_NOTE}]
+        tim.act([{"setup": {"tags": tags}}, {"goto": [cls.TIM_X + 1, G], "max": 8}, {"face": -1},
+                 {"wait": max(0.3, S.dur["n01"] - 2.4 - 9.0)}])
+        # 3. Второй способ: Кир идёт к печке, тёплый воздух доходит до него.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "огонь", ack)
+        S.say(tim, "k02", pause=0.0, block=False)
+        kir.act([{"goto": [cls.KIR_FIRE, G], "max": 8}, {"face": -1}])
+        tim.act([{"wait": max(0.2, S.dur["k02"] - 1.2)}])
+        air = [[x, y] for x in (OVEN - 1, OVEN + 1, OVEN + 2) for y in (40, 41)] + [[OVEN, 40]]
+        tim.act([{"setup": {"glow": [{"id": "air", "cells": air, "t": 0.5},
+                                     {"id": "air", "spread": {"from": [OVEN, 40], "speed": 1.2, "to": 0.82}, "pulse": True}],
+                            "gauge": [{"id": "kir", "to": cls.WARM, "sec": 7.0, "color": "#FF6A4D"}]}}])
+        S.say(tim, "n02", pause=0.4)
+        tags = tags + [{"at": [cls.THERMO_KIR_X, L["thermo"] - 2.1], "text": "теплопередача", "color": C_NOTE}]
+        tim.act([{"setup": {"tags": tags}}, {"wait": 0.6}])
+        state = (tim.status().get("film") or {}).get("glow") or {}
+        S.note("у печки: лапы", paws(), "тёплых клеток", len((state.get("air") or {}).get("cells") or []))
+        # 4. Итог один.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "итог", ack)
+        kir.act([{"face": 1}])
+        S.say(tim, "n03", pause=0.5)
+        # 5. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n04", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["t06"] = T06
