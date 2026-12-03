@@ -520,6 +520,9 @@ func set_lines(list) -> void:
 		if not e is Dictionary:
 			continue
 		var id := String(e.get("id", "line"))
+		if e.get("remove", false):  # убрать одну фигуру в том же кадре, где меняются остальные
+			line_figures.erase(id)
+			continue
 		var figure: LineFigure = line_figures.get(id)
 		if figure == null:
 			figure = LineFigure.new()
@@ -1066,8 +1069,10 @@ class LineStroke:
 class LineFigure:
 	const TILE := 16.0
 	const PITCH := 10.0  # период бегущих штрихов, px мира
+	## У field_bar: flip — синий (южный) полюс слева, thick — толщина бруска в px мира,
+	## bare — только брусок, без линий поля (линии потом проявляют тем же id и grow).
 	var spec := {"kind": "arrow", "n": 4, "len": 3.0, "dir": 1, "color": "#a8e8f5",
-			"flow": 0.0, "grow": 0.0, "filings": false}
+			"flow": 0.0, "grow": 0.0, "filings": false, "flip": false, "thick": 5, "bare": false}
 	var strokes: Array[LineStroke] = []
 	var color := Color.WHITE
 	var elapsed := 0.0
@@ -1103,6 +1108,8 @@ class LineFigure:
 					return false
 				var center := _world(options.at)
 				var extent := float(options.len) * TILE
+				if options.kind == "field_bar" and bool(options.flip):
+					extent = -extent  # северный полюс справа: линии выходят из него и входят в левый
 				for i in range(1, count + 1):
 					var k := float(i) / count
 					if options.kind == "field_bar":
@@ -1176,7 +1183,8 @@ class LineFigure:
 	func draw(cv: PixelCanvas, origin: Vector2) -> void:
 		var field: bool = String(spec.kind).begins_with("field_")
 		var filings: bool = field and bool(spec.filings)
-		for i in strokes.size():
+		var shown := strokes.size() if not (spec.kind == "field_bar" and bool(spec.bare)) else 0
+		for i in shown:
 			var path := strokes[i]
 			var visible := path.length * progress()
 			if not filings:
@@ -1202,8 +1210,16 @@ class LineFigure:
 		if spec.kind == "field_bar":
 			var center := _world(spec.at) - origin
 			var half := float(spec.len) * TILE * 0.5
-			cv.draw_rect(Rect2(center.x - half, center.y - 2, half, 5), Color("#f27464"))
-			cv.draw_rect(Rect2(center.x, center.y - 2, half, 5), Color("#509ee0"))
+			var thick := clampi(int(spec.thick), 3, 12)
+			var top := center.y - floorf(thick * 0.5)
+			var red := Color("#f27464")   # северный полюс
+			var blue := Color("#509ee0")  # южный полюс
+			var left := blue if bool(spec.flip) else red
+			var right := red if bool(spec.flip) else blue
+			if thick > 5:  # толстый брусок — с тёмным контуром, как реквизит
+				cv.draw_rect(Rect2(center.x - half - 1, top - 1, half * 2 + 2, thick + 2), ExperimentSprite.OUT)
+			cv.draw_rect(Rect2(center.x - half, top, half, thick), left)
+			cv.draw_rect(Rect2(center.x, top, half, thick), right)
 		elif spec.kind == "field_wire":
 			var center := _world(spec.at) - origin
 			cv.draw_circle(center, 3.5, color, false)

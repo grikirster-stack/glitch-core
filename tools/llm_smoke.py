@@ -131,7 +131,8 @@ def check_lines(camera):
     bar = {"id": "bar", "kind": "field_bar", "at": [350, 38], "len": 3, "n": 3, "grow": 2}
     wire = {"id": "cw", "kind": "field_wire", "at": [350, 38], "len": 2, "n": 2, "grow": 2}
     uniform = {"id": "flat", "kind": "field_uniform", "rect": [0, 0, 4, 3], "n": 3}
-    state = frame([arrow, dict(arrow, id="back", kind="path", flow=-1), bar, wire,
+    flip = dict(bar, id="flip", flip=True, thick=7, bare=True)   # магнит наоборот: север справа
+    state = frame([arrow, dict(arrow, id="back", kind="path", flow=-1), bar, flip, wire,
                    dict(wire, id="ccw", dir=-1, filings=True), uniform], 0.5)
     assert 0.24 <= state["up"]["progress"] <= 0.26
     assert abs(state["up"]["tips"][0][0] - 351) < 0.05 and abs(state["up"]["tips"][0][1] - 40) < 0.05
@@ -147,7 +148,10 @@ def check_lines(camera):
     state = frame(None, 1)
     assert state["up"]["tips"] == [[351, 37]] and state["up"]["progress"] == 1
     assert state["bar"]["tips"] == [[351.5, 38]] * 6
+    assert state["flip"]["tips"] == [[348.5, 38]] * 6 and state["flip"]["bare"] and state["flip"]["thick"] == 7
     assert state["cw"]["tips"] == state["ccw"]["tips"] == [[351, 38], [352, 38]]
+    state = frame([{"id": "flip", "remove": True}, {"id": "up", "color": "#ffd86e"}], 0)
+    assert "flip" not in state and "bar" in state and state["up"]["color"] == "#ffd86e"
     assert frame(False, 0) == {}
 
 
