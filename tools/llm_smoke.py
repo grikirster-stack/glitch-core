@@ -125,6 +125,39 @@ def check_lines(camera):
     assert frame(False, 0) == {}
 
 
+def check_sprites(camera):
+    def frame(sprites, duration):
+        setup = {} if sprites is None else {"sprite": sprites}
+        ack, state = camera.play([{"setup": setup, "dur": duration}])
+        props = state["film"]["sprites"]
+        disk = camera.wait("status.json", lambda s: s.get("seq") == ack["seq"])
+        assert disk["film"]["sprites"] == props
+        return props
+
+    kinds = {"wheel": {"spin": 1.5}, "frame": {"spin": 0.5, "angle": 30}, "coil": {"magnet": -1},
+             "ring": {"swing": -1, "cut": True}, "atom": {"speed": 0.5, "n": 4}, "drop": {"wet": 0},
+             "aurora": {"k": 1}, "screw": {"turn": -1}, "filament": {"heat": 0}}
+    props = frame([{"kind": kind, "id": kind, "at": [350.25, 38], **args} for kind, args in kinds.items()], 0.2)
+    assert set(props) == set(kinds) and all(p["at"] == [350.25, 38] and p["scale"] == 1 for p in props.values())
+    assert 0.38 <= props["wheel"]["spin_now"] <= 0.42 and 13 <= props["wheel"]["angle"] <= 16
+    assert 65 <= props["frame"]["angle"] <= 67 and 35 <= props["atom"]["angle"] <= 37
+    assert 287 <= props["screw"]["angle"] <= 289 and 0.019 <= props["aurora"]["phase"] <= 0.021
+    assert props["ring"]["cut"] and props["atom"]["n"] == 4
+    props = frame([{"id": "frame", "angle": 90}, {"id": "coil", "magnet": 1, "scale": 1.5},
+                   {"id": "ring", "swing": 1, "cut": False}, {"id": "drop", "wet": 1},
+                   {"id": "aurora", "k": 0}, {"id": "screw", "turn": 0}, {"id": "filament", "heat": 1}], 0.8)
+    assert props["wheel"]["spin_now"] == 1.5 and props["frame"]["angle"] == 90 and props["frame"]["spin"] == 0
+    assert props["coil"]["magnet"] == 1 and props["coil"]["scale"] == 1.5
+    assert props["ring"]["swing"] == 1 and not props["ring"]["cut"] and props["filament"]["heat"] == 1
+    assert props["drop"]["wet"] == 1 and props["aurora"]["k"] == 0 and 287 <= props["screw"]["angle"] <= 289
+    props = frame([{"id": "wheel", "spin": -1}, {"id": "atom", "n": 0}, {"id": "screw", "turn": 1}], 0.5)
+    assert props["wheel"]["spin_now"] == 0.5 and 107 <= props["screw"]["angle"] <= 109
+    assert props["atom"]["n"] == 0
+    props = frame([{"id": "coil", "kind": "drop", "wet": -1}], 1)
+    assert props["wheel"]["spin_now"] == -1 and props["coil"]["wet"] == 0 and "magnet" not in props["coil"]
+    assert frame(False, 0) == {}
+
+
 def check(godot, coop, port):
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
@@ -144,15 +177,18 @@ def check(godot, coop, port):
             camera.wait("status.json", lambda s: len(s["diag"]["players"]) == 2)
             _, client = actors[1].play([{"setup": {"dots": [{"id": "client", "mode": "gas"}],
                                                     "glow": [{"id": "wire", "cells": [[1, 0]], "t": 1}],
-                                                    "lines": [{"id": "force", "kind": "arrow", "pts": [[1, 0], [1, 2]]}]},
+                                                    "lines": [{"id": "force", "kind": "arrow", "pts": [[1, 0], [1, 2]]}],
+                                                    "sprite": [{"id": "lamp", "kind": "filament", "at": [3, 5], "heat": 1}]},
                                          "dur": 0.1}])
             assert "client" in client["film"]["dots"]
             assert client["film"]["glow"]["wire"]["cells"] == [[1, 0, 1]]
             assert client["film"]["lines"]["force"]["tips"] == [[1, 2]]
+            assert client["film"]["sprites"]["lamp"]["heat"] == 1
             _, host = camera.play([{"dur": 0.1}])
             assert not host.get("film", {}).get("dots")
             assert not host.get("film", {}).get("glow")
             assert not host.get("film", {}).get("lines")
+            assert not host.get("film", {}).get("sprites")
         else:
             assert len(before[0]["diag"]["players"]) == 1
             time.sleep(0.35)
@@ -174,6 +210,7 @@ def check(godot, coop, port):
             check_dots(camera)
             check_glow(camera)
             check_lines(camera)
+            check_sprites(camera)
         for i, actor in enumerate(actors):
             actor.submit([{"keys": {("65" if i else "68"): True, "87": True}, "dur": 0.85}])
         after = [actor.result()[1] for actor in actors]
