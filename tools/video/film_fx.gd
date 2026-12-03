@@ -1233,7 +1233,7 @@ class LineFigure:
 ## Реквизит опытов. Размеры рисунков заданы в пикселях мира при scale=1.
 class ExperimentSprite:
 	const DEFAULTS := {
-		"wheel": {"spin": 0.0}, "frame": {"spin": 0.0}, "coil": {"magnet": -1.0},
+		"wheel": {"spin": 0.0}, "frame": {"spin": 0.0, "flip": false}, "coil": {"magnet": -1.0},
 		"ring": {"swing": 0.0, "cut": false}, "atom": {"n": 3, "speed": 0.25},
 		"drop": {"wet": 0.0}, "aurora": {"k": 1.0}, "screw": {"turn": 1}, "filament": {"heat": 0.0},
 	}
@@ -1272,7 +1272,7 @@ class ExperimentSprite:
 			if not e.has(key):
 				continue
 			var value = e[key]
-			if key == "cut":
+			if key == "cut" or key == "flip":
 				if not value is bool:
 					return false
 			elif not _number(value):
@@ -1375,10 +1375,13 @@ class ExperimentSprite:
 		cv.draw_rect(Rect2(-1, -1, 2, 2), OUT)
 
 	func _frame(cv: PixelCanvas) -> void:
-		_box(cv, Rect2(-21, -10, 6, 16), RED)
-		_box(cv, Rect2(15, -10, 6, 16), BLUE)
-		cv.draw_rect(Rect2(-20, -9, 2, 12), RED.lightened(0.35))
-		cv.draw_rect(Rect2(16, -9, 2, 12), BLUE.lightened(0.35))
+		# flip — магнит развёрнут: северный (красный) полюс справа.
+		var left := BLUE if bool(params.get("flip", false)) else RED
+		var right := RED if bool(params.get("flip", false)) else BLUE
+		_box(cv, Rect2(-21, -10, 6, 16), left)
+		_box(cv, Rect2(15, -10, 6, 16), right)
+		cv.draw_rect(Rect2(-20, -9, 2, 12), left.lightened(0.35))
+		cv.draw_rect(Rect2(16, -9, 2, 12), right.lightened(0.35))
 		_stroke(cv, [Vector2(0, -13), Vector2(0, 14)], SHADE)
 		# Вид под небольшим углом: при повороте рамка видна с ребра.
 		var side := Vector2(11 * cos(phase * TAU), 3 * sin(phase * TAU))

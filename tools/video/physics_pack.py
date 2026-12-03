@@ -212,7 +212,8 @@ def main(key):
                      sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_b", (0.36, 0.66)))
     else:                                                     # или другой момент опыта
         other = frame(vid / "tmp" / "joined.mp4", edit["hook"][0] + p.get("thumb_b_shift", 0.5), yt / "tmp" / "thumb_b_src.png")
-        YA.thumbnail(other, (p["hook_crop"][0], p["hook_crop"][1]), 1.9, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
+        cx, cy, zb = p.get("thumb_b_crop", (p["hook_crop"][0], p["hook_crop"][1], 1.9))   # свой кадр для B
+        YA.thumbnail(other, (cx, cy), zb, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
                      sticker_text=p["thumbs"]["sticker"])
     youtube_md(ep, key, yt, tl, dm, shorts_len)
     print(json.dumps(tl, ensure_ascii=False, indent=1))

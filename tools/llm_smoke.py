@@ -173,10 +173,11 @@ def check_sprites(camera):
     assert 65 <= props["frame"]["angle"] <= 67 and 35 <= props["atom"]["angle"] <= 37
     assert 287 <= props["screw"]["angle"] <= 289 and 0.019 <= props["aurora"]["phase"] <= 0.021
     assert props["ring"]["cut"] and props["atom"]["n"] == 4
-    props = frame([{"id": "frame", "angle": 90}, {"id": "coil", "magnet": 1, "scale": 1.5},
+    props = frame([{"id": "frame", "angle": 90, "flip": True}, {"id": "coil", "magnet": 1, "scale": 1.5},
                    {"id": "ring", "swing": 1, "cut": False}, {"id": "drop", "wet": 1},
                    {"id": "aurora", "k": 0}, {"id": "screw", "turn": 0}, {"id": "filament", "heat": 1}], 0.8)
     assert props["wheel"]["spin_now"] == 1.5 and props["frame"]["angle"] == 90 and props["frame"]["spin"] == 0
+    assert props["frame"]["flip"] and not props["ring"].get("flip", False)
     assert props["coil"]["magnet"] == 1 and props["coil"]["scale"] == 1.5
     assert props["ring"]["swing"] == 1 and not props["ring"]["cut"] and props["filament"]["heat"] == 1
     assert props["drop"]["wet"] == 1 and props["aurora"]["k"] == 0 and 287 <= props["screw"]["angle"] <= 289
