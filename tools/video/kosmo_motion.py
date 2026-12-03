@@ -1324,17 +1324,19 @@ class Renderer:
         x0, y0, rw, rh = rect
         out = ease_in((lt - (dur - 0.25)) / 0.25)
         e = ease_out_back(lt / 0.3, 2.0)
-        if not hasattr(self, "_keycap"):
+        caps = self.__dict__.setdefault("_keycaps", {})
+        if p["letter"] not in caps:
             k = Image.new("RGBA", (170, 180), (0, 0, 0, 0))
             d = ImageDraw.Draw(k)
             d.rounded_rectangle((10, 22, 160, 172), radius=26, fill=(60, 70, 92, 255))
             d.rounded_rectangle((10, 6, 160, 150), radius=26, fill=(246, 250, 255, 255), outline=INK + (255,), width=5)
             t_im = text_img(p["letter"], "black", 96, INK)
             k.alpha_composite(t_im, (85 - t_im.width // 2, 78 - t_im.height // 2))
-            self._keycap = k
+            caps[p["letter"]] = k
+        self._keycap = caps[p["letter"]]
         press = 1 - 0.12 * max(0.0, math.sin(lt * 9)) if lt > 0.4 else 1
         cx = x0 + rw * 0.5
-        cy = y0 + rh * 0.24
+        cy = y0 + rh * p.get("y", 0.24)
         tx = text_img(p["text"].upper(), "black", 70 if rw > 1200 else 60, SNOWC, 8, shadow=4)
         gap = 40
         total_w = self._keycap.width + gap + tx.width
