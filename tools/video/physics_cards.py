@@ -346,6 +346,18 @@ def summary_frame(t, seconds, bg=None, rows=(), head="ЗАПОМНИ"):
                     d.rectangle((wx - 3, y - 54 - up, wx + 3, y - 46 - up), fill=(255, 150, 70, 255))
         elif kind in FLAME:
             _flame(d, ix, y - 4, FLAME[kind], t)
+        elif kind == "ice":
+            d.rectangle((ix - 40, y - 40, ix + 40, y + 40), fill=(191, 230, 245, 255), outline=INK + (255,), width=6)
+            d.line((ix - 24, y - 10, ix - 6, y - 28), fill=WHITE + (255,), width=8)
+        elif kind == "drop":
+            bob = 4 * math.sin(t * 3)
+            d.polygon([(ix, y - 44 + bob), (ix - 30, y + 6 + bob), (ix + 30, y + 6 + bob)], fill=(112, 172, 255, 255))
+            d.ellipse((ix - 32, y - 20 + bob, ix + 32, y + 40 + bob), fill=(112, 172, 255, 255), outline=INK + (255,), width=6)
+        elif kind == "cloud":
+            for k, (dx, dy, r) in enumerate(((-26, 8, 22), (0, -10, 28), (28, 8, 22))):
+                ox = 6 * math.sin(t * 1.6 + k * 2.1)
+                d.ellipse((ix + dx - r + ox, y + dy - r, ix + dx + r + ox, y + dy + r), fill=(236, 240, 250, 255),
+                          outline=INK + (255,), width=5)
         else:   # mirror
             _dashes(d, ix - 130, ix - 20, y, t)
             _dashes(d, y - 44, y - 96, ix, t, vertical=True)
@@ -429,6 +441,58 @@ def bars_events(rows):
     return ev
 
 
+# ------------------------------------------------------------------ 5. ТРИ СОСТОЯНИЯ: частицы
+def _tri(u):
+    """Пила 0…1…0: частица летит от стенки к стенке."""
+    u = u % 2.0
+    return u if u < 1.0 else 2.0 - u
+
+
+def states_frame(t, seconds, title="", panels=()):
+    """Три окна с частицами: строем (твёрдое), толпой (жидкость), врассыпную (газ).
+    panels: [(вид, подпись, доля времени, когда подпись выпрыгивает)]."""
+    img = Image.new("RGB", (W, H), (16, 13, 34)).convert("RGBA")
+    d = ImageDraw.Draw(img)
+    words(d, W / 2, H * (0.20 if PORTRAIT else 0.13), title, fit(title, 76 if PORTRAIT else 62, W - 100), WHITE, t, 0.1)
+    n = len(panels)
+    for i, (kind, label, when) in enumerate(panels):
+        if PORTRAIT:
+            bw, bh = W * 0.56, H * 0.15
+            cx, cy = W * 0.36, H * (0.33 + 0.205 * i)
+        else:
+            bw, bh = W * 0.24, H * 0.42
+            cx, cy = W * (0.5 + (i - (n - 1) / 2) * 0.31), H * 0.50
+        x0, y0, x1, y1 = cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2
+        active = t >= when * seconds
+        d.rectangle((x0 - 8, y0 - 8, x1 + 8, y1 + 8), fill=(30, 26, 56, 255), outline=(YELLOW if active else (90, 90, 120)) + (255,), width=8)
+        color = {"solid": (191, 230, 245), "liquid": (112, 172, 255), "gas": (236, 240, 250)}[kind]
+        cols, rows_n, r = 6, 4, max(9, int(min(bw, bh) * 0.045))
+        for k in range(cols * rows_n):
+            gx, gy = k % cols, k // cols
+            ph = k * 1.713
+            if kind == "solid":          # узлы решётки дрожат на месте
+                px_ = x0 + bw * (gx + 0.5) / cols + 3 * math.sin(t * 17 + ph)
+                py_ = y0 + bh * 0.30 + bh * 0.62 * (gy + 0.5) / rows_n + 3 * math.cos(t * 15 + ph * 1.3)
+            elif kind == "liquid":       # толпятся внизу и перетекают друг мимо друга
+                px_ = x0 + r + (bw - 2 * r) * _tri(gx / cols + 0.11 * math.sin(ph) + t * (0.07 + 0.05 * math.sin(ph * 2.2)))
+                py_ = y1 - r - bh * 0.42 * (gy + 0.5) / rows_n + 5 * math.sin(t * 2.4 + ph)
+            else:                        # летают по всему окну и отскакивают от стенок
+                px_ = x0 + r + (bw - 2 * r) * _tri(0.37 * ph + t * (0.55 + 0.35 * math.sin(ph * 3.1)))
+                py_ = y0 + r + (bh - 2 * r) * _tri(0.61 * ph + t * (0.45 + 0.3 * math.cos(ph * 2.3)))
+            d.ellipse((px_ - r, py_ - r, px_ + r, py_ + r), fill=color + (255,), outline=INK + (255,), width=3)
+        u = (t - when * seconds) / 0.3
+        if u > 0:
+            if PORTRAIT:
+                for j, part in enumerate(label.split("|")):
+                    outlined(d, (x1 + 34, cy - 26 + j * 58), part, fit(part, 46, W - x1 - 60) * ease_back(u), WHITE if j else YELLOW, 6,
+                             anchor="lm", alpha=int(255 * clamp(u * 2)))
+            else:
+                for j, part in enumerate(label.split("|")):
+                    outlined(d, (cx, y1 + 52 + j * 50), part, fit(part, 42, bw + 60) * ease_back(u), WHITE if j else YELLOW, 6,
+                             alpha=int(255 * clamp(u * 2)))
+    return img
+
+
 def render(kind, out_dir, seconds, **params):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -441,6 +505,8 @@ def render(kind, out_dir, seconds, **params):
         events = space_events()
     elif kind == "bars":
         events = bars_events(params["rows"])
+    elif kind == "states":
+        events = [(0.1, "pop", 0)] + [(when * seconds, "blip", 587.33 + 196 * i) for i, (_, _, when) in enumerate(params["panels"])]
     else:
         events = [(0.1, "pop", 0)] + [(row[0], "pop", 0) for row in params["rows"]] + [(params["rows"][-1][0] + 0.5, "ding", 784.0)]
         params = dict(params)
@@ -453,4 +519,4 @@ def render(kind, out_dir, seconds, **params):
     return n
 
 
-FRAMES = {"title": title_frame, "space": space_frame, "summary": summary_frame, "bars": bars_frame}
+FRAMES = {"title": title_frame, "space": space_frame, "summary": summary_frame, "bars": bars_frame, "states": states_frame}
