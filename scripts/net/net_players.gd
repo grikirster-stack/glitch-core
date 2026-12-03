@@ -699,4 +699,4 @@ class NickTag extends Node2D:
 		draw_string(font, Vector2(-w * 0.5 + 0.5, y + 0.5), n, HORIZONTAL_ALIGNMENT_LEFT, -1,
 				FONT_SIZE, Color(0, 0, 0, 0.6))
 		draw_string(font, Vector2(-w * 0.5, y), n, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
-				Avatar.suit_color(int(get_parent().get("look"))).lightened(0.55))
+				Avatar.tag_color(int(get_parent().get("look"))).lightened(0.55))

@@ -3,9 +3,10 @@ class_name LoreTest
 ## Автотест генеративного лора (ADR-001, § 4.9; issue #26).
 ##
 ## На 100 сидах проверяет: генерация без сбоев, нет незакрытых `{` и `}` в выводе,
-## один сид даёт одинаковый вывод, другой сид — другой экипаж, «не тот» никогда не
-## автор записей, длина каждой главы ≥ 120 символов, у каждого члена экипажа есть
-## имя, роль и позывной. Плюс прямые проверки согласования рода и числа.
+## один сид даёт одинаковый вывод, другой сид — другая семёрка, котик с двойником никогда
+## не автор записей, длина каждой главы от 120 до 420 символов (больше не влезает в журнал),
+## у каждого котика есть имя, роль и позывной, а в текстах нет слов старой страшилки.
+## Плюс прямые проверки согласования рода и числа.
 ##
 ## Отдельный запуск (мир не нужен, он не генерируется):
 ##   godot --headless --path . --script res://tools/lore_test.gd
@@ -21,8 +22,16 @@ class_name LoreTest
 const SEED_COUNT: int = 100
 ## Длина главы, меньше которой текст считается недописанным.
 const MIN_CHAPTER_LEN: int = 120
+## Длина главы, больше которой текст не влезает в журнал (JournalPanel.CHAPTER_LINES строк).
+const MAX_CHAPTER_LEN: int = 420
+## Строка котика в журнале шириной 260 px: «Кличка «Позывной»» и роль не наезжают друг на друга.
+const ROW_NAME_MAX: int = 18
+const ROW_ROLE_MAX: int = 8
+## Слова старой страшилки про «Кербер-9» и просто недетские: в дневнике котиков их нет.
+const BANNED: Array = ["кербер", "кобальт", "экипаж", "орбит", "эвакуац", "шлюз", "лазарет", "изолятор",
+		"страшн", "ужас", "паник", "погиб", "мёртв", "мертв", "труп", "кровь", "человек", "людей", "люди "]
 ## Роли в том порядке, в котором они закреплены в экипаже.
-const ROLES: Array = ["капитан", "инженер", "медик", "геолог", "связист", "пилот", "техник"]
+const ROLES: Array = ["вожак", "мастер", "лекарь", "рудокоп", "звонарь", "летун", "фонарщик"]
 ## Статистика для проверки эпилога.
 const STATS: Dictionary = {"days": 5, "kills": 21, "deaths": 2, "time": 2700.0}
 
@@ -42,6 +51,7 @@ class Runner extends Node:
 	## Сид → строка, чтобы показать, на каком сиде упала проверка.
 	var _bad: Dictionary = {}
 	var _min_len: int = 1000000
+	var _max_len: int = 0
 	var _gen_sum_ms: float = 0.0
 	var _gen_max_ms: float = 0.0
 
@@ -77,7 +87,7 @@ class Runner extends Node:
 				same_neighbor.append(int(s))
 			prev_sig = sig
 		_report(seeds.size())
-		_ok("другой сид — другой экипаж (%d сидов, %d разных составов)" % [seeds.size(), sigs.size()],
+		_ok("другой сид — другая семёрка (%d сидов, %d разных составов)" % [seeds.size(), sigs.size()],
 				sigs.size() == seeds.size() and same_neighbor.is_empty(), str(same_neighbor))
 
 		_check_render()
@@ -119,7 +129,7 @@ class Runner extends Node:
 		_bad[key].append(s)
 
 
-	## Все проверки одного сида. Возвращает «подпись» экипажа для сравнения сидов.
+	## Все проверки одного сида. Возвращает «подпись» семёрки для сравнения сидов.
 	func _check_seed(s: int) -> String:
 		lore.generate(s)
 		var ms: float = float(lore.last_gen_ms)
@@ -159,6 +169,9 @@ class Runner extends Node:
 				impostors += 1
 			names[String(c["name"])] = true
 			signs[String(c["callsign"])] = true
+			# Строка списка в журнале (JournalPanel._draw_crew): кличка с позывным слева, роль справа.
+			if ("%s «%s»" % [c["name"], c["callsign"]]).length() > ROW_NAME_MAX or String(c["role"]).length() > ROW_ROLE_MAX:
+				_flag("row", s)
 			# Имя и фамилия (в мужской форме) — по 2–3 слога.
 			var n1: int = _syllables(String(c["name"]))
 			var n2: int = _syllables(String(c["surname_m"]))
@@ -175,7 +188,7 @@ class Runner extends Node:
 		if names.size() != 7 or signs.size() != 7:
 			_flag("unique", s)
 
-		# 3. «Не тот» ни разу не автор; длина глав.
+		# 3. Котик с двойником ни разу не автор; длина глав.
 		var authors_ok: bool = true
 		for i in int(lore.chapter_count()):
 			var a: Dictionary = lore.chapter_author(i)
@@ -183,8 +196,11 @@ class Runner extends Node:
 				authors_ok = false
 			var len_i: int = String(lore.chapter(i)).length()
 			_min_len = mini(_min_len, len_i)
+			_max_len = maxi(_max_len, len_i)
 			if len_i < MIN_CHAPTER_LEN:
 				_flag("short", s)
+			if len_i > MAX_CHAPTER_LEN:
+				_flag("long", s)
 		if not authors_ok:
 			_flag("author", s)
 
@@ -206,6 +222,11 @@ class Runner extends Node:
 		var snap1: String = _snapshot()
 		if snap1.find("{") >= 0 or snap1.find("}") >= 0:
 			_flag("braces", s)
+		var low: String = snap1.to_lower()
+		for word in BANNED:
+			if low.find(String(word)) >= 0:
+				_flag("scary", s)
+				break
 
 		# 6. Один сид — один вывод (между прогонами лор собирается по другому сиду).
 		lore.generate(s + 1)
@@ -265,16 +286,19 @@ class Runner extends Node:
 	## Итог по всем сидам: по одной строке на проверку.
 	func _report(total: int) -> void:
 		var rows: Array = [
-			["shape", "генерация без сбоев (экипаж 7, глав 9, обрывков 20, тексты непустые)"],
+			["shape", "генерация без сбоев (котиков 7, глав 9, записок 20, тексты непустые)"],
 			["braces", "нет незакрытых { и } в выводе"],
 			["determinism", "один сид — одинаковый вывод"],
-			["author", "«не тот» не автор ни одной главы"],
+			["author", "котик с двойником не автор ни одной главы"],
 			["short", "длина каждой главы ≥ %d символов (минимум %d)" % [MIN_CHAPTER_LEN, _min_len]],
-			["roles", "роли экипажа закреплены"],
-			["fields", "у каждого члена экипажа есть имя, фамилия, роль, позывной, род"],
+			["long", "глава влезает в журнал: ≤ %d символов (максимум %d)" % [MAX_CHAPTER_LEN, _max_len]],
+			["scary", "в текстах нет слов старой страшилки и недетских слов"],
+			["roles", "роли семёрки закреплены"],
+			["fields", "у каждого котика есть имя, фамилия, роль, позывной, род"],
 			["syllables", "имя и фамилия — по 2–3 слога"],
-			["impostor_one", "ровно один «не тот», он из состава экипажа"],
-			["unique", "имена и позывные в экипаже не повторяются"],
+			["impostor_one", "ровно один котик с двойником, он из семёрки"],
+			["unique", "имена и позывные в семёрке не повторяются"],
+			["row", "строка журнала: кличка с позывным ≤ %d знаков, роль ≤ %d" % [ROW_NAME_MAX, ROW_ROLE_MAX]],
 			["places", "имена мест непустые, руины и тоннели различаются"],
 		]
 		for row in rows:
@@ -289,7 +313,7 @@ class Runner extends Node:
 
 	# ------------------------------------------------------- прямые проверки
 
-	## Шаблонизатор: род автора, «героя», «не того», число, неизвестный ключ.
+	## Шаблонизатор: род автора, «героя», котика с двойником, число, неизвестный ключ.
 	func _check_render() -> void:
 		var f: Dictionary = {"_ga": "f", "_gs": "m", "_gi": "f", "n": 2}
 		var m: Dictionary = {"_ga": "m", "_gs": "f", "_gi": "m", "n": 5}
@@ -297,7 +321,7 @@ class Runner extends Node:
 				lore.render("{решил|решила}", f) == "решила" and lore.render("{решил|решила}", m) == "решил")
 		_ok("род «героя»: {~он|она}",
 				lore.render("{~он|она}", f) == "он" and lore.render("{~он|она}", m) == "она")
-		_ok("род «не того»: {^встал|встала}",
+		_ok("род котика с двойником: {^встал|встала}",
 				lore.render("{^встал|встала}", f) == "встала" and lore.render("{^встал|встала}", m) == "встал")
 		_ok("суффиксы рода: сказал{|а}, не успел{^|а}",
 				lore.render("сказал{|а}", f) == "сказала" and lore.render("сказал{|а}", m) == "сказал"

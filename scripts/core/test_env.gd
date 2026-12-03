@@ -28,25 +28,42 @@ static func active() -> bool:
 	return _active == 1
 
 
-## Убрать тестовые файлы user:// процессов, которых уже нет (упавший прогон, профиль,
-## созданный меню после конца сетевой сессии). Файлы живых процессов не трогаем.
+## Тестовый файл, который не меняли дольше этого, остался от прогона, которого уже нет.
+## Самый долгий прогон — все сценарии на одном сиде — идёт меньше часа.
+const STALE_SEC: int = 6 * 3600
+
+
+## Убрать тестовые файлы user:// от прогонов, которых уже нет (упавший прогон, профиль,
+## созданный меню после конца сетевой сессии). Свои файлы и свежие чужие не трогаем.
+##
+## Раньше «жив ли сосед» спрашивали у OS.is_process_running(pid). Он знает только процессы,
+## которые запустил этот же процесс: про соседний прогон всегда отвечает «не запущен»
+## (проверено на Godot 4.7.2, Windows). Поэтому каждый новый прогон стирал профиль и
+## сохранения всех идущих рядом, и параллельные прогоны ломали друг друга: в сценарии
+## «Мурград» рыбки в кошельке обнулялись посреди проверки. Теперь решает возраст файла.
 static func sweep() -> int:
 	var dir: DirAccess = DirAccess.open("user://")
 	if dir == null:
 		return 0
+	var now: int = int(Time.get_unix_time_from_system())
 	var n: int = 0
 	var me: int = OS.get_process_id()
 	for f in dir.get_files():
-		var at: int = f.rfind(MARK)
-		if at < 0:
-			continue
-		var tail: String = f.substr(at + MARK.length()).get_basename()
-		if not tail.is_valid_int():
-			continue
-		var pid: int = int(tail)
-		if pid != me and not OS.is_process_running(pid) and dir.remove(f) == OK:
+		if is_stale(f, int(FileAccess.get_modified_time("user://" + f)), now, me) and dir.remove(f) == OK:
 			n += 1
 	return n
+
+
+## Пора ли убирать файл: он тестовый (метка и pid в имени), не этого процесса и не менялся
+## дольше STALE_SEC. modified и now — секунды Unix.
+static func is_stale(file_name: String, modified: int, now: int, me: int) -> bool:
+	var at: int = file_name.rfind(MARK)
+	if at < 0:
+		return false
+	var tail: String = file_name.substr(at + MARK.length()).get_basename()
+	if not tail.is_valid_int() or int(tail) == me:
+		return false
+	return now - modified > STALE_SEC
 
 
 static func _detect() -> bool:

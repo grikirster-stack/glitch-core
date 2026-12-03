@@ -31,7 +31,7 @@ def segment(out, src, a, b, size, speed=1.0, game_vol=0.8, label=None, hold=0.0,
     w, h = size
     t0, t1 = a / FPS, b / FPS
     dur = (t1 - t0) / speed + hold
-    vf = f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps={FPS},scale={w}:{h}:flags=neighbor"
+    vf = f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps={FPS},scale={w}:{h}:flags=neighbor{RE.TV709}"
     if hold > 0:
         vf += f",tpad=start_mode=clone:start_duration={hold:.2f}"
     if label:
@@ -50,7 +50,7 @@ def segment(out, src, a, b, size, speed=1.0, game_vol=0.8, label=None, hold=0.0,
         af = f"anullsrc=r=48000:cl=stereo,atrim=0:{dur:.3f}[a]"
     subprocess.run([str(ENV.FFMPEG), "-y", "-v", "error", "-ss", f"{t0:.3f}", "-to", f"{t1:.3f}", "-i", str(src),
                     "-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.3f}",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", *RE.COLOR_TAGS,
                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(out)], check=True)
     return dur
 

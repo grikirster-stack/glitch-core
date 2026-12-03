@@ -828,7 +828,7 @@ func _enter_stage(s: int) -> void:
 			UI.flash_ring(bp, RELAY_COLOR)
 			Sfx.play("power", -8.0)
 		6:
-			notify("Цель 6/6: удержать сигнал %d с. Они идут." % int(RELAY_TIME), RELAY_COLOR)
+			notify("Цель 6/6: удержать сигнал %d с. Тени идут — держись у ядра!" % int(RELAY_TIME), RELAY_COLOR)
 			UI.flash_ring(bp, RELAY_COLOR)
 
 
@@ -1888,15 +1888,15 @@ func _try_finish_parts(hero = null) -> bool:
 			missing.append("%s (%d/%d)" % [DB.item_name(id), have, int(relay_req[id])])
 	if not missing.is_empty():
 		if not given.is_empty():
-			_relay_say(hero, "В релей сдано: " + ", ".join(given), RELAY_COLOR, true)
-		_relay_say(hero, "Релею не хватает: " + ", ".join(missing), Color(1.0, 0.6, 0.4), false)
+			_relay_say(hero, "В ядро сдано: " + ", ".join(given), RELAY_COLOR, true)
+		_relay_say(hero, "Ядру не хватает: " + ", ".join(missing), Color(1.0, 0.6, 0.4), false)
 		return false
 	relay_have = {}
 	_net_relay_changed()
 	relay_active = true
 	relay_timer = RELAY_TIME
 	_core_cat_hatched = false
-	notify("РЕЛЕЙ ЗАПУЩЕН! Держитесь %d секунд." % int(RELAY_TIME), RELAY_COLOR)
+	notify("ЯДРО ЗАПУЩЕНО! Держитесь %d секунд." % int(RELAY_TIME), RELAY_COLOR)
 	Sfx.play("power", -2.0)
 	update_objective()
 	return true
@@ -1975,7 +1975,7 @@ func core_block_text() -> String:
 			if have < int(relay_req[id]):
 				missing.append("%s (%d/%d)" % [DB.item_name(id), have, int(relay_req[id])])
 		if not missing.is_empty():
-			return "Релею не хватает: " + ", ".join(missing)
+			return "Ядру не хватает: " + ", ".join(missing)
 		return ""
 	if (core_arcs & arc_need()) != arc_need():
 		return "Не хватает дуг: " + ", ".join(core_missing_names())
@@ -2483,7 +2483,7 @@ func relay_req_update() -> bool:
 	relay_req = req
 	_net_relay_changed()
 	if Net.is_online() and not relay_active and state == State.PLAYING:
-		NetCoop.team_notify("Героев на связи: %d — релею нужно деталей ×%.2f." % [hero_count(),
+		NetCoop.team_notify("Котиков на связи: %d — ядру нужно деталей ×%.2f." % [hero_count(),
 				relay_req_scale(hero_count())], RELAY_COLOR)
 	return true
 

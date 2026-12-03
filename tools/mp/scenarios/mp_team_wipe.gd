@@ -71,8 +71,8 @@ func run_host() -> void:
 	ok("хардкор: погибли все — забег окончен", Game.state == Game.State.DEAD)
 	await wait(0.2)
 	ok("хост: экран итогов, не экран смерти в сети", es.visible and not es.net_death
-			and es.title == "ТЕБЯ НАШЛИ", es.title)
-	ok("хост: в итогах — личная статистика", es.stats.has("Аня: смертей 2") and es.stats.has("Хост: смертей 2"),
+			and es.title == EndScreen.REST_TITLE, es.title)
+	ok("хост: в итогах — личная статистика", es.stats.has("Аня: передышек 2") and es.stats.has("Хост: передышек 2"),
 			str(es.stats))
 	ok("хардкор: автосохранения нет", not Save.exists(slot))
 	await barrier("end")
@@ -106,6 +106,6 @@ func run_client(_i: int) -> void:
 	await barrier("end")
 	ok("c0: забег окончен и у клиента (глобальный пакет)", await wait_until(func() -> bool:
 		return Game.state == Game.State.DEAD and es.visible and not es.net_death, WAIT), "state %d" % Game.state)
-	ok("c0: итоги команды с хоста (COOP STATS)", es.stats.has("Аня: смертей 2") and es.stats.has("Хост: смертей 2")
+	ok("c0: итоги команды с хоста (COOP STATS)", es.stats.has("Аня: передышек 2") and es.stats.has("Хост: передышек 2")
 			and Game.stats_deaths >= 4, str(es.stats))
 	finish()

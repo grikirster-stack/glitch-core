@@ -243,6 +243,7 @@ class Runner extends Node:
 		_check_look()
 		_check_avatar()
 		_check_profile()
+		_check_test_env()      # уборка тестовых файлов не трогает соседний прогон
 		_check_menu()
 		_check_update()        # проверка обновления (#300), без сети
 		_check_compact()       # телефон: экран «Твой герой», меню под экран
@@ -452,6 +453,27 @@ class Runner extends Node:
 				Profile.load_or_create(TestEnv.file(TMP_PROFILE)).look == unk)
 		_ok("uid — 64 бита, разные", Profile.new_uid() != Profile.new_uid())
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+	# --- TestEnv.sweep: файл соседнего прогона (чужой pid) живёт, пока свежий; старый — убирается.
+	func _check_test_env() -> void:
+		var me: int = OS.get_process_id()
+		var now: int = int(Time.get_unix_time_from_system())
+		var name_other: String = "profile%s%d.cfg" % [TestEnv.MARK, 999999999]
+		var name_mine: String = "profile%s%d.cfg" % [TestEnv.MARK, me]
+		_ok("уборка тестовых файлов: старый файл чужого прогона — убрать; свежий, свой и файл игрока — нет",
+				TestEnv.is_stale(name_other, now - TestEnv.STALE_SEC - 60, now, me)
+				and not TestEnv.is_stale(name_other, now - 30, now, me)
+				and not TestEnv.is_stale(name_mine, now - TestEnv.STALE_SEC - 60, now, me)
+				and not TestEnv.is_stale("profile.cfg", 0, now, me)
+				and not TestEnv.is_stale("save_mp_test~tauto.sav", 0, now, me))
+		var neighbour: String = "user://" + name_other
+		var f: FileAccess = FileAccess.open(neighbour, FileAccess.WRITE)
+		f.store_string("[shop]\nfish=6\n")
+		f.close()
+		TestEnv.sweep()
+		_ok("уборка тестовых файлов: свежий файл соседнего прогона цел — параллельные прогоны не мешают",
+				FileAccess.file_exists(neighbour))
+		DirAccess.remove_absolute(neighbour)
 
 	# --- Меню: сборка, ник, вид, заглушки (узлом-ребёнком, без смены сцены)
 	func _check_menu() -> void:
@@ -863,15 +885,20 @@ class Runner extends Node:
 		menu._refresh_load_buttons()
 		if had.is_empty():
 			_ok("файлы убраны — «Загрузить» снова серая", menu.load_button.disabled)
-		# Хвосты упавших прогонов (процесса уже нет) убирает TestEnv.sweep(), свои — не трогает.
+		# Хвосты упавших прогонов убирает TestEnv.sweep() — по возрасту файла, а не по «жив ли
+		# процесс»: про чужой процесс движок всегда отвечает «не запущен», и раньше уборка стирала
+		# файлы живого соседнего прогона. Свежий чужой файл и свой остаются.
 		var dead: String = "user://save_menu_dead%s999999999.sav" % TestEnv.MARK
 		_write_save(save_s, SAVE_SLOTS[0], {"version": save_s.VERSION, "seed": 1})
 		var fd: FileAccess = FileAccess.open(dead, FileAccess.WRITE)
 		fd.store_string("x")
 		fd.close()
 		var swept: int = TestEnv.sweep()
-		_ok("TestEnv.sweep: файл мёртвого процесса убран, свой остался", not FileAccess.file_exists(dead)
-				and save_s.exists(SAVE_SLOTS[0]) and swept >= 1, "убрано %d" % swept)
+		var now_s: int = int(Time.get_unix_time_from_system())
+		_ok("TestEnv.sweep: свежий файл чужого прогона и свой — на месте; через %d ч чужой уберут" % (TestEnv.STALE_SEC / 3600),
+				FileAccess.file_exists(dead) and save_s.exists(SAVE_SLOTS[0])
+				and TestEnv.is_stale(dead.get_file(), now_s - TestEnv.STALE_SEC - 60, now_s, OS.get_process_id()),
+				"убрано %d" % swept)
 		save_s.remove(SAVE_SLOTS[0])
 		DirAccess.remove_absolute(dead)
 		menu.queue_free()

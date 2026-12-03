@@ -1,12 +1,13 @@
 class_name JournalPanel
 extends Control
-## Журнал экспедиции (клавиша J; ADR-001, § 4.9): экипаж «Кербер-9», главы
-## журнала, обрывки из чёрных ящиков и полученные чертежи (#169). Вкладка «Тетрадь
-## схем» — готовые схемы на лучах (SchemeBook, docs/logic.md).
+## Журнал (клавиша J; ADR-001, § 4.9): дневник Первой семёрки — котиков, которые
+## первыми пришли на луг: кто есть кто, главы дневника, записки из шкатулок теней и
+## полученные чертежи (#169). Вкладка «Тетрадь схем» — готовые схемы на лучах
+## (SchemeBook, docs/logic.md).
 ##
 ## Тексты — из `Lore` (детерминированы сидом мира), что прочитано и найдено —
 ## из `Tech` (`read_chapters`, `fragments`). Неоткрытая глава видна строкой «▒▒▒».
-## «Не тот» в списке экипажа ничем не выделен: журнал его не выдаёт.
+## Котик с двойником в списке ничем не выделен: кто это — рассказывают главы.
 ## Чертёж — иконка предмета и короткое имя (DB.item_name), без рецепта и
 ## без строки «N из M». Список берётся из Game.blueprints.
 ##
@@ -14,9 +15,13 @@ extends Control
 
 const W: float = 820.0
 const H: float = 520.0
+## Сколько строк главы помещается над полоской чертежей.
+const CHAPTER_LINES: int = 7
 ## Заглушка вместо названия непрочитанной главы.
 const LOCKED: String = "▒▒▒"
 const CREW_ROW: float = 24.0
+## Ширина клички с позывным в списке; правее — роль (до 8 букв).
+const CREW_NAME_W: float = 184.0
 const CHAPTER_ROW: float = 20.0
 const TEXT_X: float = 296.0
 const TEXT_W: float = 508.0
@@ -26,9 +31,9 @@ const BP_ROW: float = 36.0
 
 ## Выбранная глава (номер 0..8) или -1 — ничего не прочитано.
 var selected: int = -1
-## Сдвиг списка обрывков (колесо мыши над правым нижним блоком).
+## Сдвиг списка записок (колесо мыши над правым нижним блоком).
 var frag_scroll: int = 0
-## Остаток сенсорной прокрутки до следующего обрывка, px (#81).
+## Остаток сенсорной прокрутки до следующей записки, px (#81).
 var _drag_acc: float = 0.0
 
 
@@ -83,7 +88,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		queue_redraw()
 	elif event is InputEventScreenDrag:
-		# Палец листает обрывки, как колесо: 24 px — один обрывок (#81).
+		# Палец листает записки, как колесо: 24 px — одна записка (#81).
 		_drag_acc += (event as InputEventScreenDrag).relative.y
 		while absf(_drag_acc) >= 24.0:
 			var step: int = -1 if _drag_acc > 0.0 else 1
@@ -121,9 +126,9 @@ func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 	draw_rect(Rect2(o, Vector2(W, H)), Color(0.06, 0.07, 0.09, 0.95))
 	draw_rect(Rect2(o, Vector2(W, H)), Color(0.75, 0.68, 0.45, 0.8), false, 2.0)
-	draw_string(font, o + Vector2(16, 26), "ЖУРНАЛ ЭКСПЕДИЦИИ «%s»" % Lore.CREW_NAME,
+	draw_string(font, o + Vector2(16, 26), "ДНЕВНИК %s" % Lore.CREW_NAME_GEN.to_upper(),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"], Color(0.95, 0.9, 0.72))
-	draw_string(font, o + Vector2(16, 26), "глав %d/%d · обрывков %d" % [Tech.read_chapters.size(),
+	draw_string(font, o + Vector2(16, 26), "глав %d/%d · записок %d" % [Tech.read_chapters.size(),
 			Lore.chapter_count(), Tech.fragments.size()], HORIZONTAL_ALIGNMENT_RIGHT, W - 232, UI.FONT["small"],
 			Color(0.65, 0.65, 0.58))
 	var sr: Rect2 = _schemes_rect()
@@ -143,18 +148,20 @@ func _draw() -> void:
 	_draw_blueprints(o, font)
 	_draw_fragments(o, font)
 	draw_string(font, o + Vector2(16, H - 10),
-			"Тап по главе — читать   палец — листать обрывки   × — закрыть" if UI.touch_on
-			else "ЛКМ по главе — читать   колесо — листать обрывки   J/ESC — закрыть",
+			"Тап по главе — читать   палец — листать записки   × — закрыть" if UI.touch_on
+			else "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
 
 
 func _draw_crew(o: Vector2, font: Font) -> void:
-	draw_string(font, o + Vector2(16, 56), "ЭКИПАЖ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
+	draw_string(font, o + Vector2(16, 56), "КТО ЕСТЬ КТО", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
 	var y: float = o.y + 64
 	for c in Lore.crew:
-		draw_string(font, Vector2(o.x + 16, y + 14), String(c["full"]), HORIZONTAL_ALIGNMENT_LEFT, 170, UI.FONT["small"],
-				Color(0.9, 0.92, 0.95))
-		draw_string(font, Vector2(o.x + 16, y + 14), "%s «%s»" % [String(c["role"]), String(c["callsign"])],
+		# Слева кличка и позывной, справа роль: в 260 px влезают без наезда (полное имя с
+		# фамилией и роль с позывным не влезали). Фамилия — в подписи главы справа.
+		draw_string(font, Vector2(o.x + 16, y + 14), "%s «%s»" % [String(c["name"]), String(c["callsign"])],
+				HORIZONTAL_ALIGNMENT_LEFT, CREW_NAME_W, UI.FONT["small"], Color(0.9, 0.92, 0.95))
+		draw_string(font, Vector2(o.x + 16, y + 14), String(c["role"]),
 				HORIZONTAL_ALIGNMENT_RIGHT, 260, UI.FONT["small"], Color(0.6, 0.63, 0.7))
 		y += CREW_ROW
 
@@ -177,9 +184,9 @@ func _draw_text(o: Vector2, font: Font) -> void:
 	var x: float = o.x + TEXT_X
 	draw_line(Vector2(x - 10, o.y + 44), Vector2(x - 10, o.y + H - 24), Color(1, 1, 1, 0.1), 1.0)
 	if selected < 0:
-		draw_string(font, Vector2(x, o.y + 56), "ЗАПИСЕЙ НЕТ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
+		draw_string(font, Vector2(x, o.y + 56), "СТРАНИЦ ПОКА НЕТ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
 		draw_multiline_string(font, Vector2(x, o.y + 80),
-				"Журналы людей с упавшего «Кербер-9» хранят терминалы в руинах. Держи E у терминала — прочитаешь главу.",
+				"Семеро котиков первыми пришли на этот луг и оставили тебе дневник. Его главы хранят терминалы: два у лагеря и семь в старых мастерских под землёй. Держи E у терминала — прочитаешь главу.",
 				HORIZONTAL_ALIGNMENT_LEFT, TEXT_W, UI.FONT["small"], 4, Color(0.62, 0.65, 0.72))
 		return
 	draw_string(font, Vector2(x, o.y + 56), "Глава %d. %s" % [selected + 1, Lore.chapter_title(selected)],
@@ -189,9 +196,10 @@ func _draw_text(o: Vector2, font: Font) -> void:
 	if not author.is_empty():
 		meta = "%s, %s · %s" % [String(author["full"]), String(author["role"]), meta]
 	draw_string(font, Vector2(x, o.y + 74), meta, HORIZONTAL_ALIGNMENT_LEFT, TEXT_W, UI.FONT["small"], Color(0.6, 0.62, 0.68))
-	# Текст короче: ниже полоска чертежей, она не должна наезжать на главу.
+	# До семи строк: глава дневника (до ~410 знаков) помещается целиком, а седьмая строка
+	# кончается выше полоски чертежей (o.y + 232). При пяти строках длинные главы обрывались.
 	draw_multiline_string(font, Vector2(x, o.y + 98), Lore.chapter(selected), HORIZONTAL_ALIGNMENT_LEFT,
-			TEXT_W, UI.FONT["small"], 5, Color(0.85, 0.87, 0.9))
+			TEXT_W, UI.FONT["small"], CHAPTER_LINES, Color(0.85, 0.87, 0.9))
 
 
 ## Прямоугольник чертежа i в полоске (для кадра и клика-подсказки).
@@ -235,15 +243,17 @@ func _draw_fragments(o: Vector2, font: Font) -> void:
 	var x: float = o.x + TEXT_X
 	var top: float = o.y + 380
 	draw_line(Vector2(x, top - 14), Vector2(o.x + W - 16, top - 14), Color(1, 1, 1, 0.1), 1.0)
-	draw_string(font, Vector2(x, top), "ОБРЫВКИ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
+	draw_string(font, Vector2(x, top), "ЗАПИСКИ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
 	if Tech.fragments.is_empty():
-		draw_string(font, Vector2(x, top + 22), "Чёрные ящики пока молчат.", HORIZONTAL_ALIGNMENT_LEFT, TEXT_W, UI.FONT["small"],
+		draw_string(font, Vector2(x, top + 22), "Записок пока нет: они лежат в шкатулках теней.", HORIZONTAL_ALIGNMENT_LEFT, TEXT_W, UI.FONT["small"],
 				Color(0.5, 0.52, 0.56))
 		return
 	# Свежие — сверху; колесо листает вглубь.
 	var y: float = top + 20
 	var i: int = Tech.fragments.size() - 1 - frag_scroll
-	while i >= 0 and y < o.y + H - 34:
+	# Записка занимает до двух строк (38 px): третья начиналась у самого низа и наезжала
+	# второй строкой на подсказку клавиш. Показываем только те, что помещаются целиком.
+	while i >= 0 and y <= o.y + H - 56.0:
 		draw_multiline_string(font, Vector2(x, y), "— " + String(Tech.fragments[i]), HORIZONTAL_ALIGNMENT_LEFT,
 				TEXT_W, UI.FONT["small"], 2, Color(0.75, 0.77, 0.8))
 		y += 38
