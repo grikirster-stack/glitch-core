@@ -50,7 +50,7 @@ func _build_tile_defs() -> void:
 		IDs.T.LOG: {"solid": true, "hard": 1.0, "drop": IDs.I.LOG, "light": 0.0, "name": "Брёвна", "dig": true},
 		# Ствол дерева: выглядит как бревно, но сквозь него можно пройти —
 		# лес не должен запирать игрока в клетке между стволами.
-		# Отображаемые имена — под мир Кобальта-9 (ADR-003, решение #102); id прежние.
+		# Отображаемые имена — под мир Мурры (ADR-003, решение #102; котики — docs/cats.md); id прежние.
 		IDs.T.TREE: {"solid": false, "hard": 1.0, "drop": IDs.I.LOG, "light": 0.0, "name": "Стебель свечника"},
 		IDs.T.LEAVES: {"solid": false, "hard": 0.2, "drop": 0, "light": 0.0, "name": "Шляпка свечника"},
 		IDs.T.COPPER_ORE: {"solid": true, "hard": 2.0, "drop": IDs.I.COPPER_ORE, "light": 0.0, "name": "Медная руда"},
@@ -61,10 +61,11 @@ func _build_tile_defs() -> void:
 		IDs.T.WATER: {"solid": false, "hard": 999.0, "drop": 0, "light": 0.0, "name": "Вода"},
 		IDs.T.LAVA: {"solid": false, "hard": 999.0, "drop": 0, "light": 0.4, "name": "Лава"},
 		IDs.T.BEDROCK: {"solid": true, "hard": 999.0, "drop": 0, "light": 0.0, "name": "Коренная порода"},
-		# Пол и стены старой станции (лагерь, руины): из них ничего не выпадает — имена свои,
-		# чтобы не путать со «Стальной стеной» и «Панелью», которые ставит игрок.
-		IDs.T.STEEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Плита станции"},
-		IDs.T.PANEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Стена станции"},
+		# Пол и стены старых мастерских Первой семёрки (лагерь, руины): из них ничего не
+		# выпадает — имена свои, чтобы не путать со «Стальной стеной» и «Панелью», которые
+		# ставит игрок.
+		IDs.T.STEEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Плита мастерской"},
+		IDs.T.PANEL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.0, "name": "Стена мастерской"},
 		IDs.T.TERMINAL: {"solid": true, "hard": 3.0, "drop": 0, "light": 0.25, "name": "Терминал"},
 		IDs.T.GLASS: {"solid": true, "hard": 0.8, "drop": IDs.I.GLASS, "light": 0.0, "name": "Стекло"},
 		IDs.T.COPPER_BLOCK: {"solid": true, "hard": 2.4, "drop": IDs.I.COPPER_BLOCK, "light": 0.0, "name": "Медный блок"},
@@ -75,7 +76,7 @@ func _build_tile_defs() -> void:
 		# Майнкрафте, — на нём можно стоять, луч он задерживает (главы «Свет» на этом стоят).
 		IDs.T.LIGHT_CRYSTAL: {"solid": true, "hard": 0.6, "drop": IDs.I.LAMP, "light": 1.0, "name": "Фонарь"},
 		IDs.T.MOSS: {"solid": true, "hard": 0.6, "drop": IDs.I.CLAY, "light": 0.0, "name": "Лишайниковая кочка", "dig": true},
-		IDs.T.RELAY_CORE: {"solid": true, "hard": 999.0, "drop": 0, "light": 0.5, "name": "Релей-ядро"},
+		IDs.T.RELAY_CORE: {"solid": true, "hard": 999.0, "drop": 0, "light": 0.5, "name": "Радужное ядро"},
 		# --- ADR-001 § 4.4: оборона базы. Поведение шлюза и решётки — #31, здесь только данные.
 		IDs.T.STEEL_WALL: {"solid": true, "hard": Balance.STEEL_WALL_HARD, "drop": IDs.I.STEEL_WALL, "light": 0.0, "name": "Стальная стена"},
 		IDs.T.AIRLOCK: {"solid": true, "hard": 3.0, "drop": IDs.I.AIRLOCK, "light": 0.0, "name": "Шлюз"},
@@ -433,7 +434,9 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.VENT_GRATE, "Решётка", Color(0.50, 0.55, 0.60), "grate", 99, "tile:%d" % IDs.T.VENT_GRATE)
 	# Релей до F1: антенна остаётся предметом, но не ставится и не крафтится.
 	_add_item_def(IDs.I.RELAY_ANTENNA, "Антенна релея", Color(0.35, 0.95, 0.80), "antenna", 1, "", 0, true)
-	_add_item_def(IDs.I.BLACK_BOX, "Чёрный ящик", Color(0.90, 0.35, 0.20), "blackbox", 20, "")
+	# Шкатулка теней (бывший «чёрный ящик» людей с «Кербер-9»): тень уносила её с собой,
+	# внутри — кристаллы и записка Первой семёрки. Ключ и рисунок прежние.
+	_add_item_def(IDs.I.BLACK_BOX, "Шкатулка", Color(0.90, 0.35, 0.20), "blackbox", 20, "")
 	_add_item_def(IDs.I.LOOT_BAG, "Мешок", Color(0.45, 0.38, 0.30), "bag", 1, "")
 	# Свет (ADR-005, #164): горелка ставится руками, стак небольшой — это не расходник.
 	_add_item_def(IDs.I.BURNER, "Горелка", Color(0.55, 0.32, 0.22), "burner", 10, "machine:Burner")

@@ -74,7 +74,7 @@ static func save_blocker() -> String:
 	if Game.state != Game.State.PLAYING:
 		return "забег окончен"
 	if bool(p.get("dead")):
-		return "герой погиб"
+		return "котик отдыхает"
 	return ""
 
 

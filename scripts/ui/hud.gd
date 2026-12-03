@@ -642,7 +642,7 @@ func _process(delta: float) -> void:
 
 
 func notify(text: String, color: Color, icon: int = 0) -> void:
-	notes.append({"text": text, "color": color, "ttl": 5.0, "icon": icon})
+	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon})
 	while notes.size() > 6:
 		notes.remove_at(0)
 	_note_serial += 1
@@ -2265,7 +2265,7 @@ func _draw_map_layer() -> void:
 	for i in range(0, _team_dots.size(), 3):
 		var tp: Vector2 = r.position + Vector2(_team_dots[i], _team_dots[i + 1])
 		c.draw_rect(Rect2(tp - Vector2(2, 2), Vector2(5, 5)), C_PLATE)
-		c.draw_rect(Rect2(tp - Vector2(1, 1), Vector2(3, 3)), Avatar.suit_color(_team_dots[i + 2]))
+		c.draw_rect(Rect2(tp - Vector2(1, 1), Vector2(3, 3)), Avatar.tag_color(_team_dots[i + 2]))
 	# Игрок — квадрат цвета скафандра в светлой рамке
 	if player:
 		var pp: Vector2 = r.position + Vector2(_map_dot)
@@ -3449,18 +3449,31 @@ func _compute_layout() -> Dictionary:
 			n_right = xr
 			n_top = tp
 			n_left = xl
-	var cnt: int = clampi(mini(notes.size(), maxi(best_fit, 0)), 0, notes.size())
+	# Строки снизу вверх: свежее оповещение — целиком, до двух строк (как в верхней
+	# полосе телефона), старые — по строке. Раньше длинные подсказки для детей (каждая
+	# седьмая в игре длиннее 62 знаков) обрывались «…». src — номер оповещения у строки.
+	var room: int = maxi(best_fit, 0)
+	var max_w: float = minf(n_right - n_left, 620.0)
 	var nw: float = 0.0
 	var lines: Array = []
-	for i in cnt:
-		var nt: Dictionary = notes[notes.size() - 1 - i]   # свежие внизу
+	var src: Array = []
+	var k: int = 0
+	while lines.size() < room and k < notes.size():
+		var ni: int = notes.size() - 1 - k   # свежие внизу
+		var nt: Dictionary = notes[ni]
 		var pad: float = 22.0 if int(nt.get("icon", 0)) > 0 else 0.0
-		var txt: String = _fit_text(String(nt["text"]), fb, minf(n_right - n_left, 620.0) - pad)
-		lines.append(txt)
-		nw = maxf(nw, _tw(txt, fb))
-	if cnt > 0:
-		L["notes"] = Rect2(n_right - nw, n_bottom - float(cnt) * ROW_H, nw, float(cnt) * ROW_H)
+		var room_lines: int = mini(2, room - lines.size()) if k == 0 else 1
+		var parts: Array = _wrap_text(String(nt["text"]), fb, max_w - pad, room_lines)
+		parts.reverse()
+		for part in parts:
+			lines.append(part)
+			src.append(ni)
+			nw = maxf(nw, _tw(String(part), fb))
+		k += 1
+	if not lines.is_empty():
+		L["notes"] = Rect2(n_right - nw, n_bottom - float(lines.size()) * ROW_H, nw, float(lines.size()) * ROW_H)
 		L["note_lines"] = lines
+		L["note_src"] = src
 	return L
 
 
@@ -4536,7 +4549,9 @@ func _draw() -> void:
 			var pad: float = 22.0 if icon_id > 0 else 0.0
 			# Телефон, верхняя полоса: по левому краю (иконка, потом текст).
 			var tx: float = nr.position.x + pad if bool(_lay.get("notes_left", false)) else nr.end.x - tw
-			if icon_id > 0:
+			# У оповещения в две строки иконка одна — у верхней (строки идут снизу вверх).
+			var top_line: bool = i + 1 >= lines.size() or i + 1 >= src.size() or int(src[i + 1]) != ni
+			if icon_id > 0 and top_line:
 				var tex: ImageTexture = DB.item_texture(icon_id)
 				if tex:
 					draw_texture_rect(tex, Rect2(tx - 20.0, y - 14.0, 16.0, 16.0), false,
@@ -4733,6 +4748,19 @@ func show_discovery(c: int) -> void:
 	Sfx.play("power", -6.0)
 	if player != null and is_instance_valid(player):
 		UI.flash_ring(player.global_position, Beams.COLOR[c])
+
+
+## Сколько секунд висит уведомление: NOTE_TTL и ещё секунда на каждые NOTE_TTL_CHARS знаков
+## сверх NOTE_TTL_FREE, но не дольше NOTE_TTL_MAX. Длинную подсказку (гондола, фонтан,
+## усталость — до сотни знаков) ребёнок за пять секунд дочитать не успевает.
+const NOTE_TTL: float = 5.0
+const NOTE_TTL_FREE: int = 36
+const NOTE_TTL_CHARS: float = 12.0
+const NOTE_TTL_MAX: float = 10.0
+
+
+static func note_ttl(text: String) -> float:
+	return clampf(NOTE_TTL + float(text.length() - NOTE_TTL_FREE) / NOTE_TTL_CHARS, NOTE_TTL, NOTE_TTL_MAX)
 
 
 ## Сколько цветов уже найдено (из семи).
@@ -5252,16 +5280,19 @@ func _draw_team(font: Font, w: float) -> void:
 		if not is_instance_valid(m):
 			continue
 		var ry: float = y + float(i) * TEAM_ROW_H
-		var col: Color = Avatar.suit_color(int(m.look))
+		var col: Color = Avatar.tag_color(int(m.look))
 		draw_rect(Rect2(x + 4, ry + 5, 10, 10), C_LINE)
 		draw_rect(Rect2(x + 5, ry + 6, 8, 8), col)
 		draw_string(font, Vector2(x + 18, ry + 15), _fit_text(String(m.nick), fs, 76.0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 				col.lightened(0.55))
 		if m.dead:
-			draw_string(font, Vector2(x + 98, ry + 15), "погиб", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_DANGER)
+			draw_string(font, Vector2(x + 98, ry + 15), "спит", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_DANGER)
 		else:
 			var bar: Rect2 = Rect2(x + 98, ry + 8, 60, 5)
-			var f: float = clampf(float(m.hp) / 100.0, 0.0, 1.0)
+			# Доля от своего максимума: с навыком «Крепкий котик» здоровья до 145, и при
+			# делении на 100 полоска товарища стояла полной, пока он не терял треть.
+			var top: float = float(m.max_hp()) if m.has_method("max_hp") else Player.MAX_HP
+			var f: float = clampf(float(m.hp) / maxf(top, 1.0), 0.0, 1.0)
 			draw_rect(bar, C_PLATE_HI)
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), C_HP if f > 0.35 else C_DANGER)
 		# Огонёк переклички: зелёный — ответил, красный — идёт перекличка без ответа.

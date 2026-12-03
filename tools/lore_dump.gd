@@ -16,14 +16,14 @@ static func dump(p_seed: int) -> void:
 	print(text(p_seed))
 
 
-## Весь лор текущего сида одним текстом: экипаж, места, главы, обрывки, эпитафии, эпилог.
+## Весь лор текущего сида одним текстом: семёрка, места, главы, записки, эпитафии, эпилог.
 static func text(p_seed: int) -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("== ЛОР · сид %d ==" % p_seed)
 	lines.append("")
-	lines.append("Экипаж «Кербер-9»:")
+	lines.append("%s:" % Lore.CREW_NAME)
 	for c in Lore.crew:
-		var mark: String = "   <-- НЕ ТОТ" if c["impostor"] else ""
+		var mark: String = "   <-- С ДВОЙНИКОМ" if c["impostor"] else ""
 		var sex: String = "ж" if c["gender"] == "f" else "м"
 		lines.append("  %d. %-8s %s, «%s», %s%s" % [int(c["idx"]) + 1, c["role"], c["full"], c["callsign"], sex, mark])
 	lines.append("")
@@ -37,7 +37,7 @@ static func text(p_seed: int) -> String:
 	for i in 2:
 		lines.append("  база %d: %s" % [i + 1, Lore.place_name("base", i)])
 	lines.append("")
-	lines.append("Журнал:")
+	lines.append("Дневник:")
 	for i in Lore.chapter_count():
 		var a: Dictionary = Lore.chapter_author(i)
 		lines.append("")
@@ -45,7 +45,7 @@ static func text(p_seed: int) -> String:
 		lines.append("  [%s — %s %s, «%s»]" % [Lore.chapter_place(i), a["role"], a["full"], a["callsign"]])
 		lines.append("  " + Lore.chapter(i))
 	lines.append("")
-	lines.append("Обрывки для чёрных ящиков (все %d):" % Lore.fragment_count())
+	lines.append("Записки для шкатулок теней (все %d):" % Lore.fragment_count())
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = p_seed
 	for i in Lore.fragment_count():

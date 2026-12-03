@@ -631,7 +631,7 @@ func _exec_mark(p: Player, cell: int) -> Dictionary:
 		p._notify("Метка базы перенесена на этот сундук.", Color(0.45, 0.95, 0.7))
 		return {"ok": true, "text": "Метка базы перенесена на этот сундук.", "chest": null}
 	if ch.cell == World.camp_chest_cell:
-		return {"ok": false, "text": "Капсульный сундук меткой базы не становится.", "chest": null}
+		return {"ok": false, "text": "Сундук лагеря меткой базы не становится.", "chest": null}
 	var owner: int = int(ch.owner_uid)
 	if owner >= 0 and owner != int(p.net_uid):
 		p._notify("Чужой сундук. Метку базы ставит только хозяин.", Color(1.0, 0.55, 0.4))
