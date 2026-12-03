@@ -195,9 +195,34 @@ def self_test():
             ("моно 44,1 кГц поймано", "AAC 48000" in text),
             ("тихий звук пойман", "LUFS" in text),
         ]
+        old_peak, new_peak = _limiter_peak("alimiter=limit=0.95"), _limiter_peak(_limiter())
+        print("  лимитер на резких всплесках: прежний %+.1f dBTP, нынешний %+.1f dBTP" % (old_peak, new_peak))
+        checks.append(("лимитер монтажа держит истинный пик не выше %+.1f dBTP" % TRUE_PEAK_MAX, new_peak <= TRUE_PEAK_MAX))
+        checks.append(("проверка чувствительна: прежний лимитер на том же сигнале не проходит", old_peak > TRUE_PEAK_MAX))
         for label, passed in checks:
             print("  %s %s" % ("OK  " if passed else "FAIL", label))
         return 0 if all(passed for _, passed in checks) else 1
+
+
+def _limiter():
+    """Цепочка лимитера из монтажа (resort_edit.LIMITER) — та же строка, что уходит в ffmpeg."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import resort_edit
+    return resort_edit.LIMITER
+
+
+def _limiter_peak(chain):
+    """Истинный пик после лимитера на худшем для него звуке: тихий тон и короткие громкие всплески
+    меандра 3,1 кГц (резкие фронты дают пик между отсчётами)."""
+    source = ("aevalsrc=exprs='if(lt(mod(t\\,0.5)\\,0.03)\\,1.6*sgn(sin(2*PI*3100*t))\\,0.35*sin(2*PI*220*t))'"
+              ":sample_rate=48000:duration=8,aformat=channel_layouts=stereo")
+    log = subprocess.run([_tool("ffmpeg"), "-hide_banner", "-nostats", "-f", "lavfi", "-i",
+                          f"{source},{chain},ebur128=peak=true", "-f", "null", "-"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+    found = re.findall(r"Peak:\s+(-?\d+(?:\.\d+)?) dBFS", log)
+    if not found:
+        raise SystemExit("ffmpeg не измерил пик лимитера:\n" + log[-400:])
+    return float(found[-1])
 
 
 def main():
