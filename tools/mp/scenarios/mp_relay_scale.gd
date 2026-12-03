@@ -61,7 +61,7 @@ func run_host() -> void:
 			await wait_until(func() -> bool: return Game.relay_req == req1, WAIT), str(Game.relay_req))
 	ok("N = 1: дуги целы", Game.core_arcs == int(share_get("arcs")), str(Game.core_arcs))
 	# Запуск выше шлёт «СИГНАЛ УШЁЛ» через тот же Game.notification, что и состав.
-	ok("уведомление команде: героев 1, ×1", notes_with("Героев на связи: 1") >= 1, str(notes))
+	ok("уведомление команде: котиков 1, ×1", notes_with("Котиков на связи: 1") >= 1, str(notes))
 
 	# --- Аня вернулась: N = 2.
 	share_put("req", req2)

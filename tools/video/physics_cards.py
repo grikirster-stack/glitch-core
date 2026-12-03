@@ -358,6 +358,8 @@ def summary_frame(t, seconds, bg=None, rows=(), head="ЗАПОМНИ"):
                 ox = 6 * math.sin(t * 1.6 + k * 2.1)
                 d.ellipse((ix + dx - r + ox, y + dy - r, ix + dx + r + ox, y + dy + r), fill=(236, 240, 250, 255),
                           outline=INK + (255,), width=5)
+        elif kind in ("magnet", "attract", "repel"):
+            _magnets(d, ix, y, kind, t - t0)
         else:   # mirror
             _dashes(d, ix - 130, ix - 20, y, t)
             _dashes(d, y - 44, y - 96, ix, t, vertical=True)
@@ -369,6 +371,42 @@ def summary_frame(t, seconds, bg=None, rows=(), head="ЗАПОМНИ"):
             su = clamp((t - sub_t) / 0.35)
             outlined(d, (text_x + 2 + shift, y + 38 + (1 - su) * 12), sub, 32, YELLOW, 5, anchor="lm", alpha=int(255 * su), shadow=3)
     return img
+
+
+MAG_RED, MAG_BLUE = (242, 116, 100), (80, 158, 224)
+
+
+def _bar(d, cx, y, w, h, flip=False):
+    """Полосовой магнит: красный (северный) полюс слева, синий справа; flip — наоборот."""
+    left, right = (MAG_BLUE, MAG_RED) if flip else (MAG_RED, MAG_BLUE)
+    d.rectangle((cx - w / 2, y - h / 2, cx, y + h / 2), fill=left + (255,), outline=INK + (255,), width=5)
+    d.rectangle((cx, y - h / 2, cx + w / 2, y + h / 2), fill=right + (255,), outline=INK + (255,), width=5)
+
+
+def _arrow(d, x0, x1, y, color=YELLOW):
+    """Короткая стрелка по горизонтали: остриё у x1."""
+    s = 1 if x1 > x0 else -1
+    d.line((x0, y, x1 - 10 * s, y), fill=INK + (255,), width=12)
+    d.line((x0, y, x1 - 10 * s, y), fill=color + (255,), width=6)
+    d.polygon([(x1, y), (x1 - 18 * s, y - 13), (x1 - 18 * s, y + 13)], fill=color + (255,), outline=INK + (255,))
+
+
+def _magnets(d, ix, y, kind, t):
+    """Значки «Запомни»: магнит; разные полюса сходятся; одинаковые расходятся."""
+    if kind == "magnet":
+        _bar(d, ix, y + 2 * math.sin(t * 3), 96, 36)
+        return
+    k = 0.5 + 0.5 * math.sin(t * 4)
+    gap = (8 + 14 * k) if kind == "attract" else (16 + 16 * k)
+    w = 58
+    _bar(d, ix - gap / 2 - w / 2, y - 8, w, 26)
+    _bar(d, ix + gap / 2 + w / 2, y - 8, w, 26, flip=kind == "repel")
+    if kind == "attract":
+        _arrow(d, ix - gap / 2 - w - 18, ix - gap / 2 - w + 22, y + 30)
+        _arrow(d, ix + gap / 2 + w + 18, ix + gap / 2 + w - 22, y + 30)
+    else:
+        _arrow(d, ix - gap / 2 - w + 10, ix - gap / 2 - w - 30, y + 30)
+        _arrow(d, ix + gap / 2 + w - 10, ix + gap / 2 + w + 30, y + 30)
 
 
 # ------------------------------------------------------------------ 4. ГОНКА: растущие полоски

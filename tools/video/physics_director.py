@@ -20,7 +20,7 @@ import coop_director as CD  # noqa: E402
 import resort_director as RD  # noqa: E402
 
 ROOT, I, T = RD.ROOT, RD.I, RD.T
-TIM, KIR = "Тим", "Кира"     # ник клиента — «Кира» (облик Кира), в репликах он Кир
+TIM, KIR = "Тим", "Кир"      # Кир — мальчик: ник над котиком и облачка (папка клиента — kira)
 SEED = 31337
 G = 41                       # ряд, по которому ходят котики справа от лагеря (пол — ряд 42)
 TILE_NAME = {v: k for k, v in T.items()}
