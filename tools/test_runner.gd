@@ -1019,14 +1019,14 @@ func _check_ruin_minimap() -> void:
 	for y in World.H:
 		saved_col.append(World.explored[y * World.W + term.x])
 		World.explored[y * World.W + term.x] = 0
+	# Список точек берём у HUD напрямую: слой карты вне _draw рисовать нельзя (движок пишет
+	# ошибку на каждый вызов — 17 строк шума в логе), а рисует он ровно этот список.
 	hud._on_explored_reset()
-	hud._draw_map_layer()
-	var hidden: int = hud.stat_map_terminals
+	var hidden: int = hud.map_ruin_terminals().size()
 	var hidden_at: bool = hud.map_explored_at(term)
 	World.reveal_around(term, 4)
 	hud._on_explored_reset()
-	hud._draw_map_layer()
-	var shown: int = hud.stat_map_terminals
+	var shown: int = hud.map_ruin_terminals().size()
 	_ok("миникарта прячет терминал руины под туманом",
 			not hidden_at and hidden == 0 and shown >= 1 and hud.map_explored_at(term),
 			"в тумане %d (открыт пиксель %s), после %d" % [hidden, str(hidden_at), shown])

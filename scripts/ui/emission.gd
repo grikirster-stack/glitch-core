@@ -66,6 +66,10 @@ func _ready() -> void:
 		var line: Node = UI.world_fx.get_node_or_null("BeamLine")
 		if line is CanvasItem and (line as CanvasItem).material == null:
 			(line as CanvasItem).material = tile_material
+	# Рамка «можно взаимодействовать» и клавиша «E» над предметом — подсказка, а не часть мира:
+	# ночью она тускнела вместе с ним, и её было не найти.
+	if UI.hud != null and UI.hud.has_method("set_mark_material"):
+		UI.hud.set_mark_material(glow_material)
 	_apply()
 
 
@@ -102,12 +106,14 @@ func _apply() -> void:
 ## Цвета свечения палитры: точное совпадение пикселя — эмиссия.
 static func glow_colors() -> Array[Color]:
 	var cr: Color = DB.pal("crystal")
-	# Смеси луча (Y/C/M) — суммы каналов Beams.COLOR: без них ночь гасит жёлтый,
-	# голубой и пурпурный, хотя чистые R/G/B и белый уже в списке.
-	return [DB.pal("m_glow"), DB.pal("d_glow"), cr, cr.lightened(0.4),
+	var out: Array[Color] = [DB.pal("m_glow"), DB.pal("d_glow"), cr, cr.lightened(0.4),
 			DB.pal("lava"), DB.pal("lava_hi"), DB.pal("lava").darkened(0.25),
-			DB.pal("screen_hi"), DB.pal("bio"), DB.pal("bio_core"), Color.WHITE,
-			Color(1.0, 1.0, 0.4275), Color(1.0, 0.8471, 1.0), Color(0.4353, 1.0, 1.0)]
+			DB.pal("screen_hi"), DB.pal("bio"), DB.pal("bio_core"), Color.WHITE]
+	# Шесть цветов луча — прямо из Beams.COLOR (белый уже в списке): без них ночь гасит
+	# линию луча. Один источник: поменяли цвет луча — свечение меняется само.
+	for mask in range(1, Beams.W):
+		out.append(Beams.COLOR[mask])
+	return out
 
 
 ## Шейдер: цвета свечения вписываются константами (сравнение без массивов uniform).

@@ -3267,7 +3267,7 @@ func _toggle_hide() -> void:
 			invuln = Balance.HIDE_MAX + 0.6
 			vel = Vector2.ZERO
 			_sfx_here("power", -14.0)
-			_notify("Вы в вентиляции: %d с, фантомы вас не видят." % int(Balance.HIDE_MAX),
+			_notify("Ты в укрытии: %d с, тени тебя не видят." % int(Balance.HIDE_MAX),
 					Color(0.6, 0.9, 1.0))
 			return
 	_notify("Рядом нет вентиляции.", Color(0.8, 0.8, 0.8))

@@ -565,7 +565,7 @@ func _draw() -> void:
 	draw_rect(Rect2(origin, PANEL), Color(0.35, 0.55, 0.75, 0.8), false, 2.0)
 	_scan_stations()
 	_tag = "panel"
-	_text(origin + Vector2(16, 26), "ИНВЕНТАРЬ И КРАФТ", 360, UI.FONT["body"], C_TITLE)
+	_text(origin + Vector2(16, 26), "РЮКЗАК И КРАФТ", 360, UI.FONT["body"], C_TITLE)
 
 	# ---- Вкладки -------------------------------------------------------------
 	# Одна вкладка («Крафт») не рисуется: выбирать нечего, а на телефоне она

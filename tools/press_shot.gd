@@ -245,10 +245,7 @@ func _beam_step(d: int) -> Vector2i:
 
 ## Маска 7 — белый. Остальные цвета кадру пресса не нужны, но не теряем их.
 func _beam_color(mask: int) -> Color:
-	var cols: Array[Color] = [
-		Color(0, 0, 0, 0), Color("#FFD86E"), Color("#7FE6D2"), Color(1.0, 1.0, 0.4275),
-		Color("#6FF5E0"), Color(1.0, 0.8471, 1.0), Color(0.4353, 1.0, 1.0), Color.WHITE,
-	]
+	var cols: Array = (load("res://scripts/world/beams.gd") as GDScript).COLOR
 	return cols[mask] if mask > 0 and mask < cols.size() else Color.WHITE
 
 

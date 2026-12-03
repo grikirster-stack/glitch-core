@@ -226,7 +226,7 @@ func advance_clock(dt: float) -> void:
 			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
 				give_fish(h, FISH_DAWN)
 	day_started.emit(day_number)
-	notify("Смена %d. Фантомы голоднее." % day_number, Color(0.9, 0.9, 0.7))
+	notify("Смена %d. Тени стали хитрее." % day_number, Color(0.9, 0.9, 0.7))
 	update_objective()
 
 
@@ -2321,7 +2321,7 @@ func net_apply_global(d: Dictionary) -> void:
 	day_number = day
 	if new_day:
 		day_started.emit(day)
-		notify("Смена %d. Фантомы голоднее." % day, Color(0.9, 0.9, 0.7))
+		notify("Смена %d. Тени стали хитрее." % day, Color(0.9, 0.9, 0.7))
 	# d["research"] — заглушка старого пакета (счётчик данных снят, #169): не читаем.
 	tasks_total = int(d["tasks_total"])
 	if int(d["tasks_done"]) != tasks_done:

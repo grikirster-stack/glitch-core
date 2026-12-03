@@ -8,6 +8,8 @@ extends "res://tools/scenarios/campaign_common.gd"
 
 const LIMIT: float = 120.0
 const SIX: float = 600.0
+## Запас синего набирается за ~2 с часов стены (8-кратное время). Дольше — часы игры стоят.
+const STORE_WALL_MS: int = 30000
 
 
 func run() -> void:
@@ -114,14 +116,24 @@ func _sun() -> float:
 	Engine.time_scale = 8.0
 	var t_store: float = Game.game_time
 	var stored: bool = false
+	var stalled: String = ""
+	var wall0: int = Time.get_ticks_msec()
 	while Game.game_time - t_store < 40.0:
 		if acc != null and acc.color == Beams.B and acc.stored >= LightLate.STORE_NEED:
 			stored = true
 			break
+		# Часы игры идут только в State.PLAYING. Если они встали, цикл по игровому времени не
+		# кончится сам: на CI (#505, сид 12345) он провисел до лимита сценария, шаг упёрся в
+		# свои 12 минут, и сценарии после этого не запустились. Выходим сразу и говорим почему.
+		if Game.state != Game.State.PLAYING or Time.get_ticks_msec() - wall0 > STORE_WALL_MS:
+			stalled = " — часы игры встали: состояние %d, этап %d, итог главы %d, герой %s, прошло %.1f игровых с" % [
+					Game.state, mission.stage, mission.result,
+					"выбился из сил" if player.dead else "на ногах", Game.game_time - t_store]
+			break
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
-	ok("накопитель держит ≥ 30 с синего", stored, "запас %.1f, цвет %d" % [
-			acc.stored if acc != null else -1.0, acc.color if acc != null else -1])
+	ok("накопитель держит ≥ 30 с синего", stored, "запас %.1f, цвет %d%s" % [
+			acc.stored if acc != null else -1.0, acc.color if acc != null else -1, stalled])
 	ok("этап ночи", await wait_stage(4, 2.0), str(mission.stage))
 	ok("ночь наступила", Game.is_night(), "%.3f" % Game.time_of_day)
 	var spawned: bool = await wait_until(func() -> bool:

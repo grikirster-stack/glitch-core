@@ -319,10 +319,10 @@ func net_apply(pos: Vector2, row: Dictionary) -> void:
 	alive = true
 
 
-## Цвет текущей полосы шлейфа. Фаза растёт — цвет по кругу семи.
+## Цвет текущей полосы шлейфа. Фаза растёт — цвет по порядку радуги (Beams.RAINBOW).
 ## Хвоста-квадрата больше нет: радуга — лента следа (WorldFX).
 func tail_color() -> Color:
-	return Beams.COLOR[1 + (int(tail_phase * 14.0) % 7)]
+	return Beams.COLOR[Beams.RAINBOW[int(tail_phase * 14.0) % Beams.RAINBOW.size()]]
 
 
 const BODY: Color = Color(0.93, 0.94, 0.96)
