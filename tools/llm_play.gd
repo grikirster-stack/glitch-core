@@ -841,6 +841,12 @@ func _write_status() -> Dictionary:
 			st["voyage"] = {"biome": v.biome, "target": v.target_biome(), "flights": v.flights,
 				"board": [v.board_cell.x, v.board_cell.y], "rocket": [v.rocket_cell.x, v.rocket_cell.y],
 				"cargo": cargo, "ready": v.cargo_ready, "fuel": v.fuel, "countdown": v.countdown}
+			# Котолёт целиком (съёмка «полёта»): сборка, крепость, ядро и дуги, заправка, отряд.
+			st["voyage"].merge({"build": v.rocket_build, "fort": v.fort, "fort_level": v.fort_level,
+				"fort_name": v.level_name(v.fort_level), "fueling": v.fueling, "fuel_paused": v.fuel_paused,
+				"rocket_hp": v.rocket_hp, "arcs": [v.arcs_have, v.arcs_need], "core_near": v.core_near,
+				"raiders": v.raiders_near, "flight": v.flight, "aboard": [v.aboard_n, v.alive_n],
+				"core_arcs": int(game.get("core_arcs"))})
 	_write_json("status.json", st)
 	return st
 
@@ -861,6 +867,11 @@ func _panel_status() -> Dictionary:
 		"scroll": panel.scroll, "max_scroll": panel._max_scroll() if panel.visible else 0}
 	# Другие окна, что забирают ввод: склад (доска) и телескоп.
 	out["storage"] = ui.get("storage") != null and ui.get("storage").visible
+	if out["storage"]:
+		# Окно склада: экранный центр большой кнопки «Построить котолёт» (для click).
+		var sp = ui.get("storage")
+		var sc: Vector2 = sp.get_global_transform_with_canvas() * sp.build_rect().get_center()
+		out["storage_build"] = [sc.x, sc.y]
 	var np = ui.get("neuron")
 	if np != null and np.visible and np.neuron != null and is_instance_valid(np.neuron):
 		# Окно нейрона: что видно и экранные центры кнопок (click или setup.neuron_press).
