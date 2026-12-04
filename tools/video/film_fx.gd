@@ -1081,9 +1081,10 @@ class LineFigure:
 	const TILE := 16.0
 	const PITCH := 10.0  # период бегущих штрихов, px мира
 	## У field_bar: flip — синий (южный) полюс слева, thick — толщина бруска в px мира,
-	## bare — только брусок, без линий поля (линии потом проявляют тем же id и grow).
+	## bare — только брусок, без линий поля (линии потом проявляют тем же id и grow);
+	## bar: false — наоборот, только линии, без бруска (поле катушки: катушка — отдельный рисунок).
 	var spec := {"kind": "arrow", "n": 4, "len": 3.0, "dir": 1, "color": "#a8e8f5",
-			"flow": 0.0, "grow": 0.0, "filings": false, "flip": false, "thick": 5, "bare": false}
+			"flow": 0.0, "grow": 0.0, "filings": false, "flip": false, "thick": 5, "bare": false, "bar": true}
 	var strokes: Array[LineStroke] = []
 	var color := Color.WHITE
 	var elapsed := 0.0
@@ -1218,7 +1219,7 @@ class LineFigure:
 					var wing := minf(3.0, head * 0.5)
 					for side: int in [-1, 1]:
 						cv.draw_line(tip - origin, tip - origin - wing * tangent + side * wing * 0.7 * tangent.orthogonal(), color)
-		if spec.kind == "field_bar":
+		if spec.kind == "field_bar" and bool(spec.bar):
 			var center := _world(spec.at) - origin
 			var half := float(spec.len) * TILE * 0.5
 			var thick := clampi(int(spec.thick), 3, 12)
@@ -1244,7 +1245,7 @@ class LineFigure:
 ## Реквизит опытов. Размеры рисунков заданы в пикселях мира при scale=1.
 class ExperimentSprite:
 	const DEFAULTS := {
-		"wheel": {"spin": 0.0}, "frame": {"spin": 0.0, "flip": false}, "coil": {"magnet": -1.0},
+		"wheel": {"spin": 0.0}, "frame": {"spin": 0.0, "flip": false}, "coil": {"magnet": -1.0, "turns": 5, "core": 0},
 		"ring": {"swing": 0.0, "cut": false}, "atom": {"n": 3, "speed": 0.25},
 		"drop": {"wet": 0.0}, "aurora": {"k": 1.0}, "screw": {"turn": 1}, "filament": {"heat": 0.0},
 	}
@@ -1292,6 +1293,8 @@ class ExperimentSprite:
 				"magnet", "swing": next[key] = clampf(value, -1.0, 1.0)
 				"wet", "k", "heat": next[key] = clampf(value, 0.0, 1.0)
 				"n": next[key] = maxi(0, int(value))
+				"turns": next[key] = clampi(int(value), 1, 9)
+				"core": next[key] = clampi(int(value), -1, 2)
 				"turn": next[key] = signf(value)
 				_: next[key] = value
 		if new_kind != kind:
@@ -1408,18 +1411,31 @@ class ExperimentSprite:
 		_box(cv, Rect2(-11, 10, 4, 3), SHADE)
 		_box(cv, Rect2(7, 10, 4, 3), SHADE)
 
+	## turns — число витков (5 — как раньше). core: 0 — магнит-брусок, его двигает magnet;
+	## 1 — железный сердечник на всю длину; 2 — он же намагниченный (красный и синий полюса);
+	## −1 — катушка пустая.
 	func _coil(cv: PixelCanvas) -> void:
-		_stroke(cv, [Vector2(-10, 8.5), Vector2(-15, 11), Vector2(-19, 11)], COPPER)
-		_stroke(cv, [Vector2(10, 8.5), Vector2(14, 11), Vector2(18, 11)], AMBER)
+		var turns: int = int(params.get("turns", 5))
+		var core: int = int(params.get("core", 0))
+		var edge := 2.0 * turns
+		_stroke(cv, [Vector2(-edge, 8.5), Vector2(-edge - 5, 11), Vector2(-edge - 9, 11)], COPPER)
+		_stroke(cv, [Vector2(edge, 8.5), Vector2(edge + 4, 11), Vector2(edge + 8, 11)], AMBER)
 		# Дальние полувитки проходят за магнитом, ближние перекрывают его.
 		for layer in 2:
-			if layer == 1:
+			if layer == 1 and core == 0:
 				var x := 17.0 * float(params.magnet)
 				_box(cv, Rect2(x - 9, -3, 18, 6), RED)
 				cv.draw_rect(Rect2(x, -3, 9, 6), BLUE)
 				cv.draw_line(Vector2(x - 8, -2), Vector2(x + 7, -2), CREAM)
-			for i in 5:
-				var cx := -10.0 + 4.0 * i
+			elif layer == 1 and core > 0:
+				# Ближние полувитки сдвинуты вправо на 4 px, поэтому правый конец стержня длиннее.
+				var rod := Rect2(-edge - 4, -3, 2 * edge + 12, 6)
+				_box(cv, rod, RED if core == 2 else STEEL)
+				if core == 2:
+					cv.draw_rect(Rect2(2, -3, edge + 6, 6), BLUE)
+				cv.draw_line(Vector2(rod.position.x + 1, -2), Vector2(rod.end.x - 2, -2), CREAM)
+			for i in turns:
+				var cx := -edge + 4.0 * i
 				var pts := _ellipse(Vector2(cx, 0), Vector2(3.0, 8.5), 0.0, PI * (layer + 0.5), PI * (layer + 1.5))
 				for j in pts.size():
 					pts[j].x += 2.0 * (layer + float(j) / (pts.size() - 1))
