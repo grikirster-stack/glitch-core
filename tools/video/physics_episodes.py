@@ -6802,3 +6802,211 @@ class E15:
 
 
 EPISODES["e15"] = E15
+
+
+# ------------------------------------------------------------------ E22. ЛАМПОЧКА, УТЮГ И МОЛНИЯ
+class E22:
+    """Лампочка, утюг и молния. Три части: нить лампы раскаляется добела и светится; спираль нагревателя
+    раскаляется докрасна и греет; молния — гигантская искра, она бьёт в высокую мачту-громоотвод, а не в дом.
+    Настоящее: огонёк, рычаг и цветная лампа на одном луче — Тим включает рычаг, и лампа загорается по правилам
+    игры; второй рычаг щёлкает Кир. Постановка: «лампочка под лупой» — рисунок (setup sprite filament), накал,
+    градусы и цвет спирали ведёт режиссёр (setup glow, подписи); мачту из железных блоков ставит режиссёр,
+    молния — искра по команде (setup arc со вспышкой неба), сумерки — таймлапс суток. Грозы в игре нет."""
+
+    TITLE = ("Лампочка, утюг и молния", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("МОЛНИЯ —", "НЕ В ДОМИК!")
+    TIM_X, EMBER, LEVER, LAMP = 359, 360, 361, 363
+    COIL = (366, 368)                           # столбцы спирали (ряд 40)
+    COIL_LEVER, KIR_X = 368, 369
+    MAST_X, MAST_TOP = 370, 29                  # железная мачта выше трубы дома
+    STORM_TIM, STORM_KIR = 361, 364             # куда коты отходят от мачты
+    TALL = {"cam": 37.4, "bulb": [363.5, 38.0], "k": 2.2, "storm": (367.6, 35.5, 2.3)}
+    WIDE = {"cam": 37.8, "bulb": [363.5, 38.0], "k": 2.4, "storm": (366.0, 30.05, 1.85)}
+    # Лиана с островка висит прямо перед лампочкой. Она рисуется вниз, пока под ней воздух: ставим листву
+    # у её верха, выше любого кадра, — и лианы в кадре нет.
+    VINE_X, VINE_ROWS = 363, (14, 17)
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, почему лампочка светится, а утюг — только греется?"),
+        "t01": ("t", "Смотри, вот лампочка под лупой. Внутри у неё тоненькая нить. Включаю ток!"),
+        "n01": ("n", "Ток раскаляет нить добела — до двух с половиной тысяч градусов. Раскалённая нить ярко светится. "
+                     "Так работает лампа накаливания."),
+        "t02": ("t", "Кир, а теперь включи спираль от утюга!"),
+        "n02": ("n", "Спираль толще нити. Она раскаляется только докрасна — и не светит, а греет. "
+                     "Так устроены утюг, чайник и обогреватель."),
+        "k02": ("k", "А бывает искра больше лампочки?"),
+        "t03": ("t", "Ещё какая — молния! Отойдём от железной мачты."),
+        "n03": ("n", "Молния — гигантская искра между тучей и землёй. Она бьёт в самое высокое место."),
+        "k03": ("k", "Бабах! Хорошо, что не в домик!"),
+        "n04": ("n", "Это громоотвод: по железной мачте ток молнии уходит в землю, и дом цел. "
+                     "А ты в грозу не прячься под высоким деревом — иди в дом."),
+        "n05": ("n", "Запомни: ток раскаляет нить лампы — и она светится. Молния — огромная искра. "
+                     "Она бьёт в высокое, поэтому дом бережёт громоотвод."),
+    }
+    CUT = [("старт", 0, "лампа", 0, {"hold": 2.5}), ("лампа", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Почему лампочка светится"), ("лампа", "Нить под лупой"), ("спираль", "Спираль утюга"),
+                ("гроза", "Самая большая искра"), ("правила", "Громоотвод и гроза"), ("вывод", "Что запомнить")]
+    HOOK = ("молния", -48, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, 10.5, {"rows": [
+            (0.9, "sun", "РАСКАЛЁННАЯ НИТЬ СВЕТИТСЯ", "", 0, (255, 255, 255)),
+            (4.0, "red", "МОЛНИЯ — ОГРОМНАЯ ИСКРА", "", 0, (255, 255, 255)),
+            (6.4, "ice", "ГРОМООТВОД БЕРЕЖЁТ ДОМ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["МОЛНИЯ —", "НЕ В ДОМИК!"],
+        "hook_say": "Бабах! Хорошо, что не в домик!",
+        "hook_crop": (780, 330, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 900, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ГРОМООТВОД БЕРЕЖЁТ ДОМ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, почему светится лампочка и куда бьёт молния. Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["МОЛНИЯ —", "НЕ В ДОМИК!"], "b": ["ПОЧЕМУ ЛАМПА", "СВЕТИТСЯ?"], "sticker": "БАБАХ!"},
+        "thumb_b_shift": -25.3,
+        "thumb_b_crop": (600, 290, 1.6),
+        "yt_title": "Почему лампочка светится и куда бьёт молния? | Мур-Глитч",
+        "yt_alt": ["Молния — не в домик! Зачем нужен громоотвод",
+                   "Лампочка, утюг и молния: что общего?"],
+        "yt_about": [
+            "Почему лампочка светится, а утюг только греется? И что общего у них с молнией? Тим и Кир в игре "
+            "«Мур-Глитч» заглядывают внутрь лампочки, включают спираль от утюга, а потом смотрят, куда ударит молния.",
+            "Рычаги и цветная лампа в ролике настоящие. Лампочка под лупой — рисунок, градусы и цвет спирали вели мы. "
+            "Грозы в игре нет: мачту поставили мы, а молния — искра по нашей команде.",
+        ],
+        "yt_remember": ["ток раскаляет нить лампы добела — и она светится;",
+                        "спираль утюга и чайника раскаляется слабее: она греет, а не светит;",
+                        "молния — гигантская искра между тучей и землёй;",
+                        "молния бьёт в высокое, поэтому над домом ставят громоотвод;",
+                        "в грозу не прячься под высоким деревом."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "электричество",
+                    "почему светится лампочка", "лампа накаливания", "молния", "громоотвод", "гроза",
+                    "правила безопасности в грозу", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #молния",
+        "yt_home": "Спроси у взрослых, есть ли на вашем доме громоотвод. В следующую грозу посчитай секунды между "
+                   "вспышкой и громом — из дома, у закрытого окна.",
+        "yt_shorts": "Молния — не в домик! Что её отвело?",
+        "yt_playlist": "Физика с котиками: электричество",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        copper, iron, air = T.get("COPPER_BLOCK", T["STONE"]), T.get("IRON_BLOCK", T["STONE"]), T["AIR"]
+        coil = [[x, 40] for x in range(cls.COIL[0], cls.COIL[1] + 1)]
+        mast = [[cls.MAST_X, y] for y in range(cls.MAST_TOP, 42)]
+        bx, by = L["bulb"]
+        prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 18}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]}}])
+        S.note("лиана: тайлы у верха были", vine_was)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X)]}}, {"wait": 0.3},
+                 {"setup": {"set": [[x, y, copper] for x, y in coil] + [[x, y, iron] for x, y in mast],
+                            "build": [[cls.EMBER, 41, "Ember", 0], [cls.LEVER, 41, "Lever"], [cls.LAMP, 41, "SignalLamp"],
+                                      [cls.COIL_LEVER, 41, "Lever"]]}},
+                 {"setup": {"machine_set": [[cls.EMBER, 41, {"coal": 8}], [cls.LEVER, 41, {"on": False}],
+                                            [cls.COIL_LEVER, 41, {"on": False}]]}}, {"wait": 0.6}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, L["cam"]), zoom=3.4, smooth=0)
+
+        def panel():
+            logic = (tim.status().get("panel") or {}).get("levers") or {}
+            return {"lever": bool(logic.get(f"{cls.LEVER},41")), "lamp": bool(logic.get(f"{cls.LAMP},41")),
+                    "coil": bool(logic.get(f"{cls.COIL_LEVER},41"))}
+
+        def click(cat, x, key, who):
+            """Кот щёлкает рычаг сам; нажатие второго кота доходит до игры не сразу — ждём, потом ставит режиссёр."""
+            cat.act([{"use": [x, 41], "key": 69}, {"wait": 0.3}])
+            for _poll in range(5):
+                if panel()[key]:
+                    return
+                tim.act([{"wait": 0.25}])
+            S.note("рычаг включил режиссёр", who, x)
+            tim.act([{"setup": {"machine_set": [[x, 41, {"on": True}]]}}, {"wait": 0.2}])
+
+        def names(thread=None, spiral=None):
+            rows = []
+            if thread is not None:
+                rows.append({"at": [bx, by - 2.8], "text": f"нить лампы: {thread}°", "color": C_HOT if thread > 1000 else C_NOTE})
+            if spiral is not None:
+                rows.append({"at": [(cls.COIL[0] + cls.COIL[1] + 1) / 2.0, 39.45], "text": f"спираль: {spiral}°",
+                             "color": C_HOT if spiral > 300 else C_NOTE})
+            return rows
+
+        bulb = {"id": "bulb", "kind": "filament", "at": [bx, by], "scale": L["k"], "heat": 0.0}
+        tim.act([{"setup": {"sprite": [bulb], "tags": names(20), "glow": [{"id": "coil", "cells": coil, "t": 0.5}]}}])
+        S.note("спираль и мачта на месте", [tile(tim, coil[0]) == copper, tile(tim, mast[0]) == iron], "до опыта", panel())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Вопрос. Тим включает рычаг: настоящая лампа загорается, нить «под лупой» раскаляется.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t01"] - 1.0)}])
+        click(tim, cls.LEVER, "lever", "Тим")
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "лампа", ack)
+        S.note("лампа включена", panel())
+        S.say(tim, "n01", pause=0.0, block=False)
+        for step in range(1, 6):
+            tim.act([{"setup": {"sprite": [{"id": "bulb", "heat": round(0.2 * step, 2)}], "tags": names(500 * step)}},
+                     {"wait": 0.45}])
+        tim.act([{"wait": max(0.5, S.dur["n01"] - 4.2)}])
+        # 2. Спираль нагревателя: Кир включает второй рычаг, спираль краснеет.
+        S.say(tim, "t02", pause=0.2)
+        click(kir, cls.COIL_LEVER, "coil", "Кир")
+        ack = tim.act([{"setup": {"glow": [{"id": "coil", "to": 0.95, "sec": 3.0}], "tags": names(2500, 20)}}, {"wait": 0.05}])
+        S.mark(tim, "спираль", ack)
+        S.note("спираль включена", panel())
+        S.say(tim, "n02", pause=0.0, block=False)
+        for degrees in (200, 400, 600):
+            tim.act([{"wait": 0.75}, {"setup": {"tags": names(2500, degrees)}}])
+        tim.act([{"wait": max(0.5, S.dur["n02"] - 3.6)}])
+        S.say(tim, "k02", pause=0.3)
+        # 3. Гроза: убираем стенд, сумерки, коты отходят от мачты, камера отъезжает.
+        sx, sy, sz = L["storm"]
+        ack = tim.act([{"setup": {"sprite": False, "tags": [], "glow": [], "set": [[x, y, air] for x, y in coil],
+                                  "time_lapse": {"to": 0.68, "sec": 4.0},
+                                  "cam": {"at": [sx * 16, sy * 16], "zoom": sz, "smooth": 3.0}}}, {"wait": 0.05}])
+        S.mark(tim, "гроза", ack)
+        S.say(tim, "t03", pause=0.0, block=False)
+        both(lambda: tim.act([{"wait": 1.2}, {"goto": [cls.STORM_TIM, G], "max": 5}, {"face": 1}]),
+             lambda: kir.act([{"wait": 1.0}, {"goto": [cls.STORM_KIR, G], "max": 8}, {"face": 1}]))
+        tim.act([{"setup": {"tags": [{"at": [cls.MAST_X - 2.4, cls.MAST_TOP + 1.5], "text": "громоотвод", "color": C_NOTE}],
+                            "glow": [{"id": "rod", "cells": mast, "t": 0.5}]}},
+                 {"wait": max(0.4, S.dur["t03"] - 3.2)}])
+        S.say(tim, "n03", pause=0.0, block=False)
+        tim.act([{"wait": max(0.5, S.dur["n03"] - 1.4)}])
+        bolt = {"from": [cls.MAST_X - 1, cls.MAST_TOP - 11], "to": [cls.MAST_X, cls.MAST_TOP], "color": "#DFF6FF",
+                "n": 14, "gap": 0.12, "flash": 0.6}
+        ack = tim.act([{"setup": {"arc": bolt,
+                                  "glow": [{"id": "rod", "spread": {"from": [cls.MAST_X, cls.MAST_TOP], "speed": 14.0, "to": 1.0},
+                                            "pulse": True}]}}, {"wait": 0.05}])
+        S.mark(tim, "молния", ack)
+        S.note("молния: вспышка неба", ((ack or {}).get("status") or {}).get("film", {}).get("arc"))
+        tim.act([{"wait": 1.9}])
+        S.say(tim, "k03", pause=0.3)
+        tim.act([{"setup": {"glow": [{"id": "rod", "to": 0.5, "sec": 3.0}]}}])
+        # 4. Громоотвод и правила в грозу.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "правила", ack)
+        S.say(tim, "n04", pause=0.5)
+        # 5. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n05", pause=1.2)
+        S.note("в конце", panel(), "мачта цела", tile(tim, mast[0]) == iron)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["e22"] = E22
