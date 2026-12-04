@@ -31,7 +31,6 @@ var _last_progress: float = 0.0
 var _destroyed: bool = false
 ## Готовое, ещё не отданное (id -> count). deliver() кладёт его в сундук или на землю.
 var _output: Dictionary = {}
-var _output_count: int = 0
 ## Направление постройки: 0 — вправо, 1 — вниз, 2 — влево, 3 — вверх (как у конвейера).
 ## Поворачивается ПКМ или тапом, только если can_turn (ADR-005 § 4).
 ## Горелка и зеркало ходят по восьми: 4–7 — диагонали (DIR в Beams). Остальные
@@ -172,10 +171,6 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## Игрок (или сценарий) повернул постройку. Глава «Зеркало» считает тапы.
-signal turned
-
-
 ## Один шаг по часовой: четверть оборота или 45°, если turn_steps = 8.
 ## Один вызов — один поворот; «один поворот на нажатие» обеспечивает игрок.
 func turn() -> void:
@@ -183,7 +178,6 @@ func turn() -> void:
 	dir = (dir + 1) % n
 	queue_redraw()
 	_on_turned()
-	turned.emit()
 
 
 ## Хук наследника: направление изменилось (пересчитать луч, зеркало и т. п.).
@@ -219,34 +213,12 @@ func has_time_animation() -> bool:
 
 
 ## Принимает предмет. Возвращает количество, которое НЕ принято (0 — принято всё).
-func receive_item(item_id: int, count: int) -> int:
+func receive_item(_item_id: int, count: int) -> int:
 	return count
 
 
-func input_accepts(item_id: int) -> bool:
+func input_accepts(_item_id: int) -> bool:
 	return false
-
-
-## Отдаёт предмет соседнему сундуку. Не влезло — на землю (#170).
-func deliver(item_id: int, count: int) -> void:
-	var left: int = count
-	for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
-		var n = World.machines.get(cell + d)
-		if n is Chest:
-			left = n.receive_item(item_id, left)
-			if left <= 0:
-				return
-	if left > 0:
-		spawn_item(item_id, left, global_position + Vector2(0.0, -4.0))
-
-
-func spawn_item(item_id: int, count: int, pos: Vector2) -> void:
-	var e: ItemEntity = ItemEntity.new()
-	e.item_id = item_id
-	e.count = count
-	e.global_position = pos
-	e.z_index = 4
-	World.add_world_node(e)
 
 
 # ------------------------------------------------------------- ПРОЧНОСТЬ (§ 4.4)
@@ -301,7 +273,7 @@ func destroy() -> void:
 		World.beams.note_machines()
 	var item: int = machine_item_id(kind)
 	if item != IDs.I.NONE and randf() < DESTROY_DROP_CHANCE:
-		spawn_item(item, 1, global_position + Vector2(0.0, -4.0))
+		ItemEntity.drop(item, 1, global_position + Vector2(0.0, -4.0))
 	var col: Color = DB.item_color(item) if item != IDs.I.NONE else Color(0.5, 0.5, 0.55)
 	for i in DESTROY_CHIPS:
 		UI.spawn_chip(cell, col)
@@ -343,9 +315,8 @@ func dismantle() -> int:
 ## Высыпать на землю готовое, которое ещё не отдали.
 func _drop_output() -> void:
 	for id in _output.keys():
-		spawn_item(int(id), int(_output[id]), global_position + Vector2(0.0, -4.0))
+		ItemEntity.drop(int(id), int(_output[id]), global_position + Vector2(0.0, -4.0))
 	_output.clear()
-	_output_count = 0
 
 
 ## Предмет, из которого ставится машина данного вида (NONE, если такого нет).
@@ -370,10 +341,8 @@ const C_METAL_HI: Color = _PAL["metal_hi"]    ## блик верхней кро�
 const C_FRAME: Color = _PAL["frame"]          ## рамы, окна, механика
 const C_HAZARD: Color = _PAL["hazard"]        ## жёлтая разметка
 const C_SCREEN: Color = _PAL["screen"]        ## тёмное стекло окон и экранов
-const C_SCREEN_HI: Color = _PAL["screen_hi"]  ## экран/лампа «работает»
 const C_LICHEN: Color = _PAL["s_top"]         ## лишайник, проросший на кромке
 const C_LICHEN_HI: Color = _PAL["s_top2"]     ## кончики лишайника
-const C_LAVA: Color = _PAL["lava"]            ## топка, горнило
 const C_LAVA_HI: Color = _PAL["lava_hi"]
 const C_BIO: Color = _PAL["bio"]              ## био-бирюза: прогресс, кристаллы в работе
 const C_SOOT: Color = _PAL["bed"]             ## холодная топка, фон шкал
@@ -484,9 +453,6 @@ func load_state(d: Dictionary) -> void:
 	turn_free = bool(d.get("turn_free", turn_free))
 	raid_stopped = bool(d.get("raid_stopped", false))
 	_output = load_counts(d.get("output", {}))
-	_output_count = 0
-	for id in _output.keys():
-		_output_count += int(_output[id])
 	_last_progress = -1.0
 	queue_redraw()
 
@@ -501,29 +467,6 @@ static func load_counts(v) -> Dictionary:
 	return out
 
 
-## Рецепт станка в файле: номер в DB.recipes_for(station) и id выхода ([-1, NONE] — нет).
-static func recipe_ref(station: String, r: Dictionary) -> Array:
-	if r.is_empty():
-		return [-1, IDs.I.NONE]
-	return [DB.recipes_for(station).find(r), int(r.get("out", IDs.I.NONE))]
-
-
-## Рецепт по ссылке из файла. Номер сверяется с id выхода: если список рецептов
-## сменился между версиями, ищем по выходу; не нашли — пустой рецепт.
-static func recipe_from(station: String, ref) -> Dictionary:
-	if not (ref is Array) or ref.size() < 2 or int(ref[0]) < 0:
-		return {}
-	var list: Array = DB.recipes_for(station)
-	var i: int = int(ref[0])
-	var out_id: int = int(ref[1])
-	if i < list.size() and int(list[i].get("out", IDs.I.NONE)) == out_id:
-		return list[i]
-	for r in list:
-		if int(r.get("out", IDs.I.NONE)) == out_id:
-			return r
-	return {}
-
-
 # ------------------------------------------------------------- СЕТЬ (ADR-002, MP-E #90)
 ## Машины по сети (scripts/net/net_machines.gd, § 4.2.4). Постройка и снос — события
 ## с save_state(); раз в 0.25 с хост шлёт компактный net_state() изменённых машин в
@@ -536,10 +479,6 @@ static func recipe_from(station: String, ref) -> Dictionary:
 ## но пакет не короче — иначе PROTO. Наследник дописывает своё через super().
 
 const NET_BASE_BYTES: int = 4
-const NF_POWERED: int = 1     ## резерв: питание снято, бит не ставится
-const NF_ACTIVE: int = 2      ## резерв генератора (класса больше нет)
-const NF_ENABLED: int = 4     ## рубильник (накопитель читает свой байт)
-const NF_OVERLOAD: int = 8    ## резерв браун-аута
 const NF_DIR_SHIFT: int = 4   ## dir 0..3 — биты 4–5 байта флагов
 ## Восемь положений в эти два бита не влезают (биты 2–3 — рубильник генератора).
 ## Горелка кладёт dir в свободные биты своего байта пламени, зеркало — в свой

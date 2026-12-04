@@ -32,14 +32,10 @@ var main: Node = null
 var due: Dictionary = {}
 ## Хост: идёт отсчёт вайпа (секунд до капсул; < 0 — нет вайпа).
 var wipe_left: float = -1.0
-## Хост: сколько вайпов было за сессию (сценарии).
-var wipes: int = 0
 ## Клиент: итоги с хоста (COOP STATS) — строки личной статистики.
 var net_lines: Array = []
 ## Свой герой: за кем идёт камера, пока он мёртв.
 var watching: Player = null
-## Клиент: последнее COOP DEATH ({delay, wipe}), пока герой мёртв.
-var last_death: Dictionary = {}
 
 var _active: bool = false
 var _a_prev: bool = false
@@ -63,9 +59,7 @@ func _begin() -> void:
 	_active = true
 	due.clear()
 	wipe_left = -1.0
-	wipes = 0
 	net_lines = []
-	last_death = {}
 	watching = null
 	Net.on(NetCodec.Msg.COOP, _on_coop)
 	if Net.is_host():
@@ -159,7 +153,6 @@ func on_hero_died(p: Player) -> void:
 	if _all_dead():
 		due.clear()
 		wipe_left = Balance.RESPAWN_DELAY
-		wipes += 1
 		for h in Game.players:
 			if is_instance_valid(h) and h.dead:
 				_tell_death(h, wipe_left, true)
@@ -304,7 +297,6 @@ func _on_coop(sender: int, payload: PackedByteArray) -> void:
 	var d: Dictionary = NetCodec.decode_coop(payload)
 	match int(d.get("kind", 0)):
 		NetCodec.CoopEv.DEATH:
-			last_death = {"delay": float(d["delay"]), "wipe": bool(d["wipe"])}
 			var es: EndScreen = main.get("end_screen")
 			if es != null:
 				es.show_net_death(Lore.epitaph(), float(d["delay"]), bool(d["wipe"]))

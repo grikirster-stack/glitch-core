@@ -122,7 +122,6 @@ static func shader_code() -> String:
 	for g in glow_colors():
 		checks.append("e = max(e, step(max3(abs(c - vec3(%.4f, %.4f, %.4f))), EPS));" % [g.r, g.g, g.b])
 	var spore: Color = DB.pal("fl3")
-	var cap: Color = DB.pal("fl1")
 	var bio: Color = DB.pal("bio")
 	return """
 shader_type canvas_item;

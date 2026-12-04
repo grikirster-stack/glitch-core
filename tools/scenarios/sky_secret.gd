@@ -1,5 +1,5 @@
 extends ScenarioBase
-## Небесный тайник (#60): высоко над рельефом висит обломок «Кербер-9» с сундуком
+## Небесный тайник (#60): высоко над рельефом висит обломок с сундуком
 ## и самописцем. С земли он — тёмный силуэт, допрыгнуть нельзя. Бот берёт камень
 ## (как добытый), ставит блоки ПКМ прямо в воздух лесенкой 1:1, прыгает по ним,
 ## выходит на пол обломка, открывает сундук по E — обрывок журнала уходит в Tech.
@@ -129,13 +129,13 @@ func run() -> void:
 	# Детерминизм: тот же сид — тот же тайник, другой сид — другой.
 	var seed0: int = World.world_seed
 	var snap0: Array = _snapshot()
-	_regen(seed0)
+	regen_world(seed0)
 	ok("тот же сид — тот же небесный тайник", _snapshot() == snap0, str(snap0.slice(0, 3)))
-	_regen(seed0 + 7)
+	regen_world(seed0 + 7)
 	var snap1: Array = _snapshot()
 	ok("другой сид — другой небесный тайник", not snap1.is_empty() and snap1 != snap0,
 			str(snap1.slice(0, 3)))
-	_regen(seed0)
+	regen_world(seed0)
 	release_all()
 	player.global_position = World.spawn_point
 	player.vel = Vector2.ZERO
@@ -233,10 +233,3 @@ func _snapshot() -> Array:
 		return []
 	return [sc["x0"], sc["floor_y"], sc["name"], sc["fragment"], _loot(sc["chest"]),
 			_count(sc["chest"], IDs.I.LENS)]
-
-
-func _regen(s: int) -> void:
-	if World.tilemap:
-		World.tilemap.clear()
-	World.generate(s)
-	Game.tasks_total = World.terminals.size()

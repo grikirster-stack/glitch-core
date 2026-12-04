@@ -570,39 +570,12 @@ func _on_mobs(sender: int, payload: PackedByteArray) -> void:
 func _interp(p: Player, b: Array, rt: float) -> void:
 	if b.is_empty():
 		return
-	var pos: Vector2
-	var vel: Vector2
-	var row: Dictionary
-	var last: Dictionary = b[b.size() - 1]
-	if rt >= float(last["t"]):
-		var ex: float = minf(rt - float(last["t"]), Net.EXTRAP_MAX)
-		vel = last["vel"]
-		if (int(last["row"]["flags"]) & NetCodec.PF_ON_GROUND) != 0:
-			vel.y = 0.0
-		pos = last["pos"] + vel * ex
-		if rt - float(last["t"]) > Net.EXTRAP_MAX:
-			vel = Vector2.ZERO
-		row = last["row"]
-	elif rt <= float(b[0]["t"]):
-		pos = b[0]["pos"]
-		vel = b[0]["vel"]
-		row = b[0]["row"]
-	else:
-		var i: int = 0
-		while i < b.size() - 2 and float(b[i + 1]["t"]) <= rt:
-			i += 1
-		var a: Dictionary = b[i]
-		var c: Dictionary = b[i + 1]
-		var f: float = (rt - float(a["t"])) / maxf(float(c["t"]) - float(a["t"]), 0.0001)
-		var pa: Vector2 = a["pos"]
-		var pc: Vector2 = c["pos"]
-		if pa.distance_to(pc) > SNAP_DIST:
-			pos = pc if f >= 0.5 else pa
-		else:
-			pos = pa.lerp(pc, f)
-		vel = (a["vel"] as Vector2).lerp(c["vel"], f)
-		row = c["row"] if f >= 0.5 else a["row"]
-	p.net_apply_puppet(pos, vel, row)
+	var s: Array = Net.sample(b, rt, NetCodec.PF_ON_GROUND, SNAP_DIST)
+	var vel: Vector2 = s[1]
+	# Пакетов нет дольше EXTRAP_MAX — марионетка стоит, а не бежит на месте.
+	if rt - float(b[b.size() - 1]["t"]) > Net.EXTRAP_MAX:
+		vel = Vector2.ZERO
+	p.net_apply_puppet(s[0], vel, s[2])
 
 
 func _on_own(sender: int, payload: PackedByteArray) -> void:
@@ -633,7 +606,6 @@ func _on_inv(sender: int, payload: PackedByteArray) -> void:
 	for id in d.get("seen", []):
 		own.inv.mark_seen(int(id))
 	own.inv.changed.emit()
-	own.stats_changed.emit()
 
 
 # ------------------------------------------------------------------ ОБРАТНАЯ СВЯЗЬ
@@ -677,11 +649,6 @@ static func _send_near(pos: Vector2, payload: PackedByteArray) -> void:
 ## Личное уведомление — только владельцу (канал 2). icon — предмет в кадре (#171).
 static func send_notify(peer: int, pos: Vector2, text: String, color: Color, icon: int = 0) -> void:
 	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_notify(pos, text, color, icon), peer)
-
-
-## Рыбки — владельцу героя (канал 2): кошелёк в его профиле.
-static func send_fish(peer: int, pos: Vector2, n: int) -> void:
-	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_fish(pos, n), peer)
 
 
 ## Эффект в мире (канал 0): крошка, кольцо, удар — тем, кто рядом; салют виден издалека,

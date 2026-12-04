@@ -20,7 +20,7 @@ func run() -> void:
 	ok("найдено пустое место под постройку", spot.x >= 0, str(spot))
 
 	# ---- J открывает ---------------------------------------------------------
-	_press_key(KEY_J)
+	key_event(KEY_J)
 	await wait(0.4)
 	ok("журнал открылся по J", journal.visible and UI.blocking())
 	ok("в журнале весь экипаж", Lore.crew.size() == 7, "экипаж %d" % Lore.crew.size())
@@ -44,7 +44,7 @@ func run() -> void:
 		release_mouse(MOUSE_BUTTON_RIGHT)
 
 	# ---- J закрывает ---------------------------------------------------------
-	_press_key(KEY_J)
+	key_event(KEY_J)
 	await wait(0.4)
 	ok("журнал закрылся по J", not journal.visible and not UI.blocking())
 
@@ -54,7 +54,7 @@ func run() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 7
 	ok("обрывок записан", Tech.add_fragment(Lore.fragment(rng)) and Tech.fragments.size() == 1)
-	_press_key(KEY_J)
+	key_event(KEY_J)
 	await wait(0.4)
 	ok("журнал открыт на прочитанной главе", journal.visible and journal.selected == 0, "глава %d" % journal.selected)
 	ok("у прочитанной главы название", journal.chapter_label(0).contains(Lore.chapter_title(0))
@@ -67,13 +67,13 @@ func run() -> void:
 			and not journal.blueprint_caption(0).contains("…"), "«%s»" % journal.blueprint_caption(0))
 
 	# ---- Окно одно за раз: I поверх журнала, J поверх инвентаря --------------
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.3)
 	ok("I закрыл журнал и открыл инвентарь", UI.panel.visible and not journal.visible)
-	_press_key(KEY_J)
+	key_event(KEY_J)
 	await wait(0.3)
 	ok("J закрыл инвентарь и открыл журнал", journal.visible and not UI.panel.visible)
-	_press_key(KEY_ESCAPE)
+	key_event(KEY_ESCAPE)
 	await wait(0.3)
 	ok("ESC закрыл журнал", not journal.visible and not UI.blocking())
 
@@ -86,14 +86,6 @@ func run() -> void:
 		ok("после закрытия журнала копка работает", dug, "прогресс %.2f" % player.mining_progress)
 		release_mouse(MOUSE_BUTTON_LEFT)
 	finish()
-
-
-## Настоящее событие клавиши — так UI её слышит.
-func _press_key(code: int) -> void:
-	var ev: InputEventKey = InputEventKey.new()
-	ev.keycode = code
-	ev.pressed = true
-	Input.parse_input_event(ev)
 
 
 ## Пустая клетка рядом с героем, куда можно поставить блок (как в inventory_block.gd).

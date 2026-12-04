@@ -146,8 +146,6 @@ const AD_ORIGIN: int = 120
 ## Размеры Windows .ico.
 const ICO_SIZES: Array[int] = [16, 32, 48, 64, 128, 256]
 
-var _fg: Array = []
-
 
 func _init() -> void:
 	var ok: bool = true

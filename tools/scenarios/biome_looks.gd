@@ -22,10 +22,10 @@ func run() -> void:
 	_table()
 	_worm_rules()
 	await _worm_found()
-	_make(Biomes.SNOW)
+	make_biome(Biomes.SNOW, _seed0)
 	await wait(0.3)
 	await _snow()
-	_make(Biomes.MEADOW)
+	make_biome(Biomes.MEADOW, _seed0)
 	await wait(0.2)
 	ok("дома, на лугу, — своя одёжка героя и клан Тени", BiomeStyle.outfit(World.biome).is_empty()
 			and String(BiomeStyle.ninja(World.biome)["clan"]) == "Тени")
@@ -123,7 +123,7 @@ func _worm_found() -> void:
 				break
 		if w != null:
 			found += 1
-			said = said or _note_has("Шуршит")
+			said = said or note_has("Шуршит")
 			if _worm_reaches(World.world_to_cell(w.global_position), x, top + Balance.WORM_DEPTH, bottom, st):
 				reach += 1
 			w.queue_free()
@@ -191,27 +191,8 @@ func _snow() -> void:
 		if w != null:
 			break
 	ok("в Снегу — Ледяной червь, «лёд трещит»", w != null and w.worm_name() == "Ледяной червь"
-			and _note_has("Ледяной червь"), w.worm_name() if w != null else "нет")
+			and note_has("Ледяной червь"), w.worm_name() if w != null else "нет")
 	if w != null:
 		w.queue_free()
 	Game._worm = null
 	await wait(0.1)
-
-
-func _make(b: String) -> void:
-	World.biome = b
-	if World.tilemap:
-		World.tilemap.clear()
-	World.generate(_seed0)
-	Game.reset_run()
-	Threat.reset()
-	Game.tasks_total = World.terminals.size()
-	player.global_position = World.spawn_point
-	player.vel = Vector2.ZERO
-
-
-func _note_has(s: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(s):
-			return true
-	return false

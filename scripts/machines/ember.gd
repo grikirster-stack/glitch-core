@@ -191,7 +191,7 @@ func _on_destroyed() -> void:
 
 func _spill() -> void:
 	if coal > 0 and Net.is_authority():
-		spawn_item(IDs.I.COAL, coal, global_position + Vector2(0.0, -4.0))
+		ItemEntity.drop(IDs.I.COAL, coal, global_position + Vector2(0.0, -4.0))
 	coal = 0
 
 

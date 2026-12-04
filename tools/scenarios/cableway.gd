@@ -136,7 +136,6 @@ func _call_and_auto() -> void:
 	aim(World.cell_to_world(_a()))
 	await wait(0.2)
 	await _press(KEY_E)
-	var cab: Dictionary = cw.cabin_on_line(_a())
 	var came: bool = await wait_until(func() -> bool:
 		var c2: Dictionary = cw.cabin_on_line(_a())
 		return cw.cabin_stop(c2) == _a() and int(c2["st"]) == Cableway.ST_STOP, 9.0)

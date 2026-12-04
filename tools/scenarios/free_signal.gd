@@ -260,8 +260,8 @@ func _old_save() -> void:
 ## без возврата в мир. Свободный успех хардкор не завершает: одна жизнь — про смерть.
 func _campaign_and_hardcore() -> void:
 	var es: EndScreen = scene.get("end_screen")
-	var m = Campaign.start(scene, "dig")
-	ok("глава «Сигнал» начата", m != null and Game.in_mission(), str(m))
+	var m = Campaign.start(scene, "postcard")
+	ok("глава кампании начата", m != null and Game.in_mission(), str(m))
 	if m != null and m.has_method("win"):
 		m.win()
 		await await_frame()

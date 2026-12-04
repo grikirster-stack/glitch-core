@@ -39,8 +39,6 @@ const CHEST_COLS: int = 8
 const RECIPE_H: int = 46
 ## Сколько строк рецептов влезает в панель (дальше — колесо мыши).
 const RECIPE_ROWS: int = 7
-## Ближе этого (px) к станку клик по рецепту станка загружает в него сырьё.
-const STATION_REACH: float = 90.0
 ## Сколько горит вспышка строки рецепта и держится строка обратной связи, мс.
 const FLASH_MS: int = 700
 ## Подсветка рецепта по тапу на карточку «Сделай …», мс.
@@ -52,10 +50,6 @@ const TIP_W: float = 360.0
 ## Одна вкладка (#170). «Исследования» убирает D2 — её уже нет.
 const TABS: Array = ["Крафт"]
 const STATIONS: Array = ["hand"]
-## Руками. Станков больше нет: словарь оставлен, чтобы фразы не падали на пустом ключе.
-const STATION_INFO: Dictionary = {
-	"hand": {"kind": "", "name": "руками"},
-}
 
 const C_TITLE: Color = Color(0.85, 0.93, 1.0)
 const C_HEAD: Color = Color(0.7, 0.9, 1.0)
@@ -92,7 +86,6 @@ var text_audit = null
 ## размер DB.recipes (вдруг кто-то допишет рецепт на ходу).
 var _recipes_cache: Dictionary = {}     ## station -> Array
 var _seen_inv: Inventory = null
-var _source: Dictionary = {}            ## id предмета -> «где взять»
 ## Кадр #171 подменяет список строк. Только список: без сундука, сетки и подвала.
 var _shot_rows = null
 var _shot_list_only: bool = false
@@ -112,7 +105,6 @@ var _tag: String = ""                   ## раздел для аудита по
 ## Станки рядом и вообще в мире (обновляет _scan_stations): station -> MachineBase / bool.
 var _near: Dictionary = {}
 var _counts: Dictionary = {}            ## id -> сколько в инвентаре (на кадр)
-var _row_named: Dictionary = {}         ## имя рецепта -> входы с названиями влезают
 var _built: Dictionary = {}
 ## Сенсорный тап по списку рецептов (#81): где нажали (x < 0 — нет) и сколько
 ## палец проехал по вертикали; _drag_acc — остаток до следующей строки прокрутки.
@@ -893,15 +885,6 @@ func _draw_held() -> void:
 	_str(p, s, UI.FONT["small"], Color(1, 1, 1))
 
 
-func _near_machine(kind: String) -> MachineBase:
-	if player == null:
-		return null
-	for m in World.machines.values():
-		if m.kind == kind and m.global_position.distance_to(player.global_position) < STATION_REACH:
-			return m
-	return null
-
-
 ## Сколько чего в инвентаре — один проход за кадр (иначе count_of по 36
 ## ячейкам зовётся на каждый вход каждого рецепта и каждую деталь цели).
 func _count_inventory() -> void:
@@ -1238,21 +1221,6 @@ func _missing(rec: Dictionary) -> Array:
 	return out
 
 
-## Где взять предмет: станции рецептов, которые его делают.
-func _source_of(id: int) -> String:
-	_check_cache()
-	if not _source.has(id):
-		var parts: PackedStringArray = PackedStringArray()
-		for r in DB.recipes:
-			if int(r["out"]) != id:
-				continue
-			var p: String = "руками"
-			if not parts.has(p):
-				parts.append(p)
-		_source[id] = ", ".join(parts) if not parts.is_empty() else "добыча и тайники руин"
-	return String(_source[id])
-
-
 ## Одна строка про чертежи (#169): сколько уже есть. Имя следующего
 ## сюда не входит — длинное («Решётка вентиляции») резалось в «…».
 func _blueprint_line() -> String:
@@ -1269,7 +1237,6 @@ func _check_cache() -> void:
 		return
 	_cache_size = key
 	_recipes_cache = {}
-	_source = {}
 
 
 ## Подписка на первое появление предмета: уведомление и сброс списка рецептов.

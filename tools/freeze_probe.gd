@@ -64,7 +64,6 @@ var _st: Dictionary = {}
 var _gen_ms: float = 0.0
 var _scene_ms: float = 0.0
 var _gen_stats: Dictionary = {}
-var _lines: Array = []
 var _skip_first: bool = false
 var _setup_ms: float = 0.0
 var _cleanup_ms: float = 0.0

@@ -310,19 +310,11 @@ func _count_air(d: Dictionary) -> bool:
 	return true
 
 
-func _touch(index: int, pos: Vector2, pressed: bool) -> void:
-	var e: InputEventScreenTouch = InputEventScreenTouch.new()
-	e.index = index
-	e.position = get_viewport().get_final_transform() * pos
-	e.pressed = pressed
-	Input.parse_input_event(e)
-
-
 func _tap(index: int, pos: Vector2) -> void:
-	_touch(index, pos, true)
+	touch_event(index, pos, true)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	_touch(index, pos, false)
+	touch_event(index, pos, false)
 	await get_tree().physics_frame
 
 

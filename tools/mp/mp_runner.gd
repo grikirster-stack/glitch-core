@@ -128,9 +128,7 @@ const MP_REGISTRY: Dictionary = {
 		"desc": "ESC у клиента — панель поверх, «Сохранить» серая, бит окна у прокси, мир хоста идёт; у хоста — «Сохранить и выйти в меню», мир идёт"},
 	# --- Кампания по сети (ADR-004) ---
 	"mp_first_flight": {"file": "mp_first_flight.gd", "title": "сеть: Первый рейс", "clients": 1,
-		"desc": "Вход посреди главы, общие записи, пеленг с пульта клиента."},
-	"mp_campaign": {"file": "mp_campaign.gd", "title": "сеть: глава кампании", "clients": 1,
-		"desc": "хост запускает «Копай» до входа: клиенту — id главы в приветствии, жила и марионетка главы в снимке, набор главы; этап и победа хоста — у клиента, экран итога и профиль"},
+		"desc": "Вход посреди главы: id главы в приветствии, марионетка главы, общие записи, пеленг с пульта клиента; победа хоста — у клиента, экран итога и отметка в профиле."},
 	# --- Баланс кооператива (MP-K, #96): тяжёлые боты, не в «all» и не в CI ("manual");
 	# таблица по N и сидам — tools/mp_balance_probe.gd ---
 	"mp_balance_night": {"file": "mp_balance_night.gd", "title": "баланс сети: ночь по шахтам", "clients": 3,
@@ -172,6 +170,23 @@ static func mp_names() -> Array:
 	return MP_REGISTRY.keys().filter(func(k) -> bool: return not bool(MP_REGISTRY[k].get("manual", false)))
 
 
+## --mp-shard=K/N — K-я часть списка из N, через одного: сетевые сценарии примерно равны
+## по времени (10–40 с), и CI ведёт части параллельными джобами. Без флага — весь список.
+static func shard_names(names: Array, args: PackedStringArray) -> Array:
+	for a in args:
+		if not a.begins_with("--mp-shard="):
+			continue
+		var kn: PackedStringArray = a.substr(11).split("/")
+		if kn.size() != 2 or int(kn[1]) < 2 or int(kn[0]) < 1 or int(kn[0]) > int(kn[1]):
+			continue
+		var part: Array = []
+		for i in names.size():
+			if i % int(kn[1]) == int(kn[0]) - 1:
+				part.append(names[i])
+		return part
+	return names
+
+
 ## Точка входа из main.gd (_net_runner): opts — Net.parse_args().
 func start_mp(main_scene: Node, opts: Dictionary) -> void:
 	scene = main_scene
@@ -193,6 +208,7 @@ func start_mp(main_scene: Node, opts: Dictionary) -> void:
 			names.append_array(mp_names())
 		elif n != "":
 			names.append(n)
+	names = shard_names(names, OS.get_cmdline_user_args())
 	scenarios_total = names.size()
 	_host_flow(names)
 

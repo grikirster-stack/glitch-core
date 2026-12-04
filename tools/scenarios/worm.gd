@@ -30,7 +30,7 @@ func run() -> void:
 		_cleanup()
 		finish()
 		return
-	ok("земля дрожит — предупреждение с подсказками", _note_has("Большой червь"))
+	ok("земля дрожит — предупреждение с подсказками", note_has("Большой червь"))
 	await wait(0.2)
 	# Тихий герой: не слышит.
 	player.noise = 0.0
@@ -73,7 +73,7 @@ func run() -> void:
 	await wait(0.4)
 	ok("свет ярче %.1f — червь уползает" % Balance.WORM_LIGHT_FEAR, w.state == GiantWorm.St.RECOIL,
 			"свет %.2f, состояние %d" % [World.light_at(lc), w.state])
-	ok("и говорит, что боится фонарей", _note_has("Фонари его отпугивают"))
+	ok("и говорит, что боится фонарей", note_has("Фонари его отпугивают"))
 	World.set_tile(lc.x, lc.y - 1, IDs.T.AIR)
 	World.set_tile(lc.x + 1, lc.y - 1, IDs.T.AIR)
 	# Побеждён: рудный клубок, уполз; до рассвета не возвращается.
@@ -203,10 +203,3 @@ func _air_count() -> int:
 			if World.get_tile(x, y) == IDs.T.AIR:
 				n += 1
 	return n
-
-
-func _note_has(s: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(s):
-			return true
-	return false

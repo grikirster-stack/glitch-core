@@ -142,21 +142,14 @@ func _check(mode: int) -> void:
 	player.global_position = vcw + Vector2(50.0 * World.TILE, -float(World.TILE) * 2.0)
 	player.vel = Vector2.ZERO
 	ok("%s: ближе 60 клеток — «Слышно мурчание»" % name, await wait_until(func() -> bool:
-		return Game.village_warmth >= 1, 3.0) and _note_has("мурчание"))
+		return Game.village_warmth >= 1, 3.0) and note_has("мурчание"))
 	player.global_position = vcw + Vector2(25.0 * World.TILE, -float(World.TILE) * 2.0)
 	player.vel = Vector2.ZERO
 	ok("%s: ближе 30 — «Совсем рядом»" % name, await wait_until(func() -> bool:
-		return Game.village_warmth >= 2, 3.0) and _note_has("Совсем рядом"))
+		return Game.village_warmth >= 2, 3.0) and note_has("Совсем рядом"))
 	Game.warmth_in_scenario = false
 	World.reveal_around(vc, 30)
 	await wait(0.2)
 	ok("%s: открыл место — значок на миникарте" % name, hud != null and hud.village_on_map())
 	player.global_position = World.spawn_point
 	player.vel = Vector2.ZERO
-
-
-func _note_has(s: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(s):
-			return true
-	return false

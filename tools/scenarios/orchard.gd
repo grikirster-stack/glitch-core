@@ -152,11 +152,11 @@ func _check_touch_chop() -> void:
 		await wait(0.3)
 		var r: Rect2 = pl.hit_rect()
 		var tap: Vector2 = Vector2(r.position.x + r.size.x * 0.3, r.position.y + r.size.y * 0.35)
-		_touch(1, _screen(tap), true)
+		touch_event(1, _screen(tap), true)
 		var aimed: bool = await wait_until(func() -> bool: return tc.aim_plant == pl, 1.0)
 		ok("тап по %s — прицел на растении (рамка по нему)" % pl.plant_name(), aimed, "прицел %s" % str(tc.aim_cell))
 		var chopped: bool = await wait_until(func() -> bool: return not pl.alive, 5.0)
-		_touch(1, _screen(tap), false)
+		touch_event(1, _screen(tap), false)
 		ok("держишь палец — %s срублено" % pl.plant_name(), chopped)
 		await wait(0.2)
 	tc.set_enabled(false)
@@ -165,14 +165,6 @@ func _check_touch_chop() -> void:
 
 func _screen(world: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform() * world
-
-
-func _touch(index: int, pos: Vector2, pressed: bool) -> void:
-	var e: InputEventScreenTouch = InputEventScreenTouch.new()
-	e.index = index
-	e.position = get_viewport().get_final_transform() * pos
-	e.pressed = pressed
-	Input.parse_input_event(e)
 
 
 func _find_plant(kind: String) -> Plant:

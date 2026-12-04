@@ -16,7 +16,7 @@ func run() -> void:
 	_seed0 = World.world_seed
 	await wait(0.2)
 	ok("погоды в Мурграде нет", await wait_until(func() -> bool: return not UI.snow.visible, 3.0))
-	_make(Biomes.MUSHROOM)
+	make_biome(Biomes.MUSHROOM, _seed0)
 	await wait(0.4)
 	ok("биом мира — «Грибной лес»", World.biome == Biomes.MUSHROOM and Village.biome == Biomes.MUSHROOM)
 	var gx: int = World.beacon_cell.x + 40
@@ -51,7 +51,7 @@ func run() -> void:
 	player.global_position = Vector2(float(gx * World.TILE) + 8.0, float(gy * World.TILE) - 12.0)
 	await wait(1.0)
 	ok("у поверхности плывут споры", UI.snow.visible and UI.snow.mode == "spores")
-	_make(Biomes.MEADOW)
+	make_biome(Biomes.MEADOW, _seed0)
 	await wait(1.0)
 	ok("обратно Мурград: спор нет", World.biome == Biomes.MEADOW and not UI.snow.visible)
 	clear_input()
@@ -162,15 +162,3 @@ func _flat_lane() -> Vector2i:
 			if good:
 				return Vector2i(x0, g)
 	return Vector2i(-1, -1)
-
-
-func _make(b: String) -> void:
-	World.biome = b
-	if World.tilemap:
-		World.tilemap.clear()
-	World.generate(_seed0)
-	Game.reset_run()
-	Threat.reset()
-	Game.tasks_total = World.terminals.size()
-	player.global_position = World.spawn_point
-	player.vel = Vector2.ZERO

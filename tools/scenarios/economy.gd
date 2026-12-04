@@ -10,7 +10,7 @@ var _seed0: int = 0
 func run() -> void:
 	_seed0 = World.world_seed
 	for b in [Biomes.MEADOW, Biomes.SNOW, Biomes.MUSHROOM]:
-		_make(b)
+		make_biome(b, _seed0)
 		await wait(0.1)
 		var have: Dictionary = _obtainable()
 		var bad: Array = []
@@ -30,7 +30,7 @@ func run() -> void:
 			ok("%s: груз в «%s» собирается на месте" % [Biomes.name_of(b), Biomes.name_of(nxt)], miss.is_empty(), str(miss))
 		ok("%s: доска склада, грядка и пресс собираются" % Biomes.name_of(b),
 				have.has(IDs.I.STORAGE) and have.has(IDs.I.SPORE_BED) and have.has(IDs.I.PRESS))
-	_make(Biomes.MEADOW)
+	make_biome(Biomes.MEADOW, _seed0)
 	# Снятое нигде не выпадает и не просится.
 	var legacy_refs: Array = []
 	for role in World.RUIN_LOOT.keys():
@@ -102,15 +102,3 @@ func _obtainable() -> Dictionary:
 		if have.has(IDs.I.SPORE_BED) and have.has(IDs.I.COLLECTOR):
 			have[IDs.I.SPORE_FIBER] = true
 	return have
-
-
-func _make(b: String) -> void:
-	World.biome = b
-	if World.tilemap:
-		World.tilemap.clear()
-	World.generate(_seed0)
-	Game.reset_run()
-	Threat.reset()
-	Game.tasks_total = World.terminals.size()
-	player.global_position = World.spawn_point
-	player.vel = Vector2.ZERO

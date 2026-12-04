@@ -11,12 +11,12 @@ func run() -> void:
 	var floor_y: int = stand_in_corridor(1)
 	await wait(0.3)
 	var origin: Vector2i = Vector2i(clampi(World.beacon_cell.x - 70, 20, World.W - 40), floor_y + 14)
-	_clear(origin + Vector2i(-6, -8), 28, 18)
+	clear_box(origin + Vector2i(-6, -8), 28, 18)
 	var mix: Vector2i = origin + Vector2i(4, 0)
 	ok("смеситель поставлен", MachineBase.place_machine("Mixer", mix))
 	var mixer: Mixer = World.machines.get(mix) as Mixer
-	var green: Burner = _burn(Vector2i(mix.x, mix.y - 3), IDs.I.COPPER_ORE, 1)
-	var blue: Burner = _burn(Vector2i(mix.x, mix.y + 3), IDs.I.CRYSTAL, 3)
+	var green: Burner = put_burner(Vector2i(mix.x, mix.y - 3), IDs.I.COPPER_ORE, 1)
+	var blue: Burner = put_burner(Vector2i(mix.x, mix.y + 3), IDs.I.CRYSTAL, 3)
 	var pc: Vector2i = mix + Vector2i(4, 0)
 	ok("маяк поставлен", MachineBase.place_machine("Pharos", pc))
 	var pharos: Pharos = World.machines.get(pc) as Pharos
@@ -54,7 +54,6 @@ func run() -> void:
 	finish()
 
 
-
 ## Ударов типа до тишины. Первый сразу, дальше раз в MACHINE_HIT_PERIOD.
 func _measure_life() -> void:
 	var period: float = Balance.MACHINE_HIT_PERIOD
@@ -73,25 +72,6 @@ func _hurt(m: MachineBase) -> bool:
 	var before: float = m.hp
 	m.take_damage(Balance.PHANTOMS["echo"]["dmg"])
 	return m.hp < before
-
-
-func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
-	if not MachineBase.place_machine("Burner", cell):
-		return null
-	var b: Burner = World.machines.get(cell) as Burner
-	if b == null:
-		return null
-	while b.dir != dir:
-		b.turn()
-	b.add_fuel(fuel, 2)
-	return b
-
-
-func _clear(origin: Vector2i, w: int, h: int) -> void:
-	for x in range(origin.x, origin.x + w):
-		for y in range(origin.y, origin.y + h):
-			if World.in_bounds(x, y):
-				World.set_tile(x, y, IDs.T.AIR)
 
 
 func _flush() -> void:

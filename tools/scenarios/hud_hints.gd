@@ -121,20 +121,11 @@ func _want(gen: Node2D, chest: Node2D) -> String:
 	var p: Vector2 = player.global_position
 	var best: String = ""
 	var best_d: float = INF
-	var off: String = ""
-	var off_d: float = INF
 	for t in World.terminals:
 		var td: float = World.cell_to_world(t).distance_to(p)
-		if td >= 42.0:
-			continue
-		var th: String = UI.hud.terminal_hint(t)
-		if th == HUD.HINT_TERMINAL_NO_POWER:
-			if td < off_d:
-				off_d = td
-				off = th
-		elif td < best_d:
+		if td < 42.0 and td < best_d:
 			best_d = td
-			best = th
+			best = HUD.HINT_TERMINAL
 	var bd: float = World.cell_to_world(World.beacon_cell).distance_to(p)
 	if bd < 56.0 and bd < best_d:
 		best_d = bd
@@ -147,4 +138,4 @@ func _want(gen: Node2D, chest: Node2D) -> String:
 	if cd < DIST and cd < best_d:
 		best_d = cd
 		best = HINT_CHEST
-	return off if off_d < best_d else best
+	return best

@@ -42,7 +42,6 @@ func _process(delta: float) -> bool:
 func _run() -> void:
 	var world: Node = root.get_node("World")
 	var game: Node = root.get_node("Game")
-	var threat: Node = root.get_node("Threat")
 	game.set("time_of_day", 0.80)
 	game.set("game_time", 30.0)
 	await _frames(8)
@@ -104,7 +103,7 @@ func _run() -> void:
 	var ui: Node = root.get_node_or_null("UI")
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud != null:
-		hud.set("tutorial_step", 5)
+		hud.set("tutorial_step", HUD.Tut.DONE)
 		hud.set("tutorial_text", "")
 		hud.set("hint_text", "")
 		hud.set("notes", [])

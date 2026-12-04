@@ -10,7 +10,7 @@ class_name MenuTest
 ## поиска (LanDiscovery), запрос/ответ на 127.0.0.1, кадр LOBBY, «Недавние» в профиле.
 ## Проверка обновления (#300): разбор JSON релиза, сравнение версий и ссылка в меню
 ## без сети.
-## Скафандр «Кербер-9» (V4, MP-L #97): 16 цветов, 4 шлема, 4 аксессуара, 4 ранца,
+## Скафандр героя (V4, MP-L #97): 16 цветов, 4 шлема, 4 аксессуара, 4 ранца,
 ## неизвестный индекс части рисуется как 0, раскладка каждого варианта полна.
 ## Отдельный запуск сверх того: «Одиночная игра» из меню запускает мир с сидом,
 ## хардкором и цветом из профиля; замер Player._draw: рисунок до V4 (прежний
@@ -1117,7 +1117,7 @@ class Runner extends Node:
 			_bench_nodes.append(bp)
 
 	func _bench_report() -> void:
-		var names: Array = ["Player._draw до V4 (прежний красный герой)", "Player._draw после (скафандр «Кербер-9»)"]
+		var names: Array = ["Player._draw до V4 (прежний красный герой)", "Player._draw после (скафандр V4)"]
 		var line: String = ""
 		var five: String = ""
 		for k in _bench_nodes.size():
@@ -1634,7 +1634,7 @@ func _sheet_facing() -> Dictionary:
 	var y: float = 60.0
 	for legacy in [true, false]:
 		sh.labels.append([Vector2(16.0, y + 34.0), "ДО (main): красный герой" if legacy
-				else "ПОСЛЕ: скафандр «Кербер-9» (V4)", 26, Sheet.BAD if legacy else Sheet.GOOD])
+				else "ПОСЛЕ: скафандр (V4)", 26, Sheet.BAD if legacy else Sheet.GOOD])
 		y += 50.0
 		for facing in [1, -1]:
 			sh.labels.append([Vector2(16.0, y + 110.0), "вправо" if facing > 0 else "влево", 22, Sheet.INK])

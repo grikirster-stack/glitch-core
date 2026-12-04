@@ -55,27 +55,27 @@ func run() -> void:
 	var door: Vector2i = _b + Vector2i(6, 0)
 	World.set_tile(door.x, door.y, IDs.T.LIGHT_DOOR)
 	World.set_tile(door.x, door.y - 1, IDs.T.LIGHT_DOOR)
-	var e0: Ember = _put("Ember", _b, 0) as Ember
+	var e0: Ember = put_machine("Ember", _b, 0) as Ember
 	e0.add_coal(4)
 	var opened: bool = await wait_until(func() -> bool: return World.get_tile(door.x, door.y) == IDs.T.LIGHT_DOOR_OPEN, 1.5)
 	say = Game.village_talk(player, SG)
 	ok("дверь открыта, рычагов нет — «рычаги ни при чём»", opened and say == CodeLock.hint(CodeLock.NO_KEYS), say)
 	# 5. Один рычаг.
-	var l0: Lever = _put("Lever", _b + Vector2i(2, 0), 0) as Lever
+	var l0: Lever = put_machine("Lever", _b + Vector2i(2, 0), 0) as Lever
 	l0.set_on(true)
 	await _settle()
 	say = Game.village_talk(player, SG)
 	ok("держит один рычаг — «выключатель, а не замок»", say == CodeLock.hint(CodeLock.ONE_KEY), say)
-	_remove(_b + Vector2i(2, 0))
+	remove_machine(_b + Vector2i(2, 0))
 	# 6. Настоящий замок: две заслонки «ДА», над каждой огонёк и рычаг.
 	var levers: Array = []
 	for x in [2, 4]:
-		var s: Shutter = _put("Shutter", _b + Vector2i(x, 0), 0) as Shutter
+		var s: Shutter = put_machine("Shutter", _b + Vector2i(x, 0), 0) as Shutter
 		s.set_mode(Shutter.MODE_YES)
-		var ce: Ember = _put("Ember", _b + Vector2i(x, -3), 1) as Ember
+		var ce: Ember = put_machine("Ember", _b + Vector2i(x, -3), 1) as Ember
 		ce.add_coal(4)
 		ce.set_color(Beams.G)
-		var lv: Lever = _put("Lever", _b + Vector2i(x, -2), 0) as Lever
+		var lv: Lever = put_machine("Lever", _b + Vector2i(x, -2), 0) as Lever
 		levers.append(lv)
 	await _settle()
 	await _settle()
@@ -113,7 +113,7 @@ func run() -> void:
 			player.inv.seen_items[id] = true
 	for m in World.machines.values().duplicate():
 		if is_instance_valid(m) and _in_area(m.cell):
-			_remove(m.cell)
+			remove_machine(m.cell)
 	_restore_area()
 	Game.lock_quest = 0
 	Game.village = Village.fresh_state()
@@ -150,37 +150,13 @@ func _clear_area() -> void:
 			_saved[Vector2i(x, y)] = World.get_tile(x, y)
 			var m = World.machines.get(Vector2i(x, y))
 			if m != null:
-				_remove(Vector2i(x, y))
+				remove_machine(Vector2i(x, y))
 			World.set_tile(x, y, IDs.T.AIR)
 
 
 func _restore_area() -> void:
 	for c in _saved.keys():
 		World.set_tile(c.x, c.y, int(_saved[c]))
-
-
-func _put(kind: String, c: Vector2i, d: int) -> MachineBase:
-	if World.machines.has(c):
-		_remove(c)
-	World.set_tile(c.x, c.y, IDs.T.AIR)
-	if not MachineBase.place_machine(kind, c):
-		ok("поставлено: %s в %s" % [kind, c], false)
-		return null
-	var m: MachineBase = World.machines[c]
-	m.dir = d
-	m._on_turned()
-	return m
-
-
-func _remove(c: Vector2i) -> void:
-	var m = World.machines.get(c)
-	if m == null or not is_instance_valid(m):
-		return
-	World.machines.erase(c)
-	if m.get_parent() != null:
-		m.get_parent().remove_child(m)
-	m.queue_free()
-	World.beams.note_machines()
 
 
 func _settle() -> void:

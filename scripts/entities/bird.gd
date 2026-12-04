@@ -10,8 +10,6 @@ extends Node2D
 ## бы фантомы и балансные сценарии. Клиент рисует марионетку по строкам Msg.BIRDS.
 
 const SIZE: Vector2 = Vector2(10.0, 6.0)
-## Взмах ЛКМ попадает ближе этого к точке курсора, px (у фантома — 20).
-const HIT_RADIUS: float = 20.0
 ## Дальше от всех героев — птица перелетает к ближайшему, px.
 const LEASH: float = 900.0
 ## Нырок длится не дольше, с; после него — набор высоты.
@@ -277,11 +275,7 @@ func take_damage(amount: float, from: Vector2) -> void:
 	var hero: Node2D = _nearest_hero_node(from)
 	Game.give_fish(hero, Game.FISH_BIRD)
 	if rng.randf() < Balance.BIRD_DROP_ELYTRA:
-		var e: ItemEntity = ItemEntity.new()
-		e.item_id = IDs.I.ELYTRA
-		e.count = 1
-		e.global_position = global_position
-		World.add_world_node(e)
+		ItemEntity.drop(IDs.I.ELYTRA, 1, global_position)
 		# Тому, кто сбил: у героя клиента тост приходит ему, а не хосту.
 		if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
 			hero.tell("С птицы упали элитры!", Color(0.85, 0.78, 1.0))

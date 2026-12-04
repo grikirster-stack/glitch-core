@@ -487,7 +487,7 @@ static func _convert_inventory(inv) -> void:
 	for pair in extra:
 		var left: int = inv.add(int(pair[0]), int(pair[1]))
 		if left > 0 and Game.player != null:
-			Game.player.spawn_item(int(pair[0]), left, Game.player.global_position)
+			ItemEntity.drop(int(pair[0]), left, Game.player.global_position)
 
 
 static func _convert_stack_list(list: Array) -> Array:
@@ -537,13 +537,9 @@ static func _stash_refund(refund: Array) -> void:
 		if chest != null:
 			var left: int = chest.receive_item(id, n)
 			if left > 0:
-				MachineBase.new().spawn_item(id, left, drop_at)
+				ItemEntity.drop(id, left, drop_at)
 		else:
-			var e: ItemEntity = ItemEntity.new()
-			e.item_id = id
-			e.count = n
-			e.global_position = drop_at
-			World.add_world_node(e)
+			ItemEntity.drop(id, n, drop_at)
 
 
 static func _camp_chest() -> Chest:

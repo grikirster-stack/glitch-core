@@ -1,5 +1,5 @@
 extends ScenarioBase
-## HUD: трекер цели, отсчёт ночи, индикатор мощности, вентиляции на миникарте
+## HUD: трекер цели, отсчёт ночи, вентиляции на миникарте
 ## и FX угрозы (ADR-001 § 4.1, § 4.3, § 4.7; #34). Всё проверяется по
 ## состоянию HUD/WorldFX, а не по скриншоту:
 ##  * карточка «Сейчас»: этап 1 — «Поставь горелку» 0/1; смена этапа
@@ -7,17 +7,16 @@ extends ScenarioBase
 ##    в тот же кадр-два и перерисовка; текст каждой цели каждой главы ≤ 6 слов;
 ##  * отсчёт: в сумерках — целые секунды до ночи, днём и ночью — нет; HUD
 ##    перерисовывается раз в секунду, а не каждый кадр;
-##  * питания нет (#170): индикатор мощности молчит, ТЭЦ не ставится;
 ##  * миникарта: вентиляции только под открытым туманом;
 ##  * миникарта: решётка (#31) рисуется решёткой, сломанная — сразу снова вентиляцией;
-##  * FX: Threat.vent_warning → пар и потом пусто; spawn_arc и World.turret_fired →
-##    дуга, ни одного нового узла. Турель снята (#170): живой выстрел не проверяем.
+##  * FX: Threat.vent_warning → пар и потом пусто; spawn_arc и World.pharos_fired →
+##    дуга, ни одного нового узла.
 
 const FRAMES_SETTLE: int = 3
 
 
 func run() -> void:
-	var base: int = stand_in_corridor(6)   # герой на bx+7
+	stand_in_corridor(6)   # герой на bx+7
 	clear_input()
 	var hud: HUD = UI.hud
 	var fx: WorldFX = UI.world_fx
@@ -32,7 +31,6 @@ func run() -> void:
 	await wait_until(func() -> bool: return hud.card_text == "Поставь горелку", 1.5)
 	await _tracker(hud)
 	await _countdown(hud)
-	await _power(hud, base)
 	await _minimap(hud)
 	await _fx(fx)
 	finish()
@@ -183,18 +181,6 @@ func _countdown(hud: HUD) -> void:
 	await _frames(hud, 2)
 
 
-# ------------------------------------------------------------ МОЩНОСТЬ
-
-## Питание снято (#170): ТЭЦ не ставится, индикатор мощности остаётся нулём.
-func _power(hud: HUD, base: int) -> void:
-	var bx: int = World.beacon_cell.x
-	var gcell: Vector2i = Vector2i(bx + 9, base - 1)
-	ok("ТЭЦ больше не ставится", not MachineBase.place_machine("CoalGen", gcell))
-	ok("индикатор мощности молчит", hud.power_out_x10 == 0 and hud.power_load_x10 == 0
-			and hud.power_text == "", "«%s» выход %d" % [hud.power_text, hud.power_out_x10])
-	ok("терминал читается без генератора", Game.is_powered(World.cell_to_world(Vector2i(bx, base))))
-
-
 # ------------------------------------------------------------ МИНИКАРТА
 
 func _minimap(hud: HUD) -> void:
@@ -284,12 +270,10 @@ func _fx(fx: WorldFX) -> void:
 	var a0: int = fx.stat_arcs
 	fx.spawn_arc(player.global_position, player.global_position + Vector2(60, -20))
 	ok("spawn_arc → дуга", fx.arcs.size() == 1 and fx.stat_arcs == a0 + 1)
-	# Глобальный World.turret_fired (#31) — ровно одна дуга на выстрел.
-	World.turret_fired.emit(player.global_position, player.global_position + Vector2(-50, 0))
-	ok("World.turret_fired → дуга", fx.stat_arcs == a0 + 2, "дуг выпущено %d" % (fx.stat_arcs - a0))
+	# Глобальный World.pharos_fired (#167) — ровно одна дуга на выстрел.
+	World.pharos_fired.emit(player.global_position, player.global_position + Vector2(-50, 0), Color.RED)
+	ok("World.pharos_fired → дуга", fx.stat_arcs == a0 + 2, "дуг выпущено %d" % (fx.stat_arcs - a0))
 	await wait(0.4)
 	ok("дуги гаснут", fx.arcs.is_empty(), "дуг %d" % fx.arcs.size())
 	ok("FX не создаёт узлов", get_tree().get_node_count() == nodes0,
 			"%d → %d" % [nodes0, get_tree().get_node_count()])
-	ok("турель больше не ставится", not MachineBase.place_machine("Turret",
-			World.world_to_cell(player.global_position) + Vector2i(2, 0)))

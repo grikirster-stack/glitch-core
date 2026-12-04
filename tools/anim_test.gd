@@ -24,10 +24,6 @@ class_name AnimTest
 # --------------------------------------------------------------- КОНСТАНТЫ
 ## Максимальный свет в точке, где фантом не убегает.
 const DARK_MAX: float = 0.4
-## TTL кольца импульса, с.
-const RING_TTL: float = 0.7
-## TTL взмаха, с.
-const SLASH_TTL: float = 0.22
 ## Частиц на один вызов spawn_chip.
 const CHIP_COUNT: int = 4
 ## Предел числа живых копий фантома (issue #15) — Balance.MAX_PHANTOMS (16 с #27).
@@ -386,7 +382,7 @@ class Runner extends Node:
 		_check_suit()
 
 
-	## Скафандр «Кербер-9» (V4, MP-L #97): новые ключи раскладки (шлем, рука,
+	## Скафандр героя (V4, MP-L #97): новые ключи раскладки (шлем, рука,
 	## баллон, боты) зеркалятся тем же способом; все варианты Look во всех позах
 	## конечны и лежат в рамке Avatar.BOUNDS; фаза шага двигает ноги.
 	func _check_suit() -> void:
@@ -763,7 +759,6 @@ class Runner extends Node:
 			return
 		_ok("горелка горит", float(_gen.burn_left) > 0.0, "пламя %.1f" % float(_gen.burn_left))
 		_check_flame()
-		_ok("терминал читается без ТЭЦ", bool(game.call("is_powered", player.global_position)))
 		_ok("сундук не питается током", _smelter == null or not _smelter.get("powered"))
 		_next(ST_MAC_PROGRESS, 0.3)
 

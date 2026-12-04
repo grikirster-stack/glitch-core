@@ -154,7 +154,7 @@ func out_dir() -> Vector2i:
 ## в предметы её не переводим.
 func _on_destroyed() -> void:
 	if tray > 0:
-		spawn_item(IDs.I.SPORE_FIBER, tray, global_position + Vector2(0.0, -4.0))
+		ItemEntity.drop(IDs.I.SPORE_FIBER, tray, global_position + Vector2(0.0, -4.0))
 		tray = 0
 
 
@@ -166,7 +166,7 @@ func interact(p) -> void:
 		return
 	var left: int = p.inv.add(IDs.I.SPORE_FIBER, got)
 	if left > 0:
-		spawn_item(IDs.I.SPORE_FIBER, left, p.global_position)
+		ItemEntity.drop(IDs.I.SPORE_FIBER, left, p.global_position)
 	Game.notify("Забрано: %s ×%d" % [DB.item_name(IDs.I.SPORE_FIBER), got],
 			DB.item_color(IDs.I.SPORE_FIBER), IDs.I.SPORE_FIBER)
 

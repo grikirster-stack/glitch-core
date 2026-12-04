@@ -216,11 +216,6 @@ func cell(c: int, r: int) -> int:
 	return grid[r * cols + c]
 
 
-## Клетка под локальной точкой.
-func cell_at(p: Vector2) -> int:
-	return cell(floori(p.x / C), floori(p.y / C) + rows - 1)
-
-
 func _place_items() -> void:
 	items.clear()
 	var kind: String = String(house.s()["kind"])
@@ -552,8 +547,8 @@ static func bake(p) -> String:
 	inv.remove_id(cherry, Balance.PIE_CHERRIES)
 	inv.remove_id(IDs.I.COAL, Balance.PIE_COAL)
 	var left: int = inv.add(IDs.I.PIE, 1)
-	if left > 0 and p.has_method("spawn_item"):
-		p.spawn_item(IDs.I.PIE, left, p.global_position)
+	if left > 0:
+		ItemEntity.drop(IDs.I.PIE, left, p.global_position)
 	return "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."
 
 

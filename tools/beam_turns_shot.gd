@@ -15,8 +15,6 @@ const HARD_LIMIT: float = 25.0
 const BEAM_NEAR_MAX: float = 12.0
 ## Полный цвет: каналы в 0.04 от Beams.COLOR[Beams.R] (красный луч).
 const FULL_EPS: float = 0.04
-## Белый крест: все каналы высокие и близки друг к другу.
-const CROSS_MIN: float = 0.85
 
 var _elapsed: float = 0.0
 var _out: String = "/tmp/light-shots/beam_turns.png"
@@ -444,7 +442,7 @@ func _hide_hud() -> void:
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud == null:
 		return
-	hud.set("tutorial_step", 5)
+	hud.set("tutorial_step", HUD.Tut.DONE)
 	hud.set("tutorial_text", "")
 	hud.set("hint_text", "")
 	hud.set("notes", [])

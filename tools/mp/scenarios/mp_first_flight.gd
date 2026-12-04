@@ -21,12 +21,19 @@ func run_host() -> void:
 	ok("журнал хоста обновился после действия товарища", m.desk.body.text.begins_with("Сейчас — Найди огонёк: вышка или заводь"), m.desk.body.text)
 	m.close_station()
 	await barrier("signal")
+	# Победа главы у хоста — она же у клиента (общая часть любой главы по сети).
+	m.win()
+	ok("хост: глава пройдена", m.result == Mission.Result.WON and Game.state == Game.State.WON)
+	await barrier("won")
 	finish()
 
 
 func run_client(_i: int) -> void:
+	ok("клиент: id главы в приветствии хоста", String(Net.session.get("mission", "")) == "postcard",
+			str(Net.session.get("mission", "")))
 	ok("на входе получены уже найденные улики",await wait_until(func(): return Game.first_flight() and Game.mission.found.has("shutter"),WAIT))
 	var m = Game.mission
+	ok("клиент: глава — марионетка, сохранение закрыто", bool(m.puppet) and Save.save_blocker() != "")
 	UI.toggle_journal()
 	ok("в журнале подключившегося игрока сразу указана лужа", m.desk.body.text.begins_with("Сейчас — Зарисуй вспышки в луже"), m.desk.body.text)
 	m.close_station()
@@ -45,4 +52,10 @@ func run_client(_i: int) -> void:
 			break
 	ok("новая задача пришла обоим; окошко закрылось",m.stage==1 and m.opened=="")
 	await barrier("signal")
+	ok("клиент: победа вместе с хостом", await wait_until(func() -> bool:
+		return Game.state == Game.State.WON and m.result == Mission.Result.WON, WAIT))
+	var es = scene.get("end_screen")
+	ok("клиент: экран итога главы", es != null and es.visible, String(es.title) if es != null else "")
+	ok("клиент: глава отмечена в его профиле", Profile.load_or_create().campaign_done.has("postcard"))
+	await barrier("won")
 	finish()

@@ -177,12 +177,3 @@ func _press(code: int) -> void:
 		Input.parse_input_event(ev)
 		await await_frame()
 		await await_frame()
-
-
-func _count(ch: Chest, id: int) -> int:
-	var n: int = 0
-	for s in ch.slots:
-		if not s.is_empty() and s.id == id:
-			n += s.count
-	return n
-

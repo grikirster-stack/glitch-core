@@ -53,14 +53,14 @@ func run() -> void:
 	# Детерминизм: тот же сид — те же тайники, другой сид — другие.
 	var seed0: int = World.world_seed
 	var snap0: Array = _snapshot()
-	_regen(seed0)
+	regen_world(seed0)
 	ok("тот же сид — те же тайники и имена", _snapshot() == snap0)
-	_regen(seed0 + 7)
+	regen_world(seed0 + 7)
 	var snap1: Array = _snapshot()
 	ok("другой сид — другие имена мест", _col(snap1, 0) != _col(snap0, 0),
 			"%s / %s" % [str(_col(snap0, 0)), str(_col(snap1, 0))])
 	ok("другой сид — другое содержимое тайников", _col(snap1, 3) != _col(snap0, 3))
-	_regen(seed0)
+	regen_world(seed0)
 	player.global_position = World.spawn_point
 	player.vel = Vector2.ZERO
 	finish()
@@ -99,10 +99,3 @@ func _col(snap: Array, k: int) -> Array:
 	for e in snap:
 		out.append(e[k])
 	return out
-
-
-func _regen(s: int) -> void:
-	if World.tilemap:
-		World.tilemap.clear()
-	World.generate(s)
-	Game.tasks_total = World.terminals.size()

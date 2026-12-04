@@ -93,7 +93,7 @@ func _ninjas() -> void:
 	ok("взмах отбил звёздочку", deflected)
 	ok("отражённая звёздочка расколдовала ниндзя", await wait_until(func() -> bool:
 		return Game.ninjas_freed > freed0, 4.0), "%d" % (Game.ninjas_freed - freed0))
-	ok("расколдованный котик говорит «Мяу, спасибо!»", _note_has("Мяу, спасибо"))
+	ok("расколдованный котик говорит «Мяу, спасибо!»", note_has("Мяу, спасибо"))
 	# Взмах по ниндзя: ранен и ушёл дымовым шагом.
 	var target: NinjaCat = null
 	for n in get_tree().get_nodes_in_group("ninja"):
@@ -163,7 +163,7 @@ func _giant() -> void:
 	release_mouse(MOUSE_BUTTON_LEFT)
 	await wait(0.1)
 	ok("взмах обидел Мура — «ШШШ!»", g.angry() and g.offender == player)
-	ok("обидчику — предупреждение и подсказка угостить", _note_has("обиделся"))
+	ok("обидчику — предупреждение и подсказка угостить", note_has("обиделся"))
 	# Уходим (на ту сторону, где луг ровный) — он идёт следом, медленнее героя.
 	var gc: int = World.world_to_cell(g.global_position).x
 	var side: float = -1.0
@@ -212,10 +212,3 @@ func _tap_e() -> void:
 	await wait(0.15)
 	release(KEY_E)
 	await wait(0.15)
-
-
-func _note_has(s: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(s):
-			return true
-	return false

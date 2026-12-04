@@ -33,7 +33,7 @@ func run() -> void:
 	var item: int = MachineBase.machine_item_id("Mirror")
 	ok("у зеркала есть предмет в базе", item != IDs.I.NONE, str(item))
 	_stand(cell)
-	player.inv.selected = _empty_slot()
+	player.inv.selected = empty_slot()
 	aim(World.cell_to_world(cell))
 	await wait(0.4)
 	ok("цель E — разбор постройки", _target_kind() == Player.ET_DISMANTLE, _target_kind())
@@ -51,7 +51,7 @@ func run() -> void:
 			World.machines.has(cell) and player.inv.count_of(item) == n0,
 			"на месте %s, в рюкзаке %d" % [str(World.machines.has(cell)), player.inv.count_of(item)])
 
-	player.inv.selected = _empty_slot()
+	player.inv.selected = empty_slot()
 	hold(KEY_E)
 	await wait(1.3)
 	release(KEY_E)
@@ -69,7 +69,7 @@ func run() -> void:
 		return
 	perm.permanent = true
 	_stand(pcell)
-	player.inv.selected = _empty_slot()
+	player.inv.selected = empty_slot()
 	aim(World.cell_to_world(pcell))
 	await wait(0.4)
 	ok("неразборная постройка — не цель E", _target_kind() == "", _target_kind())
@@ -90,7 +90,7 @@ func run() -> void:
 		return
 	var citem: int = MachineBase.machine_item_id("Chest")
 	_stand(ccell)
-	player.inv.selected = _empty_slot()
+	player.inv.selected = empty_slot()
 	aim(World.cell_to_world(ccell))
 	await wait(0.4)
 	ok("у пустого сундука — «открыть» и «забрать [X]»", hud.hint_text == HUD.HINT_CHEST_PICKUP,
@@ -122,7 +122,7 @@ func run() -> void:
 		return
 	full.receive_item(IDs.I.STONE, 2)
 	_stand(fcell)
-	player.inv.selected = _empty_slot()
+	player.inv.selected = empty_slot()
 	aim(World.cell_to_world(fcell))
 	await wait(0.4)
 	ok("у полного сундука — подсказка «открыть», а не разбор",
@@ -146,7 +146,7 @@ func run() -> void:
 		return
 	var gitem: int = MachineBase.machine_item_id("Burner")
 	_stand(gcell)
-	player.inv.selected = _empty_slot()
+	player.inv.selected = empty_slot()
 	aim(World.cell_to_world(gcell))
 	await wait(0.4)
 	ok("у горелки — подсказка забора, рубильник остаётся на [E]",
@@ -157,7 +157,7 @@ func run() -> void:
 	await wait(0.2)
 	ok("короткое E у горелки — рубильник, а не разбор",
 			not gen.enabled and World.machines.has(gcell), "enabled=%s" % str(gen.enabled))
-	player.inv.selected = _empty_slot()
+	player.inv.selected = empty_slot()
 	hold(KEY_E)
 	await wait(1.3)
 	release(KEY_E)
@@ -192,12 +192,3 @@ func _target_kind() -> String:
 ## отстаёт от сглаженной камеры (#211).
 func _mark_on(hud: HUD, world_pos: Vector2) -> bool:
 	return hud.mark_on_world(world_pos)
-
-
-## Пустой слот хотбара (рука должна быть пустой — иначе E грузит, а не разбирает).
-func _empty_slot() -> int:
-	for i in 10:
-		if player.inv.get_slot(i).is_empty():
-			return i
-	player.inv.slots[9] = ItemStack.new()
-	return 9

@@ -727,6 +727,36 @@ func _dispatch(data: PackedByteArray) -> void:
 		fn.call(sender, NetCodec.frame_payload(data))
 
 
+# ------------------------------------------------------------------ МАРИОНЕТКИ
+
+## Марионетка в момент rt по буферу строк b = [{t, pos, vel, row}] (не пустому): между
+## строками — интерполяция, за последней — экстраполяция не дальше EXTRAP_MAX (кто стоит
+## на земле — бит ground_flag в row.flags, — тот не падает), скачок дальше snap_dist —
+## без интерполяции. Одна на героев (NetPlayers) и фантомов (NetPhantoms).
+## Возвращает [pos, vel, row].
+static func sample(b: Array, rt: float, ground_flag: int, snap_dist: float) -> Array:
+	var last: Dictionary = b[b.size() - 1]
+	if rt >= float(last["t"]):
+		var vel: Vector2 = last["vel"]
+		if (int(last["row"]["flags"]) & ground_flag) != 0:
+			vel.y = 0.0
+		return [last["pos"] + vel * minf(rt - float(last["t"]), EXTRAP_MAX), vel, last["row"]]
+	if rt <= float(b[0]["t"]):
+		return [b[0]["pos"], b[0]["vel"], b[0]["row"]]
+	var i: int = 0
+	while i < b.size() - 2 and float(b[i + 1]["t"]) <= rt:
+		i += 1
+	var a: Dictionary = b[i]
+	var c: Dictionary = b[i + 1]
+	var f: float = (rt - float(a["t"])) / maxf(float(c["t"]) - float(a["t"]), 0.0001)
+	var pa: Vector2 = a["pos"]
+	var pc: Vector2 = c["pos"]
+	var pos: Vector2 = pa.lerp(pc, f)
+	if pa.distance_to(pc) > snap_dist:
+		pos = pc if f >= 0.5 else pa
+	return [pos, (a["vel"] as Vector2).lerp(c["vel"], f), c["row"] if f >= 0.5 else a["row"]]
+
+
 # ------------------------------------------------------------------ КОМАНДНАЯ СТРОКА
 
 ## Флаги сети (§ 4.6): --mp-host[=порт], --mp-join=ip[:порт], --nick=, --look=,

@@ -742,7 +742,7 @@ func _dump_readme_shots() -> void:
 	ui.get("hud").set("notes", [])
 	game.set("time_of_day", 0.40)
 
-	# Небесный тайник: обломок «Кербер-9» над рельефом; герой рядом — силуэт проступает.
+	# Небесный тайник: обломок над рельефом; герой рядом — силуэт проступает.
 	var sky: Dictionary = world.get("sky_cache")
 	if not sky.is_empty():
 		var sc: Vector2i = sky["cell"]

@@ -8,7 +8,6 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    отсчёт идёт. Радиус меряется от Game.core_cell.
 
 const WAIT: float = 6.0
-const HOLD_E: float = 3.6        ## удержание E у ядра — 3 с, с запасом
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -82,7 +81,6 @@ func run_host() -> void:
 	Game.time_of_day = Balance.NIGHT_START + 0.01
 	var cat: RainbowCat = Game.cat_hatch_at(player.global_position + Vector2(48.0, -24.0))
 	ok("хост выпустил кота", cat != null)
-	var np = player.get_node_or_null("/root/NetPlayers") if false else null
 	# Несколько тактов: SPAWN по каналу 0 и строка CAT должны дойти до барьера.
 	await wait(0.4)
 	await barrier("cat")
