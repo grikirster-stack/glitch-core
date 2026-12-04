@@ -6326,3 +6326,277 @@ class E21:
 
 
 EPISODES["e21"] = E21
+
+
+# ------------------------------------------------------------------ E23. КОРОТКОЕ ЗАМЫКАНИЕ И АВТОМАТ
+class E23:
+    """Короткое замыкание и храбрый предохранитель. Настоящее: огонёк-источник, рычаг-«автомат» и лампа стоят
+    на одном луче — выключен рычаг, лампа гаснет по правилам игры; рычаги приборов Кир щёлкает сам, автомат
+    обратно включает Тим. Постановка: тока, нагрева и датчика перегрузки в игре нет — стрелку прибора
+    (setup gauge), цвет проводов (setup glow), бегущие линии (setup lines) и искру (setup arc) ведёт режиссёр,
+    он же выключает рычаг-автомат, когда ток по счёту приборов больше шестнадцати ампер. Два «провода» под
+    полом и перемычку между ними режиссёр ставит медными блоками."""
+
+    TITLE = ("Короткое замыкание и храбрый автомат", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ЩЁЛК —", "И ПОГАСЛО!")
+    TIM_X, EMBER, AUTO, LAMP = 359, 360, 361, 363
+    LOADS = (("чайник", 365, 8), ("утюг", 367, 6), ("фен", 369, 7))   # прибор, столбец рычага, его ток, А
+    KIR_NEAR = 366
+    WIRE = (360, 369)
+    WIRE_ROWS = (42, 44)
+    JUMPER = (364, 43)                          # где «провода коснулись»
+    LIMIT = 16                                  # на сколько ампер автомат
+    TALL = {"cam": 38.6, "dial": [368.0, 34.8]}        # прибор — там, где его не закрывают облачка реплик
+    WIDE = {"cam": 38.7, "dial": [357.6, 43.3]}
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, я включил чайник, утюг и фен — щёлк, и свет погас! Почему?"),
+        "t01": ("t", "Сработал автомат! Давай повторим. Вот источник, автомат, лампа и два провода под полом."),
+        "n01": ("n", "Ток идёт к приборам по одному проводу и возвращается по другому. Каждый включённый прибор "
+                     "добавляет свой ток. Автомат пропускает не больше шестнадцати ампер."),
+        "k02": ("k", "Включаю чайник… утюг… Провода греются! И фен…"),
+        "t02": ("t", "Щёлк! Автомат разорвал цепь."),
+        "n02": ("n", "Приборов слишком много — это перегрузка. Ток стал больше, чем выдержат провода, и они "
+                     "раскалились. Автомат отключил всё раньше, чем начался пожар."),
+        "t03": ("t", "Сначала выключи лишнее. А теперь я включаю автомат."),
+        "n03": ("n", "Бывает и хуже — короткое замыкание. Два провода коснулись друг друга: ток бежит коротким "
+                     "путём, мимо приборов, и вырастает в сотни раз."),
+        "k03": ("k", "Ого, искра! И автомат опять успел."),
+        "t04": ("t", "В старых домах вместо автомата — пробка с тонкой проволочкой. Она плавится первой и рвёт цепь."),
+        "n04": ("n", "Запомни: слишком большой ток раскаляет провода. Автомат или предохранитель рвёт цепь первым — "
+                     "чтобы дом не сгорел. Сработал — сначала найди причину."),
+    }
+    CUT = [("старт", 0, "цепь", 0, {"hold": 2.5}), ("цепь", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Щёлк — и свет погас"), ("цепь", "Автомат, лампа и два провода"),
+                ("перегрузка", "Слишком много приборов"), ("сброс", "Включаем обратно"),
+                ("замыкание", "Короткое замыкание"), ("вывод", "Что запомнить")]
+    HOOK = ("щёлк", -75, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n04", 0.0, 11.0, {"rows": [
+            (0.9, "red", "БОЛЬШОЙ ТОК РАСКАЛЯЕТ ПРОВОДА", "", 0, (255, 255, 255)),
+            (3.8, "ice", "АВТОМАТ РВЁТ ЦЕПЬ ПЕРВЫМ", "", 0, (255, 255, 255)),
+            (7.8, "sun", "СРАБОТАЛ — НАЙДИ ПРИЧИНУ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ЩЁЛК —", "И ПОГАСЛО!"],
+        "hook_say": "Он погас, чтобы дом не сгорел!",
+        "hook_crop": (640, 480, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 1050, 1.1),
+        "shorts_cats": False,
+        "outro_title": "АВТОМАТ РВЁТ ЦЕПЬ ПЕРВЫМ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, зачем в щитке автомат. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ЩЁЛК —", "И ПОГАСЛО!"], "b": ["СЛИШКОМ МНОГО", "ПРИБОРОВ!"], "sticker": "ПЕРЕГРУЗКА!"},
+        "thumb_b_shift": 1.2,
+        "yt_title": "Щёлк — и свет погас! Короткое замыкание и автомат | Мур-Глитч",
+        "yt_alt": ["Почему выбивает автомат: перегрузка и короткое замыкание",
+                   "Зачем нужен предохранитель: опыт котиков с тремя приборами"],
+        "yt_about": [
+            "Включил чайник, утюг и фен разом — щёлк, и свет погас. Кто его выключил? Тим и Кир в игре "
+            "«Мур-Глитч» собирают цепь с автоматом, включают приборы по одному и смотрят, когда он сработает. "
+            "А потом устраивают короткое замыкание.",
+            "Источник, рычаги и лампа в ролике настоящие: лампа гаснет, потому что рычаг-автомат перекрыл луч. "
+            "Тока и нагрева в игре нет: стрелку прибора, цвет проводов и искру нарисовали мы, и автомат в нужный "
+            "момент выключили тоже мы.",
+        ],
+        "yt_remember": ["каждый включённый прибор добавляет свой ток;",
+                        "слишком много приборов — перегрузка: провода греются;",
+                        "короткое замыкание — ток идёт мимо приборов и вырастает в сотни раз;",
+                        "автомат или предохранитель рвёт цепь первым;",
+                        "сработал — сначала найди причину, потом включай."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "электричество",
+                    "короткое замыкание", "предохранитель", "автомат в щитке", "почему выбивает автомат", "перегрузка",
+                    "пробки", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #электричество",
+        "yt_home": "Попроси взрослых показать щиток в квартире: сколько там автоматов и что на них написано? "
+                   "Сам ничего не трогай — только смотри.",
+        "yt_shorts": "Щёлк — и погасло! Кто выключил свет?",
+        "yt_playlist": "Физика с котиками: электричество",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        A, B = cls.WIRE
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        copper = T.get("COPPER_BLOCK", T["STONE"])
+        go_row, back_row = cls.WIRE_ROWS
+        jx, jy = cls.JUMPER
+        # Провода делятся перемычкой: при замыкании раскаляется только левая петля, до приборов ток не доходит.
+        parts = {"go_l": [[x, go_row] for x in range(A, jx + 1)], "go_r": [[x, go_row] for x in range(jx + 1, B + 1)],
+                 "back_l": [[x, back_row] for x in range(A, jx + 1)], "back_r": [[x, back_row] for x in range(jx + 1, B + 1)]}
+        wire_go = parts["go_l"] + parts["go_r"]
+        wire_back = parts["back_l"] + parts["back_r"]
+        load_xs = [x for _name, x, _amps in cls.LOADS]
+        prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_NEAR, G], "max": 18}, {"wait": 0.3}])
+        soil = tile(tim, cls.JUMPER)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X)]}}, {"wait": 0.3},
+                 {"setup": {"set": [[x, y, copper] for x, y in wire_go + wire_back],
+                            "build": [[cls.EMBER, 41, "Ember", 0], [cls.AUTO, 41, "Lever"], [cls.LAMP, 41, "SignalLamp"]]
+                                     + [[x, 41, "Lever"] for x in load_xs]}},
+                 {"setup": {"machine_set": [[cls.EMBER, 41, {"coal": 8}], [cls.AUTO, 41, {"on": True}]]
+                                           + [[x, 41, {"on": False}] for x in load_xs]}}, {"wait": 0.6}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, L["cam"]), zoom=3.4, smooth=0)
+
+        def panel():
+            """Состояние из игры: автомат включён, лампа горит, какие приборы включены."""
+            logic = (tim.status().get("panel") or {}).get("levers") or {}
+            return {"auto": bool(logic.get(f"{cls.AUTO},41")), "lamp": bool(logic.get(f"{cls.LAMP},41")),
+                    "loads": [bool(logic.get(f"{x},41")) for x in load_xs]}
+
+        def amps_of(state):
+            """Ток по счёту приборов: лампа — 1 А, остальные — из LOADS; автомат выключен — тока нет."""
+            if not state["auto"]:
+                return 0
+            return 1 + sum(amps for (_n, _x, amps), on in zip(cls.LOADS, state["loads"]) if on)
+
+        def shade(amps):
+            """Ток → цвет проводов: до 9 А обычный (0,5), 22 А и больше — докрасна (0,97)."""
+            return round(min(0.97, 0.5 + 0.47 * max(0, amps - 1) ** 2 / 441.0), 2)
+
+        def names(state, extra=()):
+            rows = [{"at": [cls.AUTO + 0.5, 43.5], "text": f"автомат {cls.LIMIT} А", "color": C_COLD if state["auto"] else C_HOT}]
+            for (name, x, _amps), on in zip(cls.LOADS, state["loads"]):
+                rows.append({"at": [x + 0.5, 43.5], "text": name, "color": C_HOT if on else C_NOTE})
+            return rows + list(extra)
+
+        def flows(amps, short=False):
+            if amps <= 0:
+                return []
+            speed = 0.6 + 0.15 * amps
+            if short:
+                jx = cls.JUMPER[0] + 0.5
+                return [{"id": "go", "kind": "path", "color": "#FFF2B0", "flow": 6.0, "grow": 0.2,
+                         "pts": [[A + 0.5, go_row + 0.5], [jx, go_row + 0.5], [jx, back_row + 0.5], [A + 0.5, back_row + 0.5]]},
+                        {"id": "back", "remove": True}]
+            return [{"id": "go", "kind": "path", "color": "#FFE08A", "flow": speed, "grow": 0.5,
+                     "pts": [[A + 0.5, go_row + 0.5], [B + 1, go_row + 0.5]]},
+                    {"id": "back", "kind": "path", "color": "#FFE08A", "flow": speed, "grow": 0.5,
+                     "pts": [[B + 1, back_row + 0.5], [A + 0.5, back_row + 0.5]]}]
+
+        def show(extra=(), sec=0.6, heat_sec=2.0):
+            """Прибор, цвет проводов, линии и подписи — по состоянию рычагов в игре."""
+            state = panel()
+            amps = amps_of(state)
+            tim.act([{"setup": {"gauge": [{"id": "a", "to": amps, "sec": sec}], "lines": flows(amps),
+                                "glow": [{"id": key, "to": shade(amps), "sec": heat_sec, "pulse": amps > cls.LIMIT}
+                                         for key in parts],
+                                "tags": names(state, extra)}}])
+            return amps, state
+
+        def click(cat, x, want, who):
+            """Кот щёлкает рычаг сам (клавиша E); не вышло — ставит режиссёр, и это попадает в журнал."""
+            cat.act([{"use": [x, 41], "key": 69}, {"wait": 0.3}])
+            for _poll in range(5):                 # нажатие второго кота доходит до игры не сразу
+                logic = (tim.status().get("panel") or {}).get("levers") or {}
+                if bool(logic.get(f"{x},41")) == want:
+                    return
+                tim.act([{"wait": 0.25}])
+            if bool(logic.get(f"{x},41")) != want:
+                S.note("рычаг поставил режиссёр", who, x, want)
+                tim.act([{"setup": {"machine_set": [[x, 41, {"on": want}]]}}, {"wait": 0.2}])
+
+        def step(key, until):
+            """Кир подходит к рычагу вплотную: клавиша E без точного прицела берёт ближайшую постройку,
+            поэтому нужный рычаг должен быть строго ближе соседних."""
+            kir.act([{"hold": {"keys": {key: True}}, "until": until, "max": 3}, {"face": 1 if key == "68" else -1},
+                     {"wait": 0.15}])
+
+        def trip():
+            """Автомат «срабатывает»: рычаг выключает режиссёр, лампа гаснет уже по правилам игры."""
+            click_tag = {"at": [cls.AUTO + 0.5, 40.2], "text": "щёлк!", "color": C_HOT}
+            ack = tim.act([{"setup": {"machine_set": [[cls.AUTO, 41, {"on": False}]], "lines": [],
+                                      "gauge": [{"id": "a", "to": 0, "sec": 0.3}]}}, {"wait": 0.05}])
+            state = panel()
+            tim.act([{"setup": {"tags": names(state, [click_tag])}}])
+            return ack, state
+
+        dial = {"id": "a", "kind": "dial", "at": L["dial"], "min": 0, "max": 25, "value": 0, "unit": " А",
+                "label": "сила тока", "color": "#4DA3FF"}
+        tim.act([{"setup": {"glow": [{"id": key, "cells": cells, "t": 0.5} for key, cells in parts.items()]}}])
+        S.note("провода на месте", [tile(tim, (A, go_row)) == copper, tile(tim, (B, back_row)) == copper], "до опыта", panel())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Вопрос.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.2)
+        # 2. Цепь: источник, автомат, лампа, два провода. Горит одна лампа — 1 А.
+        ack = tim.act([{"setup": {"gauge": [dial]}}, {"wait": 0.05}])
+        S.mark(tim, "цепь", ack)
+        show()
+        S.say(tim, "n01", pause=0.4)
+        # 3. Перегрузка: чайник, утюг, фен — 9, 15 и 22 А. Автомат на 16 А.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "перегрузка", ack)
+        S.say(tim, "k02", pause=0.0, block=False)
+        step("65", f"x<{load_xs[0] + 1.3}")
+        tim.act([{"wait": 0.3}])
+        click(kir, load_xs[0], True, "Кир")
+        S.note("чайник: ток", show()[0])
+        tim.act([{"wait": 0.5}])
+        step("68", f"x>{load_xs[1] - 0.3}")
+        click(kir, load_xs[1], True, "Кир")
+        S.note("утюг: ток", show()[0])
+        step("68", f"x>{load_xs[2] - 0.3}")
+        click(kir, load_xs[2], True, "Кир")
+        amps, state = show(heat_sec=1.2)
+        S.note("фен: ток", amps, state)
+        tim.act([{"wait": max(1.6, S.dur["k02"] - 6.0)}])
+        ack, state = trip()
+        S.mark(tim, "щёлк", ack)
+        S.note("автомат сработал", state)
+        S.say(tim, "t02", pause=0.3)
+        tim.act([{"setup": {"glow": [{"id": key, "to": 0.5, "sec": 5.0} for key in parts]}}])
+        S.say(tim, "n02", pause=0.4)
+        # 4. Сброс: Кир выключает лишнее, Тим включает автомат — лампа горит снова.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "сброс", ack)
+        S.say(tim, "t03", pause=0.0, block=False)
+        tim.act([{"wait": 0.6}])
+        click(kir, load_xs[2], False, "Кир")
+        step("65", f"x<{load_xs[1] + 1.3}")
+        click(kir, load_xs[1], False, "Кир")
+        tim.act([{"setup": {"tags": names(panel())}}, {"wait": max(0.3, S.dur["t03"] - 3.6)}])
+        click(tim, cls.AUTO, True, "Тим")
+        amps, state = show()
+        S.note("после сброса: ток", amps, state)
+        tim.act([{"wait": 1.2}])
+        # 5. Короткое замыкание: перемычка между проводами, ток зашкаливает, автомат рвёт цепь.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "замыкание", ack)
+        S.say(tim, "n03", pause=0.0, block=False)
+        tim.act([{"wait": min(4.2, S.dur["n03"] * 0.42)}])
+        short_tag = {"at": [jx + 0.5, 40.2], "text": "замыкание!", "color": C_HOT}
+        spark = {"from": [jx + 0.15, go_row + 0.6], "to": [jx + 0.85, back_row + 0.3], "color": "#FFF2B0", "n": 5, "gap": 0.07}
+        tim.act([{"setup": {"set": [[jx, jy, copper]], "arc": spark, "lines": flows(25, short=True),
+                            "gauge": [{"id": "a", "to": 25, "sec": 0.2}], "tags": names(panel(), [short_tag]),
+                            "glow": [{"id": "go_l", "to": 1.0, "sec": 0.4, "pulse": True},
+                                     {"id": "back_l", "to": 1.0, "sec": 0.4, "pulse": True},
+                                     {"id": "go_r", "to": 0.5, "sec": 0.4}, {"id": "back_r", "to": 0.5, "sec": 0.4},
+                                     {"id": "jump", "cells": [[jx, jy]], "t": 1.0, "pulse": True}]}}, {"wait": 0.9}])
+        S.note("перемычка стоит", tile(tim, cls.JUMPER) == copper)
+        ack, state = trip()
+        S.note("замыкание: автомат", state)
+        tim.act([{"setup": {"tags": names(state, [short_tag, {"at": [cls.AUTO + 0.5, 40.2], "text": "щёлк!", "color": C_HOT}]),
+                            "glow": [{"id": key, "to": 0.5, "sec": 5.0} for key in list(parts) + ["jump"]]}},
+                 {"wait": max(0.5, S.dur["n03"] * 0.58 - 2.2)}])
+        S.say(tim, "k03", pause=0.3)
+        S.say(tim, "t04", pause=0.4)
+        # 6. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n04", pause=1.2)
+        S.note("в конце", panel(), "грунт под перемычкой был", soil)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["e23"] = E23
