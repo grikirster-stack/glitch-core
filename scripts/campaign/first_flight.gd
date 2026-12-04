@@ -463,9 +463,10 @@ func live_hint() -> String:
 ## У двора с зеркалами: как их крутить. Ребёнок стоял перед зеркалом и не знал кнопки —
 ## подсказка главы говорила только «поверни зеркала».
 func _radio_hint() -> String:
-	if not is_instance_valid(Game.player): return ""
+	var hero = lead()
+	if hero == null: return ""
 	var turn := "Тапни зеркало — оно повернётся." if UI.touch_on else "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся."
-	var here: Vector2 = Game.player.global_position
+	var here: Vector2 = hero.global_position
 	if not _achieved("eaves|workshop"):
 		for key in ["eaves","workshop"]:
 			if here.distance_to(pos(key)) < YARD_NEAR: return turn+" Красный луч должен дойти до лампы."
@@ -538,9 +539,10 @@ func _party_lost() -> bool:
 
 
 func _point(task: String) -> Vector2:
+	var hero = lead()
 	if task == "home" and not runners.is_empty():
 		for p in runners:
-			if Vector2(p).distance_to(pos("home")) > 56 and is_instance_valid(Game.player) and Vector2(p).distance_to(Game.player.global_position)>PARTY_REACH:
+			if Vector2(p).distance_to(pos("home")) > 56 and hero != null and Vector2(p).distance_to(hero.global_position)>PARTY_REACH:
 				return p
 	if task == "land" and is_instance_valid(Game.voyage.rocket): return Game.voyage.rocket.door_pos()
 	# Груз ждут у метки, а сани остались позади: стрелка ведёт к саням, не к пустой метке.
@@ -550,7 +552,7 @@ func _point(task: String) -> Vector2:
 	# Два равных пути — стрелка ведёт к ближнему (раньше всегда к первому в списке).
 	var alternatives := task.split("|")
 	var near := Vector2.INF
-	var from: Vector2 = Game.player.global_position if is_instance_valid(Game.player) else Vector2.ZERO
+	var from: Vector2 = hero.global_position if hero != null else Vector2.ZERO
 	for k in alternatives:
 		if available(k) and (near == Vector2.INF or from.distance_squared_to(pos(k)) < from.distance_squared_to(near)): near = pos(k)
 	if near != Vector2.INF: return near

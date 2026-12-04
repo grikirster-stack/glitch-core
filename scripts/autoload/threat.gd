@@ -1805,11 +1805,12 @@ var night_players: int = 1
 var _net_inv: Dictionary = {}
 
 
-## Игроки на связи (герои Game.players с net_linked). Без сети — 1.
+## Игроки на связи (герои Game.players с net_linked). Без сети — 1. «Сервер» выделенного
+## сервера не в счёт: с ним ночь одинокого игрока считалась как на двоих.
 func players_online() -> int:
 	var n: int = 0
 	for h in Game.players:
-		if is_instance_valid(h) and bool(h.get("net_linked")):
+		if is_instance_valid(h) and bool(h.get("net_linked")) and not bool(h.get("server_ghost")):
 			n += 1
 	return maxi(1, n)
 
@@ -1818,7 +1819,7 @@ func players_online() -> int:
 static func budget_mul(n: int) -> float:
 	if n <= 1:
 		return 1.0
-	return 1.0 + Balance.MP_BUDGET_PER_PLAYER * float(n - 1)
+	return 1.0 + Balance.MP_BUDGET_PER_PLAYER * float(Balance.mp_scale_n(n) - 1)
 
 
 static func night_budget_n(t: float, n: int, night: int = 0, relay: bool = false) -> float:
@@ -1831,7 +1832,8 @@ static func night_budget_n(t: float, n: int, night: int = 0, relay: bool = false
 static func cap_for_n(day: int, relay: bool, n: int, t: float = -1.0) -> int:
 	if n <= 1:
 		return cap_for(day, relay, t)
-	return mini(cap_for(day, relay, t) + Balance.MP_CAP_PER_PLAYER * (n - 1), Balance.MAX_PHANTOMS)
+	return mini(cap_for(day, relay, t) + Balance.MP_CAP_PER_PLAYER * (Balance.mp_scale_n(n) - 1),
+			Balance.MAX_PHANTOMS)
 
 
 ## (7 − 0.5·T) / (1 + MP_INTERVAL_PER_PLAYER·(N − 1)), в пределах MP_SPAWN_INTERVAL_MIN…7 с.
@@ -1839,7 +1841,7 @@ static func interval_for_n(t: float, n: int) -> float:
 	if n <= 1:
 		return interval_for(t)
 	var raw: float = Balance.SPAWN_INTERVAL_MAX - Balance.SPAWN_INTERVAL_PER_T * t
-	return clampf(raw / (1.0 + Balance.MP_INTERVAL_PER_PLAYER * float(n - 1)),
+	return clampf(raw / (1.0 + Balance.MP_INTERVAL_PER_PLAYER * float(Balance.mp_scale_n(n) - 1)),
 			Balance.MP_SPAWN_INTERVAL_MIN, Balance.SPAWN_INTERVAL_MAX)
 
 

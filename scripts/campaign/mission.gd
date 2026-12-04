@@ -436,15 +436,27 @@ func say(text: String, color: Color = C_VOICE) -> void:
 		Game.notify(line, color)
 
 
-## Живые герои (в сети — все на связи).
+## Живые герои (в сети — все на связи). «Сервер» выделенного сервера — не герой: он висит
+## над миром, и с ним «ведомые без проводника» и расстояния до героев считались неверно.
 func heroes() -> Array:
 	var out: Array = []
 	for h in Game.players:
-		if is_instance_valid(h) and not bool(h.dead):
+		if is_instance_valid(h) and not bool(h.dead) and not bool(h.get("server_ghost")):
 			out.append(h)
-	if out.is_empty() and Game.player != null and is_instance_valid(Game.player) and not Game.player.dead:
-		out.append(Game.player)
+	var own = Game.player
+	if out.is_empty() and own != null and is_instance_valid(own) and not own.dead and not bool(own.get("server_ghost")):
+		out.append(own)
 	return out
+
+
+## Герой, от которого глава считает подсказки и стрелки: свой, а на выделенном сервере —
+## первый живой игрок. null — никого нет.
+func lead():
+	var own = Game.player
+	if own != null and is_instance_valid(own) and not bool(own.get("server_ghost")):
+		return own
+	var live: Array = heroes()
+	return live[0] if not live.is_empty() else null
 
 
 ## Сколько предмета id у всех героев.

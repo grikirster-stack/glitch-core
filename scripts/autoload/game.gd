@@ -2438,7 +2438,7 @@ func net_apply_core(arcs: int, cell: Vector2i) -> void:
 
 ## Множитель требования релея при n героях.
 static func relay_req_scale(n: int) -> float:
-	return 1.0 + Balance.MP_RELAY_REQ_PER_PLAYER * float(maxi(n, 1) - 1)
+	return 1.0 + Balance.MP_RELAY_REQ_PER_PLAYER * float(Balance.mp_scale_n(n) - 1)
 
 
 ## Требование при n героях (с учётом уже сданного в ядро).
@@ -2453,9 +2453,14 @@ func relay_req_for(n: int) -> Dictionary:
 	return out
 
 
-## Героев в сессии (в одиночной — 1).
+## Героев в сессии (в одиночной — 1). «Сервер» выделенного сервера — не герой: с ним
+## одинокий игрок на своём сервере платил ядру как двое.
 func hero_count() -> int:
-	return maxi(players.size(), 1)
+	var n: int = 0
+	for h in players:
+		if is_instance_valid(h) and not bool(h.get("server_ghost")):
+			n += 1
+	return maxi(n, 1)
 
 
 ## После загрузки: какие ядра реально стоят. Активное из файла, если оно живо.
