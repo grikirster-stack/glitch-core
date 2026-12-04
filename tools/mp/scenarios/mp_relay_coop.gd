@@ -8,7 +8,6 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    отсчёт идёт. Радиус меряется от Game.core_cell.
 
 const WAIT: float = 6.0
-const HOLD_E: float = 3.6        ## удержание E у ядра — 3 с, с запасом
 
 
 # ------------------------------------------------------------------ ХОСТ

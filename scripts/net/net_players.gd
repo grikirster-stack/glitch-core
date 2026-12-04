@@ -633,7 +633,6 @@ func _on_inv(sender: int, payload: PackedByteArray) -> void:
 	for id in d.get("seen", []):
 		own.inv.mark_seen(int(id))
 	own.inv.changed.emit()
-	own.stats_changed.emit()
 
 
 # ------------------------------------------------------------------ ОБРАТНАЯ СВЯЗЬ
@@ -677,11 +676,6 @@ static func _send_near(pos: Vector2, payload: PackedByteArray) -> void:
 ## Личное уведомление — только владельцу (канал 2). icon — предмет в кадре (#171).
 static func send_notify(peer: int, pos: Vector2, text: String, color: Color, icon: int = 0) -> void:
 	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_notify(pos, text, color, icon), peer)
-
-
-## Рыбки — владельцу героя (канал 2): кошелёк в его профиле.
-static func send_fish(peer: int, pos: Vector2, n: int) -> void:
-	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_fish(pos, n), peer)
 
 
 ## Эффект в мире (канал 0): крошка, кольцо, удар — тем, кто рядом; салют виден издалека,

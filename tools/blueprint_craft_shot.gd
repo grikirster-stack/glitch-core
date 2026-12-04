@@ -110,8 +110,6 @@ func _run() -> void:
 	ui.get("hud").set("notes", [])
 	ui.get("hud").set("hint_text", "")
 	ui.get("hud").set("tutorial_text", "")
-	ui.get("hud").set("power_gen", null)
-	ui.get("hud").set("power_text", "")
 	ui.toggle_inventory()
 	var panel: Control = ui.get("panel")
 	if panel == null or not panel.visible:

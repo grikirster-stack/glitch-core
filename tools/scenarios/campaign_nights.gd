@@ -278,26 +278,3 @@ func _empty_slot() -> int:
 		if player.inv.slots[i].is_empty():
 			return i
 	return 0
-
-
-
-
-
-func _dump_map(tag: String) -> void:
-	var b: Vector2i = World.beacon_cell
-	print("MAP ", tag, " beacon ", b, " door ", CampaignBase.camp_door())
-	for y in range(b.y - 10, b.y + 4):
-		var row: String = ""
-		for x in range(b.x - 30, b.x + 32):
-			var c: Vector2i = Vector2i(x, y)
-			var ch: String = "."
-			if World.machines.has(c):
-				ch = String(World.machines[c].kind).substr(0, 1)
-			elif c == b:
-				ch = "@"
-			elif World.is_solid_cell(c):
-				ch = "#"
-			elif World.light_at(c) > 0.55:
-				ch = "+"
-			row += ch
-		print("MAP %3d %s" % [y - b.y, row])

@@ -2150,7 +2150,6 @@ func _setup(s: Dictionary) -> void:
 		var want: int = int(s["fish"])
 		if want > have:
 			prof.add_fish(want - have, _skills_db.profile_path)
-		game.fish_changed.emit(int(prof.read_fish(_skills_db.profile_path)))
 	if s.has("skills"):
 		var sk: Dictionary = {}
 		for k in s["skills"]:

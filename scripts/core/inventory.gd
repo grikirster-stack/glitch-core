@@ -52,9 +52,6 @@ static func default_hotbar(touchscreen: bool, args: PackedStringArray) -> int:
 		return HOTBAR_MIN
 	return HOTBAR_MAX
 
-func slot_max(id: int) -> int:
-	return _item_max_stack(id)
-
 ## Ячейка открыта (не заперта «Большим рюкзаком»).
 func is_open(i: int) -> bool:
 	return i >= 0 and i < mini(open, size)
@@ -68,20 +65,6 @@ func set_open(n: int) -> void:
 	open = next
 	changed.emit()
 
-
-func can_add(id: int, amount: int = 1) -> bool:
-	if id == IDs.I.NONE or amount <= 0:
-		return false
-	var space: int = 0
-	for i in mini(open, size):
-		var s: ItemStack = slots[i]
-		if s.is_empty():
-			space += slot_max(id)
-		elif s.id == id:
-			space += slot_max(id) - s.count
-		if space >= amount:
-			return true
-	return false
 
 ## Возвращает количество, которое НЕ удалось положить.
 func add(id: int, amount: int = 1) -> int:
@@ -187,28 +170,6 @@ func swap(a: int, b: int) -> void:
 	slots[b] = tmp
 	changed.emit()
 
-## Раскладывает часть стопки a в свободный слот (или в существующую того же типа).
-func split_into(a: int, b: int) -> void:
-	if a < 0 or b < 0 or a >= size or b >= size or a == b or not is_open(b):
-		return
-	var sa: ItemStack = slots[a]
-	var sb: ItemStack = slots[b]
-	if sa.is_empty():
-		return
-	if sb.is_empty():
-		var maxst: int = slot_max(sa.id)
-		var move: int = int(ceil(float(sa.count) * 0.5))
-		move = mini(move, maxst)
-		slots[b] = ItemStack.new(sa.id, move)
-		sa.take(move)
-	elif sb.id == sa.id:
-		var maxst2: int = slot_max(sb.id)
-		var room: int = maxst2 - sb.count
-		var move2: int = mini(room, sa.count)
-		sb.count += move2
-		sa.take(move2)
-	changed.emit()
-
 func get_slot(index: int) -> ItemStack:
 	if index < 0 or index >= size:
 		return ItemStack.new()
@@ -222,12 +183,6 @@ func is_full() -> bool:
 		if slots[i].is_empty():
 			return false
 	return true
-
-func first_empty() -> int:
-	for i in mini(open, size):
-		if slots[i].is_empty():
-			return i
-	return -1
 
 
 ## Сменить размер хотбара (#161). Слоты не двигаются: верхний ряд панели рисует

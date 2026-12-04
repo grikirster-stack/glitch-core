@@ -216,11 +216,6 @@ func cell(c: int, r: int) -> int:
 	return grid[r * cols + c]
 
 
-## Клетка под локальной точкой.
-func cell_at(p: Vector2) -> int:
-	return cell(floori(p.x / C), floori(p.y / C) + rows - 1)
-
-
 func _place_items() -> void:
 	items.clear()
 	var kind: String = String(house.s()["kind"])

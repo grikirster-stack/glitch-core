@@ -183,11 +183,6 @@ func _pharos() -> Pharos:
 	return World.machines.get(LightLayout.at(LightLayout.PHAROS)) as Pharos
 
 
-func _pharos_yellow() -> bool:
-	var p: Pharos = _pharos()
-	return p != null and p.color == Beams.Y and p.active
-
-
 ## Прожектор погашен, жёлтый луч при этом остаётся: иначе этап «Маяк» —
 ## просто следствие смеси, и своего действия у него нет.
 func _lamp_out() -> bool:

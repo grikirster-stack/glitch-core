@@ -172,11 +172,10 @@ func run_client(i: int) -> void:
 	ok("c%d: после входа видит луч горелки" % i, saw)
 	await barrier("joined")
 	await client_report(self, i)
-	# Клиент не считает мир: вода, цель, угроза. Питания больше нет (#170).
+	# Клиент не считает мир: вода, цель, угроза.
 	ok("c%d: вода не считается (шагов %d, пересчётов %d), уровни пришли (%d клеток)" % [
 			i, World.fluid_ticks, World.fluid_steps, nw.fluid_rx],
 			World.fluid_ticks == 0 and World.fluid_steps == 0 and nw.fluid_rx > 0)
-	ok("c%d: терминал читается без питания" % i, Game.is_powered(player.global_position))
 	ok("c%d: цель не считается" % i, Game._objective_t == 0.0, "таймер %.2f" % Game._objective_t)
 	ok("c%d: угроза не работает (директор выключен, фантомов %d)" % [i, Threat.spawned_total],
 			not Threat.is_processing() and Threat.spawned_total == 0)

@@ -131,11 +131,6 @@ func _accept() -> void:
 	_sync_progress()
 
 
-## Сундук не на входе отдал волокно, или отдал не волокно. Сообщаем один раз.
-func note_wrong_side() -> void:
-	_reject(ST_SIDE)
-
-
 func _reject(why: String) -> void:
 	reject = why
 

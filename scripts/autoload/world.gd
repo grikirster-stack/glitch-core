@@ -666,66 +666,6 @@ func _tree_spot(x: int, ground: int, rng: RandomNumberGenerator) -> void:
 	tree_spots.append(x)
 
 
-func _place_tree(x: int, ground: int, rng: RandomNumberGenerator, live: bool = false) -> void:
-	# Опора: под стволом сплошной грунт, сверху пусто.
-	if not DB.tile_solid(get_tile(x, ground)):
-		return
-	if get_tile(x, ground - 1) != IDs.T.AIR:
-		return
-	# Ширина кроны: 3 (1) или 5 (2) клеток в сторону.
-	var crown_w: int = rng.randi_range(1, 2)
-	# Земля вокруг ствола не должна обваливаться: иначе крона повиснет над
-	# обрывом и дерево будет выглядеть криво.
-	for c in range(x - crown_w, x + crown_w + 1):
-		if c < 1 or c >= W - 1:
-			return
-		if absi(surface[c] - ground) > 1:
-			return
-	# Высота ствола: чем выше, тем дальше от земли крона.
-	var trunk_h: int = rng.randi_range(5, 8)
-	var top: int = ground - trunk_h
-	# Место под ствол должно быть свободно — иначе ствол вырастет из воздуха.
-	for y in range(ground - 1, top - 1, -1):
-		if get_tile(x, y) != IDs.T.AIR:
-			return
-	# Слои кроны снизу вверх: широкие посередине, узкие сверху и снизу — крона
-	# получается круглой, а не прямоугольной.
-	var layers: Array[int] = [crown_w - 1, crown_w, crown_w, crown_w - 1, crown_w - 2]
-	# Проверяем, что место под крону свободно: иначе крона выйдет рваной.
-	for i in range(layers.size()):
-		var w: int = layers[i]
-		if w < 0:
-			break
-		var row: int = top - i
-		for c in range(x - w, x + w + 1):
-			if c == x and row == top:
-				continue # место верхнего бревна
-			if get_tile(c, row) != IDs.T.AIR:
-				return
-	# Ствол: сплошной столб брёвен от земли до верха.
-	# Ствол — тайл TREE: он не твёрдый, сквозь него можно пройти.
-	# live — дерево выросло посреди игры: set_tile рисует клетку и шлёт её по сети.
-	for y in range(ground - 1, top - 1, -1):
-		if live:
-			set_tile(x, y, IDs.T.TREE)
-		else:
-			set_tile_raw(x, y, IDs.T.TREE)
-	# Крона: слои листвы снизу вверх.
-	for i in range(layers.size()):
-		var w2: int = layers[i]
-		if w2 < 0:
-			break
-		var row2: int = top - i
-		for c in range(x - w2, x + w2 + 1):
-			if c == x and row2 == top:
-				continue
-			if live:
-				set_tile(c, row2, IDs.T.LEAVES)
-			else:
-				set_tile_raw(c, row2, IDs.T.LEAVES)
-	_trees += 1
-
-
 ## Клетки, которые висят в воздухе: стволы без грунта под ними и листва, не
 ## связанная с землёй. Пусто — значит всё дерево держится на земле.
 ##
@@ -1088,15 +1028,6 @@ func _plug_ruin_pits(cx: int, half: int, floor_y: int) -> void:
 			continue
 		for y in range(top + 3, mini(top + 1 + run, ceil_y - 1)):
 			set_tile_raw(x, y, IDs.T.STONE)
-
-
-## Закрыть сторону двери панелью: карман вёл на траву, станция остаётся в породе.
-func _seal_ruin_side(cx: int, half: int, floor_y: int, door: int) -> void:
-	var x: int = cx + door * half
-	for y in range(floor_y - RUIN_ROOM_H, floor_y):
-		set_tile_raw(x, y, IDs.T.PANEL)
-		set_tile_raw(x + door, y, IDs.T.STONE)
-	set_tile_raw(x, floor_y, IDs.T.STEEL)
 
 
 func _snapshot_rect(x0: int, y0: int, x1: int, y1: int) -> Dictionary:
@@ -3091,18 +3022,13 @@ func slope_sink(foot: Vector2) -> float:
 #     GRATE_HP за GRATE_BREAK_TIME секунд (damage_grate — для любого урона).
 #   * Свет машин — публичные add_light_source/remove_light_source.
 
-## Выстрел турели (для FX/HUD, #34): откуда и куда. Имя не менять — на него
-## подписаны сеть и сценарии. Цвет дуги — отдельный сигнал маяка (#167).
-signal turret_fired(from: Vector2, to: Vector2)
-## Выстрел маяка под красным: дуга цвета луча. Турель этот сигнал не шлёт.
+## Выстрел маяка под красным (#167): откуда, куда и цвет дуги — для FX.
 signal pharos_fired(from: Vector2, to: Vector2, color: Color)
 ## Маяки под синим, голубым и пурпурным. Список ведёт сам Pharos (#168).
 ## Клиент собирает свой из реплицированного цвета — explored по сети не едет.
 var pharos_blue: Array = []
 var pharos_dome: Array = []
 var pharos_lure: Array = []
-## Последний замер slow_factor_at, мкс (сценарий pharos_blue).
-var slow_factor_us: int = 0
 ## Решётку сломали — вентиляция снова открыта.
 signal grate_broken(cell: Vector2i)
 
@@ -3110,8 +3036,6 @@ signal grate_broken(cell: Vector2i)
 var airlocks: Dictionary = {}
 ## Запечатанные вентиляции: клетка решётки → её HP.
 var vents_sealed: Dictionary = {}
-## Замер: время последнего пересчёта шлюзов, мкс (tools/defense_bench.gd).
-var airlock_tick_us: int = 0
 
 var _solid_tbl: PackedByteArray = PackedByteArray()
 ## Снежные формы (docs/ski.md): форма по id (DB.SLOPE_*) и «твёрдое для героя» без них.
@@ -3120,11 +3044,6 @@ var _hero_solid_tbl: PackedByteArray = PackedByteArray()
 var _psolid_tbl: PackedByteArray = PackedByteArray()
 var _dig_tbl: PackedByteArray = PackedByteArray()
 var _defense_t: float = 0.0
-## Плоское зеркало реестра шлюзов для горячего цикла (пересобирается по флагу).
-var _airlock_dirty: bool = true
-var _airlock_cells: Array = []
-var _airlock_pos: PackedVector2Array = PackedVector2Array()
-var _airlock_idx: PackedInt32Array = PackedInt32Array()
 ## Источники света от машин (переживают _rebuild_lights).
 var _extra_lights: Array = []
 ## Дальнобойные источники (радиус больше чанка): отдельно от чанков.
@@ -3150,7 +3069,6 @@ func _build_defense_tables() -> void:
 
 func _defense_reset() -> void:
 	airlocks.clear()
-	_airlock_dirty = true
 	vents_sealed.clear()
 	_extra_lights.clear()
 	_big_lights.clear()
@@ -3323,9 +3241,8 @@ func _defense_on_set_tile(c: Vector2i, id: int) -> void:
 	if id == IDs.T.AIRLOCK or id == IDs.T.AIRLOCK_OPEN:
 		if not airlocks.has(c):
 			airlocks[c] = true
-			_airlock_dirty = true
-	elif not airlocks.is_empty() and airlocks.erase(c):
-		_airlock_dirty = true
+	elif not airlocks.is_empty():
+		airlocks.erase(c)
 	if id == IDs.T.VENT_GRATE:
 		if not vents_sealed.has(c):
 			vents_sealed[c] = Balance.GRATE_HP
@@ -3352,11 +3269,6 @@ func _defense_tick(delta: float) -> void:
 			burrowers.append(p.global_position)
 	if not burrowers.is_empty():
 		_gnaw_grates(burrowers, dt)
-
-
-## Шлюз снят (#170). Сигнатуры оставлены: сценарии и сеть вызывают, ничего не открывают.
-func update_airlocks(_ppos: Vector2, _has_player: bool, _phantoms: PackedVector2Array) -> void:
-	airlock_tick_us = 0
 
 
 ## Открыть/закрыть шлюз: только тайл и картинка. A* не трогаем — для фантомов
@@ -4062,11 +3974,6 @@ func _refresh_cell(x: int, y: int, was: int = -1, now: int = -1) -> void:
 	tilemap.set_cell(Vector2i(x, y), 0, _atlas_var[id * DB.VARIANTS + _cell_variant(x, y, id)])
 
 
-func sync_all() -> void:
-	_sync_all()
-	_rebuild_lights()
-
-
 ## Добавляет объект в мир (текущая сцена, иначе — сам World).
 func add_world_node(n: Node) -> void:
 	var host: Node = get_tree().current_scene
@@ -4215,7 +4122,6 @@ func reveal_cells(list: Array) -> int:
 ## PHAROS_BLUE_RADIUS клетках (Чебышёв) даёт PHAROS_BLUE_SLOW. Несколько
 ## маяков не складываются: холоднее 0.5 не бывает.
 func slow_factor_at(pos: Vector2) -> float:
-	var t0: int = Time.get_ticks_usec()
 	var factor: float = 1.0
 	if not pharos_blue.is_empty():
 		var c: Vector2i = world_to_cell(pos)
@@ -4227,7 +4133,6 @@ func slow_factor_at(pos: Vector2) -> float:
 			if maxi(absi(c.x - mc.x), absi(c.y - mc.y)) <= r:
 				factor = Balance.PHAROS_BLUE_SLOW
 				break
-	slow_factor_us = Time.get_ticks_usec() - t0
 	return factor
 
 
@@ -4396,7 +4301,6 @@ func load_state(d: Dictionary) -> bool:
 	airlocks.clear()
 	for c in d.get("airlocks", []):
 		airlocks[c] = true
-	_airlock_dirty = true
 	vents_sealed.clear()
 	var vs = d.get("vents_sealed", {})
 	if vs is Dictionary:
@@ -4521,19 +4425,6 @@ func net_apply_fluid(idx: PackedInt32Array, val: PackedByteArray) -> void:
 ## С товарищами шлюз открывается любому герою (живому, не в укрытии) — по тому же
 ## правилу, что update_airlocks: герой в проёме — открыт; герой ближе
 ## AIRLOCK_OPEN_DIST_TILES и фантомов у шлюза нет — открыт. Один герой — прежний путь.
-
-## Позиции героев, которым открываются шлюзы.
-func net_hero_positions() -> PackedVector2Array:
-	var out: PackedVector2Array = PackedVector2Array()
-	for h in Game.players:
-		if is_instance_valid(h) and not bool(h.get("dead")) and not bool(h.get("hiding")):
-			out.append((h as Node2D).global_position)
-	return out
-
-
-## Шлюз снят (#170). Несколько героев шлюз больше не открывают.
-func update_airlocks_heroes(_heroes: PackedVector2Array, _phantoms: PackedVector2Array) -> void:
-	airlock_tick_us = 0
 
 
 # ------------------------------------------------------------ МУРГРАД (docs/cats.md)

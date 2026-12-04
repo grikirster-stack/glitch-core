@@ -62,7 +62,6 @@ const DIR: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1),
 	Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(1, -1),
 ]
-const DIR_N: int = 8
 
 ## Клетка → маска цвета (битовое ИЛИ всех лучей, прошедших клетку).
 ## Публичный вид — словарь; внутри прохода маска лежит в плоском массиве мира,
@@ -323,17 +322,6 @@ func _reset_pass_inputs() -> void:
 			m.beam_reset_inputs()
 
 
-func _clear_occ() -> void:
-	var w: int = World.W
-	for m in World.machines.values():
-		if not is_instance_valid(m):
-			continue
-		var c: Vector2i = m.cell
-		if World.in_bounds(c.x, c.y):
-			_occ[c.y * w + c.x] = 0
-	_occ_nodes = [null, null]
-
-
 func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 	# Луч — семь чисел: x, y, dir, color, left, len, budget.
 	# budget — длина у источника этого луча (24 или 32). Зеркало и призма
@@ -584,16 +572,3 @@ func _seg(fx: int, fy: int, tx: int, ty: int, dir: int, color: int, seg_left: in
 	if thin:
 		s["faint"] = true
 	return s
-
-
-## Подпись карты и сегментов: смена — повод перерисовать и зажечь свет заново.
-func _signature(next_cells: Dictionary, next_segs: Array) -> int:
-	var h: int = next_cells.size() * 16777619
-	for c in next_cells.keys():
-		h = (h * 31) ^ (int(c.x) * 73856093) ^ (int(c.y) * 19349663) ^ (int(next_cells[c]) * 83492791)
-	h ^= next_segs.size() * 97
-	for s in next_segs:
-		h = (h * 33) ^ (int(s["from"].x) << 8) ^ int(s["from"].y) ^ (int(s["to"].x) << 4) ^ int(s["to"].y)
-		h ^= int(s["color"]) * 17
-		h ^= int(round(float(s["strength"]) * 1000.0))
-	return h

@@ -22,8 +22,6 @@ const PRISM: Vector2i = Vector2i(6, -2)
 const ACCUM: Vector2i = Vector2i(-6, 0)
 ## Горелка синего, справа от накопителя, носик влево. На пути белого не стоит.
 const BURNER: Vector2i = Vector2i(-5, 0)
-## Второе зеркало набора — на полке над полом, пока не понадобится.
-const MIRROR_SPARE: Vector2i = Vector2i(12, -4)
 ## Сундук топлива главы 6. Сундук лагеря (cx−10) и вентиляцию не перекрываем.
 const CHEST: Vector2i = Vector2i(3, 0)
 ## Ядро ставим сюда, если игрок ещё не выбрал место.
@@ -171,18 +169,3 @@ static func _air_cell(c: Vector2i) -> void:
 		return
 	if World.get_tile_v(c) != IDs.T.AIR:
 		World.set_tile(c.x, c.y, IDs.T.AIR)
-
-
-## Ближайшая вентиляция к базе. Нет — клетка у края площадки.
-static func base_vent() -> Vector2i:
-	var best: Vector2i = Vector2i(-1, -1)
-	var bd: int = 1 << 30
-	var b: Vector2i = World.beacon_cell
-	for v in World.vents:
-		var d: int = absi(v.x - b.x) + absi(v.y - b.y)
-		if d < bd:
-			bd = d
-			best = v
-	if best.x < 0:
-		best = b + Vector2i(-13, 0)
-	return best

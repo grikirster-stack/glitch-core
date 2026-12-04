@@ -33,12 +33,6 @@ func receive_item(item_id: int, count: int) -> int:
 	return count
 
 
-func take_at(index: int, amount: int) -> int:
-	if index < 0 or index >= CAP:
-		return 0
-	return slots[index].take(amount)
-
-
 ## Выдать один предмет манипулятору (#30). filter — только этот id (NONE — любой);
 ## accepts — дополнительная проверка «возьмёт ли приёмник» (пустой Callable — да).
 ## Возвращает id выданного предмета или IDs.I.NONE.

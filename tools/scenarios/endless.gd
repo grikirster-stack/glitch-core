@@ -247,19 +247,3 @@ func _card_after_signal(hud: HUD) -> void:
 func _light_pharos(lamp, color: int) -> void:
 	if lamp != null and lamp.has_method("beam_receive"):
 		lamp.beam_receive(color)
-
-
-## Клик ЛКМ в экранной точке. В headless вьюпорт мышь до контрола не доводит
-## (как у панели инвентаря, #69): событие идёт в _gui_input — тот же обработчик,
-## что ловит клик по кнопке на десктопе (Control на весь экран, MOUSE_FILTER_STOP).
-func _click_screen(pos: Vector2) -> void:
-	var screen: EndScreen = scene.get("end_screen")
-	for pressed in [true, false]:
-		var ev: InputEventMouseButton = InputEventMouseButton.new()
-		ev.button_index = MOUSE_BUTTON_LEFT
-		ev.pressed = pressed
-		ev.position = pos
-		ev.global_position = pos
-		if screen != null:
-			screen._gui_input(ev)
-		await get_tree().process_frame

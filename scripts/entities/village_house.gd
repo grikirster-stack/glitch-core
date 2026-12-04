@@ -336,19 +336,6 @@ func door_pos() -> Vector2:
 	return floor_left + Vector2(door_x() + DOOR_W * 0.5, -T)
 
 
-## Комната внутри — первый этаж основного блока: левый и правый край, мировые px.
-func room_x() -> Vector2:
-	var x0: float = float(main_c0) * C
-	var x1: float = maxf(float(main_c1) * C, x0 + 96.0)
-	return Vector2(floor_left.x + x0, floor_left.x + x1)
-
-
-## Внутри можно ходить от стены до стены (мировые x).
-func inner_x() -> Vector2:
-	var r: Vector2 = room_x()
-	return Vector2(r.x + 10.0, r.y - 10.0)
-
-
 ## Есть второй этаж или мансарда (внутри — лесенка наверх).
 func has_upper() -> bool:
 	for p in parts:
@@ -1288,21 +1275,6 @@ func _poly_outline(pts: PackedVector2Array, col: Color = OUT) -> void:
 	var closed: PackedVector2Array = pts.duplicate()
 	closed.append(pts[0])
 	cv.draw_polyline(closed, col, 1.0)
-
-
-## Кирпич штрихами в прямоугольнике (нора).
-func _bricks(x0: float, x1: float, y0: float, y1: float, col: Color) -> void:
-	var row: int = 0
-	var y: float = y0 + 6.0
-	while y < y1 - 3.0:
-		var x: float = x0 + 3.0 + (8.0 if row % 2 == 1 else 0.0)
-		while x < x1 - 12.0:
-			cv.draw_rect(Rect2(x, y, 12.0, 1.0), col)
-			if (row + int(x)) % 3 != 0:
-				cv.draw_rect(Rect2(x + 13.0, y - 4.0, 1.0, 5.0), col)
-			x += 18.0
-		y += 7.0
-		row += 1
 
 
 ## Высокая кирпичная труба на скате: шапка цвета крыши.

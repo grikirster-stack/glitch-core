@@ -3,7 +3,6 @@ extends Node2D
 ## Капсула-член экипажа: копает, строит, чинит, прячется в вентиляции.
 
 signal died
-signal stats_changed
 
 const SIZE: Vector2 = Vector2(12.0, 22.0)
 const SPEED: float = 168.0
@@ -904,7 +903,6 @@ func _fountain_interact(fn) -> void:
 		var tired_off: float = minf(Balance.FOUNTAIN_DRINK_FATIGUE, fatigue)
 		fatigue -= tired_off
 		hp = minf(max_hp(), hp + Balance.FOUNTAIN_DRINK_HEAL)
-		stats_changed.emit()
 		_fx(NetCodec.Fx.FOUNTAIN, pos, (VillageFountain.Ev.DRINK << 4) | World.fountain_flowers)
 		_sfx_here("pickup", -8.0, 0.8)
 		_notify("Котик попил из фонтана — свежо! Бодрость и +%d здоровья. С цветком в руке — загадай желание"
@@ -1236,7 +1234,6 @@ func _tick_fatigue(dt: float) -> void:
 			hp = minf(max_hp(), hp + Balance.SLEEP_BED_HEAL * dt)
 			if int(hp) != _hp_said:
 				_hp_said = int(hp)
-				stats_changed.emit()
 		var rested: bool = (fatigue <= 0.0 and hp >= max_hp()) if sleep_bed \
 				else (fatigue <= Balance.SLEEP_GROUND_WAKE or not on)
 		if rested:
@@ -1333,7 +1330,6 @@ func wake_up(rested: bool) -> void:
 	sleep_bed = false
 	_sleep_hold_t = 0.0
 	_fatigue_said = 0
-	stats_changed.emit()
 	if not rested:
 		return
 	if fatigue <= 0.5:
@@ -2180,7 +2176,6 @@ func _eat(id: int, food: float) -> void:
 	hp += heal
 	fatigue -= perk
 	inv.remove_at(inv.selected, 1)
-	stats_changed.emit()
 	_sfx_here("pickup", -6.0, 1.5)
 	var parts: PackedStringArray = PackedStringArray()
 	if heal >= 1.0:
@@ -2208,10 +2203,6 @@ func can_place_at(cell: Vector2i) -> bool:
 	return place_denial(cell) == ""
 
 
-func _place_allowed(cell: Vector2i) -> bool:
-	return place_denial(cell) == ""
-
-
 # ------------------------------------------------- ЦЕЛЬ E (#116)
 ## Раньше E перебирала объекты жёстким порядком «терминал → … → сундук», и
 ## терминал руины без питания в ~37 px от тайника забирал E: сундук рядом с
@@ -2227,12 +2218,9 @@ const E_STATION: float = 44.0      ## загрузка предмета в ст�
 
 ## Виды цели E (поле "kind" у interact_target()).
 const ET_TERMINAL: String = "terminal"          ## терминал: держать E — чертёж и глава
-const ET_TERMINAL_OFF: String = "terminal_off"  ## резерв: питания нет, терминал всегда доступен
 const ET_BEACON: String = "beacon"              ## релей-ядро: держать E
-const ET_GENERATOR: String = "generator"        ## резерв: ТЭЦ снята (#170)
 const ET_BURNER: String = "burner"              ## топливо в руке — топка, пустая — рубильник
 const ET_ACCUMULATOR: String = "accumulator"    ## рубильник накопителя: копить / отдавать
-const ET_INSERTER: String = "inserter"          ## резерв: манипулятор снят (#170)
 const ET_CHEST: String = "chest"                ## сундук и тайники руин / небесный тайник
 const ET_REPAIR: String = "repair"              ## хлам в руке, машина повреждена
 const ET_LOAD: String = "load"                  ## предмет в руке подходит станку
@@ -2268,9 +2256,8 @@ var _task_cell: Vector2i = Vector2i(-1, -1)
 ## Цель E: {"kind": ET_*, "cell": Vector2i, "node": машина или null, "pos": Vector2}.
 ## Пустой словарь — E сейчас некуда.
 ## Правило: объект под курсором, если герой до него дотягивается (радиус E
-## объекта); иначе — ближайший к герою. Терминал без питания — цель, только
-## Питания нет (#170): терминал читается всегда. powered оставлен для HUD.
-func interact_target(powered: Callable = Callable()) -> Dictionary:
+## объекта); иначе — ближайший к герою.
+func interact_target() -> Dictionary:
 	if not is_inside_tree():
 		return {}   # сессия кончилась, сцена уходит, а HUD ещё дорисовывает кадр
 	var pos: Vector2 = global_position
@@ -2282,7 +2269,7 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 	var gondola: Dictionary = _cabin_target(pos)
 	if not gondola.is_empty():
 		return gondola
-	var aimed: Dictionary = _target_at(building_cell, pos, true, powered)
+	var aimed: Dictionary = _target_at(building_cell, pos)
 	if not aimed.is_empty():
 		return aimed
 	# Житель Мурграда рядом — поговорить (docs/cats.md).
@@ -2296,21 +2283,15 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 					"pos": (g as Node2D).global_position}
 	var best: Dictionary = {}
 	var best_d: float = INF
-	var off: Dictionary = {}
-	var off_d: float = INF
 	for t in World.terminals:
-		var tt: Dictionary = _target_at(t, pos, false, powered)
+		var tt: Dictionary = _target_at(t, pos)
 		if tt.is_empty():
 			continue
 		var td: float = Vector2(tt["pos"]).distance_to(pos)
-		if tt["kind"] == ET_TERMINAL_OFF:
-			if td < off_d:
-				off_d = td
-				off = tt
-		elif td < best_d:
+		if td < best_d:
 			best_d = td
 			best = tt
-	var bt: Dictionary = _target_at(Game.core_cell, pos, false, powered)
+	var bt: Dictionary = _target_at(Game.core_cell, pos)
 	if not bt.is_empty() and Vector2(bt["pos"]).distance_to(pos) < best_d:
 		best_d = Vector2(bt["pos"]).distance_to(pos)
 		best = bt
@@ -2322,16 +2303,15 @@ func interact_target(powered: Callable = Callable()) -> Dictionary:
 			var c: Vector2i = pc + Vector2i(dx, dy)
 			if not World.machines.has(c):
 				continue
-			var mt: Dictionary = _target_at(c, pos, false, powered, false)
+			var mt: Dictionary = _target_at(c, pos, false)
 			if mt.is_empty():
 				continue
 			var md: float = Vector2(mt["pos"]).distance_to(pos)
 			if md < best_d:
 				best_d = md
 				best = mt
-	var res: Dictionary = off if off_d < best_d else best
-	if not res.is_empty():
-		return res
+	if not best.is_empty():
+		return best
 	var door: Dictionary = _door_target(pos)
 	if not door.is_empty():
 		return door
@@ -2458,20 +2438,18 @@ func _rent(m: SkiRental) -> void:
 		_notify("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы" % [
 				SkiRental.fish(cost), Profile.read_fish()], Color(1.0, 0.75, 0.55))
 		return
-	if not free:
-		Game.fish_changed.emit(Profile.read_fish())
 	var what: String = DB.item_name(id).to_lower()
 	if net_role == NetRole.OWNER:
 		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
 			if not ok:
 				if not free:
-					Game.fish_changed.emit(Profile.add_fish(cost))
+					Profile.add_fish(cost)
 				_notify(text if text != "" else "Прокат не выдал — рыбки вернулись", Color(1.0, 0.75, 0.55)))
 	else:
 		var why: String = SkiRental.hand_out(self, id)
 		if why != "":
 			if not free:
-				Game.fish_changed.emit(Profile.add_fish(cost))
+				Profile.add_fish(cost)
 			_notify(why, Color(1.0, 0.75, 0.55))
 			return
 		_select_item(id)
@@ -2820,11 +2798,9 @@ func _chest_empty(m) -> bool:
 
 
 ## Что E сделает с объектом в клетке c (пусто — ничего или далеко).
-## aimed — клетка под курсором.
 ## allow_dismantle — искать цель разбора: в поиске «ближайшего» разбор не
 ## участвует, чтобы не отбирать E у сундука и терминала.
-func _target_at(c: Vector2i, pos: Vector2, aimed: bool, powered: Callable,
-		allow_dismantle: bool = true) -> Dictionary:
+func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dictionary:
 	if c.x < 0:
 		return {}
 	var m = World.machines.get(c)
@@ -2911,10 +2887,6 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 	if _e_used:
 		return
 	match kind:
-		ET_TERMINAL_OFF:
-			# Ветки больше нет (#170): терминал читается без питания.
-			if fresh:
-				_notify("Терминал готов. Держите E.", Color(0.7, 0.95, 1.0))
 		ET_TERMINAL:
 			task_progress += dt / 2.2
 			if task_progress >= 1.0:
@@ -3304,7 +3276,6 @@ func collect(item_id: int, count: int) -> int:
 	var left: int = inv.add(item_id, count)
 	if left < count:
 		_sfx_here("pickup", -16.0, randf_range(0.95, 1.15))
-		stats_changed.emit()
 	if left > 0:
 		_bag_full_note()
 	return left
@@ -3329,7 +3300,6 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 		last_cause = cause   # для надписи на могилке (Graves)
 	hp -= amount
 	invuln = 0.6
-	stats_changed.emit()
 	if sleeping:
 		wake_up(false)
 		_notify("Ай! Котика разбудили", Color(1.0, 0.7, 0.6))
@@ -3383,7 +3353,6 @@ func drop_hotbar_bag() -> ItemEntity:
 	if bag.is_empty():
 		return null
 	inv.changed.emit()
-	stats_changed.emit()
 	var e: ItemEntity = ItemEntity.new()
 	e.bag = bag
 	e.item_id = int(bag[0][0])
@@ -3414,11 +3383,6 @@ func respawn_at(pos: Vector2) -> void:
 	_regen = 0.0
 	# Зажатая до смерти X не должна снять машину на первом кадре после респауна.
 	_x_prev = _key(KEY_X)
-	stats_changed.emit()
-
-
-func _sfx(n: String, v: float = 0.0, p: float = 1.0) -> void:
-	_sfx_here(n, v, p)
 
 
 ## Раскладка частей фигуры в локальных координатах героя (issue #58).
@@ -3791,7 +3755,6 @@ func load_state(d: Dictionary) -> void:
 	if camera != null:
 		camera.reset_smoothing()
 	inv.changed.emit()
-	stats_changed.emit()
 	queue_redraw()
 
 
@@ -4080,7 +4043,6 @@ func net_apply_own(d: Dictionary) -> void:
 	var new_hp: float = float(d["hp"]) * max_hp()
 	if absf(new_hp - hp) > 0.01:
 		hp = new_hp
-		stats_changed.emit()
 	hiding = (flags & NetCodec.OF_HIDING) != 0
 	hide_timer = float(d["hide_timer"])
 	emp_cd = float(d["emp_cd"])
@@ -4108,7 +4070,6 @@ func net_apply_own(d: Dictionary) -> void:
 	elif dead and not now_dead:
 		dead = false
 		_stun = 0.0
-		stats_changed.emit()
 		net_respawned.emit()
 
 

@@ -34,8 +34,6 @@ enum Tone { OK, WARN, BAD, DIM, ERR, INFO }
 ## Хост: дальше этого (px) от сундука команды с ним не принимаются (E открывает с 40 px;
 ## запас — на движение за время пути команды).
 const CHEST_REACH: float = 72.0
-## Ближе этого (px) к станку крафт станка загружает в него сырьё (как в панели).
-const STATION_REACH: float = 90.0
 ## Хост: опрос открытых сундуков (ленты, манипуляторы, свой герой хоста), с.
 const POLL_SEC: float = 0.25
 ## Хост: повтор «открыть» тому же игроку для того же сундука не чаще, мс (E держат).
@@ -253,15 +251,6 @@ static func select(p: Player, i: int) -> void:
 
 
 # ------------------------------------------------------------------ КРАФТ
-
-## Станок рядом с героем. Плавильни и верстака больше нет (#170) — всегда null.
-static func near_machine(p: Player, kind: String) -> MachineBase:
-	if p == null:
-		return null
-	for m in World.machines.values():
-		if m.kind == kind and m.global_position.distance_to(p.global_position) < STATION_REACH:
-			return m
-	return null
 
 
 ## Хост: можно ли сделать рецепт этому герою. {code: ok|locked|far|missing, near, reason}.

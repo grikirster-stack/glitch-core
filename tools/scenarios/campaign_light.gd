@@ -242,32 +242,6 @@ func _card_is(text: String) -> bool:
 	return _card_text() == text
 
 
-## Эхо этой главы (безвредное). Чужих фантомов в сценарии нет.
-func _chapter_echo() -> Node:
-	for n in get_tree().get_nodes_in_group("phantom"):
-		if is_instance_valid(n) and bool(n.get("harmless")):
-			return n
-	return null
-
-
-## Клеток до красного луча (по центрам). Горелка станции тоже красная —
-## её не считаем, эхо идёт к лучу метки. Нет луча — большое число.
-func _dist_to_beam(pos: Vector2, mark: Vector2i) -> float:
-	if World.beams == null:
-		return 999.0
-	var best: float = 999.0
-	var here: Vector2i = World.world_to_cell(pos)
-	for c in World.beams.cells.keys():
-		if int(World.beams.cells[c]) & Beams.R == 0:
-			continue
-		if absi(c.x - mark.x) > 1:
-			continue
-		var d: float = Vector2(here - c).length()
-		if d < best:
-			best = d
-	return best
-
-
 ## Эхо не пришло к лучу — этап всё равно закрывается, солнце не стоит вечно (#215).
 func _fire_timeout() -> void:
 	if not _started("fire"):
@@ -302,20 +276,6 @@ func _fire_timeout() -> void:
 	ok("глава не висит, если эхо не дошло до луча", closed and mission.result == Mission.Result.WON,
 			"за %.1f с, итог %d" % [waited, mission.result])
 	ok("таймаут этапа конечный", waited < 40.0, "%.1f с" % waited)
-
-
-## Текст, который карточка покажет по текущим целям главы (HUD режет до 6 слов).
-func _card_of(m: Mission) -> String:
-	if m == null:
-		return ""
-	for g in m.goals:
-		var have: int = int(g.get("have", 0))
-		var need: int = int(g.get("need", 1))
-		if have < need:
-			return HUD._card_words(String(g.get("text", "")), HUD.CARD_WORDS)
-	if m.goals.is_empty():
-		return ""
-	return HUD._card_words(String(m.goals[0].get("text", "")), HUD.CARD_WORDS)
 
 
 func _slot(id: int) -> int:

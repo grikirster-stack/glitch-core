@@ -536,26 +536,6 @@ func _chest_take(chest: Chest, id: int, n: int) -> bool:
 	return false
 
 
-func _saw(text: String) -> bool:
-	var hud = UI.hud if UI != null else null
-	if hud == null:
-		return false
-	for n in hud.notes:
-		if str(n.get("text", "")) == text:
-			return true
-	return false
-
-
-func _note_dump() -> String:
-	var hud = UI.hud if UI != null else null
-	if hud == null:
-		return "hud нет"
-	var out: PackedStringArray = PackedStringArray()
-	for n in hud.notes:
-		out.append(str(n.get("text", "")))
-	return ", ".join(out)
-
-
 func _ground(id: int) -> int:
 	var n: int = 0
 	for c in get_tree().get_nodes_in_group("items"):

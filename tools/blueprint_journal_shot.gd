@@ -103,8 +103,6 @@ func _run() -> void:
 	ui.get("hud").set("notes", [])
 	ui.get("hud").set("hint_text", "")
 	ui.get("hud").set("tutorial_text", "")
-	ui.get("hud").set("power_gen", null)
-	ui.get("hud").set("power_text", "")
 	ui.toggle_journal()
 	var journal: Control = ui.get("journal")
 	if journal == null or not journal.visible:

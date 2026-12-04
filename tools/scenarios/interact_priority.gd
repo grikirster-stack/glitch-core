@@ -28,7 +28,6 @@ func run() -> void:
 	if t.x < 0:
 		finish()
 		return
-	ok("терминал базы читается без ТЭЦ", Game.is_powered(World.cell_to_world(t)))
 
 	# Слева от терминала у базы пусто: герой — в соседней клетке, сундук — через одну.
 	var stand: Vector2i = t + Vector2i(-1, 0)

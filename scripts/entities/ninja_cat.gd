@@ -20,7 +20,6 @@ enum St { RUN, WINDUP, FREED }
 const LOOK_PARTS: Array = [3, 4, 2, 3]
 const MASK: Color = Color("#24202C")
 const BAND: Color = Color("#D8283A")
-const BAND_D: Color = Color("#A01828")
 const GLINT: Color = Color("#FFFFFF")
 ## Глаза заколдованного ниндзя (отзыв «глаза у ниндзя»: у чёрного котика тёмные глаза на
 ## тёмной шерсти пропадали): светлая прорезь и зрачок цвета глюка, ночью светится

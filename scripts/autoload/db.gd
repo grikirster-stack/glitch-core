@@ -563,10 +563,6 @@ func item_legacy(id: int) -> bool:
 	return bool(item_def(id).get("legacy", false))
 
 
-func item_fuel(id: int) -> int:
-	return int(item_def(id).get("fuel", 0))
-
-
 ## Еда (docs/cats.md): сколько здоровья даёт, 0 — не ест. ПКМ с ней в руке — съесть.
 const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0, IDs.I.MUSHROOM: 15.0,
 		IDs.I.PIE: 50.0}

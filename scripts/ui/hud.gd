@@ -25,19 +25,11 @@ extends Control
 ##    размера фабрики. Пересчёт — когда игрок сдвинулся или изменилось число
 ##    построек, и не реже HINT_RECHECK_SEC.
 ##
-## Карточка «Сейчас», обучение и мощность (ADR-001 § 4.1, § 4.3, § 4.7; #34, #160):
+## Карточка «Сейчас» и обучение (ADR-001 § 4.1, § 4.3; #34, #160):
 ##  * карточка этапа цели (Game.objective_stage, #32): одна невыполненная цель —
 ##    картинка, ≤ 6 слов, счётчик. Строки собираются раз в STATE_RECHECK_SEC
 ##    (и сразу по Game.objective_changed / brownout_changed), в ключ — хеш текста
 ##    и отдельно иконка, have/need, видимость маркера;
-##  * индикатор мощности: генератор под курсором, иначе ближайший в окне
-##    ±POWER_SCAN_CELLS × ±POWER_SCAN_ROWS клеток вокруг игрока (окно
-##    сканируется тем же шагом STATE_RECHECK_SEC и только если игрок сменил
-##    клетку или число построек изменилось; курсор — одна выборка из словаря за
-##    кадр); в ключ — нагрузка и выход с шагом 0.1;
-##  * «под питанием ли терминал» — Game.is_powered перебирает все генераторы,
-##    поэтому ответ кэшируется на шаг STATE_RECHECK_SEC, а без единого
-##    работающего генератора не спрашивается вовсе;
 ##  * отсчёт до ночи в сумерках — целые секунды в ключе (перерисовка раз в секунду);
 ##  * вентиляции и решётки (#31, World.vents_sealed) на миникарте — только под
 ##    открытым туманом; решётки сверяются раз в MAP_CHECK_SEC, сломанная
@@ -51,15 +43,8 @@ const MAP_CHECK_SEC: float = 1.0
 ## или снять прямо под ним.
 const HINT_RECHECK_SEC: float = 0.25
 ## Радиусы подсказок — радиусы E у героя (Player.E_*): цель выбирает Player.interact_target.
-## Трекер цели, обучение и выбор генератора пересчитываются так часто, с.
+## Трекер цели и обучение пересчитываются так часто, с.
 const STATE_RECHECK_SEC: float = 0.25
-## Окно поиска «ближайшего» генератора вокруг игрока, клеток: по горизонтали —
-## радиус ТЭЦ (8), по вертикали — уровень пола ±3 (генераторы стоят рядом с героем).
-const POWER_SCAN_CELLS: int = 8
-const POWER_SCAN_ROWS: int = 3
-## Генератор под курсором выбирается, если он в досягаемости игрока (Player.REACH;
-## сам класс Player здесь не трогаем — цикл зависимостей).
-const CURSOR_GEN_REACH: float = 5.6 * 16.0
 ## Прямоугольник миникарты: слева от правого края и сверху (логические px слоя UI).
 const MAP_SIZE: Vector2i = Vector2i(186, 52)
 const MAP_OFFSET: Vector2 = Vector2(194, 46)
@@ -105,7 +90,6 @@ const MARK_W: float = 2.0
 var player = null   ## Ссылка на игрока без статического типа (иначе цикл зависимостей).
 var notes: Array = []          ## [{text, color, ttl}]
 var damage_flash: float = 0.0
-var panel_alpha: float = 0.0
 ## Текущая подсказка внизу экрана ("" — нет). Читают сценарии.
 var hint_text: String = ""
 ## Строка налёта (#316). Плашка показывает её, пока цель E не важнее.
@@ -115,7 +99,6 @@ var raid_cell: Vector2i = Vector2i(-1, -1)
 
 # ------------------------------------------- ТЕКСТЫ ПОДСКАЗОК (читают сценарии)
 const HINT_TERMINAL: String = "[E] — прочитать терминал (держи)"
-const HINT_TERMINAL_NO_POWER: String = "Терминал: нет питания — поставьте рядом ТЭЦ"
 const HINT_BEACON: String = "[E] — запустить ядро (удерживать 3 с)"
 const HINT_BEACON_WAIT: String = "Рано запускать — ядро на месте"
 const HINT_BEACON_ARCS: String = "Не хватает дуг — запуск по [E]"
@@ -136,20 +119,11 @@ const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в �
 ## встаёт на это место сама, едва топливо окажется в лапе.
 const HINT_BURNER_SWITCH: String = "[E] — включить или выключить горелку"
 const HINT_ACCUMULATOR: String = "[E] — накопитель: копить / отдавать"
-const HINT_SOLAR_SWITCH: String = "[E] — рубильник генератора (вкл/выкл)"
-## Подсказка управления на телефоне (#149); на ПК — CONTROLS_CAPS картинками клавиш.
-const CONTROLS_TOUCH: Array = [
-	"Джойстик — идти, вверх — прыжок   » — бег   щипок — зум",
-	"Тап к стене — копать / бить   блок в хотбаре — строить",
-	"«меню» или «Назад» — пауза и сохранение   I — инвентарь",
-]
 ## Явный забор: [X] на ПК, тап по этой плашке на телефоне. Не ЛКМ и не тап по миру.
 const HINT_PICKUP: String = "[X] — забрать: %s"
 const HINT_PICKUP_BURNER: String = "[X] — забрать горелку · [E] — рубильник"
 ## После забора предмет в руке: куда его ставить. Ставит ПКМ, не ЛКМ.
 const HINT_PLACE: String = "ПКМ — поставить"
-## Тач-плашка короче десктопа. «Забрать» — кнопка: тап по плашке, не по машине.
-const TOUCH_PICKUP: String = "Забрать: %s"
 const TOUCH_PICKUP_BURNER: String = "Забрать горелку"
 const TOUCH_PLACE: String = "Тапни клетку — поставить"
 const TOUCH_BURNER_FUEL: String = "Забрать · Тап — топка"
@@ -159,14 +133,11 @@ const TOUCH_BURNER_SWITCH: String = "Забрать горелку · Тап —
 ## CONTROLS_TOUCH на экране больше не рисуется — три строки закрывали карточку.
 const TOUCH_HINTS: Dictionary = {
 	HINT_TERMINAL: "[E] — прочитать терминал",
-	HINT_TERMINAL_NO_POWER: "Терминал: нет питания — нужна ТЭЦ",
 	HINT_BEACON: "[E] — запустить ядро",
 	HINT_BEACON_WAIT: "Рано запускать",
 	HINT_BEACON_ARCS: "Не хватает дуг",
 	HINT_BEACON_HOLD: "Отсчёт идёт",
 	HINT_CHEST: "[E] — открыть сундук",
-	HINT_GEN_COAL: "[E] — уголь в ТЭЦ",
-	HINT_GEN_SWITCH: "[E] — рубильник ТЭЦ",
 	HINT_BURNER_FUEL: TOUCH_BURNER_FUEL,
 	HINT_BURNER_SWITCH: TOUCH_BURNER_SWITCH,
 	HINT_PICKUP_BURNER: TOUCH_PICKUP_BURNER,
@@ -175,8 +146,6 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_PICKUP_CORE: TOUCH_PICKUP_CORE,
 	HINT_PLACE: TOUCH_PLACE,
 	HINT_ACCUMULATOR: "[E] — накопитель",
-	HINT_SOLAR_SWITCH: "[E] — рубильник",
-	HINT_INSERTER: "[E] — фильтр",
 	HINT_HIDING: "[V] — вылезти",
 	HINT_REPAIR: "[E] — починить",
 	HINT_LOAD: "[E] — загрузить",
@@ -368,17 +337,16 @@ const HINT_GLIDE_FW: String = "[F] — фейерверк: вверх! · [W]/[S
 const HINT_FW_TAKEOFF: String = "[F] — взлететь на фейерверке"
 const HINT_FW_SALUTE: String = "[F] или ПКМ — салют!"
 
-## Цепочка обучения: шаги по порядку, TUT_DONE — пройдена (строка скрыта).
-enum Tut { DIG, CRAFT, PLACE, POWER, TERMINAL, DONE }
+## Цепочка обучения: шаги по порядку, DONE — пройдена (строка скрыта).
+enum Tut { DIG, CRAFT, PLACE, TERMINAL, DONE }
 ## Горелка — рецепт db.gd: 4 камня и 2 глины. Шаг «копай» считает оба (раньше —
 ## 6 хлама от снятой ТЭЦ: ребёнок с готовым набором копал лишний хлам).
 const TUT_STONE: int = 4
 const TUT_CLAY: int = 2
-## Номер шага на плашке «N/4». POWER снят (#170) и не показывается: без этой
-## таблицы шаг «терминал» выходил «5/4».
+## Номер шага на плашке «N/4».
 const TUT_NUM: Dictionary = {Tut.DIG: 1, Tut.CRAFT: 2, Tut.PLACE: 3, Tut.TERMINAL: 4}
 
-# ---------------------------------- КАРТОЧКА «СЕЙЧАС» / ОБУЧЕНИЕ / МОЩНОСТЬ (читают сценарии)
+# ---------------------------------- КАРТОЧКА «СЕЙЧАС» / ОБУЧЕНИЕ (читают сценарии)
 ## Этап цели (1..3). Старые поля трекера больше не рисуются — их читает замер сети.
 var tracker_stage: int = 1
 var tracker_title: String = ""
@@ -427,17 +395,6 @@ var tutorial_text: String = ""
 ## Секунд до ночи (целые, вверх) в сумерках; -1 — не сумерки.
 var night_countdown: int = -1
 var _countdown_font: int = 18
-## Генератор индикатора мощности (под курсором или ближайший), null — нет.
-var power_gen = null
-## Строка индикатора мощности ("" — индикатора нет).
-var power_text: String = ""
-## Что показывает индикатор: нагрузка и выход ×10, флаги (= ключ [42..44]).
-var power_load_x10: int = 0
-var power_out_x10: int = 0
-var power_flags: int = 0
-const POWER_ON: int = 1
-const POWER_OVER: int = 2
-const POWER_NO_FUEL: int = 4
 
 # ---------------------------------------------- СЧЁТЧИКИ (для замеров)
 ## Время в _process и всех _draw слоёв HUD, мкс (tools/hud_probe.gd).
@@ -447,7 +404,6 @@ var stat_frames: int = 0
 var stat_redraws: int = 0
 var stat_map_redraws: int = 0
 var stat_map_bakes: int = 0
-var stat_cross_redraws: int = 0
 ## Разбивка stat_us для hud_probe: миникарта (_update_map + слой) и подсказки,
 ## трекер, обучение, выбор генератора.
 var stat_map_us: int = 0
@@ -456,11 +412,6 @@ var stat_hint_us: int = 0
 ## Терминал руины рисуется, только если его клетка уже открыта туманом.
 var stat_map_vents: int = 0
 var stat_map_grates: int = 0
-var stat_map_terminals: int = 0
-## Сколько раз сканировались клетки вокруг игрока в поисках генератора.
-var stat_power_scans: int = 0
-## Сколько раз перерисован слой рамки интерактива (ADR-003 § 3.2).
-var stat_mark_redraws: int = 0
 ## Рамка интерактива на экране (пустая — объекта рядом нет). Читают сценарии.
 var mark_rect: Rect2i = Rect2i()
 ## Доля удержания, нарисованная последний раз: перерисовываем рамку, только
@@ -527,13 +478,9 @@ var _hint_cell: Vector2i = Vector2i(-1, -1)   ## клетка под курсо�
 var _mark_world: Rect2 = Rect2()
 var _state_t: float = 0.0
 var _state_hash: int = 0
-var _power_cursor: Vector2i = Vector2i(-9999, -9999)
-var _power_near = null          # ближайший генератор по последнему сканированию
 var _last_game_time: float = 0.0
 var _vent_sig: int = -1
-var _scan_cell: Vector2i = Vector2i(-9999, -9999)
 var _scan_machines: int = -1
-var _term_power: Dictionary = {}   # клетка терминала → под питанием (кэш на шаг)
 ## Вводное обучение на телефоне пройдено: игрок пошёл, копнул, построил или спрятался,
 ## либо прошло INTRO_TIME. На ПК не используется.
 var _intro_done: bool = false
@@ -687,17 +634,7 @@ func _fill_key() -> void:
 	_ensure_layout()   # #159: раскладка сменилась (размер, тач-кнопки, строки) — перерисовать
 	_key[62] = _lay_sig
 	_key[39] = night_countdown
-	# Питания нет (#170): ключ [40..44] остаётся нулём, длина не сдвигается.
-	_key[40] = 0
-	power_gen = null
-	power_text = ""
-	power_load_x10 = 0
-	power_out_x10 = 0
-	power_flags = 0
-	_key[41] = 0
-	_key[42] = 0
-	_key[43] = 0
-	_key[44] = 0
+	# Ячейки ключа [40..44] свободны (там был индикатор мощности): они всегда 0.
 	_key[45] = 1 if Game.is_night() else 0    # скобки опасности и метка суток (V6)
 	# Карточка «Сейчас» (#160): иконка, счётчик и виден ли маркер. Текст — в _state_hash.
 	_key[63] = card_icon + (100 if card_mix else 0)
@@ -881,15 +818,14 @@ func _compute_hint(_pos: Vector2) -> String:
 		return HINT_FW_TAKEOFF if player.has_elytra() else HINT_FW_SALUTE
 	# Валится с ног — важнее всего, кроме самой лежанки рядом.
 	if player.fatigue >= Balance.FATIGUE_EXHAUSTED and not player.sleeping:
-		var tgb: Dictionary = player.interact_target(_terminal_powered)
+		var tgb: Dictionary = player.interact_target()
 		if String(tgb.get("kind", "")) != player.ET_BED:
 			return HINT_SLEEPY
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
 	# Цель E выбирает сам герой (Player.interact_target, #116): подсказка и рамка
 	# — у того объекта, который сработает по E (под курсором, иначе ближайший).
-	# Питание терминалов — через кэш HUD (_terminal_powered).
-	var tg: Dictionary = player.interact_target(_terminal_powered)
+	var tg: Dictionary = player.interact_target()
 	# Курсор на своей машине, а в руке предмет: E у неё ничего не делает, но [X]
 	# (и плашка «Забрать» на телефоне) забирает и с полной рукой. Без этой строки
 	# забор было не найти: «поставили два смесителя, а убрать не получается»
@@ -917,8 +853,6 @@ func _compute_hint(_pos: Vector2) -> String:
 	# Виды цели — константы Player.ET_*, через экземпляр (класс Player здесь не
 	# называем — цикл зависимостей).
 	var kind: String = String(tg["kind"])
-	if kind == player.ET_TERMINAL_OFF:
-		return HINT_TERMINAL
 	if kind == player.ET_RENTAL:
 		_hint_target = _cell_rect(tg["cell"])
 		# Телефон: плашка «Забрать прокат» (тап — в руку), взять напрокат — кнопка [E],
@@ -1096,16 +1030,6 @@ func _dismantle_tail(m) -> String:
 ## Клетка мира как прямоугольник в мировых px (для рамки интерактива).
 static func _cell_rect(c: Vector2i) -> Rect2:
 	return Rect2(Vector2(c * World.TILE), Vector2(World.TILE, World.TILE))
-
-
-## Подсказка у терминала. Питания нет (#170): терминал читается всегда.
-func terminal_hint(_t: Vector2i) -> String:
-	return HINT_TERMINAL
-
-
-## Терминал доступен без ТЭЦ (#170). Кэш шага оставлен, чтобы не звать мир каждый кадр.
-func _terminal_powered(_t: Vector2i) -> bool:
-	return true
 
 
 ## Подсказка у горелки: топливо в руке — топка, пустая рука — рубильник (#164).
@@ -2281,7 +2205,6 @@ func _draw_map_layer() -> void:
 	for t in ruin_terms:
 		var tp: Vector2 = (r.position + Vector2((float(t.x) + 0.5) * sx, (float(t.y) + 0.5) * sy)).floor()
 		c.draw_rect(Rect2(tp - Vector2(1, 1), Vector2(3, 3)), C_BIO)
-	stat_map_terminals = ruin_terms.size()
 	# Значок деревни — только когда её место открыто: иначе миникарта подсказывает
 	# спрятанный Мурград (docs/hidden_village.md) раньше, чем ребёнок его нашёл.
 	if village_on_map():
@@ -2559,7 +2482,6 @@ func _draw_raid_map_dot(c: CanvasItem) -> void:
 
 func _draw_world_mark() -> void:
 	var t0: int = Time.get_ticks_usec()
-	stat_mark_redraws += 1
 	_sync_mark_rect()
 	var zoom: float = get_viewport().get_canvas_transform().get_scale().x
 	if zoom < 0.01:
@@ -2629,7 +2551,6 @@ static func _cell_screen_rect(xf: Transform2D, c: Vector2i) -> Rect2i:
 
 
 func _draw_cross_layer() -> void:
-	stat_cross_redraws += 1
 	# Курсор и рамки — в px холста; слой рисует в логических, размер прицела не растёт с коэффициентом.
 	var k: float = 1.0 / UI.ui_scale
 	if _dig_rect.size != Vector2i.ZERO:
@@ -2979,38 +2900,6 @@ func _hint_row(grabs: Array, y: float, need: float, hgt: float, prefer_x: float)
 	var gap_r: Rect2 = _grab_gap_slot(grabs, y, y + hgt, need, hgt)
 	if gap_r.has_area():
 		return Rect2(gap_r.position.x, y, need, hgt)
-	return Rect2()
-
-
-func _grab_free_slot(grabs: Array, band: float, top: float, need: float, hgt: float) -> Rect2:
-	var w: float = size.x
-	var y: float = top - hgt
-	while y + 0.5 >= band:
-		var lo: float = PAD
-		var hi: float = w - PAD
-		for g in grabs:
-			var c: Vector2 = g["c"]
-			var rad: float = float(g["r"])
-			var dy: float = 0.0
-			if c.y < y:
-				dy = y - c.y
-			elif c.y > y + hgt:
-				dy = c.y - (y + hgt)
-			if dy >= rad:
-				continue
-			var dx: float = sqrt(rad * rad - dy * dy)
-			var left: float = c.x - dx
-			var right: float = c.x + dx
-			if right <= lo or left >= hi:
-				continue
-			if c.x >= (lo + hi) * 0.5:
-				hi = minf(hi, left)
-			else:
-				lo = maxf(lo, right)
-		if hi - lo + 0.5 >= need:
-			var x: float = clampf((w - need) * 0.5, lo, hi - need)
-			return Rect2(x, y, need, hgt)
-		y -= 1.0
 	return Rect2()
 
 
@@ -3901,26 +3790,6 @@ func _card_pick_row(line_h: float, need: float, band: float, floor_y: float, L: 
 	return Rect2()
 
 
-func _card_clear_rect(y: float, line_h: float, cw: float, need: float, avoid: Array, grabs: Array, lo: float, hi: float) -> Rect2:
-	var cx: float = clampf((size.x - cw) * 0.5, lo, maxf(lo, hi - cw))
-	var cr: Rect2 = Rect2(cx, y, cw, line_h)
-	if not _card_blocked(cr, avoid, grabs):
-		return cr
-	var gap: Rect2 = _card_x_gap(y, line_h, need, avoid, grabs, lo, hi)
-	if not gap.has_area():
-		return Rect2()
-	if gap.size.x + 0.5 >= cw:
-		cx = clampf(cx, gap.position.x, gap.end.x - cw)
-		cr = Rect2(cx, y, cw, line_h)
-	elif gap.size.x + 0.5 >= need:
-		cr = Rect2(gap.position.x, y, minf(gap.size.x, cw), line_h)
-	else:
-		return Rect2()
-	if _card_blocked(cr, avoid, grabs):
-		return Rect2()
-	return cr
-
-
 ## Высота занята плашкой или хотбаром: туда полосу не опускаем.
 func _card_row_blocked(y: float, line_h: float, L: Dictionary) -> bool:
 	var row: Rect2 = Rect2(0.0, y, size.x, line_h)
@@ -3929,11 +3798,6 @@ func _card_row_blocked(y: float, line_h: float, L: Dictionary) -> bool:
 	if L.has("hotbar") and row.intersects(L["hotbar"]):
 		return true
 	return false
-
-
-## Силуэт игрока в центре логического холста. Тот же прямоугольник, что в тесте.
-func _player_silhouette() -> Rect2:
-	return Rect2(size * 0.5 - Vector2(24, 32), Vector2(48, 64))
 
 
 func _card_blocked(r: Rect2, avoid: Array, grabs: Array) -> bool:
@@ -4694,13 +4558,6 @@ func _draw() -> void:
 	stat_us += Time.get_ticks_usec() - t0
 
 
-## Ширина карточки: иконка и текст заголовка (не уже счётчика). На ПК формула прежняя
-## (иконка 48, зазор 8, заголовок title). На телефоне иконка 32, зазор 12, body/small.
-## Потолок по карте считает вызывающий.
-func _card_width_line() -> float:
-	var line: String = _card_line_text() if UI.touch_on else card_text
-	return CARD_LINE_PAD + CARD_ICON_LINE + CARD_LINE_PAD + _tw(line, UI.FONT["small"]) + CARD_LINE_PAD
-
 ## Нужна ли подсказка управления. В «Первом рейсе» — только в первой главе: дальше ребёнок
 ## клавиши уже знает, а плашка 22 секунды закрывала середину экрана в начале каждой главы.
 func _controls_wanted() -> bool:
@@ -5286,9 +5143,9 @@ func _draw_brackets(w: float, h: float) -> void:
 # ------------------------------------------------------------ СЕТЬ: КОМАНДА (ADR-002 § 4.7–4.8, MP-J #95)
 ## Список товарищей под миникартой (ник цветом скафандра, здоровье, огонёк
 ## переклички, «погиб»), строка переклички и маячки товарищей на миникарте.
-## Маячок товарища — только если он ближе MP_TEAM_RADIO_TILES клеток к своему герою
-## или в радиусе питания работающего генератора («маячок скафандра питается от сети
-## базы»); двойника на карте нет никогда — он не герой. Состав и маячки — раз в
+## Маячок живого товарища виден всегда (правило «не дальше 20 клеток или в зоне
+## питания» ушло вместе с питанием, #170: зона питания была везде); двойника на карте
+## нет никогда — он не герой. Состав и маячки — раз в
 ## STATE_RECHECK_SEC; в ключ — число товарищей, счётчик событий NetTeam, секунды
 ## переклички, подпись ников и по товарищу hp, флаги, вид. Без товарищей (одиночная
 ## игра) раздел не работает, ключ [46..61] — нули.
@@ -5309,13 +5166,9 @@ var _team_dots: PackedInt32Array = PackedInt32Array()       ## x, y (px мини
 var _team_dots_new: PackedInt32Array = PackedInt32Array()
 
 
-## Маячок этого товарища на миникарте по правилу § 4.7 (для сценариев).
+## Есть ли маячок этого товарища на миникарте: живой товарищ — есть (для сценариев).
 func team_beacon_rule(h) -> bool:
-	if h == null or not is_instance_valid(h) or h.dead or player == null:
-		return false
-	var pos: Vector2 = h.global_position
-	return player.global_position.distance_to(pos) <= Balance.MP_TEAM_RADIO_TILES * World.TILE \
-			or Game.is_powered(pos)
+	return h != null and is_instance_valid(h) and not h.dead and player != null
 
 
 func _update_team(delta: float) -> void:
@@ -5425,4 +5278,3 @@ func _draw_team(font: Font, w: float) -> void:
 			draw_rect(Rect2(x + 168, ry + 6, 8, 8), Avatar.ROLLCALL_GREEN)
 		elif not m.dead and win > 0:
 			draw_rect(Rect2(x + 168, ry + 6, 8, 8), Avatar.ROLLCALL_RED)
-

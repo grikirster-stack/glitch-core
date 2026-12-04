@@ -434,16 +434,6 @@ func _pharos_hurt() -> bool:
 	return float(m.hp) < float(_hp0[c]) - 0.5
 
 
-func _building_hurt() -> bool:
-	for c in _hp0:
-		var m = World.machines.get(c)
-		if m == null or not is_instance_valid(m):
-			return true
-		if float(m.hp) < float(_hp0[c]) - 0.5:
-			return true
-	return false
-
-
 func _snapshot_hp() -> void:
 	_hp0.clear()
 	for c in World.machines:

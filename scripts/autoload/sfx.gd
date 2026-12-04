@@ -181,14 +181,6 @@ func loop_stop(handle: int) -> void:
 	_refresh_loops()
 
 
-## Глушит все эмиттеры (или только с этим именем).
-func loop_stop_all(id: String = "") -> void:
-	for h in _loops.keys():
-		if id == "" or String(_loops[h]["name"]) == id:
-			_loops.erase(h)
-	_refresh_loops()
-
-
 ## Сколько эмиттеров заведено.
 func loop_count() -> int:
 	return _loops.size()

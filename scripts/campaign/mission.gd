@@ -362,11 +362,6 @@ func _dark_vent() -> Vector2i:
 	return dark if dark.x >= 0 else best
 
 
-## Сколько фантомов ещё впереди: запланированы, телеграф идёт или они в мире.
-func threats_left() -> int:
-	return _waves.size() + Threat.pending.size() + get_tree().get_nodes_in_group("phantom").size()
-
-
 func _tick_waves(delta: float) -> void:
 	if _waves.is_empty():
 		return

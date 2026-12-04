@@ -57,13 +57,9 @@ var _frame_max_ms: float = 0.0
 var _frame_slow: int = 0
 
 var mine_cell: Vector2i = Vector2i.ZERO
-var drill_cell: Vector2i = Vector2i.ZERO
 var chest_cell: Vector2i = Vector2i.ZERO
 var gen_cell: Vector2i = Vector2i.ZERO
 var smelter_cell: Vector2i = Vector2i.ZERO
-var prod_chest_cell: Vector2i = Vector2i.ZERO
-var assembler_cell: Vector2i = Vector2i.ZERO
-var prod_chest2_cell: Vector2i = Vector2i.ZERO
 var water_hole: Vector2i = Vector2i(-1, -1)
 var water_src: Vector2i = Vector2i(-1, -1)
 var _anim_wait_ms: int = 0

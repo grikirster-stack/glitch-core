@@ -14,7 +14,6 @@ const METAL: Color = Color("#E9E2D0")
 const METAL_D: Color = Color("#B8B0A0")
 const METAL_DD: Color = Color("#7E7668")
 const SEAT: Color = Color("#E8483A")
-const SEAT_D: Color = Color("#B8302A")
 const SCREEN: Color = Color("#1E2A3A")
 const HAZARD_Y: Color = Color("#F2C230")
 

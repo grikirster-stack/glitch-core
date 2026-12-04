@@ -13,10 +13,8 @@ extends Node2D
 ##    #27) вентиляция «выдыхает» VENT_TELEGRAPH секунд; в сумерках (§ 4.1)
 ##    видимые незапечатанные вентиляции слегка курятся. Клубы — те же словари
 ##    с жёстким лимитом MAX_STEAM, узлов не создаём;
-##  * дуга турели — spawn_arc(from, to): ломаная молния на ARC_LIFE секунд по
-##    глобальному сигналу World.turret_fired (#31). Турель шлёт ещё и свой
-##    Turret.fired с теми же точками — на него НЕ подписываемся (иначе дуга
-##    двойная, и пришлось бы цепляться к каждой турели).
+##  * дуга маяка — spawn_arc(from, to, цвет): ломаная молния на ARC_LIFE секунд по
+##    глобальному сигналу World.pharos_fired (#167).
 
 # ------------------------------------------------------------ ЛИМИТЫ
 ## Максимум источников света, нарисованных за один кадр. В мире их тысячи,
@@ -31,8 +29,6 @@ const MAX_CHIPS: int = 160
 const MAX_RINGS: int = 48
 ## Максимум живых взмахов.
 const MAX_SLASHES: int = 32
-## Максимум кругов оверлея питания за кадр.
-const MAX_POWER_RINGS: int = 32
 ## Максимум клубов пара и одновременно «дышащих» вентиляций.
 const MAX_STEAM: int = 120
 const MAX_STEAM_VENTS: int = 16
@@ -209,7 +205,6 @@ func _ready() -> void:
 	queue_redraw()
 	_stats_on = OS.get_cmdline_user_args().has(STATS_FLAG)
 	Threat.vent_warning.connect(spawn_vent_steam)
-	World.turret_fired.connect(_on_turret_fired)
 	World.pharos_fired.connect(_on_pharos_fired)
 
 
@@ -445,7 +440,7 @@ func _puff(pos: Vector2, strength: float) -> void:
 	peak_steams = maxi(peak_steams, steams.size())
 
 
-## Дуга турели (#31): ломаная молния от ствола к цели.
+## Дуга выстрела: ломаная молния от маяка к цели.
 func spawn_arc(from: Vector2, to: Vector2, color: Color = Color(0.55, 0.92, 1.0)) -> void:
 	stat_arcs += 1
 	if arcs.size() >= MAX_ARCS:
@@ -468,12 +463,7 @@ static func is_vent_sealed(cell: Vector2i) -> bool:
 	return World.is_vent_sealed(cell)
 
 
-## Выстрел турели (World.turret_fired, #31): дуга от ствола к цели.
-func _on_turret_fired(from: Vector2, to: Vector2) -> void:
-	spawn_arc(from, to)
-
-
-## Выстрел маяка (World.pharos_fired, #167): та же дуга, цвет луча.
+## Выстрел маяка (World.pharos_fired, #167): дуга цвета луча.
 func _on_pharos_fired(from: Vector2, to: Vector2, color: Color) -> void:
 	spawn_arc(from, to, color)
 

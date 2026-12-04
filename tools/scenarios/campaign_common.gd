@@ -58,10 +58,6 @@ func wait_stage(st: int, timeout: float) -> bool:
 		return mission.stage >= st or mission.result != Mission.Result.RUNNING, timeout)
 
 
-## Поставить постройку в клетку рядом с базой (как игрок — в пустую клетку).
-func build_at(kind: String, c: Vector2i, opts: Dictionary = {}) -> MachineBase:
-	return CampaignBase.put(kind, c, opts)
-
 # ------------------------------------------------------------------ НОЧЬ: БОЙ
 ## Бой бота на ночи главы (ADR-005 § 9.1): общий для campaign_nights и прохождений.
 

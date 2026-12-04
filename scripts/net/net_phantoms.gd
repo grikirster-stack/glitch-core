@@ -45,7 +45,6 @@ var _buf: Dictionary = {}         ## номер → Array[{t, pos, vel, row}]
 var cat_puppet: RainbowCat = null
 var _cat_buf: Array = []
 var _cat_id: int = 0
-var _cat_spawned: bool = false
 var _cat_sent: bool = false       ## хост: кадр кота уходил прошлым тактом
 ## Ночные птицы: хост шлёт Msg.BIRDS тем же тактом; клиент — марионетки по номеру.
 var bird_puppets: Dictionary = {}
@@ -76,7 +75,6 @@ func _begin() -> void:
 	_buf.clear()
 	_cat_buf.clear()
 	_cat_id = 0
-	_cat_spawned = false
 	_cat_sent = false
 	_birds_sent = false
 	_mobs_sent = false
@@ -212,12 +210,10 @@ func _host_cat() -> void:
 		cat.net_id = _next_id
 		_next_id = _next_id % 0xFFFF + 1
 		_send_all(NetCodec.encode_spawn(NetCodec.Ent.CAT, cat.net_id, {"pos": cat.global_position}))
-		_cat_spawned = true
 		stats["spawn"] = int(stats["spawn"]) + 1
 	elif not up and _cat_id != 0:
 		_send_all(NetCodec.encode_despawn(NetCodec.Ent.CAT, _cat_id))
 		_cat_id = 0
-		_cat_spawned = false
 		stats["despawn"] = int(stats["despawn"]) + 1
 	if up:
 		_cat_id = cat.net_id
@@ -372,7 +368,6 @@ func _process(_delta: float) -> void:
 		p.visible = true
 		_interp(p, b, rt)
 	_interp_cat(rt)
-	Game.phantoms_alive = puppets.size()
 
 
 ## Интерполяция марионетки между строками (как NetPlayers._interp у героев).

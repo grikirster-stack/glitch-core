@@ -341,18 +341,6 @@ static func _chest_has_fuel(m: Object) -> bool:
 	return false
 
 
-## В мире есть стальная стена. Открытие копателя её больше не спрашивает
-## (ночь ≥ 4 сама по себе): стена — ответ, не ключ. Функция осталась для замера.
-static func _steel_wall() -> bool:
-	var row: int = World.W
-	var id: int = IDs.T.STEEL_WALL
-	for y in World.H:
-		var slice: PackedByteArray = World.tiles.slice(y * row, y * row + row)
-		if slice.find(id) >= 0:
-			return true
-	return false
-
-
 ## Живые единицы угрозы: каждый фантом — одна, стая роя — одна на всю стаю.
 func units_alive() -> int:
 	var n: int = 0
@@ -384,7 +372,6 @@ func _doppels_alive() -> int:
 ## Один шаг директора. _process зовёт его сам вне сценариев; сценарий может
 ## звать вручную (с любым dt), чтобы прогнать ночь быстрее реального времени.
 func tick(delta: float) -> void:
-	Game.phantoms_alive = get_tree().get_nodes_in_group("phantom").size()
 	_tick_pending(delta)
 	_tick_raid(delta)
 	if scripted():   # КАМПАНИЯ: волны ведёт глава (Mission.wave), телеграфы — здесь
@@ -1214,7 +1201,6 @@ func load_state(d: Dictionary) -> void:
 	raid_side = String(d.get("raid_side", ""))
 	raid_section = d.get("raid_section", Vector2i(-1, -1))
 	raid_section_t = float(d.get("raid_section_t", 0.0))
-	Game.phantoms_alive = 0
 	if Net.is_authority() and Game.raid_phase == RAID_ON and raid_entrance.x >= 0:
 		var unit: Dictionary = d.get("raid_unit", {})
 		# В старом файле эхо налёта было записано в общей очереди ночи.

@@ -78,12 +78,6 @@ static func tick(secs: float, step: float = 0.25) -> void:
 		left -= dt
 
 
-
-## Часы директора без кадров дерева. Фантом при этом не шагает.
-static func drive(secs: float, step: float = 0.25) -> void:
-	tick(secs, step)
-
-
 ## Один шаг: директор и физика фантома. Зовёт сценарий, который ждёт кадр.
 static func step_frame(host: Node, dt: float) -> void:
 	Game.time_of_day = 0.70

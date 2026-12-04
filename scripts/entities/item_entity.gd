@@ -82,11 +82,6 @@ func is_warning() -> bool:
 	return despawn and time_left() <= WARN_TIME
 
 
-## Сколько предметов лежит на земле (зарегистрированных для слияния).
-static func ground_count() -> int:
-	return _ground.size()
-
-
 ## Покачивание лежащего предмета: целый пиксель туда-сюда по sin(age*3).
 ## Двигает position, не global_position: физика и подбор его не видят.
 func _bob_tick() -> void:

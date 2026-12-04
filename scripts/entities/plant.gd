@@ -44,7 +44,6 @@ const VIEW_DIST: float = 900.0
 
 const OUT: Color = Color("#2A1E24")
 const TRUNK: Color = Color("#7B4D33")
-const TRUNK_D: Color = Color("#5E3A26")
 const SAKURA: Color = Color("#FFAACC")
 const APPLE_LEAF: Color = Color("#8CC86A")
 const APPLE: Color = Color("#E03A3A")
@@ -428,4 +427,3 @@ func _palm_fruit(c: Vector2) -> void:
 		var fp: Vector2 = top + Vector2(-5.0 + float(k) * 5.0, float(k % 2) * 2.0)
 		cv.draw_circle(fp, 3.5, PixelCanvas.edge(COCONUT_C))
 		cv.draw_circle(fp, 2.5, COCONUT_C)
-

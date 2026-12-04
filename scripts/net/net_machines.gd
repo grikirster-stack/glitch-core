@@ -554,12 +554,3 @@ func _on_despawn(sender: int, payload: PackedByteArray) -> void:
 	_puppets.erase(id)
 	if is_instance_valid(e):
 		e.queue_free()
-
-
-## Клиент: марионетки предметов (сценарии).
-func puppet_count() -> int:
-	var n: int = 0
-	for id in _puppets:
-		if is_instance_valid(_puppets[id]) and not _puppets[id].is_queued_for_deletion():
-			n += 1
-	return n

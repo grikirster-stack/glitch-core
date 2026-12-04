@@ -27,7 +27,6 @@ var tasks_done: int = 0
 ## ждёт очереди PROTO (эпик #182).
 var blueprints: PackedStringArray = PackedStringArray()
 var wave: int = 0
-var phantoms_alive: int = 0
 var game_time: float = 0.0
 var player = null                      ## Ссылка на игрока (без типа — цикла зависимостей).
 var relay_req: Dictionary = {}
@@ -324,14 +323,6 @@ func has_blueprint(item_id) -> bool:
 	return blueprints.has(name)
 
 
-## id предмета i-го доступного чертежа (−1 — нет такого).
-func blueprint_item_id(i: int) -> int:
-	_ensure_blueprint_order()
-	if i < 0 or i >= _bp_ids.size():
-		return -1
-	return int(_bp_ids[i])
-
-
 ## Имя предмета по id чертежа (пусто — предмета нет или это не чертёж).
 func blueprint_name(item_id: int) -> String:
 	_ensure_blueprint_order()
@@ -356,14 +347,6 @@ func next_blueprint_name() -> String:
 		if not blueprints.has(name):
 			return String(name)
 	return ""
-
-
-## id следующего чертежа (−1 — всё выдано или список пуст).
-func next_blueprint_id() -> int:
-	var name: String = next_blueprint_name()
-	if name == "":
-		return -1
-	return blueprint_item_id(blueprint_order().find(name))
 
 
 ## Выдать следующий чертёж из списка. id предмета или −1, если всё выдано.
@@ -409,12 +392,6 @@ func phase_name() -> String:
 	if time_of_day < 0.55:
 		return "ДЕНЬ"
 	return "ВЕЧЕР"
-
-
-## Терминал всегда доступен: питания больше нет (#170, ADR-005 § 7).
-## Имя и аргумент оставлены — HUD и сценарии спрашивают ту же функцию.
-func is_powered(_p: Vector2) -> bool:
-	return true
 
 
 # ------------------------------------------------- ЦЕЛЬ И ЯДРО (ADR-005 § 6.3–6.4, #175, #212)
@@ -1032,7 +1009,6 @@ func _tick_cat(delta: float) -> void:
 ## Задания жителей деревни: [[уровень, принесено], …] по Village.NPCS. Считает хост
 ## (одиночная — сама игра), клиенты получают Msg.VILLAGE при каждом изменении.
 var village: Array = Village.fresh_state()
-signal village_changed
 
 
 ## Разговор героя p с жителем i (хост): принять принесённое, выдать награду.
@@ -1060,7 +1036,6 @@ func village_talk(p, i: int) -> String:
 					and not bool(h.get("server_ghost")):
 				give_fish(h, FISH_QUEST_TEAM)
 	if int(res["gave"]) > 0:
-		village_changed.emit()
 		if Net.is_host():
 			Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(village))
 	return String(res["say"])
@@ -1113,7 +1088,6 @@ func _lock_quest_talk(p) -> String:
 ## отправили «В мир». Живут в сохранении мира и в снимке входа, по сети — Msg.SCHEMES
 ## (хост всем при изменении), клиент отправляет свою Msg.SCHEME_UP.
 var world_schemes: Array = []
-signal world_schemes_changed
 
 
 func set_world_schemes(v) -> void:
@@ -1123,7 +1097,6 @@ func set_world_schemes(v) -> void:
 			var c: Dictionary = SchemeBook.clean(s)
 			if not c.is_empty() and world_schemes.size() < SchemeBook.WORLD_MAX:
 				world_schemes.append(c)
-	world_schemes_changed.emit()
 
 
 ## «В мир»: схема s от котика by — в тетрадь этого мира. Клиент — хосту.
@@ -1151,7 +1124,6 @@ func add_world_scheme(s: Dictionary) -> void:
 	world_schemes.append(c)
 	while world_schemes.size() > SchemeBook.WORLD_MAX:
 		world_schemes.remove_at(0)
-	world_schemes_changed.emit()
 	if Net.is_host():
 		Net.send(NetCodec.Msg.SCHEMES, var_to_bytes(world_schemes))
 
@@ -1419,8 +1391,6 @@ func net_flora(payload: PackedByteArray) -> void:
 
 
 # ------------------------------------------------------------ РЫБКИ (Shop)
-## Кошелёк своего героя изменился: сколько стало.
-signal fish_changed(total: int)
 ## Рыбки за дела (Shop): задание жителя, птица, фантом, ночь, звёзды главы.
 const FISH_QUEST: int = 5
 const FISH_QUEST_LAP: int = 3
@@ -1447,7 +1417,6 @@ func fish_local(n: int) -> void:
 		return
 	var total: int = Profile.add_fish(n)
 	notify("+%d рыбок — всего %d (лавка героя в меню)" % [n, total], Color(1.0, 0.82, 0.5))
-	fish_changed.emit(total)
 	# Хватает на навык котика — подсказать, где учиться (раз за смену).
 	var cheap: int = Skills.cheapest_next(Skills.load_profile())
 	if cheap > 0 and total >= cheap and _skill_hint_day != day_number:
@@ -1466,7 +1435,6 @@ var _skill_hint_day: int = -1
 func net_village(payload: PackedByteArray) -> void:
 	var v = bytes_to_var(payload) if payload.size() > 0 else null
 	village = Village.clean_state(v)
-	village_changed.emit()
 
 
 # ------------------------------------------------------------ НОЧНЫЕ ПТИЦЫ
@@ -1920,7 +1888,6 @@ func relay_deposit(hero) -> Array:
 		relay_have[id] = relay_count(id) + n
 		given.append("%s ×%d" % [DB.item_name(id), n])
 	if not given.is_empty():
-		hero.stats_changed.emit()
 		_net_relay_changed()
 	return given
 

@@ -578,7 +578,6 @@ const MP_SPAWN_INTERVAL_MIN: float = 1.5     ## нижняя граница ин
 const MP_RESPAWN_DELAY: float = 15.0         ## респаун в сети без сдвига времени, с
 const MP_BAG_OWNER_LOCK: float = 120.0       ## мешок поднимает только владелец, с
 const MP_RELAY_HOLD_RADIUS_TILES: float = 12.0 ## отсчёт релея идёт, пока герой ближе
-const MP_TEAM_RADIO_TILES: float = 20.0      ## товарищ на миникарте без питания ближе этого
 const MP_ROLLCALL_COOLDOWN: float = 20.0     ## перекличка (G), с
 ## Было 4 (калибровка MP-K, #96): окно ответа NetTeam.ANSWER_WINDOW = 6 с, и у ответившего
 ## в первые 2 с огонёк гас раньше конца переклички — 17–28 % окна настоящий товарищ горел

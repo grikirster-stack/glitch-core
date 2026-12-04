@@ -89,10 +89,6 @@ func fuel_units() -> int:
 	return n
 
 
-func has_room() -> bool:
-	return fuel_units() < FUEL_MAX
-
-
 ## Принимает только топливо горелки (ключи Balance.FUEL).
 func input_accepts(item_id: int) -> bool:
 	return Balance.FUEL.has(item_id)

@@ -399,14 +399,3 @@ static func items_str(d: Dictionary) -> String:
 	for id in d.keys():
 		parts.append("%s %d" % [DB.item_name(int(id)), int(d[id])])
 	return ", ".join(parts)
-
-
-## Сколько предметов id в сундуке.
-static func chest_count(ch: Node, id: int) -> int:
-	var n: int = 0
-	if ch == null or not is_instance_valid(ch):
-		return 0
-	for s in ch.slots:
-		if not s.is_empty() and s.id == id:
-			n += s.count
-	return n

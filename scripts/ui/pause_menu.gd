@@ -156,13 +156,6 @@ func close(unpause: bool = true) -> void:
 	closed.emit()
 
 
-func toggle() -> void:
-	if visible:
-		close()
-	else:
-		open()
-
-
 ## Пункты по режиму: можно ли сохраниться, хардкор, сеть.
 func refresh() -> void:
 	var why: String = save_blocked()
@@ -530,7 +523,6 @@ func buy_skill(id: String) -> void:
 	skills_status.text = "Выучено: «%s» %s — %s!" % [String(s["name"]), "★".repeat(Skills.level(now, id)),
 			Skills.effect_text(id, Skills.level(now, id))]
 	skills_status.add_theme_color_override("font_color", OK_COLOR)
-	Game.fish_changed.emit(Profile.read_fish(Skills.profile_path))
 	Sfx.play("craft", -6.0, 1.2)
 	refresh_skills()
 

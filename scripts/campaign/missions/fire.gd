@@ -430,17 +430,6 @@ func _approach_at() -> Vector2:
 	return World.cell_to_world(goal)
 
 
-## Клетка, на которой стоят ноги. Центр тела — на ряд выше пола.
-func _echo_feet() -> Vector2i:
-	if not _echo_alive():
-		return _echo_spot()
-	var head: Vector2i = World.world_to_cell(_echo.global_position)
-	var below: Vector2i = head + Vector2i(0, 1)
-	if not _open(below):
-		return below
-	return head
-
-
 ## Красный луч горелки на метке, не луч станции.
 ## Станция стоит на beacon.x − 1 и бьёт вправо по ряду лагеря: её свет
 ## перекрывает подход, если считать любую красную клетку.
@@ -520,56 +509,5 @@ func _open(c: Vector2i) -> bool:
 	return not World.is_solid_cell(c)
 
 
-func _path_exists(from: Vector2i, to: Vector2i) -> bool:
-	if from == to:
-		return true
-	if World.astar == null:
-		return false
-	var a: Vector2i = from if _open(from) else _nearest_open(from)
-	if a.x < 0 or not _open(to):
-		return false
-	return World.astar.get_id_path(a, to).size() > 0
-
-
-func _nearest_open(c: Vector2i) -> Vector2i:
-	if _open(c):
-		return c
-	for r in range(1, 5):
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				if absi(dx) != r and absi(dy) != r:
-					continue
-				var t: Vector2i = c + Vector2i(dx, dy)
-				if _open(t):
-					return t
-	return Vector2i(-1, -1)
-
-
-## Повторный выход: тёмная клетка у лагеря, откуда до луча есть путь.
-## Ход в глубину не берём — оттуда эхо снова уйдёт, не показав луч.
-func _echo_retry_spot() -> Vector2i:
-	var door: Vector2i = CampaignBase.camp_door()
-	var beam: Vector2i = _nearest_beam(door)
-	if beam.x < 0:
-		beam = mark() + Vector2i(0, -2)
-	var best: Vector2i = door
-	var bd: int = 1 << 30
-	for y in range(door.y - 3, door.y + 4):
-		for x in range(door.x - 4, beam.x + 2):
-			var c: Vector2i = Vector2i(x, y)
-			if not _open(c) or _lit(c):
-				continue
-			if not _path_exists(c, beam) and not _path_exists(c, _walkable_near(beam, c)):
-				continue
-			var d: int = absi(c.x - beam.x) + absi(c.y - beam.y)
-			if d < bd:
-				bd = d
-				best = c
-	return best
-
-
 func _lit(c: Vector2i) -> bool:
 	return World.light_at(c) > float(Balance.PHANTOMS["echo"]["light_flee"])
-
-
-

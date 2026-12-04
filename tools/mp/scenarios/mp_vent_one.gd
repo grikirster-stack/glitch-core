@@ -59,7 +59,6 @@ func run_host() -> void:
 		finish()
 		return
 	var tp: Vector2 = World.cell_to_world(term)
-	ok("терминал читается без ТЭЦ", Game.is_powered(tp))
 	var stand: Vector2 = _stand_near(tp)
 	await wait_until(func() -> bool: return not p0.hiding, Balance.HIDE_MAX + 1.0)
 	ok("Аня у терминала", await teleport_proxy(p0, stand))
