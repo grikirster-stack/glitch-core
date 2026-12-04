@@ -8,7 +8,7 @@ func run() -> void:
 	var floor_y: int = stand_in_corridor(2)
 	await wait(0.2)
 	var home: Vector2i = Vector2i(World.beacon_cell.x + 8, floor_y - 4)
-	_clear(home + Vector2i(-2, -2), 36, 10)
+	clear_box(home + Vector2i(-2, -2), 36, 10)
 	ok("ядро стоит", MachineBase.place_machine("RainbowCore", home))
 	ok("заряд полон в ядре", Game.cat_charged() and Game.cat_state == Game.CatState.IN_CORE)
 	var before: float = Game.cat_charge
@@ -85,13 +85,6 @@ func _alive(nodes: Array) -> int:
 
 func _foot(c: Vector2i) -> Vector2:
 	return Vector2(float(c.x * World.TILE) + 8.0, float(c.y * World.TILE) + 8.0)
-
-
-func _clear(origin: Vector2i, w: int, h: int) -> void:
-	for x in range(origin.x, origin.x + w):
-		for y in range(origin.y, origin.y + h):
-			if World.in_bounds(x, y):
-				World.set_tile(x, y, IDs.T.AIR)
 
 
 func _flush() -> void:

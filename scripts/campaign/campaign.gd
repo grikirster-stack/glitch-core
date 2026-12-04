@@ -1,7 +1,6 @@
 class_name Campaign
 extends RefCounted
-## Основная кампания — пять глав «Первого рейса Мурграда» от почты до Снега.
-## Старые учебные главы «Свет» доступны по прежним id.
+## Кампания — пять глав «Первого рейса Мурграда» от почты до Снега.
 ##
 ## Запуск: меню «Кампания» (одиночная) или «Создать игру» → «Режим» (сеть) кладут id
 ## главы в Net.session["mission"]; для отладки — флаг --mission=<id>. main.gd строит
@@ -10,26 +9,19 @@ extends RefCounted
 
 ## Мир кампании. На нём сняты картинки README; база глав рассчитана на его рельеф.
 const SEED: int = 31337
-const DIR: String = "res://scripts/campaign/missions/"
-## Прежние id остаются доступны для сохранений и прямого запуска.
-const LIGHT_CHAPTERS: Array[String] = ["dig", "fire", "mirror", "colors", "sun", "rainbow"]
 const CHAPTERS: Array[String] = ["postcard", "post_radio", "post_cargo", "post_launch", "post_snow"]
 
 
 static func has(id: String) -> bool:
-	return CHAPTERS.has(id) or LIGHT_CHAPTERS.has(id)
+	return CHAPTERS.has(id)
 
 
 ## Новая глава (ещё не в дереве). Неизвестный id — null.
 static func create(id: String) -> Mission:
 	if not has(id):
 		return null
-	var m: Mission
-	if CHAPTERS.has(id):
-		m = load("res://scripts/campaign/first_flight.gd").new()
-		m.call("configure", id, CHAPTERS.find(id) + 1)
-	else:
-		m = load(DIR + id + ".gd").new()
+	var m: Mission = load("res://scripts/campaign/first_flight.gd").new()
+	m.call("configure", id, CHAPTERS.find(id) + 1)
 	m.name = "Mission"
 	return m
 
@@ -47,20 +39,18 @@ static func info(id: String) -> Dictionary:
 
 ## Следующая глава ("" — последняя или id неизвестен).
 static func next_of(id: String) -> String:
-	var chapters := LIGHT_CHAPTERS if LIGHT_CHAPTERS.has(id) else CHAPTERS
-	var i: int = chapters.find(id)
-	if i < 0 or i + 1 >= chapters.size():
+	var i: int = CHAPTERS.find(id)
+	if i < 0 or i + 1 >= CHAPTERS.size():
 		return ""
-	return chapters[i + 1]
+	return CHAPTERS[i + 1]
 
 
 ## Открыта ли глава: первая — всегда, остальные — после предыдущей.
 static func unlocked(id: String, done: PackedStringArray) -> bool:
-	var chapters := LIGHT_CHAPTERS if LIGHT_CHAPTERS.has(id) else CHAPTERS
-	var i: int = chapters.find(id)
+	var i: int = CHAPTERS.find(id)
 	if i < 0:
 		return false
-	return i == 0 or done.has(chapters[i - 1])
+	return i == 0 or done.has(CHAPTERS[i - 1])
 
 
 ## Хост и одиночная: глава id в сцене игры (мир сида SEED уже построен).

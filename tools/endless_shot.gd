@@ -53,11 +53,12 @@ func _run(scene: Node) -> void:
 	var hud: Node = ui.get("hud")
 	# Подсказка E пересчитывается сама: глушим её до запуска ядра.
 	if hud != null:
-		hud.set("tutorial_step", 99)
+		hud.set("tutorial_step", HUD.Tut.DONE)
 		hud.set("tutorial_text", "")
 		hud.set("notes", [])
 		hud.set("hint_text", "")
 		hud.set("_hint_t", 1.0e6)
+	var world: Node = root.get_node("World")
 	var core: Vector2i = world.beacon_cell + Vector2i(2, 0)
 	world.set_tile(core.x, core.y, 0)
 	MachineBase.place_machine("RainbowCore", core)

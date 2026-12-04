@@ -57,9 +57,7 @@ var my_build: String = NetScript.build_id()
 # --- замеры
 var queries_sent: int = 0
 var answers_sent: int = 0
-var answers_got: int = 0
 var last_query_bytes: int = 0
-var last_answer_bytes: int = 0
 ## Клиент: мс от start_search() до первой записи в списке (−1 — пусто).
 var first_host_ms: int = -1
 
@@ -179,7 +177,6 @@ func _host_poll() -> void:
 		_udp.set_dest_address(ip, from_port)
 		if _udp.put_packet(ans) == OK:
 			answers_sent += 1
-			last_answer_bytes = ans.size()
 
 
 func _search_poll() -> void:
@@ -197,7 +194,6 @@ func _search_poll() -> void:
 		var e: Dictionary = decode_answer(pkt)
 		if e.is_empty() or ip == "":
 			continue
-		answers_got += 1
 		e["ip"] = ip
 		var key: String = "%s:%d" % [ip, int(e["port"])]
 		var old: Dictionary = hosts.get(key, {})

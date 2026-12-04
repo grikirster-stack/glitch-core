@@ -143,7 +143,6 @@ var frozen: bool = false			## Двойник замер под взглядом 
 var display_name: String = ""		## Имя над головой двойника (Lore.impostor).
 var rebuilds: int = 0				## Счётчик перестроений пути — для замеров и отладки.
 var machine_hits: int = 0			## Ударов по машинам — для сценариев.
-var coal_drained: int = 0			## Сожжено угля у ТЭЦ (тень) — для сценариев.
 var tiles_dug: int = 0				## Вырыто клеток (копатель) — для сценариев.
 
 # --- Кэши и служебное состояние ----------------------------------------------
@@ -926,7 +925,6 @@ func _shade_tick(dt: float) -> void:
 					top[1] = int(top[1]) - 1
 					if int(top[1]) <= 0:
 						burner.fuel.pop_front()
-				coal_drained += 1
 				burner.queue_redraw()
 	else:
 			# Пурпурный маяк не выключить и не осушить — тень бьёт его как машину.
@@ -1102,15 +1100,6 @@ func _node_has_floor() -> bool:
 ## Рой и так летает. Эхо, копатель и двойник по-прежнему не прыгают в шахту.
 func _hangs() -> bool:
 	return kind == "shade"
-
-
-## Директор (#268): герой виден. Луч по клеткам врёт, если кристалл стоит
-## в соседней клетке и закрывает отрезок — при дистанции удара свет клетки
-## героя значит то же, что прямая видимость.
-func _seen_hero(dist: float) -> bool:
-	if _has_los():
-		return true
-	return dist < 28.0 and _player_light_value(player.global_position) > light_flee
 
 
 func _has_los() -> bool:
@@ -1460,21 +1449,6 @@ func approach(t: float, at: Vector2) -> void:
 ## _decide состояние не меняет. Стан и смерть — исключения (их проверяет _tick).
 func force_flee(t: float, from: Vector2 = Vector2.ZERO) -> void:
 	wave_hold(t, from, false)
-
-
-## Передышка по касанию (#333). Кольцо — то же 112 px, что доля ночи
-## под давлением. 8 с идут с приказа, независимо от дистанции.
-## 200 px — куда идём, не когда возвращаемся: не дошли — всё равно
-## держим минимум. Потолок 12 с: дальше возврат к охоте, даже если
-## 200 px так и не набрали. Повторный вход часы не останавливает.
-func breath_out() -> void:
-	if not alive or net_puppet:
-		return
-	if raid and not raid_struck:
-		return
-	if _breath > 0.0 or _breath_out:
-		return
-	_begin_breath()
 
 
 func _begin_breath() -> void:
@@ -1869,11 +1843,7 @@ func _drop_loot() -> void:
 		n = Balance.BURROWER_DROP_IRON
 	if n <= 0 or id == IDs.I.NONE:
 		return
-	var e: ItemEntity = ItemEntity.new()
-	e.item_id = id
-	e.count = n
-	e.global_position = global_position
-	World.add_world_node(e)
+	ItemEntity.drop(id, n, global_position)
 
 
 ## Шкатулка теней: шанс BLACK_BOX_CHANCE, у двойника — всегда. Стая роя делит
@@ -1886,11 +1856,7 @@ func _drop_black_box() -> void:
 		chance /= float(maxi(1, int(Balance.PHANTOMS["swarm"].get("pack", 1))))
 	if randf() >= chance:
 		return
-	var e: ItemEntity = ItemEntity.new()
-	e.item_id = IDs.I.BLACK_BOX
-	e.count = 1
-	e.global_position = global_position
-	World.add_world_node(e)
+	ItemEntity.drop(IDs.I.BLACK_BOX, 1, global_position)
 
 
 # ------------------------------------------------------------------ СЕТЬ (ADR-002, MP-F #92)

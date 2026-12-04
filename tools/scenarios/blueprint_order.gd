@@ -29,10 +29,9 @@ func _pair(a: Vector2i, ach: int, b: Vector2i, bch: int) -> PackedStringArray:
 	return Game.blueprints.duplicate()
 
 
-## Прочитать терминал без ТЭЦ: питание всегда есть, E выдаёт главу, чертёж и подарок.
+## Прочитать терминал: E выдаёт главу, чертёж и подарок.
 func _read_terminal(t: Vector2i, chapter: int) -> void:
 	var spot: Vector2 = World.cell_to_world(t)
-	ok("терминал главы %d читается без ТЭЦ" % (chapter + 1), Game.is_powered(spot), str(t))
 	if not await stand_at_terminal(t):
 		return
 	var done_before: int = Game.tasks_done

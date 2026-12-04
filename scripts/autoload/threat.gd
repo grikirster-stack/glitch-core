@@ -103,24 +103,10 @@ func reset() -> void:
 		Sfx.loop_stop(int(p["hum"]))
 	pending.clear()
 	_stop_dusk_hum()
-	active = false
+	_end_night()   # состав, волна и её счётчики — как на рассвете
 	night_day = 0
 	budget = 0.0
-	roster.clear()
 	spawn_timer = 0.0
-	wave_pause = 0.0
-	_wave_out = 0
-	_wave_clock = 0.0
-	_wave_was_gap = false
-	_wave_recall_left = false
-	_wave_recall_due = false
-	wave_recalls = 0
-	_swarm_touch = 0.0
-	reborn_n = 0
-	reborn_log.clear()
-	union_log.clear()
-	reborn_by.clear()
-	_wave_mark = false
 	spawned_total = 0
 	chapter_echo = false
 	raid_entrance = Vector2i(-1, -1)
@@ -130,7 +116,6 @@ func reset() -> void:
 	raid_section_t = 0.0
 	_raid_stall = 0.0
 	_raid_stall_best = -1.0
-	_relay_seen = false
 	night_players = 1
 
 
@@ -341,18 +326,6 @@ static func _chest_has_fuel(m: Object) -> bool:
 	return false
 
 
-## В мире есть стальная стена. Открытие копателя её больше не спрашивает
-## (ночь ≥ 4 сама по себе): стена — ответ, не ключ. Функция осталась для замера.
-static func _steel_wall() -> bool:
-	var row: int = World.W
-	var id: int = IDs.T.STEEL_WALL
-	for y in World.H:
-		var slice: PackedByteArray = World.tiles.slice(y * row, y * row + row)
-		if slice.find(id) >= 0:
-			return true
-	return false
-
-
 ## Живые единицы угрозы: каждый фантом — одна, стая роя — одна на всю стаю.
 func units_alive() -> int:
 	var n: int = 0
@@ -384,7 +357,6 @@ func _doppels_alive() -> int:
 ## Один шаг директора. _process зовёт его сам вне сценариев; сценарий может
 ## звать вручную (с любым dt), чтобы прогнать ночь быстрее реального времени.
 func tick(delta: float) -> void:
-	Game.phantoms_alive = get_tree().get_nodes_in_group("phantom").size()
 	_tick_pending(delta)
 	_tick_raid(delta)
 	if scripted():   # КАМПАНИЯ: волны ведёт глава (Mission.wave), телеграфы — здесь
@@ -1097,7 +1069,7 @@ func open_black_box() -> void:
 	if hero != null and is_instance_valid(hero):
 		left = hero.inv.add(IDs.I.CRYSTAL, n)
 		if left > 0:
-			hero.spawn_item(IDs.I.CRYSTAL, left, hero.global_position)
+			ItemEntity.drop(IDs.I.CRYSTAL, left, hero.global_position)
 	var text: String = Lore.fragment(_rng)
 	Tech.add_fragment(text)
 	var where: String = "на пол" if left == n else ("в инвентарь" if left == 0 else "часть на пол")
@@ -1214,7 +1186,6 @@ func load_state(d: Dictionary) -> void:
 	raid_side = String(d.get("raid_side", ""))
 	raid_section = d.get("raid_section", Vector2i(-1, -1))
 	raid_section_t = float(d.get("raid_section_t", 0.0))
-	Game.phantoms_alive = 0
 	if Net.is_authority() and Game.raid_phase == RAID_ON and raid_entrance.x >= 0:
 		var unit: Dictionary = d.get("raid_unit", {})
 		# В старом файле эхо налёта было записано в общей очереди ночи.

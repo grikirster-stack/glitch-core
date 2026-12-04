@@ -83,7 +83,6 @@ func _setup() -> void:
 	ui.add_child(panel)
 	panel.open(scene.get("player"))
 	tabs = [0]
-	var tab_names: Array = panel.get("TABS")
 	# Вкладки станков (после #169 вкладки исследований нет).
 	panel.set("station_tab", int(tabs[0]))
 

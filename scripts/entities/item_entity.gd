@@ -50,6 +50,17 @@ var _ground_key: Vector3i = Vector3i(0, 0, -1)
 var _registered: bool = false
 
 
+## Положить в мир стопку: n штук предмета id в точке pos (мировые px). Предмет сам
+## подпрыгнет (случайный подброс в _ready): свою скорость задают после вызова.
+static func drop(id: int, n: int, pos: Vector2) -> ItemEntity:
+	var e: ItemEntity = ItemEntity.new()
+	e.item_id = id
+	e.count = n
+	e.global_position = pos
+	World.add_world_node(e)
+	return e
+
+
 func _ready() -> void:
 	z_index = 4
 	vel = Vector2(randf_range(-40.0, 40.0), randf_range(-130.0, -70.0))
@@ -80,11 +91,6 @@ func time_left() -> float:
 ## Предмет мигает: скоро исчезнет.
 func is_warning() -> bool:
 	return despawn and time_left() <= WARN_TIME
-
-
-## Сколько предметов лежит на земле (зарегистрированных для слияния).
-static func ground_count() -> int:
-	return _ground.size()
 
 
 ## Покачивание лежащего предмета: целый пиксель туда-сюда по sin(age*3).
@@ -153,17 +159,8 @@ func _physics_process(delta: float) -> void:
 	if grounded:
 		_bob_tick()
 		return
-	_drop_bob()
-	vel.y += 900.0 * delta
-	var res: Dictionary = World.move_body(global_position, vel * delta, Vector2(10.0, 10.0))
-	global_position = res["position"]
-	if res["hit_y"]:
-		vel.y = 0.0
-		vel.x *= 0.7
-		grounded = true
+	if _fall(delta):
 		_land()
-	if res["hit_x"]:
-		vel.x = 0.0
 
 
 ## Мешок: переложить в инвентарь всё, что влезет; остаток ждёт в мешке.
@@ -183,6 +180,22 @@ func _collect_bag(player: Node2D) -> void:
 	grounded = false
 	vel = Vector2.ZERO
 	pickup_delay = FULL_RETRY
+
+
+## Кадр падения: тяжесть и столкновение с миром. true — в этом кадре лёг на пол.
+func _fall(delta: float) -> bool:
+	_drop_bob()
+	vel.y += 900.0 * delta
+	var res: Dictionary = World.move_body(global_position, vel * delta, Vector2(10.0, 10.0))
+	global_position = res["position"]
+	if res["hit_x"]:
+		vel.x = 0.0
+	if not res["hit_y"]:
+		return false
+	vel.y = 0.0
+	vel.x *= 0.7
+	grounded = true
+	return true
 
 
 ## Приземлились: влиться в такой же предмет рядом или занять свою клетку.
@@ -343,16 +356,7 @@ func _net_puppet(delta: float) -> void:
 	if grounded:
 		_bob_tick()
 		return
-	_drop_bob()
-	vel.y += 900.0 * delta
-	var res: Dictionary = World.move_body(global_position, vel * delta, Vector2(10.0, 10.0))
-	global_position = res["position"]
-	if res["hit_y"]:
-		vel.y = 0.0
-		vel.x *= 0.7
-		grounded = true
-	if res["hit_x"]:
-		vel.x = 0.0
+	_fall(delta)
 
 
 ## Ближайший живой герой (список героев — раз в физический кадр на все предметы).
@@ -415,11 +419,5 @@ func net_may_take(h: Node2D) -> bool:
 func _net_bag_fall(delta: float) -> void:
 	if bag.is_empty() or grounded or not Net.is_online():
 		return
-	vel.y += 900.0 * delta
-	var res: Dictionary = World.move_body(global_position, vel * delta, Vector2(10.0, 10.0))
-	global_position = res["position"]
-	if res["hit_y"]:
+	if _fall(delta):
 		vel = Vector2.ZERO
-		grounded = true
-	if res["hit_x"]:
-		vel.x = 0.0

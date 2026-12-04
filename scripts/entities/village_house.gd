@@ -218,8 +218,6 @@ var pal: Dictionary = {}
 var body_cols: int = 6
 var main_c0: int = 0
 var main_c1: int = 6
-var _brick_pts: PackedVector2Array = PackedVector2Array()
-var _quoins: Array = []
 ## Сид чертежа (generate): от него оттенок сруба, плющ и сосульки — у каждого дома свои.
 var _seed: int = 0
 ## Чем рисуем сейчас: PixelCanvas (запекание или «живой» поверх кадра).
@@ -336,19 +334,6 @@ func door_pos() -> Vector2:
 	return floor_left + Vector2(door_x() + DOOR_W * 0.5, -T)
 
 
-## Комната внутри — первый этаж основного блока: левый и правый край, мировые px.
-func room_x() -> Vector2:
-	var x0: float = float(main_c0) * C
-	var x1: float = maxf(float(main_c1) * C, x0 + 96.0)
-	return Vector2(floor_left.x + x0, floor_left.x + x1)
-
-
-## Внутри можно ходить от стены до стены (мировые x).
-func inner_x() -> Vector2:
-	var r: Vector2 = room_x()
-	return Vector2(r.x + 10.0, r.y - 10.0)
-
-
 ## Есть второй этаж или мансарда (внутри — лесенка наверх).
 func has_upper() -> bool:
 	for p in parts:
@@ -458,7 +443,6 @@ func generate(p_seed: int, budget: int) -> void:
 		main_c0 = 0
 		main_c1 = body_cols
 		door_left = wall_w() - 34.0
-		_bake()
 		return
 	var room: int = maxi(6, budget - 3)
 	# Садик сперва: под него место оставляем до того, как выбрать ширину дома.
@@ -641,7 +625,6 @@ func generate(p_seed: int, budget: int) -> void:
 	deco["bigbush"] = bush_side
 	if cabin():
 		_dress_cabin(kind)
-	_bake()
 
 
 ## Крыша верхнего блока по профессии.
@@ -982,57 +965,6 @@ func _wall_poly(p: Dictionary) -> PackedVector2Array:
 	return PackedVector2Array([Vector2(x0, y1), Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1)])
 
 
-## Кирпичные штрихи и угловые камни — один раз, а не каждый кадр.
-func _bake() -> void:
-	_brick_pts = PackedVector2Array()
-	_quoins.clear()
-	if String(s()["arch"]) == "burrow":
-		return
-	for p in parts:
-		var poly: PackedVector2Array = _wall_poly(p)
-		var inner_list: Array = Geometry2D.offset_polygon(poly, -3.0)
-		if inner_list.is_empty():
-			continue
-		var inner: PackedVector2Array = inner_list[0]
-		var rc: Rect2 = _rect(p)
-		var top: float = rc.position.y - float(p["rise"])
-		var row: int = 0
-		var y: float = top + 6.0
-		while y < rc.end.y - 3.0:
-			var x: float = rc.position.x + 3.0 + (8.0 if row % 2 == 1 else 0.0)
-			while x < rc.end.x - 12.0:
-				if Geometry2D.is_point_in_polygon(Vector2(x, y), inner) \
-						and Geometry2D.is_point_in_polygon(Vector2(x + 12.0, y), inner):
-					_brick_pts.append(Vector2(x, y + 0.5))
-					_brick_pts.append(Vector2(x + 12.0, y + 0.5))
-					if (row + int(x)) % 3 != 0 and Geometry2D.is_point_in_polygon(Vector2(x + 13.0, y - 4.0), inner):
-						_brick_pts.append(Vector2(x + 13.5, y - 4.0))
-						_brick_pts.append(Vector2(x + 13.5, y + 1.0))
-				x += 18.0
-			y += 7.0
-			row += 1
-		# Угловые камни — блоки по краям стены через ряд.
-		var qy: float = rc.end.y - 8.0
-		var k: int = 0
-		while qy > rc.position.y + 2.0:
-			var qw: float = 7.0 if k % 2 == 0 else 5.0
-			_quoins.append(Rect2(rc.position.x + 1.0, qy, qw, 7.0))
-			_quoins.append(Rect2(rc.end.x - 1.0 - qw, qy, qw, 7.0))
-			qy -= 8.0
-			k += 1
-	if not chimney.is_empty():
-		var cx: float = float(chimney["x"])
-		var cw: float = float(chimney["w"])
-		var y: float = float(chimney["top"]) + 7.0
-		var row: int = 0
-		while y < float(chimney["base"]) - 10.0:
-			var x0: float = cx + 2.0 + (4.0 if row % 2 == 1 else 0.0)
-			_brick_pts.append(Vector2(x0, y))
-			_brick_pts.append(Vector2(minf(x0 + 9.0, cx + cw - 2.0), y))
-			y += 7.0
-			row += 1
-
-
 func _draw() -> void:
 	if not PixelCanvas.can_draw():
 		return
@@ -1113,7 +1045,7 @@ func _draw_outside(st: Dictionary) -> void:
 	if String(st["arch"]) == "burrow":
 		_draw_burrow(st)
 		return
-	_draw_garden(st)
+	_draw_garden()
 	# Большой куст у стены — настоящее растение мира (garden_plants), не рисунок фасада.
 	if not chimney.is_empty():
 		_draw_chimney(st)
@@ -1288,21 +1220,6 @@ func _poly_outline(pts: PackedVector2Array, col: Color = OUT) -> void:
 	var closed: PackedVector2Array = pts.duplicate()
 	closed.append(pts[0])
 	cv.draw_polyline(closed, col, 1.0)
-
-
-## Кирпич штрихами в прямоугольнике (нора).
-func _bricks(x0: float, x1: float, y0: float, y1: float, col: Color) -> void:
-	var row: int = 0
-	var y: float = y0 + 6.0
-	while y < y1 - 3.0:
-		var x: float = x0 + 3.0 + (8.0 if row % 2 == 1 else 0.0)
-		while x < x1 - 12.0:
-			cv.draw_rect(Rect2(x, y, 12.0, 1.0), col)
-			if (row + int(x)) % 3 != 0:
-				cv.draw_rect(Rect2(x + 13.0, y - 4.0, 1.0, 5.0), col)
-			x += 18.0
-		y += 7.0
-		row += 1
 
 
 ## Высокая кирпичная труба на скате: шапка цвета крыши.
@@ -1572,7 +1489,7 @@ func _draw_dome_roof(p: Dictionary, st: Dictionary) -> void:
 
 
 ## Садик у дома: заборчик и тюльпаны (куст и дерево — настоящие Plant мира).
-func _draw_garden(st: Dictionary) -> void:
+func _draw_garden() -> void:
 	if garden.is_empty():
 		return
 	var x0: float = float(garden["c0"]) * C

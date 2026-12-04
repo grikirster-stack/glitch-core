@@ -35,7 +35,6 @@ var net_id: int = 0
 var facing: int = 1
 ## Фаза хвоста: растёт, пока кот снаружи. Анимационный тест смотрит её.
 var tail_phase: float = 0.0
-var kills: int = 0
 
 var _trail_t: float = 0.0
 ## Тело на материале эмиссии: кот выходит ночью, CanvasModulate его не гасит.
@@ -178,7 +177,6 @@ func _touch() -> void:
 func _kill(n: Node) -> void:
 	if n.has_method("take_damage"):
 		n.take_damage(9999.0, global_position)
-	kills += 1
 
 
 func _go_home() -> void:

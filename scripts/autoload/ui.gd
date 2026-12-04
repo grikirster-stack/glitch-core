@@ -113,6 +113,16 @@ func panel_scale(design: Vector2, vp: Vector2 = Vector2.ZERO) -> float:
 			(vp.y - PANEL_MARGIN) / design.y)))
 
 
+## Точка нажатия окна: ЛКМ или палец коснулся экрана. Не нажатие — Vector2.INF.
+static func press_pos(event: InputEvent) -> Vector2:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		return (event as InputEventMouseButton).position
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		return (event as InputEventScreenTouch).position
+	return Vector2.INF
+
+
 ## Поставить Control слоя UI на весь экран, сжав его в f раз относительно слоя
 ## (панель, которой не хватает места при большом коэффициенте): size — логический,
 ## чтобы Control, уменьшенный на f, всё равно заполнял холст.

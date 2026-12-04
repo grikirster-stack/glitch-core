@@ -102,7 +102,7 @@ func run() -> void:
 	for id in v.cargo_need:
 		chest.receive_item(int(id), int(v.cargo_need[id]) + 1)
 	await wait(0.4)
-	ok("груз собран — «Груз готов!»", v.cargo_ready and _note_has("Груз готов"), _last_note())
+	ok("груз собран — «Груз готов!»", v.cargo_ready and note_has("Груз готов"), _last_note())
 	# --- Окно склада по E
 	player.global_position = World.cell_to_world(spot) + Vector2(-20.0, 0.0)
 	player.vel = Vector2.ZERO
@@ -185,7 +185,7 @@ func run() -> void:
 			and player.global_position.distance_to(v.rocket.door_pos()) < 40.0)
 	ok("«Снег» в списке открытых", v.visited.has(Biomes.SNOW))
 	var landed: bool = await wait_until(func() -> bool: return v.flight < 0.0, Voyage.FLIGHT_TIME)
-	ok("полёт закончился — посадка", landed and _note_has("Посадка"), _last_note())
+	ok("полёт закончился — посадка", landed and note_has("Посадка"), _last_note())
 	ok("доски склада в новом мире нет", v.board_cell.x < 0)
 	hud._compute_tracker()
 	var snow_action := "Отнеси жителям" if player.inv.count_of(IDs.I.LOG) >= 15 else "Собери припасы"
@@ -247,11 +247,11 @@ func _fuel_and_fort(v: Voyage) -> void:
 	ok("шесть доступных дуг — заправка пошла", started and v.arcs_have == 6)
 	ok("последняя ночь: стемнело", Game.is_night())
 	ok("отряд Глюка у котолёта", get_tree().get_nodes_in_group("ninja").size() + get_tree().get_nodes_in_group("phantom").size() > 0)
-	ok("уведомление о последней ночи", _note_has("Последняя ночь"), _last_note())
+	ok("уведомление о последней ночи", note_has("Последняя ночь"), _last_note())
 	ok("карточка — защищай котолёт", String(v.card().get("text", "")) == "Защищай котолёт!", str(v.card()))
 	v.fuel = 0.995
 	var full: bool = await wait_until(func() -> bool: return v.fuel >= 1.0 and not v.fueling, 3.0)
-	ok("бак полон", full and _note_has("Бак полон"), _last_note())
+	ok("бак полон", full and note_has("Бак полон"), _last_note())
 	for g in ["ninja", "phantom", "cat_mob", "shuriken"]:
 		for n in get_tree().get_nodes_in_group(g):
 			n.queue_free()
@@ -317,13 +317,6 @@ func _walk_to(target: Vector2) -> void:
 	release(KEY_A)
 	release(KEY_D)
 	await wait(0.25)
-
-
-func _note_has(part: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(part):
-			return true
-	return false
 
 
 func _last_note() -> String:

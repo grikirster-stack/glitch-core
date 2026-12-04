@@ -171,6 +171,17 @@ static func puff(at: Vector2) -> void:
 	World.add_world_node(p)
 
 
+## Сердечко 7×6 px над котиком (подружился, доволен): общее для ниндзя и Большого Мура.
+func _heart(p: Vector2) -> void:
+	var c: Color = Color("#FF6A8A")
+	draw_rect(Rect2(p + Vector2(0, 0), Vector2(2, 1)), c)
+	draw_rect(Rect2(p + Vector2(3, 0), Vector2(2, 1)), c)
+	draw_rect(Rect2(p + Vector2(-1, 1), Vector2(7, 2)), c)
+	draw_rect(Rect2(p + Vector2(0, 3), Vector2(5, 1)), c)
+	draw_rect(Rect2(p + Vector2(1, 4), Vector2(3, 1)), c)
+	draw_rect(Rect2(p + Vector2(2, 5), Vector2(1, 1)), c)
+
+
 class Puff extends Node2D:
 	var t: float = 0.0
 

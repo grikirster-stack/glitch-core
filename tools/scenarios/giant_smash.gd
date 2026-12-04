@@ -116,7 +116,7 @@ func _angry() -> void:
 	ok("упёрся в стену выше прыжка — «БАМ!»: камень рассыпался во весь рост", broke,
 			"осталось %d клеток" % _wall_left(wx, 3))
 	ok("блоки выпали предметами", _items_near(World.cell_to_world(Vector2i(wx, _fy - 2))) > items0)
-	ok("обидчику — «ломает стену»", _note_has("ломает стену"))
+	ok("обидчику — «ломает стену»", note_has("ломает стену"))
 	var through: bool = await wait_until(func() -> bool:
 		return _g.global_position.x > float((wx + 2) * World.TILE), 8.0)
 	ok("и прошёл сквозь — следом и стена из обшивки", through and _wall_left(wx + 1, 3) == 0,
@@ -169,10 +169,3 @@ func _items_near(p: Vector2) -> int:
 		if c is ItemEntity and (c as Node2D).global_position.distance_to(p) < 90.0:
 			n += 1
 	return n
-
-
-func _note_has(s: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(s):
-			return true
-	return false

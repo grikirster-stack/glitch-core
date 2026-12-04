@@ -13,10 +13,8 @@ extends Node2D
 ##    #27) вентиляция «выдыхает» VENT_TELEGRAPH секунд; в сумерках (§ 4.1)
 ##    видимые незапечатанные вентиляции слегка курятся. Клубы — те же словари
 ##    с жёстким лимитом MAX_STEAM, узлов не создаём;
-##  * дуга турели — spawn_arc(from, to): ломаная молния на ARC_LIFE секунд по
-##    глобальному сигналу World.turret_fired (#31). Турель шлёт ещё и свой
-##    Turret.fired с теми же точками — на него НЕ подписываемся (иначе дуга
-##    двойная, и пришлось бы цепляться к каждой турели).
+##  * дуга маяка — spawn_arc(from, to, цвет): ломаная молния на ARC_LIFE секунд по
+##    глобальному сигналу World.pharos_fired (#167).
 
 # ------------------------------------------------------------ ЛИМИТЫ
 ## Максимум источников света, нарисованных за один кадр. В мире их тысячи,
@@ -31,8 +29,6 @@ const MAX_CHIPS: int = 160
 const MAX_RINGS: int = 48
 ## Максимум живых взмахов.
 const MAX_SLASHES: int = 32
-## Максимум кругов оверлея питания за кадр.
-const MAX_POWER_RINGS: int = 32
 ## Максимум клубов пара и одновременно «дышащих» вентиляций.
 const MAX_STEAM: int = 120
 const MAX_STEAM_VENTS: int = 16
@@ -112,13 +108,8 @@ var light_overlay: bool = true:
 # ---------------------------------------------- СЧЁТЧИКИ (для замеров)
 ## Сколько источников света нарисовано в последнем кадре.
 var glows_drawn: int = 0
-## Пиковые значения за сессию — для отчёта о лимитах.
-var peak_glows: int = 0
-var peak_chips: int = 0
-var peak_rings: int = 0
-var peak_slashes: int = 0
+## Пик числа клубов пара за сессию — сценарий сверяет с лимитом.
 var peak_steams: int = 0
-var peak_arcs: int = 0
 ## Сколько раз пришёл vent_warning и сколько дуг выпущено — для сценариев.
 var stat_vent_warnings: int = 0
 var stat_arcs: int = 0
@@ -209,7 +200,6 @@ func _ready() -> void:
 	queue_redraw()
 	_stats_on = OS.get_cmdline_user_args().has(STATS_FLAG)
 	Threat.vent_warning.connect(spawn_vent_steam)
-	World.turret_fired.connect(_on_turret_fired)
 	World.pharos_fired.connect(_on_pharos_fired)
 
 
@@ -404,21 +394,18 @@ func spawn_chip(cell: Vector2i, color: Color) -> void:
 			"color": color,
 			"size": randf_range(1.5, 3.0),
 		})
-	peak_chips = maxi(peak_chips, chips.size())
 
 
 func spawn_ring(pos: Vector2, color: Color) -> void:
 	if rings.size() >= MAX_RINGS:
 		rings.remove_at(0)
 	rings.append({"pos": pos, "t": 0.0, "color": color})
-	peak_rings = maxi(peak_rings, rings.size())
 
 
 func spawn_slash(pos: Vector2) -> void:
 	if slashes.size() >= MAX_SLASHES:
 		slashes.remove_at(0)
 	slashes.append({"pos": pos, "t": 0.0})
-	peak_slashes = maxi(peak_slashes, slashes.size())
 
 
 ## Пар из вентиляции: телеграф спавна (Threat.vent_warning, #27).
@@ -445,7 +432,7 @@ func _puff(pos: Vector2, strength: float) -> void:
 	peak_steams = maxi(peak_steams, steams.size())
 
 
-## Дуга турели (#31): ломаная молния от ствола к цели.
+## Дуга выстрела: ломаная молния от маяка к цели.
 func spawn_arc(from: Vector2, to: Vector2, color: Color = Color(0.55, 0.92, 1.0)) -> void:
 	stat_arcs += 1
 	if arcs.size() >= MAX_ARCS:
@@ -460,7 +447,6 @@ func spawn_arc(from: Vector2, to: Vector2, color: Color = Color(0.55, 0.92, 1.0)
 		var j: float = 0.0 if (k == 0 or k == ARC_SEGMENTS) else randf_range(-amp, amp)
 		pts[k] = from + d * f + nrm * j
 	arcs.append({"pts": pts, "t": 0.0, "color": color})
-	peak_arcs = maxi(peak_arcs, arcs.size())
 
 
 ## Запечатана ли вентиляция решёткой (#31: World.vents_sealed, клетка → HP).
@@ -468,12 +454,7 @@ static func is_vent_sealed(cell: Vector2i) -> bool:
 	return World.is_vent_sealed(cell)
 
 
-## Выстрел турели (World.turret_fired, #31): дуга от ствола к цели.
-func _on_turret_fired(from: Vector2, to: Vector2) -> void:
-	spawn_arc(from, to)
-
-
-## Выстрел маяка (World.pharos_fired, #167): та же дуга, цвет луча.
+## Выстрел маяка (World.pharos_fired, #167): дуга цвета луча.
 func _on_pharos_fired(from: Vector2, to: Vector2, color: Color) -> void:
 	spawn_arc(from, to, color)
 
@@ -941,7 +922,6 @@ func _draw_glows(cam: Camera2D, view: Rect2) -> void:
 		_glow_node.draw_texture_rect(DB.glow_texture, Rect2(lp - Vector2(lr, lr) * 0.9,
 				Vector2(lr, lr) * 1.8), false, col)
 	glows_drawn = cands.size()
-	peak_glows = maxi(peak_glows, glows_drawn)
 	_draw_spore_glow(view, k)
 
 

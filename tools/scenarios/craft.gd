@@ -12,7 +12,7 @@ func run() -> void:
 	ok("руда есть в инвентаре", ore_before > 0, "руды %d" % ore_before)
 
 	# Открываем панель крафта.
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.4)
 	ok("панель крафта открыта", UI.blocking() and UI.panel.visible)
 
@@ -25,7 +25,7 @@ func run() -> void:
 			break
 	ok("рецепт медного слитка есть", not rec.is_empty())
 	if rec.is_empty():
-		_press_key(KEY_I)
+		key_event(KEY_I)
 		await wait(0.2)
 		finish()
 		return
@@ -51,15 +51,7 @@ func run() -> void:
 	ok("счётчик крафта вырос", Game.stats_crafted > 0, "крафтов %d" % Game.stats_crafted)
 
 	# Закрываем панель.
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.3)
 	ok("панель закрыта", not UI.blocking())
 	finish()
-
-
-## Настоящее событие клавиши — так UI и панель инвентаря её слышат.
-func _press_key(code: int) -> void:
-	var ev: InputEventKey = InputEventKey.new()
-	ev.keycode = code
-	ev.pressed = true
-	Input.parse_input_event(ev)

@@ -219,9 +219,8 @@ func _map_note() -> String:
 	for h in Game.players:
 		if h == player:
 			continue
-		parts.append("%s %.0f кл.%s%s" % [(h as Player).nick,
+		parts.append("%s %.0f кл.%s" % [(h as Player).nick,
 				player.global_position.distance_to((h as Player).global_position) / World.TILE,
-				" питание" if Game.is_powered((h as Player).global_position) else "",
 				" — маячок" if hud != null and hud.team_beacons.has(h) else ""])
 	return ", ".join(parts)
 

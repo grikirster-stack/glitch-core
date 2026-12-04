@@ -82,14 +82,10 @@ func _pop(id: int) -> void:
 	var dv: Vector2 = Vector2(NEIGHBORS[dir & 3])
 	var c: Vector2i = cell + NEIGHBORS[dir & 3]
 	var at: Vector2 = World.cell_to_world(c) if not World.is_solid_cell(c) else global_position + Vector2(0.0, -6.0)
-	var e: ItemEntity = ItemEntity.new()
-	e.item_id = id
-	e.count = 1
-	e.global_position = at
+	var e: ItemEntity = ItemEntity.drop(id, 1, at)
+	# Бросок носиком вперёд — после _ready предмета: тот ставит случайный подброс.
 	e.vel = dv * Balance.DISPENSER_TOSS + Vector2(0.0, -60.0)
 	e.pickup_delay = 0.3
-	e.z_index = 4
-	World.add_world_node(e)
 
 
 func _sound(id: String, db: float, pitch: float) -> void:

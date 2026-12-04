@@ -147,7 +147,7 @@ func _dig_for(cell: Vector2i, sk: Dictionary) -> float:
 	player.apply_skills(sk)
 	player.mining_progress = 0.0
 	player.fatigue = 0.0
-	_select_empty()
+	select_empty_slot()
 	aim(World.cell_to_world(cell))
 	press_mouse(MOUSE_BUTTON_LEFT)
 	await wait(0.3)
@@ -218,13 +218,6 @@ func _bag() -> void:
 	ok("в сценариях и тестах рюкзак весь", player.inv.open == 36)
 	for i in keep.size():
 		player.inv.slots[i] = keep[i]
-
-
-func _select_empty() -> void:
-	for i in player.inv.hotbar_size:
-		if player.inv.slots[i].is_empty():
-			player.inv.selected = i
-			return
 
 
 func _note_count(part: String) -> int:

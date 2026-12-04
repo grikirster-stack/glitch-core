@@ -267,13 +267,6 @@ func draw_polyline(pts: PackedVector2Array, c: Color, width: float = -1.0, _aa: 
 		draw_line(pts[i], pts[i + 1], c, width)
 
 
-func draw_multiline(pts: PackedVector2Array, c: Color, width: float = -1.0, _aa: bool = false) -> void:
-	var i: int = 0
-	while i + 1 < pts.size():
-		draw_line(pts[i], pts[i + 1], c, width)
-		i += 2
-
-
 ## Круг: пиксель закрашен, если его центр внутри радиуса.
 func draw_circle(center: Vector2, r: float, c: Color, filled: bool = true, width: float = -1.0,
 		_aa: bool = false) -> void:

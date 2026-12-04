@@ -28,7 +28,7 @@ func run() -> void:
 		finish()
 		return
 
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.3)
 	ok("панель открыта", panel.visible)
 
@@ -69,7 +69,7 @@ func run() -> void:
 			panel.last_feedback)
 	ok("строка рецепта вспыхнула зелёным", panel._flash_ok and panel._flash_rec == copper)
 
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.3)
 	ok("панель закрыта", not UI.blocking())
 	finish()
@@ -107,13 +107,6 @@ func _click(pos: Vector2) -> void:
 		ev.global_position = pos
 		panel._gui_input(ev)
 	await wait(0.1)
-
-
-func _press_key(code: int) -> void:
-	var ev: InputEventKey = InputEventKey.new()
-	ev.keycode = code
-	ev.pressed = true
-	Input.parse_input_event(ev)
 
 
 func _joined(lines: Array) -> String:

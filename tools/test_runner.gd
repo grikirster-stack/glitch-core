@@ -7,7 +7,7 @@ extends Node
 ## секция «== Звук ==» — общий код из tools/sfx_test.gd (issue #36),
 ## секция «== Тайники руин ==» — сундуки и таблички руин (issue #35),
 ## секция «== Сохранение ==» — общий код из tools/save_test.gd (issue #37),
-## секция «== Небесный тайник ==» — обломок «Кербер-9» в небе (issue #60),
+## секция «== Небесный тайник ==» — обломок в небе (issue #60),
 ## секция «== Размер интерфейса ==» — tools/ui_scale_test.gd (#159),
 ## секция «== Хотбар ==» — tools/hotbar_test.gd (#161),
 ## секция «== Меню и профиль ==» — общий код из tools/menu_test.gd (ADR-002, MP-B, #87).
@@ -57,13 +57,8 @@ var _frame_max_ms: float = 0.0
 var _frame_slow: int = 0
 
 var mine_cell: Vector2i = Vector2i.ZERO
-var drill_cell: Vector2i = Vector2i.ZERO
 var chest_cell: Vector2i = Vector2i.ZERO
 var gen_cell: Vector2i = Vector2i.ZERO
-var smelter_cell: Vector2i = Vector2i.ZERO
-var prod_chest_cell: Vector2i = Vector2i.ZERO
-var assembler_cell: Vector2i = Vector2i.ZERO
-var prod_chest2_cell: Vector2i = Vector2i.ZERO
 var water_hole: Vector2i = Vector2i(-1, -1)
 var water_src: Vector2i = Vector2i(-1, -1)
 var _anim_wait_ms: int = 0
@@ -1042,7 +1037,6 @@ func _ruin_surface_shaft(cx: int, half: int, floor_y: int) -> bool:
 		if x < 1 or x >= World.W - 1:
 			continue
 		var top: int = int(World.surface[x])
-		var air: int = 0
 		# Непрерывный воздух от травы до двери — лестница. Пещера ниже породы не считается.
 		# Колодец — если доходит до комнаты (ближе 6 клеток к потолку): нора разведчика
 		# Мурграда над глубокой руиной (сид 1, руина 5: 13 клеток хода, до потолка ещё 40
@@ -1060,7 +1054,7 @@ func _ruin_surface_shaft(cx: int, half: int, floor_y: int) -> bool:
 
 # ------------------------------------------------------- небесный тайник (#60)
 
-## Обломок «Кербер-9» в небе: есть, каждая его клетка выше прыжка героя (с ростом)
+## Обломок в небе: есть, каждая его клетка выше прыжка героя (с ростом)
 ## над рельефом под ней, в пределах мира, миникарта (рельеф World.surface) его не
 ## видит, в сундуке 3–6 предметов из Balance.SKY_LOOT, всё определено сидом.
 func _check_sky_cache() -> void:

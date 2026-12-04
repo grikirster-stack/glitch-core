@@ -50,10 +50,10 @@ func _build() -> void:
 	_put_ember(Vector2i(2, 8), 3)
 	_put_ember(Vector2i(6, 0), 1)
 	_put_ember(Vector2i(8, 2), 2)
-	_a = _put("Lever", _at(2, 6), 0) as Lever
-	_b = _put("Lever", _at(6, 2), 0) as Lever
-	_n1 = _put("Neuron", _at(6, 6), 1) as Neuron      # входы слева (A) и сверху (B), выход вниз
-	_n2 = _put("Neuron", _at(2, 2), 2) as Neuron      # входы снизу (A) и справа (B), выход влево
+	_a = put_machine("Lever", _at(2, 6), 0) as Lever
+	_b = put_machine("Lever", _at(6, 2), 0) as Lever
+	_n1 = put_machine("Neuron", _at(6, 6), 1) as Neuron      # входы слева (A) и сверху (B), выход вниз
+	_n2 = put_machine("Neuron", _at(2, 2), 2) as Neuron      # входы снизу (A) и справа (B), выход влево
 
 
 func _sum_and_threshold() -> void:
@@ -139,9 +139,9 @@ func _two_layers() -> void:
 	_n2.set_weight(0, 1)          # справа — B
 	_n2.set_weight(1, -1)         # снизу — A
 	# Выход N2 влево → зеркало вниз → зеркало вправо → N3 слева; выход N1 вниз → N3 сверху.
-	_put("Mirror", _at(0, 2), 0)      # «/»: влево → вниз
-	_put("Mirror", _at(0, 9), 1)      # «\»: вниз → вправо
-	var n3: Neuron = _put("Neuron", _at(6, 9), 0) as Neuron
+	put_machine("Mirror", _at(0, 2), 0)      # «/»: влево → вниз
+	put_machine("Mirror", _at(0, 9), 1)      # «\»: вниз → вправо
+	var n3: Neuron = put_machine("Neuron", _at(6, 9), 0) as Neuron
 	n3.set_weight(2, 1)
 	n3.set_weight(3, 1)
 	n3.set_threshold(1)
@@ -154,7 +154,7 @@ func _two_layers() -> void:
 		right = right and lit == (ab[0] != ab[1]) and n3.firing == lit
 	ok("два слоя (три нейрона) — исключающее ИЛИ работает", right, " ".join(table))
 	for c in [_at(0, 2), _at(0, 9), _at(6, 9)]:
-		_remove(c)
+		remove_machine(c)
 
 
 func _turn_and_panel() -> void:
@@ -216,7 +216,7 @@ func _at(x: int, y: int) -> Vector2i:
 
 
 func _put_ember(c: Vector2i, d: int) -> void:
-	var e: Ember = _put("Ember", _o + c, d) as Ember
+	var e: Ember = put_machine("Ember", _o + c, d) as Ember
 	if e != null:
 		e.add_coal(4)
 
@@ -227,30 +227,6 @@ func _inputs(a: bool, b: bool, t: float = 0.35) -> void:
 	_b.set_on(b)
 	World.beams.mark_dirty()
 	await wait(t)
-
-
-func _put(kind: String, c: Vector2i, d: int) -> MachineBase:
-	if World.machines.has(c):
-		_remove(c)
-	World.set_tile(c.x, c.y, IDs.T.AIR)
-	if not MachineBase.place_machine(kind, c):
-		ok("поставлено: %s в %s" % [kind, c], false)
-		return null
-	var m: MachineBase = World.machines[c]
-	m.dir = d
-	m._on_turned()
-	return m
-
-
-func _remove(c: Vector2i) -> void:
-	var m = World.machines.get(c)
-	if m == null or not is_instance_valid(m):
-		return
-	World.machines.erase(c)
-	if m.get_parent() != null:
-		m.get_parent().remove_child(m)
-	m.queue_free()
-	World.beams.note_machines()
 
 
 func _settle() -> void:

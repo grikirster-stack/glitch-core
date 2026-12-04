@@ -242,11 +242,7 @@ func _break_cell(c: Vector2i, tid: int) -> void:
 
 
 func _drop(id: int, n: int, at: Vector2) -> void:
-	var e: ItemEntity = ItemEntity.new()
-	e.item_id = id
-	e.count = n
-	e.position = at + Vector2(rng.randf_range(-3.0, 3.0), -2.0)
-	World.add_world_node(e)
+	ItemEntity.drop(id, n, at + Vector2(rng.randf_range(-3.0, 3.0), -2.0))
 
 
 ## Прогулка у дома: постоять, пройти пару шагов, снова постоять.
@@ -355,8 +351,6 @@ func pet(by: Node2D) -> String:
 	var was: float = float(by.get("hp"))
 	var top: float = float(by.call("max_hp")) if by.has_method("max_hp") else Player.MAX_HP
 	by.set("hp", minf(top, was + Balance.GIANT_PET_HEAL))
-	if by.has_signal("stats_changed"):
-		by.emit_signal("stats_changed")
 	if state == St.NAP:
 		return "Мур-р-р… %s мурлычет во сне. +%d здоровья" % [NAME, int(Balance.GIANT_PET_HEAL)]
 	return "Мур-р-р! %s доволен. +%d здоровья" % [NAME, int(Balance.GIANT_PET_HEAL)]
@@ -456,13 +450,3 @@ func _draw() -> void:
 		for i in 3:
 			var hp0: Vector2 = Vector2(-12.0 + float(i) * 10.0, -30.0 - k * 22.0 - float(i % 2) * 4.0).round()
 			_heart(hp0)
-
-
-func _heart(p: Vector2) -> void:
-	var c: Color = Color("#FF6A8A")
-	draw_rect(Rect2(p + Vector2(0, 0), Vector2(2, 1)), c)
-	draw_rect(Rect2(p + Vector2(3, 0), Vector2(2, 1)), c)
-	draw_rect(Rect2(p + Vector2(-1, 1), Vector2(7, 2)), c)
-	draw_rect(Rect2(p + Vector2(0, 3), Vector2(5, 1)), c)
-	draw_rect(Rect2(p + Vector2(1, 4), Vector2(3, 1)), c)
-	draw_rect(Rect2(p + Vector2(2, 5), Vector2(1, 1)), c)

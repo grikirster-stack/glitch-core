@@ -421,11 +421,7 @@ func _drop_ore() -> void:
 		loot.append([IDs.I.CRYSTAL, 2])
 	var k: int = 0
 	for l in loot:
-		var e: ItemEntity = ItemEntity.new()
-		e.item_id = int(l[0])
-		e.count = int(l[1])
-		e.position = global_position + Vector2(float(k * 6 - 8), -4.0)
-		World.add_world_node(e)
+		ItemEntity.drop(int(l[0]), int(l[1]), global_position + Vector2(float(k * 6 - 8), -4.0))
 		k += 1
 
 

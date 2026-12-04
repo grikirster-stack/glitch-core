@@ -18,7 +18,6 @@ const ROW_H: float = 64.0
 const LIST_H: float = 300.0
 const OK_COLOR: Color = Color(0.92, 0.95, 1.0)
 const GREY_COLOR: Color = Color(0.5, 0.53, 0.6)
-const BAD_COLOR: Color = Color(1.0, 0.62, 0.45)
 
 var discovery: LanDiscovery = null
 ## Строки списка: "ip:порт" → Button (тесты тапают по ним).

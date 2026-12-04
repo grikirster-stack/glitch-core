@@ -5,7 +5,6 @@ var player: Player
 var world_fx: WorldFX
 var tint: CanvasModulate
 var end_screen: EndScreen
-var wave: int = 0
 var seed_value: int = 0
 var _shot_taken: bool = false
 var _args: PackedStringArray = PackedStringArray()
@@ -341,11 +340,6 @@ func _process(_delta: float) -> void:
 	if _args.has("--shot") and not _shot_taken and Game.game_time > 2.0:
 		_shot_taken = true
 		_take_screenshot()
-	if _shot_name() == "chapter_light_5" and not _shot_taken and Game.game_time > 0.4:
-		_shot_taken = true
-		var shot: Node = load("res://tools/chapter_light_5_shot.gd").new()
-		shot.name = "ChapterLight5Shot"
-		add_child(shot)
 
 
 func _restart() -> void:
@@ -444,13 +438,6 @@ func _base_stats() -> Array:
 		"Передышек: %d" % Game.stats_deaths,
 		"Время в игре: %d:%02d" % [int(Game.game_time) / 60, int(Game.game_time) % 60],
 	]
-
-
-func _shot_name() -> String:
-	for a in _args:
-		if a.begins_with("--shot="):
-			return a.substr(7).strip_edges()
-	return ""
 
 
 func _take_screenshot() -> void:
@@ -879,7 +866,7 @@ func _net_chat_start() -> void:
 		return
 	net_chat = NetChat.new()
 	add_child(net_chat)
-	net_chat.start(self)
+	net_chat.start()
 
 
 # ------------------------------------------------- МЕНЮ «ЗАГРУЗИТЬ» (#132)

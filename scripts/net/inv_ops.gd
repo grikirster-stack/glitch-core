@@ -34,8 +34,6 @@ enum Tone { OK, WARN, BAD, DIM, ERR, INFO }
 ## Хост: дальше этого (px) от сундука команды с ним не принимаются (E открывает с 40 px;
 ## запас — на движение за время пути команды).
 const CHEST_REACH: float = 72.0
-## Ближе этого (px) к станку крафт станка загружает в него сырьё (как в панели).
-const STATION_REACH: float = 90.0
 ## Хост: опрос открытых сундуков (ленты, манипуляторы, свой герой хоста), с.
 const POLL_SEC: float = 0.25
 ## Хост: повтор «открыть» тому же игроку для того же сундука не чаще, мс (E держат).
@@ -224,7 +222,7 @@ static func return_hand(p: Player, chest, hand: Array) -> void:
 		if left > 0 and chest and is_instance_valid(chest):
 			left = Inventory.stack_into(chest.slots, held.id, left)
 		if left > 0:
-			p.spawn_item(held.id, left, p.global_position)
+			ItemEntity.drop(held.id, left, p.global_position)
 	hand[0] = ItemStack.new()
 
 
@@ -237,7 +235,7 @@ static func drop(p: Player, arr: Array, index: int, n: int) -> Dictionary:
 		return {"n": 0, "text": "", "tone": Tone.DIM}
 	var id: int = s.id
 	var k: int = s.take(n)
-	p.spawn_item(id, k, p.global_position)
+	ItemEntity.drop(id, k, p.global_position)
 	p.inv.changed.emit()
 	return {"n": k, "text": "Выброшено: %s ×%d" % [DB.item_name(id), k], "tone": Tone.INFO}
 
@@ -253,15 +251,6 @@ static func select(p: Player, i: int) -> void:
 
 
 # ------------------------------------------------------------------ КРАФТ
-
-## Станок рядом с героем. Плавильни и верстака больше нет (#170) — всегда null.
-static func near_machine(p: Player, kind: String) -> MachineBase:
-	if p == null:
-		return null
-	for m in World.machines.values():
-		if m.kind == kind and m.global_position.distance_to(p.global_position) < STATION_REACH:
-			return m
-	return null
 
 
 ## Хост: можно ли сделать рецепт этому герою. {code: ok|locked|far|missing, near, reason}.
@@ -285,7 +274,7 @@ static func craft_check(p: Player, rec: Dictionary) -> Dictionary:
 
 ## Сделать рецепт (проверка уже пройдена): руками — в инвентарь (полон — под ноги),
 ## станком near — сырьё в станок. Итог: {text, tone} для обратной связи.
-static func do_craft(p: Player, rec: Dictionary, near: MachineBase) -> Dictionary:
+static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictionary:
 	var station: String = String(rec["station"])
 	var out: Dictionary = {}
 	for id in rec["in"].keys():
@@ -296,7 +285,7 @@ static func do_craft(p: Player, rec: Dictionary, near: MachineBase) -> Dictionar
 		var left: int = p.inv.add(out_id, amount)
 		if left > 0:
 			# Инвентарь полон — результат не пропадает, падает под ноги.
-			p.spawn_item(out_id, left, p.global_position)
+			ItemEntity.drop(out_id, left, p.global_position)
 			out = {"text": "Скрафчено: %s ×%d — инвентарь полон, лежит под ногами." % [DB.item_name(out_id), amount],
 					"tone": Tone.WARN}
 		else:

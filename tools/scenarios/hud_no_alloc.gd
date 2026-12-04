@@ -11,7 +11,7 @@ const IDLE_SEC: float = 60.0
 ## Перерисовки считаем на второй половине простоя: в начале ещё затухают
 ## уведомления и подсказка управления (первые 22 с смены).
 const RATE_FROM_SEC: float = 30.0
-## Потолки перерисовок в секунду в покое. Кадров в секунду — десятки и сотни,
+## Потолки перерисовок в игровую секунду в покое. Кадров в секунду — десятки и сотни,
 ## поэтому «каждый кадр» потолки не пройдёт ни на какой машине.
 const HUD_MAX_HZ: float = 4.0
 const MAP_MAX_HZ: float = 2.0
@@ -36,21 +36,22 @@ func run() -> void:
 	var orphans0: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var nodes_max: int = nodes0
 	var nodes_min: int = nodes0
-	var t0: int = Time.get_ticks_msec()
+	# Простой — по игровым часам кадров: с --fixed-fps они идут быстрее часов стены.
+	var t0: float = now_proc()
 	var rate_started: bool = false
 	var r_hud: int = 0
 	var r_map: int = 0
 	var r_sky: int = 0
 	var frames: int = 0
-	var rate_t0: int = 0
-	while Time.get_ticks_msec() - t0 < int(IDLE_SEC * 1000.0):
+	var rate_t0: float = 0.0
+	while now_proc() - t0 < IDLE_SEC:
 		await get_tree().process_frame
 		var n: int = get_tree().get_node_count()
 		nodes_max = maxi(nodes_max, n)
 		nodes_min = mini(nodes_min, n)
-		if not rate_started and Time.get_ticks_msec() - t0 >= int(RATE_FROM_SEC * 1000.0):
+		if not rate_started and now_proc() - t0 >= RATE_FROM_SEC:
 			rate_started = true
-			rate_t0 = Time.get_ticks_msec()
+			rate_t0 = now_proc()
 			r_hud = hud.stat_redraws
 			r_map = hud.stat_map_redraws
 			r_sky = sky.stat_redraws
@@ -58,7 +59,7 @@ func run() -> void:
 		frames += 1
 	var nodes1: int = get_tree().get_node_count()
 	var orphans1: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
-	var secs: float = maxf(0.001, float(Time.get_ticks_msec() - rate_t0) / 1000.0)
+	var secs: float = maxf(0.001, now_proc() - rate_t0)
 	var fps: float = float(frames) / secs
 
 	ok("0 новых узлов за %.0f с простоя" % IDLE_SEC, nodes_max == nodes0 and nodes1 == nodes0,

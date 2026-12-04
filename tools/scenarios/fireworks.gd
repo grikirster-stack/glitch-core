@@ -55,7 +55,7 @@ func _recipe() -> void:
 	ok("скрафчено %d фейерверка" % Balance.FIREWORK_CRAFT_OUT,
 			player.inv.count_of(IDs.I.FIREWORK) == Balance.FIREWORK_CRAFT_OUT,
 			"%d" % player.inv.count_of(IDs.I.FIREWORK))
-	ok("первый фейерверк — уведомление, как им лететь", _note_has("Фейерверк!"), _last_note())
+	ok("первый фейерверк — уведомление, как им лететь", note_has("Фейерверк!"), _last_note())
 
 
 ## Подъём за 2.2 с с зажатой W: без ракеты и с ракетой (F в начале).
@@ -123,7 +123,7 @@ func _hold_one() -> void:
 
 func _rmb_boost() -> void:
 	await _launch()
-	var slot: int = _slot_of(IDs.I.FIREWORK)
+	var slot: int = slot_of(IDs.I.FIREWORK)
 	ok("фейерверк лежит в хотбаре", slot >= 0 and slot < player.inv.hotbar_size, "%d" % slot)
 	if slot < 0:
 		return
@@ -253,14 +253,6 @@ func _strip(id: int) -> void:
 		player.inv.remove_id(id, player.inv.count_of(id))
 
 
-func _slot_of(id: int) -> int:
-	for i in player.inv.slots.size():
-		var st: ItemStack = player.inv.slots[i]
-		if not st.is_empty() and st.id == id:
-			return i
-	return -1
-
-
 func _sky_start() -> Vector2:
 	var hx: int = World.world_to_cell(player.global_position).x
 	var best: Vector2 = Vector2.ZERO
@@ -307,13 +299,6 @@ func _tap(code: int) -> void:
 	hold(code)
 	await wait(0.06)
 	release(code)
-
-
-func _note_has(part: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(part):
-			return true
-	return false
 
 
 func _last_note() -> String:

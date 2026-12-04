@@ -2,7 +2,7 @@ extends ScenarioBase
 ## Подбор: подойти к выпавшему предмету → он исчез, инвентарь пополнился.
 ##
 ## Предмет кладём тем же путём, каким его роняет разрушенный тайл
-## (player.spawn_item), но далеко от героя — чтобы пришлось реально дойти.
+## (ItemEntity.drop), но далеко от героя — чтобы пришлось реально дойти.
 
 func run() -> void:
 	var base: int = stand_in_corridor()
@@ -13,7 +13,7 @@ func run() -> void:
 
 	# Предмет падает на пол коридора, далеко от героя.
 	var pos: Vector2 = Vector2(float((bx + 9) * World.TILE) + 8.0, float(base * World.TILE) - 12.0)
-	player.spawn_item(item_id, 1, pos)
+	ItemEntity.drop(item_id, 1, pos)
 	await wait(0.2)
 	var on_floor: bool = false
 	for n in scene.get_children():

@@ -222,9 +222,9 @@ func _build() -> void:
 	var head: HBoxContainer = HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	page.add_child(head)
-	var title: Label = _label("Чат", 22, MainMenu.ACCENT)
+	var title: Label = MainMenu.make_label("Чат", 22, MainMenu.ACCENT)
 	head.add_child(title)
-	title_hint = _label("", 14, C_DIM)
+	title_hint = MainMenu.make_label("", 14, C_DIM)
 	title_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(title_hint)
@@ -249,7 +249,7 @@ func _build() -> void:
 	send_button.custom_minimum_size = Vector2(130, 44)
 	send_button.pressed.connect(send_text)
 	text_row.add_child(send_button)
-	text_note = _label("", 16, C_WARN)
+	text_note = MainMenu.make_label("", 16, C_WARN)
 	text_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(text_note)
 
@@ -269,7 +269,7 @@ func _build() -> void:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		page.add_child(row)
-		var label: Label = _label("", 15, NetChat.C_CHAT)
+		var label: Label = MainMenu.make_label("", 15, NetChat.C_CHAT)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.clip_text = true
 		row.add_child(label)
@@ -283,15 +283,7 @@ func _build() -> void:
 	muted_row.add_theme_constant_override("separation", 8)
 	muted_row.visible = false
 	page.add_child(muted_row)
-	muted_row.add_child(_label("Не слушаешь:", 14, C_DIM))
-
-
-func _label(text: String, font_size: int, col: Color) -> Label:
-	var l: Label = Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", col)
-	return l
+	muted_row.add_child(MainMenu.make_label("Не слушаешь:", 14, C_DIM))
 
 
 func _button(text: String, font_size: int) -> Button:

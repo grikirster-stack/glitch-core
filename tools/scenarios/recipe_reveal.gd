@@ -12,7 +12,7 @@ func run() -> void:
 	player.invuln = 1.0e9
 	await wait(0.3)
 	var panel: InventoryPanel = UI.panel
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.3)
 	ok("панель открыта", panel.visible)
 
@@ -70,7 +70,7 @@ func run() -> void:
 	var banned: PackedStringArray = _banned_in_scripts()
 	ok("в scripts/ нет слов словаря-запрета", banned.is_empty(), ", ".join(banned))
 
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.2)
 	finish()
 
@@ -138,13 +138,6 @@ func _player_text(src: String) -> String:
 			continue
 		i += 1
 	return out
-
-
-func _press_key(code: int) -> void:
-	var ev: InputEventKey = InputEventKey.new()
-	ev.keycode = code
-	ev.pressed = true
-	Input.parse_input_event(ev)
 
 
 func _click(pos: Vector2) -> void:

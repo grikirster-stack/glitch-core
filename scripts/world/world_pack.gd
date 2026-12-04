@@ -231,7 +231,7 @@ static func parse(src: String) -> Dictionary:
 		slots[String(p["blocks"][k]["key"])] = k
 	_parse_rules(src_d.get("rules", {}), p, slots, errors, warns)
 	_parse_recipes(src_d.get("recipes", []), p, slots, errors, warns)
-	_parse_npcs(src_d.get("npcs", []), p, slots, errors, warns)
+	_parse_npcs(src_d.get("npcs", []), p, slots, errors)
 	_parse_structures(src_d.get("structures", []), p, slots, errors, warns)
 	return {"ok": errors.is_empty(), "pack": p, "errors": errors, "warnings": warns}
 
@@ -382,7 +382,7 @@ static func _parse_recipes(v, p: Dictionary, slots: Dictionary, errors: Array, w
 	p["recipes"] = out
 
 
-static func _parse_npcs(v, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
+static func _parse_npcs(v, p: Dictionary, slots: Dictionary, errors: Array) -> void:
 	var out: Array = []
 	for n in _arr(v):
 		if not (n is Dictionary):

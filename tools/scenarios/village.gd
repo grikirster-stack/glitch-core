@@ -60,7 +60,7 @@ func run() -> void:
 	await _press_e()
 	var q0: Dictionary = Village.quest(SMITH, 0)
 	ok("житель сказал, что принести (облачко и уведомление)", smith.say_t > 0.0
-			and smith.say_text.contains(DB.item_name(int(q0["item"]))) and _note_has("Принеси"),
+			and smith.say_text.contains(DB.item_name(int(q0["item"]))) and note_has("Принеси"),
 			smith.say_text)
 	player.inv.add(int(q0["item"]), 3)
 	await _press_e()
@@ -283,13 +283,6 @@ func _press_e() -> void:
 	await wait(0.12)
 	release(KEY_E)
 	await wait(0.2)
-
-
-func _note_has(part: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(part):
-			return true
-	return false
 
 
 ## Чертежи домиков: улица этого мира и сотня сидов генератора.

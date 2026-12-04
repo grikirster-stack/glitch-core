@@ -12,8 +12,6 @@ func run() -> void:
 	if t.x < 0:
 		finish()
 		return
-	var spot: Vector2 = World.cell_to_world(t)
-	ok("терминал читается без ТЭЦ", Game.is_powered(spot))
 	if not await stand_at_terminal(t):
 		finish()
 		return

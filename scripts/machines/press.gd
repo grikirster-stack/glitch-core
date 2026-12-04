@@ -131,11 +131,6 @@ func _accept() -> void:
 	_sync_progress()
 
 
-## Сундук не на входе отдал волокно, или отдал не волокно. Сообщаем один раз.
-func note_wrong_side() -> void:
-	_reject(ST_SIDE)
-
-
 func _reject(why: String) -> void:
 	reject = why
 
@@ -277,7 +272,7 @@ func interact(p) -> void:
 		return
 	var left: int = p.inv.add(IDs.I.PANEL, got)
 	if left > 0:
-		spawn_item(IDs.I.PANEL, left, p.global_position)
+		ItemEntity.drop(IDs.I.PANEL, left, p.global_position)
 	Game.notify("Забрано: %s ×%d" % [DB.item_name(IDs.I.PANEL), got],
 			DB.item_color(IDs.I.PANEL), IDs.I.PANEL)
 
@@ -286,9 +281,9 @@ func interact(p) -> void:
 func _on_destroyed() -> void:
 	var fiber: int = batch + queued * Balance.PRESS_FIBER_IN
 	if fiber > 0:
-		spawn_item(IDs.I.SPORE_FIBER, fiber, global_position + Vector2(-4.0, -4.0))
+		ItemEntity.drop(IDs.I.SPORE_FIBER, fiber, global_position + Vector2(-4.0, -4.0))
 	if out_buf > 0:
-		spawn_item(IDs.I.PANEL, out_buf, global_position + Vector2(4.0, -4.0))
+		ItemEntity.drop(IDs.I.PANEL, out_buf, global_position + Vector2(4.0, -4.0))
 	batch = 0
 	queued = 0
 	job = 0.0

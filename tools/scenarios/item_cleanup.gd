@@ -3,7 +3,7 @@ extends ScenarioBase
 ## в одну кучку, несобранный предмет мигает перед исчезновением и исчезает по
 ## сроку жизни, а подобранная кучка отдаёт в инвентарь всё до единицы.
 ##
-## Предметы роняем штатным путём (player.spawn_item — так падает добыча) в
+## Предметы роняем штатным путём (ItemEntity.drop — так падает добыча) в
 ## коридоре базы, дальше радиуса притягивания. Чтобы не ждать 5 минут, срок
 ## жизни проверяем, «состарив» предмет (поле age).
 
@@ -30,9 +30,9 @@ func run() -> void:
 	var cx: int = bx + 12
 	for i in DROPS:
 		var dx: float = float(i % 3 - 1) * 4.0
-		player.spawn_item(stone, 1, Vector2(float(cx * World.TILE) + 8.0 + dx, floor_y))
+		ItemEntity.drop(stone, 1, Vector2(float(cx * World.TILE) + 8.0 + dx, floor_y))
 	# Песок в той же клетке — другой предмет, с камнями не сливается.
-	player.spawn_item(sand, 1, Vector2(float((bx + 12) * World.TILE) + 8.0, floor_y))
+	ItemEntity.drop(sand, 1, Vector2(float((bx + 12) * World.TILE) + 8.0, floor_y))
 	await wait(1.5)
 
 	var stones: Array = _items(stone)

@@ -28,7 +28,6 @@ func run() -> void:
 	if t.x < 0:
 		finish()
 		return
-	ok("терминал базы читается без ТЭЦ", Game.is_powered(World.cell_to_world(t)))
 
 	# Слева от терминала у базы пусто: герой — в соседней клетке, сундук — через одну.
 	var stand: Vector2i = t + Vector2i(-1, 0)
@@ -44,7 +43,7 @@ func run() -> void:
 	ch.receive_item(IDs.I.STONE, 3)
 
 	# Пустая рука: в слоте не должно быть ни хлама (ремонт), ни того, что берёт станок.
-	player.inv.selected = _empty_slot()
+	player.inv.selected = empty_slot()
 	# Чуть ближе к сундуку, но терминал — тоже в радиусе E (как тайник руины в ~37 px).
 	player.global_position = World.cell_to_world(stand) + Vector2(-4, 0)
 	player.vel = Vector2.ZERO
@@ -103,14 +102,6 @@ func run() -> void:
 ## Рамка интерактива вокруг точки мира. Клетка в мировых px (#211).
 func _mark_on(hud: HUD, world_pos: Vector2) -> bool:
 	return hud.mark_on_world(world_pos)
-
-
-func _empty_slot() -> int:
-	for i in 10:
-		if player.inv.get_slot(i).is_empty():
-			return i
-	player.inv.slots[9] = ItemStack.new()
-	return 9
 
 
 func _task_notes() -> int:

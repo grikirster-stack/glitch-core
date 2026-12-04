@@ -89,10 +89,6 @@ func fuel_units() -> int:
 	return n
 
 
-func has_room() -> bool:
-	return fuel_units() < FUEL_MAX
-
-
 ## Принимает только топливо горелки (ключи Balance.FUEL).
 func input_accepts(item_id: int) -> bool:
 	return Balance.FUEL.has(item_id)
@@ -316,7 +312,7 @@ func _on_destroyed() -> void:
 func _spill_fuel() -> void:
 	for e in fuel:
 		if int(e[1]) > 0:
-			spawn_item(int(e[0]), int(e[1]), global_position + Vector2(0.0, -4.0))
+			ItemEntity.drop(int(e[0]), int(e[1]), global_position + Vector2(0.0, -4.0))
 	fuel.clear()
 
 

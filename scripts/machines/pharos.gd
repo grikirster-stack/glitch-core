@@ -434,7 +434,7 @@ func _on_destroyed() -> void:
 	# сетевой снос — роняют её на землю, чтобы не пропала.
 	if lens:
 		lens = false
-		spawn_item(IDs.I.LENS, 1, global_position + Vector2(0.0, -6.0))
+		ItemEntity.drop(IDs.I.LENS, 1, global_position + Vector2(0.0, -6.0))
 
 
 func _exit_tree() -> void:

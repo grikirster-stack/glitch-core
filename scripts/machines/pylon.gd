@@ -105,9 +105,9 @@ func _on_destroyed() -> void:
 	var dropped: Array = []
 	var n: int = cw.unlink_all(cell, dropped)
 	if n > 0:
-		spawn_item(IDs.I.CABLE, n, global_position + Vector2(0.0, -4.0))
+		ItemEntity.drop(IDs.I.CABLE, n, global_position + Vector2(0.0, -4.0))
 	for at in dropped:
-		spawn_item(IDs.I.GONDOLA, 1, Vector2(at) + Vector2(0.0, -8.0))
+		ItemEntity.drop(IDs.I.GONDOLA, 1, Vector2(at) + Vector2(0.0, -8.0))
 
 
 # ------------------------------------------------------------------ РИСУНОК

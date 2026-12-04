@@ -164,7 +164,6 @@ func _one(canvas: Vector2, scale: float, night: bool, with_note: bool) -> void:
 	var all_hit: bool = true
 	var kit_ok: bool = true
 	for i in 10:
-		var sr: Rect2 = UI.hud.hotbar_slot_logical(i)
 		var at: Vector2 = UI.hud.hotbar_slot_rect(i).get_center()
 		var hit: int = tc.hotbar_slot_at(at)
 		# Headless сжимает окно 1280×720 против холста 1280×2844: событие

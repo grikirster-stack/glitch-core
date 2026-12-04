@@ -22,7 +22,7 @@ func run() -> void:
 	Game.nights_survived = Balance.FREE_NIGHTS_NEED
 	Game.update_objective()
 
-	var placed: bool = stand_next_to_cell(cell)
+	var placed: bool = stand_beside(cell)
 	ok("герой встал у ядра", placed, str(cell))
 	if not placed:
 		finish()
@@ -82,18 +82,3 @@ func _feed_all() -> void:
 	# Белый дугу не зажигает (#212): седьмой цвет — пурпурный, не маска 7.
 	for c in [Beams.R, Beams.G, Beams.B, Beams.Y, Beams.C, Beams.M]:
 		Game.core_feed(c)
-
-
-func stand_next_to_cell(cell: Vector2i) -> bool:
-	var base: int = cell.y + 1
-	for dx in [1, -1, 2, -2, 0]:
-		var px: int = cell.x + int(dx)
-		if not World.is_solid_cell(Vector2i(px, base)):
-			World.set_tile(px, base, IDs.T.STEEL)
-		for y in range(base - 3, base):
-			if World.get_tile_v(Vector2i(px, y)) != IDs.T.AIR and Vector2i(px, y) != cell:
-				World.set_tile(px, y, IDs.T.AIR)
-		player.global_position = Vector2(float(px * World.TILE) + 8.0, float(base * World.TILE) - 11.0)
-		player.vel = Vector2.ZERO
-		return true
-	return false

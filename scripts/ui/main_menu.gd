@@ -310,11 +310,11 @@ func _build() -> void:
 
 	if compact < 0:
 		compact = 1 if detect_compact() else 0
-	var title: Label = _label(GAME_TITLE.to_upper(), 48, ACCENT)
+	var title: Label = make_label(GAME_TITLE.to_upper(), 48, ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
 	if compact == 0:
-		var sub: Label = _label("Мурра — планета котиков. Копай, строй и помогай Мурграду!", 18,
+		var sub: Label = make_label("Мурра — планета котиков. Копай, строй и помогай Мурграду!", 18,
 				Color(0.75, 0.82, 0.92))
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		page.add_child(sub)
@@ -348,7 +348,7 @@ func _build() -> void:
 		left.add_child(hero_button)
 		look_box = _build_hero_page()
 	var head: HBoxContainer = HBoxContainer.new()
-	var head_l: Label = _label("Вид персонажа", 20, ACCENT)
+	var head_l: Label = make_label("Вид персонажа", 20, ACCENT)
 	head_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(head_l)
 	random_button = _button("Случайно")
@@ -359,7 +359,7 @@ func _build() -> void:
 	for i in Profile.Look.PARTS:
 		look_box.add_child(_look_row(i))
 	# Котячья лавка (Shop): кошелёк рыбок и покупка того, что примеряешь.
-	wallet_label = _label("", 16, Color(1.0, 0.85, 0.55))
+	wallet_label = make_label("", 16, Color(1.0, 0.85, 0.55))
 	look_box.add_child(wallet_label)
 	buy_button = _button("")
 	buy_button.pressed.connect(buy_look)
@@ -374,7 +374,7 @@ func _build() -> void:
 	right.add_theme_constant_override("separation", 8)
 	cols.add_child(right)
 	var nick_box: VBoxContainer = _hero_nick_box if compact == 1 else right
-	nick_box.add_child(_label("Как тебя зовут?", 20, ACCENT))
+	nick_box.add_child(make_label("Как тебя зовут?", 20, ACCENT))
 	nick_edit = LineEdit.new()
 	nick_edit.text = profile.nick
 	nick_edit.max_length = Net.NICK_MAX + 8
@@ -382,7 +382,7 @@ func _build() -> void:
 	nick_edit.custom_minimum_size = Vector2(0, BUTTON_H)
 	nick_edit.text_changed.connect(_on_nick_changed)
 	nick_box.add_child(nick_edit)
-	nick_error_label = _label("", 14, Color(1.0, 0.55, 0.45))
+	nick_error_label = make_label("", 14, Color(1.0, 0.55, 0.45))
 	nick_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nick_error_label.custom_minimum_size = Vector2(COL_W, 18)
 	nick_box.add_child(nick_error_label)
@@ -394,7 +394,7 @@ func _build() -> void:
 	_style_primary(play_button)
 	play_button.pressed.connect(play_next)
 	right.add_child(play_button)
-	play_hint_label = _label("", 15, DIM_COLOR)
+	play_hint_label = make_label("", 15, DIM_COLOR)
 	play_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	play_hint_label.custom_minimum_size = Vector2(COL_W, 0)
 	right.add_child(play_hint_label)
@@ -429,7 +429,7 @@ func _build() -> void:
 	var quit_b: Button = _button("Выход")
 	quit_b.pressed.connect(func() -> void: get_tree().quit())
 	right.add_child(quit_b)
-	status_label = _label("", 15, Color(1.0, 0.85, 0.5))
+	status_label = make_label("", 15, Color(1.0, 0.85, 0.5))
 	status_label.custom_minimum_size = Vector2(COL_W, 22)
 	right.add_child(status_label)
 
@@ -647,7 +647,7 @@ func show_together() -> void:
 
 ## Подпись-пояснение под строкой экрана.
 func _dim_note(page: VBoxContainer, text: String) -> Label:
-	var l: Label = _label(text, 16, DIM_COLOR)
+	var l: Label = make_label(text, 16, DIM_COLOR)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(NET_W, 0)
 	page.add_child(l)
@@ -745,7 +745,7 @@ func _setting_cell(grid: GridContainer, w: float, b: Button, note: String) -> vo
 	cell.custom_minimum_size = Vector2(w, 0)
 	grid.add_child(cell)
 	cell.add_child(b)
-	var l: Label = _label(note, 16, DIM_COLOR)
+	var l: Label = make_label(note, 16, DIM_COLOR)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(w, 0)
 	cell.add_child(l)
@@ -837,7 +837,7 @@ func _look_row(i: int) -> HBoxContainer:
 	prev_b.custom_minimum_size = Vector2(BUTTON_H, BUTTON_H)
 	prev_b.pressed.connect(step_part.bind(i, -1))
 	row.add_child(prev_b)
-	var lbl: Label = _label("", 17, Color(0.9, 0.93, 1.0))
+	var lbl: Label = make_label("", 17, Color(0.9, 0.93, 1.0))
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.tooltip_text = Profile.Look.NAMES[i]
@@ -859,7 +859,8 @@ func _look_row(i: int) -> HBoxContainer:
 	return row
 
 
-func _label(text: String, font_size: int, col: Color) -> Label:
+## Надпись меню: текст, кегль и цвет. Общая для меню, паузы и окна чата.
+static func make_label(text: String, font_size: int, col: Color) -> Label:
 	var l: Label = Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
@@ -1117,7 +1118,7 @@ func _net_page(title: String) -> VBoxContainer:
 	var page: VBoxContainer = VBoxContainer.new()
 	page.custom_minimum_size = Vector2(NET_W, 0)
 	page.add_theme_constant_override("separation", 10)
-	var t: Label = _label(title, 34, ACCENT)
+	var t: Label = make_label(title, 34, ACCENT)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(t)
 	_center.add_child(page)
@@ -1127,7 +1128,7 @@ func _net_page(title: String) -> VBoxContainer:
 func _field_row(page: VBoxContainer, caption: String, ctrl: Control) -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	var l: Label = _label(caption, 19, Color(0.9, 0.93, 1.0))
+	var l: Label = make_label(caption, 19, Color(0.9, 0.93, 1.0))
 	l.custom_minimum_size = Vector2(150, 0)
 	row.add_child(l)
 	ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1186,11 +1187,11 @@ func _build_host_screen() -> void:
 	host_mode_button = _button("")   # ADR-004: свободная игра или глава кампании
 	host_mode_button.pressed.connect(cycle_host_mode)
 	_field_row(page, "Режим", host_mode_button)
-	host_error_label = _label("", 15, ERR_COLOR)
+	host_error_label = make_label("", 15, ERR_COLOR)
 	host_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host_error_label.custom_minimum_size = Vector2(NET_W, 22)
 	page.add_child(host_error_label)
-	host_ips_label = _label("", 16, DIM_COLOR)
+	host_ips_label = make_label("", 16, DIM_COLOR)
 	host_ips_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host_ips_label.custom_minimum_size = Vector2(NET_W, 0)
 	page.add_child(host_ips_label)
@@ -1310,7 +1311,7 @@ func _use_lobby() -> void:
 func _build_browser_screen() -> void:
 	var page: VBoxContainer = _net_page("Найти игру")
 	screens["browser"] = page
-	var note: Label = _label("Игры в этой локальной сети (Wi-Fi). Серые — другая версия или нет мест.",
+	var note: Label = make_label("Игры в этой локальной сети (Wi-Fi). Серые — другая версия или нет мест.",
 			16, DIM_COLOR)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(NET_W, 0)
@@ -1344,15 +1345,15 @@ func _build_ip_screen() -> void:
 	ip_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
 	ip_edit.text_submitted.connect(func(_t: String) -> void: connect_by_ip())
 	page.add_child(ip_edit)
-	ip_error_label = _label("", 15, ERR_COLOR)
+	ip_error_label = make_label("", 15, ERR_COLOR)
 	ip_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ip_error_label.custom_minimum_size = Vector2(NET_W, 22)
 	page.add_child(ip_error_label)
-	page.add_child(_label("Недавние адреса", 18, ACCENT))
+	page.add_child(make_label("Недавние адреса", 18, ACCENT))
 	_recent_box = VBoxContainer.new()
 	_recent_box.add_theme_constant_override("separation", 6)
 	page.add_child(_recent_box)
-	var hint: Label = _label(("Адрес хоста виден на его экране лобби. Порт по умолчанию — %d. Сервер в интернете "
+	var hint: Label = make_label(("Адрес хоста виден на его экране лобби. Порт по умолчанию — %d. Сервер в интернете "
 			+ "(Playit и другие туннели) — имя с портом: %s; ссылку https://… можно вставить целиком.")
 			% [Net.GAME_PORT, ADDR_EXAMPLE], 15, DIM_COLOR)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1559,7 +1560,7 @@ func _show_ip_error(text: String) -> void:
 func _build_connecting_screen() -> void:
 	var page: VBoxContainer = _net_page("Подключение")
 	screens["connecting"] = page
-	connect_label = _label("", 20, Color(0.9, 0.93, 1.0))
+	connect_label = make_label("", 20, Color(0.9, 0.93, 1.0))
 	connect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	connect_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	connect_label.custom_minimum_size = Vector2(NET_W, 80)
@@ -1636,7 +1637,7 @@ func _build_lobby_screen() -> void:
 	var page: VBoxContainer = _net_page("Лобби")
 	screens["lobby"] = page
 	lobby_title = page.get_child(0) as Label
-	lobby_info = _label("", 18, Color(1.0, 0.88, 0.55))
+	lobby_info = make_label("", 18, Color(1.0, 0.88, 0.55))
 	lobby_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lobby_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lobby_info.custom_minimum_size = Vector2(NET_W, 0)
@@ -1645,7 +1646,7 @@ func _build_lobby_screen() -> void:
 	lobby_list.add_theme_constant_override("separation", 4)
 	lobby_list.custom_minimum_size = Vector2(NET_W, 4 * 66.0)
 	page.add_child(lobby_list)
-	lobby_status = _label("", 16, DIM_COLOR)
+	lobby_status = make_label("", 16, DIM_COLOR)
 	lobby_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lobby_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lobby_status.custom_minimum_size = Vector2(NET_W, 22)
@@ -1740,11 +1741,11 @@ func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
 		tag = "  (хост)"
 	elif peer == Net.my_id():
 		tag = "  (вы)"
-	var nl: Label = _label(String(e["nick"]) + tag, 22, Color(0.92, 0.95, 1.0))
+	var nl: Label = make_label(String(e["nick"]) + tag, 22, Color(0.92, 0.95, 1.0))
 	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(nl)
-	var rl: Label = _label("готов" if rdy else "ждём", 20, READY_COLOR if rdy else DIM_COLOR)
+	var rl: Label = make_label("готов" if rdy else "ждём", 20, READY_COLOR if rdy else DIM_COLOR)
 	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(rl)
 	return row
@@ -1798,7 +1799,7 @@ func _build_load_screen() -> void:
 	load_list.add_theme_constant_override("separation", 6)
 	load_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(load_list)
-	load_hint_label = _label("", 16, DIM_COLOR)
+	load_hint_label = make_label("", 16, DIM_COLOR)
 	load_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	load_hint_label.custom_minimum_size = Vector2(NET_W, 22)
 	page.add_child(load_hint_label)
@@ -1813,7 +1814,7 @@ func _build_load_screen() -> void:
 func _build_host_load_row(page: VBoxContainer) -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	host_load_label = _label("новый", 17, Color(0.9, 0.93, 1.0))
+	host_load_label = make_label("новый", 17, Color(0.9, 0.93, 1.0))
 	host_load_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	host_load_label.clip_text = true
 	host_load_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -2022,7 +2023,7 @@ var host_mission: String = ""
 func _build_campaign_screen() -> void:
 	var page: VBoxContainer = _net_page("Главы")
 	screens["campaign"] = page
-	var sub: Label = _label("Первый рейс Мурграда. Проведи почтовый котолёт к троим котикам в Снегу. "
+	var sub: Label = make_label("Первый рейс Мурграда. Проведи почтовый котолёт к троим котикам в Снегу. "
 			+ "Следующая открывается, когда пройдена предыдущая.",
 			16, DIM_COLOR)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2037,7 +2038,7 @@ func _build_campaign_screen() -> void:
 		b.pressed.connect(pick_chapter.bind(id))
 		campaign_rows.append(b)
 		page.add_child(b)
-	campaign_info = _label("", 16, Color(0.9, 0.93, 1.0))
+	campaign_info = make_label("", 16, Color(0.9, 0.93, 1.0))
 	campaign_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	campaign_info.custom_minimum_size = Vector2(NET_W, 64)
 	page.add_child(campaign_info)

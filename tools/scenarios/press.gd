@@ -57,7 +57,6 @@ func _line(origin: Vector2i) -> void:
 	col._check_sky()
 	_flush()
 	ok("белый дошёл до грядки", bed.lit, "lit %s" % bed.lit)
-	var need: int = Balance.PRESS_FIBER_IN
 	var got: bool = await _wait_proc(func() -> bool:
 		return _chest_count(outc, IDs.I.PANEL) >= Balance.PRESS_PANEL_OUT, _line_budget() + 2.0)
 	ok("линия выпустила партию панелей", got,
@@ -534,26 +533,6 @@ func _chest_take(chest: Chest, id: int, n: int) -> bool:
 			chest.queue_redraw()
 			return true
 	return false
-
-
-func _saw(text: String) -> bool:
-	var hud = UI.hud if UI != null else null
-	if hud == null:
-		return false
-	for n in hud.notes:
-		if str(n.get("text", "")) == text:
-			return true
-	return false
-
-
-func _note_dump() -> String:
-	var hud = UI.hud if UI != null else null
-	if hud == null:
-		return "hud нет"
-	var out: PackedStringArray = PackedStringArray()
-	for n in hud.notes:
-		out.append(str(n.get("text", "")))
-	return ", ".join(out)
 
 
 func _ground(id: int) -> int:

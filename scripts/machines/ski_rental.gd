@@ -136,5 +136,5 @@ static func hand_out(p, id: int) -> String:
 		return "Прокат далеко"
 	var left: int = p.inv.add(id, 1)
 	if left > 0:
-		p.spawn_item(id, left, p.global_position)
+		ItemEntity.drop(id, left, p.global_position)
 	return ""

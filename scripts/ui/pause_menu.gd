@@ -156,13 +156,6 @@ func close(unpause: bool = true) -> void:
 	closed.emit()
 
 
-func toggle() -> void:
-	if visible:
-		close()
-	else:
-		open()
-
-
 ## Пункты по режиму: можно ли сохраниться, хардкор, сеть.
 func refresh() -> void:
 	var why: String = save_blocked()
@@ -327,10 +320,10 @@ func _build() -> void:
 	page.add_theme_constant_override("separation", 10)
 	plate.add_child(page)
 
-	title_label = _label("ПАУЗА", UI.FONT["title"], ACCENT)
+	title_label = MainMenu.make_label("ПАУЗА", UI.FONT["title"], ACCENT)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title_label)
-	hint_label = _label("", UI.FONT["small"], DIM)
+	hint_label = MainMenu.make_label("", UI.FONT["small"], DIM)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.custom_minimum_size = Vector2(COL_W, 0)
@@ -362,7 +355,7 @@ func _build() -> void:
 	confirm_box = VBoxContainer.new()
 	confirm_box.add_theme_constant_override("separation", 8)
 	page.add_child(confirm_box)
-	confirm_label = _label("", UI.FONT["body"], WARN)
+	confirm_label = MainMenu.make_label("", UI.FONT["body"], WARN)
 	confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	confirm_label.custom_minimum_size = Vector2(COL_W, 0)
@@ -376,7 +369,7 @@ func _build() -> void:
 
 	_build_skills(page)
 
-	status_label = _label("", UI.FONT["small"], OK_COLOR)
+	status_label = MainMenu.make_label("", UI.FONT["small"], OK_COLOR)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.custom_minimum_size = Vector2(COL_W, 22)
@@ -402,7 +395,7 @@ func _build_skills(page: VBoxContainer) -> void:
 	skills_box.add_theme_constant_override("separation", 6)
 	skills_box.visible = false
 	page.add_child(skills_box)
-	skills_fish = _label("", UI.FONT["body"], Color(1.0, 0.82, 0.5))
+	skills_fish = MainMenu.make_label("", UI.FONT["body"], Color(1.0, 0.82, 0.5))
 	skills_fish.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skills_box.add_child(skills_fish)
 	skills_scroll = ScrollContainer.new()
@@ -424,9 +417,9 @@ func _build_skills(page: VBoxContainer) -> void:
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_theme_constant_override("separation", 0)
 		row.add_child(text)
-		var name_l: Label = _label("", UI.FONT["body"], ACCENT)
+		var name_l: Label = MainMenu.make_label("", UI.FONT["body"], ACCENT)
 		text.add_child(name_l)
-		var line_l: Label = _label("", UI.FONT["small"], DIM)
+		var line_l: Label = MainMenu.make_label("", UI.FONT["small"], DIM)
 		line_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line_l.custom_minimum_size = Vector2(SKILL_COL_W - 12.0 - 8.0 - SKILL_BUY_W, 0)
 		text.add_child(line_l)
@@ -436,7 +429,7 @@ func _build_skills(page: VBoxContainer) -> void:
 		buy.pressed.connect(buy_skill.bind(String(s["id"])))
 		row.add_child(buy)
 		skill_rows.append({"id": String(s["id"]), "name": name_l, "line": line_l, "buy": buy})
-	skills_status = _label("", UI.FONT["small"], OK_COLOR)
+	skills_status = MainMenu.make_label("", UI.FONT["small"], OK_COLOR)
 	skills_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skills_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skills_status.custom_minimum_size = Vector2(COL_W, 0)
@@ -530,7 +523,6 @@ func buy_skill(id: String) -> void:
 	skills_status.text = "Выучено: «%s» %s — %s!" % [String(s["name"]), "★".repeat(Skills.level(now, id)),
 			Skills.effect_text(id, Skills.level(now, id))]
 	skills_status.add_theme_color_override("font_color", OK_COLOR)
-	Game.fish_changed.emit(Profile.read_fish(Skills.profile_path))
 	Sfx.play("craft", -6.0, 1.2)
 	refresh_skills()
 
@@ -546,14 +538,6 @@ func _show_confirm() -> void:
 	_items.visible = false
 	confirm_box.visible = true
 	confirm_back_button.grab_focus()
-
-
-func _label(text: String, font_size: int, col: Color) -> Label:
-	var l: Label = Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", col)
-	return l
 
 
 func _button(text: String) -> Button:

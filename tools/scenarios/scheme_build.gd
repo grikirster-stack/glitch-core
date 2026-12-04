@@ -53,11 +53,11 @@ func _autodoor() -> void:
 	World.set_tile(a.x + 5, a.y, IDs.T.LIGHT_DOOR)
 	World.set_tile(a.x + 5, a.y - 1, IDs.T.LIGHT_DOOR)
 	var all: bool = await wait_until(func() -> bool: return GhostPlan.completed == done0 + 1, 1.0)
-	ok("все клетки готовы — «Схема собрана!»", all and _note_has("Схема «Автодверь» собрана"))
+	ok("все клетки готовы — «Схема собрана!»", all and note_has("Схема «Автодверь» собрана"))
 	var gone: bool = await wait_until(func() -> bool: return GhostPlan.active == null or not is_instance_valid(GhostPlan.active), 3.0)
 	ok("призрак гаснет сам", gone)
 	for v in [Vector2i(0, 0), Vector2i(2, 0)]:
-		_remove(a + v)
+		remove_machine(a + v)
 	World.set_tile(a.x + 5, a.y, IDs.T.AIR)
 	World.set_tile(a.x + 5, a.y - 1, IDs.T.AIR)
 
@@ -91,7 +91,7 @@ func _melody() -> void:
 			and em.color == Beams.B, "%s, мигалка %d, огонёк %d/%d" % [str(dl), bl.dir, em.dir, em.color])
 	await wait(2.0)
 	for x in range(0, 10):
-		_remove(a + Vector2i(x, 0))
+		remove_machine(a + Vector2i(x, 0))
 
 
 func _mine() -> void:
@@ -167,10 +167,10 @@ func _mine() -> void:
 	GhostPlan.stop()
 	for y in range(c.y - 3, c.y + 1):
 		for x in range(c.x - 1, c.x + 7):
-			_remove(Vector2i(x, y))
+			remove_machine(Vector2i(x, y))
 			World.set_tile(x, y, IDs.T.AIR)
 	for cell in g.cells:
-		_remove(cell["c"])
+		remove_machine(cell["c"])
 		World.set_tile((cell["c"] as Vector2i).x, (cell["c"] as Vector2i).y, IDs.T.AIR)
 
 
@@ -198,7 +198,7 @@ func _book_buttons() -> void:
 
 func _put(kind: String, c: Vector2i, d: int) -> MachineBase:
 	if World.machines.has(c):
-		_remove(c)
+		remove_machine(c)
 	World.set_tile(c.x, c.y, IDs.T.AIR)
 	if not MachineBase.place_machine(kind, c):
 		ok("поставлено: %s в %s" % [kind, c], false)
@@ -209,21 +209,3 @@ func _put(kind: String, c: Vector2i, d: int) -> MachineBase:
 	if m is Ember:
 		(m as Ember).add_coal(2)
 	return m
-
-
-func _remove(c: Vector2i) -> void:
-	var m = World.machines.get(c)
-	if m == null or not is_instance_valid(m):
-		return
-	World.machines.erase(c)
-	if m.get_parent() != null:
-		m.get_parent().remove_child(m)
-	m.queue_free()
-	World.beams.note_machines()
-
-
-func _note_has(s: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(s):
-			return true
-	return false

@@ -125,7 +125,7 @@ func _drop_items() -> void:
 			var top: int = int(world.surface[x])
 			for k in 2:
 				var pos: Vector2 = Vector2(float(x * 16) + 8.0, float((top - 1 - k) * 16) + 8.0)
-				player.spawn_item(int(ids[placed % ids.size()]), 1, pos)
+				ItemEntity.drop(int(ids[placed % ids.size()]), 1, pos)
 				placed += 1
 		x += 1
 

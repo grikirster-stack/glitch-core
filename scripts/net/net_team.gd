@@ -46,8 +46,7 @@ static var instance: NetTeam = null
 var main: Node = null
 ## Идёт перекличка: сколько ещё можно ответить, с.
 var window_left: float = 0.0
-## Кто начал перекличку: слот и ник.
-var caller_slot: int = -1
+## Кто начал перекличку: ник.
 var caller_nick: String = ""
 ## Счётчик событий команды (перекличка, ответы) — HUD кладёт его в ключ перерисовки.
 var serial: int = 0
@@ -90,7 +89,6 @@ func _begin() -> void:
 		return
 	_active = true
 	window_left = 0.0
-	caller_slot = -1
 	caller_nick = ""
 	stats = {"calls": 0, "answers": 0, "cooldown": 0, "masks_tx": 0, "masks_rx": 0,
 			"reveals": 0, "reveal_rx": 0, "reveal_fx": 0, "friendly": 0}
@@ -292,7 +290,6 @@ func _apply_event(kind: int, slot: int) -> void:
 	var mine: bool = own != null and slot == _slot_of(Net.my_id())
 	if kind == NetCodec.TeamEv.CALL:
 		window_left = ANSWER_WINDOW
-		caller_slot = slot
 		caller_nick = nick_of_slot(slot)
 		stats["calls"] = int(stats["calls"]) + 1
 		Game.notify("%s: перекличка! [G] — ответить" % caller_nick, C_CALL)

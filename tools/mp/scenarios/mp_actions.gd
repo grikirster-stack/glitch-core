@@ -110,9 +110,8 @@ func run_host() -> void:
 			"%d → %d" % [dug_count, p0.inv.count_of(drop)])
 	await barrier("placed")
 
-	# --- Терминал: E у клиента → задание у хоста. Питание не нужно (#170).
+	# --- Терминал: E у клиента → задание у хоста.
 	var spot: Vector2 = World.cell_to_world(term)
-	ok("терминал читается без ТЭЦ", Game.is_powered(spot))
 	var stand: Vector2 = _stand_near(spot)
 	ok("клиент 0 переставлен к терминалу", await teleport_proxy(p0, stand))
 	await wait(0.5)

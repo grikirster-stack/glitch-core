@@ -11,12 +11,12 @@ extends ScenarioBase
 
 func run() -> void:
 	player.invuln = 1.0e9
-	var floor_y: int = stand_in_corridor(2)
+	stand_in_corridor(2)
 	await wait(0.3)
 	# Ниже потолка базы: вверх от зеркала нужно 18 клеток воздуха.
 	# Площадка внутри мира: горелка на 26 клеток от входа, белый выход — 30.
 	var origin: Vector2i = Vector2i(60, 70)
-	_clear(Vector2i(8, 8), Vector2i(World.W - 8, 150))
+	clear_cells(Vector2i(8, 8), Vector2i(World.W - 8, 150))
 
 	_check_mirror(origin)
 	_check_mixer(origin + Vector2i(40, 40))
@@ -38,11 +38,11 @@ func _check_mirror(origin: Vector2i) -> void:
 	# dir 0 — «/»: вправо уходит вверх.
 	ok("зеркало «/»", mirror.dir % 2 == 0)
 	_flush()
-	ok("до зеркала луч красный", _lane(origin, Vector2i(1, 0), 1, 5, Beams.R), _dump(origin, Vector2i(1, 0), 8))
+	ok("до зеркала луч красный", beam_lane(origin, Vector2i(1, 0), 1, 5, Beams.R), beam_dump(origin, Vector2i(1, 0), 8))
 	ok("на зеркале луча нет", World.beams.color_at(mirror_cell) == 0)
 	# 5 клеток до зеркала, зеркало — 6-я. Вверх остаётся 18, 19-я пуста.
-	ok("после зеркала луч вверх, 18 клеток", _lane(mirror_cell, Vector2i(0, -1), 1, 18, Beams.R),
-			_dump(mirror_cell, Vector2i(0, -1), 20))
+	ok("после зеркала луч вверх, 18 клеток", beam_lane(mirror_cell, Vector2i(0, -1), 1, 18, Beams.R),
+			beam_dump(mirror_cell, Vector2i(0, -1), 20))
 	ok("19-я клетка вверх пуста", World.beams.color_at(mirror_cell + Vector2i(0, -19)) == 0)
 	ok("сквозь зеркало луч не прошёл", World.beams.color_at(mirror_cell + Vector2i(1, 0)) == 0)
 	# Второй луч в то же зеркало отражается сам, первый не ломает.
@@ -51,11 +51,11 @@ func _check_mirror(origin: Vector2i) -> void:
 	if side_b != null:
 		_flush()
 		ok("второй луч отразился вправо", World.beams.color_at(mirror_cell + Vector2i(1, 0)) == Beams.G,
-				_dump(mirror_cell, Vector2i(1, 0), 4))
+				beam_dump(mirror_cell, Vector2i(1, 0), 4))
 		ok("первый луч всё ещё вверх", World.beams.color_at(mirror_cell + Vector2i(0, -1)) == Beams.R)
-		_gone(side_b)
-	_gone(burner)
-	_gone(mirror)
+		drop_machine(side_b)
+	drop_machine(burner)
+	drop_machine(mirror)
 	_flush()
 
 
@@ -78,17 +78,17 @@ func _check_mixer(origin: Vector2i) -> void:
 			"c1=%d c2=%d" % [World.beams.color_at(mix_cell + Vector2i(1, 0)),
 				World.beams.color_at(mix_cell + Vector2i(2, 0))])
 	# Бюджет 24 − плата 2 = 22. Первая клетка смешана с зелёным входом, дальше — чистый жёлтый.
-	ok("жёлтый длиной 22", _lane(mix_cell, Vector2i(1, 0), 2, 22, Beams.Y),
-			_dump(mix_cell, Vector2i(1, 0), 24))
+	ok("жёлтый длиной 22", beam_lane(mix_cell, Vector2i(1, 0), 2, 22, Beams.Y),
+			beam_dump(mix_cell, Vector2i(1, 0), 24))
 	ok("23-я клетка жёлтого пуста", World.beams.color_at(mix_cell + Vector2i(23, 0)) == 0)
 
-	_gone(top)
+	drop_machine(top)
 	var bot: Burner = _burn(Vector2i(mix_cell.x, mix_cell.y + 3), IDs.I.CRYSTAL, 3)
 	_flush()
 	ok("R+B → пурпурный", bot != null and World.beams.color_at(mix_cell + Vector2i(2, 0)) == Beams.M,
 			"color_at=%d" % World.beams.color_at(mix_cell + Vector2i(2, 0)))
 
-	_gone(left)
+	drop_machine(left)
 	top = _burn(Vector2i(mix_cell.x, mix_cell.y - 3), IDs.I.COPPER_ORE, 1)
 	_flush()
 	ok("G+B → голубой", top != null and World.beams.color_at(mix_cell + Vector2i(2, 0)) == Beams.C,
@@ -99,13 +99,13 @@ func _check_mixer(origin: Vector2i) -> void:
 	ok("R+G+B → белый", left != null and World.beams.color_at(mix_cell + Vector2i(2, 0)) == Beams.W,
 			"color_at=%d" % World.beams.color_at(mix_cell + Vector2i(2, 0)))
 	# Белый — 32, минус плата смесителя 2 → 30 клеток выхода.
-	ok("белый длиной 30", _lane(mix_cell, Vector2i(1, 0), 2, 30, Beams.W),
-			_dump(mix_cell, Vector2i(1, 0), 32))
+	ok("белый длиной 30", beam_lane(mix_cell, Vector2i(1, 0), 2, 30, Beams.W),
+			beam_dump(mix_cell, Vector2i(1, 0), 32))
 	# 31-я по горизонтали — клетка синего входа, он идёт вверх сквозь выход.
 	ok("31-я клетка белого пуста", World.beams.color_at(mix_cell + Vector2i(31, 0)) == 0,
 			"%d" % World.beams.color_at(mix_cell + Vector2i(31, 0)))
 	for m in [left, top, bot, mixer]:
-		_gone(m)
+		drop_machine(m)
 	_flush()
 
 
@@ -128,11 +128,11 @@ func _check_prism(origin: Vector2i) -> void:
 	ok("в призму входит белый", (World.beams.color_at(prism_cell + Vector2i(-1, 0)) & Beams.W) == Beams.W,
 			"%d" % World.beams.color_at(prism_cell + Vector2i(-1, 0)))
 	ok("из призмы красный прямо", World.beams.color_at(prism_cell + Vector2i(2, 0)) == Beams.R,
-			_dump(prism_cell, Vector2i(1, 0), 4))
+			beam_dump(prism_cell, Vector2i(1, 0), 4))
 	ok("из призмы зелёный налево", World.beams.color_at(prism_cell + Vector2i(0, -1)) == Beams.G,
-			_dump(prism_cell, Vector2i(0, -1), 4))
+			beam_dump(prism_cell, Vector2i(0, -1), 4))
 	ok("из призмы синий направо", World.beams.color_at(prism_cell + Vector2i(0, 1)) == Beams.B,
-			_dump(prism_cell, Vector2i(0, 1), 4))
+			beam_dump(prism_cell, Vector2i(0, 1), 4))
 	# Белый 30 после смесителя, 2 клетки до призмы, призма — своя клетка.
 	# Прямо остаётся 27 красных. Клетка 1 у выхода чистая: зелёный вход смесителя
 	# сюда не доходит.
@@ -144,7 +144,7 @@ func _check_prism(origin: Vector2i) -> void:
 			break
 	ok("красный из призмы длиной 27", red_n == 27, "клеток %d" % red_n)
 	for m in [r, g, b, mixer]:
-		_gone(m)
+		drop_machine(m)
 	_flush()
 	var red: Burner = _burn(Vector2i(prism_cell.x - 3, prism_cell.y), IDs.I.COAL, 0)
 	_flush()
@@ -152,9 +152,9 @@ func _check_prism(origin: Vector2i) -> void:
 			and World.beams.color_at(prism_cell + Vector2i(1, 0)) == Beams.R
 			and World.beams.color_at(prism_cell + Vector2i(0, -1)) == 0
 			and World.beams.color_at(prism_cell + Vector2i(0, 1)) == 0,
-			_dump(prism_cell, Vector2i(1, 0), 4))
-	_gone(red)
-	_gone(prism)
+			beam_dump(prism_cell, Vector2i(1, 0), 4))
+	drop_machine(red)
+	drop_machine(prism)
 	_flush()
 
 
@@ -170,8 +170,8 @@ func _check_mixer_sink(origin: Vector2i) -> void:
 			"за выходом %d, перед входом %d" % [
 				World.beams.color_at(mix_cell + Vector2i(-1, 0)),
 				World.beams.color_at(mix_cell + Vector2i(1, 1))])
-	_gone(into)
-	_gone(World.machines.get(mix_cell))
+	drop_machine(into)
+	drop_machine(World.machines.get(mix_cell))
 	_flush()
 
 
@@ -216,9 +216,9 @@ func _check_ring(origin: Vector2i) -> void:
 	# Выход из кольца — с 4-й клетки вправо, 12 клеток воздуха. 16-я пуста.
 	ok("за кольцом луч кончается", World.beams.color_at(origin + Vector2i(16, 0)) == 0,
 			"%d" % World.beams.color_at(origin + Vector2i(16, 0)))
-	_gone(burner)
+	drop_machine(burner)
 	for m in mirrors:
-		_gone(m)
+		drop_machine(m)
 	_flush()
 
 
@@ -228,12 +228,12 @@ func _bench(origin: Vector2i) -> void:
 	var y0: int = 130
 	for i in 10:
 		var c: Vector2i = Vector2i(40 + i * 8, y0)
-		_clear(c + Vector2i(-1, -2), c + Vector2i(2, 2))
+		clear_cells(c + Vector2i(-1, -2), c + Vector2i(2, 2))
 		if MachineBase.place_machine("Mirror", c):
 			nodes.append(World.machines[c])
 	for i in 3:
 		var c: Vector2i = Vector2i(50 + i * 16, y0 + 8)
-		_clear(c + Vector2i(-4, -4), c + Vector2i(8, 4))
+		clear_cells(c + Vector2i(-4, -4), c + Vector2i(8, 4))
 		var fed: Burner = _burn(Vector2i(c.x - 3, c.y), IDs.I.COAL, 0)
 		var g: Burner = _burn(Vector2i(c.x, c.y - 3), IDs.I.COPPER_ORE, 1)
 		if MachineBase.place_machine("Mixer", c):
@@ -250,7 +250,7 @@ func _bench(origin: Vector2i) -> void:
 			us, again, World.beams.cells.size(), World.beams.segments.size()])
 	ok("rebuild оптики уложился в 2 мс", us <= 2000 and again <= 2000, "%d / %d мкс" % [us, again])
 	for m in nodes:
-		_gone(m)
+		drop_machine(m)
 	_flush()
 
 
@@ -258,7 +258,7 @@ func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
 	if not World.in_bounds(cell.x, cell.y):
 		ok("горелка в пределах мира %s" % str(cell), false)
 		return null
-	_clear(cell + Vector2i(-1, -1), cell + Vector2i(1, 1))
+	clear_cells(cell + Vector2i(-1, -1), cell + Vector2i(1, 1))
 	if not MachineBase.place_machine("Burner", cell):
 		ok("горелка в %s" % str(cell), false)
 		return null
@@ -271,39 +271,6 @@ func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
 		World.beams.note_machines()
 	b.add_fuel(fuel, 1)
 	return b
-
-
-func _clear(a: Vector2i, b: Vector2i) -> void:
-	for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
-		for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
-			if World.in_bounds(x, y):
-				World.set_tile(x, y, IDs.T.AIR)
-
-
-func _lane(origin: Vector2i, step: Vector2i, a: int, b: int, color: int) -> bool:
-	for k in range(a, b + 1):
-		if World.beams.color_at(origin + step * k) != color:
-			return false
-	return true
-
-
-func _dump(origin: Vector2i, step: Vector2i, n: int) -> String:
-	var parts: PackedStringArray = PackedStringArray()
-	for k in range(1, n + 1):
-		parts.append(str(World.beams.color_at(origin + step * k)))
-	return " ".join(parts)
-
-
-## Снять постройку сразу. destroy() только ставит queue_free — до конца кадра
-## клетка ещё занята, и следующий луч упирается в «снятое» зеркало.
-func _gone(m) -> void:
-	if m == null or not is_instance_valid(m):
-		return
-	if World.machines.get(m.cell) == m:
-		World.machines.erase(m.cell)
-	if World.beams != null:
-		World.beams.note_machines()
-	m.queue_free()
 
 
 func _flush() -> void:

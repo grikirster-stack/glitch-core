@@ -83,12 +83,7 @@ func build_rect() -> Rect2:
 
 
 func _gui_input(event: InputEvent) -> void:
-	var pos: Vector2 = Vector2.INF
-	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
-			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		pos = (event as InputEventMouseButton).position
-	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
-		pos = (event as InputEventScreenTouch).position
+	var pos: Vector2 = UI.press_pos(event)
 	if pos != Vector2.INF:
 		click(pos)
 		accept_event()

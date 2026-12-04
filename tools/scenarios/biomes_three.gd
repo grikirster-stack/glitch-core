@@ -15,7 +15,7 @@ func run() -> void:
 	_seed0 = World.world_seed
 	await wait(0.2)
 	var base: Dictionary = _stats()
-	_make(Biomes.MOUNTAINS)
+	make_biome(Biomes.MOUNTAINS, _seed0)
 	await wait(0.2)
 	var m: Dictionary = _stats()
 	ok("Горы круче Мурграда: разброс высоты больше в 1,6 раза", float(m["spread"]) > float(base["spread"]) * 1.6,
@@ -29,7 +29,7 @@ func run() -> void:
 			"деревня %s, домиков %d" % [World.village_cell, World.village_houses.size()])
 	ok("Бабушка просит железо для кузни", int(Village.quest(0, 0)["item"]) == IDs.I.IRON_ORE)
 	_mountain_route()
-	_make(Biomes.HELL)
+	make_biome(Biomes.HELL, _seed0)
 	await wait(0.2)
 	var h: Dictionary = _stats()
 	ok("Адский край: воды нет — моря из лавы", int(h["water"]) == 0 and int(h["lava"]) > int(base["lava"]),
@@ -38,7 +38,7 @@ func run() -> void:
 			"атлас %d, кочек %d" % [World._bio_surface, h["moss"]])
 	ok("над лавой искры", SnowFx.mode_of(World.biome) == "embers")
 	ok("огненные грибы вместо сакур", int(h["mushroom"]) > 0 and int(h["sakura"]) == 0)
-	_make(Biomes.CITY)
+	make_biome(Biomes.CITY, _seed0)
 	await wait(0.2)
 	var c: Dictionary = _stats()
 	ok("Город ровный: разброс высоты меньше, чем в Мурграде", float(c["spread"]) < float(base["spread"]) * 0.6,
@@ -49,7 +49,7 @@ func run() -> void:
 			and World.bakery.owner_index() == VillageHouse.BAKERY)
 	ok("первое задание Бабушки — вишнёвые пироги", int(Village.quest(0, 0)["item"]) == IDs.I.PIE)
 	_bake()
-	_make(Biomes.MEADOW)
+	make_biome(Biomes.MEADOW, _seed0)
 	await wait(0.2)
 	finish()
 
@@ -123,15 +123,3 @@ func _stats() -> Dictionary:
 			"lava": int(counts.get(IDs.T.LAVA, 0)), "moss": int(counts.get(IDs.T.MOSS, 0)),
 			"spruce": int(kinds.get("spruce", 0)), "sakura": int(kinds.get("sakura", 0)),
 			"mushroom": int(kinds.get("mushroom", 0)), "houses": World.village_houses.size()}
-
-
-func _make(b: String) -> void:
-	World.biome = b
-	if World.tilemap:
-		World.tilemap.clear()
-	World.generate(_seed0)
-	Game.reset_run()
-	Threat.reset()
-	Game.tasks_total = World.terminals.size()
-	player.global_position = World.spawn_point
-	player.vel = Vector2.ZERO

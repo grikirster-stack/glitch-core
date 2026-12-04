@@ -531,7 +531,6 @@ func _open_door(c: Vector2i) -> void:
 	await wait(0.3)
 	release(KEY_E)
 	await wait(0.1)
-	var tg: Dictionary = player.interact_target()
 	_restore_stand_floor()
 
 
@@ -590,7 +589,6 @@ func _lamp(cell: Vector2i, dir: int) -> void:
 		bits.append("%s:%d" % [str(c), World.get_tile_v(c)])
 	World.beams._sig = -1
 	_rebuild_beams()
-	var us: int = World.beams.last_rebuild_us
 	var lit: PackedStringArray = PackedStringArray()
 	for k in range(1, 6):
 		var c: Vector2i = cell + step * k

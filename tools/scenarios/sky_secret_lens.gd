@@ -10,7 +10,7 @@ const SEEDS: Array[int] = [31337, 4242, 12345]
 
 func run() -> void:
 	for s in SEEDS:
-		_regen(s)
+		regen_world(s)
 		var sc: Dictionary = World.sky_cache
 		ok("тайник есть на сиде %d" % s, not sc.is_empty() and sc.get("chest") != null)
 		if sc.is_empty():
@@ -42,10 +42,3 @@ func _kinds(chest) -> int:
 		if not s.is_empty():
 			seen[s.id] = true
 	return seen.size()
-
-
-func _regen(s: int) -> void:
-	if World.tilemap:
-		World.tilemap.clear()
-	World.generate(s)
-	Game.tasks_total = World.terminals.size()
