@@ -17,6 +17,8 @@ const NO_VENT: String = "Рядом нет вентиляции."
 const WAIT: float = 6.0
 ## После барьера: чужое событие, если бы ушло не тому, успело бы дойти.
 const GRACE: float = 0.4
+## На столько клеток хост уводит клиента 0 от клиента 1: дальше NetPlayers.EVENT_REACH.
+const FAR_CELLS: int = 110
 ## Прямые вызовы обратной связи, которых вне секции «СЕТЬ» в player.gd быть не должно.
 const DIRECT: String = "Sfx\\.|Game\\.notify|UI\\.(flash_|spawn_|open_chest|blocking)"
 const WRAPPERS: String = "\\b(_sfx_here|_sfx_self|_notify|_fx|_feedback_hit|_open_chest|_ui_blocking)\\("
@@ -98,6 +100,15 @@ func run_host() -> void:
 	ok("хост: Q в один кадр клиента — импульс прокси (счётчик нажатий)", emp, "кулдаун %.1f с" % p0.emp_cd)
 	await barrier("q_done")
 
+	# --- Событие вдали (сервер на сорок мест): звук идёт тому, кто рядом, а не всем.
+	var away: Vector2 = surface_stand(sx + FAR_CELLS)
+	ok("клиент 0 ушёл дальше слышимости от клиента 1", await teleport_proxy(p0, away)
+			and absf(p0.global_position.x - World.spawn_point.x) > NetPlayers.EVENT_REACH,
+			"%.0f px" % absf(p0.global_position.x - World.spawn_point.x))
+	await barrier("far")
+	p0._sfx_here("place", -6.0, 1.0)
+	await barrier("far_done", -1, 30.0)
+
 	# --- Удар: вспышка и HP — только владельцу.
 	await barrier("hit")
 	p0.invuln = 0.0
@@ -169,6 +180,21 @@ func run_client(i: int) -> void:
 				and events_near(NetCodec.Ev.FX, "kind", NetCodec.Fx.RING_EMP, near, 48.0) > 0, WAIT)
 	ok("c%d: звук и кольцо импульса клиента 0 — событием" % i, heard)
 	await barrier("q_done")
+
+	UI.net_events.clear()
+	await barrier("far")
+	if i == 0:
+		var own_heard: bool = await wait_until(func() -> bool:
+			return events_near(NetCodec.Ev.SOUND, "sound", "place", player.global_position, 64.0) > 0, WAIT)
+		ok("c0: звук рядом с собой получил", own_heard)
+	await barrier("far_done", -1, 30.0)
+	await wait(GRACE)
+	if i == 1:
+		var stray: int = 0
+		for e in UI.net_events:
+			if int(e["type"]) == NetCodec.Ev.SOUND and e.get("sound") == "place":
+				stray += 1
+		ok("c1: звук за пределом слышимости не пришёл", stray == 0, "%d" % stray)
 
 	_flash_max = 0.0
 	_pup_hit = false

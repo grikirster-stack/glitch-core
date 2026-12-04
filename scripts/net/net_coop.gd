@@ -106,7 +106,7 @@ func _on_joined(p) -> void:
 	if Net.parked.has(p.net_uid):
 		restore_hero(p, Net.parked[p.net_uid])
 		Net.parked.erase(p.net_uid)
-		print("СЕТЬ: %s вернулся — герой из парковки (uid %d)" % [p.nick, p.net_uid])
+		print("СЕТЬ: %s вернулся — герой из парковки" % p.nick)   # uid — ключ к герою: в журнал не идёт
 
 
 func _on_left(p) -> void:
@@ -334,13 +334,21 @@ static func team_notify(text: String, color: Color) -> void:
 
 ## Хост: автосохранение на каждом рассвете (D13). В --hardcore сохранений нет.
 func _on_dawn(_day: int) -> void:
+	save_now("рассвет")
+
+
+## Хост: записать мир в слот автосохранения сейчас. why — повод для журнала: рассвет,
+## последний игрок вышел, остановка сервера (ServerKeeper). false — не писали (не хост,
+## --hardcore, глава кампании) или не вышло.
+func save_now(why: String) -> bool:
 	if not _active or not Net.is_host() or _hardcore() or Game.in_mission():   # ADR-004: в главе не пишем
-		return
+		return false
 	var slot: String = Save.net_auto_slot(String(Net.session.get("session_name", "")))
 	if Save.save_game(slot):
-		print("СЕТЬ: автосохранение «%s»: %d Б, %.1f мс" % [slot, Save.last_size, Save.last_save_ms])
-	else:
-		push_warning("СЕТЬ: автосохранение не вышло: %s" % Save.last_error)
+		print("СЕТЬ: автосохранение «%s» (%s): %d Б, %.1f мс" % [slot, why, Save.last_size, Save.last_save_ms])
+		return true
+	push_warning("СЕТЬ: автосохранение не вышло: %s" % Save.last_error)
+	return false
 
 
 ## Хост: конец забега — итоги команде (до глобального пакета с новым состоянием: канал 0).
