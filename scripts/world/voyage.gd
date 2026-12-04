@@ -778,7 +778,9 @@ func _start_fueling() -> void:
 	if not Game.is_night():
 		Game.time_of_day = Balance.NIGHT_START + 0.005
 	var lv: Array = FORT_LEVELS[fort_level]
-	var extra: int = maxi(0, alive_n - 1)
+	# Отряд растёт с числом живых героев, но не дальше порога трудности: на сервере на сорок
+	# мест к котолёту приходило бы 39 лишних ниндзя.
+	var extra: int = Balance.mp_scale_n(alive_n) - 1
 	if Game.first_flight():
 		# Первый рейс кампании: отряд ведёт глава (FirstFlight.on_tick). На старте — одна
 		# тень, знакомая по пробе; на 35 % бака — один котик-ниндзя, на 72 % — оба сразу.

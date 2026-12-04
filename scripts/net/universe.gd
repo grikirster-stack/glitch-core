@@ -26,6 +26,8 @@ const ALIVE_STALE: float = 12.0
 ## Без игроков столько секунд — процесс биома сохраняется и выходит (не дом).
 const SLEEP_AFTER: float = 900.0
 const INTAKE_EVERY: float = 1.0
+## Флаги сервера, которые дом передаёт процессам биомов как есть (docs/server.md).
+const FORWARD_FLAGS: PackedStringArray = ["--server-stats", "--server-awake", "--chat"]
 
 ## Имя вселенной ("" — обычная игра). Ставит main.gd по --universe=.
 static var uname: String = ""
@@ -41,6 +43,12 @@ static var bind_ip: String = "*"
 var _beat_t: float = 0.0
 var _intake_t: float = 0.0
 var _empty_t: float = 0.0
+
+
+func _init() -> void:
+	# Пустой сервер ставит мир на паузу (ServerKeeper): метка «жив», приём прилетевших
+	# героев и отсчёт до сна должны идти и на паузе.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 static func active() -> bool:
@@ -85,6 +93,12 @@ static func _beat(b: String) -> void:
 		f.close()
 
 
+## Процесс биома b выходит сам (остановка сервера, ServerKeeper): снять метку «жив»,
+## чтобы следующий котолёт поднял его заново, не дожидаясь, пока метка устареет.
+static func forget(b: String) -> void:
+	_unbeat(b)
+
+
 static func _unbeat(b: String) -> void:
 	var d: DirAccess = DirAccess.open(dir())
 	if d != null and d.file_exists("alive_%s.txt" % b):
@@ -109,6 +123,14 @@ static func ensure_running(b: String, home_seed: int, session_name: String) -> i
 	args.append("--seed=%d" % Biomes.world_seed(home_seed, b))
 	args.append("--home-seed=%d" % home_seed)
 	args.append("--name=%s · %s" % [session_name.get_slice(" · ", 0), Biomes.name_of(b)])
+	# Мест в биоме — как в доме (--max). Раньше биом поднимался с лимитом по умолчанию:
+	# из дома на сорок игроков пятый прилетевший получал «мест нет», а его герой уже
+	# лежал в парковке сервера биома.
+	args.append("--max=%d" % maxi(1, Net.max_players - (1 if Net.dedicated else 0)))
+	for a in OS.get_cmdline_user_args():
+		for flag in FORWARD_FLAGS:
+			if a == flag or a.begins_with(flag + "="):
+				args.append(a)
 	if not Net.upnp_wanted:
 		args.append("--no-upnp")
 	if bind_ip != "*":
@@ -234,7 +256,7 @@ func _intake() -> void:
 			online.global_position = at
 		else:
 			Net.parked[uid] = entry
-		print("ВСЕЛЕННАЯ: прилетел герой uid %d в «%s»" % [uid, Biomes.name_of(World.biome)])
+		print("ВСЕЛЕННАЯ: прилетел герой «%s» в «%s»" % [String(entry.get("nick", "?")), Biomes.name_of(World.biome)])
 
 
 func _sleep() -> void:

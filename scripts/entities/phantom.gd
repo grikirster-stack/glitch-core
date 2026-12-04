@@ -1931,7 +1931,8 @@ func _net_pick_target(dt: float) -> void:
 		if not is_instance_valid(h):
 			continue
 		var hero: Player = h as Player
-		if hero == null or hero.dead:
+		# «Сервер» выделенного сервера висит над миром: стеречь его незачем.
+		if hero == null or hero.dead or hero.server_ghost:
 			continue
 		var d: float = global_position.distance_squared_to(hero.global_position)
 		if d < alive_d:

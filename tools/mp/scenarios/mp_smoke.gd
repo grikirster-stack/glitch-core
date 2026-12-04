@@ -96,5 +96,11 @@ func run_client(i: int) -> void:
 	var host_e: Dictionary = Net.peers.get(1, {})
 	ok("c%d: хост — слот 0, «Хост»" % i, not host_e.is_empty() and int(host_e["slot"]) == 0
 			and String(host_e["nick"]) == "Хост")
+	# uid — ключ к герою на сервере (парковка, рюкзак): чужой клиенту не приходит.
+	var leaked: int = 0
+	for id in Net.peers:
+		if int(id) != Net.my_id() and int(Net.peers[id].get("uid", 0)) != 0:
+			leaked += 1
+	ok("c%d: чужие uid не пришли" % i, leaked == 0, "%d" % leaked)
 	await barrier("done")
 	finish()

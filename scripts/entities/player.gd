@@ -1485,12 +1485,15 @@ func _handle_input(dt: float) -> void:
 		return
 	# Выбор слота хотбара. Клавиши 1–0 всегда читаются (пакет ввода несёт 10 бит),
 	# но ячейки за hotbar_size не выбираются: при хотбаре 6 цифры 7–0 ничего не делают (#161).
-	for i in 9:
-		if i < inv.hotbar_size and _key(KEY_1 + i):
-			inv.selected = i
-			break
-	if inv.hotbar_size > 9 and _key(KEY_0):
-		inv.selected = 9
+	# У прокси хоста слот приходит пакетом ввода (NetPlayers._on_input), цифры в его шве
+	# всегда отпущены — десять опросов на кадр на каждого игрока сервера не нужны.
+	if net_role != NetRole.PROXY:
+		for i in 9:
+			if i < inv.hotbar_size and _key(KEY_1 + i):
+				inv.selected = i
+				break
+		if inv.hotbar_size > 9 and _key(KEY_0):
+			inv.selected = 9
 
 	# Домики Мурграда — вид своего героя: войти и выйти решает сам игрок, хосту
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
@@ -1543,8 +1546,13 @@ func _handle_input(dt: float) -> void:
 
 	var in_reach: bool = mouse.distance_to(global_position) <= REACH
 
-	dig_cell = dig_target(mouse)
 	var lmb: bool = _mouse_down(MOUSE_BUTTON_LEFT)
+	# Прицел копки свой герой видит всегда (рамка в HUD); прокси хоста он нужен только
+	# пока владелец копает — луч по клеткам на каждого стоящего игрока не пускаем.
+	if lmb or net_role != NetRole.PROXY:
+		dig_cell = dig_target(mouse)
+	else:
+		dig_cell = Vector2i(-1, -1)
 	dig_denied_t = maxf(0.0, dig_denied_t - dt)
 	_pickup_tip_t = maxf(0.0, _pickup_tip_t - dt)
 	if lmb:
@@ -1633,6 +1641,10 @@ func _key(code: int) -> bool:
 		var k: Dictionary = test_input["keys"]
 		if k.has(code):
 			return bool(k[code])
+	# Открыт чат: буквы и пробел — его строке. Без этого «ф» в слове вело бы котика влево
+	# (русская «ф» — клавиша A), а пробел — прыгал.
+	if UI.typing():
+		return false
 	if touch_input.has("keys") and bool(touch_input["keys"].get(code, false)):
 		return true
 	return Input.is_key_pressed(code)
@@ -1653,6 +1665,10 @@ func _mouse_down(btn: int) -> bool:
 ## Сценарий кладёт экранную точку в test_input["screen_mouse"] — мировой
 ## курсор при этом остаётся на клетке, и клик не должен её копать.
 func _pointer_on_hud() -> bool:
+	# Герой клиента на хосте: его палец — на его экране, HUD хоста тут ни при чём
+	# (и перебор плашек на каждого прокси — пятая часть времени кадра сервера).
+	if net_role == NetRole.PROXY:
+		return false
 	var hud: Node = UI.hud
 	if hud == null:
 		return false
