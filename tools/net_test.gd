@@ -79,6 +79,7 @@ func _run() -> void:
 	_codec_team()   # MP-J (#95): TEAM — перекличка, маска и «глюк» двойника
 	_sizes()
 	_handshake_table()
+	_server_rules()
 	await _loop()
 	_schema()
 	print("")
@@ -411,6 +412,9 @@ func _handshake_table() -> void:
 		["dev против релиза", {"build": "dev"}, {}, false, "версии разные: хост 0.5.0, у вас dev", ""],
 		["оба dev — вход", {"build": "dev"}, {"build": "dev"}, true, "", "Борис"],
 		["мест нет", {}, {"free_slot": -1}, false, NetS.R_FULL, ""],
+		["тот же герой уже в игре", {"uid": 7}, {"uids": [1, 7]}, false, NetS.R_SAME_HERO, ""],
+		["тот же герой важнее «мест нет»", {"uid": 7}, {"uids": [7], "free_slot": -1}, false, NetS.R_SAME_HERO, ""],
+		["uid 0 (профиль без uid) повтором не считается", {"uid": 0}, {"uids": [0]}, true, "", "Борис"],
 		["протокол важнее мест", {"proto": 0}, {"free_slot": -1}, false, "версии разные", ""],
 		["недопустимый ник", {"nick": "!!"}, {}, false, "недопустимый ник", ""],
 		["короткий ник", {"nick": " a "}, {}, false, "недопустимый ник", ""],
@@ -477,6 +481,84 @@ func _handshake_table() -> void:
 	ok("UPnP: «серые» адреса (локальные, CGNAT 100.64/10) распознаны", grey_bad.is_empty(), str(grey_bad))
 	ok("UPnP: «белые» и кривые адреса не считаются серыми", white_bad.is_empty(), str(white_bad))
 	ok("сборка: application/config/version или dev", NetS.build_id() != "", NetS.build_id())
+
+
+# ------------------------------------------------------------------ 2а. ВЫДЕЛЕННЫЙ СЕРВЕР
+
+## Правила сервера на сорок мест (docs/server.md): чистые функции, без сети.
+func _server_rules() -> void:
+	print("== Выделенный сервер: правила ==")
+	# Список игроков для клиента: свой uid — настоящий, чужие — нули.
+	var full: Array = [{"slot": 0, "peer": 1, "uid": 11, "look": 0, "nick": "Сервер"},
+			{"slot": 1, "peer": 20, "uid": 22, "look": 1, "nick": "Аня"},
+			{"slot": 2, "peer": 30, "uid": 33, "look": 2, "nick": "Борис"}]
+	var seen: Array = NetS.roster_for(full, 20)
+	ok("список для клиента: свой uid цел, чужие обнулены", seen.size() == 3 and int(seen[0]["uid"]) == 0
+			and int(seen[1]["uid"]) == 22 and int(seen[2]["uid"]) == 0 and String(seen[2]["nick"]) == "Борис", str(seen))
+	ok("список хоста при этом не тронут", int(full[0]["uid"]) == 11 and int(full[2]["uid"]) == 33)
+
+	# Трудность растёт с числом игроков до порога, дальше — нет.
+	var threat = load("res://scripts/autoload/threat.gd")
+	var game = load("res://scripts/autoload/game.gd")
+	var cap: int = Balance.MP_SCALE_PLAYERS
+	ok("порог трудности: mp_scale_n держит 1…%d" % cap, Balance.mp_scale_n(0) == 1 and Balance.mp_scale_n(4) == 4
+			and Balance.mp_scale_n(40) == cap)
+	ok("бюджет ночи вчетвером — как раньше (×2.5)", is_equal_approx(threat.budget_mul(4), 2.5), str(threat.budget_mul(4)))
+	ok("бюджет ночи на 40 игроков — как на %d" % cap, is_equal_approx(threat.budget_mul(40), threat.budget_mul(cap))
+			and threat.budget_mul(40) < 5.0, str(threat.budget_mul(40)))
+	ok("интервал теней на 40 игроков — как на %d" % cap,
+			is_equal_approx(threat.interval_for_n(1.0, 40), threat.interval_for_n(1.0, cap)))
+	ok("ядру на 40 игроков нужно столько же, сколько на %d" % cap,
+			is_equal_approx(game.relay_req_scale(40), game.relay_req_scale(cap)) and is_equal_approx(game.relay_req_scale(4), 1.75),
+			"×%.2f" % game.relay_req_scale(40))
+
+	# Сундук: по сети идёт метка владельца, а не uid.
+	var chest_script = load("res://scripts/machines/chest.gd")
+	var big: int = 3141592653589793
+	var tag: int = chest_script.owner_tag(big)
+	ok("метка владельца сундука — 0…0xFFFE и та же при повторе", tag >= 0 and tag <= 0xFFFE
+			and tag == chest_script.owner_tag(big) and chest_script.owner_tag(big + 2) != tag, str(tag))
+	var box = chest_script.new()
+	box.owner_uid = big
+	var wire: PackedByteArray = box.net_state()
+	var back = chest_script.new()
+	back.apply_net_state(wire)
+	ok("сундук по сети: у клиента метка, не uid", int(back.owner_uid) == tag, str(back.owner_uid))
+	box.owner_uid = -1
+	back.apply_net_state(box.net_state())
+	ok("ничей сундук по сети остаётся ничьим", int(back.owner_uid) == -1 and back.owned_by(big))
+	box.free()
+	back.free()
+
+	# Запас снимков: два подряд, третий сразу — отказ.
+	var world_net = load("res://scripts/net/net_world.gd").new()
+	var grants: Array = [world_net._snapshot_allowed(5), world_net._snapshot_allowed(5), world_net._snapshot_allowed(5),
+			world_net._snapshot_allowed(6)]
+	ok("снимок: два подряд одному клиенту, третий — отказ, другому — можно", grants == [true, true, false, true]
+			and int(world_net.snapshots_refused) == 1, str(grants))
+	world_net.free()
+
+	# Файл остановки: старый файл новый процесс не гасит.
+	var keeper = load("res://scripts/net/server_keeper.gd")
+	var stop_path: String = TestEnv.file("user://server_stop_test.txt")
+	var f: FileAccess = FileAccess.open(stop_path, FileAccess.WRITE)
+	f.store_string("stop")
+	f.close()
+	var written: int = int(FileAccess.get_modified_time(stop_path))
+	ok("файл остановки новее запуска — стоп", keeper.stop_requested(written - 5, stop_path))
+	ok("файл остановки старше запуска — работаем", not keeper.stop_requested(written + 5, stop_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(stop_path))
+	ok("файла остановки нет — работаем", not keeper.stop_requested(0, stop_path))
+
+	# Строка здоровья: статистика шага.
+	var stats = load("res://scripts/net/server_stats.gd")
+	var steps: PackedFloat32Array = PackedFloat32Array()
+	for i in 100:
+		steps.append(float(i + 1))
+	var s: Dictionary = stats.step_stats(steps)
+	ok("строка здоровья: среднее, p95 и максимум шага", is_equal_approx(float(s["avg"]), 50.5)
+			and is_equal_approx(float(s["p95"]), 96.0) and is_equal_approx(float(s["max"]), 100.0) and int(s["n"]) == 100, str(s))
+	ok("строка здоровья: пустой период — нули", int(stats.step_stats(PackedFloat32Array())["n"]) == 0)
 
 
 # ------------------------------------------------------------------ 3. ПЕТЛЯ
@@ -548,6 +630,17 @@ func _loop() -> void:
 	var me: Dictionary = cl[2].peers.get(cl[2].my_id(), {})
 	ok("своя запись клиента: uid, ник, вид, слот", me.get("uid") == 102 and me.get("nick") == "Борис"
 			and me.get("look") == 0x1102 and int(me.get("slot", -1)) == int(cl[2].session.get("slot", -2)), str(me))
+	# uid — ключ к герою на сервере: чужой клиенту не приходит, у хоста — настоящие.
+	var foreign_uids: Array = []
+	for id in cl[2].peers:
+		if int(id) != cl[2].my_id():
+			foreign_uids.append(int(cl[2].peers[id].get("uid", -1)))
+	var host_uids: Array = []
+	for id in host.peers:
+		host_uids.append(int(host.peers[id].get("uid", 0)))
+	host_uids.sort()
+	ok("чужие uid клиенту не приходят (в списке — нули)", foreign_uids == [0, 0, 0], str(foreign_uids))
+	ok("хост знает настоящие uid", host_uids == [1, 100, 101, 102], str(host_uids))
 
 	# Пятый игрок и чужой протокол.
 	var fail_reason: Array = ["", ""]
@@ -562,6 +655,17 @@ func _loop() -> void:
 	ok("отказанные — снова OFFLINE", not cl[3].is_online() and not cl[4].is_online())
 	await _frames(40)            # хост отключает отказанных через REJECT_LINGER_MS
 	ok("у хоста по-прежнему 4 игрока", host.peers.size() == 4)
+
+	# Второй вход тем же героем (копия профиля на другом компьютере).
+	var twin: Node = _make("Twin")
+	twin.local_profile = {"uid": 101, "nick": "Близнец", "look": 0}
+	var twin_reason: Array = [""]
+	twin.connection_failed.connect(func(r: String) -> void: twin_reason[0] = r)
+	twin.join(LOOP, port)
+	await _until(func() -> bool: return twin_reason[0] != "", 5.0)
+	ok("второй вход тем же uid: отказ «уже в игре»", twin_reason[0] == NetS.R_SAME_HERO, "«%s»" % twin_reason[0])
+	await _frames(40)
+	ok("после отказа близнецу у хоста 4 игрока", host.peers.size() == 4)
 
 	# Каналы.
 	host.send(NetCodec.Msg.STATE, NetCodec.encode_state(1, [], [], []))

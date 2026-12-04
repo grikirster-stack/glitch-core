@@ -2,6 +2,13 @@ extends SceneTree
 ## Проверка мест выделенного сервера с настоящими ENet-сессиями и обычным вводом.
 ## godot --headless --path . --script res://tools/mp/dedicated_capacity.gd -- --capacity-ports=24642,24652
 ## Для проверки экспортированной сборки добавьте --capacity-build=0.13.23.
+## --capacity-hold=N — держать сорок игроков N секунд (по умолчанию 15): за 200 с на сервере
+## наступает ночь, и строка «СЕРВЕР: …» в его журнале (ServerStats) показывает кадр под
+## настоящей нагрузкой. --capacity-walk — игроки ходят туда-сюда, а не стоят.
+## --capacity-players=N — занять N мест из сорока (замер нагрузки на 10, 20, 30 игроков):
+## отказ сорок первому тогда не проверяется, сервер ещё не полон.
+## --capacity-dig — игроки держат ЛКМ и водят курсором по клеткам под ногами: сервер
+## считает удар, рубку, прицел копки и саму копку там, где земля не под защитой.
 
 const NET_SCRIPT := preload("res://scripts/autoload/net.gd")
 const CAPACITY: int = 40
@@ -33,6 +40,10 @@ class Room:
 
 var _host: String = "127.0.0.1"
 var _rooms: Array[Room] = []
+var _hold_ms: int = HOLD_MS
+var _walk: bool = false
+var _dig: bool = false
+var _players: int = CAPACITY
 
 
 func _initialize() -> void:
@@ -58,7 +69,7 @@ func _start_client(room: Room, i: int, retries: int = 0) -> Client:
 		client.snapshot = payload.size() > 12 and payload.slice(0, 4).get_string_from_ascii() == "GCSV")
 	client.net.on(NetCodec.Msg.STATE, func(_from: int, payload: PackedByteArray):
 		client.frames += 1
-		if client.position.is_finite() and client.state_slots == CAPACITY:
+		if client.position.is_finite() and client.state_slots == _players:
 			return
 		var rows: Array = NetCodec.decode_state(payload).get("players", [])
 		client.state_slots = 0
@@ -84,8 +95,17 @@ func _tick_inputs() -> void:
 				continue
 			client.next_input = now + 50
 			client.seq += 1
-			var data: PackedByteArray = NetCodec.encode_input({"seq": client.seq, "pos": client.position})
-			client.net.send(NetCodec.Msg.INPUT, data)
+			if _walk:
+				# Шаг в клетку туда и обратно по своей фазе: позиция меняется, сервер сверяет
+				# её и рассылает, как у живого игрока (в стену шаг не уводит — рядом со входом).
+				client.position.x += 2.0 if ((now / 1500 + client.slot) % 2) == 0 else -2.0
+			var input: Dictionary = {"seq": client.seq, "pos": client.position}
+			if _dig:
+				# Курсор ходит по пяти клеткам под ногами и раз в двадцать секунд опускается глубже.
+				var side: float = float(((now / 4000 + client.slot) % 5) - 2) * 16.0
+				input["keys"] = 1 << NetCodec.BIT_LMB
+				input["mouse"] = client.position + Vector2(side, 20.0 + float((now / 20000) % 3) * 16.0)
+			client.net.send(NetCodec.Msg.INPUT, NetCodec.encode_input(input))
 
 
 func _run() -> void:
@@ -97,6 +117,14 @@ func _run() -> void:
 			ports = arg.get_slice("=", 1).split(",", false)
 		elif arg.begins_with("--capacity-build="):
 			ProjectSettings.set_setting("application/config/version", arg.get_slice("=", 1))
+		elif arg.begins_with("--capacity-hold="):
+			_hold_ms = maxi(1, int(arg.get_slice("=", 1))) * 1000
+		elif arg == "--capacity-walk":
+			_walk = true
+		elif arg == "--capacity-dig":
+			_dig = true
+		elif arg.begins_with("--capacity-players="):
+			_players = clampi(int(arg.get_slice("=", 1)), 1, CAPACITY)
 	for raw_port in ports:
 		var room := Room.new()
 		room.port = int(raw_port)
@@ -105,7 +133,7 @@ func _run() -> void:
 		quit(2)
 		return
 
-	for i in CAPACITY:
+	for i in _players:
 		for room in _rooms:
 			room.clients.append(_start_client(room, i))
 		await create_timer(0.18).timeout
@@ -123,8 +151,8 @@ func _run() -> void:
 					client.scope.queue_free()
 					client = _start_client(room, i, client.retries + 1)
 					room.clients[i] = client
-				ready = ready and client.snapshot and client.roster_size == CAPACITY + 1 \
-					and client.state_slots == CAPACITY and client.error.is_empty()
+				ready = ready and client.snapshot and client.roster_size == _players + 1 \
+					and client.state_slots == _players and client.error.is_empty()
 		if ready:
 			break
 		_tick_inputs()
@@ -135,20 +163,22 @@ func _run() -> void:
 				room.port,
 				room.clients.filter(func(c): return c.slot > 0).size(),
 				room.clients.filter(func(c): return c.snapshot).size(),
-				room.clients.filter(func(c): return c.roster_size == CAPACITY + 1).size(),
-				room.clients.filter(func(c): return c.state_slots == CAPACITY).size(),
+				room.clients.filter(func(c): return c.roster_size == _players + 1).size(),
+				room.clients.filter(func(c): return c.state_slots == _players).size(),
 				room.clients.filter(func(c): return not c.error.is_empty()).map(func(c): return c.error)])
 		quit(3)
 		return
 
-	for room in _rooms:
-		room.overflow = _start_client(room, CAPACITY)
-	print("CAPACITY_JOINED rooms=%d clients_per_room=%d" % [_rooms.size(), CAPACITY])
+	var full: bool = _players == CAPACITY
+	if full:
+		for room in _rooms:
+			room.overflow = _start_client(room, CAPACITY)
+	print("CAPACITY_JOINED rooms=%d clients_per_room=%d" % [_rooms.size(), _players])
 	var frame_baseline: Dictionary = {}
 	for room in _rooms:
 		for client in room.clients:
 			frame_baseline[client] = client.frames
-	deadline = Time.get_ticks_msec() + HOLD_MS
+	deadline = Time.get_ticks_msec() + _hold_ms
 	while Time.get_ticks_msec() < deadline:
 		_tick_inputs()
 		await process_frame
@@ -163,12 +193,16 @@ func _run() -> void:
 			retries += client.retries
 			fewest_frames = mini(fewest_frames, client.frames - int(frame_baseline[client]))
 			passed = passed and client.error.is_empty()
-		var refused: bool = room.overflow.error == NET_SCRIPT.R_FULL
-		passed = passed and slots.size() == CAPACITY and slots.has(CAPACITY) and refused and fewest_frames >= 150
-		print("CAPACITY_RESULT port=%d players=%d player_slots=%d entry_41_rejected=%s snapshots=%d min_state_frames_15s=%d retries=%d" % [
-			room.port, CAPACITY, slots.size(), refused, CAPACITY, fewest_frames, retries])
+		var refused: bool = full and room.overflow.error == NET_SCRIPT.R_FULL
+		# Не меньше половины из 20 пакетов состояния в секунду у самого невезучего игрока.
+		var hold_sec: int = _hold_ms / 1000
+		passed = passed and slots.size() == _players and (not full or (slots.has(CAPACITY) and refused)) \
+				and fewest_frames >= 10 * hold_sec
+		print("CAPACITY_RESULT port=%d players=%d player_slots=%d entry_41_rejected=%s snapshots=%d min_state_frames_%ds=%d retries=%d" % [
+			room.port, _players, slots.size(), refused, _players, hold_sec, fewest_frames, retries])
 	for room in _rooms:
 		for client in room.clients:
 			client.net.leave()
-		room.overflow.net.leave()
+		if room.overflow != null:
+			room.overflow.net.leave()
 	quit(0 if passed else 4)

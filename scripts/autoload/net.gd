@@ -83,6 +83,9 @@ const R_CLOSED: String = "игра закрыта"
 const R_BAD_HELLO: String = "неверное рукопожатие"
 const R_NO_HOST: String = "хост не отвечает"
 const R_HOST_LEFT: String = "хост завершил игру"
+## Тот же профиль уже в игре (второй компьютер с копией папки игры или связь первого
+## ещё не оборвалась). Два героя с одним uid писались бы в одну запись парковки.
+const R_SAME_HERO: String = "этот котик уже в игре — подожди десять секунд или выйди на втором компьютере"
 
 ## Канал каждого типа сообщения (у EVENT — 0, личное событие — send_on(2, ...)).
 const CHANNEL_OF: Dictionary = {
@@ -121,6 +124,9 @@ var sent_bytes: Dictionary = {}
 var _peer: ENetMultiplayerPeer = null
 ## Выделенный сервер (--server): хост — только мир, без своего героя-игрока.
 var dedicated: bool = false
+## Сервер без окна: звук и эффекты в мире здесь некому показывать — их получают клиенты
+## событием, а у себя хост их не играет и не рисует (ставит main._hide_for_server).
+var no_view: bool = false
 ## Клиент перелетает на сервер другого биома (вселенная): конец сессии — не выход в меню.
 var hopping: bool = false
 ## Просить роутер открыть порт (UPnP): хост из меню и --server (кроме --no-upnp).
@@ -296,18 +302,19 @@ func leave(reason: String = "") -> void:
 func _ensure_uid() -> void:
 	if int(local_profile.get("uid", 0)) != 0:
 		return
-	# Свой генератор: глобальный randi() не трогаем — от него зависит сид одиночной игры.
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = Time.get_ticks_usec() ^ (OS.get_process_id() << 20)
-	local_profile["uid"] = (rng.randi() << 31) ^ rng.randi() | 1
+	# uid — единственный ключ к герою на чужом сервере (парковка, рюкзак, сундуки): берём
+	# случайные байты системы, а не генератор от времени запуска. Глобальный randi() не
+	# трогаем — от него зависит сид одиночной игры. 62 бита, нечётный, больше нуля.
+	var bytes: PackedByteArray = Crypto.new().generate_random_bytes(8)
+	local_profile["uid"] = (bytes.decode_s64(0) & 0x3FFFFFFFFFFFFFFF) | 1
 
 
 # ------------------------------------------------------------------ РУКОПОЖАТИЕ
 
 ## Решение хоста по hello (чистая функция — её таблицу проверяет net_test).
-## host_state: {proto, build, open, free_slot (−1 — нет), nicks: Array}.
+## host_state: {proto, build, open, free_slot (−1 — нет), nicks: Array, uids: Array}.
 ## Итог: {ok, reason, nick, slot}. Порядок проверок: формат, закрыта, протокол,
-## сборка, места, ник.
+## сборка, тот же герой, места, ник.
 static func check_hello(hello: Dictionary, host_state: Dictionary) -> Dictionary:
 	var res: Dictionary = {"ok": false, "reason": "", "nick": "", "slot": -1}
 	if hello.is_empty():
@@ -323,6 +330,9 @@ static func check_hello(hello: Dictionary, host_state: Dictionary) -> Dictionary
 	var hb: String = String(host_state.get("build", "dev"))
 	if String(hello["build"]) != hb:
 		res["reason"] = "версии разные: хост %s, у вас %s" % [hb, String(hello["build"])]
+		return res
+	if int(hello["uid"]) != 0 and (host_state.get("uids", []) as Array).has(int(hello["uid"])):
+		res["reason"] = R_SAME_HERO
 		return res
 	var slot: int = int(host_state.get("free_slot", -1))
 	if slot < 0:
@@ -383,18 +393,22 @@ static func unique_nick(nick: String, taken: Array) -> String:
 func _host_state() -> Dictionary:
 	var used: Dictionary = {}
 	var nicks: Array = []
+	var uids: Array = []
 	for id in peers:
 		used[int(peers[id]["slot"])] = true
 		nicks.append(String(peers[id]["nick"]))
+		uids.append(int(peers[id].get("uid", 0)))
 	for id in _accepted:
 		used[int(_accepted[id]["slot"])] = true
 		nicks.append(String(_accepted[id]["nick"]))
+		uids.append(int(_accepted[id].get("uid", 0)))
 	var free: int = -1
 	for s in max_players:
 		if not used.has(s):
 			free = s
 			break
-	return {"proto": PROTO, "build": build_id(), "open": accepting, "free_slot": free, "nicks": nicks}
+	return {"proto": PROTO, "build": build_id(), "open": accepting, "free_slot": free, "nicks": nicks,
+			"uids": uids}
 
 
 func _on_auth(id: int, data: PackedByteArray) -> void:
@@ -571,13 +585,28 @@ func roster() -> Array:
 func _broadcast_roster() -> void:
 	if _peer == null:
 		return
-	var payload: PackedByteArray = NetCodec.encode_roster(roster())
+	var list: Array = roster()
 	for id in peers:
 		if int(id) == 1:
 			continue
 		var pp: ENetPacketPeer = _peer.get_peer(int(id))
 		if pp != null and pp.get_state() == ENetPacketPeer.STATE_CONNECTED:
-			send(NetCodec.Msg.ROSTER, payload, int(id))
+			send(NetCodec.Msg.ROSTER, NetCodec.encode_roster(roster_for(list, int(id))), int(id))
+
+
+## Список игроков для клиента peer: чужие uid обнулены. uid — ключ к герою на сервере
+## (парковка, рюкзак); раньше список раздавал его всем, и любой игрок мог войти чужим
+## героем. Клиенту чужой uid не нужен: всё, что его касается, решает хост.
+static func roster_for(list: Array, peer: int) -> Array:
+	var out: Array = []
+	for e in list:
+		if int(e.get("peer", 0)) == peer:
+			out.append(e)
+		else:
+			var masked: Dictionary = (e as Dictionary).duplicate()
+			masked["uid"] = 0
+			out.append(masked)
+	return out
 
 
 func _on_roster(sender: int, payload: PackedByteArray) -> void:

@@ -182,6 +182,7 @@ func start_mp(main_scene: Node, opts: Dictionary) -> void:
 	if not opts.has("nick"):
 		Net.local_profile["nick"] = "Хост"
 	Net.peer_joined.connect(_on_peer_joined)
+	Net.roster_changed.connect(_share_roster)
 	var names: Array = []
 	for part in String(opts.get("scenario", "")).split(",", false):
 		var n: String = String(part).strip_edges()
@@ -251,6 +252,8 @@ func _host_one(name: String) -> void:
 				bool(c["summary"]) and int(c["code"]) == 0 and not bool(c["killed"]),
 				"код %d%s" % [int(c["code"]), ", убит по таймауту" if bool(c["killed"]) else ""])
 	Net.leave()
+	if FileAccess.file_exists(roster_share_path(port)):
+		DirAccess.remove_absolute(roster_share_path(port))
 	if Net.dedicated and host_hero != null and is_instance_valid(host_hero):
 		host_hero.server_ghost = false
 		host_hero.visible = true
@@ -330,6 +333,26 @@ func _on_peer_joined(_id: int, info: Dictionary) -> void:
 	var uid: int = int(info.get("uid", 0))
 	if _launch_ms.has(uid):
 		_joined_ms[uid] = Time.get_ticks_msec() - int(_launch_ms[uid])
+
+
+## Файл «uid → пир» этой сессии. Клиентам чужие uid по сети не приходят (Net.roster_for),
+## а сценарий клиента ищет марионетку «клиента i» по uid (MpPlayersBase.peer_of_uid):
+## карту кладёт хост сценария — процессы на одной машине, как остальные файлы обмена.
+static func roster_share_path(session_port: int) -> String:
+	return "user://mp_share/%d_roster.bin" % session_port
+
+
+func _share_roster() -> void:
+	if not Net.is_host() or port <= 0:
+		return
+	var map: Dictionary = {}
+	for id in Net.peers:
+		map[int(Net.peers[id].get("uid", 0))] = int(id)
+	DirAccess.make_dir_recursive_absolute("user://mp_share/")
+	var f: FileAccess = FileAccess.open(roster_share_path(port), FileAccess.WRITE)
+	if f != null:
+		f.store_buffer(var_to_bytes(map))
+		f.close()
 
 
 func _process(_delta: float) -> void:

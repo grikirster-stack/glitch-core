@@ -614,8 +614,8 @@ static func save_game(s: String = slot) -> bool:
 	if dir == null:
 		last_error = "нет доступа к user://"
 		return false
-	if dir.file_exists(path.get_file()):
-		dir.remove(path.get_file())
+	# Прежний файл заранее не стираем: rename подменяет его сам (в Linux — одним шагом),
+	# и обрыв питания между «стёр» и «переименовал» не оставляет сервер без сохранения.
 	if dir.rename(tmp.get_file(), path.get_file()) != OK:
 		last_error = "не переименовать %s" % tmp
 		return false
@@ -674,6 +674,19 @@ static func apply_world_only(d: Dictionary) -> bool:
 	return apply(j)
 
 
+## Отложить файл слота: save_<слот>.sav → save_<слот>.sav.<время>.bak. Слот освобождается,
+## файл остаётся на диске (в списке сохранений не виден). Итог — новый путь или "".
+static func set_aside(s: String) -> String:
+	var dir: DirAccess = DirAccess.open("user://")
+	var name: String = path_for(s).get_file()
+	if dir == null or not dir.file_exists(name):
+		return ""
+	var kept: String = "%s.%d.bak" % [name, int(Time.get_unix_time_from_system())]
+	if dir.rename(name, kept) != OK:
+		return ""
+	return ProjectSettings.globalize_path("user://" + kept)
+
+
 ## Удалить слот (тесты и сценарии убирают за собой).
 static func remove(s: String) -> void:
 	var dir: DirAccess = DirAccess.open("user://")
@@ -692,6 +705,15 @@ static func gather_join() -> Dictionary:
 	d.erase("player")
 	d.erase("players")   # MP-I (#94): чужие инвентари клиенту не нужны
 	d.erase("session")
+	# uid игроков — ключи к их героям на сервере: в снимок входа они не идут. Сундук
+	# несёт метку владельца (Chest.owner_tag), мешок погибшего — без хозяина: кто его
+	# поднимет, всё равно решает хост.
+	for rec in d["machines"]:
+		if rec is Dictionary and int(rec.get("owner_uid", -1)) >= 0:
+			rec["owner_uid"] = Chest.owner_tag(int(rec["owner_uid"]))
+	for rec in d["items"]:
+		if rec is Dictionary:
+			rec.erase("bag_owner")
 	# Требование релея от N (#139) — только во входе: файл его не пишет.
 	(d["game"] as Dictionary)["relay_req"] = Game.relay_req.duplicate()
 	if Game.in_mission():   # ADR-004: глава кампании — клиенту марионеткой (Campaign.net_apply)

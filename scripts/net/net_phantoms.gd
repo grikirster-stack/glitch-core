@@ -46,6 +46,7 @@ var cat_puppet: RainbowCat = null
 var _cat_buf: Array = []
 var _cat_id: int = 0
 var _cat_spawned: bool = false
+var _cat_sent: bool = false       ## хост: кадр кота уходил прошлым тактом
 ## Ночные птицы: хост шлёт Msg.BIRDS тем же тактом; клиент — марионетки по номеру.
 var bird_puppets: Dictionary = {}
 var _birds_sent: bool = false
@@ -76,6 +77,7 @@ func _begin() -> void:
 	_cat_buf.clear()
 	_cat_id = 0
 	_cat_spawned = false
+	_cat_sent = false
 	_birds_sent = false
 	_mobs_sent = false
 	_free_puppets()
@@ -201,7 +203,8 @@ func known_count() -> int:
 	return _known.size()
 
 
-## Кот жив — SPAWN один раз, потом 8 Б на такте. Сел — DESPAWN и пустой CAT.
+## Кот жив — SPAWN один раз, потом 8 Б на такте. Сел — DESPAWN и пустой CAT один раз,
+## как у птиц: раньше пустой кадр уходил каждому клиенту двадцать раз в секунду всю игру.
 func _host_cat() -> void:
 	var cat: RainbowCat = RainbowCat.live
 	var up: bool = cat != null and is_instance_valid(cat) and cat.alive and cat.is_inside_tree()
@@ -218,6 +221,9 @@ func _host_cat() -> void:
 		stats["despawn"] = int(stats["despawn"]) + 1
 	if up:
 		_cat_id = cat.net_id
+	if not up and not _cat_sent:
+		return
+	_cat_sent = up
 	var row: Dictionary = cat.net_row() if up else {}
 	var payload: PackedByteArray = NetCodec.encode_cat(row)
 	for id in _peers_sent:

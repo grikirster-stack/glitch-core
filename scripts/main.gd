@@ -657,11 +657,49 @@ func _apply_world_pack() -> bool:
 	return true
 
 
+## Кадров в секунду у выделенного сервера (окна нет — рисовать нечего).
+const SERVER_FPS: int = 60
+
+
+## Без окна рисовать некому, но _draw героев, котиков, HUD и слоёв Godot всё равно
+## вызывал: на сорока игроках это треть времени кадра сервера. Спрятанный холст не
+## рисуется, а HUD не считает раскладку (Hud._process). Поля visible у самих узлов не
+## трогаем — логика читает их по-прежнему.
+func _hide_for_server() -> void:
+	visible = false
+	UI.visible = false
+	for n in get_children():
+		if n is CanvasLayer:
+			(n as CanvasLayer).visible = false
+	# Звук и крошка от каждого удара киркой: клиентам они уходят событием, а серверу
+	# их слушать и рисовать некому — на сорока копающих это было полшага мира.
+	Sfx.enabled = false
+	Net.no_view = true
+
+
 ## Выделенный сервер (--server): свой герой — невидимый «сервер» (не играет, не цель
-## фантомам, не считается в команде); в консоль — кто вошёл и вышел.
+## фантомам, не считается в команде); в консоль — кто вошёл и вышел и раз в минуту —
+## строка здоровья (ServerStats).
 func _become_server() -> void:
 	if player != null and is_instance_valid(player):
 		player.server_ghost = true
+	# Без окна кадр ничем не ограничен: пустой сервер крутил его вхолостую и занимал
+	# полъядра. Серверу хватает частоты физики — мир считается в ней.
+	Engine.max_fps = SERVER_FPS
+	if DisplayServer.get_name() == "headless":
+		_hide_for_server()
+	var stats: ServerStats = ServerStats.new()
+	stats.name = "ServerStats"
+	for a in _args:
+		if a.begins_with("--server-stats="):
+			stats.period = maxf(0.0, float(a.substr(15)))
+	add_child(stats)
+	var keeper: ServerKeeper = ServerKeeper.new()
+	keeper.name = "ServerKeeper"
+	keeper.main = self
+	keeper.run_fps = SERVER_FPS
+	keeper.pause_when_empty = not _args.has("--server-awake")
+	add_child(keeper)
 	Net.peer_joined.connect(func(id: int, info: Dictionary) -> void:
 		print("СЕРВЕР: вошёл %s (пир %d), игроков %d" % [String(info.get("nick", "?")), id, Net.peers.size() - 1]))
 	Net.peer_left.connect(func(id: int, info: Dictionary) -> void:
@@ -682,8 +720,12 @@ func _universe_boot(port: int, title: String) -> void:
 		Universe.base_port = port
 	Universe.bind_ip = String(_net.get("bind", "*"))
 	var slot: String = Save.net_auto_slot(title)
-	if Save.exists(slot) and Save.load_net(slot):
-		print("ВСЕЛЕННАЯ: «%s» — мир из сохранения «%s»" % [Biomes.name_of(World.biome), slot])
+	if Save.exists(slot):
+		if Save.load_net(slot):
+			print("ВСЕЛЕННАЯ: «%s» — мир из сохранения «%s»" % [Biomes.name_of(World.biome), slot])
+		else:
+			print("ВСЕЛЕННАЯ: сохранение «%s» не загружено: %s" % [slot, Save.last_error])
+			_keep_unreadable(slot)
 	print("ВСЕЛЕННАЯ «%s»: «%s» на порту %d" % [Universe.uname, Biomes.name_of(World.biome), port])
 
 
@@ -770,11 +812,23 @@ func _net_coop_died() -> bool:
 
 
 ## Хост: загрузить сетевое сохранение (--mp-load=<слот> или Net.session["load"]).
+## Выделенный сервер без --mp-load продолжает свой мир сам: слот автосохранения по имени
+## игры. Раньше перезапуск без флага начинал мир заново, а первый же рассвет затирал
+## прежнее автосохранение — служба с Restart теряла мир при любом падении. Новый мир под
+## тем же именем — флаг --new-world (прежний файл откладывается, не стирается).
 func _net_load_save() -> void:
 	var slot: String = String(Net.session.get("load", ""))
 	for a in _args:
 		if a.begins_with("--mp-load="):
 			slot = a.substr(10).strip_edges()
+	if slot == "" and Net.dedicated and Universe.uname == "":
+		var auto: String = Save.net_auto_slot(String(Net.session.get("session_name", "")))
+		if _args.has("--new-world"):
+			var kept: String = Save.set_aside(auto)
+			if kept != "":
+				print("СЕРВЕР: новый мир (--new-world), прежнее сохранение отложено: %s" % kept)
+		elif Save.exists(auto):
+			slot = auto
 	if slot == "":
 		return
 	if Save.load_net(slot):
@@ -782,6 +836,18 @@ func _net_load_save() -> void:
 				Save.last_load_ms, Net.parked.size()])
 	else:
 		print("СЕТЬ: сохранение «%s» не загружено: %s" % [slot, Save.last_error])
+		_keep_unreadable(slot)
+
+
+## Сервер: сохранение есть, но не читается (другая версия, битый файл). Мир начнётся
+## заново, и рассвет записал бы его поверх — откладываем старый файл, чтобы его можно было
+## вернуть или разобрать.
+func _keep_unreadable(slot: String) -> void:
+	if not Net.dedicated or not Save.exists(slot):
+		return
+	var kept: String = Save.set_aside(slot)
+	if kept != "":
+		print("СЕРВЕР: нечитаемое сохранение отложено, мир начат заново: %s" % kept)
 
 
 # ------------------------------------------------- СЕТЬ: КОМАНДА (ADR-002 § 4.8, MP-J #95)

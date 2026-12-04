@@ -35,6 +35,9 @@ signal snapshot_applied
 const TICK_FRAMES: int = 3
 ## Клиент: повтор просьбы о снимке, если хост не ответил, мс.
 const REQUEST_RETRY_MS: int = 2000
+## Хост: снимков подряд одному клиенту и секунд на возврат одного (_snapshot_allowed).
+const SNAPSHOT_BURST: float = 2.0
+const SNAPSHOT_REFILL_SEC: float = 2.0
 ## Больше клеток в одном кадре TILES/FLUID не кладём (u16 n в кодеке — до 65535).
 const CELLS_PER_FRAME: int = 16384
 ## Окно замера пика трафика мира: столько тактов = 1 с.
@@ -48,6 +51,9 @@ const FLUID_CELLS_PER_TICK: int = 60
 ## Клиенты, получившие снимок (в рассылке дельт): peer_id → true.
 var synced: Dictionary = {}
 var snapshots_sent: int = 0
+## Запас снимков клиента: peer_id → [сколько осталось, мс последнего счёта].
+var _snap_budget: Dictionary = {}
+var snapshots_refused: int = 0
 var hash_sent: int = 0
 ## Замер: Б полезной нагрузки (с байтом типа) TILES + FLUID на одного клиента.
 var world_bytes_total: int = 0
@@ -130,6 +136,8 @@ func _on_session_started() -> void:
 	_hero_cells.clear()
 	if Net.is_host():
 		synced.clear()
+		_snap_budget.clear()
+		snapshots_refused = 0
 		snapshots_sent = 0
 		hash_sent = 0
 		reset_traffic()
@@ -164,6 +172,7 @@ func _on_session_ended(_reason: String) -> void:
 
 func _on_peer_left(id: int, _info: Dictionary) -> void:
 	synced.erase(id)
+	_snap_budget.erase(id)
 
 
 func _mark_global() -> void:
@@ -371,10 +380,27 @@ func publish_global() -> void:
 
 func _on_snapshot(sender: int, payload: PackedByteArray) -> void:
 	if Net.is_host():
-		if sender != 1 and Net.peers.has(sender):
+		if sender != 1 and Net.peers.has(sender) and _snapshot_allowed(sender):
 			send_snapshot(sender)
 	elif Net.is_client() and sender == 1:
 		_apply_snapshot(payload)
+
+
+## Хост: можно ли отдать снимок этому клиенту сейчас. Снимок — это весь мир, собранный в
+## главном потоке (десятки мс), и сброс кэша машин у всех клиентов; просить его мог любой
+## клиент сколько угодно раз в секунду. Честному хватает запаса: вход и сразу снимок
+## заново (перелёт, сверка) — два подряд, дальше один в SNAPSHOT_REFILL_SEC. Лишняя
+## просьба молча пропускается — клиент повторит её сам через REQUEST_RETRY_MS.
+func _snapshot_allowed(peer: int) -> bool:
+	var now: int = Time.get_ticks_msec()
+	var st: Array = _snap_budget.get(peer, [SNAPSHOT_BURST, now])
+	var have: float = minf(SNAPSHOT_BURST, float(st[0]) + float(now - int(st[1])) / 1000.0 / SNAPSHOT_REFILL_SEC)
+	if have < 1.0:
+		_snap_budget[peer] = [have, now]
+		snapshots_refused += 1
+		return false
+	_snap_budget[peer] = [have - 1.0, now]
+	return true
 
 
 ## Хост: снимок мира клиенту. Сначала дельты остальным — после этого тень воды равна

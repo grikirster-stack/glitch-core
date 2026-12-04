@@ -566,6 +566,11 @@ const WORM_SEGMENTS: int = 9
 ## таймауты) — константы Net, а не Balance: калибровочный PR (MP-K) их не трогает.
 const MP_MAX_PLAYERS: int = 4                ## хост + 3 клиента (§ 4.1)
 const MP_DEDICATED_MAX_PLAYERS: int = 40      ## клиенты выделенного сервера, без его записи в списке
+## Трудность растёт с числом игроков до этого порога, дальше — нет. Формулы ниже считались
+## на отряд из четверых; на сервере на сорок мест бюджет ночи вырос бы в 20 раз при том же
+## пределе теней (MAX_PHANTOMS), ядру нужно было бы в 10.75 раза больше деталей, а к котолёту
+## пришло бы 39 лишних ниндзя. Восемь — цель «игроков на биом» из docs/rocket.md.
+const MP_SCALE_PLAYERS: int = 8
 const MP_BUDGET_PER_PLAYER: float = 0.5      ## бюджет ночи × (1 + k·(N−1)) (§ 4.7)
 const MP_CAP_PER_PLAYER: int = 2             ## + к cap за каждого игрока сверх первого, не выше MAX_PHANTOMS
 const MP_INTERVAL_PER_PLAYER: float = 0.35   ## интервал спавна ÷ (1 + k·(N−1))
@@ -585,3 +590,8 @@ const MP_FRIENDLY_SLASH_CD: float = 1.0      ## кулдаун удара по �
 ## по детали — до целого. Зонд MP-K оценил первую победу вчетвером в 29.4 мин при цели
 ## 30–45: вчетвером копают вчетверо быстрее, а сырья релея нужно столько же.
 const MP_RELAY_REQ_PER_PLAYER: float = 0.25
+
+
+## Число игроков для формул трудности: от 1 до MP_SCALE_PLAYERS.
+static func mp_scale_n(n: int) -> int:
+	return clampi(n, 1, MP_SCALE_PLAYERS)

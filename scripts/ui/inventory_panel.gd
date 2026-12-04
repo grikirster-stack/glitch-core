@@ -622,11 +622,11 @@ func _mark_camp() -> bool:
 func _mark_foreign() -> bool:
 	if chest == null:
 		return false
-	var owner: int = int(chest.get("owner_uid"))
-	if owner < 0:
-		return false
 	var uid: int = int(player.net_uid) if player != null and player.get("net_uid") != null else 0
-	return owner != uid
+	if chest is Chest:
+		return not (chest as Chest).owned_by(uid)
+	var owner: int = int(chest.get("owner_uid"))
+	return owner >= 0 and owner != uid
 
 
 func _draw_chest(origin: Vector2) -> void:
