@@ -4,7 +4,9 @@ extends Node2D
 ## кирпич штрихами, крыша толстой полосой со свесами, высокая труба с дымком, окно
 ## 2×2 с жёлтым светом и крестом рамы, высокая дверь с белой ручкой, большой куст.
 ## На Лугу, в Снегу и в Горах дома жителей и героя — срубы по новому рисунку детей
-## (cabin(): брёвна, арочные окна, плющ летом, снег, сосульки и снеговик зимой).
+## (cabin(): брёвна, арочные окна, плющ летом, снег, сосульки и снеговик зимой). У каждого
+## сруба — облик хозяина (CABIN_LOOKS): свои брёвна, крыша, краска наличников, дверь и
+## вещи у стены; по дому видно, чей он.
 ##
 ## Дома процедурные — собраны из блоков-клеток 16 px по сиду мира и профессии
 ## хозяина: корпус 6–9 клеток, у кого-то пристройка сбоку или второй этаж (во всю
@@ -114,11 +116,63 @@ const BIOME_LOOK: Dictionary = {
 ## нора разведчика и Город котиков — своей архитектуры.
 const CABIN_BIOMES: Array = ["meadow", "snow", "mountains"]
 const CABIN_KINDS: Array = ["elder", "smith", "hero", "garden", "stars"]
-## Брёвна — тёплые оттенки дерева (у каждого дома свой), крыша и дверь темнее.
-const WOODS: Array = [Color("#8A5636"), Color("#9A6440"), Color("#7C4C30"), Color("#A26C44"), Color("#8E5C3C")]
-const CABIN_ROOFS: Array = [Color("#5A3624"), Color("#664030"), Color("#4E2E1E")]
+## Дверь и рамы сруба с рисунка детей — тёмное дерево (брёвна и крыша — CABIN_LOOKS).
 const CABIN_DOOR: Color = Color("#56331F")
 const CABIN_FRAME: Color = Color("#4A2C1C")
+
+## Облик сруба по хозяину. Рисунок детей задаёт сам сруб — брёвна, арочные окна, тонкую
+## крышу со свесом; а чей это дом, должно быть видно с другого конца улицы. Раньше четыре
+## сруба подряд были одного коричневого цвета с одной тёмной крышей и отличались только
+## размером: дом кузнеца от дома бабушки отличала одна табличка 18 px.
+## У каждой профессии свои оттенки брёвен (наборы не пересекаются — соседи разные), своя
+## крыша (цвет и кладка), своя краска наличников и двери, свои вещи у стены и свои
+## затеи: крыльцо, балкон, флюгер, горн, теплица. Что именно выпало — решает сид дома,
+## отдельным счётчиком (_look_rng): чертёж дома (signature) от облика не зависит.
+##   roof_look: plank — доски (как на рисунке), scale — черепица чешуёй, slate — листы с
+##   заклёпками, sod — дёрн с травой и цветами; door: plank, painted, window, iron, star.
+const CABIN_LOOKS: Dictionary = {
+	"elder": {
+		"woods": [Color("#6E4A3A"), Color("#7A6258"), Color("#84563C")],
+		"roofs": [Color("#6B4A7A"), Color("#5A4C82"), Color("#7C4A66")], "roof_look": "scale",
+		"trim": Color("#C9AEE6"), "doors": ["window", "painted"],
+		"props": ["bench", "yarn", "lantern", "pots"], "winter_props": ["bench", "lantern", "sled", "woodstack"],
+		"porch": 0.75, "balcony": 0.7, "ridge": ["vane", "vane", "cat"]},
+	"smith": {
+		"woods": [Color("#8E5238"), Color("#6A4636"), Color("#9A5E40")],
+		"roofs": [Color("#585A64"), Color("#4C505E"), Color("#66606C")], "roof_look": "slate",
+		"trim": Color("#D8603E"), "doors": ["iron"],
+		"props": ["anvil", "barrel", "coal", "horseshoe"], "winter_props": ["anvil", "barrel", "coal", "horseshoe"],
+		"porch": 0.0, "balcony": 0.3, "ridge": [""]},
+	"hero": {
+		"woods": [Color("#8A5636")],
+		"roofs": [Color("#5A3624"), Color("#6A3A2A")], "roof_look": "plank",
+		"trim": Color("#F2A7C8"), "doors": ["plank"],
+		"props": ["mailbox", "ball", "pots"], "winter_props": ["mailbox", "sled", "skis"],
+		"porch": 0.0, "balcony": 0.0, "ridge": ["cat", "cat", ""]},
+	"garden": {
+		"woods": [Color("#B08A5A"), Color("#A9743F"), Color("#BC9466")],
+		"roofs": [Color("#5E8A3E"), Color("#4E7C4E"), Color("#74903A")], "roof_look": "sod",
+		"trim": Color("#A6E0BC"), "doors": ["painted", "window"],
+		"props": ["pots", "can", "pumpkin", "crate"], "winter_props": ["crate", "sled", "shovel", "woodstack"],
+		"porch": 0.5, "balcony": 0.4, "ridge": ["cat", "", ""]},
+	"stars": {
+		"woods": [Color("#6E6478"), Color("#7A6C72")],
+		"roofs": [], "roof_look": "plank",
+		"trim": Color("#9FB0E8"), "doors": ["star"],
+		"props": ["scope", "lantern"], "winter_props": ["scope", "lantern"],
+		"porch": 0.0, "balcony": 0.0, "ridge": [""]},
+}
+## Сид облика — отдельно от сида чертежа: новые затеи не сдвигают двери и окна.
+const LOOK_SALT: int = 0x4C4F4F4B
+## Вещи у стены: [ширина, высота] в px. Высокая под окно не влезет — встанет у глухой
+## стены (место ищет _pick_props по занятому на фасаде).
+const PROPS: Dictionary = {
+	"bench": [22, 12], "yarn": [12, 11], "lantern": [5, 10], "pots": [21, 12],
+	"anvil": [17, 13], "barrel": [13, 15], "coal": [14, 6], "horseshoe": [9, 30],
+	"mailbox": [12, 19], "ball": [7, 7], "can": [12, 8], "pumpkin": [9, 8],
+	"crate": [13, 12], "sled": [20, 7], "skis": [8, 26], "shovel": [6, 24],
+	"woodstack": [17, 11], "scope": [15, 20],
+}
 ## Камень трубы и цоколя сруба.
 const CABIN_STONE: Color = Color("#8E8A94")
 ## Плющ: стебель, листья и светлые листья-блики (как на летнем рисунке).
@@ -229,19 +283,21 @@ func _tick_window_glow() -> void:
 func _draw_window_glow() -> void:
 	var lc: PixelCanvas = PixelCanvas.live(_win_glow)
 	for w in windows:
+		if _window_hidden(w):
+			continue
 		var at: Vector2 = w[0]
 		var sz: float = float(w[2])
 		if String(w[1]) == "round":
 			lc.draw_circle(at, sz, WINDOW)
-			lc.draw_rect(Rect2(at.x - 1.0, at.y - sz, 2.0, sz * 2.0), FRAME)
-			lc.draw_rect(Rect2(at.x - sz, at.y - 1.0, sz * 2.0, 2.0), FRAME)
+			lc.draw_rect(Rect2(at.x - 1.0, at.y - sz, 2.0, sz * 2.0), frame_bar() if cabin() else FRAME)
+			lc.draw_rect(Rect2(at.x - sz, at.y - 1.0, sz * 2.0, 2.0), frame_bar() if cabin() else FRAME)
 			continue
 		if cabin():
 			var a: Rect2 = _arch_rect(at, sz)
 			arch_fill(lc, a, WINDOW)
 			lc.draw_rect(Rect2(a.position.x, a.end.y - 3.0, sz, 3.0), WINDOW.darkened(0.12))
-			lc.draw_rect(Rect2(at.x + sz * 0.5 - 1.0, a.position.y, 2.0, a.size.y), CABIN_FRAME)
-			lc.draw_rect(Rect2(at.x, a.position.y + sz * 0.5 + 3.0, sz, 2.0), CABIN_FRAME)
+			lc.draw_rect(Rect2(at.x + sz * 0.5 - 1.0, a.position.y, 2.0, a.size.y), frame_bar())
+			lc.draw_rect(Rect2(at.x, a.position.y + sz * 0.5 + 3.0, sz, 2.0), frame_bar())
 			continue
 		lc.draw_rect(Rect2(at, Vector2(sz, sz)), WINDOW)
 		lc.draw_rect(Rect2(at.x, at.y + sz - 3.0, sz, 3.0), WINDOW.darkened(0.12))
@@ -583,6 +639,8 @@ func generate(p_seed: int, budget: int) -> void:
 	if bush_side > 0:
 		bush_side = 0 if not garden.is_empty() and int(garden["side"]) > 0 else bush_side
 	deco["bigbush"] = bush_side
+	if cabin():
+		_dress_cabin(kind)
 	_bake()
 
 
@@ -640,17 +698,243 @@ func _palette(st: Dictionary, r: RandomNumberGenerator, kind: String) -> Diction
 	p["roof_mat"] = String(look.get("roof_mat", "shingle"))
 	p["window"] = look.get("window", WINDOW)
 	if cabin():
-		# Оттенок брёвен и крыши — от сида дома (без лишних бросков r: чертёж тот же).
-		var hk: int = posmod(_seed, 9973) + style * 3
-		var wood: Color = WOODS[0] if kind == "hero" else WOODS[hk % WOODS.size()]
+		# Облик сруба — по хозяину и по сиду дома, своим счётчиком (без бросков r: чертёж тот же).
+		var lr: RandomNumberGenerator = _look_rng(0)
+		var cl: Dictionary = CABIN_LOOKS.get(kind, CABIN_LOOKS["hero"])
+		var woods: Array = cl["woods"]
+		var wood: Color = woods[lr.randi_range(0, woods.size() - 1)]
 		p["wall"] = wood
 		p["line"] = wood.darkened(0.3)
 		p["wall_mat"] = "logs"
-		p["roof"] = CABIN_ROOFS[(hk / 3) % CABIN_ROOFS.size()]
+		var cabin_roofs: Array = cl["roofs"]
+		if not cabin_roofs.is_empty():
+			p["roof"] = cabin_roofs[lr.randi_range(0, cabin_roofs.size() - 1)]
 		p["roof_line"] = (p["roof"] as Color).darkened(0.18)
-		p["door"] = CABIN_DOOR
+		p["roof_look"] = String(cl["roof_look"])
+		p["trim"] = cl["trim"]
+		var doors: Array = cl["doors"]
+		p["door_look"] = String(doors[lr.randi_range(0, doors.size() - 1)])
+		# Крашеная дверь — в цвет наличников, потемнее; прочие — тёмное дерево, как на рисунке.
+		p["door"] = (cl["trim"] as Color).darkened(0.38) if String(p["door_look"]) in ["painted", "star"] else CABIN_DOOR
 		p["window"] = WINDOW
 	return p
+
+
+## Счётчик облика этого дома: свой на каждую затею (salt), от сида чертежа отдельно.
+func _look_rng(salt: int) -> RandomNumberGenerator:
+	var lr: RandomNumberGenerator = RandomNumberGenerator.new()
+	lr.seed = _seed ^ LOOK_SALT ^ (salt * 0x9E3779B1)
+	return lr
+
+
+## Цвет наличников, ставен и рам этого сруба (у прочих домов — тёмная рама).
+func trim() -> Color:
+	return pal.get("trim", CABIN_FRAME)
+
+
+## Перекрестье рамы и подоконник: краска наличника потемнее (или тёмная рама).
+func frame_bar() -> Color:
+	var tr: Color = trim()
+	return tr.darkened(0.42) if tr != CABIN_FRAME else CABIN_FRAME
+
+
+## Наряд сруба: крыльцо, балкон, флюгер, ставни, вещи у стены, горн кузнеца и теплица
+## садовницы. Только рисунок — чертёж (parts, окна, дверь, участок) не меняется.
+func _dress_cabin(kind: String) -> void:
+	var cl: Dictionary = CABIN_LOOKS.get(kind, CABIN_LOOKS["hero"])
+	var lr: RandomNumberGenerator = _look_rng(1)
+	var top: Dictionary = _top_part()
+	var ground: Dictionary = _ground_main()
+	# Крыльцо с навесом на столбиках — где над дверью нет вывески.
+	deco["porch"] = lr.randf() < float(cl["porch"])
+	# Балкон — у второго этажа во всю ширину (без карниза между этажами).
+	var flush: bool = top != ground and String(ground["roof"]) == "none"
+	deco["balcony"] = flush and lr.randf() < float(cl["balcony"])
+	# Конёк: котик или флюгер-рыбка на гребне двускатной крыши.
+	var ridges: Array = cl["ridge"]
+	var ridge: String = String(ridges[lr.randi_range(0, ridges.size() - 1)])
+	deco["ridge"] = ridge if String(top["roof"]) in ["gable", "steep"] and float(top["rise"]) > 26.0 else ""
+	# Пристройка по ремеслу: у кузнеца — горн под навесом, у садовницы — теплица.
+	deco["wing_look"] = {"smith": "forge", "garden": "greenhouse"}.get(kind, "") if wing_side() != 0 else ""
+	if String(deco["wing_look"]) == "forge":
+		var wrc: Rect2 = _rect(_wing_part())
+		deco["forge_x"] = roundf(wrc.position.x + wrc.size.x * 0.5)   # огонь в горне — живой (_draw_live)
+	_pick_shutters(lr)
+	_pick_props(cl, lr)
+
+
+## Верхний блок основного корпуса (у одноэтажного — он же первый этаж).
+func _top_part() -> Dictionary:
+	var top: Dictionary = {}
+	for p in parts:
+		if bool(p["main"]) and (top.is_empty() or int(p["r0"]) > int(top["r0"])):
+			top = p
+	return top
+
+
+## Первый этаж основного корпуса.
+func _ground_main() -> Dictionary:
+	for p in parts:
+		if bool(p["main"]) and int(p["r0"]) == 0:
+			return p
+	return parts[0]
+
+
+## Блок пристройки (пусто — пристройки нет).
+func _wing_part() -> Dictionary:
+	for p in parts:
+		if not bool(p["main"]):
+			return p
+	return {}
+
+
+## Окно w — в пристройке, которая нарисована по-своему (горн, теплица): его не рисуем.
+func _window_hidden(w: Array) -> bool:
+	if String(deco.get("wing_look", "")) == "":
+		return false
+	var wing: Dictionary = _wing_part()
+	if wing.is_empty():
+		return false
+	var x: float = (w[0] as Vector2).x + (0.0 if String(w[1]) == "round" else float(w[2]) * 0.5)
+	return x >= float(wing["c0"]) * C and x <= float(wing["c1"]) * C
+
+
+## Что занято на фасаде: рамы окон и дверь с крыльцом (для ставен и вещей у стены).
+func _facade_busy() -> Array:
+	var busy: Array = []
+	for w in windows:
+		if _window_hidden(w):
+			continue
+		var at: Vector2 = w[0]
+		var sz: float = float(w[2])
+		if String(w[1]) == "round":
+			busy.append(Rect2(at.x - sz - 3.0, at.y - sz - 3.0, sz * 2.0 + 6.0, sz * 2.0 + 6.0))
+		else:
+			busy.append(_arch_rect(at, sz).grow(3.0))
+	var door_pad: float = 9.0 if bool(deco.get("porch", false)) else 3.0
+	busy.append(Rect2(door_left - door_pad, -door_h - 14.0, DOOR_W + door_pad * 2.0, door_h + 14.0))
+	for b in flower_boxes:
+		busy.append(Rect2(b[0], Vector2(float(b[1]), 7.0)).grow(1.0))
+	if bool(deco.get("anvil", false)):
+		busy.append(Rect2(_anvil_sign_at() - Vector2(9.0, 7.0), Vector2(18.0, 12.0)).grow(1.0))
+	return busy
+
+
+## Где висит табличка кузнеца: справа от двери, а если там край стены — слева. У сруба
+## табличка не закрывает окно: занято с обеих сторон — висит над дверью.
+func _anvil_sign_at() -> Vector2:
+	var ax: float = door_left + DOOR_W + 14.0
+	if ax > float(main_c1) * C - 12.0:
+		ax = door_left - 14.0
+	if not cabin():
+		return Vector2(ax, -40.0)
+	for cx in [door_left + DOOR_W + 14.0, door_left - 14.0]:
+		var sign: Rect2 = Rect2(cx - 10.0, -48.0, 20.0, 14.0)
+		var free: bool = sign.position.x >= float(main_c0) * C + 2.0 and sign.end.x <= float(main_c1) * C - 2.0
+		for w in windows:
+			var at: Vector2 = w[0]
+			var sz: float = float(w[2])
+			var wr: Rect2 = Rect2(at.x - sz - 2.0, at.y - sz - 2.0, sz * 2.0 + 4.0, sz * 2.0 + 4.0) if String(w[1]) == "round" \
+					else _arch_rect(at, sz).grow(2.0)
+			if wr.intersects(sign):
+				free = false
+		if free:
+			return Vector2(cx, -40.0)
+	return Vector2(door_left + DOOR_W * 0.5, -door_h - 10.0)
+
+
+## Ставни — у арочных окон, где сбоку есть место (не у соседнего окна и не у двери).
+func _pick_shutters(lr: RandomNumberGenerator) -> void:
+	var out: Array = []
+	var busy: Array = _facade_busy()
+	var want: bool = lr.randf() < 0.8
+	for w in windows:
+		if not want or String(w[1]) != "sq" or _window_hidden(w):
+			continue
+		var a: Rect2 = _arch_rect(w[0], float(w[2]))
+		var part: Dictionary = _part_at(Vector2(a.get_center().x, a.end.y - 2.0))
+		if part.is_empty():
+			continue
+		var rc: Rect2 = _rect(part)
+		for side in [-1.0, 1.0]:
+			var sh: Rect2 = Rect2(a.position.x - 9.0 if side < 0.0 else a.end.x + 3.0, a.position.y + 6.0, 6.0, a.size.y - 6.0)
+			if sh.position.x < rc.position.x + 2.0 or sh.end.x > rc.end.x - 2.0:
+				continue
+			var free: bool = true
+			for b in busy:
+				if (b as Rect2).intersects(sh.grow(1.0)) and not (b as Rect2).encloses(a):
+					free = false
+			if free:
+				out.append(sh)
+	deco["shutters"] = out
+
+
+## Блок дома, в чьей стене лежит точка pt (пусто — мимо).
+func _part_at(pt: Vector2) -> Dictionary:
+	for p in parts:
+		if _rect(p).has_point(pt):
+			return p
+	return {}
+
+
+## Вещи у стены: от одной до трёх из набора профессии, каждая в своём месте первого
+## этажа — под окном (низкие) или у глухой стены (и высокие тоже), мимо двери.
+func _pick_props(cl: Dictionary, lr: RandomNumberGenerator) -> void:
+	var names: Array = (cl["winter_props"] if season() != "summer" else cl["props"]).duplicate()
+	for k in range(names.size() - 1, 0, -1):
+		var j: int = lr.randi_range(0, k)
+		var t = names[k]
+		names[k] = names[j]
+		names[j] = t
+	var busy: Array = _facade_busy()
+	var placed: Array = []
+	var taken: Array = []
+	var want: int = lr.randi_range(1, 3)
+	for nm in names:
+		if placed.size() >= want:
+			break
+		var spec: Array = PROPS[String(nm)]
+		var pw: float = float(spec[0])
+		var ph: float = float(spec[1])
+		var spots: Array = []
+		for p in parts:
+			if int(p["r0"]) != 0 or (not bool(p["main"]) and String(deco.get("wing_look", "")) != ""):
+				continue
+			var rc: Rect2 = _rect(p)
+			var x: float = rc.position.x + 4.0
+			while x + pw <= rc.end.x - 4.0:
+				var box: Rect2 = Rect2(x, -ph, pw, ph)
+				var ok_spot: bool = true
+				for b in busy:
+					if (b as Rect2).intersects(box.grow(1.0)):
+						ok_spot = false
+				for tk in taken:
+					if (tk as Rect2).intersects(box.grow(3.0)):
+						ok_spot = false
+				if ok_spot:
+					spots.append(x)
+				x += 3.0
+		if spots.is_empty():
+			continue
+		var px: float = float(spots[lr.randi_range(0, spots.size() - 1)])
+		placed.append([String(nm), px])
+		taken.append(Rect2(px, -ph, pw, ph))
+	deco["props"] = placed
+
+
+## Облик дома одной строкой (проверки «по дому видно, чей он» и галерея tools/house_gallery.gd).
+func look_line() -> String:
+	if not cabin():
+		return "%s/%s" % [(pal.get("wall", Color.BLACK) as Color).to_html(false), (pal.get("roof", Color.BLACK) as Color).to_html(false)]
+	var names: PackedStringArray = PackedStringArray()
+	for pr in deco.get("props", []):
+		names.append(String(pr[0]))
+	return "%s/%s:%s/%s/%s%s%s%s%s sh%d %s" % [(pal["wall"] as Color).to_html(false), (pal["roof"] as Color).to_html(false),
+			String(pal.get("roof_look", "")), (trim()).to_html(false), String(pal.get("door_look", "")),
+			" porch" if bool(deco.get("porch", false)) else "", " balcony" if bool(deco.get("balcony", false)) else "",
+			(" " + String(deco["ridge"])) if String(deco.get("ridge", "")) != "" else "",
+			(" " + String(deco["wing_look"])) if String(deco.get("wing_look", "")) != "" else "",
+			(deco.get("shutters", []) as Array).size(), ",".join(names)]
 
 
 # ------------------------------------------------------------------ ГЕОМЕТРИЯ
@@ -795,8 +1079,15 @@ func _draw_live(st: Dictionary) -> void:
 	if not chimney.is_empty():
 		var top_c: Vector2 = Vector2(float(chimney["x"]) + float(chimney["w"]) * 0.5, float(chimney["top"]) - 3.0)
 		_smoke(top_c, float(chimney["smoke"]))
-		if Village.biome == "hell":
-			_embers(top_c)
+		if Village.biome == "hell" or (cabin() and String(st["kind"]) == "smith"):
+			_embers(top_c)   # у кузнеца из трубы летят искры — горн топится
+	if deco.has("forge_x"):
+		# Язычки пламени в горне: три, каждый дышит по-своему.
+		var fx: float = float(deco["forge_x"])
+		for k in 3:
+			var fh: float = 3.0 + roundf(2.5 * (0.5 + 0.5 * sin(_t * (5.0 + float(k) * 1.7) + float(k) * 2.1)))
+			cv.draw_rect(Rect2(fx - 5.0 + float(k) * 4.0, -5.0 - fh, 2.0, fh), Color("#FF9A30"))
+			cv.draw_rect(Rect2(fx - 5.0 + float(k) * 4.0, -5.0 - fh, 1.0, maxf(1.0, fh - 2.0)), Color("#FFE27A"))
 	var glow: float = 0.55 + 0.45 * sin(_t * 2.0)
 	var hot: bool = Village.biome == "hell"
 	for w in windows:
@@ -826,12 +1117,16 @@ func _draw_outside(st: Dictionary) -> void:
 	# Большой куст у стены — настоящее растение мира (garden_plants), не рисунок фасада.
 	if not chimney.is_empty():
 		_draw_chimney(st)
+	var wing_look: String = String(deco.get("wing_look", ""))
 	for p in parts:
 		if String(p["roof"]) in ["dome", "obs"]:
 			_draw_dome_roof(p, st)
-		_poly(_wall_poly(p), st["wall"], String(st.get("wall_mat", "brick")))
-		if cabin():
-			_log_ends(p, st["wall"])
+		if wing_look == "greenhouse" and not bool(p["main"]):
+			_greenhouse(p, st)
+		else:
+			_poly(_wall_poly(p), st["wall"], String(st.get("wall_mat", "brick")))
+			if cabin():
+				_log_ends(p, st["wall"])
 		_draw_band_roof(p, st)
 	if season() == "alpine":
 		_stone_plinth()
@@ -841,7 +1136,11 @@ func _draw_outside(st: Dictionary) -> void:
 	if season() != "winter":
 		for b in flower_boxes:
 			_flower_box(b[0], float(b[1]))
+	if wing_look == "forge":
+		_forge(_wing_part())
 	for w in windows:
+		if _window_hidden(w):
+			continue
 		if String(w[1]) == "round":
 			_round_window(w[0], float(w[2]))
 		elif cabin():
@@ -850,26 +1149,33 @@ func _draw_outside(st: Dictionary) -> void:
 			_window(w[0], float(w[2]))
 			if bool(deco.get("pie", false)) and (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C:
 				_awning(w[0], float(w[2]))
+	for sh in deco.get("shutters", []):
+		_shutter(sh)
+	if bool(deco.get("balcony", false)):
+		_balcony(st)
 	if bool(deco.get("heart", false)):
 		_heart(Vector2(door_left + DOOR_W * 0.5, -56.0))
 	if bool(deco.get("pie", false)):
 		_pie_sign(Vector2(door_left + DOOR_W * 0.5, -58.0))
 	if bool(deco.get("anvil", false)):
-		var ax: float = door_left + DOOR_W + 14.0
-		if ax > float(main_c1) * C - 12.0:
-			ax = door_left - 14.0
-		_anvil_sign(Vector2(ax, -40.0))
+		_anvil_sign(_anvil_sign_at())
 	if bool(deco.get("stars", false)):
 		var h1: float = float(FLOOR1_ROWS) * C
 		for sp in [Vector2(10.0, -h1 + 8.0), Vector2(wall_w() - 14.0, -h1 + 22.0), Vector2(wall_w() * 0.3, -20.0)]:
 			_star(sp, 2.0, Color("#FFE7A0"))
 	if cabin():
 		_cabin_door(Vector2(door_left, 0.0), door_h)
+		if bool(deco.get("porch", false)):
+			_porch(st)
+		if String(deco.get("ridge", "")) != "":
+			_ridge(_top_part(), st)
 	else:
 		_door(Vector2(door_left, 0.0), door_h, st["door"])
 	if bool(deco.get("sunflower", false)) and int(deco.get("bigbush", 0)) <= 0 and season() != "winter":
 		_sunflower(Vector2(wall_w() + 8.0, 0.0))
 	_draw_biome_outside()
+	for pr in deco.get("props", []):
+		_prop(String(pr[0]), float(pr[1]))
 
 
 ## Мелочи края у стен (BIOME_LOOK): сугробы, поленница, светящиеся грибочки, сажа.
@@ -877,7 +1183,8 @@ func _draw_biome_outside() -> void:
 	match season():
 		"summer":
 			_ivy_eaves()
-			_ivy_door()
+			if not bool(deco.get("porch", false)):
+				_ivy_door()   # у крыльца плющ вьётся по навесу (_porch)
 			return
 		"winter":
 			_snowdrifts()
@@ -1004,10 +1311,15 @@ func _draw_chimney(st: Dictionary) -> void:
 	var w: float = float(chimney["w"])
 	var top: float = float(chimney["top"])
 	var base: float = float(chimney["base"])
-	# У сруба труба каменная (серый камень, как тайл мира).
+	# У сруба труба каменная (серый камень, как тайл мира); у кузнеца — кирпичная, от горна.
 	var cabin_stone: bool = cabin()
+	var body: Color = CABIN_STONE if cabin_stone else st["wall"]
+	var body_mat: String = "stone" if cabin_stone else "brick"
+	if cabin_stone and String(s()["kind"]) == "smith":
+		body = Color("#A2604C")
+		body_mat = "brick"
 	_poly(PackedVector2Array([Vector2(x, top), Vector2(x + w, top - 1.0), Vector2(x + w + 1.0, base),
-			Vector2(x + 1.0, base)]), CABIN_STONE if cabin_stone else st["wall"], "stone" if cabin_stone else "brick")
+			Vector2(x + 1.0, base)]), body, body_mat)
 	_poly(PackedVector2Array([Vector2(x - 3.0, top - 5.0), Vector2(x + w + 3.0, top - 6.0),
 			Vector2(x + w + 3.0, top + 1.0), Vector2(x - 3.0, top + 1.0)]), st["roof"], _roof_mat(st))
 	if Village.biome == "snow" or season() == "alpine":
@@ -1034,15 +1346,11 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 				band.append(pt + Vector2(0.0, -th * 0.4))
 			for i in range(line.size() - 1, -1, -1):
 				band.append(line[i] + Vector2(0.0, th * 0.6))
-			_poly(band, st["roof"], "" if cabin() else _roof_mat(st))
+			var look: String = String(st.get("roof_look", "plank")) if cabin() else ""
+			# Доски и черепица сруба — гладкая заливка со штрихами (_cabin_roof_look), как на рисунке.
+			_poly(band, st["roof"], _roof_mat(st) if look in ["", "sod", "slate"] else "")
 			if cabin():
-				# Сруб: доски вдоль ската — тёмные штрихи по гладкой крыше, как на рисунке.
-				var plank_col: Color = (st["roof"] as Color).darkened(0.22)
-				for off in [-1.0, 3.0]:
-					var plank: PackedVector2Array = PackedVector2Array()
-					for pt in line:
-						plank.append(pt + Vector2(0.0, off))
-					cv.draw_polyline(plank, plank_col, 1.0)
+				_cabin_roof_look(line, th, st, look)
 			# Светлая кромка сверху — как верхняя грань тайлов мира.
 			var top_edge: PackedVector2Array = PackedVector2Array()
 			for pt in line:
@@ -1072,8 +1380,82 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 					Vector2(x1 + 8.0, y0 + 6.0), Vector2(x0 - 8.0, y0 + 6.0)]), st["roof"], _roof_mat(st))
 
 
-## Фактура крыши: доски-черепица, у Адского края — железо (BIOME_LOOK roof_mat).
+## Линия вдоль ската, сдвинутая по вертикали на off px.
+func _roof_stroke(line: PackedVector2Array, off: float, col: Color) -> void:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for pt in line:
+		pts.append(pt + Vector2(0.0, off))
+	cv.draw_polyline(pts, col, 1.0)
+
+
+## Короткие вертикальные штрихи вдоль ската: от off0 до off1 (px от линии ската), через
+## step px, первый — в shift px от начала ската.
+func _roof_ticks(line: PackedVector2Array, off0: float, off1: float, step: float, shift: float, col: Color) -> void:
+	for i in line.size() - 1:
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[i + 1]
+		var n: float = maxf(absf(b.x - a.x), 1.0)
+		var t: float = shift
+		while t < n:
+			var pt: Vector2 = a.lerp(b, t / n)
+			cv.draw_rect(Rect2(roundf(pt.x), roundf(pt.y + off0), 1.0, maxf(1.0, off1 - off0)), col)
+			t += step
+
+
+## Кладка крыши сруба (pal roof_look): доски, как на рисунке детей, черепица чешуёй у
+## бабушки, листы с заклёпками у кузнеца, дёрн с травой и цветами у садовницы.
+func _cabin_roof_look(line: PackedVector2Array, th: float, st: Dictionary, look: String) -> void:
+	var roof: Color = st["roof"]
+	var dark: Color = roof.darkened(0.24)
+	match look:
+		"scale":
+			# Три ряда черепицы, швы вразбежку — чешуя.
+			for off in [-1.0, 3.0]:
+				_roof_stroke(line, off, dark)
+			_roof_ticks(line, -4.0, -1.0, 6.0, 1.0, dark)
+			_roof_ticks(line, 0.0, 3.0, 6.0, 4.0, dark)
+			_roof_ticks(line, 4.0, 7.0, 6.0, 1.0, dark)
+			_roof_ticks(line, -3.0, -2.0, 6.0, 3.0, roof.lightened(0.16))
+			_roof_ticks(line, 1.0, 2.0, 6.0, 0.0, roof.lightened(0.16))
+		"slate":
+			# Листы железа: шов посередине, вдоль шва — заклёпки.
+			_roof_stroke(line, 1.0, dark)
+			_roof_ticks(line, -4.0, 7.0, 18.0, 9.0, dark)
+			_roof_ticks(line, -1.0, 0.0, 6.0, 2.0, roof.lightened(0.3))
+			_roof_ticks(line, 3.0, 4.0, 6.0, 5.0, roof.lightened(0.3))
+		"sod":
+			# Дёрн лежит на досках: снизу — тёмная кромка, сверху — трава и цветы (летом).
+			var board: Color = Color("#6A4A34")
+			_roof_stroke(line, th * 0.6 - 2.0, board)
+			_roof_stroke(line, th * 0.6 - 1.0, board.darkened(0.2))
+			if season() == "summer":
+				_sod_tufts(line, th, roof)
+		_:
+			# Доски вдоль ската — тёмные штрихи по гладкой крыше, как на рисунке.
+			for off in [-1.0, 3.0]:
+				_roof_stroke(line, off, dark)
+
+
+## Трава и цветы по верху дерновой крыши: травинки 1–3 px и редкие цветы.
+func _sod_tufts(line: PackedVector2Array, th: float, roof: Color) -> void:
+	var lr: RandomNumberGenerator = _look_rng(2 + int(line[0].x))
+	var flowers: Array = [Color("#FFF8EE"), Color("#FFD84A"), Color("#FF8AC0")]
+	var x: float = line[0].x + 2.0
+	while x < line[line.size() - 1].x - 2.0:
+		var y: float = roundf(_line_y(line, x) - th * 0.4)
+		var h: float = float(lr.randi_range(1, 3))
+		cv.draw_rect(Rect2(roundf(x), y - h, 1.0, h), roof.lightened(lr.randf_range(0.12, 0.34)))
+		if lr.randf() < 0.14:
+			var fc: Color = flowers[lr.randi_range(0, flowers.size() - 1)]
+			cv.draw_rect(Rect2(roundf(x) - 1.0, y - h - 2.0, 2.0, 2.0), fc)
+		x += float(lr.randi_range(1, 3))
+
+
+## Фактура крыши: доски-черепица, у Адского края — железо (BIOME_LOOK roof_mat); у сруба —
+## по его кладке: дёрн — листва, листы железа — металл.
 func _roof_mat(st: Dictionary) -> String:
+	if cabin():
+		return {"sod": "leaf", "slate": "panel"}.get(String(st.get("roof_look", "")), "shingle")
 	return String(st.get("roof_mat", "shingle"))
 
 
@@ -1239,7 +1621,7 @@ func _window(at: Vector2, s: float) -> void:
 
 
 func _round_window(c: Vector2, r: float) -> void:
-	var fr: Color = CABIN_FRAME if cabin() else FRAME
+	var fr: Color = frame_bar() if cabin() else FRAME
 	if season() == "winter" and c.y < -float(FLOOR1_ROWS) * C:
 		cv.draw_circle(c + Vector2(0.0, -1.0), r + 3.0, SNOW)
 	cv.draw_circle(c, r + 2.0, fr)
@@ -1278,15 +1660,19 @@ func _arch_window(at: Vector2, s: float) -> void:
 			var fy: float = c.y - sqrt(maxf(0.0, (rad + 2.5) * (rad + 2.5) - dx * dx))
 			var thick: float = roundf(3.0 - absf(dx) / (rad + 2.5) * 2.0)
 			cv.draw_rect(Rect2(float(xi), roundf(fy) - thick, 1.0, thick + 1.0), SNOW)
-	arch_fill(cv, a, CABIN_FRAME, 2.0)
+	# Наличник — краской хозяина (pal trim): тёмный контур, внутри цвет; у прочих — тёмная рама.
+	var tr: Color = trim()
+	var bar: Color = frame_bar()
+	arch_fill(cv, a, PixelCanvas.edge(tr) if tr != CABIN_FRAME else CABIN_FRAME, 2.0)
+	arch_fill(cv, a, tr, 1.0)
 	arch_fill(cv, a, wc)
 	cv.draw_rect(Rect2(a.position.x, a.end.y - 3.0, s, 3.0), wc.darkened(0.12))
-	cv.draw_rect(Rect2(c.x - 1.0, a.position.y, 2.0, a.size.y), CABIN_FRAME)
-	cv.draw_rect(Rect2(a.position.x, c.y + 3.0, s, 2.0), CABIN_FRAME)
+	cv.draw_rect(Rect2(c.x - 1.0, a.position.y, 2.0, a.size.y), bar)
+	cv.draw_rect(Rect2(a.position.x, c.y + 3.0, s, 2.0), bar)
 	# Подоконник — доска пошире рамы.
 	var sill: Rect2 = Rect2(a.position.x - 4.0, a.end.y + 1.0, s + 8.0, 3.0)
-	cv.draw_rect(sill, CABIN_FRAME)
-	cv.draw_rect(Rect2(sill.position.x + 1.0, sill.position.y, sill.size.x - 2.0, 1.0), CABIN_FRAME.lightened(0.18))
+	cv.draw_rect(sill, bar)
+	cv.draw_rect(Rect2(sill.position.x + 1.0, sill.position.y, sill.size.x - 2.0, 1.0), tr.lightened(0.18))
 	if season() == "winter":
 		cv.draw_rect(Rect2(sill.position.x, sill.position.y - 2.0, sill.size.x, 2.0), SNOW)
 		cv.draw_rect(Rect2(sill.position.x + 1.0, sill.position.y - 3.0, sill.size.x - 2.0, 1.0), SNOW)
@@ -1336,16 +1722,57 @@ func _stone_plinth() -> void:
 
 
 ## Дверь сруба: высокая, тёмная, из досок, с тёмной ручкой-кнопкой (как на рисунке).
+## Облик двери — по хозяину (pal door_look): доски (как на рисунке), крашеная, с круглым
+## окошком, с железными полосами и кольцом, со звездой; вокруг — наличник краской дома.
 func _cabin_door(at: Vector2, h: float) -> void:
-	_poly(PackedVector2Array([at, at + Vector2(0.0, -h), at + Vector2(DOOR_W, -h), at + Vector2(DOOR_W, 0.0)]),
-			CABIN_DOOR)
-	var seam: Color = CABIN_DOOR.darkened(0.18)
+	var col: Color = pal.get("door", CABIN_DOOR)
+	var look: String = String(pal.get("door_look", "plank"))
+	var tr: Color = trim()
+	if tr != CABIN_FRAME:
+		# Наличник двери: стойки и перекладина пошире.
+		cv.draw_rect(Rect2(at.x - 2.0, at.y - h - 1.0, 2.0, h + 1.0), tr)
+		cv.draw_rect(Rect2(at.x + DOOR_W, at.y - h - 1.0, 2.0, h + 1.0), tr)
+		cv.draw_rect(Rect2(at.x - 3.0, at.y - h - 3.0, DOOR_W + 6.0, 2.0), tr)
+		cv.draw_rect(Rect2(at.x - 3.0, at.y - h - 1.0, DOOR_W + 6.0, 1.0), PixelCanvas.edge(tr))
+	_poly(PackedVector2Array([at, at + Vector2(0.0, -h), at + Vector2(DOOR_W, -h), at + Vector2(DOOR_W, 0.0)]), col)
+	var seam: Color = col.darkened(0.18)
 	for k in [7.0, 14.0]:
 		cv.draw_rect(Rect2(at.x + k, at.y - h + 2.0, 1.0, h - 3.0), seam)
-	cv.draw_rect(Rect2(at.x + 1.0, at.y - h + 1.0, DOOR_W - 2.0, 1.0), CABIN_DOOR.lightened(0.12))
+	cv.draw_rect(Rect2(at.x + 1.0, at.y - h + 1.0, DOOR_W - 2.0, 1.0), col.lightened(0.12))
 	var knob: Vector2 = Vector2(at.x + DOOR_W - 6.0, at.y - roundf(h * 0.45))
-	cv.draw_rect(Rect2(knob, Vector2(3.0, 3.0)), Color("#2A170D"))
-	cv.draw_rect(Rect2(knob, Vector2(1.0, 1.0)), Color("#8A5A3A"))
+	var mid: float = at.x + DOOR_W * 0.5
+	match look:
+		"iron":
+			# Кованые полосы с заклёпками и кольцо вместо ручки.
+			var iron: Color = Color("#6E7A88")
+			for by in [h - 9.0, 13.0]:
+				cv.draw_rect(Rect2(at.x + 1.0, at.y - by, DOOR_W - 2.0, 2.0), iron)
+				cv.draw_rect(Rect2(at.x + 1.0, at.y - by + 2.0, DOOR_W - 2.0, 1.0), iron.darkened(0.4))
+				for rx in [3.0, 10.0, 17.0]:
+					cv.draw_rect(Rect2(at.x + rx, at.y - by, 1.0, 1.0), iron.lightened(0.4))
+			cv.draw_rect(Rect2(knob.x - 1.0, knob.y - 1.0, 5.0, 5.0), iron)
+			cv.draw_rect(Rect2(knob.x, knob.y, 3.0, 3.0), col)
+			return
+		"window":
+			# Круглое окошко в двери: за ним тёплый свет.
+			var wc: Vector2 = Vector2(mid, at.y - h + 13.0)
+			cv.draw_circle(wc, 6.0, frame_bar())
+			cv.draw_circle(wc, 4.0, pal.get("window", WINDOW))
+			cv.draw_rect(Rect2(wc.x - 0.5, wc.y - 4.0, 1.0, 8.0), frame_bar())
+			cv.draw_rect(Rect2(wc.x - 4.0, wc.y - 0.5, 8.0, 1.0), frame_bar())
+		"star":
+			var sc: Vector2 = Vector2(mid, at.y - h + 13.0)
+			_star(sc, 4.0, Color("#FFE7A0"))
+			cv.draw_rect(Rect2(sc.x - 1.5, sc.y - 1.5, 3.0, 3.0), Color("#FFE7A0"))
+			for d in [Vector2(-6.0, 8.0), Vector2(5.0, 11.0), Vector2(-3.0, 17.0)]:
+				cv.draw_rect(Rect2(sc + d, Vector2.ONE), Color("#FFE7A0"))
+	if look == "plank":
+		cv.draw_rect(Rect2(knob, Vector2(3.0, 3.0)), Color("#2A170D"))
+		cv.draw_rect(Rect2(knob, Vector2(1.0, 1.0)), Color("#8A5A3A"))
+	else:
+		# Крашеная дверь — с латунной ручкой.
+		cv.draw_rect(Rect2(knob, Vector2(3.0, 3.0)), Color("#8A6420"))
+		cv.draw_rect(Rect2(knob, Vector2(2.0, 2.0)), Color("#E3B341"))
 
 
 ## Лето: плющ по карнизам (как на рисунке) — стебель с листьями вдоль нижнего края
@@ -1510,6 +1937,341 @@ func _snowman(at: Vector2, face: int) -> void:
 		cv.draw_rect(Rect2(cx, head.y + 2.0, 1.0, 2.0 if k < 3 else 1.0), carrot)
 	for by in [-25.0, -21.0, -17.0, -10.0]:
 		cv.draw_rect(Rect2(at.x, at.y + by, 1.0, 1.0), coal)
+
+
+## Ставня: дощечка краской дома, с тёмным контуром, петлями и сердечком-прорезью.
+func _shutter(r: Rect2) -> void:
+	var tr: Color = trim()
+	cv.draw_rect(r, PixelCanvas.edge(tr))
+	cv.draw_rect(Rect2(r.position.x + 1.0, r.position.y + 1.0, r.size.x - 2.0, r.size.y - 2.0), tr)
+	cv.draw_rect(Rect2(r.position.x + 1.0, r.position.y + 1.0, r.size.x - 2.0, 1.0), tr.lightened(0.25))
+	var my: float = roundf(r.position.y + r.size.y * 0.5)
+	cv.draw_rect(Rect2(r.position.x + 2.0, my - 1.0, 2.0, 2.0), frame_bar())
+	for hy in [r.position.y + 3.0, r.end.y - 4.0]:
+		cv.draw_rect(Rect2(r.position.x + 1.0, hy, r.size.x - 2.0, 1.0), tr.darkened(0.2))
+
+
+## Крыльцо: навес домиком на двух столбиках и ступенька. Летом по навесу вьётся плющ,
+## зимой и в Горах на нём снег.
+func _porch(st: Dictionary) -> void:
+	var x0: float = door_left - 8.0
+	var x1: float = door_left + DOOR_W + 8.0
+	var mid: float = door_left + DOOR_W * 0.5
+	var eave: float = -door_h - 3.0
+	var peak: float = -door_h - 10.0
+	# Столбики — краской дома, с тёмной гранью: их видно на брёвнах.
+	var post: Color = trim()
+	for px in [x0 + 1.0, x1 - 4.0]:
+		cv.draw_rect(Rect2(px, eave + 3.0, 3.0, -eave - 3.0), PixelCanvas.edge(post))
+		cv.draw_rect(Rect2(px + 1.0, eave + 3.0, 1.0, -eave - 3.0), post)
+	var roof: Color = st["roof"]
+	var band: PackedVector2Array = PackedVector2Array([Vector2(x0 - 3.0, eave + 1.0), Vector2(mid, peak - 1.0),
+			Vector2(x1 + 3.0, eave + 1.0), Vector2(x1 + 3.0, eave + 5.0), Vector2(mid, peak + 3.0), Vector2(x0 - 3.0, eave + 5.0)])
+	_poly(band, roof)
+	cv.draw_polyline(PackedVector2Array([Vector2(x0 - 3.0, eave + 2.0), Vector2(mid, peak), Vector2(x1 + 3.0, eave + 2.0)]),
+			roof.lightened(0.25), 1.0)
+	# Ступенька — светлая доска с тенью.
+	var step: Color = (st["wall"] as Color).lightened(0.18)
+	cv.draw_rect(Rect2(x0, -2.0, x1 - x0, 2.0), step)
+	cv.draw_rect(Rect2(x0, -1.0, x1 - x0, 1.0), step.darkened(0.3))
+	match season():
+		"summer":
+			var lr: RandomNumberGenerator = _look_rng(7)
+			_ivy_vine(Vector2(x0 - 1.0, eave + 4.0), Vector2(mid - 2.0, peak + 2.0), lr)
+			_ivy_strand(Vector2(x0, eave + 5.0), lr.randi_range(10, 22), lr)
+		"winter", "alpine":
+			for k in 2:
+				cv.draw_polyline(PackedVector2Array([Vector2(x0 - 3.0, eave + 1.0 - float(k)), Vector2(mid, peak - 1.0 - float(k)),
+						Vector2(x1 + 3.0, eave + 1.0 - float(k))]), SNOW, 1.0)
+
+
+## Балкон во всю ширину второго этажа: балка, балясины, перила; летом на перилах ящики
+## с цветами, зимой — снег.
+func _balcony(st: Dictionary) -> void:
+	var rc: Rect2 = _rect(_top_part())
+	var y: float = rc.end.y
+	var x0: float = rc.position.x - 5.0
+	var x1: float = rc.end.x + 5.0
+	var wood: Color = (st["wall"] as Color).darkened(0.3)
+	var light: Color = (st["wall"] as Color).lightened(0.12)
+	for bx in [x0 + 3.0, x1 - 5.0]:
+		cv.draw_rect(Rect2(bx, y + 1.0, 2.0, 3.0), wood)
+		cv.draw_rect(Rect2(bx + (2.0 if bx < x0 + 6.0 else -2.0), y + 1.0, 2.0, 1.0), wood)
+	var x: float = x0 + 1.0
+	while x < x1 - 1.0:
+		cv.draw_rect(Rect2(x, y - 8.0, 1.0, 6.0), light)
+		x += 3.0
+	cv.draw_rect(Rect2(x0, y - 2.0, x1 - x0, 3.0), wood)
+	cv.draw_rect(Rect2(x0, y - 2.0, x1 - x0, 1.0), light)
+	cv.draw_rect(Rect2(x0, y - 10.0, x1 - x0, 2.0), wood)
+	cv.draw_rect(Rect2(x0, y - 10.0, x1 - x0, 1.0), light)
+	if season() == "summer":
+		var cols: Array = [Color("#ED1C24"), Color("#FFD84A"), Color("#FF8AC0")]
+		for bx in [x0 + 4.0, x1 - 16.0]:
+			cv.draw_rect(Rect2(bx, y - 9.0, 12.0, 4.0), trim().darkened(0.15))
+			for k in 3:
+				cv.draw_rect(Rect2(bx + 1.0 + float(k) * 4.0, y - 12.0, 2.0, 2.0), cols[k])
+				cv.draw_rect(Rect2(bx + 2.0 + float(k) * 4.0, y - 10.0, 1.0, 1.0), IVY)
+	else:
+		cv.draw_rect(Rect2(x0, y - 11.0, x1 - x0, 1.0), SNOW)
+
+
+## Конёк на гребне двускатной крыши: головка котика с ушками или флюгер-рыбка.
+func _ridge(p: Dictionary, st: Dictionary) -> void:
+	var rc: Rect2 = _rect(p)
+	var mid: float = roundf(rc.position.x + rc.size.x * 0.5)
+	var top: float = roundf(rc.position.y - float(p["rise"]) - _roof_th() * 0.4)
+	var dark: Color = (st["roof"] as Color).darkened(0.3)
+	if String(deco["ridge"]) == "cat":
+		cv.draw_rect(Rect2(mid - 4.0, top - 5.0, 8.0, 6.0), dark)
+		cv.draw_rect(Rect2(mid - 4.0, top - 8.0, 2.0, 3.0), dark)
+		cv.draw_rect(Rect2(mid + 2.0, top - 8.0, 2.0, 3.0), dark)
+		cv.draw_rect(Rect2(mid - 3.0, top - 7.0, 1.0, 1.0), trim())
+		cv.draw_rect(Rect2(mid + 2.0, top - 7.0, 1.0, 1.0), trim())
+		cv.draw_rect(Rect2(mid - 2.0, top - 3.0, 1.0, 1.0), WINDOW)
+		cv.draw_rect(Rect2(mid + 1.0, top - 3.0, 1.0, 1.0), WINDOW)
+		return
+	# Флюгер: шпиль, стрелка и золотая рыбка.
+	var gold: Color = Color("#E3B341")
+	cv.draw_rect(Rect2(mid, top - 13.0, 1.0, 13.0), dark)
+	cv.draw_rect(Rect2(mid - 6.0, top - 9.0, 13.0, 1.0), gold)
+	cv.draw_rect(Rect2(mid + 6.0, top - 10.0, 1.0, 3.0), gold)
+	cv.draw_rect(Rect2(mid - 4.0, top - 17.0, 6.0, 3.0), gold)
+	cv.draw_rect(Rect2(mid - 3.0, top - 18.0, 4.0, 5.0), gold)
+	cv.draw_rect(Rect2(mid + 2.0, top - 18.0, 2.0, 1.0), gold)
+	cv.draw_rect(Rect2(mid + 2.0, top - 14.0, 2.0, 1.0), gold)
+	cv.draw_rect(Rect2(mid + 2.0, top - 17.0, 1.0, 3.0), gold)
+	cv.draw_rect(Rect2(mid - 3.0, top - 17.0, 1.0, 1.0), dark)
+	cv.draw_rect(Rect2(mid - 2.0, top - 18.0, 3.0, 1.0), gold.lightened(0.4))
+
+
+## Горн кузнеца в пристройке: каменная арка, внутри темно и тлеют угли (язычки пламени —
+## живые, _draw_live).
+func _forge(p: Dictionary) -> void:
+	if p.is_empty():
+		return
+	var rc: Rect2 = _rect(p)
+	var cx: float = roundf(rc.position.x + rc.size.x * 0.5)
+	var arch: Rect2 = Rect2(cx - 14.0, -30.0, 28.0, 30.0)
+	arch_fill(cv, arch, PixelCanvas.edge(CABIN_STONE), 1.0)
+	cv.use_pattern(PixelCanvas.material("stone", CABIN_STONE))
+	arch_fill(cv, arch, CABIN_STONE)
+	cv.use_pattern(null)
+	var hole: Rect2 = Rect2(cx - 9.0, -22.0, 18.0, 22.0)
+	arch_fill(cv, hole, Color("#2A1A18"))
+	arch_fill(cv, Rect2(cx - 7.0, -12.0, 14.0, 12.0), Color("#5A2418"))
+	cv.draw_rect(Rect2(cx - 7.0, -4.0, 14.0, 4.0), Color("#C8482A"))
+	cv.draw_rect(Rect2(cx - 6.0, -5.0, 12.0, 2.0), Color("#FF7A2E"))
+	for gx in [-4.0, 0.0, 3.0]:
+		cv.draw_rect(Rect2(cx + gx, -6.0, 2.0, 2.0), Color("#FFD86E"))
+
+
+## Теплица садовницы вместо бревенчатой пристройки: белый переплёт, стекло, внутри зелень
+## и цветы; внизу — дощатый цоколь.
+func _greenhouse(p: Dictionary, st: Dictionary) -> void:
+	var rc: Rect2 = _rect(p)
+	var poly: PackedVector2Array = _wall_poly(p)
+	var glass: Color = Color("#C4ECE2")
+	var frame: Color = Color("#F6F4EA")
+	_poly(poly, glass)
+	# Зелень за стеклом: кустики разной высоты и цветы.
+	var lr: RandomNumberGenerator = _look_rng(5)
+	var gx: float = rc.position.x + 3.0
+	while gx < rc.end.x - 5.0:
+		var gh: float = float(lr.randi_range(7, 20))
+		var gw: float = float(lr.randi_range(4, 7))
+		var leaf: Color = Color("#5CB86A").darkened(lr.randf_range(0.0, 0.2))
+		cv.draw_rect(Rect2(gx, -6.0 - gh, gw, gh), leaf)
+		cv.draw_rect(Rect2(gx + 1.0, -7.0 - gh, gw - 2.0, 1.0), leaf)
+		cv.draw_rect(Rect2(gx + 1.0, -5.0 - gh, 1.0, 2.0), leaf.lightened(0.3))
+		if lr.randf() < 0.7:
+			var fc: Color = [Color("#ED1C24"), Color("#FFD84A"), Color("#FF8AC0"), Color("#B07AE0")][lr.randi_range(0, 3)]
+			cv.draw_rect(Rect2(gx + roundf(gw * 0.5) - 1.0, -8.0 - gh, 2.0, 2.0), fc)
+		gx += gw + float(lr.randi_range(0, 2))
+	# Блики на стекле — косые штрихи.
+	for k in 3:
+		var bx: float = rc.position.x + 6.0 + float(k) * (rc.size.x - 12.0) * 0.4
+		cv.draw_line(Vector2(bx, rc.position.y + 8.0), Vector2(bx + 5.0, rc.position.y + 3.0), Color(1.0, 1.0, 1.0, 0.6), 1.0)
+	# Переплёт: стойки от цоколя до ската и перекладина.
+	var mx: float = rc.position.x
+	while mx <= rc.end.x - 1.0:
+		var top: float = _roof_y(p, mx + 0.5)
+		cv.draw_rect(Rect2(mx, top, 1.0, -6.0 - top), frame)
+		mx += 8.0
+	cv.draw_rect(Rect2(rc.end.x - 1.0, _roof_y(p, rc.end.x - 0.5), 1.0, -6.0 - _roof_y(p, rc.end.x - 0.5)), frame)
+	cv.draw_rect(Rect2(rc.position.x, rc.position.y + roundf(rc.size.y * 0.45), rc.size.x, 1.0), frame)
+	_poly_outline(poly, PixelCanvas.edge(frame))
+	var base: Color = (st["wall"] as Color).darkened(0.12)
+	cv.draw_rect(Rect2(rc.position.x, -6.0, rc.size.x, 6.0), base)
+	cv.draw_rect(Rect2(rc.position.x, -6.0, rc.size.x, 1.0), base.lightened(0.2))
+	cv.draw_rect(Rect2(rc.position.x, -3.0, rc.size.x, 1.0), base.darkened(0.25))
+
+
+## Вещь у стены (PROPS): x — левый край, стоит на земле. По вещам видно, кто тут живёт.
+func _prop(kind: String, x: float) -> void:
+	var wood: Color = Color("#8A5636")
+	var wood_d: Color = Color("#56331F")
+	var wood_l: Color = Color("#D8A868")
+	var iron: Color = Color("#5E6B78")
+	match kind:
+		"bench":
+			cv.draw_rect(Rect2(x + 1.0, -12.0, 2.0, 12.0), wood_d)
+			cv.draw_rect(Rect2(x + 19.0, -12.0, 2.0, 12.0), wood_d)
+			cv.draw_rect(Rect2(x + 1.0, -12.0, 20.0, 2.0), wood)
+			cv.draw_rect(Rect2(x + 1.0, -12.0, 20.0, 1.0), wood_l)
+			cv.draw_rect(Rect2(x, -6.0, 22.0, 2.0), wood)
+			cv.draw_rect(Rect2(x, -6.0, 22.0, 1.0), wood_l)
+			cv.draw_rect(Rect2(x, -4.0, 22.0, 1.0), wood_d)
+			cv.draw_rect(Rect2(x + 4.0, -8.0, 9.0, 2.0), trim())
+			cv.draw_rect(Rect2(x + 4.0, -8.0, 9.0, 1.0), trim().lightened(0.25))
+		"yarn":
+			cv.draw_rect(Rect2(x + 1.0, -5.0, 10.0, 5.0), Color("#B8875A"))
+			cv.draw_rect(Rect2(x, -6.0, 12.0, 1.0), Color("#8A6238"))
+			for wx in [2.0, 5.0, 8.0]:
+				cv.draw_rect(Rect2(x + wx, -4.0, 1.0, 3.0), Color("#8A6238"))
+			cv.draw_circle(Vector2(x + 4.0, -8.0), 3.0, trim())
+			cv.draw_circle(Vector2(x + 8.0, -9.0), 2.5, Color("#F28AB0"))
+			cv.draw_rect(Rect2(x + 3.0, -9.0, 2.0, 1.0), trim().darkened(0.25))
+			cv.draw_rect(Rect2(x + 11.0, -3.0, 1.0, 3.0), Color("#F28AB0"))
+		"lantern":
+			cv.draw_rect(Rect2(x, -1.0, 5.0, 1.0), wood_d)
+			cv.draw_rect(Rect2(x + 1.0, -7.0, 3.0, 6.0), WINDOW)
+			cv.draw_rect(Rect2(x + 2.0, -5.0, 1.0, 3.0), Color("#FF9A30"))
+			cv.draw_rect(Rect2(x, -8.0, 5.0, 1.0), wood_d)
+			cv.draw_rect(Rect2(x + 1.0, -9.0, 3.0, 1.0), wood_d)
+			cv.draw_rect(Rect2(x + 2.0, -10.0, 1.0, 1.0), wood_d)
+			cv.draw_rect(Rect2(x, -7.0, 1.0, 6.0), wood_d)
+			cv.draw_rect(Rect2(x + 4.0, -7.0, 1.0, 6.0), wood_d)
+		"pots":
+			var cols: Array = [Color("#ED1C24"), Color("#FFD84A"), Color("#FF8AC0")]
+			for k in 3:
+				var px: float = x + float(k) * 7.0
+				var ph: float = 5.0 + float((k * 2) % 3)
+				cv.draw_rect(Rect2(px + 1.0, -ph, 5.0, ph), Color("#B8705A"))
+				cv.draw_rect(Rect2(px, -ph - 1.0, 7.0, 2.0), Color("#D08A6E"))
+				cv.draw_rect(Rect2(px + 3.0, -ph - 4.0, 1.0, 3.0), Color("#3E8E3A"))
+				cv.draw_rect(Rect2(px + 2.0, -ph - 6.0, 3.0, 3.0), cols[k])
+				cv.draw_rect(Rect2(px + 3.0, -ph - 5.0, 1.0, 1.0), Color("#FFF8EE"))
+		"anvil":
+			cv.draw_rect(Rect2(x + 3.0, -6.0, 11.0, 6.0), wood)
+			cv.draw_rect(Rect2(x + 3.0, -6.0, 11.0, 1.0), wood_l)
+			cv.draw_rect(Rect2(x + 5.0, -4.0, 1.0, 4.0), wood_d)
+			cv.draw_rect(Rect2(x + 10.0, -3.0, 1.0, 3.0), wood_d)
+			cv.draw_rect(Rect2(x + 6.0, -8.0, 6.0, 2.0), iron.darkened(0.2))
+			cv.draw_rect(Rect2(x + 2.0, -11.0, 14.0, 3.0), iron)
+			cv.draw_rect(Rect2(x, -10.0, 2.0, 1.0), iron)
+			cv.draw_rect(Rect2(x + 2.0, -11.0, 14.0, 1.0), iron.lightened(0.35))
+			cv.draw_rect(Rect2(x + 13.0, -12.0, 4.0, 1.0), wood_d)
+			cv.draw_rect(Rect2(x + 11.0, -13.0, 3.0, 2.0), iron.darkened(0.3))
+		"barrel":
+			cv.draw_rect(Rect2(x + 1.0, -14.0, 11.0, 14.0), wood)
+			cv.draw_rect(Rect2(x, -11.0, 13.0, 8.0), wood)
+			for sx in [4.0, 8.0]:
+				cv.draw_rect(Rect2(x + sx, -13.0, 1.0, 13.0), wood_d)
+			cv.draw_rect(Rect2(x, -11.0, 13.0, 1.0), iron)
+			cv.draw_rect(Rect2(x, -4.0, 13.0, 1.0), iron)
+			cv.draw_rect(Rect2(x + 1.0, -15.0, 11.0, 2.0), Color("#6FB8E0"))
+			cv.draw_rect(Rect2(x + 3.0, -15.0, 4.0, 1.0), Color("#D6F0FF"))
+			cv.draw_rect(Rect2(x + 1.0, -14.0, 1.0, 13.0), wood.lightened(0.2))
+		"coal":
+			var coal: Color = Color("#2E2A30")
+			cv.draw_rect(Rect2(x, -2.0, 14.0, 2.0), coal)
+			cv.draw_rect(Rect2(x + 2.0, -4.0, 10.0, 2.0), coal)
+			cv.draw_rect(Rect2(x + 5.0, -6.0, 5.0, 2.0), coal)
+			for g in [Vector2(3.0, -3.0), Vector2(8.0, -5.0), Vector2(11.0, -2.0)]:
+				cv.draw_rect(Rect2(x + g.x, g.y, 1.0, 1.0), Color("#F0A030"))
+			for g2 in [Vector2(6.0, -3.0), Vector2(2.0, -1.0), Vector2(10.0, -4.0)]:
+				cv.draw_rect(Rect2(x + g2.x, g2.y, 2.0, 1.0), Color("#5A5560"))
+		"horseshoe":
+			# Подкова на стене — на счастье, рожками вверх.
+			var hy: float = -30.0
+			cv.draw_rect(Rect2(x, hy, 2.0, 7.0), iron)
+			cv.draw_rect(Rect2(x + 7.0, hy, 2.0, 7.0), iron)
+			cv.draw_rect(Rect2(x + 1.0, hy + 6.0, 7.0, 2.0), iron)
+			cv.draw_rect(Rect2(x + 2.0, hy + 8.0, 5.0, 1.0), iron)
+			cv.draw_rect(Rect2(x, hy, 1.0, 6.0), iron.lightened(0.35))
+			for nail in [Vector2(0.0, 2.0), Vector2(7.0, 2.0), Vector2(4.0, 7.0)]:
+				cv.draw_rect(Rect2(x + nail.x + 0.0, hy + nail.y, 1.0, 1.0), Color("#2E2A30"))
+		"mailbox":
+			cv.draw_rect(Rect2(x + 4.0, -11.0, 2.0, 11.0), wood_d)
+			cv.draw_rect(Rect2(x, -18.0, 10.0, 7.0), PixelCanvas.edge(trim()))
+			cv.draw_rect(Rect2(x + 1.0, -17.0, 8.0, 5.0), trim())
+			cv.draw_rect(Rect2(x + 1.0, -17.0, 8.0, 1.0), trim().lightened(0.25))
+			cv.draw_rect(Rect2(x + 3.0, -15.0, 4.0, 1.0), frame_bar())
+			cv.draw_rect(Rect2(x + 10.0, -19.0, 1.0, 5.0), wood_d)
+			cv.draw_rect(Rect2(x + 10.0, -19.0, 2.0, 2.0), Color("#ED1C24"))
+		"ball":
+			cv.draw_circle(Vector2(x + 3.5, -3.5), 3.5, Color("#ED1C24"))
+			cv.draw_rect(Rect2(x + 1.0, -4.0, 6.0, 1.0), Color("#FFF8EE"))
+			cv.draw_rect(Rect2(x + 2.0, -6.0, 2.0, 1.0), Color("#FF8A8A"))
+		"can":
+			var tin: Color = Color("#7FA6C8")
+			cv.draw_rect(Rect2(x + 3.0, -7.0, 6.0, 7.0), tin)
+			cv.draw_rect(Rect2(x + 3.0, -7.0, 6.0, 1.0), tin.lightened(0.3))
+			cv.draw_rect(Rect2(x + 3.0, -1.0, 6.0, 1.0), tin.darkened(0.3))
+			cv.draw_line(Vector2(x + 9.0, -3.0), Vector2(x + 11.0, -7.0), tin, 1.0)
+			cv.draw_rect(Rect2(x + 10.0, -8.0, 2.0, 1.0), tin.darkened(0.3))
+			cv.draw_rect(Rect2(x + 1.0, -6.0, 2.0, 1.0), tin.darkened(0.3))
+			cv.draw_rect(Rect2(x, -6.0, 1.0, 4.0), tin.darkened(0.3))
+			cv.draw_rect(Rect2(x + 1.0, -3.0, 2.0, 1.0), tin.darkened(0.3))
+		"pumpkin":
+			var pk: Color = Color("#F08A24")
+			cv.draw_rect(Rect2(x + 1.0, -6.0, 7.0, 6.0), pk)
+			cv.draw_rect(Rect2(x, -5.0, 9.0, 4.0), pk)
+			for rx in [3.0, 5.0]:
+				cv.draw_rect(Rect2(x + rx, -6.0, 1.0, 6.0), pk.darkened(0.2))
+			cv.draw_rect(Rect2(x + 1.0, -5.0, 1.0, 2.0), pk.lightened(0.3))
+			cv.draw_rect(Rect2(x + 4.0, -8.0, 1.0, 2.0), Color("#3E8E3A"))
+		"crate":
+			var box: Color = Color("#C49A62")
+			cv.draw_rect(Rect2(x, -8.0, 13.0, 8.0), PixelCanvas.edge(box))
+			cv.draw_rect(Rect2(x + 1.0, -7.0, 11.0, 6.0), box)
+			cv.draw_rect(Rect2(x + 1.0, -4.0, 11.0, 1.0), box.darkened(0.25))
+			for ax in [3.0, 7.0, 10.0]:
+				cv.draw_circle(Vector2(x + ax, -10.0), 2.0, Color("#D8382E"))
+				cv.draw_rect(Rect2(x + ax - 1.0, -11.0, 1.0, 1.0), Color("#FF9A8A"))
+		"sled":
+			cv.draw_rect(Rect2(x, -1.0, 18.0, 1.0), wood_d)
+			cv.draw_rect(Rect2(x + 18.0, -3.0, 1.0, 2.0), wood_d)
+			cv.draw_rect(Rect2(x + 17.0, -4.0, 2.0, 1.0), wood_d)
+			for sx in [3.0, 13.0]:
+				cv.draw_rect(Rect2(x + sx, -4.0, 1.0, 3.0), wood_d)
+			cv.draw_rect(Rect2(x + 1.0, -6.0, 15.0, 2.0), Color("#D8483E"))
+			cv.draw_rect(Rect2(x + 1.0, -6.0, 15.0, 1.0), Color("#F07A6E"))
+			cv.draw_rect(Rect2(x + 2.0, -7.0, 13.0, 1.0), SNOW)
+		"skis":
+			for k in 2:
+				var sx: float = x + float(k) * 3.0
+				var col: Color = Color("#D8483E") if k == 0 else Color("#4A7AC8")
+				cv.draw_line(Vector2(sx, -1.0), Vector2(sx + 3.0, -24.0), col, 1.0)
+				cv.draw_rect(Rect2(sx + 3.0, -26.0, 2.0, 1.0), col)
+				cv.draw_rect(Rect2(sx + 3.0, -25.0, 1.0, 1.0), col)
+			cv.draw_rect(Rect2(x, -2.0, 6.0, 2.0), SNOW)
+		"shovel":
+			cv.draw_rect(Rect2(x + 2.0, -18.0, 1.0, 16.0), wood)
+			cv.draw_rect(Rect2(x + 1.0, -24.0, 3.0, 1.0), wood_d)
+			cv.draw_rect(Rect2(x + 2.0, -24.0, 1.0, 6.0), wood)
+			cv.draw_rect(Rect2(x, -6.0, 5.0, 6.0), iron)
+			cv.draw_rect(Rect2(x, -6.0, 5.0, 1.0), iron.lightened(0.35))
+			cv.draw_rect(Rect2(x - 1.0, -2.0, 7.0, 2.0), SNOW)
+		"woodstack":
+			for row in 2:
+				var n: int = 3 - row
+				for k in n:
+					var c: Vector2 = Vector2(x + 3.0 + float(row) * 2.5 + float(k) * 5.5, -3.0 - float(row) * 5.0)
+					cv.draw_circle(c, 2.8, Color("#6A4030"))
+					cv.draw_circle(c, 2.0, wood_l)
+					cv.draw_rect(Rect2(c.round(), Vector2.ONE), Color("#A8703E"))
+			if season() != "summer":
+				cv.draw_rect(Rect2(x + 4.0, -11.0, 10.0, 2.0), SNOW)
+		"scope":
+			# Труба на треноге — смотреть на звёзды прямо с крыльца.
+			var pivot: Vector2 = Vector2(x + 7.0, -11.0)
+			for leg in [Vector2(x, 0.0), Vector2(x + 7.0, 0.0), Vector2(x + 14.0, 0.0)]:
+				cv.draw_line(pivot, leg, wood_d, 1.0)
+			cv.draw_line(pivot + Vector2(-4.0, 3.0), pivot + Vector2(6.0, -7.0), OUT, 4.0)
+			cv.draw_line(pivot + Vector2(-4.0, 3.0), pivot + Vector2(6.0, -7.0), Color("#E3DDCD"), 2.0)
+			cv.draw_rect(Rect2(pivot.x + 5.0, pivot.y - 9.0, 3.0, 3.0), Color("#E3B341"))
 
 
 ## Высокая дверь чуть наискось, белая ручка-треугольник с контуром.

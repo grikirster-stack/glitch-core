@@ -377,3 +377,98 @@ func _check_blueprints(vc: Vector2i) -> void:
 			wings > 30 and two_floors > 60 and gardens > 80 and trees > 50,
 			"пристроек %d, этажей %d, садов %d, деревьев %d" % [wings, two_floors, gardens, trees])
 	ok("генератор: дом с садом влезает в свой участок", too_wide == 0, "%d шире" % too_wide)
+	_check_looks(street)
+
+
+## Облик срубов (VillageHouse.CABIN_LOOKS): по дому видно, чей он. Раньше четыре сруба на
+## улице были одного цвета с одной крышей; теперь у каждого свои брёвна, крыша и краска
+## наличников, а чертёж (двери, окна, участок) от облика не зависит.
+func _check_looks(street: Array) -> void:
+	var woods: Dictionary = {}
+	var roofs: Dictionary = {}
+	var trims: Dictionary = {}
+	var cabins: int = 0
+	for h in street:
+		var vh: VillageHouse = h
+		if not vh.cabin():
+			continue
+		cabins += 1
+		woods[(vh.pal["wall"] as Color).to_html(false)] = true
+		roofs[(vh.pal["roof"] as Color).to_html(false)] = true
+		trims[vh.trim().to_html(false)] = true
+	ok("срубы улицы: у каждого свои брёвна, своя крыша и своя краска наличников",
+			cabins == 4 and woods.size() == cabins and roofs.size() == cabins and trims.size() == cabins,
+			"срубов %d: брёвен %d, крыш %d, красок %d" % [cabins, woods.size(), roofs.size(), trims.size()])
+	# Генератор: сто сидов на каждую профессию-сруб.
+	var lines: Dictionary = {}
+	var same_again: bool = true
+	var bad_prop: String = ""
+	var bad_shutter: String = ""
+	var no_props: int = 0
+	var seen: Dictionary = {"porch": 0, "balcony": 0, "cat": 0, "vane": 0, "forge": 0, "greenhouse": 0, "shutters": 0}
+	var wrong_wing: int = 0
+	for st in [0, 1, 2, 3, 6]:
+		for k in 100:
+			var t: VillageHouse = VillageHouse.new()
+			t.style = st
+			var budget: int = 9 + k % 10
+			t.generate(1000 + k * 31 + st, budget)
+			var kind: String = String(t.s()["kind"])
+			var line: String = t.look_line()
+			lines[line] = true
+			var again: VillageHouse = VillageHouse.new()
+			again.style = st
+			again.generate(1000 + k * 31 + st, budget)
+			same_again = same_again and again.look_line() == line and again.signature() == t.signature()
+			again.free()
+			var busy: Array = t._facade_busy()
+			var props: Array = t.deco.get("props", [])
+			if props.is_empty():
+				no_props += 1
+			for pr in props:
+				var spec: Array = VillageHouse.PROPS[String(pr[0])]
+				var box: Rect2 = Rect2(float(pr[1]), -float(spec[1]), float(spec[0]), float(spec[1]))
+				if box.position.x < 0.0 or box.end.x > t.wall_w():
+					bad_prop += " %s:%d за стеной" % [kind, k]
+				for b in busy:
+					if (b as Rect2).intersects(box):
+						bad_prop += " %s:%d %s на окне или двери" % [kind, k, String(pr[0])]
+			for sh in t.deco.get("shutters", []):
+				var door: Rect2 = Rect2(t.door_x() - 2.0, -t.door_h - 3.0, VillageHouse.DOOR_W + 4.0, t.door_h + 3.0)
+				if door.intersects(sh):
+					bad_shutter += " %s:%d" % [kind, k]
+			for key in ["porch", "balcony"]:
+				if bool(t.deco.get(key, false)):
+					seen[key] = int(seen[key]) + 1
+			if String(t.deco.get("ridge", "")) != "":
+				seen[String(t.deco["ridge"])] = int(seen[String(t.deco["ridge"])]) + 1
+			if not (t.deco.get("shutters", []) as Array).is_empty():
+				seen["shutters"] = int(seen["shutters"]) + 1
+			var wing: String = String(t.deco.get("wing_look", ""))
+			if wing != "":
+				seen[wing] = int(seen[wing]) + 1
+			var want_wing: String = {"smith": "forge", "garden": "greenhouse"}.get(kind, "") if t.wing_side() != 0 else ""
+			if wing != want_wing:
+				wrong_wing += 1
+			t.free()
+	ok("облик: тот же сид — тот же облик и тот же чертёж (по сети у всех одинаково)", same_again)
+	ok("облик: из 500 срубов разных нарядов больше 250", lines.size() > 250, "%d" % lines.size())
+	ok("облик: вещи у стены стоят у стены и не закрывают окна и дверь", bad_prop == "" and no_props < 25,
+			"без вещей %d%s" % [no_props, bad_prop.substr(0, 200)])
+	ok("облик: ставни не лезут на дверь", bad_shutter == "", bad_shutter.substr(0, 200))
+	ok("облик: крыльцо, балкон, конёк-котик, флюгер и ставни встречаются",
+			int(seen["porch"]) > 40 and int(seen["balcony"]) > 20 and int(seen["cat"]) > 20 and int(seen["vane"]) > 20
+			and int(seen["shutters"]) > 100, str(seen))
+	ok("облик: пристройка кузнеца — горн, садовницы — теплица, у прочих — обычная",
+			wrong_wing == 0 and int(seen["forge"]) > 20 and int(seen["greenhouse"]) > 0,
+			"горнов %d, теплиц %d, не тех %d" % [int(seen["forge"]), int(seen["greenhouse"]), wrong_wing])
+	# В краях без срубов (грибной лес) наряда нет: дома рисуются по-прежнему.
+	var was: String = Village.biome
+	Village.biome = "mushroom"
+	var plain: VillageHouse = VillageHouse.new()
+	plain.style = 1
+	plain.generate(1234, 14)
+	var untouched: bool = not plain.cabin() and not plain.deco.has("props") and not plain.pal.has("trim")
+	plain.free()
+	Village.biome = was
+	ok("облик: в грибном лесу срубов нет — наряд не трогает чужие дома", untouched)
