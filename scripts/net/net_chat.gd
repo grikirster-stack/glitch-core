@@ -34,6 +34,9 @@ const HEAR_ALL: int = 8
 const HEAR_REACH: float = 2400.0
 ## Память хоста о говоривших (частота, штрафы) — не больше стольких игроков.
 const SENDERS_MAX: int = 256
+## Одну и ту же строку-объяснение одному игроку — не чаще, с: на поток сообщений хост
+## не отвечает потоком строк.
+const TELL_EVERY: float = 1.5
 
 ## Узел этой сцены (окно чата и кнопки берут его без поиска по дереву).
 static var instance: NetChat = null
@@ -49,9 +52,13 @@ var muted: Dictionary = {}
 var own_setting: int = ChatRules.Mode.TEXT
 ## Замеры и проверки сценария mp_chat.
 var stats: Dictionary = {}
+## Игроков не больше — сообщение слышат все (HEAR_ALL; сценарий ставит 0 — «большой сервер»).
+var hear_all: int = HEAR_ALL
 
 var _active: bool = false
 var _senders: Dictionary = {}     ## хост: ключ игрока → память ChatRules.new_sender()
+var _hinted: bool = false         ## подсказка «как открыть чат» уже была в этой сессии
+var _told: Dictionary = {}        ## хост: пир → [строка, когда] — одну и ту же строку не частим
 
 
 func start(p_main: Node) -> void:
@@ -78,6 +85,8 @@ func _begin() -> void:
 	history.clear()
 	muted.clear()
 	_senders.clear()
+	_told.clear()
+	_hinted = false
 	serial = 0
 	stats = {"sent": 0, "refused": 0, "shown": 0, "hidden": 0, "muted": 0, "filtered": 0, "near": 0}
 	own_setting = Profile.read_chat()
@@ -228,6 +237,10 @@ func _sender(peer: int) -> Dictionary:
 
 ## Личная строка говорящему: почему отклонено или что заменено.
 func _tell(peer: int, text: String) -> void:
+	var last: Array = _told.get(peer, ["", -1.0e9])
+	if String(last[0]) == text and _now() - float(last[1]) < TELL_EVERY:
+		return
+	_told[peer] = [text, _now()]
 	if peer == 1:
 		if not Net.no_view:
 			Game.notify(text, C_NOTE)
@@ -250,7 +263,7 @@ func _spread(peer: int, payload: PackedByteArray) -> void:
 		if speaker == null or p == speaker or p.dead or speaker.server_ghost \
 				or p.global_position.distance_to(speaker.global_position) <= HEAR_REACH:
 			near.append(p.peer_id)
-	if clients <= HEAR_ALL or near.size() == clients:
+	if clients <= hear_all or near.size() == clients:
 		Net.send(NetCodec.Msg.CHAT, payload)
 		return
 	stats["near"] = int(stats["near"]) + 1
@@ -328,6 +341,17 @@ func _add_bubble(h) -> void:
 	var b: Bubble = Bubble.new()
 	b.name = "ChatBubble"
 	p.add_child(b)
+	_hint.call_deferred()
+
+
+## Как открыть чат — строкой один раз за сессию, когда рядом появился товарищ. Сценарии
+## считают строки HUD сами — им подсказка не нужна.
+func _hint() -> void:
+	if _hinted or not _active or Game.scenario_mode or Net.no_view or Game.players.size() < 2 \
+			or closed_reason() != "":
+		return
+	_hinted = true
+	Game.notify("Чат с друзьями: кнопка «чат»" if UI.touch_on else "Чат с друзьями: клавиша T или Enter", C_CHAT)
 
 
 ## Перенос по словам на строки не длиннее cols символов, не больше max_lines строк;

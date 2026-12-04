@@ -25,7 +25,7 @@ const TOP: float = 10.0
 const PHRASE_H: float = 40.0
 const PHRASE_H_PORTRAIT: float = 48.0
 const RECENT: int = 3
-const C_BG: Color = Color(0.05, 0.06, 0.10, 0.96)
+const C_BG: Color = Color(0.05, 0.06, 0.10, 0.97)
 const C_DIM: Color = Color(0.66, 0.72, 0.82)
 const C_WARN: Color = Color(1.0, 0.8, 0.55)
 

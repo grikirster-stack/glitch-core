@@ -306,7 +306,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: InputEventKey = event
 		if (k.keycode == KEY_T or k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER) \
-				and Net.is_online() and not blocking():
+				and Net.is_online() and NetChat.instance != null and not blocking():
 			toggle_chat()   # чат по сети (docs/chat.md)
 			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_I or k.keycode == KEY_TAB:
