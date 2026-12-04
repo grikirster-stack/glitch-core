@@ -2062,3 +2062,267 @@ class M07:
 
 
 EP.EPISODES["m07"] = M07
+
+
+# ------------------------------------------------------------------ M09. МАГНИТНЫЙ ПОТОК
+class M09:
+    """Сколько линий поймала рамка: магнитный поток. Снежный мир, идёт настоящий снег. Рисунок: рамка
+    (sprite loop), пути снежинок и линии поля — стрелки (setup lines), подписи со счётом. Настоящее: снежный
+    мир и железные блоки полюсов (подкрашены setup glow). Счёт линий сквозь рамку — не на глаз: режиссёр
+    считает, сколько линий попадает в проекцию рамки при её наклоне, и красит именно их."""
+
+    BIOME = "snow"
+    TITLE = ("Сколько линий поймала рамка", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ЛОВИ", "ЛИНИИ!")
+    MID = 364.5
+    PITCH, SPAN = 0.55, 2.75            # шаг линий и половина ширины их пучка, клетки
+    BIG, SMALL = 3.9, 1.9               # ширина большой и маленькой рамки, клетки
+    K, RATE = 2.0, 45.0                 # масштаб рисунка рамки и скорость её поворота, градусов в секунду
+    PLATES = (361, 368)                 # столбцы полюсов магнита
+    VINE_X, VINE_ROWS = 363, (14, 17)   # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    # at — высота рамки, top/bottom — концы линий. В вертикальном кадре всё висит над облачками котиков.
+    WIDE = {"tim": 356, "kir": 373, "at": 38.5, "top": 35.3, "bottom": 41.9}
+    TALL = {"tim": 359, "kir": 369, "at": 33.5, "top": 30.6, "bottom": 36.3}
+    CAM_Y = 38.0
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, смотри: я ловлю снежинки рамкой! Сколько их пролетит сквозь неё?"),
+        "t01": ("t", "Давай считать. Нарисуем пути снежинок линиями."),
+        "t02": ("t", "Рамка лежит плашмя — сквозь неё проходит семь линий."),
+        "k02": ("k", "А если я её поверну?"),
+        "k03": ("k", "Повернул — и ни одной! Все летят мимо!"),
+        "n01": ("n", "Сколько линий поймает рамка, зависит от поворота. Плашмя — больше всего. Ребром — ни одной."),
+        "t03": ("t", "Теперь возьмём рамку поменьше."),
+        "k04": ("k", "Маленькая поймала всего три."),
+        "n02": ("n", "Второе — площадь. Чем больше рамка, тем больше линий сквозь неё проходит."),
+        "t04": ("t", "А если снег повалит вдвое гуще?"),
+        "k05": ("k", "Пятнадцать! Вдвое больше!"),
+        "n03": ("n", "Третье: чем гуще идут линии, тем больше их попадает в рамку."),
+        "n04": ("n", "А теперь заменим снежинки линиями магнитного поля. Сколько линий поля проходит сквозь рамку — "
+                     "это и есть магнитный поток."),
+        "n05": ("n", "Рамку, линии и магнит мы нарисовали. Настоящие здесь снег и железные блоки."),
+        "n06": ("n", "Магнитный поток зависит от трёх вещей: от силы поля, от площади рамки и от её поворота."),
+        "n07": ("n", "Запомни: магнитный поток — это сколько линий поля проходит сквозь рамку. А когда поток меняется, "
+                     "в рамке появляется ток. Но это уже другая история."),
+    }
+    CUT = [("старт", 0, "линии", 0, {"hold": 2.5}), ("линии", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Рамка под снегопадом"), ("линии", "Считаем линии"), ("поворот", "Поворачиваем рамку"),
+                ("площадь", "Рамка поменьше"), ("гуще", "Снег гуще"), ("поток", "Магнитный поток"),
+                ("вывод", "Что запомнить")]
+    HOOK = ("повернул", -20, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n07", 0.0, 11.4, {"rows": [
+            (0.6, "magnet", "ПОТОК — СКОЛЬКО ЛИНИЙ В РАМКЕ", "", 0, (255, 255, 255)),
+            (3.6, "blue", "ПОЛЕ, ПЛОЩАДЬ, ПОВОРОТ", "", 0, (255, 255, 255)),
+            (6.4, "sun", "МЕНЯЕТСЯ ПОТОК — ПОЯВЛЯЕТСЯ ТОК", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ЛОВИ", "ЛИНИИ!"],
+        "hook_say": "Повернул — и ни одной!",
+        "hook_crop": (640, 330, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 800, 1.2),
+        "shorts_cats": False,
+        "outro_title": "ПОТОК — ЭТО ЛИНИИ В РАМКЕ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, что такое магнитный поток. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ЛОВИ", "ЛИНИИ!"], "b": ["ЧТО ТАКОЕ", "ПОТОК?"], "sticker": "СЧИТАЕМ!"},
+        "thumb_b_shift": 44.1,
+        "thumb_b_crop": (640, 380, 1.5),
+        "yt_title": "Лови линии! Что такое магнитный поток | Мур-Глитч",
+        "yt_alt": ["Магнитный поток простыми словами: рамка, снег и линии поля",
+                   "От чего зависит магнитный поток: поле, площадь и поворот"],
+        "yt_about": [
+            "Кир ловит снежинки рамкой: плашмя сквозь неё летит много, а ребром — ни одной. Котики в игре «Мур-Глитч» "
+            "считают линии и находят три вещи, от которых зависит улов. А потом заменяют снежинки линиями магнитного "
+            "поля — и получается магнитный поток.",
+            "Снег в ролике настоящий, железные блоки полюсов — тоже. Рамку, пути снежинок, линии поля и счёт мы "
+            "нарисовали. Счёт честный: мы считаем, сколько линий попадает в рамку при каждом её наклоне.",
+        ],
+        "yt_remember": ["магнитный поток — это сколько линий поля проходит сквозь рамку;",
+                        "рамка плашмя ловит больше всего линий, ребром — ни одной;",
+                        "больше рамка — больше поток; гуще линии, то есть сильнее поле, — больше поток;",
+                        "когда поток меняется, в рамке появляется ток."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "магнитный поток",
+                    "магнитное поле", "линии магнитного поля", "рамка в магнитном поле", "что такое магнитный поток",
+                    "снежинки", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #магнит",
+        "yt_home": "Возьми обруч или рамку от фотографии и выйди под дождь или под душ. Держи рамку плашмя — сквозь неё "
+                   "летит много капель. Поворачивай — капель всё меньше. А ребром?",
+        "yt_shorts": "Повернул рамку — и ни одной линии! Почему?",
+        "yt_playlist": "Физика с котиками: магниты и ток",
+    }
+
+    @classmethod
+    def caught(cls, xs, size, tilt):
+        """Какие линии проходят сквозь рамку шириной size при наклоне tilt (градусы): те, что попали в её проекцию."""
+        half = 0.5 * size * math.cos(math.radians(tilt))
+        return [abs(x - cls.MID) < half - 1e-6 for x in xs]
+
+    @staticmethod
+    def count_text(n):
+        word = "линия" if n % 10 == 1 and n % 100 != 11 else "линии" if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else "линий"
+        return f"сквозь рамку: {n} {word}"
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        cy, top, bottom = L["at"], L["top"], L["bottom"]
+        air, iron = T["AIR"], T.get("IRON_BLOCK", T["STONE"])
+        look = {"plain": "#EAF4FF", "hit": "#FF9A3C"}         # цвета линий: мимо рамки и сквозь неё
+        scene = {"xs": [], "size": cls.BIG, "tilt": 0.0, "lift": 0.0}   # lift — подписи выше, когда над линиями полюс
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [L["kir"], G], "max": 22}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [EP.tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(L["tim"])],
+                            "set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]}},
+                 {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=3.2, smooth=0)
+
+        def grid(pitch):
+            n = int(round(cls.SPAN / pitch))
+            return [cls.MID + pitch * k for k in range(-n, n + 1)]
+
+        def hits(tilt=None):
+            return cls.caught(scene["xs"], scene["size"], scene["tilt"] if tilt is None else tilt)
+
+        def lines(tilt=None, grow=None):
+            out = []
+            for i, (x, hit) in enumerate(zip(scene["xs"], hits(tilt))):
+                spec = {"id": f"l{i}", "kind": "arrow", "pts": [[x, top], [x, bottom]], "flow": 1.6,
+                        "color": look["hit"] if hit else look["plain"]}
+                if grow is not None:
+                    spec["grow"] = grow
+                out.append(spec)
+            return out
+
+        def frame_sprite(tilt=None, snap=False):
+            if tilt is not None:
+                scene["tilt"] = tilt
+            spec = {"id": "frame", "kind": "loop", "at": [cls.MID, cy], "scale": cls.K, "tilt": scene["tilt"],
+                    "w": scene["size"] * 16.0 / cls.K, "rate": 9999.0 if snap else cls.RATE}
+            return {"sprite": [spec]}
+
+        def tags(note=None, color=C_NOTE, count=True):
+            rows = []
+            if count and scene["xs"]:
+                rows.append({"at": [cls.MID, top - 0.6 - scene["lift"]], "text": cls.count_text(sum(hits())), "color": C_HOT})
+            if note:
+                rows.append({"at": [cls.MID, top - 1.35 - scene["lift"]], "text": note, "color": color})
+            return rows
+
+        def show(note=None, color=C_NOTE, grow=None, snap=True):
+            """Кадр целиком: рамка, линии, счёт и подпись."""
+            return {"setup": dict(frame_sprite(snap=snap), **_frame(tim, lines(grow=grow)), tags=tags(note, color))}
+
+        def turn(to, note=None, color=C_NOTE):
+            """Рамка поворачивается сама (film_fx); по дороге перекрашиваем линии и меняем счёт в те моменты,
+            когда очередная линия выходит из рамки или входит в неё."""
+            was, step = scene["tilt"], 0.05
+            acts = [{"setup": frame_sprite(to)}]
+            scene["tilt"] = was
+            now, since, last = was, 0.0, hits(was)
+            while abs(now - to) > 1e-6:
+                now += max(-cls.RATE * step, min(cls.RATE * step, to - now))
+                since += step
+                current = hits(now)
+                if current != last:
+                    scene["tilt"] = now
+                    acts += [{"wait": max(0.02, since - 0.1)},      # сама команда wait стоит около трёх кадров
+                             {"setup": dict(_frame(tim, lines()), tags=tags(note, color))}]
+                    last, since = current, 0.0
+            scene["tilt"] = to
+            acts += [{"wait": max(0.02, since - 0.1)}, {"setup": dict(_frame(tim, lines()), tags=tags(note, color))}]
+            return acts
+
+        tim.act([{"setup": dict(frame_sprite(0.0, snap=True), tags=[{"at": [cls.MID, cy - 1.2], "text": "рамка",
+                                                                     "color": C_NOTE}])}, {"wait": 0.4}])
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Рамка под снегопадом.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t01"] - 1.6)}])
+        scene["xs"] = grid(cls.PITCH)
+        ack = tim.act([show("пути снежинок", grow=1.0)])
+        S.mark(tim, "линии", ack)
+        tim.act([{"wait": 1.8}])
+        S.say(tim, "t02", pause=0.4)
+        S.note("плашмя, большая рамка", sum(hits()))
+        # 2. Поворот: плашмя → ребром, линии по одной выходят из рамки.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "поворот", ack)
+        S.say(tim, "k02", pause=0.2)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "повернул", ack)
+        tim.act(turn(90.0, "рамка ребром") + [{"wait": 0.5}])
+        S.note("ребром", sum(hits()), (tim.status().get("film") or {}).get("sprites"))
+        S.say(tim, "k03", pause=0.4)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": 0.3 * S.dur["n01"]}] + turn(0.0, "рамка плашмя") + [{"wait": 0.5}] + turn(90.0, "рамка ребром")
+                + [{"wait": max(0.3, 0.7 * S.dur["n01"] - 5.2)}])
+        # 3. Площадь: маленькая рамка плашмя.
+        ack = tim.act(turn(0.0, "рамка плашмя") + [{"wait": 0.3}])
+        S.mark(tim, "площадь", ack)
+        S.say(tim, "t03", pause=0.0, block=False)
+        tim.act([{"wait": 0.9}])
+        scene["size"] = cls.SMALL
+        tim.act([show("маленькая рамка"), {"wait": max(0.4, S.dur["t03"] - 0.9)}])
+        S.note("плашмя, маленькая рамка", sum(hits()))
+        S.say(tim, "k04", pause=0.3)
+        S.say(tim, "n02", pause=0.0, block=False)
+        tim.act([{"wait": 0.55 * S.dur["n02"]}])
+        scene["size"] = cls.BIG
+        tim.act([show("большая рамка"), {"wait": 0.45 * S.dur["n02"] + 0.4}])
+        # 4. Гуще: линий вдвое больше.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "гуще", ack)
+        S.say(tim, "t04", pause=0.0, block=False)
+        tim.act([{"wait": max(0.4, S.dur["t04"] - 0.8)}])
+        scene["xs"] = grid(cls.PITCH / 2)
+        tim.act([show("снег вдвое гуще", grow=0.6), {"wait": 1.2}])
+        S.note("плашмя, большая рамка, линии вдвое гуще", sum(hits()))
+        S.say(tim, "k05", pause=0.3)
+        S.say(tim, "n03", pause=0.5)
+        # 5. Магнитный поток: вместо снежинок — линии поля между полюсами.
+        left, right = cls.PLATES
+        north, south = int(math.floor(top)) - 1, int(math.ceil(bottom))
+        look.update(plain="#2F6FB5", hit="#E8483A")
+        scene["xs"] = grid(cls.PITCH)
+        scene["lift"] = 1.15
+        ack = tim.act([{"setup": dict(frame_sprite(snap=True), **_frame(tim, lines(grow=1.2)),
+                                      set=[[x, y, iron] for x in range(left, right + 1) for y in (north, south)],
+                                      glow=[{"id": "north", "cells": [[x, north] for x in range(left, right + 1)], "t": 1.0},
+                                            {"id": "south", "cells": [[x, south] for x in range(left, right + 1)], "t": 0.0}],
+                                      tags=tags("линии магнитного поля"))}, {"wait": 0.05}])
+        S.mark(tim, "поток", ack)
+        S.say(tim, "n04", pause=0.0, block=False)
+        tim.act([{"wait": 0.5 * S.dur["n04"]},
+                 {"setup": {"tags": [{"at": [cls.MID, top - 0.6 - scene["lift"]], "text": "магнитный поток: 7 линий",
+                                      "color": C_HOT}]}},
+                 {"wait": 0.5 * S.dur["n04"] + 0.3}])
+        tim.act([{"setup": {"tags": tags("рамка и линии нарисованы")}}])
+        S.say(tim, "n05", pause=0.4)
+        S.say(tim, "n06", pause=0.0, block=False)
+        tim.act([{"wait": 0.25 * S.dur["n06"]}] + turn(90.0, "поворот") + [{"wait": 0.4}] + turn(0.0, "поворот")
+                + [{"wait": max(0.3, 0.75 * S.dur["n06"] - 5.0)}])
+        film = tim.status().get("film") or {}
+        S.note("рисунки", list((film.get("sprites") or {}).keys()), len(film.get("lines") or {}))
+        # 6. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n07", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["m09"] = M09
