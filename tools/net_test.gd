@@ -18,8 +18,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 56
-const SCHEMA_HASH: String = "cf2214a635dfc7fd3254ed05f05e353c"
+const SCHEMA_PROTO: int = 57
+const SCHEMA_HASH: String = "0cb9d5d809303d283ad64cf24eb5a734"
 
 const PORT_BASE: int = 24900
 const LOOP: String = "127.0.0.1"
@@ -77,6 +77,9 @@ func _run() -> void:
 	_codec_inv()   # MP-G (#91): команды InvOps, CHEST, TECH
 	_codec_coop()  # MP-I (#94): смерть, вклад в релей, итоги
 	_codec_team()   # MP-J (#95): TEAM — перекличка, маска и «глюк» двойника
+	_codec_chat()   # чат (docs/chat.md): CHAT
+	_chat_filter()  # фильтр слов чата, ников и названий
+	_chat_rules()   # режимы чата и решение хоста по сообщению
 	_sizes()
 	_handshake_table()
 	_server_rules()
@@ -123,7 +126,8 @@ func _codec() -> void:
 			"seed": 4294967295, "slot": 3, "session_name": "Экспедиция Ани", "nick": "Аня 2",
 			"mission": "siege",   # ADR-004: глава кампании хоста
 			"biome": "snow",      # котолёт: биом мира хоста (PROTO 33)
-			"pack": ""}           # свой мир сервера (PROTO 38)
+			"pack": "",           # свой мир сервера (PROTO 38)
+			"chat": 2}            # режим чата игры (ChatRules.Mode, PROTO 57)
 	ok("welcome туда-обратно", NetCodec.decode_welcome(NetCodec.encode_welcome(welcome)) == welcome)
 	# Свой мир сервера: файл мира едет в приветствии (gzip+base64) — большой тоже.
 	var pack_src: String = FileAccess.get_file_as_string("res://worlds/star_garden.json")
@@ -418,6 +422,8 @@ func _handshake_table() -> void:
 		["протокол важнее мест", {"proto": 0}, {"free_slot": -1}, false, "версии разные", ""],
 		["недопустимый ник", {"nick": "!!"}, {}, false, "недопустимый ник", ""],
 		["короткий ник", {"nick": " a "}, {}, false, "недопустимый ник", ""],
+		["грубое слово в нике — отказ", {"nick": "Су_ка"}, {}, false, "недопустимый ник: такое имя", ""],
+		["телефон в нике — отказ", {"nick": "89161234567"}, {}, false, "недопустимый ник: такое имя", ""],
 		["повтор ника → «Аня 2»", {"nick": "Аня"}, {}, true, "", "Аня 2"],
 		["повтор без регистра → «аня 2»", {"nick": "аня"}, {}, true, "", "аня 2"],
 		["третья Аня → «Аня 3»", {"nick": "Аня"}, {"nicks": ["Аня", "Аня 2"]}, true, "", "Аня 3"],
@@ -437,8 +443,9 @@ func _handshake_table() -> void:
 				and (not bool(c[3]) or (String(r["nick"]) == String(c[5]) and int(r["slot"]) == int(st["free_slot"])))
 		ok(String(c[0]), good_r, "→ %s «%s» %s" % ["вход" if r["ok"] else "отказ", r["reason"], r["nick"]])
 
-	var valid: Array = ["Аня", "Ab", "Ёжик_42", "Bob-1.2", "А Б", "ёлка", "1234567890123456"]
-	var invalid: Array = ["A", "   ", "12345678901234567", "a  b", "_ab", "ab_", "ab!", "😀ab", "ab\tc", "-x-"]
+	var valid: Array = ["Аня", "Ab", "Ёжик_42", "Bob-1.2", "А Б", "ёлка", "Abcdefghij123456"]
+	var invalid: Array = ["A", "   ", "12345678901234567", "a  b", "_ab", "ab_", "ab!", "😀ab", "ab\tc", "-x-",
+			"1234567890123456"]   # шестнадцать цифр — телефон в нике (ChatFilter)
 	var bad_v: Array = []
 	for n in valid:
 		if NetS.nick_error(n) != "":
@@ -888,3 +895,237 @@ func _codec_team() -> void:
 			and NetCodec.decode_team(PackedByteArray([ev.CALL, 1, 2])).is_empty()
 			and NetCodec.decode_team(PackedByteArray([ev.MASK, 1, 2])).is_empty()
 			and NetCodec.decode_team(PackedByteArray([9, 1])).is_empty())
+
+
+# ------------------------------------------------------------------ 7. ЧАТ (docs/chat.md)
+
+func _codec_chat() -> void:
+	print("== Кодек чата: CHAT ==")
+	var ev: Dictionary = NetCodec.ChatEv
+	ok("CHAT.PHRASE туда-обратно", NetCodec.decode_chat(NetCodec.encode_chat(ev.PHRASE, 7, 15))
+			== {"kind": ev.PHRASE, "slot": 7, "phrase": 15, "text": ""})
+	ok("CHAT.TEXT туда-обратно", NetCodec.decode_chat(NetCodec.encode_chat(ev.TEXT, 39, 0, "Привет, иди сюда!"))
+			== {"kind": ev.TEXT, "slot": 39, "phrase": 0, "text": "Привет, иди сюда!"})
+	var long_text: String = "я".repeat(400)
+	var packed: PackedByteArray = NetCodec.encode_chat(ev.TEXT, 1, 0, long_text)
+	var back: Dictionary = NetCodec.decode_chat(packed)
+	ok("CHAT.TEXT длиннее %d Б обрезается по букве" % NetCodec.CHAT_TEXT_MAX,
+			packed.size() == 3 + NetCodec.CHAT_TEXT_MAX and String(back.get("text", "")) == "я".repeat(120), str(packed.size()))
+	var fat: PackedByteArray = PackedByteArray([ev.TEXT, 1, 250])
+	fat.append_array("x".repeat(250).to_utf8_buffer())
+	ok("CHAT битый / чужой вид / длинный → {}", NetCodec.decode_chat(PackedByteArray([ev.PHRASE, 1])).is_empty()
+			and NetCodec.decode_chat(PackedByteArray([ev.PHRASE, 1, 2, 3])).is_empty()
+			and NetCodec.decode_chat(PackedByteArray([ev.TEXT, 1, 5, 65])).is_empty()
+			and NetCodec.decode_chat(PackedByteArray([9, 1, 2])).is_empty()
+			and NetCodec.decode_chat(fat).is_empty())
+	ok("CHAT идёт надёжным каналом 2 (клиент ↔ хост)", int(NetS.CHANNEL_OF.get(NetCodec.Msg.CHAT, -1)) == 2)
+
+
+## Фильтр слов: что обязано замениться на «мяу» и что обязано остаться как было.
+func _chat_filter() -> void:
+	print("== Чат: фильтр слов ==")
+	# [сообщение, кусок, которого в ответе быть не должно]
+	var rude: Array = [
+		["иди на хуй", "хуй"], ["ХУЙ", "хуй"], ["хуйня какая-то", "хуйн"], ["нахуй", "хуй"],
+		["похуй", "хуй"], ["охуеть", "хуе"], ["ахуеть", "хуе"], ["дохуя руды", "хуя"], ["нихуя", "хуя"],
+		["пизда", "пизд"], ["пиздец", "пизд"], ["спиздил кирку", "пизд"], ["пиздёж", "пизд"],
+		["блядь", "бляд"], ["блять", "блят"], ["бляяяять", "бля"], ["ну бля", "бля"], ["БЛЯ!!!", "бля"],
+		["ебать", "ебат"], ["ёб твою", "ёб"], ["заебал", "заеб"], ["уёбок", "уёб"], ["долбоёб", "долбо"],
+		["выёбывается", "выёб"], ["ебанутый", "ебан"], ["наебал", "наеб"], ["съебался", "съеб"],
+		["ебло закрой", "ебло"], ["не ебёт", "ебёт"], ["иди ебись", "ебись"],
+		["сука", "сука"], ["сукааа", "сука"], ["с у к а", "с у к а"], ["с.у.к.а", "с.у.к.а"], ["сучка", "сучк"],
+		["мудак", "мудак"], ["пидор", "пидор"], ["пидорас", "пидор"], ["гандон", "гандон"],
+		["залупа", "залуп"], ["шлюха", "шлюх"], ["дрочить", "дроч"], ["говно", "говн"], ["жопа", "жоп"],
+		["срать", "срат"], ["насрал", "срал"], ["засранец", "сран"], ["обосрался", "срал"],
+		["хер тебе", "хер"], ["херня", "херн"], ["нахер", "хер"],
+		["xуй", "xуй"], ["cyka", "cyka"], ["сyка", "сyка"], ["6ля", "6ля"], ["п1зда", "п1зда"],
+		["пи3да", "пи3да"], ["п!зда", "п!зда"], ["пошёл на х", "на х"], ["х*й", "х*й"], ["с*ка", "с*ка"], ["ху й", "ху й"], ["х у й", "х у й"],
+		["х-у-й", "х-у-й"], ["п и з д а", "п и з д а"], ["иди на ху й", "ху й"], ["б л я", "б л я"],
+		["blyat", "blyat"], ["blyaaat", "blya"], ["suka", "suka"], ["nahui", "hui"], ["naxuy", "xuy"],
+		["pizdec", "pizd"], ["mudak", "mudak"], ["ebat", "ebat"], ["zaebal", "zaeb"], ["dolboeb", "dolbo"],
+		["pidor", "pidor"], ["huy", "huy"], ["xuy", "xuy"], ["govno", "govn"], ["zhopa", "zhop"],
+		["jopa", "jopa"], ["debil", "debil"],
+		["fuck you", "fuck"], ["fuuuck", "fuu"], ["f*ck", "f*ck"], ["shit", "shit"], ["bitch", "bitch"],
+		["asshole", "asshole"], ["sh1t", "sh1t"], ["motherfucker", "fuck"], ["dick", "dick"], ["nigger", "nigg"],
+		["ты дебил", "дебил"], ["идиот", "идиот"], ["придурок", "придур"], ["урод", "урод"],
+		["тварь", "твар"], ["мразь", "мраз"], ["ты чмо", "чмо"], ["лох", "лох"], ["ты тупой", "тупой"],
+		["даун", "даун"], ["дура", "дура"], ["сдохни", "сдохни"], ["убей себя", "убей"], ["заткнись", "заткн"],
+		["хохол", "хохол"], ["жид", "жид"], ["чурка", "чурк"], ["нигер", "нигер"], ["москаль", "москал"],
+		["секс", "секс"], ["порно", "порн"], ["сиськи", "сиськ"], ["письку", "письк"], ["минет", "минет"],
+		["изнасилую", "изнасил"], ["трахнул", "трахн"],
+	]
+	var personal: Array = [
+		["мой номер 89161234567", "8916"], ["+7 (916) 123-45-67", "916"], ["8 916 123 45 67", "916"],
+		["пиши в тг", "тг"], ["мой телеграм vasya", "телеграм"], ["го в дискорд", "дискорд"],
+		["добавь в вк", "вк"], ["vk.com/id1", "vk"], ["https://example.com/x", "example"],
+		["www.site.ru", "site"], ["почта vasya@mail.ru", "mail"], ["сколько тебе лет?", "лет"],
+		["где ты живёшь?", "живёшь"], ["ты откуда?", "откуда"], ["скинь фотку", "фотк"],
+		["не говори маме", "маме"], ["какой твой адрес", "адрес"], ["скажи пароль", "парол"],
+		["восемь девять один шесть один два три", "девять"], ["мой инстаграм", "инстаграм"],
+		["у тебя есть тик ток", "тик"], ["ватсап есть?", "ватсап"], ["сайт точка ру", "точка"],
+		["discord есть?", "discord"], ["го в Telegram", "telegram"], ["1 2 3 4 5 6 7 8 9 0", "5 6"],
+		["мне 9 лет", "9 лет"], ["мне девять лет", "девять"], ["я в 3 классе", "классе"],
+		["напиши мне на почту", "почту"], ["мой ник в тг @vasya", "vasya"],
+	]
+	var good: Array = [
+		"привет, как дела?", "я нашёл руду!", "иди сюда", "хлеба хочешь?", "у меня учёба", "корабля нет",
+		"сабля", "рубля не хватает", "застрахуй дом", "не психуй", "я психую", "команда", "мандарин",
+		"тебя жду", "себя береги", "себе возьми", "страх и ужас", "тупик", "лохматый кот", "жидкость",
+		"небо голубое", "мебель", "ребята", "ребёнок", "хохолок", "погребок", "стебель", "серебро",
+		"истребитель", "употреблять", "потреблять", "углубляться", "оскорблять", "ослабляет", "гребля",
+		"колеблется", "сухую ветку", "плохую", "тихую", "глухую", "наверху есть руда", "наверху я",
+		"наверху и внизу", "хулиган", "подстрахуй меня", "гондола приехала", "упорно копаю", "спорно",
+		"сосны и ёлки", "сосиска", "пенистый", "педикюр", "стервятник", "канал", "анализ", "мейнкун",
+		"мудрый", "мудрец", "придумал", "задумал", "ты молодец", "ниндзя", "победил", "победа",
+		"хлебать суп", "хлебнул воды", "колебался", "выгребать", "скажи пожалуйста", "я психую",
+		"страхуем", "списал", "подписал", "собрал", "рассыпал", "ссора", "ссылка", "рассада", "ссадина",
+		"у меня 250 монет", "дай 10 угля", "через 3 дня", "1000 рыбок", "день 5", "раз два три",
+		"я в домике", "встретимся у маяка", "как тебя зовут?", "мне скучно", "тени идут", "*машет лапой*",
+		"го копать", "да нет", "ну и", "я не ел", "ты и я", "ух ты", "с нами", "под землёй",
+		"скинь руду", "номер слота", "сколько тебе руды?", "откуда ты знаешь", "ты откуда пришёл",
+		"парус", "адреналин", "инструмент", "вкусно", "телега", "телефон сел", "почта пришла",
+		"gg", "ok", "lol", "hi", "nice", "good game", "her name", "nah", "blueberry", "bluebird",
+		"class", "pass", "assassin", "cocktail", "peacock", "grape", "hello", "Мурград",
+		"мне 5 руды", "в 3 раза больше", "привет!как дела", "ура!!!", "Олеговна", "скипидар",
+		"заштрихуй", "не сплохуй", "paddle", "here we go", "good job", "scale", "ниссан",
+		"блин, опять умер", "капец я упал", "ну ты и нуб лол", "хз где ты", "спс, ты лучший",
+	]
+	var rude_left: Array = []
+	for c in rude:
+		var r: Dictionary = ChatFilter.clean(String(c[0]))
+		if int(r["hits"]) == 0 or String(r["text"]).to_lower().contains(String(c[1])) \
+				or not String(r["text"]).contains(ChatFilter.MASK):
+			rude_left.append("%s → %s" % [c[0], r["text"]])
+	ok("грубое: %d сообщений — слово заменено на «%s»" % [rude.size(), ChatFilter.MASK], rude_left.is_empty(),
+			"; ".join(PackedStringArray(rude_left)))
+	var personal_left: Array = []
+	for c in personal:
+		var r2: Dictionary = ChatFilter.clean(String(c[0]))
+		if int(r2["hits"]) == 0 or not bool(r2["personal"]) or String(r2["text"]).to_lower().contains(String(c[1])):
+			personal_left.append("%s → %s" % [c[0], r2["text"]])
+	ok("личное: %d сообщений — телефон, ссылка, мессенджер, вопрос про возраст и дом заменены" % personal.size(),
+			personal_left.is_empty(), "; ".join(PackedStringArray(personal_left)))
+	var good_hit: Array = []
+	for s in good:
+		var r3: Dictionary = ChatFilter.clean(String(s))
+		if int(r3["hits"]) != 0 or String(r3["text"]) != String(s):
+			good_hit.append("%s → %s" % [s, r3["text"]])
+	ok("обычное: %d сообщений — фильтр ничего не тронул" % good.size(), good_hit.is_empty(),
+			"; ".join(PackedStringArray(good_hit)))
+
+	var mixed: Dictionary = ChatFilter.clean("ну ты и дебил, иди сюда")
+	ok("заменяется слово, а не всё сообщение", String(mixed["text"]) == "ну ты и мяу, иди сюда"
+			and int(mixed["hits"]) == 1 and not bool(mixed["personal"]), String(mixed["text"]))
+	ok("невидимые знаки внутри слова не прячут его",
+			int(ChatFilter.clean("су\u200bка")["hits"]) == 1 and int(ChatFilter.clean("с\u0301ука")["hits"]) == 1)
+	ok("перевод строки и табуляция — пробел, длина не больше %d" % ChatFilter.MAX_LEN,
+			ChatFilter.tidy("  привет\n\tвсем  ") == "привет всем"
+			and ChatFilter.tidy("я".repeat(500)).length() == ChatFilter.MAX_LEN)
+	ok("пустое и из одних пробелов — пусто", ChatFilter.tidy(" \n ") == "" and String(ChatFilter.clean("")["text"]) == "")
+	var phrase_bad: Array = []
+	for p in ChatRules.PHRASES:
+		if not ChatFilter.is_clean(p):
+			phrase_bad.append(p)
+	ok("готовые фразы (%d) сами проходят фильтр" % ChatRules.PHRASES.size(), phrase_bad.is_empty(), str(phrase_bad))
+
+	var nick_good: Array = ["Аня", "Борис", "Себастьян", "Хлебушек", "Лохматик", "Мандаринка", "Серёжа",
+			"Котик2015", "Ёжик_42", "Bob-1.2", "А Б", "Игрок", "Сервер", "Мурзик", "Рыжик", "Пушок", "Тёма",
+			"Лёха", "Глеб", "Небесный", "Страж", "Ninja_Cat", "Master", "Shadow", "Hello Kitty"]
+	var nick_bad: Array = ["Сука", "Су_ка", "Х.У.Й", "xyu", "Pidor", "89161234567", "мой тг", "Пиздюк",
+			"Mudak", "Дебил", "Пи_зда", "vk com"]
+	var nick_good_hit: Array = nick_good.filter(func(n: String) -> bool: return NetS.nick_error(n) != "")
+	var nick_bad_pass: Array = nick_bad.filter(func(n: String) -> bool: return NetS.nick_error(n) == "")
+	ok("ники: %d обычных проходят фильтр" % nick_good.size(), nick_good_hit.is_empty(), str(nick_good_hit))
+	ok("ники: %d грубых и с контактами отклонены" % nick_bad.size(), nick_bad_pass.is_empty(), str(nick_bad_pass))
+	ok("чужое название игры показывается без грубых слов", NetS.shown_name("Мурград Ани") == "Мурград Ани"
+			and NetS.shown_name("сервер дебилов") == "сервер мяу", NetS.shown_name("сервер дебилов"))
+
+
+## Режимы чата и решение хоста по сообщению (ChatRules.judge) — без сети, свои часы.
+func _chat_rules() -> void:
+	print("== Чат: режимы и решение хоста ==")
+	var M: Dictionary = ChatRules.Mode
+	ok("выделенный сервер без флага — только готовые фразы",
+			ChatRules.mode_for_host(PackedStringArray(["--server"]), true, M.TEXT) == M.PHRASES)
+	ok("игра из меню — настройка хозяина",
+			ChatRules.mode_for_host(PackedStringArray(), false, M.TEXT) == M.TEXT
+			and ChatRules.mode_for_host(PackedStringArray(), false, M.OFF) == M.OFF)
+	ok("флаг --chat= важнее всего, мусор во флаге не считается",
+			ChatRules.mode_for_host(PackedStringArray(["--server", "--chat=text"]), true, M.OFF) == M.TEXT
+			and ChatRules.mode_for_host(PackedStringArray(["--chat=off"]), false, M.TEXT) == M.OFF
+			and ChatRules.mode_for_host(PackedStringArray(["--server", "--chat=да"]), true, M.TEXT) == M.PHRASES)
+	ok("игроку можно не больше, чем разрешают сервер и его настройка",
+			ChatRules.effective(M.TEXT, M.PHRASES) == M.PHRASES and ChatRules.effective(M.PHRASES, M.TEXT) == M.PHRASES
+			and ChatRules.effective(M.TEXT, M.OFF) == M.OFF and ChatRules.effective(M.TEXT, M.TEXT) == M.TEXT)
+	ok("пока игру никто не настроил — только готовые фразы", NetS.new().chat_mode == M.PHRASES)
+
+	var st: Dictionary = ChatRules.new_sender()
+	var r: Dictionary = ChatRules.judge(st, 0.0, M.TEXT, false, 5, "")
+	ok("фраза проходит и приходит словами", bool(r["ok"]) and String(r["text"]) == ChatRules.PHRASES[5], str(r))
+	ok("фразы с чужим номером нет", not bool(ChatRules.judge(ChatRules.new_sender(), 0.0, M.TEXT, false, 200, "")["ok"])
+			and not bool(ChatRules.judge(ChatRules.new_sender(), 0.0, M.TEXT, false, -1, "")["ok"]))
+	r = ChatRules.judge(ChatRules.new_sender(), 0.0, M.PHRASES, true, 0, "привет")
+	ok("режим «только фразы»: свой текст отклонён с объяснением", not bool(r["ok"])
+			and String(r["why"]) == ChatRules.NOTE_PHRASES_ONLY, str(r))
+	r = ChatRules.judge(ChatRules.new_sender(), 0.0, M.OFF, false, 0, "")
+	ok("режим «выключен»: не проходит и фраза", not bool(r["ok"]) and String(r["why"]) == ChatRules.NOTE_OFF)
+
+	# Частота: запас BURST, потом по одному раз в REFILL_SEC.
+	st = ChatRules.new_sender()
+	var passed: int = 0
+	for i in 6:
+		if bool(ChatRules.judge(st, 10.0 + 0.1 * float(i), M.TEXT, false, i, "")["ok"]):
+			passed += 1
+	ok("шесть фраз подряд: проходит запас %d" % ChatRules.BURST, passed == ChatRules.BURST, str(passed))
+	r = ChatRules.judge(st, 10.7, M.TEXT, false, 9, "")
+	ok("слишком часто — отказ с объяснением", not bool(r["ok"]) and String(r["why"]) == ChatRules.NOTE_FAST)
+	ok("через %.0f с запас вернул одно сообщение" % ChatRules.REFILL_SEC,
+			bool(ChatRules.judge(st, 10.7 + ChatRules.REFILL_SEC + 0.1, M.TEXT, false, 9, "")["ok"])
+			and not bool(ChatRules.judge(st, 10.9 + ChatRules.REFILL_SEC, M.TEXT, false, 10, "")["ok"]))
+
+	# Повтор.
+	st = ChatRules.new_sender()
+	ChatRules.judge(st, 0.0, M.TEXT, true, 0, "Иди сюда")
+	r = ChatRules.judge(st, 1.0, M.TEXT, true, 0, "иди сюда")
+	ok("то же сообщение сразу — отказ", not bool(r["ok"]) and String(r["why"]) == ChatRules.NOTE_REPEAT, str(r))
+	ok("то же сообщение через %.0f с — можно" % ChatRules.REPEAT_SEC,
+			bool(ChatRules.judge(st, 1.0 + ChatRules.REPEAT_SEC, M.TEXT, true, 0, "иди сюда")["ok"]))
+
+	# Фильтр и замечание отправителю.
+	st = ChatRules.new_sender()
+	r = ChatRules.judge(st, 0.0, M.TEXT, true, 0, "ты дебил")
+	ok("грубое слово: сообщение идёт с «мяу», отправителю — замечание", bool(r["ok"])
+			and String(r["text"]) == "ты мяу" and String(r["note"]) == ChatRules.NOTE_RUDE, str(r))
+	r = ChatRules.judge(ChatRules.new_sender(), 0.0, M.TEXT, true, 0, "мой номер 89161234567")
+	ok("телефон: заменён, отправителю — про безопасность", bool(r["ok"]) and not String(r["text"]).contains("8916")
+			and bool(r["personal"]) and String(r["note"]) == ChatRules.NOTE_PERSONAL, str(r))
+
+	# Штрафы: STRIKES сообщений с запрещённым — свой текст отключён, фразы остаются.
+	st = ChatRules.new_sender()
+	var t: float = 100.0
+	var muted_note: String = ""
+	for i in ChatRules.STRIKES:
+		muted_note = String(ChatRules.judge(st, t, M.TEXT, true, 0, "дебил номер %d" % i)["note"])
+		t += 10.0
+	ok("%d сообщений с запрещённым — текст отключён" % ChatRules.STRIKES,
+			muted_note.begins_with(ChatRules.NOTE_MUTED) and float(st["mute_until"]) > t, muted_note)
+	r = ChatRules.judge(st, t, M.TEXT, true, 0, "привет всем")
+	ok("пока штраф — даже чистый текст не проходит", not bool(r["ok"]) and String(r["why"]).begins_with(ChatRules.NOTE_MUTED), str(r))
+	ok("готовые фразы при штрафе работают", bool(ChatRules.judge(st, t + 10.0, M.TEXT, false, 0, "")["ok"]))
+	ok("штраф кончается через %.0f с" % ChatRules.MUTE_SEC,
+			bool(ChatRules.judge(st, t + ChatRules.MUTE_SEC + 1.0, M.TEXT, true, 0, "привет всем")["ok"]))
+
+	# Телефон по кусочку в нескольких сообщениях.
+	st = ChatRules.new_sender()
+	var a: Dictionary = ChatRules.judge(st, 0.0, M.TEXT, true, 0, "пиши 8916")
+	var b: Dictionary = ChatRules.judge(st, 5.0, M.TEXT, true, 0, "потом 123")
+	var c: Dictionary = ChatRules.judge(st, 10.0, M.TEXT, true, 0, "и 4567")
+	ok("номер по кусочку: когда цифр набралось %d, они заменяются" % ChatRules.DIGIT_LIMIT,
+			String(a["text"]) == "пиши 8916" and String(b["text"]) == "потом 123"
+			and not String(c["text"]).contains("4567") and bool(c["personal"]), "%s | %s | %s" % [a["text"], b["text"], c["text"]])
+	st = ChatRules.new_sender()
+	var counts_ok: bool = true
+	for i in 4:
+		var d: Dictionary = ChatRules.judge(st, 100.0 * float(i), M.TEXT, true, 0, "у меня %d монет" % (250 + i))
+		counts_ok = counts_ok and bool(d["ok"]) and int(d["hits"]) == 0
+	ok("обычные числа раз в минуту фильтр не трогает", counts_ok)

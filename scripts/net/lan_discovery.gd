@@ -305,6 +305,10 @@ static func decode_answer(b: PackedByteArray) -> Dictionary:
 				if not x is String:
 					return {}
 				out[k] = String(x).substr(0, 64)
+				if k == "name" or k == "host":
+					# Название игры и ник хозяина пишет чужой человек, а видит ребёнок в списке
+					# игр: грубое слово и телефон заменяются (ChatFilter, docs/chat.md).
+					out[k] = NetScript.shown_name(String(out[k]))
 			TYPE_BOOL:
 				if not x is bool:
 					return {}

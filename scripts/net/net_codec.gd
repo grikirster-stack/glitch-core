@@ -53,6 +53,7 @@ enum Msg {
 	CABLE,         ## 0: канатка — var_to_bytes(Cableway.state_dict()) при изменении и раз в 0,5 с, пока гондола едет.
 	SCHEMES,       ## 0: тетрадь этого мира — var_to_bytes([схема, …]) при изменении (хост → все).
 	SCHEME_UP,     ## 2: клиент → хост: своя схема «В мир» — var_to_bytes(схема).
+	CHAT,          ## 2: чат — готовая фраза или свой текст (docs/chat.md). Клиент → хост и хост → все.
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
@@ -147,7 +148,8 @@ const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "see
 		"slot": TYPE_INT, "session_name": TYPE_STRING, "nick": TYPE_STRING,
 		"mission": TYPE_STRING,   # ADR-004: id главы кампании ("" — свободная игра)
 		"biome": TYPE_STRING,     # котолёт: биом мира хоста (PROTO 33)
-		"pack": TYPE_STRING}      # свой мир сервера: файл gzip+base64, "" — обычный (PROTO 38)
+		"pack": TYPE_STRING,      # свой мир сервера: файл gzip+base64, "" — обычный (PROTO 38)
+		"chat": TYPE_INT}         # режим чата этой игры (ChatRules.Mode, PROTO 57)
 
 
 static func encode_hello(d: Dictionary) -> PackedByteArray:
@@ -1073,6 +1075,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(inv_schema_sample())
 	out.append_array(coop_schema_sample())   # MP-I (#94)
 	out.append_array(team_schema_sample())   # MP-J (#95)
+	out.append_array(chat_schema_sample())   # чат (docs/chat.md)
 	out.append_array(encode_mission({"id": "siege", "stage": 1, "stages": 2, "title": "Осада",
 			"goals": [["Дожить до рассвета", 0, 1]], "hint": "Q — импульс", "result": 0,
 			"rt": "", "rx": ""}))   # ADR-004
@@ -1866,6 +1869,56 @@ static func team_schema_sample() -> PackedByteArray:
 		out.append_array(encode_u32((p as PackedByteArray).size()))
 		out.append_array(p)
 	out.append_array(var_to_bytes([TeamEv.keys(), TEAM_NO_SLOT]))
+	return out
+
+
+# ------------------------------------------------------------------ ЧАТ (docs/chat.md)
+## Кадр CHAT (канал 2): u8 вид (ChatEv) · u8 слот говорящего · дальше по виду:
+##   PHRASE — u8 номер готовой фразы (ChatRules.PHRASES);
+##   TEXT   — u8 длина · текст UTF-8, не длиннее CHAT_TEXT_MAX байт.
+## Клиент → хост: слот не читается — хост знает отправителя по соединению. Хост → клиенты:
+## сообщение, которое уже прошло проверку и фильтр (ChatRules.judge).
+## Только дописывать в конец (иначе — поднять Net.PROTO).
+enum ChatEv { PHRASE, TEXT }
+const CHAT_TEXT_MAX: int = 240
+
+
+static func encode_chat(kind: int, slot: int, phrase: int = 0, text: String = "") -> PackedByteArray:
+	var s: StreamPeerBuffer = StreamPeerBuffer.new()
+	s.put_u8(kind & 0xFF)
+	s.put_u8(slot & 0xFF)
+	if kind == ChatEv.TEXT:
+		while text.to_utf8_buffer().size() > CHAT_TEXT_MAX:
+			text = text.substr(0, text.length() - 1)
+		_put_str8(s, text)
+	else:
+		s.put_u8(phrase & 0xFF)
+	return s.data_array
+
+
+## {kind, slot, phrase, text} или {} у битого (чужой вид, не тот размер, текст длиннее
+## CHAT_TEXT_MAX).
+static func decode_chat(b: PackedByteArray) -> Dictionary:
+	if b.size() < 3:
+		return {}
+	var kind: int = b[0]
+	if kind == ChatEv.PHRASE:
+		if b.size() == 3:
+			return {"kind": kind, "slot": int(b[1]), "phrase": int(b[2]), "text": ""}
+	elif kind == ChatEv.TEXT:
+		var t = decode_str8(b.slice(2))
+		if t != null and b.size() - 3 <= CHAT_TEXT_MAX:
+			return {"kind": kind, "slot": int(b[1]), "phrase": 0, "text": String(t)}
+	return {}
+
+
+## Образцы сообщений чата для schema_sample().
+static func chat_schema_sample() -> PackedByteArray:
+	var out: PackedByteArray = PackedByteArray()
+	for p in [encode_chat(ChatEv.PHRASE, 2, 5), encode_chat(ChatEv.TEXT, 3, 0, "Привет, я тут!")]:
+		out.append_array(encode_u32((p as PackedByteArray).size()))
+		out.append_array(p)
+	out.append_array(var_to_bytes([ChatEv.keys(), CHAT_TEXT_MAX, ChatRules.MODE_KEYS, ChatRules.PHRASES]))
 	return out
 
 

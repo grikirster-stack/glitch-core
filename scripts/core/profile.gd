@@ -15,6 +15,7 @@ extends RefCounted
 ##                    UI при первом запуске считает умолчание от экрана и записывает;
 ##             hotbar — «Хотбар: 6 / 10» (#161, Inventory.HOTBAR_MIN/MAX); 0 — не выбирали,
 ##                    игра при первом запуске берёт 6 на сенсорном экране (или --touch) и 10 иначе;
+##             chat — «Чат по сети»: off / phrases / text (ChatRules.Mode, docs/chat.md);
 ##   [view]    zoom — зум камеры (ViewZoom): его пишет сама игра, не меню, поэтому
 ##                    поля в профиле нет — read_zoom/write_zoom, save_to его сохраняет.
 ##
@@ -263,6 +264,29 @@ static func write_fatigue(on: bool, path: String = "") -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.load(path)
 	cfg.set_value("access", "fatigue", on)
+	cfg.save(path)
+
+
+## «Чат по сети» (docs/chat.md), ChatRules.Mode: выключен, только готовые фразы, фразы и
+## свой текст. Для взрослого: что ребёнок на этом устройстве видит и пишет; для игры,
+## созданной из меню, — ещё и режим чата всей игры. Нет поля — фразы и текст с фильтром.
+static func read_chat(path: String = "") -> int:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(path) != OK:
+		return ChatRules.Mode.TEXT
+	var v: Variant = cfg.get_value("access", "chat", "")
+	var mode: int = ChatRules.parse_mode(v) if v is String else -1
+	return mode if mode >= 0 else ChatRules.Mode.TEXT
+
+
+static func write_chat(mode: int, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("access", "chat", ChatRules.mode_key(mode))
 	cfg.save(path)
 
 

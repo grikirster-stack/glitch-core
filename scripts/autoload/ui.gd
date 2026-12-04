@@ -11,6 +11,8 @@ var panel: InventoryPanel
 var journal: JournalPanel
 ## Тетрадь схем на лучах (N или вкладка журнала; docs/logic.md, пакет 3).
 var schemes: SchemeBook
+## Окно чата по сети (docs/chat.md): T, Enter или кнопка «чат» на телефоне.
+var chat: ChatPanel
 var pause: PauseMenu
 ## Котолёт (docs/rocket.md): окно склада и отсчёт с полётом поверх игры.
 var storage: StoragePanel
@@ -141,6 +143,7 @@ func _apply_scale() -> void:
 	place_full(schemes, panel_scale(Vector2(SchemeBook.W, SchemeBook.H)) / ui_scale)
 	place_full(storage, panel_scale(Vector2(StoragePanel.W, StoragePanel.H)) / ui_scale)
 	place_full(neuron, panel_scale(Vector2(NeuronPanel.W, NeuronPanel.H)) / ui_scale)
+	place_full(chat, panel_scale(chat.design_size()) / ui_scale)
 	place_full(telescope)
 	place_full(flight)
 	place_full(snow)
@@ -190,6 +193,8 @@ func _ready() -> void:
 	add_child(telescope)
 	flight = FlightFx.new()
 	add_child(flight)
+	chat = ChatPanel.new()
+	add_child(chat)
 	pause = PauseMenu.new()   # #119: свой CanvasLayer, работает и при паузе дерева
 	add_child(pause)
 	Game.notification.connect(_on_notification)
@@ -214,13 +219,14 @@ func go_back() -> void:
 	if pause.visible:
 		pause.back()
 	elif panel.visible or journal.visible or schemes.visible or storage.visible or telescope.visible \
-			or neuron.visible:
+			or neuron.visible or chat.visible:
 		panel.close()
 		journal.close()
 		schemes.close()
 		storage.close()
 		neuron.close()
 		telescope.close()
+		chat.close()
 	elif pause.can_pause():
 		pause.open()
 
@@ -290,9 +296,20 @@ func _input(event: InputEvent) -> void:
 		return
 	if pause.visible:
 		return   # пауза (#119) забирает клавиши; ESC в ней ловит сама панель
+	if chat.visible:
+		# Открыт чат: буквы идут в его строку, а не клавишам I, J, N. Наш здесь только Esc.
+		if event is InputEventKey and event.pressed and not event.echo \
+				and (event as InputEventKey).keycode == KEY_ESCAPE:
+			chat.close()
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: InputEventKey = event
-		if k.keycode == KEY_I or k.keycode == KEY_TAB:
+		if (k.keycode == KEY_T or k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER) \
+				and Net.is_online() and not blocking():
+			toggle_chat()   # чат по сети (docs/chat.md)
+			get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_I or k.keycode == KEY_TAB:
 			toggle_inventory()
 			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_J:
@@ -454,22 +471,46 @@ func open_telescope(p, cabin: bool = false) -> bool:
 	return telescope.open(p, cabin)
 
 
-## Открыто окно, которое забирает ввод у мира (инвентарь, журнал, склад, телескоп или пауза).
+## Открыто окно, которое забирает ввод у мира (инвентарь, журнал, склад, телескоп, чат или пауза).
 func blocking() -> bool:
 	if Game.first_flight() and Game.mission.opened != "": return true
 	return panel.visible or journal.visible or pause.visible or (storage != null and storage.visible) \
-			or (neuron != null and neuron.visible) \
+			or (neuron != null and neuron.visible) or (chat != null and chat.visible) \
 			or (telescope != null and telescope.visible) or (schemes != null and schemes.visible)
+
+
+## Игрок пишет в чат: буквы и пробел — строке чата, герой их не слышит (Player._key).
+func typing() -> bool:
+	return chat != null and chat.visible
+
+
+## Чат по сети: T, Enter, кнопка «чат» на телефоне. Окно одно за раз. Чата нет (одиночная
+## игра, выключен хозяином или в настройках) — строка, почему.
+func toggle_chat() -> void:
+	if chat.visible:
+		chat.close()
+		return
+	var why: String = NetChat.closed_reason()
+	if why != "":
+		Game.notify(why, NetChat.C_NOTE)
+		return
+	panel.close()
+	journal.close()
+	schemes.close()
+	storage.close()
+	neuron.close()
+	chat.open()
 
 
 ## Пауза (#119): ESC и кнопка «II» на телефоне. Открыт инвентарь или журнал — сначала их.
 func toggle_pause() -> void:
 	if pause.visible:
 		pause.close()
-	elif panel.visible or journal.visible or schemes.visible:
+	elif panel.visible or journal.visible or schemes.visible or chat.visible:
 		panel.close()
 		journal.close()
 		schemes.close()
+		chat.close()
 	else:
 		pause.open()
 

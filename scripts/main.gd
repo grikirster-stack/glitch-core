@@ -589,6 +589,7 @@ func _net_start() -> void:
 	_net_players_start()
 	_net_inv_start()
 	_net_team_start()   # MP-J (#95): перекличка, двойник среди своих
+	_net_chat_start()   # чат по сети: готовые фразы и текст с фильтром (docs/chat.md)
 	_net_coop_start()
 	if Net.is_host():
 		_net_load_save()   # хост из меню (лобби MP-H): сервер уже поднят
@@ -605,6 +606,8 @@ func _net_start() -> void:
 			title = WorldPack.title()   # свой мир сервера: имя в списке серверов
 		Net.dedicated = bool(_net.get("dedicated", false))
 		Net.upnp_wanted = Net.dedicated and not _net.has("no_upnp")
+		# Чат: флаг --chat=, иначе выделенному серверу — только готовые фразы (docs/chat.md).
+		Net.chat_mode = ChatRules.mode_for_host(_args, Net.dedicated, Profile.read_chat())
 		if Net.host(port, bind, seed_value, title, int(_net.get("max", Balance.MP_MAX_PLAYERS))) == OK:
 			print("СЕТЬ: хост %s:%d, сид %d%s" % [bind, port, seed_value, " — выделенный сервер" if Net.dedicated else ""])
 			Net.session["biome"] = World.biome
@@ -706,6 +709,7 @@ func _become_server() -> void:
 		print("СЕРВЕР: вышел %s (пир %d), игроков %d" % [String(info.get("nick", "?")), id, Net.peers.size() - 1]))
 	print("СЕРВЕР: «%s» ждёт игроков на порту %d (мест %d)" % [String(Net.session.get("session_name", "")),
 			int(Net.session.get("port", Net.GAME_PORT)), Net.max_players - 1])
+	print("СЕРВЕР: чат — %s (флаг --chat=off|phrases|text, docs/chat.md)" % ChatRules.mode_label(NetChat.server_mode()))
 
 
 ## Вселенная: дом — порт базы; сервер биома берёт свой мир из своего сохранения.
@@ -862,6 +866,20 @@ func _net_team_start() -> void:
 	net_team = NetTeam.new()
 	add_child(net_team)
 	net_team.start(self)
+
+
+# ------------------------------------------------- СЕТЬ: ЧАТ (docs/chat.md)
+## Готовые фразы и свой текст с фильтром слов — NetChat (scripts/net/net_chat.gd).
+## Без сети узла нет.
+var net_chat: NetChat = null
+
+
+func _net_chat_start() -> void:
+	if net_chat != null or net_players == null:
+		return
+	net_chat = NetChat.new()
+	add_child(net_chat)
+	net_chat.start(self)
 
 
 # ------------------------------------------------- МЕНЮ «ЗАГРУЗИТЬ» (#132)

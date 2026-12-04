@@ -1641,6 +1641,10 @@ func _key(code: int) -> bool:
 		var k: Dictionary = test_input["keys"]
 		if k.has(code):
 			return bool(k[code])
+	# Открыт чат: буквы и пробел — его строке. Без этого «ф» в слове вело бы котика влево
+	# (русская «ф» — клавиша A), а пробел — прыгал.
+	if UI.typing():
+		return false
 	if touch_input.has("keys") and bool(touch_input["keys"].get(code, false)):
 		return true
 	return Input.is_key_pressed(code)

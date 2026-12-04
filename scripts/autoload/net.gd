@@ -44,7 +44,7 @@ enum Role { OFFLINE, HOST, CLIENT }
 ##      лыж и сноуборда, их рецепты; герой ходит по горкам (позиция сверяется по World.move_hero).
 ## 50 — канатка: предметы опоры, троса и гондолы, их рецепты; Msg.CABLE, IF_RIDE во вводе.
 ## 51 — курорт: табло и прокат (предметы, рецепты), InvOp.RENT, звуки курорта, рекорды в CABLE.
-const PROTO: int = 56                ## версия протокола: поднимать при смене кодека, IDs, таблиц DB (2 — MP-D: HIT, звуки, Fx; 3 — MP-H: LOBBY; 4 — MP-E: net_state машин, запись предмета в SPAWN; 5 — MP-G: CHEST, TECH, InvOp; 6 — MP-F: фантомы, Ent; 7 — MP-I: COOP; 8 — MP-J: TEAM; 9 — #139: требование релея в COOP RELAY; 10 — ADR-004: MISSION, глава в приветствии; 11 — #164: предмет горелки и рецепт, байт пламени в net_state; 12 — #167: предмет маяка и рецепт; 13 — #165: зеркало, смеситель, призма; 14 — #171: хвост seen в INV, байт иконки в NOTIFY, ручной список на слитках и оптика по подбору; 15 — #166: предметы коллектора и накопителя и их рецепты, байт запаса и байт цвет+режим в net_state накопителя; 16 — #172: сирена, линза, звук сирены; 17 — #175: предмет Радужного ядра и рецепт, дуги u8 и клетка ядра u32 в global, событие COOP CORE; 18 — #176: Ent.CAT, Msg.CAT, звук cat_meow; 19 — #170: рецепты фабрики сняты, предметы остались legacy; 20 — #309: KEY_X в маске ввода, бит 12; ЛКМ/ПКМ/окно сдвинуты на 13–15; 21 — #313: споровое волокно, панель, грядка и её рецепты, хвост net_state грядки; 22 — #312: тайлы панели игрока и двери, предметы двери и обшивки; 23 — #312: обшивка в снимке LAN — x и y по u16, не по байту; 24 — резерв #315; 25 — #314: предмет пресса и его рецепт, хвост net_state пресса; 26 — #315: InvOp.MARK, клетка сундука u32, кнопка метки базы; GLOBAL 42 Б — передачи u16 и метка базы 2×u16, владелец сундука u16 в net_state; 27 — #316: GLOBAL 56 Б — налёт: фаза u8, номер u16, цель 2×u16, награда u16, pad u8, остаток f32; 28 — элитры: предмет ELYTRA, игрок в STATE 19 Б (PF2_*), IF_GLIDE во вводе, Msg.BIRDS; 29 — котики: голова HELMET 4–7, Msg.VILLAGE, Ev.FISH, Msg.FLORA, плоды; 30 — InvOp.TALK и NAP: с жителями Мурграда говорит и клиент; 31 — Msg.MOBS: котики-ниндзя, звёздочки, Большой Мур; 32 — Большой червь, вид WORM в Msg.MOBS; 33 — котолёт: предмет доски склада и рецепт, Msg.ROCKET и TRAVEL, InvOp.VOYAGE, биом в приветствии; 34 — биом «Снег»: тайл ICE, предметы льда и шишки; 35 — вселенная: порт сервера биома в TRAVEL — клиент перелетает переподключением; 36 — биом «Грибной лес»: тайл MUSH_CAP, предметы шляпки, гриба и споры, аксессуар «Грибная шляпка»; 37 — сверка блоков: предмет глины, дропы земли и стекла, рецепты горелки и решётки; 38 — свой мир сервера: файл мира в приветствии, восемь своих блоков и их предметов; 39 — могилки героев: Msg.GRAVES, могилки в снимке мира; 40 — фейерверки: предмет и рецепт, F в маске ввода (бит 16), PF2_BOOST, Fx.FIREWORK, звуки салюта; 41 — усталость и сон: байт отдыха и OF_SLEEP в OWN (7 Б), PF2_SLEEP и PF2_TIRED, предмет и рецепт лежанки; 42 — фонтан желаний: Fx.FOUNTAIN, цветы фонтана в снимке; 43 — навыки котика: поле skills в рукопожатии, InvOp.SKILLS; 44 — биомы Город, Горы, Адский край: предмет вишнёвого пирога, InvOp.BAKE (печь пекарни); 52 — канатка: Msg.CABLE в пути — только гондолы (без канатов и рекордов), остановки у площадок; 53 — логика, пакет 2: плитка, датчик, цветная лампа, мяу-пианино, салютница — предметы и рецепты; 54 — логика, пакет 3: защёлка, задержка, мигалка, раздатчик — предметы, рецепты, net_state; 55 — тетрадь схем: InvOp.SETUP (призрак схемы), Msg.SCHEMES и SCHEME_UP (схемы мира); 56 — логика, пакет 4: нейрон — предмет, рецепт, net_state, InvOp.NEURON)
+const PROTO: int = 57                ## версия протокола: поднимать при смене кодека, IDs, таблиц DB (2 — MP-D: HIT, звуки, Fx; 3 — MP-H: LOBBY; 4 — MP-E: net_state машин, запись предмета в SPAWN; 5 — MP-G: CHEST, TECH, InvOp; 6 — MP-F: фантомы, Ent; 7 — MP-I: COOP; 8 — MP-J: TEAM; 9 — #139: требование релея в COOP RELAY; 10 — ADR-004: MISSION, глава в приветствии; 11 — #164: предмет горелки и рецепт, байт пламени в net_state; 12 — #167: предмет маяка и рецепт; 13 — #165: зеркало, смеситель, призма; 14 — #171: хвост seen в INV, байт иконки в NOTIFY, ручной список на слитках и оптика по подбору; 15 — #166: предметы коллектора и накопителя и их рецепты, байт запаса и байт цвет+режим в net_state накопителя; 16 — #172: сирена, линза, звук сирены; 17 — #175: предмет Радужного ядра и рецепт, дуги u8 и клетка ядра u32 в global, событие COOP CORE; 18 — #176: Ent.CAT, Msg.CAT, звук cat_meow; 19 — #170: рецепты фабрики сняты, предметы остались legacy; 20 — #309: KEY_X в маске ввода, бит 12; ЛКМ/ПКМ/окно сдвинуты на 13–15; 21 — #313: споровое волокно, панель, грядка и её рецепты, хвост net_state грядки; 22 — #312: тайлы панели игрока и двери, предметы двери и обшивки; 23 — #312: обшивка в снимке LAN — x и y по u16, не по байту; 24 — резерв #315; 25 — #314: предмет пресса и его рецепт, хвост net_state пресса; 26 — #315: InvOp.MARK, клетка сундука u32, кнопка метки базы; GLOBAL 42 Б — передачи u16 и метка базы 2×u16, владелец сундука u16 в net_state; 27 — #316: GLOBAL 56 Б — налёт: фаза u8, номер u16, цель 2×u16, награда u16, pad u8, остаток f32; 28 — элитры: предмет ELYTRA, игрок в STATE 19 Б (PF2_*), IF_GLIDE во вводе, Msg.BIRDS; 29 — котики: голова HELMET 4–7, Msg.VILLAGE, Ev.FISH, Msg.FLORA, плоды; 30 — InvOp.TALK и NAP: с жителями Мурграда говорит и клиент; 31 — Msg.MOBS: котики-ниндзя, звёздочки, Большой Мур; 32 — Большой червь, вид WORM в Msg.MOBS; 33 — котолёт: предмет доски склада и рецепт, Msg.ROCKET и TRAVEL, InvOp.VOYAGE, биом в приветствии; 34 — биом «Снег»: тайл ICE, предметы льда и шишки; 35 — вселенная: порт сервера биома в TRAVEL — клиент перелетает переподключением; 36 — биом «Грибной лес»: тайл MUSH_CAP, предметы шляпки, гриба и споры, аксессуар «Грибная шляпка»; 37 — сверка блоков: предмет глины, дропы земли и стекла, рецепты горелки и решётки; 38 — свой мир сервера: файл мира в приветствии, восемь своих блоков и их предметов; 39 — могилки героев: Msg.GRAVES, могилки в снимке мира; 40 — фейерверки: предмет и рецепт, F в маске ввода (бит 16), PF2_BOOST, Fx.FIREWORK, звуки салюта; 41 — усталость и сон: байт отдыха и OF_SLEEP в OWN (7 Б), PF2_SLEEP и PF2_TIRED, предмет и рецепт лежанки; 42 — фонтан желаний: Fx.FOUNTAIN, цветы фонтана в снимке; 43 — навыки котика: поле skills в рукопожатии, InvOp.SKILLS; 44 — биомы Город, Горы, Адский край: предмет вишнёвого пирога, InvOp.BAKE (печь пекарни); 52 — канатка: Msg.CABLE в пути — только гондолы (без канатов и рекордов), остановки у площадок; 53 — логика, пакет 2: плитка, датчик, цветная лампа, мяу-пианино, салютница — предметы и рецепты; 54 — логика, пакет 3: защёлка, задержка, мигалка, раздатчик — предметы, рецепты, net_state; 55 — тетрадь схем: InvOp.SETUP (призрак схемы), Msg.SCHEMES и SCHEME_UP (схемы мира); 56 — логика, пакет 4: нейрон — предмет, рецепт, net_state, InvOp.NEURON; 57 — чат: Msg.CHAT, поле chat в welcome, готовые фразы ChatRules.PHRASES)
 const GAME_PORT: int = 24642
 const DISCOVERY_PORT: int = 24643
 const TICK_HZ: int = 20              ## пакет состояния
@@ -99,6 +99,7 @@ const CHANNEL_OF: Dictionary = {
 	NetCodec.Msg.STATE: 1, NetCodec.Msg.OWN: 1, NetCodec.Msg.CAT: 1, NetCodec.Msg.BIRDS: 1, NetCodec.Msg.MOBS: 1,
 	NetCodec.Msg.INV: 2, NetCodec.Msg.CMD: 2, NetCodec.Msg.CMD_RESULT: 2, NetCodec.Msg.SCHEME_UP: 2,
 	NetCodec.Msg.BARRIER: 2, NetCodec.Msg.BARRIER_PASS: 2,
+	NetCodec.Msg.CHAT: 2,
 	NetCodec.Msg.INPUT: 3,
 }
 
@@ -114,6 +115,10 @@ var hello_proto: int = PROTO
 ## false — хост больше не принимает игроков («игра закрыта»).
 var accepting: bool = true
 var max_players: int = Balance.MP_MAX_PLAYERS
+## Режим чата игры, которую поднимет host() (ChatRules.Mode; docs/chat.md). Ставит тот,
+## кто поднимает игру (main.gd, меню) — ChatRules.mode_for_host; пока не поставили —
+## только готовые фразы. Клиент узнаёт режим из welcome (session["chat"]).
+var chat_mode: int = ChatRules.Mode.PHRASES
 ## Причина последнего отказа или обрыва.
 var last_error: String = ""
 ## Клиент: подключение + рукопожатие, мс (замер; −1 — не входил).
@@ -204,7 +209,7 @@ func host(port: int, bind_ip: String, p_seed: int, session_name: String,
 	_ensure_uid()
 	var nick: String = String(local_profile.get("nick", DEFAULT_NICK))
 	session = {"mode": "host", "seed": p_seed, "slot": 0, "session_name": session_name,
-			"port": port, "nick": nick}
+			"port": port, "nick": nick, "chat": chat_mode}
 	peers.clear()
 	peers[1] = {"peer": 1, "slot": 0, "uid": int(local_profile.get("uid", 0)), "nick": nick,
 			"look": int(local_profile.get("look", 0)) & 0xFFFF}
@@ -366,7 +371,16 @@ static func nick_error(nick: String) -> String:
 			return "недопустимый символ «%s»" % c
 	if not _nick_alnum(n[0]) or not _nick_alnum(n[n.length() - 1]):
 		return "начинаться и кончаться должен буквой или цифрой"
+	# Ник видят все игроки: грубое слово, телефон или «тг» в нём не пройдут (ChatFilter).
+	if not ChatFilter.name_ok(n):
+		return "такое имя не подойдёт — придумай другое"
 	return ""
+
+
+## Чужое название (игры, игрока), как его можно показать: без грубых слов и телефонов.
+## Своё название хост хранит как есть — по нему называется файл сохранения.
+static func shown_name(raw: String) -> String:
+	return String(ChatFilter.clean(raw, 48)["text"])
 
 
 static func _nick_alnum(c: String) -> bool:
@@ -420,10 +434,11 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 		var res: Dictionary = check_hello(hello, _host_state())
 		var welcome: Dictionary = {"ok": res["ok"], "reason": res["reason"],
 				"seed": int(session.get("seed", 0)) if res["ok"] else 0,
-				"slot": int(res["slot"]), "session_name": String(session.get("session_name", "")),
+				"slot": int(res["slot"]), "session_name": shown_name(String(session.get("session_name", ""))),
 				"nick": String(res["nick"]), "mission": String(session.get("mission", "")),
 				"biome": String(session.get("biome", "meadow")),
-				"pack": String(session.get("pack", "")) if res["ok"] else ""}
+				"pack": String(session.get("pack", "")) if res["ok"] else "",
+				"chat": int(session.get("chat", ChatRules.Mode.OFF))}
 		api.send_auth(id, NetCodec.encode_welcome(welcome))
 		if bool(res["ok"]):
 			_accepted[id] = {"peer": id, "slot": int(res["slot"]), "uid": int(hello["uid"]),
@@ -447,8 +462,9 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 	session["mode"] = "client"
 	session["seed"] = int(w["seed"])
 	session["slot"] = int(w["slot"])
-	session["session_name"] = String(w["session_name"])
+	session["session_name"] = shown_name(String(w["session_name"]))
 	session["nick"] = String(w["nick"])
+	session["chat"] = clampi(int(w["chat"]), ChatRules.Mode.OFF, ChatRules.Mode.TEXT)
 	if String(w["mission"]) != "":   # ADR-004: глава кампании хоста
 		session["mission"] = String(w["mission"])
 	session["biome"] = String(w["biome"])   # котолёт: мир хоста может быть другим биомом
@@ -618,6 +634,7 @@ func _on_roster(sender: int, payload: PackedByteArray) -> void:
 	var old: Dictionary = peers
 	peers = {}
 	for e in list:
+		e["nick"] = shown_name(String(e.get("nick", "")))   # хост проверил, но хост бывает и чужой
 		peers[int(e["peer"])] = e
 	for id in peers:
 		if not old.has(id):
