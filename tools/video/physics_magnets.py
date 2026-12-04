@@ -1514,3 +1514,281 @@ class M05:
 
 
 EP.EPISODES["m05"] = M05
+
+
+# ------------------------------------------------------------------ M06. ПРОВОД ПРЫГНУЛ
+class M06:
+    """Провод прыгнул: сила в магнитном поле. Настоящее: цепь из огонька, рычага и лампы — рычаг щёлкает Тим,
+    лампа горит по правилам игры. Рисунок: подковообразный магнит, провод на подвесе (sprite trapeze), провода,
+    стрелки поля и силы (setup lines) и левая лапа для правила (sprite paw) — магнитов в игре нет, это говорится
+    вслух. Куда качнётся провод, считает правило F ~ ток × поле: метка тока и полюса магнита в кадре ему верны."""
+
+    TITLE = ("Провод прыгнул: сила в магнитном поле", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ПРОВОД", "ПРЫГНУЛ!")
+    ROW = 41
+    VINE_X, VINE_ROWS = 363, (14, 17)  # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    AMP = 0.75                         # размах качания
+    # at и k — место и масштаб качелей; up/down — столбцы, где провода идут вверх от лампы и вниз к источнику.
+    # В вертикальном кадре котики стоят близко, поэтому качели висят над облачками.
+    WIDE = {"tim": 356, "ember": 357, "kir": 372, "at": (365.5, 39.3), "k": 3.0, "up": 361.7, "down": 369.3}
+    TALL = {"tim": 359, "ember": 360, "kir": 369, "at": (365.0, 34.3), "k": 2.6, "up": 362.5, "down": 368.3}
+    CAM_Y = 38.0
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, что это за качели? Провод висит прямо между полюсами магнита."),
+        "t01": ("t", "Это опыт! Сейчас пущу по проводу ток. Смотри внимательно."),
+        "k02": ("k", "Он качнулся! Сам! Его же никто не толкал!"),
+        "t02": ("t", "Выключаю — и провод повис обратно."),
+        "n01": ("n", "На провод с током в магнитном поле действует сила. Нет тока — нет и силы."),
+        "n02": ("n", "В игре магнитов нет: магнит и провод на подвесе мы нарисовали. А рычаг и лампа — настоящие."),
+        "k03": ("k", "А если пустить ток в другую сторону?"),
+        "t03": ("t", "Меняю провода местами. Включаю!"),
+        "k04": ("k", "Теперь он качнулся в другую сторону!"),
+        "n03": ("n", "Сменили направление тока — и сила повернула в другую сторону."),
+        "t04": ("t", "А теперь переверну магнит: красный полюс вниз."),
+        "k05": ("k", "Опять наружу! Как в первый раз!"),
+        "n04": ("n", "Перевернули магнит — сила снова сменила сторону. Куда она толкает, зависит и от тока, "
+                     "и от поля."),
+        "k06": ("k", "А как узнать заранее, куда толкнёт?"),
+        "n05": ("n", "Есть правило левой руки. Поле входит в ладонь, четыре пальца смотрят по току — "
+                     "тогда большой палец покажет, куда толкает сила."),
+        "k07": ("k", "На левой лапе тоже работает!"),
+        "n06": ("n", "Запомни: магнитное поле толкает провод с током. Сменишь ток или полюса — сила повернёт "
+                     "в другую сторону. Так работают электромоторы."),
+    }
+    CUT = [("старт", 0, "включил", 0, {"hold": 2.5}), ("включил", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Качели между полюсами"), ("включил", "Провод прыгнул"), ("обратно", "Ток в другую сторону"),
+                ("магнит", "Переворачиваем магнит"), ("правило", "Правило левой руки"), ("вывод", "Что запомнить")]
+    HOOK = ("прыгнул", -35, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, 10.6, {"rows": [
+            (0.6, "magnet", "ПОЛЕ ТОЛКАЕТ ПРОВОД С ТОКОМ", "", 0, (255, 255, 255)),
+            (3.4, "repel", "СМЕНИЛ ТОК ИЛИ ПОЛЮСА — СИЛА НАОБОРОТ", "", 0, (255, 255, 255)),
+            (7.6, "sun", "ТАК РАБОТАЮТ ЭЛЕКТРОМОТОРЫ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ПРОВОД", "ПРЫГНУЛ!"],
+        "hook_say": "Он качнулся! Сам!",
+        "hook_crop": (691, 330, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 900, 1.2),
+        "shorts_cats": False,
+        "outro_title": "ПОЛЕ ТОЛКАЕТ ПРОВОД С ТОКОМ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, что заставляет провод прыгать. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ПРОВОД", "ПРЫГНУЛ!"], "b": ["ПРАВИЛО", "ЛЕВОЙ ЛАПЫ"], "sticker": "САМ!"},
+        "thumb_b_shift": 71.8,
+        "thumb_b_crop": (691, 420, 1.5),
+        "yt_title": "Провод прыгнул сам! Сила в магнитном поле | Мур-Глитч",
+        "yt_alt": ["Почему провод с током качается между полюсами магнита",
+                   "Сила Ампера и правило левой руки простыми словами"],
+        "yt_about": [
+            "Провод висит между полюсами магнита, как качели. Тим включает ток — и провод прыгает сам! Меняем "
+            "направление тока — качается в другую сторону. Переворачиваем магнит — снова наоборот. А куда толкнёт, "
+            "подскажет правило левой руки — или левой лапы.",
+            "Рычаг и лампа в ролике настоящие: это цепь из игры «Мур-Глитч». Магнит, провод на подвесе, стрелки "
+            "и лапу мы нарисовали: магнитов в игре нет. Но настоящий провод в настоящем магните ведёт себя именно так.",
+        ],
+        "yt_remember": ["на провод с током в магнитном поле действует сила;",
+                        "нет тока — нет силы;",
+                        "сменишь направление тока или полюса магнита — сила повернёт в другую сторону;",
+                        "правило левой руки: поле в ладонь, пальцы по току, большой палец покажет силу."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "магнитное поле",
+                    "сила Ампера", "правило левой руки", "провод с током в магнитном поле", "как работает электромотор",
+                    "магнит", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #магнит",
+        "yt_home": "Подними левую руку ладонью к себе: четыре пальца вверх, большой — в сторону. Представь, что поле "
+                   "входит в ладонь, а ток идёт вдоль пальцев. Большой палец показывает, куда толкнёт провод. "
+                   "А теперь переверни руку пальцами вниз — куда покажет большой палец?",
+        "yt_shorts": "Провод прыгнул сам! Кто его толкнул?",
+        "yt_playlist": "Физика с котиками: магниты и ток",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        ROW, K = cls.ROW, L["k"]
+        (cx, cy), u = L["at"], L["k"] / 16.0
+        ember, lever, lamp = L["ember"], L["ember"] + 1, L["ember"] + 2
+        air, wire = T["AIR"], "#D9783C"
+        bar_y, bar_l, bar_r = cy - 23.5 * u, cx - 8 * u, cx + 14 * u
+        state = {"swing": 0.0, "flip": False, "dir": -1, "crossed": False, "on": False}
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [L["kir"], G], "max": 20}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [EP.tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(L["tim"])],
+                            "set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]}},
+                 {"wait": 0.3},
+                 {"setup": {"build": [[ember, ROW, "Ember", 0], [lever, ROW, "Lever"], [lamp, ROW, "SignalLamp"]]}},
+                 {"setup": {"machine_set": [[lever, ROW, {"on": False}], [ember, ROW, {"coal": 6}]]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=3.2, smooth=0)
+
+        def lit(cell):
+            return bool((tim.status().get("panel", {}).get("levers") or {}).get(f"{cell[0]},{cell[1]}"))
+
+        def press(want):
+            """Тим щёлкает рычагом; если нажатие не прошло — ставит режиссёр (и пишет об этом в журнал)."""
+            tim.act([{"use": [lever, ROW], "key": 69}, {"wait": 0.15}])
+            if lit((lever, ROW)) != want:
+                S.note("рычаг поставил режиссёр", want)
+                tim.act([{"setup": {"machine_set": [[lever, ROW, {"on": want}]]}}, {"wait": 0.1}])
+            state["on"] = want
+
+        def target():
+            """Куда толкает сила: ток к зрителю (точка) при северном полюсе сверху — наружу; каждый переворот меняет знак."""
+            if not state["on"]:
+                return 0.0
+            return cls.AMP * (-state["dir"]) * (-1 if state["flip"] else 1)
+
+        def figures(force=True):
+            """Провода от цепи к подвесу, стрелки поля в зазоре и стрелка силы у провода."""
+            flow = 1.6 if state["on"] else 0.0
+            if state["crossed"]:
+                first = [[lamp + 0.5, 41.0], [lamp + 0.5, 40.6], [L["up"], 40.6], [L["up"], bar_y - 0.9], [bar_r, bar_y - 0.9],
+                         [bar_r, bar_y]]
+                second = [[bar_l, bar_y], [bar_l, bar_y - 0.45], [L["down"], bar_y - 0.45], [L["down"], 44.6],
+                          [ember + 0.5, 44.6], [ember + 0.5, 42.0]]
+            else:
+                first = [[lamp + 0.5, 41.0], [lamp + 0.5, 40.6], [L["up"], 40.6], [L["up"], bar_y], [bar_l, bar_y]]
+                second = [[bar_r, bar_y], [L["down"], bar_y], [L["down"], 44.6], [ember + 0.5, 44.6], [ember + 0.5, 42.0]]
+            out = [{"id": "w1", "kind": "path", "color": wire, "flow": flow, "pts": first},
+                   {"id": "w2", "kind": "path", "color": wire, "flow": flow, "pts": second}]
+            y0, y1 = (cy + 6.5 * u, cy - 6.5 * u) if state["flip"] else (cy - 6.5 * u, cy + 6.5 * u)
+            for i, x in enumerate((-9, -4)):
+                out.append({"id": f"b{i}", "kind": "arrow", "pts": [[cx + x * u, y0], [cx + x * u, y1]], "color": "#2F6FB5"})
+            aim = target()
+            if force and aim:
+                x0 = cx + (3 + 22 * math.sin(0.5 * aim)) * u
+                side = 1 if aim > 0 else -1
+                # Стрелка силы — под проводом: выше, справа от качелей, её закрыло бы облачко Кира.
+                out.append({"id": "force", "kind": "arrow", "color": "#E8483A",
+                            "pts": [[x0, cy + 4.5 * u], [x0 + side * 13 * u, cy + 4.5 * u]]})
+            return out
+
+        def rig(swing=None, force=True):
+            if swing is not None:
+                state["swing"] = swing
+            return {"sprite": [{"id": "rig", "kind": "trapeze", "at": [cx, cy], "scale": K, "swing": round(state["swing"], 3),
+                                "flip": state["flip"], "dir": state["dir"] if state["on"] else 0}],
+                    **_frame(tim, figures(force))}
+
+        def sway():
+            """Провод идёт к новому положению сам, как маятник (film_fx); стрелка силы — когда он успокоится."""
+            tim.act([{"setup": rig(target(), force=False)}, {"wait": 1.5}, {"setup": rig()}])
+
+        def names(extra=()):
+            source = [] if L is cls.TALL else [{"at": [ember - 1.0, 43.5], "text": "источник", "color": C_HOT}]
+            return source + [{"at": [lever + 0.5, 42.75], "text": "рычаг", "color": C_COLD},
+                             {"at": [lamp + 0.5, 43.5], "text": "лампа", "color": C_NOTE}] + list(extra)
+
+        def under(text, color=C_NOTE):
+            return {"at": [cx, cy + 14 * u + 0.75], "text": text, "color": color}
+
+        tim.act([{"setup": dict(rig(0.0), tags=names([under("провод между полюсами магнита")]))}, {"wait": 0.4}])
+        S.note("до опыта: рычаг, лампа", lit((lever, ROW)), lit((lamp, ROW)))
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Качели между полюсами.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t01"] - 0.7)}])
+        # 2. Ток включён: провод качнулся наружу. Выключен — повис.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "включил", ack)
+        press(True)
+        ack = tim.act([{"setup": {"tags": names([under("ток идёт — провод толкает сила", C_HOT)])}}])
+        S.mark(tim, "прыгнул", ack)
+        sway()
+        S.note("ток включён: рычаг, лампа, качание", lit((lever, ROW)), lit((lamp, ROW)), round(state["swing"], 2))
+        S.say(tim, "k02", pause=0.4)
+        S.say(tim, "t02", pause=0.0, block=False)
+        tim.act([{"wait": 0.5}])
+        press(False)
+        tim.act([{"setup": {"tags": names([under("тока нет — силы нет", C_COLD)])}}])
+        sway()
+        tim.act([{"wait": max(0.2, S.dur["t02"] - 2.2)}])
+        S.say(tim, "n01", pause=0.3)
+        tim.act([{"setup": {"tags": names([under("магнит и провод нарисованы")])}}])
+        S.say(tim, "n02", pause=0.4)
+        # 3. Ток в другую сторону: провода поменяли местами.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "обратно", ack)
+        S.say(tim, "k03", pause=0.3)
+        S.say(tim, "t03", pause=0.0, block=False)
+        state["crossed"], state["dir"] = True, 1
+        tim.act([{"wait": 0.5}, {"setup": dict(rig(), tags=names([under("провода поменяли местами")]))},
+                 {"wait": max(0.5, S.dur["t03"] - 1.3)}])
+        press(True)
+        ack = tim.act([{"setup": {"tags": names([under("ток обратно — сила в другую сторону", C_HOT)])}}])
+        S.mark(tim, "внутрь", ack)
+        sway()
+        S.note("ток обратно: рычаг, лампа, качание", lit((lever, ROW)), lit((lamp, ROW)), round(state["swing"], 2))
+        S.say(tim, "k04", pause=0.3)
+        S.say(tim, "n03", pause=0.4)
+        # 4. Переворачиваем магнит: сила опять меняет сторону.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "магнит", ack)
+        S.say(tim, "t04", pause=0.0, block=False)
+        tim.act([{"wait": max(0.5, S.dur["t04"] - 1.4)}])
+        state["flip"] = True
+        ack = tim.act([{"setup": dict(rig(force=False), tags=names([under("магнит перевернули — сила снова наружу", C_HOT)]))}])
+        S.mark(tim, "наружу", ack)
+        sway()
+        S.note("магнит перевёрнут: качание", round(state["swing"], 2))
+        S.say(tim, "k05", pause=0.3)
+        S.say(tim, "n04", pause=0.4)
+        # 5. Правило левой руки — на лапе: поле в ладонь, пальцы по току, большой палец — сила.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "правило", ack)
+        S.say(tim, "k06", pause=0.2)
+        px, py, kp = cx, cy + 0.4, K * 1.15
+        up = kp / 16.0
+        paw_lines = [
+            {"id": "amp", "kind": "arrow", "color": PULL, "grow": 0.6,
+             "pts": [[px + 11 * up, py + 2 * up], [px + 11 * up, py - 15 * up]]},
+            {"id": "push", "kind": "arrow", "color": "#E8483A", "grow": 0.6,
+             "pts": [[px - 17 * up, py + 1.5 * up], [px - 27 * up, py + 1.5 * up]]}]
+        _SHOWN[tim.nick] = []
+        ack = tim.act([{"setup": {"sprite": False, "lines": False, "tags": names()}}, {"wait": 0.05},
+                       {"setup": {"sprite": [{"id": "paw", "kind": "paw", "at": [px, py], "scale": kp}],
+                                  "tags": names([{"at": [px, py + 19 * up + 0.2], "text": "левая лапа: поле входит в ладонь",
+                                                  "color": C_COLD}])}},
+                       {"wait": 0.05}])
+        S.mark(tim, "лапа", ack)
+        S.say(tim, "n05", pause=0.0, block=False)
+        tim.act([{"wait": 0.42 * S.dur["n05"]},
+                 {"setup": dict(_frame(tim, paw_lines[:1]),
+                                tags=names([{"at": [px, py + 19 * up + 0.2], "text": "левая лапа: поле входит в ладонь",
+                                             "color": C_COLD},
+                                            {"at": [px + 11 * up + 1.3, py - 13 * up], "text": "ток", "color": PULL}]))},
+                 {"wait": 0.3 * S.dur["n05"]},
+                 {"setup": dict(_frame(tim, paw_lines),
+                                tags=names([{"at": [px, py + 19 * up + 0.2], "text": "левая лапа: поле входит в ладонь",
+                                             "color": C_COLD},
+                                            {"at": [px + 11 * up + 1.3, py - 13 * up], "text": "ток", "color": PULL},
+                                            {"at": [px - 24 * up, py - 3.5 * up], "text": "сила", "color": C_HOT}]))},
+                 {"wait": 0.28 * S.dur["n05"] + 0.5}])
+        kir.act([{"face": -1}])
+        S.say(tim, "k07", pause=0.5)
+        film = tim.status().get("film") or {}
+        S.note("рисунки", list((film.get("sprites") or {}).keys()), list((film.get("lines") or {}).keys()))
+        # 6. Вывод: качели возвращаются.
+        _SHOWN[tim.nick] = []
+        ack = tim.act([{"setup": {"sprite": False, "lines": False}}, {"wait": 0.05},
+                       {"setup": dict(rig(), tags=names())}, {"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["m06"] = M06
