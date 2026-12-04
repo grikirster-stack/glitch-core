@@ -2120,6 +2120,9 @@ func _setup(s: Dictionary) -> void:
 		# Камера съёмки: следить за героем по нику ("" — за своим), точка и зум.
 		var cs: Dictionary = s["cam"]
 		_cam_follow = String(cs.get("follow", ""))
+		# shift — сдвиг камеры от героя, за которым она следит (px мира): горизонт ниже середины кадра.
+		var shift = cs.get("shift", null)
+		_cam_shift = Vector2(float(shift[0]), float(shift[1])) if shift is Array and shift.size() == 2 else Vector2.ZERO
 		var at = cs.get("at", null)
 		_cam_at = Vector2(float(at[0]), float(at[1])) if at is Array and at.size() == 2 else Vector2.INF
 		if cs.has("zoom") and player.get("view_zoom") != null:
@@ -2476,6 +2479,7 @@ const SLEEPY: float = 75.0
 ## Таймлапс суток (setup "time_lapse"): {from, d, sec, t}.
 var _lapse: Dictionary = {}
 var _cam_follow: String = ""
+var _cam_shift: Vector2 = Vector2.ZERO
 var _cam_at: Vector2 = Vector2.INF
 var _cam_smooth: float = 6.0
 var _cam_pos: Vector2 = Vector2.INF
@@ -2600,7 +2604,7 @@ func _tick_cam() -> void:
 	elif _cam_follow != "":
 		for h in game.players:
 			if is_instance_valid(h) and String(h.nick) == _cam_follow:
-				want = h.global_position
+				want = h.global_position + _cam_shift
 	if not want.is_finite():
 		if _cam_pos.is_finite():
 			_cam_pos = Vector2.INF

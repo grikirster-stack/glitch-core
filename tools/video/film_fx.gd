@@ -395,6 +395,7 @@ func set_tags(list: Array) -> void:
 ## kind: thermo — столбик; dial — стрелка; compass — value в градусах от «вверх»;
 ## leaves — раскрытие листочков 0…1. to и sec — плавный ход к значению за время игры.
 ## scale — размер компаса (1 — обычный); у крупного компаса по ободу деления.
+## who — ник героя, «@cat» или «@npc:4»: прибор едет за ним, at — сдвиг от точки над головой (клетки).
 func set_gauges(list) -> void:
 	if not (list is Array) or (list as Array).is_empty():
 		gauges.clear()
@@ -404,7 +405,7 @@ func set_gauges(list) -> void:
 		var fresh: bool = not gauges.has(id)
 		var g: Dictionary = gauges.get(id, {"kind": "thermo", "at": Vector2.ZERO, "min": 0.0, "max": 100.0,
 				"value": 0.0, "to": 0.0, "rate": 0.0, "unit": "", "label": "", "color": Color("#FF6A4D"), "t": 0.0,
-				"scale": 1.0})
+				"scale": 1.0, "who": ""})
 		for k in ["kind", "unit", "label"]:
 			if e.has(k):
 				g[k] = String(e[k])
@@ -417,6 +418,8 @@ func set_gauges(list) -> void:
 			g["color"] = Color(String(e["color"]))
 		if e.has("scale"):
 			g["scale"] = clampf(float(e["scale"]), 0.5, 4.0)
+		if e.has("who"):
+			g["who"] = String(e["who"])
 		if e.has("value"):
 			g["value"] = float(e["value"])
 			g["to"] = float(e["value"])
@@ -763,7 +766,13 @@ func _plate(font: Font, p: Vector2, txt: String, col: Color, a: float) -> void:
 ## Прибор (#452). Рисунок — пиксельный, в размерах мира: клетка — 16 px.
 func _draw_gauge(font: Font, g: Dictionary) -> void:
 	var a: float = clampf(float(g["t"]) / 0.3, 0.0, 1.0)
-	var c: Vector2 = (Vector2(g["at"]) - global_position).round()
+	var spot: Vector2 = Vector2(g["at"])
+	if String(g.get("who", "")) != "":
+		var head: Vector2 = _anchor(String(g["who"]))
+		if not head.is_finite():
+			return
+		spot += head
+	var c: Vector2 = (spot - global_position).round()
 	var lo: float = float(g["min"])
 	var hi: float = float(g["max"])
 	var v: float = float(g["value"])
@@ -1083,8 +1092,10 @@ class LineFigure:
 	## У field_bar: flip — синий (южный) полюс слева, thick — толщина бруска в px мира,
 	## bare — только брусок, без линий поля (линии потом проявляют тем же id и grow);
 	## bar: false — наоборот, только линии, без бруска (поле катушки: катушка — отдельный рисунок).
+	## angle — поворот бруска и его поля вокруг центра, градусы по часовой стрелке.
 	var spec := {"kind": "arrow", "n": 4, "len": 3.0, "dir": 1, "color": "#a8e8f5",
-			"flow": 0.0, "grow": 0.0, "filings": false, "flip": false, "thick": 5, "bare": false, "bar": true}
+			"flow": 0.0, "grow": 0.0, "filings": false, "flip": false, "thick": 5, "bare": false, "bar": true,
+			"angle": 0.0}
 	var strokes: Array[LineStroke] = []
 	var color := Color.WHITE
 	var elapsed := 0.0
@@ -1126,7 +1137,7 @@ class LineFigure:
 					var k := float(i) / count
 					if options.kind == "field_bar":
 						for side: int in [-1, 1]:
-							paths.append(_bar_arc(center, extent, k, side))
+							paths.append(_bar_arc(center, extent, k, side, deg_to_rad(float(options.angle))))
 					else:
 						paths.append(_ring(center, extent * k, options.dir))
 			"field_uniform":
@@ -1155,7 +1166,7 @@ class LineFigure:
 		color = Color.from_string(spec.color, Color.WHITE)
 		return true
 
-	static func _bar_arc(center: Vector2, width: float, k: float, side: int) -> LineStroke:
+	static func _bar_arc(center: Vector2, width: float, k: float, side: int, turn := 0.0) -> LineStroke:
 		var north := center - Vector2(width * 0.5, 0)
 		var south := center + Vector2(width * 0.5, 0)
 		var bow := side * width * (0.12 + 0.95 * k)
@@ -1164,7 +1175,11 @@ class LineFigure:
 		curve.add_point(north, Vector2.ZERO, Vector2(-reach, bow))
 		curve.add_point(south, Vector2(reach, bow))
 		curve.bake_interval = 2.0
-		return LineStroke.new(curve.get_baked_points())
+		var arc := curve.get_baked_points()
+		if turn != 0.0:
+			for j in arc.size():
+				arc[j] = center + (arc[j] - center).rotated(turn)
+		return LineStroke.new(arc)
 
 	static func _ring(center: Vector2, radius: float, direction: int) -> LineStroke:
 		var vertices := PackedVector2Array()
@@ -1228,6 +1243,20 @@ class LineFigure:
 			var blue := Color("#509ee0")  # южный полюс
 			var left := blue if bool(spec.flip) else red
 			var right := red if bool(spec.flip) else blue
+			var turn := deg_to_rad(float(spec.angle))
+			if turn != 0.0:
+				var along := Vector2.RIGHT.rotated(turn)
+				var across := Vector2.DOWN.rotated(turn)
+				var l := along * half
+				var w := across * (thick * 0.5)
+				if thick > 5:
+					var lo := along * (half + 1.0)
+					var wo := across * (thick * 0.5 + 1.0)
+					cv.draw_colored_polygon(PackedVector2Array([center - lo - wo, center + lo - wo, center + lo + wo,
+							center - lo + wo]), ExperimentSprite.OUT)
+				cv.draw_colored_polygon(PackedVector2Array([center - l - w, center - w, center + w, center - l + w]), left)
+				cv.draw_colored_polygon(PackedVector2Array([center - w, center + l - w, center + l + w, center + w]), right)
+				return
 			if thick > 5:  # толстый брусок — с тёмным контуром, как реквизит
 				cv.draw_rect(Rect2(center.x - half - 1, top - 1, half * 2 + 2, thick + 2), ExperimentSprite.OUT)
 			cv.draw_rect(Rect2(center.x - half, top, half, thick), left)
@@ -1248,6 +1277,7 @@ class ExperimentSprite:
 		"wheel": {"spin": 0.0}, "frame": {"spin": 0.0, "flip": false}, "coil": {"magnet": -1.0, "turns": 5, "core": 0},
 		"ring": {"swing": 0.0, "cut": false}, "atom": {"n": 3, "speed": 0.25},
 		"drop": {"wet": 0.0}, "aurora": {"k": 1.0}, "screw": {"turn": 1}, "filament": {"heat": 0.0},
+		"globe": {},
 	}
 	const OUT := Color("#2A1E24")
 	const STEEL := Color("#C8CED8")
@@ -1347,6 +1377,7 @@ class ExperimentSprite:
 			"aurora": _aurora(cv)
 			"screw": _screw(cv)
 			"filament": _filament(cv)
+			"globe": _globe(cv)
 
 	static func _box(cv: PixelCanvas, rect: Rect2, color: Color) -> void:
 		cv.draw_rect(rect.grow(1), OUT)
@@ -1440,6 +1471,19 @@ class ExperimentSprite:
 				for j in pts.size():
 					pts[j].x += 2.0 * (layer + float(j) / (pts.size() - 1))
 				_stroke(cv, pts, AMBER if layer == 1 else COPPER, 2)
+
+	## Планета: океан, материки, полярные шапки и ось вращения сквозь полюса. Магнит внутри и линии
+	## поля рисуют поверх неё фигурой field_bar с angle.
+	func _globe(cv: PixelCanvas) -> void:
+		_stroke(cv, [Vector2(0, -20), Vector2(0, 20)], CREAM)
+		_disc(cv, Vector2.ZERO, 14, Color("#3F8FD6"))
+		var lands: Array[Vector3] = [Vector3(-5, -4, 4.0), Vector3(-7, 2, 3.0), Vector3(4, 3, 4.5),
+				Vector3(6, -6, 2.5), Vector3(1, 8, 2.5)]
+		for land in lands:
+			cv.draw_circle(Vector2(land.x, land.y), land.z, Color("#5DBB6A"))
+		cv.draw_rect(Rect2(-4, -14, 8, 2), CREAM)
+		cv.draw_rect(Rect2(-6, -12, 12, 1), CREAM)
+		cv.draw_rect(Rect2(-4, 12, 8, 2), CREAM)
 
 	func _ring(cv: PixelCanvas) -> void:
 		var pivot := Vector2(0, -15)

@@ -1298,3 +1298,219 @@ class M04:
 
 
 EP.EPISODES["m04"] = M04
+
+
+# ------------------------------------------------------------------ M05. ПЛАНЕТА — БОЛЬШОЙ МАГНИТ
+class M05:
+    """Планета — большой магнит. Снежный мир, ночь: Кир и Тим идут по стрелке компаса к Мурграду. Настоящее:
+    снежный мир, ночь, снегопад, дорога и дома Мурграда, котики идут сами. Рисунок: компас при Кире
+    (setup gauge compass, who), планета с магнитом и линиями поля (sprite globe + lines field_bar с angle)
+    и полярное сияние (sprite aurora) — магнитного поля и сияния в игре нет, это говорится вслух.
+    «Север» в кадре — направо, к Мурграду: так условились для плоского мира."""
+
+    BIOME = "snow"
+    TITLE = ("Планета — большой магнит", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("КОМПАС", "ЗНАЕТ ПУТЬ!")
+    START, END = (345, 347), (367, 369)        # столбцы Тима и Кира: в поле и у Бабушкиного дома
+    DUSK, NIGHT = 0.72, 0.80                   # в сумерках котиков ещё видно; к сиянию темнеет совсем
+    VINE_X, VINE_ROWS = 363, (14, 17)          # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    NORTH = 90.0                               # стрелка компаса: красный конец направо, к Мурграду
+    WIDE = {"zoom": 3.2, "cam_y": 38.3, "sky_y": 36.6, "end_x": 367.5, "globe": (362.3, 34.4),
+            "aurora": [(359.5, 34.6, 4.5), (374.5, 35.2, 5.0)]}
+    TALL = {"zoom": 3.0, "cam_y": 36.3, "sky_y": 36.0, "end_x": 368.5, "globe": (368.5, 31.4),
+            "aurora": [(368.5, 32.6, 4.5)]}
+    CENTER = 368.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, уже ночь, и снег валит! В какой стороне Мурград?"),
+        "t01": ("t", "Не бойся, у нас есть компас. Мурград на севере — стрелка покажет дорогу."),
+        "k02": ("k", "Смотри: я верчусь, а стрелка упрямо смотрит в одну сторону!"),
+        "k03": ("k", "Стрелка говорит — нам туда!"),
+        "t02": ("t", "Вот и Мурград! Компас не подвёл."),
+        "n01": ("n", "Почему стрелка знает, где север? Потому что наша Земля — огромный магнит. Вокруг неё есть "
+                     "магнитное поле. А стрелка компаса — маленький магнит: она всегда встаёт вдоль линий поля."),
+        "n02": ("n", "Магнитные полюса Земли немного сдвинуты от тех, вокруг которых она вращается. Поэтому компас "
+                     "показывает на север чуть-чуть неточно."),
+        "n03": ("n", "В игре компас и планету мы нарисовали. А на Земле компас работает по-настоящему: с ним "
+                     "находили дорогу моряки и путешественники."),
+        "n04": ("n", "Магнитное поле ещё и защищает планету. Оно отклоняет быстрые частицы, которые летят от Солнца. "
+                     "Только у полюсов они прорываются к воздуху — и небо светится. Это полярное сияние."),
+        "k04": ("k", "Какая красота! Всё небо светится!"),
+        "n05": ("n", "Магнитное поле чувствуют даже перелётные птицы: оно помогает им не сбиться с пути."),
+        "n06": ("n", "Запомни: Земля — большой магнит. Стрелка компаса встаёт вдоль её магнитного поля и показывает "
+                     "на север. А ещё это поле защищает планету."),
+    }
+    CUT = [("старт", 0, "компас", 0, {"hold": 2.5}), ("компас", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Ночь, снег и ни одной таблички"), ("компас", "Стрелка смотрит на север"),
+                ("планета", "Земля — большой магнит"), ("сияние", "Откуда полярное сияние"), ("вывод", "Что запомнить")]
+    HOOK = ("туда", -10, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, 10.4, {"rows": [
+            (0.6, "magnet", "ЗЕМЛЯ — БОЛЬШОЙ МАГНИТ", "", 0, (255, 255, 255)),
+            (3.0, "blue", "КОМПАС ПОКАЗЫВАЕТ НА СЕВЕР", "", 0, (255, 255, 255)),
+            (7.4, "ice", "ПОЛЕ ЗАЩИЩАЕТ ПЛАНЕТУ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["КОМПАС", "ЗНАЕТ ПУТЬ!"],
+        "hook_say": "Стрелка говорит — нам туда!",
+        "hook_crop": (700, 317, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 1050, 1.2),
+        "shorts_cats": False,
+        "outro_title": "ПЛАНЕТА — БОЛЬШОЙ МАГНИТ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, почему компас показывает на север. Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["КОМПАС", "ЗНАЕТ ПУТЬ!"], "b": ["ПОЧЕМУ НЕБО", "СВЕТИТСЯ?"], "sticker": "НАМ ТУДА!"},
+        "thumb_b_shift": 59.5,
+        "thumb_b_crop": (640, 306, 1.3),
+        "yt_title": "Компас знает путь! Почему Земля — большой магнит | Мур-Глитч",
+        "yt_alt": ["Почему стрелка компаса показывает на север",
+                   "Магнитное поле Земли и полярное сияние простыми словами"],
+        "yt_about": [
+            "Ночь, снег валит, табличек нет — как найти дорогу домой? Кир и Тим в игре «Мур-Глитч» идут по стрелке "
+            "компаса и выходят прямо к Мурграду. А потом разбираются, почему стрелка всегда смотрит на север и "
+            "откуда берётся полярное сияние.",
+            "Снежная ночь, дорога и дома Мурграда в ролике настоящие, котики идут сами. Компас, планету с линиями "
+            "поля и сияние мы нарисовали: магнитного поля в игре нет. В плоском мире игры мы условились, что север — "
+            "направо, к Мурграду.",
+        ],
+        "yt_remember": ["Земля — большой магнит, вокруг неё есть магнитное поле;",
+                        "стрелка компаса — маленький магнит, она встаёт вдоль линий поля и показывает на север;",
+                        "магнитные полюса немного сдвинуты от тех, вокруг которых Земля вращается;",
+                        "магнитное поле защищает планету, а у полюсов рождается полярное сияние."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "компас",
+                    "магнитное поле Земли", "почему компас показывает на север", "полярное сияние", "северное сияние",
+                    "магнитные полюса", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #компас",
+        "yt_home": "Потри иголку магнитом в одну сторону раз тридцать, положи её на кусочек пробки или листок и пусти "
+                   "плавать в блюдце с водой. Иголка сама повернётся с севера на юг — это твой компас!",
+        "yt_shorts": "Компас знает путь! Почему?",
+        "yt_playlist": "Физика с котиками: магниты и ток",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        tall = tim.portrait_center is not None
+        L = cls.TALL if tall else cls.WIDE
+        (tim0, kir0), (tim1, kir1) = cls.START, cls.END
+        air = T["AIR"]
+
+        def ground(x):
+            """Ряд верхнего блока земли в столбце x (остров над лагерем выше ряда 30 не в счёт)."""
+            rows = PD.probe(tim, [x, 30, x, 60])
+            return next((30 + y for y, row in enumerate(rows) if int(row[0]) != air), 42)
+
+        def cam(x, y, smooth=0.0):
+            tim.act([{"setup": {"cam": {"at": [x * 16, y * 16], "zoom": L["zoom"], "smooth": smooth, "follow": ""}}}])
+
+        EP.prepare(tim, kir, time=cls.DUSK)
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [EP.tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]}}])
+        road = [ground(x) for x in range(tim0, kir1 + 1)]
+        S.note("дорога: ряды земли", min(road), max(road), "старт", ground(tim0), ground(kir0))
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(tim0, ground(tim0)), [KIR] + PD.stand(kir0, ground(kir0))]}},
+                 {"wait": 0.6}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - kir1) < 60]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        cam(kir0 + 0.2, L["cam_y"])
+
+        def compass(**change):
+            return {"setup": {"gauge": [dict({"id": "comp"}, **change)]}}
+
+        def settle(to, was, quick=False):
+            """Стрелка успокаивается у направления to после толчка от was."""
+            over = 0.25 * (to - was)
+            pace = 0.6 if quick else 1.0
+            return [compass(to=to + over, sec=0.3 * pace), {"wait": 0.32 * pace}, compass(to=to - 0.4 * over, sec=0.26 * pace),
+                    {"wait": 0.28 * pace}, compass(to=to, sec=0.2 * pace), {"wait": 0.22 * pace}]
+
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Ночь, снег, дороги не видно.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": min(2.2, 0.4 * S.dur["t01"])}])
+        # 2. Компас при Кире: стрелка качнулась и встала на север.
+        ack = tim.act([compass(kind="compass", who=KIR, at=[2.0, 0.9], scale=1.6, value=35.0)])
+        S.mark(tim, "компас", ack)
+        tim.act(settle(cls.NORTH, 35.0) + [{"setup": {"tags": [
+            {"at": [kir0 + 2.5, ground(kir0) + 0.75], "text": "красный конец — на север", "color": C_HOT}]}},
+            {"wait": max(0.4, 0.6 * S.dur["t01"] - 1.0)}])
+        kir.act([{"face": 1}])
+        S.say(tim, "k02", pause=0.0, block=False)
+        for face, push in ((-1, 72.0), (1, 104.0), (-1, 78.0), (1, 99.0)):
+            kir.act([{"face": face}])
+            tim.act([compass(to=push, sec=0.12), {"wait": 0.14}] + settle(cls.NORTH, push, quick=True) + [{"wait": 0.25}])
+        tim.act([{"wait": max(0.3, S.dur["k02"] - 4.6)}])
+        S.note("компас", (tim.status().get("film") or {}).get("gauges"))
+        # 3. Идём по стрелке: камера едет за Киром, компас — при нём.
+        ack = tim.act([{"setup": {"tags": []}}, {"wait": 0.05}])
+        S.mark(tim, "туда", ack)
+        S.say(tim, "k03", pause=0.2)
+        shift_y = (L["cam_y"] - (ground(kir0) - 0.72)) * 16
+        tim.act([{"setup": {"cam": {"follow": KIR, "shift": [8, shift_y], "zoom": L["zoom"], "smooth": 5.0}}}])
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "идём", ack)
+        EP.both(lambda: tim.act([{"goto": [tim1, ground(tim1) - 1], "max": 40}, {"face": 1}]),
+                lambda: kir.act([{"goto": [kir1, ground(kir1) - 1], "max": 40}, {"face": 1}]))
+        cam(L["end_x"], L["cam_y"], smooth=3.0)
+        ack = tim.act([{"wait": 0.6}])
+        S.mark(tim, "пришли", ack)
+        status = tim.status()
+        S.note("пришли: Тим, Кир", (status.get("player") or {}).get("cell"),
+               [p.get("cell") for p in (status.get("game") or {}).get("players", [])])
+        kir.act([{"face": -1}])
+        S.say(tim, "t02", pause=0.5)
+        # 4. Планета — магнит: шар, магнит внутри и линии поля.
+        gx, gy = L["globe"]
+        cam(L["end_x"], L["sky_y"], smooth=2.5)
+        ack = tim.act([{"setup": {"sprite": [{"id": "earth", "kind": "globe", "at": [gx, gy], "scale": 2.4}]}}, {"wait": 0.05}])
+        S.mark(tim, "планета", ack)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": 0.36 * S.dur["n01"]},
+                 {"setup": {"lines": [{"id": "field", "kind": "field_bar", "at": [gx, gy], "len": 3.4, "n": 4, "angle": -79,
+                                       "thick": 3, "flow": 1.0, "grow": 2.5, "color": FIELD}],
+                            "tags": [{"at": [gx, gy + 4.75], "text": "Земля и её магнитное поле", "color": C_NOTE}]}},
+                 {"wait": 0.64 * S.dur["n01"] + 0.3}])
+        tim.act([{"setup": {"tags": [{"at": [gx - 2.4, gy - 3.4], "text": "ось вращения", "color": C_NOTE},
+                                     {"at": [gx + 3.4, gy - 1.9], "text": "магнитный полюс", "color": C_HOT}]}}])
+        S.say(tim, "n02", pause=0.4)
+        tim.act([{"setup": {"tags": [{"at": [gx, gy + 4.75], "text": "компас и планета нарисованы", "color": C_NOTE}]}}])
+        S.say(tim, "n03", pause=0.4)
+        film = tim.status().get("film") or {}
+        S.note("рисунки", list((film.get("sprites") or {}).keys()), list((film.get("lines") or {}).keys()))
+        # 5. Сияние: планета гаснет, над Мурградом разгорается небо.
+        ack = tim.act([{"setup": {"sprite": False, "lines": False, "tags": [], "gauge": False}}, {"wait": 0.05}])
+        S.mark(tim, "сияние", ack)
+        S.say(tim, "n04", pause=0.0, block=False)
+        dark = []
+        for step in range(1, 9):
+            dark += [{"setup": {"time": round(cls.DUSK + (cls.NIGHT - cls.DUSK) * step / 8, 3), "freeze": True}}, {"wait": 0.25}]
+        tim.act(dark + [{"wait": max(0.3, 0.55 * S.dur["n04"] - 2.0)}])
+        lights = [{"id": f"aurora{i}", "kind": "aurora", "at": [x, y], "scale": scale, "k": 0.0}
+                  for i, (x, y, scale) in enumerate(L["aurora"])]
+        acts = [{"setup": {"sprite": lights}}]
+        for step in range(1, 11):
+            acts += [{"wait": 0.2}, {"setup": {"sprite": [{"id": light["id"], "k": step / 10.0} for light in lights]}}]
+        ack = tim.act(acts)
+        S.mark(tim, "светится", ack)
+        EP.both(lambda: tim.act([{"face": -1}]), lambda: kir.act([{"face": -1}]))
+        tim.act([{"wait": max(0.4, 0.45 * S.dur["n04"] - 2.0)}])
+        S.say(tim, "k04", pause=0.4)
+        S.say(tim, "n05", pause=0.5)
+        S.note("сияние", {key: value.get("k") for key, value in ((tim.status().get("film") or {}).get("sprites") or {}).items()})
+        # 6. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["m05"] = M05
