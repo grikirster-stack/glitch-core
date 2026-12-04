@@ -5790,15 +5790,22 @@ func liana_at(p: Vector2) -> bool:
 	return c.y - (lianas[i] as Vector3i).y < liana_len(i)
 
 
+## Самая широкая рамка растения (Plant.HIT) от ствола в сторону, px, с запасом.
+const PLANT_HIT_REACH: float = 72.0
+
 ## Растение под точкой мира (ЛКМ — срубить); null — нет. Кроны соседей заходят друг
 ## на друга (и куст под кроной) — берём то, чей ствол ближе к точке по горизонтали.
 func plant_at(point: Vector2) -> Plant:
 	var best: Plant = null
 	var best_d: float = INF
 	for p in plants:
-		if not is_instance_valid(p) or not (p as Plant).alive or not (p as Plant).hit_rect().has_point(point):
+		if not is_instance_valid(p):
 			continue
+		# Дальше PLANT_HIT_REACH по горизонтали рамка растения точку не накрывает: дешёвый
+		# отсев до hit_rect. Перебор идёт каждый кадр у каждого героя с зажатой ЛКМ.
 		var d: float = absf((p as Plant).global_position.x - point.x)
+		if d > PLANT_HIT_REACH or not (p as Plant).alive or not (p as Plant).hit_rect().has_point(point):
+			continue
 		if d < best_d:
 			best_d = d
 			best = p

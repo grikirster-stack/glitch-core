@@ -147,6 +147,7 @@ const BUTTONS: Array = [
 	{"id": "g", "key": KEY_G, "glyph": "G", "cap": "перекличка"},   # только в сети (rollcall_shown)
 	{"id": "pause", "key": 0, "glyph": "", "cap": "меню"},   # #119: ESC на телефоне
 	{"id": "fw", "key": KEY_F, "glyph": "", "cap": "ракета"},   # фейерверк: только с ним в рюкзаке
+	{"id": "chat", "key": 0, "glyph": "", "cap": "чат"},   # чат: только в сети с товарищами (chat_shown)
 ]
 
 ## Включено ли сенсорное управление (видно и читает касания).
@@ -179,6 +180,8 @@ var _layout_ui: float = 1.0
 var _layout_insets: Vector4 = Vector4.ZERO
 ## Строк плашки команды, под которые сдвинута правая колонка (_team_rows; 0 — плашки нет).
 var _layout_team: int = 0
+## В раскладке есть место под кнопку «чат» (сеть с товарищами).
+var _layout_chat: bool = false
 ## NetTeam (без типа — цикл зависимостей, как в HUD); ищется только в сети.
 var _team: Node = null
 var _k: float = 1.0
@@ -361,6 +364,12 @@ func rollcall_shown() -> bool:
 	return Net.is_online() and Game.players.size() > 1
 
 
+## Кнопка «чат» есть: сетевая игра с товарищами и чат не выключен хозяином игры или
+## настройкой устройства (docs/chat.md). На телефоне она — единственный вход в чат.
+func chat_shown() -> bool:
+	return rollcall_shown() and NetChat.closed_reason() == ""
+
+
 ## Идёт перекличка (кнопка G подсвечена: тап — ответить).
 func _rollcall_on() -> bool:
 	if not rollcall_shown():
@@ -397,6 +406,8 @@ func _shown(id: String, blocking: bool) -> bool:
 		return _v_ready()
 	if id == "fw":
 		return _fw_ready()
+	if id == "chat":
+		return btn_center.has("chat") and chat_shown()
 	return id != "g" or rollcall_shown()
 
 
@@ -453,6 +464,7 @@ func _relayout() -> void:
 	_layout_size = get_viewport().get_visible_rect().size
 	_layout_ui = UI.ui_scale
 	_layout_team = _team_rows()
+	_layout_chat = rollcall_shown()
 	_layout_insets = safe_insets(_layout_size)
 	_layout(_layout_size)
 	_pad.queue_redraw()
@@ -551,6 +563,10 @@ func _layout(sz: Vector2) -> void:
 		# «ракета» — над прыжком: в полёте большой палец уже там.
 		"fw": Vector2(jump.x, jump.y - jr - g - r),
 	}
+	# «чат» — в ряду Q, V и G, слева от G. Только в сети с товарищами: в одиночной игре
+	# кнопки нет и в раскладке, HUD её место не обходит.
+	if _layout_chat:
+		btn_center["chat"] = Vector2((btn_center["g"] as Vector2).x - step, q.y)
 	btn_radius = {}
 	for id in btn_center:
 		btn_radius[id] = jr if id == "jump" or id == "build" else r
@@ -605,6 +621,8 @@ func _layout_portrait(sz: Vector2, r: float, m: float, g: float,
 		# «ракета» — слева от E в нижнем ряду: выше — полоса хотбара.
 		"fw": Vector2(e.x - (2.0 * action_r + 14.0 * k), e.y),
 	}
+	if _layout_chat:
+		btn_center["chat"] = Vector2(gg.x - step, q.y)   # слева от G, в том же ряду
 	btn_radius = {}
 	for id in btn_center:
 		btn_radius[id] = r
@@ -814,6 +832,8 @@ func _press(id: String) -> void:
 			UI.toggle_journal()
 		"pause":
 			UI.toggle_pause()   # #119
+		"chat":
+			UI.toggle_chat()    # чат по сети (docs/chat.md)
 		"run":
 			run_latched = not run_latched
 		"build":
@@ -1130,7 +1150,7 @@ func _process(delta: float) -> void:
 	var vp_now: Vector2 = get_viewport().get_visible_rect().size
 	var insets_now: Vector4 = safe_insets(vp_now)
 	if vp_now != _layout_size or _team_rows() != _layout_team or UI.ui_scale != _layout_ui \
-			or not insets_now.is_equal_approx(_layout_insets):
+			or rollcall_shown() != _layout_chat or not insets_now.is_equal_approx(_layout_insets):
 		_relayout()
 	_fill_key()
 	if _key != _last_key:
@@ -1200,7 +1220,7 @@ func _fill_key() -> void:
 	_key[10] = 1 if p.hiding else 0
 	_key[11] = int(p.task_progress * 24.0)
 	_key[12] = 1 if _world_finger >= 0 else 0
-	_key[13] = (1 if rollcall_shown() else 0) | (2 if _rollcall_on() else 0)
+	_key[13] = (1 if rollcall_shown() else 0) | (2 if _rollcall_on() else 0) | (4 if chat_shown() else 0)
 	# Q на месте всегда; дуга перезарядки — в _key[9]. V появляется и пропадает.
 	_key[14] = 1 if _player() != null else 0
 	_key[15] = 1 if _v_ready() else 0
@@ -1360,6 +1380,15 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 			for sp in [Vector2(-13, -10), Vector2(13, -12), Vector2(-11, 4), Vector2(12, 2)]:
 				_pad.draw_rect(Rect2(c + Vector2(0, dy) + sp * k - Vector2(1.5, 1.5) * k,
 						Vector2(3.0, 3.0) * k), ink)
+		"chat":
+			# Облачко реплики: плашка с хвостиком и три точки.
+			var o: Vector2 = c + Vector2(0, dy - 2.0 * k)
+			var shade: Color = Color(0.05, 0.06, 0.10, 0.6)
+			_pad.draw_rect(Rect2(o + Vector2(-15.0, -11.0) * k, Vector2(30.0, 20.0) * k), ink)
+			_pad.draw_colored_polygon(PackedVector2Array([o + Vector2(-9.0, 8.0) * k,
+					o + Vector2(-1.0, 8.0) * k, o + Vector2(-10.0, 16.0) * k]), ink)
+			for x in [-8.0, 0.0, 8.0]:
+				_pad.draw_rect(Rect2(o + Vector2(float(x) - 2.0, -3.0) * k, Vector2(4.0, 4.0) * k), shade)
 		"pause":
 			# Две полосы паузы.
 			var bh: float = 12.0 * k

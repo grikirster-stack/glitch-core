@@ -118,6 +118,13 @@ func _check_crowns() -> void:
 		ok("ствол под землёй — не дерево (%s)" % v, not p.hit_rect().has_point(p.global_position + Vector2(0.0, 4.0)))
 		p.free()
 	ok("край и макушка кроны — в хитбоксе (осенняя яблоня, сакура, яблоня, пальма)", miss.is_empty(), str(miss))
+	# World.plant_at отсеивает растения дальше PLANT_HIT_REACH от точки: ни одна рамка шире быть не должна.
+	var widest: float = 30.0
+	for key in Plant.HIT:
+		var r: Rect2 = Plant.HIT[key]
+		widest = maxf(widest, maxf(absf(r.position.x), absf(r.end.x)))
+	ok("ни одна рамка растения не шире отсева World.plant_at", widest < World.PLANT_HIT_REACH,
+			"%.0f при пороге %.0f" % [widest, World.PLANT_HIT_REACH])
 
 
 ## Телефон: тап по кроне яблони и удержание — рубится, как ЛКМ; рамка прицела — по

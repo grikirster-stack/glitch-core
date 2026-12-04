@@ -721,6 +721,11 @@ func _build_settings_screen() -> void:
 	fatigue_button.pressed.connect(_on_fatigue_pressed)
 	_refresh_fatigue_button()
 	_setting_cell(grid, cell_w, fatigue_button, "Котик устаёт и хочет спать: лежанка, домик или прямо на земле.")
+	chat_button = _button("")
+	chat_button.pressed.connect(_on_chat_pressed)
+	_refresh_chat_button()
+	_setting_cell(grid, cell_w, chat_button, "Для взрослого: что ребёнок видит и пишет в игре по сети. "
+			+ "Грубые слова, телефоны и ссылки фильтр заменяет на «мяу».")
 	playtest_button = _button("")
 	playtest_button.pressed.connect(_on_playtest_pressed)
 	_refresh_playtest_button()
@@ -759,6 +764,25 @@ func _refresh_fatigue_button() -> void:
 func _on_fatigue_pressed() -> void:
 	Profile.write_fatigue(not Profile.read_fatigue(profile_path), profile_path)
 	_refresh_fatigue_button()
+
+
+## «Чат по сети» (docs/chat.md): фразы и текст → только фразы → выключен, пишется в профиль
+## (Profile.read_chat). Настройка режет чат на этом устройстве и задаёт режим игры,
+## которую с него создают.
+var chat_button: Button = null
+
+
+func _refresh_chat_button() -> void:
+	if chat_button == null:
+		return
+	chat_button.text = "Чат по сети: %s" % ChatRules.mode_label(Profile.read_chat(profile_path))
+
+
+func _on_chat_pressed() -> void:
+	var now: int = Profile.read_chat(profile_path)
+	var next: int = now - 1 if now > ChatRules.Mode.OFF else ChatRules.Mode.TEXT
+	Profile.write_chat(next, profile_path)
+	_refresh_chat_button()
 
 
 ## «Запись прогона» (#318): да/нет, пишется в профиль. Путь к папке — в подписи кнопки.
@@ -1212,6 +1236,9 @@ static func host_form(name_text: String, seed_text: String, slots: int, port_tex
 		if nm.unicode_at(i) < 0x20:
 			res["error"] = "Имя игры: недопустимый символ"
 			return res
+	if not ChatFilter.is_clean(nm):   # название видят в списке игр — как ник (docs/chat.md)
+		res["error"] = "Имя игры: такое название не подойдёт — придумай другое"
+		return res
 	if slots < 2 or slots > Balance.MP_MAX_PLAYERS:
 		res["error"] = "Мест: от 2 до %d" % Balance.MP_MAX_PLAYERS
 		return res
@@ -1257,6 +1284,8 @@ func create_game() -> void:
 	# Тесты и привязка к петле — без роутера.
 	Net.dedicated = false
 	Net.upnp_wanted = net_bind == "*"
+	# Чат своей игры — как в настройке «Чат по сети» на этом устройстве (docs/chat.md).
+	Net.chat_mode = ChatRules.mode_for_host(OS.get_cmdline_user_args(), false, Profile.read_chat(profile_path))
 	if lobby.host(int(f["port"]), net_bind, sd, String(f["name"]), int(f["slots"]), discovery_port) != OK:
 		host_error_label.text = "Не удалось создать игру: " + NetLobby.last_reason
 		lobby.queue_free()

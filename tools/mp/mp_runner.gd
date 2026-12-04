@@ -109,6 +109,9 @@ const MP_REGISTRY: Dictionary = {
 	"mp_disconnect": {"file": "mp_disconnect.gd", "title": "сеть: обрыв и парковка", "clients": 1,
 		"desc": "процесс клиента убит — по таймауту ENet герой в Net.parked (хотбар не упал, жив); тот же uid вернулся — позиция, HP, инвентарь"},
 	# --- Двойник среди своих, перекличка, команда на HUD (MP-J, #95) ---
+	"mp_chat": {"file": "mp_chat.gd", "title": "сеть: чат — фразы и текст с фильтром", "clients": 2, "timeout_ms": 120000,
+		"chat": ChatRules.Mode.TEXT,
+		"desc": "режим чата в приветствии; фраза — облачко над героем и строка HUD у всех; текст с грубым словом и телефоном приходит с «мяу», замечание — лично; частота, «только фразы», «не слушать», чат выключен настройкой; окно чата забирает ввод; мусор пропущен"},
 	"mp_doppel": {"file": "mp_doppel.gd", "title": "сеть: двойник среди своих", "clients": 3, "timeout_ms": 150000,
 		"desc": "4 игрока: двойник в нике и виде товарища (дальше всех от жертвы), охотится на отбившегося; маячки товарищей — 20 клеток или питание, двойника на карте нет; перекличка G — у двойника огонёк красный; удар по своему — «клац», по двойнику — «глюк»"},
 	# --- Требование релея от N (#139) ---
@@ -182,6 +185,7 @@ func start_mp(main_scene: Node, opts: Dictionary) -> void:
 	if not opts.has("nick"):
 		Net.local_profile["nick"] = "Хост"
 	Net.peer_joined.connect(_on_peer_joined)
+	Net.roster_changed.connect(_share_roster)
 	var names: Array = []
 	for part in String(opts.get("scenario", "")).split(",", false):
 		var n: String = String(part).strip_edges()
@@ -218,6 +222,9 @@ func _host_one(name: String) -> void:
 	children.clear()
 	# Выделенный сервер (--server): хост — без своего героя.
 	Net.dedicated = bool(reg.get("dedicated", false))
+	# Режим чата игры (docs/chat.md): как у игры, которую никто не настраивал, — только
+	# фразы; сценарий чата просит свой ("chat" в реестре).
+	Net.chat_mode = int(reg.get("chat", ChatRules.Mode.PHRASES))
 	if not _open_server(name):
 		Net.dedicated = false
 		ok("сервер поднят на %s" % LOOPBACK, false, Net.last_error)
@@ -251,6 +258,8 @@ func _host_one(name: String) -> void:
 				bool(c["summary"]) and int(c["code"]) == 0 and not bool(c["killed"]),
 				"код %d%s" % [int(c["code"]), ", убит по таймауту" if bool(c["killed"]) else ""])
 	Net.leave()
+	if FileAccess.file_exists(roster_share_path(port)):
+		DirAccess.remove_absolute(roster_share_path(port))
 	if Net.dedicated and host_hero != null and is_instance_valid(host_hero):
 		host_hero.server_ghost = false
 		host_hero.visible = true
@@ -330,6 +339,26 @@ func _on_peer_joined(_id: int, info: Dictionary) -> void:
 	var uid: int = int(info.get("uid", 0))
 	if _launch_ms.has(uid):
 		_joined_ms[uid] = Time.get_ticks_msec() - int(_launch_ms[uid])
+
+
+## Файл «uid → пир» этой сессии. Клиентам чужие uid по сети не приходят (Net.roster_for),
+## а сценарий клиента ищет марионетку «клиента i» по uid (MpPlayersBase.peer_of_uid):
+## карту кладёт хост сценария — процессы на одной машине, как остальные файлы обмена.
+static func roster_share_path(session_port: int) -> String:
+	return "user://mp_share/%d_roster.bin" % session_port
+
+
+func _share_roster() -> void:
+	if not Net.is_host() or port <= 0:
+		return
+	var map: Dictionary = {}
+	for id in Net.peers:
+		map[int(Net.peers[id].get("uid", 0))] = int(id)
+	DirAccess.make_dir_recursive_absolute("user://mp_share/")
+	var f: FileAccess = FileAccess.open(roster_share_path(port), FileAccess.WRITE)
+	if f != null:
+		f.store_buffer(var_to_bytes(map))
+		f.close()
 
 
 func _process(_delta: float) -> void:

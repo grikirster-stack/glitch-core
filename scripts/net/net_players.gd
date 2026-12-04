@@ -234,9 +234,14 @@ func _host_tick() -> void:
 		# Хост сам переставил прокси (возрождение, телепорт): поправка владельцу.
 		if p.global_position.distance_to(st["applied"]) > 0.5:
 			_correct(p, st)
-	if _frame % STATE_EVERY == 0 and not _st.is_empty():
+	if _st.is_empty():
+		return
+	if _frame % STATE_EVERY == 0:
 		_send_state()
-		for id in _st:
+	# Личное (OWN, инвентарь) — те же 20 Гц каждому, но игроки поделены на три кадра:
+	# при полном сервере такт состояния иначе нёс всё разом и не укладывался в шаг.
+	for id in _st:
+		if (_frame + int(id)) % STATE_EVERY == 0:
 			_send_own(int(id))
 			_send_inv(int(id))
 
@@ -247,11 +252,19 @@ func _host_tick() -> void:
 ## Ячейки за hotbar_size хост не выбирает — лишние нажатия просто не доходят до слота.
 func _apply_input(p: Player, st: Dictionary) -> void:
 	var mask: int = int(st["keys"]) if p.net_linked else 0
+	var pulse: Dictionary = st["pulse"]
+	# Тот же ввод, что кадр назад (игрок стоит или держит клавишу), и импульсов нет:
+	# словари шва не пересобираем — на сорок прокси это шестьдесят раз в секунду.
+	# Player шов только читает, так что прошлые словари годятся; меняется курсор.
+	if pulse.is_empty() and mask == int(st.get("mask_in", -1)) and is_same(p.test_input, st.get("shim")):
+		p.test_input["mouse"] = st["mouse"]
+		return
+	# После импульса кадр ещё собираем заново: клавиша должна вернуться к маске.
+	st["mask_in"] = mask if pulse.is_empty() else -1
 	var inp: Dictionary = NetCodec.mask_to_input(mask)
 	var keys: Dictionary = inp["keys"]
 	for i in 10:
 		keys[KEY_0 + i] = false
-	var pulse: Dictionary = st["pulse"]
 	for code in pulse.keys():
 		var seq: Array = pulse[code]
 		if seq.is_empty():
@@ -260,6 +273,7 @@ func _apply_input(p: Player, st: Dictionary) -> void:
 		keys[code] = bool(seq.pop_front())
 	p.net_window_open = p.net_linked and (mask & (1 << NetCodec.BIT_WINDOW)) != 0
 	p.test_input = {"keys": keys, "mouse": st["mouse"], "mouse_buttons": inp["mouse_buttons"]}
+	st["shim"] = p.test_input
 
 
 func _on_input(sender: int, payload: PackedByteArray) -> void:
@@ -349,7 +363,8 @@ func _correct(p: Player, st: Dictionary) -> void:
 func _send_state() -> void:
 	var rows: Array = []
 	var own: Player = _own()
-	if own != null:
+	# Невидимый «сервер» (--server) не герой: его строку клиентам не шлём.
+	if own != null and not own.server_ghost:
 		rows.append(own.net_state_row(_slot_of(Net.my_id())))
 	for id in heroes:
 		rows.append((heroes[id] as Player).net_state_row(_slot_of(int(id))))
@@ -374,11 +389,7 @@ func _send_own(id: int) -> void:
 func _send_inv(id: int) -> void:
 	var p: Player = heroes[id]
 	var st: Dictionary = _st[id]
-	var slots: Array = []
-	for s in p.inv.slots:
-		slots.append([s.id, s.count])
-	var seen: Array = p.inv.seen_items.keys()
-	var sum: int = hash([slots, seen])
+	var sum: int = inv_signature(p.inv)
 	var t: int = int(st.get("inv_t", 0)) + 1
 	# Без изменений — повтор раз в INV_REPEAT тактов (клиент мог ещё строить мир).
 	if sum == int(st["inv_sum"]) and t < INV_REPEAT:
@@ -386,7 +397,21 @@ func _send_inv(id: int) -> void:
 		return
 	st["inv_t"] = 0
 	st["inv_sum"] = sum
-	Net.send(NetCodec.Msg.INV, NetCodec.encode_inv(slots, p.inv.selected, seen), id)
+	var slots: Array = []
+	for s in p.inv.slots:
+		slots.append([s.id, s.count])
+	Net.send(NetCodec.Msg.INV, NetCodec.encode_inv(slots, p.inv.selected, p.inv.seen_items.keys()), id)
+
+
+## Подпись инвентаря: меняется, когда меняется любой слот или список виденного. Сверка
+## идёт двадцать раз в секунду на каждого игрока, а слать приходится редко — поэтому без
+## массивов и хэша (раньше 36 слотов собирались в массив на каждой сверке); полный список
+## слотов собирается только к отправке. Всегда ≥ 0: −1 в inv_sum — «слать сейчас» (InvOps).
+static func inv_signature(inv: Inventory) -> int:
+	var sum: int = inv.seen_items.size()
+	for s: ItemStack in inv.slots:
+		sum = (sum * 31 + s.id * 257 + s.count) & 0x3FFFFFFFFFFF
+	return sum
 
 
 func _slot_of(id: int) -> int:
@@ -614,11 +639,39 @@ func _on_inv(sender: int, payload: PackedByteArray) -> void:
 # ------------------------------------------------------------------ ОБРАТНАЯ СВЯЗЬ
 ## Отправители событий (хост). Их зовут обёртки Player; принимает UI.net_event.
 
-## Звук в точке — всем клиентам (канал 0).
+## Дальше этого от точки события (по каждой оси, px) клиенту оно не нужно: звук он сам не
+## играет дальше Sfx.HEAR_DIST от камеры, а крошка, кольцо и удар — за краем экрана. Запас
+## — на камеру, которая смотрит вперёд героя, и на отдалённый вид.
+const EVENT_REACH: float = 1200.0
+
+
+## Звук в точке — клиентам, чей герой рядом (канал 0).
 static func send_sound(pos: Vector2, id: String, volume_db: float, pitch: float) -> void:
 	var sid: int = NetCodec.sound_id(id)
 	if sid >= 0:
-		Net.send(NetCodec.Msg.EVENT, NetCodec.encode_sound(pos, sid, volume_db, pitch))
+		_send_near(pos, NetCodec.encode_sound(pos, sid, volume_db, pitch))
+
+
+## Событие в точке — только тем, кто рядом. Каждое сообщение каждому клиенту стоит хосту
+## времени, а копающий игрок шлёт их шесть в секунду: на сорок игроков, разбредшихся по
+## карте, рассылка «всем» съедала треть шага мира. Погибший смотрит чужими глазами
+## (камера у товарища) — ему шлём всё. Рядом все — одна общая рассылка, как раньше.
+static func _send_near(pos: Vector2, payload: PackedByteArray) -> void:
+	var near: PackedInt32Array = PackedInt32Array()
+	var clients: int = 0
+	for h in Game.players:
+		var p: Player = h as Player
+		if p == null or not is_instance_valid(p) or p.net_role != Player.NetRole.PROXY:
+			continue
+		clients += 1
+		var d: Vector2 = p.global_position - pos
+		if p.dead or (absf(d.x) <= EVENT_REACH and absf(d.y) <= EVENT_REACH):
+			near.append(p.peer_id)
+	if near.size() == clients:
+		Net.send(NetCodec.Msg.EVENT, payload)
+		return
+	for id in near:
+		Net.send(NetCodec.Msg.EVENT, payload, id)
 
 
 ## Личное уведомление — только владельцу (канал 2). icon — предмет в кадре (#171).
@@ -631,9 +684,14 @@ static func send_fish(peer: int, pos: Vector2, n: int) -> void:
 	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_fish(pos, n), peer)
 
 
-## Эффект в мире — всем клиентам (канал 0).
+## Эффект в мире (канал 0): крошка, кольцо, удар — тем, кто рядом; салют виден издалека,
+## а фонтан меняет мир — они идут всем.
 static func send_fx(kind: int, pos: Vector2, arg: int) -> void:
-	Net.send(NetCodec.Msg.EVENT, NetCodec.encode_fx(pos, kind, arg))
+	var payload: PackedByteArray = NetCodec.encode_fx(pos, kind, arg)
+	if kind == NetCodec.Fx.FIREWORK or kind == NetCodec.Fx.FOUNTAIN:
+		Net.send(NetCodec.Msg.EVENT, payload)
+	else:
+		_send_near(pos, payload)
 
 
 ## Удар по герою — владельцу (канал 2): отбрасывание, оглушение, вспышка.
@@ -641,8 +699,11 @@ static func send_hit(peer: int, pos: Vector2, knock: Vector2, stun: float) -> vo
 	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_hit(pos, knock, stun), peer)
 
 
-## Нарисовать эффект в мире (и у своего героя, и по событию с хоста).
+## Нарисовать эффект в мире (и у своего героя, и по событию с хоста). Сервер без окна
+## рисует только то, что меняет мир (фонтан): крошку и кольца видеть некому.
 static func play_fx(kind: int, pos: Vector2, arg: int) -> void:
+	if Net.no_view and kind != NetCodec.Fx.FOUNTAIN:
+		return
 	match kind:
 		NetCodec.Fx.CHIP_TILE:
 			UI.spawn_chip(World.world_to_cell(pos), DB.tile_color(arg))
