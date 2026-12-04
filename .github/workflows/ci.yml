@@ -14,6 +14,7 @@ name: CI
 #    (ScenarioRunner.sim_time), поэтому проверки те же, а прогон — в разы короче.
 #  * Сетевые сценарии — отдельными джобами (--mp-shard): там настоящие процессы и сеть,
 #    время у них настоящее.
+# Итог: семь джоб и около 5 минут вместо тринадцати джоб и 14 минут.
 
 on:
   push:
@@ -192,12 +193,13 @@ jobs:
         run: godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/2 --seed=31337
 
   # Игровые сценарии (tools/scenarios, issue #71): бот играет через шов ввода.
-  # --fixed-fps 60: кадр — ровно 1/60 с игрового времени, часы стены не ждём. Реестр на
-  # сид в реальном времени шёл ~31 мин, так — в разы быстрее; три сида × три части
-  # (--scenario-shard=K/3, поровну по времени — ScenarioRunner.CI_SECONDS) идут
-  # параллельно. fail-fast выключен: провал в одной джобе не прячет остальные.
+  # --fixed-fps 60: кадр — ровно 1/60 с игрового времени, часы стены не ждём. Весь реестр
+  # на сид в реальном времени шёл ~31 мин (четыре джобы по 9–10 мин), так — около 4 мин
+  # одной джобой (замер 04.12.2026). Сиды — параллельно. Если реестр вырастет и джоба
+  # упрётся в лимит, его делит --scenario-shard=K/N (поровну по времени —
+  # ScenarioRunner.CI_SECONDS). fail-fast выключен: провал на одном сиде не прячет остальные.
   scenarios:
-    name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
+    name: Сценарии (сид ${{ matrix.seed }})
     needs: changes
     if: needs.changes.outputs.game == 'true'
     runs-on: ubuntu-latest
@@ -206,7 +208,6 @@ jobs:
       fail-fast: false
       matrix:
         seed: [31337, 4242, 12345]
-        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -216,27 +217,27 @@ jobs:
 
       # Лог — в файл и в артефакт: при провале видно весь прогон, а в конце шага
       # печатаются только провалы с именем сценария.
-      - name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
+      - name: Сценарии (сид ${{ matrix.seed }})
         timeout-minutes: 12
         run: |
           set +e -o pipefail   # не выходить на провале: сначала напечатать сводку
           mkdir -p .tools
-          godot --headless --fixed-fps 60 --path . -- --scenario=all --scenario-shard=${{ matrix.shard }}/3 \
+          godot --headless --fixed-fps 60 --path . -- --scenario=all \
             --seed=${{ matrix.seed }} 2>&1 \
-            | tee .tools/scenarios_${{ matrix.seed }}_${{ matrix.shard }}.log
+            | tee .tools/scenarios_${{ matrix.seed }}.log
           rc=$?
           echo "--- провалы:"
-          awk '/== Сценарий/{sc=$0} /FAIL|SCRIPT ERROR/{print sc " :: " $0}' .tools/scenarios_${{ matrix.seed }}_${{ matrix.shard }}.log
-          grep -q "^ИТОГ: сценариев" .tools/scenarios_${{ matrix.seed }}_${{ matrix.shard }}.log || { echo "нет строки ИТОГ — прогон оборвался"; exit 1; }
+          awk '/== Сценарий/{sc=$0} /FAIL|SCRIPT ERROR/{print sc " :: " $0}' .tools/scenarios_${{ matrix.seed }}.log
+          grep -q "^ИТОГ: сценариев" .tools/scenarios_${{ matrix.seed }}.log || { echo "нет строки ИТОГ — прогон оборвался"; exit 1; }
           # Ошибка скрипта не всегда даёт FAIL (корутина сценария просто обрывается) —
           # роняем шаг и на ней.
-          if grep -q "SCRIPT ERROR" .tools/scenarios_${{ matrix.seed }}_${{ matrix.shard }}.log; then echo "в прогоне есть SCRIPT ERROR"; exit 1; fi
+          if grep -q "SCRIPT ERROR" .tools/scenarios_${{ matrix.seed }}.log; then echo "в прогоне есть SCRIPT ERROR"; exit 1; fi
           exit $rc
 
       - name: Лог сценариев
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: scenarios-${{ matrix.seed }}-${{ matrix.shard }}
-          path: .tools/scenarios_${{ matrix.seed }}_${{ matrix.shard }}.log
+          name: scenarios-${{ matrix.seed }}
+          path: .tools/scenarios_${{ matrix.seed }}.log
           if-no-files-found: ignore
