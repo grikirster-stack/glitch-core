@@ -90,6 +90,13 @@ const MARK_W: float = 2.0
 var player = null   ## Ссылка на игрока без статического типа (иначе цикл зависимостей).
 var notes: Array = []          ## [{text, color, ttl}]
 var damage_flash: float = 0.0
+## Ячейка хотбара подпрыгивает, когда в неё попал предмет: видно, куда он делся.
+## slot_pop[i] — секунд осталось; _slot_seen — что лежало в ячейках кадр назад.
+const SLOT_POP_TIME: float = 0.24
+const SLOT_POP_PX: float = 3.0
+var slot_pop: PackedFloat32Array = PackedFloat32Array()
+var _slot_seen: Array = []
+var _slot_owner: int = 0
 ## Текущая подсказка внизу экрана ("" — нет). Читают сценарии.
 var hint_text: String = ""
 ## Строка налёта (#316). Плашка показывает её, пока цель E не важнее.
@@ -575,7 +582,8 @@ func _process(delta: float) -> void:
 	var wave_on: bool = _wave_banner_on()
 	if _wave_arrow_on() and _mark != null:
 		_mark.queue_redraw()
-	var anim: bool = damage_flash > 0.0 or fading or disc_t > 0.0 or wave_on \
+	var popping: bool = _update_slot_pop(delta)
+	var anim: bool = damage_flash > 0.0 or fading or disc_t > 0.0 or wave_on or popping \
 			or (Game.game_time < CONTROLS_SEC and Game.game_time > CONTROLS_SEC - 6.0)
 	_fill_key()
 	if anim or _animating or _key != _last_key:
@@ -5102,18 +5110,49 @@ func _draw_hotbar(font: Font) -> void:
 		else:
 			draw_rect(r, Color(C_LINE, 0.22), false, 1.0)
 		var st: ItemStack = player.inv.get_slot(i)
+		# Только что попавший предмет подпрыгивает, ячейка на миг светлеет.
+		var pop: float = Motion.pop(1.0 - slot_pop[i] / SLOT_POP_TIME) if i < slot_pop.size() and slot_pop[i] > 0.0 else 0.0
+		if pop > 0.0:
+			draw_rect(r.grow(-2.0), Color(C_INTERACT, 0.3 * pop))
 		if not st.is_empty():
 			var tex: ImageTexture = DB.item_texture(st.id)
 			if tex:
 				var isz: float = roundf(r.size.x * 0.66)
-				draw_texture_rect(tex, Rect2(r.position + (r.size - Vector2(isz, isz)) * 0.5,
-						Vector2(isz, isz)), false)
+				draw_texture_rect(tex, Rect2(r.position + (r.size - Vector2(isz, isz)) * 0.5
+						- Vector2(0.0, Motion.px(SLOT_POP_PX * pop)), Vector2(isz, isz)), false)
 			if st.count > 1:
 				_text_outlined(font, Vector2(r.end.x - _tw(str(st.count), fs) - 3.0, r.end.y - 4.0), str(st.count), fs,
 						Color(C_LINE, 0.95))
 		if r.size.x >= SLOT_DIGIT_MIN:   # в узкой ячейке номер налез бы на значок
 			draw_string(font, r.position + Vector2(3, fs - 1), str((i + 1) % 10),
 					HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(C_INTERACT, 0.8) if sel else Color(C_LINE, 0.45))
+
+
+## Что прибавилось в хотбаре с прошлого кадра — та ячейка подпрыгивает. true — прыжок идёт.
+## Смена героя (новая сцена, сценарий) подскоков не даёт: сравнивать не с чем.
+func _update_slot_pop(delta: float) -> bool:
+	if player == null or not is_instance_valid(player):
+		return false
+	var n: int = int(player.inv.hotbar_size)
+	var fresh: bool = _slot_owner != player.get_instance_id() or _slot_seen.size() != n
+	if fresh:
+		_slot_owner = player.get_instance_id()
+		_slot_seen.resize(n)
+		slot_pop.resize(n)
+		slot_pop.fill(0.0)
+	var active: bool = false
+	for i in n:
+		var st: ItemStack = player.inv.get_slot(i)
+		var now: Vector2i = Vector2i(st.id, st.count) if not st.is_empty() else Vector2i(-1, 0)
+		if not fresh:
+			var was: Vector2i = _slot_seen[i]
+			if now.y > 0 and (now.x != was.x or now.y > was.y):
+				slot_pop[i] = SLOT_POP_TIME
+		_slot_seen[i] = now
+		if slot_pop[i] > 0.0:
+			slot_pop[i] = maxf(0.0, slot_pop[i] - delta)
+			active = true
+	return active
 
 
 ## Уголки-скобки опасности в четырёх углах экрана (ночь). Квадратные L-плечи.

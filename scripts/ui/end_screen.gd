@@ -38,6 +38,14 @@ var subtitle: String = ""
 var color: Color = Color.WHITE
 var stats: Array = []
 var t: float = 0.0
+## Звёзды итога: первая появляется через STAR_FIRST с, следующие — через STAR_STEP,
+## каждая вырастает за STAR_GROW. Звук — на пике подскока: картинка и звук по одним событиям.
+const STAR_FIRST: float = 0.4
+const STAR_STEP: float = 0.35
+const STAR_GROW: float = 0.25
+const STAR_PITCH: Array[float] = [1.0, 1.19, 1.41]
+## Сколько звёзд уже отзвенело на этом экране.
+var stars_rung: int = 0
 ## Экран смерти перед респауном: сколько секунд показывать (< 0 — финальный экран).
 var respawn_delay: float = -1.0
 ## Эпилог победы (абзацы через «\n»); пусто — обычный экран.
@@ -107,6 +115,7 @@ func show_end(p_title: String, p_subtitle: String, p_color: Color, p_stats: Arra
 	net_watch = ""
 	visible = true
 	t = 0.0
+	stars_rung = 0
 	fit()
 
 
@@ -151,7 +160,18 @@ func hide_end() -> void:
 func _process(delta: float) -> void:
 	if visible:
 		t += delta
+		_ring_stars()
 		queue_redraw()
+
+
+## Звон на пике подскока каждой полученной звезды, тон выше с каждой.
+func _ring_stars() -> void:
+	if stars < 0:
+		return
+	while stars_rung < 3 and t >= STAR_FIRST + STAR_STEP * float(stars_rung) + STAR_GROW * 0.5:
+		if stars_rung < star_marks.size() and bool(star_marks[stars_rung]):
+			Sfx.play("pickup", -6.0, STAR_PITCH[stars_rung])
+		stars_rung += 1
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -310,7 +330,7 @@ func _draw_stars(font: Font, a: float, y: float) -> float:
 	var labels: Array = ["пройдена", "без передышек", "быстрее %d:%02d" % [int(star_par) / 60, int(star_par) % 60]]
 	for i in 3:
 		var got: bool = i < star_marks.size() and bool(star_marks[i])
-		var appear: float = clampf((t - 0.4 - 0.35 * float(i)) / 0.25, 0.0, 1.0)
+		var appear: float = clampf((t - STAR_FIRST - STAR_STEP * float(i)) / STAR_GROW, 0.0, 1.0)
 		var pop: float = 1.0 + 0.35 * sin(appear * PI) if got else 1.0
 		var c: Vector2 = Vector2(cx + (float(i) - 1.0) * gap, y + size_px)
 		var pts: PackedVector2Array = _star_points(c, size_px * pop * (appear if got else 1.0),

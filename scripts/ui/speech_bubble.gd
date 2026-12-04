@@ -7,6 +7,8 @@ const FONT_SIZE: int = 7
 const LINE_H: float = 8.0
 ## Секунд, за которые облачко гаснет.
 const FADE: float = 0.4
+## Секунд, за которые облачко вырастает из хвостика (с небольшим перелётом).
+const GROW: float = 0.2
 const C_EDGE: Color = Color(0.16, 0.12, 0.16)
 const C_PAPER: Color = Color(1.0, 0.97, 0.9)
 const C_INK: Color = Color(0.2, 0.14, 0.18)
@@ -42,8 +44,10 @@ static func wrap(text: String, cols: int, max_lines: int = 0) -> PackedStringArr
 
 
 ## Рисует облачко на узле canvas: низ плашки на высоте bottom (px, в координатах узла),
-## хвостик смотрит вниз, к говорящему. alpha — 1 видно, 0 погасло.
-static func draw(canvas: CanvasItem, lines: PackedStringArray, bottom: float, alpha: float) -> void:
+## хвостик смотрит вниз, к говорящему. alpha — 1 видно, 0 погасло. grow — доля роста
+## от 0 до 1 (возраст облачка / GROW): плашка вырастает из хвостика, текст — когда выросла.
+static func draw(canvas: CanvasItem, lines: PackedStringArray, bottom: float, alpha: float,
+		grow: float = 1.0) -> void:
 	if lines.is_empty():
 		return
 	var font: Font = ThemeDB.fallback_font
@@ -52,9 +56,17 @@ static func draw(canvas: CanvasItem, lines: PackedStringArray, bottom: float, al
 		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
 	var h: float = LINE_H * float(lines.size()) + 4.0
 	var r: Rect2 = Rect2(-w * 0.5 - 3.0, bottom - h, w + 6.0, h)
-	canvas.draw_rect(r.grow(1.0), Color(C_EDGE, alpha))
-	canvas.draw_rect(r, Color(C_PAPER, alpha))
-	canvas.draw_rect(Rect2(-1.0, r.end.y, 3.0, 2.0), Color(C_PAPER, alpha))
+	var paper: Rect2 = r
+	if grow < 1.0:
+		# Рост от хвостика: низ плашки на месте, размер — целыми пикселями.
+		var s: float = lerpf(0.3, 1.0, Motion.back(grow))
+		var size: Vector2 = Vector2(Motion.px(r.size.x * s), Motion.px(r.size.y * s))
+		paper = Rect2(Motion.px(-size.x * 0.5), bottom - size.y, size.x, size.y)
+	canvas.draw_rect(paper.grow(1.0), Color(C_EDGE, alpha))
+	canvas.draw_rect(paper, Color(C_PAPER, alpha))
+	canvas.draw_rect(Rect2(-1.0, paper.end.y, 3.0, 2.0), Color(C_PAPER, alpha))
+	if grow < 0.8:
+		return
 	for k in lines.size():
 		canvas.draw_string(font, Vector2(r.position.x + 3.0, r.position.y + 2.0 + LINE_H * float(k + 1) - 1.0),
 				lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(C_INK, alpha))

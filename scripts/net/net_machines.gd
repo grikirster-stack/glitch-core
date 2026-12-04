@@ -406,6 +406,7 @@ func _on_add(sender: int, payload: PackedByteArray) -> void:
 		World.set_tile_raw(c.x, c.y, t)
 	if placed:
 		World.machines[c].load_state(d)
+		World.machines[c].seat()   # поставили при нас — та же посадка, что у хоста
 	else:
 		push_warning("СЕТЬ: постройка «%s» в %s не поставлена" % [kind, str(c)])
 
