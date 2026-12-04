@@ -1277,7 +1277,7 @@ class ExperimentSprite:
 		"wheel": {"spin": 0.0}, "frame": {"spin": 0.0, "flip": false}, "coil": {"magnet": -1.0, "turns": 5, "core": 0},
 		"ring": {"swing": 0.0, "cut": false}, "atom": {"n": 3, "speed": 0.25},
 		"drop": {"wet": 0.0}, "aurora": {"k": 1.0}, "screw": {"turn": 1}, "filament": {"heat": 0.0},
-		"globe": {},
+		"globe": {}, "trapeze": {"swing": 0.0, "flip": false, "dir": 0}, "paw": {},
 	}
 	const OUT := Color("#2A1E24")
 	const STEEL := Color("#C8CED8")
@@ -1295,6 +1295,8 @@ class ExperimentSprite:
 	var params: Dictionary = {}
 	var phase := 0.0  # обороты
 	var spin_now := 0.0
+	var sway_now := 0.0  # подвес trapeze: где провод сейчас и с какой скоростью идёт к swing
+	var sway_speed := 0.0
 
 	static func _number(v) -> bool:
 		return (v is int or v is float) and is_finite(float(v))
@@ -1325,11 +1327,14 @@ class ExperimentSprite:
 				"n": next[key] = maxi(0, int(value))
 				"turns": next[key] = clampi(int(value), 1, 9)
 				"core": next[key] = clampi(int(value), -1, 2)
+				"dir": next[key] = clampi(int(value), -1, 1)
 				"turn": next[key] = signf(value)
 				_: next[key] = value
 		if new_kind != kind:
 			phase = 0.0
 			spin_now = 0.0
+			sway_now = float(next.get("swing", 0.0))
+			sway_speed = 0.0
 		if new_kind == "frame" and e.has("angle"):
 			phase = fposmod(float(e.angle) / 360.0, 1.0)
 			if not e.has("spin"):
@@ -1352,6 +1357,11 @@ class ExperimentSprite:
 			"atom": turns = params.speed * dt
 			"screw": turns = params.turn * dt
 			"aurora": turns = 0.1 * dt
+			"trapeze":
+				# Маятник с затуханием: период около 0,7 с, успокаивается за полторы секунды.
+				sway_speed += (81.0 * (float(params.swing) - sway_now) - 5.0 * sway_speed) * dt
+				sway_now += sway_speed * dt
+				return
 			_: return
 		phase = fposmod(phase + turns, 1.0)
 
@@ -1362,6 +1372,8 @@ class ExperimentSprite:
 			result["angle"] = fposmod(snappedf(phase * 360.0, 0.01), 360.0)
 		if kind == "wheel":
 			result["spin_now"] = snappedf(spin_now, 0.001)
+		if kind == "trapeze":
+			result["swing_now"] = snappedf(sway_now, 0.001)
 		if kind == "aurora":
 			result["phase"] = snappedf(phase, 0.001)
 		return result
@@ -1378,6 +1390,8 @@ class ExperimentSprite:
 			"screw": _screw(cv)
 			"filament": _filament(cv)
 			"globe": _globe(cv)
+			"trapeze": _trapeze(cv)
+			"paw": _paw(cv)
 
 	static func _box(cv: PixelCanvas, rect: Rect2, color: Color) -> void:
 		cv.draw_rect(rect.grow(1), OUT)
@@ -1471,6 +1485,52 @@ class ExperimentSprite:
 				for j in pts.size():
 					pts[j].x += 2.0 * (layer + float(j) / (pts.size() - 1))
 				_stroke(cv, pts, AMBER if layer == 1 else COPPER, 2)
+
+	## Провод на подвесе в зазоре подковообразного магнита, вид вдоль провода. Северный полюс сверху
+	## (flip — снизу), зазор открыт вправо. swing: 1 — провод качнулся наружу, −1 — вглубь магнита;
+	## к новому swing провод идёт сам, как маятник: с перелётом и затухающими качаниями.
+	## dir — метка тока на торце провода: 1 — крестик (ток от зрителя), −1 — точка (к зрителю), 0 — без метки.
+	func _trapeze(cv: PixelCanvas) -> void:
+		var upper := BLUE if bool(params.get("flip", false)) else RED
+		var lower := RED if bool(params.get("flip", false)) else BLUE
+		var parts: Array[Rect2] = [Rect2(-18, -14, 6, 14), Rect2(-18, -14, 26, 6), Rect2(-18, 0, 6, 14), Rect2(-18, 8, 26, 6)]
+		for part in parts:
+			cv.draw_rect(part.grow(1), OUT)
+		for i in parts.size():
+			cv.draw_rect(parts[i], upper if i < 2 else lower)
+		cv.draw_rect(Rect2(-17, -13, 24, 1), upper.lightened(0.35))
+		cv.draw_rect(Rect2(-17, 9, 24, 1), lower.lightened(0.35))
+		_box(cv, Rect2(-8, -25, 22, 3), SHADE)
+		var pivot := Vector2(3, -22)
+		var wire := pivot + Vector2(0, 22).rotated(-0.5 * sway_now)
+		_stroke(cv, [pivot, wire], STEEL)
+		_disc(cv, wire, 3.5, COPPER)
+		var mark := wire.round()
+		var dir: int = int(params.get("dir", 0))
+		if dir > 0:
+			cv.draw_line(mark + Vector2(-2, -2), mark + Vector2(2, 2), OUT)
+			cv.draw_line(mark + Vector2(-2, 2), mark + Vector2(2, -2), OUT)
+		elif dir < 0:
+			cv.draw_rect(Rect2(mark - Vector2.ONE, Vector2(2, 2)), OUT)
+
+	## Левая лапа ладонью к зрителю для правила левой руки: четыре пальца вверх, большой — влево,
+	## крестик на подушечке — поле входит в ладонь. Стрелки тока и силы рисуют фигурами lines.
+	func _paw(cv: PixelCanvas) -> void:
+		var fur := Color("#5B5470")
+		var pad := Color("#F2A0B5")
+		_box(cv, Rect2(-4, 8, 9, 9), fur)
+		for i in 4:
+			_box(cv, Rect2(-7 + 4 * i, -12, 3, 11), fur)
+		_box(cv, Rect2(-15, 0, 10, 3), fur)
+		_disc(cv, Vector2(0.5, 3), 7, fur)
+		cv.draw_rect(Rect2(-7, -3, 15, 4), fur)
+		cv.draw_rect(Rect2(-8, 0, 4, 3), fur)
+		for i in 4:
+			cv.draw_rect(Rect2(-6 + 4 * i, -10, 1, 2), pad)
+		cv.draw_rect(Rect2(-13, 1, 2, 1), pad)
+		cv.draw_circle(Vector2(0.5, 4), 3.5, pad)
+		cv.draw_line(Vector2(-1, 2), Vector2(3, 6), OUT)
+		cv.draw_line(Vector2(-1, 6), Vector2(3, 2), OUT)
 
 	## Планета: океан, материки, полярные шапки и ось вращения сквозь полюса. Магнит внутри и линии
 	## поля рисуют поверх неё фигурой field_bar с angle.
