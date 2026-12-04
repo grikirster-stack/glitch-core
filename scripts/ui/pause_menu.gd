@@ -126,6 +126,8 @@ func open() -> void:
 	if visible or not can_pause():
 		return
 	Save.close_windows()   # инвентарь и журнал — прочь (предмет «в руке» — в инвентарь)
+	if UI.chat != null:
+		UI.chat.close()
 	if not Net.is_online():   # одиночная: мир стоит; в сети он идёт у всех
 		paused_tree = not get_tree().paused
 		get_tree().paused = true
