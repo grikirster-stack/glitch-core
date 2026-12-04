@@ -5789,3 +5789,197 @@ class T22:
 
 
 EPISODES["t22"] = T22
+
+
+# ------------------------------------------------------------------ T16. ЛЁД ТАЕТ, ГРАДУСНИК СТОИТ
+
+class T16:
+    """Загадка тающего льда. Лёд в стеклянном котле над горелкой, рядом градусник и график, который растёт
+    вместе с опытом: наклон, полка, наклон. Настоящее: лёд, котёл, горелка и один уголёк, который горит
+    22 с (Balance.FUEL). Постановка: температуры и таяния в игре нет — градусник (setup gauge) и график
+    (setup lines) ведёт режиссёр, лёд на воду меняет тоже он. Времена взяты по настоящим числам: нагреть
+    лёд на 20° — 42 кДж/кг, расплавить — 334, нагреть воду на 20° — 84, то есть 2, 16 и 4 секунды из 22."""
+
+    TITLE = ("Загадка тающего льда: градусник застыл", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ГРЕЕМ, А ОНО", "НЕ ГРЕЕТСЯ!")
+    POT, KIR_X, TIM_X = 362, 359, 360
+    BURN = 22.0                                # секунд горит один уголёк (Balance.FUEL)
+    T_ICE, T_END = -20, 20                     # градусы в начале и в конце
+    WARM_ICE, MELT, WARM_WATER = 2.0, 16.0, 4.0  # секунды: лёд до нуля, плавление, вода до двадцати
+    GX, ZERO_Y, PER_SEC, PER_DEG = 365.9, 36.8, 0.158, 0.07   # график: левый край, ряд нуля, клеток на секунду и на градус
+    TALL = {"cam": 37.4}
+    WIDE = {"cam": 36.4}
+    CENTER = 364.0
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, а лёд тает сразу, как его начнёшь греть?"),
+        "t01": ("t", "Кладу уголёк. Следи за градусником и за линией!"),
+        "n01": ("n", "Лёд греется: линия идёт вверх."),
+        "k02": ("k", "Я грею, а градусник заснул!"),
+        "n02": ("n", "Ноль градусов: лёд начал таять. Огонь горит, а температура стоит. Всё тепло уходит на то, "
+                     "чтобы разрушить кристалл льда."),
+        "n03": ("n", "Растаял! Теперь греется вода, и линия снова пошла вверх."),
+        "n04": ("n", "Посмотри на график: наклон, полка, наклон. Полка — это плавление. "
+                     "А когда вода замерзает, она отдаёт это тепло обратно."),
+        "n05": ("n", "Запомни: пока лёд тает, температура стоит на нуле. Тепло уходит на само плавление."),
+    }
+    CUT = [("старт", 0, "огонь", 0, {"hold": 2.5}), ("огонь", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Лёд в котле"), ("огонь", "Греем лёд"), ("заснул", "Градусник застыл на нуле"),
+                ("растаял", "Растаял — и снова вверх"), ("график", "Наклон, полка, наклон"), ("вывод", "Что запомнить")]
+    HOOK = ("заснул", -20, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, 8.0, {"rows": [
+            (0.9, "ice", "ЛЁД ТАЕТ ПРИ НУЛЕ", "", 0, (255, 255, 255)),
+            (2.4, "sun", "ПОКА ТАЕТ — ТЕМПЕРАТУРА СТОИТ", "", 0, (255, 216, 110)),
+            (4.6, "red", "ТЕПЛО УХОДИТ НА ПЛАВЛЕНИЕ", "", 0, (255, 255, 255))]}),
+    ]
+    PACK = {
+        "hook_text": ["ГРЕЕМ, А ОНО", "НЕ ГРЕЕТСЯ!"],
+        "hook_say": "Я грею, а градусник заснул!",
+        "hook_crop": (680, 420, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 1050, 1.1),
+        "shorts_cats": False,
+        "outro_title": "ТАЕТ — А ГРАДУСНИК СТОИТ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь загадку тающего льда. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ГРЕЕМ, А ОНО", "НЕ ГРЕЕТСЯ!"], "b": ["ГРАДУСНИК", "ЗАСНУЛ!"], "sticker": "0° И НИ С МЕСТА"},
+        "thumb_b_shift": 6.0,
+        "yt_title": "Греем лёд, а градусник стоит! Загадка тающего льда | Мур-Глитч",
+        "yt_alt": ["Почему лёд тает при нуле и температура не растёт",
+                   "Наклон, полка, наклон: график тающего льда"],
+        "yt_about": [
+            "Огонь горит, лёд греется — а градусник встал на нуле и ни с места! Тим и Кир в игре «Мур-Глитч» плавят "
+            "льдинку и рисуют график: куда уходит тепло, пока лёд тает?",
+            "Лёд, котёл, горелка и уголёк в ролике настоящие. Температуры и таяния в игре нет: градусник и график "
+            "нарисовали мы, а сколько длится каждый участок, посчитали по настоящим числам для льда и воды.",
+        ],
+        "yt_remember": ["лёд тает при нуле градусов;",
+                        "пока он тает, температура не растёт;",
+                        "всё тепло уходит на то, чтобы разрушить кристалл льда;",
+                        "замерзая, вода отдаёт это тепло обратно."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "лёд", "таяние",
+                    "плавление", "почему лёд тает при нуле", "температура плавления", "график плавления",
+                    "тепло", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #опыты",
+        "yt_home": "Положи в стакан несколько кубиков льда, налей немного воды и опусти градусник. Смотри каждые пять "
+                   "минут: пока лёд не растает, градусник будет стоять около нуля!",
+        "yt_shorts": "Греем лёд, а градусник заснул!",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        POT, GX = cls.POT, cls.GX
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        glass, steel = T.get("GLASS", T["STONE"]), T.get("STEEL", T["STONE"])
+        prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 18}, {"wait": 0.3}])
+        pot = [[x, y, glass] for x in (POT - 1, POT + 1) for y in (37, 38)] + [[POT, 39, steel]]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X)]}}, {"wait": 0.3},
+                 {"setup": {"set": pot}}, {"setup": {"set": [[POT, 38, T["ICE"]]], "build": [[POT, 41, "Burner", 3]]}},
+                 {"setup": {"machine_set": [[POT, 41, {"enabled": False}]]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, L["cam"]), zoom=3.4, smooth=0)
+
+        def point(sec, deg):
+            return [round(GX + 0.15 + sec * cls.PER_SEC, 3), round(cls.ZERO_Y - deg * cls.PER_DEG, 3)]
+
+        floor = cls.ZERO_Y - cls.T_ICE * cls.PER_DEG + 0.4       # ось времени чуть ниже самой холодной точки
+        axes = [{"id": "ax_t", "kind": "arrow", "color": "#F4EBD8", "pts": [[GX, floor], [GX, cls.ZERO_Y - 1.9]]},
+                {"id": "ax_s", "kind": "arrow", "color": "#F4EBD8", "pts": [[GX, floor], [GX + 3.85, floor]]},
+                {"id": "zero", "kind": "path", "color": "#8CD3FF", "pts": [[GX, cls.ZERO_Y], [GX + 3.7, cls.ZERO_Y]]}]
+        base = [{"at": [GX + 1.0, cls.ZERO_Y - 2.3], "text": "температура", "color": C_NOTE},
+                {"at": [GX + 2.7, floor + 0.45], "text": "время", "color": C_NOTE},
+                {"at": [POT + 0.5, 42.5], "text": "лёд в котле", "color": C_COLD}]
+        thermo = {"id": "t", "kind": "thermo", "at": [POT + 2.2, 36.9], "min": -30, "max": 40, "value": cls.T_ICE, "unit": "°",
+                  "label": "в котле", "color": "#5CC8FF"}
+        tim.act([{"setup": {"gauge": [thermo], "lines": axes, "tags": base}}])
+
+        def temp():
+            return round(float(((tim.status().get("film") or {}).get("gauges") or {}).get("t", -99)), 1)
+
+        S.note("в котле лёд", tile(tim, (POT, 38)) == T["ICE"], "градусник", temp())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Вопрос.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.2)
+        # 2. Один уголёк: лёд греется до нуля, тает при нуле, потом греется вода. График растёт вместе с опытом.
+        ack = tim.act([{"setup": {"machine_set": [[POT, 41, {"enabled": True, "fuel": [[I["COAL"], 1]]}]],
+                                  "gauge": [{"id": "t", "to": 0, "sec": cls.WARM_ICE}]}}, {"wait": 0.05}])
+        S.mark(tim, "огонь", ack)
+        start = ack["start_frame"]
+        S.say(tim, "n01", pause=0.0, block=False)
+        melted_at, said, trace = None, set(), []
+        total = cls.WARM_ICE + cls.MELT + cls.WARM_WATER
+
+        def curve(sec):
+            """Точки графика до секунды sec: наклон льда, полка плавления, наклон воды."""
+            pts = [point(0.0, cls.T_ICE)]
+            pts.append(point(min(sec, cls.WARM_ICE), cls.T_ICE * (1.0 - min(sec, cls.WARM_ICE) / cls.WARM_ICE)))
+            if sec > cls.WARM_ICE:
+                pts.append(point(min(sec, melted_at if melted_at is not None else sec), 0.0))
+            if melted_at is not None and sec > melted_at:
+                pts.append(point(sec, min(cls.T_END, cls.T_END * (sec - melted_at) / cls.WARM_WATER)))
+            return pts
+
+        while True:
+            ack = tim.act([{"wait": 0.35}])
+            sec = (ack["start_frame"] - start) / 30.0 + 0.35
+            setup = {"lines": [{"id": "curve", "kind": "path", "color": "#FFD86E", "pts": curve(min(sec, total + 0.5))}]}
+            if sec >= cls.WARM_ICE + 0.8 and "k02" not in said:
+                said.add("k02")
+                tim.act([{"setup": setup}])
+                mark = S.say(tim, "k02", pause=0.0, block=False)
+                S.mark(tim, "заснул", mark)
+                tags = base + [{"at": [GX + 2.0, cls.ZERO_Y - 0.45], "text": "тает: 0°", "color": C_COLD}]
+                tim.act([{"setup": {"tags": tags}}])
+                continue
+            if sec >= cls.WARM_ICE + 0.8 + S.dur["k02"] + 0.4 and "n02" not in said:
+                said.add("n02")
+                tim.act([{"setup": setup}])
+                S.say(tim, "n02", pause=0.0, block=False)
+                continue
+            if sec >= cls.WARM_ICE + cls.MELT - 0.9 and melted_at is None:    # с запасом на ход режиссёра
+                melted_at = sec
+                setup.update({"set": [[POT, 38, T["WATER"]]], "gauge": [{"id": "t", "to": cls.T_END, "sec": cls.WARM_WATER,
+                                                                         "color": "#FF6A4D"}],
+                              "tags": base[:2] + [{"at": [POT + 0.5, 42.5], "text": "вода в котле", "color": C_HOT},
+                                                  {"at": [GX + 2.0, cls.ZERO_Y - 0.45], "text": "тает: 0°", "color": C_COLD}]})
+                ack = tim.act([{"setup": setup}])
+                S.mark(tim, "растаял", ack)
+                S.say(tim, "n03", pause=0.0, block=False)
+                trace.append(["растаял на секунде", round(sec, 1), temp()])
+                continue
+            tim.act([{"setup": setup}])
+            if melted_at is not None and sec >= melted_at + cls.WARM_WATER + 0.6:
+                break
+            if sec > total + 8.0:
+                break
+        trace.append(["конец на секунде", round(sec, 1), temp()])
+        S.note("ход опыта", trace, "в котле вода", tile(tim, (POT, 38)) == T["WATER"])
+        tim.act([{"wait": max(0.3, S.dur["n03"] - cls.WARM_WATER)}])
+        # 3. График: наклон, полка, наклон.
+        ack = tim.act([{"setup": {"tags": base[:2] + [
+            {"at": [POT + 0.5, 42.5], "text": "вода в котле", "color": C_HOT},
+            {"at": [GX + 0.9, cls.ZERO_Y + 0.9], "text": "лёд", "color": C_COLD},
+            {"at": [GX + 2.0, cls.ZERO_Y - 0.45], "text": "полка: тает", "color": C_NOTE},
+            {"at": [GX + 3.1, cls.ZERO_Y - 1.5], "text": "вода", "color": C_HOT}]}}, {"wait": 0.05}])
+        S.mark(tim, "график", ack)
+        S.say(tim, "n04", pause=0.5)
+        figures = (tim.status().get("film") or {}).get("lines") or {}
+        S.note("фигур на графике", len(figures), "градусник", temp())
+        # 4. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["t16"] = T16
