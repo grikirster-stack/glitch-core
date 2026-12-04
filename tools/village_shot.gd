@@ -417,8 +417,10 @@ func _run() -> void:
 		elif _find == "graves":
 			# Могилки (Graves): витрина — все виды мест рядком, у каждой своя форма и украшение.
 			var sp3: Vector2i = world.world_to_cell(world.get("spawn_point"))
-			var kinds: Array = ["meadow", "snow", "mushroom", "cave", "deep", "water", "lava", "village", "camp"]
-			var causes: Array = ["fall", "shadow", "", "worm", "lava", "drown", "lava", "giant", "ninja"]
+			var kinds: Array = ["meadow", "snow", "mushroom", "cave", "deep", "water", "lava", "village", "camp",
+					"peak", "ash", "city"]
+			var causes: Array = ["fall", "shadow", "", "worm", "lava", "drown", "lava", "giant", "ninja",
+					"fall", "worm", "ninja"]
 			var list: Array = []
 			for k in kinds.size():
 				var gx: int = sp3.x + 24 + k * 3
@@ -426,7 +428,13 @@ func _run() -> void:
 						"coat": (k * 5) % 16, "day": 2 + k, "cause": causes[k], "kind": kinds[k],
 						"seed": 1000 + k * 7777, "flowers": k % 4, "life": 1 + k % 3, "depth": 12})
 			world.call("set_graves", list)
-			target = world.cell_to_world(Vector2i(sp3.x + 24 + 12, int(world.surface[sp3.x + 36]) - 2))
+			# Кусты и деревья под витриной прячем: камни видно целиком.
+			for p in world.get("plants"):
+				var gpx: float = (p as Node2D).global_position.x
+				if gpx > float((sp3.x + 22) * 16) and gpx < float((sp3.x + 26 + kinds.size() * 3) * 16):
+					(p as Node2D).visible = false
+			var mid3: int = sp3.x + 24 + (kinds.size() * 3) / 2
+			target = world.cell_to_world(Vector2i(mid3, int(world.surface[mid3]) - 2))
 		elif _find == "blocks":
 			# Сверка блоков: у лагеря — по столбику 2×3 каждого блока, который ставит игрок
 			# (все "tile:" предметы), над ровной землёй; под ними — земля мира.

@@ -455,8 +455,8 @@ var _mask_biome: String = "-"
 
 
 ## Маска дальнего плана FAR_W×FAR_H (низ — основание): холмы и даль края —
-## круглые кроны далёких деревьев (луг, Город), вершины (Снег, Горы), шляпки
-## грибов (Грибной лес), скалы-столбы (Адский край). 40 — холмы, 80/120 — два тона.
+## круглые кроны далёких деревьев (луг), крыши с трубами (Город), вершины (Снег, Горы),
+## шляпки грибов (Грибной лес), скалы-столбы (Адский край). 40 — холмы, 80/120 — два тона.
 func _bake_far(b: String = "") -> Image:
 	var img: Image = Image.create_empty(FAR_W, FAR_H, false, Image.FORMAT_L8)
 	img.fill(Color(0, 0, 0))
@@ -482,6 +482,15 @@ func _bake_far(b: String = "") -> Image:
 				Biomes.HELL:
 					img.fill_rect(Rect2i(x0, by - mh, sw, mh), v)
 					img.fill_rect(Rect2i(x0 - 3, by - mh - 4, sw + 6, 4), v)
+				Biomes.CITY:
+					# Далёкий дом: коробка, двускатная крыша ступенями и труба сбоку.
+					var hw: int = cw / 2 + 6
+					var hh: int = mh * 2 / 3
+					img.fill_rect(Rect2i(x0 - hw / 2, by - hh, hw, hh), v)
+					for k in 5:
+						var rw: int = hw + 4 - k * (hw + 4) / 5
+						img.fill_rect(Rect2i(x0 - rw / 2, by - hh - (k + 1) * 3, rw, 3), v)
+					img.fill_rect(Rect2i(x0 + hw / 4, by - hh - 20, 4, 12), v)
 				_:
 					# Далёкое дерево: короткий ствол и пышная круглая крона из кругов.
 					var r0: int = 8 + cw / 6

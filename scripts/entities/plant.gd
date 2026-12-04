@@ -221,10 +221,32 @@ func _draw() -> void:
 		var bb: Dictionary = PixelFlora.bush()
 		_shadow_live(30.0)
 		var bs: Vector2 = Vector2(roundf(sway * 0.5), 0.0)
-		draw_texture(bb["crown"], bb["at"] + bs)
+		# Куст — по краю: оттенок кроны, свои цветы и мелочь поверх (BiomeStyle.BUSHES).
+		var look: Dictionary = BiomeStyle.bush(World.biome)
+		var deco: String = String(look.get("deco", ""))
+		draw_texture(bb["crown"], bb["at"] + bs, look.get("tint", Color.WHITE))
+		if deco == "snow":
+			for cap in [Rect2(-9.0, -22.0, 8.0, 2.0), Rect2(2.0, -24.0, 9.0, 2.0), Rect2(-15.0, -17.0, 6.0, 2.0),
+					Rect2(10.0, -18.0, 6.0, 2.0)]:
+				draw_rect(Rect2((cap as Rect2).position + bs, (cap as Rect2).size), Color("#F6FAFF"))
+				draw_rect(Rect2((cap as Rect2).position + bs + Vector2(1.0, 2.0), Vector2((cap as Rect2).size.x - 2.0, 1.0)),
+						Color("#C4D8EC"))
 		var spots: Array = bb["flowers"]
 		for k in mini(fruit * 2, spots.size()):
-			PixelFlora.draw_flower(self, spots[k] + bs)
+			PixelFlora.draw_flower(self, spots[k] + bs, look.get("petal", Color("#F7B6CF")),
+					look.get("mid", Color("#FFD39A")))
+		if deco == "embers":
+			# Угольки тлеют в обугленных ветках и без цветов.
+			for e in [Vector2(-12.0, -10.0), Vector2(7.0, -14.0), Vector2(-3.0, -20.0), Vector2(13.0, -6.0)]:
+				draw_rect(Rect2((e as Vector2) + bs, Vector2(2.0, 2.0)), Color("#FF7A2A"))
+				draw_rect(Rect2((e as Vector2) + bs, Vector2(1.0, 1.0)), Color("#FFE27A"))
+		elif deco == "box":
+			# Городская клумба: кирпичный ящик, куст растёт из него.
+			draw_rect(Rect2(-14.0, -6.0, 28.0, 6.0), Color("#5A3428"))
+			draw_rect(Rect2(-13.0, -5.0, 26.0, 4.0), Color("#B5654A"))
+			draw_rect(Rect2(-13.0, -5.0, 26.0, 1.0), Color("#D08A6A"))
+			for bx in [-5.0, 4.0]:
+				draw_rect(Rect2(bx, -4.0, 1.0, 3.0), Color("#8E4A36"))
 		return
 	# Сакура и яблоня — по референсам детей (PixelFlora): ствол с ковром лепестков,
 	# крона-облако с ветками; плоды и падающие лепестки — поверх.

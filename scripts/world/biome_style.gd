@@ -17,7 +17,7 @@ const DESERT: String = "desert"
 
 ## Одёжка котиков биома: герой и товарищи, жители Мурграда, Большой Мур, двойник.
 ##   hat   — "ushanka" ушанка, "miner" каска с фонариком, "fire" огнеупорный шлем,
-##           "mushroom" грибная шляпка, "" — своя одёжка героя;
+##           "mushroom" грибная шляпка, "cap" кепка горожанина, "" — своя одёжка героя;
 ##   paws  — "mittens" варежки;
 ##   feet  — "valenki" валенки;
 ##   face  — "respirator" респиратор;
@@ -28,6 +28,8 @@ const OUTFITS: Dictionary = {
 		"why": "В Снегу холодно — котики в ушанках, варежках и валенках!"},
 	"mushroom": {"hat": "mushroom",
 		"why": "В Грибном лесу все носят грибные шляпки — от спор."},
+	"city": {"hat": "cap",
+		"why": "В Городе котиков все ходят в кепках — так заведено у горожан."},
 	"mountains": {"hat": "miner", "paws": "mittens",
 		"why": "В Горах тёмные пещеры — у котиков каски с фонариком."},
 	"hell": {"hat": "fire", "face": "respirator",
@@ -112,6 +114,22 @@ const PHANTOMS: Dictionary = {
 	"hell": {"hat": "horns", "spore": Color("#FF9A5C")},
 	DESERT: {"hat": "sand", "spore": Color("#F2B84A")},
 }
+
+
+## Цветочный куст края (Plant «bush»): tint — оттенок кроны (умножается на рисунок),
+## petal и mid — лепестки и серединка цветка, deco — мелочь поверх:
+##   "snow" снежные шапочки, "embers" тлеющие угольки, "box" клумба-ящик, "" — нет.
+## Без записи — зелёный куст Мурграда с розовыми цветами.
+const BUSHES: Dictionary = {
+	"city": {"tint": Color("#E6F2D0"), "petal": Color("#FFD84A"), "mid": Color("#FF8A5C"), "deco": "box"},
+	"mountains": {"tint": Color("#8FB8A8"), "petal": Color("#8FB0FF"), "mid": Color("#FFFFFF"), "deco": "snow"},
+	"hell": {"tint": Color("#6E4A44"), "petal": Color("#FF8A2A"), "mid": Color("#FFE27A"), "deco": "embers"},
+}
+
+
+## Куст края b ({} — как в Мурграде).
+static func bush(b: String) -> Dictionary:
+	return BUSHES.get(b, {})
 
 
 ## Одёжка котиков в биоме b ({} — своя одёжка, как в Мурграде).

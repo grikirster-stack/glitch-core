@@ -124,6 +124,8 @@ const RESP: Color = Color("#6E7884")         ## респиратор
 const RESP_D: Color = Color("#3A3F48")
 const SAND_LENS: Color = Color("#F2B84A")    ## очки от песка
 const SAND_STRAP: Color = Color("#5E4430")
+const CAP: Color = Color("#3E6FB0")          ## кепка горожанина
+const CAP_D: Color = Color("#2B4E80")
 ## Шапки, под которыми ушек не видно.
 const HATS_OVER_EARS: Array = ["ushanka", "miner", "fire"]
 
@@ -888,6 +890,12 @@ static func _draw_outfit(canvas: CanvasItem, outfit: Dictionary, f: int, hy: flo
 			_fill(canvas, [mirror(Rect2(-6.0, hy - 2.0, 12.0, 1.0), f)], FIRE_STRIPE)
 		"mushroom":
 			_mush_hat(canvas, f, hy, out)
+		"cap":
+			# Кепка горожанина: тулья между ушек, козырёк вперёд, пуговка на макушке.
+			_parts(canvas, [mirror(Rect2(-4.0, hy - 4.0, 8.0, 2.0), f), mirror(Rect2(-5.0, hy - 2.0, 10.0, 2.0), f),
+					mirror(Rect2(3.0, hy, 6.0, 1.0), f)],
+					[CAP, CAP, CAP_D], out)
+			_fill(canvas, [mirror(Rect2(-1.0, hy - 5.0, 2.0, 1.0), f)], CAP_D)
 	if String(outfit.get("eyes", "")) == "goggles":
 		# Очки от песка подняты на лоб: ремешок и два янтарных стекла.
 		_part(canvas, [mirror(Rect2(-6.0, hy + 1.0, 12.0, 1.0), f)], SAND_STRAP, out)

@@ -18,6 +18,9 @@ const TONES: Dictionary = {
 	"lava": ["#4A3A38", "#241A1A", "#6A5450", "#FF7A30"],
 	"village": ["#A86E44", "#7A4A2C", "#C89260", "#E03A5A"],
 	"camp": ["#C8C2B8", "#8A847C", "#ECE6DC", "#7FE6D2"],
+	"peak": ["#9CA3B4", "#6C7386", "#C8CEDC", "#F6FAFF"],
+	"ash": ["#4A3A38", "#241A1A", "#6A5450", "#FF7A30"],
+	"city": ["#BDB6C6", "#8A8496", "#E4DEEC", "#FFD84A"],
 }
 
 var rec: Dictionary = {}
@@ -98,8 +101,8 @@ func _paint() -> void:
 		_:
 			_stone(String(Graves.pick(rec, Graves.SHAPES, 3)))
 	_decor(String(Graves.pick(rec, Graves.DECOR, 5)))
-	# Травка у подножия (не в воде, лаве и глубине).
-	if kind() in ["meadow", "village", "camp", "mushroom"]:
+	# Травка у подножия (не в воде, лаве, глубине, снегу и пепле).
+	if kind() in ["meadow", "village", "camp", "mushroom", "city"]:
 		var grass: Color = Color("#9A72D0") if World.biome == Biomes.MUSHROOM else _tone(3) if kind() == "meadow" else Color("#7CC25A")
 		for gx in [-9, -6, 5, 8]:
 			cv.draw_rect(Rect2(float(gx), -4.0, 1.0, 2.0), grass)
@@ -161,14 +164,14 @@ func _stone(shape: String) -> void:
 	_engrave(face, String(Graves.pick(rec, Graves.ENGRAVE, 4)), dark)
 	# Особое по месту.
 	match kind():
-		"snow":
+		"snow", "peak":
 			# Снежная шапка лежит на верху формы.
 			var top: float = {"round": -25.0, "paw": -28.0, "cross": -27.0, "obelisk": -30.0,
 					"heart": -19.0, "fish": -21.0}.get(shape, -25.0)
 			var half: float = 2.0 if shape in ["cross", "obelisk"] else 5.0
 			cv.draw_rect(Rect2(-half, top, half * 2.0 + 1.0, 2.0), _tone(3))
 			cv.draw_rect(Rect2(-half + 1.0, top - 1.0, half * 2.0 - 1.0, 1.0), _tone(3))
-		"deep", "lava":
+		"deep", "lava", "ash":
 			# Жаркие трещины (цвет свечения — ночью горят).
 			var crack: Color = DB.pal("d_glow") if kind() == "deep" else Color("#FF7A30")
 			cv.draw_rect(Rect2(-3.0, -9.0, 1.0, 3.0), crack)
@@ -176,6 +179,13 @@ func _stone(shape: String) -> void:
 			cv.draw_rect(Rect2(2.0, -6.0, 1.0, 3.0), crack)
 		"camp":
 			cv.draw_rect(Rect2(-5.0, -8.0, 11.0, 1.0), DB.pal("hazard"))
+		"city":
+			# Кирпичный постамент — как клумбы у городских домов.
+			cv.draw_rect(Rect2(-9.0, -6.0, 19.0, 5.0), OUT)
+			cv.draw_rect(Rect2(-8.0, -5.0, 17.0, 3.0), Color("#B5654A"))
+			cv.draw_rect(Rect2(-8.0, -5.0, 17.0, 1.0), Color("#D08A6A"))
+			for bx in [-3.0, 3.0]:
+				cv.draw_rect(Rect2(bx, -4.0, 1.0, 2.0), Color("#8E4A36"))
 	# Бантик цвета котика.
 	var acc: Color = _accent()
 	cv.draw_rect(Rect2(-8.0, -20.0, 5.0, 4.0), OUT)
@@ -310,6 +320,12 @@ func _live() -> void:
 			var fl: float = sin(_t * 7.0) * 0.5 + 0.5
 			cv.draw_rect(Rect2(Vector2(-1.0, -32.0 - roundf(fl * 2.0)), Vector2(3, 4)), Color(1.0, 0.55 + 0.3 * fl, 0.2))
 			cv.draw_rect(Rect2(Vector2(0.0, -31.0 - roundf(fl * 2.0)), Vector2(1, 2)), Color("#FFE8A0"))
+		"ash":
+			# Искры поднимаются от тлеющего камня и гаснут.
+			for k4 in 3:
+				var up: float = fmod(_t * 0.45 + float(k4) * 0.37, 1.0)
+				cv.draw_rect(Rect2(Vector2(-5.0 + float(k4) * 4.0, -24.0 - up * 12.0).round(), Vector2(1, 1)),
+						Color(1.0, 0.55 + 0.3 * up, 0.2, 1.0 - up))
 		"camp":
 			if fmod(_t, 1.4) < 0.7:
 				cv.draw_rect(Rect2(Vector2(4, -16), Vector2(1, 1)), Color.WHITE)

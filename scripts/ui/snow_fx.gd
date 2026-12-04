@@ -14,7 +14,7 @@ var _spores: Array = []
 var _flies: Array = []
 var _t: float = 0.0
 var _fade: float = 0.0
-## Погода сейчас: "snow", "spores" или "" (по биому мира).
+## Погода сейчас: "snow", "flurry" (редкий снежок), "spores", "embers" или "" (по биому мира).
 var mode: String = ""
 
 
@@ -42,6 +42,8 @@ static func mode_of(b: String) -> String:
 			return "spores"
 		Biomes.HELL:
 			return "embers"   # Адский край: искры и пепел поднимаются от лавы
+		Biomes.MOUNTAINS:
+			return "flurry"   # Горы: редкий снежок с вершин, втрое реже снегопада
 	return ""
 
 
@@ -74,7 +76,7 @@ func _process(delta: float) -> void:
 	visible = _fade > 0.0
 	if not visible:
 		return
-	if mode == "snow":
+	if mode == "snow" or mode == "flurry":
 		for f in _flakes:
 			f[1] = fmod(float(f[1]) + float(f[2]) * delta, 1.0)
 			f[0] = fposmod(float(f[0]) - 0.02 * delta + sin(_t * 1.3 + float(f[4])) * 0.01 * delta, 1.0)
@@ -92,8 +94,9 @@ func _night() -> float:
 
 func _draw() -> void:
 	var sz: Vector2 = size
-	if mode == "snow":
-		for f in _flakes:
+	if mode == "snow" or mode == "flurry":
+		for i in range(0, _flakes.size(), 3 if mode == "flurry" else 1):
+			var f: Array = _flakes[i]
 			var s: float = float(f[3]) * 2.0
 			var c: Color = Color(1.0, 1.0, 1.0, (0.55 + 0.15 * float(f[3])) * _fade)
 			var p: Vector2 = Vector2(float(f[0]) * sz.x, float(f[1]) * sz.y).round()
