@@ -8,7 +8,7 @@ extends ScenarioBase
 ## Четыре проверки (#225, дыра приёмки #229):
 ## 1) порядок N — клавиша погашена до сигнала;
 ## 2) порядок R — та же перезагрузка, тот же null, если гасить после сигнала;
-## 3) переход N — настоящая перезагрузка, дальше глава «Огонь»;
+## 3) переход N — настоящая перезагрузка, дальше вторая глава;
 ## 4) R — новая попытка той же главы; тап «дальше» — как N.
 
 
@@ -72,11 +72,11 @@ func _transition() -> void:
 	var seed0: int = int(_live().get("seed_value"))
 	var session0: Dictionary = Net.session.duplicate(true)
 	var old_id: int = _live().get_instance_id()
-	var m: Mission = Campaign.start(_live(), "dig")
+	var m: Mission = Campaign.start(_live(), "postcard")
 	if m == null:
-		ok("глава «Копай» создана", false)
+		ok("первая глава создана", false)
 		return
-	ok("глава «Копай» создана", Game.mission == m)
+	ok("первая глава создана", Game.mission == m)
 	Game.set_state(Game.State.WON)
 	await wait(0.2)
 	var es: Node = _live().get("end_screen")
@@ -91,8 +91,8 @@ func _transition() -> void:
 	await wait_until(func() -> bool:
 		return runner.scene != null and runner.scene.get_instance_id() != old_id, 5.0)
 	var m2 = Game.mission
-	ok("после перехода глава «Огонь»", m2 != null and is_instance_valid(m2)
-			and String(m2.id) == "fire",
+	ok("после перехода вторая глава", m2 != null and is_instance_valid(m2)
+			and String(m2.id) == "post_radio",
 			"id=%s" % (String(m2.id) if m2 != null else "нет главы"))
 	# Уборка: чужие сценарии прогона идут дальше — мир и глава как до перехода.
 	if m2 != null and is_instance_valid(m2):
@@ -115,9 +115,9 @@ func _tap_next() -> void:
 	var seed0: int = int(_live().get("seed_value"))
 	var session0: Dictionary = Net.session.duplicate(true)
 	var old_id: int = _live().get_instance_id()
-	var m: Mission = Campaign.start(_live(), "dig")
+	var m: Mission = Campaign.start(_live(), "postcard")
 	if m == null:
-		ok("глава «Копай» для тапа создана", false)
+		ok("первая глава для тапа создана", false)
 		return
 	Game.set_state(Game.State.WON)
 	await wait(0.2)
@@ -137,8 +137,8 @@ func _tap_next() -> void:
 	await wait_until(func() -> bool:
 		return runner.scene != null and runner.scene.get_instance_id() != old_id, 5.0)
 	var m2 = Game.mission
-	ok("тап «дальше» ведёт в главу «Огонь»",
-			m2 != null and is_instance_valid(m2) and String(m2.id) == "fire",
+	ok("тап «дальше» ведёт в вторую главу",
+			m2 != null and is_instance_valid(m2) and String(m2.id) == "post_radio",
 			"id=%s" % (String(m2.id) if m2 != null else "нет главы"))
 	_restore(m2, seed0, session0)
 

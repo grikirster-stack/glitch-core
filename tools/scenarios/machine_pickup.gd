@@ -1,10 +1,10 @@
-extends "res://tools/scenarios/campaign_common.gd"
+extends ScenarioBase
 ## Забор своей машины — явная команда, не удар и не копка.
 ## ПК: [X] по клетке. Телефон: тап по плашке «Забрать» в нижней трети.
 ## ЛКМ и короткий тап по миру машину не снимают.
 ##
 ## Проверки: ПКМ поставил горелку не туда → [X] забрал и выбрал предмет →
-## поставил в нужную клетку; глава «Огонь» не считает горелку вне метки;
+## поставил в нужную клетку;
 ## постоянная машина и полный сундук остаются; смеситель забирается так же;
 ## с предметом в руке подсказка забора видна, ЛКМ по машине говорит «нажми X»,
 ## удержание ПКМ со сдвигом курсора ставит одну машину, а не две;
@@ -16,7 +16,11 @@ func run() -> void:
 	player.invuln = 1.0e9
 	clear_input()
 	await _free_play()
-	await _campaign()
+	# Чистый мир и пустые руки перед следующей частью.
+	runner.reset_world()
+	for i in player.inv.slots.size():
+		player.inv.slots[i] = ItemStack.new()
+	player.invuln = 1.0e9
 	await _permanent_and_chest()
 	await _mixer()
 	await _full_hand()
@@ -80,57 +84,6 @@ func _free_play() -> void:
 	ok("поставил в нужную клетку", _kind_at(right) == "Burner", str(right))
 	ok("старой горелки нет", not World.machines.has(wrong))
 	_erase(right)
-
-
-# --------------------------------------------------------------- КАМПАНИЯ
-
-func _campaign() -> void:
-	var m: Mission = start_chapter("fire")
-	ok("глава «Огонь» началась", m != null and m.id == "fire", str(m))
-	if m == null:
-		return
-	var mark: Vector2i = m.call("mark")
-	var wrong: Vector2i = mark + Vector2i(-3, 0)
-	# Горелку в главе собирают сами (ADR-005 § 13); здесь она уже сделана.
-	player.inv.add(IDs.I.BURNER, 1)
-	ok("метка пуста", World.get_tile_v(mark) == IDs.T.AIR and not World.machines.has(mark),
-			str(mark))
-	World.set_tile(wrong.x, wrong.y, IDs.T.AIR)
-	stand_at_cell(wrong + Vector2i(2, 1))
-	player.inv.selected = _slot(IDs.I.BURNER)
-	aim(World.cell_to_world(wrong))
-	await wait(0.15)
-	press_mouse(MOUSE_BUTTON_RIGHT)
-	await wait(0.35)
-	release_mouse(MOUSE_BUTTON_RIGHT)
-	await wait(0.4)
-	ok("горелка стоит не на метке", _kind_at(wrong) == "Burner" and not World.machines.has(mark))
-	# Последняя задача этапа — «Поставь горелку у входа» (до неё — накопать и сделать).
-	var place_goal: Dictionary = m.goals[m.goals.size() - 1] if not m.goals.is_empty() else {}
-	ok("этап 1 не засчитан", m.stage == 0 and int(place_goal.get("have", -1)) == 0,
-			"этап %d, %d/%d" % [m.stage, int(place_goal.get("have", -1)), int(place_goal.get("need", -1))])
-	var hinted: bool = await wait_until(func() -> bool:
-		return String(m.hint).contains("забери и поставь"), 2.0)
-	ok("подсказка — забери и поставь на метку", hinted, "«%s»" % m.hint)
-
-	aim(World.cell_to_world(wrong))
-	hold(KEY_X)
-	await wait(0.2)
-	release(KEY_X)
-	await wait(0.2)
-	ok("[X] забрал горелку главы", not World.machines.has(wrong)
-			and player.inv.selected_stack().id == IDs.I.BURNER)
-	stand_at_cell(mark + Vector2i(2, 1))
-	aim(World.cell_to_world(mark))
-	await wait(0.15)
-	press_mouse(MOUSE_BUTTON_RIGHT)
-	await wait(0.35)
-	release_mouse(MOUSE_BUTTON_RIGHT)
-	var advanced: bool = await wait_stage(1, 2.0)
-	ok("горелка на метке → этап 1/1 и дальше", advanced and m.stage >= 1
-			and _kind_at(mark) == "Burner", "этап %d" % m.stage)
-	end_chapter()
-	clear_input()
 
 
 # ----------------------------------------- ПОСТОЯННАЯ И ПОЛНЫЙ СУНДУК

@@ -25,7 +25,6 @@ const TIMEOUT_MS: int = 60000
 ## часть и упереть её в лимит шага CI (12 мин). Устаревшие числа тоже вредят: при
 ## прежних оценках третья часть шла 12 мин, первая — 9,5.
 const CI_SECONDS: Dictionary = {
-	"campaign_nights": 182,
 	"night_autopilot": 174,
 	"press": 163,
 	"place_all": 125,
@@ -36,13 +35,11 @@ const CI_SECONDS: Dictionary = {
 	"night_defended_3": 47,
 	"night_siege_3": 47,
 	"fluid_pools": 44,
-	"campaign_light_5": 44,
 	"touch_build": 37,
 	"cheap_win": 36,
 	"rocket": 35,
 	"spore_bed": 32,
 	"guide_chain": 32,
-	"campaign_input": 30,
 	"worm": 28,
 	"fire_worm_lava": 9,
 	"logic_blocks": 15,
@@ -61,10 +58,8 @@ const CI_SECONDS: Dictionary = {
 	"machine_pickup": 23,
 	"beam_solar": 23,
 	"fireworks": 22,
-	"campaign": 21,
 	"orchard": 21,
 	"sky_secret": 19,
-	"campaign_light_late": 17,
 	"cat_mobs": 15,
 	"room_parts": 15,
 	"blueprint_order": 14,
@@ -391,12 +386,6 @@ const REGISTRY: Dictionary = {
 		"title": "забор машины",
 		"desc": "[X] и тап по плашке «Забрать» снимают свою машину и дают поставить её заново",
 	},
-	"campaign_nights": {
-		"file": "campaign_nights.gd",
-		"title": "ночи глав: баланс",
-		"timeout_ms": 420000,
-		"desc": "ночи «Цвета» и «Солнце» — пассивный и активный бот: врагов, пик, давление, мин. hp, итог",
-	},
 	"dawn_regrow": {
 		"file": "dawn_regrow.gd",
 		"title": "рассвет восстанавливает мир",
@@ -634,23 +623,8 @@ const REGISTRY: Dictionary = {
 		"desc": "ESC: окна, потом пауза (мир стоит); хардкор — серо и «не сохранён»; сохранить → меню → «Продолжить» — смена, инвентарь, позиция те же"},
 	# --- Кампания «Свет» (ADR-005 § 9, #177). Старый campaign.gd остаётся файлом. ---
 	# #311: «Огонь» и «Цвета» обычным вводом ПК и телефона.
-	"campaign_input": {"file": "campaign_input.gd", "title": "главы «Огонь» и «Цвета» обычным вводом",
-		"timeout_ms": 180000,
-		"desc": "носик горелки и рубильник прожектора через обработчики игрока; линза — отдельное действие"},
 	"first_flight": {"file": "first_flight.gd", "title": "Первый рейс Мурграда", "timeout_ms": 180000,
 		"desc": "Пять глав, обе дороги для груза, совместимый снимок, возврат к журналу и посадка в Снегу."},
-	"campaign": {"file": "campaign_light.gd", "title": "кампания «Свет»: главы 1–2",
-		"timeout_ms": 180000,
-		"desc": "«Копай» и «Огонь»: бот проходит каждую за ≤ 120 с, цель на карточке ≤ 6 слов, победа и профиль"},
-	"campaign_shaft": {"file": "campaign_shaft.gd", "title": "ствол шахты кампании", "timeout_ms": 120000,
-		"desc": "бот падает по центру ствола до штольни и поднимается прыжками по всем площадкам на кромку у базы"},
-	# Главы «Свет» 3–4 (#178). Главы 1–2 (#177) регистрирует campaign_light.gd.
-	"campaign_light_late": {"file": "campaign_light_late.gd", "title": "главы «Свет» 3–4",
-		"timeout_ms": 180000,
-		"desc": "зеркало доводит луч до подвала, цвета сводят жёлтый в маяк; каждая глава ≤ 120 с"},
-	# Главы «Свет» 5–6 (#179). 1–4 — campaign_light.gd и campaign_light_late.gd.
-	"campaign_light_5": {"file": "campaign_light_5.gd", "title": "главы «Свет» 5–6", "timeout_ms": 180000,
-		"desc": "«Солнце» и «Радуга»: бот проходит каждую за ≤ 120 с; шесть глав подряд — когда 1–4 уже влиты"},
 	# --- Свет: горелка и луч (ADR-005, #164) ---
 	"beam_burner": {"file": "beam_burner.gd", "title": "горелка и луч", "timeout_ms": 90000,
 		"desc": "уголь даёт красный луч на 24 клетки, стена обрывает, уголь прогорает за 22 с, сундук кормит, поворот уводит луч; замер rebuild"},

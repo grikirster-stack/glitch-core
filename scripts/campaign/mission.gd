@@ -3,7 +3,7 @@ extends Node
 ## Глава кампании: готовая база на сиде Campaign.SEED, задачи по этапам, свои волны
 ## фантомов и итог главы (ADR-004).
 ##
-## Наследник (scripts/campaign/missions/) задаёт в _init() описание (id, chapter,
+## Наследник (FirstFlight) задаёт описание (id, chapter,
 ## title, brief, teaches) и переопределяет:
 ##   build()       — достроить базу поверх мира сида (CampaignBase.build + своё);
 ##   kit()         — стартовый набор героя [[id предмета, число], …];
@@ -327,41 +327,6 @@ func wave(kind: String, vent: Vector2i, after: float, harmless: bool = false) ->
 	_waves.append({"t": after, "kind": kind, "vent": vent, "harmless": harmless})
 
 
-## Одно безвредное эхо у базы. Вентиляция лагеря стоит в свете лампы: телеграф
-## оттуда выпускает эхо сразу в бегство, и за кадр его уже нет. Тёмной нет —
-## ставим эхо в воздух у входа, оно само подходит к свету и отступает.
-func _spawn_echo(after: float) -> void:
-	var vent: Vector2i = _dark_vent()
-	if vent.x >= 0 and World.light_at(vent) <= 0.55:
-		wave("echo", vent, after, true)
-		return
-	_echo_direct = true
-	_echo_in = after
-
-
-## Вентиляция у лагеря, в клетке которой света меньше порога бегства эха.
-## Нет тёмной — ближайшая к центру.
-func _dark_vent() -> Vector2i:
-	var b: Vector2i = World.beacon_cell
-	var best: Vector2i = Vector2i(-1, -1)
-	var bd: int = 1 << 30
-	var dark: Vector2i = Vector2i(-1, -1)
-	var dd: int = 1 << 30
-	for v in World.vents:
-		var d: int = absi(v.x - b.x) + absi(v.y - b.y)
-		if d < bd:
-			bd = d
-			best = v
-		if d > 40:
-			continue
-		if World.light_at(v) > 0.55:
-			continue
-		if d < dd:
-			dd = d
-			dark = v
-	return dark if dark.x >= 0 else best
-
-
 func _tick_waves(delta: float) -> void:
 	if _waves.is_empty():
 		return
@@ -459,27 +424,6 @@ func heroes_have(id_item: int) -> int:
 	var n: int = 0
 	for h in heroes():
 		n += h.inv.count_of(id_item)
-	return n
-
-
-## Сколько предмета id в сундуке (null — 0).
-static func chest_has(c, id_item: int) -> int:
-	if c == null or not is_instance_valid(c):
-		return 0
-	var n: int = 0
-	for s in c.slots:
-		if not s.is_empty() and s.id == id_item:
-			n += s.count
-	return n
-
-
-## Сколько построек вида kind в мире.
-static func machines_of(kind: String) -> int:
-	var n: int = 0
-	for c in World.machines:
-		var m = World.machines[c]
-		if is_instance_valid(m) and not m.is_queued_for_deletion() and String(m.kind) == kind:
-			n += 1
 	return n
 
 

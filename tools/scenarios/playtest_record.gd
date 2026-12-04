@@ -2,13 +2,13 @@ extends "res://tools/scenarios/campaign_common.gd"
 ## Запись живого прогона (#318) и звёзды глав (ADR-005 § 12.2).
 ## PlaytestLog в сценариях сам не включается — ставим его руками и смотрим файл:
 ## цель карточки, простой ≥ 20 с, гибель, итог главы со звёздами.
-## Звёзды: глава «Зеркало» проходится быстро и без гибели — три; профиль хранит лучшее.
+## Звёзды: первая глава рейса проходится быстро и без гибели — три; профиль хранит лучшее.
 
 
 func run() -> void:
 	player.invuln = 1.0e9
-	var m: Mission = start_chapter("mirror")
-	ok("глава «Зеркало» для записи", m != null)
+	var m: Mission = start_chapter("postcard")
+	ok("первая глава рейса для записи", m != null)
 	if m == null:
 		finish()
 		return
@@ -35,9 +35,9 @@ func run() -> void:
 	ok("звёзды: пройдена, без гибели — нет", marks.size() == 3 and bool(marks[0]) and not bool(marks[1]),
 			str(marks))
 	ok("звёзд столько, сколько условий", m.stars == m.star_count() and m.stars >= 1, str(m.stars))
-	ok("лучшее в профиле", int(Profile.read_stars().get("mirror", 0)) >= m.stars,
+	ok("лучшее в профиле", int(Profile.read_stars().get("postcard", 0)) >= m.stars,
 			str(Profile.read_stars()))
-	ok("рекорд не перезаписывается меньшим", not Profile.write_best_stars("mirror", 0))
+	ok("рекорд не перезаписывается меньшим", not Profile.write_best_stars("postcard", 0))
 	var es = scene.get("end_screen")
 	ok("экран итога показывает звёзды", es != null and int(es.stars) == m.stars
 			and (es.star_marks as Array).size() == 3, "звёзд %d" % (int(es.stars) if es != null else -1))

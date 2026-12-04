@@ -19,13 +19,12 @@
 | `chat_shot.gd` | кадры чата (docs/chat.md): облачка над котиками и строки HUD — `docs/img/shots/chat_world.png`, окно чата — `chat_panel.png`, окно на телефоне — `chat_phone.png` (`--touch --size=1600x720 --ui-scale=2`). Сессию игра поднимает сама (`--mp-host=порт --mp-bind=127.0.0.1 --chat=text`), товарищей изображают герои без клиентов. Окно за экраном |
 | `now_card_shot.gd` | кадр карточки «Сейчас» (#160): `docs/img/shots/now_card.png`. Headless не рисует — окно за экраном, `timeout 120` (см. ниже) |
 | `freeplay_goal_shot.gd` | кадр карточки свободной цели (#212): `docs/img/shots/freeplay_goal.png`. Окно за экраном, `timeout 120` |
-| `chapter_light_shot.gd` | кадр старта главы «Копай» (#177): `docs/img/shots/chapter_light_1.png`. Окно за экраном, `timeout 120`. Кадр главы «Зеркало» (`chapter_light_3.png`) снимает соседний прогон той же зоны, не этот скрипт |
 | `ui_scale_test.gd` | размер интерфейса (#159): умолчание от экрана в мм на «телефоне 6,1″» и «мониторе 24″», профиль, раскладка HUD без наездов при 100/150/200/250 % (в том числе с тач-кнопками), панели в экран, шрифты не мельче `UI.FONT.small`; секция `== Размер интерфейса ==` в `--test` |
 | `ui_audit_shot.gd` | кадры всего интерфейса забега для глаз: HUD в начале, днём и ночью, рюкзак, дневник, тетрадь схем, пауза, навыки, передышка, победа — одним прогоном. Размер окна задаёт холст, `--touch` — сенсорную раскладку, `--ui-scale` — размер интерфейса; рядом с кадрами ложится `sizes.txt` с коэффициентами окон и кеглями в мм. ПК: `--resolution 1280x720 … -- --ui-scale=1 --out=res://.work/ui_audit/pc/`; телефон лёжа: `--resolution 1920x864 --touch … -- --ui-scale=2.5 --out=…/phone/`. Окно за экраном, сам выходит (≤ 60 с). Разбор кадров — `docs/audit-2026-12.md`, раздел 9 |
 | `house_gallery.gd` | лист домиков Мурграда для глаз: улицы нескольких миров и краёв рядом — видно, разные ли дома и узнаётся ли хозяин (`docs/cats.md`). Окно не нужно: фасады запекаются в картинку. `--headless --script res://tools/house_gallery.gd -- --biomes=meadow,snow,mountains --seeds=31337,808 --sky` пишет `docs/img/shots/house_variety.png`; `--signatures` печатает чертежи вместо облика — сверить, что правка рисунка не сдвинула двери и окна. Сами правила облика проверяет сценарий `village` |
 | `menu_test.gd` | профиль, параметры вида и главное меню (ADR-002, MP-B, #87): ники, профиль туда-обратно, `Look` ↔ `u16`, тапы по меню, «Одиночная игра» из меню; замер `Avatar.draw` |
 | `llm_play.gd`, `llm_session.py` | управление героем из внешнего процесса и покадровая запись. Контракт в `docs/llm-agent.md`. В CI сценарии `llm_seam` и `craft` проверяют игровой ввод, `llm_smoke.py` проверяет файловый обмен и движение двух игроков на хосте |
-| `scenarios/` | ботовые сценарии игры, запуск флагом `--scenario` из `scripts/main.gd` (кампания — `campaign`, `campaign_shaft`; сеть — `mp_campaign`) |
+| `scenarios/` | ботовые сценарии игры, запуск флагом `--scenario` из `scripts/main.gd` (кампания — `first_flight`; сеть — `--mp-scenario`, например `mp_first_flight`) |
 | `campaign_map.gd` | ASCII-карта окрестностей базы для проектирования глав кампании (ADR-004): `godot --headless --path . -- --map-dump --seed=31337 [--mission=siege] [--map-rect=x0,y0,x1,y1]` |
 | `ore_census.gd` | перепись руды для баланса (ADR-005): клеток и жил каждой руды, размеры жил, глубина: `godot --headless --path . -- --ore-census --seed=31337`. `--days=N` — ещё N рассветов без разведки (отрастание в тумане, #174). Столбец старого бура скрипт ещё печатает, в игре его нет |
 | `endless_shot.gd` | кадр экрана победы с кнопкой «Остаться на планете»: окно за экраном, PNG `docs/img/shots/endless.png` |
@@ -418,8 +417,6 @@ godot --headless --path . --script res://tools/save_test.gd
 
 ### Луч и горелка (ADR-005 § 4–5, #164)
 
-* `campaign_light_late` (`-- --scenario=campaign_light_late`) — главы «Свет» 3–4:
-  бот доводит луч до подвала и сводит жёлтый в маяк, каждая за ≤ 120 с
 * `beam_burner` (`-- --scenario=beam_burner`) — горелка с углём бьёт красным на 24 клетки
   (25-я пуста), свет на 10-й ≥ 1, стена на 8-й обрывает луч, через 22 с гаснет, сундук
   рядом отдаёт уголь сам, `turn()` уводит луч. Печатает мкс `Beams.rebuild()` на 20
@@ -445,21 +442,6 @@ godot --headless --path . --script res://tools/save_test.gd
 
 Кадр `docs/img/shots/beam_diagonal.png` — `tools/beam_diagonal_shot.gd`, окно за экраном:
 `timeout 120 godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 --windowed --position -10000,-10000 --resolution 1280x720 --script res://tools/beam_diagonal_shot.gd -- --seed=31337`.
-
-### Интересность: бот-ребёнок и ночи глав (ADR-005 § 9.1, § 12.1)
-
-```
-godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
-      --script res://tools/kid_playtest.gd -- --play=all
-godot --headless --path . -- --scenario=campaign_nights --seed=31337
-```
-
-* `tools/kid_playtest.gd` — проходит главы вводом героя (как ребёнок по карточке) и пишет
-  `.work/kid/play/pace.md`: длина, первое действие и первое новое, нажатий в минуту,
-  простой подряд (цель «жди», врагов рядом нет), пауза между новыми целями, кривая
-  напряжения по 10 с. Пороги — ADR-005 § 12.1. Окно нужно (крафт кликом по панели).
-* `campaign_nights` — ночи «Цвета», «Солнце», «Радуга»: пассивный бот проигрывает или
-  кончает с hp ≤ 40, активный выигрывает; врагов не меньше 8 (финал — 15).
 
 ### Приёмка мастерской (ADR-006, #318)
 
