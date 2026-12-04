@@ -390,10 +390,11 @@ func set_tags(list: Array) -> void:
 				"color": Color(String(e.get("color", "#FFFFFF"))), "t": 0.0})
 
 
-## Приборы: список {id, kind, at: [x, y], min, max, value, to, sec, unit, label, color}
+## Приборы: список {id, kind, at: [x, y], min, max, value, to, sec, unit, label, color, scale}
 ## или false — убрать все. Запись с тем же id меняет прибор, а не создаёт второй.
 ## kind: thermo — столбик; dial — стрелка; compass — value в градусах от «вверх»;
 ## leaves — раскрытие листочков 0…1. to и sec — плавный ход к значению за время игры.
+## scale — размер компаса (1 — обычный); у крупного компаса по ободу деления.
 func set_gauges(list) -> void:
 	if not (list is Array) or (list as Array).is_empty():
 		gauges.clear()
@@ -402,7 +403,8 @@ func set_gauges(list) -> void:
 		var id: String = String(e.get("id", "g"))
 		var fresh: bool = not gauges.has(id)
 		var g: Dictionary = gauges.get(id, {"kind": "thermo", "at": Vector2.ZERO, "min": 0.0, "max": 100.0,
-				"value": 0.0, "to": 0.0, "rate": 0.0, "unit": "", "label": "", "color": Color("#FF6A4D"), "t": 0.0})
+				"value": 0.0, "to": 0.0, "rate": 0.0, "unit": "", "label": "", "color": Color("#FF6A4D"), "t": 0.0,
+				"scale": 1.0})
 		for k in ["kind", "unit", "label"]:
 			if e.has(k):
 				g[k] = String(e[k])
@@ -413,6 +415,8 @@ func set_gauges(list) -> void:
 			g["at"] = Vector2(float(e["at"][0]) * 16.0, float(e["at"][1]) * 16.0)
 		if e.has("color"):
 			g["color"] = Color(String(e["color"]))
+		if e.has("scale"):
+			g["scale"] = clampf(float(e["scale"]), 0.5, 4.0)
 		if e.has("value"):
 			g["value"] = float(e["value"])
 			g["to"] = float(e["value"])
@@ -784,13 +788,20 @@ func _draw_gauge(font: Font, g: Dictionary) -> void:
 			_plate(font, c + Vector2(0.0, 20.0), num + String(g["unit"]), Color.WHITE, a)
 			below = 29.0
 		"compass":
-			draw_circle(c, 12.0, ink)
-			draw_circle(c, 11.0, paper)
+			var size: float = float(g.get("scale", 1.0))
+			var rim: float = 12.0 * size
+			draw_circle(c, rim, ink)
+			draw_circle(c, rim - 1.0, paper)
+			if size > 1.0:
+				for i in 8:
+					var tick: Vector2 = Vector2.UP.rotated(TAU * float(i) / 8.0)
+					draw_line(c + tick * (rim - 1.0 - (3.0 if i % 2 == 0 else 1.5) * size), c + tick * (rim - 1.0), ink, 1.0)
 			var ca: float = deg_to_rad(v)
 			var cd: Vector2 = Vector2(sin(ca), -cos(ca))
-			draw_line(c, c + cd * 9.0, Color(0.9, 0.25, 0.2, a), 2.5)
-			draw_line(c, c - cd * 9.0, Color(0.3, 0.5, 0.9, a), 2.5)
-			draw_circle(c, 1.5, ink)
+			draw_line(c, c + cd * 9.0 * size, Color(0.9, 0.25, 0.2, a), 2.5 * size)
+			draw_line(c, c - cd * 9.0 * size, Color(0.3, 0.5, 0.9, a), 2.5 * size)
+			draw_circle(c, 1.5 * size, ink)
+			below = rim + 10.0
 		"leaves":
 			draw_line(c + Vector2(0.0, -10.0), c + Vector2(0.0, 2.0), ink, 2.0)
 			draw_circle(c + Vector2(0.0, -14.0), 4.5, ink)
