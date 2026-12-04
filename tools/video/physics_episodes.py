@@ -6600,3 +6600,205 @@ class E23:
 
 
 EPISODES["e23"] = E23
+
+
+# ------------------------------------------------------------------ E15. ОТ ЧЕГО ЗАВИСИТ СОПРОТИВЛЕНИЕ
+class E15:
+    """Длинный, тонкий, медный: от чего зависит сопротивление. На стенде два «провода» из блоков: сверху образец
+    (медь, три клетки), снизу провод, который меняется на глазах — растёт в длину, становится толще, из медного
+    превращается в железный. Настоящее: блоки проводов стоят в мире, рычаг Тим включает сам. Постановка: тока в
+    игре нет — провод перестраивает режиссёр (setup set), он же ведёт стрелку (setup gauge), бегущие линии
+    (setup lines) и подписи. Числа согласованы: батарейка 18 В, клетка медного провода — 1 Ом, клетка железного —
+    6 Ом (у железа сопротивление почти в шесть раз больше), вдвое толще — вдвое меньше."""
+
+    TITLE = ("От чего зависит сопротивление", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ДЛИННЕЕ ПРОВОД —", "СЛАБЕЕ ТОК!")
+    TIM_X, LEVER, KIR_X = 359, 360, 369
+    X0 = 362                                    # левый край обоих проводов
+    BASE = 3                                    # клеток в образце
+    LONG = 6                                    # клеток в длинном проводе
+    TEST_ROW = 40
+    VOLTS = 18.0
+    IRON_TIMES = 6.0                            # во сколько раз клетка железа «труднее» клетки меди
+    # Образец в вертикали стоит выше: там облачка реплик уже и выше, они закрывали его.
+    TALL = {"cam": 37.4, "dial": [367.6, 33.6], "ref_row": 34}
+    WIDE = {"cam": 38.3, "dial": [357.6, 42.7], "ref_row": 37}
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, почему провода делают из меди, а не из железа? И почему одни тонкие, а другие толстые?"),
+        "t01": ("t", "У каждого провода своё сопротивление. Сверху образец, а нижний будем менять. Включаю ток!"),
+        "n01": ("n", "Сначала длина. Провод стал вдвое длиннее — зарядам вдвое дольше пробираться. "
+                     "Сопротивление выросло вдвое, и ток вдвое упал."),
+        "k02": ("k", "Чем длиннее, тем труднее!"),
+        "n02": ("n", "Теперь толщина. Провод вдвое толще — дорога для зарядов шире. "
+                     "Сопротивление вдвое меньше, а ток вдвое больше."),
+        "k03": ("k", "Так вот зачем чайнику и плите толстые провода!"),
+        "n03": ("n", "И материал. Меняем медь на железо: длина и толщина те же, а сопротивление почти в шесть раз больше."),
+        "k04": ("k", "Ток еле течёт! Вот почему провода медные."),
+        "n04": ("n", "Запомни: сопротивление больше у длинного провода и у тонкого. А ещё оно зависит от материала: "
+                     "медь проводит ток лучше железа."),
+    }
+    CUT = [("старт", 0, "ток", 0, {"hold": 2.5}), ("ток", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Почему провода разные"), ("ток", "Образец и опытный провод"), ("длина", "Длина"),
+                ("толщина", "Толщина"), ("материал", "Медь или железо"), ("вывод", "Что запомнить")]
+    HOOK = ("растёт", 10, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n04", 0.0, 10.0, {"rows": [
+            (0.9, "red", "ДЛИННЕЕ — СОПРОТИВЛЕНИЕ БОЛЬШЕ", "", 0, (255, 255, 255)),
+            (3.2, "ice", "ТОЛЩЕ — СОПРОТИВЛЕНИЕ МЕНЬШЕ", "", 0, (255, 255, 255)),
+            (6.0, "sun", "МЕДЬ ПРОВОДИТ ЛУЧШЕ ЖЕЛЕЗА", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ДЛИННЕЕ ПРОВОД —", "СЛАБЕЕ ТОК!"],
+        "hook_say": "Вдвое длиннее — и ток упал вдвое!",
+        "hook_crop": (640, 430, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 1050, 1.1),
+        "shorts_cats": False,
+        "outro_title": "ДЛИНА, ТОЛЩИНА, МАТЕРИАЛ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, от чего зависит сопротивление провода. Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ДЛИННЕЕ ПРОВОД —", "СЛАБЕЕ ТОК!"], "b": ["МЕДЬ ИЛИ", "ЖЕЛЕЗО?"], "sticker": "ТОК УПАЛ!"},
+        "thumb_b_shift": 40.0,
+        "yt_title": "Почему провода медные и толстые? Сопротивление | Мур-Глитч",
+        "yt_alt": ["Длинный, тонкий, железный: от чего зависит сопротивление провода",
+                   "Медь или железо: какой провод лучше проводит ток"],
+        "yt_about": [
+            "Почему провода делают из меди, а не из железа? Почему у чайника провод толстый, а у наушников — тонкий? "
+            "Тим и Кир в игре «Мур-Глитч» берут один провод и меняют его на глазах: делают длиннее, толще, а потом "
+            "железным — и смотрят, что показывает стрелка.",
+            "Провода из блоков и рычаг в ролике настоящие. Тока в игре нет: провод перестраивали мы, стрелку прибора, "
+            "бегущие линии и числа тоже нарисовали мы.",
+        ],
+        "yt_remember": ["чем длиннее провод, тем больше сопротивление;",
+                        "чем толще провод, тем сопротивление меньше;",
+                        "сопротивление зависит от материала: медь проводит лучше железа;",
+                        "поэтому провода медные, а для сильного тока — толстые."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "электричество",
+                    "сопротивление", "от чего зависит сопротивление", "почему провода медные", "медь и железо",
+                    "сила тока", "проводник", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #электричество",
+        "yt_home": "Найди дома со взрослыми два провода: от зарядки телефона и от чайника. Какой толще? "
+                   "Подумай почему. Провода в розетке не трогай.",
+        "yt_shorts": "Длиннее провод — слабее ток! Почему?",
+        "yt_playlist": "Физика с котиками: электричество",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        copper, iron, air = T.get("COPPER_BLOCK", T["STONE"]), T.get("IRON_BLOCK", T["STONE"]), T["AIR"]
+        X0, ROW, REF_ROW = cls.X0, cls.TEST_ROW, L["ref_row"]
+        prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 18}, {"wait": 0.3}])
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X)]}}, {"wait": 0.3},
+                 {"setup": {"set": [[X0 + i, REF_ROW, copper] for i in range(cls.BASE)]
+                                   + [[X0 + i, ROW, copper] for i in range(cls.BASE)],
+                            "build": [[cls.LEVER, 41, "Lever"]]}},
+                 {"setup": {"machine_set": [[cls.LEVER, 41, {"on": False}]]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, L["cam"]), zoom=3.4, smooth=0)
+
+        def lever_on():
+            return bool(((tim.status().get("panel") or {}).get("levers") or {}).get(f"{cls.LEVER},41"))
+
+        def ohms(length, thick, iron_cells):
+            """Сопротивление нижнего провода: клетка меди — 1 Ом, железа — в IRON_TIMES раз больше, двойная — вдвое меньше."""
+            return sum((cls.IRON_TIMES if i < iron_cells else 1.0) / (2.0 if i < thick else 1.0) for i in range(length))
+
+        def num(value):
+            return f"{value:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+
+        def shape(length, thick, iron_cells, name, powered=True, sec=0.4):
+            """Перестроить нижний провод и показать его сопротивление и ток (ток — только при включённом рычаге)."""
+            cells = []
+            for i in range(cls.LONG):
+                metal = iron if i < iron_cells else copper
+                cells.append([X0 + i, ROW, metal if i < length else air])
+                cells.append([X0 + i, ROW - 1, metal if i < min(length, thick) else air])
+            r = ohms(length, thick, iron_cells)
+            amps = cls.VOLTS / r if powered else 0.0
+            ref_amps = cls.VOLTS / cls.BASE if powered else 0.0
+            mid = X0 + length / 2.0
+            y = ROW + (0.0 if thick else 0.5)
+            lines = [] if not powered else [
+                {"id": "ref", "kind": "path", "color": "#FFE08A", "flow": 0.6 + 0.3 * ref_amps, "grow": 0.4,
+                 "pts": [[X0, REF_ROW + 0.5], [X0 + cls.BASE, REF_ROW + 0.5]]},
+                {"id": "test", "kind": "path", "color": "#FFE08A", "flow": 0.6 + 0.3 * amps, "grow": 0.0,
+                 "pts": [[X0, y], [X0 + length, y]]}]
+            tags = [{"at": [X0 + cls.BASE / 2.0, REF_ROW + 1.45], "text": f"образец: {num(cls.BASE)} Ом", "color": C_NOTE},
+                    {"at": [mid, ROW + 1.45], "text": f"{name}: {num(r)} Ом", "color": C_HOT if r > cls.BASE else C_COLD if r < cls.BASE else C_NOTE}]
+            ack = tim.act([{"setup": {"set": cells, "gauge": [{"id": "a", "to": round(amps, 2), "sec": sec}],
+                                      "lines": lines if lines else [], "tags": tags}}, {"wait": 0.05}])
+            return ack, round(r, 2), round(amps, 2)
+
+        dial = {"id": "a", "kind": "dial", "at": L["dial"], "min": 0, "max": 12, "value": 0, "unit": " А",
+                "label": "ток в нижнем", "color": "#4DA3FF"}
+        tim.act([{"setup": {"gauge": [dial]}}])
+        shape(cls.BASE, 0, 0, "медь", powered=False)
+        S.note("провода на месте", [tile(tim, (X0, REF_ROW)) == copper, tile(tim, (X0, ROW)) == copper], "рычаг", lever_on())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Вопрос. Тим включает ток: оба провода одинаковые — 3 Ом, 6 А.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t01"] - 1.2)}, {"use": [cls.LEVER, 41], "key": 69}, {"wait": 0.3}])
+        if not lever_on():
+            S.note("рычаг включил режиссёр", cls.LEVER)
+            tim.act([{"setup": {"machine_set": [[cls.LEVER, 41, {"on": True}]]}}])
+        ack, r, amps = shape(cls.BASE, 0, 0, "медь")
+        S.mark(tim, "ток", ack)
+        S.note("включено: рычаг, Ом, А", lever_on(), r, amps)
+        tim.act([{"wait": 1.6}])
+        # 2. Длина: провод растёт с трёх клеток до шести — ток падает с 6 до 3 А.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "длина", ack)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": 1.6}])
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "растёт", ack)
+        for length in range(cls.BASE + 1, cls.LONG + 1):
+            _ack, r, amps = shape(length, 0, 0, "длиннее", sec=0.4)
+            tim.act([{"wait": 0.4}])
+        S.note("длинный: Ом, А, блок на месте", r, amps, tile(tim, (X0 + cls.LONG - 1, ROW)) == copper)
+        tim.act([{"wait": max(0.5, S.dur["n01"] - 5.4)}])
+        S.say(tim, "k02", pause=0.4)
+        # 3. Толщина: снова три клетки, потом второй ряд — ток растёт до 12 А.
+        ack, r, amps = shape(cls.BASE, 0, 0, "медь", sec=0.6)
+        S.mark(tim, "толщина", ack)
+        S.say(tim, "n02", pause=0.0, block=False)
+        tim.act([{"wait": 1.8}])
+        for thick in range(1, cls.BASE + 1):
+            _ack, r, amps = shape(cls.BASE, thick, 0, "толще", sec=0.5)
+            tim.act([{"wait": 0.7}])
+        S.note("толстый: Ом, А, второй ряд на месте", r, amps, tile(tim, (X0, ROW - 1)) == copper)
+        tim.act([{"wait": max(0.5, S.dur["n02"] - 6.0)}])
+        S.say(tim, "k03", pause=0.4)
+        # 4. Материал: тот же провод, клетка за клеткой из железа — ток падает до 1 А.
+        ack, r, amps = shape(cls.BASE, 0, 0, "медь", sec=0.6)
+        S.mark(tim, "материал", ack)
+        S.say(tim, "n03", pause=0.0, block=False)
+        tim.act([{"wait": 2.2}])
+        for iron_cells in range(1, cls.BASE + 1):
+            _ack, r, amps = shape(cls.BASE, 0, iron_cells, "железо", sec=0.5)
+            tim.act([{"wait": 0.7}])
+        S.note("железный: Ом, А, железо на месте", r, amps, tile(tim, (X0, ROW)) == iron)
+        tim.act([{"wait": max(0.5, S.dur["n03"] - 6.4)}])
+        S.say(tim, "k04", pause=0.4)
+        # 5. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n04", pause=1.2)
+        S.note("в конце: рычаг", lever_on())
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["e15"] = E15
