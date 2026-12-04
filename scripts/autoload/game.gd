@@ -1752,6 +1752,7 @@ func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 	if hero.has_method("tell"):
 		hero.tell("%s Шуршит %s." % [String(st.get("tip", "")), "справа" if at.x > hc.x else "слева"],
 				Color(0.95, 0.85, 1.0))
+	WormPets.introduce(hero)   # первый червь — слово о приручении и рецепты норы
 	return w
 
 

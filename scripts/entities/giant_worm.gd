@@ -17,11 +17,17 @@ extends CatMob
 ## Считает хост: голова движется, тело — колечки по следу головы (и у клиента: строка
 ## сети — только голова, Msg.MOBS вид WORM).
 ##
+## Приручение (docs/worms.md, этап 1): червь чует лакомство в лапе героя (WormPets.TREATS,
+## ближе PET_SMELL) — подползает и ждёт, не кусает. E рядом — угостить: сердечко. Три
+## сердечка — уползает жить в свободную нору героя (WormBurrow.adopt). Удар или свет
+## отнимают сердечко; не угостили за PET_SNIFF с — обижается и снова кусает. Сердечки
+## клиенту идут двумя флагами строки: F_HEARTS — единица, F_SLEEP — двойка.
+##
 ## В каждом биоме червь свой (BiomeStyle.WORMS): Ледяной в Снегу (сосульки на колечках),
 ## Грибной в Грибном лесу (грибочки), Каменный в Горах (грызёт и камень), Огненный в
 ## Адском краю (плавает в лаве), Песчаный в Дюнах (ныряет в песчаник), Трубный в Городе.
 
-enum St { WANDER, HUNT, BITE, RECOIL, SINK }
+enum St { WANDER, HUNT, BITE, RECOIL, SINK, EAT }
 
 const BODY: Color = Color("#C9779E")
 const BODY_D: Color = Color("#8E4A72")
@@ -65,6 +71,17 @@ var _glow: Node2D = null
 var _route: Array[Vector2i] = []
 var _route_t: float = 0.0
 var _route_goal: Vector2i = Vector2i(-1, -1)
+## Приручение: сердечки (0…PET_HEARTS), кто угощал последним.
+var hearts: int = 0
+var _friend: Node2D = null
+## Не кусает: жуёт, сыт или чует лакомство, с.
+var _calm_t: float = 0.0
+var _eat_t: float = 0.0
+## Сколько уже ждёт угощения; обиделся — столько не верит лакомству.
+var _sniff_t: float = 0.0
+var _tease_t: float = 0.0
+var _heart_cd: float = 0.0
+var _smell_said: bool = false
 
 
 static func create(at: Vector2, seed: int) -> GiantWorm:
@@ -109,6 +126,7 @@ func _physics_process(delta: float) -> void:
 			dir = moved.normalized()
 		var was: int = state
 		state = St.SINK if (flags & F_FREED) != 0 else (St.BITE if (flags & F_WINDUP) != 0 else St.HUNT)
+		hearts = (1 if (flags & F_HEARTS) != 0 else 0) + (2 if (flags & F_SLEEP) != 0 else 0)
 		if state != was and (state == St.SINK or state == St.BITE):
 			_t = 0.0   # уползает в глубину — колечки сжимаются с начала, как у хоста
 		_glow.queue_redraw()
@@ -117,6 +135,9 @@ func _physics_process(delta: float) -> void:
 	_bite_cd = maxf(0.0, _bite_cd - delta)
 	_heard_t = maxf(0.0, _heard_t - delta)
 	_shield_t = maxf(0.0, _shield_t - delta)
+	_calm_t = maxf(0.0, _calm_t - delta)
+	_tease_t = maxf(0.0, _tease_t - delta)
+	_heart_cd = maxf(0.0, _heart_cd - delta)
 	match state:
 		St.SINK:
 			_t += delta
@@ -127,6 +148,8 @@ func _physics_process(delta: float) -> void:
 			return
 		St.BITE:
 			_bite_tick(delta)
+		St.EAT:
+			_eat_tick(delta)
 		St.RECOIL:
 			_wander_t -= delta
 			if _wander_t <= 0.0:
@@ -142,6 +165,25 @@ func _physics_process(delta: float) -> void:
 ## Слушает и решает, куда ползти: на шум героя, иначе — гуляет.
 func _think(delta: float) -> void:
 	var hero: Node2D = _hear()
+	var treat: Node2D = _smell()
+	if treat != null:
+		# Чует лакомство: подползает и ждёт угощения, не кусает — но недолго.
+		hero = treat
+		_calm_t = maxf(_calm_t, 0.5)
+		_sniff_t += delta
+		if not _smell_said and treat.has_method("tell"):
+			_smell_said = true
+			treat.tell("%s принюхивается к лакомству! Подойди и нажми E — угости." % worm_name(),
+					Color(1.0, 0.85, 0.9))
+		if _sniff_t > Balance.PET_SNIFF:
+			_sniff_t = 0.0
+			_tease_t = Balance.PET_TEASE
+			_calm_t = 0.0
+			_smell_said = false
+			if treat.has_method("tell"):
+				treat.tell("%s не дождался угощения и сердится!" % worm_name(), Color(1.0, 0.6, 0.5))
+	else:
+		_sniff_t = maxf(0.0, _sniff_t - delta)
 	if hero != null:
 		target_pos = hero.global_position
 		_heard_t = 4.0
@@ -154,12 +196,18 @@ func _think(delta: float) -> void:
 		if not _light_said and hero != null and hero.has_method("tell"):
 			_light_said = true
 			hero.tell("%s щурится от света и уползает! Фонари его отпугивают." % worm_name(), Color(0.85, 0.95, 1.0))
+		if hearts > 0 and _heart_cd <= 0.0:
+			hearts -= 1   # свет пугает и почти ручного: сердечко пропало
+			_heart_cd = Balance.PET_HEART_LOSS_CD
 		state = St.RECOIL
 		_wander_t = 1.0
 		return
 	if state == St.HUNT and target_pos.is_finite():
 		var to: Vector2 = target_pos - global_position
-		if hero != null and to.length() < 18.0 and _bite_cd <= 0.0:
+		if _calm_t > 0.0:
+			if to.length() < 30.0:
+				return   # спокоен и уже рядом: ждёт угощения
+		elif hero != null and to.length() < 18.0 and _bite_cd <= 0.0:
 			state = St.BITE
 			_t = 0.0
 			_sound("power", -6.0, 0.4)
@@ -261,6 +309,87 @@ func _hear() -> Node2D:
 			best_d = d
 			best = h
 	return best
+
+
+## Герой с лакомством в лапе ближе PET_SMELL (null — никого, или червь обижен и не верит).
+func _smell() -> Node2D:
+	if _tease_t > 0.0:
+		return null
+	var best: Node2D = null
+	var best_d: float = Balance.PET_SMELL
+	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+	for h in heroes:
+		if h == null or not is_instance_valid(h) or bool(h.get("dead")):
+			continue
+		var inv = h.get("inv")
+		if inv == null:
+			continue
+		var sel: ItemStack = inv.selected_stack()
+		if sel == null or sel.is_empty() or not WormPets.is_treat(sel.id):
+			continue
+		var d: float = (h as Node2D).global_position.distance_to(global_position)
+		if d < best_d:
+			best_d = d
+			best = h
+	return best
+
+
+## E у червя с лакомством в лапе (хост и одиночная): угостить. Строка — что сказать герою.
+## Последнее угощение не тратится, пока у героя нет свободной норы.
+func feed(by: Node2D) -> String:
+	if by == null or not is_instance_valid(by) or not alive or state == St.SINK:
+		return ""
+	var inv = by.get("inv")
+	var sel: ItemStack = inv.selected_stack() if inv != null else null
+	if sel == null or sel.is_empty() or not WormPets.is_treat(sel.id):
+		return "%s любит вкусненькое: возьми в лапу %s — и E." % [worm_name(), WormPets.TREATS_TEXT]
+	if state == St.EAT:
+		return "%s ещё жуёт. Подожди!" % worm_name()
+	WormPets.introduce(by)
+	var mine: WormBurrow = WormPets.home_of(by)
+	if mine != null and WormPets.owned(by) >= Balance.PET_MAX:
+		return "У тебя уже есть ручной червь — %s. Он живёт в норе." % mine.worm_name()
+	if hearts >= Balance.PET_HEARTS - 1:
+		if WormPets.world_full():
+			return "В этом мире уже слишком много ручных червей."
+		if WormPets.free_burrow(by) == null:
+			return "%s почти твой друг, но ему негде жить! Сделай нору, поставь её — и угости ещё раз." % worm_name()
+	inv.remove_id(sel.id, 1)
+	hearts = mini(hearts + 1, Balance.PET_HEARTS)
+	_friend = by
+	state = St.EAT
+	_eat_t = Balance.PET_EAT_TIME
+	_calm_t = Balance.PET_EAT_TIME + Balance.PET_CALM_TIME
+	_sniff_t = 0.0
+	_sound("pickup", -6.0, 0.6)
+	if hearts >= Balance.PET_HEARTS:
+		return "Ням-ням! Три сердечка — %s теперь твой друг!" % worm_name()
+	return "Ням! Сердечко %d из %d. Угости ещё!" % [hearts, Balance.PET_HEARTS]
+
+
+## Жуёт угощение. Дожевал третье — уползает жить в нору героя.
+func _eat_tick(delta: float) -> void:
+	_eat_t -= delta
+	if _eat_t > 0.0:
+		return
+	state = St.WANDER
+	if hearts < Balance.PET_HEARTS:
+		return
+	var home: WormBurrow = null
+	if _friend != null and is_instance_valid(_friend):
+		home = WormPets.free_burrow(_friend)
+	if home == null:
+		hearts = Balance.PET_HEARTS - 1   # нору сняли, пока жевал: ждёт новую
+		return
+	home.adopt(_friend, rng.randi())
+	alive = false
+	state = St.SINK
+	_t = 0.0
+	_sound("cat_meow", -8.0, 1.6)
+	Game.worm_defeated()   # до рассвета новый дикий червь не придёт
+	if _friend.has_method("tell"):
+		_friend.tell("%s уполз в твою нору. Теперь его зовут %s! Поставь рядом кормушку и ящик запроса."
+				% [worm_name(), home.worm_name()], Color(0.75, 1.0, 0.7))
 
 
 func _bite_tick(delta: float) -> void:
@@ -387,6 +516,10 @@ func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 	hp -= amount
 	hurt_t = 0.25
 	_shield_t = Balance.WORM_HIT_SHIELD
+	# Ударили — обиделся: сердечко пропало, лакомству пока не верит.
+	hearts = maxi(0, hearts - 1)
+	_calm_t = 0.0
+	_sniff_t = 0.0
 	dir = (global_position - from).normalized()
 	if hp > 0.0:
 		_hits_taken += 1
@@ -435,6 +568,11 @@ func _update_flags() -> void:
 		flags |= F_HURT
 	if state == St.SINK:
 		flags |= F_FREED
+	# Сердечки приручения — двумя битами (у червя «сон» и «сердечки» иначе не заняты).
+	if (hearts & 1) != 0:
+		flags |= F_HEARTS
+	if (hearts & 2) != 0:
+		flags |= F_SLEEP
 
 
 ## Взмах попадает и по голове, и по любому колечку тела: ребёнок бьёт по червю, а не
@@ -516,6 +654,8 @@ func _draw() -> void:
 		cv.draw_circle(m, 4.0, MOUTH)
 		for o in [Vector2(-2, -3), Vector2(1, -3), Vector2(-2, 2), Vector2(1, 2)]:
 			draw_rect(Rect2(m + o, Vector2(1, 1)), TOOTH)
+	elif state == St.EAT:
+		cv.draw_circle(m, 2.0 + roundf(absf(sin(_t * 9.0))), MOUTH)
 	else:
 		cv.draw_rect(Rect2(m + Vector2(-2.0, 0.0), Vector2(4.0, 1.0)), MOUTH)
 	var side: Vector2 = Vector2(-face.y, face.x)
@@ -523,6 +663,9 @@ func _draw() -> void:
 		var a0: Vector2 = (hd - face * 2.0 + side * 3.0 * s).round()
 		var a1: Vector2 = (a0 - face * 4.0 + side * (3.0 + wig) * s + Vector2(0.0, -3.0)).round()
 		cv.draw_line(a0, a1, OUT, 1.0)
+	# Сердечки приручения — рядком над головой.
+	for h in hearts:
+		_heart(Vector2(-3.0 - float(hearts - 1) * 4.0 + float(h) * 8.0, -22.0))
 
 
 ## Украшение колечка k биома (BiomeStyle.WORMS deco): сосульки снизу у Ледяного,

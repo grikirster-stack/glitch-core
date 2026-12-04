@@ -531,6 +531,11 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.BLINKER, "Мигалка", Color("#FFB24A"), "lamp", 10, "machine:Blinker")
 	_add_item_def(IDs.I.DISPENSER, "Раздатчик", Color("#8E9AA8"), "mixer", 10, "machine:Dispenser")
 	_add_item_def(IDs.I.NEURON, "Нейрон", Color("#7E6BB0"), "mixer", 10, "machine:Neuron")
+	# Ручной червь (docs/worms.md, этап 1): нора — дом червя, кормушка — его еда, ящик
+	# запроса — куда он носит груз (сундук с образцом).
+	_add_item_def(IDs.I.WORM_BURROW, "Нора червя", Color("#8A6A50"), "cat_bed", 5, "machine:WormBurrow")
+	_add_item_def(IDs.I.WORM_FEEDER, "Кормушка", Color("#A86E44"), "storage", 5, "machine:WormFeeder")
+	_add_item_def(IDs.I.REQUEST_BOX, "Ящик запроса", Color("#A86E44"), "chest", 5, "machine:RequestBox")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -672,6 +677,11 @@ func _build_recipes() -> void:
 	# Нейрон (пакет 4): медь — «провода», стекло — глазок, кристалл — «память» весов. Поздний
 	# «чип»: первый дарит Звездочёт за кодовый замок, рецепт — когда чип побывал в руках.
 	_recipe(IDs.I.NEURON, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "chip")
+	# Ручной червь (docs/worms.md): строки появляются, когда герой впервые встретил червя
+	# (WormPets.introduce помечает нору виденной). Дёшево: главное — приручить и кормить.
+	_recipe(IDs.I.WORM_BURROW, 1, {IDs.I.LOG: 4, IDs.I.CLAY: 6}, "hand", 0.0, "", "worm")
+	_recipe(IDs.I.WORM_FEEDER, 1, {IDs.I.LOG: 3, IDs.I.STONE: 2}, "hand", 0.0, "", "worm")
+	_recipe(IDs.I.REQUEST_BOX, 1, {IDs.I.LOG: 4, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "worm")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -713,6 +723,11 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 		return false
 	# Чип «Нейрон»: строка появляется, когда чип уже побывал в руках (награда Звездочёта).
 	if String(r.get("reveal", "")) == "chip" and not _seen_now(out_id, who):
+		return false
+	# Ручной червь: строки норы, кормушки и ящика — после первой встречи с червём (или
+	# когда сама постройка уже была в руках).
+	if String(r.get("reveal", "")) == "worm" and not _seen_now(IDs.I.WORM_BURROW, who) \
+			and not _seen_now(out_id, who):
 		return false
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
 	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \

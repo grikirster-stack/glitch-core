@@ -151,7 +151,7 @@ func open_chest(p: Player, c: Chest) -> void:
 	chest = c
 	_bind_seen(p)
 	visible = true
-	_chest_title = "СУНДУК"
+	_chest_title = "ЯЩИК ЗАПРОСА" if c is RequestBox else "СУНДУК"
 	for rc in World.ruin_caches:
 		if rc.get("chest") == c:
 			_chest_title = "ТАЙНИК «%s»" % String(rc.get("name", ""))

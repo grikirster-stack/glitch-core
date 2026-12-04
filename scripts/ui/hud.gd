@@ -245,6 +245,8 @@ const HINT_GRAVE_FLOWER: String = "[E] — положить цветок: %s"
 const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"
 const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"
 const HINT_GIANT_ANGRY: String = "Большой Мур сердится! Возьми в руку вишню, яблоко или кокос — и E"
+## Дикий червь рядом, лакомство в лапе (docs/worms.md): сколько сердечек уже есть.
+const HINT_WORM_FEED: String = "[E] — угостить червя: сердечек %d из %d"
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"
 const HINT_HOUSE_HOME: String = "[E] — домой"
@@ -850,7 +852,7 @@ func _compute_hint(_pos: Vector2) -> String:
 		return place
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
 	if place != "" and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT \
-			and String(tg["kind"]) != player.ET_GONDOLA:
+			and String(tg["kind"]) != player.ET_GONDOLA and String(tg["kind"]) != player.ET_WORM:
 		_hint_target = Rect2()
 		return place
 	# Виды цели — константы Player.ET_*, через экземпляр (класс Player здесь не
@@ -897,6 +899,12 @@ func _compute_hint(_pos: Vector2) -> String:
 			return HINT_PICKUP_CORE
 		return bh
 	if kind == player.ET_CHEST:
+		# Ящик запроса — сундук с образцом: говорит, что носит червь и как это сменить.
+		# Телефон: пустой ящик забирает плашка, открывает кнопка [E] — как у сундука.
+		if tg["node"].has_method("chest_hint"):
+			if UI.touch_on:
+				return _pickup_or(String(tg["node"].chest_hint()), tg["node"])
+			return String(tg["node"].chest_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")
 		return HINT_CHEST_PICKUP if _can_show_pickup(tg["node"]) else HINT_CHEST
 	if kind == player.ET_BED:
 		return HINT_BED_PICKUP if _can_show_pickup(tg["node"]) else HINT_BED
@@ -926,6 +934,8 @@ func _compute_hint(_pos: Vector2) -> String:
 		if not sel.is_empty() and GiantCat.FOODS.has(sel.id):
 			return HINT_GIANT_FEED
 		return HINT_GIANT_ANGRY
+	if kind == player.ET_WORM:
+		return HINT_WORM_FEED % [int(tg["node"].get("hearts")), Balance.PET_HEARTS]
 	if kind == player.ET_PLANT:
 		var pl = tg["node"]
 		if not bool(pl.call("grown")):
@@ -967,6 +977,8 @@ func _can_show_pickup(m) -> bool:
 	if m == null or not is_instance_valid(m) or bool(m.permanent):
 		return false
 	if m is Chest and player != null and not player._chest_empty(m):
+		return false
+	if m.has_method("pickup_denied") and String(m.pickup_denied()) != "":
 		return false
 	return true
 

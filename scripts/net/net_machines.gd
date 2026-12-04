@@ -200,7 +200,12 @@ func _scan_machines(send: bool) -> void:
 
 
 func _send_add(m) -> void:
-	var payload: PackedByteArray = NetCodec.encode_machine_add(m.save_state())
+	# uid хозяина — ключ к его герою на сервере: клиентам идёт метка (Chest.owner_tag),
+	# как в снимке входа (Save.gather_join). Сундук, ящик запроса, нора червя.
+	var state: Dictionary = m.save_state()
+	if int(state.get("owner_uid", -1)) >= 0:
+		state["owner_uid"] = Chest.owner_tag(int(state["owner_uid"]))
+	var payload: PackedByteArray = NetCodec.encode_machine_add(state)
 	for id in _peers:
 		_peers[id]["ms"].erase(m.cell.y * World.W + m.cell.x)
 		Net.send(NetCodec.Msg.MACHINE_ADD, payload, id)

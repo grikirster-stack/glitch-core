@@ -490,6 +490,52 @@ func _run() -> void:
 				player.set("fatigue", 99.99)
 			else:
 				player.set("fatigue", 80.0)
+		elif _find == "worm_pet":
+			# Ручной червь (docs/worms.md): три норы — дома, спит, в рейсе; кормушка, ящик
+			# запроса и дикий червь с двумя сердечками рядом.
+			var sp6: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx6: int = sp6.x + 8
+			var by6: int = int(world.surface[bx6]) - 1
+			for dx6 in range(-8, 12):
+				for dy6 in range(0, 5):
+					world.set_tile(bx6 + dx6, by6 - dy6, 0)
+				world.set_tile(bx6 + dx6, by6 + 1, int(IDs.T.GRASS))
+			for p in world.get("plants"):
+				var wpx: float = (p as Node2D).global_position.x
+				if wpx > float((bx6 - 6) * 16) and wpx < float((bx6 + 13) * 16):
+					(p as Node2D).visible = false
+			var mb6 = load("res://scripts/machines/machine_base.gd")
+			var kinds6: Array = [["WormFeeder", -1], ["WormBurrow", 1], ["RequestBox", 3], ["WormBurrow", 6], ["WormBurrow", 9]]
+			for k6 in kinds6:
+				mb6.place_machine(String(k6[0]), Vector2i(bx6 + int(k6[1]), by6))
+			world.machines[Vector2i(bx6 - 1, by6)].receive_item(int(IDs.I.APPLE), 6)
+			var states6: Array = [[1, 1, 3], [6, 3, 7], [9, 2, 11]]   # клетка, состояние (дома, спит, в рейсе), имя
+			for s6 in states6:
+				var hole = world.machines[Vector2i(bx6 + int(s6[0]), by6)]
+				hole.adopt(player, int(s6[2]))
+				hole.set("state", int(s6[1]))
+				hole.set("progress", 0.6)
+				hole.set("_pet_t", 0.9 if int(s6[1]) == 1 else 0.0)
+				hole.set_process(false)
+				hole.queue_redraw()
+			var wild = load("res://scripts/entities/giant_worm.gd").create(world.cell_to_world(Vector2i(bx6 - 4, by6 - 1)), 7)
+			world.call("add_world_node", wild)
+			wild.set("_path", PackedVector2Array())
+			for k7 in 60:
+				wild.global_position = world.cell_to_world(Vector2i(bx6 - 5, by6 - 1)) + Vector2(-90.0 + float(k7) * 1.5, roundf(sin(float(k7) * 0.12) * 5.0))
+				wild.call("_remember")
+			wild.set_physics_process(false)
+			wild.set("dir", Vector2.RIGHT)
+			wild.set("hearts", 2)
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.APPLE), 4)
+			player.inv.slots[1] = ItemStack.new(int(IDs.I.WORM_BURROW), 1)
+			player.inv.slots[2] = ItemStack.new(int(IDs.I.WORM_FEEDER), 1)
+			player.inv.slots[3] = ItemStack.new(int(IDs.I.REQUEST_BOX), 1)
+			player.inv.selected = 0
+			player.set("facing", -1)
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.global_position = world.cell_to_world(Vector2i(bx6 - 3, by6)) + Vector2(8.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx6 + 2, by6 - 2))
 		elif _find == "fountain":
 			# Фонтан желаний: цветы в чаше, радуга над крылатой кошкой, герой рядом.
 			var fn = world.call("fountain")
@@ -514,7 +560,8 @@ func _run() -> void:
 				if lv.y < int(world.surface[lv.x]) + 2:
 					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
 					break
-		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift":   # герой поставлен сам
+		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
+				and _find != "worm_pet":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
@@ -582,6 +629,8 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
+	if _find == "worm_pet":
+		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.
 		var fx2 = root.get_node("UI").get("fireworks")

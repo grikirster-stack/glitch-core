@@ -100,7 +100,11 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"work": Balance.FATIGUE_WORK, "night_k": Balance.FATIGUE_NIGHT_K, "tired": Balance.FATIGUE_TIRED,
 				"exhausted": Balance.FATIGUE_EXHAUSTED, "bed_rate": Balance.SLEEP_BED_RATE,
 				"ground_rate": Balance.SLEEP_GROUND_RATE, "ground_wake": Balance.SLEEP_GROUND_WAKE},
-			"fatigue_food": _keyed(Balance.FATIGUE_FOOD, ik)}
+			"fatigue_food": _keyed(Balance.FATIGUE_FOOD, ik),
+			# Ручной червь (docs/worms.md): рейс, груз по образцу, лакомства.
+			"worm_pet": {"trip": Balance.PET_TRIP, "rest": Balance.PET_REST, "hearts": Balance.PET_HEARTS,
+				"feeder": Balance.PET_FEEDER_CAP, "max": Balance.PET_MAX, "cargo": _keys(WormPets.CARGO, ik),
+				"treats": WormPets.TREATS.map(func(t) -> String: return String(ik[int(t)]))}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)

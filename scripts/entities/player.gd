@@ -1726,7 +1726,11 @@ func _slash_at(mouse: Vector2) -> bool:
 	# марионетки: урон считает хост по прокси героя (#417), здесь — взмах и вспышка,
 	# а клетка за спиной моба не копается.
 	if foe == null:
+		# С лакомством в лапе червя не бьют — его угощают (E): промах мышью не отнимет сердечко.
+		var treat: bool = WormPets.is_treat(inv.selected_stack().id)
 		for group in ["ninja", "worm", "giant_cat"]:
+			if treat and group == "worm":
+				continue
 			for m in get_tree().get_nodes_in_group(group):
 				if bool(m.get("net_puppet")) and (int(m.get("flags")) & CatMob.F_FREED) != 0:
 					continue
@@ -2244,6 +2248,7 @@ const ET_LOGIC: String = "logic"                ## логика на лучах:
 const ET_GONDOLA: String = "gondola"            ## гондола канатки: E — сесть или выйти (решает свой герой)
 const ET_RENTAL: String = "rental"              ## прокат курорта: E — взять за рыбок (платит свой герой)
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
+const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -2282,6 +2287,10 @@ func interact_target() -> Dictionary:
 		if (g as Node2D).global_position.distance_to(pos) < E_GIANT:
 			return {"kind": ET_GIANT, "cell": World.world_to_cell(g.global_position), "node": g,
 					"pos": (g as Node2D).global_position}
+	# Дикий червь рядом и лакомство в лапе — угостить (приручение, docs/worms.md).
+	var worm: Dictionary = _worm_target(pos)
+	if not worm.is_empty():
+		return worm
 	var best: Dictionary = {}
 	var best_d: float = INF
 	for t in World.terminals:
@@ -2335,6 +2344,21 @@ func interact_target() -> Dictionary:
 				"pos": fn.pool_center()}
 	# Рядом нет ничего с особым действием E — разбор: ближайшая машина.
 	return _dismantle_target(pos)
+
+
+## Червь, которого можно угостить: лакомство в лапе, голова или колечко ближе PET_FEED_REACH.
+func _worm_target(pos: Vector2) -> Dictionary:
+	var sel: ItemStack = inv.selected_stack()
+	if sel.is_empty() or not WormPets.is_treat(sel.id):
+		return {}
+	for w in get_tree().get_nodes_in_group("worm"):
+		if not is_instance_valid(w) or not bool(w.get("alive")) or (int(w.get("flags")) & CatMob.F_FREED) != 0:
+			continue
+		for seg in (w as GiantWorm).segments():
+			if seg.distance_to(pos) < Balance.PET_FEED_REACH:
+				return {"kind": ET_WORM, "cell": World.world_to_cell((w as Node2D).global_position), "node": w,
+						"pos": (w as Node2D).global_position}
+	return {}
 
 
 # --- Домики Мурграда (VillageHouse): мимо проходишь, у двери E — ты внутри, на
@@ -2786,6 +2810,8 @@ func _can_dismantle(m) -> bool:
 		return false
 	if m is Chest and not _chest_empty(m):
 		return false
+	if m is MachineBase and (m as MachineBase).pickup_denied() != "":
+		return false
 	return true
 
 
@@ -2937,6 +2963,15 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 					_notify(line, Color(1.0, 0.85, 0.9))
 			_e_used = true
 			return
+		ET_WORM:
+			# Угощает тот, кто считает червя (хост, одиночная): у клиента он марионетка.
+			var wm = tg.get("node")
+			if fresh and wm != null and is_instance_valid(wm) and not bool(wm.get("net_puppet")):
+				var fed: String = wm.feed(self)
+				if fed != "":
+					_notify(fed, Color(1.0, 0.85, 0.9), IDs.I.WORM_BURROW)
+			_e_used = true
+			return
 		ET_PLANT:
 			if fresh:
 				var said: String = Game.plant_pick(self, int(tg.get("plant", -1)))
@@ -3062,6 +3097,10 @@ func _try_pickup(cell: Vector2i) -> bool:
 		return true
 	if m is Chest and not _chest_empty(m):
 		_notify("Сундук не пуст — сначала выгрузи", Color(1.0, 0.6, 0.5))
+		return true
+	var denied: String = (m as MachineBase).pickup_denied() if m is MachineBase else ""
+	if denied != "":
+		_notify(denied, Color(1.0, 0.6, 0.5))
 		return true
 	if not _can_dismantle(m):
 		return false
@@ -3933,11 +3972,13 @@ func request_base_mark(c: Chest) -> bool:
 
 
 ## Игрок поставил машину. Сундук запоминает, чей он: иначе чужой неотличим от своего.
+## Ящик запроса — тот же сундук; нора помнит хозяина, его ник и окрас (бантик червя).
 func _stamp_placed(kind: String, cell: Vector2i) -> void:
-	if kind != "Chest":
-		return
 	var m = World.machines.get(cell)
-	if m == null or not (m is Chest):
+	if m is WormBurrow:
+		m.stamp(self)
+		return
+	if (kind != "Chest" and kind != "RequestBox") or m == null or not (m is Chest):
 		return
 	m.owner_uid = int(net_uid) if get("net_uid") != null else 0
 
