@@ -22,6 +22,11 @@ const WARN_TIME: float = 30.0
 const MERGE_CELLS: int = 2
 const MAGNET_DIST: float = 70.0
 const PICKUP_DIST: float = 14.0
+## Притяжение разгоняется: предмет трогается с места плавно и влетает в лапы быстро
+## (px/с в начале и в конце, секунд разгона). 70 px пути — около 0,3 с (при ровных 340 px/с было 0,2).
+const MAGNET_SPEED_FROM: float = 150.0
+const MAGNET_SPEED_TO: float = 560.0
+const MAGNET_RAMP: float = 0.3
 ## Пауза перед повторным притягиванием, если инвентарь полон, с.
 const FULL_RETRY: float = 1.0
 
@@ -38,6 +43,8 @@ var grounded: bool = false
 var _bob: float = 0.0
 var age: float = 0.0
 var magnet: bool = false
+## Сколько секунд предмет уже летит к герою (разгон притяжения).
+var _magnet_t: float = 0.0
 var pickup_delay: float = 0.45
 ## false — предмет не исчезает по сроку жизни.
 var despawn: bool = true
@@ -137,11 +144,12 @@ func _physics_process(delta: float) -> void:
 	var d: float = global_position.distance_to(player.global_position)
 	if d < MAGNET_DIST and pickup_delay <= 0.0 and not magnet and alive:
 		magnet = true
+		_magnet_t = 0.0
 		_unregister()
 		_drop_bob()
 	if magnet:
 		var dir: Vector2 = (player.global_position - global_position).normalized()
-		global_position += dir * 340.0 * delta
+		global_position += dir * _magnet_step(delta, d)
 		if d < PICKUP_DIST and not bag.is_empty():
 			_collect_bag(player)
 		elif d < PICKUP_DIST:
@@ -180,6 +188,14 @@ func _collect_bag(player: Node2D) -> void:
 	grounded = false
 	vel = Vector2.ZERO
 	pickup_delay = FULL_RETRY
+
+
+## Шаг притяжения за кадр, px: скорость растёт от MAGNET_SPEED_FROM к MAGNET_SPEED_TO;
+## дальше героя (dist) предмет не перелетает.
+func _magnet_step(delta: float, dist: float) -> float:
+	_magnet_t += delta
+	var speed: float = lerpf(MAGNET_SPEED_FROM, MAGNET_SPEED_TO, Motion.ease_in(_magnet_t / MAGNET_RAMP))
+	return minf(speed * delta, dist)
 
 
 ## Кадр падения: тяжесть и столкновение с миром. true — в этом кадре лёг на пол.
@@ -344,6 +360,7 @@ func _net_puppet(delta: float) -> void:
 	# мешок не притягиваем «на глаз», ждём ответа хоста (DESPAWN).
 	if not magnet and d < MAGNET_DIST and pickup_delay <= 0.0 and bag.is_empty():
 		magnet = true
+		_magnet_t = 0.0
 	if magnet:
 		if hero == null:
 			magnet = false
@@ -351,7 +368,7 @@ func _net_puppet(delta: float) -> void:
 		if d < PICKUP_DIST:
 			visible = false              # «подобран» — до ответа хоста (DESPAWN или обновление)
 			return
-		global_position += (hero.global_position - global_position).normalized() * 340.0 * delta
+		global_position += (hero.global_position - global_position).normalized() * _magnet_step(delta, d)
 		return
 	if grounded:
 		_bob_tick()

@@ -365,6 +365,8 @@ class Bubble extends Node2D:
 
 	var lines: PackedStringArray = PackedStringArray()
 	var left: float = 0.0
+	## Сколько секунд облачко уже видно: первые SpeechBubble.GROW оно растёт.
+	var age: float = 0.0
 
 	func _ready() -> void:
 		z_index = 2
@@ -374,20 +376,24 @@ class Bubble extends Node2D:
 	func say(text: String) -> void:
 		lines = SpeechBubble.wrap(text, COLS, MAX_LINES)
 		left = clampf(2.5 + 0.06 * float(text.length()), 3.0, 6.5)
+		age = 0.0
 		set_process(true)
 		queue_redraw()
 
 	func _process(delta: float) -> void:
 		left -= delta
+		var growing: bool = age < SpeechBubble.GROW
+		age += delta
 		if left <= 0.0:
 			lines = PackedStringArray()
 			set_process(false)
 			queue_redraw()
-		elif left < SpeechBubble.FADE:
+		elif left < SpeechBubble.FADE or growing:
 			queue_redraw()
 
 	func _draw() -> void:
 		var p: Node = get_parent()
 		if lines.is_empty() or p == null or p.get("dead") == true:
 			return
-		SpeechBubble.draw(self, lines, -Player.SIZE.y * 0.5 - LIFT, clampf(left / SpeechBubble.FADE, 0.0, 1.0))
+		SpeechBubble.draw(self, lines, -Player.SIZE.y * 0.5 - LIFT, clampf(left / SpeechBubble.FADE, 0.0, 1.0),
+				age / SpeechBubble.GROW)

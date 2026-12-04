@@ -26,7 +26,14 @@ var hp: float = Balance.MACHINE_HP
 var raid_stopped: bool = false
 var max_hp: float = Balance.MACHINE_HP
 var progress: float = 0.0
+## Дрожь от удара и остановки налётом: 1 → 0 за полсекунды (рисунок вздрагивает).
 var anim: float = 0.0
+## Посадка: постройку только что поставили — она опускается на место и один раз
+## отпружинивает. Секунд осталось. Сдвигается только рисунок, на целые пиксели:
+## клетка и global_position те же.
+const SEAT_TIME: float = 0.32
+const SEAT_PX: float = 4.0
+var seat_left: float = 0.0
 var _last_progress: float = 0.0
 var _destroyed: bool = false
 ## Готовое, ещё не отданное (id -> count). deliver() кладёт его в сундук или на землю.
@@ -154,13 +161,39 @@ static func create(p_kind: String) -> MachineBase:
 			m = Neuron.new()
 	if m != null:
 		m.kind = p_kind
+		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит
+		# раньше него. Здесь, а не в _init: свой _init наследника базовый не зовёт.
+		m.draw.connect(m._apply_draw_offset)
 	return m
+
+
+## Постройку поставили на глазах у игрока: начать посадку.
+func seat() -> void:
+	seat_left = SEAT_TIME
+	queue_redraw()
+
+
+## Сдвиг рисунка в этом кадре, px: посадка (вниз с отскоком) и дрожь от удара.
+func draw_offset() -> Vector2:
+	var out: Vector2 = Vector2.ZERO
+	if seat_left > 0.0:
+		out.y = -Motion.px(SEAT_PX * Motion.settle(1.0 - seat_left / SEAT_TIME))
+	if anim > 0.0 and not GlitchFx.calm:
+		out.x = Motion.px(sin(anim * 40.0) * 1.5 * anim)
+	return out
+
+
+func _apply_draw_offset() -> void:
+	draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
 
 
 func _process(delta: float) -> void:
 	# Питания нет (#170): каждая постройка работает на полной скорости.
 	work(delta)
-	# Затухание вспышки анимации (например, после добычи).
+	if seat_left > 0.0:
+		seat_left = maxf(0.0, seat_left - delta)
+		queue_redraw()
+	# Затухание дрожи (удар, остановка налётом).
 	if anim > 0.0:
 		anim = maxf(0.0, anim - delta * 2.0)
 		queue_redraw()
