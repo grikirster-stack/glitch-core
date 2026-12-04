@@ -8118,3 +8118,580 @@ class E05:
 
 
 EPISODES["e05"] = E05
+
+
+# ------------------------------------------------------------------ T03. СМАЧИВАНИЕ И КАПИЛЛЯРЫ
+class T03:
+    """Почему капля круглая, а полотенце мокрое. Сначала две капли: на воске лежит шариком, на стекле
+    растекается. Потом две стеклянные трубки в воде — в узкой вода поднимается выше, чем в широкой. Настоящее:
+    стеклянные трубки и вода — блоки и вода игры, столбики стоят в трубках сами. Постановка: смачивания и
+    капилляров в игре нет — капли нарисованы (setup sprite drop), а воду в трубки клетка за клеткой доливает
+    режиссёр (setup set): сама она в игре вверх не ползёт."""
+
+    TITLE = ("Почему капля круглая, а полотенце мокрое", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ВОДА ЛЕЗЕТ", "ВВЕРХ САМА!")
+    VINE_X, VINE_ROWS = 363, (14, 17)           # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    POOL = (360, 367)                           # столбцы лужи; над ней стоят трубки
+    NARROW, WIDE_TUBE = (360, 362), (363, 367)  # столбцы стенок узкой и широкой трубки
+    TUBE_H, RISE = 5, 3                         # высота трубок и на сколько клеток вода поднимается в узкой
+    # base — ряд воды в луже; в вертикали стенд стоит на полке над котами.
+    TALL = {"cam": 37.4, "cam_x": 364.5, "base": 35, "shelf": 36, "tim": 359, "kir": 369, "drops": (362.0, 367.0)}
+    WIDE = {"cam": 38.3, "cam_x": 363.5, "base": 42, "shelf": None, "tim": 357, "kir": 370, "drops": (361.4, 366.0)}
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, я вылез из озера: с шёрстки вода скатилась, а полотенце до сих пор мокрое. Почему?"),
+        "t01": ("t", "К одним вещам вода липнет, а к другим — нет. Смотри: две капли."),
+        "n01": ("n", "На воске капля лежит шариком: вода его не смачивает. А на чистом стекле капля растекается — "
+                     "к стеклу вода липнет."),
+        "k02": ("k", "Моя шёрстка жирная — вот капли и скатились!"),
+        "t02": ("t", "А теперь фокус. Две стеклянные трубки в воде: узкая и широкая."),
+        "n02": ("n", "Вода липнет к стеклу и ползёт по стенкам вверх. В узкой трубке она забирается выше, чем в широкой. "
+                     "Такие трубочки называют капиллярами."),
+        "k03": ("k", "Она ползёт вверх! Сама!"),
+        "n03": ("n", "В полотенце тысячи тонких ниточек — это тоже капилляры, они втягивают воду. "
+                     "Так же вода поднимается от корней к листьям."),
+        "n04": ("n", "Запомни: одни вещи вода смачивает, другие — нет. По тонким трубочкам она поднимается сама, "
+                     "и чем трубочка тоньше, тем выше."),
+    }
+    CUT = [("старт", 0, "капли", 0, {"hold": 2.5}), ("капли", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Шёрстка сухая, полотенце мокрое"), ("капли", "Капля на воске и на стекле"),
+                ("трубки", "Две трубки в воде"), ("ползёт", "Вода ползёт вверх"), ("полотенце", "Полотенце и растения"),
+                ("вывод", "Что запомнить")]
+    HOOK = ("ползёт", -20, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n04", 0.0, 10.0, {"rows": [
+            (0.9, "drop", "ВОДА СМАЧИВАЕТ НЕ ВСЁ", "", 0, (255, 255, 255)),
+            (3.6, "ice", "ПО ТОНКИМ ТРУБОЧКАМ ЛЕЗЕТ САМА", "", 0, (255, 255, 255)),
+            (6.6, "sun", "ТОНЬШЕ ТРУБОЧКА — ВЫШЕ ВОДА", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ВОДА ЛЕЗЕТ", "ВВЕРХ САМА!"],
+        "hook_say": "Она ползёт вверх! Сама!",
+        "hook_crop": (640, 400, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 900, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ТОНЬШЕ ТРУБОЧКА — ВЫШЕ ВОДА!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, почему полотенце мокрое, а капля круглая. Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ВОДА ЛЕЗЕТ", "ВВЕРХ САМА!"], "b": ["ПОЧЕМУ КАПЛЯ", "КРУГЛАЯ?"], "sticker": "САМА!"},
+        "thumb_b_shift": -13.5,
+        "thumb_b_crop": (651, 382, 1.5),
+        "yt_title": "Почему капля круглая, а полотенце мокрое? | Мур-Глитч",
+        "yt_alt": ["Вода лезет вверх сама! Что такое капилляры",
+                   "Смачивание и капилляры: опыт котиков с двумя трубками"],
+        "yt_about": [
+            "С шёрстки вода скатывается, а полотенце впитывает её и долго сохнет. Почему? Тим и Кир в игре «Мур-Глитч» "
+            "сравнивают две капли — на воске и на стекле, а потом ставят в воду две стеклянные трубки и смотрят, "
+            "где вода заберётся выше.",
+            "Стеклянные трубки и вода в ролике настоящие. Но сама вода в игре вверх не ползёт: в трубки её клетка за "
+            "клеткой доливали мы. Капли на воске и на стекле — рисунок.",
+        ],
+        "yt_remember": ["к одним веществам вода липнет — смачивает их, к другим нет;",
+                        "на несмачиваемой поверхности капля лежит шариком;",
+                        "по тонким трубочкам — капиллярам — вода поднимается сама;",
+                        "чем тоньше трубочка, тем выше вода;",
+                        "так работает полотенце и так пьют растения."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "смачивание",
+                    "капилляры", "почему капля круглая", "почему полотенце мокрое", "вода ползёт вверх",
+                    "как пьют растения", "поверхностное натяжение", "научпоп для детей", "почемучка", "KirBorgG",
+                    "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #вода",
+        "yt_home": "Опусти краешек бумажной салфетки в блюдце с подкрашенной водой и смотри, как вода ползёт вверх. "
+                   "А теперь капни воду на свечку — что будет с каплей?",
+        "yt_shorts": "Вода ползёт вверх сама! Как?",
+        "yt_playlist": "Физика с котиками: тепло",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        glass, air, water = T["GLASS"], T["AIR"], T["WATER"]
+        base = L["base"]
+        p0, p1 = cls.POOL
+        top = base - cls.TUBE_H
+        table = base if L["shelf"] is None else L["shelf"]        # верх стола для капель — граница рядов
+        walls = [[x, y] for x in cls.NARROW + cls.WIDE_TUBE for y in range(top, base)]
+        narrow_x = cls.NARROW[0] + 1
+        wide_xs = list(range(cls.WIDE_TUBE[0] + 1, cls.WIDE_TUBE[1]))
+        shelf = [] if L["shelf"] is None else [[x, L["shelf"], T["LOG"]] for x in range(p0 - 1, p1 + 2)]
+        prepare(tim, kir)
+        kir.act([{"goto": [L["kir"], G], "max": 18}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(L["tim"])]}}, {"wait": 0.3},
+                 {"setup": {"set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]
+                                   + shelf}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(L["cam_x"], L["cam"]), zoom=3.4, smooth=0)
+
+        def column(x):
+            """Сколько клеток воды стоит в трубке над лужей в столбце x."""
+            rows = PD.probe(tim, [x, top, x, base - 1])
+            return sum(1 for row in rows if int(row[0]) == water)
+
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Вопрос.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.2)
+        # 2. Две капли: на воске шариком, на стекле растекается.
+        wax_x, glass_x = L["drops"]
+        drop_y = table - 1.3
+        drops = [{"id": "wax", "kind": "drop", "at": [wax_x, drop_y], "scale": 1.6, "wet": 0.0},
+                 {"id": "glass", "kind": "drop", "at": [glass_x, drop_y], "scale": 1.6, "wet": 0.0}]
+        names = [{"at": [wax_x, drop_y - 2.7], "text": "воск", "color": C_NOTE},
+                 {"at": [glass_x, drop_y - 2.7], "text": "стекло", "color": C_NOTE}]
+        ack = tim.act([{"setup": {"sprite": drops, "tags": names}}, {"wait": 0.05}])
+        S.mark(tim, "капли", ack)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": min(4.0, S.dur["n01"] * 0.45)}])
+        for step in range(1, 7):
+            tim.act([{"setup": {"sprite": [{"id": "glass", "wet": round(0.15 * step, 2)}]}}, {"wait": 0.25}])
+        tim.act([{"setup": {"tags": [{"at": [wax_x, drop_y - 2.7], "text": "воск: не смачивает", "color": C_HOT},
+                                     {"at": [glass_x, drop_y - 2.7], "text": "стекло: смачивает", "color": C_COLD}]}},
+                 {"wait": max(0.5, S.dur["n01"] * 0.55 - 3.6)}])
+        sprites = (tim.status().get("film") or {}).get("sprites") or {}
+        S.note("капли: смачивание", {key: (value or {}).get("wet") for key, value in sprites.items()})
+        S.say(tim, "k02", pause=0.4)
+        # 3. Две трубки в воде: лужа и стеклянные стенки. Вода пока только в луже.
+        S.say(tim, "t02", pause=0.0, block=False)
+        pool = [[x, base, water] for x in range(p0, p1 + 1)]
+        ends = [] if L["shelf"] is None else [[p0 - 1, base, glass], [p1 + 1, base, glass]]
+        mid_narrow, mid_wide = narrow_x + 0.5, (cls.WIDE_TUBE[0] + cls.WIDE_TUBE[1] + 1) / 2.0
+        tube_tags = [{"at": [mid_narrow, top - 0.5], "text": "узкая", "color": C_NOTE},
+                     {"at": [mid_wide, top - 0.5], "text": "широкая", "color": C_NOTE}]
+        ack = tim.act([{"wait": 0.8}, {"setup": {"sprite": False, "tags": tube_tags,
+                                                 "set": ends + pool + [[x, y, glass] for x, y in walls]}}, {"wait": 0.05}])
+        S.mark(tim, "трубки", ack)
+        tim.act([{"wait": max(0.5, S.dur["t02"] - 0.6)}])
+        S.note("лужа и трубки на месте", [tile(tim, (p0, base)) == water, tile(tim, (cls.NARROW[0], top)) == glass],
+               "вода в трубках", column(narrow_x), column(wide_xs[0]))
+        # 4. Вода ползёт вверх: в обеих на клетку, в узкой — ещё на две.
+        S.say(tim, "n02", pause=0.0, block=False)
+        tim.act([{"wait": 1.6}])
+        ack = tim.act([{"setup": {"set": [[narrow_x, base - 1, water]] + [[x, base - 1, water] for x in wide_xs]}}, {"wait": 0.05}])
+        S.mark(tim, "ползёт", ack)
+        for level in range(2, cls.RISE + 1):
+            tim.act([{"wait": 1.0}, {"setup": {"set": [[narrow_x, base - level, water]]}}])
+        tim.act([{"wait": 0.8}])
+        heights = (column(narrow_x), column(wide_xs[0]))
+        S.note("вода в трубках: узкая, широкая", heights)
+        tim.act([{"setup": {"tags": [{"at": [mid_narrow, top - 0.5], "text": f"узкая: {heights[0]}", "color": C_COLD},
+                                     {"at": [mid_wide, top - 0.5], "text": f"широкая: {heights[1]}", "color": C_NOTE}]}},
+                 {"wait": max(0.5, S.dur["n02"] - 6.2)}])
+        S.say(tim, "k03", pause=0.4)
+        # 5. Полотенце и растения.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "полотенце", ack)
+        S.say(tim, "n03", pause=0.4)
+        S.note("в конце вода в трубках", column(narrow_x), column(wide_xs[0]))
+        # 6. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n04", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["t03"] = T03
+
+
+# ------------------------------------------------------------------ T26. КПД: КУДА УШЛО ТОПЛИВО
+class T26:
+    """Почему мотор греет улицу. Горелка с одним угольком зажигает лампу — и греет всё вокруг; рядом коллектор
+    зажигает вторую лампу от солнца. Уголёк сгорает — лампа от горелки гаснет, а лампа от солнца горит. Потом
+    полоска из четырёх блоков показывает мотор машины: одна часть топлива работает, три греют воздух — это КПД.
+    Настоящее: горелка, коллектор и обе лампы — уголёк горит и кончается по правилам игры, момент, когда лампа
+    гаснет, режиссёр ловит по состоянию горелки. Постановка: тепла в игре нет — нагрев вокруг горелки (setup
+    glow), полоска из блоков, прибор КПД (setup gauge) и подписи; доля «одна из четырёх» — про моторы машин.
+    От плана: полёт на четырёх фейерверках не подошёл — в игре он поднимает кота на 36 клеток, а не «чуть-чуть»."""
+
+    TITLE = ("Почему мотор греет улицу", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("КУДА УШЛО", "ТОПЛИВО?")
+    VINE_X, VINE_ROWS = 363, (14, 17)           # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    BURNER, LAMP_B, COLLECTOR, LAMP_C = 360, 362, 366, 368   # коллектор — в столбце с открытым небом
+    BAR = (362, 365)                            # четыре блока полоски
+    TALL = {"cam": 37.4, "cam_x": 364.5, "tim": 359, "kir": 369, "bar_row": 34, "dial": [364.0, 30.6]}
+    WIDE = {"cam": 38.3, "cam_x": 363.5, "tim": 357, "kir": 370, "bar_row": 38, "dial": [357.6, 42.7]}
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, почему мотор у машины такой горячий? Он же должен возить, а не греть!"),
+        "t01": ("t", "Смотри на горелку — это маленький мотор. Кладу уголёк, и лампа горит."),
+        "n01": ("n", "Уголь сгорает, и его энергия расходится. Часть идёт в дело — на свет для лампы. "
+                     "А большая часть просто греет горелку и воздух."),
+        "t02": ("t", "А рядом поставлю коллектор. Он берёт свет у солнца."),
+        "n02": ("n", "Горелка сжигает топливо: от него остаются дым и зола. А когда уголь кончится — она погаснет."),
+        "k02": ("k", "Погасла! А лампа от солнца горит!"),
+        "n03": ("n", "У мотора машины из четырёх литров бензина на движение работает один. Остальные три греют воздух. "
+                     "Долю, которая пошла в дело, называют КПД."),
+        "k03": ("k", "Всего четверть? А остальное — на ветер!"),
+        "n04": ("n", "Поэтому моторы делают всё экономнее. А ещё людям нужны чистые источники энергии: солнце, ветер и вода."),
+        "n05": ("n", "Запомни: мотор превращает в работу только часть энергии топлива. Эта доля — КПД. "
+                     "Остальное уходит в тепло."),
+    }
+    CUT = [("старт", 0, "уголёк", 0, {"hold": 2.5}), ("уголёк", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Почему мотор горячий"), ("уголёк", "Горелка и уголёк"), ("солнце", "Коллектор на солнце"),
+                ("погасла", "Уголь кончился"), ("доля", "Что такое КПД"), ("вывод", "Что запомнить")]
+    HOOK = ("погасла", -75, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, 9.5, {"rows": [
+            (0.9, "sun", "В РАБОТУ ИДЁТ ЧАСТЬ ТОПЛИВА", "", 0, (255, 255, 255)),
+            (4.4, "ice", "ЭТА ДОЛЯ — КПД", "", 0, (255, 255, 255)),
+            (6.2, "red", "ОСТАЛЬНОЕ УХОДИТ В ТЕПЛО", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["КУДА УШЛО", "ТОПЛИВО?"],
+        "hook_say": "Уголь сгорел — и лампа погасла!",
+        "hook_crop": (640, 440, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 1050, 1.1),
+        "shorts_cats": False,
+        "outro_title": "КПД — ДОЛЯ, КОТОРАЯ В ДЕЛО!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, почему мотор греет улицу. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["КУДА УШЛО", "ТОПЛИВО?"], "b": ["ПОЧЕМУ МОТОР", "ГОРЯЧИЙ?"], "sticker": "ВСЕГО ЧЕТВЕРТЬ!"},
+        "thumb_b_shift": 19.0,
+        "thumb_b_crop": (667, 322, 1.5),
+        "yt_title": "Почему мотор греет улицу? Что такое КПД | Мур-Глитч",
+        "yt_alt": ["Куда ушло топливо? Что такое КПД мотора",
+                   "Уголь или солнце: почему лампа погасла"],
+        "yt_about": [
+            "Мотор должен возить, а он ещё и греется. Почему? Тим и Кир в игре «Мур-Глитч» кладут в горелку один "
+            "уголёк и смотрят, на что уходит его энергия. А рядом ставят коллектор, который берёт энергию у солнца.",
+            "Горелка, коллектор и лампы в ролике настоящие: уголёк горит и кончается сам, и лампа гаснет по правилам "
+            "игры. Нагрев вокруг горелки, полоска из блоков и прибор КПД — рисунок: «одна часть из четырёх» — "
+            "это про моторы машин.",
+        ],
+        "yt_remember": ["мотор превращает в работу только часть энергии топлива;",
+                        "эта доля называется КПД;",
+                        "остальная энергия уходит в тепло — поэтому мотор горячий;",
+                        "топливо кончается и дымит, а солнце, ветер и вода — чистые источники энергии."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "КПД",
+                    "что такое КПД", "почему мотор горячий", "тепловой двигатель", "топливо", "чистая энергия",
+                    "солнечная энергия", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #энергия",
+        "yt_home": "Потрогай со взрослыми зарядку телефона и заднюю стенку холодильника. Тёплые? Это энергия, "
+                   "которая не пошла в дело.",
+        "yt_shorts": "Уголь сгорел — и лампа погасла! Куда ушло топливо?",
+        "yt_playlist": "Физика с котиками: тепло",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        air = T["AIR"]
+        good, waste = T.get("ICE", T["GLASS"]), T.get("COPPER_BLOCK", T["STONE"])
+        bar_row = L["bar_row"]
+        bar = list(range(cls.BAR[0], cls.BAR[1] + 1))
+        mid = (cls.BAR[0] + cls.BAR[1] + 1) / 2.0
+        prepare(tim, kir)
+        kir.act([{"goto": [L["kir"], G], "max": 18}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(L["tim"])]}}, {"wait": 0.3},
+                 {"setup": {"set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air],
+                            "build": [[cls.BURNER, 41, "Burner", 0], [cls.LAMP_B, 41, "SignalLamp"]]}},
+                 {"setup": {"machine_set": [[cls.BURNER, 41, {"enabled": False}]]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(L["cam_x"], L["cam"]), zoom=3.4, smooth=0)
+
+        def state():
+            """Горелка горит? Лампы от горелки и от коллектора горят? — из игры."""
+            found = machines(tim, (cls.BURNER, 41, cls.BURNER, 41)).get((cls.BURNER, 41)) or {}
+            logic = (tim.status().get("panel") or {}).get("levers") or {}
+            return {"burning": bool(found.get("burning")), "lamp_coal": bool(logic.get(f"{cls.LAMP_B},41")),
+                    "lamp_sun": bool(logic.get(f"{cls.LAMP_C},41"))}
+
+        names = [{"at": [cls.BURNER + 1.5, 43.4], "text": "горелка: уголь", "color": C_HOT}]
+        heat = [[cls.BURNER, 41], [cls.BURNER, 40], [cls.BURNER, 39], [cls.BURNER + 1, 40]]
+        tim.act([{"setup": {"tags": names}}])
+        S.note("до опыта", state())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Вопрос. Один уголёк в горелку — лампа горит.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t01"] - 1.6)}])
+        ack = tim.act([{"setup": {"machine_set": [[cls.BURNER, 41, {"enabled": True, "fuel": [[I["COAL"], 1]]}]]}}, {"wait": 0.6}])
+        S.mark(tim, "уголёк", ack)
+        S.note("уголёк горит", state())
+        tim.act([{"setup": {"glow": [{"id": "heat", "cells": heat, "t": 0.5, "to": 0.92, "sec": 6.0, "pulse": True}],
+                            "tags": names + [{"at": [cls.BURNER + 0.5, 38.4], "text": "тепло", "color": C_HOT}]}},
+                 {"wait": 0.6}])
+        S.say(tim, "n01", pause=0.3)
+        # 2. Коллектор и вторая лампа: свет от солнца.
+        S.say(tim, "t02", pause=0.0, block=False)
+        tim.act([{"wait": 0.6}])
+        names = names + [{"at": [cls.COLLECTOR + 1.5, 43.4], "text": "коллектор: солнце", "color": C_COLD}]
+        warm = [{"at": [cls.BURNER + 0.5, 38.4], "text": "тепло", "color": C_HOT}]
+        ack = tim.act([{"setup": {"build": [[cls.COLLECTOR, 41, "Collector", 0], [cls.LAMP_C, 41, "SignalLamp"]],
+                                  "tags": names + warm}},
+                       {"wait": 0.6}])
+        S.mark(tim, "солнце", ack)
+        tim.act([{"wait": max(0.3, S.dur["t02"] - 1.4)}])
+        S.note("обе лампы", state())
+        # 3. Уголёк догорает: ждём, пока горелка погаснет сама (22 с с момента розжига).
+        S.say(tim, "n02", pause=0.0, block=False)
+        waited, now = 0.0, state()
+        while now["burning"] and waited < 30.0:
+            tim.act([{"wait": 0.4}])
+            waited += 0.75
+            now = state()
+        ack = tim.act([{"setup": {"glow": [{"id": "heat", "to": 0.5, "sec": 6.0}]}}, {"wait": 0.05}])
+        S.mark(tim, "погасла", ack)
+        S.note("уголь кончился: ждали с начала фразы, с", round(waited, 1), now)
+        tim.act([{"wait": max(0.8, S.dur["n02"] - waited + 0.3)}])
+        S.say(tim, "k02", pause=0.4)
+        # 4. Куда ушла энергия: полоска из четырёх блоков и прибор КПД.
+        dial = {"id": "kpd", "kind": "dial", "at": L["dial"], "min": 0, "max": 100, "value": 0, "unit": " %",
+                "label": "КПД", "color": "#8CF0E0"}
+        ack = tim.act([{"setup": {"gauge": [dial], "tags": names}}, {"wait": 0.05}])
+        S.mark(tim, "доля", ack)
+        S.say(tim, "n03", pause=0.0, block=False)
+        tim.act([{"wait": 1.0}])
+        for index, x in enumerate(bar):
+            tim.act([{"setup": {"set": [[x, bar_row, good if index == 0 else waste]]}}, {"wait": 0.45}])
+        tim.act([{"setup": {"glow": [{"id": "waste", "cells": [[x, bar_row] for x in bar[1:]], "t": 0.5, "to": 0.95, "sec": 2.0}],
+                            "gauge": [{"id": "kpd", "to": 25, "sec": 1.5}],
+                            "tags": names + [{"at": [mid, bar_row - 0.6], "text": "мотор машины: 4 литра бензина", "color": C_NOTE},
+                                             {"at": [bar[0] - 0.1, bar_row + 1.5], "text": "1 — в дело", "color": C_COLD},
+                                             {"at": [bar[2] + 1.0, bar_row + 1.5], "text": "3 — в тепло", "color": C_HOT}]}},
+                 {"wait": max(1.0, S.dur["n03"] - 3.6)}])
+        S.note("полоска на месте", [tile(tim, (bar[0], bar_row)) == good, tile(tim, (bar[-1], bar_row)) == waste],
+               "КПД", round(float(((tim.status().get("film") or {}).get("gauges") or {}).get("kpd", -1)), 1))
+        S.say(tim, "k03", pause=0.4)
+        S.say(tim, "n04", pause=0.4)
+        S.note("в конце", state())
+        # 5. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["t26"] = T26
+
+
+# ------------------------------------------------------------------ T24. ЧЕТЫРЕ ТАКТА
+class T24:
+    """Четыре такта: мотор из блоков. Модель цилиндра: железные стенки и крышка, медный поршень, два клапана и
+    свеча. Сначала четыре такта медленно, с рассказом, потом три цикла подряд быстро — и маховик раскручивается.
+    Настоящее: модель собрана из блоков мира, искра — настоящий эффект разряда из игры. Постановка: поршней и
+    моторов в игре нет — поршень и клапаны переставляет режиссёр (setup set), газ в цилиндре — подсветка (setup
+    glow), стрелки впуска и выпуска (setup lines) и маховик (setup sprite wheel) нарисованы. От плана: схему из
+    мигалки и задержек не собирали — такты переключает режиссёр."""
+
+    TITLE = ("Четыре такта: как работает мотор", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("МОТОР", "ИЗ БЛОКОВ!")
+    VINE_X, VINE_ROWS = 363, (14, 17)           # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    X0, X1 = 362, 366                           # стенки цилиндра; внутри — столбцы 363…365
+    NAMES = ("1 впуск", "2 сжатие", "3 рабочий ход", "4 выпуск")
+    # base — нижнее положение поршня; в вертикали модель стоит на полке над котами.
+    TALL = {"cam": 37.4, "cam_x": 364.5, "base": 35, "shelf": 36, "tim": 359, "kir": 369, "tag": [364.6, 37.5],
+            "wheel": [360.3, 34.6]}
+    WIDE = {"cam": 38.3, "cam_x": 363.5, "base": 41, "shelf": None, "tim": 357, "kir": 370, "tag": [364.5, 43.4],
+            "wheel": [360.3, 40.6]}
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, а что происходит внутри мотора машины?"),
+        "t01": ("t", "Там цилиндр, а в нём вверх-вниз ходит поршень. Я собрал модель из блоков. Смотри: четыре такта!"),
+        "n01": ("n", "Первый такт — впуск. Клапан открыт, поршень идёт вниз и втягивает смесь воздуха с бензином."),
+        "n02": ("n", "Второй — сжатие. Клапаны закрыты, поршень идёт вверх и сжимает смесь."),
+        "n03": ("n", "Третий — рабочий ход. Искра! Смесь вспыхивает, и горячий газ толкает поршень вниз. "
+                     "Только этот такт и двигает машину."),
+        "n04": ("n", "Четвёртый — выпуск. Второй клапан открыт, поршень выталкивает отработанный газ."),
+        "k02": ("k", "Впуск! Сжатие! Бах! Выпуск! Впуск! Сжатие! Бах! Выпуск!"),
+        "n05": ("n", "И так тысячи раз в минуту. Поршень крутит вал, а вал — колёса. Топливо горит прямо внутри "
+                     "цилиндра, поэтому это двигатель внутреннего сгорания."),
+        "n06": ("n", "Запомни четыре такта: впуск, сжатие, рабочий ход, выпуск. Работу делает только один — рабочий ход."),
+    }
+    CUT = [("старт", 0, "модель", 0, {"hold": 2.5}), ("модель", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Что внутри мотора"), ("модель", "Цилиндр и поршень"), ("впуск", "Впуск"), ("сжатие", "Сжатие"),
+                ("ход", "Рабочий ход"), ("выпуск", "Выпуск"), ("быстро", "Мотор работает"), ("вывод", "Что запомнить")]
+    HOOK = ("быстро", 20, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, 9.5, {"rows": [
+            (0.9, "cloud", "ВПУСК — СЖАТИЕ", "", 0, (255, 255, 255)),
+            (3.0, "red", "РАБОЧИЙ ХОД — ВЫПУСК", "", 0, (255, 255, 255)),
+            (5.6, "sun", "РАБОТАЕТ ТОЛЬКО РАБОЧИЙ ХОД", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["МОТОР", "ИЗ БЛОКОВ!"],
+        "hook_say": "Впуск! Сжатие! Бах! Выпуск!",
+        "hook_crop": (694, 313, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 900, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ВПУСК, СЖАТИЕ, БАХ, ВЫПУСК!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, что происходит внутри мотора. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["МОТОР", "ИЗ БЛОКОВ!"], "b": ["ЧТО ВНУТРИ", "МОТОРА?"], "sticker": "БАХ!"},
+        "thumb_b_shift": -25.0,
+        "yt_title": "Что внутри мотора? Четыре такта | Мур-Глитч",
+        "yt_alt": ["Впуск, сжатие, бах, выпуск: как работает двигатель",
+                   "Мотор из блоков: четыре такта за две минуты"],
+        "yt_about": [
+            "Что происходит под капотом, когда машина едет? Тим и Кир в игре «Мур-Глитч» собирают модель цилиндра из "
+            "блоков и по шагам показывают четыре такта: впуск, сжатие, рабочий ход и выпуск.",
+            "Модель в ролике собрана из настоящих блоков игры, а искра — настоящий разряд. Но моторов в игре нет: "
+            "поршень и клапаны переставляли мы, газ в цилиндре — подсветка, стрелки и маховик нарисованы.",
+        ],
+        "yt_remember": ["в цилиндре вверх-вниз ходит поршень;",
+                        "четыре такта: впуск, сжатие, рабочий ход, выпуск;",
+                        "работу делает только рабочий ход;",
+                        "топливо горит внутри цилиндра — это двигатель внутреннего сгорания."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "двигатель",
+                    "как работает мотор", "четыре такта", "двигатель внутреннего сгорания", "поршень", "цилиндр",
+                    "что внутри мотора", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #мотор",
+        "yt_home": "Возьми шприц без иглы: потяни поршень — это впуск, зажми носик пальцем и надави — сжатие. "
+                   "Чувствуешь, как воздух сопротивляется?",
+        "yt_shorts": "Впуск! Сжатие! Бах! Выпуск! Мотор из блоков",
+        "yt_playlist": "Физика с котиками: тепло",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        air = T["AIR"]
+        iron, copper = T.get("IRON_BLOCK", T["STONE"]), T.get("COPPER_BLOCK", T["STONE"])
+        intake, exhaust, plug = T.get("ICE", T["GLASS"]), T.get("SANDSTONE", T["STONE"]), T.get("LIGHT_CRYSTAL", T["GLASS"])
+        b = L["base"]
+        head, top, mid_row = b - 4, b - 2, b - 1          # крышка; верхнее и среднее положение поршня
+        inside = [cls.X0 + 1, cls.X0 + 2, cls.X0 + 3]
+        in_x, plug_x, out_x = inside
+        shell = ([[x, y, iron] for x in (cls.X0, cls.X1) for y in range(head, b + 1)]
+                 + [[in_x, head, intake], [plug_x, head, plug], [out_x, head, exhaust]])
+        shelf = [] if L["shelf"] is None else [[x, L["shelf"], T["LOG"]] for x in range(cls.X0 - 3, cls.X1 + 2)]
+        prepare(tim, kir)
+        kir.act([{"goto": [L["kir"], G], "max": 18}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(L["tim"])]}}, {"wait": 0.3},
+                 {"setup": {"set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]
+                                   + shelf}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(L["cam_x"], L["cam"]), zoom=3.4, smooth=0)
+        arrow_in = {"id": "in", "kind": "arrow", "color": "#8CCBFF", "flow": 2.0, "grow": 0.3,
+                    "pts": [[in_x + 0.5, head - 1.6], [in_x + 0.5, head + 0.6]]}
+        arrow_out = {"id": "out", "kind": "arrow", "color": "#E8C9B0", "flow": 2.0, "grow": 0.3,
+                     "pts": [[out_x + 0.5, head + 0.6], [out_x + 0.5, head - 1.6]]}
+
+        def pose(piston_row, stroke, valve="", gas=0.5, pulse=False, extra=None, wait=0.25):
+            """Один кадр модели: где поршень, какой клапан открыт, какой газ в цилиндре, как назван такт."""
+            cells = [[x, y, copper if y == piston_row else air] for x in inside for y in range(head + 1, b + 1)]
+            cells += [[in_x, head, air if valve == "in" else intake], [out_x, head, air if valve == "out" else exhaust]]
+            chamber = [[x, y] for x in inside for y in range(head + 1, piston_row)]
+            lines = [arrow_in if valve == "in" else {"id": "in", "remove": True},
+                     arrow_out if valve == "out" else {"id": "out", "remove": True}]
+            setup = {"set": cells, "glow": [{"id": "gas", "cells": chamber, "t": gas, "pulse": pulse}], "lines": lines}
+            if stroke is not None:
+                setup["tags"] = [{"at": L["tag"], "text": cls.NAMES[stroke], "color": C_HOT if stroke == 2 else C_NOTE}]
+            if extra:
+                setup.update(extra)
+            return tim.act([{"setup": setup}, {"wait": wait}])
+
+        def spark():
+            return {"arc": {"from": [plug_x, head], "to": [plug_x, head + 1], "color": "#FFF2B0", "n": 3, "gap": 0.06}}
+
+        def cycle(step, spin):
+            """Быстрый цикл: четыре такта подряд, маховик после рабочего хода крутится быстрее."""
+            pose(mid_row, 0, valve="in", gas=0.38, wait=step)
+            pose(b, 0, valve="in", gas=0.36, wait=step)
+            pose(mid_row, 1, gas=0.25, wait=step)
+            pose(top, 1, gas=0.12, wait=step)
+            pose(top, 2, gas=1.0, pulse=True, extra=spark(), wait=step * 0.6)
+            pose(b, 2, gas=0.9, pulse=True, extra={"sprite": [{"id": "fly", "spin": spin}]}, wait=step)
+            pose(mid_row, 3, valve="out", gas=0.7, wait=step)
+            return pose(top, 3, valve="out", gas=0.6, wait=step)
+
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Вопрос. Модель: стенки, крышка с клапанами и свечой, поршень наверху, маховик.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": 1.6}])
+        wx, wy = L["wheel"]
+        ack = tim.act([{"setup": {"set": shell, "sprite": [{"id": "fly", "kind": "wheel", "at": [wx, wy], "scale": 1.0, "spin": 0.0}]}},
+                       {"wait": 0.05}])
+        S.mark(tim, "модель", ack)
+        pose(top, None, gas=0.5)
+        tim.act([{"wait": max(0.5, S.dur["t01"] - 2.6)}])
+        S.note("модель на месте: стенка, свеча, поршень", [tile(tim, (cls.X0, head)) == iron, tile(tim, (plug_x, head)) == plug,
+                                                         tile(tim, (plug_x, top)) == copper])
+        # 2. Впуск: клапан открыт, поршень вниз.
+        ack = pose(top, 0, valve="in", gas=0.42)
+        S.mark(tim, "впуск", ack)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": 2.2}])
+        pose(mid_row, 0, valve="in", gas=0.38, wait=0.7)
+        pose(b, 0, valve="in", gas=0.36)
+        tim.act([{"wait": max(0.5, S.dur["n01"] - 4.2)}])
+        # 3. Сжатие: клапаны закрыты, поршень вверх.
+        ack = pose(b, 1, gas=0.34)
+        S.mark(tim, "сжатие", ack)
+        S.say(tim, "n02", pause=0.0, block=False)
+        tim.act([{"wait": 2.0}])
+        pose(mid_row, 1, gas=0.25, wait=0.7)
+        pose(top, 1, gas=0.12)
+        tim.act([{"wait": max(0.5, S.dur["n02"] - 4.0)}])
+        # 4. Рабочий ход: искра, вспышка, поршень вниз.
+        ack = pose(top, 2, gas=0.12)
+        S.mark(tim, "ход", ack)
+        S.say(tim, "n03", pause=0.0, block=False)
+        tim.act([{"wait": 2.3}])
+        pose(top, 2, gas=1.0, pulse=True, extra=spark(), wait=0.5)
+        pose(mid_row, 2, gas=0.95, pulse=True, wait=0.4)
+        pose(b, 2, gas=0.9, pulse=True, extra={"sprite": [{"id": "fly", "spin": 0.5}]})
+        S.note("после рабочего хода поршень внизу", tile(tim, (plug_x, b)) == copper)
+        tim.act([{"wait": max(0.5, S.dur["n03"] - 4.6)}])
+        # 5. Выпуск: второй клапан открыт, поршень вверх.
+        ack = pose(b, 3, valve="out", gas=0.75)
+        S.mark(tim, "выпуск", ack)
+        S.say(tim, "n04", pause=0.0, block=False)
+        tim.act([{"wait": 2.0}])
+        pose(mid_row, 3, valve="out", gas=0.7, wait=0.7)
+        pose(top, 3, valve="out", gas=0.6)
+        tim.act([{"wait": max(0.5, S.dur["n04"] - 4.0)}])
+        # 6. Быстро: три цикла подряд, маховик раскручивается.
+        ack = pose(top, 0, valve="in", gas=0.42, wait=0.05)
+        S.mark(tim, "быстро", ack)
+        S.say(tim, "k02", pause=0.0, block=False)
+        for number, spin in enumerate((1.0, 1.6, 2.2), start=1):
+            cycle(0.12, spin)
+        film = (tim.status().get("film") or {}).get("sprites") or {}
+        S.note("три цикла: маховик, об/с", round(float((film.get("fly") or {}).get("spin_now", -1)), 2))
+        pose(top, None, gas=0.5, extra={"tags": []})
+        tim.act([{"wait": max(0.3, S.dur["k02"] - 11.0)}])
+        S.say(tim, "n05", pause=0.4)
+        # 7. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["t24"] = T24
