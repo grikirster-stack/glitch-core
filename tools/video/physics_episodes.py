@@ -7369,3 +7369,203 @@ class T20:
 
 
 EPISODES["t20"] = T20
+
+
+# ------------------------------------------------------------------ E11. ЧЕТЫРЕ УМЕНИЯ ТОКА
+class E11:
+    """Четыре умения тока: греет, светит, меняет вещества и делает магнит. Тим включает рычаг, и на стенде по
+    очереди сменяются четыре прибора: спираль, лампочка, стакан солёной воды под лупой и катушка на железе,
+    которая притягивает гвоздь. В конце Тим выключает рычаг — и гвоздь падает. Настоящее: рычаг (Тим включает
+    и выключает его сам) и блоки спирали, сердечника и гвоздя в мире. Постановка: тока в игре нет — приборы
+    ставит и меняет режиссёр, нагрев (setup glow), лампочка (setup sprite), пузырьки (setup dots), линии поля
+    (setup lines) и прыжок гвоздя (setup set) идут по его команде; в игре гвоздь — железный блок."""
+
+    TITLE = ("Четыре умения тока", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ТОК УМЕЕТ", "ВСЁ!")
+    TIM_X, LEVER, KIR_X = 359, 360, 369
+    VINE_X, VINE_ROWS = 363, (14, 17)           # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    NAMES = ("1. греет", "2. светит", "3. химия", "4. магнит")
+    # cx — столбец середины прибора, base — ряд, на котором он стоит; в вертикали приборы стоят на полке над котами.
+    TALL = {"cam": 37.4, "cx": 364, "base": 35, "shelf": 36, "list_y": 30.6, "list_x": (360.6, 363.3, 366.0, 368.7)}
+    WIDE = {"cam": 38.3, "cx": 363, "base": 41, "shelf": None, "list_y": 43.4, "list_x": (360.3, 363.0, 365.8, 368.6)}
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, а что вообще умеет электрический ток?"),
+        "t01": ("t", "Целых четыре дела! Включаю — смотри по порядку."),
+        "n01": ("n", "Первое: ток греет. Спираль раскаляется — так работают плита, утюг и чайник."),
+        "n02": ("n", "Второе: ток светит. Нить в лампочке раскалена добела."),
+        "n03": ("n", "Третье: ток меняет вещества. В солёной воде на проводах появляются пузырьки газа. "
+                     "Так же заряжают аккумулятор в телефоне."),
+        "n04": ("n", "Четвёртое: ток делает магнит. Провод намотали на железо — и оно притянуло гвоздь."),
+        "k02": ("k", "Хвать! Прилип!"),
+        "t02": ("t", "А выключу ток — и магнит пропал."),
+        "n05": ("n", "Запомни: ток греет, светит, меняет вещества и создаёт магнит. По этим действиям его и узнают."),
+    }
+    CUT = [("старт", 0, "греет", 0, {"hold": 2.5}), ("греет", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Что умеет ток"), ("греет", "Греет"), ("светит", "Светит"), ("химия", "Меняет вещества"),
+                ("магнит", "Делает магнит"), ("вывод", "Что запомнить")]
+    HOOK = ("хвать", -45, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, 9.0, {"rows": [
+            (0.9, "red", "ТОК ГРЕЕТ", "", 0, (255, 255, 255)),
+            (1.9, "sun", "ТОК СВЕТИТ", "", 0, (255, 255, 255)),
+            (2.9, "drop", "ТОК МЕНЯЕТ ВЕЩЕСТВА", "", 0, (255, 255, 255)),
+            (4.6, "ice", "ТОК СОЗДАЁТ МАГНИТ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ТОК УМЕЕТ", "ВСЁ!"],
+        "hook_say": "Греет, светит и даже притягивает!",
+        "hook_crop": (640, 330, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 900, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ГРЕЕТ, СВЕТИТ, МАГНИТИТ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь четыре умения тока. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ТОК УМЕЕТ", "ВСЁ!"], "b": ["ЧЕТЫРЕ УМЕНИЯ", "ТОКА"], "sticker": "ХВАТЬ!"},
+        "thumb_b_shift": -15.9,
+        "thumb_b_crop": (600, 371, 1.7),
+        "yt_title": "Что умеет электрический ток? Четыре умения | Мур-Глитч",
+        "yt_alt": ["Ток умеет всё: греет, светит, меняет вещества и притягивает",
+                   "Четыре действия тока за две минуты"],
+        "yt_about": [
+            "Что общего у чайника, лампочки, зарядки телефона и подъёмного крана с магнитом? Во всех работает "
+            "электрический ток. Тим и Кир в игре «Мур-Глитч» включают рычаг и смотрят четыре умения тока по порядку.",
+            "Рычаг в ролике настоящий: Тим сам включает и выключает его. Тока в игре нет: приборы на стенде меняли мы, "
+            "а нагрев, лампочку, пузырьки, линии магнитного поля и прыжок гвоздя нарисовали или поставили по команде.",
+        ],
+        "yt_remember": ["ток греет: плита, утюг, чайник;",
+                        "ток светит: раскалённая нить лампы;",
+                        "ток меняет вещества: так заряжают аккумулятор;",
+                        "ток создаёт магнит: катушка на железе притягивает;",
+                        "выключил ток — магнит пропал."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "электричество",
+                    "действия тока", "что умеет ток", "электромагнит", "тепловое действие тока", "аккумулятор",
+                    "лампа накаливания", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #электричество",
+        "yt_home": "Пройди по дому и найди по одному прибору на каждое умение тока: что греет, что светит, "
+                   "что заряжается и где внутри спрятан магнит (подсказка: дверной звонок, холодильник, колонка).",
+        "yt_shorts": "Ток умеет всё! Четыре умения за минуту",
+        "yt_playlist": "Физика с котиками: электричество",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        copper, iron, air = T.get("COPPER_BLOCK", T["STONE"]), T.get("IRON_BLOCK", T["STONE"]), T["AIR"]
+        cx, base = L["cx"], L["base"]
+        mid = cx + 0.5
+        trio = [cx - 1, cx, cx + 1]
+        spiral = [[x, base] for x in trio]
+        core = [[x, base - 3] for x in trio]
+        nail_down, nail_up = [cx, base], [cx, base - 2]
+        prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 18}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [tile(tim, (x, y)) for x, y in vine]
+        shelf = [] if L["shelf"] is None else [[x, L["shelf"], T["LOG"]] for x in range(cx - 2, cx + 3)]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X)]}}, {"wait": 0.3},
+                 {"setup": {"set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air] + shelf,
+                            "build": [[cls.LEVER, 41, "Lever"]]}},
+                 {"setup": {"machine_set": [[cls.LEVER, 41, {"on": False}]]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, L["cam"]), zoom=3.4, smooth=0)
+
+        def lever_on():
+            return bool(((tim.status().get("panel") or {}).get("levers") or {}).get(f"{cls.LEVER},41"))
+
+        def press(want):
+            tim.act([{"use": [cls.LEVER, 41], "key": 69}, {"wait": 0.3}])
+            if lever_on() != want:
+                S.note("рычаг поставил режиссёр", want)
+                tim.act([{"setup": {"machine_set": [[cls.LEVER, 41, {"on": want}]]}}, {"wait": 0.2}])
+
+        def listing(done, extra=()):
+            """Список умений: уже показанные — обычным цветом, текущее — горячим."""
+            rows = [{"at": [x, L["list_y"]], "text": name, "color": C_HOT if i == done - 1 else C_NOTE}
+                    for i, (x, name) in enumerate(zip(L["list_x"], cls.NAMES)) if i < done]
+            return rows + list(extra)
+
+        def over(text, color=C_NOTE):
+            return {"at": [mid, base - 3.6], "text": text, "color": color}
+
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Вопрос. Тим включает рычаг.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t01"] - 1.6)}])
+        press(True)
+        S.note("рычаг включён", lever_on())
+        # 2. Греет: спираль из медных блоков раскаляется.
+        ack = tim.act([{"setup": {"set": [[x, y, copper] for x, y in spiral], "glow": [{"id": "hot", "cells": spiral, "t": 0.5}],
+                                  "tags": listing(1, [over("спираль")])}}, {"wait": 0.05}])
+        S.mark(tim, "греет", ack)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": 0.6}, {"setup": {"glow": [{"id": "hot", "to": 0.97, "sec": 3.0, "pulse": True}]}},
+                 {"wait": max(3.2, S.dur["n01"] - 0.4)}])
+        S.note("спираль на месте", tile(tim, spiral[0]) == copper)
+        # 3. Светит: лампочка, нить раскаляется добела.
+        ack = tim.act([{"setup": {"set": [[x, y, air] for x, y in spiral], "glow": [],
+                                  "sprite": [{"id": "bulb", "kind": "filament", "at": [mid, base - 1.0], "scale": 2.0, "heat": 0.0}],
+                                  "tags": listing(2, [over("лампочка")])}}, {"wait": 0.05}])
+        S.mark(tim, "светит", ack)
+        S.say(tim, "n02", pause=0.0, block=False)
+        for step in range(1, 6):
+            tim.act([{"wait": 0.3}, {"setup": {"sprite": [{"id": "bulb", "heat": round(0.2 * step, 2)}]}}])
+        tim.act([{"wait": max(0.6, S.dur["n02"] - 3.2)}])
+        # 4. Меняет вещества: солёная вода под лупой, пузырьки газа.
+        glass = {"id": "salt", "rect": [mid - 1.5, base - 2.4, mid + 1.5, base + 1.0], "n": 22, "mode": "bubbles", "temp": 0.8,
+                 "color": "#BFE6F5"}
+        ack = tim.act([{"setup": {"sprite": False, "dots": [glass], "tags": listing(3, [over("солёная вода под лупой")])}},
+                       {"wait": 0.05}])
+        S.mark(tim, "химия", ack)
+        S.say(tim, "n03", pause=0.5)
+        film = (tim.status().get("film") or {}).get("dots") or {}
+        S.note("пузырьки в лупе", {key: [value.get("mode"), value.get("n")] for key, value in film.items()})
+        # 5. Делает магнит: катушка на железе, гвоздь подпрыгивает и прилипает.
+        ack = tim.act([{"setup": {"dots": False, "set": [[x, y, iron] for x, y in core] + [nail_down + [iron]],
+                                  "tags": listing(4, [over("катушка на железе"),
+                                                      {"at": [mid + 1.9, base + 0.5], "text": "гвоздь", "color": C_NOTE}])}},
+                       {"wait": 0.05}])
+        S.mark(tim, "магнит", ack)
+        S.say(tim, "n04", pause=0.0, block=False)
+        tim.act([{"wait": max(1.0, S.dur["n04"] - 2.6)}])
+        field = {"id": "field", "kind": "field_bar", "at": [mid, base - 2.5], "len": 3.0, "n": 3, "thick": 6, "grow": 0.6,
+                 "color": "#8CEBFF"}
+        ack = tim.act([{"setup": {"lines": [field]}}, {"wait": 0.6},
+                       {"setup": {"set": [nail_down + [air], nail_up + [iron]],
+                                  "tags": listing(4, [over("катушка на железе"),
+                                                      {"at": [mid + 1.9, base - 1.5], "text": "гвоздь", "color": C_HOT}])}},
+                       {"wait": 0.05}])
+        S.mark(tim, "хвать", ack)
+        S.note("гвоздь прилип", tile(tim, nail_up) == iron, "рычаг", lever_on())
+        tim.act([{"wait": 0.9}])
+        S.say(tim, "k02", pause=0.3)
+        # 6. Тим выключает ток: поле исчезает, гвоздь падает.
+        S.say(tim, "t02", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t02"] - 1.3)}])
+        press(False)
+        ack = tim.act([{"setup": {"lines": [], "set": [nail_up + [air], nail_down + [iron]],
+                                  "tags": listing(4, [over("ток выключен", C_COLD),
+                                                      {"at": [mid + 1.9, base + 0.5], "text": "гвоздь", "color": C_NOTE}])}},
+                       {"wait": 0.05}])
+        S.mark(tim, "упал", ack)
+        S.note("гвоздь упал", tile(tim, nail_down) == iron, "рычаг", lever_on())
+        tim.act([{"wait": 1.4}])
+        # 7. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["e11"] = E11
