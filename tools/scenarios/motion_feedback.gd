@@ -1,0 +1,200 @@
+extends ScenarioBase
+## Отклик на действие: у события есть контакт, отклик и затухание (Motion).
+##
+##  * кривые Motion: перелёт заходит за 1, посадка — один отскок за ноль; при «Меньше
+##    глитча и мерцания» перелётов и отскоков нет;
+##  * постройка, поставленная ПКМ, «садится»: рисунок сдвинут вверх и за SEAT_TIME
+##    приходит в ноль, клетка и global_position те же, из-под неё летит крошка;
+##  * удар по постройке — короткая дрожь рисунка; в спокойном режиме дрожи нет;
+##  * подобранный предмет разгоняется к герою, ячейка хотбара подпрыгивает и успокаивается;
+##  * облачко реплики вырастает за GROW и дальше не меняется;
+##  * звёзды итога главы звенят по одной, на пике подскока.
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	clear_input()
+	_curves()
+	await _seat()
+	await _shake()
+	await _pickup()
+	await _bubble()
+	await _stars()
+	finish()
+
+
+func _curves() -> void:
+	var calm0: bool = GlitchFx.calm
+	GlitchFx.calm = false
+	var over: float = 0.0
+	var under: float = 0.0
+	for i in 21:
+		var t: float = float(i) / 20.0
+		over = maxf(over, Motion.back(t))
+		under = minf(under, Motion.settle(t))
+	ok("перелёт: от 0 к 1 с заходом за край", is_zero_approx(Motion.back(0.0))
+			and is_equal_approx(Motion.back(1.0), 1.0) and over > 1.02, "пик %.3f" % over)
+	ok("посадка: от 1 к 0 с одним отскоком", is_equal_approx(Motion.settle(0.0), 1.0)
+			and is_zero_approx(Motion.settle(1.0)) and under < -0.05, "дно %.3f" % under)
+	ok("подскок: 0 → 1 → 0", is_zero_approx(Motion.pop(0.0)) and absf(Motion.pop(1.0)) < 0.001
+			and Motion.pop(0.33) > 0.95)
+	GlitchFx.calm = true
+	over = 0.0
+	under = 0.0
+	for i in 21:
+		var t: float = float(i) / 20.0
+		over = maxf(over, Motion.back(t))
+		under = minf(under, Motion.settle(t))
+	ok("спокойный режим: без перелёта и отскока", over <= 1.0 and under >= 0.0,
+			"пик %.3f, дно %.3f" % [over, under])
+	GlitchFx.calm = calm0
+
+
+func _seat() -> void:
+	var base: int = stand_in_corridor(2)
+	var cell: Vector2i = Vector2i(World.beacon_cell.x + 5, base - 1)
+	remove_machine(cell)
+	World.set_tile(cell.x, cell.y, IDs.T.AIR)
+	player.inv.add(IDs.I.BURNER, 1)
+	player.inv.selected = slot_of(IDs.I.BURNER)
+	var fx: WorldFX = UI.world_fx
+	var chips0: int = fx.chips.size() if fx != null else 0
+	aim(World.cell_to_world(cell))
+	await wait(0.15)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	var m: MachineBase = null
+	var first: Vector2 = Vector2.ZERO
+	var t0: float = now()
+	while now() - t0 < 1.0:
+		await get_tree().process_frame
+		m = World.machines.get(cell) as MachineBase
+		if m != null:
+			first = m.draw_offset()
+			break
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	ok("горелка поставлена ПКМ", m != null and m.kind == "Burner", str(cell))
+	if m == null:
+		return
+	ok("посадка началась: рисунок приподнят", m.seat_left > 0.0 and first.y <= -3.0, str(first))
+	ok("сдвиг подключён к отрисовке постройки", m.draw.is_connected(m._apply_draw_offset))
+	ok("крошка из-под постройки", fx != null and fx.chips.size() > chips0,
+			"частиц %d → %d" % [chips0, fx.chips.size() if fx != null else -1])
+	var rest: Vector2 = World.cell_to_world(cell)
+	var whole: bool = true
+	var lowest: float = 0.0
+	t0 = now_proc()
+	while m.seat_left > 0.0 and now_proc() - t0 < 2.0:
+		var o: Vector2 = m.draw_offset()
+		whole = whole and is_equal_approx(o.y, roundf(o.y))
+		lowest = maxf(lowest, o.y)
+		await get_tree().process_frame
+	ok("посадка кончилась: рисунок на месте", m.seat_left <= 0.0 and m.draw_offset() == Vector2.ZERO,
+			str(m.draw_offset()))
+	ok("сдвиг — целыми пикселями, с отскоком вниз не больше 1 px", whole and lowest <= 1.0, "ниже на %.0f" % lowest)
+	ok("клетка и место постройки не менялись", m.cell == cell and m.global_position.is_equal_approx(rest),
+			str(m.global_position))
+	remove_machine(cell)
+
+
+func _shake() -> void:
+	var base: int = stand_in_corridor(2)
+	var cell: Vector2i = Vector2i(World.beacon_cell.x + 5, base - 1)
+	var m: MachineBase = put_machine("Burner", cell, 0)
+	if m == null:
+		return
+	await wait(0.1)
+	var calm0: bool = GlitchFx.calm
+	GlitchFx.calm = false
+	m.raid_stop()
+	var moved: bool = false
+	var t0: float = now_proc()
+	while m.anim > 0.0 and now_proc() - t0 < 2.0:
+		moved = moved or m.draw_offset().x != 0.0
+		await get_tree().process_frame
+	ok("удар: рисунок вздрогнул и встал на место", moved and m.draw_offset() == Vector2.ZERO)
+	GlitchFx.calm = true
+	m.raid_restart()
+	var still: bool = true
+	t0 = now_proc()
+	while m.anim > 0.0 and now_proc() - t0 < 2.0:
+		still = still and m.draw_offset().x == 0.0
+		await get_tree().process_frame
+	ok("спокойный режим: дрожи нет", still)
+	GlitchFx.calm = calm0
+	remove_machine(cell)
+
+
+func _pickup() -> void:
+	var base: int = stand_in_corridor()
+	for i in player.inv.slots.size():
+		player.inv.slots[i] = ItemStack.new()
+	await wait(0.3)
+	var hud: HUD = UI.hud
+	var pos: Vector2 = player.global_position + Vector2(52.0, -6.0)
+	var e: ItemEntity = ItemEntity.drop(IDs.I.SCRAP, 1, pos)
+	e.vel = Vector2.ZERO
+	var steps: Array = []
+	var prev: Vector2 = e.global_position
+	var t0: float = now()
+	while is_instance_valid(e) and not e.is_queued_for_deletion() and now() - t0 < 4.0:
+		await get_tree().physics_frame
+		if is_instance_valid(e) and e.magnet:
+			steps.append(e.global_position.distance_to(prev))
+		if is_instance_valid(e):
+			prev = e.global_position
+	ok("предмет подобран", player.inv.count_of(IDs.I.SCRAP) == 1, "шагов притяжения %d" % steps.size())
+	var faster: bool = steps.size() >= 4 and float(steps[steps.size() - 2]) > float(steps[0]) * 1.3
+	ok("притяжение разгоняется", faster, "первый шаг %.1f px, предпоследний %.1f px" % [
+			float(steps[0]) if not steps.is_empty() else -1.0,
+			float(steps[steps.size() - 2]) if steps.size() >= 2 else -1.0])
+	var slot: int = slot_of(IDs.I.SCRAP)
+	var popped: bool = await wait_until(func() -> bool:
+		return slot >= 0 and slot < hud.slot_pop.size() and hud.slot_pop[slot] > 0.0, 0.5)
+	ok("ячейка хотбара подпрыгнула", popped, "ячейка %d" % slot)
+	var calmed: bool = await wait_until(func() -> bool:
+		return slot >= 0 and slot < hud.slot_pop.size() and hud.slot_pop[slot] <= 0.0, 1.0)
+	ok("и успокоилась", calmed)
+	var before: float = hud.slot_pop[slot] if slot >= 0 and slot < hud.slot_pop.size() else -1.0
+	player.inv.selected = (slot + 1) % int(player.inv.hotbar_size)
+	await wait(0.2)
+	ok("смена выбранной ячейки подскока не даёт", slot >= 0 and hud.slot_pop[slot] == before)
+	if base < 0:
+		return
+
+
+func _bubble() -> void:
+	var lines: PackedStringArray = SpeechBubble.wrap("Привет, сосед! Пойдём строить мостик?", 22, 4)
+	ok("реплика разложена по строкам", lines.size() == 2, str(lines))
+	var cat: VillageCat = null
+	for n in get_tree().get_nodes_in_group("village_cat"):
+		cat = n as VillageCat
+		if cat != null:
+			break
+	if cat == null:
+		ok("житель для реплики найден", false)
+		return
+	cat.say("Мяу! Проверка облачка.")
+	var grow0: float = (VillageCat.SAY_TIME - cat.say_t) / SpeechBubble.GROW
+	await wait(SpeechBubble.GROW + 0.1)
+	var grow1: float = (VillageCat.SAY_TIME - cat.say_t) / SpeechBubble.GROW
+	ok("облачко растёт от хвостика и вырастает за GROW", grow0 < 0.2 and grow1 >= 1.0,
+			"доля роста %.2f → %.2f" % [grow0, grow1])
+	cat.say_t = 0.0
+
+
+func _stars() -> void:
+	var es: EndScreen = scene.get("end_screen")
+	if es == null:
+		ok("экран итога есть", false)
+		return
+	es.show_mission("ГЛАВА 1 ПРОЙДЕНА", "проверка звёзд", "текст", Color.WHITE, [], false)
+	es.stars = 2
+	es.star_marks = [true, false, true]
+	ok("до первой звезды — тишина", es.stars_rung == 0)
+	await wait_until(func() -> bool: return es.stars_rung >= 1, 2.0)
+	ok("первая звезда отзвенела на пике подскока", es.stars_rung >= 1
+			and es.t >= EndScreen.STAR_FIRST + EndScreen.STAR_GROW * 0.5 - 0.02, "t = %.2f" % es.t)
+	await wait_until(func() -> bool: return es.stars_rung >= 3, 3.0)
+	ok("все три звезды пройдены по очереди", es.stars_rung == 3
+			and es.t >= EndScreen.STAR_FIRST + EndScreen.STAR_STEP * 2.0, "t = %.2f" % es.t)
+	es.hide_end()

@@ -144,4 +144,5 @@ func _draw() -> void:
 			draw_string(font, mp + o, marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.13, 0.10, 0.13))
 		draw_string(font, mp, marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, mc)
 	if say_t > 0.0:
-		SpeechBubble.draw(self, _say_lines, top - 2.0, clampf(say_t / SpeechBubble.FADE, 0.0, 1.0))
+		SpeechBubble.draw(self, _say_lines, top - 2.0, clampf(say_t / SpeechBubble.FADE, 0.0, 1.0),
+				(SAY_TIME - say_t) / SpeechBubble.GROW)

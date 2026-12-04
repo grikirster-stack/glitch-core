@@ -47,6 +47,7 @@ const CI_SECONDS: Dictionary = {
 	"neuron": 27,
 	"elytra": 26,
 	"village": 24,
+	"motion_feedback": 22,
 	"beam_solar": 22,
 	"machine_pickup": 21,
 	"orchard": 20,
@@ -382,6 +383,8 @@ const REGISTRY: Dictionary = {
 		"title": "ПКМ ставит постройку",
 		"desc": "горелка в руке + ПКМ по свободной клетке — постройка на месте",
 	},
+	"motion_feedback": {"file": "motion_feedback.gd", "title": "отклик на действие",
+		"desc": "постройка садится с отскоком и крошкой, удар — дрожь, предмет разгоняется к герою, ячейка хотбара подпрыгивает, облачко вырастает, звёзды звенят по одной; спокойный режим — без перелётов"},
 	"machine_pickup": {
 		"file": "machine_pickup.gd",
 		"title": "забор машины",

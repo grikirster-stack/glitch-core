@@ -2039,6 +2039,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 				_notify("Тут тесно: нужна клетка и пустое место над ней", Color(1.0, 0.6, 0.5))
 			return
 		if MachineBase.place_machine(kind, cell):
+			# Контакт и отклик: постройка садится на место, из-под неё — крошка грунта.
+			(World.machines[cell] as MachineBase).seat()
+			var ground: int = World.get_tile(cell.x, cell.y + 1)
+			if ground != IDs.T.AIR:
+				_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), ground)
 			_stamp_placed(kind, cell)
 			inv.remove_at(inv.selected, 1)
 			_sfx_here("place_machine", -8.0)
