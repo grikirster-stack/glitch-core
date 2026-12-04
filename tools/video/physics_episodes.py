@@ -8485,3 +8485,213 @@ class T26:
 
 
 EPISODES["t26"] = T26
+
+
+# ------------------------------------------------------------------ T24. ЧЕТЫРЕ ТАКТА
+class T24:
+    """Четыре такта: мотор из блоков. Модель цилиндра: железные стенки и крышка, медный поршень, два клапана и
+    свеча. Сначала четыре такта медленно, с рассказом, потом три цикла подряд быстро — и маховик раскручивается.
+    Настоящее: модель собрана из блоков мира, искра — настоящий эффект разряда из игры. Постановка: поршней и
+    моторов в игре нет — поршень и клапаны переставляет режиссёр (setup set), газ в цилиндре — подсветка (setup
+    glow), стрелки впуска и выпуска (setup lines) и маховик (setup sprite wheel) нарисованы. От плана: схему из
+    мигалки и задержек не собирали — такты переключает режиссёр."""
+
+    TITLE = ("Четыре такта: как работает мотор", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("МОТОР", "ИЗ БЛОКОВ!")
+    VINE_X, VINE_ROWS = 363, (14, 17)           # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    X0, X1 = 362, 366                           # стенки цилиндра; внутри — столбцы 363…365
+    NAMES = ("1 впуск", "2 сжатие", "3 рабочий ход", "4 выпуск")
+    # base — нижнее положение поршня; в вертикали модель стоит на полке над котами.
+    TALL = {"cam": 37.4, "cam_x": 364.5, "base": 35, "shelf": 36, "tim": 359, "kir": 369, "tag": [364.6, 37.5],
+            "wheel": [360.3, 34.6]}
+    WIDE = {"cam": 38.3, "cam_x": 363.5, "base": 41, "shelf": None, "tim": 357, "kir": 370, "tag": [364.5, 43.4],
+            "wheel": [360.3, 40.6]}
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, а что происходит внутри мотора машины?"),
+        "t01": ("t", "Там цилиндр, а в нём вверх-вниз ходит поршень. Я собрал модель из блоков. Смотри: четыре такта!"),
+        "n01": ("n", "Первый такт — впуск. Клапан открыт, поршень идёт вниз и втягивает смесь воздуха с бензином."),
+        "n02": ("n", "Второй — сжатие. Клапаны закрыты, поршень идёт вверх и сжимает смесь."),
+        "n03": ("n", "Третий — рабочий ход. Искра! Смесь вспыхивает, и горячий газ толкает поршень вниз. "
+                     "Только этот такт и двигает машину."),
+        "n04": ("n", "Четвёртый — выпуск. Второй клапан открыт, поршень выталкивает отработанный газ."),
+        "k02": ("k", "Впуск! Сжатие! Бах! Выпуск! Впуск! Сжатие! Бах! Выпуск!"),
+        "n05": ("n", "И так тысячи раз в минуту. Поршень крутит вал, а вал — колёса. Топливо горит прямо внутри "
+                     "цилиндра, поэтому это двигатель внутреннего сгорания."),
+        "n06": ("n", "Запомни четыре такта: впуск, сжатие, рабочий ход, выпуск. Работу делает только один — рабочий ход."),
+    }
+    CUT = [("старт", 0, "модель", 0, {"hold": 2.5}), ("модель", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Что внутри мотора"), ("модель", "Цилиндр и поршень"), ("впуск", "Впуск"), ("сжатие", "Сжатие"),
+                ("ход", "Рабочий ход"), ("выпуск", "Выпуск"), ("быстро", "Мотор работает"), ("вывод", "Что запомнить")]
+    HOOK = ("быстро", 20, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, 9.5, {"rows": [
+            (0.9, "cloud", "ВПУСК — СЖАТИЕ", "", 0, (255, 255, 255)),
+            (3.0, "red", "РАБОЧИЙ ХОД — ВЫПУСК", "", 0, (255, 255, 255)),
+            (5.6, "sun", "РАБОТАЕТ ТОЛЬКО РАБОЧИЙ ХОД", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["МОТОР", "ИЗ БЛОКОВ!"],
+        "hook_say": "Впуск! Сжатие! Бах! Выпуск!",
+        "hook_crop": (694, 313, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 900, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ВПУСК, СЖАТИЕ, БАХ, ВЫПУСК!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, что происходит внутри мотора. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["МОТОР", "ИЗ БЛОКОВ!"], "b": ["ЧТО ВНУТРИ", "МОТОРА?"], "sticker": "БАХ!"},
+        "thumb_b_shift": -25.0,
+        "yt_title": "Что внутри мотора? Четыре такта | Мур-Глитч",
+        "yt_alt": ["Впуск, сжатие, бах, выпуск: как работает двигатель",
+                   "Мотор из блоков: четыре такта за две минуты"],
+        "yt_about": [
+            "Что происходит под капотом, когда машина едет? Тим и Кир в игре «Мур-Глитч» собирают модель цилиндра из "
+            "блоков и по шагам показывают четыре такта: впуск, сжатие, рабочий ход и выпуск.",
+            "Модель в ролике собрана из настоящих блоков игры, а искра — настоящий разряд. Но моторов в игре нет: "
+            "поршень и клапаны переставляли мы, газ в цилиндре — подсветка, стрелки и маховик нарисованы.",
+        ],
+        "yt_remember": ["в цилиндре вверх-вниз ходит поршень;",
+                        "четыре такта: впуск, сжатие, рабочий ход, выпуск;",
+                        "работу делает только рабочий ход;",
+                        "топливо горит внутри цилиндра — это двигатель внутреннего сгорания."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "двигатель",
+                    "как работает мотор", "четыре такта", "двигатель внутреннего сгорания", "поршень", "цилиндр",
+                    "что внутри мотора", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #мотор",
+        "yt_home": "Возьми шприц без иглы: потяни поршень — это впуск, зажми носик пальцем и надави — сжатие. "
+                   "Чувствуешь, как воздух сопротивляется?",
+        "yt_shorts": "Впуск! Сжатие! Бах! Выпуск! Мотор из блоков",
+        "yt_playlist": "Физика с котиками: тепло",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        air = T["AIR"]
+        iron, copper = T.get("IRON_BLOCK", T["STONE"]), T.get("COPPER_BLOCK", T["STONE"])
+        intake, exhaust, plug = T.get("ICE", T["GLASS"]), T.get("SANDSTONE", T["STONE"]), T.get("LIGHT_CRYSTAL", T["GLASS"])
+        b = L["base"]
+        head, top, mid_row = b - 4, b - 2, b - 1          # крышка; верхнее и среднее положение поршня
+        inside = [cls.X0 + 1, cls.X0 + 2, cls.X0 + 3]
+        in_x, plug_x, out_x = inside
+        shell = ([[x, y, iron] for x in (cls.X0, cls.X1) for y in range(head, b + 1)]
+                 + [[in_x, head, intake], [plug_x, head, plug], [out_x, head, exhaust]])
+        shelf = [] if L["shelf"] is None else [[x, L["shelf"], T["LOG"]] for x in range(cls.X0 - 3, cls.X1 + 2)]
+        prepare(tim, kir)
+        kir.act([{"goto": [L["kir"], G], "max": 18}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(L["tim"])]}}, {"wait": 0.3},
+                 {"setup": {"set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]
+                                   + shelf}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(L["cam_x"], L["cam"]), zoom=3.4, smooth=0)
+        arrow_in = {"id": "in", "kind": "arrow", "color": "#8CCBFF", "flow": 2.0, "grow": 0.3,
+                    "pts": [[in_x + 0.5, head - 1.6], [in_x + 0.5, head + 0.6]]}
+        arrow_out = {"id": "out", "kind": "arrow", "color": "#E8C9B0", "flow": 2.0, "grow": 0.3,
+                     "pts": [[out_x + 0.5, head + 0.6], [out_x + 0.5, head - 1.6]]}
+
+        def pose(piston_row, stroke, valve="", gas=0.5, pulse=False, extra=None, wait=0.25):
+            """Один кадр модели: где поршень, какой клапан открыт, какой газ в цилиндре, как назван такт."""
+            cells = [[x, y, copper if y == piston_row else air] for x in inside for y in range(head + 1, b + 1)]
+            cells += [[in_x, head, air if valve == "in" else intake], [out_x, head, air if valve == "out" else exhaust]]
+            chamber = [[x, y] for x in inside for y in range(head + 1, piston_row)]
+            lines = [arrow_in if valve == "in" else {"id": "in", "remove": True},
+                     arrow_out if valve == "out" else {"id": "out", "remove": True}]
+            setup = {"set": cells, "glow": [{"id": "gas", "cells": chamber, "t": gas, "pulse": pulse}], "lines": lines}
+            if stroke is not None:
+                setup["tags"] = [{"at": L["tag"], "text": cls.NAMES[stroke], "color": C_HOT if stroke == 2 else C_NOTE}]
+            if extra:
+                setup.update(extra)
+            return tim.act([{"setup": setup}, {"wait": wait}])
+
+        def spark():
+            return {"arc": {"from": [plug_x, head], "to": [plug_x, head + 1], "color": "#FFF2B0", "n": 3, "gap": 0.06}}
+
+        def cycle(step, spin):
+            """Быстрый цикл: четыре такта подряд, маховик после рабочего хода крутится быстрее."""
+            pose(mid_row, 0, valve="in", gas=0.38, wait=step)
+            pose(b, 0, valve="in", gas=0.36, wait=step)
+            pose(mid_row, 1, gas=0.25, wait=step)
+            pose(top, 1, gas=0.12, wait=step)
+            pose(top, 2, gas=1.0, pulse=True, extra=spark(), wait=step * 0.6)
+            pose(b, 2, gas=0.9, pulse=True, extra={"sprite": [{"id": "fly", "spin": spin}]}, wait=step)
+            pose(mid_row, 3, valve="out", gas=0.7, wait=step)
+            return pose(top, 3, valve="out", gas=0.6, wait=step)
+
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Вопрос. Модель: стенки, крышка с клапанами и свечой, поршень наверху, маховик.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": 1.6}])
+        wx, wy = L["wheel"]
+        ack = tim.act([{"setup": {"set": shell, "sprite": [{"id": "fly", "kind": "wheel", "at": [wx, wy], "scale": 1.0, "spin": 0.0}]}},
+                       {"wait": 0.05}])
+        S.mark(tim, "модель", ack)
+        pose(top, None, gas=0.5)
+        tim.act([{"wait": max(0.5, S.dur["t01"] - 2.6)}])
+        S.note("модель на месте: стенка, свеча, поршень", [tile(tim, (cls.X0, head)) == iron, tile(tim, (plug_x, head)) == plug,
+                                                         tile(tim, (plug_x, top)) == copper])
+        # 2. Впуск: клапан открыт, поршень вниз.
+        ack = pose(top, 0, valve="in", gas=0.42)
+        S.mark(tim, "впуск", ack)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": 2.2}])
+        pose(mid_row, 0, valve="in", gas=0.38, wait=0.7)
+        pose(b, 0, valve="in", gas=0.36)
+        tim.act([{"wait": max(0.5, S.dur["n01"] - 4.2)}])
+        # 3. Сжатие: клапаны закрыты, поршень вверх.
+        ack = pose(b, 1, gas=0.34)
+        S.mark(tim, "сжатие", ack)
+        S.say(tim, "n02", pause=0.0, block=False)
+        tim.act([{"wait": 2.0}])
+        pose(mid_row, 1, gas=0.25, wait=0.7)
+        pose(top, 1, gas=0.12)
+        tim.act([{"wait": max(0.5, S.dur["n02"] - 4.0)}])
+        # 4. Рабочий ход: искра, вспышка, поршень вниз.
+        ack = pose(top, 2, gas=0.12)
+        S.mark(tim, "ход", ack)
+        S.say(tim, "n03", pause=0.0, block=False)
+        tim.act([{"wait": 2.3}])
+        pose(top, 2, gas=1.0, pulse=True, extra=spark(), wait=0.5)
+        pose(mid_row, 2, gas=0.95, pulse=True, wait=0.4)
+        pose(b, 2, gas=0.9, pulse=True, extra={"sprite": [{"id": "fly", "spin": 0.5}]})
+        S.note("после рабочего хода поршень внизу", tile(tim, (plug_x, b)) == copper)
+        tim.act([{"wait": max(0.5, S.dur["n03"] - 4.6)}])
+        # 5. Выпуск: второй клапан открыт, поршень вверх.
+        ack = pose(b, 3, valve="out", gas=0.75)
+        S.mark(tim, "выпуск", ack)
+        S.say(tim, "n04", pause=0.0, block=False)
+        tim.act([{"wait": 2.0}])
+        pose(mid_row, 3, valve="out", gas=0.7, wait=0.7)
+        pose(top, 3, valve="out", gas=0.6)
+        tim.act([{"wait": max(0.5, S.dur["n04"] - 4.0)}])
+        # 6. Быстро: три цикла подряд, маховик раскручивается.
+        ack = pose(top, 0, valve="in", gas=0.42, wait=0.05)
+        S.mark(tim, "быстро", ack)
+        S.say(tim, "k02", pause=0.0, block=False)
+        for number, spin in enumerate((1.0, 1.6, 2.2), start=1):
+            cycle(0.12, spin)
+        film = (tim.status().get("film") or {}).get("sprites") or {}
+        S.note("три цикла: маховик, об/с", round(float((film.get("fly") or {}).get("spin_now", -1)), 2))
+        pose(top, None, gas=0.5, extra={"tags": []})
+        tim.act([{"wait": max(0.3, S.dur["k02"] - 11.0)}])
+        S.say(tim, "n05", pause=0.4)
+        # 7. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["t24"] = T24
