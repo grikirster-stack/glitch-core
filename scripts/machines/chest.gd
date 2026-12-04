@@ -109,12 +109,28 @@ func load_state(d: Dictionary) -> void:
 
 
 # ------------------------------------------------------------- СЕТЬ (PROTO 24, #315)
-## Хвост после базы: владелец u16. 0xFFFF — ничей (-1). Длина базы не меняется.
+## Хвост после базы: метка владельца u16 (owner_tag). 0xFFFF — ничей (-1). Длина базы
+## не меняется.
+
+
+## Метка владельца для клиентов: 0…0xFFFE из uid. Сам uid клиентам не ходит — он ключ к
+## герою на сервере (Net.roster_for). Да и в u16 он не помещался: настоящий uid профиля
+## (62 бита) обрезался до 0xFFFE, и у клиента чужим выглядел любой сундук, даже свой —
+## кнопка «Сделать меткой базы» была серой.
+static func owner_tag(uid: int) -> int:
+	return int(hash(uid) % 0xFFFF)
+
+
+## Свой ли это сундук для героя с таким uid. У клиента в owner_uid — метка с хоста.
+func owned_by(uid: int) -> bool:
+	if owner_uid < 0:
+		return true
+	return owner_uid == uid or (Net.is_client() and owner_uid == owner_tag(uid))
 
 
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
-	var u: int = 0xFFFF if owner_uid < 0 else clampi(owner_uid, 0, 0xFFFE)
+	var u: int = 0xFFFF if owner_uid < 0 else owner_tag(owner_uid)
 	b.resize(b.size() + 2)
 	b.encode_u16(MachineBase.NET_BASE_BYTES, u)
 	return b

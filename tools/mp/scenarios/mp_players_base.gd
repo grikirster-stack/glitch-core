@@ -14,11 +14,21 @@ func np() -> NetPlayers:
 	return scene.get("net_players") as NetPlayers
 
 
-## peer_id игрока с этим uid (−1 — нет такого).
+## peer_id игрока с этим uid (−1 — нет такого). Хост знает uid всех; клиенту приходит
+## только свой (Net.roster_for), остальных он узнаёт по карте хоста сценария
+## (MpRunner.roster_share_path) — и только тех, кто сейчас в его списке игроков.
 func peer_of_uid(uid: int) -> int:
 	for id in Net.peers:
 		if int(Net.peers[id].get("uid", 0)) == uid:
 			return int(id)
+	if is_host_side():
+		return -1
+	var path: String = MpRunner.roster_share_path(_share_port())
+	if not FileAccess.file_exists(path):
+		return -1
+	var map = bytes_to_var(FileAccess.get_file_as_bytes(path))
+	if map is Dictionary and map.has(uid) and Net.peers.has(int(map[uid])):
+		return int(map[uid])
 	return -1
 
 
