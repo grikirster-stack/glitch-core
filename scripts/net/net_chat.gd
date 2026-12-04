@@ -46,8 +46,9 @@ var main: Node = null
 var history: Array = []
 ## Счётчик показанных сообщений (окно чата перерисовывается по нему).
 var serial: int = 0
-## Кого этот игрок не слушает: ник → true. Живёт до конца сессии.
-var muted: Dictionary = {}
+## Кого этот игрок не слушает: ник → true. Помнится, пока игра запущена: перелёт в
+## другой биом (новая сессия, новая сцена) список не сбрасывает.
+static var muted: Dictionary = {}
 ## Настройка «Чат по сети» этого устройства (ChatRules.Mode).
 var own_setting: int = ChatRules.Mode.TEXT
 ## Замеры и проверки сценария mp_chat.
@@ -83,7 +84,6 @@ func _begin() -> void:
 		return
 	_active = true
 	history.clear()
-	muted.clear()
 	_senders.clear()
 	_told.clear()
 	_hinted = false

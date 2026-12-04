@@ -6,7 +6,8 @@ extends Control
 ##     настройкой устройства; иначе — строка, почему его нет). Строка наверху не случайно:
 ##     на телефоне нижнюю половину экрана закрывает клавиатура;
 ##   * ниже — готовые фразы (ChatRules.PHRASES) кнопками: тап — сказать;
-##   * внизу — последние сообщения; у чужих — «не слушать» (NetChat.toggle_mute).
+##   * внизу — последние сообщения; у чужих — «не слушать» (NetChat.toggle_mute), и строка
+##     «Не слушаешь: …» — тап по нику возвращает его.
 ##
 ## Сказал — окно закрылось: игра идёт дальше. Пока окно открыто, оно забирает ввод у
 ## мира (UI.blocking), а буквы не доходят до героя (UI.typing → Player._key): «ф» в
@@ -18,13 +19,15 @@ extends Control
 ## Размер окна, px при масштабе 1: лёжа — фразы в четыре колонки, на телефоне стоя — в
 ## две, зато крупнее (UI подбирает масштаб по design_size, как у остальных окон).
 const W: float = 700.0
-const H: float = 424.0
+const H: float = 460.0
 const W_PORTRAIT: float = 400.0
-const H_PORTRAIT: float = 664.0
+const H_PORTRAIT: float = 700.0
 const TOP: float = 10.0
 const PHRASE_H: float = 40.0
 const PHRASE_H_PORTRAIT: float = 48.0
 const RECENT: int = 3
+## Сколько ников помещается в строке «Не слушаешь».
+const MUTED_SHOWN: int = 4
 const C_BG: Color = Color(0.05, 0.06, 0.10, 0.97)
 const C_DIM: Color = Color(0.66, 0.72, 0.82)
 const C_WARN: Color = Color(1.0, 0.8, 0.55)
@@ -39,6 +42,7 @@ var text_note: Label
 var phrase_grid: GridContainer
 var phrase_buttons: Array = []
 var recent_rows: Array = []      ## [{row, label, mute}]
+var muted_row: HBoxContainer
 
 var _serial: int = -1
 
@@ -114,6 +118,18 @@ func refresh() -> void:
 		mute.visible = not bool(msg["own"])
 		mute.text = "слушать" if chat.is_muted(String(msg["nick"])) else "не слушать"
 		mute.set_meta("nick", String(msg["nick"]))
+	# Кого не слушаем: его сообщений в окне больше нет, вернуть можно только отсюда.
+	for old in muted_row.get_children().slice(1):
+		muted_row.remove_child(old)
+		old.queue_free()
+	var names: Array = NetChat.muted.keys()
+	muted_row.visible = not names.is_empty()
+	for nick in names.slice(0, MUTED_SHOWN):
+		var back: Button = _button("%s ×" % nick, 14)
+		back.custom_minimum_size = Vector2(0, 30)
+		back.set_meta("nick", String(nick))
+		back.pressed.connect(_on_mute.bind(back))
+		muted_row.add_child(back)
 
 
 ## Сказать готовую фразу номер i и закрыть окно.
@@ -263,6 +279,11 @@ func _build() -> void:
 		row.add_child(mute)
 		row.visible = false
 		recent_rows.append({"row": row, "label": label, "mute": mute})
+	muted_row = HBoxContainer.new()
+	muted_row.add_theme_constant_override("separation", 8)
+	muted_row.visible = false
+	page.add_child(muted_row)
+	muted_row.add_child(_label("Не слушаешь:", 14, C_DIM))
 
 
 func _label(text: String, font_size: int, col: Color) -> Label:

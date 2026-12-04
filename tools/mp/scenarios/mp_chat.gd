@@ -355,8 +355,15 @@ func _run_boris() -> void:
 	ok("c1: фраза Ани до него дошла, но не показана",
 			await wait_until(func() -> bool: return int(c.stats["muted"]) == 1, WAIT)
 			and _said(NICKS[0], "Привет!") == 0, str(c.stats))
+	UI.toggle_chat()
+	var back: Button = UI.chat.muted_row.get_child(1) as Button if UI.chat.muted_row.get_child_count() > 1 else null
+	ok("c1: в окне чата — строка «Не слушаешь» с ником Ани", UI.chat.visible and UI.chat.muted_row.visible
+			and back != null and back.text.begins_with(NICKS[0]))
+	if back != null:
+		back.pressed.emit()
+	ok("c1: тап по нику — Аню снова слышно, строка пропала", not c.is_muted(NICKS[0]) and not UI.chat.muted_row.visible)
+	UI.chat.close()
 	await barrier("mute_done")
-	c.toggle_mute(NICKS[0])
 
 	# Чат выключен настройкой устройства.
 	c.own_setting = ChatRules.Mode.OFF

@@ -12,7 +12,8 @@ extends SceneTree
 ##     --script res://tools/chat_shot.gd -- --seed=31337 --mp-host=24990 --mp-bind=127.0.0.1 \
 ##     --chat=text --nick=Мурка --view=world --out=res://docs/img/shots/chat_world.png
 ##
-## --view=world — мир с облачками; --view=panel — открыто окно чата.
+## --view=world — мир с облачками; --view=panel — открыто окно чата; --muted — в окне есть
+## строка «Не слушаешь» (Борис).
 ## Телефон: добавить --touch, размер окна --size=ШxВ (соотношение сторон телефона) и
 ## --ui-scale=2 (--size меньше экрана стенда: холст всё равно считает растяжка проекта).
 
@@ -24,6 +25,7 @@ var out_path: String = "res://docs/img/shots/chat_world.png"
 var view: String = "world"
 var window_size: Vector2i = Vector2i.ZERO
 var ui_scale: float = 0.0
+var with_muted: bool = false
 
 
 func _initialize() -> void:
@@ -38,6 +40,8 @@ func _initialize() -> void:
 			view = a.substr(7)
 		elif a.begins_with("--ui-scale="):
 			ui_scale = float(a.substr(11))
+		elif a == "--muted":
+			with_muted = true
 		elif a.begins_with("--size="):
 			var parts: PackedStringArray = a.substr(7).split("x")
 			if parts.size() == 2:
@@ -103,6 +107,8 @@ func _run() -> void:
 	chat.call("_show", 2, true, 0, "я нашёл пещеру с рудой!")
 	chat.call("_show", 0, false, 14, "")
 	await _frames(6)
+	if with_muted:
+		chat.call("toggle_mute", String(MATES[1][0]))
 	if view == "panel":
 		ui.call("toggle_chat")
 		var panel: Control = ui.get("chat")
