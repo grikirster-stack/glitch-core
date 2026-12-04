@@ -5,7 +5,8 @@ extends RefCounted
 ## камень в снежной шапке, в грибном лесу — грибок, в пещере — горка камней с кристаллом,
 ## у лавы — обугленный камень с огоньком, в глубине — обсидиан с жаркими трещинами, на
 ## дне озера — ракушка с пузырьками, в Мурграде — деревянный крестик, у лагеря —
-## табличка станции. Форма (круглая, крест, обелиск, лапка, сердце, рыбка), гравировка,
+## табличка станции; в Горах — серый камень под снежной шапкой, в Адском краю — базальт
+## с тлеющими трещинами и искрами, в Городе — гранит на кирпичном постаменте. Форма (круглая, крест, обелиск, лапка, сердце, рыбка), гравировка,
 ## украшение (свечка, рыбья косточка, клубок, мышка, миска молока, колокольчик) и
 ## бантик цвета котика — по хэшу клетки, ника и смены: двух одинаковых не бывает.
 ## Надпись: ник, где и почему, смена и сколько жизней из девяти осталось.
@@ -20,7 +21,8 @@ const MAX_FLOWERS: int = 6
 const SHAPES: Array = ["round", "cross", "obelisk", "paw", "heart", "fish"]
 const ENGRAVE: Array = ["paw", "fish", "heart", "nine", "star", "moon"]
 const DECOR: Array = ["candle", "fishbone", "yarn", "mouse", "milk", "bell", "none"]
-const KINDS: Array = ["meadow", "snow", "mushroom", "cave", "deep", "water", "lava", "village", "camp"]
+const KINDS: Array = ["meadow", "snow", "mushroom", "cave", "deep", "water", "lava", "village", "camp",
+		"peak", "ash", "city"]
 
 const TITLES: Array = ["Здесь прилёг котик %s", "Тут отдыхает %s", "%s был здесь", "Мур. Здесь %s"]
 const CAUSES: Dictionary = {
@@ -85,6 +87,12 @@ static func kind_at(c: Vector2i, water: bool, cause: String) -> String:
 			return "snow"
 		Biomes.MUSHROOM:
 			return "mushroom"
+		Biomes.MOUNTAINS:
+			return "peak"
+		Biomes.HELL:
+			return "ash"
+		Biomes.CITY:
+			return "city"
 	return "meadow"
 
 
@@ -112,6 +120,12 @@ static func place_name(rec: Dictionary) -> String:
 			return "В снегах"
 		"mushroom":
 			return "В грибном лесу"
+		"peak":
+			return "В горах"
+		"ash":
+			return "В Адском краю"
+		"city":
+			return "В Городе котиков"
 	return "На лугу"
 
 

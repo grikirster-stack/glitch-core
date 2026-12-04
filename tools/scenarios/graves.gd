@@ -3,6 +3,8 @@ extends ScenarioBase
 ##  * упал на лугу — камень с надписью «хотел полетать…»; утонул — ракушка на дне;
 ##    в пещере — горка камней с кристаллом; у лавы — обугленный камень; в Мурграде —
 ##    деревянный крестик; у лагеря — табличка станции;
+##  * у Гор, Адского края и Города — свой камень и свои слова о месте («В горах»,
+##    «В Адском краю», «В Городе котиков»), а не «На лугу»;
 ##  * у каждой свой рисунок (хэш места, ника и жизни), жизни из девяти считаются;
 ##  * E — надпись, с цветком в руке — цветок на могилку (рюкзак −1);
 ##  * сохранение помнит могилки, новый мир — без них.
@@ -24,6 +26,20 @@ func run() -> void:
 	var lines0: PackedStringArray = Graves.epitaph(_last())
 	ok("в надписи — ник, смена и жизни", lines0[0].length() > 4 and lines0[2].contains("Смена") and lines0[3].contains("8 из 9"),
 			" | ".join(lines0))
+	# 1а. То же место в других краях: свой камень и свои слова о месте.
+	var home: String = World.biome
+	var lands: Dictionary = {Biomes.MOUNTAINS: ["peak", "В горах"], Biomes.HELL: ["ash", "В Адском краю"],
+			Biomes.CITY: ["city", "В Городе котиков"]}
+	var wrong: Array = []
+	for b in lands:
+		World.biome = b
+		var k: String = Graves.kind_at(lane + Vector2i(0, -1), false, "fall")
+		if k != String(lands[b][0]) or Graves.place_name({"kind": k}) != String(lands[b][1]):
+			wrong.append("%s: %s, %s" % [b, k, Graves.place_name({"kind": k})])
+	World.biome = home
+	ok("в Горах, Адском краю и Городе — свои могилки и слова о месте", wrong.is_empty(), str(wrong))
+	var toneless: Array = Graves.KINDS.filter(func(kd) -> bool: return not Grave.TONES.has(kd))
+	ok("у каждого вида могилки свои тона", toneless.is_empty(), str(toneless))
 	# 2. Там же ещё раз — другая могилка (вторая жизнь).
 	await _kill("fall")
 	ok("вторая жизнь — своя могилка", World.graves.size() == 2 and int(World.graves[0]["seed"]) != int(World.graves[1]["seed"])

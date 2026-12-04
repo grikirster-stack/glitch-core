@@ -287,9 +287,8 @@ static func bush() -> Dictionary:
 
 
 ## Цветочек с рисунка детей: розовый «плюсик» с персиковой серединкой (3×3).
-static func draw_flower(ci: CanvasItem, p: Vector2) -> void:
-	var pink: Color = Color("#F7B6CF")
-	var mid: Color = Color("#FFD39A")
+static func draw_flower(ci: CanvasItem, p: Vector2, pink: Color = Color("#F7B6CF"),
+		mid: Color = Color("#FFD39A")) -> void:
 	p = p.round()
 	ci.draw_rect(Rect2(p + Vector2(-1, -2), Vector2(1, 1)), pink)
 	ci.draw_rect(Rect2(p + Vector2(-2, -1), Vector2(3, 1)), pink)

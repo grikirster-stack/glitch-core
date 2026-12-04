@@ -4,7 +4,10 @@ extends ScenarioBase
 ##  * у каждого биома цепочки котолёта (и у будущих Дюн) — свой клан ниндзя, свой червь,
 ##    своя ночная птица и шапочка теней; имена червей и кланов не повторяются;
 ##  * одёжка: Снег — ушанка, варежки, валенки; Грибной лес — шляпка; Горы — каска;
-##    Адский край — огнеупорный шлем и респиратор; Дюны — респиратор и очки;
+##    Адский край — огнеупорный шлем и респиратор; Дюны — респиратор и очки; Город — кепка;
+##  * мелочи края: в Городе куст растёт в кирпичной клумбе с жёлтыми цветами, в Горах —
+##    под снежными шапочками с синими, в Адском краю — обугленный с угольками; в Горах
+##    идёт редкий снежок, над Адским краем летят искры;
 ##  * Каменный червь грызёт камень, Большой — нет; руду — никто; Огненный плавает в лаве;
 ##  * червя можно найти (#418): на глубине — глиняные пласты; у шахты героя он появляется
 ##    за 2 попытки и доползает до неё по глине и пещерам (раньше — в замкнутой пещерке);
@@ -61,6 +64,20 @@ func _table() -> void:
 	for b in BiomeStyle.OUTFITS:
 		why_all = why_all and String(BiomeStyle.OUTFITS[b].get("why", "")) != ""
 	ok("про каждую одёжку есть слово при посадке", why_all)
+	ok("Город — кепка, ушки из-под неё видны", BiomeStyle.outfit(Biomes.CITY).get("hat") == "cap"
+			and not Avatar.HATS_OVER_EARS.has("cap"))
+	# Мелочи края: куст, погода.
+	var petals: Dictionary = {}
+	for b in [Biomes.CITY, Biomes.MOUNTAINS, Biomes.HELL]:
+		petals[BiomeStyle.bush(b).get("petal", Color.BLACK)] = true
+	ok("куст в Городе, Горах и Адском краю — свой: клумба, снежные шапочки, угольки",
+			petals.size() == 3 and BiomeStyle.bush(Biomes.CITY).get("deco") == "box"
+			and BiomeStyle.bush(Biomes.MOUNTAINS).get("deco") == "snow"
+			and BiomeStyle.bush(Biomes.HELL).get("deco") == "embers", str(petals.keys()))
+	ok("в Мурграде куст прежний — зелёный с розовыми цветами", BiomeStyle.bush(Biomes.MEADOW).is_empty())
+	ok("погода края: в Горах редкий снежок, в Адском краю искры, в Городе ясно",
+			SnowFx.mode_of(Biomes.MOUNTAINS) == "flurry" and SnowFx.mode_of(Biomes.HELL) == "embers"
+			and SnowFx.mode_of(Biomes.CITY) == "" and SnowFx.mode_of(Biomes.SNOW) == "snow")
 
 
 func _worm_rules() -> void:
