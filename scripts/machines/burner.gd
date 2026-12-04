@@ -312,7 +312,7 @@ func _on_destroyed() -> void:
 func _spill_fuel() -> void:
 	for e in fuel:
 		if int(e[1]) > 0:
-			spawn_item(int(e[0]), int(e[1]), global_position + Vector2(0.0, -4.0))
+			ItemEntity.drop(int(e[0]), int(e[1]), global_position + Vector2(0.0, -4.0))
 	fuel.clear()
 
 

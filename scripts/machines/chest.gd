@@ -68,7 +68,7 @@ func _on_destroyed() -> void:
 	for s in slots:
 		if s.is_empty():
 			continue
-		spawn_item(s.id, s.count, global_position + Vector2(0.0, -4.0))
+		ItemEntity.drop(s.id, s.count, global_position + Vector2(0.0, -4.0))
 		s.take(s.count)
 
 

@@ -284,3 +284,185 @@ func _los_clear(a: Vector2, b: Vector2) -> bool:
 		if World.is_solid_cell(Vector2i(cx, cy)):
 			return false
 	return true
+
+
+# ------------------------------------------------------------------ ОБЩИЕ ПОМОЩНИКИ
+# То, что раньше каждый сценарий держал своей копией: постройки, слоты, касания, мир.
+
+## Есть ли в строках HUD такая, где встречается part.
+func note_has(part: String) -> bool:
+	for n in UI.hud.notes:
+		if String(n.get("text", "")).contains(part):
+			return true
+	return false
+
+
+## Поставить постройку kind в клетку c носиком d: клетка очищается, что стояло — снимается.
+func put_machine(kind: String, c: Vector2i, d: int) -> MachineBase:
+	if World.machines.has(c):
+		remove_machine(c)
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	if not MachineBase.place_machine(kind, c):
+		ok("поставлено: %s в %s" % [kind, c], false)
+		return null
+	var m: MachineBase = World.machines[c]
+	m.dir = d
+	m._on_turned()
+	return m
+
+
+## Снять постройку из клетки c сразу: без разбора, предметы не возвращаются.
+func remove_machine(c: Vector2i) -> void:
+	var m = World.machines.get(c)
+	if m == null or not is_instance_valid(m):
+		return
+	World.machines.erase(c)
+	if m.get_parent() != null:
+		m.get_parent().remove_child(m)
+	m.queue_free()
+	World.beams.note_machines()
+
+
+## Снять постройку m сразу. destroy() только ставит queue_free — до конца кадра
+## клетка ещё занята, и следующий луч упирается в «снятое» зеркало.
+func drop_machine(m) -> void:
+	if m == null or not is_instance_valid(m):
+		return
+	if World.machines.get(m.cell) == m:
+		World.machines.erase(m.cell)
+	if World.beams != null:
+		World.beams.note_machines()
+	m.queue_free()
+
+
+## Горелка в клетке cell: носиком dir, с топливом fuel (2 шт.).
+func put_burner(cell: Vector2i, fuel: int, dir: int) -> Burner:
+	if not MachineBase.place_machine("Burner", cell):
+		return null
+	var b: Burner = World.machines.get(cell) as Burner
+	if b == null:
+		return null
+	while b.dir != dir:
+		b.turn()
+	b.add_fuel(fuel, 2)
+	return b
+
+
+## Воздух в прямоугольнике клеток между a и b включительно.
+func clear_cells(a: Vector2i, b: Vector2i) -> void:
+	for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
+		for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
+			if World.in_bounds(x, y):
+				World.set_tile(x, y, IDs.T.AIR)
+
+
+## Воздух в коробке w × h клеток от угла origin.
+func clear_box(origin: Vector2i, w: int, h: int) -> void:
+	for x in range(origin.x, origin.x + w):
+		for y in range(origin.y, origin.y + h):
+			if World.in_bounds(x, y):
+				World.set_tile(x, y, IDs.T.AIR)
+
+
+## Луч цвета color идёт по клеткам origin + step·k для всех k от a до b.
+func beam_lane(origin: Vector2i, step: Vector2i, a: int, b: int, color: int) -> bool:
+	for k in range(a, b + 1):
+		if World.beams.color_at(origin + step * k) != color:
+			return false
+	return true
+
+
+## Цвета луча на n клетках от origin по step — строкой, для сообщения проверки.
+func beam_dump(origin: Vector2i, step: Vector2i, n: int) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for k in range(1, n + 1):
+		parts.append(str(World.beams.color_at(origin + step * k)))
+	return " ".join(parts)
+
+
+## Настоящее событие клавиши — так UI и панель инвентаря её слышат.
+func key_event(code: int) -> void:
+	var ev: InputEventKey = InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	Input.parse_input_event(ev)
+
+
+## Касание экрана: палец index в точке pos холста.
+func touch_event(index: int, pos: Vector2, pressed: bool) -> void:
+	var e: InputEventScreenTouch = InputEventScreenTouch.new()
+	e.index = index
+	e.position = get_viewport().get_final_transform() * pos
+	e.pressed = pressed
+	Input.parse_input_event(e)
+
+
+## Взять в руку пустой слот хотбара, если такой есть.
+func select_empty_slot() -> void:
+	for i in player.inv.hotbar_size:
+		if player.inv.slots[i].is_empty():
+			player.inv.selected = i
+			return
+
+
+## Пустой слот хотбара (рука должна быть пустой — иначе E грузит, а не разбирает).
+## Все заняты — освобождает последний.
+func empty_slot() -> int:
+	for i in 10:
+		if player.inv.get_slot(i).is_empty():
+			return i
+	player.inv.slots[9] = ItemStack.new()
+	return 9
+
+
+## Слот инвентаря, где лежит предмет id; нет такого — −1.
+func slot_of(id: int) -> int:
+	for i in player.inv.slots.size():
+		var st: ItemStack = player.inv.slots[i]
+		if not st.is_empty() and st.id == id:
+			return i
+	return -1
+
+
+## Сколько предмета id в сундуке ch.
+func chest_count(ch: Chest, id: int) -> int:
+	var n: int = 0
+	for s in ch.slots:
+		if not s.is_empty() and s.id == id:
+			n += s.count
+	return n
+
+
+## Мир заново по сиду s, без сброса забега.
+func regen_world(s: int) -> void:
+	if World.tilemap:
+		World.tilemap.clear()
+	World.generate(s)
+	Game.tasks_total = World.terminals.size()
+
+
+## Другой мир: биом b по сиду s, забег с нуля, герой — на месте высадки.
+func make_biome(b: String, s: int) -> void:
+	World.biome = b
+	regen_world(s)
+	Game.reset_run()
+	Threat.reset()
+	Game.tasks_total = World.terminals.size()
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+
+
+## Поставить героя вплотную к клетке cell: пол под ним — сталь, место над полом — воздух.
+func stand_beside(cell: Vector2i) -> bool:
+	var base: int = cell.y + 1
+	for dx in [1, -1, 2, -2, 0]:
+		var px: int = cell.x + int(dx)
+		if not World.is_solid_cell(Vector2i(px, base)):
+			World.set_tile(px, base, IDs.T.STEEL)
+		for y in range(base - 3, base):
+			if World.get_tile_v(Vector2i(px, y)) != IDs.T.AIR and Vector2i(px, y) != cell:
+				World.set_tile(px, y, IDs.T.AIR)
+		player.global_position = Vector2(float(px * World.TILE) + 8.0, float(base * World.TILE) - 11.0)
+		player.vel = Vector2.ZERO
+		return true
+	return false

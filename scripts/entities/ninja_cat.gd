@@ -269,16 +269,6 @@ func _draw() -> void:
 			draw_rect(Rect2(c + Vector2(-3.0, 0.0), Vector2(7.0, 1.0)), GLINT)
 
 
-func _heart(p: Vector2) -> void:
-	var c: Color = Color("#FF6A8A")
-	draw_rect(Rect2(p + Vector2(0, 0), Vector2(2, 1)), c)
-	draw_rect(Rect2(p + Vector2(3, 0), Vector2(2, 1)), c)
-	draw_rect(Rect2(p + Vector2(-1, 1), Vector2(7, 2)), c)
-	draw_rect(Rect2(p + Vector2(0, 3), Vector2(5, 1)), c)
-	draw_rect(Rect2(p + Vector2(1, 4), Vector2(3, 1)), c)
-	draw_rect(Rect2(p + Vector2(2, 5), Vector2(1, 1)), c)
-
-
 ## Слой зрачков: материал эмиссии, как только он есть в мире; перерисовка вместе с телом.
 func _sync_eyes() -> void:
 	if _eyes == null:

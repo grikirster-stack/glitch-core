@@ -65,7 +65,7 @@ func _run() -> void:
 	mission.evaluate()
 	var hud: Node = UI.hud if UI != null else null
 	if hud != null:
-		hud.set("tutorial_step", 5)
+		hud.set("tutorial_step", HUD.Tut.DONE)
 		hud.set("tutorial_text", "")
 		hud.set("hint_text", "")
 		hud.set("notes", [])

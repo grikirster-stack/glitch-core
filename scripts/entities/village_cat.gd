@@ -118,7 +118,7 @@ func _wander(delta: float) -> void:
 func say(text: String) -> void:
 	say_text = text
 	say_t = SAY_TIME
-	_say_lines = _wrap(text, SAY_COLS)
+	_say_lines = SpeechBubble.wrap(text, SAY_COLS)
 
 
 func _draw() -> void:
@@ -143,40 +143,5 @@ func _draw() -> void:
 		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
 			draw_string(font, mp + o, marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.13, 0.10, 0.13))
 		draw_string(font, mp, marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, mc)
-	if say_t > 0.0 and not _say_lines.is_empty():
-		_draw_bubble(font, top)
-
-
-## Облачко реплики: светлая плашка с хвостиком к жителю, текст 7 px.
-func _draw_bubble(font: Font, top: float) -> void:
-	var fs: int = 7
-	var lh: float = 8.0
-	var w: float = 0.0
-	for l in _say_lines:
-		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-	var h: float = lh * float(_say_lines.size()) + 4.0
-	var r: Rect2 = Rect2(-w * 0.5 - 3.0, top - h - 2.0, w + 6.0, h)
-	var a: float = clampf(say_t / 0.4, 0.0, 1.0)
-	draw_rect(r.grow(1.0), Color(0.16, 0.12, 0.16, a))
-	draw_rect(r, Color(1.0, 0.97, 0.9, a))
-	draw_rect(Rect2(-1.0, r.end.y, 3.0, 2.0), Color(1.0, 0.97, 0.9, a))
-	for k in _say_lines.size():
-		draw_string(font, Vector2(r.position.x + 3.0, r.position.y + 2.0 + lh * float(k + 1) - 1.0),
-				_say_lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.2, 0.14, 0.18, a))
-
-
-## Перенос по словам на строки не длиннее cols символов.
-static func _wrap(text: String, cols: int) -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
-	var line: String = ""
-	for word in text.split(" ", false):
-		if line == "":
-			line = word
-		elif line.length() + 1 + word.length() <= cols:
-			line += " " + word
-		else:
-			out.append(line)
-			line = word
-	if line != "":
-		out.append(line)
-	return out
+	if say_t > 0.0:
+		SpeechBubble.draw(self, _say_lines, top - 2.0, clampf(say_t / SpeechBubble.FADE, 0.0, 1.0))

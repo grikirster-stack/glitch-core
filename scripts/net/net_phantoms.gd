@@ -370,39 +370,10 @@ func _process(_delta: float) -> void:
 	_interp_cat(rt)
 
 
-## Интерполяция марионетки между строками (как NetPlayers._interp у героев).
+## Интерполяция марионетки между строками (Net.sample — как у героев).
 func _interp(p: Phantom, b: Array, rt: float) -> void:
-	var pos: Vector2
-	var vel: Vector2
-	var row: Dictionary
-	var last: Dictionary = b[b.size() - 1]
-	if rt >= float(last["t"]):
-		var ex: float = minf(rt - float(last["t"]), Net.EXTRAP_MAX)
-		vel = last["vel"]
-		if (int(last["row"]["flags"]) & NetCodec.PHF_ON_GROUND) != 0:
-			vel.y = 0.0
-		pos = last["pos"] + vel * ex
-		row = last["row"]
-	elif rt <= float(b[0]["t"]):
-		pos = b[0]["pos"]
-		vel = b[0]["vel"]
-		row = b[0]["row"]
-	else:
-		var i: int = 0
-		while i < b.size() - 2 and float(b[i + 1]["t"]) <= rt:
-			i += 1
-		var a: Dictionary = b[i]
-		var c: Dictionary = b[i + 1]
-		var f: float = (rt - float(a["t"])) / maxf(float(c["t"]) - float(a["t"]), 0.0001)
-		var pa: Vector2 = a["pos"]
-		var pc: Vector2 = c["pos"]
-		if pa.distance_to(pc) > SNAP_DIST:
-			pos = pc if f >= 0.5 else pa
-		else:
-			pos = pa.lerp(pc, f)
-		vel = (a["vel"] as Vector2).lerp(c["vel"], f)
-		row = c["row"] if f >= 0.5 else a["row"]
-	p.net_apply(pos, vel, row)
+	var s: Array = Net.sample(b, rt, NetCodec.PHF_ON_GROUND, SNAP_DIST)
+	p.net_apply(s[0], s[1], s[2])
 
 
 func _interp_cat(rt: float) -> void:

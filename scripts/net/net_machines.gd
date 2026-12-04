@@ -41,33 +41,6 @@ var entity_handlers: Dictionary = {}
 var soft_budget: int = Net.SOFT_BUDGET
 ## true — машины идут раз в секунду (трафик сверх мягкого предела).
 var slow: bool = false
-var adds_tx: int = 0
-var dels_tx: int = 0
-var states_tx: int = 0          ## записей net_state отправлено (на всех клиентов)
-var spawns_tx: int = 0
-var despawns_tx: int = 0
-## Б полезной нагрузки (с байтом типа) по клиентам: peer → Б; и по видам.
-var peer_bytes: Dictionary = {}
-var state_bytes: int = 0
-var event_bytes: int = 0
-var item_bytes: int = 0
-## Сбор net_state за машинный такт, мкс: последний, худший, сумма и число.
-var gather_us: int = 0
-var gather_us_max: int = 0
-var gather_us_sum: int = 0
-var gather_n: int = 0
-## Машин в последнем сборе (у всех клиентов в зоне).
-var gather_machines: int = 0
-## Из них — постройка net_state всех машин (остальное — сравнение и раскладка по клиентам).
-var build_us: int = 0
-
-# --- клиент
-var adds_rx: int = 0
-var dels_rx: int = 0
-var states_rx: int = 0
-var spawns_rx: int = 0
-var despawns_rx: int = 0
-var purged: int = 0             ## предметов снимка убрано (их заменили марионетки)
 
 var _frame: int = 0
 var _tick: int = 0
@@ -108,14 +81,13 @@ func _on_session_started() -> void:
 	_machines.clear()
 	_last.clear()
 	_ids.clear()
-
 	_items.clear()
 	_item_sig.clear()
 	_puppets.clear()
 	_snap_seen = Game.net_world.snapshots_sent if Game.net_world != null else 0
 	_snap_got = 0
 	slow = false
-	reset_traffic()
+	_rate_prev = _net_total()
 	if Net.is_host():
 		_scan_machines(false)
 		# Предметы, упавшие до сессии, — тоже в рассылку.
@@ -128,24 +100,6 @@ func _on_session_ended(_reason: String) -> void:
 	_peers.clear()
 	_puppets.clear()
 	set_physics_process(false)
-
-
-## Обнулить замеры трафика и сбора.
-func reset_traffic() -> void:
-	adds_tx = 0
-	dels_tx = 0
-	states_tx = 0
-	spawns_tx = 0
-	despawns_tx = 0
-	peer_bytes.clear()
-	state_bytes = 0
-	event_bytes = 0
-	item_bytes = 0
-	gather_us = 0
-	gather_us_max = 0
-	gather_us_sum = 0
-	gather_n = 0
-	_rate_prev = _net_total()
 
 
 # ------------------------------------------------------------------ ТАКТ
@@ -249,18 +203,14 @@ func _send_add(m) -> void:
 	var payload: PackedByteArray = NetCodec.encode_machine_add(m.save_state())
 	for id in _peers:
 		_peers[id]["ms"].erase(m.cell.y * World.W + m.cell.x)
-		_tx(NetCodec.Msg.MACHINE_ADD, payload, id)
-		event_bytes += payload.size() + 1
-	adds_tx += 1
+		Net.send(NetCodec.Msg.MACHINE_ADD, payload, id)
 
 
 func _send_del(idx: int) -> void:
 	var payload: PackedByteArray = NetCodec.encode_u32(idx)
 	for id in _peers:
 		_peers[id]["ms"].erase(idx)
-		_tx(NetCodec.Msg.MACHINE_DEL, payload, id)
-		event_bytes += payload.size() + 1
-	dels_tx += 1
+		Net.send(NetCodec.Msg.MACHINE_DEL, payload, id)
 
 
 # ------------------------------------------------------------------ ХОСТ: СОСТОЯНИЕ
@@ -269,9 +219,8 @@ func _send_del(idx: int) -> void:
 ## net_state каждой машины строится один раз за такт и сравнивается с прошлым (_last):
 ## изменённые идут всем клиентам, у кого машина в зоне. Клиенту, чья зона сдвинулась
 ## (герой ушёл дальше ZONE_SNAP) или кто только вошёл, — полный проход по его кэшу:
-## машины, вошедшие в зону, получат своё состояние. Сбор меряется в gather_us.
+## машины, вошедшие в зону, получат своё состояние.
 func send_states() -> void:
-	var t0: int = Time.get_ticks_usec()
 	var changed: Array = []
 	for idx in _machines:
 		var m = _machines[idx]
@@ -281,7 +230,6 @@ func send_states() -> void:
 		if _last.get(idx) != st:
 			_last[idx] = st
 			changed.append(idx)
-	build_us = Time.get_ticks_usec() - t0
 	var out: Dictionary = {}
 	for id in _peers:
 		var pd: Dictionary = _peers[id]
@@ -308,11 +256,6 @@ func send_states() -> void:
 				cache[idx] = _last[idx]
 				list.append([idx, _last[idx]])
 		out[id] = list
-	gather_us = Time.get_ticks_usec() - t0
-	gather_us_max = maxi(gather_us_max, gather_us)
-	gather_us_sum += gather_us
-	gather_n += 1
-	gather_machines = _machines.size()
 	for id in out:
 		_send_states_to(id, out[id])
 
@@ -321,9 +264,7 @@ func _send_states_to(id: int, list: Array) -> void:
 	if list.is_empty():
 		return
 	var payload: PackedByteArray = NetCodec.encode_machines(list)
-	_tx(NetCodec.Msg.MACHINES, payload, id)
-	state_bytes += payload.size() + 1
-	states_tx += list.size()
+	Net.send(NetCodec.Msg.MACHINES, payload, id)
 
 
 ## Зона интереса клиента: ±Net.AOI_HALF вокруг его героя (Game.players, peer_id).
@@ -374,9 +315,7 @@ func _scan_items(full: bool) -> void:
 			if payload.is_empty():
 				payload = _item_payload(e)
 			known[id] = true
-			_tx(NetCodec.Msg.SPAWN, payload, pid)
-			item_bytes += payload.size() + 1
-			spawns_tx += 1
+			Net.send(NetCodec.Msg.SPAWN, payload, pid)
 	for id in _items.keys():
 		var e = _items[id]
 		if is_instance_valid(e) and not e.is_queued_for_deletion() and e.is_inside_tree():
@@ -386,9 +325,7 @@ func _scan_items(full: bool) -> void:
 		var payload: PackedByteArray = NetCodec.encode_despawn(ENT_ITEM, id)
 		for pid in _peers:
 			if _peers[pid]["items"].erase(id):
-				_tx(NetCodec.Msg.DESPAWN, payload, pid)
-				item_bytes += payload.size() + 1
-				despawns_tx += 1
+				Net.send(NetCodec.Msg.DESPAWN, payload, pid)
 
 
 const SIG_GROUNDED: int = 1 << 20
@@ -422,11 +359,6 @@ func _in_aoi(peer: int, pos: Vector2) -> bool:
 	return not has_c[0] or rect.has_point(pos)
 
 
-func _tx(msg: int, payload: PackedByteArray, peer: int) -> void:
-	Net.send(msg, payload, peer)
-	peer_bytes[peer] = int(peer_bytes.get(peer, 0)) + payload.size() + 1
-
-
 # ------------------------------------------------------------------ КЛИЕНТ
 
 func _client_tick() -> void:
@@ -442,7 +374,6 @@ func _client_tick() -> void:
 	for e in get_tree().get_nodes_in_group(ItemEntity.NET_GROUP):
 		if e.net_id == 0 and not e.is_queued_for_deletion():
 			e.queue_free()
-			purged += 1
 
 
 func _joined_from(sender: int) -> bool:
@@ -459,7 +390,6 @@ func _on_add(sender: int, payload: PackedByteArray) -> void:
 	var kind: String = String(d.get("kind", ""))
 	if not World.in_bounds(c.x, c.y):
 		return
-	adds_rx += 1
 	var old = World.machines.get(c)
 	if is_instance_valid(old):
 		if String(old.kind) == kind:
@@ -486,7 +416,6 @@ func _on_del(sender: int, payload: PackedByteArray) -> void:
 	var idx: int = NetCodec.decode_u32(payload)
 	if idx < 0:
 		return
-	dels_rx += 1
 	var m = World.machines.get(Vector2i(idx % World.W, idx / World.W))
 	if is_instance_valid(m):
 		m.net_remove()
@@ -503,7 +432,6 @@ func _on_machines(sender: int, payload: PackedByteArray) -> void:
 		var m = World.machines.get(Vector2i(idx % World.W, idx / World.W))
 		if is_instance_valid(m) and m.has_method("apply_net_state"):
 			m.apply_net_state(e[1])
-			states_rx += 1
 
 
 func _on_spawn(sender: int, payload: PackedByteArray) -> void:
@@ -533,7 +461,6 @@ func _on_spawn(sender: int, payload: PackedByteArray) -> void:
 		World.add_world_node(e)          # _ready даёт случайный подброс — запись поверх
 		_puppets[id] = e
 	e.net_apply(rec, bag)
-	spawns_rx += 1
 
 
 func _on_despawn(sender: int, payload: PackedByteArray) -> void:
@@ -549,7 +476,6 @@ func _on_despawn(sender: int, payload: PackedByteArray) -> void:
 		if h.has("despawn"):
 			h["despawn"].call(id)
 		return
-	despawns_rx += 1
 	var e = _puppets.get(id)
 	_puppets.erase(id)
 	if is_instance_valid(e):

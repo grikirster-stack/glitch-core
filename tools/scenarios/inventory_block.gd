@@ -17,7 +17,7 @@ func run() -> void:
 	ok("найдено пустое место под постройку", spot.x >= 0, str(spot))
 
 	# Открываем инвентарь.
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.4)
 	ok("инвентарь открылся по клавише I", UI.blocking())
 
@@ -40,7 +40,7 @@ func run() -> void:
 		release_mouse(MOUSE_BUTTON_RIGHT)
 
 	# Закрываем инвентарь — управление возвращается.
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.4)
 	ok("инвентарь закрылся", not UI.blocking())
 
@@ -60,14 +60,6 @@ func run() -> void:
 				World.get_tile_v(spot) != IDs.T.AIR, str(World.get_tile_v(spot)))
 		release_mouse(MOUSE_BUTTON_RIGHT)
 	finish()
-
-
-## Настоящее событие клавиши — так UI и панель инвентаря её слышат.
-func _press_key(code: int) -> void:
-	var ev: InputEventKey = InputEventKey.new()
-	ev.keycode = code
-	ev.pressed = true
-	Input.parse_input_event(ev)
 
 
 ## Пустая клетка рядом с героем, в которую можно поставить блок.

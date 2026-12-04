@@ -1843,11 +1843,7 @@ func _drop_loot() -> void:
 		n = Balance.BURROWER_DROP_IRON
 	if n <= 0 or id == IDs.I.NONE:
 		return
-	var e: ItemEntity = ItemEntity.new()
-	e.item_id = id
-	e.count = n
-	e.global_position = global_position
-	World.add_world_node(e)
+	ItemEntity.drop(id, n, global_position)
 
 
 ## Шкатулка теней: шанс BLACK_BOX_CHANCE, у двойника — всегда. Стая роя делит
@@ -1860,11 +1856,7 @@ func _drop_black_box() -> void:
 		chance /= float(maxi(1, int(Balance.PHANTOMS["swarm"].get("pack", 1))))
 	if randf() >= chance:
 		return
-	var e: ItemEntity = ItemEntity.new()
-	e.item_id = IDs.I.BLACK_BOX
-	e.count = 1
-	e.global_position = global_position
-	World.add_world_node(e)
+	ItemEntity.drop(IDs.I.BLACK_BOX, 1, global_position)
 
 
 # ------------------------------------------------------------------ СЕТЬ (ADR-002, MP-F #92)

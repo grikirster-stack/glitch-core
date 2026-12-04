@@ -12,7 +12,7 @@ func run() -> void:
 	var camp: Vector2i = World.beacon_cell
 	var chest: Chest = World.machines.get(World.camp_chest_cell)
 	ok("в сундуке лагеря лежит ядро", chest != null and chest is Chest
-			and _chest_has(chest, IDs.I.RAINBOW_CORE) >= 1, str(World.camp_chest_cell))
+			and chest_count(chest, IDs.I.RAINBOW_CORE) >= 1, str(World.camp_chest_cell))
 	var cell: Vector2i = _far_cell(camp)
 	ok("площадка в %d клетках от лагеря" % FAR, absi(cell.x - camp.x) >= FAR, str(cell))
 	if cell.x < 0:
@@ -53,14 +53,6 @@ func run() -> void:
 	ok("снял ядро — дуги не погасли", _dismantle(cell) and Game.core_arcs == Game.CORE_ARCS_FREE
 			and not Game.core_placed(), "дуг %d" % Game.core_arc_count())
 	finish()
-
-
-func _chest_has(ch: Chest, id: int) -> int:
-	var n: int = 0
-	for s in ch.slots:
-		if not s.is_empty() and s.id == id:
-			n += s.count
-	return n
 
 
 func _far_cell(camp: Vector2i) -> Vector2i:

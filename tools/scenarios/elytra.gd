@@ -53,7 +53,7 @@ func _glide() -> void:
 	player.inv.seen_items.erase(IDs.I.ELYTRA)
 	player.inv.add(IDs.I.ELYTRA, 1)
 	await wait(0.1)
-	ok("первые элитры — уведомление, как лететь", _note_has("Элитры!"), _last_note())
+	ok("первые элитры — уведомление, как лететь", note_has("Элитры!"), _last_note())
 	await _drop_from_sky()
 	ok("в падении с элитрами подсказка — раскрыть", UI.hud.hint_text == HUD.HINT_ELYTRA,
 			"«%s»" % UI.hud.hint_text)
@@ -147,7 +147,7 @@ func _birds() -> void:
 	target.set_physics_process(false)
 	target.rng.seed = _seed_where(func(x: float) -> bool: return x < Balance.BIRD_DROP_ELYTRA)
 	target.global_position = player.global_position + Vector2(30.0, -14.0)
-	_select_empty_slot()
+	select_empty_slot()
 	aim(target.global_position)
 	await wait(0.1)
 	press_mouse(MOUSE_BUTTON_LEFT)
@@ -291,20 +291,6 @@ func _seed_where(cond: Callable) -> int:
 		if cond.call(r.randf()):
 			return s
 	return 1
-
-
-func _select_empty_slot() -> void:
-	for i in player.inv.hotbar_size:
-		if player.inv.slots[i].is_empty():
-			player.inv.selected = i
-			return
-
-
-func _note_has(part: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(part):
-			return true
-	return false
 
 
 func _last_note() -> String:

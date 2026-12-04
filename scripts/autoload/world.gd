@@ -2344,8 +2344,6 @@ func set_tile_raw(x: int, y: int, id: int) -> void:
 
 ## Начальная перепись: id тайла руды → клеток после генерации. Хлам не входит.
 var ore_initial: Dictionary = {}
-## Сколько клеток руды приросло за последний рассвет (замер ore-census и сценарий).
-var ore_regrow_last: Dictionary = {}
 ## Сколько рассветов отрастание уже отработало (load не вызывает его повторно).
 var ore_regrow_dawns: int = 0
 
@@ -2357,7 +2355,6 @@ const _REGROW_DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i
 func _census_ores() -> void:
 	_regrow_job = {}
 	ore_initial.clear()
-	ore_regrow_last.clear()
 	ore_regrow_dawns = 0
 	for tid in REGROW_ORES:
 		ore_initial[str(tid)] = 0
@@ -2380,7 +2377,6 @@ func ore_count(tid: int) -> int:
 ## Возвращает, сколько клеток добавлено по каждой руде (id → n).
 func regrow_ores(day: int) -> Dictionary:
 	var added: Dictionary = {}
-	ore_regrow_last = added
 	if tiles.size() != W * H or explored.size() != W * H or surface.size() != W:
 		return added
 	if ore_initial.is_empty():
@@ -2443,7 +2439,7 @@ func _regrow_candidates(tid: int) -> Array[int]:
 # Теперь рассвет (Game) запускает его по кусочку — сканировать весь мир за кадр
 # дорого, — и сажает деревья на лугах вдали от героев.
 
-## Работа рассвета: {day, rng, ore_i, row, pool, added}; пусто — нет работы.
+## Работа рассвета: {day, rng, ore_i, row, pool}; пусто — нет работы.
 var _regrow_job: Dictionary = {}
 ## Рядов мира за кадр при поиске мест для руды (весь мир — ≈ 30 кадров на руду, ≈ 2 с).
 const REGROW_ROWS_PER_FRAME: int = 6
@@ -2457,7 +2453,7 @@ func start_dawn_regrow(day: int) -> void:
 		_census_ores()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = int(world_seed) + day * 100003
-	_regrow_job = {"day": day, "rng": rng, "ore_i": 0, "row": 0, "pool": [] as Array[int], "added": {}}
+	_regrow_job = {"day": day, "rng": rng, "ore_i": 0, "row": 0, "pool": [] as Array[int]}
 	regrow_trees(day)
 
 
@@ -2475,13 +2471,11 @@ func tick_dawn_regrow() -> void:
 	job["row"] = y1
 	if y1 < H - 3:
 		return
-	var added: Dictionary = job["added"]
-	added[tid] = _regrow_apply(tid, pool, job["rng"])
+	_regrow_apply(tid, pool, job["rng"])
 	job["ore_i"] = int(job["ore_i"]) + 1
 	job["row"] = 0
 	job["pool"] = [] as Array[int]
 	if int(job["ore_i"]) >= REGROW_ORES.size():
-		ore_regrow_last = added
 		ore_regrow_dawns += 1
 		_regrow_job = {}
 

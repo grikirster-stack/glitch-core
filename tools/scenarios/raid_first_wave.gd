@@ -16,7 +16,6 @@ func run() -> void:
 	RaidCommon.tick(lead + 0.2)
 	# Гудок 2 с: фантом ещё в очереди, пока телеграф не кончится.
 	RaidCommon.tick(Balance.VENT_TELEGRAPH + 0.2)
-	var t0: float = now()
 	var ph: Node = _raid_one()
 	ok("волна вышла", ph != null, "фаза %d" % Game.raid_phase)
 	if ph != null:

@@ -442,7 +442,7 @@ func _hide_hud() -> void:
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud == null:
 		return
-	hud.set("tutorial_step", 5)
+	hud.set("tutorial_step", HUD.Tut.DONE)
 	hud.set("tutorial_text", "")
 	hud.set("hint_text", "")
 	hud.set("notes", [])

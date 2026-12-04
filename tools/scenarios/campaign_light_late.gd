@@ -183,7 +183,7 @@ func _toss(id: int) -> int:
 	if n <= 0:
 		return 0
 	player.inv.remove_id(id, n)
-	player.spawn_item(id, n, player.global_position + Vector2(48.0, -8.0))
+	ItemEntity.drop(id, n, player.global_position + Vector2(48.0, -8.0))
 	return n
 
 

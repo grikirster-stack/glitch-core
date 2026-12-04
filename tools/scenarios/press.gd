@@ -57,7 +57,6 @@ func _line(origin: Vector2i) -> void:
 	col._check_sky()
 	_flush()
 	ok("белый дошёл до грядки", bed.lit, "lit %s" % bed.lit)
-	var need: int = Balance.PRESS_FIBER_IN
 	var got: bool = await _wait_proc(func() -> bool:
 		return _chest_count(outc, IDs.I.PANEL) >= Balance.PRESS_PANEL_OUT, _line_budget() + 2.0)
 	ok("линия выпустила партию панелей", got,

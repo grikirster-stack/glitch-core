@@ -115,7 +115,7 @@ func _run() -> void:
 	var ui: Node = root.get_node_or_null("UI")
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud != null:
-		hud.set("tutorial_step", 5)
+		hud.set("tutorial_step", HUD.Tut.DONE)
 		hud.set("tutorial_text", "")
 		hud.set("hint_text", "")
 		hud.set("notes", [])

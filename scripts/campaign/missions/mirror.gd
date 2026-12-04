@@ -17,10 +17,6 @@ const AIM_DIR: int = 1
 
 var _cache: Chest = null
 var _opened: bool = false
-## Сколько раз игрок повернул зеркало у поворота. Сценарий читает: глава
-## не закрывается одним тапом по уже верному зеркалу.
-var turns: int = 0
-var _hooked: Mirror = null
 
 
 func _init() -> void:
@@ -81,10 +77,6 @@ func stages() -> Array:
 	]
 
 
-func on_tick(_delta: float) -> void:
-	_hook_corner()
-
-
 func fail_reason() -> String:
 	# Промах не валит главу сразу: игрок крутит зеркало, пока луч не попадёт.
 	# Достижимый провал — разобрать своё зеркало и не поставить снова: без
@@ -120,22 +112,6 @@ func _placed() -> bool:
 	return World.machines.get(LightLayout.at(LightLayout.CORNER)) is Mirror
 
 
-func _hook_corner() -> void:
-	var m: Mirror = World.machines.get(LightLayout.at(LightLayout.CORNER)) as Mirror
-	if m == null:
-		_hooked = null
-		return
-	if m == _hooked:
-		return
-	_hooked = m
-	if not m.turned.is_connected(_on_turn):
-		m.turned.connect(_on_turn)
-
-
-func _on_turn() -> void:
-	turns += 1
-
-
 func _cellar_lit() -> bool:
 	if World.beams == null:
 		return false
@@ -158,6 +134,6 @@ func _open_cache() -> void:
 	for s in _cache.slots:
 		if s.is_empty():
 			continue
-		_cache.spawn_item(s.id, s.count, _cache.global_position + Vector2(0.0, -6.0))
+		ItemEntity.drop(s.id, s.count, _cache.global_position + Vector2(0.0, -6.0))
 		s.take(s.count)
 	Game.notify("Находка: стекло и медь", Color(0.85, 0.95, 1.0), IDs.I.GLASS)

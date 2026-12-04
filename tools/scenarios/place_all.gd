@@ -101,7 +101,7 @@ func _desktop_item(id: int) -> void:
 	elif place.begins_with("sheath:"):
 		ok("ПКМ: %s на фоне" % name, World.sheath_at(cell) != World.SHEATH_NONE
 				and player.inv.count_of(id) == 0)
-		_empty_hand()
+		select_empty_slot()
 		aim(World.cell_to_world(cell))
 		await wait(0.1)
 		press_mouse(MOUSE_BUTTON_LEFT)
@@ -117,7 +117,7 @@ func _desktop_item(id: int) -> void:
 
 ## Цель E у поставленной машины: под курсором — она, и HUD подсказывает именно её.
 func _machine_e(id: int, kind: String, cell: Vector2i) -> void:
-	_empty_hand()
+	select_empty_slot()
 	aim(World.cell_to_world(cell))
 	await wait(0.3)
 	var tg: Dictionary = player.interact_target()
@@ -147,7 +147,7 @@ func _machine_x(id: int, cell: Vector2i) -> void:
 ## Удержание E пустой рукой разбирает машину (DISMANTLE_HOLD) и возвращает предмет.
 func _machine_hold_e(id: int, cell: Vector2i) -> void:
 	ok("ПКМ: %s снова стоит" % DB.item_name(id), World.machines.has(cell))
-	_empty_hand()
+	select_empty_slot()
 	aim(World.cell_to_world(cell))
 	await wait(0.15)
 	hold(KEY_E)
@@ -161,7 +161,7 @@ func _machine_hold_e(id: int, cell: Vector2i) -> void:
 
 ## Дверь: E открывает и закрывает.
 func _door_e(cell: Vector2i) -> void:
-	_empty_hand()
+	select_empty_slot()
 	aim(World.cell_to_world(cell))
 	await wait(0.2)
 	var tg: Dictionary = player.interact_target()
@@ -181,7 +181,7 @@ func _door_e(cell: Vector2i) -> void:
 
 ## Блок копается ЛКМ, выпавший предмет подбирается в рюкзак.
 func _dig_back(id: int, cell: Vector2i) -> void:
-	_empty_hand()
+	select_empty_slot()
 	var tid: int = World.get_tile_v(cell)
 	aim(World.cell_to_world(cell))
 	await wait(0.1)
@@ -257,7 +257,7 @@ func _e_priority() -> void:
 	if not (box is Chest and burner is Burner):
 		return
 	(box as Chest).slots[0] = ItemStack.new(IDs.I.STONE, 3)
-	_empty_hand()
+	select_empty_slot()
 	aim(World.cell_to_world(far))
 	await wait(0.2)
 	var tg: Dictionary = player.interact_target()
@@ -427,14 +427,6 @@ func _give(id: int) -> void:
 			player.inv.selected = i
 			break
 	player.inv.changed.emit()
-
-
-## Пустая ячейка хотбара в руке.
-func _empty_hand() -> void:
-	for i in player.inv.hotbar_size:
-		if player.inv.slots[i].is_empty():
-			player.inv.selected = i
-			return
 
 
 func _rmb(cell: Vector2i) -> void:

@@ -183,7 +183,6 @@ func _beamcheck() -> void:
 	var b = world.get("machines").get(mark)
 	note("поставлена %s, носик %d" % [str(ok), int(b.get("dir"))])
 	b.call("add_fuel", int(ids.I.COAL), 3)
-	var bm0 = world.get("beams")
 	note("станционная горелка: %s" % str(world.get("machines").get(Vector2i(int(world.get("beacon_cell").x) - 1, int(world.get("beacon_cell").y)))))
 	for c in world.get("machines"):
 		var mm = world.get("machines")[c]
@@ -337,7 +336,6 @@ func _fuel_goal(c: String) -> void:
 		return
 	await walk_to(at.x + (-20.0 if player.global_position.x < at.x else 20.0), 6.0)
 	aim(at)
-	var sel_before: int = int(player.get("inv").selected)
 	await tap_key(KEY_E, 0.35)
 	await _frames(6)
 	var m = world.get("machines").get(world.world_to_cell(at))

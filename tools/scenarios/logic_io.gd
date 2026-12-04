@@ -44,9 +44,9 @@ func _plate() -> void:
 	var c: Vector2i = _o + Vector2i(0, 2)
 	for x in range(c.x - 1, c.x + 10):
 		World.set_tile(x, c.y + 1, IDs.T.STONE)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(2)
-	var pl: PressurePlate = _put("Plate", c + Vector2i(3, 0), 0) as PressurePlate
+	var pl: PressurePlate = put_machine("Plate", c + Vector2i(3, 0), 0) as PressurePlate
 	stand_at_cell(c + Vector2i(7, 0))
 	await wait(0.3)
 	await _settle()
@@ -62,15 +62,15 @@ func _plate() -> void:
 	pl.interact(player)
 	ok("E плитку не переключает", not pl.on)
 	for x in [0, 3]:
-		_remove(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 0))
 	await _settle()
 
 
 func _sensor() -> void:
 	var c: Vector2i = _o + Vector2i(0, 6)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(4)
-	var s: BeamSensor = _put("Sensor", c + Vector2i(3, 0), 0) as BeamSensor
+	var s: BeamSensor = put_machine("Sensor", c + Vector2i(3, 0), 0) as BeamSensor
 	await wait(0.4)
 	await _settle()
 	ok("датчик «ДЕНЬ» днём — луч проходит", s.on and _col(c + Vector2i(5, 0)) == Beams.R)
@@ -95,16 +95,16 @@ func _sensor() -> void:
 	var gone: bool = await wait_until(func() -> bool: return not s.on, 1.5)
 	ok("фантома нет — снова гаснет", gone)
 	for x in [0, 3]:
-		_remove(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 0))
 	await _settle()
 
 
 func _lamp() -> void:
 	var c: Vector2i = _o + Vector2i(0, 10)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(1)
-	var lv: Lever = _put("Lever", c + Vector2i(2, 0), 0) as Lever
-	var lamp: SignalLamp = _put("SignalLamp", c + Vector2i(5, 0), 0) as SignalLamp
+	var lv: Lever = put_machine("Lever", c + Vector2i(2, 0), 0) as Lever
+	var lamp: SignalLamp = put_machine("SignalLamp", c + Vector2i(5, 0), 0) as SignalLamp
 	await _settle()
 	await _settle()
 	ok("рычаг выключен — лампа тёмная", lamp.lit_color == 0)
@@ -125,16 +125,16 @@ func _lamp() -> void:
 	await _settle()
 	ok("снова выключили — погасла", lamp.lit_color == 0)
 	for x in [0, 2, 5]:
-		_remove(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 0))
 	await _settle()
 
 
 func _piano() -> void:
 	var c: Vector2i = _o + Vector2i(0, 14)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(1)
-	var bt: BeamButton = _put("Button", c + Vector2i(2, 0), 0) as BeamButton
-	var pn: MeowPiano = _put("Piano", c + Vector2i(5, 0), 2) as MeowPiano
+	var bt: BeamButton = put_machine("Button", c + Vector2i(2, 0), 0) as BeamButton
+	var pn: MeowPiano = put_machine("Piano", c + Vector2i(5, 0), 2) as MeowPiano
 	await _settle()
 	var p0: int = pn.plays
 	bt.press()
@@ -152,16 +152,16 @@ func _piano() -> void:
 	ok("E — сыграть самому", pn.plays == p0 + 3)
 	await wait(Balance.BUTTON_SECONDS + 0.3)
 	for x in [0, 2]:
-		_remove(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 0))
 	await _settle()
 
 
 func _launcher() -> void:
 	var c: Vector2i = _o + Vector2i(0, 18)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(1)
-	var bt: BeamButton = _put("Button", c + Vector2i(2, 0), 0) as BeamButton
-	var ln: FireworkLauncher = _put("Launcher", c + Vector2i(5, 0), 0) as FireworkLauncher
+	var bt: BeamButton = put_machine("Button", c + Vector2i(2, 0), 0) as BeamButton
+	var ln: FireworkLauncher = put_machine("Launcher", c + Vector2i(5, 0), 0) as FireworkLauncher
 	await _settle()
 	ok("без луча салютница молчит", ln.shots == 0)
 	bt.press()
@@ -170,52 +170,29 @@ func _launcher() -> void:
 	await wait(Balance.BUTTON_SECONDS + 0.5)
 	ok("один импульс — один салют", ln.shots == 1)
 	for x in [0, 2, 5]:
-		_remove(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 0))
 	await _settle()
 
 
 func _save_load() -> void:
 	var cs: Vector2i = _o + Vector2i(10, 22)
 	var cp: Vector2i = _o + Vector2i(13, 22)
-	_put("Sensor", cs, 1)
-	_put("Piano", cp, 5)
+	put_machine("Sensor", cs, 1)
+	put_machine("Piano", cp, 5)
 	ok("сохранение", Save.save_game("logic_io_test"))
-	_remove(cs)
-	_remove(cp)
+	remove_machine(cs)
+	remove_machine(cp)
 	ok("загрузка", Save.load_game("logic_io_test"))
 	var s = World.machines.get(cs)
 	var p = World.machines.get(cp)
 	ok("после загрузки — датчик «НОЧЬ» и нота «ЛЯ»", s is BeamSensor and int(s.dir) == 1 and p is MeowPiano
 			and int(p.dir) == 5, "%s %s" % [str(s), str(p)])
 	Save.remove("logic_io_test")
-	_remove(cs)
-	_remove(cp)
+	remove_machine(cs)
+	remove_machine(cp)
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ
-
-func _put(kind: String, c: Vector2i, d: int) -> MachineBase:
-	if World.machines.has(c):
-		_remove(c)
-	World.set_tile(c.x, c.y, IDs.T.AIR)
-	if not MachineBase.place_machine(kind, c):
-		ok("поставлено: %s в %s" % [kind, c], false)
-		return null
-	var m: MachineBase = World.machines[c]
-	m.dir = d
-	m._on_turned()
-	return m
-
-
-func _remove(c: Vector2i) -> void:
-	var m = World.machines.get(c)
-	if m == null or not is_instance_valid(m):
-		return
-	World.machines.erase(c)
-	if m.get_parent() != null:
-		m.get_parent().remove_child(m)
-	m.queue_free()
-	World.beams.note_machines()
 
 
 func _settle() -> void:

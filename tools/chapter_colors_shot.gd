@@ -158,7 +158,7 @@ func _run() -> void:
 	print("снято: %s (%dx%d), код %d; карточка «%s», лампа %s" % [
 		OUT, img.get_width(), img.get_height(), err, hud.get("card_text"),
 		str(pharos.get("lamp_off"))])
-	quit(0 if err == OK and String(hud.get("card_text")) == "Переживи короткую ночь" else 1)
+	quit(0 if err == OK and String(hud.get("card_text")) == "Продержись до рассвета" else 1)
 
 
 func _frames(n: int) -> void:

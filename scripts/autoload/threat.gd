@@ -103,24 +103,10 @@ func reset() -> void:
 		Sfx.loop_stop(int(p["hum"]))
 	pending.clear()
 	_stop_dusk_hum()
-	active = false
+	_end_night()   # состав, волна и её счётчики — как на рассвете
 	night_day = 0
 	budget = 0.0
-	roster.clear()
 	spawn_timer = 0.0
-	wave_pause = 0.0
-	_wave_out = 0
-	_wave_clock = 0.0
-	_wave_was_gap = false
-	_wave_recall_left = false
-	_wave_recall_due = false
-	wave_recalls = 0
-	_swarm_touch = 0.0
-	reborn_n = 0
-	reborn_log.clear()
-	union_log.clear()
-	reborn_by.clear()
-	_wave_mark = false
 	spawned_total = 0
 	chapter_echo = false
 	raid_entrance = Vector2i(-1, -1)
@@ -130,7 +116,6 @@ func reset() -> void:
 	raid_section_t = 0.0
 	_raid_stall = 0.0
 	_raid_stall_best = -1.0
-	_relay_seen = false
 	night_players = 1
 
 
@@ -1084,7 +1069,7 @@ func open_black_box() -> void:
 	if hero != null and is_instance_valid(hero):
 		left = hero.inv.add(IDs.I.CRYSTAL, n)
 		if left > 0:
-			hero.spawn_item(IDs.I.CRYSTAL, left, hero.global_position)
+			ItemEntity.drop(IDs.I.CRYSTAL, left, hero.global_position)
 	var text: String = Lore.fragment(_rng)
 	Tech.add_fragment(text)
 	var where: String = "на пол" if left == n else ("в инвентарь" if left == 0 else "часть на пол")

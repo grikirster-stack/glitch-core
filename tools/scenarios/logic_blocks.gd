@@ -50,7 +50,7 @@ func _recipes() -> void:
 
 func _ember() -> void:
 	var c: Vector2i = _o + Vector2i(0, 2)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(2)
 	await _settle()
 	var at: Vector2i = c + Vector2i(5, 0)
@@ -62,10 +62,10 @@ func _ember() -> void:
 	await _settle()
 	ok("E пустой рукой — зелёный", e.color == Beams.G and _col(at) == Beams.G)
 	# Маяк в тонком луче молчит.
-	var ph: Pharos = _put("Pharos", c + Vector2i(8, 0), 0) as Pharos
+	var ph: Pharos = put_machine("Pharos", c + Vector2i(8, 0), 0) as Pharos
 	await _settle()
 	ok("маяк от тонкого луча не работает", ph != null and not ph.active and ph.color == 0)
-	_remove(c + Vector2i(8, 0))
+	remove_machine(c + Vector2i(8, 0))
 	# Ночь: жжёт уголь.
 	Game.time_of_day = Balance.NIGHT_START + 0.05
 	await wait(1.2)
@@ -73,15 +73,15 @@ func _ember() -> void:
 			not e.sunny and e.coal == 1 and e.burn_left > Balance.EMBER_COAL_SECONDS - 5.0,
 			"угля %d, горит ещё %.0f с" % [e.coal, e.burn_left])
 	Game.time_of_day = 0.3
-	_remove(c)
+	remove_machine(c)
 	await _settle()
 
 
 func _glass() -> void:
 	# Белый коллектора сквозь красное стекло — красный.
 	var c: Vector2i = _o + Vector2i(0, 5)
-	_put("Collector", c, 0)
-	var g: ColorGlass = _put("ColorGlass", c + Vector2i(3, 0), 0) as ColorGlass
+	put_machine("Collector", c, 0)
+	var g: ColorGlass = put_machine("ColorGlass", c + Vector2i(3, 0), 0) as ColorGlass
 	g.set_filter(Beams.R)
 	await _settle()
 	ok("белый сквозь красное стекло — красный", _col(c + Vector2i(2, 0)) == Beams.W
@@ -90,10 +90,10 @@ func _glass() -> void:
 	await _settle()
 	ok("E — зелёное стекло: после него зелёный", g.filter == Beams.G and _col(c + Vector2i(5, 0)) == Beams.G)
 	# Синий огонёк сквозь красное стекло не проходит.
-	var e: Ember = _put("Ember", c + Vector2i(0, 2), 0) as Ember
+	var e: Ember = put_machine("Ember", c + Vector2i(0, 2), 0) as Ember
 	e.add_coal(1)
 	e.set_color(Beams.B)
-	var g2: ColorGlass = _put("ColorGlass", c + Vector2i(3, 2), 0) as ColorGlass
+	var g2: ColorGlass = put_machine("ColorGlass", c + Vector2i(3, 2), 0) as ColorGlass
 	g2.set_filter(Beams.R)
 	await _settle()
 	ok("синий сквозь красное — не проходит", _col(c + Vector2i(2, 2)) == Beams.B and _col(c + Vector2i(5, 2)) == 0)
@@ -101,16 +101,16 @@ func _glass() -> void:
 	await _settle()
 	ok("синий сквозь пурпурное (красный + синий) — проходит", _col(c + Vector2i(5, 2)) == Beams.B)
 	for x in [0, 3]:
-		_remove(c + Vector2i(x, 0))
-		_remove(c + Vector2i(x, 2))
+		remove_machine(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 2))
 	await _settle()
 
 
 func _lever_and_button() -> void:
 	var c: Vector2i = _o + Vector2i(0, 10)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(1)
-	var lv: Lever = _put("Lever", c + Vector2i(3, 0), 0) as Lever
+	var lv: Lever = put_machine("Lever", c + Vector2i(3, 0), 0) as Lever
 	await _settle()
 	ok("рычаг выключен — луч гаснет в нём", _col(c + Vector2i(2, 0)) == Beams.R and _col(c + Vector2i(4, 0)) == 0)
 	lv.interact(player)
@@ -119,29 +119,29 @@ func _lever_and_button() -> void:
 	lv.interact(player)
 	await _settle()
 	ok("и снова выключен", not lv.on and _col(c + Vector2i(6, 0)) == 0)
-	_remove(c + Vector2i(3, 0))
-	var bt: BeamButton = _put("Button", c + Vector2i(3, 0), 0) as BeamButton
+	remove_machine(c + Vector2i(3, 0))
+	var bt: BeamButton = put_machine("Button", c + Vector2i(3, 0), 0) as BeamButton
 	await _settle()
 	bt.interact(player)
 	await _settle()
 	ok("кнопка нажата — луч проходит", bt.on and _col(c + Vector2i(6, 0)) == Beams.R)
 	await wait(Balance.BUTTON_SECONDS + 0.4)
 	ok("через %d с кнопка отпустилась сама" % int(Balance.BUTTON_SECONDS), not bt.on and _col(c + Vector2i(6, 0)) == 0)
-	_remove(c)
-	_remove(c + Vector2i(3, 0))
+	remove_machine(c)
+	remove_machine(c + Vector2i(3, 0))
 	await _settle()
 
 
 func _shutter() -> void:
 	# НЕ: красный насквозь слева направо, зелёный рычагом в бок сверху.
 	var c: Vector2i = _o + Vector2i(0, 16)
-	var a: Ember = _put("Ember", c, 0) as Ember
+	var a: Ember = put_machine("Ember", c, 0) as Ember
 	a.add_coal(1)
-	var sh: Shutter = _put("Shutter", c + Vector2i(4, 0), 0) as Shutter
-	var ctl: Ember = _put("Ember", c + Vector2i(4, -4), 1) as Ember
+	var sh: Shutter = put_machine("Shutter", c + Vector2i(4, 0), 0) as Shutter
+	var ctl: Ember = put_machine("Ember", c + Vector2i(4, -4), 1) as Ember
 	ctl.add_coal(1)
 	ctl.set_color(Beams.G)
-	var lv: Lever = _put("Lever", c + Vector2i(4, -2), 0) as Lever
+	var lv: Lever = put_machine("Lever", c + Vector2i(4, -2), 0) as Lever
 	var out: Vector2i = c + Vector2i(7, 0)
 	await _settle()
 	ok("НЕ: в бок темно — проход открыт", _col(out) == Beams.R and sh.is_open())
@@ -155,12 +155,12 @@ func _shutter() -> void:
 	await _settle()
 	ok("ДА: в бок темно — закрыт", _col(out) == 0)
 	# И: вторая заслонка «ДА» дальше по линии, своё управление рычагом.
-	var sh2: Shutter = _put("Shutter", c + Vector2i(9, 0), 0) as Shutter
+	var sh2: Shutter = put_machine("Shutter", c + Vector2i(9, 0), 0) as Shutter
 	sh2.set_mode(Shutter.MODE_YES)
-	var ctl2: Ember = _put("Ember", c + Vector2i(9, -4), 1) as Ember
+	var ctl2: Ember = put_machine("Ember", c + Vector2i(9, -4), 1) as Ember
 	ctl2.add_coal(1)
 	ctl2.set_color(Beams.B)
-	var lv2: Lever = _put("Lever", c + Vector2i(9, -2), 0) as Lever
+	var lv2: Lever = put_machine("Lever", c + Vector2i(9, -2), 0) as Lever
 	var out2: Vector2i = c + Vector2i(12, 0)
 	var table: Array = []
 	var good: bool = true
@@ -174,7 +174,7 @@ func _shutter() -> void:
 		good = good and got == want
 	ok("две заслонки «ДА» подряд — И", good, " ".join(table))
 	for d in [Vector2i(0, 0), Vector2i(4, 0), Vector2i(4, -4), Vector2i(4, -2), Vector2i(9, 0), Vector2i(9, -4), Vector2i(9, -2)]:
-		_remove(c + d)
+		remove_machine(c + d)
 	await _settle()
 
 
@@ -186,9 +186,9 @@ func _door() -> void:
 	var dx: int = c.x + 8
 	World.set_tile(dx, c.y, IDs.T.LIGHT_DOOR)
 	World.set_tile(dx, c.y - 1, IDs.T.LIGHT_DOOR)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(1)
-	var lv: Lever = _put("Lever", c + Vector2i(3, 0), 0) as Lever
+	var lv: Lever = put_machine("Lever", c + Vector2i(3, 0), 0) as Lever
 	await _settle()
 	ok("дверь заперта, пока луча нет", World.get_tile(dx, c.y) == IDs.T.LIGHT_DOOR
 			and World.get_tile(dx, c.y - 1) == IDs.T.LIGHT_DOOR)
@@ -209,8 +209,8 @@ func _door() -> void:
 	player.vel = Vector2.ZERO
 	ok("герой вышел — закрылась", await wait_until(func() -> bool:
 		return World.get_tile(dx, c.y) == IDs.T.LIGHT_DOOR and World.get_tile(dx, c.y - 1) == IDs.T.LIGHT_DOOR, 2.0))
-	_remove(c)
-	_remove(c + Vector2i(3, 0))
+	remove_machine(c)
+	remove_machine(c + Vector2i(3, 0))
 	World.set_tile(dx, c.y, IDs.T.AIR)
 	World.set_tile(dx, c.y - 1, IDs.T.AIR)
 	await _settle()
@@ -221,7 +221,7 @@ func _hero_e() -> void:
 	var c: Vector2i = _o + Vector2i(20, 24)
 	for x in range(c.x - 3, c.x + 4):
 		World.set_tile(x, c.y + 1, IDs.T.STONE)
-	var lv: Lever = _put("Lever", c, 0) as Lever
+	var lv: Lever = put_machine("Lever", c, 0) as Lever
 	player.global_position = World.cell_to_world(c + Vector2i(1, 0)) + Vector2(0.0, -3.0)
 	player.vel = Vector2.ZERO
 	for k in player.inv.hotbar_size:
@@ -241,7 +241,7 @@ func _hero_e() -> void:
 	release(KEY_E)
 	await wait(0.15)
 	ok("ещё E — выключил", not lv.on)
-	_remove(c)
+	remove_machine(c)
 
 
 ## Навёл и в том же кадре нажал E (ролик «Страж рассвета»): цель — клетка под курсором
@@ -251,8 +251,8 @@ func _aim_and_e() -> void:
 	var c: Vector2i = _o + Vector2i(30, 20)
 	for x in range(c.x - 3, c.x + 4):
 		World.set_tile(x, c.y + 3, IDs.T.STONE)
-	_put("Neuron", c + Vector2i(0, 1), 2)
-	var lv: Lever = _put("Lever", c, 0) as Lever
+	put_machine("Neuron", c + Vector2i(0, 1), 2)
+	var lv: Lever = put_machine("Lever", c, 0) as Lever
 	player.global_position = World.cell_to_world(c + Vector2i(0, 2)) + Vector2(0.0, -3.0)
 	player.vel = Vector2.ZERO
 	aim(World.cell_to_world(c + Vector2i(0, 1)))
@@ -267,19 +267,19 @@ func _aim_and_e() -> void:
 			lv.on and not window, "рычаг %s, окно нейрона %s" % [lv.on, window])
 	if window:
 		UI.neuron.close()
-	_remove(c)
-	_remove(c + Vector2i(0, 1))
+	remove_machine(c)
+	remove_machine(c + Vector2i(0, 1))
 
 
 func _save_load() -> void:
 	var c: Vector2i = _o + Vector2i(0, 32)
-	var lv: Lever = _put("Lever", c, 0) as Lever
+	var lv: Lever = put_machine("Lever", c, 0) as Lever
 	lv.set_on(true)
-	var g: ColorGlass = _put("ColorGlass", c + Vector2i(2, 0), 0) as ColorGlass
+	var g: ColorGlass = put_machine("ColorGlass", c + Vector2i(2, 0), 0) as ColorGlass
 	g.set_filter(Beams.C)
-	var sh: Shutter = _put("Shutter", c + Vector2i(4, 0), 1) as Shutter
+	var sh: Shutter = put_machine("Shutter", c + Vector2i(4, 0), 1) as Shutter
 	sh.set_mode(Shutter.MODE_YES)
-	var e: Ember = _put("Ember", c + Vector2i(6, 0), 2) as Ember
+	var e: Ember = put_machine("Ember", c + Vector2i(6, 0), 2) as Ember
 	e.set_color(Beams.B)
 	e.add_coal(5)
 	ok("сохранение записано", Save.save_game("logic_test"))
@@ -305,29 +305,6 @@ func _save_load() -> void:
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ
-
-func _put(kind: String, c: Vector2i, d: int) -> MachineBase:
-	if World.machines.has(c):
-		_remove(c)
-	World.set_tile(c.x, c.y, IDs.T.AIR)
-	if not MachineBase.place_machine(kind, c):
-		ok("поставлено: %s в %s" % [kind, c], false)
-		return null
-	var m: MachineBase = World.machines[c]
-	m.dir = d
-	m._on_turned()
-	return m
-
-
-func _remove(c: Vector2i) -> void:
-	var m = World.machines.get(c)
-	if m == null or not is_instance_valid(m):
-		return
-	World.machines.erase(c)
-	if m.get_parent() != null:
-		m.get_parent().remove_child(m)
-	m.queue_free()
-	World.beams.note_machines()
 
 
 ## Дать миру перестроить луч и двери (кадр-два) и машинам отработать.

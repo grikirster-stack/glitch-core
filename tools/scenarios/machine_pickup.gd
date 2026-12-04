@@ -69,7 +69,7 @@ func _free_play() -> void:
 	ok("горелка вернулась и выбрана", player.inv.count_of(IDs.I.BURNER) == 1
 			and player.inv.selected_stack().id == IDs.I.BURNER,
 			"слот %d" % player.inv.selected)
-	ok("уведомление — «Забрано»", _note_has("Забрано"), _last_note())
+	ok("уведомление — «Забрано»", note_has("Забрано"), _last_note())
 
 	aim(World.cell_to_world(right))
 	await wait(0.15)
@@ -150,7 +150,7 @@ func _permanent_and_chest() -> void:
 	release(KEY_X)
 	await wait(0.2)
 	ok("постоянную постройку базы не забрать", World.machines.has(pcell))
-	ok("причина — постройка базы", _note_has("постройка базы"), _last_note())
+	ok("причина — постройка базы", note_has("постройка базы"), _last_note())
 	_erase(pcell)
 
 	var ccell: Vector2i = Vector2i(bx + 8, base - 1)
@@ -165,7 +165,7 @@ func _permanent_and_chest() -> void:
 	release(KEY_X)
 	await wait(0.2)
 	ok("непустой сундук не забран", World.machines.has(ccell) and not _chest_empty(chest))
-	ok("причина — сундук не пуст", _note_has("Сундук не пуст"), _last_note())
+	ok("причина — сундук не пуст", note_has("Сундук не пуст"), _last_note())
 	_erase(ccell)
 
 
@@ -197,7 +197,7 @@ func _mixer() -> void:
 	ok("смеситель забран, как горелка", not World.machines.has(cell)
 			and player.inv.count_of(IDs.I.MIXER) == n0 + 1
 			and player.inv.selected_stack().id == IDs.I.MIXER)
-	ok("уведомление смесителя — «Забрано»", _note_has("Забрано"), _last_note())
+	ok("уведомление смесителя — «Забрано»", note_has("Забрано"), _last_note())
 
 
 # -------------------------------------- ПОЛНАЯ РУКА (плейтест, ноябрь 2026)
@@ -253,7 +253,7 @@ func _full_hand() -> void:
 	release_mouse(MOUSE_BUTTON_LEFT)
 	await wait(0.1)
 	ok("ЛКМ смеситель не снял", _kind_at(cell) == "Mixer")
-	ok("ЛКМ по смесителю подсказал клавишу X", _note_has("нажми X"), _last_note())
+	ok("ЛКМ по смесителю подсказал клавишу X", note_has("нажми X"), _last_note())
 	hold(KEY_X)
 	await wait(0.2)
 	release(KEY_X)
@@ -288,12 +288,12 @@ func _core_hold() -> void:
 	ok("ядро для удержания поставлено", cell.x >= 0 and Game.core_cell == cell, str(cell))
 	if cell.x < 0:
 		return
-	var placed: bool = _stand_next_to(cell)
+	var placed: bool = stand_beside(cell)
 	ok("герой встал у ядра", placed, str(cell))
 	if not placed:
 		return
 	aim(World.cell_to_world(cell))
-	player.inv.selected = _empty_slot()
+	player.inv.selected = empty_slot()
 	await wait(0.35)
 	var hud: HUD = UI.hud
 	# Причина и забор [X] — в одной строке: дуг мало, ядро можно перенести.
@@ -315,8 +315,8 @@ func _core_hold() -> void:
 	await wait(0.2)
 	ok("удержание E 3 с ядро не разобрало", World.machines.has(cell)
 			and String(World.machines[cell].kind) == "RainbowCore")
-	ok("причина запуска сказана у ядра", _note_has("Рано") or _note_has("дуг")
-			or _note_has("запуск"), _last_note())
+	ok("причина запуска сказана у ядра", note_has("Рано") or note_has("дуг")
+			or note_has("запуск"), _last_note())
 
 	Game.tasks_done = 1
 	Game.stats_ore = Balance.FREE_ORE_NEED
@@ -524,14 +524,6 @@ func _slot(id: int) -> int:
 	return 0
 
 
-func _empty_slot() -> int:
-	for i in 10:
-		if player.inv.get_slot(i).is_empty():
-			return i
-	player.inv.slots[9] = ItemStack.new()
-	return 9
-
-
 func _stand_near(cell: Vector2i) -> void:
 	player.global_position = Vector2(float((cell.x + 1) * World.TILE) + 8.0,
 			float((cell.y + 1) * World.TILE) - 11.0)
@@ -542,13 +534,6 @@ func _erase(c: Vector2i) -> void:
 	var m = World.machines.get(c)
 	if m != null and is_instance_valid(m):
 		m.dismantle()
-
-
-func _note_has(part: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(part):
-			return true
-	return false
 
 
 func _last_note() -> String:
@@ -580,21 +565,6 @@ func _place_core() -> Vector2i:
 	if not MachineBase.place_machine("RainbowCore", cell):
 		return Vector2i(-1, -1)
 	return cell
-
-
-func _stand_next_to(cell: Vector2i) -> bool:
-	var base: int = cell.y + 1
-	for dx in [1, -1, 2, -2, 0]:
-		var px: int = cell.x + int(dx)
-		if not World.is_solid_cell(Vector2i(px, base)):
-			World.set_tile(px, base, IDs.T.STEEL)
-		for y in range(base - 3, base):
-			if World.get_tile_v(Vector2i(px, y)) != IDs.T.AIR and Vector2i(px, y) != cell:
-				World.set_tile(px, y, IDs.T.AIR)
-		player.global_position = Vector2(float(px * World.TILE) + 8.0, float(base * World.TILE) - 11.0)
-		player.vel = Vector2.ZERO
-		return true
-	return false
 
 
 var _down: Dictionary = {}

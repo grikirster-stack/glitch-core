@@ -16,7 +16,7 @@ func run() -> void:
 	await wait(0.3)
 	# Ниже потолка базы: белому нужно 32 клетки воздуха, столбец до y = 0 — пустой.
 	var origin: Vector2i = Vector2i(80, 40)
-	_clear(Vector2i(origin.x - 4, 0), Vector2i(origin.x + 40, origin.y + 8))
+	clear_cells(Vector2i(origin.x - 4, 0), Vector2i(origin.x + 40, origin.y + 8))
 	Game.time_of_day = 0.30
 	await await_frame()
 
@@ -41,8 +41,8 @@ func _check_open(origin: Vector2i) -> void:
 	_flush()
 	ok("днём небо открыто", col.sky_open and col.emitting(),
 			"небо %s, день %.2f" % [str(col.sky_open), Game.daylight()])
-	ok("белый луч длиной 32", _lane(origin, Vector2i(1, 0), 1, 32, Beams.W),
-			_dump(origin, Vector2i(1, 0), 34))
+	ok("белый луч длиной 32", beam_lane(origin, Vector2i(1, 0), 1, 32, Beams.W),
+			beam_dump(origin, Vector2i(1, 0), 34))
 	ok("33-я клетка пуста", World.beams.color_at(origin + Vector2i(33, 0)) == 0)
 	# Крыша в том же столбце, не на линии луча.
 	var roof: Vector2i = Vector2i(origin.x, origin.y - 3)
@@ -55,7 +55,7 @@ func _check_open(origin: Vector2i) -> void:
 	col._check_sky()
 	_flush()
 	ok("без крыши луч снова белый", col.emitting() and World.beams.color_at(origin + Vector2i(1, 0)) == Beams.W)
-	_gone(col)
+	drop_machine(col)
 	_flush()
 
 
@@ -73,7 +73,7 @@ func _check_store(origin: Vector2i) -> void:
 	col._check_sky()
 	_flush()
 	ok("белый доходит до накопителя", World.beams.color_at(acc_cell + Vector2i(-1, 0)) == Beams.W,
-			_dump(origin, Vector2i(1, 0), 6))
+			beam_dump(origin, Vector2i(1, 0), 6))
 	ok("сквозь накопитель луч не идёт", World.beams.color_at(acc_cell + Vector2i(1, 0)) == 0)
 	var t0: float = Game.game_time
 	var filled: bool = await wait_until(func() -> bool:
@@ -85,8 +85,8 @@ func _check_store(origin: Vector2i) -> void:
 			"stored %.2f, цвет %d, dt %.2f" % [acc.stored, acc.color, dt])
 	ok("пока вход жив, наружу не отдаёт", not acc.emitting()
 			and World.beams.color_at(acc_cell + Vector2i(1, 0)) == 0)
-	_gone(col)
-	_gone(acc)
+	drop_machine(col)
+	drop_machine(acc)
 	_flush()
 
 
@@ -112,7 +112,7 @@ func _check_night(origin: Vector2i) -> void:
 			"день %.3f" % Game.daylight())
 	ok("накопитель отдаёт белый", acc.emitting()
 			and World.beams.color_at(acc_cell + Vector2i(1, 0)) == Beams.W,
-			_dump(acc_cell, Vector2i(1, 0), 4))
+			beam_dump(acc_cell, Vector2i(1, 0), 4))
 	var t0: float = Game.game_time
 	var empty: bool = await wait_until(func() -> bool:
 		return acc.stored <= 0.05 and not acc.emitting(), 12.0)
@@ -121,8 +121,8 @@ func _check_night(origin: Vector2i) -> void:
 	print("  [замер] отдача 10 с запаса: %.2f с, stored %.3f" % [dt, acc.stored])
 	ok("через 10 с запас пуст и луч погас", empty and World.beams.color_at(acc_cell + Vector2i(1, 0)) == 0,
 			"stored %.3f, dt %.2f" % [acc.stored, dt])
-	_gone(col)
-	_gone(acc)
+	drop_machine(col)
+	drop_machine(acc)
 	Game.time_of_day = 0.30
 	_flush()
 
@@ -150,11 +150,11 @@ func _check_switch(origin: Vector2i) -> void:
 	_flush()
 	ok("рубильник «отдавать» при входе отдаёт", acc.emitting()
 			and World.beams.color_at(acc_cell + Vector2i(1, 0)) == Beams.R,
-			_dump(acc_cell, Vector2i(1, 0), 4))
+			beam_dump(acc_cell, Vector2i(1, 0), 4))
 	ok("при входе накопления нет", acc.stored < before,
 			"было %.2f, стало %.2f" % [before, acc.stored])
-	_gone(burner)
-	_gone(acc)
+	drop_machine(burner)
+	drop_machine(acc)
 	_flush()
 
 
@@ -176,8 +176,8 @@ func _check_foreign(origin: Vector2i) -> void:
 	ok("красный не меняет зелёный запас", absf(acc.stored - before) < 0.05 and acc.color == Beams.G,
 			"stored %.2f → %.2f, цвет %d" % [before, acc.stored, acc.color])
 	ok("чужой луч наружу не прошёл", World.beams.color_at(acc_cell + Vector2i(1, 0)) == 0)
-	_gone(burner)
-	_gone(acc)
+	drop_machine(burner)
+	drop_machine(acc)
 	_flush()
 
 
@@ -233,7 +233,7 @@ func _day_yield(_origin: Vector2i) -> void:
 
 
 func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
-	_clear(cell + Vector2i(-1, -1), cell + Vector2i(1, 1))
+	clear_cells(cell + Vector2i(-1, -1), cell + Vector2i(1, 1))
 	if not MachineBase.place_machine("Burner", cell):
 		ok("горелка в %s" % str(cell), false)
 		return null
@@ -243,37 +243,6 @@ func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
 		World.beams.note_machines()
 	b.add_fuel(fuel, 1)
 	return b
-
-
-func _clear(a: Vector2i, b: Vector2i) -> void:
-	for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
-		for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
-			if World.in_bounds(x, y):
-				World.set_tile(x, y, IDs.T.AIR)
-
-
-func _lane(origin: Vector2i, step: Vector2i, a: int, b: int, color: int) -> bool:
-	for k in range(a, b + 1):
-		if World.beams.color_at(origin + step * k) != color:
-			return false
-	return true
-
-
-func _dump(origin: Vector2i, step: Vector2i, n: int) -> String:
-	var parts: PackedStringArray = PackedStringArray()
-	for k in range(1, n + 1):
-		parts.append(str(World.beams.color_at(origin + step * k)))
-	return " ".join(parts)
-
-
-func _gone(m) -> void:
-	if m == null or not is_instance_valid(m):
-		return
-	if World.machines.get(m.cell) == m:
-		World.machines.erase(m.cell)
-	if World.beams != null:
-		World.beams.note_machines()
-	m.queue_free()
 
 
 func _flush() -> void:

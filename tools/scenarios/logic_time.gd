@@ -45,16 +45,16 @@ func run() -> void:
 ## сегмент нулевой длины; проходы луча кончались раньше, чем задержка видела вход.
 func _mixer_delay() -> void:
 	var c: Vector2i = _o + Vector2i(20, 30)
-	var e: Ember = _put("Ember", c + Vector2i(0, -2), 1) as Ember
+	var e: Ember = put_machine("Ember", c + Vector2i(0, -2), 1) as Ember
 	e.add_coal(4)
-	_put("Mixer", c, 0)
-	_put("Delay", c + Vector2i(1, 0), 0)
+	put_machine("Mixer", c, 0)
+	put_machine("Delay", c + Vector2i(1, 0), 0)
 	await _settle()
 	await wait(0.4)
 	ok("смеситель вплотную к задержке: луч выходит из задержки", _col(c + Vector2i(3, 0)) != 0,
 			"цвет за задержкой %d" % _col(c + Vector2i(3, 0)))
 	for v in [c + Vector2i(0, -2), c, c + Vector2i(1, 0)]:
-		_remove(v)
+		remove_machine(v)
 	await _settle()
 
 
@@ -62,10 +62,10 @@ func _mixer_delay() -> void:
 ## дверь — отрезок нулевой длины. Перестроение не видело перемены, и дверь не открывалась.
 func _delay_door() -> void:
 	var c: Vector2i = _o + Vector2i(30, 30)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(4)
-	var lv: MachineBase = _put("Lever", c + Vector2i(1, 0), 0)
-	_put("Delay", c + Vector2i(2, 0), 0)
+	var lv: MachineBase = put_machine("Lever", c + Vector2i(1, 0), 0)
+	put_machine("Delay", c + Vector2i(2, 0), 0)
 	var door: Vector2i = c + Vector2i(3, 0)
 	World.set_tile(door.x, door.y, IDs.T.LIGHT_DOOR)
 	await _settle()
@@ -78,7 +78,7 @@ func _delay_door() -> void:
 	ok("луч погас — дверь у задержки закрылась", World.get_tile_v(door) == IDs.T.LIGHT_DOOR,
 			"тайл двери %d" % World.get_tile_v(door))
 	for v in [c, c + Vector2i(1, 0), c + Vector2i(2, 0)]:
-		_remove(v)
+		remove_machine(v)
 	World.set_tile(door.x, door.y, IDs.T.AIR)
 	await _settle()
 
@@ -105,10 +105,10 @@ func _clock() -> void:
 
 func _latch() -> void:
 	var c: Vector2i = _o + Vector2i(0, 2)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(4)
-	var bt: BeamButton = _put("Button", c + Vector2i(2, 0), 0) as BeamButton
-	var lt: BeamLatch = _put("Latch", c + Vector2i(4, 0), 0) as BeamLatch
+	var bt: BeamButton = put_machine("Button", c + Vector2i(2, 0), 0) as BeamButton
+	var lt: BeamLatch = put_machine("Latch", c + Vector2i(4, 0), 0) as BeamLatch
 	await _settle()
 	await wait(0.3)
 	ok("защёлка выключена — за ней темно", not lt.on and _col(c + Vector2i(6, 0)) == 0)
@@ -131,26 +131,26 @@ func _latch() -> void:
 	await _settle()
 	ok("E ещё — выключить", not lt.on)
 	# Поставить защёлку в уже горящий луч: сама не щёлкает.
-	var lv: Lever = _put("Lever", c + Vector2i(2, 2), 0) as Lever
-	var e2: Ember = _put("Ember", c + Vector2i(0, 2), 0) as Ember
+	var lv: Lever = put_machine("Lever", c + Vector2i(2, 2), 0) as Lever
+	var e2: Ember = put_machine("Ember", c + Vector2i(0, 2), 0) as Ember
 	e2.add_coal(1)
 	lv.set_on(true)
 	await _settle()
-	var lt2: BeamLatch = _put("Latch", c + Vector2i(4, 2), 0) as BeamLatch
+	var lt2: BeamLatch = put_machine("Latch", c + Vector2i(4, 2), 0) as BeamLatch
 	await _settle()
 	await wait(0.5)
 	ok("поставили в горящий луч — сама не щёлкнула", not lt2.on and lt2.flips == 0)
 	for x in [0, 2, 4]:
-		_remove(c + Vector2i(x, 0))
-		_remove(c + Vector2i(x, 2))
+		remove_machine(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 2))
 	await _settle()
 	# Делитель: рычаг → защёлка → защёлка. Первая переключается на каждый импульс,
 	# вторая — на каждый второй (на фронте первой).
-	var e3: Ember = _put("Ember", c, 0) as Ember
+	var e3: Ember = put_machine("Ember", c, 0) as Ember
 	e3.add_coal(2)
-	var lv3: Lever = _put("Lever", c + Vector2i(2, 0), 0) as Lever
-	var a1: BeamLatch = _put("Latch", c + Vector2i(4, 0), 0) as BeamLatch
-	var a2: BeamLatch = _put("Latch", c + Vector2i(6, 0), 0) as BeamLatch
+	var lv3: Lever = put_machine("Lever", c + Vector2i(2, 0), 0) as Lever
+	var a1: BeamLatch = put_machine("Latch", c + Vector2i(4, 0), 0) as BeamLatch
+	var a2: BeamLatch = put_machine("Latch", c + Vector2i(6, 0), 0) as BeamLatch
 	await _settle()
 	await wait(0.3)
 	for k in 4:
@@ -161,16 +161,16 @@ func _latch() -> void:
 	ok("две защёлки подряд — делитель: 4 импульса, первая щёлкнула 4 раза, вторая — 2",
 			a1.flips == 4 and a2.flips == 2 and not a1.on and not a2.on, "%d и %d" % [a1.flips, a2.flips])
 	for x in [0, 2, 4, 6]:
-		_remove(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 0))
 	await _settle()
 
 
 func _delay() -> void:
 	var c: Vector2i = _o + Vector2i(0, 8)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(4)
-	var lv: Lever = _put("Lever", c + Vector2i(2, 0), 0) as Lever
-	var dl: BeamDelay = _put("Delay", c + Vector2i(4, 0), 3) as BeamDelay   # 5 тактов = 0,5 с
+	var lv: Lever = put_machine("Lever", c + Vector2i(2, 0), 0) as Lever
+	var dl: BeamDelay = put_machine("Delay", c + Vector2i(4, 0), 3) as BeamDelay   # 5 тактов = 0,5 с
 	await _settle()
 	await wait(0.3)
 	ok("задержка %s" % dl.seconds_text(), dl.ticks() == 5)
@@ -192,15 +192,15 @@ func _delay() -> void:
 	dl.interact(player)
 	ok("E — следующая задержка (%s)" % dl.seconds_text(), dl.ticks() == 10)
 	for x in [0, 2, 4]:
-		_remove(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 0))
 	await _settle()
 
 
 func _blinker() -> void:
 	var c: Vector2i = _o + Vector2i(0, 12)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(4)
-	var bl: BeamBlinker = _put("Blinker", c + Vector2i(3, 0), 1) as BeamBlinker   # 5 тактов
+	var bl: BeamBlinker = put_machine("Blinker", c + Vector2i(3, 0), 1) as BeamBlinker   # 5 тактов
 	await _settle()
 	var flips: int = 0
 	var was: bool = _col(c + Vector2i(5, 0)) != 0
@@ -215,20 +215,20 @@ func _blinker() -> void:
 	bl.turn()
 	ok("ПКМ — реже (%s)" % bl.seconds_text(), bl.half_ticks() == 10)
 	for x in [0, 3]:
-		_remove(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 0))
 	await _settle()
 
 
 func _melody() -> void:
 	var c: Vector2i = _o + Vector2i(0, 16)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(4)
-	var bt: BeamButton = _put("Button", c + Vector2i(1, 0), 0) as BeamButton
-	var p1: MeowPiano = _put("Piano", c + Vector2i(3, 0), 0) as MeowPiano
-	var d1: BeamDelay = _put("Delay", c + Vector2i(5, 0), 1) as BeamDelay   # 2 такта = 0,2 с
-	var p2: MeowPiano = _put("Piano", c + Vector2i(7, 0), 2) as MeowPiano
-	var d2: BeamDelay = _put("Delay", c + Vector2i(9, 0), 1) as BeamDelay
-	var p3: MeowPiano = _put("Piano", c + Vector2i(11, 0), 4) as MeowPiano
+	var bt: BeamButton = put_machine("Button", c + Vector2i(1, 0), 0) as BeamButton
+	var p1: MeowPiano = put_machine("Piano", c + Vector2i(3, 0), 0) as MeowPiano
+	var d1: BeamDelay = put_machine("Delay", c + Vector2i(5, 0), 1) as BeamDelay   # 2 такта = 0,2 с
+	var p2: MeowPiano = put_machine("Piano", c + Vector2i(7, 0), 2) as MeowPiano
+	var d2: BeamDelay = put_machine("Delay", c + Vector2i(9, 0), 1) as BeamDelay
+	var p3: MeowPiano = put_machine("Piano", c + Vector2i(11, 0), 4) as MeowPiano
 	await _settle()
 	await wait(0.3)
 	var at: Array = [-1.0, -1.0, -1.0]
@@ -253,7 +253,7 @@ func _melody() -> void:
 			"%d %d %d" % [p1.plays - n0[0], p2.plays - n0[1], p3.plays - n0[2]])
 	ok("задержка не путает ноту: у каждой своё", d2 != null and p3.dir == 4)
 	for x in [0, 1, 3, 5, 7, 9, 11]:
-		_remove(c + Vector2i(x, 0))
+		remove_machine(c + Vector2i(x, 0))
 	await _settle()
 
 
@@ -261,11 +261,11 @@ func _dispenser() -> void:
 	var c: Vector2i = _o + Vector2i(0, 22)
 	for x in range(c.x - 1, c.x + 12):
 		World.set_tile(x, c.y + 1, IDs.T.STONE)
-	var e: Ember = _put("Ember", c, 0) as Ember
+	var e: Ember = put_machine("Ember", c, 0) as Ember
 	e.add_coal(4)
-	var bt: BeamButton = _put("Button", c + Vector2i(2, 0), 0) as BeamButton
-	var ds: Dispenser = _put("Dispenser", c + Vector2i(4, 0), 0) as Dispenser
-	var ch: Chest = _put("Chest", c + Vector2i(4, -1), 0) as Chest
+	var bt: BeamButton = put_machine("Button", c + Vector2i(2, 0), 0) as BeamButton
+	var ds: Dispenser = put_machine("Dispenser", c + Vector2i(4, 0), 0) as Dispenser
+	var ch: Chest = put_machine("Chest", c + Vector2i(4, -1), 0) as Chest
 	ch.receive_item(IDs.I.APPLE, 2)
 	await _settle()
 	var items0: int = _items_near(c + Vector2i(6, 0))
@@ -273,7 +273,7 @@ func _dispenser() -> void:
 	var gave: bool = await wait_until(func() -> bool: return ds.given == 1, 1.0)
 	await wait(0.4)
 	ok("импульс — раздатчик выдал яблоко из сундука", gave and _items_near(c + Vector2i(6, 0)) > items0
-			and _chest_count(ch, IDs.I.APPLE) == 1, "в сундуке %d" % _chest_count(ch, IDs.I.APPLE))
+			and chest_count(ch, IDs.I.APPLE) == 1, "в сундуке %d" % chest_count(ch, IDs.I.APPLE))
 	await wait(Balance.BUTTON_SECONDS + 0.3)
 	ok("один импульс — один предмет", ds.given == 1)
 	bt.press()
@@ -281,13 +281,13 @@ func _dispenser() -> void:
 	await wait(Balance.BUTTON_SECONDS + 0.2)
 	bt.press()
 	var miss: bool = await wait_until(func() -> bool: return ds.misses >= 1, 1.0)
-	ok("сундук пуст — раздатчик щёлкает вхолостую", ds.given == 2 and miss and _chest_count(ch, IDs.I.APPLE) == 0)
+	ok("сундук пуст — раздатчик щёлкает вхолостую", ds.given == 2 and miss and chest_count(ch, IDs.I.APPLE) == 0)
 	await wait(Balance.BUTTON_SECONDS + 0.2)
 	for n in scene.get_children():
 		if n is ItemEntity and (n as Node2D).global_position.distance_to(World.cell_to_world(c + Vector2i(6, 0))) < 80.0:
 			n.queue_free()
 	for v in [Vector2i(0, 0), Vector2i(2, 0), Vector2i(4, 0), Vector2i(4, -1)]:
-		_remove(c + v)
+		remove_machine(c + v)
 	await _settle()
 
 
@@ -295,14 +295,14 @@ func _save_load() -> void:
 	var cd: Vector2i = _o + Vector2i(20, 26)
 	var cb: Vector2i = _o + Vector2i(23, 26)
 	var cl: Vector2i = _o + Vector2i(26, 26)
-	_put("Delay", cd, 4)
-	_put("Blinker", cb, 2)
-	var lt: BeamLatch = _put("Latch", cl, 0) as BeamLatch
+	put_machine("Delay", cd, 4)
+	put_machine("Blinker", cb, 2)
+	var lt: BeamLatch = put_machine("Latch", cl, 0) as BeamLatch
 	lt.set_state(true, Beams.G, 3)
 	await _settle()
 	ok("сохранение", Save.save_game("logic_time_test"))
 	for v in [cd, cb, cl]:
-		_remove(v)
+		remove_machine(v)
 	ok("загрузка", Save.load_game("logic_time_test"))
 	await wait(0.6)
 	var d = World.machines.get(cd)
@@ -316,34 +316,11 @@ func _save_load() -> void:
 			int(l.color) if l is BeamLatch else -1, int(l.out_dir) if l is BeamLatch else -1, _col(cl + Vector2i(0, -2))])
 	Save.remove("logic_time_test")
 	for v in [cd, cb, cl]:
-		_remove(v)
+		remove_machine(v)
 	await _settle()
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ
-
-func _put(kind: String, c: Vector2i, d: int) -> MachineBase:
-	if World.machines.has(c):
-		_remove(c)
-	World.set_tile(c.x, c.y, IDs.T.AIR)
-	if not MachineBase.place_machine(kind, c):
-		ok("поставлено: %s в %s" % [kind, c], false)
-		return null
-	var m: MachineBase = World.machines[c]
-	m.dir = d
-	m._on_turned()
-	return m
-
-
-func _remove(c: Vector2i) -> void:
-	var m = World.machines.get(c)
-	if m == null or not is_instance_valid(m):
-		return
-	World.machines.erase(c)
-	if m.get_parent() != null:
-		m.get_parent().remove_child(m)
-	m.queue_free()
-	World.beams.note_machines()
 
 
 func _settle() -> void:
@@ -361,12 +338,4 @@ func _items_near(c: Vector2i) -> int:
 	for it in scene.get_children():
 		if it is ItemEntity and (it as Node2D).global_position.distance_to(p) < 60.0:
 			n += (it as ItemEntity).count
-	return n
-
-
-func _chest_count(ch: Chest, id: int) -> int:
-	var n: int = 0
-	for s in ch.slots:
-		if not s.is_empty() and s.id == id:
-			n += s.count
 	return n

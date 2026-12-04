@@ -2033,15 +2033,14 @@ func _flora_face(id: int) -> int:
 ## Клетка флоры: id — TREE или LEAVES, alt — фактура, m — маска открытых сторон.
 func _flora_tile(id: int, alt: int, m: int) -> Image:
 	var t: Image = _new_tile()
-	var rng: RandomNumberGenerator = _rng_for(id, 0, alt, 40 + m)
 	if id == IDs.T.TREE:
 		paint_flora_stem(t, 0, TILE_SIZE, alt)
 		if m & 1:
 			# Над стеблем шляпка или пусто — это верх ствола: нижняя шляпка кроны.
 			# Бока не скругляем: у широкой кроны слева и справа та же шляпка.
-			_paint_cap_slab(t, false, rng)
+			_paint_cap_slab(t, false)
 	else:
-		_paint_cap_slab(t, (m & 1) != 0, rng)
+		_paint_cap_slab(t, (m & 1) != 0)
 		if m & 4:
 			# Нижняя шляпка столбца: пластинки длиннее.
 			for x in range(1, TILE_SIZE, 4):
@@ -2073,7 +2072,7 @@ func paint_flora_stem(t: Image, y0: int, y1: int, alt: int) -> void:
 ## пластинки через пиксель; кремовые споровые пятна (на верхней шляпке больше).
 ## Бока не выделяем: сосед-стебель для маски тоже «открыт», а шляпка через него
 ## должна идти без шва. Все края — прямые.
-func _paint_cap_slab(t: Image, top: bool, rng: RandomNumberGenerator) -> void:
+func _paint_cap_slab(t: Image, top: bool) -> void:
 	var c: Color = pal("fl1")
 	var d: Color = pal("fl1_d")
 	for y in CAP_H:

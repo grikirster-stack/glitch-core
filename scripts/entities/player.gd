@@ -888,7 +888,7 @@ func _fountain_interact(fn) -> void:
 		else:
 			var left: int = inv.add(int(gift[0]), int(gift[1]))
 			if left > 0:
-				spawn_item(int(gift[0]), left, global_position)
+				ItemEntity.drop(int(gift[0]), left, global_position)
 			what = "%s ×%d" % [DB.item_name(int(gift[0])), int(gift[1])]
 		if big:
 			_notify("Радуга! Крылатая кошка расправила крылья — желание сбылось: %s!" % what,
@@ -1884,7 +1884,7 @@ func _break_tile(cell: Vector2i) -> void:
 			if int(f[1]) != IDs.T.TREE:
 				continue
 			var at: Vector2 = World.cell_to_world(f[0])
-			spawn_item(IDs.I.LOG, 1, at)
+			ItemEntity.drop(IDs.I.LOG, 1, at)
 			if fx_left > 0:
 				fx_left -= 1
 				_fx(NetCodec.Fx.CHIP_TILE, at, IDs.T.TREE)
@@ -1894,10 +1894,10 @@ func _break_tile(cell: Vector2i) -> void:
 	if _ore_drop(drop):
 		Game.stats_ore += 1
 	if drop != IDs.I.NONE:
-		spawn_item(drop, 1, World.cell_to_world(cell))
+		ItemEntity.drop(drop, 1, World.cell_to_world(cell))
 		# «Котячья удача»: в руде — вторая.
 		if _ore_drop(drop) and randf() < Skills.luck(skills):
-			spawn_item(drop, 1, World.cell_to_world(cell) + Vector2(0.0, -4.0))
+			ItemEntity.drop(drop, 1, World.cell_to_world(cell) + Vector2(0.0, -4.0))
 			_notify("Котячья удача! Ещё %s" % DB.item_name(drop).to_lower(), Color(1.0, 0.9, 0.5), drop)
 	# Обшивка на сломанной клетке остаётся: это фон, не часть тайла.
 
@@ -1920,7 +1920,7 @@ func _break_sheath(cell: Vector2i) -> bool:
 	if World.sheath_at(cell) == World.SHEATH_NONE:
 		return false
 	World.set_sheath(cell, World.SHEATH_NONE)
-	spawn_item(IDs.I.SHEATH, 1, World.cell_to_world(cell))
+	ItemEntity.drop(IDs.I.SHEATH, 1, World.cell_to_world(cell))
 	_sfx_here("break", -10.0, 1.2)
 	return true
 
@@ -2113,10 +2113,7 @@ func can_shape_at(cell: Vector2i) -> bool:
 
 
 ## Шейпер: снежный блок → горка ◢ → горка ◣ → полублок → снова блок. Форма, в которой
-## застрял бы герой (блок на его месте), не ставится. Сколько раз лепили — счёт.
-var shaped: int = 0
-
-
+## застрял бы герой (блок на его месте), не ставится.
 func _shape_snow(cell: Vector2i) -> void:
 	if World.cell_to_world(cell).distance_to(global_position) > REACH:
 		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
@@ -2132,7 +2129,6 @@ func _shape_snow(cell: Vector2i) -> void:
 		World.set_tile(cell.x, cell.y, tid)
 		_notify(DENY_HERO, Color(1.0, 0.6, 0.5))
 		return
-	shaped += 1
 	_sfx_here("place", -12.0, 1.5)
 	_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), next)
 
@@ -3049,7 +3045,7 @@ func _try_pickup(cell: Vector2i) -> bool:
 			World.cableway.remove_cabin(int(cab["id"]))
 			var left: int = inv.add(IDs.I.GONDOLA, 1)
 			if left > 0:
-				spawn_item(IDs.I.GONDOLA, left, global_position)
+				ItemEntity.drop(IDs.I.GONDOLA, left, global_position)
 			_sfx_here("pickup", -10.0, 1.1)
 			_notify("Забрано: гондола", Color(0.8, 0.9, 0.75))
 			return true
@@ -3119,14 +3115,14 @@ func _dismantle(m: MachineBase) -> void:
 	var left: int = inv.add(item, 1)
 	var dropped: bool = left > 0
 	if dropped:
-		spawn_item(item, left, global_position)
+		ItemEntity.drop(item, left, global_position)
 	else:
 		_select_item(item)
 	# Линза маяка (#172) возвращается вместе с башней, не остаётся в корпусе.
 	if had_lens:
 		var lens_left: int = inv.add(IDs.I.LENS, 1)
 		if lens_left > 0:
-			spawn_item(IDs.I.LENS, lens_left, global_position)
+			ItemEntity.drop(IDs.I.LENS, lens_left, global_position)
 	_sfx_here("pickup", -10.0, 1.1)
 	var back: String = DB.item_name(item)
 	if had_lens:
@@ -3176,7 +3172,7 @@ func _read_terminal(t: Vector2i) -> void:
 	var gift: Array = World.terminal_gift(chapter) if chapter >= 0 else []
 	var drop_at: Vector2 = global_position + Vector2(0.0, -10.0)
 	for e in gift:
-		spawn_item(int(e[0]), int(e[1]), drop_at)
+		ItemEntity.drop(int(e[0]), int(e[1]), drop_at)
 	_sfx_here("craft", -6.0)
 	_announce_terminal(chapter, bp, gift)
 	_net_terminal_read(chapter, bp)   # СЕТЬ (ADR-002 § 4.7): терминал — один раз на команду
@@ -3261,15 +3257,6 @@ func _toggle_hide() -> void:
 					Color(0.6, 0.9, 1.0))
 			return
 	_notify("Рядом нет вентиляции.", Color(0.8, 0.8, 0.8))
-
-
-func spawn_item(item_id: int, count: int, pos: Vector2) -> void:
-	var e: ItemEntity = ItemEntity.new()
-	e.item_id = item_id
-	e.count = count
-	e.global_position = pos
-	e.z_index = 4
-	World.add_world_node(e)
 
 
 func collect(item_id: int, count: int) -> int:
@@ -3681,13 +3668,13 @@ static func hotbar_from_profile() -> int:
 
 
 ## Применить размер хотбара из меню или профиля. Сужение переносит ячейки 7–10
-## в рюкзак; что не влезло — падает под ноги (spawn_item), ничего не теряется.
+## в рюкзак; что не влезло — падает под ноги (ItemEntity.drop), ничего не теряется.
 func apply_hotbar_size(n: int) -> void:
 	if inv == null:
 		return
 	var spilled: Array[ItemStack] = inv.set_hotbar_size(n)
 	for s in spilled:
-		spawn_item(s.id, s.count, global_position)
+		ItemEntity.drop(s.id, s.count, global_position)
 
 
 # ------------------------------------------------- СОХРАНЕНИЕ (#37)

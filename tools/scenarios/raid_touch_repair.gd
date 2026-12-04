@@ -59,7 +59,7 @@ func run() -> void:
 			"«%s»" % plate)
 	var stone0: int = player.inv.count_of(IDs.I.STONE)
 	# Тап по виртуальной E держит клавишу, пока палец на кнопке.
-	_touch(2, tc.btn_center["e"], true)
+	touch_event(2, tc.btn_center["e"], true)
 	var held_e: bool = false
 	for _i in 20:
 		await wait(0.05)
@@ -67,7 +67,7 @@ func run() -> void:
 			held_e = true
 		if not bed.raid_stopped:
 			break
-	_touch(2, tc.btn_center["e"], false)
+	touch_event(2, tc.btn_center["e"], false)
 	tc.set_enabled(false)
 	ok("тап по E дошёл до героя", held_e)
 	ok("камень запустил устройство", not bed.raid_stopped and player.inv.count_of(IDs.I.STONE) < stone0,
@@ -78,11 +78,3 @@ func run() -> void:
 func _one() -> Node:
 	var list: Array = RaidCommon.raid_phantoms()
 	return list[0] if not list.is_empty() else null
-
-
-func _touch(index: int, pos: Vector2, pressed: bool) -> void:
-	var e: InputEventScreenTouch = InputEventScreenTouch.new()
-	e.index = index
-	e.position = get_viewport().get_final_transform() * pos
-	e.pressed = pressed
-	Input.parse_input_event(e)

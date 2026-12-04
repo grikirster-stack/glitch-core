@@ -14,7 +14,7 @@ func run() -> void:
 	stand_in_corridor(2)
 	await wait(0.3)
 	var origin: Vector2i = Vector2i(80, 90)
-	_clear(Vector2i(8, 8), Vector2i(World.W - 8, 180))
+	clear_cells(Vector2i(8, 8), Vector2i(World.W - 8, 180))
 
 	_check_three_turns(origin)
 	_check_wall_break(origin + Vector2i(0, 40))
@@ -46,18 +46,18 @@ func _check_three_turns(origin: Vector2i) -> void:
 	b.dir = 0
 	c.dir = 1
 	_flush()
-	ok("до первого зеркала луч красный", _lane(origin, Vector2i(1, 0), 1, 5, Beams.R))
-	ok("после первого зеркала вверх", _lane(m1, Vector2i(0, -1), 1, 5, Beams.R))
-	ok("после второго зеркала вправо", _lane(m2, Vector2i(1, 0), 1, 5, Beams.R))
-	ok("после третьего зеркала вниз до маяка", _lane(m3, Vector2i(0, 1), 1, 5, Beams.R),
-			_dump(m3, Vector2i(0, 1), 8))
+	ok("до первого зеркала луч красный", beam_lane(origin, Vector2i(1, 0), 1, 5, Beams.R))
+	ok("после первого зеркала вверх", beam_lane(m1, Vector2i(0, -1), 1, 5, Beams.R))
+	ok("после второго зеркала вправо", beam_lane(m2, Vector2i(1, 0), 1, 5, Beams.R))
+	ok("после третьего зеркала вниз до маяка", beam_lane(m3, Vector2i(0, 1), 1, 5, Beams.R),
+			beam_dump(m3, Vector2i(0, 1), 8))
 	ok("маяк принял красный", pharos.color == Beams.R, "цвет %d" % pharos.color)
 	ok("на клетке маяка луча нет", World.beams.color_at(sink) == 0)
 	ok("сегмента нулевой длины нет", not _zero_seg())
 	var walked: int = _air_total()
 	ok("три зеркала: пройдено 20 клеток воздуха", walked == 20, "клеток %d" % walked)
 	for m in [burner, a, b, c, pharos]:
-		_gone(m)
+		drop_machine(m)
 	_flush()
 
 
@@ -93,7 +93,7 @@ func _check_wall_break(origin: Vector2i) -> void:
 	ok("сквозь стену луч не прошёл", World.beams.color_at(wall + Vector2i(1, 0)) == 0)
 	World.set_tile(wall.x, wall.y, IDs.T.AIR)
 	for m in [burner, a, b]:
-		_gone(m)
+		drop_machine(m)
 	_flush()
 
 
@@ -109,8 +109,8 @@ func _check_budget_break(origin: Vector2i) -> void:
 		return
 	mirror.dir = 0
 	_flush()
-	ok("до дальнего зеркала 23 клетки красного", _lane(origin, Vector2i(1, 0), 1, 23, Beams.R),
-			_dump(origin, Vector2i(1, 0), 25))
+	ok("до дальнего зеркала 23 клетки красного", beam_lane(origin, Vector2i(1, 0), 1, 23, Beams.R),
+			beam_dump(origin, Vector2i(1, 0), 25))
 	ok("вверх от дальнего зеркала пусто", World.beams.color_at(mirror_cell + Vector2i(0, -1)) == 0)
 	var br: Array = World.beams.break_points
 	var hit: Dictionary = _break_at(br, mirror_cell, "budget")
@@ -120,8 +120,8 @@ func _check_budget_break(origin: Vector2i) -> void:
 	ok("штрих бюджетного обрыва длиннее нуля", _mark_arm() > 0.0, "arm %.2f" % _mark_arm())
 	ok("после дальнего зеркала нет нулевого сегмента", not _zero_seg())
 	_check_span_budget(mirror_cell)
-	_gone(burner)
-	_gone(mirror)
+	drop_machine(burner)
+	drop_machine(mirror)
 	_flush()
 
 
@@ -231,7 +231,7 @@ func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
 	if not World.in_bounds(cell.x, cell.y):
 		ok("горелка в пределах мира %s" % str(cell), false)
 		return null
-	_clear(cell + Vector2i(-1, -1), cell + Vector2i(1, 1))
+	clear_cells(cell + Vector2i(-1, -1), cell + Vector2i(1, 1))
 	if not MachineBase.place_machine("Burner", cell):
 		ok("горелка в %s" % str(cell), false)
 		return null
@@ -241,37 +241,6 @@ func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
 		World.beams.note_machines()
 	b.add_fuel(fuel, 1)
 	return b
-
-
-func _clear(a: Vector2i, b: Vector2i) -> void:
-	for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
-		for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
-			if World.in_bounds(x, y):
-				World.set_tile(x, y, IDs.T.AIR)
-
-
-func _lane(origin: Vector2i, step: Vector2i, a: int, b: int, color: int) -> bool:
-	for k in range(a, b + 1):
-		if World.beams.color_at(origin + step * k) != color:
-			return false
-	return true
-
-
-func _dump(origin: Vector2i, step: Vector2i, n: int) -> String:
-	var parts: PackedStringArray = PackedStringArray()
-	for k in range(1, n + 1):
-		parts.append(str(World.beams.color_at(origin + step * k)))
-	return " ".join(parts)
-
-
-func _gone(m) -> void:
-	if m == null or not is_instance_valid(m):
-		return
-	if World.machines.get(m.cell) == m:
-		World.machines.erase(m.cell)
-	if World.beams != null:
-		World.beams.note_machines()
-	m.queue_free()
 
 
 func _flush() -> void:

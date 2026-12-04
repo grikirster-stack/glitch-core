@@ -94,7 +94,7 @@ func blast() -> int:
 
 
 ## E: один раз на нажатие, как у горелки. Неполный заряд — только подсказка.
-func interact(p) -> void:
+func interact(_p) -> void:
 	var f: int = Engine.get_physics_frames()
 	var fresh: bool = f - _interact_frame > 1
 	_interact_frame = f

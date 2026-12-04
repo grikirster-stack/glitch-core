@@ -113,7 +113,7 @@ func stages() -> Array:
 	]
 
 
-func on_tick(delta: float) -> void:
+func on_tick(_delta: float) -> void:
 	if stage == 2 and Game.relay_active:
 		_launched = true
 	if not _launched or result != Result.RUNNING:

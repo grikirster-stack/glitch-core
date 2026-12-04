@@ -450,7 +450,7 @@ func target_biome() -> String:
 
 
 ## Сменить цель (стрелки на доске и карта в кабине). Клиент — командой хосту.
-func pick_target(hero, b: String) -> String:
+func pick_target(_hero, b: String) -> String:
 	if not Net.is_authority():
 		_send_cmd(Act.TARGET, maxi(0, Biomes.index_of(b)))
 		return ""
@@ -487,7 +487,7 @@ func cargo_text() -> String:
 # ------------------------------------------------------------------ КОТОЛЁТ
 
 ## «Построить котолёт» (E у доски, кнопка в окне склада). Итог — строка герою.
-func build_rocket(hero) -> String:
+func build_rocket(_hero) -> String:
 	if not Net.is_authority():
 		_send_cmd(Act.BUILD, 0)
 		return ""
@@ -669,7 +669,7 @@ func launch_block() -> String:
 
 
 ## Красная кнопка в кабине. Итог — строка герою ("" — пошёл отсчёт или команда ушла).
-func request_launch(hero) -> String:
+func request_launch(_hero) -> String:
 	if not Net.is_authority():
 		_send_cmd(Act.LAUNCH, 0)
 		return ""

@@ -145,7 +145,7 @@ func _run() -> void:
 	tc.set("build_mode", false)
 	var hud0: Node = root.get_node("UI").get("hud")
 	hud0.tutorial_text = ""
-	hud0.tutorial_step = 5   # Tut.DONE: шаг обучения не перебивает «забрать»
+	hud0.tutorial_step = HUD.Tut.DONE   # шаг обучения не перебивает «забрать»
 	await _frames(12)
 	cam.position = Vector2.ZERO
 	cam.reset_smoothing()

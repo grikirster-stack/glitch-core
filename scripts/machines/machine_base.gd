@@ -171,10 +171,6 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## Игрок (или сценарий) повернул постройку. Глава «Зеркало» считает тапы.
-signal turned
-
-
 ## Один шаг по часовой: четверть оборота или 45°, если turn_steps = 8.
 ## Один вызов — один поворот; «один поворот на нажатие» обеспечивает игрок.
 func turn() -> void:
@@ -182,7 +178,6 @@ func turn() -> void:
 	dir = (dir + 1) % n
 	queue_redraw()
 	_on_turned()
-	turned.emit()
 
 
 ## Хук наследника: направление изменилось (пересчитать луч, зеркало и т. п.).
@@ -218,21 +213,12 @@ func has_time_animation() -> bool:
 
 
 ## Принимает предмет. Возвращает количество, которое НЕ принято (0 — принято всё).
-func receive_item(item_id: int, count: int) -> int:
+func receive_item(_item_id: int, count: int) -> int:
 	return count
 
 
-func input_accepts(item_id: int) -> bool:
+func input_accepts(_item_id: int) -> bool:
 	return false
-
-
-func spawn_item(item_id: int, count: int, pos: Vector2) -> void:
-	var e: ItemEntity = ItemEntity.new()
-	e.item_id = item_id
-	e.count = count
-	e.global_position = pos
-	e.z_index = 4
-	World.add_world_node(e)
 
 
 # ------------------------------------------------------------- ПРОЧНОСТЬ (§ 4.4)
@@ -287,7 +273,7 @@ func destroy() -> void:
 		World.beams.note_machines()
 	var item: int = machine_item_id(kind)
 	if item != IDs.I.NONE and randf() < DESTROY_DROP_CHANCE:
-		spawn_item(item, 1, global_position + Vector2(0.0, -4.0))
+		ItemEntity.drop(item, 1, global_position + Vector2(0.0, -4.0))
 	var col: Color = DB.item_color(item) if item != IDs.I.NONE else Color(0.5, 0.5, 0.55)
 	for i in DESTROY_CHIPS:
 		UI.spawn_chip(cell, col)
@@ -329,7 +315,7 @@ func dismantle() -> int:
 ## Высыпать на землю готовое, которое ещё не отдали.
 func _drop_output() -> void:
 	for id in _output.keys():
-		spawn_item(int(id), int(_output[id]), global_position + Vector2(0.0, -4.0))
+		ItemEntity.drop(int(id), int(_output[id]), global_position + Vector2(0.0, -4.0))
 	_output.clear()
 
 

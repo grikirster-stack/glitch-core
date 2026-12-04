@@ -447,7 +447,6 @@ var _ep_pick: Array = [0, 0, 0]      ## выбранные абзацы эпил
 var _epitaph_order: Array = []
 var _epitaph_n: int = 0
 var _epitaph_rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _seed: int = 0
 var _built: bool = false
 var _world_seed_seen: int = 0
 
@@ -475,7 +474,6 @@ func generate(p_seed: int) -> void:
 	var t0: int = Time.get_ticks_usec()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = p_seed ^ SEED_SALT
-	_seed = p_seed
 	_built = true
 	_world_seed_seen = World.world_seed
 	_make_crew(rng)

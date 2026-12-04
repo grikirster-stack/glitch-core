@@ -96,7 +96,7 @@ func run() -> void:
 	var scrap_slot: int = _chest_slot_of(IDs.I.SCRAP)
 	await _click(panel._chest_slot_rect(scrap_slot).get_center(), MOUSE_BUTTON_LEFT)
 	ok("хлам снова в руке", panel.held.id == IDs.I.SCRAP and panel.held.count == 9)
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.3)
 	ok("I закрыл панель", not panel.visible)
 	ok("предмет из руки вернулся в инвентарь", player.inv.count_of(IDs.I.SCRAP) == 9 and panel.held.is_empty(),
@@ -113,7 +113,7 @@ func run() -> void:
 		if player.inv.slots[i].is_empty():
 			player.inv.slots[i] = ItemStack.new(IDs.I.SAND, DB.item_max_stack(IDs.I.SAND))
 	ok("инвентарь полон", player.inv.is_full())
-	_press_key(KEY_ESCAPE)
+	key_event(KEY_ESCAPE)
 	await wait(0.3)
 	ok("Esc закрыл панель", not panel.visible)
 	ok("при полном инвентаре предмет из руки вернулся в сундук",
@@ -124,7 +124,7 @@ func run() -> void:
 	for i in player.inv.size:
 		if player.inv.slots[i].id == IDs.I.SAND:
 			player.inv.slots[i] = ItemStack.new()
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.3)
 	ok("инвентарь открыт без сундука", panel.visible and panel.chest == null)
 	var lamp_slot: int = _slot_of(IDs.I.LAMP)
@@ -132,7 +132,7 @@ func run() -> void:
 	var now_slot: int = _slot_of(IDs.I.LAMP)
 	ok("Shift+ЛКМ уносит стопку из хотбара в рюкзак", lamp_slot < player.inv.hotbar_size and now_slot >= player.inv.hotbar_size,
 			"ячейка %d → %d" % [lamp_slot, now_slot])
-	_press_key(KEY_I)
+	key_event(KEY_I)
 	await wait(0.3)
 	ok("панель закрыта", not UI.blocking())
 	finish()
@@ -161,13 +161,6 @@ func _click(pos: Vector2, button: int, shift: bool = false) -> void:
 		ev.shift_pressed = shift
 		panel._gui_input(ev)
 	await wait(0.1)
-
-
-func _press_key(code: int) -> void:
-	var ev: InputEventKey = InputEventKey.new()
-	ev.keycode = code
-	ev.pressed = true
-	Input.parse_input_event(ev)
 
 
 # ------------------------------------------------------------------ СЧЁТ

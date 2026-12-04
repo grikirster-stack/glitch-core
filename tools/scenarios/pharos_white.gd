@@ -8,17 +8,17 @@ extends ScenarioBase
 
 func run() -> void:
 	player.invuln = 1.0e9
-	var floor_y: int = stand_in_corridor(1)
+	stand_in_corridor(1)
 	await wait(0.3)
 	# Глубже обзора героя: туман у базы уже открыт.
 	var origin: Vector2i = Vector2i(80, 90)
-	_clear(origin + Vector2i(-8, -8), 40, 20)
+	clear_box(origin + Vector2i(-8, -8), 40, 20)
 	player.global_position = World.cell_to_world(Vector2i(origin.x, origin.y + 24))
 	var mix: Vector2i = origin + Vector2i(4, 0)
 	ok("смеситель поставлен", MachineBase.place_machine("Mixer", mix))
-	var red: Burner = _burn(Vector2i(mix.x - 3, mix.y), IDs.I.COAL, 0)
-	var green: Burner = _burn(Vector2i(mix.x, mix.y - 3), IDs.I.COPPER_ORE, 1)
-	var blue: Burner = _burn(Vector2i(mix.x, mix.y + 3), IDs.I.CRYSTAL, 3)
+	var red: Burner = put_burner(Vector2i(mix.x - 3, mix.y), IDs.I.COAL, 0)
+	var green: Burner = put_burner(Vector2i(mix.x, mix.y - 3), IDs.I.COPPER_ORE, 1)
+	var blue: Burner = put_burner(Vector2i(mix.x, mix.y + 3), IDs.I.CRYSTAL, 3)
 	var pc: Vector2i = mix + Vector2i(5, 0)
 	ok("маяк поставлен", MachineBase.place_machine("Pharos", pc))
 	var pharos: Pharos = World.machines.get(pc) as Pharos
@@ -75,25 +75,6 @@ func _bench() -> void:
 	var us: int = Time.get_ticks_usec() - t0
 	print("  [замер] reveal_cells на %d клетках: %d мкс, открыто %d" % [list.size(), us, opened])
 	ok("reveal_cells 50 клеток ≤ 500 мкс", us <= 500 and opened == list.size(), "%d мкс" % us)
-
-
-func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
-	if not MachineBase.place_machine("Burner", cell):
-		return null
-	var b: Burner = World.machines.get(cell) as Burner
-	if b == null:
-		return null
-	while b.dir != dir:
-		b.turn()
-	b.add_fuel(fuel, 2)
-	return b
-
-
-func _clear(origin: Vector2i, w: int, h: int) -> void:
-	for x in range(origin.x, origin.x + w):
-		for y in range(origin.y, origin.y + h):
-			if World.in_bounds(x, y):
-				World.set_tile(x, y, IDs.T.AIR)
 
 
 func _flush() -> void:

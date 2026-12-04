@@ -29,7 +29,7 @@ func run() -> void:
 			"клеток %.1f, урон %.0f (ждали %.0f)" % [player.last_fall_tiles, player.last_fall_damage, want])
 	ok("здоровье убавилось на урон", absf(Player.MAX_HP - player.hp - player.last_fall_damage) < 0.5,
 			"здоровье %.0f" % player.hp)
-	ok("уведомление «Ой! Упал с высоты 12 клеток: −36»", _note_has("Упал с высоты 12 клеток: −36"), _last_note())
+	ok("уведомление «Ой! Упал с высоты 12 клеток: −36»", note_has("Упал с высоты 12 клеток: −36"), _last_note())
 	ok("герой жив", not player.dead)
 
 	# Вода на дне: две клетки.
@@ -112,13 +112,6 @@ func _carve_box(x0: int, x1: int, y0: int, y1: int) -> void:
 		for y in range(y0 - 1, y1 + 1):
 			var edge: bool = x == x0 - 1 or x == x1 + 1 or y == y0 - 1 or y == y1
 			World.set_tile(x, y, IDs.T.STONE if edge else IDs.T.AIR)
-
-
-func _note_has(part: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(part):
-			return true
-	return false
 
 
 func _last_note() -> String:

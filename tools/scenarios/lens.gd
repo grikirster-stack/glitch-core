@@ -82,7 +82,6 @@ func run() -> void:
 	player.inv.selected = _empty_hotbar()
 	aim(World.cell_to_world(pc))
 	await wait(0.2)
-	var tg: Dictionary = player.interact_target()
 	var before_pharos: int = player.inv.count_of(IDs.I.PHAROS)
 	hold(KEY_E)
 	var gone: bool = await wait_until(func() -> bool:

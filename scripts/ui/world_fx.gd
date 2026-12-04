@@ -108,13 +108,8 @@ var light_overlay: bool = true:
 # ---------------------------------------------- СЧЁТЧИКИ (для замеров)
 ## Сколько источников света нарисовано в последнем кадре.
 var glows_drawn: int = 0
-## Пиковые значения за сессию — для отчёта о лимитах.
-var peak_glows: int = 0
-var peak_chips: int = 0
-var peak_rings: int = 0
-var peak_slashes: int = 0
+## Пик числа клубов пара за сессию — сценарий сверяет с лимитом.
 var peak_steams: int = 0
-var peak_arcs: int = 0
 ## Сколько раз пришёл vent_warning и сколько дуг выпущено — для сценариев.
 var stat_vent_warnings: int = 0
 var stat_arcs: int = 0
@@ -399,21 +394,18 @@ func spawn_chip(cell: Vector2i, color: Color) -> void:
 			"color": color,
 			"size": randf_range(1.5, 3.0),
 		})
-	peak_chips = maxi(peak_chips, chips.size())
 
 
 func spawn_ring(pos: Vector2, color: Color) -> void:
 	if rings.size() >= MAX_RINGS:
 		rings.remove_at(0)
 	rings.append({"pos": pos, "t": 0.0, "color": color})
-	peak_rings = maxi(peak_rings, rings.size())
 
 
 func spawn_slash(pos: Vector2) -> void:
 	if slashes.size() >= MAX_SLASHES:
 		slashes.remove_at(0)
 	slashes.append({"pos": pos, "t": 0.0})
-	peak_slashes = maxi(peak_slashes, slashes.size())
 
 
 ## Пар из вентиляции: телеграф спавна (Threat.vent_warning, #27).
@@ -455,7 +447,6 @@ func spawn_arc(from: Vector2, to: Vector2, color: Color = Color(0.55, 0.92, 1.0)
 		var j: float = 0.0 if (k == 0 or k == ARC_SEGMENTS) else randf_range(-amp, amp)
 		pts[k] = from + d * f + nrm * j
 	arcs.append({"pts": pts, "t": 0.0, "color": color})
-	peak_arcs = maxi(peak_arcs, arcs.size())
 
 
 ## Запечатана ли вентиляция решёткой (#31: World.vents_sealed, клетка → HP).
@@ -931,7 +922,6 @@ func _draw_glows(cam: Camera2D, view: Rect2) -> void:
 		_glow_node.draw_texture_rect(DB.glow_texture, Rect2(lp - Vector2(lr, lr) * 0.9,
 				Vector2(lr, lr) * 1.8), false, col)
 	glows_drawn = cands.size()
-	peak_glows = maxi(peak_glows, glows_drawn)
 	_draw_spore_glow(view, k)
 
 

@@ -67,14 +67,14 @@ func _tired_and_cherry() -> void:
 			break
 	player.fatigue = Balance.FATIGUE_TIRED + 1.0
 	await wait(0.4)
-	ok("устал — уведомление «пора спать»", _note_has("Котик устал"), _last_note())
+	ok("устал — уведомление «пора спать»", note_has("Котик устал"), _last_note())
 	ok("устал — глазки слипаются (бит «устал» в строке STATE)", player.tired()
 			and (int(player.net_state_row(0)["flags2"]) & NetCodec.PF2_TIRED) != 0)
 	ok("устал — подсказка «пора спать»", UI.hud.hint_text == HUD.HINT_TIRED or UI.hud.hint_text == "",
 			"«%s»" % UI.hud.hint_text)
 	player.hp = Player.MAX_HP
 	player.inv.add(IDs.I.CHERRY, 2)
-	var slot: int = _slot_of(IDs.I.CHERRY)
+	var slot: int = slot_of(IDs.I.CHERRY)
 	player.inv.selected = slot
 	var f0: float = player.fatigue
 	var n0: int = player.inv.count_of(IDs.I.CHERRY)
@@ -124,7 +124,7 @@ func _collapse(px: int, floor_y: int) -> void:
 	player.fatigue = Balance.FATIGUE_MAX - 0.05
 	var fell: bool = await wait_until(func() -> bool: return player.sleeping, 2.0)
 	ok("на пределе котик валится с ног и спит на земле", fell and not player.sleep_bed)
-	ok("свалился — уведомление", _note_has("свалился с ног"), _last_note())
+	ok("свалился — уведомление", note_has("свалился с ног"), _last_note())
 	ok("бит «спит» в строке STATE (товарищи видят спящего)",
 			(int(player.net_state_row(0)["flags2"]) & NetCodec.PF2_SLEEP) != 0)
 	await wait(Balance.SLEEP_TIP_TIME + 0.1)
@@ -147,7 +147,7 @@ func _collapse(px: int, floor_y: int) -> void:
 	await wait_until(func() -> bool: return player.sleeping, 2.0)
 	player.invuln = 0.0
 	player.damage(1.0, Vector2.ZERO, "test")
-	ok("удар будит спящего", not player.sleeping and _note_has("разбудили"))
+	ok("удар будит спящего", not player.sleeping and note_has("разбудили"))
 	player.invuln = 1.0e9
 	player.hp = Player.MAX_HP
 	await wait(0.3)
@@ -158,7 +158,7 @@ func _bed(px: int, floor_y: int) -> void:
 	ok("у лежанки рецепт руками: 3 бревна + 2 цветка", not rec.is_empty() and String(rec["station"]) == "hand"
 			and int(rec["in"].get(IDs.I.LOG, 0)) == 3 and int(rec["in"].get(IDs.I.FLOWER, 0)) == 2)
 	player.inv.add(IDs.I.CAT_BED, 1)
-	player.inv.selected = _slot_of(IDs.I.CAT_BED)
+	player.inv.selected = slot_of(IDs.I.CAT_BED)
 	stand_at_cell(Vector2i(px, floor_y - 1))
 	player.fatigue = 0.0
 	await wait(0.2)
@@ -173,7 +173,7 @@ func _bed(px: int, floor_y: int) -> void:
 	if bed == null:
 		return
 	stand_at_cell(Vector2i(px + 1, floor_y - 1))
-	_select_empty()
+	select_empty_slot()
 	aim(bed.global_position)
 	await wait(0.3)
 	ok("у лежанки подсказка — поспать (и забрать [X])", UI.hud.hint_text == HUD.HINT_BED_PICKUP
@@ -182,7 +182,7 @@ func _bed(px: int, floor_y: int) -> void:
 	player.fatigue = 0.0
 	player.hp = Player.MAX_HP
 	await _tap(KEY_E)
-	ok("бодрый и здоровый — спать не хочется", not player.sleeping and _note_has("бодрый"), _last_note())
+	ok("бодрый и здоровый — спать не хочется", not player.sleeping and note_has("бодрый"), _last_note())
 	# Устал и ранен: лёг, выспался быстро, вылечился.
 	player.fatigue = 90.0
 	player.hp = 40.0
@@ -197,7 +197,7 @@ func _bed(px: int, floor_y: int) -> void:
 	print("  [замер] сон на лежанке с 90 усталости и 40 здоровья: %.1f с" % took)
 	ok("на лежанке выспался быстро (≤ 10 с) и вылечился", woke and took <= 10.0 and player.fatigue <= 0.5
 			and player.hp >= Player.MAX_HP - 0.5, "%.1f с, усталость %.1f, здоровье %.0f" % [took, player.fatigue, player.hp])
-	ok("выспался — уведомление", _note_has("выспался"), _last_note())
+	ok("выспался — уведомление", note_has("выспался"), _last_note())
 	# Прыжок будит раньше.
 	player.fatigue = 80.0
 	await _tap(KEY_E)
@@ -264,28 +264,6 @@ func _tap(code: int) -> void:
 	await wait(0.08)
 	release(code)
 	await wait(0.08)
-
-
-func _slot_of(id: int) -> int:
-	for i in player.inv.slots.size():
-		var st: ItemStack = player.inv.slots[i]
-		if not st.is_empty() and st.id == id:
-			return i
-	return -1
-
-
-func _select_empty() -> void:
-	for i in player.inv.hotbar_size:
-		if player.inv.slots[i].is_empty():
-			player.inv.selected = i
-			return
-
-
-func _note_has(part: String) -> bool:
-	for n in UI.hud.notes:
-		if String(n.get("text", "")).contains(part):
-			return true
-	return false
 
 
 func _last_note() -> String:

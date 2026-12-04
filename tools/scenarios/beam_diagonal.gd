@@ -12,7 +12,7 @@ func run() -> void:
 	stand_in_corridor(2)
 	await wait(0.3)
 	var origin: Vector2i = Vector2i(80, 90)
-	_clear(Vector2i(8, 8), Vector2i(World.W - 8, 180))
+	clear_cells(Vector2i(8, 8), Vector2i(World.W - 8, 180))
 
 	_check_diagonal_length(origin)
 	_check_wall(origin + Vector2i(40, 0))
@@ -31,13 +31,13 @@ func _check_diagonal_length(origin: Vector2i) -> void:
 		return
 	_flush()
 	var step: Vector2i = Beams.DIR[4]
-	ok("диагональ красная на 1..24", _lane(origin, step, 1, 24, Beams.R), _dump(origin, step, 26))
+	ok("диагональ красная на 1..24", beam_lane(origin, step, 1, 24, Beams.R), beam_dump(origin, step, 26))
 	ok("25-я клетка диагонали пуста", World.beams.color_at(origin + step * 25) == 0)
 	ok("диагональ не длиннее прямой", World.beams.cells.size() == 24, "клеток %d" % World.beams.cells.size())
 	# Соседние по стороне от диагонали не закрашены: луч идёт по клеткам, не по углу.
 	ok("сбоку от диагонали пусто", World.beams.color_at(origin + Vector2i(1, 0)) == 0
 			and World.beams.color_at(origin + Vector2i(0, 1)) == 0)
-	_gone(burner)
+	drop_machine(burner)
 	_flush()
 
 
@@ -50,13 +50,13 @@ func _check_wall(origin: Vector2i) -> void:
 	var wall: Vector2i = origin + step * 6
 	World.set_tile(wall.x, wall.y, IDs.T.STONE)
 	_flush()
-	ok("диагональ упирается в стену", _lane(origin, step, 1, 5, Beams.R)
+	ok("диагональ упирается в стену", beam_lane(origin, step, 1, 5, Beams.R)
 			and World.beams.color_at(wall) == 0
-			and World.beams.color_at(wall + step) == 0, _dump(origin, step, 8))
+			and World.beams.color_at(wall + step) == 0, beam_dump(origin, step, 8))
 	World.set_tile(wall.x, wall.y, IDs.T.AIR)
 	_flush()
-	ok("без стены диагональ снова до 24", _lane(origin, step, 1, 24, Beams.R))
-	_gone(burner)
+	ok("без стены диагональ снова до 24", beam_lane(origin, step, 1, 24, Beams.R))
+	drop_machine(burner)
 	_flush()
 
 
@@ -73,16 +73,16 @@ func _check_corner(origin: Vector2i) -> void:
 	World.set_tile(gap.x, gap.y - 1, IDs.T.STONE)
 	World.set_tile(gap.x - 1, gap.y, IDs.T.STONE)
 	_flush()
-	ok("угол двух стен закрыт", _lane(origin, step, 1, 2, Beams.R)
+	ok("угол двух стен закрыт", beam_lane(origin, step, 1, 2, Beams.R)
 			and World.beams.color_at(gap) == 0
-			and World.beams.color_at(gap + step) == 0, _dump(origin, step, 6))
+			and World.beams.color_at(gap + step) == 0, beam_dump(origin, step, 6))
 	# Одна стена на углу — щель есть, луч идёт дальше.
 	World.set_tile(gap.x - 1, gap.y, IDs.T.AIR)
 	_flush()
 	ok("одна стена на углу не держит луч", World.beams.color_at(gap) == Beams.R
-			and World.beams.color_at(gap + step) == Beams.R, _dump(origin, step, 6))
+			and World.beams.color_at(gap + step) == Beams.R, beam_dump(origin, step, 6))
 	World.set_tile(gap.x, gap.y - 1, IDs.T.AIR)
-	_gone(burner)
+	drop_machine(burner)
 	_flush()
 
 
@@ -100,15 +100,15 @@ func _check_old_mirror(origin: Vector2i) -> void:
 	ok("сейв dir 1 остаётся «\\»", mirror.dir == 1)
 	mirror.dir = 0
 	_flush()
-	ok("старое «/»: вправо уходит вверх", _lane(mirror_cell, Vector2i(0, -1), 1, 18, Beams.R),
-			_dump(mirror_cell, Vector2i(0, -1), 20))
+	ok("старое «/»: вправо уходит вверх", beam_lane(mirror_cell, Vector2i(0, -1), 1, 18, Beams.R),
+			beam_dump(mirror_cell, Vector2i(0, -1), 20))
 	ok("старое зеркало не пускает насквозь", World.beams.color_at(mirror_cell + Vector2i(1, 0)) == 0)
 	# Восемь шагов: 0 → 1 → … и снова «/».
 	for _i in 8:
 		mirror.turn()
 	ok("восемь поворотов возвращают «/»", mirror.dir == 0)
-	_gone(burner)
-	_gone(mirror)
+	drop_machine(burner)
+	drop_machine(mirror)
 	_flush()
 
 
@@ -124,13 +124,13 @@ func _check_mirror_to_diagonal(origin: Vector2i) -> void:
 	mirror.dir = 4
 	_flush()
 	var up_right: Vector2i = Beams.DIR[7]
-	ok("прямой луч стал диагональю", _lane(mirror_cell, up_right, 1, 19, Beams.R),
-			_dump(mirror_cell, up_right, 21))
+	ok("прямой луч стал диагональю", beam_lane(mirror_cell, up_right, 1, 19, Beams.R),
+			beam_dump(mirror_cell, up_right, 21))
 	ok("за зеркалом по прямой пусто", World.beams.color_at(mirror_cell + Vector2i(1, 0)) == 0)
 	# 4 клетки до зеркала, зеркало — 5-я. Остаток 19, 20-я пуста.
 	ok("20-я клетка диагонали пуста", World.beams.color_at(mirror_cell + up_right * 20) == 0)
-	_gone(burner)
-	_gone(mirror)
+	drop_machine(burner)
+	drop_machine(mirror)
 	_flush()
 	# Обратно — на самой таблице: диагональный вход выходит прямой.
 	# В мире горелка на этой диагонали сама себе стена, проверка была бы ложной.
@@ -162,7 +162,7 @@ func _check_ortho_still(origin: Vector2i) -> void:
 			and World.beams.color_at(pharos_cell) == 0,
 			"цвет %d" % (pharos.color if pharos != null else -1))
 	for m in [left, top, into, World.machines.get(mix_cell), World.machines.get(prism_cell), pharos]:
-		_gone(m)
+		drop_machine(m)
 	_flush()
 
 
@@ -206,8 +206,8 @@ func _check_turn_eight(origin: Vector2i) -> void:
 		mirror.dir = 4
 		ok("старый пакет зеркала без байта читается", mirror.apply_net_state(mold) == 4 and mirror.dir == 1,
 				"dir %d" % mirror.dir)
-		_gone(mirror)
-	_gone(burner)
+		drop_machine(mirror)
+	drop_machine(burner)
 	_flush()
 
 
@@ -215,7 +215,7 @@ func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
 	if not World.in_bounds(cell.x, cell.y):
 		ok("горелка в пределах мира %s" % str(cell), false)
 		return null
-	_clear(cell + Vector2i(-1, -1), cell + Vector2i(1, 1))
+	clear_cells(cell + Vector2i(-1, -1), cell + Vector2i(1, 1))
 	if not MachineBase.place_machine("Burner", cell):
 		ok("горелка в %s" % str(cell), false)
 		return null
@@ -225,37 +225,6 @@ func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
 		World.beams.note_machines()
 	b.add_fuel(fuel, 1)
 	return b
-
-
-func _clear(a: Vector2i, b: Vector2i) -> void:
-	for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
-		for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
-			if World.in_bounds(x, y):
-				World.set_tile(x, y, IDs.T.AIR)
-
-
-func _lane(origin: Vector2i, step: Vector2i, a: int, b: int, color: int) -> bool:
-	for k in range(a, b + 1):
-		if World.beams.color_at(origin + step * k) != color:
-			return false
-	return true
-
-
-func _dump(origin: Vector2i, step: Vector2i, n: int) -> String:
-	var parts: PackedStringArray = PackedStringArray()
-	for k in range(1, n + 1):
-		parts.append(str(World.beams.color_at(origin + step * k)))
-	return " ".join(parts)
-
-
-func _gone(m) -> void:
-	if m == null or not is_instance_valid(m):
-		return
-	if World.machines.get(m.cell) == m:
-		World.machines.erase(m.cell)
-	if World.beams != null:
-		World.beams.note_machines()
-	m.queue_free()
 
 
 func _flush() -> void:

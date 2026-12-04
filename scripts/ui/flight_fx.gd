@@ -12,7 +12,6 @@ const FADE: float = 0.8
 const C_SPACE: Color = Color("#0B0E24")
 const C_STAR: Color = Color("#FFF2C8")
 
-var _t: float = 0.0
 var _stars: Array = []
 var _go_t: float = 0.0
 var _was_cd: bool = false
@@ -34,7 +33,6 @@ func in_flight() -> bool:
 
 
 func _process(delta: float) -> void:
-	_t += delta
 	var v = Game.voyage
 	var cd: bool = v != null and float(v.countdown) >= 0.0
 	if _was_cd and not cd and in_flight():

@@ -48,7 +48,6 @@ enum CatState { IN_CORE, OUT, RECHARGE }
 var cat_state: int = CatState.IN_CORE
 ## Секунды луча, уже накопленные в ядре. Полон при CAT_RECHARGE.
 var cat_charge: float = Balance.CAT_RECHARGE
-var cat_timer: float = 0.0
 ## Уже выходил в эту ночь после сигнала. Сбрасывается на рассвете.
 var _cat_night: bool = false
 var stats_mined: int = 0
@@ -98,7 +97,6 @@ func reset_run() -> void:
 	core_cells = []
 	cat_state = CatState.IN_CORE
 	cat_charge = Balance.CAT_RECHARGE
-	cat_timer = 0.0
 	_cat_night = false
 	_bird_night = -1
 	# Котики-мобы и червь — у каждого забега свои (новая игра не наследует обиды и отдых).
@@ -946,7 +944,6 @@ func cat_hatch_at(at: Vector2 = Vector2.INF):
 	World.add_world_node(cat)
 	cat.global_position = pos
 	cat_state = CatState.OUT
-	cat_timer = Balance.CAT_TIME
 	notify("Радужный кот вышел из ядра.", Color(0.85, 0.7, 1.0))
 	return cat
 
@@ -957,7 +954,6 @@ func cat_returned() -> void:
 		return
 	cat_state = CatState.RECHARGE
 	cat_charge = 0.0
-	cat_timer = 0.0
 	notify("Кот в ядре. Ему нужен луч — %d с." % int(Balance.CAT_RECHARGE), Color(0.7, 0.85, 1.0))
 
 
@@ -993,7 +989,6 @@ func cat_charged() -> bool:
 ## Ночь после сигнала — каждую, если заряжен. Ночь удержания зовёт _tick_relay.
 func _tick_cat(delta: float) -> void:
 	if cat_state == CatState.OUT:
-		cat_timer = maxf(0.0, cat_timer - delta)
 		return
 	if cat_state == CatState.RECHARGE:
 		_cat_drink(delta)
@@ -1025,7 +1020,7 @@ func village_talk(p, i: int) -> String:
 	if not r.is_empty():
 		var left: int = p.inv.add(int(r[0]), int(r[1]))
 		if left > 0:
-			p.spawn_item(int(r[0]), left, p.global_position)
+			ItemEntity.drop(int(r[0]), left, p.global_position)
 		# Рыбки за задание: на каждом новом круге заданий жителя — больше.
 		var lap: int = (int(village[i][0]) - 1) / maxi(1, (Village.npc(i)["quests"] as Array).size())
 		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap)
@@ -1076,7 +1071,7 @@ func _lock_quest_talk(p) -> String:
 	for r in LOCK_QUEST_REWARD:
 		var left: int = p.inv.add(int(r[0]), int(r[1]))
 		if left > 0:
-			p.spawn_item(int(r[0]), left, p.global_position)
+			ItemEntity.drop(int(r[0]), left, p.global_position)
 	give_fish(p, LOCK_QUEST_FISH)
 	var trap: String = " И ловушка для чужих — хитро!" if int(res["traps"]) > 0 else ""
 	return ("Замок работает: %d рычага держат дверь, без кода не войти!%s Держи мигалку и четыре задержки — " +
@@ -1275,12 +1270,12 @@ func plant_pick(p, i: int) -> String:
 		flora[i] = 0
 		var left: int = p.inv.add(item, n)
 		if left > 0:
-			p.spawn_item(item, left, p.global_position)
+			ItemEntity.drop(item, left, p.global_position)
 	else:
 		var take: int = mini(2, n)
 		flora[i] = n - take
 		for k in take:
-			p.spawn_item(item, 1, plant.global_position + Vector2(-10.0 + 20.0 * float(k), -40.0))
+			ItemEntity.drop(item, 1, plant.global_position + Vector2(-10.0 + 20.0 * float(k), -40.0))
 	_flora_dirty = true
 	_flora_send_t = 0.0
 	if Net.is_host():
@@ -1315,14 +1310,14 @@ func chop_plant(p, i: int) -> String:
 	var tail_extra: String = ""
 	var log_item: int = int(info.get("log_item", IDs.I.LOG))   # гигантский гриб — шляпки
 	if logs > 0:
-		p.spawn_item(log_item, logs, at + Vector2(-6.0, 0.0))
+		ItemEntity.drop(log_item, logs, at + Vector2(-6.0, 0.0))
 		# И что ещё даёт взрослое растение (ножка гигантского гриба — брёвна).
 		for ex in info.get("extra", []):
-			p.spawn_item(int(ex[0]), int(ex[1]), at + Vector2(0.0, -4.0))
+			ItemEntity.drop(int(ex[0]), int(ex[1]), at + Vector2(0.0, -4.0))
 			tail_extra += " и %s: %d" % [DB.item_name(int(ex[0])).to_lower(), int(ex[1])]
-	p.spawn_item(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0))
+	ItemEntity.drop(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0))
 	if int(flora[i]) > 0 and grown_up:
-		p.spawn_item(int(info["item"]), int(flora[i]), at + Vector2(0.0, -6.0))
+		ItemEntity.drop(int(info["item"]), int(flora[i]), at + Vector2(0.0, -6.0))
 	plant.alive = false
 	flora[i] = 0
 	_flora_dirty = true
@@ -1339,7 +1334,7 @@ func chop_plant(p, i: int) -> String:
 
 
 ## Посадить семечко seed_id в клетку cell (хост). "" — посажено, иначе — почему нет.
-func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
+func plant_seed(_p, seed_id: int, cell: Vector2i) -> String:
 	var kind: String = World.seed_kind(seed_id)
 	if kind == "":
 		return "Это не семечко"

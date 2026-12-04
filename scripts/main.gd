@@ -5,7 +5,6 @@ var player: Player
 var world_fx: WorldFX
 var tint: CanvasModulate
 var end_screen: EndScreen
-var wave: int = 0
 var seed_value: int = 0
 var _shot_taken: bool = false
 var _args: PackedStringArray = PackedStringArray()
@@ -879,7 +878,7 @@ func _net_chat_start() -> void:
 		return
 	net_chat = NetChat.new()
 	add_child(net_chat)
-	net_chat.start(self)
+	net_chat.start()
 
 
 # ------------------------------------------------- МЕНЮ «ЗАГРУЗИТЬ» (#132)

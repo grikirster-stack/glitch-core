@@ -41,7 +41,6 @@ const TELL_EVERY: float = 1.5
 ## Узел этой сцены (окно чата и кнопки берут его без поиска по дереву).
 static var instance: NetChat = null
 
-var main: Node = null
 ## Последние сообщения, которые этот игрок видел: [{slot, nick, text, own}].
 var history: Array = []
 ## Счётчик показанных сообщений (окно чата перерисовывается по нему).
@@ -62,8 +61,7 @@ var _hinted: bool = false         ## подсказка «как открыть 
 var _told: Dictionary = {}        ## хост: пир → [строка, когда] — одну и ту же строку не частим
 
 
-func start(p_main: Node) -> void:
-	main = p_main
+func start() -> void:
 	instance = self
 	name = "NetChat"
 	add_to_group("net_chat")
@@ -354,48 +352,16 @@ func _hint() -> void:
 	Game.notify("Чат с друзьями: кнопка «чат»" if UI.touch_on else "Чат с друзьями: клавиша T или Enter", C_CHAT)
 
 
-## Перенос по словам на строки не длиннее cols символов, не больше max_lines строк;
-## слово длиннее строки режется, лишнее заканчивается многоточием.
-static func wrap(text: String, cols: int, max_lines: int) -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
-	var line: String = ""
-	for word in text.split(" ", false):
-		var w: String = word
-		while w.length() > cols:
-			if line != "":
-				out.append(line)
-				line = ""
-			out.append(w.substr(0, cols))
-			w = w.substr(cols)
-		if line == "":
-			line = w
-		elif line.length() + 1 + w.length() <= cols:
-			line += " " + w
-		else:
-			out.append(line)
-			line = w
-	if line != "":
-		out.append(line)
-	if out.size() > max_lines:
-		out.resize(max_lines)
-		var last: String = out[max_lines - 1]
-		out[max_lines - 1] = last.substr(0, mini(last.length(), cols - 1)) + "…"
-	return out
-
-
 # ------------------------------------------------------------------ ОБЛАЧКО НАД ГЕРОЕМ
 
-## Облачко реплики над героем — как у жителей Мурграда (VillageCat): светлая плашка с
-## хвостиком, текст 7 px. Рисунок героя не тронут; ник (NetPlayers.NickTag) остаётся
-## под облачком. Перерисовывается, только пока гаснет.
+## Облачко реплики над героем — то же, что у жителей Мурграда (SpeechBubble). Рисунок
+## героя не тронут; ник (NetPlayers.NickTag) остаётся под облачком. Перерисовывается,
+## только пока гаснет.
 class Bubble extends Node2D:
-	const FONT_SIZE: int = 7
-	const LINE_H: float = 8.0
 	const COLS: int = 22
 	const MAX_LINES: int = 4
 	## Низ облачка над серединой героя, px: выше головы и ника.
 	const LIFT: float = 22.0
-	const FADE: float = 0.4
 
 	var lines: PackedStringArray = PackedStringArray()
 	var left: float = 0.0
@@ -406,7 +372,7 @@ class Bubble extends Node2D:
 
 	## Показать реплику: чем длиннее, тем дольше висит (3–6,5 с).
 	func say(text: String) -> void:
-		lines = NetChat.wrap(text, COLS, MAX_LINES)
+		lines = SpeechBubble.wrap(text, COLS, MAX_LINES)
 		left = clampf(2.5 + 0.06 * float(text.length()), 3.0, 6.5)
 		set_process(true)
 		queue_redraw()
@@ -417,24 +383,11 @@ class Bubble extends Node2D:
 			lines = PackedStringArray()
 			set_process(false)
 			queue_redraw()
-		elif left < FADE:
+		elif left < SpeechBubble.FADE:
 			queue_redraw()
 
 	func _draw() -> void:
 		var p: Node = get_parent()
 		if lines.is_empty() or p == null or p.get("dead") == true:
 			return
-		var font: Font = ThemeDB.fallback_font
-		var w: float = 0.0
-		for l in lines:
-			w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
-		var h: float = LINE_H * float(lines.size()) + 4.0
-		var bottom: float = -Player.SIZE.y * 0.5 - LIFT
-		var r: Rect2 = Rect2(-w * 0.5 - 3.0, bottom - h, w + 6.0, h)
-		var a: float = clampf(left / FADE, 0.0, 1.0)
-		draw_rect(r.grow(1.0), Color(0.16, 0.12, 0.16, a))
-		draw_rect(r, Color(1.0, 0.97, 0.9, a))
-		draw_rect(Rect2(-1.0, r.end.y, 3.0, 2.0), Color(1.0, 0.97, 0.9, a))
-		for k in lines.size():
-			draw_string(font, Vector2(r.position.x + 3.0, r.position.y + 2.0 + LINE_H * float(k + 1) - 1.0),
-					lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(0.2, 0.14, 0.18, a))
+		SpeechBubble.draw(self, lines, -Player.SIZE.y * 0.5 - LIFT, clampf(left / SpeechBubble.FADE, 0.0, 1.0))

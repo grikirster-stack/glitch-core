@@ -1368,7 +1368,7 @@ func flora_deep(cv: Cv, x: int, gy: int, sz: int) -> void:
 			cv.light(x + 8, gy - 12, 30.0, c("d_glow"), 0.45)
 
 
-# ================================================================ ГЕРОЙ «КЕРБЕР-9»
+# ================================================================ ГЕРОЙ
 
 ## Скафандр. pose: stand | run | dig. cust: col (основной цвет — кастомизация),
 ## helm (0/1 — вариант шлема), acc (lamp | antenna | tank | none), ph (фантом-палитра).
@@ -1895,7 +1895,6 @@ func interact_mark(cv: Cv, x: int, y: int, w: int, h: int) -> void:
 ## HUD-акценты поверх кадра (без освещения): здоровье, импульс, хотбар.
 func hud(img: Image, night: bool) -> void:
 	var bg: Color = c("ui_bg")
-	var ln: Color = c("ui_line")
 	img.fill_rect(Rect2i(6, 6, 62, 6), bg)
 	img.fill_rect(Rect2i(7, 7, 44, 4), c("ui_hp"))
 	img.fill_rect(Rect2i(7, 7, 44, 1), c("ui_hp").lightened(0.3))

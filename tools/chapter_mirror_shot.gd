@@ -1,7 +1,7 @@
 extends SceneTree
 ## Кадр главы 3 «Зеркало» (#216): docs/img/shots/chapter_mirror.png.
 ##
-## Карточка «Поставь зеркало на поворот», на повороте пусто, поле видно.
+## Карточка «Сделай зеркало», на повороте пусто, поле видно.
 ## Headless не рисует. Окно за экраном, без звука; скрипт пишет кадр и выходит.
 ##
 ##   timeout 120 /tmp/godot47/Godot --path . --audio-driver Dummy --disable-vsync \
@@ -96,7 +96,7 @@ func _run() -> void:
 	var err: int = img.save_png(ProjectSettings.globalize_path(OUT))
 	print("снято: %s (%dx%d), код %d; карточка «%s»" % [
 		OUT, img.get_width(), img.get_height(), err, hud.get("card_text")])
-	quit(0 if err == OK and String(hud.get("card_text")) == "Поставь зеркало на поворот" else 1)
+	quit(0 if err == OK and String(hud.get("card_text")) == "Сделай зеркало" else 1)
 
 
 func _frames(n: int) -> void:

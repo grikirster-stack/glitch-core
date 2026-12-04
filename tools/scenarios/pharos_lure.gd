@@ -10,11 +10,11 @@ func run() -> void:
 	var floor_y: int = stand_in_corridor(1)
 	await wait(0.3)
 	var origin: Vector2i = Vector2i(clampi(World.beacon_cell.x + 80, 24, World.W - 48), floor_y + 16)
-	_clear(origin + Vector2i(-4, -8), 40, 16)
+	clear_box(origin + Vector2i(-4, -8), 40, 16)
 	var mix: Vector2i = origin + Vector2i(4, 0)
 	ok("смеситель поставлен", MachineBase.place_machine("Mixer", mix))
-	var red: Burner = _burn(Vector2i(mix.x - 3, mix.y), IDs.I.COAL, 0)
-	var blue: Burner = _burn(Vector2i(mix.x, mix.y + 3), IDs.I.CRYSTAL, 3)
+	var red: Burner = put_burner(Vector2i(mix.x - 3, mix.y), IDs.I.COAL, 0)
+	var blue: Burner = put_burner(Vector2i(mix.x, mix.y + 3), IDs.I.CRYSTAL, 3)
 	var pc: Vector2i = mix + Vector2i(4, 0)
 	ok("маяк поставлен", MachineBase.place_machine("Pharos", pc))
 	var pharos: Pharos = World.machines.get(pc) as Pharos
@@ -62,27 +62,8 @@ func run() -> void:
 	finish()
 
 
-func _burn(cell: Vector2i, fuel: int, dir: int) -> Burner:
-	if not MachineBase.place_machine("Burner", cell):
-		return null
-	var b: Burner = World.machines.get(cell) as Burner
-	if b == null:
-		return null
-	while b.dir != dir:
-		b.turn()
-	b.add_fuel(fuel, 2)
-	return b
-
-
 func _foot(c: Vector2i) -> Vector2:
 	return Vector2(float(c.x * World.TILE) + 8.0, float(c.y * World.TILE) + 8.0)
-
-
-func _clear(origin: Vector2i, w: int, h: int) -> void:
-	for x in range(origin.x, origin.x + w):
-		for y in range(origin.y, origin.y + h):
-			if World.in_bounds(x, y):
-				World.set_tile(x, y, IDs.T.AIR)
 
 
 func _flush() -> void:

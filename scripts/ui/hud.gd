@@ -111,8 +111,6 @@ const TOUCH_STORAGE: String = "Забрать доску · [E] — склад"
 const HINT_CHEST_PICKUP: String = "[E] — открыть сундук · [X] — забрать"
 ## Телефон: тап по плашке забирает пустой сундук, кнопка [E] открывает.
 const TOUCH_CHEST_PICKUP: String = "Забрать сундук · [E] — открыть"
-const HINT_GEN_COAL: String = "[E] — загрузить уголь в ТЭЦ"
-const HINT_GEN_SWITCH: String = "[E] — рубильник ТЭЦ (вкл/выкл) · уголь в руке + [E] — топка"
 const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в горелку"
 ## Коротко: прежняя строка («рубильник горелки (вкл/выкл) · топливо в руке + [E] — топка»)
 ## не влезала в плашку и обрывалась на «т…». Про топливо говорит HINT_BURNER_FUEL — она
@@ -207,7 +205,6 @@ const DISC_TEXT: Dictionary = {
 }
 ## Сколько секунд забега видна подсказка управления (последние 6 — затухает).
 const CONTROLS_SEC: float = 22.0
-const HINT_INSERTER: String = "ПКМ — повернуть · [E] с предметом — фильтр"
 const HINT_HIDING: String = "Вы в вентиляции. [V] — вылезть"
 ## Яма глубже прыжка (присоски скафандра, плейтест): как вылезти. Телефон — TOUCH_HINTS.
 const HINT_HOLE: String = "Прижмись к стене и держи прыжок — вылезешь"
@@ -372,14 +369,13 @@ var card_mark_on: bool = false
 ## Камера показывает цель ещё столько секунд (клик по карточке).
 var card_look_left: float = 0.0
 ## Цепочка новичка (C3, #317). Одна ближайшая строка, не счётчик шагов.
-## guide_step — факт мира; guide_pause — почему грядка стоит; guide_show — «Показать».
+## guide_step — факт мира; guide_pause — почему грядка стоит.
 var guide_step: int = 0
 var _guide_collector_at := Vector2.INF
 var _guide_work = null
 var guide_line: String = ""
 var guide_plate: String = ""
 var guide_pause: String = ""
-var guide_show: bool = false
 var _raid_note_until: float = 0.0
 ## Кнопки карточки. Не TouchControls: раскладка боя их не знает.
 var _guide_hide: Control = null
@@ -480,7 +476,6 @@ var _state_t: float = 0.0
 var _state_hash: int = 0
 var _last_game_time: float = 0.0
 var _vent_sig: int = -1
-var _scan_machines: int = -1
 ## Вводное обучение на телефоне пройдено: игрок пошёл, копнул, построил или спрятался,
 ## либо прошло INTRO_TIME. На ПК не используется.
 var _intro_done: bool = false
@@ -1414,7 +1409,6 @@ func _guide_fact_step() -> int:
 func _fill_guide(step: int) -> void:
 	guide_step = step
 	guide_pause = ""
-	guide_show = step > 0 and step < 8
 	var touch: bool = UI.touch_on
 	var place: String = "тап" if touch else "ПКМ"
 	var take: String = "тап [E]" if touch else "[E]"
@@ -1454,11 +1448,9 @@ func _fill_guide(step: int) -> void:
 		_:
 			guide_line = ""
 			guide_plate = ""
-			guide_show = false
 	# Поломка после шага — ремонт, защёлку не уменьшаем.
 	if step == 9:
 		guide_line = "Почини после налёта"
-		guide_show = true
 		if Game.raid_damage == "section":
 			guide_plate = "Почини участок: дождись суток"
 		else:
@@ -3592,7 +3584,7 @@ func _touch_map_rect(tb: Dictionary, band: float, h: float, occupied: Array = []
 ## Текст не режется. Не влезла — меньше поля и иконка. Захват сдвигает по X.
 ## Пересечения с плашкой, хотбаром, HP, импульсом, силуэтом и захватом нет:
 ## если на выбранной высоте X занят — берём свободный промежуток той же полосы.
-func _place_touch_card(L: Dictionary, tb: Dictionary, band: float, hint_top: float) -> Rect2:
+func _place_touch_card(L: Dictionary, band: float, hint_top: float) -> Rect2:
 	var portrait: bool = size.y > size.x * 1.2
 	var line: String = _card_line_text()
 	if line == "":
@@ -3874,7 +3866,6 @@ func _card_line_text() -> String:
 func _place_touch_top(L: Dictionary, tb: Dictionary, band: float, portrait: bool, stack_top: float) -> void:
 	var w: float = size.x
 	var h: float = size.y
-	var fb: int = UI.FONT["body"]
 	var fs: int = UI.FONT["small"]
 	var taken: Array = []
 	for id in tb:
@@ -3912,7 +3903,7 @@ func _place_touch_top(L: Dictionary, tb: Dictionary, band: float, portrait: bool
 	# трети. Не влезла по ширине — режем поля и иконку, не текст. Захват
 	# сдвигает полосу по X, не стирает её.
 	if player and card_text != "":
-		var card_r: Rect2 = _place_touch_card(L, tb, band, hint_top)
+		var card_r: Rect2 = _place_touch_card(L, band, hint_top)
 		if card_r.has_area():
 			if L.has("countdown") and card_r.intersects(L["countdown"]):
 				var cd0: Rect2 = L["countdown"]
