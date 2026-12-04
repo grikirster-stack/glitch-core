@@ -159,6 +159,13 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Логика, пакет 4: нейрон-перцептрон (docs/logic.md) ---
 		"Neuron":
 			m = Neuron.new()
+		# --- Ручной червь (docs/worms.md, этап 1) ---
+		"WormBurrow":
+			m = WormBurrow.new()
+		"WormFeeder":
+			m = WormFeeder.new()
+		"RequestBox":
+			m = RequestBox.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит
@@ -318,6 +325,12 @@ func destroy() -> void:
 ## содержимое). В базовом классе — ничего.
 func _on_destroyed() -> void:
 	pass
+
+
+## Почему постройку сейчас нельзя забрать ("" — можно): нора, в которой живёт червь.
+## Текст слышит игрок, который пробует её снять.
+func pickup_denied() -> String:
+	return ""
 
 
 ## Разобрать постройку: снять с мира и вернуть предмет в инвентарь героя.

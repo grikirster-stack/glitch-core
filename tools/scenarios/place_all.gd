@@ -44,6 +44,11 @@ const E_KIND: Dictionary = {
 	"Neuron": "neuron",
 	# Прокат курорта: E — взять санки, лыжи или доску за рыбок; снимает только [X].
 	"SkiRental": "rental",
+	# Ручной червь: нора и кормушка — E по-своему, держать E — разобрать (пустую нору);
+	# ящик запроса — сундук: E открывает, снимает только [X].
+	"WormBurrow": "logic",
+	"WormFeeder": "logic",
+	"RequestBox": "chest",
 }
 
 var _down: Dictionary = {}
@@ -86,7 +91,7 @@ func _desktop_item(id: int) -> void:
 		# Второй путь снятия — удержание E пустой рукой (ядро: E — запуск, сундук: E —
 		# открыть, прокат: E — взять напрокат, нейрон: E — окно; у них снимает только [X]).
 		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental" \
-				or kind == "Neuron":
+				or kind == "Neuron" or kind == "RequestBox":
 			return
 		_give(id)
 		await _rmb(cell)

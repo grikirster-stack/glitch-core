@@ -397,6 +397,37 @@ def main():
                 far_sand.append(f"{BIOME_RU[b]}: {dx if dx >= 0 else 'нет'}")
     metric("Песок для стекла", "колонок до 20-й клетки песка", "≤ 120", "везде рядом" if not far_sand else "; ".join(far_sand),
            not far_sand)
+    # 7.10 Ручной червь (docs/worms.md): один червь приносит заметную, но не главную долю дня
+    # копки, а еда стоит не больше трети принесённого. Считаем по каждому краю и образцу.
+    wp = e.get("worm_pet")
+    if wp:
+        trips = e["day_length"] / (wp["trip"] + wp["rest"])
+        shares, feeds, hungry = [], [], []
+        for b in d["biomes"]:
+            vv = vals[b]
+            treat = min([vv[t] for t in wp["treats"] if t in vv], default=None)
+            if treat is None:
+                hungry.append(BIOME_RU[b])
+            for item, n in wp["cargo"]:
+                if item not in vv:
+                    continue
+                load = vv[item] * n
+                shares.append((trips * load / DAY_DIG, f"{BIOME_RU[b]}, {name(item)}"))
+                if treat is not None:
+                    feeds.append((treat / load, f"{BIOME_RU[b]}, {name(item)}"))
+        shares.sort()
+        feeds.sort()
+        w(f"\nРучной червь: рейс {wp['trip']:.0f} с и {wp['rest']:.0f} с отдыха — {trips:.1f} рейса за смену; "
+          f"груз за рейс: " + ", ".join(f"{name(i)} × {n}" for i, n in wp["cargo"]) + "."
+          + (f" Лакомства не растут: {', '.join(hungry)} — туда их привозят." if hungry else "") + "\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        metric("Червь: польза за смену", "рейсов × цена груза / день копки", "15–50 %",
+               f"{shares[0][0] * 100:.0f}–{shares[-1][0] * 100:.0f} % ({shares[0][1]} — {shares[-1][1]})",
+               shares[0][0] >= 0.15 and shares[-1][0] <= 0.5, "мало — червь не нужен; много — копать самому незачем")
+        if feeds:
+            metric("Червь: цена еды", "цена лакомства / цена груза за рейс", "≤ 33 %",
+                   f"до {feeds[-1][0] * 100:.0f} % ({feeds[-1][1]})", feeds[-1][0] <= 0.334)
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:
