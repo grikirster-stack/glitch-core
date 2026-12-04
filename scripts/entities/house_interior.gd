@@ -942,7 +942,8 @@ func _draw_live() -> void:
 		sky = view[1] if night else view[0]
 	# Окна сруба (Луг, Снег, Горы) — арочные, как снаружи.
 	var arch: bool = house.cabin()
-	var frame: Color = VillageHouse.CABIN_FRAME if arch else OUT
+	# Рамы внутри — той же краской, что наличники снаружи (у каждого дома своя).
+	var frame: Color = house.frame_bar() if arch else OUT
 	for wr in windows:
 		var r: Rect2 = wr
 		if arch:
