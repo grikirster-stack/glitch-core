@@ -8695,3 +8695,243 @@ class T24:
 
 
 EPISODES["t24"] = T24
+
+
+# ------------------------------------------------------------------ T14. ЭНЕРГИЯ НЕ ИСЧЕЗАЕТ
+class T14:
+    """Энергия не исчезает: трамплин это докажет. Тим дважды съезжает на лыжах с одной горки: с середины (старт на
+    5 клеток выше выката) и с самого верха (на 10 клеток). Табло пишет скорость и длину прыжка. Настоящее: лыжи,
+    разгон на снежном склоне, трамплин, полёт, торможение и табло — всё по правилам игры; числа на подписях
+    режиссёр читает из рекордов табло; квадраты скоростей относятся как высоты стартов. Приземляется Тим в
+    настоящую долину снежного мира, где гуляет Большой Мур. Постановка: горку с трамплином режиссёр ставит
+    блоками (setup set/fill) у Мурграда, там же, где стоял трамплин курорта; на старт Тима переносит он же;
+    подписи и подсветка «тепла» на выкате нарисованы. От плана: готового курорта с гондолой на этой машине нет —
+    подъёма на гондоле в ролике нет."""
+
+    BIOME = "snow"                              # мир серии — снег (режиссёр по умолчанию запускает луг)
+
+    TITLE = ("Энергия не исчезает: трамплин это докажет", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ВЫШЕ СТАРТ —", "ДАЛЬШЕ ПОЛЁТ!")
+    XS = 454                                    # верх склона; склон идёт вправо и вниз, по клетке на клетку
+    TOP_ROW, RUN_ROW = 26, 36                   # ряд блоков стартовой площадки и выката
+    SURVEY = (440, 30, 560, 62)                 # где режиссёр читает рельеф долины
+    BASE_ROW = 52                               # до какого ряда горка засыпана снегом
+    BOARD = 514                                 # столбец табло
+    REVEAL = [420, 0, 580, 75]                  # где открыт туман для съёмки
+    MID = 5                                     # старт «с середины»: на столько клеток выше выката
+    CENTER = 514.0
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, зачем лезть на самый верх? С середины горки тоже можно прыгнуть!"),
+        "t01": ("t", "Проверим! Сначала поеду с середины. Табло всё запишет."),
+        "k02": ("k", "Неплохо! А теперь с самого верха."),
+        "t02": ("t", "Старт вдвое выше. Поехали!"),
+        "k03": ("k", "Ого! Рекорд! Откуда столько?"),
+        "n01": ("n", "Чем выше старт, тем больше запас энергии. Пока Тим стоит наверху, она спрятана в высоте."),
+        "n02": ("n", "На спуске высота превращается в скорость. А трамплин превращает скорость в длинный прыжок."),
+        "n03": ("n", "Когда Тим остановился, энергия не пропала. Лыжи тёрлись о снег — и она стала теплом."),
+        "n04": ("n", "Запомни: энергия не появляется и не исчезает. Она только переходит из одного вида в другой."),
+    }
+    CUT = [("старт", 0, "низко", 0, {"hold": 2.5}), ("низко", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Зачем лезть наверх"), ("низко", "Старт с середины"), ("высоко", "Старт с самого верха"),
+                ("высота", "Высота — это запас энергии"), ("тепло", "Куда делась энергия"), ("вывод", "Что запомнить")]
+    HOOK = ("отрыв", -78, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n04", 0.0, 9.0, {"rows": [
+            (0.9, "sun", "ЭНЕРГИЯ НЕ ИСЧЕЗАЕТ", "", 0, (255, 255, 255)),
+            (3.6, "ice", "ВЫСОТА → СКОРОСТЬ → ПРЫЖОК", "", 0, (255, 255, 255)),
+            (5.6, "red", "В КОНЦЕ ВСЁ УХОДИТ В ТЕПЛО", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ВЫШЕ СТАРТ —", "ДАЛЬШЕ ПОЛЁТ!"],
+        "hook_say": "Ого! Рекорд! Откуда столько?",
+        "hook_crop": (760, 270, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ЭНЕРГИЯ НЕ ИСЧЕЗАЕТ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, почему с высокой горки летишь дальше. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ВЫШЕ СТАРТ —", "ДАЛЬШЕ ПОЛЁТ!"], "b": ["ОТКУДА", "РЕКОРД?"], "sticker": "РЕКОРД!"},
+        "thumb_b_shift": 10.1,
+        "thumb_b_crop": (640, 360, 1.5),
+        "yt_title": "Выше старт — дальше полёт! Энергия не исчезает | Мур-Глитч",
+        "yt_alt": ["Почему с высокой горки летишь дальше: закон сохранения энергии",
+                   "Трамплин, лыжи и табло: куда девается энергия"],
+        "yt_about": [
+            "Зачем лезть на самый верх горки, если прыгнуть можно и с середины? Тим в игре «Мур-Глитч» дважды съезжает "
+            "на лыжах с трамплина: с середины и с самого верха. Табло записывает скорость и длину прыжка — и разница "
+            "получается огромной.",
+            "Лыжи, разгон, прыжок и табло в ролике настоящие: числа на экране взяты из игры. Саму горку с трамплином "
+            "мы собрали из снежных блоков, и на старт Тима переносили тоже мы.",
+        ],
+        "yt_remember": ["чем выше старт, тем больше запас энергии;",
+                        "на спуске высота превращается в скорость;",
+                        "скорость превращается в прыжок, а при торможении — в тепло;",
+                        "энергия не появляется и не исчезает, она переходит из одного вида в другой."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "энергия",
+                    "закон сохранения энергии", "трамплин", "лыжи", "потенциальная энергия", "кинетическая энергия",
+                    "почему с горки быстро", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #энергия",
+        "yt_home": "Скати машинку с книжки, поставленной горкой, и отметь, куда она доехала. Подложи ещё две книжки — "
+                   "горка станет выше. Докуда машинка доедет теперь?",
+        "yt_shorts": "Выше старт — дальше полёт! Почему?",
+        "yt_playlist": "Физика с котиками: тепло",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        xs, top_row, run_row = cls.XS, cls.TOP_ROW, cls.RUN_ROW
+        snow, ramp_down, ramp_up, air = T["SNOW"], T["SNOW_RAMP_L"], T["SNOW_RAMP_R"], T["AIR"]
+        go = "68"                                                  # едем вправо: клавиша D
+        tall = tim.portrait_center is not None
+        drop = run_row - top_row                                   # высота горки в клетках
+        slope = [(xs + k, top_row + k) for k in range(drop)]
+        runout = [(x, run_row) for x in range(xs + drop, xs + drop + 7)]
+        lip_x = xs + drop + 7
+        kicker = [(lip_x - 1, run_row - 1), (lip_x, run_row - 2)]
+        platform = list(range(xs - 3, xs))
+        prepare(tim, kir)
+        cells = [[x, top_row, snow] for x in platform] + [[x, y, ramp_down] for x, y in slope]
+        cells += [[x, y, snow] for x, y in runout] + [[x, y, ramp_up] for x, y in kicker]
+        cells += [[lip_x, run_row - 1, snow], [lip_x, run_row, snow]]
+        # Рельеф долины не трогаем: в снежном мире по нему можно ехать на лыжах. Читаем, где земля.
+        tim.act([{"setup": {"reveal": cls.REVEAL}}])
+        sx0, sy0, sx1, sy1 = cls.SURVEY
+        survey = PD.probe(tim, [sx0, sy0, sx1, sy1])
+
+        def ground(x):
+            """Ряд верхнего блока земли в столбце x (по съёмке рельефа до стройки)."""
+            column = [int(row[x - sx0]) for row in survey]
+            return sy0 + next((i for i, t in enumerate(column) if t != air), len(column) - 1)
+
+        fills = [[x, y + 1, x, cls.BASE_ROW, snow] for x, y in slope + runout]
+        fills += [[lip_x, run_row + 1, lip_x, cls.BASE_ROW, snow]] + [[x, top_row + 1, x, cls.BASE_ROW, snow] for x in platform]
+        tim.act([{"setup": {"set": cells}}])
+        for fill in fills:
+            tim.act([{"setup": {"fill": fill}}])
+        board_row = ground(cls.BOARD) - 1                          # клетка табло — над землёй
+        tim_spot, kir_spot = cls.BOARD - 4, cls.BOARD + 4
+        mid_x = xs + (drop - cls.MID)
+        tim.act([{"setup": {"build": [[cls.BOARD, board_row, "Scoreboard"]], "invuln": 1800, "skills": {"hp": 3},
+                            "give": [[TIM, I["STONE"], 1], [TIM, I["SKIS"], 1]],
+                            "teleport": [[TIM] + PD.stand(tim_spot, ground=ground(tim_spot)),
+                                         [KIR] + PD.stand(kir_spot, ground=ground(kir_spot))]}}, {"wait": 0.6}])
+        tim.act([{"select": I["STONE"]}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.BOARD) < 60]
+        tim.act([{"setup": {"npc_hide": near}}])
+        both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+
+        def look(x, y, zoom, smooth=0.0):
+            tim.act([{"setup": {"cam": {"follow": "", "at": [x * 16, y * 16], "zoom": zoom, "smooth": smooth}}}])
+
+        def follow(zoom=2.4, smooth=5.0):
+            tim.act([{"setup": {"cam": {"follow": TIM, "zoom": zoom, "smooth": smooth}}}])
+
+        def board():
+            cable = tim.status().get("cable") or {}
+            return [float((cable.get("rec_speed") or [0])[0]), float((cable.get("rec_jump") or [0])[0])]
+
+        def hero():
+            return ((tim.status().get("player") or {}).get("cell") or [0, 0])
+
+        def results(rows):
+            """Таблица заездов над табло: высота старта, скорость и прыжок — числа из игры."""
+            return [{"at": [cls.BOARD + 0.5, board_row - 4.2 - 0.75 * (len(rows) - 1 - i)],
+                     "text": f"старт {height} м:  {speed:.0f} км/ч,  прыжок {jump:.0f} м", "color": C_HOT if i == len(rows) - 1 else C_NOTE}
+                    for i, (height, speed, jump) in enumerate(rows)]
+
+        def descent(label, start_x, start_row, mark_air=None):
+            """Заезд: Тим берёт лыжи и едет вправо до отрыва, летит, садится и тормозит. Возвращает рекорды табло."""
+            before = board()
+            tim.act([{"select": I["SKIS"]}, {"hold": {"keys": {go: True}}, "until": "air", "max": 8.0}])
+            ack = tim.act([{"wait": 0.02}])
+            if mark_air:
+                S.mark(tim, mark_air, ack)
+            lift = hero()
+            tim.act([{"hold": {"keys": {go: True}}, "until": "ground", "max": 8.0}, {"wait": 0.2}])
+            land = hero()
+            tim.act([{"hold": {"keys": {"83": True}}, "max": 1.2}, {"wait": 2.6}, {"select": I["STONE"]}])
+            after = board()
+            S.note(label, "отрыв", lift, "посадка", land, "остановился", hero(), "табло было", before, "стало", after)
+            return after, land
+
+        board_y = board_row - 2.6
+        look(cls.BOARD + 0.5, board_y, 3.0)
+        S.note("горка на месте", [tile(tim, (xs, top_row)) == ramp_down, tile(tim, kicker[1]) == ramp_up],
+               "земля у табло, ряд", ground(cls.BOARD), "табло", board())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Спор у табло.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+        # 2. Заезд с середины горки.
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(mid_x, ground=top_row + (mid_x - xs))]}}, {"face": 1}])
+        follow(smooth=0.0)
+        ack = tim.act([{"wait": 1.2}])
+        S.mark(tim, "низко", ack)
+        follow()
+        low, _land = descent("с середины", mid_x, top_row + (mid_x - xs))
+        rows = [(cls.MID, low[0], low[1])]
+        look(cls.BOARD + 0.5, board_y, 3.0, smooth=3.0)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(tim_spot, ground=ground(tim_spot))], "tags": results(rows)}}, {"face": 1},
+                 {"wait": 1.6}])
+        S.say(tim, "k02", pause=0.3)
+        # 3. Заезд с самого верха: вдвое выше.
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(platform[1], ground=top_row)]}}, {"face": 1}])
+        follow(smooth=0.0)
+        ack = tim.act([{"wait": 0.8}])
+        S.mark(tim, "высоко", ack)
+        follow()
+        S.say(tim, "t02", pause=0.2)
+        high, land = descent("с самого верха", platform[1], top_row, mark_air="отрыв")
+        rows.append((drop, high[0], high[1]))
+        stop = hero()
+        look(cls.BOARD + 0.5, board_y, 3.0, smooth=3.0)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(tim_spot, ground=ground(tim_spot))], "tags": results(rows)}}, {"face": 1},
+                 {"wait": 1.8}])
+        S.say(tim, "k03", pause=0.5)
+        S.note("итог: (высота, км/ч, прыжок)", rows, "квадраты скоростей относятся как",
+               round((rows[1][1] / max(rows[0][1], 1.0)) ** 2, 2))
+        # 4. Высота — запас энергии: Тим снова наверху, камера у старта.
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(platform[1], ground=top_row)], "tags": [
+            {"at": [platform[1] + 0.5, top_row - 3.4], "text": f"высота: {drop} м", "color": C_NOTE}]}}, {"face": 1}])
+        look(xs + 1.0, top_row + 0.5, 2.6)
+        ack = tim.act([{"wait": 0.6}])
+        S.mark(tim, "высота", ack)
+        S.say(tim, "n01", pause=0.3)
+        # 5. Высота → скорость → прыжок: камера идёт вниз по склону к трамплину.
+        path = {"id": "way", "kind": "arrow", "color": "#FFD86E", "flow": 4.0, "grow": 2.5,
+                "pts": [[xs + 0.5, top_row - 0.6], [xs + drop + 0.5, run_row - 0.6], [lip_x - 1.0, run_row - 0.6], [lip_x + 0.8, run_row - 2.6]]}
+        tim.act([{"setup": {"lines": [path], "tags": [
+            {"at": [platform[1] + 0.5, top_row - 3.4], "text": f"высота: {drop} м", "color": C_NOTE},
+            {"at": [xs + drop - 1.0, run_row - 3.0], "text": f"скорость: {high[0]:.0f} км/ч", "color": C_HOT},
+            {"at": [lip_x + 4.0, run_row - 5.0], "text": f"прыжок: {high[1]:.0f} м", "color": C_COLD}]}}])
+        look(lip_x - 3.0, run_row - 2.0, 2.4, smooth=6.0)
+        S.say(tim, "n02", pause=0.4)
+        # 6. Куда делась энергия: место, где Тим тормозил, — тепло.
+        warm = [[x, ground(x)] for x in range(min(stop[0], land[0]) - 1, max(stop[0], land[0]) + 2)]
+        warm_row = ground(stop[0])
+        tim.act([{"setup": {"lines": [], "teleport": [[TIM] + PD.stand(stop[0], ground=warm_row)],
+                            "glow": [{"id": "warm", "cells": warm, "t": 0.5, "to": 0.9, "sec": 3.0, "pulse": True}],
+                            "tags": [{"at": [(stop[0] + land[0]) / 2.0 + 0.5, warm_row - 3.2], "text": "трение о снег: тепло", "color": C_HOT}]}},
+                 {"face": 1}])
+        look((stop[0] + land[0]) / 2.0 + 0.5, warm_row - 2.6, 2.6)
+        ack = tim.act([{"wait": 0.6}])
+        S.mark(tim, "тепло", ack)
+        S.say(tim, "n03", pause=0.4)
+        # 7. Вывод: снова табло с обоими заездами.
+        tim.act([{"setup": {"glow": [], "teleport": [[TIM] + PD.stand(tim_spot, ground=ground(tim_spot))], "tags": results(rows)}}, {"face": 1}])
+        look(cls.BOARD + 0.5, board_y, 3.0)
+        ack = tim.act([{"wait": 0.4}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n04", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EPISODES["t14"] = T14
