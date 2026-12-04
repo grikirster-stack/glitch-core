@@ -127,14 +127,14 @@ def probe(tim, rect):
     return (ack.get("probe") or {}).get("rows") or []
 
 
-def launch(base, movie=None, fps=30, port=24910, res="1280x720"):
+def launch(base, movie=None, fps=30, port=24910, res="1280x720", biome="meadow"):
     tim = Cat("tim", TIM, base / "tim", "host")
     kir = Cat("kira", KIR, base / "kira", "client")
     clock = base / "clock.txt"
     base.mkdir(parents=True, exist_ok=True)
     if clock.exists():
         clock.unlink()
-    tim.start([f"--port={port}", "--look=73", f"--seed={SEED}", "--biome=meadow", "--real-files"],
+    tim.start([f"--port={port}", "--look=73", f"--seed={SEED}", f"--biome={biome}", "--real-files"],
               {"APPDATA": str(base / "app_tim"), "XDG_DATA_HOME": str(base / "app_tim")},
               movie=movie, fps=fps, res=res, clock_out=clock if movie else None)
     t0 = time.time()
@@ -218,7 +218,9 @@ def main():
     movie = shoot.raw / f"{a.take}.avi" if a.mode == "movie" else None
     if movie is not None and movie.exists():
         movie.unlink()
-    tim, kir = launch(shoot.base, movie=movie, res="540x960" if a.portrait else "1280x720")
+    # Мир серии: по умолчанию луг; серия может назвать свой биом полем BIOME (T14 — снег).
+    tim, kir = launch(shoot.base, movie=movie, res="540x960" if a.portrait else "1280x720",
+                      biome=getattr(ep, "BIOME", "meadow"))
     state = {"take": a.take, "episode": a.episode, "portrait": a.portrait}
     try:
         if a.portrait:

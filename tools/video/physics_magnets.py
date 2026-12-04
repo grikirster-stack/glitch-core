@@ -750,3 +750,551 @@ class M10:
 
 
 EP.EPISODES["m10"] = M10
+
+
+# ------------------------------------------------------------------ M02. ТОК ДЕЛАЕТ МАГНИТ
+class M02:
+    """Стрелка дёрнулась: ток делает магнит. Настоящее: цепь из огонька, рычага и лампы — луч вместо
+    провода; рычаг включают сами котики (сначала Тим, потом Кир), лампа загорается по правилам игры.
+    Рисунок: компас под проводом и поворот его стрелки (setup gauge compass), стрелка тока вдоль луча
+    (setup lines arrow) — магнитного поля в игре нет, это говорится вслух. Обратный ток: режиссёр на глазах
+    у зрителя меняет местами источник и лампу, рычаг переезжает к Киру."""
+
+    TITLE = ("Стрелка дёрнулась: ток делает магнит", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("СТРЕЛКА", "ОЖИЛА!")
+    TIM_X, KIR_X, ROW = 360, 369, 41
+    # Цепь «туда»: источник и рычаг у Тима, лампа у Кира; «обратно» — зеркально.
+    THERE = {"ember": 361, "lever": 362, "lamp": 368, "dir": 0}
+    BACK = {"ember": 368, "lever": 367, "lamp": 361, "dir": 2}
+    WIRE = (363, 366)                 # клетки луча, общие для обеих цепей
+    VINE_X, VINE_ROWS = 363, (14, 17)  # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    COMPASS = (365.0, 43.95)
+    REST, ALONG, AGAINST = 90.0, 22.0, 158.0   # стрелка: вдоль провода; ток вправо; ток влево
+    CAM_Y = 38.6
+    # Подпись состояния: в вертикальном кадре — под компасом, в горизонтальном — справа от него (ниже кадр кончается).
+    TALL = {"note": (365.0, 46.0)}
+    WIDE = {"note": (372.0, 44.4)}
+    CENTER = 365.0
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, я положил под провод компас. Стрелка смотрит вдоль провода и не шевелится."),
+        "t01": ("t", "Тока пока нет. А сейчас включу. Следи за стрелкой!"),
+        "k02": ("k", "Стрелка ожила! Я её не трогал! Она сама!"),
+        "t02": ("t", "А теперь выключаю."),
+        "k03": ("k", "Вернулась! Будто ничего и не было."),
+        "n01": ("n", "Пока по проводу идёт ток, вокруг провода есть магнитное поле. Оно и поворачивает стрелку "
+                     "компаса. Выключили ток — поле пропало."),
+        "n02": ("n", "В игре магнитного поля нет: компас и его стрелку мы нарисовали. А цепь настоящая — "
+                     "рычаг, лампа и луч вместо провода."),
+        "k04": ("k", "А если пустить ток в другую сторону?"),
+        "t03": ("t", "Меняем местами источник и лампу. Теперь рычаг твой, Кир!"),
+        "k05": ("k", "Ого! Стрелка повернулась в другую сторону!"),
+        "n03": ("n", "Ток пошёл обратно — и поле развернулось. Вот стрелка и качнулась в другую сторону."),
+        "n04": ("n", "Это открыл датский учёный Ханс Эрстед больше двухсот лет назад. Он показывал опыты студентам, "
+                     "включил ток — и стрелка компаса рядом дёрнулась. Так люди узнали, что электричество и "
+                     "магнетизм связаны."),
+        "n05": ("n", "Запомни: вокруг провода с током всегда есть магнитное поле. Есть ток — стрелка "
+                     "поворачивается. Нет тока — нет поля."),
+    }
+    CUT = [("старт", 0, "включил", 0, {"hold": 2.5}), ("включил", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Компас под проводом"), ("включил", "Включаем ток"), ("поле", "Что поворачивает стрелку"),
+                ("обратно", "Ток в другую сторону"), ("история", "Кто это открыл"), ("вывод", "Что запомнить")]
+    HOOK = ("ожила", -50, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, 9.6, {"rows": [
+            (0.6, "sun", "ТОК СОЗДАЁТ МАГНИТНОЕ ПОЛЕ", "", 0, (255, 255, 255)),
+            (4.2, "magnet", "ЕСТЬ ТОК — СТРЕЛКА ПОВЕРНУЛАСЬ", "", 0, (255, 255, 255)),
+            (6.9, "dark", "НЕТ ТОКА — НЕТ ПОЛЯ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["СТРЕЛКА", "ОЖИЛА!"],
+        "hook_say": "Я её не трогал! Она сама!",
+        "hook_crop": (640, 480, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 1100, 1.2),
+        "shorts_cats": False,
+        "outro_title": "ТОК ДЕЛАЕТ МАГНИТ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, почему стрелка компаса слушается тока. Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["СТРЕЛКА", "ОЖИЛА!"], "b": ["ТОК ДЕЛАЕТ", "МАГНИТ?"], "sticker": "САМА!"},
+        "thumb_b_shift": 53.4,
+        "thumb_b_crop": (640, 480, 1.5),
+        "yt_title": "Стрелка компаса ожила! Как ток делает магнит | Мур-Глитч",
+        "yt_alt": ["Почему стрелка компаса поворачивается рядом с проводом",
+                   "Опыт Эрстеда простыми словами: ток и магнитное поле"],
+        "yt_about": [
+            "Кир положил компас под провод — стрелка стоит. Тим включает ток, и стрелка поворачивается сама! "
+            "Выключает — возвращается. А если пустить ток в другую сторону, стрелка качнётся наоборот.",
+            "Цепь в ролике настоящая: в игре «Мур-Глитч» это огонёк, рычаг, лампа и луч вместо провода. "
+            "Компас и его стрелку мы нарисовали: магнитного поля в игре нет. Но настоящая стрелка под настоящим "
+            "проводом ведёт себя именно так.",
+        ],
+        "yt_remember": ["вокруг провода с током есть магнитное поле;",
+                        "поле поворачивает стрелку компаса;",
+                        "ток выключили — поле пропало, стрелка вернулась;",
+                        "ток пошёл в другую сторону — стрелка повернулась в другую сторону."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "магнитное поле",
+                    "компас", "опыт Эрстеда", "ток и магнит", "электромагнетизм", "почему стрелка компаса поворачивается",
+                    "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #магнит",
+        "yt_home": "Попроси взрослых помочь: положи компас на стол, протяни над ним провод вдоль стрелки и на секунду "
+                   "коснись концами провода батарейки. Стрелка дёрнется! Долго не держи: провод греется.",
+        "yt_shorts": "Стрелка компаса ожила сама! Почему?",
+        "yt_playlist": "Физика с котиками: магниты и ток",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        ROW, (CX, CY) = cls.ROW, cls.COMPASS
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        air = T["AIR"]
+        now = {"plan": cls.THERE}
+
+        def circuit(plan, coal=6):
+            return [{"setup": {"build": [[plan["ember"], ROW, "Ember", plan["dir"]], [plan["lever"], ROW, "Lever"],
+                                         [plan["lamp"], ROW, "SignalLamp"]]}},
+                    {"setup": {"machine_set": [[plan["lever"], ROW, {"on": False}], [plan["ember"], ROW, {"coal": coal}]]}}]
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 18}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [EP.tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X)],
+                            "set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]}},
+                 {"wait": 0.3}] + circuit(cls.THERE) + [{"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=3.2, smooth=0)
+
+        def state():
+            """Рычаг включён? Лампа горит? Сколько клеток провода освещено? — из состояния игры."""
+            plan = now["plan"]
+            logic = tim.status().get("panel", {}).get("levers") or {}
+            ack = tim.act([{"setup": {"beamprobe": [cls.WIRE[0], ROW, cls.WIRE[1], ROW]}}])
+            rows = (ack.get("probe") or {}).get("beams") or [[]]
+            return (bool(logic.get(f"{plan['lever']},{ROW}")), bool(logic.get(f"{plan['lamp']},{ROW}")),
+                    sum(1 for mask in rows[0] if int(mask)))
+
+        def press(cat, want):
+            """Кот щёлкает рычагом своей цепи; нажатие клиента доходит не сразу — ждём до полутора секунд."""
+            lever = now["plan"]["lever"]
+            ack = cat.act([{"use": [lever, ROW], "key": 69}, {"wait": 0.15}])
+            for _ in range(8):
+                if state()[0] == want:
+                    return ack
+                tim.act([{"wait": 0.18}])
+            S.note("рычаг поставил режиссёр", cat.nick, want)
+            return tim.act([{"setup": {"machine_set": [[lever, ROW, {"on": want}]]}}, {"wait": 0.1}])
+
+        def names(note=None, color=C_NOTE):
+            plan = now["plan"]
+            rows = [{"at": [plan["ember"] + 0.5, 43.6], "text": "источник", "color": C_HOT},
+                    {"at": [plan["lever"] + 0.5, 42.75], "text": "рычаг", "color": C_COLD},
+                    {"at": [plan["lamp"] + 0.5, 42.75], "text": "лампа", "color": C_NOTE}]
+            if note:
+                rows.append({"at": list(L["note"]), "text": note, "color": color})
+            return rows
+
+        def current(direction):
+            """Стрелка тока над лучом: 1 — вправо, −1 — влево, 0 — убрать."""
+            if not direction:
+                return {"lines": False}
+            x0, x1 = (cls.WIRE[0] + 0.1, cls.WIRE[1] + 0.9) if direction > 0 else (cls.WIRE[1] + 0.9, cls.WIRE[0] + 0.1)
+            return {"lines": [{"id": "amp", "kind": "arrow", "pts": [[x0, 40.55], [x1, 40.55]], "color": PULL, "flow": 1.4}]}
+
+        def needle(to, sec):
+            return {"setup": {"gauge": [{"id": "comp", "to": to, "sec": sec}]}}
+
+        def swing(to, was):
+            """Стрелка идёт к новому положению с перелётом и двумя затухающими качаниями."""
+            over = 0.22 * (to - was)
+            return [needle(to + over, 0.32), {"wait": 0.34}, needle(to - 0.45 * over, 0.26), {"wait": 0.28},
+                    needle(to + 0.2 * over, 0.2), {"wait": 0.22}, needle(to, 0.16), {"wait": 0.18}]
+
+        tim.act([{"setup": {"gauge": [{"id": "comp", "kind": "compass", "at": [CX, CY], "value": cls.REST, "scale": 2.0}],
+                            "tags": names("компас под проводом")}}, {"wait": 0.4}])
+        S.note("до опыта: рычаг, лампа, клеток луча", state())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Компас под проводом, тока нет.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t01"] - 0.9)}])
+        # 2. Тим включает ток: лампа горит, стрелка поворачивается.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "включил", ack)
+        press(tim, True)
+        ack = tim.act([{"setup": dict(current(1), tags=names("ток идёт — стрелка повернулась", C_HOT))}])
+        S.mark(tim, "ожила", ack)
+        tim.act(swing(cls.ALONG, cls.REST))
+        S.note("ток включён: рычаг, лампа, клеток луча", state())
+        tim.act([{"wait": 0.5}])
+        S.say(tim, "k02", pause=0.4)
+        # 3. Тим выключает: стрелка возвращается.
+        S.say(tim, "t02", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t02"] - 0.5)}])
+        press(tim, False)
+        ack = tim.act([{"setup": dict(current(0), tags=names("тока нет — стрелка вернулась", C_COLD))}])
+        S.mark(tim, "вернулась", ack)
+        tim.act(swing(cls.REST, cls.ALONG))
+        S.note("ток выключен: рычаг, лампа, клеток луча", state())
+        S.say(tim, "k03", pause=0.4)
+        # 4. Объяснение: Тим ещё раз включает ток, пока рассказчица говорит про поле.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "поле", ack)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": 1.0}])
+        press(tim, True)
+        tim.act([{"setup": dict(current(1), tags=names("ток идёт — есть магнитное поле", C_HOT))}] + swing(cls.ALONG, cls.REST))
+        tim.act([{"wait": max(0.5, S.dur["n01"] - 5.4)}])
+        press(tim, False)
+        tim.act([{"setup": dict(current(0), tags=names("тока нет — нет поля", C_COLD))}] + swing(cls.REST, cls.ALONG))
+        tim.act([{"wait": 0.9}])
+        tim.act([{"setup": {"tags": names("компас нарисован, цепь настоящая")}}])
+        S.say(tim, "n02", pause=0.4)
+        # 5. Ток в другую сторону: источник и лампа меняются местами, рычаг у Кира.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "обратно", ack)
+        S.say(tim, "k04", pause=0.3)
+        S.say(tim, "t03", pause=0.0, block=False)
+        tim.act([{"wait": 1.2}])
+        old = cls.THERE
+        now["plan"] = cls.BACK
+        tim.act([{"setup": {"unbuild": [[old["ember"], ROW], [old["lever"], ROW], [old["lamp"], ROW]], "tags": []}},
+                 {"wait": 0.25}] + circuit(cls.BACK) + [{"setup": {"tags": names("поменяли источник и лампу")}},
+                                                       {"wait": max(0.6, S.dur["t03"] - 1.6)}])
+        S.note("цепь наоборот: рычаг, лампа, клеток луча", state())
+        press(kir, True)
+        ack = tim.act([{"setup": dict(current(-1), tags=names("ток обратно — стрелка наоборот", C_HOT))}])
+        S.mark(tim, "наоборот", ack)
+        tim.act(swing(cls.AGAINST, cls.REST))
+        S.note("обратный ток: рычаг, лампа, клеток луча", state())
+        tim.act([{"wait": 0.5}])
+        S.say(tim, "k05", pause=0.3)
+        S.say(tim, "n03", pause=0.5)
+        # 6. История: Кир выключает и снова включает ток, как на том самом опыте.
+        press(kir, False)
+        tim.act([{"setup": dict(current(0), tags=names("1820 год · Ханс Кристиан Эрстед"))}] + swing(cls.REST, cls.AGAINST))
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "история", ack)
+        S.say(tim, "n04", pause=0.0, block=False)
+        tim.act([{"wait": max(1.0, 0.52 * S.dur["n04"] - 0.6)}])
+        press(kir, True)
+        tim.act([{"setup": current(-1)}] + swing(cls.AGAINST, cls.REST))
+        tim.act([{"wait": max(0.6, 0.48 * S.dur["n04"] - 1.4)}])
+        film = tim.status().get("film") or {}
+        S.note("рисунки: компас", film.get("gauges"), "линии", list((film.get("lines") or {}).keys()))
+        # 7. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["m02"] = M02
+
+
+# ------------------------------------------------------------------ M04. МАГНИТ С ВЫКЛЮЧАТЕЛЕМ
+class M04:
+    """Магнит с выключателем: электромагнит. Настоящее: цепь из огонька, рычага и лампы (рычаг щёлкает Тим),
+    железные блоки в мире и «реле» игры — заслонка в режиме «ДА»: луч сверху открывает дорогу другому лучу
+    к лампе. Рисунок: катушка с сердечником (setup sprite coil: turns, core), провода и линии поля
+    (setup lines), а прыжки железных блоков к катушке и обратно идут по команде режиссёра (setup set) —
+    электромагнита в игре нет, это говорится вслух. Числа блоков в сравнении «как сделать сильнее» условные."""
+
+    TITLE = ("Магнит с выключателем", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ВКЛЮЧИЛ —", "ПРИЛИПЛО!")
+    X, ROW = 365, 41                 # столбец груза под катушкой; ряд построек
+    K = 2.0                          # масштаб катушки
+    PILE = (364, 366, 363, 367)      # блоки на земле для сравнения: в таком порядке их забирает катушка
+    RELAY = {"main": 362, "gate": 365, "lamp": 368, "tim": 364, "kir": 369}
+    VINE_X, VINE_ROWS = 363, (14, 17)  # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    # low/high — высота катушки: кран и сравнение; up — столбец, где провод от лампы идёт вверх.
+    # В вертикальном кадре котики близко, поэтому катушка висит над облачками и не двигается.
+    WIDE = {"tim": 356, "ember": 357, "kir": 372, "low": 37.9, "high": 35.95, "up": 362.2}
+    TALL = {"tim": 359, "ember": 360, "kir": 369, "low": 33.9, "high": 33.9, "up": 362.5}
+    CAM_Y = 38.0
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, обычный магнит не выключишь. Прилипло — и держит!"),
+        "t01": ("t", "А мой магнит с выключателем. Это электромагнит: провод, намотанный на железо."),
+        "t02": ("t", "Включаю ток!"),
+        "k02": ("k", "Прилипло!"),
+        "t03": ("t", "Выключаю…"),
+        "k03": ("k", "Бум! Упало!"),
+        "n01": ("n", "Электромагнит — это катушка из провода на железном стержне. Идёт ток — катушка становится "
+                     "магнитом. Ток выключили — магнит исчез."),
+        "n02": ("n", "В игре электромагнита нет: катушку, провода и поле мы нарисовали. А рычаг, лампа и железные "
+                     "блоки — настоящие."),
+        "k04": ("k", "А как сделать магнит сильнее?"),
+        "n03": ("n", "Первое — намотать больше витков. Второе — пустить ток посильнее. Третье — вставить в катушку "
+                     "железный сердечник: с ним магнит сильнее во много раз."),
+        "k05": ("k", "Держит четыре блока! А держал один!"),
+        "n04": ("n", "Электромагниты поднимают железо на заводах, звенят в дверных звонках и щёлкают в реле. "
+                     "Реле — это выключатель, которым управляет ток: слабый ток включает магнит, а магнит замыкает "
+                     "другую цепь."),
+        "n05": ("n", "В игре своё реле — заслонка. Луч сверху открывает дорогу другому лучу."),
+        "t04": ("t", "Включаю маленький луч…"),
+        "k06": ("k", "И лампа загорелась! А ты её даже не трогал!"),
+        "n06": ("n", "Запомни: катушка с током — это магнит, который можно включать и выключать. Больше витков, "
+                     "сильнее ток, железо внутри — и магнит сильнее."),
+    }
+    CUT = [("старт", 0, "включил", 0, {"hold": 2.5}), ("включил", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Магнит, который не выключить"), ("включил", "Включил — прилипло"),
+                ("устройство", "Как устроен электромагнит"), ("сильнее", "Как сделать сильнее"),
+                ("реле", "Реле: ток управляет током"), ("вывод", "Что запомнить")]
+    HOOK = ("прилипло", -30, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, 10.2, {"rows": [
+            (0.6, "magnet", "КАТУШКА С ТОКОМ — МАГНИТ", "", 0, (255, 255, 255)),
+            (3.2, "dark", "ВЫКЛЮЧИЛ ТОК — МАГНИТ ИСЧЕЗ", "", 0, (255, 255, 255)),
+            (6.2, "attract", "ВИТКИ, ТОК, ЖЕЛЕЗО — СИЛЬНЕЕ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ВКЛЮЧИЛ —", "ПРИЛИПЛО!"],
+        "hook_say": "Выключаю… Бум! Упало!",
+        "hook_crop": (691, 283, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 900, 1.2),
+        "shorts_cats": False,
+        "outro_title": "МАГНИТ С ВЫКЛЮЧАТЕЛЕМ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как устроен электромагнит. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ВКЛЮЧИЛ —", "ПРИЛИПЛО!"], "b": ["КАК УСИЛИТЬ", "МАГНИТ?"], "sticker": "ЭЛЕКТРОМАГНИТ"},
+        "thumb_b_shift": 51.2,
+        "thumb_b_crop": (691, 255, 1.5),
+        "yt_title": "Магнит с выключателем! Как работает электромагнит | Мур-Глитч",
+        "yt_alt": ["Электромагнит простыми словами: катушка, ток и железо",
+                   "Как сделать магнит сильнее и что такое реле"],
+        "yt_about": [
+            "Обычный магнит не выключишь. А электромагнит — можно! Тим в игре «Мур-Глитч» щёлкает рычагом: железный "
+            "блок прилипает к катушке, а без тока падает. Потом котики проверяют, как сделать такой магнит сильнее, "
+            "и находят в игре настоящее реле.",
+            "Рычаг, лампа, железные блоки и заслонка-реле в ролике настоящие. Катушку, провода и линии поля мы "
+            "нарисовали, и блоки к катушке переносили тоже мы: электромагнита в игре нет. Сколько блоков держит "
+            "катушка — условно, но правило верное: больше витков, сильнее ток и железо внутри делают магнит сильнее.",
+        ],
+        "yt_remember": ["катушка с током — это магнит;",
+                        "ток выключили — магнит исчез;",
+                        "больше витков, сильнее ток и железный сердечник — магнит сильнее;",
+                        "электромагниты работают в кранах, звонках и реле."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "электромагнит",
+                    "магнит", "катушка", "реле", "как работает электромагнит", "как сделать магнит сильнее",
+                    "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #электромагнит",
+        "yt_home": "Попроси взрослых помочь: намотай на железный гвоздь побольше витков провода в изоляции и на несколько "
+                   "секунд подключи концы к батарейке. Гвоздь начнёт притягивать скрепки! Долго не держи: провод греется.",
+        "yt_shorts": "Магнит, который можно выключить!",
+        "yt_playlist": "Физика с котиками: магниты и ток",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        X, ROW, K = cls.X, cls.ROW, cls.K
+        u, mid = K / 16.0, cls.X + 0.5
+        ember, lever, lamp = L["ember"], L["ember"] + 1, L["ember"] + 2
+        air, iron = T["AIR"], T.get("IRON_BLOCK", T["STONE"])
+        wire = "#D9783C"
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [L["kir"], G], "max": 20}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [EP.tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(L["tim"])],
+                            "set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]
+                            + [[X, ROW, iron]]}},
+                 {"wait": 0.3},
+                 {"setup": {"build": [[ember, ROW, "Ember", 0], [lever, ROW, "Lever"], [lamp, ROW, "SignalLamp"]]}},
+                 {"setup": {"machine_set": [[lever, ROW, {"on": False}], [ember, ROW, {"coal": 6}]]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=3.2, smooth=0)
+
+        def lit(cell):
+            return bool((tim.status().get("panel", {}).get("levers") or {}).get(f"{cell[0]},{cell[1]}"))
+
+        def press(cell, want):
+            """Тим щёлкает рычагом; если нажатие не прошло — ставит режиссёр (и пишет об этом в журнал)."""
+            tim.act([{"use": list(cell), "key": 69}, {"wait": 0.15}])
+            if lit(cell) != want:
+                S.note("рычаг поставил режиссёр", list(cell), want)
+                tim.act([{"setup": {"machine_set": [[cell[0], cell[1], {"on": want}]]}}, {"wait": 0.1}])
+
+        def hang_top(cy):
+            """Ряд, в котором висит верхний блок: сразу под катушкой."""
+            return math.ceil(cy + 8.5 * u - 0.05)
+
+        def rig(cy, turns, core, on, lines=0, flow=1.6, grow=None):
+            """Катушка на высоте cy, её провода и поле: on — идёт ток, lines — сколько линий поля с каждой стороны."""
+            ly = cy + 11 * u
+            left, right = mid - (2 * turns + 9) * u, mid + (2 * turns + 8) * u
+            figures = [
+                {"id": "w1", "kind": "path", "color": wire, "flow": flow if on else 0.0,
+                 "pts": [[lamp + 0.5, 41.0], [lamp + 0.5, 40.6], [L["up"], 40.6], [L["up"], ly], [left, ly]]},
+                {"id": "w2", "kind": "path", "color": wire, "flow": flow if on else 0.0,
+                 "pts": [[right, ly], [368.4, ly], [368.4, 44.6], [ember + 0.5, 44.6], [ember + 0.5, 42.0]]}]
+            if on and lines:
+                field = {"id": "field", "kind": "field_bar", "bar": False, "at": [mid + 2 * u, cy],
+                         "len": min(3.2, 4 * turns * u + 0.3), "n": lines, "flow": 1.2, "color": "#2F6FB5"}
+                if grow is not None:
+                    field["grow"] = grow
+                figures.append(field)
+            return {"sprite": [{"id": "coil", "kind": "coil", "at": [mid, cy], "scale": K, "turns": turns, "core": core,
+                                "magnet": 0}], **_frame(tim, figures)}
+
+        def lift(column, rows, back=False):
+            """Блок едет по столбцу column через ряды rows: по клетке за кадр, как прыжок."""
+            acts = []
+            for was, now in zip(rows, rows[1:]):
+                acts += [{"setup": {"set": [[column, was, air], [column, now, iron]]}}, {"wait": 0.03 if back else 0.04}]
+            return acts
+
+        def names(extra=()):
+            # В вертикальном кадре подпись источника не помещается слева от провода — там её нет.
+            source = [] if L is cls.TALL else [{"at": [ember - 1.0, 43.5], "text": "источник", "color": C_HOT}]
+            return source + [{"at": [lever + 0.5, 42.75], "text": "рычаг", "color": C_COLD},
+                             {"at": [lamp + 0.5, 43.5], "text": "лампа", "color": C_NOTE}] + list(extra)
+
+        def over(cy, text, color=C_NOTE):
+            return {"at": [mid, cy - 8.5 * u - 0.55], "text": text, "color": color}
+
+        low, high = L["low"], L["high"]
+        top = hang_top(low)
+        tim.act([{"setup": dict(rig(low, 5, 1, False), tags=names([over(low, "электромагнит")]))}, {"wait": 0.4}])
+        S.note("до опыта: рычаг, лампа", lit((lever, ROW)), lit((lamp, ROW)))
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Магнит, который не выключить.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+        # 2. Тим включает ток: блок прыгает к катушке. Выключает — падает.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "включил", ack)
+        S.say(tim, "t02", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t02"] - 0.5)}])
+        press((lever, ROW), True)
+        tim.act([{"setup": dict(rig(low, 5, 2, True, lines=3, grow=0.4), tags=names([over(low, "ток идёт", C_HOT)]))},
+                 {"wait": 0.35}])
+        ack = tim.act(lift(X, list(range(ROW, top - 1, -1))))
+        S.mark(tim, "прилипло", ack)
+        S.note("ток включён: рычаг, лампа, блок у катушки", lit((lever, ROW)), lit((lamp, ROW)), EP.tile(tim, (X, top)) == iron)
+        tim.act([{"wait": 0.3}])
+        S.say(tim, "k02", pause=0.2)
+        S.say(tim, "t03", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t03"] - 0.4)}])
+        press((lever, ROW), False)
+        ack = tim.act([{"setup": dict(rig(low, 5, 1, False), tags=names([over(low, "тока нет", C_COLD)]))}]
+                      + lift(X, list(range(top, ROW + 1)), back=True))
+        S.mark(tim, "упало", ack)
+        S.note("ток выключен: рычаг, лампа, блок на земле", lit((lever, ROW)), lit((lamp, ROW)), EP.tile(tim, (X, ROW)) == iron)
+        S.say(tim, "k03", pause=0.5)
+        # 3. Устройство: Тим ещё раз включает и выключает, пока говорит рассказчица.
+        ack = tim.act([{"setup": {"tags": names([over(low, "катушка на железном стержне")])}}, {"wait": 0.05}])
+        S.mark(tim, "устройство", ack)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": max(1.0, 0.42 * S.dur["n01"])}])
+        press((lever, ROW), True)
+        tim.act([{"setup": dict(rig(low, 5, 2, True, lines=3, grow=0.4), tags=names([over(low, "ток идёт — магнит", C_HOT)]))},
+                 {"wait": 0.35}] + lift(X, list(range(ROW, top - 1, -1))))
+        tim.act([{"wait": max(1.0, 0.36 * S.dur["n01"])}])
+        press((lever, ROW), False)
+        tim.act([{"setup": dict(rig(low, 5, 1, False), tags=names([over(low, "тока нет — не магнит", C_COLD)]))}]
+                + lift(X, list(range(top, ROW + 1)), back=True))
+        tim.act([{"wait": 1.0}, {"setup": {"tags": names([over(low, "катушка нарисована")])}}])
+        S.say(tim, "n02", pause=0.4)
+        # 4. Как сделать сильнее: катушка поднимается, на земле — четыре блока.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "сильнее", ack)
+        S.say(tim, "k04", pause=0.0, block=False)
+        steps = 12 if high != low else 0
+        acts = [{"setup": {"tags": [], "set": [[X, ROW, air]] + [[x, ROW, iron] for x in cls.PILE]}}]
+        for k in range(1, steps + 1):
+            acts += [{"setup": rig(low + (high - low) * k / steps, 5, 1, False)}, {"wait": 0.05}]
+        tim.act(acts + [{"setup": dict(rig(high, 3, -1, False), tags=names([over(high, "3 витка, без железа")]))},
+                        {"wait": max(0.4, S.dur["k04"] - 0.05 * steps)}])
+        press((lever, ROW), True)
+        first = hang_top(high)
+        held = {"n": 0}
+
+        def stronger(turns, core, lines, flow, blocks, text):
+            """Катушка стала сильнее: поле гуще, и к ней прыгают ещё блоки с земли (до blocks штук)."""
+            acts = [{"setup": dict(rig(high, turns, core, True, lines=lines, flow=flow, grow=0.35),
+                                   tags=names([over(high, text, C_HOT)]))}, {"wait": 0.4}]
+            while held["n"] < blocks:
+                source, target = cls.PILE[held["n"]], first + held["n"]
+                acts += [{"setup": {"set": [[source, ROW, air], [X, ROW - 1, iron]]}}, {"wait": 0.05}]
+                acts += lift(X, list(range(ROW - 1, target - 1, -1)))
+                held["n"] += 1
+            tim.act(acts)
+
+        stronger(3, -1, 1, 1.6, 1, "3 витка, без железа: 1 блок")
+        S.say(tim, "n03", pause=0.0, block=False)
+        part = S.dur["n03"] / 3.0
+        tim.act([{"wait": max(0.5, part - 1.6)}])
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "витки", ack)
+        stronger(7, -1, 2, 1.6, 2, "больше витков: 2 блока")
+        tim.act([{"wait": max(0.5, part - 1.3)}])
+        stronger(7, -1, 3, 3.2, 3, "ток сильнее: 3 блока")
+        tim.act([{"wait": max(0.5, part - 1.0)}])
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "сердечник", ack)
+        stronger(7, 2, 5, 3.2, 4, "железный сердечник: 4 блока")
+        S.note("держит блоков", sum(1 for k in range(4) if EP.tile(tim, (X, first + k)) == iron), "рычаг", lit((lever, ROW)))
+        tim.act([{"wait": 1.2}])
+        S.say(tim, "k05", pause=0.4)
+        # 5. Где работают электромагниты. На словах про реле сцена меняется: настоящая заслонка игры.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "где", ack)
+        S.say(tim, "n04", pause=0.0, block=False)
+        tim.act([{"wait": max(1.0, 0.46 * S.dur["n04"])}])
+        R = cls.RELAY
+        gate, control, source = (R["gate"], ROW), (R["gate"], ROW - 1), (R["gate"], ROW - 2)
+        _SHOWN[tim.nick] = []
+        tim.act([{"setup": {"sprite": False, "lines": False, "tags": [],
+                            "set": [[X, first + k, air] for k in range(4)] + [[x, ROW, air] for x in cls.PILE],
+                            "unbuild": [[ember, ROW], [lever, ROW], [lamp, ROW]]}}, {"wait": 0.25},
+                 {"setup": {"build": [[R["main"], ROW, "Ember", 0, 1], [gate[0], gate[1], "Shutter", 0, 1],
+                                      [R["lamp"], ROW, "SignalLamp"], [source[0], source[1], "Ember", 1, 2],
+                                      [control[0], control[1], "Lever"]]}},
+                 {"setup": {"machine_set": [[control[0], control[1], {"on": False}], [R["main"], ROW, {"coal": 6}],
+                                            [source[0], source[1], {"coal": 6}]]}}])
+        EP.both(lambda: tim.act([{"goto": [R["tim"], G], "max": 12}, {"face": 1}]),
+                lambda: kir.act([{"goto": [R["kir"], G], "max": 8}, {"face": -1}]))
+        relay_tags = [{"at": [R["main"] + 0.5, 42.75], "text": "источник", "color": C_HOT},
+                      {"at": [gate[0] + 0.5, 42.75], "text": "заслонка", "color": C_COLD},
+                      {"at": [R["lamp"] + 0.5, 42.75], "text": "лампа", "color": C_NOTE},
+                      {"at": [gate[0] + 0.5, ROW - 2.6], "text": "луч-управление", "color": C_NOTE}]
+        ack = tim.act([{"setup": {"tags": relay_tags}}, {"wait": 0.05}])
+        S.mark(tim, "реле", ack)
+        S.note("реле до щелчка: рычаг, лампа", lit(control), lit((R["lamp"], ROW)))
+        tim.act([{"wait": max(0.5, 0.54 * S.dur["n04"] - 2.6)}])
+        S.say(tim, "n05", pause=0.3)
+        S.say(tim, "t04", pause=0.0, block=False)
+        tim.act([{"wait": max(0.3, S.dur["t04"] - 0.5)}])
+        press(control, True)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "щёлк", ack)
+        S.note("реле после щелчка: рычаг, лампа", lit(control), lit((R["lamp"], ROW)))
+        tim.act([{"wait": 0.6}])
+        S.say(tim, "k06", pause=0.5)
+        # 6. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["m04"] = M04
