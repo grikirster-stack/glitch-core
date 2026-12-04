@@ -1,0 +1,27 @@
+name: Godot и импорт проекта
+description: Скачать Godot нужной версии и импортировать проект (регистрация class_name).
+inputs:
+  version:
+    description: Версия Godot, например 4.7.2-stable.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Скачать Godot ${{ inputs.version }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        url="https://github.com/godotengine/godot/releases/download/${{ inputs.version }}/Godot_v${{ inputs.version }}_linux.x86_64.zip"
+        curl -fsSL "$url" -o godot.zip
+        unzip -q godot.zip
+        mv "Godot_v${{ inputs.version }}_linux.x86_64" /usr/local/bin/godot
+        chmod +x /usr/local/bin/godot
+        rm godot.zip
+        godot --version
+
+    # ВАЖНО: без импорта class_name-классы (Player, IDs, Phantom, ...) не регистрируются
+    # в свежем чекауте — .godot/global_script_class_cache.cfg не в git. Скрипты не
+    # грузятся, тест-раннер не стартует, процесс висит.
+    - name: Импорт проекта (регистрация class_name)
+      shell: bash
+      run: timeout 300 godot --headless --path . --import

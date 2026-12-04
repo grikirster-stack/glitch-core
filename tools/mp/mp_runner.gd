@@ -170,6 +170,23 @@ static func mp_names() -> Array:
 	return MP_REGISTRY.keys().filter(func(k) -> bool: return not bool(MP_REGISTRY[k].get("manual", false)))
 
 
+## --mp-shard=K/N — K-я часть списка из N, через одного: сетевые сценарии примерно равны
+## по времени (10–40 с), и CI ведёт части параллельными джобами. Без флага — весь список.
+static func shard_names(names: Array, args: PackedStringArray) -> Array:
+	for a in args:
+		if not a.begins_with("--mp-shard="):
+			continue
+		var kn: PackedStringArray = a.substr(11).split("/")
+		if kn.size() != 2 or int(kn[1]) < 2 or int(kn[0]) < 1 or int(kn[0]) > int(kn[1]):
+			continue
+		var part: Array = []
+		for i in names.size():
+			if i % int(kn[1]) == int(kn[0]) - 1:
+				part.append(names[i])
+		return part
+	return names
+
+
 ## Точка входа из main.gd (_net_runner): opts — Net.parse_args().
 func start_mp(main_scene: Node, opts: Dictionary) -> void:
 	scene = main_scene
@@ -191,6 +208,7 @@ func start_mp(main_scene: Node, opts: Dictionary) -> void:
 			names.append_array(mp_names())
 		elif n != "":
 			names.append(n)
+	names = shard_names(names, OS.get_cmdline_user_args())
 	scenarios_total = names.size()
 	_host_flow(names)
 

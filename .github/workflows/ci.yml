@@ -1,8 +1,19 @@
 name: CI
 
-# Прогон автотестов логики на каждом пуше и PR.
+# Автотесты игры на пуше в main и на PR.
 # Godot ставится той же версии, что и у разработчиков (4.7.2-stable),
 # напрямую из официальных релизов godotengine — без сторонних actions.
+#
+# Как устроено, чтобы не ждать:
+#  * «Что изменилось» смотрит список файлов. Правки только в документах и в питоне
+#    видеоинструментов (docs/, tools/video/*.py) игру не трогают — её джобы пропускаются,
+#    прогон зелёный за несколько секунд.
+#  * Новый коммит в PR отменяет прогон прежнего.
+#  * Сценарии идут с --fixed-fps 60: кадр игры — ровно 1/60 с игрового времени, без
+#    ожидания часов стены. Ожидания сценариев считаются по игровому времени
+#    (ScenarioRunner.sim_time), поэтому проверки те же, а прогон — в разы короче.
+#  * Сетевые сценарии — отдельными джобами (--mp-shard): там настоящие процессы и сеть,
+#    время у них настоящее.
 
 on:
   push:
@@ -10,33 +21,62 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 env:
   GODOT_VERSION: 4.7.2-stable
 
 jobs:
+  # Список изменённых файлов — через API, без клона истории.
+  changes:
+    name: Что изменилось
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      game: ${{ steps.diff.outputs.game }}
+    steps:
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -uo pipefail
+          game=true
+          if [ -n "$PR" ]; then
+            files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename') || files=""
+          else
+            # Сравнение отдаёт не больше 300 файлов: больше — считаем, что игра затронута.
+            files=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --jq '.files[].filename') || files=""
+            [ "$(echo "$files" | wc -l)" -ge 300 ] && files=""
+          fi
+          if [ -n "$files" ]; then
+            other=$(echo "$files" | grep -vE '^(docs/|tools/video/[^ ]*\.(py|md|json|txt)$|[^/]+\.md$|LICENSE$|\.github/ISSUE_TEMPLATE/)' || true)
+            if [ -z "$other" ]; then game=false; fi
+            echo "файлов: $(echo "$files" | wc -l); вне документов и видео:"
+            echo "${other:-нет}" | head -20
+          else
+            echo "список файлов не получен — гоняем всё"
+          fi
+          echo "game=$game" >> "$GITHUB_OUTPUT"
+          echo "игра затронута: $game"
+
   tests:
     name: Автотесты логики
+    needs: changes
+    if: needs.changes.outputs.game == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
 
-      - name: Скачать Godot ${{ env.GODOT_VERSION }}
-        run: |
-          set -euo pipefail
-          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          curl -fsSL "$url" -o godot.zip
-          unzip -q godot.zip
-          mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
-          chmod +x /usr/local/bin/godot
-          godot --version
-
-      # ВАЖНО: без этого шага class_name-классы (Player, IDs, Phantom, ...)
-      # не регистрируются в свежем чекауте — .godot/global_script_class_cache.cfg
-      # не в git. Скрипты не грузятся, тест-раннер не стартует, процесс висит.
-      - name: Импорт проекта (регистрация class_name)
-        timeout-minutes: 5
-        run: godot --headless --path . --import
+      - uses: ./.github/actions/godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
 
       - name: Файловый драйвер агента, одиночная игра и два кота в лобби
         timeout-minutes: 6
@@ -101,14 +141,6 @@ jobs:
             python3 tools/economy_audit.py .tools/economy_$s.json --check > .tools/economy_$s.md
           done
 
-      # Сеть, уровень 2 (ADR-002 § 4.10): хост-процесс запускает клиентов отдельными
-      # headless-процессами на 127.0.0.1; зависший клиент убивается по таймауту сценария.
-      # Один сид: каждый процесс сам строит мир.
-      # Реальные игровые отсчёты (респаун 15 с, зритель, таймаут ENet) — ~6 мин на 21 сценарий (MP-I, #180).
-      - name: Сетевые сценарии
-        timeout-minutes: 12
-        run: godot --headless --path . -- --mp-scenario=all --seed=31337
-
       # Текст лора для чтения глазами на ревью. Заодно проверяет, что флаг
       # --lore-dump печатает журнал и выходит с нулевым кодом.
       - name: Печать лора для ревью (сиды 31337, 4242, 12345)
@@ -134,46 +166,62 @@ jobs:
           path: .tools/freeze_report.txt
           if-no-files-found: ignore
 
-  # Игровые сценарии (tools/scenarios, issue #71): бот играет через шов ввода.
-  # Весь реестр (--scenario=all) с кампанией идёт ~32 мин на сид (замер 30.11.2026),
-  # поэтому сиды и части реестра (--scenario-shard=K/4, поровну по времени —
-  # ScenarioRunner.CI_SECONDS) — параллельными джобами матрицы. При трёх частях
-  # самая долгая шла 12 мин и упиралась в лимит шага. fail-fast выключен: провал в одной джобе не должен прятать
-  # результат остальных.
-  scenarios:
-    name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/4)
+  # Сеть, уровень 2 (ADR-002 § 4.10): хост-процесс запускает клиентов отдельными
+  # headless-процессами на 127.0.0.1; зависший клиент убивается по таймауту сценария.
+  # Один сид: каждый процесс сам строит мир. Время настоящее (отсчёты респауна, таймауты
+  # ENet), поэтому список делится на части (--mp-shard=K/2), а не ускоряется.
+  mp:
+    name: Сетевые сценарии (часть ${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.game == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
+      - name: Сетевые сценарии (часть ${{ matrix.shard }}/2)
+        timeout-minutes: 9
+        run: godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/2 --seed=31337
+
+  # Игровые сценарии (tools/scenarios, issue #71): бот играет через шов ввода.
+  # --fixed-fps 60: кадр — ровно 1/60 с игрового времени, часы стены не ждём. Реестр на
+  # сид в реальном времени шёл ~31 мин, так — в разы быстрее; три сида × три части
+  # (--scenario-shard=K/3, поровну по времени — ScenarioRunner.CI_SECONDS) идут
+  # параллельно. fail-fast выключен: провал в одной джобе не прячет остальные.
+  scenarios:
+    name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.game == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         seed: [31337, 4242, 12345]
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Скачать Godot ${{ env.GODOT_VERSION }}
-        run: |
-          set -euo pipefail
-          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          curl -fsSL "$url" -o godot.zip
-          unzip -q godot.zip
-          mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
-          chmod +x /usr/local/bin/godot
-          godot --version
-
-      - name: Импорт проекта (регистрация class_name)
-        timeout-minutes: 5
-        run: godot --headless --path . --import
+      - uses: ./.github/actions/godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
 
       # Лог — в файл и в артефакт: при провале видно весь прогон, а в конце шага
       # печатаются только провалы с именем сценария.
-      - name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/4)
+      - name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
         timeout-minutes: 12
         run: |
           set +e -o pipefail   # не выходить на провале: сначала напечатать сводку
           mkdir -p .tools
-          godot --headless --path . -- --scenario=all --scenario-shard=${{ matrix.shard }}/4 \
+          godot --headless --fixed-fps 60 --path . -- --scenario=all --scenario-shard=${{ matrix.shard }}/3 \
             --seed=${{ matrix.seed }} 2>&1 \
             | tee .tools/scenarios_${{ matrix.seed }}_${{ matrix.shard }}.log
           rc=$?
