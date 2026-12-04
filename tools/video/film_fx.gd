@@ -1278,6 +1278,7 @@ class ExperimentSprite:
 		"ring": {"swing": 0.0, "cut": false}, "atom": {"n": 3, "speed": 0.25},
 		"drop": {"wet": 0.0}, "aurora": {"k": 1.0}, "screw": {"turn": 1}, "filament": {"heat": 0.0},
 		"globe": {}, "trapeze": {"swing": 0.0, "flip": false, "dir": 0}, "paw": {},
+		"loop": {"tilt": 0.0, "w": 30.0, "rate": 45.0},
 	}
 	const OUT := Color("#2A1E24")
 	const STEEL := Color("#C8CED8")
@@ -1297,6 +1298,7 @@ class ExperimentSprite:
 	var spin_now := 0.0
 	var sway_now := 0.0  # подвес trapeze: где провод сейчас и с какой скоростью идёт к swing
 	var sway_speed := 0.0
+	var tilt_now := 0.0  # рамка loop: текущий наклон, градусы
 
 	static func _number(v) -> bool:
 		return (v is int or v is float) and is_finite(float(v))
@@ -1335,6 +1337,7 @@ class ExperimentSprite:
 			spin_now = 0.0
 			sway_now = float(next.get("swing", 0.0))
 			sway_speed = 0.0
+			tilt_now = float(next.get("tilt", 0.0))
 		if new_kind == "frame" and e.has("angle"):
 			phase = fposmod(float(e.angle) / 360.0, 1.0)
 			if not e.has("spin"):
@@ -1357,6 +1360,9 @@ class ExperimentSprite:
 			"atom": turns = params.speed * dt
 			"screw": turns = params.turn * dt
 			"aurora": turns = 0.1 * dt
+			"loop":
+				tilt_now = move_toward(tilt_now, float(params.tilt), float(params.rate) * dt)
+				return
 			"trapeze":
 				# Маятник с затуханием: период около 0,7 с, успокаивается за полторы секунды.
 				sway_speed += (81.0 * (float(params.swing) - sway_now) - 5.0 * sway_speed) * dt
@@ -1374,6 +1380,8 @@ class ExperimentSprite:
 			result["spin_now"] = snappedf(spin_now, 0.001)
 		if kind == "trapeze":
 			result["swing_now"] = snappedf(sway_now, 0.001)
+		if kind == "loop":
+			result["tilt_now"] = snappedf(tilt_now, 0.01)
 		if kind == "aurora":
 			result["phase"] = snappedf(phase, 0.001)
 		return result
@@ -1392,6 +1400,7 @@ class ExperimentSprite:
 			"globe": _globe(cv)
 			"trapeze": _trapeze(cv)
 			"paw": _paw(cv)
+			"loop": _loop(cv)
 
 	static func _box(cv: PixelCanvas, rect: Rect2, color: Color) -> void:
 		cv.draw_rect(rect.grow(1), OUT)
@@ -1512,6 +1521,16 @@ class ExperimentSprite:
 			cv.draw_line(mark + Vector2(-2, 2), mark + Vector2(2, -2), OUT)
 		elif dir < 0:
 			cv.draw_rect(Rect2(mark - Vector2.ONE, Vector2(2, 2)), OUT)
+
+	## Проволочная рамка, вид сбоку с намёком на глубину. tilt — наклон в градусах: 0 — плашмя,
+	## 90 — ребром; к новому tilt рамка поворачивается сама со скоростью rate градусов в секунду.
+	## w — ширина рамки в px рисунка.
+	func _loop(cv: PixelCanvas) -> void:
+		var turn := deg_to_rad(tilt_now)
+		var half := Vector2(cos(turn), sin(turn)) * float(params.w) * 0.5
+		var depth := Vector2(3, -2)
+		_stroke(cv, PackedVector2Array([-half - depth, half - depth, half + depth, -half + depth, -half - depth]), COPPER, 2)
+		cv.draw_line(-half - depth, half - depth, AMBER)
 
 	## Левая лапа ладонью к зрителю для правила левой руки: четыре пальца вверх, большой — влево,
 	## крестик на подушечке — поле входит в ладонь. Стрелки тока и силы рисуют фигурами lines.
