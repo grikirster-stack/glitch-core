@@ -1792,3 +1792,273 @@ class M06:
 
 
 EP.EPISODES["m06"] = M06
+
+
+# ------------------------------------------------------------------ M07. КАК ИЗМЕРИТЬ СИЛУ МАГНИТА
+class M07:
+    """Как измерить силу магнита: магнитная индукция. Настоящее: полка из брёвен и железные блоки (тайлы мира;
+    у «широких полюсов» блоки подкрашены setup glow). Рисунок: магниты и их линии (lines field_bar), ровные
+    линии между полюсами (field_uniform), прибор со стрелкой и компасы (setup gauge), датчик — ломаная.
+    Блоки к магниту двигает режиссёр: магнитов в игре нет, это говорится вслух. Показания прибора условные;
+    стрелки компасов повёрнуты по расчёту поля двух полюсов."""
+
+    TITLE = ("Как измерить силу магнита", "Мур-Глитч · физика с котиками")
+    TITLE_BIG = ("ЧЕЙ МАГНИТ", "СИЛЬНЕЕ?")
+    SHELF = (360, 369)                  # полка: блоки и магниты лежат на ней
+    BLOCKS = (363, 365, 367, 369)       # железные блоки до опыта
+    STOP = 362                          # сюда подъезжает первый блок; остальные встают за ним
+    WEAK = {"len": 1.2, "thick": 6, "n": 2, "x": 361.4}
+    STRONG = {"len": 2.0, "thick": 10, "n": 6, "x": 361.0}
+    MID = 364.5                         # магнит посередине полки — для линий, прибора и компасов
+    VINE_X, VINE_ROWS = 363, (14, 17)   # листва у верха лианы: ниже неё лиана не рисуется (см. E22)
+    # lane — ряд, в котором лежат блоки (полка рядом ниже). В вертикальном кадре котики стоят близко,
+    # поэтому полка висит над их облачками; dial — прибор, facts — первая строка сравнения.
+    WIDE = {"tim": 356, "kir": 373, "lane": 38, "dial": (364.5, 42.9), "facts": 43.0}
+    TALL = {"tim": 359, "kir": 369, "lane": 34, "dial": (364.5, 38.6), "facts": 37.4}
+    CAM_Y = 38.0
+    CENTER = 364.5
+    MUSIC = "snow"
+    LINES = {
+        "k01": ("k", "Тим, у меня магнит большой, а у тебя маленький. Спорим, мой сильнее?"),
+        "t01": ("t", "Спорим! Проверим на железных блоках: чей больше притянет."),
+        "t02": ("t", "Мой притянул один. Остальные даже не шелохнулись."),
+        "k02": ("k", "А теперь мой! Смотри!"),
+        "k03": ("k", "Четыре! Мой притянул больше!"),
+        "n01": ("n", "Силу магнита видно по линиям поля. У слабого магнита их рисуют редко. У сильного — густо. "
+                     "Чем гуще линии, тем сильнее поле."),
+        "n02": ("n", "А насколько сильно поле в одной точке, говорит магнитная индукция. Её измеряют в теслах — "
+                     "в честь изобретателя Николы Теслы."),
+        "n03": ("n", "Подносим датчик ближе к полюсу — индукция растёт. Уносим — падает."),
+        "n04": ("n", "У индукции есть ещё и направление: туда, куда смотрит красный конец стрелки компаса."),
+        "n05": ("n", "А между широкими плоскими полюсами линии ровные и идут на одинаковом расстоянии. "
+                     "Поле там везде одинаковое. Его называют однородным."),
+        "n06": ("n", "Магниты, линии и прибор мы нарисовали: в игре их нет. А железные блоки — настоящие."),
+        "n07": ("n", "Поле Земли совсем слабое. Магнит на холодильнике сильнее его раз в сто. "
+                     "А магнит в больничном томографе — ещё в сотни раз сильнее."),
+        "n08": ("n", "Запомни: чем гуще линии, тем сильнее поле. Силу поля в точке называют магнитной индукцией "
+                     "и измеряют в теслах."),
+    }
+    CUT = [("старт", 0, "слабый", 0, {"hold": 2.5}), ("слабый", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Спор: чей магнит сильнее"), ("слабый", "Проверяем на железе"), ("линии", "Густые и редкие линии"),
+                ("тесла", "Магнитная индукция"), ("однородное", "Однородное поле"), ("вывод", "Что запомнить")]
+    HOOK = ("притянул", -30, 150)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n08", 0.0, 10.4, {"rows": [
+            (0.6, "magnet", "ЛИНИИ ГУЩЕ — ПОЛЕ СИЛЬНЕЕ", "", 0, (255, 255, 255)),
+            (3.6, "blue", "СИЛА ПОЛЯ — МАГНИТНАЯ ИНДУКЦИЯ", "", 0, (255, 255, 255)),
+            (7.6, "sun", "ЕЁ ИЗМЕРЯЮТ В ТЕСЛАХ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ЧЕЙ МАГНИТ", "СИЛЬНЕЕ?"],
+        "hook_say": "Мой притянул больше!",
+        "hook_crop": (640, 330, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 800, 1.2),
+        "shorts_cats": False,
+        "outro_title": "ЛИНИИ ГУЩЕ — ПОЛЕ СИЛЬНЕЕ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как сравнить два магнита. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые опыты котиков Мурры!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ЧЕЙ МАГНИТ", "СИЛЬНЕЕ?"], "b": ["ЧТО ТАКОЕ", "ТЕСЛА?"], "sticker": "МОЙ!"},
+        "thumb_b_shift": 35.8,
+        "thumb_b_crop": (640, 300, 1.5),
+        "yt_title": "Чей магнит сильнее? Как измерить магнитное поле | Мур-Глитч",
+        "yt_alt": ["Магнитная индукция простыми словами: линии, тесла и компас",
+                   "Почему один магнит сильнее другого и как это измерить"],
+        "yt_about": [
+            "У Кира магнит большой, у Тима маленький — чей сильнее? Котики в игре «Мур-Глитч» проверяют на железных "
+            "блоках, а потом разбираются, как силу магнита рисуют линиями, чем её измеряют и что такое однородное поле.",
+            "Железные блоки и полка в ролике настоящие. Магниты, линии поля, прибор и компасы мы нарисовали, и блоки "
+            "к магниту двигали тоже мы: магнитов в игре нет. Показания прибора условные, а правило верное: ближе "
+            "к полюсу поле сильнее.",
+        ],
+        "yt_remember": ["чем гуще линии, тем сильнее магнитное поле;",
+                        "силу поля в точке называют магнитной индукцией и измеряют в теслах;",
+                        "у индукции есть направление — туда смотрит красный конец стрелки компаса;",
+                        "между широкими плоскими полюсами поле однородное: линии ровные."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "физика для детей", "опыты для детей", "магнитное поле",
+                    "магнитная индукция", "тесла", "линии магнитного поля", "однородное магнитное поле",
+                    "какой магнит сильнее", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #физикадлядетей #магнит",
+        "yt_home": "Возьми два разных магнита и коробку скрепок. Опусти каждый магнит в скрепки и посчитай, "
+                   "сколько повисло. Какой магнит сильнее? А с какого расстояния каждый из них сдвинет одну скрепку?",
+        "yt_shorts": "Чей магнит сильнее? Проверяем!",
+        "yt_playlist": "Физика с котиками: магниты и ток",
+    }
+
+    @classmethod
+    def needle(cls, dx, dy, length):
+        """Куда смотрит красный конец стрелки в точке (dx, dy) от середины магнита: северный полюс слева,
+        южный справа, поле — сумма двух полюсов. Градусы от «вверх» по часовой стрелке."""
+        bx = by = 0.0
+        for px, sign in ((-length / 2, 1.0), (length / 2, -1.0)):
+            rx, ry = dx - px, dy
+            cube = (rx * rx + ry * ry) ** 1.5
+            bx += sign * rx / cube
+            by += sign * ry / cube
+        return math.degrees(math.atan2(bx, -by))
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        L = cls.TALL if tim.portrait_center is not None else cls.WIDE
+        lane, my = L["lane"], L["lane"] + 0.5
+        air, iron = T["AIR"], T.get("IRON_BLOCK", T["STONE"])
+        blue = "#2F6FB5"
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [L["kir"], G], "max": 22}, {"wait": 0.3}])
+        vine = [[cls.VINE_X, y] for y in range(cls.VINE_ROWS[0], cls.VINE_ROWS[1] + 1)]
+        vine_was = [EP.tile(tim, (x, y)) for x, y in vine]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(L["tim"])],
+                            "set": [[x, y, T.get("LEAVES", T["LOG"])] for (x, y), was in zip(vine, vine_was) if was == air]
+                            + [[x, lane + 1, T["LOG"]] for x in range(cls.SHELF[0], cls.SHELF[1] + 1)]
+                            + [[x, lane, iron] for x in cls.BLOCKS]}},
+                 {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=3.2, smooth=0)
+
+        def bar(kind, x=None, lines=0, grow=None):
+            """Магнит на полке: только брусок или брусок с lines линиями поля с каждой стороны."""
+            spec = {"id": "mag", "kind": "field_bar", "at": [kind["x"] if x is None else x, my], "len": kind["len"],
+                    "thick": kind["thick"], "n": max(1, lines), "bare": not lines, "color": blue,
+                    "flow": 1.0 if lines else 0.0}
+            if grow is not None:
+                spec["grow"] = grow
+            return spec
+
+        def over(text, color=C_NOTE, dy=-1.1):
+            return {"at": [cls.MID, lane + dy], "text": text, "color": color}
+
+        def pull(count):
+            """К магниту по одному подъезжают count блоков: каждый — по клетке за шаг."""
+            acts = []
+            for i in range(count):
+                cells = list(range(cls.BLOCKS[i], cls.STOP + i - 1, -1))
+                for was, now in zip(cells, cells[1:]):
+                    acts += [{"setup": {"set": [[was, lane, air], [now, lane, iron]]}}, {"wait": 0.04}]
+                acts.append({"wait": 0.15})
+            return acts
+
+        def count_at_magnet():
+            rows = PD.probe(tim, [cls.STOP, lane, cls.STOP + 3, lane])
+            stuck = 0
+            for tile_id in (rows[0] if rows else []):   # считаем только блоки, вставшие вплотную к магниту
+                if int(tile_id) != iron:
+                    break
+                stuck += 1
+            return stuck
+
+        ack = tim.act([{"setup": {"tags": [over("четыре железных блока")]}}, {"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        # 1. Спор.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+        # 2. Маленький магнит Тима: подъехал один блок.
+        ack = tim.act([{"setup": dict(_frame(tim, [bar(cls.WEAK)]), tags=[over("магнит Тима", C_COLD)])}, {"wait": 0.7}])
+        S.mark(tim, "слабый", ack)
+        tim.act(pull(1) + [{"wait": 0.6}])
+        S.note("магнит Тима притянул блоков", count_at_magnet())
+        S.say(tim, "t02", pause=0.4)
+        # 3. Большой магнит Кира: подъехали все четыре.
+        S.say(tim, "k02", pause=0.0, block=False)
+        tim.act([{"wait": 0.3},
+                 {"setup": dict(_frame(tim, []), set=[[cls.STOP, lane, air], [cls.BLOCKS[0], lane, iron]], tags=[])},
+                 {"wait": 0.5},
+                 {"setup": dict(_frame(tim, [bar(cls.STRONG)]), tags=[over("магнит Кира", C_HOT)])},
+                 {"wait": max(0.5, S.dur["k02"] - 0.9)}])
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "притянул", ack)
+        tim.act(pull(4) + [{"wait": 0.3}])
+        S.note("магнит Кира притянул блоков", count_at_magnet())
+        S.say(tim, "k03", pause=0.6)
+        # 4. Линии: редкие у слабого, густые у сильного.
+        ack = tim.act([{"setup": dict(_frame(tim, [bar(cls.WEAK, cls.MID, lines=cls.WEAK["n"], grow=1.2)]),
+                                      set=[[cls.STOP + i, lane, air] for i in range(4)],
+                                      tags=[over("слабый магнит: линии редкие", C_COLD, dy=-2.4)])}, {"wait": 0.05}])
+        S.mark(tim, "линии", ack)
+        S.say(tim, "n01", pause=0.0, block=False)
+        tim.act([{"wait": 0.45 * S.dur["n01"]},
+                 {"setup": dict(_frame(tim, [bar(cls.STRONG, cls.MID, lines=cls.STRONG["n"], grow=1.2)]),
+                                tags=[over("сильный магнит: линии густые", C_HOT, dy=-3.2)])},
+                 {"wait": 0.55 * S.dur["n01"] + 0.4}])
+        # 5. Магнитная индукция: датчик идёт к полюсу, стрелка прибора растёт.
+        dx, dy = L["dial"]
+        pole = cls.MID + cls.STRONG["len"] / 2
+
+        def probe(x):
+            """Датчик: тёмный ромб с ромбиком внутри — тонкая светлая линия на небе теряется."""
+            return [{"id": f"probe{i}", "kind": "path", "color": "#3B2F4A",
+                     "pts": [[x - size, my], [x, my - size], [x + size, my], [x, my + size], [x - size, my]]}
+                    for i, size in enumerate((0.36, 0.26, 0.14))]
+
+        strong = bar(cls.STRONG, cls.MID, lines=4)
+        spots = ((pole + 3.2, 2.0), (pole + 1.8, 7.0), (pole + 0.5, 40.0))
+        ack = tim.act([{"setup": dict(_frame(tim, [strong] + probe(spots[0][0])),
+                                      gauge=[{"id": "tesla", "kind": "dial", "at": [dx, dy], "min": 0, "max": 50,
+                                              "value": spots[0][1], "unit": " мТл", "label": "магнитная индукция",
+                                              "color": "#E8483A"}],
+                                      tags=[over("датчик далеко от полюса", dy=-3.2)])}, {"wait": 0.05}])
+        S.mark(tim, "тесла", ack)
+        S.say(tim, "n02", pause=0.3)
+        S.say(tim, "n03", pause=0.0, block=False)
+        for (x, value), text in zip(spots[1:], ("датчик ближе — индукция больше", "у самого полюса — больше всего")):
+            tim.act([{"wait": 0.5},
+                     {"setup": dict(_frame(tim, [strong] + probe(x)), gauge=[{"id": "tesla", "to": value, "sec": 0.8}],
+                                    tags=[over(text, C_HOT, dy=-3.2)])}, {"wait": 1.0}])
+        tim.act([{"wait": 0.4},
+                 {"setup": dict(_frame(tim, [strong] + probe(spots[0][0])), gauge=[{"id": "tesla", "to": spots[0][1], "sec": 0.8}],
+                                tags=[over("унесли датчик — индукция упала", C_COLD, dy=-3.2)])},
+                 {"wait": max(0.8, S.dur["n03"] - 4.2)}])
+        S.note("прибор", (tim.status().get("film") or {}).get("gauges"))
+        # 6. Направление: компасы вокруг магнита встают вдоль линий.
+        points = ((-2.5, -1.5), (0.0, -1.8), (2.5, -1.5), (-3.0, 0.0), (3.0, 0.0), (-2.5, 1.5), (0.0, 1.8), (2.5, 1.5))
+        compasses = [{"id": f"c{i}", "kind": "compass", "at": [cls.MID + px, my + py], "scale": 0.8,
+                      "value": round(cls.needle(px, py, cls.STRONG["len"]), 1)} for i, (px, py) in enumerate(points)]
+        ack = tim.act([{"setup": {"gauge": False}}, {"wait": 0.05},
+                       {"setup": dict(_frame(tim, [strong]), gauge=compasses,
+                                      tags=[over("стрелки компасов встают вдоль линий", dy=-3.2)])}, {"wait": 0.05}])
+        S.mark(tim, "направление", ack)
+        S.note("стрелки компасов, градусы", [c["value"] for c in compasses])
+        S.say(tim, "n04", pause=0.6)
+        # 7. Однородное поле: два широких полюса из блоков и ровные линии между ними.
+        left, right = cls.SHELF[0] + 1, cls.SHELF[1] - 1
+        rows = [lane - 2, lane - 1, lane]
+        plates = [[x, y, iron] for x in (left, right) for y in rows]
+        even = {"id": "even", "kind": "field_uniform", "rect": [left + 1.15, lane - 1.8, right - 0.15, lane + 0.8], "n": 5,
+                "dir": 1, "color": blue, "flow": 1.0, "grow": 1.2}
+        middle = [{"id": f"c{i}", "kind": "compass", "at": [left + 1.9 + 1.6 * i, lane - 0.5], "scale": 0.8, "value": 90.0}
+                  for i in range(3)]
+        ack = tim.act([{"setup": dict(_frame(tim, []), gauge=False, tags=[])}, {"wait": 0.1},
+                       {"setup": dict(_frame(tim, [even]), set=plates, gauge=middle,
+                                      glow=[{"id": "north", "cells": [[left, y] for y in rows], "t": 1.0},
+                                            {"id": "south", "cells": [[right, y] for y in rows], "t": 0.0}],
+                                      tags=[over("однородное поле: линии ровные", dy=-3.2)])}, {"wait": 0.05}])
+        S.mark(tim, "однородное", ack)
+        S.say(tim, "n05", pause=0.4)
+        tim.act([{"setup": {"tags": [over("магниты и прибор нарисованы", dy=-3.2)]}}])
+        S.say(tim, "n06", pause=0.4)
+        # 8. Для сравнения: Земля, магнит на холодильнике, томограф.
+        facts = [("поле Земли — совсем слабое", C_COLD), ("магнит на холодильнике — в 100 раз сильнее", C_NOTE),
+                 ("томограф — ещё в сотни раз сильнее", C_HOT)]
+        shown = [over("для сравнения", dy=-3.2)]
+        S.say(tim, "n07", pause=0.0, block=False)
+        for i, ((text, color), part) in enumerate(zip(facts, (0.24, 0.36, 0.40))):
+            shown = shown + [{"at": [cls.MID, L["facts"] + 0.8 * i], "text": text, "color": color}]
+            tim.act([{"setup": {"tags": shown}}, {"wait": part * S.dur["n07"]}])
+        tim.act([{"wait": 0.5}])
+        film = tim.status().get("film") or {}
+        S.note("рисунки", list((film.get("lines") or {}).keys()), sorted((film.get("gauges") or {}).keys()))
+        # 9. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n08", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["m07"] = M07
