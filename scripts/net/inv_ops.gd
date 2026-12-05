@@ -523,12 +523,13 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			return {"ok": true, "text": "", "chest": null}
 		Op.NEURON:
 			# Окно нейрона у клиента: урок, вес, порог, сброс — считает хост. Только рядом с героем.
+			# Та же команда «клетка, действие, аргумент» — у ведёрка хозяйства (положил рыбки).
 			var nc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
 			var nm = World.machines.get(nc)
-			if not (nm is Neuron) or World.cell_to_world(nc).distance_to(p.global_position) > 24.0 * World.TILE:
-				res["text"] = "Нейрон далеко."
+			if not (nm is Neuron or nm is FishPail) or World.cell_to_world(nc).distance_to(p.global_position) > 24.0 * World.TILE:
+				res["text"] = "Постройка далеко."
 				return res
-			var said: String = (nm as Neuron).net_cmd(p, int(a["act"]), int(a["arg"]))
+			var said: String = String(nm.net_cmd(p, int(a["act"]), int(a["arg"])))
 			return {"ok": true, "text": said, "chest": null}
 		Op.VOYAGE:
 			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.

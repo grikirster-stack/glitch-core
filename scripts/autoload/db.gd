@@ -540,6 +540,11 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.WORM_SCALE, "Чешуйка червя", Color("#C9779E"), "worm_scale", 30, "")
 	_add_item_def(IDs.I.WORM_TOOTH, "Каменный зуб", Color("#9AA0AE"), "worm_tooth", 5, "")
 	_add_item_def(IDs.I.WORM_DRILL, "Кристальный бур", PAL["crystal"], "worm_drill", 5, "")
+	# Хозяйство, этап 1 (docs/workers.md): рабочие места расколдованных котиков и ведёрко
+	# с их зарплатой.
+	_add_item_def(IDs.I.WORK_BASKET, "Корзина", Color("#C89A5A"), "chest", 5, "machine:Basket")
+	_add_item_def(IDs.I.WORK_CART, "Тележка", Color("#A86E44"), "chest", 5, "machine:Cart")
+	_add_item_def(IDs.I.FISH_PAIL, "Ведёрко", Color("#9AA4B4"), "storage", 5, "machine:Pail")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -690,6 +695,12 @@ func _build_recipes() -> void:
 	# (20 рейсов), бур — взрослому (60): к этому сроку чешуек как раз хватает.
 	_recipe(IDs.I.WORM_TOOTH, 1, {IDs.I.IRON_INGOT: 8, IDs.I.WORM_SCALE: 1}, "hand", 0.0, "", "scale")
 	_recipe(IDs.I.WORM_DRILL, 1, {IDs.I.CRYSTAL: 10, IDs.I.IRON_INGOT: 4, IDs.I.WORM_SCALE: 3}, "hand", 0.0, "", "scale")
+	# Хозяйство (docs/workers.md): строки появляются, когда герой расколдовал первого
+	# котика-ниндзя (NinjaCat помечает корзину виденной). Дёшево: платят тут не за
+	# постройку, а рыбкой работнику каждую смену.
+	_recipe(IDs.I.WORK_BASKET, 1, {IDs.I.LOG: 2, IDs.I.FLOWER: 3}, "hand", 0.0, "", "worker")
+	_recipe(IDs.I.WORK_CART, 1, {IDs.I.LOG: 5, IDs.I.COPPER_INGOT: 1, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
+	_recipe(IDs.I.FISH_PAIL, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -739,6 +750,11 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 		return false
 	# Снаряжение червя: строки зуба и бура — когда в рюкзаке побывала чешуйка.
 	if String(r.get("reveal", "")) == "scale" and not _seen_now(IDs.I.WORM_SCALE, who) \
+			and not _seen_now(out_id, who):
+		return false
+	# Хозяйство: корзина, тележка и ведёрко — после первого расколдованного котика-ниндзя
+	# (или когда сама постройка уже была в руках).
+	if String(r.get("reveal", "")) == "worker" and not _seen_now(IDs.I.WORK_BASKET, who) \
 			and not _seen_now(out_id, who):
 		return false
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).

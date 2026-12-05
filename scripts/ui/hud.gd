@@ -910,8 +910,9 @@ func _compute_hint(_pos: Vector2) -> String:
 		return HINT_CHEST_PICKUP if _can_show_pickup(tg["node"]) else HINT_CHEST
 	if kind == player.ET_BED:
 		return HINT_BED_PICKUP if _can_show_pickup(tg["node"]) else HINT_BED
-	if kind == player.ET_NEURON:
-		# Нейрон: E — окно (веса и уроки), держать E не разбирает; снять — [X] или плашкой.
+	if kind == player.ET_NEURON or kind == player.ET_PAIL or kind == player.ET_WORKPLACE:
+		# Нейрон: E — окно (веса и уроки); ведёрко: E — положить рыбки; корзина и тележка:
+		# E — погладить работника. Держать E не разбирает; снять — [X] или плашкой.
 		if UI.touch_on:
 			return _pickup_or(String(tg["node"].logic_hint()), tg["node"])
 		return String(tg["node"].logic_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")

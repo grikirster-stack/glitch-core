@@ -1,0 +1,341 @@
+extends ScenarioBase
+## Хозяйство, этап 1 (docs/workers.md): работники.
+##  * рецепты корзины, тележки и ведёрка закрыты, пока герой не расколдовал котика-ниндзя;
+##  * расколдованный остаётся у свободного рабочего места хозяина: имя, первая смена — даром;
+##  * предел — WORKERS_PER_HERO работников на героя: четвёртый убегает;
+##  * корзина: без сундука ждёт; с сундуком и яблоней рядом — трясёт, плоды в сундуке, счёт за смену;
+##  * новая смена: без рыбки работник сидит и зовёт хозяина; рыбка в ведёрке — за работу;
+##    E у ведёрка кладёт рыбки; чужое ведёрко не открыть;
+##  * тележка: из сундука за спиной — в первую постройку впереди; кормушка берёт только
+##    лакомства; нет сундука за спиной — ждёт;
+##  * ночью работники спят; снял своё место — работник переезжает на новое;
+##  * сохранение и записи сети читаются обратно.
+
+var _base: int = 0
+var _row: int = 0
+var _bx: int = 0
+
+
+func run() -> void:
+	Game.fish_in_scenario = false
+	player.invuln = 1.0e9
+	Game.time_of_day = 0.3
+	_base = stand_in_corridor(1)
+	_row = _base - 1
+	_bx = World.beacon_cell.x
+	Game.workers_waiting.clear()
+	await wait(0.3)
+	await _hire()
+	await _basket()
+	await _pay()
+	await _cart()
+	await _night_and_move()
+	await _hints()
+	_net_and_save()
+	_cleanup()
+	finish()
+
+
+func _place(kind: String, dx: int, d: int = 0) -> MachineBase:
+	var m: MachineBase = put_machine(kind, Vector2i(_bx + dx, _row), d)
+	if m != null and m.has_method("stamp"):
+		m.call("stamp", player)
+	return m
+
+
+func _recipes_open() -> bool:
+	for id in [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL]:
+		if not DB.recipe_unlocked(DB.find_recipe_for(int(id)), player):
+			return false
+	return true
+
+
+# ------------------------------------------------------------------ НАЁМ
+
+func _hire() -> void:
+	ok("рецепты хозяйства закрыты до первого расколдованного котика", not _recipes_open())
+	var basket: WorkBasket = _place("Basket", 4) as WorkBasket
+	ok("корзина поставлена, место свободно, хозяин — герой", basket != null and basket.worker == 0
+			and basket.is_owner(player) and basket.status_line().contains("свободно"), basket.status_line())
+	# Ниндзя днём сам исчезает в дымке — расколдовываем сразу, как появился.
+	var ninja: NinjaCat = NinjaCat.create(World.cell_to_world(Vector2i(_bx + 6, _row)), 5)
+	World.add_world_node(ninja)
+	ninja._free_cat(player)
+	ok("расколдованный котик остался работать у корзины", basket.worker > 0 and basket.worker_name() != ""
+			and note_has("остался работать"), basket.worker_name())
+	ok("первая смена — даром", basket.paid_day == Game.day_number)
+	ok("с первым расколдованным открылись рецепты корзины, тележки и ведёрка", _recipes_open())
+	# Предел: у героя не больше WORKERS_PER_HERO работников.
+	var extra: Array = []
+	for k in Balance.WORKERS_PER_HERO:
+		extra.append(_place("Basket", 14 + k))
+	var said: Array = []
+	for k in Balance.WORKERS_PER_HERO:
+		said.append(Workers.try_hire(player, basket.global_position))
+	ok("предел — %d работника: следующий убегает" % Balance.WORKERS_PER_HERO,
+			Workers.count_of(player) == Balance.WORKERS_PER_HERO and String(said[said.size() - 1]).contains("уже")
+			and (extra[extra.size() - 1] as Workplace).worker == 0, "%d · %s" % [Workers.count_of(player), str(said[said.size() - 1])])
+	for m in extra:
+		(m as Workplace).worker = 0
+		remove_machine((m as Workplace).cell)
+	Game.workers_waiting.clear()
+	ok("лишние места сняты: работник один", Workers.count_of(player) == 1)
+
+
+# ------------------------------------------------------------------ КОРЗИНА
+
+func _basket() -> void:
+	var basket: WorkBasket = World.machines.get(Vector2i(_bx + 4, _row)) as WorkBasket
+	await wait(2.5)
+	ok("без сундука работник ждёт и говорит почему", basket.state == Workplace.St.IDLE
+			and basket.why == Workplace.Why.NO_CHEST and basket.status_line().contains("сундук"), basket.status_line())
+	var chest: Chest = _place("Chest", 5) as Chest
+	await wait(2.5)
+	ok("плодов рядом нет — ждёт, пока созреют", basket.why == Workplace.Why.NOTHING, basket.status_line())
+	var tree: Plant = World.add_planted("apple", _bx + 9, _base, -1.0)
+	Game._ensure_flora()
+	var ti: int = World.plants.find(tree)
+	Game.flora[ti] = 4
+	var went: bool = await wait_until(func() -> bool: return basket.state == Workplace.St.WORK, 4.0)
+	ok("яблоня с плодами в %d клетках — котик пошёл к ней" % Balance.BASKET_REACH, went
+			and basket.trip_cells.x == 5, str(basket.trip_cells))
+	var got: bool = await wait_until(func() -> bool: return chest_count(chest, IDs.I.APPLE) >= 2, Balance.BASKET_EVERY + 3.0)
+	ok("плоды в сундуке, на дереве их меньше", got and int(Game.flora[ti]) == 2,
+			"в сундуке %d, на дереве %d" % [chest_count(chest, IDs.I.APPLE), int(Game.flora[ti])])
+	ok("счёт за смену — в подсказке и в строке по E", basket.moved == 2 and basket.logic_hint().contains("за смену 2")
+			and basket.status_line().contains("За смену: 2"), basket.logic_hint())
+	var all: bool = await wait_until(func() -> bool: return chest_count(chest, IDs.I.APPLE) >= 4, Balance.BASKET_EVERY + 4.0)
+	ok("вторая ходка — остальные плоды", all and int(Game.flora[ti]) == 0, "%d" % chest_count(chest, IDs.I.APPLE))
+	# Дальнее дерево корзина не трогает.
+	var far: Plant = World.add_planted("apple", _bx + 4 + Balance.BASKET_REACH + 3, _base, -1.0)
+	Game._ensure_flora()
+	# Список растений перестроен — плоды у всех снова полные: ближнюю яблоню опустошаем.
+	Game.flora[ti] = 0
+	Game.flora[World.plants.find(far)] = 4
+	ok("дерево дальше %d клеток корзина не видит" % Balance.BASKET_REACH, basket._ripe_plant() < 0,
+			"нашла %d" % basket._ripe_plant())
+	Game.flora[World.plants.find(far)] = 0
+
+
+# ------------------------------------------------------------------ ЗАРПЛАТА И ВЕДЁРКО
+
+func _pay() -> void:
+	var basket: WorkBasket = World.machines.get(Vector2i(_bx + 4, _row)) as WorkBasket
+	Game.day_number += 1
+	var rest: bool = await wait_until(func() -> bool: return basket.state == Workplace.St.REST, Balance.WORKER_PAY_CHECK + 2.0)
+	ok("новая смена без рыбки: работник сидит и зовёт хозяина", rest and basket.why == Workplace.Why.NO_PAY
+			and note_has("ждёт рыбку"), basket.status_line())
+	var pail: FishPail = _place("Pail", 2) as FishPail
+	ok("ведёрко пустое, хозяин — герой", pail != null and pail.fish == 0 and pail.mine(player))
+	player._pail_put(pail)
+	ok("E у ведёрка кладёт %d рыбок" % Balance.PAIL_STEP, pail.fish == Balance.PAIL_STEP and note_has("В ведёрко"),
+			"%d" % pail.fish)
+	var paid: bool = await wait_until(func() -> bool: return basket.paid_day == Game.day_number, Balance.WORKER_PAY_CHECK + 2.0)
+	ok("работник взял рыбку за смену и вернулся к работе", paid and pail.fish == Balance.PAIL_STEP - Balance.WORKER_PAY
+			and basket.state != Workplace.St.REST, "в ведёрке %d" % pail.fish)
+	ok("подсказка ведёрка считает смены", pail.logic_hint().contains("на %s" % FishPail.shifts(
+			int(pail.fish / Balance.WORKER_PAY))) and FishPail.shifts(1) == "1 смену" and FishPail.shifts(3) == "3 смены"
+			and FishPail.shifts(12) == "12 смен" and FishPail.fishes(21) == "21 рыбка", pail.logic_hint())
+	# Чужое ведёрко: не открыть и не кормит.
+	pail.owner_uid = WormPets.uid_of(player) + 7
+	var fish0: int = pail.fish
+	player._pail_put(pail)
+	ok("чужое ведёрко не открыть", pail.fish == fish0 and note_has("Это ведёрко"))
+	ok("и чужих работников оно не кормит", basket.linked_pail() == null)
+	pail.owner_uid = WormPets.uid_of(player)
+
+
+# ------------------------------------------------------------------ ТЕЛЕЖКА
+
+func _cart() -> void:
+	var src: Chest = _place("Chest", 11) as Chest
+	var cart: WorkCart = _place("Cart", 12, 0) as WorkCart
+	var dst: Chest = _place("Chest", 15) as Chest
+	src.receive_item(IDs.I.COAL, 6)
+	ok("тележка смотрит вправо: сундук за спиной — источник", cart.source() == src)
+	ok("тележке нужен свой работник", Workers.try_hire(player, cart.global_position).contains("остался работать")
+			and cart.worker > 0)
+	var first: bool = await wait_until(func() -> bool: return chest_count(dst, IDs.I.COAL) == Balance.CART_LOAD, 6.0)
+	ok("ходка: %d предмета из сундука за спиной — в сундук впереди" % Balance.CART_LOAD, first
+			and chest_count(src, IDs.I.COAL) == 6 - Balance.CART_LOAD and cart.trip_cells == Vector2i(3, 0),
+			"впереди %d, сзади %d" % [chest_count(dst, IDs.I.COAL), chest_count(src, IDs.I.COAL)])
+	ok("ходка тем дольше, чем дальше везти", is_equal_approx(cart._trip, Balance.CART_BASE + Balance.CART_PER_CELL * 3.0),
+			"%.1f с" % cart._trip)
+	var rest: bool = await wait_until(func() -> bool: return chest_count(dst, IDs.I.COAL) == 6, 9.0)
+	ok("вторая ходка довозит остаток, счёт за смену — 6", rest and cart.moved == 6, "%d" % cart.moved)
+	await wait_until(func() -> bool: return cart.state == Workplace.St.IDLE, 5.0)
+	await wait(1.5)
+	ok("сундук пуст — ждёт: нечего нести", cart.why == Workplace.Why.NOTHING, cart.status_line())
+	# Сундук впереди полон — так и говорит: узкое место видно.
+	var over: int = Workplace.stow(dst, IDs.I.STONE, 100000)
+	ok("сундук набит под крышку: стопки не выше предела", over > 0 and not Workplace.chest_room(dst, IDs.I.FLOWER)
+			and dst.slots[1].count == DB.item_max_stack(IDs.I.STONE), "не влезло %d" % over)
+	src.receive_item(IDs.I.FLOWER, 2)
+	await wait(2.5)
+	ok("сундук впереди полон — ждёт и говорит почему", cart.why == Workplace.Why.CHEST_FULL
+			and cart.status_line().contains("полон") and chest_count(src, IDs.I.FLOWER) == 2, cart.status_line())
+	for s in dst.slots:
+		s.take(s.count)
+	for s in src.slots:
+		s.take(s.count)
+	# Приёмник решает, что нести: кормушка берёт только лакомства.
+	remove_machine(dst.cell)
+	var feeder: WormFeeder = _place("WormFeeder", 15) as WormFeeder
+	src.receive_item(IDs.I.STONE, 5)
+	src.receive_item(IDs.I.CHERRY, 3)
+	ok("из камня и вишен кормушке подходят только вишни", WorkCart.pick(src, feeder) == IDs.I.CHERRY)
+	var fed: bool = await wait_until(func() -> bool: return feeder.food() == 3, 8.0)
+	ok("тележка довезла вишни в кормушку, камень остался", fed and chest_count(src, IDs.I.STONE) == 5
+			and chest_count(src, IDs.I.CHERRY) == 0, "в кормушке %d" % feeder.food())
+	remove_machine(src.cell)
+	await wait_until(func() -> bool: return cart.state == Workplace.St.IDLE, 5.0)
+	await wait(1.5)
+	ok("нет сундука за спиной — ждёт и говорит почему", cart.why == Workplace.Why.NO_SOURCE
+			and cart.status_line().contains("за спиной"), cart.status_line())
+
+
+# ------------------------------------------------------------------ НОЧЬ И ПЕРЕЕЗД
+
+func _night_and_move() -> void:
+	var basket: WorkBasket = World.machines.get(Vector2i(_bx + 4, _row)) as WorkBasket
+	var cart: WorkCart = World.machines.get(Vector2i(_bx + 12, _row)) as WorkCart
+	Game.time_of_day = 0.8
+	var asleep: bool = await wait_until(func() -> bool:
+		return basket.state == Workplace.St.SLEEP and cart.state == Workplace.St.SLEEP, 3.0)
+	ok("ночью работники спят", asleep and basket.status_line().contains("спит"), basket.status_line())
+	Game.time_of_day = 0.3
+	var awake: bool = await wait_until(func() -> bool: return basket.state != Workplace.St.SLEEP, 3.0)
+	ok("утром той же смены — снова за работу без новой рыбки", awake and basket.state != Workplace.St.REST)
+	var who: String = basket.worker_name()
+	var paid: int = basket.paid_day
+	basket.dismantle()
+	await wait(0.2)
+	ok("своё место снято: работник ждёт новое", Game.workers_waiting.has(WormPets.uid_of(player)) and note_has("подождёт"))
+	var kept = Game.save_state().get("workers_waiting", {})
+	ok("ждущий работник пишется в сохранение", kept is Dictionary and (kept as Dictionary).has(WormPets.uid_of(player))
+			and int(kept[WormPets.uid_of(player)][1]) == paid, str(kept))
+	var again: WorkBasket = _place("Basket", 4) as WorkBasket
+	ok("поставил новую корзину — тот же котик переехал", again.worker > 0 and again.worker_name() == who
+			and again.paid_day == paid and Game.workers_waiting.is_empty(), again.worker_name())
+
+
+# ------------------------------------------------------------------ ПОДСКАЗКИ
+
+## Цель E у рабочего места — своя: E гладит работника и говорит, чем он занят; удержание
+## место не снимает. Самые длинные подсказки влезают в плашку ПК целиком.
+func _hints() -> void:
+	var basket: WorkBasket = World.machines.get(Vector2i(_bx + 4, _row)) as WorkBasket
+	player.global_position = World.cell_to_world(Vector2i(_bx + 3, _row))
+	player.vel = Vector2.ZERO
+	select_empty_slot()
+	aim(basket.global_position)
+	await wait(0.3)
+	var tg: Dictionary = player.interact_target()
+	ok("цель E у корзины — рабочее место", String(tg.get("kind", "")) == Player.ET_WORKPLACE and tg.get("node") == basket,
+			String(tg.get("kind", "")))
+	ok("подсказка: имя работника и [X] — забрать", String(UI.hud.hint_text).begins_with("[E] — %s" % basket.worker_name())
+			and String(UI.hud.hint_text).ends_with("[X] — забрать"), "«%s»" % UI.hud.hint_text)
+	hold(KEY_E)
+	await wait(0.25)
+	ok("E гладит своего работника и говорит, чем он занят", basket._pet_t > 0.0 and note_has(basket.worker_name()))
+	await wait(Player.DISMANTLE_HOLD + 0.5)
+	release(KEY_E)
+	await wait(0.2)
+	ok("удержание E место не снимает — работник не съедет случайно", World.machines.get(Vector2i(_bx + 4, _row)) == basket
+			and basket.worker > 0)
+	aim(player.global_position + Vector2(0.0, -60.0))
+	# Длина: самое длинное имя, самый большой счёт, самые длинные причины.
+	var longest: int = 0
+	for i in Workers.NAMES.size():
+		if Workers.NAMES[i].length() > Workers.NAMES[longest].length():
+			longest = i
+	var worst: Array[String] = []
+	var cart: WorkCart = MachineBase.create("Cart") as WorkCart
+	worst.append(cart.logic_hint())
+	cart.worker = longest + 1
+	cart.moved = 9999
+	for st in [Workplace.St.WORK, Workplace.St.REST, Workplace.St.SLEEP]:
+		cart.state = int(st)
+		worst.append(cart.logic_hint())
+	cart.state = Workplace.St.IDLE
+	for w in [Workplace.Why.NO_CHEST, Workplace.Why.CHEST_FULL, Workplace.Why.NO_TARGET, Workplace.Why.NO_SOURCE,
+			Workplace.Why.NOTHING]:
+		cart.why = int(w)
+		worst.append(cart.logic_hint())
+	cart.free()
+	var twin: WorkBasket = MachineBase.create("Basket") as WorkBasket
+	worst.append(twin.logic_hint())
+	twin.worker = longest + 1
+	twin.state = Workplace.St.IDLE
+	twin.why = Workplace.Why.NOTHING
+	worst.append(twin.logic_hint())
+	twin.free()
+	var pail: FishPail = World.machines.get(Vector2i(_bx + 2, _row)) as FishPail
+	var fish0: int = pail.fish
+	for n in [Balance.PAIL_CAP - 1, Balance.PAIL_CAP]:
+		pail.fish = int(n)
+		worst.append(pail.logic_hint())
+	pail.fish = fish0
+	# Ведёрко вдали от работников: «работников нет».
+	var lone: FishPail = MachineBase.create("Pail") as FishPail
+	lone.cell = Vector2i(2, 2)
+	lone.fish = Balance.PAIL_CAP - 1
+	worst.append(lone.logic_hint())
+	ok("ведёрко вдали от работников так и говорит", lone.logic_hint().contains("работников нет")
+			and lone.lasts_line(5).contains("Работников рядом пока нет"), lone.logic_hint())
+	lone.free()
+	var cut: Array[String] = []
+	for h in worst:
+		var full: String = h + " · [X] — забрать"
+		if UI.hud._fit_text(full, UI.FONT["body"], 584.0) != full:
+			cut.append(full)
+	ok("подсказки хозяйства (%d) влезают в плашку ПК целиком" % worst.size(), cut.is_empty(), " | ".join(cut))
+
+
+# ------------------------------------------------------------------ СЕТЬ И СОХРАНЕНИЕ
+
+func _net_and_save() -> void:
+	var basket: WorkBasket = World.machines.get(Vector2i(_bx + 4, _row)) as WorkBasket
+	var pail: FishPail = World.machines.get(Vector2i(_bx + 2, _row)) as FishPail
+	basket.moved = 7
+	basket.trip_cells = Vector2i(-5, 1)
+	var twin: WorkBasket = MachineBase.create("Basket") as WorkBasket
+	var used: int = twin.apply_net_state(basket.net_state())
+	ok("запись сети корзины читается обратно", used == basket.net_state().size() and twin.worker == basket.worker
+			and twin.state == basket.state and twin.moved == 7 and twin.trip_cells == Vector2i(-5, 1)
+			and twin.owner_uid == Chest.owner_tag(basket.owner_uid), "прочитано %d из %d" % [used, basket.net_state().size()])
+	twin.free()
+	var p2: FishPail = MachineBase.create("Pail") as FishPail
+	p2.apply_net_state(pail.net_state())
+	ok("запись сети ведёрка — рыбки и хозяин", p2.fish == pail.fish and p2.owner_uid == Chest.owner_tag(pail.owner_uid),
+			"%d" % p2.fish)
+	p2.free()
+	var b3: WorkBasket = MachineBase.create("Basket") as WorkBasket
+	b3.load_state(basket.save_state())
+	ok("сохранение помнит работника, хозяина и смену оплаты", b3.worker == basket.worker and b3.owner_uid == basket.owner_uid
+			and b3.paid_day == basket.paid_day and b3.moved == 7)
+	b3.free()
+	var p3: FishPail = MachineBase.create("Pail") as FishPail
+	p3.load_state(pail.save_state())
+	ok("сохранение помнит рыбки в ведёрке", p3.fish == pail.fish and p3.owner_uid == pail.owner_uid)
+	p3.free()
+	# Команда клиента «положил рыбки»: лишнее возвращается (здесь — счёт в ведёрке не выше предела).
+	pail.net_cmd(player, FishPail.ACT_PUT, 250)
+	ok("ведёрко не переполняется", pail.fish == Balance.PAIL_CAP, "%d" % pail.fish)
+
+
+func _cleanup() -> void:
+	for dx in [2, 4, 5, 11, 12, 15]:
+		var m = World.machines.get(Vector2i(_bx + dx, _row))
+		if m != null and is_instance_valid(m):
+			if m is Workplace:
+				(m as Workplace).worker = 0
+			if m is FishPail:
+				(m as FishPail).fish = 0
+			remove_machine(Vector2i(_bx + dx, _row))
+	Game.workers_waiting.clear()
+	for n in get_tree().get_nodes_in_group("cat_mob"):
+		n.queue_free()
+	Game.time_of_day = 0.3
+	player.invuln = 0.0
+	clear_input()
