@@ -27,6 +27,21 @@ const SIZE: Vector2 = Vector2(12.0, 22.0)
 ## вытянутая рука выступают за SIZE; коллизия — SIZE). Проверяют anim_test и menu_test.
 const BOUNDS: Rect2 = Rect2(-12.0, -21.0, 24.0, 33.0)
 
+## Позы на снаряжении курорта (docs/ski.md). На санках котик сидит: тело ниже, лапки
+## вытянуты вперёд над сиденьем. На сноуборде стоит боком: лапки врозь на
+## креплениях, колени согнуты, ближняя лапка впереди для равновесия. Ноги в этих позах
+## не шагают и в полёте не болтаются. Лыжи — обычная стойка (POSE_STAND).
+## На горке доска лежит на склоне, а котик наклонён вдвое меньше (Player.RIDE_LEAN):
+## лапка ниже по склону длиннее, выше по склону — короче, обе стоят на доске.
+const POSE_STAND: int = 0
+const POSE_SIT: int = 1
+const POSE_BOARD: int = 2
+const POSE_BOARD_DOWN: int = 3   ## на доске, горка идёт вниз по ходу
+const POSE_BOARD_UP: int = 4     ## на доске, горка идёт вверх по ходу
+const SIT_DROP: float = 3.0      ## сиденье санок выше ступней на столько px — тело садится на него
+const BOARD_CROUCH: float = 2.0  ## на доске колени согнуты: тело ниже на столько px
+const BOARD_REACH: float = 1.0   ## на горке лапка ниже по склону длиннее на столько px
+
 ## Сколько вариантов у каждой части Look (Profile.Look.COLOR..PACK) в этой сборке.
 ## «Случайно» в меню выбирает только из них; индекс вне — рисуется как 0.
 const VARIANTS: PackedInt32Array = [16, 8, 5, 4]
@@ -260,7 +275,8 @@ static func random_cat_look(rng: RandomNumberGenerator) -> int:
 ##   walk   — фаза шага (Player.walk_anim), breath — фаза дыхания;
 ##   move   — доля скорости бега 0..1 (|vel.x| / Player.SPEED);
 ##   air    — в прыжке/падении (ноги врозь, рука назад);
-##   work   — копает/чинит перед собой (рука вытянута вперёд).
+##   work   — копает/чинит перед собой (рука вытянута вперёд);
+##   pose   — POSE_STAND, POSE_SIT (на санках) или POSE_BOARD* (на сноуборде): у котика.
 ## Ключи — Rect2: body (габарит фигуры), torso, helmet, visor, visor_top,
 ## visor_glint, arm, glove, backpack, tank (патрон/второй баллон), leg_back,
 ## leg_front, boot_back, boot_front, chest, chest_led; по варианту ещё crown
@@ -268,7 +284,7 @@ static func random_cat_look(rng: RandomNumberGenerator) -> int:
 ## light — Vector2, место фонаря на шлеме (есть всегда); facing — ±1.
 ## Словарь общий (кэш) и только для чтения: дополнять — через duplicate().
 static func layout(look: int, facing: int, walk: float, breath: float, move: float,
-		air: bool, work: bool) -> Dictionary:
+		air: bool, work: bool, pose: int = POSE_STAND) -> Dictionary:
 	# Голова — через resolve: шлемы 0–3 старых профилей, чужих сборок и сценариев —
 	# котик той же по счёту головы (по сети и в двойнике космонавт больше не рисуется).
 	var helm: int = resolve(look, Profile.Look.HELMET)
@@ -295,6 +311,11 @@ static func layout(look: int, facing: int, walk: float, breath: float, move: flo
 			up = -1.0 if absf(sw) < 0.5 else 0.0
 		elif sin(breath * 1.8) * idle > 0.5:
 			up = -1.0
+	if pose != POSE_STAND:
+		# Едет сидя или на доске: ноги не шагают, в полёте поза та же; дышит — только стоя на месте.
+		stride = 0
+		air = false
+		up = -1.0 if sin(breath * 1.8) * idle > 0.5 else 0.0
 	var feet: float = SIZE.y * 0.5
 	# Корпус кренится на 1 px в сторону ведущей ноги: вес переносится.
 	var lean: float = float(stride) if not air else 0.0
@@ -312,12 +333,12 @@ static func layout(look: int, facing: int, walk: float, breath: float, move: flo
 		b_lift = 1.0
 	var f: int = -1 if facing < 0 else 1
 	# Раскладка целочисленная: поз немного, их раскладки кэшируются.
-	var key: int = (helm << 4) | (acc << 8) | (pack << 12) | ((f + 1) << 16) 			| ((0 if air else stride + 1) << 18) | (int(up < 0.0) << 20) | (int(air) << 21) | (int(work) << 22)
+	var key: int = (helm << 4) | (acc << 8) | (pack << 12) | ((f + 1) << 16) 			| ((0 if air else stride + 1) << 18) | (int(up < 0.0) << 20) | (int(air) << 21) | (int(work) << 22) | (pose << 23)
 	var hit: Variant = _cache.get(key)
 	if hit != null:
 		return hit
 	if helm >= CAT_HEAD0:
-		var cl: Dictionary = _cat_layout(helm, pack, f, stride, up, air, work)
+		var cl: Dictionary = _cat_layout(helm, pack, f, stride, up, air, work, pose)
 		cl.make_read_only()
 		if _cache.size() >= CACHE_MAX:
 			_cache.clear()
@@ -544,11 +565,14 @@ static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictiona
 ## (завиток), arm_back, eye_b, eye_f. Чиби-пропорции рисунка: голова 14×11 —
 ## почти половина роста, тело 8×10, короткие лапки, хвост завитком вверх.
 static func _cat_layout(head: int, pack: int, f: int, stride: int, up: float, air: bool,
-		work: bool) -> Dictionary:
+		work: bool, pose: int = POSE_STAND) -> Dictionary:
 	var feet: float = SIZE.y * 0.5
-	var hy: float = -15.0 + up         # верх головы
+	# Сидит на санках или присел на доске: голова, тело и хвост ниже на drop.
+	var board: bool = pose == POSE_BOARD or pose == POSE_BOARD_DOWN or pose == POSE_BOARD_UP
+	var drop: float = SIT_DROP if pose == POSE_SIT else (BOARD_CROUCH if board else 0.0)
+	var hy: float = -15.0 + up + drop  # верх головы
 	var by: float = hy + 10.0          # верх тела
-	var leg: float = 4.0               # верх лапок
+	var leg: float = 4.0 + drop        # верх лапок (сидя — низ тела на сиденье)
 	var fx: float = float(stride)
 	var bx: float = -float(stride)
 	var fl: float = 1.0 if stride > 0 else 0.0
@@ -598,16 +622,35 @@ static func _cat_layout(head: int, pack: int, f: int, stride: int, up: float, ai
 		lay["antenna"] = _mirror_all([Rect2(-2.0, hy - 3.0, 1.0, 3.0), Rect2(1.0, hy - 3.0, 1.0, 3.0)], f)
 		lay["antenna_tip"] = mirror(Rect2(-3.0, hy - 5.0, 2.0, 2.0), f)
 		lay["antenna_tip2"] = mirror(Rect2(1.0, hy - 5.0, 2.0, 2.0), f)
-	lay["tail"] = _mirror_all([Rect2(-6.0, 1.0 + up, 2.0, 2.0), Rect2(-8.0, -1.0 + up, 2.0, 3.0),
-			Rect2(-9.0, -4.0 + up, 2.0, 3.0), Rect2(-8.0, -5.0 + up, 2.0, 1.0)], f)
+	var ty: float = up + drop
+	lay["tail"] = _mirror_all([Rect2(-6.0, 1.0 + ty, 2.0, 2.0), Rect2(-8.0, -1.0 + ty, 2.0, 3.0),
+			Rect2(-9.0, -4.0 + ty, 2.0, 3.0), Rect2(-8.0, -5.0 + ty, 2.0, 1.0)], f)
 	lay["torso"] = mirror(Rect2(-4.0, by, 8.0, leg - by + 1.0), f)
 	lay["chest"] = mirror(Rect2(0.0, by, 4.0, 2.0), f)
 	lay["chest_led"] = mirror(Rect2(1.0, by, 1.0, 1.0), f)   # бубенчик на ошейнике
-	# Ножки в профиль: ступни носками вперёд (на клетку длиннее вперёд).
-	lay["leg_back"] = mirror(Rect2(-3.0 + bx, leg, 3.0, feet - leg - bl), f)
-	lay["boot_back"] = mirror(Rect2(-3.0 + bx, feet - 2.0 - bl, 4.0, 2.0), f)
-	lay["leg_front"] = mirror(Rect2(0.0 + fx, leg, 3.0, feet - leg - fl), f)
-	lay["boot_front"] = mirror(Rect2(0.0 + fx, feet - 2.0 - fl, 4.0, 2.0), f)
+	if pose == POSE_SIT:
+		# Сидит: лапки вытянуты вперёд над сиденьем, дальняя — на пиксель выше и дальше.
+		lay["leg_back"] = mirror(Rect2(1.0, leg - 3.0, 8.0, 3.0), f)
+		lay["boot_back"] = mirror(Rect2(7.0, leg - 3.0, 2.0, 3.0), f)
+		lay["leg_front"] = mirror(Rect2(0.0, leg - 2.0, 8.0, 3.0), f)
+		lay["boot_front"] = mirror(Rect2(6.0, leg - 2.0, 2.0, 3.0), f)
+	elif board:
+		# Стойка сноубордиста: лапки врозь, каждая на своём креплении доски, носками к зрителю.
+		var reach: float = 0.0
+		if pose == POSE_BOARD_DOWN:
+			reach = BOARD_REACH
+		elif pose == POSE_BOARD_UP:
+			reach = -BOARD_REACH
+		lay["leg_back"] = mirror(Rect2(-5.0, leg, 3.0, feet - reach - leg), f)
+		lay["boot_back"] = mirror(Rect2(-5.0, feet - reach - 2.0, 3.0, 2.0), f)
+		lay["leg_front"] = mirror(Rect2(2.0, leg, 3.0, feet + reach - leg), f)
+		lay["boot_front"] = mirror(Rect2(2.0, feet + reach - 2.0, 3.0, 2.0), f)
+	else:
+		# Ножки в профиль: ступни носками вперёд (на клетку длиннее вперёд).
+		lay["leg_back"] = mirror(Rect2(-3.0 + bx, leg, 3.0, feet - leg - bl), f)
+		lay["boot_back"] = mirror(Rect2(-3.0 + bx, feet - 2.0 - bl, 4.0, 2.0), f)
+		lay["leg_front"] = mirror(Rect2(0.0 + fx, leg, 3.0, feet - leg - fl), f)
+		lay["boot_front"] = mirror(Rect2(0.0 + fx, feet - 2.0 - fl, 4.0, 2.0), f)
 	# Лапки (отзыв ребёнка: «руки странно выглядят»): ближняя — пухлая, свисает от
 	# плеча и качается в такт шагу, внизу подушечка; дальняя — за телом, видна краем.
 	# Как на рисунке ребёнка: лапки свисают по бокам тела, а не полоской по животу.
@@ -615,6 +658,12 @@ static func _cat_layout(head: int, pack: int, f: int, stride: int, up: float, ai
 		lay["arm"] = mirror(Rect2(2.0, by + 2.0, 5.0, 2.0), f)
 		lay["glove"] = mirror(Rect2(7.0, by + 1.0, 2.0, 4.0), f)
 		lay["arm_over"] = true
+	elif board:
+		# Ближняя лапка впереди и чуть ниже плеча — держит равновесие.
+		lay["arm"] = mirror(Rect2(3.0, by + 3.0, 4.0, 2.0), f)
+		lay["glove"] = mirror(Rect2(7.0, by + 3.0, 2.0, 3.0), f)
+		lay["arm_over"] = true
+		lay["arm_back"] = mirror(Rect2(-7.0, by + 1.0, 3.0, 6.0), f)
 	else:
 		var ax: float = -1.0 if air else float(stride)
 		lay["arm"] = mirror(Rect2(4.0 + ax, by + 1.0, 3.0, 4.0), f)

@@ -301,6 +301,7 @@ func _run() -> void:
 				player.set("vel", Vector2(260.0, -120.0))
 				player.set("on_ground", false)
 				player.set("_ski_air", true)
+				player.set("_rode_snow", true)   # в воздух поставлен кодом: «слетел со снега»
 				player.set("ski_trick", 0.3)
 				player.set_physics_process(false)
 			player.call("queue_redraw")

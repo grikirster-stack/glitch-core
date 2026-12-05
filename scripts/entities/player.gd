@@ -561,14 +561,24 @@ func on_snow() -> bool:
 	return false
 
 
+## С предметом для катания в руке последней опорой под ногами был снег: в прыжке и в
+## полёте с трамплина котик остаётся на санках. Прыжок с земли или камня — обычный:
+## иначе котик с санками в руке садился бы на них в воздухе при каждом прыжке.
+var _rode_snow: bool = false
+
+
 ## Рисовать доску под ногами и не шагать: предмет для катания в руке, а под ногами снег
-## или пусто (летим). Считается у всех — и у марионетки (предмет в руке из сети).
+## или пусто после снега (летим). Считается у всех — и у марионетки (предмет в руке из сети).
 func ski_pose() -> bool:
 	if ski_gear() == 0 or gliding or sleeping or hiding or in_water() or riding >= 0 or net_ride:
 		return false
 	if on_snow():
+		_rode_snow = true
 		return true
-	return World.get_tile_v(World.world_to_cell(foot_point() + Vector2(0.0, 3.0))) == IDs.T.AIR
+	if World.get_tile_v(World.world_to_cell(foot_point() + Vector2(0.0, 3.0))) != IDs.T.AIR:
+		_rode_snow = false
+		return false
+	return _rode_snow
 
 
 ## Середина ступней в мировых px.
@@ -3637,9 +3647,13 @@ func respawn_at(pos: Vector2) -> void:
 ## и его позе; отдельно от _draw, чтобы anim_test проверял ровно то, что рисуется.
 ## Ключи — см. Avatar.layout: body, torso, helmet, visor*, arm, glove, backpack,
 ## tank, leg_*, boot_* — Rect2; light — Vector2 (место фонаря на шлеме).
-func body_layout() -> Dictionary:
+## ride — на чём едет (ride_gear()); −1 — узнать самому.
+func body_layout(ride: int = -1) -> Dictionary:
 	var air: bool = (not on_ground and not hiding and absf(vel.y) > 40.0) or gliding
-	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, _breath, absf(vel.x) / SPEED, air, _works_ahead())
+	if ride < 0:
+		ride = ride_gear()
+	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, _breath, absf(vel.x) / SPEED, air,
+			_works_ahead(), ride_stance(ride))
 	if crouch > 0.0:
 		lay = lay.duplicate()
 		Avatar.squash(lay)
@@ -3663,32 +3677,29 @@ func _draw() -> void:
 		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
-	var lay: Dictionary = body_layout()
 	# Сон: котик лежит на боку — тот же рисунок, повёрнутый на четверть оборота
 	# головой вперёд (пиксели остаются пикселями). Валится с ног — плавно.
 	var lie: float = sleep_anim
-	var ride: int = 0
+	# Едет на санках, лыжах или доске (docs/ski.md): предмет под лапами и своя поза —
+	# на санках сидит, на доске стоит боком.
+	var ride: int = ride_gear() if lie <= 0.0 else 0
+	var lay: Dictionary = body_layout(ride)
 	var shifted: bool = false
 	if lie > 0.0:
 		var e: float = lie * lie * (3.0 - 2.0 * lie)
 		draw_set_transform(Vector2(0.0, 5.0 * e).round(), float(facing) * PI * 0.5 * e, Vector2.ONE)
 	else:
-		# Горка (docs/ski.md): тело стоит на склоне углом — рисунок опускаем, чтобы лапы
-		# (и санки) стояли на снегу. Сноуборд в полёте после трамплина крутит сальто.
-		ride = ski_gear() if ski_pose() else 0
-		var sink: float = roundf(World.slope_sink(foot_point())) if on_ground else 0.0
-		var spin: float = 0.0
-		if ride == IDs.I.SNOWBOARD and not on_ground and ski_trick > 0.0 and ski_trick < SKI_FLIP_TIME:
-			spin = -float(facing) * TAU * (ski_trick / SKI_FLIP_TIME)
-		if sink > 0.0 or spin != 0.0:
-			draw_set_transform(Vector2(0.0, sink), spin, Vector2.ONE)
+		var xf: Transform2D = ride_xform(ride)
+		if xf != Transform2D.IDENTITY:
+			draw_set_transform_matrix(xf)
 			shifted = true
 		if not hiding and has_elytra():
 			_draw_elytra(lay)
 	Avatar.draw(self, lay, look, {"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath,
 			"outfit": BiomeStyle.outfit(World.biome)})   # в Снегу — ушанка и варежки (BiomeStyle)
 	if ride != 0:
-		_draw_ski_gear(ride)
+		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
+		_draw_ski_gear(ride, slope_angle() - ride_lean(ride))
 	if lie > 0.0 or tired():
 		_draw_sleepy_eyes(lay, lie > 0.5)
 	if shifted:
@@ -3754,9 +3765,68 @@ func _z_glyph(p: Vector2, s: float, c: Color) -> void:
 const SKI_FLIP_TIME: float = 0.7
 
 
-## Санки, лыжи или сноуборд под лапами — по склону наклонены вместе с горкой. Пиксельные
-## прямоугольники и многоугольники цвета предмета (как иконка в рюкзаке).
-func _draw_ski_gear(id: int) -> void:
+## На чём котик сейчас едет: санки, лыжи или сноуборд под лапами (IDs.I.*), 0 — идёт пешком.
+func ride_gear() -> int:
+	return ski_gear() if ski_pose() else 0
+
+
+## Поза на снаряжении (docs/ski.md): на санках котик сидит, на сноуборде стоит боком
+## (на горке лапка ниже по склону длиннее), на лыжах и пешком — обычная стойка.
+func ride_stance(ride: int) -> int:
+	match ride:
+		IDs.I.SLED:
+			return Avatar.POSE_SIT
+		IDs.I.SNOWBOARD:
+			var down: int = World.slope_down_dir(foot_point()) if on_ground else 0
+			if down == 0:
+				return Avatar.POSE_BOARD
+			return Avatar.POSE_BOARD_DOWN if down == facing else Avatar.POSE_BOARD_UP
+	return Avatar.POSE_STAND
+
+
+## На горке санки и доска лежат на склоне, а котик на них наклоняется по ходу только на
+## эту долю угла горки: с большой головой полный наклон читается как падение носом вниз.
+const RIDE_LEAN: float = 0.5
+
+
+## Наклон рисунка котика на горке, рад: на санках он сидит, на доске лапки в креплениях —
+## клонится вместе с ними. Лыжник стоит прямо, наклонены только лыжи.
+func ride_lean(ride: int) -> float:
+	if ride == IDs.I.SLED or ride == IDs.I.SNOWBOARD:
+		return slope_angle() * RIDE_LEAN
+	return 0.0
+
+
+## Наклон горки под лапами, рад: ◣ (спуск вправо) — нос вниз вправо, ◢ — влево; 0 — ровно
+## или в воздухе.
+func slope_angle() -> float:
+	if not on_ground:
+		return 0.0
+	return PI * 0.25 * float(World.slope_down_dir(foot_point()))
+
+
+## Преобразование рисунка на горке и в сальто (docs/ski.md). Тело стоит на склоне углом —
+## рисунок опущен к снегу, чтобы лапы и снаряжение стояли на нём. На санках и доске котик
+## ещё и наклонён по ходу (ride_lean) вокруг середины ступней. Сноуборд в полёте после
+## трамплина крутит сальто вокруг середины тела. Тем же преобразованием рисуется огонёк
+## переклички (NetTeam.RollcallLamp). ride — ride_gear(); −1 — узнать самому.
+func ride_xform(ride: int = -1) -> Transform2D:
+	if ride < 0:
+		ride = ride_gear()
+	var sink: float = roundf(World.slope_sink(foot_point())) if on_ground else 0.0
+	if ride == IDs.I.SNOWBOARD and not on_ground and ski_trick > 0.0 and ski_trick < SKI_FLIP_TIME:
+		return Transform2D(-float(facing) * TAU * (ski_trick / SKI_FLIP_TIME), Vector2(0.0, sink))
+	var tilt: float = ride_lean(ride)
+	if tilt == 0.0:
+		return Transform2D(0.0, Vector2(0.0, sink))
+	var pivot: Vector2 = Vector2(0.0, SIZE.y * 0.5)
+	return Transform2D(tilt, pivot + Vector2(0.0, sink) - pivot.rotated(tilt))
+
+
+## Санки, лыжи или сноуборд под лапами. ang — наклон предмета относительно рисунка, рад:
+## угол горки без наклона самого рисунка (ride_lean). Пиксельные прямоугольники цвета
+## предмета (как иконка в рюкзаке).
+func _draw_ski_gear(id: int, ang: float) -> void:
 	var col: Color = DB.item_color(id)
 	var dark: Color = col.darkened(0.35)
 	var hi: Color = col.lightened(0.3)
@@ -3764,11 +3834,6 @@ func _draw_ski_gear(id: int) -> void:
 	var out: Color = DB.ICON_OUT
 	var f: float = float(facing)
 	var foot: float = SIZE.y * 0.5
-	# Наклон горки под ногами: ◢ — нос доски вверх вправо, ◣ — влево.
-	var ang: float = 0.0
-	if on_ground:
-		var sd: int = World.slope_down_dir(foot_point())
-		ang = PI * 0.25 * float(sd)
 	var parts: Array = []   # [x0, y0, w, h, цвет] в осях доски: x вдоль хода, y вниз от ступней
 	match id:
 		IDs.I.SLED:

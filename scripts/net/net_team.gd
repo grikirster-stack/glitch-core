@@ -379,4 +379,7 @@ class RollcallLamp extends Node2D:
 		var p: Player = get_parent() as Player
 		if _state == NetTeam.Lamp.OFF or p == null:
 			return
+		# На санках и доске рисунок героя опущен и наклонён — огонёк остаётся на макушке.
+		draw_set_transform_matrix(p.ride_xform())
 		Avatar.draw_rollcall(self, p.body_layout(), _state == NetTeam.Lamp.GREEN)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
