@@ -40,6 +40,10 @@ const SKILL_BUY_W: float = 124.0
 ## Высота окна навыков в две колонки, px: четыре строки по 70 и три зазора по 6. Вся
 ## страница — не выше DESIGN_H.
 const SKILL_ROWS_H2: float = 300.0
+## Одна колонка: окно навыков не ниже этого, а выше — сколько даёт экран. Остальное на
+## странице (заголовок, рыбки, строка итога, «Назад», поля подложки) — SKILL_CHROME_H.
+const SKILL_ROWS_MIN: float = 300.0
+const SKILL_CHROME_H: float = 200.0
 const BUTTON_H: float = MainMenu.BUTTON_H
 const ACCENT: Color = MainMenu.ACCENT
 const DIM: Color = Color(0.72, 0.78, 0.88)
@@ -109,6 +113,8 @@ func apply_scale(f: float) -> void:
 	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	root.position = Vector2.ZERO
 	root.size = get_viewport().get_visible_rect().size / f
+	if skills_box != null and skills_box.visible:
+		_fit_skills()   # окно повернули или растянули, пока открыты навыки
 
 
 func is_open() -> bool:
@@ -471,8 +477,16 @@ func skills_two_columns() -> bool:
 func _fit_skills() -> void:
 	var two: bool = skills_two_columns()
 	skills_grid.columns = 2 if two else 1
-	skills_scroll.custom_minimum_size = Vector2(SKILL_COL_W * 2.0 + SKILL_GAP, SKILL_ROWS_H2) if two \
-			else Vector2(maxf(COL_W, SKILL_COL_W), 300.0)
+	if two:
+		skills_scroll.custom_minimum_size = Vector2(SKILL_COL_W * 2.0 + SKILL_GAP, SKILL_ROWS_H2)
+		return
+	# Одна колонка — узкое высокое окно. Окно навыков занимает всю свободную высоту
+	# экрана: раньше оно было 300 px, и четыре навыка из восьми прятались за прокруткой
+	# посреди пустого экрана. Все строки влезли — прокрутки нет вовсе.
+	var free_h: float = root.size.y - 2.0 * UI.PANEL_MARGIN - SKILL_CHROME_H
+	var rows_h: float = skills_grid.get_combined_minimum_size().y + 8.0   # запас: низ последней строки не под кнопкой
+	skills_scroll.custom_minimum_size = Vector2(maxf(COL_W, SKILL_COL_W),
+			clampf(rows_h, SKILL_ROWS_MIN, maxf(SKILL_ROWS_MIN, free_h)))
 
 
 ## Подписи навыков: уровень звёздочками, что даёт сейчас и дальше, цена.
@@ -510,6 +524,7 @@ func refresh_skills() -> void:
 		skills_button.text = "Навыки котика (рыбок: %d)" % fish
 	# Пустая строка итога покупки места не занимает: на телефоне оно нужно четвёртому ряду.
 	skills_status.visible = skills_status.text != ""
+	_fit_skills()   # подписи сменились — высота строк тоже
 
 
 ## Купить следующий уровень навыка id: рыбки — из профиля, навык — своему герою сразу;

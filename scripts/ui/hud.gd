@@ -903,7 +903,9 @@ func _compute_hint(_pos: Vector2) -> String:
 		# Телефон: пустой ящик забирает плашка, открывает кнопка [E] — как у сундука.
 		if tg["node"].has_method("chest_hint"):
 			if UI.touch_on:
-				return _pickup_or(String(tg["node"].chest_hint()), tg["node"])
+				var box_hint: String = String(tg["node"].touch_hint()) if tg["node"].has_method("touch_hint") \
+						else String(tg["node"].chest_hint())
+				return _pickup_or(box_hint, tg["node"])
 			return String(tg["node"].chest_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")
 		return HINT_CHEST_PICKUP if _can_show_pickup(tg["node"]) else HINT_CHEST
 	if kind == player.ET_BED:

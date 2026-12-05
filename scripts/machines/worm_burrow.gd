@@ -501,15 +501,16 @@ func logic_hint() -> String:
 			return "[E] — надеть на червя: %s" % DB.item_name(sel.id).to_lower()
 		if sel.id == IDs.I.WORM_SCALE and decor < Balance.PET_DECOR_MAX:
 			return "[E] — украсить нору чешуйкой: %s" % String(WormPets.DECOR[decor])
-	var tail: String = "дома, рейсов: %d" % trips
+	# Состояние — в самой фразе, без « · »: телефон показывает подсказку только до точки-
+	# разделителя, и «ждёт: ящик полон» там пропадало.
 	match state:
 		St.AWAY:
-			tail = "в рейсе, ещё %d с" % int(ceil((1.0 - progress) * WormPets.trip_time(trip_layer)))
+			return "[E] — %s в рейсе, ещё %d с" % [worm_name(), int(ceil((1.0 - progress) * WormPets.trip_time(trip_layer)))]
 		St.SLEEP:
-			tail = "спит: кормушка пуста"
+			return "[E] — %s спит: кормушка пуста" % worm_name()
 		St.WAIT:
-			tail = "ждёт: %s" % _why_text()
-	return "[E] — погладить: %s · %s" % [worm_name(), tail]
+			return "[E] — %s ждёт: %s" % [worm_name(), _why_text()]
+	return "[E] — погладить: %s · дома, рейсов: %d" % [worm_name(), trips]
 
 
 ## Нору с червём не забрать: сначала переезд.

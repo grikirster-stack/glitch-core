@@ -164,6 +164,10 @@ func _work() -> void:
 	await wait(0.3)
 	ok("ПКМ по ящику: образец — медная руда", box.wanted() == IDs.I.COPPER_ORE, DB.item_name(box.wanted()))
 	ok("подсказка ящика говорит, что носить", String(UI.hud.hint_text).contains("медная руда"), "«%s»" % UI.hud.hint_text)
+	# Телефон режет подсказку по « · » и прячет «ПКМ»: у ящика для него своя фраза.
+	var phone: String = String(UI.hud._touch_hint(box.touch_hint()))
+	ok("телефону ящик называет образец и как его сменить", phone == box.touch_hint() and phone.contains("медная руда")
+			and phone.contains("«Строить»"), "«%s»" % phone)
 	left = await wait_until(func() -> bool: return home.state == WormBurrow.St.AWAY, Balance.PET_REST + 3.0)
 	home._timer = 0.2
 	back = await wait_until(func() -> bool: return home.state == WormBurrow.St.HOME, 2.0)
@@ -181,6 +185,8 @@ func _work() -> void:
 		return home.state == WormBurrow.St.WAIT and home.why == WormBurrow.Why.BOX_FULL, Balance.PET_REST + 3.0)
 	ok("ящик полон — червь ждёт и не ест", waits and feeder.food() == food0 and home.logic_hint().contains("полон"),
 			home.logic_hint())
+	ok("и на телефоне видно, чего он ждёт", String(UI.hud._touch_hint(home.logic_hint())).contains("полон"),
+			"«%s»" % String(UI.hud._touch_hint(home.logic_hint())))
 	for i in box.slots.size():
 		box.slots[i].id = int(keep[i][0])
 		box.slots[i].count = int(keep[i][1])
