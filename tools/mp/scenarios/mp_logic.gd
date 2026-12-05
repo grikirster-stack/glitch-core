@@ -10,7 +10,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Пакет 3: огонёк → кнопка → защёлка → задержка 0,5 с → пианино. Хост жмёт кнопку: у
 ## клиента защёлка включилась (свой такт и net_state хоста), за ней луч, через задержку
 ## мяукнуло пианино клиента. E хоста по защёлке — у клиента выключена сразу (счётчик E).
-## Тетрадь схем: призрак клиента настраивает постройку у хоста (InvOp.SETUP); схема
+## Тетрадь схем: призрак клиента настраивает постройку у хоста (InvOp.SETUP), а выученный
+## нейрон из схемы — ещё и веса с порогом (те же команды, что у окна нейрона); схема
 ## клиента «В мир» — у хоста в тетради мира и обратно у клиента (Msg.SCHEME_UP / SCHEMES).
 ## Пакет 4: окно нейрона у клиента — вес и урок командой InvOp.NEURON, считает хост; веса,
 ## порог и «горит» — у клиента по net_state.
@@ -128,6 +129,13 @@ func run_host() -> void:
 			"веса %s, порог %d, уроков %d" % [str(Array(nr.weights)) if nr != null else "-",
 					nr.threshold if nr != null else -99, nr.lessons if nr != null else -1])
 	await barrier("neuron_done")
+	# Схема с выученным нейроном (код из каталога): призрак клиента поворачивает нейрон и
+	# кладёт в него веса и порог теми же командами, что окно.
+	ok("хост: призрак клиента настроил нейрон — носик вниз, веса и порог из схемы", await wait_until(func() -> bool:
+		return nr != null and nr.dir == 1 and Array(nr.weights) == [2, -3, 1, 4] and nr.threshold == 3, 6.0),
+			"носик %d, веса %s, порог %d" % [nr.dir if nr != null else -1,
+					str(Array(nr.weights)) if nr != null else "-", nr.threshold if nr != null else -99])
+	await barrier("neuron_ghost")
 	await barrier("done")
 	share_clear(["logic"])
 	finish()
@@ -224,6 +232,12 @@ func run_client(_i: int) -> void:
 			return nr.weights[2] == 3 and nr.threshold == 0 and nr.lessons == 1 and nr.firing, 5.0),
 				"веса %s, порог %d" % [str(Array(nr.weights)), nr.threshold])
 	await barrier("neuron_done")
+	if nr != null:
+		GhostPlan.setup_cell(nc, 1, Neuron.pack(PackedInt32Array([2, -3, 1, 4]), 3))
+		ok("c0: выученный нейрон из схемы вернулся в net_state", await wait_until(func() -> bool:
+			return nr.dir == 1 and Array(nr.weights) == [2, -3, 1, 4] and nr.threshold == 3, 6.0),
+				"носик %d, веса %s, порог %d" % [nr.dir, str(Array(nr.weights)), nr.threshold])
+	await barrier("neuron_ghost")
 	await barrier("done")
 	finish()
 
