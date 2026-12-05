@@ -38,9 +38,14 @@ const POSE_SIT: int = 1
 const POSE_BOARD: int = 2
 const POSE_BOARD_DOWN: int = 3   ## на доске, горка идёт вниз по ходу
 const POSE_BOARD_UP: int = 4     ## на доске, горка идёт вверх по ходу
+const POSE_BOARD_GRAB: int = 5   ## трюк на доске — грэб: лапки поджаты, ближняя лапка держит доску
+const POSE_SKI_SPLIT: int = 6    ## трюк на лыжах — «ножницы»: одна лапка вперёд и выше, другая назад
 const SIT_DROP: float = 3.0      ## сиденье санок выше ступней на столько px — тело садится на него
 const BOARD_CROUCH: float = 2.0  ## на доске колени согнуты: тело ниже на столько px
 const BOARD_REACH: float = 1.0   ## на горке лапка ниже по склону длиннее на столько px
+const GRAB_TUCK: float = 4.0     ## в грэбе лапки поджаты: тело ниже на столько px
+const SPLIT_LIFT: float = 2.0    ## в «ножницах» передняя лапка выше задней на столько px
+const STANCE_X: float = 3.5      ## на доске и в «ножницах» середина лапки — на столько px от оси
 
 ## Сколько вариантов у каждой части Look (Profile.Look.COLOR..PACK) в этой сборке.
 ## «Случайно» в меню выбирает только из них; индекс вне — рисуется как 0.
@@ -276,7 +281,8 @@ static func random_cat_look(rng: RandomNumberGenerator) -> int:
 ##   move   — доля скорости бега 0..1 (|vel.x| / Player.SPEED);
 ##   air    — в прыжке/падении (ноги врозь, рука назад);
 ##   work   — копает/чинит перед собой (рука вытянута вперёд);
-##   pose   — POSE_STAND, POSE_SIT (на санках) или POSE_BOARD* (на сноуборде): у котика.
+##   pose   — POSE_STAND, POSE_SIT (на санках), POSE_BOARD* (на сноуборде) или
+##            POSE_SKI_SPLIT (трюк на лыжах): у котика.
 ## Ключи — Rect2: body (габарит фигуры), torso, helmet, visor, visor_top,
 ## visor_glint, arm, glove, backpack, tank (патрон/второй баллон), leg_back,
 ## leg_front, boot_back, boot_front, chest, chest_led; по варианту ещё crown
@@ -568,8 +574,15 @@ static func _cat_layout(head: int, pack: int, f: int, stride: int, up: float, ai
 		work: bool, pose: int = POSE_STAND) -> Dictionary:
 	var feet: float = SIZE.y * 0.5
 	# Сидит на санках или присел на доске: голова, тело и хвост ниже на drop.
-	var board: bool = pose == POSE_BOARD or pose == POSE_BOARD_DOWN or pose == POSE_BOARD_UP
-	var drop: float = SIT_DROP if pose == POSE_SIT else (BOARD_CROUCH if board else 0.0)
+	var grab: bool = pose == POSE_BOARD_GRAB
+	var board: bool = pose == POSE_BOARD or pose == POSE_BOARD_DOWN or pose == POSE_BOARD_UP or grab
+	var drop: float = 0.0
+	if pose == POSE_SIT:
+		drop = SIT_DROP
+	elif grab:
+		drop = GRAB_TUCK
+	elif board:
+		drop = BOARD_CROUCH
 	var hy: float = -15.0 + up + drop  # верх головы
 	var by: float = hy + 10.0          # верх тела
 	var leg: float = 4.0 + drop        # верх лапок (сидя — низ тела на сиденье)
@@ -645,6 +658,12 @@ static func _cat_layout(head: int, pack: int, f: int, stride: int, up: float, ai
 		lay["boot_back"] = mirror(Rect2(-5.0, feet - reach - 2.0, 3.0, 2.0), f)
 		lay["leg_front"] = mirror(Rect2(2.0, leg, 3.0, feet + reach - leg), f)
 		lay["boot_front"] = mirror(Rect2(2.0, feet + reach - 2.0, 3.0, 2.0), f)
+	elif pose == POSE_SKI_SPLIT:
+		# «Ножницы» лыжника: задняя лапка отведена назад, передняя вынесена вперёд и выше.
+		lay["leg_back"] = mirror(Rect2(-5.0, leg, 3.0, feet - leg), f)
+		lay["boot_back"] = mirror(Rect2(-5.0, feet - 2.0, 4.0, 2.0), f)
+		lay["leg_front"] = mirror(Rect2(2.0, leg, 3.0, feet - SPLIT_LIFT - leg), f)
+		lay["boot_front"] = mirror(Rect2(2.0, feet - SPLIT_LIFT - 2.0, 4.0, 2.0), f)
 	else:
 		# Ножки в профиль: ступни носками вперёд (на клетку длиннее вперёд).
 		lay["leg_back"] = mirror(Rect2(-3.0 + bx, leg, 3.0, feet - leg - bl), f)
@@ -658,7 +677,13 @@ static func _cat_layout(head: int, pack: int, f: int, stride: int, up: float, ai
 		lay["arm"] = mirror(Rect2(2.0, by + 2.0, 5.0, 2.0), f)
 		lay["glove"] = mirror(Rect2(7.0, by + 1.0, 2.0, 4.0), f)
 		lay["arm_over"] = true
-	elif board:
+	elif grab:
+		# Грэб: ближняя лапка тянется вниз между лапками и держит доску за край.
+		lay["arm"] = mirror(Rect2(-1.0, by + 4.0, 3.0, feet - 2.0 - (by + 4.0)), f)
+		lay["glove"] = mirror(Rect2(-1.0, feet - 2.0, 3.0, 2.0), f)
+		lay["arm_over"] = true
+		lay["arm_back"] = mirror(Rect2(-7.0, by + 1.0, 3.0, 6.0), f)
+	elif board or pose == POSE_SKI_SPLIT:
 		# Ближняя лапка впереди и чуть ниже плеча — держит равновесие.
 		lay["arm"] = mirror(Rect2(3.0, by + 3.0, 4.0, 2.0), f)
 		lay["glove"] = mirror(Rect2(7.0, by + 3.0, 2.0, 3.0), f)

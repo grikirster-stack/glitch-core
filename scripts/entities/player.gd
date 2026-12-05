@@ -271,6 +271,8 @@ func _physics_process(delta: float) -> void:
 	var prev_phase: float = walk_anim
 	# На санках и лыжах ноги не шагают — едем (docs/ski.md), под ними шуршит снег.
 	var ride_pose: bool = ski_pose()
+	if net_role == NetRole.PROXY:
+		_tick_trick_view(dt, ride_pose)
 	if not ride_pose:
 		walk_anim += absf(vel.x) * dt * 0.08
 	_breath += dt * (2.0 if absf(vel.x) > 10.0 else 1.0)
@@ -3699,7 +3701,7 @@ func _draw() -> void:
 			"outfit": BiomeStyle.outfit(World.biome)})   # в Снегу — ушанка и варежки (BiomeStyle)
 	if ride != 0:
 		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
-		_draw_ski_gear(ride, slope_angle() - ride_lean(ride))
+		_draw_ski_gear(ride, slope_angle() - ride_lean(ride), ride == IDs.I.SKIS and tricking())
 	if lie > 0.0 or tired():
 		_draw_sleepy_eyes(lay, lie > 0.5)
 	if shifted:
@@ -3761,8 +3763,11 @@ func _z_glyph(p: Vector2, s: float, c: Color) -> void:
 	draw_rect(Rect2(p + Vector2(0.0, s - 1.0), Vector2(s, 1.0)), c)
 
 
-## Сальто сноуборда после трамплина: один оборот за столько секунд (рисунок).
+## Трюк в полёте длится столько секунд с отрыва (рисунок): сноуборд за это время делает
+## один оборот сальто с грэбом, лыжник держит «ножницы».
 const SKI_FLIP_TIME: float = 0.7
+## «Ножницы» лыжника: лыжи разведены на столько радиан — передняя носом вверх, задняя вниз.
+const SKI_SPLIT_ANGLE: float = 0.6
 
 
 ## На чём котик сейчас едет: санки, лыжи или сноуборд под лапами (IDs.I.*), 0 — идёт пешком.
@@ -3770,13 +3775,41 @@ func ride_gear() -> int:
 	return ski_gear() if ski_pose() else 0
 
 
+## Идёт трюк в полёте (docs/ski.md): слетел с трамплина или с разгона — SKI_FLIP_TIME с
+## отрыва сноуборд крутит сальто с грэбом, а лыжник делает «ножницы». Сел — трюк кончился.
+func tricking() -> bool:
+	return not on_ground and ski_trick > 0.0 and ski_trick < SKI_FLIP_TIME
+
+
+## Время трюка у героя, которого этот процесс не считает сам (марионетка, прокси хоста).
+## По сети идут позиция, скорость и «на земле», а трюк каждый показывает сам, по тому же
+## правилу, что и владелец: слетел со снега быстрее бега — трюк пошёл, сел — кончился.
+var _view_ground: bool = true
+
+
+func _tick_trick_view(dt: float, ride_pose: bool) -> void:
+	if on_ground or not ride_pose:
+		_ski_air = false
+		ski_trick = 0.0
+	elif _view_ground and absf(vel.x) > SPEED:
+		_ski_air = true
+	_view_ground = on_ground
+	if _ski_air:
+		ski_trick += dt
+
+
 ## Поза на снаряжении (docs/ski.md): на санках котик сидит, на сноуборде стоит боком
-## (на горке лапка ниже по склону длиннее), на лыжах и пешком — обычная стойка.
+## (на горке лапка ниже по склону длиннее, в сальто — грэб), на лыжах — обычная стойка,
+## в трюке — «ножницы».
 func ride_stance(ride: int) -> int:
 	match ride:
 		IDs.I.SLED:
 			return Avatar.POSE_SIT
+		IDs.I.SKIS:
+			return Avatar.POSE_SKI_SPLIT if tricking() else Avatar.POSE_STAND
 		IDs.I.SNOWBOARD:
+			if tricking():
+				return Avatar.POSE_BOARD_GRAB
 			var down: int = World.slope_down_dir(foot_point()) if on_ground else 0
 			if down == 0:
 				return Avatar.POSE_BOARD
@@ -3814,7 +3847,7 @@ func ride_xform(ride: int = -1) -> Transform2D:
 	if ride < 0:
 		ride = ride_gear()
 	var sink: float = roundf(World.slope_sink(foot_point())) if on_ground else 0.0
-	if ride == IDs.I.SNOWBOARD and not on_ground and ski_trick > 0.0 and ski_trick < SKI_FLIP_TIME:
+	if ride == IDs.I.SNOWBOARD and tricking():
 		return Transform2D(-float(facing) * TAU * (ski_trick / SKI_FLIP_TIME), Vector2(0.0, sink))
 	var tilt: float = ride_lean(ride)
 	if tilt == 0.0:
@@ -3824,9 +3857,10 @@ func ride_xform(ride: int = -1) -> Transform2D:
 
 
 ## Санки, лыжи или сноуборд под лапами. ang — наклон предмета относительно рисунка, рад:
-## угол горки без наклона самого рисунка (ride_lean). Пиксельные прямоугольники цвета
-## предмета (как иконка в рюкзаке).
-func _draw_ski_gear(id: int, ang: float) -> void:
+## угол горки без наклона самого рисунка (ride_lean). split — «ножницы» лыжника: каждая
+## лыжа на своей лапке, передняя носом вверх, задняя носом вниз. Пиксельные
+## прямоугольники цвета предмета (как иконка в рюкзаке).
+func _draw_ski_gear(id: int, ang: float, split: bool = false) -> void:
 	var col: Color = DB.item_color(id)
 	var dark: Color = col.darkened(0.35)
 	var hi: Color = col.lightened(0.3)
@@ -3834,31 +3868,41 @@ func _draw_ski_gear(id: int, ang: float) -> void:
 	var out: Color = DB.ICON_OUT
 	var f: float = float(facing)
 	var foot: float = SIZE.y * 0.5
-	var parts: Array = []   # [x0, y0, w, h, цвет] в осях доски: x вдоль хода, y вниз от ступней
+	# Группы частей: [части, крепление (x вдоль хода, y вниз от ступней), наклон]. Часть —
+	# [x0, y0, w, h, цвет] в осях предмета от его крепления.
+	var groups: Array = []
 	match id:
 		IDs.I.SLED:
 			# Санки: сиденье-рейки под котиком, ножки и стальной полоз с завитком спереди.
-			parts = [[-8.0, -3.0, 15.0, 1.0, hi], [-8.0, -2.0, 15.0, 1.0, col], [-8.0, -1.0, 15.0, 1.0, dark],
+			groups = [[[[-8.0, -3.0, 15.0, 1.0, hi], [-8.0, -2.0, 15.0, 1.0, col], [-8.0, -1.0, 15.0, 1.0, dark],
 					[-6.0, 0.0, 1.0, 2.0, Color("#5E6B78")], [4.0, 0.0, 1.0, 2.0, Color("#5E6B78")],
-					[-9.0, 2.0, 18.0, 1.0, steel], [9.0, 0.0, 1.0, 2.0, steel], [8.0, -1.0, 1.0, 1.0, steel]]
+					[-9.0, 2.0, 18.0, 1.0, steel], [9.0, 0.0, 1.0, 2.0, steel], [8.0, -1.0, 1.0, 1.0, steel]],
+					Vector2.ZERO, ang]]
 		IDs.I.SKIS:
 			# Две лыжи: дальняя темнее, носы загнуты вверх по ходу.
-			parts = [[-10.0, -1.0, 19.0, 1.0, dark], [9.0, -2.0, 1.0, 1.0, dark],
-					[-9.0, 0.0, 20.0, 1.0, col], [11.0, -1.0, 1.0, 1.0, col], [12.0, -2.0, 1.0, 1.0, hi],
+			var far: Array = [[-10.0, -1.0, 19.0, 1.0, dark], [9.0, -2.0, 1.0, 1.0, dark]]
+			var near: Array = [[-9.0, 0.0, 20.0, 1.0, col], [11.0, -1.0, 1.0, 1.0, col], [12.0, -2.0, 1.0, 1.0, hi],
 					[-2.0, -1.0, 3.0, 1.0, out]]
+			if split:
+				groups = [[far, Vector2(-Avatar.STANCE_X, 0.0), SKI_SPLIT_ANGLE * f],
+						[near, Vector2(Avatar.STANCE_X, -Avatar.SPLIT_LIFT), -SKI_SPLIT_ANGLE * f]]
+			else:
+				groups = [[far + near, Vector2.ZERO, ang]]
 		IDs.I.SNOWBOARD:
 			# Доска: скруглённые концы, жёлтая полоса, крепления под лапами.
-			parts = [[-8.0, 0.0, 16.0, 2.0, col], [-9.0, 0.0, 1.0, 1.0, col], [8.0, 0.0, 1.0, 1.0, col],
+			groups = [[[[-8.0, 0.0, 16.0, 2.0, col], [-9.0, 0.0, 1.0, 1.0, col], [8.0, 0.0, 1.0, 1.0, col],
 					[-8.0, 0.0, 16.0, 1.0, hi], [-1.0, 0.0, 2.0, 2.0, Color("#FFD86E")],
-					[-5.0, -1.0, 3.0, 1.0, out], [2.0, -1.0, 3.0, 1.0, out]]
-	for pt in parts:
-		var r: Rect2 = Rect2(float(pt[0]) * f, float(pt[1]), float(pt[2]), float(pt[3]))
-		if f < 0.0:
-			r.position.x -= float(pt[2])   # зеркало по ходу: нос всегда впереди
-		var pts: PackedVector2Array = PackedVector2Array()
-		for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
-			pts.append((c.rotated(ang) + Vector2(0.0, foot)))
-		draw_colored_polygon(pts, pt[4])
+					[-5.0, -1.0, 3.0, 1.0, out], [2.0, -1.0, 3.0, 1.0, out]], Vector2.ZERO, ang]]
+	for g in groups:
+		var at: Vector2 = Vector2((g[1] as Vector2).x * f, (g[1] as Vector2).y + foot)
+		for pt in g[0]:
+			var r: Rect2 = Rect2(float(pt[0]) * f, float(pt[1]), float(pt[2]), float(pt[3]))
+			if f < 0.0:
+				r.position.x -= float(pt[2])   # зеркало по ходу: нос всегда впереди
+			var pts: PackedVector2Array = PackedVector2Array()
+			for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+				pts.append(c.rotated(float(g[2])) + at)
+			draw_colored_polygon(pts, pt[4])
 
 
 const WING: Color = Color(0.60, 0.54, 0.78)
@@ -4466,6 +4510,7 @@ func _net_puppet_tick(dt: float) -> void:
 	_step_gap = maxf(0.0, _step_gap - dt)
 	var prev_phase: float = walk_anim
 	var ride_pose: bool = ski_pose()
+	_tick_trick_view(dt, ride_pose)
 	if not ride_pose:
 		walk_anim += absf(vel.x) * dt * 0.08
 		_update_step(prev_phase, walk_anim, net_sprint)

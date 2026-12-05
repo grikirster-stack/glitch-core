@@ -461,7 +461,8 @@ class Runner extends Node:
 		for helm in range(Avatar.CAT_HEAD0, Avatar.VARIANTS[1]):
 			for pack in Avatar.VARIANTS[3]:
 				var rlook: int = Profile.Look.pack(PackedInt32Array([helm, helm, 0, pack]))
-				for pose in [Avatar.POSE_SIT, Avatar.POSE_BOARD, Avatar.POSE_BOARD_DOWN, Avatar.POSE_BOARD_UP]:
+				for pose in [Avatar.POSE_SIT, Avatar.POSE_BOARD, Avatar.POSE_BOARD_DOWN, Avatar.POSE_BOARD_UP,
+						Avatar.POSE_BOARD_GRAB, Avatar.POSE_SKI_SPLIT]:
 					for work in [false, true]:
 						var ra: Dictionary = Avatar.layout(rlook, 1, 1.3, 0.0, 1.0, false, work, pose)
 						var rb: Dictionary = Avatar.layout(rlook, -1, 1.3, 0.0, 1.0, false, work, pose)
@@ -499,6 +500,22 @@ class Runner extends Node:
 		_ok("на доске на спуске передняя лапка длиннее задней",
 				is_equal_approx((down["leg_front"] as Rect2).end.y - (down["leg_back"] as Rect2).end.y,
 				Avatar.BOARD_REACH * 2.0))
+		# Трюки в полёте: грэб на доске и «ножницы» на лыжах.
+		var grab: Dictionary = Avatar.layout(cat, 1, 0.0, 0.0, 1.0, true, false, Avatar.POSE_BOARD_GRAB)
+		var paw: Rect2 = grab["glove"]
+		_ok("грэб: лапки поджаты, ближняя лапка держит доску между лапками",
+				is_equal_approx(paw.end.y, Avatar.SIZE.y * 0.5) and paw.position.x >= (grab["leg_back"] as Rect2).end.x
+				and paw.end.x <= (grab["leg_front"] as Rect2).position.x
+				and is_equal_approx((grab["helmet"] as Rect2).position.y - (stand["helmet"] as Rect2).position.y,
+				Avatar.GRAB_TUCK), "лапка %s" % str(paw))
+		var split: Dictionary = Avatar.layout(cat, 1, 0.0, 0.0, 1.0, true, false, Avatar.POSE_SKI_SPLIT)
+		var split_gap: float = (split["leg_front"] as Rect2).position.x - (split["leg_back"] as Rect2).end.x
+		_ok("«ножницы»: лапки врозь, передняя выше задней",
+				split_gap >= 4.0 and is_equal_approx((split["leg_back"] as Rect2).end.y
+				- (split["leg_front"] as Rect2).end.y, Avatar.SPLIT_LIFT)
+				and is_equal_approx((split["leg_front"] as Rect2).get_center().x, Avatar.STANCE_X)
+				and is_equal_approx((split["leg_back"] as Rect2).get_center().x, -Avatar.STANCE_X),
+				"между лапками %.0f px" % split_gap)
 		_ok("в полёте сидит и стоит на доске так же",
 				Avatar.layout(cat, 1, 0.0, 0.0, 1.0, true, false, Avatar.POSE_SIT) == Avatar.layout(cat, 1, 0.0, 0.0, 1.0,
 				false, false, Avatar.POSE_SIT) and Avatar.layout(cat, 1, 2.0, 0.0, 1.0, true, false, Avatar.POSE_BOARD)
