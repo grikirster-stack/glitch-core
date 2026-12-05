@@ -6,6 +6,11 @@ extends ScenarioBase
 ##    форму, в которой застрял бы герой, не ставит;
 ##  * пешком: на горку и на полублок — без прыжка, со ступеньки горки вниз — не скачет;
 ##  * санки: с горки сами разгоняются, по ровному катятся и тормозят S;
+##  * позы: на санках котик сидит, на доске стоит боком, на лыжах — как обычно; на горке
+##    санки и доска наклоняют котика, в прыжке со снега он остаётся на них, а в прыжке
+##    с камня с санками в руке — нет;
+##  * трюки в полёте: на доске сальто с грэбом, на лыжах «ножницы»; товарищам по сети
+##    трюк показывает их же процесс (время трюка по «слетел быстро — сел»);
 ##  * трамплин: с края горки вверх подбрасывает; сел на склон по ходу — без урона;
 ##    склон «лесенкой» из снежных блоков — тоже склон: посадка на ступень по ходу мягкая;
 ##  * с высоты на ровный снег и с санками больно (элитр нет — внизу не спастись).
@@ -24,6 +29,7 @@ func run() -> void:
 	_recipes()
 	await _shaper()
 	await _walk_slopes()
+	await _poses()
 	await _slide_and_jump()
 	await _landings()
 	clear_input()
@@ -144,6 +150,110 @@ func _walk_slopes() -> void:
 	_clear(Rect2i(x0, f - 4, 32, 6))
 
 
+## Позы на снаряжении: снежный пол, горка ◣ вниз вправо и каменный пол рядом.
+func _poses() -> void:
+	var f: int = _o.y + 20
+	var x0: int = _o.x
+	_floor(x0, x0 + 8, f)
+	World.set_tile(x0 + 8, f, IDs.T.SNOW_RAMP_L)
+	_floor(x0 + 8, x0 + 14, f + 1)
+	for x in range(x0 + 16, x0 + 24):
+		World.set_tile(x, f, IDs.T.STONE)
+	stand_at_cell(Vector2i(x0 + 3, f - 1))
+	player.facing = 1
+	var stances: Array = []
+	var lays: Array = []
+	for id in [IDs.I.SLED, IDs.I.SKIS, IDs.I.SNOWBOARD]:
+		_hold(id)
+		await wait(0.2)
+		stances.append(player.ride_stance(player.ride_gear()))
+		lays.append(player.body_layout())
+	ok("на санках котик сидит, на лыжах стоит, на доске — стойка боком",
+			stances == [Avatar.POSE_SIT, Avatar.POSE_STAND, Avatar.POSE_BOARD], str(stances))
+	var sit_leg: Rect2 = lays[0]["leg_front"]
+	var ski_leg: Rect2 = lays[1]["leg_front"]
+	var gap: float = (lays[2]["leg_front"] as Rect2).position.x - (lays[2]["leg_back"] as Rect2).end.x
+	ok("сидя лапки лежат вдоль санок, на лыжах стоят, на доске — врозь",
+			sit_leg.size.x > sit_leg.size.y and ski_leg.size.y > ski_leg.size.x and gap >= 4.0,
+			"санки %s, лыжи %s, между лапками на доске %.0f px" % [str(sit_leg.size), str(ski_leg.size), gap])
+	# Прыжок со снега: в воздухе котик остаётся на санках.
+	_hold(IDs.I.SLED)
+	await wait(0.2)
+	hold(KEY_SPACE)
+	var up: bool = await wait_until(func() -> bool: return not player.on_ground and not player.on_snow(), 1.0)
+	var air_ride: int = player.ride_gear()
+	release(KEY_SPACE)
+	ok("прыжок со снега: в воздухе котик сидит на санках", up and air_ride == IDs.I.SLED, "едет на %d" % air_ride)
+	await wait_until(func() -> bool: return player.on_ground, 2.0)
+	# На горке ◣ (вниз вправо): доска и санки наклоняют котика по ходу, лыжник стоит прямо.
+	player.set_physics_process(false)
+	player.global_position = Vector2(float((x0 + 8) * World.TILE + 10), float(f * World.TILE + 4) - Player.SIZE.y * 0.5)
+	player.vel = Vector2.ZERO
+	player.on_ground = true
+	player.facing = 1
+	var leans: Array = []
+	for id in [IDs.I.SLED, IDs.I.SKIS, IDs.I.SNOWBOARD]:
+		_hold(id)
+		leans.append(player.ride_xform().get_rotation())
+	var board_down: int = player.ride_stance(IDs.I.SNOWBOARD)
+	player.facing = -1
+	var board_up: int = player.ride_stance(IDs.I.SNOWBOARD)
+	player.facing = 1
+	var want: float = PI * 0.25 * Player.RIDE_LEAN
+	ok("на горке санки и доска наклоняют котика по ходу, лыжник стоит прямо",
+			absf(float(leans[0]) - want) < 0.01 and absf(float(leans[1])) < 0.01 and absf(float(leans[2]) - want) < 0.01,
+			"наклон, рад: санки %.2f, лыжи %.2f, доска %.2f" % [leans[0], leans[1], leans[2]])
+	ok("на доске на горке: вниз по ходу — передняя лапка длиннее, вверх — задняя",
+			board_down == Avatar.POSE_BOARD_DOWN and board_up == Avatar.POSE_BOARD_UP, "%d и %d" % [board_down, board_up])
+	# Трюк в полёте: на доске грэб, на лыжах «ножницы», на санках котик сидит как сидел.
+	player.global_position += Vector2(0.0, -48.0)
+	player.on_ground = false
+	player.ski_trick = Player.SKI_FLIP_TIME * 0.5
+	var tricks: Array = []
+	for id in [IDs.I.SLED, IDs.I.SKIS, IDs.I.SNOWBOARD]:
+		_hold(id)
+		tricks.append(player.ride_stance(player.ride_gear()))
+	var turned: float = absf(player.ride_xform().get_rotation())
+	player.ski_trick = Player.SKI_FLIP_TIME + 0.1
+	var after: Array = [player.ride_stance(IDs.I.SKIS), player.ride_stance(IDs.I.SNOWBOARD)]
+	ok("трюк в полёте: на доске сальто с грэбом, на лыжах «ножницы», на санках котик сидит",
+			tricks == [Avatar.POSE_SIT, Avatar.POSE_SKI_SPLIT, Avatar.POSE_BOARD_GRAB] and turned > 3.0
+			and after == [Avatar.POSE_STAND, Avatar.POSE_BOARD],
+			"в трюке %s, поворот доски %.2f рад, после трюка %s" % [str(tricks), turned, str(after)])
+	# Товарищи по сети считают время трюка сами: слетел быстрее бега — пошёл, сел — кончился.
+	player.ski_trick = 0.0
+	player.on_ground = true
+	player.vel = Vector2(Player.SPEED + 60.0, 0.0)
+	player._tick_trick_view(0.1, true)
+	var on_snow_t: float = player.ski_trick
+	player.on_ground = false
+	player._tick_trick_view(0.1, true)
+	player._tick_trick_view(0.1, true)
+	var in_air_t: float = player.ski_trick
+	var shows: bool = player.tricking()
+	player.on_ground = true
+	player._tick_trick_view(0.1, true)
+	ok("товарищ по сети видит трюк: время трюка идёт в полёте после разгона и гаснет на земле",
+			on_snow_t == 0.0 and absf(in_air_t - 0.2) < 0.001 and shows and player.ski_trick == 0.0,
+			"на снегу %.2f, в полёте %.2f, после посадки %.2f" % [on_snow_t, in_air_t, player.ski_trick])
+	player.vel = Vector2.ZERO
+	player.set_physics_process(true)
+	# Камень: санки в руке, но котик идёт пешком и в прыжке на них не садится.
+	stand_at_cell(Vector2i(x0 + 19, f - 1))
+	_hold(IDs.I.SLED)
+	await wait(0.3)
+	var ground_ride: int = player.ride_gear()
+	hold(KEY_SPACE)
+	var up2: bool = await wait_until(func() -> bool: return not player.on_ground and player.vel.y < -40.0, 1.0)
+	var stone_air: int = player.ride_gear()
+	release(KEY_SPACE)
+	ok("на камне с санками в руке котик идёт пешком и в прыжке на них не садится",
+			up2 and ground_ride == 0 and stone_air == 0, "на земле %d, в прыжке %d" % [ground_ride, stone_air])
+	await wait_until(func() -> bool: return player.on_ground, 2.0)
+	_hold(0)
+	_clear(Rect2i(x0, f - 4, 26, 7))
+
+
 ## Гора: плато, спуск ◣ на N клеток, ровный выкат, трамплин ◢ из двух клеток и длинный
 ## склон ◣ для посадки за пропастью.
 func _slide_and_jump() -> void:
@@ -184,10 +294,12 @@ func _slide_and_jump() -> void:
 	var jumps0: int = player.ski_jumps
 	var hp0: float = player.hp
 	var launched: bool = await wait_until(func() -> bool: return player.ski_jumps > jumps0, 4.0)
+	var trick_on: bool = player.tricking()
 	ok("трамплин: с края горки вверх — подбросило", launched and player.last_ski_launch > 150.0,
 			"прыжков %d, подброс %.0f px/с" % [player.ski_jumps - jumps0, player.last_ski_launch])
 	var landed: bool = await wait_until(func() -> bool: return player.on_ground, 6.0)
 	await wait(0.1)
+	ok("с отрыва идёт трюк, после посадки — нет", trick_on and not player.tricking())
 	ok("перелетел пропасть и сел на склон по ходу — без урона",
 			landed and player.global_position.x > float(lx0 * World.TILE) and player.hp >= hp0 - 0.01
 			and player.ski_soft_landings >= 1 and not player.dead,
