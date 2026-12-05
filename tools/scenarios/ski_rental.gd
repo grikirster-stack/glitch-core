@@ -74,7 +74,7 @@ func _place_and_limit() -> void:
 	Game.rentals_max = SkiRental.count()
 	await _rmb(c2)
 	ok("второй прокат сверх предела не встаёт, предмет остался у героя",
-			not World.machines.has(c2) and player.inv.count_of(IDs.I.SKI_RENTAL) == 1 and note_has("больше"),
+			not World.machines.has(c2) and player.inv.count_of(IDs.I.SKI_RENTAL) == 1 and note_has("можно занять"),
 			"прокатов %d, предел %d" % [SkiRental.count(), Game.rentals_max])
 	Game.rentals_max = SkiRental.count() + 1
 	await _rmb(c2)
