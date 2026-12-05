@@ -233,12 +233,17 @@ func linked_pail() -> FishPail:
 
 ## Ближайший сундук не дальше WORK_CHEST_CELLS клеток (не ящик запроса: он — червю).
 func linked_chest() -> Chest:
+	return chest_near(cell)
+
+
+## Ближайший к клетке c сундук не дальше WORK_CHEST_CELLS клеток (и для прилавка).
+static func chest_near(c: Vector2i) -> Chest:
 	var best: Chest = null
 	var best_d: int = 1 << 30
 	var r: int = Balance.WORK_CHEST_CELLS
 	for dy in range(-r, r + 1):
 		for dx in range(-r, r + 1):
-			var m = World.machines.get(cell + Vector2i(dx, dy))
+			var m = World.machines.get(c + Vector2i(dx, dy))
 			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or not (m is Chest) or m is RequestBox:
 				continue
 			var d: int = dx * dx + dy * dy
@@ -362,11 +367,15 @@ func logic_hint() -> String:
 
 ## Чужое место с работником не забрать; своё — можно: работник переедет.
 func pickup_denied() -> String:
-	if worker > 0 and owner_uid >= 0:
-		var me = Game.player
-		if me != null and is_instance_valid(me) and not mine(me):
-			return "Это рабочее место котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
-	return super()
+	return pickup_denied_for(Game.player)
+
+
+## То же для героя hero: у хоста постройку снимает и прокси клиента, а не только свой герой
+## (раньше хост спрашивал про своего — и клиент не мог снять собственную тележку).
+func pickup_denied_for(hero) -> String:
+	if worker > 0 and owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
+		return "Это рабочее место котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+	return ""
 
 
 func _on_destroyed() -> void:

@@ -112,7 +112,13 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"scale": String(ik[IDs.I.WORM_SCALE]),
 				"pie_k": Balance.PET_PIE_K, "pie_trips": Balance.PET_PIE_TRIPS, "raid_chance": Balance.PET_RAID_CHANCE,
 				"favorites": _favorites(ik),
-				"treats": WormPets.TREATS.map(func(t) -> String: return String(ik[int(t)]))}}
+				"treats": WormPets.TREATS.map(func(t) -> String: return String(ik[int(t)]))},
+			# Прилавок (docs/workers.md § 8): товары по краям ([предмет, сколько, цена, со звезды]),
+			# заказы дня по звёздам, серия, сердечки до звёзд.
+			"stall": {"goods": _stall_goods(ik), "plans": Farm.PLANS, "star_hearts": Farm.STAR_HEARTS,
+				"streak": Balance.STALL_STREAK, "day": Balance.STALL_DAY, "patience": Balance.STALL_PATIENCE,
+				"every": Balance.STALL_EVERY, "left_penalty": Balance.STALL_LEFT_PENALTY,
+				"worker_stars": Farm.WORKER_STARS, "workers": Balance.WORKERS_PER_HERO}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
@@ -140,6 +146,17 @@ static func _cargo(rows: Array, ik: Array) -> Array:
 	var out: Array = []
 	for e in rows:
 		out.append([ik[int(e[0])], int(e[1]), int(e[2]), int(e[3]), int(e[4])])
+	return out
+
+
+## Товары прилавка каждого края: [предмет, сколько, цена в рыбках, с какой звезды].
+static func _stall_goods(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for b in Biomes.ORDER:
+		var rows: Array = []
+		for g in Farm.goods(b, Farm.STARS_MAX):
+			rows.append([String(ik[int(g[0])]), int(g[1]), int(g[2]), int(g[3])])
+		out[b] = rows
 	return out
 
 

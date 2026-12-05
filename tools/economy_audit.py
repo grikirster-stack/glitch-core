@@ -494,6 +494,48 @@ def main():
                    f"{fish_shifts[-1]:.0f} смен рыбок, {trip_shifts[-1]:.0f} смен рейсов",
                    40.0 <= fish_shifts[-1] <= 100.0 and trip_shifts[-1] <= fish_shifts[-1],
                    "долгая цель: дорого, но рейсы не должны держать дольше рыбок")
+    # 7.11 Прилавок (docs/workers.md § 8): рыбка — примерно за 15 с труда в товаре, доход за
+    # смену — прибавка, а не замена обычного дохода, звёзды — цель на десяток смен.
+    st = e.get("stall")
+    if st:
+        per_fish, missing = [], []
+        for b, rows in st["goods"].items():
+            vv = vals[b]
+            for item, count, price, star in rows:
+                if item not in vv:
+                    missing.append(f"{BIOME_RU[b]}: {name(item)}")
+                    continue
+                per_fish.append((vv[item] * count / price, f"{BIOME_RU[b]}, {name(item)} × {count}"))
+        per_fish.sort()
+        sums = [sum(p) for p in st["plans"]]
+        top = max(sums)
+        hearts_day = st["day"]
+        to_five = st["star_hearts"][-1] / hearts_day
+        meadow = ", ".join(f"{name(i)} × {c} — {p}" for i, c, p, s2 in st["goods"]["meadow"])
+        w(f"\nПрилавок: {st['day']} покупателя за день, раз в {st['every'][0]:.0f}–{st['every'][1]:.0f} с, терпение "
+          f"{st['patience'][0]:.0f}–{st['patience'][1]:.0f} с. Заказы дня по звёздам — "
+          + ", ".join(str(s2) for s2 in sums) + f" рыбок; серия {st['streak'][0]} довольных подряд — в полтора раза, "
+          f"{st['streak'][1]} — вдвое. Звёзды — с {', '.join(str(h) for h in st['star_hearts'][1:])} сердечек; "
+          f"работников — {st['workers']}, с {st['worker_stars'][0]}-й и {st['worker_stars'][1]}-й звезды — ещё по одному. "
+          f"Товары Мурграда (штук — рыбок): {meadow}.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        if per_fish:
+            metric("Прилавок: труд за рыбку", "цена товара в заказе / рыбок за заказ, по всем краям", "8–25 с",
+                   f"{per_fish[0][0]:.0f}–{per_fish[-1][0]:.0f} с ({per_fish[0][1]} — {per_fish[-1][1]})",
+                   per_fish[0][0] >= 8.0 and per_fish[-1][0] <= 25.0,
+                   "дешевле — рыбки даром; дороже — продавать незачем")
+        metric("Прилавок: товар растёт в краю", "товары, которых в краю не добыть", "нет",
+               "все добываются" if not missing else "; ".join(missing), not missing)
+        metric("Прилавок без серии", "заказы дня на пятой звезде / доход за смену", "≤ 40 %",
+               f"{top} рыбок, {top / income_1 * 100:.0f} %", top / income_1 <= 0.40)
+        metric("Прилавок с серией", "то же вдвое / доход за смену", "≤ 75 %",
+               f"{top * 2} рыбок, {top * 2 / income_1 * 100:.0f} %", top * 2 / income_1 <= 0.75,
+               "прилавок — прибавка к игре, а не её замена")
+        metric("Первая звезда прилавка", "сердечек до второй звезды / покупателей за день", "≤ 2 смен",
+               f"{st['star_hearts'][1] / hearts_day:.0f} смена", st["star_hearts"][1] / hearts_day <= 2.0)
+        metric("Пять звёзд прилавка", "сердечек до пятой звезды / покупателей за день", "6–20 смен",
+               f"{to_five:.0f} смен без ошибок", 6.0 <= to_five <= 20.0)
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:

@@ -173,6 +173,9 @@ static func create(p_kind: String) -> MachineBase:
 			m = WorkCart.new()
 		"Pail":
 			m = FishPail.new()
+		# --- Хозяйство, этап 2: прилавок (docs/workers.md § 8) ---
+		"Stall":
+			m = Stall.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

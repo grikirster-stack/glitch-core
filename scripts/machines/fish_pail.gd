@@ -142,10 +142,14 @@ func logic_hint() -> String:
 
 
 func pickup_denied() -> String:
-	var me = Game.player
-	if owner_uid >= 0 and me != null and is_instance_valid(me) and not mine(me):
+	return pickup_denied_for(Game.player)
+
+
+## То же для героя hero: у хоста ведёрко снимает и прокси клиента, а не только свой герой.
+func pickup_denied_for(hero) -> String:
+	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
 		return "Это ведёрко котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
-	return super()
+	return ""
 
 
 func _on_destroyed() -> void:

@@ -2414,6 +2414,7 @@ const ET_RENTAL: String = "rental"              ## прокат курорта: 
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
 const ET_PAIL: String = "pail"                  ## ведёрко: E — положить рыбки (платит свой герой)
 const ET_WORKPLACE: String = "workplace"        ## корзина, тележка: E — погладить работника, узнать, чем занят
+const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
 const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
@@ -3217,6 +3218,9 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 			# Рабочее место: E — погладить работника и узнать, чем он занят. Снять — [X]:
 			# удержание E не разбирает, чтобы работник не съехал случайно.
 			tg["kind"] = ET_WORKPLACE
+		elif m is Stall and d < E_MACHINE:
+			# Прилавок (docs/workers.md § 8): E — отдать покупателю товар из рюкзака. Снять — [X].
+			tg["kind"] = ET_STALL
 		elif m.has_method("logic_hint") and d < E_MACHINE:
 			# Логика на лучах (docs/logic.md): E — переключить; забрать — [X].
 			tg["kind"] = ET_LOGIC
@@ -3304,7 +3308,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 				tg["node"].interact(self)
 			_e_used = true
 			return
-		ET_WORKPLACE:
+		ET_WORKPLACE, ET_STALL:
 			if fresh:
 				tg["node"].interact(self)
 			_e_used = true
@@ -4517,7 +4521,7 @@ func request_base_mark(c: Chest) -> bool:
 ## Ящик запроса — тот же сундук; нора помнит хозяина, его ник и окрас (бантик червя).
 func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	var m = World.machines.get(cell)
-	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental:
+	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental or m is Stall:
 		m.stamp(self)
 		return
 	if (kind != "Chest" and kind != "RequestBox") or m == null or not (m is Chest):

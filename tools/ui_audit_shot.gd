@@ -154,6 +154,38 @@ func _run() -> void:
 		await _shot("find_note", hud)
 		hud.set("notes", [])
 
+	# 4в. Прилавок (docs/workers.md § 8): двое покупателей ждут, у героя в рюкзаке товар
+	# первого — над хотбаром «отдать», на телефоне рядом кнопка [E].
+	if _want("stall"):
+		var stall_world: Node = root.get_node("World")
+		var stall_cell: Vector2i = stall_world.world_to_cell(p.global_position) + Vector2i(-2, 0)
+		for dx in range(-9, 2):
+			for dy in range(-4, 1):
+				stall_world.set_tile(stall_cell.x + dx, stall_cell.y + dy, IDs.T.AIR)
+		var stall_base = load("res://scripts/machines/machine_base.gd")
+		if stall_base.place_machine("Stall", stall_cell):
+			var shop = stall_world.machines[stall_cell]
+			shop.stamp(p)
+			shop.set("hearts", 13)
+			shop.set("streak", 4)
+			shop.set("why", 0)
+			shop.set("side", -1)
+			var line: Array = []
+			for row in [[0, int(IDs.I.COAL), 5, 0.8, 24.0], [5, int(IDs.I.COPPER_INGOT), 4, 0.3, 56.0]]:
+				line.append({"st": 2, "who": int(row[0]), "id": int(row[1]), "n": int(row[2]), "price": 1,
+						"left": float(row[3]) * 70.0, "full": 70.0, "t": 5.0, "pay": 0, "x": float(row[4])})
+			shop.set("queue", line)
+			shop.set_process(false)
+			shop.queue_redraw()
+			hud.set("notes", [])
+			for slot_i in int(inv.get("hotbar_size")):
+				if int(inv.slots[slot_i].id) == int(IDs.I.COAL):
+					inv.set("selected", slot_i)
+			await _frames(12)
+			await _shot("stall", hud)
+			stall_world.machines.erase(stall_cell)
+			shop.queue_free()
+
 	# 4а. Сундук: открыт рядом с героем, в нём несколько стопок.
 	if _want("chest"):
 		var world: Node = root.get_node("World")

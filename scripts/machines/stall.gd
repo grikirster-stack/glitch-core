@@ -1,0 +1,847 @@
+class_name Stall
+extends MachineBase
+## Прилавок (docs/workers.md § 8, этап 2 хозяйства): днём к нему приходят покупатели — по
+## одному, до STALL_QUEUE в очереди. Над котиком — что он просит и полоска терпения.
+##
+##   * Товар лежит в сундуке рядом — покупатель берёт сам и платит. Нет — ждёт: герой
+##     успевает принести (E у прилавка отдаёт из рюкзака).
+##   * Полоска зелёная — рыбки, сердечко и серия; жёлтая — только рыбки; ушёл — серия
+##     обрывается. Три довольных подряд — рыбок в полтора раза больше, шесть — вдвое.
+##   * Сердечки копятся в звёзды хозяйства (Farm): заказы дороже, четвёртый и пятый работник.
+##   * Вечером над прилавком — прогноз: что спросят завтра.
+##   * Покупатели приходят, только пока хозяин не дальше STALL_REACH клеток: ушёл в шахту —
+##     прилавок закрыт, очередь ждёт и никто не обижен. Ночью новых нет.
+##
+## Покупателей рисует сам прилавок (как нора рисует червя): ни поиска пути, ни мобов.
+## Считает хост; клиенту — хвост net_state. Сердечки, серия и план дня — в Game.farm (Farm).
+
+## Покупатель в очереди: подходит, ждёт, уходит довольным (сердечко), просто с покупкой
+## или ни с чем.
+enum Cs { NONE, ARRIVE, WAIT, HAPPY, OK, SAD }
+## Почему новых покупателей сейчас нет.
+enum Why { OPEN, NIGHT, DONE, FAR, SPARE, NOBODY }
+
+const SLOTS: int = Balance.STALL_QUEUE
+const NET_HEAD: int = 12
+const NET_SLOT: int = 8
+const NET_TAIL: int = NET_HEAD + NET_SLOT * SLOTS
+## Терпение по сети — в долях 1/PATIENCE_STEPS (клиент между пакетами считает сам).
+const PATIENCE_STEPS: int = 32
+## Очередь: первый стоит в FIRST_PX от прилавка, следующие — через GAP_PX (шире облачка).
+const FIRST_PX: float = 24.0
+const GAP_PX: float = 32.0
+## Облачко заказа сдвинуто от прилавка на столько px: не закрывает звёзды и флажок серии.
+const BUBBLE_SHIFT: float = 8.0
+const WALK_PX: float = 44.0          ## скорость шага покупателя, px/с
+const ENTER_PX: float = 56.0         ## подходит с такого расстояния за своим местом
+const VIEW_MARGIN: float = 72.0
+
+const C_WOOD: Color = Color("#B07A48")
+const C_WOOD_D: Color = Color("#7A5230")
+const C_WOOD_HI: Color = Color("#D8A66C")
+const C_CLOTH: Color = Color("#F4EAD8")
+const C_CLOTH_R: Color = Color("#E0483E")
+const C_GOLD: Color = Color("#FFD24A")
+const C_STAR_OFF: Color = Color(0.16, 0.13, 0.17, 0.85)
+const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
+const C_GREEN: Color = Color("#5CC870")
+const C_YELLOW: Color = Color("#F2C84A")
+const C_LATE: Color = Color("#E8704A")
+const C_HEART: Color = Color("#FF6A8A")
+const C_FISH: Color = Color("#6FB8E8")
+const C_OUT: Color = Color("#2A1E24")
+
+## Чей прилавок: uid профиля (−1 — ничей, 0 — из одиночной игры), ник для подписи.
+var owner_uid: int = -1
+var owner_nick: String = ""
+## С какой стороны очередь: −1 — слева, 1 — справа (решает первый покупатель).
+var side: int = -1
+var why: int = Why.NOBODY
+## Очередь: словари {st, who, id, n, price, left, full, t, pay, x}.
+var queue: Array = []
+## Зеркало Farm для рисунка и подсказок (клиенту приходит по сети).
+var hearts: int = 0
+var streak: int = 0
+var came: int = 0
+var plan_size: int = 0
+var forecast: Array = []
+var has_chest: bool = false
+var _next_t: float = 0.0
+var _slow_t: float = 0.0
+var _serve_t: float = 0.0
+var _t: float = 0.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _init() -> void:
+	kind = "Stall"
+	z_index = 3
+
+
+func has_time_animation() -> bool:
+	return not queue.is_empty()
+
+
+# ------------------------------------------------------------------ ХОЗЯИН
+
+func owned_by(uid: int) -> bool:
+	if owner_uid < 0:
+		return true
+	return owner_uid == uid or (Net.is_client() and owner_uid == Chest.owner_tag(uid))
+
+
+## Хозяин ли hero — для того, кто считает. Прилавок из одиночной игры (хозяин 0) — героя
+## этого компьютера: его хозяйство переезжает на uid профиля.
+func is_owner(hero) -> bool:
+	var uid: int = WormPets.uid_of(hero)
+	if owner_uid == uid:
+		return true
+	if owner_uid == 0 and WormPets.is_local(hero):
+		if Game.farm.has(0) and not Game.farm.has(uid):
+			Game.farm[uid] = Game.farm[0]
+			Game.farm.erase(0)
+		owner_uid = uid
+		return true
+	return false
+
+
+func mine(hero) -> bool:
+	if owner_uid < 0:
+		return false
+	return is_owner(hero) if Net.is_authority() else owned_by(WormPets.uid_of(hero))
+
+
+## Игрок поставил прилавок: он помнит, чей.
+func stamp(hero) -> void:
+	owner_uid = WormPets.uid_of(hero)
+	owner_nick = String(hero.get("nick")) if hero != null and hero.get("nick") != null else ""
+	# Первый покупатель — не сразу: иначе прилавок переставляли бы, чтобы не ждать.
+	_rng.seed = hash([cell, Game.day_number, World.world_seed])
+	_next_t = _rng.randf_range(float(Balance.STALL_FIRST[0]), float(Balance.STALL_FIRST[1]))
+	_slow_t = 0.0
+	queue_redraw()
+
+
+func _owner_hero() -> Node2D:
+	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+	for h in heroes:
+		if h != null and is_instance_valid(h) and is_owner(h):
+			return h
+	return null
+
+
+func _tell_owner(text: String, color: Color = Color(1.0, 0.9, 0.6)) -> void:
+	var h: Node2D = _owner_hero()
+	if h != null and h.has_method("tell"):
+		h.tell(text, color)
+
+
+func _sound(id: String, db: float, pitch: float) -> void:
+	Sfx.play_at(id, global_position, db, pitch)
+	if Net.is_host():
+		NetPlayers.send_sound(global_position, id, db, pitch)
+
+
+## Хозяин в игре и не дальше STALL_REACH клеток.
+func _owner_near() -> bool:
+	var h: Node2D = _owner_hero()
+	if h == null:
+		return false
+	var d: Vector2 = (h.global_position - global_position).abs()
+	var reach: float = float(Balance.STALL_REACH * World.TILE)
+	return d.x <= reach and d.y <= reach
+
+
+## Работает один прилавок хозяина: тот, что поставлен первым (Farm помнит его клетку).
+func _is_primary(st: Dictionary) -> bool:
+	var c = st.get("cell", Vector2i(-1, -1))
+	if c is Vector2i and c != cell:
+		var other = World.machines.get(c)
+		if other is Stall and is_instance_valid(other) and not other.is_queued_for_deletion() \
+				and (other as Stall).owner_uid == owner_uid:
+			return false
+	st["cell"] = cell
+	return true
+
+
+# ------------------------------------------------------------------ СЧЁТ (ХОСТ)
+
+func _process(delta: float) -> void:
+	super(delta)
+	_t += delta
+	_walk(delta)
+	if not Net.is_authority():
+		_client_tick(delta)
+		return
+	# Снятый прилавок живёт до конца кадра: покупателей он уже не зовёт.
+	if _destroyed:
+		return
+	_slow_t -= delta
+	if _slow_t <= 0.0:
+		_slow_t = 0.5
+		_refresh()
+	if why == Why.FAR or why == Why.SPARE or why == Why.NOBODY:
+		return
+	_tick_queue(delta)
+	_tick_arrivals(delta)
+
+
+## Раз в полсекунды: открыт ли прилавок, новый ли день, что показать клиенту.
+func _refresh() -> void:
+	var was: Array = [why, hearts, streak, forecast.size(), has_chest]
+	has_chest = Workplace.chest_near(cell) != null
+	if owner_uid < 0:
+		why = Why.NOBODY
+		return
+	var st: Dictionary = Farm.state(owner_uid)
+	if not _is_primary(st):
+		why = Why.SPARE
+	elif not _owner_near():
+		why = Why.FAR
+	else:
+		if int(st["day"]) != Game.day_number:
+			Farm.roll_day(owner_uid, Game.day_number)
+			_rng.seed = hash([cell, Game.day_number, World.world_seed])
+			_next_t = _rng.randf_range(float(Balance.STALL_FIRST[0]), float(Balance.STALL_FIRST[1]))
+		if Game.is_night():
+			why = Why.NIGHT
+		elif int(st["came"]) >= (st["plan"] as Array).size():
+			why = Why.DONE
+		else:
+			why = Why.OPEN
+	hearts = int(st["hearts"])
+	streak = int(st["streak"])
+	came = int(st["came"])
+	plan_size = (st["plan"] as Array).size()
+	# Прогноз — когда сегодняшние покупатели кончились: вечером и ночью.
+	var show: bool = why == Why.NIGHT or why == Why.DONE or (why == Why.OPEN and Game.is_dusk())
+	forecast = Farm.forecast(owner_uid) if show else []
+	if was != [why, hearts, streak, forecast.size(), has_chest]:
+		queue_redraw()
+
+
+func _tick_queue(delta: float) -> void:
+	var done: Array = []
+	for c in queue:
+		match int(c["st"]):
+			Cs.ARRIVE:
+				c["t"] = float(c["t"]) - delta
+				if float(c["t"]) <= 0.0:
+					c["st"] = Cs.WAIT
+					c["t"] = 0.0
+			Cs.WAIT:
+				c["t"] = float(c["t"]) + delta
+				c["left"] = float(c["left"]) - delta
+				if float(c["left"]) <= 0.0:
+					_walk_away(c)
+			_:
+				c["t"] = float(c["t"]) - delta
+				if float(c["t"]) <= 0.0:
+					done.append(c)
+	for c in done:
+		queue.erase(c)
+	if not done.is_empty():
+		queue_redraw()
+	_serve_t -= delta
+	if _serve_t <= 0.0:
+		_serve_t = 0.5
+		_serve_from_chest()
+
+
+func _tick_arrivals(delta: float) -> void:
+	if why != Why.OPEN or queue.size() >= SLOTS:
+		return
+	_next_t -= delta
+	if _next_t > 0.0:
+		return
+	var st: Dictionary = Farm.state(owner_uid)
+	var plan: Array = st["plan"]
+	var k: int = int(st["came"])
+	if k >= plan.size():
+		return
+	st["came"] = k + 1
+	came = k + 1
+	_next_t = _rng.randf_range(float(Balance.STALL_EVERY[0]), float(Balance.STALL_EVERY[1]))
+	_arrive(int(plan[k][0]), int(plan[k][1]), int(plan[k][2]))
+
+
+## Пришёл покупатель: встаёт в конец очереди. Товара в сундуке нет — хозяину строка.
+func _arrive(id: int, n: int, price: int) -> Dictionary:
+	if queue.is_empty():
+		side = _free_side()
+	var who: int = _rng.randi() % Farm.NAMES.size()
+	while _in_queue(who):
+		who = (who + 1) % Farm.NAMES.size()
+	var full: float = _rng.randf_range(float(Balance.STALL_PATIENCE[0]), float(Balance.STALL_PATIENCE[1]))
+	var c: Dictionary = {"st": Cs.ARRIVE, "who": who, "id": id, "n": n, "price": price, "left": full, "full": full,
+			"t": Balance.STALL_ARRIVE, "pay": 0, "x": -1.0}
+	queue.append(c)
+	_sound("cat_meow", -13.0, _rng.randf_range(1.15, 1.45))
+	var chest: Chest = Workplace.chest_near(cell)
+	if chest == null or chest_count(chest, id) < n:
+		_tell_owner("У прилавка %s: просит %s." % [Farm.customer_name(who), Farm.order_text(id, n)])
+	queue_redraw()
+	return c
+
+
+func _in_queue(who: int) -> bool:
+	for c in queue:
+		if int(c["who"]) == who:
+			return true
+	return false
+
+
+## Где встать очереди: с той стороны, где свободнее три клетки у прилавка.
+func _free_side() -> int:
+	var score: Array = [0, 0]
+	for i in 2:
+		var s: int = -1 if i == 0 else 1
+		for k in range(1, 4):
+			var c: Vector2i = cell + Vector2i(s * k, 0)
+			if World.get_tile_v(c) == IDs.T.AIR and not World.machines.has(c):
+				score[i] += 1
+			else:
+				break
+	return 1 if int(score[1]) > int(score[0]) else -1
+
+
+static func chest_count(chest: Chest, id: int) -> int:
+	var n: int = 0
+	for s in chest.slots:
+		if not s.is_empty() and s.id == id:
+			n += s.count
+	return n
+
+
+static func chest_take(chest: Chest, id: int, n: int) -> void:
+	var left: int = n
+	for s in chest.slots:
+		if left <= 0:
+			break
+		if not s.is_empty() and s.id == id:
+			left -= s.take(left)
+	chest.queue_redraw()
+
+
+## Покупатели берут товар из сундука рядом сами — по одному за раз, первый в очереди первым.
+func _serve_from_chest() -> void:
+	var chest: Chest = Workplace.chest_near(cell)
+	if chest == null:
+		return
+	for c in queue:
+		if int(c["st"]) != Cs.WAIT or float(c["t"]) < Balance.STALL_SERVE:
+			continue
+		if chest_count(chest, int(c["id"])) < int(c["n"]):
+			continue
+		chest_take(chest, int(c["id"]), int(c["n"]))
+		InvOps.chest_changed(chest)
+		_sell(c, _owner_hero(), false)
+		return
+
+
+## Покупка: рыбки — hero (хозяину или тому, кто отдал товар из лап), сердечко и серия —
+## хозяйству.
+func _sell(c: Dictionary, hero, by_hand: bool) -> void:
+	var green: bool = float(c["left"]) / maxf(1.0, float(c["full"])) > Balance.STALL_GREEN
+	var first: bool = int(Farm.state(owner_uid)["sold"]) == 0
+	var res: Dictionary = Farm.sale(owner_uid, int(c["price"]), green)
+	c["st"] = Cs.HAPPY if green else Cs.OK
+	c["t"] = Balance.STALL_LEAVE
+	c["pay"] = int(res["pay"])
+	hearts = int(Farm.state(owner_uid)["hearts"])
+	streak = int(res["streak"])
+	Game.give_fish(hero, int(res["pay"]))
+	_sound("coin", -9.0, 1.0 + 0.06 * float(mini(streak, 8)))
+	var said: String = ""
+	if int(res["star"]) > 0:
+		said = "Прилавок получил звезду %d из %d! Открылось: %s." % [int(res["star"]), Farm.STARS_MAX,
+				String(Farm.STAR_GIFTS[int(res["star"]) - 1])]
+	elif green and streak == int(Balance.STALL_STREAK[0]):
+		said = "Серия %d! Рыбок теперь в полтора раза больше — не упусти покупателя." % streak
+	elif green and streak == int(Balance.STALL_STREAK[1]):
+		said = "Серия %d! Рыбок теперь вдвое больше." % streak
+	elif first:
+		said = "Первая покупка! Успевай, пока полоска зелёная: сердечки ведут к звезде, а три довольных подряд — рыбок в полтора раза больше."
+	elif not green:
+		said = "Покупатель заждался: рыбки есть, а сердечка нет."
+	elif by_hand and hero != null and not is_owner(hero):
+		said = "%s: спасибо! Рыбки — тебе, сердечко — прилавку." % Farm.customer_name(int(c["who"]))
+	if said != "":
+		if by_hand and hero != null and is_instance_valid(hero) and hero.has_method("tell"):
+			hero.tell(said, Color(0.75, 1.0, 0.7))
+		else:
+			_tell_owner(said, Color(0.75, 1.0, 0.7))
+	queue_redraw()
+
+
+## Не дождался: уходит ни с чем, серия обрывается.
+func _walk_away(c: Dictionary) -> void:
+	var res: Dictionary = Farm.walked_away(owner_uid)
+	c["st"] = Cs.SAD
+	c["t"] = Balance.STALL_LEAVE
+	c["left"] = 0.0
+	hearts = int(Farm.state(owner_uid)["hearts"])
+	streak = 0
+	_sound("cat_meow", -12.0, 0.75)
+	var said: String = "%s ушёл без покупки: не дождался %s." % [Farm.customer_name(int(c["who"])),
+			Farm.order_text(int(c["id"]), int(c["n"]))]
+	if int(res["streak"]) >= int(Balance.STALL_STREAK[0]):
+		said += " Серия оборвалась."
+	if bool(res["heart"]):
+		said += " За день ушли трое — минус сердечко."
+	_tell_owner(said, Color(1.0, 0.75, 0.55))
+	queue_redraw()
+
+
+# ------------------------------------------------------------------ ИГРОК
+
+## Первый покупатель, который ещё ждёт (или подходит).
+func waiting() -> Dictionary:
+	for c in queue:
+		if int(c["st"]) == Cs.WAIT or int(c["st"]) == Cs.ARRIVE:
+			return c
+	return {}
+
+
+## Кому из очереди hero может отдать товар из рюкзака прямо сейчас ({} — никому).
+func can_serve(hero) -> Dictionary:
+	if hero == null or not is_instance_valid(hero) or hero.get("inv") == null:
+		return {}
+	for c in queue:
+		if (int(c["st"]) == Cs.WAIT or int(c["st"]) == Cs.ARRIVE) \
+				and int(hero.inv.count_of(int(c["id"]))) >= int(c["n"]):
+			return c
+	return {}
+
+
+## E у прилавка (хост и одиночная): отдать товар из рюкзака тому, кто его ждёт; нечего
+## отдать — сказать, что просят и что будет завтра.
+func interact(p) -> void:
+	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
+		return
+	if why != Why.SPARE and why != Why.NOBODY:
+		var c: Dictionary = can_serve(p)
+		if not c.is_empty():
+			p.inv.remove_id(int(c["id"]), int(c["n"]))
+			_sell(c, p, true)
+			return
+	p.tell(status_line(), Color(0.85, 0.9, 1.0))
+
+
+## Что сейчас с прилавком — полной строкой (её говорит E).
+func status_line() -> String:
+	match why:
+		Why.NOBODY:
+			return "Прилавок ничей. Сними его и поставь сам — тогда к тебе придут покупатели."
+		Why.SPARE:
+			return "Работает только один твой прилавок — тот, что поставлен первым. Этот закрыт."
+	var c: Dictionary = waiting()
+	if not c.is_empty():
+		return "%s просит %s. Положи товар в сундук рядом — возьмёт сам, или принеси в рюкзаке и отдай здесь." % [
+				Farm.customer_name(int(c["who"])), Farm.order_text(int(c["id"]), int(c["n"]))]
+	var tail: String = stars_line()
+	match why:
+		Why.FAR:
+			return "Прилавок закрыт: хозяин далеко. Покупатели приходят, пока он рядом."
+		Why.NIGHT:
+			return "Прилавок спит до утра. %s %s" % [forecast_line(), tail]
+		Why.DONE:
+			return "На сегодня покупатели кончились. %s %s" % [forecast_line(), tail]
+	if not has_chest:
+		return "Прилавок открыт. Поставь рядом сундук с товаром — покупатели будут брать сами. %s" % tail
+	return "Прилавок открыт: покупатель скоро придёт. %s" % tail
+
+
+## «Завтра спросят: Яблоко, Уголь и Стекло.»
+func forecast_line() -> String:
+	return "Завтра спросят: %s." % Farm.names_text(forecast) if not forecast.is_empty() else ""
+
+
+## «Звёзд 2 из 5, до следующей — 3 сердечка.» и серия, если она есть.
+func stars_line() -> String:
+	var s: int = Farm.stars(hearts)
+	var out: String = "Звёзд %d из %d" % [s, Farm.STARS_MAX]
+	var need: int = Farm.hearts_to_next(hearts)
+	if need > 0:
+		out += ", до следующей — %d %s" % [need, Lore._plural(need, PackedStringArray(["сердечко", "сердечка", "сердечек"]))]
+	out += "."
+	if Farm.mult_text(streak) != "":
+		out += " Серия %d: рыбок %s." % [streak, "вдвое больше" if Farm.mult_halves(streak) == 4 else "в полтора раза больше"]
+	return out
+
+
+## Подсказка над хотбаром (плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать»).
+func logic_hint() -> String:
+	match why:
+		Why.NOBODY:
+			return "Прилавок ничей: сними и поставь сам"
+		Why.SPARE:
+			return "Прилавок закрыт: работает другой твой"
+	var c: Dictionary = can_serve(Game.player)
+	if not c.is_empty():
+		return "[E] — отдать: %s" % Farm.order_text(int(c["id"]), int(c["n"]))
+	c = waiting()
+	if not c.is_empty():
+		return "[E] — просят: %s" % Farm.order_text(int(c["id"]), int(c["n"]))
+	match why:
+		Why.FAR:
+			return "Прилавок закрыт: хозяин далеко"
+		Why.NIGHT, Why.DONE:
+			return "[E] — что спросят завтра"
+	return "[E] — прилавок открыт, ждём покупателя" if has_chest else "Поставь рядом сундук с товаром"
+
+
+func pickup_denied() -> String:
+	return pickup_denied_for(Game.player)
+
+
+## Чужой прилавок не забрать (у хоста спрашивают про героя, который снимает, — и про прокси).
+func pickup_denied_for(hero) -> String:
+	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
+		return "Это прилавок котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+	return ""
+
+
+## Сняли прилавок с очередью — покупатели расходятся, серия начинается заново (иначе
+## прилавок снимали бы, чтобы никто не «ушёл»).
+func _on_destroyed() -> void:
+	if Net.is_authority() and owner_uid >= 0 and not waiting().is_empty():
+		var st: Dictionary = Farm.state(owner_uid)
+		st["streak"] = 0
+		st["half"] = 0
+	queue.clear()
+	super()
+
+
+# ------------------------------------------------------------------ РИСУНОК
+
+## Место покупателя номер rank в очереди, px от прилавка.
+static func place_px(rank: int) -> float:
+	return FIRST_PX + GAP_PX * float(rank)
+
+
+## Шаги покупателей (и у хоста, и у клиента): к своему месту в очереди, уходящие — прочь.
+func _walk(delta: float) -> void:
+	if queue.is_empty():
+		return
+	var rank: int = 0
+	for c in queue:
+		var st: int = int(c["st"])
+		if st == Cs.ARRIVE or st == Cs.WAIT:
+			var goal: float = place_px(rank)
+			rank += 1
+			if float(c["x"]) < 0.0:
+				c["x"] = goal + (ENTER_PX if st == Cs.ARRIVE else 0.0)
+			c["x"] = move_toward(float(c["x"]), goal, WALK_PX * delta)
+		else:
+			if float(c["x"]) < 0.0:
+				c["x"] = place_px(rank)
+			c["x"] = float(c["x"]) + WALK_PX * delta
+
+
+func _in_view(at: Vector2) -> bool:
+	if not is_inside_tree():
+		return false
+	var xf: Transform2D = get_global_transform_with_canvas()
+	return get_viewport_rect().grow(VIEW_MARGIN * absf(xf.get_scale().x)).has_point(xf * at)
+
+
+func _draw() -> void:
+	var icon: bool = has_meta("icon")
+	var s: int = 2 if icon else Farm.stars(hearts)
+	_draw_stand(s)
+	if icon or not PixelCanvas.can_draw():
+		return
+	_draw_stars(s)
+	var shown: bool = false
+	for c in queue:
+		var at: Vector2 = Vector2(float(side) * maxf(0.0, float(c["x"])), 8.0)
+		if _in_view(at):
+			_draw_customer(c, at)
+			shown = true
+	if not shown and not forecast.is_empty():
+		_draw_forecast()
+
+
+## Прилавок: стойка с товаром, столбики и навес. Звёзды украшают его: навес в полоску,
+## вывеска с рыбкой, фонарики, золотая кайма.
+func _draw_stand(s: int) -> void:
+	draw_rect(Rect2(-7.0, -6.0, 1.0, 7.0), C_WOOD_D)
+	draw_rect(Rect2(6.0, -6.0, 1.0, 7.0), C_WOOD_D)
+	draw_rect(Rect2(-8.0, 1.0, 16.0, 7.0), C_WOOD_D)
+	draw_rect(Rect2(-7.0, 2.0, 14.0, 5.0), C_WOOD)
+	for k in 3:
+		draw_rect(Rect2(-3.0 + float(k) * 4.0, 2.0, 1.0, 5.0), C_WOOD_D)
+	draw_rect(Rect2(-8.0, 0.0, 16.0, 2.0), C_WOOD_HI)
+	# Товар на стойке: яблоко, рыбка, фонарик.
+	draw_rect(Rect2(-5.0, -2.0, 2.0, 2.0), Color("#E03A3A"))
+	draw_rect(Rect2(-1.0, -2.0, 3.0, 2.0), C_FISH)
+	draw_rect(Rect2(2.0, -3.0, 1.0, 3.0), Color("#4E8FC0"))
+	draw_rect(Rect2(4.0, -3.0, 2.0, 3.0), C_GOLD)
+	# Навес: у новичка — холщовый, со второй звезды — в красную полоску.
+	draw_rect(Rect2(-8.0, -8.0, 16.0, 3.0), C_CLOTH)
+	draw_rect(Rect2(-8.0, -6.0, 16.0, 1.0), C_CLOTH.darkened(0.18))
+	if s >= 2:
+		for k in 4:
+			draw_rect(Rect2(-8.0 + float(k) * 4.0, -8.0, 2.0, 3.0), C_CLOTH_R)
+			draw_rect(Rect2(-8.0 + float(k) * 4.0, -5.0, 2.0, 1.0), C_CLOTH_R.darkened(0.2))
+	if s >= 5:
+		draw_rect(Rect2(-8.0, -8.0, 16.0, 1.0), C_GOLD)
+	if has_meta("icon"):
+		return
+	if s >= 3:
+		# Вывеска с рыбкой над навесом.
+		draw_rect(Rect2(-5.0, -14.0, 10.0, 6.0), C_WOOD_D)
+		draw_rect(Rect2(-4.0, -13.0, 8.0, 4.0), C_GOLD if s >= 5 else C_WOOD_HI)
+		draw_rect(Rect2(-2.0, -12.0, 3.0, 2.0), C_FISH)
+		draw_rect(Rect2(1.0, -13.0, 1.0, 4.0), Color("#4E8FC0"))
+	if s >= 4:
+		# Фонарики под навесом: ночью горят ярче.
+		var glow: float = 1.0 if Game.is_night() else 0.75
+		var cols: Array = [C_GOLD, C_HEART, C_FISH]
+		for k in 3:
+			var lc: Color = cols[k]
+			draw_rect(Rect2(-5.0 + float(k) * 4.0, -5.0, 2.0, 2.0), Color(lc.r, lc.g, lc.b, glow))
+
+
+## Пять звёзд хозяйства и флажок серии над прилавком.
+func _draw_stars(s: int) -> void:
+	var y: float = _stars_y(s)
+	for k in Farm.STARS_MAX:
+		var x: float = -14.0 + float(k) * 6.0
+		var col: Color = C_GOLD if k < s else C_STAR_OFF
+		draw_rect(Rect2(x + 2.0, y, 1.0, 1.0), col)
+		draw_rect(Rect2(x + 1.0, y + 1.0, 3.0, 1.0), col)
+		draw_rect(Rect2(x, y + 2.0, 5.0, 1.0), col)
+		draw_rect(Rect2(x + 1.0, y + 3.0, 3.0, 1.0), col)
+		draw_rect(Rect2(x + 1.0, y + 4.0, 1.0, 1.0), col)
+		draw_rect(Rect2(x + 3.0, y + 4.0, 1.0, 1.0), col)
+	var mult: String = Farm.mult_text(streak)
+	if mult != "":
+		var w: float = PixelCanvas.glyphs_width(mult, 2.0)
+		draw_rect(Rect2(-w * 0.5 - 2.0, y - 16.0, w + 4.0, 14.0), C_PLATE)
+		PixelCanvas.draw_glyphs(self, Vector2(-w * 0.5, y - 14.0), mult, C_GOLD, 2.0)
+
+
+## Верх строки звёзд: над навесом, а с вывеской — над ней.
+func _stars_y(s: int) -> float:
+	return -21.0 if s >= 3 else -15.0
+
+
+## На сколько px подписи прилавка (звёзды, флажок серии, прогноз) выше его клетки: клавиша
+## «E» рисуется над ними, а не поверх (HUD).
+func mark_lift() -> float:
+	var top: float = _stars_y(Farm.stars(hearts))
+	if Farm.mult_text(streak) != "":
+		top -= 16.0
+	if queue.is_empty() and not forecast.is_empty():
+		top -= 24.0
+	return -8.0 - top
+
+
+## Прогноз на завтра: до трёх значков на табличке над прилавком (над звёздами и флажком серии).
+func _draw_forecast() -> void:
+	var n: int = forecast.size()
+	var w: float = float(n) * 18.0 + 15.0
+	var y: float = _stars_y(Farm.stars(hearts)) - 23.0
+	if Farm.mult_text(streak) != "":
+		y -= 16.0
+	var x0: float = -roundf(w * 0.5)
+	draw_rect(Rect2(x0 - 1.0, y - 1.0, w + 2.0, 22.0), C_OUT)
+	draw_rect(Rect2(x0, y, w, 20.0), C_CLOTH)
+	# Слева — восходящее солнце: это спросят завтра утром.
+	var sx: float = x0 + 2.0
+	var sy: float = y + 6.0
+	draw_rect(Rect2(sx + 4.0, sy, 1.0, 1.0), C_GOLD)
+	draw_rect(Rect2(sx + 1.0, sy + 1.0, 1.0, 1.0), C_GOLD)
+	draw_rect(Rect2(sx + 7.0, sy + 1.0, 1.0, 1.0), C_GOLD)
+	draw_rect(Rect2(sx + 3.0, sy + 2.0, 3.0, 1.0), C_GOLD)
+	draw_rect(Rect2(sx + 2.0, sy + 3.0, 5.0, 2.0), C_GOLD)
+	draw_rect(Rect2(sx, sy + 4.0, 1.0, 1.0), C_GOLD)
+	draw_rect(Rect2(sx + 8.0, sy + 4.0, 1.0, 1.0), C_GOLD)
+	draw_rect(Rect2(sx, sy + 6.0, 9.0, 1.0), C_WOOD_D)
+	draw_rect(Rect2(x0 + 12.0, y + 2.0, 1.0, 16.0), C_CLOTH.darkened(0.2))
+	for k in n:
+		var tex: Texture2D = DB.item_texture(int(forecast[k]))
+		if tex != null:
+			draw_texture_rect(tex, Rect2(x0 + 15.0 + float(k) * 18.0, y + 2.0, 16.0, 16.0), false)
+
+
+## Покупатель: котик лицом к прилавку, над ним — облачко с товаром и полоска терпения;
+## уходящий — с рыбкой и сердечком или ни с чем.
+func _draw_customer(c: Dictionary, at: Vector2) -> void:
+	var st: int = int(c["st"])
+	var leaving: bool = st == Cs.HAPPY or st == Cs.OK or st == Cs.SAD
+	var walking: bool = leaving or st == Cs.ARRIVE
+	var face: int = side if leaving else -side
+	var look: int = Farm.look_of(int(c["who"]))
+	var lay: Dictionary = Avatar.layout(look, face, _t * 12.0 if walking else 0.0, _t + float(int(c["who"])),
+			1.0 if walking else 0.0, false, false)
+	var mid: Vector2 = (at - Vector2(0.0, Avatar.SIZE.y * 0.5)).round()
+	draw_set_transform(draw_offset() + mid, 0.0, Vector2.ONE)
+	Avatar.draw(self, lay, look, {"breath": _t + float(int(c["who"])), "outfit": BiomeStyle.outfit(World.biome)})
+	draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
+	var top: float = at.y - 31.0
+	if leaving:
+		# Довольный: сердечко; с покупкой: «+N» и рыбка; ни с чем: серое «…».
+		var y: float = roundf(top - (Balance.STALL_LEAVE - float(c["t"])) * 5.0)
+		if st == Cs.SAD:
+			for k in 3:
+				draw_rect(Rect2(at.x - 5.0 + float(k) * 4.0, y - 2.0, 2.0, 2.0), Color(0.78, 0.78, 0.84, 0.95))
+			return
+		var text: String = "+%d" % int(c["pay"])
+		var w: float = PixelCanvas.glyphs_width(text, 2.0)
+		var x0: float = roundf(at.x - (w + 11.0) * 0.5)
+		draw_rect(Rect2(x0 - 2.0, y - 12.0, w + 15.0, 14.0), C_PLATE)
+		PixelCanvas.draw_glyphs(self, Vector2(x0, y - 10.0), text, C_GOLD, 2.0)
+		draw_rect(Rect2(x0 + w + 3.0, y - 7.0, 5.0, 4.0), C_FISH)
+		draw_rect(Rect2(x0 + w + 8.0, y - 9.0, 2.0, 8.0), Color("#4E8FC0"))
+		if st == Cs.HAPPY:
+			var hx: float = at.x - 3.0
+			var hy: float = y - 20.0
+			draw_rect(Rect2(hx, hy, 2.0, 2.0), C_HEART)
+			draw_rect(Rect2(hx + 4.0, hy, 2.0, 2.0), C_HEART)
+			draw_rect(Rect2(hx, hy + 2.0, 6.0, 1.0), C_HEART)
+			draw_rect(Rect2(hx + 1.0, hy + 3.0, 4.0, 1.0), C_HEART)
+			draw_rect(Rect2(hx + 2.0, hy + 4.0, 2.0, 1.0), C_HEART)
+		return
+	# Облачко заказа: значок товара и число; над ним — полоска терпения. Облачко сдвинуто
+	# от прилавка, чтобы не закрывать его звёзды и флажок серии.
+	var num: String = "%d" % int(c["n"])
+	var bw: float = 16.0 + 2.0 + PixelCanvas.glyphs_width(num, 2.0) + 3.0
+	var bx: float = roundf(at.x + float(side) * BUBBLE_SHIFT - bw * 0.5)
+	var by: float = top - 20.0
+	draw_rect(Rect2(bx - 1.0, by - 1.0, bw + 2.0, 20.0), C_OUT)
+	draw_rect(Rect2(bx, by, bw, 18.0), C_CLOTH)
+	draw_rect(Rect2(at.x - 1.0, by + 19.0, 3.0, 1.0), C_OUT)
+	draw_rect(Rect2(at.x, by + 20.0, 1.0, 1.0), C_OUT)
+	var tex: Texture2D = DB.item_texture(int(c["id"]))
+	if tex != null:
+		draw_texture_rect(tex, Rect2(bx + 1.0, by + 1.0, 16.0, 16.0), false)
+	PixelCanvas.draw_glyphs(self, Vector2(bx + 18.0, by + 4.0), num, C_OUT, 2.0)
+	var k: float = clampf(float(c["left"]) / maxf(1.0, float(c["full"])), 0.0, 1.0)
+	var col: Color = C_GREEN if k > Balance.STALL_GREEN else (C_YELLOW if k > 0.2 else C_LATE)
+	draw_rect(Rect2(bx - 1.0, by - 5.0, bw + 2.0, 4.0), C_OUT)
+	draw_rect(Rect2(bx, by - 4.0, maxf(1.0, roundf(bw * k)), 2.0), col)
+
+
+# ------------------------------------------------------------------ СОХРАНЕНИЕ И СЕТЬ
+
+func save_state() -> Dictionary:
+	var d: Dictionary = super()
+	if owner_uid >= 0:
+		d["owner_uid"] = owner_uid
+	d["owner_nick"] = owner_nick
+	d["side"] = side
+	d["next_t"] = _next_t
+	var rows: Array = []
+	for c in queue:
+		rows.append([int(c["st"]), int(c["who"]), int(c["id"]), int(c["n"]), int(c["price"]), float(c["left"]),
+				float(c["full"]), float(c["t"]), int(c["pay"])])
+	d["queue"] = rows
+	return d
+
+
+func load_state(d: Dictionary) -> void:
+	super(d)
+	owner_uid = int(d.get("owner_uid", -1))
+	owner_nick = String(d.get("owner_nick", "")).substr(0, 24)
+	side = 1 if int(d.get("side", -1)) > 0 else -1
+	_next_t = maxf(0.0, float(d.get("next_t", 0.0)))
+	queue.clear()
+	var rows = d.get("queue", [])
+	if rows is Array:
+		for r in rows:
+			if r is Array and (r as Array).size() >= 9 and queue.size() < SLOTS and DB.item_defs.has(int(r[2])):
+				queue.append({"st": clampi(int(r[0]), Cs.ARRIVE, Cs.SAD), "who": posmod(int(r[1]), Farm.NAMES.size()),
+						"id": int(r[2]), "n": clampi(int(r[3]), 1, 99), "price": clampi(int(r[4]), 1, 9),
+						"left": maxf(0.0, float(r[5])), "full": maxf(1.0, float(r[6])), "t": maxf(0.0, float(r[7])),
+						"pay": clampi(int(r[8]), 0, 255), "x": -1.0})
+	_slow_t = 0.0
+	queue_redraw()
+
+
+## Хвост после базы: метка хозяина u16 · сердечки u8 · серия u8 · флаги u8 (причина — биты
+## 0–2, очередь справа — 8, сундук рядом — 16) · пришло и план u8 (по 4 бита) · прогноз
+## 3 × u16 · SLOTS покупателей по NET_SLOT: состояние u8 · кто u8 · предмет u16 · сколько
+## u8 · терпение u8 (в 1/PATIENCE_STEPS) · рыбок u8 · всего терпения, с u8.
+func net_state() -> PackedByteArray:
+	var b: PackedByteArray = super()
+	var o: int = b.size()
+	b.resize(o + NET_TAIL)
+	for i in NET_TAIL:
+		b[o + i] = 0
+	b.encode_u16(o, 0xFFFF if owner_uid < 0 else Chest.owner_tag(owner_uid))
+	b[o + 2] = clampi(hearts, 0, 255)
+	b[o + 3] = clampi(streak, 0, 255)
+	b[o + 4] = (why & 7) | (8 if side > 0 else 0) | (16 if has_chest else 0)
+	b[o + 5] = clampi(came, 0, 15) | (clampi(plan_size, 0, 15) << 4)
+	for k in mini(3, forecast.size()):
+		b.encode_u16(o + 6 + k * 2, int(forecast[k]))
+	for k in mini(SLOTS, queue.size()):
+		var c: Dictionary = queue[k]
+		var p: int = o + NET_HEAD + k * NET_SLOT
+		b[p] = int(c["st"])
+		b[p + 1] = int(c["who"])
+		b.encode_u16(p + 2, int(c["id"]))
+		b[p + 4] = clampi(int(c["n"]), 0, 255)
+		b[p + 5] = clampi(roundi(float(c["left"]) / maxf(1.0, float(c["full"])) * float(PATIENCE_STEPS)), 0, PATIENCE_STEPS)
+		b[p + 6] = clampi(int(c["pay"]), 0, 255)
+		b[p + 7] = clampi(roundi(float(c["full"])), 1, 255)
+	return b
+
+
+func apply_net_state(b: PackedByteArray) -> int:
+	var o: int = super(b)
+	if o < 0 or b.size() < o + NET_TAIL:
+		return -1
+	var u: int = b.decode_u16(o)
+	owner_uid = -1 if u == 0xFFFF else u
+	hearts = int(b[o + 2])
+	streak = int(b[o + 3])
+	why = int(b[o + 4]) & 7
+	side = 1 if (int(b[o + 4]) & 8) != 0 else -1
+	has_chest = (int(b[o + 4]) & 16) != 0
+	came = int(b[o + 5]) & 15
+	plan_size = int(b[o + 5]) >> 4
+	forecast = []
+	for k in 3:
+		var fid: int = b.decode_u16(o + 6 + k * 2)
+		if fid != 0:
+			forecast.append(fid)
+	# Очередь: тот же покупатель (по номеру) сохраняет своё место на экране — он идёт, а
+	# не прыгает; терпение между пакетами клиент считает сам.
+	var fresh: Array = []
+	for k in SLOTS:
+		var p: int = o + NET_HEAD + k * NET_SLOT
+		var st: int = int(b[p])
+		if st == Cs.NONE:
+			continue
+		var full: float = maxf(1.0, float(b[p + 7]))
+		var c: Dictionary = {"st": st, "who": int(b[p + 1]), "id": b.decode_u16(p + 2), "n": int(b[p + 4]),
+				"price": 0, "left": float(b[p + 5]) / float(PATIENCE_STEPS) * full, "full": full,
+				"t": Balance.STALL_LEAVE, "pay": int(b[p + 6]), "x": -1.0}
+		for old in queue:
+			if int(old["who"]) == int(c["who"]):
+				c["x"] = old["x"]
+				if int(old["st"]) == st:
+					c["t"] = old["t"]
+					# Тот же шаг терпения — оставляем свой плавный счёт.
+					if st == Cs.WAIT and absf(float(old["left"]) - float(c["left"])) < full / float(PATIENCE_STEPS):
+						c["left"] = old["left"]
+				break
+		fresh.append(c)
+	queue = fresh
+	queue_redraw()
+	return o + NET_TAIL
+
+
+## Клиент: терпение и уход покупателей между пакетами хоста.
+func _client_tick(delta: float) -> void:
+	var frozen: bool = why == Why.FAR or why == Why.SPARE or why == Why.NOBODY
+	for c in queue:
+		var st: int = int(c["st"])
+		if st == Cs.WAIT and not frozen:
+			c["left"] = maxf(0.0, float(c["left"]) - delta)
+		elif st == Cs.HAPPY or st == Cs.OK or st == Cs.SAD:
+			c["t"] = maxf(0.0, float(c["t"]) - delta)
