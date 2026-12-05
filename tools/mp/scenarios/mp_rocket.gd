@@ -19,7 +19,7 @@ func run_host() -> void:
 	var me: Player = Game.player
 	me.invuln = 1.0e9
 	# Склад у лагеря: доска, сундук, весь груз.
-	var spot: Vector2i = _flat_cell()
+	var spot: Vector2i = flat_cell()
 	ok("хост: доска склада и сундук", spot.x >= 0 and MachineBase.place_machine("Storage", spot)
 			and MachineBase.place_machine("Chest", spot + Vector2i(1, 0)))
 	var chest: Chest = World.machines.get(spot + Vector2i(1, 0)) as Chest
@@ -123,27 +123,3 @@ func run_client(i: int) -> void:
 		return World.get_tile_v(c) == IDs.T.STONE, 5.0))
 	await barrier("done")
 	finish()
-
-
-## Ровное место у лагеря (как в сценарии rocket).
-func _flat_cell() -> Vector2i:
-	var bx: int = World.beacon_cell.x
-	for dx in range(20, 120):
-		for side in [1, -1]:
-			var x: int = bx + side * dx
-			var g: int = World.surface[x]
-			var flat: bool = true
-			for cc in range(x - 3, x + 8):
-				if World.surface[clampi(cc, 0, World.W - 1)] != g:
-					flat = false
-					break
-			if not flat:
-				continue
-			var ok_air: bool = true
-			for cc in range(x - 3, x + 8):
-				for dy in range(1, 10):
-					if World.get_tile(cc, g - dy) != IDs.T.AIR or World.machines.has(Vector2i(cc, g - dy)):
-						ok_air = false
-			if ok_air and World.is_solid_cell(Vector2i(x, g)):
-				return Vector2i(x, g - 1)
-	return Vector2i(-1, -1)

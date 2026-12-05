@@ -127,11 +127,14 @@ func _check_ground() -> void:
 	place(voyage.rocket_cell)
 
 
-## Подъём в полёте, px (виден первые секунды, дальше — экран звёзд).
+## Подъём в полёте, px (виден первые секунды, дальше — экран звёзд). На облёте сервера
+## одного края котолёт возвращается: кто остался на земле, видит и взлёт, и посадку.
 func _lift() -> float:
 	var fl: float = float(voyage.flight) if voyage != null else -1.0
 	if fl <= 0.0:
 		return 0.0
+	if bool(voyage.planet_locked()):
+		fl = maxf(0.0, minf(fl, Voyage.FLIGHT_TIME - fl))
 	return fl * fl * 60.0
 
 

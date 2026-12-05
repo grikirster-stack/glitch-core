@@ -564,6 +564,8 @@ func stargazer_line() -> String:
 	var b: String = Biomes.ORDER[sel]
 	if not night() and wish_day != Game.day_number:
 		return "Днём видно только миры. Приходи ночью — может, упадёт звезда и сбудется желание!"
+	if v.board_cell.x < 0 and bool(v.planet_locked()):
+		return "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 	if v.board_cell.x < 0:
 		return "Котолёт долетит до «%s», если собрать груз. Поставь доску склада и сундуки рядом!" % \
 				Biomes.name_of(v.target_biome() if v.target_biome() != "" else b)
@@ -571,7 +573,7 @@ func stargazer_line() -> String:
 		return "Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт."
 	if bool(v.cargo_ready):
 		return "Груз собран! Беги к доске склада — строй котолёт!"
-	if not v.can_fly_to(Biomes.next_of(v._frontier())) and Biomes.next_of(v._frontier()) != "":
+	if not bool(v.planet_locked()) and not v.can_fly_to(Biomes.next_of(v._frontier())) and Biomes.next_of(v._frontier()) != "":
 		return "Новый мир откроется, когда поможешь котикам: заданий %d из %d." % [mini(int(v.village_done),
 				Biomes.TASKS_TO_OPEN), Biomes.TASKS_TO_OPEN]
 	return "Носи груз на склад. Собранное видно на доске склада — и здесь, в телескопе!"
@@ -586,6 +588,8 @@ func cabin_line() -> String:
 	if tb == "":
 		return "Бип! Лететь пока некуда: %s" % v.locked_reason(Biomes.next_of(v.biome))
 	var why: String = String(v.launch_block())
+	if bool(v.planet_locked()):
+		return "Курс — вокруг «%s»! %s" % [Biomes.name_of(tb), why if why != "" else "Кто на борту — летит. Красная кнопка!"]
 	if why == "":
 		return "Курс на «%s»! Все на борт — и красная кнопка." % Biomes.name_of(tb)
 	return "Курс на «%s». %s" % [Biomes.name_of(tb), why]
