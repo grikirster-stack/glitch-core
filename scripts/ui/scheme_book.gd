@@ -113,10 +113,11 @@ const PAGES: Array = [
 			"E у нейрона: порог 2, каждому входу вес +1. Горит, только когда рассвет И будильник.",
 			"Дальше пианино и задержки — «мяу-мяу-мяу», и дверь открыта. В доме огонькам нужен уголь."]},
 ]
-## Своих схем в профиле не больше; схем мира (сервера) — не больше.
-const MINE_MAX: int = 12
+## Своих схем в профиле не больше (каталог docs/schemes — двадцать, и свои сверх того);
+## схем мира (сервера) — не больше; блоков в схеме — не больше.
+const MINE_MAX: int = 40
 const WORLD_MAX: int = 24
-const CELLS_MAX: int = 48
+const CELLS_MAX: int = 64
 
 ## Открытая страница — номер в pages(): сначала встроенные, потом «мои», потом схемы мира.
 var page: int = 0
@@ -125,6 +126,8 @@ var list_scroll: int = 0
 var _drag_acc: float = 0.0
 ## Последняя строка-ответ тетради («Запомнила!», «Рядом нет блоков…») — проверки.
 var last_note: String = ""
+## Последний код, который тетрадь положила в буфер обмена («Код»).
+var last_code: String = ""
 
 
 func _ready() -> void:
@@ -143,6 +146,7 @@ func open(p: int = -1) -> void:
 	page = clampi(page, 0, pages().size() - 1)
 	_opened_frame = Engine.get_physics_frames()
 	visible = true
+	_reveal()
 	queue_redraw()
 
 
@@ -301,9 +305,12 @@ func _tab_rect() -> Rect2:
 	return Rect2(Vector2(_close_rect().position.x - 8.0 - s.x, _close_rect().position.y), s)
 
 
-## Строки списка слева: страницы и заголовки разделов. [{kind: "page"|"head"|"capture", page, text}].
+## Строки списка слева: сверху — «запомнить» и «вставить по коду» (со своими схемами список
+## длинный, внизу их не видно), дальше страницы и заголовки разделов.
+## [{kind: "page" | "head" | "capture" | "paste", page, text}].
 func _rows() -> Array:
-	var out: Array = []
+	var out: Array = [{"kind": "capture", "text": "+ Запомнить мою схему"},
+			{"kind": "paste", "text": "+ Вставить схему по коду"}]
 	var ps: Array = pages()
 	var last: String = ""
 	for i in ps.size():
@@ -312,8 +319,22 @@ func _rows() -> Array:
 			out.append({"kind": "head", "text": "МОИ СХЕМЫ" if src == "mine" else "СХЕМЫ ЭТОГО МИРА"})
 		last = src
 		out.append({"kind": "page", "page": i})
-	out.append({"kind": "capture", "text": "+ Запомнить мою схему"})
 	return out
+
+
+## Прокрутить список так, чтобы строка открытой страницы была видна (новая своя схема
+## встаёт в самый низ списка).
+func _reveal() -> void:
+	_layout()
+	var rows: Array = _rows()
+	for k in rows.size():
+		if rows[k]["kind"] == "page" and int(rows[k]["page"]) == page:
+			if k < list_scroll:
+				list_scroll = k
+			elif k >= list_scroll + _vis_rows:
+				list_scroll = k - _vis_rows + 1
+			break
+	list_scroll = clampi(list_scroll, 0, _max_list_scroll())
 
 
 func _row_rect(k: int) -> Rect2:
@@ -321,24 +342,28 @@ func _row_rect(k: int) -> Rect2:
 	return Rect2(_list.position + Vector2(0, float(k) * _row_h), Vector2(_list.size.x, _row_h - 4.0))
 
 
-## Кнопки страницы: построить (или убрать призрак), поделиться с миром и удалить — у своих.
+## Кнопки страницы: построить (или убрать призрак), код схемы — у всех; поделиться с миром
+## и удалить — у своих. Ширина — по надписи: в узком окне (экран стоя) ряд должен влезть.
 func _buttons() -> Array:
 	_layout()
+	var cur: Dictionary = current()
+	var building: bool = GhostPlan.active != null and is_instance_valid(GhostPlan.active)
+	var list: Array = [["build", "Построить по схеме"]]
+	if building:
+		list.append(["stop", "Убрать" if _tall else "Убрать призрак"])
+	list.append(["code", "Код"])
+	if String(cur["src"]) == "mine":
+		list.append(["share", "В мир"])
+		list.append(["del", "Удалить"])
 	var out: Array = []
+	var font: Font = ThemeDB.fallback_font
 	var bh: float = _btn_h()
 	var x: float = _pg.position.x
 	var y: float = _pg.end.y - bh
-	var cur: Dictionary = current()
-	var building: bool = GhostPlan.active != null and is_instance_valid(GhostPlan.active)
-	out.append({"id": "build", "text": "Построить по схеме", "r": Rect2(Vector2(x, y), Vector2(190, bh))})
-	x += 198.0
-	if building:
-		out.append({"id": "stop", "text": "Убрать призрак", "r": Rect2(Vector2(x, y), Vector2(150, bh))})
-		x += 158.0
-	if String(cur["src"]) == "mine":
-		out.append({"id": "share", "text": "В мир", "r": Rect2(Vector2(x, y), Vector2(80, bh))})
-		x += 88.0
-		out.append({"id": "del", "text": "Удалить", "r": Rect2(Vector2(x, y), Vector2(88, bh))})
+	for e in list:
+		var w: float = ceilf(font.get_string_size(String(e[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x) + 24.0
+		out.append({"id": String(e[0]), "text": String(e[1]), "r": Rect2(Vector2(x, y), Vector2(w, bh))})
+		x += w + 8.0
 	return out
 
 
@@ -405,15 +430,19 @@ func click(pos: Vector2) -> void:
 				page = int(row["page"])
 			elif row["kind"] == "capture":
 				capture()
+			elif row["kind"] == "paste":
+				paste_code()
 			queue_redraw()
 			return
 
 
-## Кнопка страницы: build — призрак перед котиком; stop — убрать; share — схему в мир;
-## del — удалить свою.
+## Кнопка страницы: build — призрак перед котиком; stop — убрать; code — код схемы в буфер
+## обмена; share — схему в мир; del — удалить свою.
 func press(id: String) -> void:
 	var cur: Dictionary = current()
 	match id:
+		"code":
+			copy_code()
 		"build":
 			var p = UI.player
 			if p == null or not is_instance_valid(p):
@@ -437,6 +466,7 @@ func press(id: String) -> void:
 				Profile.write_schemes(mine)
 			page = clampi(page - 1, 0, pages().size() - 1)
 			_say("Схема удалена.")
+	_reveal()
 	queue_redraw()
 
 
@@ -457,7 +487,91 @@ func capture() -> void:
 		mine.remove_at(0)
 	Profile.write_schemes(mine)
 	page = PAGES.size() + mine.size() - 1
-	_say("Запомнила «%s»: %d блоков. Её можно построить где угодно и отправить в мир." % [s["title"], (s["cells"] as Array).size()])
+	_reveal()
+	_say("Запомнила «%s»: %d блоков. «Код» на её странице — отправить другу, «В мир» — всем на сервере." % [
+			s["title"], (s["cells"] as Array).size()])
+
+
+# ------------------------------------------------------------------ КОД СХЕМЫ
+## Схема одной строкой (SchemeCode): её отправляют другу, кладут в каталог и вставляют
+## обратно — получается страница «Мои схемы» с призраком «Построить по схеме».
+
+## Есть ли у системы буфер обмена (без окна — нет).
+static func clipboard_ok() -> bool:
+	return DisplayServer.get_name() != "headless" and DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD)
+
+
+## «Код»: схема открытой страницы — в буфер обмена.
+func copy_code() -> String:
+	var s: Dictionary = current()["s"]
+	last_code = SchemeCode.encode(s)
+	if last_code == "":
+		_say("В этой схеме нет блоков — кода не получилось.")
+		return ""
+	if clipboard_ok():
+		DisplayServer.clipboard_set(last_code)
+	_say("Код схемы «%s» скопирован. Отправь его другу: у него «+ Вставить схему по коду»." % String(s["title"]))
+	return last_code
+
+
+## «+ Вставить схему по коду»: код из буфера обмена (или из text) — новая страница «Мои схемы».
+func paste_code(text: String = "") -> bool:
+	if text == "" and clipboard_ok():
+		text = DisplayServer.clipboard_get()
+	if text.strip_edges() == "":
+		_say("Буфер обмена пуст. Скопируй код схемы — он начинается с «%s» — и нажми ещё раз." % SchemeCode.PREFIX)
+		return false
+	var s: Dictionary = SchemeCode.decode(text)
+	if s.is_empty():
+		_say("Схема не вставилась: %s." % SchemeCode.last_error)
+		return false
+	var mine: Array = Profile.read_schemes()
+	if String(s["title"]) == "":
+		s["title"] = "Схема друга"
+	# Та же схема уже есть — открываем её; то же название у другой — добавляем номер.
+	var base: String = String(s["title"])
+	var n: int = 1
+	var same: int = -1
+	var taken: bool = true
+	while taken:
+		taken = false
+		for i in mine.size():
+			var c: Dictionary = clean(mine[i])
+			if c.is_empty() or String(c["title"]) != String(s["title"]):
+				continue
+			if c["cells"] == s["cells"]:
+				same = i
+			else:
+				taken = true
+				n += 1
+				s["title"] = ("%s %d" % [base, n]).left(40)
+			break
+	if same >= 0:
+		page = _mine_page(same)
+		_reveal()
+		_say("Схема «%s» уже есть в тетради — открыла её." % String(s["title"]))
+		queue_redraw()
+		return true
+	if mine.size() >= MINE_MAX:
+		_say("В тетради уже %d своих схем — удали лишнюю, и место найдётся." % MINE_MAX)
+		return false
+	mine.append(s)
+	Profile.write_schemes(mine)
+	page = _mine_page(mine.size() - 1)
+	_reveal()
+	_say("Схема «%s» в тетради: %d блоков. «Построить по схеме» поставит призрак." % [String(s["title"]),
+			(s["cells"] as Array).size()])
+	queue_redraw()
+	return true
+
+
+## Номер страницы для своей схемы i (после встроенных).
+func _mine_page(i: int) -> int:
+	var ps: Array = pages()
+	for k in ps.size():
+		if String(ps[k]["src"]) == "mine" and int(ps[k]["i"]) == i:
+			return k
+	return clampi(PAGES.size() + i, 0, ps.size() - 1)
 
 
 func _say(text: String) -> void:
@@ -473,6 +587,7 @@ func key(code: int) -> bool:
 		page = mini(pages().size() - 1, page + 1)
 	else:
 		return false
+	_reveal()
 	queue_redraw()
 	return true
 
@@ -531,7 +646,7 @@ func _draw_list(font: Font) -> void:
 			draw_string(font, base, String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10,
 					UI.FONT["small"], Color(0.85, 0.8, 0.6))
 			continue
-		if row["kind"] == "capture":
+		if row["kind"] == "capture" or row["kind"] == "paste":
 			draw_rect(r, Color(0.10, 0.16, 0.14, 0.9) if not r.has_point(mp) else Color(0.14, 0.22, 0.18, 0.95))
 			draw_rect(r, Color(0.55, 0.95, 0.6, 0.6), false, 1.0)
 			draw_string(font, base, String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, UI.FONT["small"], C_OK)

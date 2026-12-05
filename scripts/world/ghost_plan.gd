@@ -11,7 +11,8 @@ extends Node2D
 ## InvOp.SETUP (клетка, направление, режим).
 ##
 ## Схема — словарь тетради (SchemeBook): cells — [x, y, предмет, подпись, направление,
-## режим]; y вниз, нижний ряд — пол, на котором стоит котик.
+## режим]; y вниз, нижний ряд — пол, на котором стоит котик. У нейрона режим — его веса
+## и порог (Neuron.pack): схема уносит выученный нейрон.
 
 ## Предметы, которые ставятся тайлом (дверь на луче), — и тайлы, которые считаются готовыми.
 const TILE_ITEMS: Dictionary = {IDs.I.LIGHT_DOOR: [IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR_OPEN]}
@@ -20,10 +21,10 @@ const LOGIC_KINDS: Array[String] = ["Ember", "Lever", "Button", "Shutter", "Colo
 		"SignalLamp", "Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Mirror", "Mixer", "Prism",
 		"Chest", "Burner", "Collector", "Neuron"]
 ## Сколько клеток вокруг котика запоминает «Запомнить мою схему» (влево-вправо, вверх, вниз).
-const CAPTURE_HALF_W: int = 9
-const CAPTURE_UP: int = 7
+const CAPTURE_HALF_W: int = 12
+const CAPTURE_UP: int = 10
 const CAPTURE_DOWN: int = 2
-const CAPTURE_MAX: int = 48
+const CAPTURE_MAX: int = 64
 const CHECK_SEC: float = 0.15
 const DONE_LINGER: float = 1.6
 
@@ -161,8 +162,20 @@ func _check() -> void:
 static func setup_cell(c: Vector2i, dir: int, mode: int) -> void:
 	if Net.is_authority():
 		configure(World.machines.get(c), dir, mode)
-	else:
-		InvOps.send(NetCodec.InvOp.SETUP, {"cell": NetCodec.cell_idx(c), "dir": dir & 0xFF, "mode": mode & 0xFF})
+		return
+	# Выученный нейрон: режим — веса и порог (Neuron.pack), в байт SETUP они не влезают.
+	# Направление — командой SETUP, веса и порог — теми же командами, что шлёт окно нейрона.
+	var trained: bool = mode >= Neuron.PACKED and World.machines.get(c) is Neuron
+	InvOps.send(NetCodec.InvOp.SETUP, {"cell": NetCodec.cell_idx(c), "dir": dir & 0xFF,
+			"mode": 0xFF if trained else mode & 0xFF})
+	if not trained:
+		return
+	var got: Array = Neuron.unpacked(mode)
+	for side in 4:
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(c), "act": Neuron.ACT_WEIGHT,
+				"arg": Neuron.weight_arg(side, int(got[0][side]))})
+	InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(c), "act": Neuron.ACT_THRESHOLD,
+			"arg": int(got[1]) - Neuron.T_MIN})
 
 
 ## Хост и одиночная: направление и режим постройки (заслонка — «ДА»/«НЕ», огонёк и
@@ -178,6 +191,9 @@ static func configure(m, dir: int, mode: int) -> void:
 			mb.dir = d
 			mb._on_turned()
 			mb.queue_redraw()
+	if mb is Neuron and mode >= Neuron.PACKED:
+		(mb as Neuron).unpack(mode)   # выученный нейрон из схемы: веса и порог
+		return
 	if mode < 0 or mode >= 0xFF:
 		return
 	if mb is Shutter:
@@ -256,6 +272,8 @@ static func label_of(m) -> String:
 		return (m as BeamBlinker).seconds_text()
 	if m is BeamSensor:
 		return ["ДЕНЬ", "НОЧЬ", "ВРАГ"][posmod(int(m.dir), 3)]
+	if m is Neuron:
+		return "≥%d" % (m as Neuron).threshold   # порог: сколько «за» нужно, чтобы загореться
 	return ""
 
 
@@ -266,6 +284,8 @@ static func mode_of(m) -> int:
 		return (m as Ember).color
 	if m is ColorGlass:
 		return (m as ColorGlass).filter
+	if m is Neuron:
+		return (m as Neuron).packed()
 	return -1
 
 
