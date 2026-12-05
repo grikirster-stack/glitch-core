@@ -128,7 +128,10 @@ func run() -> void:
 			not w.alive and guard == need, "%d из %d" % [guard, need])
 	ok("оставил рудный клубок", _items_near(w.global_position) >= items0 + 3,
 			"%d → %d" % [items0, _items_near(w.global_position)])
-	ok("уполз в глубину", await wait_until(func() -> bool: return not is_instance_valid(w), 3.0))
+	# В лямбду — номер объекта, а не сам червь: освобождённый захват движок подменяет
+	# на null и пишет в лог ошибку «Lambda capture … was freed».
+	var worm_id: int = w.get_instance_id()
+	ok("уполз в глубину", await wait_until(func() -> bool: return not is_instance_id_valid(worm_id), 3.0))
 	Game._worm_check_t = 0.0
 	Game._tick_worm()
 	ok("до рассвета не возвращается", Game.worm() == null)
