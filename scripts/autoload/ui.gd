@@ -478,6 +478,25 @@ func quick_save() -> bool:
 	return true
 
 
+## «Сохранить как…» (пауза): игра — в своё названное сохранение, дальше пишется туда же.
+func save_as(title: String) -> bool:
+	if hardcore():
+		Game.notify("Хардкор: сохранений нет.", Color(1.0, 0.6, 0.4))
+		return false
+	var why: String = Save.save_blocker()
+	if why == "" and Net.is_online():
+		why = "в сетевой игре мир хранит хост"
+	if why != "":
+		Game.notify("Сохранить нельзя: %s." % why, Color(1.0, 0.6, 0.4))
+		return false
+	if not Save.save_as(title):
+		Game.notify("Не сохранено: %s." % Save.last_error, Color(1.0, 0.4, 0.4))
+		return false
+	Game.notify("Сохранено: «%s». Найдёшь в меню «Загрузить»." % Save.title, Color(0.6, 1.0, 0.75))
+	run_saved.emit()
+	return true
+
+
 func quick_load() -> bool:
 	if hardcore():
 		Game.notify("Хардкор: сохранений нет.", Color(1.0, 0.6, 0.4))

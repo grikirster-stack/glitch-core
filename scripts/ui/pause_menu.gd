@@ -2,7 +2,8 @@ class_name PauseMenu
 extends CanvasLayer
 ## Пауза в забеге (#119): ESC (на телефоне — кнопка «меню» TouchControls или «Назад»
 ## Android, #149) открывает панель
-## «Продолжить», «Сохранить», «Сохранить и выйти в меню», «Выход из игры». ESC сначала
+## «Продолжить», «Сохранить» и «Сохранить как…» (название — своё сохранение, Save.save_as),
+## «Сохранить и выйти в меню», «Выход из игры». ESC сначала
 ## закрывает инвентарь или журнал (UI._input) и только потом открывает паузу; в паузе
 ## ESC — «Продолжить» (из предупреждения — назад к пунктам).
 ##
@@ -65,6 +66,12 @@ var hint_label: Label
 var status_label: Label
 var continue_button: Button
 var save_button: Button
+## «Сохранить как…»: рядом с «Сохранить», ведёт на страницу с полем названия (одиночная игра).
+var save_as_button: Button
+var name_box: VBoxContainer
+var name_edit: LineEdit
+var name_hint: Label
+var name_save_button: Button
 ## Глава кампании (одиночная): «Начать главу заново» вместо серой «Сохранить».
 var restart_button: Button
 var exit_button: Button
@@ -173,6 +180,10 @@ func refresh() -> void:
 	# на её месте «Начать главу заново».
 	var chapter: bool = in_chapter()
 	save_button.visible = not chapter
+	# Названное сохранение — своё у одиночной игры: в сети мир хранит хост в слоте игры.
+	save_as_button.visible = not chapter and not Net.is_online()
+	save_as_button.disabled = why != ""
+	save_as_button.tooltip_text = why
 	restart_button.visible = chapter
 	if Net.is_client():
 		exit_mode = Exit.LEAVE
@@ -238,6 +249,50 @@ func save_run() -> bool:
 	return ok
 
 
+## «Сохранить как…»: страница с полем названия. Поле помнит название этой игры.
+func show_save_as() -> void:
+	if save_blocked() != "" or Net.is_online():
+		return
+	_items.visible = false
+	confirm_box.visible = false
+	skills_box.visible = false
+	hint_label.visible = false
+	name_box.visible = true
+	status_label.text = ""
+	title_label.text = "СОХРАНИТЬ КАК"
+	name_edit.text = Save.title
+	_on_name_changed(name_edit.text)
+	name_edit.grab_focus()
+	name_edit.caret_column = name_edit.text.length()
+
+
+func _on_name_changed(text: String) -> void:
+	var why: String = Save.title_error(text)
+	name_save_button.disabled = why != ""
+	var slot: String = Save.title_slot(text)
+	if why != "":
+		name_hint.text = "Назови мир — например, «Мой замок»."
+	elif Save.exists(slot) and slot != Save.slot:
+		name_hint.text = "Такое сохранение уже есть — оно заменится этим миром."
+	else:
+		name_hint.text = "Мир с названием не затрётся новой игрой. Он появится в меню «Загрузить»."
+
+
+## Записать игру под названием из поля. Дальше «Сохранить» пишет туда же.
+func save_named() -> bool:
+	if Save.title_error(name_edit.text) != "":
+		return false
+	var ok: bool = UI.save_as(name_edit.text)
+	_show_items()
+	if ok:
+		status_label.text = "Сохранено: «%s»." % Save.title
+		status_label.add_theme_color_override("font_color", OK_COLOR)
+	else:
+		status_label.text = "Не сохранено: %s" % (Save.last_error if Save.last_error != "" else save_blocked())
+		status_label.add_theme_color_override("font_color", WARN)
+	return ok
+
+
 ## Кнопка выхода в меню: сохранить и выйти, предупредить или отключиться.
 func exit_pressed() -> void:
 	refresh()
@@ -276,7 +331,7 @@ func _input(event: InputEvent) -> void:
 
 ## ESC и «Назад» Android (UI.go_back, #149): из предупреждения — к пунктам, иначе «Продолжить».
 func back() -> void:
-	if confirm_box.visible:
+	if confirm_box.visible or name_box.visible:
 		_show_items()
 	elif skills_box.visible and not _skills_direct:
 		_show_items()
@@ -343,9 +398,20 @@ func _build() -> void:
 	continue_button = _button("Продолжить")
 	continue_button.pressed.connect(close.bind(true))
 	_items.add_child(continue_button)
+	# «Сохранить» и «Сохранить как…» — одной строкой: колонка паузы не растёт.
+	var save_row: HBoxContainer = HBoxContainer.new()
+	save_row.add_theme_constant_override("separation", 8)
+	_items.add_child(save_row)
 	save_button = _button("Сохранить")
 	save_button.pressed.connect(func() -> void: save_run())
-	_items.add_child(save_button)
+	save_row.add_child(save_button)
+	save_as_button = _button("Сохранить как…")
+	save_as_button.pressed.connect(show_save_as)
+	save_row.add_child(save_as_button)
+	for b in [save_button, save_as_button]:
+		# Ширину делят поровну: кнопка паузы сама по себе шириной в колонку.
+		(b as Button).custom_minimum_size = Vector2(0, BUTTON_H)
+		(b as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	skills_button = _button("Навыки котика")
 	skills_button.pressed.connect(show_skills.bind(false))
 	_items.add_child(skills_button)
@@ -377,6 +443,30 @@ func _build() -> void:
 
 	_build_skills(page)
 
+	# Страница «Сохранить как»: название, подсказка, «Сохранить» и «Назад».
+	name_box = VBoxContainer.new()
+	name_box.add_theme_constant_override("separation", 8)
+	name_box.visible = false
+	page.add_child(name_box)
+	name_edit = LineEdit.new()
+	name_edit.max_length = Save.TITLE_MAX
+	name_edit.placeholder_text = "Название: до %d букв" % Save.TITLE_MAX
+	name_edit.custom_minimum_size = Vector2(COL_W, BUTTON_H)
+	name_edit.text_changed.connect(_on_name_changed)
+	name_edit.text_submitted.connect(func(_text: String) -> void: save_named())
+	name_box.add_child(name_edit)
+	name_hint = MainMenu.make_label("", UI.FONT["small"], DIM)
+	name_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_hint.custom_minimum_size = Vector2(COL_W, 44)
+	name_box.add_child(name_hint)
+	name_save_button = _button("Сохранить")
+	name_save_button.pressed.connect(func() -> void: save_named())
+	name_box.add_child(name_save_button)
+	var name_back: Button = _button("Назад")
+	name_back.pressed.connect(_show_items)
+	name_box.add_child(name_back)
+
 	status_label = MainMenu.make_label("", UI.FONT["small"], OK_COLOR)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -388,6 +478,7 @@ func _show_items() -> void:
 	_items.visible = true
 	confirm_box.visible = false
 	skills_box.visible = false
+	name_box.visible = false
 	hint_label.visible = true
 	status_label.visible = true
 	refresh()
@@ -457,6 +548,7 @@ func show_skills(direct: bool = false) -> void:
 	_skills_direct = direct
 	_items.visible = false
 	confirm_box.visible = false
+	name_box.visible = false
 	hint_label.visible = false
 	_fit_skills()
 	skills_box.visible = true
@@ -560,6 +652,7 @@ func _skill_done(id: String) -> int:
 
 func _show_confirm() -> void:
 	skills_box.visible = false
+	name_box.visible = false
 	status_label.visible = true
 	var why: String = save_blocked()
 	if in_chapter():

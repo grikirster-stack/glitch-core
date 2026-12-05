@@ -5,7 +5,8 @@ extends ScenarioBase
 ##  * одна линия канатки из четырёх опор и гондола; рычаг включён — огонёк светит в
 ##    верхнюю станцию, гондола ходит сама и стоит у площадки старта;
 ##  * с площадки: лыжи и сноуборд садятся на посадочный склон мягко, санки — живым;
-##  * сохранение: опоры, канат и гондола те же.
+##  * сохранение: опоры, канат и гондола те же;
+##  * мир Мурграда, построенный следом, не хранит ни клетки снежного (тайлмап общий).
 
 var _seed0: int = 0
 var _x0: int = 0
@@ -39,11 +40,19 @@ func run() -> void:
 	await _automation()
 	await _jumps()
 	_save_load()
-	# Следующим сценариям — обычный мир Мурграда.
+	# Следующим сценариям — обычный мир Мурграда. Без очистки тайлмапа руками — как меню
+	# «Загрузить» после игры в «Снегу»: от прошлого мира не должно остаться ни клетки.
+	var slope: Vector2i = Vector2i(_x0 + 12, _top() + 4)
 	World.biome = Biomes.MEADOW
-	if World.tilemap:
-		World.tilemap.clear()
 	World.generate(_seed0)
+	var ghosts: int = 0
+	if World.tilemap:
+		for c in World.tilemap.get_used_cells():
+			if World.get_tile_v(c) == IDs.T.AIR:
+				ghosts += 1
+	ok("новый мир поверх старого: в воздухе не нарисовано ни клетки прошлого мира", ghosts == 0
+			and (World.get_tile_v(slope) != IDs.T.AIR or World.tilemap == null
+			or World.tilemap.get_cell_source_id(slope) == -1), "призрачных клеток %d" % ghosts)
 	Game.reset_run()
 	Threat.reset()
 	player.global_position = World.spawn_point

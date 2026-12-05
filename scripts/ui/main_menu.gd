@@ -31,6 +31,9 @@ const GAME_TITLE: String = "Мур-Глитч"
 ## Один тихий запрос при открытии меню (#300). Адрес официального репозитория.
 const UPDATE_URL: String = UpdateCheck.RELEASES_URL
 const UPDATE_TIMEOUT: float = 8.0
+## Нажали «Обновить»: перед скачиванием спрашиваем ещё раз — вдруг вышла версия свежее.
+## Ждём недолго: без ответа открываем ту, о которой уже знаем.
+const UPDATE_RECHECK_TIMEOUT: float = 5.0
 const VERSION_COLOR: Color = Color(0.55, 0.6, 0.7)
 ## Масштаб героя в превью.
 const PREVIEW_SCALE: float = 6.0
@@ -82,9 +85,16 @@ var _hero_page: VBoxContainer = null
 var _hero_nick_box: VBoxContainer = null
 var net_buttons: Array[Button] = []
 var status_label: Label
-var version_label: LinkButton
-## Куда ведёт «скачать», когда нашлась более новая версия (#300). Пусто — ссылки нет.
+var version_label: Label
+## Кнопка «Обновить до X»: видна, когда вышла версия новее (#300). На телефоне — крупная,
+## под героем: по мелкой строке версии в углу палец не попадал.
+var update_button: Button = null
+## Куда ведёт «Обновить» и на какую версию. Пусто — обновления нет.
 var update_url: String = ""
+var update_tag: String = ""
+## Ссылка, которую открыла кнопка в последний раз (без окна ссылку не открываем — тесты).
+var update_opened: String = ""
+var _update_busy: bool = false
 var preview: AvatarPreview
 ## Подпись и стрелки каждой части вида (Profile.Look.COLOR..PACK).
 var look_labels: Array[Label] = []
@@ -346,6 +356,7 @@ func _build() -> void:
 		hero_button = _button("")
 		hero_button.pressed.connect(show_screen.bind("hero"))
 		left.add_child(hero_button)
+		left.add_child(_make_update_button())   # под героем место свободно и палец достаёт
 		look_box = _build_hero_page()
 	var head: HBoxContainer = HBoxContainer.new()
 	var head_l: Label = make_label("Вид персонажа", 20, ACCENT)
@@ -441,18 +452,31 @@ func _build() -> void:
 	version_row.offset_bottom = -10
 	version_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(version_row)
-	version_label = LinkButton.new()
-	version_label.text = "версия %s" % Profile.build_version()
-	version_label.add_theme_font_size_override("font_size", 14)
-	version_label.add_theme_color_override("font_color", VERSION_COLOR)
-	version_label.add_theme_color_override("font_hover_color", VERSION_COLOR)
-	version_label.add_theme_color_override("font_pressed_color", VERSION_COLOR)
-	version_label.add_theme_color_override("font_focus_color", VERSION_COLOR)
-	version_label.underline = LinkButton.UNDERLINE_MODE_NEVER
-	version_label.focus_mode = Control.FOCUS_NONE
+	if update_button == null:
+		version_row.add_theme_constant_override("separation", 12)
+		version_row.add_child(_make_update_button())   # ПК: кнопка в углу, рядом со строкой версии
+	version_label = make_label("версия %s" % Profile.build_version(), 14, VERSION_COLOR)
+	version_label.size_flags_vertical = Control.SIZE_SHRINK_END
 	version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	version_label.pressed.connect(_open_update)
 	version_row.add_child(version_label)
+
+
+## Кнопка обновления: спрятана, пока не нашлась версия новее.
+func _make_update_button() -> Button:
+	update_button = _button("")
+	var normal: StyleBoxFlat = _box(Color(0.42, 0.29, 0.08, 0.97), Color(1.0, 0.8, 0.4))
+	var hover: StyleBoxFlat = _box(Color(0.52, 0.36, 0.10, 1.0), Color(1, 1, 1))
+	var pressed: StyleBoxFlat = _box(Color(0.32, 0.22, 0.06, 1.0), Color(1.0, 0.8, 0.4))
+	update_button.add_theme_stylebox_override("normal", normal)
+	update_button.add_theme_stylebox_override("hover", hover)
+	update_button.add_theme_stylebox_override("pressed", pressed)
+	update_button.add_theme_stylebox_override("disabled", pressed)
+	update_button.add_theme_color_override("font_color", Color(1, 1, 1))
+	update_button.add_theme_color_override("font_disabled_color", Color(1.0, 0.9, 0.7))
+	update_button.focus_mode = Control.FOCUS_NONE
+	update_button.visible = false
+	update_button.pressed.connect(_open_update)
+	return update_button
 
 
 ## Релизная сборка с окном: один запрос. Headless, «dev» и ошибка — строка как была.
@@ -479,23 +503,72 @@ func _on_update_completed(result: int, code: int, _headers: PackedStringArray, b
 	_apply_update(found)
 
 
-## Найденная версия: строка становится ссылкой. На телефоне — сразу APK, если он есть.
+## Найденная версия: появляется кнопка «Обновить до X». На телефоне она ведёт сразу к APK,
+## если он есть в релизе.
 func _apply_update(found: Dictionary) -> void:
 	var tag: String = str(found.get("tag", ""))
 	var html_url: String = str(found.get("html_url", ""))
 	var apk_url: String = str(found.get("apk_url", ""))
 	if tag == "" or html_url == "":
 		return
+	update_tag = tag
 	update_url = apk_url if OS.get_name() == "Android" and apk_url != "" else html_url
-	version_label.text = "версия %s · вышла %s — скачать" % [Profile.build_version(), tag]
-	version_label.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
-	version_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	version_label.text = "версия %s · вышла %s" % [Profile.build_version(), tag]
+	_refresh_update_button()
 
 
+func _refresh_update_button() -> void:
+	if update_button == null:
+		return
+	update_button.visible = update_url != ""
+	update_button.disabled = _update_busy
+	update_button.text = "Проверяю версию…" if _update_busy else "Обновить до %s" % update_tag
+	if compact == 1:
+		_fit_menu.call_deferred()   # кнопка появилась — страница могла подрасти
+
+
+## «Обновить»: меню могло простоять открытым долго — сначала спрашиваем, не вышла ли версия
+## ещё свежее, и качаем самую новую. Нет ответа — ту, о которой знаем.
 func _open_update() -> void:
+	if update_url == "" or _update_busy:
+		return
+	if not UpdateCheck.should_check(Profile.build_version(), DisplayServer.get_name() == "headless"):
+		_launch_update()
+		return
+	_update_busy = true
+	_refresh_update_button()
+	var req: HTTPRequest = HTTPRequest.new()
+	req.timeout = UPDATE_RECHECK_TIMEOUT
+	req.request_completed.connect(_on_recheck_completed.bind(req))
+	add_child(req)
+	var headers: PackedStringArray = PackedStringArray([
+		"User-Agent: glitch-core-update-check",
+		"Accept: application/vnd.github+json",
+	])
+	if req.request(UPDATE_URL, headers, HTTPClient.METHOD_GET) != OK:
+		_on_recheck_completed(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray(), req)
+
+
+func _on_recheck_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray,
+		req: HTTPRequest = null) -> void:
+	if req != null and is_instance_valid(req):
+		req.queue_free()
+	_update_busy = false
+	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
+		var found: Dictionary = UpdateCheck.parse_release(body.get_string_from_utf8())
+		# Свежее той, на которую звала кнопка, — берём её.
+		if not found.is_empty() and UpdateCheck.is_newer(update_tag, str(found["tag"])):
+			_apply_update(found)
+	_refresh_update_button()
+	_launch_update()
+
+
+func _launch_update() -> void:
 	if update_url == "":
 		return
-	OS.shell_open(update_url)
+	update_opened = update_url
+	if DisplayServer.get_name() != "headless":
+		OS.shell_open(update_url)
 
 
 func _refresh_ui_scale_button() -> void:
@@ -1789,8 +1862,8 @@ const LOAD_SINGLE: String = "single"
 const LOAD_HOST: String = "host"
 ## Высота строки сохранения (две строки текста), px.
 const SAVE_ROW_H: float = 66.0
-## Строк сохранений без прокрутки.
-const SAVE_ROWS_SHOWN: int = 5
+## Строк сохранений без прокрутки (четыре: пятую сменила строка «Принять файл» и «Отправить другу»).
+const SAVE_ROWS_SHOWN: int = 4
 
 var load_button: Button
 var host_load_button: Button
@@ -1807,6 +1880,10 @@ var load_title: Label
 var load_list: VBoxContainer
 var load_hint_label: Label
 var load_go_button: Button
+## Обмен мирами: «Отправить другу» пишет выбранное сохранение одним файлом .mursave,
+## «Принять файл» кладёт такой файл новым сохранением (Save.export_bundle / import_bundle).
+var load_export_button: Button
+var load_import_button: Button
 
 
 func _build_load_screen() -> void:
@@ -1825,6 +1902,11 @@ func _build_load_screen() -> void:
 	load_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	load_hint_label.custom_minimum_size = Vector2(NET_W, 22)
 	page.add_child(load_hint_label)
+	load_import_button = _button("Принять файл")
+	load_import_button.pressed.connect(import_file)
+	load_export_button = _button("Отправить другу")
+	load_export_button.pressed.connect(export_selected)
+	_buttons_row(page, [load_import_button, load_export_button])
 	var back: Button = _button("Назад")
 	back.pressed.connect(func() -> void: show_screen("host" if load_for == LOAD_HOST else "free"))
 	load_go_button = _button("Загрузить")
@@ -1859,8 +1941,9 @@ func _refresh_load_buttons() -> void:
 	if continue_button != null:
 		continue_button.disabled = nick_bad   # #119
 	if load_button != null:
-		load_button.disabled = nick_bad or not has_saves
-		load_button.tooltip_text = "Загрузить сохранение" if has_saves else "Сохранений нет"
+		# Без сохранений экран тоже нужен: на нём принимают файл мира от друга.
+		load_button.disabled = nick_bad
+		load_button.tooltip_text = "Загрузить сохранение" if has_saves else "Сохранений нет — можно принять файл мира от друга"
 	if host_load_button != null:
 		host_load_button.disabled = not has_saves and host_load_slot == ""
 
@@ -1903,12 +1986,13 @@ func refresh_saves() -> void:
 		save_buttons[selected_save].set_pressed_no_signal(true)
 	_refresh_load_buttons()
 	load_go_button.disabled = selected_save < 0
+	load_export_button.disabled = selected_save < 0
 	if saves.is_empty():
-		load_hint_label.text = "Сохранений нет. В игре F5 — сохранить."
+		load_hint_label.text = "Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл»."
 	elif selected_save < 0:
 		load_hint_label.text = "Ни одно сохранение не читается."
 	else:
-		load_hint_label.text = "Тап по строке — выбрать."
+		load_hint_label.text = "Тап по строке — выбрать. «Отправить другу» — файл этого мира."
 
 
 func select_save(i: int) -> void:
@@ -1917,6 +2001,7 @@ func select_save(i: int) -> void:
 	selected_save = i
 	save_buttons[i].set_pressed_no_signal(true)
 	load_go_button.disabled = false
+	load_export_button.disabled = false
 
 
 ## «Загрузить» / «Выбрать» внизу экрана.
@@ -1971,11 +2056,13 @@ static func load_session(info: Dictionary) -> Dictionary:
 	return {"mode": "single", "seed": int(info["seed"]), "hardcore": false, "load": String(info["slot"])}
 
 
-## Строка списка: тип и дата; сид, смена, игроки (битый файл — причина).
+## Строка списка: название или тип и дата; сид, смена, игроки (битый файл — причина).
 static func save_row_text(info: Dictionary) -> String:
 	var kind: String = "Одиночная"
 	if bool(info.get("net", false)):
 		kind = "Сетевая «%s»" % String(info["name"]) if String(info.get("name", "")) != "" else "Сетевая"
+	if String(info.get("title", "")) != "":
+		kind = "«%s»" % String(info["title"])   # названное сохранение («Сохранить как…»)
 	var head: String = "%s · %s" % [kind, format_time(int(info.get("time", 0)))]
 	if not bool(info.get("ok", false)):
 		return "%s\nне читается: %s" % [head, String(info.get("error", ""))]
@@ -1996,6 +2083,123 @@ static func format_time(unix: int) -> String:
 			int(t["hour"]), int(t["minute"])]
 
 
+# ------------------------------------------------------------------ ОБМЕН МИРАМИ
+## «Отправить другу» и «Принять файл» на экране «Загрузить». Где у системы есть своё окно
+## выбора файла (Windows, Android), спрашиваем место у игрока; иначе файл ложится в
+## «Загрузки», а принимается оттуда самый новый.
+
+## Есть ли системное окно выбора файла (без окна игры его нет).
+static func native_files() -> bool:
+	return DisplayServer.get_name() != "headless" \
+			and DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE)
+
+
+## Фильтр окна выбора. На Android расширение .mursave системе незнакомо — показываем все файлы.
+static func bundle_filters() -> PackedStringArray:
+	if OS.get_name() == "Android":
+		return PackedStringArray()
+	return PackedStringArray(["*.%s;Мир Мур-Глитч" % Save.BUNDLE_EXT, "*.sav;Сохранение"])
+
+
+static func downloads_dir() -> String:
+	var dir: String = OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
+	return dir if dir != "" and DirAccess.dir_exists_absolute(dir) else OS.get_user_data_dir()
+
+
+## «Отправить другу»: выбранное сохранение — одним файлом.
+func export_selected() -> void:
+	if selected_save < 0 or selected_save >= saves.size():
+		return
+	var slot: String = String(saves[selected_save]["slot"])
+	var bytes: PackedByteArray = Save.export_bundle(slot)
+	if bytes.is_empty():
+		load_hint_label.text = "Файл не собрать: %s." % Save.last_error
+		return
+	var file_name: String = Save.bundle_file_name(slot)
+	if native_files():
+		var asked: int = DisplayServer.file_dialog_show("Куда положить файл мира", downloads_dir(), file_name, false,
+				DisplayServer.FILE_DIALOG_MODE_SAVE_FILE, bundle_filters(),
+				func(ok: bool, paths: PackedStringArray, _filter: int) -> void:
+					if ok and not paths.is_empty():
+						export_to.call_deferred(String(paths[0]), bytes))
+		if asked == OK:
+			return
+	export_to(downloads_dir().path_join(file_name), bytes)
+
+
+## Записать файл мира по пути (или адресу content:// на Android) и сказать, где он.
+func export_to(path: String, bytes: PackedByteArray) -> bool:
+	var target: String = path
+	if not target.begins_with("content://") and target.get_extension() == "":
+		target += "." + Save.BUNDLE_EXT   # окно сохранения Windows расширение не дописывает
+	var f: FileAccess = FileAccess.open(target, FileAccess.WRITE)
+	if f == null:
+		load_hint_label.text = "Файл не записать: %s." % error_string(FileAccess.get_open_error())
+		return false
+	f.store_buffer(bytes)
+	f.close()
+	var shown: String = "файл мира" if target.begins_with("content://") else target
+	load_hint_label.text = "Готово: %s. Отправь его другу — у него «Загрузить» → «Принять файл»." % shown
+	return true
+
+
+## «Принять файл»: файл мира от друга становится новым сохранением в списке.
+func import_file() -> void:
+	if native_files():
+		var asked: int = DisplayServer.file_dialog_show("Файл мира от друга", downloads_dir(), "", false,
+				DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, bundle_filters(),
+				func(ok: bool, paths: PackedStringArray, _filter: int) -> void:
+					if ok and not paths.is_empty():
+						import_from.call_deferred(String(paths[0])))
+		if asked == OK:
+			return
+	var newest: String = newest_bundle(downloads_dir())
+	if newest == "":
+		load_hint_label.text = "Положи файл .%s в папку «%s» и нажми ещё раз." % [Save.BUNDLE_EXT, downloads_dir()]
+		return
+	import_from(newest)
+
+
+func import_from(path: String) -> bool:
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty():
+		load_hint_label.text = "Файл не прочитать: %s." % error_string(FileAccess.get_open_error())
+		return false
+	var named: String = "" if path.begins_with("content://") else path.get_file().get_basename().replace("_", " ")
+	return import_bytes(bytes, named)
+
+
+## Байты файла мира — в новое сохранение; оно выбрано в списке.
+func import_bytes(bytes: PackedByteArray, fallback_title: String = "") -> bool:
+	var res: Dictionary = Save.import_bundle(bytes, fallback_title)
+	if not bool(res["ok"]):
+		load_hint_label.text = "Файл не принят: %s." % String(res["error"])
+		return false
+	refresh_saves()
+	for i in saves.size():
+		if String(saves[i]["slot"]) == String(res["slot"]):
+			select_save(i)
+	load_hint_label.text = "Мир «%s» принят: он в списке. «Загрузить» — играть в нём." % String(res["title"])
+	return true
+
+
+## Самый новый файл мира в папке ("" — нет).
+static func newest_bundle(dir_path: String) -> String:
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir == null:
+		return ""
+	var best: String = ""
+	var best_t: int = -1
+	for f in dir.get_files():
+		if f.get_extension().to_lower() != Save.BUNDLE_EXT:
+			continue
+		var t: int = int(FileAccess.get_modified_time(dir_path.path_join(f)))
+		if t > best_t:
+			best_t = t
+			best = dir_path.path_join(f)
+	return best
+
+
 # ------------------------------------------------------------------ «ПРОДОЛЖИТЬ» (#119)
 ## Последний одиночный забег одним тапом — без списка: Save.latest_single (самый новый по
 ## времени файла читаемый не сетевой слот; автосохранение «Сохранить и выйти в меню»
@@ -2013,7 +2217,10 @@ func refresh_continue() -> void:
 	continue_info = Save.latest_single()
 	continue_button.visible = not continue_info.is_empty()
 	if not continue_info.is_empty():
-		continue_button.text = "Продолжить · смена %d" % int(continue_info["day"])
+		# Названный мир (свой или принятый от друга) зовём по названию: видно, что продолжим.
+		var named: String = String(continue_info.get("title", ""))
+		continue_button.text = "Продолжить «%s»" % named if named != "" else "Продолжить · смена %d" % int(continue_info["day"])
+		continue_button.clip_text = true
 		continue_button.tooltip_text = save_row_text(continue_info)
 	continue_button.disabled = nick_edit != null and Net.nick_error(nick_edit.text) != ""
 

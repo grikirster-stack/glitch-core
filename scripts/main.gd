@@ -53,6 +53,9 @@ func _start() -> void:
 
 	Game.reset_run()
 	Threat.reset()
+	# Названное сохранение («Сохранить как…») дальше пишется в свой слот; новая игра, глава
+	# и сеть — в основной: загруженный чужой мир не затрёт свой.
+	Save.enter_slot(String(Net.session.get("load", "")) if String(Net.session.get("mode", "")) == "single" else "")
 	# Биом (котолёт): новая игра — Мурград; клиент — мир хоста (биом из приветствия).
 	World.biome = String(Net.session.get("biome", Biomes.MEADOW)) if Net.is_client() else Biomes.MEADOW
 	if WorldPack.active() and not Net.is_client():

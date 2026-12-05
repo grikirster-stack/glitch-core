@@ -545,6 +545,19 @@ func _layout(sz: Vector2) -> void:
 	# Над стиком её круг захвата пересекал джойстик (зазор около −10 px при k=1).
 	# Центры I/J/паузы и Q/V/G не трогаем: сценарий стережёт колонку I.
 	var build: Vector2 = Vector2(e.x - r - g - jr, e.y)
+	# «ракета» — над прыжком: в полёте большой палец уже там. На низком экране телефона
+	# столбец Q/V спускается к прыжку, и «ракета» ложилась на «импульс»: тогда она встаёт
+	# в ряд Q рядом с «импульсом», а V, G и чат сдвигаются на место левее.
+	var fw: Vector2 = Vector2(jump.x, jump.y - jr - g - r)
+	var row_x: float = q.x
+	if fw.y - r < maxf(q.y, v.y) + r + g * 0.5:
+		fw = Vector2(q.x - step, q.y)
+		row_x = fw.x
+		if one_row:
+			v = Vector2(fw.x - step, q.y)
+	if one_row:
+		row_x = v.x
+	var gg: Vector2 = Vector2(row_x - step, q.y)
 	btn_center = {
 		"jump": jump,
 		"run": run,
@@ -554,10 +567,9 @@ func _layout(sz: Vector2) -> void:
 		"pause": Vector2(inv.x - 2.0 * step, inv.y),   # #119
 		"q": q,
 		"v": v,
-		"g": Vector2(v.x - step, q.y) if one_row else Vector2(q.x - step, q.y),
+		"g": gg,
 		"build": build,
-		# «ракета» — над прыжком: в полёте большой палец уже там.
-		"fw": Vector2(jump.x, jump.y - jr - g - r),
+		"fw": fw,
 	}
 	# «чат» — в ряду Q, V и G, слева от G. Только в сети с товарищами: в одиночной игре
 	# кнопки нет и в раскладке, HUD её место не обходит.
