@@ -114,6 +114,15 @@ func _start() -> void:
 	Game.bag_limit = scenarios.is_empty() and not _args.has("--test") and not _net.has("scenario")
 	if Game.bag_limit:
 		player.apply_skills(Skills.load_profile())
+	# Правила проката (docs/ski.md): флаги --rentals=N и --rent-time=МИН важнее всего; без них
+	# выделенному серверу — умолчания, своей игре — настройка «Прокатов на карте». Сценарии
+	# и автотест настройку игрока не читают: она не должна менять проверки.
+	var own_rentals: int = Balance.RENTALS_MAX
+	if Game.bag_limit and not bool(_net.get("dedicated", false)):
+		own_rentals = Profile.read_rentals()
+	var rent_rules: Dictionary = SkiRental.rules_for_host(_args, own_rentals)
+	Game.rentals_max = int(rent_rules["max"])
+	Game.rent_minutes = int(rent_rules["minutes"])
 	_net_hero(player)   # СЕТЬ (ADR-002): роль своего героя — до _ready (камера только у своего)
 	player.add_to_group("player")
 	add_child(player)
@@ -700,6 +709,8 @@ func _become_server() -> void:
 	print("СЕРВЕР: «%s» ждёт игроков на порту %d (мест %d)" % [String(Net.session.get("session_name", "")),
 			int(Net.session.get("port", Net.GAME_PORT)), Net.max_players - 1])
 	print("СЕРВЕР: чат — %s (флаг --chat=off|phrases|text, docs/chat.md)" % ChatRules.mode_label(NetChat.server_mode()))
+	print("СЕРВЕР: прокат — не больше %d на карте, срок %d мин (флаги --rentals=N и --rent-time=МИН, docs/ski.md)" % [
+			Game.rentals_max, Game.rent_minutes])
 
 
 ## Вселенная: дом — порт базы; сервер биома берёт свой мир из своего сохранения.

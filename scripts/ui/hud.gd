@@ -682,6 +682,8 @@ func _fill_key() -> void:
 		var st: ItemStack = player.inv.get_slot(s)
 		_key[17 + s * 2] = st.id
 		_key[18 + s * 2] = st.count
+		if Balance.rented(st.id):   # срок проката в ячейке тикает раз в секунду
+			_key[18 + s * 2] += 1000 * ceili(float(player.call("rent_seconds", Balance.ski_base(st.id))))
 
 
 # ------------------------------------------------------------ ПОДСКАЗКИ
@@ -1074,7 +1076,7 @@ func _place_hint() -> String:
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
 	if not st.is_empty() and st.id == IDs.I.CABLE:
 		return HINT_CABLE
-	if not st.is_empty() and Balance.SKI_GEAR.has(st.id):
+	if not st.is_empty() and Balance.ski_base(st.id) != 0:
 		return HINT_RIDE if bool(player.call("on_snow")) or not player.on_ground else HINT_RIDE_SNOW
 	if st.is_empty() or DB.item_place(st.id) == "":
 		return ""
@@ -5253,6 +5255,13 @@ func _draw_hotbar(font: Font) -> void:
 			if st.count > 1:
 				_text_outlined(font, Vector2(r.end.x - _tw(str(st.count), fs) - 3.0, r.end.y - 4.0), str(st.count), fs,
 						Color(C_LINE, 0.95))
+			# Прокатное (docs/ski.md): остаток срока внизу ячейки, последняя минута — красным.
+			if Balance.rented(st.id):
+				var rent_sec: float = float(player.call("rent_seconds", Balance.ski_base(st.id)))
+				if rent_sec > 0.0:
+					var clock: String = SkiRental.clock(rent_sec)
+					_text_outlined(font, Vector2(r.end.x - _tw(clock, fs) - 3.0, r.end.y - 4.0), clock, fs,
+							Color("#FF8A6E") if rent_sec <= Balance.RENT_WARN else Color("#FFD86E"))
 		if r.size.x >= SLOT_DIGIT_MIN:   # в узкой ячейке номер налез бы на значок
 			draw_string(font, r.position + Vector2(3, fs - 1), str((i + 1) % 10),
 					HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(C_INTERACT, 0.8) if sel else Color(C_LINE, 0.45))

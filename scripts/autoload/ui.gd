@@ -695,6 +695,11 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 		NetCodec.Ev.FISH:
 			rec["fish"] = int(e["fish"])
 			Game.fish_local(int(e["fish"]))
+		NetCodec.Ev.RENT:
+			rec["gear"] = int(e["gear"])
+			rec["sec"] = float(e["sec"])
+			if player != null:
+				player.net_rent(int(e["gear"]), float(e["sec"]))
 	net_events.append(rec)
 	if net_events.size() > NET_EVENT_LOG:
 		net_events.pop_front()

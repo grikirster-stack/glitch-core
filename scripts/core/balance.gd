@@ -410,6 +410,37 @@ const CABLE_SYNC: float = 2.0        ## хост шлёт поправку го�
 ## Курорт (docs/ski.md, пакет 3): прокат за рыбок и рекорды табло.
 const RENT_PRICE: Dictionary = {IDs.I.SLED: 3, IDs.I.SKIS: 5, IDs.I.SNOWBOARD: 6}
 const RENT_REACH: float = 40.0       ## прокат слышит героя ближе стольких px
+## Прокат выдаёт не сам предмет, а его прокатную копию на срок: снаряжение → прокатное.
+const RENT_ITEM: Dictionary = {IDs.I.SLED: IDs.I.RENT_SLED, IDs.I.SKIS: IDs.I.RENT_SKIS,
+		IDs.I.SNOWBOARD: IDs.I.RENT_SNOWBOARD}
+const RENT_MINUTES: int = 10         ## срок проката, минут (сервер и хост — флаг --rent-time=МИН)
+const RENT_MINUTES_MAX: int = 120    ## больше флаг не даёт: секунды срока едут по сети в u16
+const RENT_EXTEND_AT: float = 0.5    ## продлить можно, когда осталось не больше этой доли срока
+const RENT_WARN: float = 60.0        ## за столько секунд до конца срока — напоминание
+const RENT_GRACE: float = 20.0       ## срок вышел в заезде: дать докатиться, но не дольше, с
+const RENT_COAST: float = 60.0       ## «в заезде» — в воздухе или быстрее стольких px/с
+const RENT_SYNC: float = 10.0        ## хост напоминает клиенту остаток срока не реже, с
+const RENTALS_MAX: int = 1           ## прокатов на карте (сервер — флаг --rentals=N, своя игра — настройка)
+const RENTALS_CHOICES: Array = [1, 2, 3, 5]   ## что предлагает настройка «Прокатов на карте»
+const RENTALS_LIMIT: int = 20        ## больше флаг не даёт
+
+
+## Чем катается предмет id: для санок, лыж, доски и их прокатных копий — само снаряжение
+## (ключ SKI_GEAR), для остального — 0.
+static func ski_base(id: int) -> int:
+	if SKI_GEAR.has(id):
+		return id
+	for gear in RENT_ITEM:
+		if int(RENT_ITEM[gear]) == id:
+			return int(gear)
+	return 0
+
+
+## Предмет id — прокатный: его срок ведёт хозяин рюкзака, хранить и передавать его нельзя.
+static func rented(id: int) -> bool:
+	return id != 0 and not SKI_GEAR.has(id) and ski_base(id) != 0
+
+
 const JUMP_MIN_TILES: float = 2.0    ## прыжок короче — не считается (просто кочка)
 const JUMP_MIN_AIR: float = 0.35     ## и в воздухе не меньше, с
 const RUN_MIN_SPEED: float = 120.0   ## заезд для рекорда скорости: быстрее, px/с

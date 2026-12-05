@@ -57,7 +57,7 @@ enum Msg {
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
-enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH }
+enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH, RENT }
 
 ## Позиция в мире: px · POS_SCALE → u16.
 const POS_SCALE: float = 4.0
@@ -752,7 +752,9 @@ static func decode_global(b: PackedByteArray) -> Dictionary:
 ##   NOTIFY — u16 длина + текст UTF-8 + цвет u32 (RGBA8);
 ##   FX — вид u8 (Fx) + u8 аргумент;
 ##   HIT — удар по своему герою (владельцу, канал 2): отбрасывание 2×s16 (px/с) +
-##         оглушение u8 (×100 с) — MP-D.
+##         оглушение u8 (×100 с) — MP-D;
+##   RENT — срок проката владельцу героя (канал 2): снаряжение u8 (номер в
+##         SkiRental.GEAR) + остаток u16, с (0 — прокат забрал снаряжение).
 
 static func encode_event(type: int, pos: Vector2, args: PackedByteArray) -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
@@ -813,6 +815,16 @@ static func encode_fish(pos: Vector2, n: int) -> PackedByteArray:
 	return encode_event(Ev.FISH, pos, a)
 
 
+## Срок проката (docs/ski.md) — владельцу героя (канал 2): какое снаряжение и сколько
+## секунд осталось. Срок ведёт хост; клиент между событиями тикает сам, для показа.
+static func encode_rent(pos: Vector2, gear_index: int, sec: float) -> PackedByteArray:
+	var a: PackedByteArray = PackedByteArray()
+	a.resize(3)
+	a.encode_u8(0, clampi(gear_index, 0, 255))
+	a.encode_u16(1, clampi(ceili(sec), 0, 0xFFFF))
+	return encode_event(Ev.RENT, pos, a)
+
+
 ## {type, pos, ...} или {} у битого.
 static func decode_event(b: PackedByteArray) -> Dictionary:
 	if b.size() < 5:
@@ -850,6 +862,11 @@ static func decode_event(b: PackedByteArray) -> Dictionary:
 			if a.size() != 2:
 				return {}
 			d["fish"] = a.decode_u16(0)
+		Ev.RENT:
+			if a.size() != 3:
+				return {}
+			d["gear"] = a.decode_u8(0)
+			d["sec"] = float(a.decode_u16(1))
 		_:
 			d["args"] = a
 	return d
@@ -1043,6 +1060,7 @@ static func schema_sample() -> PackedByteArray:
 		encode_notify(Vector2(0, 0), "Рядом нет вентиляции", Color(1.0, 0.5, 0.25), 0),
 		encode_fx(Vector2(1, 2), 3, 4),
 		encode_hit(Vector2(5, 6), Vector2(-120.0, -80.0), 0.12),
+		encode_rent(Vector2(7, 8), 2, 600.0),
 		encode_inv([[9, 99], [0, 0], [255, 65535]], 2, [9, 3]),
 		encode_cmd(4, 77, PackedByteArray([1, 2])),
 		encode_cmd_result(77, false, "далеко"),

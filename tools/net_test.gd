@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 60
-const SCHEMA_HASH: String = "ab55263beacf81041f5287a5466c3d0b"
+const SCHEMA_PROTO: int = 61
+const SCHEMA_HASH: String = "809730aa8028cac3ac28efc327dbc864"
 
 const PORT_BASE: int = 24900
 const LOOP: String = "127.0.0.1"
@@ -307,6 +307,13 @@ func _codec() -> void:
 	ok("EVENT удар: отбрасывание и оглушение", eh.get("type") == NetCodec.Ev.HIT
 			and eh.get("knock") == Vector2(-120, 300) and absf(float(eh.get("stun", 0)) - 0.12) < 0.001, str(eh))
 	ok("EVENT удар битый → {}", NetCodec.decode_event(NetCodec.encode_hit(Vector2.ZERO, Vector2.ONE, 0.1).slice(0, 8)).is_empty())
+	var er: Dictionary = NetCodec.decode_event(NetCodec.encode_rent(Vector2(40, 50), 2, 599.2))
+	ok("EVENT срок проката: снаряжение и секунды (вверх до целой)", er.get("type") == NetCodec.Ev.RENT
+			and int(er.get("gear", -1)) == 2 and is_equal_approx(float(er.get("sec", -1.0)), 600.0), str(er))
+	ok("EVENT срок проката: 0 — прокат забрал, больше u16 — потолок",
+			is_zero_approx(float(NetCodec.decode_event(NetCodec.encode_rent(Vector2.ZERO, 0, 0.0)).get("sec", -1.0)))
+			and is_equal_approx(float(NetCodec.decode_event(NetCodec.encode_rent(Vector2.ZERO, 1, 1.0e6)).get("sec", -1.0)), 65535.0))
+	ok("EVENT срок проката битый → {}", NetCodec.decode_event(NetCodec.encode_rent(Vector2.ZERO, 1, 5.0).slice(0, 7)).is_empty())
 	var snd_ok: bool = NetCodec.SOUNDS.size() <= 256
 	for i in NetCodec.SOUNDS.size():
 		snd_ok = snd_ok and NetCodec.sound_id(NetCodec.sound_name(i)) == i

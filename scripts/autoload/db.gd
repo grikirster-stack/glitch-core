@@ -545,6 +545,10 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.WORK_BASKET, "Корзина", Color("#C89A5A"), "chest", 5, "machine:Basket")
 	_add_item_def(IDs.I.WORK_CART, "Тележка", Color("#A86E44"), "chest", 5, "machine:Cart")
 	_add_item_def(IDs.I.FISH_PAIL, "Ведёрко", Color("#9AA4B4"), "storage", 5, "machine:Pail")
+	# Прокатные копии снаряжения: тот же рисунок с жёлтой биркой проката.
+	_add_item_def(IDs.I.RENT_SLED, "Прокатные санки", Color("#C0392B"), "sled", 1, "")
+	_add_item_def(IDs.I.RENT_SKIS, "Прокатные лыжи", Color("#2E86DE"), "skis", 1, "")
+	_add_item_def(IDs.I.RENT_SNOWBOARD, "Прокатный сноуборд", Color("#8E44AD"), "snowboard", 1, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -2391,9 +2395,22 @@ func item_texture(id: int) -> ImageTexture:
 	else:
 		_paint_item(img, String(def.get("shape", "lump")), col, rng)
 		outline_icon(img)
+		if Balance.rented(id):
+			_rent_tag(img)
 	var tex: ImageTexture = ImageTexture.create_from_image(img)
 	item_textures[id] = tex
 	return tex
+
+
+## Бирка проката в левом верхнем углу иконки: жёлтый ярлычок с дырочкой в тёмном контуре.
+func _rent_tag(img: Image) -> void:
+	for y in 5:
+		for x in 6:
+			img.set_pixel(x, y, ICON_OUT)
+	for y in range(1, 4):
+		for x in range(1, 5):
+			img.set_pixel(x, y, Color("#FFD86E"))
+	img.set_pixel(1, 2, ICON_OUT)
 
 
 ## Кусок породы для иконок: неровный ком 11×9, свет слева сверху (3 тона).

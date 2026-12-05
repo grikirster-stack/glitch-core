@@ -416,7 +416,7 @@ def run_down(cat, gear, elytra=False, maxt=9.0):
     """С площадки старта: вправо по склону, трамплин, полёт. С элитрами — после отрыва
     пробел (крылья) и фейерверк (F): выше и дальше, садится мягко."""
     d = {str(KEY_D): True}
-    acts = [{"select": gear}]
+    acts = [{"select": held(cat, gear)}]
     if not elytra:
         acts.append({"hold": {"keys": d}, "until": "", "max": maxt, "trace": True})
     else:
@@ -431,8 +431,19 @@ def run_down(cat, gear, elytra=False, maxt=9.0):
     return cat.act(acts, timeout=600)
 
 
+# Прокат выдаёт снаряжение на срок прокатной копией (docs/ski.md): в рюкзаке — она.
+RENT = {I["SLED"]: I["RENT_SLED"], I["SKIS"]: I["RENT_SKIS"], I["SNOWBOARD"]: I["RENT_SNOWBOARD"]}
+
+
+def held(cat, gear):
+    """Что брать в руку вместо gear: прокатную копию, если она в рюкзаке."""
+    have = {int(s.get("item", 0)) for s in cat.status().get("inv", {}).get("slots", [])}
+    return RENT[gear] if RENT.get(gear) in have else gear
+
+
 def rent(cat, gear, side=-1):
-    """Прокат: ПКМ — пока не выбрано нужное, E — взять за рыбок."""
+    """Прокат: ПКМ — пока не выбрано нужное, E — взять за рыбок. Ничей прокат первое E
+    занимает (хозяин берёт бесплатно), поэтому без снаряжения жмём E ещё раз."""
     check(cat, cat.act([{"goto": [RENTAL[0] + side, RENTAL[1]], "sprint": False}]), f"{cat.nick}: к прокату")
     for _ in range(4):
         ms = [m for m in cat.status().get("machines", []) if m.get("kind") == "SkiRental"]
@@ -440,8 +451,9 @@ def rent(cat, gear, side=-1):
             break
         cat.act([{"turn": list(RENTAL)}, {"wait": 0.5}])
     check(cat, cat.act([{"use": list(RENTAL)}, {"wait": 1.2}]), f"{cat.nick}: напрокат {gear}")
-    have = [s for s in cat.status().get("inv", {}).get("slots", []) if int(s.get("item")) == gear]
-    if not have:
+    if held(cat, gear) != RENT[gear]:
+        check(cat, cat.act([{"use": list(RENTAL)}, {"wait": 1.2}]), f"{cat.nick}: напрокат {gear} (прокат занят)")
+    if held(cat, gear) != RENT[gear]:
         raise RuntimeError(f"{cat.nick}: прокат не выдал {gear}")
 
 
@@ -539,7 +551,8 @@ def launch(load=None, movie=None, fps=30, port=24813):
     clock = BASE / "clock.txt"
     if clock.exists():
         clock.unlink()
-    args = [f"--port={port}", "--look=73", "--biome=snow", "--seed=31337", "--real-files"]
+    # Съёмка длиннее срока проката по умолчанию (10 минут) — берём с запасом.
+    args = [f"--port={port}", "--look=73", "--biome=snow", "--seed=31337", "--real-files", "--rent-time=120"]
     if load:
         args.append(f"--mp-load={load}")
     tim.start(args, {"APPDATA": str(BASE / "app_tim")}, movie=movie, fps=fps,

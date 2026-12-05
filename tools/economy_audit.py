@@ -270,7 +270,8 @@ def main():
     w("Снятые предметы старой фабрики в тайниках, рецептах, заданиях, грузе: " + ("; ".join(bad) if bad else "нет") + ".\n")
     used = {k for _, k in refs}
     noways = [name(k) for k, v in items.items() if not v.get("legacy") and k not in used and not v.get("place") and not v.get("food")
-              and not k.startswith("SEED") and k not in ("SPORE", "LOOT_BAG", "ELYTRA", "LENS")
+              and not k.startswith("SEED") and not k.startswith("RENT_")   # прокатные копии выдаёт прокат
+              and k not in ("SPORE", "LOOT_BAG", "ELYTRA", "LENS")
               and k not in d["econ"].get("worm_pet", {}).get("gear", [])]   # снаряжение надевают на червя
     w("Предметы, которые никуда не идут (не ставятся, не едятся, не в рецептах и заданиях): " + (", ".join(noways) if noways else "нет") + ".\n")
     tiles_unused = [v["name"] for k, v in d["tiles"].items() if k in ("COPPER_BLOCK", "IRON_BLOCK", "CRYSTAL_BLOCK", "AIRLOCK", "AIRLOCK_OPEN")]

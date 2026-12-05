@@ -1707,6 +1707,11 @@ func _click_inv(index: int, right: bool) -> void:
 	if not player.inv.is_open(index) and not held.is_empty():
 		_feedback(InvOps.LOCKED_SLOT, C_WARN, {}, false)
 		return
+	# Клиент: рука держит стопку из сундука, а в ячейке прокатное — обмен унёс бы его в сундук.
+	if Net.is_client() and not _hand_from.is_empty() and int(_hand_from[0]) == NetCodec.Box.CHEST \
+			and Balance.rented(player.inv.slots[index].id):
+		_feedback(InvOps.RENT_STAYS, C_WARN, {}, false)
+		return
 	if Net.is_client():   # СЕТЬ (ADR-002): рука — окно, перекладывает хост
 		_net_click(NetCodec.Box.INV, index, right)
 		return
@@ -1714,6 +1719,9 @@ func _click_inv(index: int, right: bool) -> void:
 
 
 func _click_chest(index: int, right: bool) -> void:
+	if not held.is_empty() and Balance.rented(held.id):
+		_feedback(InvOps.RENT_STAYS, C_WARN, {}, false)
+		return
 	if Net.is_client():   # СЕТЬ (ADR-002): рука — окно, перекладывает хост
 		_net_click(NetCodec.Box.CHEST, index, right)
 		return

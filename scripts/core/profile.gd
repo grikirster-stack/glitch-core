@@ -320,6 +320,30 @@ static func write_chat(mode: int, path: String = "") -> void:
 	store(cfg, path)
 
 
+## «Прокатов на карте» (docs/ski.md): сколько прокатов курорта можно поставить в игре,
+## которую создают с этого устройства (одиночная и своя сетевая). Серверу число задаёт
+## флаг --rentals=N. Поля нет или мусор — Balance.RENTALS_MAX.
+static func read_rentals(path: String = "") -> int:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path) != OK:
+		return Balance.RENTALS_MAX
+	var v: Variant = cfg.get_value("world", "rentals", Balance.RENTALS_MAX)
+	if not (v is int) or not Balance.RENTALS_CHOICES.has(v):
+		return Balance.RENTALS_MAX
+	return int(v)
+
+
+static func write_rentals(n: int, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("world", "rentals", n)
+	store(cfg, path)
+
+
 ## «Звук»: 0 — выключен, 1 — тихо, 2 — средне, 3 — громко. Поля нет или мусор — громко.
 const SOUND_MAX: int = 3
 
