@@ -115,6 +115,8 @@ func reset_run() -> void:
 	_worm = null
 	_worm_rest_day = -1
 	_worm_alone_t = 0.0
+	_worm_check_t = 0.0
+	_raids = null
 	for b in get_tree().get_nodes_in_group("bird"):
 		b.queue_free()
 	village = Village.fresh_state()
@@ -1413,7 +1415,7 @@ func fish_local(n: int) -> void:
 	var total: int = Profile.add_fish(n)
 	notify("+%d рыбок — всего %d (лавка героя в меню)" % [n, total], Color(1.0, 0.82, 0.5))
 	# Хватает на навык котика — подсказать, где учиться (раз за смену).
-	var cheap: int = Skills.cheapest_next(Skills.load_profile())
+	var cheap: int = Skills.cheapest_next(Skills.load_profile(), WormPets.trips_of(local_player))
 	if cheap > 0 and total >= cheap and _skill_hint_day != day_number:
 		_skill_hint_day = day_number
 		notify("Рыбок хватает на навык котика! %s" % ("Пауза → «Навыки котика»" if UI.touch_on
@@ -1537,6 +1539,7 @@ func _tick_mobs() -> void:
 		_tick_giant()
 	if WorldPack.mob_on("worm"):
 		_tick_worm()
+		raids().tick(get_process_delta_time())
 	if not is_night() or _ninja_night == day_number or not WorldPack.mob_on("ninja"):
 		return
 	_ninja_night = day_number
@@ -1792,6 +1795,18 @@ func _worm_reach(hc: Vector2i, st: Dictionary, script: GDScript) -> Dictionary:
 			if script.scary_light(nc, st) <= Balance.WORM_LIGHT_FEAR:
 				out[nc] = true
 	return out
+
+
+# --- Набеги диких червей на ящики запроса (docs/worms.md, этап 4): правила — в WormRaids,
+# здесь только его состояние на забег. Без типа WormRaids: class_name в автозагрузке
+# замыкает загрузку сцены (как у котиков-мобов выше).
+var _raids: RefCounted = null
+
+
+func raids() -> RefCounted:
+	if _raids == null:
+		_raids = (load("res://scripts/world/worm_raids.gd") as GDScript).new()
+	return _raids
 
 
 ## Первая ночь удержания: кот выходит из активного ядра.

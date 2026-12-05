@@ -1024,7 +1024,7 @@ func dig_target(p: Player, tap: Vector2, loose: bool) -> Dictionary:
 			if mp.is_finite() and mp.distance_to(tap) <= PHANTOM_GRAB + mob.size.y * 0.5 \
 					and mp.distance_to(from) <= Player.REACH:
 				# С лакомством в лапе тап по червю — не удар и не копка: угощает кнопка [E].
-				if mob is GiantWorm and WormPets.is_treat(p.inv.selected_stack().id):
+				if mob is GiantWorm and WormPets.is_bait(p.inv.selected_stack().id):
 					return {}
 				return {"cell": World.world_to_cell(mp), "point": mp, "foe": true}
 	# Дерево или куст под пальцем — рубим, как ЛКМ на компьютере (Player._chop_plant):

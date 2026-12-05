@@ -17,17 +17,24 @@ extends CatMob
 ## Считает хост: голова движется, тело — колечки по следу головы (и у клиента: строка
 ## сети — только голова, Msg.MOBS вид WORM).
 ##
-## Приручение (docs/worms.md, этап 1): червь чует лакомство в лапе героя (WormPets.TREATS,
-## ближе PET_SMELL) — подползает и ждёт, не кусает. E рядом — угостить: сердечко. Три
-## сердечка — уползает жить в свободную нору героя (WormBurrow.adopt). Удар или свет
+## Приручение (docs/worms.md): червь чует лакомство в лапе героя (WormPets.is_bait, ближе
+## PET_SMELL) — подползает и ждёт, не кусает. E рядом — угостить: сердечко, за любимое
+## лакомство края — два. Три сердечка — уползает жить в свободную нору героя
+## (WormBurrow.adopt), если навык «Мастер червей» разрешает ещё одного. Удар или свет
 ## отнимают сердечко; не угостили за PET_SNIFF с — обижается и снова кусает. Сердечки
 ## клиенту идут двумя флагами строки: F_HEARTS — единица, F_SLEEP — двойка.
+##
+## Набег (WormRaids, ночью): дикий червь вылезает у ящика запроса и жуёт (St.RAID,
+## raider()); не охотится и не кусает. Удар, свет или угощение — уползает ни с чем;
+## дожевал — съедает половину груза и опрокидывает ящик. Клиенту «жуёт» — флаги
+## F_WINDUP и F_ANGRY сразу.
 ##
 ## В каждом биоме червь свой (BiomeStyle.WORMS): Ледяной в Снегу (сосульки на колечках),
 ## Грибной в Грибном лесу (грибочки), Каменный в Горах (грызёт и камень), Огненный в
 ## Адском краю (плавает в лаве), Песчаный в Дюнах (ныряет в песчаник), Трубный в Городе.
 
-enum St { WANDER, HUNT, BITE, RECOIL, SINK, EAT }
+## RAID — набег: вылез у ящика запроса и жуёт (WormRaids, ночью). Только дописывать в конец.
+enum St { WANDER, HUNT, BITE, RECOIL, SINK, EAT, RAID }
 
 const BODY: Color = Color("#C9779E")
 const BODY_D: Color = Color("#8E4A72")
@@ -86,6 +93,12 @@ var _sniff_t: float = 0.0
 var _tease_t: float = 0.0
 var _heart_cd: float = 0.0
 var _smell_said: bool = false
+## Набег: ящик, который жуёт дикий червь, и сколько ему осталось, с.
+var _raid_box: RequestBox = null
+var _raid_t: float = 0.0
+var _raid_check_t: float = 0.0
+## Куда тянется тело при появлении: у набега — вниз, он вылез из-под земли.
+var _tail: Vector2 = Vector2.RIGHT
 
 
 static func create(at: Vector2, seed: int) -> GiantWorm:
@@ -99,6 +112,25 @@ static func create(at: Vector2, seed: int) -> GiantWorm:
 	return w
 
 
+## Дикий червь набега (WormRaids, ночью): вылез у ящика запроса box и жуёт PET_RAID_TIME с.
+## Не охотится и не кусает. Свет, удар или угощение — уползает ни с чем; дожевал —
+## съедает половину груза и опрокидывает ящик (WormPets.raid_eat).
+static func raider(box: RequestBox, seed: int) -> GiantWorm:
+	var side: Vector2i = Vector2i(0, 1)
+	for o in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1)]:
+		var c: Vector2i = box.cell + o
+		if not World.is_solid_cell(c) and not World.machines.has(c):
+			side = o
+			break
+	var w: GiantWorm = GiantWorm.create(box.global_position + Vector2(side) * 13.0, seed)
+	w.state = St.RAID
+	w.dir = -Vector2(side)
+	w._tail = Vector2.DOWN if side.y == 0 else Vector2(side)
+	w._raid_box = box
+	w._raid_t = Balance.PET_RAID_TIME
+	return w
+
+
 func _ready() -> void:
 	add_to_group("worm")
 	add_to_group("cat_mob")
@@ -106,7 +138,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_net_target = global_position
 	for k in Balance.WORM_SEGMENTS * 3:
-		_path.append(global_position + Vector2(float(k) * 2.7, 0.0))
+		_path.append(global_position + _tail * float(k) * 2.7)
 	_path.reverse()
 	_glow = Node2D.new()
 	_glow.name = "Spots"
@@ -129,7 +161,9 @@ func _physics_process(delta: float) -> void:
 		if moved.length() > 0.2:
 			dir = moved.normalized()
 		var was: int = state
-		state = St.SINK if (flags & F_FREED) != 0 else (St.BITE if (flags & F_WINDUP) != 0 else St.HUNT)
+		var chewing: bool = (flags & F_WINDUP) != 0 and (flags & F_ANGRY) != 0
+		state = St.SINK if (flags & F_FREED) != 0 else (St.EAT if chewing else (
+				St.BITE if (flags & F_WINDUP) != 0 else St.HUNT))
 		hearts = (1 if (flags & F_HEARTS) != 0 else 0) + (2 if (flags & F_SLEEP) != 0 else 0)
 		if state != was and (state == St.SINK or state == St.BITE):
 			_t = 0.0   # уползает в глубину — колечки сжимаются с начала, как у хоста
@@ -154,6 +188,8 @@ func _physics_process(delta: float) -> void:
 			_bite_tick(delta)
 		St.EAT:
 			_eat_tick(delta)
+		St.RAID:
+			_raid_tick(delta)
 		St.RECOIL:
 			_wander_t -= delta
 			if _wander_t <= 0.0:
@@ -338,7 +374,7 @@ func _smell() -> Node2D:
 		if inv == null:
 			continue
 		var sel: ItemStack = inv.selected_stack()
-		if sel == null or sel.is_empty() or not WormPets.is_treat(sel.id):
+		if sel == null or sel.is_empty() or not WormPets.is_bait(sel.id, style):
 			continue
 		var d: float = (h as Node2D).global_position.distance_to(global_position)
 		if d < best_d:
@@ -348,36 +384,51 @@ func _smell() -> Node2D:
 
 
 ## E у червя с лакомством в лапе (хост и одиночная): угостить. Строка — что сказать герою.
-## Последнее угощение не тратится, пока у героя нет свободной норы.
+## Любимое лакомство червя края — сразу два сердечка. Последнее угощение не тратится,
+## пока у героя нет свободной норы или места для ещё одного червя.
 func feed(by: Node2D) -> String:
 	if by == null or not is_instance_valid(by) or not alive or state == St.SINK:
 		return ""
 	var inv = by.get("inv")
 	var sel: ItemStack = inv.selected_stack() if inv != null else null
-	if sel == null or sel.is_empty() or not WormPets.is_treat(sel.id):
+	if sel == null or sel.is_empty() or not WormPets.is_bait(sel.id, style):
 		return "%s любит вкусненькое: возьми в лапу %s — и E." % [worm_name(), WormPets.TREATS_TEXT]
 	if state == St.EAT:
 		return "%s ещё жуёт. Подожди!" % worm_name()
+	if state == St.RAID:
+		# Набег: угощение вместо груза — и червь уползает довольный.
+		inv.remove_id(sel.id, 1)
+		_raid_leave()
+		_sound("pickup", -6.0, 0.6)
+		return "%s взял угощение вместо груза и уполз довольный. Ящик цел!" % worm_name()
 	WormPets.introduce(by)
-	var mine: WormBurrow = WormPets.home_of(by)
-	if mine != null and WormPets.owned(by) >= Balance.PET_MAX:
-		return "У тебя уже есть ручной червь — %s. Он живёт в норе." % mine.worm_name()
-	if hearts >= Balance.PET_HEARTS - 1:
+	var have: int = WormPets.owned(by)
+	var top: int = WormPets.limit(by)
+	if have >= top:
+		if top >= int(Balance.PET_LIMITS[Balance.PET_LIMITS.size() - 1]):
+			return "У тебя уже %d червей — больше не бывает." % have
+		if top <= 1:
+			return "У тебя уже есть ручной червь — %s. Второго разрешит навык «Мастер червей»." \
+					% WormPets.home_of(by).worm_name()
+		return "У тебя уже %d червей. Ещё одного разрешит следующий уровень «Мастера червей»." % have
+	var gain: int = 2 if sel.id == WormPets.favorite(style) else 1
+	if hearts + gain >= Balance.PET_HEARTS:
 		if WormPets.world_full():
 			return "В этом мире уже слишком много ручных червей."
 		if WormPets.free_burrow(by) == null:
 			return "%s почти твой друг, но ему негде жить! Сделай нору, поставь её — и угости ещё раз." % worm_name()
 	inv.remove_id(sel.id, 1)
-	hearts = mini(hearts + 1, Balance.PET_HEARTS)
+	hearts = mini(hearts + gain, Balance.PET_HEARTS)
 	_friend = by
 	state = St.EAT
 	_eat_t = Balance.PET_EAT_TIME
 	_calm_t = Balance.PET_EAT_TIME + Balance.PET_CALM_TIME
 	_sniff_t = 0.0
 	_sound("pickup", -6.0, 0.6)
+	var yum: String = "Ням-ням! Любимое лакомство — сразу два сердечка! " if gain > 1 else "Ням! "
 	if hearts >= Balance.PET_HEARTS:
-		return "Ням-ням! Три сердечка — %s теперь твой друг!" % worm_name()
-	return "Ням! Сердечко %d из %d. Угости ещё!" % [hearts, Balance.PET_HEARTS]
+		return "%sТри сердечка — %s теперь твой друг!" % [yum, worm_name()]
+	return "%sСердечко %d из %d. Угости ещё!" % [yum, hearts, Balance.PET_HEARTS]
 
 
 ## Жуёт угощение. Дожевал третье — уползает жить в нору героя.
@@ -403,6 +454,44 @@ func _eat_tick(delta: float) -> void:
 	if _friend.has_method("tell"):
 		_friend.tell("%s уполз в твою нору. Теперь его зовут %s! Поставь рядом кормушку и ящик запроса."
 				% [worm_name(), home.worm_name()], Color(0.75, 1.0, 0.7))
+
+
+## Набег: жуёт ящик запроса. Ящик сняли или он опустел — уползает; у ящика появился
+## свет, стена или сторож (WormPets.box_guard) — пугается; дожевал — ест и опрокидывает.
+func _raid_tick(delta: float) -> void:
+	var box: RequestBox = _raid_box
+	if box == null or not is_instance_valid(box) or box.is_queued_for_deletion() or box.is_bare():
+		_raid_leave()
+		return
+	_raid_check_t -= delta
+	if _raid_check_t <= 0.0:
+		_raid_check_t = 0.25
+		var guard: String = WormPets.box_guard(box)
+		if guard == "" and scary_light(World.world_to_cell(global_position), style) > Balance.WORM_LIGHT_FEAR:
+			guard = "light"
+		if guard != "":
+			WormPets.tell_box_owner(box, WormPets.raid_saved_text(guard, worm_name()), Color(0.75, 1.0, 0.7))
+			_raid_leave()
+			return
+	_raid_t -= delta
+	if _raid_t > 0.0:
+		return
+	var burrow: WormBurrow = WormPets.burrow_of(box)
+	var owner: Node2D = burrow.owner_hero() if burrow != null else null
+	var eaten: int = WormPets.raid_eat(box)
+	_sound("break", -4.0, 0.7)
+	if owner != null and owner.has_method("tell"):
+		owner.tell("%s съел из ящика запроса %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится."
+				% [worm_name(), eaten], Color(1.0, 0.6, 0.5))
+	_raid_leave()
+
+
+## Набег окончен: уползает в глубину (без клубка руды и без отдыха диким до рассвета).
+func _raid_leave() -> void:
+	_raid_box = null
+	alive = false
+	state = St.SINK
+	_t = 0.0
 
 
 func _bite_tick(delta: float) -> void:
@@ -580,6 +669,15 @@ func _remember() -> void:
 func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 	if net_puppet or not alive or _shield_t > 0.0:
 		return   # колечки ещё сжаты после прошлого удара
+	if state == St.RAID:
+		# Набег: одного удара хватит — червь бросает ящик и уползает.
+		hurt_t = 0.25
+		_sound("hit", -4.0, 0.6)
+		var hero_r: Node2D = by if by != null else CatMob.nearest_hero(from, 300.0)
+		if hero_r != null and is_instance_valid(hero_r) and hero_r.has_method("tell"):
+			hero_r.tell("Ты прогнал дикого червя! Ящик цел. Фонарь у ящика — и он не придёт.", Color(0.75, 1.0, 0.7))
+		_raid_leave()
+		return
 	hp -= amount
 	hurt_t = 0.25
 	_shield_t = Balance.WORM_HIT_SHIELD
@@ -634,6 +732,8 @@ func _update_flags() -> void:
 		flags |= F_WINDUP
 	if state == St.HUNT:
 		flags |= F_ANGRY
+	if state == St.EAT or state == St.RAID:
+		flags |= F_WINDUP | F_ANGRY   # жуёт: оба флага сразу (порознь — замах и охота)
 	if hurt_t > 0.0:
 		flags |= F_HURT
 	if state == St.SINK:
@@ -724,7 +824,7 @@ func _draw() -> void:
 		cv.draw_circle(m, 4.0, MOUTH)
 		for o in [Vector2(-2, -3), Vector2(1, -3), Vector2(-2, 2), Vector2(1, 2)]:
 			draw_rect(Rect2(m + o, Vector2(1, 1)), TOOTH)
-	elif state == St.EAT:
+	elif state == St.EAT or state == St.RAID:
 		cv.draw_circle(m, 2.0 + roundf(absf(sin(_t * 9.0))), MOUTH)
 	else:
 		cv.draw_rect(Rect2(m + Vector2(-2.0, 0.0), Vector2(4.0, 1.0)), MOUTH)

@@ -1039,6 +1039,9 @@ func _dismantle_tail(m) -> String:
 		return ""
 	if bool(m.permanent):
 		return ""
+	# Нору с червём не разобрать — и не обещаем.
+	if m.has_method("pickup_denied") and String(m.pickup_denied()) != "":
+		return ""
 	return HINT_DISMANTLE_TAIL
 
 

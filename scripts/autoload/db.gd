@@ -536,6 +536,10 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.WORM_BURROW, "Нора червя", Color("#8A6A50"), "cat_bed", 5, "machine:WormBurrow")
 	_add_item_def(IDs.I.WORM_FEEDER, "Кормушка", Color("#A86E44"), "storage", 5, "machine:WormFeeder")
 	_add_item_def(IDs.I.REQUEST_BOX, "Ящик запроса", Color("#A86E44"), "chest", 5, "machine:RequestBox")
+	# Этапы 2–4: чешуйку приносит сам червь; зуб и бур надевают на червя (E у норы).
+	_add_item_def(IDs.I.WORM_SCALE, "Чешуйка червя", Color("#C9779E"), "worm_scale", 30, "")
+	_add_item_def(IDs.I.WORM_TOOTH, "Каменный зуб", Color("#9AA0AE"), "worm_tooth", 5, "")
+	_add_item_def(IDs.I.WORM_DRILL, "Кристальный бур", PAL["crystal"], "worm_drill", 5, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -682,6 +686,10 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.WORM_BURROW, 1, {IDs.I.LOG: 4, IDs.I.CLAY: 6}, "hand", 0.0, "", "worm")
 	_recipe(IDs.I.WORM_FEEDER, 1, {IDs.I.LOG: 3, IDs.I.STONE: 2}, "hand", 0.0, "", "worm")
 	_recipe(IDs.I.REQUEST_BOX, 1, {IDs.I.LOG: 4, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "worm")
+	# Снаряжение червя: строки появляются с первой чешуйкой. Зуб — подросшему червю
+	# (20 рейсов), бур — взрослому (60): к этому сроку чешуек как раз хватает.
+	_recipe(IDs.I.WORM_TOOTH, 1, {IDs.I.IRON_INGOT: 8, IDs.I.WORM_SCALE: 1}, "hand", 0.0, "", "scale")
+	_recipe(IDs.I.WORM_DRILL, 1, {IDs.I.CRYSTAL: 10, IDs.I.IRON_INGOT: 4, IDs.I.WORM_SCALE: 3}, "hand", 0.0, "", "scale")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -727,6 +735,10 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# Ручной червь: строки норы, кормушки и ящика — после первой встречи с червём (или
 	# когда сама постройка уже была в руках).
 	if String(r.get("reveal", "")) == "worm" and not _seen_now(IDs.I.WORM_BURROW, who) \
+			and not _seen_now(out_id, who):
+		return false
+	# Снаряжение червя: строки зуба и бура — когда в рюкзаке побывала чешуйка.
+	if String(r.get("reveal", "")) == "scale" and not _seen_now(IDs.I.WORM_SCALE, who) \
 			and not _seen_now(out_id, who):
 		return false
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
@@ -2941,6 +2953,41 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 6, 6, Color("#7FE6D2"))
 			_px(img, 7, 6, Color("#E8FFF8"))
 			_px(img, 10, 10, c.darkened(0.3))
+		"worm_scale":
+			# Чешуйка червя: округлая пластинка с бликом и светящимся пятнышком.
+			var scale_hw: Array = [2, 4, 5, 5, 5, 5, 4, 4, 3, 2, 1]
+			for y in range(3, 14):
+				var shw: int = int(scale_hw[y - 3])
+				for x in range(8 - shw, 8 + shw):
+					var scc: Color = c
+					if x < 8 - shw + 2 or y < 5:
+						scc = c.lightened(0.3)
+					elif x >= 8 + shw - 2 or y > 10:
+						scc = c.darkened(0.25)
+					_px(img, x, y, scc)
+			for sp2 in [Vector2i(7, 7), Vector2i(8, 7), Vector2i(7, 8)]:
+				_px(img, sp2.x, sp2.y, Color("#7FE6D2"))
+			_px(img, 8, 8, Color("#E8FFF8"))
+		"worm_tooth", "worm_drill":
+			# Снаряжение червя: клык остриём вниз на ободке. Зуб — серый камень на меди,
+			# бур — бирюзовый кристалл с витками на железе.
+			var drill: bool = shape == "worm_drill"
+			var rim: Color = Color("#D9DDE4") if drill else Color("#C8743A")
+			for x in range(2, 14):
+				_px(img, x, 2, rim.lightened(0.25))
+				_px(img, x, 3, rim)
+				_px(img, x, 4, rim.darkened(0.3))
+			for y in range(5, 15):
+				var thw: int = maxi(1, 5 - (y - 5) / 2)
+				for x in range(8 - thw, 8 + thw):
+					var tc: Color = c
+					if x == 8 - thw:
+						tc = c.lightened(0.35)
+					elif x == 8 + thw - 1:
+						tc = c.darkened(0.3)
+					elif drill and (x + y) % 3 == 0:
+						tc = Color("#E8FFF8")
+					_px(img, x, y, tc)
 		"cone":
 			# Шишка: чешуйки ёлочкой.
 			for y in range(3, 14):

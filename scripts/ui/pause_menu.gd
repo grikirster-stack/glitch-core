@@ -31,13 +31,15 @@ const DESIGN_H: float = 460.0
 ## Поля подложки слева и справа от колонки, px. Вместе с COL_W дают те самые COL_W + 40,
 ## по которым UI подбирает коэффициент паузы.
 const PLATE_PAD: float = 20.0
-## Навыки в две колонки: ширина одной и зазор, px. Семь строк в одну колонку не влезали
-## в окно прокрутки — пятая обрезалась посередине. В две — видны все без прокрутки.
+## Навыки в две колонки: ширина одной и зазор, px. В одну колонку строки не влезали
+## в окно прокрутки — пятая обрезалась посередине. В две — все восемь видны без прокрутки:
+## строка навыка — не длиннее двух строк текста (Skills.step_text).
 const SKILL_COL_W: float = 400.0
 const SKILL_GAP: float = 20.0
 const SKILL_BUY_W: float = 124.0
-## Высота окна навыков в две колонки, px: четыре строки. Вся страница — не выше DESIGN_H.
-const SKILL_ROWS_H2: float = 296.0
+## Высота окна навыков в две колонки, px: четыре строки по 70 и три зазора по 6. Вся
+## страница — не выше DESIGN_H.
+const SKILL_ROWS_H2: float = 300.0
 const BUTTON_H: float = MainMenu.BUTTON_H
 const ACCENT: Color = MainMenu.ACCENT
 const DIM: Color = Color(0.72, 0.78, 0.88)
@@ -63,7 +65,7 @@ var save_button: Button
 var restart_button: Button
 var exit_button: Button
 var quit_button: Button
-## «Навыки котика» (Skills): кнопка в пунктах и своя страница — рыбки и шесть навыков.
+## «Навыки котика» (Skills): кнопка в пунктах и своя страница — рыбки и восемь навыков.
 var skills_button: Button
 var skills_box: VBoxContainer
 var skills_fish: Label
@@ -491,12 +493,19 @@ func refresh_skills() -> void:
 			b.text = "Выучено"
 			b.disabled = true
 		else:
-			var now: String = (" (сейчас: %s)" % Skills.effect_text(id, lv)) if lv > 0 else ""
-			(r["line"] as Label).text = "%s: %s%s" % [teacher, Skills.effect_text(id, lv + 1), now]
+			(r["line"] as Label).text = "%s: %s" % [teacher, Skills.step_text(id, lv)]
 			var price: int = Skills.next_price(have, id)
 			b.text = "%d рыбок" % price
 			b.disabled = fish < price
 			b.tooltip_text = "" if fish >= price else "Не хватает: нужно %d, есть %d" % [price, fish]
+			# «Мастер червей»: кроме рыбок, нужны рейсы своих червей в этом мире.
+			var need: int = Skills.next_need(have, id)
+			if need > 0:
+				var done: int = _skill_done(id)
+				(r["line"] as Label).text += " · рейсов: %d из %d" % [mini(done, need), need]
+				if done < need:
+					b.disabled = true
+					b.tooltip_text = "Сначала пусть твои черви сделают %d рейсов" % need
 	if skills_button != null:
 		skills_button.text = "Навыки котика (рыбок: %d)" % fish
 	# Пустая строка итога покупки места не занимает: на телефоне оно нужно четвёртому ряду.
@@ -506,7 +515,7 @@ func refresh_skills() -> void:
 ## Купить следующий уровень навыка id: рыбки — из профиля, навык — своему герою сразу;
 ## у клиента хост узнаёт новые уровни командой InvOp.SKILLS.
 func buy_skill(id: String) -> void:
-	var why: String = Skills.buy(id)
+	var why: String = Skills.buy(id, _skill_done(id))
 	if why != "":
 		skills_status.text = why
 		skills_status.add_theme_color_override("font_color", WARN)
@@ -525,6 +534,13 @@ func buy_skill(id: String) -> void:
 	skills_status.add_theme_color_override("font_color", OK_COLOR)
 	Sfx.play("craft", -6.0, 1.2)
 	refresh_skills()
+
+
+## Сколько сделано того, что навык требует сверх рыбок: рейсы червей своего героя.
+func _skill_done(id: String) -> int:
+	if id != Skills.WORMS or UI.player == null or not is_instance_valid(UI.player):
+		return 0
+	return WormPets.trips_of(UI.player)
 
 
 func _show_confirm() -> void:

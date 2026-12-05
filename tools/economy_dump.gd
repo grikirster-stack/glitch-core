@@ -102,8 +102,16 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"ground_rate": Balance.SLEEP_GROUND_RATE, "ground_wake": Balance.SLEEP_GROUND_WAKE},
 			"fatigue_food": _keyed(Balance.FATIGUE_FOOD, ik),
 			# Ручной червь (docs/worms.md): рейс, груз по образцу, лакомства.
-			"worm_pet": {"trip": Balance.PET_TRIP, "rest": Balance.PET_REST, "hearts": Balance.PET_HEARTS,
-				"feeder": Balance.PET_FEEDER_CAP, "max": Balance.PET_MAX, "cargo": _keys(WormPets.CARGO, ik),
+			# Рейс по слоям, груз по уровням червя ([предмет, слой, штук на уровнях 1–3]),
+			# рост, снаряжение, пирог, набеги и навык «Мастер червей».
+			"worm_pet": {"trips": Balance.PET_TRIPS, "rest": Balance.PET_REST, "hearts": Balance.PET_HEARTS,
+				"feeder": Balance.PET_FEEDER_CAP, "limits": Balance.PET_LIMITS, "cargo": _cargo(WormPets.CARGO, ik),
+				"level_trips": Balance.PET_LEVEL_TRIPS, "master_trips": Balance.PET_MASTER_TRIPS,
+				"master": String(Skills.info(Skills.WORMS)["name"]), "scale_every": Balance.PET_SCALE_EVERY,
+				"gear": [String(ik[IDs.I.WORM_TOOTH]), String(ik[IDs.I.WORM_DRILL])], "gear_level": Balance.PET_GEAR_LEVEL,
+				"scale": String(ik[IDs.I.WORM_SCALE]),
+				"pie_k": Balance.PET_PIE_K, "pie_trips": Balance.PET_PIE_TRIPS, "raid_chance": Balance.PET_RAID_CHANCE,
+				"favorites": _favorites(ik),
 				"treats": WormPets.TREATS.map(func(t) -> String: return String(ik[int(t)]))}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
@@ -124,6 +132,22 @@ static func _keys(pairs: Array, ik: Array) -> Array:
 	var out: Array = []
 	for e in pairs:
 		out.append([ik[int(e[0])], int(e[1])])
+	return out
+
+
+## Груз ручного червя: [предмет, слой, штук на первом, втором, третьем уровне].
+static func _cargo(rows: Array, ik: Array) -> Array:
+	var out: Array = []
+	for e in rows:
+		out.append([ik[int(e[0])], int(e[1]), int(e[2]), int(e[3]), int(e[4])])
+	return out
+
+
+## Любимое лакомство червя каждого края.
+static func _favorites(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for b in Biomes.ORDER:
+		out[b] = String(ik[WormPets.favorite(BiomeStyle.worm(b))])
 	return out
 
 

@@ -1727,7 +1727,7 @@ func _slash_at(mouse: Vector2) -> bool:
 	# а клетка за спиной моба не копается.
 	if foe == null:
 		# С лакомством в лапе червя не бьют — его угощают (E): промах мышью не отнимет сердечко.
-		var treat: bool = WormPets.is_treat(inv.selected_stack().id)
+		var treat: bool = WormPets.is_bait(inv.selected_stack().id)
 		for group in ["ninja", "worm", "giant_cat"]:
 			if treat and group == "worm":
 				continue
@@ -2349,7 +2349,7 @@ func interact_target() -> Dictionary:
 ## Червь, которого можно угостить: лакомство в лапе, голова или колечко ближе PET_FEED_REACH.
 func _worm_target(pos: Vector2) -> Dictionary:
 	var sel: ItemStack = inv.selected_stack()
-	if sel.is_empty() or not WormPets.is_treat(sel.id):
+	if sel.is_empty() or not WormPets.is_bait(sel.id):
 		return {}
 	for w in get_tree().get_nodes_in_group("worm"):
 		if not is_instance_valid(w) or not bool(w.get("alive")) or (int(w.get("flags")) & CatMob.F_FREED) != 0:

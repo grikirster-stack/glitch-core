@@ -16,6 +16,10 @@ var _hero_cell: Vector2i = Vector2i.ZERO
 
 func run() -> void:
 	Game.mobs_in_scenario = true
+	# Пока сценарий не позвал червя сам, дикий не приходит: иначе проверка раз в 2 с
+	# могла попасть между «герой в глубине» и spawn_worm_near — и червей становилось два
+	# (взмах доставался не тому).
+	Game._worm_rest_day = Game.day_number
 	Game.fish_in_scenario = false
 	player.invuln = 0.0
 	player.hp = Player.MAX_HP

@@ -491,31 +491,39 @@ func _run() -> void:
 			else:
 				player.set("fatigue", 80.0)
 		elif _find == "worm_pet":
-			# Ручной червь (docs/worms.md): три норы — дома, спит, в рейсе; кормушка, ящик
-			# запроса и дикий червь с двумя сердечками рядом.
+			# Ручной червь (docs/worms.md): четыре норы — малыш дома; второй уровень с Каменным
+			# зубом спит (нора с цветами и фонариком); взрослый с Кристальным буром сыт пирогом
+			# (нора украшена целиком); четвёртый в рейсе. Кормушка, ящик запроса и дикий червь
+			# с двумя сердечками рядом.
 			var sp6: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx6: int = sp6.x + 8
 			var by6: int = int(world.surface[bx6]) - 1
-			for dx6 in range(-8, 12):
+			for dx6 in range(-8, 16):
 				for dy6 in range(0, 5):
 					world.set_tile(bx6 + dx6, by6 - dy6, 0)
 				world.set_tile(bx6 + dx6, by6 + 1, int(IDs.T.GRASS))
 			for p in world.get("plants"):
 				var wpx: float = (p as Node2D).global_position.x
-				if wpx > float((bx6 - 6) * 16) and wpx < float((bx6 + 13) * 16):
+				if wpx > float((bx6 - 6) * 16) and wpx < float((bx6 + 17) * 16):
 					(p as Node2D).visible = false
 			var mb6 = load("res://scripts/machines/machine_base.gd")
-			var kinds6: Array = [["WormFeeder", -1], ["WormBurrow", 1], ["RequestBox", 3], ["WormBurrow", 6], ["WormBurrow", 9]]
+			var kinds6: Array = [["WormFeeder", -1], ["WormBurrow", 1], ["RequestBox", 3], ["WormBurrow", 6], ["WormBurrow", 9],
+					["WormBurrow", 12]]
 			for k6 in kinds6:
 				mb6.place_machine(String(k6[0]), Vector2i(bx6 + int(k6[1]), by6))
 			world.machines[Vector2i(bx6 - 1, by6)].receive_item(int(IDs.I.APPLE), 6)
-			var states6: Array = [[1, 1, 3], [6, 3, 7], [9, 2, 11]]   # клетка, состояние (дома, спит, в рейсе), имя
+			# Клетка, состояние (1 дома, 3 спит, 2 в рейсе), имя, рейсов, снаряжение, украшений, пирог.
+			var states6: Array = [[1, 1, 3, 2, 0, 0, 0], [6, 3, 7, 25, 1, 2, 0], [9, 1, 11, 70, 2, 4, 2], [12, 2, 5, 8, 0, 1, 0]]
 			for s6 in states6:
 				var hole = world.machines[Vector2i(bx6 + int(s6[0]), by6)]
 				hole.adopt(player, int(s6[2]))
 				hole.set("state", int(s6[1]))
+				hole.set("trips", int(s6[3]))
+				hole.set("gear", int(s6[4]))
+				hole.set("decor", int(s6[5]))
+				hole.set("boost", int(s6[6]))
 				hole.set("progress", 0.6)
-				hole.set("_pet_t", 0.9 if int(s6[1]) == 1 else 0.0)
+				hole.set("_pet_t", 0.9 if int(s6[0]) == 1 else 0.0)
 				hole.set_process(false)
 				hole.queue_redraw()
 			var wild = load("res://scripts/entities/giant_worm.gd").create(world.cell_to_world(Vector2i(bx6 - 4, by6 - 1)), 7)
@@ -531,11 +539,46 @@ func _run() -> void:
 			player.inv.slots[1] = ItemStack.new(int(IDs.I.WORM_BURROW), 1)
 			player.inv.slots[2] = ItemStack.new(int(IDs.I.WORM_FEEDER), 1)
 			player.inv.slots[3] = ItemStack.new(int(IDs.I.REQUEST_BOX), 1)
+			player.inv.slots[4] = ItemStack.new(int(IDs.I.WORM_SCALE), 3)
+			player.inv.slots[5] = ItemStack.new(int(IDs.I.WORM_TOOTH), 1)
+			player.inv.slots[6] = ItemStack.new(int(IDs.I.WORM_DRILL), 1)
 			player.inv.selected = 0
 			player.set("facing", -1)
 			player.set("look", Profile.DEFAULT_LOOK)
 			player.global_position = world.cell_to_world(Vector2i(bx6 - 3, by6)) + Vector2(8.0, -3.0)
-			target = world.cell_to_world(Vector2i(bx6 + 2, by6 - 2))
+			target = world.cell_to_world(Vector2i(bx6 + 4, by6 - 2))
+		elif _find == "worm_raid":
+			# Набег (docs/worms.md, этап 4): у ящика запроса жуёт дикий червь, хозяйский спит
+			# в норе. С --night — как в игре.
+			var sp7: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx7: int = sp7.x + 8
+			var by7: int = int(world.surface[bx7]) - 1
+			for dx7 in range(-8, 12):
+				for dy7 in range(0, 5):
+					world.set_tile(bx7 + dx7, by7 - dy7, 0)
+				world.set_tile(bx7 + dx7, by7 + 1, int(IDs.T.GRASS))
+			for p7 in world.get("plants"):
+				var px7: float = (p7 as Node2D).global_position.x
+				if px7 > float((bx7 - 9) * 16) and px7 < float((bx7 + 13) * 16):
+					(p7 as Node2D).visible = false
+			var mb7 = load("res://scripts/machines/machine_base.gd")
+			mb7.place_machine("WormFeeder", Vector2i(bx7 - 3, by7))
+			mb7.place_machine("WormBurrow", Vector2i(bx7 - 1, by7))
+			mb7.place_machine("RequestBox", Vector2i(bx7 + 4, by7))
+			var hole7 = world.machines[Vector2i(bx7 - 1, by7)]
+			hole7.adopt(player, 3)
+			hole7.set("state", 3)
+			hole7.set("trips", 25)
+			hole7.set_process(false)
+			var box7 = world.machines[Vector2i(bx7 + 4, by7)]
+			box7.put(int(IDs.I.COAL), 12)
+			var raider7 = load("res://scripts/entities/giant_worm.gd").raider(box7, 7)
+			world.call("add_world_node", raider7)
+			raider7.set("_raid_t", 999.0)
+			player.set("facing", -1)
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.global_position = world.cell_to_world(Vector2i(bx7 + 8, by7)) + Vector2(8.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx7 + 3, by7 - 2))
 		elif _find == "fountain":
 			# Фонтан желаний: цветы в чаше, радуга над крылатой кошкой, герой рядом.
 			var fn = world.call("fountain")
@@ -561,7 +604,7 @@ func _run() -> void:
 					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
-				and _find != "worm_pet":   # герой поставлен сам
+				and _find != "worm_pet" and _find != "worm_raid":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
@@ -624,7 +667,9 @@ func _run() -> void:
 		var sk = load("res://scripts/core/skills.gd")
 		sk.profile_path = "user://shot_skills.cfg"
 		Profile.write_shop(135, PackedStringArray(), sk.profile_path)
-		Profile.write_skills(sk.pack({"dig": 2, "run": 1, "luck": 3}), sk.profile_path)
+		# Самые длинные строки: почти у каждого навыка есть уровень («сейчас → дальше»).
+		Profile.write_skills(sk.pack({"dig": 2, "run": 1, "hp": 1, "vigor": 1, "luck": 3, "pulse": 1, "bag": 1,
+				"worms": 1}), sk.profile_path)
 		ui.get("pause").call("show_skills", true)
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:

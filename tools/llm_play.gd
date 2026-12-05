@@ -1005,7 +1005,8 @@ func _training_status() -> Dictionary:
 		var lv: int = _skills_db.level(player.skills, s.id)
 		var price: int = _skills_db.next_price(player.skills, s.id)
 		var option := {"id": s.id, "name": s.name, "level": lv, "price": price,
-			"affordable": price > 0 and fish >= price, "next": _skills_db.effect_text(s.id, lv + 1) if price else ""}
+			"affordable": price > 0 and fish >= price, "next": _skills_db.effect_text(s.id, lv + 1) if price else "",
+			"need_worm_trips": _skills_db.next_need(player.skills, s.id)}
 		if open:
 			for row in menu.skill_rows:
 				if row.id == s.id:
