@@ -334,23 +334,27 @@ func _touch_g() -> void:
 		ok("c1: сенсорное управление на месте", false)
 		return
 	tc.set_enabled(true)
-	await wait(0.4)                 # HUD пересчитал товарищей, раскладка встала под плашку
+	await wait(0.4)                 # HUD пересчитал товарищей, раскладка встала
 	ok("c1: в сети с товарищами есть кнопка G (перекличка)", tc.rollcall_shown()
 			and tc.control_at(tc.btn_center["g"]) == "g")
 	ok("c1: G в ряду Q и V, рядом с V", is_equal_approx(tc.btn_center["g"].y, tc.btn_center["q"].y)
 			and is_equal_approx(tc.btn_center["v"].y, tc.btn_center["q"].y)
 			and tc.btn_center["g"].distance_to(tc.btn_center["v"]) <= float(tc.btn_radius["v"]) * 2.0 + 20.0 * tc._k,
 			"G %s, V %s, Q %s" % [str(tc.btn_center["g"]), str(tc.btn_center["v"]), str(tc.btn_center["q"])])
-	var plate: Rect2 = HUD.team_plate_rect(UI.hud.size.x, UI.hud.team_mates.size())
-	var map: Rect2 = Rect2(Vector2(UI.hud.size.x - HUD.MAP_OFFSET.x, HUD.MAP_OFFSET.y), Vector2(HUD.MAP_SIZE))
+	# Плашку команды HUD на телефоне не рисует, и места под неё кнопки не оставляют (с тремя
+	# товарищами ряд меню съезжал на ряд боя): сверяем с миникартой и сутками сенсорного HUD.
+	var plate: Rect2 = UI.hud.layout_screen_rect("team")
+	var map: Rect2 = UI.hud.layout_screen_rect("map")
+	var day: Rect2 = UI.hud.layout_screen_rect("day")
 	var hit: Array = []
 	for id in tc.btn_center:
 		var r: float = float(tc.btn_radius[id])
 		var box: Rect2 = Rect2(Vector2(tc.btn_center[id]) - Vector2(r, r), Vector2(r, r) * 2.0)
-		if box.intersects(plate) or box.intersects(map):
+		if box.intersects(map) or box.intersects(day):
 			hit.append(id)
-	ok("c1: кнопки не налезают на миникарту и плашку команды (%d товарища)" % UI.hud.team_mates.size(),
-			UI.hud.team_mates.size() == 3 and hit.is_empty(), "налезают: %s, плашка %s" % [str(hit), str(plate)])
+	ok("c1: кнопки не налезают на миникарту и сутки, плашки команды на телефоне нет (%d товарища)" % UI.hud.team_mates.size(),
+			UI.hud.team_mates.size() == 3 and hit.is_empty() and map.has_area() and not plate.has_area(),
+			"налезают: %s, карта %s, плашка %s" % [str(hit), str(map), str(plate)])
 	var e: InputEventScreenTouch = InputEventScreenTouch.new()
 	e.index = 4
 	e.position = get_viewport().get_final_transform() * Vector2(tc.btn_center["g"])

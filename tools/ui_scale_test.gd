@@ -165,6 +165,44 @@ func _t_layout(scene: Node) -> void:
 				var n_shown: int = hud._lay["note_lines"].size() if hud.layout_rect("notes").has_area() else 0
 				print("  ЗАМЕР: %s — блоков %d, строк статуса %d, уведомлений %d из 3" % [tag, rects.size(),
 						hud._lay["rows"].size(), n_shown])
+	# Кнопка «?» у цели (помощь погашена) в LAYOUT_RECTS не входит и раньше вставала вплотную
+	# за полосой цели, не глядя на кнопки: садилась на «меню» и «копать». Теперь её место —
+	# в той же щели между захватами, что и сама полоса.
+	if tc != null:
+		tc.set_enabled(true)
+		if scene.get("player") != null and scene.player.inv != null:
+			scene.player.inv.hotbar_size = 6
+		var help0: bool = Game.help_hidden
+		var line0: String = hud.guide_line
+		Game.help_hidden = true
+		if hud.guide_line == "":
+			hud.guide_line = "Собери брёвна для склада"
+		var help_bad: Array = []
+		var help_seen: int = 0
+		for canvas in canvases:
+			if canvas.y > canvas.x:
+				continue   # стоя «?» живёт у хотбара (_lay_guide_help_band) — своя раскладка
+			var ppm_h: float = UI.px_per_mm(420, Vector2(canvas.x * 1.5, 1080), canvas)
+			for s in UI.SCALES:
+				UI.set_ui_scale(s, false)
+				hud.size = canvas / s
+				tc.force_k = clampf(TouchControls.MIN_MM * ppm_h / (TouchControls.BTN_R * 2.0), 1.0, 1.6)
+				tc._layout(canvas)
+				hud._lay_sig = -1
+				hud.layout_named()
+				if not hud._lay.has("guide_help") or not hud._lay.has("card"):
+					continue
+				help_seen += 1
+				# Кнопка не сжимается ниже своего шрифта: проверяем её настоящий размер.
+				var help: Rect2 = Rect2((hud._lay["guide_help"] as Rect2).position, Vector2(HUD.HELP_W, HUD.HELP_W))
+				for g in _grab_circles(tc, s):
+					if _circle_hits((g["c"] as Vector2), float(g["r"]), help):
+						help_bad.append("%s, %s: захват «%s» налезает на «?» %s" % [UI.scale_text(s), str(canvas),
+								g["id"], str(help)])
+		Game.help_hidden = help0
+		hud.guide_line = line0
+		_ok("телефон лёжа: кнопка «?» у цели не под захватом кнопок и стика (%d раскладок)" % help_seen,
+				help_seen > 0 and help_bad.is_empty(), "\n       ".join(help_bad.slice(0, 8)))
 	if tc != null:
 		tc.set_enabled(true)
 		_t_intro_plate(tc, hud)

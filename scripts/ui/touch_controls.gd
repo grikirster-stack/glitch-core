@@ -63,10 +63,11 @@ extends CanvasLayer
 ## Всё рисуется одним Control и только при смене видимого состояния.
 ##
 ## Сеть (#135): в сетевой игре с товарищами есть G — перекличка (NetTeam читает G через
-## тот же шов Player._key, у клиента она уходит счётчиком нажатий пакета ввода). Под
-## миникартой тогда плашка команды (HUD.team_plate_rect): J и I встают под неё, а Q, V и
-## G — одним рядом под ними (V слева от Q, G слева от V), чтобы колонка не опустилась
-## на уведомления. В одиночной игре G нет, раскладка прежняя.
+## тот же шов Player._key, у клиента она уходит счётчиком нажатий пакета ввода). Q, V и
+## G тогда стоят одним рядом под I и J (V слева от Q, G слева от V), чтобы колонка не
+## опустилась на нижние кнопки. Плашку команды HUD на телефоне не рисует, поэтому лёжа
+## I и J стоят там же, где в одиночной игре, — сразу под миникартой; стоя ряд меню ещё
+## обходит её место (HUD.team_plate_rect). В одиночной игре G нет, раскладка прежняя.
 ##
 ## Пауза (#119): ESC на телефоне нет — кнопка «меню» (две полосы паузы) в ряду I и J
 ## (слева от J) открывает паузу (UI.toggle_pause); то же — системная «Назад» Android
@@ -539,17 +540,32 @@ func _layout(sz: Vector2) -> void:
 	stick_center = Vector2(left + m + 10.0 * _k + stick_radius, sz.y - bottom - m - stick_radius)
 	var jump: Vector2 = Vector2(sz.x - right - m - jr, sz.y - bottom - m - jr)
 	var run: Vector2 = Vector2(jump.x - jr - g - r, sz.y - bottom - m - r)
-	# Под правым столбцом HUD (миникарта, плашка команды: HUD.right_column_bottom) — I и J,
-	# под ними столбиком Q и V. В сети с товарищами и при размере интерфейса выше 100 % —
-	# Q, V и G (перекличка) одним рядом: колонка ниже налезла бы на уведомления и нижние кнопки.
+	# Под миникартой HUD (HUD.right_column_bottom без товарищей) — I и J, под ними столбиком
+	# Q и V. В сети с товарищами и при размере интерфейса выше 100 % — Q, V и G (перекличка)
+	# одним рядом: колонка ниже налезла бы на уведомления и нижние кнопки.
 	# 126 — прежний якорь под миникартой; вырез только поднимает его, не опускает.
+	# Места под плашку команды здесь нет: на телефоне HUD её не рисует (HUD._compute_layout —
+	# только без тача). Раньше оно оставалось: с тремя товарищами при интерфейсе 250 % ряд
+	# меню опускался на 220 px, упирался в прыжок, а ряд Q ложился на ряд боя.
 	var top: float = maxf(126.0, top_in + m + r)
-	top = maxf(top, HUD.right_column_bottom(sz.x / UI.ui_scale, _layout_team) * UI.ui_scale + 8.0)
+	top = maxf(top, HUD.right_column_bottom(sz.x / UI.ui_scale, 0) * UI.ui_scale + 8.0)
 	var inv: Vector2 = Vector2(sz.x - right - m - r, top + r)
 	var step: float = 2.0 * r + g
 	var q: Vector2 = Vector2(inv.x, inv.y + step)
 	var v: Vector2 = Vector2(inv.x, q.y + step)
 	var one_row: bool = _layout_team > 0 or UI.ui_scale > 1.0
+	# Нижняя треть экрана — место HUD: цель с кнопкой «?», плашка, хотбар. Колонка меню и
+	# ряда Q туда не заходит, пока её можно поднять — не выше миникарты и суток телефона
+	# (HUD.touch_strip_bottom) и выреза. С чатом и G ряд Q тянется влево до середины экрана,
+	# и его круги садились на «?» у цели. На мониторе (100 %) колонка и так выше трети.
+	var column: float = r + step * (1.0 if one_row else 2.0) + r * BTN_GRAB
+	var roof: float = maxf(top_in + m + r, HUD.touch_strip_bottom() * UI.ui_scale + 8.0)
+	var lifted: float = maxf(minf(top, sz.y * HUD.TOUCH_BAND - column), minf(top, roof))
+	if lifted < top:
+		top = lifted
+		inv = Vector2(inv.x, top + r)
+		q = Vector2(inv.x, inv.y + step)
+		v = Vector2(inv.x, q.y + step)
 	if one_row:
 		v = Vector2(q.x - step, q.y)
 	var e: Vector2 = Vector2(run.x - step, run.y)
