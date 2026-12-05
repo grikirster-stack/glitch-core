@@ -1,0 +1,8 @@
+[Unit]
+Description=Проверка обновлений выделенного сервера Мур-Глитч
+
+[Service]
+Type=oneshot
+Environment=LANG=C.UTF-8
+ExecStart=/usr/bin/python3 -u %h/.local/lib/glitch-core/autoupdate.py %h/.config/glitch-core/autoupdate.toml
+TimeoutStartSec=10min
