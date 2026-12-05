@@ -71,6 +71,10 @@ var _glow: Node2D = null
 var _route: Array[Vector2i] = []
 var _route_t: float = 0.0
 var _route_goal: Vector2i = Vector2i(-1, -1)
+## Куда отползает (RECOIL): от того, кто ударил, или в тёмную сторону от света.
+var _flee: Vector2 = Vector2.LEFT
+## Сколько зажат без единой свободной клетки вокруг, с.
+var _stuck_t: float = 0.0
 ## Приручение: сердечки (0…PET_HEARTS), кто угощал последним.
 var hearts: int = 0
 var _friend: Node2D = null
@@ -154,7 +158,9 @@ func _physics_process(delta: float) -> void:
 			_wander_t -= delta
 			if _wander_t <= 0.0:
 				state = St.WANDER
-			_crawl(delta, -dir, Balance.WORM_SPEED)
+			# Отползает в одну сторону (_flee). Раньше полз «назад от головы»: голова
+			# разворачивалась, «назад» менялось каждый кадр — червь стоял на месте и трясся.
+			_crawl(delta, _flee, Balance.WORM_SPEED)
 		_:
 			_think(delta)
 	_update_flags()
@@ -199,6 +205,7 @@ func _think(delta: float) -> void:
 		if hearts > 0 and _heart_cd <= 0.0:
 			hearts -= 1   # свет пугает и почти ручного: сердечко пропало
 			_heart_cd = Balance.PET_HEART_LOSS_CD
+		_flee = _dark_side()
 		state = St.RECOIL
 		_wander_t = 1.0
 		return
@@ -212,8 +219,14 @@ func _think(delta: float) -> void:
 			_t = 0.0
 			_sound("power", -6.0, 0.4)
 			return
+		if to.length() < 12.0:
+			# Уже вплотную: ждёт следующего укуса. Иначе проскакивал цель на шаг и каждый
+			# кадр разворачивался — трясся прямо на герое.
+			if to.length() > 1.0:
+				_turn_to(to.normalized(), delta)
+			return
 		if not _follow_route(target_pos, delta, Balance.WORM_SPEED):
-			_crawl(delta, to.normalized(), Balance.WORM_SPEED)
+			_crawl(delta, to.normalized(), Balance.WORM_SPEED, true)
 	else:
 		_wander_t -= delta
 		if _wander_t <= 0.0:
@@ -407,13 +420,17 @@ func _bite_tick(delta: float) -> void:
 
 ## Ползёт в сторону want: по воздуху вдоль стен и сквозь мягкую породу (грызёт её
 ## WORM_DIG_TIME); камень, руду, постройки, воду и лаву обходит.
-func _crawl(delta: float, want: Vector2, speed: float) -> void:
+## press — ползёт к цели без пути (за стеной): назад не отступает, а упирается в стену
+## мордой к цели. Иначе в тупике он шагал назад, снова вперёд — и трясся у стены.
+func _crawl(delta: float, want: Vector2, speed: float, press: bool = false) -> void:
 	if want == Vector2.ZERO:
 		return
 	var best: Vector2 = Vector2.ZERO
 	var best_score: float = -INF
 	for k in 8:
 		var cand: Vector2 = want.rotated([0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, PI][k])
+		if press and cand.dot(want) < 0.05:
+			continue
 		var c: Vector2i = World.world_to_cell(global_position + cand * AHEAD)
 		if not _passable(c):
 			continue
@@ -422,8 +439,9 @@ func _crawl(delta: float, want: Vector2, speed: float) -> void:
 			best_score = score
 			best = cand
 	if best == Vector2.ZERO:
-		dir = -dir
+		_stuck(delta, want, press)
 		return
+	_stuck_t = 0.0
 	if dir.dot(best) < -0.3:
 		dir = best   # разворот — сразу, без «нулевого» направления посередине
 	else:
@@ -450,6 +468,55 @@ func _crawl(delta: float, want: Vector2, speed: float) -> void:
 	var w: float = float(World.W * World.TILE)
 	global_position = global_position.clamp(Vector2(8.0, 8.0), Vector2(w - 8.0, float(World.H * World.TILE) - 24.0))
 	_remember()
+
+
+## Ползти некуда. Раньше голова разворачивалась каждый кадр — червь трясся на месте.
+## Упёрся в стену на пути к цели — смотрит на цель и ждёт. Висит в пустоте (породу
+## вокруг выкопали) — падает, пока не коснётся стены или пола. Зажат со всех сторон —
+## раз в полсекунды пробует другую сторону.
+func _stuck(delta: float, want: Vector2, press: bool) -> void:
+	if press:
+		_turn_to(want, delta)
+		return
+	var here: Vector2i = World.world_to_cell(global_position)
+	var below: Vector2i = here + Vector2i(0, 1)
+	if not World.is_solid_cell(here) and not World.is_solid_cell(below) and below.y < World.H - 2 \
+			and World.get_tile_v(below) != IDs.T.WATER and World.get_tile_v(below) != IDs.T.LAVA:
+		global_position.y += Balance.WORM_FALL_SPEED * delta
+		dir = dir.lerp(Vector2.DOWN, minf(1.0, delta * 6.0)).normalized()
+		_remember()
+		return
+	_stuck_t += delta
+	if _stuck_t >= 0.5:
+		_stuck_t = 0.0
+		_wander_t = 0.0   # гуляющий выберет новую сторону
+		dir = Vector2.from_angle(rng.randf() * TAU)
+
+
+## Повернуть голову к want: плавно, а разворот назад — сразу (без нулевого вектора посередине).
+func _turn_to(want: Vector2, delta: float) -> void:
+	if dir.dot(want) < -0.3:
+		dir = want
+	else:
+		dir = dir.lerp(want, minf(1.0, delta * 6.0)).normalized()
+
+
+## Куда уползать от света: к самой тёмной стороне в четырёх клетках от головы; если
+## светло везде — назад, откуда приполз (там было темно).
+func _dark_side() -> Vector2:
+	var here: Vector2i = World.world_to_cell(global_position)
+	var back: Vector2 = -dir if dir != Vector2.ZERO else Vector2.LEFT
+	var best: Vector2 = back
+	var best_score: float = INF
+	for o in ROUTE_DIRS:
+		if not _passable(here + o):
+			continue
+		var side: Vector2 = Vector2(o).normalized()
+		var score: float = scary_light(here + o * 4, style) - side.dot(back) * 0.1
+		if score < best_score:
+			best_score = score
+			best = side
+	return best
 
 
 ## Мягкая порода, которую червь прогрызает.
@@ -520,7 +587,10 @@ func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 	hearts = maxi(0, hearts - 1)
 	_calm_t = 0.0
 	_sniff_t = 0.0
-	dir = (global_position - from).normalized()
+	_flee = (global_position - from).normalized()
+	if _flee == Vector2.ZERO:
+		_flee = -dir if dir != Vector2.ZERO else Vector2.LEFT
+	dir = _flee
 	if hp > 0.0:
 		_hits_taken += 1
 		if state == St.BITE:

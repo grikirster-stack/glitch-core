@@ -536,6 +536,7 @@ const GIANT_CAGED: float = 12.0           ## гуляющий упёрся сл�
 const WORM_HP: float = 280.0
 const WORM_SPEED: float = 45.0
 const WORM_WANDER_SPEED: float = 22.0
+const WORM_FALL_SPEED: float = 140.0      ## падает, если породу вокруг выкопали, px/с
 const WORM_DIG_TIME: float = 0.25         ## грызёт клетку мягкой породы, с
 const WORM_DIG_MAX_HARD: float = 1.0      ## твёрже (камень 1,4, руда) — не прогрызает
 const WORM_BITE: float = 12.0

@@ -7,7 +7,9 @@ extends ScenarioBase
 ##  * взмах по голове ранит и отгоняет его, а каждый WORM_SNAP_HITS-й — злит (огрызается);
 ##  * свет ярче WORM_LIGHT_FEAR — уползает;
 ##  * побеждённый уползает в глубину, оставляет рудный клубок; до рассвета не возвращается;
-##  * в настоящей шахте героя (#418) появляется в глиняном пласте или пещере и доползает.
+##  * в настоящей шахте героя (#418) появляется в глиняном пласте или пещере и доползает;
+##  * не трясётся на месте: после удара и от света отползает в одну сторону, между укусами
+##    ждёт вплотную, без пути упирается в стену и ждёт, без опоры падает к полу.
 
 var _hero_cell: Vector2i = Vector2i.ZERO
 
@@ -54,6 +56,9 @@ func run() -> void:
 	ok("на шум копки червь ползёт к герою", d1 < d0 - 100.0, "%.0f → %.0f px" % [d0, d1])
 	ok("и прогрызает тоннель в глине", _air_count() > air0, "%d → %d клеток воздуха" % [air0, _air_count()])
 	ok("подполз — кусает на %d" % int(Balance.WORM_BITE), bitten, "%.0f → %.0f" % [hp0, player.hp])
+	# Между укусами ждёт вплотную: не проскакивает героя туда-сюда.
+	var close: Array = await _watch(w, 1.0)
+	ok("между укусами не трясётся на герое", int(close[0]) <= 2, "разворотов %d за 1 с" % int(close[0]))
 	# Взмах по голове: ранен и пятится.
 	player.invuln = 1.0e9
 	await wait(0.2)
@@ -65,6 +70,13 @@ func run() -> void:
 	await wait(0.1)
 	ok("взмах по голове ранит червя", w.hp < whp, "%.0f → %.0f" % [whp, w.hp])
 	ok("и он пятится", w.state == GiantWorm.St.RECOIL)
+	# Пятится по-настоящему: отползает от героя, а не дёргается на месте (голова не
+	# разворачивается туда-сюда каждый кадр).
+	var back0: float = w.global_position.distance_to(player.global_position)
+	var shake: Array = await _watch(w, 1.0)
+	ok("отполз от героя, а не топчется", w.global_position.distance_to(player.global_position) >= back0 + 20.0,
+			"%.0f → %.0f px" % [back0, w.global_position.distance_to(player.global_position)])
+	ok("голова не дёргается туда-сюда", int(shake[0]) <= 2, "разворотов %d за 1 с" % int(shake[0]))
 	# Свет: уползает.
 	await wait(1.8)
 	var lc: Vector2i = World.world_to_cell(w.global_position)
@@ -74,6 +86,18 @@ func run() -> void:
 	ok("свет ярче %.1f — червь уползает" % Balance.WORM_LIGHT_FEAR, w.state == GiantWorm.St.RECOIL,
 			"свет %.2f, состояние %d" % [World.light_at(lc), w.state])
 	ok("и говорит, что боится фонарей", note_has("Фонари его отпугивают"))
+	# От света уползает, а не стоит под фонарём и трясётся (отзыв: «червь иногда стоит и
+	# трясётся»): через пару секунд голова уже в темноте.
+	var lamp_at: Vector2 = World.cell_to_world(Vector2i(lc.x, lc.y - 1))
+	var lamp0: float = w.global_position.distance_to(lamp_at)
+	var lit: Array = await _watch(w, 2.5)
+	ok("отползает от фонаря", w.global_position.distance_to(lamp_at) >= lamp0 + 40.0,
+			"от фонаря %.0f → %.0f px" % [lamp0, w.global_position.distance_to(lamp_at)])
+	ok("и под фонарём не трясётся", int(lit[0]) <= 4, "разворотов %d за 2,5 с" % int(lit[0]))
+	var dark: bool = await wait_until(func() -> bool:
+		return GiantWorm.scary_light(World.world_to_cell(w.global_position), w.style) <= Balance.WORM_LIGHT_FEAR, 8.0)
+	ok("и добирается до темноты", dark, "свет %.2f, от фонаря %.0f px" % [
+			GiantWorm.scary_light(World.world_to_cell(w.global_position), w.style), w.global_position.distance_to(lamp_at)])
 	World.set_tile(lc.x, lc.y - 1, IDs.T.AIR)
 	World.set_tile(lc.x + 1, lc.y - 1, IDs.T.AIR)
 	# Побеждён: рудный клубок, уполз; до рассвета не возвращается.
@@ -105,6 +129,7 @@ func run() -> void:
 	Game._tick_worm()
 	ok("до рассвета не возвращается", Game.worm() == null)
 	await _natural_shaft()
+	await _stuck_cases()
 	_cleanup()
 	finish()
 
@@ -148,6 +173,57 @@ func _natural_shaft() -> void:
 	Game._worm = null
 
 
+## Червь не трясётся, когда ползти некуда (отзыв детей: «стоит и трясётся»).
+##  * тоннель в камне с каменной пробкой: пути к шумному герою нет — упирается в пробку
+##    мордой к герою и ждёт;
+##  * пустая комната, породу вокруг выкопали: не висит в воздухе, а падает на пол.
+func _stuck_cases() -> void:
+	Game._worm = null
+	player.invuln = 1.0e9
+	var x0: int = clampi(_hero_cell.x - 70, 40, World.W - 40)
+	var y0: int = World.surface[x0] + Balance.WORM_DEPTH + 12
+	for x in range(x0 - 13, x0 + 14):
+		for y in range(y0 - 4, y0 + 5):
+			World.set_tile(x, y, IDs.T.STONE)
+	for x in range(x0 - 11, x0 + 12):
+		if x != x0:
+			World.set_tile(x, y0, IDs.T.AIR)
+	player.global_position = World.cell_to_world(Vector2i(x0 + 4, y0))
+	player.vel = Vector2.ZERO
+	var w: GiantWorm = GiantWorm.create(World.cell_to_world(Vector2i(x0 - 6, y0)), 5)
+	World.add_world_node(w)
+	var plug: float = World.cell_to_world(Vector2i(x0, y0)).x
+	var came: bool = await wait_until(func() -> bool:
+		player.noise = 46.0
+		return w.global_position.x > plug - 26.0, 8.0)
+	await wait(0.8)   # дополз до самой пробки
+	var at0: Vector2 = w.global_position
+	var flips: Array = await _watch(w, 1.5)
+	ok("пути нет: червь упёрся в каменную пробку", came and w.global_position.x < plug,
+			"до пробки %.0f px" % (plug - w.global_position.x))
+	ok("и ждёт мордой к герою, не трясётся", int(flips[0]) <= 2 and w.dir.x > 0.5
+			and w.global_position.distance_to(at0) < 6.0, "разворотов %d, сдвиг %.1f px" % [int(flips[0]),
+			w.global_position.distance_to(at0)])
+	w.queue_free()
+	# Пустая комната 9 × 9: червь посреди воздуха, до стен далеко.
+	var x1: int = clampi(x0 - 40, 40, World.W - 40)
+	var y1: int = World.surface[x1] + Balance.WORM_DEPTH + 12
+	for x in range(x1 - 7, x1 + 8):
+		for y in range(y1 - 7, y1 + 8):
+			World.set_tile(x, y, IDs.T.STONE if absi(x - x1) > 4 or absi(y - y1) > 4 else IDs.T.AIR)
+	player.global_position = World.cell_to_world(Vector2i(x0 + 4, y0))
+	player.noise = 0.0
+	var w2: GiantWorm = GiantWorm.create(World.cell_to_world(Vector2i(x1, y1)), 6)
+	World.add_world_node(w2)
+	ok("посреди пустой комнаты ползти некуда", not w2._passable(Vector2i(x1, y1)))
+	var air: Array = await _watch(w2, 2.0)
+	var c2: Vector2i = World.world_to_cell(w2.global_position)
+	ok("не висит и не трясётся в воздухе: упал к полу", c2.y >= y1 + 3 and w2._passable(c2) and int(air[0]) <= 3,
+			"клетка %s, пол на %d, разворотов %d" % [str(c2), y1 + 5, int(air[0])])
+	w2.queue_free()
+	await wait(0.1)
+
+
 ## В нижних 8 клетках шахты (x, x + 1) свет не пугает червя.
 func _dark_shaft(x: int, bottom: int) -> bool:
 	for y in range(bottom - 8, bottom + 1):
@@ -181,6 +257,20 @@ func _dig_room() -> void:
 	_hero_cell = Vector2i(x0, y0 - 1)
 	player.global_position = World.cell_to_world(_hero_cell)
 	player.vel = Vector2.ZERO
+
+
+## Следит за червём secs секунд: [сколько раз голова развернулась почти назад].
+func _watch(w: GiantWorm, secs: float) -> Array:
+	var flips: int = 0
+	var last: Vector2 = w.dir
+	var t0: float = now()
+	while now() - t0 < secs and is_instance_valid(w):
+		await await_frame()
+		if is_instance_valid(w) and w.dir.dot(last) < -0.5:
+			flips += 1
+		if is_instance_valid(w):
+			last = w.dir
+	return [flips]
 
 
 ## Предметов на земле рядом с точкой (рудный клубок).
