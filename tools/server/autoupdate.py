@@ -1,0 +1,425 @@
+#!/usr/bin/env python3
+"""Обновление официальных Linux-сборок для независимых миров в systemd --user."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import tomllib
+import urllib.request
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+
+
+REPOSITORY = "grikirster-stack/glitch-core"
+BINARY = "glitch-core.x86_64"
+VERSION = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)")
+READY = r"^СЕРВЕР: «.*» ждёт игроков на порту ([0-9]+) \(мест ([0-9]+)\)$"
+PLAYERS = r"^СЕРВЕР: (вошёл|вышел) .* \(пир [0-9]+\), игроков ([0-9]+)$"
+
+
+@dataclass(frozen=True)
+class World:
+    unit: str
+    data: Path
+    slot: str
+
+    @property
+    def save(self):
+        return self.data / "godot/app_userdata/ГЛИТЧ-КОРЕ" / f"save_{self.slot}.sav"
+
+    def loaded(self, log, port, places):
+        return (
+            f"загружено сохранение «{self.slot}»" in log
+            and any((int(p), int(n)) == (port, places) for p, n in re.findall(READY, log, re.M))
+        )
+
+
+@dataclass(frozen=True)
+class RunningWorld:
+    world: World
+    invocation: str
+    port: int
+    places: int
+    bind: str
+    preview_args: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Release:
+    tag: str
+    digest: str
+
+
+def version(tag):
+    match = VERSION.fullmatch(tag)
+    if not match:
+        raise ValueError(f"Некорректная версия {tag!r}")
+    return tuple(map(int, match.groups()))
+
+
+def latest_release():
+    request = urllib.request.Request(
+        f"https://api.github.com/repos/{REPOSITORY}/releases/latest",
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "Glitch-Core-Server-Updater"},
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        release = json.load(response)
+    tag = release["tag_name"]
+    version(tag)
+    if release["draft"] or release["prerelease"]:
+        raise RuntimeError(f"{tag} ещё не стабильный релиз")
+    for asset in release["assets"]:
+        digest = asset.get("digest") or ""
+        if asset["name"] == f"glitch-core-{tag}-linux-x86_64.zip" and re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            return Release(tag, digest.removeprefix("sha256:"))
+    raise RuntimeError(f"У {tag} нет Linux-сборки с опубликованным SHA-256")
+
+
+def settings(path):
+    with path.open("rb") as source:
+        config = tomllib.load(source)
+    root = Path(config["root"]).expanduser().resolve(strict=True)
+    worlds = []
+    for entry in config["worlds"]:
+        # При восстановлении после прерывания каталог мира может быть ещё не на месте.
+        data = Path(entry["data"]).expanduser().resolve()
+        unit, slot = entry["unit"], entry["slot"]
+        if not re.fullmatch(r"[a-zA-Z0-9_.@-]+\.service", unit) or unit.startswith("-"):
+            raise ValueError(f"Некорректное имя службы: {unit!r}")
+        if not slot or Path(slot).name != slot or slot in {".", ".."}:
+            raise ValueError(f"Некорректный слот: {slot!r}")
+        if data.is_relative_to(root) or root.is_relative_to(data):
+            raise ValueError(f"{unit}: данные мира должны лежать отдельно от сборок")
+        for world in worlds:
+            if unit == world.unit or data.is_relative_to(world.data) or world.data.is_relative_to(data):
+                raise ValueError("Для каждого мира нужны отдельная служба и каталог данных")
+        worlds.append(World(unit, data, slot))
+    if not worlds:
+        raise ValueError("Добавьте хотя бы один мир")
+    return root, worlds
+
+
+def systemctl(*args):
+    return subprocess.check_output(["systemctl", "--user", *args], text=True, timeout=55).strip()
+
+
+def service_status(world):
+    status = systemctl("show", "-p", "ActiveState", "-p", "MainPID", "-p", "InvocationID", "-p", "ExecStop", world.unit)
+    return dict(line.split("=", 1) for line in status.splitlines())
+
+
+def journal(world, invocation, *options):
+    result = subprocess.run(
+        ["journalctl", "--user-unit", world.unit, f"_SYSTEMD_INVOCATION_ID={invocation}", "--no-pager",
+         "-o", "cat", *options], text=True, capture_output=True, timeout=15,
+    )
+    if result.returncode not in {0, 1}:
+        raise RuntimeError(result.stderr.strip())
+    return result.stdout.strip()
+
+
+def player_count(log_line):
+    event = re.fullmatch(PLAYERS, log_line)
+    if event:
+        return int(event[2])
+    return 0 if re.fullmatch(READY, log_line) else None
+
+
+def empty(world, status):
+    if status["ActiveState"] == "active" and status["InvocationID"]:
+        line = journal(world, status["InvocationID"], "-n", "1", "--grep", f"{READY}|{PLAYERS}")
+        count = player_count(line)
+    else:
+        count = None
+    if count == 0:
+        return True
+    reason = "нет сведений об игроках" if count is None else f"игроков {count}"
+    print(f"Обновление отложено, {world.unit}: {reason}")
+    return False
+
+
+def running_world(root, world):
+    status = service_status(world)
+    if not empty(world, status):
+        return None
+    if not world.save.is_file() or not status["ExecStop"]:
+        raise RuntimeError(f"{world.unit}: нужны существующее сохранение и штатный ExecStop")
+    process = Path("/proc") / status["MainPID"]
+    command = [os.fsdecode(arg) for arg in (process / "cmdline").read_bytes().rstrip(b"\x00").split(b"\x00")]
+    if command[0] != str(root / "current" / BINARY) or (process / "exe").resolve() != (root / "current" / BINARY).resolve():
+        raise RuntimeError(f"{world.unit}: ExecStart должен использовать {root / 'current' / BINARY}")
+    environment = (process / "environ").read_bytes().split(b"\x00")
+    data = next((os.fsdecode(item.partition(b"=")[2]) for item in environment if item.startswith(b"XDG_DATA_HOME=")), "")
+    if not data or Path(data).resolve() != world.data:
+        raise RuntimeError(f"{world.unit}: XDG_DATA_HOME должен совпадать с data из конфигурации")
+    if "--" not in command:
+        raise RuntimeError(f"{world.unit}: параметры сервера должны идти после --")
+    args = command[command.index("--") + 1:]
+    flags = dict(arg.split("=", 1) if "=" in arg else (arg, "") for arg in args)
+    if "--server" not in flags or "--universe" in flags or "--new-world" in flags:
+        raise RuntimeError(f"{world.unit}: нужен отдельный мир --server без --universe и --new-world")
+    line = journal(world, status["InvocationID"], "-n", "1", "--grep", READY)
+    banner = re.fullmatch(READY, line)
+    if not banner:
+        raise RuntimeError(f"{world.unit}: в журнале нет строки запуска")
+    port, places = map(int, banner.groups())
+    bind = flags.get("--mp-bind", "*")
+    options = [arg for arg in args if arg.startswith(("--name=", "--seed=", "--chat="))]
+    pack = flags.get("--world")
+    if pack:
+        if not pack.startswith("res://"):
+            pack = str(((process / "cwd").resolve() / pack).resolve(strict=True))
+        options.append(f"--world={pack}")
+    return RunningWorld(world, status["InvocationID"], port, places, bind, tuple(options))
+
+
+def checksum(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def stage(root, release):
+    releases = root / "releases"
+    destination = releases / release.tag
+    with tempfile.TemporaryDirectory(prefix=".download-", dir=releases) as directory:
+        staging = Path(directory)
+        archive = staging / "release.zip"
+        url = f"https://github.com/{REPOSITORY}/releases/download/{release.tag}/glitch-core-{release.tag}-linux-x86_64.zip"
+        with urllib.request.urlopen(url, timeout=30) as source, archive.open("wb") as target:
+            shutil.copyfileobj(source, target)
+        if checksum(archive) != release.digest:
+            raise RuntimeError(f"SHA-256 архива {release.tag} не совпал")
+
+        payload = staging / "payload"
+        payload.mkdir()
+        with zipfile.ZipFile(archive) as package:
+            for entry in package.infolist():
+                if not (payload / entry.filename).resolve().is_relative_to(payload):
+                    raise RuntimeError(f"Неожиданный путь в архиве: {entry.filename}")
+                package.extract(entry, path=payload)
+        binary = payload / BINARY
+        binary.chmod(0o755)
+        if destination.exists():
+            if not destination.is_dir() or any(
+                not (destination / file.relative_to(payload)).is_file()
+                or checksum(destination / file.relative_to(payload)) != checksum(file)
+                for file in payload.rglob("*") if file.is_file()
+            ):
+                raise RuntimeError(f"Локальная сборка {release.tag} отличается от опубликованной")
+        else:
+            payload.rename(destination)
+    return destination
+
+
+def clone(source, destination):
+    def ignore(directory, names):
+        skipped = {"logs", "shader_cache"} & set(names)
+        for name in set(names) - skipped:
+            path = Path(directory) / name
+            if path.is_symlink():
+                raise RuntimeError(f"В каталоге данных нужна отдельная копия файла вместо ссылки: {path}")
+        return skipped
+
+    shutil.copytree(source, destination, ignore=ignore)
+
+
+def environment(path):
+    return dict(os.environ, XDG_DATA_HOME=str(path), XDG_CONFIG_HOME=str(path), XDG_CACHE_HOME=str(path))
+
+
+def wait_for(check, seconds, message):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if check():
+            return
+        time.sleep(0.25)
+    raise RuntimeError(message)
+
+
+def probe(build, host, port):
+    with tempfile.TemporaryDirectory(prefix="glitch-client-") as directory:
+        command = [
+            str(build / BINARY), "--headless", "--quit-after", "360", "--max-fps", "60",
+            "--", f"--mp-join={host}:{port}", "--nick=Release check",
+        ]
+        result = subprocess.run(command, cwd=build, env=environment(Path(directory)), text=True,
+                                capture_output=True, timeout=20)
+    if result.returncode or "мир хоста получен" not in result.stdout:
+        raise RuntimeError(f"Клиент не загрузил мир {host}:{port}\n{result.stdout[-1200:]}\n{result.stderr[-600:]}")
+
+
+def preview(build, game):
+    with tempfile.TemporaryDirectory(prefix="glitch-world-") as directory:
+        root = Path(directory)
+        data, log = root / "data", root / "server.log"
+        clone(game.world.data, data)
+        # Файл остановки копии мира относится к прошлому запуску.
+        stop = data / game.world.save.parent.relative_to(game.world.data) / "server_stop"
+        stop.unlink(missing_ok=True)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        command = [
+            "stdbuf", "-oL", "-eL", str(build / BINARY), "--headless", "--max-fps", "60", "--",
+            f"--server={port}", "--mp-bind=127.0.0.1", "--no-upnp",
+            f"--max={game.places}", f"--mp-load={game.world.slot}", *game.preview_args,
+        ]
+        with log.open("w") as output:
+            server = subprocess.Popen(command, cwd=build, env=environment(data), stdout=output, stderr=subprocess.STDOUT)
+            try:
+                wait_for(lambda: game.world.loaded(log.read_text(), port, game.places), 18,
+                         f"{game.world.unit}: копия сохранения не загрузилась в новой версии")
+                probe(build, "127.0.0.1", port)
+            finally:
+                server.terminate()
+                try:
+                    server.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+        print(f"{game.world.unit}: копия мира открылась, клиент вошёл")
+
+
+def write_json(path, details):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            json.dump(details, output)
+            output.flush()
+            os.fsync(output.fileno())
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+    try:
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def point_current(root, tag):
+    with tempfile.TemporaryDirectory(prefix=".switch-", dir=root) as directory:
+        link = Path(directory) / "current"
+        link.symlink_to(root / "releases" / tag)
+        link.replace(root / "current")
+
+
+def recover(root, worlds, transaction):
+    if not transaction.exists():
+        return
+    state = json.loads(transaction.read_text())
+    units = [world.unit for world in worlds]
+    if state["restore"]:
+        systemctl("stop", *units)
+        backup = root / "backups" / state["backup"]
+        point_current(root, state["previous"])
+        for world in worlds:
+            if world.data.exists():
+                failed = Path(tempfile.mkdtemp(prefix=f".{world.data.name}-failed-", dir=world.data.parent))
+                world.data.rename(failed / "data")
+            clone(backup / world.unit, world.data)
+    systemctl("start", *units)
+    transaction.unlink()
+    print("Восстановлена прежняя сборка")
+
+
+def deploy(root, games, build, transaction):
+    for game in games:
+        status = service_status(game.world)
+        if status["InvocationID"] != game.invocation or not empty(game.world, status):
+            print(f"{game.world.unit}: состояние изменилось, повторим при следующей проверке")
+            return
+    worlds = [game.world for game in games]
+    units = [world.unit for world in worlds]
+    backups = root / "backups"
+    backups.mkdir(exist_ok=True)
+    backup = Path(tempfile.mkdtemp(prefix=f"{build.name}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-", dir=backups))
+    state = {"backup": backup.name, "previous": (root / "current").resolve().name, "restore": False}
+    write_json(transaction, state)
+    try:
+        systemctl("stop", *units)
+        for game in games:
+            world = game.world
+            if f"автосохранение «{world.slot}» (остановка)" not in journal(world, game.invocation, "-n", "30"):
+                raise RuntimeError(f"{world.unit}: журнал не подтвердил сохранение при остановке")
+            clone(world.data, backup / world.unit)
+        (backup / "previous-version").write_text(state["previous"] + "\n")
+        state["restore"] = True
+        write_json(transaction, state)
+        point_current(root, build.name)
+        systemctl("start", *units)
+        for game in games:
+            def ready():
+                status = service_status(game.world)
+                return (status["ActiveState"] == "active"
+                        and (Path("/proc") / status["MainPID"] / "exe").resolve() == build / BINARY
+                        and game.world.loaded(journal(game.world, status["InvocationID"]), game.port, game.places))
+
+            wait_for(ready, 20, f"{game.world.unit}: новая служба не подтвердила загрузку сохранения")
+            host = {"*": "127.0.0.1", "0.0.0.0": "127.0.0.1", "::": "::1"}.get(game.bind, game.bind)
+            probe(build, host, game.port)
+    except BaseException:
+        recover(root, worlds, transaction)
+        raise
+    transaction.unlink()
+    print(f"Установлена {build.name}. Резервные копии: {backup}")
+
+
+def update(root, worlds):
+    transaction = root / ".update-transaction.json"
+    recover(root, worlds, transaction)
+    current = (root / "current").resolve(strict=True)
+    if current.parent != root / "releases" or not (current / BINARY).is_file():
+        raise RuntimeError("current должен указывать на установленную сборку в releases")
+    release = latest_release()
+    if version(release.tag) <= version(current.name):
+        print(f"Установлена {current.name}, свежий релиз {release.tag}. Обновление не нужно")
+        return
+    retry_file = root / ".update-retry.json"
+    if retry_file.exists():
+        retry = json.loads(retry_file.read_text())
+        if retry["digest"] == release.digest and time.time() < retry["until"]:
+            print(f"Повтор установки {release.tag} отложен после сбоя")
+            return
+    games = []
+    for world in worlds:
+        game = running_world(root, world)
+        if game is None:
+            return
+        games.append(game)
+    try:
+        build = stage(root, release)
+        for game in games:
+            preview(build, game)
+        deploy(root, games, build, transaction)
+    except Exception:
+        write_json(retry_file, {"digest": release.digest, "until": time.time() + 3600})
+        raise
+    retry_file.unlink(missing_ok=True)
+
+
+def main():
+    import fcntl
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("config", type=Path, help="путь к конфигурации TOML")
+    args = parser.parse_args()
+    root, worlds = settings(args.config)
+    with (root / ".update-lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("Проверка обновлений уже идёт")
+            return
+        update(root, worlds)
+
+
+if __name__ == "__main__":
+    main()

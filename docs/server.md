@@ -356,6 +356,71 @@ touch /home/glitch/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ/server_st
 не читает сохранение, сервер откладывает его в `.bak` и начинает мир заново: вернуть
 старую сборку и файл из `.bak` или из резервной копии можно в любой момент.
 
+#### Автообновление в Linux
+
+Для независимых выделенных миров можно включить пятиминутную проверку релиза.
+Скрипт загружает только стабильные Linux x86_64 сборки из официального репозитория
+и сверяет SHA-256. Установка ждёт, пока все настроенные миры опустеют. Новая сборка
+сначала загружает копии миров на временных локальных портах. Затем скрипт останавливает
+рабочие службы штатным способом, сохраняет резервные копии и проверяет вход после
+переключения. Если запуск или контрольный вход сорвётся, скрипт вернёт прежнюю сборку
+с сохранениями.
+
+Нужны Python 3.11 или новее и службы `systemd --user`. Распакуйте уже установленный
+релиз в `~/.local/opt/glitch-core/releases/<тег>` и сделайте ссылку
+`~/.local/opt/glitch-core/current` на этот каталог. У каждого мира свой каталог
+`XDG_DATA_HOME`, порт и существующее сохранение. Например, для службы
+`~/.config/systemd/user/glitch-core.service`:
+
+```ini
+[Service]
+WorkingDirectory=%h/.local/opt/glitch-core/current
+Environment=LANG=C.UTF-8
+Environment=XDG_DATA_HOME=%h/.local/share/glitch-world
+Environment="STOP_FILE=%h/.local/share/glitch-world/godot/app_userdata/ГЛИТЧ-КОРЕ/server_stop"
+ExecStart=/usr/bin/stdbuf -oL -eL %h/.local/opt/glitch-core/current/glitch-core.x86_64 --headless -- --server=24642 --name=Мурград --max=8 --no-upnp
+ExecStop=/bin/sh -c 'touch "$$STOP_FILE"; while kill -0 "$$MAINPID" 2>/dev/null; do sleep 0.2; done'
+TimeoutStopSec=30
+Restart=always
+
+[Install]
+WantedBy=default.target
+```
+
+Создайте `~/.config/glitch-core/autoupdate.toml`:
+
+```toml
+root = "~/.local/opt/glitch-core"
+
+[[worlds]]
+unit = "glitch-core.service"
+data = "~/.local/share/glitch-world"
+slot = "mp_Мурград_auto"
+```
+
+Для каждого следующего мира добавьте свой блок `[[worlds]]`. Все службы должны
+запускаться через одну ссылку `current` и писать в журнал с построчным выводом.
+Режим `--universe` и запуск с `--new-world` оставьте для ручного обновления.
+
+Из каталога исходников установите скрипт и шаблоны служб:
+
+```sh
+install -Dm755 tools/server/autoupdate.py ~/.local/lib/glitch-core/autoupdate.py
+install -Dm644 tools/server/glitch-autoupdate.service ~/.config/systemd/user/glitch-autoupdate.service
+install -Dm644 tools/server/glitch-autoupdate.timer ~/.config/systemd/user/glitch-autoupdate.timer
+systemctl --user daemon-reload
+systemctl --user enable --now glitch-core.service  # повторите для каждой службы мира
+systemctl --user enable --now glitch-autoupdate.timer
+systemctl --user start glitch-autoupdate.service  # проверка сейчас
+journalctl --user -u glitch-autoupdate.service -n 30
+```
+
+Чтобы таймер работал после выхода из SSH и при загрузке компьютера,
+включите `sudo loginctl enable-linger "$USER"`. Отключить проверку можно командой
+`systemctl --user disable --now glitch-autoupdate.timer`. Резервные копии остаются
+в каталоге `backups` рядом с `releases`. После обновления игрокам нужна та же версия,
+что и на сервере.
+
 ### Чат
 
 На выделенном сервере игроки говорят **только готовыми фразами**: по сети идёт номер
