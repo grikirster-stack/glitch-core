@@ -403,6 +403,11 @@ func waiting() -> Dictionary:
 	return {}
 
 
+## Телефон: пока покупатель ждёт, плашка над хотбаром показывает заказ, а не «Забрать» (HUD).
+func touch_busy() -> bool:
+	return not waiting().is_empty()
+
+
 ## Кому из очереди hero может отдать товар из рюкзака прямо сейчас ({} — никому).
 func can_serve(hero) -> Dictionary:
 	if hero == null or not is_instance_valid(hero) or hero.get("inv") == null:

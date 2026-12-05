@@ -4,8 +4,10 @@ extends Node2D
 ## Рыбки плавают в толще воды и удирают от котика, рачки ходят по дну боком. E рядом —
 ## поймать: +1 рыбка-монетка (котики рыбок любят!). Пойманные через время снова в озере.
 ##
-## Живность у каждого игрока своя (как облака и лепестки): по сети не ездит, рыбки за
-## улов идут в свой профиль (Game.fish_local).
+## Живность у каждого игрока своя (как облака и лепестки): по сети не ездит. Но улов — из
+## общего запаса озера (Fishery, docs/workers.md § 4): выловили озеро удочками и лапками —
+## не ловится ни у кого, пока рыба не подрастёт. Запас считает хост: герой клиента ловит
+## командой InvOp.FISH.
 
 ## Сколько живёт в одном озере.
 const FISH_PER_LAKE: int = 3
@@ -146,14 +148,24 @@ func critter_name(i: int) -> String:
 	return "рыбку" if String(critters[i]["kind"]) == "fish" else "рачка"
 
 
-## Поймать i: +1 рыбка-монетка в свой профиль, живность вернётся через RESPAWN.
-func catch(i: int) -> String:
+## Поймать i героем hero: рыбка — из запаса озера (хост), живность вернётся через RESPAWN.
+## Строка — что сказать сразу ("" — нечего: ответ клиенту придёт от хоста).
+func catch(i: int, hero = null) -> String:
 	if i < 0 or i >= critters.size() or float(critters[i]["gone"]) > 0.0:
 		return ""
-	var fish: bool = String(critters[i]["kind"]) == "fish"
+	var who: String = "рыбку" if String(critters[i]["kind"]) == "fish" else "рачка"
+	if Net.is_client():
+		InvOps.send(NetCodec.InvOp.FISH, {}, func(ok: bool, text: String) -> void:
+			if ok and i < critters.size():
+				critters[i]["gone"] = RESPAWN
+			if text != "":
+				Game.notify(("Поймал %s! %s" % [who, text]) if ok else text, Color(0.7, 0.9, 1.0)))
+		return ""
+	var res: Dictionary = Fishery.catch_by_hand(hero if hero != null else Game.player)
+	if not bool(res["ok"]):
+		return String(res["text"])
 	critters[i]["gone"] = RESPAWN
-	Game.fish_local(1)
-	return "Поймал %s! Котики такое любят: +1 рыбка" % ("рыбку" if fish else "рачка")
+	return "Поймал %s! %s" % [who, String(res["text"])]
 
 
 func _draw() -> void:

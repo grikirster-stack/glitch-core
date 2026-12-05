@@ -104,6 +104,8 @@ func reset_run() -> void:
 	ninjas_freed = 0
 	workers_waiting = {}
 	farm = {}
+	waters = []
+	waters_key = ""
 	# Живые мобы прошлого мира — прочь, а не только ссылки: забытый червь полз по
 	# новому миру и грыз его глину (сценарий «свой мир сервера» после «одёжки по
 	# биомам»: три клетки тоннеля — и «тот же сид — тот же мир» не сходился).
@@ -192,6 +194,11 @@ func _process(delta: float) -> void:
 	_tick_mobs()
 	_tick_village_hint()
 	_tick_flora(delta)
+	# Рыба в озёрах растёт сама (Fishery): раз в две секунды.
+	_waters_t += delta
+	if _waters_t >= 2.0:
+		Fishery.tick(_waters_t)
+		_waters_t = 0.0
 	World.tick_dawn_regrow()
 	_tick_objective(delta)
 
@@ -1574,6 +1581,11 @@ var workers_waiting: Dictionary = {}
 ## план покупателей на день (Farm.state). Пишется в сохранение: снял прилавок и поставил
 ## заново — день и серия не начинаются сначала.
 var farm: Dictionary = {}
+## Хозяйство, этап 3 (docs/workers.md § 4): рыба в озёрах и прудах. Записи водоёмов
+## (Fishery): клетка-якорь, сколько рыбы, предел. waters_key — для какого мира они заселены.
+var waters: Array = []
+var waters_key: String = ""
+var _waters_t: float = 0.0
 ## Сценарии: мобов нет, пока сценарий сам не разрешит.
 var mobs_in_scenario: bool = false
 var _ninja_night: int = -1
@@ -2164,6 +2176,8 @@ func save_state() -> Dictionary:
 	d["world_schemes"] = world_schemes.duplicate(true)
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
+	d["waters"] = waters.duplicate(true)
+	d["waters_key"] = waters_key
 	return d
 
 
@@ -2191,6 +2205,9 @@ func load_state(d: Dictionary) -> void:
 	if farms is Dictionary:
 		for uid in farms:
 			farm[int(uid)] = Farm.clean(farms[uid])
+	# Рыба в озёрах: файл до рыбалки — озёра заселятся заново (Fishery.ensure).
+	waters = Fishery.clean(d.get("waters", []))
+	waters_key = String(d.get("waters_key", "")) if d.has("waters") else ""
 	# Задания Мурграда: файл до котиков — деревня с нуля.
 	village = Village.clean_state(d.get("village", []))
 	set_world_schemes(d.get("world_schemes", []))

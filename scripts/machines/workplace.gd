@@ -1,7 +1,8 @@
 class_name Workplace
 extends MachineBase
 ## Рабочее место (docs/workers.md, этап 1): постройка, у которой работает расколдованный
-## котик. Общая часть корзины и тележки: хозяин, работник, зарплата, сон и рисунок котика.
+## котик. Общая часть корзины, тележки и удочки: хозяин, работник, зарплата, сон и рисунок
+## котика.
 ##
 ##   * Свободное место ждёт: расколдуешь котика-ниндзя рядом — он останется (Workers.try_hire).
 ##   * На рассвете работник берёт рыбку из ведёрка рядом (FishPail). Нет рыбки — сидит и
@@ -381,7 +382,7 @@ func pickup_denied_for(hero) -> String:
 func _on_destroyed() -> void:
 	if worker > 0 and Net.is_authority() and owner_uid >= 0:
 		Game.workers_waiting[owner_uid] = [worker - 1, paid_day]
-		_tell_owner("%s подождёт: поставь корзину или тележку — он переедет." % worker_name(), Color(1.0, 0.85, 0.6))
+		_tell_owner("%s подождёт: поставь корзину, тележку или удочку — он переедет." % worker_name(), Color(1.0, 0.85, 0.6))
 	worker = 0
 	super()
 
@@ -409,10 +410,12 @@ func _in_view(at: Vector2) -> bool:
 
 
 ## Котик-работник в точке at (ноги): стоит, идёт, спит. cargo — цвет ноши в лапках
-## (прозрачный — нет), push — лапки вперёд (толкает тележку).
+## (прозрачный — нет), push — лапки вперёд (толкает тележку), still — стоит на месте и
+## за работой (рыбак у удочки).
 ## Это тот же котик, что был ниндзя (Avatar, та же голова и повязка клана), только
 ## шубка белая, маски нет и на нём фартук; над головой — табличка с именем.
-func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push: bool = false) -> void:
+func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push: bool = false,
+		still: bool = false) -> void:
 	if worker <= 0:
 		return
 	# Сервер без экрана и котик за кадром: рисовать некому.
@@ -434,7 +437,7 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(at.x + 5.0, zy + 2.0, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		Workers.draw_name(self, Vector2(at.x, at.y - 17.0), worker_name())
 		return
-	var walking: bool = state == St.WORK
+	var walking: bool = state == St.WORK and not still
 	var carry: bool = cargo.a > 0.0
 	var lay: Dictionary = Avatar.layout(Workers.look(), int(f), _t * 12.0 if walking else 0.0, _t,
 			1.0 if walking else 0.0, false, carry or (push and walking))

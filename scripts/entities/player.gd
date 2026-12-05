@@ -868,12 +868,12 @@ func _critter_input() -> void:
 	var i: int = World.water_life.near(global_position)
 	if i < 0:
 		return
-	var line: String = World.water_life.catch(i)
+	var line: String = World.water_life.catch(i, self)
 	if line != "":
 		_notify(line, Color(0.7, 0.9, 1.0))
-		_sfx_self("pickup", -8.0, 1.6)
-		_e_used = true
-		_e_took = true
+	_sfx_self("pickup", -8.0, 1.6)
+	_e_used = true
+	_e_took = true
 
 
 var _critter_e_prev: bool = false

@@ -635,6 +635,57 @@ func _run() -> void:
 			player.set("facing", -1)
 			player.global_position = world.cell_to_world(Vector2i(bx9 + 2, by9)) + Vector2(0.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx9 - 2, by9 - 2))
+		elif _find == "fishing":
+			# Хозяйство, этап 3 (docs/workers.md § 4): пруд, слева рыбачит работник (улов — в
+			# ведёрко), справа герой закинул удочку — клюёт.
+			var sp10: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx10: int = sp10.x + 8
+			var by10: int = int(world.surface[bx10]) - 1
+			for dx10 in range(-10, 14):
+				for dy10 in range(0, 6):
+					world.set_tile(bx10 + dx10, by10 - dy10, 0)
+				world.set_tile(bx10 + dx10, by10 + 1, int(IDs.T.GRASS))
+				world.set_tile(bx10 + dx10, by10 + 2, int(IDs.T.DIRT))
+				world.set_tile(bx10 + dx10, by10 + 3, int(IDs.T.DIRT))
+				world.set_tile(bx10 + dx10, by10 + 4, int(IDs.T.STONE))
+			for p10 in world.get("plants"):
+				var wpx10: float = (p10 as Node2D).global_position.x
+				if wpx10 > float((bx10 - 11) * 16) and wpx10 < float((bx10 + 15) * 16):
+					(p10 as Node2D).visible = false
+			for dx10 in range(0, 7):
+				for dy10 in [1, 2]:
+					world.set_tile(bx10 + dx10, by10 + dy10, 0)
+					world.set_fluid(Vector2i(bx10 + dx10, by10 + dy10), 8)
+			var mb10 = load("res://scripts/machines/machine_base.gd")
+			mb10.place_machine("Pail", Vector2i(bx10 - 4, by10))
+			mb10.place_machine("Rod", Vector2i(bx10 - 1, by10))
+			mb10.place_machine("Rod", Vector2i(bx10 + 7, by10))
+			world.machines[Vector2i(bx10 - 4, by10)].set("fish", 9)
+			var rod_a = world.machines[Vector2i(bx10 - 1, by10)]
+			rod_a.stamp(player)
+			rod_a.set("worker", 4)
+			rod_a.set("state", 2)
+			rod_a.set("progress", 0.3)
+			rod_a.set("moved", 3)
+			rod_a.set("water", Vector2i(1, 1))
+			rod_a.set("fish_n", 5)
+			rod_a.set("fish_cap", 7)
+			rod_a.set_process(false)
+			rod_a.queue_redraw()
+			var rod_b = world.machines[Vector2i(bx10 + 7, by10)]
+			rod_b.stamp(player)
+			rod_b.set("water", Vector2i(-1, 1))
+			rod_b.set("fish_n", 5)
+			rod_b.set("fish_cap", 7)
+			rod_b.set("cast", 2)
+			rod_b.set_process(false)
+			rod_b.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.WORK_ROD), 1)
+			player.inv.selected = 5
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.set("facing", -1)
+			player.global_position = world.cell_to_world(Vector2i(bx10 + 8, by10)) + Vector2(4.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx10 + 3, by10 - 2))
 		elif _find == "worm_raid":
 			# Набег (docs/worms.md, этап 4): у ящика запроса жуёт дикий червь, хозяйский спит
 			# в норе. С --night — как в игре.
@@ -692,7 +743,8 @@ func _run() -> void:
 					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
-				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall"):   # герой поставлен сам
+				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
+				and _find != "fishing":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
@@ -762,7 +814,7 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
-	if _find in ["worm_pet", "workers", "stall", "stall_evening"]:
+	if _find in ["worm_pet", "workers", "stall", "stall_evening", "fishing"]:
 		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.
