@@ -7,9 +7,10 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##
 ## Телефон клиента (отзыв: «сундук не получалось забрать обратно»): тап по плашке
 ## «Забрать» раньше у клиента сети молча ничего не делал — машину снимает только хост.
-## Теперь плашка шлёт хосту тот же X над клеткой. Тап по сундуку с вещами: хост
-## отвечает клиенту причиной и словами телефона («кнопкой E», а не «нажми X») — про
-## сенсорный экран клиента он знает по флагу ввода IF_TOUCH.
+## Теперь плашка шлёт хосту тот же X над клеткой. Тап по сундуку с вещами: клиент сам
+## говорит, что его надо опустошить (пуст ли сундук, он знает от хоста). Про сенсорный
+## экран клиента хост знает по флагу ввода IF_TOUCH: его подсказки называют кнопки.
+## «Нажал и отпустил» одной пачкой пакетов в кадре хоста не теряется.
 
 const WAIT: float = 8.0
 
@@ -190,7 +191,7 @@ func _touch_plate(cell: Vector2i) -> void:
 			"машина %s, горелок %d → %d" % [World.machines.has(cell), had, player.inv.count_of(IDs.I.BURNER)])
 
 
-## Телефон: тап по сундуку с вещами — хост говорит, почему его не забрать.
+## Телефон: тап по сундуку с вещами — почему его не забрать (о вещах клиент знает от хоста).
 func _touch_chest(cell: Vector2i) -> void:
 	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
 	if tc == null:
@@ -202,16 +203,14 @@ func _touch_chest(cell: Vector2i) -> void:
 	if player.camera != null:
 		player.camera.reset_smoothing()
 		player.camera.force_update_scroll()
-	# Подсказку про ту же клетку герой повторяет не чаще раза в PICKUP_TIP_GAP: недавно
-	# в ней стояла горелка, и ЛКМ по ней уже отвечал.
-	await wait(Player.PICKUP_TIP_GAP + 0.3)
+	await wait(0.3)
 	UI.hud.notes = []
 	var screen: Vector2 = get_viewport().get_canvas_transform() * World.cell_to_world(cell)
 	ok("c0: сундук на экране, не под кнопками", not UI.hud.covers_screen(screen) and tc.control_at(screen) == "",
 			str(screen))
 	await _tap(2, screen)
-	var said: bool = await wait_until(func() -> bool: return note_has("не пуст") and note_has("кнопкой E"), WAIT)
-	ok("c0: тап по сундуку с вещами — причина словами телефона", said,
+	var said: bool = await wait_until(func() -> bool: return note_has("вынь всё") and note_has("над хотбаром"), WAIT)
+	ok("c0: тап по сундуку с вещами — «открой и вынь всё», словами телефона", said,
 			"«%s»" % (String(UI.hud.notes.back().get("text", "")) if not UI.hud.notes.is_empty() else ""))
 
 

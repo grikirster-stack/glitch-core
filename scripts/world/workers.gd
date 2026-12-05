@@ -13,9 +13,54 @@ extends RefCounted
 const NAMES: Array[String] = ["Уголёк", "Тишка", "Шорох", "Сумрак", "Плюш", "Мурзик", "Кексик", "Пончик",
 		"Дымок", "Лапка", "Черныш", "Барсик", "Орешек", "Сверчок", "Топтыжка", "Ниндзюк"]
 
+## Вид работника (просьба детей): тот же котик, что был ниндзя, — та же голова, ушки и
+## повязка клана, — только шубка белая («Снежок»), маски нет, на нём фартук, а над
+## головой табличка с именем. Голова, одёжка и «за спиной» — как у NinjaCat.LOOK_PARTS
+## (равенство сторожит сценарий workers).
+const LOOK_PARTS: Array = [5, 4, 2, 3]
+## Фартуки по номеру имени: своих работников видно издали.
+const APRONS: Array[Color] = [Color("#E8954A"), Color("#5CC870"), Color("#4A90E8"), Color("#E05A7A"),
+		Color("#B48CFF")]
+const NAME_FONT: int = 8
+const C_NAME_BG: Color = Color(0.13, 0.10, 0.13, 0.88)
+const C_NAME: Color = Color(1.0, 0.97, 0.86)
+
+## Почему расколдованный котик не остался (строки герою).
+const NOTE_NO_PLACE: String = "Поставь корзину или тележку — и следующий расколдованный котик останется работать."
+const NOTE_BUSY: String = "Все твои корзины и тележки заняты — поставь ещё одну, и следующий котик останется."
+const NOTE_FAR: String = "Свободное рабочее место слишком далеко — расколдуй котика поближе к нему, и он останется."
+
 
 static func worker_name(i: int) -> String:
 	return NAMES[posmod(i, NAMES.size())]
+
+
+## Вид работника для Avatar (Profile.Look).
+static func look() -> int:
+	return Profile.Look.pack(PackedInt32Array(LOOK_PARTS))
+
+
+static func apron(i: int) -> Color:
+	return APRONS[posmod(i, APRONS.size())]
+
+
+## Работник номер i (номер имени) на canvas: lay — раскладка Avatar под его позу,
+## flash — вспышка 0…1. Повязку клана поверх рисует NinjaCat.draw_band.
+static func draw_cat(canvas: CanvasItem, lay: Dictionary, i: int, breath: float, flash: float = 0.0) -> void:
+	var st: Dictionary = {"breath": breath, "outfit": {"body": "apron", "apron": apron(i)}}
+	if flash > 0.0:
+		st["flash"] = flash
+	Avatar.draw(canvas, lay, look(), st)
+
+
+## Табличка с именем: тёмная плашка и светлые буквы (кегль — как у ников товарищей,
+## на светлом небе читается). at — середина нижней кромки букв.
+static func draw_name(canvas: CanvasItem, at: Vector2, text: String) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var w: float = ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT).x)
+	var x: float = roundf(at.x - w * 0.5)
+	canvas.draw_rect(Rect2(x - 2.0, at.y - 8.0, w + 4.0, 10.0), C_NAME_BG)
+	canvas.draw_string(font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT, C_NAME)
 
 
 ## Все рабочие места мира.
@@ -60,18 +105,53 @@ static func free_place(hero, at: Vector2) -> Workplace:
 
 
 ## Котика расколдовал hero в точке at (хост): есть свободное место — остаётся работать.
-## Возвращает строку герою ("" — не нанят: мест нет или предел).
-static func try_hire(hero, at: Vector2) -> String:
+## Итог: {"place": рабочее место, куда он нанялся (null — не остался), "text": строка
+## герою — кто остался и чем занят или почему не остался ("" — сказать нечего)}.
+static func hire(hero, at: Vector2) -> Dictionary:
+	var res: Dictionary = {"place": null, "text": ""}
 	if not Net.is_authority() or hero == null or not is_instance_valid(hero):
-		return ""
+		return res
 	var place: Workplace = free_place(hero, at)
 	if place == null:
-		return ""
+		res["text"] = _why_no_place(hero)
+		return res
 	if count_of(hero) >= Balance.WORKERS_PER_HERO:
-		return "У тебя уже %d работника — больше котиков хозяйству не прокормить." % Balance.WORKERS_PER_HERO
+		res["text"] = _note_limit()
+		return res
 	if count_world() >= Balance.WORKERS_PER_WORLD:
-		return "В этом мире уже работают %d котиков — новым места нет." % Balance.WORKERS_PER_WORLD
+		res["text"] = "В этом мире уже работают %d котиков — новым места нет." % Balance.WORKERS_PER_WORLD
+		return res
 	var c: Vector2i = World.world_to_cell(at)
 	place.hire(hero, c.x * 31 + c.y * 17 + Game.ninjas_freed)
-	return "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из ведёрка." % [
+	res["place"] = place
+	res["text"] = "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из ведёрка." % [
 			place.worker_name(), place.job_text()]
+	return res
+
+
+## То же одной строкой — что сказать герою.
+static func try_hire(hero, at: Vector2) -> String:
+	return String(hire(hero, at)["text"])
+
+
+static func _note_limit() -> String:
+	return "У тебя уже %d работника — больше котиков хозяйству не прокормить." % Balance.WORKERS_PER_HERO
+
+
+## Свободного места в досягаемости нет: своих мест нет вовсе, все заняты или свободное
+## дальше WORKER_HIRE_CELLS клеток. Все заняты и работников уже предел — про предел.
+static func _why_no_place(hero) -> String:
+	var own: int = 0
+	var free: int = 0
+	for m in places():
+		var w: Workplace = m
+		if not w.is_owner(hero):
+			continue
+		own += 1
+		if w.worker <= 0:
+			free += 1
+	if own == 0:
+		return NOTE_NO_PLACE
+	if free > 0:
+		return NOTE_FAR
+	return _note_limit() if own - free >= Balance.WORKERS_PER_HERO else NOTE_BUSY

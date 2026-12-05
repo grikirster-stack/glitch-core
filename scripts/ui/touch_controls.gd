@@ -123,6 +123,9 @@ const PULSE_FRAMES: int = 3
 ## Палец по миру начинает копать и строить через столько физических кадров (~67 мс):
 ## успеет лечь второй палец щипка, и щипок ничего не копнёт.
 const PINCH_WAIT: int = 4
+## Сколько физических кадров тап «свежий» (~0,33 с): пока он такой, он отбивает
+## звёздочку ниндзя (star_target). Палец, который давно держит клетку, сам её не отбивает.
+const STAR_TAP_FRAMES: int = 20
 ## Длина ключа видимого состояния (см. _fill_key).
 const KEY_LEN: int = 17
 ## Без касания столько секунд — контролы гаснут. Касание сбрасывает отсчёт.
@@ -158,6 +161,8 @@ var build_mode: bool = false
 var aim_cell: Vector2i = NO_CELL
 ## Цель — фантом (бьём его), а не клетка.
 var aim_foe: bool = false
+## Цель — летящая звёздочка ниндзя: тап отбивает её взмахом, и в режиме «строить» тоже.
+var aim_star: bool = false
 ## Цель — растение под пальцем (рубим, пока держишь); null — нет. Рамка — по кроне.
 var aim_plant: Plant = null
 ## Бег защёлкой: тап — бежать, ещё тап — идти. Держать кнопку и джойстик
@@ -209,6 +214,10 @@ var _x_cell: Vector2i = NO_CELL
 var _world_wait: int = 0
 ## Короткий тап отпущен до конца ожидания: столько кадров он ещё работает по _world_screen.
 var _world_ghost: int = 0
+## Сколько кадров тап по миру ещё «свежий» (STAR_TAP_FRAMES) и взял ли он уже звёздочку:
+## тогда клетку под пальцем этот тап не копает и не застраивает.
+var _world_fresh: int = 0
+var _star_swung: bool = false
 ## Щипок: пальцы (−1 — щипка нет), расстояние между ними и зум в начале.
 var _pinch_a: int = -1
 var _pinch_b: int = -1
@@ -322,6 +331,9 @@ func release_all() -> void:
 	_pinch_b = -1
 	aim_cell = NO_CELL
 	aim_foe = false
+	aim_star = false
+	_world_fresh = 0
+	_star_swung = false
 	aim_plant = null
 	stick_vec = Vector2.ZERO
 	for k in _keys:
@@ -769,6 +781,8 @@ func _finger_down(index: int, pos: Vector2) -> bool:
 		_world_start = pos
 		_world_wait = PINCH_WAIT
 		_world_ghost = 0
+		_world_fresh = STAR_TAP_FRAMES
+		_star_swung = false
 		_world_aim_reset(pos)
 		aim_cell = NO_CELL   # новый тап не наследует клетку прошлого забора
 		_fingers[index] = {"kind": "world", "id": ""}
@@ -921,6 +935,8 @@ func _pinch_start(index: int, pos: Vector2) -> void:
 	_world_spent = true
 	aim_cell = NO_CELL
 	aim_foe = false
+	aim_star = false
+	_world_fresh = 0
 	aim_plant = null
 	_aim_dir = -1
 	_mbtn[MOUSE_BUTTON_LEFT] = false
@@ -988,6 +1004,7 @@ func _physics_process(delta: float) -> void:
 	var waiting: bool = _world_finger >= 0 and _world_wait > 0
 	if waiting:
 		_world_wait -= 1   # ждём второй палец щипка: копка пока не идёт
+	_world_fresh = maxi(0, _world_fresh - 1)
 	# Клетку считаем и в ожидании: иначе после PINCH_WAIT aim_cell остаётся
 	# пустым и удержание так и не копает. ЛКМ — только когда ожидание кончилось.
 	var world: bool = _world_finger >= 0 or _world_ghost > 0
@@ -996,8 +1013,9 @@ func _physics_process(delta: float) -> void:
 	var aimed: bool = world and aim_cell != NO_CELL and not waiting
 	# Копка — пока палец на клетке. Стройка — только подтверждение отпусканием
 	# (_world_ghost): удержание показывает клетку и стрелку, не тратит стопку.
-	_mbtn[MOUSE_BUTTON_LEFT] = aimed and not build_mode
-	_mbtn[MOUSE_BUTTON_RIGHT] = aimed and build_mode and _world_ghost > 0
+	# Звёздочку ниндзя тап отбивает взмахом в любом режиме.
+	_mbtn[MOUSE_BUTTON_LEFT] = aimed and (aim_star or not build_mode)
+	_mbtn[MOUSE_BUTTON_RIGHT] = aimed and build_mode and _world_ghost > 0 and not aim_star
 	p.touch_input["mouse_buttons"] = _mbtn
 	if aimed:
 		p.touch_input["mouse"] = _aim_point
@@ -1010,11 +1028,12 @@ func _physics_process(delta: float) -> void:
 		if _world_ghost == 0:
 			aim_cell = NO_CELL   # отпущенный тап отработал
 			aim_foe = false
+			aim_star = false
 
 
 # ------------------------------------------------------------------ УМНЫЙ ПРИЦЕЛ (#149)
 
-## Цель пальца по миру на этот кадр: aim_cell, aim_foe, _aim_point.
+## Цель пальца по миру на этот кадр: aim_cell, aim_foe, aim_star, _aim_point.
 func _update_aim(p: Player) -> void:
 	# Цель прошлого кадра отработана: выкопана — дальше копаем только строго по лучу;
 	# поставлено или повёрнуто — ждём, пока палец уйдёт на другую клетку.
@@ -1031,18 +1050,38 @@ func _update_aim(p: Player) -> void:
 			_world_loose = false
 	aim_cell = NO_CELL
 	aim_foe = false
+	aim_star = false
 	aim_plant = null
 	_aim_dir = -1
+	var tap: Vector2 = world_point(_world_screen)
+	# Звёздочка ниндзя летит рядом: свежий тап куда угодно по миру — взмах по ней. Пальцем в
+	# летящую не попасть, а отбить её — главный способ расколдовать котика (на ПК это ЛКМ
+	# по звёздочке). Пока она в досягаемости, тап держит её; отбил — клетку под пальцем
+	# этот же тап уже не копает и не застраивает.
+	if _world_fresh > 0 or _star_swung:
+		var star: Vector2 = star_target(p, tap) if _world_fresh > 0 else Vector2.INF
+		if star.is_finite():
+			aim_cell = World.world_to_cell(star)
+			_aim_point = star
+			aim_foe = true
+			aim_star = true
+			_star_swung = true
+			return
+		if _star_swung:
+			return
 	# Удержание стройки только показывает клетку: «уже поставлено» не глушит
 	# рамку. Трата — на отпускании, один раз (Player._place_cd и fresh).
 	if build_mode and _world_spent and _world_ghost <= 0:
 		return
-	var tap: Vector2 = world_point(_world_screen)
 	# Тап по миру копает или ставит. Свою машину он не забирает: забор —
 	# тап по плашке «Забрать» в нижней трети, не по клетке машины.
 	var t: Dictionary = place_target(p, tap) if build_mode else dig_target(p, tap, _world_loose)
-	# Свою машину мир не забирает: забор — тап по плашке «Забрать» в нижней трети.
 	if t.is_empty():
+		# Тап по своей постройке её не снимает — герой подскажет, чем её забрать
+		# (не чаще раза в Player.PICKUP_TIP_GAP с).
+		var mc: Vector2i = World.world_to_cell(tap)
+		if _world_fresh > 0 and World.machines.has(mc) and _in_reach(p.global_position, mc):
+			p._tip_pickup(mc)
 		return
 	aim_cell = t["cell"]
 	_aim_point = t["point"]
@@ -1094,11 +1133,9 @@ func dig_target(p: Player, tap: Vector2, loose: bool) -> Dictionary:
 	var hit := p.dig_target(tap)
 	if hit != NO_CELL:
 		return _cell_target(hit)
-	# Палец на своей постройке: цель — она сама. Раньше допуск «мимо клетки» уводил тап
-	# на землю под сундуком — та копалась, а герой так и не говорил, как сундук забрать.
-	if World.machines.has(c) and _in_reach(from, c):
-		return _cell_target(c)
-	if not loose:
+	# Палец на постройке — не промах мимо клетки: породу под ней и рядом тап не копает
+	# (раньше тап по сундуку грыз пол под ним).
+	if not loose or World.machines.has(c):
 		return {}
 	var best: Vector2i = NO_CELL
 	var best_d: float = AIM_SLOP
@@ -1113,6 +1150,28 @@ func dig_target(p: Player, tap: Vector2, loose: bool) -> Dictionary:
 				best_d = d
 				best = n
 	return _cell_target(best) if best != NO_CELL else {}
+
+
+## Звёздочка ниндзя, которую отобьёт свежий тап: летит (не воткнулась, ещё не отражена)
+## в досягаемости героя — Player.REACH, как взмах по ней на ПК. Несколько — та, что у
+## пальца (PHANTOM_GRAB), иначе ближайшая к герою. Vector2.INF — отбивать нечего.
+func star_target(p: Player, tap: Vector2) -> Vector2:
+	var best: Vector2 = Vector2.INF
+	var best_d: float = INF
+	for s in get_tree().get_nodes_in_group("shuriken"):
+		var sh: Shuriken = s as Shuriken
+		if sh == null or sh.reflected or sh.stuck > 0.0 or sh.is_queued_for_deletion():
+			continue
+		var sp: Vector2 = sh.global_position
+		var d: float = sp.distance_to(p.global_position)
+		if d > Player.REACH:
+			continue
+		if sp.distance_to(tap) <= PHANTOM_GRAB:
+			d -= Player.REACH
+		if d < best_d:
+			best_d = d
+			best = sp
+	return best
 
 
 ## Тап по плашке «Забрать»: снять машину под прицелом и сразу вооружить постановку.

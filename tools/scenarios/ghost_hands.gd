@@ -1,7 +1,7 @@
 extends ScenarioBase
-## Призрак схемы и сундук под настоящими руками (отзыв: «чертежи работают как-то
-## странно», «сундук не получалось забрать обратно»). До этого сценария блоки в призрак
-## ставил код проверки, а не игрок, — рука и палец не проверялись вовсе.
+## Призрак схемы под настоящими руками (отзыв: «чертежи работают как-то странно»). До
+## этого сценария блоки в призрак ставил код проверки, а не игрок, — рука и палец не
+## проверялись вовсе.
 ##
 ## ПК (ПКМ шва героя), «Автодверь»:
 ##  * в лапе камень, ПКМ по призраку огонька — встаёт огонёк, камень цел;
@@ -17,9 +17,9 @@ extends ScenarioBase
 ##  * второй тап по блоку не меняет его (нота, время, носик);
 ##  * тап по дальнему призраку ничего не ставит — раньше блок вставал по лучу у котика;
 ##  * вся схема собрана пальцем: ноты, задержки, мигалка — как на схеме; ночью — «уголь».
-## Сундук на телефоне: тап по сундуку с вещами говорит, почему его не забрать, и не копает
-## землю под ним; пустой сундук над раздатчиком плашка «Забрать» снимает именно его;
-## лежанку плашка забирает и вплотную (раньше — только «поспать»).
+## Забор на телефоне: пустой сундук над раздатчиком плашка «Забрать» снимает именно его;
+## лежанку плашка забирает и вплотную (раньше — только «поспать»). Сундук с вещами
+## проверяет machine_pickup.
 
 var tc: TouchControls = null
 var _o: Vector2i = Vector2i.ZERO
@@ -321,37 +321,12 @@ func _touch_melody() -> void:
 
 func _touch_chest() -> void:
 	var stand: Vector2i = _o + Vector2i(46, 0)
-	var chest_c: Vector2i = stand + Vector2i(2, 0)
-	var under: Vector2i = chest_c + Vector2i(0, 1)
 	stand_at_cell(stand)
 	_bag([[IDs.I.NONE, 0]])
 	player.inv.selected = 0
 	tc.build_mode = false
-	var chest: Chest = put_machine("Chest", chest_c, 0) as Chest
-	chest.receive_item(IDs.I.COAL, 3)
-	_settle_camera()
-	await wait(0.4)
 	var hud: HUD = UI.hud
-	ok("тач: у сундука с вещами плашки «Забрать» нет", not hud._plate_text().begins_with("Забрать"),
-			"«%s»" % hud._plate_text())
-	UI.hud.notes = []
-	# Палец держит сундук полсекунды: раньше за это время копалась земля под ним.
-	var screen: Vector2 = _screen(World.cell_to_world(chest_c))
-	_touch(1, screen, true)
-	await wait(0.5)
-	var dug: float = player.mining_progress
-	var dug_cell: Vector2i = player.mining_cell
-	_touch(1, screen, false)
-	await wait(0.3)
-	ok("тач: тап по сундуку с вещами говорит, почему его не забрать", note_has("не пуст")
-			and note_has("кнопкой E"), "«%s»" % _last_note())
-	ok("тач: палец на сундуке не копает землю под ним", World.get_tile_v(under) == IDs.T.STONE
-			and dug == 0.0, "копка %.2f в %s" % [dug, str(dug_cell)])
-
 	# Пустой сундук над раздатчиком: плашка забирает сундук, по которому тапнули.
-	for s in chest.slots:
-		s.take(s.count)
-	remove_machine(chest_c)
 	var top: Vector2i = stand + Vector2i(1, -1)
 	var disp: Vector2i = stand + Vector2i(1, 0)
 	put_machine("Dispenser", disp, 0)

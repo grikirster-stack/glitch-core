@@ -596,7 +596,7 @@ func _net_start() -> void:
 			title = WorldPack.title()   # свой мир сервера: имя в списке серверов
 		Net.dedicated = bool(_net.get("dedicated", false))
 		Net.upnp_wanted = Net.dedicated and not _net.has("no_upnp")
-		# Чат: флаг --chat=, иначе выделенному серверу — только готовые фразы (docs/chat.md).
+	# Чат: флаг --chat=, иначе выделенному серверу — фразы и свой текст с фильтром (docs/chat.md).
 		Net.chat_mode = ChatRules.mode_for_host(_args, Net.dedicated, Profile.read_chat())
 		if Net.host(port, bind, seed_value, title, int(_net.get("max", Balance.MP_MAX_PLAYERS))) == OK:
 			print("СЕТЬ: хост %s:%d, сид %d%s" % [bind, port, seed_value, " — выделенный сервер" if Net.dedicated else ""])

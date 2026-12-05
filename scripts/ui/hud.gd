@@ -118,6 +118,17 @@ const TOUCH_STORAGE: String = "Забрать доску · [E] — склад"
 const HINT_CHEST_PICKUP: String = "[E] — открыть сундук · [X] — забрать"
 ## Телефон: тап по плашке забирает пустой сундук, кнопка [E] открывает.
 const TOUCH_CHEST_PICKUP: String = "Забрать сундук · [E] — открыть"
+## Телефон, свой сундук с вещами: кнопки «Забрать» нет, пока он не пуст, — так и говорим
+## (отзыв: «на телефоне непонятно, как забрать сундук обратно»).
+const TOUCH_CHEST_FULL: String = "[E] — открыть. Пустой можно забрать"
+## Котик-ниндзя рядом, а цели E нет: чем его расколдовать. На телефоне тап куда угодно
+## отбивает звёздочку, пока она летит рядом (TouchControls.star_target).
+const HINT_NINJA: String = "Ниндзя заколдован: ЛКМ по звёздочке отобьёт её в него"
+const TOUCH_NINJA: String = "Тап, когда летит звёздочка"
+## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
+const NINJA_HINT_REACH: float = 260.0
+## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
+const PICK_ICON: float = 12.0
 const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в горелку"
 ## Коротко: прежняя строка («рубильник горелки (вкл/выкл) · топливо в руке + [E] — топка»)
 ## не влезала в плашку и обрывалась на «т…». Про топливо говорит HINT_BURNER_FUEL — она
@@ -152,6 +163,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_CHEST_PICKUP: TOUCH_CHEST_PICKUP,
 	HINT_PICKUP_CORE: TOUCH_PICKUP_CORE,
 	HINT_PLACE: TOUCH_PLACE,
+	HINT_NINJA: TOUCH_NINJA,
 	HINT_ACCUMULATOR: "[E] — накопитель",
 	HINT_HIDING: "[V] — вылезти",
 	HINT_REPAIR: "[E] — починить",
@@ -848,6 +860,11 @@ func _compute_hint(_pos: Vector2) -> String:
 	if aimed_m != null and (tg.is_empty() or tg.get("cell") != player.building_cell):
 		_hint_target = _cell_rect(player.building_cell)
 		return _pickup_line(aimed_m)
+	# Рядом заколдованный котик-ниндзя: чем его расколдовать — важнее, чем «поставить» и
+	# «потрясти яблоню». Своя постройка, дверь и житель под E остаются важнее.
+	if (tg.is_empty() or String(tg["kind"]) == player.ET_PLANT) and _ninja_near():
+		_hint_target = Rect2()
+		return HINT_NINJA
 	if tg.is_empty():
 		# Пусто вокруг, а герой в яме глубже прыжка — как вылезти (присоски).
 		if place == "" and bool(player.get("in_hole")):
@@ -916,7 +933,10 @@ func _compute_hint(_pos: Vector2) -> String:
 						else String(tg["node"].chest_hint())
 				return _pickup_or(box_hint, tg["node"])
 			return String(tg["node"].chest_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")
-		return HINT_CHEST_PICKUP if _can_show_pickup(tg["node"]) else HINT_CHEST
+		if _can_show_pickup(tg["node"]):
+			return HINT_CHEST_PICKUP
+		# Телефон: свой сундук с вещами — кнопки «Забрать» нет, пока он не пуст; говорим об этом.
+		return TOUCH_CHEST_FULL if UI.touch_on and _pickup_when_empty(tg["node"]) else HINT_CHEST
 	if kind == player.ET_BED:
 		return HINT_BED_PICKUP if _can_show_pickup(tg["node"]) else HINT_BED
 	if kind == player.ET_NEURON or kind == player.ET_PAIL or kind == player.ET_WORKPLACE:
@@ -993,6 +1013,26 @@ func _can_show_pickup(m) -> bool:
 	if m.has_method("pickup_denied") and String(m.pickup_denied()) != "":
 		return false
 	return true
+
+
+## Сундук, который можно будет забрать, как только он опустеет (не тайник, не чужое).
+func _pickup_when_empty(m) -> bool:
+	if m == null or not is_instance_valid(m) or bool(m.permanent) or not (m is Chest):
+		return false
+	return not (m.has_method("pickup_denied") and String(m.pickup_denied()) != "")
+
+
+## Есть ли рядом заколдованный котик-ниндзя. Расколдованный не в счёт: у хоста он из
+## группы уже вышел, у клиента — по флагу марионетки.
+func _ninja_near() -> bool:
+	if player == null or not player.is_inside_tree():
+		return false
+	for n in player.get_tree().get_nodes_in_group("ninja"):
+		if (int(n.get("flags")) & CatMob.F_FREED) != 0:
+			continue
+		if (n as Node2D).global_position.distance_to(player.global_position) <= NINJA_HINT_REACH:
+			return true
+	return false
 
 
 ## Своя машина под курсором, до которой дотягивается [X] (Player.REACH).
@@ -3082,6 +3122,15 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 		return ""
 	if max_w <= 8.0 or _tw(line, fs) <= max_w + 0.5:
 		return line
+	# Кнопка «Забрать …»: хвост после « · » — про другую кнопку ([E]), им и жертвуем; в
+	# совсем узкой щели (экран стоя, два ряда хотбара) остаётся одно слово. Раньше такая
+	# щель подменяла подпись кнопки подсказкой этапа («Стой у ядра,»), а тап по ней
+	# всё равно забирал постройку.
+	if line.begins_with("Забрать"):
+		var dot: int = line.find(" · ")
+		if dot > 0 and _tw(line.substr(0, dot), fs) <= max_w + 0.5:
+			return line.substr(0, dot)
+		return "Забрать"
 	# Хвост после разделителя — только если в нём действие. Голову «Руда в камне»
 	# не возвращаем: это описание без глагола, игрок не знает, что нажать.
 	for sep in [" — ", " · ", ": "]:
@@ -3303,6 +3352,8 @@ func _compute_layout() -> Dictionary:
 			# не на весь экран. Не влезла в щель — короче текст, плашку не прячем.
 			hfont = _slot_font()
 			var hpad: float = 0.0 if portrait else 16.0
+			if plate.begins_with("Забрать"):
+				hpad += PICK_ICON   # у кнопки «Забрать» слева значок
 			ht = _touch_plate_fit(plate, hfont, hint_max - hpad)
 		else:
 			ht = _fit_text(plate, fb, hint_max - 16.0)
@@ -3310,7 +3361,8 @@ func _compute_layout() -> Dictionary:
 			L["hint_text"] = ht
 			L["hint_font"] = hfont
 			# Поля по 8 с обеих сторон. Ширина — по нарисованной строке, не шире экрана.
-			var side: float = 16.0
+			# Кнопке «Забрать» на телефоне — ещё место под значок.
+			var side: float = 16.0 + (PICK_ICON if touch and ht.begins_with("Забрать") else 0.0)
 			var hw: float = minf(_tw(ht, hfont) + side, w - 2.0 * PAD)
 			var grabs: Array = _grab_circles()
 			var slot_r: Rect2 = Rect2()
@@ -3362,6 +3414,7 @@ func _compute_layout() -> Dictionary:
 				slot_r = Rect2(hcx, hy - gap - hint_h, hw, hint_h)
 			if slot_r.has_area() and not _hits_grab(slot_r, grabs):
 				L["hint"] = slot_r
+				L["hint_pick"] = touch and String(L["hint_text"]).begins_with("Забрать")
 				stack_top = minf(stack_top, slot_r.position.y)
 	if touch:
 		if not L.has("card"):
@@ -4565,13 +4618,27 @@ func _draw() -> void:
 	if _lay.has("hint") and not UI.blocking():
 		var hr: Rect2 = _lay["hint"]
 		var hf: int = int(_lay.get("hint_font", fb))
+		var pick: bool = bool(_lay.get("hint_pick", false))
 		draw_rect(hr, C_PLATE)
+		var tx: float = 8.0
+		if pick:
+			# Телефон: плашка «Забрать» — кнопка, и выглядит как кнопка (отзыв: «непонятно,
+			# как забрать сундук обратно»): рамка выбранной ячейки и значок «поднять».
+			draw_rect(hr.grow(-2.0), Color(C_PLATE_HI, 0.6))
+			draw_rect(hr, C_INTERACT, false, 2.0)
+			var ic: Vector2 = Vector2(hr.position.x + 7.0, hr.position.y + floorf((hr.size.y - 8.0) * 0.5))
+			draw_rect(Rect2(ic + Vector2(3.0, 0.0), Vector2(1.0, 1.0)), C_INTERACT)
+			draw_rect(Rect2(ic + Vector2(2.0, 1.0), Vector2(3.0, 1.0)), C_INTERACT)
+			draw_rect(Rect2(ic + Vector2(1.0, 2.0), Vector2(5.0, 1.0)), C_INTERACT)
+			draw_rect(Rect2(ic + Vector2(2.0, 3.0), Vector2(3.0, 3.0)), C_INTERACT)
+			draw_rect(Rect2(ic + Vector2(0.0, 7.0), Vector2(7.0, 1.0)), C_INTERACT)
+			tx += PICK_ICON
 		# ПК: базовая линия на 18, как раньше. Телефон — по ascent выбранного кегля.
 		var hy: float = 18.0 if not UI.touch_on else 6.0 + font.get_ascent(hf)
 		# Узкая плашка (16–18 на 432): базовая линия не должна вылезти из рамки.
 		if UI.touch_on and hy > hr.size.y - 1.0:
 			hy = maxf(font.get_ascent(hf), hr.size.y - 2.0)
-		draw_string(font, hr.position + Vector2(8, hy), String(_lay["hint_text"]),
+		draw_string(font, hr.position + Vector2(tx, hy), String(_lay["hint_text"]),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, hf, Color(C_INTERACT, 0.95))
 
 	# ---- Подсказка управления (затухает) ------------------------------------

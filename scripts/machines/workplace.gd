@@ -19,8 +19,8 @@ enum Why { NONE, NO_PAY, NO_CHEST, CHEST_FULL, NO_TARGET, NO_SOURCE, NOTHING }
 const NET_TAIL: int = 7
 const C_OUT: Color = Color("#2A1E24")
 const C_HEART: Color = Color("#FF6A8A")
-## Шубки работников: по номеру имени.
-const COATS: Array[Color] = [Color("#5A5560"), Color("#E8A05A"), Color("#F1E6D0"), Color("#8C8FA6"), Color("#3A3340")]
+## Запас вокруг экрана, px мира: дальше него котика не рисуем (он ростом 30 px с табличкой).
+const VIEW_MARGIN: float = 56.0
 
 ## Чьё место: uid профиля (−1 — ничьё, 0 — из одиночной игры), ник для подписи.
 var owner_uid: int = -1
@@ -308,7 +308,8 @@ func interact(p) -> void:
 ## Что сейчас с местом — полной строкой (её говорит E).
 func status_line() -> String:
 	if worker <= 0:
-		return "%s: место свободно. Расколдуй ночью котика-ниндзя — он останется работать." % place_name().capitalize()
+		return "%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать." \
+				% place_name().capitalize()
 	var who: String = worker_name()
 	match state:
 		St.SLEEP:
@@ -390,51 +391,74 @@ func _returning() -> bool:
 	return state == St.WORK and progress >= 0.5
 
 
-## Котик-работник в точке at (ноги): сидит, идёт, спит. cargo — цвет ноши (прозрачный — нет).
-func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0)) -> void:
+## Виден ли котик в точке at (локальной) на экране — с запасом на его рост и табличку.
+func _in_view(at: Vector2) -> bool:
+	if not is_inside_tree():
+		return false
+	var xf: Transform2D = get_global_transform_with_canvas()
+	return get_viewport_rect().grow(VIEW_MARGIN * absf(xf.get_scale().x)).has_point(xf * at)
+
+
+## Котик-работник в точке at (ноги): стоит, идёт, спит. cargo — цвет ноши в лапках
+## (прозрачный — нет), push — лапки вперёд (толкает тележку).
+## Это тот же котик, что был ниндзя (Avatar, та же голова и повязка клана), только
+## шубка белая, маски нет и на нём фартук; над головой — табличка с именем.
+func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push: bool = false) -> void:
 	if worker <= 0:
 		return
-	var coat: Color = COATS[(worker - 1) % COATS.size()]
-	var dark: Color = coat.darkened(0.3)
+	# Сервер без экрана и котик за кадром: рисовать некому.
+	if not PixelCanvas.can_draw() or not _in_view(at):
+		return
+	var idx: int = worker - 1
+	var coat: Color = Avatar.CAT_COATS[int(Workers.LOOK_PARTS[0])]["base"]
 	var f: float = -1.0 if face < 0 else 1.0
 	if state == St.SLEEP:
-		# Спит клубочком, над ним «z».
+		# Спит клубочком в фартуке, над ним «z» и табличка с именем.
+		draw_rect(Rect2(at.x - 6.0, at.y - 5.0, 12.0, 5.0), C_OUT)
+		draw_rect(Rect2(at.x + 3.0 * f - 2.0, at.y - 7.0, 5.0, 3.0), C_OUT)
 		draw_rect(Rect2(at.x - 5.0, at.y - 4.0, 10.0, 4.0), coat)
-		draw_rect(Rect2(at.x - 5.0, at.y - 4.0, 10.0, 1.0), coat.lightened(0.2))
 		draw_rect(Rect2(at.x + 3.0 * f - 1.0, at.y - 6.0, 3.0, 2.0), coat)
+		draw_rect(Rect2(at.x - 2.0, at.y - 4.0, 4.0, 4.0), Workers.apron(idx))
 		var zy: float = at.y - 9.0 - fmod(_t * 2.0, 4.0)
 		draw_rect(Rect2(at.x + 5.0, zy, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		draw_rect(Rect2(at.x + 6.0, zy + 1.0, 1.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		draw_rect(Rect2(at.x + 5.0, zy + 2.0, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
+		Workers.draw_name(self, Vector2(at.x, at.y - 17.0), worker_name())
 		return
-	var step: float = roundf(sin(_t * 14.0)) if state == St.WORK else 0.0
-	# Хвост, тело, голова с ушками, глаз.
-	draw_rect(Rect2(at.x - 5.0 * f - (1.0 if f > 0.0 else 0.0), at.y - 7.0, 1.0, 4.0), dark)
-	draw_rect(Rect2(at.x - 4.0, at.y - 6.0, 7.0, 4.0), coat)
-	draw_rect(Rect2(at.x - 3.0, at.y - 2.0 + minf(step, 0.0), 2.0, 2.0), dark)
-	draw_rect(Rect2(at.x + 1.0, at.y - 2.0 - maxf(step, 0.0), 2.0, 2.0), dark)
-	var hx: float = at.x + 2.0 * f - 2.0
-	draw_rect(Rect2(hx, at.y - 10.0, 5.0, 5.0), coat)
-	draw_rect(Rect2(hx, at.y - 11.0, 1.0, 1.0), coat)
-	draw_rect(Rect2(hx + 4.0, at.y - 11.0, 1.0, 1.0), coat)
-	draw_rect(Rect2(hx + (3.0 if f > 0.0 else 1.0), at.y - 8.0, 1.0, 1.0), C_OUT)
-	if cargo.a > 0.0:
-		draw_rect(Rect2(at.x - 2.0, at.y - 14.0, 4.0, 3.0), cargo)
-		draw_rect(Rect2(at.x - 2.0, at.y - 14.0, 4.0, 1.0), cargo.lightened(0.3))
+	var walking: bool = state == St.WORK
+	var carry: bool = cargo.a > 0.0
+	var lay: Dictionary = Avatar.layout(Workers.look(), int(f), _t * 12.0 if walking else 0.0, _t,
+			1.0 if walking else 0.0, false, carry or (push and walking))
+	# Avatar рисует вокруг середины тела: ступни на полроста ниже начала координат.
+	var mid: Vector2 = (at - Vector2(0.0, Avatar.SIZE.y * 0.5)).round()
+	draw_set_transform(draw_offset() + mid, 0.0, Vector2.ONE)
+	Workers.draw_cat(self, lay, idx, _t)
+	NinjaCat.draw_band(self, lay, BiomeStyle.ninja(World.biome).get("band", NinjaCat.BAND), _t)
+	if carry:
+		# Ноша в вытянутых лапках.
+		var g: Rect2 = lay["glove"]
+		var c: Vector2 = Vector2(g.get_center().x + 2.0 * f - 2.0, g.position.y - 1.0).round()
+		draw_rect(Rect2(c - Vector2(1.0, 1.0), Vector2(6.0, 6.0)), C_OUT)
+		draw_rect(Rect2(c, Vector2(4.0, 4.0)), cargo)
+		draw_rect(Rect2(c, Vector2(4.0, 1.0)), cargo.lightened(0.3))
+	draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
+	Workers.draw_name(self, Vector2(at.x, at.y - 35.0), worker_name())
+	# Значки состояния — перед мордочкой, за краем головы (она шириной 14).
+	var ix: float = at.x + (13.0 if f > 0.0 else -19.0)
 	if state == St.REST:
-		# Ждёт рыбку: над головой рыбка и «?».
-		var by: float = at.y - 18.0 + roundf(sin(_t * 3.0))
-		draw_rect(Rect2(at.x - 5.0, by, 6.0, 3.0), Color("#6FB8E8"))
-		draw_rect(Rect2(at.x + 1.0, by - 1.0, 2.0, 5.0), Color("#4E8FC0"))
-		draw_rect(Rect2(at.x + 5.0, by - 1.0, 2.0, 1.0), Color(1, 1, 1, 0.9))
-		draw_rect(Rect2(at.x + 6.0, by, 1.0, 2.0), Color(1, 1, 1, 0.9))
-		draw_rect(Rect2(at.x + 5.0, by + 3.0, 1.0, 1.0), Color(1, 1, 1, 0.9))
+		# Ждёт рыбку: рыбка и «?».
+		var by: float = at.y - 22.0 + roundf(sin(_t * 3.0))
+		draw_rect(Rect2(ix - 3.0, by, 6.0, 3.0), Color("#6FB8E8"))
+		draw_rect(Rect2(ix + 3.0, by - 1.0, 2.0, 5.0), Color("#4E8FC0"))
+		draw_rect(Rect2(ix + 7.0, by - 1.0, 2.0, 1.0), Color(1, 1, 1, 0.9))
+		draw_rect(Rect2(ix + 8.0, by, 1.0, 2.0), Color(1, 1, 1, 0.9))
+		draw_rect(Rect2(ix + 7.0, by + 3.0, 1.0, 1.0), Color(1, 1, 1, 0.9))
 	elif state == St.IDLE and why != Why.NONE and fmod(_t, 1.6) < 1.2:
-		draw_rect(Rect2(at.x + 5.0, at.y - 15.0, 2.0, 1.0), Color(1.0, 0.86, 0.4))
-		draw_rect(Rect2(at.x + 6.0, at.y - 14.0, 1.0, 2.0), Color(1.0, 0.86, 0.4))
-		draw_rect(Rect2(at.x + 5.0, at.y - 11.0, 1.0, 1.0), Color(1.0, 0.86, 0.4))
+		draw_rect(Rect2(ix + 3.0, at.y - 24.0, 2.0, 1.0), Color(1.0, 0.86, 0.4))
+		draw_rect(Rect2(ix + 4.0, at.y - 23.0, 1.0, 2.0), Color(1.0, 0.86, 0.4))
+		draw_rect(Rect2(ix + 3.0, at.y - 20.0, 1.0, 1.0), Color(1.0, 0.86, 0.4))
 	if _pet_t > 0.0:
-		var hy: float = at.y - 16.0 - (1.6 - _pet_t) * 5.0
+		var hy: float = at.y - 49.0 - (1.6 - _pet_t) * 5.0
 		draw_rect(Rect2(at.x - 2.0, hy, 2.0, 2.0), C_HEART)
 		draw_rect(Rect2(at.x + 1.0, hy, 2.0, 2.0), C_HEART)
 		draw_rect(Rect2(at.x - 1.0, hy + 2.0, 3.0, 1.0), C_HEART)

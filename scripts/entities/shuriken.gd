@@ -137,6 +137,7 @@ const GOLD: Color = Color("#FFD84A")
 
 ## Звёздочка 7×7: «плюс» и «крестик» по очереди — крутится.
 func _draw() -> void:
+	_draw_parry_hint()
 	var c: Color = GOLD if reflected else color_of(style)
 	if not reflected and style != "star" and style != "sand":
 		_draw_style(c)
@@ -152,6 +153,26 @@ func _draw() -> void:
 		draw_rect(Rect2(p, Vector2(1, 1)), c)
 	draw_rect(Rect2(-1, -1, 3, 3), c)
 	draw_rect(Rect2(0, 0, 1, 1), STEEL_D)
+
+
+## Уголки «отбей сейчас»: звёздочка летит и уже в досягаемости своего героя — нажатие
+## по ней (на телефоне — тап куда угодно по миру, TouchControls.star_target) отобьёт её
+## в ниндзя. Мигают золотым и белым: видно и на небе, и ночью.
+func _draw_parry_hint() -> void:
+	if reflected or stuck > 0.0:
+		return
+	var me = Game.local_player
+	if me == null or not is_instance_valid(me) or bool(me.get("dead")):
+		return
+	if (me as Node2D).global_position.distance_to(global_position) > Player.REACH:
+		return
+	var c: Color = GOLD if int(_spin * 0.5) % 2 == 0 else Color.WHITE
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			var cx: float = sx * 6.0
+			var cy: float = sy * 6.0
+			draw_rect(Rect2(cx if sx < 0.0 else cx - 2.0, cy, 3.0, 1.0), c)
+			draw_rect(Rect2(cx, cy if sy < 0.0 else cy - 2.0, 1.0, 3.0), c)
 
 
 ## Звёздочки других кланов: снежинка (шесть лучиков), спора (шарик с шипами и светом),

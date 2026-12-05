@@ -798,6 +798,26 @@ func _mark_foreign() -> bool:
 	return owner >= 0 and owner != uid
 
 
+## Хвосты заголовка своего сундука: как забрать его с собой. На телефоне иначе не узнать,
+## почему у сундука с вещами нет кнопки «Забрать» (отзыв владельца, декабрь 2026).
+const CHEST_TAILS: PackedStringArray = [" · пустой можно забрать с собой", " · пустой можно забрать"]
+
+
+## Заголовок над сеткой сундука. Своему сундуку и ящику запроса (не тайнику руины, не
+## сундуку лагеря и не чужому) — с хвостом про забор, если хвост влезает в строку.
+func _chest_caption() -> String:
+	if chest == null or not (chest is Chest) or bool(chest.permanent) or _mark_camp() or _mark_foreign() \
+			or String((chest as Chest).pickup_denied()) != "":
+		return _chest_title
+	if _font == null:
+		_font = ThemeDB.fallback_font
+	var room: float = maxf(300.0, _chest_w())
+	for tail in CHEST_TAILS:
+		if _w(_chest_title + tail, UI.FONT["small"]) <= room:
+			return _chest_title + tail
+	return _chest_title
+
+
 func _draw_chest(origin: Vector2) -> void:
 	_tag = "chest"
 	if chest == null and _lay != Lay.DESK:
@@ -818,7 +838,8 @@ func _draw_chest(origin: Vector2) -> void:
 			_text(origin + Vector2(28, y), line, tw, UI.FONT["small"], C_DIM, HORIZONTAL_ALIGNMENT_LEFT, box)
 			y += 18.0
 		return
-	_text(origin + Vector2(_chest_x(), _chest_grid_y() - 8.0), _chest_title, 300, UI.FONT["small"], C_CHEST)
+	_text(origin + Vector2(_chest_x(), _chest_grid_y() - 8.0), _chest_caption(), maxf(300.0, _chest_w()),
+			UI.FONT["small"], C_CHEST)
 	for i in Chest.CAP:
 		_draw_slot(_chest_slot_rect(i), _shown(chest.slots, NetCodec.Box.CHEST, i), false)
 	var has_chest: bool = false
