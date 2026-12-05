@@ -286,23 +286,27 @@ func _touch_button() -> void:
 		ok("c0: сенсорное управление на месте", false)
 		return
 	tc.set_enabled(true)
-	await wait(0.4)                 # HUD пересчитал товарищей, раскладка встала под плашку
+	await wait(0.4)                 # HUD пересчитал товарищей, раскладка встала
 	var has: bool = tc.btn_center.has("chat")
 	var at: Vector2 = tc.btn_center.get("chat", Vector2.ZERO)
 	ok("c0: в сети с товарищами есть кнопка «чат» — в ряду с G, слева от неё", has and tc.chat_shown()
 			and tc.control_at(at) == "chat" and is_equal_approx(at.y, tc.btn_center["g"].y) and at.x < tc.btn_center["g"].x
 			and at.x - float(tc.btn_radius.get("chat", 0.0)) > 0.0, "чат %s, G %s" % [str(at), str(tc.btn_center["g"])])
-	var plate: Rect2 = HUD.team_plate_rect(UI.hud.size.x, UI.hud.team_mates.size())
-	var map: Rect2 = Rect2(Vector2(UI.hud.size.x - HUD.MAP_OFFSET.x, HUD.MAP_OFFSET.y), Vector2(HUD.MAP_SIZE))
+	# Плашку команды HUD на телефоне не рисует, и места под неё кнопки не оставляют:
+	# сверяем с тем, что на экране на самом деле, — миникартой и сутками сенсорного HUD.
+	var plate: Rect2 = UI.hud.layout_screen_rect("team")
+	var map: Rect2 = UI.hud.layout_screen_rect("map")
+	var day: Rect2 = UI.hud.layout_screen_rect("day")
 	var hit: Array = []
 	for id in tc.btn_center:
 		var r: float = float(tc.btn_radius[id])
 		var box: Rect2 = Rect2(Vector2(tc.btn_center[id]) - Vector2(r, r), Vector2(r, r) * 2.0)
-		if box.intersects(plate) or box.intersects(map):
+		if box.intersects(map) or box.intersects(day):
 			hit.append(id)
 		if id != "chat" and has and Vector2(tc.btn_center[id]).distance_to(at) < r + float(tc.btn_radius["chat"]):
 			hit.append("чат на " + String(id))
-	ok("c0: кнопка «чат» не налезает на миникарту, плашку команды и другие кнопки", hit.is_empty(), str(hit))
+	ok("c0: кнопка «чат» не налезает на миникарту, сутки и другие кнопки; плашки команды на телефоне нет",
+			hit.is_empty() and map.has_area() and not plate.has_area(), "%s, карта %s, плашка %s" % [str(hit), str(map), str(plate)])
 	var e: InputEventScreenTouch = InputEventScreenTouch.new()
 	e.index = 4
 	e.position = get_viewport().get_final_transform() * at

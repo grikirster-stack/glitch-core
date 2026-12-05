@@ -1767,6 +1767,11 @@ func _lay_guide_help_band(L: Dictionary, band: float) -> void:
 	_place_help_button(L, true, r)
 
 
+## Кнопка «?» у цели (помощь погашена): сторона и зазор до полосы цели, логические px.
+const HELP_W: float = 28.0
+const HELP_GAP: float = 4.0
+
+
 func _place_help_button(L: Dictionary, on: bool, near: Rect2) -> void:
 	if _guide_help == null:
 		return
@@ -1774,9 +1779,9 @@ func _place_help_button(L: Dictionary, on: bool, near: Rect2) -> void:
 	_guide_help.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 	if not on:
 		return
-	var r: Rect2 = Rect2(near.end.x + 4.0, near.position.y, 28.0, minf(28.0, near.size.y))
+	var r: Rect2 = Rect2(near.end.x + HELP_GAP, near.position.y, HELP_W, minf(HELP_W, near.size.y))
 	if r.end.x > size.x - 2.0:
-		r.position.x = maxf(2.0, near.position.x - r.size.x - 4.0)
+		r.position.x = maxf(2.0, near.position.x - r.size.x - HELP_GAP)
 	_guide_help.position = r.position
 	_guide_help.size = r.size
 	L["guide_help"] = r
@@ -3033,6 +3038,17 @@ static func right_column_bottom(w: float, n: int) -> float:
 	return MAP_OFFSET.y + MAP_SIZE.y
 
 
+## Высота блока суток (подпись смены и полоса времени), логические px.
+const DAY_H: float = 34.0
+
+
+## Телефон: низ правого верхнего угла — миникарта MAP_SIZE_TOP и блок суток под ней
+## (_place_touch_strip), логические px. Выше него кнопки меню не поднимаются
+## (TouchControls._layout): так они не садятся на карту и сутки.
+static func touch_strip_bottom() -> float:
+	return PAD + MAP_SIZE_TOP.y + 2.0 + DAY_H
+
+
 ## Текст нижней плашки. Сценарии читают его, не склейку hint_text и tutorial_text.
 func plate_text() -> String:
 	return _plate_text()
@@ -3673,6 +3689,13 @@ func _place_touch_card(L: Dictionary, band: float, hint_top: float) -> Rect2:
 	var guide_w: float = 0.0
 	if _guide_owns_card() and _guide_hide != null:
 		guide_w = (_guide_hide as Button).get_combined_minimum_size().x
+	# Кнопка «?» (помощь погашена) встаёт сразу за полосой (_place_help_button). Её место —
+	# тоже в нужную ширину: иначе полоса занимала всю щель между захватами, а «?» садилась
+	# на кнопку справа («меню», «копать», «чат»). В конце полоса это место отдаёт.
+	var help_w: float = 0.0
+	if _guide_help != null and Game.help_hidden and _workshop_available():
+		help_w = HELP_GAP + HELP_W
+	guide_w += help_w
 	var w: float = size.x
 	var line_h: float = CARD_H_TOUCH_LINE
 	var card_gap: float = HINT_GAP_LAND if not portrait else HINT_GAP_TOUCH
@@ -3700,6 +3723,11 @@ func _place_touch_card(L: Dictionary, band: float, hint_top: float) -> Rect2:
 	# иначе полоса садится на единственную широкую щель и ввод пропадает.
 	# Выше границы трети не поднимаем — цель должна остаться в нижней трети.
 	var grabs: Array = _grab_circles()
+	if help_w > 0.0:
+		# «?» выше строки цели: кнопка не сжимается ниже своего шрифта (HELP_W против
+		# 22–24 px строки). На эту разницу захваты для поиска щели крупнее — и «?» мимо них.
+		var extra: float = HELP_W - CARD_H_TOUCH_MIN
+		grabs = grabs.map(func(g: Dictionary) -> Dictionary: return {"c": g["c"], "r": float(g["r"]) + extra})
 	var fs: int = UI.FONT["small"]
 	var pad: float = CARD_LINE_PAD
 	var icon: float = CARD_ICON_LINE
@@ -3814,6 +3842,9 @@ func _place_touch_card(L: Dictionary, band: float, hint_top: float) -> Rect2:
 	# Рамка не шире щели: рост задевает захват. Текст уже вписан кеглем.
 	if cr.size.x > picked.size.x:
 		cr.size.x = picked.size.x
+	# Правый край найденной щели — кнопке «?»: она встанет за полосой, мимо захватов.
+	if help_w > 0.0 and cr.size.x - help_w >= 48.0:
+		cr.size.x -= help_w
 	L["card_icon_px"] = icon
 	L["card_pad"] = pad
 	L["card_font"] = fs
@@ -4140,9 +4171,9 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 		L["map"] = map_r
 		taken.append(map_r)
 		var dw: float = maxf(_tw(day_label(), fs), STRIP_W)
-		var dr: Rect2 = Rect2(w - PAD - dw, map_r.end.y + 2.0, dw, 34.0)
+		var dr: Rect2 = Rect2(w - PAD - dw, map_r.end.y + 2.0, dw, DAY_H)   # низ — touch_strip_bottom()
 		if not free.call(dr):
-			dr = Rect2(map_r.position.x - 8.0 - dw, y, dw, 34.0)
+			dr = Rect2(map_r.position.x - 8.0 - dw, y, dw, DAY_H)
 		if free.call(dr):
 			L["day"] = dr
 			taken.append(dr)

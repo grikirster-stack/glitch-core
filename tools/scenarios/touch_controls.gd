@@ -166,15 +166,22 @@ func _layout_checks() -> void:
 	tc.force_team_rows = 0
 	# Кнопки не лежат друг на друге. Длинный телефон лёжа (2400×1107 — холст 1561×720):
 	# столбец Q спускался к прыжку, и «ракета» над прыжком ложилась на «импульс».
+	# В сети товарищи есть всегда (без них нет ни G, ни чата): один и полная плашка — три.
+	# Раньше «в сети» проверялось без товарищей, а с тремя ряд меню опускался под место
+	# плашки команды (на телефоне её нет), и ряд Q ложился на ряд боя (отзыв, декабрь 2026).
 	for chat in [false, true]:
-		_buttons_apart(Vector2(1280, 720), 1.0, 1.0, chat, "ландшафт 1280")
-		_buttons_apart(Vector2(1561, 720), 1.17, 2.5, chat, "телефон 1561, кнопки ×1,17")
-		# Кнопки крупнее ×1,3 при интерфейсе 250 % — экран ниже 55 мм: там ряд Q упирается
-		# в прыжок (известный предел, лечится размером интерфейса в настройках).
-		_buttons_apart(Vector2(1600, 720), 1.3, 2.5, chat, "телефон 1600, кнопки ×1,3")
-		_buttons_apart(Vector2(1280, 720), 1.3, 2.5, chat, "телефон 1280, кнопки ×1,3")
-		_buttons_apart(Vector2(1440, 720), 1.3, 1.75, chat, "телефон 1440, интерфейс 175 %")
-		_buttons_apart(PORTRAIT, 1.0, 2.5, chat, "портрет")
+		for team in ([1, HUD.TEAM_MAX] if chat else [0]):
+			tc.force_team_rows = team
+			_buttons_apart(Vector2(1280, 720), 1.0, 1.0, chat, "ландшафт 1280")
+			_buttons_apart(Vector2(1561, 720), 1.17, 2.5, chat, "телефон 1561, кнопки ×1,17")
+			# Кнопки крупнее ×1,3 при интерфейсе 250 % — экран ниже 55 мм: там ряд Q упирается
+			# в прыжок (известный предел, лечится размером интерфейса в настройках).
+			_buttons_apart(Vector2(1600, 720), 1.3, 2.5, chat, "телефон 1600, кнопки ×1,3")
+			_buttons_apart(Vector2(1280, 720), 1.3, 2.5, chat, "телефон 1280, кнопки ×1,3")
+			_buttons_apart(Vector2(1440, 720), 1.3, 1.75, chat, "телефон 1440, интерфейс 175 %")
+			_buttons_apart(PORTRAIT, 1.0, 2.5, chat, "портрет")
+	tc.force_team_rows = 0
+	_net_row_checks()
 	tc._layout_chat = false
 	tc.force_k = 1.17
 	UI.ui_scale = 2.5
@@ -314,7 +321,8 @@ func _layout_on(canvas: Vector2, portrait: bool, tag: String) -> void:
 				"I %s, ждали (%.0f, %.0f)" % [str(tc.btn_center["inv"]), expect_x, expect_y])
 
 ## Никакие две кнопки, что бывают на экране вместе, не лежат друг на друге, и ни одна не
-## лежит на стике. G и чат есть только в сети с товарищами (chat).
+## лежит на стике. G и чат есть только в сети с товарищами (chat); сколько их — берётся из
+## tc.force_team_rows.
 func _buttons_apart(canvas: Vector2, k: float, scale: float, chat: bool, tag: String) -> void:
 	tc.force_k = k
 	UI.ui_scale = scale
@@ -336,7 +344,48 @@ func _buttons_apart(canvas: Vector2, k: float, scale: float, chat: bool, tag: St
 			var gap: float = a.distance_to(tc.btn_center[ids[j]]) - ar - float(tc.btn_radius[ids[j]])
 			if gap < -0.5:
 				bad.append("%s/%s %.0f" % [ids[i], ids[j], gap])
-	ok("%s%s: кнопки не лежат друг на друге" % [tag, ", в сети" if chat else ""], bad.is_empty(), ", ".join(bad))
+	var net: String = ", в сети, товарищей %d" % tc._layout_team if chat else ""
+	ok("%s%s: кнопки не лежат друг на друге" % [tag, net], bad.is_empty(), ", ".join(bad))
+
+
+## Телефон в сети с полной командой — кадр из отзыва: экран 2340×1080 (холст 1561×720),
+## интерфейс 250 %, кнопки ×1,17, в рюкзаке фейерверк. Плашку команды HUD на телефоне не
+## рисует, поэтому ряд меню стоит там же, где в одиночной игре, а ряд Q — выше ряда боя.
+func _net_row_checks() -> void:
+	var canvas: Vector2 = Vector2(1561, 720)
+	tc.force_k = 1.17
+	UI.ui_scale = 2.5
+	tc.force_team_rows = 0
+	tc._layout_team = 0
+	tc._layout_chat = false
+	tc._layout(canvas)
+	var solo_y: float = tc.btn_center["inv"].y
+	tc.force_team_rows = HUD.TEAM_MAX
+	tc._layout_team = tc._team_rows()
+	tc._layout_chat = true
+	tc._layout(canvas)
+	ok("телефон в сети, товарищей %d: ряд меню там же, где в одиночной игре" % HUD.TEAM_MAX,
+			is_equal_approx(tc.btn_center["inv"].y, solo_y),
+			"I на y=%.0f, в одиночной игре %.0f" % [tc.btn_center["inv"].y, solo_y])
+	var row_bottom: float = 0.0
+	for id in ["q", "fw", "v", "g", "chat"]:
+		row_bottom = maxf(row_bottom, tc.btn_center[id].y + float(tc.btn_radius[id]))
+	var fight_top: float = INF
+	for id in ["jump", "run", "e", "build"]:
+		fight_top = minf(fight_top, tc.btn_center[id].y - float(tc.btn_radius[id]))
+	ok("и ряд «импульс, ракета, укрытие, G, чат» целиком выше ряда боя", row_bottom <= fight_top + 0.5,
+			"низ ряда %.0f, верх ряда боя %.0f" % [row_bottom, fight_top])
+	# Нижняя треть — место HUD: цель с кнопкой «?», плашка, хотбар. Ряд Q с чатом тянется
+	# до середины экрана: зайди он в треть, круг «чата» сел бы на «?». Выше миникарты и
+	# суток телефона колонка при этом не поднимается.
+	var grab_bottom: float = tc.btn_center["chat"].y + float(tc.btn_radius["chat"]) * TouchControls.BTN_GRAB
+	var menu_top: float = tc.btn_center["inv"].y - float(tc.btn_radius["inv"])
+	ok("ряд Q с захватом пальца не заходит в нижнюю треть (место цели и «?»), ряд меню — не выше суток",
+			grab_bottom <= canvas.y * HUD.TOUCH_BAND + 0.5 and menu_top >= HUD.touch_strip_bottom() * UI.ui_scale,
+			"низ захвата %.0f, треть с %.0f; верх меню %.0f, сутки до %.0f" % [grab_bottom,
+			canvas.y * HUD.TOUCH_BAND, menu_top, HUD.touch_strip_bottom() * UI.ui_scale])
+	tc.force_team_rows = 0
+	tc._layout_team = 0
 
 
 ## Круги меню и Q/V/G не садятся на плашку команды. Прямоугольник — HUD.team_plate_rect
