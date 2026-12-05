@@ -34,7 +34,7 @@ func run() -> void:
 	var panel: InventoryPanel = UI.panel
 	panel.focus_recipe(IDs.I.COPPER_INGOT)
 	var row: int = panel._recipes("hand").find(rec) - panel.scroll
-	ok("строка слитка видна", row >= 0 and row < panel.RECIPE_ROWS)
+	ok("строка слитка видна", row >= 0 and row < panel.recipe_rows())
 	var pos := panel.get_global_transform_with_canvas() * panel._recipe_row_rect(row).get_center()
 	for down in [true, false]:
 		var ev := InputEventMouseButton.new()

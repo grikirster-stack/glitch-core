@@ -785,44 +785,70 @@ func _t_long_note(hud: HUD) -> void:
 func _t_panels() -> void:
 	var s0: float = UI.ui_scale
 	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var room: Rect2 = UI.window_room()
 	var bad: Array = []
-	var worst: float = 99.0
 	for s in UI.SCALES:
 		UI.set_ui_scale(s, false)
-		for pair in [["инвентарь", UI.panel, InventoryPanel.PANEL],
-				["журнал", UI.journal, Vector2(JournalPanel.W, JournalPanel.H)]]:
+		# Окна на весь экран: прямоугольник окна — в месте под окно, не меньше своей наименьшей
+		# раскладки и занимает это место целиком (или упёрся в свой наибольший размер).
+		for pair in _windows():
 			var c: Control = pair[1]
-			var d: Vector2 = pair[2]
-			var shown: Vector2 = d * c.scale.x * UI.ui_scale   # px холста на экране
-			worst = minf(worst, c.scale.x * UI.ui_scale)
-			if shown.x > vp.x - 2.0 * UI.PANEL_MARGIN + 0.5 or shown.y > vp.y + 0.5:
-				bad.append("%s при %s: панель %s на холсте %s" % [pair[0], UI.scale_text(s), str(shown), str(vp)])
-			if c.size.x * c.scale.x * UI.ui_scale < vp.x - 1.0:
+			var k: float = c.scale.x * UI.ui_scale   # px холста на px окна
+			var rect: Rect2 = Rect2(c._panel_pos() * k, c._panel_size() * k)
+			var least: Vector2 = pair[2]
+			var most: Vector2 = pair[3]
+			if not room.grow(1.5).encloses(rect):
+				bad.append("%s при %s: окно %s вне места %s" % [pair[0], UI.scale_text(s), str(rect), str(room)])
+			if c._panel_size().x < least.x - 0.5 or c._panel_size().y < least.y - 0.5:
+				bad.append("%s при %s: окно %s меньше раскладки %s" % [pair[0], UI.scale_text(s), str(c._panel_size()), str(least)])
+			var full_x: bool = rect.size.x >= room.size.x - 2.0 * k or c._panel_size().x >= most.x - 1.0
+			var full_y: bool = rect.size.y >= room.size.y - 2.0 * k or c._panel_size().y >= most.y - 1.0
+			if not full_x or not full_y:
+				bad.append("%s при %s: окно %s не занимает место %s" % [pair[0], UI.scale_text(s), str(rect), str(room)])
+			if c.size.x * k < vp.x - 1.0:
 				bad.append("%s при %s: Control не закрывает холст" % [pair[0], UI.scale_text(s)])
 		var pause_w: float = (PauseMenu.COL_W + 40.0) * UI.pause.scale.x
 		if pause_w > vp.x or PauseMenu.DESIGN_H * UI.pause.scale.x > vp.y:
 			bad.append("пауза при %s: %.0f × %.0f на холсте %s" % [UI.scale_text(s), pause_w,
 					PauseMenu.DESIGN_H * UI.pause.scale.x, str(vp)])
-	# Достигнутый коэффициент панелей на эмулированных холстах при 250 % (воспроизводимо:
+	# Достигнутый коэффициент окон на эмулированных холстах телефона при 250 % (воспроизводимо:
 	# окно headless 64×64, холст у него свой).
 	UI.set_ui_scale(2.5, false)
-	var narrow: bool = true
+	var fits: bool = true
+	var grew: bool = true
 	for canvas in CANVASES:
-		var f_inv: float = UI.panel_scale(InventoryPanel.PANEL, canvas)
-		var f_jrn: float = UI.panel_scale(Vector2(JournalPanel.W, JournalPanel.H), canvas)
+		var place: Vector2 = UI.window_room(canvas).size
+		var least: Vector2 = InventoryPanel.min_size(place, true)
+		var f_inv: float = UI.window_scale(least, canvas)
+		var f_jrn: float = UI.window_scale(JournalPanel.min_size(place, true), canvas)
 		var ppm: float = UI.px_per_mm(int(PHONE[1]), PHONE[2], canvas)
-		print("  ЗАМЕР: холст %s, 250 %%: панель инвентаря ×%.2f (%.0f × %.0f px), журнал ×%.2f; "
-				% [str(canvas), f_inv, InventoryPanel.PANEL.x * f_inv, InventoryPanel.PANEL.y * f_inv, f_jrn]
-				+ "на 6,1″ шрифты панели: FONT.small %.2f мм, FONT.body %.2f мм" % [
+		print("  ЗАМЕР: холст %s, 250 %%: рюкзак ×%.2f (раскладка %.0f × %.0f), журнал ×%.2f; "
+				% [str(canvas), f_inv, least.x, least.y, f_jrn]
+				+ "на 6,1″ шрифты окна: FONT.small %.2f мм, FONT.body %.2f мм" % [
 				UI.size_mm(float(UI.FONT["small"]), f_inv, ppm), UI.size_mm(float(UI.FONT["body"]), f_inv, ppm)])
-		narrow = narrow and f_inv <= 2.5 + 0.001 \
-				and InventoryPanel.PANEL.x * f_inv <= canvas.x - 2.0 * UI.PANEL_MARGIN + 0.5 \
-				and InventoryPanel.PANEL.y * f_inv <= canvas.y + 0.5
+		fits = fits and f_inv <= 2.5 + 0.001 and least.x * f_inv <= place.x + 0.5 and least.y * f_inv <= place.y + 0.5
+		# Телефон лёжа: раскладка ниже прежней 820×540, поэтому окно крупнее прежних ×1,30 —
+		# не меньше ×1,45 на 16:9 и ×1,7 на вытянутом экране.
+		grew = grew and (place.y > place.x or f_inv >= (1.7 if place.x > place.y * 2.0 else 1.45))
 	UI.set_ui_scale(s0, false)
-	_ok("панели (инвентарь, журнал, пауза) при каждом коэффициенте влезают в экран целиком",
+	_ok("окна (рюкзак, журнал, схемы, склад, нейрон) при каждом коэффициенте занимают место под окно целиком и не вылезают; пауза влезает",
 			bad.is_empty(), "\n       ".join(bad.slice(0, 6)))
-	_ok("панель инвентаря при 250 % на холстах 1280×720 и 1560×720 — не больше коэффициента интерфейса, "
-			+ "в экране целиком", narrow)
+	_ok("рюкзак при 250 % на холстах телефона — не больше коэффициента интерфейса и в экране целиком", fits)
+	_ok("рюкзак на телефоне лёжа крупнее прежних ×1,30: не меньше ×1,45 на 16:9 и ×1,7 на вытянутом экране", grew)
+
+
+## Окна на весь экран: [имя, окно, наименьшая раскладка, наибольший размер].
+func _windows() -> Array:
+	var place: Vector2 = UI.window_room().size
+	var touch: bool = UI.touch_on
+	var tall: bool = place.y > place.x * 1.1
+	return [
+		["рюкзак", UI.panel, InventoryPanel.min_size(place, touch), InventoryPanel.MAX_SIZE[InventoryPanel.lay_for(place, touch)]],
+		["журнал", UI.journal, JournalPanel.min_size(place, touch), JournalPanel.MAX_TALL if tall else JournalPanel.MAX_COLS],
+		["тетрадь схем", UI.schemes, SchemeBook.min_size(place, touch), SchemeBook.MAX_TALL if tall else SchemeBook.MAX_COLS],
+		["склад", UI.storage, StoragePanel.min_size(place, touch), StoragePanel.MAX_TALL if tall else StoragePanel.MAX_COLS],
+		["нейрон", UI.neuron, NeuronPanel.min_size(place, touch), NeuronPanel.MAX_TALL if tall else NeuronPanel.MAX_COLS],
+	]
 
 # --------------------------------------------------------------------------- шрифты
 

@@ -288,8 +288,7 @@ func _t_craft() -> void:
 		# constructor»: выплавка меди на клик не работала.
 		var ing_before: int = player.inv.count_of(IDs.I.COPPER_INGOT)
 		panel.scroll = 0
-		var pp: Vector2 = panel._panel_pos()
-		panel._click(pp + Vector2(390, 126), false)
+		panel._click(panel._recipe_row_rect(0).position + Vector2(10, 10), false)
 		var ing_after: int = player.inv.count_of(IDs.I.COPPER_INGOT)
 		_ok("клик по рецепту крафтит и не падает", ing_after > ing_before,
 				"до %d, после %d" % [ing_before, ing_after])

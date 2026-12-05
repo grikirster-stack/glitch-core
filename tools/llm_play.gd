@@ -923,7 +923,7 @@ func _panel_status() -> Dictionary:
 		panel._count_inventory()
 		var recipes: Array = panel._recipes(panel.STATIONS[panel.station_tab])
 		var first := mini(panel.scroll, panel._max_scroll())
-		for i in range(first, mini(first + panel.RECIPE_ROWS, recipes.size())):
+		for i in range(first, mini(first + panel.recipe_rows(), recipes.size())):
 			var rec: Dictionary = recipes[i]
 			var center: Vector2 = panel.get_global_transform_with_canvas() * panel._recipe_row_rect(i - first).get_center()
 			rows.append({"item": rec.out, "name": _item_name(rec.out), "status": panel._recipe_code(rec),

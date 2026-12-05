@@ -4,15 +4,18 @@ extends ScenarioBase
 ## Панель рисует каждую подпись через _text(): при включённом text_audit туда
 ## пишется прямоугольник «чернил» строки (ширина — Font.get_string_size) и рамка,
 ## в которую строка обязана влезть (строка рецепта, кнопка, вкладка, подсказка).
-## Проверяем на 1280×720 и 960×540 (размер панели задаётся явно),
-## на всех вкладках, с сундуком тайника с самым длинным именем, с наведением
-## на рецепты и ячейки:
+## Окно занимает весь экран и раскладывается под него, поэтому проверяем четыре экрана
+## (холст подставляется через UI.force_canvas): монитор 16:9 и 4:3 с мышью, телефон
+## лёжа и экран стоя с пальцем. На каждом — с сундуком тайника с самым длинным именем
+## и без сундука, с наведением на рецепты и ячейки:
 ##  * каждая подпись внутри своей рамки и внутри панели;
 ##  * никакие две подписи не налезают друг на друга (кроме подсказки поверх);
 ##  * подсказка целиком на экране.
 ## Счётчик деталей релея с панели снят (#169). На его месте — семь дуг (#175).
 
-const SIZES: Array = [Vector2(1280, 720), Vector2(960, 540)]
+## Холст и способ управления: [px холста, палец, подпись].
+const SCREENS: Array = [[Vector2(1280, 720), false, "монитор 16:9"], [Vector2(1280, 960), false, "монитор 4:3"],
+		[Vector2(1600, 720), true, "телефон лёжа"], [Vector2(1280, 2844), true, "экран стоя"]]
 
 var panel: InventoryPanel = null
 var fails: Array = []
@@ -45,32 +48,82 @@ func run() -> void:
 	ok("на панели семь дуг, счётчика деталей нет", panel.has_method("_draw_goal")
 			and not panel.has_method("_goal_cells"))
 
-	for sz in SIZES:
-		panel.size = sz
-		for tab in InventoryPanel.TABS.size():
-			panel.station_tab = tab
+	var touch0: bool = UI.touch_on
+	var lays: Array = []
+	for screen in SCREENS:
+		UI.touch_on = bool(screen[1])
+		UI.force_canvas = screen[0]
+		for with_chest in [true, false]:
+			if with_chest:
+				panel.open_chest(player, best)
+			else:
+				panel.open(player)
 			panel.scroll = 0
-			for hover in _hovers():
-				await _audit("%dx%d, вкладка %d, мышь %s" % [int(sz.x), int(sz.y), tab, str(hover)], hover)
-	ok("все подписи внутри своих рамок и панели (1280×720 и 960×540)", fails.is_empty(),
-			"подписей %d, обрезано с «…» %d; %s" % [checked, cut, "; ".join(fails.slice(0, 4))])
+			if not lays.has(panel.lay()):
+				lays.append(panel.lay())
+			# Окно — в месте под окно и занимает его (или упёрлось в свой наибольший размер).
+			var k: float = panel.scale.x * UI.ui_scale
+			var win: Rect2 = Rect2(panel._panel_pos() * k, panel._panel_size() * k)
+			var room: Rect2 = UI.window_room()
+			var most: Vector2 = InventoryPanel.MAX_SIZE[panel.lay()]
+			if not room.grow(1.5).encloses(win) \
+					or (win.size.x < room.size.x - 2.0 * k and panel._panel_size().x < most.x - 1.0) \
+					or (win.size.y < room.size.y - 2.0 * k and panel._panel_size().y < most.y - 1.0):
+				fails.append("%s: окно %s не занимает место %s" % [screen[2], str(win), str(room)])
+			_geometry("%s%s" % [screen[2], ", сундук" if with_chest else ""], with_chest)
+			for hover in _hovers(with_chest):
+				await _audit("%s%s, мышь %s" % [screen[2], ", сундук" if with_chest else "", str(hover)], hover)
+	UI.force_canvas = Vector2.ZERO
+	UI.touch_on = touch0
+	ok("три раскладки: ПК, телефон лёжа, экран стоя", lays.size() == 3, str(lays))
+	ok("окно на весь экран, подписи в своих рамках, ячейки и кнопки не налезают друг на друга (4 экрана)",
+			fails.is_empty(), "подписей %d, обрезано с «…» %d; %s" % [checked, cut, "; ".join(fails.slice(0, 4))])
 	# Обрезка — запасной вариант; что обрезалось, печатаем для глаз.
 	print("  обрезано с «…» (разных строк %d): %s" % [cut_texts.size(), " | ".join(cut_texts)])
 
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.close()
 	await wait(0.1)
 	finish()
 
 
+## Ячейки, кнопки и строки рецептов: внутри окна и не пересекаются друг с другом.
+func _geometry(label: String, with_chest: bool) -> void:
+	var win: Rect2 = Rect2(panel._panel_pos(), panel._panel_size()).grow(0.5)
+	var rects: Array = []
+	for i in player.inv.size:
+		if panel._inv_slot_hit(i):
+			rects.append(["ячейка %d" % i, panel._inv_slot_rect(i)])
+	if with_chest:
+		for i in Chest.CAP:
+			rects.append(["сундук %d" % i, panel._chest_slot_rect(i)])
+		for pair in [["забрать", panel._take_all_rect()], ["сложить", panel._put_all_rect()],
+				["метка", panel._mark_rect()], ["переложить", panel._move_rect()]]:
+			if (pair[1] as Rect2).has_area():
+				rects.append(pair)
+	for pair in [["осмотр", panel._inspect_rect()], ["закрыть", panel._close_rect()]]:
+		if (pair[1] as Rect2).has_area():
+			rects.append(pair)
+	for row in panel.recipe_rows():
+		rects.append(["рецепт %d" % row, panel._recipe_row_rect(row)])
+	for i in rects.size():
+		var a: Rect2 = rects[i][1]
+		if not win.encloses(a):
+			fails.append("%s: «%s» за краем окна (%s)" % [label, rects[i][0], str(a)])
+		for j in range(i + 1, rects.size()):
+			if a.intersection(rects[j][1]).get_area() > 1.0:
+				fails.append("%s: «%s» налезает на «%s»" % [label, rects[i][0], rects[j][0]])
+
+
 ## Куда навести мышь: никуда, первая и последняя строка рецепта,
 ## ячейка сундука, правый нижний угол инвентаря.
-func _hovers() -> Array:
+func _hovers(with_chest: bool) -> Array:
 	var out: Array = [Vector2(-1, -1)]
-	out.append(panel._recipe_row_rect(0).position + Vector2(60, 12))
-	out.append(panel._recipe_row_rect(InventoryPanel.RECIPE_ROWS - 1).end - Vector2(20, 8))
-	out.append(panel._chest_slot_rect(0).get_center())
-	out.append(panel._inv_slot_rect(player.inv.size - 1).get_center())
+	if panel.recipe_rows() > 0:
+		out.append(panel._recipe_row_rect(0).position + Vector2(60, 12))
+		out.append(panel._recipe_row_rect(panel.recipe_rows() - 1).end - Vector2(20, 8))
+	if with_chest:
+		out.append(panel._chest_slot_rect(0).get_center())
+	out.append(panel._inv_slot_rect(0).get_center())
 	return out
 
 
@@ -85,7 +138,7 @@ func _audit(label: String, mouse: Vector2) -> void:
 	if entries.is_empty():
 		fails.append("%s: панель ничего не нарисовала" % label)
 		return
-	var prect: Rect2 = Rect2(panel._panel_pos(), InventoryPanel.PANEL).grow(0.5)
+	var prect: Rect2 = Rect2(panel._panel_pos(), panel._panel_size()).grow(0.5)
 	var screen: Rect2 = Rect2(Vector2.ZERO, panel.size).grow(0.5)
 	var body: Array = []
 	for e in entries:

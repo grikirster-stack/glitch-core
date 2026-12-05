@@ -8,9 +8,17 @@ extends Control
 ## Состояние — из Game.voyage (у клиента — кадр ROCKET), кнопки — команды Voyage.
 ## Открытое окно блокирует ввод в мир, как инвентарь (UI.blocking()).
 
-const W: float = 560.0
-const H: float = 500.0
-const ROW: float = 38.0
+## Наименьшая раскладка: ПК, телефон лёжа (ниже — зато крупнее), экран стоя. Окно занимает
+## весь экран (UI.place_window): лёжа — груз слева, цель и кнопка справа; стоя — колонкой.
+const MIN_DESK: Vector2 = Vector2(760, 420)
+const MIN_WIDE: Vector2 = Vector2(760, 360)
+const MIN_TALL: Vector2 = Vector2(520, 620)
+## Шире и выше окно не растягивается — излишек уходит в поля.
+const MAX_COLS: Vector2 = Vector2(1040, 620)
+const MAX_TALL: Vector2 = Vector2(640, 980)
+## Строка груза: от и до (зависит от того, сколько строк и места).
+const ROW_MIN: float = 30.0
+const ROW_MAX: float = 52.0
 const ICON: float = 30.0
 const C_BG: Color = Color(0.07, 0.08, 0.11, 0.96)
 const C_EDGE: Color = Color(0.95, 0.62, 0.32, 0.9)
@@ -62,24 +70,77 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## Наименьший размер окна для места room (px холста): по нему UI подбирает коэффициент.
+static func min_size(room: Vector2, touch: bool) -> Vector2:
+	if room.y > room.x * 1.1:
+		return MIN_TALL
+	return MIN_WIDE if touch else MIN_DESK
+
+
+## Раскладка: окно, блок груза и блок цели с кнопкой (координаты окна).
+var _pr: Rect2 = Rect2(Vector2.ZERO, MIN_DESK)
+var _cargo: Rect2 = Rect2()
+var _side: Rect2 = Rect2()
+var _tall: bool = false
+var _lay_key: Array = []
+
+
+func _layout() -> void:
+	var key: Array = [size, scale.x * UI.ui_scale, UI.touch_on]
+	if key == _lay_key:
+		return
+	_lay_key = key
+	var room: Vector2 = UI.window_room().size
+	_tall = room.y > room.x * 1.1
+	_pr = UI.window_rect(self, MAX_TALL if _tall else MAX_COLS)
+	_pr.size = _pr.size.max(min_size(room, UI.touch_on))
+	var o: Vector2 = _pr.position
+	var top: float = o.y + 58.0
+	var bottom: float = o.y + _pr.size.y - 30.0
+	if _tall:
+		# Стоя: цель сверху, груз посередине, кнопка внизу.
+		_side = Rect2(o.x + 16.0, top, _pr.size.x - 32.0, bottom - top)
+		_cargo = Rect2(o.x + 16.0, top + 100.0, _pr.size.x - 32.0, bottom - top - 100.0 - 118.0)
+	else:
+		var cw: float = floorf((_pr.size.x - 32.0 - 24.0) * 0.58)
+		_cargo = Rect2(o.x + 16.0, top, cw, bottom - top)
+		_side = Rect2(_cargo.end.x + 24.0, top, _pr.size.x - 32.0 - 24.0 - cw, bottom - top)
+
+
 func _o() -> Vector2:
-	return Vector2((size.x - W) * 0.5, (size.y - H) * 0.5)
+	_layout()
+	return _pr.position
+
+
+func _panel_pos() -> Vector2:
+	return _o()
+
+
+func _panel_size() -> Vector2:
+	_layout()
+	return _pr.size
 
 
 func close_rect() -> Rect2:
-	return Rect2(_o() + Vector2(W - 44.0, 8.0), Vector2(36.0, 36.0))
+	var s: Vector2 = Vector2(48.0, 44.0) if UI.touch_on else Vector2(36.0, 36.0)
+	return Rect2(_o() + Vector2(_pr.size.x - 12.0 - s.x, 7.0), s)
 
 
+## Стрелки выбора края — по краям блока цели, в его верхней строке.
 func prev_rect() -> Rect2:
-	return Rect2(_o() + Vector2(16.0, 52.0), Vector2(44.0, 40.0))
+	_layout()
+	return Rect2(_side.position, Vector2(44.0, 44.0))
 
 
 func next_rect() -> Rect2:
-	return Rect2(_o() + Vector2(W - 60.0, 52.0), Vector2(44.0, 40.0))
+	_layout()
+	return Rect2(Vector2(_side.end.x - 44.0, _side.position.y), Vector2(44.0, 44.0))
 
 
+## Большая кнопка — внизу блока цели, во всю его ширину.
 func build_rect() -> Rect2:
-	return Rect2(_o() + Vector2(90.0, H - 76.0), Vector2(W - 180.0, 50.0))
+	_layout()
+	return Rect2(Vector2(_side.position.x, _side.end.y - 56.0), Vector2(_side.size.x, 56.0))
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -131,19 +192,23 @@ func _draw() -> void:
 	var v = Game.voyage
 	if v == null:
 		return
-	var o: Vector2 = _o()
+	_layout()
+	var o: Vector2 = _pr.position
 	var font: Font = ThemeDB.fallback_font
 	var fb: int = UI.FONT["body"]
 	var fs: int = UI.FONT["small"]
-	draw_rect(Rect2(o, Vector2(W, H)), C_BG)
-	draw_rect(Rect2(o, Vector2(W, H)), C_EDGE, false, 2.0)
-	draw_string(font, o + Vector2(16, 32), "СКЛАД — груз для котолёта", HORIZONTAL_ALIGNMENT_LEFT, -1,
-			UI.FONT["title"] - 6, C_TEXT)
+	# Окно на весь экран: мир за ним гаснет, чтобы узкие поля по краям не отвлекали.
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.6))
+	draw_rect(_pr, Color(C_BG, 1.0))
+	draw_rect(_pr, C_EDGE, false, 2.0)
 	var cr: Rect2 = close_rect()
+	draw_string(font, o + Vector2(16, 36), "СКЛАД — груз для котолёта", HORIZONTAL_ALIGNMENT_LEFT,
+			cr.position.x - o.x - 28.0, UI.FONT["title"] - 6, C_TEXT)
 	draw_rect(cr, Color(0.16, 0.14, 0.12))
 	draw_rect(cr, C_EDGE, false, 1.0)
-	draw_line(cr.position + Vector2(10, 10), cr.end - Vector2(10, 10), C_TEXT, 3.0)
-	draw_line(Vector2(cr.end.x - 10, cr.position.y + 10), Vector2(cr.position.x + 10, cr.end.y - 10), C_TEXT, 3.0)
+	var cc: Vector2 = cr.get_center()
+	draw_line(cc - Vector2(8, 8), cc + Vector2(8, 8), C_TEXT, 3.0)
+	draw_line(cc + Vector2(8, -8), cc + Vector2(-8, 8), C_TEXT, 3.0)
 	# Куда летим.
 	var tb: String = v.target_biome()
 	for r in [prev_rect(), next_rect()]:
@@ -151,35 +216,52 @@ func _draw() -> void:
 		draw_rect(r, C_EDGE, false, 1.0)
 	_arrow(prev_rect(), -1)
 	_arrow(next_rect(), 1)
-	var mid: Rect2 = Rect2(prev_rect().end.x + 8.0, prev_rect().position.y, next_rect().position.x - prev_rect().end.x - 16.0, 40.0)
+	var mid: Rect2 = Rect2(prev_rect().end.x + 10.0, prev_rect().position.y, next_rect().position.x - prev_rect().end.x - 20.0, 44.0)
 	if tb != "":
-		draw_rect(Rect2(mid.position + Vector2(0, 8), Vector2(24, 24)), Biomes.COLORS.get(tb, Color.WHITE))
-		draw_string(font, mid.position + Vector2(32, 22), "Летим в «%s»%s" % [Biomes.name_of(tb),
-				"  (маршрут открыт)" if v.visited.has(tb) else ""], HORIZONTAL_ALIGNMENT_LEFT, mid.size.x - 32, fb, C_TEXT)
-		draw_string(font, mid.position + Vector2(32, 38), String(Biomes.BLURBS.get(tb, "")),
-				HORIZONTAL_ALIGNMENT_LEFT, mid.size.x - 32, fs, C_DIM)
+		draw_rect(Rect2(mid.position + Vector2(0, 10), Vector2(24, 24)), Biomes.COLORS.get(tb, Color.WHITE))
+		draw_string(font, mid.position + Vector2(32, 28), "Летим в «%s»" % Biomes.name_of(tb),
+				HORIZONTAL_ALIGNMENT_LEFT, mid.size.x - 32, fb, C_TEXT)
+		# Что там — под стрелками, во всю ширину блока и с переносом: в строке между
+		# стрелками длинное описание обрезалось.
+		var blurb: String = "Там: %s." % String(Biomes.BLURBS.get(tb, ""))
+		if v.visited.has(tb):
+			blurb = "Маршрут открыт. " + blurb
+		draw_multiline_string(font, Vector2(_side.position.x, mid.end.y + 22.0), blurb, HORIZONTAL_ALIGNMENT_LEFT,
+				_side.size.x, fs, 3, C_DIM)
 	else:
-		draw_string(font, mid.position + Vector2(0, 26), "Лететь пока некуда", HORIZONTAL_ALIGNMENT_LEFT, -1, fb, C_DIM)
-	# Груз.
-	var y: float = o.y + 104.0
+		draw_string(font, mid.position + Vector2(0, 28), "Лететь пока некуда", HORIZONTAL_ALIGNMENT_LEFT, mid.size.x, fb, C_DIM)
+	# Груз: строки делят высоту блока, но не выше ROW_MAX.
 	var ids: Array = v.cargo_need.keys()
+	var row: float = clampf(floorf(_cargo.size.y / float(maxi(ids.size(), 1))), ROW_MIN, ROW_MAX)
+	var icon: float = minf(ICON + (4.0 if row >= 44.0 else 0.0), row - 6.0)
+	var x: float = _cargo.position.x
+	var cw: float = _cargo.size.x
+	var count_w: float = 104.0
+	# Имени — столько, сколько просит самое длинное (не больше 70 % места), полоске — остальное:
+	# при равных долях «Железная руда» обрезалась на узком экране.
+	var name_w: float = 0.0
+	for id in ids:
+		name_w = maxf(name_w, font.get_string_size(DB.item_name(int(id)), HORIZONTAL_ALIGNMENT_LEFT, -1, fb).x + 6.0)
+	name_w = minf(name_w, floorf((cw - icon - 12.0 - count_w - 16.0) * 0.7))
+	var y: float = _cargo.position.y
 	for id in ids:
 		var need: int = int(v.cargo_need[id])
 		var have: int = mini(int(v.cargo_have.get(id, 0)), need)
 		var done: bool = have >= need
+		var mid_y: float = y + floorf(row * 0.5)
 		var tex: ImageTexture = DB.item_texture(int(id))
 		if tex:
-			draw_texture_rect(tex, Rect2(Vector2(o.x + 20.0, y + 2.0), Vector2(ICON, ICON)), false)
-		draw_string(font, Vector2(o.x + 60.0, y + 24.0), DB.item_name(int(id)), HORIZONTAL_ALIGNMENT_LEFT, 200, fb,
+			draw_texture_rect(tex, Rect2(Vector2(x + 2.0, mid_y - floorf(icon * 0.5)), Vector2(icon, icon)), false)
+		draw_string(font, Vector2(x + icon + 12.0, mid_y + 7.0), DB.item_name(int(id)), HORIZONTAL_ALIGNMENT_LEFT, name_w, fb,
 				C_OK if done else C_TEXT)
-		var bar: Rect2 = Rect2(o.x + 270.0, y + 10.0, 170.0, 14.0)
+		var bar: Rect2 = Rect2(x + icon + 12.0 + name_w + 8.0, mid_y - 7.0, cw - icon - 12.0 - name_w - 8.0 - count_w - 8.0, 14.0)
 		draw_rect(bar, Color(0.18, 0.17, 0.16))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(have) / float(maxi(need, 1)), bar.size.y)),
 				C_OK if done else C_BAR)
-		draw_string(font, Vector2(o.x + 450.0, y + 24.0), ("✓ " if done else "") + "%d / %d" % [have, need],
-				HORIZONTAL_ALIGNMENT_LEFT, 96, fb, C_OK if done else C_TEXT)
-		y += ROW
-	# Кнопка и подсказка.
+		draw_string(font, Vector2(x + cw - count_w, mid_y + 7.0), ("✓ " if done else "") + "%d / %d" % [have, need],
+				HORIZONTAL_ALIGNMENT_RIGHT, count_w, fb, C_OK if done else C_TEXT)
+		y += row
+	# Кнопка и подсказка над ней.
 	var br: Rect2 = build_rect()
 	var can: bool = bool(v.cargo_ready) and not v.is_loaded()
 	var caption: String = "ЗАГРУЗИТЬ КОТОЛЁТ!" if v.rocket_cell.x >= 0 else "ПОСТРОИТЬ КОТОЛЁТ!"
@@ -194,12 +276,16 @@ func _draw() -> void:
 		hint = hint.replace("[E]", "кнопка E")
 	draw_rect(br, C_BTN if can else C_BTN_OFF)
 	draw_rect(br, Color(1, 1, 1, 0.5) if can else Color(1, 1, 1, 0.15), false, 2.0)
-	draw_string(font, br.position + Vector2(0, 33), caption, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, fb + 2,
-			Color.WHITE if can else C_DIM)
-	draw_string(font, Vector2(o.x + 16.0, br.position.y - 10.0), note if note != "" else hint,
-			HORIZONTAL_ALIGNMENT_LEFT, W - 32.0, fs, Color(1.0, 0.85, 0.55) if note != "" else C_DIM)
-	draw_string(font, o + Vector2(16, H - 8), "Тап по стрелкам — куда летим   × — закрыть" if UI.touch_on
-			else "ЛКМ по стрелкам — куда летим   E/ESC — закрыть", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_DIM)
+	draw_string(font, br.position + Vector2(0, floorf(br.size.y * 0.5) + 7.0), caption, HORIZONTAL_ALIGNMENT_CENTER, br.size.x,
+			fb + 2, Color.WHITE if can else C_DIM)
+	# Подсказка — столько строк, сколько нужно при этой ширине (до четырёх), над кнопкой.
+	var said: String = note if note != "" else hint
+	var lines: int = clampi(int(ceil(font.get_multiline_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, br.size.x, fs).y
+			/ font.get_height(fs) - 0.05)), 1, 4)
+	draw_multiline_string(font, Vector2(br.position.x, br.position.y - 12.0 - float(lines - 1) * font.get_height(fs)), said,
+			HORIZONTAL_ALIGNMENT_LEFT, br.size.x, fs, lines, Color(1.0, 0.85, 0.55) if note != "" else C_DIM)
+	draw_string(font, o + Vector2(16, _pr.size.y - 9), "Тап по стрелкам — куда летим   × — закрыть" if UI.touch_on
+			else "ЛКМ по стрелкам — куда летим   E/ESC — закрыть", HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, fs, C_DIM)
 
 
 func _arrow(r: Rect2, dir: int) -> void:

@@ -121,6 +121,20 @@ func _run() -> void:
 		await _shot("backpack", hud)
 		ui.toggle_inventory()
 
+	# 4а. Сундук: открыт рядом с героем, в нём несколько стопок.
+	if _want("chest"):
+		var world: Node = root.get_node("World")
+		var cell: Vector2i = world.world_to_cell(p.global_position) + Vector2i(2, 0)
+		world.set_tile(cell.x, cell.y, IDs.T.AIR)
+		var machine_base = load("res://scripts/machines/machine_base.gd")
+		if machine_base.place_machine("Chest", cell):
+			var box = world.machines[cell]
+			for e in [[IDs.I.COAL, 30], [IDs.I.STONE, 64], [IDs.I.LOG, 18], [IDs.I.LAMP, 2], [IDs.I.COPPER_INGOT, 9]]:
+				box.receive_item(int(e[0]), int(e[1]))
+			ui.open_chest(box)
+			await _shot("chest", hud)
+			ui.get("panel").close()
+
 	# 5. Дневник: все главы прочитаны, открыта самая длинная.
 	if _want("journal"):
 		var longest: int = 0
@@ -146,7 +160,26 @@ func _run() -> void:
 		await _shot("schemes", hud)
 		ui.toggle_schemes()
 
-	# Окно склада не снимаем: без доски склада рядом оно само закрывается (StoragePanel._process).
+	# 6а. Склад и нейрон: окна живут, пока герой рядом с их постройкой, — ставим её у ног.
+	if _want("storage") or _want("neuron"):
+		var world2: Node = root.get_node("World")
+		var base2 = load("res://scripts/machines/machine_base.gd")
+		var here: Vector2i = world2.world_to_cell(p.global_position)
+		if _want("storage"):
+			var bc: Vector2i = here + Vector2i(-2, 0)
+			world2.set_tile(bc.x, bc.y, IDs.T.AIR)
+			if base2.place_machine("Storage", bc):
+				await _frames(40)   # склад находит доску на своём такте
+				ui.open_storage()
+				await _shot("storage", hud)
+				ui.get("storage").close()
+		if _want("neuron"):
+			var nc: Vector2i = here + Vector2i(1, -1)
+			world2.set_tile(nc.x, nc.y, IDs.T.AIR)
+			if base2.place_machine("Neuron", nc):
+				ui.open_neuron(world2.machines[nc])
+				await _shot("neuron", hud)
+				ui.get("neuron").close()
 
 	# 7. Пауза и навыки.
 	if _want("pause") or _want("skills"):
@@ -205,12 +238,13 @@ func _write_sizes(ui: Node) -> void:
 	var schemes: Node = ui.get("schemes")
 	var storage: Node = ui.get("storage")
 	var pause: Node = ui.get("pause")
+	# Окна на весь экран сами знают свой коэффициент: scale узла × «Размер интерфейса».
 	var panels: Array = [
 		["HUD", ui_scale],
-		["рюкзак", ui.panel_scale(inv_panel.PANEL)],
-		["дневник", ui.panel_scale(Vector2(journal.W, journal.H))],
-		["тетрадь схем", ui.panel_scale(Vector2(schemes.W, schemes.H))],
-		["склад", ui.panel_scale(Vector2(storage.W, storage.H))],
+		["рюкзак", float(inv_panel.scale.x) * ui_scale],
+		["дневник", float(journal.scale.x) * ui_scale],
+		["тетрадь схем", float(schemes.scale.x) * ui_scale],
+		["склад", float(storage.scale.x) * ui_scale],
 		["пауза", ui.panel_scale(Vector2(pause.COL_W + 40.0, pause.DESIGN_H))],
 	]
 	var fonts: Dictionary = ui.FONT
