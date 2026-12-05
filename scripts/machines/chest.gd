@@ -7,6 +7,14 @@ const CAP: int = 24
 var slots: Array[ItemStack] = []
 ## Кто поставил. -1 — ещё ничей (свой для просящего перенос метки). Чужой uid отказывает.
 var owner_uid: int = -1
+## Клиент: пуст ли сундук по слову хоста — 0 не сказано (хост прежней сборки), FILL_EMPTY
+## или FILL_SOME. Содержимое клиенту идёт, только пока сундук открыт (InvOps), а подсказке
+## и кнопке «Забрать» надо знать это всегда: ящик запроса наполняет червь, сундук — тележка.
+## Без этого на телефоне в сети кнопка «Забрать» горела у ящика с грузом, а тап по ней
+## отвечал «сундук не пуст».
+const FILL_EMPTY: int = 1
+const FILL_SOME: int = 2
+var net_fill: int = 0
 
 
 func _init() -> void:
@@ -49,6 +57,17 @@ func take_any(filter: int = IDs.I.NONE, accepts: Callable = Callable()) -> int:
 		queue_redraw()
 		return id
 	return IDs.I.NONE
+
+
+## Пуст ли сундук (ни одного предмета). У клиента — по слову хоста, если оно пришло:
+## свои ячейки закрытого сундука у него устаревают.
+func is_empty() -> bool:
+	if net_fill != 0 and Net.is_client():
+		return net_fill == FILL_EMPTY
+	for s in slots:
+		if not s.is_empty():
+			return false
+	return true
 
 
 func _draw() -> void:
@@ -104,7 +123,8 @@ func load_state(d: Dictionary) -> void:
 
 # ------------------------------------------------------------- СЕТЬ (PROTO 24, #315)
 ## Хвост после базы: метка владельца u16 (owner_tag). 0xFFFF — ничей (-1). Длина базы
-## не меняется.
+## не меняется. В резервном байте базы (№ 2, раньше всегда 0) — пуст ли сундук
+## (FILL_EMPTY / FILL_SOME): длина записи та же, прежняя сборка байт не читает.
 
 
 ## Метка владельца для клиентов: 0…0xFFFE из uid. Сам uid клиентам не ходит — он ключ к
@@ -125,6 +145,7 @@ func owned_by(uid: int) -> bool:
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var u: int = 0xFFFF if owner_uid < 0 else owner_tag(owner_uid)
+	b[2] = FILL_EMPTY if is_empty() else FILL_SOME
 	b.resize(b.size() + 2)
 	b.encode_u16(MachineBase.NET_BASE_BYTES, u)
 	return b
@@ -134,6 +155,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var n: int = super(b)
 	if n < 0 or b.size() < n + 2:
 		return n
+	net_fill = clampi(int(b[2]), 0, FILL_SOME)
 	var u: int = b.decode_u16(n)
 	owner_uid = -1 if u == 0xFFFF else u
 	return n + 2

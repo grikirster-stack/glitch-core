@@ -10,6 +10,9 @@ extends ScenarioBase
 ## удержание ПКМ со сдвигом курсора ставит одну машину, а не две;
 ## тап по плашке включает режим постройки; удержание E у ядра его не снимает;
 ## ЛКМ рядом с фантомом горелку не снимает; клик по карточке цели мир не трогает.
+## Телефон, сундук и ящик запроса (отзыв: «непонятно, как забрать обратно»): с вещами
+## плашка и тап по сундуку говорят, что его надо опустошить; у пустого плашка «Забрать» —
+## кнопка с рамкой и значком, тап по ней забирает; окно сундука говорит то же.
 
 
 func run() -> void:
@@ -29,6 +32,7 @@ func run() -> void:
 	await _attack_hold()
 	await _card_click()
 	await _touch()
+	await _touch_chest()
 	finish()
 
 
@@ -444,6 +448,101 @@ func _touch() -> void:
 	ok("следующий тап поставил горелку", moved and not World.machines.has(cell), str(dest))
 	tc.set_enabled(false)
 	clear_input()
+
+
+# ------------------------------------------- ТАЧ: СУНДУК И ЯЩИК ЗАПРОСА
+# Сундук с вещами кнопки «Забрать» не давал и ничего не объяснял, тап по нему копал пол,
+# а сама плашка «Забрать» выглядела как обычная подсказка.
+
+func _touch_chest() -> void:
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	if tc == null:
+		return
+	tc.set_enabled(true)
+	clear_input()
+	for i in player.inv.slots.size():
+		player.inv.slots[i] = ItemStack.new()
+	var base: int = stand_in_corridor(3)
+	var hud: HUD = UI.hud
+	for kind in ["Chest", "RequestBox"]:
+		var cell: Vector2i = _free_cell(base, 5, 10)
+		var item: int = MachineBase.machine_item_id(kind)
+		var title: String = DB.item_name(item)
+		ok("%s: поставлен" % title, cell.x >= 0 and MachineBase.place_machine(kind, cell), str(cell))
+		var chest: Chest = World.machines.get(cell) as Chest
+		if chest == null:
+			continue
+		chest.receive_item(IDs.I.STONE, 2)
+		_stand_near(cell)
+		tc.build_mode = false
+		tc.aim_cell = TouchControls.NO_CELL
+		player.inv.selected = empty_slot()
+		_settle_camera()
+		await wait(0.5)
+		# С вещами: кнопки «Забрать» нет. Сундук говорит почему, ящик — что носит червь.
+		var want_full: String = HUD.TOUCH_CHEST_FULL if kind == "Chest" else String(chest.call("touch_hint"))
+		ok("%s с вещами: плашка телефона — «%s»" % [title, want_full], hud._plate_text() == want_full,
+				"«%s»" % hud._plate_text())
+		ok("%s с вещами: плашка — не кнопка" % title, not bool(hud._lay.get("hint_pick", false))
+				and not hud.pickup_plate_at(hud.layout_screen_rect("hint").get_center()))
+		# Тап по самому сундуку: герой говорит, что делать, пол под ним не копается.
+		var floor_cell: Vector2i = cell + Vector2i(0, 1)
+		var floor0: int = World.get_tile_v(floor_cell)
+		ok("%s: палец на постройке — породу рядом тап не выбирает" % title,
+				tc.dig_target(player, World.cell_to_world(cell), true).is_empty())
+		player._pickup_tip_t = 0.0
+		await _tap(5, _screen(World.cell_to_world(cell)))
+		await get_tree().physics_frame
+		await wait(0.3)
+		ok("%s с вещами: тап по нему — «открой и вынь всё»" % title, note_has("вынь всё") and note_has(title),
+				_last_note())
+		ok("%s: тап его не снял и пол не копнул" % title, World.machines.get(cell) == chest
+				and World.get_tile_v(floor_cell) == floor0 and player.mining_progress <= 0.001)
+		# Окно сундука говорит то же; у постоянного (тайник руины) хвоста нет.
+		ok("%s: заголовок окна — «пустой можно забрать»" % title, _caption(chest).contains("пустой можно забрать")
+				and _caption(chest).begins_with(String(UI.panel._chest_title)), _caption(chest))
+		chest.permanent = true
+		ok("у постоянного сундука заголовок без хвоста", not _caption(chest).contains("забрать"), _caption(chest))
+		chest.permanent = false
+		UI.panel.close()
+		await wait(0.1)
+		# Опустошили: плашка — кнопка «Забрать» с рамкой и значком, тап по ней забирает.
+		for s in chest.slots:
+			s.take(s.count)
+		var want: String = HUD.TOUCH_CHEST_PICKUP if kind == "Chest" else "Забрать: " + title
+		ok("%s пуст: плашка — «%s»" % [title, want], await wait_until(func() -> bool:
+			return hud._plate_text() == want, 2.0), "«%s»" % hud._plate_text())
+		await wait(0.1)
+		var plate: Rect2 = hud.layout_screen_rect("hint")
+		var shown: String = String(hud._lay.get("hint_text", ""))
+		var need_w: float = (hud._tw(shown, int(hud._lay.get("hint_font", 0))) + 16.0 + HUD.PICK_ICON) * UI.ui_scale
+		ok("%s пуст: плашка нарисована кнопкой — рамка, значок, подпись «Забрать…» целиком" % title,
+				bool(hud._lay.get("hint_pick", false)) and shown.begins_with("Забрать") and not shown.contains("…")
+				and plate.size.x >= need_w - 1.0, "«%s» %s, нужно %.0f" % [shown, str(plate), need_w])
+		ok("%s пуст: плашка ловит тап" % title, hud.pickup_plate_at(plate.get_center()))
+		await _tap(6, plate.get_center())
+		await get_tree().physics_frame
+		var taken: bool = await wait_until(func() -> bool:
+			return not World.machines.has(cell) and player.inv.count_of(item) == 1, 1.5)
+		ok("%s: тап по кнопке «Забрать» вернул его в рюкзак" % title, taken, "в рюкзаке %d" % player.inv.count_of(item))
+		player.inv.remove_id(item, player.inv.count_of(item))
+		player.inv.remove_id(IDs.I.STONE, player.inv.count_of(IDs.I.STONE))
+		await wait(0.2)
+	# Узкая щель: подпись кнопки остаётся «Забрать сундук», её не подменяет подсказка этапа.
+	var fs: int = hud._slot_font()
+	var head: String = "Забрать сундук"
+	ok("в узкой щели кнопка остаётся «Забрать сундук»",
+			hud._touch_plate_fit(HUD.TOUCH_CHEST_PICKUP, fs, hud._tw(head, fs) + 2.0) == head,
+			"«%s»" % hud._touch_plate_fit(HUD.TOUCH_CHEST_PICKUP, fs, hud._tw(head, fs) + 2.0))
+	tc.set_enabled(false)
+	clear_input()
+
+
+## Заголовок окна открытого сундука (окно открывает сама проверка).
+func _caption(chest: Chest) -> String:
+	if UI.panel.chest != chest:
+		UI.panel.open_chest(player, chest)
+	return String(UI.panel._chest_caption())
 
 
 # ------------------------------------------------------------------ МЕЛОЧИ

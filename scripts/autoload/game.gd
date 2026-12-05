@@ -1619,10 +1619,12 @@ func spawn_ninja_squad(seed: int = -1) -> Array:
 		if not placed:
 			ninja.free()
 	if not out.is_empty():
+		# Нажать — и клик мышью, и тап пальцем: хост не знает, с чего играет товарищ.
+		var clan: String = String(BiomeStyle.ninja(World.biome).get("clan", "Тени"))
 		for h in heroes:
 			if h.has_method("tell"):
-				h.tell("Ночью пришли котики-ниндзя клана Тени! Звёздочку можно отбить взмахом — она полетит обратно и расколдует котика.",
-						Color(0.85, 0.78, 1.0))
+				h.tell("Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика."
+						% clan, Color(0.85, 0.78, 1.0))
 	return out
 
 

@@ -2,6 +2,8 @@ extends ScenarioBase
 ## Хозяйство, этап 1 (docs/workers.md): работники.
 ##  * рецепты корзины, тележки и ведёрка закрыты, пока герой не расколдовал котика-ниндзя;
 ##  * расколдованный остаётся у свободного рабочего места хозяина: имя, первая смена — даром;
+##    он не убегает, а белеет и надевает фартук (тот же котик, что был ниндзя); не остался —
+##    герою говорят, чего не хватило: мест нет, все заняты или свободное далеко;
 ##  * предел — WORKERS_PER_HERO работников на героя: четвёртый убегает;
 ##  * корзина: без сундука ждёт; с сундуком и яблоней рядом — трясёт, плоды в сундуке, счёт за смену;
 ##  * новая смена: без рыбки работник сидит и зовёт хозяина; рыбка в ведёрке — за работу;
@@ -63,6 +65,13 @@ func _hire() -> void:
 	ninja._free_cat(player)
 	ok("расколдованный котик остался работать у корзины", basket.worker > 0 and basket.worker_name() != ""
 			and note_has("остался работать"), basket.worker_name())
+	ninja._update_flags()
+	ok("нанятый не убегает: идёт к корзине уже работником (клиенту — флагом)", ninja.hired == basket.worker - 1
+			and (ninja.flags & NinjaCat.F_HIRED) != 0, "%d" % ninja.hired)
+	ok("работник — тот же котик, что был ниндзя (голова, одёжка, «за спиной»), только шубка белая",
+			Workers.LOOK_PARTS.slice(1) == NinjaCat.LOOK_PARTS.slice(1)
+			and int(Workers.LOOK_PARTS[0]) != int(NinjaCat.LOOK_PARTS[0])
+			and Avatar.CAT_COATS[int(Workers.LOOK_PARTS[0])]["base"] == Color.WHITE, str(Workers.LOOK_PARTS))
 	ok("первая смена — даром", basket.paid_day == Game.day_number)
 	ok("с первым расколдованным открылись рецепты корзины, тележки и ведёрка", _recipes_open())
 	# Предел: у героя не больше WORKERS_PER_HERO работников.
@@ -80,6 +89,25 @@ func _hire() -> void:
 		remove_machine((m as Workplace).cell)
 	Game.workers_waiting.clear()
 	ok("лишние места сняты: работник один", Workers.count_of(player) == 1)
+	# Котик не остался — герою говорят, чего не хватило.
+	ok("все свои места заняты — так и сказано", String(Workers.hire(player, basket.global_position)["text"])
+			== Workers.NOTE_BUSY)
+	var spare: Workplace = _place("Basket", 14) as Workplace
+	var far: Vector2 = basket.global_position + Vector2(float((Balance.WORKER_HIRE_CELLS + 20) * World.TILE), 0.0)
+	var res: Dictionary = Workers.hire(player, far)
+	ok("свободное место дальше %d клеток — так и сказано, котик не нанят" % Balance.WORKER_HIRE_CELLS,
+			String(res["text"]) == Workers.NOTE_FAR and res["place"] == null and spare.worker == 0, String(res["text"]))
+	remove_machine(spare.cell)
+	var uid0: int = basket.owner_uid
+	basket.owner_uid = uid0 + 7
+	ok("своих рабочих мест нет — «поставь корзину или тележку»",
+			String(Workers.hire(player, basket.global_position)["text"]) == Workers.NOTE_NO_PLACE)
+	basket.owner_uid = uid0
+	var empty: Workplace = MachineBase.create("Basket") as Workplace
+	ok("свободное место говорит, как расколдовать: отбить звёздочку или ударить дважды",
+			empty.status_line().contains("свободно") and empty.status_line().contains("отбей звёздочку"),
+			empty.status_line())
+	empty.free()
 
 
 # ------------------------------------------------------------------ КОРЗИНА

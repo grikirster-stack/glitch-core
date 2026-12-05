@@ -126,6 +126,7 @@ const SAND_LENS: Color = Color("#F2B84A")    ## очки от песка
 const SAND_STRAP: Color = Color("#5E4430")
 const CAP: Color = Color("#3E6FB0")          ## кепка горожанина
 const CAP_D: Color = Color("#2B4E80")
+const APRON: Color = Color("#E8954A")        ## фартук работника (свой цвет — outfit["apron"])
 ## Шапки, под которыми ушек не видно.
 const HATS_OVER_EARS: Array = ["ushanka", "miner", "fire"]
 
@@ -747,6 +748,9 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		_part(canvas, [lay["backpack"]], CAT_BAG, out)
 		_fill(canvas, [lay["tank"]], CAT_BAG_HI)
 	_fill(canvas, [lay["chest_led"]], HAZARD)
+	# Фартук работника (docs/workers.md): расколдованный котик-ниндзя у рабочего места.
+	if String(outfit.get("body", "")) == "apron":
+		_apron(canvas, f, by, outfit.get("apron", APRON), out)
 	# Передняя нога.
 	_part(canvas, [lay["leg_front"]], base, out)
 	_paw(canvas, lay["boot_front"], pat, p1, p2, false)
@@ -843,6 +847,17 @@ static func _valenok(canvas: CanvasItem, r: Rect2, back: bool) -> void:
 	canvas.draw_rect(r, VALENKI.darkened(0.2) if back else VALENKI)
 	if not back:
 		canvas.draw_rect(_row(r, 1.0), VALENKI_HI)
+
+
+## Фартук поверх тела (тело 8×10 от by): нагрудник с лямками, юбочка с кармашком, пояс
+## и бантик завязки за спиной — он один торчит из силуэта, поэтому с контуром.
+static func _apron(canvas: CanvasItem, f: int, by: float, col: Color, out: Color) -> void:
+	var dark: Color = col.darkened(0.28)
+	_part(canvas, [mirror(Rect2(-6.0, by + 4.0, 2.0, 2.0), f)], dark, out)
+	_fill(canvas, [mirror(Rect2(-1.0, by + 1.0, 5.0, 3.0), f), mirror(Rect2(-3.0, by + 4.0, 7.0, 6.0), f)], col)
+	_fill(canvas, [mirror(Rect2(-4.0, by + 4.0, 8.0, 1.0), f), mirror(Rect2(0.0, by + 6.0, 3.0, 2.0), f),
+			mirror(Rect2(-1.0, by, 1.0, 1.0), f), mirror(Rect2(3.0, by, 1.0, 1.0), f)], dark)
+	_fill(canvas, [mirror(Rect2(-1.0, by + 1.0, 5.0, 1.0), f)], col.lightened(0.25))
 
 
 ## Грибная шляпка: красный купол с белыми пятнышками между ушками.
