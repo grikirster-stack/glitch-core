@@ -776,11 +776,17 @@ func _pinch_zoom() -> void:
 ## I и J открывают и закрывают окна; при открытом окне тап по миру не копает.
 func _windows_by_buttons() -> void:
 	_tap(2, tc.btn_center["inv"])
-	await wait(0.2)
+	await get_tree().process_frame
 	ok("кнопка I открывает инвентарь", UI.panel.visible)
 	# Палец листает рецепты. Событие — прямо в _gui_input панели: в headless
 	# вьюпорт касания до контролов не доводит (как и мышь, см. inventory_transfer).
 	var panel: InventoryPanel = UI.panel
+	# Окно во весь экран, и второй тап по тому же месту приходится уже на него: первые
+	# треть секунды окно тапов не принимает — иначе он мастерил бы то, что под пальцем.
+	var id_first: int = player.inv.slots[0].id
+	_panel_tap(panel, panel._inv_slot_rect(0).get_center())
+	ok("тап сразу после открытия окно не принимает", panel.held.is_empty() and player.inv.slots[0].id == id_first)
+	await wait(0.4)
 	# Тап по ячейке — эмулированный из касания клик ЛКМ: стопка в руку и обратно.
 	var slot_pos: Vector2 = panel._inv_slot_rect(0).get_center()
 	var id0: int = player.inv.slots[0].id
@@ -806,17 +812,19 @@ func _windows_by_buttons() -> void:
 		ok("при открытом инвентаре тап по миру не копает", player.mining_progress <= 0.0,
 				"прогресс %.2f" % player.mining_progress)
 		_touch(1, _screen(World.cell_to_world(cell)), false)
-	ok("при открытом окне кнопка I на месте, джойстик спрятан",
-			tc.control_at(tc.btn_center["inv"]) == "inv" and tc.control_at(tc.stick_center) == "")
-	_tap(2, tc.btn_center["inv"])
+	ok("при открытом окне круглых кнопок и джойстика нет: окно во весь экран",
+			tc.control_at(tc.btn_center["inv"]) == "" and tc.control_at(tc.btn_center["journal"]) == ""
+			and tc.control_at(tc.stick_center) == "")
+	_panel_tap(panel, panel._close_rect().get_center())
 	await wait(0.2)
-	ok("повторный тап по I закрывает инвентарь", not UI.panel.visible)
+	ok("«закрыть» в шапке окна закрывает инвентарь, кнопки вернулись", not UI.panel.visible
+			and tc.control_at(tc.btn_center["inv"]) == "inv")
 	_tap(2, tc.btn_center["journal"])
-	await wait(0.2)
+	await wait(0.4)
 	ok("кнопка J открывает журнал", UI.journal.visible)
-	_tap(2, tc.btn_center["journal"])
+	_panel_tap(UI.journal, UI.journal._close_rect().get_center())
 	await wait(0.2)
-	ok("повторный тап по J закрывает журнал", not UI.journal.visible and not UI.blocking())
+	ok("«×» в шапке закрывает журнал", not UI.journal.visible and not UI.blocking())
 	# Пауза (#119): ESC на телефоне нет — кнопка «меню» рядом с J; в паузе кнопок нет.
 	_tap(2, tc.btn_center["pause"])
 	await get_tree().process_frame
@@ -915,7 +923,7 @@ func _autohide() -> void:
 			tc.controls_hidden and tc.controls_alpha <= 0.0
 			and not bool(player.touch_input.get("keys", {}).get(KEY_D, false)),
 			"alpha %.3f idle %.2f" % [tc.controls_alpha, tc.idle_sec])
-	# Открытый инвентарь отсчёт не копит: I и J в окне ещё нужны.
+	# Открытый инвентарь отсчёт не копит: кнопки вернутся сразу, как окно закроют.
 	_touch(4, Vector2(8, 8), true)
 	_touch(4, Vector2(8, 8), false)
 	await wait(0.1)
@@ -930,7 +938,7 @@ func _autohide() -> void:
 	ok("открытый инвентарь отсчёт бездействия не копит", UI.panel.visible
 			and tc.controls_shown() and tc.idle_sec <= idle_open + 0.05,
 			"idle %.2f → %.2f" % [idle_open, tc.idle_sec])
-	_tap(2, tc.btn_center["inv"])
+	_panel_tap(UI.panel, UI.panel._close_rect().get_center())
 	await wait(0.2)
 	ok("после закрытия инвентаря контролы на месте и отсчёт с нуля",
 			not UI.panel.visible and tc.controls_shown() and tc.idle_sec < 0.5,
@@ -974,7 +982,7 @@ func _drag(index: int, pos: Vector2) -> void:
 
 
 ## Тап по панели так, как его видит панель на телефоне: ЛКМ с device эмуляции.
-func _panel_tap(panel: InventoryPanel, pos: Vector2) -> void:
+func _panel_tap(panel: Control, pos: Vector2) -> void:
 	for pressed in [true, false]:
 		var e: InputEventMouseButton = InputEventMouseButton.new()
 		e.device = InputEvent.DEVICE_ID_EMULATION

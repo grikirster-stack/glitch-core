@@ -213,7 +213,7 @@ func _finger_craft() -> void:
 	var sand_i: int = _index_of(IDs.I.SAND)
 	ok("песок в инвентаре", sand_i >= 0, "слот %d" % sand_i)
 	_tap(2, tc.btn_center["inv"])
-	await wait(0.2)
+	await wait(0.4)   # первые треть секунды окно тапов не принимает (UI.open_guard)
 	ok("инвентарь открыт пальцем", panel.visible)
 	if not panel.visible or sand_i < 0:
 		return
@@ -236,9 +236,9 @@ func _finger_craft() -> void:
 		return
 	var row: int = recipes.find(glass)
 	var vis: int = row
-	if row >= InventoryPanel.RECIPE_ROWS:
-		panel.scroll = row
-		vis = 0
+	if row >= panel.recipe_rows():
+		panel.scroll = mini(row, panel._max_scroll())
+		vis = row - panel.scroll
 	_panel_tap(panel._inspect_rect().get_center())   # снять защёлку
 	_panel_tap(panel._inspect_rect().get_center())   # снова осмотр
 	_panel_tap(panel._recipe_row_rect(vis).get_center())
@@ -267,11 +267,15 @@ func _chest_both_layouts() -> void:
 	chest.slots[0].count = 3
 	player.global_position = World.cell_to_world(cell) + Vector2(20, 0)
 	await wait(0.1)
-	for pair in [[Vector2(1280, 720), "ландшафт"], [Vector2(720, 1280), "портрет"]]:
-		UI.hud.size = pair[0]
+	var lays: Array = []
+	for pair in [[Vector2(1600, 720), "ландшафт"], [Vector2(1280, 2844), "портрет"]]:
+		# Холст телефона подставляем: окно раскладывается под него (лёжа — сундук справа от
+		# рюкзака, стоя — над ним).
+		UI.force_canvas = pair[0]
 		UI.hud._lay_sig = -1
 		panel.open_chest(player, chest)
-		await wait(0.05)
+		lays.append(panel.lay())
+		await wait(0.4)
 		var scrap0: int = player.inv.count_of(IDs.I.SCRAP)
 		_panel_tap(panel._move_rect().get_center())
 		_panel_tap(panel._chest_slot_rect(0).get_center())
@@ -286,8 +290,10 @@ func _chest_both_layouts() -> void:
 				panel._close_rect().has_area() and panel.visible)
 		_panel_tap(panel._close_rect().get_center())
 		ok("панель закрыта (%s)" % pair[1], not panel.visible)
-	UI.hud.size = get_viewport().get_visible_rect().size / UI.ui_scale
+	UI.force_canvas = Vector2.ZERO
 	UI.hud._lay_sig = -1
+	ok("раскладки окна: лёжа — широкая, стоя — колонкой",
+			lays == [InventoryPanel.Lay.WIDE, InventoryPanel.Lay.TALL], str(lays))
 	if is_instance_valid(chest):
 		chest.dismantle()
 

@@ -27,7 +27,11 @@ var world_fx: WorldFX = null
 var fireworks: FireworkFx = null
 var player: Player = null
 ## Включено сенсорное управление (TouchControls.set_enabled): подсказки — про тапы.
-var touch_on: bool = false
+var touch_on: bool = false:
+	set(v):
+		if touch_on != v:
+			touch_on = v
+			_apply_scale()   # раскладка окон у пальца и у мыши разная
 
 # ------------------------------------------------------------- РАЗМЕР ИНТЕРФЕЙСА (#159)
 ## Размеры шрифтов интерфейса, логические px слоя UI. Меньше FONT.small в игре нет:
@@ -42,6 +46,19 @@ const BODY_MM_PC: float = 3.0
 const PC_DPI: int = 110
 ## Запас по краям панели при подгонке под экран, px.
 const PANEL_MARGIN: float = 20.0
+## Поле вокруг окна на весь экран, px холста с каждой стороны.
+const WINDOW_MARGIN: float = 10.0
+## Окно на весь экран растёт и сверх «Размера интерфейса», но не дальше стольких раз:
+## на мониторе при 100 % рюкзак занимает экран целиком, а буквы не становятся плакатом.
+const WINDOW_GROW: float = 1.5
+## Вырез и скругления экрана для проверки: (лево, верх, право, низ) в px холста; x < 0 — спросить систему.
+var force_insets: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
+## Холст для проверки раскладок (экран стоя, телефон лёжа) без смены окна; ZERO — настоящий.
+var force_canvas: Vector2 = Vector2.ZERO:
+	set(v):
+		if force_canvas != v:
+			force_canvas = v
+			_apply_scale()
 
 ## Коэффициент интерфейса. Это scale слоёв UI; мир (камера, ViewZoom) от него не зависит.
 var ui_scale: float = 1.0
@@ -99,18 +116,95 @@ static func scale_text(v: float) -> String:
 	return "%d %%" % int(roundf(v * 100.0))
 
 
+## Холст игры, px (или подставленный проверкой force_canvas).
+func canvas() -> Vector2:
+	return force_canvas if force_canvas != Vector2.ZERO else get_viewport().get_visible_rect().size
+
+
 ## Логический размер холста слоя UI: холст игры, поделённый на коэффициент.
 func logical_size() -> Vector2:
-	return get_viewport().get_visible_rect().size / ui_scale
+	return canvas() / ui_scale
 
 
 ## Коэффициент панели: не больше ui_scale и так, чтобы панель размера design целиком
 ## влезала в экран. vp — холст (по умолчанию холст игры; тест подставляет эмулированный).
 func panel_scale(design: Vector2, vp: Vector2 = Vector2.ZERO) -> float:
 	if vp == Vector2.ZERO:
-		vp = get_viewport().get_visible_rect().size
+		vp = canvas()
 	return maxf(0.1, minf(ui_scale, minf((vp.x - 2.0 * PANEL_MARGIN) / design.x,
 			(vp.y - PANEL_MARGIN) / design.y)))
+
+
+# ------------------------------------------------------------- ОКНА НА ВЕСЬ ЭКРАН
+# Рюкзак, дневник, тетрадь схем, склад, нейрон и пауза занимают весь экран на любом
+# устройстве. Окно называет наименьшую раскладку (min_size) под соотношение сторон;
+# UI подбирает наибольший коэффициент, при котором она влезает, а всё оставшееся место
+# окно раздаёт своим спискам и колонкам (window_rect). Пустых полей вокруг окна нет.
+
+## Вырез и скругления экрана в px холста: (лево, верх, право, низ). На ПК — нули: там
+## «безопасная область» системы — это экран без панели задач, к окну игры она не относится.
+func safe_insets(canvas: Vector2) -> Vector4:
+	if force_insets.x >= 0.0:
+		return force_insets
+	if not OS.has_feature("mobile"):
+		return Vector4.ZERO
+	var screen: Vector2i = DisplayServer.screen_get_size()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var win: Vector2i = DisplayServer.window_get_size()
+	if screen.x <= 0 or screen.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0 \
+			or win.x <= 0 or win.y <= 0 or canvas.x <= 0.0 or canvas.y <= 0.0:
+		return Vector4.ZERO
+	# Доли выреза от экрана переносятся на холст: окно в этом отношении сокращается.
+	var k: Vector2 = Vector2(canvas.x / float(screen.x), canvas.y / float(screen.y))
+	var left: float = maxf(0.0, float(safe.position.x) * k.x)
+	var top: float = maxf(0.0, float(safe.position.y) * k.y)
+	var right: float = maxf(0.0, float(screen.x - safe.end.x) * k.x)
+	var bottom: float = maxf(0.0, float(screen.y - safe.end.y) * k.y)
+	if left + right >= canvas.x * 0.5 or top + bottom >= canvas.y * 0.5:
+		return Vector4.ZERO
+	return Vector4(left, top, right, bottom)
+
+
+## Место под окно на холсте vp: холст без полей и без выреза экрана.
+func window_room(vp: Vector2 = Vector2.ZERO) -> Rect2:
+	if vp == Vector2.ZERO:
+		vp = canvas()
+	var ins: Vector4 = safe_insets(vp)
+	return Rect2(ins.x + WINDOW_MARGIN, ins.y + WINDOW_MARGIN,
+			maxf(1.0, vp.x - ins.x - ins.z - 2.0 * WINDOW_MARGIN),
+			maxf(1.0, vp.y - ins.y - ins.w - 2.0 * WINDOW_MARGIN))
+
+
+## Коэффициент окна на весь экран: наибольший, при котором раскладка min_size влезает
+## в место под окно; не больше «Размера интерфейса» (на ПК — и не больше WINDOW_GROW).
+func window_scale(min_size: Vector2, vp: Vector2 = Vector2.ZERO) -> float:
+	var room: Vector2 = window_room(vp).size
+	return maxf(0.1, minf(maxf(ui_scale, WINDOW_GROW), minf(room.x / min_size.x, room.y / min_size.y)))
+
+
+## Поставить окно c на весь экран под раскладку не меньше min_size.
+func place_window(c: Control, min_size: Vector2) -> void:
+	place_full(c, window_scale(min_size) / ui_scale)
+
+
+## Сколько кадров физики (0,3 с) после открытия окно не принимает тапов: второй тап по
+## круглой кнопке «рюкзак» приходится уже на окно — без паузы он мастерил бы то, что
+## оказалось под пальцем.
+const OPEN_GUARD_FRAMES: int = 18
+
+
+## Окно, открытое на кадре opened_frame, ещё не принимает тапы пальцем.
+func open_guard(opened_frame: int) -> bool:
+	return Engine.get_physics_frames() - opened_frame < OPEN_GUARD_FRAMES
+
+
+## Прямоугольник окна в координатах самого окна c (оно поставлено place_window): всё
+## место под окно, но не больше max_size — излишек делится поровну по краям.
+func window_rect(c: Control, max_size: Vector2 = Vector2.INF) -> Rect2:
+	var s: float = maxf(0.01, c.scale.x * ui_scale)
+	var room: Rect2 = window_room()
+	var sz: Vector2 = Vector2(minf(room.size.x / s, max_size.x), minf(room.size.y / s, max_size.y)).floor()
+	return Rect2((room.position / s + (room.size / s - sz) * 0.5).floor(), sz)
 
 
 ## Точка нажатия окна: ЛКМ или палец коснулся экрана. Не нажатие — Vector2.INF.
@@ -148,11 +242,12 @@ func _apply_scale() -> void:
 		return
 	scale = Vector2.ONE * ui_scale
 	place_full(hud)
-	place_full(panel, panel_scale(InventoryPanel.PANEL) / ui_scale)
-	place_full(journal, panel_scale(Vector2(JournalPanel.W, JournalPanel.H)) / ui_scale)
-	place_full(schemes, panel_scale(Vector2(SchemeBook.W, SchemeBook.H)) / ui_scale)
-	place_full(storage, panel_scale(Vector2(StoragePanel.W, StoragePanel.H)) / ui_scale)
-	place_full(neuron, panel_scale(Vector2(NeuronPanel.W, NeuronPanel.H)) / ui_scale)
+	var room: Vector2 = window_room().size
+	place_window(panel, InventoryPanel.min_size(room, touch_on))
+	place_window(journal, JournalPanel.min_size(room, touch_on))
+	place_window(schemes, SchemeBook.min_size(room, touch_on))
+	place_window(storage, StoragePanel.min_size(room, touch_on))
+	place_window(neuron, NeuronPanel.min_size(room, touch_on))
 	place_full(chat, panel_scale(chat.design_size()) / ui_scale)
 	place_full(telescope)
 	place_full(flight)

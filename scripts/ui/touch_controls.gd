@@ -387,7 +387,7 @@ func _team_rows() -> int:
 	return mini(Game.players.size() - 1, HUD.TEAM_MAX) if Game.players.size() > 1 else 0
 
 
-## Кнопку видно и она жмётся: G — только в сети, при открытой панели — только I и J.
+## Кнопку видно и она жмётся: G — только в сети, при открытом окне — ни одной.
 ## Q на месте всегда: перезарядка — дуга, не дырка. V — пока рядом вентиляция
 ## или герой уже в ней (выйти). Дырка V не сдвигает ряд. Клавиши Q и V на ПК
 ## читает Player._key из Input — видимость кнопки их не глушит.
@@ -395,12 +395,8 @@ func _shown(id: String, blocking: bool) -> bool:
 	if UI.pause != null and UI.pause.visible:
 		return false   # #119: в паузе — только её панель
 	if blocking:
-		# Открыто окно: видна только его кнопка-переключатель (закрыть тем же тапом).
-		# Остальные лежали бы поверх панели — на телефоне она почти во весь экран.
-		if UI.panel != null and UI.panel.visible:
-			return id == "inv"
-		if UI.journal != null and UI.journal.visible:
-			return id == "journal"
+		# Открыто окно: оно занимает весь экран и закрывается своей кнопкой в шапке
+		# («закрыть», ×) или «Назад» телефона. Круглые кнопки лежали бы поверх его строк.
 		return false
 	if id == "v":
 		return _v_ready()

@@ -27,7 +27,15 @@ extends Control
 ## и, если включён text_audit, записывает прямоугольник строки — сценарий
 ## inventory_text_fit проверяет, что ничего не вылезает за свои рамки.
 
+## Наименьшая раскладка на ПК. Окно занимает весь экран (UI.place_window): всё, что
+## шире и выше, достаётся списку рецептов.
 const PANEL: Vector2 = Vector2(820, 540)
+## Раскладки: ПК (мышь, экран лёжа); телефон лёжа — ниже и шире, зато крупнее; экран
+## стоя — всё одной колонкой: сундук, рюкзак, рецепты.
+enum Lay { DESK, WIDE, TALL }
+const MIN_SIZE: Array[Vector2] = [PANEL, Vector2(860, 400), Vector2(520, 760)]
+## Шире и выше окно не растягивается — излишек уходит в поля.
+const MAX_SIZE: Array[Vector2] = [Vector2(1060, 820), Vector2(1100, 560), Vector2(640, 1500)]
 const SLOT: int = 38
 ## Сетка инвентаря (#135, #161): верхний ряд — хотбар (ровно inv.hotbar_size ячеек,
 ## клавиши 1-0 или 1-6), ниже рюкзак рядами по 10. Шаг чуть мельче SLOT, чтобы
@@ -37,7 +45,8 @@ const INV_SLOT: int = 36
 const HOTBAR_GAP: int = 6
 const CHEST_COLS: int = 8
 const RECIPE_H: int = 46
-## Сколько строк рецептов влезает в панель (дальше — колесо мыши).
+## Сколько строк рецептов в наименьшем окне ПК. Сколько видно на деле — recipe_rows():
+## окно на весь экран отдаёт списку всю лишнюю высоту.
 const RECIPE_ROWS: int = 7
 ## Сколько горит вспышка строки рецепта и держится строка обратной связи, мс.
 const FLASH_MS: int = 700
@@ -118,6 +127,8 @@ var _inspect: Dictionary = {}
 ## Телефон: сколько строк сетки инвентаря уехало вверх (крупные ячейки не
 ## влезают все сразу левее рецептов).
 var _inv_scroll: int = 0
+## Кадр физики, на котором окно открыли: первые UI.OPEN_GUARD_FRAMES оно не принимает тапов.
+var _opened_frame: int = -100000
 var _drag_acc: float = 0.0
 
 
@@ -135,6 +146,7 @@ func open(p: Player) -> void:
 	_quick_latch = false
 	_inspect = {}
 	_inv_scroll = 0
+	_opened_frame = Engine.get_physics_frames()
 	player = p
 	chest = null
 	_bind_seen(p)
@@ -147,6 +159,7 @@ func open_chest(p: Player, c: Chest) -> void:
 	_quick_latch = false
 	_inspect = {}
 	_inv_scroll = 0
+	_opened_frame = Engine.get_physics_frames()
 	player = p
 	chest = c
 	_bind_seen(p)
@@ -193,6 +206,9 @@ func _gui_input(event: InputEvent) -> void:
 			scroll = mini(scroll + 1, _max_scroll())
 			queue_redraw()
 		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			# Окно только что открыли пальцем: второй тап туда же — не клик по рецепту.
+			if mb.device == InputEvent.DEVICE_ID_EMULATION and UI.open_guard(_opened_frame):
+				return
 			# Тап пальцем по рецептам ждёт отпускания: палец мог начать листать (#81).
 			if mb.device == InputEvent.DEVICE_ID_EMULATION and _list_rect().has_point(mb.position):
 				_tap_at = mb.position
@@ -246,7 +262,8 @@ func _inv_grid_rect() -> Rect2:
 
 ## Список рецептов: тут палец листает (#81).
 func _list_rect() -> Rect2:
-	return Rect2(_panel_pos() + Vector2(380, 104), Vector2(424, RECIPE_ROWS * RECIPE_H + 12))
+	return Rect2(_panel_pos() + Vector2(_rec_x(), _rec_y() - 12.0),
+			Vector2(_rec_w(), recipe_rows() * RECIPE_H + 12))
 
 
 ## Вспышка строки и строка обратной связи гаснут сами; когда обе погасли,
@@ -264,89 +281,180 @@ func _process(_delta: float) -> void:
 
 # ---------------------------------------------------------------- ГЕОМЕТРИЯ
 # Рисование и клик берут прямоугольники отсюда, иначе ячейки кликаются
-# не там, где нарисованы.
+# не там, где нарисованы. Все числа — от левого верхнего угла окна (_panel_pos).
+
+## Раскладка под место room (px холста): стоя — колонкой, лёжа — по устройству.
+static func lay_for(room: Vector2, touch: bool) -> int:
+	if room.y > room.x * 1.1:
+		return Lay.TALL
+	return Lay.WIDE if touch else Lay.DESK
+
+
+## Наименьший размер окна для места room: по нему UI подбирает коэффициент.
+static func min_size(room: Vector2, touch: bool) -> Vector2:
+	return MIN_SIZE[lay_for(room, touch)]
+
+
+var _sync_size: Vector2 = Vector2(-1, -1)
+var _sync_scale: float = 0.0
+var _sync_touch: bool = false
+var _lay: int = Lay.DESK
+var _pr: Rect2 = Rect2(Vector2.ZERO, PANEL)
+
+
+## Раскладка и прямоугольник окна под нынешний экран. Считается заново, только когда
+## сменились размер, коэффициент или способ управления.
+func _sync() -> void:
+	var s: float = scale.x * UI.ui_scale
+	if size == _sync_size and is_equal_approx(s, _sync_scale) and UI.touch_on == _sync_touch:
+		return
+	_sync_size = size
+	_sync_scale = s
+	_sync_touch = UI.touch_on
+	_lay = lay_for(UI.window_room().size, UI.touch_on)
+	_pr = UI.window_rect(self, MAX_SIZE[_lay])
+	_pr.size = _pr.size.max(MIN_SIZE[_lay])
+
+
+func lay() -> int:
+	_sync()
+	return _lay
+
 
 func _panel_pos() -> Vector2:
-	return ((size - PANEL) * 0.5).floor()
+	_sync()
+	return _pr.position
+
+
+func _panel_size() -> Vector2:
+	_sync()
+	return _pr.size
 
 
 func _tab_rect(i: int) -> Rect2:
 	return Rect2(_panel_pos() + Vector2(16 + i * 170, 38), Vector2(164, 30))
 
 
-func _chest_slot_rect(i: int) -> Rect2:
-	return Rect2(_panel_pos() + Vector2(16 + (i % CHEST_COLS) * SLOT,
-			_chest_grid_y() + int(i / CHEST_COLS) * SLOT), Vector2(SLOT - 4, SLOT - 4))
+# ---- Сундук
+
+## Шаг сетки сундука: на ПК — на 2 px крупнее ячейки рюкзака (SLOT в наименьшем окне),
+## у пальца и стоя — крупная ячейка.
+func _chest_cell() -> int:
+	return _cell() + 2 if lay() == Lay.DESK else TOUCH_CELL
 
 
-## Верх сетки сундука. На ПК — 100. На телефоне ряд кнопок 48 px не влезает
-## в 42 px между низом сетки (210) и подписью «ВЫ» (252), поэтому сетка выше.
+## Ширина сетки сундука без последнего зазора: по ней равняются кнопки и подсказка.
+func _chest_w() -> float:
+	return float(CHEST_COLS * _chest_cell() - 4)
+
+
+## Левый край сундука: на телефоне лёжа он занимает правую колонку, рюкзак — левую.
+func _chest_x() -> float:
+	return _rec_x() if lay() == Lay.WIDE else 16.0
+
+
+## ПК: вкладка одна и не рисуется — её полосу (36 px под заголовком) занимают колонки.
+func _desk_up() -> float:
+	return 0.0 if TABS.size() > 1 else 36.0
+
+
+## Верх сетки сундука (подпись — на 8 px выше).
 func _chest_grid_y() -> float:
-	return 92.0 if UI.touch_on else 100.0
+	return 100.0 - _desk_up() if lay() == Lay.DESK else 76.0
 
 
-## Высота кнопок сундука. На телефоне не меньше 48 логических px (NN/g, 1 см).
-## На ПК — 22: сценарий inventory_transfer бьёт в центр прежнего прямоугольника.
-func _chest_btn_h() -> float:
-	return 48.0 if UI.touch_on else 22.0
+func _chest_end_y() -> float:
+	return _chest_grid_y() + ceilf(float(Chest.CAP) / float(CHEST_COLS)) * float(_chest_cell())
+
+
+func _chest_slot_rect(i: int) -> Rect2:
+	var c: int = _chest_cell()
+	return Rect2(_panel_pos() + Vector2(_chest_x() + (i % CHEST_COLS) * c,
+			_chest_grid_y() + int(i / CHEST_COLS) * c), Vector2(c - 4, c - 4))
+
+
+## Кнопка k сундука (0 «Забрать», 1 «Сложить», 2 «переложить»). ПК — под сеткой в ряд,
+## 22 px: сценарий inventory_transfer бьёт в центр прежнего прямоугольника.
+## Телефон и экран стоя — столбик справа от сетки, во всю её высоту.
+func _chest_btn_rect(k: int) -> Rect2:
+	var o: Vector2 = _panel_pos()
+	if lay() != Lay.DESK:
+		var bx: float = _chest_x() + CHEST_COLS * TOUCH_CELL + 8.0
+		return Rect2(o + Vector2(bx, _chest_grid_y() + k * 50.0), Vector2(_panel_size().x - bx - 16.0, 44))
+	var w: float = floorf((_chest_w() - 6.0) * 0.5)
+	return Rect2(o + Vector2(16.0 + k * (w + 6.0), _chest_end_y()), Vector2(w, 22))
 
 
 func _take_all_rect() -> Rect2:
-	if not UI.touch_on:
-		return Rect2(_panel_pos() + Vector2(16, 214), Vector2(147, 22))
-	return Rect2(_panel_pos() + Vector2(16, 210), Vector2(96, _chest_btn_h()))
+	return _chest_btn_rect(0)
 
 
 func _put_all_rect() -> Rect2:
-	if not UI.touch_on:
-		return Rect2(_panel_pos() + Vector2(169, 214), Vector2(147, 22))
-	return Rect2(_panel_pos() + Vector2(116, 210), Vector2(96, _chest_btn_h()))
+	return _chest_btn_rect(1)
 
 
 ## «Сделать меткой базы». ПК: под «Забрать/Сложить», 22 px, мышь попадает в центр.
-## Телефон: тот же ряд, что «осмотр» и «закрыть», 48 px — палец не целится в 22.
-## Пустой прямоугольник — клик не ловит (сундук не открыт).
+## Телефон лёжа — в шапке окна, левее «осмотра»: под сундуком остаётся место рецептам.
+## Стоя — отдельной строкой под сеткой. Пустой прямоугольник — клик не ловит.
 func _mark_rect() -> Rect2:
 	if chest == null:
 		return Rect2()
-	if not UI.touch_on:
-		# Под «Забрать/Сложить» (они кончаются на 236). Сетка инвентаря ниже.
-		return Rect2(_panel_pos() + Vector2(16, 240), Vector2(300, 22))
-	# «Забрать/Сложить/переложить» кончаются на 258. Кнопка — под ними.
-	return Rect2(_panel_pos() + Vector2(16, 262), Vector2(304, 48))
+	var o: Vector2 = _panel_pos()
+	match lay():
+		Lay.WIDE:
+			return Rect2(o + Vector2(_panel_size().x - 272.0 - MARK_W, 6), Vector2(MARK_W, 44))
+		Lay.TALL:
+			return Rect2(o + Vector2(16, _chest_end_y() + 8.0), Vector2(_panel_size().x - 32.0, 44.0 if UI.touch_on else 30.0))
+	# Под «Забрать/Сложить». Сетка инвентаря ниже.
+	return Rect2(o + Vector2(16, _chest_end_y() + 26.0), Vector2(_chest_w(), 22))
 
 
-## «Переложить»: тот же перенос стопки, что Shift+ЛКМ. Только на телефоне и
-## только при открытом сундуке — на ПК жест остаётся Shift+ЛКМ.
+## Ширина кнопки метки базы в шапке окна телефона.
+const MARK_W: float = 230.0
+
+
+## Низ блока сундука: ниже него — рюкзак (стоя) или рецепты (телефон лёжа).
+func _chest_block_end() -> float:
+	if chest == null:
+		return _chest_grid_y() - 8.0
+	if lay() == Lay.TALL:
+		return _mark_rect().end.y - _panel_pos().y
+	return _chest_end_y()
+
+
+## «Переложить»: тот же перенос стопки, что Shift+ЛКМ. Только у пальца и только при
+## открытом сундуке — с мышью жест остаётся Shift+ЛКМ.
 func _move_rect() -> Rect2:
 	if not UI.touch_on or chest == null:
 		return Rect2()
-	return Rect2(_panel_pos() + Vector2(216, 210), Vector2(100, _chest_btn_h()))
+	return _chest_btn_rect(2)
 
 
-## «Осмотр» и «закрыть» — только на телефоне. На ПК подсказка по наведению,
-## закрытие — I / Esc; прямоугольники пустые, клик их не ловит.
-## Телефон: обе — в шапке панели, справа от вкладки и в правом углу; сетки ниже их
-## не задевают ни с сундуком, ни без (раньше ряд кнопок налезал на подпись «ВЫ»).
+## «Осмотр» и «закрыть» — только у пальца, в шапке окна справа. С мышью подсказка по
+## наведению, закрытие — I / Esc; прямоугольники пустые, клик их не ловит.
 func _inspect_rect() -> Rect2:
 	if not UI.touch_on:
 		return Rect2()
-	return Rect2(_panel_pos() + Vector2(214, 20), Vector2(150, 48))
+	return Rect2(_panel_pos() + Vector2(_panel_size().x - 264.0, 6), Vector2(130, 44))
 
 
 func _close_rect() -> Rect2:
 	if not UI.touch_on:
 		return Rect2()
-	return Rect2(_panel_pos() + Vector2(PANEL.x - 124.0, 14), Vector2(110, 48))
+	return Rect2(_panel_pos() + Vector2(_panel_size().x - 126.0, 6), Vector2(110, 44))
 
+
+# ---- Рюкзак
 
 ## Крупная ячейка телефона: 48 логических px, 6 колонок. ПК остаётся на INV_SLOT.
 const TOUCH_CELL: int = 48
 const TOUCH_COLS: int = 6
 
 
+## Телефон лёжа: рюкзак — ровная сетка в 6 колонок, которую листает палец. На ПК и стоя
+## сетка другая: ряд хотбара и ряды рюкзака по 10.
 func _touch_grid() -> bool:
-	return UI.touch_on
+	return lay() == Lay.WIDE
 
 
 func _touch_rows() -> int:
@@ -355,36 +463,52 @@ func _touch_rows() -> int:
 	return int(ceil(float(player.inv.size) / float(TOUCH_COLS)))
 
 
-## Сколько строк крупной сетки видно между подписью и низом панели. Сундук открыт —
-## три (над ними сундук и его кнопки); закрыт — весь рюкзак, листать не нужно
-## (отзыв: «когда предметов много, на телефоне криво»: сетка шла поверх подсказки сундука).
+## Сколько строк крупной сетки видно: всё место от подписи до нижней строки окна.
+## Сундук теперь рядом, а не сверху, поэтому рюкзак виден целиком и с ним.
 func _touch_vis_rows() -> int:
-	if chest != null:
-		return 3
-	return maxi(1, mini(_touch_rows(), TOUCH_ROWS_FREE))
-
-
-## Строк крупной сетки без сундука: 6 × 48 от 84 кончаются на 380, ниже — строка про
-## сундук, дуги и подсказка.
-const TOUCH_ROWS_FREE: int = 6
+	var room: float = _panel_size().y - (_inv_y() + 6.0) - 36.0
+	return maxi(1, mini(_touch_rows(), int(floor(room / float(TOUCH_CELL)))))
 
 
 func _inv_max_scroll() -> int:
 	return maxi(0, _touch_rows() - _touch_vis_rows())
 
 
+## Шаг сетки рюкзака. ПК: от INV_SLOT в наименьшем окне до DESK_CELL_MAX в широком —
+## рецептам при этом остаётся не меньше DESK_REC_MIN. У пальца и стоя — крупная ячейка.
+func _cell() -> int:
+	if lay() != Lay.DESK:
+		return TOUCH_CELL
+	return clampi(int(floor((_panel_size().x - 36.0 - DESK_REC_MIN) / float(Inventory.HOTBAR_MAX))), INV_SLOT, DESK_CELL_MAX)
+
+
+const DESK_CELL_MAX: int = 44
+const DESK_REC_MIN: float = 440.0
+
+
 ## Верх сетки инвентаря игрока (подпись «ВЫ» — на 6 px выше, ячейки — на 6 ниже).
-## Место сундука над ней есть всегда: без сундука там подсказка, как его открыть.
-## На телефоне ряд кнопок сундука кончается на 232 — сетка ниже, иначе накроет его.
+## ПК: место сундука над ней есть всегда — без сундука там подсказка, как его открыть.
+## Телефон лёжа: сразу под шапкой. Стоя: под шапкой или под блоком сундука.
 func _inv_y() -> float:
-	if not UI.touch_on:
-		# Сундук открыт: кнопка метки кончается на 262, «ВЫ» — на 6 px выше сетки.
-		# Четыре ряда кончаются на 460, дуги стоят на 492.
-		# Кнопка метки: базовая линия 256, чернила до ~272. «ВЫ» — ниже.
-		return 292.0 if chest != null else 258.0
-	# Сундук: сетка 92…206, кнопки до 258, метка до 310. «ВЫ» на 6 px выше сетки.
-	# Без сундука сетка сразу под вкладкой и кнопками шапки (они кончаются на 68).
-	return 330.0 if chest != null else 84.0
+	match lay():
+		Lay.WIDE:
+			return 70.0
+		Lay.TALL:
+			return 70.0 if chest == null else _chest_block_end() + 26.0
+	# ПК. Сундук открыт: «ВЫ» — под кнопкой метки, на 6 px выше сетки. Закрыт — под
+	# подсказкой про сундук (она 158 px от 78).
+	if chest != null:
+		return _mark_rect().end.y - _panel_pos().y + 30.0
+	return 258.0 - _desk_up()
+
+
+## Низ сетки рюкзака.
+func _inv_end_y() -> float:
+	if _touch_grid():
+		return _inv_y() + 8.0 + float(_touch_vis_rows() * TOUCH_CELL)
+	var n: int = player.inv.size if player != null and player.inv != null else Inventory.HOTBAR_MAX
+	var rows: int = 1 + int(ceil(float(maxi(0, n - _hotbar_cols())) / float(Inventory.HOTBAR_MAX)))
+	return _inv_y() + 6.0 + float(rows * _cell() + HOTBAR_GAP)
 
 
 ## Колонок в верхнем ряду — ровно хотбар; рюкзак всегда по 10 (#161).
@@ -404,14 +528,15 @@ func _inv_slot_rect(i: int) -> Rect2:
 		return Rect2(_panel_pos() + Vector2(16 + col_t * TOUCH_CELL, y_t),
 				Vector2(TOUCH_CELL - 4, TOUCH_CELL - 4))
 	var cols: int = _hotbar_cols()
+	var cell: int = _cell()
 	var row: int = 0
 	var col: int = i
 	if i >= cols:
 		var k: int = i - cols
 		row = 1 + int(k / Inventory.HOTBAR_MAX)
 		col = k % Inventory.HOTBAR_MAX
-	var y: float = _inv_y() + 6 + row * INV_SLOT + (HOTBAR_GAP if row > 0 else 0)
-	return Rect2(_panel_pos() + Vector2(16 + col * INV_SLOT, y), Vector2(INV_SLOT - 4, INV_SLOT - 4))
+	var y: float = _inv_y() + 6 + row * cell + (HOTBAR_GAP if row > 0 else 0)
+	return Rect2(_panel_pos() + Vector2(16 + col * cell, y), Vector2(cell - 4, cell - 4))
 
 
 ## Видимая ячейка телефона: прокрученные за край строки не ловят тап.
@@ -422,9 +547,57 @@ func _inv_slot_hit(i: int) -> bool:
 	return row_t >= 0 and row_t < _touch_vis_rows()
 
 
-## Строка рецепта row (0…RECIPE_ROWS-1) на экране.
+# ---- Рецепты
+
+## Левый край колонки рецептов.
+func _rec_x() -> float:
+	match lay():
+		Lay.WIDE:
+			return 16.0 + TOUCH_COLS * TOUCH_CELL + 24.0
+		Lay.TALL:
+			return 16.0
+	return 20.0 + float(Inventory.HOTBAR_MAX * _cell())
+
+
+## Ширина колонки рецептов: всё, что осталось до правого края окна.
+func _rec_w() -> float:
+	return _panel_size().x - _rec_x() - 16.0
+
+
+## Верх первой строки рецептов (заголовок списка — над ней).
+func _rec_y() -> float:
+	match lay():
+		Lay.WIDE:
+			return 76.0 if chest == null else _chest_block_end() + 36.0
+		Lay.TALL:
+			return _inv_end_y() + 40.0
+	# ПК: без полосы вкладок список начинается выше и в нём на строку больше.
+	return 116.0 - _desk_up() - (10.0 if TABS.size() <= 1 else 0.0)
+
+
+## Место под строками рецептов: подписи списка и нижние строки окна.
+func _rec_foot() -> float:
+	match lay():
+		Lay.WIDE:
+			return 48.0
+		Lay.TALL:
+			return 100.0
+	return 102.0
+
+
+## Сколько строк рецептов видно: всё место между заголовком списка и подписями под ним.
+## На ПК в наименьшем окне — RECIPE_ROWS. Телефон лёжа с открытым сундуком: под сундуком
+## не помещается и двух строк — список скрыт, там строка-подсказка.
+func recipe_rows() -> int:
+	var n: int = int(floor((_panel_size().y - _rec_y() - _rec_foot()) / float(RECIPE_H)))
+	if lay() == Lay.WIDE and chest != null and n < 2:
+		return 0
+	return maxi(1, n)
+
+
+## Строка рецепта row (0…recipe_rows()-1) на экране.
 func _recipe_row_rect(row: int) -> Rect2:
-	return Rect2(_panel_pos() + Vector2(380, 116 + row * RECIPE_H), Vector2(424, RECIPE_H - 6))
+	return Rect2(_panel_pos() + Vector2(_rec_x(), _rec_y() + row * RECIPE_H), Vector2(_rec_w(), RECIPE_H - 6))
 
 
 # ---------------------------------------------------------------- ПОДПИСИ
@@ -553,11 +726,16 @@ func _draw() -> void:
 		text_audit.clear()     ## аудит — только последний кадр
 	_count_inventory()
 	var origin: Vector2 = _panel_pos()
-	draw_rect(Rect2(origin, PANEL), Color(0.06, 0.07, 0.10, 1.0))
-	draw_rect(Rect2(origin, PANEL), Color(0.35, 0.55, 0.75, 0.8), false, 2.0)
+	# Окно на весь экран: мир за ним гаснет, чтобы узкие поля по краям не отвлекали.
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.6))
+	draw_rect(_pr, Color(0.06, 0.07, 0.10, 1.0))
+	draw_rect(_pr, Color(0.35, 0.55, 0.75, 0.8), false, 2.0)
 	_scan_stations()
 	_tag = "panel"
-	_text(origin + Vector2(16, 26), "РЮКЗАК И КРАФТ", 360, UI.FONT["body"], C_TITLE)
+	_text(origin + Vector2(16, 26.0 if _lay == Lay.DESK else 34.0), "РЮКЗАК И КРАФТ", 360, UI.FONT["body"], C_TITLE)
+	if UI.touch_on:
+		_button(_inspect_rect(), "осмотр", not _inspect.is_empty())
+		_button(_close_rect(), "закрыть", true)
 
 	# ---- Вкладки -------------------------------------------------------------
 	# Одна вкладка («Крафт») не рисуется: выбирать нечего, а на телефоне она
@@ -575,8 +753,7 @@ func _draw() -> void:
 		_draw_inventory(origin)
 
 	# ---- Рецепты -------------------------------------------------------------
-	var rx: float = origin.x + 380
-	_draw_recipes(rx, origin)
+	_draw_recipes(origin.x + _rec_x(), origin)
 
 	if not _shot_list_only:
 		_draw_bottom(origin)
@@ -623,23 +800,25 @@ func _mark_foreign() -> bool:
 
 func _draw_chest(origin: Vector2) -> void:
 	_tag = "chest"
-	if chest == null and UI.touch_on:
-		return   # телефон: подсказка — одной строкой под сеткой (_draw_inventory), рюкзак — во весь рост
+	if chest == null and _lay != Lay.DESK:
+		return   # телефон и экран стоя: подсказка про сундук — в нижней строке, место — рюкзаку
 	if chest == null:
 		# Место сундука: подсказка, как его открыть.
-		var box: Rect2 = Rect2(origin + Vector2(16, 78), Vector2(300, 158))
+		var up: float = _desk_up()
+		var box: Rect2 = Rect2(origin + Vector2(16, 78 - up), Vector2(_chest_w(), 158))
+		var tw: float = box.size.x - 24.0
 		draw_rect(box, Color(0.08, 0.09, 0.12, 0.6))
 		draw_rect(box, Color(1, 1, 1, 0.08), false, 1.0)
-		_text(origin + Vector2(28, 108), "СУНДУК НЕ ОТКРЫТ", 276, UI.FONT["small"], Color(C_CHEST, 0.7),
+		_text(origin + Vector2(28, 108 - up), "СУНДУК НЕ ОТКРЫТ", tw, UI.FONT["small"], Color(C_CHEST, 0.7),
 				HORIZONTAL_ALIGNMENT_LEFT, box)
-		var y: float = 132.0
+		var y: float = 132.0 - up
 		var hint: String = "Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. "
 		hint += "«переложить» переносит стопку." if UI.touch_on else "Shift+ЛКМ перекладывает стопку между сундуком и инвентарём."
-		for line in _wrap(hint, 276, UI.FONT["small"], 5):
-			_text(origin + Vector2(28, y), line, 276, UI.FONT["small"], C_DIM, HORIZONTAL_ALIGNMENT_LEFT, box)
+		for line in _wrap(hint, tw, UI.FONT["small"], 5):
+			_text(origin + Vector2(28, y), line, tw, UI.FONT["small"], C_DIM, HORIZONTAL_ALIGNMENT_LEFT, box)
 			y += 18.0
 		return
-	_text(origin + Vector2(16, _chest_grid_y() - 8.0), _chest_title, 300, UI.FONT["small"], C_CHEST)
+	_text(origin + Vector2(_chest_x(), _chest_grid_y() - 8.0), _chest_title, 300, UI.FONT["small"], C_CHEST)
 	for i in Chest.CAP:
 		_draw_slot(_chest_slot_rect(i), _shown(chest.slots, NetCodec.Box.CHEST, i), false)
 	var has_chest: bool = false
@@ -652,8 +831,9 @@ func _draw_chest(origin: Vector2) -> void:
 		if not player.inv.slots[i].is_empty():
 			has_pack = true
 			break
-	_button(_take_all_rect(), "Забрать" if UI.touch_on else "Забрать всё", has_chest)
-	_button(_put_all_rect(), "Сложить" if UI.touch_on else "Сложить всё", has_pack)
+	var short: bool = _lay != Lay.DESK
+	_button(_take_all_rect(), "Забрать" if short else "Забрать всё", has_chest)
+	_button(_put_all_rect(), "Сложить" if short else "Сложить всё", has_pack)
 	_button(_mark_rect(), _mark_label(), _mark_enabled())
 	if UI.touch_on:
 		_button(_move_rect(), "переложить", _quick_latch)
@@ -688,10 +868,10 @@ func _draw_inventory(origin: Vector2) -> void:
 	if _touch_grid():
 		_inv_scroll = clampi(_inv_scroll, 0, _inv_max_scroll())
 		var scrolls: bool = _inv_max_scroll() > 0
-		_text(origin + Vector2(16, inv_y - 6), "ВЫ · листай пальцем ▲▼" if scrolls else "ВЫ · верхний ряд — хотбар",
-				300, UI.FONT["small"], C_HEAD)
-		_button(_inspect_rect(), "осмотр", not _inspect.is_empty())
-		_button(_close_rect(), "закрыть", true)
+		var label: String = "ВЫ · верхний ряд — хотбар"
+		if scrolls:
+			label = "ВЫ · ряды %d–%d из %d · листай ▲▼" % [_inv_scroll + 1, _inv_scroll + _touch_vis_rows(), _touch_rows()]
+		_text(origin + Vector2(16, inv_y - 6), label, TOUCH_COLS * TOUCH_CELL, UI.FONT["small"], C_HEAD)
 		var clip: Rect2 = _inv_grid_rect()
 		draw_rect(clip, Color(1, 1, 1, 0.04), false, 1.0)
 		for i in player.inv.size:
@@ -708,26 +888,14 @@ func _draw_inventory(origin: Vector2) -> void:
 		if hb_row > 0 and hb_row < _touch_vis_rows():
 			var ly: float = floorf(inv_y + 6 + hb_row * TOUCH_CELL - 2.0) + 0.5
 			draw_line(Vector2(clip.position.x + 2, ly), Vector2(clip.end.x - 2, ly), Color(0.5, 0.8, 1.0, 0.45), 1.0)
-		var below: float = clip.end.y + 16.0
-		if scrolls:
-			_text(Vector2(origin.x + 16, below), "▲▼ ряды %d–%d из %d" % [_inv_scroll + 1,
-					_inv_scroll + _touch_vis_rows(), _touch_rows()], 200, UI.FONT["small"], C_DIM)
-		elif chest == null and player.inv.open < player.inv.size:
-			_text(Vector2(origin.x + 16, below), "Замочки — навык «Большой рюкзак».",
-					320, UI.FONT["small"], C_DIM)
-			_text(Vector2(origin.x + 16, below + 16.0), "Лишнее — в сундук.", 320, UI.FONT["small"], C_DIM)
-		elif chest == null:
-			_text(Vector2(origin.x + 16, below), "Сундук: подойди к нему и нажми E — его ячейки будут здесь.",
-					320, UI.FONT["small"], C_DIM)
 		return
 	var cols: int = _hotbar_cols()
 	var keys: String = "1-0" if cols >= Inventory.HOTBAR_MAX else "1-%d" % cols
 	var w: float = _text(origin + Vector2(16, inv_y - 6), "ВЫ", 40, UI.FONT["small"], C_HEAD)
-	# Кнопка метки занимает x 16…316. Подпись хотбара начинается правее неё.
 	var hint_x: float = 16.0 + w + 8.0
-	if chest != null:
-		hint_x = maxf(hint_x, 324.0)
-	_text(origin + Vector2(hint_x, inv_y - 6), "верхний ряд — хотбар (%s)" % keys, 360.0 - hint_x, UI.FONT["small"], C_DIM)
+	var grid_w: float = float(Inventory.HOTBAR_MAX * _cell())
+	_text(origin + Vector2(hint_x, inv_y - 6), "верхний ряд — хотбар" if UI.touch_on else "верхний ряд — хотбар (%s)" % keys,
+			grid_w - hint_x, UI.FONT["small"], C_DIM)
 	# Разделитель хотбар | рюкзак — посередине зазора между рядами, по ширине рюкзака (10).
 	var a: Rect2 = _inv_slot_rect(0)
 	var b: Rect2 = _inv_slot_rect(cols + Inventory.HOTBAR_MAX - 1)
@@ -746,66 +914,98 @@ func _draw_inventory(origin: Vector2) -> void:
 func _draw_recipes(rx: float, origin: Vector2) -> void:
 	_tag = "recipes"
 	var station: String = String(STATIONS[station_tab])
-	var head: String = "РЕЦЕПТЫ — руками, сразу в инвентарь"
-	_text(Vector2(rx, origin.y + 90), head, 424, UI.FONT["small"], C_HEAD)
+	var rw: float = _rec_w()
+	var top: float = origin.y + _rec_y()
 	var st: Array = _station_line(station)
-	_text(Vector2(rx, origin.y + 108), String(st[0]), 424, UI.FONT["small"], st[1])
+	if recipe_rows() == 0:
+		# Телефон лёжа, сундук открыт, а под ним не помещается и двух строк.
+		_text(Vector2(rx, top - 12.0), "Чтобы мастерить, закрой сундук и открой рюкзак.", rw, UI.FONT["small"], C_DIM)
+		return
+	if _lay == Lay.DESK:
+		_text(Vector2(rx, top - 26.0), "РЕЦЕПТЫ — руками, сразу в инвентарь", rw, UI.FONT["small"], C_HEAD)
+		_text(Vector2(rx, top - 8.0), String(st[0]), rw, UI.FONT["small"], st[1])
+	else:
+		# Телефон и экран стоя: заголовок и подсказка — одной строкой, место — строкам.
+		var hw: float = _text(Vector2(rx, top - 12.0), "РЕЦЕПТЫ", rw, UI.FONT["small"], C_HEAD)
+		_text(Vector2(rx + hw + 10.0, top - 12.0), String(st[0]), rw - hw - 10.0, UI.FONT["small"], st[1])
 
 	var recipes: Array = _recipes(station)
+	var rows: int = recipe_rows()
 	var first: int = mini(scroll, _max_scroll())
-	var last: int = mini(recipes.size(), first + RECIPE_ROWS)
+	var last: int = mini(recipes.size(), first + rows)
 	for i in range(first, last):
 		_draw_recipe(_recipe_row_rect(i - first), recipes[i])
 	if recipes.is_empty():
 		# Пустой список ребёнку непонятен: рецепт открывается первым подбором (#171).
 		var ey: float = _recipe_row_rect(0).position.y + 22.0
 		for line in _wrap("Пока пусто. Накопай камень и глину — тут появится рецепт горелки. "
-				+ "Каждая новая находка открывает новый рецепт.", 424, UI.FONT["body"], 4):
-			_text(Vector2(rx, ey), line, 424, UI.FONT["body"], Color(C_DIM, 0.95))
+				+ "Каждая новая находка открывает новый рецепт.", rw, UI.FONT["body"], 4):
+			_text(Vector2(rx, ey), line, rw, UI.FONT["body"], Color(C_DIM, 0.95))
 			ey += 24
 	_tag = "recipes"
-	# Базовая линия строки — ниже рамки седьмого рецепта на высоту букв: при +6 «Чертежи»
-	# наезжали на его нижний край, едва рецептов набиралось семь.
-	var y: float = origin.y + 116 + RECIPE_ROWS * RECIPE_H + 14
+	# Базовая линия строки — ниже рамки последнего рецепта на высоту букв: при +6 «Чертежи»
+	# наезжали на его нижний край, едва рецептов набиралось на весь список.
+	var y: float = _foot_y()
+	var range_text: String = ""
+	if recipes.size() > rows:
+		range_text = "%d–%d из %d · %s" % [first + 1, last, recipes.size(),
+				"листай пальцем" if UI.touch_on else "колесо мыши — листать"]
+	if _lay == Lay.WIDE:
+		# Одна строка под списком: слева чертежи и счёт строк, справа дуги ядра.
+		var both: String = _blueprint_line()
+		if range_text != "":
+			both = "%s · %d–%d из %d ▲▼" % [both, first + 1, last, recipes.size()]
+		_text(Vector2(rx, y), both, rw - GOAL_W - 12.0, UI.FONT["small"], Color(0.45, 0.95, 1.0))
+		return
 	# Иконку следующего чертежа не рисуем: она была чужим предметом рядом со строкой.
-	_text(Vector2(rx, y), _blueprint_line(), 424, UI.FONT["small"], Color(0.45, 0.95, 1.0))
-	if recipes.size() > RECIPE_ROWS:
+	_text(Vector2(rx, y), _blueprint_line(), rw, UI.FONT["small"], Color(0.45, 0.95, 1.0))
+	if range_text != "":
 		y += 16
-		_text(Vector2(rx, y), "%d–%d из %d · %s" % [first + 1, last, recipes.size(),
-				"листай пальцем" if UI.touch_on else "колесо мыши — листать"],
-				424, UI.FONT["small"], C_DIM)
-	if _shot_list_only:
+		_text(Vector2(rx, y), range_text, rw, UI.FONT["small"], C_DIM)
+	if _shot_list_only or _lay == Lay.TALL:
 		return
 	# Пояснение вкладки: станков больше нет (#170).
 	var info: String = "Руками сразу и без станка. Слиток — две руды."
 	var ly: float = y + 18
-	for line in _wrap(info, 424, UI.FONT["small"], 2):
-		_text(Vector2(rx, ly), line, 424, UI.FONT["small"], Color(C_DIM, 0.85))
+	for line in _wrap(info, rw, UI.FONT["small"], 2):
+		_text(Vector2(rx, ly), line, rw, UI.FONT["small"], Color(C_DIM, 0.85))
 		ly += 16
+
+
+## Базовая линия первой строки под списком рецептов (экранный y). Стоя список длинный:
+## рецептов бывает меньше, чем строк, и подпись идёт сразу за последним.
+func _foot_y() -> float:
+	var rows: int = recipe_rows()
+	if _lay == Lay.TALL:
+		rows = clampi(_recipes(String(STATIONS[station_tab])).size(), 3, rows)
+	return _panel_pos().y + _rec_y() + rows * RECIPE_H + 14.0
 
 
 ## Строка состояния под заголовком рецептов: [текст, цвет].
 func _station_line(_station: String) -> Array:
 	if UI.touch_on:
-		return ["Тап по рецепту — сделать.", C_DIM]
-	return ["Наведи — что нужно. Клик — сделать.", C_DIM]
+		return ["тап — сделать" if _lay != Lay.DESK else "Тап по рецепту — сделать.", C_DIM]
+	return ["наведи — что нужно, клик — сделать" if _lay != Lay.DESK else "Наведи — что нужно. Клик — сделать.", C_DIM]
 
+
+## Ширина блока «дуги и кот» от начала подписи до конца полоски заряда.
+const GOAL_W: float = 260.0
 
 ## Дуги ядра под рецептами: горящая — цветом, тёмная — серым квадратом.
 ## В свободной игре белого квадрата нет (#212): он не зажигается и в счётчик не входит.
 func _draw_goal(origin: Vector2) -> void:
 	if Game.in_mission():
 		return
-	# Телефон, сундук открыт: три ряда кончаются на 494. Дуги — под ними, выше тоста.
-	# Закрытый сундук на телефоне оставляет дуги на 530.
-	# ПК, сундук открыт: сетка кончается на 438, дуги на 492, выше тоста (513).
-	var y: float = origin.y + (492.0 if chest != null else 496.0)
+	# ПК и экран стоя: слева над строкой обратной связи. ПК, сундук открыт: сетка
+	# кончается на 438, дуги на 492, выше тоста (513).
+	var ph: float = _panel_size().y
+	var y: float = origin.y + ph - (48.0 if chest != null else 44.0)
 	var x0: float = origin.x
-	if UI.touch_on:
-		# Телефон: слева внизу — строка обратной связи и подсказка, дуги им мешали (налезали
-		# друг на друга). Дуги — справа, под списком рецептов.
-		y = origin.y + 506.0
-		x0 = origin.x + 376.0
+	if _lay == Lay.WIDE:
+		# Телефон лёжа: слева внизу — строка обратной связи и подсказка, дуги им мешали
+		# (налезали друг на друга). Дуги — справа, в строке под списком рецептов.
+		y = _foot_y()
+		x0 = origin.x + _panel_size().x - 16.0 - GOAL_W
 	var need: int = Game.arc_need()
 	var lit: int = Game.core_arcs & need
 	var label: String = "Дуги %d/%d" % [Game.core_arc_count(), Game.arc_need_count()]
@@ -841,10 +1041,16 @@ func _draw_cat_chip(origin: Vector2, y: float) -> void:
 func _draw_bottom(origin: Vector2) -> void:
 	_tag = "bottom"
 	var now: int = Time.get_ticks_msec()
-	if now < _toast_until and last_feedback != "":
-		var a: float = 1.0
-		_text(origin + Vector2(16, 513), last_feedback, PANEL.x - 32, UI.FONT["small"], Color(_toast_col, a))
+	var pw: float = _panel_size().x
+	var ph: float = _panel_size().y
+	var toast: bool = now < _toast_until and last_feedback != ""
+	# Телефон лёжа: внизу одна строка — обратная связь, а когда её нет — подсказка.
+	var one_line: bool = _lay == Lay.WIDE
+	if toast:
+		_text(origin + Vector2(16, ph - (12.0 if one_line else 27.0)), last_feedback, pw - 32, UI.FONT["small"], _toast_col)
 	_draw_goal(origin)
+	if toast and one_line:
+		return
 	var parts: Array = []
 	if not held.is_empty() and UI.touch_on:
 		# Палец: ни ЛКМ, ни ПКМ — только тап.
@@ -854,7 +1060,13 @@ func _draw_bottom(origin: Vector2) -> void:
 		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "ЛКМ по ячейке — положить",
 				"ПКМ — положить 1", "закроешь панель — вернётся в инвентарь"]
 	elif UI.touch_on:
-		parts = ["осмотр — что это", "переложить — стопка" if chest else "тап — взять", "закрыть — убрать панель"]
+		parts = ["осмотр — что это", "переложить — стопка" if chest else "тап — взять"]
+		# Подсказки, которые раньше стояли под сеткой: теперь сетка занимает всю высоту.
+		if chest == null and player.inv.open < player.inv.size:
+			parts.append("замочки — навык «Большой рюкзак»")
+		elif chest == null:
+			parts.append("сундук: подойди и нажми E")
+		parts.append("закрыть — убрать панель")
 	else:
 		parts = ["ЛКМ — взять/положить", "ПКМ — половина"]
 		parts.append("Shift+ЛКМ — переложить в сундук/инвентарь" if chest else "Shift+ЛКМ — хотбар/рюкзак")
@@ -863,9 +1075,9 @@ func _draw_bottom(origin: Vector2) -> void:
 	var line: String = ""
 	for p in parts:
 		var cand: String = String(p) if line == "" else line + "  ·  " + String(p)
-		if _w(cand, UI.FONT["small"]) <= PANEL.x - 32:
+		if _w(cand, UI.FONT["small"]) <= pw - 32:
 			line = cand
-	_text(origin + Vector2(16, 532), line, PANEL.x - 32, UI.FONT["small"],
+	_text(origin + Vector2(16, ph - (12.0 if one_line else 8.0)), line, pw - 32, UI.FONT["small"],
 			Color(0.95, 0.9, 0.6, 0.95) if not held.is_empty() else Color(0.72, 0.77, 0.87, 0.95))
 
 
@@ -912,7 +1124,8 @@ func _draw_slot(r: Rect2, stack: ItemStack, hotbar: bool) -> void:
 		draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color(0.5, 0.8, 1.0, 0.4))
 	if stack.is_empty():
 		return
-	var isz: Vector2 = Vector2(SLOT - 14, SLOT - 14)   # иконка 24 px по центру ячейки (34 или 32 px)
+	# Иконка по центру ячейки: 24 px в ячейке ПК (34 или 32 px), 32 px — в крупной (44 px).
+	var isz: Vector2 = Vector2(32, 32) if r.size.x >= 40.0 else Vector2(SLOT - 14, SLOT - 14)
 	_icon(stack.id, Rect2((r.position + (r.size - isz) * 0.5).floor(), isz))
 	if stack.count > 1:
 		var s: String = str(stack.count)
@@ -980,7 +1193,7 @@ func _draw_recipe(r: Rect2, rec: Dictionary) -> void:
 ## Что под курсором: {kind, i | rec | id}; пусто — ничего.
 func _hover_target() -> Dictionary:
 	var p: Vector2 = mouse_pos
-	if player == null or not Rect2(_panel_pos(), PANEL).has_point(p):
+	if player == null or not Rect2(_panel_pos(), _panel_size()).has_point(p):
 		return {}
 	if chest:
 		for i in Chest.CAP:
@@ -1006,7 +1219,7 @@ func _hover_target() -> Dictionary:
 			return {"kind": "tab", "i": i}
 	var recipes: Array = _recipes(String(STATIONS[station_tab]))
 	var first: int = mini(scroll, _max_scroll())
-	for i in range(first, mini(recipes.size(), first + RECIPE_ROWS)):
+	for i in range(first, mini(recipes.size(), first + recipe_rows())):
 		if _recipe_row_rect(i - first).has_point(p):
 			return {"kind": "recipe", "rec": recipes[i]}
 	return {}
@@ -1094,7 +1307,7 @@ func _inspect_anchor() -> Vector2:
 	if kind == "chest" and _inspect.has("i"):
 		return _chest_slot_rect(int(_inspect["i"])).get_center()
 	if kind == "recipe":
-		return _panel_pos() + Vector2(500, 200)
+		return _list_rect().get_center()
 	return _inspect_rect().get_center()
 
 
@@ -1286,7 +1499,7 @@ func _recipes(station: String) -> Array:
 
 
 func _max_scroll() -> int:
-	return maxi(0, _recipes(String(STATIONS[station_tab])).size() - RECIPE_ROWS)
+	return maxi(0, _recipes(String(STATIONS[station_tab])).size() - maxi(1, recipe_rows()))
 
 
 # ---------------------------------------------------------------- КЛИКИ
@@ -1346,10 +1559,10 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 				_click_inv(i, right)
 			queue_redraw()
 			return
-	# Рецепты: те же строки, что нарисованы (не больше RECIPE_ROWS).
+	# Рецепты: те же строки, что нарисованы (не больше recipe_rows()).
 	var recipes: Array = _recipes(String(STATIONS[station_tab]))
 	var first: int = mini(scroll, _max_scroll())
-	for i in range(first, mini(recipes.size(), first + RECIPE_ROWS)):
+	for i in range(first, mini(recipes.size(), first + recipe_rows())):
 		if _recipe_row_rect(i - first).has_point(pos):
 			if String(_inspect.get("kind", "")) == "armed":
 				_inspect = {"kind": "recipe", "rec": recipes[i]}

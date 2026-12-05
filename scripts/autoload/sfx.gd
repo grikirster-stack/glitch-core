@@ -103,7 +103,26 @@ func _ready() -> void:
 		_loop_players.append(_new_player_2d())
 		_voice_owner[i] = 0
 	_pending = LAZY.keys()
+	apply_volume(Profile.read_sound())
 	set_process(true)
+
+
+## Громкость игры по настройке «Звук» (Profile.read_sound): дБ шины Master для уровней
+## 1…3. Уровень 0 — шина заглушена, а не «минус бесконечность дБ».
+const VOLUME_DB: Array[float] = [0.0, -18.0, -8.0, 0.0]
+const VOLUME_NAMES: Array[String] = ["выключен", "тихо", "средне", "громко"]
+
+
+static func volume_name(level: int) -> String:
+	return VOLUME_NAMES[clampi(level, 0, VOLUME_NAMES.size() - 1)]
+
+
+## Применить уровень громкости 0…3 ко всей игре.
+func apply_volume(level: int) -> void:
+	level = clampi(level, 0, VOLUME_DB.size() - 1)
+	var bus: int = AudioServer.get_bus_index("Master")
+	AudioServer.set_bus_mute(bus, level == 0)
+	AudioServer.set_bus_volume_db(bus, VOLUME_DB[level])
 
 
 func _process(delta: float) -> void:

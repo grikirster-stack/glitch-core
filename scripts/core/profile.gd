@@ -16,6 +16,7 @@ extends RefCounted
 ##             hotbar — «Хотбар: 6 / 10» (#161, Inventory.HOTBAR_MIN/MAX); 0 — не выбирали,
 ##                    игра при первом запуске берёт 6 на сенсорном экране (или --touch) и 10 иначе;
 ##             chat — «Чат по сети»: off / phrases / text (ChatRules.Mode, docs/chat.md);
+##             sound — «Звук»: 0 выключен … 3 громко (Sfx.apply_volume); поля нет — громко;
 ##   [view]    zoom — зум камеры (ViewZoom): его пишет сама игра, не меню, поэтому
 ##                    поля в профиле нет — read_zoom/write_zoom, save_to его сохраняет.
 ##
@@ -316,6 +317,29 @@ static func write_chat(mode: int, path: String = "") -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	fetch(cfg, path)
 	cfg.set_value("access", "chat", ChatRules.mode_key(mode))
+	store(cfg, path)
+
+
+## «Звук»: 0 — выключен, 1 — тихо, 2 — средне, 3 — громко. Поля нет или мусор — громко.
+const SOUND_MAX: int = 3
+
+
+static func read_sound(path: String = "") -> int:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path) != OK:
+		return SOUND_MAX
+	var v: Variant = cfg.get_value("access", "sound", SOUND_MAX)
+	return clampi(int(v), 0, SOUND_MAX) if v is int else SOUND_MAX
+
+
+static func write_sound(level: int, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("access", "sound", clampi(level, 0, SOUND_MAX))
 	store(cfg, path)
 
 

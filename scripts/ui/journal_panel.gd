@@ -11,30 +11,61 @@ extends Control
 ## Чертёж — иконка предмета и короткое имя (DB.item_name), без рецепта и
 ## без строки «N из M». Список берётся из Game.blueprints.
 ##
+## Окно занимает весь экран (UI.place_window). Пять блоков — главы, текст главы, записки,
+## чертежи, кто есть кто — раскладываются под экран: лёжа тремя колонками, стоя — одной.
 ## Открытая панель блокирует ввод в мир так же, как инвентарь (`UI.blocking()`).
 
-const W: float = 820.0
-const H: float = 520.0
-## Сколько строк главы помещается над полоской чертежей.
+## Наименьшая раскладка: ПК, телефон лёжа (ниже — зато крупнее), экран стоя.
+const MIN_DESK: Vector2 = Vector2(880, 500)
+const MIN_WIDE: Vector2 = Vector2(880, 400)
+const MIN_TALL: Vector2 = Vector2(520, 800)
+## Шире и выше окно не растягивается — излишек уходит в поля.
+const MAX_COLS: Vector2 = Vector2(1200, 760)
+const MAX_TALL: Vector2 = Vector2(640, 1400)
+## Сколько строк главы помещается в наименьшем окне (длину глав под это держит lore_test).
 const CHAPTER_LINES: int = 7
 ## Заглушка вместо названия непрочитанной главы.
 const LOCKED: String = "▒▒▒"
-const CREW_ROW: float = 24.0
+const CREW_ROW: float = 22.0
 ## Ширина клички с позывным в списке; правее — роль (до 8 букв).
-const CREW_NAME_W: float = 184.0
-const CHAPTER_ROW: float = 20.0
-const TEXT_X: float = 296.0
-const TEXT_W: float = 508.0
-## Полоска полученных чертежей под текстом главы: иконка и короткое имя.
+const CREW_NAME_W: float = 174.0
+## Высота заголовка блока («ГЛАВЫ», «ЗАПИСКИ»…).
+const HEAD: float = 22.0
+## Колонки раскладки лёжа: слева главы, справа чертежи, текст — посередине.
+const COL_LEFT: float = 250.0
+const COL_RIGHT: float = 240.0
+const COL_GAP: float = 22.0
+## Чертёж в списке: иконка и короткое имя.
 const BP_ICON: float = 28.0
 const BP_ROW: float = 36.0
+const BP_ROW_MIN: float = 30.0
+## Записка занимает до двух-трёх строк.
+const NOTE_H: float = 38.0
+
+const C_HEAD: Color = Color(0.85, 0.8, 0.6)
+const C_GOLD: Color = Color(0.95, 0.9, 0.72)
+const C_FRAME: Color = Color(0.75, 0.68, 0.45, 0.8)
 
 ## Выбранная глава (номер 0..8) или -1 — ничего не прочитано.
 var selected: int = -1
-## Сдвиг списка записок (колесо мыши над правым нижним блоком).
+## Сдвиг списка записок (колесо мыши; палец — над записками и текстом).
 var frag_scroll: int = 0
-## Остаток сенсорной прокрутки до следующей записки, px (#81).
+## Сдвиг списка чертежей (колесо и палец над ним), когда все не помещаются.
+var bp_scroll: int = 0
+## Остаток сенсорной прокрутки до следующей строки, px (#81).
 var _drag_acc: float = 0.0
+## Кадр физики, на котором окно открыли (UI.open_guard).
+var _opened_frame: int = -100000
+
+## Раскладка: прямоугольник окна и блоков (экранные координаты окна).
+var _pr: Rect2 = Rect2(Vector2.ZERO, MIN_DESK)
+var _tall: bool = false
+var _blk: Dictionary = {}
+var _row_ch: float = 24.0
+var _bp_row: float = BP_ROW
+var _bp_cols: int = 1
+var _bp_rows: int = 0
+var _lay_key: Array = []
 
 
 func _ready() -> void:
@@ -43,12 +74,21 @@ func _ready() -> void:
 	visible = false
 
 
+## Наименьший размер окна для места room (px холста): по нему UI подбирает коэффициент.
+static func min_size(room: Vector2, touch: bool) -> Vector2:
+	if room.y > room.x * 1.1:
+		return MIN_TALL
+	return MIN_WIDE if touch else MIN_DESK
+
+
 ## Открыть журнал на последней прочитанной главе.
 func open() -> void:
 	selected = -1
 	if not Tech.read_chapters.is_empty():
 		selected = int(Tech.read_chapters[Tech.read_chapters.size() - 1])
 	frag_scroll = 0
+	bp_scroll = 0
+	_opened_frame = Engine.get_physics_frames()
 	visible = true
 	queue_redraw()
 
@@ -64,13 +104,146 @@ func chapter_label(i: int) -> String:
 	return "%d. %s" % [i + 1, LOCKED]
 
 
+# ---------------------------------------------------------------- РАСКЛАДКА
+
+## Разложить блоки под нынешний экран. Считается заново, когда сменились размер окна,
+## способ управления, выбранная глава или число чертежей.
+func _layout() -> void:
+	var key: Array = [size, scale.x * UI.ui_scale, UI.touch_on, selected, Game.blueprints.size()]
+	if key == _lay_key:
+		return
+	_lay_key = key
+	var touch: bool = UI.touch_on
+	var room: Vector2 = UI.window_room().size
+	_tall = room.y > room.x * 1.1
+	_pr = UI.window_rect(self, MAX_TALL if _tall else MAX_COLS)
+	_pr.size = _pr.size.max(min_size(room, touch))
+	var o: Vector2 = _pr.position
+	var top: float = o.y + (58.0 if touch else 46.0)
+	var bottom: float = o.y + _pr.size.y - 28.0
+	_row_ch = 32.0 if touch else 24.0
+	var ch_h: float = HEAD + Lore.chapter_count() * _row_ch
+	var crew_h: float = HEAD + Lore.crew.size() * CREW_ROW
+	_blk = {}
+	if _tall:
+		# Одной колонкой: главы, текст, записки, чертежи в два столбца, кто есть кто.
+		var x: float = o.x + 16.0
+		var w: float = _pr.size.x - 32.0
+		_bp_cols = 2
+		var bp_h: float = HEAD + maxf(1.0, ceilf(Game.blueprints.size() / 2.0)) * BP_ROW
+		_blk["chapters"] = Rect2(x, top, w, ch_h)
+		var y: float = top + ch_h + 14.0
+		var text_h: float = minf(_text_need(w), 46.0 + 14.0 * _line_h())
+		_blk["text"] = Rect2(x, y, w, text_h)
+		y += text_h + 14.0
+		# Записки получают всё, что осталось между текстом и нижними блоками.
+		var tail: float = bp_h + 14.0 + crew_h
+		var notes_h: float = clampf(bottom - y - tail - 14.0, HEAD + NOTE_H, HEAD + 6.0 * NOTE_H)
+		_blk["notes"] = Rect2(x, y, w, notes_h)
+		y += notes_h + 14.0
+		_blk["bp"] = Rect2(x, y, w, minf(bp_h, maxf(HEAD + BP_ROW, bottom - y - crew_h - 14.0)))
+		y += float((_blk["bp"] as Rect2).size.y) + 14.0
+		if y + crew_h <= bottom + 1.0:
+			_blk["crew"] = Rect2(x, y, w, crew_h)
+	else:
+		_bp_cols = 1
+		var h: float = bottom - top
+		# Низкое окно телефона: боковые колонки уже — тексту главы нужно больше строк.
+		var roomy: bool = h >= crew_h + 10.0 + ch_h
+		var c1: float = COL_LEFT if roomy else COL_LEFT - 22.0
+		var c3: float = COL_RIGHT if roomy else COL_RIGHT - 12.0
+		var col1: Rect2 = Rect2(o.x + 16.0, top, c1, h)
+		var col3: Rect2 = Rect2(o.x + _pr.size.x - 16.0 - c3, top, c3, h)
+		var x2: float = col1.end.x + COL_GAP
+		var col2: Rect2 = Rect2(x2, top, col3.position.x - COL_GAP - x2, h)
+		if roomy:
+			# Высоты хватает (ПК): слева кто есть кто и главы, справа — все чертежи.
+			_blk["crew"] = Rect2(col1.position, Vector2(c1, crew_h))
+			_blk["chapters"] = Rect2(col1.position + Vector2(0, crew_h + 10.0), Vector2(c1, ch_h))
+			_blk["bp"] = col3
+		else:
+			# Главы — вся левая колонка, справа кто есть кто и чертежи.
+			_blk["chapters"] = Rect2(col1.position, Vector2(c1, ch_h))
+			_blk["crew"] = Rect2(col3.position, Vector2(c3, crew_h))
+			_blk["bp"] = Rect2(col3.position + Vector2(0, crew_h + 10.0), Vector2(c3, h - crew_h - 10.0))
+		# Текст главы — целиком, сколько ему нужно; записки — всё, что осталось под ним.
+		var text_h2: float = minf(_text_need(col2.size.x), h)
+		_blk["text"] = Rect2(col2.position, Vector2(col2.size.x, text_h2))
+		_blk["notes"] = Rect2(col2.position + Vector2(0, text_h2 + 12.0), Vector2(col2.size.x, maxf(0.0, h - text_h2 - 12.0)))
+	# Чертежи: строка пониже, если так помещаются все; иначе список листается.
+	var bp: Rect2 = _blk["bp"]
+	var n: int = int(ceil(float(Game.blueprints.size()) / float(_bp_cols)))
+	_bp_row = BP_ROW
+	if n > 0 and HEAD + n * BP_ROW > bp.size.y:
+		_bp_row = clampf(floorf((bp.size.y - HEAD) / float(n)), BP_ROW_MIN, BP_ROW)
+	_bp_rows = maxi(1, int(floor((bp.size.y - HEAD) / _bp_row)))
+	if n > _bp_rows:
+		_bp_rows = maxi(1, int(floor((bp.size.y - HEAD - 18.0) / _bp_row)))   # строка «ещё N»
+	bp_scroll = clampi(bp_scroll, 0, _bp_max_scroll())
+
+
+func _line_h() -> float:
+	return ThemeDB.fallback_font.get_height(UI.FONT["small"])
+
+
+## Высота блока текста для выбранной главы при ширине w: заголовок, подпись и строки.
+func _text_need(w: float) -> float:
+	var lines: int = CHAPTER_LINES
+	if selected >= 0:
+		var hgt: float = ThemeDB.fallback_font.get_multiline_string_size(Lore.chapter(selected),
+				HORIZONTAL_ALIGNMENT_LEFT, w, UI.FONT["small"]).y
+		lines = maxi(3, int(ceil(hgt / _line_h() - 0.05)))
+	return 46.0 + float(lines) * _line_h() + 6.0
+
+
 func _panel_pos() -> Vector2:
-	return Vector2((size.x - W) * 0.5, (size.y - H) * 0.5)
+	_layout()
+	return _pr.position
+
+
+func _panel_size() -> Vector2:
+	_layout()
+	return _pr.size
+
+
+func _block(name: String) -> Rect2:
+	_layout()
+	return _blk.get(name, Rect2())
 
 
 func _chapter_rect(i: int) -> Rect2:
-	return Rect2(_panel_pos() + Vector2(16, 258 + i * CHAPTER_ROW), Vector2(260, CHAPTER_ROW - 2))
+	var r: Rect2 = _block("chapters")
+	return Rect2(r.position + Vector2(0, HEAD + i * _row_ch), Vector2(r.size.x, _row_ch - 2.0))
 
+
+func _bp_max_scroll() -> int:
+	var n: int = int(ceil(float(Game.blueprints.size()) / float(_bp_cols)))
+	return maxi(0, n - _bp_rows)
+
+
+## Прямоугольник чертежа i (для кадра и клика-подсказки); прокручен за край — пустой.
+func blueprint_rect(i: int) -> Rect2:
+	var r: Rect2 = _block("bp")
+	var row: int = int(i / _bp_cols) - bp_scroll
+	if row < 0 or row >= _bp_rows:
+		return Rect2()
+	var cw: float = floorf((r.size.x - (_bp_cols - 1) * 8.0) / float(_bp_cols))
+	return Rect2(r.position + Vector2((i % _bp_cols) * (cw + 8.0), HEAD + row * _bp_row), Vector2(cw, _bp_row - 4.0))
+
+
+## «✕» — закрыть (на телефоне J и Esc под рукой нет). У пальца кнопки крупнее.
+func _close_rect() -> Rect2:
+	var s: Vector2 = Vector2(48.0, 44.0) if UI.touch_on else Vector2(30.0, 30.0)
+	return Rect2(_panel_pos() + Vector2(_panel_size().x - 12.0 - s.x, 7.0), s)
+
+
+## Вкладка «Тетрадь схем» (N; на телефоне — отсюда): готовые схемы на лучах.
+func _schemes_rect() -> Rect2:
+	var s: Vector2 = Vector2(176.0, 44.0) if UI.touch_on else Vector2(152.0, 30.0)
+	return Rect2(Vector2(_close_rect().position.x - 8.0 - s.x, _close_rect().position.y), s)
+
+
+# ---------------------------------------------------------------- ВВОД
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -78,33 +251,32 @@ func _gui_input(event: InputEvent) -> void:
 		if not mb.pressed:
 			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			frag_scroll = maxi(0, frag_scroll - 1)
-			queue_redraw()
+			_scroll_at(mb.position, -1)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			frag_scroll = mini(frag_scroll + 1, maxi(0, Tech.fragments.size() - 1))
-			queue_redraw()
+			_scroll_at(mb.position, 1)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.device == InputEvent.DEVICE_ID_EMULATION and UI.open_guard(_opened_frame):
+				return
 			_click(mb.position)
 	elif event is InputEventMouseMotion:
 		queue_redraw()
 	elif event is InputEventScreenDrag:
-		# Палец листает записки, как колесо: 24 px — одна записка (#81).
-		_drag_acc += (event as InputEventScreenDrag).relative.y
+		# Палец листает, как колесо: 24 px — одна строка (#81).
+		var drag: InputEventScreenDrag = event
+		_drag_acc += drag.relative.y
 		while absf(_drag_acc) >= 24.0:
 			var step: int = -1 if _drag_acc > 0.0 else 1
 			_drag_acc -= 24.0 * float(-step)
-			frag_scroll = clampi(frag_scroll + step, 0, maxi(0, Tech.fragments.size() - 1))
-		queue_redraw()
+			_scroll_at(drag.position, step)
 
 
-## «✕» — закрыть (на телефоне J и Esc под рукой нет).
-func _close_rect() -> Rect2:
-	return Rect2(_panel_pos() + Vector2(W - 38.0, 8.0), Vector2(30.0, 30.0))
-
-
-## Вкладка «Тетрадь схем» (N; на телефоне — отсюда): готовые схемы на лучах.
-func _schemes_rect() -> Rect2:
-	return Rect2(_panel_pos() + Vector2(W - 200.0, 8.0), Vector2(152.0, 30.0))
+## Прокрутка: над чертежами — их список, в остальном окне — записки.
+func _scroll_at(pos: Vector2, step: int) -> void:
+	if _block("bp").has_point(pos) and _bp_max_scroll() > 0:
+		bp_scroll = clampi(bp_scroll + step, 0, _bp_max_scroll())
+	else:
+		frag_scroll = clampi(frag_scroll + step, 0, maxi(0, Tech.fragments.size() - 1))
+	queue_redraw()
 
 
 func _click(pos: Vector2) -> void:
@@ -121,53 +293,72 @@ func _click(pos: Vector2) -> void:
 			return
 
 
+# ---------------------------------------------------------------- РИСУНОК
+
 func _draw() -> void:
-	var o: Vector2 = _panel_pos()
+	_layout()
+	var o: Vector2 = _pr.position
 	var font: Font = ThemeDB.fallback_font
-	draw_rect(Rect2(o, Vector2(W, H)), Color(0.06, 0.07, 0.09, 0.95))
-	draw_rect(Rect2(o, Vector2(W, H)), Color(0.75, 0.68, 0.45, 0.8), false, 2.0)
-	draw_string(font, o + Vector2(16, 26), "ДНЕВНИК %s" % Lore.CREW_NAME_GEN.to_upper(),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"], Color(0.95, 0.9, 0.72))
-	draw_string(font, o + Vector2(16, 26), "глав %d/%d · записок %d" % [Tech.read_chapters.size(),
-			Lore.chapter_count(), Tech.fragments.size()], HORIZONTAL_ALIGNMENT_RIGHT, W - 232, UI.FONT["small"],
-			Color(0.65, 0.65, 0.58))
+	# Окно на весь экран: мир за ним гаснет, чтобы узкие поля по краям не отвлекали.
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.6))
+	draw_rect(_pr, Color(0.06, 0.07, 0.09, 1.0))
+	draw_rect(_pr, C_FRAME, false, 2.0)
 	var sr: Rect2 = _schemes_rect()
+	var title: String = "ДНЕВНИК %s" % Lore.CREW_NAME_GEN.to_upper()
+	var title_y: float = o.y + (34.0 if UI.touch_on else 28.0)
+	var title_room: float = sr.position.x - o.x - 28.0
+	if font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x > title_room:
+		title = "ДНЕВНИК"   # узкое окно: полное название обрезалось бы о кнопку
+	draw_string(font, Vector2(o.x + 16, title_y), title, HORIZONTAL_ALIGNMENT_LEFT, title_room, UI.FONT["body"], C_GOLD)
+	var title_w: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x
+	var stats: String = "глав %d/%d · записок %d" % [Tech.read_chapters.size(), Lore.chapter_count(), Tech.fragments.size()]
+	var stats_room: float = sr.position.x - 12.0 - (o.x + 16.0 + title_w + 16.0)
+	if font.get_string_size(stats, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x <= stats_room:
+		draw_string(font, Vector2(o.x + 16.0 + title_w + 16.0, title_y), stats, HORIZONTAL_ALIGNMENT_RIGHT, stats_room,
+				UI.FONT["small"], Color(0.65, 0.65, 0.58))
 	draw_rect(sr, Color(0.12, 0.12, 0.10))
-	draw_rect(sr, Color(0.75, 0.68, 0.45, 0.8), false, 1.0)
-	draw_string(font, sr.position + Vector2(0, 21), "Тетрадь схем ›", HORIZONTAL_ALIGNMENT_CENTER, sr.size.x,
-			UI.FONT["small"], Color(0.95, 0.9, 0.72))
+	draw_rect(sr, C_FRAME, false, 1.0)
+	draw_string(font, sr.position + Vector2(0, floorf(sr.size.y * 0.5) + 6.0), "Тетрадь схем ›", HORIZONTAL_ALIGNMENT_CENTER,
+			sr.size.x, UI.FONT["small"], C_GOLD)
 	var cr: Rect2 = _close_rect()
 	draw_rect(cr, Color(0.12, 0.12, 0.10))
-	draw_rect(cr, Color(0.75, 0.68, 0.45, 0.8), false, 1.0)
-	draw_line(cr.position + Vector2(9, 9), cr.end - Vector2(9, 9), Color(0.95, 0.9, 0.72), 2.0)
-	draw_line(Vector2(cr.end.x - 9, cr.position.y + 9), Vector2(cr.position.x + 9, cr.end.y - 9),
-			Color(0.95, 0.9, 0.72), 2.0)
-	_draw_crew(o, font)
-	_draw_chapters(o, font)
-	_draw_text(o, font)
-	_draw_blueprints(o, font)
-	_draw_fragments(o, font)
-	draw_string(font, o + Vector2(16, H - 10),
+	draw_rect(cr, C_FRAME, false, 1.0)
+	var cc: Vector2 = cr.get_center()
+	draw_line(cc - Vector2(7, 7), cc + Vector2(7, 7), C_GOLD, 2.0)
+	draw_line(cc + Vector2(7, -7), cc + Vector2(-7, 7), C_GOLD, 2.0)
+	_draw_crew(font)
+	_draw_chapters(font)
+	_draw_text(font)
+	_draw_blueprints(font)
+	_draw_fragments(font)
+	draw_string(font, o + Vector2(16, _pr.size.y - 10),
 			"Тап по главе — читать   палец — листать записки   × — закрыть" if UI.touch_on
 			else "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть",
-			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+			HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
 
 
-func _draw_crew(o: Vector2, font: Font) -> void:
-	draw_string(font, o + Vector2(16, 56), "КТО ЕСТЬ КТО", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
-	var y: float = o.y + 64
+func _head(font: Font, r: Rect2, text: String) -> void:
+	draw_string(font, r.position + Vector2(0, 14), text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], C_HEAD)
+
+
+func _draw_crew(font: Font) -> void:
+	if not _blk.has("crew"):
+		return   # экран стоя: список не поместился под остальным
+	var r: Rect2 = _blk["crew"]
+	_head(font, r, "КТО ЕСТЬ КТО")
+	var y: float = r.position.y + HEAD
 	for c in Lore.crew:
-		# Слева кличка и позывной, справа роль: в 260 px влезают без наезда (полное имя с
-		# фамилией и роль с позывным не влезали). Фамилия — в подписи главы справа.
-		draw_string(font, Vector2(o.x + 16, y + 14), "%s «%s»" % [String(c["name"]), String(c["callsign"])],
+		# Слева кличка и позывной, справа роль: в колонку влезают без наезда (полное имя с
+		# фамилией и роль с позывным не влезали). Фамилия — в подписи главы.
+		draw_string(font, Vector2(r.position.x, y + 15), "%s «%s»" % [String(c["name"]), String(c["callsign"])],
 				HORIZONTAL_ALIGNMENT_LEFT, CREW_NAME_W, UI.FONT["small"], Color(0.9, 0.92, 0.95))
-		draw_string(font, Vector2(o.x + 16, y + 14), String(c["role"]),
-				HORIZONTAL_ALIGNMENT_RIGHT, 260, UI.FONT["small"], Color(0.6, 0.63, 0.7))
+		draw_string(font, Vector2(r.position.x, y + 15), String(c["role"]),
+				HORIZONTAL_ALIGNMENT_RIGHT, minf(r.size.x, 260.0), UI.FONT["small"], Color(0.6, 0.63, 0.7))
 		y += CREW_ROW
 
 
-func _draw_chapters(o: Vector2, font: Font) -> void:
-	draw_string(font, o + Vector2(16, 250), "ГЛАВЫ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
+func _draw_chapters(font: Font) -> void:
+	_head(font, _blk["chapters"], "ГЛАВЫ")
 	var mp: Vector2 = get_local_mouse_position()
 	for i in Lore.chapter_count():
 		var r: Rect2 = _chapter_rect(i)
@@ -177,35 +368,31 @@ func _draw_chapters(o: Vector2, font: Font) -> void:
 		elif read and r.has_point(mp):
 			draw_rect(r, Color(0.14, 0.14, 0.11, 0.9))
 		var col: Color = Color(0.92, 0.88, 0.7) if read else Color(0.4, 0.4, 0.42)
-		draw_string(font, r.position + Vector2(6, 15), chapter_label(i), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 8, UI.FONT["small"], col)
+		draw_string(font, r.position + Vector2(6, floorf(r.size.y * 0.5) + 5.0), chapter_label(i), HORIZONTAL_ALIGNMENT_LEFT,
+				r.size.x - 8, UI.FONT["small"], col)
 
 
-func _draw_text(o: Vector2, font: Font) -> void:
-	var x: float = o.x + TEXT_X
-	draw_line(Vector2(x - 10, o.y + 44), Vector2(x - 10, o.y + H - 24), Color(1, 1, 1, 0.1), 1.0)
+func _draw_text(font: Font) -> void:
+	var r: Rect2 = _blk["text"]
+	var x: float = r.position.x
+	var y: float = r.position.y
 	if selected < 0:
-		draw_string(font, Vector2(x, o.y + 56), "СТРАНИЦ ПОКА НЕТ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
-		draw_multiline_string(font, Vector2(x, o.y + 80),
+		draw_string(font, Vector2(x, y + 14), "СТРАНИЦ ПОКА НЕТ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_HEAD)
+		draw_multiline_string(font, Vector2(x, y + 38),
 				"Семеро котиков первыми пришли на этот луг и оставили тебе дневник. Его главы хранят терминалы: два у лагеря и семь в старых мастерских под землёй. Держи E у терминала — прочитаешь главу.",
-				HORIZONTAL_ALIGNMENT_LEFT, TEXT_W, UI.FONT["small"], 4, Color(0.62, 0.65, 0.72))
+				HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], 5, Color(0.62, 0.65, 0.72))
 		return
-	draw_string(font, Vector2(x, o.y + 56), "Глава %d. %s" % [selected + 1, Lore.chapter_title(selected)],
-			HORIZONTAL_ALIGNMENT_LEFT, TEXT_W, UI.FONT["body"], Color(0.95, 0.9, 0.72))
+	draw_string(font, Vector2(x, y + 16), "Глава %d. %s" % [selected + 1, Lore.chapter_title(selected)],
+			HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["body"], C_GOLD)
 	var author: Dictionary = Lore.chapter_author(selected)
 	var meta: String = Lore.chapter_place(selected)
 	if not author.is_empty():
 		meta = "%s, %s · %s" % [String(author["full"]), String(author["role"]), meta]
-	draw_string(font, Vector2(x, o.y + 74), meta, HORIZONTAL_ALIGNMENT_LEFT, TEXT_W, UI.FONT["small"], Color(0.6, 0.62, 0.68))
-	# До семи строк: глава дневника (до ~410 знаков) помещается целиком, а седьмая строка
-	# кончается выше полоски чертежей (o.y + 232). При пяти строках длинные главы обрывались.
-	draw_multiline_string(font, Vector2(x, o.y + 98), Lore.chapter(selected), HORIZONTAL_ALIGNMENT_LEFT,
-			TEXT_W, UI.FONT["small"], CHAPTER_LINES, Color(0.85, 0.87, 0.9))
-
-
-## Прямоугольник чертежа i в полоске (для кадра и клика-подсказки).
-func blueprint_rect(i: int) -> Rect2:
-	var o: Vector2 = _panel_pos()
-	return Rect2(Vector2(o.x + TEXT_X, o.y + 252 + i * BP_ROW), Vector2(TEXT_W, BP_ROW - 4.0))
+	draw_string(font, Vector2(x, y + 34), meta, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
+	# Строк — сколько помещается в блок: он посчитан под эту главу и эту ширину.
+	var lines: int = maxi(1, int(floor((r.size.y - 46.0) / _line_h() + 0.05)))
+	draw_multiline_string(font, Vector2(x, y + 58), Lore.chapter(selected), HORIZONTAL_ALIGNMENT_LEFT,
+			r.size.x, UI.FONT["small"], lines, Color(0.85, 0.87, 0.9))
 
 
 ## Подпись чертежа: короткое имя предмета, без «чертёж» и без «…».
@@ -215,46 +402,62 @@ func blueprint_caption(i: int) -> String:
 	return Game.blueprint_label(Game.blueprints[i])
 
 
-func _draw_blueprints(o: Vector2, font: Font) -> void:
-	var x: float = o.x + TEXT_X
-	var top: float = o.y + 240
-	draw_line(Vector2(x, top - 8), Vector2(o.x + W - 16, top - 8), Color(1, 1, 1, 0.1), 1.0)
-	draw_string(font, Vector2(x, top + 6), "ЧЕРТЕЖИ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
+func _draw_blueprints(font: Font) -> void:
+	var b: Rect2 = _blk["bp"]
+	_head(font, b, "ЧЕРТЕЖИ")
 	if Game.blueprints.is_empty():
-		draw_string(font, Vector2(x, top + 26), "Читай терминалы (держи E) — они дают чертежи.", HORIZONTAL_ALIGNMENT_LEFT,
-				TEXT_W, UI.FONT["small"], Color(0.5, 0.52, 0.56))
+		draw_multiline_string(font, b.position + Vector2(0, HEAD + 14), "Читай терминалы (держи E) — они дают чертежи.",
+				HORIZONTAL_ALIGNMENT_LEFT, b.size.x, UI.FONT["small"], 3, Color(0.5, 0.52, 0.56))
 		return
+	var icon: float = minf(BP_ICON, _bp_row - 8.0)
 	for i in Game.blueprints.size():
 		var r: Rect2 = blueprint_rect(i)
-		if r.end.y > o.y + 372:
-			break
+		if not r.has_area():
+			continue
 		draw_rect(r, Color(0.12, 0.13, 0.1, 0.9))
 		draw_rect(r, Color(0.75, 0.68, 0.45, 0.55), false, 1.0)
 		var id: int = int(IDs.I.get(Game.blueprints[i], -1))
 		var tex: ImageTexture = DB.item_texture(id) if id >= 0 else null
 		if tex:
-			draw_texture_rect(tex, Rect2(r.position + Vector2(4, 2), Vector2(BP_ICON, BP_ICON)), false)
+			draw_texture_rect(tex, Rect2(r.position + Vector2(4, floorf((r.size.y - icon) * 0.5)), Vector2(icon, icon)), false)
+		# Имя — основным кеглем, если влезает в строку; длинное — мелким, но целиком.
 		var cap: String = blueprint_caption(i)
-		draw_string(font, r.position + Vector2(BP_ICON + 12, 22), cap, HORIZONTAL_ALIGNMENT_LEFT,
-				r.size.x - BP_ICON - 20, UI.FONT["body"], Color(0.95, 0.93, 0.82))
+		var room: float = r.size.x - icon - 16.0
+		var fs: int = UI.FONT["body"]
+		if font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			fs = UI.FONT["small"]
+		draw_string(font, r.position + Vector2(icon + 12, floorf(r.size.y * 0.5) + float(fs) * 0.36), cap,
+				HORIZONTAL_ALIGNMENT_LEFT, room, fs, Color(0.95, 0.93, 0.82))
+	var hidden: int = Game.blueprints.size() - (bp_scroll + _bp_rows) * _bp_cols
+	if _bp_max_scroll() > 0:
+		var note: String = "▼ ещё %d — листай" % hidden if hidden > 0 else "▲ листай вверх"
+		draw_string(font, Vector2(b.position.x, b.position.y + HEAD + _bp_rows * _bp_row + 12.0), note,
+				HORIZONTAL_ALIGNMENT_LEFT, b.size.x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
 
 
-func _draw_fragments(o: Vector2, font: Font) -> void:
-	var x: float = o.x + TEXT_X
-	var top: float = o.y + 380
-	draw_line(Vector2(x, top - 14), Vector2(o.x + W - 16, top - 14), Color(1, 1, 1, 0.1), 1.0)
-	draw_string(font, Vector2(x, top), "ЗАПИСКИ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.85, 0.8, 0.6))
+func _draw_fragments(font: Font) -> void:
+	var r: Rect2 = _blk["notes"]
+	if r.size.y < HEAD + _line_h():
+		return   # глава заняла всю колонку: записки — под следующей, покороче
+	var x: float = r.position.x
+	draw_line(Vector2(x, r.position.y - 6.0), Vector2(r.end.x, r.position.y - 6.0), Color(1, 1, 1, 0.1), 1.0)
+	_head(font, r, "ЗАПИСКИ")
 	if Tech.fragments.is_empty():
-		draw_string(font, Vector2(x, top + 22), "Записок пока нет: они лежат в шкатулках теней.", HORIZONTAL_ALIGNMENT_LEFT, TEXT_W, UI.FONT["small"],
-				Color(0.5, 0.52, 0.56))
+		draw_multiline_string(font, Vector2(x, r.position.y + HEAD + 14), "Записок пока нет: они лежат в шкатулках теней.",
+				HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], 2, Color(0.5, 0.52, 0.56))
 		return
-	# Свежие — сверху; колесо листает вглубь.
-	var y: float = top + 20
+	# Свежие — сверху; колесо и палец листают вглубь. Записка занимает столько строк,
+	# сколько ей нужно при этой ширине (не больше трёх); рисуем только те, что целиком.
+	var y: float = r.position.y + HEAD + 14.0
 	var i: int = Tech.fragments.size() - 1 - frag_scroll
-	# Записка занимает до двух строк (38 px): третья начиналась у самого низа и наезжала
-	# второй строкой на подсказку клавиш. Показываем только те, что помещаются целиком.
-	while i >= 0 and y <= o.y + H - 56.0:
-		draw_multiline_string(font, Vector2(x, y), "— " + String(Tech.fragments[i]), HORIZONTAL_ALIGNMENT_LEFT,
-				TEXT_W, UI.FONT["small"], 2, Color(0.75, 0.77, 0.8))
-		y += 38
+	var lh: float = _line_h()
+	while i >= 0:
+		var text: String = "— " + String(Tech.fragments[i])
+		var hgt: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"]).y
+		var lines: int = clampi(int(ceil(hgt / lh - 0.05)), 1, 3)
+		if y - 14.0 + lines * lh > r.end.y + 2.0:
+			break
+		draw_multiline_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], lines,
+				Color(0.75, 0.77, 0.8))
+		y += lines * lh + 4.0
 		i -= 1

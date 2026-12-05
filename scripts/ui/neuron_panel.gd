@@ -10,8 +10,20 @@ extends Control
 ## Кнопки — команды Neuron.command (хост сразу, клиент — InvOp.NEURON). Окно блокирует
 ## ввод в мир, как склад (UI.blocking()).
 
+## Размер окна у края экрана (dock): для съёмки, когда рядом должен быть виден мир.
 const W: float = 660.0
 const H: float = 480.0
+## Наименьшая раскладка: ПК, телефон лёжа, экран стоя. Окно занимает весь экран
+## (UI.place_window): лёжа — схема слева, счёт и уроки справа; стоя — схема над ними.
+const MIN_DESK: Vector2 = Vector2(660, 480)
+const MIN_WIDE: Vector2 = Vector2(720, 440)
+const MIN_TALL: Vector2 = Vector2(520, 800)
+## Шире и выше окно не растягивается — излишек уходит в поля.
+const MAX_COLS: Vector2 = Vector2(940, 560)
+const MAX_TALL: Vector2 = Vector2(640, 900)
+## Колонка счёта и уроков: ширина и высота, под которую написаны её отступы.
+const COL_W: float = 260.0
+const COL_H: float = 372.0
 const C_BG: Color = Color(0.07, 0.08, 0.11, 0.96)
 const C_EDGE: Color = Color(0.62, 0.52, 0.9, 0.9)
 const C_TEXT: Color = Color(0.96, 0.93, 0.85)
@@ -73,29 +85,84 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## Наименьший размер окна для места room (px холста): по нему UI подбирает коэффициент.
+static func min_size(room: Vector2, touch: bool) -> Vector2:
+	if room.y > room.x * 1.1:
+		return MIN_TALL
+	return MIN_WIDE if touch else MIN_DESK
+
+
+## Раскладка: окно, место схемы и колонка счёта (координаты окна).
+var _pr: Rect2 = Rect2(Vector2.ZERO, MIN_DESK)
+var _diag: Rect2 = Rect2()
+var _col: Rect2 = Rect2()
+var _lay_key: Array = []
+
+
+func _layout() -> void:
+	var key: Array = [size, scale.x * UI.ui_scale, UI.touch_on, dock]
+	if key == _lay_key:
+		return
+	_lay_key = key
+	var room: Vector2 = UI.window_room().size
+	var tall: bool = room.y > room.x * 1.1
+	if dock != 0:
+		# Съёмка: прежнее окно у края, рядом виден мир.
+		_pr = Rect2(Vector2(size.x - W - 12.0 if dock > 0 else 12.0, (size.y - H) * 0.5), Vector2(W, H))
+		tall = false
+	else:
+		_pr = UI.window_rect(self, MAX_TALL if tall else MAX_COLS)
+		_pr.size = _pr.size.max(min_size(room, UI.touch_on))
+	var o: Vector2 = _pr.position
+	var top: float = o.y + 56.0
+	var bottom: float = o.y + _pr.size.y - 52.0
+	if tall:
+		var dh: float = minf(340.0, (bottom - top) * 0.46)
+		_diag = Rect2(o.x + 16.0, top, _pr.size.x - 32.0, dh)
+		_col = Rect2(o.x + floorf((_pr.size.x - COL_W) * 0.5), top + dh + 10.0, COL_W, bottom - top - dh - 10.0)
+	else:
+		_col = Rect2(o.x + _pr.size.x - 20.0 - COL_W, top, COL_W, bottom - top)
+		_diag = Rect2(o.x + 16.0, top - 6.0, _col.position.x - 20.0 - (o.x + 16.0), bottom - top + 6.0)
+
+
 func _o() -> Vector2:
-	var x: float = (size.x - W) * 0.5
-	if dock > 0:
-		x = size.x - W - 12.0
-	elif dock < 0:
-		x = 12.0
-	return Vector2(x, (size.y - H) * 0.5)
+	_layout()
+	return _pr.position
+
+
+func _panel_pos() -> Vector2:
+	return _o()
+
+
+func _panel_size() -> Vector2:
+	_layout()
+	return _pr.size
 
 
 func _center() -> Vector2:
-	return _o() + Vector2(190.0, 230.0)
+	_layout()
+	return (_diag.get_center() + Vector2(0.0, 6.0)).floor()
+
+
+## Отступ в колонке счёта: числа написаны под высоту COL_H, в низком окне сжимаются.
+func _cy(v: float) -> float:
+	return _col.position.y + floorf(v * minf(1.0, _col.size.y / COL_H))
 
 
 ## Кнопки окна: имя → прямоугольник (сценарии и съёмка жмут их по имени).
 func buttons() -> Dictionary:
-	var o: Vector2 = _o()
+	_layout()
+	var o: Vector2 = _pr.position
+	var x: float = _col.position.x
+	var bh: float = _cy(256.0) - _cy(206.0)
+	var close_size: Vector2 = Vector2(48.0, 44.0) if UI.touch_on else Vector2(36.0, 36.0)
 	var out: Dictionary = {
-		"close": Rect2(o + Vector2(W - 44.0, 8.0), Vector2(36.0, 36.0)),
-		"t-": Rect2(o + Vector2(470.0, 150.0), Vector2(36.0, 36.0)),
-		"t+": Rect2(o + Vector2(590.0, 150.0), Vector2(36.0, 36.0)),
-		"yes": Rect2(o + Vector2(380.0, 262.0), Vector2(260.0, 50.0)),
-		"no": Rect2(o + Vector2(380.0, 322.0), Vector2(260.0, 50.0)),
-		"reset": Rect2(o + Vector2(520.0, 384.0), Vector2(120.0, 30.0)),
+		"close": Rect2(o + Vector2(_pr.size.x - 12.0 - close_size.x, 7.0), close_size),
+		"t-": Rect2(Vector2(x + 90.0, _cy(94.0)), Vector2(36.0, 36.0)),
+		"t+": Rect2(Vector2(x + 210.0, _cy(94.0)), Vector2(36.0, 36.0)),
+		"yes": Rect2(Vector2(x, _cy(206.0)), Vector2(COL_W, bh)),
+		"no": Rect2(Vector2(x, _cy(266.0)), Vector2(COL_W, bh)),
+		"reset": Rect2(Vector2(x + 140.0, _cy(330.0)), Vector2(120.0, 32.0)),
 	}
 	if neuron == null or not is_instance_valid(neuron):
 		return out
@@ -180,22 +247,32 @@ func _draw() -> void:
 	var fs: int = UI.FONT["small"]
 	var ft: int = UI.FONT["title"]
 	var bs: Dictionary = buttons()
-	draw_rect(Rect2(o, Vector2(W, H)), C_BG)
-	draw_rect(Rect2(o, Vector2(W, H)), C_EDGE, false, 2.0)
-	draw_string(font, o + Vector2(16, 32), "НЕЙРОН — перцептрон Розенблатта", HORIZONTAL_ALIGNMENT_LEFT, -1,
-			ft - 6, C_TEXT)
+	var pw: float = _pr.size.x
+	var ph: float = _pr.size.y
+	if dock == 0:
+		# Окно на весь экран: мир за ним гаснет. У края (съёмка) мир рядом остаётся ярким.
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.6))
+	draw_rect(_pr, Color(C_BG, 1.0) if dock == 0 else C_BG)
+	draw_rect(_pr, C_EDGE, false, 2.0)
 	var cr: Rect2 = bs["close"]
+	draw_string(font, o + Vector2(16, 34), "НЕЙРОН — перцептрон Розенблатта", HORIZONTAL_ALIGNMENT_LEFT,
+			cr.position.x - o.x - 28.0, ft - 6, C_TEXT)
 	draw_rect(cr, Color(0.16, 0.14, 0.12))
 	draw_rect(cr, C_EDGE, false, 1.0)
-	draw_line(cr.position + Vector2(10, 10), cr.end - Vector2(10, 10), C_TEXT, 3.0)
-	draw_line(Vector2(cr.end.x - 10, cr.position.y + 10), Vector2(cr.position.x + 10, cr.end.y - 10), C_TEXT, 3.0)
+	var cc: Vector2 = cr.get_center()
+	draw_line(cc - Vector2(8, 8), cc + Vector2(8, 8), C_TEXT, 3.0)
+	draw_line(cc + Vector2(8, -8), cc + Vector2(-8, 8), C_TEXT, 3.0)
 	_draw_diagram(font, fb, fs, bs)
 	_draw_sum(font, fb, fs, ft, bs)
 	var hint: String = "Ошибся нейрон? Нажми, как было надо: веса горящих входов и порог сдвинутся на 1."
-	draw_string(font, Vector2(o.x + 16.0, o.y + H - 34.0), note if note != "" else hint,
-			HORIZONTAL_ALIGNMENT_LEFT, W - 32.0, fs, Color(1.0, 0.85, 0.55) if note != "" else C_DIM)
-	draw_string(font, o + Vector2(16, H - 10), "Тап по кнопкам   × — закрыть" if UI.touch_on
-			else "ЛКМ по кнопкам   E/ESC — закрыть", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_DIM)
+	# В узком окне (экран стоя) подсказка занимает две строки, а не обрезается.
+	var said: String = note if note != "" else hint
+	var lh: float = font.get_height(fs)
+	var lines: int = clampi(int(ceil(font.get_multiline_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs).y / lh - 0.05)), 1, 2)
+	draw_multiline_string(font, Vector2(o.x + 16.0, o.y + ph - 34.0 - float(lines - 1) * lh), said,
+			HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs, lines, Color(1.0, 0.85, 0.55) if note != "" else C_DIM)
+	draw_string(font, o + Vector2(16, ph - 10), "Тап по кнопкам   × — закрыть" if UI.touch_on
+			else "ЛКМ по кнопкам   E/ESC — закрыть", HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs, C_DIM)
 
 
 func _draw_diagram(font: Font, fb: int, fs: int, bs: Dictionary) -> void:
@@ -245,22 +322,22 @@ func _draw_diagram(font: Font, fb: int, fs: int, bs: Dictionary) -> void:
 
 
 func _draw_sum(font: Font, fb: int, fs: int, ft: int, bs: Dictionary) -> void:
-	var o: Vector2 = _o()
-	var x: float = o.x + 380.0
+	var x: float = _col.position.x
 	var parts: Array[String] = []
 	for side in neuron.input_sides():
 		if neuron.input_lit(side):
 			parts.append("%s %s" % [Neuron.SIDE_NAME[side], signed(neuron.weights[side])])
 	var s: int = neuron.total()
-	draw_string(font, Vector2(x, o.y + 76.0), "Сумма весов горящих входов:", HORIZONTAL_ALIGNMENT_LEFT, 260, fs, C_DIM)
-	draw_string(font, Vector2(x, o.y + 104.0), ("  ".join(parts) if not parts.is_empty() else "все входы тёмные"),
-			HORIZONTAL_ALIGNMENT_LEFT, 260, fb, C_LIT if not parts.is_empty() else C_DIM)
-	draw_string(font, Vector2(x, o.y + 134.0), "Σ = %s" % signed(s), HORIZONTAL_ALIGNMENT_LEFT, 260, fb + 4, C_TEXT)
+	draw_string(font, Vector2(x, _cy(20.0)), "Сумма весов горящих входов:", HORIZONTAL_ALIGNMENT_LEFT, COL_W, fs, C_DIM)
+	draw_string(font, Vector2(x, _cy(48.0)), ("  ".join(parts) if not parts.is_empty() else "все входы тёмные"),
+			HORIZONTAL_ALIGNMENT_LEFT, COL_W, fb, C_LIT if not parts.is_empty() else C_DIM)
+	draw_string(font, Vector2(x, _cy(78.0)), "Σ = %s" % signed(s), HORIZONTAL_ALIGNMENT_LEFT, COL_W, fb + 4, C_TEXT)
 	# Порог.
-	draw_string(font, Vector2(x, o.y + 175.0), "Порог:", HORIZONTAL_ALIGNMENT_LEFT, 90, fb, C_TEXT)
-	_btn(bs["t-"], "−", font, fb)
+	var tm: Rect2 = bs["t-"]
+	draw_string(font, Vector2(x, tm.position.y + 25.0), "Порог:", HORIZONTAL_ALIGNMENT_LEFT, 90, fb, C_TEXT)
+	_btn(tm, "−", font, fb)
 	_btn(bs["t+"], "+", font, fb)
-	var tr: Rect2 = Rect2(o + Vector2(512.0, 150.0), Vector2(72.0, 36.0))
+	var tr: Rect2 = Rect2(Vector2(x + 132.0, tm.position.y), Vector2(72.0, 36.0))
 	draw_rect(tr, Color(0.12, 0.12, 0.15))
 	draw_rect(tr, C_EDGE, false, 2.0)
 	draw_string(font, tr.position + Vector2(0.0, 27.0), signed(neuron.threshold), HORIZONTAL_ALIGNMENT_CENTER,
@@ -268,22 +345,22 @@ func _draw_sum(font: Font, fb: int, fs: int, ft: int, bs: Dictionary) -> void:
 	# Ответ.
 	var fire: bool = neuron.firing
 	var cmp: String = "%s %s %s" % [signed(s), "≥" if s >= neuron.threshold else "<", signed(neuron.threshold)]
-	draw_string(font, Vector2(x, o.y + 228.0), cmp + "  →  " + ("ГОРИТ" if fire else "НЕ ГОРИТ"),
-			HORIZONTAL_ALIGNMENT_LEFT, 270, ft - 8, C_FIRE if fire else C_MINUS)
+	draw_string(font, Vector2(x, _cy(172.0)), cmp + "  →  " + ("ГОРИТ" if fire else "НЕ ГОРИТ"),
+			HORIZONTAL_ALIGNMENT_LEFT, COL_W + 10.0, ft - 8, C_FIRE if fire else C_MINUS)
 	# Урок.
 	for key in ["yes", "no"]:
 		var r: Rect2 = bs[key]
 		draw_rect(r, C_YES if key == "yes" else C_NO)
 		draw_rect(r, Color(1, 1, 1, 0.45), false, 2.0)
-		draw_string(font, r.position + Vector2(0.0, 33.0), "✓ НАДО: ГОРЕТЬ" if key == "yes" else "✗ НАДО: НЕ ГОРЕТЬ",
+		draw_string(font, r.position + Vector2(0.0, floorf(r.size.y * 0.5) + 7.0), "✓ НАДО: ГОРЕТЬ" if key == "yes" else "✗ НАДО: НЕ ГОРЕТЬ",
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fb + 1, Color.WHITE)
-	draw_string(font, Vector2(x, o.y + 396.0), "Уроков: %d" % neuron.lessons, HORIZONTAL_ALIGNMENT_LEFT, 136, fs, C_DIM)
-	draw_string(font, Vector2(x, o.y + 418.0), "Ошибок: %d" % neuron.mistakes, HORIZONTAL_ALIGNMENT_LEFT, 136, fs,
-			C_MINUS if neuron.mistakes > 0 else C_DIM)
 	var rr: Rect2 = bs["reset"]
+	draw_string(font, Vector2(x, rr.position.y + 12.0), "Уроков: %d" % neuron.lessons, HORIZONTAL_ALIGNMENT_LEFT, 136, fs, C_DIM)
+	draw_string(font, Vector2(x, rr.position.y + 32.0), "Ошибок: %d" % neuron.mistakes, HORIZONTAL_ALIGNMENT_LEFT, 136, fs,
+			C_MINUS if neuron.mistakes > 0 else C_DIM)
 	draw_rect(rr, C_BTN)
 	draw_rect(rr, C_EDGE, false, 1.0)
-	draw_string(font, rr.position + Vector2(0.0, 21.0), "Забыть всё", HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, fs, C_TEXT)
+	draw_string(font, rr.position + Vector2(0.0, 22.0), "Забыть всё", HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, fs, C_TEXT)
 
 
 func _btn(r: Rect2, label: String, font: Font, fb: int) -> void:

@@ -12,18 +12,22 @@ extends Control
 ##
 ## Открытая тетрадь, как журнал, забирает ввод у мира (UI.blocking()).
 
-const W: float = 820.0
-const H: float = 520.0
-const LIST_X: float = 16.0
-const LIST_Y: float = 64.0
+## Наименьшая раскладка: ПК, телефон лёжа (ниже — зато крупнее), экран стоя. Окно занимает
+## весь экран (UI.place_window): лишнее достаётся чертежу схемы и списку.
+const MIN_DESK: Vector2 = Vector2(880, 500)
+const MIN_WIDE: Vector2 = Vector2(880, 400)
+const MIN_TALL: Vector2 = Vector2(520, 800)
+## Шире и выше окно не растягивается — излишек уходит в поля.
+const MAX_COLS: Vector2 = Vector2(1200, 760)
+const MAX_TALL: Vector2 = Vector2(640, 1400)
 const LIST_W: float = 236.0
 const ROW: float = 34.0
-const PAGE_X: float = 270.0
-const PAGE_W: float = 534.0
-const DIAG_Y: float = 96.0
-const DIAG_H: float = 150.0
-const CELL: float = 34.0
-const ICON: float = 26.0
+## Строка списка у пальца — выше.
+const ROW_TOUCH: float = 38.0
+## Клетка чертежа схемы: не крупнее.
+const CELL: float = 44.0
+## Доля клетки чертежа под иконку постройки.
+const ICON_PART: float = 0.76
 const C_TEXT: Color = Color(0.95, 0.9, 0.72)
 const C_DIM: Color = Color(0.62, 0.65, 0.72)
 const C_EDGE: Color = Color(0.75, 0.68, 0.45, 0.8)
@@ -137,6 +141,7 @@ func open(p: int = -1) -> void:
 	elif Game.lock_quest == 1:
 		page = quest_page()
 	page = clampi(page, 0, pages().size() - 1)
+	_opened_frame = Engine.get_physics_frames()
 	visible = true
 	queue_redraw()
 
@@ -222,17 +227,78 @@ static func clean(v) -> Dictionary:
 			"cells": cells, "beams": beams, "steps": steps, "by": String(d.get("by", "")).left(24)}
 
 
+## Наименьший размер окна для места room (px холста): по нему UI подбирает коэффициент.
+static func min_size(room: Vector2, touch: bool) -> Vector2:
+	if room.y > room.x * 1.1:
+		return MIN_TALL
+	return MIN_WIDE if touch else MIN_DESK
+
+
+## Раскладка: окно, колонка списка и страница (координаты окна).
+var _pr: Rect2 = Rect2(Vector2.ZERO, MIN_DESK)
+var _list: Rect2 = Rect2()
+var _pg: Rect2 = Rect2()
+var _tall: bool = false
+var _row_h: float = ROW
+var _vis_rows: int = 12
+var _lay_key: Array = []
+## Кадр физики, на котором тетрадь открыли (UI.open_guard).
+var _opened_frame: int = -100000
+
+
+## Разложить окно под нынешний экран: лёжа — список слева и страница справа, стоя —
+## список сверху и страница под ним. Считается заново, когда сменились размер или управление.
+func _layout() -> void:
+	var key: Array = [size, scale.x * UI.ui_scale, UI.touch_on, _rows().size()]
+	if key == _lay_key:
+		return
+	_lay_key = key
+	var touch: bool = UI.touch_on
+	var room: Vector2 = UI.window_room().size
+	_tall = room.y > room.x * 1.1
+	_pr = UI.window_rect(self, MAX_TALL if _tall else MAX_COLS)
+	_pr.size = _pr.size.max(min_size(room, touch))
+	var o: Vector2 = _pr.position
+	var top: float = o.y + (60.0 if touch else 56.0)
+	var bottom: float = o.y + _pr.size.y - 28.0
+	_row_h = ROW_TOUCH if touch else ROW
+	var all_rows: int = _rows().size()
+	if _tall:
+		# Стоя: список — не больше половины высоты и не длиннее самих строк.
+		_vis_rows = clampi(int(floor((bottom - top) * 0.45 / _row_h)), 3, all_rows)
+		_list = Rect2(o.x + 16.0, top, _pr.size.x - 32.0, float(_vis_rows) * _row_h)
+		_pg = Rect2(o.x + 16.0, _list.end.y + 14.0, _pr.size.x - 32.0, bottom - _list.end.y - 14.0)
+	else:
+		_vis_rows = maxi(3, int(floor((bottom - top) / _row_h)))
+		_list = Rect2(o.x + 16.0, top, LIST_W, float(_vis_rows) * _row_h)
+		_pg = Rect2(o.x + 16.0 + LIST_W + 18.0, top, _pr.size.x - 32.0 - LIST_W - 18.0, bottom - top)
+	list_scroll = clampi(list_scroll, 0, _max_list_scroll())
+
+
+func _max_list_scroll() -> int:
+	return maxi(0, _rows().size() - _vis_rows)
+
+
 func _panel_pos() -> Vector2:
-	return Vector2((size.x - W) * 0.5, (size.y - H) * 0.5)
+	_layout()
+	return _pr.position
 
 
+func _panel_size() -> Vector2:
+	_layout()
+	return _pr.size
+
+
+## «✕» — закрыть. У пальца кнопки шапки крупнее.
 func _close_rect() -> Rect2:
-	return Rect2(_panel_pos() + Vector2(W - 38.0, 8.0), Vector2(30.0, 30.0))
+	var s: Vector2 = Vector2(48.0, 44.0) if UI.touch_on else Vector2(30.0, 30.0)
+	return Rect2(_panel_pos() + Vector2(_panel_size().x - 12.0 - s.x, 7.0), s)
 
 
 ## Вкладка «Журнал» — к журналу экспедиции.
 func _tab_rect() -> Rect2:
-	return Rect2(_panel_pos() + Vector2(W - 200.0, 8.0), Vector2(152.0, 30.0))
+	var s: Vector2 = Vector2(150.0, 44.0) if UI.touch_on else Vector2(152.0, 30.0)
+	return Rect2(Vector2(_close_rect().position.x - 8.0 - s.x, _close_rect().position.y), s)
 
 
 ## Строки списка слева: страницы и заголовки разделов. [{kind: "page"|"head"|"capture", page, text}].
@@ -250,31 +316,35 @@ func _rows() -> Array:
 	return out
 
 
-const LIST_ROWS: int = 12
-
-
 func _row_rect(k: int) -> Rect2:
-	return Rect2(_panel_pos() + Vector2(LIST_X, LIST_Y + float(k) * ROW), Vector2(LIST_W, ROW - 4.0))
+	_layout()
+	return Rect2(_list.position + Vector2(0, float(k) * _row_h), Vector2(_list.size.x, _row_h - 4.0))
 
 
 ## Кнопки страницы: построить (или убрать призрак), поделиться с миром и удалить — у своих.
 func _buttons() -> Array:
-	var o: Vector2 = _panel_pos()
+	_layout()
 	var out: Array = []
-	var x: float = o.x + PAGE_X
-	var y: float = o.y + H - 104.0
+	var bh: float = _btn_h()
+	var x: float = _pg.position.x
+	var y: float = _pg.end.y - bh
 	var cur: Dictionary = current()
 	var building: bool = GhostPlan.active != null and is_instance_valid(GhostPlan.active)
-	out.append({"id": "build", "text": "Построить по схеме", "r": Rect2(Vector2(x, y), Vector2(190, 32))})
+	out.append({"id": "build", "text": "Построить по схеме", "r": Rect2(Vector2(x, y), Vector2(190, bh))})
 	x += 198.0
 	if building:
-		out.append({"id": "stop", "text": "Убрать призрак", "r": Rect2(Vector2(x, y), Vector2(150, 32))})
+		out.append({"id": "stop", "text": "Убрать призрак", "r": Rect2(Vector2(x, y), Vector2(150, bh))})
 		x += 158.0
 	if String(cur["src"]) == "mine":
-		out.append({"id": "share", "text": "В мир", "r": Rect2(Vector2(x, y), Vector2(80, 32))})
+		out.append({"id": "share", "text": "В мир", "r": Rect2(Vector2(x, y), Vector2(80, bh))})
 		x += 88.0
-		out.append({"id": "del", "text": "Удалить", "r": Rect2(Vector2(x, y), Vector2(88, 32))})
+		out.append({"id": "del", "text": "Удалить", "r": Rect2(Vector2(x, y), Vector2(88, bh))})
 	return out
+
+
+## Высота кнопок страницы: у пальца — крупнее.
+func _btn_h() -> float:
+	return 42.0 if UI.touch_on else 32.0
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -282,7 +352,8 @@ func _gui_input(event: InputEvent) -> void:
 		var mb: InputEventMouseButton = event
 		if not mb.pressed:
 			return
-		var over_list: bool = mb.position.x < _panel_pos().x + LIST_X + LIST_W + 8.0
+		_layout()
+		var over_list: bool = _list.grow(8.0).has_point(mb.position)
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			if over_list:
 				list_scroll = maxi(0, list_scroll - 1)
@@ -291,18 +362,21 @@ func _gui_input(event: InputEvent) -> void:
 			queue_redraw()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			if over_list:
-				list_scroll = mini(list_scroll + 1, maxi(0, _rows().size() - LIST_ROWS))
+				list_scroll = mini(list_scroll + 1, _max_list_scroll())
 			else:
 				page = mini(pages().size() - 1, page + 1)
 			queue_redraw()
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.device == InputEvent.DEVICE_ID_EMULATION and UI.open_guard(_opened_frame):
+				return
 			click(mb.position)
 	elif event is InputEventScreenDrag:
+		_layout()
 		_drag_acc += (event as InputEventScreenDrag).relative.y
-		while absf(_drag_acc) >= ROW:
+		while absf(_drag_acc) >= _row_h:
 			var step: int = -1 if _drag_acc > 0.0 else 1
-			_drag_acc -= ROW * float(-step)
-			list_scroll = clampi(list_scroll + step, 0, maxi(0, _rows().size() - LIST_ROWS))
+			_drag_acc -= _row_h * float(-step)
+			list_scroll = clampi(list_scroll + step, 0, _max_list_scroll())
 		queue_redraw()
 	elif event is InputEventMouseMotion:
 		queue_redraw()
@@ -321,7 +395,7 @@ func click(pos: Vector2) -> void:
 			press(String(b["id"]))
 			return
 	var rows: Array = _rows()
-	for k in LIST_ROWS:
+	for k in _vis_rows:
 		var ri: int = k + list_scroll
 		if ri >= rows.size():
 			break
@@ -404,49 +478,63 @@ func key(code: int) -> bool:
 
 
 func _draw() -> void:
-	var o: Vector2 = _panel_pos()
+	_layout()
+	var o: Vector2 = _pr.position
 	var font: Font = ThemeDB.fallback_font
-	draw_rect(Rect2(o, Vector2(W, H)), Color(0.06, 0.07, 0.09, 0.96))
-	draw_rect(Rect2(o, Vector2(W, H)), C_EDGE, false, 2.0)
-	draw_string(font, o + Vector2(16, 28), "ТЕТРАДЬ СХЕМ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"], C_TEXT)
-	draw_string(font, o + Vector2(16, 50), "логика на лучах: что куда поставить", HORIZONTAL_ALIGNMENT_LEFT, -1,
-			UI.FONT["small"], C_DIM)
+	var touch: bool = UI.touch_on
+	# Окно на весь экран: мир за ним гаснет, чтобы узкие поля по краям не отвлекали.
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.6))
+	draw_rect(_pr, Color(0.06, 0.07, 0.09, 1.0))
+	draw_rect(_pr, C_EDGE, false, 2.0)
 	var tr: Rect2 = _tab_rect()
+	var title_y: float = o.y + (34.0 if touch else 26.0)
+	draw_string(font, Vector2(o.x + 16, title_y), "ТЕТРАДЬ СХЕМ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"], C_TEXT)
+	# Подзаголовок: у пальца — в строку с названием (шапка одна), с мышью — под ним.
+	var sub: String = "логика на лучах: что куда поставить"
+	if touch:
+		var tw: float = font.get_string_size("ТЕТРАДЬ СХЕМ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x
+		var room: float = tr.position.x - 12.0 - (o.x + 16.0 + tw + 14.0)
+		if font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x <= room:
+			draw_string(font, Vector2(o.x + 16.0 + tw + 14.0, title_y), sub, HORIZONTAL_ALIGNMENT_LEFT, room, UI.FONT["small"], C_DIM)
+	else:
+		draw_string(font, Vector2(o.x + 16, o.y + 44), sub, HORIZONTAL_ALIGNMENT_LEFT, tr.position.x - o.x - 28.0, UI.FONT["small"], C_DIM)
 	draw_rect(tr, Color(0.12, 0.12, 0.10))
 	draw_rect(tr, C_EDGE, false, 1.0)
-	draw_string(font, tr.position + Vector2(0, 21), "‹ Журнал", HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, UI.FONT["small"], C_TEXT)
+	draw_string(font, tr.position + Vector2(0, floorf(tr.size.y * 0.5) + 6.0), "‹ Журнал", HORIZONTAL_ALIGNMENT_CENTER,
+			tr.size.x, UI.FONT["small"], C_TEXT)
 	var cr: Rect2 = _close_rect()
 	draw_rect(cr, Color(0.12, 0.12, 0.10))
 	draw_rect(cr, C_EDGE, false, 1.0)
-	draw_line(cr.position + Vector2(9, 9), cr.end - Vector2(9, 9), C_TEXT, 2.0)
-	draw_line(Vector2(cr.end.x - 9, cr.position.y + 9), Vector2(cr.position.x + 9, cr.end.y - 9), C_TEXT, 2.0)
+	var cc: Vector2 = cr.get_center()
+	draw_line(cc - Vector2(7, 7), cc + Vector2(7, 7), C_TEXT, 2.0)
+	draw_line(cc + Vector2(7, -7), cc + Vector2(-7, 7), C_TEXT, 2.0)
 	_draw_list(font)
-	_draw_page(o, font)
-	draw_string(font, o + Vector2(16, H - 10),
-			"Тап по схеме — открыть   палец — листать   × — закрыть" if UI.touch_on
+	_draw_page(font)
+	draw_string(font, o + Vector2(16, _pr.size.y - 10),
+			"Тап по схеме — открыть   палец — листать   × — закрыть" if touch
 			else "ЛКМ по схеме — открыть   ↑↓ — листать   N — закрыть   J — журнал",
-			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+			HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
 
 
 func _draw_list(font: Font) -> void:
 	var mp: Vector2 = get_local_mouse_position()
 	var rows: Array = _rows()
 	var ps: Array = pages()
-	for k in LIST_ROWS:
+	for k in _vis_rows:
 		var ri: int = k + list_scroll
 		if ri >= rows.size():
 			break
 		var row: Dictionary = rows[ri]
 		var r: Rect2 = _row_rect(k)
+		var base: Vector2 = r.position + Vector2(8, floorf(r.size.y * 0.5) + 5.0)
 		if row["kind"] == "head":
-			draw_string(font, r.position + Vector2(8, 22), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10,
+			draw_string(font, base, String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10,
 					UI.FONT["small"], Color(0.85, 0.8, 0.6))
 			continue
 		if row["kind"] == "capture":
 			draw_rect(r, Color(0.10, 0.16, 0.14, 0.9) if not r.has_point(mp) else Color(0.14, 0.22, 0.18, 0.95))
 			draw_rect(r, Color(0.55, 0.95, 0.6, 0.6), false, 1.0)
-			draw_string(font, r.position + Vector2(8, 21), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10,
-					UI.FONT["small"], C_OK)
+			draw_string(font, base, String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, UI.FONT["small"], C_OK)
 			continue
 		var i: int = int(row["page"])
 		if i == page:
@@ -463,54 +551,84 @@ func _draw_list(font: Font) -> void:
 			col = Color(1.0, 0.86, 0.45)
 		elif bool(s.get("quest", false)) and Game.lock_quest >= 2:
 			title += "  ✓"
-		draw_string(font, r.position + Vector2(8, 21), title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, UI.FONT["small"], col)
-	if rows.size() > LIST_ROWS:
+		draw_string(font, base, title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, UI.FONT["small"], col)
+	if rows.size() > _vis_rows:
 		var r0: Rect2 = _row_rect(0)
-		var h: float = float(LIST_ROWS) * ROW
-		var bar_h: float = h * float(LIST_ROWS) / float(rows.size())
-		var bar_y: float = r0.position.y + (h - bar_h) * float(list_scroll) / float(maxi(1, rows.size() - LIST_ROWS))
+		var h: float = float(_vis_rows) * _row_h
+		var bar_h: float = h * float(_vis_rows) / float(rows.size())
+		var bar_y: float = r0.position.y + (h - bar_h) * float(list_scroll) / float(maxi(1, rows.size() - _vis_rows))
 		draw_rect(Rect2(Vector2(r0.end.x + 4.0, bar_y), Vector2(3.0, bar_h)), Color(1, 1, 1, 0.25))
 
 
-func _draw_page(o: Vector2, font: Font) -> void:
+## Страница схемы: название и что она делает, чертёж, шаги, кнопки и «Нужно». В высоком
+## окне чертёж над шагами, в низком (телефон лёжа) — чертёж слева, шаги справа.
+func _draw_page(font: Font) -> void:
 	var cur: Dictionary = current()
 	var p: Dictionary = cur["s"]
-	var x: float = o.x + PAGE_X
-	draw_line(Vector2(x - 10, o.y + 60), Vector2(x - 10, o.y + H - 26), Color(1, 1, 1, 0.1), 1.0)
-	draw_string(font, Vector2(x, o.y + 76), String(p["title"]), HORIZONTAL_ALIGNMENT_LEFT, PAGE_W, UI.FONT["body"], C_TEXT)
+	var r: Rect2 = _pg
+	var x: float = r.position.x
+	var w: float = r.size.x
+	var fs: int = UI.FONT["small"]
+	if not _tall:
+		draw_line(Vector2(x - 9, r.position.y), Vector2(x - 9, r.end.y), Color(1, 1, 1, 0.1), 1.0)
+	draw_string(font, Vector2(x, r.position.y + 16), String(p["title"]), HORIZONTAL_ALIGNMENT_LEFT, w, UI.FONT["body"], C_TEXT)
 	var line: String = String(p.get("line", ""))
 	if bool(p.get("quest", false)) and Game.lock_quest == 1:
 		line = "★ Задание Звездочёта: собери у обсерватории. " + line
 	elif String(cur["src"]) == "world" and String(p.get("by", "")) != "":
 		line = "Схема котика %s — из тетради этого мира." % String(p["by"])
-	draw_string(font, Vector2(x, o.y + 94), line, HORIZONTAL_ALIGNMENT_LEFT, PAGE_W, UI.FONT["small"], C_DIM)
-	var box: Rect2 = Rect2(Vector2(x, o.y + DIAG_Y + 8.0), Vector2(PAGE_W, DIAG_H))
+	draw_string(font, Vector2(x, r.position.y + 34), line, HORIZONTAL_ALIGNMENT_LEFT, w, fs, C_DIM)
+	var side: bool = not _tall and r.size.y < 360.0
+	var bh: float = _btn_h()
+	var btns: Array = _buttons()
+	# «Нужно»: в низком окне — в строке кнопок правее них, иначе — своей строкой над кнопками.
+	var need_at: Vector2 = Vector2(x, r.end.y - bh - 8.0 - 28.0)
+	if side:
+		var last: Rect2 = btns[btns.size() - 1]["r"]
+		need_at = Vector2(last.end.x + 18.0, r.end.y - bh + floorf((bh - 28.0) * 0.5))
+	var top: float = r.position.y + 46.0
+	var bottom: float = (r.end.y - bh - 10.0) if side else (need_at.y - 8.0)
+	# Шаги: перенос по словам, до трёх строк; высоту считаем заранее — чертёж берёт остальное.
+	var steps_w: float = (w - floorf(w * 0.44) - 16.0) if side else w
+	var steps: Array = []
+	var steps_h: float = 0.0
+	for st in p.get("steps", []):
+		var text: String = String(st)
+		var h: float = minf(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, steps_w - 22.0, fs).y,
+				3.0 * font.get_height(fs))
+		steps.append([text, maxf(20.0, h) + 4.0])
+		steps_h += maxf(20.0, h) + 4.0
+	var box: Rect2
+	var sx: float = x
+	var sy: float
+	if side:
+		box = Rect2(Vector2(x, top), Vector2(floorf(w * 0.44), bottom - top))
+		sx = box.end.x + 16.0
+		sy = top + 14.0
+	else:
+		box = Rect2(Vector2(x, top), Vector2(w, clampf(bottom - top - steps_h - 12.0, 96.0, 320.0)))
+		sy = box.end.y + 24.0
 	draw_rect(box, Color(0.10, 0.12, 0.16))
 	draw_rect(box, Color(1, 1, 1, 0.08), false, 1.0)
 	_draw_diagram(box, p, font)
-	var y: float = box.end.y + 22.0
 	var n: int = 1
-	var fs: int = UI.FONT["small"]
-	for st in p.get("steps", []):
-		# Шаг в две строки, если не влез: перенос по словам, а не обрезка.
-		var text: String = String(st)
-		var h: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, PAGE_W - 22, fs).y
-		draw_string(font, Vector2(x, y), "%d." % n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.86, 0.45))
-		draw_multiline_string(font, Vector2(x + 22, y), text, HORIZONTAL_ALIGNMENT_LEFT, PAGE_W - 22, fs, 2, C_TEXT)
-		y += maxf(20.0, h) + 4.0
+	for st in steps:
+		if sy - 14.0 + float(st[1]) - 4.0 > bottom + 2.0:
+			break   # не поместился целиком — не рисуем обрывок
+		draw_string(font, Vector2(sx, sy), "%d." % n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.86, 0.45))
+		draw_multiline_string(font, Vector2(sx + 22, sy), String(st[0]), HORIZONTAL_ALIGNMENT_LEFT, steps_w - 22.0, fs, 3, C_TEXT)
+		sy += float(st[1])
 		n += 1
-		if y > o.y + H - 116.0:
-			break
 	var mp: Vector2 = get_local_mouse_position()
-	for b in _buttons():
-		var r: Rect2 = b["r"]
-		var hot: bool = r.has_point(mp)
+	for b in btns:
+		var br: Rect2 = b["r"]
+		var hot: bool = br.has_point(mp)
 		var main: bool = b["id"] == "build"
-		draw_rect(r, (Color(0.16, 0.30, 0.20) if main else Color(0.14, 0.14, 0.12)).lightened(0.12 if hot else 0.0))
-		draw_rect(r, C_OK if main else C_EDGE, false, 1.0)
-		draw_string(font, r.position + Vector2(0, 22), String(b["text"]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs,
-				C_TEXT)
-	_draw_need(Vector2(x, o.y + H - 62.0), font, p)
+		draw_rect(br, (Color(0.16, 0.30, 0.20) if main else Color(0.14, 0.14, 0.12)).lightened(0.12 if hot else 0.0))
+		draw_rect(br, C_OK if main else C_EDGE, false, 1.0)
+		draw_string(font, br.position + Vector2(0, floorf(br.size.y * 0.5) + 6.0), String(b["text"]), HORIZONTAL_ALIGNMENT_CENTER,
+				br.size.x, fs, C_TEXT)
+	_draw_need(need_at, font, p, r.end.x)
 
 
 ## Клетки схемы по центру рамки: лучи линиями цвета, поверх — иконки построек. Большая
@@ -521,8 +639,8 @@ func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
 	for c in p.get("cells", []):
 		cols = maxi(cols, int(c[0]) + 1)
 		rows = maxi(rows, int(c[1]) + 1)
-	var cell: float = minf(CELL, minf((box.size.x - 16.0) / float(cols), (box.size.y - 24.0) / float(rows)))
-	var icon: float = cell * ICON / CELL
+	var cell: float = floorf(minf(CELL, minf((box.size.x - 16.0) / float(cols), (box.size.y - 28.0) / float(rows))))
+	var icon: float = floorf(cell * ICON_PART)
 	var org: Vector2 = box.position + (box.size - Vector2(float(cols), float(rows)) * cell) * 0.5
 	for gy in rows:
 		for gx in cols:
@@ -547,7 +665,7 @@ func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
 
 
 ## «Нужно:» — иконки и сколько; хватает в рюкзаке — зелёным.
-func _draw_need(at: Vector2, font: Font, p: Dictionary) -> void:
+func _draw_need(at: Vector2, font: Font, p: Dictionary, right: float) -> void:
 	draw_string(font, at + Vector2(0, 20), "Нужно:", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_DIM)
 	var x: float = at.x + 64.0
 	var inv = UI.player.inv if UI.player != null and is_instance_valid(UI.player) else null
@@ -562,5 +680,5 @@ func _draw_need(at: Vector2, font: Font, p: Dictionary) -> void:
 		draw_string(font, Vector2(x + 26.0, at.y + 20.0), "×%d" % int(nd[id]), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				UI.FONT["small"], C_OK if enough else C_MISS)
 		x += 62.0
-		if x > at.x + PAGE_W - 40.0:
+		if x > right - 56.0:
 			break

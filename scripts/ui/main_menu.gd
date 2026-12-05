@@ -694,16 +694,15 @@ func _build_together_screen() -> void:
 func _build_settings_screen() -> void:
 	var page: VBoxContainer = _net_page("Настройки")
 	screens["settings"] = page
-	# Телефон: настройки в две колонки. В одну страница выше экрана, _fit_menu ужимал её почти
-	# до 100 %, и пояснения выходили 1,7 мм — в том числе «Мелко? Нажми…». В две колонки
-	# страница ниже и растёт до ~160 % (2,4 мм). На ПК — одна колонка, как было.
-	var two: bool = compact == 1
+	# Настройки — в две колонки на любом экране. Телефон: в одну страница выше экрана,
+	# _fit_menu ужимал её почти до 100 %, и пояснения выходили 1,7 мм. ПК: семь настроек
+	# одной колонкой уже не помещаются по высоте, и «Назад» уезжала за край.
 	var grid: GridContainer = GridContainer.new()
-	grid.columns = 2 if two else 1
+	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", int(SETTINGS_GAP))
 	grid.add_theme_constant_override("v_separation", 10)
 	page.add_child(grid)
-	var cell_w: float = (NET_W - SETTINGS_GAP) * 0.5 if two else NET_W
+	var cell_w: float = (NET_W - SETTINGS_GAP) * 0.5
 	ui_scale_button = _button("")
 	ui_scale_button.tooltip_text = "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
 	ui_scale_button.pressed.connect(_on_ui_scale_pressed)
@@ -717,6 +716,10 @@ func _build_settings_screen() -> void:
 			"Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.")
 	var calm_button: Button = GlitchFx.menu_toggle(_button(""), profile, profile_path)
 	_setting_cell(grid, cell_w, calm_button, "Если от мигания устают глаза — включи.")
+	sound_button = _button("")
+	sound_button.pressed.connect(_on_sound_pressed)
+	_refresh_sound_button()
+	_setting_cell(grid, cell_w, sound_button, "Громко, средне, тихо или без звука — для всей игры.")
 	fatigue_button = _button("")
 	fatigue_button.pressed.connect(_on_fatigue_pressed)
 	_refresh_fatigue_button()
@@ -749,6 +752,25 @@ func _setting_cell(grid: GridContainer, w: float, b: Button, note: String) -> vo
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(w, 0)
 	cell.add_child(l)
+
+
+## «Звук»: громко → средне → тихо → выключен, пишется в профиль и действует сразу.
+var sound_button: Button = null
+
+
+func _refresh_sound_button() -> void:
+	if sound_button == null:
+		return
+	sound_button.text = "Звук: %s" % Sfx.volume_name(Profile.read_sound(profile_path))
+
+
+func _on_sound_pressed() -> void:
+	var now: int = Profile.read_sound(profile_path)
+	var next: int = now - 1 if now > 0 else Profile.SOUND_MAX
+	Profile.write_sound(next, profile_path)
+	Sfx.apply_volume(next)
+	_refresh_sound_button()
+	Sfx.play("pickup", -6.0)   # сразу слышно, как стало
 
 
 ## «Усталость и сон»: да/нет, пишется в профиль (Profile.read_fatigue).

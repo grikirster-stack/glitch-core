@@ -736,6 +736,24 @@ class Runner extends Node:
 				and menu.next_chapter(PackedStringArray(["dig", "fire"])) == "postcard"
 				and menu.next_chapter(PackedStringArray(["postcard","post_radio"])) == "post_cargo"
 				and menu.next_chapter(all_chapters) == "")
+		# «Звук» в настройках: громко → средне → тихо → выключен → громко; действует сразу
+		# (шина Master) и пишется в профиль. Страница настроек помещается по высоте.
+		var sfx: Node = get_tree().root.get_node("Sfx")
+		var bus: int = AudioServer.get_bus_index("Master")
+		var path: String = menu.profile_path
+		var seen: Array = [Profile.read_sound(path)]
+		var states: Array = []
+		for step in 4:
+			menu.sound_button.pressed.emit()
+			seen.append(Profile.read_sound(path))
+			states.append([AudioServer.is_bus_mute(bus), snappedf(AudioServer.get_bus_volume_db(bus), 0.1)])
+		_ok("«Звук»: громко → средне → тихо → выключен → громко, шина Master слушается сразу",
+				seen == [3, 2, 1, 0, 3] and states == [[false, -8.0], [false, -18.0], [true, 0.0], [false, 0.0]]
+				and menu.sound_button.text == "Звук: громко", "%s %s «%s»" % [str(seen), str(states), menu.sound_button.text])
+		sfx.call("apply_volume", Profile.SOUND_MAX)
+		var settings_h: float = (menu.screens["settings"] as Control).get_combined_minimum_size().y
+		_ok("настройки помещаются по высоте экрана 720: «Назад» не уезжает за край", settings_h <= 700.0,
+				"%.0f px" % settings_h)
 		menu.show_screen("ip")
 		menu.go_back()
 		_ok("«Назад» Android с «По IP» — экран «Вместе по сети»", menu.current_screen == "together")
