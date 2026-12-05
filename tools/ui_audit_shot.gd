@@ -187,6 +187,23 @@ func _run() -> void:
 		await _shot("journal", hud)
 		ui.toggle_journal()
 
+	# 5а. Находки: страница журнала — что найдено, что это и где взять. Часть предметов
+	# найдена (набор кадра и ещё десяток), выбран кристалл; второй кадр — ненайденный предмет.
+	if _want("finds") or _want("finds_unknown"):
+		var finds_inv = p.get("inv")
+		for extra in [IDs.I.COPPER_ORE, IDs.I.IRON_ORE, IDs.I.CRYSTAL, IDs.I.SAND, IDs.I.APPLE, IDs.I.CHERRY,
+				IDs.I.FLOWER, IDs.I.LENS, IDs.I.MIRROR, IDs.I.BURNER, IDs.I.CHEST, IDs.I.EMBER, IDs.I.LEVER]:
+			finds_inv.call("mark_seen", int(extra))
+		hud.set("notes", [])
+		ui.toggle_journal()
+		var book: Control = ui.get("journal")
+		book.call("show_page", "finds", int(IDs.I.CRYSTAL))
+		await _shot("finds", hud)
+		book.call("show_page", "finds", int(IDs.I.WORM_DRILL))
+		await _shot("finds_unknown", hud)
+		book.call("show_page", "diary")
+		ui.toggle_journal()
+
 	# 6. Тетрадь схем.
 	if _want("schemes"):
 		ui.toggle_schemes(0)

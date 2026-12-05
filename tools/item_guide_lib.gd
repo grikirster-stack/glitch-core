@@ -39,17 +39,6 @@ const BLOCK_WHERE: Dictionary = {
 	IDs.T.SNOW_HALF: "Снег: полублок (шейпер)",
 }
 
-## Блоки, которые мир кладёт сам: копка такого блока — честный источник предмета. Копка
-## блока, который игрок поставил тем же предметом (дверь, панель), источником не считается.
-const NATURAL_TILES: Array = [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS, IDs.T.SAND, IDs.T.SNOW,
-		IDs.T.ICE, IDs.T.MUSH_CAP, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE,
-		IDs.T.SCRAP_ORE]
-## Второе состояние того же блока: открытая дверь — та же дверь, отдельным источником не идёт.
-const SAME_BLOCK: Dictionary = {IDs.T.DOOR_OPEN: IDs.T.DOOR, IDs.T.LIGHT_DOOR_OPEN: IDs.T.LIGHT_DOOR}
-## Блоки только из старых сохранений (деревья теперь — растения): в мире их больше нет.
-const OLD_TILES: Array = [IDs.T.TREE, IDs.T.LEAVES]
-
-
 ## Действующие предметы по порядку id: без снятых (legacy) и «своих блоков» мира.
 static func live_items() -> Array:
 	var out: Array = []
@@ -64,10 +53,7 @@ static func live_items() -> Array:
 
 ## Рецепт предмета ({} — не делается).
 static func recipe_of(id: int) -> Dictionary:
-	for r in DB.recipes:
-		if int(r["out"]) == id:
-			return r
-	return {}
+	return ItemNotes.recipe_of(id)
 
 
 ## «2 медная руда + 1 стекло → 1».
@@ -78,24 +64,9 @@ static func recipe_text(r: Dictionary) -> String:
 	return "%s → %d" % [" + ".join(ins), int(r["amount"])]
 
 
-## Блоки мира, из которых предмет выкапывается (без блока, который он сам же ставит).
+## Блоки мира, из которых предмет выкапывается (ItemNotes.dug_from — те же строки в журнале).
 static func dug_from(id: int) -> Array:
-	var out: Array = []
-	var own_tile: int = -1
-	var place: String = DB.item_place(id)
-	if place.begins_with("tile:"):
-		own_tile = int(place.substr(5))
-	for tid in range(1, IDs.TILE_COUNT):
-		if DB.tile_drop(tid) != id or OLD_TILES.has(tid):
-			continue
-		var base: int = int(SAME_BLOCK.get(tid, tid))
-		if base == own_tile and not NATURAL_TILES.has(base):
-			continue
-		# Имя из данных блока, а не DB.tile_name: то меняется с биомом мира («Снег», «Мицелий»).
-		var name: String = String(DB.tile_def(tid).get("name", "?"))
-		if not out.has(name):
-			out.append(name)
-	return out
+	return ItemNotes.dug_from(id)
 
 
 ## Откуда предмет берётся: список коротких строк. Пусто — взять его негде.

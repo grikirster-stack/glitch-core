@@ -152,6 +152,21 @@ const SOURCE: Dictionary = {
 }
 
 
+## Блоки, которые мир кладёт сам: копка такого блока — честный источник предмета. Копка
+## блока, который игрок поставил тем же предметом (дверь, панель), источником не считается.
+const NATURAL_TILES: Array = [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS, IDs.T.SAND, IDs.T.SNOW,
+		IDs.T.ICE, IDs.T.MUSH_CAP, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE,
+		IDs.T.SCRAP_ORE]
+## Второе состояние того же блока: открытая дверь — та же дверь, отдельным источником не идёт.
+const SAME_BLOCK: Dictionary = {IDs.T.DOOR_OPEN: IDs.T.DOOR, IDs.T.LIGHT_DOOR_OPEN: IDs.T.LIGHT_DOOR}
+## Блоки только из старых сохранений (деревья теперь — растения): в мире их больше нет.
+const OLD_TILES: Array = [IDs.T.TREE, IDs.T.LEAVES]
+## В рюкзак не попадает никогда (мешок — это узел в мире): в «Находках» журнала его нет.
+const NOT_FOUND: Array = [IDs.I.LOOT_BAG]
+## Сколько названий «нужен для» журнал показывает, прежде чем сказать «и ещё N».
+const USES_SHOWN: int = 6
+
+
 ## Что это и зачем ("" — у снятого предмета и своего блока мира).
 static func about(id: int) -> String:
 	return String(ABOUT.get(id, ""))
@@ -172,3 +187,82 @@ static func first_line(id: int) -> String:
 	if second != " " and second == second.to_lower():
 		text = text.substr(0, 1).to_lower() + text.substr(1)
 	return "%s — %s" % [DB.item_name(id), text]
+
+
+## Предметы «Находок» журнала: по порядку разделов ABOUT, без тех, что в рюкзак не попадают.
+static func collection() -> Array:
+	var out: Array = []
+	for id in ABOUT.keys():
+		if not NOT_FOUND.has(int(id)):
+			out.append(int(id))
+	return out
+
+
+## Блоки мира, из которых предмет выкапывается (без блока, который он сам же ставит).
+static func dug_from(id: int) -> Array:
+	var out: Array = []
+	var own_tile: int = -1
+	var place: String = DB.item_place(id)
+	if place.begins_with("tile:"):
+		own_tile = int(place.substr(5))
+	for tid in range(1, IDs.TILE_COUNT):
+		if DB.tile_drop(tid) != id or OLD_TILES.has(tid):
+			continue
+		var base: int = int(SAME_BLOCK.get(tid, tid))
+		if base == own_tile and not NATURAL_TILES.has(base):
+			continue
+		# Имя из данных блока, а не DB.tile_name: то меняется с биомом мира («Снег», «Мицелий»).
+		var name: String = String(DB.tile_def(tid).get("name", "?"))
+		if not out.has(name):
+			out.append(name)
+	return out
+
+
+## Рецепт предмета ({} — не делается).
+static func recipe_of(id: int) -> Dictionary:
+	for r in DB.recipes:
+		if int(r["out"]) == id:
+			return r
+	return {}
+
+
+## «Где взять» для журнала: строки по порядку — сделать, выкопать, найти. who — герой:
+## по его рюкзаку и чертежам видно, открыт ли рецепт. Состав закрытого рецепта не называем.
+static func where_lines(id: int, who = null) -> Array:
+	var out: Array = []
+	var r: Dictionary = recipe_of(id)
+	if not r.is_empty():
+		if DB.recipe_unlocked(r, who):
+			var ins: PackedStringArray = []
+			for k in r["in"].keys():
+				var n: int = int(r["in"][k])
+				ins.append(DB.item_name(int(k)).to_lower() + (" ×%d" % n if n > 1 else ""))
+			var made: String = "" if int(r["amount"]) == 1 else " — выйдет %d" % int(r["amount"])
+			out.append("Сделай лапками: %s%s" % [", ".join(ins), made])
+		elif Game.blueprint_name(id) != "" and not Game.has_blueprint(id):
+			out.append("Делается по чертежу. Чертежи дают терминалы: держи у них E")
+		else:
+			out.append("Делается лапками. Рецепт появится в рюкзаке, когда найдёшь, из чего")
+	var dug: Array = dug_from(id)
+	if not dug.is_empty():
+		out.append("Копай: %s" % ", ".join(PackedStringArray(dug)).to_lower())
+	var note: String = source(id)
+	if note != "":
+		out.append(note.substr(0, 1).to_upper() + note.substr(1))
+	return out
+
+
+## «Нужен для»: что из предмета делают — названия по алфавиту, не больше USES_SHOWN и
+## «и ещё N». "" — ни в один рецепт не идёт.
+static func used_for(id: int) -> String:
+	var made: PackedStringArray = []
+	for r in DB.recipes:
+		var name: String = DB.item_name(int(r["out"])).to_lower()
+		if r["in"].has(id) and not made.has(name):
+			made.append(name)
+	if made.is_empty():
+		return ""
+	made.sort()
+	if made.size() <= USES_SHOWN:
+		return ", ".join(made)
+	return "%s и ещё %d" % [", ".join(made.slice(0, USES_SHOWN)), made.size() - USES_SHOWN]
