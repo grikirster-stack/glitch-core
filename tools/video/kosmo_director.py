@@ -165,7 +165,7 @@ def launch(movie=None, fps=30, port=24910):
     app = BASE / "app_tim"
     (app / USERDIR).mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SAVE, app / USERDIR / f"save_{SLOT}.sav")
-    tim.start([f"--port={port}", "--look=73", "--seed=31337", "--real-files", f"--load={SLOT}"],
+    tim.start([f"--port={port}", "--look=73", "--seed=31337", "--real-files", f"--load={SLOT}", "--rent-time=120"],
               {"APPDATA": str(app)}, movie=movie, fps=fps, clock_out=clock if movie else None)
     t0 = time.time()
     while time.time() - t0 < 120 and not (tim.io / "lobby.json").exists():
@@ -250,20 +250,24 @@ def rental_gear(cat):
 
 
 def rent(cat, gear, side=-1):
-    """Прокат: ПКМ — пока не выбрано нужное, E — взять за рыбок."""
+    """Прокат: ПКМ — пока не выбрано нужное, E — взять за рыбок. Ничей прокат первое E
+    занимает (docs/ski.md), поэтому без снаряжения жмём E ещё раз. В рюкзаке —
+    прокатная копия (RD.RENT)."""
     cat.act([{"goto": [RENTAL[0] + side, RENTAL[1]], "sprint": False, "max": 8}])
     for _ in range(4):
         if rental_gear(cat) == gear:
             break
         cat.act([{"turn": list(RENTAL)}, {"wait": 0.5}])
     cat.act([{"use": list(RENTAL)}, {"wait": 1.0}])
-    return gear in inv_of(cat)
+    if RD.RENT[gear] not in inv_of(cat):
+        cat.act([{"use": list(RENTAL)}, {"wait": 1.0}])
+    return RD.RENT[gear] in inv_of(cat)
 
 
 def ski(cat, gear, key, until, maxt=30.0, brake=True, select=True):
     """Спуск: предмет в руку, держать сторону до столбца; потом S — тормоз до остановки."""
     k = {"65": True} if key == "A" else {"68": True}
-    acts = [{"select": gear}] if select else []
+    acts = [{"select": RD.held(cat, gear)}] if select else []
     acts.append({"hold": {"keys": k}, "until": until, "max": maxt, "trace": True})
     if brake:
         acts.append({"hold": {"keys": {"83": True}}, "until": "stop", "max": 6})

@@ -240,6 +240,9 @@ func _physics_process(delta: float) -> void:
 			hp = minf(max_hp(), hp + 6.0)
 	if _net_takes_damage():
 		_tick_fatigue(dt)
+		_tick_rent(dt)
+	elif net_role == NetRole.OWNER:
+		_tick_rent_view(dt)
 	_tick_sleep_anim(dt)
 
 	# Очень устал — бега нет (Balance.FATIGUE_EXHAUSTED).
@@ -547,7 +550,7 @@ func ski_gear() -> int:
 		id = net_held
 	elif inv != null:
 		id = inv.selected_stack().id
-	return id if Balance.SKI_GEAR.has(id) else 0
+	return Balance.ski_base(id)   # прокатная копия едет как само снаряжение
 
 
 ## Под ногами снег (санки едут): середина или край ступни на снежной клетке.
@@ -2199,6 +2202,10 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if fresh:
 				_notify("Тут тесно: нужна клетка и пустое место над ней", Color(1.0, 0.6, 0.5))
 			return
+		if kind == "SkiRental" and SkiRental.limit_denial() != "":
+			if fresh:
+				_notify(SkiRental.limit_denial(), Color(1.0, 0.6, 0.5), IDs.I.SKI_RENTAL)
+			return
 		if MachineBase.place_machine(kind, cell):
 			# Контакт и отклик: постройка садится на место, из-под неё — крошка грунта.
 			(World.machines[cell] as MachineBase).seat()
@@ -2648,12 +2655,21 @@ func _pail_put(m: FishPail) -> void:
 
 ## Прокат курорта: рыбки — из своего кошелька, предмет кладёт тот, у кого инвентарь
 ## героя (свой — сразу, герою клиента — хост по InvOp.RENT; отказ — рыбки назад).
+## Ничей прокат E сначала занимает; в своём прокате хозяин берёт бесплатно.
 func _rent(m: SkiRental) -> void:
 	if m == null or not is_instance_valid(m):
 		return
+	if m.vacant():
+		_rent_claim(m)
+		return
 	var id: int = m.gear()
-	var cost: int = SkiRental.price(id)
-	var free: bool = Game.scenario_mode and not Game.fish_in_scenario
+	# Срок ещё большой — рыбки не берём: хост всё равно отказал бы.
+	var early: String = rent_extend_denial(id, m.minutes())
+	if early != "":
+		_notify(early, Color(1.0, 0.86, 0.5))
+		return
+	var cost: int = m.price_for(self, id)
+	var free: bool = cost == 0 or (Game.scenario_mode and not Game.fish_in_scenario)
 	if not free and not Profile.spend_fish(cost):
 		_notify("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы" % [
 				SkiRental.fish(cost), Profile.read_fish()], Color(1.0, 0.75, 0.55))
@@ -2672,9 +2688,166 @@ func _rent(m: SkiRental) -> void:
 				Profile.add_fish(cost)
 			_notify(why, Color(1.0, 0.75, 0.55))
 			return
-		_select_item(id)
+		_select_item(int(Balance.RENT_ITEM[id]))
 	_sfx_self("coin", -6.0)   # монетка — тому, кто платит (рыбки свои)
-	_notify("Прокат: %s за %s — катись с горки!" % [what, SkiRental.fish(cost, true)], Color(1.0, 0.86, 0.5), id)
+	var deal: String = "бесплатно, прокат твой" if cost == 0 else "за %s" % SkiRental.fish(cost, true)
+	_notify("Прокат: %s на %d мин %s — катись с горки!" % [what, m.minutes(), deal], Color(1.0, 0.86, 0.5),
+			int(Balance.RENT_ITEM[id]))
+
+
+## Занять ничей прокат: свой герой — сразу, герой клиента — командой хосту.
+func _rent_claim(m: SkiRental) -> void:
+	if net_role == NetRole.OWNER:
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(m.cell), "act": SkiRental.ACT_CLAIM, "arg": 0},
+				func(_ok: bool, text: String) -> void:
+					_notify(text if text != "" else SkiRental.CLAIMED, Color(1.0, 0.86, 0.5), IDs.I.SKI_RENTAL))
+		return
+	var why: String = m.claim(self)
+	if why == "":
+		_sfx_self("coin", -6.0)
+	_notify(why if why != "" else SkiRental.CLAIMED, Color(1.0, 0.86, 0.5), IDs.I.SKI_RENTAL)
+
+
+# --- Срок проката (docs/ski.md). Прокатную копию снаряжения (Balance.RENT_ITEM) кладёт в
+# рюкзак прокат, срок ведёт тот, кто считает героя (хост, одиночная): вышел — копия
+# возвращается в прокат. Копия без срока (чужая, из сундука, из старого сохранения) тоже.
+## Снаряжение (IDs.I.SLED…) → секунд до конца срока. Хост и одиночная.
+var rent_left: Dictionary = {}
+## То же у клиента о своём герое — только показать (Ev.RENT с хоста, между событиями тикает сам).
+var rent_view: Dictionary = {}
+var _rent_warned: Dictionary = {}
+var _rent_over: Dictionary = {}
+var _rent_sweep_t: float = 0.0
+var _rent_sync_t: float = 0.0
+
+
+## Сколько секунд проката осталось у снаряжения gear (0 — не взято).
+func rent_seconds(gear: int) -> float:
+	var src: Dictionary = rent_view if net_role == NetRole.OWNER else rent_left
+	return maxf(0.0, float(src.get(gear, 0.0)))
+
+
+## Почему снаряжение gear сейчас не взять и не продлить ("" — можно): срок ещё большой.
+## Продлевают, когда осталось не больше Balance.RENT_EXTEND_AT срока, — случайное второе
+## нажатие E не берёт рыбки зря.
+func rent_extend_denial(gear: int, minutes: int) -> String:
+	var left: float = rent_seconds(gear)
+	var gate: float = float(minutes) * 60.0 * Balance.RENT_EXTEND_AT
+	if left <= gate:
+		return ""
+	return "Прокат: %s ещё на %s. Продлить можно, когда останется меньше %s" % [
+			DB.item_name(gear).to_lower(), SkiRental.clock(left), SkiRental.clock(gate)]
+
+
+## Взять снаряжение gear напрокат (хост и одиночная): прокатная копия в рюкзак и срок.
+## Уже катается на таком — срок продлевается. "" — выдано, иначе — почему нет.
+func rent_take(gear: int) -> String:
+	var item: int = int(Balance.RENT_ITEM.get(gear, 0))
+	if item == 0:
+		return "В прокате такого нет"
+	var early: String = rent_extend_denial(gear, Game.rent_minutes)
+	if early != "":
+		return early
+	if inv.count_of(item) == 0 and inv.add(item, 1) > 0:
+		return "Рюкзак полон — прокатное некуда положить"
+	rent_left[gear] = rent_seconds(gear) + float(Game.rent_minutes) * 60.0
+	_rent_warned.erase(gear)
+	_rent_over.erase(gear)
+	_rent_push(gear)
+	return ""
+
+
+## Такт срока (хост и одиночная). Срок вышел в заезде — в воздухе или на ходу — даём
+## докатиться: посреди прыжка с трамплина снаряжение не отбираем (но не дольше RENT_GRACE).
+func _tick_rent(dt: float) -> void:
+	for key in rent_left.keys():
+		var gear: int = int(key)
+		var left: float = float(rent_left[gear]) - dt
+		rent_left[gear] = left
+		if left > 0.0:
+			if left <= Balance.RENT_WARN and not _rent_warned.has(gear) \
+					and float(Game.rent_minutes) * 60.0 > Balance.RENT_WARN * 2.0:
+				_rent_warned[gear] = true
+				_notify("Прокат: %s — осталась минута. Продлить можно у проката" % DB.item_name(gear).to_lower(),
+						Color(1.0, 0.86, 0.5), int(Balance.RENT_ITEM[gear]))
+			continue
+		var coasting: bool = ride_gear() == gear and (not on_ground or absf(vel.x) > Balance.RENT_COAST)
+		if coasting and -left < Balance.RENT_GRACE:
+			if not _rent_over.has(gear):
+				_rent_over[gear] = true
+				_notify("Срок проката вышел. Докатись — и прокат заберёт %s" % DB.item_name(gear).to_lower(),
+						Color(1.0, 0.86, 0.5), int(Balance.RENT_ITEM[gear]))
+			continue
+		_rent_return(gear, "Срок проката вышел: прокат забрал %s")
+	_rent_sweep_t -= dt
+	if _rent_sweep_t <= 0.0:
+		_rent_sweep_t = 1.0
+		_rent_sweep()
+	if net_role == NetRole.PROXY and not rent_left.is_empty():
+		_rent_sync_t -= dt
+		if _rent_sync_t <= 0.0:
+			_rent_sync_t = Balance.RENT_SYNC
+			for key2 in rent_left.keys():
+				_rent_push(int(key2))
+
+
+## Прокатные копии без срока — в прокат: взял из сундука, поднял чужое, загрузил старое.
+func _rent_sweep() -> void:
+	for gear in Balance.RENT_ITEM.keys():
+		if not rent_left.has(gear) and inv.count_of(int(Balance.RENT_ITEM[gear])) > 0:
+			_rent_return(int(gear), "Прокат забрал %s: срок не оплачен")
+
+
+## Прокат забирает снаряжение gear: копии из рюкзака, срок закрыт. text — что сказать
+## герою (%s — название снаряжения), "" — молча.
+func _rent_return(gear: int, text: String) -> void:
+	var item: int = int(Balance.RENT_ITEM.get(gear, 0))
+	var n: int = inv.count_of(item)
+	if n > 0:
+		inv.remove_id(item, n)
+	rent_left.erase(gear)
+	_rent_warned.erase(gear)
+	_rent_over.erase(gear)
+	_rent_push(gear)
+	if text != "":
+		_notify(text % DB.item_name(gear).to_lower(), Color(1.0, 0.86, 0.5), item)
+
+
+## Герой погиб (хост и одиночная): прокатное возвращается в прокат, а не падает в мешок.
+## Его собственные прокаты становятся ничьими — их занимает первый, кто нажмёт E.
+func _rent_on_death() -> void:
+	for gear in Balance.RENT_ITEM.keys():
+		if rent_left.has(gear) or inv.count_of(int(Balance.RENT_ITEM[gear])) > 0:
+			_rent_return(int(gear), "")
+	if SkiRental.release_owned(self) > 0:
+		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", "Котик"))
+		NetCoop.team_notify("%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин" % who,
+				Color(1.0, 0.86, 0.5))
+
+
+## Хост → владельцу героя: остаток срока снаряжения gear (личное событие Ev.RENT).
+func _rent_push(gear: int) -> void:
+	if net_role != NetRole.PROXY:
+		return
+	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_rent(global_position, SkiRental.GEAR.find(gear),
+			float(rent_left.get(gear, 0.0))), peer_id)
+
+
+## Клиент: хост сообщил остаток срока снаряжения номер gear_index (SkiRental.GEAR).
+func net_rent(gear_index: int, sec: float) -> void:
+	if gear_index < 0 or gear_index >= SkiRental.GEAR.size():
+		return
+	var gear: int = int(SkiRental.GEAR[gear_index])
+	if sec <= 0.0:
+		rent_view.erase(gear)
+	else:
+		rent_view[gear] = sec
+
+
+## Клиент: между событиями хоста остаток срока тикает сам (только для показа).
+func _tick_rent_view(dt: float) -> void:
+	for key in rent_view.keys():
+		rent_view[key] = maxf(0.0, float(rent_view[key]) - dt)
 
 
 # --- Канатка (docs/ski.md, пакет 2): гондола. Сесть и выйти решает свой герой (как
@@ -3005,7 +3178,7 @@ func _can_dismantle(m) -> bool:
 		return false
 	if m is Chest and not _chest_empty(m):
 		return false
-	if m is MachineBase and (m as MachineBase).pickup_denied() != "":
+	if m is MachineBase and (m as MachineBase).pickup_denied_for(self) != "":
 		return false
 	return true
 
@@ -3301,7 +3474,7 @@ func _try_pickup(cell: Vector2i) -> bool:
 	if m is Chest and not _chest_empty(m):
 		_notify(_chest_full_text(m), Color(1.0, 0.6, 0.5), MachineBase.machine_item_id(String(m.kind)))
 		return true
-	var denied: String = (m as MachineBase).pickup_denied() if m is MachineBase else ""
+	var denied: String = (m as MachineBase).pickup_denied_for(self) if m is MachineBase else ""
 	if denied != "":
 		_notify(denied, Color(1.0, 0.6, 0.5))
 		return true
@@ -3329,7 +3502,7 @@ func _tip_pickup(cell: Vector2i) -> void:
 	var m = World.machines.get(cell)
 	if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or bool(m.permanent):
 		return
-	if m is MachineBase and (m as MachineBase).pickup_denied() != "":
+	if m is MachineBase and (m as MachineBase).pickup_denied_for(self) != "":
 		return
 	var full: bool = m is Chest and not _chest_empty(m)
 	if not full and not _can_dismantle(m):
@@ -3603,6 +3776,8 @@ func _die() -> void:
 	task_progress = 0.0
 	mining_progress = 0.0
 	Game.stats_deaths += 1
+	if Net.is_authority():
+		_rent_on_death()   # прокатное — в прокат, свои прокаты — ничьи (docs/ski.md)
 	_net_own_bag(drop_hotbar_bag())   # СЕТЬ (ADR-002 § 4.7): мешок — сначала владельцу
 	# Могилка на месте гибели — своя у каждого места (Graves). Ставит тот, кто считает урон.
 	if Net.is_authority() and not Game.in_mission():
@@ -4075,7 +4250,17 @@ func save_state() -> Dictionary:
 		"invuln": invuln, "emp_cd": emp_cd, "slash_cd": slash_cd, "noise": noise,
 		"regen": _regen, "fatigue": fatigue,
 		"fountain_drink": fountain_drink_day, "fountain_wish": fountain_wish_day,
+		"rent": _rent_saved(),
 	}
+
+
+## Сроки проката для сохранения: [[снаряжение, секунд], …].
+func _rent_saved() -> Array:
+	var out: Array = []
+	for gear in rent_left.keys():
+		if float(rent_left[gear]) > 0.0:
+			out.append([int(gear), float(rent_left[gear])])
+	return out
 
 
 func load_state(d: Dictionary) -> void:
@@ -4112,6 +4297,12 @@ func load_state(d: Dictionary) -> void:
 	fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, Balance.FATIGUE_MAX)
 	fountain_drink_day = int(d.get("fountain_drink", -1))
 	fountain_wish_day = int(d.get("fountain_wish", -1))
+	rent_left = {}
+	for e in d.get("rent", []):
+		if e is Array and e.size() >= 2 and Balance.RENT_ITEM.has(int(e[0])) and float(e[1]) > 0.0:
+			rent_left[int(e[0])] = float(e[1])
+	_rent_warned = {}
+	_rent_over = {}
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0
@@ -4326,7 +4517,7 @@ func request_base_mark(c: Chest) -> bool:
 ## Ящик запроса — тот же сундук; нора помнит хозяина, его ник и окрас (бантик червя).
 func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	var m = World.machines.get(cell)
-	if m is WormBurrow or m is Workplace or m is FishPail:
+	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental:
 		m.stamp(self)
 		return
 	if (kind != "Chest" and kind != "RequestBox") or m == null or not (m is Chest):

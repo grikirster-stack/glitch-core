@@ -88,6 +88,8 @@ static func reset_stats() -> void:
 ## только если берётся вся стопка). Возвращает, сколько переложено (обмен — вся стопка).
 ## Запертая ячейка рюкзака (Skills «Большой рюкзак»): сюда не кладут.
 const LOCKED_SLOT: String = "Ячейка заперта: рюкзак шире с навыком «Большой рюкзак» (пауза → «Навыки котика»)."
+## Прокатное снаряжение (Balance.rented) живёт только в рюкзаке: срок проката ведёт герой.
+const RENT_STAYS: String = "Прокатное в сундук не кладут: срок идёт, пока оно у тебя"
 
 
 static func xfer(src: Array, si: int, dst: Array, di: int, n: int, swap: bool = false) -> int:
@@ -146,6 +148,8 @@ static func quick_from_inv(inv: Inventory, chest: Chest, index: int) -> Dictiona
 	var id: int = s.id
 	var left: int = 0
 	var where: String = ""
+	if chest and Balance.rented(id):
+		return {"n": 0, "text": RENT_STAYS, "tone": Tone.WARN}
 	if chest:
 		left = Inventory.stack_into(chest.slots, id, s.count)
 		where = "в сундук"
@@ -194,7 +198,7 @@ static func put_all(inv: Inventory, chest: Chest) -> Dictionary:
 	var left_total: int = 0
 	for i in range(inv.hotbar_size, inv.size):
 		var s: ItemStack = inv.slots[i]
-		if s.is_empty():
+		if s.is_empty() or Balance.rented(s.id):   # прокатное остаётся в рюкзаке
 			continue
 		var m: int = s.count - Inventory.stack_into(chest.slots, s.id, s.count)
 		s.take(m)
@@ -219,7 +223,7 @@ static func return_hand(p: Player, chest, hand: Array) -> void:
 	var left: int = held.count
 	if p:
 		left = p.inv.add(held.id, left)
-		if left > 0 and chest and is_instance_valid(chest):
+		if left > 0 and chest and is_instance_valid(chest) and not Balance.rented(held.id):
 			left = Inventory.stack_into(chest.slots, held.id, left)
 		if left > 0:
 			ItemEntity.drop(held.id, left, p.global_position)
@@ -234,6 +238,14 @@ static func drop(p: Player, arr: Array, index: int, n: int) -> Dictionary:
 	if s.is_empty():
 		return {"n": 0, "text": "", "tone": Tone.DIM}
 	var id: int = s.id
+	if Balance.rented(id):
+		# Прокатное не выбрасывают: прокат забирает его сразу, срок закрыт.
+		var gear: int = Balance.ski_base(id)
+		s.take(s.count)
+		p._rent_return(gear, "")
+		p.inv.changed.emit()
+		return {"n": 1, "text": "Прокат забрал %s: прокатное не выбрасывают" % DB.item_name(gear).to_lower(),
+				"tone": Tone.INFO}
 	var k: int = s.take(n)
 	ItemEntity.drop(id, k, p.global_position)
 	p.inv.changed.emit()
@@ -523,10 +535,12 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			return {"ok": true, "text": "", "chest": null}
 		Op.NEURON:
 			# Окно нейрона у клиента: урок, вес, порог, сброс — считает хост. Только рядом с героем.
-			# Та же команда «клетка, действие, аргумент» — у ведёрка хозяйства (положил рыбки).
+			# Та же команда «клетка, действие, аргумент» — у ведёрка хозяйства (положил рыбки)
+			# и у проката курорта (занять ничей прокат).
 			var nc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
 			var nm = World.machines.get(nc)
-			if not (nm is Neuron or nm is FishPail) or World.cell_to_world(nc).distance_to(p.global_position) > 24.0 * World.TILE:
+			if not (nm is Neuron or nm is FishPail or nm is SkiRental) \
+					or World.cell_to_world(nc).distance_to(p.global_position) > 24.0 * World.TILE:
 				res["text"] = "Постройка далеко."
 				return res
 			var said: String = String(nm.net_cmd(p, int(a["act"]), int(a["arg"])))
@@ -561,6 +575,14 @@ func _exec_move(p: Player, op: int, a: Dictionary) -> Dictionary:
 	var need: int = 1 if tslot == NetCodec.SLOT_AUTO or op == Op.SPLIT else int(a["n"])
 	if not _expect(src, fslot, int(a["id"]), need):
 		res["text"] = "Опоздали: в ячейке уже другое."
+		return res
+	# Прокатное в сундук не идёт — ни прямо, ни обменом стопок из сундука.
+	if to == Box.CHEST and from != Box.CHEST and Balance.rented((src[fslot] as ItemStack).id):
+		res["text"] = RENT_STAYS
+		return res
+	if from == Box.CHEST and to == Box.INV and tslot >= 0 and tslot < p.inv.slots.size() \
+			and (int(a["flags"]) & NetCodec.MOVE_SWAP) != 0 and Balance.rented(p.inv.slots[tslot].id):
+		res["text"] = RENT_STAYS
 		return res
 	if tslot == NetCodec.SLOT_AUTO and op == Op.MOVE:
 		var r: Dictionary = quick_from_chest(p.inv, ch, fslot) if from == Box.CHEST else quick_from_inv(p.inv, ch, fslot)

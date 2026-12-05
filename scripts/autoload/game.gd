@@ -1472,6 +1472,11 @@ var fatigue_in_scenario: bool = false
 ## Рюкзак конечен (Skills «Большой рюкзак»): в настоящей игре — да (main.gd), в сценариях
 ## и автотесте — нет, у героя все 36 ячеек (наборы сценариев не помещались бы).
 var bag_limit: bool = false
+## Правила проката курорта (docs/ski.md) задаёт хозяин игры: сколько прокатов можно
+## поставить на карте и на сколько минут выдаётся снаряжение. Сервер и хост — флаги
+## --rentals=N и --rent-time=МИН, своя игра — настройка «Прокатов на карте». Решает хост.
+var rentals_max: int = Balance.RENTALS_MAX
+var rent_minutes: int = Balance.RENT_MINUTES
 ## Настройка «Усталость и сон» из профиля (Profile.read_fatigue); main.gd читает при старте.
 var fatigue_pref: bool = true
 var _fatigue_test: int = -1

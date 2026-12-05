@@ -802,6 +802,11 @@ func _build_settings_screen() -> void:
 	_refresh_chat_button()
 	_setting_cell(grid, cell_w, chat_button, "Для взрослого: что ребёнок видит и пишет в игре по сети. "
 			+ "Грубые слова, телефоны и ссылки фильтр заменяет на «мяу».")
+	rentals_button = _button("")
+	rentals_button.pressed.connect(_on_rentals_pressed)
+	_refresh_rentals_button()
+	_setting_cell(grid, cell_w, rentals_button, "Сколько прокатов курорта можно поставить в своей игре. "
+			+ "Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер.")
 	playtest_button = _button("")
 	playtest_button.pressed.connect(_on_playtest_pressed)
 	_refresh_playtest_button()
@@ -878,6 +883,24 @@ func _on_chat_pressed() -> void:
 	var next: int = now - 1 if now > ChatRules.Mode.OFF else ChatRules.Mode.TEXT
 	Profile.write_chat(next, profile_path)
 	_refresh_chat_button()
+
+
+## «Прокатов на карте» (docs/ski.md): 1 → 2 → 3 → 5 → 1, пишется в профиль
+## (Profile.read_rentals). Действует в одиночной игре и в игре, созданной с этого устройства.
+var rentals_button: Button = null
+
+
+func _refresh_rentals_button() -> void:
+	if rentals_button == null:
+		return
+	rentals_button.text = "Прокатов на карте: %d" % Profile.read_rentals(profile_path)
+
+
+func _on_rentals_pressed() -> void:
+	var choices: Array = Balance.RENTALS_CHOICES
+	var at: int = choices.find(Profile.read_rentals(profile_path))
+	Profile.write_rentals(int(choices[(at + 1) % choices.size()]), profile_path)
+	_refresh_rentals_button()
 
 
 ## «Запись прогона» (#318): да/нет, пишется в профиль. Путь к папке — в подписи кнопки.

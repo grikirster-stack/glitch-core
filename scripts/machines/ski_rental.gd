@@ -4,11 +4,31 @@ extends MachineBase
 ## ПКМ — выбрать, что взять (санки, лыжи, сноуборд: «поворот» постройки), E — взять за
 ## рыбок из своего кошелька. Рыбки — в профиле игрока, поэтому платит свой герой
 ## (Player._rent); герою клиента предмет кладёт хост (InvOp.RENT).
+##
+## Снаряжение выдаётся на срок (Game.rent_minutes): в рюкзак ложится прокатная копия
+## (Balance.RENT_ITEM), срок ведёт герой (Player.rent_left), по истечении копия
+## возвращается в прокат.
+##
+## У проката есть хозяин — кто его поставил или занял. Хозяин катается бесплатно, рыбки
+## остальных идут ему. Хозяин погиб или вышел из игры — прокат ничей: его занимает
+## первый, кто нажмёт E. Прокатов на карте — не больше Game.rentals_max.
 
 const GEAR: Array = [IDs.I.SLED, IDs.I.SKIS, IDs.I.SNOWBOARD]
+const ACT_CLAIM: int = 1
+const NET_TAIL: int = 3
+const NO_OWNER: int = 0xFFFF
+const CLAIMED: String = "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Погибнешь — прокат освободится"
 const C_WOOD: Color = Color("#A86E44")
 const C_WOOD_D: Color = Color("#7A4A2C")
 const C_AWN: Color = Color("#C0392B")
+
+
+## Хозяин: uid героя, −1 — ничей. У клиента здесь метка с хоста (Chest.owner_tag),
+## −1 — ничей или хозяина нет в игре.
+var owner_uid: int = -1
+var owner_nick: String = ""
+## Срок проката, минут — у клиента с хоста (для подписей); хост берёт Game.rent_minutes.
+var net_minutes: int = Balance.RENT_MINUTES
 
 
 func _init() -> void:
@@ -16,6 +36,121 @@ func _init() -> void:
 	z_index = 2
 	can_turn = true
 	turn_steps = 3
+
+
+## Правила проката игры, которую поднимает этот процесс: флаги --rentals=N и
+## --rent-time=МИН важнее настройки хозяина own_max. Итог: {max, minutes}.
+static func rules_for_host(args: PackedStringArray, own_max: int) -> Dictionary:
+	var out: Dictionary = {"max": clampi(own_max, 0, Balance.RENTALS_LIMIT), "minutes": Balance.RENT_MINUTES}
+	for a in args:
+		if a.begins_with("--rentals=") and a.substr(10).is_valid_int():
+			out["max"] = clampi(int(a.substr(10)), 0, Balance.RENTALS_LIMIT)
+		elif a.begins_with("--rent-time=") and a.substr(12).is_valid_int():
+			out["minutes"] = clampi(int(a.substr(12)), 1, Balance.RENT_MINUTES_MAX)
+	return out
+
+
+## Сколько прокатов уже стоит на карте.
+static func count() -> int:
+	var n: int = 0
+	for m in World.machines.values():
+		if m is SkiRental and is_instance_valid(m):
+			n += 1
+	return n
+
+
+## Почему ещё один прокат поставить нельзя ("" — можно): предел хозяина игры.
+static func limit_denial() -> String:
+	var cap: int = Game.rentals_max
+	if count() < cap:
+		return ""
+	if cap <= 0:
+		return "В этой игре прокаты не ставят: так решил хозяин игры"
+	if cap == 1:
+		return "Прокат на карте уже есть, а больше одного нельзя. Ничей прокат можно занять — подойди и нажми E"
+	return "На карте уже %d прокатов — это предел. Ничей прокат можно занять — подойди и нажми E" % cap
+
+
+## «9:05» — остаток срока для подписей.
+static func clock(sec: float) -> String:
+	var s: int = maxi(0, ceili(sec))
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+## Срок проката, минут.
+func minutes() -> int:
+	return net_minutes if Net.is_client() else Game.rent_minutes
+
+
+## Герой hero поставил или занял прокат — он хозяин.
+func stamp(hero) -> void:
+	owner_uid = WormPets.uid_of(hero)
+	owner_nick = String(hero.get("nick")) if hero != null and hero.get("nick") != null else ""
+
+
+## Хозяин, если он сейчас в игре (хост и одиночная); null — хозяина нет.
+func owner_hero():
+	if owner_uid < 0:
+		return null
+	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+	for h in heroes:
+		if h != null and is_instance_valid(h) and WormPets.uid_of(h) == owner_uid:
+			return h
+	return null
+
+
+## Прокат ничей: хозяина не было, он погиб или вышел из игры. Занимает первый, кто нажмёт E.
+func vacant() -> bool:
+	if Net.is_client():
+		return owner_uid < 0
+	return owner_hero() == null
+
+
+## Это прокат героя hero.
+func mine(hero) -> bool:
+	if hero == null or not is_instance_valid(hero):
+		return false
+	if Net.is_client():
+		return owner_uid >= 0 and owner_uid == Chest.owner_tag(WormPets.uid_of(hero))
+	return owner_hero() == hero
+
+
+## Занять ничей прокат (хост и одиночная). "" — занят, иначе — почему нет.
+func claim(hero) -> String:
+	if hero == null or not is_instance_valid(hero) or bool(hero.get("dead")):
+		return "Прокат не занять"
+	if not vacant():
+		return "Прокат уже занят: хозяин — %s" % (owner_nick if owner_nick != "" else "другой котик")
+	stamp(hero)
+	return ""
+
+
+## Команда героя клиента (InvOps, «клетка, действие, аргумент»): занять прокат.
+func net_cmd(p, act: int, _arg: int) -> String:
+	if act != ACT_CLAIM:
+		return ""
+	return claim(p)
+
+
+## Хозяин hero погиб: его прокаты становятся ничьими (хост и одиночная). Сколько освободилось.
+static func release_owned(hero) -> int:
+	var n: int = 0
+	for m in World.machines.values():
+		if m is SkiRental and is_instance_valid(m) and (m as SkiRental).owner_hero() == hero:
+			(m as SkiRental).owner_uid = -1
+			(m as SkiRental).owner_nick = ""
+			n += 1
+	return n
+
+
+## Гость p взял снаряжение id: рыбки — хозяину (свой прокат — бесплатно).
+func pay_owner(p, id: int) -> void:
+	var boss = owner_hero()
+	if boss == null or boss == p:
+		return
+	var who: String = String(p.get("nick")) if p.get("nick") != null and String(p.get("nick")) != "" else "Котик"
+	boss.call("_notify", "Твой прокат: %s берёт %s" % [who, DB.item_name(id).to_lower()], Color(1.0, 0.86, 0.5), id)
+	Game.give_fish(boss, price(id))
 
 
 ## Что сейчас выбрано на витрине.
@@ -43,15 +178,37 @@ static func room_ok(c: Vector2i) -> bool:
 	return true
 
 
+## Цена для героя hero: в своём прокате — бесплатно.
+func price_for(hero, id: int) -> int:
+	return 0 if mine(hero) else price(id)
+
+
 func hint() -> String:
+	if vacant():
+		return "[E] — занять прокат: он ничей"
 	var id: int = gear()
-	return "[E] — взять %s за %s · ПКМ — выбрать" % [DB.item_name(id).to_lower(), fish(price(id), true)]
+	var cost: String = "бесплатно" if mine(Game.player) else "за %s" % fish(price(id), true)
+	return "[E] — взять %s %s · ПКМ — выбрать" % [DB.item_name(id).to_lower(), cost]
 
 
 ## Телефон: выбрать — тап по прокату в режиме стройки (как поворот), взять — кнопка [E].
 func touch_hint() -> String:
+	if vacant():
+		return "[E] — занять прокат"
 	var id: int = gear()
-	return "[E] — %s за %s" % [DB.item_name(id).to_lower(), fish(price(id), true)]
+	var cost: String = "бесплатно" if mine(Game.player) else "за %s" % fish(price(id), true)
+	return "[E] — %s %s" % [DB.item_name(id).to_lower(), cost]
+
+
+## Чужой прокат не забрать, пока его хозяин в игре; ничей — можно.
+func pickup_denied() -> String:
+	return pickup_denied_for(Game.player)
+
+
+func pickup_denied_for(hero) -> String:
+	if not vacant() and not mine(hero):
+		return "Это прокат котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+	return ""
 
 
 ## «3 рыбки», «5 рыбок»; acc — после «за» («за 1 рыбку»).
@@ -128,13 +285,53 @@ static func near(p) -> SkiRental:
 	return best
 
 
-## Выдать предмет id герою p (одиночная, хост; клиенту — по InvOp.RENT). "" — выдано.
+## Выдать снаряжение id герою p на срок (одиночная, хост; клиенту — по InvOp.RENT).
+## Рыбки гость уже отдал из своего кошелька — они идут хозяину проката. "" — выдано.
 static func hand_out(p, id: int) -> String:
 	if p == null or not is_instance_valid(p) or not Balance.RENT_PRICE.has(id):
 		return "В прокате такого нет"
-	if near(p) == null:
+	var m: SkiRental = near(p)
+	if m == null:
 		return "Прокат далеко"
-	var left: int = p.inv.add(id, 1)
-	if left > 0:
-		ItemEntity.drop(id, left, p.global_position)
+	if m.vacant():
+		return "Прокат ничей — сначала займи его: нажми E"
+	var why: String = String(p.call("rent_take", id))
+	if why != "":
+		return why
+	m.pay_owner(p, id)
 	return ""
+
+
+func save_state() -> Dictionary:
+	var d: Dictionary = super()
+	if owner_uid >= 0:
+		d["owner_uid"] = owner_uid
+		d["owner_nick"] = owner_nick
+	return d
+
+
+func load_state(d: Dictionary) -> void:
+	super(d)
+	owner_uid = int(d.get("owner_uid", -1))
+	owner_nick = String(d.get("owner_nick", "")).substr(0, 24)
+	queue_redraw()
+
+
+## Хвост после базы: метка хозяина u16 (0xFFFF — ничей или хозяина нет в игре) · срок u8, мин.
+func net_state() -> PackedByteArray:
+	var b: PackedByteArray = super()
+	var o: int = b.size()
+	b.resize(o + NET_TAIL)
+	b.encode_u16(o, NO_OWNER if vacant() else Chest.owner_tag(owner_uid))
+	b[o + 2] = clampi(Game.rent_minutes, 1, 255)
+	return b
+
+
+func apply_net_state(b: PackedByteArray) -> int:
+	var o: int = super(b)
+	if o < 0 or b.size() < o + NET_TAIL:
+		return -1
+	var u: int = b.decode_u16(o)
+	owner_uid = -1 if u == NO_OWNER else u
+	net_minutes = int(b[o + 2])
+	return o + NET_TAIL
