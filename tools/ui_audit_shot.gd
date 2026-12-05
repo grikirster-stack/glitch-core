@@ -182,10 +182,16 @@ func _run() -> void:
 				ui.get("neuron").close()
 
 	# 7. Пауза и навыки.
-	if _want("pause") or _want("skills"):
+	if _want("pause") or _want("skills") or _want("save_as"):
 		var pause: Node = ui.get("pause")
 		pause.call("open")
 		await _shot("pause", hud)
+		# «Сохранить как…»: страница с полем названия (самое длинное название).
+		pause.call("show_save_as")
+		(pause.get("name_edit") as LineEdit).text = "Замок на горе у озера 24"
+		pause.call("_on_name_changed", "Замок на горе у озера 24")
+		await _shot("save_as", hud)
+		pause.call("_show_items")
 		# Самые длинные строки навыков: почти у каждого есть уровень («сейчас → дальше»),
 		# у «Мастера червей» — ещё и счёт рейсов. Профиль — свой файл, не игрока.
 		var sk = load("res://scripts/core/skills.gd")

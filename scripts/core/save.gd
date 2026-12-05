@@ -40,8 +40,13 @@ const VERSION: int = 3
 const MAGIC: String = "GCSV"
 const HEADER_SIZE: int = 12
 
+## Основной слот: сюда пишет игра без названия (F5, «Сохранить и выйти в меню»).
+const DEFAULT_SLOT: String = "1"
 ## Слот клавиш F5/F9. Сценарии и тесты подменяют его, чтобы не трогать сохранение игрока.
-static var slot: String = "1"
+static var slot: String = DEFAULT_SLOT
+## Название текущей игры ("" — без названия): пишется в файл и читается из него.
+## «Сохранить как…» (save_as) кладёт игру в свой слот — см. раздел «Названия и обмен».
+static var title: String = ""
 ## Замеры последней операции (для PR, тестов и HUD).
 static var last_save_ms: float = 0.0
 static var last_load_ms: float = 0.0
@@ -99,6 +104,8 @@ static func gather() -> Dictionary:
 		"tech": Tech.save_state(),
 		"threat": Threat.save_state(),
 	}
+	if title != "":
+		d["title"] = title
 	if Game.voyage != null:
 		d["voyage"] = Game.voyage.save_state()
 	var p = Game.player
@@ -598,6 +605,16 @@ static func save_game(s: String = slot) -> bool:
 	var t0: int = Time.get_ticks_usec()
 	close_windows()
 	var bytes: PackedByteArray = encode(gather())
+	if not _write_slot(s, bytes):
+		return false
+	last_size = bytes.size()
+	last_save_ms = float(Time.get_ticks_usec() - t0) / 1000.0
+	last_error = ""
+	return true
+
+
+## Байты — в файл слота: через временный файл и переименование.
+static func _write_slot(s: String, bytes: PackedByteArray) -> bool:
 	var path: String = path_for(s)
 	var tmp: String = path + ".tmp"
 	var f: FileAccess = FileAccess.open(tmp, FileAccess.WRITE)
@@ -615,9 +632,6 @@ static func save_game(s: String = slot) -> bool:
 	if dir.rename(tmp.get_file(), path.get_file()) != OK:
 		last_error = "не переименовать %s" % tmp
 		return false
-	last_size = bytes.size()
-	last_save_ms = float(Time.get_ticks_usec() - t0) / 1000.0
-	last_error = ""
 	return true
 
 
@@ -635,6 +649,7 @@ static func load_game(s: String = slot) -> bool:
 	var d: Dictionary = decode(bytes)
 	if d.is_empty() or not apply(d):
 		return false
+	title = clean_title(String(d.get("title", "")))
 	last_load_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	return true
 
@@ -750,14 +765,19 @@ static var _net_loading: bool = false
 
 ## Слот автосохранения сетевой игры: mp_<имя игры>_auto (в имени — буквы и цифры).
 static func net_auto_slot(session_name: String) -> String:
+	return "mp_%s_auto" % _file_name(session_name)
+
+
+## Текст для имени файла: буквы (латиница, кириллица) и цифры как есть, остальное — «_».
+static func _file_name(text: String) -> String:
 	var s: String = ""
-	for i in session_name.length():
-		var c: String = session_name[i]
+	for i in text.length():
+		var c: String = text[i]
 		var u: int = c.unicode_at(0)
 		var alnum: bool = (u >= 0x30 and u <= 0x39) or (u >= 0x41 and u <= 0x5A) \
 				or (u >= 0x61 and u <= 0x7A) or (u >= 0x410 and u <= 0x44F) or u == 0x401 or u == 0x451
 		s += c if alnum else "_"
-	return "mp_%s_auto" % s
+	return s
 
 
 ## Хост: загрузить сетевое сохранение (в обход запрета F9 в сети).
@@ -834,12 +854,12 @@ static func slots() -> PackedStringArray:
 	return out
 
 
-## Что в слоте: {slot, time (unix, изменён), ok, error, seed, day, net, name, nicks,
+## Что в слоте: {slot, time (unix, изменён), ok, error, seed, day, net, name, title, nicks,
 ## players}. Файл читается целиком (распаковка); ok = false — не наш или битый.
 static func slot_info(s: String) -> Dictionary:
 	var path: String = path_for(s)
 	var info: Dictionary = {"slot": s, "time": FileAccess.get_modified_time(path), "ok": false,
-			"error": "", "seed": 0, "day": 1, "net": false, "name": "",
+			"error": "", "seed": 0, "day": 1, "net": false, "name": "", "title": "",
 			"nicks": PackedStringArray(), "players": 1}
 	var err0: String = last_error   # список не портит причину последней операции F5/F9
 	last_error = "сохранения нет"
@@ -852,6 +872,7 @@ static func slot_info(s: String) -> Dictionary:
 		info["error"] = why
 		return info
 	info["ok"] = true
+	info["title"] = clean_title(String(d.get("title", "")))
 	info["seed"] = int(d.get("seed", 0))
 	var g = d.get("game", {})
 	info["day"] = int(g.get("day_number", 1)) if g is Dictionary else 1
@@ -899,3 +920,198 @@ static func latest_single() -> Dictionary:
 		if bool(info["ok"]) and not bool(info["net"]):
 			return info
 	return {}
+
+
+# ------------------------------------------------------------------ НАЗВАНИЯ И ОБМЕН
+## «Сохранить как…» (пауза): игра пишется в свой слот «s_<название>» — новая игра его не
+## затрёт, в списке «Загрузить» он подписан названием. Загрузили названное — F5 и
+## «Сохранить и выйти в меню» пишут в него же (enter_slot).
+## Файл мира для друга (.mursave, export_bundle): основной слот и миры биомов, куда летал
+## котолёт, одним файлом. import_bundle кладёт его новым названным слотом и ничего своего
+## не затирает; голый файл сохранения (.sav) тоже принимает.
+
+## Слоты названных сохранений начинаются с этого.
+const NAMED_PREFIX: String = "s_"
+const TITLE_MAX: int = 24
+const BUNDLE_MAGIC: String = "GCPK"
+const BUNDLE_VERSION: int = 1
+const BUNDLE_HEADER: int = 8
+const BUNDLE_EXT: String = "mursave"
+## Больше — не наш файл: мир с пятью биомами занимает около мегабайта.
+const BUNDLE_MAX_BYTES: int = 64 * 1024 * 1024
+const IMPORT_TITLE: String = "Мир друга"
+
+
+## Название, как его введут: без краёв, переводов строк и управляющих знаков, не длиннее TITLE_MAX.
+static func clean_title(raw: String) -> String:
+	var out: String = ""
+	for i in raw.length():
+		var u: int = raw.unicode_at(i)
+		if u >= 32 and u != 127:
+			out += raw[i]
+	return out.strip_edges().substr(0, TITLE_MAX).strip_edges()
+
+
+## Почему название не годится ("" — годится).
+static func title_error(raw: String) -> String:
+	var t: String = clean_title(raw)
+	if t == "":
+		return "введи название"
+	if _file_name(t).replace("_", "") == "":
+		return "в названии нужны буквы или цифры"
+	return ""
+
+
+## Слот названного сохранения: «Мой замок» → «s_Мой_замок».
+static func title_slot(raw: String) -> String:
+	return NAMED_PREFIX + _file_name(clean_title(raw))
+
+
+## Игра начинается из слота s ("" — новая игра или сеть): названное сохранение дальше
+## пишется в свой слот, всё остальное — в основной. Название придёт из файла (load_game).
+static func enter_slot(s: String = "") -> void:
+	if s.begins_with(NAMED_PREFIX):
+		slot = s
+	elif slot.begins_with(NAMED_PREFIX):
+		slot = DEFAULT_SLOT
+	title = ""
+
+
+## «Сохранить как…»: текущая игра — в слот названия вместе с мирами биомов; дальше игра
+## пишется туда же. Занятое название — то же сохранение: файл заменяется.
+static func save_as(raw: String) -> bool:
+	var t: String = clean_title(raw)
+	var why: String = title_error(t)
+	if why != "":
+		last_error = why
+		return false
+	var from: String = slot
+	var to: String = title_slot(t)
+	var title0: String = title
+	title = t
+	if not save_game(to):
+		title = title0
+		return false
+	if to != from:
+		for b in park_biomes(to):   # миры биомов прежней игры с таким же названием
+			remove("%s@%s" % [to, b])
+		var dir: DirAccess = DirAccess.open("user://")
+		for b in park_biomes(from):
+			if dir != null:
+				dir.copy(path_for("%s@%s" % [from, b]), path_for("%s@%s" % [to, b]))
+	slot = to
+	return true
+
+
+## Биомы, чьи миры ждут в слотах «<слот>@<биом>» (куда летал котолёт этой игры).
+static func park_biomes(s: String) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var dir: DirAccess = DirAccess.open("user://")
+	if dir == null:
+		return out
+	var head: String = "save_%s@" % s
+	var tail: String = "%s.sav" % TestEnv.suffix()
+	for f in dir.get_files():
+		if f.begins_with(head) and f.ends_with(tail):
+			var b: String = f.substr(head.length(), f.length() - head.length() - tail.length())
+			if Biomes.is_known(b):
+				out.append(b)
+	return out
+
+
+## Имя файла мира для друга: «Мой_замок.mursave».
+static func bundle_file_name(s: String) -> String:
+	var info: Dictionary = slot_info(s)
+	var base: String = _file_name(String(info.get("title", "")))
+	if base.replace("_", "") == "":
+		base = "мир_%d_смена_%d" % [int(info.get("seed", 0)), int(info.get("day", 1))]
+	return "%s.%s" % [base, BUNDLE_EXT]
+
+
+## Слот одним файлом: «GCPK», версия (u32), var_to_bytes({title, main, parks}). Пусто —
+## слота нет или он не читается (last_error — почему).
+static func export_bundle(s: String) -> PackedByteArray:
+	var main: PackedByteArray = FileAccess.get_file_as_bytes(path_for(s)) if exists(s) else PackedByteArray()
+	var d: Dictionary = decode(main)
+	if d.is_empty():
+		return PackedByteArray()
+	var parks: Dictionary = {}
+	for b in park_biomes(s):
+		parks[b] = FileAccess.get_file_as_bytes(path_for("%s@%s" % [s, b]))
+	var out: PackedByteArray = BUNDLE_MAGIC.to_ascii_buffer()
+	out.resize(BUNDLE_HEADER)
+	out.encode_u32(4, BUNDLE_VERSION)
+	out.append_array(var_to_bytes({"title": clean_title(String(d.get("title", ""))), "main": main, "parks": parks}))
+	last_error = ""
+	return out
+
+
+## Принять файл мира: новый названный слот, свои сохранения целы. Название — из файла,
+## иначе fallback (имя файла), иначе «Мир друга»; занято — «Название 2», «Название 3»…
+## Итог: {ok, slot, title, error}.
+static func import_bundle(bytes: PackedByteArray, fallback: String = "") -> Dictionary:
+	var res: Dictionary = {"ok": false, "slot": "", "title": "", "error": ""}
+	if bytes.size() > BUNDLE_MAX_BYTES:
+		res["error"] = "файл слишком большой"
+		return res
+	var main: PackedByteArray = bytes
+	var parks: Dictionary = {}
+	var t: String = ""
+	if bytes.size() >= BUNDLE_HEADER and bytes.slice(0, 4).get_string_from_ascii() == BUNDLE_MAGIC:
+		if bytes.decode_u32(4) > BUNDLE_VERSION:
+			res["error"] = "файл из более новой версии игры — обнови игру"
+			return res
+		var v = bytes_to_var(bytes.slice(BUNDLE_HEADER))   # объекты не декодируются
+		if not (v is Dictionary) or not ((v as Dictionary).get("main") is PackedByteArray):
+			res["error"] = "файл повреждён"
+			return res
+		main = v["main"]
+		t = clean_title(String(v.get("title", "")))
+		var p = v.get("parks", {})
+		if p is Dictionary:
+			for b in p:
+				if Biomes.is_known(String(b)) and p[b] is PackedByteArray:
+					parks[String(b)] = p[b]
+	var err0: String = last_error
+	var d: Dictionary = decode(main)
+	var why: String = last_error if d.is_empty() else _grid_error(d)
+	last_error = err0
+	if why != "":
+		res["error"] = why
+		return res
+	for candidate in [t, String(d.get("title", "")), fallback, IMPORT_TITLE]:
+		t = clean_title(String(candidate))
+		if title_error(t) == "":
+			break
+	var base: String = t
+	var n: int = 1
+	while exists(title_slot(t)):
+		n += 1
+		t = "%s %d" % [base.substr(0, TITLE_MAX - 4).strip_edges(), n]
+	var s: String = title_slot(t)
+	d["title"] = t   # список «Загрузить» читает название из самого файла
+	if not _write_slot(s, encode(d)):
+		res["error"] = last_error
+		last_error = err0
+		return res
+	for b in parks:
+		if not decode(parks[b]).is_empty():
+			_write_slot("%s@%s" % [s, b], parks[b])
+	last_error = err0
+	res["ok"] = true
+	res["slot"] = s
+	res["title"] = t
+	return res
+
+
+## Сетка мира в файле — нашего размера? ("" — да). Та же проверка, что в apply().
+static func _grid_error(d: Dictionary) -> String:
+	if int(d.get("version", 0)) <= 0:
+		return "файл повреждён"
+	var wd = d.get("world", {})
+	var n: int = World.W * World.H
+	if not (wd is Dictionary) or int(wd.get("w", 0)) != World.W or int(wd.get("h", 0)) != World.H \
+			or _bytes_len(wd.get("tiles")) != n or _bytes_len(wd.get("fluid")) != n \
+			or _bytes_len(wd.get("explored")) != n:
+		return "сетка мира в файле повреждена"
+	return ""

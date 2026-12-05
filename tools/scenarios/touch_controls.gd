@@ -163,6 +163,32 @@ func _layout_checks() -> void:
 		tc.force_team_rows = n
 		_layout_on(PORTRAIT, true, "портрет, товарищей %d" % n)
 		_team_plate_clear(PORTRAIT, n)
+	tc.force_team_rows = 0
+	# Кнопки не лежат друг на друге. Длинный телефон лёжа (2400×1107 — холст 1561×720):
+	# столбец Q спускался к прыжку, и «ракета» над прыжком ложилась на «импульс».
+	for chat in [false, true]:
+		_buttons_apart(Vector2(1280, 720), 1.0, 1.0, chat, "ландшафт 1280")
+		_buttons_apart(Vector2(1561, 720), 1.17, 2.5, chat, "телефон 1561, кнопки ×1,17")
+		# Кнопки крупнее ×1,3 при интерфейсе 250 % — экран ниже 55 мм: там ряд Q упирается
+		# в прыжок (известный предел, лечится размером интерфейса в настройках).
+		_buttons_apart(Vector2(1600, 720), 1.3, 2.5, chat, "телефон 1600, кнопки ×1,3")
+		_buttons_apart(Vector2(1280, 720), 1.3, 2.5, chat, "телефон 1280, кнопки ×1,3")
+		_buttons_apart(Vector2(1440, 720), 1.3, 1.75, chat, "телефон 1440, интерфейс 175 %")
+		_buttons_apart(PORTRAIT, 1.0, 2.5, chat, "портрет")
+	tc._layout_chat = false
+	tc.force_k = 1.17
+	UI.ui_scale = 2.5
+	tc._layout(Vector2(1561, 720))
+	ok("длинный телефон: «ракета» в ряду «импульса», рядом с ним",
+			is_equal_approx(tc.btn_center["fw"].y, tc.btn_center["q"].y)
+			and tc.btn_center["fw"].x < tc.btn_center["q"].x and tc.btn_center["v"].x < tc.btn_center["fw"].x,
+			"ракета %s, импульс %s" % [str(tc.btn_center["fw"]), str(tc.btn_center["q"])])
+	tc.force_k = 1.0
+	UI.ui_scale = 1.0
+	tc._layout(LANDSCAPE)
+	ok("монитор: «ракета» над прыжком, как раньше",
+			is_equal_approx(tc.btn_center["fw"].x, tc.btn_center["jump"].x)
+			and tc.btn_center["fw"].y < tc.btn_center["jump"].y, str(tc.btn_center["fw"]))
 	tc.force_k = saved_k
 	tc.force_insets = saved_insets
 	tc.force_team_rows = saved_team
@@ -286,6 +312,32 @@ func _layout_on(canvas: Vector2, portrait: bool, tag: String) -> void:
 				is_equal_approx(tc.btn_center["inv"].y, expect_y)
 				and is_equal_approx(tc.btn_center["inv"].x, expect_x),
 				"I %s, ждали (%.0f, %.0f)" % [str(tc.btn_center["inv"]), expect_x, expect_y])
+
+## Никакие две кнопки, что бывают на экране вместе, не лежат друг на друге, и ни одна не
+## лежит на стике. G и чат есть только в сети с товарищами (chat).
+func _buttons_apart(canvas: Vector2, k: float, scale: float, chat: bool, tag: String) -> void:
+	tc.force_k = k
+	UI.ui_scale = scale
+	tc._layout_team = tc._team_rows()
+	tc._layout_chat = chat
+	tc._layout(canvas)
+	var ids: Array = []
+	for id in tc.btn_center:
+		if (id == "g" or id == "chat") and not chat:
+			continue
+		ids.append(id)
+	var bad: Array = []
+	for i in ids.size():
+		var a: Vector2 = tc.btn_center[ids[i]]
+		var ar: float = float(tc.btn_radius[ids[i]])
+		if a.distance_to(tc.stick_center) - ar - tc.stick_radius < -0.5:
+			bad.append("%s/стик" % ids[i])
+		for j in range(i + 1, ids.size()):
+			var gap: float = a.distance_to(tc.btn_center[ids[j]]) - ar - float(tc.btn_radius[ids[j]])
+			if gap < -0.5:
+				bad.append("%s/%s %.0f" % [ids[i], ids[j], gap])
+	ok("%s%s: кнопки не лежат друг на друге" % [tag, ", в сети" if chat else ""], bad.is_empty(), ", ".join(bad))
+
 
 ## Круги меню и Q/V/G не садятся на плашку команды. Прямоугольник — HUD.team_plate_rect
 ## в логических px, умноженный на ui_scale (как HUD._touch_rects переводит кнопки).

@@ -660,17 +660,37 @@ class Runner extends Node:
 		menu.set("profile_path", TestEnv.file(TMP_PROFILE))
 		add_child(menu)
 		var before: String = String(menu.version_label.text)
+		_ok("без обновления кнопки «Обновить» нет", menu.update_button != null and not menu.update_button.visible
+				and before.contains(Profile.build_version()))
 		menu._apply_update({"tag": "0.6.5", "html_url": html, "apk_url": apk})
 		var want_url: String = apk if OS.get_name() == "Android" else html
-		_ok("найденное обновление меняет строку версии и хранит ссылку",
-				String(menu.version_label.text) == "версия %s · вышла 0.6.5 — скачать" % Profile.build_version()
-				and menu.update_url == want_url
-				and menu.version_label.mouse_filter == Control.MOUSE_FILTER_STOP
-				and before.contains(Profile.build_version()),
-				String(menu.version_label.text))
+		_ok("найденное обновление: кнопка «Обновить до 0.6.5» высотой под палец, ссылка сохранена",
+				String(menu.version_label.text) == "версия %s · вышла 0.6.5" % Profile.build_version()
+				and menu.update_url == want_url and menu.update_tag == "0.6.5"
+				and menu.update_button.visible and String(menu.update_button.text) == "Обновить до 0.6.5"
+				and menu.update_button.custom_minimum_size.y >= menu.BUTTON_H,
+				"%s · %s" % [String(menu.version_label.text), String(menu.update_button.text)])
 		menu._apply_update({})
-		_ok("пустой ответ строку не портит", menu.update_url == want_url
-				and String(menu.version_label.text).contains("скачать"))
+		_ok("пустой ответ кнопку не портит", menu.update_url == want_url
+				and String(menu.update_button.text) == "Обновить до 0.6.5")
+		# Нажали «Обновить»: перед скачиванием спрашиваем ещё раз. Ответ — версия свежее.
+		var newer_html: String = "https://github.com/grikirster-stack/glitch-core/releases/tag/v0.6.7"
+		var newer: String = JSON.stringify({"tag_name": "v0.6.7", "html_url": newer_html, "assets": []})
+		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), newer.to_utf8_buffer())
+		_ok("перед скачиванием нашлась версия свежее — открываем её",
+				menu.update_tag == "0.6.7" and menu.update_opened == newer_html
+				and String(menu.update_button.text) == "Обновить до 0.6.7" and not menu.update_button.disabled,
+				"%s → %s" % [menu.update_tag, menu.update_opened])
+		# Ответ — версия старее показанной или сети нет: остаётся та, о которой знаем.
+		menu.update_opened = ""
+		var older: String = JSON.stringify({"tag_name": "v0.6.6",
+				"html_url": "https://github.com/grikirster-stack/glitch-core/releases/tag/v0.6.6", "assets": []})
+		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), older.to_utf8_buffer())
+		var kept: bool = menu.update_tag == "0.6.7" and menu.update_opened == newer_html
+		menu.update_opened = ""
+		menu._on_recheck_completed(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray())
+		_ok("ответ старее или сети нет — открываем ту версию, о которой знаем",
+				kept and menu.update_tag == "0.6.7" and menu.update_opened == newer_html)
 		menu.queue_free()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
 
@@ -813,8 +833,15 @@ class Runner extends Node:
 		menu.set("profile_path", TestEnv.file(TMP_PROFILE))
 		add_child(menu)
 		if had.is_empty():
-			_ok("сохранений нет — «Загрузить» и «Из сохранения…» серые", menu.load_button.disabled
-					and menu.host_load_button.disabled and menu.load_button.tooltip_text == "Сохранений нет")
+			_ok("сохранений нет — «Из сохранения…» серая, а «Загрузить» открыта: там принимают файл мира от друга",
+					not menu.load_button.disabled and menu.host_load_button.disabled
+					and menu.load_button.tooltip_text.begins_with("Сохранений нет"))
+			menu.show_load("single")
+			_ok("пустой список: «Загрузить» и «Отправить другу» серые, «Принять файл» — нет",
+					menu.load_go_button.disabled and menu.load_export_button.disabled
+					and not menu.load_import_button.disabled and menu.load_hint_label.text.contains("Принять файл"),
+					menu.load_hint_label.text)
+			menu.show_screen("main")
 		else:
 			print("  ПРОПУСК «нет сохранений»: у процесса уже есть слоты %s" % str(had))
 		# Одиночное (сид 4242, смена 3), сетевое (двое, сид 777, смена 5), мусор.
@@ -911,13 +938,14 @@ class Runner extends Node:
 				and menu.host_seed_edit.text == "" and menu.host_seed_edit.editable
 				and menu.host_load_button.text == "Из сохранения…")
 		menu.show_screen("main")
+		_check_exchange(menu, save_s, mm)
 		for s in SAVE_SLOTS:
 			save_s.remove(s)
 		_ok("тест убрал за собой свои слоты", not save_s.exists(SAVE_SLOTS[0]) and not save_s.exists(SAVE_SLOTS[1])
 				and not save_s.exists(SAVE_SLOTS[2]))
 		menu._refresh_load_buttons()
 		if had.is_empty():
-			_ok("файлы убраны — «Загрузить» снова серая", menu.load_button.disabled)
+			_ok("файлы убраны — «Из сохранения…» снова серая", menu.host_load_button.disabled)
 		# Хвосты упавших прогонов убирает TestEnv.sweep() — по возрасту файла, а не по «жив ли
 		# процесс»: про чужой процесс движок всегда отвечает «не запущен», и раньше уборка стирала
 		# файлы живого соседнего прогона. Свежий чужой файл и свой остаются.
@@ -936,6 +964,46 @@ class Runner extends Node:
 		DirAccess.remove_absolute(dead)
 		menu.queue_free()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+	## Обмен мирами: «Отправить другу» пишет выбранное сохранение файлом, «Принять файл»
+	## кладёт такой файл новым сохранением и выбирает его в списке.
+	func _check_exchange(menu, save_s: GDScript, mm) -> void:
+		var world: Node = get_tree().root.get_node("World")
+		var grid: PackedByteArray = PackedByteArray()
+		grid.resize(int(world.get("W")) * int(world.get("H")))
+		_write_save(save_s, SAVE_SLOTS[0], {"version": save_s.VERSION, "seed": 4242, "title": "Мой замок",
+				"game": {"day_number": 3}, "player": {}, "world": {"w": int(world.get("W")), "h": int(world.get("H")),
+				"tiles": grid, "fluid": grid, "explored": grid}})
+		var taken: String = save_s.title_slot("Мой замок")
+		save_s.remove(taken)
+		menu.show_load("single")
+		var row: int = -1
+		for k in menu.saves.size():
+			if String(menu.saves[k]["slot"]) == SAVE_SLOTS[0]:
+				row = k
+		_ok("названное сохранение в списке — по названию", row >= 0
+				and String(menu.save_buttons[row].text).begins_with("«Мой замок» · "),
+				String(menu.save_buttons[row].text).get_slice("\n", 0) if row >= 0 else "нет строки")
+		menu.select_save(row)
+		var file: String = TestEnv.file("user://menu_test/Мой_замок.mursave")
+		DirAccess.make_dir_recursive_absolute(file.get_base_dir())
+		var bundle: PackedByteArray = save_s.export_bundle(SAVE_SLOTS[0])
+		_ok("«Отправить другу»: файл записан, подсказка говорит, что с ним делать",
+				not menu.load_export_button.disabled and menu.export_to(file, bundle) and FileAccess.file_exists(file)
+				and menu.load_hint_label.text.contains("Принять файл"), menu.load_hint_label.text)
+		_ok("самый новый файл мира в папке находится", mm.newest_bundle(file.get_base_dir()) == file,
+				mm.newest_bundle(file.get_base_dir()))
+		var before: int = menu.saves.size()
+		_ok("«Принять файл»: новое сохранение в списке, оно выбрано", menu.import_from(file)
+				and menu.saves.size() == before + 1 and save_s.exists(taken)
+				and String(menu.saves[menu.selected_save]["slot"]) == taken
+				and menu.load_hint_label.text.contains("«Мой замок» принят"), menu.load_hint_label.text)
+		_ok("чужой файл не принимается и ничего не добавляет", not menu.import_bytes("это не мир".to_utf8_buffer())
+				and menu.saves.size() == before + 1 and menu.load_hint_label.text.contains("не принят"),
+				menu.load_hint_label.text)
+		save_s.remove(taken)
+		DirAccess.remove_absolute(file)
+		menu.show_screen("main")
 
 	func _write_save(save_s: GDScript, slot: String, d: Dictionary) -> void:
 		var f: FileAccess = FileAccess.open(save_s.path_for(slot), FileAccess.WRITE)
