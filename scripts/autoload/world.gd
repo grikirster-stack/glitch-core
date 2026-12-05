@@ -2336,11 +2336,18 @@ func set_tile_raw(x: int, y: int, id: int) -> void:
 
 
 # ------------------------------------------------------------ ОТРАСТАНИЕ РУДЫ (#174, ADR-005 § 6.4)
-## Планета живая: каждый рассвет в неразведанной породе (explored == 0, глубже
-## ORE_REGROW_MIN_DEPTH) камень рядом с жилой становится той же рудой — пока клеток
-## не станет столько, сколько было после генерации (ore_initial). Хлам не растёт.
-## Выбор клеток детерминирован от world_seed + день: тот же сид и та же перепись —
-## те же клетки. На глазах у игрока ничего не прорастает.
+## Планета живая: каждый рассвет камень рядом с жилой становится той же рудой — пока
+## клеток не станет столько, сколько было после генерации (ore_initial). Хлам не растёт.
+## На глазах у игрока ничего не прорастает: руда растёт в тумане (explored == 0) и в
+## заброшенных местах — разведанных, но там, откуда все герои дальше
+## ORE_REGROW_HERO_GAP клеток. Глубже ORE_REGROW_MIN_DEPTH.
+##
+## Долгая игра (сервер на сорок игроков, недели): чем больше руды выкопано, тем быстрее
+## она возвращается (ORE_REGROW_DEFICIT от нехватки, не меньше ORE_REGROW_RATE от
+## переписи) — добыча и отрастание сходятся к равновесию, а не к пустой карте. Жилу
+## выкопали целиком — рядом с ней расти нечему: тогда в глубине закладываются новые
+## жилы (до ORE_REGROW_SEEDS клеток за рассвет на руду), на своей глубине.
+## Выбор клеток детерминирован от world_seed + день при тех же героях и той же переписи.
 
 ## Начальная перепись: id тайла руды → клеток после генерации. Хлам не входит.
 var ore_initial: Dictionary = {}
@@ -2349,6 +2356,12 @@ var ore_regrow_dawns: int = 0
 
 const REGROW_ORES: Array[int] = [IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE]
 const _REGROW_DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+## С какой доли глубины (от поверхности до дна) руда встречается — как при генерации:
+## новая жила закладывается не мельче.
+const REGROW_DEPTH: Dictionary = {IDs.T.COAL_ORE: 0.03, IDs.T.COPPER_ORE: 0.06, IDs.T.IRON_ORE: 0.22,
+		IDs.T.CRYSTAL_ORE: 0.45}
+## Сколько случайных клеток пробовать на одну новую жилу.
+const REGROW_SEED_TRIES: int = 60
 
 
 ## Перепись руды по готовому миру. Зовётся в конце generate(); load_state её не трогает.
@@ -2373,8 +2386,37 @@ func ore_count(tid: int) -> int:
 	return tiles.count(tid)
 
 
-## Рассвет: вернуть до 1 % начальной переписи каждой руды. Нет кандидатов — пропуск.
-## Возвращает, сколько клеток добавлено по каждой руде (id → n).
+## Сколько клеток руды вернуть за рассвет: доля нехватки, но не меньше доли переписи —
+## и не больше самой нехватки.
+static func regrow_want(initial: int, have: int) -> int:
+	var deficit: int = maxi(0, initial - have)
+	var want: int = ceili(maxf(Balance.ORE_REGROW_RATE * float(initial), Balance.ORE_REGROW_DEFICIT * float(deficit)))
+	return mini(want, deficit)
+
+
+## Клетки героев сейчас — рядом с ними руда не растёт (на глазах ничего не прорастает).
+func _regrow_heroes() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+	for p in heroes:
+		if p != null and is_instance_valid(p):
+			out.append(world_to_cell((p as Node2D).global_position))
+	return out
+
+
+## Клетку (x, y) сейчас никто не видит: туман — или разведано, но все герои далеко.
+func _regrow_unseen(idx: int, x: int, y: int, heroes: Array[Vector2i]) -> bool:
+	if explored[idx] == 0:
+		return true
+	var gap: int = Balance.ORE_REGROW_HERO_GAP
+	for h in heroes:
+		if absi(h.x - x) < gap and absi(h.y - y) < gap:
+			return false
+	return true
+
+
+## Рассвет: вернуть руду (regrow_want). Возвращает, сколько клеток добавлено по каждой
+## руде (id → n). То же, что работа рассвета по кадрам (tick_dawn_regrow), одним вызовом.
 func regrow_ores(day: int) -> Dictionary:
 	var added: Dictionary = {}
 	if tiles.size() != W * H or explored.size() != W * H or surface.size() != W:
@@ -2384,54 +2426,12 @@ func regrow_ores(day: int) -> Dictionary:
 	ore_regrow_dawns += 1
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = int(world_seed) + day * 100003
+	var heroes: Array[Vector2i] = _regrow_heroes()
 	for tid in REGROW_ORES:
-		var initial: int = int(ore_initial.get(str(tid), 0))
-		var have: int = ore_count(tid)
-		var want: int = ceili(Balance.ORE_REGROW_RATE * float(initial))
-		var deficit: int = initial - have
-		var n: int = mini(want, maxi(0, deficit))
-		added[tid] = 0
-		if n <= 0:
-			continue
-		var pool: Array[int] = _regrow_candidates(tid)
-		if pool.is_empty():
-			continue
-		_regrow_shuffle(pool, rng)
-		var take: int = mini(n, pool.size())
-		for k in take:
-			var idx: int = pool[k]
-			var x: int = idx % W
-			var y: int = int(idx / W)
-			# set_tile, не raw: клиенты получают клетку обычной синхронизацией тайлов.
-			set_tile(x, y, tid)
-		added[tid] = take
+		var pool: Array[int] = []
+		_regrow_scan(tid, 0, H - 3, pool, heroes)
+		added[tid] = _regrow_apply(tid, pool, rng, heroes)
 	return added
-
-
-## Камень в тумане, глубже порога, соседний по 4 сторонам с этой рудой.
-func _regrow_candidates(tid: int) -> Array[int]:
-	var out: Array[int] = []
-	var min_d: int = Balance.ORE_REGROW_MIN_DEPTH
-	for y in range(H - 3):
-		var row: int = y * W
-		for x in range(W):
-			var idx: int = row + x
-			if tiles[idx] != IDs.T.STONE or explored[idx] != 0:
-				continue
-			if y - surface[x] <= min_d:
-				continue
-			var touch: bool = false
-			for d in _REGROW_DIRS:
-				var nx: int = x + d.x
-				var ny: int = y + d.y
-				if nx < 0 or ny < 0 or nx >= W or ny >= H:
-					continue
-				if tiles[ny * W + nx] == tid:
-					touch = true
-					break
-			if touch:
-				out.append(idx)
-	return out
 
 
 # ------------------------------------------------------------ РАССВЕТ В ИГРЕ (docs/cats.md)
@@ -2439,7 +2439,7 @@ func _regrow_candidates(tid: int) -> Array[int]:
 # Теперь рассвет (Game) запускает его по кусочку — сканировать весь мир за кадр
 # дорого, — и сажает деревья на лугах вдали от героев.
 
-## Работа рассвета: {day, rng, ore_i, row, pool}; пусто — нет работы.
+## Работа рассвета: {day, rng, ore_i, row, pool, heroes}; пусто — нет работы.
 var _regrow_job: Dictionary = {}
 ## Рядов мира за кадр при поиске мест для руды (весь мир — ≈ 30 кадров на руду, ≈ 2 с).
 const REGROW_ROWS_PER_FRAME: int = 6
@@ -2453,12 +2453,13 @@ func start_dawn_regrow(day: int) -> void:
 		_census_ores()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = int(world_seed) + day * 100003
-	_regrow_job = {"day": day, "rng": rng, "ore_i": 0, "row": 0, "pool": [] as Array[int]}
+	_regrow_job = {"day": day, "rng": rng, "ore_i": 0, "row": 0, "pool": [] as Array[int],
+			"heroes": _regrow_heroes()}
 	regrow_trees(day)
 
 
 ## Кадр работы рассвета (зовёт Game у хоста). Тот же итог, что regrow_ores(day):
-## тот же ГСЧ, та же очередь руд.
+## тот же ГСЧ, та же очередь руд, те же места героев (на начало рассвета).
 func tick_dawn_regrow() -> void:
 	if _regrow_job.is_empty():
 		return
@@ -2467,11 +2468,12 @@ func tick_dawn_regrow() -> void:
 	var y0: int = int(job["row"])
 	var y1: int = mini(H - 3, y0 + REGROW_ROWS_PER_FRAME)
 	var pool: Array[int] = job["pool"]
-	_regrow_scan(tid, y0, y1, pool)
+	var heroes: Array[Vector2i] = job["heroes"]
+	_regrow_scan(tid, y0, y1, pool, heroes)
 	job["row"] = y1
 	if y1 < H - 3:
 		return
-	_regrow_apply(tid, pool, job["rng"])
+	_regrow_apply(tid, pool, job["rng"], heroes)
 	job["ore_i"] = int(job["ore_i"]) + 1
 	job["row"] = 0
 	job["pool"] = [] as Array[int]
@@ -2485,14 +2487,14 @@ func dawn_regrow_busy() -> bool:
 	return not _regrow_job.is_empty()
 
 
-## Ряды y0..y1 мира: камень в тумане рядом с рудой tid — в pool.
-func _regrow_scan(tid: int, y0: int, y1: int, pool: Array[int]) -> void:
+## Ряды y0..y1 мира: камень рядом с рудой tid, которого сейчас никто не видит, — в pool.
+func _regrow_scan(tid: int, y0: int, y1: int, pool: Array[int], heroes: Array[Vector2i]) -> void:
 	var min_d: int = Balance.ORE_REGROW_MIN_DEPTH
 	for y in range(y0, y1):
 		var row: int = y * W
 		for x in range(W):
 			var idx: int = row + x
-			if tiles[idx] != IDs.T.STONE or explored[idx] != 0:
+			if tiles[idx] != IDs.T.STONE:
 				continue
 			if y - surface[x] <= min_d:
 				continue
@@ -2502,23 +2504,47 @@ func _regrow_scan(tid: int, y0: int, y1: int, pool: Array[int]) -> void:
 				if nx < 0 or ny < 0 or nx >= W or ny >= H:
 					continue
 				if tiles[ny * W + nx] == tid:
-					pool.append(idx)
+					if _regrow_unseen(idx, x, y, heroes):
+						pool.append(idx)
 					break
 
 
-## Сколько руды tid вернуть и куда (из pool). Возвращает число новых клеток.
-func _regrow_apply(tid: int, pool: Array[int], rng: RandomNumberGenerator) -> int:
-	var initial: int = int(ore_initial.get(str(tid), 0))
-	var want: int = ceili(Balance.ORE_REGROW_RATE * float(initial))
-	var n: int = mini(want, maxi(0, initial - ore_count(tid)))
-	if n <= 0 or pool.is_empty():
+## Сколько руды tid вернуть и куда: сначала рядом с жилами (pool), чего не хватило —
+## новыми жилами в глубине. Возвращает число новых клеток.
+func _regrow_apply(tid: int, pool: Array[int], rng: RandomNumberGenerator, heroes: Array[Vector2i]) -> int:
+	var n: int = regrow_want(int(ore_initial.get(str(tid), 0)), ore_count(tid))
+	if n <= 0:
 		return 0
 	_regrow_shuffle(pool, rng)
 	var take: int = mini(n, pool.size())
 	for k in take:
 		var idx: int = pool[k]
 		set_tile(idx % W, int(idx / W), tid)
+	var seeds: int = mini(n - take, Balance.ORE_REGROW_SEEDS)
+	for s in seeds:
+		var at: int = _regrow_seed_cell(tid, rng, heroes)
+		if at < 0:
+			break
+		set_tile(at % W, int(at / W), tid)
+		take += 1
 	return take
+
+
+## Место для новой жилы руды tid: случайный камень на её глубине, которого никто не
+## видит. −1 — не нашлось за REGROW_SEED_TRIES проб.
+func _regrow_seed_cell(tid: int, rng: RandomNumberGenerator, heroes: Array[Vector2i]) -> int:
+	var from: float = float(REGROW_DEPTH.get(tid, 0.03))
+	for attempt in REGROW_SEED_TRIES:
+		var x: int = rng.randi_range(2, W - 3)
+		var top: int = surface[x]
+		var y_min: int = maxi(top + Balance.ORE_REGROW_MIN_DEPTH + 1, top + int(ceil(from * float(H - top))))
+		if y_min >= H - 4:
+			continue
+		var y: int = rng.randi_range(y_min, H - 4)
+		var idx: int = y * W + x
+		if tiles[idx] == IDs.T.STONE and _regrow_unseen(idx, x, y, heroes):
+			return idx
+	return -1
 
 
 ## Деревья на лугах: до Balance.TREE_REGROW_PER_DAWN ростков за рассвет — новые деревья

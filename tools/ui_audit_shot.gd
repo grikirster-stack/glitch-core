@@ -153,9 +153,17 @@ func _run() -> void:
 		var pause: Node = ui.get("pause")
 		pause.call("open")
 		await _shot("pause", hud)
+		# Самые длинные строки навыков: почти у каждого есть уровень («сейчас → дальше»),
+		# у «Мастера червей» — ещё и счёт рейсов. Профиль — свой файл, не игрока.
+		var sk = load("res://scripts/core/skills.gd")
+		sk.profile_path = "user://ui_audit_skills.cfg"
+		Profile.write_shop(135, PackedStringArray(), sk.profile_path)
+		Profile.write_skills(sk.pack({"dig": 2, "run": 1, "hp": 1, "vigor": 1, "luck": 3, "pulse": 1, "bag": 1,
+				"worms": 1}), sk.profile_path)
 		pause.call("show_skills", false)
 		await _shot("skills", hud)
 		pause.call("close")
+		sk.profile_path = ""
 
 	# 8. Передышка и победа.
 	var es: Control = scene.get("end_screen")
