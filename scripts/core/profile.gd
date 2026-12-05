@@ -31,6 +31,8 @@ extends RefCounted
 const NetScript = preload("res://scripts/autoload/net.gd")
 
 const PATH: String = "user://profile.cfg"
+## Хвост временного файла безопасной записи (store).
+const TMP: String = ".tmp"
 ## Отметки глав этого процесса. Файл профиля на общей машине могут снести чужие
 ## прогоны между главами (один user://); память переживает пересоздание файла.
 static var done_memory: PackedStringArray = PackedStringArray()
@@ -128,6 +130,33 @@ static func default_path() -> String:
 	return TestEnv.file(PATH) if TestEnv.active() else PATH
 
 
+## Прочитать файл профиля в cfg. Обрыв записи в Windows может оставить один
+## <файл>.tmp (переименование там в два шага) — тогда читаем его.
+static func fetch(cfg: ConfigFile, path: String) -> Error:
+	var err: Error = cfg.load(path)
+	if err != OK and FileAccess.file_exists(path + TMP):
+		cfg.clear()
+		err = cfg.load(path + TMP)
+	return err
+
+
+## Записать профиль без риска его потерять: сначала рядом <файл>.tmp, потом одно
+## переименование на место. Игру закрывают и посреди записи (телефон выгрузил её из
+## памяти, села батарея) — прежний файл при этом остаётся целым. В профиле рыбки,
+## навыки, одёжка и схемы: запись «по месту» обрывала бы его на полуслове, и следующая
+## запись одного поля стирала всё остальное.
+static func store(cfg: ConfigFile, path: String) -> Error:
+	var tmp: String = path + TMP
+	var err: Error = cfg.save(tmp)
+	if err != OK:
+		return err
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		# Файл держит другой процесс — пишем по-прежнему, но данные не теряем.
+		DirAccess.remove_absolute(tmp)
+		return cfg.save(path)
+	return OK
+
+
 ## Профиль из файла; нет файла или нет uid — создаёт и сразу записывает
 ## (uid появляется один раз). path — для тестов (временный путь); пусто — default_path().
 static func load_or_create(path: String = "") -> Profile:
@@ -135,7 +164,7 @@ static func load_or_create(path: String = "") -> Profile:
 		path = default_path()
 	var p: Profile = Profile.new()
 	var cfg: ConfigFile = ConfigFile.new()
-	var dirty: bool = cfg.load(path) != OK
+	var dirty: bool = fetch(cfg, path) != OK
 	var v_uid: Variant = cfg.get_value("profile", "uid", 0)
 	p.uid = int(v_uid) if v_uid is int else 0
 	var v_nick: Variant = cfg.get_value("profile", "nick", DEFAULT_NICK)
@@ -189,7 +218,7 @@ func save_to(path: String = "") -> Error:
 	# Пишем в уже существующий файл: новый ConfigFile затирал бы отметки глав,
 	# которые записала игра, пока этот экземпляр (меню) был загружен раньше.
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("profile", "uid", uid)
 	cfg.set_value("profile", "nick", nick)
 	cfg.set_value("profile", "look", look & 0xFFFF)
@@ -213,7 +242,7 @@ func save_to(path: String = "") -> Error:
 	# Главы отмечает и сама игра (Campaign.mark_done) — свой экземпляр, загруженный раньше
 	# (меню, пауза), не должен стереть отметку: в файл — объединение.
 	var old: ConfigFile = ConfigFile.new()
-	if old.load(path) == OK:
+	if fetch(old, path) == OK:
 		var v_done: Variant = old.get_value("campaign", "done", PackedStringArray())
 		if v_done is PackedStringArray or v_done is Array:
 			for c in v_done:
@@ -224,7 +253,7 @@ func save_to(path: String = "") -> Error:
 	var v_zoom: Variant = old.get_value("view", "zoom", 0.0)
 	if v_zoom is float:
 		cfg.set_value("view", "zoom", v_zoom)
-	return cfg.save(path)
+	return store(cfg, path)
 
 
 ## «Запись прогона» (#318): игра пишет user://playtest/*.md для взрослого.
@@ -232,7 +261,7 @@ static func read_playtest(path: String = "") -> bool:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return false
 	var v: Variant = cfg.get_value("access", "playtest", false)
 	return v if v is bool else false
@@ -242,9 +271,9 @@ static func write_playtest(on: bool, path: String = "") -> void:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("access", "playtest", on)
-	cfg.save(path)
+	store(cfg, path)
 
 
 ## «Усталость и сон» (хотелка детей): да — котику нужно спать. Для взрослого: можно выключить.
@@ -252,7 +281,7 @@ static func read_fatigue(path: String = "") -> bool:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return true
 	var v: Variant = cfg.get_value("access", "fatigue", true)
 	return v if v is bool else true
@@ -262,9 +291,9 @@ static func write_fatigue(on: bool, path: String = "") -> void:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("access", "fatigue", on)
-	cfg.save(path)
+	store(cfg, path)
 
 
 ## «Чат по сети» (docs/chat.md), ChatRules.Mode: выключен, только готовые фразы, фразы и
@@ -274,7 +303,7 @@ static func read_chat(path: String = "") -> int:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return ChatRules.Mode.TEXT
 	var v: Variant = cfg.get_value("access", "chat", "")
 	var mode: int = ChatRules.parse_mode(v) if v is String else -1
@@ -285,9 +314,9 @@ static func write_chat(mode: int, path: String = "") -> void:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("access", "chat", ChatRules.mode_key(mode))
-	cfg.save(path)
+	store(cfg, path)
 
 
 ## Навыки котика (Skills): уровни, упакованные Skills.pack. Живут в профиле, как рыбки.
@@ -295,7 +324,7 @@ static func read_skills(path: String = "") -> int:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return 0
 	var v: Variant = cfg.get_value("skills", "levels", 0)
 	return int(v) if v is int else 0
@@ -305,9 +334,9 @@ static func write_skills(v: int, path: String = "") -> void:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("skills", "levels", v)
-	cfg.save(path)
+	store(cfg, path)
 
 
 ## Рыбки (котячьи монетки, Shop): сколько в кошельке. Живут в профиле — из забега в забег.
@@ -315,7 +344,7 @@ static func read_fish(path: String = "") -> int:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return 0
 	var v: Variant = cfg.get_value("wallet", "fish", 0)
 	return maxi(0, int(v)) if v is int else 0
@@ -327,7 +356,7 @@ static func read_owned(path: String = "") -> PackedStringArray:
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
 	var out: PackedStringArray = PackedStringArray()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return out
 	var v: Variant = cfg.get_value("shop", "owned", PackedStringArray())
 	if v is PackedStringArray or v is Array:
@@ -341,10 +370,10 @@ static func write_shop(fish: int, owned: PackedStringArray, path: String = "") -
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("wallet", "fish", maxi(0, fish))
 	cfg.set_value("shop", "owned", owned)
-	cfg.save(path)
+	store(cfg, path)
 
 
 ## Свои схемы тетради (SchemeBook «Мои схемы»): [схема, …] — из мира в мир.
@@ -352,7 +381,7 @@ static func read_schemes(path: String = "") -> Array:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return []
 	# Проверку полей делает тетрадь (SchemeBook.clean): профиль не тянет автозагрузки —
 	# его читают и инструменты --script.
@@ -369,9 +398,9 @@ static func write_schemes(list: Array, path: String = "") -> void:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("schemes", "mine", list)
-	cfg.save(path)
+	store(cfg, path)
 
 
 ## Флажок профиля «уже было» (секретики в домиках Мурграда и т. п.).
@@ -379,7 +408,7 @@ static func read_flag(section: String, key: String, path: String = "") -> bool:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return false
 	return bool(cfg.get_value(section, key, false))
 
@@ -388,9 +417,9 @@ static func write_flag(section: String, key: String, path: String = "") -> void:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value(section, key, true)
-	cfg.save(path)
+	store(cfg, path)
 
 
 ## Потратить n рыбок из кошелька (прокат курорта). false — не хватает, кошелёк не тронут.
@@ -401,9 +430,9 @@ static func spend_fish(n: int, path: String = "") -> bool:
 	if n <= 0 or have < n:
 		return false
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("wallet", "fish", have - n)
-	cfg.save(path)
+	store(cfg, path)
 	return true
 
 
@@ -413,9 +442,9 @@ static func add_fish(n: int, path: String = "") -> int:
 		path = default_path()
 	var total: int = read_fish(path) + maxi(0, n)
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("wallet", "fish", total)
-	cfg.save(path)
+	store(cfg, path)
 	return total
 
 
@@ -424,7 +453,7 @@ static func read_stars(path: String = "") -> Dictionary:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return {}
 	var v: Variant = cfg.get_value("campaign", "stars", {})
 	var out: Dictionary = {}
@@ -440,13 +469,13 @@ static func write_best_stars(id: String, n: int, path: String = "") -> bool:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	var all: Dictionary = read_stars(path)
 	if int(all.get(id, 0)) >= n:
 		return false
 	all[id] = clampi(n, 0, 3)
 	cfg.set_value("campaign", "stars", all)
-	cfg.save(path)
+	store(cfg, path)
 	return true
 
 
@@ -456,7 +485,7 @@ static func read_colors_seen(path: String = "") -> int:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return 0
 	var v: Variant = cfg.get_value("play", "colors_seen", 0)
 	return int(v) if v is int else 0
@@ -466,9 +495,9 @@ static func write_colors_seen(mask: int, path: String = "") -> void:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("play", "colors_seen", mask)
-	cfg.save(path)
+	store(cfg, path)
 
 
 ## «Меньше глитча» из файла, не создавая профиль (игра запущена без меню: --test,
@@ -479,7 +508,7 @@ static func read_less_glitch(path: String = "") -> bool:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return false
 	var v: Variant = cfg.get_value("access", "less_glitch", false)
 	return v if v is bool else false
@@ -491,7 +520,7 @@ static func read_ui_scale(path: String = "") -> float:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return 0.0
 	var v: Variant = cfg.get_value("access", "ui_scale", 0.0)
 	return float(v) if (v is float or v is int) and float(v) > 0.0 else 0.0
@@ -503,7 +532,7 @@ static func read_hotbar(path: String = "") -> int:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return 0
 	var v: Variant = cfg.get_value("access", "hotbar", 0)
 	return Inventory.clamp_hotbar(int(v)) if v is int and int(v) > 0 else 0
@@ -514,9 +543,9 @@ static func write_hotbar(n: int, path: String = "") -> Error:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("access", "hotbar", Inventory.clamp_hotbar(n))
-	return cfg.save(path)
+	return store(cfg, path)
 
 
 ## Записать «Размер интерфейса» в файл, не трогая остальное (как write_zoom).
@@ -524,9 +553,9 @@ static func write_ui_scale(s: float, path: String = "") -> Error:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("access", "ui_scale", s)
-	return cfg.save(path)
+	return store(cfg, path)
 
 
 ## Зум камеры из файла (ViewZoom); 0.0 — не выбирали, нет файла или битое поле.
@@ -534,7 +563,7 @@ static func read_zoom(path: String = "") -> float:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load(path) != OK:
+	if fetch(cfg, path) != OK:
 		return 0.0
 	var v: Variant = cfg.get_value("view", "zoom", 0.0)
 	return float(v) if v is float or v is int else 0.0
@@ -546,9 +575,9 @@ static func write_zoom(z: float, path: String = "") -> Error:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
-	cfg.load(path)
+	fetch(cfg, path)
 	cfg.set_value("view", "zoom", z)
-	return cfg.save(path)
+	return store(cfg, path)
 
 
 ## «Подключиться по IP» (MP-H, #93): адрес — в начало списка последних, без повторов,

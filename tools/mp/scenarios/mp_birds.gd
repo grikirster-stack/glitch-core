@@ -78,8 +78,12 @@ func run_host() -> void:
 		share_put("aim", [target.global_position.x, target.global_position.y])
 	await barrier("aim")
 	if target != null:
-		ok("хост: взмах клиента 1 сбил птицу",
-				await wait_until(func() -> bool: return not is_instance_valid(target) or not target.alive, 6.0))
+		# В лямбду — номер объекта: сбитую птицу освобождают, а освобождённый захват
+		# движок подменяет на null с ошибкой в логе.
+		var target_id: int = target.get_instance_id()
+		ok("хост: взмах клиента 1 сбил птицу", await wait_until(func() -> bool:
+			var bird: Object = instance_from_id(target_id)
+			return bird == null or not bird.alive, 6.0))
 	await barrier("hit")
 
 	# --- Птица в полёте (не замершая, как выше): клиент 1 бьёт по своей марионетке, а она
@@ -101,8 +105,10 @@ func run_host() -> void:
 		share_put("flyer", flyer.net_id)
 	await barrier("flyer")
 	if flyer != null:
+		var flyer_id: int = flyer.get_instance_id()
 		ok("хост: взмах клиента 1 сбил птицу в полёте", await wait_until(func() -> bool:
-			return not is_instance_valid(flyer) or not flyer.alive, 12.0))
+			var bird: Object = instance_from_id(flyer_id)
+			return bird == null or not bird.alive, 12.0))
 	await barrier("flown", -1, 16.0)
 
 	# --- Рассвет: стая улетает.

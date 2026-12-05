@@ -453,6 +453,20 @@ class Runner extends Node:
 		_ok("неизвестные индексы вида хранятся как есть",
 				Profile.load_or_create(TestEnv.file(TMP_PROFILE)).look == unk)
 		_ok("uid — 64 бита, разные", Profile.new_uid() != Profile.new_uid())
+		# Безопасная запись: рядом не остаётся .tmp; обрыв записи в Windows оставляет один
+		# .tmp — профиль (рыбки, ник) читается из него и следующей записью встаёт на место.
+		var safe: String = TestEnv.file(TMP_PROFILE)
+		Profile.write_shop(41, PackedStringArray(), safe)
+		_ok("запись профиля не оставляет временный файл",
+				FileAccess.file_exists(safe) and not FileAccess.file_exists(safe + Profile.TMP))
+		var uid_before: int = Profile.load_or_create(safe).uid
+		DirAccess.rename_absolute(safe, safe + Profile.TMP)
+		_ok("обрыв записи: профиль читается из временного файла",
+				Profile.read_fish(safe) == 41 and Profile.load_or_create(safe).uid == uid_before)
+		Profile.add_fish(1, safe)
+		_ok("и следующая запись ставит его на место целиком",
+				FileAccess.file_exists(safe) and not FileAccess.file_exists(safe + Profile.TMP)
+				and Profile.read_fish(safe) == 42 and Profile.load_or_create(safe).uid == uid_before)
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
 
 	# --- TestEnv.sweep: файл соседнего прогона (чужой pid) живёт, пока свежий; старый — убирается.

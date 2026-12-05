@@ -33,6 +33,8 @@ const HIT_STUN: float = 0.12
 const HIT_FLASH: float = 0.30
 ## Длительность трясучки камеры после урона, с.
 const HIT_SHAKE: float = 0.22
+## Размах трясучки в первый миг, пикселей мира; дальше гаснет по квадрату.
+const SHAKE_PX: float = 4.0
 ## Минимальный интервал между шагами, с. Отсекает «пулемёт» на бегу.
 const STEP_MIN_GAP: float = 0.26
 ## Порог скорости, ниже которого игрок считается стоящим: шаги и шум молчат.
@@ -1441,15 +1443,21 @@ func _wall_height(dir: int) -> int:
 	return n
 
 
-## Короткая трясучка камеры после урона — читается, но не мешает играть.
+## Короткая трясучка камеры после урона — читается, но не мешает играть. Смещение — две
+## волны под затухающей силой: случайная точка каждый кадр «зудит», как помехи, а волна
+## читается как толчок. В режиме «Меньше глитча и мерцания» камера стоит на месте.
 func _update_shake(dt: float) -> void:
-	if camera == null:   # СЕТЬ (ADR-002): у чужого героя камеры нет
+	if camera == null or GlitchFx.calm:   # СЕТЬ (ADR-002): у чужого героя камеры нет
 		_shake = 0.0
+		if camera != null and camera.offset != Vector2.ZERO:
+			camera.offset = Vector2.ZERO
 		return
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - dt)
-		var amp: float = 4.0 * (_shake / HIT_SHAKE)
-		camera.offset = Vector2(randf_range(-amp, amp), randf_range(-amp, amp))
+		var k: float = _shake / HIT_SHAKE
+		var t: float = HIT_SHAKE - _shake
+		var wave: Vector2 = Vector2(sin(t * 83.0) + 0.5 * sin(t * 131.0), cos(t * 71.0) + 0.5 * sin(t * 157.0))
+		camera.offset = wave * (SHAKE_PX * k * k / 1.5)
 	elif camera.offset != Vector2.ZERO:
 		camera.offset = Vector2.ZERO
 
