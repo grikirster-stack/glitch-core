@@ -11,13 +11,21 @@ extends ScenarioBase
 ##  * нору с червём не забрать и не сломать; E по своей пустой норе — переезд;
 ##    нора из одиночной игры остаётся своей, когда у героя появляется сетевой uid;
 ##  * сохранение помнит червя, кормушку и образец; записи сети читаются обратно.
+## Угощают здесь обычным лакомством (не любимым для червя этого края — то даёт два
+## сердечка сразу): рост, снаряжение и любимое — в «worm_grow», набеги — в «worm_raid».
 
 var _room: Vector2i = Vector2i.ZERO
 var _seed0: int = 0
+## Обычное лакомство: не любимое для червя этого мира.
+var _treat: int = IDs.I.CHERRY
 
 
 func run() -> void:
 	_seed0 = World.world_seed
+	for id in WormPets.TREATS:
+		if int(id) != WormPets.favorite(BiomeStyle.worm(World.biome)):
+			_treat = int(id)
+			break
 	Game.fish_in_scenario = false
 	player.invuln = 0.0
 	player.hp = Player.MAX_HP
@@ -36,7 +44,7 @@ func run() -> void:
 # ------------------------------------------------------------------ ПРИРУЧЕНИЕ
 
 func _tame() -> void:
-	_hand(IDs.I.APPLE, 6)
+	_hand(_treat, 6)
 	var w: GiantWorm = _wild(Vector2i(6, 0))
 	var hp0: float = player.hp
 	var came: bool = await wait_until(func() -> bool:
@@ -53,19 +61,19 @@ func _tame() -> void:
 	ok("подсказка HUD — угостить", String(UI.hud.hint_text).contains("угостить червя"), "«%s»" % UI.hud.hint_text)
 	# Первое угощение.
 	await _press_e()
-	ok("E: сердечко 1 из %d, яблоко съедено" % Balance.PET_HEARTS, w.hearts == 1 and _apples() == 5
-			and w.state == GiantWorm.St.EAT and note_has("Сердечко 1"), "сердечек %d, яблок %d" % [w.hearts, _apples()])
+	ok("E: сердечко 1 из %d, лакомство съедено" % Balance.PET_HEARTS, w.hearts == 1 and _treats() == 5
+			and w.state == GiantWorm.St.EAT and note_has("Сердечко 1"), "сердечек %d, лакомств %d" % [w.hearts, _treats()])
 	ok("первое угощение открыло рецепты норы, кормушки и ящика", _recipes_open() and note_has("Новые рецепты"))
 	await _press_e()
-	ok("пока жуёт, второе не берёт", w.hearts == 1 and _apples() == 5 and note_has("ещё жуёт"))
+	ok("пока жуёт, второе не берёт", w.hearts == 1 and _treats() == 5 and note_has("ещё жуёт"))
 	await wait(Balance.PET_EAT_TIME + 0.3)
 	await _press_e()
-	ok("второе сердечко", w.hearts == 2 and _apples() == 4, "сердечек %d, яблок %d" % [w.hearts, _apples()])
+	ok("второе сердечко", w.hearts == 2 and _treats() == 4, "сердечек %d, лакомств %d" % [w.hearts, _treats()])
 	await wait(Balance.PET_EAT_TIME + 0.3)
 	# Третье — без норы не тратится.
 	await _press_e()
-	ok("без своей норы третье угощение не тратится", w.hearts == 2 and _apples() == 4 and note_has("негде жить"),
-			"сердечек %d, яблок %d" % [w.hearts, _apples()])
+	ok("без своей норы третье угощение не тратится", w.hearts == 2 and _treats() == 4 and note_has("негде жить"),
+			"сердечек %d, лакомств %d" % [w.hearts, _treats()])
 	# Нора: ПКМ, как любая постройка.
 	var bc: Vector2i = _room + Vector2i(-3, 0)
 	_hand(IDs.I.WORM_BURROW, 1, 1)
@@ -85,7 +93,7 @@ func _tame() -> void:
 	aim(w.global_position)
 	await wait(0.2)
 	await _press_e()
-	ok("третье сердечко", w.hearts == Balance.PET_HEARTS and _apples() == 3, "сердечек %d, яблок %d" % [w.hearts, _apples()])
+	ok("третье сердечко", w.hearts == Balance.PET_HEARTS and _treats() == 3, "сердечек %d, лакомств %d" % [w.hearts, _treats()])
 	var moved: bool = await wait_until(func() -> bool: return home.has_worm, Balance.PET_EAT_TIME + 2.0)
 	ok("червь заселился в нору, у него имя", moved and home.worm_name() != "" and home.state == WormBurrow.St.HOME
 			and note_has(home.worm_name()), home.worm_name())
@@ -99,8 +107,8 @@ func _limit_and_hit() -> void:
 	player.inv.selected = 0
 	await wait(0.3)
 	await _press_e()
-	ok("второго червя не приручить: один уже есть", w2.hearts == 0 and _apples() == 3 and note_has("уже есть ручной червь"),
-			"сердечек %d, яблок %d" % [w2.hearts, _apples()])
+	ok("второго червя не приручить: один уже есть", w2.hearts == 0 and _treats() == 3 and note_has("уже есть ручной червь"),
+			"сердечек %d, лакомств %d" % [w2.hearts, _treats()])
 	w2.hearts = 2
 	w2.take_damage(10.0, player.global_position, player)
 	ok("удар отнимает сердечко", w2.hearts == 1, str(w2.hearts))
@@ -124,15 +132,15 @@ func _work() -> void:
 	# Кормушка пуста: спит и зовёт хозяина.
 	var slept: bool = await wait_until(func() -> bool: return home.state == WormBurrow.St.SLEEP, Balance.PET_REST + 3.0)
 	ok("нет еды — червь спит и зовёт хозяина", slept and note_has("проголодался"), "состояние %d" % home.state)
-	# E у кормушки с яблоками в лапе.
+	# E у кормушки с лакомствами в лапе.
 	player.global_position = World.cell_to_world(feeder.cell + Vector2i(1, 0))
 	player.vel = Vector2.ZERO
 	player.inv.selected = 0
 	aim(World.cell_to_world(feeder.cell))
 	await wait(0.2)
 	await _press_e()
-	ok("E у кормушки: лакомства из лапы — в кормушку", feeder.food() == 3 and _apples() == 0,
-			"в кормушке %d, яблок %d" % [feeder.food(), _apples()])
+	ok("E у кормушки: лакомства из лапы — в кормушку", feeder.food() == 3 and _treats() == 0,
+			"в кормушке %d, лакомств %d" % [feeder.food(), _treats()])
 	# Рейс.
 	var left: bool = await wait_until(func() -> bool: return home.state == WormBurrow.St.AWAY, 3.0)
 	ok("червь съел лакомство и ушёл в рейс", left and feeder.food() == 2 and home.cargo_id == IDs.I.COAL,
@@ -330,8 +338,9 @@ func _hand(id: int, n: int, slot: int = 0) -> void:
 	player.inv.changed.emit()
 
 
-func _apples() -> int:
-	return player.inv.count_of(IDs.I.APPLE)
+## Сколько лакомств осталось у героя.
+func _treats() -> int:
+	return player.inv.count_of(_treat)
 
 
 func _press_e() -> void:

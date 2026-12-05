@@ -1,20 +1,27 @@
 class_name WormBurrow
 extends MachineBase
-## Нора ручного червя (docs/worms.md, этап 1). Дом одного червя: отсюда он уходит в рейс
-## под землю и сюда возвращается с грузом. Пока червь в рейсе, в мире его нет — ни пути,
-## ни строки в сети; дома он выглядывает из норы (рисует сама нора).
+## Нора ручного червя (docs/worms.md). Дом одного червя: отсюда он уходит в рейс под
+## землю и сюда возвращается с грузом. Пока червь в рейсе, в мире его нет — ни пути, ни
+## строки в сети; дома он выглядывает из норы (рисует сама нора).
 ##
 ## Рейс: рядом (PET_LINK_CELLS) нужны кормушка с лакомством и ящик запроса, где есть
-## место. Червь съедает одно лакомство, уходит на PET_TRIP секунд и кладёт в ящик груз
-## по образцу ящика. Нет еды — спит, не пропадает; нет ящика или он полон — ждёт.
+## место. Червь съедает одно лакомство, уходит под землю и кладёт в ящик груз по образцу
+## ящика. Нет еды — спит, не пропадает; нет ящика, он полон или образец червю не по
+## зубам — ждёт.
 ##
-## Червя и его счёт рейсов хранит нора: сохранение и сеть — общим путём машин. Нору с
-## червём не разобрать и не сломать; переезд — E по своей пустой норе («позвать»).
+## Рост: с PET_LEVEL_TRIPS рейсов червь второго и третьего уровня — носит больше.
+## Снаряжение (E у норы с ним в лапе): Каменный зуб — рейсы в средние пещеры за железом,
+## Кристальный бур — в глубину за кристаллами; глубже — дольше (PET_TRIPS). Каждый
+## PET_SCALE_EVERY-й рейс — чешуйка в ящик. Пирог из кормушки: PET_PIE_TRIPS рейсов груз
+## больше и червь сторожит ящик от диких. Чешуйка в лапе у своей норы — украшение.
+##
+## Червя, его рейсы и снаряжение хранит нора: сохранение и сеть — общим путём машин.
+## Нору с червём не разобрать и не сломать; переезд — E по своей пустой норе («позвать»).
 ## Считает хост; клиент рисует по состоянию из net_state.
 
 enum St { EMPTY, HOME, AWAY, SLEEP, WAIT }
 ## Почему червь не уходит в рейс (подсказка и значок над норой).
-enum Why { NONE, NO_FEEDER, HUNGRY, NO_BOX, BOX_FULL }
+enum Why { NONE, NO_FEEDER, HUNGRY, NO_BOX, BOX_FULL, NO_GEAR }
 
 const C_EARTH: Color = Color("#8A6A50")
 const C_EARTH_HI: Color = Color("#A8845F")
@@ -22,24 +29,38 @@ const C_EARTH_D: Color = Color("#5E4636")
 const C_HOLE: Color = Color("#2A1E24")
 const C_OUT: Color = Color("#2A1E24")
 const C_HEART: Color = Color("#FF6A8A")
-const NET_TAIL: int = 7
+const C_STAR: Color = Color("#FFD84A")
+const NET_TAIL: int = 8
 
 ## Хозяин: uid профиля героя (одиночная игра — 0); -1 — ничья (поставлена не игроком).
 ## У клиента здесь метка хоста (Chest.owner_tag), как у сундука.
 var owner_uid: int = -1
 var owner_nick: String = ""
-## Окрас хозяина (Avatar.CAT_COATS) — цвет бантика червя.
+## Окрас хозяина (Avatar.CAT_COATS) — цвет бантика червя и флажка норы.
 var coat: int = 0
 var has_worm: bool = false
 var name_i: int = 0
-## Рейсов сделано: рост червя и мастерство хозяина (этап 2).
+## Рейсов сделано: рост червя и мастерство хозяина.
 var trips: int = 0
 var state: int = St.EMPTY
 var why: int = Why.NONE
 ## Что несёт из рейса.
 var cargo_id: int = IDs.I.NONE
-## Хост: до конца рейса или до следующей попытки уйти, с.
+## Снаряжение червя: 0 — нет, 1 — Каменный зуб, 2 — Кристальный бур (слой рейса).
+var gear: int = 0
+## Сколько ещё рейсов действует пирог (груз больше, червь сторожит ящик).
+var boost: int = 0
+## Украшений норы (WormPets.DECOR по порядку).
+var decor: int = 0
+## Хост: до конца рейса или до следующей попытки уйти, с; сколько длится этот рейс.
 var _timer: float = 0.0
+var _trip: float = float(Balance.PET_TRIPS[0])
+## Этот рейс — с пирогом.
+var _rich: bool = false
+## Слой текущего рейса (0 — верхний): по нему клиент считает, сколько рейсу осталось.
+var trip_layer: int = 0
+## Хост: E по пустой норе, когда у героя есть место для нового червя, — переспросить.
+var _call_t: float = 0.0
 var _t: float = 0.0
 var _pet_t: float = 0.0
 var _hungry_said: bool = false
@@ -56,6 +77,11 @@ func has_time_animation() -> bool:
 
 func worm_name() -> String:
 	return WormPets.worm_name(name_i)
+
+
+## Уровень червя: 1, 2 или 3 (по рейсам).
+func level() -> int:
+	return WormPets.level_of(trips)
 
 
 ## Своя ли нора герою с таким uid (у клиента в owner_uid — метка хоста; ничья — своя всем).
@@ -78,6 +104,13 @@ func is_owner(hero) -> bool:
 	return false
 
 
+## Своя ли нора герою — и у того, кто её считает, и у клиента (по метке хоста).
+func mine(hero) -> bool:
+	if owner_uid < 0:
+		return false
+	return is_owner(hero) if Net.is_authority() else owned_by(WormPets.uid_of(hero))
+
+
 ## Игрок поставил нору: она помнит, чья.
 func stamp(hero) -> void:
 	owner_uid = WormPets.uid_of(hero)
@@ -98,13 +131,16 @@ func adopt(hero, seed: int) -> void:
 	has_worm = true
 	name_i = posmod(seed, WormPets.NAMES.size())
 	trips = 0
+	gear = 0
+	boost = 0
 	cargo_id = IDs.I.NONE
 	_hungry_said = false
 	_settle()
 	_pet_t = 1.6
 
 
-## Червь переезжает сюда из другой норы того же хозяина (хост).
+## Червь переезжает сюда из другой норы того же хозяина (хост): с рейсами и снаряжением.
+## Украшения остаются норе.
 func move_in(from: WormBurrow) -> void:
 	owner_uid = from.owner_uid
 	owner_nick = from.owner_nick
@@ -112,6 +148,8 @@ func move_in(from: WormBurrow) -> void:
 	has_worm = true
 	name_i = from.name_i
 	trips = from.trips
+	gear = from.gear
+	boost = from.boost
 	cargo_id = IDs.I.NONE
 	_hungry_said = false
 	from.clear()
@@ -123,6 +161,8 @@ func move_in(from: WormBurrow) -> void:
 func clear() -> void:
 	has_worm = false
 	trips = 0
+	gear = 0
+	boost = 0
 	cargo_id = IDs.I.NONE
 	progress = 0.0
 	_go(St.EMPTY, Why.NONE)
@@ -146,11 +186,12 @@ func _process(delta: float) -> void:
 	super(delta)
 	_t += delta
 	_pet_t = maxf(0.0, _pet_t - delta)
+	_call_t = maxf(0.0, _call_t - delta)
 	if not has_worm or not Net.is_authority():
 		return
 	_timer -= delta
 	if state == St.AWAY:
-		progress = clampf(1.0 - _timer / Balance.PET_TRIP, 0.0, 1.0)
+		progress = clampf(1.0 - _timer / maxf(1.0, _trip), 0.0, 1.0)
 		if _timer <= 0.0:
 			_come_back()
 	elif _timer <= 0.0:
@@ -158,21 +199,26 @@ func _process(delta: float) -> void:
 		_try_leave()
 
 
-## Уйти в рейс, если есть куда нести и что есть.
+## Уйти в рейс, если есть куда нести, что есть и образец червю по зубам.
 func _try_leave() -> void:
 	var box: RequestBox = linked_box()
 	if box == null:
 		_go(St.WAIT, Why.NO_BOX)
 		return
 	var want: int = box.wanted()
-	if not box.has_room(want, WormPets.cargo_count(want)):
+	var layer: int = WormPets.layer_of(want)
+	if layer > gear:
+		_go(St.WAIT, Why.NO_GEAR)
+		return
+	if not box.has_room(want, load_of(want, boost > 0)):
 		_go(St.WAIT, Why.BOX_FULL)
 		return
 	var feeder: WormFeeder = linked_feeder()
 	if feeder == null:
 		_go(St.WAIT, Why.NO_FEEDER)
 		return
-	if not feeder.eat_one():
+	var ate: int = feeder.eat_one()
+	if ate == IDs.I.NONE:
 		_go(St.SLEEP, Why.HUNGRY)
 		if not _hungry_said:
 			_hungry_said = true
@@ -180,29 +226,61 @@ func _try_leave() -> void:
 					Color(1.0, 0.8, 0.6))
 		return
 	_hungry_said = false
+	if ate == IDs.I.PIE:
+		boost = Balance.PET_PIE_TRIPS
+		_tell_owner("%s съел пирог! %d рейса несёт больше и сам сторожит ящик." % [worm_name(), boost],
+				Color(0.75, 1.0, 0.7))
+	_rich = boost > 0
 	cargo_id = want
-	_timer = Balance.PET_TRIP
+	trip_layer = layer
+	_trip = WormPets.trip_time(layer)
+	_timer = _trip
 	progress = 0.0
 	_go(St.AWAY, Why.NONE)
 	_sound("pickup", -10.0, 0.7)
 
 
+## Сколько предмета id червь принесёт за рейс: по уровню, с пирогом — больше.
+func load_of(id: int, rich: bool) -> int:
+	var n: int = WormPets.cargo_count(id, level())
+	return floori(float(n) * Balance.PET_PIE_K) if rich else n
+
+
 ## Вернулся: груз — в ящик запроса (не влезло или ящик сняли — у норы на земле).
+## Каждый PET_SCALE_EVERY-й рейс — ещё и чешуйка.
 func _come_back() -> void:
-	var n: int = WormPets.cargo_count(cargo_id)
-	var left: int = n
-	var box: RequestBox = linked_box()
-	if box != null:
-		left = box.put(cargo_id, n)
-	if left > 0:
-		ItemEntity.drop(cargo_id, left, global_position + Vector2(0.0, -6.0))
+	var n: int = load_of(cargo_id, _rich)
+	var was: int = level()
+	_put(cargo_id, n)
 	trips += 1
+	if _rich:
+		boost = maxi(0, boost - 1)
+		_rich = false
 	if trips == 1:
 		_tell_owner("%s вернулся из первого рейса: %s × %d. Загляни в ящик запроса!"
 				% [worm_name(), DB.item_name(cargo_id), n], Color(0.75, 1.0, 0.7))
+	if trips % Balance.PET_SCALE_EVERY == 0:
+		_put(IDs.I.WORM_SCALE, 1)
+		_tell_owner("%s принёс чешуйку! Она в ящике запроса: на снаряжение или украшение норы." % worm_name(),
+				Color(1.0, 0.85, 0.9))
+	if level() > was:
+		_pet_t = 1.6
+		var next: String = WormPets.gear_name(level() - 1)
+		_tell_owner("%s подрос! Теперь носит больше%s." % [worm_name(),
+				(" и ему впору %s" % next) if next != "" else ""], Color(0.75, 1.0, 0.7))
 	cargo_id = IDs.I.NONE
 	_settle()
 	_sound("pickup", -8.0, 1.2)
+
+
+## Положить n штук в ящик запроса; что не влезло (или ящика нет) — на землю у норы.
+func _put(id: int, n: int) -> void:
+	var left: int = n
+	var box: RequestBox = linked_box()
+	if box != null:
+		left = box.put(id, n)
+	if left > 0:
+		ItemEntity.drop(id, left, global_position + Vector2(0.0, -6.0))
 
 
 ## Ближайшая кормушка не дальше PET_LINK_CELLS клеток.
@@ -241,6 +319,11 @@ func _owner_hero() -> Node2D:
 	return null
 
 
+## Хозяин сейчас в этом мире (null — не в игре).
+func owner_hero() -> Node2D:
+	return _owner_hero()
+
+
 func _tell_owner(text: String, color: Color) -> void:
 	var h: Node2D = _owner_hero()
 	if h != null and h.has_method("tell"):
@@ -255,7 +338,8 @@ func _sound(id: String, db: float, pitch: float) -> void:
 
 # ------------------------------------------------------------------ ИГРОК
 
-## E у норы (хост и одиночная): погладить своего червя, позвать его в пустую нору.
+## E у норы (хост и одиночная): погладить своего червя, надеть на него снаряжение,
+## украсить нору чешуйкой, позвать червя в пустую нору.
 func interact(p) -> void:
 	if p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
@@ -264,25 +348,111 @@ func interact(p) -> void:
 			p.tell("Это нора другого котика%s." % (" — %s" % owner_nick if owner_nick != "" else ""),
 					Color(1.0, 0.8, 0.6))
 			return
-		var from: WormBurrow = WormPets.home_of(p)
-		if from == null:
-			p.tell("Нора пуста. Найди червя в глубине и угости его три раза — он поселится здесь.",
-					Color(0.85, 0.9, 1.0))
+		if _decorate(p):
 			return
-		if from.state == St.AWAY:
-			p.tell("%s в рейсе. Позови его, когда вернётся." % from.worm_name(), Color(1.0, 0.8, 0.6))
-			return
-		move_in(from)
-		_sound("pickup", -8.0, 1.2)
-		p.tell("%s переехал в эту нору!" % worm_name(), Color(0.75, 1.0, 0.7))
+		_call(p)
 		return
 	if not is_owner(p):
 		p.tell("Здесь живёт %s — червь котика %s." % [worm_name(), owner_nick if owner_nick != "" else "по соседству"],
 				Color(0.85, 0.9, 1.0))
 		return
+	if _equip(p) or _decorate(p):
+		return
 	_pet_t = 1.2
 	_sound("cat_meow", -12.0, 1.6)
 	p.tell(status_line(), Color(1.0, 0.85, 0.9))
+
+
+## E по своей пустой норе: позвать ближайшего своего червя, который сейчас дома. Если у
+## героя ещё есть место для нового червя, нора может ждать его — переспрашиваем: переезд
+## по второму E.
+func _call(p) -> void:
+	var homes: Array = WormPets.homes_of(p)
+	if homes.is_empty():
+		p.tell("Нора пуста. Найди червя в глубине и угости его три раза — он поселится здесь.",
+				Color(0.85, 0.9, 1.0))
+		return
+	var from: WormBurrow = null
+	var best_d: float = INF
+	for b in homes:
+		var d: float = (b as Node2D).global_position.distance_to(global_position)
+		if b.state != St.AWAY and d < best_d:
+			best_d = d
+			from = b
+	if from == null:
+		p.tell("%s в рейсе. Позови его, когда вернётся." % (homes[0] as WormBurrow).worm_name(), Color(1.0, 0.8, 0.6))
+		return
+	if homes.size() < WormPets.limit(p) and _call_t <= 0.0:
+		_call_t = 4.0
+		p.tell("Нора ждёт нового червя. Переселить сюда %s — нажми E ещё раз." % from.worm_name(),
+				Color(0.85, 0.9, 1.0))
+		return
+	_call_t = 0.0
+	move_in(from)
+	_sound("pickup", -8.0, 1.2)
+	p.tell("%s переехал в эту нору!" % worm_name(), Color(0.75, 1.0, 0.7))
+
+
+## Снаряжение в лапе — надеть на червя. true — E занято этим (надел или объяснил, почему нет).
+func _equip(p) -> bool:
+	var inv = p.get("inv")
+	var sel: ItemStack = inv.selected_stack() if inv != null else null
+	var layer: int = WormPets.gear_layer(sel.id) if sel != null and not sel.is_empty() else 0
+	if layer <= 0:
+		return false
+	var who: String = worm_name()
+	if gear >= layer:
+		p.tell("У %s уже есть %s." % [who, WormPets.gear_name(gear).to_lower()], Color(1.0, 0.8, 0.6))
+		return true
+	var need: int = int(Balance.PET_GEAR_LEVEL[layer])
+	if level() < need:
+		p.tell("%s ещё мал для этого: %s впору червю %d-го уровня. До роста рейсов: %d."
+				% [who, DB.item_name(sel.id).to_lower(), need, WormPets.trips_to_grow(trips)], Color(1.0, 0.8, 0.6))
+		return true
+	if state == St.AWAY:
+		p.tell("%s в рейсе. Надень, когда вернётся." % who, Color(1.0, 0.8, 0.6))
+		return true
+	inv.remove_at(inv.selected, 1)
+	if gear > 0:
+		# Прежнее снаряжение возвращается хозяину.
+		var back: int = inv.add(WormPets.gear_item(gear), 1)
+		if back > 0:
+			ItemEntity.drop(WormPets.gear_item(gear), back, global_position + Vector2(0.0, -6.0))
+	gear = layer
+	_pet_t = 1.6
+	_sound("place_machine", -8.0, 1.3)
+	queue_redraw()
+	p.tell("%s надел %s! Теперь в ящике запроса можно выбрать: %s." % [who, WormPets.gear_name(layer).to_lower(),
+			_unlocked(layer)], Color(0.75, 1.0, 0.7))
+	return true
+
+
+## Что открывает снаряжение слоя layer — словами.
+static func _unlocked(layer: int) -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for c in WormPets.CARGO:
+		if int(c[1]) == layer:
+			names.append(DB.item_name(int(c[0])).to_lower())
+	return ", ".join(names)
+
+
+## Чешуйка в лапе у своей норы — следующее украшение. true — E занято этим.
+func _decorate(p) -> bool:
+	var inv = p.get("inv")
+	var sel: ItemStack = inv.selected_stack() if inv != null else null
+	if sel == null or sel.is_empty() or sel.id != IDs.I.WORM_SCALE:
+		return false
+	if decor >= Balance.PET_DECOR_MAX:
+		p.tell("Нора уже украшена целиком.", Color(1.0, 0.8, 0.6))
+		return true
+	inv.remove_at(inv.selected, 1)
+	decor += 1
+	_pet_t = 1.2
+	_sound("place", -10.0, 1.4)
+	queue_redraw()
+	p.tell("Нора украшена: %s (%d из %d)." % [String(WormPets.DECOR[decor - 1]), decor, Balance.PET_DECOR_MAX],
+			Color(0.75, 1.0, 0.7))
+	return true
 
 
 ## Что сейчас делает червь — одной фразой хозяину.
@@ -296,7 +466,8 @@ func status_line() -> String:
 			return "%s голоден и спит. Положи лакомство в кормушку у норы." % who
 		St.WAIT:
 			return "%s ждёт: %s." % [who, _why_text()]
-	return "Мур! %s доволен. Рейсов: %d." % [who, trips]
+	var grow: int = WormPets.trips_to_grow(trips)
+	return "Мур! %s доволен. Рейсов: %d%s." % [who, trips, (", до роста: %d" % grow) if grow > 0 else ""]
 
 
 func _why_text() -> String:
@@ -307,23 +478,33 @@ func _why_text() -> String:
 			return "рядом нет ящика запроса"
 		Why.BOX_FULL:
 			return "ящик запроса полон"
+		Why.NO_GEAR:
+			var box: RequestBox = linked_box()
+			var layer: int = WormPets.layer_of(box.wanted()) if box != null else 1
+			return "для этого образца нужен %s" % WormPets.gear_name(layer).to_lower()
 	return "кормушка пуста"
 
 
 ## Подсказка HUD (ET_LOGIC): читает и клиент — только то, что ходит по сети.
 func logic_hint() -> String:
-	# Кто считает нору, знает хозяина точно; клиент сверяет метку хоста.
-	var mine: bool = owner_uid < 0
-	if not mine:
-		mine = is_owner(UI.player) if Net.is_authority() else owned_by(WormPets.uid_of(UI.player))
+	var me = UI.player
+	var own: bool = owner_uid < 0 or mine(me)
 	if not has_worm:
-		return "[E] — нора пуста: приручи червя или позови своего" if mine else "Нора другого котика"
-	if not mine:
+		return "[E] — нора пуста: приручи червя или позови своего" if own else "Нора другого котика"
+	if not own:
 		return "Здесь живёт %s — червь другого котика" % worm_name()
+	# В лапе снаряжение или чешуйка — E делает с ними своё.
+	var inv = me.get("inv") if me != null and is_instance_valid(me) else null
+	var sel: ItemStack = inv.selected_stack() if inv != null else null
+	if sel != null and not sel.is_empty():
+		if WormPets.gear_layer(sel.id) > gear:
+			return "[E] — надеть на червя: %s" % DB.item_name(sel.id).to_lower()
+		if sel.id == IDs.I.WORM_SCALE and decor < Balance.PET_DECOR_MAX:
+			return "[E] — украсить нору чешуйкой: %s" % String(WormPets.DECOR[decor])
 	var tail: String = "дома, рейсов: %d" % trips
 	match state:
 		St.AWAY:
-			tail = "в рейсе, ещё %d с" % int(ceil((1.0 - progress) * Balance.PET_TRIP))
+			tail = "в рейсе, ещё %d с" % int(ceil((1.0 - progress) * WormPets.trip_time(trip_layer)))
 		St.SLEEP:
 			tail = "спит: кормушка пуста"
 		St.WAIT:
@@ -343,6 +524,13 @@ func take_damage(amount: float) -> void:
 	super(amount)
 
 
+## Сняли пустую нору — чешуйки украшений возвращаются.
+func _on_destroyed() -> void:
+	if decor > 0:
+		ItemEntity.drop(IDs.I.WORM_SCALE, decor, global_position + Vector2(0.0, -4.0))
+		decor = 0
+
+
 # ------------------------------------------------------------------ РИСУНОК
 
 func _draw() -> void:
@@ -354,35 +542,52 @@ func _draw() -> void:
 	draw_rect(Rect2(-6.0, -3.0, 1.0, 9.0), C_EARTH_D)
 	draw_rect(Rect2(5.0, -3.0, 1.0, 9.0), C_EARTH_D)
 	if icon:
-		_draw_head(Vector2(0.0, -2.0), BiomeStyle.WORMS["meadow"], Avatar.CAT_COATS[0]["base"], false)
+		_draw_head(Vector2(0.0, -2.0), BiomeStyle.WORMS["meadow"], Avatar.CAT_COATS[0]["base"], false, 1, 0)
 		_draw_mound()
 		return
+	var bow: Color = Avatar.CAT_COATS[clampi(coat, 0, Avatar.CAT_COATS.size() - 1)]["base"]
+	_draw_decor_back(bow)
 	if not has_worm or state == St.AWAY:
 		_draw_mound()
+		_draw_decor_front()
 		if has_worm:
 			_draw_progress(-9.0)   # в рейсе: полоска «скоро вернётся»
 		return
 	var style: Dictionary = BiomeStyle.worm(World.biome)
-	var bow: Color = Avatar.CAT_COATS[clampi(coat, 0, Avatar.CAT_COATS.size() - 1)]["base"]
 	var asleep: bool = state == St.SLEEP
 	var bob: float = 3.0 if asleep else roundf(sin(_t * 2.4) * 1.0)
-	_draw_head(Vector2(0.0, -3.0 + bob), style, bow, asleep)
+	var lv: int = level()
+	# Подросший червь высовывается выше: видно ещё колечко.
+	var rise: float = float(lv - 1) * 2.0 if not asleep else 0.0
+	if rise > 0.0:
+		_draw_ring(Vector2(0.0, -1.0 + bob), style)
+	_draw_head(Vector2(0.0, -3.0 + bob - rise), style, bow, asleep, lv, gear)
 	_draw_mound()
+	_draw_decor_front()
 	var font: Font = ThemeDB.fallback_font
 	if asleep:
 		var ph: float = fmod(_t * 0.5, 1.0)
 		draw_string(font, Vector2(7.0, -5.0 - roundf(ph * 6.0)), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
 				Color(0.85, 0.9, 1.0, 1.0 - ph))
 	elif state == St.WAIT:
-		draw_string(font, Vector2(7.0, -6.0), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#FFD84A"))
-	# Имя на тёмной плашке над норой.
+		draw_string(font, Vector2(7.0, -6.0 - rise), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#FFD84A"))
+	# Имя на тёмной плашке над норой, под ним — звёздочки уровня.
 	var label: String = worm_name()
 	var lw: float = ceilf(font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-	draw_rect(Rect2(-roundf(lw * 0.5) - 3.0, -25.0, lw + 6.0, 11.0), Color(0.12, 0.09, 0.14, 0.75))
-	draw_string(font, Vector2(-roundf(lw * 0.5), -16.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#FFF2D8"))
+	var top: float = -27.0 - rise
+	draw_rect(Rect2(-roundf(lw * 0.5) - 3.0, top, lw + 6.0, 11.0 + (4.0 if lv > 1 else 0.0)), Color(0.12, 0.09, 0.14, 0.75))
+	draw_string(font, Vector2(-roundf(lw * 0.5), top + 9.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#FFF2D8"))
+	if lv > 1:
+		for k in lv:
+			draw_rect(Rect2(-float(lv) * 2.0 + float(k) * 4.0, top + 11.0, 2.0, 2.0), C_STAR)
+	if boost > 0:
+		# Сыт пирогом: искорки у головы — сторожит ящик.
+		var tw: float = roundf(sin(_t * 6.0) * 1.0)
+		draw_rect(Rect2(-9.0, -9.0 - rise + tw, 2.0, 2.0), C_STAR)
+		draw_rect(Rect2(8.0, -11.0 - rise - tw, 2.0, 2.0), C_STAR)
 	if _pet_t > 0.0:
 		var up: float = roundf((1.0 - _pet_t / 1.6) * 8.0)
-		_heart(Vector2(-3.0, -33.0 - up))
+		_heart(Vector2(-3.0, top - 9.0 - up))
 
 
 ## Холмик земли у входа: закрывает низ головы — червь выглядывает из норы.
@@ -394,13 +599,52 @@ func _draw_mound() -> void:
 	draw_rect(Rect2(2.0, 4.0, 2.0, 1.0), C_EARTH_D)
 
 
+## Украшения за норой: фонарик на столбике (2) и флажок цвета хозяина (3).
+func _draw_decor_back(bow: Color) -> void:
+	if decor >= 2:
+		draw_rect(Rect2(-11.0, -6.0, 1.0, 14.0), C_EARTH_D)
+		draw_rect(Rect2(-13.0, -9.0, 5.0, 4.0), C_OUT)
+		draw_rect(Rect2(-12.0, -8.0, 3.0, 2.0), Color("#FFE27A"))
+	if decor >= 3:
+		draw_rect(Rect2(10.0, -10.0, 1.0, 18.0), C_EARTH_D)
+		draw_rect(Rect2(11.0, -10.0, 5.0, 4.0), C_OUT)
+		draw_rect(Rect2(11.0, -9.0, 4.0, 2.0), bow)
+
+
+## Украшения перед норой: цветы у входа (1) и табличка с сердечком (4).
+func _draw_decor_front() -> void:
+	if decor >= 1:
+		for fx in [-9.0, -6.0, 7.0]:
+			draw_rect(Rect2(fx, 5.0, 1.0, 3.0), Color("#5CA83A"))
+			draw_rect(Rect2(fx - 1.0, 3.0, 3.0, 2.0), Color("#F7B6CF"))
+			draw_rect(Rect2(fx, 4.0, 1.0, 1.0), Color("#FFD39A"))
+	if decor >= 4:
+		draw_rect(Rect2(3.0, 1.0, 7.0, 6.0), C_OUT)
+		draw_rect(Rect2(4.0, 2.0, 5.0, 4.0), Color("#C89260"))
+		draw_rect(Rect2(5.0, 3.0, 1.0, 1.0), C_HEART)
+		draw_rect(Rect2(7.0, 3.0, 1.0, 1.0), C_HEART)
+		draw_rect(Rect2(5.0, 4.0, 3.0, 1.0), C_HEART)
+		draw_rect(Rect2(6.0, 5.0, 1.0, 1.0), C_HEART)
+
+
+## Колечко тела под головой подросшего червя.
+func _draw_ring(at: Vector2, style: Dictionary) -> void:
+	var body: Color = style.get("body", Color("#C9779E"))
+	var dark: Color = style.get("dark", Color("#8E4A72"))
+	draw_rect(Rect2(at + Vector2(-5.0, -3.0), Vector2(11.0, 7.0)), C_OUT)
+	draw_rect(Rect2(at + Vector2(-4.0, -2.0), Vector2(9.0, 5.0)), body)
+	draw_rect(Rect2(at + Vector2(-4.0, -2.0), Vector2(9.0, 1.0)), dark)
+
+
 ## Голова ручного червя: круглое колечко, как у дикого, брюшко, усики с огоньками, бантик.
-## Он слепой — глазки зажмурены: дома улыбается, во сне — ровные чёрточки.
-func _draw_head(at: Vector2, style: Dictionary, bow: Color, asleep: bool) -> void:
+## Он слепой — глазки зажмурены: дома улыбается, во сне — ровные чёрточки. Взрослый
+## (третий уровень) — с золотыми кончиками усиков. Снаряжение — клык под мордой: серый
+## Каменный зуб или бирюзовый Кристальный бур.
+func _draw_head(at: Vector2, style: Dictionary, bow: Color, asleep: bool, lv: int, tool_layer: int) -> void:
 	var body: Color = style.get("body", Color("#C9779E"))
 	var belly: Color = style.get("belly", Color("#E8A7C2"))
 	var dark: Color = style.get("dark", Color("#8E4A72"))
-	var spot: Color = style.get("spot", Color("#7FE6D2"))
+	var spot: Color = C_STAR if lv >= 3 else style.get("spot", Color("#7FE6D2"))
 	# Усики — за головой.
 	var wig: float = 0.0 if asleep else roundf(sin(_t * 5.0) * 1.0)
 	for s in [-1.0, 1.0]:
@@ -424,6 +668,12 @@ func _draw_head(at: Vector2, style: Dictionary, bow: Color, asleep: bool) -> voi
 			draw_rect(Rect2(at + Vector2(ex + 1.0, -3.0), Vector2(1.0, 1.0)), C_OUT)
 			draw_rect(Rect2(at + Vector2(ex + 2.0, -2.0), Vector2(1.0, 1.0)), C_OUT)
 	draw_rect(Rect2(at + Vector2(-1.0, 0.0), Vector2(3.0, 1.0)), dark)
+	# Снаряжение: клык под мордой.
+	if tool_layer > 0:
+		var fang: Color = Color("#7FE6D2") if tool_layer >= 2 else Color("#C6CCD8")
+		draw_rect(Rect2(at + Vector2(-2.0, 1.0), Vector2(4.0, 4.0)), C_OUT)
+		draw_rect(Rect2(at + Vector2(-1.0, 1.0), Vector2(2.0, 2.0)), fang)
+		draw_rect(Rect2(at + Vector2(-1.0, 3.0), Vector2(1.0, 1.0)), fang.darkened(0.2))
 	# Бантик цвета хозяина — сбоку.
 	draw_rect(Rect2(at + Vector2(4.0, -6.0), Vector2(5.0, 4.0)), C_OUT)
 	draw_rect(Rect2(at + Vector2(5.0, -5.0), Vector2(1.0, 2.0)), bow)
@@ -449,9 +699,11 @@ func save_state() -> Dictionary:
 		d["owner_uid"] = owner_uid
 	d["owner_nick"] = owner_nick
 	d["coat"] = coat
+	if decor > 0:
+		d["decor"] = decor
 	if has_worm:
 		d["worm"] = {"name": name_i, "trips": trips, "state": state, "why": why, "cargo": cargo_id,
-				"timer": _timer}
+				"timer": _timer, "trip": _trip, "layer": trip_layer, "gear": gear, "boost": boost, "rich": _rich}
 	return d
 
 
@@ -460,27 +712,37 @@ func load_state(d: Dictionary) -> void:
 	owner_uid = int(d.get("owner_uid", -1))
 	owner_nick = String(d.get("owner_nick", "")).substr(0, 24)
 	coat = clampi(int(d.get("coat", 0)), 0, Avatar.CAT_COATS.size() - 1)
+	decor = clampi(int(d.get("decor", 0)), 0, Balance.PET_DECOR_MAX)
 	var w = d.get("worm")
 	has_worm = w is Dictionary
 	if has_worm:
 		name_i = posmod(int(w.get("name", 0)), WormPets.NAMES.size())
 		trips = maxi(0, int(w.get("trips", 0)))
 		state = clampi(int(w.get("state", St.HOME)), St.HOME, St.WAIT)
-		why = clampi(int(w.get("why", Why.NONE)), Why.NONE, Why.BOX_FULL)
+		why = clampi(int(w.get("why", Why.NONE)), Why.NONE, Why.NO_GEAR)
 		cargo_id = int(w.get("cargo", IDs.I.NONE))
-		_timer = clampf(float(w.get("timer", 0.0)), 0.0, Balance.PET_TRIP)
+		gear = clampi(int(w.get("gear", 0)), 0, WormPets.GEAR_ITEMS.size() - 1)
+		boost = clampi(int(w.get("boost", 0)), 0, Balance.PET_PIE_TRIPS)
+		_rich = bool(w.get("rich", false))
+		trip_layer = clampi(int(w.get("layer", 0)), 0, Balance.PET_TRIPS.size() - 1)
+		_trip = clampf(float(w.get("trip", Balance.PET_TRIPS[0])), 1.0, 600.0)
+		_timer = clampf(float(w.get("timer", 0.0)), 0.0, _trip)
 		if state == St.AWAY and WormPets.cargo_count(cargo_id) <= 0:
 			state = St.HOME   # груз из другой версии игры: рейс заново
 	else:
 		state = St.EMPTY
 		why = Why.NONE
+		gear = 0
+		boost = 0
 	queue_redraw()
 
 
 # ------------------------------------------------------------------ СЕТЬ
 ## Хвост после базы (NET_TAIL): состояние u8 (биты 0–2 — St, бит 3 — червь есть, биты
-## 4–6 — Why, бит 7 — сердечко: погладили или заселился) · имя u8 · окрас хозяина u8 ·
-## метка хозяина u16 (0xFFFF — ничья) · рейсы u16. Доля рейса идёт в progress базы.
+## 4–6 — Why, бит 7 — сердечко: погладили, надели, подрос) · имя u8 · окрас хозяина u8 ·
+## метка хозяина u16 (0xFFFF — ничья) · рейсы u16 · снаряжение и украшения u8 (биты 0–1 —
+## снаряжение, 2–4 — украшения, 5 — сыт пирогом, 6–7 — слой рейса). Доля рейса идёт в
+## progress базы.
 
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
@@ -491,6 +753,7 @@ func net_state() -> PackedByteArray:
 	b[o + 2] = coat & 0xFF
 	b.encode_u16(o + 3, 0xFFFF if owner_uid < 0 else Chest.owner_tag(owner_uid))
 	b.encode_u16(o + 5, clampi(trips, 0, 0xFFFF))
+	b[o + 7] = (gear & 3) | ((decor & 7) << 2) | (0x20 if boost > 0 else 0) | ((trip_layer & 3) << 6)
 	return b
 
 
@@ -500,12 +763,16 @@ func apply_net_state(b: PackedByteArray) -> int:
 		return -1
 	has_worm = (b[o] & 8) != 0
 	state = clampi(b[o] & 7, St.EMPTY, St.WAIT)
-	why = clampi((b[o] >> 4) & 7, Why.NONE, Why.BOX_FULL)
+	why = clampi((b[o] >> 4) & 7, Why.NONE, Why.NO_GEAR)
 	name_i = posmod(int(b[o + 1]), WormPets.NAMES.size())
 	coat = clampi(int(b[o + 2]), 0, Avatar.CAT_COATS.size() - 1)
 	var u: int = b.decode_u16(o + 3)
 	owner_uid = -1 if u == 0xFFFF else u
 	trips = b.decode_u16(o + 5)
+	gear = clampi(int(b[o + 7]) & 3, 0, WormPets.GEAR_ITEMS.size() - 1)
+	decor = clampi((int(b[o + 7]) >> 2) & 7, 0, Balance.PET_DECOR_MAX)
+	boost = 1 if (int(b[o + 7]) & 0x20) != 0 else 0
+	trip_layer = clampi((int(b[o + 7]) >> 6) & 3, 0, Balance.PET_TRIPS.size() - 1)
 	if (b[o] & 0x80) != 0 and _pet_t <= 0.0:
 		_pet_t = 1.2
 	queue_redraw()

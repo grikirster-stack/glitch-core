@@ -79,6 +79,12 @@ def raw_values(d, biome):
     if "TREE" in bio["counts"]:
         v["LOG"] = min(v.get("LOG", 1e9), round(dig(1.0) + 1.0, 2))   # стебли свечников
     v["SPORE_FIBER"] = 2.5       # грядка: 12 с на волокно под белым лучом, игроку — сбор и уход
+    # Чешуйка червя: побочный груз каждого scale_every-го рейса — цена лакомств на эти рейсы
+    # (там, где лакомства растут).
+    wp = d["econ"].get("worm_pet", {})
+    treats = [v[t] for t in wp.get("treats", []) if t in v]
+    if treats and wp.get("scale"):
+        v[wp["scale"]] = round(min(treats) * wp["scale_every"], 2)
     v.update(SPECIAL)
     return v
 
@@ -204,12 +210,14 @@ def main():
     w("Рассветные рыбки — каждому живому; за задание — принёсшему, товарищам на связи — по 2 (деревня общая); за тень — тому, кто рассеял, по силе тени.\n")
     skills = e.get("skills", {})
     if skills:
-        sk_total = sum(sum(v) for v in skills.values())
-        first = [v[0] for v in skills.values()]
+        master_name = e.get("worm_pet", {}).get("master", "")
+        usual = {k: v for k, v in skills.items() if k != master_name}
+        sk_total = sum(sum(v) for v in usual.values())
+        first = [v[0] for v in usual.values()]
         day_min = e["day_length"] / 60.0
         w("### Навыки котика\n")
         w(f"Вторая копилка рыбок — навыки у жителей Мурграда (пауза → «Навыки котика», клавиша K): "
-          f"{len(skills)} навыков по 3 уровня, всего {sk_total} рыбок. Первый уровень любого — "
+          f"{len(usual)} навыков по 3 уровня, всего {sk_total} рыбок. Первый уровень любого — "
           f"{min(first)}–{max(first)} рыбок (≈ 1 смена), так что учиться есть чему с первого дня.\n")
         w("| Навык | Уровни, рыбок | Всего | Смен (1 игрок) |")
         w("|---|---|---|---|")
@@ -217,9 +225,14 @@ def main():
             w(f"| {sk_name} | {' / '.join(str(p) for p in prices)} | {sum(prices)} | {sum(prices) / income_1:.1f} |")
         both = shop_total + sk_total
         w("")
-        w(f"Лавка и все навыки — {both} рыбок ≈ {both / income_1:.0f} смен ≈ {both / income_1 * day_min / 60.0:.1f} ч игры "
+        w(f"Лавка и навыки — {both} рыбок ≈ {both / income_1:.0f} смен ≈ {both / income_1 * day_min / 60.0:.1f} ч игры "
           f"(смена {day_min:.0f} мин). Навыки — проценты, а не новые умения: без них игра проходится, "
           f"с ними — быстрее и бодрее. Рыбки и навыки — в профиле игрока, по сети хосту уходят уровни.\n")
+        if master_name in skills:
+            mp = skills[master_name]
+            w(f"«{master_name}» — отдельная, долгая цель: {' / '.join(str(p) for p in mp)} рыбок за 2, 3 и 5 червей "
+              f"(всего {sum(mp)} ≈ {sum(mp) / income_1:.0f} смен ≈ {sum(mp) / income_1 * day_min / 60.0:.1f} ч) — "
+              f"на неё рыбки идут, когда остальное уже выучено. Кроме рыбок, нужны рейсы своих червей (§ 7).\n")
     # --- 5. Юниты
     m = d["mobs"]
     w("## 5. Юниты: сила и награда\n")
@@ -257,7 +270,8 @@ def main():
     w("Снятые предметы старой фабрики в тайниках, рецептах, заданиях, грузе: " + ("; ".join(bad) if bad else "нет") + ".\n")
     used = {k for _, k in refs}
     noways = [name(k) for k, v in items.items() if not v.get("legacy") and k not in used and not v.get("place") and not v.get("food")
-              and not k.startswith("SEED") and k not in ("SPORE", "LOOT_BAG", "ELYTRA", "LENS")]
+              and not k.startswith("SEED") and k not in ("SPORE", "LOOT_BAG", "ELYTRA", "LENS")
+              and k not in d["econ"].get("worm_pet", {}).get("gear", [])]   # снаряжение надевают на червя
     w("Предметы, которые никуда не идут (не ставятся, не едятся, не в рецептах и заданиях): " + (", ".join(noways) if noways else "нет") + ".\n")
     tiles_unused = [v["name"] for k, v in d["tiles"].items() if k in ("COPPER_BLOCK", "IRON_BLOCK", "CRYSTAL_BLOCK", "AIRLOCK", "AIRLOCK_OPEN")]
     w("Блоки только из старых сохранений (не генерируются, не ставятся): " + ", ".join(tiles_unused) + ".\n")
@@ -324,14 +338,18 @@ def main():
     metric("Лестница заданий", "цена ур. n+1 / ур. n", "0,5–3", "ровно" if not jumps else "; ".join(jumps[:4]),
            not jumps)
     # 7.4 Рыбки: время до первой покупки, до самой дорогой, все стоки.
-    prices = [p for v2 in e["shop"].values() for p in v2 if p > 0] + [p for v2 in skills.values() for p in v2]
-    cheapest = min([v2[0] for v2 in skills.values()] + [p for v2 in e["shop"].values() for p in v2 if p > 0])
+    # «Мастер червей» — долгая цель со своей метрикой (7.10): в «самую дорогую цель» и
+    # «стоки рыбок» не входит.
+    master = e.get("worm_pet", {}).get("master", "")
+    plain = {k2: v2 for k2, v2 in skills.items() if k2 != master}
+    prices = [p for v2 in e["shop"].values() for p in v2 if p > 0] + [p for v2 in plain.values() for p in v2]
+    cheapest = min([v2[0] for v2 in plain.values()] + [p for v2 in e["shop"].values() for p in v2 if p > 0])
     metric("Первая покупка", "мин. цена / доход за смену", "≤ 1,5 смены", f"{cheapest / income_1:.1f} смены",
            cheapest / income_1 <= 1.5)
     metric("Самая дорогая цель", "макс. цена / доход за смену", "≤ 5 смен", f"{max(prices) / income_1:.1f} смены",
            max(prices) / income_1 <= 5.0)
-    hours = (shop_total + sum(sum(v2) for v2 in skills.values())) / income_1 * e["day_length"] / 3600.0
-    metric("Стоки рыбок", "(лавка + навыки) / доход в час", "3–8 ч", f"{hours:.1f} ч", 3.0 <= hours <= 8.0,
+    hours = (shop_total + sum(sum(v2) for v2 in plain.values())) / income_1 * e["day_length"] / 3600.0
+    metric("Стоки рыбок", "(лавка + навыки без «Мастера червей») / доход в час", "3–8 ч", f"{hours:.1f} ч", 3.0 <= hours <= 8.0,
            "мало — рыбки копятся без цели; много — цели недостижимы")
     # 7.5 Цепочка котолёта: каждый рейс не дешевле прошлого и не дороже в 1,35 раза;
     # одна вещь — не больше 60 % цены груза (иначе гринд одного ресурса).
@@ -372,6 +390,8 @@ def main():
             sinks[k].add("топливо")
         if v2.get("place"):
             sinks[k].add("ставится")
+    if e.get("worm_pet", {}).get("scale"):
+        sinks[e["worm_pet"]["scale"]].add("украшение норы")
     raw_keys = [k for k in raw_values(d, "meadow") if k not in SPECIAL and not items.get(k, {}).get("legacy")]
     thin = [f"{name(k)} ({', '.join(sorted(sinks[k])) or 'никуда'})" for k in raw_keys
             if len(sinks[k]) < 2 and not k.startswith("SEED") and k != "SPORE"]
@@ -398,36 +418,81 @@ def main():
     metric("Песок для стекла", "колонок до 20-й клетки песка", "≤ 120", "везде рядом" if not far_sand else "; ".join(far_sand),
            not far_sand)
     # 7.10 Ручной червь (docs/worms.md): один червь приносит заметную, но не главную долю дня
-    # копки, а еда стоит не больше трети принесённого. Считаем по каждому краю и образцу.
+    # копки, а еда стоит не больше трети принесённого. Считаем по каждому краю, образцу и
+    # уровню: слой открывается снаряжением, а оно впору с уровня gear_level.
     wp = e.get("worm_pet")
     if wp:
-        trips = e["day_length"] / (wp["trip"] + wp["rest"])
-        shares, feeds, hungry = [], [], []
+        per_shift = [e["day_length"] / (t + wp["rest"]) for t in wp["trips"]]
+        young, adult, feeds, hungry, pies = [], [], [], [], []
         for b in d["biomes"]:
             vv = vals[b]
             treat = min([vv[t] for t in wp["treats"] if t in vv], default=None)
             if treat is None:
                 hungry.append(BIOME_RU[b])
-            for item, n in wp["cargo"]:
+            for item, layer, *counts in wp["cargo"]:
                 if item not in vv:
                     continue
-                load = vv[item] * n
-                shares.append((trips * load / DAY_DIG, f"{BIOME_RU[b]}, {name(item)}"))
+                where = f"{BIOME_RU[b]}, {name(item)}"
+                first = counts[wp["gear_level"][layer] - 1]     # штук на уровне, с которого слой доступен
+                young.append((per_shift[layer] * vv[item] * first / DAY_DIG, where))
+                adult.append((per_shift[layer] * vv[item] * counts[-1] / DAY_DIG, where))
                 if treat is not None:
-                    feeds.append((treat / load, f"{BIOME_RU[b]}, {name(item)}"))
-        shares.sort()
-        feeds.sort()
-        w(f"\nРучной червь: рейс {wp['trip']:.0f} с и {wp['rest']:.0f} с отдыха — {trips:.1f} рейса за смену; "
-          f"груз за рейс: " + ", ".join(f"{name(i)} × {n}" for i, n in wp["cargo"]) + "."
+                    feeds.append((treat / (vv[item] * first), where))
+                if "PIE" in vv:
+                    extra = sum(math.floor(n * wp["pie_k"]) - n for n in counts) / len(counts) * vv[item] * wp["pie_trips"]
+                    pies.append((extra / vv["PIE"], where))
+        for lst in (young, adult, feeds, pies):
+            lst.sort()
+        layers_ru = ["верхний слой", "средние пещеры", "глубина"]
+        w(f"\nРучной червь: рейс " + ", ".join(f"{t:.0f} с ({layers_ru[i]})" for i, t in enumerate(wp["trips"]))
+          + f" и {wp['rest']:.0f} с отдыха — {per_shift[0]:.1f}, {per_shift[1]:.1f} и {per_shift[2]:.1f} рейса за смену. "
+          f"Груз за рейс на уровнях 1 / 2 / 3: "
+          + ", ".join(f"{name(i)} × {a}/{b2}/{c}" for i, _, a, b2, c in wp["cargo"]) + ". "
+          f"Уровень — с {wp['level_trips'][0]} и {wp['level_trips'][1]} рейсов; каждый {wp['scale_every']}-й рейс — чешуйка."
           + (f" Лакомства не растут: {', '.join(hungry)} — туда их привозят." if hungry else "") + "\n")
+        gear = [(g, vals["meadow"].get(g)) for g in wp["gear"]]
+        if all(c for _, c in gear):
+            iron = next(r for r in wp["cargo"] if r[1] == 1)
+            gem = next(r for r in wp["cargo"] if r[1] == 2)
+            pay = [gear[0][1] / (base[iron[0]] * iron[3]), gear[1][1] / (base[gem[0]] * gem[4])]
+            w(f"Снаряжение: {name(gear[0][0])} — {fmt(gear[0][1])} работы, окупается за {pay[0]:.0f} рейсов в средние пещеры; "
+              f"{name(gear[1][0])} — {fmt(gear[1][1])}, за {pay[1]:.0f} рейсов в глубину. "
+              f"Пять взрослых червей приносят за смену до {adult[-1][0] * wp['limits'][-1] * 100:.0f} % дня копки героя — "
+              f"и съедают {per_shift[0] * wp['limits'][-1]:.0f} лакомств.\n")
         w("| Метрика | Формула | Цель | Факт | |")
         w("|---|---|---|---|---|")
-        metric("Червь: польза за смену", "рейсов × цена груза / день копки", "15–50 %",
-               f"{shares[0][0] * 100:.0f}–{shares[-1][0] * 100:.0f} % ({shares[0][1]} — {shares[-1][1]})",
-               shares[0][0] >= 0.15 and shares[-1][0] <= 0.5, "мало — червь не нужен; много — копать самому незачем")
+        metric("Червь: польза за смену", "рейсов × цена груза / день копки (уровень, с которого слой открыт)", "15–50 %",
+               f"{young[0][0] * 100:.0f}–{young[-1][0] * 100:.0f} % ({young[0][1]} — {young[-1][1]})",
+               young[0][0] >= 0.15 and young[-1][0] <= 0.5, "мало — червь не нужен; много — копать самому незачем")
+        metric("Взрослый червь", "то же на третьем уровне", "≤ 75 %",
+               f"до {adult[-1][0] * 100:.0f} % ({adult[-1][1]})", adult[-1][0] <= 0.75,
+               "один червь не должен копать за героя")
         if feeds:
             metric("Червь: цена еды", "цена лакомства / цена груза за рейс", "≤ 33 %",
                    f"до {feeds[-1][0] * 100:.0f} % ({feeds[-1][1]})", feeds[-1][0] <= 0.334)
+        if pies:
+            metric("Пирог червю", "прибавка груза за рейсы с пирогом / цена пирога", "0,5–3",
+                   f"×{pies[0][0]:.1f}–×{pies[-1][0]:.1f} ({pies[0][1]} — {pies[-1][1]})",
+                   pies[0][0] >= 0.5 and pies[-1][0] <= 3.0, "пирог ещё и сторожит ящик: не обязан окупаться грузом")
+        loss = wp["raid_chance"] * 0.5
+        metric("Набег без защиты", "шанс набега × половина ящика", "≤ 25 % добычи за смену", f"{loss * 100:.0f} %",
+               loss <= 0.25, "набег — повод поставить фонарь, а не потеря всего")
+        mp = skills.get(wp.get("master", ""), [])
+        if mp:
+            # Сколько смен до каждого уровня: рыбки (весь доход — на него) и рейсы своих червей.
+            fish_shifts, trip_shifts, done, shift = [], [], 0.0, 0.0
+            for lv, need in enumerate(wp["master_trips"]):
+                shift += max(0.0, need - done) / (per_shift[0] * wp["limits"][lv])
+                done = max(done, need)
+                trip_shifts.append(shift)
+                fish_shifts.append(sum(mp[:lv + 1]) / income_1)
+            metric("Мастер червей: второй червь", "цена 1-го уровня / доход за смену; рейсы одного червя", "≤ 12 смен",
+                   f"{fish_shifts[0]:.0f} смен рыбок, {trip_shifts[0]:.0f} смен рейсов",
+                   max(fish_shifts[0], trip_shifts[0]) <= 12.0)
+            metric("Мастер червей: пять червей", "все уровни / доход за смену", "40–100 смен",
+                   f"{fish_shifts[-1]:.0f} смен рыбок, {trip_shifts[-1]:.0f} смен рейсов",
+                   40.0 <= fish_shifts[-1] <= 100.0 and trip_shifts[-1] <= fish_shifts[-1],
+                   "долгая цель: дорого, но рейсы не должны держать дольше рыбок")
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:

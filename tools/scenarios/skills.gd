@@ -1,6 +1,6 @@
 extends ScenarioBase
 ## Навыки котика (Skills): на что тратить рыбки. Шов ввода у героя; окно — паузой и K.
-##  * K — пауза на странице навыков: рыбки, шесть навыков, цена следующего уровня;
+##  * K — пауза на странице навыков: рыбки, восемь навыков, цена следующего уровня;
 ##  * купить — рыбки из профиля, уровень в профиле и у героя сразу; до конца — «Выучено»;
 ##    не хватает рыбок — кнопка серая, покупка не проходит;
 ##  * эффекты: копка, ходьба, урон, усталость, удача в руде, перезарядка импульса;
@@ -40,10 +40,11 @@ func _teacher() -> void:
 
 
 func _pack() -> void:
-	var d: Dictionary = {"dig": 3, "run": 1, "hp": 2, "vigor": 0, "luck": 3, "pulse": 2, "bag": 3}
+	var d: Dictionary = {"dig": 3, "run": 1, "hp": 2, "vigor": 0, "luck": 3, "pulse": 2, "bag": 3, "worms": 3}
 	var back: Dictionary = Skills.unpack(Skills.pack(d))
 	d.erase("vigor")
-	ok("уровни семи навыков — туда и обратно (14 бит, u16 в сети)", back == d and Skills.pack(d) < 16384, str(back))
+	ok("уровни восьми навыков — туда и обратно (16 бит, u16 в сети)", back == d and Skills.pack(d) < 65536
+			and Skills.LIST.size() * 2 <= 16, str(back))
 	ok("цены растут с уровнем, вся прокачка — сотни рыбок", Skills.next_price({}, "dig") < Skills.next_price({"dig": 2}, "dig"))
 
 
@@ -55,8 +56,8 @@ func _window() -> void:
 	ok("K — страница «Навыки котика»", pm.visible and pm.skills_box.visible, "пауза %s" % str(pm.visible))
 	if not pm.visible:
 		pm.show_skills(true)
-	ok("на странице — рыбки и семь навыков", pm.skills_fish.text.contains("200") and pm.skill_rows.size() == Skills.LIST.size()
-			and Skills.LIST.size() == 7,
+	ok("на странице — рыбки и восемь навыков", pm.skills_fish.text.contains("200") and pm.skill_rows.size() == Skills.LIST.size()
+			and Skills.LIST.size() == 8,
 			pm.skills_fish.text)
 	var dig_row: Dictionary = pm.skill_rows[0]
 	ok("у навыка — учитель и что даёт, цена на кнопке", (dig_row["line"] as Label).text.contains("Рыжик")
@@ -78,6 +79,19 @@ func _window() -> void:
 	ok("и покупка не проходит: рыбки и уровень те же", Profile.read_fish(PATH) == 10
 			and Skills.level(Skills.load_profile(), "luck") == 0 and pm.skills_status.text.contains("Не хватает"),
 			pm.skills_status.text)
+	# «Мастер червей»: рыбок хватает, а рейсов своих червей нет — кнопка серая, рыбки целы.
+	Profile.write_shop(1000, PackedStringArray(), PATH)
+	pm.refresh_skills()
+	var worm_row: Dictionary = pm.skill_rows[7]
+	var need: int = int(Balance.PET_MASTER_TRIPS[0])
+	ok("«Мастер червей»: в строке — сколько рейсов червей нужно; без них кнопка серая",
+			(worm_row["line"] as Label).text.contains("рейсов: 0 из %d" % need)
+			and (worm_row["buy"] as Button).disabled, (worm_row["line"] as Label).text)
+	pm.buy_skill(Skills.WORMS)
+	ok("и покупка не проходит: рыбки целы", Profile.read_fish(PATH) == 1000
+			and Skills.level(Skills.load_profile(), Skills.WORMS) == 0 and pm.skills_status.text.contains("рейсов"),
+			pm.skills_status.text)
+	Profile.write_shop(10, PackedStringArray(), PATH)
 	pm.back()
 	ok("«Назад» (открыто клавишей K) — закрывает паузу, мир идёт", not pm.visible and not get_tree().paused)
 	await _frames(2)

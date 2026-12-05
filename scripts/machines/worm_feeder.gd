@@ -1,7 +1,8 @@
 class_name WormFeeder
 extends MachineBase
-## Кормушка ручного червя (docs/worms.md, этап 1): деревянная миска на PET_FEEDER_CAP
-## лакомств (WormPets.TREATS). Червь из норы рядом съедает одно перед каждым рейсом.
+## Кормушка ручного червя (docs/worms.md): деревянная миска на PET_FEEDER_CAP лакомств
+## (WormPets.is_feed: плоды, шишка и пирог). Червь из норы рядом съедает одно перед
+## каждым рейсом; после пирога несколько рейсов носит больше и сторожит ящик.
 ##
 ## Наполнить: E с лакомством в лапе — или сама: раздатчик с мигалкой и сундуком бросает
 ## лакомства к кормушке, она подбирает те, что легли рядом (клетка кормушки и соседние
@@ -30,11 +31,11 @@ func food() -> int:
 
 
 func input_accepts(item_id: int) -> bool:
-	return WormPets.is_treat(item_id) and food() < Balance.PET_FEEDER_CAP
+	return WormPets.is_feed(item_id) and food() < Balance.PET_FEEDER_CAP
 
 
 func receive_item(item_id: int, count: int) -> int:
-	if not WormPets.is_treat(item_id) or count <= 0:
+	if not WormPets.is_feed(item_id) or count <= 0:
 		return count
 	var take: int = mini(count, Balance.PET_FEEDER_CAP - stock.size())
 	for k in take:
@@ -44,13 +45,14 @@ func receive_item(item_id: int, count: int) -> int:
 	return count - take
 
 
-## Червь съел одно лакомство. false — кормушка пуста.
-func eat_one() -> bool:
+## Червь съел одно лакомство: что именно (NONE — кормушка пуста).
+func eat_one() -> int:
 	if stock.is_empty():
-		return false
+		return IDs.I.NONE
+	var id: int = stock[0]
 	stock.remove_at(0)
 	queue_redraw()
-	return true
+	return id
 
 
 func _process(delta: float) -> void:
@@ -68,7 +70,7 @@ func _pick_ground() -> void:
 	if stock.size() >= Balance.PET_FEEDER_CAP:
 		return
 	for dx in [0, -1, 1]:
-		for id in WormPets.TREATS:
+		for id in WormPets.TREATS + [IDs.I.PIE]:
 			var e = ItemEntity._ground.get(Vector3i(cell.x + dx, cell.y, int(id)))
 			if e == null or not is_instance_valid(e) or e.is_queued_for_deletion() or bool(e.magnet):
 				continue
@@ -94,9 +96,9 @@ func interact(p) -> void:
 		return
 	var inv = p.get("inv")
 	var sel: ItemStack = inv.selected_stack() if inv != null else null
-	if sel == null or sel.is_empty() or not WormPets.is_treat(sel.id):
-		p.tell("Кормушка: %d из %d. Возьми в лапу %s — и E." % [stock.size(), Balance.PET_FEEDER_CAP,
-				WormPets.TREATS_TEXT], Color(0.85, 0.9, 1.0))
+	if sel == null or sel.is_empty() or not WormPets.is_feed(sel.id):
+		p.tell("Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше." % [stock.size(),
+				Balance.PET_FEEDER_CAP, WormPets.TREATS_TEXT], Color(0.85, 0.9, 1.0))
 		return
 	var left: int = receive_item(sel.id, sel.count)
 	if left == sel.count:
@@ -133,6 +135,10 @@ func _draw() -> void:
 		var at: Vector2 = Vector2(-7.0 + float(k % 4) * 4.0 - float(row), -2.0 - float(row) * 3.0)
 		if row == 1:
 			at.x += 2.0
+		if Net.is_authority() and k < stock.size() and stock[k] == IDs.I.PIE:
+			draw_rect(Rect2(at, Vector2(3.0, 3.0)), Color("#C8743A"))
+			draw_rect(Rect2(at, Vector2(3.0, 1.0)), Color("#F2C27A"))
+			continue
 		draw_rect(Rect2(at, Vector2(3.0, 3.0)), Color("#E03A3A"))
 		draw_rect(Rect2(at + Vector2(0.0, 0.0), Vector2(1.0, 1.0)), Color("#FF8A7A"))
 		draw_rect(Rect2(at + Vector2(1.0, -1.0), Vector2(1.0, 1.0)), Color("#5CA83A"))
@@ -150,7 +156,7 @@ func load_state(d: Dictionary) -> void:
 	var src = d.get("stock", [])
 	if src is Array:
 		for v in src:
-			if stock.size() < Balance.PET_FEEDER_CAP and WormPets.is_treat(int(v)):
+			if stock.size() < Balance.PET_FEEDER_CAP and WormPets.is_feed(int(v)):
 				stock.append(int(v))
 	_net_food = stock.size()
 	queue_redraw()

@@ -1,12 +1,16 @@
 extends "res://tools/mp/scenarios/mp_players_base.gd"
-## mp_worm_pet (docs/worms.md, этап 1): ручной червь у героя клиента.
+## mp_worm_pet (docs/worms.md): ручной червь у героя клиента.
 ##
 ## На сервере все игроки — клиенты: приручает, кормит и выбирает образец клиент, считает
 ## хост. Хост ставит в тёмной пещере нору клиента, кормушку, ящик запроса и дикого червя
 ## с одним сердечком. Клиент видит сердечко у марионетки, дважды угощает червя по E —
 ## у хоста червь заселяется в нору клиента, у клиента нора показывает своего червя и
-## зовёт «погладить». Клиент кладёт яблоки в кормушку, червь уходит в рейс и приносит
+## зовёт «погладить». Клиент кладёт вишни в кормушку, червь уходит в рейс и приносит
 ## уголь; клиент ПКМ меняет образец ящика — у хоста образец другой.
+## Этапы 2–4: рост червя виден клиенту; клиент надевает на него Каменный зуб и украшает
+## нору чешуйкой — у хоста и у клиента нора меняется; набег: хозяину-клиенту приходит
+## предупреждение, дикий червь у ящика жуёт и у клиента, опрокинутый ящик пропадает.
+## Угощают вишней: в Мурграде любимое лакомство червя — яблоко (два сердечка сразу).
 
 const WAIT: float = 10.0
 
@@ -22,7 +26,7 @@ func run_host() -> void:
 	var p0: Player = hero_of(0)
 	if p0 == null:
 		ok("прокси клиента есть", false)
-		for b in ["plan", "tamed", "fed", "trip", "turned", "done"]:
+		for b in ["plan", "tamed", "fed", "trip", "turned", "grown", "geared", "decorated", "raid", "eaten", "done"]:
 			await barrier(b)
 		finish()
 		return
@@ -32,7 +36,7 @@ func run_host() -> void:
 	var stand: Vector2i = _room + Vector2i(0, -1)
 	ok("клиент в пещере", await teleport_proxy(p0, World.cell_to_world(stand)))
 	p0.invuln = 1.0e9
-	p0.inv.add(IDs.I.APPLE, 6)
+	p0.inv.add(IDs.I.CHERRY, 6)
 	var burrow_c: Vector2i = stand + Vector2i(2, 0)
 	var feeder_c: Vector2i = stand + Vector2i(-2, 0)
 	var box_c: Vector2i = stand + Vector2i(1, -1)
@@ -54,15 +58,15 @@ func run_host() -> void:
 
 	# --- Клиент дважды угощает: червь заселяется в его нору.
 	var moved: bool = await wait_until(func() -> bool: return home.has_worm, 30.0)
-	ok("хост: червь заселился в нору клиента", moved and home.is_owner(p0) and p0.inv.count_of(IDs.I.APPLE) == 4,
-			"хозяин %d, яблок %d" % [home.owner_uid, p0.inv.count_of(IDs.I.APPLE)])
+	ok("хост: червь заселился в нору клиента", moved and home.is_owner(p0) and p0.inv.count_of(IDs.I.CHERRY) == 4,
+			"хозяин %d, вишен %d" % [home.owner_uid, p0.inv.count_of(IDs.I.CHERRY)])
 	share_put("name", home.worm_name())
 	await barrier("tamed")
 
-	# --- Клиент кладёт яблоки в кормушку; червь уходит в рейс и приносит уголь.
+	# --- Клиент кладёт вишни в кормушку; червь уходит в рейс и приносит уголь.
 	var fed: bool = await wait_until(func() -> bool: return feeder.stock.size() + home.trips >= 4, WAIT)
-	ok("хост: E клиента положило яблоки в кормушку", fed and p0.inv.count_of(IDs.I.APPLE) == 0,
-			"в кормушке %d, яблок %d" % [feeder.stock.size(), p0.inv.count_of(IDs.I.APPLE)])
+	ok("хост: E клиента положило вишни в кормушку", fed and p0.inv.count_of(IDs.I.CHERRY) == 0,
+			"в кормушке %d, вишен %d" % [feeder.stock.size(), p0.inv.count_of(IDs.I.CHERRY)])
 	await barrier("fed")
 	var left: bool = await wait_until(func() -> bool: return home.state == WormBurrow.St.AWAY, Balance.PET_REST + 4.0)
 	home._timer = 0.3
@@ -79,9 +83,59 @@ func run_host() -> void:
 	ok("хост: ПКМ клиента сменил образец на медную руду", await wait_until(func() -> bool:
 		return box.wanted() == IDs.I.COPPER_ORE, WAIT), DB.item_name(box.wanted()))
 	await barrier("turned")
+
+	# --- Этапы 2–4. Червь подрос; клиент надевает на него Каменный зуб и украшает нору.
+	feeder.stock.clear()
+	if home.state == WormBurrow.St.AWAY:
+		home._timer = 0.1
+	await wait_until(func() -> bool: return home.state != WormBurrow.St.AWAY, 4.0)
+	home.trips = int(Balance.PET_LEVEL_TRIPS[0])
+	p0.inv.add(IDs.I.WORM_TOOTH, 1)
+	p0.inv.add(IDs.I.WORM_SCALE, 1)
+	await barrier("grown")
+	ok("хост: E клиента надело на червя Каменный зуб", await wait_until(func() -> bool:
+		return home.gear == 1, WAIT) and p0.inv.count_of(IDs.I.WORM_TOOTH) == 0, "снаряжение %d" % home.gear)
+	await barrier("geared")
+	ok("хост: E клиента украсило нору чешуйкой", await wait_until(func() -> bool:
+		return home.decor == 1, WAIT) and p0.inv.count_of(IDs.I.WORM_SCALE) == 0, "украшений %d" % home.decor)
+	await barrier("decorated")
+
+	# --- Набег: дикий червь у ящика клиента. Набеги считает Game._tick_mobs.
+	for s in box.slots:
+		s.take(s.count)
+	box.put(IDs.I.COAL, 10)
+	Game.mobs_in_scenario = true
+	Game._worm_rest_day = Game.day_number
+	ok("хост: ящик клиента беззащитен", WormPets.box_guard(box) == "" and WormPets.burrow_of(box) == home,
+			"защита «%s»" % WormPets.box_guard(box))
+	Game.raids().raid_box(box.cell)
+	await wait_until(func() -> bool:
+		return not Game.raids().plan.is_empty() and bool(Game.raids().plan[0]["warned"]), 3.0)
+	if not Game.raids().plan.is_empty():
+		Game.raids().plan[0]["t"] = 0.2
+	var came: bool = await wait_until(func() -> bool: return _raider() != null, 3.0)
+	var raider: GiantWorm = _raider()
+	ok("хост: дикий червь вылез у ящика клиента", came)
+	if raider != null:
+		raider._raid_t = 60.0   # жуёт, пока клиент смотрит
+		share_put("raider", raider.net_id)
+	await barrier("raid")
+	if raider != null and is_instance_valid(raider):
+		raider._raid_t = 0.2
+	ok("хост: дожевал — ящик опрокинут", await wait_until(func() -> bool: return not World.machines.has(box_c), 4.0))
+	await barrier("eaten")
+	Game.mobs_in_scenario = false
 	await barrier("done")
-	share_clear(["plan", "name"])
+	share_clear(["plan", "name", "raider"])
 	finish()
+
+
+## Дикий червь набега (null — нет).
+func _raider() -> GiantWorm:
+	for n in get_tree().get_nodes_in_group("worm"):
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and n.state == GiantWorm.St.RAID:
+			return n as GiantWorm
+	return null
 
 
 ## Тёмная пещера 25 × 4 клетки глубоко под землёй: каменные пол, потолок и стены.
@@ -108,7 +162,7 @@ func run_client(_i: int) -> void:
 	var plan = share_get("plan")
 	if not (plan is Dictionary) or not (plan as Dictionary).has("worm"):
 		ok("c0: план получен", false)
-		for b in ["tamed", "fed", "trip", "turned", "done"]:
+		for b in ["tamed", "fed", "trip", "turned", "grown", "geared", "decorated", "raid", "eaten", "done"]:
 			await barrier(b)
 		finish()
 		return
@@ -117,9 +171,9 @@ func run_client(_i: int) -> void:
 	var feeder_c: Vector2i = Vector2i(int(plan["feeder"][0]), int(plan["feeder"][1]))
 	var box_c: Vector2i = Vector2i(int(plan["box"][0]), int(plan["box"][1]))
 	var phs: NetPhantoms = np().phantoms
-	ok("c0: яблоки пришли в рюкзак", await wait_until(func() -> bool:
-		return player.inv.count_of(IDs.I.APPLE) == 6, WAIT))
-	_take(IDs.I.APPLE)
+	ok("c0: вишни пришли в рюкзак", await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.CHERRY) == 6, WAIT))
+	_take(IDs.I.CHERRY)
 	ok("c0: марионетка червя пришла", await wait_until(func() -> bool: return _puppet(phs, wid) != null, WAIT))
 	var pup: GiantWorm = _puppet(phs, wid)
 	ok("c0: у марионетки сердечко хоста", await wait_until(func() -> bool:
@@ -129,7 +183,7 @@ func run_client(_i: int) -> void:
 	var box: RequestBox = World.machines.get(box_c) as RequestBox
 	ok("c0: нора, кормушка и ящик запроса пришли клиенту", home != null and feeder != null and box != null)
 	if pup == null or home == null or feeder == null or box == null:
-		for b2 in ["tamed", "fed", "trip", "turned", "done"]:
+		for b2 in ["tamed", "fed", "trip", "turned", "grown", "geared", "decorated", "raid", "eaten", "done"]:
 			await barrier(b2)
 		finish()
 		return
@@ -139,9 +193,12 @@ func run_client(_i: int) -> void:
 	var near: bool = await wait_until(func() -> bool:
 		return String(player.interact_target().get("kind", "")) == Player.ET_WORM, 20.0)
 	aim(player.global_position + Vector2(0.0, -40.0))   # курсор не на постройке
-	await wait(0.3)
-	ok("c0: цель E — червь, подсказка — угостить", near and String(UI.hud.hint_text).contains("угостить червя"),
-			"«%s»" % UI.hud.hint_text)
+	# Червь ещё подползает: первый раз он «рядом» на самой границе, подсказка — на следующих кадрах.
+	var hinted: bool = await wait_until(func() -> bool:
+		return String(UI.hud.hint_text).contains("угостить червя"), 3.0)
+	ok("c0: цель E — червь, подсказка — угостить", near and hinted,
+			"«%s», цель «%s», в лапе %s" % [UI.hud.hint_text, String(player.interact_target().get("kind", "")),
+			DB.item_name(player.inv.selected_stack().id)])
 	await _press_e()
 	ok("c0: второе сердечко видно у марионетки", await wait_until(func() -> bool:
 		return is_instance_valid(pup) and pup.hearts == 2, WAIT) and note_has("Сердечко 2"))
@@ -154,13 +211,13 @@ func run_client(_i: int) -> void:
 	ok("c0: имя червя то же, что у хоста, нора зовёт погладить", home.worm_name() == String(name)
 			and home.logic_hint().begins_with("[E] — погладить"), home.logic_hint())
 
-	# --- Кормушка: E с яблоками в лапе.
-	_take(IDs.I.APPLE)
+	# --- Кормушка: E с вишнями в лапе.
+	_take(IDs.I.CHERRY)
 	aim(World.cell_to_world(feeder_c))
 	await wait(0.3)
 	await _press_e()
-	ok("c0: яблоки ушли в кормушку", await wait_until(func() -> bool:
-		return player.inv.count_of(IDs.I.APPLE) == 0, WAIT), "яблок %d" % player.inv.count_of(IDs.I.APPLE))
+	ok("c0: вишни ушли в кормушку", await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.CHERRY) == 0, WAIT), "вишен %d" % player.inv.count_of(IDs.I.CHERRY))
 	await barrier("fed")
 	await barrier("trip", -1, 30.0)
 	ok("c0: рейс виден клиенту — счёт рейсов норы", await wait_until(func() -> bool: return home.trips == 1, WAIT),
@@ -179,6 +236,40 @@ func run_client(_i: int) -> void:
 	ok("c0: образец ящика сменился и у клиента", await wait_until(func() -> bool:
 		return box.wanted() == IDs.I.COPPER_ORE, WAIT), DB.item_name(box.wanted()))
 	await barrier("turned")
+
+	# --- Этапы 2–4: рост виден клиенту; зуб и чешуйка — по E у своей норы.
+	await barrier("grown", -1, 30.0)
+	ok("c0: рост червя виден клиенту — второй уровень", await wait_until(func() -> bool:
+		return home.level() == 2, WAIT), "рейсов %d" % home.trips)
+	ok("c0: зуб и чешуйка пришли в рюкзак", await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.WORM_TOOTH) == 1 and player.inv.count_of(IDs.I.WORM_SCALE) == 1, WAIT))
+	_take(IDs.I.WORM_TOOTH)
+	aim(World.cell_to_world(burrow_c))
+	await wait(0.4)
+	ok("c0: подсказка — надеть на червя", String(UI.hud.hint_text).contains("надеть на червя"), "«%s»" % UI.hud.hint_text)
+	await _press_e()
+	ok("c0: снаряжение червя видно клиенту", await wait_until(func() -> bool: return home.gear == 1, WAIT),
+			"снаряжение %d" % home.gear)
+	await barrier("geared")
+	_take(IDs.I.WORM_SCALE)
+	aim(World.cell_to_world(burrow_c))
+	await wait(0.4)
+	ok("c0: подсказка — украсить нору", String(UI.hud.hint_text).contains("украсить нору"), "«%s»" % UI.hud.hint_text)
+	await _press_e()
+	ok("c0: украшение норы видно клиенту", await wait_until(func() -> bool: return home.decor == 1, WAIT),
+			"украшений %d" % home.decor)
+	await barrier("decorated")
+
+	# --- Набег: предупреждение хозяину, дикий червь жуёт, ящик опрокинут.
+	await barrier("raid", -1, 30.0)
+	var rid = share_get("raider")
+	ok("c0: хозяину пришло предупреждение — земля дрожит", note_has("Земля дрожит"))
+	ok("c0: дикий червь у ящика жуёт и у клиента", rid != null and await wait_until(func() -> bool:
+		var r: GiantWorm = _puppet(phs, int(rid))
+		return r != null and r.state == GiantWorm.St.EAT and r.global_position.distance_to(World.cell_to_world(box_c)) < 40.0, WAIT))
+	await barrier("eaten", -1, 30.0)
+	ok("c0: ящик опрокинут и у клиента, хозяину сказано, сколько съедено", await wait_until(func() -> bool:
+		return not World.machines.has(box_c), WAIT) and note_has("съел из ящика запроса 5"))
 	clear_input()
 	await barrier("done")
 	finish()

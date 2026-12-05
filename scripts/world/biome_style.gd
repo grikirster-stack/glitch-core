@@ -56,29 +56,30 @@ const NINJA: Dictionary = {
 
 ## Большой червь биома: имя, тело, тёмное колечко, брюшко, светящиеся пятнышки,
 ## украшение колечек (deco), что он грызёт сверх мягкой породы (digs — тайлы), плавает
-## ли в лаве (lava) и что дрожит, когда он рядом (tip — уведомление).
+## ли в лаве (lava) и что дрожит, когда он рядом (tip — уведомление); treat — любимое
+## лакомство: при приручении даёт сразу два сердечка (docs/worms.md).
 ##   deco — "" нет, "icicles" сосульки, "caps" грибочки, "plates" каменные пластины,
 ##          "embers" тлеющие трещинки, "bolts" заклёпки, "sand" песчаный гребень.
 const WORMS: Dictionary = {
-	"meadow": {"name": "Большой червь", "body": Color("#C9779E"), "dark": Color("#8E4A72"),
+	"meadow": {"name": "Большой червь", "treat": IDs.I.APPLE, "body": Color("#C9779E"), "dark": Color("#8E4A72"),
 		"belly": Color("#E8A7C2"), "spot": Color("#7FE6D2"), "deco": "",
 		"tip": "Земля дрожит… рядом Большой червь! Он слепой и идёт на шум — копай тише, свети фонарём; каменную стену он не прогрызёт. После трёх ударов огрызается — отскочи!"},
-	"snow": {"name": "Ледяной червь", "body": Color("#BFDDF2"), "dark": Color("#7EA6CC"),
+	"snow": {"name": "Ледяной червь", "treat": IDs.I.CHERRY, "body": Color("#BFDDF2"), "dark": Color("#7EA6CC"),
 		"belly": Color("#F2FAFF"), "spot": Color("#8CF0FF"), "deco": "icicles", "digs": [IDs.T.ICE],
 		"tip": "Лёд трещит… рядом Ледяной червь! Грызёт лёд и снег, идёт на шум; камень и свет фонаря его останавливают."},
-	"mushroom": {"name": "Грибной червь", "body": Color("#9A72D0"), "dark": Color("#6A4AA8"),
+	"mushroom": {"name": "Грибной червь", "treat": IDs.I.MUSHROOM, "body": Color("#9A72D0"), "dark": Color("#6A4AA8"),
 		"belly": Color("#CDB6E6"), "spot": Color("#B5FF6A"), "deco": "caps",
 		"tip": "Грибница шевелится… рядом Грибной червь! Слепой, идёт на шум, боится света; камень не прогрызёт."},
-	"city": {"name": "Трубный червь", "body": Color("#A08C78"), "dark": Color("#6A5A4C"),
+	"city": {"name": "Трубный червь", "treat": IDs.I.PIE, "body": Color("#A08C78"), "dark": Color("#6A5A4C"),
 		"belly": Color("#CDBFA8"), "spot": Color("#FFE27A"), "deco": "bolts",
 		"tip": "Трубы гудят… рядом Трубный червь! Слепой, идёт на шум, боится света; камень не прогрызёт."},
-	"mountains": {"name": "Каменный червь", "body": Color("#8E929C"), "dark": Color("#5C6068"),
+	"mountains": {"name": "Каменный червь", "treat": IDs.I.COCONUT, "body": Color("#8E929C"), "dark": Color("#5C6068"),
 		"belly": Color("#B8BCC4"), "spot": Color("#7FE6D2"), "deco": "plates", "digs": [IDs.T.STONE, IDs.T.SANDSTONE],
 		"tip": "Скалы гудят… рядом Каменный червь! Грызёт даже камень — спасают стальная стена, руда и свет фонаря."},
-	"hell": {"name": "Огненный червь", "body": Color("#C4482E"), "dark": Color("#7A2418"),
+	"hell": {"name": "Огненный червь", "treat": IDs.I.COAL, "body": Color("#C4482E"), "dark": Color("#7A2418"),
 		"belly": Color("#FF9A5C"), "spot": Color("#FFE27A"), "deco": "embers", "lava": true,
 		"tip": "Лава булькает… рядом Огненный червь! Плавает в лаве, идёт на шум, боится света; камень не прогрызёт."},
-	DESERT: {"name": "Песчаный червь", "body": Color("#D4B07A"), "dark": Color("#A07A48"),
+	DESERT: {"name": "Песчаный червь", "treat": IDs.I.COCONUT, "body": Color("#D4B07A"), "dark": Color("#A07A48"),
 		"belly": Color("#F0DCB0"), "spot": Color("#F2B84A"), "deco": "sand", "digs": [IDs.T.SANDSTONE],
 		"tip": "Песок шуршит… рядом Песчаный червь! Ныряет в песок и песчаник, идёт на шум; свет фонаря его отпугивает."},
 }
