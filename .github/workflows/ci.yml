@@ -75,6 +75,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Автообновление выделенного сервера
+        run: python3 -B -m unittest discover -s tools/server
+
       - uses: ./.github/actions/godot
         with:
           version: ${{ env.GODOT_VERSION }}
