@@ -166,6 +166,13 @@ static func create(p_kind: String) -> MachineBase:
 			m = WormFeeder.new()
 		"RequestBox":
 			m = RequestBox.new()
+		# --- Хозяйство, этап 1: работники (docs/workers.md) ---
+		"Basket":
+			m = WorkBasket.new()
+		"Cart":
+			m = WorkCart.new()
+		"Pail":
+			m = FishPail.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

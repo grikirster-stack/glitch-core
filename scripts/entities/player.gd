@@ -2256,6 +2256,8 @@ const ET_LOGIC: String = "logic"                ## логика на лучах:
 const ET_GONDOLA: String = "gondola"            ## гондола канатки: E — сесть или выйти (решает свой герой)
 const ET_RENTAL: String = "rental"              ## прокат курорта: E — взять за рыбок (платит свой герой)
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
+const ET_PAIL: String = "pail"                  ## ведёрко: E — положить рыбки (платит свой герой)
+const ET_WORKPLACE: String = "workplace"        ## корзина, тележка: E — погладить работника, узнать, чем занят
 const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
@@ -2457,6 +2459,42 @@ func _local_interaction_input() -> void:
 		_e_took = true
 		_e_used = true
 		_rent(tgk["node"] as SkiRental)
+	elif tgk.get("kind") == ET_PAIL:
+		_e_took = true
+		_e_used = true
+		_pail_put(tgk["node"] as FishPail)
+
+
+## Ведёрко хозяйства: рыбки — из своего кошелька (он в профиле игрока), ведёрко считает
+## хост: свой герой кладёт сразу, герой клиента — командой (отказ — рыбки назад).
+func _pail_put(m: FishPail) -> void:
+	if m == null or not is_instance_valid(m):
+		return
+	if not m.mine(self):
+		_notify("Это ведёрко котика %s — своё поставь рядом со своими работниками" % (
+				m.owner_nick if m.owner_nick != "" else "другого игрока"), Color(1.0, 0.75, 0.55))
+		return
+	if m.room() <= 0:
+		_notify("Ведёрко полно: %s" % FishPail.fishes(m.fish), Color(1.0, 0.86, 0.5))
+		return
+	var free: bool = Game.scenario_mode and not Game.fish_in_scenario
+	var n: int = mini(Balance.PAIL_STEP, m.room())
+	if not free:
+		n = mini(n, Profile.read_fish())
+		if n <= 0 or not Profile.spend_fish(n):
+			_notify("Рыбок нет. Их дают котики за задания, рыбалка, рассветы и расколдованные ниндзя",
+					Color(1.0, 0.75, 0.55))
+			return
+	if net_role == NetRole.OWNER:
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(m.cell), "act": FishPail.ACT_PUT, "arg": n},
+				func(ok: bool, _text: String) -> void:
+					if not ok and not free:
+						Profile.add_fish(n))
+	else:
+		m.put(n)
+	_sfx_self("coin", -8.0)
+	var total: int = m.fish + (n if net_role == NetRole.OWNER else 0)
+	_notify("В ведёрко: %s. %s" % [FishPail.fishes(n), m.lasts_line(total)], Color(1.0, 0.86, 0.5))
 
 
 ## Прокат курорта: рыбки — из своего кошелька, предмет кладёт тот, у кого инвентарь
@@ -2854,6 +2892,13 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 		elif m is Neuron and d < E_MACHINE:
 			# Нейрон (docs/logic.md, пакет 4): E — окно весов и уроков. Снять — [X].
 			tg["kind"] = ET_NEURON
+		elif m is FishPail and d < E_MACHINE:
+			# Ведёрко (docs/workers.md): E — положить рыбки из своего кошелька. Снять — [X].
+			tg["kind"] = ET_PAIL
+		elif m is Workplace and d < E_MACHINE:
+			# Рабочее место: E — погладить работника и узнать, чем он занят. Снять — [X]:
+			# удержание E не разбирает, чтобы работник не съехал случайно.
+			tg["kind"] = ET_WORKPLACE
 		elif m.has_method("logic_hint") and d < E_MACHINE:
 			# Логика на лучах (docs/logic.md): E — переключить; забрать — [X].
 			tg["kind"] = ET_LOGIC
@@ -2941,6 +2986,11 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 				tg["node"].interact(self)
 			_e_used = true
 			return
+		ET_WORKPLACE:
+			if fresh:
+				tg["node"].interact(self)
+			_e_used = true
+			return
 		ET_LOGIC:
 			# Одно нажатие — одно переключение: держать E рычаг не дёргает. Держать
 			# дольше DISMANTLE_HOLD пустой рукой — разобрать, как горелку (ниже).
@@ -2998,7 +3048,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_CHEST:
 			# Сундук — через сетевую обёртку: у прокси окно открывает владелец (MP-G).
 			_open_chest(tg["node"])
-		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON:
+		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON, ET_PAIL:
 			# Окно склада и гондолу (сесть, выйти) решает вид героя: здесь E только
 			# занята, чтобы удержание не разобрало доску или опору рядом.
 			_e_used = true
@@ -3983,7 +4033,7 @@ func request_base_mark(c: Chest) -> bool:
 ## Ящик запроса — тот же сундук; нора помнит хозяина, его ник и окрас (бантик червя).
 func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	var m = World.machines.get(cell)
-	if m is WormBurrow:
+	if m is WormBurrow or m is Workplace or m is FishPail:
 		m.stamp(self)
 		return
 	if (kind != "Chest" and kind != "RequestBox") or m == null or not (m is Chest):

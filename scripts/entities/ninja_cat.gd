@@ -199,8 +199,21 @@ func _free_cat(by: Node2D) -> void:
 	_sound("cat_meow", -6.0, 1.3)
 	Game.ninjas_freed += 1
 	if by != null and is_instance_valid(by):
+		# Хозяйство (docs/workers.md): у героя есть свободное рабочее место — котик остаётся.
+		# С первым расколдованным открываются рецепты корзины, тележки и ведёрка.
+		var hired: String = Workers.try_hire(by, global_position)
+		var inv = by.get("inv")
+		var first: bool = inv != null and not inv.has_seen(IDs.I.WORK_BASKET)
+		if first:
+			inv.mark_seen(IDs.I.WORK_BASKET)
 		if by.has_method("tell"):
-			by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!»", Color(1.0, 0.92, 0.75))
+			if hired != "":
+				by.tell("Котик-ниндзя расколдован! %s" % hired, Color(0.75, 1.0, 0.7))
+			elif first:
+				by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!» Поставь корзину или тележку — следующий останется работать.",
+						Color(1.0, 0.92, 0.75))
+			else:
+				by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!»", Color(1.0, 0.92, 0.75))
 		Game.give_fish(by, Balance.NINJA_FISH)
 
 

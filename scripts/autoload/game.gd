@@ -102,6 +102,7 @@ func reset_run() -> void:
 	# Котики-мобы и червь — у каждого забега свои (новая игра не наследует обиды и отдых).
 	_ninja_night = -1
 	ninjas_freed = 0
+	workers_waiting = {}
 	# Живые мобы прошлого мира — прочь, а не только ссылки: забытый червь полз по
 	# новому миру и грыз его глину (сценарий «свой мир сервера» после «одёжки по
 	# биомам»: три клетки тоннеля — и «тот же сид — тот же мир» не сходился).
@@ -1286,6 +1287,30 @@ func plant_pick(p, i: int) -> String:
 	return "Собрано: %s" % DB.item_name(item)
 
 
+## Работник корзины снял плоды с растения i (хост): [предмет, сколько]. Куст отдаёт всё,
+## дерево — два плода за раз, как герою. Плоды идут прямо в лапы работнику.
+func plant_take(i: int) -> Array:
+	_ensure_flora()
+	if not Net.is_authority() or i < 0 or i >= flora.size() or i >= World.plants.size():
+		return [0, 0]
+	var plant = World.plants[i]
+	if not is_instance_valid(plant):
+		return [0, 0]
+	var item: int = int(_plant_info(i)["item"])
+	var n: int = int(flora[i])
+	if n <= 0:
+		return [item, 0]
+	var take: int = n if String(plant.kind) == "bush" else mini(2, n)
+	flora[i] = n - take
+	plant.call("shake")
+	_flora_dirty = true
+	_flora_send_t = 0.0
+	if Net.is_host():
+		_send_flora()
+		_flora_dirty = false
+	return [item, take]
+
+
 ## Плоды и список растений — клиентам (срубили, посадили — у всех то же).
 func _send_flora() -> void:
 	Net.send(NetCodec.Msg.FLORA, var_to_bytes({"f": flora, "p": World.plant_specs()}))
@@ -1522,6 +1547,9 @@ func spawn_bird_flock(seed: int = -1) -> Array:
 ## на ночь по сиду и смене, как у птиц), Большой Мур живёт на лугу у Мурграда.
 ## Без типов NinjaCat/GiantCat: class_name в автозагрузке замыкает загрузку сцены.
 var ninjas_freed: int = 0
+## Хозяйство (docs/workers.md): работники снятых рабочих мест ждут новое место хозяина.
+## uid хозяина → [номер имени, оплаченная смена]. Пишется в сохранение (Workplace).
+var workers_waiting: Dictionary = {}
 ## Сценарии: мобов нет, пока сценарий сам не разрешит.
 var mobs_in_scenario: bool = false
 var _ninja_night: int = -1
@@ -2108,6 +2136,7 @@ func save_state() -> Dictionary:
 	d["plants"] = World.plant_specs()
 	d["workshop_help"] = not help_hidden
 	d["world_schemes"] = world_schemes.duplicate(true)
+	d["workers_waiting"] = workers_waiting.duplicate(true)
 	return d
 
 
@@ -2121,6 +2150,14 @@ func load_state(d: Dictionary) -> void:
 	relay_have = relay_have.duplicate()
 	if d.has("core_cell"):
 		core_cell = d["core_cell"]
+	# Работники без места: файл до хозяйства — никого.
+	workers_waiting = {}
+	var waiting = d.get("workers_waiting", {})
+	if waiting is Dictionary:
+		for uid in waiting:
+			var rec = waiting[uid]
+			if rec is Array and (rec as Array).size() >= 2:
+				workers_waiting[int(uid)] = [int(rec[0]), int(rec[1])]
 	# Задания Мурграда: файл до котиков — деревня с нуля.
 	village = Village.clean_state(d.get("village", []))
 	set_world_schemes(d.get("world_schemes", []))

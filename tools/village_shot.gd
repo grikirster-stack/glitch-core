@@ -547,6 +547,46 @@ func _run() -> void:
 			player.set("look", Profile.DEFAULT_LOOK)
 			player.global_position = world.cell_to_world(Vector2i(bx6 - 3, by6)) + Vector2(8.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx6 + 4, by6 - 2))
+		elif _find == "workers":
+			# Хозяйство (docs/workers.md, этап 1): ведёрко, корзина с сундуком и яблоней, тележка
+			# между двумя сундуками; работники — в пути, ждёт рыбку, спит.
+			var sp8: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx8: int = sp8.x + 8
+			var by8: int = int(world.surface[bx8]) - 1
+			for dx8 in range(-8, 22):
+				for dy8 in range(0, 5):
+					world.set_tile(bx8 + dx8, by8 - dy8, 0)
+				world.set_tile(bx8 + dx8, by8 + 1, int(IDs.T.GRASS))
+			for p8 in world.get("plants"):
+				var wpx8: float = (p8 as Node2D).global_position.x
+				if wpx8 > float((bx8 - 6) * 16) and wpx8 < float((bx8 + 23) * 16):
+					(p8 as Node2D).visible = false
+			var mb8 = load("res://scripts/machines/machine_base.gd")
+			for k8 in [["Pail", -2], ["Basket", 0], ["Chest", 1], ["Chest", 8], ["Cart", 9], ["Chest", 14], ["Basket", 17],
+					["Cart", 19]]:
+				mb8.place_machine(String(k8[0]), Vector2i(bx8 + int(k8[1]), by8))
+			world.call("add_planted", "apple", bx8 + 5, by8 + 1, -1.0)
+			world.machines[Vector2i(bx8 - 2, by8)].set("fish", 14)
+			# Клетка, имя, состояние (2 в пути, 3 ждёт рыбку, 4 спит), доля ходки, цель ходки, за смену.
+			for s8 in [[0, 1, 2, 0.7, Vector2i(5, 0), 6], [9, 3, 2, 0.3, Vector2i(5, 0), 12], [17, 6, 3, 0.0, Vector2i.ZERO, 0],
+					[19, 8, 4, 0.0, Vector2i.ZERO, 0]]:
+				var place8 = world.machines[Vector2i(bx8 + int(s8[0]), by8)]
+				place8.stamp(player)
+				place8.set("worker", int(s8[1]) + 1)
+				place8.set("state", int(s8[2]))
+				place8.set("progress", float(s8[3]))
+				place8.set("trip_cells", s8[4])
+				place8.set("moved", int(s8[5]))
+				place8.set_process(false)
+				place8.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.WORK_BASKET), 1)
+			player.inv.slots[1] = ItemStack.new(int(IDs.I.WORK_CART), 1)
+			player.inv.slots[2] = ItemStack.new(int(IDs.I.FISH_PAIL), 1)
+			player.inv.selected = 0
+			player.set("look", Profile.DEFAULT_LOOK)
+			# Герой у тележки: над хотбаром — её подсказка.
+			player.global_position = world.cell_to_world(Vector2i(bx8 + 10, by8)) + Vector2(0.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx8 + 8, by8 - 2))
 		elif _find == "worm_raid":
 			# Набег (docs/worms.md, этап 4): у ящика запроса жуёт дикий червь, хозяйский спит
 			# в норе. С --night — как в игре.
@@ -674,7 +714,7 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
-	if _find == "worm_pet":
+	if _find in ["worm_pet", "workers"]:
 		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.
