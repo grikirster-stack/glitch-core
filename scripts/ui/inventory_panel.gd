@@ -64,6 +64,8 @@ const C_TITLE: Color = Color(0.85, 0.93, 1.0)
 const C_HEAD: Color = Color(0.7, 0.9, 1.0)
 const C_TEXT: Color = Color(0.92, 0.95, 1.0)
 const C_DIM: Color = Color(0.62, 0.67, 0.76)
+## Строка «что это и зачем» про предмет: тёплая, чтобы не сливалась с подсказками клавиш.
+const C_ABOUT: Color = Color(0.97, 0.92, 0.76)
 const C_OK: Color = Color(0.45, 0.95, 0.55)
 const C_BAD: Color = Color(1.0, 0.5, 0.45)
 const C_WARN: Color = Color(1.0, 0.72, 0.35)
@@ -1261,15 +1263,20 @@ func _tooltip_for(t: Dictionary) -> Array:
 			if s.is_empty():
 				return out
 			out.append(_line("%s ×%d" % [DB.item_name(s.id), s.count], C_TEXT, s.id))
-			if from_chest:
-				out.append(_line("Shift+ЛКМ — забрать стопку в инвентарь", C_HEAD))
-			elif chest:
-				out.append(_line("Shift+ЛКМ — положить стопку в сундук", C_HEAD))
-			elif int(t["i"]) < player.inv.hotbar_size:
-				out.append(_line("Shift+ЛКМ — убрать из хотбара в рюкзак", C_HEAD))
+			out.append_array(_about_lines(s.id))
+			if UI.touch_on:
+				# На телефоне нет ни Shift, ни кнопок мыши: раньше осмотр показывал их и там.
+				out.append(_line("Без «осмотра»: тап — взять в лапу, тап по другой ячейке — положить", C_DIM))
 			else:
-				out.append(_line("Shift+ЛКМ — переложить в хотбар", C_HEAD))
-			out.append(_line("ЛКМ — взять в руку, ПКМ — взять половину", C_DIM))
+				if from_chest:
+					out.append(_line("Shift+ЛКМ — забрать стопку в инвентарь", C_HEAD))
+				elif chest:
+					out.append(_line("Shift+ЛКМ — положить стопку в сундук", C_HEAD))
+				elif int(t["i"]) < player.inv.hotbar_size:
+					out.append(_line("Shift+ЛКМ — убрать из хотбара в рюкзак", C_HEAD))
+				else:
+					out.append(_line("Shift+ЛКМ — переложить в хотбар", C_HEAD))
+				out.append(_line("ЛКМ — взять в руку, ПКМ — взять половину", C_DIM))
 		"take_all":
 			out.append(_line("Переложить всё из сундука в инвентарь (что влезет).", C_TEXT))
 		"put_all":
@@ -1281,12 +1288,7 @@ func _tooltip_for(t: Dictionary) -> Array:
 		"close":
 			out.append(_line("Закрыть инвентарь. Предмет в руке вернётся в ячейку.", C_TEXT))
 		"tab":
-			var tips: Array = [
-				"Крафт руками: без станка, сразу в инвентарь.",
-				"Плавильня: встань рядом с построенной плавильней — клик загружает в неё сырьё, плавит она сама.",
-				"Верстак: встань рядом с построенным верстаком — клик загружает в него детали, собирает он сам.",
-			]
-			out.append(_line(String(tips[int(t["i"])]), C_TEXT))
+			out.append(_line("Всё делается лапками: без станка, сразу в рюкзак.", C_TEXT))
 		"recipe":
 			out = _recipe_tooltip(t["rec"])
 	return out
@@ -1297,14 +1299,32 @@ func _line(t: String, c: Color, icon: int = IDs.I.NONE) -> Dictionary:
 
 
 ## Подсказка рецепта: что получится, где и за сколько, что нужно и почему нельзя.
+## Строки «что это и зачем» и «где взять» про предмет (ItemNotes) — для подсказки ячейки.
+func _about_lines(id: int) -> Array:
+	var out: Array = []
+	var about: String = ItemNotes.about(id)
+	if about != "":
+		out.append(_line(about, C_ABOUT))
+	var where: String = ItemNotes.source(id)
+	if where != "":
+		out.append(_line("Где взять: %s" % where, C_DIM))
+	return out
+
+
 func _recipe_tooltip(rec: Dictionary) -> Array:
 	var out: Array = []
 	var out_id: int = int(rec["out"])
 	var station: String = String(rec["station"])
 	var res: String = "%s ×%d" % [DB.item_name(out_id), int(rec["amount"])]
-	if String(rec["name"]) != DB.item_name(out_id):
+	# Своё имя рецепта — только если оно есть: пустое давало строку «→ Лежанка ×1».
+	if String(rec["name"]) != "" and String(rec["name"]) != DB.item_name(out_id):
 		res = "%s → %s" % [String(rec["name"]), res]
 	out.append(_line(res, C_TEXT, out_id))
+	# Что это и зачем: раньше рецепт называл только имя и входы — «Заслонка: 2 меди и
+	# стекло», а для чего она, было неизвестно, пока не сделаешь.
+	var about: String = ItemNotes.about(out_id)
+	if about != "":
+		out.append(_line(about, C_ABOUT))
 	out.append(_line("Делается лапками · сразу", C_DIM))
 	for id in rec["in"].keys():
 		var need: int = int(rec["in"][id])
@@ -1316,7 +1336,7 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 	for r in reasons:
 		out.append(_line(String(r), C_WARN))
 	if reasons.is_empty():
-		out.append(_line("Клик — сделать: результат сразу в инвентаре.", C_OK))
+		out.append(_line("%s — сделать: результат сразу в рюкзаке." % ("Тап без «осмотра»" if UI.touch_on else "Клик"), C_OK))
 	return out
 
 

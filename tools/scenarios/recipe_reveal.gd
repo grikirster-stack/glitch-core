@@ -4,6 +4,10 @@ extends ScenarioBase
 ## Новый забег: светокристалл виден (уголь стартового набора), стекло и медный
 ## слиток — нет. Песок открывает стекло. Уведомление приходит один раз.
 ## Заодно — запрещённые слова словаря не встречаются в игровых строках scripts/.
+##
+## Сверка предметов (декабрь 2026): новая находка называет себя одной строкой «что это и
+## зачем» (ItemNotes) — один раз; та же строка стоит в подсказке ячейки рюкзака и рецепта;
+## дверь и обшивка делаются лапками со старта (раньше были только в стартовом наборе).
 
 const BANNED: PackedStringArray = ["мощность", "перегруз", "узел", "эффективность", "манипулятор", "сборщик"]
 
@@ -28,9 +32,17 @@ func run() -> void:
 	else:
 		ok("горелки ещё нет в IDs — рецепт не заведён", true)
 
+	ok("со старта видны дверь и обшивка: брёвна и панели есть в наборе", names.has("Дверь")
+			and names.has("Обшивка"), ", ".join(names))
+	ok("стартовый набор лёг молча: ни одной строки «что это»", _count_notes(" — ") == 0
+			or not _has_note(ItemNotes.first_line(IDs.I.LAMP)), str(UI.hud.notes))
+
 	var notes0: int = _count_notes("Теперь можно сделать: Стекло")
+	var about0: int = _count_notes(ItemNotes.first_line(IDs.I.SAND))
 	player.inv.add(IDs.I.SAND, 1)
 	await wait(0.2)
+	ok("новая находка называет себя: «Песок — …», с иконкой песка", _count_notes(ItemNotes.first_line(IDs.I.SAND))
+			== about0 + 1 and _note_icon(ItemNotes.first_line(IDs.I.SAND)) == IDs.I.SAND, str(UI.hud.notes))
 	panel._check_cache()
 	var hand2: Array = panel._recipes("hand")
 	var names2: PackedStringArray = PackedStringArray()
@@ -48,6 +60,27 @@ func run() -> void:
 	player.inv.add(IDs.I.SAND, 3)
 	await wait(0.2)
 	ok("повторный песок уведомление не повторяет", _count_notes("Теперь можно сделать: Стекло") == notes0 + 1)
+	ok("и строку «что это» — тоже один раз", _count_notes(ItemNotes.first_line(IDs.I.SAND)) == about0 + 1)
+
+	# Подсказка ячейки рюкзака и рецепта: что это, зачем и где взять.
+	player.inv.add(IDs.I.FLOWER, 2)
+	var slot: int = slot_of(IDs.I.FLOWER)
+	var tip: String = _tip_text(panel._tooltip_for({"kind": "inv", "i": slot}))
+	ok("подсказка ячейки: что это и где взять", tip.contains(ItemNotes.about(IDs.I.FLOWER))
+			and tip.contains("Где взять: " + ItemNotes.source(IDs.I.FLOWER)), tip)
+	var door: Dictionary = {}
+	for r in panel._recipes("hand"):
+		if int(r["out"]) == IDs.I.DOOR:
+			door = r
+	ok("подсказка рецепта: что это", not door.is_empty()
+			and _tip_text(panel._recipe_tooltip(door)).contains(ItemNotes.about(IDs.I.DOOR)))
+	if not door.is_empty():
+		var doors0: int = player.inv.count_of(IDs.I.DOOR)
+		var logs0: int = player.inv.count_of(IDs.I.LOG)
+		panel._count_inventory()
+		panel._craft(door)
+		ok("дверь делается лапками из трёх брёвен", player.inv.count_of(IDs.I.DOOR) == doors0 + 1
+				and player.inv.count_of(IDs.I.LOG) == logs0 - 3, panel.last_feedback)
 
 	var glass: Dictionary = {}
 	for r in hand2:
@@ -81,6 +114,26 @@ func _count_notes(part: String) -> int:
 		if String(e.get("text", "")).contains(part):
 			n += 1
 	return n
+
+
+func _has_note(part: String) -> bool:
+	return part != "" and _count_notes(part) > 0
+
+
+## Иконка оповещения с этим текстом (−1 — такого нет).
+func _note_icon(part: String) -> int:
+	for e in UI.hud.notes:
+		if String(e.get("text", "")).contains(part):
+			return int(e.get("icon", 0))
+	return -1
+
+
+## Все строки подсказки одним текстом.
+func _tip_text(lines: Array) -> String:
+	var parts: PackedStringArray = []
+	for l in lines:
+		parts.append(String(l.get("t", "")))
+	return "\n".join(parts)
 
 
 func _banned_in_scripts() -> PackedStringArray:

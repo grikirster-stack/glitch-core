@@ -1089,6 +1089,11 @@ func _place_hint() -> String:
 		return ""
 	if World.cell_to_world(cell).distance_to(player.global_position) > Player.REACH:
 		return ""
+	# Телефон в режиме «копать»: тап по клетке копает, а не ставит, — «Тапни клетку —
+	# поставить» тут неправда (так было в первую минуту игры: в лапе фонарь, режим «копать»).
+	var tc: Node = _touch()
+	if tc != null and not bool(tc.get("build_mode")):
+		return ""
 	return HINT_PLACE
 
 

@@ -121,6 +121,39 @@ func _run() -> void:
 		await _shot("backpack", hud)
 		ui.toggle_inventory()
 
+	# 4б. Подсказки «что это и зачем» (ItemNotes): ячейка рюкзака, рецепт и первая находка.
+	if _want("item_tip") or _want("recipe_tip"):
+		ui.toggle_inventory()
+		var bag: Control = ui.get("panel")
+		var bag_inv = p.get("inv")
+		bag_inv.call("add", int(IDs.I.FLOWER), 3)
+		hud.set("notes", [])
+		var at: int = 0
+		for i in bag_inv.slots.size():
+			if int(bag_inv.slots[i].id) == int(IDs.I.FLOWER):
+				at = i
+		bag.set("_inspect", {"kind": "inv", "i": at})
+		bag.queue_redraw()
+		if _want("item_tip"):
+			await _shot("item_tip", hud)
+		var recipes: Array = bag.call("_recipes", "hand")
+		if _want("recipe_tip") and not recipes.is_empty():
+			var pick: Dictionary = recipes[0]
+			for r in recipes:
+				if int(r["out"]) == int(IDs.I.CAT_BED):
+					pick = r
+			bag.set("_inspect", {"kind": "recipe", "rec": pick})
+			bag.queue_redraw()
+			await _shot("recipe_tip", hud)
+		bag.set("_inspect", {})
+		ui.toggle_inventory()
+	if _want("find_note"):
+		hud.set("notes", [])
+		p.get("inv").call("add", int(IDs.I.WORM_SCALE), 1)   # в наборе кадра её ещё не было
+		await _frames(10)
+		await _shot("find_note", hud)
+		hud.set("notes", [])
+
 	# 4а. Сундук: открыт рядом с героем, в нём несколько стопок.
 	if _want("chest"):
 		var world: Node = root.get_node("World")

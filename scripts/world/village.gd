@@ -35,7 +35,7 @@ const NPCS: Array = [
 	{"name": "Мятка-садовница", "look": [10, 4, 1, 1], "role": "садовница",
 		"hello": "Мяу! Собери мне цветов с кустов — сплету венок.",
 		"quests": [[IDs.I.FLOWER, 5], [IDs.I.APPLE, 4], [IDs.I.LOG, 10], [IDs.I.SPORE_FIBER, 6]],
-		"rewards": [[IDs.I.SPORE_FIBER, 8], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 24], [IDs.I.DOOR, 2]],
+		"rewards": [[IDs.I.SPORE_FIBER, 8], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 24], [IDs.I.DOOR, 4]],
 		"thanks": "Мур-мур, какая ты умница! Вот тебе из сада."},
 	{"name": "Звёздочка-звездочёт", "look": [12, 6, 2, 2], "role": "звездочёт",
 		"hello": "Мур! В мой телескоп видно миры, куда летает котолёт. Загляни ко мне в обсерваторию!",

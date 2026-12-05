@@ -221,6 +221,14 @@ func _intro_notify() -> void:
 ## Стартовый набор героя (свой и, в сети, каждого товарища — MP-D, #89). В главе
 ## кампании — набор главы (Mission.kit).
 func give_starter_kit(p: Player) -> void:
+	# Набор — не находки: про каждый предмет герой расскажет, когда найдёт его сам
+	# (Player._say_find), а не девятью строками в первую секунду.
+	p.quiet_finds = true
+	_give_kit(p)
+	p.quiet_finds = false
+
+
+func _give_kit(p: Player) -> void:
 	if Game.in_mission():
 		Game.mission.give_kit(p)
 		return
