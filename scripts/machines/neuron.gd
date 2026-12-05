@@ -209,6 +209,45 @@ static func weight_arg(side: int, w: int) -> int:
 	return ((side & 3) << 4) | (clampi(w, W_MIN, W_MAX) - W_MIN)
 
 
+# ------------------------------------------------------------------ СХЕМА
+## Веса и порог одним числом — «режим» нейрона в схеме тетради (GhostPlan, SchemeCode):
+## четыре веса по граням мира (по 4 бита, вес − W_MIN), порог (4 бита, порог − T_MIN) и
+## бит PACKED. Так схема уносит выученный нейрон: построил по призраку — он уже умеет.
+const PACKED: int = 1 << 20
+
+
+static func pack(w: PackedInt32Array, t: int) -> int:
+	var code: int = PACKED | ((clampi(t, T_MIN, T_MAX) - T_MIN) << 16)
+	for i in 4:
+		code |= (clampi(w[i] if i < w.size() else 0, W_MIN, W_MAX) - W_MIN) << (4 * i)
+	return code
+
+
+func packed() -> int:
+	return pack(weights, threshold)
+
+
+## Число схемы → [веса по граням, порог]. Пусто — это не упакованный нейрон.
+static func unpacked(code: int) -> Array:
+	if code < PACKED or code >= (PACKED << 1):
+		return []
+	var w: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
+	for i in 4:
+		w[i] = clampi(((code >> (4 * i)) & 15) + W_MIN, W_MIN, W_MAX)
+	return [w, clampi(((code >> 16) & 15) + T_MIN, T_MIN, T_MAX)]
+
+
+## Принять веса и порог из схемы. false — это не упакованный нейрон.
+func unpack(code: int) -> bool:
+	var got: Array = unpacked(code)
+	if got.is_empty():
+		return false
+	weights = got[0]
+	threshold = int(got[1])
+	_changed()
+	return true
+
+
 func interact(_p) -> void:
 	pass
 
