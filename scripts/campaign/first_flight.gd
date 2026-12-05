@@ -123,7 +123,7 @@ func build() -> void:
 	_map_positions()
 	replay_loadout = chapter == 5 and Profile.load_or_create().campaign_done.has(id)
 	var cfg := ConfigFile.new()
-	if cfg.load(Profile.default_path()) == OK:
+	if Profile.fetch(cfg, Profile.default_path()) == OK:
 		cargo = str(cfg.get_value("post_route","cargo","bridge"))
 	# Сначала все лестницы, потом площадки на земле: площадка под чужой лестницей остаётся
 	# проходимой (ступени она не сносит), а лестница не замуровывает станцию.
@@ -885,9 +885,9 @@ func apply_state(d: Dictionary) -> void:
 
 func _write_cargo() -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(Profile.default_path())
+	Profile.fetch(cfg, Profile.default_path())
 	cfg.set_value("post_route","cargo",cargo)
-	cfg.save(Profile.default_path())
+	Profile.store(cfg, Profile.default_path())
 
 
 func _checkpoint_path() -> String:
