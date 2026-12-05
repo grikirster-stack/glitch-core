@@ -72,6 +72,30 @@ func teleport_proxy(p: Player, pos: Vector2, timeout: float = 3.0) -> bool:
 		timeout)
 
 
+## Ровное место у лагеря под склад и котолёт: 11 клеток одной высоты, небо над ними.
+func flat_cell() -> Vector2i:
+	var bx: int = World.beacon_cell.x
+	for dx in range(20, 120):
+		for side in [1, -1]:
+			var x: int = bx + side * dx
+			var g: int = World.surface[x]
+			var flat: bool = true
+			for cc in range(x - 3, x + 8):
+				if World.surface[clampi(cc, 0, World.W - 1)] != g:
+					flat = false
+					break
+			if not flat:
+				continue
+			var ok_air: bool = true
+			for cc in range(x - 3, x + 8):
+				for dy in range(1, 10):
+					if World.get_tile(cc, g - dy) != IDs.T.AIR or World.machines.has(Vector2i(cc, g - dy)):
+						ok_air = false
+			if ok_air and World.is_solid_cell(Vector2i(x, g)):
+				return Vector2i(x, g - 1)
+	return Vector2i(-1, -1)
+
+
 ## Точка «стоя на поверхности» в столбце x (или рядом), не в стене.
 func surface_stand(x: int) -> Vector2:
 	for dx in [0, 1, -1, 2, -2, 3, -3, 4, -4]:

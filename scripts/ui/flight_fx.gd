@@ -26,10 +26,11 @@ func _ready() -> void:
 		_stars.append(Vector3(r.randf(), r.randf(), r.randf_range(0.4, 1.0)))
 
 
-## Идёт ли сейчас полёт (экран в звёздах).
+## Идёт ли сейчас полёт (экран в звёздах). На облёте сервера одного края звёзды видит
+## только экипаж: кто остался на земле, смотрит, как котолёт уходит в небо и садится.
 func in_flight() -> bool:
 	var v = Game.voyage
-	return v != null and float(v.flight) >= 0.0
+	return v != null and bool(v.sees_flight())
 
 
 func _process(delta: float) -> void:
@@ -60,7 +61,8 @@ func _draw() -> void:
 		draw_string_outline(font, Vector2(0, sz.y * 0.28), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, 8,
 				Color(0.15, 0.08, 0.05, 0.9))
 		draw_string(font, Vector2(0, sz.y * 0.28), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, col)
-		draw_string(font, Vector2(0, sz.y * 0.28 + 40.0), "Летим в «%s»!" % Biomes.name_of(v.target_biome()),
+		draw_string(font, Vector2(0, sz.y * 0.28 + 40.0), "Облёт планеты!" if bool(v.planet_locked())
+				else "Летим в «%s»!" % Biomes.name_of(v.target_biome()),
 				HORIZONTAL_ALIGNMENT_CENTER, sz.x, UI.FONT["body"], Color(1, 1, 1, 0.9))
 	elif _go_t > 0.0:
 		draw_string_outline(font, Vector2(0, sz.y * 0.28), "Поехали!", HORIZONTAL_ALIGNMENT_CENTER, sz.x,
@@ -116,6 +118,8 @@ func _draw_flight(t: float, sz: Vector2, font: Font, v) -> void:
 	_px(c0 + Vector2(-3, 4) * sc, Vector2(6, fl) * sc, Rocket.FLAME_HOT, a)
 	_px(c0 + Vector2(-1.5, 4) * sc, Vector2(3, fl * 0.7) * sc, Rocket.FLAME, a)
 	var line: String = "Летим в «%s»…" % Biomes.name_of(v.biome if t >= Voyage.SWAP_AT else v.target_biome())
+	if bool(v.planet_locked()):
+		line = "Облетаем «%s»…" % Biomes.name_of(v.biome) if t < Voyage.SWAP_AT else "Возвращаемся домой…"
 	if bool(v._await_snapshot) and t >= Voyage.FLIGHT_TIME:
 		line = "Садимся…"
 	draw_string(font, Vector2(0, sz.y * 0.85), line, HORIZONTAL_ALIGNMENT_CENTER, sz.x, UI.FONT["title"],

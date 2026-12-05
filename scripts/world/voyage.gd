@@ -246,7 +246,7 @@ func _host_process(delta: float) -> void:
 		_tick_fuel(delta)
 	if countdown >= 0.0:
 		_count_aboard()
-		if (aboard_n < alive_n and (not Universe.active() or Game.first_flight())) or aboard_n == 0:
+		if (aboard_n < alive_n and not _riders_only()) or aboard_n == 0:
 			countdown = -1.0
 			_team_say("Отсчёт отменён: кто-то выскочил из котолёта.", Color(1.0, 0.7, 0.4))
 		else:
@@ -260,13 +260,17 @@ func _host_process(delta: float) -> void:
 		_keep_heroes_safe()
 		if flight >= SWAP_AT and not _swapped:
 			_swapped = true
-			if Universe.active() and not Game.first_flight():
+			if planet_locked():
+				pass   # облёт: мир остаётся на месте, котолёт разворачивается над планетой
+			elif Universe.active() and not Game.first_flight():
 				_hop_aboard(target_biome())
 			else:
 				travel(target_biome())
 		if flight >= FLIGHT_TIME:
 			flight = -1.0
 			_swapped = false
+			if planet_locked():
+				_lap_done()
 			_landed()
 	if Net.is_host():
 		_state_t -= delta
@@ -402,9 +406,25 @@ func _village_done() -> int:
 
 # ------------------------------------------------------------------ КУДА ЛЕТИМ
 
+## Сервер одного края — обычный выделенный сервер без вселенной. Игра на нём — общее дело
+## в своём краю: котолёт строят всей толпой, но летает он только над своей планетой
+## (облёт): мир, базы и те, кто остался на земле, никуда не деваются. Клиент узнаёт об
+## этом из кадра ROCKET.
+var lap_only: bool = false
+
+
+func planet_locked() -> bool:
+	if Net.is_client():
+		return lap_only
+	return Net.dedicated and not Universe.active() and not Game.first_flight()
+
+
 ## Можно ли лететь в биом b: не сюда же; уже были — маршрут открыт; следующий по
 ## цепочке — первый (Снег) всегда, дальше — после TASKS_TO_OPEN заданий деревни здесь.
+## На сервере одного края — только облёт своей планеты.
 func can_fly_to(b: String) -> bool:
+	if planet_locked():
+		return b == biome
 	if b == biome or not Biomes.is_known(b):
 		return false
 	if visited.has(b):
@@ -416,6 +436,8 @@ func can_fly_to(b: String) -> bool:
 
 ## Почему в биом b пока нельзя ("" — можно).
 func locked_reason(b: String) -> String:
+	if planet_locked():
+		return "" if b == biome else "этот сервер живёт в одном краю — котолёт летает над своей планетой"
 	if b == biome:
 		return "мы здесь"
 	if can_fly_to(b):
@@ -438,6 +460,8 @@ func _frontier() -> String:
 ## Биом, куда сейчас собираем груз.
 func target_biome() -> String:
 	if Game.first_flight(): return Biomes.SNOW if biome == Biomes.MEADOW else ""
+	if planet_locked():
+		return biome
 	if target != "" and can_fly_to(target):
 		return target
 	var nxt: String = Biomes.next_of(_frontier())
@@ -460,6 +484,8 @@ func pick_target(_hero, b: String) -> String:
 		return "Отсчёт уже идёт!"
 	target = b
 	_recount()
+	if planet_locked():
+		return "Облёт планеты! Груз: %s." % cargo_text()
 	return "Летим в «%s»! Груз: %s." % [Biomes.name_of(b), cargo_text()]
 
 
@@ -505,7 +531,8 @@ func build_rocket(_hero) -> String:
 		loaded_for = target_biome()
 		cargo_ready = false
 		_recount()
-		_team_say("Груз в трюме котолёта! Летим в «%s»." % Biomes.name_of(loaded_for), Color(1.0, 0.85, 0.4))
+		_team_say("Груз в трюме котолёта! Впереди облёт планеты." if planet_locked()
+				else "Груз в трюме котолёта! Летим в «%s»." % Biomes.name_of(loaded_for), Color(1.0, 0.85, 0.4))
 		Sfx.play("power", -6.0, 1.1)
 		return ""
 	var pad: Vector2i = find_pad(board_cell)
@@ -655,14 +682,17 @@ func launch_block() -> String:
 	if not sky_clear():
 		return "Над котолётом нужно небо! Убери блоки над носом."
 	if not is_loaded():
+		if planet_locked():
+			return "Трюм пуст! Собери груз для облёта на складе и загрузи котолёт у доски."
 		return "Трюм пуст! Собери груз для «%s» на складе и загрузи котолёт у доски." % Biomes.name_of(target_biome())
 	if fuel < 1.0:
 		if fueling:
 			return "Бак заправляется: %d%%. Защищай котолёт!" % int(fuel * 100.0)
 		return "Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: %d/%d." % [arcs_have, arcs_need]
-	if Universe.active() and not Game.first_flight():
+	if _riders_only():
 		# На своём сервере улетают те, кто сел; остальные остаются в этом биоме.
-		return "" if aboard_n > 0 else "Садитесь в кабину — улетят те, кто на борту."
+		return "" if aboard_n > 0 else "Садитесь в кабину — %s те, кто на борту." % (
+				"полетят" if planet_locked() else "улетят")
 	if aboard_n < alive_n:
 		return "На борту %d из %d — ждём: %s." % [aboard_n, alive_n, waiting_for]
 	return ""
@@ -684,8 +714,41 @@ func request_launch(_hero) -> String:
 	var tb: String = target_biome()
 	countdown = COUNTDOWN
 	_last_cd_sec = -1
-	_team_say("Летим в «%s»! 10… 9… 8…" % Biomes.name_of(tb), Color(1.0, 0.85, 0.4))
+	if planet_locked():
+		_team_say("Облёт планеты! Кто в кабине — летит. 10… 9… 8…", Color(1.0, 0.85, 0.4))
+	else:
+		_team_say("Летим в «%s»! 10… 9… 8…" % Biomes.name_of(tb), Color(1.0, 0.85, 0.4))
 	return ""
+
+
+## Летят только те, кто сел в кабину, а не вся компания: вселенная (свой процесс на край)
+## и сервер одного края (облёт). В обычной игре и в кампании ждём всех.
+func _riders_only() -> bool:
+	return (Universe.active() or planet_locked()) and not Game.first_flight()
+
+
+## Рыбок каждому, кто был на борту облёта, — как за задание жителя.
+const LAP_FISH: int = 5
+
+
+## Облёт закончен (хост): котолёт снова на площадке, бак и трюм пусты, экипажу — рыбки.
+func _lap_done() -> void:
+	var crew: PackedStringArray = PackedStringArray()
+	for p in Game.players:
+		if p == null or not is_instance_valid(p) or bool(p.get("server_ghost")):
+			continue
+		var id: int = int(p.peer_id) if int(p.peer_id) > 0 else 1
+		if aboard.has(id):
+			Game.give_fish(p, LAP_FISH)
+			crew.append(String(p.nick) if String(p.nick) != "" else "котик")
+	fuel = 0.0
+	fueling = false
+	fuel_paused = false
+	rocket_hp = ROCKET_HP
+	loaded_for = ""
+	_recount()
+	_team_say("Облёт закончен! На борту были: %s. Каждому — %d рыбок." % [", ".join(crew), LAP_FISH],
+			Color(0.6, 1.0, 0.75))
 
 
 func _start_flight() -> void:
@@ -698,9 +761,13 @@ func _start_flight() -> void:
 
 ## Пока летим — все герои целы (и на хосте прокси).
 func _keep_heroes_safe() -> void:
+	var crew_only: bool = planet_locked()   # облёт: кто остался на земле, играет как играл
 	for p in Game.players:
-		if p != null and is_instance_valid(p):
-			p.invuln = maxf(float(p.invuln), 2.0)
+		if p == null or not is_instance_valid(p):
+			continue
+		if crew_only and not aboard.has(int(p.peer_id) if int(p.peer_id) > 0 else 1):
+			continue
+		p.invuln = maxf(float(p.invuln), 2.0)
 
 
 func _landed() -> void:
@@ -712,6 +779,12 @@ func _landed() -> void:
 	var p = Game.player
 	if p != null and is_instance_valid(p):
 		p.invuln = maxf(float(p.invuln), 3.0)
+	if planet_locked():
+		# Облёт: тот же край и та же площадка — про новый мир и одёжку говорить нечего.
+		if rides_local():
+			Game.notify("Посадка! Облетели «%s» — и снова дома." % Biomes.name_of(biome), Color(0.7, 0.95, 1.0))
+		changed.emit()
+		return
 	Game.notify("Посадка! Это «%s»: %s." % [Biomes.name_of(biome), String(Biomes.BLURBS.get(biome, ""))],
 			Color(0.7, 0.95, 1.0))
 	var why: String = String(BiomeStyle.outfit(biome).get("why", ""))
@@ -719,6 +792,20 @@ func _landed() -> void:
 		Game.notify(why, Color(0.95, 0.9, 0.75))   # одёжка края: ушанка, шляпка, респиратор
 	arrived.emit(biome)
 	changed.emit()
+
+
+## Свой герой сидит в кабине котолёта (он видит полёт; на облёте остальные — нет).
+func rides_local() -> bool:
+	var me = Game.player
+	if me == null or not is_instance_valid(me):
+		return false
+	var h = me.get("house")
+	return h != null and is_instance_valid(h) and h is Rocket
+
+
+## Виден ли своему игроку экран полёта: в перелёте — всем, на облёте — только экипажу.
+func sees_flight() -> bool:
+	return flight >= 0.0 and (not planet_locked() or rides_local())
 
 
 # ------------------------------------------------------------------ ЗАПРАВКА И КРЕПОСТЬ
@@ -1086,6 +1173,8 @@ func _place_heroes() -> void:
 func card(always: bool = false) -> Dictionary:
 	var tb: String = target_biome()
 	var title: String = "Котолёт → «%s»" % Biomes.name_of(tb) if tb != "" else "Котолёт"
+	if planet_locked():
+		title = "Котолёт: облёт планеты"
 	if flight >= 0.0:
 		return {"text": "Котолёт в полёте", "title": title, "detail": "Дождись посадки", "icon": IDs.I.STORAGE}
 	if is_loaded() and rocket != null and is_instance_valid(rocket):
@@ -1115,7 +1204,7 @@ func card(always: bool = false) -> Dictionary:
 		if not me_in:
 			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
 					"at": door, "title": title, "detail": "Войди через дверцу котолёта"}
-		if aboard_n < alive_n:
+		if aboard_n < alive_n and not _riders_only():
 			return {"text": "Ждём всех на борт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
 					"at": door, "title": title, "detail": "ждём: %s" % waiting_for}
 		return {"text": "Жми красную кнопку!", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
@@ -1124,7 +1213,7 @@ func card(always: bool = false) -> Dictionary:
 	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный
 	# рейс и уже начатый склад сохраняют собственный список груза.
 	var next: String = Biomes.next_of(_frontier())
-	if next != "" and not can_fly_to(next) and (tb == "" or (target == "" and board_cell.x < 0)):
+	if not planet_locked() and next != "" and not can_fly_to(next) and (tb == "" or (target == "" and board_cell.x < 0)):
 		return _village_card(next)
 	if tb == "":
 		return {}
@@ -1349,7 +1438,7 @@ func state_dict() -> Dictionary:
 			"rb": snappedf(rocket_build, 0.05), "cd": snappedf(countdown, 0.25), "fl": flight >= 0.0,
 			"ab": aboard_n, "al": alive_n, "wait": waiting_for, "vd": village_done, "fn": flights,
 			"fu": snappedf(fuel, 0.01), "fg": fueling, "fp": fuel_paused, "hp": roundf(rocket_hp),
-			"fo": fort, "fl2": fort_level, "ah": arcs_have, "an": arcs_need, "cn": core_near, "rn": raiders_near, "lf": loaded_for}
+			"fo": fort, "fl2": fort_level, "ah": arcs_have, "an": arcs_need, "cn": core_near, "rn": raiders_near, "lf": loaded_for, "lk": planet_locked()}
 
 
 ## Клиент: состояние хоста.
@@ -1404,6 +1493,7 @@ func apply_state(d: Dictionary) -> void:
 	core_near = bool(d.get("cn", false))
 	raiders_near = int(d.get("rn", 0))
 	loaded_for = String(d.get("lf", ""))
+	lap_only = bool(d.get("lk", false))
 	changed.emit()
 
 

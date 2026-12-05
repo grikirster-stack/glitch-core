@@ -218,13 +218,16 @@ func _draw() -> void:
 	_arrow(next_rect(), 1)
 	var mid: Rect2 = Rect2(prev_rect().end.x + 10.0, prev_rect().position.y, next_rect().position.x - prev_rect().end.x - 20.0, 44.0)
 	if tb != "":
+		var lap: bool = v.planet_locked()
 		draw_rect(Rect2(mid.position + Vector2(0, 10), Vector2(24, 24)), Biomes.COLORS.get(tb, Color.WHITE))
-		draw_string(font, mid.position + Vector2(32, 28), "Летим в «%s»" % Biomes.name_of(tb),
+		draw_string(font, mid.position + Vector2(32, 28), "Облёт планеты" if lap else "Летим в «%s»" % Biomes.name_of(tb),
 				HORIZONTAL_ALIGNMENT_LEFT, mid.size.x - 32, fb, C_TEXT)
 		# Что там — под стрелками, во всю ширину блока и с переносом: в строке между
 		# стрелками длинное описание обрезалось.
 		var blurb: String = "Там: %s." % String(Biomes.BLURBS.get(tb, ""))
-		if v.visited.has(tb):
+		if lap:
+			blurb = "Этот сервер живёт в одном краю: котолёт взлетит, облетит «%s» и сядет на место. Летят те, кто в кабине." % Biomes.name_of(tb)
+		elif v.visited.has(tb):
 			blurb = "Маршрут открыт. " + blurb
 		draw_multiline_string(font, Vector2(_side.position.x, mid.end.y + 22.0), blurb, HORIZONTAL_ALIGNMENT_LEFT,
 				_side.size.x, fs, 3, C_DIM)

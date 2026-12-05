@@ -80,6 +80,8 @@ func hint_at(gpos: Vector2) -> String:
 		var why: String = v2.launch_block()
 		if why != "":
 			return why
+		if bool(v2.planet_locked()):
+			return "[E] — красная кнопка: облёт планеты!"
 		return "[E] — красная кнопка: летим в «%s»!" % Biomes.name_of(v2.target_biome())
 	if k == "starmap" and v2 != null:
 		var tb: String = String(v2.target_biome())

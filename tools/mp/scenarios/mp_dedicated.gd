@@ -3,6 +3,11 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## героя: его запись в списке игроков — «Сервер» с видом Net.SERVER_LOOK. Клиенты его
 ## марионетку не заводят, фантомы его не выбирают, место он не занимает; клиенты
 ## видят друг друга, как обычно.
+##
+## Сервер одного края: котолёт летает только над своей планетой (docs/server.md).
+## Клиент 0 садится в кабину, клиент 1 остаётся на земле; кнопка стартует без него.
+## Экипаж видит звёзды и получает рыбок, оставшийся — взлёт и посадку; мир, сид и
+## площадка те же, бак и трюм после облёта пусты.
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -25,8 +30,58 @@ func run_host() -> void:
 			and Threat.players_online() == clients, "%d / %d" % [Game.hero_count(), Threat.players_online()])
 	ok("строка «сервера» в пакет состояния не идёт", _state_rows() == clients, "%d" % _state_rows())
 	await barrier("in")
+	await _host_lap()
 	await barrier("done")
 	finish()
+
+
+## Облёт своей планеты: склад, груз, котолёт; на борту один из двух.
+func _host_lap() -> void:
+	var v: Voyage = Game.voyage
+	ok("сервер одного края: цель — своя планета, другой край не выбрать", v.planet_locked()
+			and v.target_biome() == v.biome and not v.can_fly_to(Biomes.SNOW)
+			and v.pick_target(null, Biomes.SNOW).contains("одном краю"), v.pick_target(null, Biomes.SNOW))
+	var spot: Vector2i = flat_cell()
+	ok("хост: доска склада и сундук", spot.x >= 0 and MachineBase.place_machine("Storage", spot)
+			and MachineBase.place_machine("Chest", spot + Vector2i(1, 0)))
+	var chest: Chest = World.machines.get(spot + Vector2i(1, 0)) as Chest
+	await wait(0.4)
+	ok("груз облёта — четверть списка своего края", not v.cargo_need.is_empty()
+			and v.cargo_need == Biomes.cargo(v.biome, true), str(v.cargo_need))
+	if chest != null:
+		for id in v.cargo_need:
+			chest.receive_item(int(id), int(v.cargo_need[id]))
+	await wait(0.4)
+	ok("хост: котолёт построен", v.cargo_ready and v.build_rocket(null) == "" and v.rocket_cell.x >= 0)
+	v.rocket_build = 1.0
+	v.fuel = 1.0   # заправку проверяет сценарий rocket
+	var pad: Vector2i = v.rocket_cell
+	var world_seed: int = World.world_seed
+	var here: String = World.biome
+	ok("хост: клиент 0 у дверцы", await teleport_proxy(hero_of(0), v.rocket.door_pos() + Vector2(0.0, 4.0), 6.0))
+	var stay: Vector2 = hero_of(1).global_position
+	await barrier("lap_ready", -1, 40.0)
+	ok("хост: на борту 1 из 2", await wait_until(func() -> bool: return v.aboard_n == 1, 8.0),
+			"%d/%d" % [v.aboard_n, v.alive_n])
+	await barrier("lap_aboard")
+	ok("хост: кнопка стартует без того, кто остался на земле", v.request_launch(null) == "" and v.countdown > 0.0,
+			v.launch_block())
+	v.countdown = 1.0   # короче для теста
+	ok("хост: облёт начался", await wait_until(func() -> bool: return v.flight >= 0.0, 6.0))
+	ok("хост: облёт закончился", await wait_until(func() -> bool: return v.flight < 0.0, 12.0))
+	ok("хост: мир, край и площадка те же — сервер никуда не улетел", World.world_seed == world_seed
+			and World.biome == here and v.biome == here and v.rocket_cell == pad and v.rocket != null,
+			"%d %s %s" % [World.world_seed, World.biome, str(v.rocket_cell)])
+	ok("хост: бак и трюм после облёта пусты — следующий рейс собирают заново", is_zero_approx(v.fuel)
+			and not v.is_loaded() and v.flights == 1, "бак %.2f, рейсов %d" % [v.fuel, v.flights])
+	ok("хост: кто остался на земле, там и стоит", hero_of(1).global_position.distance_to(stay) < 40.0,
+			"%.0f px" % hero_of(1).global_position.distance_to(stay))
+	await barrier("lap_done", -1, 40.0)
+	for mc in [spot, spot + Vector2i(1, 0)]:
+		var m = World.machines.get(mc)
+		if m != null and is_instance_valid(m):
+			m.dismantle()
+	v.reset()
 
 
 ## Сколько строк игроков уйдёт клиентам в пакете состояния (герои без «сервера»).
@@ -48,5 +103,43 @@ func run_client(i: int) -> void:
 	ok("c%d: марионетки сервера нет" % i, not heroes.has(1), str(heroes.keys()))
 	ok("c%d: видит второго клиента" % i, heroes.size() == clients - 1, "%d" % heroes.size())
 	ok("c%d: героев в игре — только клиенты" % i, Game.players.size() == clients, "%d" % Game.players.size())
+	await _client_lap(i)
 	await barrier("done")
 	finish()
+
+
+## Облёт: клиент 0 летит, клиент 1 смотрит с земли.
+func _client_lap(i: int) -> void:
+	var v: Voyage = Game.voyage
+	player.invuln = 1.0e9
+	Game.fish_in_scenario = true
+	await barrier("lap_ready", -1, 40.0)
+	ok("c%d: котолёт стоит, кадр ROCKET говорит «облёт»" % i, await wait_until(func() -> bool:
+		return v.rocket_cell.x >= 0 and v.rocket != null and v.planet_locked(), 6.0))
+	var fish0: int = Profile.read_fish()
+	if i == 0:
+		await wait(0.3)
+		hold(KEY_E)
+		await wait(0.15)
+		release(KEY_E)
+		ok("c0: E у дверцы — в кабине", await wait_until(func() -> bool: return player.house is Rocket, 3.0))
+	await barrier("lap_aboard")
+	ok("c%d: полёт идёт" % i, await wait_until(func() -> bool: return v.flight >= 0.0, 10.0))
+	await wait(1.0)
+	if i == 0:
+		ok("c0: экипаж видит звёзды", UI.flight.in_flight() and v.rides_local())
+	else:
+		ok("c1: остался на земле — звёзд нет, котолёт ушёл в небо", not UI.flight.in_flight()
+				and v.rocket != null and v.rocket._lift() > 20.0, "подъём %.0f px" % (v.rocket._lift() if v.rocket != null else -1.0))
+	ok("c%d: посадка" % i, await wait_until(func() -> bool: return v.flight < 0.0, 14.0))
+	await wait(0.6)
+	ok("c%d: мир тот же, котолёт на площадке" % i, World.biome == v.biome and v.rocket != null
+			and is_zero_approx(v.rocket._lift()))
+	if i == 0:
+		ok("c0: экипажу — рыбки за облёт", await wait_until(func() -> bool:
+			return Profile.read_fish() == fish0 + Voyage.LAP_FISH, 5.0), "%d → %d" % [fish0, Profile.read_fish()])
+		ok("c0: после облёта — всё ещё в кабине", player.house is Rocket)
+	else:
+		ok("c1: рыбок за чужой облёт нет", Profile.read_fish() == fish0, "%d → %d" % [fish0, Profile.read_fish()])
+	await barrier("lap_done", -1, 40.0)
+	Game.fish_in_scenario = false
