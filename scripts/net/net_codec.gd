@@ -83,6 +83,7 @@ const WELCOME_MAX: int = 65536
 ## отдельный бит 15 для X совпал бы с ЛКМ.
 const KEY_BITS: Array = [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_UP, KEY_SPACE,
 		KEY_SHIFT, KEY_E, KEY_Q, KEY_V, KEY_G, KEY_X]
+const BIT_X: int = 12            ## место KEY_X в KEY_BITS (NetPlayers: фронт забора)
 const BIT_LMB: int = 13
 const BIT_RMB: int = 14
 const BIT_WINDOW: int = 15      ## у клиента открыто окно (инвентарь, журнал)
@@ -1110,6 +1111,10 @@ const IF_EPOCH_SHIFT: int = 2
 const IF_GLIDE: int = 16
 ## Бит 5: владелец едет в гондоле канатки (хост считает седоков: гондола с седоком едет сама).
 const IF_RIDE: int = 32
+## Бит 6: владелец играет на сенсорном экране — хост называет ему кнопки телефона, а не
+## клавиши («кнопка „Забрать“ внизу», а не «наведи и нажми X»). Старый клиент бит не
+## ставит (подсказки как для клавиатуры), старый хост его не читает: PROTO не растёт.
+const IF_TOUCH: int = 64
 ## Эпоха поправки в флагах OWN (биты 5–6).
 const OF_EPOCH_SHIFT: int = 5
 ## Счётчики нажатий пакета ввода по порядку (presses_get i): E, Q, V, G.

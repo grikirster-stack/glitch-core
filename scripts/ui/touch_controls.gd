@@ -204,6 +204,13 @@ var _world_cell: Vector2i = NO_CELL
 var _world_loose: bool = true
 ## Постройка по этому касанию сделана — ждём, пока палец уйдёт на другую клетку.
 var _world_spent: bool = false
+## Тап по клетке призрака схемы сам включил «строить» (в лапе было не то): блок не
+## встал — режим возвращается к «копать», иначе следующий тап по породе молчал бы.
+var _ghost_armed: bool = false
+## Забор плашкой у клиента сети: столько кадров держим X шва над клеткой _x_cell —
+## машину снимает прокси на хосте, сам клиент её снять не может.
+var _x_pulse: int = 0
+var _x_cell: Vector2i = NO_CELL
 ## Кадров до того, как палец по миру начнёт работать (PINCH_WAIT).
 var _world_wait: int = 0
 ## Короткий тап отпущен до конца ожидания: столько кадров он ещё работает по _world_screen.
@@ -778,6 +785,7 @@ func _finger_down(index: int, pos: Vector2) -> bool:
 		# Взял блок или машину — строим, остальное — копаем (#149).
 		var st: ItemStack = inv.selected_stack()
 		build_mode = not st.is_empty() and DB.item_place(st.id) != ""
+		_ghost_armed = false   # режим выбрал сам игрок
 		_fingers[index] = {"kind": "hotbar", "id": ""}
 		return true
 	if _world_finger >= 0 and _pinch_a < 0 and _zoom() != null:
@@ -794,6 +802,7 @@ func _finger_down(index: int, pos: Vector2) -> bool:
 		_world_aim_reset(pos)
 		aim_cell = NO_CELL   # новый тап не наследует клетку прошлого забора
 		_fingers[index] = {"kind": "world", "id": ""}
+		_ghost_tap()
 	else:
 		_fingers[index] = {"kind": "none", "id": ""}
 	return false
@@ -818,9 +827,9 @@ func _finger_up(index: int) -> bool:
 			# одинаково ставят один раз. Копка идёт, пока палец держит клетку,
 			# и на отпускании не повторяется. Щипок уже снял этот палец.
 			if build_mode and not _world_spent:
-				_world_ghost = PULSE_FRAMES
+				_world_ghost = _tap_frames()
 			elif _world_wait > 0 and not build_mode:
-				_world_ghost = PULSE_FRAMES   # короткий тап копки: отработает и отпущенный
+				_world_ghost = _tap_frames()   # короткий тап копки: отработает и отпущенный
 			_world_wait = 0
 			if _world_ghost <= 0:
 				aim_cell = NO_CELL
@@ -850,6 +859,35 @@ func _finger_move(index: int, pos: Vector2) -> bool:
 	return kind == "stick" or kind == "btn" or kind == "hotbar" or kind == "pinch" or kind == "hud"
 
 
+## Сколько кадров отпущенный тап держит кнопку шва. У клиента сети — на кадр дольше:
+## пакет ввода уходит через кадр, и три кадра нередко попадали в один-единственный пакет —
+## потерялся он в сети, пропал и тап.
+func _tap_frames() -> int:
+	return PULSE_FRAMES + 1 if Net.is_client() else PULSE_FRAMES
+
+
+## Палец встал на свободную клетку призрака схемы: это «поставь сюда блок», в каком бы
+## режиме ни была кнопка «копать/строить» и что бы ни лежало в лапе. Нужный блок берёт
+## сам герой (Player._ghost_step); нет его — он же скажет, чего не хватает.
+func _ghost_tap() -> void:
+	var e: Dictionary = GhostPlan.cell_entry(_world_cell)
+	if e.is_empty() or bool(e["done"]) or bool(e["busy"]) or build_mode:
+		return
+	build_mode = true
+	_ghost_armed = true
+
+
+## Стройку включил призрак, а в лапе больше нечего ставить (блок не нашёлся или стопка
+## кончилась) — режим обратно в «копать». Пока в лапе блоки схемы, «строить» остаётся.
+func _ghost_disarm(p: Player) -> void:
+	if not _ghost_armed:
+		return
+	var st: ItemStack = p.inv.selected_stack()
+	if st.is_empty() or DB.item_place(st.id) == "":
+		build_mode = false
+		_ghost_armed = false
+
+
 ## Палец по миру встал на новую клетку: допуск снова действует, постройка снова можно.
 func _world_aim_reset(pos: Vector2) -> void:
 	_world_cell = World.world_to_cell(world_point(pos))
@@ -876,6 +914,7 @@ func _press(id: String) -> void:
 			run_latched = not run_latched
 		"build":
 			build_mode = not build_mode
+			_ghost_armed = false   # режим выбрал сам игрок
 		_:
 			_btn_hold[id] = int(_btn_hold.get(id, 0)) + 1
 			_btn_pulse[id] = PULSE_FRAMES
@@ -962,9 +1001,19 @@ func _physics_process(delta: float) -> void:
 	_keys[KEY_F] = _shown("fw", blocking) and held("fw")
 	for id in _btn_pulse:
 		_btn_pulse[id] = maxi(0, int(_btn_pulse[id]) - 1)
+	# Забор плашкой в сети: X шва над клеткой машины — пакет ввода донесёт его до хоста.
+	_keys[KEY_X] = _x_pulse > 0
+	if _x_pulse > 0:
+		_x_pulse -= 1
+		_mbtn[MOUSE_BUTTON_LEFT] = false
+		_mbtn[MOUSE_BUTTON_RIGHT] = false
+		p.touch_input["mouse_buttons"] = _mbtn
+		p.touch_input["mouse"] = World.cell_to_world(_x_cell)
+		return
 	# Пока палец на экране, кнопки мыши — только наши: эмулированный клик
 	# под джойстиком или кнопкой мир не копает.
 	if _fingers.is_empty() and _world_ghost <= 0:
+		_ghost_disarm(p)
 		p.touch_input.erase("mouse_buttons")
 		p.touch_input.erase("mouse")
 		return
@@ -1152,6 +1201,12 @@ func _pickup_from_plate() -> void:
 		cell = _nearest_pickup(p)
 	if cell.x < 0:
 		return
+	# Клиент сети машину сам не снимает (снос — событие хоста): раньше тап по плашке
+	# у него молча ничего не делал. Шлём хосту X над этой клеткой, как с клавиатуры.
+	if p.net_role == Player.NetRole.OWNER:
+		_x_cell = cell
+		_x_pulse = _tap_frames()
+		return
 	p._try_pickup(cell)
 
 
@@ -1185,6 +1240,11 @@ func place_target(p: Player, tap: Vector2) -> Dictionary:
 	# Гондола (канатка): клетка под пальцем — у опоры с канатом её и повесят.
 	if DB.item_place(p.inv.selected_stack().id).begins_with("gondola:"):
 		return _cell_target(c) if _in_reach(from, c) else {}
+	# Клетка призрака схемы — ровно она: далеко или занято — герой скажет почему. Раньше
+	# тап по дальнему призраку ставил блок в последнюю свободную клетку по лучу —
+	# рядом с котиком, не там, где нарисовано.
+	if not GhostPlan.cell_entry(c).is_empty():
+		return _cell_target(c)
 	if _in_reach(from, c):
 		var m = World.machines.get(c)
 		if (m != null and m.can_turn) or p.can_place_at(c):
@@ -1229,7 +1289,8 @@ func _ray(from: Vector2, to: Vector2, p: Player) -> Vector2i:
 		var solid: bool = tid != IDs.T.AIR and not DB.is_liquid(tid)
 		if solid or World.machines.has(c):
 			break
-		if _in_reach(from, c) and p.can_place_at(c):
+		# В клетку призрака схемы луч блок не кладёт: туда ставят тапом по ней самой.
+		if _in_reach(from, c) and p.can_place_at(c) and GhostPlan.cell_entry(c).is_empty():
 			last_free = c
 	return last_free
 

@@ -27,6 +27,12 @@ const CAPTURE_DOWN: int = 2
 const CAPTURE_MAX: int = 64
 const CHECK_SEC: float = 0.15
 const DONE_LINGER: float = 1.6
+## Через сколько секунд после «Схема собрана» призрак смотрит на огоньки: последний
+## блок только что встал и ещё не знает, светит ли на него солнце.
+const TIP_AFTER: float = 0.6
+## Свободное место призрак ищет рядом: столько клеток дальше по ходу и столько рядов выше.
+const FIT_AHEAD: int = 8
+const FIT_UP: int = 3
 
 ## Текущий призрак этого процесса (один на игрока).
 static var active: GhostPlan = null
@@ -36,9 +42,12 @@ static var completed: int = 0
 var title: String = ""
 ## Клетки: {c, item, kind, tiles, dir, mode, done}.
 var cells: Array = []
+## Клетка мира → её запись в cells: рука героя и палец спрашивают призрак каждый тап.
+var _by_cell: Dictionary = {}
 var _check_t: float = 0.0
 var _pulse: float = 0.0
 var _done_t: float = -1.0
+var _tipped: bool = false
 
 
 ## Поставить призрак схемы s так, чтобы её левый нижний угол был в клетке anchor
@@ -57,6 +66,8 @@ static func start(s: Dictionary, anchor: Vector2i) -> GhostPlan:
 			continue   # угощение и прочее, что не ставится (яблоко в «Автомате»)
 		g.cells.append({"c": anchor + Vector2i(int(c[0]), int(c[1]) - (rows - 1)), "item": item, "kind": kind,
 				"dir": int(c[4]) if c.size() > 4 else -1, "mode": int(c[5]) if c.size() > 5 else -1, "done": false})
+	for e in g.cells:
+		g._by_cell[e["c"]] = e
 	g.z_index = 40
 	World.add_world_node(g)
 	active = g
@@ -64,16 +75,68 @@ static func start(s: Dictionary, anchor: Vector2i) -> GhostPlan:
 	return g
 
 
-## Где встанет призрак: перед котиком, в ту сторону, куда он смотрит, на его полу.
+## Где встанет призрак: перед котиком, в ту сторону, куда он смотрит, на его полу. Там
+## занято (постройки базы, склон, чужие блоки) — рядом ищется свободное место: дальше по
+## ходу, выше, потом с другой стороны. Раньше призрак вставал прямо поверх построек: у
+## базы больше половины клеток были «заняты», и собрать схему было нельзя. Совсем тесно —
+## туда, где мешает меньше всего. Недостроенная такая же схема рядом (два и больше блоков
+## на своих местах) притягивает призрак к себе: стройку можно продолжить.
 static func anchor_for(p, s: Dictionary) -> Vector2i:
 	var cols: int = 1
 	for c in s.get("cells", []):
 		cols = maxi(cols, int(c[0]) + 1)
 	var feet: Vector2i = World.world_to_cell(p.global_position + Vector2(0.0, Player.SIZE.y * 0.5 - 2.0))
-	var facing: int = int(p.get("facing")) if p.get("facing") != null else 1
-	if facing >= 0:
-		return Vector2i(feet.x + 2, feet.y)
-	return Vector2i(feet.x - 2 - (cols - 1), feet.y)
+	var facing: int = 1 if p.get("facing") == null or int(p.get("facing")) >= 0 else -1
+	var best: Vector2i = _anchor_at(feet, facing, cols, 0, 0)
+	var best_cost: int = 1 << 30
+	for side in [facing, -facing]:
+		for up in FIT_UP + 1:
+			for ahead in FIT_AHEAD + 1:
+				var a: Vector2i = _anchor_at(feet, side, cols, ahead, up)
+				var got: Vector2i = fit(s, a)
+				var cost: int = got.x * 1000 + ahead * 2 + up * 5 + (0 if side == facing else 7)
+				if got.y >= 2:
+					cost -= got.y * 100
+				if cost < best_cost:
+					best_cost = cost
+					best = a
+	return best
+
+
+static func _anchor_at(feet: Vector2i, side: int, cols: int, ahead: int, up: int) -> Vector2i:
+	if side >= 0:
+		return Vector2i(feet.x + 2 + ahead, feet.y - up)
+	return Vector2i(feet.x - 2 - ahead - (cols - 1), feet.y - up)
+
+
+## Как схема s ляжет левым нижним углом в anchor: (сколько клеток заняты чужим,
+## сколько блоков схемы уже стоят на своих местах).
+static func fit(s: Dictionary, anchor: Vector2i) -> Vector2i:
+	var rows: int = 1
+	for c in s.get("cells", []):
+		rows = maxi(rows, int(c[1]) + 1)
+	var busy: int = 0
+	var same: int = 0
+	for c in s.get("cells", []):
+		var item: int = int(c[2])
+		var kind: String = kind_of(item)
+		if kind == "" and not TILE_ITEMS.has(item):
+			continue
+		var at: Vector2i = anchor + Vector2i(int(c[0]), int(c[1]) - (rows - 1))
+		if not World.in_bounds(at.x, at.y):
+			busy += 1
+			continue
+		var tid: int = World.get_tile(at.x, at.y)
+		if World.machines.has(at):
+			if String(World.machines[at].kind) == kind:
+				same += 1
+			else:
+				busy += 1
+		elif TILE_ITEMS.has(item) and (TILE_ITEMS[item] as Array).has(tid):
+			same += 1
+		elif tid != IDs.T.AIR and not DB.is_liquid(tid):
+			busy += 1
+	return Vector2i(busy, same)
 
 
 static func stop() -> void:
@@ -101,7 +164,43 @@ func _blocked(e: Dictionary) -> bool:
 	var c: Vector2i = e["c"]
 	if World.machines.has(c):
 		return String(World.machines[c].kind) != String(e["kind"])
-	return World.get_tile(c.x, c.y) != IDs.T.AIR and not TILE_ITEMS.has(int(e["item"]))
+	# Вода и лава не мешают: блок ставится и в них (Player.place_denial).
+	var tid: int = World.get_tile(c.x, c.y)
+	return tid != IDs.T.AIR and not DB.is_liquid(tid) and not TILE_ITEMS.has(int(e["item"]))
+
+
+## Клетка c живого призрака: её запись и «занята» ли она чужим — {item, kind, done, busy}.
+## {} — призрака нет или клетка не его. Спрашивают рука героя (Player._ghost_input) и
+## палец (TouchControls): какой блок сюда нужен и можно ли его ставить.
+static func cell_entry(c: Vector2i) -> Dictionary:
+	if active == null or not is_instance_valid(active):
+		return {}
+	var e = active._by_cell.get(c)
+	if e == null:
+		return {}
+	return {"item": int(e["item"]), "kind": String(e["kind"]), "done": bool(e["done"]),
+			"busy": not bool(e["done"]) and active._blocked(e)}
+
+
+## Каких блоков схемы s не хватает в рюкзаке inv: предмет → сколько (с учётом того, что
+## уже стоит в клетках живого призрака).
+static func missing(s: Dictionary, inv) -> Dictionary:
+	var need: Dictionary = {}
+	for c in s.get("cells", []):
+		var item: int = int(c[2])
+		if kind_of(item) == "" and not TILE_ITEMS.has(item):
+			continue
+		need[item] = int(need.get(item, 0)) + 1
+	if active != null and is_instance_valid(active):
+		for e in active.cells:
+			if bool(e["done"]) and need.has(int(e["item"])):
+				need[int(e["item"])] = int(need[int(e["item"])]) - 1
+	var out: Dictionary = {}
+	for item in need:
+		var lack: int = int(need[item]) - int(inv.count_of(int(item)))
+		if lack > 0:
+			out[int(item)] = lack
+	return out
 
 
 ## Сколько клеток ещё ждут блока.
@@ -117,6 +216,11 @@ func _process(delta: float) -> void:
 	_pulse += delta
 	if _done_t >= 0.0:
 		_done_t += delta
+		if _done_t > TIP_AFTER and not _tipped:
+			_tipped = true
+			var tip: String = fuel_tip()
+			if tip != "":
+				Game.notify(tip, Color(1.0, 0.86, 0.45), IDs.I.COAL)
 		if _done_t > DONE_LINGER:
 			if active == self:
 				active = null
@@ -155,6 +259,27 @@ func _check() -> void:
 		var at: Vector2 = World.cell_to_world(cells[0]["c"]) + Vector2(0.0, -48.0)
 		if UI.fireworks != null and is_instance_valid(UI.fireworks):
 			UI.fireworks.burst(at, randi() & 0xFF)
+
+
+## Чего не хватает огонькам собранной схемы ("" — всё горит и запас есть). Схема без
+## огня «мертва», а почему — не видно: ночью и под крышей огоньку нужен уголь.
+func fuel_tip() -> String:
+	var dark: int = 0
+	var sun_only: int = 0
+	for e in cells:
+		var m = World.machines.get(e["c"])
+		if not (m is Ember):
+			continue
+		var em: Ember = m
+		if not em.lit():
+			dark += 1
+		elif Net.is_authority() and em.coal <= 0 and em.burn_left <= 0.0:
+			sun_only += 1
+	if dark > 0:
+		return "Огонёк не горит — схема ждёт. Возьми уголь в лапу и нажми E у огонька"
+	if sun_only > 0:
+		return "Огонёк горит от солнца. На ночь и под крышей дай ему уголь: уголь в лапу и E"
+	return ""
 
 
 ## Настроить постройку в клетке c как на схеме: направление dir и режим mode (−1 — не
@@ -252,7 +377,7 @@ static func capture(center: Vector2i, by: String) -> Dictionary:
 					break
 	return {"title": "", "line": "Схема котика %s: %d блоков." % [by, found.size()], "cells": found,
 			"beams": beams, "by": by,
-			"steps": ["Поставь блоки в призраки — они сами повернутся и настроятся.",
+			"steps": ["Нажимай на призраки — нужный блок встанет и настроится сам.",
 				"Огоньку нужен уголь или солнце.", "Нажми, включи, наступи — и смотри, что будет."]}
 
 
@@ -291,8 +416,9 @@ static func mode_of(m) -> int:
 
 func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
-	var a: float = 0.45 + 0.15 * sin(_pulse * 4.0)
+	var a: float = 0.72 + 0.14 * sin(_pulse * 4.0)
 	var fade: float = 1.0 if _done_t < 0.0 else clampf(1.0 - _done_t / DONE_LINGER, 0.0, 1.0)
+	var busy_n: int = 0
 	for e in cells:
 		if bool(e["done"]):
 			continue
@@ -300,11 +426,14 @@ func _draw() -> void:
 		var at: Vector2 = World.cell_to_world(c)
 		var r: Rect2 = Rect2(at - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
 		var blocked: bool = _blocked(e)
-		var edge: Color = Color(1.0, 0.45, 0.4, 0.9) if blocked else Color(0.7, 0.95, 1.0, a + 0.25)
-		draw_rect(r, Color(0.6, 0.85, 1.0, 0.12 * fade))
+		if blocked:
+			busy_n += 1
+		var edge: Color = Color(1.0, 0.45, 0.4, 0.95) if blocked else Color(0.7, 0.95, 1.0, a + 0.2)
+		# Тёмная подложка: на светлом небе полупрозрачная иконка без неё терялась.
+		draw_rect(r, (Color(0.35, 0.05, 0.05, 0.4) if blocked else Color(0.04, 0.1, 0.18, 0.42)) * Color(1, 1, 1, fade))
 		var tex: Texture2D = DB.item_texture(int(e["item"]))
 		if tex != null:
-			draw_texture_rect(tex, r.grow(-2.0), false, Color(1, 1, 1, a * fade))
+			draw_texture_rect(tex, r.grow(-2.0), false, Color(1, 1, 1, (0.35 if blocked else a) * fade))
 		# Пунктирная рамка: по 3 px через 2.
 		for k in 4:
 			var x0: float = r.position.x + float(k) * 4.0
@@ -316,10 +445,16 @@ func _draw() -> void:
 		# Стрелка направления для тех, у кого оно — сторона света (огонёк, раздатчик).
 		if int(e["dir"]) >= 0 and (e["kind"] == "Ember" or e["kind"] == "Dispenser" or e["kind"] == "Neuron"):
 			var dv: Vector2 = Vector2(Beams.DIR[int(e["dir"]) & 3])
-			draw_rect(Rect2(at + dv * 6.0 - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color(1.0, 0.86, 0.45, a + 0.3))
+			draw_rect(Rect2(at + dv * 6.0 - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color(1.0, 0.86, 0.45, a + 0.2))
 	if _done_t < 0.0 and not cells.is_empty():
 		var top: Vector2 = World.cell_to_world(cells[0]["c"])
 		for e in cells:
-			top.y = minf(top.y, World.cell_to_world(e["c"]).y)
-		draw_string(font, Vector2(top.x - 8.0, top.y - 14.0), "%s · осталось %d" % [title, pending()],
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.8, 0.95, 1.0, 0.9))
+			var w: Vector2 = World.cell_to_world(e["c"])
+			top = Vector2(minf(top.x, w.x), minf(top.y, w.y))
+		var line: String = "%s · осталось %d" % [title, pending()]
+		if busy_n > 0:
+			line += " · занято %d" % busy_n
+		# Обводка: надпись читается и на светлом небе, и на тёмной породе.
+		var where: Vector2 = Vector2(top.x - 8.0, top.y - 13.0)
+		draw_string_outline(font, where, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color(0.03, 0.06, 0.1, 0.9))
+		draw_string(font, where, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.85, 0.97, 1.0))

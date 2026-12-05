@@ -448,9 +448,17 @@ func press(id: String) -> void:
 			if p == null or not is_instance_valid(p):
 				return
 			var s: Dictionary = cur["s"]
-			GhostPlan.start(s, GhostPlan.anchor_for(p, s))
+			var ghost: GhostPlan = GhostPlan.start(s, GhostPlan.anchor_for(p, s))
 			close()
-			_say("Призрак схемы «%s» — перед тобой. Ставь блоки в призраки: повернутся сами!" % String(s["title"]))
+			_say("Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!"
+					% String(s["title"]))
+			# Чего не хватает и что мешает — сразу, а не красными рамками без слов.
+			var lack: String = lack_text(GhostPlan.missing(s, p.inv))
+			if lack != "":
+				Game.notify("Для схемы не хватает: %s" % lack, Color(1.0, 0.86, 0.45))
+			if ghost.blocked() > 0:
+				Game.notify("Призраку тесно: красные клетки заняты (%d). Освободи их или встань на свободное место"
+						% ghost.blocked(), Color(1.0, 0.75, 0.55))
 		"stop":
 			GhostPlan.stop()
 			_say("Призрак убран.")
@@ -468,6 +476,17 @@ func press(id: String) -> void:
 			_say("Схема удалена.")
 	_reveal()
 	queue_redraw()
+
+
+## «Пианино ×2, задержка» — список недостающих блоков (предмет → сколько) одной строкой.
+static func lack_text(lack: Dictionary) -> String:
+	var ids: Array = lack.keys()
+	ids.sort()
+	var parts: PackedStringArray = []
+	for id in ids:
+		var name: String = DB.item_name(int(id)).to_lower()
+		parts.append(name if int(lack[id]) == 1 else "%s ×%d" % [name, int(lack[id])])
+	return ", ".join(parts)
 
 
 ## «Запомнить мою схему»: блоки логики вокруг котика — новая страница «Моя схема N».

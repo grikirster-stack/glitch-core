@@ -140,6 +140,8 @@ const HINT_PICKUP: String = "[X] — забрать: %s"
 const HINT_PICKUP_BURNER: String = "[X] — забрать горелку · [E] — рубильник"
 ## После забора предмет в руке: куда его ставить. Ставит ПКМ, не ЛКМ.
 const HINT_PLACE: String = "ПКМ — поставить"
+## Курсор на свободной клетке призрака схемы: ПКМ сам возьмёт нужный блок.
+const HINT_GHOST: String = "ПКМ — поставить по схеме: %s"
 const TOUCH_PICKUP_BURNER: String = "Забрать горелку"
 const TOUCH_PLACE: String = "Тапни клетку — поставить"
 const TOUCH_BURNER_FUEL: String = "Забрать · Тап — топка"
@@ -180,7 +182,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_BED: "Тап E — поспать на лежанке",
 	HINT_FOUNTAIN: "Тап E — попить · с цветком — желание",
 	HINT_FOUNTAIN_WISH: "Тап E — бросить цветок: желание",
-	HINT_BED_PICKUP: "Тап E — поспать на лежанке",
+	HINT_BED_PICKUP: TOUCH_BED_PICKUP,
 	HINT_TIRED: "Котик устал — пора спать: лежанка или домик",
 	HINT_SHAPE: "Тапни снег — сменить форму: горка, полублок",
 	HINT_SHAPE_SNOW: "Шейпер лепит снег: тапни снежный блок",
@@ -348,6 +350,9 @@ const HINT_FOUNTAIN_WISH: String = "[E] — бросить цветок в фо�
 ## Лежанка (усталость и сон).
 const HINT_BED: String = "[E] — поспать на лежанке"
 const HINT_BED_PICKUP: String = "[E] — поспать на лежанке · [X] — забрать"
+## Телефон: плашка забирает лежанку, спать — кнопка [E]. Раньше плашка у лежанки звала
+## только спать, и забрать её можно было лишь отойдя на две клетки и тапнув по ней.
+const TOUCH_BED_PICKUP: String = "Забрать лежанку · [E] — спать"
 const HINT_TIRED: String = "Котик устал — пора спать: лежанка [E] или домик"
 const HINT_SLEEPY: String = "Котик засыпает на ходу! Скорее на лежанку"
 ## Фейерверк в рюкзаке: в полёте — рывок, на земле с элитрами — взлёт, без элитр — салют.
@@ -750,6 +755,10 @@ func _touch_hint(text: String) -> String:
 		return "Забрать: " + text.substr("[X] — забрать: ".length())
 	if text.begins_with("ЛКМ — забрать: "):
 		return "Забрать: " + text.substr("ЛКМ — забрать: ".length())
+	# Призрак схемы: тап по нему сам ставит нужный блок.
+	var ghost_head: String = HINT_GHOST.substr(0, HINT_GHOST.find("%s"))
+	if text.begins_with(ghost_head):
+		return "Тапни призрак: " + text.substr(ghost_head.length())
 	# Доска склада: тап по плашке забирает, кнопка [E] открывает склад.
 	if text.begins_with("[E] — склад: "):
 		return TOUCH_STORAGE
@@ -1052,6 +1061,11 @@ func _pickup_line(m) -> String:
 func _place_hint() -> String:
 	if player == null:
 		return ""
+	# Призрак схемы под курсором: что сюда встанет, что бы ни было в лапе.
+	var ghost: Dictionary = GhostPlan.cell_entry(player.building_cell)
+	if not ghost.is_empty() and not bool(ghost["done"]) and not bool(ghost["busy"]) \
+			and World.cell_to_world(player.building_cell).distance_to(player.global_position) <= Player.REACH:
+		return HINT_GHOST % DB.item_name(int(ghost["item"]))
 	var st: ItemStack = player.inv.selected_stack()
 	if not st.is_empty() and DB.item_food(st.id) > 0.0:
 		return HINT_EAT

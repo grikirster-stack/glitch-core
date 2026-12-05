@@ -4,6 +4,13 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## X — бит 12 маски ввода (KEY_BITS), не счётчик нажатий: фронт считает прокси
 ## по уровню бита. Клиент держит X у своей горелки; хост видит, что прокси снял
 ## машину и получил предмет. ЛКМ ту же клетку не снимает.
+##
+## Телефон клиента (отзыв: «сундук не получалось забрать обратно»): тап по плашке
+## «Забрать» раньше у клиента сети молча ничего не делал — машину снимает только хост.
+## Теперь плашка шлёт хосту тот же X над клеткой. Тап по сундуку с вещами: клиент сам
+## говорит, что его надо опустошить (пуст ли сундук, он знает от хоста). Про сенсорный
+## экран клиента хост знает по флагу ввода IF_TOUCH: его подсказки называют кнопки.
+## «Нажал и отпустил» одной пачкой пакетов в кадре хоста не теряется.
 
 const WAIT: float = 8.0
 
@@ -18,7 +25,13 @@ func run_host() -> void:
 	if p0 == null:
 		ok("прокси клиента есть", false)
 		await barrier("plan")
+		await barrier("lmb")
 		await barrier("held")
+		await barrier("again")
+		await barrier("tapped")
+		await barrier("chest")
+		await barrier("said")
+		await barrier("burst")
 		await barrier("done")
 		finish()
 		return
@@ -34,9 +47,57 @@ func run_host() -> void:
 		return not World.machines.has(cell) and p0.inv.count_of(IDs.I.BURNER) == had + 1, WAIT)
 	ok("хост: X клиента снял горелку и вернул предмет прокси", gone,
 			"машина %s, горелок %d → %d" % [World.machines.has(cell), had, p0.inv.count_of(IDs.I.BURNER)])
+	# Телефон: та же горелка, забор — тапом по плашке.
+	MachineBase.place_machine("Burner", cell)
+	var had2: int = p0.inv.count_of(IDs.I.BURNER)
+	await barrier("again")
+	await barrier("tapped")
+	var gone2: bool = await wait_until(func() -> bool:
+		return not World.machines.has(cell) and p0.inv.count_of(IDs.I.BURNER) == had2 + 1, WAIT)
+	ok("хост: тап клиента по плашке «Забрать» снял горелку", gone2,
+			"машина %s, горелок %d → %d" % [World.machines.has(cell), had2, p0.inv.count_of(IDs.I.BURNER)])
+	ok("хост: прокси знает, что клиент играет с телефона", p0.net_touch and p0.uses_touch())
+	# Сундук с вещами: его не забрать — клиенту говорят почему.
+	if World.machines.has(cell):
+		World.machines[cell].dismantle()
+	MachineBase.place_machine("Chest", cell)
+	var chest: Chest = World.machines.get(cell) as Chest
+	chest.receive_item(IDs.I.COAL, 2)
+	await barrier("chest")
+	await barrier("said")
+	ok("хост: сундук с вещами остался на месте", World.machines.get(cell) == chest and chest_count(chest, IDs.I.COAL) == 2)
+	chest.dismantle()
+	await _burst(p0, cell)
+	await barrier("burst")
 	await barrier("done")
 	share_clear(["plan"])
 	finish()
+
+
+## Тап пальца — один-два пакета ввода. Сеть доставила их пачкой: «нажата» и «отпущена»
+## в одном кадре хоста. Раньше второй пакет затирал первый, и тап пропадал. Пакеты
+## собраны здесь же и отданы приёмнику хоста подряд — как их отдаёт сеть.
+func _burst(p0: Player, cell: Vector2i) -> void:
+	MachineBase.place_machine("Burner", cell)
+	var had: int = p0.inv.count_of(IDs.I.BURNER)
+	await wait(0.3)
+	var st: Dictionary = np()._st[p0.peer_id]
+	var seq: int = (int(st["seq"]) + 1) & 0xFFFF
+	var press: Dictionary = {"seq": seq, "keys": 1 << NetCodec.BIT_X, "mouse": World.cell_to_world(cell),
+			"slot": p0.inv.selected, "presses": int(st["presses"]), "pos": p0.global_position, "vel": Vector2.ZERO,
+			"flags": ((int(st["epoch"]) & 3) << NetCodec.IF_EPOCH_SHIFT) | NetCodec.IF_ON_GROUND | NetCodec.IF_TOUCH}
+	var lift: Dictionary = press.duplicate()
+	lift["seq"] = (seq + 1) & 0xFFFF
+	lift["keys"] = 0
+	lift["mouse"] = p0.global_position + Vector2(260.0, 180.0)   # палец ушёл с плашки
+	np()._on_input(p0.peer_id, NetCodec.encode_input(press))
+	np()._on_input(p0.peer_id, NetCodec.encode_input(lift))
+	var gone: bool = await wait_until(func() -> bool:
+		return not World.machines.has(cell) and p0.inv.count_of(IDs.I.BURNER) == had + 1, 2.0)
+	ok("хост: «нажал и отпустил» одной пачкой в кадре — забор не теряется", gone,
+			"машина %s, горелок %d → %d" % [World.machines.has(cell), had, p0.inv.count_of(IDs.I.BURNER)])
+	if World.machines.has(cell):
+		World.machines[cell].dismantle()
 
 
 ## Горелка в воздухе у ног прокси, курсор клиента дотягивается.
@@ -68,6 +129,11 @@ func run_client(_i: int) -> void:
 		ok("c0: план клетки получен", false)
 		await barrier("lmb")
 		await barrier("held")
+		await barrier("again")
+		await barrier("tapped")
+		await barrier("chest")
+		await barrier("said")
+		await barrier("burst")
 		await barrier("done")
 		finish()
 		return
@@ -88,5 +154,72 @@ func run_client(_i: int) -> void:
 			"%d → %d" % [had, player.inv.count_of(IDs.I.BURNER)])
 	release(KEY_X)
 	await barrier("held")
+	await barrier("again")
+	await _touch_plate(cell)
+	await barrier("tapped")
+	await barrier("chest")
+	await _touch_chest(cell)
+	await barrier("said")
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	if tc != null:
+		tc.set_enabled(false)
+	await barrier("burst")
 	await barrier("done")
 	finish()
+
+
+## Телефон: тап по плашке «Забрать» у своей горелки. Шов сценария снят — ввод идёт
+## настоящими касаниями (Input.parse_input_event) через сенсорный слой.
+func _touch_plate(cell: Vector2i) -> void:
+	clear_input()
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	ok("c0: сенсорное управление на месте", tc != null)
+	if tc == null:
+		return
+	tc.set_enabled(true)
+	ok("c0: горелка снова стоит (пришла с хоста)", await wait_until(func() -> bool:
+		return World.machines.has(cell), WAIT))
+	var hud: HUD = UI.hud
+	var plate_ok: bool = await wait_until(func() -> bool:
+		return hud.pickup_plate_at(hud.layout_screen_rect("hint").get_center()), WAIT)
+	ok("c0: у своей горелки плашка «Забрать»", plate_ok, "«%s»" % hud._plate_text())
+	var had: int = player.inv.count_of(IDs.I.BURNER)
+	await _tap(3, hud.layout_screen_rect("hint").get_center())
+	var got: bool = await wait_until(func() -> bool:
+		return not World.machines.has(cell) and player.inv.count_of(IDs.I.BURNER) == had + 1, WAIT)
+	ok("c0: тап по плашке «Забрать» вернул горелку в рюкзак", got,
+			"машина %s, горелок %d → %d" % [World.machines.has(cell), had, player.inv.count_of(IDs.I.BURNER)])
+
+
+## Телефон: тап по сундуку с вещами — почему его не забрать (о вещах клиент знает от хоста).
+func _touch_chest(cell: Vector2i) -> void:
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	if tc == null:
+		return
+	ok("c0: сундук на месте горелки (пришёл с хоста)", await wait_until(func() -> bool:
+		return World.machines.get(cell) is Chest, WAIT))
+	tc.build_mode = false
+	player.inv.selected = empty_slot()
+	if player.camera != null:
+		player.camera.reset_smoothing()
+		player.camera.force_update_scroll()
+	await wait(0.3)
+	UI.hud.notes = []
+	var screen: Vector2 = get_viewport().get_canvas_transform() * World.cell_to_world(cell)
+	ok("c0: сундук на экране, не под кнопками", not UI.hud.covers_screen(screen) and tc.control_at(screen) == "",
+			str(screen))
+	await _tap(2, screen)
+	var said: bool = await wait_until(func() -> bool: return note_has("вынь всё") and note_has("над хотбаром"), WAIT)
+	ok("c0: тап по сундуку с вещами — «открой и вынь всё», словами телефона", said,
+			"«%s»" % (String(UI.hud.notes.back().get("text", "")) if not UI.hud.notes.is_empty() else ""))
+
+
+func _tap(index: int, pos: Vector2) -> void:
+	var e: InputEventScreenTouch = InputEventScreenTouch.new()
+	e.index = index
+	e.position = get_viewport().get_final_transform() * pos
+	for pressed in [true, false]:
+		e.pressed = pressed
+		Input.parse_input_event(e.duplicate())
+		await get_tree().physics_frame
+		await get_tree().physics_frame

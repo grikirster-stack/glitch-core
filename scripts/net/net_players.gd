@@ -170,7 +170,7 @@ func _on_peer_joined(id: int, info: Dictionary) -> void:
 		p.died.connect(_on_proxy_died.bind(p))
 		_st[id] = {"seq": -1, "keys": 0, "presses": 0, "mouse": p.global_position,
 			"last_ms": Time.get_ticks_msec(), "epoch": 0, "corr": false,
-			"applied": p.global_position, "inv_sum": -1, "pulse": {},
+			"applied": p.global_position, "inv_sum": -1, "pulse": {}, "edge": 0, "edge_mouse": p.global_position,
 			"rx": 0, "rej": 0, "corr_n": 0, "err": PackedFloat32Array()}
 	else:
 		_buf[id] = []
@@ -253,11 +253,19 @@ func _host_tick() -> void:
 func _apply_input(p: Player, st: Dictionary) -> void:
 	var mask: int = int(st["keys"]) if p.net_linked else 0
 	var pulse: Dictionary = st["pulse"]
+	var mouse: Vector2 = st["mouse"]
+	# Короткое нажатие (_edges_to_pulses), уже отпущенное следующим пакетом этого же
+	# кадра: один кадр «нажата» — там, где нажали.
+	var edge: int = int(st.get("edge", 0))
+	st["edge"] = 0
+	if p.net_linked and edge != 0 and (mask & edge) != edge:
+		mask |= edge
+		mouse = st["edge_mouse"]
 	# Тот же ввод, что кадр назад (игрок стоит или держит клавишу), и импульсов нет:
 	# словари шва не пересобираем — на сорок прокси это шестьдесят раз в секунду.
 	# Player шов только читает, так что прошлые словари годятся; меняется курсор.
 	if pulse.is_empty() and mask == int(st.get("mask_in", -1)) and is_same(p.test_input, st.get("shim")):
-		p.test_input["mouse"] = st["mouse"]
+		p.test_input["mouse"] = mouse
 		return
 	# После импульса кадр ещё собираем заново: клавиша должна вернуться к маске.
 	st["mask_in"] = mask if pulse.is_empty() else -1
@@ -272,7 +280,7 @@ func _apply_input(p: Player, st: Dictionary) -> void:
 			continue
 		keys[code] = bool(seq.pop_front())
 	p.net_window_open = p.net_linked and (mask & (1 << NetCodec.BIT_WINDOW)) != 0
-	p.test_input = {"keys": keys, "mouse": st["mouse"], "mouse_buttons": inp["mouse_buttons"]}
+	p.test_input = {"keys": keys, "mouse": mouse, "mouse_buttons": inp["mouse_buttons"]}
 	st["shim"] = p.test_input
 
 
@@ -290,6 +298,7 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 		if steps <= 0:
 			return               # устаревший пакет
 		_presses_to_pulses(st, int(d["presses"]))
+		_edges_to_pulses(st, int(d["keys"]), d["mouse"])
 	st["seq"] = int(d["seq"])
 	st["keys"] = int(d["keys"])
 	st["presses"] = int(d["presses"])
@@ -298,6 +307,7 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 	st["rx"] = int(st["rx"]) + 1
 	p.inv.selected = clampi(int(d["slot"]), 0, p.inv.hotbar_size - 1)
 	var flags: int = int(d["flags"])
+	p.net_touch = (flags & NetCodec.IF_TOUCH) != 0
 	if p.dead:
 		return                   # мёртвый стоит, позиция владельца не важна
 	var pos: Vector2 = d["pos"]
@@ -349,6 +359,23 @@ func _presses_to_pulses(st: Dictionary, presses: int) -> void:
 		var code: int = int(NetCodec.PRESS_KEYS[i])
 		var was: bool = (old_keys & (1 << NetCodec.key_bit(code))) != 0
 		st["pulse"][code] = [false, true] if was else [true]
+
+
+## Биты уровня, у которых важно каждое нажатие: ЛКМ, ПКМ и X (забор постройки).
+const EDGE_MASK: int = (1 << NetCodec.BIT_LMB) | (1 << NetCodec.BIT_RMB) | (1 << NetCodec.BIT_X)
+
+
+## Тап пальца держит кнопку три-четыре кадра — это один-два пакета ввода. Пришли они
+## пачкой в один кадр хоста вместе со следующим, «отпущенным» (джиттер сети, заминка
+## сервера), — последний пакет затирал нажатие: тап по клетке или по плашке «Забрать»
+## пропадал без следа. Каждый фронт «0 → 1» между соседними пакетами — хотя бы один
+## кадр «нажата» у прокси, с курсором того пакета.
+func _edges_to_pulses(st: Dictionary, mask: int, mouse: Vector2) -> void:
+	var rose: int = mask & ~int(st["keys"]) & EDGE_MASK
+	if rose == 0:
+		return
+	st["edge"] = int(st.get("edge", 0)) | rose
+	st["edge_mouse"] = mouse
 
 
 ## Жёсткая поправка: владелец встаёт туда, где прокси на хосте.
@@ -449,6 +476,8 @@ func _client_tick() -> void:
 			flags |= NetCodec.IF_GLIDE
 		if own.riding >= 0:
 			flags |= NetCodec.IF_RIDE
+		if UI.touch_on:
+			flags |= NetCodec.IF_TOUCH
 		Net.send(NetCodec.Msg.INPUT, NetCodec.encode_input({"seq": _seq,
 			"keys": NetCodec.keys_mask(keys, s["buttons"], UI.blocking()), "mouse": s["mouse"],
 			"slot": own.inv.selected, "presses": _presses, "pos": own.global_position,
