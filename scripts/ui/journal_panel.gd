@@ -13,6 +13,11 @@ extends Control
 ##
 ## Окно занимает весь экран (UI.place_window). Пять блоков — главы, текст главы, записки,
 ## чертежи, кто есть кто — раскладываются под экран: лёжа тремя колонками, стоя — одной.
+##
+## Вторая страница — «Находки» (кнопка в шапке): сетка всех предметов игры и карточка
+## выбранного. Что побывало в рюкзаке героя — с иконкой, именем, строкой «что это и зачем»,
+## «где взять» и «нужен для» (ItemNotes); остальное — тёмный силуэт, «???» и подсказка, где
+## искать. Так у ребёнка есть и справочник, и коллекция: «найдено 24 из 86».
 ## Открытая панель блокирует ввод в мир так же, как инвентарь (`UI.blocking()`).
 
 ## Наименьшая раскладка: ПК, телефон лёжа (ниже — зато крупнее), экран стоя.
@@ -45,6 +50,26 @@ const NOTE_H: float = 38.0
 const C_HEAD: Color = Color(0.85, 0.8, 0.6)
 const C_GOLD: Color = Color(0.95, 0.9, 0.72)
 const C_FRAME: Color = Color(0.75, 0.68, 0.45, 0.8)
+
+## Страницы журнала: дневник Первой семёрки и «Находки» — все предметы, что уже побывали
+## в рюкзаке, со строкой «что это и зачем» и «где взять» (ItemNotes).
+const PAGE_DIARY: String = "diary"
+const PAGE_FINDS: String = "finds"
+## Клетка сетки находок: у пальца крупнее.
+const FIND_CELL: float = 44.0
+const FIND_CELL_TOUCH: float = 54.0
+## Иконка в карточке предмета: 16 px × 3.
+const FIND_ICON: float = 48.0
+
+## Какая страница открыта. Журнал помнит её до конца игры.
+var page: String = PAGE_DIARY
+## Выбранный предмет «Находок» (id) или -1 — первый найденный.
+var finds_sel: int = -1
+## На сколько рядов сетка находок пролистана.
+var finds_scroll: int = 0
+var _cell: float = FIND_CELL
+var _cols: int = 1
+var _grid_rows: int = 1
 
 ## Выбранная глава (номер 0..8) или -1 — ничего не прочитано.
 var selected: int = -1
@@ -109,7 +134,7 @@ func chapter_label(i: int) -> String:
 ## Разложить блоки под нынешний экран. Считается заново, когда сменились размер окна,
 ## способ управления, выбранная глава или число чертежей.
 func _layout() -> void:
-	var key: Array = [size, scale.x * UI.ui_scale, UI.touch_on, selected, Game.blueprints.size()]
+	var key: Array = [size, scale.x * UI.ui_scale, UI.touch_on, selected, Game.blueprints.size(), page, finds_sel]
 	if key == _lay_key:
 		return
 	_lay_key = key
@@ -121,6 +146,9 @@ func _layout() -> void:
 	var o: Vector2 = _pr.position
 	var top: float = o.y + (58.0 if touch else 46.0)
 	var bottom: float = o.y + _pr.size.y - 28.0
+	if page == PAGE_FINDS:
+		_layout_finds(top, bottom)
+		return
 	_row_ch = 32.0 if touch else 24.0
 	var ch_h: float = HEAD + Lore.chapter_count() * _row_ch
 	var crew_h: float = HEAD + Lore.crew.size() * CREW_ROW
@@ -180,6 +208,101 @@ func _layout() -> void:
 	if n > _bp_rows:
 		_bp_rows = maxi(1, int(floor((bp.size.y - HEAD - 18.0) / _bp_row)))   # строка «ещё N»
 	bp_scroll = clampi(bp_scroll, 0, _bp_max_scroll())
+
+
+## «Находки»: сетка предметов и карточка выбранного. Лёжа — сетка слева, карточка справа;
+## стоя — сетка сверху, карточка под ней. Сетка листается рядами, если все не помещаются.
+func _layout_finds(top: float, bottom: float) -> void:
+	var o: Vector2 = _pr.position
+	var n: int = ItemNotes.collection().size()
+	_cell = FIND_CELL_TOUCH if UI.touch_on else FIND_CELL
+	_blk = {}
+	var x: float = o.x + 16.0
+	var w: float = _pr.size.x - 32.0
+	var h: float = bottom - top
+	if _tall:
+		_cols = maxi(1, int(floor(w / _cell)))
+		var need: int = int(ceil(float(n) / float(_cols)))
+		_grid_rows = clampi(int(floor(h * 0.56 / _cell)), 1, need)
+		_blk["grid"] = Rect2(x, top, float(_cols) * _cell, float(_grid_rows) * _cell)
+		var cy: float = top + float(_grid_rows) * _cell + 26.0
+		_blk["card"] = Rect2(x, cy, w, maxf(0.0, bottom - cy))
+	else:
+		var grid_w: float = floorf(w * 0.56)
+		_cols = maxi(1, int(floor(grid_w / _cell)))
+		var need2: int = int(ceil(float(n) / float(_cols)))
+		# Под сеткой — строка «ещё N — листай», когда ряды не помещаются.
+		_grid_rows = maxi(1, int(floor(h / _cell)))
+		if need2 > _grid_rows:
+			_grid_rows = maxi(1, int(floor((h - 20.0) / _cell)))
+		_grid_rows = mini(_grid_rows, need2)
+		_blk["grid"] = Rect2(x, top, float(_cols) * _cell, float(_grid_rows) * _cell)
+		var cx: float = x + float(_cols) * _cell + COL_GAP
+		_blk["card"] = Rect2(cx, top, o.x + _pr.size.x - 16.0 - cx, h)
+	finds_scroll = clampi(finds_scroll, 0, _finds_max_scroll())
+
+
+## Рюкзак героя, по которому видно, что уже найдено (null — героя нет).
+func _finds_inv():
+	var p = UI.player
+	return p.inv if p != null and is_instance_valid(p) else null
+
+
+## Побывал ли предмет в рюкзаке.
+func find_seen(id: int) -> bool:
+	var inv = _finds_inv()
+	return inv != null and bool(inv.has_seen(id))
+
+
+## Сколько предметов найдено.
+func finds_count() -> int:
+	var n: int = 0
+	for id in ItemNotes.collection():
+		if find_seen(int(id)):
+			n += 1
+	return n
+
+
+## Предмет, который показывает карточка: выбранный, иначе первый найденный, иначе первый.
+func find_shown() -> int:
+	var all: Array = ItemNotes.collection()
+	if all.has(finds_sel):
+		return finds_sel
+	for id in all:
+		if find_seen(int(id)):
+			return int(id)
+	return int(all[0]) if not all.is_empty() else -1
+
+
+func _finds_max_scroll() -> int:
+	var need: int = int(ceil(float(ItemNotes.collection().size()) / float(maxi(1, _cols))))
+	return maxi(0, need - _grid_rows)
+
+
+## Клетка сетки для предмета с номером k в списке находок; пролистана за край — пустая.
+func find_rect(k: int) -> Rect2:
+	var g: Rect2 = _block("grid")
+	var row: int = int(k / _cols) - finds_scroll
+	if row < 0 or row >= _grid_rows:
+		return Rect2()
+	return Rect2(g.position + Vector2(float(k % _cols) * _cell, float(row) * _cell), Vector2(_cell - 4.0, _cell - 4.0))
+
+
+## Открыть «Находки» на предмете id (−1 — как были) или вернуться в дневник.
+func show_page(p_page: String, id: int = -1) -> void:
+	page = p_page if p_page == PAGE_FINDS else PAGE_DIARY
+	if page == PAGE_FINDS and id >= 0:
+		finds_sel = id
+		var k: int = ItemNotes.collection().find(id)
+		_layout()
+		if k >= 0:
+			var row: int = int(k / _cols)
+			if row < finds_scroll:
+				finds_scroll = row
+			elif row >= finds_scroll + _grid_rows:
+				finds_scroll = row - _grid_rows + 1
+			finds_scroll = clampi(finds_scroll, 0, _finds_max_scroll())
+	queue_redraw()
 
 
 func _line_h() -> float:
@@ -243,6 +366,12 @@ func _schemes_rect() -> Rect2:
 	return Rect2(Vector2(_close_rect().position.x - 8.0 - s.x, _close_rect().position.y), s)
 
 
+## Кнопка страницы: в дневнике — «Находки», в находках — «‹ Дневник».
+func _page_rect() -> Rect2:
+	var s: Vector2 = Vector2(128.0, 44.0) if UI.touch_on else Vector2(112.0, 30.0)
+	return Rect2(Vector2(_schemes_rect().position.x - 8.0 - s.x, _close_rect().position.y), s)
+
+
 # ---------------------------------------------------------------- ВВОД
 
 func _gui_input(event: InputEvent) -> void:
@@ -270,8 +399,13 @@ func _gui_input(event: InputEvent) -> void:
 			_scroll_at(drag.position, step)
 
 
-## Прокрутка: над чертежами — их список, в остальном окне — записки.
+## Прокрутка: над чертежами — их список, в остальном окне — записки. В «Находках» — сетка.
 func _scroll_at(pos: Vector2, step: int) -> void:
+	if page == PAGE_FINDS:
+		_layout()
+		finds_scroll = clampi(finds_scroll + step, 0, _finds_max_scroll())
+		queue_redraw()
+		return
 	if _block("bp").has_point(pos) and _bp_max_scroll() > 0:
 		bp_scroll = clampi(bp_scroll + step, 0, _bp_max_scroll())
 	else:
@@ -285,6 +419,17 @@ func _click(pos: Vector2) -> void:
 		return
 	if _schemes_rect().has_point(pos):
 		UI.toggle_schemes()
+		return
+	if _page_rect().has_point(pos):
+		show_page(PAGE_DIARY if page == PAGE_FINDS else PAGE_FINDS)
+		return
+	if page == PAGE_FINDS:
+		var all: Array = ItemNotes.collection()
+		for k in all.size():
+			if find_rect(k).has_point(pos):
+				finds_sel = int(all[k])
+				queue_redraw()
+				return
 		return
 	for i in Lore.chapter_count():
 		if _chapter_rect(i).has_point(pos) and Tech.is_chapter_read(i):
@@ -304,15 +449,19 @@ func _draw() -> void:
 	draw_rect(_pr, Color(0.06, 0.07, 0.09, 1.0))
 	draw_rect(_pr, C_FRAME, false, 2.0)
 	var sr: Rect2 = _schemes_rect()
-	var title: String = "ДНЕВНИК %s" % Lore.CREW_NAME_GEN.to_upper()
+	var pg: Rect2 = _page_rect()
+	var finds: bool = page == PAGE_FINDS
+	var title: String = "НАХОДКИ" if finds else "ДНЕВНИК %s" % Lore.CREW_NAME_GEN.to_upper()
 	var title_y: float = o.y + (34.0 if UI.touch_on else 28.0)
-	var title_room: float = sr.position.x - o.x - 28.0
+	var title_room: float = pg.position.x - o.x - 28.0
 	if font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x > title_room:
 		title = "ДНЕВНИК"   # узкое окно: полное название обрезалось бы о кнопку
 	draw_string(font, Vector2(o.x + 16, title_y), title, HORIZONTAL_ALIGNMENT_LEFT, title_room, UI.FONT["body"], C_GOLD)
 	var title_w: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x
 	var stats: String = "глав %d/%d · записок %d" % [Tech.read_chapters.size(), Lore.chapter_count(), Tech.fragments.size()]
-	var stats_room: float = sr.position.x - 12.0 - (o.x + 16.0 + title_w + 16.0)
+	if finds:
+		stats = "найдено %d из %d" % [finds_count(), ItemNotes.collection().size()]
+	var stats_room: float = pg.position.x - 12.0 - (o.x + 16.0 + title_w + 16.0)
 	if font.get_string_size(stats, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x <= stats_room:
 		draw_string(font, Vector2(o.x + 16.0 + title_w + 16.0, title_y), stats, HORIZONTAL_ALIGNMENT_RIGHT, stats_room,
 				UI.FONT["small"], Color(0.65, 0.65, 0.58))
@@ -320,12 +469,23 @@ func _draw() -> void:
 	draw_rect(sr, C_FRAME, false, 1.0)
 	draw_string(font, sr.position + Vector2(0, floorf(sr.size.y * 0.5) + 6.0), "Тетрадь схем ›", HORIZONTAL_ALIGNMENT_CENTER,
 			sr.size.x, UI.FONT["small"], C_GOLD)
+	draw_rect(pg, Color(0.12, 0.12, 0.10))
+	draw_rect(pg, C_FRAME, false, 1.0)
+	draw_string(font, pg.position + Vector2(0, floorf(pg.size.y * 0.5) + 6.0), "‹ Дневник" if finds else "Находки",
+			HORIZONTAL_ALIGNMENT_CENTER, pg.size.x, UI.FONT["small"], C_GOLD)
 	var cr: Rect2 = _close_rect()
 	draw_rect(cr, Color(0.12, 0.12, 0.10))
 	draw_rect(cr, C_FRAME, false, 1.0)
 	var cc: Vector2 = cr.get_center()
 	draw_line(cc - Vector2(7, 7), cc + Vector2(7, 7), C_GOLD, 2.0)
 	draw_line(cc + Vector2(7, -7), cc + Vector2(-7, 7), C_GOLD, 2.0)
+	if finds:
+		_draw_finds(font)
+		draw_string(font, o + Vector2(16, _pr.size.y - 10),
+				"Тап по предмету — что это и где взять   палец — листать" if UI.touch_on
+				else "ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть",
+				HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+		return
 	_draw_crew(font)
 	_draw_chapters(font)
 	_draw_text(font)
@@ -335,6 +495,139 @@ func _draw() -> void:
 			"Тап по главе — читать   палец — листать записки   × — закрыть" if UI.touch_on
 			else "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть",
 			HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+
+
+# ---------------------------------------------------------------- НАХОДКИ
+
+## Строки карточки выбранного предмета: [текст, цвет, заголовок ли]. Найденный — имя, что
+## это и зачем, где взять, для чего нужен. Ненайденный — «???» и только подсказка, где
+## искать: название и назначение игрок узнаёт сам.
+func find_lines(id: int) -> Array:
+	var out: Array = []
+	if id < 0:
+		return out
+	var seen: bool = find_seen(id)
+	out.append([DB.item_name(id) if seen else "???", C_GOLD, true])
+	if seen:
+		out.append([ItemNotes.about(id), Color(0.92, 0.93, 0.95), false])
+	else:
+		out.append(["Ещё не найдено. Подсказка — ниже.", Color(0.62, 0.65, 0.72), false])
+	var where: Array = ItemNotes.where_lines(id, UI.player)
+	if not where.is_empty():
+		out.append(["ГДЕ ВЗЯТЬ", C_HEAD, true])
+		for line in where:
+			out.append([String(line), Color(0.8, 0.84, 0.9), false])
+	var uses: String = ItemNotes.used_for(id) if seen else ""
+	if uses != "":
+		out.append(["НУЖЕН ДЛЯ", C_HEAD, true])
+		out.append([uses.substr(0, 1).to_upper() + uses.substr(1), Color(0.8, 0.84, 0.9), false])
+	return out
+
+
+func _draw_finds(font: Font) -> void:
+	var all: Array = ItemNotes.collection()
+	var shown: int = find_shown()
+	var mp: Vector2 = get_local_mouse_position()
+	for k in all.size():
+		var r: Rect2 = find_rect(k)
+		if not r.has_area():
+			continue
+		var id: int = int(all[k])
+		var seen: bool = find_seen(id)
+		draw_rect(r, Color(0.13, 0.14, 0.12, 0.95) if seen else Color(0.09, 0.09, 0.1, 0.95))
+		if id == shown:
+			draw_rect(r, C_GOLD, false, 2.0)
+		elif r.has_point(mp):
+			draw_rect(r, Color(0.75, 0.68, 0.45, 0.7), false, 1.0)
+		else:
+			draw_rect(r, Color(0.75, 0.68, 0.45, 0.28 if seen else 0.12), false, 1.0)
+		var tex: ImageTexture = DB.item_texture(id)
+		if tex != null:
+			# Иконка — целым множителем от 16 px: пиксели не «плывут».
+			var side: float = 16.0 * maxf(1.0, floorf((r.size.x - 8.0) / 16.0))
+			var ir: Rect2 = Rect2(r.position + ((r.size - Vector2(side, side)) * 0.5).floor(), Vector2(side, side))
+			# Ненайденное — тёмным силуэтом: видно, что тут что-то есть, а что — узнаешь сам.
+			draw_texture_rect(tex, ir, false, Color(1, 1, 1, 1) if seen else Color(0.0, 0.0, 0.0, 0.55))
+	var g: Rect2 = _blk["grid"]
+	if _finds_max_scroll() > 0:
+		var left: int = all.size() - (finds_scroll + _grid_rows) * _cols
+		var note: String = "▼ ещё %d — листай" % left if left > 0 else "▲ листай вверх"
+		draw_string(font, Vector2(g.position.x, g.end.y + 14.0), note, HORIZONTAL_ALIGNMENT_LEFT, g.size.x,
+				UI.FONT["small"], Color(0.6, 0.62, 0.68))
+	if _tall:
+		# Экран стоя: в шапке счёту места нет — он под сеткой, справа.
+		draw_string(font, Vector2(g.position.x, g.end.y + 14.0), "найдено %d из %d" % [finds_count(), all.size()],
+				HORIZONTAL_ALIGNMENT_RIGHT, _pr.size.x - 32.0, UI.FONT["small"], Color(0.65, 0.65, 0.58))
+	# Карточка: крупная иконка и строки.
+	var c: Rect2 = _blk["card"]
+	if c.size.y < 40.0 or shown < 0:
+		return
+	var seen_now: bool = find_seen(shown)
+	var tex2: ImageTexture = DB.item_texture(shown)
+	draw_rect(Rect2(c.position, Vector2(FIND_ICON + 8.0, FIND_ICON + 8.0)), Color(0.13, 0.14, 0.12, 0.95))
+	draw_rect(Rect2(c.position, Vector2(FIND_ICON + 8.0, FIND_ICON + 8.0)), C_FRAME, false, 1.0)
+	if tex2 != null:
+		draw_texture_rect(tex2, Rect2(c.position + Vector2(4.0, 4.0), Vector2(FIND_ICON, FIND_ICON)), false,
+				Color(1, 1, 1, 1) if seen_now else Color(0.0, 0.0, 0.0, 0.55))
+	var lh: float = _line_h()
+	var lines: Array = find_lines(shown)
+	# Имя — справа от иконки, остальное — под ней во всю ширину карточки.
+	var name_x: float = c.position.x + FIND_ICON + 20.0
+	draw_string(font, Vector2(name_x, c.position.y + 22.0), String(lines[0][0]), HORIZONTAL_ALIGNMENT_LEFT,
+			c.end.x - name_x, UI.FONT["body"], lines[0][1])
+	var place: String = _find_place(shown) if seen_now else ""
+	if place != "":
+		draw_string(font, Vector2(name_x, c.position.y + 22.0 + lh), place, HORIZONTAL_ALIGNMENT_LEFT,
+				c.end.x - name_x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
+	for row in find_card(shown)["rows"]:
+		if bool(row["head"]):
+			draw_string(font, Vector2(c.position.x, float(row["y"])), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT,
+					c.size.x, UI.FONT["small"], row["color"])
+		else:
+			draw_multiline_string(font, Vector2(c.position.x, float(row["y"])), String(row["text"]),
+					HORIZONTAL_ALIGNMENT_LEFT, c.size.x, UI.FONT["small"], int(row["rows"]), row["color"])
+
+
+## Раскладка карточки предмета: строки под иконкой — {y, text, rows, color, head} — и флаг
+## «всё влезло» (строка, что не помещается целиком, не рисуется: обрывок хуже пропуска).
+func find_card(id: int) -> Dictionary:
+	_layout()
+	var c: Rect2 = _blk.get("card", Rect2())
+	var font: Font = ThemeDB.fallback_font
+	var lh: float = _line_h()
+	var lines: Array = find_lines(id)
+	var rows: Array = []
+	var fits: bool = true
+	var y: float = c.position.y + FIND_ICON + 8.0 + 12.0 + lh
+	for i in range(1, lines.size()):
+		var text: String = String(lines[i][0])
+		var head: bool = bool(lines[i][2])
+		var n: int = 1
+		if head:
+			y += 6.0
+		else:
+			var hgt: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, c.size.x, UI.FONT["small"]).y
+			n = maxi(1, int(ceil(hgt / lh - 0.05)))
+		if y - lh + float(n) * lh > c.end.y + 2.0:
+			fits = false
+			break
+		rows.append({"y": y, "text": text, "rows": n, "color": lines[i][1], "head": head})
+		y += float(n) * lh + (0.0 if head else 2.0)
+	return {"rows": rows, "fits": fits}
+
+
+## Как предмет ставится — одной строкой под именем ("" — носят в лапе).
+func _find_place(id: int) -> String:
+	var place: String = DB.item_place(id)
+	if place.begins_with("tile:"):
+		return "ставится блоком"
+	if place.begins_with("machine:"):
+		return "ставится постройкой"
+	if place.begins_with("sheath:"):
+		return "ставится фоном за блоками"
+	if DB.item_food(id) > 0.0:
+		return "еда"
+	return ""
 
 
 func _head(font: Font, r: Rect2, text: String) -> void:
