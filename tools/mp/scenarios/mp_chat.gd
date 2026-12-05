@@ -4,7 +4,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Хост и два клиента (Аня, Борис), режим игры — «фразы и свой текст»:
 ##  * режим чата приходит клиенту в приветствии;
 ##  * фраза Ани встаёт облачком над её героем у всех троих и строкой «Аня: …» в HUD;
-##  * её текст с грубым словом и телефоном доходит до всех уже с «мяу», а ей самой —
+##  * её текст с грубым словом и телефоном доходит до всех уже с кошачьими звуками, а ей самой —
 ##    строка, почему так не надо; остальным эта строка не приходит;
 ##  * пять фраз Бориса подряд — проходит запас ChatRules.BURST, остальным — «не так быстро»;
 ##  * хозяин переводит игру в «только фразы» — текст Ани отклонён с объяснением;
@@ -25,7 +25,8 @@ const GRACE: float = 0.5
 ## На столько клеток хост уводит Бориса: дальше NetChat.HEAR_REACH.
 const FAR_CELLS: int = 170
 const RUDE_TEXT: String = "привет, ты дебил 89161234567"
-const RUDE_SHOWN: String = "привет, ты мяу мяу"
+## Звуки замены — по длине сообщения (28) и номеру замены: ChatFilter.mask_at.
+const RUDE_SHOWN: String = "привет, ты фыр мяф"
 
 var _notes: Array = []
 
@@ -96,7 +97,7 @@ func run_host() -> void:
 
 	# --- Свой текст: фильтр.
 	await barrier("text")
-	ok("хост: текст Ани пришёл с «мяу» вместо грубого слова и телефона",
+	ok("хост: текст Ани пришёл с кошачьими звуками вместо грубого слова и телефона",
 			await wait_until(func() -> bool: return _said(NICKS[0], RUDE_SHOWN) == 1, WAIT), str(c.history))
 	ok("хост: замечание про безопасность — только Ане", _noted(ChatRules.NOTE_PERSONAL) == 0
 			and int(c.stats["filtered"]) == 1, str(c.stats))
@@ -200,7 +201,7 @@ func _run_anya() -> void:
 
 	await barrier("text")
 	c.say_text(RUDE_TEXT)
-	ok("c0: свой текст вернулся уже с «мяу»", await wait_until(func() -> bool: return _said(me, RUDE_SHOWN) == 1, WAIT),
+	ok("c0: свой текст вернулся уже с кошачьими звуками", await wait_until(func() -> bool: return _said(me, RUDE_SHOWN) == 1, WAIT),
 			str(c.history))
 	ok("c0: строка «не пиши телефон» пришла лично", await wait_until(func() -> bool:
 			return _noted(ChatRules.NOTE_PERSONAL) == 1, WAIT), str(_notes))
@@ -329,7 +330,7 @@ func _run_boris() -> void:
 	await barrier("phrase_done")
 
 	await barrier("text")
-	ok("c1: текст Ани пришёл с «мяу»", await wait_until(func() -> bool: return _said(NICKS[0], RUDE_SHOWN) == 1, WAIT),
+	ok("c1: текст Ани пришёл с кошачьими звуками", await wait_until(func() -> bool: return _said(NICKS[0], RUDE_SHOWN) == 1, WAIT),
 			str(c.history))
 	await wait(GRACE)
 	ok("c1: исходного текста и чужого замечания нет", _noted(ChatRules.NOTE_PERSONAL) == 0

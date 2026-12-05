@@ -6,7 +6,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## расколдованный клиентом, остаётся у тележки. Клиент видит свою тележку с работником (имя, счёт за
 ## смену, подсказка), гладит его по E. Новая смена: работник ждёт рыбку — клиент по E
 ## кладёт рыбки в ведёрко, у хоста они в ведёрке, работник берёт одну и снова возит.
-## Чужое ведёрко клиенту не открыть.
+## Чужое ведёрко клиенту не открыть. Сундук, который наполнила тележка, клиент не открывал —
+## его ячеек у клиента нет, но по слову хоста он «с вещами»: кнопки «Забрать» у него не будет.
 
 const WAIT: float = 10.0
 const BARS: Array[String] = ["plan", "hired", "petted", "rest", "paid", "foreign", "done"]
@@ -134,6 +135,13 @@ func run_client(_i: int) -> void:
 		return DB.recipe_unlocked(DB.find_recipe_for(IDs.I.WORK_CART), player), WAIT))
 	ok("c0: счёт за смену виден клиенту", await wait_until(func() -> bool:
 		return cart.moved >= Balance.CART_LOAD, WAIT), "%d" % cart.moved)
+	# Сундук впереди наполнила тележка на хосте. Клиент его не открывал: содержимое ему не
+	# шло (InvOps шлёт только открытый сундук), а пуст ли он — хост говорит в net_state.
+	var dst: Chest = World.machines.get(Vector2i(int(plan["dst"][0]), int(plan["dst"][1]))) as Chest
+	var filled: bool = dst != null and await wait_until(func() -> bool: return not dst.is_empty(), WAIT)
+	ok("c0: неоткрытый сундук с углём — у клиента «с вещами» по слову хоста, хотя его ячейки пусты", filled
+			and _coal(dst) == 0 and dst.net_fill == Chest.FILL_SOME and not UI.hud._can_show_pickup(dst),
+			"угля в ячейках клиента %d, net_fill %d" % [_coal(dst) if dst != null else -1, dst.net_fill if dst != null else -1])
 	for k in player.inv.hotbar_size:
 		if player.inv.slots[k].is_empty():
 			player.inv.selected = k

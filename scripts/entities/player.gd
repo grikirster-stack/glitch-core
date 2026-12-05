@@ -67,6 +67,9 @@ var dig_denied_t: float = 0.0
 ## Тогда герой говорит, чем забирать, — не чаще раза в PICKUP_TIP_GAP с.
 const PICKUP_TIP_GAP: float = 4.0
 var _pickup_tip_t: float = 0.0
+## Насколько курсор героя клиента отстаёт от звёздочки хоста, с: взмах по звёздочке
+## сверяется с её следом за это время (пинг, такт ввода и сглаживание марионетки).
+const STAR_LAG: float = 0.3
 var _lmb_was: bool = false   ## ЛКМ была нажата в прошлом кадре
 var _x_prev: bool = false    ## X была нажата в прошлом кадре (забор — по фронту)
 var task_progress: float = 0.0
@@ -1791,18 +1794,27 @@ func _hit_phantom(p: Node, at: Vector2) -> bool:
 
 
 ## Отбить звёздочку ниндзя: летит к герою ближе 26 px или под курсором ближе 14 px.
-## Отражённая летит в бросившего и расколдовывает его.
+## Отражённая летит в бросившего и расколдовывает его. На телефоне курсор на звёздочку
+## ставит сам тап (TouchControls.star_target): пальцем в летящую не попасть.
 func _deflect_shuriken(mouse: Vector2) -> bool:
 	for s in get_tree().get_nodes_in_group("shuriken"):
 		var sh: Shuriken = s as Shuriken
-		if sh == null or sh.net_puppet or sh.reflected or sh.stuck > 0.0:
+		if sh == null or sh.reflected or sh.stuck > 0.0:
 			continue
 		var near_me: float = sh.global_position.distance_to(global_position)
 		# Герою клиента — с запасом на пинг: звёздочка у хоста уже ближе, чем он видел.
 		var reach: float = 34.0 if net_role == NetRole.PROXY else 26.0
-		if near_me < reach or (sh.global_position.distance_to(mouse) < 14.0 and near_me < REACH):
+		# И курсор клиента стоит там, где звёздочка была долю секунды назад: сверяем со следом.
+		var aimed: float = sh.global_position.distance_to(mouse)
+		if net_role == NetRole.PROXY:
+			aimed = Geometry2D.get_closest_point_to_segment(mouse,
+					sh.global_position - sh.vel * STAR_LAG, sh.global_position).distance_to(mouse)
+		if near_me < reach or (aimed < 14.0 and near_me < REACH):
 			slash_cd = 0.3
-			sh.reflect(self)
+			# У клиента звёздочка — марионетка: отбивает её хост по прокси героя, здесь —
+			# только взмах (и нажатие не уходит в копку клетки за звёздочкой).
+			if not sh.net_puppet:
+				sh.reflect(self)
 			_sfx_here("hit", -4.0, 2.4)
 			_make_slash_fx(sh.global_position)
 			return true
@@ -2861,13 +2873,9 @@ func _can_dismantle(m) -> bool:
 	return true
 
 
-## Пуст ли сундук (ни одного предмета).
+## Пуст ли сундук (ни одного предмета). У клиента — по слову хоста (Chest.is_empty).
 func _chest_empty(m) -> bool:
-	var ch = m as Chest
-	for s in ch.slots:
-		if not s.is_empty():
-			return false
-	return true
+	return (m as Chest).is_empty()
 
 
 ## Что E сделает с объектом в клетке c (пусто — ничего или далеко).
@@ -3166,18 +3174,30 @@ func _try_pickup(cell: Vector2i) -> bool:
 	return true
 
 
-## ЛКМ по своей машине: подсказать, как её забрать (X или плашка «Забрать»).
+## ЛКМ (на телефоне — тап) по своей машине: подсказать, как её забрать (X или кнопка
+## «Забрать» над хотбаром). Сундук и ящик запроса с вещами — что сначала их надо
+## опустошить: на телефоне иначе не узнать, почему кнопки «Забрать» нет.
 func _tip_pickup(cell: Vector2i) -> void:
 	if _pickup_tip_t > 0.0:
 		return
 	var m = World.machines.get(cell)
-	if not _can_dismantle(m):
+	if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or bool(m.permanent):
+		return
+	if m is MachineBase and (m as MachineBase).pickup_denied() != "":
+		return
+	var full: bool = m is Chest and not _chest_empty(m)
+	if not full and not _can_dismantle(m):
 		return
 	_pickup_tip_t = PICKUP_TIP_GAP
 	var name: String = DB.item_name(MachineBase.machine_item_id(String(m.kind)))
 	var touch: bool = touch_input.has("keys") or (net_role != NetRole.PROXY and UI.touch_on)
-	if touch:
-		_notify("Забрать «%s»: кнопка «Забрать» внизу" % name, Color(1.0, 0.85, 0.45))
+	if full and touch:
+		_notify("Забрать «%s»: открой [E] и вынь всё — над хотбаром появится кнопка «Забрать»" % name,
+				Color(1.0, 0.85, 0.45))
+	elif full:
+		_notify("Забрать «%s»: открой [E] и вынь всё, потом наведи и нажми X" % name, Color(1.0, 0.85, 0.45))
+	elif touch:
+		_notify("Забрать «%s»: кнопка «Забрать» над хотбаром" % name, Color(1.0, 0.85, 0.45))
 	else:
 		_notify("Забрать «%s»: наведи и нажми X" % name, Color(1.0, 0.85, 0.45))
 

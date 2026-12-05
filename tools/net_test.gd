@@ -536,6 +536,16 @@ func _server_rules() -> void:
 	box.owner_uid = -1
 	back.apply_net_state(box.net_state())
 	ok("ничей сундук по сети остаётся ничьим", int(back.owner_uid) == -1 and back.owned_by(big))
+	# Пуст ли сундук — в резервном байте базы: клиент знает это, не открывая сундук
+	# (кнопка «Забрать» у ящика запроса с грузом). Длина записи прежняя — PROTO тот же.
+	ok("пустой сундук по сети: запись прежней длины (6 Б), байт № 2 — «пуст»", wire.size() == 6
+			and int(box.net_state()[2]) == int(chest_script.FILL_EMPTY) and int(back.net_fill) == int(chest_script.FILL_EMPTY),
+			"%d Б, байт %d" % [wire.size(), int(box.net_state()[2])])
+	box.receive_item(1, 3)
+	back.apply_net_state(box.net_state())
+	ok("сундук с вещами по сети: байт № 2 — «с вещами», длина та же", box.net_state().size() == 6
+			and int(box.net_state()[2]) == int(chest_script.FILL_SOME) and int(back.net_fill) == int(chest_script.FILL_SOME)
+			and not box.is_empty())
 	box.free()
 	back.free()
 
@@ -923,7 +933,16 @@ func _codec_chat() -> void:
 	ok("CHAT идёт надёжным каналом 2 (клиент ↔ хост)", int(NetS.CHANNEL_OF.get(NetCodec.Msg.CHAT, -1)) == 2)
 
 
-## Фильтр слов: что обязано замениться на «мяу» и что обязано остаться как было.
+## Есть ли в тексте кошачий звук, которым фильтр заменяет запрещённое (ChatFilter.MASKS).
+func _has_mask(text: String) -> bool:
+	for m in ChatFilter.MASKS:
+		if text.contains(m):
+			return true
+	return false
+
+
+## Фильтр слов: что обязано замениться кошачьим звуком («мяу», «мур», «фыр»…) и что
+## обязано остаться как было.
 func _chat_filter() -> void:
 	print("== Чат: фильтр слов ==")
 	# [сообщение, кусок, которого в ответе быть не должно]
@@ -994,13 +1013,35 @@ func _chat_filter() -> void:
 		"чёрт, тени сломали стену", "Тени идут!", "сходи за лупой",
 	]
 	var rude_left: Array = []
+	var twice: Array = []
 	for c in rude:
 		var r: Dictionary = ChatFilter.clean(String(c[0]))
 		if int(r["hits"]) == 0 or String(r["text"]).to_lower().contains(String(c[1])) \
-				or not String(r["text"]).contains(ChatFilter.MASK):
+				or not _has_mask(String(r["text"])):
 			rude_left.append("%s → %s" % [c[0], r["text"]])
-	ok("грубое: %d сообщений — слово заменено на «%s»" % [rude.size(), ChatFilter.MASK], rude_left.is_empty(),
+		# Получатель фильтрует ещё раз (NetChat._show): очищенное должно пройти как есть.
+		var again: Dictionary = ChatFilter.clean(String(r["text"]))
+		if int(again["hits"]) != 0 or String(again["text"]) != String(r["text"]):
+			twice.append("%s → %s → %s" % [c[0], r["text"], again["text"]])
+	ok("грубое: %d сообщений — слово заменено кошачьим звуком" % rude.size(), rude_left.is_empty(),
 			"; ".join(PackedStringArray(rude_left)))
+	ok("очищенное сообщение второй проход фильтра не меняет", twice.is_empty(), "; ".join(PackedStringArray(twice)))
+	var masks_bad: Array = []
+	for m in ChatFilter.MASKS:
+		if m.length() != 3 or not ChatFilter.is_clean(m) or not ChatFilter.name_ok(m):
+			masks_bad.append(m)
+	ok("звуки замены (%d) — по три буквы и сами проходят фильтр" % ChatFilter.MASKS.size(),
+			masks_bad.is_empty() and ChatFilter.MASKS.size() >= 3 and ChatFilter.MASKS[0] == ChatFilter.MASK, str(masks_bad))
+	var three: String = String(ChatFilter.clean("дебил идиот урод")["text"])
+	var sounds: PackedStringArray = three.split(" ")
+	ok("три грубых слова подряд — три разных звука", sounds.size() == 3 and sounds[0] != sounds[1]
+			and sounds[1] != sounds[2] and sounds[0] != sounds[2] and _has_mask(three), three)
+	ok("звук зависит от длины сообщения и номера замены, а не от слова",
+			String(ChatFilter.clean("ты дебил")["text"]) == "ты " + ChatFilter.mask_at(8, 0)
+			and String(ChatFilter.clean("ты идиот")["text"]) == "ты " + ChatFilter.mask_at(8, 0)
+			and String(ChatFilter.clean("ну ты дебил")["text"]) == "ну ты " + ChatFilter.mask_at(11, 0)
+			and ChatFilter.mask_at(8, 0) != ChatFilter.mask_at(11, 0),
+			"%s | %s" % [ChatFilter.clean("ты дебил")["text"], ChatFilter.clean("ну ты дебил")["text"]])
 	var personal_left: Array = []
 	for c in personal:
 		var r2: Dictionary = ChatFilter.clean(String(c[0]))
@@ -1017,7 +1058,7 @@ func _chat_filter() -> void:
 			"; ".join(PackedStringArray(good_hit)))
 
 	var mixed: Dictionary = ChatFilter.clean("ну ты и дебил, иди сюда")
-	ok("заменяется слово, а не всё сообщение", String(mixed["text"]) == "ну ты и мяу, иди сюда"
+	ok("заменяется слово, а не всё сообщение", String(mixed["text"]) == "ну ты и фыр, иди сюда"
 			and int(mixed["hits"]) == 1 and not bool(mixed["personal"]), String(mixed["text"]))
 	ok("невидимые знаки внутри слова не прячут его",
 			int(ChatFilter.clean("су\u200bка")["hits"]) == 1 and int(ChatFilter.clean("с\u0301ука")["hits"]) == 1)
@@ -1041,22 +1082,25 @@ func _chat_filter() -> void:
 	ok("ники: %d обычных проходят фильтр" % nick_good.size(), nick_good_hit.is_empty(), str(nick_good_hit))
 	ok("ники: %d грубых и с контактами отклонены" % nick_bad.size(), nick_bad_pass.is_empty(), str(nick_bad_pass))
 	ok("чужое название игры показывается без грубых слов", NetS.shown_name("Мурград Ани") == "Мурград Ани"
-			and NetS.shown_name("сервер дебилов") == "сервер мяу", NetS.shown_name("сервер дебилов"))
+			and NetS.shown_name("сервер дебилов") == "сервер мяф", NetS.shown_name("сервер дебилов"))
 
 
 ## Режимы чата и решение хоста по сообщению (ChatRules.judge) — без сети, свои часы.
 func _chat_rules() -> void:
 	print("== Чат: режимы и решение хоста ==")
 	var M: Dictionary = ChatRules.Mode
-	ok("выделенный сервер без флага — только готовые фразы",
-			ChatRules.mode_for_host(PackedStringArray(["--server"]), true, M.TEXT) == M.PHRASES)
+	ok("выделенный сервер без флага — фразы и свой текст с фильтром (настройка устройства сервера не в счёт)",
+			ChatRules.mode_for_host(PackedStringArray(["--server"]), true, M.TEXT) == M.TEXT
+			and ChatRules.mode_for_host(PackedStringArray(["--server"]), true, M.OFF) == M.TEXT)
 	ok("игра из меню — настройка хозяина",
 			ChatRules.mode_for_host(PackedStringArray(), false, M.TEXT) == M.TEXT
 			and ChatRules.mode_for_host(PackedStringArray(), false, M.OFF) == M.OFF)
 	ok("флаг --chat= важнее всего, мусор во флаге не считается",
 			ChatRules.mode_for_host(PackedStringArray(["--server", "--chat=text"]), true, M.OFF) == M.TEXT
 			and ChatRules.mode_for_host(PackedStringArray(["--chat=off"]), false, M.TEXT) == M.OFF
-			and ChatRules.mode_for_host(PackedStringArray(["--server", "--chat=да"]), true, M.TEXT) == M.PHRASES)
+			and ChatRules.mode_for_host(PackedStringArray(["--server", "--chat=phrases"]), true, M.TEXT) == M.PHRASES
+			and ChatRules.mode_for_host(PackedStringArray(["--server", "--chat=off"]), true, M.TEXT) == M.OFF
+			and ChatRules.mode_for_host(PackedStringArray(["--server", "--chat=да"]), true, M.OFF) == M.TEXT)
 	ok("игроку можно не больше, чем разрешают сервер и его настройка",
 			ChatRules.effective(M.TEXT, M.PHRASES) == M.PHRASES and ChatRules.effective(M.PHRASES, M.TEXT) == M.PHRASES
 			and ChatRules.effective(M.TEXT, M.OFF) == M.OFF and ChatRules.effective(M.TEXT, M.TEXT) == M.TEXT)
@@ -1097,8 +1141,8 @@ func _chat_rules() -> void:
 	# Фильтр и замечание отправителю.
 	st = ChatRules.new_sender()
 	r = ChatRules.judge(st, 0.0, M.TEXT, true, 0, "ты дебил")
-	ok("грубое слово: сообщение идёт с «мяу», отправителю — замечание", bool(r["ok"])
-			and String(r["text"]) == "ты мяу" and String(r["note"]) == ChatRules.NOTE_RUDE, str(r))
+	ok("грубое слово: сообщение идёт с кошачьим звуком, отправителю — замечание", bool(r["ok"])
+			and String(r["text"]) == "ты фыр" and String(r["note"]) == ChatRules.NOTE_RUDE, str(r))
 	r = ChatRules.judge(ChatRules.new_sender(), 0.0, M.TEXT, true, 0, "мой номер 89161234567")
 	ok("телефон: заменён, отправителю — про безопасность", bool(r["ok"]) and not String(r["text"]).contains("8916")
 			and bool(r["personal"]) and String(r["note"]) == ChatRules.NOTE_PERSONAL, str(r))

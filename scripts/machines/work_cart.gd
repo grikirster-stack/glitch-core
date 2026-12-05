@@ -178,4 +178,4 @@ func _draw() -> void:
 	elif ahead.x != 0.0:
 		face = int(signf(ahead.x))
 	# Котик толкает тележку сзади по ходу.
-	_draw_worker(Vector2(c.x - 11.0 * float(face), 8.0 + away.y * 0.0), face)
+	_draw_worker(Vector2(c.x - 11.0 * float(face), 8.0 + away.y * 0.0), face, Color(0, 0, 0, 0), true)

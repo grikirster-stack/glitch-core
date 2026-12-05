@@ -11,10 +11,18 @@ extends CatMob
 ##   * подошёл вплотную — «дымовой шаг»: пуф, и ниндзя уже в стороне;
 ##   * два взмаха или одна отражённая звёздочка — и котик расколдован: маска падает,
 ##     «Мяу, спасибо!», убегает в дымке. Тому, кто расколдовал, — рыбки.
+## Чары видно: над головой заколдованного — две искорки глюка. Первый удар гасит одну
+## («Чары треснули!»), второй — расколдовывает. У героя есть свободная корзина или
+## тележка — котик не убегает, а белеет, надевает фартук и идёт к ней работать
+## (Workers.hire, docs/workers.md).
 ## На рассвете отряд исчезает в дыму.
 
 enum St { RUN, WINDUP, FREED }
 
+## Флаги строки сети, которые у ниндзя значат своё (у Большого Мура — злость и сердечки):
+## чары треснули (осталась одна искорка) и «остаётся работать».
+const F_CRACKED: int = CatMob.F_ANGRY
+const F_HIRED: int = CatMob.F_HEARTS
 ## Вид ниндзя: окрас «Уголёк» (чёрный с белой грудкой), обычные ушки, без одёжки и рюкзака.
 ## В других биомах — свой клан (BiomeStyle.NINJA): окрас, повязка, звёздочка, одёжка.
 const LOOK_PARTS: Array = [3, 4, 2, 3]
@@ -26,11 +34,19 @@ const GLINT: Color = Color("#FFFFFF")
 ## (слой эмиссии, как пятнышки червя). Расколдован — обычные котячьи глаза.
 const EYE_SLIT: Color = Color("#F2ECE0")
 const EYE_GLOW: Color = Color("#7FE6D2")
+## Искорки чар над головой.
+const SPELL: Color = Color("#B48CFF")
+const SPELL_HI: Color = Color("#F0E6FF")
+## «Чары треснули» одному герою — не чаще, с: отряд из пяти не засыпает строками.
+const CRACK_TELL_GAP: float = 20.0
 
 var state: int = St.RUN
 var alive: bool = true
 var hp: float = Balance.NINJA_HP
 var look: int = 0
+## Остаётся работать: номер имени работника (−1 — нет) и куда он идёт, x.
+var hired: int = -1
+var _hire_x: float = 0.0
 ## Клан биома (BiomeStyle.NINJA): Тени на лугу, Метели в снегу, Спор в грибном лесу…
 var clan: Dictionary = {}
 ## Зрачки на слое эмиссии: ночью светятся.
@@ -40,6 +56,8 @@ var _t: float = 0.0
 var _throw_t: float = 1.5
 var _smoke_cd: float = 1.0
 var _freed_t: float = 0.0
+## Когда герою (по id узла) последний раз сказали «Чары треснули», Game.game_time.
+static var _crack_told: Dictionary = {}
 
 
 static func create(at: Vector2, seed: int) -> NinjaCat:
@@ -127,8 +145,19 @@ func _update_flags() -> void:
 		flags |= F_HURT
 	if state == St.FREED:
 		flags |= F_FREED
+		if hired >= 0:
+			flags |= F_HIRED
+	elif cracked():
+		flags |= F_CRACKED
 	if _smoke_pulse > 0.0:
 		flags |= F_SMOKE
+
+
+## Чары треснули: первый удар прошёл, осталась одна искорка (у марионетки — флаг хоста).
+func cracked() -> bool:
+	if net_puppet:
+		return (flags & F_CRACKED) != 0
+	return hp < Balance.NINJA_HP
 
 
 ## Видно ли героя по прямой (нет твёрдых клеток каждые 8 px).
@@ -182,6 +211,7 @@ func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 	hp -= amount
 	hurt_t = 0.25
 	if hp > 0.0:
+		_tell_cracked(by)
 		var hero: Node2D = CatMob.nearest_hero(from, 200.0)
 		if hero != null:
 			_smoke_step(hero)
@@ -189,7 +219,22 @@ func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 	_free_cat(by if by != null else CatMob.nearest_hero(from, 300.0))
 
 
-## Расколдован: маска слетела, «Мяу, спасибо!», убегает в дымке; рыбки — тому, кто помог.
+## Первый удар: одна искорка чар погасла — герою говорим, что осталось.
+func _tell_cracked(by: Node2D) -> void:
+	if by == null or not is_instance_valid(by) or not by.has_method("tell"):
+		return
+	var key: int = by.get_instance_id()
+	if Game.game_time - float(_crack_told.get(key, -1.0e9)) < CRACK_TELL_GAP:
+		return
+	if _crack_told.size() > 64:
+		_crack_told.clear()
+	_crack_told[key] = Game.game_time
+	by.tell("Чары треснули! Ещё один удар — и котик-ниндзя расколдован.", Color(0.85, 0.78, 1.0))
+
+
+## Расколдован: маска слетела, «Мяу, спасибо!»; рыбки — тому, кто помог. Есть у него
+## свободное рабочее место — котик идёт к нему работать, нет — убегает в дымке, а герою
+## говорят, чего не хватило.
 func _free_cat(by: Node2D) -> void:
 	alive = false
 	state = St.FREED
@@ -201,17 +246,25 @@ func _free_cat(by: Node2D) -> void:
 	if by != null and is_instance_valid(by):
 		# Хозяйство (docs/workers.md): у героя есть свободное рабочее место — котик остаётся.
 		# С первым расколдованным открываются рецепты корзины, тележки и ведёрка.
-		var hired: String = Workers.try_hire(by, global_position)
+		var res: Dictionary = Workers.hire(by, global_position)
+		var place: Workplace = res["place"]
+		var why: String = String(res["text"])
+		if place != null:
+			hired = place.worker - 1
+			_hire_x = place.global_position.x
+			facing = 1 if _hire_x >= global_position.x else -1
 		var inv = by.get("inv")
 		var first: bool = inv != null and not inv.has_seen(IDs.I.WORK_BASKET)
 		if first:
 			inv.mark_seen(IDs.I.WORK_BASKET)
 		if by.has_method("tell"):
-			if hired != "":
-				by.tell("Котик-ниндзя расколдован! %s" % hired, Color(0.75, 1.0, 0.7))
+			if place != null:
+				by.tell("Котик-ниндзя расколдован! %s" % why, Color(0.75, 1.0, 0.7))
 			elif first:
-				by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!» Поставь корзину или тележку — следующий останется работать.",
+				by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать.",
 						Color(1.0, 0.92, 0.75))
+			elif why != "":
+				by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!» %s" % why, Color(1.0, 0.92, 0.75))
 			else:
 				by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!»", Color(1.0, 0.92, 0.75))
 		Game.give_fish(by, Balance.NINJA_FISH)
@@ -219,7 +272,13 @@ func _free_cat(by: Node2D) -> void:
 
 func _freed_tick(delta: float) -> void:
 	_freed_t += delta
-	_walk(delta, float(facing) * -110.0, -Balance.NINJA_JUMP)
+	if hired >= 0:
+		# Идёт к своему рабочему месту (там его уже рисует постройка) и тает в дымке.
+		var dx: float = _hire_x - global_position.x
+		facing = 1 if dx >= 0.0 else -1
+		_walk(delta, signf(dx) * 110.0 if absf(dx) > 6.0 else 0.0, -Balance.NINJA_JUMP)
+	else:
+		_walk(delta, float(facing) * -110.0, -Balance.NINJA_JUMP)
 	_update_flags()
 	queue_redraw()
 	if _freed_t > 1.6:
@@ -230,6 +289,10 @@ func _freed_tick(delta: float) -> void:
 func _puppet_tick(delta: float) -> void:
 	super._puppet_tick(delta)
 	state = St.FREED if (flags & F_FREED) != 0 else (St.WINDUP if (flags & F_WINDUP) != 0 else St.RUN)
+	# Имя работника марионетке не приходит: фартук — первого цвета, пока он идёт к месту.
+	hired = 0 if state == St.FREED and (flags & F_HIRED) != 0 else -1
+	if state == St.FREED:
+		_freed_t += delta
 
 
 # ------------------------------------------------------------------ РИСУНОК
@@ -240,11 +303,19 @@ func _draw() -> void:
 	var freed: bool = state == St.FREED
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath, clampf(absf(vel.x) / 150.0, 0.0, 1.0),
 			not on_ground and not net_puppet, state == St.WINDUP)
+	_eye_rects.clear()
+	if freed and hired >= 0:
+		# Остаётся работать: шубка побелела, на нём уже фартук — таким он встанет у корзины.
+		# Раскладка та же: голова, одёжка и «за спиной» у работника — как у ниндзя.
+		Workers.draw_cat(self, lay, hired, breath)
+		draw_band(self, lay, clan.get("band", BAND), breath)
+		_heart(Vector2(-2.0, -26.0 - _freed_t * 10.0).round())
+		_sync_eyes()
+		return
 	var st: Dictionary = {"breath": breath, "outfit": clan.get("outfit", {})}
 	if hurt_t > 0.0:
 		st["flash"] = 1.0
 	Avatar.draw(self, lay, look, st)
-	_eye_rects.clear()
 	if freed:
 		# Маски больше нет — над головой сердечко.
 		var hp0: Vector2 = Vector2(-2.0, -26.0 - _freed_t * 10.0).round()
@@ -262,17 +333,11 @@ func _draw() -> void:
 	_sync_eyes()
 	var head: Rect2 = lay["head_h"]
 	# Маска на мордочке под глазами и повязка на лбу с хвостиками за спиной.
-	var band: Color = clan.get("band", BAND)
-	var band_d: Color = band.darkened(0.3)
 	var face_wear: bool = (clan.get("outfit", {}) as Dictionary).has("face")
 	if not face_wear:   # в респираторе маска не нужна
 		draw_rect(Rect2(head.position.x, head.position.y + 6.0, head.size.x, 3.0), MASK)
-	draw_rect(Rect2(head.position.x, head.position.y, head.size.x, 2.0), band)
-	draw_rect(Rect2(head.position.x, head.position.y + 1.0, head.size.x, 1.0), band_d)
-	var back_x: float = head.position.x - 2.0 if facing > 0 else head.end.x
-	var flutter: float = roundf(sin(breath * 9.0))
-	draw_rect(Rect2(back_x, head.position.y + 1.0 + flutter, 2.0, 1.0), band)
-	draw_rect(Rect2(back_x - float(facing) * 2.0, head.position.y + 2.0 - flutter, 2.0, 1.0), band)
+	draw_band(self, lay, clan.get("band", BAND), breath)
+	_draw_spell(head)
 	if state == St.WINDUP:
 		var g: Rect2 = lay.get("glove", Rect2(7.0, -4.0, 2.0, 2.0))
 		var c: Vector2 = g.get_center().round()
@@ -280,6 +345,35 @@ func _draw() -> void:
 		if int(breath * 12.0) % 2 == 0:
 			draw_rect(Rect2(c + Vector2(0.0, -3.0), Vector2(1.0, 7.0)), GLINT)
 			draw_rect(Rect2(c + Vector2(-3.0, 0.0), Vector2(7.0, 1.0)), GLINT)
+
+
+## Повязка клана на лбу с хвостиками за спиной. Её носит и ниндзя, и расколдованный
+## работник у корзины (Workplace): по ней видно, что это тот самый котик.
+static func draw_band(canvas: CanvasItem, lay: Dictionary, band: Color, breath: float) -> void:
+	var head: Rect2 = lay["head_h"]
+	var f: int = int(lay.get("facing", 1))
+	var band_d: Color = band.darkened(0.3)
+	canvas.draw_rect(Rect2(head.position.x, head.position.y, head.size.x, 2.0), band)
+	canvas.draw_rect(Rect2(head.position.x, head.position.y + 1.0, head.size.x, 1.0), band_d)
+	var back_x: float = head.position.x - 2.0 if f > 0 else head.end.x
+	var flutter: float = roundf(sin(breath * 9.0))
+	canvas.draw_rect(Rect2(back_x, head.position.y + 1.0 + flutter, 2.0, 1.0), band)
+	canvas.draw_rect(Rect2(back_x - float(f) * 2.0, head.position.y + 2.0 - flutter, 2.0, 1.0), band)
+
+
+## Чары над головой: две искорки глюка, после первого удара — одна. Покачиваются.
+func _draw_spell(head: Rect2) -> void:
+	var n: int = 1 if cracked() else 2
+	var cx: float = roundf(head.get_center().x)
+	var y: float = head.position.y - 11.0 + roundf(sin(breath * 4.0))
+	for i in n:
+		var x: float = cx - 1.0 + (float(i) * 8.0 - 4.0 if n == 2 else 0.0)
+		# Ромбик 5×5 с тёмной каймой: видно и на небе, и ночью.
+		draw_rect(Rect2(x - 1.0, y, 3.0, 5.0), MASK)
+		draw_rect(Rect2(x - 2.0, y + 1.0, 5.0, 3.0), MASK)
+		draw_rect(Rect2(x, y + 1.0, 1.0, 3.0), SPELL)
+		draw_rect(Rect2(x - 1.0, y + 2.0, 3.0, 1.0), SPELL)
+		draw_rect(Rect2(x, y + 2.0, 1.0, 1.0), SPELL_HI)
 
 
 ## Слой зрачков: материал эмиссии, как только он есть в мире; перерисовка вместе с телом.
