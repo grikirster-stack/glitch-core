@@ -71,6 +71,18 @@ func _build_preview() -> void:
 	# add кладёт в первую свободную; переносим в слот 5, чтобы тап хотбара был однозначен.
 	_move_id_to(IDs.I.STONE, 5)
 	var before: int = player.inv.count_of(IDs.I.STONE)
+	# Камень в лапе, но режим ещё «копать» (так начинается игра: в лапе фонарь): палец на
+	# свободной клетке не ставит — и плашка не обещает «Тапни клетку — поставить».
+	tc.build_mode = false
+	var free0: Vector2i = _free_cell()
+	if free0.x >= 0:
+		_touch(3, _screen(World.cell_to_world(free0)), true)
+		await wait(0.5)
+		ok("режим «копать» с блоком в лапе: плашка не зовёт ставить", UI.hud.hint_text != HUD.HINT_PLACE
+				and player.building_cell == free0, "«%s»" % UI.hud.hint_text)
+		_touch(3, _screen(World.cell_to_world(free0)), false)
+		await wait(0.3)
+		ok("и камень остался в лапе", player.inv.count_of(IDs.I.STONE) == before and World.get_tile_v(free0) == IDs.T.AIR)
 	_tap(1, UI.hud.hotbar_slot_rect(5).get_center())
 	await wait(0.1)
 	ok("тап по камню включает стройку", tc.build_mode and player.inv.selected == 5,
@@ -82,6 +94,8 @@ func _build_preview() -> void:
 	var screen: Vector2 = _screen(World.cell_to_world(cell))
 	_touch(3, screen, true)
 	await wait(0.12)   # PINCH_WAIT и кадр прицела, палец ещё держит
+	ok("режим «строить»: плашка зовёт ставить", await wait_until(func() -> bool:
+		return UI.hud.hint_text == HUD.HINT_PLACE, 1.0), "«%s»" % UI.hud.hint_text)
 	ok("до отпускания видна клетка и стрелка новой машины (вправо)",
 			tc.aim_cell == cell and tc._aim_dir < 0 and tc._world_finger >= 0,
 			"aim %s dir %d" % [tc.aim_cell, tc._aim_dir])

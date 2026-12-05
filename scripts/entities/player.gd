@@ -3349,11 +3349,28 @@ func _tip_pickup(cell: Vector2i) -> void:
 		_notify("Забрать «%s»: наведи и нажми X" % name, Color(1.0, 0.85, 0.45))
 
 
+## Стартовый набор кладётся молча: девять «новых находок» разом — стена текста.
+var quiet_finds: bool = false
+
+
+## Новая находка: одна строка, что это и зачем (ItemNotes). Раньше предмет приходил в
+## рюкзак одним именем — «Хлам», «Линза», «Чешуйка червя», — и что с ним делать, игра
+## не говорила. Шкатулка молчит: она тут же открывается и говорит сама.
+func _say_find(id: int) -> void:
+	if quiet_finds or id == IDs.I.BLACK_BOX:
+		return
+	var line: String = ItemNotes.first_line(id)
+	if line != "":
+		_notify(line, Color(0.85, 0.92, 1.0), id)
+
+
 ## Первые элитры забега: сказать, как раскрыть крылья (ПК и телефон по-разному).
 ## Владелец клиента подсказку получает от своего прокси на хосте — сам молчит.
 func _on_item_first_seen(id: int) -> void:
-	if (id != IDs.I.ELYTRA and id != IDs.I.FIREWORK) or net_role == NetRole.OWNER \
-			or net_role == NetRole.PUPPET:
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		return
+	if id != IDs.I.ELYTRA and id != IDs.I.FIREWORK:
+		_say_find(id)
 		return
 	var touch: bool = uses_touch()
 	if id == IDs.I.FIREWORK:

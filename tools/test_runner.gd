@@ -405,6 +405,30 @@ func _check_data() -> void:
 			if DB.tile_drop(tid) != int(id):
 				no_return.append("%s → %s → %s" % [DB.item_name(int(id)), DB.tile_name(tid), DB.item_name(DB.tile_drop(tid))])
 	_ok("поставленный блок копается обратно тем же предметом", no_return.is_empty(), str(no_return))
+	# Сверка предметов (декабрь 2026): у каждого действующего предмета есть строка «что это
+	# и зачем» и источник — раньше у предмета было только имя, а дверь и обшивка лежали
+	# лишь в стартовом наборе. Справочник docs/blocks.md собран из этих же данных.
+	var guide: GDScript = load("res://tools/item_guide_lib.gd")
+	var item_problems: Array = guide.problems()
+	_ok("у каждого предмета есть описание и источник", item_problems.is_empty(),
+			"; ".join(PackedStringArray(item_problems.slice(0, 4))))
+	_ok("дверь и обшивка делаются лапками", not guide.recipe_of(IDs.I.DOOR).is_empty()
+			and not guide.recipe_of(IDs.I.SHEATH).is_empty())
+	_ok("строка первой находки: имя, тире, описание со строчной — а «E» остаётся клавишей",
+			ItemNotes.first_line(IDs.I.SCRAP).begins_with("Хлам — чинит")
+			and ItemNotes.first_line(IDs.I.CAT_BED).begins_with("Лежанка — E — ")
+			and ItemNotes.first_line(IDs.I.DRILL) == "", ItemNotes.first_line(IDs.I.SCRAP))
+	_ok("справочник docs/blocks.md собран из игры (после правки — tools/item_guide.gd)",
+			guide.table_in_doc() == guide.table()
+			and guide.table_in_doc(guide.BLOCKS_BEGIN, guide.BLOCKS_END) == guide.blocks_table())
+	# Указатель документов: каждый docs/*.md назван в docs/README.md — новый документ
+	# не теряется (раньше про червя и работников не знал даже README игры).
+	var index: String = FileAccess.get_file_as_string("res://docs/README.md")
+	var lost: Array = []
+	for f in DirAccess.get_files_at("res://docs"):
+		if f.ends_with(".md") and f != "README.md" and not index.contains("(%s)" % f):
+			lost.append(f)
+	_ok("каждый документ назван в указателе docs/README.md", index != "" and lost.is_empty(), str(lost))
 	# Земля и трава дают глину, а не хлам (хлам — жилы хлама и руины).
 	_ok("земля, трава и кочки дают глину", DB.tile_drop(IDs.T.DIRT) == IDs.I.CLAY
 			and DB.tile_drop(IDs.T.GRASS) == IDs.I.CLAY and DB.tile_drop(IDs.T.MOSS) == IDs.I.CLAY
