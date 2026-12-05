@@ -10,7 +10,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## его ячеек у клиента нет, но по слову хоста он «с вещами»: кнопки «Забрать» у него не будет.
 
 const WAIT: float = 10.0
-const BARS: Array[String] = ["plan", "hired", "petted", "rest", "paid", "foreign", "done"]
+const BARS: Array[String] = ["plan", "hired", "petted", "rest", "paid", "own", "foreign", "done"]
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -76,6 +76,16 @@ func run_host() -> void:
 		return cart.state == Workplace.St.WORK, WAIT), cart.status_line())
 	await barrier("paid")
 
+	# --- Своё ведёрко клиент снимает [X]: хост спрашивает про его героя, а не про своего
+	# (раньше отвечал «это ведёрко котика …» самому хозяину).
+	var spare_c: Vector2i = spot + Vector2i(-2, 0)
+	MachineBase.place_machine("Pail", spare_c)
+	(World.machines.get(spare_c) as FishPail).stamp(p0)
+	share_put("spare", [spare_c.x, spare_c.y])
+	await barrier("own", -1, 40.0)
+	ok("хост: клиент снял своё ведёрко — оно у него в рюкзаке", not (World.machines.get(spare_c) is FishPail)
+			and p0.inv.count_of(IDs.I.FISH_PAIL) == 1, "ведёрок %d" % p0.inv.count_of(IDs.I.FISH_PAIL))
+
 	# --- Чужое ведёрко клиенту не открыть.
 	var fish0: int = pail.fish
 	pail.owner_uid = WormPets.uid_of(p0) + 7
@@ -84,7 +94,7 @@ func run_host() -> void:
 	await wait(0.6)
 	ok("хост: в чужое ведёрко рыбки клиента не легли", pail.fish == fish0, "%d" % pail.fish)
 	await barrier("done")
-	share_clear(["plan", "name"])
+	share_clear(["plan", "name", "spare"])
 	finish()
 
 
@@ -174,6 +184,19 @@ func run_client(_i: int) -> void:
 	ok("c0: в ведёрке рыбок на одну меньше, работник снова возит", await wait_until(func() -> bool:
 		return pail.fish == Balance.PAIL_STEP - Balance.WORKER_PAY and cart.state != Workplace.St.REST, WAIT),
 			"в ведёрке %d, %s" % [pail.fish, cart.logic_hint()])
+
+	# --- Своё второе ведёрко: [X] забирает.
+	var spare = share_get("spare")
+	var spare_c: Vector2i = Vector2i(int(spare[0]), int(spare[1])) if spare is Array else Vector2i(-1, -1)
+	var came: bool = await wait_until(func() -> bool: return World.machines.get(spare_c) is FishPail, WAIT)
+	var had: int = player.inv.count_of(IDs.I.FISH_PAIL)
+	aim(World.cell_to_world(spare_c))
+	hold(KEY_X)
+	var picked: bool = await wait_until(func() -> bool: return player.inv.count_of(IDs.I.FISH_PAIL) == had + 1, WAIT)
+	release(KEY_X)
+	ok("c0: своё ведёрко снимается [X] и возвращается в рюкзак", came and picked,
+			"%d → %d" % [had, player.inv.count_of(IDs.I.FISH_PAIL)])
+	await barrier("own")
 
 	# --- Чужое ведёрко.
 	ok("c0: ведёрко стало чужим — видно по метке", await wait_until(func() -> bool: return not pail.mine(player), WAIT))

@@ -588,6 +588,53 @@ func _run() -> void:
 			# Герой у тележки: над хотбаром — её подсказка.
 			player.global_position = world.cell_to_world(Vector2i(bx8 + 10, by8)) + Vector2(0.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx8 + 8, by8 - 2))
+		elif _find == "stall" or _find == "stall_evening":
+			# Хозяйство, этап 2 (docs/workers.md § 8): прилавок с очередью — двое ждут (зелёная и
+			# жёлтая полоска), третий уходит с покупкой; вечером — прогноз на завтра.
+			var sp9: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx9: int = sp9.x + 8
+			var by9: int = int(world.surface[bx9]) - 1
+			for dx9 in range(-10, 12):
+				for dy9 in range(0, 6):
+					world.set_tile(bx9 + dx9, by9 - dy9, 0)
+				world.set_tile(bx9 + dx9, by9 + 1, int(IDs.T.GRASS))
+			for p9 in world.get("plants"):
+				var wpx9: float = (p9 as Node2D).global_position.x
+				if wpx9 > float((bx9 - 11) * 16) and wpx9 < float((bx9 + 13) * 16):
+					(p9 as Node2D).visible = false
+			var mb9 = load("res://scripts/machines/machine_base.gd")
+			mb9.place_machine("Stall", Vector2i(bx9, by9))
+			mb9.place_machine("Chest", Vector2i(bx9 + 1, by9))
+			mb9.place_machine("Basket", Vector2i(bx9 + 3, by9))
+			world.call("add_planted", "apple", bx9 + 6, by9 + 1, -1.0)
+			var stall9 = world.machines[Vector2i(bx9, by9)]
+			stall9.stamp(player)
+			var evening9: bool = _find == "stall_evening"
+			stall9.set("hearts", 30 if evening9 else 13)
+			stall9.set("streak", 7 if evening9 else 4)
+			stall9.set("why", 2 if evening9 else 0)
+			stall9.set("has_chest", true)
+			stall9.set("side", -1)
+			if evening9:
+				stall9.set("forecast", [int(IDs.I.APPLE), int(IDs.I.COPPER_INGOT), int(IDs.I.LAMP)])
+			else:
+				# Состояние (2 ждёт, 3 уходит довольным), кто, предмет, сколько, терпение, рыбок, место.
+				var rows9: Array = [[2, 0, int(IDs.I.APPLE), 5, 0.85, 0, 24.0], [2, 5, int(IDs.I.COPPER_INGOT), 4, 0.35, 0, 56.0],
+						[3, 9, int(IDs.I.COAL), 5, 0.6, 2, 104.0]]
+				var queue9: Array = []
+				for r9 in rows9:
+					queue9.append({"st": int(r9[0]), "who": int(r9[1]), "id": int(r9[2]), "n": int(r9[3]), "price": 1,
+							"left": float(r9[4]) * 70.0, "full": 70.0, "t": 1.1, "pay": int(r9[5]), "x": float(r9[6])})
+				stall9.set("queue", queue9)
+			stall9.set_process(false)
+			stall9.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.STALL), 1)
+			player.inv.slots[1] = ItemStack.new(int(IDs.I.APPLE), 5)
+			player.inv.selected = 1
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.set("facing", -1)
+			player.global_position = world.cell_to_world(Vector2i(bx9 + 2, by9)) + Vector2(0.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx9 - 2, by9 - 2))
 		elif _find == "worm_raid":
 			# Набег (docs/worms.md, этап 4): у ящика запроса жуёт дикий червь, хозяйский спит
 			# в норе. С --night — как в игре.
@@ -645,7 +692,7 @@ func _run() -> void:
 					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
-				and _find != "worm_pet" and _find != "worm_raid":   # герой поставлен сам
+				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall"):   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
@@ -715,7 +762,7 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
-	if _find in ["worm_pet", "workers"]:
+	if _find in ["worm_pet", "workers", "stall", "stall_evening"]:
 		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.

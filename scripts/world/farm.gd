@@ -1,0 +1,281 @@
+class_name Farm
+extends RefCounted
+## Хозяйство, этап 2 (docs/workers.md § 8): прилавок и его покупатели — «петля управляющего».
+## Заказ с терпением → успел → рыбки, сердечко и серия → звезда хозяйства → заказы дороже.
+## Успевать можно руками, а можно собрать цепочку, которая успевает сама: сад → корзина →
+## сундук у прилавка.
+##
+## Здесь — правила и числа: что спрашивают, сколько платят, как растут серия и звёзды.
+## Состояние хозяина (сердечки, серия, план на день) живёт в Game.farm по uid и пишется в
+## сохранение мира: снял прилавок и поставил заново — день и серия не начинаются сначала.
+## Очередь, таймеры и рисунок — в постройке (Stall). Считает хост.
+
+## Покупатели — горожане: имя по номеру, вид — от номера (look_of).
+const NAMES: Array[String] = ["Сметанка", "Пушок", "Ириска", "Барон", "Муся", "Клубочек", "Зефирка", "Васька",
+		"Булочка", "Тучка", "Лучик", "Фантик", "Мармеладка", "Гвоздик", "Соня", "Пряник"]
+
+## Товары: [предмет, сколько, цена в рыбках, с какой звезды спрашивают, только в этом краю].
+## Цена — рыбка примерно за 15 секунд труда в товаре (docs/economy.md § 1; сверяет
+## tools/economy_audit.py на всех краях). Плод — местный: в снегу вместо яблок шишки.
+const GOODS: Array = [
+	[IDs.I.APPLE, 5, 1, 1, ""], [IDs.I.CHERRY, 5, 1, 1, ""], [IDs.I.FLOWER, 6, 1, 1, ""],
+	[IDs.I.LOG, 8, 1, 1, ""], [IDs.I.COAL, 5, 1, 1, ""], [IDs.I.STONE, 8, 1, 1, ""],
+	[IDs.I.GLASS, 5, 1, 2, ""], [IDs.I.COPPER_INGOT, 4, 2, 2, ""],
+	[IDs.I.IRON_INGOT, 3, 2, 3, ""], [IDs.I.LAMP, 3, 2, 3, ""], [IDs.I.CRYSTAL, 5, 2, 3, ""],
+	[IDs.I.PRISM, 3, 2, 4, ""], [IDs.I.MIRROR, 2, 2, 4, ""], [IDs.I.DOOR, 5, 2, 4, ""],
+	[IDs.I.PIE, 2, 2, 3, Biomes.CITY],
+]
+## Заказы дня по звёздам: цены четырёх покупателей. Сумма — доход за смену без серии.
+const PLANS: Array = [[1, 1, 1, 1], [1, 1, 1, 2], [1, 1, 2, 2], [1, 2, 2, 2], [1, 2, 2, 2]]
+## Сердечек до звезды: вторая — с 4 (день без ошибок), пятая — с 40.
+const STAR_HEARTS: Array = [0, 4, 12, 24, 40]
+const STARS_MAX: int = 5
+## Что открывает звезда (строка герою): четвёртый работник — с третьей, пятый — с пятой.
+const STAR_GIFTS: Array = ["", "навес и товары подороже: стекло и медные слитки",
+		"четвёртый работник, вывеска и новые товары", "фонарики и товары мастера",
+		"пятый работник и золотая вывеска"]
+const WORKER_STARS: Array = [3, 5]
+
+
+static func fresh() -> Dictionary:
+	return {"hearts": 0, "streak": 0, "half": 0, "day": -1, "came": 0, "left": 0, "plan": [], "next": [],
+			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1)}
+
+
+## Состояние хозяйства игрока uid (создаётся при первом обращении).
+static func state(uid: int) -> Dictionary:
+	if not Game.farm.has(uid):
+		Game.farm[uid] = fresh()
+	return Game.farm[uid]
+
+
+## Состояние из файла: только известные поля и разумные числа.
+static func clean(v) -> Dictionary:
+	var out: Dictionary = fresh()
+	if not (v is Dictionary):
+		return out
+	for k in ["hearts", "streak", "half", "day", "came", "left", "next_day", "sold"]:
+		out[k] = int(v.get(k, out[k]))
+	out["hearts"] = clampi(int(out["hearts"]), 0, int(STAR_HEARTS[STARS_MAX - 1]))
+	out["streak"] = clampi(int(out["streak"]), 0, 999)
+	out["half"] = clampi(int(out["half"]), 0, 1)
+	out["plan"] = _clean_plan(v.get("plan", []))
+	out["next"] = _clean_plan(v.get("next", []))
+	out["came"] = clampi(int(out["came"]), 0, (out["plan"] as Array).size())
+	if v.get("cell") is Vector2i:
+		out["cell"] = v["cell"]
+	return out
+
+
+static func _clean_plan(v) -> Array:
+	var out: Array = []
+	if v is Array:
+		for e in v:
+			if e is Array and (e as Array).size() >= 3 and DB.item_defs.has(int(e[0])) and out.size() < 8:
+				out.append([int(e[0]), clampi(int(e[1]), 1, 99), clampi(int(e[2]), 1, 9)])
+	return out
+
+
+# ------------------------------------------------------------------ ЗВЁЗДЫ И СЕРИЯ
+
+static func stars(hearts: int) -> int:
+	var n: int = 1
+	for k in STARS_MAX:
+		if hearts >= int(STAR_HEARTS[k]):
+			n = k + 1
+	return n
+
+
+static func stars_of(uid: int) -> int:
+	return stars(int(state(uid)["hearts"])) if Game.farm.has(uid) else 1
+
+
+## Сколько сердечек до следующей звезды (0 — звёзд уже пять).
+static func hearts_to_next(hearts: int) -> int:
+	var s: int = stars(hearts)
+	return 0 if s >= STARS_MAX else int(STAR_HEARTS[s]) - hearts
+
+
+## Сколько работников сверх обычного дают звёзды.
+static func worker_bonus(star_count: int) -> int:
+	var n: int = 0
+	for need in WORKER_STARS:
+		if star_count >= int(need):
+			n += 1
+	return n
+
+
+## Множитель цены в половинках: серия STALL_STREAK[0] довольных подряд — в полтора раза,
+## STALL_STREAK[1] — вдвое.
+static func mult_halves(streak: int) -> int:
+	if streak >= int(Balance.STALL_STREAK[1]):
+		return 4
+	return 3 if streak >= int(Balance.STALL_STREAK[0]) else 2
+
+
+## «×1,5», «×2» или "" — для флажка над прилавком.
+static func mult_text(streak: int) -> String:
+	match mult_halves(streak):
+		4:
+			return "×2"
+		3:
+			return "×1,5"
+	return ""
+
+
+# ------------------------------------------------------------------ ТОВАРЫ И ПЛАН ДНЯ
+
+## Товары края biome для хозяйства со звёздами star_count: [предмет, сколько, цена, со звезды].
+## Плод заменяется местным; одинаковые после замены сливаются.
+static func goods(biome: String, star_count: int) -> Array:
+	var out: Array = []
+	var have: Dictionary = {}
+	for g in GOODS:
+		if int(g[3]) > star_count or (String(g[4]) != "" and String(g[4]) != biome):
+			continue
+		var id: int = Biomes.local_item(biome, int(g[0]))
+		if have.has(id):
+			continue
+		have[id] = true
+		out.append([id, int(g[1]), int(g[2]), int(g[3])])
+	return out
+
+
+## План дня: до четырёх заказов [предмет, сколько, цена]. Цены — PLANS по звёздам, товар —
+## случайный из подходящих по цене (по seed: тот же день — тот же план), один товар — не
+## больше двух раз за день.
+static func make_plan(seed: int, star_count: int, biome: String) -> Array:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed
+	var pool: Array = goods(biome, star_count)
+	var prices: Array = (PLANS[clampi(star_count, 1, STARS_MAX) - 1] as Array).duplicate()
+	var used: Dictionary = {}
+	var out: Array = []
+	for price in prices:
+		var fit: Array = []
+		for g in pool:
+			if int(g[2]) == int(price) and int(used.get(int(g[0]), 0)) < 2:
+				fit.append(g)
+		if fit.is_empty():
+			for g in pool:
+				if int(g[2]) <= int(price):
+					fit.append(g)
+		if fit.is_empty():
+			continue
+		var g2: Array = fit[rng.randi() % fit.size()]
+		used[int(g2[0])] = int(used.get(int(g2[0]), 0)) + 1
+		out.append([int(g2[0]), int(g2[1]), int(g2[2])])
+	# Порядок покупателей — тоже по seed: дорогой заказ не всегда последний.
+	for i in range(out.size() - 1, 0, -1):
+		var j: int = rng.randi() % (i + 1)
+		var t: Array = out[i]
+		out[i] = out[j]
+		out[j] = t
+	return out
+
+
+static func _seed(uid: int, day: int) -> int:
+	return hash([World.world_seed, uid, day, "stall"])
+
+
+## Новая смена: вчерашний прогноз становится планом дня (хост). Ничего не делает, если
+## день уже начат.
+static func roll_day(uid: int, day: int) -> void:
+	var st: Dictionary = state(uid)
+	if int(st["day"]) == day:
+		return
+	if int(st["next_day"]) == day and not (st["next"] as Array).is_empty():
+		st["plan"] = st["next"]
+	else:
+		st["plan"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome)
+	st["next"] = []
+	st["next_day"] = -1
+	st["day"] = day
+	st["came"] = 0
+	st["left"] = 0
+
+
+## Прогноз: что спросят завтра (до трёх разных предметов, частые — первыми). План на
+## завтра составляется в первый раз, когда о нём спросили, и до утра уже не меняется.
+static func forecast(uid: int) -> Array:
+	var st: Dictionary = state(uid)
+	var day: int = int(st["day"]) + 1
+	if int(st["next_day"]) != day or (st["next"] as Array).is_empty():
+		st["next"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome)
+		st["next_day"] = day
+	return top_items(st["next"])
+
+
+## До трёх разных предметов плана: частые — первыми, при равенстве — как в плане.
+static func top_items(plan: Array) -> Array:
+	var count: Dictionary = {}
+	var order: Array = []
+	for g in plan:
+		var id: int = int(g[0])
+		if not count.has(id):
+			order.append(id)
+		count[id] = int(count.get(id, 0)) + 1
+	order.sort_custom(func(a: int, b: int) -> bool:
+		if int(count[a]) != int(count[b]):
+			return int(count[a]) > int(count[b])
+		return order.find(a) < order.find(b))
+	return order.slice(0, 3)
+
+
+## «Яблоко × 5».
+static func order_text(id: int, n: int) -> String:
+	return "%s × %d" % [DB.item_name(id), n]
+
+
+## «Яблоко, Уголь и Стекло» — для строки прогноза.
+static func names_text(ids: Array) -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for id in ids:
+		names.append(DB.item_name(int(id)))
+	if names.size() <= 1:
+		return "".join(names)
+	return "%s и %s" % [", ".join(names.slice(0, names.size() - 1)), names[names.size() - 1]]
+
+
+# ------------------------------------------------------------------ ПОКУПАТЕЛЬ
+
+static func customer_name(i: int) -> String:
+	return NAMES[posmod(i, NAMES.size())]
+
+
+## Вид покупателя номер i для Avatar: окрас, голова, одёжка и «за спиной» — от номера;
+## одёжка — по краю, как у жителей (шарфики в снегу, шляпки в грибном лесу).
+static func look_of(i: int) -> int:
+	var k: int = posmod(i, NAMES.size())
+	var coat: int = [2, 4, 6, 7, 8, 9, 10, 11, 13, 14, 0, 3, 5, 12, 2, 8][k]
+	var acc: int = int(Village.BIOME_ACC.get(Village.biome, [1, 2, 0, 2, 1, 3, 2, 0][k % 8]))
+	return Profile.Look.pack(PackedInt32Array([coat, Avatar.CAT_HEAD0 + k % 4, acc, [3, 1, 3, 0][k % 4]]))
+
+
+## Покупатель расплатился (хост). green — успели, пока полоска зелёная: сердечко и серия.
+## Итог: {"pay": рыбок, "star": новая звезда (0 — нет), "streak": серия после продажи}.
+static func sale(uid: int, price: int, green: bool) -> Dictionary:
+	var st: Dictionary = state(uid)
+	var star0: int = stars(int(st["hearts"]))
+	var units: int = price * mult_halves(int(st["streak"])) + int(st["half"])
+	st["half"] = units % 2
+	st["sold"] = int(st["sold"]) + 1
+	if green:
+		st["streak"] = int(st["streak"]) + 1
+		st["hearts"] = mini(int(st["hearts"]) + 1, int(STAR_HEARTS[STARS_MAX - 1]))
+	var star1: int = stars(int(st["hearts"]))
+	return {"pay": units / 2, "star": star1 if star1 > star0 else 0, "streak": int(st["streak"])}
+
+
+## Покупатель ушёл без покупки (хост): серия обрывается; каждый STALL_LEFT_PENALTY-й
+## ушедший за день уносит сердечко. Итог: {"streak": какой была серия, "heart": сняли ли}.
+static func walked_away(uid: int) -> Dictionary:
+	var st: Dictionary = state(uid)
+	var was: int = int(st["streak"])
+	st["streak"] = 0
+	st["half"] = 0
+	st["left"] = int(st["left"]) + 1
+	var heart: bool = int(st["left"]) % Balance.STALL_LEFT_PENALTY == 0 and int(st["hearts"]) > 0
+	if heart:
+		st["hearts"] = int(st["hearts"]) - 1
+	return {"streak": was, "heart": heart}

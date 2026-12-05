@@ -30,6 +30,37 @@ static func can_draw() -> bool:
 	return DisplayServer.get_name() != "headless"
 
 
+# ------------------------------------------------------------------ ЦИФРЫ
+## Пиксельные цифры 3×5 для подписей в мире (счёт над покупателем, «+2», «×1,5»): шрифт
+## интерфейса в мире выходит мелким и размытым, а эти ложатся на сетку пикселей. Строка —
+## три бита, старший — левый пиксель.
+const GLYPHS: Dictionary = {
+	"0": [7, 5, 5, 5, 7], "1": [2, 6, 2, 2, 7], "2": [7, 1, 7, 4, 7], "3": [7, 1, 7, 1, 7], "4": [5, 5, 7, 1, 1],
+	"5": [7, 4, 7, 1, 7], "6": [7, 4, 7, 5, 7], "7": [7, 1, 2, 2, 2], "8": [7, 5, 7, 5, 7], "9": [7, 5, 7, 1, 7],
+	"+": [0, 2, 7, 2, 0], "×": [0, 5, 2, 5, 0], ",": [0, 0, 0, 2, 4], "-": [0, 0, 7, 0, 0],
+}
+const GLYPH_H: float = 5.0
+
+
+## Ширина строки пиксельных цифр в масштабе k (знак — 3 px и 1 px промежуток).
+static func glyphs_width(text: String, k: float = 1.0) -> float:
+	return maxf(0.0, float(text.length()) * 4.0 - 1.0) * k
+
+
+## Строка пиксельных цифр: at — левый верх, k — размер пикселя шрифта в px мира.
+static func draw_glyphs(canvas: CanvasItem, at: Vector2, text: String, col: Color, k: float = 1.0) -> void:
+	var x: float = at.x
+	for ch in text:
+		var rows = GLYPHS.get(ch)
+		if rows != null:
+			for y in 5:
+				var bits: int = int(rows[y])
+				for bx in 3:
+					if bits & (4 >> bx) != 0:
+						canvas.draw_rect(Rect2(x + float(bx) * k, at.y + float(y) * k, k, k), col)
+		x += 4.0 * k
+
+
 static func baked(rect: Rect2) -> PixelCanvas:
 	var pc: PixelCanvas = PixelCanvas.new()
 	pc.origin = Vector2i(floori(rect.position.x), floori(rect.position.y))

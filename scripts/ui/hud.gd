@@ -498,6 +498,10 @@ var _hint_hiding: bool = false
 var _hint_cell: Vector2i = Vector2i(-1, -1)   ## клетка под курсором (подсказка зависит от неё)
 ## Клетка рамки интерактива в мировых px (то, что рисует _world_mark).
 var _mark_world: Rect2 = Rect2()
+## На сколько px мира клавиша «E» поднята над рамкой: у прилавка над клеткой звёзды, серия
+## и прогноз (mark_lift постройки) — плашка встаёт выше них, а не поверх.
+var _hint_lift: float = 0.0
+var _mark_lift: float = 0.0
 var _state_t: float = 0.0
 var _state_hash: int = 0
 var _last_game_time: float = 0.0
@@ -790,6 +794,7 @@ func _set_hint(h: String) -> void:
 
 func _compute_hint(_pos: Vector2) -> String:
 	_hint_target = Rect2()
+	_hint_lift = 0.0
 	if player.sleeping:
 		return ""   # спит: посередине экрана своя надпись (_draw_sleep_overlay)
 	if player.hiding:
@@ -900,6 +905,9 @@ func _compute_hint(_pos: Vector2) -> String:
 			return HINT_GONDOLA_RIDE if bool(tg.get("moving", false)) else HINT_GONDOLA_OUT
 		return HINT_GONDOLA_WAIT if bool(tg.get("moving", false)) else HINT_GONDOLA_IN
 	_hint_target = _cell_rect(tg["cell"])
+	var lifted = tg.get("node")
+	if lifted != null and is_instance_valid(lifted) and lifted.has_method("mark_lift"):
+		_hint_lift = float(lifted.mark_lift())
 	if kind == player.ET_BURNER:
 		return _pickup_or(burner_hint(tg["node"]), tg["node"])
 	if kind == player.ET_LOGIC:
@@ -941,9 +949,14 @@ func _compute_hint(_pos: Vector2) -> String:
 		return TOUCH_CHEST_FULL if UI.touch_on and _pickup_when_empty(tg["node"]) else HINT_CHEST
 	if kind == player.ET_BED:
 		return HINT_BED_PICKUP if _can_show_pickup(tg["node"]) else HINT_BED
-	if kind == player.ET_NEURON or kind == player.ET_PAIL or kind == player.ET_WORKPLACE:
+	if kind == player.ET_STALL and UI.touch_on and not (tg["node"].waiting() as Dictionary).is_empty():
+		# Телефон: пока покупатель ждёт, плашка говорит, что он просит, а не «Забрать»:
+		# снятый прилавок обрывает серию — случайный тап по плашке стоил бы её.
+		return String(tg["node"].logic_hint())
+	if kind == player.ET_NEURON or kind == player.ET_PAIL or kind == player.ET_WORKPLACE or kind == player.ET_STALL:
 		# Нейрон: E — окно (веса и уроки); ведёрко: E — положить рыбки; корзина и тележка:
-		# E — погладить работника. Держать E не разбирает; снять — [X] или плашкой.
+		# E — погладить работника; прилавок: E — отдать товар покупателю. Держать E не
+		# разбирает; снять — [X] или плашкой.
 		if UI.touch_on:
 			return _pickup_or(String(tg["node"].logic_hint()), tg["node"])
 		return String(tg["node"].logic_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")
@@ -2423,9 +2436,10 @@ func map_explored_at(c: Vector2i) -> bool:
 
 func _update_mark() -> void:
 	var pr: float = _interact_progress()
-	var changed: bool = _hint_target != _mark_world
+	var changed: bool = _hint_target != _mark_world or _hint_lift != _mark_lift
 	if changed:
 		_mark_world = _hint_target
+		_mark_lift = _hint_lift
 		_mark_progress = pr
 		_redraw_world_mark()
 	elif absf(pr - _mark_progress) > 0.03:
@@ -2580,7 +2594,7 @@ func _draw_world_mark() -> void:
 		# Клавиша «E»: сливовая плашка с жёлтой кромкой над объектом.
 		var box: float = 22.0 / zoom
 		var gap: float = 6.0 / zoom
-		var k: Rect2 = Rect2(r.get_center().x - box * 0.5, r.position.y - gap - box, box, box)
+		var k: Rect2 = Rect2(r.get_center().x - box * 0.5, r.position.y - gap - box - _mark_lift, box, box)
 		_world_mark.draw_rect(k, C_PLATE)
 		_world_mark.draw_rect(Rect2(k.position, Vector2(k.size.x, 2.0 / zoom)), C_INTERACT)
 		var fs: int = UI.FONT["body"]

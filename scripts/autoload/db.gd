@@ -549,6 +549,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.RENT_SLED, "Прокатные санки", Color("#C0392B"), "sled", 1, "")
 	_add_item_def(IDs.I.RENT_SKIS, "Прокатные лыжи", Color("#2E86DE"), "skis", 1, "")
 	_add_item_def(IDs.I.RENT_SNOWBOARD, "Прокатный сноуборд", Color("#8E44AD"), "snowboard", 1, "")
+	# Хозяйство, этап 2 (docs/workers.md § 8): прилавок с покупателями.
+	_add_item_def(IDs.I.STALL, "Прилавок", Color("#C8743A"), "chest", 5, "machine:Stall")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -710,6 +712,10 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.WORK_BASKET, 1, {IDs.I.LOG: 2, IDs.I.FLOWER: 3}, "hand", 0.0, "", "worker")
 	_recipe(IDs.I.WORK_CART, 1, {IDs.I.LOG: 5, IDs.I.COPPER_INGOT: 1, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
 	_recipe(IDs.I.FISH_PAIL, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
+	# Прилавок: строка появляется, когда герой выполнил первое задание жителя — горожане
+	# его узнали и станут заходить за покупками. Дёшево: платят тут не за постройку, а
+	# товаром и вниманием.
+	_recipe(IDs.I.STALL, 1, {IDs.I.LOG: 6, IDs.I.FLOWER: 2}, "hand", 0.0, "", "stall")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -766,11 +772,26 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if String(r.get("reveal", "")) == "worker" and not _seen_now(IDs.I.WORK_BASKET, who) \
 			and not _seen_now(out_id, who):
 		return false
+	# Прилавок: после первого выполненного задания жителя (деревня общая для команды) или
+	# когда прилавок уже был в руках.
+	if String(r.get("reveal", "")) == "stall" and not _village_known() and not _seen_now(out_id, who):
+		return false
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
 	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
 			and not _seen_now(out_id, who):
 		return false
 	return true
+
+
+## Выполнено ли хоть одно задание жителя Мурграда (Game.village: [[уровень, принесено], …]).
+func _village_known() -> bool:
+	var game = get_node_or_null("/root/Game")
+	if game == null:
+		return false
+	for e in game.get("village"):
+		if e is Array and (e as Array).size() > 0 and int(e[0]) > 0:
+			return true
+	return false
 
 
 ## Хоть один вход рецепта уже попадался в рюкзак who (null — свой герой).
