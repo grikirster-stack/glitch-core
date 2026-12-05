@@ -67,8 +67,16 @@ var dig_denied_t: float = 0.0
 ## Тогда герой говорит, чем забирать, — не чаще раза в PICKUP_TIP_GAP с.
 const PICKUP_TIP_GAP: float = 4.0
 var _pickup_tip_t: float = 0.0
+## Клетка прошлой подсказки: про другую постройку герой говорит сразу, не выжидая.
+var _pickup_tip_cell: Vector2i = Vector2i(-1, -1)
 var _lmb_was: bool = false   ## ЛКМ была нажата в прошлом кадре
 var _x_prev: bool = false    ## X была нажата в прошлом кадре (забор — по фронту)
+## Призрак схемы ведёт руку (_ghost_step): ПКМ этого нажатия проглочена — чужой блок в
+## клетку призрака не встаёт, настроенный по схеме блок не крутится.
+var _ghost_mute: bool = false
+var _ghost_rmb_prev: bool = false
+var _ghost_frame: int = -10
+var _ghost_cell: Vector2i = Vector2i(-1, -1)
 var task_progress: float = 0.0
 var hiding: bool = false
 ## Сколько ещё можно сидеть в вентиляции, с (тикает от Balance.HIDE_MAX к нулю).
@@ -1305,7 +1313,7 @@ func sleep_on_bed(at: Vector2) -> bool:
 	if net_role == NetRole.OWNER:
 		_sleep_hold_t = 1.5   # хост подтвердит сон пакетом OWN чуть позже
 	sleep_anim = 1.0   # на лежанку ложатся, а не валятся
-	var how: String = "прыжок" if touch_input.has("keys") or (net_role != NetRole.PROXY and UI.touch_on) else "пробел"
+	var how: String = "прыжок" if uses_touch() else "пробел"
 	_notify("Мур-р… Котик уснул на лежанке. Проснуться — %s" % how, Color(0.85, 0.85, 1.0), IDs.I.CAT_BED)
 	return true
 
@@ -1654,8 +1662,16 @@ func _key(code: int) -> bool:
 	return Input.is_key_pressed(code)
 
 
-## Состояние кнопки мыши (см. _key).
+## Состояние кнопки мыши (см. _key). ПКМ своего героя сначала смотрит призрак схемы:
+## нажатие, которое поставило бы в его клетку не то, глотается (_ghost_step).
 func _mouse_down(btn: int) -> bool:
+	var down: bool = _mouse_raw(btn)
+	if btn == MOUSE_BUTTON_RIGHT and net_role != NetRole.PROXY and net_role != NetRole.PUPPET:
+		return down and not _ghost_veto(down)
+	return down
+
+
+func _mouse_raw(btn: int) -> bool:
 	if test_input.has("mouse_buttons"):
 		var m: Dictionary = test_input["mouse_buttons"]
 		if m.has(btn):
@@ -1663,6 +1679,115 @@ func _mouse_down(btn: int) -> bool:
 	if touch_input.has("mouse_buttons"):
 		return bool(touch_input["mouse_buttons"].get(btn, false))
 	return Input.is_mouse_button_pressed(btn)
+
+
+# --- Призрак схемы ведёт руку (GhostPlan, docs/logic.md «Построить по схеме») ---------
+## Раньше в клетку призрака вставало то, что в лапе: с камнем в руке вместо пианино
+## вставал камень, а второй тап по готовому блоку «поворачивал» его — у пианино это
+## нота, у задержки время, и схема молча ломалась (отзыв: «чертежи работают странно»).
+## Теперь ПКМ или тап по клетке призрака сам берёт нужный блок; нет его — говорит, чего
+## не хватает; настроенный блок не крутит, пока призрак на месте. Решает свой герой, до
+## отправки ввода хосту: хост о призраке клиента не знает.
+const C_GHOST_NOTE: Color = Color(0.75, 0.95, 1.0)
+const C_GHOST_DENY: Color = Color(1.0, 0.75, 0.55)
+## Итог _take_in_hand: предмет уже в лапе; команда ушла хосту — нажать ещё раз; предмета нет.
+enum Hand { READY, WAIT, NONE }
+
+
+## Проглотить ли ПКМ: решение — на первом кадре нажатия и держится до отпускания.
+## Спрашивают и постановка, и пакет ввода клиента — считаем раз в кадр физики.
+func _ghost_veto(down: bool) -> bool:
+	var f: int = Engine.get_physics_frames()
+	if f != _ghost_frame:
+		# Кадры пропущены (окно, домик, сон): прошлое «нажата» уже не про это нажатие.
+		if f - _ghost_frame > 1:
+			_ghost_rmb_prev = false
+		_ghost_frame = f
+		_ghost_step(down)
+	return _ghost_mute
+
+
+func _ghost_step(down: bool) -> void:
+	var fresh: bool = down and not _ghost_rmb_prev
+	_ghost_rmb_prev = down
+	if not down:
+		_ghost_mute = false
+		_ghost_cell = Vector2i(-1, -1)
+		return
+	if GhostPlan.active == null or not is_instance_valid(GhostPlan.active) or house != null or riding >= 0 \
+			or dead or sleeping or _ui_blocking():
+		_ghost_mute = false
+		return
+	var cell: Vector2i = World.world_to_cell(_mouse_pos())
+	if not fresh:
+		# Протяжка зажатой ПКМ (стена из камня) по клеткам призрака: чужой блок в них
+		# не встаёт. Блок по схеме ставит новое нажатие.
+		if cell != _ghost_cell:
+			_ghost_cell = cell
+			_ghost_mute = not GhostPlan.cell_entry(cell).is_empty()
+		return
+	_ghost_cell = cell
+	_ghost_mute = false
+	var e: Dictionary = GhostPlan.cell_entry(cell)
+	if e.is_empty():
+		return
+	var need: int = int(e["item"])
+	var need_name: String = DB.item_name(need)
+	var at: Vector2 = World.cell_to_world(cell)
+	if at.distance_to(global_position) > REACH:
+		_ghost_mute = true
+		if global_position.y - at.y > REACH * 0.7:
+			_notify("Высоко — построй ступеньки и заберись к призраку", Color(1.0, 0.6, 0.5))
+		else:
+			_notify("%s — подойди к призраку ближе" % DENY_FAR, Color(1.0, 0.6, 0.5))
+		return
+	if bool(e["done"]):
+		var set_m = World.machines.get(cell)
+		if set_m != null and is_instance_valid(set_m) and bool(set_m.can_turn):
+			_ghost_mute = true
+			_notify("«%s» уже стоит как на схеме — крутить не нужно" % need_name, C_GHOST_NOTE, need)
+		return
+	if bool(e["busy"]):
+		_ghost_mute = true
+		var other = World.machines.get(cell)
+		if other != null and is_instance_valid(other):
+			_notify("Клетка занята: убери «%s» — по схеме здесь «%s»" % [
+					DB.item_name(MachineBase.machine_item_id(String(other.kind))), need_name], C_GHOST_DENY, need)
+		else:
+			_notify("Клетка занята: выкопай её — по схеме здесь «%s»" % need_name, C_GHOST_DENY, need)
+		return
+	match _take_in_hand(need):
+		Hand.WAIT:
+			_ghost_mute = true
+			_notify("«%s» из рюкзака — в лапе. Нажми на призрак ещё раз" % need_name, C_GHOST_NOTE, need)
+		Hand.NONE:
+			_ghost_mute = true
+			_notify("Сюда нужен блок «%s» — в рюкзаке его нет" % need_name, C_GHOST_DENY, need)
+
+
+## Взять предмет в лапу: ячейка хотбара, где он лежит; лежит глубже в рюкзаке — меняется
+## местами с тем, что в лапе. У клиента обмен делает хост (команда MOVE): Hand.WAIT.
+func _take_in_hand(item: int) -> int:
+	var sel: ItemStack = inv.selected_stack()
+	if not sel.is_empty() and sel.id == item:
+		return Hand.READY
+	var bar: int = mini(inv.hotbar_size, inv.slots.size())
+	for i in bar:
+		if not inv.slots[i].is_empty() and inv.slots[i].id == item:
+			inv.selected = i
+			return Hand.READY
+	for i in range(bar, inv.slots.size()):
+		var st: ItemStack = inv.slots[i]
+		if st.is_empty() or st.id != item or not inv.is_open(i):
+			continue
+		if net_role == NetRole.OWNER:
+			InvOps.send(NetCodec.InvOp.MOVE, {"from": NetCodec.Box.INV, "fslot": i, "to": NetCodec.Box.INV,
+					"tslot": inv.selected, "id": item, "n": st.count, "flags": NetCodec.MOVE_SWAP,
+					"cell": NetCodec.CELL_NONE})
+			return Hand.WAIT
+		inv.swap(inv.selected, i)
+		return Hand.READY
+	return Hand.NONE
 
 
 ## Курсор (или палец) лежит на нарисованном HUD: карточка, плашка, хотбар.
@@ -3154,7 +3279,7 @@ func _try_pickup(cell: Vector2i) -> bool:
 		_notify("Это постройка базы — её нельзя забрать", Color(1.0, 0.6, 0.5))
 		return true
 	if m is Chest and not _chest_empty(m):
-		_notify("Сундук не пуст — сначала выгрузи", Color(1.0, 0.6, 0.5))
+		_notify(_chest_full_text(m), Color(1.0, 0.6, 0.5), MachineBase.machine_item_id(String(m.kind)))
 		return true
 	var denied: String = (m as MachineBase).pickup_denied() if m is MachineBase else ""
 	if denied != "":
@@ -3166,16 +3291,32 @@ func _try_pickup(cell: Vector2i) -> bool:
 	return true
 
 
+## Сундук с вещами не забирается — и раньше на телефоне об этом никто не говорил:
+## плашки «Забрать» у него нет, тап по нему молчал (отзыв: «сундук не получалось
+## забрать обратно»). Теперь причина и что делать — словами.
+func _chest_full_text(m) -> String:
+	var name: String = DB.item_name(MachineBase.machine_item_id(String(m.kind)))
+	if uses_touch():
+		return "%s не пуст: открой его кнопкой E и забери вещи — появится «Забрать»" % name
+	return "%s не пуст: открой его (E) и забери вещи — тогда X его заберёт" % name
+
+
 ## ЛКМ по своей машине: подсказать, как её забрать (X или плашка «Забрать»).
 func _tip_pickup(cell: Vector2i) -> void:
-	if _pickup_tip_t > 0.0:
+	if _pickup_tip_t > 0.0 and cell == _pickup_tip_cell:
 		return
 	var m = World.machines.get(cell)
+	if m is Chest and is_instance_valid(m) and not bool(m.permanent) and not _chest_empty(m):
+		_pickup_tip_t = PICKUP_TIP_GAP
+		_pickup_tip_cell = cell
+		_notify(_chest_full_text(m), Color(1.0, 0.85, 0.45), MachineBase.machine_item_id(String(m.kind)))
+		return
 	if not _can_dismantle(m):
 		return
 	_pickup_tip_t = PICKUP_TIP_GAP
+	_pickup_tip_cell = cell
 	var name: String = DB.item_name(MachineBase.machine_item_id(String(m.kind)))
-	var touch: bool = touch_input.has("keys") or (net_role != NetRole.PROXY and UI.touch_on)
+	var touch: bool = uses_touch()
 	if touch:
 		_notify("Забрать «%s»: кнопка «Забрать» внизу" % name, Color(1.0, 0.85, 0.45))
 	else:
@@ -3188,7 +3329,7 @@ func _on_item_first_seen(id: int) -> void:
 	if (id != IDs.I.ELYTRA and id != IDs.I.FIREWORK) or net_role == NetRole.OWNER \
 			or net_role == NetRole.PUPPET:
 		return
-	var touch: bool = touch_input.has("keys") or (net_role != NetRole.PROXY and UI.touch_on)
+	var touch: bool = uses_touch()
 	if id == IDs.I.FIREWORK:
 		var how: String = "кнопка «Ракета»" if touch else "F"
 		if has_elytra():
@@ -3246,7 +3387,7 @@ func _select_item(item: int) -> void:
 
 ## На телефоне забранный предмет сразу ставится следующим тапом.
 func _arm_touch_build(item: int) -> void:
-	if not UI.touch_on and not touch_input.has("keys"):
+	if net_role == NetRole.PROXY or not uses_touch():
 		return
 	var tc: Node = get_tree().get_first_node_in_group("touch_controls")
 	if tc == null or not bool(tc.get("enabled")):
@@ -3869,6 +4010,9 @@ var rollcall_t: float = 0.0
 var net_linked: bool = true
 ## У владельца прокси открыто окно (бит BIT_WINDOW ввода) — вместо UI.blocking() хоста.
 var net_window_open: bool = false
+## Владелец прокси играет на сенсорном экране (флаг IF_TOUCH ввода): подсказки хоста
+## называют ему кнопки телефона, а не клавиши.
+var net_touch: bool = false
 ## Марионетка: предмет в руке (id), бег (громкость шагов).
 var net_held: int = 0
 var net_sprint: bool = false
@@ -3876,6 +4020,15 @@ var net_sprint: bool = false
 var net_epoch: int = 0
 ## Свой герой клиента возрождён хостом (main.gd прячет экран смерти).
 signal net_respawned
+
+
+## Игрок за сенсорным экраном: подсказка называет кнопку, а не клавишу. У прокси на
+## хосте телефон клиента виден только по флагу его ввода — раньше клиенту с телефона
+## хост советовал «наведи и нажми X» и «пробел».
+func uses_touch() -> bool:
+	if net_role == NetRole.PROXY:
+		return net_touch
+	return touch_input.has("keys") or UI.touch_on
 
 
 ## Свой герой этого процесса: камера, HUD, звук без позиции.

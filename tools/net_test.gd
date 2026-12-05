@@ -248,6 +248,10 @@ func _codec() -> void:
 	ok("X — бит забора в конце KEY_BITS", NetCodec.key_bit(KEY_X) == NetCodec.KEY_BITS.size() - 1
 			and NetCodec.KEY_BITS[NetCodec.key_bit(KEY_X)] == KEY_X
 			and NetCodec.key_bit(KEY_X) < NetCodec.BIT_LMB)
+	ok("BIT_X — место X в маске; флаг IF_TOUCH не задевает эпоху, полёт и гондолу",
+			NetCodec.BIT_X == NetCodec.key_bit(KEY_X)
+			and NetCodec.IF_TOUCH & (NetCodec.IF_FACING_LEFT | NetCodec.IF_ON_GROUND | (3 << NetCodec.IF_EPOCH_SHIFT)
+			| NetCodec.IF_GLIDE | NetCodec.IF_RIDE) == 0 and NetCodec.IF_TOUCH < 256)
 	var xmask: int = NetCodec.keys_mask({KEY_X: true})
 	var xback: Dictionary = NetCodec.mask_to_input(xmask)
 	ok("X туда-обратно: бит 12, шов ввода, ЛКМ и окно молчат",
