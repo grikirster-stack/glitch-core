@@ -414,7 +414,7 @@ func seller_sell(c: Dictionary) -> bool:
 		return false
 	chest_take(chest, int(c["id"]), int(c["n"]))
 	InvOps.chest_changed(chest)
-	_sell(c, _owner_hero(), false)
+	_sell(c, _owner_hero(), false, true)
 	return true
 
 
@@ -436,8 +436,12 @@ func _serve_from_chest() -> void:
 
 
 ## Покупка: рыбки — hero (хозяину или тому, кто отдал товар из лап), сердечко и серия —
-## хозяйству.
-func _sell(c: Dictionary, hero, by_hand: bool) -> void:
+## хозяйству. Продал продавец (by_seller) — выручка ложится в копилку хозяина рядом: из неё
+## работники берут рыбку за смену, и хозяйство платит им само. Раньше рыбки шли только в
+## кошелёк, копилка пустела, и работники садились ждать, пока хозяин её наполнит (плейтест,
+## декабрь 2026: прилавок +4, зарплата −5, копилка — ноль). Копилка полна или её нет — рыбки
+## хозяину, как у рыбака и почты.
+func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 	var green: bool = float(c["left"]) / maxf(1.0, float(c["full"])) > Balance.STALL_GREEN
 	var first: bool = int(Farm.state(owner_uid)["sold"]) == 0
 	var res: Dictionary = Farm.sale(owner_uid, int(c["price"]), green)
@@ -446,7 +450,18 @@ func _sell(c: Dictionary, hero, by_hand: bool) -> void:
 	c["pay"] = int(res["pay"])
 	hearts = int(Farm.state(owner_uid)["hearts"])
 	streak = int(res["streak"])
-	Game.give_fish(hero, int(res["pay"]))
+	var to_hero: int = int(res["pay"])
+	if by_seller:
+		var pail: FishPail = seller.linked_pail()
+		if pail != null:
+			var banked: int = pail.put(to_hero)
+			to_hero -= banked
+			if banked > 0 and hero != null and is_instance_valid(hero) and not hero.has_meta("till_taught") \
+					and hero.has_method("tell"):
+				hero.set_meta("till_taught", true)
+				hero.tell("Выручку продавец кладёт в копилку: из неё работники берут рыбку за смену. Копилка полна — рыбки идут тебе.",
+						Color(0.75, 1.0, 0.7))
+	Game.give_fish(hero, to_hero)
 	# В книгу хозяйства — то, что получил хозяин (товарищу, отдавшему товар из лап, — мимо).
 	if not by_hand or hero == null or not is_instance_valid(hero) or is_owner(hero):
 		Farm.note(owner_uid, "stall", int(res["pay"]))

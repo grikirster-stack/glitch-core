@@ -257,6 +257,7 @@ func _physics_process(delta: float) -> void:
 			_integrate_ride(dt)
 		else:
 			_integrate(dt, sprint)
+			_ride_catch()
 
 	_tick_air(dt)
 	_tick_fall()
@@ -3040,6 +3041,18 @@ func _ride_exit(jump: bool) -> void:
 			vel = Vector2.ZERO
 			return
 	vel = Vector2.ZERO
+
+
+## Шагнул в шахту лифта, где стоит гондола, — оказался в ней, а не пролетел сквозь кабинку на
+## дно (плейтест, декабрь 2026: наверху кабинка стоит вровень с полом, выглядит как пол, а
+## пола у неё для идущего не было). Ловит только падающего героя и только стоящая гондола:
+## вышел на остановке — стоишь рядом на твёрдом, выпрыгнул на ходу — гондола едет.
+func _ride_catch() -> void:
+	if riding >= 0 or on_ground or vel.y <= 0.0 or gliding or World.cableway == null or World.cableway.cabins.is_empty():
+		return
+	var cab: Dictionary = World.cableway.cabin_near(global_position, 0.0)
+	if not cab.is_empty() and int(cab["st"]) == Cableway.ST_STOP:
+		_ride_board(cab)
 
 
 ## Едет в гондоле: тело стоит на её полу; A / D — повернуться, пробел — выпрыгнуть.
