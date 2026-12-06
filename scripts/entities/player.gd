@@ -1968,6 +1968,9 @@ func _empulse() -> void:
 	_fx(NetCodec.Fx.RING_EMP, global_position)
 	for p in get_tree().get_nodes_in_group("phantom"):
 		if p.global_position.distance_to(global_position) < 130.0:
+			# Тень с рыбками из копилки бросает их, как от сирены (docs/workers.md): игра
+			# обещает это хозяину, а удар ниже возвращает тень в погоню с добычей.
+			p.drop_fish()
 			p.apply_stun(3.0)
 			p.take_damage(10.0, global_position)
 	# Импульс задевает и котиков-мобов: ниндзя — урон, Большого Мура — обижает.
