@@ -186,6 +186,17 @@ def check_sprites(camera):
     assert props["atom"]["n"] == 0
     props = frame([{"id": "coil", "kind": "drop", "wet": -1}], 1)
     assert props["wheel"]["spin_now"] == -1 and props["coil"]["wet"] == 0 and "magnet" not in props["coil"]
+    # Опыт Ленца: кольцо уходит от приближающегося магнита и возвращается без перелёта — к магниту ближе, чем
+    # висело, не подходит; за уходящим магнитом тянется; в разрезанном кольце тока нет, и оно стоит.
+    frame([{"kind": "lenz", "id": "lenz", "at": [350.25, 38]}], 0)
+    ring = frame([{"id": "lenz", "magnet": 0}], 2.5)["lenz"]
+    assert ring["magnet_now"] == 0 and -0.9 < ring["swing_low"] < -0.5 and ring["swing_high"] <= 0.02, ring
+    assert abs(ring["swing_now"]) < 0.05 and ring["glow_high"] > 0.5, ring
+    ring = frame([{"id": "lenz", "magnet": 1}], 2.0)["lenz"]
+    assert ring["magnet_now"] == 1 and 0.7 < ring["swing_high"] < 1.2 and ring["swing_low"] > -0.15, ring
+    ring = frame([{"id": "lenz", "cut": True, "magnet": 0}], 1.0)["lenz"]
+    assert ring["magnet_now"] == 0 and max(abs(ring["swing_low"]), abs(ring["swing_high"])) < 0.02, ring
+    assert ring["glow_high"] < 0.05, ring
     assert frame(False, 0) == {}
 
 
