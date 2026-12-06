@@ -2293,6 +2293,17 @@ func _audit_world() -> Dictionary:
 	for tc in world.get("terminals"):
 		if int(world.call("get_tile_v", tc)) != int(ids.T.TERMINAL):
 			(out["terminals"] as Array).append([tc.x, tc.y, int(world.call("get_tile_v", tc))])
+	# Дорога в спрятанный Мурград: лианы деревни, что не достают до своего низа (сакуру
+	# срубили, колодец не пробит), и колодец в пещеру.
+	out["way"] = []
+	var all_lianas: Array = world.get("lianas")
+	for vl in world.get("village_lianas"):
+		var index: int = all_lianas.find(vl)
+		var reach: int = int(world.call("liana_len", index)) if index >= 0 else 0
+		if reach < (vl as Vector3i).z:
+			(out["way"] as Array).append([(vl as Vector3i).x, (vl as Vector3i).y, (vl as Vector3i).z, reach])
+	var well: Vector3i = world.get("village_well")
+	out["well"] = [well.x, well.y, well.z]
 	out["counts"] = {"npcs": (world.get("village_npcs") as Array).size(), "houses": (world.get("village_houses") as Array).size(),
 			"signs": signs.size(), "ruins": (world.get("ruin_caches") as Array).size(), "terminals": (world.get("terminals") as Array).size(),
 			"village_mode": int(world.get("village_mode")), "village_cell": [world.get("village_cell").x, world.get("village_cell").y]}

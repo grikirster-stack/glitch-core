@@ -75,8 +75,8 @@ func _tie(p) -> void:
 	cw.link(cell, to)
 	p.inv.remove_id(IDs.I.CABLE, 1)
 	var tiles: int = roundi(Cableway.station(cell).distance_to(Cableway.station(to)) / float(World.TILE))
-	_tell(p, "Канат натянут: %d клеток. Теперь гондола — ПКМ ею у опоры" % tiles if cw.cabin_on_line(cell).is_empty()
-			else "Канат натянут: %d клеток" % tiles)
+	_tell(p, "Канат натянут: %s. Теперь гондола — ПКМ ею у опоры" % Graves.cells(tiles) if cw.cabin_on_line(cell).is_empty()
+			else "Канат натянут: %s" % Graves.cells(tiles))
 	Sfx.play_at("place", global_position, -8.0, 0.8)
 
 
