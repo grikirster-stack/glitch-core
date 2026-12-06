@@ -129,8 +129,9 @@ func _ride() -> void:
 	# Шагнул с полочки в шахту, где стоит гондола, — оказался в ней, а не пролетел сквозь
 	# кабинку на дно (плейтест, декабрь 2026: наверху она стоит вровень с полом).
 	var top: Dictionary = cw.cabin_on_line(_c())
+	await wait(Player.RIDE_CATCH_AFTER + 0.2)
 	player.global_position = cw.seat(top) + Vector2(0.0, -8.0)
-	player.vel = Vector2(0.0, 30.0)
+	player.vel = Vector2(0.0, Player.RIDE_CATCH_FALL + 20.0)
 	player.on_ground = false
 	var caught: bool = await wait_until(func() -> bool: return player.riding >= 0, 1.0)
 	ok("шагнул в шахту, где стоит гондола, — оказался в ней, а не пролетел насквозь", caught and cw.cabin_stop(top) == _c()
