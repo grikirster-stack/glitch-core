@@ -130,6 +130,12 @@ const NINJA_HINT_REACH: float = 260.0
 ## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
 const PICK_ICON: float = 12.0
 const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в горелку"
+## Своя горелка и топливо в лапе: E — в топку, [X] — забрать. Раньше плашка в этот момент
+## говорила «[E] — рубильник», хотя E загружает топливо.
+const HINT_BURNER_FUEL_PICK: String = "[E] — топливо в горелку · [X] — забрать"
+## В топке другое топливо: E его заменит (Burner._swap_fuel) — и сразу видно, каким станет луч.
+const HINT_BURNER_SWAP: String = "[E] — сменить топливо: будет %s луч"
+const HINT_PICKUP_TAIL: String = " · [X] — забрать"
 ## Коротко: прежняя строка («рубильник горелки (вкл/выкл) · топливо в руке + [E] — топка»)
 ## не влезала в плашку и обрывалась на «т…». Про топливо говорит HINT_BURNER_FUEL — она
 ## встаёт на это место сама, едва топливо окажется в лапе.
@@ -146,6 +152,7 @@ const TOUCH_PICKUP_BURNER: String = "Забрать горелку"
 const TOUCH_PLACE: String = "Тапни клетку — поставить"
 const TOUCH_BURNER_FUEL: String = "Забрать · Тап — топка"
 const TOUCH_BURNER_SWITCH: String = "Забрать горелку · Тап — рубильник"
+const TOUCH_BURNER_SWAP: String = "Забрать · Тап — сменить топливо"
 
 ## Одна строка в нижней плашке на телефоне, пока игрок не начал действовать.
 ## CONTROLS_TOUCH на экране больше не рисуется — три строки закрывали карточку.
@@ -157,6 +164,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_BEACON_HOLD: "Отсчёт идёт",
 	HINT_CHEST: "[E] — открыть сундук",
 	HINT_BURNER_FUEL: TOUCH_BURNER_FUEL,
+	HINT_BURNER_FUEL_PICK: TOUCH_BURNER_FUEL,
 	HINT_BURNER_SWITCH: TOUCH_BURNER_SWITCH,
 	HINT_PICKUP_BURNER: TOUCH_PICKUP_BURNER,
 	HINT_PICKUP_SIREN: TOUCH_PICKUP_SIREN,
@@ -250,6 +258,8 @@ const TOUCH_PICKUP_SIREN: String = "Забрать сирену · [E] — си�
 ## тап по ней в миг запуска снял бы ядро вместо передачи.
 const HINT_PICKUP_CORE: String = "Мало дуг · [X] забрать ядро"
 const TOUCH_PICKUP_CORE: String = "Забрать ядро · мало дуг"
+## По этим словам плашка узнаёт подсказку следующей дуги (Game.core_arc_hint: «Зелёная дуга: …»).
+const CORE_ARC_MARK: String = " дуга: "
 const HINT_LENS: String = "[E] — вставить линзу"
 ## Рубильник жёлтого маяка (#311). Линза — отдельная строка HINT_LENS.
 const HINT_PHAROS: String = "[E] — прожектор"
@@ -583,8 +593,19 @@ func _process(delta: float) -> void:
 	stat_frames += 1
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
 	var fading: bool = false
+	# Длинное оповещение, которое ещё не прочитано и не развёрнуто, ждёт своей очереди:
+	# его время не идёт. У развёрнутого убывает и «сколько ещё читать».
+	var feat: int = _note_featured()
 	var i: int = notes.size() - 1
 	while i >= 0:
+		var need: float = float(notes[i].get("need", 0.0))
+		if need > 0.0 and i != feat:
+			i -= 1
+			continue
+		if need > 0.0:
+			notes[i]["need"] = need - delta
+			if need - delta <= 0.0:
+				_note_serial += 1   # очередь сдвинулась: развёрнуто следующее
 		notes[i]["ttl"] = float(notes[i]["ttl"]) - delta
 		if float(notes[i]["ttl"]) <= 0.0:
 			notes.remove_at(i)
@@ -634,7 +655,7 @@ func _process(delta: float) -> void:
 
 
 func notify(text: String, color: Color, icon: int = 0) -> void:
-	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon})
+	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text)})
 	while notes.size() > 6:
 		notes.remove_at(0)
 	_note_serial += 1
@@ -772,6 +793,13 @@ func _touch_hint(text: String) -> String:
 	var ghost_head: String = HINT_GHOST.substr(0, HINT_GHOST.find("%s"))
 	if text.begins_with(ghost_head):
 		return "Тапни призрак: " + text.substr(ghost_head.length())
+	# Горелка с другим топливом в лапе: тап по ней меняет топливо, плашка — забор.
+	if text.begins_with(HINT_BURNER_SWAP.substr(0, HINT_BURNER_SWAP.find("%s"))):
+		return TOUCH_BURNER_SWAP if text.ends_with(HINT_PICKUP_TAIL) else "Тап — сменить топливо"
+	# Ядро без нужных дуг: на телефоне плашка — кнопка «Забрать», строка короче; какая дуга
+	# следующая и как её зажечь, говорит кнопка [E] у ядра.
+	if text.contains(CORE_ARC_MARK):
+		return TOUCH_PICKUP_CORE if text.ends_with(HINT_PICKUP_TAIL) else String(TOUCH_HINTS[HINT_BEACON_ARCS])
 	# Доска склада: тап по плашке забирает, кнопка [E] открывает склад.
 	if text.begins_with("[E] — склад: "):
 		return TOUCH_STORAGE
@@ -834,13 +862,17 @@ func _compute_hint(_pos: Vector2) -> String:
 	# Котолёт: дверца рядом — сесть.
 	if Game.voyage != null and Game.voyage.rocket_door_near(player.global_position) != null:
 		return HINT_ROCKET_IN
+	# Курсор (на телефоне — последний тап) прямо на своей постройке: речь о ней, что бы ни
+	# было вокруг. Рыбка у берега и «как плыть» раньше закрывали плашку «Забрать» у удочки,
+	# до которой дотянулся из воды («на телефоне непонятно, как забрать удочку», декабрь 2026).
+	var aimed_m = _aimed_pickup()
 	# Рыбка или рачок рядом — поймать.
-	if World.water_life != null and is_instance_valid(World.water_life):
+	if aimed_m == null and World.water_life != null and is_instance_valid(World.water_life):
 		var ci: int = World.water_life.near(player.global_position)
 		if ci >= 0:
 			return HINT_CATCH % World.water_life.critter_name(ci)
 	# Под водой — как плыть.
-	if player.head_in_water():
+	if aimed_m == null and player.head_in_water():
 		return HINT_SWIM
 	# Лиана рядом в воздухе — как по ней лазить. Стоя на земле — ниже, если руке нечего
 	# ставить и E некуда (лиана к небесному островку свисает до самой площади).
@@ -870,7 +902,6 @@ func _compute_hint(_pos: Vector2) -> String:
 	# (и плашка «Забрать» на телефоне) забирает и с полной рукой. Без этой строки
 	# забор было не найти: «поставили два смесителя, а убрать не получается»
 	# (плейтест, ноябрь 2026).
-	var aimed_m = _aimed_pickup()
 	if aimed_m != null and (tg.is_empty() or tg.get("cell") != player.building_cell):
 		_hint_target = _cell_rect(player.building_cell)
 		return _pickup_line(aimed_m)
@@ -891,7 +922,11 @@ func _compute_hint(_pos: Vector2) -> String:
 			return HINT_TIRED
 		return place
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
-	if place != "" and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT \
+	# Телефон, в лапе еда, а герой стоит у своей постройки, которую можно забрать: плашка там —
+	# единственная кнопка «Забрать», и подсказка «съесть» её не занимает.
+	var near_own = tg.get("node")
+	var eat_by_own: bool = UI.touch_on and place == HINT_EAT and near_own is MachineBase and _can_show_pickup(near_own)
+	if place != "" and not eat_by_own and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT \
 			and String(tg["kind"]) != player.ET_GONDOLA and String(tg["kind"]) != player.ET_WORM:
 		_hint_target = Rect2()
 		return place
@@ -938,8 +973,13 @@ func _compute_hint(_pos: Vector2) -> String:
 		return HINT_TERMINAL
 	if kind == player.ET_BEACON:
 		var bh: String = _beacon_hint()
-		if bh == HINT_BEACON_ARCS and _can_show_pickup(tg["node"]):
-			return HINT_PICKUP_CORE
+		if bh == HINT_BEACON_ARCS:
+			# Не «мало дуг», а какая дуга следующая и как её зажечь (Game.core_arc_hint);
+			# целой фразой то же говорит E у ядра.
+			var step: String = Game.core_arc_hint()
+			if step == "":
+				return HINT_PICKUP_CORE if _can_show_pickup(tg["node"]) else bh
+			return step + HINT_PICKUP_TAIL if _can_show_pickup(tg["node"]) else step
 		return bh
 	if kind == player.ET_CHEST:
 		# Ящик запроса — сундук с образцом: говорит, что носит червь и как это сменить.
@@ -1077,7 +1117,13 @@ func _aimed_pickup():
 func _pickup_line(m) -> String:
 	var name: String = DB.item_name(MachineBase.machine_item_id(String(m.kind)))
 	if m is Burner:
-		return HINT_PICKUP_BURNER
+		# Топливо в лапе: E — в топку (или сменить топливо), забор — хвостом.
+		var fuel: String = _burner_fuel_line(m)
+		if fuel == "":
+			return HINT_PICKUP_BURNER
+		if fuel == HINT_BURNER_FUEL:
+			return HINT_BURNER_FUEL_PICK
+		return fuel + HINT_PICKUP_TAIL
 	return HINT_PICKUP % name
 
 
@@ -1143,9 +1189,23 @@ static func _cell_rect(c: Vector2i) -> Rect2:
 ## Подсказка у горелки: топливо в руке — топка, пустая рука — рубильник (#164).
 ## Хвост про разбор — только если горелку можно снять (не постройка базы).
 func burner_hint(b) -> String:
-	if player != null and Balance.FUEL.has(player.inv.selected_stack().id):
-		return HINT_BURNER_FUEL + _dismantle_tail(b)
+	var fuel: String = _burner_fuel_line(b)
+	if fuel != "":
+		return fuel + _dismantle_tail(b)
 	return HINT_BURNER_SWITCH + _dismantle_tail(b)
+
+
+## Что E сделает с топливом в лапе у горелки b: загрузит или сменит то, что в топке
+## (тогда — каким станет луч). "" — в лапе не топливо.
+func _burner_fuel_line(b) -> String:
+	if player == null:
+		return ""
+	var id: int = player.inv.selected_stack().id
+	if not Balance.FUEL.has(id):
+		return ""
+	if b != null and is_instance_valid(b) and b.has_method("holds_other") and bool(b.holds_other(id)):
+		return HINT_BURNER_SWAP % Burner.beam_name(id)
+	return HINT_BURNER_FUEL
 
 
 # ------------------------------------------------ ТРЕКЕР ЦЕЛИ, ОБУЧЕНИЕ, МОЩНОСТЬ
@@ -3548,31 +3608,18 @@ func _compute_layout() -> Dictionary:
 			n_right = xr
 			n_top = tp
 			n_left = xl
-	# Строки снизу вверх: свежее оповещение — целиком, до двух строк (как в верхней
-	# полосе телефона), старые — по строке. Раньше длинные подсказки для детей (каждая
-	# седьмая в игре длиннее 62 знаков) обрывались «…». src — номер оповещения у строки.
+	# Строки снизу вверх: одно оповещение — целиком (до NOTE_ROWS_FULL строк), остальные —
+	# по строке (_note_lines). Раньше длинные подсказки для детей (каждая седьмая в игре
+	# длиннее 62 знаков) обрывались «…». src — номер оповещения у строки.
 	var room: int = maxi(best_fit, 0)
 	var max_w: float = minf(n_right - n_left, 620.0)
-	var nw: float = 0.0
-	var lines: Array = []
-	var src: Array = []
-	var k: int = 0
-	while lines.size() < room and k < notes.size():
-		var ni: int = notes.size() - 1 - k   # свежие внизу
-		var nt: Dictionary = notes[ni]
-		var pad: float = 22.0 if int(nt.get("icon", 0)) > 0 else 0.0
-		var room_lines: int = mini(2, room - lines.size()) if k == 0 else 1
-		var parts: Array = _wrap_text(String(nt["text"]), fb, max_w - pad, room_lines)
-		parts.reverse()
-		for part in parts:
-			lines.append(part)
-			src.append(ni)
-			nw = maxf(nw, _tw(String(part), fb))
-		k += 1
+	var feed: Dictionary = _note_lines(fb, max_w, room, NOTE_ROWS_FULL)
+	var lines: Array = feed["lines"]
+	var nw: float = float(feed["w"])
 	if not lines.is_empty():
 		L["notes"] = Rect2(n_right - nw, n_bottom - float(lines.size()) * ROW_H, nw, float(lines.size()) * ROW_H)
 		L["note_lines"] = lines
-		L["note_src"] = src
+		L["note_src"] = feed["src"]
 	return L
 
 
@@ -4231,7 +4278,9 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 	# Свежее оповещение важно прочитать целиком. Влезает в две строки основным кеглем — так
 	# и рисуем. Не влезает — берём мелкий (FONT.small: на телефоне при 250 % это 3,2 мм),
 	# блок шире и до трёх строк. Раньше длинная подсказка обрывалась «…» на середине.
-	var newest: Dictionary = notes[notes.size() - 1]
+	# «Свежее» — то, что сейчас развёрнуто (_note_featured): в пачке из нескольких длинных
+	# оповещений они разворачиваются по очереди, старшее первым.
+	var newest: Dictionary = notes[_note_featured()]
 	var newest_pad: float = 22.0 if int(newest.get("icon", 0)) > 0 else 0.0
 	var max_w: float = minf(w * 0.42, 320.0)
 	var nf: int = fb
@@ -4250,27 +4299,14 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 		cnt -= 1
 	if cnt <= 0:
 		return
-	# Строки снизу вверх: свежее оповещение — внизу и целиком (до own_max строк),
-	# старые — по строке. src — номер оповещения у строки (цвет, иконка, затухание).
-	var lines: Array = []
-	var src: Array = []
-	var nw: float = 0.0
-	var k: int = 0
-	while lines.size() < cnt and k < notes.size():
-		var ni: int = notes.size() - 1 - k
-		var nt: Dictionary = notes[ni]
-		var pad: float = 22.0 if int(nt.get("icon", 0)) > 0 else 0.0
-		var room_lines: int = mini(own_max, cnt - lines.size()) if k == 0 else 1
-		var parts: Array = _wrap_text(String(nt["text"]), nf, max_w - pad, room_lines)
-		parts.reverse()
-		for part in parts:
-			lines.append(part)
-			src.append(ni)
-			nw = maxf(nw, _tw(String(part), nf) + pad)
-		k += 1
+	# Строки снизу вверх: одно оповещение — целиком (до own_max строк), остальные — по
+	# строке. src — номер оповещения у строки (цвет, иконка, затухание).
+	var feed: Dictionary = _note_lines(nf, max_w, cnt, own_max)
+	var lines: Array = feed["lines"]
+	var nw: float = float(feed["wp"])
 	L["notes"] = Rect2(PAD, left_bottom + 4.0, nw, float(lines.size()) * row)
 	L["note_lines"] = lines
-	L["note_src"] = src
+	L["note_src"] = feed["src"]
 	L["notes_left"] = true
 	L["note_font"] = nf
 	L["note_row"] = row
@@ -4887,6 +4923,78 @@ const NOTE_TTL_MAX: float = 10.0
 
 static func note_ttl(text: String) -> float:
 	return clampf(NOTE_TTL + float(text.length() - NOTE_TTL_FREE) / NOTE_TTL_CHARS, NOTE_TTL, NOTE_TTL_MAX)
+
+
+# ------------------------------------------------- ЛЕНТА: ДЛИННЫЕ ОПОВЕЩЕНИЯ ПО ОЧЕРЕДИ
+## Развёрнуто (целиком, в несколько строк) всегда одно оповещение, остальные — по строке.
+## Раньше развёрнутым было самое свежее, и пачка из нескольких длинных строк — первая встреча
+## с червём, первый расколдованный котик — обрывалась «…» на всех, кроме последней: слова
+## «возьми в лапу яблоко…» и «поставь корзину — следующий котик останется» игрок не видел
+## (плейтест, декабрь 2026). Теперь длинные оповещения разворачиваются по очереди, старшее
+## первым, и пока длинное ждёт своей очереди, его время не идёт.
+
+## Оповещение длиннее стольких знаков в одну строку не влезает — ему нужна своя очередь.
+const NOTE_LONG: int = 56
+## Сколько знаков в секунду читает ребёнок: столько времени длинное оповещение развёрнуто.
+const NOTE_READ_CPS: float = 22.0
+const NOTE_READ_MIN: float = 2.5
+const NOTE_READ_MAX: float = 7.0
+## Строк у развёрнутого оповещения на ПК (на телефоне — own_max в _place_touch_strip).
+const NOTE_ROWS_FULL: int = 3
+## Строк у каждого из остальных оповещений ленты: одна, хвост — «…».
+const NOTE_ROWS_REST: int = 1
+
+
+## Сколько секунд оповещению нужно побыть развёрнутым (0 — короткое, читается и строкой).
+static func note_need(text: String) -> float:
+	if text.length() <= NOTE_LONG:
+		return 0.0
+	return clampf(float(text.length()) / NOTE_READ_CPS, NOTE_READ_MIN, NOTE_READ_MAX)
+
+
+## Номер оповещения, которое сейчас развёрнуто: самое старое длинное, которое ещё не успели
+## прочитать, иначе самое свежее. −1 — лента пуста.
+func _note_featured() -> int:
+	for i in notes.size():
+		if float(notes[i].get("need", 0.0)) > 0.0:
+			return i
+	return notes.size() - 1
+
+
+## Строки ленты снизу вверх (свежие внизу): {"lines", "src" — номер оповещения у строки,
+## "w" — ширина самой длинной строки, "wp" — она же с местом под иконку}. Развёрнутое
+## оповещение получает до full_rows строк, остальные — по одной, свежие первыми, пока
+## хватает rows строк.
+func _note_lines(font_size: int, max_w: float, rows: int, full_rows: int) -> Dictionary:
+	var out: Dictionary = {"lines": [], "src": [], "w": 0.0, "wp": 0.0}
+	if notes.is_empty() or rows <= 0:
+		return out
+	var feat: int = _note_featured()
+	var parts_of: Dictionary = {}
+	var budget: int = rows
+	var feat_pad: float = 22.0 if int(notes[feat].get("icon", 0)) > 0 else 0.0
+	parts_of[feat] = _wrap_text(String(notes[feat]["text"]), font_size, max_w - feat_pad, mini(full_rows, budget))
+	budget -= (parts_of[feat] as Array).size()
+	var k: int = notes.size() - 1
+	while budget > 0 and k >= 0:
+		if k != feat:
+			var pad: float = 22.0 if int(notes[k].get("icon", 0)) > 0 else 0.0
+			parts_of[k] = _wrap_text(String(notes[k]["text"]), font_size, max_w - pad, NOTE_ROWS_REST)
+			budget -= NOTE_ROWS_REST
+		k -= 1
+	for ni in range(notes.size() - 1, -1, -1):
+		if not parts_of.has(ni):
+			continue
+		var parts: Array = (parts_of[ni] as Array).duplicate()
+		parts.reverse()
+		var icon_pad: float = 22.0 if int(notes[ni].get("icon", 0)) > 0 else 0.0
+		for part in parts:
+			(out["lines"] as Array).append(part)
+			(out["src"] as Array).append(ni)
+			var tw: float = _tw(String(part), font_size)
+			out["w"] = maxf(float(out["w"]), tw)
+			out["wp"] = maxf(float(out["wp"]), tw + icon_pad)
+	return out
 
 
 ## Сколько цветов уже найдено (из семи).

@@ -50,6 +50,11 @@ func _sleeps_now() -> bool:
 	return not Game.is_night()
 
 
+## Сторож поста не бросает и на дневную работу не ходит: он работает, когда остальные спят.
+func joins_pool() -> bool:
+	return false
+
+
 func _sleep_text() -> String:
 	return "спит до заката"
 
@@ -176,13 +181,9 @@ func _draw() -> void:
 	draw_rect(Rect2(-2.0, -4.0, 1.0, 1.0), C_IRON)
 	if has_meta("icon"):
 		return
-	# Сторож ходит вдоль поста с фонарём в лапах; днём спит у столба.
-	var away: Vector2 = Vector2(trip_cells) * float(World.TILE) * _away()
-	var face: int = 1
-	if state == St.WORK and trip_cells.x != 0:
-		face = signi(trip_cells.x) * (-1 if _returning() else 1)
-	var at: Vector2 = Vector2(-11.0 + away.x, 8.0)
-	_draw_worker(at, face, C_GLOW if state == St.WORK else Color(0, 0, 0, 0))
+	# Сторож ходит вдоль поста с фонарём в лапах (по дороге: в стену не идёт); днём спит у столба.
+	var spot: Dictionary = worker_spot()
+	_draw_worker(spot["at"], int(spot["face"]), C_GLOW if state == St.WORK else Color(0, 0, 0, 0))
 	# Звон: круг расходится от поста до края его круга.
 	if _ring_t > 0.0 and PixelCanvas.can_draw():
 		var k: float = 1.0 - _ring_t / 0.7

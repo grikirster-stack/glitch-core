@@ -92,6 +92,11 @@ const FIND_CELL: float = 44.0
 const FIND_CELL_TOUCH: float = 54.0
 ## Иконка в карточке предмета: 16 px × 3.
 const FIND_ICON: float = 48.0
+## Раздел карточки с шагами ItemNotes.howto и цвет шагов.
+const HOWTO_HEAD: String = "КАК ПОЛЬЗОВАТЬСЯ"
+const C_HOWTO: Color = Color(0.86, 0.92, 0.8)
+## Зазор между строками карточки и пометкой «листай» под ними.
+const CARD_NOTE_GAP: float = 4.0
 
 ## Какая страница открыта. Журнал помнит её до конца игры.
 var page: String = PAGE_DIARY
@@ -99,6 +104,11 @@ var page: String = PAGE_DIARY
 var finds_sel: int = -1
 ## На сколько рядов сетка находок пролистана.
 var finds_scroll: int = 0
+## На сколько строк пролистана карточка предмета. Листается только та, что не влезла: у
+## вещей с шагами «как пользоваться» (ItemNotes.HOWTO) карточка длиннее окна на телефоне.
+var finds_card_scroll: int = 0
+## Для какого предмета эта прокрутка: выбрали другой — карточка снова с начала.
+var _card_for: int = -1
 var _cell: float = FIND_CELL
 var _cols: int = 1
 var _grid_rows: int = 1
@@ -487,7 +497,12 @@ func _gui_input(event: InputEvent) -> void:
 func _scroll_at(pos: Vector2, step: int) -> void:
 	if page == PAGE_FINDS:
 		_layout()
-		finds_scroll = clampi(finds_scroll + step, 0, _finds_max_scroll())
+		# Над карточкой, которая не влезла целиком, листается она, в остальном окне — сетка.
+		var card: Dictionary = find_card(find_shown())
+		if int(card["max"]) > 0 and _block("card").has_point(pos):
+			finds_card_scroll = clampi(finds_card_scroll + step, 0, int(card["max"]))
+		else:
+			finds_scroll = clampi(finds_scroll + step, 0, _finds_max_scroll())
 		queue_redraw()
 		return
 	if page == PAGE_FARM:
@@ -940,8 +955,9 @@ func _draw_farm_mark(font: Font, at: Vector2, mark: int) -> void:
 # ---------------------------------------------------------------- НАХОДКИ
 
 ## Строки карточки выбранного предмета: [текст, цвет, заголовок ли]. Найденный — имя, что
-## это и зачем, где взять, для чего нужен. Ненайденный — «???» и только подсказка, где
-## искать: название и назначение игрок узнаёт сам.
+## это и зачем, как пользоваться (шаги ItemNotes.howto — у вещей, которым одной строки
+## мало), где взять, для чего нужен. Ненайденный — «???» и только подсказка, где искать:
+## название и назначение игрок узнаёт сам.
 func find_lines(id: int) -> Array:
 	var out: Array = []
 	if id < 0:
@@ -952,6 +968,12 @@ func find_lines(id: int) -> Array:
 		out.append([ItemNotes.about(id), Color(0.92, 0.93, 0.95), false])
 	else:
 		out.append(["Ещё не найдено. Подсказка — ниже.", Color(0.62, 0.65, 0.72), false])
+	# Шаги — сразу под описанием: «что это» и «что с этим делать» читают подряд.
+	var steps: PackedStringArray = ItemNotes.howto(id) if seen else PackedStringArray()
+	if not steps.is_empty():
+		out.append([HOWTO_HEAD, C_HEAD, true])
+		for i in steps.size():
+			out.append(["%d. %s" % [i + 1, steps[i]], C_HOWTO, false])
 	var where: Array = ItemNotes.where_lines(id, UI.player)
 	if not where.is_empty():
 		out.append(["ГДЕ ВЗЯТЬ", C_HEAD, true])
@@ -1019,41 +1041,81 @@ func _draw_finds(font: Font) -> void:
 	if place != "":
 		draw_string(font, Vector2(name_x, c.position.y + 22.0 + lh), place, HORIZONTAL_ALIGNMENT_LEFT,
 				c.end.x - name_x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
-	for row in find_card(shown)["rows"]:
+	var card: Dictionary = find_card(shown)
+	for row in card["rows"]:
 		if bool(row["head"]):
 			draw_string(font, Vector2(c.position.x, float(row["y"])), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT,
 					c.size.x, UI.FONT["small"], row["color"])
 		else:
 			draw_multiline_string(font, Vector2(c.position.x, float(row["y"])), String(row["text"]),
 					HORIZONTAL_ALIGNMENT_LEFT, c.size.x, UI.FONT["small"], int(row["rows"]), row["color"])
+	if int(card["max"]) > 0:
+		draw_string(font, Vector2(c.position.x, float(card["note_y"])), card_scroll_note(card), HORIZONTAL_ALIGNMENT_LEFT,
+				c.size.x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
 
 
-## Раскладка карточки предмета: строки под иконкой — {y, text, rows, color, head} — и флаг
-## «всё влезло» (строка, что не помещается целиком, не рисуется: обрывок хуже пропуска).
+## Строка под карточкой, что не влезла: куда листать.
+func card_scroll_note(card: Dictionary) -> String:
+	if bool(card["down"]):
+		return "▼ дальше — листай" + (" · ▲ назад" if bool(card["up"]) else "")
+	return "▲ листай вверх"
+
+
+## Раскладка карточки предмета: строки под иконкой — {y, text, rows, color, head}. Карточка,
+## что не влезла целиком, листается построчно (finds_card_scroll): "max" — на сколько строк
+## её можно пролистать (0 — влезла), "up" и "down" — есть ли строки выше и ниже, "note_y" —
+## где написать «листай». "fits" — всё ли можно прочитать: целиком или долистав до конца
+## (строка, что не помещается, не рисуется: обрывок хуже пропуска).
 func find_card(id: int) -> Dictionary:
 	_layout()
+	if id != _card_for:
+		_card_for = id
+		finds_card_scroll = 0
 	var c: Rect2 = _blk.get("card", Rect2())
 	var font: Font = ThemeDB.fallback_font
 	var lh: float = _line_h()
 	var lines: Array = find_lines(id)
-	var rows: Array = []
-	var fits: bool = true
-	var y: float = c.position.y + FIND_ICON + 8.0 + 12.0 + lh
+	var parts: Array = []
 	for i in range(1, lines.size()):
 		var text: String = String(lines[i][0])
 		var head: bool = bool(lines[i][2])
 		var n: int = 1
-		if head:
-			y += 6.0
-		else:
+		if not head:
 			var hgt: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, c.size.x, UI.FONT["small"]).y
 			n = maxi(1, int(ceil(hgt / lh - 0.05)))
-		if y - lh + float(n) * lh > c.end.y + 2.0:
-			fits = false
+		parts.append({"text": text, "rows": n, "color": lines[i][1], "head": head})
+	var top: float = c.position.y + FIND_ICON + 8.0 + 12.0 + lh
+	var whole: Array = _card_rows(parts, 0, top, c.end.y + 2.0)
+	if whole.size() == parts.size():
+		finds_card_scroll = 0
+		return {"rows": whole, "fits": true, "max": 0, "up": false, "down": false, "note_y": 0.0}
+	# Не влезла: нижняя строка карточки — под «листай» (с зазором под хвосты букв строки
+	# над ней), остальное листается.
+	var room_end: float = c.end.y + 2.0 - lh - CARD_NOTE_GAP
+	var max_from: int = parts.size() - 1
+	while max_from > 0 and _card_rows(parts, max_from - 1, top, room_end).size() == parts.size() - (max_from - 1):
+		max_from -= 1
+	var reach: bool = _card_rows(parts, max_from, top, room_end).size() == parts.size() - max_from
+	finds_card_scroll = clampi(finds_card_scroll, 0, max_from)
+	var rows: Array = _card_rows(parts, finds_card_scroll, top, room_end)
+	return {"rows": rows, "fits": reach, "max": max_from, "up": finds_card_scroll > 0,
+			"down": finds_card_scroll + rows.size() < parts.size(), "note_y": c.end.y - 2.0}
+
+
+## Строки карточки с номера from, пока влезают до end_y: {y, text, rows, color, head}.
+func _card_rows(parts: Array, from: int, top: float, end_y: float) -> Array:
+	var lh: float = _line_h()
+	var rows: Array = []
+	var y: float = top
+	for i in range(from, parts.size()):
+		var p: Dictionary = parts[i]
+		if bool(p["head"]):
+			y += 6.0
+		if y - lh + float(int(p["rows"])) * lh > end_y:
 			break
-		rows.append({"y": y, "text": text, "rows": n, "color": lines[i][1], "head": head})
-		y += float(n) * lh + (0.0 if head else 2.0)
-	return {"rows": rows, "fits": fits}
+		rows.append({"y": y, "text": p["text"], "rows": p["rows"], "color": p["color"], "head": p["head"]})
+		y += float(int(p["rows"])) * lh + (0.0 if bool(p["head"]) else 2.0)
+	return rows
 
 
 ## Как предмет ставится — одной строкой под именем ("" — носят в лапе).

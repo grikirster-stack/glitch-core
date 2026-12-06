@@ -190,11 +190,23 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 		var w: Workplace = m
 		var icon: int = int(KIND_ITEMS.get(w.kind, IDs.I.WORK_BASKET))
 		if w.worker <= 0:
-			var free: String = "место свободно: ждёт котика-ниндзя"
+			# Работники сами ходят туда, где есть дело: свободному месту нужен не новый
+			# котик-ниндзя, а чтобы кто-то из своих освободился. Сторожевому посту — свой сторож.
+			var pooled: bool = w.joins_pool() and Workers.pool_size(w) > 0
+			var who: String = "работник придёт сам" if pooled else "ждёт котика-ниндзя"
+			var free: String = "место свободно: %s" % who
+			# Чего месту не хватает уже сейчас: сундука, деревьев, цели впереди. Без «?» —
+			# пока работника нет, ничего не стоит, — но видно заранее.
+			var miss: String = w.setup_problem()
 			if w is WorkRod:
-				free = "свободна: рыбачь сам или расколдуй котика-ниндзя"
+				# Герой рыбачит и без копилки: её просит только работник.
+				free = "свободна: рыбачь сам — или %s" % ("работник придёт сам" if pooled else "расколдуй котика-ниндзя")
+				if miss != "":
+					free = "рыбачь сам; чтобы рыбачил работник — %s" % miss
+			elif miss != "":
+				free = "%s; а пока — %s" % ["свободно" if pooled else "ждёт котика-ниндзя", miss]
 			elif w is WorkBench and (w as WorkBench).sample != IDs.I.NONE:
-				free = "образец — %s; ждёт котика-ниндзя" % DB.item_name((w as WorkBench).sample).to_lower()
+				free = "образец — %s; %s" % [DB.item_name((w as WorkBench).sample).to_lower(), who]
 			rows.append(_row(icon, w.place_name().capitalize(), free, Mark.IDLE, "", w.cell))
 			continue
 		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], w.state_text(), work_mark(w),

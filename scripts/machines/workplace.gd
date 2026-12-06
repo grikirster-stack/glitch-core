@@ -9,11 +9,16 @@ extends MachineBase
 ##     ждёт, не уходит; положили — сразу за работу. Первая смена — даром.
 ##   * Ночью работник спит у своего места.
 ##   * Ходку считает таймер: постройка сама переносит предметы и рисует котика туда и
-##     обратно. Ни поиска пути, ни моба; клиенту — хвост net_state.
-## Считает хост. Снял своё место — работник ждёт (Game.workers_waiting) и переезжает на
-## следующее, которое поставишь.
+##     обратно. Моба нет; клиенту — хвост net_state. Идёт котик по дороге (WorkerPath): по
+##     полу, по стене, прыжком на уступ, через дверь. Дороги нет — «дымовым шагом».
+##   * Работники сами берут работу: у места нет дела — работник уходит на свободное место
+##     хозяина, где дело есть (Workers.reassign); место, где дело заждалось, забирает
+##     работника у занятого. Сторож в этом не участвует: его работа — ночь.
+## Считает хост. Снял своё место — работник переходит на свободное, а нет его — ждёт
+## (Game.workers_waiting) и переезжает на следующее, которое поставишь.
 
-enum St { EMPTY, IDLE, WORK, REST, SLEEP }
+## COME — работник идёт к этому месту с прежнего (trip_cells — откуда).
+enum St { EMPTY, IDLE, WORK, REST, SLEEP, COME }
 ## Почему работник стоит (для подсказки и значка «?»).
 enum Why { NONE, NO_PAY, NO_CHEST, CHEST_FULL, NO_TARGET, NO_SOURCE, NOTHING }
 
@@ -22,6 +27,10 @@ const C_OUT: Color = Color("#2A1E24")
 const C_HEART: Color = Color("#FF6A8A")
 ## Запас вокруг экрана, px мира: дальше него котика не рисуем (он ростом 30 px с табличкой).
 const VIEW_MARGIN: float = 56.0
+## Где работник стоит у своего места: ноги, px от середины клетки места.
+const HOME: Vector2 = Vector2(-11.0, 8.0)
+## Высота таблички с именем и подписью под ней: на столько поднимается табличка соседа.
+const LABEL_STEP: float = 22.0
 
 ## Чьё место: uid профиля (−1 — ничьё, 0 — из одиночной игры), ник для подписи.
 var owner_uid: int = -1
@@ -44,6 +53,16 @@ var _mid: bool = false
 var _t: float = 0.0
 var _pet_t: float = 0.0
 var _said_pay_day: int = -1
+## Хост: сколько секунд у места с работником нет дела (потом он уходит туда, где оно есть).
+var _idle_t: float = 0.0
+## Хост: сколько секунд на свободном месте дело ждёт работника.
+var _want_t: float = 0.0
+var _want_tick: float = 0.0
+## Дорога текущей ходки (WorkerPath) в px от середины места и для какой цели она считана.
+var _path: PackedVector2Array = PackedVector2Array()
+var _path_len: float = 0.0
+var _path_for: Vector2i = Vector2i(9999, 9999)
+var _face: int = 1
 
 
 func has_time_animation() -> bool:
@@ -62,6 +81,32 @@ func job_text() -> String:
 ## Название места с маленькой буквы («корзина», «тележка»).
 func place_name() -> String:
 	return ""
+
+
+## Чего месту не хватает, чтобы работник сразу взялся за дело, — коротко, без точки
+## (наследник: «поставь сундук рядом», «сзади нет сундука»). "" — всё на месте. Свободное
+## место говорит это заранее: раньше ошибка раскладки открывалась только после того, как
+## котика расколдовали и заплатили ему, — он вставал и «ждал сундук» (плейтест, декабрь 2026).
+func setup_problem() -> String:
+	return ""
+
+
+## Есть ли у места дело прямо сейчас (хост): Why.NONE — ходку можно начинать, иначе — почему
+## нет. По этому ответу работники сами расходятся по местам (Workers.reassign), и с него же
+## начинается ходка (_start_trip наследника).
+func work_why() -> int:
+	return Why.NONE
+
+
+## Ходит ли работник этого места туда, где есть дело. Сторож — нет: он работает ночью, когда
+## остальные спят, и поста не бросает.
+func joins_pool() -> bool:
+	return true
+
+
+## Сколько секунд дело на свободном месте ждёт работника (хост).
+func want_time() -> float:
+	return _want_t
 
 
 # ------------------------------------------------------------------ ХОЗЯИН
@@ -96,13 +141,13 @@ func stamp(hero) -> void:
 	owner_uid = WormPets.uid_of(hero)
 	owner_nick = String(hero.get("nick")) if hero != null and hero.get("nick") != null else ""
 	# Работник снятого места хозяина ждёт в Game.workers_waiting (оно пишется в сохранение).
-	if Net.is_authority() and Game.workers_waiting.has(owner_uid) and worker <= 0:
-		var was: Array = Game.workers_waiting[owner_uid]
-		Game.workers_waiting.erase(owner_uid)
-		worker = int(was[0]) + 1
-		paid_day = int(was[1])
-		_settle()
-		_tell_owner("%s переехал: теперь %s." % [worker_name(), job_text()], Color(0.75, 1.0, 0.7))
+	if Net.is_authority() and worker <= 0:
+		var was: Array = Workers.pop_waiting(owner_uid)
+		if not was.is_empty():
+			worker = int(was[0]) + 1
+			paid_day = int(was[1])
+			_settle()
+			_tell_owner("%s переехал: теперь %s." % [worker_name(), job_text()], Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
 
@@ -129,11 +174,14 @@ func _sound(id: String, db: float, pitch: float) -> void:
 # ------------------------------------------------------------------ РАБОТНИК
 
 ## Расколдованный котик остаётся работать (хост): имя — по seed, первая смена — даром.
+## Даром — та смена, в которую он впервые выйдет работать. Ниндзя приходят ночью, а смена
+## сменяется на рассвете: нанятый ночью спал до утра, а утром уже просил рыбку — обещанной
+## смены у него не было (плейтест, декабрь 2026). Сторож ночью работает: его смена — эта.
 func hire(hero, seed: int) -> void:
 	if owner_uid < 0:
 		stamp(hero)
 	worker = posmod(seed, Workers.NAMES.size()) + 1
-	paid_day = Game.day_number
+	paid_day = Game.day_number + (1 if Game.is_night() and _sleeps_now() else 0)
 	_pet_t = 1.6
 	_settle()
 	CatMob.puff(global_position)
@@ -144,7 +192,49 @@ func _settle() -> void:
 	progress = 0.0
 	_timer = 1.0
 	trip_cells = Vector2i.ZERO
+	_path_for = Vector2i(9999, 9999)   # следующая ходка считает дорогу заново: мир мог измениться
 	_go(St.IDLE, Why.NONE)
+
+
+## Работник уходит на место to (хост): там дело есть, а тут его нет — или там оно заждалось.
+## Смена, за которую он уже получил рыбку, идёт с ним: платят котику, а не месту.
+func send_worker(to: Workplace) -> void:
+	if worker <= 0 or to == null or to == self or to.worker > 0:
+		return
+	to.take_worker(worker - 1, paid_day, cell)
+	_release()
+
+
+## Место осталось без работника (ушёл на другое).
+func _release() -> void:
+	worker = 0
+	progress = 0.0
+	trip_cells = Vector2i.ZERO
+	_path_for = Vector2i(9999, 9999)
+	_idle_t = 0.0
+	_want_t = 0.0
+	_go(St.EMPTY, Why.NONE)
+	queue_redraw()
+
+
+## Принять работника с места в клетке from (хост): он идёт сюда по дороге, клетка — за
+## WORKER_STEP секунд, и берётся за дело, когда дойдёт.
+func take_worker(name_i: int, paid: int, from: Vector2i) -> void:
+	worker = posmod(name_i, Workers.NAMES.size()) + 1
+	paid_day = paid
+	_idle_t = 0.0
+	_want_t = 0.0
+	var d: Vector2i = from - cell
+	trip_cells = Vector2i(clampi(d.x, -127, 127), clampi(d.y, -127, 127))
+	var cells: int = path_cells()
+	if cells <= 0:
+		cells = absi(trip_cells.x) + absi(trip_cells.y)
+	_trip = maxf(0.8, float(cells) * Balance.WORKER_STEP)
+	_timer = _trip
+	_mid = false
+	progress = 0.0
+	_go(St.COME, Why.NONE)
+	queue_redraw()
 
 
 func _go(s: int, w: int) -> void:
@@ -159,7 +249,10 @@ func _process(delta: float) -> void:
 	super(delta)
 	_t += delta
 	_pet_t = maxf(0.0, _pet_t - delta)
-	if worker <= 0 or not Net.is_authority():
+	if not Net.is_authority():
+		return
+	if worker <= 0:
+		_tick_free(delta)
 		return
 	if moved_day != Game.day_number:
 		moved_day = Game.day_number
@@ -183,7 +276,13 @@ func _process(delta: float) -> void:
 	if state == St.SLEEP or state == St.REST:
 		_settle()
 	_timer -= delta
-	if state == St.WORK:
+	if state == St.COME:
+		# Идёт сюда с прежнего места: дошёл — за дело.
+		progress = clampf(1.0 - _timer / maxf(0.1, _trip), 0.0, 1.0)
+		if _timer <= 0.0:
+			_settle()
+			_timer = 0.2
+	elif state == St.WORK:
 		progress = clampf(1.0 - _timer / maxf(0.1, _trip), 0.0, 1.0)
 		if not _mid and progress >= 0.5:
 			_mid = true
@@ -191,9 +290,31 @@ func _process(delta: float) -> void:
 		if _timer <= 0.0:
 			_finish_trip()
 			_settle()
+			_idle_t = 0.0
+			# Ходка сделана: если на свободном месте дело заждалось — туда.
+			Workers.reassign(self, Balance.WORKER_FAIR_WAIT)
 	elif _timer <= 0.0:
 		_timer = 1.0
 		_start_trip()
+		if state == St.IDLE and why != Why.NONE:
+			# Дела тут нет: подождал — и туда, где оно есть.
+			_idle_t += 1.0
+			if _idle_t >= Balance.WORKER_SWITCH_WAIT and Workers.reassign(self, 0.0):
+				_idle_t = 0.0
+		else:
+			_idle_t = 0.0
+
+
+## Свободное место (хост): раз в секунду — ждёт ли тут дело работника. По этому счёту место,
+## где дело заждалось, забирает работника у занятого (Workers.reassign).
+func _tick_free(delta: float) -> void:
+	if owner_uid < 0 or not joins_pool():
+		return
+	_want_tick -= delta
+	if _want_tick > 0.0:
+		return
+	_want_tick = 1.0
+	_want_t = _want_t + 1.0 if work_why() == Why.NONE else 0.0
 
 
 ## Спит ли работник сейчас: все — ночью, сторож — днём (наследник).
@@ -250,19 +371,55 @@ func linked_chest() -> Chest:
 
 ## Ближайший к клетке c сундук не дальше WORK_CHEST_CELLS клеток (и для прилавка).
 static func chest_near(c: Vector2i) -> Chest:
-	var best: Chest = null
-	var best_d: int = 1 << 30
+	var all: Array = chests_near(c)
+	return all[0] if not all.is_empty() else null
+
+
+## Все сундуки не дальше WORK_CHEST_CELLS клеток от клетки c, ближние первыми (равные — слева
+## направо, сверху вниз: порядок один у хоста и клиента). Ящики запроса — только с boxes:
+## в них лежит груз червя, брать из них можно, а класть в них — нет.
+static func chests_near(c: Vector2i, boxes: bool = false) -> Array:
+	var found: Array = []
 	var r: int = Balance.WORK_CHEST_CELLS
 	for dy in range(-r, r + 1):
 		for dx in range(-r, r + 1):
 			var m = World.machines.get(c + Vector2i(dx, dy))
-			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or not (m is Chest) or m is RequestBox:
+			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or not (m is Chest):
 				continue
-			var d: int = dx * dx + dy * dy
-			if d < best_d:
-				best_d = d
-				best = m
-	return best
+			if m is RequestBox and not boxes:
+				continue
+			found.append([dx * dx + dy * dy, m])
+	found.sort_custom(func(a, b) -> bool:
+		if int(a[0]) != int(b[0]):
+			return int(a[0]) < int(b[0])
+		var ca: Vector2i = a[1].cell
+		var cb: Vector2i = b[1].cell
+		return ca.x < cb.x or (ca.x == cb.x and ca.y < cb.y))
+	var out: Array = []
+	for e in found:
+		out.append(e[1])
+	return out
+
+
+## Ближний сундук, куда влезет предмет id (null — сундуков рядом нет или все полны).
+func chest_for(id: int) -> Chest:
+	for m in chests_near(cell):
+		if chest_room(m, id):
+			return m
+	return null
+
+
+## Положить n предметов id в сундуки рядом, ближние первыми. Возвращает, сколько не влезло.
+func stow_near(id: int, n: int) -> int:
+	var left: int = n
+	for m in chests_near(cell):
+		if left <= 0:
+			break
+		var was: int = left
+		left = stow(m, id, left)
+		if left != was:
+			InvOps.chest_changed(m)
+	return left
 
 
 ## Начать ходку (наследник): задать trip_cells, вызвать _leave(секунды) или _go(IDLE, причина).
@@ -325,14 +482,21 @@ func interact(p) -> void:
 ## Что сейчас с местом — полной строкой (её говорит E).
 func status_line() -> String:
 	if worker <= 0:
-		return "%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать." \
-				% place_name().capitalize()
+		var miss: String = setup_problem()
+		var tail: String = (" А пока: %s." % miss) if miss != "" else ""
+		if joins_pool() and Workers.pool_size(self) > 0:
+			return "%s: место свободно. Работник придёт сам, когда тут появится дело, а у него самого дела не будет.%s" \
+					% [place_name().capitalize(), tail]
+		return "%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s" \
+				% [place_name().capitalize(), tail]
 	var who: String = worker_name()
 	match state:
 		St.SLEEP:
 			return "%s %s." % [who, _sleep_text()]
 		St.REST:
 			return "%s ждёт рыбку за смену: положи рыбки в копилку рядом." % who
+		St.COME:
+			return "%s идёт сюда работать: на прежнем месте дела не было." % who
 	# Секунда между ходками — тоже работа: причины стоять нет.
 	if state == St.WORK or why == Why.NONE:
 		return "%s работает. За смену: %d." % [who, moved]
@@ -347,6 +511,8 @@ func state_text() -> String:
 			return _sleep_text()
 		St.REST:
 			return "ждёт рыбку: наполни копилку"
+		St.COME:
+			return "идёт сюда работать"
 	if state == St.WORK or why == Why.NONE:
 		return _work_text()
 	return _why_text()
@@ -370,6 +536,8 @@ func short_line() -> String:
 			return "%s %s" % [who, _sleep_text()]
 		St.REST:
 			return "%s ждёт рыбку: наполни копилку" % who
+		St.COME:
+			return "%s идёт сюда работать" % who
 	if state == St.WORK or why == Why.NONE:
 		return "%s работает, за смену %d" % [who, moved]
 	return "%s %s" % [who, _why_text()]
@@ -396,8 +564,40 @@ func _why_text() -> String:
 ## « · [X] — забрать» — длину сторожит сценарий workers.
 func logic_hint() -> String:
 	if worker <= 0:
+		var miss: String = setup_problem()
+		if miss != "":
+			return "%s: %s" % [place_name().capitalize(), miss]
+		# Работники у хозяина уже есть — свободный придёт сам; нет — нужен котик-ниндзя.
+		if joins_pool() and Workers.pool_size(self) > 0:
+			return "%s ждёт работника" % place_name().capitalize()
 		return "%s ждёт котика-ниндзя" % place_name().capitalize()
 	return "[E] — %s" % short_line()
+
+
+## Почему работник стоит — двумя-тремя словами над его головой ("" — работает или спит).
+## На телефоне плашка у места — кнопка «Забрать», а не подсказка: без этой подписи было не
+## узнать, чего ждёт котик, пока не нажмёшь E («непонятно, какой котик что делает» —
+## плейтест, декабрь 2026).
+func why_short() -> String:
+	match state:
+		St.REST:
+			return "жду рыбку"
+		St.COME:
+			return "иду работать"
+	if state != St.IDLE:
+		return ""
+	match why:
+		Why.NO_CHEST:
+			return "нет сундука"
+		Why.CHEST_FULL:
+			return "сундук полон"
+		Why.NO_TARGET:
+			return "некуда везти"
+		Why.NO_SOURCE:
+			return "нет сундука сзади"
+		Why.NOTHING:
+			return "нечего нести"
+	return ""
 
 
 ## Чужое место с работником не забрать; своё — можно: работник переедет.
@@ -415,8 +615,15 @@ func pickup_denied_for(hero) -> String:
 
 func _on_destroyed() -> void:
 	if worker > 0 and Net.is_authority() and owner_uid >= 0:
-		Game.workers_waiting[owner_uid] = [worker - 1, paid_day]
-		_tell_owner("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет." % worker_name(), Color(1.0, 0.85, 0.6))
+		# Работник снятого места идёт на свободное место хозяина; нет такого — ждёт новое.
+		var who: String = worker_name()
+		var to: Workplace = Workers.spare_place(self)
+		if to != null:
+			to.take_worker(worker - 1, paid_day, cell)
+			_tell_owner("%s перешёл: теперь %s." % [who, to.job_text()], Color(0.75, 1.0, 0.7))
+		else:
+			Workers.push_waiting(owner_uid, worker - 1, paid_day)
+			_tell_owner("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет." % who, Color(1.0, 0.85, 0.6))
 	worker = 0
 	super()
 
@@ -443,12 +650,120 @@ func _in_view(at: Vector2) -> bool:
 	return get_viewport_rect().grow(VIEW_MARGIN * absf(xf.get_scale().x)).has_point(xf * at)
 
 
-## Идёт ли работник сейчас сквозь твёрдую клетку: at — его ноги (локально). Пути он не ищет —
-## место ведёт его по прямой, — поэтому стена на дороге ему не помеха, а зрителю её видно.
+## Идёт ли работник сейчас сквозь твёрдую клетку: at — его ноги (локально). Так бывает,
+## только когда дороги к цели нет и место ведёт его напрямик (worker_spot): стена ему не
+## помеха, а зрителю её видно. Дверь домика — не стена: её он открывает.
 func in_wall(at: Vector2) -> bool:
-	if state != St.WORK or not is_inside_tree():
+	if (state != St.WORK and state != St.COME) or not is_inside_tree():
 		return false
-	return World.is_solid_cell(World.world_to_cell(to_global(at + Vector2(0.0, -6.0))))
+	return not WorkerPath.passable(World.world_to_cell(to_global(at + Vector2(0.0, -6.0))))
+
+
+## Где работник стоит у этого места, когда не в ходке (ноги, px от середины клетки).
+func stand_at() -> Vector2:
+	return HOME
+
+
+## На какой высоте табличка работника: 0 — обычная, 1 и 2 — выше на одну и две таблички. У
+## мест, что стоят в одной-двух клетках друг от друга, работники стоят почти вплотную, и их
+## имена с подписями сливались в одно пятно («непонятно, какой котик что делает»). Уровень —
+## номер места в цепочке соседей слева, по кругу из трёх.
+func _label_level() -> int:
+	var n: int = 0
+	var x: int = cell.x
+	while n < 6:
+		var left: int = 0
+		for d in [1, 2]:
+			for dy in [0, -1, 1]:
+				var m = World.machines.get(Vector2i(x - d, cell.y + dy))
+				if left == 0 and m is Workplace and (m as Workplace).worker > 0:
+					left = d
+		if left == 0:
+			break
+		x -= left
+		n += 1
+	return n % 3
+
+
+## Рамка работника, что стоит у своего места (ждёт, отдыхает, спит), в px мира; пустая —
+## работника нет или он в пути. По ней курсор и палец «на котике» считаются наведёнными на
+## его место (Workers.place_by_worker).
+func worker_box() -> Rect2:
+	if worker <= 0 or state == St.COME or (state == St.WORK and trip_cells != Vector2i.ZERO and not _still()):
+		return Rect2()
+	var at: Vector2 = global_position + stand_at()
+	return Rect2(at.x - 8.0, at.y - 30.0, 16.0, 30.0)
+
+
+## Работает ли работник не сходя с места (рыбак у удочки, мастер у верстака).
+func _still() -> bool:
+	return false
+
+
+## Дорога ходки в px от середины места: от стоянки работника до цели trip_cells (WorkerPath).
+## Считается один раз на ходку — и хостом (по её длине идёт счёт времени), и тем, кто
+## рисует. Пусто — дороги нет.
+func _trip_path() -> PackedVector2Array:
+	if _path_for == trip_cells:
+		return _path
+	_path_for = trip_cells
+	_path = PackedVector2Array()
+	_path_len = 0.0
+	if trip_cells == Vector2i.ZERO or not is_inside_tree():
+		return _path
+	var cells: Array[Vector2i] = WorkerPath.find(cell, cell + trip_cells)
+	if cells.size() < 2:
+		return _path
+	_path.append(HOME)
+	for i in range(1, cells.size()):
+		var d: Vector2i = cells[i] - cell
+		var p: Vector2 = Vector2(float(d.x * World.TILE), float(d.y * World.TILE) + HOME.y)
+		_path_len += p.distance_to(_path[_path.size() - 1])
+		_path.append(p)
+	return _path
+
+
+## Сколько клеток в дороге до цели trip_cells (0 — дороги нет).
+func path_cells() -> int:
+	return maxi(0, _trip_path().size() - 1)
+
+
+## Где сейчас работник: {"at": ноги, px от середины места; "face": куда смотрит; "walk":
+## идёт ли; "smoke": дороги нет — идёт напрямик «дымовым шагом»; "climb": лезет по стене}.
+## У места — стоянка HOME; в ходке — точка дороги к цели и обратно; в пути с прежнего
+## места — точка дороги оттуда.
+func worker_spot() -> Dictionary:
+	var f: float = 0.0
+	var back: bool = false
+	if state == St.WORK and trip_cells != Vector2i.ZERO:
+		f = _away()
+		back = _returning()
+	elif state == St.COME:
+		f = 1.0 - progress
+		back = true
+	else:
+		return {"at": HOME, "face": 1, "walk": false, "smoke": false, "climb": false}
+	var path: PackedVector2Array = _trip_path()
+	if path.size() < 2 or _path_len <= 0.0:
+		var side: int = signi(trip_cells.x) if trip_cells.x != 0 else 1
+		return {"at": (HOME + Vector2(trip_cells) * float(World.TILE) * f).round(),
+				"face": side * (-1 if back else 1), "walk": true, "smoke": true, "climb": false}
+	var want: float = _path_len * clampf(f, 0.0, 1.0)
+	var at: Vector2 = path[path.size() - 1]
+	var run: float = 0.0
+	var climb: bool = false
+	for i in range(1, path.size()):
+		var seg: float = path[i].distance_to(path[i - 1])
+		if run + seg >= want or i == path.size() - 1:
+			at = path[i - 1].lerp(path[i], clampf((want - run) / maxf(0.001, seg), 0.0, 1.0))
+			var dx: float = path[i].x - path[i - 1].x
+			# По стене вверх и вниз — лицом туда же, куда шёл; по полу — по ходу.
+			climb = absf(dx) <= 0.5
+			if not climb:
+				_face = (1 if dx > 0.0 else -1) * (-1 if back else 1)
+			break
+		run += seg
+	return {"at": at.round(), "face": _face, "walk": true, "smoke": false, "climb": climb}
 
 
 ## «Дымовой шаг»: три клубка дыма там, где котик идёт сквозь стену.
@@ -493,7 +808,7 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(at.x + 5.0, zy + 2.0, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		Workers.draw_name(self, Vector2(at.x, at.y - 17.0), worker_name())
 		return
-	var walking: bool = state == St.WORK and not still
+	var walking: bool = (state == St.WORK or state == St.COME) and not still
 	var carry: bool = cargo.a > 0.0
 	var lay: Dictionary = Avatar.layout(Workers.look(), int(f), _t * 12.0 if walking else 0.0, _t,
 			1.0 if walking else 0.0, false, carry or (push and walking))
@@ -510,7 +825,13 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(c, Vector2(4.0, 4.0)), cargo)
 		draw_rect(Rect2(c, Vector2(4.0, 1.0)), cargo.lightened(0.3))
 	draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
-	Workers.draw_name(self, Vector2(at.x, at.y - 35.0), worker_name())
+	# Таблички соседей не ложатся друг на друга: у мест, что стоят рядом, они на разной высоте.
+	var lift: float = float(_label_level()) * LABEL_STEP
+	Workers.draw_name(self, Vector2(at.x, at.y - 35.0 - lift), worker_name())
+	# Чего ждёт — словами над именем: видно без E и без плашки.
+	var note: String = why_short()
+	if note != "":
+		Workers.draw_note(self, Vector2(at.x, at.y - 46.0 - lift), note)
 	# Значки состояния — перед мордочкой, за краем головы (она шириной 14).
 	var ix: float = at.x + (13.0 if f > 0.0 else -19.0)
 	if state == St.REST:
@@ -563,7 +884,7 @@ func load_state(d: Dictionary) -> void:
 	queue_redraw()
 
 
-## Хвост после базы (NET_TAIL): состояние u8 (биты 0–2 — St, 3–5 — Why, 7 — сердечко) ·
+## Хвост после базы (NET_TAIL): состояние u8 (биты 0–2 — St, включая COME; 3–5 — Why, 7 — сердечко) ·
 ## работник u8 (0 — свободно) · метка хозяина u16 (0xFFFF — ничьё) · цель ходки dx, dy i8 ·
 ## перенесено за смену u8 (не больше 255). Доля ходки — в progress базы.
 func net_state() -> PackedByteArray:
@@ -583,7 +904,10 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var o: int = super(b)
 	if o < 0 or b.size() < o + NET_TAIL:
 		return -1
-	state = clampi(b[o] & 7, St.EMPTY, St.SLEEP)
+	var st: int = clampi(b[o] & 7, St.EMPTY, St.COME)
+	if st != state:
+		_path_for = Vector2i(9999, 9999)   # новая ходка — дорога считается заново
+	state = st
 	why = clampi((b[o] >> 3) & 7, Why.NONE, Why.NOTHING)
 	worker = clampi(int(b[o + 1]), 0, Workers.NAMES.size())
 	var u: int = b.decode_u16(o + 2)

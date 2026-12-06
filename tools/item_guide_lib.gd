@@ -243,4 +243,30 @@ static func problems() -> Array:
 	for id in ItemNotes.ABOUT.keys():
 		if not live_items().has(int(id)):
 			out.append("%s: описание у снятого или несуществующего предмета" % DB.item_name(int(id)))
+	out.append_array(howto_problems())
+	return out
+
+
+## Что не так с шагами «как пользоваться» (ItemNotes.HOWTO): те же правила, что у описаний,
+## и ни одной подстановки {…}, для которой в ItemNotes.howto_nums() нет числа.
+static func howto_problems() -> Array:
+	var out: Array = []
+	for id in ItemNotes.HOWTO.keys():
+		var name: String = DB.item_name(int(id))
+		if not live_items().has(int(id)):
+			out.append("%s: шаги «как пользоваться» у снятого или несуществующего предмета" % name)
+			continue
+		var steps: PackedStringArray = ItemNotes.howto(int(id))
+		if steps.is_empty() or steps.size() > ItemNotes.HOWTO_STEPS:
+			out.append("%s: шагов «как пользоваться» %d (от 1 до %d)" % [name, steps.size(), ItemNotes.HOWTO_STEPS])
+		for step in steps:
+			if step.length() > ItemNotes.HOWTO_MAX:
+				out.append("%s: шаг %d знаков (не длиннее %d): %s" % [name, step.length(), ItemNotes.HOWTO_MAX, step])
+			if step.ends_with("."):
+				out.append("%s: шаг с точкой в конце: %s" % [name, step])
+			if step.contains("{") or step.contains("}"):
+				out.append("%s: в шаге осталась подстановка без числа: %s" % [name, step])
+			for word in ["ЛКМ", "ПКМ", "клик", "мыш"]:
+				if step.contains(word):
+					out.append("%s: в шаге «%s» — на телефоне этого нет" % [name, word])
 	return out

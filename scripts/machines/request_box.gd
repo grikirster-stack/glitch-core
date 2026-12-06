@@ -1,9 +1,12 @@
 class_name RequestBox
 extends Chest
-## Ящик запроса (docs/worms.md): сундук с образцом. Образец выбирает ПКМ (на телефоне —
-## тап в режиме стройки, как поворот): уголь → медная руда → камень → глина → песок →
-## железная руда (червю нужен Каменный зуб) → кристалл (Кристальный бур) — WormPets.CARGO.
-## Червь из норы рядом приносит сюда груз по образцу; E — открыть как обычный сундук.
+## Ящик запроса (docs/worms.md): сундук, в который червь из норы рядом носит груз. Что
+## носить, выбирают в окне ящика (E): под ячейками с грузом — ряд «что носить» со всеми видами
+## груза (WormPets.CARGO): уголь, медная руда, камень, глина, песок, железная руда (червю
+## нужен Каменный зуб), кристалл (Кристальный бур). Выбрано несколько — червь носит их по
+## очереди. Раньше образец был один и менялся только поворотом ящика (ПКМ, на телефоне — тап
+## в режиме стройки): «надо не класть в него, а выбирать, что принести, из того, что
+## доступно» (владелец, декабрь 2026). Поворот остался: он ставит один следующий образец.
 ## Раздатчик берёт из ящика, доска склада считает его складом. Ночью к ящику без защиты
 ## приходит дикий червь (WormRaids, набег): свет, стена или сытый пирогом сторож его берегут.
 
@@ -11,6 +14,12 @@ const C_WOOD: Color = Color("#A86E44")
 const C_WOOD_D: Color = Color("#7A4A2C")
 const C_WOOD_HI: Color = Color("#C89260")
 const C_LABEL: Color = Color("#FFF2D8")
+## Команда окна (InvOp.NEURON, как у копилки): arg — номер вида груза, выбрать или снять.
+const ACT_ASK: int = 1
+
+## Что носить: набор видов груза, бит i — WormPets.CARGO[i]. Пустым не бывает. dir базы —
+## вид из набора, за которым пойдёт следующий рейс: он же нарисован на этикетке ящика.
+var asks: int = 1
 
 
 func _init() -> void:
@@ -20,9 +29,107 @@ func _init() -> void:
 	turn_steps = WormPets.CARGO.size()
 
 
-## Образец: что червь носит в этот ящик.
+## Образец: что червь понесёт в этот ящик следующим рейсом.
 func wanted() -> int:
 	return int(WormPets.CARGO[posmod(dir, WormPets.CARGO.size())][0])
+
+
+# ------------------------------------------------------------------ ЧТО НОСИТЬ
+
+## Выбран ли вид груза номер i.
+func asked(i: int) -> bool:
+	return (asks & (1 << i)) != 0
+
+
+## Сколько видов груза выбрано.
+func ask_count() -> int:
+	var n: int = 0
+	for i in WormPets.CARGO.size():
+		if asked(i):
+			n += 1
+	return n
+
+
+## Выбранные виды груза (id предметов) по очереди рейсов: с текущего (dir) по кругу.
+func ask_ids() -> Array:
+	var out: Array = []
+	var n: int = WormPets.CARGO.size()
+	for k in n:
+		var i: int = posmod(dir + k, n)
+		if asked(i):
+			out.append(int(WormPets.CARGO[i][0]))
+	return out
+
+
+## Имена выбранного груза через запятую: «уголь, медная руда».
+func asks_text() -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for id in ask_ids():
+		names.append(DB.item_name(int(id)).to_lower())
+	return ", ".join(names)
+
+
+## Червь пошёл за грузом id: он и есть текущий (этикетка ящика).
+func set_current(id: int) -> void:
+	for i in WormPets.CARGO.size():
+		if int(WormPets.CARGO[i][0]) == id and i != dir:
+			dir = i
+			queue_redraw()
+			return
+
+
+## Рейс сделан: следующий по очереди из выбранных.
+func advance() -> void:
+	var n: int = WormPets.CARGO.size()
+	for k in range(1, n + 1):
+		var i: int = posmod(dir + k, n)
+		if asked(i):
+			if i != dir:
+				dir = i
+				queue_redraw()
+			return
+
+
+## Какого снаряжения не хватает червю из норы рядом на вид груза номер i (слой; 0 — хватает).
+## Червя ещё нет — снаряжения нет тоже.
+func gear_missing_for(i: int) -> int:
+	var layer: int = int(WormPets.CARGO[posmod(i, WormPets.CARGO.size())][1])
+	if layer <= 0:
+		return 0
+	var home: WormBurrow = WormPets.burrow_of(self)
+	return layer if home == null or home.gear < layer else 0
+
+
+## Выбрать или снять вид груза номер i (хост и одиночная). Возвращает строку для окна: что
+## теперь носит червь — или почему так нельзя. Груз, на который червю не хватает снаряжения,
+## не выбирается: окно говорит, что для него нужно, и червь не встаёт ждать.
+func toggle_ask(i: int) -> String:
+	if i < 0 or i >= WormPets.CARGO.size():
+		return ""
+	var name: String = DB.item_name(int(WormPets.CARGO[i][0])).to_lower()
+	if asked(i):
+		if ask_count() <= 1:
+			return "Что-то червь носить должен: сначала выбери другой груз, потом сними этот."
+		asks &= ~(1 << i)
+		if dir == i:
+			advance()
+	else:
+		var need: int = gear_missing_for(i)
+		if need > 0:
+			var home: WormBurrow = WormPets.burrow_of(self)
+			var tool_name: String = WormPets.gear_name(need).to_lower()
+			if home == null:
+				return "Груз «%s» — для червя, у которого есть %s." % [name, tool_name]
+			var lines: PackedStringArray = home.gear_help_lines(need)
+			return "Груз «%s» — для червя, у которого есть %s. %s" % [name, tool_name, lines[lines.size() - 1]]
+		asks |= 1 << i
+	queue_redraw()
+	return "Червь носит: %s.%s" % [asks_text(), " По очереди, рейс за рейсом." if ask_count() > 1 else ""]
+
+
+## Команда окна от героя клиента (InvOps, как у копилки): выбрать или снять вид груза.
+func net_cmd(_p, act: int, arg: int) -> String:
+	return toggle_ask(arg) if act == ACT_ASK else ""
 
 
 ## Влезет ли n штук предмета id.
@@ -60,22 +167,66 @@ func put(id: int, n: int) -> int:
 	return left
 
 
+## Поворот (ПКМ, на телефоне — тап в режиме стройки): один следующий образец вместо набора.
 func _on_turned() -> void:
 	super()
+	asks = 1 << posmod(dir, WormPets.CARGO.size())
 	queue_redraw()
 
 
-## Подсказка HUD у ящика (вместо «открыть сундук»).
+## Нора с червём, что носит в этот ящик, и не хватает ли ему снаряжения: слой снаряжения,
+## которого нет (0 — хоть один выбранный груз червю по зубам).
+func missing_gear() -> int:
+	var worst: int = 0
+	for i in WormPets.CARGO.size():
+		if not asked(i):
+			continue
+		var need: int = gear_missing_for(i)
+		if need == 0:
+			return 0
+		worst = need if worst == 0 else mini(worst, need)
+	return worst
+
+
+## Подсказка HUD у ящика (вместо «открыть сундук»). Короткая: вместе с « · [X] — забрать»
+## прежняя («открыть ящик запроса · ПКМ — что носить: …») в плашку не влезала и обрывалась.
+## Образец не по зубам — так и сказано, и как его сменить.
 func chest_hint() -> String:
-	var layer: int = WormPets.layer_of(wanted())
-	var gear: String = (" (нужен %s)" % WormPets.gear_name(layer).to_lower()) if layer > 0 else ""
-	return "[E] — открыть ящик запроса · ПКМ — что носить: %s%s" % [DB.item_name(wanted()).to_lower(), gear]
+	var need: int = missing_gear()
+	if need > 0:
+		return "Нужен %s · [E] — другой груз" % WormPets.gear_name(need).to_lower()
+	var more: int = ask_count() - 1
+	return "[E] — открыть, выбрать груз · %s%s" % [DB.item_name(wanted()).to_lower(), (" и ещё %d" % more) if more > 0 else ""]
 
 
-## То же для телефона: одна фраза без « · » (плашка телефона режет подсказку по нему) и
-## без «ПКМ» — образец там меняет тап по ящику в режиме «строить», как поворот.
+## То же для телефона: одна фраза без « · » (плашка телефона режет подсказку по нему): груз
+## выбирают в окне ящика, тапом по ряду «что носить».
 func touch_hint() -> String:
-	return "[E] — ящик запроса: %s. «Строить» и тап — сменить" % DB.item_name(wanted()).to_lower()
+	var more: int = ask_count() - 1
+	return "[E] — ящик запроса: выбери груз в окне. Сейчас: %s%s" % [DB.item_name(wanted()).to_lower(),
+			(" и ещё %d" % more) if more > 0 else ""]
+
+
+## Что сказать тому, кто сменил образец (Player после поворота): что теперь понесёт червь —
+## или почему не понесёт и что с этим делать. Раньше поворот молчал: выбрал железную руду —
+## и червь вставал с «?» без объяснений («почему червь требует каменный зуб после одного
+## рейса и что мне с этим делать?» — плейтест, декабрь 2026).
+func turned_note(_hero) -> PackedStringArray:
+	var want: int = wanted()
+	var name: String = DB.item_name(want).to_lower()
+	var home: WormBurrow = WormPets.burrow_of(self)
+	var need: int = missing_gear()
+	if need > 0:
+		if home == null:
+			return PackedStringArray(["Груз «%s» — для червя, у которого есть %s. Пока выбери другой груз."
+					% [name, WormPets.gear_name(need).to_lower()]])
+		# Нора то же самое скажет сама, когда червь встанет ждать, — второй раз не нужно.
+		home.gear_told(need)
+		return home.gear_help_lines(need)
+	if home == null:
+		return PackedStringArray(["Ящик запроса: %s. Червь из норы рядом будет носить этот груз сюда." % name])
+	return PackedStringArray(["Ящик запроса: %s. %s принесёт за рейс %d." % [name, home.worm_name(),
+			home.load_of(want, false)]])
 
 
 func _draw() -> void:
@@ -90,21 +241,49 @@ func _draw() -> void:
 	var tex: Texture2D = DB.item_texture(wanted())
 	if tex != null:
 		draw_texture_rect(tex, Rect2(-4.0, -3.0, 8.0, 8.0), false)
+	if ask_count() > 1:
+		# Грузов несколько: «+» в углу этикетки.
+		draw_rect(Rect2(3.0, 3.0, 5.0, 5.0), C_WOOD_D)
+		draw_rect(Rect2(4.0, 5.0, 3.0, 1.0), C_LABEL)
+		draw_rect(Rect2(5.0, 4.0, 1.0, 3.0), C_LABEL)
 
 
-## Образец — в dir базы (0…4 в два бита сети не влезает): свой байт после хвоста сундука.
+func save_state() -> Dictionary:
+	var d: Dictionary = super()
+	d["asks"] = asks
+	return d
+
+
+## В файле до набора грузов поля нет: набор — один образец, что стоял (dir).
+func load_state(d: Dictionary) -> void:
+	super(d)
+	var n: int = WormPets.CARGO.size()
+	asks = int(d.get("asks", 1 << posmod(dir, n))) & ((1 << n) - 1)
+	if asks == 0 or not asked(posmod(dir, n)):
+		asks |= 1 << posmod(dir, n)
+	queue_redraw()
+
+
+## Образец — в dir базы (0…4 в два бита сети не влезает): свой байт после хвоста сундука,
+## за ним — байт набора грузов.
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	b.append(dir & 0xFF)
+	b.append(asks & 0xFF)
 	return b
 
 
 func apply_net_state(b: PackedByteArray) -> int:
 	var o: int = super(b)
-	if o < 0 or b.size() < o + 1:
+	if o < 0 or b.size() < o + 2:
 		return o
-	var d: int = posmod(int(b[o]), WormPets.CARGO.size())
-	if d != dir:
+	var n: int = WormPets.CARGO.size()
+	var d: int = posmod(int(b[o]), n)
+	var a: int = int(b[o + 1]) & ((1 << n) - 1)
+	if a == 0:
+		a = 1 << d
+	if d != dir or a != asks:
 		dir = d
+		asks = a
 		queue_redraw()
-	return o + 1
+	return o + 2

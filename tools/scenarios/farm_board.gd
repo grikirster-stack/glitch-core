@@ -117,9 +117,13 @@ func _workers() -> void:
 	var r: Dictionary = _line("РАБОТНИКИ", who)
 	ok("работник без сундука — «?» и что сделать", not r.is_empty() and int(r["mark"]) == FarmBoard.Mark.ASK
 			and String(r["name"]) == "%s · корзина" % who and String(r["text"]).contains("сундук"), str(r))
+	# Работник у хозяина уже есть: свободному месту нужен не новый ниндзя, а дело —
+	# работники сами ходят туда, где оно есть. Чего месту не хватает — сказано сразу.
 	var free: Dictionary = _line("РАБОТНИКИ", "Корзина")
-	ok("свободное место ждёт котика — без «?»", not free.is_empty() and int(free["mark"]) == FarmBoard.Mark.IDLE
-			and String(free["text"]).contains("ниндзя") and String(_section("РАБОТНИКИ")["note"]) == "1 из 3", str(free))
+	ok("свободное место — без «?»: свободно, и чего ему не хватает", not free.is_empty()
+			and int(free["mark"]) == FarmBoard.Mark.IDLE and String(free["text"]).begins_with("свободно")
+			and String(free["text"]).contains("сундук") and not String(free["text"]).contains("ниндзя")
+			and String(_section("РАБОТНИКИ")["note"]) == "1 из 3", str(free))
 	ok("счёт заторов — в шапке, имя — в итоге", int(_board()["asks"]) >= 1 and journal.header_stats().begins_with("нужна лапа:")
 			and _summary_text().contains("? %s · корзина" % who), journal.header_stats())
 	# Работнику нечем платить: копилки нет.

@@ -220,25 +220,41 @@ func _feed(p) -> void:
 
 # ------------------------------------------------------------------ РАБОТНИК
 
-func _start_trip() -> void:
+## Работнику у удочки нужны вода, где рыбе есть где жить, и копилка рядом: туда он носит
+## улов. (Герой рыбачит и без копилки — рыбка идёт ему в кошелёк.) Вода — как её видит сама
+## удочка (_look, у клиента — из записи сети).
+func setup_problem() -> String:
+	if water == Vector2i.ZERO:
+		return "нужна вода рядом"
+	if fish_cap <= 0:
+		return "тут мелко для рыбы"
+	return "поставь копилку рядом" if linked_pail() == null else ""
+
+
+## Дело есть, когда у удочки вода, в ней клюёт, а в копилке рядом есть место. Пока удочку
+## закинул герой, работнику тут делать нечего.
+func work_why() -> int:
 	_look()
 	if water == Vector2i.ZERO or fish_cap <= 0:
-		_go(St.IDLE, Why.NO_SOURCE)
-		return
-	var b: Dictionary = body()
-	if not Fishery.bites(b):
-		_go(St.IDLE, Why.NOTHING)
-		return
+		return Why.NO_SOURCE
+	if cast != Cast.IDLE or not Fishery.bites(body()):
+		return Why.NOTHING
 	var pail: FishPail = linked_pail()
 	if pail == null:
-		_go(St.IDLE, Why.NO_CHEST)
-		return
+		return Why.NO_CHEST
 	if pail.room() <= 0:
-		_go(St.IDLE, Why.CHEST_FULL)
+		return Why.CHEST_FULL
+	return Why.NONE
+
+
+func _start_trip() -> void:
+	var w: int = work_why()
+	if w != Why.NONE:
+		_go(St.IDLE, w)
 		return
 	_carry = 0
 	trip_cells = water
-	_leave(Fishery.worker_trip(float(b["fish"])))
+	_leave(Fishery.worker_trip(float(body()["fish"])))
 
 
 ## Клюнуло: рыбка из запаса водоёма.
@@ -272,6 +288,29 @@ func _why_text() -> String:
 			return "ждёт: поставь копилку рядом"
 		Why.CHEST_FULL:
 			return "ждёт: копилка полна"
+	return super()
+
+
+## Рыбак стоит за удочкой, с той стороны, где берег.
+func stand_at() -> Vector2:
+	return Vector2(-12.0 * _side(), 8.0)
+
+
+func _still() -> bool:
+	return true
+
+
+func why_short() -> String:
+	if state == St.IDLE:
+		match why:
+			Why.NO_SOURCE:
+				return "нет воды"
+			Why.NOTHING:
+				return "рыбы мало"
+			Why.NO_CHEST:
+				return "нет копилки"
+			Why.CHEST_FULL:
+				return "копилка полна"
 	return super()
 
 
@@ -309,7 +348,11 @@ func touch_busy() -> bool:
 func status_line() -> String:
 	if worker > 0:
 		return super()
-	return "Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку."
+	var miss: String = setup_problem()
+	var tail: String = (" А пока: %s." % miss) if miss != "" else ""
+	if Workers.pool_size(self) > 0:
+		return "Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s" % tail
+	return "Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s" % tail
 
 
 func _on_destroyed() -> void:
@@ -380,7 +423,11 @@ func _draw() -> void:
 			# Крошки корма на воде.
 			for k in 3:
 				draw_rect(Rect2(top.x + _side() * (5.0 + float(k) * 4.0), top.y + 1.0 + float(k % 2), 2.0, 1.0), Color("#F2C84A"))
-	if worker > 0:
+	if worker > 0 and state == St.COME:
+		# Идёт сюда с прежнего места — по дороге.
+		var spot: Dictionary = worker_spot()
+		_draw_worker(spot["at"], int(spot["face"]))
+	elif worker > 0:
 		# Рыбак стоит за удочкой лицом к воде; с уловом — рыбка в лапках.
 		var carry: bool = state == St.WORK and progress >= 0.55
 		_draw_worker(Vector2(-12.0 * s, 8.0), int(s), C_FISH if carry else Color(0, 0, 0, 0), false, true)

@@ -277,11 +277,19 @@ func _arrive(id: int, n: int, price: int) -> Dictionary:
 			"t": Balance.STALL_ARRIVE, "pay": 0, "x": -1.0}
 	queue.append(c)
 	_sound("cat_meow", -13.0, _rng.randf_range(1.15, 1.45))
-	var chest: Chest = Workplace.chest_near(cell)
-	if chest == null or chest_count(chest, id) < n:
+	if _chest_with(id, n) == null:
 		_tell_owner("У прилавка %s: просит %s." % [Farm.customer_name(who), Farm.order_text(id, n)])
 	queue_redraw()
 	return c
+
+
+## Сундук рядом (не дальше WORK_CHEST_CELLS клеток, ближний первым), где товара id хватает
+## на покупку. null — такого нет. Раньше прилавок смотрел только в один ближайший сундук.
+func _chest_with(id: int, n: int) -> Chest:
+	for m in Workplace.chests_near(cell):
+		if chest_count(m, id) >= n:
+			return m
+	return null
 
 
 func _in_queue(who: int) -> bool:
@@ -323,15 +331,13 @@ static func chest_take(chest: Chest, id: int, n: int) -> void:
 	chest.queue_redraw()
 
 
-## Покупатели берут товар из сундука рядом сами — по одному за раз, первый в очереди первым.
+## Покупатели берут товар из сундуков рядом сами — по одному за раз, первый в очереди первым.
 func _serve_from_chest() -> void:
-	var chest: Chest = Workplace.chest_near(cell)
-	if chest == null:
-		return
 	for c in queue:
 		if int(c["st"]) != Cs.WAIT or float(c["t"]) < Balance.STALL_SERVE:
 			continue
-		if chest_count(chest, int(c["id"])) < int(c["n"]):
+		var chest: Chest = _chest_with(int(c["id"]), int(c["n"]))
+		if chest == null:
 			continue
 		chest_take(chest, int(c["id"]), int(c["n"]))
 		InvOps.chest_changed(chest)

@@ -257,8 +257,17 @@ func _night_and_move() -> void:
 	await wait(0.2)
 	ok("своё место снято: работник ждёт новое", Game.workers_waiting.has(WormPets.uid_of(player)) and note_has("подождёт"))
 	var kept = Game.save_state().get("workers_waiting", {})
-	ok("ждущий работник пишется в сохранение", kept is Dictionary and (kept as Dictionary).has(WormPets.uid_of(player))
-			and int(kept[WormPets.uid_of(player)][1]) == paid, str(kept))
+	ok("ждущий работник пишется в сохранение (очередью: ждать могут и двое)", kept is Dictionary
+			and (kept as Dictionary).has(WormPets.uid_of(player)) and (kept[WormPets.uid_of(player)] as Array).size() == 1
+			and int(kept[WormPets.uid_of(player)][0][1]) == paid, str(kept))
+	# Старый файл: у хозяина одна запись [имя, смена] — читается как очередь из одного.
+	var old_file: Dictionary = Game.save_state()
+	old_file["workers_waiting"] = {WormPets.uid_of(player): [3, paid]}
+	var keep_waiting: Dictionary = Game.workers_waiting.duplicate(true)
+	Game.load_state(old_file)
+	ok("сохранение прежнего вида (одна запись на хозяина) читается", Workers.waiting_of(WormPets.uid_of(player)) == [[3, paid]],
+			str(Game.workers_waiting))
+	Game.workers_waiting = keep_waiting
 	var again: WorkBasket = _place("Basket", 4) as WorkBasket
 	ok("поставил новую корзину — тот же котик переехал", again.worker > 0 and again.worker_name() == who
 			and again.paid_day == paid and Game.workers_waiting.is_empty(), again.worker_name())

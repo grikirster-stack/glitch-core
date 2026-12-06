@@ -73,6 +73,11 @@ var _join_ip: String = "127.0.0.1"
 var _join_port: int = -1
 var _load_slot: String = ""
 var _footing_note: String = ""
+## Игра «с телефона» (--touch): пустой ввод шва не подменяет палец — см. _apply_input.
+var _touch_mode: bool = false
+## Где на холсте был последний палец и сколько пальцев сейчас на экране (см. _touch_cursor).
+var _touch_last: Vector2 = Vector2.INF
+var _touch_fingers: int = 0
 
 
 ## MovieWriter выбирает размер AVI до _initialize(), ещё при создании SceneTree.
@@ -106,6 +111,10 @@ func _initialize() -> void:
 			_out_dir = a.trim_prefix("--io=")
 		elif a == "--step":
 			_step = true
+		elif a == "--touch":
+			# Сенсорный слой включает сама игра (TouchControls читает тот же флаг); харнессу
+			# остаётся не мешать пальцу своим швом и уметь тапать — макрос «tap».
+			_touch_mode = true
 		elif a == "--real-files":
 			# Съёмка: обычные имена сохранений и профиля (без «~t<pid>» тестового прогона):
 			# карту курорта сохраняют и грузят между запусками. APPDATA у процесса свой.
@@ -131,7 +140,8 @@ func _initialize() -> void:
 				addr = addr.substr(0, colon)
 			_join_ip = addr
 		elif a.begins_with("--load="):
-			# Хост: загрузить сохранение (слот save_<слот>.sav в данных игры) — как «Загрузить» в лобби.
+			# Хост и одиночная игра: загрузить сохранение (слот save_<слот>.sav в данных игры) —
+			# как «Загрузить» в лобби или в меню. Сид одиночной игры — тот, с которым мир сохраняли.
 			_load_slot = a.substr(7)
 	root.size = _res
 	if _res.x < _res.y:
@@ -167,6 +177,8 @@ func _boot() -> void:
 	net.set("local_profile", {"uid": 0, "nick": _nick, "look": _look})
 	if _role == "single":
 		net.set("session", {"mode": "single", "seed": _seed, "nick": _nick, "hardcore": false})
+		if _load_slot != "":
+			net.get("session")["load"] = _load_slot
 		change_scene_to_file(GAME_SCENE)
 		await _frames(30)
 	elif _role == "host":
@@ -491,6 +503,13 @@ func _next_action() -> void:
 
 func _apply_input(keys: Dictionary, mouse: Vector2, buttons: Dictionary, screen: Vector2 = Vector2(-1.0, -1.0)) -> void:
 	if player == null or not is_instance_valid(player):
+		return
+	# Телефон: шов сценария главнее пальца (Player._key, _mouse_pos). Пока харнесс ничего
+	# не жмёт, шов снят совсем — иначе «курсор» шва в нуле мира подменял бы последнее касание,
+	# и плашка «Забрать» говорила бы не о той постройке, что на настоящем телефоне.
+	if _touch_mode and keys.is_empty() and buttons.is_empty() and screen.x < 0.0:
+		_requested_input = {}
+		player.set("test_input", {})
 		return
 	var ti: Dictionary = {"keys": keys, "mouse": mouse, "mouse_buttons": buttons}
 	# Экранный курсор — для кликов по панелям UI (крафт, инвентарь).
@@ -818,6 +837,32 @@ func _write_status() -> Dictionary:
 			"icon": int(_num(hud, "card_icon")),
 			"at": _cell_of(at_v) if at_v is Vector2 and at_v != Vector2.INF else null,
 		}
+		# Что игра говорит герою прямо сейчас: нижняя плашка (как на экране), подсказка у цели E
+		# и строка под карточкой. Прохождение «глазами игрока» читает слова игры, а не код.
+		st["hud"] = {
+			"plate": str(hud.call("plate_text")) if hud.has_method("plate_text") else "",
+			"hint": str(_raw(hud, "hint_text")),
+			"detail": str(_raw(hud, "tracker_detail")),
+		}
+	var tc: Node = _touch_layer()
+	if tc != null and bool(tc.get("enabled")) and hud != null and player != null and is_instance_valid(player):
+		# Телефон: режим «строить», куда смотрит прицел (клетка последнего касания), нижняя
+		# плашка — где она и кнопка ли это «Забрать», середины кнопок сенсорного слоя.
+		var plate: Rect2 = hud.call("layout_screen_rect", "hint")
+		var aim: Vector2i = player.get("building_cell")
+		var buttons: Dictionary = {}
+		var centers: Dictionary = tc.get("btn_center")
+		for id in centers:
+			var at: Vector2 = centers[id]
+			buttons[String(id)] = [int(at.x), int(at.y)]
+		st["touch"] = {
+			"build": bool(tc.get("build_mode")),
+			"hidden": bool(tc.get("controls_hidden")),
+			"aim": [aim.x, aim.y],
+			"plate_rect": [int(plate.position.x), int(plate.position.y), int(plate.size.x), int(plate.size.y)],
+			"pickup": plate.has_area() and bool(hud.call("pickup_plate_at", plate.get_center())),
+			"buttons": buttons,
+		}
 	# камера: экран -> мир
 	var cam := root.get_camera_2d()
 	if cam != null:
@@ -1022,6 +1067,17 @@ func _panel_status() -> Dictionary:
 			var ta: Vector2 = xf * panel._take_all_rect().get_center()
 			out["put_all"] = [pa.x, pa.y]
 			out["take_all"] = [ta.x, ta.y]
+			# Ящик запроса: ряд «что носить» — вид груза, выбран ли, под замком ли и куда нажать.
+			if panel.chest.has_method("asked"):
+				var asks: Array = []
+				var cargo: Array = load("res://scripts/world/worm_pets.gd").CARGO
+				for k in cargo.size():
+					var ac: Vector2 = xf * panel._ask_rect(k).get_center()
+					asks.append({"k": k, "item": int(cargo[k][0]), "name": _item_name(int(cargo[k][0])),
+						"on": bool(panel.chest.asked(k)), "locked": int(panel.chest.gear_missing_for(k)) > 0,
+						"click": [ac.x, ac.y]})
+				out["asks"] = asks
+				out["feedback"] = str(panel.last_feedback)
 	return out
 
 
@@ -1342,6 +1398,8 @@ func _on_phys() -> void:
 			_keep_watch()
 		if _watch and not _requested_input.is_empty():
 			player.set("test_input", _safe_input(_requested_input))
+		if _touch_mode and _requested_input.is_empty():
+			_touch_cursor()
 
 
 # --- Копка (#421): что копается, сколько держать ЛКМ и почему не копается.
@@ -1573,8 +1631,17 @@ func _threats() -> Array:
 ##   {"parry": n, "max": 20}             — расколдовать n ниндзя: курсор на летящую звёздочку и ЛКМ,
 ##                                          пока она в досягаемости (отбитая расколдовывает бросившего;
 ##                                          ok — сколько расколдовано, у клиента — сколько отбито).
+##   {"tap": {…}, "press": 0, "to": {…}}  — телефон (--touch): палец лёг в точку и поднялся. Точка:
+##                                          {"cell": [x, y]} — клетка мира, {"screen": [x, y]} — px холста,
+##                                          {"ui": "hint"} — нижняя плашка (она же кнопка «Забрать»),
+##                                          {"slot": n} — ячейка хотбара, {"btn": "e"} — кнопка слоя
+##                                          (e, jump, run, build, inv, journal, pause, q, v, fw);
+##                                          {"stick": [dx, dy]} — джойстик, отклонённый на долю радиуса;
+##                                          press — держать палец столько игровых секунд, to — сначала
+##                                          увести его в другую точку и держать уже там. В ack.macro[].tap —
+##                                          куда пришёлся палец и что под ним было.
 const MACROS: Array = ["goto", "dig", "place", "shape", "use", "turn", "select", "hold", "wait_cabin", "tower", "wait",
-		"glide", "board", "ride", "fight", "rocket", "face", "parry"]
+		"glide", "board", "ride", "fight", "rocket", "face", "parry", "tap"]
 var _macro_log: Array = []
 var _trace = null
 var _macro_abort: bool = false
@@ -1699,9 +1766,124 @@ func _run_macro(a: Dictionary) -> void:
 			while tw < float(a["wait"]) and not _macro_abort:
 				tw += await _frame()
 			res["ok"] = 1
+		"tap":
+			var tap: Dictionary = await _m_tap(a["tap"], float(a.get("press", 0.0)), a.get("to", null), int(a.get("finger", 0)))
+			res["tap"] = tap
+			res["ok"] = 1 if String(tap.get("fail", "")) == "" else 0
+			if int(res["ok"]) == 0:
+				res["fail"].append([a["tap"], tap["fail"]])
 	_apply_input({}, _cur_mouse, {})
 	_macro_log.append(res)
 	_remaining = 0.0
+
+
+# ------------------------------------------------------------------ ТЕЛЕФОН (--touch)
+
+## Сенсорный слой игры (TouchControls) или null.
+func _touch_layer() -> Node:
+	return get_first_node_in_group("touch_controls")
+
+
+## Точка касания на холсте по записи макроса «tap». Vector2.INF — такой точки сейчас нет.
+func _touch_point(spec: Dictionary) -> Vector2:
+	if spec.has("cell"):
+		var c: Array = spec["cell"]
+		var off: Array = spec.get("offset", [0.0, 0.0])
+		return root.get_canvas_transform() * (world.cell_to_world(Vector2i(int(c[0]), int(c[1])))
+				+ Vector2(float(off[0]), float(off[1])))
+	if spec.has("screen"):
+		var s: Array = spec["screen"]
+		return Vector2(float(s[0]), float(s[1]))
+	if spec.has("ui"):
+		var r: Rect2 = hud.call("layout_screen_rect", String(spec["ui"]))
+		return r.get_center() if r.has_area() else Vector2.INF
+	if spec.has("slot"):
+		var slot: Rect2 = hud.call("hotbar_slot_rect", int(spec["slot"]))
+		return slot.get_center() if slot.has_area() else Vector2.INF
+	var tc: Node = _touch_layer()
+	if spec.has("btn") and tc != null:
+		var centers: Dictionary = tc.get("btn_center")
+		var id: String = String(spec["btn"])
+		return centers[id] if centers.has(id) else Vector2.INF
+	if spec.has("stick") and tc != null:
+		var tilt: Array = spec["stick"]
+		return Vector2(tc.get("stick_center")) + Vector2(float(tilt[0]), float(tilt[1])) * float(tc.get("stick_radius"))
+	return Vector2.INF
+
+
+## Настоящее касание экрана: то же событие, что шлёт телефон (панели получают из него клик).
+func _finger(index: int, pos: Vector2, pressed: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = root.get_final_transform() * pos
+	e.pressed = pressed
+	Input.parse_input_event(e)
+	_touch_last = pos
+	_touch_fingers = maxi(0, _touch_fingers + (1 if pressed else -1))
+
+
+## Телефон: «курсор» остаётся там, где был последний палец. На Android мыши нет, и
+## Viewport.get_mouse_position() отдаёт точку последнего касания: по ней герой считает клетку
+## под прицелом, а HUD — о какой постройке плашка «Забрать». На ПК движок спрашивает настоящую
+## мышь, поэтому то же место держит шов: только точка мира, без клавиш и кнопок — их, как и
+## прицел во время касания, по-прежнему даёт сенсорный слой.
+func _touch_cursor() -> void:
+	var seam: Dictionary = {}
+	var touch: Dictionary = player.get("touch_input")
+	if _touch_last != Vector2.INF:
+		# Точка на экране — тоже последнее касание: по ней герой решает, не лежит ли палец
+		# на плашке HUD. Настоящая мышь ПК тут ни при чём (она может стоять над хотбаром).
+		seam["screen_mouse"] = _touch_last
+		if _touch_fingers <= 0 and not touch.has("mouse"):
+			seam["mouse"] = root.get_canvas_transform().affine_inverse() * _touch_last
+	player.set("test_input", seam)
+
+
+## Тап пальцем (см. MACROS). Итог: где был палец, что под ним лежало — кнопка слоя, плашка
+## HUD, плашка-кнопка «Забрать» — и почему не вышло ("fail").
+func _m_tap(spec: Dictionary, hold: float, to, finger: int) -> Dictionary:
+	var out: Dictionary = {}
+	var tc: Node = _touch_layer()
+	if tc == null or not bool(tc.get("enabled")):
+		out["fail"] = "сенсорный слой выключен: запусти харнесс с --touch"
+		return out
+	var pos: Vector2 = _touch_point(spec)
+	if pos == Vector2.INF:
+		out["fail"] = "такой точки на экране сейчас нет"
+		return out
+	# Шов сценария главнее пальца: на время касания он снят.
+	_requested_input = {}
+	player.set("test_input", {})
+	out["screen"] = [int(pos.x), int(pos.y)]
+	out["control"] = String(tc.call("control_at", pos))
+	out["on_hud"] = bool(hud.call("covers_screen", pos))
+	out["pickup_plate"] = bool(hud.call("pickup_plate_at", pos))
+	_finger(finger, pos, true)
+	for k in 2:
+		await _frame()
+	if to is Dictionary:
+		# Палец уводят (джойстик, листание) и держат уже там.
+		var end: Vector2 = _touch_point(to)
+		if end != Vector2.INF:
+			var steps: int = 6
+			for k in range(1, steps + 1):
+				var at: Vector2 = pos.lerp(end, float(k) / float(steps))
+				var drag := InputEventScreenDrag.new()
+				drag.index = finger
+				drag.position = root.get_final_transform() * at
+				drag.relative = (end - pos) / float(steps)
+				Input.parse_input_event(drag)
+				await _frame()
+			pos = end
+			out["to"] = [int(pos.x), int(pos.y)]
+	var t: float = 0.0
+	while t < hold and not _macro_abort:
+		t += await _frame()
+	_finger(finger, pos, false)
+	# Отпущенный тап ещё несколько кадров держит кнопку шва (TouchControls.PULSE_FRAMES).
+	for k in 8:
+		await _frame()
+	return out
 
 
 ## Взлёт на фейерверках: ↑ и сторона зажаты, F — короткими нажатиями раз в gap с.
@@ -2254,7 +2436,7 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "reveal": [x0, y0, x1, y1], "fog": false, "quiet_card": true, "ui_scale": 2.5,
 ##   "sheath": [x0, y0, x1, y1, код], "halo": {"at": [x, y], "src": [x, y]} | false,
 ##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
-##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры]}}
+##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n}}
 ## fish, skills, cam, reveal, облачка, подписи, ореол, обшивка и телескоп — свой процесс (у
 ## каждого свой APPDATA и свой кадр); остальное — только хост (инвентари героев и мир у
 ## него). probe — карта тайлов в ack.probe.
@@ -2499,6 +2681,16 @@ func _setup(s: Dictionary) -> void:
 		# В ack.ninjas — сколько пришло. Ночи кадру не дождаться: приход — жребий 50 % за ночь.
 		var nseed: int = int(s["ninjas"].get("seed", -1)) if s["ninjas"] is Dictionary else -1
 		_probe["ninjas"] = (game.call("spawn_ninja_squad", nseed) as Array).size()
+	if s.has("hire"):
+		# Нанять n работников на свободные рабочие места героя (хост) — теми же правилами, что
+		# и расколдованный котик (Workers.hire): сцену хозяйства не ждать ночами. В ack.probe.hired —
+		# что сказала игра каждому.
+		var workers: GDScript = load("res://scripts/world/workers.gd")
+		var said: Array = []
+		for k in int(s["hire"]):
+			game.set("ninjas_freed", int(game.get("ninjas_freed")) + 1)
+			said.append(String(workers.call("hire", player, player.global_position)["text"]))
+		_probe["hired"] = said
 	for wr in s.get("worm_raid", []):
 		# Набег дикого червя на ящик запроса в клетке (хост): [x, y, через сколько секунд] —
 		# без ночного жребия (он 40 % и раз в 2–3 ночи), по тем же правилам: защищён ящик или нет.

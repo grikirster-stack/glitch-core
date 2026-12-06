@@ -3,15 +3,21 @@ extends MachineBase
 ## Горелка (ADR-005 § 4–6, #164): жжёт топливо и бьёт лучом своего цвета.
 ##
 ## Уголь — красный, медная руда — зелёный, кристалл — синий. Топка до 12 единиц.
-## E с топливом в руке загружает всю стопку; пустой рукой — рубильник, чтобы не
-## жечь днём зря (текущая единица не сгорает). Рядом с сундуком сама берёт
-## топливо, если в топке меньше двух единиц.
+## E с топливом в руке загружает всю стопку; с другим топливом — меняет его: прежний
+## запас возвращается в рюкзак, новое загорается сразу (плейтест, декабрь 2026: «загрузил
+## уголь, хочу положить другое — ничего не происходит»: руда вставала в очередь за
+## двенадцатью углями, а это четыре минуты красного луча). E с чем-то ещё — горелка
+## говорит, чем её кормят. Пустой рукой — рубильник, чтобы не жечь днём зря (текущая
+## единица не сгорает). Рядом с сундуком сама берёт топливо, если в топке меньше двух
+## единиц; сундук и тележка кладут топливо в очередь, как раньше.
 
 const FUEL_MAX: int = 12
 ## Как часто смотреть соседние сундуки, с.
 const PULL_PERIOD: float = 1.0
 ## Соседи по стороне — откуда брать топливо.
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+## E с вещью, которая не горит: чем кормят горелку и какой луч это даёт.
+const FUEL_HELP: String = "Горелка жжёт топливо: уголь — красный луч, медная руда — зелёный, кристалл — синий. Пустой лапой E — рубильник."
 
 ## Топка: [[item, count], ...] в порядке загрузки. Горит первая единица.
 var fuel: Array = []
@@ -145,6 +151,11 @@ func _ignite() -> void:
 
 
 func _color_of(item: int) -> int:
+	return color_of(item)
+
+
+## Цвет луча от топлива (маска Beams; 0 — не топливо). Его же спрашивает подсказка HUD.
+static func color_of(item: int) -> int:
 	if item == IDs.I.COAL:
 		return Beams.R
 	if item == IDs.I.COPPER_ORE:
@@ -152,6 +163,22 @@ func _color_of(item: int) -> int:
 	if item == IDs.I.CRYSTAL:
 		return Beams.B
 	return 0
+
+
+## «красный», «зелёный», «синий» — имя луча от топлива ("" — не топливо).
+static func beam_name(item: int) -> String:
+	var c: int = color_of(item)
+	return Beams.NAME[c].to_lower() if c > 0 and c < Beams.NAME.size() else ""
+
+
+## Лежит или горит ли в горелке другое топливо, не item: E с item его заменит.
+func holds_other(item: int) -> bool:
+	if burn_left > 0.0 and color != 0 and color != color_of(item):
+		return true
+	for e in fuel:
+		if int(e[0]) != item and int(e[1]) > 0:
+			return true
+	return false
 
 
 ## Раз в секунду: если в топке меньше двух единиц — взять одну из соседнего сундука.
@@ -187,17 +214,68 @@ func interact(p) -> void:
 func _on_interact(p) -> void:
 	var st: ItemStack = p.inv.selected_stack()
 	if not st.is_empty() and input_accepts(st.id):
-		var added: int = add_fuel(st.id, st.count)
+		if holds_other(st.id):
+			_swap_fuel(p, st)
+			return
+		# Имя и цвет — до того, как стопка уйдёт из лапы: опустевшая ячейка своего id не помнит.
+		var item: int = st.id
+		var added: int = add_fuel(item, st.count)
 		if added > 0:
 			p.inv.remove_at(p.inv.selected, added)
 			Sfx.play("craft", -12.0)
-			Game.notify("Топливо загружено в горелку.", Beams.COLOR[color] if color != 0 else Color(1.0, 0.8, 0.4))
+			_say(p, "Топливо загружено: %s луч, в топке %d из %d.%s" % [beam_name(item), fuel_units(), FUEL_MAX,
+					"" if enabled else " Горелка выключена: E пустой лапой — включить."], Beams.COLOR[color_of(item)])
 		else:
-			Game.notify("Топка горелки полна.", Color(1.0, 0.7, 0.4))
+			_say(p, "Топка горелки полна: %d из %d." % [fuel_units(), FUEL_MAX], Color(1.0, 0.7, 0.4))
 		return
 	if not st.is_empty():
+		# Не топливо: раньше E молчала — и было не понять, почему «ничего не происходит».
+		_say(p, FUEL_HELP, Color(1.0, 0.85, 0.6))
 		return
 	set_enabled(not enabled)
+
+
+## Сменить топливо (E с другим топливом в лапе): прежний запас возвращается в рюкзак — что не
+## влезло, падает у горелки, — новая стопка идёт в топку и загорается сразу. Единица, что уже
+## горела, пропадает: она начата. Запас возвращаем до того, как стопка уйдёт из лапы: так он
+## не ляжет в ту же ячейку, и повторное E не поменяет топливо обратно.
+func _swap_fuel(p, st: ItemStack) -> void:
+	var item: int = st.id
+	var keep: Array = []
+	var back: PackedStringArray = PackedStringArray()
+	for e in fuel:
+		var id: int = int(e[0])
+		var n: int = int(e[1])
+		if id == item:
+			keep.append(e)
+		elif n > 0:
+			var left: int = int(p.inv.add(id, n))
+			if left > 0:
+				ItemEntity.drop(id, left, global_position + Vector2(0.0, -4.0))
+			back.append("%s × %d" % [DB.item_name(id).to_lower(), n])
+	fuel = keep
+	burn_left = 0.0
+	color = 0
+	var added: int = add_fuel(item, st.count)
+	if added > 0:
+		p.inv.remove_at(p.inv.selected, added)
+	p.inv.changed.emit()
+	_mark_beam()
+	Sfx.play("craft", -12.0, 1.15)
+	var text: String = "Горелка: теперь %s — %s луч." % [DB.item_name(item).to_lower(), beam_name(item)]
+	if not back.is_empty():
+		text += " В рюкзак вернулось: %s." % ", ".join(back)
+	if not enabled:
+		text += " Горелка выключена: E пустой лапой — включить."
+	_say(p, text, Beams.COLOR[color_of(item)])
+
+
+## Слово тому, кто нажал E: своему герою — тостом, прокси клиента — его владельцу.
+static func _say(p, text: String, tone: Color) -> void:
+	if p != null and is_instance_valid(p) and p.has_method("tell"):
+		p.tell(text, tone)
+	else:
+		Game.notify(text, tone)
 
 
 ## Рубильник. Выключение не сжигает текущую единицу — burn_left стоит на паузе.
