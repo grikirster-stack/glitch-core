@@ -588,6 +588,46 @@ func _run() -> void:
 			# Герой у тележки: над хотбаром — её подсказка.
 			player.global_position = world.cell_to_world(Vector2i(bx8 + 10, by8)) + Vector2(0.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx8 + 8, by8 - 2))
+		elif _find == "workbench":
+			# Хозяйство, этап 6 (docs/workers.md § 3): два верстака у одного сундука — первый мастер
+			# плавит медные слитки, второй ждёт стекла для зеркала; над верстаками — образцы.
+			var sp12: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx12: int = sp12.x + 8
+			var by12: int = int(world.surface[bx12]) - 1
+			for dx12 in range(-8, 14):
+				for dy12 in range(0, 5):
+					world.set_tile(bx12 + dx12, by12 - dy12, 0)
+				world.set_tile(bx12 + dx12, by12 + 1, int(IDs.T.GRASS))
+			for p12 in world.get("plants"):
+				var wpx12: float = (p12 as Node2D).global_position.x
+				if wpx12 > float((bx12 - 9) * 16) and wpx12 < float((bx12 + 15) * 16):
+					(p12 as Node2D).visible = false
+			var mb12 = load("res://scripts/machines/machine_base.gd")
+			for k12 in [["Pail", -4], ["Bench", 0], ["Chest", 2], ["Bench", 5]]:
+				mb12.place_machine(String(k12[0]), Vector2i(bx12 + int(k12[1]), by12))
+			world.machines[Vector2i(bx12 - 4, by12)].set("fish", 14)
+			world.machines[Vector2i(bx12 - 4, by12)].stamp(player)
+			# Клетка, имя, состояние (2 работает, 1 ждёт), причина, образец, чего не хватает, за смену.
+			for s12 in [[0, 1, 2, 0, int(IDs.I.COPPER_INGOT), 0, 7], [5, 4, 1, 6, int(IDs.I.MIRROR), int(IDs.I.GLASS), 2]]:
+				var place12 = world.machines[Vector2i(bx12 + int(s12[0]), by12)]
+				place12.stamp(player)
+				place12.set("worker", int(s12[1]) + 1)
+				place12.set("state", int(s12[2]))
+				place12.set("why", int(s12[3]))
+				place12.set("sample", int(s12[4]))
+				place12.set("missing", int(s12[5]))
+				place12.set("moved", int(s12[6]))
+				place12.set("progress", 0.4)
+				place12.set_process(false)
+				place12.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.WORKBENCH), 1)
+			player.inv.slots[1] = ItemStack.new(int(IDs.I.MIRROR), 2)
+			player.inv.selected = 0
+			player.set("look", Profile.DEFAULT_LOOK)
+			# Герой у второго верстака: над хотбаром — чего мастеру не хватает.
+			player.global_position = world.cell_to_world(Vector2i(bx12 + 7, by12)) + Vector2(-6.0, -3.0)
+			player.set("facing", -1)
+			target = world.cell_to_world(Vector2i(bx12 + 3, by12 - 2))
 		elif _find == "stall" or _find == "stall_evening":
 			# Хозяйство, этап 2 (docs/workers.md § 8): прилавок с очередью — двое ждут (зелёная и
 			# жёлтая полоска), третий уходит с покупкой; вечером — прогноз на завтра.
@@ -782,7 +822,7 @@ func _run() -> void:
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
 				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
-				and _find != "fishing" and not _find.begins_with("mail"):   # герой поставлен сам
+				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)

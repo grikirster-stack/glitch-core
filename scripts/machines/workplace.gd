@@ -338,8 +338,13 @@ func state_text() -> String:
 		St.REST:
 			return "ждёт рыбку: наполни копилку"
 	if state == St.WORK or why == Why.NONE:
-		return "работает"
+		return _work_text()
 	return _why_text()
+
+
+## Чем занят работающий — для доски (наследник: «делает: стекло»).
+func _work_text() -> String:
+	return "работает"
 
 
 ## То же коротко — для подсказки над хотбаром (без « · »: телефон режет плашку по нему).
@@ -396,7 +401,7 @@ func pickup_denied_for(hero) -> String:
 func _on_destroyed() -> void:
 	if worker > 0 and Net.is_authority() and owner_uid >= 0:
 		Game.workers_waiting[owner_uid] = [worker - 1, paid_day]
-		_tell_owner("%s подождёт: поставь корзину, тележку или удочку — он переедет." % worker_name(), Color(1.0, 0.85, 0.6))
+		_tell_owner("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет." % worker_name(), Color(1.0, 0.85, 0.6))
 	worker = 0
 	super()
 

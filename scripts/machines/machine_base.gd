@@ -184,6 +184,9 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Хозяйство, этап 4: почтовая ракета (docs/workers.md § 5) ---
 		"Mail":
 			m = MailPad.new()
+		# --- Хозяйство, этап 6: верстак (docs/workers.md § 3) ---
+		"Bench":
+			m = WorkBench.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

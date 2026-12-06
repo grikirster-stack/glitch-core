@@ -131,7 +131,9 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			"mail": {"goods": _mail_goods(ik), "orders": Balance.MAIL_ORDERS, "fuel": Balance.MAIL_FUEL,
 				"fuel_item": String(ik[IDs.I.COAL]), "drop": Balance.MAIL_DEMAND_DROP, "rise": Balance.MAIL_DEMAND_RISE,
 				"min": Balance.MAIL_DEMAND_MIN, "max": Balance.MAIL_DEMAND_MAX, "trust": Balance.MAIL_TRUST,
-				"trust_k": Balance.MAIL_TRUST_K}}
+				"trust_k": Balance.MAIL_TRUST_K},
+			# Верстак (docs/workers.md § 3): одна вещь за BENCH_EVERY секунд и секунду передышки.
+			"bench": {"every": Balance.BENCH_EVERY, "rest": 1.0}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
