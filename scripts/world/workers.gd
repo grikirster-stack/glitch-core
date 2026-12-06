@@ -124,7 +124,7 @@ static func hire(hero, at: Vector2) -> Dictionary:
 		res["text"] = "В этом мире уже работают %d котиков — новым места нет." % Balance.WORKERS_PER_WORLD
 		return res
 	var c: Vector2i = World.world_to_cell(at)
-	place.hire(hero, c.x * 31 + c.y * 17 + Game.ninjas_freed)
+	place.hire(hero, free_name(hero, c.x * 31 + c.y * 17 + Game.ninjas_freed))
 	res["place"] = place
 	res["text"] = "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки." % [
 			place.worker_name(), place.job_text()]
@@ -132,6 +132,26 @@ static func hire(hero, at: Vector2) -> Dictionary:
 	if count_of(hero) == 1:
 		res["text"] += " " + NOTE_BOARD
 	return res
+
+
+## Номер имени новому работнику: по seed, но не тот, что уже носит работник этого хозяина
+## (и тот, что ждёт переезда). Без этого два котика, расколдованные рядом, выходили тёзками:
+## 31 ≡ −1 по модулю числа имён, и клетка правее со следующим счётом давала тот же номер (#593).
+static func free_name(hero, seed: int) -> int:
+	var n: int = NAMES.size()
+	var taken: Dictionary = {}
+	for m in places():
+		var w: Workplace = m
+		if w.worker > 0 and w.is_owner(hero):
+			taken[w.worker - 1] = true
+	var waiting = Game.workers_waiting.get(WormPets.uid_of(hero))
+	if waiting is Array and not (waiting as Array).is_empty():
+		taken[posmod(int(waiting[0]), n)] = true
+	for k in n:
+		var i: int = posmod(seed + k, n)
+		if not taken.has(i):
+			return i
+	return posmod(seed, n)
 
 
 ## То же одной строкой — что сказать герою.

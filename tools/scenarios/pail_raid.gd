@@ -5,8 +5,8 @@ extends ScenarioBase
 ##  * одна тень уносит не больше SHADE_FISH_CARRY рыбок, из одной копилки за ночь — не больше
 ##    PAIL_NIGHT_LOSS;
 ##  * хозяину сказано, что делать; кража записана в книгу рыбок графой «тени»;
-##  * прогнал тень (сирена, звон сторожа) или рассеял — она бросает рыбки: они снова в
-##    копилке, запись в книге убавляется; копилки уже нет — рыбки хозяину в кошелёк;
+##  * прогнал тень (сирена, звон сторожа, импульс героя) или рассеял — она бросает рыбки:
+##    они снова в копилке, запись в книге убавляется; копилки уже нет — рыбки хозяину в кошелёк;
 ##  * сторож у копилки возвращает унесённое своим звоном;
 ##  * копилку хозяина, которого нет в игре, тени не трогают;
 ##  * утром хозяину сказано, сколько унесли за ночь; счёт кражи переживает сохранение.
@@ -29,6 +29,7 @@ func run() -> void:
 	await wait(0.3)
 	await _steal()
 	await _give_back()
+	await _impulse()
 	await _killed()
 	await _guard()
 	_limits()
@@ -104,6 +105,24 @@ func _give_back() -> void:
 			and pail.fish == 10 and _lost() == 0 and note_has("Тень бросила рыбки") and note_has("снова в копилке"),
 			"в копилке %d, в книге %d" % [pail.fish, _lost()])
 	ok("тень без добычи больше не несёт флаг", (int(shade.net_row()["flags"]) & NetCodec.PHF_LOOT) == 0)
+	await _clear_shades()
+
+
+## Импульс героя (Q) рядом с тенью: игра обещает «прогони её — импульсом…» — рыбки снова
+## в копилке, хотя тень от импульса не бежит, а только оглушена (#591).
+func _impulse() -> void:
+	var pail: FishPail = _pail()
+	var shade: Phantom = await _shade_at(pail)
+	var one: bool = await wait_until(func() -> bool: return shade.loot_fish == 1, 3.0)
+	var fish_mid: int = pail.fish
+	var from: Vector2 = player.global_position
+	player.global_position = pail.global_position + Vector2(-48.0, 0.0)
+	player.emp_cd = 0.0
+	player._empulse()
+	ok("импульс героя: тень бросила рыбку — она снова в копилке, запись в книге убавилась", one
+			and shade.loot_fish == 0 and pail.fish == fish_mid + 1 and _lost() == 0 and shade.stun > 0.0,
+			"в копилке %d → %d, в книге %d" % [fish_mid, pail.fish, _lost()])
+	player.global_position = from
 	await _clear_shades()
 
 

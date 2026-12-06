@@ -160,6 +160,10 @@ func _draw() -> void:
 	# Тележка: у стоянки или в пути (туда — с грузом, обратно — пустая).
 	var away: Vector2 = Vector2(trip_cells) * float(World.TILE) * _away()
 	var c: Vector2 = Vector2(7.0, 4.0) + away if not has_meta("icon") else Vector2(1.0, 4.0)
+	if not has_meta("icon") and in_wall(Vector2(c.x, 8.0)):
+		# В стене тележки не видно, как и котика: «дымовой шаг» (Workplace._draw_smoke).
+		_draw_smoke(Vector2(c.x, 8.0))
+		return
 	draw_rect(Rect2(c.x - 6.0, c.y - 3.0, 12.0, 5.0), C_WOOD_D)
 	draw_rect(Rect2(c.x - 5.0, c.y - 2.0, 10.0, 3.0), C_WOOD)
 	draw_rect(Rect2(c.x - 6.0, c.y - 3.0, 12.0, 1.0), C_WOOD_HI)
