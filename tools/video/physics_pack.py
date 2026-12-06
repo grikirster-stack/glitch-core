@@ -38,6 +38,15 @@ def frame(video, t, out_png):
     return Image.open(out_png).convert("RGB")
 
 
+def still_at(p, edit, key, shift):
+    """Секунда склейки для кадра превью. PACK[key + "_at"] = (метка, секунд после неё) — когда нужен точный миг
+    опыта, а дубли идут с разной скоростью; иначе сдвиг от начала крючка: PACK[key + "_shift"] или shift."""
+    mark = p.get(key + "_at")
+    if mark:
+        return edit["marks"][mark[0]] + mark[1]
+    return edit["hook"][0] + p.get(key + "_shift", shift)
+
+
 def build(cfg, vid, tmp, main_mp4, size, intro=True):
     """Крючок → (заставка) → ролик → концовка нужного размера. Возвращает части и их длины."""
     YP.W, YP.H = size
@@ -167,7 +176,8 @@ def main(key):
     parts, _, _, _ = build(cfg_p, vid, yt / "tmp_portrait", main_p, (1080, 1920), intro=False)
     body = yt / "tmp_portrait" / "shorts_body.mp4"
     YP.concat(parts, body)
-    still = frame(vid / "tmp_portrait" / "joined.mp4", edit_p["hook"][0] + 2.6, yt / "tmp_portrait" / "thumb_src.png")
+    still = frame(vid / "tmp_portrait" / "joined.mp4", still_at(p, edit_p, "thumb_a", 2.6),
+                  yt / "tmp_portrait" / "thumb_src.png")
     cats_p = [(p["cats"][0], 0.24, 0.20, False), (p["cats"][1], 0.76, 0.20, False)] if p.get("shorts_cats", True) else []
     YA.thumbnail(still, (p["thumb_portrait"][0], p["thumb_portrait"][1]), p["thumb_portrait"][2], p["thumbs"]["a"],
                  str(yt / "thumb_shorts.jpg"), cats=cats_p, sticker_text=p["thumbs"]["sticker"], sticker_at=(0.5, 0.72),
@@ -200,7 +210,7 @@ def main(key):
     (yt / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False, indent=1), encoding="utf-8")
 
     # 3. Превью: A — кадр опыта, B — кадр вставки «космос».
-    still = frame(vid / "tmp" / "joined.mp4", edit["hook"][0] + 2.6, yt / "tmp" / "thumb_src.png")
+    still = frame(vid / "tmp" / "joined.mp4", still_at(p, edit, "thumb_a", 2.6), yt / "tmp" / "thumb_src.png")
     cats = [(p["cats"][0], 0.10, 0.62, False), (p["cats"][1], 0.90, 0.62, False)]
     YA.thumbnail(still, (p["hook_crop"][0], p["hook_crop"][1]), 1.5, p["thumbs"]["a"], str(yt / "thumb_a.jpg"), cats=cats,
                  sticker_text=p["thumbs"]["sticker"])
@@ -211,7 +221,7 @@ def main(key):
         YA.thumbnail(card, (640, 360), 1.0, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
                      sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_b", (0.36, 0.66)))
     else:                                                     # или другой момент опыта
-        other = frame(vid / "tmp" / "joined.mp4", edit["hook"][0] + p.get("thumb_b_shift", 0.5), yt / "tmp" / "thumb_b_src.png")
+        other = frame(vid / "tmp" / "joined.mp4", still_at(p, edit, "thumb_b", 0.5), yt / "tmp" / "thumb_b_src.png")
         cx, cy, zb = p.get("thumb_b_crop", (p["hook_crop"][0], p["hook_crop"][1], 1.9))   # свой кадр для B
         YA.thumbnail(other, (cx, cy), zb, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
                      sticker_text=p["thumbs"]["sticker"])

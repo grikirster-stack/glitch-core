@@ -1279,6 +1279,7 @@ class ExperimentSprite:
 		"drop": {"wet": 0.0}, "aurora": {"k": 1.0}, "screw": {"turn": 1}, "filament": {"heat": 0.0},
 		"globe": {}, "trapeze": {"swing": 0.0, "flip": false, "dir": 0}, "paw": {},
 		"loop": {"tilt": 0.0, "w": 30.0, "rate": 45.0},
+		"lenz": {"magnet": 1.0, "cut": false, "flip": false, "rate": 2.8},
 	}
 	const OUT := Color("#2A1E24")
 	const STEEL := Color("#C8CED8")
@@ -1290,6 +1291,13 @@ class ExperimentSprite:
 	const MINT := Color("#8CF0E0")
 	const CREAM := Color("#FFF4EA")
 	const ACCEL := 2.0  # оборотов/с² для колеса
+	const LIVE := Color("#FFE66E")  # кольцо lenz, пока в нём идёт ток
+	# Опыт lenz, px рисунка: длина нити, размах качания (радиан на единицу swing), торец магнита у кольца
+	# и вдали — от оси подвеса.
+	const LENZ_ARM := 25.0
+	const LENZ_LEAN := 0.65
+	const LENZ_NEAR := 11.0
+	const LENZ_FAR := 40.0
 	var kind := ""
 	var cell := Vector2.ZERO
 	var size_factor := 1.0
@@ -1299,6 +1307,11 @@ class ExperimentSprite:
 	var sway_now := 0.0  # подвес trapeze: где провод сейчас и с какой скоростью идёт к swing
 	var sway_speed := 0.0
 	var tilt_now := 0.0  # рамка loop: текущий наклон, градусы
+	var magnet_now := 1.0  # опыт lenz: где магнит сейчас (0 — у кольца, 1 — далеко)
+	var glow_now := 0.0  # опыт lenz: ток в кольце сейчас, 0…1 — кольцо светлеет
+	var glow_high := 0.0  # опыт lenz: самый сильный ток и крайние отклонения кольца с последней команды
+	var sway_low := 0.0
+	var sway_high := 0.0
 
 	static func _number(v) -> bool:
 		return (v is int or v is float) and is_finite(float(v))
@@ -1338,6 +1351,12 @@ class ExperimentSprite:
 			sway_now = float(next.get("swing", 0.0))
 			sway_speed = 0.0
 			tilt_now = float(next.get("tilt", 0.0))
+			magnet_now = float(next.get("magnet", 1.0))
+			glow_now = 0.0
+		if new_kind == "lenz":  # что кольцо сделало в ответ на команду, считаем с неё
+			glow_high = glow_now
+			sway_low = sway_now
+			sway_high = sway_now
 		if new_kind == "frame" and e.has("angle"):
 			phase = fposmod(float(e.angle) / 360.0, 1.0)
 			if not e.has("spin"):
@@ -1363,6 +1382,29 @@ class ExperimentSprite:
 			"loop":
 				tilt_now = move_toward(tilt_now, float(params.tilt), float(params.rate) * dt)
 				return
+			"lenz":
+				# Магнит едет к цели. Кольцо увлекает движение магнита относительно кольца (правило Ленца): от
+				# приближающегося магнита оно уходит, за уходящим тянется, а рядом с неподвижным магнитом гаснет
+				# и само качание — тот же ток тормозит кольцо. Чем ближе магнит, тем сильнее; в разрезанном
+				# кольце тока нет. Шаги мелкие: торможение у магнита сильное, на длинном кадре счёт разойдётся.
+				var steps := clampi(ceili(dt / 0.01), 1, 50)
+				var step := dt / steps
+				for _i in steps:
+					var before := magnet_now
+					magnet_now = move_toward(magnet_now, float(params.magnet), float(params.rate) * step)
+					var pace := (magnet_now - before) / maxf(step, 0.0001)
+					var lean := LENZ_LEAN * sway_now
+					var gap := maxf(0.0, lerpf(LENZ_NEAR, LENZ_FAR, magnet_now) - LENZ_ARM * sin(lean))
+					var grip := 0.0 if bool(params.cut) else 1.0 / (1.0 + pow(gap / 14.0, 2.0))
+					var ring_pace := LENZ_ARM * LENZ_LEAN * cos(lean) * sway_speed / (LENZ_FAR - LENZ_NEAR)
+					var drag := grip * (pace - ring_pace)  # ток в кольце: по скорости магнита относительно кольца
+					sway_speed += (-40.0 * sway_now - 3.5 * sway_speed + 65.0 * drag) * step
+					sway_now = clampf(sway_now + sway_speed * step, -1.3, 1.3)
+					glow_now = maxf(minf(1.0, absf(drag) / 0.5), glow_now - 2.5 * step)
+					glow_high = maxf(glow_high, glow_now)
+					sway_low = minf(sway_low, sway_now)
+					sway_high = maxf(sway_high, sway_now)
+				return
 			"trapeze":
 				# Маятник с затуханием: период около 0,7 с, успокаивается за полторы секунды.
 				sway_speed += (81.0 * (float(params.swing) - sway_now) - 5.0 * sway_speed) * dt
@@ -1382,6 +1424,13 @@ class ExperimentSprite:
 			result["swing_now"] = snappedf(sway_now, 0.001)
 		if kind == "loop":
 			result["tilt_now"] = snappedf(tilt_now, 0.01)
+		if kind == "lenz":
+			result["magnet_now"] = snappedf(magnet_now, 0.001)
+			result["swing_now"] = snappedf(sway_now, 0.001)
+			result["swing_low"] = snappedf(sway_low, 0.001)
+			result["swing_high"] = snappedf(sway_high, 0.001)
+			result["glow_now"] = snappedf(glow_now, 0.001)
+			result["glow_high"] = snappedf(glow_high, 0.001)
 		if kind == "aurora":
 			result["phase"] = snappedf(phase, 0.001)
 		return result
@@ -1401,6 +1450,7 @@ class ExperimentSprite:
 			"trapeze": _trapeze(cv)
 			"paw": _paw(cv)
 			"loop": _loop(cv)
+			"lenz": _lenz(cv)
 
 	static func _box(cv: PixelCanvas, rect: Rect2, color: Color) -> void:
 		cv.draw_rect(rect.grow(1), OUT)
@@ -1521,6 +1571,26 @@ class ExperimentSprite:
 			cv.draw_line(mark + Vector2(-2, 2), mark + Vector2(2, -2), OUT)
 		elif dir < 0:
 			cv.draw_rect(Rect2(mark - Vector2.ONE, Vector2(2, 2)), OUT)
+
+	## Опыт Ленца: лёгкое кольцо на нити (видно с ребра) и магнит справа на его оси. magnet — куда едет
+	## магнит: 0 — к кольцу, 1 — далеко; скорость rate (долей пути в секунду). Кольцо качается само:
+	## уходит от приближающегося магнита, тянется за уходящим и светлеет, пока в нём идёт ток; магнита
+	## оно не касается. cut — кольцо разрезано и не отзывается. flip — к кольцу обращён южный (синий) полюс.
+	func _lenz(cv: PixelCanvas) -> void:
+		_box(cv, Rect2(-12, -28, 24, 3), SHADE)
+		var pivot := Vector2(0, -LENZ_ARM)
+		var center := pivot + Vector2(0, LENZ_ARM).rotated(-LENZ_LEAN * sway_now)
+		_stroke(cv, [pivot, center - Vector2(0, 9)], STEEL)
+		var gap := 0.5 if bool(params.cut) else 0.0
+		var metal := COPPER.lerp(LIVE, glow_now * glow_now)
+		_stroke(cv, _ellipse(center, Vector2(3.5, 9), 0.0, gap, TAU - gap), metal, 3)
+		var tip := lerpf(LENZ_NEAR, LENZ_FAR, magnet_now)
+		var near := BLUE if bool(params.get("flip", false)) else RED
+		var far := RED if bool(params.get("flip", false)) else BLUE
+		cv.draw_rect(Rect2(tip - 1, -5, 24, 10), OUT)
+		cv.draw_rect(Rect2(tip, -4, 11, 8), near)
+		cv.draw_rect(Rect2(tip + 11, -4, 11, 8), far)
+		cv.draw_line(Vector2(tip + 1, -3), Vector2(tip + 20, -3), CREAM)
 
 	## Проволочная рамка, вид сбоку с намёком на глубину. tilt — наклон в градусах: 0 — плашмя,
 	## 90 — ребром; к новому tilt рамка поворачивается сама со скоростью rate градусов в секунду.
