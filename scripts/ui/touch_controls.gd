@@ -991,8 +991,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if not p.touch_input.has("keys"):
 		p.touch_input["keys"] = _keys   # сценарий мог снять шов
-	_keys[KEY_A] = stick_vec.x < -DEAD
-	_keys[KEY_D] = stick_vec.x > DEAD
+	# На лиане палец редко держит джойстик ровно вверх. Пока наклон больше вверх-вниз, чем
+	# вбок, котик лезет прямо и с лианы не сходит: раньше 20° в сторону — и он шёл мимо
+	# лианы, а с высоты падал (плейтест новичка на телефоне, декабрь 2026).
+	var steady: bool = p.on_liana() and absf(stick_vec.y) > absf(stick_vec.x)
+	_keys[KEY_A] = stick_vec.x < -DEAD and not steady
+	_keys[KEY_D] = stick_vec.x > DEAD and not steady
 	_keys[KEY_W] = stick_vec.y < -STICK_JUMP
 	# Джойстик вниз — пике на элитрах (на земле S ничего не делает).
 	_keys[KEY_S] = stick_vec.y > STICK_JUMP

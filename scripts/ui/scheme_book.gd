@@ -507,8 +507,8 @@ func capture() -> void:
 	Profile.write_schemes(mine)
 	page = PAGES.size() + mine.size() - 1
 	_reveal()
-	_say("Запомнила «%s»: %d блоков. «Код» на её странице — отправить другу, «В мир» — всем на сервере." % [
-			s["title"], (s["cells"] as Array).size()])
+	_say("Запомнила «%s»: %s. «Код» на её странице — отправить другу, «В мир» — всем на сервере." % [
+			s["title"], GhostPlan.blocks((s["cells"] as Array).size())])
 
 
 # ------------------------------------------------------------------ КОД СХЕМЫ
@@ -578,8 +578,8 @@ func paste_code(text: String = "") -> bool:
 	Profile.write_schemes(mine)
 	page = _mine_page(mine.size() - 1)
 	_reveal()
-	_say("Схема «%s» в тетради: %d блоков. «Построить по схеме» поставит призрак." % [String(s["title"]),
-			(s["cells"] as Array).size()])
+	_say("Схема «%s» в тетради: %s. «Построить по схеме» поставит призрак." % [String(s["title"]),
+			GhostPlan.blocks((s["cells"] as Array).size())])
 	queue_redraw()
 	return true
 

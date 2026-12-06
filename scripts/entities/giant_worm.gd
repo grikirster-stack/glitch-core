@@ -383,6 +383,11 @@ func _smell() -> Node2D:
 	return best
 
 
+## «2 червя», «5 червей».
+static func _worms_word(n: int) -> String:
+	return Lore._plural(n, PackedStringArray(["червь", "червя", "червей"]))
+
+
 ## E у червя с лакомством в лапе (хост и одиночная): угостить. Строка — что сказать герою.
 ## Любимое лакомство червя края — сразу два сердечка. Последнее угощение не тратится,
 ## пока у героя нет свободной норы или места для ещё одного червя.
@@ -406,11 +411,11 @@ func feed(by: Node2D) -> String:
 	var top: int = WormPets.limit(by)
 	if have >= top:
 		if top >= int(Balance.PET_LIMITS[Balance.PET_LIMITS.size() - 1]):
-			return "У тебя уже %d червей — больше не бывает." % have
+			return "У тебя уже %d %s — больше не бывает." % [have, _worms_word(have)]
 		if top <= 1:
 			return "У тебя уже есть ручной червь — %s. Второго разрешит навык «Мастер червей»." \
 					% WormPets.home_of(by).worm_name()
-		return "У тебя уже %d червей. Ещё одного разрешит следующий уровень «Мастера червей»." % have
+		return "У тебя уже %d %s. Ещё одного разрешит следующий уровень «Мастера червей»." % [have, _worms_word(have)]
 	var gain: int = 2 if sel.id == WormPets.favorite(style) else 1
 	if hearts + gain >= Balance.PET_HEARTS:
 		if WormPets.world_full():

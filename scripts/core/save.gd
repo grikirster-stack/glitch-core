@@ -207,6 +207,10 @@ static func apply(d: Dictionary) -> bool:
 			grown = NOTE_VILLAGE_CAME
 		World.refit_ruin_signs()
 		World.refit_village_signs()
+	# Файл записан до дороги в спрятанный Мурград: сакуры и лианы поставил генератор, а
+	# колодец в пещеру пробиваем в мире из файла (клетки построек игрока не трогаем).
+	if int((wd as Dictionary).get("village_way", 0)) < World.VILLAGE_WAY:
+		World.refit_village_way()
 	# Шлюз и блоки — камень только если файл ещё из фабрики. Свежий сейв
 	# без снятых машин клетки не трогает: повторная загрузка остаётся равной.
 	if not refund.is_empty():

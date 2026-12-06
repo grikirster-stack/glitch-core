@@ -169,7 +169,8 @@ func _screen(world: Vector2) -> Vector2:
 
 func _find_plant(kind: String) -> Plant:
 	for p in World.plants:
-		if is_instance_valid(p) and (p as Plant).kind == kind and (p as Plant).grown():
+		# Сакуры, что держат лианы Мурграда, не рубятся — берём обычную.
+		if is_instance_valid(p) and (p as Plant).kind == kind and (p as Plant).grown() and not (p as Plant).no_chop:
 			return p
 	return null
 

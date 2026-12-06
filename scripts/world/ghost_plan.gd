@@ -145,6 +145,11 @@ static func stop() -> void:
 	active = null
 
 
+## «1 блок», «3 блока», «12 блоков».
+static func blocks(n: int) -> String:
+	return "%d %s" % [n, Lore._plural(n, PackedStringArray(["блок", "блока", "блоков"]))]
+
+
 ## Вид постройки предмета ("" — ставится не постройкой).
 static func kind_of(item: int) -> String:
 	var place: String = DB.item_place(item)
@@ -375,7 +380,7 @@ static func capture(center: Vector2i, by: String) -> Dictionary:
 				beams.append([a.x - lo.x, a.y - lo.y, b.x - lo.x, b.y - lo.y, int(sg["color"]) & 7])
 				if beams.size() >= 24:
 					break
-	return {"title": "", "line": "Схема котика %s: %d блоков." % [by, found.size()], "cells": found,
+	return {"title": "", "line": "Схема котика %s: %s." % [by, blocks(found.size())], "cells": found,
 			"beams": beams, "by": by,
 			"steps": ["Нажимай на призраки — нужный блок встанет и настроится сам.",
 				"Огоньку нужен уголь или солнце.", "Нажми, включи, наступи — и смотри, что будет."]}
