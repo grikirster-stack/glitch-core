@@ -146,7 +146,7 @@ const BUTTONS: Array = [
 	{"id": "q", "key": KEY_Q, "glyph": "", "cap": "импульс"},
 	{"id": "v", "key": KEY_V, "glyph": "V", "cap": "укрытие"},
 	{"id": "inv", "key": 0, "glyph": "", "cap": "рюкзак"},
-	{"id": "journal", "key": 0, "glyph": "", "cap": "дневник"},
+	{"id": "journal", "key": 0, "glyph": "", "cap": "журнал"},
 	{"id": "build", "key": 0, "glyph": "", "cap": "копать"},   # подпись — по режиму (#149)
 	{"id": "g", "key": KEY_G, "glyph": "G", "cap": "перекличка"},   # только в сети (rollcall_shown)
 	{"id": "pause", "key": 0, "glyph": "", "cap": "меню"},   # #119: ESC на телефоне
@@ -1596,3 +1596,19 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 	if frac >= 0.0:
 		_pad.draw_arc(c, r - 3.0 * k, -PI * 0.5, -PI * 0.5 + TAU * clampf(frac, 0.0, 1.0), 40,
 				Color(0.4, 0.9, 1.0, 0.9), 4.0 * k, true)
+	# Хозяйству нужна лапа хозяина — на кнопке журнала оранжевый значок с числом заторов
+	# (доска: журнал, вкладка «Хозяйство»).
+	if id == "journal" and farm_asks() > 0:
+		var at: Vector2 = c + Vector2(r * 0.68, -r * 0.68)
+		var br: float = 11.0 * k
+		_pad.draw_circle(at, br, Color("#FFB24A"))
+		_pad.draw_arc(at, br, 0.0, TAU, 24, Color(0.3, 0.18, 0.05), 1.5 * k, true)
+		var bs: int = maxi(int(UI.FONT["small"]), int(15.0 * k))
+		_pad.draw_string(font, Vector2(at.x - br, at.y + float(bs) * 0.36), str(mini(farm_asks(), 9)),
+				HORIZONTAL_ALIGNMENT_CENTER, br * 2.0, bs, Color(0.2, 0.12, 0.04))
+
+
+## Сколько заторов сейчас на доске хозяйства героя (её перечитывает журнал, и закрытый).
+func farm_asks() -> int:
+	var journal = UI.journal
+	return int(journal.board.get("asks", 0)) if journal != null and is_instance_valid(journal) else 0

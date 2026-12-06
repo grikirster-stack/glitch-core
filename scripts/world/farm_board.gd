@@ -2,7 +2,7 @@ class_name FarmBoard
 extends RefCounted
 ## Доска хозяйства (docs/workers.md § 8, этап 5): все потоки хозяйства на одной странице
 ## журнала. Кто работает, кто стоит и почему, что просят покупатели и другие края, сколько
-## рыбы в воде и рыбок в ведёрках — и сколько рыбок хозяйство принесло за смену.
+## рыбы в воде и рыбок в копилках — и сколько рыбок хозяйство принесло за смену.
 ##
 ## Доска ничего не считает сама: она читает постройки героя (их состояние клиент знает из
 ## net_state) и книгу рыбок (Farm.ledger_of; клиенту её шлёт хост, Msg.FARM). Значок слева
@@ -143,7 +143,7 @@ static func led_line(led: Dictionary, part: String) -> String:
 ## Строки итога [текст, тон]: звёзды прилавка (тон "stars": звёзды рисует журнал, текст —
 ## сколько сердечек до следующей; короткий — он стоит в одной строке со звёздами), книга рыбок этой смены, заторы — сколько их и каждый по имени
 ## (тон "ask", строки с «? »: на телефоне первый экран доски отвечает «где затор» без
-## листания), ведёрки и книга прошлой смены.
+## листания), копилки и книга прошлой смены.
 static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Array, hired: int) -> Array:
 	var out: Array = []
 	if empty:
@@ -174,7 +174,7 @@ static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Ar
 		if hired > 0:
 			var shifts: int = int(fish / (hired * Balance.WORKER_PAY))
 			left = " — работникам на %s" % FishPail.shifts(shifts) if shifts > 0 else " — на смену работникам мало"
-		out.append(["В ведёрках %s%s" % [FishPail.fishes(fish), left], "plain"])
+		out.append(["В копилках %s%s" % [FishPail.fishes(fish), left], "plain"])
 	out.append(["Прошлая смена: %s" % led_line(led, "was"), "dim"])
 	return out
 
@@ -223,10 +223,10 @@ static func _pails(pails: Array, hired: int) -> Dictionary:
 		var text: String = "%s, %s" % [FishPail.fishes(p.fish), p.lasts(p.fish)]
 		if left == 0:
 			text += " — положи рыбки"
-		rows.append(_row(IDs.I.FISH_PAIL, "Ведёрко", text, mark, "%d из %d" % [p.fish, Balance.PAIL_CAP], p.cell))
+		rows.append(_row(IDs.I.FISH_PAIL, "Копилка", text, mark, "%d из %d" % [p.fish, Balance.PAIL_CAP], p.cell))
 	if rows.is_empty() and hired > 0:
-		rows.append(_row(IDs.I.FISH_PAIL, "Ведёрка нет", "работникам нечем платить: поставь ведёрко и положи рыбки", Mark.ASK))
-	return {"title": "ВЕДЁРКИ", "note": "", "rows": rows}
+		rows.append(_row(IDs.I.FISH_PAIL, "Копилки нет", "работникам нечем платить: поставь копилку и положи рыбки", Mark.ASK))
+	return {"title": "КОПИЛКИ", "note": "", "rows": rows}
 
 
 static func _stall(s: Stall) -> Dictionary:
@@ -286,7 +286,7 @@ static func _mail(pad: MailPad) -> Dictionary:
 		mark = Mark.OK
 	rows.append(_row(IDs.I.MAIL_PAD, "Ракета", text, mark, "", pad.cell))
 	if pad.till > 0:
-		rows.append(_row(IDs.I.FISH_PAIL, "Почтовый ящик", "%s: забери или поставь ведёрко рядом" % FishPail.fishes(pad.till),
+		rows.append(_row(IDs.I.FISH_PAIL, "Почтовый ящик", "%s: забери или поставь копилку рядом" % FishPail.fishes(pad.till),
 				Mark.ASK, "", pad.cell))
 	for o in pad.orders:
 		var flags: int = int(o[4])

@@ -5,7 +5,7 @@ extends MachineBase
 ## котика.
 ##
 ##   * Свободное место ждёт: расколдуешь котика-ниндзя рядом — он останется (Workers.try_hire).
-##   * На рассвете работник берёт рыбку из ведёрка рядом (FishPail). Нет рыбки — сидит и
+##   * На рассвете работник берёт рыбку из копилки рядом (FishPail). Нет рыбки — сидит и
 ##     ждёт, не уходит; положили — сразу за работу. Первая смена — даром.
 ##   * Ночью работник спит у своего места.
 ##   * Ходку считает таймер: постройка сама переносит предметы и рисует котика туда и
@@ -196,7 +196,7 @@ func _process(delta: float) -> void:
 		_start_trip()
 
 
-## Взять рыбку за смену из ведёрка хозяина рядом.
+## Взять рыбку за смену из копилки хозяина рядом.
 func _try_pay() -> void:
 	var pail: FishPail = linked_pail()
 	if pail != null and pail.take(Balance.WORKER_PAY):
@@ -207,11 +207,11 @@ func _try_pay() -> void:
 		return
 	if _said_pay_day != Game.day_number:
 		_said_pay_day = Game.day_number
-		_tell_owner("%s ждёт рыбку за смену: %s." % [worker_name(), "положи рыбки в ведёрко" if pail != null
-				else "поставь рядом ведёрко и положи в него рыбки"], Color(1.0, 0.8, 0.6))
+		_tell_owner("%s ждёт рыбку за смену: %s." % [worker_name(), "положи рыбки в копилку" if pail != null
+				else "поставь рядом копилку и положи в неё рыбки"], Color(1.0, 0.8, 0.6))
 
 
-## Ближайшее ведёрко хозяина с рыбкой (или хоть какое — для подсказки), не дальше PAIL_REACH.
+## Ближайшая копилка хозяина с рыбкой (или хоть какая — для подсказки), не дальше PAIL_REACH.
 func linked_pail() -> FishPail:
 	var best: FishPail = null
 	var best_d: int = 1 << 30
@@ -322,7 +322,7 @@ func status_line() -> String:
 		St.SLEEP:
 			return "%s спит до рассвета." % who
 		St.REST:
-			return "%s ждёт рыбку за смену: положи рыбки в ведёрко рядом." % who
+			return "%s ждёт рыбку за смену: положи рыбки в копилку рядом." % who
 	# Секунда между ходками — тоже работа: причины стоять нет.
 	if state == St.WORK or why == Why.NONE:
 		return "%s работает. За смену: %d." % [who, moved]
@@ -336,7 +336,7 @@ func state_text() -> String:
 		St.SLEEP:
 			return "спит до рассвета"
 		St.REST:
-			return "ждёт рыбку: наполни ведёрко"
+			return "ждёт рыбку: наполни копилку"
 	if state == St.WORK or why == Why.NONE:
 		return "работает"
 	return _why_text()
@@ -349,7 +349,7 @@ func short_line() -> String:
 		St.SLEEP:
 			return "%s спит до рассвета" % who
 		St.REST:
-			return "%s ждёт рыбку: наполни ведёрко" % who
+			return "%s ждёт рыбку: наполни копилку" % who
 	if state == St.WORK or why == Why.NONE:
 		return "%s работает, за смену %d" % [who, moved]
 	return "%s %s" % [who, _why_text()]

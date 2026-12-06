@@ -3,8 +3,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##
 ## Хозяйство считает хост. Доску клиент собирает из своих построек (их состояние приходит
 ## хвостом net_state), а книгу рыбок ему шлёт хост (Msg.FARM). Хост ставит клиенту корзину с
-## работником и ведёрко, себе — корзину; пишет в книгу клиента продажу, улов и зарплату.
-## Клиент видит на доске своего работника и ведёрко (корзины хоста нет) и книгу смены; на
+## работником и копилку, себе — корзину; пишет в книгу клиента продажу, улов и зарплату.
+## Клиент видит на доске своего работника и копилку (корзины хоста нет) и книгу смены; на
 ## новой смене сегодняшнее у него становится вчерашним. У хоста на доске — только своя корзина.
 
 const WAIT: float = 10.0
@@ -42,7 +42,7 @@ func run_host() -> void:
 	mine.stamp(Game.local_player)
 	basket.hire(p0, 0)
 	pail.put(5)
-	# Книга клиента: продажа, улов и зарплата (работник берёт рыбку из ведёрка).
+	# Книга клиента: продажа, улов и зарплата (работник берёт рыбку из копилки).
 	Farm.note(uid, "stall", 3)
 	Farm.note(uid, "fish", 2)
 	basket.paid_day = -1
@@ -53,7 +53,7 @@ func run_host() -> void:
 	var own: Dictionary = FarmBoard.build(Game.local_player)
 	var own_rows: Array = _rows(own, "РАБОТНИКИ")
 	ok("хост: на своей доске — только своя корзина, без работника клиента", own_rows.size() == 1
-			and String(own_rows[0]["name"]) == "Корзина" and _rows(own, "ВЕДЁРКИ").is_empty(), str(own_rows))
+			and String(own_rows[0]["name"]) == "Корзина" and _rows(own, "КОПИЛКИ").is_empty(), str(own_rows))
 	share_put("plan", {"basket": [basket_c.x, basket_c.y], "pail": [pail_c.x, pail_c.y], "who": basket.worker_name(),
 			"now": led["now"]})
 	await barrier("plan")
@@ -100,13 +100,13 @@ func run_client(_i: int) -> void:
 		var b = World.machines.get(basket_c)
 		var p = World.machines.get(pail_c)
 		return b is WorkBasket and p is FishPail and (b as WorkBasket).worker > 0 and (p as FishPail).fish == 4, WAIT)
-	ok("c0: корзина с работником и ведёрко пришли клиенту", came)
+	ok("c0: корзина с работником и копилка пришли клиенту", came)
 	var board: Dictionary = FarmBoard.build(player)
 	var rows: Array = _rows(board, "РАБОТНИКИ")
 	ok("c0: на доске — свой работник, корзины хоста нет", rows.size() == 1 and String(rows[0]["name"]) == "%s · корзина" % who
 			and not bool(board["empty"]), str(rows))
-	var pails: Array = _rows(board, "ВЕДЁРКИ")
-	ok("c0: своё ведёрко — сколько рыбок и на сколько смен", pails.size() == 1
+	var pails: Array = _rows(board, "КОПИЛКИ")
+	ok("c0: своя копилка — сколько рыбок и на сколько смен", pails.size() == 1
 			and String(pails[0]["text"]) == "4 рыбки, на 4 смены", str(pails))
 	# Книга рыбок приходит от хоста (раз в две секунды при изменении).
 	var want: Array = plan["now"]

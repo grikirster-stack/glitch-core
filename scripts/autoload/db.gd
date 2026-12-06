@@ -540,11 +540,11 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.WORM_SCALE, "Чешуйка червя", Color("#C9779E"), "worm_scale", 30, "")
 	_add_item_def(IDs.I.WORM_TOOTH, "Каменный зуб", Color("#9AA0AE"), "worm_tooth", 5, "")
 	_add_item_def(IDs.I.WORM_DRILL, "Кристальный бур", PAL["crystal"], "worm_drill", 5, "")
-	# Хозяйство, этап 1 (docs/workers.md): рабочие места расколдованных котиков и ведёрко
+	# Хозяйство, этап 1 (docs/workers.md): рабочие места расколдованных котиков и копилка
 	# с их зарплатой.
 	_add_item_def(IDs.I.WORK_BASKET, "Корзина", Color("#C89A5A"), "chest", 5, "machine:Basket")
 	_add_item_def(IDs.I.WORK_CART, "Тележка", Color("#A86E44"), "chest", 5, "machine:Cart")
-	_add_item_def(IDs.I.FISH_PAIL, "Ведёрко", Color("#9AA4B4"), "storage", 5, "machine:Pail")
+	_add_item_def(IDs.I.FISH_PAIL, "Копилка", Color("#9AA4B4"), "storage", 5, "machine:Pail")
 	# Прокатные копии снаряжения: тот же рисунок с жёлтой биркой проката.
 	_add_item_def(IDs.I.RENT_SLED, "Прокатные санки", Color("#C0392B"), "sled", 1, "")
 	_add_item_def(IDs.I.RENT_SKIS, "Прокатные лыжи", Color("#2E86DE"), "skis", 1, "")
@@ -786,7 +786,7 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if String(r.get("reveal", "")) == "scale" and not _seen_now(IDs.I.WORM_SCALE, who) \
 			and not _seen_now(out_id, who):
 		return false
-	# Хозяйство: корзина, тележка и ведёрко — после первого расколдованного котика-ниндзя
+	# Хозяйство: корзина, тележка и копилка — после первого расколдованного котика-ниндзя
 	# (или когда сама постройка уже была в руках).
 	if String(r.get("reveal", "")) == "worker" and not _seen_now(IDs.I.WORK_BASKET, who) \
 			and not _seen_now(out_id, who):

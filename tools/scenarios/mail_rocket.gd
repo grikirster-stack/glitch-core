@@ -7,7 +7,7 @@ extends ScenarioBase
 ##  * первый рассвет площадки — только заказы; товар и два угля в сундуке — на рассвете ракета
 ##    улетает, на следующем возвращается: рыбки в ящике, письмо хозяину;
 ##  * без угля не улетает и говорит почему; уголь на старт не уходит в заказ угля;
-##  * рыбки из ящика: E хозяина — в кошелёк; ведёрко рядом — сами в ведёрко;
+##  * рыбки из ящика: E хозяина — в кошелёк; копилка рядом — сами в копилку;
 ##  * работает и без хозяина рядом; вторая площадка закрыта, чужую не забрать; снятая и
 ##    поставленная заново не начинает день сначала;
 ##  * сохранение и запись сети; подсказки.
@@ -231,7 +231,7 @@ func _fuel_and_till() -> void:
 	ok("угля 21: на заказ в 20 и старт не хватает — заказ угля не готов", Mail.ready(_mail()["orders"], chest) == [false, true, false])
 	chest.receive_item(IDs.I.COAL, 1)
 	ok("угля 22 — хватает и на заказ, и на старт", Mail.ready(_mail()["orders"], chest) == [true, true, false])
-	# Ведёрко рядом: рыбки из ящика идут в него сами.
+	# Копилка рядом: рыбки из ящика идут в неё сами.
 	var pail: FishPail = _place("Pail", 4) as FishPail
 	var m_coal: float = Mail.demand(_mail(), IDs.I.COAL)
 	var m_log: float = Mail.demand(_mail(), IDs.I.LOG)
@@ -241,12 +241,12 @@ func _fuel_and_till() -> void:
 			bool(_mail()["away"]) and due == Mail.payout(4, m_coal) + Mail.payout(4, m_log) and m_coal > 1.2 and m_log < m_coal
 			and chest_count(chest, IDs.I.COAL) == 0 and chest_count(chest, IDs.I.LOG) == 0,
 			"везёт %d, спрос: уголь %.1f, брёвна %.1f" % [due, m_coal, m_log])
-	# Хозяин далеко — ракета всё равно возвращается, рыбки сами ложатся в ведёрко.
+	# Хозяин далеко — ракета всё равно возвращается, рыбки сами ложатся в копилку.
 	var home: Vector2 = player.global_position
 	player.global_position = home + Vector2(float(60 * World.TILE), 0.0)
 	await _dawn()
-	ok("хозяин далеко: ракета вернулась, рыбки сами легли в ведёрко рядом", not bool(_mail()["away"]) and pail.fish == due
-			and int(_mail()["till"]) == 0, "в ведёрке %d, в ящике %d" % [pail.fish, int(_mail()["till"])])
+	ok("хозяин далеко: ракета вернулась, рыбки сами легли в копилку рядом", not bool(_mail()["away"]) and pail.fish == due
+			and int(_mail()["till"]) == 0, "в копилке %d, в ящике %d" % [pail.fish, int(_mail()["till"])])
 	player.global_position = home
 	player.vel = Vector2.ZERO
 	# Пустой сундук — никуда не летит и никого не дёргает.

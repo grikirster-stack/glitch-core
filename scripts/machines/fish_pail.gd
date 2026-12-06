@@ -1,18 +1,23 @@
 class_name FishPail
 extends MachineBase
-## Ведёрко (docs/workers.md, этап 1): казна хозяйства. На рассвете каждый работник рядом
-## (не дальше PAIL_REACH клеток) берёт из него рыбку за смену. Пусто — работники сидят и
-## ждут, но не уходят.
+## Копилка (docs/workers.md, этап 1): казна хозяйства — кошка-копилка с прорезью. На
+## рассвете каждый работник рядом (не дальше PAIL_REACH клеток) берёт из неё рыбку за смену.
+## Пусто — работники сидят и ждут, но не уходят.
 ##
 ## E — положить рыбки из своего кошелька (PAIL_STEP за нажатие). Кошелёк живёт в профиле
 ## игрока, поэтому платит свой герой (Player._pail_put), а хосту идёт команда «положил n».
-## Снял своё ведёрко — рыбки вернулись в кошелёк. Чужое ведёрко не открыть и не забрать.
+## Снял свою копилку — рыбки вернулись в кошелёк. Чужую копилку не открыть и не забрать.
+## (Прежде называлась «ведёрко»; с ведром для воды его путали — и по имени, и по рисунку.)
 
 const ACT_PUT: int = 1
 const NET_TAIL: int = 3
-const C_TIN: Color = Color("#9AA4B4")
-const C_TIN_D: Color = Color("#6B7486")
-const C_TIN_HI: Color = Color("#C9D2E0")
+const C_BODY: Color = Color("#F4EEE6")
+const C_BODY_D: Color = Color("#C9C3B5")
+const C_BODY_HI: Color = Color("#FFFFFF")
+const C_EAR: Color = Color("#FF9AB0")
+const C_SLOT: Color = Color("#2A1E24")
+const C_COLLAR: Color = Color("#E0483E")
+const C_BELL: Color = Color("#FFD24A")
 const C_FISH: Color = Color("#6FB8E8")
 const C_FISH_D: Color = Color("#4E8FC0")
 
@@ -86,7 +91,7 @@ func net_cmd(p, act: int, arg: int) -> String:
 	return ""
 
 
-## Сколько работников хозяина кормится из этого ведёрка.
+## Сколько работников хозяина кормится из этой копилки.
 func workers_near() -> int:
 	var n: int = 0
 	for m in Workers.places():
@@ -109,7 +114,7 @@ static func shifts(n: int) -> String:
 	return "%d %s" % [n, Lore._plural(n, PackedStringArray(["смену", "смены", "смен"]))]
 
 
-## На сколько смен ведёрка с n рыбками хватит работникам рядом: 0 — на смену мало,
+## На сколько смен копилки с n рыбками хватит работникам рядом: 0 — на смену мало,
 ## −1 — работников рядом нет.
 func shifts_left(n: int) -> int:
 	var workers: int = workers_near()
@@ -137,7 +142,7 @@ func lasts_line(n: int) -> String:
 ## Плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать» (сценарий workers).
 func logic_hint() -> String:
 	if fish >= Balance.PAIL_CAP:
-		return "Ведёрко полно: %s, %s" % [fishes(fish), lasts(fish)]
+		return "Копилка полна: %s, %s" % [fishes(fish), lasts(fish)]
 	return "[E] — положить рыбки: %d из %d, %s" % [fish, Balance.PAIL_CAP, lasts(fish)]
 
 
@@ -145,15 +150,15 @@ func pickup_denied() -> String:
 	return pickup_denied_for(Game.player)
 
 
-## То же для героя hero: у хоста ведёрко снимает и прокси клиента, а не только свой герой.
+## То же для героя hero: у хоста копилку снимает и прокси клиента, а не только свой герой.
 func pickup_denied_for(hero) -> String:
 	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
-		return "Это ведёрко котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+		return "Это копилка котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
 	return ""
 
 
 func _on_destroyed() -> void:
-	# Рыбки — хозяину в кошелёк (он в игре: чужое ведёрко не снять).
+	# Рыбки — хозяину в кошелёк (он в игре: чужую копилку не снять).
 	if fish > 0 and Net.is_authority():
 		var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
 		for h in heroes:
@@ -165,19 +170,33 @@ func _on_destroyed() -> void:
 
 
 func _draw() -> void:
-	# Жестяное ведёрко с ручкой; рыбьи хвосты торчат — чем больше рыбок, тем больше хвостов.
-	draw_rect(Rect2(-5.0, 0.0, 10.0, 8.0), C_TIN_D)
-	draw_rect(Rect2(-4.0, 1.0, 8.0, 6.0), C_TIN)
-	draw_rect(Rect2(-4.0, 1.0, 2.0, 6.0), C_TIN_HI)
-	draw_rect(Rect2(-6.0, 0.0, 12.0, 1.0), C_TIN_HI)
-	draw_rect(Rect2(-6.0, -5.0, 1.0, 5.0), C_TIN_D)
-	draw_rect(Rect2(5.0, -5.0, 1.0, 5.0), C_TIN_D)
-	draw_rect(Rect2(-6.0, -6.0, 12.0, 1.0), C_TIN_D)
-	var shown: int = 3 if has_meta("icon") else clampi(int(ceil(float(fish) / 6.0)), 0, 4) if fish > 0 else 0
-	for k in shown:
-		var x: float = -4.0 + float(k) * 2.5
-		draw_rect(Rect2(x, -3.0, 2.0, 3.0), C_FISH)
-		draw_rect(Rect2(x - 0.5, -4.0, 3.0, 1.0), C_FISH_D)
+	# Кошка-копилка: ушки, прорезь на макушке, красный ошейник с бубенчиком. Из прорези
+	# торчит рыбий хвост — чем больше рыбок, тем выше.
+	for s in [-1.0, 1.0]:
+		# Ушко: три ступеньки к кончику, внутри розовое (s — сторона; рисунок зеркален
+		# относительно середины между клетками −1 и 0).
+		var x0: float = -6.0 if s < 0.0 else 2.0
+		var tip: float = -5.0 if s < 0.0 else 4.0
+		draw_rect(Rect2(x0, -5.0, 4.0, 2.0), C_BODY_D)
+		draw_rect(Rect2(tip - 1.0, -6.0, 3.0, 1.0), C_BODY_D)
+		draw_rect(Rect2(tip, -7.0, 1.0, 1.0), C_BODY_D)
+		draw_rect(Rect2(tip, -6.0, 1.0, 2.0), C_EAR)
+	draw_rect(Rect2(-6.0, -3.0, 12.0, 11.0), C_BODY_D)
+	draw_rect(Rect2(-5.0, -3.0, 10.0, 10.0), C_BODY)
+	draw_rect(Rect2(-5.0, -3.0, 1.0, 10.0), C_BODY_HI)
+	draw_rect(Rect2(-2.0, -3.0, 4.0, 1.0), C_SLOT)
+	draw_rect(Rect2(-3.0, 0.0, 1.0, 2.0), C_SLOT)
+	draw_rect(Rect2(2.0, 0.0, 1.0, 2.0), C_SLOT)
+	draw_rect(Rect2(-1.0, 2.0, 2.0, 1.0), C_EAR)
+	draw_rect(Rect2(-5.0, 4.0, 10.0, 1.0), C_COLLAR)
+	draw_rect(Rect2(-1.0, 5.0, 2.0, 2.0), C_BELL)
+	var level: int = 3 if has_meta("icon") else clampi(int(ceil(float(fish) / 8.0)), 0, 4) if fish > 0 else 0
+	if level > 0:
+		var top: float = -3.0 - float(level)
+		draw_rect(Rect2(-2.0, top, 1.0, 1.0), C_FISH_D)
+		draw_rect(Rect2(1.0, top, 1.0, 1.0), C_FISH_D)
+		if level > 1:
+			draw_rect(Rect2(-2.0, top + 1.0, 4.0, float(level) - 1.0), C_FISH)
 
 
 func save_state() -> Dictionary:

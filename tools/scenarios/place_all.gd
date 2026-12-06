@@ -49,7 +49,7 @@ const E_KIND: Dictionary = {
 	"WormBurrow": "logic",
 	"WormFeeder": "logic",
 	"RequestBox": "chest",
-	# Хозяйство: корзина и тележка — E гладит работника и говорит, чем он занят; ведёрко —
+	# Хозяйство: корзина и тележка — E гладит работника и говорит, чем он занят; копилка —
 	# E кладёт рыбки. Снимает их только [X].
 	"Basket": "workplace",
 	"Cart": "workplace",
@@ -102,7 +102,7 @@ func _desktop_item(id: int) -> void:
 		await _machine_e(id, kind, cell)
 		await _machine_x(id, cell)
 		# Второй путь снятия — удержание E пустой рукой (ядро: E — запуск, сундук: E —
-		# открыть, прокат: E — взять напрокат, нейрон: E — окно, ведёрко: E — положить рыбки,
+		# открыть, прокат: E — взять напрокат, нейрон: E — окно, копилка: E — положить рыбки,
 		# корзина и тележка: E — погладить работника; у них снимает только [X]).
 		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental" \
 				or kind == "Neuron" or kind == "RequestBox" or kind == "Pail" or kind == "Basket" or kind == "Cart" \

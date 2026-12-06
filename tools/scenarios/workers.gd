@@ -1,13 +1,13 @@
 extends ScenarioBase
 ## Хозяйство, этап 1 (docs/workers.md): работники.
-##  * рецепты корзины, тележки и ведёрка закрыты, пока герой не расколдовал котика-ниндзя;
+##  * рецепты корзины, тележки и копилки закрыты, пока герой не расколдовал котика-ниндзя;
 ##  * расколдованный остаётся у свободного рабочего места хозяина: имя, первая смена — даром;
 ##    он не убегает, а белеет и надевает фартук (тот же котик, что был ниндзя); не остался —
 ##    герою говорят, чего не хватило: мест нет, все заняты или свободное далеко;
 ##  * предел — WORKERS_PER_HERO работников на героя: четвёртый убегает;
 ##  * корзина: без сундука ждёт; с сундуком и яблоней рядом — трясёт, плоды в сундуке, счёт за смену;
-##  * новая смена: без рыбки работник сидит и зовёт хозяина; рыбка в ведёрке — за работу;
-##    E у ведёрка кладёт рыбки; чужое ведёрко не открыть;
+##  * новая смена: без рыбки работник сидит и зовёт хозяина; рыбка в копилке — за работу;
+##    E у копилки кладёт рыбки; чужую копилку не открыть;
 ##  * тележка: из сундука за спиной — в первую постройку впереди; кормушка берёт только
 ##    лакомства; нет сундука за спиной — ждёт;
 ##  * ночью работники спят; снял своё место — работник переезжает на новое;
@@ -73,7 +73,7 @@ func _hire() -> void:
 			and int(Workers.LOOK_PARTS[0]) != int(NinjaCat.LOOK_PARTS[0])
 			and Avatar.CAT_COATS[int(Workers.LOOK_PARTS[0])]["base"] == Color.WHITE, str(Workers.LOOK_PARTS))
 	ok("первая смена — даром", basket.paid_day == Game.day_number)
-	ok("с первым расколдованным открылись рецепты корзины, тележки и ведёрка", _recipes_open())
+	ok("с первым расколдованным открылись рецепты корзины, тележки и копилки", _recipes_open())
 	# Предел: у героя не больше WORKERS_PER_HERO работников.
 	var extra: Array = []
 	for k in Balance.WORKERS_PER_HERO:
@@ -145,7 +145,7 @@ func _basket() -> void:
 	Game.flora[World.plants.find(far)] = 0
 
 
-# ------------------------------------------------------------------ ЗАРПЛАТА И ВЕДЁРКО
+# ------------------------------------------------------------------ ЗАРПЛАТА И КОПИЛКА
 
 func _pay() -> void:
 	var basket: WorkBasket = World.machines.get(Vector2i(_bx + 4, _row)) as WorkBasket
@@ -154,21 +154,21 @@ func _pay() -> void:
 	ok("новая смена без рыбки: работник сидит и зовёт хозяина", rest and basket.why == Workplace.Why.NO_PAY
 			and note_has("ждёт рыбку"), basket.status_line())
 	var pail: FishPail = _place("Pail", 2) as FishPail
-	ok("ведёрко пустое, хозяин — герой", pail != null and pail.fish == 0 and pail.mine(player))
+	ok("копилка пустая, хозяин — герой", pail != null and pail.fish == 0 and pail.mine(player))
 	player._pail_put(pail)
-	ok("E у ведёрка кладёт %d рыбок" % Balance.PAIL_STEP, pail.fish == Balance.PAIL_STEP and note_has("В ведёрко"),
+	ok("E у копилки кладёт %d рыбок" % Balance.PAIL_STEP, pail.fish == Balance.PAIL_STEP and note_has("В копилку"),
 			"%d" % pail.fish)
 	var paid: bool = await wait_until(func() -> bool: return basket.paid_day == Game.day_number, Balance.WORKER_PAY_CHECK + 2.0)
 	ok("работник взял рыбку за смену и вернулся к работе", paid and pail.fish == Balance.PAIL_STEP - Balance.WORKER_PAY
-			and basket.state != Workplace.St.REST, "в ведёрке %d" % pail.fish)
-	ok("подсказка ведёрка считает смены", pail.logic_hint().contains("на %s" % FishPail.shifts(
+			and basket.state != Workplace.St.REST, "в копилке %d" % pail.fish)
+	ok("подсказка копилки считает смены", pail.logic_hint().contains("на %s" % FishPail.shifts(
 			int(pail.fish / Balance.WORKER_PAY))) and FishPail.shifts(1) == "1 смену" and FishPail.shifts(3) == "3 смены"
 			and FishPail.shifts(12) == "12 смен" and FishPail.fishes(21) == "21 рыбка", pail.logic_hint())
-	# Чужое ведёрко: не открыть и не кормит.
+	# Чужая копилка: не открыть и не кормит.
 	pail.owner_uid = WormPets.uid_of(player) + 7
 	var fish0: int = pail.fish
 	player._pail_put(pail)
-	ok("чужое ведёрко не открыть", pail.fish == fish0 and note_has("Это ведёрко"))
+	ok("чужую копилку не открыть", pail.fish == fish0 and note_has("Это копилка"))
 	ok("и чужих работников оно не кормит", basket.linked_pail() == null)
 	pail.owner_uid = WormPets.uid_of(player)
 
@@ -304,12 +304,12 @@ func _hints() -> void:
 		pail.fish = int(n)
 		worst.append(pail.logic_hint())
 	pail.fish = fish0
-	# Ведёрко вдали от работников: «работников нет».
+	# Копилка вдали от работников: «работников нет».
 	var lone: FishPail = MachineBase.create("Pail") as FishPail
 	lone.cell = Vector2i(2, 2)
 	lone.fish = Balance.PAIL_CAP - 1
 	worst.append(lone.logic_hint())
-	ok("ведёрко вдали от работников так и говорит", lone.logic_hint().contains("работников нет")
+	ok("копилка вдали от работников так и говорит", lone.logic_hint().contains("работников нет")
 			and lone.lasts_line(5).contains("Работников рядом пока нет"), lone.logic_hint())
 	lone.free()
 	var cut: Array[String] = []
@@ -335,7 +335,7 @@ func _net_and_save() -> void:
 	twin.free()
 	var p2: FishPail = MachineBase.create("Pail") as FishPail
 	p2.apply_net_state(pail.net_state())
-	ok("запись сети ведёрка — рыбки и хозяин", p2.fish == pail.fish and p2.owner_uid == Chest.owner_tag(pail.owner_uid),
+	ok("запись сети копилки — рыбки и хозяин", p2.fish == pail.fish and p2.owner_uid == Chest.owner_tag(pail.owner_uid),
 			"%d" % p2.fish)
 	p2.free()
 	var b3: WorkBasket = MachineBase.create("Basket") as WorkBasket
@@ -345,11 +345,11 @@ func _net_and_save() -> void:
 	b3.free()
 	var p3: FishPail = MachineBase.create("Pail") as FishPail
 	p3.load_state(pail.save_state())
-	ok("сохранение помнит рыбки в ведёрке", p3.fish == pail.fish and p3.owner_uid == pail.owner_uid)
+	ok("сохранение помнит рыбки в копилке", p3.fish == pail.fish and p3.owner_uid == pail.owner_uid)
 	p3.free()
-	# Команда клиента «положил рыбки»: лишнее возвращается (здесь — счёт в ведёрке не выше предела).
+	# Команда клиента «положил рыбки»: лишнее возвращается (здесь — счёт в копилке не выше предела).
 	pail.net_cmd(player, FishPail.ACT_PUT, 250)
-	ok("ведёрко не переполняется", pail.fish == Balance.PAIL_CAP, "%d" % pail.fish)
+	ok("копилка не переполняется", pail.fish == Balance.PAIL_CAP, "%d" % pail.fish)
 
 
 func _cleanup() -> void:

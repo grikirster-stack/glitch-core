@@ -4,13 +4,14 @@ extends ScenarioBase
 ##  * вкладки в шапке: «Дневник», «Находки», «Хозяйство»;
 ##  * пустая доска — с чего начать: пять разделов-подсказок;
 ##  * строки: работник (ждёт сундук — «?», нечего нести — ждёт своего часа, спит, ждёт рыбку —
-##    «?»), свободное место, ведёрко (мало — «?», хватит на N смен), прилавок (покупатель
+##    «?»), свободное место, копилка (мало — «?», хватит на N смен), прилавок (покупатель
 ##    ждёт — «?», прогноз), почта (ракета, ящик, заказы), вода у удочки, червь;
 ##  * итог: звёзды, книга рыбок, заторы по именам; счёт заторов — в шапке;
 ##  * книга рыбок: зарплата, продажа, почта и рыбалка — каждая в свою графу; новая смена —
 ##    «сегодня» становится «вчера»; запись в файл и по сети;
 ##  * чужие и ничьи постройки на доске не видны;
-##  * открытая доска обновляется сама;
+##  * открытая доска обновляется сама; закрытый журнал тоже следит за хозяйством — на кнопке
+##    журнала (телефон) значок с числом заторов;
 ##  * четыре экрана: вкладки, итог и строки — в окне и врозь, строки долистываются.
 
 const SCREENS: Array = [[Vector2(1280, 720), false, "монитор 16:9"], [Vector2(1280, 960), false, "монитор 4:3"],
@@ -105,7 +106,7 @@ func _tabs_and_empty() -> void:
 			and journal.header_stats() == "", "разделов %d" % (b["sections"] as Array).size())
 
 
-# ------------------------------------------------------------------ РАБОТНИКИ И ВЕДЁРКО
+# ------------------------------------------------------------------ РАБОТНИКИ И КОПИЛКА
 
 func _workers() -> void:
 	var basket: WorkBasket = _place("Basket", 2) as WorkBasket
@@ -121,18 +122,18 @@ func _workers() -> void:
 			and String(free["text"]).contains("ниндзя") and String(_section("РАБОТНИКИ")["note"]) == "1 из 3", str(free))
 	ok("счёт заторов — в шапке, имя — в итоге", int(_board()["asks"]) >= 1 and journal.header_stats().begins_with("нужна лапа:")
 			and _summary_text().contains("? %s · корзина" % who), journal.header_stats())
-	# Работнику нечем платить: ведёрка нет.
-	var no_pail: Dictionary = _line("ВЕДЁРКИ", "Ведёрка нет")
-	ok("работник есть, ведёрка нет — «?»: нечем платить", not no_pail.is_empty() and int(no_pail["mark"]) == FarmBoard.Mark.ASK)
+	# Работнику нечем платить: копилки нет.
+	var no_pail: Dictionary = _line("КОПИЛКИ", "Копилки нет")
+	ok("работник есть, копилки нет — «?»: нечем платить", not no_pail.is_empty() and int(no_pail["mark"]) == FarmBoard.Mark.ASK)
 	var pail: FishPail = _place("Pail", 3) as FishPail
-	var low: Dictionary = _line("ВЕДЁРКИ", "Ведёрко")
-	ok("пустое ведёрко при работнике — «?»: на смену мало", int(low["mark"]) == FarmBoard.Mark.ASK
+	var low: Dictionary = _line("КОПИЛКИ", "Копилка")
+	ok("пустая копилка при работнике — «?»: на смену мало", int(low["mark"]) == FarmBoard.Mark.ASK
 			and String(low["text"]).contains("на смену мало"), str(low))
 	pail.put(6)
-	var full: Dictionary = _line("ВЕДЁРКИ", "Ведёрко")
-	ok("рыбки в ведёрке — на сколько смен хватит", int(full["mark"]) == FarmBoard.Mark.OK
+	var full: Dictionary = _line("КОПИЛКИ", "Копилка")
+	ok("рыбки в копилке — на сколько смен хватит", int(full["mark"]) == FarmBoard.Mark.OK
 			and String(full["text"]) == "6 рыбок, на 6 смен" and String(full["num"]) == "6 из %d" % Balance.PAIL_CAP
-			and _summary_text().contains("В ведёрках 6 рыбок — работникам на 6 смен"), str(full))
+			and _summary_text().contains("В копилках 6 рыбок — работникам на 6 смен"), str(full))
 	# Сундук рядом, плодов нет: ждёт своего часа — это не затор.
 	_place("Chest", 1)
 	await wait(2.4)
@@ -145,8 +146,8 @@ func _workers() -> void:
 			and String(_line("РАБОТНИКИ", who)["text"]) == "спит до рассвета")
 	basket.state = Workplace.St.REST
 	basket.why = Workplace.Why.NO_PAY
-	ok("без рыбки за смену — «?»: наполни ведёрко", int(_line("РАБОТНИКИ", who)["mark"]) == FarmBoard.Mark.ASK
-			and String(_line("РАБОТНИКИ", who)["text"]).contains("ведёрко"))
+	ok("без рыбки за смену — «?»: наполни копилку", int(_line("РАБОТНИКИ", who)["mark"]) == FarmBoard.Mark.ASK
+			and String(_line("РАБОТНИКИ", who)["text"]).contains("копилку"))
 	basket.state = Workplace.St.WORK
 	basket.why = Workplace.Why.NONE
 	basket.moved = 7
@@ -265,7 +266,7 @@ func _ledger() -> void:
 	var stall: Stall = World.machines.get(Vector2i(_bx + 6, _row)) as Stall
 	var rod: WorkRod = World.machines.get(Vector2i(_bx + 10, _row)) as WorkRod
 	ok("новая книга: рыбок не пришло", FarmBoard.led_line(Farm.ledger_of(player), "now") == "рыбок не пришло")
-	# Зарплата: работник берёт рыбку из ведёрка.
+	# Зарплата: работник берёт рыбку из копилки.
 	var fish0: int = pail.fish
 	basket.paid_day = -1
 	basket._try_pay()
@@ -349,15 +350,15 @@ func _ledger() -> void:
 
 func _strangers() -> void:
 	var rows0: int = (_section("РАБОТНИКИ")["rows"] as Array).size()
-	var pails0: int = (_section("ВЕДЁРКИ")["rows"] as Array).size()
+	var pails0: int = (_section("КОПИЛКИ")["rows"] as Array).size()
 	var alien: WorkBasket = _place("Basket", 16, false) as WorkBasket
 	alien.set_process(false)
 	alien.owner_uid = _uid + 777
 	alien.worker = 3
 	alien.state = Workplace.St.REST
 	var stray: FishPail = _place("Pail", 17, false) as FishPail
-	ok("чужая корзина с работником и ничьё ведёрко на доске не видны", (_section("РАБОТНИКИ")["rows"] as Array).size() == rows0
-			and (_section("ВЕДЁРКИ")["rows"] as Array).size() == pails0 and stray.owner_uid < 0 and int(_board()["asks"]) == 0)
+	ok("чужая корзина с работником и ничья копилка на доске не видны", (_section("РАБОТНИКИ")["rows"] as Array).size() == rows0
+			and (_section("КОПИЛКИ")["rows"] as Array).size() == pails0 and stray.owner_uid < 0 and int(_board()["asks"]) == 0)
 
 
 # ------------------------------------------------------------------ ОТКРЫТАЯ ДОСКА ЖИВЁТ
@@ -368,11 +369,23 @@ func _live() -> void:
 	pail.fish = 0
 	await wait(JournalPanel.FARM_REFRESH + 0.4)
 	var asks: int = int(journal.board["asks"])
-	ok("открытая доска обновляется сама: ведёрко опустело — появился «?»", asks == 1
+	ok("открытая доска обновляется сама: копилка опустела — появился «?»", asks == 1
 			and journal.header_stats() == "нужна лапа: 1", journal.header_stats())
 	journal.show_page(JournalPanel.PAGE_DIARY)
 	await wait(JournalPanel.FARM_REFRESH + 0.4)
 	ok("и на другой странице журнал знает про затор — точка на вкладке", int(journal.board["asks"]) == 1)
+	# Журнал закрыт: хозяйство всё равно перечитывается — ради значка на кнопке журнала (телефон).
+	var tc = get_tree().get_first_node_in_group("touch_controls")
+	journal.close()
+	var badge_on: bool = tc != null and int(tc.farm_asks()) == 1
+	pail.fish = 12
+	await wait(JournalPanel.FARM_REFRESH_HIDDEN + 0.5)
+	var badge_off: bool = tc != null and int(tc.farm_asks()) == 0
+	pail.fish = 0
+	await wait(JournalPanel.FARM_REFRESH_HIDDEN + 0.5)
+	ok("закрытый журнал следит за хозяйством: значок заторов на кнопке журнала гаснет и загорается сам",
+			badge_on and badge_off and int(tc.farm_asks()) == 1, "заторов %d" % (int(tc.farm_asks()) if tc != null else -1))
+	journal.open()
 	journal.show_page(JournalPanel.PAGE_FARM)
 
 

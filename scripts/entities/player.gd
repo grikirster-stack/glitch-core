@@ -2514,7 +2514,7 @@ const ET_LOGIC: String = "logic"                ## логика на лучах:
 const ET_GONDOLA: String = "gondola"            ## гондола канатки: E — сесть или выйти (решает свой герой)
 const ET_RENTAL: String = "rental"              ## прокат курорта: E — взять за рыбок (платит свой герой)
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
-const ET_PAIL: String = "pail"                  ## ведёрко: E — положить рыбки (платит свой герой)
+const ET_PAIL: String = "pail"                  ## копилка: E — положить рыбки (платит свой герой)
 const ET_WORKPLACE: String = "workplace"        ## корзина, тележка: E — погладить работника, узнать, чем занят
 const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
 const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
@@ -2724,17 +2724,17 @@ func _local_interaction_input() -> void:
 		_pail_put(tgk["node"] as FishPail)
 
 
-## Ведёрко хозяйства: рыбки — из своего кошелька (он в профиле игрока), ведёрко считает
+## Копилка хозяйства: рыбки — из своего кошелька (он в профиле игрока), копилку считает
 ## хост: свой герой кладёт сразу, герой клиента — командой (отказ — рыбки назад).
 func _pail_put(m: FishPail) -> void:
 	if m == null or not is_instance_valid(m):
 		return
 	if not m.mine(self):
-		_notify("Это ведёрко котика %s — своё поставь рядом со своими работниками" % (
+		_notify("Это копилка котика %s — свою поставь рядом со своими работниками" % (
 				m.owner_nick if m.owner_nick != "" else "другого игрока"), Color(1.0, 0.75, 0.55))
 		return
 	if m.room() <= 0:
-		_notify("Ведёрко полно: %s" % FishPail.fishes(m.fish), Color(1.0, 0.86, 0.5))
+		_notify("Копилка полна: %s" % FishPail.fishes(m.fish), Color(1.0, 0.86, 0.5))
 		return
 	var free: bool = Game.scenario_mode and not Game.fish_in_scenario
 	var n: int = mini(Balance.PAIL_STEP, m.room())
@@ -2753,7 +2753,7 @@ func _pail_put(m: FishPail) -> void:
 		m.put(n)
 	_sfx_self("coin", -8.0)
 	var total: int = m.fish + (n if net_role == NetRole.OWNER else 0)
-	_notify("В ведёрко: %s. %s" % [FishPail.fishes(n), m.lasts_line(total)], Color(1.0, 0.86, 0.5))
+	_notify("В копилку: %s. %s" % [FishPail.fishes(n), m.lasts_line(total)], Color(1.0, 0.86, 0.5))
 
 
 ## Прокат курорта: рыбки — из своего кошелька, предмет кладёт тот, у кого инвентарь
@@ -3314,7 +3314,7 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 			# Нейрон (docs/logic.md, пакет 4): E — окно весов и уроков. Снять — [X].
 			tg["kind"] = ET_NEURON
 		elif m is FishPail and d < E_MACHINE:
-			# Ведёрко (docs/workers.md): E — положить рыбки из своего кошелька. Снять — [X].
+			# Копилка (docs/workers.md): E — положить рыбки из своего кошелька. Снять — [X].
 			tg["kind"] = ET_PAIL
 		elif m is Workplace and d < E_MACHINE:
 			# Рабочее место: E — погладить работника и узнать, чем он занят. Снять — [X]:

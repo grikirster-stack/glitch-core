@@ -360,13 +360,13 @@ func _owners() -> void:
 	ok("ничей прилавок так и говорит", nobody.why == Stall.Why.NOBODY and nobody.logic_hint().contains("ничей"))
 	nobody.free()
 	await wait(0.7)
-	# Чужое ведёрко и рабочее место спрашивают про того, кто снимает, а не про героя хоста.
+	# Чужая копилка и рабочее место спрашивают про того, кто снимает, а не про героя хоста.
 	var pail: FishPail = MachineBase.create("Pail") as FishPail
 	pail.owner_uid = _uid + 7
-	ok("ведёрко: хозяину снять можно, чужому — нет (спрашивают про снимающего)", pail.pickup_denied_for(player) != ""
+	ok("копилка: хозяину снять можно, чужому — нет (спрашивают про снимающего)", pail.pickup_denied_for(player) != ""
 			and pail.pickup_denied() != "")
 	pail.owner_uid = _uid
-	ok("своё ведёрко снять можно", pail.pickup_denied_for(player) == "")
+	ok("свою копилку снять можно", pail.pickup_denied_for(player) == "")
 	pail.free()
 
 

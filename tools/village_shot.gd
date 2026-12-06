@@ -549,7 +549,7 @@ func _run() -> void:
 			player.global_position = world.cell_to_world(Vector2i(bx6 - 3, by6)) + Vector2(8.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx6 + 4, by6 - 2))
 		elif _find == "workers":
-			# Хозяйство (docs/workers.md, этап 1): ведёрко, корзина с сундуком и яблоней, тележка
+			# Хозяйство (docs/workers.md, этап 1): копилка, корзина с сундуком и яблоней, тележка
 			# между двумя сундуками; работники — в пути, ждёт рыбку, спит.
 			var sp8: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx8: int = sp8.x + 8
@@ -637,7 +637,7 @@ func _run() -> void:
 			target = world.cell_to_world(Vector2i(bx9 - 2, by9 - 2))
 		elif _find == "fishing":
 			# Хозяйство, этап 3 (docs/workers.md § 4): пруд, слева рыбачит работник (улов — в
-			# ведёрко), справа герой закинул удочку — клюёт.
+			# копилка), справа герой закинул удочку — клюёт.
 			var sp10: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx10: int = sp10.x + 8
 			var by10: int = int(world.surface[bx10]) - 1
@@ -688,7 +688,7 @@ func _run() -> void:
 			target = world.cell_to_world(Vector2i(bx10 + 3, by10 - 2))
 		elif _find == "mail" or _find == "mail_launch":
 			# Хозяйство, этап 4 (docs/workers.md § 5): почтовая площадка с ракетой, над ней — доска
-			# трёх заказов; рядом сундук с посылками и ведёрко. mail_launch — ракета взлетает.
+			# трёх заказов; рядом сундук с посылками и копилка. mail_launch — ракета взлетает.
 			var sp11: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx11: int = sp11.x + 8
 			var by11: int = int(world.surface[bx11]) - 1
