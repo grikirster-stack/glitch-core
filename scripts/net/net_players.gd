@@ -110,6 +110,7 @@ func _begin() -> void:
 	Net.on(NetCodec.Msg.BIRDS, _on_birds)
 	Net.on(NetCodec.Msg.MOBS, _on_mobs)
 	Net.on(NetCodec.Msg.VILLAGE, _on_village)
+	Net.on(NetCodec.Msg.FARM, _on_farm)
 	Net.on(NetCodec.Msg.FLORA, _on_flora)
 	Net.on(NetCodec.Msg.OWN, _on_own)
 	Net.on(NetCodec.Msg.INV, _on_inv)
@@ -572,6 +573,12 @@ func _on_village(sender: int, payload: PackedByteArray) -> void:
 	if sender != 1 or not Net.is_client():
 		return
 	Game.net_village(payload)
+
+
+func _on_farm(sender: int, payload: PackedByteArray) -> void:
+	if sender != 1 or not Net.is_client():
+		return
+	Game.net_farm(payload)
 
 
 ## Ночные птицы: тот же такт, что STATE. Пустой кадр — птицы улетели.

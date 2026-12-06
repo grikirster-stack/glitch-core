@@ -351,6 +351,9 @@ func _sell(c: Dictionary, hero, by_hand: bool) -> void:
 	hearts = int(Farm.state(owner_uid)["hearts"])
 	streak = int(res["streak"])
 	Game.give_fish(hero, int(res["pay"]))
+	# В книгу хозяйства — то, что получил хозяин (товарищу, отдавшему товар из лап, — мимо).
+	if not by_hand or hero == null or not is_instance_valid(hero) or is_owner(hero):
+		Farm.note(owner_uid, "stall", int(res["pay"]))
 	_sound("coin", -9.0, 1.0 + 0.06 * float(mini(streak, 8)))
 	var said: String = ""
 	if int(res["star"]) > 0:

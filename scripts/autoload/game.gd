@@ -104,6 +104,8 @@ func reset_run() -> void:
 	ninjas_freed = 0
 	workers_waiting = {}
 	farm = {}
+	farm_led = Farm.led_fresh()
+	Farm.reset_net()
 	waters = []
 	waters_key = ""
 	# Живые мобы прошлого мира — прочь, а не только ссылки: забытый червь полз по
@@ -199,6 +201,7 @@ func _process(delta: float) -> void:
 	if _waters_t >= 2.0:
 		Fishery.tick(_waters_t)
 		_waters_t = 0.0
+		Farm.publish()
 	World.tick_dawn_regrow()
 	_tick_objective(delta)
 
@@ -1481,6 +1484,11 @@ func net_village(payload: PackedByteArray) -> void:
 	village = Village.clean_state(v)
 
 
+## Клиент: хост прислал книгу рыбок своего хозяйства (Farm.publish).
+func net_farm(payload: PackedByteArray) -> void:
+	farm_led = Farm.led_from(payload)
+
+
 # ------------------------------------------------------------ НОЧНЫЕ ПТИЦЫ
 ## Смена, для которой бросок «прилетят ли птицы» уже сделан (−1 — ещё не было).
 var _bird_night: int = -1
@@ -1581,6 +1589,8 @@ var workers_waiting: Dictionary = {}
 ## план покупателей на день (Farm.state). Пишется в сохранение: снял прилавок и поставил
 ## заново — день и серия не начинаются сначала.
 var farm: Dictionary = {}
+## Клиент: книга рыбок своего хозяйства, как её прислал хост (Msg.FARM; Farm.ledger_of).
+var farm_led: Dictionary = Farm.led_fresh()
 ## Хозяйство, этап 3 (docs/workers.md § 4): рыба в озёрах и прудах. Записи водоёмов
 ## (Fishery): клетка-якорь, сколько рыбы, предел. waters_key — для какого мира они заселены.
 var waters: Array = []

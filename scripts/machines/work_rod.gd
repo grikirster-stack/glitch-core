@@ -195,6 +195,7 @@ func interact(p) -> void:
 				p.tell("Рыбка — в ведре с водой! Выпусти её в свой пруд: двух хватит, чтобы он ожил.", Color(0.75, 1.0, 0.7))
 			else:
 				Game.give_fish(p, 1)
+				Farm.note(WormPets.uid_of(p), "fish", 1)
 				p.tell("Поймал рыбку! В воде осталось: %s." % Fishery.stock_text(fish_n, fish_cap), Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
@@ -256,6 +257,7 @@ func _finish_trip() -> void:
 	var pail: FishPail = linked_pail()
 	if pail == null or pail.put(_carry) < _carry:
 		Game.give_fish(_owner_hero(), _carry)
+	Farm.note(owner_uid, "fish", _carry)
 	_count(_carry)
 	_carry = 0
 
