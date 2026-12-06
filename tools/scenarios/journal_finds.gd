@@ -3,7 +3,7 @@ extends ScenarioBase
 ## «что это и зачем», «где взять» и «нужен для» (ItemNotes). Ненайденное — тёмный силуэт,
 ## «???» и только подсказка, где искать.
 ##
-##  * кнопка «Находки» в шапке дневника открывает страницу, «‹ Дневник» — возвращает;
+##  * вкладка «Находки» в шапке журнала открывает страницу, «Дневник» — возвращает;
 ##  * счёт «найдено N из M» — по рюкзаку героя; новая находка прибавляет его;
 ##  * карточка найденного: имя, описание, где взять, для чего нужен; ненайденного — «???»
 ##    без имени и описания, но с подсказкой; закрытый рецепт состава не называет;
@@ -23,6 +23,7 @@ var journal: JournalPanel = null
 func run() -> void:
 	await wait(0.3)
 	journal = UI.journal
+	journal.show_page(JournalPanel.PAGE_DIARY)   # журнал помнит страницу прошлого сценария
 	var all: Array = ItemNotes.collection()
 	ok("в находках все действующие предметы, кроме мешка", all.size() >= 80 and not all.has(IDs.I.LOOT_BAG)
 			and all.has(IDs.I.LAMP) and all.has(IDs.I.FISH_PAIL), "предметов %d" % all.size())
@@ -30,8 +31,8 @@ func run() -> void:
 	key_event(KEY_J)
 	await wait(0.4)
 	ok("журнал открыт на дневнике", journal.visible and journal.page == JournalPanel.PAGE_DIARY)
-	journal._click(journal._page_rect().get_center())
-	ok("кнопка «Находки» открывает страницу", journal.page == JournalPanel.PAGE_FINDS)
+	journal._click(journal.tab_rect(JournalPanel.PAGE_FINDS).get_center())
+	ok("вкладка «Находки» открывает страницу", journal.page == JournalPanel.PAGE_FINDS)
 
 	# Счёт — по рюкзаку: стартовый набор уже «найден».
 	var seen0: int = 0
@@ -72,8 +73,8 @@ func run() -> void:
 
 	await _screens(all)
 
-	journal._click(journal._page_rect().get_center())
-	ok("«‹ Дневник» возвращает дневник", journal.page == JournalPanel.PAGE_DIARY)
+	journal._click(journal.tab_rect(JournalPanel.PAGE_DIARY).get_center())
+	ok("вкладка «Дневник» возвращает дневник", journal.page == JournalPanel.PAGE_DIARY)
 	key_event(KEY_J)
 	await wait(0.3)
 	ok("J закрыл журнал", not journal.visible)
@@ -99,9 +100,10 @@ func _screens(all: Array) -> void:
 		if not UI.window_room().grow(1.5).encloses(Rect2(journal._panel_pos() * k, journal._panel_size() * k)):
 			fails.append("%s: окно %s (×%.2f) за краем места %s" % [label, str(Rect2(journal._panel_pos(),
 					journal._panel_size())), k, str(UI.window_room())])
-		# Шапка: три кнопки внутри окна и врозь.
-		var head: Array = [["страница", journal._page_rect()], ["схемы", journal._schemes_rect()],
-				["закрыть", journal._close_rect()]]
+		# Шапка: вкладки страниц, тетрадь и «✕» — внутри окна и врозь.
+		var head: Array = [["находки", journal.tab_rect(JournalPanel.PAGE_FINDS)], ["схемы", journal._schemes_rect()],
+				["закрыть", journal._close_rect()], ["дневник", journal.tab_rect(JournalPanel.PAGE_DIARY)],
+				["хозяйство", journal.tab_rect(JournalPanel.PAGE_FARM)]]
 		for i in head.size():
 			if not win.encloses(head[i][1]):
 				fails.append("%s: кнопка «%s» за краем окна" % [label, head[i][0]])

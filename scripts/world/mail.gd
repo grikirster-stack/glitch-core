@@ -262,6 +262,7 @@ static func dawn(uid: int, day: int, chest: Chest) -> Dictionary:
 	if bool(st["away"]):
 		res["back"] = int(st["due"])
 		st["till"] = mini(Balance.MAIL_TILL, int(st["till"]) + int(st["due"]))
+		Farm.note(uid, "mail", int(st["due"]))
 		var from: Array = st["from"]
 		if not from.is_empty():
 			var b: String = String(from[0])

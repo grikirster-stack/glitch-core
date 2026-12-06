@@ -201,6 +201,7 @@ func _try_pay() -> void:
 	var pail: FishPail = linked_pail()
 	if pail != null and pail.take(Balance.WORKER_PAY):
 		paid_day = Game.day_number
+		Farm.note(owner_uid, "pay", Balance.WORKER_PAY)
 		_pet_t = 1.0
 		_sound("pickup", -12.0, 1.5)
 		return
@@ -326,6 +327,19 @@ func status_line() -> String:
 	if state == St.WORK or why == Why.NONE:
 		return "%s работает. За смену: %d." % [who, moved]
 	return "%s %s. За смену: %d." % [who, _why_text(), moved]
+
+
+## Что с работником — без имени, для доски хозяйства (FarmBoard): «работает», «спит до
+## рассвета», «ждёт: сундук полон».
+func state_text() -> String:
+	match state:
+		St.SLEEP:
+			return "спит до рассвета"
+		St.REST:
+			return "ждёт рыбку: наполни ведёрко"
+	if state == St.WORK or why == Why.NONE:
+		return "работает"
+	return _why_text()
 
 
 ## То же коротко — для подсказки над хотбаром (без « · »: телефон режет плашку по нему).

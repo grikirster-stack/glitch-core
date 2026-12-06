@@ -258,6 +258,83 @@ func _run() -> void:
 			mail_world.machines.erase(pad_cell)
 			pad.queue_free()
 
+	# 4е. Доска хозяйства (docs/workers.md § 8, этап 5): страница журнала со всеми потоками —
+	# трое работников (один ждёт: сундук полон), ведёрко, прилавок с покупателем, почта,
+	# вода у удочки, голодный червь. Второй кадр — пустая доска: с чего начать.
+	if _want("farm") or _want("farm_empty"):
+		var farm_ui: Control = ui.get("journal")
+		hud.set("notes", [])
+		if _want("farm_empty"):
+			ui.toggle_journal()
+			farm_ui.call("show_page", "farm")
+			await _shot("farm_empty", hud)
+			farm_ui.call("show_page", "diary")
+			ui.toggle_journal()
+		if _want("farm"):
+			var farm_world: Node = root.get_node("World")
+			var farm_base = load("res://scripts/machines/machine_base.gd")
+			var farm_cell: Vector2i = farm_world.world_to_cell(p.global_position) + Vector2i(-24, 0)
+			var made: Array = []
+			var plan: Array = ["Basket", "Cart", "Rod", "Basket", "Pail", "Stall", "Mail", "WormBurrow"]
+			var farm_x: int = 0
+			for entry in plan:
+				# Следующая свободная клетка левее героя (у лагеря стоят свои постройки).
+				while farm_world.machines.has(farm_cell + Vector2i(farm_x, 0)):
+					farm_x += 1
+				var at: Vector2i = farm_cell + Vector2i(farm_x, 0)
+				farm_x += 2
+				farm_world.set_tile(at.x, at.y, IDs.T.AIR)
+				if farm_base.place_machine(String(entry), at):
+					var built = farm_world.machines[at]
+					built.stamp(p)
+					built.set_process(false)
+					made.append(built)
+				else:
+					print("ui_audit_shot: доска — не встала постройка %s" % String(entry))
+			if made.size() == plan.size():
+				made[0].set("worker", 1)
+				made[0].set("state", 2)
+				made[0].set("moved", 14)
+				made[1].set("worker", 2)
+				made[1].set("state", 1)
+				made[1].set("why", 3)
+				made[1].set("moved", 6)
+				made[2].set("worker", 3)
+				made[2].set("state", 2)
+				made[2].set("moved", 5)
+				made[2].set("water", Vector2i(-1, 1))
+				made[2].set("fish_n", 14)
+				made[2].set("fish_cap", 20)
+				made[4].set("fish", 12)
+				made[5].set("hearts", 13)
+				made[5].set("streak", 4)
+				made[5].set("why", 0)
+				made[5].set("came", 2)
+				made[5].set("plan_size", 4)
+				made[5].set("has_chest", true)
+				made[5].set("forecast", [int(IDs.I.APPLE), int(IDs.I.COAL), int(IDs.I.GLASS)])
+				made[5].set("queue", [{"st": 2, "who": 0, "id": int(IDs.I.COAL), "n": 5, "price": 1, "left": 40.0,
+						"full": 70.0, "t": 5.0, "pay": 0, "x": 24.0}])
+				made[6].set("why", 0)
+				made[6].set("orders", [["snow", int(IDs.I.LOG), 30, 4, 1], ["hell", int(IDs.I.LAMP), 7, 5, 2],
+						["city", int(IDs.I.APPLE), 20, 3, 4]])
+				made[7].set("has_worm", true)
+				made[7].set("name_i", 2)
+				made[7].set("state", 3)
+				made[7].set("trips", 14)
+				var farm_rules = load("res://scripts/world/farm.gd")
+				var led: Dictionary = farm_rules.ledger(int(made[0].get("owner_uid")), int(root.get_node("Game").get("day_number")))
+				led["now"] = [4, 0, 5, 2]
+				led["was"] = [6, 5, 3, 3]
+				ui.toggle_journal()
+				farm_ui.call("show_page", "farm")
+				await _shot("farm", hud)
+				farm_ui.call("show_page", "diary")
+				ui.toggle_journal()
+			for built in made:
+				farm_world.machines.erase(built.get("cell"))
+				built.queue_free()
+
 	# 4а. Сундук: открыт рядом с героем, в нём несколько стопок.
 	if _want("chest"):
 		var world: Node = root.get_node("World")

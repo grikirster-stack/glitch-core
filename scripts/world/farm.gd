@@ -35,11 +35,24 @@ const STAR_GIFTS: Array = ["", "навес и товары подороже: с�
 		"четвёртый работник, вывеска и новые товары", "фонарики и товары мастера",
 		"пятый работник и золотая вывеска"]
 const WORKER_STARS: Array = [3, 5]
+## Книга рыбок хозяйства (доска хозяйства, FarmBoard): откуда рыбки пришли за смену и куда
+## ушли. Порядок ключей — он же порядок чисел в книге и в сети (Msg.FARM).
+const LED_KEYS: Array[String] = ["stall", "mail", "fish", "pay"]
+const LED_STALL: int = 0
+const LED_MAIL: int = 1
+const LED_FISH: int = 2
+const LED_PAY: int = 3
+## Хост шлёт книгу клиенту при изменении и не реже чем раз в столько секунд: потерянный
+## при входе пакет не оставит доску пустой.
+const LED_RESEND_SEC: float = 10.0
+
+## Хост: что и когда отправлено каждому клиенту (peer → [байты, время, мс]).
+static var _led_sent: Dictionary = {}
 
 
 static func fresh() -> Dictionary:
 	return {"hearts": 0, "streak": 0, "half": 0, "day": -1, "came": 0, "left": 0, "plan": [], "next": [],
-			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1), "mail": Mail.fresh()}
+			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1), "mail": Mail.fresh(), "led": led_fresh()}
 
 
 ## Состояние хозяйства игрока uid (создаётся при первом обращении).
@@ -65,6 +78,7 @@ static func clean(v) -> Dictionary:
 	if v.get("cell") is Vector2i:
 		out["cell"] = v["cell"]
 	out["mail"] = Mail.clean(v.get("mail"))
+	out["led"] = _clean_led(v.get("led"))
 	return out
 
 
@@ -75,6 +89,115 @@ static func _clean_plan(v) -> Array:
 			if e is Array and (e as Array).size() >= 3 and DB.item_defs.has(int(e[0])) and out.size() < 8:
 				out.append([int(e[0]), clampi(int(e[1]), 1, 99), clampi(int(e[2]), 1, 9)])
 	return out
+
+
+# ------------------------------------------------------------------ КНИГА РЫБОК
+
+## Пустая книга: смена и числа «сегодня» и «вчера» по LED_KEYS.
+static func led_fresh() -> Dictionary:
+	return {"day": -1, "now": [0, 0, 0, 0], "was": [0, 0, 0, 0]}
+
+
+static func _clean_led(v) -> Dictionary:
+	var out: Dictionary = led_fresh()
+	if not (v is Dictionary):
+		return out
+	out["day"] = int(v.get("day", -1))
+	for part in ["now", "was"]:
+		var src = v.get(part)
+		if src is Array:
+			for k in mini(LED_KEYS.size(), (src as Array).size()):
+				out[part][k] = clampi(int(src[k]), 0, 9999)
+	return out
+
+
+## Книга хозяйства uid на смену day (хост): началась новая смена — сегодняшние числа
+## становятся вчерашними, а после пропуска смен «вчера» пусто.
+static func ledger(uid: int, day: int) -> Dictionary:
+	var st: Dictionary = state(uid)
+	var led: Dictionary = st["led"]
+	if int(led["day"]) != day:
+		led["was"] = led["now"] if int(led["day"]) == day - 1 else [0, 0, 0, 0]
+		led["now"] = [0, 0, 0, 0]
+		led["day"] = day
+	return led
+
+
+## Записать в книгу (хост): key — «stall», «mail», «fish» (рыбки пришли) или «pay» (ушли
+## работникам). Ничьи постройки (uid < 0) книгу не ведут.
+static func note(uid: int, key: String, n: int) -> void:
+	var k: int = LED_KEYS.find(key)
+	if uid < 0 or n <= 0 or k < 0 or not Net.is_authority():
+		return
+	var led: Dictionary = ledger(uid, Game.day_number)
+	led["now"][k] = mini(int(led["now"][k]) + n, 9999)
+
+
+## Книга героя для доски хозяйства: у хоста и в одиночной игре — из состояния (не заводит
+## его тому, у кого хозяйства нет), у клиента — что прислал хост (Game.farm_led).
+static func ledger_of(hero) -> Dictionary:
+	if not Net.is_authority():
+		return Game.farm_led
+	var uid: int = WormPets.uid_of(hero)
+	return ledger(uid, Game.day_number) if Game.farm.has(uid) else led_fresh()
+
+
+## Сколько рыбок пришло в хозяйство по части книги ("now" или "was").
+static func led_income(led: Dictionary, part: String) -> int:
+	var a: Array = led.get(part, [])
+	return int(a[LED_STALL]) + int(a[LED_MAIL]) + int(a[LED_FISH]) if a.size() >= LED_KEYS.size() else 0
+
+
+## Книга по сети: смена u16 · «сегодня» и «вчера» по u16 на ключ.
+static func led_bytes(led: Dictionary) -> PackedByteArray:
+	var n: int = LED_KEYS.size()
+	var b: PackedByteArray = PackedByteArray()
+	b.resize(2 + n * 4)
+	b.encode_u16(0, clampi(int(led["day"]), 0, 0xFFFF))
+	for k in n:
+		b.encode_u16(2 + k * 2, clampi(int(led["now"][k]), 0, 0xFFFF))
+		b.encode_u16(2 + (n + k) * 2, clampi(int(led["was"][k]), 0, 0xFFFF))
+	return b
+
+
+static func led_from(b: PackedByteArray) -> Dictionary:
+	var n: int = LED_KEYS.size()
+	var out: Dictionary = led_fresh()
+	if b.size() < 2 + n * 4:
+		return out
+	out["day"] = b.decode_u16(0)
+	for k in n:
+		out["now"][k] = b.decode_u16(2 + k * 2)
+		out["was"][k] = b.decode_u16(2 + (n + k) * 2)
+	return out
+
+
+## Хост: каждому клиенту — его книга, когда она изменилась (и раз в LED_RESEND_SEC на
+## случай потерянного при входе пакета). Зовёт Game раз в две секунды.
+static func publish() -> void:
+	if not Net.is_host():
+		return
+	var now: int = Time.get_ticks_msec()
+	var alive: Dictionary = {}
+	for h in Game.players:
+		if h == null or not is_instance_valid(h) or int(h.get("net_role")) != 1:   # Player.NetRole.PROXY
+			continue
+		var peer: int = int(h.get("peer_id"))
+		var uid: int = WormPets.uid_of(h)
+		alive[peer] = true
+		var bytes: PackedByteArray = led_bytes(ledger(uid, Game.day_number) if Game.farm.has(uid) else led_fresh())
+		var was: Array = _led_sent.get(peer, [])
+		if was.is_empty() or was[0] != bytes or float(now - int(was[1])) >= LED_RESEND_SEC * 1000.0:
+			_led_sent[peer] = [bytes, now]
+			Net.send(NetCodec.Msg.FARM, bytes, peer)
+	for peer in _led_sent.keys():
+		if not alive.has(peer):
+			_led_sent.erase(peer)
+
+
+## Новый мир — книги отправлять заново.
+static func reset_net() -> void:
+	_led_sent.clear()
 
 
 # ------------------------------------------------------------------ ЗВЁЗДЫ И СЕРИЯ

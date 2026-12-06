@@ -18,6 +18,10 @@ extends Control
 ## выбранного. Что побывало в рюкзаке героя — с иконкой, именем, строкой «что это и зачем»,
 ## «где взять» и «нужен для» (ItemNotes); остальное — тёмный силуэт, «???» и подсказка, где
 ## искать. Так у ребёнка есть и справочник, и коллекция: «найдено 24 из 86».
+##
+## Третья страница — «Хозяйство»: доска всех потоков (FarmBoard). Итог смены — сколько рыбок
+## пришло и ушло — и строки разделов: работники, ведёрки, прилавок, почта, рыба, черви. Слева
+## у строки значок: «?» — там нужна лапа хозяина. Страницы переключают вкладки в шапке.
 ## Открытая панель блокирует ввод в мир так же, как инвентарь (`UI.blocking()`).
 
 ## Наименьшая раскладка: ПК, телефон лёжа (ниже — зато крупнее), экран стоя.
@@ -55,6 +59,32 @@ const C_FRAME: Color = Color(0.75, 0.68, 0.45, 0.8)
 ## в рюкзаке, со строкой «что это и зачем» и «где взять» (ItemNotes).
 const PAGE_DIARY: String = "diary"
 const PAGE_FINDS: String = "finds"
+## «Хозяйство» — доска всех потоков хозяйства героя (FarmBoard, docs/workers.md § 8).
+const PAGE_FARM: String = "farm"
+const PAGES: Array[String] = [PAGE_DIARY, PAGE_FINDS, PAGE_FARM]
+const PAGE_TABS: Dictionary = {PAGE_DIARY: "Дневник", PAGE_FINDS: "Находки", PAGE_FARM: "Хозяйство"}
+## Доска хозяйства: в низком окне (телефон лёжа) итог смены стоит колонкой слева такой ширины.
+const FARM_SIDE_W: float = 292.0
+## Ниже этой высоты под шапкой итог уходит влево, а не наверх.
+const FARM_SIDE_BELOW: float = 430.0
+## Колонка строк не уже этого — иначе разделы идут одной колонкой.
+const FARM_COL_MIN: float = 500.0
+## Строки доски не нажимают — высота одна и у мыши, и у пальца: на телефоне важнее, чтобы
+## на экран влезло больше строк.
+const FARM_ROW: float = 28.0
+const FARM_HEAD: float = 26.0
+## Звёзды хозяйства в итоге: пиксельная звезда 9×9 и шаг между ними.
+const FARM_STAR_STEP: float = 12.0
+const C_STAR: Color = Color("#FFD24A")
+const C_STAR_OFF: Color = Color(0.28, 0.28, 0.33)
+## Слева в строке: значок (18 px), иконка (16 px) и поля.
+const FARM_TEXT_X: float = 48.0
+## Раз в столько секунд открытый журнал перечитывает хозяйство.
+const FARM_REFRESH: float = 0.5
+const C_FARM_OK: Color = Color("#5CC870")
+const C_FARM_ASK: Color = Color("#FFB24A")
+const C_FARM_SLEEP: Color = Color("#8FB4F0")
+const C_FARM_IDLE: Color = Color(0.5, 0.53, 0.6)
 ## Клетка сетки находок: у пальца крупнее.
 const FIND_CELL: float = 44.0
 const FIND_CELL_TOUCH: float = 54.0
@@ -70,6 +100,17 @@ var finds_scroll: int = 0
 var _cell: float = FIND_CELL
 var _cols: int = 1
 var _grid_rows: int = 1
+
+## Доска хозяйства (FarmBoard.build) — как её прочли в последний раз.
+var board: Dictionary = {}
+## На сколько строк доска пролистана.
+var farm_scroll: int = 0
+## Строки доски по порядку: {"kind": "head" | "row" | "hint", "h", "row" | "title", "note", "lines"}.
+var _farm_lines: Array = []
+var _farm_cols: int = 1
+## Итог стоит колонкой слева (низкое окно), а не над строками.
+var _farm_side: bool = false
+var _farm_t: float = 0.0
 
 ## Выбранная глава (номер 0..8) или -1 — ничего не прочитано.
 var selected: int = -1
@@ -113,8 +154,30 @@ func open() -> void:
 		selected = int(Tech.read_chapters[Tech.read_chapters.size() - 1])
 	frag_scroll = 0
 	bp_scroll = 0
+	farm_scroll = 0
 	_opened_frame = Engine.get_physics_frames()
 	visible = true
+	refresh_board()
+	queue_redraw()
+
+
+## Хозяйство меняется, пока журнал открыт: работник дошёл, покупатель пришёл.
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_farm_t += delta
+	if _farm_t >= FARM_REFRESH:
+		_farm_t = 0.0
+		refresh_board()
+
+
+## Перечитать хозяйство героя (и перерисовать, если что-то изменилось).
+func refresh_board() -> void:
+	var fresh: Dictionary = FarmBoard.build(UI.player)
+	if fresh.hash() == board.hash():
+		return
+	board = fresh
+	_lay_key = []
 	queue_redraw()
 
 
@@ -148,6 +211,9 @@ func _layout() -> void:
 	var bottom: float = o.y + _pr.size.y - 28.0
 	if page == PAGE_FINDS:
 		_layout_finds(top, bottom)
+		return
+	if page == PAGE_FARM:
+		_layout_farm(top, bottom)
 		return
 	_row_ch = 32.0 if touch else 24.0
 	var ch_h: float = HEAD + Lore.chapter_count() * _row_ch
@@ -288,9 +354,11 @@ func find_rect(k: int) -> Rect2:
 	return Rect2(g.position + Vector2(float(k % _cols) * _cell, float(row) * _cell), Vector2(_cell - 4.0, _cell - 4.0))
 
 
-## Открыть «Находки» на предмете id (−1 — как были) или вернуться в дневник.
+## Открыть страницу: «Находки» — на предмете id (−1 — как были), «Хозяйство» или дневник.
 func show_page(p_page: String, id: int = -1) -> void:
-	page = p_page if p_page == PAGE_FINDS else PAGE_DIARY
+	page = p_page if PAGES.has(p_page) else PAGE_DIARY
+	if page == PAGE_FARM:
+		refresh_board()
 	if page == PAGE_FINDS and id >= 0:
 		finds_sel = id
 		var k: int = ItemNotes.collection().find(id)
@@ -360,16 +428,30 @@ func _close_rect() -> Rect2:
 	return Rect2(_panel_pos() + Vector2(_panel_size().x - 12.0 - s.x, 7.0), s)
 
 
-## Вкладка «Тетрадь схем» (N; на телефоне — отсюда): готовые схемы на лучах.
+## Узкое окно (экран стоя): кнопка тетради — короткая, «Схемы ›», вкладкам нужно место.
+func _schemes_short() -> bool:
+	return _panel_size().x < 760.0
+
+
+## Кнопка «Тетрадь схем» (N; на телефоне — отсюда): готовые схемы на лучах.
 func _schemes_rect() -> Rect2:
 	var s: Vector2 = Vector2(176.0, 44.0) if UI.touch_on else Vector2(152.0, 30.0)
+	if _schemes_short():
+		s.x = 100.0 if UI.touch_on else 88.0
 	return Rect2(Vector2(_close_rect().position.x - 8.0 - s.x, _close_rect().position.y), s)
 
 
-## Кнопка страницы: в дневнике — «Находки», в находках — «‹ Дневник».
-func _page_rect() -> Rect2:
-	var s: Vector2 = Vector2(128.0, 44.0) if UI.touch_on else Vector2(112.0, 30.0)
-	return Rect2(Vector2(_schemes_rect().position.x - 8.0 - s.x, _close_rect().position.y), s)
+## Вкладка страницы в шапке: «Дневник», «Находки», «Хозяйство» — слева направо.
+func tab_rect(p_page: String) -> Rect2:
+	var i: int = PAGES.find(p_page)
+	if i < 0:
+		return Rect2()
+	var x0: float = _panel_pos().x + 12.0
+	var room: float = _schemes_rect().position.x - 10.0 - x0
+	var gap: float = 6.0
+	var w: float = minf(124.0 if UI.touch_on else 108.0, floorf((room - gap * float(PAGES.size() - 1)) / float(PAGES.size())))
+	var close: Rect2 = _close_rect()
+	return Rect2(Vector2(x0 + float(i) * (w + gap), close.position.y), Vector2(w, close.size.y))
 
 
 # ---------------------------------------------------------------- ВВОД
@@ -399,11 +481,17 @@ func _gui_input(event: InputEvent) -> void:
 			_scroll_at(drag.position, step)
 
 
-## Прокрутка: над чертежами — их список, в остальном окне — записки. В «Находках» — сетка.
+## Прокрутка: над чертежами — их список, в остальном окне — записки. В «Находках» — сетка,
+## в «Хозяйстве» — строки доски.
 func _scroll_at(pos: Vector2, step: int) -> void:
 	if page == PAGE_FINDS:
 		_layout()
 		finds_scroll = clampi(finds_scroll + step, 0, _finds_max_scroll())
+		queue_redraw()
+		return
+	if page == PAGE_FARM:
+		_layout()
+		farm_scroll = clampi(farm_scroll + step, 0, farm_max_scroll())
 		queue_redraw()
 		return
 	if _block("bp").has_point(pos) and _bp_max_scroll() > 0:
@@ -420,8 +508,11 @@ func _click(pos: Vector2) -> void:
 	if _schemes_rect().has_point(pos):
 		UI.toggle_schemes()
 		return
-	if _page_rect().has_point(pos):
-		show_page(PAGE_DIARY if page == PAGE_FINDS else PAGE_FINDS)
+	for p_page in PAGES:
+		if tab_rect(p_page).has_point(pos):
+			show_page(p_page)
+			return
+	if page == PAGE_FARM:
 		return
 	if page == PAGE_FINDS:
 		var all: Array = ItemNotes.collection()
@@ -448,53 +539,401 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.6))
 	draw_rect(_pr, Color(0.06, 0.07, 0.09, 1.0))
 	draw_rect(_pr, C_FRAME, false, 2.0)
+	_draw_header(font)
+	var foot: String = ""
+	match page:
+		PAGE_FINDS:
+			_draw_finds(font)
+			foot = "Тап по предмету — что это и где взять   палец — листать" if UI.touch_on \
+					else "ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть"
+		PAGE_FARM:
+			_draw_farm(font)
+			foot = "Значок «?» — там нужна твоя лапа   палец — листать   × — закрыть" if UI.touch_on \
+					else "Значок «?» — там нужна твоя лапа   колесо — листать   J/ESC — закрыть"
+		_:
+			_draw_crew(font)
+			_draw_chapters(font)
+			_draw_text(font)
+			_draw_blueprints(font)
+			_draw_fragments(font)
+			foot = "Тап по главе — читать   палец — листать записки   × — закрыть" if UI.touch_on \
+					else "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
+	draw_string(font, o + Vector2(16, _pr.size.y - 10), foot, HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0,
+			UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+
+
+## Счёт страницы для шапки: главы и записки, находки, заторы хозяйства.
+func header_stats() -> String:
+	match page:
+		PAGE_FINDS:
+			return "найдено %d из %d" % [finds_count(), ItemNotes.collection().size()]
+		PAGE_FARM:
+			if bool(board.get("empty", true)):
+				return ""
+			var asks: int = int(board.get("asks", 0))
+			return "нужна лапа: %d" % asks if asks > 0 else "заторов нет"
+	return "глав %d/%d · записок %d" % [Tech.read_chapters.size(), Lore.chapter_count(), Tech.fragments.size()]
+
+
+## Шапка: вкладки страниц, название дневника и счёт (если есть место), «Тетрадь схем», «✕».
+func _draw_header(font: Font) -> void:
+	var mp: Vector2 = get_local_mouse_position()
+	var last: Rect2 = Rect2()
+	for p_page in PAGES:
+		var t: Rect2 = tab_rect(p_page)
+		last = t
+		var on: bool = p_page == page
+		draw_rect(t, Color(0.24, 0.21, 0.12) if on else (Color(0.16, 0.16, 0.13) if t.has_point(mp) else Color(0.12, 0.12, 0.10)))
+		draw_rect(t, C_GOLD if on else C_FRAME, false, 2.0 if on else 1.0)
+		draw_string(font, t.position + Vector2(0, floorf(t.size.y * 0.5) + 6.0), String(PAGE_TABS[p_page]),
+				HORIZONTAL_ALIGNMENT_CENTER, t.size.x, UI.FONT["small"], C_GOLD if on else Color(0.8, 0.76, 0.6))
+		# На вкладке хозяйства — точка, пока где-то нужна лапа хозяина.
+		if p_page == PAGE_FARM and not on and int(board.get("asks", 0)) > 0:
+			draw_rect(Rect2(t.end.x - 12.0, t.position.y + 5.0, 7.0, 7.0), C_FARM_ASK)
 	var sr: Rect2 = _schemes_rect()
-	var pg: Rect2 = _page_rect()
-	var finds: bool = page == PAGE_FINDS
-	var title: String = "НАХОДКИ" if finds else "ДНЕВНИК %s" % Lore.CREW_NAME_GEN.to_upper()
-	var title_y: float = o.y + (34.0 if UI.touch_on else 28.0)
-	var title_room: float = pg.position.x - o.x - 28.0
-	if font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x > title_room:
-		title = "ДНЕВНИК"   # узкое окно: полное название обрезалось бы о кнопку
-	draw_string(font, Vector2(o.x + 16, title_y), title, HORIZONTAL_ALIGNMENT_LEFT, title_room, UI.FONT["body"], C_GOLD)
+	# Между вкладками и кнопками: название дневника и счёт страницы — что помещается.
+	var x0: float = last.end.x + 16.0
+	var room: float = sr.position.x - 12.0 - x0
+	var base_y: float = last.position.y + floorf(last.size.y * 0.5) + 6.0
+	var stats: String = header_stats()
+	var stats_w: float = font.get_string_size(stats, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x
+	var title: String = "ДНЕВНИК %s" % Lore.CREW_NAME_GEN.to_upper() if page == PAGE_DIARY else ""
 	var title_w: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x
-	var stats: String = "глав %d/%d · записок %d" % [Tech.read_chapters.size(), Lore.chapter_count(), Tech.fragments.size()]
-	if finds:
-		stats = "найдено %d из %d" % [finds_count(), ItemNotes.collection().size()]
-	var stats_room: float = pg.position.x - 12.0 - (o.x + 16.0 + title_w + 16.0)
-	if font.get_string_size(stats, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x <= stats_room:
-		draw_string(font, Vector2(o.x + 16.0 + title_w + 16.0, title_y), stats, HORIZONTAL_ALIGNMENT_RIGHT, stats_room,
-				UI.FONT["small"], Color(0.65, 0.65, 0.58))
+	if stats != "" and stats_w <= room:
+		draw_string(font, Vector2(x0, base_y), stats, HORIZONTAL_ALIGNMENT_RIGHT, room, UI.FONT["small"],
+				C_FARM_ASK if page == PAGE_FARM and int(board.get("asks", 0)) > 0 else Color(0.65, 0.65, 0.58))
+		room -= stats_w + 16.0
+	if title != "" and title_w <= room:
+		draw_string(font, Vector2(x0, base_y), title, HORIZONTAL_ALIGNMENT_LEFT, room, UI.FONT["body"], C_GOLD)
 	draw_rect(sr, Color(0.12, 0.12, 0.10))
 	draw_rect(sr, C_FRAME, false, 1.0)
-	draw_string(font, sr.position + Vector2(0, floorf(sr.size.y * 0.5) + 6.0), "Тетрадь схем ›", HORIZONTAL_ALIGNMENT_CENTER,
-			sr.size.x, UI.FONT["small"], C_GOLD)
-	draw_rect(pg, Color(0.12, 0.12, 0.10))
-	draw_rect(pg, C_FRAME, false, 1.0)
-	draw_string(font, pg.position + Vector2(0, floorf(pg.size.y * 0.5) + 6.0), "‹ Дневник" if finds else "Находки",
-			HORIZONTAL_ALIGNMENT_CENTER, pg.size.x, UI.FONT["small"], C_GOLD)
+	draw_string(font, sr.position + Vector2(0, floorf(sr.size.y * 0.5) + 6.0), "Схемы ›" if _schemes_short() else "Тетрадь схем ›",
+			HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, UI.FONT["small"], C_GOLD)
 	var cr: Rect2 = _close_rect()
 	draw_rect(cr, Color(0.12, 0.12, 0.10))
 	draw_rect(cr, C_FRAME, false, 1.0)
 	var cc: Vector2 = cr.get_center()
 	draw_line(cc - Vector2(7, 7), cc + Vector2(7, 7), C_GOLD, 2.0)
 	draw_line(cc + Vector2(7, -7), cc + Vector2(-7, 7), C_GOLD, 2.0)
-	if finds:
-		_draw_finds(font)
-		draw_string(font, o + Vector2(16, _pr.size.y - 10),
-				"Тап по предмету — что это и где взять   палец — листать" if UI.touch_on
-				else "ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть",
-				HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
-		return
-	_draw_crew(font)
-	_draw_chapters(font)
-	_draw_text(font)
-	_draw_blueprints(font)
-	_draw_fragments(font)
-	draw_string(font, o + Vector2(16, _pr.size.y - 10),
-			"Тап по главе — читать   палец — листать записки   × — закрыть" if UI.touch_on
-			else "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть",
-			HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+
+
+# ---------------------------------------------------------------- ХОЗЯЙСТВО
+
+## Цвет строки итога по её тону (FarmBoard.build → "summary").
+func _tone(tone: String) -> Color:
+	match tone:
+		"gold":
+			return C_GOLD
+		"dim":
+			return Color(0.62, 0.65, 0.72)
+		"ok":
+			return C_FARM_OK
+		"ask":
+			return C_FARM_ASK
+	return Color(0.9, 0.92, 0.95)
+
+
+## Сколько строк займёт text при ширине w.
+func _wrap_lines(text: String, w: float) -> int:
+	var hgt: float = ThemeDB.fallback_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w, UI.FONT["small"]).y
+	return maxi(1, int(ceil(hgt / _line_h() - 0.05)))
+
+
+## Строки итога для раскладки: слева (side) — все, сверху — без имён заторов (строки с «?»
+## там видно сразу под итогом).
+func farm_summary(side: bool) -> Array:
+	var all: Array = board.get("summary", [])
+	if side:
+		return all
+	var out: Array = []
+	for s in all:
+		if not String(s[0]).begins_with("? "):
+			out.append(s)
+	return out
+
+
+## Сколько строк займёт строка итога s при ширине w (строка звёзд — одна: звёзды и хвост).
+func _summary_lines(s: Array, w: float) -> int:
+	return 1 if String(s[1]) == "stars" else _wrap_lines(String(s[0]), w)
+
+
+func _farm_summary_h(w: float) -> float:
+	var h: float = 0.0
+	for s in farm_summary(false):
+		h += float(_summary_lines(s, w)) * _line_h() + 3.0
+	return h
+
+
+## Пиксельная звезда 9×9 с левым верхним углом at.
+func _draw_star(at: Vector2, col: Color) -> void:
+	var rows: Array = [[4, 1], [4, 1], [3, 3], [0, 9], [1, 7], [2, 5], [2, 5]]
+	for y in rows.size():
+		draw_rect(Rect2(at.x + float(rows[y][0]), at.y + float(y), float(rows[y][1]), 1.0), col)
+	draw_rect(Rect2(at.x + 1.0, at.y + 7.0, 3.0, 1.0), col)
+	draw_rect(Rect2(at.x + 5.0, at.y + 7.0, 3.0, 1.0), col)
+	draw_rect(Rect2(at.x + 1.0, at.y + 8.0, 1.0, 1.0), col)
+	draw_rect(Rect2(at.x + 7.0, at.y + 8.0, 1.0, 1.0), col)
+
+
+## «Хозяйство»: итог смены и строки разделов. Высокое окно — итог сверху, разделы в две
+## колонки, если они широкие; низкое (телефон лёжа) — итог колонкой слева, разделы справа.
+func _layout_farm(top: float, bottom: float) -> void:
+	var o: Vector2 = _pr.position
+	_blk = {}
+	var x: float = o.x + 16.0
+	var w: float = _pr.size.x - 32.0
+	var h: float = bottom - top
+	var side: bool = not _tall and h < FARM_SIDE_BELOW
+	_farm_side = side
+	if side:
+		_blk["sum"] = Rect2(x, top, FARM_SIDE_W, h)
+		_blk["rows"] = Rect2(x + FARM_SIDE_W + COL_GAP, top, w - FARM_SIDE_W - COL_GAP, h)
+	else:
+		var sum_h: float = _farm_summary_h(w)
+		_blk["sum"] = Rect2(x, top, w, sum_h)
+		_blk["rows"] = Rect2(x, top + sum_h + 12.0, w, maxf(0.0, h - sum_h - 12.0))
+	var area: Rect2 = _blk["rows"]
+	_farm_cols = 2 if area.size.x >= FARM_COL_MIN * 2.0 + COL_GAP else 1
+	var col_w: float = floorf((area.size.x - COL_GAP * float(_farm_cols - 1)) / float(_farm_cols))
+	# Строки: заголовок раздела, строка постройки (в одну линию или имя над состоянием),
+	# подсказка пустого раздела.
+	var font: Font = ThemeDB.fallback_font
+	var fs: int = UI.FONT["small"]
+	var row_h: float = FARM_ROW
+	var lh: float = _line_h()
+	_farm_lines = []
+	for s in board.get("sections", []):
+		_farm_lines.append({"kind": "head", "h": FARM_HEAD, "title": String(s["title"]), "note": String(s["note"])})
+		for r in s["rows"]:
+			if bool(r["hint"]):
+				var n: int = _wrap_lines(String(r["text"]), col_w - 8.0)
+				_farm_lines.append({"kind": "hint", "h": float(n) * lh + 8.0, "row": r, "lines": n})
+				continue
+			var name_w: float = font.get_string_size(String(r["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var num_w: float = font.get_string_size(String(r["num"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var text_w: float = font.get_string_size(String(r["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var room: float = col_w - FARM_TEXT_X - (num_w + 12.0 if num_w > 0.0 else 0.0) - 4.0
+			if name_w + 12.0 + text_w <= room:
+				_farm_lines.append({"kind": "row", "h": row_h, "row": r, "lines": 0})
+			else:
+				# Не влезло в линию: состояние — второй строкой под именем, во всю ширину.
+				var n2: int = clampi(_wrap_lines(String(r["text"]), col_w - FARM_TEXT_X - 4.0), 1, 3)
+				_farm_lines.append({"kind": "row", "h": row_h + float(n2) * lh, "row": r, "lines": n2})
+	farm_scroll = clampi(farm_scroll, 0, farm_max_scroll())
+
+
+## Высота места под строки: если доска не помещается целиком, внизу — строка «ещё N».
+func _farm_room_h() -> float:
+	var area: Rect2 = _blk.get("rows", Rect2())
+	return area.size.y if _farm_fit(0, area.size.y) >= _farm_lines.size() else area.size.y - 20.0
+
+
+## Сколько строк доски, начиная с from, помещается в колонки высотой h. Заголовок раздела не
+## остаётся последним в колонке без своей первой строки.
+func _farm_fit(from: int, h: float) -> int:
+	return _farm_place(from, h).size()
+
+
+## Где стоят видимые строки доски: [{"i": номер строки, "rect": Rect2}, …] при прокрутке from.
+func _farm_place(from: int, h: float) -> Array:
+	var area: Rect2 = _blk.get("rows", Rect2())
+	var out: Array = []
+	if area.size.x <= 0.0 or h <= 0.0:
+		return out
+	var col_w: float = floorf((area.size.x - COL_GAP * float(_farm_cols - 1)) / float(_farm_cols))
+	var col: int = 0
+	var y: float = 0.0
+	var i: int = from
+	while i < _farm_lines.size() and col < _farm_cols:
+		var line: Dictionary = _farm_lines[i]
+		var need: float = float(line["h"])
+		# Заголовок ставим только вместе с первой строкой раздела.
+		if String(line["kind"]) == "head" and i + 1 < _farm_lines.size():
+			need += float(_farm_lines[i + 1]["h"])
+		if y + need > h + 0.5:
+			if y <= 0.0:
+				break   # не влезает даже в пустую колонку
+			col += 1
+			y = 0.0
+			continue
+		out.append({"i": i, "rect": Rect2(area.position.x + float(col) * (col_w + COL_GAP), area.position.y + y,
+				col_w, float(line["h"]))})
+		y += float(line["h"])
+		i += 1
+	return out
+
+
+## Видимые строки доски при нынешней прокрутке (для рисунка и сценария).
+func farm_placed() -> Array:
+	_layout()
+	return _farm_place(farm_scroll, _farm_room_h())
+
+
+## На сколько строк доску можно пролистать: до тех пор, пока хвост не поместится целиком.
+func farm_max_scroll() -> int:
+	var n: int = _farm_lines.size()
+	var h: float = _farm_room_h()
+	for s in n:
+		if _farm_fit(s, h) >= n - s:
+			return s
+	return maxi(0, n - 1)
+
+
+## Как итог помещается в свой блок: {"x", "y", "w" — где и какой ширины его строки, "shown" —
+## сколько строк влезает, "legend" — рисуется ли под ними подпись значков}. Подпись — только
+## слева и только когда строкам итога хватает места и с ней.
+func farm_summary_fit() -> Dictionary:
+	_layout()
+	var sum: Rect2 = _blk.get("sum", Rect2())
+	var lh: float = _line_h()
+	var sx: float = sum.position.x + (10.0 if _farm_side else 0.0)
+	var sw: float = sum.size.x - (20.0 if _farm_side else 0.0)
+	var sy: float = sum.position.y + (8.0 if _farm_side else 0.0)
+	var legend_h: float = 2.0 * lh + 14.0
+	var lines: Array = farm_summary(_farm_side)
+	var need: float = 0.0
+	for s in lines:
+		need += float(_summary_lines(s, sw)) * lh + 3.0
+	var legend: bool = _farm_side and not bool(board.get("empty", true)) and sy + need + legend_h <= sum.end.y + 2.0
+	var y: float = sy
+	var shown: int = 0
+	for s in lines:
+		var n: int = _summary_lines(s, sw)
+		if y + float(n) * lh > sum.end.y - (legend_h if legend else 0.0) + 2.0:
+			break
+		y += float(n) * lh + 3.0
+		shown += 1
+	return {"x": sx, "y": sy, "w": sw, "shown": shown, "legend": legend, "legend_h": legend_h}
+
+
+func _draw_farm(font: Font) -> void:
+	var fs: int = UI.FONT["small"]
+	var lh: float = _line_h()
+	var sum: Rect2 = _blk["sum"]
+	var area: Rect2 = _blk["rows"]
+	# Итог смены: сверху или колонкой слева (тогда — на своей плашке).
+	var side: bool = _farm_side
+	if side:
+		draw_rect(sum, Color(0.09, 0.10, 0.12))
+		draw_rect(sum, Color(0.75, 0.68, 0.45, 0.3), false, 1.0)
+	var fit: Dictionary = farm_summary_fit()
+	var sx: float = float(fit["x"])
+	var sw: float = float(fit["w"])
+	var sy: float = float(fit["y"])
+	var legend: bool = bool(fit["legend"])
+	var legend_h: float = float(fit["legend_h"])
+	var lines: Array = farm_summary(side)
+	for line_i in int(fit["shown"]):
+		var s: Array = lines[line_i]
+		var n: int = _summary_lines(s, sw)
+		if String(s[1]) == "stars":
+			# Звёзды хозяйства — рисунком, рядом — сколько сердечек до следующей.
+			for k in Farm.STARS_MAX:
+				_draw_star(Vector2(sx + float(k) * FARM_STAR_STEP, sy + floorf((lh - 9.0) * 0.5)),
+						C_STAR if k < int(board.get("stars", 0)) else C_STAR_OFF)
+			var tx: float = sx + float(Farm.STARS_MAX) * FARM_STAR_STEP + 6.0
+			draw_string(font, Vector2(tx, sy + lh - 4.0), String(s[0]), HORIZONTAL_ALIGNMENT_LEFT, sw - (tx - sx), fs, C_GOLD)
+		else:
+			draw_multiline_string(font, Vector2(sx, sy + lh - 4.0), String(s[0]), HORIZONTAL_ALIGNMENT_LEFT, sw, fs, n,
+					_tone(String(s[1])))
+		sy += float(n) * lh + 3.0
+	if legend:
+		var ly: float = sum.end.y - legend_h + 4.0
+		draw_line(Vector2(sx, ly - 4.0), Vector2(sx + sw, ly - 4.0), Color(1, 1, 1, 0.1), 1.0)
+		var marks: Array = [[FarmBoard.Mark.OK, "работает"], [FarmBoard.Mark.IDLE, "ждёт своего часа"],
+				[FarmBoard.Mark.SLEEP, "спит"], [FarmBoard.Mark.ASK, "нужна твоя лапа"]]
+		for k in marks.size():
+			var at: Vector2 = Vector2(sx + (0.0 if k % 2 == 0 else floorf(sw * 0.42)), ly + float(k / 2) * (lh + 2.0))
+			_draw_farm_mark(font, at + Vector2(9.0, lh * 0.5), int(marks[k][0]))
+			draw_string(font, at + Vector2(24.0, lh - 4.0), String(marks[k][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+					Color(0.62, 0.65, 0.72))
+	if not side and not _farm_lines.is_empty():
+		draw_line(Vector2(area.position.x, area.position.y - 6.0), Vector2(area.end.x, area.position.y - 6.0),
+				Color(1, 1, 1, 0.1), 1.0)
+	var placed: Array = farm_placed()
+	for p in placed:
+		var line: Dictionary = _farm_lines[int(p["i"])]
+		var r: Rect2 = p["rect"]
+		match String(line["kind"]):
+			"head":
+				draw_string(font, r.position + Vector2(0, 20.0), String(line["title"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fs, C_HEAD)
+				if String(line["note"]) != "":
+					var tw: float = font.get_string_size(String(line["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+					draw_string(font, r.position + Vector2(tw + 10.0, 20.0), String(line["note"]), HORIZONTAL_ALIGNMENT_LEFT,
+							r.size.x - tw - 10.0, fs, Color(0.62, 0.65, 0.72))
+				draw_line(Vector2(r.position.x, r.end.y - 2.0), Vector2(r.end.x, r.end.y - 2.0), Color(0.75, 0.68, 0.45, 0.25), 1.0)
+			"hint":
+				draw_multiline_string(font, r.position + Vector2(4.0, lh), String(line["row"]["text"]), HORIZONTAL_ALIGNMENT_LEFT,
+						r.size.x - 8.0, fs, int(line["lines"]), Color(0.55, 0.58, 0.64))
+			_:
+				_draw_farm_row(font, r, line)
+	# «Ещё N» считает строки построек, а не заголовки разделов.
+	var hidden: int = 0
+	for i in range(farm_scroll + placed.size(), _farm_lines.size()):
+		if String(_farm_lines[i]["kind"]) != "head":
+			hidden += 1
+	if farm_max_scroll() > 0:
+		var note: String = "▼ ещё %d — листай" % hidden if hidden > 0 else "▲ листай вверх"
+		draw_string(font, Vector2(area.position.x, area.end.y - 4.0), note, HORIZONTAL_ALIGNMENT_LEFT, area.size.x, fs,
+				Color(0.6, 0.62, 0.68))
+
+
+## Строка постройки: значок, иконка, имя, состояние и число справа.
+func _draw_farm_row(font: Font, r: Rect2, line: Dictionary) -> void:
+	var fs: int = UI.FONT["small"]
+	var row: Dictionary = line["row"]
+	var mark: int = int(row["mark"])
+	var first_h: float = FARM_ROW
+	var mid: float = r.position.y + floorf(first_h * 0.5)
+	if mark == FarmBoard.Mark.ASK:
+		draw_rect(Rect2(r.position.x, r.position.y + 1.0, r.size.x, r.size.y - 2.0), Color(1.0, 0.7, 0.3, 0.07))
+	_draw_farm_mark(font, Vector2(r.position.x + 9.0, mid), mark)
+	var tex: ImageTexture = DB.item_texture(int(row["icon"])) if int(row["icon"]) >= 0 else null
+	if tex != null:
+		draw_texture_rect(tex, Rect2(r.position.x + 22.0, mid - 8.0, 16.0, 16.0), false)
+	var base: float = mid + 5.0
+	var x: float = r.position.x + FARM_TEXT_X
+	var num: String = String(row["num"])
+	var num_w: float = font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if num != "":
+		draw_string(font, Vector2(r.end.x - 4.0 - num_w, base), num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.78, 0.74, 0.6))
+	var name: String = String(row["name"])
+	var name_w: float = font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(font, Vector2(x, base), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.93, 0.94, 0.96))
+	var col: Color = Color(0.74, 0.86, 0.78)
+	match mark:
+		FarmBoard.Mark.ASK:
+			col = C_FARM_ASK
+		FarmBoard.Mark.SLEEP:
+			col = C_FARM_SLEEP
+		FarmBoard.Mark.IDLE:
+			col = Color(0.62, 0.65, 0.72)
+		FarmBoard.Mark.INFO:
+			col = Color(0.8, 0.84, 0.9)
+	if int(line["lines"]) <= 0:
+		draw_string(font, Vector2(x + name_w + 12.0, base), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	else:
+		draw_multiline_string(font, Vector2(x, r.position.y + first_h + _line_h() - 8.0), String(row["text"]),
+				HORIZONTAL_ALIGNMENT_LEFT, r.size.x - FARM_TEXT_X - 4.0, fs, int(line["lines"]), col)
+
+
+## Значок строки: зелёный огонёк — работает, серый — ждёт своего часа, «z» — спит, «?» в
+## рамке — нужна лапа хозяина.
+func _draw_farm_mark(font: Font, at: Vector2, mark: int) -> void:
+	match mark:
+		FarmBoard.Mark.OK:
+			draw_rect(Rect2(at.x - 4.0, at.y - 4.0, 8.0, 8.0), C_FARM_OK)
+			draw_rect(Rect2(at.x - 4.0, at.y - 4.0, 8.0, 2.0), Color(0.75, 1.0, 0.8))
+		FarmBoard.Mark.IDLE:
+			draw_rect(Rect2(at.x - 4.0, at.y - 4.0, 8.0, 8.0), C_FARM_IDLE, false, 2.0)
+		FarmBoard.Mark.SLEEP:
+			draw_string(font, at + Vector2(-6.0, 5.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_FARM_SLEEP)
+			draw_string(font, at + Vector2(0.0, 0.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(UI.FONT["small"]) - 4), C_FARM_SLEEP)
+		FarmBoard.Mark.ASK:
+			draw_rect(Rect2(at.x - 8.0, at.y - 8.0, 16.0, 16.0), C_FARM_ASK)
+			draw_rect(Rect2(at.x - 8.0, at.y - 8.0, 16.0, 16.0), Color(0.3, 0.18, 0.05), false, 1.0)
+			draw_string(font, Vector2(at.x - 8.0, at.y + 5.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 16.0, UI.FONT["small"],
+					Color(0.2, 0.12, 0.04))
 
 
 # ---------------------------------------------------------------- НАХОДКИ
