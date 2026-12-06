@@ -180,8 +180,8 @@ def main(key):
                   yt / "tmp_portrait" / "thumb_src.png")
     cats_p = [(p["cats"][0], 0.24, 0.20, False), (p["cats"][1], 0.76, 0.20, False)] if p.get("shorts_cats", True) else []
     YA.thumbnail(still, (p["thumb_portrait"][0], p["thumb_portrait"][1]), p["thumb_portrait"][2], p["thumbs"]["a"],
-                 str(yt / "thumb_shorts.jpg"), cats=cats_p, sticker_text=p["thumbs"]["sticker"], sticker_at=(0.5, 0.72),
-                 size=(1080, 1920), lines_y=0.16, line_size=150)
+                 str(yt / "thumb_shorts.jpg"), cats=cats_p, sticker_text=p["thumbs"]["sticker"],
+                 sticker_at=p["thumbs"].get("sticker_shorts", (0.5, 0.72)), size=(1080, 1920), lines_y=0.16, line_size=150)
     shorts = yt / f"{key}_shorts.mp4"
     subprocess.run([YP.FF, "-y", "-v", "error", "-i", str(body), "-loop", "1", "-t", "0.6", "-i", str(yt / "thumb_shorts.jpg"),
                     "-f", "lavfi", "-t", "0.6", "-i", "anullsrc=r=48000:cl=stereo", "-filter_complex",
@@ -212,8 +212,9 @@ def main(key):
     # 3. Превью: A — кадр опыта, B — кадр вставки «космос».
     still = frame(vid / "tmp" / "joined.mp4", still_at(p, edit, "thumb_a", 2.6), yt / "tmp" / "thumb_src.png")
     cats = [(p["cats"][0], 0.10, 0.62, False), (p["cats"][1], 0.90, 0.62, False)]
-    YA.thumbnail(still, (p["hook_crop"][0], p["hook_crop"][1]), 1.5, p["thumbs"]["a"], str(yt / "thumb_a.jpg"), cats=cats,
-                 sticker_text=p["thumbs"]["sticker"])
+    ax, ay, za = p.get("thumb_a_crop", (p["hook_crop"][0], p["hook_crop"][1], 1.5))        # свой кадр для A
+    YA.thumbnail(still, (ax, ay), za, p["thumbs"]["a"], str(yt / "thumb_a.jpg"), cats=cats,
+                 sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_a", (0.79, 0.60)))
     CARDS.set_size(1280, 720)
     if "thumb_b_card" in p:                                   # превью B — кадр motion-вставки
         kind, at, seconds, params = p["thumb_b_card"]
@@ -224,7 +225,7 @@ def main(key):
         other = frame(vid / "tmp" / "joined.mp4", still_at(p, edit, "thumb_b", 0.5), yt / "tmp" / "thumb_b_src.png")
         cx, cy, zb = p.get("thumb_b_crop", (p["hook_crop"][0], p["hook_crop"][1], 1.9))   # свой кадр для B
         YA.thumbnail(other, (cx, cy), zb, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
-                     sticker_text=p["thumbs"]["sticker"])
+                     sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_b", (0.79, 0.60)))
     youtube_md(ep, key, yt, tl, dm, shorts_len)
     print(json.dumps(tl, ensure_ascii=False, indent=1))
 
