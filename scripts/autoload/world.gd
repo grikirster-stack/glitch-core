@@ -4584,9 +4584,111 @@ const VILLAGE_SIGN_STEP: int = 36
 ## ставит V_SURFACE старым сценариям деревни, hidden_village проверяет все три.
 var village_mode: int = V_SURFACE
 var village_force: int = -1
+## Мир без деревни: загрузка сравнивает его с обычным, чтобы узнать клетки Мурграда и
+## достроить его в мире, записанном до появления деревни (Save._fit_village).
+var village_skip: bool = false
 ## Доля клеток улицы, где в сетке тайлов твёрдый пол и свободно над ним, — с неё деревня
 ## «стоит на своём месте» (village_fits).
 const VILLAGE_FIT: float = 0.6
+
+
+## Клетки генератора — поверх мира из файла: idx — номера клеток (y * W + x), val — их тайлы,
+## grass — высота травы по столбцам от того же генератора. Так в мир, записанный до
+## появления Мурграда, достраивается деревня. Клетки с постройками игрока не трогаем.
+## Возвращает, сколько клеток изменилось.
+func stamp_cells(idx: PackedInt32Array, val: PackedByteArray, grass: PackedInt32Array) -> int:
+	var changed: int = 0
+	var columns: Dictionary = {}
+	for k in idx.size():
+		var i: int = idx[k]
+		var c: Vector2i = Vector2i(i % W, i / W)
+		columns[c.x] = true
+		if machines.has(c) or tiles[i] == val[k]:
+			continue
+		set_tile(c.x, c.y, val[k])
+		changed += 1
+	if grass.size() == W and surface.size() == W:
+		for x in columns.keys():
+			surface[int(x)] = grass[int(x)]
+	return changed
+
+
+## Таблички руин — туда, где руины стоят в этом мире. Место таблички и сундука тайника считает
+## генератор, а сами руины приходят клетками из файла: в старом мире часть руин стоит не там,
+## где их ставит новая версия, и таблички оказывались в породе. Руину узнаём по терминалу с её
+## главой журнала (terminal_chapters из файла): табличка — на полу комнаты левее терминала,
+## тайник — постоянный сундук рядом. Руины с такой главой нет — табличка прячется.
+## Возвращает, сколько табличек переставлено.
+func refit_ruin_signs() -> int:
+	var moved: int = 0
+	for rc in ruin_caches:
+		var sign = rc.get("sign")
+		var sign_lost: bool = is_instance_valid(sign) and is_solid_cell(rc["sign_cell"])
+		var chest_lost: bool = not (machines.get(rc["cell"]) is Chest)
+		if not sign_lost and not chest_lost:
+			continue
+		var term: Vector2i = Vector2i(-1, -1)
+		for tc in terminal_chapters.keys():
+			if int(terminal_chapters[tc]) == Lore.BASE_TERMINALS + int(rc["index"]):
+				term = tc
+				break
+		if term.x < 0 or get_tile_v(term) != IDs.T.TERMINAL:
+			if sign_lost:
+				(sign as Node2D).visible = false
+			continue
+		# Тайник — постоянный сундук в комнате руины, рядом с её терминалом.
+		if chest_lost:
+			for dx in range(-14, 15):
+				var m = machines.get(Vector2i(term.x + dx, term.y))
+				if m is Chest and bool((m as Chest).permanent):
+					rc["cell"] = (m as Chest).cell
+					rc["chest"] = m
+					moved += 1
+					break
+		if not sign_lost:
+			continue
+		var spot: Vector2i = Vector2i(-1, -1)
+		for dx in range(1, 14):
+			var c: Vector2i = Vector2i(term.x - dx, term.y)
+			if is_solid_cell(c):
+				break   # стена комнаты
+			if is_solid_cell(c + Vector2i(0, 1)) and not machines.has(c):
+				spot = c
+		if spot.x < 0:
+			(sign as Node2D).visible = false
+			continue
+		rc["sign_cell"] = spot
+		(sign as Node2D).position = cell_to_world(spot)
+		(sign as Node2D).visible = true
+		rc["floor"] = term.y + 1
+		moved += 1
+	return moved
+
+
+## Таблички «Мурград →» — на землю этого мира: их ставят по высоте травы генератора, а в
+## старом мире столбец бывает другим. Табличка в породе или в воздухе съезжает по своему
+## столбцу к ближайшему месту, где под ней твёрдо; не нашлось — прячется.
+func refit_village_signs() -> int:
+	var moved: int = 0
+	for sg in village_signs:
+		if not is_instance_valid(sg):
+			continue
+		var c: Vector2i = world_to_cell((sg as Node2D).global_position)
+		if not is_solid_cell(c) and is_solid_cell(c + Vector2i(0, 1)):
+			continue
+		var spot: Vector2i = Vector2i(-1, -1)
+		for k in range(1, 20):
+			for dy in [k, -k]:
+				var t: Vector2i = Vector2i(c.x, c.y + int(dy))
+				if spot.x < 0 and t.y > 1 and t.y < H - 1 and not is_solid_cell(t) and is_solid_cell(t + Vector2i(0, 1)) \
+						and get_tile_v(t) == IDs.T.AIR:
+					spot = t
+		if spot.x < 0:
+			(sg as Node2D).visible = false
+			continue
+		(sg as Node2D).position = cell_to_world(spot)
+		moved += 1
+	return moved
 
 
 ## Стоит ли деревня этого мира там, где её ждёт сетка тайлов t (W × H): под улицей твёрдый
@@ -4651,6 +4753,8 @@ func _clear_village() -> void:
 func _place_village() -> void:
 	_clear_village()
 	_village_floor = -1
+	if village_skip:
+		return
 	village_mode = _pick_village_mode()
 	var cx: int = -1
 	var floor_y: int = -1
