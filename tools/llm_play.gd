@@ -181,12 +181,13 @@ func _boot() -> void:
 		if _load_slot != "":
 			net.get("session")["load"] = _load_slot
 		_write_json("lobby.json", {"port": _port})
-		var deadline: int = Time.get_ticks_msec() + 120000
+		var deadline: int = Time.get_ticks_msec() + LOBBY_WAIT_MS
 		while Time.get_ticks_msec() < deadline and not _in_game():
 			if _quit_requested():
 				return
 			if not lobby.ready_peers.is_empty() and lobby.can_start():
 				lobby.start_game()
+			_patient_net()
 			await process_frame
 	else:
 		net.set("dedicated", false)
@@ -197,12 +198,13 @@ func _boot() -> void:
 			push_error(str(lobby2.last_reason))
 			quit(2)
 			return
-		var deadline: int = Time.get_ticks_msec() + 120000
+		var deadline: int = Time.get_ticks_msec() + LOBBY_WAIT_MS
 		while Time.get_ticks_msec() < deadline and not _in_game() and is_instance_valid(lobby2) and lobby2.last_reason == "":
 			if _quit_requested():
 				return
 			if lobby2._got_state and not lobby2.started and not lobby2.my_ready:
 				lobby2.set_ready(true)
+			_patient_net()
 			await process_frame
 		if is_instance_valid(lobby2):
 			_lobby_reason = " (" + str(lobby2.last_reason) + ")"
@@ -1275,7 +1277,33 @@ func _board_status() -> Dictionary:
 			"stars": int(board.get("stars", 0)), "summary": summary, "rows": lines}
 
 
+## Связь харнесса — терпеливая. Загрузка мира держит кадр секунды, а на занятой машине —
+## дольше обычного таймаута связи (8 с): хост и клиент на одном компьютере теряли друг друга
+## на входе в мир («хост завершил игру»). Таймаут задаётся каждому соединению заново.
+const NET_PATIENCE_MS: Vector2i = Vector2i(30000, 90000)
+## Сколько хост ждёт клиента в лобби, а клиент — старта игры. Второй процесс на занятой
+## машине запускается дольше двух минут: при 120 с хост выходил, не дождавшись.
+const LOBBY_WAIT_MS: int = 600000
+var _patient_n: int = 0
+
+
+func _patient_net() -> void:
+	if _role == "single":
+		return
+	var mp: MultiplayerAPI = get_multiplayer()
+	var enet: ENetMultiplayerPeer = mp.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null or enet.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	for id in mp.get_peers():
+		var pp: ENetPacketPeer = enet.get_peer(int(id))
+		if pp != null:
+			pp.set_timeout(32, NET_PATIENCE_MS.x, NET_PATIENCE_MS.y)
+
+
 func _on_phys() -> void:
+	_patient_n += 1
+	if _patient_n % 30 == 0:
+		_patient_net()
 	_phys_n += 1
 	# Постановочный набег: в «мирном» режиме съёмки (peace) игра мобов не считает, поэтому
 	# шаги набега ведёт харнесс — по тем же правилам WormRaids.
