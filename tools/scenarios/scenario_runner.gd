@@ -90,7 +90,7 @@ const CI_SECONDS: Dictionary = {
 	"hud_tracker": 8,
 	"hidden_village": 8,
 	"old_save_village": 22,
-	"village_way": 75,
+	"village_way": 90,
 	"fog_reveal": 8,
 	"fall_damage": 8,
 	"siren": 7,

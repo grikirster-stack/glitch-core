@@ -14,7 +14,9 @@ extends ScenarioBase
 ##    вниз и наверх по ней; прыгнул в нору — пол мягкий, котик не ушибся;
 ##  * файл мира, записанный до дороги: при загрузке колодец пробивается в мире из файла;
 ##    дерево, посаженное игроком, остаётся своим деревом, а сакура дороги — сакурой;
-##  * телефон: на лиане джойстик, наклонённый не ровно вверх, ведёт вверх, а не вбок.
+##  * телефон: на лиане джойстик, наклонённый не ровно вверх, ведёт вверх, а не вбок;
+##  * в каждом краю (луг, снег, грибной лес, горы, Адский край) дорога есть: там вместо
+##    сакур ёлочки и грибы, другой рельеф и лава.
 
 var _seed0: int = 0
 
@@ -27,6 +29,7 @@ func run() -> void:
 	await _burrow()
 	await _old_file()
 	await _touch_stick()
+	_all_biomes()
 	player.invuln = 1.0e9
 	_make(World.V_SURFACE if force0 < 0 else force0)
 	World.village_force = force0
@@ -365,6 +368,42 @@ func _old_file() -> void:
 	World.set_tile(well.x, well.y + 4, IDs.T.AIR)
 	Save.apply(blocked)
 	ok("новый файл: заложенный игроком колодец остаётся заложенным", World.get_tile(well.x, well.y + 4) == IDs.T.STONE)
+
+
+# ------------------------------------------------------------------ ВСЕ КРАЯ
+
+## Дорога в каждом краю: у острова обе лианы достают до земли, к пещере ведёт колодец с
+## лианой. Колодцу может не найтись места (в Адском краю мешает лава) — не больше чем в одном
+## мире из проверенных; там остаётся табличка «копай вниз» и мягкий мох.
+func _all_biomes() -> void:
+	for b in [Biomes.MEADOW, Biomes.SNOW, Biomes.MUSHROOM, Biomes.MOUNTAINS, Biomes.HELL]:
+		var islands: int = 0
+		var island_ways: int = 0
+		var caves: int = 0
+		var cave_ways: int = 0
+		for sd in [_seed0, 777]:
+			for mode in [World.V_SKY, World.V_DEEP]:
+				World.village_force = mode
+				make_biome(b, sd)
+				if World.village_mode != mode:
+					continue
+				var reach: int = 0
+				for k in World._village_way_lianas.size():
+					if _liana_reaches(_way_liana(k)[0]):
+						reach += 1
+				if mode == World.V_SKY:
+					islands += 1
+					island_ways += 1 if reach == 2 else 0
+				else:
+					caves += 1
+					var well: Vector3i = World.village_well
+					var star: Vector3i = World.village_lianas[0]
+					if well.x >= 0 and (reach >= 1 or (well.x == star.x and _liana_reaches(star))):
+						cave_ways += 1
+		ok("край %s: на каждый остров ведут две лианы" % b, islands > 0 and island_ways == islands,
+				"островов %d, с дорогой %d" % [islands, island_ways])
+		ok("край %s: в пещеру ведёт колодец с лианой" % b, caves == 0 or cave_ways >= caves - 1,
+				"пещер %d, с колодцем %d" % [caves, cave_ways])
 
 
 # ------------------------------------------------------------------ ТЕЛЕФОН
