@@ -740,6 +740,64 @@ func arc_need() -> int:
 	return CORE_ARCS_FULL if in_mission() and not first_flight() else CORE_ARCS_FREE
 
 
+# ------------------------------------------------- КАК ЗАЖЕЧЬ ДУГУ (плейтест, декабрь 2026)
+## Ядро называло только цвета, которых не хватает («Не хватает дуг: Красный, Зелёный…»), а
+## плашка у него — «Мало дуг». Откуда берётся цвет, игра не говорила: «долго не мог понять,
+## как включить ядро на полную, как с цветами поступить». Теперь у ядра названа следующая
+## дуга и то, как её зажечь: на плашке — коротко, по E — целой фразой.
+
+## Имя дуги по её биту (CORE_ARC_COLOR): «Зелёная дуга».
+const ARC_TITLE: Array[String] = ["Красная", "Зелёная", "Синяя", "Жёлтая", "Голубая", "Пурпурная", "Белая"]
+## «Зажги … дугу» — карточка заправки котолёта (Voyage.card).
+const ARC_TITLE_ACC: Array[String] = ["красную", "зелёную", "синюю", "жёлтую", "голубую", "пурпурную", "белую"]
+## Как зажечь дугу — коротко, для плашки над хотбаром (вместе с «· [X] — забрать» влезает).
+const ARC_HOW_SHORT: Array[String] = ["луч горелки с углём", "луч горелки с медной рудой",
+		"луч горелки с кристаллом", "смешай красный и зелёный", "смешай зелёный и синий",
+		"смешай красный и синий", "белый луч коллектора"]
+## То же целой фразой — её говорит E у ядра.
+const ARC_HOW: Array[String] = [
+	"поставь рядом горелку, загрузи уголь и направь луч в ядро",
+	"загрузи в горелку медную руду и направь луч в ядро",
+	"загрузи в горелку кристалл и направь луч в ядро. Кристаллы копают в глубине",
+	"красный и зелёный лучи сведи в смеситель, его выход — в ядро",
+	"зелёный и синий лучи сведи в смеситель, его выход — в ядро",
+	"красный и синий лучи сведи в смеситель, его выход — в ядро",
+	"направь в ядро белый луч коллектора",
+]
+
+
+## Бит следующей дуги по ARC_ORDER (белая — последней); −1 — все нужные уже горят.
+func core_next_arc() -> int:
+	var need: int = arc_need()
+	var order: Array = []
+	order.append_array(ARC_ORDER)
+	order.append(6)
+	for i in order:
+		if (need & (1 << i)) != 0 and (core_arcs & (1 << i)) == 0:
+			return i
+	return -1
+
+
+## Плашка у ядра: «Зелёная дуга: луч горелки с медной рудой» ("" — все дуги горят).
+func core_arc_hint() -> String:
+	var i: int = core_next_arc()
+	return "%s дуга: %s" % [ARC_TITLE[i], ARC_HOW_SHORT[i]] if i >= 0 else ""
+
+
+## Слово по E у ядра: сколько дуг горит, какая следующая и как её зажечь ("" — все горят).
+func core_arc_help() -> String:
+	var i: int = core_next_arc()
+	if i < 0:
+		return ""
+	var text: String = "Дуг %d из %d. Дальше %s: %s." % [core_arc_count(), arc_need_count(),
+			ARC_TITLE[i].to_lower(), ARC_HOW[i]]
+	if i >= 3 and i <= 5 and not has_blueprint("MIXER"):
+		text += " Чертёж смесителя даст терминал: подержи у него E."
+	elif core_arc_count() == 0:
+		text += " Зажжённая дуга не гаснет."
+	return text
+
+
 ## Сколько дуг нужно зажечь: 7 в главе, 6 в свободной игре.
 func arc_need_count() -> int:
 	return 7 if arc_need() == CORE_ARCS_FULL else 6
@@ -1583,7 +1641,8 @@ func spawn_bird_flock(seed: int = -1) -> Array:
 ## Без типов NinjaCat/GiantCat: class_name в автозагрузке замыкает загрузку сцены.
 var ninjas_freed: int = 0
 ## Хозяйство (docs/workers.md): работники снятых рабочих мест ждут новое место хозяина.
-## uid хозяина → [номер имени, оплаченная смена]. Пишется в сохранение (Workplace).
+## uid хозяина → [[номер имени, оплаченная смена], …] (Workers.push_waiting). Пишется в
+## сохранение; в старых файлах у хозяина одна запись [имя, смена] — читается как очередь из одного.
 var workers_waiting: Dictionary = {}
 ## Хозяйство, этап 2 (docs/workers.md § 8): прилавок. uid хозяина → его сердечки, серия и
 ## план покупателей на день (Farm.state). Пишется в сохранение: снял прилавок и поставил
@@ -2001,8 +2060,8 @@ func core_launch() -> bool:
 	if relay_active or not core_placed():
 		return false
 	if (core_arcs & arc_need()) != arc_need():
-		var missing: Array = core_missing_names()
-		notify("Не хватает дуг: " + ", ".join(missing), Color(1.0, 0.6, 0.4))
+		# Не перечень цветов, а следующая дуга и как её зажечь (core_arc_help).
+		notify(core_arc_help(), Color(1.0, 0.6, 0.4))
 		return false
 	relay_active = true
 	relay_timer = RELAY_TIME
@@ -2207,8 +2266,16 @@ func load_state(d: Dictionary) -> void:
 	if waiting is Dictionary:
 		for uid in waiting:
 			var rec = waiting[uid]
-			if rec is Array and (rec as Array).size() >= 2:
-				workers_waiting[int(uid)] = [int(rec[0]), int(rec[1])]
+			if not (rec is Array) or (rec as Array).is_empty():
+				continue
+			# Старый файл: одна запись [имя, смена]; новый — очередь таких записей.
+			var list: Array = rec if rec[0] is Array else [rec]
+			var kept: Array = []
+			for one in list:
+				if one is Array and (one as Array).size() >= 2:
+					kept.append([int(one[0]), int(one[1])])
+			if not kept.is_empty():
+				workers_waiting[int(uid)] = kept
 	# Хозяйство с прилавком: файл до прилавка — с нуля.
 	farm = {}
 	var farms = d.get("farm", {})

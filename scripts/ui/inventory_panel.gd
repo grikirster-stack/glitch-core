@@ -66,6 +66,8 @@ const C_TEXT: Color = Color(0.92, 0.95, 1.0)
 const C_DIM: Color = Color(0.62, 0.67, 0.76)
 ## Строка «что это и зачем» про предмет: тёплая, чтобы не сливалась с подсказками клавиш.
 const C_ABOUT: Color = Color(0.97, 0.92, 0.76)
+## Куда идти за шагами «как пользоваться» (ItemNotes.HOWTO): карточка предмета в журнале.
+const HOWTO_POINTER: String = "Как пользоваться — в журнале, вкладка «Находки»"
 const C_OK: Color = Color(0.45, 0.95, 0.55)
 const C_BAD: Color = Color(1.0, 0.5, 0.45)
 const C_WARN: Color = Color(1.0, 0.72, 0.35)
@@ -406,7 +408,12 @@ func _mark_rect() -> Rect2:
 		Lay.WIDE:
 			return Rect2(o + Vector2(_panel_size().x - 272.0 - MARK_W, 6), Vector2(MARK_W, 44))
 		Lay.TALL:
+			# Ящику запроса метка базы ни к чему: на её месте — ряд «что носить».
+			if _asks_on():
+				return Rect2()
 			return Rect2(o + Vector2(16, _chest_end_y() + 8.0), Vector2(_panel_size().x - 32.0, 44.0 if UI.touch_on else 30.0))
+	if _asks_on():
+		return Rect2()
 	# Под «Забрать/Сложить». Сетка инвентаря ниже.
 	return Rect2(o + Vector2(16, _chest_end_y() + 26.0), Vector2(_chest_w(), 22))
 
@@ -415,10 +422,46 @@ func _mark_rect() -> Rect2:
 const MARK_W: float = 230.0
 
 
+# ---- Ящик запроса: что носить червю
+
+## Открыт ящик запроса: под его ячейками — ряд «что носить» (RequestBox.asks).
+func _asks_on() -> bool:
+	return chest != null and chest is RequestBox
+
+
+## Шаг ряда «что носить»: у пальца — крупная ячейка, с мышью — поменьше.
+func _ask_step() -> float:
+	return float(TOUCH_CELL) if UI.touch_on or lay() != Lay.DESK else 34.0
+
+
+## Верх ячеек ряда (в окне): под сеткой сундука и кнопками, подпись ряда — на 6 px выше.
+func _asks_y() -> float:
+	match lay():
+		Lay.WIDE:
+			return _chest_end_y() + 24.0
+		Lay.TALL:
+			return _chest_end_y() + 28.0
+	return _chest_end_y() + 44.0
+
+
+func _asks_end_y() -> float:
+	return _asks_y() + _ask_step()
+
+
+## Ячейка вида груза k (WormPets.CARGO). Пустая — ящик запроса не открыт.
+func _ask_rect(k: int) -> Rect2:
+	if not _asks_on():
+		return Rect2()
+	var c: float = _ask_step()
+	return Rect2(_panel_pos() + Vector2(_chest_x() + float(k) * c, _asks_y()), Vector2(c - 4.0, c - 4.0))
+
+
 ## Низ блока сундука: ниже него — рюкзак (стоя) или рецепты (телефон лёжа).
 func _chest_block_end() -> float:
 	if chest == null:
 		return _chest_grid_y() - 8.0
+	if _asks_on() and lay() != Lay.DESK:
+		return _asks_end_y()
 	if lay() == Lay.TALL:
 		return _mark_rect().end.y - _panel_pos().y
 	return _chest_end_y()
@@ -497,8 +540,10 @@ func _inv_y() -> float:
 			return 70.0
 		Lay.TALL:
 			return 70.0 if chest == null else _chest_block_end() + 26.0
-	# ПК. Сундук открыт: «ВЫ» — под кнопкой метки, на 6 px выше сетки. Закрыт — под
-	# подсказкой про сундук (она 158 px от 78).
+	# ПК. Сундук открыт: «ВЫ» — под кнопкой метки (у ящика запроса — под рядом «что
+	# носить»), на 6 px выше сетки. Закрыт — под подсказкой про сундук (она 158 px от 78).
+	if _asks_on():
+		return _asks_end_y() + 26.0
 	if chest != null:
 		return _mark_rect().end.y - _panel_pos().y + 30.0
 	return 258.0 - _desk_up()
@@ -857,9 +902,48 @@ func _draw_chest(origin: Vector2) -> void:
 	var short: bool = _lay != Lay.DESK
 	_button(_take_all_rect(), "Забрать" if short else "Забрать всё", has_chest)
 	_button(_put_all_rect(), "Сложить" if short else "Сложить всё", has_pack)
-	_button(_mark_rect(), _mark_label(), _mark_enabled())
+	if _mark_rect().has_area():
+		_button(_mark_rect(), _mark_label(), _mark_enabled())
 	if UI.touch_on:
 		_button(_move_rect(), "переложить", _quick_latch)
+	if _asks_on():
+		_draw_asks(origin)
+
+
+## Подпись ряда «что носить» ящика запроса.
+const ASKS_CAPTION: String = "ЧТО НОСИТЬ ЧЕРВЮ — выбери груз"
+const C_ASK_ON: Color = Color(0.20, 0.17, 0.08, 0.96)
+const C_ASK_OFF: Color = Color(0.08, 0.09, 0.12, 0.92)
+
+
+## Ряд «что носить»: все виды груза червя. Выбранные — в золотой рамке с галочкой; тот, за
+## которым пойдёт следующий рейс, помечен уголком. Груз, на который червю не хватает
+## снаряжения, — тусклый, с замочком: тап по нему говорит, что для него нужно.
+func _draw_asks(origin: Vector2) -> void:
+	_tag = "chest"
+	var box: RequestBox = chest
+	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), ASKS_CAPTION, maxf(300.0, _chest_w()), UI.FONT["small"], C_CHEST)
+	for k in WormPets.CARGO.size():
+		var r: Rect2 = _ask_rect(k)
+		var on: bool = box.asked(k)
+		var locked: bool = not on and box.gear_missing_for(k) > 0
+		draw_rect(r, C_ASK_ON if on else C_ASK_OFF)
+		_icon(int(WormPets.CARGO[k][0]), r.grow(-4.0), Color(1, 1, 1, 0.35) if locked else Color(1, 1, 1, 1.0 if on else 0.8))
+		if locked:
+			_draw_lock(r)
+		draw_rect(r, C_CHEST if on else Color(1, 1, 1, 0.16), false, 2.0 if on else 1.0)
+		if on:
+			# Галочка в правом нижнем углу.
+			var c: Vector2 = (r.end - Vector2(11.0, 10.0)).round()
+			draw_rect(Rect2(c, Vector2(9.0, 8.0)), Color(0.05, 0.06, 0.08, 0.85))
+			draw_rect(Rect2(c + Vector2(1, 4), Vector2(2, 2)), C_OK)
+			draw_rect(Rect2(c + Vector2(3, 5), Vector2(2, 2)), C_OK)
+			draw_rect(Rect2(c + Vector2(5, 3), Vector2(2, 2)), C_OK)
+			draw_rect(Rect2(c + Vector2(6, 1), Vector2(2, 2)), C_OK)
+			if box.ask_count() > 1 and k == posmod(box.dir, WormPets.CARGO.size()):
+				# Следующий рейс — за этим грузом: уголок слева сверху.
+				draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(6, 2)), C_CHEST)
+				draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(2, 6)), C_CHEST)
 
 
 ## Запертая ячейка («Большой рюкзак»): тёмная, с замочком. Что там лежит (старое
@@ -1230,6 +1314,10 @@ func _hover_target() -> Dictionary:
 			return {"kind": "mark"}
 		if _move_rect().has_point(p):
 			return {"kind": "move"}
+		if _asks_on():
+			for k in WormPets.CARGO.size():
+				if _ask_rect(k).has_point(p):
+					return {"kind": "ask", "i": k}
 	if _inspect_rect().has_point(p):
 		return {"kind": "inspect"}
 	if _close_rect().has_point(p):
@@ -1277,6 +1365,8 @@ func _tooltip_for(t: Dictionary) -> Array:
 				else:
 					out.append(_line("Shift+ЛКМ — переложить в хотбар", C_HEAD))
 				out.append(_line("ЛКМ — взять в руку, ПКМ — взять половину", C_DIM))
+		"ask":
+			out = _ask_tooltip(int(t["i"]))
 		"take_all":
 			out.append(_line("Переложить всё из сундука в инвентарь (что влезет).", C_TEXT))
 		"put_all":
@@ -1298,6 +1388,31 @@ func _line(t: String, c: Color, icon: int = IDs.I.NONE) -> Dictionary:
 	return {"t": t, "c": c, "icon": icon}
 
 
+## Подсказка ячейки «что носить»: груз, сколько червь принесёт за рейс — или чего ему не
+## хватает, — и что сделает нажатие.
+func _ask_tooltip(k: int) -> Array:
+	var out: Array = []
+	if not _asks_on() or k < 0 or k >= WormPets.CARGO.size():
+		return out
+	var box: RequestBox = chest
+	var id: int = int(WormPets.CARGO[k][0])
+	out.append(_line(DB.item_name(id), C_TEXT, id))
+	var need: int = box.gear_missing_for(k)
+	var home: WormBurrow = WormPets.burrow_of(box)
+	if need > 0:
+		out.append(_line("Нужен %s: надень на червя (E у норы)" % WormPets.gear_name(need).to_lower(), C_WARN))
+	elif home != null and home.has_worm:
+		out.append(_line("%s принесёт за рейс %d" % [home.worm_name(), home.load_of(id, false)], C_ABOUT))
+	else:
+		out.append(_line("Червь из норы рядом будет носить это сюда", C_ABOUT))
+	var act: String = "Тап" if UI.touch_on else "Клик"
+	if box.asked(k):
+		out.append(_line("Выбрано. %s — снять%s" % [act, "" if box.ask_count() > 1 else " (один груз остаётся всегда)"], C_HEAD))
+	elif need == 0:
+		out.append(_line("%s — пусть носит и это. Выбрано несколько — носит по очереди" % act, C_HEAD))
+	return out
+
+
 ## Подсказка рецепта: что получится, где и за сколько, что нужно и почему нельзя.
 ## Строки «что это и зачем» и «где взять» про предмет (ItemNotes) — для подсказки ячейки.
 func _about_lines(id: int) -> Array:
@@ -1308,6 +1423,9 @@ func _about_lines(id: int) -> Array:
 	var where: String = ItemNotes.source(id)
 	if where != "":
 		out.append(_line("Где взять: %s" % where, C_DIM))
+	# У вещей с шагами «как пользоваться» подсказка зовёт в журнал: сами шаги сюда не влезут.
+	if ItemNotes.has_howto(id):
+		out.append(_line(HOWTO_POINTER, C_DIM))
 	return out
 
 
@@ -1347,6 +1465,8 @@ func _inspect_anchor() -> Vector2:
 		return _inv_slot_rect(int(_inspect["i"])).get_center()
 	if kind == "chest" and _inspect.has("i"):
 		return _chest_slot_rect(int(_inspect["i"])).get_center()
+	if kind == "ask" and _inspect.has("i"):
+		return _ask_rect(int(_inspect["i"])).get_center()
 	if kind == "recipe":
 		return _list_rect().get_center()
 	return _inspect_rect().get_center()
@@ -1575,6 +1695,15 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 			mark_base()
 			queue_redraw()
 			return
+		if _asks_on() and not right:
+			for k in WormPets.CARGO.size():
+				if _ask_rect(k).has_point(pos):
+					if _arm_inspect("ask", k, right):
+						return
+					_quick_latch = false
+					pick_ask(k)
+					queue_redraw()
+					return
 		if _move_rect().has_point(pos) and not right:
 			_quick_latch = not _quick_latch
 			queue_redraw()
@@ -1684,6 +1813,30 @@ func mark_base() -> bool:
 	if player.has_method("request_base_mark"):
 		return player.request_base_mark(chest)
 	return false
+
+
+## Ряд «что носить»: выбрать или снять вид груза k. Хост меняет сам, клиент шлёт команду
+## (InvOp.NEURON, как у копилки). Что вышло — строкой обратной связи окна.
+func pick_ask(k: int) -> void:
+	if not _asks_on():
+		return
+	var box: RequestBox = chest
+	if Net.is_client():
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(box.cell), "act": RequestBox.ACT_ASK, "arg": k},
+				func(_ok: bool, said: String) -> void:
+					if said != "":
+						_feedback(said, C_OK if said.begins_with("Червь носит") else C_WARN)
+						queue_redraw())
+		return
+	var said: String = box.toggle_ask(k)
+	if said == "":
+		return
+	var fine: bool = said.begins_with("Червь носит")
+	if fine:
+		Sfx.play("pickup", -12.0)
+	else:
+		Sfx.play("power", -14.0, 0.7)
+	_feedback(said, C_OK if fine else C_WARN)
 
 
 func put_all() -> int:

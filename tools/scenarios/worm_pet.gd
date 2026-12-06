@@ -166,8 +166,8 @@ func _work() -> void:
 	ok("подсказка ящика говорит, что носить", String(UI.hud.hint_text).contains("медная руда"), "«%s»" % UI.hud.hint_text)
 	# Телефон режет подсказку по « · » и прячет «ПКМ»: у ящика для него своя фраза.
 	var phone: String = String(UI.hud._touch_hint(box.touch_hint()))
-	ok("телефону ящик называет образец и как его сменить", phone == box.touch_hint() and phone.contains("медная руда")
-			and phone.contains("«Строить»"), "«%s»" % phone)
+	ok("телефону ящик называет груз и где его выбрать — в окне ящика", phone == box.touch_hint() and phone.contains("медная руда")
+			and phone.contains("выбери груз в окне"), "«%s»" % phone)
 	left = await wait_until(func() -> bool: return home.state == WormBurrow.St.AWAY, Balance.PET_REST + 3.0)
 	home._timer = 0.2
 	back = await wait_until(func() -> bool: return home.state == WormBurrow.St.HOME, 2.0)

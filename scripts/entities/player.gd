@@ -1532,7 +1532,7 @@ func _handle_input(dt: float) -> void:
 	# клетку прошлого кадра (рычаг над нейроном открывал окно нейрона, лежанка под
 	# огоньком — огонёк). Дальше по кадру building_cell ставится так же.
 	if house == null and not _ui_blocking():
-		building_cell = World.world_to_cell(_mouse_pos())
+		building_cell = _aim_cell(_mouse_pos())
 	_local_interaction_input()
 	_critter_input()
 	_talk_input()
@@ -1566,7 +1566,10 @@ func _handle_input(dt: float) -> void:
 
 	var mouse: Vector2 = _mouse_pos()
 	var cell: Vector2i = World.world_to_cell(mouse)
-	building_cell = cell
+	# Клетка «про что речь»: под курсором, а если он на работнике — его рабочее место.
+	# Ставят и копают по-прежнему в клетку под курсором (cell).
+	var grab: Vector2i = _aim_cell(mouse)
+	building_cell = grab
 
 	# Карточка цели и плашки HUD не ловят мышь (опрос кнопки идёт мимо GUI).
 	# Клик по ним не копает, не бьёт и не ставит клетку мира под курсором.
@@ -1611,7 +1614,7 @@ func _handle_input(dt: float) -> void:
 		else:
 			mining_progress = 0.0
 			if in_reach and first_press:
-				_tip_pickup(cell)
+				_tip_pickup(grab)
 			# Пустая рука по воздуху с обшивкой — снять фон, один раз на нажатие.
 			if in_reach and first_press and inv.selected_stack().is_empty():
 				_break_sheath(cell)
@@ -1643,7 +1646,7 @@ func _handle_input(dt: float) -> void:
 	# Бит 12 пакета ввода (KEY_BITS): у клиента LAN то же нажатие доходит до прокси.
 	var x_down: bool = _key(KEY_X)
 	if x_down and not _x_prev and in_reach:
-		_try_pickup(cell)
+		_try_pickup(grab)
 	_x_prev = x_down
 
 	# E — взаимодействие
@@ -1661,6 +1664,18 @@ func _handle_input(dt: float) -> void:
 	if v_down and not _v_prev:
 		_toggle_hide()
 	_v_prev = v_down
+
+
+## Клетка, на которую наведён курсор (или палец): клетка мира под ним — а если он на
+## работнике, что стоит у своего рабочего места, то клетка этого места. Котик крупнее и
+## заметнее самой удочки или корзины; раньше курсор на нём был «на пустом месте», и ни
+## подсказки, ни забора не было («на телефоне непонятно, как забрать удочку», декабрь 2026).
+func _aim_cell(at: Vector2) -> Vector2i:
+	var c: Vector2i = World.world_to_cell(at)
+	if World.machines.has(c):
+		return c
+	var place: Workplace = Workers.place_by_worker(at)
+	return place.cell if place != null else c
 
 
 # ------------------------------------------------- ШОВ ТЕСТОВОГО ВВОДА
@@ -2138,6 +2153,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			return
 		if fresh:
 			turnable.turn()
+			# Поворот, у которого есть смысл словами (ящик запроса: что теперь носит червь —
+			# или почему не понесёт), говорит о себе сам. Считает тот, кто считает мир.
+			if Net.is_authority() and turnable.has_method("turned_note"):
+				for line in turnable.turned_note(self):
+					_notify(String(line), Color(0.85, 0.92, 1.0), MachineBase.machine_item_id(String(turnable.kind)))
 		_sfx_here("place", -14.0, 1.3)
 		return
 	var stack: ItemStack = inv.selected_stack()
@@ -3403,6 +3423,15 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_BEACON:
 			# Удержание у ядра — только запуск. Разбор ниже не трогает ядро:
 			# порог разбора 0.9 с, запуск копится 3 с. Причина — один тост.
+			# Дуг не хватает — запускать нечего: E сразу говорит, какая дуга следующая и как
+			# её зажечь. Раньше короткое E молчало, а после трёх секунд ядро только перечисляло
+			# цвета («долго не мог понять, как включить ядро на полную», декабрь 2026).
+			if not Game.in_mission() and Net.is_authority() and Game.core_placed() and not Game.relay_active \
+					and Game.core_next_arc() >= 0:
+				if fresh:
+					_notify(Game.core_arc_help(), Game.RELAY_COLOR, IDs.I.RAINBOW_CORE)
+				_e_used = true
+				return
 			task_progress += dt / 3.0
 			if task_progress >= 1.0:
 				task_progress = 0.0
@@ -3500,11 +3529,14 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_LOAD:
 			# Станок — закинуть предмет из хотбара.
 			var sel: ItemStack = inv.selected_stack()
+			# Имя — до того, как стопка уйдёт из лапы: у опустевшей ячейки предмета уже нет,
+			# и строка выходила «Загружено: —».
+			var load_name: String = DB.item_name(sel.id)
 			var left: int = tg["node"].receive_item(sel.id, sel.count)
 			if left < sel.count:
 				inv.remove_at(inv.selected, sel.count - left)
 				_sfx_here("place", -12.0)
-				_notify("Загружено: %s" % DB.item_name(sel.id), Color(0.7, 0.9, 1.0))
+				_notify("Загружено: %s" % load_name, Color(0.7, 0.9, 1.0))
 	# Разбор постройки (DISMANTLE): удержание E с пустой рукой снимает машину и
 	# возвращает её предмет в инвентарь. Отпустил раньше — ничего не разобрано.
 	var dm: MachineBase = _dismantle_node(tg, kind)

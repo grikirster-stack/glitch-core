@@ -59,8 +59,10 @@ func run() -> void:
 	hold(KEY_2)
 	await wait(0.4)
 	release(KEY_2)
-	ok("уголь в руке — подсказка «забрать», топка остаётся на [E]",
-			hud.hint_text == HUD.HINT_PICKUP_BURNER, "«%s»" % hud.hint_text)
+	# С топливом в лапе плашка говорит, что сделает E, а забор — хвостом: раньше она
+	# оставалась «[X] — забрать горелку · [E] — рубильник», хотя E с углём топит.
+	ok("уголь в руке — [E] топит горелку, забор [X] — хвостом",
+			hud.hint_text == HUD.HINT_BURNER_FUEL_PICK, "«%s»" % hud.hint_text)
 	hold(KEY_E)
 	await wait(0.3)
 	release(KEY_E)

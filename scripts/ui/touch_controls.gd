@@ -1089,6 +1089,18 @@ func _update_aim(p: Player) -> void:
 	# рамку. Трата — на отпускании, один раз (Player._place_cd и fresh).
 	if build_mode and _world_spent and _world_ghost <= 0:
 		return
+	# Палец на работнике, что стоит у своего места, — тап по его месту: герой подскажет, чем
+	# его забрать, а плашка заговорит о нём (Player._aim_cell). Котик заметнее удочки, и тап по
+	# нему раньше не делал ничего — или копал пол под ним. С блоком или постройкой в лапе в
+	# режиме «строить» клетка под котиком застраивается, как и раньше.
+	var hand: ItemStack = p.inv.selected_stack()
+	var building: bool = build_mode and not hand.is_empty() and DB.item_place(hand.id) != ""
+	if not building and not World.machines.has(World.world_to_cell(tap)):
+		var by_cat: Workplace = Workers.place_by_worker(tap)
+		if by_cat != null:
+			if _world_fresh > 0 and _in_reach(p.global_position, by_cat.cell):
+				p._tip_pickup(by_cat.cell)
+			return
 	# Тап по миру копает или ставит. Свою машину он не забирает: забор —
 	# тап по плашке «Забрать» в нижней трети, не по клетке машины.
 	var t: Dictionary = place_target(p, tap) if build_mode else dig_target(p, tap, _world_loose)

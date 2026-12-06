@@ -42,6 +42,39 @@ func place_name() -> String:
 	return "верстак"
 
 
+## Верстаку нужен сундук рядом: мастер берёт припасы из всех сундуков и ящиков запроса не
+## дальше WORK_CHEST_CELLS клеток, а готовое кладёт в ближний сундук, где есть место.
+func setup_problem() -> String:
+	return "поставь сундук рядом" if linked_chest() == null else ""
+
+
+## Откуда мастер берёт припасы: сундуки рядом и ящики запроса (в них — груз червя).
+func stores() -> Array:
+	return chests_near(cell, true)
+
+
+## Сколько предмета id во всех хранилищах рядом.
+func _count_near(id: int) -> int:
+	var n: int = 0
+	for m in stores():
+		n += _count_in(m, id)
+	return n
+
+
+## Взять n предметов id из хранилищ рядом, ближние первыми.
+func _take_near(id: int, n: int) -> void:
+	var left: int = n
+	for m in stores():
+		if left <= 0:
+			break
+		var have: int = mini(left, _count_in(m, id))
+		if have <= 0:
+			continue
+		_take_from(m, id, have)
+		InvOps.chest_changed(m)
+		left -= have
+
+
 # ------------------------------------------------------------------ ОБРАЗЕЦ
 
 ## Рецепт предмета id, если hero умеет делать его лапками ({} — нет).
@@ -101,34 +134,40 @@ func interact(p) -> void:
 
 # ------------------------------------------------------------------ РАБОТА
 
-func _start_trip() -> void:
+## Дело есть, когда показан образец, в хранилищах рядом хватает припасов, а в сундуке есть
+## место под готовое. Заодно запоминает, чего не хватает (missing) — для подсказки.
+func work_why() -> int:
 	missing = IDs.I.NONE
 	if sample == IDs.I.NONE:
-		_go(St.IDLE, Why.NO_TARGET)
-		return
+		return Why.NO_TARGET
 	var r: Dictionary = recipe_for(sample, null)
 	if r.is_empty():
-		sample = IDs.I.NONE
-		_go(St.IDLE, Why.NO_TARGET)
-		return
-	var chest: Chest = linked_chest()
-	if chest == null:
-		_go(St.IDLE, Why.NO_CHEST)
-		return
+		return Why.NO_TARGET
+	if linked_chest() == null:
+		return Why.NO_CHEST
 	for k in r["in"].keys():
-		if _count_in(chest, int(k)) < int(r["in"][k]):
+		if _count_near(int(k)) < int(r["in"][k]):
 			missing = int(k)
-			_go(St.IDLE, Why.NOTHING)
-			return
-	if not chest_room(chest, sample):
-		_go(St.IDLE, Why.CHEST_FULL)
+			return Why.NOTHING
+	if chest_for(sample) == null:
+		return Why.CHEST_FULL
+	return Why.NONE
+
+
+func _start_trip() -> void:
+	var w: int = work_why()
+	if w != Why.NONE:
+		# Образец, который больше не сделать лапками, снимается.
+		if sample != IDs.I.NONE and recipe_for(sample, null).is_empty():
+			sample = IDs.I.NONE
+		_go(St.IDLE, w)
 		return
+	var r: Dictionary = recipe_for(sample, null)
 	_taken = {}
 	for k in r["in"].keys():
-		_take_from(chest, int(k), int(r["in"][k]))
+		_take_near(int(k), int(r["in"][k]))
 		_taken[int(k)] = int(r["in"][k])
 	_making = int(r["amount"])
-	InvOps.chest_changed(chest)
 	trip_cells = Vector2i.ZERO
 	_leave(Balance.BENCH_EVERY)
 
@@ -155,15 +194,12 @@ func _midway() -> void:
 	_sound("pickup", -16.0, 0.8)
 
 
-## Вещь готова: в сундук рядом; сундук сняли или он полон — на землю у верстака.
+## Вещь готова: в сундуки рядом, ближние первыми; сундуки сняли или они полны — на землю
+## у верстака.
 func _finish_trip() -> void:
 	if _making <= 0:
 		return
-	var left: int = _making
-	var chest: Chest = linked_chest()
-	if chest != null:
-		left = stow(chest, sample, _making)
-		InvOps.chest_changed(chest)
+	var left: int = stow_near(sample, _making)
 	if left > 0:
 		ItemEntity.drop(sample, left, global_position + Vector2(0.0, -6.0))
 	_count(_making)
@@ -197,11 +233,29 @@ func _work_text() -> String:
 	return "делает: %s" % DB.item_name(sample).to_lower() if sample != IDs.I.NONE else "работает"
 
 
+func stand_at() -> Vector2:
+	return Vector2(-15.0, 8.0)
+
+
+func _still() -> bool:
+	return true
+
+
+func why_short() -> String:
+	if state == St.IDLE and why == Why.NO_TARGET:
+		return "нет образца"
+	if state == St.IDLE and why == Why.NOTHING:
+		return "нет припасов"
+	return super()
+
+
 func status_line() -> String:
 	if worker <= 0:
 		var tail: String = "Образец — %s." % DB.item_name(sample) if sample != IDs.I.NONE \
 				else "Образец покажи заранее: E с вещью в лапе."
-		return "Верстак: место свободно. Ночью расколдуй котика-ниндзя — он останется мастером. %s" % tail
+		var miss: String = setup_problem()
+		return "Верстак: место свободно. Ночью расколдуй котика-ниндзя — он останется мастером. %s%s" % [tail,
+				(" А пока: %s." % miss) if miss != "" else ""]
 	if (state == St.WORK or why == Why.NONE) and sample != IDs.I.NONE:
 		return "%s делает: %s (нужно: %s). За смену: %d." % [worker_name(), DB.item_name(sample).to_lower(),
 				needs_text(recipe_for(sample, null)), moved]
@@ -215,7 +269,10 @@ func logic_hint() -> String:
 	if shown != IDs.I.NONE and shown != sample and (owner_uid < 0 or mine(me)) and not recipe_for(shown, me).is_empty():
 		return "[E] — образец: %s" % DB.item_name(shown).to_lower()
 	if worker <= 0:
-		return "Верстак ждёт котика-ниндзя" if sample != IDs.I.NONE else "[E] с вещью в лапе — показать образец"
+		if sample == IDs.I.NONE:
+			return "[E] с вещью в лапе — показать образец"
+		var miss: String = setup_problem()
+		return "Верстак: %s" % miss if miss != "" else "Верстак ждёт котика-ниндзя"
 	if state == St.IDLE and why == Why.NO_TARGET:
 		return "[E] с вещью в лапе — показать образец"
 	# Имя мастера в плашку с названием вещи не влезает: его видно на табличке над котиком.
@@ -251,8 +308,13 @@ func _draw() -> void:
 	if has_meta("icon"):
 		return
 	# Мастер стоит слева от верстака лицом к нему; за работой покачивается — стучит молотком.
+	# Пока идёт сюда с прежнего места — на дороге (worker_spot).
 	var bob: float = roundf(absf(sin(_t * 9.0))) if state == St.WORK else 0.0
-	_draw_worker(Vector2(-15.0, 8.0 - bob), 1, Color(0, 0, 0, 0), false, true)
+	if state == St.COME:
+		var spot: Dictionary = worker_spot()
+		_draw_worker(spot["at"], int(spot["face"]))
+	else:
+		_draw_worker(Vector2(-15.0, 8.0 - bob), 1, Color(0, 0, 0, 0), false, true)
 	if state == St.WORK and worker > 0 and PixelCanvas.can_draw():
 		# Молоток над столешницей: вверх — вниз.
 		var hy: float = -8.0 + bob * 4.0

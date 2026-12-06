@@ -4,7 +4,12 @@ extends RefCounted
 ## работать, если у того, кто его расколдовал, есть свободное рабочее место — корзина
 ## или тележка. Работу задаёт постройка: никаких окон с расписанием. Работник живёт в
 ## постройке (Workplace): она считает таймер, носит предметы и сама рисует котика —
-## как нора рисует червя. Ни поиска пути, ни мобов, ни строки в сети.
+## как нора рисует червя. Мобов и строки в сети нет; ходит он по дороге (WorkerPath).
+##
+## Работу работники берут сами (reassign): у места нет дела — котик уходит на свободное
+## место хозяина, где дело есть; место, где дело заждалось, забирает работника у занятого
+## после ходки. Раньше котик был привязан к месту, у которого его расколдовали: «два кота
+## стоят и ничего не делают, хотя я рядом поставил удочку» (плейтест, декабрь 2026).
 ##
 ## Зарплата — рыбка за смену из копилки рядом (FishPail). Нет рыбки — работник отдыхает
 ## и не уходит. Ночью работники спят.
@@ -24,6 +29,8 @@ const APRONS: Array[Color] = [Color("#E8954A"), Color("#5CC870"), Color("#4A90E8
 const NAME_FONT: int = 8
 const C_NAME_BG: Color = Color(0.13, 0.10, 0.13, 0.88)
 const C_NAME: Color = Color(1.0, 0.97, 0.86)
+## Подпись «чего ждёт» над именем работника: жёлтая, как значок «?».
+const C_NOTE: Color = Color(1.0, 0.86, 0.4)
 
 ## Почему расколдованный котик не остался (строки герою).
 const NOTE_NO_PLACE: String = "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
@@ -65,6 +72,15 @@ static func draw_name(canvas: CanvasItem, at: Vector2, text: String) -> void:
 	canvas.draw_string(font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT, C_NAME)
 
 
+## Подпись над табличкой имени: чего ждёт работник («нет сундука», «жду рыбку»).
+static func draw_note(canvas: CanvasItem, at: Vector2, text: String) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var w: float = ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT).x)
+	var x: float = roundf(at.x - w * 0.5)
+	canvas.draw_rect(Rect2(x - 2.0, at.y - 8.0, w + 4.0, 10.0), C_NAME_BG)
+	canvas.draw_string(font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT, C_NOTE)
+
+
 ## Все рабочие места мира.
 static func places() -> Array:
 	var out: Array = []
@@ -89,6 +105,130 @@ static func count_world() -> int:
 		if (m as Workplace).worker > 0:
 			n += 1
 	return n
+
+
+## Рабочее место, чей работник стоит под точкой мира at (ждёт, отдыхает, спит у места).
+## null — под точкой никого. Котик крупнее и заметнее самой удочки или корзины: курсор и
+## палец на нём — это «про его место» (подсказка, E, забор). Смотрим только места в клетках
+## вокруг точки: работник стоит не дальше клетки от своего места.
+static func place_by_worker(at: Vector2) -> Workplace:
+	var c: Vector2i = World.world_to_cell(at)
+	for dy in range(-1, 3):
+		for dx in range(-1, 2):
+			var m = World.machines.get(c + Vector2i(dx, dy))
+			if m is Workplace and is_instance_valid(m) and not m.is_queued_for_deletion() \
+					and (m as Workplace).worker_box().has_point(at):
+				return m
+	return null
+
+
+# ------------------------------------------------------------------ РАБОТА САМА НАХОДИТ РАБОТНИКА
+
+## Сколько работников у хозяина места place ходит туда, где есть дело (без сторожей). Хозяина
+## сравниваем по записи места: у клиента в ней метка хоста, и у всех его мест она одна.
+static func pool_size(place: Workplace) -> int:
+	if place == null or place.owner_uid < 0:
+		return 0
+	var n: int = 0
+	for m in places():
+		var w: Workplace = m
+		if w.worker > 0 and w.owner_uid == place.owner_uid and w.joins_pool():
+			n += 1
+	return n
+
+
+## Свободные места того же хозяина, куда может уйти работник места from: не дальше
+## WORKER_SWITCH_CELLS клеток, без сторожевых постов.
+static func _open_places(from: Workplace) -> Array:
+	var out: Array = []
+	for m in places():
+		var w: Workplace = m
+		if w == from or w.worker > 0 or w.owner_uid != from.owner_uid or not w.joins_pool() or w._destroyed:
+			continue
+		var dc: Vector2i = w.cell - from.cell
+		if maxi(absi(dc.x), absi(dc.y)) <= Balance.WORKER_SWITCH_CELLS:
+			out.append(w)
+	return out
+
+
+## Работник места from уходит туда, где есть дело (хост). min_wait — сколько секунд дело на
+## свободном месте должно прождать: 0 — у from дела нет, годится любое место с делом;
+## WORKER_FAIR_WAIT — у from дело есть, но другое место заждалось. Из подходящих — то, что
+## ждёт дольше, среди равных — ближнее. true — ушёл.
+static func reassign(from: Workplace, min_wait: float) -> bool:
+	if not Net.is_authority() or from == null or from.worker <= 0 or from.owner_uid < 0 or not from.joins_pool():
+		return false
+	var best: Workplace = null
+	var best_score: float = -INF
+	for m in _open_places(from):
+		var w: Workplace = m
+		if w.want_time() < min_wait or w.work_why() != Workplace.Why.NONE:
+			continue
+		var dc: Vector2i = w.cell - from.cell
+		var score: float = w.want_time() * 100.0 - float(absi(dc.x) + absi(dc.y))
+		if score > best_score:
+			best_score = score
+			best = w
+	if best == null:
+		return false
+	var who: String = from.worker_name()
+	from.send_worker(best)
+	_teach_switch(best, who)
+	return true
+
+
+## Первый переход работника — слово хозяину, раз за игру: работники ходят за делом сами.
+static func _teach_switch(to: Workplace, who: String) -> void:
+	var hero: Node2D = to._owner_hero()
+	if hero == null or hero.has_meta("jobs_taught") or not hero.has_method("tell"):
+		return
+	hero.set_meta("jobs_taught", true)
+	hero.tell("%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего."
+			% [who, to.job_text()], Color(0.75, 1.0, 0.7))
+
+
+## Куда перейти работнику места from, которое снимают: свободное место хозяина рядом —
+## лучше то, где есть дело, иначе ближнее. null — некуда (сторож своего поста не меняет).
+static func spare_place(from: Workplace) -> Workplace:
+	if from == null or not from.joins_pool():
+		return null
+	var best: Workplace = null
+	var best_d: int = 1 << 30
+	for m in _open_places(from):
+		var w: Workplace = m
+		var dc: Vector2i = w.cell - from.cell
+		var d: int = absi(dc.x) + absi(dc.y) + (0 if w.work_why() == Workplace.Why.NONE else 1000)
+		if d < best_d:
+			best_d = d
+			best = w
+	return best
+
+
+## Работники снятых мест, которым некуда было перейти: очередь хозяина uid в
+## Game.workers_waiting — [[номер имени, оплаченная смена], …]. Раньше там помещался один:
+## снял два места подряд — второй работник затирал первого.
+static func waiting_of(uid: int) -> Array:
+	var list = Game.workers_waiting.get(uid)
+	return list if list is Array else []
+
+
+static func push_waiting(uid: int, name_i: int, paid: int) -> void:
+	var list: Array = waiting_of(uid).duplicate()
+	list.append([name_i, paid])
+	Game.workers_waiting[uid] = list
+
+
+## Первый из ждущих работников хозяина uid ([] — никто не ждёт).
+static func pop_waiting(uid: int) -> Array:
+	var list: Array = waiting_of(uid).duplicate()
+	if list.is_empty():
+		return []
+	var first: Array = list.pop_front()
+	if list.is_empty():
+		Game.workers_waiting.erase(uid)
+	else:
+		Game.workers_waiting[uid] = list
+	return first
 
 
 ## Ближайшее к точке свободное рабочее место героя (не дальше WORKER_HIRE_CELLS клеток).
@@ -117,7 +257,8 @@ static func hire(hero, at: Vector2) -> Dictionary:
 	if place == null:
 		res["text"] = _why_no_place(hero)
 		return res
-	if count_of(hero) >= limit_of(hero):
+	# Работники, что ждут новое место, тоже в счёт: иначе снял места — и нанял сверх предела.
+	if count_of(hero) + waiting_of(WormPets.uid_of(hero)).size() >= limit_of(hero):
 		res["text"] = _note_limit(hero)
 		return res
 	if count_world() >= Balance.WORKERS_PER_WORLD:
@@ -144,9 +285,8 @@ static func free_name(hero, seed: int) -> int:
 		var w: Workplace = m
 		if w.worker > 0 and w.is_owner(hero):
 			taken[w.worker - 1] = true
-	var waiting = Game.workers_waiting.get(WormPets.uid_of(hero))
-	if waiting is Array and not (waiting as Array).is_empty():
-		taken[posmod(int(waiting[0]), n)] = true
+	for rec in waiting_of(WormPets.uid_of(hero)):
+		taken[posmod(int(rec[0]), n)] = true
 	for k in n:
 		var i: int = posmod(seed + k, n)
 		if not taken.has(i):

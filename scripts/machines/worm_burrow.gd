@@ -64,6 +64,8 @@ var _call_t: float = 0.0
 var _t: float = 0.0
 var _pet_t: float = 0.0
 var _hungry_said: bool = false
+## Хост: о каком снаряжении (слой) хозяину уже сказано, пока червь ждёт. −1 — не говорили.
+var _gear_said: int = -1
 
 
 func _init() -> void:
@@ -135,6 +137,7 @@ func adopt(hero, seed: int) -> void:
 	boost = 0
 	cargo_id = IDs.I.NONE
 	_hungry_said = false
+	_gear_said = -1
 	_settle()
 	_pet_t = 1.6
 
@@ -152,6 +155,7 @@ func move_in(from: WormBurrow) -> void:
 	boost = from.boost
 	cargo_id = IDs.I.NONE
 	_hungry_said = false
+	_gear_said = -1
 	from.clear()
 	_settle()
 	_pet_t = 1.6
@@ -205,14 +209,36 @@ func _try_leave() -> void:
 	if box == null:
 		_go(St.WAIT, Why.NO_BOX)
 		return
-	var want: int = box.wanted()
-	var layer: int = WormPets.layer_of(want)
-	if layer > gear:
+	# Груз — из выбранных в ящике, по очереди: первый, что червю по зубам и влезет в ящик.
+	var want: int = IDs.I.NONE
+	var layer: int = 0
+	var no_gear: int = 0
+	var full: bool = false
+	for id in box.ask_ids():
+		var l: int = WormPets.layer_of(int(id))
+		if l > gear:
+			no_gear = l if no_gear == 0 else mini(no_gear, l)
+			continue
+		if not box.has_room(int(id), load_of(int(id), boost > 0)):
+			full = true
+			continue
+		want = int(id)
+		layer = l
+		break
+	if want == IDs.I.NONE and no_gear > 0 and not full:
 		_go(St.WAIT, Why.NO_GEAR)
+		# Один раз на образец: червь встал — хозяин должен знать почему и что делать. Раньше
+		# над норой появлялся только «?», а про зуб говорила подсказка, если подойти.
+		if _gear_said != no_gear:
+			_gear_said = no_gear
+			for line in gear_help_lines(no_gear):
+				_tell_owner(line, Color(1.0, 0.8, 0.6))
 		return
-	if not box.has_room(want, load_of(want, boost > 0)):
+	_gear_said = -1
+	if want == IDs.I.NONE:
 		_go(St.WAIT, Why.BOX_FULL)
 		return
+	box.set_current(want)
 	var feeder: WormFeeder = linked_feeder()
 	if feeder == null:
 		_go(St.WAIT, Why.NO_FEEDER)
@@ -269,6 +295,10 @@ func _come_back() -> void:
 		_tell_owner("%s подрос! Теперь носит больше%s." % [worm_name(),
 				(" и ему впору %s" % next) if next != "" else ""], Color(0.75, 1.0, 0.7))
 	cargo_id = IDs.I.NONE
+	# Выбрано несколько грузов — следующий рейс за следующим из них.
+	var box: RequestBox = linked_box()
+	if box != null:
+		box.advance()
 	_settle()
 	_sound("pickup", -8.0, 1.2)
 
@@ -360,6 +390,13 @@ func interact(p) -> void:
 		return
 	_pet_t = 1.2
 	_sound("cat_meow", -12.0, 1.6)
+	# Ждёт снаряжения: не одна строка «нужен каменный зуб», а что это и что делать сейчас.
+	if state == St.WAIT and why == Why.NO_GEAR:
+		var box: RequestBox = linked_box()
+		var layer: int = box.missing_gear() if box != null else 1
+		for line in gear_help_lines(maxi(1, layer)):
+			p.tell(line, Color(1.0, 0.85, 0.9))
+		return
 	p.tell(status_line(), Color(1.0, 0.85, 0.9))
 
 
@@ -419,6 +456,7 @@ func _equip(p) -> bool:
 		if back > 0:
 			ItemEntity.drop(WormPets.gear_item(gear), back, global_position + Vector2(0.0, -6.0))
 	gear = layer
+	_gear_said = -1
 	_pet_t = 1.6
 	_sound("place_machine", -8.0, 1.3)
 	queue_redraw()
@@ -434,6 +472,59 @@ static func _unlocked(layer: int) -> String:
 		if int(c[1]) == layer:
 			names.append(DB.item_name(int(c[0])).to_lower())
 	return ", ".join(names)
+
+
+## Образец червю не по зубам: почему и что делать — двумя короткими строками (длинная одна
+## не влезает в оповещение). Первая — про груз и что делать сейчас, вторая — про снаряжение:
+## сколько червю расти или из чего его сделать.
+func gear_help_lines(layer: int) -> PackedStringArray:
+	var tool_name: String = WormPets.gear_name(layer)
+	var out: PackedStringArray = PackedStringArray()
+	out.append("Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике запроса другой груз."
+			% [_unlocked(layer), tool_name.to_lower()])
+	var need: int = int(Balance.PET_GEAR_LEVEL[clampi(layer, 0, Balance.PET_GEAR_LEVEL.size() - 1)])
+	if level() < need:
+		var left: int = _trips_to_level(need)
+		out.append("%s впору червю %d-го уровня: %s подрастёт через %d %s." % [tool_name, need, worm_name(), left,
+				Lore._plural(left, PackedStringArray(["рейс", "рейса", "рейсов"]))])
+		return out
+	var recipe: Dictionary = ItemNotes.recipe_of(WormPets.gear_item(layer))
+	var parts: PackedStringArray = PackedStringArray()
+	for k in recipe.get("in", {}).keys():
+		var n: int = int(recipe["in"][k])
+		parts.append(DB.item_name(int(k)).to_lower() + (" ×%d" % n if n > 1 else ""))
+	out.append("%s уже дорос. %s делают лапками: %s. Чешуйку червь приносит каждый %d-й рейс. Надеть — E у норы."
+			% [worm_name(), tool_name, ", ".join(parts), Balance.PET_SCALE_EVERY])
+	return out
+
+
+## Сколько рейсов до уровня lv (0 — уже дорос).
+func _trips_to_level(lv: int) -> int:
+	var k: int = clampi(lv - 2, 0, Balance.PET_LEVEL_TRIPS.size() - 1)
+	return maxi(0, int(Balance.PET_LEVEL_TRIPS[k]) - trips) if lv >= 2 else 0
+
+
+## Хозяину о снаряжении слоя layer уже сказано (ящик запроса — при смене образца): нора не
+## повторяет то же, когда червь встаёт ждать.
+func gear_told(layer: int) -> void:
+	_gear_said = layer
+
+
+## Чего норе не хватает, чтобы червь пошёл в рейс, — одной фразой (её говорят новому
+## хозяину). Раньше после приручения всегда звучало «поставь рядом кормушку и ящик
+## запроса» — и когда они уже стояли.
+func setup_hint() -> String:
+	var feeder: WormFeeder = linked_feeder()
+	var box: RequestBox = linked_box()
+	if feeder == null and box == null:
+		return "Поставь рядом кормушку и ящик запроса."
+	if feeder == null:
+		return "Поставь рядом кормушку — не дальше %d клеток от норы." % Balance.PET_LINK_CELLS
+	if box == null:
+		return "Поставь рядом ящик запроса — не дальше %d клеток от норы." % Balance.PET_LINK_CELLS
+	if feeder.food() <= 0:
+		return "Положи лакомство в кормушку — и он пойдёт в рейс."
+	return "Кормушка и ящик запроса рядом — он уже собирается в рейс."
 
 
 ## Чешуйка в лапе у своей норы — следующее украшение. true — E занято этим.
@@ -480,7 +571,7 @@ func _why_text() -> String:
 			return "ящик запроса полон"
 		Why.NO_GEAR:
 			var box: RequestBox = linked_box()
-			var layer: int = WormPets.layer_of(box.wanted()) if box != null else 1
+			var layer: int = box.missing_gear() if box != null else 1
 			return "для этого образца нужен %s" % WormPets.gear_name(layer).to_lower()
 	return "кормушка пуста"
 

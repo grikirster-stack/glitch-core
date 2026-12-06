@@ -9,13 +9,19 @@ extends ScenarioBase
 ##    без имени и описания, но с подсказкой; закрытый рецепт состава не называет;
 ##  * тап по клетке выбирает предмет; на телефоне сетка листается, show_page(id) докручивает
 ##    её до предмета;
+##  * у вещей, которым одной строки мало (ядро, горелка, червь, рабочие места), в карточке
+##    найденного — шаги «как пользоваться» (ItemNotes.howto); у ненайденного их нет;
 ##  * четыре экрана (монитор 16:9 и 4:3, телефон лёжа, экран стоя): кнопки шапки, сетка и
-##    карточка — внутри окна и не налезают друг на друга; карточка КАЖДОГО предмета влезает
-##    целиком — и найденного (самая длинная), и ненайденного.
+##    карточка — внутри окна и не налезают друг на друга; карточка КАЖДОГО предмета читается
+##    целиком — и найденного (самая длинная), и ненайденного: влезает или листается до конца.
 
-## Холст и способ управления: [px холста, палец, подпись] — как в inventory_text_fit.
+## Холст и способ управления: [px холста, палец, подпись] — как в inventory_text_fit. Четвёртое
+## поле — «Размер интерфейса» (без него — как в профиле): на телефоне лёжа с крупным
+## интерфейсом карточке остаётся 362 × 314 px, и вещи с шагами «как пользоваться» в неё не
+## влезают — там карточка листается.
 const SCREENS: Array = [[Vector2(1280, 720), false, "монитор 16:9"], [Vector2(1280, 960), false, "монитор 4:3"],
-		[Vector2(1600, 720), true, "телефон лёжа"], [Vector2(1280, 2844), true, "экран стоя"]]
+		[Vector2(1600, 720), true, "телефон лёжа"], [Vector2(1280, 2844), true, "экран стоя"],
+		[Vector2(1600, 720), true, "телефон лёжа, интерфейс ×2", 2.0]]
 
 var journal: JournalPanel = null
 
@@ -66,6 +72,20 @@ func run() -> void:
 	var door: String = _card_text(IDs.I.DOOR)
 	ok("дверь: открытый рецепт назван составом", door.contains("Сделай лапками: бревно ×3"), door)
 
+	# Шаги «как пользоваться»: у найденного — под описанием, у ненайденного их нет.
+	player.inv.add(IDs.I.BURNER, 1)
+	await wait(0.1)
+	var burner: String = _card_text(IDs.I.BURNER)
+	var steps: PackedStringArray = ItemNotes.howto(IDs.I.BURNER)
+	ok("горелка найдена: в карточке шаги «как пользоваться» с числами из баланса", journal.find_seen(IDs.I.BURNER)
+			and steps.size() >= 3 and burner.contains(JournalPanel.HOWTO_HEAD) and burner.contains("1. " + steps[0])
+			and burner.contains("%d штук" % Burner.FUEL_MAX) and not burner.contains("{")
+			and burner.find(JournalPanel.HOWTO_HEAD) < burner.find("ГДЕ ВЗЯТЬ"), burner)
+	ok("нора червя ещё не найдена: шагов в карточке нет", not journal.find_seen(IDs.I.WORM_BURROW)
+			and not _card_text(IDs.I.WORM_BURROW).contains(JournalPanel.HOWTO_HEAD))
+	ok("у лампы шагов нет: ей хватает одной строки", not ItemNotes.has_howto(IDs.I.LAMP)
+			and not _card_text(IDs.I.LAMP).contains(JournalPanel.HOWTO_HEAD))
+
 	# Тап по клетке выбирает предмет.
 	var k: int = all.find(IDs.I.LAMP)
 	journal._click(journal.find_rect(k).get_center())
@@ -81,15 +101,18 @@ func run() -> void:
 	finish()
 
 
-## Четыре экрана: геометрия страницы и карточки всех предметов.
+## Экраны SCREENS: геометрия страницы и карточки всех предметов.
 func _screens(all: Array) -> void:
 	var touch0: bool = UI.touch_on
+	var scale0: float = UI.ui_scale
 	var seen_keep: Dictionary = player.inv.seen_items.duplicate()
 	var fails: Array = []
 	var scrolled: bool = false
+	var card_scrolled: int = 0
 	for screen in SCREENS:
 		UI.touch_on = bool(screen[1])
 		UI.force_canvas = screen[0]
+		UI.set_ui_scale(float(screen[3]) if (screen as Array).size() > 3 else scale0, false)
 		journal.open()
 		journal.show_page(JournalPanel.PAGE_FINDS)
 		journal.finds_scroll = 0
@@ -134,7 +157,8 @@ func _screens(all: Array) -> void:
 			journal._scroll_at(grid.get_center(), -journal._finds_max_scroll())
 			if not journal.find_rect(0).has_area():
 				fails.append("%s: сетка не листается обратно" % label)
-		# Карточка каждого предмета влезает целиком: ненайденного и найденного.
+		# Карточка каждого предмета читается целиком: ненайденного и найденного. Длинная
+		# (с шагами «как пользоваться») листается: над карточкой — она, над сеткой — сетка.
 		for pass_seen in [false, true]:
 			player.inv.seen_items = {}
 			if pass_seen:
@@ -142,18 +166,55 @@ func _screens(all: Array) -> void:
 					player.inv.seen_items[int(id)] = true
 			for id in all:
 				journal.finds_sel = int(id)
-				if not bool(journal.find_card(int(id))["fits"]):
-					fails.append("%s: карточка «%s» (%s) не влезла" % [label, DB.item_name(int(id)),
-							"найден" if pass_seen else "не найден"])
+				var laid: Dictionary = journal.find_card(int(id))
+				var who: String = "%s: карточка «%s» (%s)" % [label, DB.item_name(int(id)),
+						"найден" if pass_seen else "не найден"]
+				if not bool(laid["fits"]):
+					fails.append("%s не влезла и не листается до конца" % who)
+				if int(laid["max"]) <= 0:
+					continue
+				card_scrolled += 1
+				var lines: Array = journal.find_lines(int(id))
+				if bool(laid["up"]) or not bool(laid["down"]) or (laid["rows"] as Array).is_empty() \
+						or String(laid["rows"][0]["text"]) != String(lines[1][0]):
+					fails.append("%s: открыта не с начала" % who)
+				var grid_at: int = journal.finds_scroll
+				journal._scroll_at(card_rect_center(), int(laid["max"]) + 3)
+				var tail: Dictionary = journal.find_card(int(id))
+				var last: Array = tail["rows"]
+				if bool(tail["down"]) or not bool(tail["up"]) or last.is_empty() \
+						or String(last[last.size() - 1]["text"]) != String(lines[lines.size() - 1][0]):
+					fails.append("%s: не листается до последней строки" % who)
+				if journal.finds_scroll != grid_at:
+					fails.append("%s: вместе с карточкой поехала сетка" % who)
+				var lh: float = journal._line_h()
+				for row in last:
+					if float(row["y"]) + float(int(row["rows"]) - 1) * lh > float(tail["note_y"]) - lh + 0.5:
+						fails.append("%s: строка налезла на пометку «листай»" % who)
+				journal._scroll_at(card_rect_center(), -(int(laid["max"]) + 3))
+				if journal.finds_card_scroll != 0:
+					fails.append("%s: не листается обратно" % who)
 		player.inv.seen_items = seen_keep.duplicate()
 	UI.force_canvas = Vector2.ZERO
 	UI.touch_on = touch0
+	UI.set_ui_scale(scale0, false)
 	journal.open()
 	journal.show_page(JournalPanel.PAGE_FINDS)
 	await wait(0.1)
-	ok("четыре экрана: шапка, сетка и карточка в окне и врозь; карточка каждого предмета влезает",
+	ok("пять экранов: шапка, сетка и карточка в окне и врозь; карточка каждого предмета читается целиком",
 			fails.is_empty(), "; ".join(PackedStringArray(fails.slice(0, 5))))
 	ok("на телефоне сетка листается", scrolled)
+	ok("длинная карточка листается сама, сетку не трогая", card_scrolled > 0, "карточек с прокруткой: %d" % card_scrolled)
+	# Выбрали другой предмет — карточка снова с начала.
+	journal.finds_card_scroll = 2
+	journal.finds_sel = IDs.I.LAMP
+	journal.find_card(IDs.I.LAMP)
+	ok("другой предмет — карточка с начала", journal.finds_card_scroll == 0)
+
+
+## Середина карточки предмета: туда «крутят колесо», чтобы листать её.
+func card_rect_center() -> Vector2:
+	return journal._block("card").get_center()
 
 
 ## Карточка предмета одним текстом: имя и строки.

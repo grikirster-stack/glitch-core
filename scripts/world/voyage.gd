@@ -1192,9 +1192,16 @@ func card(always: bool = false) -> Dictionary:
 			if not core_near:
 				return {"text": "Поставь ядро у котолёта", "icon": IDs.I.RAINBOW_CORE,
 						"at": door, "title": title, "detail": "Радужное ядро — не дальше %d клеток · %s" % [CORE_NEAR, fort_text()]}
-			return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,
-					"at": core_at, "title": title, "detail": "дуг %d/%d · потом последняя ночь · %s" % [arcs_have,
-					arcs_need, fort_text()]}
+			# Не «зажги дуги», а какую и чем (Game.core_next_arc): раньше карточка называла
+			# только счёт, и откуда берётся цвет, было не понять.
+			var arc: int = Game.core_next_arc()
+			if arc < 0:
+				return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,
+						"at": core_at, "title": title, "detail": "дуг %d/%d · потом последняя ночь · %s" % [arcs_have,
+						arcs_need, fort_text()]}
+			return {"text": "Зажги %s дугу" % Game.ARC_TITLE_ACC[arc], "have": arcs_have, "need": arcs_need,
+					"icon": IDs.I.RAINBOW_CORE, "at": core_at, "title": title,
+					"detail": "%s · потом последняя ночь" % Game.ARC_HOW_SHORT[arc]}
 		var me = Game.player
 		var me_house = me.get("house") if me != null and is_instance_valid(me) else null
 		var me_in: bool = me_house != null and is_instance_valid(me_house) and me_house is Rocket

@@ -1,9 +1,9 @@
 class_name WorkBasket
 extends Workplace
 ## Корзина (docs/workers.md, этап 1): рабочее место сборщика. Котик ходит к деревьям и
-## кустам не дальше BASKET_REACH клеток, трясёт их и несёт плоды в сундук рядом. Плод
-## растёт раз в 40–70 с, поэтому одна корзина обходит сад из шести-восьми деревьев:
-## больше сад — больше корзин.
+## кустам не дальше BASKET_REACH клеток, трясёт их и несёт плоды в сундук рядом — в любой
+## не дальше WORK_CHEST_CELLS клеток, где есть место. Плод растёт раз в 40–70 с, поэтому
+## одна корзина обходит сад из шести-восьми деревьев: больше сад — больше корзин.
 
 const C_WICKER: Color = Color("#C89A5A")
 const C_WICKER_D: Color = Color("#8E6636")
@@ -27,6 +27,19 @@ func place_name() -> String:
 	return "корзина"
 
 
+## Корзине нужен сундук рядом и дерево или куст в досягаемости (плоды на нём могут ещё зреть).
+func setup_problem() -> String:
+	if linked_chest() == null:
+		return "поставь сундук рядом"
+	for pl in World.plants:
+		if not is_instance_valid(pl):
+			continue
+		var dc: Vector2i = World.world_to_cell(pl.global_position) - cell
+		if absi(dc.x) <= Balance.BASKET_REACH and absi(dc.y) <= Balance.BASKET_REACH:
+			return ""
+	return "рядом нет деревьев и кустов"
+
+
 ## Ближайшее растение с плодами не дальше BASKET_REACH клеток (номер в World.plants; −1 — нет).
 func _ripe_plant() -> int:
 	Game._ensure_flora()
@@ -48,23 +61,34 @@ func _ripe_plant() -> int:
 	return best
 
 
-func _start_trip() -> void:
-	var chest: Chest = linked_chest()
-	if chest == null:
-		_go(St.IDLE, Why.NO_CHEST)
-		return
+## Дело есть, когда рядом сундук с местом под плод и дерево или куст с плодами.
+func work_why() -> int:
+	if linked_chest() == null:
+		return Why.NO_CHEST
 	var i: int = _ripe_plant()
 	if i < 0:
-		_go(St.IDLE, Why.NOTHING)
+		return Why.NOTHING
+	if chest_for(int(Game._plant_info(i)["item"])) == null:
+		return Why.CHEST_FULL
+	return Why.NONE
+
+
+func _start_trip() -> void:
+	var w: int = work_why()
+	if w != Why.NONE:
+		_go(St.IDLE, w)
 		return
-	if not chest_room(chest, int(Game._plant_info(i)["item"])):
-		_go(St.IDLE, Why.CHEST_FULL)
-		return
+	var i: int = _ripe_plant()
 	_plant_i = i
 	_carry_id = IDs.I.NONE
 	_carry_n = 0
-	trip_cells = World.world_to_cell(World.plants[i].global_position) - cell
-	_leave(Balance.BASKET_EVERY)
+	# Цель — клетка у ствола: растение стоит на земле, его точка — в твёрдой клетке под ним.
+	var at: Vector2i = World.world_to_cell(World.plants[i].global_position)
+	if World.is_solid_cell(at):
+		at.y -= 1
+	trip_cells = at - cell
+	# Ходка — BASKET_EVERY секунд; в обход стены дольше: клетка дороги — WORKER_STEP секунд.
+	_leave(maxf(Balance.BASKET_EVERY, float(path_cells()) * 2.0 * Balance.WORKER_STEP))
 
 
 ## У дерева: потрясти и взять плоды.
@@ -76,15 +100,12 @@ func _midway() -> void:
 		_sound("pickup", -14.0, 1.3)
 
 
-## У корзины: плоды — в сундук; не влезло или сундук сняли — на землю у корзины.
+## У корзины: плоды — в сундуки рядом, ближние первыми; не влезло или сундуки сняли — на
+## землю у корзины.
 func _finish_trip() -> void:
 	if _carry_n <= 0:
 		return
-	var left: int = _carry_n
-	var chest: Chest = linked_chest()
-	if chest != null:
-		left = stow(chest, _carry_id, _carry_n)
-		InvOps.chest_changed(chest)
+	var left: int = stow_near(_carry_id, _carry_n)
 	if left > 0:
 		ItemEntity.drop(_carry_id, left, global_position + Vector2(0.0, -6.0))
 	_count(_carry_n)
@@ -94,6 +115,12 @@ func _finish_trip() -> void:
 func _why_text() -> String:
 	if why == Why.NOTHING:
 		return "ждёт: плоды ещё зреют"
+	return super()
+
+
+func why_short() -> String:
+	if state == St.IDLE and why == Why.NOTHING:
+		return "плоды зреют"
 	return super()
 
 
@@ -113,10 +140,6 @@ func _draw() -> void:
 			draw_rect(Rect2(-4.0 + float(k) * 3.0, -1.0, 1.0, 1.0), Color("#FF8A7A"))
 	if has_meta("icon"):
 		return
-	# Котик: у корзины или в пути к дереву и обратно (на обратном пути — с плодом).
-	var away: Vector2 = Vector2(trip_cells) * float(World.TILE) * _away()
-	var face: int = 1
-	if state == St.WORK and trip_cells.x != 0:
-		face = signi(trip_cells.x) * (-1 if _returning() else 1)
-	var at: Vector2 = Vector2(-11.0, 8.0) + Vector2(away.x, minf(away.y, 0.0) * 0.0)
-	_draw_worker(at, face, Color("#E03A3A") if _returning() and state == St.WORK else Color(0, 0, 0, 0))
+	# Котик: у корзины или на дороге к дереву и обратно (на обратном пути — с плодом).
+	var spot: Dictionary = worker_spot()
+	_draw_worker(spot["at"], int(spot["face"]), Color("#E03A3A") if _returning() and state == St.WORK else Color(0, 0, 0, 0))

@@ -1,0 +1,174 @@
+extends ScenarioBase
+## Ящик запроса: что носить, выбирают в окне ящика, из ряда «что носить» под ячейками с
+## грузом (владелец, декабрь 2026: «надо не класть в него, а выбирать, что принести, из
+## того, что доступно: ячейки, куда складывается, и внизу — ячейки, где выбирают вид ресурса»).
+##  * новый ящик носит уголь; в окне под ячейками — ряд из всех видов груза червя;
+##  * тап по ячейке ряда выбирает груз, ещё раз — снимает; последний снять нельзя;
+##  * груз, на который червю не хватает снаряжения, под замком: не выбирается, окно говорит,
+##    что для него нужно;
+##  * выбрано несколько — червь носит их по очереди, рейс за рейсом; полный груз пропускает;
+##  * поворот ящика (ПКМ) по-прежнему ставит один следующий образец;
+##  * набор грузов пишется в сохранение и идёт по сети; файл без набора читается как один образец;
+##  * ряд влезает в окно на всех четырёх экранах и не налезает на ячейки, кнопки и рюкзак.
+
+const SCREENS: Array = [[Vector2(1280, 720), false, "монитор 16:9"], [Vector2(1280, 960), false, "монитор 4:3"],
+		[Vector2(1600, 720), true, "телефон лёжа"], [Vector2(1280, 2844), true, "экран стоя"]]
+
+var _base: int = 0
+var _row: int = 0
+var _bx: int = 0
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	Game.time_of_day = 0.3
+	_base = stand_in_corridor(4)
+	_row = _base - 1
+	_bx = World.beacon_cell.x
+	await wait(0.3)
+	var box: RequestBox = put_machine("RequestBox", Vector2i(_bx + 5, _row), 0) as RequestBox
+	var n: int = WormPets.CARGO.size()
+	ok("новый ящик носит уголь: в наборе один груз", box.wanted() == IDs.I.COAL and box.ask_count() == 1 and box.asked(0)
+			and box.ask_ids() == [IDs.I.COAL])
+	ok("подсказка у ящика зовёт выбрать груз в окне", box.chest_hint() == "[E] — открыть, выбрать груз · уголь"
+			and box.touch_hint().contains("выбери груз в окне"), box.chest_hint())
+
+	# Окно ящика: ряд «что носить» под ячейками.
+	var panel: InventoryPanel = UI.panel
+	panel.open_chest(player, box)
+	await wait(0.2)
+	var seen: int = 0
+	for k in n:
+		if panel._ask_rect(k).has_area():
+			seen += 1
+	ok("в окне ящика — ряд из всех видов груза червя", panel.visible and panel._asks_on() and seen == n, "%d из %d" % [seen, n])
+	ok("кнопки метки базы у ящика на ПК нет: на её месте ряд", not panel._mark_rect().has_area())
+	panel._click(panel._ask_rect(1).get_center(), false)
+	ok("клик по медной руде — червь носит уголь и медную руду", box.asked(0) and box.asked(1) and box.ask_count() == 2
+			and panel.last_feedback.begins_with("Червь носит: уголь, медная руда"), panel.last_feedback)
+	panel._click(panel._ask_rect(5).get_center(), false)
+	ok("железная руда без каменного зуба под замком: не выбирается, окно говорит почему", not box.asked(5)
+			and box.gear_missing_for(5) == 1 and panel.last_feedback.contains("каменный зуб"), panel.last_feedback)
+	var tip: String = _tip_text(panel._ask_tooltip(5))
+	ok("подсказка ячейки под замком — что нужно и где это надеть", tip.contains("каменный зуб") and tip.contains("E у норы"), tip)
+	panel._click(panel._ask_rect(0).get_center(), false)
+	ok("клик по выбранному углю — снят; следующим идёт медная руда", not box.asked(0) and box.ask_count() == 1
+			and box.wanted() == IDs.I.COPPER_ORE, DB.item_name(box.wanted()))
+	panel._click(panel._ask_rect(1).get_center(), false)
+	ok("последний груз снять нельзя: что-то червь носить должен", box.asked(1) and box.ask_count() == 1
+			and panel.last_feedback.contains("Что-то червь носить должен"), panel.last_feedback)
+	panel._click(panel._ask_rect(1).get_center(), true)
+	ok("правая кнопка по ряду ничего не меняет", box.ask_count() == 1 and box.asked(1))
+	await _screens(panel, box)
+	panel.close()
+
+	# Червь носит выбранное по очереди.
+	var burrow: WormBurrow = put_machine("WormBurrow", Vector2i(_bx + 7, _row), 0) as WormBurrow
+	var feeder: WormFeeder = put_machine("WormFeeder", Vector2i(_bx + 8, _row), 0) as WormFeeder
+	burrow.adopt(player, 3)
+	for k in 6:
+		feeder.receive_item(IDs.I.APPLE, 1)
+	box.toggle_ask(0)
+	ok("выбраны уголь и медная руда; очередь начинается с медной", box.ask_ids() == [IDs.I.COPPER_ORE, IDs.I.COAL], str(box.ask_ids()))
+	var got: Array = []
+	for trip in 3:
+		burrow._try_leave()
+		got.append(burrow.cargo_id)
+		burrow._come_back()
+	ok("три рейса: медная руда, уголь, медная руда — по очереди", got == [IDs.I.COPPER_ORE, IDs.I.COAL, IDs.I.COPPER_ORE]
+			and chest_count(box, IDs.I.COAL) == burrow.load_of(IDs.I.COAL, false)
+			and chest_count(box, IDs.I.COPPER_ORE) == 2 * burrow.load_of(IDs.I.COPPER_ORE, false), str(got))
+	ok("этикетка ящика — груз следующего рейса", box.wanted() == IDs.I.COAL, DB.item_name(box.wanted()))
+	ok("подсказка считает набор: «и ещё 1»", box.chest_hint() == "[E] — открыть, выбрать груз · уголь и ещё 1", box.chest_hint())
+	# Набор: уголь и железная руда; зуба нет — червь носит то, что ему по зубам, и не встаёт.
+	box.asks = (1 << 0) | (1 << 5)
+	box.dir = 5
+	burrow._try_leave()
+	ok("в наборе груз не по зубам — червь не ждёт, а несёт другой из набора", burrow.cargo_id == IDs.I.COAL
+			and burrow.state == WormBurrow.St.AWAY and box.missing_gear() == 0, DB.item_name(burrow.cargo_id))
+	burrow._come_back()
+	box.asks = 1 << 5
+	box.dir = 5
+	burrow._try_leave()
+	ok("в наборе только груз не по зубам — ждёт снаряжения и говорит хозяину", burrow.state == WormBurrow.St.WAIT
+			and burrow.why == WormBurrow.Why.NO_GEAR and box.missing_gear() == 1 and note_has("каменный зуб")
+			and box.chest_hint().begins_with("Нужен каменный зуб"), box.chest_hint())
+
+	# Поворот — один следующий образец, как раньше.
+	box.asks = (1 << 0) | (1 << 1)
+	box.dir = 0
+	box.turn()
+	ok("поворот ящика ставит один следующий образец", box.ask_count() == 1 and box.wanted() == IDs.I.COPPER_ORE and box.asked(1))
+
+	# Сохранение и сеть.
+	box.asks = (1 << 1) | (1 << 2) | (1 << 4)
+	box.dir = 2
+	var twin: RequestBox = RequestBox.new()
+	twin.load_state(box.save_state())
+	ok("набор грузов пишется в сохранение", twin.asks == box.asks and twin.dir == 2 and twin.wanted() == IDs.I.STONE)
+	var old: Dictionary = box.save_state()
+	old.erase("asks")
+	twin.load_state(old)
+	ok("файл до набора грузов: набор — один образец, что стоял", twin.ask_count() == 1 and twin.wanted() == IDs.I.STONE)
+	var far: RequestBox = RequestBox.new()
+	var used: int = far.apply_net_state(box.net_state())
+	ok("набор и текущий груз доходят до клиента записью сети", used == box.net_state().size() and far.asks == box.asks
+			and far.dir == box.dir)
+	ok("команда окна от клиента — тот же выбор", box.net_cmd(player, RequestBox.ACT_ASK, 0).begins_with("Червь носит")
+			and box.asked(0))
+	twin.free()
+	far.free()
+	for dx in [5, 7, 8]:
+		remove_machine(Vector2i(_bx + dx, _row))
+	player.invuln = 0.0
+	clear_input()
+	finish()
+
+
+## Подсказка ячейки одной строкой.
+func _tip_text(lines: Array) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for l in lines:
+		parts.append(String(l["t"]))
+	return " | ".join(parts)
+
+
+## Четыре экрана: ряд «что носить» в окне и врозь с ячейками ящика, кнопками и рюкзаком.
+func _screens(panel: InventoryPanel, box: RequestBox) -> void:
+	var touch0: bool = UI.touch_on
+	var fails: Array = []
+	for screen in SCREENS:
+		UI.touch_on = bool(screen[1])
+		UI.force_canvas = screen[0]
+		panel.open_chest(player, box)
+		panel._sync()
+		var label: String = String(screen[2])
+		var win: Rect2 = Rect2(panel._panel_pos(), panel._panel_size()).grow(0.5)
+		var others: Array = [panel._take_all_rect(), panel._put_all_rect(), panel._move_rect(), panel._mark_rect(),
+				panel._inspect_rect(), panel._close_rect()]
+		for i in Chest.CAP:
+			others.append(panel._chest_slot_rect(i))
+		for i in player.inv.size:
+			if panel._inv_slot_hit(i):
+				others.append(panel._inv_slot_rect(i))
+		for row in panel.recipe_rows():
+			others.append(panel._recipe_row_rect(row))
+		for k in WormPets.CARGO.size():
+			var r: Rect2 = panel._ask_rect(k)
+			if not win.encloses(r):
+				fails.append("%s: ячейка груза %d за краем окна %s" % [label, k, str(r)])
+			if r.size.x < (40.0 if bool(screen[1]) else 28.0):
+				fails.append("%s: ячейка груза %d мала: %s" % [label, k, str(r.size)])
+			for o in others:
+				if (o as Rect2).has_area() and r.intersects(o):
+					fails.append("%s: ячейка груза %d налезает на %s" % [label, k, str(o)])
+		# Рюкзак и нижние строки окна не уехали за край.
+		if panel._inv_end_y() > panel._panel_size().y - 20.0:
+			fails.append("%s: рюкзак ниже окна (%.0f при высоте %.0f)" % [label, panel._inv_end_y(), panel._panel_size().y])
+	UI.force_canvas = Vector2.ZERO
+	UI.touch_on = touch0
+	panel.open_chest(player, box)
+	panel._sync()
+	await wait(0.1)
+	ok("четыре экрана: ряд «что носить» в окне и врозь с ячейками, кнопками и рюкзаком", fails.is_empty(),
+			"; ".join(PackedStringArray(fails.slice(0, 5))))
