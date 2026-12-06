@@ -559,6 +559,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.BUCKET_WATER, "Ведро воды", Color("#9AA4B4"), "bucket_water", 10, "bucket:water")
 	_add_item_def(IDs.I.BUCKET_FISH, "Ведро с рыбкой", Color("#9AA4B4"), "bucket_fish", 10, "bucket:fish")
 	_add_item_def(IDs.I.RAIN_BARREL, "Дождевая бочка", Color("#A86E44"), "chest", 5, "machine:Barrel")
+	# Хозяйство, этап 4 (docs/workers.md § 5): почтовая ракета торгует с другими краями.
+	_add_item_def(IDs.I.MAIL_PAD, "Почтовая площадка", Color("#6B7486"), "chest", 5, "machine:Mail")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -730,6 +732,9 @@ func _build_recipes() -> void:
 	# Ведро — два медных слитка; бочка — клёпки из брёвен и железный обруч.
 	_recipe(IDs.I.BUCKET, 1, {IDs.I.COPPER_INGOT: 2}, "hand", 0.0, "", "copper")
 	_recipe(IDs.I.RAIN_BARREL, 1, {IDs.I.LOG: 6, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "iron")
+	# Почтовая площадка: строка появляется, когда в руках побывал прилавок — кто торгует с
+	# соседями, тому пора торговать с другими краями.
+	_recipe(IDs.I.MAIL_PAD, 1, {IDs.I.IRON_INGOT: 4, IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 2}, "hand", 0.0, "", "mail")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -785,6 +790,9 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# (или когда сама постройка уже была в руках).
 	if String(r.get("reveal", "")) == "worker" and not _seen_now(IDs.I.WORK_BASKET, who) \
 			and not _seen_now(out_id, who):
+		return false
+	# Почтовая площадка: после прилавка (или когда площадка уже была в руках).
+	if String(r.get("reveal", "")) == "mail" and not _seen_now(IDs.I.STALL, who) and not _seen_now(out_id, who):
 		return false
 	# Удочка: строка появляется с медным слитком в руках.
 	if String(r.get("reveal", "")) == "copper" and not _seen_now(IDs.I.COPPER_INGOT, who) \

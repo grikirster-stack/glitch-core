@@ -230,6 +230,34 @@ func _run() -> void:
 			fish_world.machines.erase(rod_cell)
 			rod.queue_free()
 
+	# 4д. Почтовая ракета (docs/workers.md § 5): площадка с доской трёх заказов и сундуком;
+	# над хотбаром — подсказка почты.
+	if _want("mail"):
+		var mail_world: Node = root.get_node("World")
+		var pad_cell: Vector2i = mail_world.world_to_cell(p.global_position) + Vector2i(-2, 0)
+		for dx in range(-6, 2):
+			for dy in range(-7, 1):
+				mail_world.set_tile(pad_cell.x + dx, pad_cell.y + dy, IDs.T.AIR)
+		var mail_base = load("res://scripts/machines/machine_base.gd")
+		if mail_base.place_machine("Mail", pad_cell):
+			mail_base.place_machine("Chest", pad_cell + Vector2i(-1, 0))
+			var pad = mail_world.machines[pad_cell]
+			pad.stamp(p)
+			pad.set("why", 0)
+			pad.set("till", 6)
+			pad.set("orders", [["snow", int(IDs.I.LOG), 30, 4, 1], ["hell", int(IDs.I.LAMP), 7, 5, 2],
+					["city", int(IDs.I.APPLE), 20, 3, 4]])
+			pad.set_process(false)
+			pad.queue_redraw()
+			hud.set("notes", [])
+			for slot_i in int(inv.get("hotbar_size")):
+				if int(inv.slots[slot_i].id) == int(IDs.I.COAL):
+					inv.set("selected", slot_i)
+			await _frames(12)
+			await _shot("mail", hud)
+			mail_world.machines.erase(pad_cell)
+			pad.queue_free()
+
 	# 4а. Сундук: открыт рядом с героем, в нём несколько стопок.
 	if _want("chest"):
 		var world: Node = root.get_node("World")
