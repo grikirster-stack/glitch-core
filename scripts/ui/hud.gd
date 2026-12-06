@@ -963,7 +963,7 @@ func _compute_hint(_pos: Vector2) -> String:
 		# (клюёт — надо тянуть): случайный тап по плашке стоил бы серии или рыбки.
 		return String(tg["node"].logic_hint())
 	if kind == player.ET_NEURON or kind == player.ET_PAIL or kind == player.ET_WORKPLACE or kind == player.ET_STALL:
-		# Нейрон: E — окно (веса и уроки); ведёрко: E — положить рыбки; корзина и тележка:
+		# Нейрон: E — окно (веса и уроки); копилка: E — положить рыбки; корзина и тележка:
 		# E — погладить работника; прилавок: E — отдать товар покупателю. Держать E не
 		# разбирает; снять — [X] или плашкой.
 		if UI.touch_on:

@@ -259,9 +259,9 @@ func _run() -> void:
 			pad.queue_free()
 
 	# 4е. Доска хозяйства (docs/workers.md § 8, этап 5): страница журнала со всеми потоками —
-	# трое работников (один ждёт: сундук полон), ведёрко, прилавок с покупателем, почта,
+	# трое работников (один ждёт: сундук полон), копилка, прилавок с покупателем, почта,
 	# вода у удочки, голодный червь. Второй кадр — пустая доска: с чего начать.
-	if _want("farm") or _want("farm_empty"):
+	if _want("farm") or _want("farm_empty") or _want("farm_badge"):
 		var farm_ui: Control = ui.get("journal")
 		hud.set("notes", [])
 		if _want("farm_empty"):
@@ -270,7 +270,7 @@ func _run() -> void:
 			await _shot("farm_empty", hud)
 			farm_ui.call("show_page", "diary")
 			ui.toggle_journal()
-		if _want("farm"):
+		if _want("farm") or _want("farm_badge"):
 			var farm_world: Node = root.get_node("World")
 			var farm_base = load("res://scripts/machines/machine_base.gd")
 			var farm_cell: Vector2i = farm_world.world_to_cell(p.global_position) + Vector2i(-24, 0)
@@ -331,6 +331,9 @@ func _run() -> void:
 				await _shot("farm", hud)
 				farm_ui.call("show_page", "diary")
 				ui.toggle_journal()
+				# Журнал закрыт, заторы остались: на кнопке журнала (телефон) — значок с числом.
+				await _frames(10)
+				await _shot("farm_badge", hud)
 			for built in made:
 				farm_world.machines.erase(built.get("cell"))
 				built.queue_free()

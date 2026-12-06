@@ -7,7 +7,7 @@ extends ScenarioBase
 ##    24, мельче шести клеток рыбу не держит и заводится пустым;
 ##  * удочка у воды: E — закинуть; рано — леска смотана, вовремя — рыбка, поздно — сорвалась;
 ##    отошёл — смотана; рыбы меньше двух — не клюёт;
-##  * работник у удочки: без ведёрка ждёт, с ведёрком ловит и кладёт рыбки в него; ведёрко
+##  * работник у удочки: без копилки ждёт, с копилкой ловит и кладёт рыбки в неё; копилка
 ##    полно, рыбы мало, воды нет — ждёт и говорит почему;
 ##  * рыбка лапками — из того же запаса озера;
 ##  * сохранение и запись сети читаются обратно; подсказки влезают в плашку.
@@ -253,24 +253,24 @@ func _worker() -> void:
 	ok("расколдованный котик остаётся рыбаком у удочки", Workers.try_hire(player, rod.global_position).contains("ловит рыбу")
 			and rod.worker > 0)
 	await wait(2.5)
-	ok("без ведёрка рыбак ждёт и говорит почему", rod.state == Workplace.St.IDLE and rod.why == Workplace.Why.NO_CHEST
-			and rod.status_line().contains("ведёрко"), rod.status_line())
+	ok("без копилки рыбак ждёт и говорит почему", rod.state == Workplace.St.IDLE and rod.why == Workplace.Why.NO_CHEST
+			and rod.status_line().contains("копилку"), rod.status_line())
 	var pail: FishPail = _place("Pail", 3) as FishPail
 	var went: bool = await wait_until(func() -> bool: return rod.state == Workplace.St.WORK, 4.0)
-	ok("с ведёрком рыбак закидывает удочку: ловит одну рыбу %.0f с при четырёх в пруду" % Fishery.worker_trip(4.0), went
+	ok("с копилкой рыбак закидывает удочку: ловит одну рыбу %.0f с при четырёх в пруду" % Fishery.worker_trip(4.0), went
 			and is_equal_approx(rod._trip, Fishery.worker_trip(4.0)) and rod.trip_cells == Vector2i(1, 1), "%.1f с" % rod._trip)
-	# Ускоряем ходку: середина — клюнуло, конец — рыбка в ведёрке.
+	# Ускоряем ходку: середина — клюнуло, конец — рыбка в копилке.
 	rod._timer = rod._trip * 0.51
 	var hooked: bool = await wait_until(func() -> bool: return rod._carry == 1, 3.0)
 	ok("клюнуло: рыба из запаса пруда у рыбака", hooked and rod.fish_n == 3, "рыб %d" % rod.fish_n)
 	rod._timer = 0.1
 	var stored: bool = await wait_until(func() -> bool: return pail.fish == 1, 3.0)
-	ok("улов — в ведёрке, счёт за смену — 1", stored and rod.moved == 1 and rod.logic_hint().contains("за смену 1"),
-			"в ведёрке %d, %s" % [pail.fish, rod.logic_hint()])
+	ok("улов — в копилке, счёт за смену — 1", stored and rod.moved == 1 and rod.logic_hint().contains("за смену 1"),
+			"в копилке %d, %s" % [pail.fish, rod.logic_hint()])
 	# Причины простоя.
 	pail.fish = Balance.PAIL_CAP
 	await wait_until(func() -> bool: return rod.state == Workplace.St.IDLE and rod.why == Workplace.Why.CHEST_FULL, 5.0)
-	ok("ведёрко полно — рыбак ждёт и говорит почему", rod.why == Workplace.Why.CHEST_FULL and rod.status_line().contains("ведёрко полно"),
+	ok("копилка полна — рыбак ждёт и говорит почему", rod.why == Workplace.Why.CHEST_FULL and rod.status_line().contains("копилка полна"),
 			rod.status_line())
 	pail.fish = 0
 	rod.body()["fish"] = 1.2
