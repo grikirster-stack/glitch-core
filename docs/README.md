@@ -63,4 +63,4 @@
 | [video_ski_resort_motion.md](video_ski_resort_motion.md) | «Горнолыжный курорт» — пересъёмка |
 | [video_star_seed.md](video_star_seed.md) | «Звёздное зёрнышко» — по мотивам ретро-сказки · [перемонтаж](video_star_seed_motion.md) |
 | [video_worm_hunt_motion.md](video_worm_hunt_motion.md) | «Охота на Большого червя» |
-| [video_farm.md](video_farm.md) | «Кто украл наш уголь?!» — своё хозяйство: сценарий и раскадровка |
+| [video_farm.md](video_farm.md) | «Кто украл наш уголь?!» — своё хозяйство, серия 1: сценарий и раскадровка · [съёмка и монтаж](video_farm_motion.md) |

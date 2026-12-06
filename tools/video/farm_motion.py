@@ -157,12 +157,18 @@ def chapters(mode):
         ch.append({"key": "shade", "title": "ТРЕТЬЯ НОЧЬ", "sub": "кто-то идёт…", "music": "cave", "clips": [
             {"a": shade0, "b": shade1, "cam": [K(shade0, 1.1, 640, 370), K(shade1, 1.2, 660, 380)]},
             {"a": grab0, "b": vend("t15", 0.8),
-             "cam": [K(grab0, 1.25, 720, 390), K(m["рыбка"], 1.7, 660, 400), K(vend("t15", 0.8), 1.4, 640, 390)],
+             "cam": [K(grab0, 1.2, 640, 390), K(m["рыбка"] - 20, 1.6, 640, 400), K(m["рыбка"] + 30, 1.6, 640, 400),
+                     K(VOF["k14"] + 20, 1.15, 560, 390), K(vend("t15", 0.8), 1.2, 560, 390)],
              "shake": [(m["рыбка"] - 4, m["рыбка"] + 24, 7.0)]}]})
     if all(k in m for k in ("анонс", "конец")):
+        spots = {"Rod": 516, "Stall": 600, "Bench": 686, "Guard": 764, "Mail": 980}
+        cam = [K(m["анонс"] + 4, 1.2, 700, 340)]
+        for kind, x in spots.items():
+            if f"анонс:{kind}" in m:
+                cam += [K(m[f"анонс:{kind}"] + 22, 2.3, x, 322), K(m[f"анонс:{kind}"] + 70, 2.3, x, 322)]
+        cam.append(K(m["конец"], 1.3, 760, 340))
         ch.append({"key": "next", "title": "ВО ВТОРОЙ СЕРИИ", "sub": "кто таскает рыбки?", "music": "jumps", "clips": [
-            {"a": m["анонс"] + 4, "b": m["конец"],
-             "cam": [K(m["анонс"] + 4, 1.25, 640, 380), K(m["конец"], 1.35, 640, 380)]}]})
+            {"a": m["анонс"] + 4, "b": m["конец"], "cam": cam}]})
     return ch
 
 
@@ -325,6 +331,7 @@ def coal_counter(r, img, t, sg, j, cam, rect):
         age = (s - since) / SF
     x0, y0, rw, rh = rect
     big = rw > 1200
+    left_side = not hooked and "t13" in VOF and VOF["t13"] - 20 <= s <= vend("t13", 0.6)
     drop = value < prev and age < 6.0
     rise = value > prev and age < 1.2
     color = E.RED if drop else E.YEL
@@ -333,7 +340,7 @@ def coal_counter(r, img, t, sg, j, cam, rect):
     num = E.text_img(str(value), "black", 86 if big else 70, color, stroke=8, shadow=4)
     w = max(label.width, num.width) + 96
     h = num.height + label.height + 26
-    cx = x0 + rw - w / 2 - 34
+    cx = x0 + w / 2 + 34 if left_side else x0 + rw - w / 2 - 34
     cy = y0 + (132 if big else 150) + h / 2
     shake = 5 * math.sin(age * 46) * max(0.0, 1.0 - age / 0.7) if drop else 0.0
     d = ImageDraw.Draw(img, "RGBA")
