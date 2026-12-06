@@ -200,6 +200,65 @@ def check_sprites(camera):
     assert frame(False, 0) == {}
 
 
+def check_boards(camera):
+    def frame(boards, duration):
+        setup = {} if boards is None else {"board": boards}
+        ack, state = camera.play([{"setup": setup, "dur": duration}])
+        table = state["film"]["boards"]
+        disk = camera.wait("status.json", lambda s: s.get("seq") == ack["seq"])
+        assert disk["film"]["boards"] == table
+        return table
+
+    bits = {"id": "bits", "at": [352, 34], "head": [8, 4, 2, 1], "side": ["число"], "cells": [[1, 0, 1, 1]],
+            "mark": [[0, 0]], "ink": [[0, 0, "#8ee07a"]]}
+    truth = {"id": "truth", "at": [356.5, 30], "cell": [14, 10], "head": ["A", "B", "A и B"], "tone": "screen",
+             "cells": [["0", "0", "0"], ["0", "1", "0"], ["1", "0", "0"], ["1", "1", "1"]], "grow": 2}
+    state = frame([bits, truth], 0.5)
+    board = state["bits"]
+    assert board["at"] == [352, 34] and board["cell"] == [12, 12] and board["size"] == [4, 1], board
+    # Числа из JSON попадают в клетки без «.0».
+    assert board["head"] == ["8", "4", "2", "1"] and board["cells"] == [["1", "0", "1", "1"]], board
+    assert board["mark"] == [[0, 0]] and board["ink"] == [[0, 0, "#8ee07a"]] and board["changed"] == [], board
+    assert board["rect"] == [5632, 544, 5680, 556] and board["shown"] == 1 and board["tone"] == "paper", board
+    table = state["truth"]
+    # Четыре строки проявляются за две секунды: через полсекунды видна одна.
+    assert table["size"] == [3, 4] and table["tone"] == "screen" and 0.95 <= table["shown"] <= 1.05, table
+    # Смена клетки: вспыхивает только она; второе табло идёт по своим часам.
+    state = frame([{"id": "bits", "set": [[0, 1, 1]], "mark": [[0, 1]], "row": 0}], 0.2)
+    board = state["bits"]
+    assert board["cells"] == [["1", "1", "1", "1"]] and board["changed"] == [[0, 1]], board
+    assert board["mark"] == [[0, 1]] and board["row"] == 0 and board["col"] == -1, board
+    assert 1.35 <= state["truth"]["shown"] <= 1.45, state["truth"]
+    state = frame(None, 1.0)
+    assert state["bits"]["changed"] == [] and 3.35 <= state["truth"]["shown"] <= 3.45, state
+    # Таблица целиком: вспыхивают только отличающиеся клетки, новая строка добавляется.
+    state = frame([{"id": "bits", "cells": [[1, 1, 0, 1], ["", "", "", "13"]], "strike": [1], "dim": [[1, 3]],
+                    "row": None}], 0.1)
+    board = state["bits"]
+    assert board["changed"] == [[0, 2], [1, 3]] and board["size"] == [4, 2] and board["row"] == -1, board
+    assert board["strike"] == [1] and board["dim"] == [[1, 3]] and board["cells"][1] == ["", "", "", "13"], board
+    state = frame([{"id": "bits", "remove": True}], 0.6)
+    assert "bits" not in state and state["truth"]["shown"] == 4, state
+    assert frame(False, 0) == {}
+
+
+def check_tags(camera):
+    def frame(tags, duration):
+        setup = {} if tags is None else {"tags": tags}
+        _, state = camera.play([{"setup": setup, "dur": duration}])
+        return {tag["text"]: tag for tag in state["film"]["tags"]}
+
+    lamp = {"at": [352.5, 34.25], "text": "лампа", "color": "#FFE6A8"}
+    state = frame([lamp, {"at": [355.5, 34.25], "text": "ЛОЖЬ = 0"}], 0.2)
+    assert state["лампа"]["at"] == [352.5, 34.25] and 0.4 <= state["лампа"]["alpha"] <= 0.65, state
+    assert frame(None, 0.5)["лампа"]["alpha"] == 1
+    # Сменилась одна подпись: прежняя не мигает, новая проявляется.
+    state = frame([lamp, {"at": [355.5, 34.25], "text": "ПРАВДА = 1"}], 0.1)
+    assert state["лампа"]["alpha"] == 1 and 0.15 <= state["ПРАВДА = 1"]["alpha"] <= 0.4, state
+    assert "ЛОЖЬ = 0" not in state
+    assert frame([], 0) == {}
+
+
 def check_say_style(camera):
     speech = "Солнце греет землю, а лучи согревают воду и котиков на крыше"
     assert len(speech) == 60
@@ -293,17 +352,20 @@ def check(godot, coop, port):
             _, client = actors[1].play([{"setup": {"dots": [{"id": "client", "mode": "gas"}],
                                                     "glow": [{"id": "wire", "cells": [[1, 0]], "t": 1}],
                                                     "lines": [{"id": "force", "kind": "arrow", "pts": [[1, 0], [1, 2]]}],
-                                                    "sprite": [{"id": "lamp", "kind": "filament", "at": [3, 5], "heat": 1}]},
+                                                    "sprite": [{"id": "lamp", "kind": "filament", "at": [3, 5], "heat": 1}],
+                                                    "board": [{"id": "bits", "at": [3, 2], "cells": [["1", "0"]]}]},
                                          "dur": 0.1}])
             assert "client" in client["film"]["dots"]
             assert client["film"]["glow"]["wire"]["cells"] == [[1, 0, 1]]
             assert client["film"]["lines"]["force"]["tips"] == [[1, 2]]
             assert client["film"]["sprites"]["lamp"]["heat"] == 1
+            assert client["film"]["boards"]["bits"]["cells"] == [["1", "0"]]
             _, host = camera.play([{"dur": 0.1}])
             assert not host.get("film", {}).get("dots")
             assert not host.get("film", {}).get("glow")
             assert not host.get("film", {}).get("lines")
             assert not host.get("film", {}).get("sprites")
+            assert not host.get("film", {}).get("boards")
             for sender, observer, y in [(camera, actors[1], 20), (actors[1], camera, 37)]:
                 bolt = {"from": [352, y], "to": [352, 38], "n": 3, "gap": 0.12, "flash": 0.4}
                 _, own = sender.play([{"setup": {"arc": bolt}, "dur": 0.45}])
@@ -333,6 +395,8 @@ def check(godot, coop, port):
             check_glow(camera)
             check_lines(camera)
             check_sprites(camera)
+            check_boards(camera)
+            check_tags(camera)
             check_arc(camera)
             check_say_style(camera)
         for i, actor in enumerate(actors):
