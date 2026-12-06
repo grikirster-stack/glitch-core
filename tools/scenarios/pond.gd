@@ -210,7 +210,7 @@ func _fry() -> void:
 	# Выпустить в пруд.
 	_stand(POND_DX - 1)
 	var pond_cell: Vector2i = Vector2i(_bx + POND_DX, _base)
-	var pond: Dictionary = Fishery.body_at(Vector2i(_bx + POND_DX + 1, _base + 1))
+	var pond_water: Vector2i = Vector2i(_bx + POND_DX + 1, _base + 1)
 	player.inv.selected = slot_of(IDs.I.BUCKET_FISH)
 	aim(World.cell_to_world(pond_cell))
 	await wait(0.3)
@@ -219,6 +219,8 @@ func _fry() -> void:
 	await wait(0.2)
 	release_mouse(MOUSE_BUTTON_RIGHT)
 	await wait(0.2)
+	# Запись пустого пруда не хранится (заводится заново) — берём её после выпуска.
+	var pond: Dictionary = Fishery.body_at(pond_water)
 	ok("ПКМ по пруду — рыбка выпущена, ведро пустое, сказано, сколько в пруду", Fishery.count(pond) == 1
 			and player.inv.count_of(IDs.I.BUCKET_FISH) == 2 and note_has("Рыбка выпущена: рыбы 1 из"),
 			"рыб %d" % Fishery.count(pond))
@@ -228,7 +230,7 @@ func _fry() -> void:
 			and Fishery.growth(float(pond["fish"]), int(pond["cap"]), Balance.DAY_LENGTH) > 0.5,
 			"%.2f за смену" % Fishery.growth(float(pond["fish"]), int(pond["cap"]), Balance.DAY_LENGTH))
 	await wait(1.5)
-	pond = Fishery.body_at(Vector2i(_bx + POND_DX + 1, _base + 1))
+	pond = Fishery.body_at(pond_water)
 	var cap: int = int(pond["cap"])
 	pond["fish"] = float(cap)
 	player.inv.selected = slot_of(IDs.I.BUCKET_FISH)
