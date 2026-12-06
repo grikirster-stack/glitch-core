@@ -190,6 +190,9 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_RIDE_SNOW: "Санки едут по снегу — найди горку",
 	HINT_CABLE: "Трос: [E] у опоры — натянуть канат",
 	HINT_GONDOLA_PLACE: "Тапни опору с канатом — повесить гондолу",
+	HINT_BUCKET_SCOOP: "Тапни воду — зачерпнуть ведро",
+	HINT_BUCKET_POUR: "Тапни клетку — вылить воду",
+	HINT_BUCKET_FISH: "Тапни свой пруд — выпустить рыбку",
 	HINT_GONDOLA_IN: "[E] — сесть в гондолу",
 	HINT_GONDOLA_WAIT: "Гондола едет — подожди у опоры",
 	HINT_GONDOLA_OUT: "[E] — выйти · прыжок — выпрыгнуть",
@@ -286,6 +289,10 @@ const HINT_RIDE_SNOW: String = "Санки, лыжи и доска едут по
 ## Канатка (docs/ski.md, пакет 2).
 const HINT_CABLE: String = "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
 const HINT_GONDOLA_PLACE: String = "ПКМ по опоре с канатом — повесить гондолу"
+## Ведро (свой пруд, docs/workers.md § 4): пустое черпает, полное льёт, с рыбкой — выпускает.
+const HINT_BUCKET_SCOOP: String = "ПКМ по воде — зачерпнуть ведро"
+const HINT_BUCKET_POUR: String = "ПКМ — вылить воду в клетку"
+const HINT_BUCKET_FISH: String = "ПКМ по своему пруду — выпустить рыбку"
 const HINT_GONDOLA_IN: String = "[E] — сесть в гондолу"
 const HINT_GONDOLA_WAIT: String = "Гондола едет — подожди у опоры"
 const HINT_GONDOLA_OUT: String = "[E] — выйти · пробел — выпрыгнуть"
@@ -1100,6 +1107,10 @@ func _place_hint() -> String:
 		return HINT_GONDOLA_PLACE
 	if DB.item_place(st.id).begins_with("shape:"):
 		return HINT_SHAPE if cell.x >= 0 and bool(player.call("can_shape_at", cell)) else HINT_SHAPE_SNOW
+	if DB.item_place(st.id).begins_with("bucket:"):
+		if st.id == IDs.I.BUCKET:
+			return HINT_BUCKET_SCOOP
+		return HINT_BUCKET_FISH if st.id == IDs.I.BUCKET_FISH else HINT_BUCKET_POUR
 	if cell.x < 0 or not player.can_place_at(cell):
 		return ""
 	if World.cell_to_world(cell).distance_to(player.global_position) > Player.REACH:

@@ -179,6 +179,8 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Хозяйство, этап 3: рыбалка (docs/workers.md § 4) ---
 		"Rod":
 			m = WorkRod.new()
+		"Barrel":
+			m = RainBarrel.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

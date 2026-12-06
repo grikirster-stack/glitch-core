@@ -104,7 +104,13 @@ static func body_at(c: Vector2i) -> Dictionary:
 			queue.append(n)
 			if queue.size() >= FILL_MAX:
 				break
-	var cells: int = queue.size()
+	# Клетки считаем по объёму воды, а не по мокрым клеткам: тонкая плёнка на широком дне —
+	# не пруд (иначе два ведра, разлитые по восьми клеткам, давали бы место четырём рыбам).
+	var sea_size: bool = queue.size() >= FILL_MAX
+	var volume: int = 0
+	for q in queue:
+		volume += World.fluid_level(q)
+	var cells: int = FILL_MAX if sea_size else int(volume / World.FLUID_MAX)
 	var found: Dictionary = {}
 	# Дикое озеро: любая клетка заливки в его чаше.
 	for e in Game.waters:
@@ -118,7 +124,7 @@ static func body_at(c: Vector2i) -> Dictionary:
 			break
 	if found.is_empty():
 		# «Море» (воды больше, чем просматриваем) делится на участки: якорь — узел сетки.
-		var sea: bool = cells >= FILL_MAX
+		var sea: bool = sea_size
 		var anchor: Vector2i = Vector2i(int(c.x / SEA_GRID) * SEA_GRID, 0) if sea else c
 		for e in Game.waters:
 			if int(e["wild"]) >= 0:
@@ -143,7 +149,7 @@ static func body_at(c: Vector2i) -> Dictionary:
 		if not sea:
 			found["cell"] = c if not seen.has(found["cell"]) else found["cell"]
 	found["cells"] = cells
-	found["cap"] = capacity(cells, int(found["wild"]) >= 0 or cells >= FILL_MAX)
+	found["cap"] = capacity(cells, int(found["wild"]) >= 0 or sea_size)
 	found["fish"] = minf(float(found["fish"]), float(found["cap"]))
 	return found
 
@@ -205,7 +211,7 @@ static func tick(dt: float) -> void:
 		var cap: int = int(e["cap"])
 		if cap <= 0:
 			continue
-		var k: float = 2.0 if float(e["fed"]) > 0.0 else 1.0
+		var k: float = Balance.POND_FEED_K if float(e["fed"]) > 0.0 else 1.0
 		e["fed"] = maxf(0.0, float(e["fed"]) - dt)
 		e["fish"] = minf(float(cap), float(e["fish"]) + growth(float(e["fish"]), cap, dt) * k)
 

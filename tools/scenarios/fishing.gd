@@ -27,6 +27,8 @@ func run() -> void:
 	Game.workers_waiting.clear()
 	Game.farm.clear()
 	Game.waters_key = ""
+	# Первая подсказка «закинул удочку» говорится раз за игру: герой сценариев общий.
+	player.remove_meta("rod_taught")
 	await wait(0.3)
 	_recipe()
 	_law()
@@ -133,8 +135,10 @@ func _law() -> void:
 func _waters() -> void:
 	Fishery.ensure()
 	var seeded: bool = Game.waters.size() == World.lakes.size()
+	# Рыба растёт каждую секунду игры: к проверке её чуть больше, чем при заселении.
+	var start: float = float(Balance.FISH_LAKE_CAP) * Balance.FISH_LAKE_START
 	for e in Game.waters:
-		if int(e["wild"]) < 0 or absf(float(e["fish"]) - float(Balance.FISH_LAKE_CAP) * Balance.FISH_LAKE_START) > 0.01:
+		if int(e["wild"]) < 0 or float(e["fish"]) < start - 0.01 or float(e["fish"]) > start + 0.5:
 			seeded = false
 	ok("дикие озёра мира заселены на две трети (озёр %d)" % World.lakes.size(), seeded, str(Game.waters.size()))
 	if not World.lakes.is_empty():
