@@ -71,6 +71,7 @@ static func place_machine(p_kind: String, c: Vector2i) -> bool:
 	World.add_world_node(m)
 	if World.beams != null:
 		World.beams.note_machines()
+	Workers.forget_places()
 	return true
 
 

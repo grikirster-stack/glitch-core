@@ -309,6 +309,7 @@ static func _clear_world_nodes() -> void:
 				m.get_parent().remove_child(m)
 			m.queue_free()
 	World.machines.clear()
+	Workers.forget_places()
 	if "belts" in World:
 		World.belts.clear()
 	for c in World.ruin_caches:
