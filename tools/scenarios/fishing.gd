@@ -352,6 +352,8 @@ func _hints() -> void:
 	probe.water = Vector2i(1, 1)
 	worst.append(probe.logic_hint())
 	probe.fish_cap = Balance.FISH_POND_CAP
+	worst.append(probe.logic_hint())
+	ok("пустой пруд зовёт выпустить мальков, а не ждать", probe.logic_hint().contains("мальков"), probe.logic_hint())
 	probe.fish_n = 1
 	worst.append(probe.logic_hint())
 	probe.fish_n = Balance.FISH_POND_CAP
@@ -375,6 +377,18 @@ func _hints() -> void:
 		if UI.hud._fit_text(full, UI.FONT["body"], 584.0) != full:
 			cut.append(full)
 	ok("подсказки удочки (%d) влезают в плашку ПК целиком" % worst.size(), cut.is_empty(), " | ".join(cut))
+	# Пустой пруд: E объясняет, откуда взять рыбу.
+	var rod: WorkRod = _rod()
+	var kept: float = float(rod.body()["fish"])
+	var hired: int = rod.worker
+	rod.worker = 0
+	rod.body()["fish"] = 0.4
+	rod._look()
+	rod.interact(player)
+	ok("E у удочки над пустой водой говорит, как завести рыбу", rod.cast == WorkRod.Cast.IDLE and note_has("выпусти её сюда"))
+	rod.body()["fish"] = kept
+	rod.worker = hired
+	rod._look()
 	ok("описание удочки — в подсказке предмета", ItemNotes.about(IDs.I.WORK_ROD).contains("у воды"))
 
 

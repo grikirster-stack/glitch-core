@@ -159,6 +159,10 @@ func interact(p) -> void:
 	match cast:
 		Cast.IDLE:
 			var b: Dictionary = body()
+			if fish_n < 1:
+				p.tell("В этой воде рыбы нет. Поймай рыбку в озере с ведром воды в лапах и выпусти её сюда: двух хватит, чтобы пруд ожил.",
+						Color(1.0, 0.85, 0.6))
+				return
 			if not Fishery.bites(b):
 				p.tell("Не клюёт: %s. Дай ей подрасти — рыба размножается сама, а в пустом озере некому." % Fishery.stock_text(
 						fish_n, fish_cap), Color(1.0, 0.85, 0.6))
@@ -287,6 +291,8 @@ func logic_hint() -> String:
 			return "Жди: поплавок нырнёт — жми [E]"
 		Cast.BITE:
 			return "[E] — клюёт! Тяни!"
+	if fish_n < 1:
+		return "Рыбы нет: выпусти сюда мальков из ведра"
 	if float(fish_n) < Balance.FISH_MIN:
 		return "Не клюёт: %s, пусть подрастёт" % Fishery.stock_text(fish_n, fish_cap)
 	return "[E] — закинуть удочку: %s" % Fishery.stock_text(fish_n, fish_cap)
