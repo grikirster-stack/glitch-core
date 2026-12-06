@@ -73,6 +73,23 @@ func _hire() -> void:
 			and int(Workers.LOOK_PARTS[0]) != int(NinjaCat.LOOK_PARTS[0])
 			and Avatar.CAT_COATS[int(Workers.LOOK_PARTS[0])]["base"] == Color.WHITE, str(Workers.LOOK_PARTS))
 	ok("первая смена — даром", basket.paid_day == Game.day_number)
+	# Имена не повторяются: котик на клетку правее и следующий по счёту давал тот же номер (#593).
+	var twin: int = Workers.free_name(player, basket.worker - 1)
+	ok("имя новому работнику — не то, что уже носит работник хозяина", twin != basket.worker - 1
+			and Workers.free_name(player, basket.worker + 4) == posmod(basket.worker + 4, Workers.NAMES.size()),
+			"%s и %s" % [basket.worker_name(), Workers.worker_name(twin)])
+	# «Дымовой шаг»: в твёрдой клетке работника не рисуют — только дымок (#593).
+	var state0: int = basket.state
+	var wall: Vector2i = basket.cell + Vector2i(1, 0)
+	var tile0: int = World.get_tile_v(wall)
+	World.set_tile(wall.x, wall.y, IDs.T.STONE)
+	basket.state = Workplace.St.WORK
+	var hidden: bool = basket.in_wall(Vector2(float(World.TILE), 8.0))
+	var shown: bool = not basket.in_wall(Vector2(-float(World.TILE), 8.0))
+	basket.state = state0
+	World.set_tile(wall.x, wall.y, tile0)
+	ok("сквозь стену работник идёт «дымовым шагом»: в камне его не рисуют, рядом — рисуют", hidden and shown,
+			"в стене %s, рядом %s" % [hidden, not shown])
 	ok("с первым расколдованным открылись рецепты корзины, тележки и копилки", _recipes_open())
 	# Предел: у героя не больше WORKERS_PER_HERO работников.
 	var extra: Array = []
