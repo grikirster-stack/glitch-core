@@ -894,6 +894,13 @@ func _write_status() -> Dictionary:
 					mi["name"] = String(m.call("worm_name"))
 				if m.has_method("worker_name") and int(m.get("worker")) > 0:
 					mi["name"] = String(m.call("worker_name"))
+				# Прилавок: продавец за ним (docs/workers.md § 8) и сколько покупателей в очереди.
+				var seller = m.get("seller")
+				if seller != null and is_instance_valid(seller):
+					mi["queue"] = (m.get("queue") as Array).size()
+					if int(seller.get("worker")) > 0:
+						mi["seller"] = {"name": String(seller.call("worker_name")), "state": int(seller.get("state")),
+								"sold": int(seller.get("moved")), "text": String(seller.call("state_text"))}
 				if m.get("slots") is Array:
 					var held: Dictionary = {}
 					for ms in m.get("slots"):
@@ -2436,7 +2443,8 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "reveal": [x0, y0, x1, y1], "fog": false, "quiet_card": true, "ui_scale": 2.5,
 ##   "sheath": [x0, y0, x1, y1, код], "halo": {"at": [x, y], "src": [x, y]} | false,
 ##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
-##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n}}
+##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n,
+##   "stock": [[x, y, id, n], …]}}
 ## fish, skills, cam, reveal, облачка, подписи, ореол, обшивка и телескоп — свой процесс (у
 ## каждого свой APPDATA и свой кадр); остальное — только хост (инвентари героев и мир у
 ## него). probe — карта тайлов в ack.probe.
@@ -2691,6 +2699,20 @@ func _setup(s: Dictionary) -> void:
 			game.set("ninjas_freed", int(game.get("ninjas_freed")) + 1)
 			said.append(String(workers.call("hire", player, player.global_position)["text"]))
 		_probe["hired"] = said
+	if s.has("stock"):
+		# Положить предметы в сундук или ящик запроса клетки (хост): [[x, y, id, n], …] — сцену
+		# хозяйства не собирать перетаскиванием. Сколько не влезло — в ack.probe.stock.
+		var places: GDScript = load("res://scripts/machines/workplace.gd")
+		var ops: GDScript = load("res://scripts/net/inv_ops.gd")
+		var over: Array = []
+		for row in s["stock"]:
+			var box = world.get("machines").get(Vector2i(int(row[0]), int(row[1])))
+			if box != null and is_instance_valid(box) and box.get("slots") is Array:
+				over.append(int(places.call("stow", box, int(row[2]), int(row[3]))))
+				ops.call("chest_changed", box)
+			else:
+				over.append(int(row[3]))
+		_probe["stock"] = over
 	for wr in s.get("worm_raid", []):
 		# Набег дикого червя на ящик запроса в клетке (хост): [x, y, через сколько секунд] —
 		# без ночного жребия (он 40 % и раз в 2–3 ночи), по тем же правилам: защищён ящик или нет.

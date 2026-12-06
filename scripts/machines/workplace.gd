@@ -109,6 +109,12 @@ func want_time() -> float:
 	return _want_t
 
 
+## Принимает ли место работников сейчас. Место продавца — только у открытого прилавка хозяина
+## (WorkSeller): у запасного прилавка стоять незачем.
+func open_for_hire() -> bool:
+	return true
+
+
 # ------------------------------------------------------------------ ХОЗЯИН
 
 ## Своё ли место герою с таким uid (у клиента в owner_uid — метка хоста; ничьё — своё всем).
@@ -614,8 +620,13 @@ func pickup_denied_for(hero) -> String:
 
 
 func _on_destroyed() -> void:
+	rehome_worker()
+	super()
+
+
+## Место снимают (хост): его работник идёт на свободное место хозяина; нет такого — ждёт новое.
+func rehome_worker() -> void:
 	if worker > 0 and Net.is_authority() and owner_uid >= 0:
-		# Работник снятого места идёт на свободное место хозяина; нет такого — ждёт новое.
 		var who: String = worker_name()
 		var to: Workplace = Workers.spare_place(self)
 		if to != null:
@@ -625,7 +636,6 @@ func _on_destroyed() -> void:
 			Workers.push_waiting(owner_uid, worker - 1, paid_day)
 			_tell_owner("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет." % who, Color(1.0, 0.85, 0.6))
 	worker = 0
-	super()
 
 
 # ------------------------------------------------------------------ РИСУНОК
