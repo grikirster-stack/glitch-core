@@ -20,7 +20,7 @@ const HINT_WORKERS: String = "Поставь корзину, тележку, у�
 const HINT_STALL: String = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."
 const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."
 const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD,
-		"Bench": IDs.I.WORKBENCH}
+		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST}
 
 
 ## Постройки хозяйства героя: {"places", "pails", "stalls", "mails", "burrows"} — слева
@@ -196,7 +196,7 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 			rows.append(_row(icon, w.place_name().capitalize(), free, Mark.IDLE, "", w.cell))
 			continue
 		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], w.state_text(), work_mark(w),
-				"за смену %d" % w.moved if w.moved > 0 else "", w.cell))
+				w.count_text(), w.cell))
 	if rows.is_empty():
 		rows.append(_hint(HINT_WORKERS))
 	return {"title": "РАБОТНИКИ", "note": "%d из %d" % [hired, limit], "rows": rows}

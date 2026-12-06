@@ -164,7 +164,7 @@ func _process(delta: float) -> void:
 	if moved_day != Game.day_number:
 		moved_day = Game.day_number
 		moved = 0
-	if Game.is_night():
+	if _sleeps_now():
 		if state != St.SLEEP:
 			progress = 0.0
 			trip_cells = Vector2i.ZERO
@@ -194,6 +194,16 @@ func _process(delta: float) -> void:
 	elif _timer <= 0.0:
 		_timer = 1.0
 		_start_trip()
+
+
+## Спит ли работник сейчас: все — ночью, сторож — днём (наследник).
+func _sleeps_now() -> bool:
+	return Game.is_night()
+
+
+## «спит до рассвета» — и когда проснётся (сторож — «до заката»).
+func _sleep_text() -> String:
+	return "спит до рассвета"
 
 
 ## Взять рыбку за смену из копилки хозяина рядом.
@@ -320,7 +330,7 @@ func status_line() -> String:
 	var who: String = worker_name()
 	match state:
 		St.SLEEP:
-			return "%s спит до рассвета." % who
+			return "%s %s." % [who, _sleep_text()]
 		St.REST:
 			return "%s ждёт рыбку за смену: положи рыбки в копилку рядом." % who
 	# Секунда между ходками — тоже работа: причины стоять нет.
@@ -334,7 +344,7 @@ func status_line() -> String:
 func state_text() -> String:
 	match state:
 		St.SLEEP:
-			return "спит до рассвета"
+			return _sleep_text()
 		St.REST:
 			return "ждёт рыбку: наполни копилку"
 	if state == St.WORK or why == Why.NONE:
@@ -347,12 +357,17 @@ func _work_text() -> String:
 	return "работает"
 
 
+## Счёт работника для доски: «за смену 12» ("" — считать пока нечего).
+func count_text() -> String:
+	return "за смену %d" % moved if moved > 0 else ""
+
+
 ## То же коротко — для подсказки над хотбаром (без « · »: телефон режет плашку по нему).
 func short_line() -> String:
 	var who: String = worker_name()
 	match state:
 		St.SLEEP:
-			return "%s спит до рассвета" % who
+			return "%s %s" % [who, _sleep_text()]
 		St.REST:
 			return "%s ждёт рыбку: наполни копилку" % who
 	if state == St.WORK or why == Why.NONE:
