@@ -1,8 +1,8 @@
-"""Пакет для YouTube по правилам канала KirBorgG — серия «Физика с котиками Мурры».
+"""Пакет для YouTube по правилам канала KirBorgG — научно-популярные серии (физика, информатика).
 
     python3 tools/video/physics_pack.py t09
 
-Собирает в videos/physics/<серия>/youtube/:
+Собирает в videos/<серия>/<ролик>/youtube/ (серия — поле SERIES у класса ролика, по умолчанию physics):
   <серия>_youtube.mp4 — крючок → заставка канала → ролик → концовка (1280×720);
   <серия>_shorts.mp4  — крючок → ролик → концовка, кроп во весь вертикальный кадр (1080×1920);
   thumb_a.jpg, thumb_b.jpg, thumb_shorts.jpg, <серия>.ru.srt, timeline.json, youtube.md.
@@ -64,6 +64,7 @@ def build(cfg, vid, tmp, main_mp4, size, intro=True):
 
 def youtube_md(ep, key, yt, tl, dm, shorts_len):
     p = ep.PACK
+    series = ENV.SERIES[ENV.series(key)]      # плейлист по умолчанию и обещание в конце описания
     title = p["yt_title"]
     mmss = lambda s: "%d:%02d" % (int(s) // 60, int(s) % 60)  # noqa: E731
     chapters = "\n".join(f"{t} {name}" for t, name in tl["chapters"])
@@ -114,7 +115,7 @@ def youtube_md(ep, key, yt, tl, dm, shorts_len):
 
 {p["yt_home"]}
 
-Понравилось? Ставь лайк 👍 и подписывайся на KirBorgG 🔔 — впереди новые опыты котиков Мурры!
+Понравилось? Ставь лайк 👍 и подписывайся на KirBorgG 🔔 — {series["next"]}
 
 Голоса героев и рассказчицы — синтез речи, музыка сгенерирована кодом прямо в проекте игры.
 
@@ -123,7 +124,7 @@ def youtube_md(ep, key, yt, tl, dm, shorts_len):
 
 **Значок видео:** `thumb_a.jpg`. В «Проверке и сравнении» (Test & Compare) добавить `thumb_b.jpg`.
 
-**Плейлист:** «{p.get("yt_playlist", "Физика с котиками: тепло")}» (серию можно добавить и в «Мур-Глитч — игра про котиков»).
+**Плейлист:** «{p.get("yt_playlist", series["playlist"])}» (серию можно добавить и в «Мур-Глитч — игра про котиков»).
 
 **Аудитория:** рекомендация — «Да, это видео для детей», как у прошлых научно-популярных роликов канала.
 
@@ -160,7 +161,7 @@ def youtube_md(ep, key, yt, tl, dm, shorts_len):
 def main(key):
     ep = EP.EPISODES[key]
     p = ep.PACK
-    vid = ROOT / "videos" / "physics" / key
+    vid = ENV.video_dir(key)
     yt = vid / "youtube"
     yt.mkdir(parents=True, exist_ok=True)
     lines = {"yt_hook": {"voice": "kir", "text": p["hook_say"]}, "yt_outro": {"voice": "narrator", "text": p["outro_say"]}}

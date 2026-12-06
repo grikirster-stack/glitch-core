@@ -1,9 +1,9 @@
-"""Монтаж серии «Физика с котиками Мурры» из записи physics_director.py.
+"""Монтаж ролика научно-популярной серии (физика, информатика) из записи physics_director.py.
 
     python3 tools/video/physics_edit.py t09 a1              # 1280×720 → t09.mp4, edit.json
     python3 tools/video/physics_edit.py t09 --portrait      # 1080×1920 → t09_portrait.mp4, edit_portrait.json
 
-Берёт videos/physics/<серия>/raw/<дубль>.avi (30 к/с) и метки (<дубль>_marks.json): кадры сцен и
+Берёт videos/<серия>/<ролик>/raw/<дубль>.avi (30 к/с) и метки (<дубль>_marks.json): кадры сцен и
 начала реплик. Куски — по плану серии (CUT в physics_episodes.py): разговоры в реальном времени,
 стройка и ожидание — ускорены. Поверх — motion-вставки (physics_cards.py), голос по кадрам начала
 реплик, музыка — resort_music. Вертикальный дубль монтируется по собственным меткам.
@@ -126,7 +126,7 @@ ARCHIVE_PAN = {
 def portrait(key, take="a1_portrait"):
     """Монтирует прямой вертикальный дубль или берёт кроп из готового горизонтального монтажа."""
     ep = EP.EPISODES[key]
-    vid = ROOT / "videos" / "physics" / key
+    vid = ENV.video_dir(key)
     marks = vid / "raw" / f"{take}_marks.json"
     if (marks.is_file() and (marks.parent / f"{take}.avi").is_file()
             and json.loads(marks.read_text(encoding="utf-8")).get("portrait")):
@@ -160,7 +160,7 @@ def portrait(key, take="a1_portrait"):
 
 def main(key, take):
     ep = EP.EPISODES[key]
-    vid = ROOT / "videos" / "physics" / key
+    vid = ENV.video_dir(key)
     d = json.loads((vid / "raw" / f"{take}_marks.json").read_text(encoding="utf-8"))
     size = (1080, 1920) if d.get("portrait") else (1280, 720)
     suffix = "_portrait" if d.get("portrait") else ""

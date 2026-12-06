@@ -1,4 +1,5 @@
-"""Пути съёмки для серии «Физика с котиками Мурры» на любой машине.
+"""Пути съёмки научно-популярных серий («Физика с котиками Мурры», «Информатика с котиками Мурры»)
+на любой машине.
 
 Готовые режиссёры и монтаж (resort_director, resort_edit, youtube_pack) ждут Windows-сборки в
 .tools/. Здесь пути подменяются при импорте: Godot — из переменной GODOT, .tools/godot или PATH;
@@ -48,6 +49,34 @@ RD.GODOT = GODOT
 RE.FFMPEG = FFMPEG
 if not Path("C:/Windows/Fonts/segoeuib.ttf").is_file():
     RE.FONT = str(FONT_BOLD).replace(":", "\\:")
+
+
+# Серии конвейера: папка в videos/ и .work/, плейлист по умолчанию и обещание в конце описания.
+# Серия называет себя полем SERIES у класса (physics_episodes.py); без поля — физика.
+SERIES = {
+    "physics": {"playlist": "Физика с котиками: тепло", "next": "впереди новые опыты котиков Мурры!"},
+    "informatics": {"playlist": "Информатика с котиками: числа и логика",
+                    "next": "впереди новые серии о том, как думает компьютер!"},
+}
+
+
+def series(key):
+    """Имя серии ролика key; «recon» и незнакомые ключи — физика."""
+    import physics_episodes as EP   # здесь, а не сверху: physics_episodes сам импортирует этот модуль
+    name = getattr(EP.EPISODES.get(key), "SERIES", "physics")
+    if name not in SERIES:
+        raise SystemExit(f"Серия {key}: неизвестное SERIES = {name!r}; есть {sorted(SERIES)}")
+    return name
+
+
+def video_dir(key):
+    """Папка ролика: videos/<серия>/<ключ>/ — дубли, голос, монтаж, пакет для YouTube."""
+    return ROOT / "videos" / series(key) / key
+
+
+def work_dir(key):
+    """Рабочая папка съёмки (обмен файлами с игрой, профили героев): .work/<серия>/run/<ключ>/."""
+    return ROOT / ".work" / series(key) / "run" / key
 
 
 def duration(path):
