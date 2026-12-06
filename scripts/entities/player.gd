@@ -257,6 +257,7 @@ func _physics_process(delta: float) -> void:
 			_integrate_ride(dt)
 		else:
 			_integrate(dt, sprint)
+			_ride_catch()
 
 	_tick_air(dt)
 	_tick_fall()
@@ -2984,6 +2985,11 @@ var riding: int = -1
 var net_ride: bool = false
 ## До гондолы дотягиваются E, px от кабинки.
 const CABIN_REACH: float = 12.0
+## Стоящая гондола ловит героя, который падает в неё быстрее стольких px/с (_ride_catch), и
+## не раньше, чем через RIDE_CATCH_AFTER секунд после выхода из гондолы.
+const RIDE_CATCH_FALL: float = 60.0
+const RIDE_CATCH_AFTER: float = 0.8
+var _ride_catch_cool: float = 0.0
 var _ride_tip: bool = false
 
 
@@ -3024,6 +3030,7 @@ func _ride_exit(jump: bool) -> void:
 		_notify("Гондола едет — выйти можно на опоре. Пробел — выпрыгнуть", Color(0.8, 0.92, 1.0))
 		return
 	riding = -1
+	_ride_catch_cool = RIDE_CATCH_AFTER
 	var fl: Vector2 = cw.cabin_floor(cab)
 	if jump:
 		vel = Vector2(float(facing) * 90.0, JUMP_VELOCITY * 0.7)
@@ -3040,6 +3047,30 @@ func _ride_exit(jump: bool) -> void:
 			vel = Vector2.ZERO
 			return
 	vel = Vector2.ZERO
+
+
+## Шагнул в шахту лифта, где стоит гондола, — оказался в ней, а не пролетел сквозь кабинку на
+## дно (плейтест, декабрь 2026: наверху кабинка стоит вровень с полом, выглядит как пол, а
+## пола у неё для идущего не было). Ловит только падающего героя, только стоящая гондола и
+## только над шахтой (под кабинкой пусто): вышел на остановке — стоишь рядом на твёрдом,
+## выпрыгнул на ходу — гондола едет, а у станции на земле под кабинкой пол.
+func _ride_catch() -> void:
+	_ride_catch_cool = maxf(0.0, _ride_catch_cool - get_physics_process_delta_time())
+	if riding >= 0 or on_ground or gliding or World.cableway == null or World.cableway.cabins.is_empty():
+		return
+	# Только настоящее падение: вышел из гондолы на пол под ней — стоишь в её рамке, и кадр
+	# без опоры под лапами посадкой обратно быть не должен.
+	if vel.y < RIDE_CATCH_FALL or _ride_catch_cool > 0.0:
+		return
+	var cab: Dictionary = World.cableway.cabin_near(global_position, 0.0)
+	if cab.is_empty() or int(cab["st"]) != Cableway.ST_STOP:
+		return
+	# Только над шахтой: под полом кабинки пусто. У станции на земле под ней пол — герой и так
+	# на него встанет, а прыжок рядом с гондолой посадкой быть не должен.
+	var fl: Vector2 = World.cableway.cabin_floor(cab)
+	if World.rect_solid_hero(Rect2(fl.x - SIZE.x * 0.5, fl.y, SIZE.x, 4.0)):
+		return
+	_ride_board(cab)
 
 
 ## Едет в гондоле: тело стоит на её полу; A / D — повернуться, пробел — выпрыгнуть.

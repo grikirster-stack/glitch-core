@@ -130,8 +130,14 @@ func _sample() -> void:
 	ok("состав словами: один припас и несколько", WorkBench.needs_text(WorkBench.recipe_for(IDs.I.GLASS, null)) == "песок × 2"
 			and WorkBench.needs_text(WorkBench.recipe_for(IDs.I.MIRROR, null)) == "медный слиток × 2 и стекло",
 			WorkBench.needs_text(WorkBench.recipe_for(IDs.I.MIRROR, null)))
-	ok("свободный верстак с образцом ждёт котика", bench.logic_hint() == "[E] — образец: стекло"
-			or bench.logic_hint() == "Верстак ждёт котика-ниндзя", bench.logic_hint())
+	# Свободный верстак с образцом говорит заранее, чего мастеру не хватит; припасы на месте —
+	# ждёт котика-ниндзя (работников у хозяина ещё нет).
+	var free_hint: String = bench.logic_hint()
+	var chest_near: Chest = bench.linked_chest()
+	var sand0: int = chest_count(chest_near, IDs.I.SAND) if chest_near != null else -1
+	ok("свободный верстак с образцом говорит, чего мастеру не хватит", free_hint == "[E] — образец: стекло"
+			or free_hint == ("Верстаку не хватает: песок" if sand0 < 2 else "Верстак ждёт котика-ниндзя"),
+			"%s (песка рядом %d)" % [free_hint, sand0])
 	# Чужому образец не сменить.
 	bench.owner_uid = _uid + 77
 	_hold(IDs.I.MIRROR)

@@ -11,6 +11,8 @@ extends ScenarioBase
 ##    спят) без хозяина прилавок закрыт;
 ##  * расколдованный котик остаётся и у прилавка; снял прилавок — продавец переходит на
 ##    свободное место или ждёт новое; новый прилавок берёт ждущего;
+##  * выручку продавец кладёт в копилку рядом (полная лишнего не берёт); покупатель взял сам
+##    при хозяине — рыбки хозяину;
 ##  * продавец виден на доске хозяйства, в подсказке прилавка и под курсором; сохранение и
 ##    запись сети читаются обратно.
 
@@ -97,6 +99,7 @@ func _fruit(n: int) -> void:
 func _comes_and_sells() -> void:
 	var stall: Stall = _place("Stall", 4) as Stall
 	var chest: Chest = _place("Chest", 5) as Chest
+	var pail: FishPail = _place("Pail", 6) as FishPail
 	# Работник хозяина — у корзины без сундука: дела у него нет.
 	var basket: WorkBasket = _place("Basket", 13) as WorkBasket
 	basket.hire(player, 5)
@@ -130,6 +133,9 @@ func _comes_and_sells() -> void:
 	ok("дошёл и отдал заказ из сундука: рыбки, сердечко, счёт продавца", sold and chest_count(chest, int(next[0])) == 2
 			and int(_farm()["hearts"]) == hearts0 + 1 and stall.seller.moved == 1,
 			"в сундуке %d, продал %d" % [chest_count(chest, int(next[0])), stall.seller.moved])
+	ok("выручку продавец кладёт в копилку рядом — хозяйство само платит работникам; хозяину об этом сказано",
+			pail.fish == int(c["pay"]) and pail.fish >= 1 and note_has("Выручку продавец кладёт в копилку"),
+			"в копилке %d, заплатили %d" % [pail.fish, int(c["pay"])])
 	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
 	await wait(1.3)
 	ok("покупателей больше нет, идти некуда — продавец ждёт за прилавком, без подписи-жалобы",
@@ -190,12 +196,15 @@ func _busy_and_back() -> void:
 			and basket.worker_name() == who, basket.worker_name())
 	await wait_until(func() -> bool: return basket.state == Workplace.St.WORK, 9.0 * Balance.WORKER_STEP + 3.0)
 	# Работник занят, хозяин рядом: покупатель берёт из сундука сам, как раньше.
+	var pail: FishPail = World.machines.get(_at(6)) as FishPail
+	var banked: int = pail.fish
 	var next: Array = _stock(chest)
 	var c: Dictionary = await _customer(stall)
 	var sold: bool = await wait_until(func() -> bool: return int(c["st"]) == Stall.Cs.HAPPY,
 			Balance.STALL_ARRIVE + Balance.STALL_SERVE + 2.0)
 	ok("работник занят — покупатель берёт из сундука сам, как раньше", sold and stall.seller.worker == 0
 			and basket.worker > 0 and chest_count(chest, int(next[0])) == 0, "продавец %d" % stall.seller.worker)
+	ok("взял сам при хозяине — рыбки хозяину в кошелёк, а не в копилку", pail.fish == banked, "в копилке %d" % pail.fish)
 	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
 	# Плоды кончились — работник свободен: к следующему покупателю он снова встаёт за прилавок.
 	_fruit(0)
@@ -260,9 +269,13 @@ func _owner_far() -> void:
 			is_equal_approx(float(c["left"]), left0) and held and float(twin.queue[0]["left"]) == before,
 			"%.1f → %.1f" % [left0, float(c["left"])])
 	twin.free()
+	# Копилка полна: выручка — хозяину, через край не кладут.
+	var pail: FishPail = World.machines.get(_at(6)) as FishPail
+	pail.fish = Balance.PAIL_CAP
 	_stock_order(chest, c)
 	var later: bool = await wait_until(func() -> bool: return int(c["st"]) == Stall.Cs.HAPPY, Balance.STALL_SELLER_SERVE + 3.0)
-	ok("товар появился — продавец отдал и этому", later)
+	ok("товар появился — продавец отдал и этому; полная копилка лишнего не берёт", later and pail.fish == Balance.PAIL_CAP,
+			"в копилке %d" % pail.fish)
 	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
 	# Ночь: работники спят — без хозяина прилавок закрыт.
 	Game.time_of_day = 0.8
@@ -345,7 +358,7 @@ func _net_and_save() -> void:
 
 
 func _cleanup() -> void:
-	for dx in [4, 5, 9, 13, 14]:
+	for dx in [4, 5, 6, 9, 13, 14]:
 		var m = World.machines.get(_at(dx))
 		if m != null and is_instance_valid(m):
 			if m is Stall:

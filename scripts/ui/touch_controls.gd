@@ -211,6 +211,14 @@ var _ghost_armed: bool = false
 ## машину снимает прокси на хосте, сам клиент её снять не может.
 var _x_pulse: int = 0
 var _x_cell: Vector2i = NO_CELL
+## У клиента забор плашкой — два коротких нажатия X с паузой, пока хост не ответит (снял
+## машину или сказал, почему нельзя), но не дольше X_PULSE_NET кадров. Одного нажатия в
+## три-четыре кадра хватало не всегда: пакет ввода мог потеряться или прийти раньше прицела,
+## и тап по «Забрать» молчал (сетевой сценарий mp_pickup падал через раз, декабрь 2026).
+const X_PULSE_NET: int = 36
+const X_PRESS: int = 6
+const X_AGAIN: int = 20
+var _x_notes: int = 0
 ## Кадров до того, как палец по миру начнёт работать (PINCH_WAIT).
 var _world_wait: int = 0
 ## Короткий тап отпущен до конца ожидания: столько кадров он ещё работает по _world_screen.
@@ -1002,7 +1010,11 @@ func _physics_process(delta: float) -> void:
 	for id in _btn_pulse:
 		_btn_pulse[id] = maxi(0, int(_btn_pulse[id]) - 1)
 	# Забор плашкой в сети: X шва над клеткой машины — пакет ввода донесёт его до хоста.
-	_keys[KEY_X] = _x_pulse > 0
+	# Хост ответил — снял машину или сказал, почему нельзя, — второе нажатие не нужно.
+	if _x_pulse > 0 and (not World.machines.has(_x_cell) or (UI.hud != null and UI.hud.notes.size() > _x_notes)):
+		_x_pulse = 0
+	var x_phase: int = X_PULSE_NET - _x_pulse
+	_keys[KEY_X] = _x_pulse > 0 and (x_phase < X_PRESS or (x_phase >= X_AGAIN and x_phase < X_AGAIN + X_PRESS))
 	if _x_pulse > 0:
 		_x_pulse -= 1
 		_mbtn[MOUSE_BUTTON_LEFT] = false
@@ -1217,7 +1229,8 @@ func _pickup_from_plate() -> void:
 	# у него молча ничего не делал. Шлём хосту X над этой клеткой, как с клавиатуры.
 	if p.net_role == Player.NetRole.OWNER:
 		_x_cell = cell
-		_x_pulse = _tap_frames()
+		_x_pulse = X_PULSE_NET
+		_x_notes = UI.hud.notes.size() if UI.hud != null else 0
 		return
 	p._try_pickup(cell)
 

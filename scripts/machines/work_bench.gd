@@ -254,8 +254,9 @@ func status_line() -> String:
 		var tail: String = "Образец — %s." % DB.item_name(sample) if sample != IDs.I.NONE \
 				else "Образец покажи заранее: E с вещью в лапе."
 		var miss: String = setup_problem()
-		return "Верстак: место свободно. Ночью расколдуй котика-ниндзя — он останется мастером. %s%s" % [tail,
-				(" А пока: %s." % miss) if miss != "" else ""]
+		var who: String = "Работник придёт сам, когда в сундуках рядом будут припасы." if Workers.pool_size(self) > 0 \
+				else "Ночью расколдуй котика-ниндзя — он останется мастером."
+		return "Верстак: место свободно. %s %s%s" % [who, tail, (" А пока: %s." % miss) if miss != "" else ""]
 	if (state == St.WORK or why == Why.NONE) and sample != IDs.I.NONE:
 		return "%s делает: %s (нужно: %s). За смену: %d." % [worker_name(), DB.item_name(sample).to_lower(),
 				needs_text(recipe_for(sample, null)), moved]
@@ -272,7 +273,15 @@ func logic_hint() -> String:
 		if sample == IDs.I.NONE:
 			return "[E] с вещью в лапе — показать образец"
 		var miss: String = setup_problem()
-		return "Верстак: %s" % miss if miss != "" else "Верстак ждёт котика-ниндзя"
+		if miss != "":
+			return "Верстак: %s" % miss
+		# Чего не хватит мастеру, видно заранее; а работник хозяина придёт сам, когда припасы
+		# появятся: «ждёт котика-ниндзя» верстак говорит, только пока работников нет вовсе.
+		if Net.is_authority():
+			work_why()
+		if missing != IDs.I.NONE:
+			return "Верстаку не хватает: %s" % DB.item_name(missing).to_lower()
+		return "Верстак ждёт работника" if Workers.pool_size(self) > 0 else "Верстак ждёт котика-ниндзя"
 	if state == St.IDLE and why == Why.NO_TARGET:
 		return "[E] с вещью в лапе — показать образец"
 	# Имя мастера в плашку с названием вещи не влезает: его видно на табличке над котиком.

@@ -126,6 +126,20 @@ func _ride() -> void:
 			and absf(player.foot_point().y - float((_o.y - 10) * World.TILE)) < 1.5,
 			"ступни %.1f, полочка %d" % [player.foot_point().y, (_o.y - 10) * World.TILE])
 	ok("без урона", player.hp >= hp0 - 0.01)
+	# Шагнул с полочки в шахту, где стоит гондола, — оказался в ней, а не пролетел сквозь
+	# кабинку на дно (плейтест, декабрь 2026: наверху она стоит вровень с полом).
+	var top: Dictionary = cw.cabin_on_line(_c())
+	await wait(Player.RIDE_CATCH_AFTER + 0.2)
+	player.global_position = cw.seat(top) + Vector2(0.0, -8.0)
+	player.vel = Vector2(0.0, Player.RIDE_CATCH_FALL + 20.0)
+	player.on_ground = false
+	var caught: bool = await wait_until(func() -> bool: return player.riding >= 0, 1.0)
+	ok("шагнул в шахту, где стоит гондола, — оказался в ней, а не пролетел насквозь", caught and cw.cabin_stop(top) == _c()
+			and player.hp >= hp0 - 0.01, "в гондоле %d" % player.riding)
+	await _press(KEY_E)
+	await wait(0.6)
+	ok("и вышел обратно на полочку", player.riding < 0 and player.on_ground
+			and absf(player.foot_point().y - float((_o.y - 10) * World.TILE)) < 1.5, "ступни %.1f" % player.foot_point().y)
 	player.invuln = 1.0e9
 
 
