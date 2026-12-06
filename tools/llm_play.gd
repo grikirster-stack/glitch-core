@@ -2239,6 +2239,66 @@ func _m_glide(side: int, maxt: float) -> bool:
 	return player.on_ground
 
 
+## Сверка мира после загрузки: жители, дома, таблички и тайники руин ставит генератор, а
+## клетки приходят из файла. В толще породы или в воздухе — значит, генератор и файл
+## разошлись (старая карта на новой версии). Списки — что именно не на месте.
+func _audit_world() -> Dictionary:
+	var out: Dictionary = {"npcs": [], "houses": [], "signs": [], "ruins": [], "terminals": [], "counts": {}}
+	var tile: int = int(world.get("TILE"))
+	var solid: Callable = func(c: Vector2i) -> bool: return bool(world.call("is_solid_cell", c))
+	for cat in world.get("village_npcs"):
+		if not is_instance_valid(cat):
+			continue
+		var at: Vector2 = (cat as Node2D).global_position
+		if not solid.call(world.call("world_to_cell", at + Vector2(0.0, 12.0))) or solid.call(world.call("world_to_cell", at + Vector2(0.0, -4.0))):
+			(out["npcs"] as Array).append([str(cat.get("npc_name")), _cell_of(at)])
+	for h in world.get("village_houses"):
+		if not is_instance_valid(h):
+			continue
+		var fl: Vector2 = h.get("floor_left")
+		var left: int = int(round(fl.x / float(tile)))
+		var row: int = int(round(fl.y / float(tile)))
+		var holes: int = 0
+		var buried: int = 0
+		for k in 3:
+			if not solid.call(Vector2i(left + 1 + k, row)):
+				holes += 1
+			if solid.call(Vector2i(left + 1 + k, row - 1)):
+				buried += 1
+		if holes > 0 or buried > 1:
+			(out["houses"] as Array).append([left, row, holes, buried])
+	var signs: Array = (world.get("village_signs") as Array).duplicate()
+	for sg in signs:
+		if is_instance_valid(sg):
+			var sc: Vector2i = world.call("world_to_cell", (sg as Node2D).global_position)
+			if solid.call(sc) or not solid.call(sc + Vector2i(0, 1)):
+				(out["signs"] as Array).append([sc.x, sc.y])
+	out["ruins_absent"] = []
+	for rc in world.get("ruin_caches"):
+		var cell: Vector2i = rc["cell"]
+		var sign_cell: Vector2i = rc["sign_cell"]
+		var chest = (world.get("machines") as Dictionary).get(cell)
+		# Руины с такой главой в этом мире нет (мир старше её): табличка спрятана — это не ошибка.
+		var sign_node = rc.get("sign")
+		if is_instance_valid(sign_node) and not (sign_node as Node2D).visible:
+			(out["ruins_absent"] as Array).append(str(rc.get("name", "")))
+			continue
+		var bad: Array = []
+		if solid.call(sign_cell):
+			bad.append("табличка в породе")
+		if chest == null and solid.call(cell):
+			bad.append("место сундука в породе")
+		if not bad.is_empty():
+			(out["ruins"] as Array).append([str(rc.get("name", "")), cell.x, cell.y, bad])
+	for tc in world.get("terminals"):
+		if int(world.call("get_tile_v", tc)) != int(ids.T.TERMINAL):
+			(out["terminals"] as Array).append([tc.x, tc.y, int(world.call("get_tile_v", tc))])
+	out["counts"] = {"npcs": (world.get("village_npcs") as Array).size(), "houses": (world.get("village_houses") as Array).size(),
+			"signs": signs.size(), "ruins": (world.get("ruin_caches") as Array).size(), "terminals": (world.get("terminals") as Array).size(),
+			"village_mode": int(world.get("village_mode")), "village_cell": [world.get("village_cell").x, world.get("village_cell").y]}
+	return out
+
+
 ## Гондола линии опоры c (пусто — нет).
 func _cabin_of(c: Vector2i) -> Dictionary:
 	return world.get("cableway").cabin_on_line(c)
@@ -2444,7 +2504,7 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "sheath": [x0, y0, x1, y1, код], "halo": {"at": [x, y], "src": [x, y]} | false,
 ##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
 ##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n,
-##   "stock": [[x, y, id, n], …]}}
+##   "stock": [[x, y, id, n], …], "audit": true}}
 ## fish, skills, cam, reveal, облачка, подписи, ореол, обшивка и телескоп — свой процесс (у
 ## каждого свой APPDATA и свой кадр); остальное — только хост (инвентари героев и мир у
 ## него). probe — карта тайлов в ack.probe.
@@ -2699,6 +2759,10 @@ func _setup(s: Dictionary) -> void:
 			game.set("ninjas_freed", int(game.get("ninjas_freed")) + 1)
 			said.append(String(workers.call("hire", player, player.global_position)["text"]))
 		_probe["hired"] = said
+	if s.has("audit"):
+		# Что стоит не на месте (проверка старых карт): узлы, которые при загрузке ставит
+		# генератор, сверяются с клетками мира из файла — ack.probe.audit.
+		_probe["audit"] = _audit_world()
 	if s.has("stock"):
 		# Положить предметы в сундук или ящик запроса клетки (хост): [[x, y, id, n], …] — сцену
 		# хозяйства не собирать перетаскиванием. Сколько не влезло — в ack.probe.stock.
