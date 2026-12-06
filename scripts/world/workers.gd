@@ -89,8 +89,59 @@ static func draw_note(canvas: CanvasItem, at: Vector2, text: String) -> void:
 	_draw_label(canvas, at, text, C_NOTE)
 
 
+## Список рабочих мест живёт не дольше стольких кадров физики (и пока число построек то же).
+const PLACES_KEEP: int = 10
+static var _places: Array = []
+static var _places_count: int = -1
+static var _places_frame: int = -1000000
+## Сколько раз постройки мира перебирались заново (сторожит сценарий workers_jobs).
+static var places_scans: int = 0
+
+
 ## Все рабочие места мира. Место продавца — не постройка: его держит прилавок (Stall.seller).
+##
+## Список помнится: работа сама находит работника, и спрашивают о местах часто — каждый
+## простаивающий работник раз в секунду, подсказка свободного места каждый кадр. Перебор всех
+## построек на большом мире стоил больше миллисекунды за вызов (1400 построек — 1,3 мс; замер,
+## декабрь 2026). Заново перебираем, когда поставили постройку (forget_places), когда место из
+## списка сняли, когда изменилось число построек или когда список старше PLACES_KEEP кадров —
+## последнее на случай, если World.machines правят мимо MachineBase.
 static func places() -> Array:
+	var frame: int = Engine.get_physics_frames()
+	var fresh: bool = World.machines.size() == _places_count and frame >= _places_frame \
+			and frame - _places_frame < PLACES_KEEP
+	if fresh:
+		for m in _places:
+			if not _stands(m):
+				fresh = false
+				break
+	if not fresh:
+		_places = _scan_places()
+		_places_count = World.machines.size()
+		_places_frame = frame
+	return _places.duplicate()
+
+
+## Забыть список мест: поставили постройку (MachineBase.place_machine) или мир сменился
+## (загрузка, новый мир). Следующий вопрос переберёт постройки заново.
+static func forget_places() -> void:
+	_places = []
+	_places_count = -1
+
+
+## Место из списка всё ещё стоит в мире: постройка — на своей клетке, продавец — при своём
+## прилавке. Снятую постройку из World.machines вынимают сразу, а узел живёт до конца кадра.
+static func _stands(m) -> bool:
+	if not is_instance_valid(m) or m.is_queued_for_deletion():
+		return false
+	if m is WorkSeller:
+		var stall = (m as WorkSeller).stall
+		return stall != null and is_instance_valid(stall) and World.machines.get(stall.cell) == stall
+	return World.machines.get((m as Workplace).cell) == m
+
+
+static func _scan_places() -> Array:
+	places_scans += 1
 	var out: Array = []
 	for m in World.machines.values():
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():

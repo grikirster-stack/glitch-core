@@ -14,7 +14,8 @@ extends ScenarioBase
 ##    верстак берёт припасы из нескольких сундуков и ящика запроса;
 ##  * дорога (WorkerPath): по полу, на уступ, через дверь; котик на дороге не стоит в стене;
 ##    замуровано — «дымовой шаг», как раньше;
-##  * курсор на стоящем работнике — это его рабочее место; над работником подпись, чего он ждёт.
+##  * курсор на стоящем работнике — это его рабочее место; над работником подпись, чего он ждёт;
+##  * список рабочих мест помнится: постройки мира не перебираются на каждый вопрос.
 
 var _base: int = 0
 var _row: int = 0
@@ -38,6 +39,7 @@ func run() -> void:
 	await _chests()
 	await _paths()
 	_aim_and_labels()
+	await _places_list()
 	_cleanup()
 	finish()
 
@@ -358,6 +360,48 @@ func _aim_and_labels() -> void:
 			and twin.trip_cells == Vector2i(-6, 0) and twin.worker == basket.worker)
 	twin.free()
 	_wipe([5])
+
+
+# ------------------------------------------------------------------ СПИСОК МЕСТ
+
+## Список рабочих мест помнится: постройки мира не перебираются на каждый вопрос
+## (на большом мире перебор стоил больше миллисекунды, а спрашивают каждый кадр).
+func _places_list() -> void:
+	var basket: WorkBasket = _place("Basket", 2) as WorkBasket
+	var known: bool = Workers.places().has(basket)
+	var scans: int = Workers.places_scans
+	for i in 50:
+		Workers.places()
+	ok("список мест помнится: пятьдесят вопросов подряд — ни одного перебора построек", known
+			and Workers.places_scans == scans, "переборов %d" % (Workers.places_scans - scans))
+	var cart: WorkCart = _place("Cart", 5, 0) as WorkCart
+	ok("новое место в списке сразу", Workers.places().has(cart) and Workers.places().has(basket))
+	remove_machine(_at(2))
+	ok("снятого места в списке нет сразу", not Workers.places().has(basket) and Workers.places().has(cart))
+	# Сняли сундук и тут же поставили удочку: построек столько же, а место новое.
+	_place("Chest", 2)
+	Workers.places()
+	remove_machine(_at(2))
+	var rod: MachineBase = _place("Rod", 7)
+	ok("сундук сняли, место поставили в том же кадре — место в списке", Workers.places().has(rod))
+	# Продавец — не постройка: его держит прилавок, и уходит он из списка вместе с прилавком.
+	# Построек при этом столько же: сундук вернули в мир мимо MachineBase, как это делают
+	# инструменты, — список обязан сам заметить, что место больше не стоит.
+	var stall: Stall = _place("Stall", 9) as Stall
+	var spare: MachineBase = _place("Chest", 11)
+	World.machines.erase(spare.cell)
+	var with_seller: bool = Workers.places().has(stall.seller)
+	scans = Workers.places_scans
+	remove_machine(_at(9))
+	World.machines[spare.cell] = spare
+	ok("прилавок сняли — его продавца в списке нет", with_seller and not Workers.places().has(stall.seller)
+			and Workers.places_scans == scans + 1, "переборов %d" % (Workers.places_scans - scans))
+	await wait(float(Workers.PLACES_KEEP + 4) / 60.0)
+	scans = Workers.places_scans
+	Workers.places()
+	ok("список старше %d кадров пересчитывается" % Workers.PLACES_KEEP, Workers.places_scans == scans + 1,
+			"переборов %d" % (Workers.places_scans - scans))
+	_wipe([5, 7, 11])
 
 
 func _cleanup() -> void:
