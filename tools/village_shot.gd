@@ -686,6 +686,44 @@ func _run() -> void:
 			player.set("facing", -1)
 			player.global_position = world.cell_to_world(Vector2i(bx10 + 8, by10)) + Vector2(4.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx10 + 3, by10 - 2))
+		elif _find == "mail" or _find == "mail_launch":
+			# Хозяйство, этап 4 (docs/workers.md § 5): почтовая площадка с ракетой, над ней — доска
+			# трёх заказов; рядом сундук с посылками и ведёрко. mail_launch — ракета взлетает.
+			var sp11: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx11: int = sp11.x + 8
+			var by11: int = int(world.surface[bx11]) - 1
+			for dx11 in range(-10, 12):
+				for dy11 in range(0, 9):
+					world.set_tile(bx11 + dx11, by11 - dy11, 0)
+				world.set_tile(bx11 + dx11, by11 + 1, int(IDs.T.GRASS))
+			for p11 in world.get("plants"):
+				var wpx11: float = (p11 as Node2D).global_position.x
+				if wpx11 > float((bx11 - 11) * 16) and wpx11 < float((bx11 + 13) * 16):
+					(p11 as Node2D).visible = false
+			var mb11 = load("res://scripts/machines/machine_base.gd")
+			mb11.place_machine("Mail", Vector2i(bx11, by11))
+			mb11.place_machine("Chest", Vector2i(bx11 + 1, by11))
+			mb11.place_machine("Pail", Vector2i(bx11 + 3, by11))
+			world.machines[Vector2i(bx11 + 3, by11)].set("fish", 12)
+			var pad11 = world.machines[Vector2i(bx11, by11)]
+			pad11.stamp(player)
+			pad11.set("why", 0)
+			# Край, предмет, сколько, рыбок, флаги (1 — в сундуке, 2 — дороже, 4 — дешевле).
+			pad11.set("orders", [["snow", int(IDs.I.LOG), 30, 4, 1], ["hell", int(IDs.I.LAMP), 7, 5, 2],
+					["city", int(IDs.I.APPLE), 20, 3, 4]])
+			pad11.set("till", 0 if _find == "mail_launch" else 8)
+			if _find == "mail_launch":
+				pad11.set("away", true)
+				pad11.set("_fly_t", 0.62)
+				pad11.set("_fly_up", true)
+			pad11.set_process(false)
+			pad11.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.MAIL_PAD), 1)
+			player.inv.selected = 5
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.set("facing", -1)
+			player.global_position = world.cell_to_world(Vector2i(bx11 + 5, by11)) + Vector2(0.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx11 + 1, by11 - 3))
 		elif _find == "worm_raid":
 			# Набег (docs/worms.md, этап 4): у ящика запроса жуёт дикий червь, хозяйский спит
 			# в норе. С --night — как в игре.
@@ -744,7 +782,7 @@ func _run() -> void:
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
 				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
-				and _find != "fishing":   # герой поставлен сам
+				and _find != "fishing" and not _find.begins_with("mail"):   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
@@ -814,7 +852,7 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
-	if _find in ["worm_pet", "workers", "stall", "stall_evening", "fishing"]:
+	if _find in ["worm_pet", "workers", "stall", "stall_evening", "fishing", "mail", "mail_launch"]:
 		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.

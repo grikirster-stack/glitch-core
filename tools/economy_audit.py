@@ -600,6 +600,62 @@ def main():
                    f"+{fed_catch - pond[1]:.1f} рыбки", fed_catch - pond[1] >= 1.0)
             metric("Первый пруд из бочки", "клеток воды для пруда / вёдер бочки за смену", "≤ 8 смен",
                    f"{first_pond:.0f} смен", first_pond <= 8.0)
+    # 7.13 Почтовая ракета (docs/workers.md § 5): торговля с другими краями. Рыбка — за те же
+    # ~15 с труда, что и у прилавка; все три заказа каждый день — прибавка порядка обычного
+    # дохода, но руками её не собрать: нужна цепочка.
+    ml = e.get("mail")
+    if ml:
+        per_fish, missing, labor_day = [], [], []
+        for here, rows in ml["goods"].items():
+            vv = vals[here]
+            best = []
+            for to, item, count, price in rows:
+                if item not in vv:
+                    missing.append(f"{BIOME_RU[here]}: {name(item)} для края «{BIOME_RU[to]}»")
+                    continue
+                per_fish.append((vv[item] * count / price, f"{BIOME_RU[here]} → {BIOME_RU[to]}, {name(item)} × {count}"))
+                best.append(vv[item] * count)
+            best.sort()
+            if len(best) >= ml["orders"]:
+                labor_day.append((sum(best[-ml["orders"]:]), BIOME_RU[here]))
+        per_fish.sort()
+        labor_day.sort()
+        k_top = ml["trust_k"][-1]
+        base_price = max(p for rows in ml["goods"].values() for _, _, _, p in rows)
+        top_day = math.floor(base_price * k_top) * ml["orders"]
+        fuel_cost = base.get(ml["fuel_item"], 0) * ml["fuel"]
+        one_order = min(vals["meadow"].get(i, 0) * c for _, i, c, _ in ml["goods"]["meadow"])
+        steady = 1.0
+        for _ in range(60):
+            steady = max(ml["min"], steady * ml["drop"])
+        every_third = 1.0
+        for day in range(60):
+            every_third = max(ml["min"], every_third * ml["drop"]) if day % 3 == 0 else min(ml["max"], every_third + ml["rise"])
+        w(f"\nПочтовая ракета: {ml['orders']} заказа в день от трёх других краёв, старт — {ml['fuel']} угля, рыбки — на "
+          f"следующем рассвете. Спрос: привоз — ×{ml['drop']:g} (не ниже {ml['min']:g}), день без привоза — +{ml['rise']:g} "
+          f"(не выше {ml['max']:g}). Доверие края: с {ml['trust'][0]} и {ml['trust'][1]} заказов — заказы и плата в "
+          f"{ml['trust_k'][1]:g} и {ml['trust_k'][2]:g} раза больше.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        if per_fish:
+            metric("Почта: труд за рыбку", "цена товара в заказе / рыбок за заказ, по всем краям-источникам", "8–25 с",
+                   f"{per_fish[0][0]:.0f}–{per_fish[-1][0]:.0f} с ({per_fish[0][1]} — {per_fish[-1][1]})",
+                   per_fish[0][0] >= 8.0 and per_fish[-1][0] <= 25.0)
+        metric("Почта: товар добывается в мире", "заказы, которые в мире-источнике не собрать", "нет",
+               "все собираются" if not missing else "; ".join(missing[:4]), not missing)
+        metric("Почта: все три заказа", "плата за три заказа при полном доверии / доход за смену", "≤ 110 %",
+               f"{top_day} рыбок, {top_day / income_1 * 100:.0f} %", top_day / income_1 <= 1.10)
+        if labor_day:
+            metric("Почта руками не собирается", "труд на три заказа за день / день копки", "≥ 100 %",
+                   f"{labor_day[0][0] / DAY_DIG * 100:.0f}–{labor_day[-1][0] / DAY_DIG * 100:.0f} % ({labor_day[0][1]} — {labor_day[-1][1]})",
+                   labor_day[0][0] / DAY_DIG >= 1.0, "три заказа в день — работа для цепочки, а не для лап")
+        metric("Спрос: один товар каждый день", "цена после долгой череды привозов", "≤ 60 %",
+               f"{steady * 100:.0f} %", steady <= 0.601)
+        metric("Спрос: товар раз в три дня", "цена в установившемся ритме", "85–110 %", f"{every_third * 100:.0f} %",
+               0.85 <= every_third <= 1.10)
+        if one_order:
+            metric("Старт ракеты", "цена угля на старт / цена самого дешёвого заказа", "≤ 25 %",
+                   f"{fuel_cost / one_order * 100:.0f} %", fuel_cost / one_order <= 0.25)
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:

@@ -125,7 +125,13 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"start": Balance.FISH_LAKE_START, "cells_per": Balance.FISH_CELLS_PER,
 				"pond_min": Balance.POND_MIN_CELLS, "pay": Balance.WORKER_PAY, "lakes": World.LAKES_MAX,
 				"bite": Balance.ROD_BITE, "bite_k": Balance.ROD_BITE_K, "feed_k": Balance.POND_FEED_K,
-				"barrel": Balance.BARREL_PER_SHIFT, "barrel_cap": Balance.BARREL_CAP}}
+				"barrel": Balance.BARREL_PER_SHIFT, "barrel_cap": Balance.BARREL_CAP},
+			# Почтовая ракета (docs/workers.md § 5): что просят края в каждом мире-источнике
+			# ([кому, предмет, сколько, рыбок]), топливо, спрос и доверие.
+			"mail": {"goods": _mail_goods(ik), "orders": Balance.MAIL_ORDERS, "fuel": Balance.MAIL_FUEL,
+				"fuel_item": String(ik[IDs.I.COAL]), "drop": Balance.MAIL_DEMAND_DROP, "rise": Balance.MAIL_DEMAND_RISE,
+				"min": Balance.MAIL_DEMAND_MIN, "max": Balance.MAIL_DEMAND_MAX, "trust": Balance.MAIL_TRUST,
+				"trust_k": Balance.MAIL_TRUST_K}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
@@ -153,6 +159,20 @@ static func _cargo(rows: Array, ik: Array) -> Array:
 	var out: Array = []
 	for e in rows:
 		out.append([ik[int(e[0])], int(e[1]), int(e[2]), int(e[3]), int(e[4])])
+	return out
+
+
+## Заказы почтовой ракеты в мире каждого края: [кому, предмет (местный плод), сколько, рыбок].
+static func _mail_goods(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for here in Biomes.ORDER:
+		var rows: Array = []
+		for to in Biomes.ORDER:
+			if to == here:
+				continue
+			for g in Mail.GOODS[to]:
+				rows.append([to, String(ik[Biomes.local_item(here, int(g[0]))]), int(g[1]), int(g[2])])
+		out[here] = rows
 	return out
 
 

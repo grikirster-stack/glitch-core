@@ -39,7 +39,7 @@ const WORKER_STARS: Array = [3, 5]
 
 static func fresh() -> Dictionary:
 	return {"hearts": 0, "streak": 0, "half": 0, "day": -1, "came": 0, "left": 0, "plan": [], "next": [],
-			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1)}
+			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1), "mail": Mail.fresh()}
 
 
 ## Состояние хозяйства игрока uid (создаётся при первом обращении).
@@ -64,6 +64,7 @@ static func clean(v) -> Dictionary:
 	out["came"] = clampi(int(out["came"]), 0, (out["plan"] as Array).size())
 	if v.get("cell") is Vector2i:
 		out["cell"] = v["cell"]
+	out["mail"] = Mail.clean(v.get("mail"))
 	return out
 
 
