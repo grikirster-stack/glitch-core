@@ -1,0 +1,248 @@
+class_name Fishery
+extends RefCounted
+## Хозяйство, этап 3 (docs/workers.md § 4): рыба в озере — живой запас. Она размножается
+## сама, быстрее всего в наполовину полном озере, и не размножается в пустом: выловил всё —
+## ждёшь долго, оставил расти — ловишь каждый день. Озеро общее для всех, кто у него рыбачит.
+##
+## Запас водоёма — в Game.waters (пишется в сохранение мира): дикое озеро мира (World.lakes)
+## держит FISH_LAKE_CAP рыб, свой пруд — по рыбе на FISH_CELLS_PER клеток воды, не больше
+## FISH_POND_CAP. Водоём мельче POND_MIN_CELLS клеток рыбу не держит. Считает хост.
+##
+## Закон роста — логистический: прирост за смену = FISH_GROWTH × рыб × (1 − рыб / предел).
+## Рыбак берёт за день долю ROD_SHARE того, что есть, поэтому в озере на 12 рыб один рыбак
+## держит запас на 8 и ловит 4 за смену, двое — те же 4 на двоих, а трое выбирают озеро до дна.
+
+## Сколько клеток воды просматриваем, узнавая водоём (хватает на пруд с запасом).
+const FILL_MAX: int = 160
+## Сетка «моря»: водоём больше FILL_MAX клеток делится на участки такой ширины.
+const SEA_GRID: int = 64
+const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+
+
+## Ключ мира, для которого заселены озёра: новый мир (другой сид или край) — заселяем заново.
+static func _key() -> String:
+	return "%d:%s" % [World.world_seed, World.biome]
+
+
+## Заселить дикие озёра нового мира (хост): в каждом — FISH_LAKE_START от предела.
+static func ensure() -> void:
+	if Game.waters_key == _key():
+		return
+	Game.waters_key = _key()
+	Game.waters = []
+	for i in World.lakes.size():
+		var l: Array = World.lakes[i]
+		Game.waters.append({"cell": Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2])), "wild": i,
+				"fish": float(Balance.FISH_LAKE_CAP) * Balance.FISH_LAKE_START, "cap": Balance.FISH_LAKE_CAP,
+				"cells": FILL_MAX, "fed": 0.0})
+
+
+## Записи из файла: только известные поля и разумные числа.
+static func clean(v) -> Array:
+	var out: Array = []
+	if not (v is Array):
+		return out
+	for e in v:
+		if not (e is Dictionary) or not (e.get("cell") is Vector2i) or out.size() >= 256:
+			continue
+		var cap: int = clampi(int(e.get("cap", 0)), 0, Balance.FISH_POND_CAP)
+		out.append({"cell": e["cell"], "wild": int(e.get("wild", -1)), "fish": clampf(float(e.get("fish", 0.0)), 0.0, float(cap)),
+				"cap": cap, "cells": clampi(int(e.get("cells", 0)), 0, FILL_MAX), "fed": maxf(0.0, float(e.get("fed", 0.0)))})
+	return out
+
+
+## Клетка внутри дикого озера i (с запасом в клетку по краям и ко дну)?
+static func _in_lake(c: Vector2i, i: int) -> bool:
+	if i < 0 or i >= World.lakes.size():
+		return false
+	var l: Array = World.lakes[i]
+	return c.x >= int(l[0]) - 1 and c.x <= int(l[0]) + int(l[1]) and c.y >= int(l[2]) - 1 \
+			and c.y <= int(l[2]) + int(l[3]) + 2
+
+
+## Дикое озеро, в котором (или у берега которого, не дальше margin клеток) стоит клетка c: его
+## номер в World.lakes или −1.
+static func lake_index(c: Vector2i, margin: int = 0) -> int:
+	for i in World.lakes.size():
+		var l: Array = World.lakes[i]
+		if c.x >= int(l[0]) - 1 - margin and c.x <= int(l[0]) + int(l[1]) + margin \
+				and c.y >= int(l[2]) - 1 - margin and c.y <= int(l[2]) + int(l[3]) + 2 + margin:
+			return i
+	return -1
+
+
+## Запись дикого озера номер i ({} — такого нет).
+static func wild(i: int) -> Dictionary:
+	ensure()
+	if i < 0:
+		return {}
+	for e in Game.waters:
+		if int(e["wild"]) == i:
+			return e
+	return {}
+
+
+## Водоём клетки c (хост): запись Game.waters с обновлёнными «клеток воды» и пределом рыбы.
+## {} — в клетке не вода. Нового водоёма ещё нет в списке — заводится пустым: свой пруд
+## заселяют мальками.
+static func body_at(c: Vector2i) -> Dictionary:
+	ensure()
+	if World.get_tile_v(c) != IDs.T.WATER:
+		return {}
+	# Заливка по соседям: клетки водоёма, не больше FILL_MAX.
+	var seen: Dictionary = {c: true}
+	var queue: Array[Vector2i] = [c]
+	var head: int = 0
+	while head < queue.size() and queue.size() < FILL_MAX:
+		var at: Vector2i = queue[head]
+		head += 1
+		for d in DIRS:
+			var n: Vector2i = at + d
+			if seen.has(n) or World.get_tile_v(n) != IDs.T.WATER:
+				continue
+			seen[n] = true
+			queue.append(n)
+			if queue.size() >= FILL_MAX:
+				break
+	var cells: int = queue.size()
+	var found: Dictionary = {}
+	# Дикое озеро: любая клетка заливки в его чаше.
+	for e in Game.waters:
+		if int(e["wild"]) < 0:
+			continue
+		for q in queue:
+			if _in_lake(q, int(e["wild"])):
+				found = e
+				break
+		if not found.is_empty():
+			break
+	if found.is_empty():
+		# «Море» (воды больше, чем просматриваем) делится на участки: якорь — узел сетки.
+		var sea: bool = cells >= FILL_MAX
+		var anchor: Vector2i = Vector2i(int(c.x / SEA_GRID) * SEA_GRID, 0) if sea else c
+		for e in Game.waters:
+			if int(e["wild"]) >= 0:
+				continue
+			if (sea and e["cell"] == anchor) or (not sea and seen.has(e["cell"])):
+				found = e
+				break
+		if found.is_empty() and not sea:
+			# Якорную клетку вычерпали — тот же пруд, якорь переезжает.
+			for e in Game.waters:
+				if int(e["wild"]) >= 0 or World.get_tile_v(e["cell"]) == IDs.T.WATER:
+					continue
+				for d in DIRS:
+					if seen.has(Vector2i(e["cell"]) + d) or seen.has(Vector2i(e["cell"]) + d * 2):
+						found = e
+						break
+				if not found.is_empty():
+					break
+		if found.is_empty():
+			found = {"cell": anchor, "wild": -1, "fish": 0.0, "cap": 0, "cells": 0, "fed": 0.0}
+			Game.waters.append(found)
+		if not sea:
+			found["cell"] = c if not seen.has(found["cell"]) else found["cell"]
+	found["cells"] = cells
+	found["cap"] = capacity(cells, int(found["wild"]) >= 0 or cells >= FILL_MAX)
+	found["fish"] = minf(float(found["fish"]), float(found["cap"]))
+	return found
+
+
+## Сколько рыбы держит водоём из cells клеток воды: дикое озеро и море — FISH_LAKE_CAP,
+## свой пруд — по рыбе на FISH_CELLS_PER клеток, не больше FISH_POND_CAP; мелкий — нисколько.
+static func capacity(cells: int, wild_water: bool) -> int:
+	if cells < Balance.POND_MIN_CELLS:
+		return 0
+	if wild_water:
+		return Balance.FISH_LAKE_CAP
+	return mini(Balance.FISH_POND_CAP, int(cells / Balance.FISH_CELLS_PER))
+
+
+## Сколько рыб видно в водоёме (целых).
+static func count(body: Dictionary) -> int:
+	return int(floor(float(body.get("fish", 0.0)) + 0.001)) if not body.is_empty() else 0
+
+
+## Клюёт ли: рыбы не меньше FISH_MIN (последних не поймать — им надо размножиться).
+static func bites(body: Dictionary) -> bool:
+	return not body.is_empty() and float(body["fish"]) >= Balance.FISH_MIN
+
+
+## Выловить одну рыбу (хост). false — не клюёт.
+static func take(body: Dictionary) -> bool:
+	if not bites(body):
+		return false
+	body["fish"] = float(body["fish"]) - 1.0
+	return true
+
+
+## Выпустить n рыб в водоём (мальки). Возвращает, сколько поместилось.
+static func add(body: Dictionary, n: int) -> int:
+	if body.is_empty():
+		return 0
+	var room: int = int(floor(float(body["cap"]) - float(body["fish"])))
+	var put: int = clampi(n, 0, room)
+	body["fish"] = float(body["fish"]) + float(put)
+	return put
+
+
+## Прирост рыбы за dt секунд при запасе fish и пределе cap (логистический закон).
+static func growth(fish: float, cap: int, dt: float) -> float:
+	if cap <= 0 or fish <= 0.0:
+		return 0.0
+	return Balance.FISH_GROWTH * fish * (1.0 - fish / float(cap)) * dt / Balance.DAY_LENGTH
+
+
+## Рост рыбы во всех водоёмах (хост, раз в секунду-другую). Подкормленный пруд растёт вдвое.
+static func tick(dt: float) -> void:
+	ensure()
+	for i in range(Game.waters.size() - 1, -1, -1):
+		var e: Dictionary = Game.waters[i]
+		# Пустой пруд или лужа записи не стоят: понадобится — заведётся заново.
+		if int(e["wild"]) < 0 and float(e["fish"]) <= 0.0:
+			Game.waters.remove_at(i)
+			continue
+		var cap: int = int(e["cap"])
+		if cap <= 0:
+			continue
+		var k: float = 2.0 if float(e["fed"]) > 0.0 else 1.0
+		e["fed"] = maxf(0.0, float(e["fed"]) - dt)
+		e["fish"] = minf(float(cap), float(e["fish"]) + growth(float(e["fish"]), cap, dt) * k)
+
+
+## Сколько секунд рыбак ловит одну рыбу при запасе fish: за световой день — доля ROD_SHARE
+## того, что есть.
+static func worker_trip(fish: float) -> float:
+	var day: float = Balance.DAY_LENGTH * (Balance.NIGHT_START - Balance.NIGHT_END)
+	return clampf(day / maxf(0.01, Balance.ROD_SHARE * fish), float(Balance.ROD_TRIP[0]), float(Balance.ROD_TRIP[1]))
+
+
+## Через сколько секунд клюнет у героя: чем больше рыбы, тем скорее (k — случай 0…1).
+static func bite_time(fish: float, k: float) -> float:
+	var base: float = clampf(Balance.ROD_BITE_K / maxf(1.0, fish), float(Balance.ROD_BITE[0]), float(Balance.ROD_BITE[1]))
+	return base * lerpf(0.7, 1.3, clampf(k, 0.0, 1.0))
+
+
+## Запас, на котором держится озеро, если на нём n рыбаков (равновесие закона роста и лова).
+static func balance_stock(cap: int, n: int) -> float:
+	return maxf(0.0, float(cap) * (1.0 - Balance.ROD_SHARE * float(n) / Balance.FISH_GROWTH))
+
+
+## «рыбы 8 из 12».
+static func stock_text(fish: int, cap: int) -> String:
+	return "рыбы %d из %d" % [fish, cap]
+
+
+## Герой hero поймал рыбку или рачка лапками в диком озере рядом (хост): она из того же
+## запаса. Итог: {"ok": поймал ли, "text": что сказать}.
+static func catch_by_hand(hero) -> Dictionary:
+	if hero == null or not is_instance_valid(hero):
+		return {"ok": false, "text": ""}
+	var li: int = lake_index(World.world_to_cell(hero.global_position), 3)
+	var body: Dictionary = wild(li)
+	if body.is_empty():
+		return {"ok": false, "text": ""}
+	if not take(body):
+		return {"ok": false, "text": "Рыбы в озере почти не осталось — дай ей подрасти."}
+	Game.give_fish(hero, 1)
+	return {"ok": true, "text": "В озере осталось: %s." % stock_text(count(body), int(body["cap"]))}

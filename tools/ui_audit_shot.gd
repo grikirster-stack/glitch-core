@@ -186,6 +186,39 @@ func _run() -> void:
 			stall_world.machines.erase(stall_cell)
 			shop.queue_free()
 
+	# 4г. Рыбалка (docs/workers.md § 4): пруд, удочка героя закинута — клюёт; над водой запас.
+	if _want("fishing"):
+		var fish_world: Node = root.get_node("World")
+		var rod_cell: Vector2i = fish_world.world_to_cell(p.global_position) + Vector2i(-2, 0)
+		for dx in range(-9, 2):
+			for dy in range(-4, 1):
+				fish_world.set_tile(rod_cell.x + dx, rod_cell.y + dy, IDs.T.AIR)
+		for dx in range(-6, 0):
+			for dy in [1, 2]:
+				fish_world.set_tile(rod_cell.x + dx, rod_cell.y + dy, IDs.T.AIR)
+				fish_world.set_fluid(Vector2i(rod_cell.x + dx, rod_cell.y + dy), 8)
+		var rod_base = load("res://scripts/machines/machine_base.gd")
+		if rod_base.place_machine("Rod", rod_cell):
+			var rod = fish_world.machines[rod_cell]
+			rod.stamp(p)
+			rod.set("water", Vector2i(-1, 1))
+			rod.set("fish_n", 5)
+			rod.set("fish_cap", 6)
+			rod.set_process(false)
+			rod.queue_redraw()
+			hud.set("notes", [])
+			for slot_i in int(inv.get("hotbar_size")):
+				if int(inv.slots[slot_i].id) == int(IDs.I.COAL):
+					inv.set("selected", slot_i)
+			await _frames(12)
+			await _shot("fishing", hud)
+			rod.set("cast", 2)
+			rod.queue_redraw()
+			await _frames(12)
+			await _shot("fishing_bite", hud)
+			fish_world.machines.erase(rod_cell)
+			rod.queue_free()
+
 	# 4а. Сундук: открыт рядом с героем, в нём несколько стопок.
 	if _want("chest"):
 		var world: Node = root.get_node("World")

@@ -118,7 +118,13 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			"stall": {"goods": _stall_goods(ik), "plans": Farm.PLANS, "star_hearts": Farm.STAR_HEARTS,
 				"streak": Balance.STALL_STREAK, "day": Balance.STALL_DAY, "patience": Balance.STALL_PATIENCE,
 				"every": Balance.STALL_EVERY, "left_penalty": Balance.STALL_LEFT_PENALTY,
-				"worker_stars": Farm.WORKER_STARS, "workers": Balance.WORKERS_PER_HERO}}
+				"worker_stars": Farm.WORKER_STARS, "workers": Balance.WORKERS_PER_HERO},
+			# Рыбалка (docs/workers.md § 4): закон роста рыбы, доля рыбака, пределы озера и пруда.
+			"fishing": {"growth": Balance.FISH_GROWTH, "lake_cap": Balance.FISH_LAKE_CAP,
+				"pond_cap": Balance.FISH_POND_CAP, "share": Balance.ROD_SHARE, "min": Balance.FISH_MIN,
+				"start": Balance.FISH_LAKE_START, "cells_per": Balance.FISH_CELLS_PER,
+				"pond_min": Balance.POND_MIN_CELLS, "pay": Balance.WORKER_PAY, "lakes": World.LAKES_MAX,
+				"bite": Balance.ROD_BITE, "bite_k": Balance.ROD_BITE_K}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)

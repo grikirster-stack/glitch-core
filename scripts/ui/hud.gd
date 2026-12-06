@@ -949,9 +949,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		return TOUCH_CHEST_FULL if UI.touch_on and _pickup_when_empty(tg["node"]) else HINT_CHEST
 	if kind == player.ET_BED:
 		return HINT_BED_PICKUP if _can_show_pickup(tg["node"]) else HINT_BED
-	if kind == player.ET_STALL and UI.touch_on and not (tg["node"].waiting() as Dictionary).is_empty():
-		# Телефон: пока покупатель ждёт, плашка говорит, что он просит, а не «Забрать»:
-		# снятый прилавок обрывает серию — случайный тап по плашке стоил бы её.
+	if UI.touch_on and (kind == player.ET_STALL or kind == player.ET_WORKPLACE) and tg["node"].has_method("touch_busy") \
+			and bool(tg["node"].touch_busy()):
+		# Телефон: пока постройка занята делом игрока, плашка говорит о нём, а не «Забрать».
+		# У прилавка ждёт покупатель (снятый прилавок обрывает серию), удочка закинута
+		# (клюёт — надо тянуть): случайный тап по плашке стоил бы серии или рыбки.
 		return String(tg["node"].logic_hint())
 	if kind == player.ET_NEURON or kind == player.ET_PAIL or kind == player.ET_WORKPLACE or kind == player.ET_STALL:
 		# Нейрон: E — окно (веса и уроки); ведёрко: E — положить рыбки; корзина и тележка:

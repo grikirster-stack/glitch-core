@@ -551,6 +551,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.RENT_SNOWBOARD, "Прокатный сноуборд", Color("#8E44AD"), "snowboard", 1, "")
 	# Хозяйство, этап 2 (docs/workers.md § 8): прилавок с покупателями.
 	_add_item_def(IDs.I.STALL, "Прилавок", Color("#C8743A"), "chest", 5, "machine:Stall")
+	# Хозяйство, этап 3 (docs/workers.md § 4): удочка — рыбачит герой или нанятый котик.
+	_add_item_def(IDs.I.WORK_ROD, "Удочка", Color("#7A5230"), "chest", 5, "machine:Rod")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -716,6 +718,9 @@ func _build_recipes() -> void:
 	# его узнали и станут заходить за покупками. Дёшево: платят тут не за постройку, а
 	# товаром и вниманием.
 	_recipe(IDs.I.STALL, 1, {IDs.I.LOG: 6, IDs.I.FLOWER: 2}, "hand", 0.0, "", "stall")
+	# Удочка: удилище из брёвен, крючок из меди. Строка появляется с первым медным слитком
+	# (или когда удочка уже была в руках): рыбачить можно и без работников.
+	_recipe(IDs.I.WORK_ROD, 1, {IDs.I.LOG: 3, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "copper")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -770,6 +775,10 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# Хозяйство: корзина, тележка и ведёрко — после первого расколдованного котика-ниндзя
 	# (или когда сама постройка уже была в руках).
 	if String(r.get("reveal", "")) == "worker" and not _seen_now(IDs.I.WORK_BASKET, who) \
+			and not _seen_now(out_id, who):
+		return false
+	# Удочка: строка появляется с медным слитком в руках.
+	if String(r.get("reveal", "")) == "copper" and not _seen_now(IDs.I.COPPER_INGOT, who) \
 			and not _seen_now(out_id, who):
 		return false
 	# Прилавок: после первого выполненного задания жителя (деревня общая для команды) или
