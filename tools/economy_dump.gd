@@ -133,7 +133,11 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"min": Balance.MAIL_DEMAND_MIN, "max": Balance.MAIL_DEMAND_MAX, "trust": Balance.MAIL_TRUST,
 				"trust_k": Balance.MAIL_TRUST_K},
 			# Верстак (docs/workers.md § 3): одна вещь за BENCH_EVERY секунд и секунду передышки.
-			"bench": {"every": Balance.BENCH_EVERY, "rest": 1.0}}
+			"bench": {"every": Balance.BENCH_EVERY, "rest": 1.0},
+			# Пост сторожа (docs/workers.md § 3): звон раз в обход, тени бегут GUARD_FLEE секунд.
+			"guard": {"every": Balance.GUARD_EVERY, "rest": 1.0, "flee": Balance.GUARD_FLEE,
+				"radius": Balance.GUARD_RADIUS, "siren_radius": Balance.SIREN_RADIUS_TILES,
+				"siren_time": Balance.SIREN_TIME, "pay": Balance.WORKER_PAY}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)

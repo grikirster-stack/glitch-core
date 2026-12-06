@@ -563,6 +563,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.MAIL_PAD, "Почтовая площадка", Color("#6B7486"), "chest", 5, "machine:Mail")
 	# Хозяйство, этап 6 (docs/workers.md § 3): верстак — котик-мастер делает вещь по образцу.
 	_add_item_def(IDs.I.WORKBENCH, "Верстак", Color("#B07A48"), "chest", 5, "machine:Bench")
+	# Хозяйство, этап 7 (docs/workers.md § 3): пост сторожа — ночная смена.
+	_add_item_def(IDs.I.GUARD_POST, "Пост сторожа", Color("#7A5230"), "lamp", 5, "machine:Guard")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -726,6 +728,8 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.FISH_PAIL, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
 	# Верстак: столешница из брёвен, тиски и молоток из железа.
 	_recipe(IDs.I.WORKBENCH, 1, {IDs.I.LOG: 4, IDs.I.IRON_INGOT: 2}, "hand", 0.0, "", "worker")
+	# Пост сторожа: столб из брёвен, фонарь и медный колокольчик.
+	_recipe(IDs.I.GUARD_POST, 1, {IDs.I.LOG: 3, IDs.I.LAMP: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "worker")
 	# Прилавок: строка появляется, когда герой выполнил первое задание жителя — горожане
 	# его узнали и станут заходить за покупками. Дёшево: платят тут не за постройку, а
 	# товаром и вниманием.

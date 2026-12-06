@@ -588,6 +588,41 @@ func _run() -> void:
 			# Герой у тележки: над хотбаром — её подсказка.
 			player.global_position = world.cell_to_world(Vector2i(bx8 + 10, by8)) + Vector2(0.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx8 + 8, by8 - 2))
+		elif _find == "guard":
+			# Хозяйство, этап 7 (docs/workers.md § 3): ночь, сторож с фонарём идёт вдоль поста,
+			# круг звона расходится; рядом копилка и сундук, которые он бережёт.
+			var sp13: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx13: int = sp13.x + 8
+			var by13: int = int(world.surface[bx13]) - 1
+			for dx13 in range(-10, 14):
+				for dy13 in range(0, 6):
+					world.set_tile(bx13 + dx13, by13 - dy13, 0)
+				world.set_tile(bx13 + dx13, by13 + 1, int(IDs.T.GRASS))
+			for p13 in world.get("plants"):
+				var wpx13: float = (p13 as Node2D).global_position.x
+				if wpx13 > float((bx13 - 11) * 16) and wpx13 < float((bx13 + 15) * 16):
+					(p13 as Node2D).visible = false
+			var mb13 = load("res://scripts/machines/machine_base.gd")
+			for k13 in [["Pail", -5], ["Chest", -4], ["Guard", 1]]:
+				mb13.place_machine(String(k13[0]), Vector2i(bx13 + int(k13[1]), by13))
+			world.machines[Vector2i(bx13 - 5, by13)].set("fish", 14)
+			world.machines[Vector2i(bx13 - 5, by13)].stamp(player)
+			var post13 = world.machines[Vector2i(bx13 + 1, by13)]
+			post13.stamp(player)
+			post13.set("worker", 9)
+			post13.set("state", 2)
+			post13.set("progress", 0.62)
+			post13.set("trip_cells", Vector2i(3, 0))
+			post13.set("moved", 2)
+			post13.set_process(false)
+			post13.set("_ring_t", 0.45)
+			post13.call("_sync_light")
+			post13.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.GUARD_POST), 1)
+			player.inv.selected = 0
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.global_position = world.cell_to_world(Vector2i(bx13 - 1, by13)) + Vector2(4.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx13 + 1, by13 - 2))
 		elif _find == "workbench":
 			# Хозяйство, этап 6 (docs/workers.md § 3): два верстака у одного сундука — первый мастер
 			# плавит медные слитки, второй ждёт стекла для зеркала; над верстаками — образцы.
@@ -822,7 +857,7 @@ func _run() -> void:
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
 				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
-				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench":   # герой поставлен сам
+				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
