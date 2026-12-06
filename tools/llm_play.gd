@@ -160,6 +160,7 @@ func _boot() -> void:
 	game = root.get_node("Game")
 	ui = root.get_node("UI")
 	hud = ui.get("hud")
+	game.connect("notification", _on_game_note)
 	if _role != "single":
 		(get_multiplayer() as SceneMultiplayer).peer_packet.connect(_on_film_packet)
 	var net: Node = root.get_node("Net")
@@ -869,6 +870,9 @@ func _write_status() -> Dictionary:
 				"rocket_hp": v.rocket_hp, "arcs": [v.arcs_have, v.arcs_need], "core_near": v.core_near,
 				"raiders": v.raiders_near, "flight": v.flight, "aboard": [v.aboard_n, v.alive_n],
 				"core_arcs": int(game.get("core_arcs"))})
+	st["notes"] = _notes.duplicate()
+	if _board_wanted and player != null and is_instance_valid(player):
+		st["board"] = _board_status()
 	_write_json("status.json", st)
 	return st
 
@@ -1238,6 +1242,37 @@ func _logs_around(c: Vector2i) -> Array:
 
 ## Идёт постановочный набег (setup worm_raid).
 var _raid_staged: bool = false
+## Что игра сказала герою (Game.notification): последние NOTES_KEEP строк — [кадр, текст].
+## Съёмке — слова игры для подписи, пробе — «сказано ли, почему котик не остался».
+const NOTES_KEEP: int = 12
+var _notes: Array = []
+## Доска хозяйства в статусе (setup.journal): считать её каждую запись статуса незачем.
+var _board_wanted: bool = false
+
+
+func _on_game_note(text: String, _color: Color = Color.WHITE) -> void:
+	_notes.append([Engine.get_process_frames(), text])
+	if _notes.size() > NOTES_KEEP:
+		_notes = _notes.slice(_notes.size() - NOTES_KEEP)
+
+
+## Доска хозяйства своего героя (FarmBoard): сколько строк с «?» и строки разделов словами.
+func _board_status() -> Dictionary:
+	var fb: GDScript = load("res://scripts/world/farm_board.gd")
+	var board: Dictionary = fb.call("build", player)
+	var lines: Array = []
+	for section in board.get("sections", []):
+		for row in section.get("rows", []):
+			if bool(row.get("hint", false)):
+				continue
+			lines.append({"section": String(section.get("title", "")), "name": String(row.get("name", "")),
+					"text": String(row.get("text", "")), "mark": int(row.get("mark", 0)),
+					"num": String(row.get("num", ""))})
+	var summary: Array = []
+	for pair in board.get("summary", []):
+		summary.append(String(pair[0]))
+	return {"empty": bool(board.get("empty", true)), "asks": int(board.get("asks", 0)),
+			"stars": int(board.get("stars", 0)), "summary": summary, "rows": lines}
 
 
 func _on_phys() -> void:
@@ -1503,8 +1538,9 @@ func _threats() -> Array:
 ##   {"rocket": ±1, "until_row": r, "max": 8, "gap": 0.5} — взлёт на элитрах с фейерверками: ↑ и
 ##                                          сторона ±1 зажаты, F — раз в gap с, пока ряд героя > until_row;
 ##   {"face": ±1}                         — повернуться лицом влево (−1) или вправо (1), не сходя с места;
-##   {"parry": n, "max": 20}             — отбить n звёздочек ниндзя: курсор на летящую звёздочку и ЛКМ,
-##                                          пока она в досягаемости (отбитая расколдовывает бросившего).
+##   {"parry": n, "max": 20}             — расколдовать n ниндзя: курсор на летящую звёздочку и ЛКМ,
+##                                          пока она в досягаемости (отбитая расколдовывает бросившего;
+##                                          ok — сколько расколдовано, у клиента — сколько отбито).
 const MACROS: Array = ["goto", "dig", "place", "shape", "use", "turn", "select", "hold", "wait_cabin", "tower", "wait",
 		"glide", "board", "ride", "fight", "rocket", "face", "parry"]
 var _macro_log: Array = []
@@ -1611,7 +1647,7 @@ func _run_macro(a: Dictionary) -> void:
 		"parry":
 			res["ok"] = await _m_parry(maxi(1, int(a["parry"])), float(a.get("max", 20.0)))
 			if int(res["ok"]) < maxi(1, int(a["parry"])):
-				res["fail"].append(["parry", "звёздочек отбито %d" % int(res["ok"])])
+				res["fail"].append(["parry", "расколдовано %d" % int(res["ok"])])
 		"rocket":
 			res["ok"] = 1 if await _m_rocket(int(a["rocket"]), int(a.get("until_row", -1000)), float(a.get("max", 8.0)),
 					float(a.get("gap", 0.5))) else 0
@@ -2053,13 +2089,17 @@ var _fight_bitten: float = -1.0
 var _fight_hurt: Array = []
 
 
-## Отбить n звёздочек ниндзя, как это делает игрок на компьютере: курсор на летящую
-## звёздочку и ЛКМ, пока она в досягаемости (Player._deflect_shuriken). Сколько отбито.
+## Расколдовать n котиков-ниндзя, как это делает игрок на компьютере: курсор на летящую
+## звёздочку и ЛКМ, пока она в досягаемости (Player._deflect_shuriken). Отбитая звёздочка
+## может и промахнуться, поэтому счёт — по расколдованным (Game.ninjas_freed; его знает
+## хост), а у клиента — по отбитым звёздочкам.
 func _m_parry(n: int, maxt: float) -> int:
 	var done: int = 0
 	var t: float = 0.0
 	var hold: int = 0
-	while t < maxt and done < n and not _macro_abort and not player.dead:
+	var by_freed: bool = bool(root.get_node("Net").is_authority())
+	var freed0: int = int(game.ninjas_freed)
+	while t < maxt and (int(game.ninjas_freed) - freed0 if by_freed else done) < n and not _macro_abort and not player.dead:
 		var star: Node2D = null
 		var best: float = INF
 		for s in get_nodes_in_group("shuriken"):
@@ -2085,7 +2125,7 @@ func _m_parry(n: int, maxt: float) -> int:
 			done += 1
 			hold = 0
 	_apply_input({}, _cur_mouse, {})
-	return done
+	return int(game.ninjas_freed) - freed0 if by_freed else done
 
 
 func _m_fight(group: String, maxt: float, advance: bool, dodge: bool = true, wait_hit: float = 0.0) -> String:
@@ -2291,6 +2331,18 @@ func _setup(s: Dictionary) -> void:
 			if is_instance_valid(hs) and int(hs.owner_index()) == int(s["house"]):
 				player.call("_enter_house", hs)
 				break
+	if s.has("journal") and ui.get("journal") != null:
+		# Журнал своего героя, как J: "farm" — доска хозяйства, "diary", "finds"; false — закрыть.
+		# С открытой доской её строки идут в status.board.
+		var jp = ui.get("journal")
+		var page = s["journal"]
+		if page is String and page != "":
+			jp.open()
+			jp.show_page(String(page))
+			_board_wanted = true
+		else:
+			jp.close()
+			_board_wanted = false
 	if s.has("telescope"):
 		if bool(s["telescope"]):
 			ui.open_telescope(player)
