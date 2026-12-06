@@ -160,6 +160,7 @@ func _boot() -> void:
 	game = root.get_node("Game")
 	ui = root.get_node("UI")
 	hud = ui.get("hud")
+	game.connect("notification", _on_game_note)
 	if _role != "single":
 		(get_multiplayer() as SceneMultiplayer).peer_packet.connect(_on_film_packet)
 	var net: Node = root.get_node("Net")
@@ -180,12 +181,13 @@ func _boot() -> void:
 		if _load_slot != "":
 			net.get("session")["load"] = _load_slot
 		_write_json("lobby.json", {"port": _port})
-		var deadline: int = Time.get_ticks_msec() + 120000
+		var deadline: int = Time.get_ticks_msec() + LOBBY_WAIT_MS
 		while Time.get_ticks_msec() < deadline and not _in_game():
 			if _quit_requested():
 				return
 			if not lobby.ready_peers.is_empty() and lobby.can_start():
 				lobby.start_game()
+			_patient_net()
 			await process_frame
 	else:
 		net.set("dedicated", false)
@@ -196,12 +198,13 @@ func _boot() -> void:
 			push_error(str(lobby2.last_reason))
 			quit(2)
 			return
-		var deadline: int = Time.get_ticks_msec() + 120000
+		var deadline: int = Time.get_ticks_msec() + LOBBY_WAIT_MS
 		while Time.get_ticks_msec() < deadline and not _in_game() and is_instance_valid(lobby2) and lobby2.last_reason == "":
 			if _quit_requested():
 				return
 			if lobby2._got_state and not lobby2.started and not lobby2.my_ready:
 				lobby2.set_ready(true)
+			_patient_net()
 			await process_frame
 		if is_instance_valid(lobby2):
 			_lobby_reason = " (" + str(lobby2.last_reason) + ")"
@@ -662,6 +665,10 @@ func _write_json(filename: String, data: Dictionary) -> void:
 		if DirAccess.rename_absolute(p + ".tmp", p) == OK:
 			return
 		OS.delay_msec(5)
+	# Статус пишется раз в 0,4 с: не вышло сейчас — выйдет в следующий раз. Раньше занятый
+	# файл статуса обрывал весь прогон (на съёмке — посреди дубля).
+	if filename == "status.json":
+		return
 	push_error("Не удалось опубликовать " + p)
 	quit(2)
 
@@ -830,6 +837,25 @@ func _write_status() -> Dictionary:
 					mi["gear"] = int(m.call("gear"))   # прокат: что выдаст по E
 				if m.get("on") != null:
 					mi["on"] = bool(m.get("on"))       # рычаг
+				# Хозяйство (docs/worms.md, docs/workers.md): что постройка говорит о себе и её счёт —
+				# нора (червь, рейсы), рабочее место (работник, перенёс за смену), ведёрко, ящик запроса.
+				if m.has_method("logic_hint"):
+					mi["hint"] = String(m.call("logic_hint"))
+				for field in ["has_worm", "trips", "worker", "moved", "fish", "state", "gear"]:
+					var fv = m.get(field)
+					if fv != null and not mi.has(field) and (fv is int or fv is bool or fv is float):
+						mi[field] = fv
+				if m.has_method("worm_name") and bool(m.get("has_worm")):
+					mi["name"] = String(m.call("worm_name"))
+				if m.has_method("worker_name") and int(m.get("worker")) > 0:
+					mi["name"] = String(m.call("worker_name"))
+				if m.get("slots") is Array:
+					var held: Dictionary = {}
+					for ms in m.get("slots"):
+						if ms != null and not ms.is_empty():
+							var item_name: String = String(root.get_node("DB").call("item_name", ms.id))
+							held[item_name] = int(held.get(item_name, 0)) + int(ms.count)
+					mi["items"] = held
 				near.append(mi)
 		st["machines"] = near
 	if game != null:
@@ -850,6 +876,9 @@ func _write_status() -> Dictionary:
 				"rocket_hp": v.rocket_hp, "arcs": [v.arcs_have, v.arcs_need], "core_near": v.core_near,
 				"raiders": v.raiders_near, "flight": v.flight, "aboard": [v.aboard_n, v.alive_n],
 				"core_arcs": int(game.get("core_arcs"))})
+	st["notes"] = _notes.duplicate()
+	if _board_wanted and player != null and is_instance_valid(player):
+		st["board"] = _board_status()
 	_write_json("status.json", st)
 	return st
 
@@ -1217,8 +1246,76 @@ func _logs_around(c: Vector2i) -> Array:
 	return out.slice(0, 10)
 
 
+## Идёт постановочный набег (setup worm_raid).
+var _raid_staged: bool = false
+## Что игра сказала герою (Game.notification): последние NOTES_KEEP строк — [кадр, текст].
+## Съёмке — слова игры для подписи, пробе — «сказано ли, почему котик не остался».
+const NOTES_KEEP: int = 12
+var _notes: Array = []
+## Доска хозяйства в статусе (setup.journal): считать её каждую запись статуса незачем.
+var _board_wanted: bool = false
+
+
+func _on_game_note(text: String, _color: Color = Color.WHITE) -> void:
+	_notes.append([Engine.get_process_frames(), text])
+	if _notes.size() > NOTES_KEEP:
+		_notes = _notes.slice(_notes.size() - NOTES_KEEP)
+
+
+## Доска хозяйства своего героя (FarmBoard): сколько строк с «?» и строки разделов словами.
+func _board_status() -> Dictionary:
+	var fb: GDScript = load("res://scripts/world/farm_board.gd")
+	var board: Dictionary = fb.call("build", player)
+	var lines: Array = []
+	for section in board.get("sections", []):
+		for row in section.get("rows", []):
+			if bool(row.get("hint", false)):
+				continue
+			lines.append({"section": String(section.get("title", "")), "name": String(row.get("name", "")),
+					"text": String(row.get("text", "")), "mark": int(row.get("mark", 0)),
+					"num": String(row.get("num", ""))})
+	var summary: Array = []
+	for pair in board.get("summary", []):
+		summary.append(String(pair[0]))
+	return {"empty": bool(board.get("empty", true)), "asks": int(board.get("asks", 0)),
+			"stars": int(board.get("stars", 0)), "summary": summary, "rows": lines}
+
+
+## Связь харнесса — терпеливая. Загрузка мира держит кадр секунды, а на занятой машине —
+## дольше обычного таймаута связи (8 с): хост и клиент на одном компьютере теряли друг друга
+## на входе в мир («хост завершил игру»). Таймаут задаётся каждому соединению заново.
+const NET_PATIENCE_MS: Vector2i = Vector2i(30000, 90000)
+## Сколько хост ждёт клиента в лобби, а клиент — старта игры. Второй процесс на занятой
+## машине запускается дольше двух минут: при 120 с хост выходил, не дождавшись.
+const LOBBY_WAIT_MS: int = 600000
+var _patient_n: int = 0
+
+
+func _patient_net() -> void:
+	if _role == "single":
+		return
+	var mp: MultiplayerAPI = get_multiplayer()
+	var enet: ENetMultiplayerPeer = mp.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null or enet.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	for id in mp.get_peers():
+		var pp: ENetPacketPeer = enet.get_peer(int(id))
+		if pp != null:
+			pp.set_timeout(32, NET_PATIENCE_MS.x, NET_PATIENCE_MS.y)
+
+
 func _on_phys() -> void:
+	_patient_n += 1
+	if _patient_n % 30 == 0:
+		_patient_net()
 	_phys_n += 1
+	# Постановочный набег: в «мирном» режиме съёмки (peace) игра мобов не считает, поэтому
+	# шаги набега ведёт харнесс — по тем же правилам WormRaids.
+	if _raid_staged and game != null and bool(game.scenario_mode) and not bool(game.mobs_in_scenario):
+		var staged = game.call("raids")
+		staged.call("tick", 1.0 / float(Engine.physics_ticks_per_second))
+		if (staged.get("plan") as Array).is_empty():
+			_raid_staged = false
 	if _freeze_time and game != null:
 		if not _lapse.is_empty():
 			_lapse["t"] = float(_lapse["t"]) + 1.0 / float(Engine.physics_ticks_per_second)
@@ -1472,9 +1569,12 @@ func _threats() -> Array:
 ##                                          bitten — через сколько с укусил при wait_hit (−1 — нет).
 ##   {"rocket": ±1, "until_row": r, "max": 8, "gap": 0.5} — взлёт на элитрах с фейерверками: ↑ и
 ##                                          сторона ±1 зажаты, F — раз в gap с, пока ряд героя > until_row;
-##   {"face": ±1}                         — повернуться лицом влево (−1) или вправо (1), не сходя с места.
+##   {"face": ±1}                         — повернуться лицом влево (−1) или вправо (1), не сходя с места;
+##   {"parry": n, "max": 20}             — расколдовать n ниндзя: курсор на летящую звёздочку и ЛКМ,
+##                                          пока она в досягаемости (отбитая расколдовывает бросившего;
+##                                          ok — сколько расколдовано, у клиента — сколько отбито).
 const MACROS: Array = ["goto", "dig", "place", "shape", "use", "turn", "select", "hold", "wait_cabin", "tower", "wait",
-		"glide", "board", "ride", "fight", "rocket", "face"]
+		"glide", "board", "ride", "fight", "rocket", "face", "parry"]
 var _macro_log: Array = []
 var _trace = null
 var _macro_abort: bool = false
@@ -1576,6 +1676,10 @@ func _run_macro(a: Dictionary) -> void:
 			if float(a.get("wait_hit", 0.0)) > 0.0:
 				res["bitten"] = snappedf(_fight_bitten, 0.01)
 			res["hurt"] = _fight_hurt.duplicate()
+		"parry":
+			res["ok"] = await _m_parry(maxi(1, int(a["parry"])), float(a.get("max", 20.0)))
+			if int(res["ok"]) < maxi(1, int(a["parry"])):
+				res["fail"].append(["parry", "расколдовано %d" % int(res["ok"])])
 		"rocket":
 			res["ok"] = 1 if await _m_rocket(int(a["rocket"]), int(a.get("until_row", -1000)), float(a.get("max", 8.0)),
 					float(a.get("gap", 0.5))) else 0
@@ -2017,6 +2121,45 @@ var _fight_bitten: float = -1.0
 var _fight_hurt: Array = []
 
 
+## Расколдовать n котиков-ниндзя, как это делает игрок на компьютере: курсор на летящую
+## звёздочку и ЛКМ, пока она в досягаемости (Player._deflect_shuriken). Отбитая звёздочка
+## может и промахнуться, поэтому счёт — по расколдованным (Game.ninjas_freed; его знает
+## хост), а у клиента — по отбитым звёздочкам.
+func _m_parry(n: int, maxt: float) -> int:
+	var done: int = 0
+	var t: float = 0.0
+	var hold: int = 0
+	var by_freed: bool = bool(root.get_node("Net").is_authority())
+	var freed0: int = int(game.ninjas_freed)
+	while t < maxt and (int(game.ninjas_freed) - freed0 if by_freed else done) < n and not _macro_abort and not player.dead:
+		var star: Node2D = null
+		var best: float = INF
+		for s in get_nodes_in_group("shuriken"):
+			if not is_instance_valid(s) or bool(s.get("reflected")) or float(s.get("stuck")) > 0.0:
+				continue
+			var d: float = (s as Node2D).global_position.distance_to(player.global_position)
+			if d < best:
+				best = d
+				star = s
+		var buttons: Dictionary = {}
+		var mouse: Vector2 = _cur_mouse
+		if star != null:
+			mouse = star.global_position
+			if best < float(player.REACH) - 12.0 and hold <= 0:
+				hold = 3
+		if hold > 0:
+			hold -= 1
+			if hold > 0:
+				buttons[MOUSE_BUTTON_LEFT] = true   # два кадра нажато, один отпущено — свежий взмах
+		_apply_input({}, mouse, buttons)
+		t += await _frame()
+		if star != null and is_instance_valid(star) and bool(star.get("reflected")):
+			done += 1
+			hold = 0
+	_apply_input({}, _cur_mouse, {})
+	return int(game.ninjas_freed) - freed0 if by_freed else done
+
+
 func _m_fight(group: String, maxt: float, advance: bool, dodge: bool = true, wait_hit: float = 0.0) -> String:
 	var t: float = 0.0
 	var seen: bool = false
@@ -2220,6 +2363,18 @@ func _setup(s: Dictionary) -> void:
 			if is_instance_valid(hs) and int(hs.owner_index()) == int(s["house"]):
 				player.call("_enter_house", hs)
 				break
+	if s.has("journal") and ui.get("journal") != null:
+		# Журнал своего героя, как J: "farm" — доска хозяйства, "diary", "finds"; false — закрыть.
+		# С открытой доской её строки идут в status.board.
+		var jp = ui.get("journal")
+		var page = s["journal"]
+		if page is String and page != "":
+			jp.open()
+			jp.show_page(String(page))
+			_board_wanted = true
+		else:
+			jp.close()
+			_board_wanted = false
 	if s.has("telescope"):
 		if bool(s["telescope"]):
 			ui.open_telescope(player)
@@ -2339,6 +2494,18 @@ func _setup(s: Dictionary) -> void:
 		if ws.has("hp"):
 			wm.hp = float(ws["hp"])
 		world.add_world_node(wm)
+	if s.has("ninjas"):
+		# Отряд котиков-ниндзя у героев (хост), как приходит ночью сам: {"seed": n} или true.
+		# В ack.ninjas — сколько пришло. Ночи кадру не дождаться: приход — жребий 50 % за ночь.
+		var nseed: int = int(s["ninjas"].get("seed", -1)) if s["ninjas"] is Dictionary else -1
+		_probe["ninjas"] = (game.call("spawn_ninja_squad", nseed) as Array).size()
+	for wr in s.get("worm_raid", []):
+		# Набег дикого червя на ящик запроса в клетке (хост): [x, y, через сколько секунд] —
+		# без ночного жребия (он 40 % и раз в 2–3 ночи), по тем же правилам: защищён ящик или нет.
+		var raids = game.call("raids")
+		raids.set("night", int(game.day_number))   # ночной жребий этой смены не затирает постановку
+		raids.call("raid_box", Vector2i(int(wr[0]), int(wr[1])), float(wr[2]) if wr.size() > 2 else 0.0)
+		_raid_staged = true
 	if s.has("worm_sink"):
 		# Червь уходит в глубину (как побеждённый, но без рудного клубка и рыбок): кадр «уплыл».
 		for wn in get_nodes_in_group("worm"):
