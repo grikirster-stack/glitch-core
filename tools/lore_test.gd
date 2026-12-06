@@ -141,7 +141,7 @@ class Runner extends Node:
 
 		# 1. Генерация без сбоев: ошибка в скрипте оставила бы пустые значения.
 		var shape_ok: bool = crew.size() == 7 and int(lore.chapter_count()) == 9 \
-				and int(lore.fragment_count()) == 20 and not imp.is_empty()
+				and int(lore.fragment_count()) == 26 and not imp.is_empty()
 		for i in int(lore.chapter_count()):
 			if String(lore.chapter(i)) == "" or String(lore.chapter_title(i)) == "" \
 					or String(lore.chapter_place(i)) == "":
@@ -292,7 +292,7 @@ class Runner extends Node:
 	## Итог по всем сидам: по одной строке на проверку.
 	func _report(total: int) -> void:
 		var rows: Array = [
-			["shape", "генерация без сбоев (котиков 7, глав 9, записок 20, тексты непустые)"],
+			["shape", "генерация без сбоев (котиков 7, глав 9, записок 26, тексты непустые)"],
 			["braces", "нет незакрытых { и } в выводе"],
 			["determinism", "один сид — одинаковый вывод"],
 			["author", "котик с двойником не автор ни одной главы"],
