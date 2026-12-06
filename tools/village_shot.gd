@@ -623,6 +623,48 @@ func _run() -> void:
 			player.set("look", Profile.DEFAULT_LOOK)
 			player.global_position = world.cell_to_world(Vector2i(bx13 - 1, by13)) + Vector2(4.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx13 + 1, by13 - 2))
+		elif _find == "pail_raid":
+			# Ночь (docs/workers.md § 8): тень у копилки тащит рыбку — над ней рыбка; рядом пост
+			# сторожа с горящим фонарём, сторож идёт к ней.
+			var sp14: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx14: int = sp14.x + 8
+			var by14: int = int(world.surface[bx14]) - 1
+			for dx14 in range(-10, 14):
+				for dy14 in range(0, 6):
+					world.set_tile(bx14 + dx14, by14 - dy14, 0)
+				world.set_tile(bx14 + dx14, by14 + 1, int(IDs.T.GRASS))
+			for p14 in world.get("plants"):
+				var wpx14: float = (p14 as Node2D).global_position.x
+				if wpx14 > float((bx14 - 11) * 16) and wpx14 < float((bx14 + 15) * 16):
+					(p14 as Node2D).visible = false
+			var mb14 = load("res://scripts/machines/machine_base.gd")
+			mb14.place_machine("Pail", Vector2i(bx14 - 2, by14))
+			mb14.place_machine("Guard", Vector2i(bx14 + 3, by14))
+			var pail14 = world.machines[Vector2i(bx14 - 2, by14)]
+			pail14.stamp(player)
+			pail14.set("fish", 9)
+			pail14.set_process(false)
+			var post14 = world.machines[Vector2i(bx14 + 3, by14)]
+			post14.stamp(player)
+			post14.set("worker", 9)
+			post14.set("state", 2)
+			post14.set("progress", 0.35)
+			post14.set("trip_cells", Vector2i(-3, 0))
+			post14.set("moved", 1)
+			post14.set_process(false)
+			post14.call("_sync_light")
+			post14.queue_redraw()
+			var made14: Array = root.get_node("Threat").call("spawn_phantom", "shade",
+					pail14.global_position + Vector2(-14.0, -4.0))
+			if not made14.is_empty():
+				made14[0].set("loot_fish", 1)
+				made14[0].set_physics_process(false)
+				made14[0].set_process(false)
+				made14[0].queue_redraw()
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.global_position = world.cell_to_world(Vector2i(bx14 + 6, by14)) + Vector2(0.0, -3.0)
+			player.set("facing", -1)
+			target = world.cell_to_world(Vector2i(bx14, by14 - 2))
 		elif _find == "workbench":
 			# Хозяйство, этап 6 (docs/workers.md § 3): два верстака у одного сундука — первый мастер
 			# плавит медные слитки, второй ждёт стекла для зеркала; над верстаками — образцы.
@@ -857,7 +899,7 @@ func _run() -> void:
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
 				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
-				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard":   # герой поставлен сам
+				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard" and _find != "pail_raid":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)

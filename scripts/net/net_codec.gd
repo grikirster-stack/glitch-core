@@ -1164,6 +1164,7 @@ const PHANTOM_KINDS: Array = ["echo", "swarm", "shade", "burrower", "doppel"]
 ## Флаги пакета фантома (байт 11).
 const PHF_ON_GROUND: int = 1    ## пеший фантом стоит на полу
 const PHF_MACHINE: int = 2      ## цель — машина (рой, тень), а не герой
+const PHF_LOOT: int = 4         ## тень несёт рыбки из копилки (рыбка над головой)
 
 
 ## Появление фантома (§ 4.2.5): SPAWN вида Ent.PHANTOM, данные {kind (индекс
@@ -1196,7 +1197,7 @@ static func schema_sample_phantoms() -> PackedByteArray:
 			"pos": Vector2(5120.25, 1400.5)})
 	out.append_array(var_to_bytes(Ent.keys()))
 	out.append_array(var_to_bytes(PHANTOM_KINDS))
-	out.append_array(var_to_bytes([PHF_ON_GROUND, PHF_MACHINE]))
+	out.append_array(var_to_bytes([PHF_ON_GROUND, PHF_MACHINE, PHF_LOOT]))
 	return out
 
 

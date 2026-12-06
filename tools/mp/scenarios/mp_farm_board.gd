@@ -48,7 +48,7 @@ func run_host() -> void:
 	basket.paid_day = -1
 	basket._try_pay()
 	var led: Dictionary = Farm.ledger(uid, Game.day_number)
-	ok("хост: в книге клиента продажа, улов и зарплата", led["now"] == [3, 0, 2, Balance.WORKER_PAY] and pail.fish == 4,
+	ok("хост: в книге клиента продажа, улов и зарплата", led["now"] == [3, 0, 2, Balance.WORKER_PAY, 0] and pail.fish == 4,
 			str(led))
 	var own: Dictionary = FarmBoard.build(Game.local_player)
 	var own_rows: Array = _rows(own, "РАБОТНИКИ")
