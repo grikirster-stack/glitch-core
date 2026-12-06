@@ -4290,6 +4290,9 @@ func save_state() -> Dictionary:
 		signs.append(is_instance_valid(c["sign"]) and bool(c["sign"].announced))
 	return {
 		"w": W, "h": H,
+		# Где стоит деревня (docs/hidden_village.md): на траве, в небе или в пещере. По сиду
+		# это место считает генератор, а он от версии к версии меняется — файл помнит сам.
+		"village_mode": village_mode,
 		"tiles": tiles.duplicate(),
 		"fluid": fluid.duplicate(),
 		"fluid_queue": _fluid_queue.duplicate(),
@@ -4581,6 +4584,28 @@ const VILLAGE_SIGN_STEP: int = 36
 ## ставит V_SURFACE старым сценариям деревни, hidden_village проверяет все три.
 var village_mode: int = V_SURFACE
 var village_force: int = -1
+## Доля клеток улицы, где в сетке тайлов твёрдый пол и свободно над ним, — с неё деревня
+## «стоит на своём месте» (village_fits).
+const VILLAGE_FIT: float = 0.6
+
+
+## Стоит ли деревня этого мира там, где её ждёт сетка тайлов t (W × H): под улицей твёрдый
+## пол, над ним свободно на рост котика. Загрузка сверяет так сохранение без записи о месте
+## деревни: до декабря 2026 Мурград всегда стоял на траве, а теперь по сиду бывает в небе и в
+## пещере — и дома с жителями вставали в толщу породы старого мира (Save.apply).
+func village_fits(t: PackedByteArray) -> bool:
+	if village_cell.x < 0 or t.size() != W * H or village_cell.y < 2 or village_cell.y >= H:
+		return true
+	var good: int = 0
+	var all: int = 0
+	for x in range(village_cell.x + VILLAGE_STREET_X.x, village_cell.x + VILLAGE_STREET_X.y + 1):
+		if x < 0 or x >= W:
+			continue
+		all += 1
+		if DB.tile_solid(t[village_cell.y * W + x]) and not DB.tile_solid(t[(village_cell.y - 1) * W + x]) \
+				and not DB.tile_solid(t[(village_cell.y - 2) * W + x]):
+			good += 1
+	return all == 0 or float(good) / float(all) >= VILLAGE_FIT
 ## Левый край пола небесного островка звездочёта.
 var star_island: Vector2i = Vector2i(-1, -1)
 ## Таблички-указатели к деревне (RuinSign), от лагеря к деревне.
