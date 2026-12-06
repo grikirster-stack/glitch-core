@@ -124,7 +124,8 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"pond_cap": Balance.FISH_POND_CAP, "share": Balance.ROD_SHARE, "min": Balance.FISH_MIN,
 				"start": Balance.FISH_LAKE_START, "cells_per": Balance.FISH_CELLS_PER,
 				"pond_min": Balance.POND_MIN_CELLS, "pay": Balance.WORKER_PAY, "lakes": World.LAKES_MAX,
-				"bite": Balance.ROD_BITE, "bite_k": Balance.ROD_BITE_K}}
+				"bite": Balance.ROD_BITE, "bite_k": Balance.ROD_BITE_K, "feed_k": Balance.POND_FEED_K,
+				"barrel": Balance.BARREL_PER_SHIFT, "barrel_cap": Balance.BARREL_CAP}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)

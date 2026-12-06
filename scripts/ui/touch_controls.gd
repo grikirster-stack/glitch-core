@@ -1237,6 +1237,9 @@ func place_target(p: Player, tap: Vector2) -> Dictionary:
 	# Шейпер (docs/ski.md): цель — снежная клетка под пальцем, тап меняет её форму.
 	if DB.item_place(p.inv.selected_stack().id).begins_with("shape:"):
 		return _cell_target(c) if p.can_shape_at(c) else {}
+	# Ведро (свой пруд): клетка под пальцем — зачерпнуть воду или вылить её.
+	if DB.item_place(p.inv.selected_stack().id).begins_with("bucket:"):
+		return _cell_target(c) if p.can_bucket_at(c) else {}
 	# Гондола (канатка): клетка под пальцем — у опоры с канатом её и повесят.
 	if DB.item_place(p.inv.selected_stack().id).begins_with("gondola:"):
 		return _cell_target(c) if _in_reach(from, c) else {}

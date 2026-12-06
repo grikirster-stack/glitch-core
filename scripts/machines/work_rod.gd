@@ -32,6 +32,8 @@ var water: Vector2i = Vector2i.ZERO
 ## Запас водоёма: рыб и предел (0 — мелко, рыбе негде жить).
 var fish_n: int = 0
 var fish_cap: int = 0
+## Рыба подкормлена: смену растёт вдвое быстрее (на воде — крошки корма).
+var fed: bool = false
 var _cast_t: float = 0.0
 var _angler = null
 var _look_t: float = 0.0
@@ -79,12 +81,13 @@ func body() -> Dictionary:
 
 ## Раз в пару секунд (хост): где вода и сколько в ней рыбы — для подсказки, рисунка и сети.
 func _look() -> void:
-	var was: Array = [water, fish_n, fish_cap]
+	var was: Array = [water, fish_n, fish_cap, fed]
 	water = _find_water()
 	var b: Dictionary = body()
 	fish_n = Fishery.count(b)
 	fish_cap = int(b.get("cap", 0))
-	if was != [water, fish_n, fish_cap]:
+	fed = float(b.get("fed", 0.0)) > 0.0
+	if was != [water, fish_n, fish_cap, fed]:
 		queue_redraw()
 
 
@@ -134,10 +137,14 @@ func _reel() -> void:
 ## E у удочки (хост и одиночная). С работником — погладить и узнать, как дела; свободная —
 ## закинуть, а когда клюёт — тянуть.
 func interact(p) -> void:
+	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
+		return
+	# Плод в лапе — корм рыбе (и у удочки с работником).
+	if cast == Cast.IDLE and p.get("inv") != null and WormPets.is_treat(int(p.inv.selected_stack().id)):
+		_feed(p)
+		return
 	if worker > 0:
 		super(p)
-		return
-	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
 	_look()
 	if water == Vector2i.ZERO:
@@ -152,6 +159,10 @@ func interact(p) -> void:
 	match cast:
 		Cast.IDLE:
 			var b: Dictionary = body()
+			if fish_n < 1:
+				p.tell("В этой воде рыбы нет. Поймай рыбку в озере с ведром воды в лапах и выпусти её сюда: двух хватит, чтобы пруд ожил.",
+						Color(1.0, 0.85, 0.6))
+				return
 			if not Fishery.bites(b):
 				p.tell("Не клюёт: %s. Дай ей подрасти — рыба размножается сама, а в пустом озере некому." % Fishery.stock_text(
 						fish_n, fish_cap), Color(1.0, 0.85, 0.6))
@@ -175,9 +186,35 @@ func interact(p) -> void:
 				return
 			_splash_t = 0.6
 			_sound("coin", -8.0, 1.2)
-			Game.give_fish(p, 1)
-			p.tell("Поймал рыбку! В воде осталось: %s." % Fishery.stock_text(fish_n, fish_cap), Color(0.75, 1.0, 0.7))
+			if int(p.inv.selected_stack().id) == IDs.I.BUCKET_WATER:
+				# В лапах ведро воды — рыбка живой попадает в него: малёк для своего пруда.
+				p.inv.remove_at(p.inv.selected, 1)
+				var left: int = p.inv.add(IDs.I.BUCKET_FISH, 1)
+				if left > 0:
+					ItemEntity.drop(IDs.I.BUCKET_FISH, left, p.global_position)
+				p.tell("Рыбка — в ведре с водой! Выпусти её в свой пруд: двух хватит, чтобы он ожил.", Color(0.75, 1.0, 0.7))
+			else:
+				Game.give_fish(p, 1)
+				p.tell("Поймал рыбку! В воде осталось: %s." % Fishery.stock_text(fish_n, fish_cap), Color(0.75, 1.0, 0.7))
 	queue_redraw()
+
+
+## Покормить рыбу плодом из лапы: смену она растёт вдвое быстрее.
+func _feed(p) -> void:
+	_look()
+	var b: Dictionary = body()
+	if b.is_empty() or int(b["cap"]) <= 0 or Fishery.count(b) < 1:
+		p.tell("Кормить некого: в воде у удочки рыбы нет.", Color(1.0, 0.85, 0.6))
+		return
+	if float(b["fed"]) > 0.0:
+		p.tell("Рыба сыта: корма хватит ещё на %d с." % int(ceil(float(b["fed"]))), Color(1.0, 0.85, 0.6))
+		return
+	var id: int = int(p.inv.selected_stack().id)
+	p.inv.remove_at(p.inv.selected, 1)
+	b["fed"] = Balance.POND_FEED_TIME
+	_look()
+	_sound("pickup", -10.0, 1.1)
+	p.tell("%s — рыбе: смену она растёт вдвое быстрее." % DB.item_name(id), Color(0.75, 1.0, 0.7))
 
 
 # ------------------------------------------------------------------ РАБОТНИК
@@ -237,7 +274,12 @@ func _why_text() -> String:
 
 
 ## Подсказка: с работником — как у любого рабочего места; свободная — про рыбалку героя.
+## С плодом в лапе — покормить рыбу.
 func logic_hint() -> String:
+	var me = Game.player
+	if cast == Cast.IDLE and fish_n >= 1 and me != null and is_instance_valid(me) and me.get("inv") != null \
+			and WormPets.is_treat(int(me.inv.selected_stack().id)):
+		return "Рыба сыта: растёт вдвое быстрее" if fed else "[E] — покормить рыбу: вырастет быстрее"
 	if worker > 0:
 		return super()
 	if water == Vector2i.ZERO:
@@ -249,6 +291,8 @@ func logic_hint() -> String:
 			return "Жди: поплавок нырнёт — жми [E]"
 		Cast.BITE:
 			return "[E] — клюёт! Тяни!"
+	if fish_n < 1:
+		return "Рыбы нет: выпусти сюда мальков из ведра"
 	if float(fish_n) < Balance.FISH_MIN:
 		return "Не клюёт: %s, пусть подрастёт" % Fishery.stock_text(fish_n, fish_cap)
 	return "[E] — закинуть удочку: %s" % Fishery.stock_text(fish_n, fish_cap)
@@ -330,6 +374,10 @@ func _draw() -> void:
 			draw_rect(Rect2(top.x + 3.0, top.y - 7.0 - up, 2.0, 5.0), C_FISH_D)
 		elif fish_cap > 0 and cast != Cast.BITE:
 			_draw_stock(top)
+		if fed:
+			# Крошки корма на воде.
+			for k in 3:
+				draw_rect(Rect2(top.x + _side() * (5.0 + float(k) * 4.0), top.y + 1.0 + float(k % 2), 2.0, 1.0), Color("#F2C84A"))
 	if worker > 0:
 		# Рыбак стоит за удочкой лицом к воде; с уловом — рыбка в лапках.
 		var carry: bool = state == St.WORK and progress >= 0.55
@@ -351,13 +399,13 @@ func _draw_stock(top: Vector2) -> void:
 
 # ------------------------------------------------------------------ СЕТЬ
 
-## Хвост после хвоста рабочего места: заброс u8 · рыб u8 · предел u8 · вода u8 (dx + 8 в
-## младших четырёх битах, dy — в старших; 0 — воды нет).
+## Хвост после хвоста рабочего места: заброс u8 (биты 0–1; бит 2 — рыба подкормлена) · рыб
+## u8 · предел u8 · вода u8 (dx + 8 в младших четырёх битах, dy — в старших; 0 — воды нет).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
 	b.resize(o + NET_ROD)
-	b[o] = cast & 3
+	b[o] = (cast & 3) | (4 if fed else 0)
 	b[o + 1] = clampi(fish_n, 0, 255)
 	b[o + 2] = clampi(fish_cap, 0, 255)
 	b[o + 3] = 0 if water == Vector2i.ZERO else ((clampi(water.x, -7, 7) + 8) | (clampi(water.y, 0, 15) << 4))
@@ -371,6 +419,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var was_cast: int = cast
 	var was_fish: int = fish_n
 	cast = clampi(int(b[o]) & 3, Cast.IDLE, Cast.BITE)
+	fed = (int(b[o]) & 4) != 0
 	fish_n = int(b[o + 1])
 	fish_cap = int(b[o + 2])
 	var w: int = int(b[o + 3])

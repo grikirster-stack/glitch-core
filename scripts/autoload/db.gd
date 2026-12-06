@@ -553,6 +553,12 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.STALL, "Прилавок", Color("#C8743A"), "chest", 5, "machine:Stall")
 	# Хозяйство, этап 3 (docs/workers.md § 4): удочка — рыбачит герой или нанятый котик.
 	_add_item_def(IDs.I.WORK_ROD, "Удочка", Color("#7A5230"), "chest", 5, "machine:Rod")
+	# Свой пруд: ведро носит воду (место "bucket:" — ПКМ черпает и льёт, на телефоне это режим
+	# стройки), бочка копит дождь.
+	_add_item_def(IDs.I.BUCKET, "Ведро", Color("#9AA4B4"), "bucket", 10, "bucket:empty")
+	_add_item_def(IDs.I.BUCKET_WATER, "Ведро воды", Color("#9AA4B4"), "bucket_water", 10, "bucket:water")
+	_add_item_def(IDs.I.BUCKET_FISH, "Ведро с рыбкой", Color("#9AA4B4"), "bucket_fish", 10, "bucket:fish")
+	_add_item_def(IDs.I.RAIN_BARREL, "Дождевая бочка", Color("#A86E44"), "chest", 5, "machine:Barrel")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -721,6 +727,9 @@ func _build_recipes() -> void:
 	# Удочка: удилище из брёвен, крючок из меди. Строка появляется с первым медным слитком
 	# (или когда удочка уже была в руках): рыбачить можно и без работников.
 	_recipe(IDs.I.WORK_ROD, 1, {IDs.I.LOG: 3, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "copper")
+	# Ведро — два медных слитка; бочка — клёпки из брёвен и железный обруч.
+	_recipe(IDs.I.BUCKET, 1, {IDs.I.COPPER_INGOT: 2}, "hand", 0.0, "", "copper")
+	_recipe(IDs.I.RAIN_BARREL, 1, {IDs.I.LOG: 6, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "iron")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -3064,6 +3073,27 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					_px(img, x, y, c if (x + y) % 2 == 0 else c.darkened(0.3))
 			_px(img, 8, 2, Color("#4E7A3A"))
 			_px(img, 9, 1, Color("#4E7A3A"))
+		"bucket", "bucket_water", "bucket_fish":
+			# Жестяное ведро с дужкой; с водой — голубая гладь, с рыбкой — из воды торчит хвост.
+			for y in range(6, 14):
+				var inset: int = 0 if y < 10 else 1
+				for x in range(3 + inset, 13 - inset):
+					_px(img, x, y, c.lightened(0.18) if x <= 4 + inset else (c.darkened(0.22) if x >= 11 - inset else c))
+			for x in range(2, 14):
+				_px(img, x, 5, c.lightened(0.3))
+			for p in [Vector2i(3, 4), Vector2i(3, 3), Vector2i(4, 2), Vector2i(5, 1), Vector2i(6, 1), Vector2i(7, 1),
+					Vector2i(8, 1), Vector2i(9, 1), Vector2i(10, 1), Vector2i(11, 2), Vector2i(12, 3), Vector2i(12, 4)]:
+				_px(img, p.x, p.y, c.darkened(0.4))
+			if shape != "bucket":
+				for x in range(3, 13):
+					_px(img, x, 5, Color("#8FD0E0"))
+					_px(img, x, 6, Color("#6FA7B0"))
+			if shape == "bucket_fish":
+				for p2 in [Vector2i(6, 4), Vector2i(7, 4), Vector2i(8, 4), Vector2i(7, 3), Vector2i(8, 3)]:
+					_px(img, p2.x, p2.y, Color("#F0A040"))
+				_px(img, 9, 2, Color("#D8842A"))
+				_px(img, 9, 3, Color("#D8842A"))
+				_px(img, 10, 2, Color("#D8842A"))
 		"storage":
 			# Доска на ножке: лист со списком и галочками, сверху — красный нос котолёта.
 			for y in range(9, 15):

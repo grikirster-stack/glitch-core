@@ -216,6 +216,17 @@ func _run() -> void:
 			rod.queue_redraw()
 			await _frames(12)
 			await _shot("fishing_bite", hud)
+			# Свой пруд: в лапе пустое ведро — плашка зовёт зачерпнуть; рядом дождевая бочка.
+			rod.set("cast", 0)
+			rod.queue_redraw()
+			if rod_base.place_machine("Barrel", rod_cell + Vector2i(3, 0)):
+				fish_world.machines[rod_cell + Vector2i(3, 0)].set("water", 3.0)
+			inv.slots[0] = ItemStack.new(int(IDs.I.BUCKET), 3)
+			inv.slots[1] = ItemStack.new(int(IDs.I.BUCKET_WATER), 2)
+			inv.slots[2] = ItemStack.new(int(IDs.I.BUCKET_FISH), 1)
+			inv.set("selected", 0)
+			await _frames(160)
+			await _shot("bucket", hud)
 			fish_world.machines.erase(rod_cell)
 			rod.queue_free()
 

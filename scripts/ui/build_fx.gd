@@ -73,6 +73,10 @@ func _collect() -> void:
 	var place: String = DB.item_place(stack.id)
 	if place == "" or World.machines.has(hover):
 		return
+	# Ведро не ставится: под курсором — рамка клетки, зелёная там, где оно сработает.
+	if place.begins_with("bucket:"):
+		_ghost = {"cell": hover, "item": 0, "ok": bool(player.call("can_bucket_at", hover)), "shape": -1}
+		return
 	# Шейпер (docs/ski.md): под курсором — контур формы, в которую превратится снег.
 	if place.begins_with("shape:"):
 		_ghost = {"cell": hover, "item": 0, "ok": bool(player.call("can_shape_at", hover)),

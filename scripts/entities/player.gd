@@ -2170,6 +2170,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		if fresh:
 			_hang_gondola(cell)
 		return
+	# Ведро (docs/workers.md § 4): по воде — зачерпнуть, с водой — вылить, с рыбкой — выпустить.
+	if place.begins_with("bucket:"):
+		if fresh:
+			_use_bucket(cell, stack.id)
+		return
 	# Удержание ПКМ ставит блоки рядом (рисовать стену удобно), а машину — только
 	# новым нажатием: курсор съезжал на соседнюю клетку, и вставала вторая машина
 	# («случайно поставили два смесителя», плейтест, ноябрь 2026).
@@ -2274,6 +2279,103 @@ func _hang_gondola(cell: Vector2i) -> void:
 	inv.remove_at(inv.selected, 1)
 	_sfx_here("place_machine", -8.0, 1.2)
 	_notify("Гондола на канате! E у кабинки — сесть и поехать", Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
+
+
+## Ведро (свой пруд, docs/workers.md § 4). Пустое черпает клетку воды (ровно FLUID_MAX порций:
+## из клетки под курсором и соседних по воде), полное — выливает её; ведро с рыбкой выпускает
+## малька в пруд, а где пруда нет — рыбка уходит в кошелёк. Воду считает хост.
+func _use_bucket(cell: Vector2i, id: int) -> void:
+	if inv.selected_stack().id != id:
+		return   # ведро должно быть в лапе: воду и рыбку из ничего не делаем
+	if World.cell_to_world(cell).distance_to(global_position) > REACH + float(World.TILE) * 0.5:
+		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
+		return
+	if id == IDs.I.BUCKET:
+		if World.get_tile_v(cell) != IDs.T.WATER:
+			_notify("Ведром черпают воду: наведи на воду.", Color(1.0, 0.75, 0.55), IDs.I.BUCKET)
+			return
+		if World.scoop_fluid(cell, World.FLUID_MAX) <= 0:
+			_notify("Воды тут на донышке — ведро не набрать.", Color(1.0, 0.75, 0.55), IDs.I.BUCKET)
+			return
+		_swap_bucket(IDs.I.BUCKET_WATER)
+		_sfx_here("pickup", -10.0, 0.8)
+		if not has_meta("bucket_taught"):
+			set_meta("bucket_taught", true)
+			_notify("Ведро полное! Вылей воду в яму: шесть клеток воды — уже пруд, в нём можно разводить рыбу.",
+					Color(0.75, 0.95, 1.0), IDs.I.BUCKET_WATER)
+		return
+	var target: Vector2i = _pour_cell(cell)
+	if id == IDs.I.BUCKET_WATER:
+		if target.x < 0:
+			_notify("Сюда воду не вылить: клетка занята.", Color(1.0, 0.6, 0.5))
+			return
+		World.pour_fluid(target, World.FLUID_MAX)
+		_swap_bucket(IDs.I.BUCKET)
+		_sfx_here("place", -10.0, 0.7)
+		return
+	# Ведро с рыбкой: в пруд — малёк, мимо пруда — рыбка в кошелёк.
+	var wc: Vector2i = _water_near(cell)
+	var body: Dictionary = Fishery.body_at(wc) if wc.x >= 0 else {}
+	if not body.is_empty() and int(body["cap"]) > 0:
+		if Fishery.add(body, 1) <= 0:
+			_notify("В этом водоёме рыбе уже тесно: %s." % Fishery.stock_text(Fishery.count(body), int(body["cap"])),
+					Color(1.0, 0.75, 0.55), IDs.I.BUCKET_FISH)
+			return
+		if target.x >= 0:
+			World.pour_fluid(target, World.FLUID_MAX)
+		_swap_bucket(IDs.I.BUCKET)
+		_sfx_here("pickup", -8.0, 1.5)
+		_notify("Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил." % Fishery.stock_text(Fishery.count(body), int(body["cap"])),
+				Color(0.75, 1.0, 0.7), IDs.I.BUCKET_FISH)
+		return
+	if target.x < 0:
+		_notify("Сюда воду не вылить: клетка занята.", Color(1.0, 0.6, 0.5))
+		return
+	World.pour_fluid(target, World.FLUID_MAX)
+	_swap_bucket(IDs.I.BUCKET)
+	Game.give_fish(self, 1)
+	_notify("Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк." % Balance.POND_MIN_CELLS,
+			Color(1.0, 0.85, 0.6), IDs.I.BUCKET_FISH)
+
+
+## Ведро в лапе сменилось: одно — из выбранной ячейки, новое — в рюкзак (не влезло — под лапы).
+func _swap_bucket(to: int) -> void:
+	inv.remove_at(inv.selected, 1)
+	var left: int = inv.add(to, 1)
+	if left > 0:
+		ItemEntity.drop(to, left, global_position)
+
+
+## Куда выльется вода: сама клетка, если в ней есть место, иначе первая свободная над ней
+## (над полным прудом — клетка воздуха). (−1, −1) — некуда.
+func _pour_cell(cell: Vector2i) -> Vector2i:
+	for k in 4:
+		var c: Vector2i = cell + Vector2i(0, -k)
+		if not World.in_bounds(c.x, c.y) or World.machines.has(c):
+			break
+		var t: int = World.get_tile_v(c)
+		if t != IDs.T.AIR and t != IDs.T.WATER:
+			break
+		if World.fluid_level(c) < World.FLUID_MAX:
+			return c
+	return Vector2i(-1, -1)
+
+
+## Вода в клетке или вплотную к ней (под ней и по бокам): в какой водоём выпускают рыбку.
+func _water_near(cell: Vector2i) -> Vector2i:
+	for d in [Vector2i.ZERO, Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 2), Vector2i(-1, 1), Vector2i(1, 1)]:
+		if World.get_tile_v(cell + d) == IDs.T.WATER:
+			return cell + d
+	return Vector2i(-1, -1)
+
+
+## Ведро достаёт до клетки: пустое — до воды, полное — до клетки, куда можно вылить.
+func can_bucket_at(cell: Vector2i) -> bool:
+	if not World.in_bounds(cell.x, cell.y) or World.cell_to_world(cell).distance_to(global_position) > REACH + float(World.TILE) * 0.5:
+		return false
+	if inv.selected_stack().id == IDs.I.BUCKET:
+		return World.get_tile_v(cell) == IDs.T.WATER
+	return _pour_cell(cell).x >= 0
 
 
 ## Шейпер достаёт до клетки и она из снега (формы — DB.shape_next).
