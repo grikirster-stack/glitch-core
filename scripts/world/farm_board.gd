@@ -16,10 +16,11 @@ enum Mark { OK, IDLE, SLEEP, ASK, INFO }
 const HINT_START: String = "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принесла смена."
 const HINT_FISH: String = "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
 const HINT_WORMS: String = "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик запроса."
-const HINT_WORKERS: String = "Поставь корзину, тележку или удочку и расколдуй ночью котика-ниндзя — он останется работать."
+const HINT_WORKERS: String = "Поставь корзину, тележку, удочку или верстак и расколдуй ночью котика-ниндзя — он останется работать."
 const HINT_STALL: String = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."
 const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."
-const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD}
+const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD,
+		"Bench": IDs.I.WORKBENCH}
 
 
 ## Постройки хозяйства героя: {"places", "pails", "stalls", "mails", "burrows"} — слева
@@ -187,8 +188,11 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 		var w: Workplace = m
 		var icon: int = int(KIND_ITEMS.get(w.kind, IDs.I.WORK_BASKET))
 		if w.worker <= 0:
-			var free: String = "свободна: рыбачь сам или расколдуй котика-ниндзя" if w is WorkRod \
-					else "место свободно: ждёт котика-ниндзя"
+			var free: String = "место свободно: ждёт котика-ниндзя"
+			if w is WorkRod:
+				free = "свободна: рыбачь сам или расколдуй котика-ниндзя"
+			elif w is WorkBench and (w as WorkBench).sample != IDs.I.NONE:
+				free = "образец — %s; ждёт котика-ниндзя" % DB.item_name((w as WorkBench).sample).to_lower()
 			rows.append(_row(icon, w.place_name().capitalize(), free, Mark.IDLE, "", w.cell))
 			continue
 		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], w.state_text(), work_mark(w),
@@ -199,6 +203,7 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 
 
 ## Значок работника: спит, ждёт зарплату или сундук («?»), нечего нести (ждёт своего часа).
+## У верстака «нечего» — это нехватка припасов в сундуке: её хозяин может исправить, значит «?».
 static func work_mark(w: Workplace) -> int:
 	match w.state:
 		Workplace.St.SLEEP:
@@ -207,7 +212,7 @@ static func work_mark(w: Workplace) -> int:
 			return Mark.ASK
 	if w.state == Workplace.St.WORK or w.why == Workplace.Why.NONE:
 		return Mark.OK
-	return Mark.IDLE if w.why == Workplace.Why.NOTHING else Mark.ASK
+	return Mark.IDLE if w.why == Workplace.Why.NOTHING and not (w is WorkBench) else Mark.ASK
 
 
 static func _pails(pails: Array, hired: int) -> Dictionary:

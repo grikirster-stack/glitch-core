@@ -561,6 +561,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.RAIN_BARREL, "Дождевая бочка", Color("#A86E44"), "chest", 5, "machine:Barrel")
 	# Хозяйство, этап 4 (docs/workers.md § 5): почтовая ракета торгует с другими краями.
 	_add_item_def(IDs.I.MAIL_PAD, "Почтовая площадка", Color("#6B7486"), "chest", 5, "machine:Mail")
+	# Хозяйство, этап 6 (docs/workers.md § 3): верстак — котик-мастер делает вещь по образцу.
+	_add_item_def(IDs.I.WORKBENCH, "Верстак", Color("#B07A48"), "chest", 5, "machine:Bench")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -722,6 +724,8 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.WORK_BASKET, 1, {IDs.I.LOG: 2, IDs.I.FLOWER: 3}, "hand", 0.0, "", "worker")
 	_recipe(IDs.I.WORK_CART, 1, {IDs.I.LOG: 5, IDs.I.COPPER_INGOT: 1, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
 	_recipe(IDs.I.FISH_PAIL, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
+	# Верстак: столешница из брёвен, тиски и молоток из железа.
+	_recipe(IDs.I.WORKBENCH, 1, {IDs.I.LOG: 4, IDs.I.IRON_INGOT: 2}, "hand", 0.0, "", "worker")
 	# Прилавок: строка появляется, когда герой выполнил первое задание жителя — горожане
 	# его узнали и станут заходить за покупками. Дёшево: платят тут не за постройку, а
 	# товаром и вниманием.

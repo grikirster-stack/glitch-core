@@ -656,6 +656,33 @@ def main():
         if one_order:
             metric("Старт ракеты", "цена угля на старт / цена самого дешёвого заказа", "≤ 25 %",
                    f"{fuel_cost / one_order * 100:.0f} %", fuel_cost / one_order <= 0.25)
+    # 7.14 Верстак (docs/workers.md § 3): мастер делает вещь по образцу. Лапками вещь делается
+    # мгновенно, поэтому верстак бережёт не время, а внимание хозяина; меряем, хватает ли одного
+    # мастера на заказы: на день прилавка — да, на самый крупный заказ почты — нет, нужен второй.
+    bn = e.get("bench")
+    if bn and st and ml:
+        made = {r["out"]: r["amount"] for r in d["recipes"]}
+        light = e["day_length"] * e["night_start"]
+        per_day = light / (bn["every"] + bn["rest"])
+        stall_need = sorted(
+            (math.ceil(count / made[item]), f"{name(item)} × {count}")
+            for rows in st["goods"].values() for item, count, _price, _star in rows if item in made)
+        mail_need = sorted(
+            (math.ceil(count * ml["trust_k"][-1] / made[item]), f"{name(item)} × {math.ceil(count * ml['trust_k'][-1])}")
+            for rows in ml["goods"].values() for _to, item, count, _price in rows if item in made)
+        w(f"\nВерстак: одна вещь — {bn['every']:g} с и {bn['rest']:g} с передышки; световой день — {light:.0f} с.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        metric("Верстак: вещей за день", "световой день / (вещь + передышка)", "10–20", f"{per_day:.0f}",
+               10.0 <= per_day <= 20.0)
+        if stall_need:
+            metric("Заказ прилавка — одному мастеру", "вещей в самом крупном заказе прилавка / вещей за день", "≤ 50 %",
+                   f"{stall_need[-1][0] / per_day * 100:.0f} % ({stall_need[-1][1]})", stall_need[-1][0] / per_day <= 0.5,
+                   "мастер успевает сделать два заказа за день")
+        if mail_need:
+            metric("Крупный заказ почты — двум мастерам", "вещей в самом крупном заказе почты при полном доверии / вещей за день",
+                   "100–300 %", f"{mail_need[-1][0] / per_day * 100:.0f} % ({mail_need[-1][1]})",
+                   1.0 <= mail_need[-1][0] / per_day <= 3.0, "один мастер за день не успевает: растёт заказ — растёт бригада")
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:
