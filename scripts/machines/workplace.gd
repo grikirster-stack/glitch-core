@@ -1,10 +1,11 @@
 class_name Workplace
 extends MachineBase
 ## Рабочее место (docs/workers.md, этап 1): постройка, у которой работает расколдованный
-## котик. Общая часть корзины и тележки: хозяин, работник, зарплата, сон и рисунок котика.
+## котик. Общая часть корзины, тележки и удочки: хозяин, работник, зарплата, сон и рисунок
+## котика.
 ##
 ##   * Свободное место ждёт: расколдуешь котика-ниндзя рядом — он останется (Workers.try_hire).
-##   * На рассвете работник берёт рыбку из ведёрка рядом (FishPail). Нет рыбки — сидит и
+##   * На рассвете работник берёт рыбку из копилки рядом (FishPail). Нет рыбки — сидит и
 ##     ждёт, не уходит; положили — сразу за работу. Первая смена — даром.
 ##   * Ночью работник спит у своего места.
 ##   * Ходку считает таймер: постройка сама переносит предметы и рисует котика туда и
@@ -163,7 +164,7 @@ func _process(delta: float) -> void:
 	if moved_day != Game.day_number:
 		moved_day = Game.day_number
 		moved = 0
-	if Game.is_night():
+	if _sleeps_now():
 		if state != St.SLEEP:
 			progress = 0.0
 			trip_cells = Vector2i.ZERO
@@ -195,21 +196,32 @@ func _process(delta: float) -> void:
 		_start_trip()
 
 
-## Взять рыбку за смену из ведёрка хозяина рядом.
+## Спит ли работник сейчас: все — ночью, сторож — днём (наследник).
+func _sleeps_now() -> bool:
+	return Game.is_night()
+
+
+## «спит до рассвета» — и когда проснётся (сторож — «до заката»).
+func _sleep_text() -> String:
+	return "спит до рассвета"
+
+
+## Взять рыбку за смену из копилки хозяина рядом.
 func _try_pay() -> void:
 	var pail: FishPail = linked_pail()
 	if pail != null and pail.take(Balance.WORKER_PAY):
 		paid_day = Game.day_number
+		Farm.note(owner_uid, "pay", Balance.WORKER_PAY)
 		_pet_t = 1.0
 		_sound("pickup", -12.0, 1.5)
 		return
 	if _said_pay_day != Game.day_number:
 		_said_pay_day = Game.day_number
-		_tell_owner("%s ждёт рыбку за смену: %s." % [worker_name(), "положи рыбки в ведёрко" if pail != null
-				else "поставь рядом ведёрко и положи в него рыбки"], Color(1.0, 0.8, 0.6))
+		_tell_owner("%s ждёт рыбку за смену: %s." % [worker_name(), "положи рыбки в копилку" if pail != null
+				else "поставь рядом копилку и положи в неё рыбки"], Color(1.0, 0.8, 0.6))
 
 
-## Ближайшее ведёрко хозяина с рыбкой (или хоть какое — для подсказки), не дальше PAIL_REACH.
+## Ближайшая копилка хозяина с рыбкой (или хоть какая — для подсказки), не дальше PAIL_REACH.
 func linked_pail() -> FishPail:
 	var best: FishPail = null
 	var best_d: int = 1 << 30
@@ -233,12 +245,17 @@ func linked_pail() -> FishPail:
 
 ## Ближайший сундук не дальше WORK_CHEST_CELLS клеток (не ящик запроса: он — червю).
 func linked_chest() -> Chest:
+	return chest_near(cell)
+
+
+## Ближайший к клетке c сундук не дальше WORK_CHEST_CELLS клеток (и для прилавка).
+static func chest_near(c: Vector2i) -> Chest:
 	var best: Chest = null
 	var best_d: int = 1 << 30
 	var r: int = Balance.WORK_CHEST_CELLS
 	for dy in range(-r, r + 1):
 		for dx in range(-r, r + 1):
-			var m = World.machines.get(cell + Vector2i(dx, dy))
+			var m = World.machines.get(c + Vector2i(dx, dy))
 			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or not (m is Chest) or m is RequestBox:
 				continue
 			var d: int = dx * dx + dy * dy
@@ -313,13 +330,36 @@ func status_line() -> String:
 	var who: String = worker_name()
 	match state:
 		St.SLEEP:
-			return "%s спит до рассвета." % who
+			return "%s %s." % [who, _sleep_text()]
 		St.REST:
-			return "%s ждёт рыбку за смену: положи рыбки в ведёрко рядом." % who
+			return "%s ждёт рыбку за смену: положи рыбки в копилку рядом." % who
 	# Секунда между ходками — тоже работа: причины стоять нет.
 	if state == St.WORK or why == Why.NONE:
 		return "%s работает. За смену: %d." % [who, moved]
 	return "%s %s. За смену: %d." % [who, _why_text(), moved]
+
+
+## Что с работником — без имени, для доски хозяйства (FarmBoard): «работает», «спит до
+## рассвета», «ждёт: сундук полон».
+func state_text() -> String:
+	match state:
+		St.SLEEP:
+			return _sleep_text()
+		St.REST:
+			return "ждёт рыбку: наполни копилку"
+	if state == St.WORK or why == Why.NONE:
+		return _work_text()
+	return _why_text()
+
+
+## Чем занят работающий — для доски (наследник: «делает: стекло»).
+func _work_text() -> String:
+	return "работает"
+
+
+## Счёт работника для доски: «за смену 12» ("" — считать пока нечего).
+func count_text() -> String:
+	return "за смену %d" % moved if moved > 0 else ""
 
 
 ## То же коротко — для подсказки над хотбаром (без « · »: телефон режет плашку по нему).
@@ -327,9 +367,9 @@ func short_line() -> String:
 	var who: String = worker_name()
 	match state:
 		St.SLEEP:
-			return "%s спит до рассвета" % who
+			return "%s %s" % [who, _sleep_text()]
 		St.REST:
-			return "%s ждёт рыбку: наполни ведёрко" % who
+			return "%s ждёт рыбку: наполни копилку" % who
 	if state == St.WORK or why == Why.NONE:
 		return "%s работает, за смену %d" % [who, moved]
 	return "%s %s" % [who, _why_text()]
@@ -362,17 +402,21 @@ func logic_hint() -> String:
 
 ## Чужое место с работником не забрать; своё — можно: работник переедет.
 func pickup_denied() -> String:
-	if worker > 0 and owner_uid >= 0:
-		var me = Game.player
-		if me != null and is_instance_valid(me) and not mine(me):
-			return "Это рабочее место котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
-	return super()
+	return pickup_denied_for(Game.player)
+
+
+## То же для героя hero: у хоста постройку снимает и прокси клиента, а не только свой герой
+## (раньше хост спрашивал про своего — и клиент не мог снять собственную тележку).
+func pickup_denied_for(hero) -> String:
+	if worker > 0 and owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
+		return "Это рабочее место котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+	return ""
 
 
 func _on_destroyed() -> void:
 	if worker > 0 and Net.is_authority() and owner_uid >= 0:
 		Game.workers_waiting[owner_uid] = [worker - 1, paid_day]
-		_tell_owner("%s подождёт: поставь корзину или тележку — он переедет." % worker_name(), Color(1.0, 0.85, 0.6))
+		_tell_owner("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет." % worker_name(), Color(1.0, 0.85, 0.6))
 	worker = 0
 	super()
 
@@ -400,10 +444,12 @@ func _in_view(at: Vector2) -> bool:
 
 
 ## Котик-работник в точке at (ноги): стоит, идёт, спит. cargo — цвет ноши в лапках
-## (прозрачный — нет), push — лапки вперёд (толкает тележку).
+## (прозрачный — нет), push — лапки вперёд (толкает тележку), still — стоит на месте и
+## за работой (рыбак у удочки).
 ## Это тот же котик, что был ниндзя (Avatar, та же голова и повязка клана), только
 ## шубка белая, маски нет и на нём фартук; над головой — табличка с именем.
-func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push: bool = false) -> void:
+func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push: bool = false,
+		still: bool = false) -> void:
 	if worker <= 0:
 		return
 	# Сервер без экрана и котик за кадром: рисовать некому.
@@ -425,7 +471,7 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(at.x + 5.0, zy + 2.0, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		Workers.draw_name(self, Vector2(at.x, at.y - 17.0), worker_name())
 		return
-	var walking: bool = state == St.WORK
+	var walking: bool = state == St.WORK and not still
 	var carry: bool = cargo.a > 0.0
 	var lay: Dictionary = Avatar.layout(Workers.look(), int(f), _t * 12.0 if walking else 0.0, _t,
 			1.0 if walking else 0.0, false, carry or (push and walking))

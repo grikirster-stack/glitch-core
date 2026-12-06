@@ -549,7 +549,7 @@ func _run() -> void:
 			player.global_position = world.cell_to_world(Vector2i(bx6 - 3, by6)) + Vector2(8.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx6 + 4, by6 - 2))
 		elif _find == "workers":
-			# Хозяйство (docs/workers.md, этап 1): ведёрко, корзина с сундуком и яблоней, тележка
+			# Хозяйство (docs/workers.md, этап 1): копилка, корзина с сундуком и яблоней, тележка
 			# между двумя сундуками; работники — в пути, ждёт рыбку, спит.
 			var sp8: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx8: int = sp8.x + 8
@@ -588,6 +588,259 @@ func _run() -> void:
 			# Герой у тележки: над хотбаром — её подсказка.
 			player.global_position = world.cell_to_world(Vector2i(bx8 + 10, by8)) + Vector2(0.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx8 + 8, by8 - 2))
+		elif _find == "guard":
+			# Хозяйство, этап 7 (docs/workers.md § 3): ночь, сторож с фонарём идёт вдоль поста,
+			# круг звона расходится; рядом копилка и сундук, которые он бережёт.
+			var sp13: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx13: int = sp13.x + 8
+			var by13: int = int(world.surface[bx13]) - 1
+			for dx13 in range(-10, 14):
+				for dy13 in range(0, 6):
+					world.set_tile(bx13 + dx13, by13 - dy13, 0)
+				world.set_tile(bx13 + dx13, by13 + 1, int(IDs.T.GRASS))
+			for p13 in world.get("plants"):
+				var wpx13: float = (p13 as Node2D).global_position.x
+				if wpx13 > float((bx13 - 11) * 16) and wpx13 < float((bx13 + 15) * 16):
+					(p13 as Node2D).visible = false
+			var mb13 = load("res://scripts/machines/machine_base.gd")
+			for k13 in [["Pail", -5], ["Chest", -4], ["Guard", 1]]:
+				mb13.place_machine(String(k13[0]), Vector2i(bx13 + int(k13[1]), by13))
+			world.machines[Vector2i(bx13 - 5, by13)].set("fish", 14)
+			world.machines[Vector2i(bx13 - 5, by13)].stamp(player)
+			var post13 = world.machines[Vector2i(bx13 + 1, by13)]
+			post13.stamp(player)
+			post13.set("worker", 9)
+			post13.set("state", 2)
+			post13.set("progress", 0.62)
+			post13.set("trip_cells", Vector2i(3, 0))
+			post13.set("moved", 2)
+			post13.set_process(false)
+			post13.set("_ring_t", 0.45)
+			post13.call("_sync_light")
+			post13.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.GUARD_POST), 1)
+			player.inv.selected = 0
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.global_position = world.cell_to_world(Vector2i(bx13 - 1, by13)) + Vector2(4.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx13 + 1, by13 - 2))
+		elif _find == "pail_raid":
+			# Ночь (docs/workers.md § 8): тень у копилки тащит рыбку — над ней рыбка; рядом пост
+			# сторожа с горящим фонарём, сторож идёт к ней.
+			var sp14: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx14: int = sp14.x + 8
+			var by14: int = int(world.surface[bx14]) - 1
+			for dx14 in range(-10, 14):
+				for dy14 in range(0, 6):
+					world.set_tile(bx14 + dx14, by14 - dy14, 0)
+				world.set_tile(bx14 + dx14, by14 + 1, int(IDs.T.GRASS))
+			for p14 in world.get("plants"):
+				var wpx14: float = (p14 as Node2D).global_position.x
+				if wpx14 > float((bx14 - 11) * 16) and wpx14 < float((bx14 + 15) * 16):
+					(p14 as Node2D).visible = false
+			var mb14 = load("res://scripts/machines/machine_base.gd")
+			mb14.place_machine("Pail", Vector2i(bx14 - 2, by14))
+			mb14.place_machine("Guard", Vector2i(bx14 + 3, by14))
+			var pail14 = world.machines[Vector2i(bx14 - 2, by14)]
+			pail14.stamp(player)
+			pail14.set("fish", 9)
+			pail14.set_process(false)
+			var post14 = world.machines[Vector2i(bx14 + 3, by14)]
+			post14.stamp(player)
+			post14.set("worker", 9)
+			post14.set("state", 2)
+			post14.set("progress", 0.35)
+			post14.set("trip_cells", Vector2i(-3, 0))
+			post14.set("moved", 1)
+			post14.set_process(false)
+			post14.call("_sync_light")
+			post14.queue_redraw()
+			var made14: Array = root.get_node("Threat").call("spawn_phantom", "shade",
+					pail14.global_position + Vector2(-14.0, -4.0))
+			if not made14.is_empty():
+				made14[0].set("loot_fish", 1)
+				made14[0].set_physics_process(false)
+				made14[0].set_process(false)
+				made14[0].queue_redraw()
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.global_position = world.cell_to_world(Vector2i(bx14 + 6, by14)) + Vector2(0.0, -3.0)
+			player.set("facing", -1)
+			target = world.cell_to_world(Vector2i(bx14, by14 - 2))
+		elif _find == "workbench":
+			# Хозяйство, этап 6 (docs/workers.md § 3): два верстака у одного сундука — первый мастер
+			# плавит медные слитки, второй ждёт стекла для зеркала; над верстаками — образцы.
+			var sp12: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx12: int = sp12.x + 8
+			var by12: int = int(world.surface[bx12]) - 1
+			for dx12 in range(-8, 14):
+				for dy12 in range(0, 5):
+					world.set_tile(bx12 + dx12, by12 - dy12, 0)
+				world.set_tile(bx12 + dx12, by12 + 1, int(IDs.T.GRASS))
+			for p12 in world.get("plants"):
+				var wpx12: float = (p12 as Node2D).global_position.x
+				if wpx12 > float((bx12 - 9) * 16) and wpx12 < float((bx12 + 15) * 16):
+					(p12 as Node2D).visible = false
+			var mb12 = load("res://scripts/machines/machine_base.gd")
+			for k12 in [["Pail", -4], ["Bench", 0], ["Chest", 2], ["Bench", 5]]:
+				mb12.place_machine(String(k12[0]), Vector2i(bx12 + int(k12[1]), by12))
+			world.machines[Vector2i(bx12 - 4, by12)].set("fish", 14)
+			world.machines[Vector2i(bx12 - 4, by12)].stamp(player)
+			# Клетка, имя, состояние (2 работает, 1 ждёт), причина, образец, чего не хватает, за смену.
+			for s12 in [[0, 1, 2, 0, int(IDs.I.COPPER_INGOT), 0, 7], [5, 4, 1, 6, int(IDs.I.MIRROR), int(IDs.I.GLASS), 2]]:
+				var place12 = world.machines[Vector2i(bx12 + int(s12[0]), by12)]
+				place12.stamp(player)
+				place12.set("worker", int(s12[1]) + 1)
+				place12.set("state", int(s12[2]))
+				place12.set("why", int(s12[3]))
+				place12.set("sample", int(s12[4]))
+				place12.set("missing", int(s12[5]))
+				place12.set("moved", int(s12[6]))
+				place12.set("progress", 0.4)
+				place12.set_process(false)
+				place12.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.WORKBENCH), 1)
+			player.inv.slots[1] = ItemStack.new(int(IDs.I.MIRROR), 2)
+			player.inv.selected = 0
+			player.set("look", Profile.DEFAULT_LOOK)
+			# Герой у второго верстака: над хотбаром — чего мастеру не хватает.
+			player.global_position = world.cell_to_world(Vector2i(bx12 + 7, by12)) + Vector2(-6.0, -3.0)
+			player.set("facing", -1)
+			target = world.cell_to_world(Vector2i(bx12 + 3, by12 - 2))
+		elif _find == "stall" or _find == "stall_evening":
+			# Хозяйство, этап 2 (docs/workers.md § 8): прилавок с очередью — двое ждут (зелёная и
+			# жёлтая полоска), третий уходит с покупкой; вечером — прогноз на завтра.
+			var sp9: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx9: int = sp9.x + 8
+			var by9: int = int(world.surface[bx9]) - 1
+			for dx9 in range(-10, 12):
+				for dy9 in range(0, 6):
+					world.set_tile(bx9 + dx9, by9 - dy9, 0)
+				world.set_tile(bx9 + dx9, by9 + 1, int(IDs.T.GRASS))
+			for p9 in world.get("plants"):
+				var wpx9: float = (p9 as Node2D).global_position.x
+				if wpx9 > float((bx9 - 11) * 16) and wpx9 < float((bx9 + 13) * 16):
+					(p9 as Node2D).visible = false
+			var mb9 = load("res://scripts/machines/machine_base.gd")
+			mb9.place_machine("Stall", Vector2i(bx9, by9))
+			mb9.place_machine("Chest", Vector2i(bx9 + 1, by9))
+			mb9.place_machine("Basket", Vector2i(bx9 + 3, by9))
+			world.call("add_planted", "apple", bx9 + 6, by9 + 1, -1.0)
+			var stall9 = world.machines[Vector2i(bx9, by9)]
+			stall9.stamp(player)
+			var evening9: bool = _find == "stall_evening"
+			stall9.set("hearts", 30 if evening9 else 13)
+			stall9.set("streak", 7 if evening9 else 4)
+			stall9.set("why", 2 if evening9 else 0)
+			stall9.set("has_chest", true)
+			stall9.set("side", -1)
+			if evening9:
+				stall9.set("forecast", [int(IDs.I.APPLE), int(IDs.I.COPPER_INGOT), int(IDs.I.LAMP)])
+			else:
+				# Состояние (2 ждёт, 3 уходит довольным), кто, предмет, сколько, терпение, рыбок, место.
+				var rows9: Array = [[2, 0, int(IDs.I.APPLE), 5, 0.85, 0, 24.0], [2, 5, int(IDs.I.COPPER_INGOT), 4, 0.35, 0, 56.0],
+						[3, 9, int(IDs.I.COAL), 5, 0.6, 2, 104.0]]
+				var queue9: Array = []
+				for r9 in rows9:
+					queue9.append({"st": int(r9[0]), "who": int(r9[1]), "id": int(r9[2]), "n": int(r9[3]), "price": 1,
+							"left": float(r9[4]) * 70.0, "full": 70.0, "t": 1.1, "pay": int(r9[5]), "x": float(r9[6])})
+				stall9.set("queue", queue9)
+			stall9.set_process(false)
+			stall9.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.STALL), 1)
+			player.inv.slots[1] = ItemStack.new(int(IDs.I.APPLE), 5)
+			player.inv.selected = 1
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.set("facing", -1)
+			player.global_position = world.cell_to_world(Vector2i(bx9 + 2, by9)) + Vector2(0.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx9 - 2, by9 - 2))
+		elif _find == "fishing":
+			# Хозяйство, этап 3 (docs/workers.md § 4): пруд, слева рыбачит работник (улов — в
+			# копилка), справа герой закинул удочку — клюёт.
+			var sp10: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx10: int = sp10.x + 8
+			var by10: int = int(world.surface[bx10]) - 1
+			for dx10 in range(-10, 14):
+				for dy10 in range(0, 6):
+					world.set_tile(bx10 + dx10, by10 - dy10, 0)
+				world.set_tile(bx10 + dx10, by10 + 1, int(IDs.T.GRASS))
+				world.set_tile(bx10 + dx10, by10 + 2, int(IDs.T.DIRT))
+				world.set_tile(bx10 + dx10, by10 + 3, int(IDs.T.DIRT))
+				world.set_tile(bx10 + dx10, by10 + 4, int(IDs.T.STONE))
+			for p10 in world.get("plants"):
+				var wpx10: float = (p10 as Node2D).global_position.x
+				if wpx10 > float((bx10 - 11) * 16) and wpx10 < float((bx10 + 15) * 16):
+					(p10 as Node2D).visible = false
+			for dx10 in range(0, 7):
+				for dy10 in [1, 2]:
+					world.set_tile(bx10 + dx10, by10 + dy10, 0)
+					world.set_fluid(Vector2i(bx10 + dx10, by10 + dy10), 8)
+			var mb10 = load("res://scripts/machines/machine_base.gd")
+			mb10.place_machine("Pail", Vector2i(bx10 - 4, by10))
+			mb10.place_machine("Rod", Vector2i(bx10 - 1, by10))
+			mb10.place_machine("Rod", Vector2i(bx10 + 7, by10))
+			world.machines[Vector2i(bx10 - 4, by10)].set("fish", 9)
+			var rod_a = world.machines[Vector2i(bx10 - 1, by10)]
+			rod_a.stamp(player)
+			rod_a.set("worker", 4)
+			rod_a.set("state", 2)
+			rod_a.set("progress", 0.3)
+			rod_a.set("moved", 3)
+			rod_a.set("water", Vector2i(1, 1))
+			rod_a.set("fish_n", 5)
+			rod_a.set("fish_cap", 7)
+			rod_a.set_process(false)
+			rod_a.queue_redraw()
+			var rod_b = world.machines[Vector2i(bx10 + 7, by10)]
+			rod_b.stamp(player)
+			rod_b.set("water", Vector2i(-1, 1))
+			rod_b.set("fish_n", 5)
+			rod_b.set("fish_cap", 7)
+			rod_b.set("cast", 2)
+			rod_b.set_process(false)
+			rod_b.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.WORK_ROD), 1)
+			player.inv.selected = 5
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.set("facing", -1)
+			player.global_position = world.cell_to_world(Vector2i(bx10 + 8, by10)) + Vector2(4.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx10 + 3, by10 - 2))
+		elif _find == "mail" or _find == "mail_launch":
+			# Хозяйство, этап 4 (docs/workers.md § 5): почтовая площадка с ракетой, над ней — доска
+			# трёх заказов; рядом сундук с посылками и копилка. mail_launch — ракета взлетает.
+			var sp11: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx11: int = sp11.x + 8
+			var by11: int = int(world.surface[bx11]) - 1
+			for dx11 in range(-10, 12):
+				for dy11 in range(0, 9):
+					world.set_tile(bx11 + dx11, by11 - dy11, 0)
+				world.set_tile(bx11 + dx11, by11 + 1, int(IDs.T.GRASS))
+			for p11 in world.get("plants"):
+				var wpx11: float = (p11 as Node2D).global_position.x
+				if wpx11 > float((bx11 - 11) * 16) and wpx11 < float((bx11 + 13) * 16):
+					(p11 as Node2D).visible = false
+			var mb11 = load("res://scripts/machines/machine_base.gd")
+			mb11.place_machine("Mail", Vector2i(bx11, by11))
+			mb11.place_machine("Chest", Vector2i(bx11 + 1, by11))
+			mb11.place_machine("Pail", Vector2i(bx11 + 3, by11))
+			world.machines[Vector2i(bx11 + 3, by11)].set("fish", 12)
+			var pad11 = world.machines[Vector2i(bx11, by11)]
+			pad11.stamp(player)
+			pad11.set("why", 0)
+			# Край, предмет, сколько, рыбок, флаги (1 — в сундуке, 2 — дороже, 4 — дешевле).
+			pad11.set("orders", [["snow", int(IDs.I.LOG), 30, 4, 1], ["hell", int(IDs.I.LAMP), 7, 5, 2],
+					["city", int(IDs.I.APPLE), 20, 3, 4]])
+			pad11.set("till", 0 if _find == "mail_launch" else 8)
+			if _find == "mail_launch":
+				pad11.set("away", true)
+				pad11.set("_fly_t", 0.62)
+				pad11.set("_fly_up", true)
+			pad11.set_process(false)
+			pad11.queue_redraw()
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.MAIL_PAD), 1)
+			player.inv.selected = 5
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.set("facing", -1)
+			player.global_position = world.cell_to_world(Vector2i(bx11 + 5, by11)) + Vector2(0.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx11 + 1, by11 - 3))
 		elif _find == "worm_raid":
 			# Набег (docs/worms.md, этап 4): у ящика запроса жуёт дикий червь, хозяйский спит
 			# в норе. С --night — как в игре.
@@ -645,7 +898,8 @@ func _run() -> void:
 					target = world.cell_to_world(Vector2i(lv.x, lv.y + 2))
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
-				and _find != "worm_pet" and _find != "worm_raid":   # герой поставлен сам
+				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
+				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard" and _find != "pail_raid":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
@@ -715,7 +969,7 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
-	if _find in ["worm_pet", "workers"]:
+	if _find in ["worm_pet", "workers", "stall", "stall_evening", "fishing", "mail", "mail_launch"]:
 		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.

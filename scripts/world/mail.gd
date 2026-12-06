@@ -1,0 +1,309 @@
+class_name Mail
+extends RefCounted
+## Хозяйство, этап 4 (docs/workers.md § 5): почтовая ракета — торговля с другими краями.
+## Потребители живут там, куда летает котолёт, но летит не герой, а маленькая ракета: мир
+## и сервер остаются на месте.
+##
+##   * На площадке — три заказа от трёх других краёв: что привезти и сколько рыбок заплатят.
+##   * На рассвете ракета забирает заказанное из сундука рядом и улетает; старт стоит
+##     MAIL_FUEL угля. На следующем рассвете возвращается: рыбки — в почтовый ящик (и дальше в
+##     копилку рядом), с ними — письмо.
+##   * Спрос живой: привёз товар — завтра за него платят на пятую часть меньше (не ниже 60 %);
+##     не возил — цена растёт на десятую в день, до полутора. Возить выгодно разное.
+##   * Доверие края растёт с каждым выполненным заказом: заказы становятся крупнее.
+##
+## Здесь — правила и числа. Состояние хозяина — в Farm.state(uid)["mail"] (сохранение мира),
+## рисунок и подсказки — в постройке (MailPad). Считает хост.
+
+## Что просит край: [предмет, сколько, рыбок]. Рыбка — примерно за 15 секунд труда в товаре
+## (сверяет tools/economy_audit.py на всех краях). Плод — местный для мира, откуда везут.
+const GOODS: Dictionary = {
+	Biomes.MEADOW: [[IDs.I.CRYSTAL, 10, 4], [IDs.I.IRON_INGOT, 6, 4], [IDs.I.GLASS, 20, 4]],
+	Biomes.SNOW: [[IDs.I.LOG, 30, 4], [IDs.I.COAL, 20, 4], [IDs.I.APPLE, 20, 4]],
+	Biomes.MUSHROOM: [[IDs.I.STONE, 30, 4], [IDs.I.COPPER_INGOT, 9, 4], [IDs.I.LAMP, 7, 4]],
+	Biomes.CITY: [[IDs.I.APPLE, 20, 4], [IDs.I.CHERRY, 20, 4], [IDs.I.FLOWER, 30, 4]],
+	Biomes.MOUNTAINS: [[IDs.I.APPLE, 20, 4], [IDs.I.LOG, 30, 4], [IDs.I.COAL, 20, 4]],
+	Biomes.HELL: [[IDs.I.LAMP, 7, 4], [IDs.I.GLASS, 20, 4], [IDs.I.STONE, 30, 4]],
+}
+## Кому (дательный падеж): «Снегу нужно…».
+const TO: Dictionary = {
+	Biomes.MEADOW: "Мурграду", Biomes.SNOW: "Снегу", Biomes.MUSHROOM: "Грибному лесу",
+	Biomes.CITY: "Городу котиков", Biomes.MOUNTAINS: "Горам", Biomes.HELL: "Адскому краю",
+}
+## Откуда письмо (родительный падеж): «Письмо из…».
+const FROM: Dictionary = {
+	Biomes.MEADOW: "Мурграда", Biomes.SNOW: "Снега", Biomes.MUSHROOM: "Грибного леса",
+	Biomes.CITY: "Города котиков", Biomes.MOUNTAINS: "Гор", Biomes.HELL: "Адского края",
+}
+## Письма края: по одному за рейс, по кругу. В них — жизнь края и что стало с посылкой.
+const LETTERS: Dictionary = {
+	Biomes.MEADOW: ["Бабушка Мурлыка читает твои письма вслух у фонтана.",
+		"Рыжик сковал подкову на удачу — пусть ракета летает ровно.",
+		"Мятка сплела венок и повесила его на почтовый ящик.",
+		"Звёздочка видела твою ракету в телескоп и загадала желание."],
+	Biomes.SNOW: ["Спасибо! Печка тёплая, мурчим всей избушкой.",
+		"Уголёк передаёт привет: он катается на санках с горки у курорта.",
+		"У нас метель, а с твоей посылкой в домиках светло.",
+		"Котята слепили снежного кота и назвали его в твою честь."],
+	Biomes.MUSHROOM: ["Из твоей посылки вышел мостик через ручей — приходи гулять!",
+		"Сделали колокольчик: теперь слышно, когда суп готов.",
+		"Грибы светятся ярче, когда мы поём. Проверено!",
+		"Бабушка сварила суп на всех и велела кланяться."],
+	Biomes.CITY: ["Всё разошлось за утро: у пекарни очередь до самого фонтана!",
+		"Пирог удался. Кусочек летит к тебе… ой, уже съели.",
+		"На празднике твоё имя читали с трамвая.",
+		"Теперь на каждом подоконнике что-то от тебя."],
+	Biomes.MOUNTAINS: ["Наверху растут одни ёлочки — твоя посылка спасла ужин!",
+		"Кузня гудит: спасибо за припасы.",
+		"С вершины видно твою ракету — машем ей лапой.",
+		"Эхо в ущелье теперь мурлычет."],
+	Biomes.HELL: ["Развесили всё вдоль улицы — дым больше не страшен.",
+		"Теперь видно лаву из окна и не жарко.",
+		"Огненные котики говорят спасибо. Они, оказывается, вежливые.",
+		"У нас тепло. Даже слишком. Присылай ещё!"],
+}
+
+
+static func fresh() -> Dictionary:
+	return {"day": -1, "orders": [], "away": false, "due": 0, "from": [], "till": 0, "demand": {}, "trust": {},
+			"cell": Vector2i(-1, -1), "sent": 0}
+
+
+## Почтовое состояние игрока uid (внутри его хозяйства).
+static func state(uid: int) -> Dictionary:
+	var farm: Dictionary = Farm.state(uid)
+	if not (farm.get("mail") is Dictionary):
+		farm["mail"] = fresh()
+	return farm["mail"]
+
+
+## Состояние из файла: только известные поля и разумные числа.
+static func clean(v) -> Dictionary:
+	var out: Dictionary = fresh()
+	if not (v is Dictionary):
+		return out
+	out["day"] = int(v.get("day", -1))
+	out["away"] = bool(v.get("away", false))
+	out["due"] = clampi(int(v.get("due", 0)), 0, 999)
+	out["till"] = clampi(int(v.get("till", 0)), 0, Balance.MAIL_TILL)
+	out["sent"] = maxi(0, int(v.get("sent", 0)))
+	if v.get("cell") is Vector2i:
+		out["cell"] = v["cell"]
+	if v.get("orders") is Array:
+		for e in v["orders"]:
+			if e is Array and (e as Array).size() >= 4 and GOODS.has(String(e[0])) and DB.item_defs.has(int(e[1])) \
+					and (out["orders"] as Array).size() < Balance.MAIL_ORDERS:
+				out["orders"].append([String(e[0]), int(e[1]), clampi(int(e[2]), 1, 99), clampi(int(e[3]), 1, 99)])
+	if v.get("from") is Array:
+		for b in v["from"]:
+			if GOODS.has(String(b)):
+				out["from"].append(String(b))
+	if v.get("demand") is Dictionary:
+		for id in v["demand"]:
+			out["demand"][int(id)] = clampf(float(v["demand"][id]), Balance.MAIL_DEMAND_MIN, Balance.MAIL_DEMAND_MAX)
+	if v.get("trust") is Dictionary:
+		for b in v["trust"]:
+			if GOODS.has(String(b)):
+				out["trust"][String(b)] = clampi(int(v["trust"][b]), 0, 9999)
+	return out
+
+
+# ------------------------------------------------------------------ ДОВЕРИЕ И СПРОС
+
+## Уровень доверия края по числу выполненных заказов: 0, 1 или 2.
+static func trust_level(count: int) -> int:
+	var lvl: int = 0
+	for need in Balance.MAIL_TRUST:
+		if count >= int(need):
+			lvl += 1
+	return lvl
+
+
+## Во сколько раз крупнее заказы края при доверии count.
+static func trust_k(count: int) -> float:
+	return float(Balance.MAIL_TRUST_K[trust_level(count)])
+
+
+## Спрос на предмет id: 1 — обычная цена.
+static func demand(st: Dictionary, id: int) -> float:
+	return float((st["demand"] as Dictionary).get(id, 1.0))
+
+
+## Сколько рыбок заплатят за заказ ценой price при спросе m.
+static func payout(price: int, m: float) -> int:
+	return maxi(1, roundi(float(price) * m))
+
+
+## Привезли предмет id: завтра за него платят меньше.
+static func demand_drop(m: float) -> float:
+	return maxf(Balance.MAIL_DEMAND_MIN, m * Balance.MAIL_DEMAND_DROP)
+
+
+## Не возили: цена подрастает.
+static func demand_rise(m: float) -> float:
+	return minf(Balance.MAIL_DEMAND_MAX, m + Balance.MAIL_DEMAND_RISE)
+
+
+# ------------------------------------------------------------------ ЗАКАЗЫ
+
+## Предметы, которые вообще спрашивают в мире biome_here (для спроса и ревизии экономики).
+static func all_items(biome_here: String) -> Array:
+	var out: Array = []
+	for b in Biomes.ORDER:
+		if b == biome_here:
+			continue
+		for g in GOODS[b]:
+			var id: int = Biomes.local_item(biome_here, int(g[0]))
+			if not out.has(id):
+				out.append(id)
+	return out
+
+
+## Заказы дня: MAIL_ORDERS краёв (кроме своего), от каждого — один товар из его списка,
+## размером по доверию. [[край, предмет, сколько, рыбок], …]. Тот же seed — те же заказы.
+static func make_orders(seed: int, biome_here: String, trust: Dictionary) -> Array:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed
+	var others: Array = []
+	for b in Biomes.ORDER:
+		if b != biome_here:
+			others.append(b)
+	for i in range(others.size() - 1, 0, -1):
+		var j: int = rng.randi() % (i + 1)
+		var t: String = others[i]
+		others[i] = others[j]
+		others[j] = t
+	var out: Array = []
+	var used: Dictionary = {}
+	for b in others:
+		if out.size() >= Balance.MAIL_ORDERS:
+			break
+		var pool: Array = GOODS[b]
+		var start: int = rng.randi() % pool.size()
+		# Два края не просят в один день одно и то же: берём следующий товар из списка.
+		for k in pool.size():
+			var g: Array = pool[(start + k) % pool.size()]
+			var id: int = Biomes.local_item(biome_here, int(g[0]))
+			if used.has(id):
+				continue
+			used[id] = true
+			var k_trust: float = trust_k(int(trust.get(b, 0)))
+			out.append([b, id, int(ceil(float(int(g[1])) * k_trust)), int(floor(float(int(g[2])) * k_trust))])
+			break
+	return out
+
+
+static func _seed(uid: int, day: int) -> int:
+	return hash([World.world_seed, uid, day, "mail"])
+
+
+## «Бревно × 30».
+static func order_text(order: Array) -> String:
+	return "%s × %d" % [DB.item_name(int(order[1])), int(order[2])]
+
+
+## Письмо края b номер n (по кругу).
+static func letter(b: String, n: int) -> String:
+	var list: Array = LETTERS.get(b, [])
+	return String(list[posmod(n, list.size())]) if not list.is_empty() else ""
+
+
+# ------------------------------------------------------------------ РАССВЕТ
+
+## Сколько предмета id в сундуке.
+static func _count(chest: Chest, id: int) -> int:
+	var n: int = 0
+	for s in chest.slots:
+		if not s.is_empty() and s.id == id:
+			n += s.count
+	return n
+
+
+static func _take(chest: Chest, id: int, n: int) -> void:
+	var left: int = n
+	for s in chest.slots:
+		if left <= 0:
+			break
+		if not s.is_empty() and s.id == id:
+			left -= s.take(left)
+	chest.queue_redraw()
+
+
+## Какие заказы сундук закрывает прямо сейчас: массив bool по заказам. Один предмет в двух
+## заказах делится по порядку; топливо на старт (MAIL_FUEL угля) держится в запасе.
+static func ready(orders: Array, chest: Chest) -> Array:
+	var out: Array = []
+	var spent: Dictionary = {IDs.I.COAL: Balance.MAIL_FUEL}
+	for o in orders:
+		var id: int = int(o[1])
+		var ok: bool = chest != null and _count(chest, id) - int(spent.get(id, 0)) >= int(o[2])
+		if ok:
+			spent[id] = int(spent.get(id, 0)) + int(o[2])
+		out.append(ok)
+	return out
+
+
+## Хватает ли в сундуке угля на старт.
+static func fuel_ok(chest: Chest) -> bool:
+	return chest != null and _count(chest, IDs.I.COAL) >= Balance.MAIL_FUEL
+
+
+## Рассвет на почтовой площадке игрока uid (хост): ракета возвращается с рыбой и письмом,
+## забирает из сундука chest вчерашние заказы и улетает, на доске — новые заказы.
+## Итог: {"back": рыбок привезла (−1 — не летала), "letter": текст письма, "from": край письма,
+## "sent": [заказы, что улетели], "why": "" | "fuel" (нет угля на старт) | "empty" (нечего везти)}.
+static func dawn(uid: int, day: int, chest: Chest) -> Dictionary:
+	var st: Dictionary = state(uid)
+	var res: Dictionary = {"back": -1, "letter": "", "from": "", "sent": [], "why": ""}
+	if int(st["day"]) == day:
+		return res
+	var first: bool = int(st["day"]) < 0
+	# 1. Возвращение.
+	if bool(st["away"]):
+		res["back"] = int(st["due"])
+		st["till"] = mini(Balance.MAIL_TILL, int(st["till"]) + int(st["due"]))
+		Farm.note(uid, "mail", int(st["due"]))
+		var from: Array = st["from"]
+		if not from.is_empty():
+			var b: String = String(from[0])
+			res["from"] = b
+			res["letter"] = letter(b, int((st["trust"] as Dictionary).get(b, 1)) - 1)
+		st["away"] = false
+		st["due"] = 0
+		st["from"] = []
+	# 2. Старт со вчерашними заказами.
+	var delivered: Dictionary = {}
+	var orders: Array = st["orders"]
+	if not first and not orders.is_empty():
+		var ok: Array = ready(orders, chest)
+		if not ok.has(true):
+			res["why"] = "empty"
+		elif not fuel_ok(chest):
+			res["why"] = "fuel"
+		else:
+			var due: int = 0
+			for i in orders.size():
+				if not bool(ok[i]):
+					continue
+				var o: Array = orders[i]
+				var id: int = int(o[1])
+				_take(chest, id, int(o[2]))
+				due += payout(int(o[3]), demand(st, id))
+				delivered[id] = true
+				st["trust"][String(o[0])] = int((st["trust"] as Dictionary).get(String(o[0]), 0)) + 1
+				(st["from"] as Array).append(String(o[0]))
+				(res["sent"] as Array).append(o)
+			_take(chest, IDs.I.COAL, Balance.MAIL_FUEL)
+			st["away"] = true
+			st["due"] = due
+			st["sent"] = int(st["sent"]) + 1
+	# 3. Спрос: привезённое дешевеет, остальное дорожает.
+	for id in all_items(World.biome):
+		var m: float = demand(st, int(id))
+		st["demand"][int(id)] = demand_drop(m) if delivered.has(int(id)) else demand_rise(m)
+	if first:
+		st["demand"] = {}   # новая площадка: спрос обычный
+	# 4. Новые заказы.
+	st["orders"] = make_orders(_seed(uid, day), World.biome, st["trust"])
+	st["day"] = day
+	return res

@@ -535,7 +535,7 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			return {"ok": true, "text": "", "chest": null}
 		Op.NEURON:
 			# Окно нейрона у клиента: урок, вес, порог, сброс — считает хост. Только рядом с героем.
-			# Та же команда «клетка, действие, аргумент» — у ведёрка хозяйства (положил рыбки)
+			# Та же команда «клетка, действие, аргумент» — у копилки хозяйства (положил рыбки)
 			# и у проката курорта (занять ничей прокат).
 			var nc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
 			var nm = World.machines.get(nc)
@@ -545,6 +545,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 				return res
 			var said: String = String(nm.net_cmd(p, int(a["act"]), int(a["arg"])))
 			return {"ok": true, "text": said, "chest": null}
+		Op.FISH:
+			# Рыбка или рачок лапками: живность у клиента своя, а запас озера общий — хост
+			# берёт рыбу из озера у героя и шлёт рыбку в его кошелёк.
+			var caught: Dictionary = Fishery.catch_by_hand(p)
+			return {"ok": bool(caught["ok"]), "text": String(caught["text"]), "chest": null}
 		Op.VOYAGE:
 			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.
 			var vs: String = Game.voyage.net_cmd(p, int(a["act"]), int(a["arg"])) if Game.voyage != null else ""

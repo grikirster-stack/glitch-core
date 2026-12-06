@@ -1894,6 +1894,73 @@ func set_fluid(c: Vector2i, lvl: int) -> void:
 	_fluid_mark_cell(c.x, c.y + 1)
 
 
+## Зачерпнуть ведром: забрать amount порций воды из клетки c и соседних с ней по воде (не
+## дальше FLUID_SCOOP_CELLS клеток заливки). Воды рядом меньше — не берём ничего. Возвращает,
+## сколько взято (0 или amount). Считает хост.
+const FLUID_SCOOP_CELLS: int = 24
+
+
+func scoop_fluid(c: Vector2i, amount: int) -> int:
+	if not in_bounds(c.x, c.y) or fluid[c.y * W + c.x] <= 0 or amount <= 0:
+		return 0
+	var order: Array[Vector2i] = [c]
+	var seen: Dictionary = {c: true}
+	var head: int = 0
+	var have: int = 0
+	while head < order.size() and order.size() <= FLUID_SCOOP_CELLS:
+		var at: Vector2i = order[head]
+		head += 1
+		have += int(fluid[at.y * W + at.x])
+		for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			var n: Vector2i = at + d
+			if seen.has(n) or not in_bounds(n.x, n.y) or fluid[n.y * W + n.x] <= 0:
+				continue
+			seen[n] = true
+			order.append(n)
+	if have < amount:
+		return 0
+	# Ведро черпает с поверхности: сначала верхние клетки, из равных — ближние к курсору.
+	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y < b.y
+		return absi(a.x - c.x) < absi(b.x - c.x))
+	var left: int = amount
+	for at in order:
+		if left <= 0:
+			break
+		var i: int = at.y * W + at.x
+		var take: int = mini(left, int(fluid[i]))
+		if take <= 0:
+			continue
+		fluid[i] = int(fluid[i]) - take
+		left -= take
+		_set_fluid_cell(at.x, at.y)
+		_fluid_mark(i)
+		for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			_fluid_mark_cell(at.x + d.x, at.y + d.y)
+	return amount
+
+
+## Вылить ведро: amount порций воды в клетку c (воздух или вода); что не влезло — расходится
+## по соседним клеткам. Возвращает, сколько вылито. Считает хост.
+func pour_fluid(c: Vector2i, amount: int) -> int:
+	if not in_bounds(c.x, c.y) or amount <= 0:
+		return 0
+	var i: int = c.y * W + c.x
+	if not _fluid_open(tiles[i]) or machines.has(c):
+		return 0
+	var add: int = mini(amount, FLUID_MAX - int(fluid[i]))
+	if add > 0:
+		fluid[i] = int(fluid[i]) + add
+		_set_fluid_cell(c.x, c.y)
+		_fluid_mark(i)
+		for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			_fluid_mark_cell(c.x + d.x, c.y + d.y)
+	if amount - add > 0:
+		_displace_fluid(c.x, c.y, amount - add)
+	return amount
+
+
 ## Ставит клетку в очередь на пересчёт воды.
 func _fluid_mark(idx: int) -> void:
 	if idx < 0 or idx >= fluid.size():

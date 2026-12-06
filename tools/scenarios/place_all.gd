@@ -49,11 +49,21 @@ const E_KIND: Dictionary = {
 	"WormBurrow": "logic",
 	"WormFeeder": "logic",
 	"RequestBox": "chest",
-	# Хозяйство: корзина и тележка — E гладит работника и говорит, чем он занят; ведёрко —
+	# Хозяйство: корзина и тележка — E гладит работника и говорит, чем он занят; копилка —
 	# E кладёт рыбки. Снимает их только [X].
 	"Basket": "workplace",
 	"Cart": "workplace",
+	"Bench": "workplace",
+	"Guard": "workplace",
 	"Pail": "pail",
+	# Прилавок: E — отдать покупателю товар из рюкзака; снимает только [X].
+	"Stall": "stall",
+	# Удочка: E — закинуть и тянуть (или погладить рыбака); снимает только [X].
+	"Rod": "workplace",
+	# Дождевая бочка: E — набрать ведро воды; держать E — разобрать.
+	"Barrel": "logic",
+	# Почтовая площадка: E — забрать рыбки и узнать заказы; снимает только [X].
+	"Mail": "stall",
 }
 
 var _down: Dictionary = {}
@@ -94,10 +104,11 @@ func _desktop_item(id: int) -> void:
 		await _machine_e(id, kind, cell)
 		await _machine_x(id, cell)
 		# Второй путь снятия — удержание E пустой рукой (ядро: E — запуск, сундук: E —
-		# открыть, прокат: E — взять напрокат, нейрон: E — окно, ведёрко: E — положить рыбки,
+		# открыть, прокат: E — взять напрокат, нейрон: E — окно, копилка: E — положить рыбки,
 		# корзина и тележка: E — погладить работника; у них снимает только [X]).
 		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental" \
-				or kind == "Neuron" or kind == "RequestBox" or kind == "Pail" or kind == "Basket" or kind == "Cart":
+				or kind == "Neuron" or kind == "RequestBox" or kind == "Pail" or kind == "Basket" or kind == "Cart" or kind == "Bench" or kind == "Guard" \
+				or kind == "Stall" or kind == "Rod" or kind == "Mail":
 			return
 		_give(id)
 		await _rmb(cell)
@@ -406,9 +417,10 @@ func _placeables() -> Array:
 		if id == IDs.I.NONE:
 			continue
 		# Шейпер не ставится — он лепит снег (место "shape:", проверяет ski_slope); гондола
-		# вешается на канат у опоры ("gondola:", проверяет cableway).
+		# вешается на канат у опоры ("gondola:", проверяет cableway); ведро черпает и льёт
+		# воду ("bucket:", проверяет pond).
 		var pl: String = DB.item_place(id)
-		if pl != "" and not pl.begins_with("shape:") and not pl.begins_with("gondola:"):
+		if pl != "" and not pl.begins_with("shape:") and not pl.begins_with("gondola:") and not pl.begins_with("bucket:"):
 			out.append(id)
 	out.sort()
 	return out

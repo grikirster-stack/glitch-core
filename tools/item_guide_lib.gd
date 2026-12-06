@@ -147,13 +147,21 @@ static func placing(id: int) -> String:
 ## Таблица справочника: строки Markdown между метками BEGIN и END.
 static func table() -> String:
 	var rows: PackedStringArray = []
-	rows.append("| Предмет | Что это и зачем | Ставится | Откуда | Куда идёт | Стопка |")
-	rows.append("|---|---|---|---|---|---|")
+	rows.append("| | Предмет | Что это и зачем | Ставится | Откуда | Куда идёт | Стопка |")
+	rows.append("|---|---|---|---|---|---|---|")
 	for id in live_items():
-		rows.append("| %s | %s | %s | %s | %s | %d |" % [DB.item_name(id), ItemNotes.about(id), placing(id),
+		rows.append("| <img src=\"%s\" width=\"32\" alt=\"\"> | %s | %s | %s | %s | %s | %d |" % [icon_path(id).trim_prefix("docs/"),
+				DB.item_name(id), ItemNotes.about(id), placing(id),
 				"; ".join(PackedStringArray(sources(id))), "; ".join(PackedStringArray(uses(id))),
 				DB.item_max_stack(id)])
 	return "\n".join(rows)
+
+
+## Картинка предмета для справочника: docs/img/items/<ключ IDs.I строчными>.png. Их пишет
+## tools/gallery_dump.gd (с окном и флагом --items-only — иконки построек выходят настоящими).
+static func icon_path(id: int) -> String:
+	var k: int = IDs.I.values().find(id)
+	return "docs/img/items/%s.png" % (String(IDs.I.keys()[k]).to_lower() if k >= 0 else "none")
 
 
 ## Число с запятой: «1,4».
@@ -229,6 +237,9 @@ static func problems() -> Array:
 			out.append("%s: «где взять» длиннее %d знаков" % [name, ItemNotes.SOURCE_MAX])
 		if sources(id).is_empty():
 			out.append("%s: взять негде — ни рецепта, ни жилы, ни строки «где взять»" % name)
+		if not FileAccess.file_exists("res://" + icon_path(id)):
+			out.append("%s: нет картинки %s для справочника — сними её: gallery_dump.gd с окном и --items-only" % [
+					name, icon_path(id)])
 	for id in ItemNotes.ABOUT.keys():
 		if not live_items().has(int(id)):
 			out.append("%s: описание у снятого или несуществующего предмета" % DB.item_name(int(id)))

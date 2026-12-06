@@ -868,12 +868,12 @@ func _critter_input() -> void:
 	var i: int = World.water_life.near(global_position)
 	if i < 0:
 		return
-	var line: String = World.water_life.catch(i)
+	var line: String = World.water_life.catch(i, self)
 	if line != "":
 		_notify(line, Color(0.7, 0.9, 1.0))
-		_sfx_self("pickup", -8.0, 1.6)
-		_e_used = true
-		_e_took = true
+	_sfx_self("pickup", -8.0, 1.6)
+	_e_used = true
+	_e_took = true
 
 
 var _critter_e_prev: bool = false
@@ -2170,6 +2170,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		if fresh:
 			_hang_gondola(cell)
 		return
+	# Ведро (docs/workers.md § 4): по воде — зачерпнуть, с водой — вылить, с рыбкой — выпустить.
+	if place.begins_with("bucket:"):
+		if fresh:
+			_use_bucket(cell, stack.id)
+		return
 	# Удержание ПКМ ставит блоки рядом (рисовать стену удобно), а машину — только
 	# новым нажатием: курсор съезжал на соседнюю клетку, и вставала вторая машина
 	# («случайно поставили два смесителя», плейтест, ноябрь 2026).
@@ -2274,6 +2279,103 @@ func _hang_gondola(cell: Vector2i) -> void:
 	inv.remove_at(inv.selected, 1)
 	_sfx_here("place_machine", -8.0, 1.2)
 	_notify("Гондола на канате! E у кабинки — сесть и поехать", Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
+
+
+## Ведро (свой пруд, docs/workers.md § 4). Пустое черпает клетку воды (ровно FLUID_MAX порций:
+## из клетки под курсором и соседних по воде), полное — выливает её; ведро с рыбкой выпускает
+## малька в пруд, а где пруда нет — рыбка уходит в кошелёк. Воду считает хост.
+func _use_bucket(cell: Vector2i, id: int) -> void:
+	if inv.selected_stack().id != id:
+		return   # ведро должно быть в лапе: воду и рыбку из ничего не делаем
+	if World.cell_to_world(cell).distance_to(global_position) > REACH + float(World.TILE) * 0.5:
+		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
+		return
+	if id == IDs.I.BUCKET:
+		if World.get_tile_v(cell) != IDs.T.WATER:
+			_notify("Ведром черпают воду: наведи на воду.", Color(1.0, 0.75, 0.55), IDs.I.BUCKET)
+			return
+		if World.scoop_fluid(cell, World.FLUID_MAX) <= 0:
+			_notify("Воды тут на донышке — ведро не набрать.", Color(1.0, 0.75, 0.55), IDs.I.BUCKET)
+			return
+		_swap_bucket(IDs.I.BUCKET_WATER)
+		_sfx_here("pickup", -10.0, 0.8)
+		if not has_meta("bucket_taught"):
+			set_meta("bucket_taught", true)
+			_notify("Ведро полное! Вылей воду в яму: шесть клеток воды — уже пруд, в нём можно разводить рыбу.",
+					Color(0.75, 0.95, 1.0), IDs.I.BUCKET_WATER)
+		return
+	var target: Vector2i = _pour_cell(cell)
+	if id == IDs.I.BUCKET_WATER:
+		if target.x < 0:
+			_notify("Сюда воду не вылить: клетка занята.", Color(1.0, 0.6, 0.5))
+			return
+		World.pour_fluid(target, World.FLUID_MAX)
+		_swap_bucket(IDs.I.BUCKET)
+		_sfx_here("place", -10.0, 0.7)
+		return
+	# Ведро с рыбкой: в пруд — малёк, мимо пруда — рыбка в кошелёк.
+	var wc: Vector2i = _water_near(cell)
+	var body: Dictionary = Fishery.body_at(wc) if wc.x >= 0 else {}
+	if not body.is_empty() and int(body["cap"]) > 0:
+		if Fishery.add(body, 1) <= 0:
+			_notify("В этом водоёме рыбе уже тесно: %s." % Fishery.stock_text(Fishery.count(body), int(body["cap"])),
+					Color(1.0, 0.75, 0.55), IDs.I.BUCKET_FISH)
+			return
+		if target.x >= 0:
+			World.pour_fluid(target, World.FLUID_MAX)
+		_swap_bucket(IDs.I.BUCKET)
+		_sfx_here("pickup", -8.0, 1.5)
+		_notify("Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил." % Fishery.stock_text(Fishery.count(body), int(body["cap"])),
+				Color(0.75, 1.0, 0.7), IDs.I.BUCKET_FISH)
+		return
+	if target.x < 0:
+		_notify("Сюда воду не вылить: клетка занята.", Color(1.0, 0.6, 0.5))
+		return
+	World.pour_fluid(target, World.FLUID_MAX)
+	_swap_bucket(IDs.I.BUCKET)
+	Game.give_fish(self, 1)
+	_notify("Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк." % Balance.POND_MIN_CELLS,
+			Color(1.0, 0.85, 0.6), IDs.I.BUCKET_FISH)
+
+
+## Ведро в лапе сменилось: одно — из выбранной ячейки, новое — в рюкзак (не влезло — под лапы).
+func _swap_bucket(to: int) -> void:
+	inv.remove_at(inv.selected, 1)
+	var left: int = inv.add(to, 1)
+	if left > 0:
+		ItemEntity.drop(to, left, global_position)
+
+
+## Куда выльется вода: сама клетка, если в ней есть место, иначе первая свободная над ней
+## (над полным прудом — клетка воздуха). (−1, −1) — некуда.
+func _pour_cell(cell: Vector2i) -> Vector2i:
+	for k in 4:
+		var c: Vector2i = cell + Vector2i(0, -k)
+		if not World.in_bounds(c.x, c.y) or World.machines.has(c):
+			break
+		var t: int = World.get_tile_v(c)
+		if t != IDs.T.AIR and t != IDs.T.WATER:
+			break
+		if World.fluid_level(c) < World.FLUID_MAX:
+			return c
+	return Vector2i(-1, -1)
+
+
+## Вода в клетке или вплотную к ней (под ней и по бокам): в какой водоём выпускают рыбку.
+func _water_near(cell: Vector2i) -> Vector2i:
+	for d in [Vector2i.ZERO, Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 2), Vector2i(-1, 1), Vector2i(1, 1)]:
+		if World.get_tile_v(cell + d) == IDs.T.WATER:
+			return cell + d
+	return Vector2i(-1, -1)
+
+
+## Ведро достаёт до клетки: пустое — до воды, полное — до клетки, куда можно вылить.
+func can_bucket_at(cell: Vector2i) -> bool:
+	if not World.in_bounds(cell.x, cell.y) or World.cell_to_world(cell).distance_to(global_position) > REACH + float(World.TILE) * 0.5:
+		return false
+	if inv.selected_stack().id == IDs.I.BUCKET:
+		return World.get_tile_v(cell) == IDs.T.WATER
+	return _pour_cell(cell).x >= 0
 
 
 ## Шейпер достаёт до клетки и она из снега (формы — DB.shape_next).
@@ -2412,8 +2514,9 @@ const ET_LOGIC: String = "logic"                ## логика на лучах:
 const ET_GONDOLA: String = "gondola"            ## гондола канатки: E — сесть или выйти (решает свой герой)
 const ET_RENTAL: String = "rental"              ## прокат курорта: E — взять за рыбок (платит свой герой)
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
-const ET_PAIL: String = "pail"                  ## ведёрко: E — положить рыбки (платит свой герой)
+const ET_PAIL: String = "pail"                  ## копилка: E — положить рыбки (платит свой герой)
 const ET_WORKPLACE: String = "workplace"        ## корзина, тележка: E — погладить работника, узнать, чем занят
+const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
 const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
@@ -2621,17 +2724,17 @@ func _local_interaction_input() -> void:
 		_pail_put(tgk["node"] as FishPail)
 
 
-## Ведёрко хозяйства: рыбки — из своего кошелька (он в профиле игрока), ведёрко считает
+## Копилка хозяйства: рыбки — из своего кошелька (он в профиле игрока), копилку считает
 ## хост: свой герой кладёт сразу, герой клиента — командой (отказ — рыбки назад).
 func _pail_put(m: FishPail) -> void:
 	if m == null or not is_instance_valid(m):
 		return
 	if not m.mine(self):
-		_notify("Это ведёрко котика %s — своё поставь рядом со своими работниками" % (
+		_notify("Это копилка котика %s — свою поставь рядом со своими работниками" % (
 				m.owner_nick if m.owner_nick != "" else "другого игрока"), Color(1.0, 0.75, 0.55))
 		return
 	if m.room() <= 0:
-		_notify("Ведёрко полно: %s" % FishPail.fishes(m.fish), Color(1.0, 0.86, 0.5))
+		_notify("Копилка полна: %s" % FishPail.fishes(m.fish), Color(1.0, 0.86, 0.5))
 		return
 	var free: bool = Game.scenario_mode and not Game.fish_in_scenario
 	var n: int = mini(Balance.PAIL_STEP, m.room())
@@ -2650,7 +2753,7 @@ func _pail_put(m: FishPail) -> void:
 		m.put(n)
 	_sfx_self("coin", -8.0)
 	var total: int = m.fish + (n if net_role == NetRole.OWNER else 0)
-	_notify("В ведёрко: %s. %s" % [FishPail.fishes(n), m.lasts_line(total)], Color(1.0, 0.86, 0.5))
+	_notify("В копилку: %s. %s" % [FishPail.fishes(n), m.lasts_line(total)], Color(1.0, 0.86, 0.5))
 
 
 ## Прокат курорта: рыбки — из своего кошелька, предмет кладёт тот, у кого инвентарь
@@ -3211,12 +3314,16 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 			# Нейрон (docs/logic.md, пакет 4): E — окно весов и уроков. Снять — [X].
 			tg["kind"] = ET_NEURON
 		elif m is FishPail and d < E_MACHINE:
-			# Ведёрко (docs/workers.md): E — положить рыбки из своего кошелька. Снять — [X].
+			# Копилка (docs/workers.md): E — положить рыбки из своего кошелька. Снять — [X].
 			tg["kind"] = ET_PAIL
 		elif m is Workplace and d < E_MACHINE:
 			# Рабочее место: E — погладить работника и узнать, чем он занят. Снять — [X]:
 			# удержание E не разбирает, чтобы работник не съехал случайно.
 			tg["kind"] = ET_WORKPLACE
+		elif (m is Stall or m is MailPad) and d < E_MACHINE:
+			# Прилавок (docs/workers.md § 8): E — отдать покупателю товар из рюкзака. Почтовая
+			# площадка (§ 5): E — забрать рыбки, узнать заказы. Снять — [X].
+			tg["kind"] = ET_STALL
 		elif m.has_method("logic_hint") and d < E_MACHINE:
 			# Логика на лучах (docs/logic.md): E — переключить; забрать — [X].
 			tg["kind"] = ET_LOGIC
@@ -3304,7 +3411,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 				tg["node"].interact(self)
 			_e_used = true
 			return
-		ET_WORKPLACE:
+		ET_WORKPLACE, ET_STALL:
 			if fresh:
 				tg["node"].interact(self)
 			_e_used = true
@@ -4517,7 +4624,7 @@ func request_base_mark(c: Chest) -> bool:
 ## Ящик запроса — тот же сундук; нора помнит хозяина, его ник и окрас (бантик червя).
 func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	var m = World.machines.get(cell)
-	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental:
+	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental or m is Stall or m is MailPad:
 		m.stamp(self)
 		return
 	if (kind != "Chest" and kind != "RequestBox") or m == null or not (m is Chest):

@@ -6,7 +6,7 @@ extends RefCounted
 ## постройке (Workplace): она считает таймер, носит предметы и сама рисует котика —
 ## как нора рисует червя. Ни поиска пути, ни мобов, ни строки в сети.
 ##
-## Зарплата — рыбка за смену из ведёрка рядом (FishPail). Нет рыбки — работник отдыхает
+## Зарплата — рыбка за смену из копилки рядом (FishPail). Нет рыбки — работник отдыхает
 ## и не уходит. Ночью работники спят.
 
 ## Имена работников: по номеру (у расколдованного — от клетки, где его расколдовали).
@@ -26,8 +26,10 @@ const C_NAME_BG: Color = Color(0.13, 0.10, 0.13, 0.88)
 const C_NAME: Color = Color(1.0, 0.97, 0.86)
 
 ## Почему расколдованный котик не остался (строки герою).
-const NOTE_NO_PLACE: String = "Поставь корзину или тележку — и следующий расколдованный котик останется работать."
-const NOTE_BUSY: String = "Все твои корзины и тележки заняты — поставь ещё одну, и следующий котик останется."
+const NOTE_NO_PLACE: String = "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
+const NOTE_BUSY: String = "Все твои рабочие места заняты — поставь ещё корзину, тележку, удочку или верстак, и следующий котик останется."
+## Первому работнику вслед: где видно всё хозяйство сразу (доска, FarmBoard).
+const NOTE_BOARD: String = "Кто чем занят и где затор — в журнале, вкладка «Хозяйство»."
 const NOTE_FAR: String = "Свободное рабочее место слишком далеко — расколдуй котика поближе к нему, и он останется."
 
 
@@ -115,8 +117,8 @@ static func hire(hero, at: Vector2) -> Dictionary:
 	if place == null:
 		res["text"] = _why_no_place(hero)
 		return res
-	if count_of(hero) >= Balance.WORKERS_PER_HERO:
-		res["text"] = _note_limit()
+	if count_of(hero) >= limit_of(hero):
+		res["text"] = _note_limit(hero)
 		return res
 	if count_world() >= Balance.WORKERS_PER_WORLD:
 		res["text"] = "В этом мире уже работают %d котиков — новым места нет." % Balance.WORKERS_PER_WORLD
@@ -124,8 +126,11 @@ static func hire(hero, at: Vector2) -> Dictionary:
 	var c: Vector2i = World.world_to_cell(at)
 	place.hire(hero, c.x * 31 + c.y * 17 + Game.ninjas_freed)
 	res["place"] = place
-	res["text"] = "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из ведёрка." % [
+	res["text"] = "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки." % [
 			place.worker_name(), place.job_text()]
+	# Первый работник: где смотреть за хозяйством.
+	if count_of(hero) == 1:
+		res["text"] += " " + NOTE_BOARD
 	return res
 
 
@@ -134,8 +139,22 @@ static func try_hire(hero, at: Vector2) -> String:
 	return String(hire(hero, at)["text"])
 
 
-static func _note_limit() -> String:
-	return "У тебя уже %d работника — больше котиков хозяйству не прокормить." % Balance.WORKERS_PER_HERO
+## Сколько работников может держать hero: WORKERS_PER_HERO и ещё по одному за третью и
+## пятую звезду его прилавка (Farm, docs/workers.md § 8).
+static func limit_of(hero) -> int:
+	return Balance.WORKERS_PER_HERO + Farm.worker_bonus(Farm.stars_of(WormPets.uid_of(hero)))
+
+
+static func _note_limit(hero) -> String:
+	var n: int = limit_of(hero)
+	var stars: int = Farm.stars_of(WormPets.uid_of(hero))
+	var more: String = ""
+	if stars < int(Farm.WORKER_STARS[0]):
+		more = " Четвёртого откроет третья звезда прилавка."
+	elif stars < int(Farm.WORKER_STARS[1]):
+		more = " Пятого откроет пятая звезда прилавка."
+	return "У тебя уже %d %s — больше котиков хозяйству не прокормить.%s" % [n,
+			Lore._plural(n, PackedStringArray(["работник", "работника", "работников"])), more]
 
 
 ## Свободного места в досягаемости нет: своих мест нет вовсе, все заняты или свободное
@@ -154,4 +173,4 @@ static func _why_no_place(hero) -> String:
 		return NOTE_NO_PLACE
 	if free > 0:
 		return NOTE_FAR
-	return _note_limit() if own - free >= Balance.WORKERS_PER_HERO else NOTE_BUSY
+	return _note_limit(hero) if own - free >= limit_of(hero) else NOTE_BUSY

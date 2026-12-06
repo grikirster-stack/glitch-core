@@ -494,6 +494,218 @@ def main():
                    f"{fish_shifts[-1]:.0f} смен рыбок, {trip_shifts[-1]:.0f} смен рейсов",
                    40.0 <= fish_shifts[-1] <= 100.0 and trip_shifts[-1] <= fish_shifts[-1],
                    "долгая цель: дорого, но рейсы не должны держать дольше рыбок")
+    # 7.11 Прилавок (docs/workers.md § 8): рыбка — примерно за 15 с труда в товаре, доход за
+    # смену — прибавка, а не замена обычного дохода, звёзды — цель на десяток смен.
+    st = e.get("stall")
+    if st:
+        per_fish, missing = [], []
+        for b, rows in st["goods"].items():
+            vv = vals[b]
+            for item, count, price, star in rows:
+                if item not in vv:
+                    missing.append(f"{BIOME_RU[b]}: {name(item)}")
+                    continue
+                per_fish.append((vv[item] * count / price, f"{BIOME_RU[b]}, {name(item)} × {count}"))
+        per_fish.sort()
+        sums = [sum(p) for p in st["plans"]]
+        top = max(sums)
+        hearts_day = st["day"]
+        to_five = st["star_hearts"][-1] / hearts_day
+        meadow = ", ".join(f"{name(i)} × {c} — {p}" for i, c, p, s2 in st["goods"]["meadow"])
+        w(f"\nПрилавок: {st['day']} покупателя за день, раз в {st['every'][0]:.0f}–{st['every'][1]:.0f} с, терпение "
+          f"{st['patience'][0]:.0f}–{st['patience'][1]:.0f} с. Заказы дня по звёздам — "
+          + ", ".join(str(s2) for s2 in sums) + f" рыбок; серия {st['streak'][0]} довольных подряд — в полтора раза, "
+          f"{st['streak'][1]} — вдвое. Звёзды — с {', '.join(str(h) for h in st['star_hearts'][1:])} сердечек; "
+          f"работников — {st['workers']}, с {st['worker_stars'][0]}-й и {st['worker_stars'][1]}-й звезды — ещё по одному. "
+          f"Товары Мурграда (штук — рыбок): {meadow}.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        if per_fish:
+            metric("Прилавок: труд за рыбку", "цена товара в заказе / рыбок за заказ, по всем краям", "8–25 с",
+                   f"{per_fish[0][0]:.0f}–{per_fish[-1][0]:.0f} с ({per_fish[0][1]} — {per_fish[-1][1]})",
+                   per_fish[0][0] >= 8.0 and per_fish[-1][0] <= 25.0,
+                   "дешевле — рыбки даром; дороже — продавать незачем")
+        metric("Прилавок: товар растёт в краю", "товары, которых в краю не добыть", "нет",
+               "все добываются" if not missing else "; ".join(missing), not missing)
+        metric("Прилавок без серии", "заказы дня на пятой звезде / доход за смену", "≤ 40 %",
+               f"{top} рыбок, {top / income_1 * 100:.0f} %", top / income_1 <= 0.40)
+        metric("Прилавок с серией", "то же вдвое / доход за смену", "≤ 75 %",
+               f"{top * 2} рыбок, {top * 2 / income_1 * 100:.0f} %", top * 2 / income_1 <= 0.75,
+               "прилавок — прибавка к игре, а не её замена")
+        metric("Первая звезда прилавка", "сердечек до второй звезды / покупателей за день", "≤ 2 смен",
+               f"{st['star_hearts'][1] / hearts_day:.0f} смена", st["star_hearts"][1] / hearts_day <= 2.0)
+        metric("Пять звёзд прилавка", "сердечек до пятой звезды / покупателей за день", "6–20 смен",
+               f"{to_five:.0f} смен без ошибок", 6.0 <= to_five <= 20.0)
+    # 7.12 Рыбалка (docs/workers.md § 4): озеро — запас с логистическим ростом. Один рыбак —
+    # заметная прибавка, второй ничего не добавляет, третий губит озеро; пустое оживает.
+    fz2 = e.get("fishing")
+    if fz2:
+        r, share, low = fz2["growth"], fz2["share"], fz2["min"]
+
+        def steady(cap, n):
+            """Запас и улов за смену в равновесии: n рыбаков на озере в cap рыб."""
+            stock = cap * (1.0 - share * n / r)
+            if stock < low:        # ниже — не клюёт: ловят ровно прирост у порога
+                return low, r * low * (1.0 - low / cap)
+            return stock, share * n * stock
+
+        lake = fz2["lake_cap"]
+        one, two, three = steady(lake, 1), steady(lake, 2), steady(lake, 3)
+        pond = steady(fz2["pond_cap"], 1)
+        stock, shifts = low - 1.0, 0
+        while stock < lake / 2.0 and shifts < 50:
+            stock += r * stock * (1.0 - stock / lake)
+            shifts += 1
+        burst = lake * fz2["start"] - (low - 1.0)
+        w(f"\nРыбалка: в диком озере до {lake} рыб, в новом мире — {lake * fz2['start']:.0f}; свой пруд — рыба на "
+          f"{fz2['cells_per']} клетки воды, не больше {fz2['pond_cap']}, мельче {fz2['pond_min']} клеток рыбу не держит. "
+          f"Прирост за смену — {r:g} × рыб × (1 − рыб / предел); рыбак берёт за день {share * 100:.0f} % запаса, "
+          f"меньше {low:g} рыб — не клюёт. У героя клюёт через {fz2['bite_k']:g} / рыб секунд "
+          f"({fz2['bite'][0]:g}–{fz2['bite'][1]:g} с). Рыбаков на озере 1 / 2 / 3: запас {one[0]:.0f} / {two[0]:.0f} / "
+          f"{three[0]:.0f}, улов за смену {one[1]:.1f} / {two[1]:.1f} / {three[1]:.1f}.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        metric("Рыбалка: одно озеро", "улов одного рыбака в равновесии / доход за смену", "≤ 25 %",
+               f"{one[1]:.1f} рыбки, {one[1] / income_1 * 100:.0f} %", one[1] / income_1 <= 0.25)
+        metric("Рыбак окупается", "улов одного рыбака / зарплата", "≥ 2", f"×{one[1] / fz2['pay']:.1f}",
+               one[1] / fz2["pay"] >= 2.0)
+        metric("Второй рыбак", "улов двоих / улов одного", "≤ 1,05", f"×{two[1] / one[1]:.2f}", two[1] / one[1] <= 1.05,
+               "второй рыбак на том же озере не должен прибавлять")
+        metric("Третий рыбак", "улов на рыбака при троих / зарплата", "< 1", f"×{three[1] / 3 / fz2['pay']:.2f}",
+               three[1] / 3 / fz2["pay"] < 1.0, "жадность должна быть убыточной")
+        metric("Свой пруд", "улов рыбака на самом большом пруду / доход за смену", "≤ 45 %",
+               f"{pond[1]:.1f} рыбки, {pond[1] / income_1 * 100:.0f} %", pond[1] / income_1 <= 0.45)
+        metric("Все озёра мира", "озёр × улов одного рыбака / доход за смену", "≤ 75 %",
+               f"{fz2['lakes']} озера, {fz2['lakes'] * one[1] / income_1 * 100:.0f} %",
+               fz2["lakes"] * one[1] / income_1 <= 0.75)
+        metric("Выловил всё сразу", "рыбок из нового озера за один заход / доход за смену", "≤ 50 %",
+               f"{burst:.0f} рыбок, {burst / income_1 * 100:.0f} %", burst / income_1 <= 0.5,
+               "жадный заход — разовая прибавка, не способ жить")
+        metric("Пустое озеро оживает", "смен от последней рыбы до половины озера", "2–5 смен", f"{shifts} смены",
+               2 <= shifts <= 5)
+        if "feed_k" in fz2:
+            # Свой пруд: корм ускоряет рост, бочка наливает его вдали от озера.
+            big = fz2["pond_cap"]
+            fed_stock = big * (1.0 - share / (r * fz2["feed_k"]))
+            fed_catch = share * fed_stock
+            first_pond = fz2["pond_min"] / fz2["barrel"]
+            w(f"\nСвой пруд: ведро носит клетку воды; дождевая бочка даёт {fz2['barrel']:g} ведро за смену (до "
+              f"{fz2['barrel_cap']}); плод рыбе — рост в {fz2['feed_k']:g} раза на смену. Самый большой пруд — "
+              f"{big * fz2['cells_per']} вёдер воды.\n")
+            w("| Метрика | Формула | Цель | Факт | |")
+            w("|---|---|---|---|---|")
+            metric("Пруд с кормом", "улов рыбака на самом большом пруду с кормом каждую смену / доход за смену", "≤ 55 %",
+                   f"{fed_catch:.1f} рыбки, {fed_catch / income_1 * 100:.0f} %", fed_catch / income_1 <= 0.55)
+            metric("Корм окупается", "прибавка улова за смену / один плод", "≥ 1 рыбки",
+                   f"+{fed_catch - pond[1]:.1f} рыбки", fed_catch - pond[1] >= 1.0)
+            metric("Первый пруд из бочки", "клеток воды для пруда / вёдер бочки за смену", "≤ 8 смен",
+                   f"{first_pond:.0f} смен", first_pond <= 8.0)
+    # 7.13 Почтовая ракета (docs/workers.md § 5): торговля с другими краями. Рыбка — за те же
+    # ~15 с труда, что и у прилавка; все три заказа каждый день — прибавка порядка обычного
+    # дохода, но руками её не собрать: нужна цепочка.
+    ml = e.get("mail")
+    if ml:
+        per_fish, missing, labor_day = [], [], []
+        for here, rows in ml["goods"].items():
+            vv = vals[here]
+            best = []
+            for to, item, count, price in rows:
+                if item not in vv:
+                    missing.append(f"{BIOME_RU[here]}: {name(item)} для края «{BIOME_RU[to]}»")
+                    continue
+                per_fish.append((vv[item] * count / price, f"{BIOME_RU[here]} → {BIOME_RU[to]}, {name(item)} × {count}"))
+                best.append(vv[item] * count)
+            best.sort()
+            if len(best) >= ml["orders"]:
+                labor_day.append((sum(best[-ml["orders"]:]), BIOME_RU[here]))
+        per_fish.sort()
+        labor_day.sort()
+        k_top = ml["trust_k"][-1]
+        base_price = max(p for rows in ml["goods"].values() for _, _, _, p in rows)
+        top_day = math.floor(base_price * k_top) * ml["orders"]
+        fuel_cost = base.get(ml["fuel_item"], 0) * ml["fuel"]
+        one_order = min(vals["meadow"].get(i, 0) * c for _, i, c, _ in ml["goods"]["meadow"])
+        steady = 1.0
+        for _ in range(60):
+            steady = max(ml["min"], steady * ml["drop"])
+        every_third = 1.0
+        for day in range(60):
+            every_third = max(ml["min"], every_third * ml["drop"]) if day % 3 == 0 else min(ml["max"], every_third + ml["rise"])
+        w(f"\nПочтовая ракета: {ml['orders']} заказа в день от трёх других краёв, старт — {ml['fuel']} угля, рыбки — на "
+          f"следующем рассвете. Спрос: привоз — ×{ml['drop']:g} (не ниже {ml['min']:g}), день без привоза — +{ml['rise']:g} "
+          f"(не выше {ml['max']:g}). Доверие края: с {ml['trust'][0]} и {ml['trust'][1]} заказов — заказы и плата в "
+          f"{ml['trust_k'][1]:g} и {ml['trust_k'][2]:g} раза больше.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        if per_fish:
+            metric("Почта: труд за рыбку", "цена товара в заказе / рыбок за заказ, по всем краям-источникам", "8–25 с",
+                   f"{per_fish[0][0]:.0f}–{per_fish[-1][0]:.0f} с ({per_fish[0][1]} — {per_fish[-1][1]})",
+                   per_fish[0][0] >= 8.0 and per_fish[-1][0] <= 25.0)
+        metric("Почта: товар добывается в мире", "заказы, которые в мире-источнике не собрать", "нет",
+               "все собираются" if not missing else "; ".join(missing[:4]), not missing)
+        metric("Почта: все три заказа", "плата за три заказа при полном доверии / доход за смену", "≤ 110 %",
+               f"{top_day} рыбок, {top_day / income_1 * 100:.0f} %", top_day / income_1 <= 1.10)
+        if labor_day:
+            metric("Почта руками не собирается", "труд на три заказа за день / день копки", "≥ 100 %",
+                   f"{labor_day[0][0] / DAY_DIG * 100:.0f}–{labor_day[-1][0] / DAY_DIG * 100:.0f} % ({labor_day[0][1]} — {labor_day[-1][1]})",
+                   labor_day[0][0] / DAY_DIG >= 1.0, "три заказа в день — работа для цепочки, а не для лап")
+        metric("Спрос: один товар каждый день", "цена после долгой череды привозов", "≤ 60 %",
+               f"{steady * 100:.0f} %", steady <= 0.601)
+        metric("Спрос: товар раз в три дня", "цена в установившемся ритме", "85–110 %", f"{every_third * 100:.0f} %",
+               0.85 <= every_third <= 1.10)
+        if one_order:
+            metric("Старт ракеты", "цена угля на старт / цена самого дешёвого заказа", "≤ 25 %",
+                   f"{fuel_cost / one_order * 100:.0f} %", fuel_cost / one_order <= 0.25)
+    # 7.14 Верстак (docs/workers.md § 3): мастер делает вещь по образцу. Лапками вещь делается
+    # мгновенно, поэтому верстак бережёт не время, а внимание хозяина; меряем, хватает ли одного
+    # мастера на заказы: на день прилавка — да, на самый крупный заказ почты — нет, нужен второй.
+    bn = e.get("bench")
+    if bn and st and ml:
+        made = {r["out"]: r["amount"] for r in d["recipes"]}
+        light = e["day_length"] * e["night_start"]
+        per_day = light / (bn["every"] + bn["rest"])
+        stall_need = sorted(
+            (math.ceil(count / made[item]), f"{name(item)} × {count}")
+            for rows in st["goods"].values() for item, count, _price, _star in rows if item in made)
+        mail_need = sorted(
+            (math.ceil(count * ml["trust_k"][-1] / made[item]), f"{name(item)} × {math.ceil(count * ml['trust_k'][-1])}")
+            for rows in ml["goods"].values() for _to, item, count, _price in rows if item in made)
+        w(f"\nВерстак: одна вещь — {bn['every']:g} с и {bn['rest']:g} с передышки; световой день — {light:.0f} с.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        metric("Верстак: вещей за день", "световой день / (вещь + передышка)", "10–20", f"{per_day:.0f}",
+               10.0 <= per_day <= 20.0)
+        if stall_need:
+            metric("Заказ прилавка — одному мастеру", "вещей в самом крупном заказе прилавка / вещей за день", "≤ 50 %",
+                   f"{stall_need[-1][0] / per_day * 100:.0f} % ({stall_need[-1][1]})", stall_need[-1][0] / per_day <= 0.5,
+                   "мастер успевает сделать два заказа за день")
+        if mail_need:
+            metric("Крупный заказ почты — двум мастерам", "вещей в самом крупном заказе почты при полном доверии / вещей за день",
+                   "100–300 %", f"{mail_need[-1][0] / per_day * 100:.0f} % ({mail_need[-1][1]})",
+                   1.0 <= mail_need[-1][0] / per_day <= 3.0, "один мастер за день не успевает: растёт заказ — растёт бригада")
+    # 7.15 Пост сторожа (docs/workers.md § 3): ночная смена. Пост бережёт хозяйство, но не купол:
+    # между звонами тени успевают подойти, а круг меньше, чем у сирены.
+    gd = e.get("guard")
+    if gd:
+        cover = gd["flee"] / (gd["every"] + gd["rest"])
+        w(f"\nПост сторожа: звон раз в {gd['every'] + gd['rest']:g} с, тени ближе {gd['radius']} клеток бегут {gd['flee']:g} с; "
+          f"зарплата — {gd['pay']} рыбка за смену, сторож занимает место одного из работников.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        metric("Сторож: тени бегут", "время бегства / время между звонами", "40–70 %", f"{cover * 100:.0f} %",
+               0.40 <= cover <= 0.70, "меньше — пост бесполезен, больше — купол: свет и маяк не нужны")
+        metric("Сторож слабее сирены", "круг поста / круг сирены; бегство / бегство от сирены", "≤ 80 % и ≤ 60 %",
+               f"{gd['radius'] / gd['siren_radius'] * 100:.0f} % и {gd['flee'] / gd['siren_time'] * 100:.0f} %",
+               gd["radius"] / gd["siren_radius"] <= 0.80 and gd["flee"] / gd["siren_time"] <= 0.60)
+        w(f"\nНочная кража: с {gd['shade_night']}-й ночи тень таскает рыбки из копилки — до {gd['carry']} на тень и до "
+          f"{gd['night_loss']} за ночь из одной копилки. Прогнал или рассеял тень — рыбки вернулись.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        metric("Кража без защиты", "предел кражи за ночь / доход за смену", "10–30 %",
+               f"{gd['night_loss']} рыбок, {gd['night_loss'] / income_1 * 100:.0f} %",
+               0.10 <= gd["night_loss"] / income_1 <= 0.30, "заметно, но хозяйство не разоряет")
+        metric("Сторож окупается", "предел кражи за ночь / зарплата сторожа", "≥ 3", f"{gd['night_loss'] / gd['pay']:.0f}",
+               gd["night_loss"] / gd["pay"] >= 3.0)
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:

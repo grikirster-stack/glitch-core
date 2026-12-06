@@ -245,7 +245,7 @@ func _free_cat(by: Node2D) -> void:
 	Game.ninjas_freed += 1
 	if by != null and is_instance_valid(by):
 		# Хозяйство (docs/workers.md): у героя есть свободное рабочее место — котик остаётся.
-		# С первым расколдованным открываются рецепты корзины, тележки и ведёрка.
+		# С первым расколдованным открываются рецепты корзины, тележки и копилки.
 		var res: Dictionary = Workers.hire(by, global_position)
 		var place: Workplace = res["place"]
 		var why: String = String(res["text"])

@@ -154,6 +154,190 @@ func _run() -> void:
 		await _shot("find_note", hud)
 		hud.set("notes", [])
 
+	# 4в. Прилавок (docs/workers.md § 8): двое покупателей ждут, у героя в рюкзаке товар
+	# первого — над хотбаром «отдать», на телефоне рядом кнопка [E].
+	if _want("stall"):
+		var stall_world: Node = root.get_node("World")
+		var stall_cell: Vector2i = stall_world.world_to_cell(p.global_position) + Vector2i(-2, 0)
+		for dx in range(-9, 2):
+			for dy in range(-4, 1):
+				stall_world.set_tile(stall_cell.x + dx, stall_cell.y + dy, IDs.T.AIR)
+		var stall_base = load("res://scripts/machines/machine_base.gd")
+		if stall_base.place_machine("Stall", stall_cell):
+			var shop = stall_world.machines[stall_cell]
+			shop.stamp(p)
+			shop.set("hearts", 13)
+			shop.set("streak", 4)
+			shop.set("why", 0)
+			shop.set("side", -1)
+			var line: Array = []
+			for row in [[0, int(IDs.I.COAL), 5, 0.8, 24.0], [5, int(IDs.I.COPPER_INGOT), 4, 0.3, 56.0]]:
+				line.append({"st": 2, "who": int(row[0]), "id": int(row[1]), "n": int(row[2]), "price": 1,
+						"left": float(row[3]) * 70.0, "full": 70.0, "t": 5.0, "pay": 0, "x": float(row[4])})
+			shop.set("queue", line)
+			shop.set_process(false)
+			shop.queue_redraw()
+			hud.set("notes", [])
+			for slot_i in int(inv.get("hotbar_size")):
+				if int(inv.slots[slot_i].id) == int(IDs.I.COAL):
+					inv.set("selected", slot_i)
+			await _frames(12)
+			await _shot("stall", hud)
+			stall_world.machines.erase(stall_cell)
+			shop.queue_free()
+
+	# 4г. Рыбалка (docs/workers.md § 4): пруд, удочка героя закинута — клюёт; над водой запас.
+	if _want("fishing"):
+		var fish_world: Node = root.get_node("World")
+		var rod_cell: Vector2i = fish_world.world_to_cell(p.global_position) + Vector2i(-2, 0)
+		for dx in range(-9, 2):
+			for dy in range(-4, 1):
+				fish_world.set_tile(rod_cell.x + dx, rod_cell.y + dy, IDs.T.AIR)
+		for dx in range(-6, 0):
+			for dy in [1, 2]:
+				fish_world.set_tile(rod_cell.x + dx, rod_cell.y + dy, IDs.T.AIR)
+				fish_world.set_fluid(Vector2i(rod_cell.x + dx, rod_cell.y + dy), 8)
+		var rod_base = load("res://scripts/machines/machine_base.gd")
+		if rod_base.place_machine("Rod", rod_cell):
+			var rod = fish_world.machines[rod_cell]
+			rod.stamp(p)
+			rod.set("water", Vector2i(-1, 1))
+			rod.set("fish_n", 5)
+			rod.set("fish_cap", 6)
+			rod.set_process(false)
+			rod.queue_redraw()
+			hud.set("notes", [])
+			for slot_i in int(inv.get("hotbar_size")):
+				if int(inv.slots[slot_i].id) == int(IDs.I.COAL):
+					inv.set("selected", slot_i)
+			await _frames(12)
+			await _shot("fishing", hud)
+			rod.set("cast", 2)
+			rod.queue_redraw()
+			await _frames(12)
+			await _shot("fishing_bite", hud)
+			# Свой пруд: в лапе пустое ведро — плашка зовёт зачерпнуть; рядом дождевая бочка.
+			rod.set("cast", 0)
+			rod.queue_redraw()
+			if rod_base.place_machine("Barrel", rod_cell + Vector2i(3, 0)):
+				fish_world.machines[rod_cell + Vector2i(3, 0)].set("water", 3.0)
+			inv.slots[0] = ItemStack.new(int(IDs.I.BUCKET), 3)
+			inv.slots[1] = ItemStack.new(int(IDs.I.BUCKET_WATER), 2)
+			inv.slots[2] = ItemStack.new(int(IDs.I.BUCKET_FISH), 1)
+			inv.set("selected", 0)
+			await _frames(160)
+			await _shot("bucket", hud)
+			fish_world.machines.erase(rod_cell)
+			rod.queue_free()
+
+	# 4д. Почтовая ракета (docs/workers.md § 5): площадка с доской трёх заказов и сундуком;
+	# над хотбаром — подсказка почты.
+	if _want("mail"):
+		var mail_world: Node = root.get_node("World")
+		var pad_cell: Vector2i = mail_world.world_to_cell(p.global_position) + Vector2i(-2, 0)
+		for dx in range(-6, 2):
+			for dy in range(-7, 1):
+				mail_world.set_tile(pad_cell.x + dx, pad_cell.y + dy, IDs.T.AIR)
+		var mail_base = load("res://scripts/machines/machine_base.gd")
+		if mail_base.place_machine("Mail", pad_cell):
+			mail_base.place_machine("Chest", pad_cell + Vector2i(-1, 0))
+			var pad = mail_world.machines[pad_cell]
+			pad.stamp(p)
+			pad.set("why", 0)
+			pad.set("till", 6)
+			pad.set("orders", [["snow", int(IDs.I.LOG), 30, 4, 1], ["hell", int(IDs.I.LAMP), 7, 5, 2],
+					["city", int(IDs.I.APPLE), 20, 3, 4]])
+			pad.set_process(false)
+			pad.queue_redraw()
+			hud.set("notes", [])
+			for slot_i in int(inv.get("hotbar_size")):
+				if int(inv.slots[slot_i].id) == int(IDs.I.COAL):
+					inv.set("selected", slot_i)
+			await _frames(12)
+			await _shot("mail", hud)
+			mail_world.machines.erase(pad_cell)
+			pad.queue_free()
+
+	# 4е. Доска хозяйства (docs/workers.md § 8, этап 5): страница журнала со всеми потоками —
+	# трое работников (один ждёт: сундук полон), копилка, прилавок с покупателем, почта,
+	# вода у удочки, голодный червь. Второй кадр — пустая доска: с чего начать.
+	if _want("farm") or _want("farm_empty") or _want("farm_badge"):
+		var farm_ui: Control = ui.get("journal")
+		hud.set("notes", [])
+		if _want("farm_empty"):
+			ui.toggle_journal()
+			farm_ui.call("show_page", "farm")
+			await _shot("farm_empty", hud)
+			farm_ui.call("show_page", "diary")
+			ui.toggle_journal()
+		if _want("farm") or _want("farm_badge"):
+			var farm_world: Node = root.get_node("World")
+			var farm_base = load("res://scripts/machines/machine_base.gd")
+			var farm_cell: Vector2i = farm_world.world_to_cell(p.global_position) + Vector2i(-24, 0)
+			var made: Array = []
+			var plan: Array = ["Basket", "Cart", "Rod", "Basket", "Pail", "Stall", "Mail", "WormBurrow"]
+			var farm_x: int = 0
+			for entry in plan:
+				# Следующая свободная клетка левее героя (у лагеря стоят свои постройки).
+				while farm_world.machines.has(farm_cell + Vector2i(farm_x, 0)):
+					farm_x += 1
+				var at: Vector2i = farm_cell + Vector2i(farm_x, 0)
+				farm_x += 2
+				farm_world.set_tile(at.x, at.y, IDs.T.AIR)
+				if farm_base.place_machine(String(entry), at):
+					var built = farm_world.machines[at]
+					built.stamp(p)
+					built.set_process(false)
+					made.append(built)
+				else:
+					print("ui_audit_shot: доска — не встала постройка %s" % String(entry))
+			if made.size() == plan.size():
+				made[0].set("worker", 1)
+				made[0].set("state", 2)
+				made[0].set("moved", 14)
+				made[1].set("worker", 2)
+				made[1].set("state", 1)
+				made[1].set("why", 3)
+				made[1].set("moved", 6)
+				made[2].set("worker", 3)
+				made[2].set("state", 2)
+				made[2].set("moved", 5)
+				made[2].set("water", Vector2i(-1, 1))
+				made[2].set("fish_n", 14)
+				made[2].set("fish_cap", 20)
+				made[4].set("fish", 12)
+				made[5].set("hearts", 13)
+				made[5].set("streak", 4)
+				made[5].set("why", 0)
+				made[5].set("came", 2)
+				made[5].set("plan_size", 4)
+				made[5].set("has_chest", true)
+				made[5].set("forecast", [int(IDs.I.APPLE), int(IDs.I.COAL), int(IDs.I.GLASS)])
+				made[5].set("queue", [{"st": 2, "who": 0, "id": int(IDs.I.COAL), "n": 5, "price": 1, "left": 40.0,
+						"full": 70.0, "t": 5.0, "pay": 0, "x": 24.0}])
+				made[6].set("why", 0)
+				made[6].set("orders", [["snow", int(IDs.I.LOG), 30, 4, 1], ["hell", int(IDs.I.LAMP), 7, 5, 2],
+						["city", int(IDs.I.APPLE), 20, 3, 4]])
+				made[7].set("has_worm", true)
+				made[7].set("name_i", 2)
+				made[7].set("state", 3)
+				made[7].set("trips", 14)
+				var farm_rules = load("res://scripts/world/farm.gd")
+				var led: Dictionary = farm_rules.ledger(int(made[0].get("owner_uid")), int(root.get_node("Game").get("day_number")))
+				led["now"] = [4, 0, 5, 2, 0]
+				led["was"] = [6, 5, 3, 3, 2]
+				ui.toggle_journal()
+				farm_ui.call("show_page", "farm")
+				await _shot("farm", hud)
+				farm_ui.call("show_page", "diary")
+				ui.toggle_journal()
+				# Журнал закрыт, заторы остались: на кнопке журнала (телефон) — значок с числом.
+				await _frames(10)
+				await _shot("farm_badge", hud)
+			for built in made:
+				farm_world.machines.erase(built.get("cell"))
+				built.queue_free()
+
 	# 4а. Сундук: открыт рядом с героем, в нём несколько стопок.
 	if _want("chest"):
 		var world: Node = root.get_node("World")

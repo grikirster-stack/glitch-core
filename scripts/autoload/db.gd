@@ -540,15 +540,31 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.WORM_SCALE, "Чешуйка червя", Color("#C9779E"), "worm_scale", 30, "")
 	_add_item_def(IDs.I.WORM_TOOTH, "Каменный зуб", Color("#9AA0AE"), "worm_tooth", 5, "")
 	_add_item_def(IDs.I.WORM_DRILL, "Кристальный бур", PAL["crystal"], "worm_drill", 5, "")
-	# Хозяйство, этап 1 (docs/workers.md): рабочие места расколдованных котиков и ведёрко
+	# Хозяйство, этап 1 (docs/workers.md): рабочие места расколдованных котиков и копилка
 	# с их зарплатой.
 	_add_item_def(IDs.I.WORK_BASKET, "Корзина", Color("#C89A5A"), "chest", 5, "machine:Basket")
 	_add_item_def(IDs.I.WORK_CART, "Тележка", Color("#A86E44"), "chest", 5, "machine:Cart")
-	_add_item_def(IDs.I.FISH_PAIL, "Ведёрко", Color("#9AA4B4"), "storage", 5, "machine:Pail")
+	_add_item_def(IDs.I.FISH_PAIL, "Копилка", Color("#9AA4B4"), "storage", 5, "machine:Pail")
 	# Прокатные копии снаряжения: тот же рисунок с жёлтой биркой проката.
 	_add_item_def(IDs.I.RENT_SLED, "Прокатные санки", Color("#C0392B"), "sled", 1, "")
 	_add_item_def(IDs.I.RENT_SKIS, "Прокатные лыжи", Color("#2E86DE"), "skis", 1, "")
 	_add_item_def(IDs.I.RENT_SNOWBOARD, "Прокатный сноуборд", Color("#8E44AD"), "snowboard", 1, "")
+	# Хозяйство, этап 2 (docs/workers.md § 8): прилавок с покупателями.
+	_add_item_def(IDs.I.STALL, "Прилавок", Color("#C8743A"), "chest", 5, "machine:Stall")
+	# Хозяйство, этап 3 (docs/workers.md § 4): удочка — рыбачит герой или нанятый котик.
+	_add_item_def(IDs.I.WORK_ROD, "Удочка", Color("#7A5230"), "chest", 5, "machine:Rod")
+	# Свой пруд: ведро носит воду (место "bucket:" — ПКМ черпает и льёт, на телефоне это режим
+	# стройки), бочка копит дождь.
+	_add_item_def(IDs.I.BUCKET, "Ведро", Color("#9AA4B4"), "bucket", 10, "bucket:empty")
+	_add_item_def(IDs.I.BUCKET_WATER, "Ведро воды", Color("#9AA4B4"), "bucket_water", 10, "bucket:water")
+	_add_item_def(IDs.I.BUCKET_FISH, "Ведро с рыбкой", Color("#9AA4B4"), "bucket_fish", 10, "bucket:fish")
+	_add_item_def(IDs.I.RAIN_BARREL, "Дождевая бочка", Color("#A86E44"), "chest", 5, "machine:Barrel")
+	# Хозяйство, этап 4 (docs/workers.md § 5): почтовая ракета торгует с другими краями.
+	_add_item_def(IDs.I.MAIL_PAD, "Почтовая площадка", Color("#6B7486"), "chest", 5, "machine:Mail")
+	# Хозяйство, этап 6 (docs/workers.md § 3): верстак — котик-мастер делает вещь по образцу.
+	_add_item_def(IDs.I.WORKBENCH, "Верстак", Color("#B07A48"), "chest", 5, "machine:Bench")
+	# Хозяйство, этап 7 (docs/workers.md § 3): пост сторожа — ночная смена.
+	_add_item_def(IDs.I.GUARD_POST, "Пост сторожа", Color("#7A5230"), "lamp", 5, "machine:Guard")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -710,6 +726,23 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.WORK_BASKET, 1, {IDs.I.LOG: 2, IDs.I.FLOWER: 3}, "hand", 0.0, "", "worker")
 	_recipe(IDs.I.WORK_CART, 1, {IDs.I.LOG: 5, IDs.I.COPPER_INGOT: 1, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
 	_recipe(IDs.I.FISH_PAIL, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
+	# Верстак: столешница из брёвен, тиски и молоток из железа.
+	_recipe(IDs.I.WORKBENCH, 1, {IDs.I.LOG: 4, IDs.I.IRON_INGOT: 2}, "hand", 0.0, "", "worker")
+	# Пост сторожа: столб из брёвен, фонарь и медный колокольчик.
+	_recipe(IDs.I.GUARD_POST, 1, {IDs.I.LOG: 3, IDs.I.LAMP: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "worker")
+	# Прилавок: строка появляется, когда герой выполнил первое задание жителя — горожане
+	# его узнали и станут заходить за покупками. Дёшево: платят тут не за постройку, а
+	# товаром и вниманием.
+	_recipe(IDs.I.STALL, 1, {IDs.I.LOG: 6, IDs.I.FLOWER: 2}, "hand", 0.0, "", "stall")
+	# Удочка: удилище из брёвен, крючок из меди. Строка появляется с первым медным слитком
+	# (или когда удочка уже была в руках): рыбачить можно и без работников.
+	_recipe(IDs.I.WORK_ROD, 1, {IDs.I.LOG: 3, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "copper")
+	# Ведро — два медных слитка; бочка — клёпки из брёвен и железный обруч.
+	_recipe(IDs.I.BUCKET, 1, {IDs.I.COPPER_INGOT: 2}, "hand", 0.0, "", "copper")
+	_recipe(IDs.I.RAIN_BARREL, 1, {IDs.I.LOG: 6, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "iron")
+	# Почтовая площадка: строка появляется, когда в руках побывал прилавок — кто торгует с
+	# соседями, тому пора торговать с другими краями.
+	_recipe(IDs.I.MAIL_PAD, 1, {IDs.I.IRON_INGOT: 4, IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 2}, "hand", 0.0, "", "mail")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
@@ -761,16 +794,38 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if String(r.get("reveal", "")) == "scale" and not _seen_now(IDs.I.WORM_SCALE, who) \
 			and not _seen_now(out_id, who):
 		return false
-	# Хозяйство: корзина, тележка и ведёрко — после первого расколдованного котика-ниндзя
+	# Хозяйство: корзина, тележка и копилка — после первого расколдованного котика-ниндзя
 	# (или когда сама постройка уже была в руках).
 	if String(r.get("reveal", "")) == "worker" and not _seen_now(IDs.I.WORK_BASKET, who) \
 			and not _seen_now(out_id, who):
+		return false
+	# Почтовая площадка: после прилавка (или когда площадка уже была в руках).
+	if String(r.get("reveal", "")) == "mail" and not _seen_now(IDs.I.STALL, who) and not _seen_now(out_id, who):
+		return false
+	# Удочка: строка появляется с медным слитком в руках.
+	if String(r.get("reveal", "")) == "copper" and not _seen_now(IDs.I.COPPER_INGOT, who) \
+			and not _seen_now(out_id, who):
+		return false
+	# Прилавок: после первого выполненного задания жителя (деревня общая для команды) или
+	# когда прилавок уже был в руках.
+	if String(r.get("reveal", "")) == "stall" and not _village_known() and not _seen_now(out_id, who):
 		return false
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
 	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
 			and not _seen_now(out_id, who):
 		return false
 	return true
+
+
+## Выполнено ли хоть одно задание жителя Мурграда (Game.village: [[уровень, принесено], …]).
+func _village_known() -> bool:
+	var game = get_node_or_null("/root/Game")
+	if game == null:
+		return false
+	for e in game.get("village"):
+		if e is Array and (e as Array).size() > 0 and int(e[0]) > 0:
+			return true
+	return false
 
 
 ## Хоть один вход рецепта уже попадался в рюкзак who (null — свой герой).
@@ -3034,6 +3089,27 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					_px(img, x, y, c if (x + y) % 2 == 0 else c.darkened(0.3))
 			_px(img, 8, 2, Color("#4E7A3A"))
 			_px(img, 9, 1, Color("#4E7A3A"))
+		"bucket", "bucket_water", "bucket_fish":
+			# Жестяное ведро с дужкой; с водой — голубая гладь, с рыбкой — из воды торчит хвост.
+			for y in range(6, 14):
+				var inset: int = 0 if y < 10 else 1
+				for x in range(3 + inset, 13 - inset):
+					_px(img, x, y, c.lightened(0.18) if x <= 4 + inset else (c.darkened(0.22) if x >= 11 - inset else c))
+			for x in range(2, 14):
+				_px(img, x, 5, c.lightened(0.3))
+			for p in [Vector2i(3, 4), Vector2i(3, 3), Vector2i(4, 2), Vector2i(5, 1), Vector2i(6, 1), Vector2i(7, 1),
+					Vector2i(8, 1), Vector2i(9, 1), Vector2i(10, 1), Vector2i(11, 2), Vector2i(12, 3), Vector2i(12, 4)]:
+				_px(img, p.x, p.y, c.darkened(0.4))
+			if shape != "bucket":
+				for x in range(3, 13):
+					_px(img, x, 5, Color("#8FD0E0"))
+					_px(img, x, 6, Color("#6FA7B0"))
+			if shape == "bucket_fish":
+				for p2 in [Vector2i(6, 4), Vector2i(7, 4), Vector2i(8, 4), Vector2i(7, 3), Vector2i(8, 3)]:
+					_px(img, p2.x, p2.y, Color("#F0A040"))
+				_px(img, 9, 2, Color("#D8842A"))
+				_px(img, 9, 3, Color("#D8842A"))
+				_px(img, 10, 2, Color("#D8842A"))
 		"storage":
 			# Доска на ножке: лист со списком и галочками, сверху — красный нос котолёта.
 			for y in range(9, 15):

@@ -112,7 +112,35 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"scale": String(ik[IDs.I.WORM_SCALE]),
 				"pie_k": Balance.PET_PIE_K, "pie_trips": Balance.PET_PIE_TRIPS, "raid_chance": Balance.PET_RAID_CHANCE,
 				"favorites": _favorites(ik),
-				"treats": WormPets.TREATS.map(func(t) -> String: return String(ik[int(t)]))}}
+				"treats": WormPets.TREATS.map(func(t) -> String: return String(ik[int(t)]))},
+			# Прилавок (docs/workers.md § 8): товары по краям ([предмет, сколько, цена, со звезды]),
+			# заказы дня по звёздам, серия, сердечки до звёзд.
+			"stall": {"goods": _stall_goods(ik), "plans": Farm.PLANS, "star_hearts": Farm.STAR_HEARTS,
+				"streak": Balance.STALL_STREAK, "day": Balance.STALL_DAY, "patience": Balance.STALL_PATIENCE,
+				"every": Balance.STALL_EVERY, "left_penalty": Balance.STALL_LEFT_PENALTY,
+				"worker_stars": Farm.WORKER_STARS, "workers": Balance.WORKERS_PER_HERO},
+			# Рыбалка (docs/workers.md § 4): закон роста рыбы, доля рыбака, пределы озера и пруда.
+			"fishing": {"growth": Balance.FISH_GROWTH, "lake_cap": Balance.FISH_LAKE_CAP,
+				"pond_cap": Balance.FISH_POND_CAP, "share": Balance.ROD_SHARE, "min": Balance.FISH_MIN,
+				"start": Balance.FISH_LAKE_START, "cells_per": Balance.FISH_CELLS_PER,
+				"pond_min": Balance.POND_MIN_CELLS, "pay": Balance.WORKER_PAY, "lakes": World.LAKES_MAX,
+				"bite": Balance.ROD_BITE, "bite_k": Balance.ROD_BITE_K, "feed_k": Balance.POND_FEED_K,
+				"barrel": Balance.BARREL_PER_SHIFT, "barrel_cap": Balance.BARREL_CAP},
+			# Почтовая ракета (docs/workers.md § 5): что просят края в каждом мире-источнике
+			# ([кому, предмет, сколько, рыбок]), топливо, спрос и доверие.
+			"mail": {"goods": _mail_goods(ik), "orders": Balance.MAIL_ORDERS, "fuel": Balance.MAIL_FUEL,
+				"fuel_item": String(ik[IDs.I.COAL]), "drop": Balance.MAIL_DEMAND_DROP, "rise": Balance.MAIL_DEMAND_RISE,
+				"min": Balance.MAIL_DEMAND_MIN, "max": Balance.MAIL_DEMAND_MAX, "trust": Balance.MAIL_TRUST,
+				"trust_k": Balance.MAIL_TRUST_K},
+			# Верстак (docs/workers.md § 3): одна вещь за BENCH_EVERY секунд и секунду передышки.
+			"bench": {"every": Balance.BENCH_EVERY, "rest": 1.0},
+			# Пост сторожа (docs/workers.md § 3): звон раз в обход, тени бегут GUARD_FLEE секунд.
+			"guard": {"every": Balance.GUARD_EVERY, "rest": 1.0, "flee": Balance.GUARD_FLEE,
+				"radius": Balance.GUARD_RADIUS, "siren_radius": Balance.SIREN_RADIUS_TILES,
+				"siren_time": Balance.SIREN_TIME, "pay": Balance.WORKER_PAY,
+				# Ночью тень таскает рыбки из копилки: предел за ночь и сколько уносит одна.
+				"night_loss": Balance.PAIL_NIGHT_LOSS, "carry": Balance.SHADE_FISH_CARRY,
+				"shade_night": int(Balance.PHANTOMS["shade"]["from_night"])}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
@@ -140,6 +168,31 @@ static func _cargo(rows: Array, ik: Array) -> Array:
 	var out: Array = []
 	for e in rows:
 		out.append([ik[int(e[0])], int(e[1]), int(e[2]), int(e[3]), int(e[4])])
+	return out
+
+
+## Заказы почтовой ракеты в мире каждого края: [кому, предмет (местный плод), сколько, рыбок].
+static func _mail_goods(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for here in Biomes.ORDER:
+		var rows: Array = []
+		for to in Biomes.ORDER:
+			if to == here:
+				continue
+			for g in Mail.GOODS[to]:
+				rows.append([to, String(ik[Biomes.local_item(here, int(g[0]))]), int(g[1]), int(g[2])])
+		out[here] = rows
+	return out
+
+
+## Товары прилавка каждого края: [предмет, сколько, цена в рыбках, с какой звезды].
+static func _stall_goods(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for b in Biomes.ORDER:
+		var rows: Array = []
+		for g in Farm.goods(b, Farm.STARS_MAX):
+			rows.append([String(ik[int(g[0])]), int(g[1]), int(g[2]), int(g[3])])
+		out[b] = rows
 	return out
 
 

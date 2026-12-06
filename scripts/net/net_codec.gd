@@ -54,6 +54,7 @@ enum Msg {
 	SCHEMES,       ## 0: тетрадь этого мира — var_to_bytes([схема, …]) при изменении (хост → все).
 	SCHEME_UP,     ## 2: клиент → хост: своя схема «В мир» — var_to_bytes(схема).
 	CHAT,          ## 2: чат — готовая фраза или свой текст (docs/chat.md). Клиент → хост и хост → все.
+	FARM,          ## 2: книга рыбок хозяйства — владельцу (Farm.led_bytes) при изменении и раз в 10 с.
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
@@ -1163,6 +1164,7 @@ const PHANTOM_KINDS: Array = ["echo", "swarm", "shade", "burrower", "doppel"]
 ## Флаги пакета фантома (байт 11).
 const PHF_ON_GROUND: int = 1    ## пеший фантом стоит на полу
 const PHF_MACHINE: int = 2      ## цель — машина (рой, тень), а не герой
+const PHF_LOOT: int = 4         ## тень несёт рыбки из копилки (рыбка над головой)
 
 
 ## Появление фантома (§ 4.2.5): SPAWN вида Ent.PHANTOM, данные {kind (индекс
@@ -1195,7 +1197,7 @@ static func schema_sample_phantoms() -> PackedByteArray:
 			"pos": Vector2(5120.25, 1400.5)})
 	out.append_array(var_to_bytes(Ent.keys()))
 	out.append_array(var_to_bytes(PHANTOM_KINDS))
-	out.append_array(var_to_bytes([PHF_ON_GROUND, PHF_MACHINE]))
+	out.append_array(var_to_bytes([PHF_ON_GROUND, PHF_MACHINE, PHF_LOOT]))
 	return out
 
 
@@ -1431,7 +1433,8 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## TALK — разговор с жителем Мурграда (клиент сам выбрал жителя: котики гуляют у каждого
 ## свои), NAP — вздремнуть на лежанке в домике (здоровье героя клиента считает хост).
 ## VOYAGE — котолёт: действие u8 (Voyage.Act: сесть, выйти, кнопка, построить, куда) · аргумент u8.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON }
+## FISH — поймал рыбку или рачка лапками: без аргументов, хост берёт рыбу из запаса озера у героя.
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1535,7 +1538,7 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
 		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2, InvOp.BAKE: 0,
-		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6}
+		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6, InvOp.FISH: 0}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1564,6 +1567,8 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 			return {"v": s.get_u16()}
 		InvOp.BAKE:
 			return {"bake": true}   # печь пекарни: без аргументов
+		InvOp.FISH:
+			return {"fish": true}   # рыбка лапками: без аргументов, озеро — по месту героя
 		InvOp.RENT:
 			return {"item": s.get_u8()}   # прокат курорта: какой предмет (рыбки клиент уже отдал)
 		InvOp.SETUP:

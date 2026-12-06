@@ -103,6 +103,11 @@ func reset_run() -> void:
 	_ninja_night = -1
 	ninjas_freed = 0
 	workers_waiting = {}
+	farm = {}
+	farm_led = Farm.led_fresh()
+	Farm.reset_net()
+	waters = []
+	waters_key = ""
 	# Живые мобы прошлого мира — прочь, а не только ссылки: забытый червь полз по
 	# новому миру и грыз его глину (сценарий «свой мир сервера» после «одёжки по
 	# биомам»: три клетки тоннеля — и «тот же сид — тот же мир» не сходился).
@@ -191,6 +196,12 @@ func _process(delta: float) -> void:
 	_tick_mobs()
 	_tick_village_hint()
 	_tick_flora(delta)
+	# Рыба в озёрах растёт сама (Fishery): раз в две секунды.
+	_waters_t += delta
+	if _waters_t >= 2.0:
+		Fishery.tick(_waters_t)
+		_waters_t = 0.0
+		Farm.publish()
 	World.tick_dawn_regrow()
 	_tick_objective(delta)
 
@@ -1011,6 +1022,10 @@ var village: Array = Village.fresh_state()
 
 ## Разговор героя p с жителем i (хост): принять принесённое, выдать награду.
 ## Возвращает реплику жителя (её показывает облачко и уведомление тому, кто говорил).
+## Строка героям, когда жители выполненным заданием «узнали» их (docs/workers.md § 8).
+const STALL_OPENED: String = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка: поставь его у дома — и горожане придут за покупками."
+
+
 func village_talk(p, i: int) -> String:
 	if not Net.is_authority() or i < 0 or i >= village.size() or p == null:
 		return ""
@@ -1033,6 +1048,15 @@ func village_talk(p, i: int) -> String:
 			if h != p and h != null and is_instance_valid(h) and not bool(h.get("dead")) \
 					and not bool(h.get("server_ghost")):
 				give_fish(h, FISH_QUEST_TEAM)
+		# Первое выполненное задание в этом мире: горожане узнали героев — открылся рецепт
+		# прилавка (DB, reveal "stall"). Деревня общая: говорим всем, кто в игре.
+		var done_total: int = 0
+		for e in village:
+			done_total += int(e[0])
+		if done_total == 1:
+			for h in (players if not players.is_empty() else [local_player]):
+				if h != null and is_instance_valid(h) and h.has_method("tell"):
+					h.tell(STALL_OPENED, Color(0.75, 1.0, 0.7))
 	if int(res["gave"]) > 0:
 		if Net.is_host():
 			Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(village))
@@ -1438,7 +1462,8 @@ func fish_local(n: int) -> void:
 	if n <= 0 or (scenario_mode and not fish_in_scenario):
 		return
 	var total: int = Profile.add_fish(n)
-	notify("+%d рыбок — всего %d (лавка героя в меню)" % [n, total], Color(1.0, 0.82, 0.5))
+	notify("+%d %s — всего %d (лавка героя в меню)" % [n, Lore._plural(n, PackedStringArray(["рыбка", "рыбки", "рыбок"])),
+			total], Color(1.0, 0.82, 0.5))
 	# Хватает на навык котика — подсказать, где учиться (раз за смену).
 	var cheap: int = Skills.cheapest_next(Skills.load_profile(), WormPets.trips_of(local_player))
 	if cheap > 0 and total >= cheap and _skill_hint_day != day_number:
@@ -1457,6 +1482,11 @@ var _skill_hint_day: int = -1
 func net_village(payload: PackedByteArray) -> void:
 	var v = bytes_to_var(payload) if payload.size() > 0 else null
 	village = Village.clean_state(v)
+
+
+## Клиент: хост прислал книгу рыбок своего хозяйства (Farm.publish).
+func net_farm(payload: PackedByteArray) -> void:
+	farm_led = Farm.led_from(payload)
 
 
 # ------------------------------------------------------------ НОЧНЫЕ ПТИЦЫ
@@ -1555,6 +1585,17 @@ var ninjas_freed: int = 0
 ## Хозяйство (docs/workers.md): работники снятых рабочих мест ждут новое место хозяина.
 ## uid хозяина → [номер имени, оплаченная смена]. Пишется в сохранение (Workplace).
 var workers_waiting: Dictionary = {}
+## Хозяйство, этап 2 (docs/workers.md § 8): прилавок. uid хозяина → его сердечки, серия и
+## план покупателей на день (Farm.state). Пишется в сохранение: снял прилавок и поставил
+## заново — день и серия не начинаются сначала.
+var farm: Dictionary = {}
+## Клиент: книга рыбок своего хозяйства, как её прислал хост (Msg.FARM; Farm.ledger_of).
+var farm_led: Dictionary = Farm.led_fresh()
+## Хозяйство, этап 3 (docs/workers.md § 4): рыба в озёрах и прудах. Записи водоёмов
+## (Fishery): клетка-якорь, сколько рыбы, предел. waters_key — для какого мира они заселены.
+var waters: Array = []
+var waters_key: String = ""
+var _waters_t: float = 0.0
 ## Сценарии: мобов нет, пока сценарий сам не разрешит.
 var mobs_in_scenario: bool = false
 var _ninja_night: int = -1
@@ -2144,6 +2185,9 @@ func save_state() -> Dictionary:
 	d["workshop_help"] = not help_hidden
 	d["world_schemes"] = world_schemes.duplicate(true)
 	d["workers_waiting"] = workers_waiting.duplicate(true)
+	d["farm"] = farm.duplicate(true)
+	d["waters"] = waters.duplicate(true)
+	d["waters_key"] = waters_key
 	return d
 
 
@@ -2165,6 +2209,15 @@ func load_state(d: Dictionary) -> void:
 			var rec = waiting[uid]
 			if rec is Array and (rec as Array).size() >= 2:
 				workers_waiting[int(uid)] = [int(rec[0]), int(rec[1])]
+	# Хозяйство с прилавком: файл до прилавка — с нуля.
+	farm = {}
+	var farms = d.get("farm", {})
+	if farms is Dictionary:
+		for uid in farms:
+			farm[int(uid)] = Farm.clean(farms[uid])
+	# Рыба в озёрах: файл до рыбалки — озёра заселятся заново (Fishery.ensure).
+	waters = Fishery.clean(d.get("waters", []))
+	waters_key = String(d.get("waters_key", "")) if d.has("waters") else ""
 	# Задания Мурграда: файл до котиков — деревня с нуля.
 	village = Village.clean_state(d.get("village", []))
 	set_world_schemes(d.get("world_schemes", []))
