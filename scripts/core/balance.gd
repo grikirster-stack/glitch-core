@@ -623,7 +623,7 @@ const PET_LINK_CELLS: int = 6             ## кормушка и ящик зап
 const PET_WORLD_MAX: int = 60             ## ручных червей на мир (сервер на 40 игроков)
 ## Хозяйство, этап 1 (docs/workers.md): работники — расколдованные котики-ниндзя. Работу
 ## задаёт постройка, у которой работник стоит; зарплата — рыбка за смену из копилки.
-const WORKERS_PER_HERO: int = 3           ## работников у одного игрока в мире
+const WORKERS_PER_HERO: int = 4           ## работников у одного игрока в мире (ещё по одному — за звёзды прилавка)
 const WORKERS_PER_WORLD: int = 60         ## работников на мир (сервер на 40 игроков)
 const WORKER_HIRE_CELLS: int = 80         ## расколдованный идёт к свободному месту хозяина не дальше, клеток
 const WORKER_PAY: int = 1                 ## рыбок работнику за смену
@@ -648,6 +648,8 @@ const WORKER_SWITCH_WAIT: float = 3.0
 const WORKER_FAIR_WAIT: float = 15.0
 const WORKER_SWITCH_CELLS: int = 40
 const WORKER_STEP: float = 0.25
+## Подписи над работниками на телефоне крупнее во столько раз (Workers.label_scale).
+const WORLD_LABEL_TOUCH: float = 1.5
 const BASKET_REACH: int = 8               ## корзина трясёт деревья и кусты не дальше, клеток
 const BASKET_EVERY: float = 6.0           ## ходка корзины, секунд (и секунда передышки): около 21 за день
 const CART_REACH: int = 16                ## тележка возит по прямой не дальше, клеток

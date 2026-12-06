@@ -11,6 +11,14 @@ const C_WOOD: Color = Color("#A86E44")
 const C_WOOD_D: Color = Color("#7A4A2C")
 const C_WOOD_HI: Color = Color("#C89260")
 const C_WHEEL: Color = Color("#3A3340")
+## Запись тележки после хвоста рабочего места: образец груза u16.
+const NET_CART: int = 2
+const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
+
+## Образец груза: тележка возит только этот предмет (IDs.I.NONE — всё подряд). Показывают его
+## как верстаку: E с вещью в лапе; та же вещь ещё раз — снова всё подряд. Без образца в молл
+## наверху ехало всё вперемешку (плейтест, декабрь 2026).
+var only: int = IDs.I.NONE
 var _dest: Vector2i = Vector2i.ZERO
 var _carry_id: int = IDs.I.NONE
 var _carry_n: int = 0
@@ -69,9 +77,10 @@ static func accepts(m, id: int) -> bool:
 
 
 ## Что из сундука src возьмёт постройка dst: первый подходящий предмет (NONE — ничего).
-static func pick(src: Chest, dst) -> int:
+## want — образец тележки: только этот предмет (NONE — любой).
+static func pick(src: Chest, dst, want: int = IDs.I.NONE) -> int:
 	for s in src.slots:
-		if not s.is_empty() and accepts(dst, s.id):
+		if not s.is_empty() and (want == IDs.I.NONE or s.id == want) and accepts(dst, s.id):
 			return s.id
 	return IDs.I.NONE
 
@@ -88,7 +97,7 @@ func _plan() -> Dictionary:
 	var full: bool = false
 	var loaded: bool = false
 	for s in from.slots:
-		if not s.is_empty():
+		if not s.is_empty() and (only == IDs.I.NONE or s.id == only):
 			loaded = true
 			break
 	for k in range(1, Balance.CART_REACH + 1):
@@ -96,7 +105,7 @@ func _plan() -> Dictionary:
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or m is Workplace or m is FishPail:
 			continue
 		any = true
-		var id: int = pick(from, m)
+		var id: int = pick(from, m, only)
 		if id == IDs.I.NONE:
 			# Сундук берёт всё: не взял — значит, полон.
 			full = full or (loaded and m is Chest)
@@ -173,24 +182,110 @@ func _on_destroyed() -> void:
 	super()
 
 
+## Вещь в лапе героя (IDs.I.NONE — в лапе пусто).
+func _shown_by(p) -> int:
+	if p == null or not is_instance_valid(p) or p.get("inv") == null:
+		return IDs.I.NONE
+	var st: ItemStack = p.inv.selected_stack()
+	return IDs.I.NONE if st == null or st.is_empty() else int(st.id)
+
+
+## Годится ли вещь id в образец: такая лежит в сундуке за тележкой — или она уже образец (её
+## показывают, чтобы снять). Герой почти всегда что-то держит в лапе: с чем попало E и
+## подсказка остаются обычными, образец случайно не поставить.
+func _can_sample(id: int) -> bool:
+	if id == IDs.I.NONE:
+		return false
+	if id == only:
+		return true
+	var from: Chest = source()
+	return from != null and Stall.chest_count(from, id) > 0
+
+
+## E у тележки (хост и одиночная): в лапе хозяина вещь из сундука за тележкой — образец груза,
+## тележка возит только её; та же вещь ещё раз — снова всё подряд. Иначе — что тут происходит
+## (и погладить работника).
+func interact(p) -> void:
+	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
+		return
+	var shown: int = _shown_by(p)
+	if not _can_sample(shown) or (owner_uid >= 0 and not mine(p)):
+		super(p)
+		return
+	if shown == only:
+		only = IDs.I.NONE
+		p.tell("Тележка снова возит всё подряд.", Color(0.75, 1.0, 0.7))
+	else:
+		only = shown
+		p.tell("Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд."
+				% DB.item_name(only).to_lower(), Color(0.75, 1.0, 0.7))
+	_sound("pickup", -10.0, 1.2)
+	if state == St.IDLE:
+		_timer = minf(_timer, 0.2)
+	queue_redraw()
+
+
 ## Свободную тележку зовём повернуть в подсказке (на телефоне хвост после « · » плашка
-## отрезает сама). У занятой на это нет места: о повороте говорит строка по E.
+## отрезает сама). У занятой на это нет места: о повороте говорит строка по E. С вещью в лапе
+## подсказка говорит, что сделает E: поставит или снимет образец груза.
 func logic_hint() -> String:
+	var me = Game.player
+	var shown: int = _shown_by(me)
+	if _can_sample(shown) and (owner_uid < 0 or mine(me)):
+		return "[E] — возить всё подряд" if shown == only else "[E] — возить только: %s" % DB.item_name(shown).to_lower()
 	if worker > 0:
 		return super()
 	return super() + " · ПКМ — повернуть"
 
 
 func status_line() -> String:
+	var tail: String = (" Возит только: %s." % DB.item_name(only).to_lower()) if only != IDs.I.NONE \
+			else " Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E."
 	if worker > 0 and state == St.IDLE and (why == Why.NO_TARGET or why == Why.NO_SOURCE):
-		return super() + " Тележку можно повернуть: стрелка на столбике — куда везти."
-	return super()
+		return super() + " Тележку можно повернуть: стрелка на столбике — куда везти." + tail
+	return super() + tail
 
 
 func why_short() -> String:
 	if state == St.IDLE and why == Why.NOTHING:
 		return "нечего везти"
 	return super()
+
+
+# ------------------------------------------------------------------ СОХРАНЕНИЕ И СЕТЬ
+
+func save_state() -> Dictionary:
+	var d: Dictionary = super()
+	if only != IDs.I.NONE:
+		d["only"] = only
+	return d
+
+
+func load_state(d: Dictionary) -> void:
+	super(d)
+	var id: int = int(d.get("only", IDs.I.NONE))
+	only = id if DB.item_defs.has(id) else IDs.I.NONE
+
+
+## Хвост после хвоста рабочего места: образец груза u16.
+func net_state() -> PackedByteArray:
+	var b: PackedByteArray = super()
+	var o: int = b.size()
+	b.resize(o + NET_CART)
+	b.encode_u16(o, clampi(only, 0, 0xFFFF))
+	return b
+
+
+func apply_net_state(b: PackedByteArray) -> int:
+	var o: int = super(b)
+	if o < 0 or b.size() < o + NET_CART:
+		return -1
+	var id: int = b.decode_u16(o)
+	id = id if DB.item_defs.has(id) else IDs.I.NONE
+	if id != only:
+		only = id
+		queue_redraw()
+	return o + NET_CART
 
 
 func _draw() -> void:
@@ -235,3 +330,10 @@ func _draw() -> void:
 		return
 	# Котик толкает тележку сзади по ходу.
 	_draw_worker(feet, face, Color(0, 0, 0, 0), hauling)
+	# Образец груза — табличкой над столбиком: издали видно, что возит эта тележка.
+	if only != IDs.I.NONE and PixelCanvas.can_draw():
+		var tex: Texture2D = DB.item_texture(only)
+		if tex != null:
+			draw_rect(Rect2(-6.0, -20.0, 12.0, 12.0), C_PLATE)
+			draw_rect(Rect2(-1.0, -8.0, 2.0, 2.0), C_PLATE)
+			draw_texture_rect(tex, Rect2(-4.0, -18.0, 8.0, 8.0), false)

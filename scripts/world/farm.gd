@@ -27,14 +27,22 @@ const GOODS: Array = [
 ]
 ## Заказы дня по звёздам: цены четырёх покупателей. Сумма — доход за смену без серии.
 const PLANS: Array = [[1, 1, 1, 1], [1, 1, 1, 2], [1, 1, 2, 2], [1, 2, 2, 2], [1, 2, 2, 2]]
+## Каждый такой покупатель дня (первый, третий) просит то, что уже лежит в сундуках у прилавка
+## (make_plan). 2 — половина заказов; 1 — все; больше числа покупателей — почти как раньше.
+const STOCK_EVERY: int = 2
 ## Сердечек до звезды: вторая — с 4 (день без ошибок), пятая — с 40.
 const STAR_HEARTS: Array = [0, 4, 12, 24, 40]
 const STARS_MAX: int = 5
-## Что открывает звезда (строка герою): четвёртый работник — с третьей, пятый — с пятой.
-const STAR_GIFTS: Array = ["", "навес и товары подороже: стекло и медные слитки",
-		"четвёртый работник, вывеска и новые товары", "фонарики и товары мастера",
-		"пятый работник и золотая вывеска"]
-const WORKER_STARS: Array = [3, 5]
+## Что открывает звезда (строка герою): каждая звезда со второй — ещё один работник.
+const STAR_GIFTS: Array = ["", "ещё один работник, навес и товары подороже: стекло и медные слитки",
+		"ещё один работник, вывеска и новые товары", "ещё один работник, фонарики и товары мастера",
+		"ещё один работник и золотая вывеска"]
+## Звёзды, с которых хозяин может держать на одного работника больше. Большое хозяйство —
+## этаж на тележку, корзина, удочка, верстак, продавец — на трёх-пяти котиках не едет
+## (плейтест, декабрь 2026); сдерживает его не предел, а рыбка за смену каждому.
+const WORKER_STARS: Array = [2, 3, 4, 5]
+## «Вторая звезда», «третья звезда» — для строки о пределе работников.
+const STAR_WORDS: Array[String] = ["", "первая", "вторая", "третья", "четвёртая", "пятая"]
 ## Книга рыбок хозяйства (доска хозяйства, FarmBoard): откуда рыбки пришли за смену и куда
 ## ушли. Порядок ключей — он же порядок чисел в книге и в сети (Msg.FARM).
 const LED_KEYS: Array[String] = ["stall", "mail", "fish", "pay", "lost"]
@@ -278,14 +286,24 @@ static func goods(biome: String, star_count: int) -> Array:
 ## План дня: до четырёх заказов [предмет, сколько, цена]. Цены — PLANS по звёздам, товар —
 ## случайный из подходящих по цене (по seed: тот же день — тот же план), один товар — не
 ## больше двух раз за день.
-static func make_plan(seed: int, star_count: int, biome: String) -> Array:
+##
+## stock — что лежит в сундуках у прилавка, когда план составляют: {предмет: сколько}. Каждый
+## второй покупатель (STOCK_EVERY) просит то, что там есть и чего хватит на заказ: лавка
+## торгует тем, что в ней лежит. Хозяйство, которое само возит уголь и яблоки, получает на них
+## покупателей, а не только на цветы и брёвна, которых в цепочке нет (плейтест, декабрь 2026:
+## +1 рыбка за смену при зарплате −3). Остальные заказы — по-прежнему случайные: повод
+## добыть руками и вырастить цепочку. Пустой stock — план как раньше.
+static func make_plan(seed: int, star_count: int, biome: String, stock: Dictionary = {}) -> Array:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed
 	var pool: Array = goods(biome, star_count)
 	var prices: Array = (PLANS[clampi(star_count, 1, STARS_MAX) - 1] as Array).duplicate()
 	var used: Dictionary = {}
+	var left: Dictionary = stock.duplicate()
 	var out: Array = []
+	var slot: int = -1
 	for price in prices:
+		slot += 1
 		var fit: Array = []
 		for g in pool:
 			if int(g[2]) == int(price) and int(used.get(int(g[0]), 0)) < 2:
@@ -296,8 +314,18 @@ static func make_plan(seed: int, star_count: int, biome: String) -> Array:
 					fit.append(g)
 		if fit.is_empty():
 			continue
+		if slot % STOCK_EVERY == 0 and not left.is_empty():
+			# Из подходящих по цене — то, чего в сундуках хватит на заказ.
+			var have: Array = []
+			for g in fit:
+				if int(left.get(int(g[0]), 0)) >= int(g[1]):
+					have.append(g)
+			if not have.is_empty():
+				fit = have
 		var g2: Array = fit[rng.randi() % fit.size()]
 		used[int(g2[0])] = int(used.get(int(g2[0]), 0)) + 1
+		if left.has(int(g2[0])):
+			left[int(g2[0])] = int(left[int(g2[0])]) - int(g2[1])
 		out.append([int(g2[0]), int(g2[1]), int(g2[2])])
 	# Порядок покупателей — тоже по seed: дорогой заказ не всегда последний.
 	for i in range(out.size() - 1, 0, -1):
@@ -314,14 +342,14 @@ static func _seed(uid: int, day: int) -> int:
 
 ## Новая смена: вчерашний прогноз становится планом дня (хост). Ничего не делает, если
 ## день уже начат.
-static func roll_day(uid: int, day: int) -> void:
+static func roll_day(uid: int, day: int, stock: Dictionary = {}) -> void:
 	var st: Dictionary = state(uid)
 	if int(st["day"]) == day:
 		return
 	if int(st["next_day"]) == day and not (st["next"] as Array).is_empty():
 		st["plan"] = st["next"]
 	else:
-		st["plan"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome)
+		st["plan"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome, stock)
 	st["next"] = []
 	st["next_day"] = -1
 	st["day"] = day
@@ -331,11 +359,17 @@ static func roll_day(uid: int, day: int) -> void:
 
 ## Прогноз: что спросят завтра (до трёх разных предметов, частые — первыми). План на
 ## завтра составляется в первый раз, когда о нём спросили, и до утра уже не меняется.
-static func forecast(uid: int) -> Array:
+## Составлен ли уже план на завтра (хост): пока нет — прилавок считает, что лежит в его сундуках.
+static func has_next(uid: int) -> bool:
+	var st: Dictionary = state(uid)
+	return int(st["next_day"]) == int(st["day"]) + 1 and not (st["next"] as Array).is_empty()
+
+
+static func forecast(uid: int, stock: Dictionary = {}) -> Array:
 	var st: Dictionary = state(uid)
 	var day: int = int(st["day"]) + 1
 	if int(st["next_day"]) != day or (st["next"] as Array).is_empty():
-		st["next"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome)
+		st["next"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome, stock)
 		st["next_day"] = day
 	return top_items(st["next"])
 

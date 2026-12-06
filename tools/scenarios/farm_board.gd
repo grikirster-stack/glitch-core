@@ -123,7 +123,7 @@ func _workers() -> void:
 	ok("свободное место — без «?»: свободно, и чего ему не хватает", not free.is_empty()
 			and int(free["mark"]) == FarmBoard.Mark.IDLE and String(free["text"]).begins_with("свободно")
 			and String(free["text"]).contains("сундук") and not String(free["text"]).contains("ниндзя")
-			and String(_section("РАБОТНИКИ")["note"]) == "1 из 3", str(free))
+			and String(_section("РАБОТНИКИ")["note"]) == "1 из %d" % Balance.WORKERS_PER_HERO, str(free))
 	ok("счёт заторов — в шапке, имя — в итоге", int(_board()["asks"]) >= 1 and journal.header_stats().begins_with("нужна лапа:")
 			and _summary_text().contains("? %s · корзина" % who), journal.header_stats())
 	# Работнику нечем платить: копилки нет.

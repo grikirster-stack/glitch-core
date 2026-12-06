@@ -836,12 +836,14 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(c, Vector2(4.0, 1.0)), cargo.lightened(0.3))
 	draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
 	# Таблички соседей не ложатся друг на друга: у мест, что стоят рядом, они на разной высоте.
-	var lift: float = float(_label_level()) * LABEL_STEP
-	Workers.draw_name(self, Vector2(at.x, at.y - 35.0 - lift), worker_name())
+	# На телефоне таблички крупнее (Workers.label_scale) — и шаг между ними тоже.
+	var k: float = Workers.label_scale()
+	var lift: float = float(_label_level()) * LABEL_STEP * k
+	Workers.draw_name(self, Vector2(at.x, at.y - 30.0 - roundf(5.0 * k) - lift), worker_name())
 	# Чего ждёт — словами над именем: видно без E и без плашки.
 	var note: String = why_short()
 	if note != "":
-		Workers.draw_note(self, Vector2(at.x, at.y - 46.0 - lift), note)
+		Workers.draw_note(self, Vector2(at.x, at.y - 30.0 - roundf(16.0 * k) - lift), note)
 	# Значки состояния — перед мордочкой, за краем головы (она шириной 14).
 	var ix: float = at.x + (13.0 if f > 0.0 else -19.0)
 	if state == St.REST:

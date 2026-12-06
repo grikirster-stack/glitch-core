@@ -516,7 +516,7 @@ def main():
           f"{st['patience'][0]:.0f}–{st['patience'][1]:.0f} с. Заказы дня по звёздам — "
           + ", ".join(str(s2) for s2 in sums) + f" рыбок; серия {st['streak'][0]} довольных подряд — в полтора раза, "
           f"{st['streak'][1]} — вдвое. Звёзды — с {', '.join(str(h) for h in st['star_hearts'][1:])} сердечек; "
-          f"работников — {st['workers']}, с {st['worker_stars'][0]}-й и {st['worker_stars'][1]}-й звезды — ещё по одному. "
+          f"работников — {st['workers']}, со звёзд {', '.join(str(s2) for s2 in st['worker_stars'])} — ещё по одному. "
           f"Товары Мурграда (штук — рыбок): {meadow}.\n")
         w("| Метрика | Формула | Цель | Факт | |")
         w("|---|---|---|---|---|")

@@ -65,20 +65,28 @@ static func draw_cat(canvas: CanvasItem, lay: Dictionary, i: int, breath: float,
 ## Табличка с именем: тёмная плашка и светлые буквы (кегль — как у ников товарищей,
 ## на светлом небе читается). at — середина нижней кромки букв.
 static func draw_name(canvas: CanvasItem, at: Vector2, text: String) -> void:
+	_draw_label(canvas, at, text, C_NAME)
+
+
+## Во сколько раз подписи над работниками крупнее обычного: на телефоне интерфейс больше в
+## два-три раза, а мир — нет, и имена с подписями было не прочесть (плейтест, декабрь 2026).
+static func label_scale() -> float:
+	return Balance.WORLD_LABEL_TOUCH if UI.touch_on else 1.0
+
+
+static func _draw_label(canvas: CanvasItem, at: Vector2, text: String, color: Color) -> void:
+	var k: float = label_scale()
+	var size: int = roundi(float(NAME_FONT) * k)
 	var font: Font = ThemeDB.fallback_font
-	var w: float = ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT).x)
+	var w: float = ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
 	var x: float = roundf(at.x - w * 0.5)
-	canvas.draw_rect(Rect2(x - 2.0, at.y - 8.0, w + 4.0, 10.0), C_NAME_BG)
-	canvas.draw_string(font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT, C_NAME)
+	canvas.draw_rect(Rect2(x - 2.0, at.y - roundf(8.0 * k), w + 4.0, roundf(10.0 * k)), C_NAME_BG)
+	canvas.draw_string(font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
 ## Подпись над табличкой имени: чего ждёт работник («нет сундука», «жду рыбку»).
 static func draw_note(canvas: CanvasItem, at: Vector2, text: String) -> void:
-	var font: Font = ThemeDB.fallback_font
-	var w: float = ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT).x)
-	var x: float = roundf(at.x - w * 0.5)
-	canvas.draw_rect(Rect2(x - 2.0, at.y - 8.0, w + 4.0, 10.0), C_NAME_BG)
-	canvas.draw_string(font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT, C_NOTE)
+	_draw_label(canvas, at, text, C_NOTE)
 
 
 ## Все рабочие места мира. Место продавца — не постройка: его держит прилавок (Stall.seller).
@@ -325,8 +333,8 @@ static func try_hire(hero, at: Vector2) -> String:
 	return String(hire(hero, at)["text"])
 
 
-## Сколько работников может держать hero: WORKERS_PER_HERO и ещё по одному за третью и
-## пятую звезду его прилавка (Farm, docs/workers.md § 8).
+## Сколько работников может держать hero: WORKERS_PER_HERO и ещё по одному за каждую звезду
+## его прилавка со второй (Farm.WORKER_STARS, docs/workers.md § 8).
 static func limit_of(hero) -> int:
 	return Balance.WORKERS_PER_HERO + Farm.worker_bonus(Farm.stars_of(WormPets.uid_of(hero)))
 
@@ -335,10 +343,10 @@ static func _note_limit(hero) -> String:
 	var n: int = limit_of(hero)
 	var stars: int = Farm.stars_of(WormPets.uid_of(hero))
 	var more: String = ""
-	if stars < int(Farm.WORKER_STARS[0]):
-		more = " Четвёртого откроет третья звезда прилавка."
-	elif stars < int(Farm.WORKER_STARS[1]):
-		more = " Пятого откроет пятая звезда прилавка."
+	for need in Farm.WORKER_STARS:
+		if stars < int(need):
+			more = " Ещё одного откроет %s звезда прилавка." % Farm.STAR_WORDS[int(need)]
+			break
 	return "У тебя уже %d %s — больше котиков хозяйству не прокормить.%s" % [n,
 			Lore._plural(n, PackedStringArray(["работник", "работника", "работников"])), more]
 
