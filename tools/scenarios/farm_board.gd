@@ -317,17 +317,17 @@ func _ledger() -> void:
 	ok("мусор вместо книги в файле — пустая книга", Farm.clean({"led": "мяу"})["led"] == Farm.led_fresh()
 			and int(Farm.clean({"led": {"day": 3, "now": [99999, -5]}})["led"]["now"][0]) == 9999
 			and int(Farm.clean({"led": {"day": 3, "now": [99999, -5]}})["led"]["now"][1]) == 0)
-	ok("книга по сети: те же числа", Farm.led_from(Farm.led_bytes(led)) == led and Farm.led_bytes(led).size() == 18,
+	ok("книга по сети: те же числа", Farm.led_from(Farm.led_bytes(led)) == led and Farm.led_bytes(led).size() == 2 + Farm.LED_KEYS.size() * 4,
 			str(Farm.led_from(Farm.led_bytes(led))))
 	ok("обрывок пакета — пустая книга", Farm.led_from(PackedByteArray([1, 2, 3])) == Farm.led_fresh())
 	# Новая смена: «сегодня» становится «вчера»; через пропуск — пусто.
 	var now: Array = (led["now"] as Array).duplicate()
 	Game.day_number = day + 1
 	var next: Dictionary = Farm.ledger_of(player)
-	ok("новая смена: сегодняшнее стало вчерашним, сегодня — с нуля", next["was"] == now and next["now"] == [0, 0, 0, 0]
+	ok("новая смена: сегодняшнее стало вчерашним, сегодня — с нуля", next["was"] == now and next["now"] == Farm.led_fresh()["now"]
 			and int(next["day"]) == day + 1, str(next))
 	Game.day_number = day + 3
-	ok("после пропуска смен «вчера» пусто", Farm.ledger_of(player)["was"] == [0, 0, 0, 0])
+	ok("после пропуска смен «вчера» пусто", Farm.ledger_of(player)["was"] == Farm.led_fresh()["was"])
 	Game.day_number = day
 	# Ничьё и чужое в книгу героя не пишут.
 	var before: Dictionary = Farm.ledger_of(player).duplicate(true)

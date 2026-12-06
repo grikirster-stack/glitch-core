@@ -324,8 +324,8 @@ func _run() -> void:
 				made[7].set("trips", 14)
 				var farm_rules = load("res://scripts/world/farm.gd")
 				var led: Dictionary = farm_rules.ledger(int(made[0].get("owner_uid")), int(root.get_node("Game").get("day_number")))
-				led["now"] = [4, 0, 5, 2]
-				led["was"] = [6, 5, 3, 3]
+				led["now"] = [4, 0, 5, 2, 0]
+				led["was"] = [6, 5, 3, 3, 2]
 				ui.toggle_journal()
 				farm_ui.call("show_page", "farm")
 				await _shot("farm", hud)

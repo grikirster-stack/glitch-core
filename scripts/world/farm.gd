@@ -37,11 +37,13 @@ const STAR_GIFTS: Array = ["", "навес и товары подороже: с�
 const WORKER_STARS: Array = [3, 5]
 ## Книга рыбок хозяйства (доска хозяйства, FarmBoard): откуда рыбки пришли за смену и куда
 ## ушли. Порядок ключей — он же порядок чисел в книге и в сети (Msg.FARM).
-const LED_KEYS: Array[String] = ["stall", "mail", "fish", "pay"]
+const LED_KEYS: Array[String] = ["stall", "mail", "fish", "pay", "lost"]
 const LED_STALL: int = 0
 const LED_MAIL: int = 1
 const LED_FISH: int = 2
 const LED_PAY: int = 3
+## Рыбки, что унесли тени из копилки (вернул — запись убавляется).
+const LED_LOST: int = 4
 ## Хост шлёт книгу клиенту при изменении и не реже чем раз в столько секунд: потерянный
 ## при входе пакет не оставит доску пустой.
 const LED_RESEND_SEC: float = 10.0
@@ -95,7 +97,14 @@ static func _clean_plan(v) -> Array:
 
 ## Пустая книга: смена и числа «сегодня» и «вчера» по LED_KEYS.
 static func led_fresh() -> Dictionary:
-	return {"day": -1, "now": [0, 0, 0, 0], "was": [0, 0, 0, 0]}
+	return {"day": -1, "now": _led_zero(), "was": _led_zero()}
+
+
+static func _led_zero() -> Array:
+	var out: Array = []
+	out.resize(LED_KEYS.size())
+	out.fill(0)
+	return out
 
 
 static func _clean_led(v) -> Dictionary:
@@ -117,20 +126,21 @@ static func ledger(uid: int, day: int) -> Dictionary:
 	var st: Dictionary = state(uid)
 	var led: Dictionary = st["led"]
 	if int(led["day"]) != day:
-		led["was"] = led["now"] if int(led["day"]) == day - 1 else [0, 0, 0, 0]
-		led["now"] = [0, 0, 0, 0]
+		led["was"] = led["now"] if int(led["day"]) == day - 1 else _led_zero()
+		led["now"] = _led_zero()
 		led["day"] = day
 	return led
 
 
-## Записать в книгу (хост): key — «stall», «mail», «fish» (рыбки пришли) или «pay» (ушли
-## работникам). Ничьи постройки (uid < 0) книгу не ведут.
+## Записать в книгу (хост): key — «stall», «mail», «fish» (рыбки пришли), «pay» (ушли
+## работникам) или «lost» (унесли тени). Отрицательное n убавляет запись — тень бросила
+## рыбки. Ничьи постройки (uid < 0) книгу не ведут.
 static func note(uid: int, key: String, n: int) -> void:
 	var k: int = LED_KEYS.find(key)
-	if uid < 0 or n <= 0 or k < 0 or not Net.is_authority():
+	if uid < 0 or n == 0 or k < 0 or not Net.is_authority():
 		return
 	var led: Dictionary = ledger(uid, Game.day_number)
-	led["now"][k] = mini(int(led["now"][k]) + n, 9999)
+	led["now"][k] = clampi(int(led["now"][k]) + n, 0, 9999)
 
 
 ## Книга героя для доски хозяйства: у хоста и в одиночной игре — из состояния (не заводит

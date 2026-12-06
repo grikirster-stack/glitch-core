@@ -166,6 +166,11 @@ var _redraw_t: float = 0.0			## Таймер редкой перерисовки
 var _seek_t: float = 0.0			## Таймер поиска машины-цели.
 var _hit_t: float = 0.0				## Таймер удара по машине.
 var _drain_t: float = Balance.SHADE_DRAIN_PERIOD	## Таймер дренажа ТЭЦ (тень).
+## Тень унесла рыбки из копилки (docs/workers.md § 8): прогонишь или рассеешь — бросит,
+## и они вернутся. Клиент знает только «несёт» (флаг PHF_LOOT): рисует рыбку над тенью.
+var loot_fish: int = 0
+var _loot_pail: Node2D = null
+var _loot_uid: int = -1				## Хозяин обокраденной копилки: ему рыбки, если её уже нет.
 var _dig_t: float = 0.0				## Таймер копания (копатель).
 var _buzz_t: float = 0.0			## Таймер жужжания роя.
 var _blocked_x: bool = false		## В прошлом кадре упёрлись в стену по горизонтали.
@@ -889,6 +894,9 @@ func _is_prey(m: Node) -> bool:
 	if kind == "swarm":
 		return mb.kind == "Burner" and mb.has_method("burning") and bool(mb.call("burning"))
 	if kind == "shade":
+		# Копилка с рыбками манит тень, пока лапы у неё не заняты добычей.
+		if mb is FishPail:
+			return loot_fish < Balance.SHADE_FISH_CARRY and (mb as FishPail).can_be_robbed()
 		return mb.kind == "Burner" and mb.has_method("burning") and bool(mb.call("burning"))
 	return false
 
@@ -910,6 +918,21 @@ func _shade_tick(dt: float) -> void:
 		return
 	if global_position.distance_to(m.global_position) > MACHINE_REACH + 8.0:
 		_drain_t = Balance.SHADE_DRAIN_PERIOD
+		return
+	if m is FishPail:
+		# У копилки тень вытаскивает по рыбке за период; набрала, сколько унесёт, или брать
+		# больше нечего — отходит с добычей (и до рассвета её ещё можно отбить).
+		var pail: FishPail = m
+		_drain_t -= dt
+		if _drain_t <= 0.0:
+			_drain_t = Balance.SHADE_DRAIN_PERIOD
+			if pail.rob():
+				loot_fish += 1
+				_loot_pail = pail
+				_loot_uid = pail.owner_uid
+				queue_redraw()
+		if loot_fish >= Balance.SHADE_FISH_CARRY or not pail.can_be_robbed():
+			target_machine = null
 		return
 	if m is Burner and (m as Burner).burning():
 		var burner: Burner = m
@@ -1448,7 +1471,34 @@ func approach(t: float, at: Vector2) -> void:
 ## Рой и тень света не боятся — от сирены бегут так же. Пока таймер > 0,
 ## _decide состояние не меняет. Стан и смерть — исключения (их проверяет _tick).
 func force_flee(t: float, from: Vector2 = Vector2.ZERO) -> void:
+	drop_fish()
 	wave_hold(t, from, false)
+
+
+## Тень бросает унесённые рыбки (хост): их прогнали сиреной, звоном сторожа или рассеяли.
+## Рыбки возвращаются в копилку, а если её уже нет или она полна — хозяину в кошелёк.
+func drop_fish() -> void:
+	if loot_fish <= 0 or net_puppet:
+		return
+	var n: int = loot_fish
+	loot_fish = 0
+	var pail: FishPail = _loot_pail as FishPail if _loot_pail != null and is_instance_valid(_loot_pail) \
+			and not _loot_pail.is_queued_for_deletion() else null
+	_loot_pail = null
+	if pail != null:
+		pail.give_back(n)
+	elif _loot_uid >= 0:
+		# Копилку сняли: рыбки — хозяину в кошелёк, если он в игре.
+		var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+		for h in heroes:
+			if h != null and is_instance_valid(h) and (WormPets.uid_of(h) == _loot_uid
+					or (_loot_uid == 0 and WormPets.is_local(h))):
+				Game.give_fish(h, n)
+				Farm.note(_loot_uid, "lost", -n)
+				if h.has_method("tell"):
+					h.tell("Тень бросила рыбки: %s — тебе в кошелёк." % FishPail.fishes(n), Color(0.75, 1.0, 0.7))
+				break
+	queue_redraw()
 
 
 func _begin_breath() -> void:
@@ -1808,6 +1858,7 @@ func take_damage(amount: float, from: Vector2) -> void:
 		Sfx.play("craft", -6.0, 0.8)
 		if Net.is_host():   # СЕТЬ: «рассеян» — всей команде
 			_net_killed()
+		drop_fish()
 		_drop_loot()
 		_drop_black_box()
 		queue_free()
@@ -1957,6 +2008,8 @@ func net_row() -> Dictionary:
 		flags |= NetCodec.PHF_ON_GROUND
 	if target_machine != null:
 		flags |= NetCodec.PHF_MACHINE
+	if loot_fish > 0:
+		flags |= NetCodec.PHF_LOOT
 	return {"id": net_id, "pos": global_position, "vel": vel,
 			"kind": maxi(0, NetCodec.PHANTOM_KINDS.find(kind)), "state": state,
 			"facing_left": facing < 0, "frozen": frozen, "stunned": stun > 0.0,
@@ -1976,6 +2029,10 @@ func net_apply(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	stun = float(row["stun"]) if bool(row["stunned"]) else 0.0
 	hp = float(row["hp"]) * max_hp
 	on_ground = (int(row["flags"]) & NetCodec.PHF_ON_GROUND) != 0
+	var loot: int = 1 if (int(row["flags"]) & NetCodec.PHF_LOOT) != 0 else 0
+	if loot != loot_fish:
+		loot_fish = loot
+		queue_redraw()
 
 
 ## Клиент: кадр марионетки — анимация и жужжание роя своими часами.
@@ -2419,6 +2476,13 @@ func _draw_shade() -> void:
 		draw_rect(Rect2(x, 6.0 + hl, 1.0, 1.0), _tip)
 	_draw_land_hat(0.0, -11.0)
 	_face(false)
+	# Тень несёт рыбку из копилки: прогонишь — бросит.
+	if loot_fish > 0:
+		var fy: float = -19.0 + roundf(sin(t * 4.0))
+		draw_rect(Rect2(-5.0, fy - 1.0, 9.0, 5.0), Color(0.13, 0.10, 0.13, 0.85))
+		draw_rect(Rect2(-4.0, fy, 5.0, 3.0), Color("#6FB8E8"))
+		draw_rect(Rect2(1.0, fy - 1.0, 2.0, 5.0), Color("#4E8FC0"))
+		draw_rect(Rect2(-3.0, fy + 1.0, 1.0, 1.0), Color("#2A1E24"))
 	_draw_status(t, -16.0)
 
 

@@ -24,6 +24,9 @@ const C_FISH_D: Color = Color("#4E8FC0")
 var fish: int = 0
 var owner_uid: int = -1
 var owner_nick: String = ""
+## Сколько рыбок тени вытащили этой ночью (не больше PAIL_NIGHT_LOSS) и в какую смену.
+var robbed: int = 0
+var robbed_day: int = -1
 
 
 func _init() -> void:
@@ -78,6 +81,76 @@ func take(n: int) -> bool:
 	fish -= n
 	queue_redraw()
 	return true
+
+
+# ------------------------------------------------------------------ НОЧЬ И ТЕНИ
+## Ночью тень (не та, что боится света) тянется к копилке и вытаскивает по рыбке. За ночь из
+## одной копилки — не больше PAIL_NIGHT_LOSS. Прогонишь тень сиреной, звоном сторожа или
+## рассеешь — она бросит рыбки, и они вернутся. (Phantom._shade_tick, docs/workers.md § 8.)
+
+func _robbed_now() -> int:
+	return robbed if robbed_day == Game.day_number else 0
+
+
+## Утро после кражи (хост): хозяину — сколько унесли и как это остановить.
+func _process(delta: float) -> void:
+	super(delta)
+	if robbed > 0 and robbed_day >= 0 and robbed_day < Game.day_number and Net.is_authority():
+		_tell_owner("Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном." % fishes(robbed),
+				Color(1.0, 0.8, 0.6))
+		robbed = 0
+
+
+## Есть ли тени что тащить: ночь, рыбки есть, ночной предел не выбран — и хозяин в игре
+## (на сервере копилку того, кто вышел, тени не трогают: защитить её некому).
+func can_be_robbed() -> bool:
+	return fish > 0 and Game.is_night() and _robbed_now() < Balance.PAIL_NIGHT_LOSS and _owner_hero() != null
+
+
+## Тень вытащила рыбку (хост). false — тащить нечего.
+func rob() -> bool:
+	if not Net.is_authority() or not can_be_robbed():
+		return false
+	var first: bool = _robbed_now() == 0
+	robbed = _robbed_now() + 1
+	robbed_day = Game.day_number
+	fish -= 1
+	Farm.note(owner_uid, "lost", 1)
+	Sfx.play_at("pickup", global_position, -10.0, 0.6)
+	if first:
+		_tell_owner("Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной или звоном сторожа, — и она их бросит.",
+				Color(1.0, 0.75, 0.55))
+	queue_redraw()
+	return true
+
+
+## Тень бросила n рыбок (хост): обратно в копилку, что не влезло — хозяину в кошелёк.
+func give_back(n: int) -> void:
+	if not Net.is_authority() or n <= 0:
+		return
+	var got: int = put(n)
+	if got < n:
+		Game.give_fish(_owner_hero(), n - got)
+	robbed = maxi(0, _robbed_now() - n)
+	Farm.note(owner_uid, "lost", -n)
+	Sfx.play_at("coin", global_position, -8.0, 1.2)
+	_tell_owner("Тень бросила рыбки: %s — снова в копилке." % fishes(n) if got >= n
+			else "Тень бросила рыбки: %s — тебе в кошелёк." % fishes(n), Color(0.75, 1.0, 0.7))
+
+
+## Герой-хозяин копилки, если он в игре (null — нет).
+func _owner_hero() -> Node2D:
+	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+	for h in heroes:
+		if h != null and is_instance_valid(h) and owner_uid >= 0 and is_owner(h):
+			return h
+	return null
+
+
+func _tell_owner(text: String, color: Color) -> void:
+	var h: Node2D = _owner_hero()
+	if h != null and h.has_method("tell"):
+		h.tell(text, color)
 
 
 ## Команда героя клиента (InvOps, как у нейрона): положил arg рыбок. Что не влезло —
@@ -205,6 +278,8 @@ func save_state() -> Dictionary:
 	if owner_uid >= 0:
 		d["owner_uid"] = owner_uid
 	d["owner_nick"] = owner_nick
+	if robbed > 0:
+		d["robbed"] = [robbed, robbed_day]
 	return d
 
 
@@ -213,6 +288,9 @@ func load_state(d: Dictionary) -> void:
 	fish = clampi(int(d.get("fish", 0)), 0, Balance.PAIL_CAP)
 	owner_uid = int(d.get("owner_uid", -1))
 	owner_nick = String(d.get("owner_nick", "")).substr(0, 24)
+	var rb = d.get("robbed")
+	robbed = clampi(int(rb[0]), 0, Balance.PAIL_NIGHT_LOSS) if rb is Array and (rb as Array).size() >= 2 else 0
+	robbed_day = int(rb[1]) if rb is Array and (rb as Array).size() >= 2 else -1
 	queue_redraw()
 
 

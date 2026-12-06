@@ -137,7 +137,10 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# Пост сторожа (docs/workers.md § 3): звон раз в обход, тени бегут GUARD_FLEE секунд.
 			"guard": {"every": Balance.GUARD_EVERY, "rest": 1.0, "flee": Balance.GUARD_FLEE,
 				"radius": Balance.GUARD_RADIUS, "siren_radius": Balance.SIREN_RADIUS_TILES,
-				"siren_time": Balance.SIREN_TIME, "pay": Balance.WORKER_PAY}}
+				"siren_time": Balance.SIREN_TIME, "pay": Balance.WORKER_PAY,
+				# Ночью тень таскает рыбки из копилки: предел за ночь и сколько уносит одна.
+				"night_loss": Balance.PAIL_NIGHT_LOSS, "carry": Balance.SHADE_FISH_CARRY,
+				"shade_night": int(Balance.PHANTOMS["shade"]["from_night"])}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)

@@ -124,10 +124,10 @@ static func _active(list: Array, spare: int, nobody: int):
 
 # ------------------------------------------------------------------ ИТОГ
 
-## «+9 рыбок: прилавок 4, рыбалка 5 · зарплата −2» по части книги ("now" — эта смена,
+## «+9 рыбок: прилавок 4, рыбалка 5 · зарплата −2 · тени −1» по части книги ("now" — эта смена,
 ## "was" — прошлая).
 static func led_line(led: Dictionary, part: String) -> String:
-	var a: Array = led.get(part, [0, 0, 0, 0])
+	var a: Array = led.get(part, Farm.led_fresh()["now"])
 	var income: int = Farm.led_income(led, part)
 	var from: PackedStringArray = PackedStringArray()
 	for pair in [[Farm.LED_STALL, "прилавок"], [Farm.LED_MAIL, "почта"], [Farm.LED_FISH, "рыбалка"]]:
@@ -138,6 +138,8 @@ static func led_line(led: Dictionary, part: String) -> String:
 		out = "+%s: %s" % [FishPail.fishes(income), ", ".join(from)]
 	if int(a[Farm.LED_PAY]) > 0:
 		out += " · зарплата −%d" % int(a[Farm.LED_PAY])
+	if a.size() > Farm.LED_LOST and int(a[Farm.LED_LOST]) > 0:
+		out += " · тени −%d" % int(a[Farm.LED_LOST])
 	return out
 
 
