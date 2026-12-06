@@ -17,6 +17,8 @@ python tools/video/farm_motion.py stills youtube 20 100 178  # кадры для
 python tools/video/farm_motion.py audio
 python tools/video/farm_motion.py video youtube --part 1/4   # и так четыре части
 python tools/video/farm_motion.py join
+python tools/video/farm_motion.py master                     # лимитер пика и подпись BT.709
+python tools/video/farm_motion.py srt                        # субтитры и главы
 python tools/video/verify_export.py videos/own-farm/motion/own_farm_motion.mp4
 ```
 
@@ -86,6 +88,24 @@ python tools/video/verify_export.py videos/own-farm/motion/own_farm_motion.mp4
 - «Котик-ниндзя расколдован: «Мяу, спасибо!» В рецептах появились корзина и тележка:
   поставь — и следующий котик останется работать.»
 - «Большой червь подкрался к ящику запроса, но испугался света и уполз. Фонарь бережёт груз!»
+
+## Проверка экспорта
+
+`tools/video/verify_export.py` по мастер-копии: провалов нет.
+
+| Что | Значение |
+|---|---|
+| Длина | 354,55 с (5:55), 21 273 кадра |
+| Видео | H.264, yuv420p, 1920×1080, 60 к/с, BT.709 |
+| Звук | AAC, 48 кГц, стерео |
+| Громкость | −14,6 LUFS, разброс 6,9 LU |
+| Истинный пик | −1,4 dBTP |
+
+Первая сборка проверку не прошла: истинный пик −0,7 dBTP, нет подписи BT.709 и стоп-кадр
+дольше четырёх секунд на доске хозяйства. После неё появились шаг `master` (лимитер и подпись
+без перекодирования видео) и медленный наезд на доску. Тогда же плашка «игра говорит» про
+дикого червя сдвинута на миг, когда игра это сказала: в первой сборке она заходила на
+заголовок следующей главы.
 
 ## Что нашла съёмка
 

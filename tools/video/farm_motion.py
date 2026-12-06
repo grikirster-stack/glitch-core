@@ -6,6 +6,7 @@
     python tools/video/farm_motion.py audio
     python tools/video/farm_motion.py video youtube --part 1/4
     python tools/video/farm_motion.py join
+    python tools/video/farm_motion.py master                      # лимитер пика и подпись BT.709
 
 Движок — kosmo_motion.py. Нить ролика — **счётчик угля**: плашка в углу кадра показывает,
 сколько угля в хозяйстве (ящик запроса, склад и рюкзак Кира). Он растёт рывками, раз в рейс,
@@ -48,12 +49,13 @@ def vend(key, pad=0.3):
     return int(VOF[key] + (FD.vdur(key) + pad) * SF)
 
 
-def said(part):
-    """Строка игры с частью part из записи дубля (слова игры — как есть)."""
-    for _, text in SAID:
-        if part in text:
-            return text
-    return None
+def said(part, last=False):
+    """Строка игры с частью part из записи дубля (слова игры — как есть) и её кадр."""
+    found = [(f, text) for f, text in SAID if part in text]
+    if not found:
+        return None, None
+    f, text = found[-1] if last else found[0]
+    return text, f
 
 
 def scr(x, y, cam, zoom):
@@ -146,7 +148,7 @@ def chapters(mode):
         {"key": "works", "title": "РАБОТАЕТ САМО", "sub": "доска хозяйства", "music": "morning", "clips": [
             {"a": works0, "b": works1,
              "cam": [K(works0, 1.1, 640, 380), K(m["цепочка"], 1.3, 640, 400), K(VOF["t14"], 1.2, 640, 390),
-                     K(m["доска"], 1.0, 640, 360), K(m["доска закрыта"], 1.0, 640, 360), K(works1, 1.2, 640, 390)]}]},
+                     K(m["доска"], 1.0, 640, 360), K(m["доска закрыта"], 1.07, 640, 350), K(works1, 1.2, 640, 390)]}]},
     ]
     # Неполный дубль (проба) обрывается раньше — монтируем то, что снято.
     if all(k in m for k in ("тень", "рыбка", "анонс")):
@@ -201,11 +203,6 @@ def farm_events(tl, at, add, sfx, chs):
     def t_of(label, off=0):
         return E.out_time(tl, M[label] + off) if label in M else None
 
-    def words(t, text, dur=None):
-        if t is not None and text:
-            add(t, dur or max(3.2, len(text) / 16.0), "gameword", text=text)
-            sfx.append((t, "ding", {}))
-
     starts = {tl["chapters"][ci]["key"]: t0 for ci, t0 in chs}
     order = [tl["chapters"][ci]["key"] for ci, _ in chs]
 
@@ -215,6 +212,16 @@ def farm_events(tl, at, add, sfx, chs):
             return None
         k = order.index(key)
         return (starts[order[k + 1]] if k + 1 < len(order) else tl["segs"][-1].t0) - 0.35
+
+    def words(part, chapter, last=False):
+        """Плашка «игра говорит» — в тот миг, когда игра это сказала, и не дольше своей главы."""
+        text, f = said(part, last)
+        t = E.out_time(tl, f + 8) if f is not None else None
+        end = ch_end(chapter)
+        if t is None or end is None:
+            return
+        add(t, min(max(3.2, len(text) / 16.0), max(1.5, end - t)), "gameword", text=text)
+        sfx.append((t, "ding", {}))
 
     # Дом для червя и рабочие места: карточка рецепта в миг установки.
     for row, label in enumerate(("нора", "кормушка", "ящик")):
@@ -239,7 +246,7 @@ def farm_events(tl, at, add, sfx, chs):
     add(t_of("уголь", 6), 2.2, "shout", lines=["+4 УГЛЯ"], y=0.14, color=E.YEL)
     # Ниндзя: отбить звёздочку; слова игры про рецепты.
     add(at("t06", off=4.6), 2.6, "shout", lines=["ОТБЕЙ ЗВЁЗДОЧКУ!"], y=0.14, small=True)
-    words(t_of("спасибо", 24), said("В рецептах появились"))
+    words("В рецептах появились", "ninja")
     # Кража.
     add(t_of("дрожь", 6), 2.4, "warn", text="ЗЕМЛЯ ДРОЖИТ!")
     stolen = FACTS.get("stolen")
@@ -276,7 +283,7 @@ def farm_events(tl, at, add, sfx, chs):
     if names:
         add(at("t13", off=3.4), 3.0, "shout", lines=[" · ".join(str(n).upper() for n in names if n)], y=0.14, small=True,
             color=E.LILAC)
-    words(t_of("уполз", 4), FACTS.get("raid2") or said("уполз"))
+    words("уполз", "night2", last=True)
     # Цепочка — по словам рассказчицы; доска — её строка.
     chain = [(0.6, "ЯБЛОНЯ → КОРЗИНА → СУНДУК", E.GREEN), (2.9, "ТЕЛЕЖКА → КОРМУШКА", APPLE),
              (4.9, "ЖУЖА → ЯЩИК", WORM_PINK), (6.6, "ТЕЛЕЖКА → СКЛАД", COAL_GREY)]
@@ -457,9 +464,33 @@ def setup():
     setattr(E.Renderer, "ev_gameword", ev_gameword)
 
 
+def master():
+    """Мастер-копия после join: лимитер истинного пика и подпись BT.709; видео не перекодируется.
+
+    Без лимитера проверка экспорта находит пик −0,7 dBTP (после сжатия YouTube — треск),
+    без подписи цвет зависит от плеера. Лимитер — тот же, что в resort_edit.py.
+    """
+    import subprocess
+    out = VID / "motion"
+    name = "own_farm_motion"
+    tmp = out / f"{name}_master.mp4"
+    subprocess.run([str(E.FF), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(out / f"{name}_parts.txt"),
+                    "-i", str(out / f"{name}.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                    "-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"
+                              ":video_full_range_flag=0",
+                    "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                    "-af", "aresample=192000,alimiter=limit=0.84:level=disabled,aresample=48000",
+                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(tmp)], check=True)
+    os.replace(tmp, out / f"{name}.mp4")
+    print(out / f"{name}.mp4")
+
+
 if __name__ == "__main__":
     setup()
     if sys.argv[1:2] == ["thumbs"]:
         thumbs()
+        sys.exit(0)
+    if sys.argv[1:2] == ["master"]:
+        master()
         sys.exit(0)
     E.main()
