@@ -1,7 +1,7 @@
 """Монтаж «Кто украл наш уголь?!» по методике vizavi_motion (docs/video_farm_motion.md).
 
     python tools/video/farm_director.py --tts                     # голоса реплик (MiniMax)
-    python tools/video/farm_director.py --mode movie --take f1    # запись videos/own-farm/raw/f1.avi
+    python tools/video/farm_director.py --mode movie --take f3    # запись videos/own-farm/raw/f3.avi
     python tools/video/farm_motion.py plan
     python tools/video/farm_motion.py audio
     python tools/video/farm_motion.py video youtube --part 1/4
@@ -10,7 +10,7 @@
 Движок — kosmo_motion.py. Нить ролика — **счётчик угля**: плашка в углу кадра показывает,
 сколько угля в хозяйстве (ящик запроса, склад и рюкзак Кира). Он растёт рывками, раз в рейс,
 краснеет и падает вдвое на краже, а в финале рядом встаёт строка доски хозяйства.
-Дубль выбирает переменная FARM_TAKE (по умолчанию f1).
+Дубль выбирает переменная FARM_TAKE (по умолчанию f3).
 """
 import json
 import math
@@ -26,7 +26,7 @@ import farm_director as FD  # noqa: E402
 
 ROOT = E.ROOT
 VID = ROOT / "videos" / "own-farm"
-TAKE = os.environ.get("FARM_TAKE", "f1")
+TAKE = os.environ.get("FARM_TAKE", "f3")
 COAL_GREY = (150, 150, 165)
 STONE = (170, 176, 196)
 APPLE = (236, 96, 86)
@@ -150,11 +150,14 @@ def chapters(mode):
     ]
     # Неполный дубль (проба) обрывается раньше — монтируем то, что снято.
     if all(k in m for k in ("тень", "рыбка", "анонс")):
+        # Тень идёт к копилке и возится у неё секунд двадцать: оставляем её выход и саму кражу.
         shade0 = VOF["n07"] - 20
+        shade1 = vend("n07", 1.2)
+        grab0 = max(shade1 + 30, m["рыбка"] - 170)
         ch.append({"key": "shade", "title": "ТРЕТЬЯ НОЧЬ", "sub": "кто-то идёт…", "music": "cave", "clips": [
-            {"a": shade0, "b": vend("t15", 0.8),
-             "cam": [K(shade0, 1.1, 640, 370), K(m["тень"], 1.25, 700, 390), K(m["рыбка"], 1.7, 660, 400),
-                     K(vend("t15", 0.8), 1.4, 660, 390)],
+            {"a": shade0, "b": shade1, "cam": [K(shade0, 1.1, 640, 370), K(shade1, 1.2, 660, 380)]},
+            {"a": grab0, "b": vend("t15", 0.8),
+             "cam": [K(grab0, 1.25, 720, 390), K(m["рыбка"], 1.7, 660, 400), K(vend("t15", 0.8), 1.4, 640, 390)],
              "shake": [(m["рыбка"] - 4, m["рыбка"] + 24, 7.0)]}]})
     if all(k in m for k in ("анонс", "конец")):
         ch.append({"key": "next", "title": "ВО ВТОРОЙ СЕРИИ", "sub": "кто таскает рыбки?", "music": "jumps", "clips": [

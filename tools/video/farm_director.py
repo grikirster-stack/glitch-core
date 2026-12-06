@@ -593,9 +593,15 @@ def scene_jobs(kir, tim):
     ms = machines(kir)
     FACTS["pail"] = ms.get((X_PAIL, ROW), {}).get("hint")
     FACTS["carts"] = {str(x): ms.get((x, ROW), {}).get("dir") for x in (X_CART_A, X_CART_B)}
-    # Яблоки в кормушку — до полной: ночью Жужа должна носить.
-    kir.act([{"goto": [X_FEEDER, ROW], "sprint": False}, {"select": I["APPLE"]},
-             {"use": [X_FEEDER, ROW], "key": 69, "n": 1}, {"wait": 0.4}, {"goto": [X_KIR, ROW], "sprint": False}])
+    # Кормушку до полной не досыпаем: полная не примет яблоки тележки, и та повезёт их дальше
+    # по прямой — в сундук на складе, сквозь стену. Досыпаем, только если Жуже нечего есть.
+    hint = machines(kir).get((X_FEEDER, ROW), {}).get("hint", "")
+    left = int(hint.split(":")[-1].split("из")[0].strip() or 0) if "из" in hint else 0
+    FACTS["feeder_before_night"] = left
+    if left < 2:
+        kir.act([{"goto": [X_FEEDER, ROW], "sprint": False}, {"select": I["APPLE"]},
+                 {"use": [X_FEEDER, ROW], "key": 69, "n": 1}, {"wait": 0.4}])
+    kir.act([{"goto": [X_KIR, ROW], "sprint": False}])
 
 
 def workers(kir):

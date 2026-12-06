@@ -665,6 +665,10 @@ func _write_json(filename: String, data: Dictionary) -> void:
 		if DirAccess.rename_absolute(p + ".tmp", p) == OK:
 			return
 		OS.delay_msec(5)
+	# Статус пишется раз в 0,4 с: не вышло сейчас — выйдет в следующий раз. Раньше занятый
+	# файл статуса обрывал весь прогон (на съёмке — посреди дубля).
+	if filename == "status.json":
+		return
 	push_error("Не удалось опубликовать " + p)
 	quit(2)
 
