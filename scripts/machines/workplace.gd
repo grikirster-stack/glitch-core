@@ -443,6 +443,24 @@ func _in_view(at: Vector2) -> bool:
 	return get_viewport_rect().grow(VIEW_MARGIN * absf(xf.get_scale().x)).has_point(xf * at)
 
 
+## Идёт ли работник сейчас сквозь твёрдую клетку: at — его ноги (локально). Пути он не ищет —
+## место ведёт его по прямой, — поэтому стена на дороге ему не помеха, а зрителю её видно.
+func in_wall(at: Vector2) -> bool:
+	if state != St.WORK or not is_inside_tree():
+		return false
+	return World.is_solid_cell(World.world_to_cell(to_global(at + Vector2(0.0, -6.0))))
+
+
+## «Дымовой шаг»: три клубка дыма там, где котик идёт сквозь стену.
+func _draw_smoke(at: Vector2) -> void:
+	var rise: float = fmod(_t * 2.5, 1.0)
+	for i in 3:
+		var o: Vector2 = Vector2(float(i - 1) * 4.0, -5.0 - float(i) * 4.0 - rise * 3.0)
+		var a: float = (0.6 - 0.15 * float(i)) * (1.0 - rise * 0.5)
+		draw_rect(Rect2((at + o - Vector2(3.0, 3.0)).round(), Vector2(6.0, 6.0)), Color(0.82, 0.84, 0.92, a))
+		draw_rect(Rect2((at + o - Vector2(2.0, 4.0)).round(), Vector2(4.0, 1.0)), Color(0.95, 0.96, 1.0, a))
+
+
 ## Котик-работник в точке at (ноги): стоит, идёт, спит. cargo — цвет ноши в лапках
 ## (прозрачный — нет), push — лапки вперёд (толкает тележку), still — стоит на месте и
 ## за работой (рыбак у удочки).
@@ -454,6 +472,10 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		return
 	# Сервер без экрана и котик за кадром: рисовать некому.
 	if not PixelCanvas.can_draw() or not _in_view(at):
+		return
+	# Сквозь стену котик проходит «дымовым шагом» ниндзя: в камне его не видно, только дымок.
+	if in_wall(at):
+		_draw_smoke(at)
 		return
 	var idx: int = worker - 1
 	var coat: Color = Avatar.CAT_COATS[int(Workers.LOOK_PARTS[0])]["base"]
