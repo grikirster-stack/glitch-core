@@ -177,13 +177,16 @@ static func apply(d: Dictionary) -> bool:
 	if World.beams != null:
 		World.beams.clear()
 		World._apply_beam_lights()
-	# Другой мир — сначала тот же мир по сиду (терминалы, руины, таблички, лор).
-	if sd != World.world_seed or bio != World.biome or World.tiles.size() != World.W * World.H or pack_changed:
-		if World.tilemap:
-			World.tilemap.clear()
+	# Другой мир — сначала тот же мир по сиду (терминалы, руины, таблички, лор). Деревня — там,
+	# где она стояла, когда мир писали: дома, жителей и таблички ставит генератор, а клетки
+	# мира придут из файла.
+	var vm: int = int((wd as Dictionary).get("village_mode", -1))
+	if sd != World.world_seed or bio != World.biome or World.tiles.size() != World.W * World.H or pack_changed \
+			or (vm >= 0 and vm != World.village_mode):
 		World.biome = bio
-		World.generate(sd)
-		_clear_world_nodes()   # сундуки тайников генерации — их заменят сундуки из файла
+		_generate(sd, vm)
+	if vm < 0:
+		_fit_village(sd, (wd as Dictionary).get("tiles"))
 	var wd_load: Dictionary = d.get("world", {})
 	if wd_load is Dictionary:
 		# 0 — байт на координату (версии 1–2). Иначе новый шаг зачитает
@@ -236,6 +239,36 @@ static func apply(d: Dictionary) -> bool:
 
 static func _bytes_len(v) -> int:
 	return v.size() if v is PackedByteArray else -1
+
+
+## Мир по сиду с деревней в месте mode (World.V_*; −1 — как решит генератор).
+static func _generate(sd: int, mode: int) -> void:
+	var force: int = World.village_force
+	if mode >= 0:
+		World.village_force = mode
+	if World.tilemap:
+		World.tilemap.clear()
+	World.generate(sd)
+	World.village_force = force
+	_clear_world_nodes()   # сундуки тайников генерации — их заменят сундуки из файла
+
+
+## Файл без записи о месте деревни (до декабря 2026): сверяем по клеткам мира из файла.
+## Генератор теперь по сиду прячет Мурград в небе или в пещере, а в старом мире он на траве:
+## дома, жители и таблички вставали в толщу породы (скриншот игрока, декабрь 2026). Не сходится
+## — пробуем остальные места, начиная с травы; не подошло ни одно — оставляем, как решил
+## генератор.
+static func _fit_village(sd: int, tiles) -> void:
+	if not (tiles is PackedByteArray) or World.village_fits(tiles):
+		return
+	var first: int = World.village_mode
+	for mode in [World.V_SURFACE, World.V_DEEP, World.V_SKY]:
+		if mode == first:
+			continue
+		_generate(sd, mode)
+		if World.village_mode == mode and World.village_fits(tiles):
+			return
+	_generate(sd, first)
 
 
 ## Убрать постройки и предметы текущего мира. Из дерева — сразу, а не только
