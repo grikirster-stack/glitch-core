@@ -42,6 +42,8 @@ const HEADER_SIZE: int = 12
 
 ## Основной слот: сюда пишет игра без названия (F5, «Сохранить и выйти в меню»).
 const DEFAULT_SLOT: String = "1"
+## В мир, записанный до появления Мурграда, деревня приходит при загрузке (_fit_village).
+const NOTE_VILLAGE_CAME: String = "В этот мир пришёл Мурград — деревня котиков. Ищи её по табличкам «Мурград →»."
 ## Слот клавиш F5/F9. Сценарии и тесты подменяют его, чтобы не трогать сохранение игрока.
 static var slot: String = DEFAULT_SLOT
 ## Название текущей игры ("" — без названия): пишется в файл и читается из него.
@@ -185,8 +187,9 @@ static func apply(d: Dictionary) -> bool:
 			or (vm >= 0 and vm != World.village_mode):
 		World.biome = bio
 		_generate(sd, vm)
+	var stamp: Dictionary = {}
 	if vm < 0:
-		_fit_village(sd, (wd as Dictionary).get("tiles"))
+		stamp = _fit_village(sd, (wd as Dictionary).get("tiles"))
 	var wd_load: Dictionary = d.get("world", {})
 	if wd_load is Dictionary:
 		# 0 — байт на координату (версии 1–2). Иначе новый шаг зачитает
@@ -197,6 +200,13 @@ static func apply(d: Dictionary) -> bool:
 		return false
 	var refund: Array = []
 	_place_machines(d.get("machines", []), refund)
+	var grown: String = ""
+	if vm < 0:
+		# Файл старой версии: что ставит генератор — на своё место в этом мире.
+		if not stamp.is_empty() and World.stamp_cells(stamp["idx"], stamp["val"], stamp["grass"]) > 0:
+			grown = NOTE_VILLAGE_CAME
+		World.refit_ruin_signs()
+		World.refit_village_signs()
 	# Шлюз и блоки — камень только если файл ещё из фабрики. Свежий сейв
 	# без снятых машин клетки не трогает: повторная загрузка остаётся равной.
 	if not refund.is_empty():
@@ -233,6 +243,8 @@ static func apply(d: Dictionary) -> bool:
 		var es = sc.get("end_screen")
 		if es != null and is_instance_valid(es) and es.has_method("hide_end"):
 			es.hide_end()
+	if grown != "":
+		Game.notify(grown, Color(0.75, 1.0, 0.7))
 	last_error = ""
 	return true
 
@@ -256,19 +268,36 @@ static func _generate(sd: int, mode: int) -> void:
 ## Файл без записи о месте деревни (до декабря 2026): сверяем по клеткам мира из файла.
 ## Генератор теперь по сиду прячет Мурград в небе или в пещере, а в старом мире он на траве:
 ## дома, жители и таблички вставали в толщу породы (скриншот игрока, декабрь 2026). Не сходится
-## — пробуем остальные места, начиная с травы; не подошло ни одно — оставляем, как решил
-## генератор.
-static func _fit_village(sd: int, tiles) -> void:
+## — пробуем остальные места, начиная с травы.
+##
+## Не подошло ни одно — мир записан до появления Мурграда (29 ноября 2026): улицы в нём нет
+## вовсе, и дома вставали в породу, в воздух или на бугры. Тогда деревня приходит в этот мир:
+## встаёт там, где её ставит генератор, а её клетки (чем мир с деревней отличается от мира
+## без неё) ложатся поверх мира из файла. Итог — эти клетки {idx, val, grass} или {}.
+static func _fit_village(sd: int, tiles) -> Dictionary:
 	if not (tiles is PackedByteArray) or World.village_fits(tiles):
-		return
+		return {}
 	var first: int = World.village_mode
 	for mode in [World.V_SURFACE, World.V_DEEP, World.V_SKY]:
 		if mode == first:
 			continue
 		_generate(sd, mode)
 		if World.village_mode == mode and World.village_fits(tiles):
-			return
+			return {}
+	World.village_skip = true
+	_generate(sd, -1)
+	World.village_skip = false
+	var bare: PackedByteArray = World.tiles.duplicate()
 	_generate(sd, first)
+	if World.village_cell.x < 0:
+		return {}
+	var idx: PackedInt32Array = PackedInt32Array()
+	var val: PackedByteArray = PackedByteArray()
+	for i in bare.size():
+		if bare[i] != World.tiles[i]:
+			idx.append(i)
+			val.append(World.tiles[i])
+	return {"idx": idx, "val": val, "grass": World.surface.duplicate()}
 
 
 ## Убрать постройки и предметы текущего мира. Из дерева — сразу, а не только
@@ -280,6 +309,7 @@ static func _clear_world_nodes() -> void:
 				m.get_parent().remove_child(m)
 			m.queue_free()
 	World.machines.clear()
+	Workers.forget_places()
 	if "belts" in World:
 		World.belts.clear()
 	for c in World.ruin_caches:
