@@ -81,12 +81,16 @@ static func draw_note(canvas: CanvasItem, at: Vector2, text: String) -> void:
 	canvas.draw_string(font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT, C_NOTE)
 
 
-## Все рабочие места мира.
+## Все рабочие места мира. Место продавца — не постройка: его держит прилавок (Stall.seller).
 static func places() -> Array:
 	var out: Array = []
 	for m in World.machines.values():
-		if m is Workplace and is_instance_valid(m) and not m.is_queued_for_deletion():
+		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
+			continue
+		if m is Workplace:
 			out.append(m)
+		elif m is Stall and (m as Stall).seller != null:
+			out.append((m as Stall).seller)
 	return out
 
 
@@ -110,15 +114,18 @@ static func count_world() -> int:
 ## Рабочее место, чей работник стоит под точкой мира at (ждёт, отдыхает, спит у места).
 ## null — под точкой никого. Котик крупнее и заметнее самой удочки или корзины: курсор и
 ## палец на нём — это «про его место» (подсказка, E, забор). Смотрим только места в клетках
-## вокруг точки: работник стоит не дальше клетки от своего места.
+## вокруг точки: работник стоит не дальше клетки от своего места, продавец — в полутора.
 static func place_by_worker(at: Vector2) -> Workplace:
 	var c: Vector2i = World.world_to_cell(at)
 	for dy in range(-1, 3):
-		for dx in range(-1, 2):
+		for dx in range(-2, 3):
 			var m = World.machines.get(c + Vector2i(dx, dy))
-			if m is Workplace and is_instance_valid(m) and not m.is_queued_for_deletion() \
-					and (m as Workplace).worker_box().has_point(at):
-				return m
+			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
+				continue
+			# У прилавка под точкой может стоять его продавец.
+			var w: Workplace = (m as Stall).seller if m is Stall else (m as Workplace)
+			if w != null and w.worker_box().has_point(at):
+				return w
 	return null
 
 
@@ -137,13 +144,32 @@ static func pool_size(place: Workplace) -> int:
 	return n
 
 
+## Есть ли у хозяина места place работник, который может прийти сюда прямо сейчас: не спит,
+## получил рыбку за смену и стоит не дальше WORKER_SWITCH_CELLS клеток (без сторожей). По
+## этому прилавок без хозяина рядом решает, открыт ли он (Stall).
+static func pool_ready(place: Workplace) -> bool:
+	if place == null or place.owner_uid < 0:
+		return false
+	for m in places():
+		var w: Workplace = m
+		if w.worker <= 0 or w.owner_uid != place.owner_uid or not w.joins_pool() or w._destroyed:
+			continue
+		if w.state != Workplace.St.IDLE and w.state != Workplace.St.WORK and w.state != Workplace.St.COME:
+			continue
+		var dc: Vector2i = w.cell - place.cell
+		if maxi(absi(dc.x), absi(dc.y)) <= Balance.WORKER_SWITCH_CELLS:
+			return true
+	return false
+
+
 ## Свободные места того же хозяина, куда может уйти работник места from: не дальше
 ## WORKER_SWITCH_CELLS клеток, без сторожевых постов.
 static func _open_places(from: Workplace) -> Array:
 	var out: Array = []
 	for m in places():
 		var w: Workplace = m
-		if w == from or w.worker > 0 or w.owner_uid != from.owner_uid or not w.joins_pool() or w._destroyed:
+		if w == from or w.worker > 0 or w.owner_uid != from.owner_uid or not w.joins_pool() or w._destroyed \
+				or not w.open_for_hire():
 			continue
 		var dc: Vector2i = w.cell - from.cell
 		if maxi(absi(dc.x), absi(dc.y)) <= Balance.WORKER_SWITCH_CELLS:
@@ -237,7 +263,7 @@ static func free_place(hero, at: Vector2) -> Workplace:
 	var best_d: float = float(Balance.WORKER_HIRE_CELLS * World.TILE)
 	for m in places():
 		var w: Workplace = m
-		if w.worker > 0 or not w.is_owner(hero):
+		if w.worker > 0 or not w.is_owner(hero) or not w.open_for_hire():
 			continue
 		var d: float = w.global_position.distance_to(at)
 		if d <= best_d:

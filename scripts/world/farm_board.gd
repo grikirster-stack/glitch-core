@@ -20,7 +20,7 @@ const HINT_WORKERS: String = "Поставь корзину, тележку, у�
 const HINT_STALL: String = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."
 const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."
 const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD,
-		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST}
+		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST, "Seller": IDs.I.STALL}
 
 
 ## Постройки хозяйства героя: {"places", "pails", "stalls", "mails", "burrows"} — слева
@@ -48,6 +48,10 @@ static func own(hero) -> Dictionary:
 			key = "burrows"
 		if key != "" and bool(m.mine(hero)):
 			(out[key] as Array).append(m)
+			# Продавец за прилавком — тоже работник (свободное место продавца в список не идёт:
+			# прилавок работает и без него).
+			if m is Stall and (m as Stall).seller.worker > 0:
+				(out["places"] as Array).append((m as Stall).seller)
 	for key in out:
 		(out[key] as Array).sort_custom(_by_cell)
 	return out
