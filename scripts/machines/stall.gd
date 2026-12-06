@@ -7,7 +7,7 @@ extends MachineBase
 ##     успевает принести (E у прилавка отдаёт из рюкзака).
 ##   * Полоска зелёная — рыбки, сердечко и серия; жёлтая — только рыбки; ушёл — серия
 ##     обрывается. Три довольных подряд — рыбок в полтора раза больше, шесть — вдвое.
-##   * Сердечки копятся в звёзды хозяйства (Farm): заказы дороже, четвёртый и пятый работник.
+##   * Сердечки копятся в звёзды хозяйства (Farm): заказы дороже, с каждой звездой — ещё работник.
 ##   * Вечером над прилавком — прогноз: что спросят завтра.
 ##   * Покупатели приходят, только пока хозяин не дальше STALL_REACH клеток: ушёл в шахту —
 ##     прилавок закрыт, очередь ждёт и никто не обижен. Ночью новых нет.
@@ -233,7 +233,7 @@ func _refresh() -> void:
 		why = Why.FAR
 	else:
 		if int(st["day"]) != Game.day_number:
-			Farm.roll_day(owner_uid, Game.day_number)
+			Farm.roll_day(owner_uid, Game.day_number, stock())
 			_rng.seed = hash([cell, Game.day_number, World.world_seed])
 			_next_t = _rng.randf_range(float(Balance.STALL_FIRST[0]), float(Balance.STALL_FIRST[1]))
 		if Game.is_night():
@@ -248,7 +248,7 @@ func _refresh() -> void:
 	plan_size = (st["plan"] as Array).size()
 	# Прогноз — когда сегодняшние покупатели кончились: вечером и ночью.
 	var show: bool = why == Why.NIGHT or why == Why.DONE or (why == Why.OPEN and Game.is_dusk())
-	forecast = Farm.forecast(owner_uid) if show else []
+	forecast = Farm.forecast(owner_uid, {} if Farm.has_next(owner_uid) else stock()) if show else []
 	# Есть ли заказ покупателя в сундуках рядом: без хозяина тот, кому нечего продать, ждёт
 	# без обид (_tick_queue), а клиенту это уходит записью сети.
 	for c in queue:
@@ -333,6 +333,17 @@ func _arrive(id: int, n: int, price: int) -> Dictionary:
 		_tell_owner("У прилавка %s: просит %s." % [Farm.customer_name(who), Farm.order_text(id, n)])
 	queue_redraw()
 	return c
+
+
+## Что лежит в сундуках рядом: {предмет: сколько}. По этому половина завтрашних покупателей
+## просит то, что в лавке есть (Farm.make_plan).
+func stock() -> Dictionary:
+	var out: Dictionary = {}
+	for m in Workplace.chests_near(cell):
+		for s in (m as Chest).slots:
+			if not s.is_empty():
+				out[int(s.id)] = int(out.get(int(s.id), 0)) + int(s.count)
+	return out
 
 
 ## Сундук рядом (не дальше WORK_CHEST_CELLS клеток, ближний первым), где товара id хватает
