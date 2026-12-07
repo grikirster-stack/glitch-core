@@ -209,6 +209,26 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_GONDOLA_RIDE: "Гондола едет… прыжок — выпрыгнуть",
 }
 
+## Слова клавиатуры и мыши в ленте — пальцу. Сообщение собирает тот, кто считает мир (в сети
+## это хост, часто без экрана), а читает игрок со своего устройства — поэтому меняем при
+## показе, у себя. [как написано, как сказать на телефоне]; порядок важен: длинное раньше.
+const TOUCH_NOTE_WORDS: Array = [
+	["Посади семечко (ПКМ)", "Посади семечко: возьми его в лапу и тапни по траве"],
+	["Ешь (ПКМ)", "Ешь: возьми в лапу и тапни"],
+	["нажми пробел ещё раз — полетишь. W — вверх, S — пике",
+			"нажми «прыжок» ещё раз — полетишь. Джойстик вверх — выше, вниз — пике"],
+	["Пробел в воздухе", "«Прыжок» в воздухе"],
+	["пробел — выпрыгнуть", "«прыжок» — выпрыгнуть"],
+	["Пробел — выпрыгнуть", "«Прыжок» — выпрыгнуть"],
+	["ПКМ гондолой у опоры", "тапни гондолой по опоре"],
+	["ПКМ ею у опоры", "тапни ею по опоре"],
+]
+## То же для нижней плашки — подсказки, которые собирают сами постройки и домики.
+const TOUCH_HINT_WORDS: Array = [
+	["W / S — лезть по лесенке", "Джойстик вверх и вниз — лезть по лесенке"],
+	["повесь гондолу — ПКМ ею у опоры", "тапни гондолой по опоре"],
+]
+
 const INTRO_LINES: Array = [
 	"Джойстик — идти",
 	"Тап — копать",
@@ -657,6 +677,8 @@ func _process(delta: float) -> void:
 
 
 func notify(text: String, color: Color, icon: int = 0) -> void:
+	if UI.touch_on:
+		text = touch_words(text, TOUCH_NOTE_WORDS)
 	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text)})
 	while notes.size() > 6:
 		notes.remove_at(0)
@@ -780,12 +802,21 @@ func _intro_line() -> String:
 	return String(INTRO_LINES[_intro_index()])
 
 
+## Заменить в строке слова клавиатуры и мыши словами пальца (таблица — пары «было, стало»).
+static func touch_words(text: String, words: Array) -> String:
+	for pair in words:
+		if text.contains(String(pair[0])):
+			text = text.replace(String(pair[0]), String(pair[1]))
+	return text
+
+
 ## Короткая подсказка телефона. hint_text не трогаем — его читают сценарии.
 func _touch_hint(text: String) -> String:
 	if text == "":
 		return ""
 	if TOUCH_HINTS.has(text):
 		return String(TOUCH_HINTS[text])
+	text = touch_words(text, TOUCH_HINT_WORDS)
 	# «[X] — забрать: Зеркало» → «Забрать: Зеркало». Плашка сама и есть кнопка.
 	if text.begins_with("[X] — забрать: "):
 		return "Забрать: " + text.substr("[X] — забрать: ".length())
