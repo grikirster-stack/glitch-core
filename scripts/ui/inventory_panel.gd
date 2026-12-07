@@ -521,14 +521,56 @@ func _inv_max_scroll() -> int:
 
 ## Шаг сетки рюкзака. ПК: от INV_SLOT в наименьшем окне до DESK_CELL_MAX в широком —
 ## рецептам при этом остаётся не меньше DESK_REC_MIN. У пальца и стоя — крупная ячейка.
+## Окно 16:9 широкое, но невысокое: с открытым ящиком запроса (под сундуком ещё ряд «что
+## носить») нижний ряд рюкзака на крупном шаге наезжал на строку дуг. Шаг уступает по одному
+## px, пока сетка не встанет над ней (_desk_fit).
 func _cell() -> int:
 	if lay() != Lay.DESK:
 		return TOUCH_CELL
-	return clampi(int(floor((_panel_size().x - 36.0 - DESK_REC_MIN) / float(Inventory.HOTBAR_MAX))), INV_SLOT, DESK_CELL_MAX)
+	if _cell_try > 0:
+		return _cell_try
+	var mode: int = 0 if chest == null else (2 if _asks_on() else 1)
+	var slots: int = player.inv.size if player != null and player.inv != null else 0
+	if _panel_size() == _cell_for and mode == _cell_mode and slots == _cell_slots:
+		return _cell_val
+	var c: int = clampi(int(floor((_panel_size().x - 36.0 - DESK_REC_MIN) / float(Inventory.HOTBAR_MAX))), INV_SLOT, DESK_CELL_MAX)
+	while c > INV_SLOT and not _desk_fit(c):
+		c -= 1
+	_cell_for = _panel_size()
+	_cell_mode = mode
+	_cell_slots = slots
+	_cell_val = c
+	return c
 
 
 const DESK_CELL_MAX: int = 44
 const DESK_REC_MIN: float = 440.0
+## Зазор между нижним рядом рюкзака и строкой дуг на ПК.
+const GOAL_GAP: float = 4.0
+
+## Шаг, который примеряет _desk_fit (0 — не примеряет), и то, для чего шаг уже подобран:
+## размер окна, что открыто (ничего, сундук, ящик запроса) и сколько ячеек у героя.
+var _cell_try: int = 0
+var _cell_for: Vector2 = Vector2(-1, -1)
+var _cell_mode: int = -1
+var _cell_slots: int = -1
+var _cell_val: int = INV_SLOT
+
+
+## ПК, сундук открыт: встаёт ли рюкзак на шаге c над строкой дуг. Считает той же раскладкой,
+## что рисует окно, — с шагом c вместо нынешнего.
+func _desk_fit(c: int) -> bool:
+	if chest == null:
+		return true
+	_cell_try = c
+	var end_y: float = _inv_end_y() - 4.0
+	_cell_try = 0
+	return end_y <= _goal_y() - float(UI.FONT["small"]) - GOAL_GAP
+
+
+## Базовая линия строки дуг в окне (ПК и экран стоя): над строкой обратной связи.
+func _goal_y() -> float:
+	return _panel_size().y - (48.0 if chest != null else 44.0)
 
 
 ## Верх сетки инвентаря игрока (подпись «ВЫ» — на 6 px выше, ячейки — на 6 ниже).
@@ -1105,8 +1147,7 @@ func _draw_goal(origin: Vector2) -> void:
 		return
 	# ПК и экран стоя: слева над строкой обратной связи. ПК, сундук открыт: сетка
 	# кончается на 438, дуги на 492, выше тоста (513).
-	var ph: float = _panel_size().y
-	var y: float = origin.y + ph - (48.0 if chest != null else 44.0)
+	var y: float = origin.y + _goal_y()
 	var x0: float = origin.x
 	if _lay == Lay.WIDE:
 		# Телефон лёжа: слева внизу — строка обратной связи и подсказка, дуги им мешали
