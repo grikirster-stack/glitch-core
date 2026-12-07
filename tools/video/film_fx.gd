@@ -888,10 +888,14 @@ func _hero(nick: String) -> Node2D:
 
 
 ## Точка над головой говорящего (мир). INF — его нет. Кроме героев: "@cat" — кот-актёр,
-## "@npc:4" — житель Мурграда по номеру в Village.NPCS, "@at:351.5,38" — точка (клетки).
+## "@npc:4" — житель Мурграда по номеру в Village.NPCS, "@at:351.5,38" — точка (клетки),
+## "@folk:Пых" — странное существо по имени (scripts/entities/strange_folk.gd).
 func _anchor(who: String) -> Vector2:
 	if who == "@cat":
 		return cat.global_position + Vector2(0.0, -14.0) if cat_alive() else Vector2.INF
+	if who.begins_with("@folk:"):
+		var folk: Node = get_tree().get_first_node_in_group("strange_folk")
+		return folk.call("head_of", who.substr(6)) if folk != null else Vector2.INF
 	if who.begins_with("@at:"):
 		var xy: PackedStringArray = who.substr(4).split(",")
 		return Vector2(float(xy[0]) * 16.0, float(xy[1]) * 16.0) if xy.size() == 2 else Vector2.INF
