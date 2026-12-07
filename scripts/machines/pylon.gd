@@ -59,6 +59,12 @@ func interact(p) -> void:
 	if cw.linked(cell).is_empty():
 		_tell(p, "К опоре не идёт канат: возьми трос в руку и нажми E — натянется к ближайшей опоре")
 		return
+	# Гондола стоит у этой опоры, герой рядом с кабинкой: он садится сам
+	# (Player._cabin_at_pylon решает у себя), звать и говорить нечего.
+	var here: Dictionary = cw.cabin_on_line(cell)
+	if p != null and not here.is_empty() and int(here["st"]) == Cableway.ST_STOP and cw.cabin_stop(here) == cell \
+			and p.global_position.distance_to(cw.seat(here)) <= Player.PYLON_BOARD + 8.0:
+		return
 	_tell(p, cw.call_to(cell))
 	Sfx.play_at("power", global_position, -12.0, 1.2)
 

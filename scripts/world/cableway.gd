@@ -343,7 +343,7 @@ func call_to(c: Vector2i) -> String:
 	if cab.is_empty():
 		return "На этом канате нет гондолы — повесь её: ПКМ гондолой у опоры"
 	if cabin_stop(cab) == c and int(cab["st"]) == ST_STOP:
-		return "Гондола уже здесь — E у кабинки, и садись"
+		return "Гондола уже здесь — подойди к кабинке и нажми E"
 	_go(cab, c)
 	return "Гондола едет к этой опоре"
 

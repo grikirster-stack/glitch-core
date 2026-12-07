@@ -100,6 +100,17 @@ func _ride() -> void:
 	ok("ПКМ гондолой у опоры — гондола на канате", not cab.is_empty() and cw.cabin_stop(cab) == _a()
 			and player.inv.count_of(IDs.I.GONDOLA) == 0)
 	_empty_bag()
+	# Гондола стоит у опоры, котик — в двух клетках, E пришёлся на опору: садится сразу.
+	# Раньше опора отвечала «гондола уже здесь — E у кабинки» (плейтест башни).
+	stand_at_cell(_a() + Vector2i(2, 0))
+	aim(World.cell_to_world(_a()))
+	await wait(0.2)
+	await _press(KEY_E)
+	ok("E по опоре, у которой стоит гондола, — котик сел", player.riding >= 0,
+			"до сиденья %.0f px" % player.global_position.distance_to(cw.seat(cab)))
+	await _press(KEY_E)
+	ok("и вышел обратно: гондола ещё стоит", player.riding < 0)
+	aim(Vector2(-10000, -10000))
 	stand_at_cell(_a())
 	await wait(0.2)
 	await _press(KEY_E)
