@@ -231,18 +231,18 @@ func setup_problem() -> String:
 	return "поставь копилку рядом" if linked_pail() == null else ""
 
 
-## Дело есть, когда у удочки вода, в ней клюёт, а в копилке рядом есть место. Пока удочку
-## закинул герой, работнику тут делать нечего.
+## Дело есть, когда у удочки вода, в ней клюёт, а в казне есть место: удочка стоит в зоне
+## копилки, и хоть в одной копилке хозяина не полно. Пока удочку закинул герой, работнику тут
+## делать нечего.
 func work_why() -> int:
 	_look()
 	if water == Vector2i.ZERO or fish_cap <= 0:
 		return Why.NO_SOURCE
 	if cast != Cast.IDLE or not Fishery.bites(body()):
 		return Why.NOTHING
-	var pail: FishPail = linked_pail()
-	if pail == null:
+	if linked_pail() == null:
 		return Why.NO_CHEST
-	if pail.room() <= 0:
+	if FishPail.room_of(owner_uid) <= 0:
 		return Why.CHEST_FULL
 	return Why.NONE
 
@@ -266,13 +266,15 @@ func _midway() -> void:
 		_look()
 
 
-## Улов — в копилку рядом; копилку сняли или она полна — хозяину в кошелёк.
+## Улов — в казну: в копилку рядом, а полна — в другую копилку хозяина. Копилку сняли или
+## полны все — хозяину в кошелёк то, что не легло (прежде при копилке, полной почти до края,
+## хозяин получал весь улов сверх положенного в неё).
 func _finish_trip() -> void:
 	if _carry <= 0:
 		return
-	var pail: FishPail = linked_pail()
-	if pail == null or pail.put(_carry) < _carry:
-		Game.give_fish(_owner_hero(), _carry)
+	var banked: int = FishPail.bank(linked_pail(), owner_uid, _carry)
+	if banked < _carry:
+		Game.give_fish(_owner_hero(), _carry - banked)
 	Farm.note(owner_uid, "fish", _carry)
 	_count(_carry)
 	_carry = 0
@@ -287,7 +289,7 @@ func _why_text() -> String:
 		Why.NO_CHEST:
 			return "ждёт: поставь копилку рядом"
 		Why.CHEST_FULL:
-			return "ждёт: копилка полна"
+			return "ждёт: %s" % FishPail.full_text(owner_uid)
 	return super()
 
 
@@ -310,7 +312,7 @@ func why_short() -> String:
 			Why.NO_CHEST:
 				return "нет копилки"
 			Why.CHEST_FULL:
-				return "копилка полна"
+				return FishPail.full_text(owner_uid)
 	return super()
 
 
@@ -348,7 +350,7 @@ func touch_busy() -> bool:
 func status_line() -> String:
 	if worker > 0:
 		return super()
-	var miss: String = setup_problem()
+	var miss: String = lacks()
 	var tail: String = (" А пока: %s." % miss) if miss != "" else ""
 	if Workers.pool_size(self) > 0:
 		return "Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s" % tail

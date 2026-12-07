@@ -178,8 +178,10 @@ static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Ar
 		for p in pails:
 			fish += (p as FishPail).fish
 		var left: String = ""
-		if hired > 0:
-			var shifts: int = int(fish / (hired * Balance.WORKER_PAY))
+		# Тот же счёт, что в строках копилок: казны хватит работникам, чьи места стоят в зонах
+		# (остальным из неё не платят). −1 — в зонах никто не работает.
+		var shifts: int = (pails[0] as FishPail).shifts_left((pails[0] as FishPail).fish)
+		if hired > 0 and shifts >= 0:
 			left = " — работникам на %s" % FishPail.shifts(shifts) if shifts > 0 else " — на смену работникам мало"
 		out.append(["В копилках %s%s" % [FishPail.fishes(fish), left], "plain"])
 	out.append(["Прошлая смена: %s" % led_line(led, "was"), "dim"])
@@ -201,12 +203,18 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 			var free: String = "место свободно: %s" % who
 			# Чего месту не хватает уже сейчас: сундука, деревьев, цели впереди. Без «?» —
 			# пока работника нет, ничего не стоит, — но видно заранее.
-			var miss: String = w.setup_problem()
+			var miss: String = w.lacks()
 			if w is WorkRod:
 				# Герой рыбачит и без копилки: её просит только работник.
 				free = "свободна: рыбачь сам — или %s" % ("работник придёт сам" if pooled else "расколдуй котика-ниндзя")
 				if miss != "":
 					free = "рыбачь сам; чтобы рыбачил работник — %s" % miss
+			elif miss != "" and pooled and w.setup_problem() == "":
+				# Всё на месте, кроме копилки: место вне зон, и работники сюда не пойдут, пока
+				# хозяин не поставит копилку рядом. Это затор — «?».
+				rows.append(_row(icon, w.place_name().capitalize(), "%s: поставь копилку ближе или открой к ней проход" % miss,
+						Mark.ASK, "", w.cell))
+				continue
 			elif miss != "":
 				free = "%s; а пока — %s" % ["свободно" if pooled else "ждёт котика-ниндзя", miss]
 			elif w is WorkBench and (w as WorkBench).sample != IDs.I.NONE:
@@ -243,10 +251,15 @@ static func work_mark(w: Workplace) -> int:
 	return Mark.IDLE if w.why == Workplace.Why.NOTHING and not (w is WorkBench) else Mark.ASK
 
 
+## Копилки героя — одна казна: «на сколько смен» у всех строк одно, по рыбкам во всех
+## копилках. «?» — когда казны не хватает на смену: тогда рыбок просит каждая копилка (класть
+## можно в любую). Копилок несколько — в заголовке раздела вся казна.
 static func _pails(pails: Array, hired: int) -> Dictionary:
 	var rows: Array = []
+	var total: int = 0
 	for m in pails:
 		var p: FishPail = m
+		total += p.fish
 		var left: int = p.shifts_left(p.fish)
 		var mark: int = Mark.OK
 		if left < 0:
@@ -259,7 +272,8 @@ static func _pails(pails: Array, hired: int) -> Dictionary:
 		rows.append(_row(IDs.I.FISH_PAIL, "Копилка", text, mark, "%d из %d" % [p.fish, Balance.PAIL_CAP], p.cell))
 	if rows.is_empty() and hired > 0:
 		rows.append(_row(IDs.I.FISH_PAIL, "Копилки нет", "работникам нечем платить: поставь копилку и положи рыбки", Mark.ASK))
-	return {"title": "КОПИЛКИ", "note": "", "rows": rows}
+	var note: String = "общая казна: %s" % FishPail.fishes(total) if pails.size() > 1 else ""
+	return {"title": "КОПИЛКИ", "note": note, "rows": rows}
 
 
 static func _stall(s: Stall) -> Dictionary:

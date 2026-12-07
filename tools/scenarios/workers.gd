@@ -330,13 +330,15 @@ func _hints() -> void:
 		pail.fish = int(n)
 		worst.append(pail.logic_hint())
 	pail.fish = fish0
-	# Копилка вдали от работников: «работников нет».
+	# Копилка хозяина, у которого работников нет: «работников нет». (Копилки одного хозяина —
+	# общая казна, поэтому «своя» копилка вдали от работников считает их всех — сценарий treasury.)
 	var lone: FishPail = MachineBase.create("Pail") as FishPail
 	lone.cell = Vector2i(2, 2)
+	lone.owner_uid = WormPets.uid_of(player) + 7
 	lone.fish = Balance.PAIL_CAP - 1
 	worst.append(lone.logic_hint())
-	ok("копилка вдали от работников так и говорит", lone.logic_hint().contains("работников нет")
-			and lone.lasts_line(5).contains("Работников рядом пока нет"), lone.logic_hint())
+	ok("копилка хозяина без работников так и говорит", lone.logic_hint().contains("работников нет")
+			and lone.lasts_line(5).contains("Работников в зоне копилок пока нет"), lone.logic_hint())
 	lone.free()
 	var cut: Array[String] = []
 	for h in worst:

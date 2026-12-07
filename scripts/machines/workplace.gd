@@ -277,6 +277,8 @@ func _process(delta: float) -> void:
 		_pay_t -= delta
 		if _pay_t <= 0.0:
 			_pay_t = Balance.WORKER_PAY_CHECK
+			if _leave_zoneless():
+				return
 			_try_pay()
 		if paid_day != Game.day_number:
 			progress = 0.0
@@ -337,10 +339,11 @@ func _sleep_text() -> String:
 	return "спит до рассвета"
 
 
-## Взять рыбку за смену из копилки хозяина рядом.
+## Взять рыбку за смену из казны хозяина: место должно стоять в зоне его копилки, а рыбка
+## берётся из неё или, если она пуста, из любой другой копилки хозяина (FishPail.pay).
 func _try_pay() -> void:
 	var pail: FishPail = linked_pail()
-	if pail != null and pail.take(Balance.WORKER_PAY):
+	if pail != null and FishPail.pay(pail, owner_uid, Balance.WORKER_PAY):
 		paid_day = Game.day_number
 		Farm.note(owner_uid, "pay", Balance.WORKER_PAY)
 		_pet_t = 1.0
@@ -348,30 +351,55 @@ func _try_pay() -> void:
 		return
 	if _said_pay_day != Game.day_number:
 		_said_pay_day = Game.day_number
-		_tell_owner("%s ждёт рыбку за смену: %s." % [worker_name(), "положи рыбки в копилку" if pail != null
-				else "поставь рядом копилку и положи в неё рыбки"], Color(1.0, 0.8, 0.6))
+		var ask: String = "положи рыбки в копилку"
+		if pail == null:
+			# Место вне зон копилок: в казне рыбки могут и лежать — до места не дотянулась зона.
+			ask = "место вне зон копилок — поставь копилку ближе или открой к ней проход" \
+					if FishPail.treasury(owner_uid) >= Balance.WORKER_PAY else "поставь рядом копилку и положи в неё рыбки"
+		_tell_owner("%s ждёт рыбку за смену: %s." % [worker_name(), ask], Color(1.0, 0.8, 0.6))
 
 
-## Ближайшая копилка хозяина с рыбкой (или хоть какая — для подсказки), не дальше PAIL_REACH.
+## Работник без рыбки за смену, чьё место стоит вне зон копилок хозяина (хост): взять её тут
+## негде, и он уходит на свободное место хозяина в зоне — там и получит. Так места, что
+## оказались вне зон, когда те потекли по клеткам, не держат работников зря; так же — когда
+## хозяин снял копилку или заложил к ней проход. false — место в зоне (в казне просто пусто)
+## или идти некуда: работник ждёт тут и зовёт хозяина (_try_pay).
+func _leave_zoneless() -> bool:
+	if not joins_pool() or pail_problem() == "":
+		return false
+	var to: Workplace = Workers.spare_place(self)
+	if to == null:
+		return false
+	var who: String = worker_name()
+	var was: String = place_name()
+	send_worker(to)
+	to._tell_owner("%s ушёл: %s стоит вне зон копилок. Теперь %s." % [who, was, to.job_text()], Color(1.0, 0.8, 0.6))
+	return true
+
+
+## Место вне зон копилок хозяина, хотя копилки у него есть: рыбку за смену тут взять негде, и
+## работники сюда за делом не ходят. "" — место в зоне (или копилок у хозяина ещё нет вовсе:
+## первая смена расколдованного — даром, копилку просят потом).
+func pail_problem() -> String:
+	if linked_pail() != null or FishPail.of_owner(owner_uid).is_empty():
+		return ""
+	# Коротко: у тележки к этой строке добавляется « · ПКМ — повернуть» и « · [X] — забрать».
+	# Не «нет копилки рядом»: копилка может стоять за стеной в двух клетках — зона течёт по
+	# клеткам и сквозь твёрдое не идёт.
+	return "вне зон копилок"
+
+
+## Чего свободному месту не хватает, чтобы работник взялся за дело: сначала своё (сундук,
+## вода, цель), потом — зона копилки.
+func lacks() -> String:
+	var miss: String = setup_problem()
+	return miss if miss != "" else pail_problem()
+
+
+## Копилка хозяина, в зоне которой стоит место (FishPail.zone: шаги по клеткам): ближняя с
+## рыбкой, а если все пусты — ближняя пустая. null — место вне зон копилок.
 func linked_pail() -> FishPail:
-	var best: FishPail = null
-	var best_d: int = 1 << 30
-	var r: int = Balance.PAIL_REACH
-	for m in World.machines.values():
-		if not (m is FishPail) or not is_instance_valid(m) or m.is_queued_for_deletion():
-			continue
-		var p: FishPail = m
-		if p.owner_uid >= 0 and owner_uid >= 0 and p.owner_uid != owner_uid:
-			continue
-		var dc: Vector2i = p.cell - cell
-		if absi(dc.x) > r or absi(dc.y) > r:
-			continue
-		# С рыбкой — лучше пустого; среди равных — ближнее.
-		var d: int = dc.x * dc.x + dc.y * dc.y + (0 if p.fish >= Balance.WORKER_PAY else 100000)
-		if d < best_d:
-			best_d = d
-			best = p
-	return best
+	return FishPail.zone_of(cell, owner_uid)
 
 
 ## Ближайший сундук не дальше WORK_CHEST_CELLS клеток (не ящик запроса: он — червю).
@@ -492,7 +520,7 @@ func interact(p) -> void:
 ## Что сейчас с местом — полной строкой (её говорит E).
 func status_line() -> String:
 	if worker <= 0:
-		var miss: String = setup_problem()
+		var miss: String = lacks()
 		var tail: String = (" А пока: %s." % miss) if miss != "" else ""
 		if joins_pool() and Workers.pool_size(self) > 0:
 			return "%s: место свободно. Работник придёт сам, когда тут появится дело, а у него самого дела не будет.%s" \
@@ -504,6 +532,8 @@ func status_line() -> String:
 		St.SLEEP:
 			return "%s %s." % [who, _sleep_text()]
 		St.REST:
+			if pail_problem() != "":
+				return "%s ждёт рыбку за смену: место вне зон копилок. Поставь копилку ближе или открой к ней проход." % who
 			return "%s ждёт рыбку за смену: положи рыбки в копилку рядом." % who
 		St.COME:
 			return "%s идёт сюда работать: на прежнем месте дела не было." % who
@@ -520,12 +550,18 @@ func state_text() -> String:
 		St.SLEEP:
 			return _sleep_text()
 		St.REST:
-			return "ждёт рыбку: наполни копилку"
+			return "ждёт рыбку: %s" % _rest_ask()
 		St.COME:
 			return "идёт сюда работать"
 	if state == St.WORK or why == Why.NONE:
 		return _work_text()
 	return _why_text()
+
+
+## Что сделать хозяину, чтобы работник получил рыбку за смену: место вне зон копилок — до
+## него должна дотянуться зона (в казне рыбки могут и быть), иначе — в казне пусто.
+func _rest_ask() -> String:
+	return pail_problem() if pail_problem() != "" else "наполни копилку"
 
 
 ## Чем занят работающий — для доски (наследник: «делает: стекло»).
@@ -545,7 +581,7 @@ func short_line() -> String:
 		St.SLEEP:
 			return "%s %s" % [who, _sleep_text()]
 		St.REST:
-			return "%s ждёт рыбку: наполни копилку" % who
+			return "%s ждёт рыбку: %s" % [who, _rest_ask()]
 		St.COME:
 			return "%s идёт сюда работать" % who
 	if state == St.WORK or why == Why.NONE:
@@ -574,7 +610,7 @@ func _why_text() -> String:
 ## « · [X] — забрать» — длину сторожит сценарий workers.
 func logic_hint() -> String:
 	if worker <= 0:
-		var miss: String = setup_problem()
+		var miss: String = lacks()
 		if miss != "":
 			return "%s: %s" % [place_name().capitalize(), miss]
 		# Работники у хозяина уже есть — свободный придёт сам; нет — нужен котик-ниндзя.
