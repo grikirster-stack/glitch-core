@@ -12,6 +12,8 @@ extends ScenarioBase
 ##  * пять экранов, с сундуком и без: значки в окне и не лежат на кнопках, ячейках, строках и
 ##    чужих подписях, свои подписи в рамках; на ПК и на телефоне лёжа строк в списке столько
 ##    же, сколько без разделов, полоса над списком стоит ровно одну; тап выбирает раздел;
+##    на ПК длинная строка обратной связи («Не хватает: … — как добыть») не обрезана и не
+##    ложится на подписи под списком;
 ##  * телефон лёжа с открытым сундуком: полоса встаёт, только пока списку остаётся две
 ##    строки, — иначе в списке все рецепты, а раздел окно помнит.
 
@@ -207,6 +209,10 @@ func _screens() -> void:
 	var seen: int = 0
 	var head: int = 0
 	var checked: int = 0
+	var toasts: int = 0
+	# Пустой рюкзак: рецепт тележки не сделать — строка обратной связи выйдет самой длинной.
+	for i in player.inv.slots.size():
+		player.inv.slots[i] = ItemStack.new()
 	for screen in SCREENS:
 		UI.touch_on = bool(screen[1])
 		UI.force_canvas = screen[0]
@@ -238,6 +244,8 @@ func _screens() -> void:
 			if lost != (0 if in_head or panel.lay() == InventoryPanel.Lay.DESK else 1):
 				fails.append("%s: разделы отняли у списка строк: %d" % [label, lost])
 			_geometry(label, with_chest, fails)
+			if not with_chest and panel.lay() == InventoryPanel.Lay.DESK:
+				toasts += await _toast_clear(label, fails)
 			checked += await _texts(label, fails)
 			# Тап (клик) по значку выбирает раздел, по «Всё» — возвращает весь список.
 			var k: int = cats.find(CraftCats.RESORT)
@@ -253,9 +261,9 @@ func _screens() -> void:
 			if UI.touch_on == (String(panel._hover_target().get("kind", "")) == "cat"):
 				fails.append("%s: подсказка значка — только под мышью" % label)
 			panel.mouse_pos = Vector2(-1, -1)
-	ok("пять экранов: значки разделов в окне, не лежат на кнопках, ячейках, строках и подписях, свои подписи в рамках, тап выбирает раздел",
-			fails.is_empty() and seen >= 8 and head == 2, "раскладок %d, в шапке %d, подписей %d; %s" % [seen, head, checked,
-			"; ".join(PackedStringArray(fails.slice(0, 4)))])
+	ok("пять экранов: значки разделов в окне, не лежат на кнопках, ячейках, строках и подписях, свои подписи в рамках, тап выбирает раздел; длинная строка обратной связи на ПК ни на что не ложится",
+			fails.is_empty() and seen >= 8 and head == 2 and toasts == 2, "раскладок %d, в шапке %d, подписей %d, строк обратной связи %d; %s" % [
+			seen, head, checked, toasts, "; ".join(PackedStringArray(fails.slice(0, 4)))])
 	await _under_chest(box)
 	UI.force_canvas = Vector2.ZERO
 	UI.touch_on = touch0
@@ -313,6 +321,36 @@ func _under_chest(box: Chest) -> void:
 			and panel.cats_on() and panel.cat == CraftCats.FARM and panel.listed().size() == farm_n,
 			"в «Хозяйстве» %d, раздел после сундука — %s" % [farm_n, String(CraftCats.NAMES[panel.cat])])
 	panel.set_cat(CraftCats.ALL)
+
+
+## ПК: клик по рецепту, который не сделать, пишет внизу окна длинную строку — «Не хватает:
+## … Бревно — сруби любое дерево.» Она не обрезана и не ложится на подписи под списком: с
+## разделами счёт строк стоял к ней вплотную, и она шла прямо по нему. Возвращает 1, если
+## строка была на экране.
+func _toast_clear(label: String, fails: Array) -> int:
+	panel.mouse_pos = Vector2(-1, -1)
+	panel._craft(DB.find_recipe_for(IDs.I.WORK_CART))
+	panel.text_audit = []
+	await _frame()
+	var entries: Array = panel.text_audit
+	panel.text_audit = null
+	var toast: Dictionary = {}
+	for e in entries:
+		if String(e["full"]) == panel.last_feedback:
+			toast = e
+	var said: String = panel.last_feedback
+	panel._toast_until = 0
+	panel.last_feedback = ""
+	if toast.is_empty() or not said.ends_with("Бревно — сруби любое дерево.") or panel.listed().size() <= panel.recipe_rows():
+		fails.append("%s: строки обратной связи нет или она не та: «%s»" % [label, said])
+		return 0
+	if String(toast["text"]) != String(toast["full"]):
+		fails.append("%s: строка обратной связи обрезана" % label)
+	for e in entries:
+		if e != toast and not String(e["tag"]).begins_with("tip") \
+				and (toast["rect"] as Rect2).intersection(e["rect"]).get_area() > 2.0:
+			fails.append("%s: строка обратной связи легла на «%s»" % [label, e["text"]])
+	return 1
 
 
 ## Значки разделов: внутри окна, не пересекаются между собой и ни с чем, что нажимается.
