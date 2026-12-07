@@ -59,6 +59,17 @@ const TIP_W: float = 360.0
 ## Одна вкладка (#170). «Исследования» убирает D2 — её уже нет.
 const TABS: Array = ["Крафт"]
 const STATIONS: Array = ["hand"]
+## Разделы рецептов (CraftCats) появляются, когда открытых рецептов больше стольких: пока их
+## мало, список виден почти целиком и выбирать не из чего.
+const CATS_FROM: int = 10
+## Значок раздела: высота на ПК и у пальца, ширина там же, зазор между значками. На ПК
+## полоса разделов (значок и шесть px под ним) — ровно как пояснение под списком, которое она
+## вытесняет: строк в списке остаётся столько же.
+const CAT_DESK: float = 28.0
+const CAT_TOUCH: float = 44.0
+const CAT_W_DESK: float = 36.0
+const CAT_W_TOUCH: float = 48.0
+const CAT_GAP: float = 4.0
 
 const C_TITLE: Color = Color(0.85, 0.93, 1.0)
 const C_HEAD: Color = Color(0.7, 0.9, 1.0)
@@ -86,6 +97,9 @@ var held: ItemStack:
 		_hand[0] = v
 var station_tab: int = 0            ## одна вкладка «Крафт» (#170)
 var scroll: int = 0
+## Выбранный раздел рецептов (CraftCats): в списке — только его рецепты. Окно его помнит, пока
+## игра открыта: закрыл и открыл рюкзак — раздел тот же.
+var cat: int = CraftCats.ALL
 ## Последняя позиция мыши в координатах панели (из _gui_input).
 var mouse_pos: Vector2 = Vector2(-1, -1)
 ## Последнее сообщение обратной связи (крафт, перекладка); его читают сценарии.
@@ -98,6 +112,15 @@ var text_audit = null
 ## не меняется, а панель перерисовывается на каждое движение мыши. Ключ сверки —
 ## размер DB.recipes (вдруг кто-то допишет рецепт на ходу).
 var _recipes_cache: Dictionary = {}     ## station -> Array
+## Разделы, что сейчас стоят над списком (пусто — разделов нет), сколько открытых рецептов в
+## каждом и рецепты выбранного раздела. Собраны по списку _cats_src для раздела _cats_cat
+## (_cats_shot — список был подставлен кадром): сменилось что-то из трёх — собираем заново.
+var _cats: Array = []
+var _cat_n: Dictionary = {}
+var _listed: Array = []
+var _cats_src: Array = []
+var _cats_cat: int = -1
+var _cats_shot: bool = false
 var _seen_inv: Inventory = null
 ## Кадр #171 подменяет список строк. Только список: без сундука, сетки и подвала.
 var _shot_rows = null
@@ -653,8 +676,14 @@ func _rec_w() -> float:
 	return _panel_size().x - _rec_x() - 16.0
 
 
-## Верх первой строки рецептов (заголовок списка — над ней).
+## Верх первой строки рецептов (заголовок списка и полоса разделов — над ней).
 func _rec_y() -> float:
+	return _rec_top() + _cat_band()
+
+
+## Где начинался бы список без полосы разделов: от этой линии считаются и его шапка, и
+## сама полоса.
+func _rec_top() -> float:
 	match lay():
 		Lay.WIDE:
 			return 76.0 if chest == null else _chest_block_end() + 36.0
@@ -671,7 +700,9 @@ func _rec_foot() -> float:
 			return 48.0
 		Lay.TALL:
 			return 100.0
-	return 102.0
+	# ПК с разделами: пояснение под списком («Руками сразу и без станка…») уступает место
+	# полосе разделов — строк в списке остаётся столько же.
+	return 102.0 - (34.0 if cats_on() else 0.0)
 
 
 ## Сколько строк рецептов видно: всё место между заголовком списка и подписями под ним.
@@ -687,6 +718,106 @@ func recipe_rows() -> int:
 ## Строка рецепта row (0…recipe_rows()-1) на экране.
 func _recipe_row_rect(row: int) -> Rect2:
 	return Rect2(_panel_pos() + Vector2(_rec_x(), _rec_y() + row * RECIPE_H), Vector2(_rec_w(), RECIPE_H - 6))
+
+
+# ---- Разделы рецептов
+
+## Разделы и рецепты выбранного — заново, только когда сменился список рецептов или раздел.
+func _cats_sync() -> void:
+	var all: Array = _recipes(String(STATIONS[station_tab]))
+	var shot: bool = _shot_rows is Array
+	# Список рецептов — один и тот же массив, пока герою не открылось новое (_check_cache).
+	if is_same(all, _cats_src) and cat == _cats_cat and shot == _cats_shot:
+		return
+	_cat_n = {CraftCats.ALL: all.size()}
+	for r in all:
+		var c: int = CraftCats.of(int(r["out"]))
+		_cat_n[c] = int(_cat_n.get(c, 0)) + 1
+	_cats = []
+	if not shot and all.size() > CATS_FROM:
+		for c in CraftCats.COUNT:
+			if int(_cat_n.get(c, 0)) > 0:
+				_cats.append(c)
+		# «Всё» и один раздел — выбирать не из чего.
+		if _cats.size() < 3:
+			_cats = []
+	# Раздел, которого среди показанных нет, выбрать нельзя. Разделов нет вовсе (рецептов
+	# мало, кадр подставил свой список) — выбранный помним: listed() отдаёт тогда все.
+	if not _cats.is_empty() and not _cats.has(cat):
+		cat = CraftCats.ALL
+	_listed = all
+	if cat != CraftCats.ALL:
+		_listed = []
+		for r in all:
+			if CraftCats.of(int(r["out"])) == cat:
+				_listed.append(r)
+	_cats_src = all
+	_cats_cat = cat
+	_cats_shot = shot
+
+
+## Есть ли над списком разделы: рецептов больше CATS_FROM, они хотя бы в двух разделах, и
+## полосе есть место (_cats_fit).
+func cats_on() -> bool:
+	_cats_sync()
+	return not _cats.is_empty() and _cats_fit()
+
+
+## Телефон лёжа с открытым сундуком: списку под сундуком едва хватает места. Полоса
+## разделов встаёт над ним, только если после неё останутся хотя бы две строки, — иначе
+## разделы спрятали бы сам список (recipe_rows). Нет полосы — в списке все рецепты, а
+## выбранный раздел окно помнит до закрытия сундука.
+func _cats_fit() -> bool:
+	if lay() != Lay.WIDE or chest == null:
+		return true
+	return _panel_size().y - _rec_top() - _rec_foot() - float(RECIPE_H) >= 2.0 * float(RECIPE_H)
+
+
+## Разделы над списком по порядку: «Всё» и те, где открыт хоть один рецепт.
+func cat_list() -> Array:
+	return _cats.duplicate() if cats_on() else []
+
+
+## Рецепты в списке на экране: все или выбранного раздела.
+func listed() -> Array:
+	return _listed if cats_on() else _cats_src
+
+
+## Выбрать раздел: список — с начала.
+func set_cat(c: int) -> void:
+	cat = c
+	scroll = 0
+	_cats_sync()
+	queue_redraw()
+
+
+## Телефон лёжа без сундука: разделы стоят в шапке окна, слева от «осмотр», и строк у списка
+## не отнимают. Иначе — полосой над списком.
+func _cats_in_head() -> bool:
+	return lay() == Lay.WIDE and chest == null
+
+
+## Высота полосы разделов над списком (0 — разделов нет или они в шапке окна). У пальца
+## она ровно в строку рецепта: список теряет одну строку, не больше.
+func _cat_band() -> float:
+	if not cats_on() or _cats_in_head():
+		return 0.0
+	return CAT_DESK + 6.0 if lay() == Lay.DESK else float(RECIPE_H)
+
+
+## Значок раздела номер k среди показанных (cat_list).
+func _cat_rect(k: int) -> Rect2:
+	var n: int = maxi(1, _cats.size())
+	if _cats_in_head():
+		# Место — от колонки рецептов до кнопки «осмотр»: на узком экране значки уже.
+		var room: float = _panel_size().x - 264.0 - 12.0 - _rec_x()
+		var w: float = clampf(floorf((room - CAT_GAP * float(n - 1)) / float(n)), 30.0, CAT_W_TOUCH)
+		return Rect2(_panel_pos() + Vector2(_rec_x() + float(k) * (w + CAT_GAP), 6.0), Vector2(w, CAT_TOUCH))
+	var desk: bool = lay() == Lay.DESK
+	var size_k: Vector2 = Vector2(CAT_W_DESK, CAT_DESK) if desk else Vector2(CAT_W_TOUCH, CAT_TOUCH)
+	# Полоса — между подписями списка и его первой строкой.
+	var y: float = _rec_y() - _cat_band() - (2.0 if desk else 6.0)
+	return Rect2(_panel_pos() + Vector2(_rec_x() + float(k) * (size_k.x + CAT_GAP), y), size_k)
 
 
 # ---------------------------------------------------------------- ПОДПИСИ
@@ -1065,20 +1196,29 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	var station: String = String(STATIONS[station_tab])
 	var rw: float = _rec_w()
 	var top: float = origin.y + _rec_y()
+	# Подписи списка стоят над полосой разделов (если она есть), строки — под ней.
+	var head: float = top - _cat_band()
 	var st: Array = _station_line(station)
 	if recipe_rows() == 0:
 		# Телефон лёжа, сундук открыт, а под ним не помещается и двух строк.
-		_text(Vector2(rx, top - 12.0), "Чтобы мастерить, закрой сундук и открой рюкзак.", rw, UI.FONT["small"], C_DIM)
+		_text(Vector2(rx, head - 12.0), "Чтобы мастерить, закрой сундук и открой рюкзак.", rw, UI.FONT["small"], C_DIM)
 		return
+	# Выбран раздел — шапка называет его: значок без подписи понятен не каждому.
+	var picked: String = " · %s" % String(CraftCats.NAMES[cat]) if cats_on() and cat != CraftCats.ALL else ""
 	if _lay == Lay.DESK:
-		_text(Vector2(rx, top - 26.0), "РЕЦЕПТЫ — руками, сразу в инвентарь", rw, UI.FONT["small"], C_HEAD)
-		_text(Vector2(rx, top - 8.0), String(st[0]), rw, UI.FONT["small"], st[1])
+		# С разделами пояснение под списком уступило место их полосе: что слиток — это две
+		# руды, договаривает шапка.
+		var plain: String = " — руками, сразу в инвентарь%s" % (". Слиток — две руды." if cats_on() else "")
+		_text(Vector2(rx, head - 26.0), "РЕЦЕПТЫ%s" % (picked if picked != "" else plain), rw, UI.FONT["small"], C_HEAD)
+		_text(Vector2(rx, head - 8.0), String(st[0]), rw, UI.FONT["small"], st[1])
 	else:
 		# Телефон и экран стоя: заголовок и подсказка — одной строкой, место — строкам.
-		var hw: float = _text(Vector2(rx, top - 12.0), "РЕЦЕПТЫ", rw, UI.FONT["small"], C_HEAD)
-		_text(Vector2(rx + hw + 10.0, top - 12.0), String(st[0]), rw - hw - 10.0, UI.FONT["small"], st[1])
+		var hw: float = _text(Vector2(rx, head - 12.0), "РЕЦЕПТЫ%s" % picked, rw, UI.FONT["small"], C_HEAD)
+		_text(Vector2(rx + hw + 10.0, head - 12.0), String(st[0]), rw - hw - 10.0, UI.FONT["small"], st[1])
+	_draw_cats()
+	_tag = "recipes"
 
-	var recipes: Array = _recipes(station)
+	var recipes: Array = listed()
 	var rows: int = recipe_rows()
 	var first: int = mini(scroll, _max_scroll())
 	var last: int = mini(recipes.size(), first + rows)
@@ -1111,9 +1251,9 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	if range_text != "":
 		y += 16
 		_text(Vector2(rx, y), range_text, rw, UI.FONT["small"], C_DIM)
-	if _shot_list_only or _lay == Lay.TALL:
+	if _shot_list_only or _lay == Lay.TALL or cats_on():
 		return
-	# Пояснение вкладки: станков больше нет (#170).
+	# Пояснение вкладки: станков больше нет (#170). С разделами его место занято их полосой.
 	var info: String = "Руками сразу и без станка. Слиток — две руды."
 	var ly: float = y + 18
 	for line in _wrap(info, rw, UI.FONT["small"], 2):
@@ -1126,8 +1266,47 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 func _foot_y() -> float:
 	var rows: int = recipe_rows()
 	if _lay == Lay.TALL:
-		rows = clampi(_recipes(String(STATIONS[station_tab])).size(), 3, rows)
+		rows = clampi(listed().size(), 3, rows)
 	return _panel_pos().y + _rec_y() + rows * RECIPE_H + 14.0
+
+
+## Разделы рецептов: «Всё» словом, остальные — значком предмета из раздела. Выбранный — как
+## нажатая вкладка.
+func _draw_cats() -> void:
+	if not cats_on():
+		return
+	_tag = "cats"
+	for k in _cats.size():
+		var c: int = int(_cats[k])
+		var r: Rect2 = _cat_rect(k)
+		var on: bool = c == cat
+		draw_rect(r, Color(0.16, 0.24, 0.34) if on else Color(0.10, 0.12, 0.16))
+		if not on and not UI.touch_on and r.has_point(mouse_pos) and held.is_empty():
+			draw_rect(r, Color(1, 1, 1, 0.06))
+		draw_rect(r, Color(0.4, 0.8, 1.0, 0.9) if on else Color(1, 1, 1, 0.2), false, 1.0)
+		if c == CraftCats.ALL:
+			var word: String = String(CraftCats.NAMES[c])
+			var ww: float = _w(word, UI.FONT["small"])
+			_text(Vector2(r.get_center().x - ww * 0.5, r.get_center().y + 5.0), word, r.size.x - 4.0, UI.FONT["small"],
+					Color(1, 1, 1) if on else Color(0.7, 0.75, 0.85), HORIZONTAL_ALIGNMENT_LEFT, r)
+		else:
+			var side: float = minf(r.size.x, r.size.y) - 8.0
+			_icon(int(CraftCats.ICONS[c]), Rect2(r.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)),
+					Color(1, 1, 1, 1.0) if on else Color(1, 1, 1, 0.8))
+	# Справа от значков — что выбрано и сколько там рецептов (под курсором — что под ним):
+	# значок без слова понятен не сразу. Не влезло — не рисуем, слово есть в шапке списка.
+	var last: Rect2 = _cat_rect(_cats.size() - 1)
+	var named: int = cat
+	if not UI.touch_on:
+		for k in _cats.size():
+			if _cat_rect(k).has_point(mouse_pos):
+				named = int(_cats[k])
+	var n: int = int(_cat_n.get(named, 0))
+	var label: String = "%s · %d" % [String(CraftCats.NAMES[named]), n]
+	var room: float = _panel_pos().x + (_panel_size().x - 264.0 - 12.0 if _cats_in_head() else _rec_x() + _rec_w()) - last.end.x - 10.0
+	if _w(label, UI.FONT["small"]) <= room:
+		_text(Vector2(last.end.x + 10.0, last.get_center().y + 5.0), label, room, UI.FONT["small"],
+				C_HEAD if named == cat else C_DIM)
 
 
 ## Строка состояния под заголовком рецептов: [текст, цвет].
@@ -1369,7 +1548,13 @@ func _hover_target() -> Dictionary:
 	for i in (TABS.size() if TABS.size() > 1 else 0):
 		if _tab_rect(i).has_point(p):
 			return {"kind": "tab", "i": i}
-	var recipes: Array = _recipes(String(STATIONS[station_tab]))
+	# Подсказка раздела — только под мышью: у пальца «курсор» остаётся на значке после тапа,
+	# и подсказка закрывала бы шапку списка; имя раздела там и так написано рядом.
+	if cats_on() and recipe_rows() > 0 and not UI.touch_on:
+		for k in _cats.size():
+			if _cat_rect(k).has_point(p):
+				return {"kind": "cat", "i": int(_cats[k])}
+	var recipes: Array = listed()
 	var first: int = mini(scroll, _max_scroll())
 	for i in range(first, mini(recipes.size(), first + recipe_rows())):
 		if _recipe_row_rect(i - first).has_point(p):
@@ -1420,6 +1605,12 @@ func _tooltip_for(t: Dictionary) -> Array:
 			out.append(_line("Закрыть инвентарь. Предмет в руке вернётся в ячейку.", C_TEXT))
 		"tab":
 			out.append(_line("Всё делается лапками: без станка, сразу в рюкзак.", C_TEXT))
+		"cat":
+			var c: int = int(t["i"])
+			var n: int = int(_cat_n.get(c, 0))
+			out.append(_line("%s: %d %s" % [String(CraftCats.NAMES[c]), n,
+					Lore._plural(n, PackedStringArray(["рецепт", "рецепта", "рецептов"]))], C_TEXT, int(CraftCats.ICONS[c])))
+			out.append(_line(String(CraftCats.ABOUT[c]), C_DIM))
 		"recipe":
 			out = _recipe_tooltip(t["rec"])
 	return out
@@ -1588,7 +1779,10 @@ func focus_recipe(item_id: int) -> void:
 			if not sub.is_empty() and list.has(sub) and _recipe_code(sub) == "ok":
 				target = sub
 				break
-	var idx: int = list.find(target)
+	# Рецепт не из выбранного раздела — показываем все: иначе подсвечивать было бы нечего.
+	if not listed().has(target):
+		set_cat(CraftCats.ALL)
+	var idx: int = listed().find(target)
 	if idx < 0:
 		return
 	scroll = clampi(idx - 1, 0, _max_scroll())
@@ -1701,7 +1895,7 @@ func _recipes(station: String) -> Array:
 
 
 func _max_scroll() -> int:
-	return maxi(0, _recipes(String(STATIONS[station_tab])).size() - maxi(1, recipe_rows()))
+	return maxi(0, listed().size() - maxi(1, recipe_rows()))
 
 
 # ---------------------------------------------------------------- КЛИКИ
@@ -1770,8 +1964,14 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 				_click_inv(i, right)
 			queue_redraw()
 			return
+	# Разделы рецептов: тап по значку — в списке только его рецепты.
+	if cats_on() and not right and recipe_rows() > 0:
+		for k in _cats.size():
+			if _cat_rect(k).has_point(pos):
+				set_cat(int(_cats[k]))
+				return
 	# Рецепты: те же строки, что нарисованы (не больше recipe_rows()).
-	var recipes: Array = _recipes(String(STATIONS[station_tab]))
+	var recipes: Array = listed()
 	var first: int = mini(scroll, _max_scroll())
 	for i in range(first, mini(recipes.size(), first + recipe_rows())):
 		if _recipe_row_rect(i - first).has_point(pos):

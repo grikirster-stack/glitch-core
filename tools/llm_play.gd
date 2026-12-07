@@ -1004,7 +1004,7 @@ func _panel_status() -> Dictionary:
 	var rows: Array = []
 	if panel != null and panel.visible:
 		panel._count_inventory()
-		var recipes: Array = panel._recipes(panel.STATIONS[panel.station_tab])
+		var recipes: Array = panel.listed()
 		var first := mini(panel.scroll, panel._max_scroll())
 		for i in range(first, mini(first + panel.recipe_rows(), recipes.size())):
 			var rec: Dictionary = recipes[i]
@@ -1013,6 +1013,16 @@ func _panel_status() -> Dictionary:
 				"click": [center.x, center.y]})
 	var out: Dictionary = {"open": panel != null and panel.visible, "recipes": rows,
 		"scroll": panel.scroll, "max_scroll": panel._max_scroll() if panel.visible else 0}
+	# Разделы рецептов над списком: какой выбран и куда кликнуть.
+	var cats: Array = []
+	if panel != null and panel.visible:
+		var shown: Array = panel.cat_list()
+		var names: Array = load("res://scripts/core/craft_cats.gd").NAMES
+		for k in shown.size():
+			var cc: Vector2 = panel.get_global_transform_with_canvas() * panel._cat_rect(k).get_center()
+			cats.append({"cat": int(shown[k]), "name": String(names[int(shown[k])]),
+				"on": int(shown[k]) == int(panel.cat), "click": [cc.x, cc.y]})
+	out["cats"] = cats
 	# Другие окна, что забирают ввод: склад (доска) и телескоп.
 	out["storage"] = ui.get("storage") != null and ui.get("storage").visible
 	if out["storage"]:

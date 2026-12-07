@@ -8,11 +8,13 @@ extends RefCounted
 ## Грузится через load(): здесь имена автозагрузок (DB, World), в --script они известны
 ## только после старта дерева.
 
-## Метки, между которыми лежат таблицы в docs/blocks.md: предметы и блоки.
+## Метки, между которыми лежат таблицы в docs/blocks.md: предметы, блоки и разделы крафта.
 const BEGIN: String = "<!-- items:begin -->"
 const END: String = "<!-- items:end -->"
 const BLOCKS_BEGIN: String = "<!-- blocks:begin -->"
 const BLOCKS_END: String = "<!-- blocks:end -->"
+const CRAFTS_BEGIN: String = "<!-- crafts:begin -->"
+const CRAFTS_END: String = "<!-- crafts:end -->"
 const DOC: String = "res://docs/blocks.md"
 
 ## Где блок встречается — то, чего в данных нет.
@@ -192,6 +194,23 @@ static func blocks_table() -> String:
 	return "\n".join(rows)
 
 
+## Таблица разделов крафта (CraftCats): значок, имя, что в разделе и его рецепты — в том же
+## порядке, в каком они стоят в окне «Рюкзак и крафт».
+static func crafts_table() -> String:
+	var rows: PackedStringArray = []
+	rows.append("| | Раздел | Что в нём | Рецептов | Рецепты |")
+	rows.append("|---|---|---|---|---|")
+	for c in range(1, CraftCats.COUNT):
+		var made: PackedStringArray = []
+		for r in DB.recipes:
+			if CraftCats.of(int(r["out"])) == c:
+				made.append(DB.item_name(int(r["out"])).to_lower())
+		rows.append("| <img src=\"%s\" width=\"32\" alt=\"\"> | %s | %s | %d | %s |" % [
+				icon_path(int(CraftCats.ICONS[c])).trim_prefix("docs/"), String(CraftCats.NAMES[c]),
+				String(CraftCats.ABOUT[c]), made.size(), ", ".join(made)])
+	return "\n".join(rows)
+
+
 ## Таблица, которая сейчас лежит в документе между метками ("" — меток нет). Переводы
 ## строк — как в игре.
 static func table_in_doc(begin: String = BEGIN, end: String = END) -> String:
@@ -205,11 +224,12 @@ static func table_in_doc(begin: String = BEGIN, end: String = END) -> String:
 	return text.substr(a + begin.length(), b - a - begin.length()).strip_edges()
 
 
-## Документ с обеими таблицами из игры ("" — в тексте нет меток).
+## Документ со всеми таблицами из игры ("" — в тексте нет меток).
 static func rebuilt(text: String) -> String:
 	var nl: String = "\r\n" if text.contains("\r\n") else "\n"
 	var out: String = text
-	for part in [[BEGIN, END, table()], [BLOCKS_BEGIN, BLOCKS_END, blocks_table()]]:
+	for part in [[BEGIN, END, table()], [BLOCKS_BEGIN, BLOCKS_END, blocks_table()],
+			[CRAFTS_BEGIN, CRAFTS_END, crafts_table()]]:
 		var a: int = out.find(String(part[0]))
 		var b: int = out.find(String(part[1]))
 		if a < 0 or b < a:
@@ -244,6 +264,20 @@ static func problems() -> Array:
 		if not live_items().has(int(id)):
 			out.append("%s: описание у снятого или несуществующего предмета" % DB.item_name(int(id)))
 	out.append_array(howto_problems())
+	out.append_array(craft_problems())
+	return out
+
+
+## Что не так с разделами крафта (CraftCats): рецепт без раздела молча осел бы в «Основе»,
+## а запись без рецепта — мёртвая строка таблицы.
+static func craft_problems() -> Array:
+	var out: Array = []
+	for r in DB.recipes:
+		if not CraftCats.known(int(r["out"])):
+			out.append("%s: рецепт не записан в раздел крафта (CraftCats.OF)" % DB.item_name(int(r["out"])))
+	for id in CraftCats.OF.keys():
+		if DB.find_recipe_for(int(id)).is_empty():
+			out.append("%s: записан в раздел крафта, а рецепта нет" % DB.item_name(int(id)))
 	return out
 
 

@@ -1,0 +1,62 @@
+class_name CraftCats
+extends RefCounted
+## Разделы списка рецептов в окне «Рюкзак и крафт». Рецептов больше шестидесяти, а в окне
+## видно семь-восемь строк: «список крафта очень длинный, надо сделать категории, чтоб иметь
+## быстрый доступ» (владелец, декабрь 2026). Раздел — по тому, для чего вещь, а не из чего
+## она сделана. Рецепт записывают сюда руками (OF): сценарий craft_cats роняет прогон, если
+## новому рецепту раздел не дали, — иначе он молча осел бы в «Основе».
+
+enum { ALL, BASE, BEAMS, LOGIC, FARM, WORM, RESORT }
+const COUNT: int = 7
+## Короткие имена: шапка списка («РЕЦЕПТЫ · Хозяйство») и подсказка значка.
+const NAMES: Array[String] = ["Всё", "Основа", "Лучи", "Логика", "Хозяйство", "Червь", "Курорт"]
+## Что лежит в разделе — вторая строка подсказки значка.
+const ABOUT: Array[String] = [
+	"Все рецепты подряд",
+	"Слитки, стекло, сундук, стены, двери — с чего всё начинается",
+	"Горелка и всё, что ведёт, красит и ловит её луч",
+	"Огонёк, рычаги, датчики и блоки, которые думают",
+	"Места для работников, копилка, прилавок, удочка и почта",
+	"Нора, кормушка, ящик запроса и снаряжение червя",
+	"Снег, санки и лыжи, канатка, табло и прокат",
+]
+## Значок раздела — предмет из него (у «Всё» значка нет: там слово).
+const ICONS: Array[int] = [IDs.I.NONE, IDs.I.CHEST, IDs.I.BURNER, IDs.I.LEVER, IDs.I.WORK_BASKET,
+		IDs.I.WORM_BURROW, IDs.I.SKIS]
+
+## Предмет, который делает рецепт, → раздел.
+const OF: Dictionary = {
+	IDs.I.COPPER_INGOT: BASE, IDs.I.IRON_INGOT: BASE, IDs.I.GLASS: BASE, IDs.I.PANEL: BASE,
+	IDs.I.LAMP: BASE, IDs.I.CHEST: BASE, IDs.I.STORAGE: BASE, IDs.I.DOOR: BASE, IDs.I.SHEATH: BASE,
+	IDs.I.STEEL_WALL: BASE, IDs.I.VENT_GRATE: BASE, IDs.I.CAT_BED: BASE, IDs.I.FIREWORK: BASE,
+
+	IDs.I.BURNER: BEAMS, IDs.I.MIRROR: BEAMS, IDs.I.MIXER: BEAMS, IDs.I.PRISM: BEAMS,
+	IDs.I.COLLECTOR: BEAMS, IDs.I.ACCUMULATOR: BEAMS, IDs.I.PHAROS: BEAMS, IDs.I.LENS: BEAMS,
+	IDs.I.RAINBOW_CORE: BEAMS, IDs.I.SIREN: BEAMS, IDs.I.SPORE_BED: BEAMS, IDs.I.PRESS: BEAMS,
+
+	IDs.I.EMBER: LOGIC, IDs.I.COLOR_GLASS: LOGIC, IDs.I.SHUTTER: LOGIC, IDs.I.LEVER: LOGIC,
+	IDs.I.BUTTON: LOGIC, IDs.I.LIGHT_DOOR: LOGIC, IDs.I.PLATE: LOGIC, IDs.I.SENSOR: LOGIC,
+	IDs.I.SIGNAL_LAMP: LOGIC, IDs.I.PIANO: LOGIC, IDs.I.LAUNCHER: LOGIC, IDs.I.LATCH: LOGIC,
+	IDs.I.DELAY: LOGIC, IDs.I.BLINKER: LOGIC, IDs.I.DISPENSER: LOGIC, IDs.I.NEURON: LOGIC,
+
+	IDs.I.WORK_BASKET: FARM, IDs.I.WORK_CART: FARM, IDs.I.FISH_PAIL: FARM, IDs.I.WORKBENCH: FARM,
+	IDs.I.GUARD_POST: FARM, IDs.I.STALL: FARM, IDs.I.WORK_ROD: FARM, IDs.I.BUCKET: FARM,
+	IDs.I.RAIN_BARREL: FARM, IDs.I.MAIL_PAD: FARM,
+
+	IDs.I.WORM_BURROW: WORM, IDs.I.WORM_FEEDER: WORM, IDs.I.REQUEST_BOX: WORM, IDs.I.WORM_TOOTH: WORM,
+	IDs.I.WORM_DRILL: WORM,
+
+	IDs.I.SHAPER: RESORT, IDs.I.SLED: RESORT, IDs.I.SKIS: RESORT, IDs.I.SNOWBOARD: RESORT,
+	IDs.I.ICE: RESORT, IDs.I.PYLON: RESORT, IDs.I.CABLE: RESORT, IDs.I.GONDOLA: RESORT,
+	IDs.I.SCOREBOARD: RESORT, IDs.I.SKI_RENTAL: RESORT,
+}
+
+
+## Раздел рецепта, который делает предмет item. Незаписанный — «Основа» (и провал craft_cats).
+static func of(item: int) -> int:
+	return int(OF.get(item, BASE))
+
+
+## Записан ли предмет в раздел.
+static func known(item: int) -> bool:
+	return OF.has(item)
