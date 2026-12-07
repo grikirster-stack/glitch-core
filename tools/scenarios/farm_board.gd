@@ -212,6 +212,13 @@ func _buildings() -> void:
 			and String(ready["text"]) == "Бревно × 30 — уже в сундуке" and String(ready["num"]) == "4 рыбки"
 			and int(todo["mark"]) == FarmBoard.Mark.IDLE and String(todo["text"]).ends_with("положи в сундук")
 			and String(todo["num"]) == "5 рыбок ▲" and String(cheap["num"]) == "3 рыбки ▼", "%s | %s" % [str(ready), str(todo)])
+	# Товар есть в сундуках хозяйства, но далеко от площадки: доска зовёт донести, без «?».
+	pad.orders[1][4] = MailPad.OF_UP | MailPad.OF_STOCK
+	var stocked: Dictionary = _line("ПОЧТА", String(Mail.TO[Biomes.HELL]))
+	ok("товар заказа лежит в хозяйстве далеко от ракеты — «донеси к ракете», значок прежний",
+			String(stocked["text"]) == "Фонарь × 7 — есть в сундуках хозяйства: донеси к ракете"
+			and int(stocked["mark"]) == FarmBoard.Mark.IDLE and String(stocked["num"]) == "5 рыбок ▲", str(stocked))
+	pad.orders[1][4] = MailPad.OF_UP
 	pad.away = true
 	ok("ракета в пути — огонёк", int(_line("ПОЧТА", "Ракета")["mark"]) == FarmBoard.Mark.OK
 			and String(_line("ПОЧТА", "Ракета")["text"]).begins_with("в пути"))

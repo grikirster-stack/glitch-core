@@ -14,10 +14,12 @@ enum Why { READY, NO_CHEST, SPARE, NOBODY }
 const NET_HEAD: int = 4
 const NET_ORDER: int = 6
 const NET_TAIL: int = NET_HEAD + NET_ORDER * Balance.MAIL_ORDERS
-## Флаги заказа по сети: товар уже лежит в сундуке, цена выше или ниже обычной.
+## Флаги заказа по сети: товар уже лежит в сундуке, цена выше или ниже обычной; товара хватает
+## в сундуках хозяйства, но они дальше WORK_CHEST_CELLS клеток — его нужно только донести.
 const OF_READY: int = 1
 const OF_UP: int = 2
 const OF_DOWN: int = 4
+const OF_STOCK: int = 8
 const ROW_H: float = 18.0
 const BOARD_W: float = 78.0
 
@@ -55,6 +57,12 @@ var _fly_t: float = 0.0
 var _fly_up: bool = true
 var _tell_i: int = 0
 var _pail_t: int = 0
+## Была ли доска заказов видна герою этого экрана в прошлом кадре (_board_shown).
+var _board_near: bool = false
+## Хост: сколько заказанного лежит в сундуках хозяйства вокруг ({предмет: сколько}) и через
+## сколько тактов пересчитать (раз в две секунды: перебор построек мира — не для каждого такта).
+var _stock: Dictionary = {}
+var _stock_t: int = 0
 
 
 func _init() -> void:
@@ -140,6 +148,13 @@ func _process(delta: float) -> void:
 	if _fly_t > 0.0:
 		_fly_t = maxf(0.0, _fly_t - delta / Balance.MAIL_FLY_TIME)
 		queue_redraw()
+	# Доску заказов видно только вблизи: герой подошёл или отошёл — перерисовать. Раньше она
+	# появлялась, только если площадка менялась, пока герой стоял рядом: пришёл издалека —
+	# доски нет, а клавиша «E» висит над пустым местом, где ей положено быть.
+	var near: bool = _board_shown()
+	if near != _board_near:
+		_board_near = near
+		queue_redraw()
 	if not Net.is_authority() or _destroyed:
 		return
 	_slow_t -= delta
@@ -176,14 +191,52 @@ func _refresh() -> void:
 	till = int(st["till"])
 	orders = []
 	if why != Why.SPARE:
-		var ok: Array = Mail.ready(st["orders"], chests)
-		for i in (st["orders"] as Array).size():
-			var o: Array = st["orders"][i]
-			var m: float = Mail.demand(st, int(o[1]))
+		var list: Array = st["orders"]
+		var ok: Array = Mail.ready(list, chests)
+		_stock_t -= 1
+		if _stock_t <= 0:
+			_stock_t = 4
+			_stock = _farm_stock(list)
+		# Запас делится по порядку заказов, как в Mail.ready; уголь на старт — в запасе.
+		var spent: Dictionary = {IDs.I.COAL: Balance.MAIL_FUEL}
+		for i in list.size():
+			var o: Array = list[i]
+			var id: int = int(o[1])
+			var m: float = Mail.demand(st, id)
 			var flags: int = (OF_READY if bool(ok[i]) else 0) | (OF_UP if m > 1.05 else 0) | (OF_DOWN if m < 0.95 else 0)
-			orders.append([String(o[0]), int(o[1]), int(o[2]), Mail.payout(int(o[3]), m), flags])
+			# Заказ не готов, а товара в сундуках хозяйства хватает: его нужно только донести.
+			# Раньше доска писала «положи в сундук», и 70 углей этажом выше лежали без дела, пока
+			# края два дня ждали двадцать (плейтест башни, декабрь 2026).
+			if int(_stock.get(id, 0)) - int(spent.get(id, 0)) >= int(o[2]):
+				spent[id] = int(spent.get(id, 0)) + int(o[2])
+				if not bool(ok[i]):
+					flags |= OF_STOCK
+			orders.append([String(o[0]), id, int(o[2]), Mail.payout(int(o[3]), m), flags])
 	if was != [why, away, till, orders.hash()]:
 		queue_redraw()
+
+
+## Сколько заказанного лежит в сундуках хозяйства вокруг площадки: {предмет: сколько}. Свои и
+## ничьи сундуки и ящики запроса не дальше MAIL_STOCK_CELLS клеток — и те, что рядом с
+## площадкой, тоже; тайники руин (permanent) и чужие сундуки — не запас хозяина.
+func _farm_stock(list: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for o in list:
+		out[int(o[1])] = 0
+	if out.is_empty():
+		return out
+	var reach: int = Balance.MAIL_STOCK_CELLS
+	for m in World.machines.values():
+		if not (m is Chest) or not is_instance_valid(m) or m.is_queued_for_deletion() or bool(m.permanent):
+			continue
+		var chest: Chest = m
+		var dc: Vector2i = chest.cell - cell
+		if absi(dc.x) > reach or absi(dc.y) > reach or not chest.owned_by(owner_uid):
+			continue
+		for s in chest.slots:
+			if not s.is_empty() and out.has(int(s.id)):
+				out[int(s.id)] = int(out[int(s.id)]) + int(s.count)
+	return out
 
 
 ## Что случилось на рассвете — анимация, звук и строка хозяину.
@@ -271,7 +324,11 @@ func touch_busy() -> bool:
 func info_lines() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	for o in orders:
-		var where: String = "уже лежит в сундуке рядом" if (int(o[4]) & OF_READY) != 0 else "положи в сундук рядом"
+		var where: String = "положи в сундук рядом"
+		if (int(o[4]) & OF_READY) != 0:
+			where = "уже лежит в сундуке рядом"
+		elif (int(o[4]) & OF_STOCK) != 0:
+			where = "есть в твоих сундуках, но дальше %d клеток от площадки: донеси" % Balance.WORK_CHEST_CELLS
 		var trend: String = ""
 		if (int(o[4]) & OF_UP) != 0:
 			trend = " Давно не возили — платят больше."
@@ -405,8 +462,9 @@ func _draw_rocket(base: Vector2, flame: bool) -> void:
 		draw_rect(Rect2(x - 1.0, y, 2.0, f + 2.0), C_HAZARD_Y)
 
 
-## Доска заказов над ракетой: кружок края, товар и сколько, рыбка и цена; галочка — товар
-## уже в сундуке; цена зелёная — платят больше обычного, красная — меньше.
+## Доска заказов над ракетой: кружок края, товар и сколько, рыбка и цена; зелёная строка —
+## товар уже в сундуке, жёлтая — он есть в хозяйстве, но далеко от площадки; цена зелёная —
+## платят больше обычного, красная — меньше.
 func _draw_board() -> void:
 	var n: int = orders.size()
 	var h: float = ROW_H * float(n) + 4.0
@@ -422,6 +480,9 @@ func _draw_board() -> void:
 		var ready: bool = (int(o[4]) & OF_READY) != 0
 		if ready:
 			draw_rect(Rect2(x0 + 1.0, y, BOARD_W - 2.0, ROW_H - 1.0), Color(C_OK, 0.22))
+		elif (int(o[4]) & OF_STOCK) != 0:
+			# Товар в хозяйстве есть, осталось донести: строка жёлтая.
+			draw_rect(Rect2(x0 + 1.0, y, BOARD_W - 2.0, ROW_H - 1.0), Color(C_GOLD, 0.3))
 		draw_rect(Rect2(x0 + 3.0, y + 5.0, 6.0, 6.0), C_OUT)
 		draw_rect(Rect2(x0 + 4.0, y + 6.0, 4.0, 4.0), Biomes.COLORS.get(String(o[0]), Color.WHITE))
 		var tex: Texture2D = DB.item_texture(int(o[1]))
@@ -479,7 +540,7 @@ func net_state() -> PackedByteArray:
 		b.encode_u16(p + 1, int(row[1]))
 		b[p + 3] = clampi(int(row[2]), 0, 255)
 		b[p + 4] = clampi(int(row[3]), 0, 255)
-		b[p + 5] = int(row[4]) & 7
+		b[p + 5] = int(row[4]) & 15
 	return b
 
 
