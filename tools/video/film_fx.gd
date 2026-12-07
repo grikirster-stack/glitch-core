@@ -44,6 +44,9 @@ var sprites: Dictionary[String, ExperimentSprite] = {}
 ## Табло из клеток (#609): разряды числа, таблица истинности, значения переменных, ряд ячеек памяти.
 ## В игре нет таблиц и крупных чисел в кадре — их ведёт режиссёр.
 var boards: Dictionary[String, Board] = {}
+## Круги множеств (#613): какие сундуки найдёт запрос с «И», «ИЛИ» и «НЕ». Поиска в игре нет —
+## круги и заливку ведёт режиссёр.
+var venns: Dictionary[String, VennFigure] = {}
 ## Свой WorldFX вне дерева: он хранит и старит только съёмочные дуги.
 ## Их рисует film_fx своей пиксельной кистью на материале свечения.
 var _arc_fx: Node
@@ -385,6 +388,8 @@ func _halo_on() -> bool:
 
 ## Подписи: [{"at": [клетка x, клетка y] (дробные — от угла клетки), "text": "…", "color": "#hex"}].
 ## Пустой список — убрать все.
+## "items": [номер предмета, …] — ярлык с иконками предметов игры (как в рюкзаке): at — середина нижнего
+## края ярлыка, text встаёт справа от иконок.
 ## Та же подпись на том же месте не проявляется заново: смена одной подписи не заставляет мигать остальные.
 func set_tags(list: Array) -> void:
 	var old: Array = tags
@@ -393,12 +398,17 @@ func set_tags(list: Array) -> void:
 		var at: Array = e.get("at", [0, 0])
 		var spot := Vector2(float(at[0]) * 16.0, float(at[1]) * 16.0)
 		var txt := String(e.get("text", ""))
+		var items: Array[int] = []
+		if e.get("items") is Array:
+			for item in e["items"]:
+				items.append(int(item))
 		var age := 0.0
 		for o in old:
-			if String(o["text"]) == txt and (o["at"] as Vector2).is_equal_approx(spot):
+			if String(o["text"]) == txt and (o["at"] as Vector2).is_equal_approx(spot) and o["items"] == items:
 				age = float(o["t"])
 				break
-		tags.append({"at": spot, "text": txt, "color": Color(String(e.get("color", "#FFFFFF"))), "t": age})
+		tags.append({"at": spot, "text": txt, "color": Color(String(e.get("color", "#FFFFFF"))), "t": age,
+				"items": items})
 
 
 ## Подписи для статуса харнесса: текст, место в клетках и видимость 0…1.
@@ -406,8 +416,11 @@ func tags_state() -> Array:
 	var out: Array = []
 	for g in tags:
 		var spot: Vector2 = g["at"]
-		out.append({"text": String(g["text"]), "at": [snappedf(spot.x / 16.0, 0.01), snappedf(spot.y / 16.0, 0.01)],
-				"alpha": snappedf(clampf(float(g["t"]) / 0.4, 0.0, 1.0), 0.01)})
+		var row := {"text": String(g["text"]), "at": [snappedf(spot.x / 16.0, 0.01), snappedf(spot.y / 16.0, 0.01)],
+				"alpha": snappedf(clampf(float(g["t"]) / 0.4, 0.0, 1.0), 0.01)}
+		if not (g["items"] as Array).is_empty():
+			row["items"] = g["items"]
+		out.append(row)
 	return out
 
 
@@ -438,6 +451,36 @@ func boards_state() -> Dictionary:
 	var out := {}
 	for id in boards:
 		out[id] = boards[id].state()
+	return out
+
+
+## Круги множеств (#613): список {id, at: [x, y], r, gap, n, circles: [[x, y, r], …], show, mode, regions, labels,
+## title, font, colors, fill, alpha, dim, box: [x0, y0, x1, y1], frame, draw, fade} или false — убрать все. Запись с тем же id меняет
+## фигуру, а не создаёт вторую; {"id": …, "remove": true} убирает одну, не трогая остальные.
+func set_venns(list) -> void:
+	if (list is bool and not list) or (list is Array and list.is_empty()):
+		venns.clear()
+		return
+	if not list is Array:
+		return
+	for entry in list:
+		if not entry is Dictionary:
+			continue
+		var id := String(entry.get("id", "venn"))
+		if bool(entry.get("remove", false)):
+			venns.erase(id)
+			continue
+		var figure: VennFigure = venns.get(id)
+		if figure == null:
+			figure = VennFigure.new()
+			venns[id] = figure
+		figure.configure(entry)
+
+
+func venns_state() -> Dictionary:
+	var out := {}
+	for id in venns:
+		out[id] = venns[id].state()
 	return out
 
 
@@ -549,6 +592,8 @@ func _physics_process(delta: float) -> void:
 		sprites[id].advance(delta)
 	for id in boards:
 		boards[id].advance(delta)
+	for id in venns:
+		venns[id].advance(delta)
 
 
 func set_sprites(list) -> void:
@@ -743,6 +788,9 @@ func _anchor(who: String) -> Vector2:
 
 func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
+	# Круги множеств — под подписями, табло и облачками.
+	for id in venns:
+		_draw_venn(font, venns[id])
 	if _arc_fx != null and not _arc_fx.arcs.is_empty():
 		var cv := PixelCanvas.live(self)
 		for bolt in _arc_fx.arcs:
@@ -762,6 +810,9 @@ func _draw() -> void:
 		_draw_dots(dots[id])
 	for g in tags:
 		var a: float = clampf(float(g["t"]) / 0.4, 0.0, 1.0)
+		if not (g["items"] as Array).is_empty():
+			_draw_item_tag(font, g, a)
+			continue
 		var txt: String = String(g["text"])
 		var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE).x
 		var p: Vector2 = Vector2(g["at"]) - global_position - Vector2(tw * 0.5, 0.0)
@@ -841,6 +892,122 @@ func _frame_rect(rect: Rect2, color: Color, thick: float = 1.0) -> void:
 	draw_rect(Rect2(rect.position.x, rect.end.y - thick, rect.size.x, thick), color)
 	draw_rect(Rect2(rect.position, Vector2(thick, rect.size.y)), color)
 	draw_rect(Rect2(rect.end.x - thick, rect.position.y, thick, rect.size.y), color)
+
+
+## Ярлык с иконками предметов игры (те же, что в рюкзаке): at — середина нижнего края, текст — справа от иконок.
+func _draw_item_tag(font: Font, g: Dictionary, a: float) -> void:
+	var db: Node = get_node_or_null("/root/DB")
+	if db == null:
+		return
+	var icons: Array = g["items"]
+	var txt: String = String(g["text"])
+	var text_w: float = 0.0
+	if txt != "":
+		text_w = roundf(font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE).x) + 3.0
+	var width: float = 16.0 * icons.size() + text_w
+	var corner: Vector2 = (Vector2(g["at"]) - global_position - Vector2(width * 0.5, 16.0)).round()
+	draw_rect(Rect2(corner - Vector2.ONE, Vector2(width + 2.0, 18.0)), Color(0.08, 0.07, 0.1, 0.78 * a))
+	for i in icons.size():
+		draw_texture(db.call("item_texture", int(icons[i])), corner + Vector2(16.0 * i, 0.0), Color(1.0, 1.0, 1.0, a))
+	if txt != "":
+		draw_string(font, corner + Vector2(16.0 * icons.size() + 2.0, 11.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				TAG_SIZE, Color(Color(g["color"]), a))
+
+
+## Круги множеств (#613). Рисунок — пиксельный, в размерах мира. Заливка идёт построчно: каждая область
+## красится один раз, и полупрозрачные слои не складываются на пересечении. Контур — точками по окружности.
+func _draw_venn(font: Font, v: VennFigure) -> void:
+	var shift: Vector2 = global_position.round()
+	var spots: Array[Vector2] = v.centers()
+	var rect: Rect2 = v.bounds()
+	var note: Color = VennFigure.NOTE
+	var top: int = floori(rect.position.y)
+	var bottom: int = ceili(rect.end.y)
+	var crown: float = INF
+	for i in v.count:
+		top = mini(top, floori(spots[i].y - v.reach(i)))
+		bottom = maxi(bottom, ceili(spots[i].y + v.reach(i)))
+		crown = minf(crown, spots[i].y - v.reach(i) - shift.y)
+	# Тень на невыбранном появляется вместе с заливкой: найденное остаётся светлым.
+	var shade: float = v.dim * v.peak()
+	for y in range(top, bottom):
+		var line: float = float(y) + 0.5
+		var cuts: Array[float] = [roundf(rect.position.x), roundf(rect.end.x)]
+		var spans: Array[Vector2] = []
+		for i in v.count:
+			var reach: float = v.reach(i) * v.reach(i) - (line - spots[i].y) * (line - spots[i].y)
+			if not v.shown[i] or reach <= 0.0:
+				spans.append(Vector2(INF, -INF))
+				continue
+			var half: float = sqrt(reach)
+			var span: Vector2 = Vector2(ceilf(spots[i].x - half - 0.5), floorf(spots[i].x + half - 0.5) + 1.0)
+			spans.append(span)
+			cuts.append(span.x)
+			cuts.append(span.y)
+		cuts.sort()
+		for k in cuts.size() - 1:
+			if cuts[k + 1] <= cuts[k]:
+				continue
+			var mid: float = (cuts[k] + cuts[k + 1]) * 0.5
+			var mask: int = 0
+			for i in v.count:
+				if mid >= spans[i].x and mid < spans[i].y:
+					mask |= 1 << i
+			# Область «снаружи» кончается у рамки.
+			if mask == 0 and not rect.has_point(Vector2(mid, line)):
+				continue
+			var level: float = v.level[mask]
+			var strip: Rect2 = Rect2(cuts[k] - shift.x, float(y) - shift.y, cuts[k + 1] - cuts[k], 1.0)
+			if level > 0.0:
+				draw_rect(strip, Color(v.fill, v.alpha * level))
+			if shade * (1.0 - level) > 0.0:
+				draw_rect(strip, Color(0.08, 0.07, 0.1, shade * (1.0 - level)))
+	var frame_k: float = 1.0 if v.frame else v.level[0]
+	if frame_k > 0.0:
+		var border: Rect2 = Rect2(rect.position.round() - shift, rect.size.round())
+		_frame_rect(border.grow(1.0), Color(C_EDGE, frame_k))
+		_frame_rect(border, Color(note, frame_k))
+	# Сначала тёмная подложка всех кругов, потом цветные линии: круги не перечёркивают друг друга.
+	for layer in 2:
+		var dot: float = 4.0 if layer == 0 else 2.0
+		for i in v.count:
+			if not v.shown[i]:
+				continue
+			var steps: int = maxi(12, ceili(TAU * v.reach(i)))
+			var color: Color = C_EDGE if layer == 0 else v.colors[i]
+			for k in roundi(v.drawn[i] * steps):
+				var angle: float = TAU * float(k) / float(steps) - PI * 0.5
+				var p: Vector2 = (spots[i] - shift + Vector2(cos(angle), sin(angle)) * v.reach(i)).round()
+				draw_rect(Rect2(p - Vector2(dot, dot) * 0.5, Vector2(dot, dot)), color)
+	var head: float = crown - 5.0
+	for i in mini(v.count, v.labels.size()):
+		if not v.shown[i] or v.labels[i] == "":
+			continue
+		var center: Vector2 = spots[i] - shift
+		var seen: float = clampf(v.drawn[i] * 2.0, 0.0, 1.0)
+		var lined: bool = v.spots.is_empty()   # круги расставлены самим рисунком: два рядом или три треугольником
+		if lined and v.count == 3 and i == 2:
+			_plate(font, Vector2(center.x, center.y + v.reach(i) + 4.0 + TAG_SIZE), v.labels[i], v.colors[i], seen)
+			continue
+		# Подписи двух верхних кругов расходятся в стороны, чтобы не лечь друг на друга.
+		var lean: float = (-0.4 if i == 0 else 0.4) * v.reach(i) if lined and v.count > 1 else 0.0
+		_plate(font, Vector2(center.x + lean, center.y - v.reach(i) - 5.0), v.labels[i], v.colors[i], seen)
+		head = minf(head, center.y - v.reach(i) - 10.0 - TAG_SIZE)
+	if v.title == "":
+		return
+	# Запрос — над подписями кругов и над рамкой, по её середине: одна плашка, куски своего цвета идут подряд.
+	head = minf(head, rect.position.y - shift.y - 5.0)
+	var shown: float = clampf(v.title_age / 0.25, 0.0, 1.0)
+	var width: float = 0.0
+	for part in v.title_parts:
+		width += font.get_string_size(String(part[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, v.font_size).x
+	var pen: Vector2 = Vector2(roundf(rect.get_center().x - shift.x - width * 0.5), roundf(head))
+	draw_rect(Rect2(pen.x - 3.0, pen.y - v.font_size, roundf(width) + 6.0, v.font_size + 3.0),
+			Color(0.08, 0.07, 0.1, 0.85 * shown))
+	for part in v.title_parts:
+		var piece: String = String(part[0])
+		draw_string(font, pen, piece, HORIZONTAL_ALIGNMENT_LEFT, -1, v.font_size, Color(part[1] as Color, shown))
+		pen.x += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, v.font_size).x
 
 
 ## Табло (#609). Рисунок — пиксельный, в размерах мира: клетка мира — 16 px, клетка табло — Board.cell.
@@ -1294,6 +1461,280 @@ class Board:
 				"mark": _pairs(mark), "dim": _pairs(dim), "strike": strike, "ink": inks, "row": row, "col": col,
 				"tone": tone, "font": font_size, "changed": pairs, "shown": snappedf(shown(), 0.01),
 				"rect": [at.x, at.y, at.x + cols * cell.x, at.y + rows.size() * cell.y]}
+
+
+## Круги множеств: один, два или три круга. Область — часть рисунка, лежащая ровно в данных кругах:
+## «a» — только в первом, «ab» — в первом и втором сразу, «out» — вне всех кругов, но внутри рамки.
+## Часы — игровые секунды: по ним обводится новый круг и меняется заливка.
+class VennFigure:
+	const LETTERS := "abc"
+	const MODES: Array[String] = ["none", "a", "b", "c", "and", "or", "xor", "not_a", "not_b", "not_c", "all"]
+	const TINTS: Array[Color] = [Color("#8CD3FF"), Color("#FFB07A"), Color("#B9F27C")]
+	const NOTE := Color("#FFE6A8")
+	const MARGIN := 16.0          # поле рамки вокруг кругов, px: в нём — подписи кругов
+	var at := Vector2.ZERO        # центр фигуры, px мира
+	var radius := 40.0
+	var gap := 48.0               # расстояние между центрами кругов
+	var count := 2
+	var spots: Array[Vector2] = []  # свои центры кругов, px мира; пусто — круги расставляет рисунок вокруг at
+	var radii: Array[float] = []    # и свои радиусы
+	var box := Rect2()            # рамка «всего», px мира; пустая — по кругам с полем
+	var frame := false            # рамка видна всегда, а не только вместе с заливкой снаружи кругов
+	var mode := "none"
+	var lit: Array[bool] = []     # какие области залиты; индекс — маска кругов, бит 0 — первый круг
+	var level: Array[float] = []  # заливка области сейчас, 0…1
+	var shown: Array[bool] = []   # какие круги нарисованы
+	var drawn: Array[float] = []  # какая доля контура круга уже обведена
+	var colors: Array[Color] = []
+	var fill := Color("#FFE66E")
+	var alpha := 0.45
+	var dim := 0.0                # тень на невыбранном, 0…0,9: найденное остаётся светлым
+	var fade := 0.4               # за сколько секунд меняется заливка
+	var sweep := 0.6              # за сколько секунд обводится круг
+	var labels: Array[String] = []
+	var title := ""               # запрос над кругами целиком
+	var title_parts: Array = []   # он же по кускам: [текст, цвет]
+	var title_age := 0.0
+	var font_size := 7
+
+	func _init() -> void:
+		_resize(2)
+
+	func _resize(n: int) -> void:
+		count = clampi(n, 1, 3)
+		spots.clear()
+		radii.clear()
+		lit.resize(1 << count)
+		level.resize(1 << count)
+		level.fill(0.0)
+		shown.resize(count)
+		shown.fill(true)
+		drawn.resize(count)
+		drawn.fill(0.0)
+		colors.assign(TINTS.slice(0, count))
+		_light()
+
+	## Центры кругов, px мира: свои или по умолчанию — два стоят рядом, три — треугольником, третий внизу.
+	func centers() -> Array[Vector2]:
+		var out: Array[Vector2] = [at]
+		var half := Vector2(gap * 0.5, 0.0)
+		if spots.size() == count:
+			out.assign(spots)
+		elif count == 2:
+			out = [at - half, at + half]
+		elif count == 3:
+			var rise := gap * sqrt(3.0) * 0.5
+			out = [at - half - Vector2(0.0, rise / 3.0), at + half - Vector2(0.0, rise / 3.0),
+					at + Vector2(0.0, rise * 2.0 / 3.0)]
+		return out
+
+	## Радиус круга, px.
+	func reach(i: int) -> float:
+		return radii[i] if radii.size() == count else radius
+
+	## Самая яркая заливка сейчас, 0…1.
+	func peak() -> float:
+		var out := 0.0
+		for value in level:
+			out = maxf(out, value)
+		return out
+
+	## Рамка «всего», px мира: заданная или по кругам с полем.
+	func bounds() -> Rect2:
+		if box.has_area():
+			return box
+		var points := centers()
+		var rect := Rect2(points[0], Vector2.ZERO)
+		for i in count:
+			rect = rect.merge(Rect2(points[i] - Vector2.ONE * reach(i), Vector2.ONE * reach(i) * 2.0))
+		return rect.grow(MARGIN)
+
+	static func region_name(mask: int) -> String:
+		if mask == 0:
+			return "out"
+		var out := ""
+		for i in LETTERS.length():
+			if (mask & (1 << i)) != 0:
+				out += LETTERS[i]
+		return out
+
+	## Маска области по имени: «ab» — 3, «out» — 0; такого круга нет — −1.
+	func _mask_of(region: String) -> int:
+		if region == "out":
+			return 0
+		var mask := 0
+		for letter in region:
+			var i := LETTERS.find(letter)
+			if i < 0 or i >= count:
+				return -1
+			mask |= 1 << i
+		return mask if mask != 0 else -1
+
+	## Заливает ли режим область mask. Считаются только нарисованные круги: области убранного круга нет.
+	## «Исключающее ИЛИ» — нечётное число кругов.
+	func _wanted(mask: int) -> bool:
+		var whole := 0
+		for i in count:
+			if shown[i]:
+				whole |= 1 << i
+		if (mask & ~whole) != 0:
+			return false
+		match mode:
+			"a":
+				return (mask & 1) != 0
+			"b":
+				return (mask & 2) != 0
+			"c":
+				return (mask & 4) != 0
+			"and":
+				return mask == whole and whole != 0
+			"or":
+				return mask != 0
+			"xor":
+				return ((mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1)) % 2 == 1
+			"not_a":
+				return (mask & 1) == 0
+			"not_b":
+				return (mask & 2) == 0
+			"not_c":
+				return (mask & 4) == 0
+			"all":
+				return true
+		return false
+
+	func _light() -> void:
+		if mode == "regions":
+			return
+		for mask in lit.size():
+			lit[mask] = _wanted(mask)
+
+	## Какие круги на рисунке: строка букв («ab») или true/false для всех. Новый круг обводится заново.
+	func _show(value) -> void:
+		for i in count:
+			var on := true
+			if value is String:
+				on = (value as String).contains(LETTERS[i])
+			elif value is bool:
+				on = value
+			if on and not shown[i]:
+				drawn[i] = 0.0
+			shown[i] = on
+		_light()
+
+	func advance(delta: float) -> void:
+		title_age += delta
+		for i in count:
+			if shown[i]:
+				drawn[i] = 1.0 if sweep <= 0.0 else minf(1.0, drawn[i] + delta / sweep)
+		for mask in level.size():
+			var want := 1.0 if lit[mask] else 0.0
+			level[mask] = want if fade <= 0.0 else move_toward(level[mask], want, delta / fade)
+
+	func configure(e: Dictionary) -> void:
+		if e.has("n") and clampi(int(e["n"]), 1, 3) != count:
+			_resize(int(e["n"]))
+		if e.has("circles"):
+			# Свои круги: [[x, y, r], …] в клетках, от одного до трёх; false — снова расставить вокруг at.
+			var rings = e["circles"]
+			var valid: bool = rings is Array and rings.size() >= 1 and rings.size() <= 3
+			if valid:
+				for ring in rings:
+					valid = valid and ring is Array and ring.size() == 3
+			if valid and rings.size() != count:
+				_resize(rings.size())
+			spots.clear()
+			radii.clear()
+			if valid:
+				for ring in rings:
+					spots.append(Vector2(float(ring[0]), float(ring[1])) * 16.0)
+					radii.append(clampf(float(ring[2]), 0.5, 12.0) * 16.0)
+		var spot = e.get("at")
+		if spot is Array and spot.size() == 2:
+			at = Vector2(float(spot[0]) * 16.0, float(spot[1]) * 16.0)
+		if e.has("r"):
+			radius = clampf(float(e["r"]), 0.5, 12.0) * 16.0
+		if e.has("gap"):
+			gap = clampf(float(e["gap"]), 0.0, 24.0) * 16.0
+		if e.has("box"):
+			var corners = e["box"]
+			box = Rect2()
+			if corners is Array and corners.size() == 4:
+				box = Rect2(float(corners[0]) * 16.0, float(corners[1]) * 16.0,
+						(float(corners[2]) - float(corners[0])) * 16.0, (float(corners[3]) - float(corners[1])) * 16.0).abs()
+		if e.has("frame"):
+			frame = bool(e["frame"])
+		if e.has("fade"):
+			fade = maxf(0.0, float(e["fade"]))
+		if e.has("draw"):
+			sweep = maxf(0.0, float(e["draw"]))
+		if e.has("alpha"):
+			alpha = clampf(float(e["alpha"]), 0.0, 1.0)
+		if e.has("dim"):
+			dim = clampf(float(e["dim"]), 0.0, 0.9)
+		if e.has("fill"):
+			fill = Color(String(e["fill"]))
+		var tints = e.get("colors")
+		if tints is Array:
+			for i in mini(count, tints.size()):
+				colors[i] = Color(String(tints[i]))
+		if e.has("labels"):
+			labels.clear()
+			if e["labels"] is Array:
+				for label in e["labels"]:
+					labels.append(str(label))
+		if e.has("title"):
+			# Строка или список кусков: строка либо [текст, "#цвет"] — так слова «И», «ИЛИ», «НЕ» выделяют цветом.
+			var whole := ""
+			title_parts = []
+			for piece in (e["title"] if e["title"] is Array else [e["title"]]):
+				var colored: bool = piece is Array and piece.size() >= 2
+				var text := str(piece[0]) if colored else str(piece)
+				title_parts.append([text, Color(String(piece[1])) if colored else NOTE])
+				whole += text
+			if whole != title:
+				title_age = 0.0
+			title = whole
+		if e.has("font"):
+			font_size = clampi(int(e["font"]), 6, 32)
+		if e.has("show"):
+			_show(e["show"])
+		if e.get("regions") is Array:
+			mode = "regions"
+			lit.fill(false)
+			for region in e["regions"]:
+				var mask := _mask_of(String(region))
+				if mask >= 0:
+					lit[mask] = true
+		elif e.has("mode"):
+			mode = String(e["mode"]) if MODES.has(String(e["mode"])) else "none"
+			_light()
+		advance(0.0)
+
+	func state() -> Dictionary:
+		var regions: Array[String] = []
+		var blend := 1.0
+		for mask in lit.size():
+			if lit[mask]:
+				regions.append(region_name(mask))
+			blend = minf(blend, 1.0 - absf(level[mask] - (1.0 if lit[mask] else 0.0)))
+		var points: Array = []
+		for point in centers():
+			points.append([snappedf(point.x / 16.0, 0.01), snappedf(point.y / 16.0, 0.01)])
+		var visible := ""
+		var outline: Array = []
+		var sizes: Array = []
+		for i in count:
+			if shown[i]:
+				visible += LETTERS[i]
+			outline.append(snappedf(drawn[i], 0.01) if shown[i] else 0.0)
+			sizes.append(snappedf(reach(i) / 16.0, 0.01))
+		var rect := bounds()
+		return {"at": [snappedf(at.x / 16.0, 0.01), snappedf(at.y / 16.0, 0.01)], "r": snappedf(radius / 16.0, 0.01),
+				"gap": snappedf(gap / 16.0, 0.01), "n": count, "mode": mode, "regions": regions,
+				"blend": snappedf(blend, 0.01), "show": visible, "drawn": outline, "centers": points, "radii": sizes,
+				"labels": labels, "title": title, "dim": dim,
+				"box": [snappedf(rect.position.x / 16.0, 0.01), snappedf(rect.position.y / 16.0, 0.01),
+						snappedf(rect.end.x / 16.0, 0.01), snappedf(rect.end.y / 16.0, 0.01)]}
 
 
 ## У каждой клетки своё начальное значение и расстояние по материалу от источника.
