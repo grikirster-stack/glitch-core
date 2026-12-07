@@ -31,6 +31,10 @@ const VIEW_MARGIN: float = 56.0
 const HOME: Vector2 = Vector2(-11.0, 8.0)
 ## Высота таблички с именем и подписью под ней: на столько поднимается табличка соседа.
 const LABEL_STEP: float = 22.0
+## Выше стольких табличек своя не поднимается: дальше она оторвётся от котика.
+const LABEL_STACK: int = 3
+## Низ букв имени над спящим работником, px над его лапками.
+const SLEEP_RISE: float = 17.0
 
 ## Чьё место: uid профиля (−1 — ничьё, 0 — из одиночной игры), ник для подписи.
 var owner_uid: int = -1
@@ -674,25 +678,41 @@ func stand_at() -> Vector2:
 	return HOME
 
 
-## На какой высоте табличка работника: 0 — обычная, 1 и 2 — выше на одну и две таблички. У
-## мест, что стоят в одной-двух клетках друг от друга, работники стоят почти вплотную, и их
-## имена с подписями сливались в одно пятно («непонятно, какой котик что делает»). Уровень —
-## номер места в цепочке соседей слева, по кругу из трёх.
-func _label_level() -> int:
-	var n: int = 0
-	var x: int = cell.x
-	while n < 6:
-		var left: int = 0
-		for d in [1, 2]:
-			for dy in [0, -1, 1]:
-				var m = World.machines.get(Vector2i(x - d, cell.y + dy))
-				if left == 0 and m is Workplace and (m as Workplace).worker > 0:
-					left = d
-		if left == 0:
-			break
-		x -= left
-		n += 1
-	return n % 3
+## На сколько px поднять табличку работника, чтобы она не легла на чужую. У мест, что стоят
+## в одной-двух клетках друг от друга, работники стоят почти вплотную, и их имена с подписями
+## сливались в одно пятно («непонятно, какой котик что делает»). Высоту выбирает общий учёт
+## табличек (Workers.label_lift): он видит и соседа этажом выше, и того, кто идёт мимо.
+## at — ноги работника (локально), rise — низ букв имени над ногами, note — подпись над
+## именем, walking — идёт ли он.
+func label_lift(at: Vector2, rise: float, note: String, walking: bool) -> float:
+	var base: Vector2 = global_position + draw_offset() + at - Vector2(0.0, rise)
+	return Workers.label_lift(get_instance_id(), Workers.label_box(base, worker_name(), note), walking,
+			float(LABEL_STACK) * LABEL_STEP * Workers.label_scale())
+
+
+## Табличка работника, как она встанет сейчас: рамка в px мира (пустая — работника не видно).
+## То же, что делает рисунок (_draw_worker), — для проверок и сервера без экрана.
+func claim_label() -> Rect2:
+	Workers.label_drop(get_instance_id())
+	if worker <= 0:
+		return Rect2()
+	var spot: Dictionary = worker_spot()
+	var walking: bool = bool(spot["walk"])
+	var at: Vector2 = spot["at"] if walking else stand_at()
+	if in_wall(at):
+		return Rect2()
+	if state == St.SLEEP:
+		label_lift(at, SLEEP_RISE, "", false)
+	else:
+		label_lift(at, 30.0 + roundf(5.0 * Workers.label_scale()), why_short(), walking)
+	return Workers.label_rect(get_instance_id())
+
+
+## Перед каждой перерисовкой табличка снимается с учёта: нарисуется — встанет заново
+## (_draw_worker). Так место без работника, за кадром или в стене чужим табличкам не мешает.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAW or what == NOTIFICATION_EXIT_TREE:
+		Workers.label_drop(get_instance_id())
 
 
 ## Рамка работника, что стоит у своего места (ждёт, отдыхает, спит), в px мира; пустая —
@@ -816,7 +836,7 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(at.x + 5.0, zy, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		draw_rect(Rect2(at.x + 6.0, zy + 1.0, 1.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		draw_rect(Rect2(at.x + 5.0, zy + 2.0, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
-		Workers.draw_name(self, Vector2(at.x, at.y - 17.0), worker_name())
+		Workers.draw_name(self, Vector2(at.x, at.y - SLEEP_RISE - label_lift(at, SLEEP_RISE, "", false)), worker_name())
 		return
 	var walking: bool = (state == St.WORK or state == St.COME) and not still
 	var carry: bool = cargo.a > 0.0
@@ -835,13 +855,13 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(c, Vector2(4.0, 4.0)), cargo)
 		draw_rect(Rect2(c, Vector2(4.0, 1.0)), cargo.lightened(0.3))
 	draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
-	# Таблички соседей не ложатся друг на друга: у мест, что стоят рядом, они на разной высоте.
+	# Таблички не ложатся друг на друга: занятую высоту табличка обходит сверху (label_lift).
 	# На телефоне таблички крупнее (Workers.label_scale) — и шаг между ними тоже.
 	var k: float = Workers.label_scale()
-	var lift: float = float(_label_level()) * LABEL_STEP * k
-	Workers.draw_name(self, Vector2(at.x, at.y - 30.0 - roundf(5.0 * k) - lift), worker_name())
 	# Чего ждёт — словами над именем: видно без E и без плашки.
 	var note: String = why_short()
+	var lift: float = label_lift(at, 30.0 + roundf(5.0 * k), note, walking)
+	Workers.draw_name(self, Vector2(at.x, at.y - 30.0 - roundf(5.0 * k) - lift), worker_name())
 	if note != "":
 		Workers.draw_note(self, Vector2(at.x, at.y - 30.0 - roundf(16.0 * k) - lift), note)
 	# Значки состояния — перед мордочкой, за краем головы (она шириной 14).
