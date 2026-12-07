@@ -714,7 +714,7 @@ func _write_status() -> Dictionary:
 				"sprites": _film_fx.call("sprites_state"), "arc": _film_fx.call("arc_state"),
 				"bubbles": _film_fx.call("bubbles_state"), "boards": _film_fx.call("boards_state"),
 				"tags": _film_fx.call("tags_state"), "venns": _film_fx.call("venns_state"),
-				"codes": _film_fx.call("codes_state")}
+				"codes": _film_fx.call("codes_state"), "cat": _film_fx.call("cat_state")}
 	if player != null and is_instance_valid(player):
 		var pos: Vector2 = player.global_position
 		st["life"] = {"deaths": _deaths, "last_death_cell": _death_cell,
@@ -3055,6 +3055,9 @@ func _on_film_packet(peer: int, packet: PackedByteArray) -> void:
 
 ## Кот-актёр (хост): {"hatch": [x, y]} — выходит в точке (мир, px); {"to": [x, y], "speed": px/с};
 ## {"follow": ник, "off": [dx, dy]}; {"stay": true}; {"home": true} — улетает и садится в ядро.
+## «Перо»: {"pen": true} — кот оставляет за собой линию цвета "ink" и летит ровно, с постоянной скоростью,
+## {"pen": false} — перестаёт, {"erase": true} — стереть нарисованное. Стрелка «куда кот смотрит»:
+## {"head": градусы} — показать и довернуть (0 — вправо, 90 — вверх), {"head": false} — убрать.
 func _film_cat(cs: Dictionary) -> void:
 	var fx: Node2D = _film()
 	if cs.has("hatch"):
@@ -3077,9 +3080,19 @@ func _film_cat(cs: Dictionary) -> void:
 		fx.cat_off = Vector2(float(off[0]), float(off[1]))
 	if cs.has("stay"):
 		fx.cat_mode = ""
+	if cs.has("ink"):
+		fx.cat_ink = Color(String(cs["ink"]))
+	if bool(cs.get("erase", false)):
+		fx.cat_erase()
+	if cs.has("pen"):
+		fx.cat_pen_set(bool(cs["pen"]))
+	if cs.has("head"):
+		fx.cat_head_set(cs["head"])
 	if cs.has("bye") and fx.cat_alive():
 		fx.cat.queue_free()
 		fx.cat = null
+		fx.cat_pen = false
+		fx.cat_head_on = false
 		game.set("cat_state", 0)   # снова в ядре
 
 

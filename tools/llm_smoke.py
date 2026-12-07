@@ -285,6 +285,43 @@ def check_codes(camera):
     assert frame(False, 0) == {}
 
 
+def check_cat_pen(camera):
+    def frame(cat, duration):
+        _, state = camera.play([{"setup": {"cat": cat}, "dur": duration}])
+        return state["film"]["cat"]
+
+    spot = camera.status()["player"]["pos"]
+    start = [round(spot[0]) + 40, round(spot[1]) - 64]
+    state = frame({"hatch": start, "speed": 120}, 0.3)
+    assert state["alive"] and not state["pen"] and state["strokes"] == 0, state
+    # Перо опущено: кот чертит — летит по прямой с постоянной скоростью и встаёт точно в точку. Три клетки
+    # на скорости 120 — это 0,4 с. До этого он покачивался, поэтому линия может начаться на пару пикселей
+    # выше или ниже цели; кончается она ровно в цели, и кот стоит там же.
+    goal = [start[0] + 48, start[1]]
+    state = frame({"pen": True, "to": goal}, 0.6)
+    assert state["pen"] and state["strokes"] == 1 and state["points"] >= 12, state
+    first, last = state["ends"]
+    assert abs(last[0] - first[0] - 3) < 0.2 and abs(last[1] - first[1]) < 0.25, state
+    for axis in (0, 1):
+        assert abs(last[axis] - goal[axis] / 16.0) < 0.011 and abs(state["at"][axis] - goal[axis] / 16.0) < 0.011, state
+    # Стрелка «куда кот смотрит»: первый показ — сразу под заданным углом, к новому углу она доворачивает
+    # плавно (360 градусов в секунду), false убирает её.
+    assert "head" not in state, state
+    state = frame({"head": 0}, 0.1)
+    assert state["head"] == 0 and state["head_now"] == 0, state
+    state = frame({"head": 90}, 0.1)
+    assert state["head"] == 90 and 0 < state["head_now"] < 90, state
+    assert frame({"speed": 120}, 0.4)["head_now"] == 90
+    assert "head" not in frame({"head": False}, 0.1)
+    state = frame({"speed": 120}, 0.1)
+    # Перо поднято: кот летит дальше, линия не растёт; erase стирает нарисованное.
+    count = state["points"]
+    state = frame({"pen": False, "to": start}, 1.0)
+    assert not state["pen"] and state["points"] == count and state["strokes"] == 1, state
+    assert frame({"erase": True}, 0.1)["strokes"] == 0
+    assert not frame({"bye": True}, 0.1)["alive"]
+
+
 def check_venns(camera):
     def frame(venns, duration):
         setup = {} if venns is None else {"venn": venns}
@@ -525,6 +562,7 @@ def check(godot, coop, port):
             check_codes(camera)
             check_venns(camera)
             check_tags(camera)
+            check_cat_pen(camera)
             check_arc(camera)
             check_say_style(camera)
         for i, actor in enumerate(actors):

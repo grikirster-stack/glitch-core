@@ -297,6 +297,18 @@ var cat_speed: float = 110.0
 var cat_follow: String = ""
 var cat_off: Vector2 = Vector2.ZERO
 var _cat_vel: Vector2 = Vector2.ZERO
+## «Перо» кота-актёра: пока оно опущено, кот оставляет за собой линию — рисующий исполнитель.
+## Линии: [{"ink": Color, "pts": PackedVector2Array}], точки — в пикселях мира.
+var cat_pen: bool = false
+var cat_ink: Color = Color("#FFD86E")
+var cat_trails: Array = []
+## Стрелка у кота: куда он «смотрит», в градусах — 0 вправо, 90 вверх, дальше против часовой. Угол
+## не сворачивается в круг: от 270 к 360 стрелка доворачивает налево, а не крутится назад.
+var cat_head_on: bool = false
+var cat_head: float = 0.0
+var _cat_head_now: float = 0.0
+## Скорость поворота стрелки, градусов в секунду.
+const CAT_TURN := 360.0
 var _bob: float = 0.0
 
 
@@ -755,6 +767,52 @@ func cat_alive() -> bool:
 	return cat != null and is_instance_valid(cat) and not cat.is_queued_for_deletion()
 
 
+## Опустить или поднять «перо»: опущенное начинает новую линию там, где кот сейчас.
+func cat_pen_set(down: bool) -> void:
+	cat_pen = down and cat_alive()
+	if cat_pen:
+		cat_trails.append({"ink": cat_ink, "pts": PackedVector2Array([cat.global_position.round()])})
+
+
+## Стереть всё нарисованное; с опущенным пером линия начинается заново.
+func cat_erase() -> void:
+	cat_trails.clear()
+	cat_pen_set(cat_pen)
+
+
+## Стрелка у кота: число — показать её и плавно довернуть к этому углу, false — убрать, true — вернуть.
+## Первый показ — без поворота: стрелка сразу смотрит куда сказано.
+func cat_head_set(value: Variant) -> void:
+	if typeof(value) == TYPE_BOOL:
+		cat_head_on = bool(value)
+		return
+	cat_head = float(value)
+	if not cat_head_on:
+		_cat_head_now = cat_head
+	cat_head_on = true
+
+
+## Кот-актёр для статуса харнесса: где он (в клетках), опущено ли перо, сколько линий и точек нарисовано,
+## начало и конец последней линии — по ним режиссёр видит, замкнулась ли фигура. Со стрелкой — её угол:
+## head — заданный, head_now — куда она смотрит сейчас.
+func cat_state() -> Dictionary:
+	var points := 0
+	for stroke in cat_trails:
+		points += (stroke["pts"] as PackedVector2Array).size()
+	var out := {"alive": cat_alive(), "pen": cat_pen, "strokes": cat_trails.size(), "points": points}
+	if cat_head_on:
+		out["head"] = snappedf(cat_head, 0.1)
+		out["head_now"] = snappedf(_cat_head_now, 0.1)
+	if cat_alive():
+		out["at"] = [snappedf(cat.global_position.x / 16.0, 0.01), snappedf(cat.global_position.y / 16.0, 0.01)]
+	if not cat_trails.is_empty():
+		var pts: PackedVector2Array = cat_trails[-1]["pts"]
+		var tip: Vector2 = pts[pts.size() - 1]
+		out["ends"] = [[snappedf(pts[0].x / 16.0, 0.01), snappedf(pts[0].y / 16.0, 0.01)],
+				[snappedf(tip.x / 16.0, 0.01), snappedf(tip.y / 16.0, 0.01)]]
+	return out
+
+
 func _process(delta: float) -> void:
 	_bob += delta
 	for b in bubbles:
@@ -787,14 +845,33 @@ func _steer_cat(delta: float) -> void:
 		if h != null:
 			aim = h.global_position + cat_off
 	var to: Vector2 = aim - cat.global_position
-	# Мягкий подлёт: разгон и торможение, лёгкое покачивание в полёте.
-	var want: Vector2 = Vector2.ZERO
-	if to.length() > 1.0:
-		var sp: float = minf(cat_speed, to.length() * 3.0)
-		want = to.normalized() * sp
-	_cat_vel = _cat_vel.move_toward(want, maxf(cat_speed, 60.0) * 3.0 * delta)
-	var bob: Vector2 = Vector2(0.0, sin(_bob * 3.0) * 6.0 * delta)
-	cat.global_position += _cat_vel * delta + bob
+	if cat_pen:
+		# С опущенным пером кот чертит: летит по прямой с постоянной скоростью, не покачивается и встаёт
+		# точно в точку. Отрезок выходит заданной длины, и фигура из отрезков сходится.
+		if to.length() <= cat_speed * delta:
+			_cat_vel = Vector2.ZERO
+			cat.global_position = aim
+		else:
+			_cat_vel = to.normalized() * cat_speed
+			cat.global_position += _cat_vel * delta
+	else:
+		# Мягкий подлёт: разгон и торможение, лёгкое покачивание в полёте.
+		var want: Vector2 = Vector2.ZERO
+		if to.length() > 1.0:
+			var sp: float = minf(cat_speed, to.length() * 3.0)
+			want = to.normalized() * sp
+		_cat_vel = _cat_vel.move_toward(want, maxf(cat_speed, 60.0) * 3.0 * delta)
+		cat.global_position += _cat_vel * delta + Vector2(0.0, sin(_bob * 3.0) * 6.0 * delta)
+	if cat_head_on:
+		_cat_head_now = move_toward(_cat_head_now, cat_head, CAT_TURN * delta)
+	if cat_pen and not cat_trails.is_empty():
+		var pts: PackedVector2Array = cat_trails[-1]["pts"]
+		var spot: Vector2 = cat.global_position.round()
+		# Точку, где кот встал, записываем всегда: по ней режиссёр сверяет конец линии.
+		var reach: float = 0.5 if _cat_vel == Vector2.ZERO else 1.0
+		if pts[pts.size() - 1].distance_to(spot) >= reach:
+			pts.append(spot)
+			cat_trails[-1]["pts"] = pts
 	if _cat_vel.x < -6.0:
 		cat.set("facing", -1)
 	elif _cat_vel.x > 6.0:
@@ -850,6 +927,9 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		for id in line_figures:
 			line_figures[id].draw(canvas, global_position)
+	for index in cat_trails.size():
+		_draw_trail(cat_trails[index], cat_pen and index == cat_trails.size() - 1)
+	_draw_cat_head()
 	for id in dots:
 		_draw_dots(dots[id])
 	for g in tags:
@@ -908,6 +988,41 @@ func _draw_dots(c: DotCloud) -> void:
 		draw_rect(Rect2(p.x - 3, p.y - 2, 7, 5), Color("#e6a14c"))
 		draw_rect(Rect2(p.x - 2, p.y - 3, 5, 7), Color("#e6a14c"))
 		draw_rect(Rect2(p.x - 1, p.y - 2, 2, 2), Color("#fff1b2"))
+
+
+## Линия кота-актёра: тёмная подложка и цветная середина. У линии, которую кот ведёт сейчас, хвост
+## под самим котом не рисуется: линия выходит из-под него, а не лежит поверх.
+func _draw_trail(stroke: Dictionary, live: bool) -> void:
+	var pts: PackedVector2Array = stroke["pts"]
+	var count: int = pts.size()
+	if live and cat_alive():
+		while count > 0 and pts[count - 1].distance_to(cat.global_position) < 7.0:
+			count -= 1
+	if count < 2:
+		return
+	var path := PackedVector2Array()
+	for k in count:
+		path.append(pts[k] - global_position)
+	draw_polyline(path, Color(0.08, 0.07, 0.1, 0.55), 4.0)
+	var ink: Color = stroke["ink"]
+	draw_polyline(path, ink, 2.0)
+
+
+## Стрелка у кота-актёра: белый треугольник с тёмной каймой перед котом, по направлению взгляда.
+func _draw_cat_head() -> void:
+	if not cat_head_on or not cat_alive():
+		return
+	var dir := Vector2.from_angle(-deg_to_rad(_cat_head_now))
+	var mid: Vector2 = cat.global_position - global_position + dir * 13.0
+	draw_colored_polygon(_cat_head_shape(mid, dir, 6.5), Color(0.08, 0.07, 0.1, 0.9))
+	draw_colored_polygon(_cat_head_shape(mid, dir, 4.0), Color.WHITE)
+
+
+## Треугольник стрелки: остриё — на size вперёд от середины mid, основание — позади неё.
+func _cat_head_shape(mid: Vector2, dir: Vector2, size: float) -> PackedVector2Array:
+	var side: Vector2 = dir.orthogonal() * size * 0.85
+	var back: Vector2 = mid - dir * size * 0.7
+	return PackedVector2Array([mid + dir * size, back + side, back - side])
 
 
 ## Плашка с текстом по центру точки p (как у подписей): значение и подпись прибора.
