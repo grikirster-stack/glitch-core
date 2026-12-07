@@ -424,7 +424,7 @@ func tags_state() -> Array:
 	return out
 
 
-## Табло: список {id, at: [x, y], cell: [w, h], head, side, title, cells, set, mark, row, col, strike, dim,
+## Табло: список {id, at: [x, y], cell: [w, h], head, side, title, cells, set, mark, row, col, strike, cross, dim,
 ## ink, tone, font, grow} или false — убрать все. Запись с тем же id меняет табло, а не создаёт второе;
 ## {"id": …, "remove": true} убирает одно, не трогая остальные.
 func set_boards(list) -> void:
@@ -1048,6 +1048,16 @@ func _draw_board(font: Font, b: Board) -> void:
 					side_w - 2.0, Color(note, appear * clampf(shown - float(r), 0.0, 1.0)))
 	if b.title != "":
 		_plate(font, Vector2(origin.x + size.x * 0.5, top - 3.0), b.title, note, appear)
+	# Столбец перечёркнут крест-накрест: вертикальная черта слилась бы с единицами. Крест лежит под цифрами,
+	# чтобы они читались.
+	if not b.cross.is_empty():
+		var pen := PixelCanvas.live(self)
+		for c in b.cross:
+			if c >= 0 and c < cols:
+				var box: Rect2 = Rect2(origin.x + c * b.cell.x + 3.0, origin.y + 2.0, b.cell.x - 6.0, size.y - 5.0)
+				pen.draw_line(box.position, box.end, Color("#E8483A", 0.85 * appear), 2.0)
+				pen.draw_line(Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y),
+						Color("#E8483A", 0.85 * appear), 2.0)
 	for r in count:
 		var row_alpha: float = clampf(shown - float(r), 0.0, 1.0) * appear
 		for c in cols:
@@ -1310,6 +1320,7 @@ class Board:
 	var mark: Array[Vector2i] = []
 	var dim: Array[Vector2i] = []
 	var strike: Array[int] = []
+	var cross: Array[int] = []   # перечёркнутые столбцы
 	var ink: Dictionary[Vector2i, Color] = {}
 	var row := -1
 	var col := -1
@@ -1426,6 +1437,11 @@ class Board:
 			if e["strike"] is Array:
 				for r in e["strike"]:
 					strike.append(int(r))
+		if e.has("cross"):
+			cross.clear()
+			if e["cross"] is Array:
+				for c in e["cross"]:
+					cross.append(int(c))
 		if e.has("ink"):
 			ink.clear()
 			if e["ink"] is Array:
@@ -1458,7 +1474,8 @@ class Board:
 		var cols := columns()
 		return {"at": [snappedf(at.x / 16.0, 0.01), snappedf(at.y / 16.0, 0.01)], "cell": [cell.x, cell.y],
 				"size": [cols, rows.size()], "head": head, "side": side, "title": title, "cells": rows.duplicate(true),
-				"mark": _pairs(mark), "dim": _pairs(dim), "strike": strike, "ink": inks, "row": row, "col": col,
+				"mark": _pairs(mark), "dim": _pairs(dim), "strike": strike, "cross": cross, "ink": inks, "row": row,
+				"col": col,
 				"tone": tone, "font": font_size, "changed": pairs, "shown": snappedf(shown(), 0.01),
 				"rect": [at.x, at.y, at.x + cols * cell.x, at.y + rows.size() * cell.y]}
 

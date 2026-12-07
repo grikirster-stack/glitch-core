@@ -233,10 +233,12 @@ def check_boards(camera):
     assert state["bits"]["changed"] == [] and 3.35 <= state["truth"]["shown"] <= 3.45, state
     # Таблица целиком: вспыхивают только отличающиеся клетки, новая строка добавляется.
     state = frame([{"id": "bits", "cells": [[1, 1, 0, 1], ["", "", "", "13"]], "strike": [1], "dim": [[1, 3]],
-                    "row": None}], 0.1)
+                    "cross": [2], "row": None}], 0.1)
     board = state["bits"]
     assert board["changed"] == [[0, 2], [1, 3]] and board["size"] == [4, 2] and board["row"] == -1, board
     assert board["strike"] == [1] and board["dim"] == [[1, 3]] and board["cells"][1] == ["", "", "", "13"], board
+    # Перечёркнутый столбец; у второго табло их нет.
+    assert board["cross"] == [2] and state["truth"]["cross"] == [], state
     state = frame([{"id": "bits", "remove": True}], 0.6)
     assert "bits" not in state and state["truth"]["shown"] == 4, state
     assert frame(False, 0) == {}
