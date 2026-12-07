@@ -253,7 +253,7 @@ func status_line() -> String:
 	if worker <= 0:
 		var tail: String = "Образец — %s." % DB.item_name(sample) if sample != IDs.I.NONE \
 				else "Образец покажи заранее: E с вещью в лапе."
-		var miss: String = setup_problem()
+		var miss: String = lacks()
 		var who: String = "Работник придёт сам, когда в сундуках рядом будут припасы." if Workers.pool_size(self) > 0 \
 				else "Ночью расколдуй котика-ниндзя — он останется мастером."
 		return "Верстак: место свободно. %s %s%s" % [who, tail, (" А пока: %s." % miss) if miss != "" else ""]
@@ -272,7 +272,7 @@ func logic_hint() -> String:
 	if worker <= 0:
 		if sample == IDs.I.NONE:
 			return "[E] с вещью в лапе — показать образец"
-		var miss: String = setup_problem()
+		var miss: String = lacks()
 		if miss != "":
 			return "Верстак: %s" % miss
 		# Чего не хватит мастеру, видно заранее; а работник хозяина придёт сам, когда припасы

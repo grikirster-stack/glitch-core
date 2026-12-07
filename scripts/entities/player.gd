@@ -2781,7 +2781,11 @@ func _local_interaction_input() -> void:
 	elif tgk.get("kind") == ET_PAIL:
 		_e_took = true
 		_e_used = true
-		_pail_put(tgk["node"] as FishPail)
+		# Копилка в лапе — вложить её в стоящую (та вырастет); иначе — положить рыбки.
+		if int(inv.selected_stack().id) == IDs.I.FISH_PAIL:
+			_pail_grow(tgk["node"] as FishPail)
+		else:
+			_pail_put(tgk["node"] as FishPail)
 
 
 ## Копилка хозяйства: рыбки — из своего кошелька (он в профиле игрока), копилку считает
@@ -2814,6 +2818,31 @@ func _pail_put(m: FishPail) -> void:
 	_sfx_self("coin", -8.0)
 	var total: int = m.fish + (n if net_role == NetRole.OWNER else 0)
 	_notify("В копилку: %s. %s" % [FishPail.fishes(n), m.lasts_line(total)], Color(1.0, 0.86, 0.5))
+
+
+## Копилка в лапе, E по своей стоящей копилке: вложить — стоящая растёт на уровень, её зона
+## шире (FishPail.grow). Рюкзак героя считает хост: свой герой вкладывает сразу, герой
+## клиента — командой, и строку ему говорит хост.
+func _pail_grow(m: FishPail) -> void:
+	if m == null or not is_instance_valid(m):
+		return
+	if not m.mine(self):
+		_notify("Это копилка котика %s — вырастить можно только свою" % (
+				m.owner_nick if m.owner_nick != "" else "другого игрока"), Color(1.0, 0.75, 0.55))
+		return
+	if m.level >= FishPail.max_level():
+		_notify("Копилка уже самая большая: зона — %s." % FishPail.steps_text(m.reach()), Color(1.0, 0.86, 0.5),
+				IDs.I.FISH_PAIL)
+		return
+	if net_role == NetRole.OWNER:
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(m.cell), "act": FishPail.ACT_GROW, "arg": 0},
+				func(_ok: bool, text: String) -> void:
+					if text != "":
+						_notify(text, Color(1.0, 0.86, 0.5), IDs.I.FISH_PAIL))
+		return
+	var said: String = m.grow(self)
+	if said != "":
+		_notify(said, Color(1.0, 0.86, 0.5), IDs.I.FISH_PAIL)
 
 
 ## Прокат курорта: рыбки — из своего кошелька, предмет кладёт тот, у кого инвентарь
@@ -3796,10 +3825,12 @@ func _on_item_first_seen(id: int) -> void:
 ## Разобрать постройку: предмет вернётся в инвентарь (нет места — под ноги).
 func _dismantle(m: MachineBase) -> void:
 	var had_lens: bool = m is Pharos and bool(m.get("lens"))
+	# Выросшая копилка возвращается вместе с копилками, что в неё вложили.
+	var count: int = (m as FishPail).level if m is FishPail else 1
 	var item: int = m.dismantle()
 	if item == IDs.I.NONE:
 		return
-	var left: int = inv.add(item, 1)
+	var left: int = inv.add(item, count)
 	var dropped: bool = left > 0
 	if dropped:
 		ItemEntity.drop(item, left, global_position)
@@ -3812,6 +3843,8 @@ func _dismantle(m: MachineBase) -> void:
 			ItemEntity.drop(IDs.I.LENS, lens_left, global_position)
 	_sfx_here("pickup", -10.0, 1.1)
 	var back: String = DB.item_name(item)
+	if count > 1:
+		back += " × %d" % count
 	if had_lens:
 		back += " и линза"
 	if dropped:

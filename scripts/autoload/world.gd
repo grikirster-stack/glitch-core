@@ -2720,6 +2720,10 @@ func set_tile(x: int, y: int, id: int) -> void:
 	if old != id and x < surface.size() and y < surface[x] and sky_changes.size() < SKY_CHANGES_MAX \
 			and DB.tile_solid(old) != DB.tile_solid(id):
 		sky_changes.append(idx)
+	# Клетка стала твёрдой или перестала ею быть: всё, что течёт по клеткам (зоны копилок,
+	# FishPail.zone), считает заново.
+	if old != id and DB.tile_solid(old) != DB.tile_solid(id):
+		solid_rev += 1
 	_update_astar(x, y)
 	_update_lights_around(x, y)
 	_defense_on_set_tile(Vector2i(x, y), id)
@@ -4096,6 +4100,9 @@ var explored: PackedByteArray = PackedByteArray()
 ## HUD пересоберёт небо целиком.
 var sky_changes: PackedInt32Array = PackedInt32Array()
 const SKY_CHANGES_MAX: int = 4096
+## Сколько раз клетка мира стала твёрдой или перестала ею быть (set_tile). По этому счёту
+## зоны копилок, которые текут по клеткам и упираются в стены, знают, что пора считать заново.
+var solid_rev: int = 0
 var explore_new: PackedInt32Array = PackedInt32Array()
 var explore_cells: int = 0          ## сколько клеток открыто всего
 # Замеры (сценарий fog_reveal): вызовы открытия, время на них, самый дорогой.
