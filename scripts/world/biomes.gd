@@ -179,6 +179,13 @@ static func native_trees(b: String) -> bool:
 	return tree_swap(b) == ""
 
 
+## Растёт ли в краю каучуковое дерево (docs/rubber.md): в тёплых краях, где свои сакуры и
+## яблони. В свой мир сервера с собственным списком растений — только если оно в нём названо.
+static func rubber_grows(b: String) -> bool:
+	var own: Array = WorldPack.plant_kinds()
+	return native_trees(b) and (own.is_empty() or own.has("rubber"))
+
+
 static func name_of(b: String) -> String:
 	return String(NAMES.get(b, b))
 

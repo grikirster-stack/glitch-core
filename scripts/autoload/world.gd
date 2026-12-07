@@ -5747,9 +5747,9 @@ func _place_plants() -> void:
 		_way_plants.append(way)
 		taken.append(c.x)
 	# Каучуковые деревья (docs/rubber.md) — самыми последними: номера всех прежних растений
-	# остаются теми же. Растут в тёплых краях (где свои сакуры и яблони); в свой мир сервера
-	# с собственным списком растений идут, только если названы в нём.
-	if Biomes.native_trees(biome) and (own_kinds.is_empty() or own_kinds.has("rubber")):
+	# остаются теми же. Где они растут — Biomes.rubber_grows (там же сок и резину просят у
+	# прилавка).
+	if Biomes.rubber_grows(biome):
 		_place_rubber_trees(taken)
 
 

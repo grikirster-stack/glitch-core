@@ -653,18 +653,20 @@ func _on_inv(sender: int, payload: PackedByteArray) -> void:
 const EVENT_REACH: float = 1200.0
 
 
-## Звук в точке — клиентам, чей герой рядом (канал 0).
-static func send_sound(pos: Vector2, id: String, volume_db: float, pitch: float) -> void:
+## Звук в точке — клиентам, чей герой рядом (канал 0). skip — пир, которому не слать:
+## владелец героя этот звук уже сыграл сам (отскок от резины считает он).
+static func send_sound(pos: Vector2, id: String, volume_db: float, pitch: float, skip: int = 0) -> void:
 	var sid: int = NetCodec.sound_id(id)
 	if sid >= 0:
-		_send_near(pos, NetCodec.encode_sound(pos, sid, volume_db, pitch))
+		_send_near(pos, NetCodec.encode_sound(pos, sid, volume_db, pitch), skip)
 
 
 ## Событие в точке — только тем, кто рядом. Каждое сообщение каждому клиенту стоит хосту
 ## времени, а копающий игрок шлёт их шесть в секунду: на сорок игроков, разбредшихся по
 ## карте, рассылка «всем» съедала треть шага мира. Погибший смотрит чужими глазами
 ## (камера у товарища) — ему шлём всё. Рядом все — одна общая рассылка, как раньше.
-static func _send_near(pos: Vector2, payload: PackedByteArray) -> void:
+## skip — пир, которому событие не нужно (он его причина и уже видел у себя).
+static func _send_near(pos: Vector2, payload: PackedByteArray, skip: int = 0) -> void:
 	var near: PackedInt32Array = PackedInt32Array()
 	var clients: int = 0
 	for h in Game.players:
@@ -672,6 +674,8 @@ static func _send_near(pos: Vector2, payload: PackedByteArray) -> void:
 		if p == null or not is_instance_valid(p) or p.net_role != Player.NetRole.PROXY:
 			continue
 		clients += 1
+		if p.peer_id == skip:
+			continue
 		var d: Vector2 = p.global_position - pos
 		if p.dead or (absf(d.x) <= EVENT_REACH and absf(d.y) <= EVENT_REACH):
 			near.append(p.peer_id)
@@ -688,18 +692,34 @@ static func send_notify(peer: int, pos: Vector2, text: String, color: Color, ico
 
 
 ## Эффект в мире (канал 0): крошка, кольцо, удар — тем, кто рядом; салют виден издалека,
-## а фонтан меняет мир — они идут всем.
-static func send_fx(kind: int, pos: Vector2, arg: int) -> void:
+## а фонтан меняет мир — они идут всем. skip — пир, которому не слать (см. send_sound).
+static func send_fx(kind: int, pos: Vector2, arg: int, skip: int = 0) -> void:
 	var payload: PackedByteArray = NetCodec.encode_fx(pos, kind, arg)
 	if kind == NetCodec.Fx.FIREWORK or kind == NetCodec.Fx.FOUNTAIN:
 		Net.send(NetCodec.Msg.EVENT, payload)
 	else:
-		_send_near(pos, payload)
+		_send_near(pos, payload, skip)
 
 
 ## Удар по герою — владельцу (канал 2): отбрасывание, оглушение, вспышка.
 static func send_hit(peer: int, pos: Vector2, knock: Vector2, stun: float) -> void:
 	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_hit(pos, knock, stun), peer)
+
+
+## Куда летят брызги отскока от резины (аргумент Fx.RUBBER): вверх — от пола, вниз — от
+## потолка, вбок и чуть вверх — от стены.
+const RUBBER_PUSH: Array = [Vector2(0.0, -1.0), Vector2(0.0, 1.0), Vector2(-1.0, -0.3), Vector2(1.0, -0.3)]
+
+
+## Сторона отскока по вектору «куда отбросило»: номер в RUBBER_PUSH.
+static func rubber_side(away: Vector2) -> int:
+	if absf(away.x) > absf(away.y):
+		return 2 if away.x < 0.0 else 3
+	return 0 if away.y < 0.0 else 1
+
+
+static func rubber_push(side: int) -> Vector2:
+	return RUBBER_PUSH[clampi(side, 0, RUBBER_PUSH.size() - 1)]
 
 
 ## Нарисовать эффект в мире (и у своего героя, и по событию с хоста). Сервер без окна
@@ -721,6 +741,8 @@ static func play_fx(kind: int, pos: Vector2, arg: int) -> void:
 				UI.fireworks.launch(pos, arg)
 		NetCodec.Fx.FOUNTAIN:
 			World.fountain_event(arg)
+		NetCodec.Fx.RUBBER:
+			UI.spawn_burst(pos, DB.pal("rubber_gloss"), rubber_push(arg) * 90.0)
 
 
 # ------------------------------------------------------------------ НИК НАД ГОЛОВОЙ

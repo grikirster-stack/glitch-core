@@ -228,7 +228,8 @@ static func _census(b: String, ik: Array, tk: Array) -> Dictionary:
 	# Ближайшая руда у лагеря: глубина 20-й клетки каждого вида в ±80 колонках (шахта
 	# до неё — цена спуска).
 	var near20: Dictionary = {}
-	for ore in ["COAL_ORE", "COPPER_ORE", "IRON_ORE", "CRYSTAL_ORE", "SCRAP_ORE", "SAND", "LIGHT_CRYSTAL", "ICE"]:
+	for ore in ["COAL_ORE", "COPPER_ORE", "IRON_ORE", "CRYSTAL_ORE", "SCRAP_ORE", "SAND", "LIGHT_CRYSTAL", "ICE",
+			"SULFUR_ORE"]:
 		var ds: Array = []
 		for x2 in range(cx - 80, cx + 80):
 			var top2: int = World.surface[x2]

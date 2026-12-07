@@ -46,6 +46,7 @@ func run() -> void:
 	await _ceiling()
 	await _things()
 	await _star()
+	await _stall_sells()
 	clear_input()
 	finish()
 
@@ -68,6 +69,128 @@ func _data() -> void:
 	ok("потолок отскока ниже безопасной высоты слоя: %d, %d и %d клеток" % [ItemNotes.rubber_height(1),
 			ItemNotes.rubber_height(2), ItemNotes.rubber_height(3)], gentle and ItemNotes.rubber_height(1) < ItemNotes.rubber_height(2)
 			and ItemNotes.rubber_height(2) < ItemNotes.rubber_height(3))
+	_trade()
+
+
+## Прилавок и верстак: сок и резину покупают там, где растёт каучук, серу — везде; за ними
+## приходят, только когда они лежат в сундуках у прилавка.
+func _trade() -> void:
+	var warm: Array = _stall_items(Biomes.MEADOW, Farm.STARS_MAX)
+	var city: Array = _stall_items(Biomes.CITY, Farm.STARS_MAX)
+	var snow: Array = _stall_items(Biomes.SNOW, Farm.STARS_MAX)
+	var first: Array = _stall_items(Biomes.MEADOW, 1)
+	var third: Array = _stall_items(Biomes.MEADOW, 3)
+	ok("каучук растёт в Мурграде и Городе, в Снегу и Адском краю — нет", Biomes.rubber_grows(Biomes.MEADOW)
+			and Biomes.rubber_grows(Biomes.CITY) and not Biomes.rubber_grows(Biomes.SNOW) and not Biomes.rubber_grows(Biomes.HELL))
+	ok("прилавок: сок, серу и резину покупают, где растёт каучук", warm.has(IDs.I.LATEX) and warm.has(IDs.I.SULFUR)
+			and warm.has(IDs.I.RUBBER) and city.has(IDs.I.LATEX) and city.has(IDs.I.RUBBER), str(warm))
+	ok("прилавок в Снегу: сера есть, сока и резины не просят — там их не добыть", snow.has(IDs.I.SULFUR)
+			and not snow.has(IDs.I.LATEX) and not snow.has(IDs.I.RUBBER), str(snow))
+	ok("сок покупают с первой звезды, серу — с третьей, резину — с четвёртой", first.has(IDs.I.LATEX)
+			and not first.has(IDs.I.SULFUR) and third.has(IDs.I.SULFUR) and not third.has(IDs.I.RUBBER), str(third))
+	# Товары «с полки»: без запаса в сундуках их не спрашивают ни в один день, ни при каких звёздах.
+	var shelf: Array = [IDs.I.LATEX, IDs.I.SULFUR, IDs.I.RUBBER]
+	var days: int = 40
+	var unasked: bool = true
+	var same: bool = true
+	for s in days:
+		for stars in range(1, Farm.STARS_MAX + 1):
+			var plain: Array = Farm.make_plan(900 + s, stars, Biomes.MEADOW)
+			for o in plain:
+				if shelf.has(int(o[0])):
+					unasked = false
+			# Чужой запас (уголь) план меняет, а резину в него не приводит.
+			for o in Farm.make_plan(900 + s, stars, Biomes.MEADOW, {IDs.I.COAL: 20}):
+				if shelf.has(int(o[0])):
+					unasked = false
+			# Запаса мало на заказ (4 сока из 5) — как будто его нет.
+			if Farm.make_plan(900 + s, stars, Biomes.MEADOW, {IDs.I.LATEX: 4, IDs.I.SULFUR: 3, IDs.I.RUBBER: 3}) != plain:
+				same = false
+	ok("без запаса у прилавка сок, серу и резину не спрашивают: %d дней, все звёзды" % days, unasked)
+	ok("запаса меньше заказа — план тот же, что без него", same)
+	# С запасом — приходят и за ними, и не больше, чем лежит в сундуках.
+	var asked: Dictionary = {}
+	var over: bool = false
+	for s in days:
+		var stock: Dictionary = {IDs.I.LATEX: 5, IDs.I.SULFUR: 4, IDs.I.RUBBER: 4}
+		var got: Dictionary = {}
+		for o in Farm.make_plan(900 + s, Farm.STARS_MAX, Biomes.MEADOW, stock):
+			if shelf.has(int(o[0])):
+				asked[int(o[0])] = int(asked.get(int(o[0]), 0)) + 1
+				got[int(o[0])] = int(got.get(int(o[0]), 0)) + int(o[1])
+		for id in got:
+			if int(got[id]) > int(stock[id]):
+				over = true
+	ok("лежат в сундуках — за ними приходят: за соком, серой и резиной", asked.has(IDs.I.LATEX) and asked.has(IDs.I.SULFUR)
+			and asked.has(IDs.I.RUBBER), "за %d дней: сок %d, сера %d, резина %d" % [days, int(asked.get(IDs.I.LATEX, 0)),
+			int(asked.get(IDs.I.SULFUR, 0)), int(asked.get(IDs.I.RUBBER, 0))])
+	ok("просят не больше, чем лежит: запас на один заказ — один покупатель", not over)
+	var bench: Dictionary = WorkBench.recipe_for(IDs.I.RUBBER, null)
+	ok("верстак делает резину по образцу: %s" % WorkBench.needs_text(bench), not bench.is_empty()
+			and int(bench["in"].get(IDs.I.LATEX, 0)) == Balance.RUBBER_CRAFT_LATEX, WorkBench.needs_text(bench))
+
+
+## Предметы, которые спрашивают у прилавка края biome при stars звёздах.
+func _stall_items(biome: String, stars: int) -> Array:
+	return Farm.goods(biome, stars).map(func(g) -> int: return int(g[0]))
+
+
+## Настоящий прилавок на площадке: сок лежит в сундуке рядом — в плане дня ровно один заказ
+## на него, покупатель берёт сок из сундука сам и уходит довольным.
+func _stall_sells() -> void:
+	release_all()
+	var farm_was: Dictionary = Game.farm.duplicate(true)
+	var time_was: float = Game.time_of_day
+	Game.farm.clear()
+	Game.time_of_day = 0.2
+	var uid: int = WormPets.uid_of(player)
+	var row: int = P - 1
+	var at_stall: Vector2i = Vector2i(bx + LANE + 4, row)
+	var at_chest: Vector2i = Vector2i(bx + LANE + 5, row)
+	await _stand(LANE + 3)
+	var chest: Chest = put_machine("Chest", at_chest, 0) as Chest
+	var stall: Stall = put_machine("Stall", at_stall, 0) as Stall
+	if chest == null or stall == null:
+		ok("прилавок и сундук поставлены", false)
+		return
+	for m in [chest, stall]:
+		if m.has_method("stamp"):
+			m.call("stamp", player)
+	var per_order: int = 0
+	for g in Farm.GOODS:
+		if int(g[0]) == IDs.I.LATEX:
+			per_order = int(g[1])
+	chest.receive_item(IDs.I.LATEX, per_order)
+	await wait_until(func() -> bool: return int(Farm.state(uid)["day"]) == Game.day_number, 3.0)
+	var plan: Array = (Farm.state(uid)["plan"] as Array).duplicate(true)
+	var latex_orders: int = 0
+	for o in plan:
+		if int(o[0]) == IDs.I.LATEX:
+			latex_orders += 1
+		else:
+			chest.receive_item(int(o[0]), int(o[1]))   # остальным покупателям — их товар
+	ok("сок лежит в сундуке у прилавка — в плане дня один заказ на него", latex_orders == 1, str(plan))
+	var happy: bool = false
+	for k in plan.size():
+		var came0: int = int(Farm.state(uid)["came"])
+		stall._next_t = 0.05
+		await wait_until(func() -> bool: return int(Farm.state(uid)["came"]) > came0, 3.0)
+		if stall.queue.is_empty():
+			break
+		var c: Dictionary = stall.queue[stall.queue.size() - 1]
+		var is_latex: bool = int(c["id"]) == IDs.I.LATEX
+		var sold: bool = await wait_until(func() -> bool: return int(c["st"]) == Stall.Cs.HAPPY,
+				Balance.STALL_ARRIVE + Balance.STALL_SERVE + 3.0)
+		if is_latex:
+			happy = sold
+		await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
+	ok("покупатель пришёл за соком, взял его из сундука и ушёл довольным", happy and chest_count(chest, IDs.I.LATEX) == 0
+			and int(Farm.state(uid)["hearts"]) >= 1, "сока в сундуке %d, сердечек %d" % [chest_count(chest, IDs.I.LATEX),
+			int(Farm.state(uid)["hearts"])])
+	remove_machine(at_stall)
+	remove_machine(at_chest)
+	Game.farm = farm_was
+	Game.time_of_day = time_was
 
 
 func _rubber_trees() -> Array:

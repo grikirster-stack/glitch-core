@@ -8,9 +8,16 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## (Player._tick_fall): урон смягчён, а не снят и не полный. Потом клиент раскачивается на
 ## батуте в три слоя: отскок быстрее предельной скорости падения, а хост позиции не
 ## отбрасывает и здоровье не трогает.
+##
+## Звук и брызги отскока: свой отскок каждый слышит сам. Отскок героя клиента его прокси
+## пересказывает хосту и остальным (Player._rubber_echo), а владельцу обратно не шлёт; отскок
+## своего героя хоста клиент получает событием — «бойнг» и брызги (NetCodec.Fx.RUBBER).
 
 const R: int = 34          ## ряд батутов
 const DROP: int = 30       ## клеток падения
+const HOST_DROP: int = 8   ## с такой высоты на батут падает свой герой хоста
+## После отскока: событие хоста, если бы он вернул его владельцу, успело бы дойти.
+const GRACE: float = 0.6
 
 
 func run_host() -> void:
@@ -49,6 +56,8 @@ func run_host() -> void:
 			and p0.last_fall_damage < hard * 0.5 and p0.bounce_chain >= 1,
 			"урон %.0f (на камень было бы %.0f), клеток %.1f, отскоков %d" % [p0.last_fall_damage, hard, p0.last_fall_tiles,
 			p0.bounce_chain])
+	ok("хост: отскок героя клиента слышен и виден остальным (пересказ прокси)", p0.rubber_echoes >= 1,
+			"пересказано %d" % p0.rubber_echoes)
 	var hp1: float = p0.hp
 	await barrier("fell", -1, 20.0)
 	ok("хост: дальше батут не ушибает", p0.hp >= hp1 - 0.01, "здоровье %.0f → %.0f" % [hp1, p0.hp])
@@ -68,6 +77,15 @@ func run_host() -> void:
 	ok("хост: позиции на батуте не отбрасываются (≤ 1)", int(np()._st[p0.peer_id]["rej"]) - rej0 <= 1,
 			"отброшено %d" % (int(np()._st[p0.peer_id]["rej"]) - rej0))
 	ok("хост: раскачка не ушибает", p0.hp >= hp2 - 0.01 and not p0.dead, "здоровье %.0f → %.0f" % [hp2, p0.hp])
+	# 3. Свой герой хоста падает на первый батут: клиент рядом слышит «бойнг» и видит брызги.
+	await barrier("host_jump")
+	player.invuln = 1.0e9
+	player.last_bounce = 0.0
+	player.global_position = Vector2(float((x0 + 1) * World.TILE) + 8.0, top - float(HOST_DROP * World.TILE) - 12.0)
+	player.vel = Vector2.ZERO
+	var mine: bool = await wait_until(func() -> bool: return player.last_bounce > 0.0, 8.0)
+	ok("хост: свой котик отскочил от батута", mine, "отскок %.0f px/с" % player.last_bounce)
+	await barrier("host_jumped", -1, 20.0)
 	await barrier("done")
 	share_clear(["rubber"])
 	finish()
@@ -92,6 +110,8 @@ func run_client(_i: int) -> void:
 		await barrier("fell", -1, 20.0)
 		await barrier("pump")
 		await barrier("pumped", -1, 20.0)
+		await barrier("host_jump")
+		await barrier("host_jumped", -1, 20.0)
 		await barrier("done")
 		finish()
 		return
@@ -99,6 +119,7 @@ func run_client(_i: int) -> void:
 	var r: int = int(s[1])
 	ok("c0: батуты пришли (тайлы резины)", await wait_until(func() -> bool:
 		return World.get_tile(x0 + 1, r) == IDs.T.RUBBER and World.get_tile(x0 + 10, r + 2) == IDs.T.RUBBER, 5.0))
+	UI.net_events.clear()
 	var bounced: bool = await wait_until(func() -> bool: return player.last_bounce > 0.0, 10.0)
 	ok("c0: свой котик упал на резину и отскочил", bounced and player.rubber_under(Player.RUBBER_PROXY_REACH) == 1,
 			"отскок %.0f px/с" % player.last_bounce)
@@ -107,6 +128,9 @@ func run_client(_i: int) -> void:
 	hold(KEY_S)
 	await wait_until(func() -> bool: return player.on_ground, 6.0)
 	release(KEY_S)
+	await wait(GRACE)
+	var back: int = _rubber_events()
+	ok("c0: свой отскок хост обратно не прислал — ни «бойнга», ни брызг", back == 0, "событий %d" % back)
 	await barrier("fell", -1, 20.0)
 	await barrier("pump")
 	await wait_until(func() -> bool: return player.on_ground and player.rubber_under() == 3, 4.0)
@@ -124,5 +148,23 @@ func run_client(_i: int) -> void:
 	release(KEY_S)
 	clear_input()
 	await barrier("pumped", -1, 20.0)
+	UI.net_events.clear()
+	await barrier("host_jump")
+	var spot: Vector2 = Vector2(float((x0 + 1) * World.TILE) + 8.0, float(r * World.TILE))
+	var heard: bool = await wait_until(func() -> bool:
+		return events_near(NetCodec.Ev.SOUND, "sound", "boing", spot, 64.0) > 0 \
+				and events_near(NetCodec.Ev.FX, "kind", NetCodec.Fx.RUBBER, spot, 64.0) > 0, 8.0)
+	ok("c0: отскок котика хоста рядом — «бойнг» и брызги пришли событием", heard, "событий резины %d" % _rubber_events())
+	await barrier("host_jumped", -1, 20.0)
 	await barrier("done")
 	finish()
+
+
+## Сколько событий отскока от резины (звук «бойнг» и брызги) пришло клиенту с хоста.
+func _rubber_events() -> int:
+	var n: int = 0
+	for e in UI.net_events:
+		if (int(e["type"]) == NetCodec.Ev.SOUND and e.get("sound") == "boing") \
+				or (int(e["type"]) == NetCodec.Ev.FX and e.get("kind") == NetCodec.Fx.RUBBER):
+			n += 1
+	return n
