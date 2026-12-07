@@ -312,7 +312,11 @@ func _draw() -> void:
 		_heart(Vector2(-2.0, -26.0 - _freed_t * 10.0).round())
 		_sync_eyes()
 		return
-	var st: Dictionary = {"breath": breath, "outfit": clan.get("outfit", {})}
+	# Ниндзя прыгает на ступеньки и с уступов: тень остаётся на земле (GroundShadow). У
+	# марионетки сети флага «на земле» нет — смотрим по клеткам мира.
+	var feet: Vector2 = global_position + Vector2(0.0, size.y * 0.5)
+	GroundShadow.draw(self, feet, GroundShadow.stands(feet) if net_puppet else on_ground)
+	var st: Dictionary = {"breath": breath, "outfit": clan.get("outfit", {}), "shadow": false}
 	if hurt_t > 0.0:
 		st["flash"] = 1.0
 	Avatar.draw(self, lay, look, st)

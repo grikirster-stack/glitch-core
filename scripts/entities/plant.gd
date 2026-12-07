@@ -41,6 +41,9 @@ const SEED_KIND: Dictionary = {
 const REACH: float = 34.0
 ## Дальше от своего героя — лепестки не считаем и не перерисовываем.
 const VIEW_DIST: float = 900.0
+## На сколько клеток от ствола в каждую сторону ищем землю под тенью и ковром лепестков:
+## самая широкая тень — у гигантского гриба, 84 px.
+const SPAN_CELLS: int = 3
 
 const OUT: Color = Color("#2A1E24")
 const TRUNK: Color = Color("#7B4D33")
@@ -58,6 +61,10 @@ var no_chop: bool = false
 var alive: bool = true
 ## Когда посажено (Game.game_time); −1 — выросло само при создании мира.
 var born: float = -1.0
+## Земля под растением: x её левого и правого края от ствола, px (ground_span). Считается
+## заново, когда в мире сменилась твёрдость клеток (World.solid_rev).
+var _span: Vector2 = Vector2.ZERO
+var _span_rev: int = -1
 ## Сколько плодов висит (зеркало Game.flora для рисунка).
 var fruit: int = 0
 var _t: float = 0.0
@@ -212,6 +219,7 @@ func _draw() -> void:
 	var sway: float = roundf(sin(_t * 30.0) * _shake * 3.0)
 	if kind == "palm":
 		var b: Dictionary = _baked_for(kind)
+		_shadow_live(40.0)
 		draw_texture(b["body"], b["body_at"])
 		draw_texture(b["crown"], b["crown_at"] + Vector2(sway, 0.0))
 		cv = PixelCanvas.live(self)
@@ -252,7 +260,7 @@ func _draw() -> void:
 	# крона-облако с ветками; плоды и падающие лепестки — поверх.
 	var t: Dictionary = PixelFlora.tree(variant())
 	_shadow_live(float(info(kind)["w"]) * 14.0)
-	draw_texture(t["body"], t["at"])
+	_draw_body(t["body"], t["at"])
 	draw_texture(t["crown"], t["at"] + Vector2(sway, 0.0))
 	var c: Vector2 = Vector2(t["crown_c"]) + Vector2(sway, float(t["fruit_y"]))
 	if kind == "sakura":
@@ -272,10 +280,46 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(p[0], p[1]).round(), sz), col)
 
 
-## Тень под растением (рисуется каждый кадр — две полоски).
+## Земля, что тянется от ствола в стороны без разрыва: x её левого и правого края от
+## ствола, px. Дерево у края уступа: с той стороны земля кончается у самого ствола — тень и
+## ковёр лепестков дальше не рисуем (раньше они висели над обрывом). Vector2(0, 0) — земли
+## нет и под стволом.
+func ground_span() -> Vector2:
+	if _span_rev != World.solid_rev:
+		_span_rev = World.solid_rev
+		var c: Vector2i = World.world_to_cell(global_position + Vector2(0.0, 1.0))
+		var s: Vector2 = GroundShadow.span(c.x, c.y, SPAN_CELLS)
+		_span = Vector2.ZERO if s == Vector2.ZERO else Vector2(s.x - global_position.x, s.y - global_position.x)
+	return _span
+
+
+## Тень под растением (рисуется каждый кадр — две полоски), только над землёй.
 func _shadow_live(w: float) -> void:
-	draw_rect(Rect2(Vector2(roundf(-w * 0.5), -1.0), Vector2(roundf(w), 2.0)), SHADOW)
-	draw_rect(Rect2(Vector2(roundf(-w * 0.35), 1.0), Vector2(roundf(w * 0.7), 1.0)), SHADOW)
+	var g: Vector2 = ground_span()
+	_shadow_strip(Rect2(roundf(-w * 0.5), -1.0, roundf(w), 2.0), g)
+	_shadow_strip(Rect2(roundf(-w * 0.35), 1.0, roundf(w * 0.7), 1.0), g)
+
+
+## Полоска тени r, обрезанная по земле g (ground_span).
+func _shadow_strip(r: Rect2, g: Vector2) -> void:
+	var left: float = maxf(r.position.x, g.x)
+	var right: float = minf(r.end.x, g.y)
+	if right - left >= 1.0:
+		draw_rect(Rect2(left, r.position.y, right - left, r.size.y), SHADOW)
+
+
+## Ствол дерева — целиком, ковёр опавших лепестков у корней (нижние строки картинки,
+## PixelFlora.CARPET_ROWS) — только над землёй.
+func _draw_body(tex: Texture2D, at: Vector2) -> void:
+	var sz: Vector2 = tex.get_size()
+	var band: float = float(PixelFlora.GY - PixelFlora.CARPET_ROWS + 1)
+	draw_texture_rect_region(tex, Rect2(at, Vector2(sz.x, band)), Rect2(0.0, 0.0, sz.x, band))
+	var g: Vector2 = ground_span()
+	var x0: float = clampf(g.x - at.x, 0.0, sz.x)
+	var x1: float = clampf(g.y - at.x, 0.0, sz.x)
+	if x1 - x0 >= 1.0:
+		draw_texture_rect_region(tex, Rect2(at + Vector2(x0, band), Vector2(x1 - x0, sz.y - band)),
+				Rect2(x0, band, x1 - x0, sz.y - band))
 
 
 ## Росток: стебелёк растёт вверх, листики прибавляются; у пальмы — веер, у сакуры —
@@ -283,7 +327,7 @@ func _shadow_live(w: float) -> void:
 func _sapling(g: float) -> void:
 	var h: float = roundf(6.0 + 22.0 * g)
 	var stem: Color = PALM_TRUNK if kind == "palm" else TRUNK
-	cv.draw_rect(Rect2(-6.0, -1.0, 12.0, 2.0), SHADOW)
+	_shadow_strip(Rect2(-6.0, -1.0, 12.0, 2.0), ground_span())
 	cv.draw_rect(Rect2(-1.0, -h, 3.0, h), PixelCanvas.edge(stem))
 	cv.draw_rect(Rect2(0.0, -h, 1.0, h), stem)
 	var leaf: Color = {"sakura": SAKURA, "apple": APPLE_LEAF, "palm": PALM_LEAF, "bush": BUSH,
@@ -303,7 +347,8 @@ func _crown_y() -> float:
 	return _crown_y_of(kind)
 
 
-## Пальма: ствол с тенью и крона — пиксельными картинками (остальные — PixelFlora).
+## Пальма: ствол и крона — пиксельными картинками (остальные — PixelFlora). Тень — не в
+## картинке: её рисуем каждый кадр и режем по земле (_shadow_live).
 func _baked_for(k: String) -> Dictionary:
 	if _baked.has(k):
 		return _baked[k]
@@ -333,15 +378,14 @@ static func _crown_y_of(k: String) -> float:
 	return -56.0
 
 
-func _shadow(w: float) -> void:
-	cv.draw_rect(Rect2(-w * 0.5, -1.0, w, 2.0), SHADOW)
-	cv.draw_rect(Rect2(-w * 0.35, 1.0, w * 0.7, 1.0), SHADOW)
-
-
 ## Грибочки-боровички у ножки гигантского гриба (их и собирают E).
 func _mush_fruit() -> void:
+	# Грибочки стоят на земле: у края уступа — ближе к ножке, а не в воздухе.
+	var g: Vector2 = ground_span()
 	for k in fruit:
 		var fp: Vector2 = Vector2([-16.0, 15.0, 22.0][k % 3], 0.0)
+		if g != Vector2.ZERO:
+			fp.x = clampf(fp.x, g.x + 3.0, g.y - 4.0)
 		draw_rect(Rect2(fp + Vector2(-1.0, -4.0), Vector2(3.0, 4.0)), OUT)
 		draw_rect(Rect2(fp + Vector2(0.0, -4.0), Vector2(1.0, 4.0)), Color("#F2E6D0"))
 		draw_rect(Rect2(fp + Vector2(-3.0, -7.0), Vector2(7.0, 3.0)), OUT)
@@ -402,7 +446,6 @@ static func _palm_at(t: float) -> Vector2:
 
 
 func _palm_body() -> void:
-	_shadow(40.0)
 	var edge: Color = PixelCanvas.edge(PALM_TRUNK)
 	var n: int = 12
 	for i in n:

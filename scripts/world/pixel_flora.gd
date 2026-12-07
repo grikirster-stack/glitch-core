@@ -45,6 +45,9 @@ const W: int = 104
 const H: int = 116
 const GY: int = 112
 const CX: int = 52
+## Сколько нижних строк картинки ствола занимает ковёр лепестков (строки GY, GY − 1, …):
+## растение рисует их только над землёй (Plant._draw_body).
+const CARPET_ROWS: int = 3
 
 static var _cache: Dictionary = {}
 
@@ -465,7 +468,7 @@ static func _bark_row(img: Image, xc: float, w: float, y: int, bark: PackedColor
 static func _carpet(img: Image, half: int, pal: PackedColorArray, seed: int, dens: float) -> void:
 	for x in range(CX - half, CX + half):
 		var f: float = 1.0 - absf(float(x - CX)) / float(half)
-		for dy in 3:
+		for dy in CARPET_ROWS:
 			if h(x, dy, seed) < dens * f - float(dy) * 0.25:
 				img.set_pixel(x, GY - dy, pal[1 + int(h(x, dy, seed + 1) * 4.0) % 4])
 
