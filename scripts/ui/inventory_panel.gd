@@ -1249,8 +1249,12 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 		_text(Vector2(rx, y), both, rw - GOAL_W - 12.0, UI.FONT["small"], Color(0.45, 0.95, 1.0))
 		return
 	# Иконку следующего чертежа не рисуем: она была чужим предметом рядом со строкой.
-	_text(Vector2(rx, y), _blueprint_line(), rw, UI.FONT["small"], Color(0.45, 0.95, 1.0))
-	if range_text != "":
+	var bw: float = _text(Vector2(rx, y), _blueprint_line(), rw, UI.FONT["small"], Color(0.45, 0.95, 1.0))
+	if range_text != "" and _lay == Lay.DESK and cats_on():
+		# ПК с разделами: под списком одна строка. Вторая стояла бы вплотную к строке
+		# обратной связи — длинное «Не хватает: …» ложилось на счёт строк.
+		_text(Vector2(rx + bw + 14.0, y), range_text, rw - bw - 14.0, UI.FONT["small"], C_DIM)
+	elif range_text != "":
 		y += 16
 		_text(Vector2(rx, y), range_text, rw, UI.FONT["small"], C_DIM)
 	if _shot_list_only or _lay == Lay.TALL or cats_on():
@@ -1680,21 +1684,28 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 	if about != "":
 		out.append(_line(about, C_ABOUT))
 	out.append(_line("Делается лапками · сразу", C_DIM))
+	var bare: Array = []     ## чего не хватает, а как добыть — сказать нечего
 	for id in rec["in"].keys():
 		var need: int = int(rec["in"][id])
 		var have: int = _have(id)
 		var col: Color = C_OK if have >= need else C_BAD
 		out.append(_line("%s — есть %d / нужно %d" % [DB.item_name(id), have, need], col, int(id)))
+		if have >= need:
+			continue
 		# Чего не хватает — тут же, как это добыть: раньше подсказка называла нехватку, а где
 		# взять слиток или цветок, надо было искать в журнале.
-		var how: String = ItemNotes.how_to_get(int(id)) if have < need else ""
+		var how: String = ItemNotes.how_to_get(int(id))
 		if how != "":
 			out.append(_line(how, C_DIM, IDs.I.NONE, TIP_ICON_PAD))
-	# Все причины, а не только первая: игрок сразу видит, что чинить.
-	var reasons: Array = _recipe_problems(rec)
-	for r in reasons:
-		out.append(_line(String(r), C_WARN))
-	if reasons.is_empty():
+		else:
+			bare.append("%s (ещё %d)" % [DB.item_name(id), need - have])
+	# Остальные причины. Нехватку повторяем отдельной строкой, только если под входом не
+	# нашлось, что сказать: красная строка входа и «как добыть» под ней её уже назвали.
+	if station != "hand" and _near.get(station) == null:
+		out.append(_line(_station_text(station), C_WARN))
+	if not bare.is_empty():
+		out.append(_line("Не хватает: " + ", ".join(PackedStringArray(bare)) + ".", C_WARN))
+	if _recipe_code(rec) == "ok":
 		out.append(_line("%s — сделать: результат сразу в рюкзаке." % ("Тап без «осмотра»" if UI.touch_on else "Клик"), C_OK))
 	return out
 
@@ -1811,18 +1822,6 @@ func _recipe_code(rec: Dictionary) -> String:
 		if _have(id) < int(rec["in"][id]):
 			return "missing"
 	return "ok"
-
-
-## Все причины, почему рецепт сейчас не сделать (для подсказки).
-func _recipe_problems(rec: Dictionary) -> Array:
-	var out: Array = []
-	var station: String = String(rec["station"])
-	if station != "hand" and _near.get(station) == null:
-		out.append(_station_text(station))
-	var miss: Array = _missing(rec)
-	if not miss.is_empty():
-		out.append("Не хватает: " + ", ".join(miss) + ".")
-	return out
 
 
 func _station_text(_station: String) -> String:
