@@ -55,6 +55,8 @@ const FOCUS_MS: int = 2200
 const TOAST_MS: int = 4500
 ## Ширина всплывающей подсказки.
 const TIP_W: float = 360.0
+## Отступ текста в строке подсказки со значком предмета.
+const TIP_ICON_PAD: float = 18.0
 
 ## Одна вкладка (#170). «Исследования» убирает D2 — её уже нет.
 const TABS: Array = ["Крафт"]
@@ -1616,8 +1618,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 	return out
 
 
-func _line(t: String, c: Color, icon: int = IDs.I.NONE) -> Dictionary:
-	return {"t": t, "c": c, "icon": icon}
+## Строка подсказки. pad — отступ строки без значка: продолжение строки со значком встаёт
+## под её текстом (TIP_ICON_PAD).
+func _line(t: String, c: Color, icon: int = IDs.I.NONE, pad: float = 0.0) -> Dictionary:
+	return {"t": t, "c": c, "icon": icon, "pad": pad}
 
 
 ## Подсказка ячейки «что носить»: груз, сколько червь принесёт за рейс — или чего ему не
@@ -1681,6 +1685,11 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 		var have: int = _have(id)
 		var col: Color = C_OK if have >= need else C_BAD
 		out.append(_line("%s — есть %d / нужно %d" % [DB.item_name(id), have, need], col, int(id)))
+		# Чего не хватает — тут же, как это добыть: раньше подсказка называла нехватку, а где
+		# взять слиток или цветок, надо было искать в журнале.
+		var how: String = ItemNotes.how_to_get(int(id)) if have < need else ""
+		if how != "":
+			out.append(_line(how, C_DIM, IDs.I.NONE, TIP_ICON_PAD))
 	# Все причины, а не только первая: игрок сразу видит, что чинить.
 	var reasons: Array = _recipe_problems(rec)
 	for r in reasons:
@@ -1719,7 +1728,7 @@ func _draw_tooltip() -> void:
 	var max_w: float = 0.0
 	for l in lines:
 		var icon: int = int(l["icon"])
-		var indent: float = 18.0 if icon != IDs.I.NONE else 0.0
+		var indent: float = TIP_ICON_PAD if icon != IDs.I.NONE else float(l.get("pad", 0.0))
 		var parts: PackedStringArray = _wrap(String(l["t"]), TIP_W - 16.0 - indent, fs_tip)
 		for k in parts.size():
 			rows.append([parts[k], l["c"], icon if k == 0 else IDs.I.NONE, indent])
@@ -1818,6 +1827,24 @@ func _recipe_problems(rec: Dictionary) -> Array:
 
 func _station_text(_station: String) -> String:
 	return "Крафт только руками."
+
+
+## Строка обратной связи «не хватает» с тем, как добыть первое недостающее. Одно —
+## «Не хватает: Медная руда (ещё 2) — копай жилы под землёй.», несколько — «Не хватает:
+## Бревно (ещё 5), Медный слиток (ещё 1). Бревно — сруби любое дерево.» ("" — хватает
+## всего или сказать нечего).
+func _lack_how(rec: Dictionary) -> String:
+	var miss: Array = _missing(rec)
+	for id in rec["in"].keys():
+		if _have(id) >= int(rec["in"][id]):
+			continue
+		var how: String = ItemNotes.how_to_get(int(id))
+		if how == "":
+			return ""
+		if miss.size() == 1:
+			return "Не хватает: %s — %s." % [String(miss[0]), how]
+		return "Не хватает: %s. %s — %s." % [", ".join(PackedStringArray(miss)), DB.item_name(int(id)), how]
+	return ""
 
 
 ## Чего не хватает: ["Медная руда (ещё 1)", …].
@@ -2178,7 +2205,13 @@ func _craft(rec: Dictionary) -> void:
 	_count_inventory()
 	var st: Dictionary = _recipe_status(rec)
 	if String(st["code"]) != "ok":
-		_feedback(String(st["reason"]), Color(1.0, 0.6, 0.4), rec, false, true)
+		# Клик или тап по рецепту — самый короткий способ спросить «почему нельзя». Строка
+		# договаривает, как добыть первое, чего не хватает, — если влезает по ширине окна.
+		var why: String = String(st["reason"])
+		var how: String = _lack_how(rec) if String(st["code"]) == "missing" else ""
+		if how != "" and _w(how, UI.FONT["small"]) <= _panel_size().x - 32.0:
+			why = how
+		_feedback(why, Color(1.0, 0.6, 0.4), rec, false, true)
 		return
 	var station: String = String(rec["station"])
 	if Net.is_client():   # СЕТЬ (ADR-002): крафт выполняет хост у прокси, итог — ответом
