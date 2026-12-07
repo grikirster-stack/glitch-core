@@ -55,6 +55,22 @@ def segment(out, src, a, b, size, speed=1.0, game_vol=0.8, label=None, hold=0.0,
     return dur
 
 
+def by_words(ep, vid, anchor, shift, seconds, rows):
+    """Итоговая карточка по словам своей реплики. Время строки (и её подписи), заданное фразой, — секунда,
+    на которой эта фраза звучит: доля знаков до неё от длины голоса и четверть секунды запаса. Длина карточки
+    None — до конца голоса и ещё 2,4 с. Числа остаются числами. Возвращает (длину, строки)."""
+    text = ep.LINES[anchor][1]
+    length = ENV.duration(vid / "voice" / f"{anchor}.mp3")
+
+    def at(mark):
+        if not isinstance(mark, str):
+            return mark
+        return max(0.0, length * text.index(mark) / len(text) - shift) + 0.25
+
+    timed = [(at(row[0]),) + tuple(row[1:4]) + (at(row[4]),) + tuple(row[5:]) for row in rows]
+    return (length - shift + 2.4 if seconds is None else seconds), timed
+
+
 def cards(ep, tmp, joined, voice_at):
     """Motion-вставки поверх склейки: кадры physics_cards → overlay с плавным входом и выходом.
     Возвращает новую склейку и звук вставок [(файл, секунда)]."""
@@ -66,6 +82,8 @@ def cards(ep, tmp, joined, voice_at):
         if kind == "title":
             params.update(big=ep.TITLE_BIG, sub=ep.TITLE[1])
         if kind == "summary":
+            if anchor != "abs":
+                seconds, params["rows"] = by_words(ep, tmp.parent, anchor, shift, seconds, params.get("rows", []))
             still = tmp / f"card{i}_bg.png"
             subprocess.run([str(ENV.FFMPEG), "-y", "-v", "error", "-ss", f"{t0:.3f}", "-i", str(joined),
                             "-frames:v", "1", str(still)], check=True)

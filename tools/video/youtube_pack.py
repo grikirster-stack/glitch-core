@@ -244,12 +244,14 @@ def frame_at(src, t, out_png):
     return Image.open(out_png).convert("RGB")
 
 
-def caption_png(lines, out_png):
-    """Подпись крючка: строки крупно сверху, как на превью (прозрачный слой 1280×720)."""
+def caption_png(lines, out_png, top=0.15):
+    """Подпись крючка: строки крупно сверху, как на превью (прозрачный слой 1280×720).
+    top — верх первой строки долей высоты кадра: подпись в одну строку у самого края не закрывает
+    табло под ней (cfg["hook_text_y"])."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     from PIL import ImageDraw
     d = ImageDraw.Draw(img)
-    y = H * 0.15
+    y = H * top
     for i, line in enumerate(lines):
         s = YA.fit_size(line, W - 120, 104, stroke=10)
         box = YA.text_outlined(d, (W / 2, y), line, s, fill=YA.YELLOW if i == len(lines) - 1 else YA.WHITE,
@@ -262,7 +264,7 @@ def caption_png(lines, out_png):
 def build_hook(cfg, vid, tmp):
     a, b = cfg["hook"]
     d = b - a
-    cap = caption_png(cfg["hook_text"], tmp / "hook_caption.png")
+    cap = caption_png(cfg["hook_text"], tmp / "hook_caption.png", cfg.get("hook_text_y", 0.15))
     out = tmp / "yt_hook.mp4"
     say = vid / "voice" / "yt_hook.mp3"
     cx, cy, z = cfg.get("hook_crop", (W / 2, H / 2, 1.0))

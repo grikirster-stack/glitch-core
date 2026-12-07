@@ -196,6 +196,11 @@ def main(key):
     # 2. Основное видео: крючок → заставка канала → ролик → концовка.
     edit = json.loads((vid / "edit.json").read_text(encoding="utf-8"))
     cfg = {**base, "game": "tmp/joined.mp4", "hook": edit["hook"], "hook_crop": p["hook_crop"]}
+    # У широкого крючка может быть своя подпись и её высота: две крупные строки закрывают табло у верха кадра.
+    if "hook_text_wide" in p:
+        cfg["hook_text"] = p["hook_text_wide"]
+    if "hook_text_y" in p:
+        cfg["hook_text_y"] = p["hook_text_y"]
     main_mp4 = vid / f"{key}.mp4"
     parts, dh, di, do = build(cfg, vid, yt / "tmp", main_mp4, (1280, 720))
     final = yt / f"{key}_youtube.mp4"

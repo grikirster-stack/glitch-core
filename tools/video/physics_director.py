@@ -56,7 +56,8 @@ class Shoot:
 
     def say(self, tim, key, pause=0.4, block=True, mid=()):
         """Реплика: облачко над говорящим (у рассказчицы — без облачка) и пауза на длину голоса.
-        mid — [(секунда от начала реплики, setup), …]: что сделать, пока звучит голос."""
+        mid — [(секунда от начала реплики, setup), …]: что сделать, пока звучит голос. Шаг без длительности
+        занимает полсекунды игры, и следующие шаги съезжают; (секунда, setup, 0) — мгновенный шаг."""
         d = self.dur[key]
         acts = []
         if self.speaker[key]:
@@ -65,11 +66,16 @@ class Shoot:
             acts.append({"wait": 0.05})
         else:
             at = 0.0
-            for t, s in sorted(mid, key=lambda m: m[0]):
+            for step in sorted(mid, key=lambda m: m[0]):
+                t, s = step[0], step[1]
                 if t > at:
                     acts.append({"wait": t - at})
                     at = t
-                acts.append({"setup": s})
+                if len(step) > 2:
+                    acts.append({"setup": s, "dur": step[2]})
+                    at += step[2]
+                else:
+                    acts.append({"setup": s})
             acts.append({"wait": max(0.05, d + pause - at)})
         ack = tim.act(acts)
         self.vo.append([key, ack["start_frame"]])
