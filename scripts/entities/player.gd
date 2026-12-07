@@ -2715,6 +2715,9 @@ func _local_interaction_input() -> void:
 		return
 	if house == null and World.cableway != null:
 		var cab: Dictionary = World.cableway.cabin_near(global_position, CABIN_REACH)
+		# Гондола стоит у опоры, а E пришёлся на саму опору — тоже садимся.
+		if cab.is_empty():
+			cab = _cabin_at_pylon()
 		if not cab.is_empty():
 			_e_took = true
 			_e_used = true
@@ -3018,6 +3021,8 @@ var riding: int = -1
 var net_ride: bool = false
 ## До гондолы дотягиваются E, px от кабинки.
 const CABIN_REACH: float = 12.0
+## E по опоре сажает в стоящую у неё гондолу, если до сиденья не дальше стольких px.
+const PYLON_BOARD: float = 64.0
 ## Стоящая гондола ловит героя, который падает в неё быстрее стольких px/с (_ride_catch), и
 ## не раньше, чем через RIDE_CATCH_AFTER секунд после выхода из гондолы.
 const RIDE_CATCH_FALL: float = 60.0
@@ -3128,6 +3133,23 @@ func _integrate_ride(dt: float) -> void:
 	_space_prev = space_down
 	if space_fresh:
 		_ride_exit(true)
+
+
+## Гондола, что стоит у опоры под прицелом E, если до кабинки не дальше PYLON_BOARD. Раньше
+## опора отвечала «гондола уже здесь — E у кабинки», а до кабинки нужно было дойти вплотную
+## (плейтест башни, декабрь 2026). С тросом в лапе E у опоры натягивает канат — не садимся.
+func _cabin_at_pylon() -> Dictionary:
+	var cw: Cableway = World.cableway
+	if cw == null or cw.cabins.is_empty() or inv.selected_stack().id == IDs.I.CABLE:
+		return {}
+	var post = interact_target().get("node")
+	if not (post is Pylon):
+		return {}
+	var cab: Dictionary = cw.cabin_on_line((post as Pylon).cell)
+	if cab.is_empty() or int(cab["st"]) != Cableway.ST_STOP or cw.cabin_stop(cab) != (post as Pylon).cell \
+			or global_position.distance_to(cw.seat(cab)) > PYLON_BOARD:
+		return {}
+	return cab
 
 
 ## Цель E «гондола» (рамка и подсказка HUD): едешь — выйти, рядом — сесть.

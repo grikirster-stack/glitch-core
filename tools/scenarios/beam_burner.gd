@@ -54,6 +54,23 @@ func run() -> void:
 	ok("через %.0f с луч гаснет" % coal_s, burned and World.beams.color_at(origin + Vector2i(1, 0)) == 0,
 			"время %.1f, горит %s" % [Game.game_time - t0, str(burner.burning())])
 
+	# Погасшую горелку повернули: от носика — пунктир по клеткам, куда пойдёт луч (положений
+	# восемь, а видно это было только по носику — плейтест башни). Полный круг — она снова
+	# смотрит вправо.
+	var dir0: int = burner.dir
+	burner.turn()
+	var marks: Array = burner.aim_marks()
+	var along: bool = not marks.is_empty()
+	for k in marks.size():
+		along = along and Vector2(marks[k]) == Vector2(Beams.DIR[burner.dir] * (k + 1)) * float(World.TILE)
+	ok("погасшую горелку повернули — пунктир по клеткам, куда пойдёт луч", along and burner.dir == (dir0 + 1) % 8,
+			"точек %d, смотрит %d" % [marks.size(), burner.dir])
+	await wait(Burner.AIM_SEC + 0.3)
+	ok("пунктир гаснет сам", burner.aim_marks().is_empty())
+	for i in 7:
+		burner.turn()
+	ok("восемь поворотов — полный круг", burner.dir == dir0 and not burner.aim_marks().is_empty())
+
 	# Сундук с 6 углями рядом: горелка сама берёт и горит дальше.
 	var chest_cell: Vector2i = origin + Vector2i(0, -1)
 	World.set_tile(chest_cell.x, chest_cell.y, IDs.T.AIR)
@@ -65,6 +82,11 @@ func run() -> void:
 	_flush()
 	ok("горелка сама взяла уголь и горит", fed and World.beams.color_at(origin + Vector2i(1, 0)) == Beams.R,
 			"топка %d, burn %.1f" % [burner.fuel_units(), burner.burn_left])
+	# Горящую горелку поворачивать ради проверки не будем (луч по восьми сторонам — лишняя
+	# работа свету перед замером ниже): прицел ей взводим тем же хуком поворота.
+	burner._on_turned()
+	ok("горит — пунктира нет: луч виден сам", burner.aim_marks().is_empty())
+	_flush()
 	var left_in_chest: int = 0
 	if chest != null:
 		for s in chest.slots:
