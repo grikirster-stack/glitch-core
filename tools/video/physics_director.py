@@ -86,6 +86,9 @@ class Cat(CD.Cat):
 
     lost = False
     portrait_center = None   # столбец центра площадки в вертикальном дубле
+    # В записи игра не ждёт режиссёра: пока он читает ответ и пишет следующую команду, идут кадры простоя.
+    # Вертикальный дубль рисуется быстрее широкого, и при опросе раз в 0,2 с он выходил длиннее на 7–14 с.
+    POLL = 0.05
 
     def act(self, actions, timeout=300, **extra):
         return super().act(actions, timeout=timeout, **extra)
