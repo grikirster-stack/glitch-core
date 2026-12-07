@@ -148,10 +148,21 @@ func set_color(c: int) -> void:
 	queue_redraw()
 
 
-## Подсказка у огонька (HUD): что сделает E.
+## Подсказка у огонька (HUD): что сделает E. Уголь в лапе — E подкинет его, иначе сменит
+## цвет. Прежняя строка называла оба дела сразу и не влезала в плашку ПК: счёт угля обрывался
+## на «угл…», а про поворот (ПКМ) в ней не было ни слова.
 func logic_hint() -> String:
-	var fuel: String = "солнце" if sunny and Net.is_authority() else "угля %d" % coal
-	return "[E] — цвет огонька (%s) · уголь в руке — подкинуть · %s" % [Beams.NAME[color].to_lower(), fuel]
+	var me = Game.player
+	var held: int = IDs.I.NONE
+	if me != null and is_instance_valid(me) and me.get("inv") != null:
+		held = int(me.inv.selected_stack().id)
+	return hint_for(color, coal, sunny and Net.is_authority(), held != IDs.I.NONE and input_accepts(held))
+
+
+static func hint_for(beam: int, coal_n: int, sun: bool, coal_in_paw: bool) -> String:
+	if coal_in_paw:
+		return "[E] — подкинуть уголь: в топке %d из %d" % [coal_n, Balance.EMBER_FUEL_MAX]
+	return "[E] — цвет: %s · ПКМ — повернуть · %s" % [Beams.NAME[beam].to_lower(), "солнце" if sun else "угля %d" % coal_n]
 
 
 func _check_sky() -> void:

@@ -92,7 +92,7 @@ func _on_turned() -> void:
 
 
 func logic_hint() -> String:
-	return "Задержка %s: луч выходит дальше позже · ПКМ или [E] — другая" % seconds_text()
+	return "Задержка луча %s · [E] или ПКМ — другая" % seconds_text()
 
 
 func _draw() -> void:

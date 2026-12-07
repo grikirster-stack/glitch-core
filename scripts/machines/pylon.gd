@@ -91,16 +91,24 @@ func _tell(p, text: String) -> void:
 		p.tell(text, Color(0.8, 0.92, 1.0))
 
 
+## Подсказки опоры (все — в плашку ПК целиком: сценарий hint_fit).
+const HINT_CABLE: String = "[E] — натянуть канат к ближайшей опоре"
+const HINT_BARE: String = "Опора без каната: [E] с тросом в лапе"
+const HINT_NO_CABIN: String = "Канат готов: ПКМ гондолой у опоры — повесить"
+const HINT_CALL: String = "[E] — позвать гондолу"
+const HINT_CALL_LIT: String = "[E] — позвать гондолу · луч: едет сама"
+
+
 func logic_hint() -> String:
 	var cw: Cableway = World.cableway
 	var who = Game.player
 	if who != null and is_instance_valid(who) and who.inv.selected_stack().id == IDs.I.CABLE:
-		return "[E] — натянуть канат к ближайшей опоре"
+		return HINT_CABLE
 	if cw == null or cw.linked(cell).is_empty():
-		return "Опора без каната: возьми трос в руку и нажми [E]"
+		return HINT_BARE
 	if cw.cabin_on_line(cell).is_empty():
-		return "Канат готов: повесь гондолу — ПКМ ею у опоры"
-	return "[E] — позвать гондолу" + (" · луч: едет сама" if lit else "")
+		return HINT_NO_CABIN
+	return HINT_CALL_LIT if lit else HINT_CALL
 
 
 ## Сняли или сломали: канаты возвращаются тросом, гондолы — предметом.
