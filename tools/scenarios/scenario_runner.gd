@@ -108,6 +108,7 @@ const CI_SECONDS: Dictionary = {
 	"journal_finds": 6,
 	"workers_jobs": 75,
 	"stall_seller": 76,
+	"phone_plate": 25,
 	"farm_economy": 45,
 	"hud_tutorial": 6,
 	"guide_pause": 5,
