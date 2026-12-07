@@ -197,6 +197,7 @@ static func label_rect(owner_id: int) -> Rect2:
 ## Список рабочих мест живёт не дольше стольких кадров физики (и пока число построек то же).
 const PLACES_KEEP: int = 10
 static var _places: Array = []
+static var _pails: Array = []
 static var _places_count: int = -1
 static var _places_frame: int = -1000000
 ## Сколько раз постройки мира перебирались заново (сторожит сценарий workers_jobs).
@@ -212,6 +213,19 @@ static var places_scans: int = 0
 ## списка сняли, когда изменилось число построек или когда список старше PLACES_KEEP кадров —
 ## последнее на случай, если World.machines правят мимо MachineBase.
 static func places() -> Array:
+	_refresh_lists()
+	return _places.duplicate()
+
+
+## Все копилки мира — из того же перебора построек, что и рабочие места, и с той же памятью: о
+## зонах копилок спрашивают так же часто (FishPail.of_owner — каждое свободное место, к
+## которому примеряется работник, и подсказка места каждый кадр). Список не копия: не менять.
+static func pails() -> Array:
+	_refresh_lists()
+	return _pails
+
+
+static func _refresh_lists() -> void:
 	var frame: int = Engine.get_physics_frames()
 	var fresh: bool = World.machines.size() == _places_count and frame >= _places_frame \
 			and frame - _places_frame < PLACES_KEEP
@@ -220,17 +234,22 @@ static func places() -> Array:
 			if not _stands(m):
 				fresh = false
 				break
+	if fresh:
+		for p in _pails:
+			if not is_instance_valid(p) or p.is_queued_for_deletion() or World.machines.get((p as FishPail).cell) != p:
+				fresh = false
+				break
 	if not fresh:
 		_places = _scan_places()
 		_places_count = World.machines.size()
 		_places_frame = frame
-	return _places.duplicate()
 
 
-## Забыть список мест: поставили постройку (MachineBase.place_machine) или мир сменился
-## (загрузка, новый мир). Следующий вопрос переберёт постройки заново.
+## Забыть списки мест и копилок: поставили постройку (MachineBase.place_machine) или мир
+## сменился (загрузка, новый мир). Следующий вопрос переберёт постройки заново.
 static func forget_places() -> void:
 	_places = []
+	_pails = []
 	_places_count = -1
 
 
@@ -245,9 +264,11 @@ static func _stands(m) -> bool:
 	return World.machines.get((m as Workplace).cell) == m
 
 
+## Один перебор построек мира: рабочие места — ответом, копилки — в _pails.
 static func _scan_places() -> Array:
 	places_scans += 1
 	var out: Array = []
+	_pails = []
 	for m in World.machines.values():
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
 			continue
@@ -255,6 +276,8 @@ static func _scan_places() -> Array:
 			out.append(m)
 		elif m is Stall and (m as Stall).seller != null:
 			out.append((m as Stall).seller)
+		elif m is FishPail:
+			_pails.append(m)
 	return out
 
 
@@ -327,7 +350,8 @@ static func pool_ready(place: Workplace) -> bool:
 
 
 ## Свободные места того же хозяина, куда может уйти работник места from: не дальше
-## WORKER_SWITCH_CELLS клеток, без сторожевых постов.
+## WORKER_SWITCH_CELLS клеток, без сторожевых постов — и только в зоне копилок хозяина: там,
+## где рыбку за смену взять негде, работнику делать нечего (Workplace.pail_problem).
 static func _open_places(from: Workplace) -> Array:
 	var out: Array = []
 	for m in places():
@@ -336,7 +360,7 @@ static func _open_places(from: Workplace) -> Array:
 				or not w.open_for_hire():
 			continue
 		var dc: Vector2i = w.cell - from.cell
-		if maxi(absi(dc.x), absi(dc.y)) <= Balance.WORKER_SWITCH_CELLS:
+		if maxi(absi(dc.x), absi(dc.y)) <= Balance.WORKER_SWITCH_CELLS and w.pail_problem() == "":
 			out.append(w)
 	return out
 
@@ -422,17 +446,25 @@ static func pop_waiting(uid: int) -> Array:
 
 
 ## Ближайшее к точке свободное рабочее место героя (не дальше WORKER_HIRE_CELLS клеток).
+## Место в зоне копилки — раньше места вне зон, даже если то ближе: вне зон рыбку за смену
+## взять негде, и нанятый туда после первой смены сел бы ждать.
 static func free_place(hero, at: Vector2) -> Workplace:
 	var best: Workplace = null
-	var best_d: float = float(Balance.WORKER_HIRE_CELLS * World.TILE)
+	var best_d: float = INF
+	var best_zone: bool = false
+	var reach: float = float(Balance.WORKER_HIRE_CELLS * World.TILE)
 	for m in places():
 		var w: Workplace = m
 		if w.worker > 0 or not w.is_owner(hero) or not w.open_for_hire():
 			continue
 		var d: float = w.global_position.distance_to(at)
-		if d <= best_d:
+		if d > reach:
+			continue
+		var zone: bool = w.pail_problem() == ""
+		if best == null or (zone and not best_zone) or (zone == best_zone and d <= best_d):
 			best_d = d
 			best = w
+			best_zone = zone
 	return best
 
 

@@ -270,23 +270,12 @@ func _fly(up: bool) -> void:
 	_fly_up = up
 
 
-## Рыбки из почтового ящика — в копилку хозяина рядом (из неё платят работникам).
+## Рыбки из почтового ящика — в казну хозяина (из неё платят работникам): площадка стоит в
+## зоне его копилки — рыбки ложатся в неё, а полна — в другую его копилку (FishPail.bank).
 func _to_pail(st: Dictionary) -> void:
-	if int(st["till"]) <= 0:
+	if int(st["till"]) <= 0 or owner_uid < 0:
 		return
-	var r: int = Balance.PAIL_REACH
-	for m in World.machines.values():
-		if not (m is FishPail) or not is_instance_valid(m) or m.is_queued_for_deletion():
-			continue
-		var p: FishPail = m
-		if p.owner_uid >= 0 and p.owner_uid != owner_uid:
-			continue
-		var dc: Vector2i = p.cell - cell
-		if absi(dc.x) > r or absi(dc.y) > r or p.room() <= 0:
-			continue
-		st["till"] = int(st["till"]) - p.put(int(st["till"]))
-		if int(st["till"]) <= 0:
-			return
+	st["till"] = int(st["till"]) - FishPail.bank(FishPail.zone_of(cell, owner_uid), owner_uid, int(st["till"]))
 
 
 # ------------------------------------------------------------------ ИГРОК
