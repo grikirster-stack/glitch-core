@@ -530,6 +530,8 @@ var last_ceil_bounce: float = 0.0
 ## Сколько отскоков подряд, не вставая на землю, и сколько раз отбросила резиновая стена (сценарии).
 var bounce_chain: int = 0
 var wall_bounces: int = 0
+## Хост: сколько отскоков героя клиента его прокси пересказал остальным (_rubber_echo; сценарии).
+var rubber_echoes: int = 0
 ## Отскочил от резиновой стены: столько секунд ещё летит сам (руль к этой стене не слушается),
 ## с какой она стороны (−1 / 1) и пауза до следующего отскока от стены — в щели шириной в
 ## клетку котик иначе дрожал бы между стенками.
@@ -680,11 +682,12 @@ func _wall_bounce(dir: int, jump_held: bool) -> void:
 
 
 ## Отскок от резины: «бойнг» (чем сильнее, тем ниже тон) и брызги из точки удара at в
-## сторону, куда отбросило (away) — своему герою.
+## сторону, куда отбросило (away). Отскок считает тот, чей это герой: свой герой хоста
+## шлёт звук и брызги клиентам рядом, за героя клиента это делает его прокси (_rubber_echo).
 func _rubber_fx(at: Vector2, power: float, away: Vector2) -> void:
-	_sfx_self("boing", -9.0 + 5.0 * clampf(power, 0.0, 1.0), lerpf(1.25, 0.85, clampf(power, 0.0, 1.0)))
-	if _net_view():
-		UI.spawn_burst(at, DB.pal("rubber_gloss"), away * 90.0)
+	var p: float = clampf(power, 0.0, 1.0)
+	_sfx_here("boing", -9.0 + 5.0 * p, lerpf(1.25, 0.85, p))
+	_fx(NetCodec.Fx.RUBBER, at, NetPlayers.rubber_side(away))
 
 
 ## Первый отскок от резины за игру: как прыгать выше и как сесть. Один раз — батут у дома
@@ -1018,6 +1021,9 @@ func _tick_fall() -> void:
 				_land(stand - _fall_from, RUBBER_PROXY_REACH)
 				_bounce_air = true
 				bounce_chain += 1
+				if not dead:
+					_rubber_echo(Vector2(global_position.x, stand + SIZE.y * 0.5),
+							-vel.y / float(Balance.RUBBER_BOUNCE_MAX[Balance.RUBBER_LAYERS - 1]))
 		_fall_from = INF
 
 
@@ -4936,6 +4942,20 @@ func _fx(kind: int, pos: Vector2, arg: int = 0) -> void:
 	NetPlayers.play_fx(kind, pos, arg)
 	if Net.is_host() and (net_role == NetRole.LOCAL or net_role == NetRole.PROXY):
 		NetPlayers.send_fx(kind, pos, arg)
+
+
+## Отскок героя клиента от резины, как его видит прокси на хосте: «бойнг» и брызги — хосту
+## и остальным клиентам рядом. Владельцу не шлём: его герой отскочил у него, и он всё это
+## уже слышал и видел (_rubber_fx).
+func _rubber_echo(at: Vector2, power: float) -> void:
+	var p: float = clampf(power, 0.0, 1.0)
+	var volume: float = -9.0 + 5.0 * p
+	var pitch: float = lerpf(1.25, 0.85, p)
+	rubber_echoes += 1
+	Sfx.play_at("boing", at, volume, pitch)
+	NetPlayers.play_fx(NetCodec.Fx.RUBBER, at, 0)
+	NetPlayers.send_sound(at, "boing", volume, pitch, peer_id)
+	NetPlayers.send_fx(NetCodec.Fx.RUBBER, at, 0, peer_id)
 
 
 ## Удар по герою: вспышка экрана и тряска — своему; прокси шлёт владельцу удар
