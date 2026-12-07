@@ -1857,7 +1857,15 @@ func _handle_input(dt: float) -> void:
 
 	# ПКМ ставит, если дотягиваемся. Далеко — одно нажатие говорит «Далеко», но не крутит машину.
 	var rmb: bool = _mouse_down(MOUSE_BUTTON_RIGHT)
-	if rmb:
+	_throw_cd = maxf(0.0, _throw_cd - dt)
+	if rmb and throws_in_hand():
+		# Звёздочка ниндзя в лапе: ПКМ бросает её в сторону курсора — на любое расстояние.
+		# Нажатие занято броском до отпускания: удержание очередью не бросает.
+		var first_throw: bool = _place_cd == 0.0
+		_place_cd = 0.16
+		if first_throw:
+			_throw_star(mouse)
+	elif rmb:
 		var fresh: bool = _place_cd == 0.0   # первый кадр нажатия: поворот — только по нему
 		_place_cd -= dt
 		if _place_cd <= 0.0 and in_reach:
@@ -2688,6 +2696,40 @@ func _chop_plant(mouse: Vector2, dt: float) -> bool:
 		if line != "":
 			_notify(line, Color(0.85, 1.0, 0.75))
 	return true
+
+
+## Звёздочка ниндзя в лапах (docs/cats.md, хотелка детей): подобранную звёздочку бросают
+## сами — ПКМ со звёздочкой в лапе, на телефоне — тап в режиме «строить». Считает тот, кто
+## считает героя: одиночная игра и хост (героя клиента — по его прокси и пакету ввода).
+var _throw_cd: float = 0.0
+## Сколько звёздочек бросил этот герой (сценарии, сводка).
+var stars_thrown: int = 0
+
+
+## В лапе то, что бросают (место предмета "throw:").
+func throws_in_hand() -> bool:
+	var st: ItemStack = inv.selected_stack()
+	return not st.is_empty() and DB.item_place(st.id).begins_with("throw:")
+
+
+## Бросить звёздочку из лапы в сторону точки mouse. Летит прямо, пока не попадёт во врага
+## или не воткнётся (Shuriken.thrown_by); не чаще раза в Balance.STAR_THROW_CD.
+func _throw_star(mouse: Vector2) -> void:
+	if _throw_cd > 0.0 or hiding:
+		return
+	var hand: Vector2 = global_position + Vector2(0.0, -4.0)
+	var dir: Vector2 = mouse - hand
+	if not mouse.is_finite() or dir.length() < 2.0:
+		dir = Vector2(float(facing), 0.0)
+	dir = dir.normalized()
+	_throw_cd = Balance.STAR_THROW_CD
+	inv.remove_at(inv.selected, 1)
+	var star: Shuriken = Shuriken.thrown_by(self, hand, dir)
+	World.add_world_node(star)
+	star.global_position = hand
+	stars_thrown += 1
+	noise = maxf(noise, 20.0)
+	_sfx_here("hit", -10.0, 2.6)
 
 
 ## Съесть плод из руки: здоровье вверх (не выше полного).

@@ -123,7 +123,9 @@ static func _items_state() -> Array:
 	for e in _item_nodes():
 		var rec: Dictionary = {
 			"id": e.item_id, "count": e.count, "pos": e.global_position, "vel": e.vel,
-			"grounded": e.grounded, "age": e.age, "despawn": e.despawn,
+			# Воткнувшаяся звёздочка (ItemEntity.pinned) в файле — обычный предмет: после
+			# загрузки она упадёт на землю, а не повиснет у стены.
+			"grounded": e.grounded and not e.pinned, "age": e.age, "despawn": e.despawn,
 			"pickup_delay": e.pickup_delay, "bag": e.bag.duplicate(true),
 		}
 		if e.bag_owner != 0:   # мешок погибшего в сети — чей (MP-I, #94)

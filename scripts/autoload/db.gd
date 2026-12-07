@@ -586,6 +586,15 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.SULFUR, "Сера", PAL["sulfur"], "sulfur", 99, "")
 	_add_item_def(IDs.I.RUBBER, "Резиновый блок", PAL["rubber"], "block", 99, "tile:%d" % IDs.T.RUBBER)
 	_add_item_def(IDs.I.SEED_RUBBER, "Семечко каучука", Color("#3F9A6E"), "seed", 30, "")
+	# Звёздочка ниндзя (docs/cats.md): воткнулась в стену — её подбирают и бросают. Место
+	# "throw:" — ПКМ бросает в сторону курсора (на телефоне это режим стройки: тап — бросок).
+	_add_item_def(IDs.I.NINJA_STAR, "Звёздочка ниндзя", Color("#C8CED8"), "ninja_star", 30, "throw:star")
+	# Пирог своими лапами (docs/cats.md): колосок — и урожай, и семечко; мука — из трёх
+	# колосков; яйцо — из гнезда; печка печёт пирог из муки, яйца, вишен и угля.
+	_add_item_def(IDs.I.WHEAT, "Колосок", Color("#E8C24A"), "wheat", 30, "")
+	_add_item_def(IDs.I.FLOUR, "Мука", Color("#F4EBD8"), "flour", 30, "")
+	_add_item_def(IDs.I.EGG, "Яйцо", Color("#F6EBD2"), "egg", 30, "")
+	_add_item_def(IDs.I.OVEN, "Печка", Color("#B5654A"), "oven", 5, "machine:Oven")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -620,7 +629,7 @@ func item_legacy(id: int) -> bool:
 
 ## Еда (docs/cats.md): сколько здоровья даёт, 0 — не ест. ПКМ с ней в руке — съесть.
 const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0, IDs.I.MUSHROOM: 15.0,
-		IDs.I.PIE: 50.0}
+		IDs.I.PIE: 50.0, IDs.I.EGG: 8.0}
 
 
 func item_food(id: int) -> float:
@@ -770,6 +779,12 @@ func _build_recipes() -> void:
 	# рюкзаке побывал сок или сера. В конец списка: номера прежних рецептов не съезжают.
 	_recipe(IDs.I.RUBBER, Balance.RUBBER_CRAFT_OUT,
 			{IDs.I.LATEX: Balance.RUBBER_CRAFT_LATEX, IDs.I.SULFUR: 1}, "hand", 0.0, "", "seen")
+	# Пирог своими лапами (docs/cats.md): мука — колоски, растёртые лапками (строка появляется
+	# с первым колоском); печка — свод из глины на каменном поду (строка — когда в рюкзаке
+	# побывали колосок, мука, яйцо или пирог: новичку, который ещё ничего не печёт, она не
+	# нужна). Сам пирог — не рецепт рюкзака: его печёт печка (Oven, печь пекарни).
+	_recipe(IDs.I.FLOUR, 1, {IDs.I.WHEAT: Balance.FLOUR_WHEAT}, "hand", 0.0, "", "seen")
+	_recipe(IDs.I.OVEN, 1, {IDs.I.CLAY: 8, IDs.I.STONE: 4}, "hand", 0.0, "", "bake")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -839,7 +854,19 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
 			and not _seen_now(out_id, who):
 		return false
+	# Печка: строка появляется, когда в рюкзаке побывало что-то пирожное — колосок, мука,
+	# яйцо или сам пирог (или когда печка уже была в руках).
+	if String(r.get("reveal", "")) == "bake" and not _seen_now(out_id, who):
+		var baking: bool = false
+		for id in BAKE_SIGNS:
+			baking = baking or _seen_now(int(id), who)
+		if not baking:
+			return false
 	return true
+
+
+## Что открывает строку печки в списке рецептов (reveal "bake").
+const BAKE_SIGNS: Array = [IDs.I.WHEAT, IDs.I.FLOUR, IDs.I.EGG, IDs.I.PIE]
 
 
 ## Выполнено ли хоть одно задание жителя Мурграда (Game.village: [[уровень, принесено], …]).
@@ -3577,6 +3604,103 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 				_px(img, x, 4, c.lightened(0.1))
 			_px(img, 5, 3, c.lightened(0.1))
 			_px(img, 10, 3, c.lightened(0.1))
+		"ninja_star":
+			# Звёздочка ниндзя: четыре луча и отверстие в середине, свет слева сверху.
+			for y in range(TILE_SIZE):
+				for x in range(TILE_SIZE):
+					var ax: float = absf(float(x) - 7.5)
+					var ay: float = absf(float(y) - 7.5)
+					if ax + ay * 2.0 > 7.0 and ay + ax * 2.0 > 7.0:
+						continue
+					var sc: Color = c
+					if x + y <= 12:
+						sc = c.lightened(0.35)
+					elif x + y >= 18:
+						sc = c.darkened(0.3)
+					_px(img, x, y, sc)
+			for p in [Vector2i(7, 7), Vector2i(8, 7), Vector2i(7, 8), Vector2i(8, 8)]:
+				_px(img, p.x, p.y, Color("#4A5260"))
+		"wheat":
+			# Колосок: зёрна ёлочкой на золотом стебле, наверху — усики.
+			var stem: Color = Color("#A9A04A")
+			for y in range(10, 15):
+				_px(img, 8, y, stem)
+			_px(img, 9, 12, stem)
+			_px(img, 10, 11, stem)
+			for y in range(2, 10):
+				var half: int = 2 if y % 2 == 0 and y > 2 else 1
+				for x in range(8 - half, 8 + half + 1):
+					var gc: Color = c
+					if x < 8:
+						gc = c.lightened(0.3)
+					elif x > 8:
+						gc = c.darkened(0.22)
+					_px(img, x, y, gc)
+			for p in [Vector2i(8, 1), Vector2i(8, 0), Vector2i(5, 2), Vector2i(11, 2)]:
+				_px(img, p.x, p.y, c.lightened(0.15))
+		"flour":
+			# Мука: пузатый холщовый мешочек с завязкой и золотым колоском на боку.
+			for y in range(6, 14):
+				var half: int = 5 - int(absf(float(y) - 10.5) * 0.6)
+				for x in range(8 - half, 8 + half):
+					var fc: Color = c
+					if x < 8 - half + 2:
+						fc = Color.WHITE
+					elif x >= 8 + half - 2 or y == 13:
+						fc = c.darkened(0.2)
+					_px(img, x, y, fc)
+			for x in range(6, 10):
+				_px(img, x, 5, Color("#B08A5A"))
+				_px(img, x, 4, c)
+			_px(img, 5, 3, c)
+			_px(img, 10, 3, c.darkened(0.2))
+			for p in [Vector2i(7, 8), Vector2i(8, 8), Vector2i(7, 9), Vector2i(8, 10), Vector2i(7, 11)]:
+				_px(img, p.x, p.y, Color("#E8C24A"))
+		"egg":
+			# Яйцо пеструшки: кремовое, острым концом вверх, в коричневую крапинку.
+			for y in range(3, 14):
+				var rx: float = 4.3 if y >= 9 else 2.3 + float(y - 3) * 0.34
+				for x in range(2, 14):
+					var ex: float = (float(x) - 7.5) / rx
+					var ey: float = (float(y) - 8.5) / 5.4
+					if ex * ex + ey * ey > 1.0:
+						continue
+					var ec: Color = c
+					if ex + ey < -0.55:
+						ec = Color.WHITE
+					elif ex + ey > 0.75:
+						ec = c.darkened(0.2)
+					_px(img, x, y, ec)
+			for p in [Vector2i(6, 6), Vector2i(9, 8), Vector2i(6, 10), Vector2i(8, 11)]:
+				_px(img, p.x, p.y, Color("#B98A5E"))
+		"oven":
+			# Печка: кирпичный свод на каменном поду, в устье огонь, сбоку труба.
+			var brick_d: Color = c.darkened(0.3)
+			for y in range(3, 13):
+				var half: int = [3, 4, 5, 6, 6, 6, 6, 6, 6, 6][y - 3]
+				for x in range(8 - half, 8 + half):
+					var bc: Color = c
+					if (y % 3 == 0) or ((x + (y / 3) * 2) % 4 == 0):
+						bc = brick_d
+					elif x <= 8 - half + 1:
+						bc = c.lightened(0.22)
+					_px(img, x, y, bc)
+			for x in range(1, 15):
+				_px(img, x, 13, Color("#8E929C"))
+				_px(img, x, 14, Color("#6A6E78"))
+			for y in range(1, 4):
+				_px(img, 11, y, brick_d)
+				_px(img, 12, y, c)
+			for y in range(8, 13):
+				var mw: int = 2 if y == 8 else 3
+				for x in range(8 - mw, 8 + mw):
+					_px(img, x, y, Color("#2A1E24"))
+			for p in [Vector2i(6, 12), Vector2i(7, 12), Vector2i(8, 12), Vector2i(9, 12), Vector2i(7, 11), Vector2i(8, 11),
+					Vector2i(6, 11), Vector2i(8, 10)]:
+				_px(img, p.x, p.y, Color("#FF8A2A"))
+			_px(img, 7, 12, Color("#FFE27A"))
+			_px(img, 8, 12, Color("#FFE27A"))
+			_px(img, 7, 11, Color("#FFE27A"))
 
 
 func _px(img: Image, x: int, y: int, c: Color) -> void:

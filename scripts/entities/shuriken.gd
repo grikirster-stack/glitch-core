@@ -1,8 +1,12 @@
 class_name Shuriken
 extends Node2D
 ## Звёздочка котика-ниндзя. Летит прямо (Balance.SHURIKEN_SPEED), бьёт первого героя
-## на пути (SHURIKEN_DMG, отбрасывает), втыкается в стену и гаснет. Взмах героя рядом
-## со звёздочкой отражает её обратно — летит в бросившего и расколдовывает его сразу.
+## на пути (SHURIKEN_DMG, отбрасывает). Взмах героя рядом со звёздочкой отражает её
+## обратно — летит в бросившего и расколдовывает его сразу.
+## Воткнулась в стену или в землю — остаётся там предметом (ItemEntity.pin): её можно
+## забрать и бросить самому (хотелка детей: «звёздочку, которую выкинул ниндзя, можно
+## поднять и потом использовать»). Звёздочка героя (thrown_by) — золотая: героев не ранит,
+## а врагов — на Balance.STAR_THROW_DMG; промахнулась — снова втыкается и ждёт.
 ## Считает хост; клиент рисует марионетку по строкам Msg.MOBS.
 
 ## Номера звёздочек для сети.
@@ -11,7 +15,9 @@ static var _next_id: int = 1
 var vel: Vector2 = Vector2.ZERO
 var life: float = Balance.SHURIKEN_LIFE
 var reflected: bool = false
-## Воткнулась в стену: сколько ещё видна, с (0 — летит).
+## Воткнулась в стену: сколько ещё видна, с (0 — летит). На хосте всегда 0: воткнувшаяся
+## звёздочка сразу становится предметом (_stick). Поле и флаг строки сети остались —
+## формат Msg.MOBS прежний.
 var stuck: float = 0.0
 var thrower: Node2D = null
 ## Кто отразил (ему — рыбки за расколдованного).
@@ -21,6 +27,9 @@ var net_id: int = 0
 var _spin: float = 0.0
 ## Сколько раз звёздочка отскочила от резины.
 var bounces: int = 0
+## Звёздочку бросил герой: врагов ранит на Balance.STAR_THROW_DMG (тень, птицу, червя),
+## ниндзя расколдуют две такие. hitter — кто бросил.
+var thrown: bool = false
 
 
 static func create(at: Vector2, v: Vector2, by: Node2D) -> Shuriken:
@@ -30,6 +39,17 @@ static func create(at: Vector2, v: Vector2, by: Node2D) -> Shuriken:
 	s.thrower = by
 	s.net_id = _next_id
 	_next_id = _next_id % 0xFFFF + 1
+	return s
+
+
+## Звёздочка из лап героя hero: из точки at в сторону dir. Золотая, как отбитая, — по ней
+## видно, что своя: героев не ранит. В мир её ставит вызывающий.
+static func thrown_by(hero: Node2D, at: Vector2, dir: Vector2) -> Shuriken:
+	var s: Shuriken = create(at, dir.normalized() * Balance.STAR_THROW_SPEED, null)
+	s.thrown = true
+	s.reflected = true
+	s.hitter = hero
+	s.life = Balance.STAR_THROW_LIFE
 	return s
 
 
@@ -80,13 +100,14 @@ func _physics_process(delta: float) -> void:
 		if _ricochet(np):
 			queue_redraw()
 			return
-		stuck = 0.8
-		vel = Vector2.ZERO
-		Sfx.play_at("place", global_position, -14.0, 2.2)
-		queue_redraw()
+		_stick(np)
 		return
 	global_position = np
-	if reflected:
+	if thrown:
+		if _hit_foe():
+			queue_free()
+			return
+	elif reflected:
 		for n in get_tree().get_nodes_in_group("ninja"):
 			if bool(n.get("alive")) and (n as Node2D).global_position.distance_to(global_position) < 13.0:
 				n.take_damage(Balance.SHURIKEN_REFLECT_DMG, global_position - vel.normalized() * 40.0, hitter)
@@ -105,6 +126,63 @@ func _physics_process(delta: float) -> void:
 				queue_free()
 				return
 	queue_redraw()
+
+
+## Воткнулась в клетку под точкой np: в стене остаётся звёздочка-предмет — её забирают и
+## бросают сами (ItemEntity.pin; торчит Balance.STAR_STUCK_TIME секунд).
+func _stick(np: Vector2) -> void:
+	Sfx.play_at("place", global_position, -14.0, 2.2)
+	ItemEntity.pin(IDs.I.NINJA_STAR, global_position + vel.normalized() * 3.0, World.world_to_cell(np))
+	_tell_pick()
+	queue_free()
+
+
+## Кому уже сказали, что воткнувшуюся звёздочку можно забрать (по id узла героя).
+static var _pick_told: Dictionary = {}
+## Героя ближе этого к воткнувшейся звёздочке зовём её забрать, px.
+const PICK_TELL_DIST: float = 160.0
+
+
+## Звёздочка воткнулась рядом с героем, у которого их ещё не было: одна строка, что её
+## можно забрать и бросить самому. Один раз на героя — дальше он знает.
+func _tell_pick() -> void:
+	var hero: Node2D = CatMob.nearest_hero(global_position, PICK_TELL_DIST)
+	if hero == null or not hero.has_method("tell"):
+		return
+	var inv = hero.get("inv")
+	var key: int = hero.get_instance_id()
+	if inv == null or inv.has_seen(IDs.I.NINJA_STAR) or _pick_told.has(key):
+		return
+	if _pick_told.size() > 64:
+		_pick_told.clear()
+	_pick_told[key] = true
+	hero.tell("Звёздочка воткнулась рядом! Подойди — заберёшь её, а потом брось сам.", Color(0.85, 0.78, 1.0))
+
+
+## Звёздочка героя попала во врага: котик-ниндзя (чары трескаются, со второй — расколдован),
+## тень, ночная птица, Большой червь. Большого Мура не трогает: он добрый, и обижать его
+## издалека незачем. true — попала (звёздочка потрачена).
+func _hit_foe() -> bool:
+	var from: Vector2 = global_position - vel.normalized() * 40.0
+	if hitter != null and is_instance_valid(hitter):
+		from = hitter.global_position
+	for n in get_tree().get_nodes_in_group("ninja"):
+		if bool(n.get("alive")) and n.hit_test(global_position, 8.0):
+			n.take_damage(Balance.STAR_THROW_DMG, from, hitter)
+			return true
+	for p in get_tree().get_nodes_in_group("phantom"):
+		if bool(p.get("alive")) and (p as Node2D).global_position.distance_to(global_position) < 14.0:
+			p.take_damage(Balance.STAR_THROW_DMG, from)
+			return true
+	for b in get_tree().get_nodes_in_group("bird"):
+		if bool(b.get("alive")) and b.hit_test(global_position, 12.0):
+			b.take_damage(Balance.STAR_THROW_DMG, from)
+			return true
+	for w in get_tree().get_nodes_in_group("worm"):
+		if bool(w.get("alive")) and w.hit_test(global_position, 12.0):
+			w.take_damage(Balance.STAR_THROW_DMG, from, hitter)
+			return true
+	return false
 
 
 ## Резина звёздочку не держит: та отскакивает зеркально и летит дальше золотой — героев уже

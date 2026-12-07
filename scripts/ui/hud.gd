@@ -125,6 +125,9 @@ const TOUCH_CHEST_FULL: String = "[E] — открыть. Пустой можн�
 ## отбивает звёздочку, пока она летит рядом (TouchControls.star_target).
 const HINT_NINJA: String = "Ниндзя заколдован: ЛКМ по звёздочке отобьёт её в него"
 const TOUCH_NINJA: String = "Тап, когда летит звёздочка"
+## Звёздочка ниндзя в лапе (подобрал ту, что воткнулась): её бросают сами.
+const HINT_THROW: String = "ПКМ — бросить звёздочку: в ниндзя, тень или птицу"
+const TOUCH_THROW: String = "Тапни в сторону врага — бросить звёздочку"
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
 const NINJA_HINT_REACH: float = 260.0
 ## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
@@ -178,6 +181,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_PICKUP_CORE: TOUCH_PICKUP_CORE,
 	HINT_PLACE: TOUCH_PLACE,
 	HINT_NINJA: TOUCH_NINJA,
+	HINT_THROW: TOUCH_THROW,
 	HINT_ACCUMULATOR: "[E] — накопитель",
 	HINT_HIDING: "[V] — вылезти",
 	HINT_REPAIR: "[E] — починить",
@@ -1218,6 +1222,9 @@ func _place_hint() -> String:
 		return HINT_EAT
 	if not st.is_empty() and World.seed_kind(st.id) != "":
 		return HINT_PLANT
+	# Звёздочка ниндзя в лапе: бросают в сторону курсора, досягаемость ни при чём.
+	if not st.is_empty() and DB.item_place(st.id).begins_with("throw:"):
+		return HINT_THROW
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
 	if not st.is_empty() and st.id == IDs.I.CABLE:
 		return HINT_CABLE
