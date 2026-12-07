@@ -31,11 +31,15 @@ const KINDS: Dictionary = {
 	"mushroom": {"name": "Гигантский гриб", "item": IDs.I.MUSHROOM, "max": 3, "regrow": 55.0, "w": 6, "h": 7,
 		"seed": IDs.I.SPORE, "seed2": 0.5, "logs": 3, "log_item": IDs.I.MUSH_CAP, "chop": 1.2, "grow": 200.0,
 		"soil": "grass", "extra": [[IDs.I.LOG, 2]]},   # ножка — брёвна: в грибном лесу других деревьев нет
+	# Каучуковое дерево (docs/rubber.md): из надреза на стволе в плошку стекает белый сок.
+	# tap — E собирает его из плошки прямо в рюкзак (не трясут); срубишь — брёвна и семечко.
+	"rubber": {"name": "Каучуковое дерево", "item": IDs.I.LATEX, "max": 3, "regrow": 55.0, "w": 4, "h": 7,
+		"seed": IDs.I.SEED_RUBBER, "seed2": 0.4, "logs": 3, "chop": 1.6, "grow": 240.0, "soil": "grass", "tap": true},
 }
 ## Семечко → вид растения.
 const SEED_KIND: Dictionary = {
 	IDs.I.SEED_SAKURA: "sakura", IDs.I.SEED_APPLE: "apple", IDs.I.SEED_PALM: "palm", IDs.I.SEED_BUSH: "bush",
-	IDs.I.SEED_SPRUCE: "spruce", IDs.I.SPORE: "mushroom",
+	IDs.I.SEED_SPRUCE: "spruce", IDs.I.SPORE: "mushroom", IDs.I.SEED_RUBBER: "rubber",
 }
 ## Ближе — E по растению.
 const REACH: float = 34.0
@@ -127,6 +131,7 @@ const HIT: Dictionary = {
 	"mushroom_red": Rect2(-43.0, -90.0, 87.0, 90.0),
 	"mushroom_violet": Rect2(-35.0, -95.0, 71.0, 95.0),
 	"mushroom_amber": Rect2(-47.0, -84.0, 95.0, 84.0),
+	"rubber": Rect2(-38.0, -104.0, 76.0, 104.0),
 	"bush": Rect2(-16.0, -24.0, 32.0, 24.0),
 	"palm": Rect2(-22.0, -122.0, 64.0, 122.0),
 }
@@ -269,6 +274,8 @@ func _draw() -> void:
 		_cone_fruit(c)
 	elif kind == "mushroom":
 		_mush_fruit()
+	elif kind == "rubber":
+		_latex_fruit()
 	else:
 		_apple_fruit(c)
 	var pal: Array = PixelFlora.PAL[String(t["pal"])]
@@ -331,7 +338,7 @@ func _sapling(g: float) -> void:
 	cv.draw_rect(Rect2(-1.0, -h, 3.0, h), PixelCanvas.edge(stem))
 	cv.draw_rect(Rect2(0.0, -h, 1.0, h), stem)
 	var leaf: Color = {"sakura": SAKURA, "apple": APPLE_LEAF, "palm": PALM_LEAF, "bush": BUSH,
-			"spruce": Color("#2F8058"), "mushroom": Color("#C6A8F0")}.get(kind, BUSH)
+			"spruce": Color("#2F8058"), "mushroom": Color("#C6A8F0"), "rubber": Color("#45A87A")}.get(kind, BUSH)
 	var pairs: int = 1 + int(g * 3.0)
 	for k in pairs:
 		var y: float = -h + 2.0 + float(k) * 6.0
@@ -375,6 +382,8 @@ static func _crown_y_of(k: String) -> float:
 			return -92.0
 		"mushroom":
 			return -72.0
+		"rubber":
+			return -80.0
 	return -56.0
 
 
@@ -392,6 +401,27 @@ func _mush_fruit() -> void:
 		draw_rect(Rect2(fp + Vector2(-2.0, -7.0), Vector2(5.0, 2.0)), Color("#C9865A"))
 		draw_rect(Rect2(fp + Vector2(-1.0, -8.0), Vector2(3.0, 1.0)), Color("#C9865A"))
 		draw_rect(Rect2(fp + Vector2(-1.0, -7.0), Vector2(1.0, 1.0)), Color("#F2C8A0"))
+
+
+## Сок каучука: плошка висит на стволе всегда (в картинке ствола), сок в ней — по числу
+## «плодов»: белая струйка от надреза и уровень в плошке; полная — капля через край.
+func _latex_fruit() -> void:
+	if fruit <= 0:
+		return
+	var milk: Color = Color("#F6F1E2")
+	var shade: Color = Color("#D8D0BC")
+	# Струйка по желобку от надреза к плошке.
+	draw_rect(Rect2(0.0, -PixelFlora.RUBBER_CUT_Y + 1.0, 1.0, float(PixelFlora.RUBBER_CUT_Y - PixelFlora.RUBBER_CUP_Y) - 1.0), milk)
+	# Сок в плошке горкой над краем: 1–3 px — сколько набежало.
+	var level: int = mini(fruit, 3)
+	var brim: float = -float(PixelFlora.RUBBER_CUP_Y) - float(level) + 1.0
+	draw_rect(Rect2(-5.0, brim, 10.0, float(level)), milk)
+	draw_rect(Rect2(3.0, brim, 2.0, float(level)), shade)
+	draw_rect(Rect2(-4.0, brim, 2.0, 1.0), Color.WHITE)
+	if fruit >= 3:
+		# Полная плошка: капля сползает с края — издалека видно, что пора собирать.
+		var drip: float = roundf(absf(sin(_t * 2.2)) * 3.0)
+		draw_rect(Rect2(-7.0, -float(PixelFlora.RUBBER_CUP_Y) + 1.0 + drip, 1.0, 2.0), milk)
 
 
 ## Шишки висят под нижними лапами ёлочки.

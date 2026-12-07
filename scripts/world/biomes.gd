@@ -158,7 +158,7 @@ const GEN: Dictionary = {
 	MOUNTAINS: {"height": 40.0, "hills": 2.6, "caves": 1.25, "trees": 0.5, "peaks": 30,
 		"ores": {"coal": 1.4, "copper": 1.4, "iron": 1.7, "crystal": 1.3}},
 	HELL: {"height": 46.0, "hills": 1.3, "caves": 1.15, "lava": 2.6, "trees": 0.0, "lava_sea": true,
-		"ores": {"coal": 1.6, "crystal": 1.5, "iron": 1.2}},
+		"ores": {"coal": 1.6, "crystal": 1.5, "iron": 1.2, "sulfur": 2.2}},   # сера — у лавы, а её тут море
 	CITY: {"height": 44.0, "hills": 0.25, "caves": 0.7, "trees": 0.3, "houses": 14,
 		"ores": {"copper": 1.2, "scrap": 1.6}},
 }

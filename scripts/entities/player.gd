@@ -326,6 +326,8 @@ func _integrate(dt: float, sprint: bool) -> void:
 			move_dir -= 1.0
 		if _key(KEY_D) or _key(KEY_RIGHT):
 			move_dir += 1.0
+	_wall_fly = maxf(0.0, _wall_fly - dt)
+	_wall_cd = maxf(0.0, _wall_cd - dt)
 
 	if gliding:
 		if space_fresh or not _can_glide():
@@ -365,7 +367,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 	else:
 		# Горизонталь. На льду (снежный мир) скользко: разгон и торможение медленнее.
 		var grip: float = ICE_GRIP if on_ground and on_ice() else 1.0
-		if absf(move_dir) > 0.01:
+		if _wall_fly > 0.0 and (absf(move_dir) < 0.01 or move_dir * float(_wall_dir) > 0.0):
+			pass   # отскочил от резиновой стены: летит сам — ни трения, ни руля обратно к ней
+		elif absf(move_dir) > 0.01:
 			vel.x = move_toward(vel.x, move_dir * target_speed, ACCEL * dt * maxf(grip, 0.35))
 			facing = 1 if move_dir > 0.0 else -1
 		else:
@@ -377,8 +381,11 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var jumped: bool = false
 	if not hiding and _stun <= 0.0 and _jump_buffer > 0.0 and (on_ground or _coyote > 0.0):
 		crouch = CROUCH_TIME
-		# С прыгучей шляпки гриба прыжок выше (грибной лес).
-		vel.y = JUMP_VELOCITY * WorldPack.jump() * (CAP_JUMP_K if on_ground and on_cap() else 1.0)
+		# С прыгучей шляпки гриба и с резины прыжок выше.
+		var spring: float = _jump_boost()
+		vel.y = JUMP_VELOCITY * WorldPack.jump() * spring
+		if spring > 1.0:
+			_bounce_air = true   # прыгнул с батута сам: «не ушибся» при посадке на него же ни к чему
 		# Прыжок с горки вверх на лыжах — ещё и подброс трамплина: выше, чем с места.
 		if uphill >= Balance.SKI_LAUNCH_MIN:
 			vel.y = minf(vel.y, -uphill * float(Balance.SKI_GEAR[gear]["launch"]) + JUMP_VELOCITY * 0.4)
@@ -446,8 +453,18 @@ func _integrate(dt: float, sprint: bool) -> void:
 		if vel.y > 0.0 or res["on_ground"]:
 			on_ground = true
 		vel.y = 0.0
+		# Резиновый потолок отбивает вниз (docs/rubber.md).
+		if impact <= -Balance.RUBBER_CEIL_MIN and not res["on_ground"] and _rubber_ceiling():
+			vel.y = -impact * Balance.RUBBER_CEIL_K
+			last_ceil_bounce = vel.y
+			_rubber_fx(global_position + Vector2(0.0, -SIZE.y * 0.5), 0.3, Vector2.DOWN)
 	if res["hit_x"]:
-		vel.x = 0.0
+		# Резиновая стена отбрасывает; любая другая — останавливает.
+		var wall: int = 1 if vel.x > 0.0 else -1
+		if absf(vel.x) >= Balance.RUBBER_WALL_MIN and _wall_cd <= 0.0 and _rubber_wall(wall):
+			_wall_bounce(wall, jump_held)
+		else:
+			vel.x = 0.0
 	if not res["hit_y"]:
 		on_ground = false
 	elif impact > 0.0 and on_ground:
@@ -496,18 +513,38 @@ var _air_warned: bool = false
 var last_cause: String = ""
 ## Скольжение на льду: доля обычного трения (1 — как на земле).
 const ICE_GRIP: float = 0.12
-## Прыгучая шляпка гриба (грибной лес): прыжок с неё выше во столько раз; упал на неё
-## быстрее CAP_BOUNCE_MIN — подбросит (с зажатым прыжком — выше, с зажатым S — мягко сел).
+## Прыгучий блок (шляпка гриба грибного леса, свои блоки мира): прыжок с него выше во
+## столько раз; упал на него быстрее CAP_BOUNCE_MIN — подбросит (с зажатым прыжком — выше,
+## с зажатым S — мягко сел). У резины (docs/rubber.md) правила те же, а числа свои и растут
+## с толщиной слоя — Balance.RUBBER_*; ещё резина отбрасывает от стены и отбивает от потолка.
 const CAP_JUMP_K: float = 1.45
 const CAP_BOUNCE_MIN: float = 200.0
 const CAP_BOUNCE_K: float = 0.78
 const CAP_BOUNCE_HELD: float = 1.0
 const CAP_BOUNCE_MAX: float = 600.0
-## Последний отскок от шляпки (скорость вверх, для сценариев).
+## Последний отскок от прыгучего блока (скорость вверх, для сценариев).
 var last_bounce: float = 0.0
+## Последний отскок от резиновой стены (скорость от стены) и от резинового потолка (вниз).
+var last_wall_bounce: float = 0.0
+var last_ceil_bounce: float = 0.0
+## Сколько отскоков подряд, не вставая на землю, и сколько раз отбросила резиновая стена (сценарии).
+var bounce_chain: int = 0
+var wall_bounces: int = 0
+## Отскочил от резиновой стены: столько секунд ещё летит сам (руль к этой стене не слушается),
+## с какой она стороны (−1 / 1) и пауза до следующего отскока от стены — в щели шириной в
+## клетку котик иначе дрожал бы между стенками.
+var _wall_fly: float = 0.0
+var _wall_dir: int = 0
+var _wall_cd: float = 0.0
+## В воздухе после отскока: «не ушибся» второй раз подряд не говорим.
+var _bounce_air: bool = false
+var _rubber_tip_told: bool = false
+## Прокси на хосте видит отскок героя клиента с опозданием на пакет ввода: резину под ним
+## ищем на столько px ниже ступней (отскок 749 px/с за пакет — до 38 px).
+const RUBBER_PROXY_REACH: float = 44.0
 
 
-## Стоит ли герой на шляпке гриба (под серединой или под краем ступни).
+## Стоит ли герой на прыгучем блоке (под серединой или под краем ступни).
 func on_cap() -> bool:
 	var y: float = SIZE.y * 0.5 + 2.0
 	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
@@ -516,24 +553,150 @@ func on_cap() -> bool:
 	return false
 
 
-## Приземлился со скоростью impact: на шляпке — отскок вверх (S — сесть мягко).
+## Сколько слоёв резины под лапами (0 — не резина): блок под ступнёй и резина под ним, не
+## больше Balance.RUBBER_LAYERS. reach — на сколько px ниже ступней искать опору: стоя —
+## вплотную, у прокси хоста — с запасом (RUBBER_PROXY_REACH).
+func rubber_under(reach: float = 2.0) -> int:
+	var best: int = 0
+	var steps: int = int(ceil(maxf(0.0, reach - 2.0) / float(World.TILE)))
+	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
+		var c: Vector2i = World.world_to_cell(global_position + Vector2(dx, SIZE.y * 0.5 + 2.0))
+		for k in steps:
+			if World.is_solid_cell(c):
+				break
+			c.y += 1
+		var n: int = 0
+		while n < Balance.RUBBER_LAYERS and DB.tile_rubber(World.get_tile_v(c + Vector2i(0, n))):
+			n += 1
+		best = maxi(best, n)
+	return best
+
+
+## Где стоял бы герой (центр тела, y) на резине прямо под ним, не дальше reach px ниже
+## ступней; INF — под ним не резина. Прокси хоста меряет по этой точке падение героя
+## клиента, который уже отскочил.
+func _rubber_stand_y(reach: float) -> float:
+	var steps: int = int(ceil(maxf(0.0, reach - 2.0) / float(World.TILE)))
+	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
+		var c: Vector2i = World.world_to_cell(global_position + Vector2(dx, SIZE.y * 0.5 + 2.0))
+		for k in steps + 1:
+			if World.is_solid_cell(c):
+				if DB.tile_rubber(World.get_tile_v(c)):
+					return float(c.y * World.TILE) - SIZE.y * 0.5
+				break
+			c.y += 1
+	return INF
+
+
+## Во сколько раз прыжок с места сильнее обычного: с прыгучего блока — выше, с резины — по
+## толщине слоя.
+func _jump_boost() -> float:
+	if not on_ground:
+		return 1.0
+	var layers: int = rubber_under()
+	if layers > 0:
+		return float(Balance.RUBBER_JUMP_K[layers - 1])
+	return CAP_JUMP_K if on_cap() else 1.0
+
+
+## Приземлился со скоростью impact на прыгучий блок — отскок вверх (S — сесть мягко).
 func _cap_bounce(impact: float, jump_held: bool) -> void:
 	if not on_cap() or _key(KEY_S) or _key(KEY_DOWN):
 		return
+	var layers: int = rubber_under()
 	var up: float = 0.0
-	if jump_held:
+	if layers > 0:
+		# Резина: сама возвращает долю удара, с зажатым прыжком — раскачка до потолка слоя.
+		var top: float = float(Balance.RUBBER_BOUNCE_MAX[layers - 1])
+		if jump_held:
+			up = clampf(maxf(impact, -JUMP_VELOCITY) * float(Balance.RUBBER_PUMP_K[layers - 1]), -JUMP_VELOCITY, top)
+		elif impact >= Balance.RUBBER_BOUNCE_MIN:
+			up = minf(impact * float(Balance.RUBBER_BOUNCE_K[layers - 1]), top)
+	elif jump_held:
 		up = clampf(maxf(impact, -JUMP_VELOCITY) * CAP_BOUNCE_HELD + 60.0, -JUMP_VELOCITY, CAP_BOUNCE_MAX)
 	elif impact >= CAP_BOUNCE_MIN:
 		up = minf(impact * CAP_BOUNCE_K, CAP_BOUNCE_MAX)
 	if up <= 0.0:
 		return
+	# Резина падение смягчает, а не гасит: урон считаем до отскока. Шляпка гриба гасит его
+	# целиком — там падение просто забывается.
+	if layers > 0 and _fall_from < INF and _net_takes_damage():
+		_land(global_position.y - _fall_from)
+		if dead:
+			return
 	vel.y = -up
 	last_bounce = up
+	bounce_chain += 1
+	_bounce_air = true
 	on_ground = false
 	_coyote = 0.0
 	_fall_from = INF
 	crouch = CROUCH_TIME
-	_sfx_self("step", -8.0, 1.6)
+	if layers > 0:
+		_rubber_fx(global_position + Vector2(0.0, SIZE.y * 0.5), up / float(Balance.RUBBER_BOUNCE_MAX[Balance.RUBBER_LAYERS - 1]),
+				Vector2.UP)
+		_rubber_tip()
+	else:
+		_sfx_self("step", -8.0, 1.6)
+
+
+## Резиновая стена сбоку dir (−1 / 1) вплотную к телу — на высоте головы. Блок по пояс не
+## стена: в него упираются и запрыгивают на него, как на любой другой, а не отлетают.
+func _rubber_wall(dir: int) -> bool:
+	var at: Vector2 = global_position + Vector2(float(dir) * (SIZE.x * 0.5 + 2.0), -SIZE.y * 0.4)
+	return DB.tile_rubber(World.get_tile_v(World.world_to_cell(at)))
+
+
+## Резиновый потолок вплотную над головой.
+func _rubber_ceiling() -> bool:
+	var y: float = global_position.y - SIZE.y * 0.5 - 2.0
+	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
+		if DB.tile_rubber(World.get_tile_v(World.world_to_cell(Vector2(global_position.x + dx, y)))):
+			return true
+	return false
+
+
+## Влетел боком в резиновую стену со стороны dir: отбрасывает назад, RUBBER_WALL_FLY секунд
+## котик летит сам. В воздухе с зажатым прыжком стена ещё и подбрасывает — так по трубе из
+## двух резиновых стенок поднимаются зигзагом, а падение на этом кончается.
+func _wall_bounce(dir: int, jump_held: bool) -> void:
+	var kick: bool = not on_ground and jump_held and not _key(KEY_S) and not _key(KEY_DOWN)
+	var back: float = absf(vel.x) * Balance.RUBBER_WALL_K
+	if kick:
+		# Толчок лапами: не слабее RUBBER_WALL_KICK и вверх — прыжок от стенки.
+		back = maxf(back, Balance.RUBBER_WALL_KICK)
+		vel.y = minf(vel.y, -Balance.RUBBER_WALL_UP)
+		facing = -dir
+		_fall_from = INF
+		_coyote = 0.0
+		crouch = CROUCH_TIME
+	vel.x = -float(dir) * back
+	last_wall_bounce = back
+	wall_bounces += 1
+	_wall_fly = Balance.RUBBER_WALL_FLY
+	_wall_dir = dir
+	_wall_cd = Balance.RUBBER_WALL_GAP
+	_rubber_fx(global_position + Vector2(float(dir) * SIZE.x * 0.5, 0.0), 0.45, Vector2(-float(dir), -0.3))
+
+
+## Отскок от резины: «бойнг» (чем сильнее, тем ниже тон) и брызги из точки удара at в
+## сторону, куда отбросило (away) — своему герою.
+func _rubber_fx(at: Vector2, power: float, away: Vector2) -> void:
+	_sfx_self("boing", -9.0 + 5.0 * clampf(power, 0.0, 1.0), lerpf(1.25, 0.85, clampf(power, 0.0, 1.0)))
+	if _net_view():
+		UI.spawn_burst(at, DB.pal("rubber_gloss"), away * 90.0)
+
+
+## Первый отскок от резины за игру: как прыгать выше и как сесть. Один раз — батут у дома
+## стоит под лапами весь день, повторять про него незачем.
+func _rubber_tip() -> void:
+	if _rubber_tip_told:
+		return
+	_rubber_tip_told = true
+	if uses_touch():
+		_notify("Резина пружинит! Держи прыжок — выше, джойстик вниз — сесть", Color(0.85, 0.82, 1.0), IDs.I.RUBBER)
+	else:
+		_notify("Резина пружинит! Держи прыжок — подбросит выше, S — сесть", Color(0.85, 0.82, 1.0), IDs.I.RUBBER)
 
 
 # --- Горнолыжный курорт (docs/ski.md): санки, лыжи, сноуборд, трамплин.
@@ -829,27 +992,61 @@ func _tick_fall() -> void:
 	if jumped or not _net_takes_damage() or house != null or gliding or climbing or _liana_hold or in_water() \
 			or riding >= 0 or net_ride:
 		_fall_from = INF
+		if on_ground:
+			_bounce_air = false
+			bounce_chain = 0
 		return
 	if on_ground:
 		if _fall_from < INF:
 			_land(y - _fall_from)
 		_fall_from = INF
+		_bounce_air = false
+		bounce_chain = 0
 		return
 	if vel.y > Balance.FALL_FREE_SPEED:
 		if _fall_from == INF:
 			# Скорость FALL_FREE_SPEED набирается за v²/2g px от вершины — их и добавляем.
 			_fall_from = y - Balance.FALL_FREE_SPEED * Balance.FALL_FREE_SPEED / (2.0 * GRAVITY)
 	else:
+		# Прокси у хоста: ход героя клиента — и отскок от резины — считает он сам. Падал камнем
+		# и уже летит вверх над резиной: падение засчитываем, как у своего героя (_cap_bounce).
+		if net_role == NetRole.PROXY and _fall_from < INF and vel.y < 0.0:
+			# Падение меряем до самой резины, а не до последнего пакета: он мог прийти на
+			# клетку выше неё.
+			var stand: float = _rubber_stand_y(RUBBER_PROXY_REACH)
+			if stand < INF:
+				_land(stand - _fall_from, RUBBER_PROXY_REACH)
+				_bounce_air = true
+				bounce_chain += 1
 		_fall_from = INF
 
 
-func _land(fall_px: float) -> void:
+## Приземлился, пролетев fall_px. reach — на сколько px ниже ступней искать резину (прокси
+## хоста узнаёт об отскоке героя клиента, когда тот уже в воздухе).
+func _land(fall_px: float, reach: float = 2.0) -> void:
 	var tiles: float = fall_px / float(World.TILE)
 	last_fall_tiles = tiles
 	last_fall_damage = 0.0
 	# Целые клетки — как видит игрок: «12 клеток: −36» сходится в уме.
 	var whole: int = roundi(tiles)
 	if float(whole) <= Balance.FALL_SAFE_TILES or invuln > 0.0:
+		return
+	# Резина смягчает: безопасная высота больше, урон за клетку меньше — по толщине слоя.
+	var layers: int = rubber_under(reach)
+	if layers > 0:
+		var soft: float = float(Balance.RUBBER_SAFE_TILES[layers - 1])
+		var hard_dmg: float = (float(whole) - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
+		var soft_dmg: float = (float(whole) - soft) * Balance.FALL_DMG_PER_TILE * Balance.RUBBER_FALL_K * WorldPack.fall_damage()
+		if soft_dmg <= 0.0:
+			if not _bounce_air and hard_dmg > 0.0:
+				_notify("Резина мягкая — упал с %d клеток и не ушибся!" % whole, Color(0.85, 0.82, 1.0), IDs.I.RUBBER)
+			return
+		last_fall_damage = soft_dmg
+		damage(soft_dmg, Vector2.ZERO, "fall")
+		_sfx_here("hit", -8.0, 0.8)
+		if not dead:
+			_notify("Резина смягчила: с %d клеток −%d здоровья вместо −%d" % [whole, int(soft_dmg), int(hard_dmg)],
+					Color(1.0, 0.8, 0.7), IDs.I.RUBBER)
 		return
 	if on_cap():
 		_notify("Шляпка гриба мягкая — упал и не ушибся!", Color(0.95, 0.8, 1.0))

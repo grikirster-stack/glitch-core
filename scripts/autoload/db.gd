@@ -106,6 +106,12 @@ func _build_tile_defs() -> void:
 				"slope": SLOPE_L},
 		IDs.T.SNOW_HALF: {"solid": true, "hard": 0.3, "drop": IDs.I.SNOW, "light": 0.0, "name": "Снежный полублок",
 				"slope": SLOPE_HALF},
+		# Резина (docs/rubber.md): пружинит сильнее шляпки гриба и смягчает падение — тем лучше,
+		# чем толще слой (Balance.RUBBER_*); стена из неё отбрасывает, потолок отбивает вниз.
+		IDs.T.RUBBER: {"solid": true, "hard": 0.9, "drop": IDs.I.RUBBER, "light": 0.0, "name": "Резиновый блок",
+				"bouncy": true, "rubber": true},
+		# Серная жила: жёлтые кристаллы в глубине, у лавы. С соком каучука — резина.
+		IDs.T.SULFUR_ORE: {"solid": true, "hard": 2.2, "drop": IDs.I.SULFUR, "light": 0.0, "name": "Серная жила"},
 	}
 	tile_defs[IDs.T.ICE]["slippery"] = true
 	custom_style.clear()
@@ -181,9 +187,14 @@ func _refresh_custom_art() -> void:
 		_build_atlas()
 
 
-## Прыгучий блок (шляпка гриба, свои блоки): упал — подбросило.
+## Прыгучий блок (шляпка гриба, резина, свои блоки): упал — подбросило.
 func tile_bouncy(id: int) -> bool:
 	return bool(tile_def(id).get("bouncy", false))
+
+
+## Резина: прыгучий блок со своими правилами (Balance.RUBBER_*) — слои, стена, потолок.
+func tile_rubber(id: int) -> bool:
+	return bool(tile_def(id).get("rubber", false))
 
 
 ## Скользкий блок (лёд, свои блоки): разгон и торможение медленнее.
@@ -348,6 +359,10 @@ func tile_color(id: int) -> Color:
 			return PAL["snow"]
 		IDs.T.MUSH_CAP:
 			return PAL["cap"]
+		IDs.T.RUBBER:
+			return PAL["rubber_hi"]
+		IDs.T.SULFUR_ORE:
+			return PAL["sulfur"]
 		IDs.T.CUSTOM_0, IDs.T.CUSTOM_1, IDs.T.CUSTOM_2, IDs.T.CUSTOM_3, IDs.T.CUSTOM_4, \
 				IDs.T.CUSTOM_5, IDs.T.CUSTOM_6, IDs.T.CUSTOM_7:
 			return custom_style[id - IDs.T.CUSTOM_0]["colors"][0]
@@ -565,6 +580,12 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.WORKBENCH, "Верстак", Color("#B07A48"), "chest", 5, "machine:Bench")
 	# Хозяйство, этап 7 (docs/workers.md § 3): пост сторожа — ночная смена.
 	_add_item_def(IDs.I.GUARD_POST, "Пост сторожа", Color("#7A5230"), "lamp", 5, "machine:Guard")
+	# Резина (docs/rubber.md): сок — с каучукового дерева, сера — из жил у лавы, из них —
+	# резиновый блок; семечко каучука сажают, как остальные.
+	_add_item_def(IDs.I.LATEX, "Сок каучука", Color("#F6F1E2"), "latex", 99, "")
+	_add_item_def(IDs.I.SULFUR, "Сера", PAL["sulfur"], "sulfur", 99, "")
+	_add_item_def(IDs.I.RUBBER, "Резиновый блок", PAL["rubber"], "block", 99, "tile:%d" % IDs.T.RUBBER)
+	_add_item_def(IDs.I.SEED_RUBBER, "Семечко каучука", Color("#3F9A6E"), "seed", 30, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -745,6 +766,10 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.MAIL_PAD, 1, {IDs.I.IRON_INGOT: 4, IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 2}, "hand", 0.0, "", "mail")
 	_recipe(IDs.I.PANEL, Balance.SPORE_BED_PANEL_OUT,
 			{IDs.I.SPORE_FIBER: Balance.SPORE_BED_PANEL_IN}, "hand", 0.0, "", "seen")
+	# Резина (docs/rubber.md): сок каучука с серой — вулканизация. Строка появляется, когда в
+	# рюкзаке побывал сок или сера. В конец списка: номера прежних рецептов не съезжают.
+	_recipe(IDs.I.RUBBER, Balance.RUBBER_CRAFT_OUT,
+			{IDs.I.LATEX: Balance.RUBBER_CRAFT_LATEX, IDs.I.SULFUR: 1}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -944,6 +969,11 @@ const PAL: Dictionary = {
 	"myc": Color("#6E5680"), "myc_d": Color("#4A3858"), "myc_hi": Color("#8E74A2"),
 	"myc_top": Color("#9A72D0"), "myc_top2": Color("#C6A8F0"),
 	"cap": Color("#E0483E"), "cap_d": Color("#A8302E"), "cap_hi": Color("#F47A62"), "cap_spot": Color("#FFF4EA"),
+	# Резина (docs/rubber.md): графитовый блок с протектором и глянцем по верху; сера — лимонные
+	# кристаллы (ΔE с остальными рудами при дейтеранопии ≥ 20 — автотест «V1»).
+	"rubber": Color("#3C3846"), "rubber_d": Color("#25222C"), "rubber_hi": Color("#5E5A6A"),
+	"rubber_gloss": Color("#A9A4B8"),
+	"sulfur": Color("#FFE23A"), "sulfur_d": Color("#9A7A12"), "sulfur_hi": Color("#FFF8B8"),
 }
 
 enum VK { ONE, TOP, NAT, FLORA }
@@ -973,9 +1003,11 @@ func pal(k: String) -> Color:
 func _tile_vkind(id: int) -> int:
 	match id:
 		IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.MOSS, \
-				IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE:
+				IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE, \
+				IDs.T.SULFUR_ORE:
 			return VK.NAT
-		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA, IDs.T.ICE, IDs.T.MUSH_CAP:
+		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA, IDs.T.ICE, IDs.T.MUSH_CAP, \
+				IDs.T.RUBBER:
 			return VK.TOP
 		IDs.T.TREE, IDs.T.LEAVES:
 			return VK.FLORA
@@ -988,7 +1020,7 @@ func _home_bio(id: int) -> int:
 	match id:
 		IDs.T.STONE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.COAL_ORE:
 			return 1
-		IDs.T.CRYSTAL_ORE:
+		IDs.T.CRYSTAL_ORE, IDs.T.SULFUR_ORE:
 			return 2
 	return 0
 
@@ -1221,7 +1253,7 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 	match id:
 		IDs.T.STONE:
 			t = _rock_base(bio, alt)
-		IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE:
+		IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE:
 			# Порода под рудой — та же, что у камня этого биома и фактуры;
 			# узор руды от биома не зависит (нечётные фактуры — зеркально).
 			t = _rock_base(bio, alt)
@@ -1254,6 +1286,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_snow_shape(t, tile_slope(id), rng)
 		IDs.T.MUSH_CAP:
 			_paint_cap(t, rng)
+		IDs.T.RUBBER:
+			_paint_rubber(t, rng)
 		_:
 			if id >= IDs.T.CUSTOM_0 and id <= IDs.T.CUSTOM_7:
 				_paint_custom(t, custom_style[id - IDs.T.CUSTOM_0], rng)
@@ -1385,6 +1419,29 @@ func _paint_cap(t: Image, rng: RandomNumberGenerator) -> void:
 			var p: Vector2i = sp + o
 			if p.x >= 0 and p.x < TILE_SIZE and p.y >= 0 and p.y < 12:
 				t.set_pixel(p.x, p.y, pal("cap_spot"))
+
+
+## Резина: графитовый блок-мат. Сверху светлее, снизу темнее, слева блик, справа тень —
+## блоки в стопке читаются по одному; поперёк — два зигзага протектора с бликом под канавкой.
+func _paint_rubber(t: Image, rng: RandomNumberGenerator) -> void:
+	var base: Color = pal("rubber")
+	var dark: Color = pal("rubber_d")
+	var hi: Color = pal("rubber_hi")
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var c: Color = base
+			if y < 2 or x == 0:
+				c = hi
+			elif y >= 14 or x == TILE_SIZE - 1:
+				c = dark
+			elif rng.randf() < 0.05:
+				c = base.lerp(hi, 0.4)   # крупинки: резина матовая, не гладкая
+			t.set_pixel(x, y, c)
+	for row in [4, 9]:
+		for x in range(1, TILE_SIZE - 1):
+			var zig: int = absi(((x + 2) % 6) - 3)
+			t.set_pixel(x, row + zig, dark)
+			t.set_pixel(x, row + zig + 1, hi if zig != 0 else base)
 
 
 ## Снег (снежный мир): белая шапка 5–8 px с голубыми тенями и искрами, ниже — мёрзлая глина.
@@ -1763,6 +1820,14 @@ func _top_overlay(id: int) -> Image:
 				t.set_pixel(x, 0, pal("cap_hi").lightened(0.2))
 				if x > 2 and x < 9:
 					t.set_pixel(x, 1, pal("cap_hi").lightened(0.35))
+		IDs.T.RUBBER:
+			# Глянец по открытому верху резины: светлая кромка и блик — «сюда прыгают».
+			for x in TILE_SIZE:
+				t.set_pixel(x, 0, pal("rubber_gloss"))
+				t.set_pixel(x, 1, pal("rubber_hi").lightened(0.12))
+			for x in range(3, 8):
+				t.set_pixel(x, 1, pal("rubber_gloss").lightened(0.45))
+			t.set_pixel(10, 1, pal("rubber_gloss").lightened(0.45))
 		_:
 			# Лишайник прорастает на верхней кромке техники (ADR-003 § 4.1).
 			var share: float = 0.38 if id == IDs.T.STEEL else 0.25
@@ -1827,6 +1892,44 @@ const CRYSTAL_ORE_MASK: Array = [
 	"....#...........",
 	"................",
 	"................",
+	"................",
+	"................",
+]
+## Сера в жиле: три кристалла-ромбика — узор свой, с другими рудами не спутать.
+const SULFUR_ORE_MASK: Array = [
+	"................",
+	"....#...........",
+	"...###.....#....",
+	"..#####...###...",
+	"...###...#####..",
+	"....#.....###...",
+	"...........#....",
+	"................",
+	".......#........",
+	"......###.......",
+	".....#####......",
+	"......###.......",
+	".......#........",
+	"................",
+	"................",
+	"................",
+]
+## Сера-предмет: горка крупных кристаллов во всю иконку.
+const SULFUR_ICON_MASK: Array = [
+	"................",
+	"................",
+	".......#........",
+	"......###.......",
+	".....#####......",
+	"....#######.....",
+	".....#####..#...",
+	"..#...###..###..",
+	".###...#..#####.",
+	"#####....#######",
+	".#####....#####.",
+	"..#####....###..",
+	"...###......#...",
+	"....#...........",
 	"................",
 	"................",
 ]
@@ -1975,6 +2078,21 @@ func _paint_crystal(t: Image, rows: Array, mirror: bool, outline: bool) -> void:
 		t.set_pixel(c.x, c.y, cc)
 
 
+## Кристаллы серы: лимонные ромбики — левый верхний скат светлый, правый нижний в тени,
+## у вершины блик. Кристаллы непрозрачные и не светятся (в отличие от кристалла глитча).
+func _paint_sulfur(t: Image, rows: Array, mirror: bool, outline: bool) -> void:
+	var m: Dictionary = _mask_cells(rows, mirror, false)
+	if outline:
+		_outline_mask(t, m, pal("sulfur_d"))
+	for c in m.keys():
+		var cc: Color = pal("sulfur")
+		if not m.has(c + Vector2i(0, 1)) or not m.has(c + Vector2i(1, 0)):
+			cc = pal("sulfur").darkened(0.22)
+		elif not m.has(c + Vector2i(0, -1)) or not m.has(c + Vector2i(-1, 0)):
+			cc = pal("sulfur_hi")
+		t.set_pixel(c.x, c.y, cc)
+
+
 ## Руды: у каждой свой УЗОР (ADR-003 § 3.2), тёмный контур 1 px и блик —
 ## их различают и при дальтонизме. mirror — зеркальная фактура.
 func _paint_ore(t: Image, id: int, mirror: bool, rng: RandomNumberGenerator) -> void:
@@ -1983,6 +2101,9 @@ func _paint_ore(t: Image, id: int, mirror: bool, rng: RandomNumberGenerator) -> 
 		return
 	if id == IDs.T.CRYSTAL_ORE:
 		_paint_crystal(t, CRYSTAL_ORE_MASK, mirror, true)
+		return
+	if id == IDs.T.SULFUR_ORE:
+		_paint_sulfur(t, SULFUR_ORE_MASK, mirror, true)
 		return
 	var p: Image = _new_tile()
 	var dk: Color = Color.BLACK
@@ -2423,7 +2544,7 @@ static func delta_e(a: Color, b: Color) -> float:
 ## Цвета руд для проверки читаемости (ADR-003 § 5): ключ палитры по тайлу.
 const ORE_PAL: Dictionary = {
 	IDs.T.COPPER_ORE: "copper", IDs.T.IRON_ORE: "iron", IDs.T.COAL_ORE: "coal",
-	IDs.T.CRYSTAL_ORE: "crystal", IDs.T.SCRAP_ORE: "scrap",
+	IDs.T.CRYSTAL_ORE: "crystal", IDs.T.SCRAP_ORE: "scrap", IDs.T.SULFUR_ORE: "sulfur",
 }
 
 
@@ -2536,6 +2657,28 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_paint_nuggets(img, int(NUGGET_SHAPES[shape]), false, false, true)
 		"crystal_claw":
 			_paint_crystal(img, CRYSTAL_ICON_MASK, false, false)
+		"sulfur":
+			# Сера — горка лимонных кристаллов, как в жиле.
+			_paint_sulfur(img, SULFUR_ICON_MASK, false, false)
+		"latex":
+			# Сок каучука: белая капля над деревянной плошкой, в плошке — молочный сок.
+			for p in [Vector2i(8, 1), Vector2i(7, 2), Vector2i(8, 2), Vector2i(7, 3), Vector2i(8, 3), Vector2i(9, 3),
+					Vector2i(7, 4), Vector2i(8, 4), Vector2i(9, 4), Vector2i(8, 5)]:
+				_px(img, p.x, p.y, c if p.x < 9 else c.darkened(0.14))
+			_px(img, 7, 3, Color.WHITE)
+			var bowl: Color = Color("#A9744A")
+			for y in range(8, 14):
+				var inset: int = [0, 0, 0, 1, 2, 3][y - 8]
+				for x in range(3 + inset, 13 - inset):
+					var bc: Color = bowl
+					if x <= 4 + inset:
+						bc = bowl.lightened(0.22)
+					elif x >= 11 - inset or y == 13:
+						bc = bowl.darkened(0.25)
+					_px(img, x, y, bc)
+			for x in range(4, 12):
+				_px(img, x, 8, c if x < 10 else c.darkened(0.12))
+			_px(img, 5, 8, Color.WHITE)
 		"ore":
 			# Кусок породы пещер (сиреневый камень) с самородками руды — как жила в мире.
 			_chunk(img, [pal("m_hi"), pal("m_base"), pal("m_dark")], rng)
