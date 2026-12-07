@@ -2,8 +2,9 @@ class_name MailPad
 extends MachineBase
 ## Почтовая площадка (docs/workers.md § 5, этап 4 хозяйства): на ней стоит маленькая ракета,
 ## над ней — доска с тремя заказами других краёв. На рассвете ракета забирает заказанное из
-## сундука рядом (и два угля на старт) и улетает; на следующем рассвете возвращается с
+## сундуков рядом (и два угля на старт) и улетает; на следующем рассвете возвращается с
 ## рыбками и письмом. Рыбки ложатся в почтовый ящик, а оттуда — в копилку хозяина рядом.
+## Сундуки — все в WORK_CHEST_CELLS клетках, и ящики запроса тоже (Mail).
 ## Правила и состояние хозяина — Mail (Farm.state(uid)["mail"]). Работает и без хозяина
 ## рядом: собрал цепочку — и она торгует сама. Считает хост; клиенту — хвост net_state.
 
@@ -154,15 +155,17 @@ func _refresh() -> void:
 		why = Why.NOBODY
 		return
 	var st: Dictionary = Mail.state(owner_uid)
-	var chest: Chest = Workplace.chest_near(cell)
+	# Все сундуки рядом, ближние первыми; ящики запроса — тоже: груз червя уходит почтой сам.
+	var chests: Array = Workplace.chests_near(cell, true)
 	if not _is_primary(st):
 		why = Why.SPARE
 	else:
-		why = Why.READY if chest != null else Why.NO_CHEST
+		why = Why.READY if not chests.is_empty() else Why.NO_CHEST
 		if int(st["day"]) != Game.day_number and not Game.is_night():
-			_dawn(Mail.dawn(owner_uid, Game.day_number, chest))
-			if chest != null:
-				InvOps.chest_changed(chest)
+			var res: Dictionary = Mail.dawn(owner_uid, Game.day_number, chests)
+			_dawn(res)
+			for m in res["chests"]:
+				InvOps.chest_changed(m)
 			_pail_t = 0
 		# Копилку ищем раз в две секунды: перебор построек мира — не для каждого такта.
 		_pail_t -= 1
@@ -173,7 +176,7 @@ func _refresh() -> void:
 	till = int(st["till"])
 	orders = []
 	if why != Why.SPARE:
-		var ok: Array = Mail.ready(st["orders"], chest)
+		var ok: Array = Mail.ready(st["orders"], chests)
 		for i in (st["orders"] as Array).size():
 			var o: Array = st["orders"][i]
 			var m: float = Mail.demand(st, int(o[1]))
@@ -268,7 +271,7 @@ func touch_busy() -> bool:
 func info_lines() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	for o in orders:
-		var where: String = "уже лежит в сундуке" if (int(o[4]) & OF_READY) != 0 else "положи в сундук рядом"
+		var where: String = "уже лежит в сундуке рядом" if (int(o[4]) & OF_READY) != 0 else "положи в сундук рядом"
 		var trend: String = ""
 		if (int(o[4]) & OF_UP) != 0:
 			trend = " Давно не возили — платят больше."
@@ -279,7 +282,7 @@ func info_lines() -> PackedStringArray:
 	if why == Why.NO_CHEST:
 		out.append("Поставь рядом с площадкой сундук: ракета берёт посылки из него.")
 	out.append(("Ракета в пути — вернётся на рассвете с рыбками и письмом. " if away else "")
-			+ "Ракета улетает на рассвете и берёт из сундука заказанное и %d угля на старт." % Balance.MAIL_FUEL)
+			+ "Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт." % Balance.MAIL_FUEL)
 	return out
 
 
