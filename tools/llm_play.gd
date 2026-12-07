@@ -1400,6 +1400,8 @@ func _on_phys() -> void:
 			if lk >= 1.0:
 				_lapse = {}
 		game.time_of_day = _freeze_at
+	if not _springs.is_empty() and root.get_node("Net").is_authority():
+		_tick_springs(1.0 / float(Engine.physics_ticks_per_second))
 	if game != null and root.get_node("Net").is_authority():
 		for h in game.players:
 			if not is_instance_valid(h):
@@ -2528,7 +2530,8 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "sheath": [x0, y0, x1, y1, код], "halo": {"at": [x, y], "src": [x, y]} | false,
 ##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
 ##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n,
-##   "stock": [[x, y, id, n], …], "audit": true}}
+##   "stock": [[x, y, id, n], …], "audit": true,
+##   "backdrop": {"far": png, "mid": png, "colors": {…}, "glow": "#hex"}, "relief": [[x0, x1, ряд], …]}}
 ## fish, skills, cam, reveal, облачка, подписи, ореол, обшивка и телескоп — свой процесс (у
 ## каждого свой APPDATA и свой кадр); остальное — только хост (инвентари героев и мир у
 ## него). probe — карта тайлов в ack.probe.
@@ -2544,9 +2547,18 @@ func _setup(s: Dictionary) -> void:
 		var at = cs.get("at", null)
 		_cam_at = Vector2(float(at[0]), float(at[1])) if at is Array and at.size() == 2 else Vector2.INF
 		if cs.has("zoom") and player.get("view_zoom") != null:
-			player.get("view_zoom").zoom_to(float(cs["zoom"]))
+			# now — склейка: зум и точка сразу, без доводки (иначе после склейки кадр ещё «наезжает»
+			# и едет к новому месту через весь мир).
+			if bool(cs.get("now", false)):
+				player.get("view_zoom").set_now(float(cs["zoom"]))
+			else:
+				player.get("view_zoom").zoom_to(float(cs["zoom"]))
 		if cs.has("smooth"):
 			_cam_smooth = float(cs["smooth"])
+		if bool(cs.get("now", false)):
+			# Камера встаёт на место в этом же кадре — вместе со светом и фоном новой сцены.
+			_cam_jump = true
+			_tick_cam()
 	if s.has("quiet_card") and hud != null:
 		hud.quiet_card = bool(s["quiet_card"])   # съёмка: без карточки задания
 		hud.card_text = ""
@@ -2626,6 +2638,17 @@ func _setup(s: Dictionary) -> void:
 	if s.has("halo"):
 		# Ореол ламп вокруг клетки (film_fx): {"at": [x, y], "src": [x, y], "n", "r", "force"}; false — убрать.
 		_film().set_halo(s["halo"] if s["halo"] is Dictionary else {})
+	if s.has("folk"):
+		# Странные существа для кадра (scripts/entities/strange_folk.gd): список приказов
+		# {"name", "kind", "at": [x, y], "out", "air", "walk", "puff", "drift", "talk", …} или false —
+		# убрать всех. Что с ними сейчас — в ack.probe.folk. Существа у процесса свои, как облачка.
+		var folk = (load("res://scripts/entities/strange_folk.gd") as GDScript).call("stage")
+		if s["folk"] is Array:
+			for one in s["folk"]:
+				folk.order(one)
+		elif s["folk"] is bool and not bool(s["folk"]):
+			folk.clear()
+		_probe["folk"] = folk.report()
 	if s.has("sheath"):
 		# Обшивка (фон клетки) прямоугольником [x0, y0, x1, y1, код] — у себя (фон в кадре хоста).
 		var sh: Array = s["sheath"]
@@ -2641,6 +2664,38 @@ func _setup(s: Dictionary) -> void:
 		for n in world.get("village_decor"):
 			if is_instance_valid(n):
 				n.visible = bool(s["decor"])
+	if s.has("hide"):
+		# Съёмка: убрать из кадра узлы мира по имени класса, растения и живность озёр в полосе
+		# столбцов — {"classes": ["SkyWreck"], "plants": [x0, x1], "critters": [x0, x1]}. Только у
+		# себя (кадр хоста): мир не меняется.
+		var hd: Dictionary = s["hide"]
+		var classes: Array = hd.get("classes", [])
+		# Узлы мира живут в сцене, а поставленные при генерации до её старта — у самого World.
+		for n in current_scene.get_children() + world.get_children():
+			var sc = n.get_script()
+			if sc != null and n is CanvasItem and classes.has(String(sc.get_global_name())):
+				(n as CanvasItem).visible = false
+		# Небесный тайник — вложенный класс World: имени у скрипта нет, узел лежит в sky_cache.
+		var cache = world.get("sky_cache")
+		if classes.has("SkyWreck") and cache is Dictionary and is_instance_valid(cache.get("wreck")):
+			(cache["wreck"] as CanvasItem).visible = false
+		var band: Array = hd.get("plants", [])
+		if band.size() == 2:
+			for p in world.get("plants"):
+				if is_instance_valid(p) and p is Node2D:
+					var col: int = int(floor((p as Node2D).global_position.x / 16.0))
+					if col >= int(band[0]) and col <= int(band[1]):
+						(p as Node2D).visible = false
+		# Рыбки и рачки озёр в полосе столбцов (озеро засыпали — жить им негде): "critters": [x0, x1].
+		var pond: Array = hd.get("critters", [])
+		var life = world.get("water_life")
+		if pond.size() == 2 and is_instance_valid(life):
+			for c in life.critters:
+				var cx: int = int(floor((c["pos"] as Vector2).x / 16.0))
+				if cx >= int(pond[0]) and cx <= int(pond[1]):
+					c["gone"] = 1.0e9
+	if s.has("backdrop"):
+		_film_backdrop(s["backdrop"])
 	if s.has("house"):
 		# Войти в дом жителя (номер в Village.NPCS): своему герою — как E у двери.
 		for hs in world.get("village_houses"):
@@ -2752,6 +2807,23 @@ func _setup(s: Dictionary) -> void:
 			for n in get_nodes_in_group("phantom"):
 				if is_instance_valid(n):
 					n.queue_free()
+	if s.has("spring"):
+		# Источник воды для кадра (хост): [{"id", "cells": [[x, y], …], "level": 0…8, "sec": с}] —
+		# каждый физкадр держит в клетках столько порций воды; дальше вода течёт сама, по правилам
+		# мира. level 8 — родник или гейзер, 0 — сток. Тот же id меняет источник, false — убрать все.
+		if s["spring"] is Array:
+			for sp in s["spring"]:
+				var sid: String = String(sp.get("id", "spring"))
+				if bool(sp.get("remove", false)) or (sp.get("cells", []) as Array).is_empty():
+					_springs.erase(sid)
+					continue
+				var cells: Array[Vector2i] = []
+				for c in sp["cells"]:
+					cells.append(Vector2i(int(c[0]), int(c[1])))
+				_springs[sid] = {"cells": cells, "level": clampi(int(sp.get("level", 8)), 0, 8),
+						"left": float(sp.get("sec", 3600.0))}
+		else:
+			_springs.clear()
 	for cc in s.get("cabin_call", []):
 		# Гондолу линии — к опоре [x, y] (подготовка кадра: кабина ждёт у станции, как после E).
 		if world.get("cableway") != null:
@@ -2972,6 +3044,21 @@ func _setup(s: Dictionary) -> void:
 		for y in range(int(fl[1]), int(fl[3]) + 1):
 			for x in range(int(fl[0]), int(fl[2]) + 1):
 				world.set_tile(x, y, int(fl[4]))
+	if s.has("relief"):
+		# Площадку перекроили (set, fill) — рельеф генерации должен это знать: [[x0, x1, ряд], …] —
+		# верхний твёрдый ряд в столбцах. По рельефу рисуются стена за прокопом и декор пещер
+		# (иначе на новом дне растут «полки», а в срытом холме видна стена), его читает миникарта.
+		var surf: PackedInt32Array = world.get("surface")
+		var columns: int = 0
+		for span in s["relief"]:
+			for x in range(maxi(0, int(span[0])), mini(surf.size() - 1, int(span[1])) + 1):
+				surf[x] = int(span[2])
+				columns += 1
+		world.set("surface", surf)
+		_probe["relief"] = columns
+		if world.get("decor") != null:
+			world.get("decor").reset()
+		world.emit_signal("explored_reset")
 	if s.has("save"):
 		var save: GDScript = load("res://scripts/core/save.gd")
 		_save_result = bool(save.call("save_game", String(s["save"])))
@@ -2981,6 +3068,86 @@ var _freeze_time: bool = false
 var _film_fx: Node2D = null
 var _hidden_npcs: Array[int] = []
 var _rested: bool = false
+## Источники воды съёмки (setup "spring"): id → {cells, level, left}.
+var _springs: Dictionary = {}
+
+
+## Родники и стоки: клетки держат заданный уровень воды, пока не выйдет время источника.
+func _tick_springs(dt: float) -> void:
+	for sid in _springs.keys():
+		var sp: Dictionary = _springs[sid]
+		for c in sp["cells"]:
+			world.set_fluid(c, int(sp["level"]))
+		sp["left"] = float(sp["left"]) - dt
+		if float(sp["left"]) <= 0.0:
+			_springs.erase(sid)
+
+
+## Узел неба и далей мира (SkyBackdrop); null — его нет.
+func _sky() -> Node:
+	if current_scene == null:
+		return null
+	for n in current_scene.get_children():
+		if n.get_script() != null and n.get_script().get_global_name() == "SkyBackdrop":
+			return n
+	return null
+
+
+## Фон декорации съёмки (setup "backdrop"): у каждой сцены свои дали, небо и свет. Меняется
+## только кадр этого процесса — мир, сеть и сохранения не трогаются.
+##   "far", "mid" — PNG силуэтов дальнего (640×96) и среднего (960×128) плана: яркость 40, 80
+##       и 120 — три тона слоя, 0 — небо; "" — вернуть силуэты края;
+##   "colors": {"day" | "dusk" | "night": {"sky_top", "sky_hor", "far1", "far_alt", "far2",
+##       "mid1", "mid2": "#hex"}} — цвета неба и планов по фазам суток;
+##   "glow": "#hex" — огоньки среднего плана и споры в воздухе;
+##   "reset": true — всё как у края (выполняется первым).
+## Что применилось — в ack.probe.backdrop: {"far", "mid" — своя маска встала, "colors" — сколько
+## цветов задано, "reset"}.
+func _film_backdrop(bd: Dictionary) -> void:
+	var sky: Node = _sky()
+	if sky == null:
+		return
+	var mat: ShaderMaterial = sky.get("_mat")
+	var biome: String = String(world.get("biome"))
+	var applied: Dictionary = {"far": false, "mid": false, "colors": 0, "reset": bool(bd.get("reset", false))}
+	_probe["backdrop"] = applied
+	if bool(bd.get("reset", false)):
+		sky.call("_build_palettes")
+		for layer in ["far", "mid"]:
+			mat.set_shader_parameter(layer + "_mask", ImageTexture.create_from_image(sky.call("_bake_" + layer, biome)))
+		var bio: Color = root.get_node("DB").pal("bio")
+		mat.set_shader_parameter("bio", Vector3(bio.r, bio.g, bio.b))
+	for layer in ["far", "mid"]:
+		if not bd.has(layer):
+			continue
+		var img: Image = null
+		var want: Vector2i = Vector2i(640, 96) if layer == "far" else Vector2i(960, 128)
+		if String(bd[layer]) == "":
+			img = sky.call("_bake_" + layer, biome)
+		else:
+			img = Image.load_from_file(String(bd[layer]))
+			if img == null or img.get_size() != want:
+				push_error("backdrop.%s: нужен PNG %d×%d: %s" % [layer, want.x, want.y, String(bd[layer])])
+				continue
+			img.convert(Image.FORMAT_L8)
+			applied[layer] = true
+		mat.set_shader_parameter(layer + "_mask", ImageTexture.create_from_image(img))
+	if bd.has("colors"):
+		var pal: Array = sky.get("_pal")
+		var phases: Array = ["day", "dusk", "night"]
+		for i in mini(pal.size(), 3):
+			var own: Dictionary = (bd["colors"] as Dictionary).get(phases[i], {})
+			for k in own.keys():
+				pal[i][String(k)] = Color(String(own[k]))
+				applied["colors"] = int(applied["colors"]) + 1
+	if bd.has("glow"):
+		var glow: Color = Color(String(bd["glow"]))
+		mat.set_shader_parameter("bio", Vector3(glow.r, glow.g, glow.b))
+	# Цвета фазы шейдер получает при следующей сверке: сбрасываем её ключ.
+	sky.set("_key", PackedInt32Array())
+	sky.set("_grad_t", 0.0)
+
+
 ## Сонные герои (setup "sleepy") и их усталость — выше «устал», лежанка примет.
 var _sleepy: Array = []
 const SLEEPY: float = 75.0
@@ -2991,6 +3158,8 @@ var _cam_shift: Vector2 = Vector2.ZERO
 var _cam_at: Vector2 = Vector2.INF
 var _cam_smooth: float = 6.0
 var _cam_pos: Vector2 = Vector2.INF
+## Склейка (cam.now): на следующем шаге камеры сбросить её доводку.
+var _cam_jump: bool = false
 var _freeze_at: float = 0.3
 var _save_result: bool = false
 var _probe: Dictionary = {}
@@ -3106,6 +3275,15 @@ func _tick_cam() -> void:
 	var want: Vector2 = Vector2.INF
 	if _cam_at.is_finite():
 		want = _cam_at
+	elif _cam_follow.begins_with("@folk:"):
+		# Съёмка: за странным существом по имени («@folk:Мак» — надувашка плывёт по реке, камера
+		# идёт рядом); shift — где оно в кадре. Нет такого — камера стоит, где была.
+		var folk: Node = get_first_node_in_group("strange_folk")
+		var being = folk.call("find", _cam_follow.substr(6)) if folk != null else null
+		if being != null:
+			want = (being.pos as Vector2) + _cam_shift
+		elif _cam_pos.is_finite():
+			want = _cam_pos
 	elif _cam_follow.begins_with("@"):
 		# Съёмка: за мобом группы («@worm» — Большой червь), пока он есть. «@worm|Тим» —
 		# посередине между червём и героем Тим (оба в кадре, пока червь ползёт к нему),
@@ -3136,3 +3314,14 @@ func _tick_cam() -> void:
 	_cam_pos = want if not _cam_pos.is_finite() or _cam_smooth <= 0.0 \
 			else _cam_pos.lerp(want, clampf(dt * _cam_smooth, 0.0, 1.0))
 	cam.global_position = _cam_pos
+	if _cam_jump:
+		# Склейка ("now"): у камеры героя своя доводка движком — без сброса она ещё треть секунды
+		# летит к новой точке. Сброс запоминает цель, а сдвиг холста ставит следующее обновление —
+		# делаем его сразу, и небо читает новый сдвиг в этом же кадре (иначе на кадр склейки фон
+		# рисуется для прежнего места: в небе висит стена чужих пещер).
+		_cam_jump = false
+		cam.reset_smoothing()
+		cam.force_update_scroll()
+		var sky: Node = _sky()
+		if sky != null:
+			sky.call("_process", 0.0)

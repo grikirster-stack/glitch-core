@@ -15,6 +15,7 @@
 | [worms.md](worms.md) | Ручной червь: приручение, нора, кормушка, ящик запроса, снаряжение |
 | [workers.md](workers.md) | Хозяйство: расколдованные котики-работники, зарплата рыбкой, план рыбалки и почтовой ракеты |
 | [hidden_village.md](hidden_village.md) | Спрятанный Мурград: деревню ещё надо найти |
+| [strange_folk.md](strange_folk.md) | Странные существа: пыхтуны, надувашки и Смотритель — иногда приходят посмотреть на героя |
 | [campaign-first-flight.md](campaign-first-flight.md) | Кампания «Первый рейс Мурграда»: сюжет по минутам |
 
 ## Игра по сети
@@ -64,5 +65,6 @@
 | [video_kosmosklon.md](video_kosmosklon.md) | «24 часа на Космосклоне» — влог с курорта · [перемонтаж](video_kosmosklon_motion.md) |
 | [video_ski_resort_motion.md](video_ski_resort_motion.md) | «Горнолыжный курорт» — пересъёмка |
 | [video_star_seed.md](video_star_seed.md) | «Звёздное зёрнышко» — по мотивам ретро-сказки · [перемонтаж](video_star_seed_motion.md) |
+| [video_star_seed_2.md](video_star_seed_2.md) | «Звёздное зёрнышко 2. Большая вода» — продолжение: пыхтуны, надувашки и потоп |
 | [video_worm_hunt_motion.md](video_worm_hunt_motion.md) | «Охота на Большого червя» |
 | [video_farm.md](video_farm.md) | «Кто украл наш уголь?!» — своё хозяйство, серия 1: сценарий и раскадровка · [съёмка и монтаж](video_farm_motion.md) |
