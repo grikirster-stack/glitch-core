@@ -59,6 +59,12 @@ func interact(p) -> void:
 	if cw.linked(cell).is_empty():
 		_tell(p, "К опоре не идёт канат: возьми трос в руку и нажми E — натянется к ближайшей опоре")
 		return
+	# Гондола стоит у этой опоры, герой рядом с кабинкой: он садится сам
+	# (Player._cabin_at_pylon решает у себя), звать и говорить нечего.
+	var here: Dictionary = cw.cabin_on_line(cell)
+	if p != null and not here.is_empty() and int(here["st"]) == Cableway.ST_STOP and cw.cabin_stop(here) == cell \
+			and p.global_position.distance_to(cw.seat(here)) <= Player.PYLON_BOARD + 8.0:
+		return
 	_tell(p, cw.call_to(cell))
 	Sfx.play_at("power", global_position, -12.0, 1.2)
 
@@ -75,8 +81,8 @@ func _tie(p) -> void:
 	cw.link(cell, to)
 	p.inv.remove_id(IDs.I.CABLE, 1)
 	var tiles: int = roundi(Cableway.station(cell).distance_to(Cableway.station(to)) / float(World.TILE))
-	_tell(p, "Канат натянут: %d клеток. Теперь гондола — ПКМ ею у опоры" % tiles if cw.cabin_on_line(cell).is_empty()
-			else "Канат натянут: %d клеток" % tiles)
+	_tell(p, "Канат натянут: %s. Теперь гондола — ПКМ ею у опоры" % Graves.cells(tiles) if cw.cabin_on_line(cell).is_empty()
+			else "Канат натянут: %s" % Graves.cells(tiles))
 	Sfx.play_at("place", global_position, -8.0, 0.8)
 
 
@@ -85,16 +91,24 @@ func _tell(p, text: String) -> void:
 		p.tell(text, Color(0.8, 0.92, 1.0))
 
 
+## Подсказки опоры (все — в плашку ПК целиком: сценарий hint_fit).
+const HINT_CABLE: String = "[E] — натянуть канат к ближайшей опоре"
+const HINT_BARE: String = "Опора без каната: [E] с тросом в лапе"
+const HINT_NO_CABIN: String = "Канат готов: ПКМ гондолой у опоры — повесить"
+const HINT_CALL: String = "[E] — позвать гондолу"
+const HINT_CALL_LIT: String = "[E] — позвать гондолу · луч: едет сама"
+
+
 func logic_hint() -> String:
 	var cw: Cableway = World.cableway
 	var who = Game.player
 	if who != null and is_instance_valid(who) and who.inv.selected_stack().id == IDs.I.CABLE:
-		return "[E] — натянуть канат к ближайшей опоре"
+		return HINT_CABLE
 	if cw == null or cw.linked(cell).is_empty():
-		return "Опора без каната: возьми трос в руку и нажми [E]"
+		return HINT_BARE
 	if cw.cabin_on_line(cell).is_empty():
-		return "Канат готов: повесь гондолу — ПКМ ею у опоры"
-	return "[E] — позвать гондолу" + (" · луч: едет сама" if lit else "")
+		return HINT_NO_CABIN
+	return HINT_CALL_LIT if lit else HINT_CALL
 
 
 ## Сняли или сломали: канаты возвращаются тросом, гондолы — предметом.

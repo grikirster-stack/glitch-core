@@ -1,0 +1,381 @@
+extends ScenarioBase
+## Телефон: у своей постройки плашка над хотбаром — кнопка «Забрать», а хвостом — что сделает
+## кнопка [E] и что с постройкой сейчас. Плейтест башни на телефоне (декабрь 2026): у копилки,
+## кормушки, верстака, прилавка и почты плашка говорила только «Забрать: …» — что [E] кладёт
+## рыбки, открывает заказы или что верстаку не хватает руды, было не узнать.
+##  * хозяйство и логика на лучах: плашка — «Забрать: Имя · хвост», хвост — подсказка постройки
+##    без слов мыши («ПКМ — повернуть» на телефоне нет);
+##  * экран лёжа (16:9 и 20:9): нарисовано «Забрать · хвост» — имя постройки видно и так;
+##  * экран стоя и узкая щель: «Забрать: Имя», в совсем узкой — «Забрать»; «…» нет нигде;
+##  * плашка остаётся кнопкой: тап по ней забирает постройку;
+##  * занятая делом постройка (покупатель у прилавка) и чужая — подсказка, а не кнопка.
+
+## Постройки, у которых плашка телефона — кнопка «Забрать» с хвостом (Player: копилка, рабочее
+## место, прилавок и почта, логика на лучах, ящик запроса). Новая постройка — дописать сюда.
+const KINDS: Array = ["Pail", "Basket", "Cart", "Bench", "Rod", "Guard", "Stall", "Mail", "WormFeeder", "WormBurrow",
+		"RequestBox", "Barrel", "Ember", "ColorGlass", "Shutter", "Lever", "Button", "Plate", "Sensor", "SignalLamp",
+		"Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Neuron"]
+## Экраны телефона: холст, масштаб интерфейса, во сколько раз крупнее кнопки (TouchControls
+## растит их до 10 мм: на телефоне 6,5″ это 1,1, на маленьком — 1,2–1,3), имя, виден ли хвост.
+const SCREENS: Array = [[Vector2(1280, 720), 1.0, 1.0, "лёжа 16:9", true], [Vector2(1600, 720), 1.0, 1.1, "лёжа 20:9", true],
+		[Vector2(1600, 720), 1.0, 1.3, "лёжа 20:9, маленький телефон", true],
+		[Vector2(1280, 720), 1.0, 1.3, "лёжа 16:9, маленький телефон", false], [Vector2(1280, 2844), 2.5, 1.0, "стоя", false]]
+
+var tc: TouchControls = null
+var hud: HUD = null
+var _k0: float = 0.0
+var _cell: Vector2i = Vector2i.ZERO
+
+
+func run() -> void:
+	tc = get_tree().get_first_node_in_group("touch_controls")
+	hud = UI.hud
+	if tc == null or hud == null:
+		ok("есть сенсорное управление и HUD", false)
+		finish()
+		return
+	Game.fish_in_scenario = false
+	player.invuln = 1.0e9
+	Game.time_of_day = 0.3
+	Game.farm.clear()
+	tc.set_enabled(true)
+	clear_input()
+	# Окно проверки — 64×64 px: по нему кнопки вышли бы в 1,6 раза крупнее и плашке не осталось
+	# бы места. Ставим кнопки телефона 16:9 обычного размера.
+	_k0 = tc.force_k
+	tc.force_k = 1.0
+	tc._relayout()
+	hud._lay_sig = -1
+	_empty_paws()
+	var base: int = stand_in_corridor(3)
+	_cell = Vector2i(World.beacon_cell.x + 6, base - 1)
+	await wait(0.3)
+	await _all_kinds()
+	_all_states()
+	await _button_and_busy()
+	_fit_rules()
+	_cleanup()
+	finish()
+
+
+func _stand_near(cell: Vector2i) -> void:
+	player.global_position = Vector2(float((cell.x - 1) * World.TILE) + 8.0, float((cell.y + 1) * World.TILE) - 11.0)
+	player.vel = Vector2.ZERO
+	tc.build_mode = false
+	tc.aim_cell = TouchControls.NO_CELL
+	select_empty_slot()
+	if player.camera != null:
+		player.camera.reset_smoothing()
+		player.camera.global_position = player.global_position
+		player.camera.force_update_scroll()
+
+
+func _put(kind: String) -> MachineBase:
+	var m: MachineBase = put_machine(kind, _cell, 0)
+	if m != null and m.has_method("stamp"):
+		m.call("stamp", player)
+	return m
+
+
+## Что нарисовано в плашке на экране canvas (масштаб интерфейса scale, кнопки крупнее в k раз).
+func _shown_on(canvas: Vector2, scale: float, k: float = 1.0) -> String:
+	UI.ui_scale = scale
+	hud.size = canvas / scale
+	tc.force_k = k
+	tc._layout_team = tc._team_rows()
+	tc._layout(canvas)
+	hud._lay_sig = -1
+	hud.layout_rect("hint")
+	return String(hud._lay.get("hint_text", ""))
+
+
+func _restore_screen(scale0: float) -> void:
+	UI.ui_scale = scale0
+	hud.size = get_viewport().get_visible_rect().size / scale0
+	tc.force_k = 1.0
+	tc._relayout()
+	hud._lay_sig = -1
+
+
+func _empty_paws() -> void:
+	for i in player.inv.slots.size():
+		player.inv.slots[i] = ItemStack.new()
+
+
+## Плашка на своём месте: не под захватом пальца на стике и кнопках.
+func _plate_clear() -> bool:
+	var r: Rect2 = hud.layout_rect("hint")
+	return r.has_area() and not hud._hits_grab(r, hud._grab_circles())
+
+
+## Круглая кнопка «забрать» никому не мешает: "" — или на что она легла (кнопка, стик, блок HUD).
+func _pick_overlap() -> String:
+	if not tc._shown("pick", false):
+		return "кнопки нет"
+	var c: Vector2 = tc.btn_center["pick"]
+	var r: float = float(tc.btn_radius["pick"])
+	for id in tc.btn_center:
+		if String(id) == "pick" or not tc._shown(String(id), false):
+			continue
+		if c.distance_to(tc.btn_center[id]) < r + float(tc.btn_radius[id]) - 0.5:
+			return String(id)
+	if c.distance_to(tc.stick_center) < r + tc.stick_radius - 0.5:
+		return "стик"
+	# Блоки HUD — в логических px: круг кнопки (с запасом захвата пальца) переводим туда же.
+	var k: float = 1.0 / UI.ui_scale
+	var grab: Dictionary = {"c": c * k, "r": r * TouchControls.BTN_GRAB * k}
+	for key in ["hint", "card", "hotbar", "hp", "map", "notes"]:
+		var block: Rect2 = hud.layout_rect(String(key))
+		if block.has_area() and hud._hits_grab(block, [grab]):
+			return String(key)
+	return ""
+
+
+# ------------------------------------------------------------------ ВСЕ ПОСТРОЙКИ
+
+func _all_kinds() -> void:
+	var scale0: float = UI.ui_scale
+	var wrong: Array = []
+	var no_tail: Array = []
+	var cut: Array = []
+	var hidden: Dictionary = {}
+	var with_tail: Dictionary = {}
+	var crowded: Array = []
+	var seen: int = 0
+	for screen in SCREENS:
+		hidden[String(screen[3])] = []
+	for kind in KINDS:
+		var m: MachineBase = _put(String(kind))
+		if m == null:
+			wrong.append("%s: не поставить" % kind)
+			continue
+		_stand_near(_cell)
+		await wait(0.45)
+		var title: String = DB.item_name(MachineBase.machine_item_id(String(kind)))
+		var hint: String = String(m.call("chest_hint")) if m is RequestBox else String(m.call("logic_hint"))
+		var tail: String = HUD.touch_tail(hint)
+		var want: String = "Забрать: " + title + ((" · " + tail) if tail != "" else "")
+		var plate: String = hud._plate_text()
+		seen += 1
+		if plate != want:
+			wrong.append("%s: «%s», ждали «%s»" % [kind, plate, want])
+		if tail == "":
+			no_tail.append("%s («%s»)" % [kind, hint])
+		if tail.contains("ПКМ") or tail.contains("ЛКМ") or tail.contains("[X]"):
+			wrong.append("%s: в хвосте слова мыши — «%s»" % [kind, tail])
+		for screen in SCREENS:
+			var shown: String = _shown_on(screen[0], float(screen[1]), float(screen[2]))
+			if shown.contains("…") or not shown.begins_with("Забрать") or not _plate_clear():
+				cut.append("%s, %s: «%s»" % [kind, screen[3], shown])
+			if _pick_overlap() != "":
+				crowded.append("%s, %s: %s" % [kind, screen[3], _pick_overlap()])
+			elif tail != "" and shown != "Забрать · " + tail:
+				(hidden[String(screen[3])] as Array).append("%s: «%s»" % [kind, shown])
+			elif tail != "":
+				with_tail[String(screen[3])] = int(with_tail.get(String(screen[3]), 0)) + 1
+		_restore_screen(scale0)
+		remove_machine(_cell)
+		await wait(0.05)
+	ok("у каждой своей постройки (%d) плашка телефона — «Забрать: Имя · что делает [E]», без слов мыши" % seen,
+			wrong.is_empty() and seen == KINDS.size(), " | ".join(PackedStringArray(wrong.slice(0, 4))))
+	ok("хвост есть у каждой постройки: подсказка без него — только про мышь", no_tail.is_empty(),
+			", ".join(PackedStringArray(no_tail)))
+	ok("на пяти экранах плашка не обрезана «…», остаётся кнопкой «Забрать» и не лежит под пальцем на стике и кнопках",
+			cut.is_empty(), " | ".join(PackedStringArray(cut.slice(0, 4))))
+	ok("на пяти экранах круглая кнопка «забрать» видна и не лежит на кнопках, стике, плашке, цели и хотбаре",
+			crowded.is_empty(), " | ".join(PackedStringArray(crowded.slice(0, 4))))
+	for screen in SCREENS:
+		var lost: Array = hidden[String(screen[3])]
+		if bool(screen[4]):
+			ok("экран %s: хвост виден у всех — «Забрать · [E] — …»" % screen[3], lost.is_empty(),
+					"не влезло у %d: %s" % [lost.size(), " | ".join(PackedStringArray(lost.slice(0, 4)))])
+		else:
+			print("  ЗАМЕР %s: с хвостом %d из %d, остальные — «Забрать: Имя» или «Забрать»" % [screen[3],
+					int(with_tail.get(String(screen[3]), 0)), seen])
+
+
+# ------------------------------------------------------------------ ВСЕ СОСТОЯНИЯ
+
+## Каждая постройка во всех настройках и состояниях (HintCatalog, тот же список, что сторожит
+## плашку ПК): из любой её подсказки на телефоне выходит хвост без слов клавиатуры и мыши, и на
+## экране лёжа он виден целиком.
+func _all_states() -> void:
+	var scale0: float = UI.ui_scale
+	var hint0: String = hud.hint_text
+	var uid: int = WormPets.uid_of(player)
+	var words: Array = []
+	var lost: Array = []
+	var seen: int = 0
+	var widest: float = 0.0
+	for kind in KINDS:
+		var m: MachineBase = MachineBase.create(String(kind))
+		var title: String = DB.item_name(MachineBase.machine_item_id(String(kind)))
+		for h in HintCatalog.hints(String(kind), m, uid):
+			var tail: String = HUD.touch_tail(String(h))
+			if tail == "":
+				continue
+			seen += 1
+			if _desktop_in(tail) != "":
+				words.append("%s: «%s» (%s)" % [kind, tail, _desktop_in(tail)])
+			widest = maxf(widest, hud._tw("Забрать · " + tail, hud._slot_font()))
+			# Плашку собирает HUD из подсказки под прицелом: подставляем её, как у своей постройки.
+			hud._set_hint("%s · %s" % [HUD.HINT_PICKUP % title, tail])
+			for screen in SCREENS:
+				if not bool(screen[4]):
+					continue
+				var shown: String = _shown_on(screen[0], float(screen[1]), float(screen[2]))
+				if shown != "Забрать · " + tail:
+					lost.append("%s, %s: «%s» вместо «Забрать · %s»" % [kind, screen[3], shown, tail])
+		m.free()
+	hud._set_hint(hint0)
+	_restore_screen(scale0)
+	ok("все состояния построек (%d строк): в хвосте кнопки «Забрать» нет слов клавиатуры и мыши" % seen,
+			words.is_empty() and seen > 150, " | ".join(PackedStringArray(words.slice(0, 4))))
+	ok("все состояния: на экранах лёжа хвост виден целиком (самый длинный — %d px)" % int(widest), lost.is_empty(),
+			"не влезло %d: %s" % [lost.size(), " | ".join(PackedStringArray(lost.slice(0, 4)))])
+
+
+## Первое слово клавиатуры или мыши в строке ("" — нет).
+func _desktop_in(line: String) -> String:
+	for word in ["ПКМ", "ЛКМ", "[X]", "пробел", "Пробел", "W —", "S —", "W / S", "A / D", "колес", "Shift", "клавиш"]:
+		if line.contains(String(word)):
+			return String(word)
+	return ""
+
+
+# ------------------------------------------------------------------ КНОПКА И ЗАНЯТАЯ ПОСТРОЙКА
+
+func _button_and_busy() -> void:
+	# Копилка: плашка с хвостом — по-прежнему кнопка, тап по ней забирает.
+	_empty_paws()
+	_put("Pail")
+	_stand_near(_cell)
+	await wait(0.45)
+	var plate: Rect2 = hud.layout_screen_rect("hint")
+	var shown: String = String(hud._lay.get("hint_text", ""))
+	ok("копилка: плашка — кнопка «Забрать» и говорит, что [E] кладёт рыбки", bool(hud._lay.get("hint_pick", false))
+			and hud.pickup_plate_at(plate.get_center()) and shown.begins_with("Забрать · [E] — положить рыбки"), "«%s»" % shown)
+	await _tap(3, plate.get_center())
+	await get_tree().physics_frame
+	var taken: bool = await wait_until(func() -> bool:
+		return not World.machines.has(_cell) and player.inv.count_of(IDs.I.FISH_PAIL) == 1, 1.5)
+	ok("тап по плашке с хвостом забирает постройку", taken, "в рюкзаке %d" % player.inv.count_of(IDs.I.FISH_PAIL))
+	_empty_paws()
+	tc.build_mode = false
+	# Строка плашки — два миллиметра под пальцем: тап в зазор над ней — тоже кнопка, а выше — нет.
+	_put("Pail")
+	_stand_near(_cell)
+	await wait(0.45)
+	plate = hud.layout_screen_rect("hint")
+	var above: Vector2 = Vector2(plate.get_center().x, plate.position.y - 4.0 * UI.ui_scale)
+	var far: Vector2 = Vector2(plate.get_center().x, plate.position.y - (HUD.PICK_SLOP + 3.0) * UI.ui_scale)
+	ok("зазор над кнопкой «Забрать» ничей: тап туда — тоже она, а выше зазора — уже нет", plate.has_area()
+			and not hud.covers_screen(above) and tc.control_at(above) == "" and tc.hotbar_slot_at(above) < 0
+			and hud.pickup_plate_near(above) and not hud.pickup_plate_near(far), str(plate))
+	await _tap(4, above)
+	await get_tree().physics_frame
+	var near: bool = await wait_until(func() -> bool:
+		return not World.machines.has(_cell) and player.inv.count_of(IDs.I.FISH_PAIL) == 1, 1.5)
+	ok("тап на четыре px выше кнопки забирает постройку, а не копает", near, "в рюкзаке %d" % player.inv.count_of(IDs.I.FISH_PAIL))
+	_empty_paws()
+	tc.build_mode = false
+	# Круглая кнопка «забрать» над стиком: её нет, пока рядом нет своей постройки; у постройки
+	# она размером с [E], и тап по ней забирает — как клавиша X на компьютере.
+	_stand_near(_cell)
+	await wait(0.45)
+	var spot: Vector2 = tc.btn_center["pick"]
+	ok("рядом нет своей постройки — круглой кнопки «забрать» нет, тап туда — не кнопка",
+			not tc._shown("pick", false) and tc.control_at(spot) == "", tc.control_at(spot))
+	_put("Pail")
+	_stand_near(_cell)
+	await wait(0.45)
+	spot = tc.btn_center["pick"]
+	ok("у своей копилки — круглая кнопка «забрать» над стиком, размером с [E]", tc._shown("pick", false)
+			and tc.control_at(spot) == "pick" and is_equal_approx(float(tc.btn_radius["pick"]), float(tc.btn_radius["e"]))
+			and spot.y < tc.stick_center.y - tc.stick_radius and _pick_overlap() == "", "%s, %s" % [str(spot), _pick_overlap()])
+	await _tap(5, spot)
+	await get_tree().physics_frame
+	var by_button: bool = await wait_until(func() -> bool:
+		return not World.machines.has(_cell) and player.inv.count_of(IDs.I.FISH_PAIL) == 1, 1.5)
+	ok("тап по круглой кнопке «забрать» вернул копилку в рюкзак и включил стройку", by_button and tc.build_mode,
+			"в рюкзаке %d" % player.inv.count_of(IDs.I.FISH_PAIL))
+	_empty_paws()
+	tc.build_mode = false
+	# Прилавок с покупателем занят делом: плашка — заказ, а не кнопка «Забрать».
+	var stall: Stall = _put("Stall") as Stall
+	_stand_near(_cell)
+	await wait(0.7)
+	var idle: String = hud._plate_text()
+	var c: Dictionary = stall._arrive(IDs.I.IRON_INGOT, 3, 2)
+	c["st"] = Stall.Cs.WAIT
+	await wait(0.4)
+	var busy: String = hud._plate_text()
+	ok("прилавок: пустой — «Забрать: Прилавок · …», с покупателем — что он просит, и это не кнопка",
+			idle.begins_with("Забрать: %s · " % DB.item_name(IDs.I.STALL))
+			and busy == "[E] — просят: %s" % Farm.order_text(IDs.I.IRON_INGOT, 3) and not hud._plate_is_pickup()
+			and not tc._shown("pick", false), "«%s» → «%s»" % [idle, busy])
+	stall.queue.clear()
+	# Чужая копилка: забрать нельзя — подсказка постройки как есть, без «Забрать».
+	remove_machine(_cell)
+	var alien: FishPail = _put("Pail") as FishPail
+	alien.owner_uid = WormPets.uid_of(player) + 7
+	_stand_near(_cell)
+	await wait(0.45)
+	ok("чужая копилка: плашка — не кнопка «Забрать»", not hud._plate_is_pickup() and not hud._plate_text().begins_with("Забрать"),
+			"«%s»" % hud._plate_text())
+	remove_machine(_cell)
+
+
+# ------------------------------------------------------------------ ПРАВИЛА СЖАТИЯ
+
+func _fit_rules() -> void:
+	var fs: int = hud._slot_font()
+	var full: String = "Забрать: Копилка · [E] — положить рыбки: 19 из 30, на 3 смены"
+	var brief: String = "Забрать · [E] — положить рыбки: 19 из 30, на 3 смены"
+	var head: String = "Забрать: Копилка"
+	ok("широкая щель: имя постройки уступает место хвосту", hud._touch_plate_fit(full, fs, 2000.0) == brief
+			and hud._touch_plate_fit(full, fs, hud._tw(brief, fs) + 1.0) == brief,
+			"«%s»" % hud._touch_plate_fit(full, fs, 2000.0))
+	ok("щель уже хвоста: «Забрать: Имя», как раньше", hud._touch_plate_fit(full, fs, hud._tw(brief, fs) - 4.0) == head
+			and hud._touch_plate_fit(full, fs, hud._tw(head, fs) + 1.0) == head,
+			"«%s»" % hud._touch_plate_fit(full, fs, hud._tw(brief, fs) - 4.0))
+	ok("совсем узкая щель: «Забрать»", hud._touch_plate_fit(full, fs, hud._tw(head, fs) - 4.0) == "Забрать")
+	ok("плашка без хвоста и готовые строки не меняются", hud._touch_plate_fit(head, fs, 2000.0) == head
+			and hud._touch_plate_fit(HUD.TOUCH_CHEST_PICKUP, fs, 2000.0) == HUD.TOUCH_CHEST_PICKUP
+			and hud._touch_plate_fit(HUD.TOUCH_CHEST_PICKUP, fs, hud._tw("Забрать сундук", fs) + 2.0) == "Забрать сундук")
+	ok("хвост — до двух кусков подсказки, слова мыши выпадают",
+			HUD.touch_tail("Мигалка: такт 1 с · [E] или ПКМ — другой") == "Мигалка: такт 1 с · [E] — другой"
+			and HUD.touch_tail("[E] — выбрать груз · камень · ПКМ — повернуть · ещё") == "[E] — выбрать груз · камень"
+			and HUD.touch_tail("ПКМ — повернуть") == "" and HUD.touch_tail("") == "",
+			HUD.touch_tail("Мигалка: такт 1 с · [E] или ПКМ — другой"))
+
+
+func _cleanup() -> void:
+	if World.machines.has(_cell):
+		remove_machine(_cell)
+	Game.farm.clear()
+	Game.fish_in_scenario = true
+	player.invuln = 0.0
+	_empty_paws()
+	tc.force_k = _k0
+	tc._relayout()
+	hud._lay_sig = -1
+	tc.set_enabled(false)
+	clear_input()
+
+
+var _down: Dictionary = {}
+
+
+func _touch_at(index: int, pos: Vector2, pressed: bool) -> void:
+	var e: InputEventScreenTouch = InputEventScreenTouch.new()
+	e.index = index
+	e.position = get_viewport().get_final_transform() * pos
+	e.pressed = pressed
+	Input.parse_input_event(e)
+
+
+func _tap(index: int, pos: Vector2) -> void:
+	_touch_at(index, pos, true)
+	await get_tree().physics_frame
+	_touch_at(index, pos, false)

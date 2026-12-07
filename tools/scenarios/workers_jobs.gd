@@ -396,11 +396,19 @@ func _places_list() -> void:
 	World.machines[spare.cell] = spare
 	ok("прилавок сняли — его продавца в списке нет", with_seller and not Workers.places().has(stall.seller)
 			and Workers.places_scans == scans + 1, "переборов %d" % (Workers.places_scans - scans))
-	await wait(float(Workers.PLACES_KEEP + 4) / 60.0)
-	scans = Workers.places_scans
+	# Возраст списка задаём сами, а не ждём кадры: за время ожидания о местах спрашивают и
+	# другие (простаивающий работник, подсказка свободного места) — их вопрос освежал список
+	# раньше нашего, и проверка изредка падала на CI («переборов 0»).
 	Workers.places()
-	ok("список старше %d кадров пересчитывается" % Workers.PLACES_KEEP, Workers.places_scans == scans + 1,
-			"переборов %d" % (Workers.places_scans - scans))
+	scans = Workers.places_scans
+	Workers._places_frame = Engine.get_physics_frames() - Workers.PLACES_KEEP + 1
+	Workers.places()
+	var young: bool = Workers.places_scans == scans
+	Workers._places_frame = Engine.get_physics_frames() - Workers.PLACES_KEEP
+	Workers.places()
+	ok("список моложе %d кадров берётся из памяти, старше — пересчитывается" % Workers.PLACES_KEEP,
+			young and Workers.places_scans == scans + 1, "моложе — без перебора: %s, переборов %d" % [str(young),
+			Workers.places_scans - scans])
 	_wipe([5, 7, 11])
 
 

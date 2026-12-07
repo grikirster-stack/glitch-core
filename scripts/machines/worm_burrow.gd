@@ -581,7 +581,7 @@ func logic_hint() -> String:
 	var me = UI.player
 	var own: bool = owner_uid < 0 or mine(me)
 	if not has_worm:
-		return "[E] — нора пуста: приручи червя или позови своего" if own else "Нора другого котика"
+		return "[E] — нора пуста: приручи или позови червя" if own else "Нора другого котика"
 	if not own:
 		return "Здесь живёт %s — червь другого котика" % worm_name()
 	# В лапе снаряжение или чешуйка — E делает с ними своё.
@@ -589,9 +589,9 @@ func logic_hint() -> String:
 	var sel: ItemStack = inv.selected_stack() if inv != null else null
 	if sel != null and not sel.is_empty():
 		if WormPets.gear_layer(sel.id) > gear:
-			return "[E] — надеть на червя: %s" % DB.item_name(sel.id).to_lower()
+			return gear_hint(sel.id)
 		if sel.id == IDs.I.WORM_SCALE and decor < Balance.PET_DECOR_MAX:
-			return "[E] — украсить нору чешуйкой: %s" % String(WormPets.DECOR[decor])
+			return decor_hint(decor)
 	# Состояние — в самой фразе, без « · »: телефон показывает подсказку только до точки-
 	# разделителя, и «ждёт: ящик полон» там пропадало.
 	match state:
@@ -600,8 +600,34 @@ func logic_hint() -> String:
 		St.SLEEP:
 			return "[E] — %s спит: кормушка пуста" % worm_name()
 		St.WAIT:
-			return "[E] — %s ждёт: %s" % [worm_name(), _why_text()]
-	return "[E] — погладить: %s · дома, рейсов: %d" % [worm_name(), trips]
+			var box: RequestBox = linked_box() if why == Why.NO_GEAR else null
+			return wait_hint(worm_name(), why, box.missing_gear() if box != null else 1)
+	return "[E] — погладить: %s · рейсов: %d" % [worm_name(), trips]
+
+
+## Подсказки норы, что зависят от вещи в лапе и причины простоя, — отдельными функциями: их
+## длину сторожит сценарий hint_fit (плашка ПК вмещает около 45 знаков с « · [X] — забрать»;
+## «ждёт: для этого образца нужен кристальный бур» обрывалось на самом снаряжении).
+static func gear_hint(item_id: int) -> String:
+	return "[E] — надеть на червя: %s" % DB.item_name(item_id).to_lower()
+
+
+static func decor_hint(i: int) -> String:
+	return "[E] — украсить нору: %s" % String(WormPets.DECOR[clampi(i, 0, WormPets.DECOR.size() - 1)])
+
+
+static func wait_hint(who: String, reason: int, gear_layer: int) -> String:
+	var what: String = "кормушка пуста"
+	match reason:
+		Why.NO_FEEDER:
+			what = "рядом нет кормушки"
+		Why.NO_BOX:
+			what = "нет ящика запроса"
+		Why.BOX_FULL:
+			what = "ящик запроса полон"
+		Why.NO_GEAR:
+			what = "нужен %s" % WormPets.gear_name(gear_layer).to_lower()
+	return "[E] — %s ждёт: %s" % [who, what]
 
 
 ## Нору с червём не забрать: сначала переезд.

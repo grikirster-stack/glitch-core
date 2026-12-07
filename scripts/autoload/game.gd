@@ -1235,8 +1235,12 @@ func village_hint_text(from: Vector2) -> String:
 	var side: String = "направо →" if dx > 0.0 else "← налево"
 	match World.village_mode:
 		World.V_SKY:
+			if not World.village_way_trees.is_empty():
+				return "Котики Мурграда живут на острове в небе: иди %s по табличкам, у последней лезь вверх по лиане ↑" % side
 			return "Котики Мурграда живут на острове в небе: иди %s по табличкам и смотри вверх ↑" % side
 		World.V_DEEP:
+			if World.village_well.x >= 0:
+				return "Котики Мурграда живут глубоко под землёй: иди %s по табличкам, у последней лезь вниз по лиане ↓" % side
 			return "Котики Мурграда живут глубоко под землёй: иди %s по табличкам, у последней копай вниз ↓" % side
 	if absf(dx) < 30.0 * World.TILE:
 		return ""
@@ -1408,7 +1412,8 @@ func chop_plant(p, i: int) -> String:
 	if not is_instance_valid(plant) or not bool(plant.alive):
 		return ""
 	if bool(plant.get("no_chop")):
-		return "Эта сакура держит лиану к Звездочёту — её не рубят."
+		# Лианы к звездочёту, в нору разведчика и дорога в спрятанный Мурград.
+		return "%s держит лиану — рубить нельзя." % String(plant.call("plant_name"))
 	var info: Dictionary = _plant_info(i)
 	var at: Vector2 = plant.global_position + Vector2(0.0, -10.0)
 	var grown_up: bool = bool(plant.call("grown"))

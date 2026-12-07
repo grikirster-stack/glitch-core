@@ -129,6 +129,12 @@ const TOUCH_NINJA: String = "Тап, когда летит звёздочка"
 const NINJA_HINT_REACH: float = 260.0
 ## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
 const PICK_ICON: float = 12.0
+## Сколько кусков подсказки постройки идёт хвостом кнопки «Забрать» на телефоне (touch_tail).
+const TOUCH_TAIL_PARTS: int = 2
+## Начало плашки «Забрать: Имя» (её собирает _touch_hint из «[X] — забрать: Имя»).
+const PICK_NAMED: String = "Забрать: "
+## На сколько px кнопка «Забрать» ловит палец выше и ниже своей строки (pickup_plate_near).
+const PICK_SLOP: float = 6.0
 const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в горелку"
 ## Своя горелка и топливо в лапе: E — в топку, [X] — забрать. Раньше плашка в этот момент
 ## говорила «[E] — рубильник», хотя E загружает топливо.
@@ -184,6 +190,8 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_PRESS: "Тап E — забрать панели",
 	HINT_ELYTRA: "Прыжок в воздухе — элитры",
 	HINT_GLIDE: "Джойстик вверх/вниз — высота · прыжок — сложить",
+	HINT_SWIM: "Джойстик вверх — всплыть · вниз — нырнуть",
+	HINT_LIANA: "Джойстик вверх и вниз — лезть · прыжок — слезть",
 	HINT_GLIDE_FW: "«Ракета» — вверх! · джойстик — нос · прыжок — сложить",
 	HINT_FW_TAKEOFF: "«Ракета» — взлететь",
 	HINT_FW_SALUTE: "«Ракета» — салют!",
@@ -206,6 +214,26 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_GONDOLA_OUT: "[E] — выйти · прыжок — выпрыгнуть",
 	HINT_GONDOLA_RIDE: "Гондола едет… прыжок — выпрыгнуть",
 }
+
+## Слова клавиатуры и мыши в ленте — пальцу. Сообщение собирает тот, кто считает мир (в сети
+## это хост, часто без экрана), а читает игрок со своего устройства — поэтому меняем при
+## показе, у себя. [как написано, как сказать на телефоне]; порядок важен: длинное раньше.
+const TOUCH_NOTE_WORDS: Array = [
+	["Посади семечко (ПКМ)", "Посади семечко: возьми его в лапу и тапни по траве"],
+	["Ешь (ПКМ)", "Ешь: возьми в лапу и тапни"],
+	["нажми пробел ещё раз — полетишь. W — вверх, S — пике",
+			"нажми «прыжок» ещё раз — полетишь. Джойстик вверх — выше, вниз — пике"],
+	["Пробел в воздухе", "«Прыжок» в воздухе"],
+	["пробел — выпрыгнуть", "«прыжок» — выпрыгнуть"],
+	["Пробел — выпрыгнуть", "«Прыжок» — выпрыгнуть"],
+	["ПКМ гондолой у опоры", "тапни гондолой по опоре"],
+	["ПКМ ею у опоры", "тапни ею по опоре"],
+]
+## То же для нижней плашки — подсказки, которые собирают сами постройки и домики.
+const TOUCH_HINT_WORDS: Array = [
+	["W / S — лезть по лесенке", "Джойстик вверх и вниз — лезть по лесенке"],
+	["ПКМ гондолой у опоры — повесить", "тапни гондолой по опоре"],
+]
 
 const INTRO_LINES: Array = [
 	"Джойстик — идти",
@@ -271,7 +299,8 @@ const HINT_GRAVE: String = "[E] — прочитать: могилка %s"
 const HINT_GRAVE_FLOWER: String = "[E] — положить цветок: %s"
 const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"
 const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"
-const HINT_GIANT_ANGRY: String = "Большой Мур сердится! Возьми в руку вишню, яблоко или кокос — и E"
+## Коротко: прежняя строка («…Возьми в руку вишню, яблоко или кокос — и E») в плашку не входила.
+const HINT_GIANT_ANGRY: String = "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"
 ## Дикий червь рядом, лакомство в лапе (docs/worms.md): сколько сердечек уже есть.
 const HINT_WORM_FEED: String = "[E] — угостить червя: сердечек %d из %d"
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
@@ -292,7 +321,7 @@ const HINT_GROWING: String = "%s растёт: %d %%"
 const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"
 const HINT_EAT: String = "ПКМ — съесть"
 ## Горнолыжный курорт (docs/ski.md).
-const HINT_SHAPE: String = "ПКМ — слепить из снега: горка вверх вправо → влево → полублок → блок"
+const HINT_SHAPE: String = "ПКМ — лепить снег: горка вправо → влево → полублок → блок"
 const HINT_SHAPE_SNOW: String = "Шейпер лепит снег: наведи на снежный блок или снег"
 const HINT_RIDE: String = "Катись с горки! A / D — толкаться · S — тормоз"
 const HINT_RIDE_SNOW: String = "Санки, лыжи и доска едут по снегу — найди снежную горку"
@@ -655,6 +684,8 @@ func _process(delta: float) -> void:
 
 
 func notify(text: String, color: Color, icon: int = 0) -> void:
+	if UI.touch_on:
+		text = touch_words(text, TOUCH_NOTE_WORDS)
 	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text)})
 	while notes.size() > 6:
 		notes.remove_at(0)
@@ -778,12 +809,21 @@ func _intro_line() -> String:
 	return String(INTRO_LINES[_intro_index()])
 
 
+## Заменить в строке слова клавиатуры и мыши словами пальца (таблица — пары «было, стало»).
+static func touch_words(text: String, words: Array) -> String:
+	for pair in words:
+		if text.contains(String(pair[0])):
+			text = text.replace(String(pair[0]), String(pair[1]))
+	return text
+
+
 ## Короткая подсказка телефона. hint_text не трогаем — его читают сценарии.
 func _touch_hint(text: String) -> String:
 	if text == "":
 		return ""
 	if TOUCH_HINTS.has(text):
 		return String(TOUCH_HINTS[text])
+	text = touch_words(text, TOUCH_HINT_WORDS)
 	# «[X] — забрать: Зеркало» → «Забрать: Зеркало». Плашка сама и есть кнопка.
 	if text.begins_with("[X] — забрать: "):
 		return "Забрать: " + text.substr("[X] — забрать: ".length())
@@ -953,10 +993,13 @@ func _compute_hint(_pos: Vector2) -> String:
 	if kind == player.ET_BURNER:
 		return _pickup_or(burner_hint(tg["node"]), tg["node"])
 	if kind == player.ET_LOGIC:
-		# Телефон: плашка — кнопка «Забрать», переключает кнопка [E]. ПК: что сделает E.
+		# Телефон: плашка — кнопка «Забрать», переключает кнопка [E]. ПК: что сделает E и
+		# как забрать — [X], как у остальных построек. Прежний хвост « · удерживать [E] —
+		# разобрать» (28 знаков из 59, что входят в плашку) оставлял подсказке половину строки:
+		# у огонька, раздатчика, заслонки она обрывалась на самом деле.
 		if UI.touch_on:
-			return _pickup_or(String(tg["node"].logic_hint()), tg["node"])
-		return String(tg["node"].logic_hint()) + _dismantle_tail(tg["node"])
+			return _pickup_with(String(tg["node"].logic_hint()), tg["node"])
+		return String(tg["node"].logic_hint()) + (HINT_PICKUP_TAIL if _can_show_pickup(tg["node"]) else "")
 	if kind == player.ET_ACCUMULATOR:
 		return _pickup_or(HINT_ACCUMULATOR + _dismantle_tail(tg["node"]), tg["node"])
 	if kind == player.ET_SIREN:
@@ -986,9 +1029,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		# Телефон: пустой ящик забирает плашка, открывает кнопка [E] — как у сундука.
 		if tg["node"].has_method("chest_hint"):
 			if UI.touch_on:
-				var box_hint: String = String(tg["node"].touch_hint()) if tg["node"].has_method("touch_hint") \
+				# Пустой ящик: кнопка «Забрать» и коротко — что делает [E] и какой груз выбран.
+				if _can_show_pickup(tg["node"]):
+					return _pickup_with(String(tg["node"].chest_hint()), tg["node"])
+				return String(tg["node"].touch_hint()) if tg["node"].has_method("touch_hint") \
 						else String(tg["node"].chest_hint())
-				return _pickup_or(box_hint, tg["node"])
 			return String(tg["node"].chest_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")
 		if _can_show_pickup(tg["node"]):
 			return HINT_CHEST_PICKUP
@@ -1007,7 +1052,7 @@ func _compute_hint(_pos: Vector2) -> String:
 		# E — погладить работника; прилавок: E — отдать товар покупателю. Держать E не
 		# разбирает; снять — [X] или плашкой.
 		if UI.touch_on:
-			return _pickup_or(String(tg["node"].logic_hint()), tg["node"])
+			return _pickup_with(String(tg["node"].logic_hint()), tg["node"])
 		return String(tg["node"].logic_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")
 	if kind == player.ET_STORAGE:
 		var vg = Game.voyage
@@ -1066,6 +1111,32 @@ func _pickup_or(fallback: String, m) -> String:
 	if _can_show_pickup(m):
 		return _pickup_line(m)
 	return fallback
+
+
+## Телефон, своя постройка: плашка — кнопка «Забрать», а что сделает кнопка [E] и что с
+## постройкой сейчас — хвостом: «Забрать: Копилка · [E] — положить рыбки: 19 из 30». Раньше
+## плашка говорила только «Забрать: Копилка»: что кнопка [E] кладёт рыбки, открывает почту
+## или гладит работника, а верстаку не хватает руды, на телефоне было не узнать (плейтест,
+## декабрь 2026). Чужую или постоянную постройку забрать нельзя — там подсказка как есть.
+func _pickup_with(hint: String, m) -> String:
+	if not _can_show_pickup(m):
+		return hint
+	var tail: String = touch_tail(hint)
+	return _pickup_line(m) if tail == "" else _pickup_line(m) + " · " + tail
+
+
+## Подсказка постройки для хвоста кнопки «Забрать» на телефоне: до двух её кусков («… · …»),
+## без слов мыши и клавиатуры, которых на телефоне нет («ПКМ — повернуть», «[X] — забрать»).
+static func touch_tail(hint: String) -> String:
+	var keep: PackedStringArray = PackedStringArray()
+	for part in hint.split(" · ", false):
+		var s: String = String(part).replace("[E] или ПКМ", "[E]").strip_edges()
+		if s == "" or s.contains("ЛКМ") or s.contains("ПКМ") or s.contains("[X]"):
+			continue
+		keep.append(s)
+		if keep.size() >= TOUCH_TAIL_PARTS:
+			break
+	return " · ".join(keep)
 
 
 ## Свою разбираемую машину можно забрать: [X] или тап по плашке «Забрать».
@@ -3162,6 +3233,14 @@ func plate_text() -> String:
 	return _plate_text()
 
 
+## Плашка, как она нарисована: на телефоне строку сжимает щель между стиком и кнопками
+## («Забрать: Копилка · [E] — …» рисуется как «Забрать · [E] — …», _touch_plate_fit), на ПК
+## длинную обрезает «…». Пусто — плашки на экране нет.
+func plate_shown() -> String:
+	_ensure_layout()
+	return String(_lay.get("hint_text", "")) if _lay.has("hint") else ""
+
+
 ## Текст нижней плашки. На ПК — hint_text как есть (пустой, если цели нет).
 ## На телефоне плашка не пустая в играбельном состоянии, одна строка без переноса:
 ##   1. контекстная подсказка действия (_touch_hint);
@@ -3223,6 +3302,13 @@ func _touch_tutorial() -> String:
 	return t.strip_edges()
 
 
+## Что сжимать второй раз, когда щель оказалась уже: у кнопки «Забрать: Имя · хвост» — саму
+## плашку (в уже сжатой «Забрать · хвост» имени нет, а в узкой щели нужно «Забрать: Имя»),
+## у остальных — уже сжатую строку, как раньше.
+func _refit_src(plate: String, fitted: String) -> String:
+	return plate if plate.begins_with(PICK_NAMED) else fitted
+
+
 ## Строка плашки, которая влезает в max_w без «…». Сначала как есть. Если не
 ## влезла — хвост с глаголом, иначе короткая подсказка этапа. Фрагмент без
 ## действия («Руда в камне») не возвращаем и плашку не прячем.
@@ -3230,14 +3316,22 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 	var line: String = text.strip_edges()
 	if line == "":
 		return ""
-	if max_w <= 8.0 or _tw(line, fs) <= max_w + 0.5:
+	# «Забрать: Копилка · [E] — положить рыбки: 19 из 30»: имя постройки игрок видит и так
+	# (рамка у клетки), поэтому им жертвуем первым — «Забрать · [E] — положить рыбки…». Не
+	# влезло и так — остаётся «Забрать: Копилка», как раньше.
+	var named: bool = line.begins_with(PICK_NAMED)
+	var dot: int = line.find(" · ") if line.begins_with("Забрать") else -1
+	if named and dot > 0:
+		var brief: String = "Забрать" + line.substr(dot)
+		if max_w <= 8.0 or _tw(brief, fs) <= max_w + 0.5:
+			return brief
+	elif max_w <= 8.0 or _tw(line, fs) <= max_w + 0.5:
 		return line
 	# Кнопка «Забрать …»: хвост после « · » — про другую кнопку ([E]), им и жертвуем; в
 	# совсем узкой щели (экран стоя, два ряда хотбара) остаётся одно слово. Раньше такая
 	# щель подменяла подпись кнопки подсказкой этапа («Стой у ядра,»), а тап по ней
 	# всё равно забирал постройку.
 	if line.begins_with("Забрать"):
-		var dot: int = line.find(" · ")
 		if dot > 0 and _tw(line.substr(0, dot), fs) <= max_w + 0.5:
 			return line.substr(0, dot)
 		return "Забрать"
@@ -3488,7 +3582,7 @@ func _compute_layout() -> Dictionary:
 				slot_r = _portrait_hint_slot(L, hx0, hy, hw, hint_h, gap, band)
 				if slot_r.has_area() and slot_r.size.x + 0.5 < hw:
 					hw = slot_r.size.x
-					var shorter: String = _touch_plate_fit(ht, hfont, maxf(48.0, hw - side))
+					var shorter: String = _touch_plate_fit(_refit_src(plate, ht), hfont, maxf(48.0, hw - side))
 					if shorter != "":
 						ht = shorter
 						L["hint_text"] = ht
@@ -3510,7 +3604,7 @@ func _compute_layout() -> Dictionary:
 				if y_hint + 0.5 >= h * TOUCH_BAND:
 					slot_r = _hint_row(grabs, y_hint, hw, hint_h, hx + hb_w * 0.5)
 					if not slot_r.has_area():
-						var shorter: String = _touch_plate_fit(ht, hfont, maxf(48.0, hw * 0.55))
+						var shorter: String = _touch_plate_fit(_refit_src(plate, ht), hfont, maxf(48.0, hw * 0.55))
 						if shorter != "" and _tw(shorter, hfont) + side + 0.5 < hw:
 							hw = _tw(shorter, hfont) + side
 							ht = shorter
@@ -4739,8 +4833,18 @@ func _draw() -> void:
 		# Узкая плашка (16–18 на 432): базовая линия не должна вылезти из рамки.
 		if UI.touch_on and hy > hr.size.y - 1.0:
 			hy = maxf(font.get_ascent(hf), hr.size.y - 2.0)
-		draw_string(font, hr.position + Vector2(tx, hy), String(_lay["hint_text"]),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, hf, Color(C_INTERACT, 0.95))
+		var label: String = String(_lay["hint_text"])
+		var dot: int = label.find(" · ") if pick else -1
+		if dot > 0:
+			# Кнопка — слова «Забрать …»; хвост (что делает [E], что с постройкой) — светлым,
+			# как обычный текст: видно, где кнопка, а где подсказка.
+			var head: String = label.substr(0, dot)
+			draw_string(font, hr.position + Vector2(tx, hy), head, HORIZONTAL_ALIGNMENT_LEFT, -1, hf, Color(C_INTERACT, 0.95))
+			tx += font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, hf).x
+			draw_string(font, hr.position + Vector2(tx, hy), label.substr(dot), HORIZONTAL_ALIGNMENT_LEFT, -1, hf,
+					Color(C_LINE, 0.9))
+		else:
+			draw_string(font, hr.position + Vector2(tx, hy), label, HORIZONTAL_ALIGNMENT_LEFT, -1, hf, Color(C_INTERACT, 0.95))
 
 	# ---- Подсказка управления (затухает) ------------------------------------
 	# На телефоне три строки CONTROLS_TOUCH закрывали карточку и мир: ввод —
@@ -5347,6 +5451,20 @@ func pickup_plate_at(pos: Vector2) -> bool:
 		return false
 	var r: Rect2 = layout_screen_rect("hint")
 	return r.size != Vector2.ZERO and r.has_point(pos)
+
+
+## Тап в зазор над или под кнопкой «Забрать» — тоже она. Строка плашки на телефоне лёжа —
+## 20 px: под пальцем это два миллиметра, промахнуться легче, чем попасть. Зазоры до карточки
+## цели и до хотбара (по 6 px) ничьи; саму карточку, хотбар и кнопки TouchControls проверяет
+## раньше — у них тап не отбираем.
+func pickup_plate_near(pos: Vector2) -> bool:
+	if not UI.touch_on or not _plate_is_pickup():
+		return false
+	var r: Rect2 = layout_screen_rect("hint")
+	if r.size == Vector2.ZERO:
+		return false
+	var slop: float = PICK_SLOP * UI.ui_scale
+	return r.grow_individual(0.0, slop, 0.0, slop).has_point(pos)
 
 
 func _plate_is_pickup() -> bool:

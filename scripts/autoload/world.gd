@@ -472,6 +472,9 @@ func generate(p_seed: int) -> void:
 	if WorldPack.active():
 		_place_pack_blocks()
 		_place_pack_structures()
+	# --- 10a''''. Дорога в спрятанный Мурград: лианы на остров и колодец в пещеру — по
+	# готовой земле (озёра и постройки мира уже стоят), до растений и лиан.
+	_place_village_way()
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
@@ -4293,6 +4296,8 @@ func save_state() -> Dictionary:
 		# Где стоит деревня (docs/hidden_village.md): на траве, в небе или в пещере. По сиду
 		# это место считает генератор, а он от версии к версии меняется — файл помнит сам.
 		"village_mode": village_mode,
+		# Дорога в спрятанный Мурград уже проложена в клетках этого мира (VILLAGE_WAY).
+		"village_way": VILLAGE_WAY,
 		"tiles": tiles.duplicate(),
 		"fluid": fluid.duplicate(),
 		"fluid_queue": _fluid_queue.duplicate(),
@@ -4737,6 +4742,11 @@ func _clear_village() -> void:
 	village_houses.clear()
 	village_decor.clear()
 	village_lianas.clear()
+	village_way_trees.clear()
+	_village_way_lianas.clear()
+	village_well = Vector3i(-1, -1, -1)
+	village_burrow = Rect2i()
+	_burrow_liana = -1
 	protected_rects.clear()
 	if is_instance_valid(_village_sign):
 		_village_sign.queue_free()
@@ -4807,6 +4817,7 @@ func _place_village() -> void:
 		set_tile_raw(bx - 1, y, IDs.T.AIR)
 	set_tile_raw(bx - bw + 1, bfloor - 1, IDs.T.LIGHT_CRYSTAL)
 	protected_rects.append(Rect2i(bx - bw, bfloor, bw - 1, 3))
+	village_burrow = Rect2i(bx - bw, bfloor, bw + 1, 1)
 	var burrow: VillageHouse = _village_house_at(int(VILLAGE_BURROW[0]), Vector2i(bx - bw + 2, bfloor), 12)
 	homes[burrow.owner_index()] = Vector2i(bx - bw + 10, bfloor)
 	# Небесный островок звездочёта — летучий остров, а не плита в воздухе (плейтест:
@@ -4865,8 +4876,10 @@ func _place_village() -> void:
 	sign.position = cell_to_world(Vector2i(cx + 48, floor_y - 1))
 	add_world_node(sign)
 	_village_sign = sign
-	if village_mode == V_SKY:
-		_village_island_lianas(cx, floor_y)
+	# Лиана в нору разведчика: с кроны сакуры у таблички — по колодцу до пола норы. Раньше в
+	# нору только прыгали (четырнадцать клеток, −48 здоровья), а назад лезли присосками.
+	_burrow_liana = village_lianas.size()
+	village_lianas.append(Vector3i(bx, floor_y - VILLAGE_WAY_TOP, bfloor - floor_y + VILLAGE_WAY_TOP))
 
 
 
@@ -4993,17 +5006,185 @@ func _build_village_island(cx: int, floor_y: int) -> void:
 	protected_rects.append(Rect2i(x0, floor_y, x1 - x0 + 1, VILLAGE_ISLAND_DEPTH + VILLAGE_ISLAND_BELLY))
 
 
-## Лианы с краёв острова до травы: W — лезть наверх (отзыв: искать интересно, а
-## не обидно — кто нашёл остров, тот на него заберётся и без элитр).
+# ------------------------------------------------------------------ ДОРОГА В СПРЯТАННЫЙ МУРГРАД
+
+## Какую дорогу в спрятанный Мурград знает файл мира (docs/hidden_village.md): 0 — до
+## декабря 2026 (лианы под брюхом острова; в пещеру — только копать), 1 — лианы с сакур у
+## краёв острова и колодец с лианой в пещеру.
+const VILLAGE_WAY: int = 1
+## Лиана дороги начинается на столько клеток выше земли, на которой растёт её сакура:
+## наверху шаг вбок — и котик стоит на траве, а не висит под краем.
+const VILLAGE_WAY_TOP: int = 4
+## Колодец в пещеру: сдвиги его столбца от середины деревни. Всё это свободные места улицы:
+## слева от первого домика и у левого конца пещеры (туда же в других мирах спускается лиана
+## звездочёта), справа от последнего домика. Первыми пробуем те, что со стороны лагеря.
+const VILLAGE_WELL_LEFT: Array[int] = [-37, -35, -39, -51, -50]
+const VILLAGE_WELL_RIGHT: Array[int] = [40, 41, 39, 42]
+## Правый конец пещеры — в последнюю очередь: оттуда к домам идут мимо колодца норы.
+const VILLAGE_WELL_LAST: Array[int] = [51, 50]
+## Сакуры дороги: клетка земли под стволом. С их крон свисают лианы (_place_lianas); сажает
+## их _place_plants — последними, чтобы номера остальных растений не съезжали.
+var village_way_trees: Array[Vector2i] = []
+## Колодец в пещеру Мурграда: столбец, верхняя и нижняя клетка воздуха. x < 0 — колодца нет.
+var village_well: Vector3i = Vector3i(-1, -1, -1)
+## Лианы дороги: [номер в village_lianas, номер сакуры в village_way_trees].
+var _village_way_lianas: Array = []
+var _way_plants: Array = []
+## Пол норы разведчика (ряд клеток под комнатой и колодцем) и лиана в неё: номер в
+## village_lianas и сакура у таблички «Мурград», с кроны которой она свисает.
+var village_burrow: Rect2i = Rect2i()
+var _burrow_liana: int = -1
+var _burrow_plant: Plant = null
+
+
+## Дорога в спрятанный Мурград. До декабря 2026 лианы острова висели под его брюхом: котик
+## долезал до каменного днища — и всё, наверх пути не было; а в пещеру вёл только раскоп, из
+## которого падаешь со свода на шестнадцать клеток, и обратно не выбраться (плейтест новичка
+## на телефоне). Теперь у каждого края острова растёт сакура, и с её кроны за краем свисает
+## лиана до травы; в пещеру ведёт колодец с такой же лианой. Ставим после озёр и построек
+## мира: земля под лианой и порода над пещерой уже готовы.
+func _place_village_way() -> void:
+	village_way_trees.clear()
+	_village_way_lianas.clear()
+	village_well = Vector3i(-1, -1, -1)
+	if village_cell.x < 0:
+		return
+	match village_mode:
+		V_SKY:
+			_village_island_lianas(village_cell.x, village_cell.y)
+		V_DEEP:
+			_village_deep_well(village_cell.x, village_cell.y)
+
+
+## Лианы с краёв острова до травы: W — лезть наверх (отзыв: искать интересно, а не обидно —
+## кто нашёл остров, тот на него заберётся и без элитр). Лиана висит сразу за краем, а не под
+## островом: наверху шаг к острову — и котик на траве.
 func _village_island_lianas(cx: int, floor_y: int) -> void:
-	# Справа — не над норой разведчика (cx + 32 … cx + 44): там под полом комната.
-	for x in [cx - VILLAGE_HALF + 2, cx + VILLAGE_HALF - 30]:
-		var top: int = floor_y + 1
-		while top < H - 1 and is_solid_cell(Vector2i(x, top)):
-			top += 1
-		var ground: int = surface[clampi(x, 0, W - 1)]
-		if ground - top >= 3:
-			village_lianas.append(Vector3i(x, top, ground - top))
+	for side in [-1, 1]:
+		var edge: int = cx + int(side) * (VILLAGE_HALF + 2)
+		var x: int = edge + int(side)
+		if x < 4 or x >= W - 4:
+			continue
+		for tx in range(x - 3, x + 4):
+			_remove_tree_at(tx)
+		var top: int = floor_y - VILLAGE_WAY_TOP
+		var ground: int = top
+		while ground < H - 1 and get_tile(x, ground) == IDs.T.AIR:
+			ground += 1
+		# Гора у края выше острова — лиана не нужна, да и вешать её некуда.
+		if ground - top < VILLAGE_WAY_TOP + 3:
+			continue
+		_village_way_lianas.append([village_lianas.size(), village_way_trees.size()])
+		village_lianas.append(Vector3i(x, top, ground - top))
+		village_way_trees.append(Vector2i(edge, floor_y))
+
+
+## Колодец в пещеру деревни: столбец воздуха от травы до улицы и лиана по нему. Колодец
+## открыт — его видно у последней таблички; упал в него — внизу мягкий мох (village_soft).
+func _village_deep_well(cx: int, floor_y: int) -> void:
+	var to_camp: int = 1 if cx < W / 2 else -1
+	var offsets: Array = VILLAGE_WELL_RIGHT + VILLAGE_WELL_LEFT if to_camp > 0 else VILLAGE_WELL_LEFT + VILLAGE_WELL_RIGHT
+	offsets = offsets + VILLAGE_WELL_LAST
+	# Лиана звездочёта свисает с его островка до травы: если колодец под ней — она же и
+	# уходит под землю, отдельная сакура не нужна.
+	var star_x: int = (village_lianas[0] as Vector3i).x if not village_lianas.is_empty() else -1
+	for off in offsets:
+		var x: int = cx + int(off)
+		if not _well_fits(x, floor_y):
+			continue
+		var tree: int = 0
+		if x != star_x:
+			tree = _well_tree_side(x, to_camp)
+			if tree == 0:
+				continue
+		var top: int = surface[x]
+		for tx in range(x - 3, x + 4):
+			_remove_tree_at(tx)
+		for y in range(top, floor_y):
+			set_tile_raw(x, y, IDs.T.AIR)
+		village_well = Vector3i(x, top, floor_y - 1)
+		if tree == 0:
+			var star: Vector3i = village_lianas[0]
+			village_lianas[0] = Vector3i(star.x, star.y, floor_y - star.y)
+			return
+		var ground: int = mini(top, surface[x + tree])
+		_village_way_lianas.append([village_lianas.size(), village_way_trees.size()])
+		village_lianas.append(Vector3i(x, ground - VILLAGE_WAY_TOP, floor_y - ground + VILLAGE_WAY_TOP))
+		village_way_trees.append(Vector2i(x + tree, surface[x + tree]))
+		return
+
+
+## Порода мира, сквозь которую можно пробить колодец: ни построек руин, ни вентиляций.
+func _well_rock(t: int) -> bool:
+	return t == IDs.T.STONE or t == IDs.T.DIRT or t == IDs.T.GRASS or t == IDs.T.SAND or t == IDs.T.SANDSTONE \
+			or t == IDs.T.MOSS or t == IDs.T.COPPER_ORE or t == IDs.T.IRON_ORE or t == IDs.T.CRYSTAL_ORE \
+			or t == IDs.T.COAL_ORE or t == IDs.T.SCRAP_ORE
+
+
+## Годится ли столбец x под колодец: сверху земля под открытым небом, до улицы — порода мира
+## или пещерный воздух (ни руин, ни фундамента), воды и лавы нет ни в столбце, ни рядом с
+## ним — иначе они стекли бы в деревню. Внизу — свободное место улицы.
+func _well_fits(x: int, floor_y: int) -> bool:
+	if x < 6 or x >= W - 6:
+		return false
+	var top: int = surface[x]
+	if top < 4 or top >= floor_y - VILLAGE_CAVE_H or not _well_rock(get_tile(x, top)):
+		return false
+	if not is_solid_cell(Vector2i(x, floor_y)) or get_tile(x, floor_y - 1) != IDs.T.AIR \
+			or get_tile(x, floor_y - 2) != IDs.T.AIR:
+		return false
+	for y in range(top - 3, floor_y):
+		for dx in range(-2, 3):
+			var t: int = get_tile(x + dx, y)
+			if t == IDs.T.WATER or t == IDs.T.LAVA or t == IDs.T.VENT_GRATE:
+				return false
+		var own: int = get_tile(x, y)
+		if y < top:
+			# Над колодцем — небо: дерево уберём, а навес постройки оставим в покое.
+			if own != IDs.T.AIR and own != IDs.T.TREE and own != IDs.T.LEAVES:
+				return false
+		elif is_protected(Vector2i(x, y)) or not (own == IDs.T.AIR or own == IDs.T.LIGHT_CRYSTAL or _well_rock(own)):
+			return false
+	return true
+
+
+## С какой стороны от колодца посадить сакуру: земля рядом ровная и под открытым небом.
+## Лучше — дальше от лагеря: табличка тогда встаёт перед колодцем, а дерево за ним.
+## 0 — негде.
+func _well_tree_side(x: int, to_camp: int) -> int:
+	for side in [-to_camp, to_camp]:
+		var tx: int = x + int(side)
+		var g: int = surface[tx]
+		if absi(g - surface[x]) <= 1 and get_tile(tx, g - 1) == IDs.T.AIR and _well_rock(get_tile(tx, g)):
+			return int(side)
+	return 0
+
+
+## Мягкий мох Мурграда: упал на него — не ушибся. Это улица деревни в пещере (туда
+## спускаются по колодцу или копают сверху и падают со свода) и пол норы разведчика в любой
+## деревне (в нору ведёт колодец в четырнадцать клеток) — наказывать за это незачем.
+func village_soft(c: Vector2i) -> bool:
+	if village_cell.x < 0:
+		return false
+	if village_burrow.has_point(c):
+		return true
+	return village_mode == V_DEEP and c.y == village_cell.y and absi(c.x - village_cell.x) <= VILLAGE_HALF + 2
+
+
+## Загрузка файла, записанного до дороги (VILLAGE_WAY): колодец в пещеру пробиваем в мире
+## из файла. Сакуры и лианы ставит генератор, а клетки мира пришли из файла — в них колодца
+## нет. Клетки с постройками игрока не трогаем. Сколько клеток изменилось.
+func refit_village_way() -> int:
+	if village_well.x < 0:
+		return 0
+	var changed: int = 0
+	for y in range(village_well.y, village_well.z + 1):
+		var c: Vector2i = Vector2i(village_well.x, y)
+		if machines.has(c) or get_tile_v(c) == IDs.T.AIR or is_protected(c):
+			continue
+		set_tile(c.x, c.y, IDs.T.AIR)
+		changed += 1
+	return changed
 
 
 ## Пещера деревни: свод высотой VILLAGE_CAVE_H, каменная оболочка (вода и лава снаружи
@@ -5034,24 +5215,53 @@ func _carve_village_cave(cx: int, floor_y: int) -> void:
 
 
 ## Таблички «Мурград →» по траве от лагеря к деревне через VILLAGE_SIGN_STEP клеток.
-## У спрятанной последняя — над пещерой или под островом: «↓ глубоко — копай!» или
-## «↑ в небе!». Не в воде и не на крыше постройки.
+## У спрятанной последняя стоит у дороги (_place_village_way): перед лианой на остров —
+## «↑ в небе!», перед колодцем в пещеру — «↓ глубоко!». Колодцу места не нашлось — над
+## пещерой: «копай вниз». Не в воде и не на крыше постройки.
 func _place_village_signs() -> void:
 	if village_cell.x < 0:
 		return
 	var dir: int = 1 if village_cell.x > W / 2 else -1
 	var arrow: String = "Мурград →" if dir > 0 else "← Мурград"
+	# Куда ведут таблички: к самой деревне или к началу дороги в спрятанную.
+	var goal: int = village_way_sign_x()
+	var hidden: bool = village_mode != V_SURFACE
 	var x: int = W / 2 + dir * 24
-	while absi(village_cell.x - x) > VILLAGE_HALF + 6:
-		_village_sign_at(x, arrow, "До Мурграда ещё %d шагов — по табличкам" % absi(village_cell.x - x))
+	while (goal - x) * dir > (VILLAGE_SIGN_STEP / 3 if hidden else VILLAGE_HALF + 6):
+		var steps: int = absi(goal - x)
+		_village_sign_at(x, arrow, "До Мурграда ещё %d %s — по табличкам" % [steps,
+				Lore._plural(steps, PackedStringArray(["шаг", "шага", "шагов"]))])
 		x += dir * VILLAGE_SIGN_STEP
 	match village_mode:
 		V_SKY:
-			_village_sign_at(village_cell.x - dir * (VILLAGE_HALF - 4), "↑ Мурград в небе!",
-					"Мурград — на острове в небе! Лезь по лиане у края острова")
+			_village_sign_at(goal, "↑ Мурград в небе!", "Мурград — на острове в небе! Лезь вверх по лиане"
+					if not _village_way_lianas.is_empty() else "Мурград — на острове в небе! Ищи дорогу наверх")
 		V_DEEP:
-			_village_sign_at(village_cell.x, "↓ Мурград глубоко!",
-					"Мурград — глубоко под землёй. Копай вниз прямо здесь!")
+			if village_well.x >= 0:
+				_village_sign_at(goal, "↓ Мурград глубоко!", "Мурград — глубоко под землёй. Лезь вниз по лиане!")
+			else:
+				_village_sign_at(goal, "↓ Мурград глубоко!", "Мурград — глубоко под землёй. Копай вниз прямо здесь!")
+
+
+## Столбец последней таблички: у деревни на траве — её середина; у острова — перед лианой
+## со стороны лагеря; у пещеры — перед колодцем (нет колодца — над серединой пещеры).
+func village_way_sign_x() -> int:
+	if village_cell.x < 0:
+		return -1
+	var dir: int = 1 if village_cell.x > W / 2 else -1
+	match village_mode:
+		V_SKY:
+			# Ближний к лагерю край острова; лиана — сразу за ним, табличка — ещё в двух клетках.
+			var edge: int = village_cell.x - dir * (VILLAGE_HALF + 2)
+			for pair in _village_way_lianas:
+				var l: Vector3i = village_lianas[int(pair[0])]
+				if l.x == edge - dir:
+					return l.x - dir * 2
+			return village_cell.x - dir * (VILLAGE_HALF - 4)
+		V_DEEP:
+			if village_well.x >= 0:
+				return village_well.x - dir * 2
+	return village_cell.x
 
 
 func _village_sign_at(x: int, title: String, notice: String) -> void:
@@ -5410,6 +5620,8 @@ const PLANT_GAP: int = 9
 
 func _clear_plants() -> void:
 	_sky_plant = null
+	_burrow_plant = null
+	_way_plants.clear()
 	for p in plants:
 		if is_instance_valid(p):
 			p.queue_free()
@@ -5427,8 +5639,12 @@ func _place_plants() -> void:
 		# Куст — не под лианой к небесному островку (cx − 37): там E — «лезть», а не цветы.
 		for e in [["sakura", 46], ["apple", -44], ["bush", -41]]:
 			var x: int = village_cell.x + int(e[1])
-			_add_plant(String(e[0]), x, village_cell.y)
+			var near: Plant = _add_plant(String(e[0]), x, village_cell.y)
 			taken.append(x)
+			if _burrow_plant == null:
+				# Сакура у таблички держит лиану в нору разведчика: её не рубят.
+				_burrow_plant = near
+				near.no_chop = true
 		# Небесный островок звездочёта: на краю — сакура, с её кроны до площади свисает
 		# лиана (раньше — свечник из тайлов). Её не рубят: иначе к звездочёту не залезть.
 		var sky_x: int = star_island.x + int(VILLAGE_SKY[3]) - 1
@@ -5478,6 +5694,12 @@ func _place_plants() -> void:
 		_place_palms(r, taken)
 	if Biomes.native_trees(biome) and own_kinds.is_empty():
 		_place_spot_trees(taken)
+	# Сакуры дороги в спрятанный Мурград (_place_village_way) — последними: номера остальных
+	# растений мира остаются прежними. Их не рубят: они держат лианы.
+	for c in village_way_trees:
+		var way: Plant = _add_plant("sakura", c.x, c.y)
+		way.no_chop = true
+		_way_plants.append(way)
 
 
 ## Сакура на островке звездочёта (держит лиану; null — деревни нет).
@@ -5859,16 +6081,24 @@ func _place_lianas() -> void:
 					y += air
 					continue
 			y += 1
-	# Лианы Мурграда (к небесному островку) — после диких: порядок диких не меняется.
-	# Первая свисает с кроны сакуры на островке: держится за растение, не за тайл.
+	# Лианы Мурграда (к небесному островку и дорога в спрятанную деревню) — после диких:
+	# порядок диких не меняется. Первая свисает с кроны сакуры на островке, лианы дороги — с
+	# крон своих сакур: держатся за растение, не за тайл.
 	_liana_anchor.clear()
+	var first: int = lianas.size()
 	for vi in village_lianas.size():
 		var l3: Vector3i = village_lianas[vi]
 		lianas.append(l3)
 		if vi == 0 and _sky_plant != null:
 			_liana_anchor[lianas.size() - 1] = _sky_plant
+		elif vi == _burrow_liana and _burrow_plant != null:
+			_liana_anchor[lianas.size() - 1] = _burrow_plant
 		for k in l3.z:
 			_liana_cells[Vector2i(l3.x, l3.y + k)] = lianas.size() - 1
+	for pair in _village_way_lianas:
+		var tree: int = int(pair[1])
+		if tree < _way_plants.size() and is_instance_valid(_way_plants[tree]):
+			_liana_anchor[first + int(pair[0])] = _way_plants[tree]
 	var layer: LianaLayer = LianaLayer.new()
 	add_world_node(layer)
 	_liana_layer = layer
@@ -5978,20 +6208,50 @@ func plant_specs() -> Array:
 
 ## Применить список растений (клиент — с хоста, загрузка — из сохранения): новые —
 ## дописать, срубленные — убрать, посаженные — время посадки.
+##
+## Растение из списка узнаём по виду и клетке, а не только по номеру: список растений мира от
+## версии к версии растёт (сакуры дороги в Мурград, декабрь 2026), и в старом файле под их
+## номерами записаны деревья, посаженные игроком. По одному номеру посаженное дерево пропало
+## бы, а сакура дороги стала бы ростком. Запись о растении, которого генератор тут больше не
+## ставит, пропускаем; посаженное игроком (born ≥ 0) — дописываем в конец.
 func apply_plant_specs(specs: Array) -> void:
+	var at_cell: Dictionary = {}
+	for i in plants.size():
+		if is_instance_valid(plants[i]):
+			var key: Vector2i = world_to_cell((plants[i] as Plant).global_position)
+			if not at_cell.has(key):
+				at_cell[key] = []
+			(at_cell[key] as Array).append(i)
+	var taken: Dictionary = {}
 	for i in specs.size():
 		var s = specs[i]
 		if not (s is Array) or (s as Array).size() < 5:
 			continue
-		if i >= plants.size():
-			if String(s[0]) == "" or not Plant.KINDS.has(String(s[0])):
+		var kind: String = String(s[0])
+		var cell: Vector2i = Vector2i(int(s[1]), int(s[2]))
+		var found: int = -1
+		if i < plants.size() and not taken.has(i) and _plant_is(plants[i], kind, cell):
+			found = i
+		else:
+			for j in at_cell.get(cell, []):
+				if not taken.has(j) and _plant_is(plants[int(j)], kind, cell):
+					found = int(j)
+					break
+		if found < 0:
+			if float(s[3]) < 0.0 or not Plant.KINDS.has(kind):
 				continue
-			_add_plant(String(s[0]), int(s[1]), int(s[2]))
-		var p = plants[i]
+			_add_plant(kind, cell.x, cell.y)
+			found = plants.size() - 1
+		taken[found] = true
+		var p = plants[found]
 		if not is_instance_valid(p):
 			continue
 		(p as Plant).born = float(s[3])
 		(p as Plant).alive = bool(s[4])
+
+
+func _plant_is(p, kind: String, cell: Vector2i) -> bool:
+	return is_instance_valid(p) and (p as Plant).kind == kind and world_to_cell((p as Plant).global_position) == cell
 
 
 func _add_plant(kind: String, x: int, ground: int) -> Plant:

@@ -404,9 +404,20 @@ func _integrate(dt: float, sprint: bool) -> void:
 		var down_l: bool = _key(KEY_S) or _key(KEY_DOWN)
 		vel.y = -CLIMB_SPEED if up_l else (CLIMB_SPEED if down_l else 0.0)
 		# Выше верха лианы не залезть: держимся за её верхушку.
-		if up_l and not World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.2)):
+		var at_top: bool = up_l and not World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.2))
+		if at_top:
 			vel.y = 0.0
 		vel.x *= 0.7
+		# Пока лезем, вбок не сносит: шагнул с края острова на лиану с зажатым «вниз и вбок» —
+		# и проскакивал её насквозь, а дальше падение с двадцати клеток. Сойти вбок — отпустив
+		# «вверх» и «вниз»; на самой верхушке «вверх» держать можно.
+		if (up_l or down_l) and not at_top and not on_ground:
+			vel.x = 0.0
+		# Над пропастью котик лиану сам не отпускает: наверху лианы к острову шаг не в ту
+		# сторону стоил падения с двадцати пяти клеток. Туда, где до земли дальше безопасного
+		# падения, с лианы сходят только прыжком.
+		elif vel.x != 0.0 and not on_ground and not _liana_side_safe(1 if vel.x > 0.0 else -1):
+			vel.x = 0.0
 	elif swimming:
 		_swim(dt, jump_held, jump_fresh)
 	elif in_lava:
@@ -843,6 +854,10 @@ func _land(fall_px: float) -> void:
 	if on_cap():
 		_notify("Шляпка гриба мягкая — упал и не ушибся!", Color(0.95, 0.8, 1.0))
 		return
+	# Улица Мурграда в пещере: туда спускаются по колодцу или падают со свода, раскопав его.
+	if World.village_soft(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))):
+		_notify("Мох Мурграда мягкий — упал и не ушибся!", Color(0.95, 0.8, 1.0))
+		return
 	if _soft_ski_landing():
 		ski_soft_landings += 1
 		_notify("Мягко сел на склон с %d клеток — как настоящий прыгун!" % whole, Color(0.75, 0.95, 1.0))
@@ -1043,6 +1058,24 @@ func _near_village_place(npc_i: int, home: Vector2) -> bool:
 ## Держимся за лиану (World.liana_at): схватились — W или S у лианы; висим, пока
 ## лиана рядом и не нажат пробел.
 var _liana_hold: bool = false
+
+
+## Котик держится за лиану (сенсорный слой: на лиане джойстик ведёт вверх-вниз).
+func on_liana() -> bool:
+	return _liana_hold
+
+
+## Можно ли сойти с лианы в сторону side: в одном из двух ближних столбцов под лапами, не
+## дальше безопасного падения, есть земля или вода. Два столбца — потому что лиана звездочёта
+## висит через клетку от края его островка: шаг к островку перелетает эту клетку.
+func _liana_side_safe(side: int) -> bool:
+	for step in [1, 2]:
+		var feet: Vector2i = World.world_to_cell(global_position + Vector2(float(side * int(step) * World.TILE), SIZE.y * 0.5))
+		for k in int(Balance.FALL_SAFE_TILES) + 1:
+			var c: Vector2i = feet + Vector2i(0, k)
+			if World.is_solid_cell(c) or World.get_tile_v(c) == IDs.T.WATER:
+				return true
+	return false
 
 
 func _liana_grab(space_fresh: bool) -> bool:
@@ -2272,7 +2305,7 @@ func _pylon_placed(c: Vector2i) -> void:
 	cw.link(c, to)
 	inv.remove_id(IDs.I.CABLE, 1)
 	var tiles: int = roundi(Cableway.station(c).distance_to(Cableway.station(to)) / float(World.TILE))
-	_notify("Канат натянут сам: %d клеток (трос из рюкзака)" % tiles, Color(0.8, 0.92, 1.0), IDs.I.CABLE)
+	_notify("Канат натянут сам: %s (трос из рюкзака)" % Graves.cells(tiles), Color(0.8, 0.92, 1.0), IDs.I.CABLE)
 
 
 ## Повесить гондолу на канат опоры у курсора (клетка опоры или её мачта).
@@ -2682,6 +2715,9 @@ func _local_interaction_input() -> void:
 		return
 	if house == null and World.cableway != null:
 		var cab: Dictionary = World.cableway.cabin_near(global_position, CABIN_REACH)
+		# Гондола стоит у опоры, а E пришёлся на саму опору — тоже садимся.
+		if cab.is_empty():
+			cab = _cabin_at_pylon()
 		if not cab.is_empty():
 			_e_took = true
 			_e_used = true
@@ -2985,6 +3021,8 @@ var riding: int = -1
 var net_ride: bool = false
 ## До гондолы дотягиваются E, px от кабинки.
 const CABIN_REACH: float = 12.0
+## E по опоре сажает в стоящую у неё гондолу, если до сиденья не дальше стольких px.
+const PYLON_BOARD: float = 64.0
 ## Стоящая гондола ловит героя, который падает в неё быстрее стольких px/с (_ride_catch), и
 ## не раньше, чем через RIDE_CATCH_AFTER секунд после выхода из гондолы.
 const RIDE_CATCH_FALL: float = 60.0
@@ -3095,6 +3133,23 @@ func _integrate_ride(dt: float) -> void:
 	_space_prev = space_down
 	if space_fresh:
 		_ride_exit(true)
+
+
+## Гондола, что стоит у опоры под прицелом E, если до кабинки не дальше PYLON_BOARD. Раньше
+## опора отвечала «гондола уже здесь — E у кабинки», а до кабинки нужно было дойти вплотную
+## (плейтест башни, декабрь 2026). С тросом в лапе E у опоры натягивает канат — не садимся.
+func _cabin_at_pylon() -> Dictionary:
+	var cw: Cableway = World.cableway
+	if cw == null or cw.cabins.is_empty() or inv.selected_stack().id == IDs.I.CABLE:
+		return {}
+	var post = interact_target().get("node")
+	if not (post is Pylon):
+		return {}
+	var cab: Dictionary = cw.cabin_on_line((post as Pylon).cell)
+	if cab.is_empty() or int(cab["st"]) != Cableway.ST_STOP or cw.cabin_stop(cab) != (post as Pylon).cell \
+			or global_position.distance_to(cw.seat(cab)) > PYLON_BOARD:
+		return {}
+	return cab
 
 
 ## Цель E «гондола» (рамка и подсказка HUD): едешь — выйти, рядом — сесть.

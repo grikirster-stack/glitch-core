@@ -61,7 +61,7 @@ func _on_turned() -> void:
 
 
 func logic_hint() -> String:
-	var what: String = ["луч проходит днём", "луч проходит ночью", "луч проходит, когда рядом враг"][dir % MODES.size()]
+	var what: String = ["луч идёт днём", "луч идёт ночью", "луч идёт при враге"][dir % MODES.size()]
 	return "Датчик «%s»: %s · [E] — режим" % [MODES[dir % MODES.size()], what]
 
 

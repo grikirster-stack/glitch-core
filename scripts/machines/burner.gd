@@ -33,6 +33,13 @@ var _lit: bool = false
 var _lit_color: int = 0
 var _interact_frame: int = -10
 
+## Прицел после поворота: столько секунд от носика виден пунктир «сюда пойдёт луч», на столько
+## клеток. Положений восемь, а куда смотрит погасшая горелка, было видно только по носику в
+## три пикселя (плейтест башни, декабрь 2026: «поворачивал наугад»).
+const AIM_SEC: float = 1.6
+const AIM_CELLS: int = 5
+var _aim_t: float = 0.0
+
 
 func _init() -> void:
 	kind = "Burner"
@@ -44,6 +51,7 @@ func _init() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	_aim_t = maxf(0.0, _aim_t - delta)
 	if not Net.is_authority():   # СЕТЬ (ADR-002): топливо считает хост, клиент рисует по net_state
 		queue_redraw()
 		return
@@ -326,8 +334,9 @@ func _draw() -> void:
 		# Три языка из низа окна: высота дышит, иначе топка — статичный прямоугольник.
 		for m in _flame_rects(t):
 			draw_rect(m["rect"], m["color"])
-	# Носик по направлению: из него бьёт луч.
+	# Носик по направлению: из него бьёт луч. После поворота — пунктир, куда он пойдёт.
 	_draw_nozzle()
+	_draw_aim()
 	# Шкала топлива справа, как у ТЭЦ: доля текущей единицы снизу вверх
 	# и короткие деления запаса над ней.
 	var gauge: Color = flame if hot else C_LAVA_HI
@@ -346,6 +355,33 @@ func _draw() -> void:
 	elif hot:
 		lamp = flame
 	_draw_lamp(Vector2(-5.0, -5.0), lamp)
+
+
+func _on_turned() -> void:
+	super()
+	_aim_t = AIM_SEC
+
+
+## Пунктир прицела после поворота: точки по клеткам, куда пойдёт луч, — в координатах
+## горелки. До первой стены и не дальше AIM_CELLS. Пусто — не показываем: время вышло или
+## горелка горит, и луч виден сам.
+func aim_marks() -> Array:
+	if _aim_t <= 0.0 or burning():
+		return []
+	var step: Vector2i = Beams.DIR[dir & 7]
+	var out: Array = []
+	for k in range(1, AIM_CELLS + 1):
+		if World.is_solid_cell(cell + step * k):
+			break
+		out.append(Vector2(step * k) * float(World.TILE))
+	return out
+
+
+func _draw_aim() -> void:
+	var fade: float = clampf(_aim_t / 0.4, 0.0, 1.0)
+	for at in aim_marks():
+		draw_rect(Rect2(Vector2(at) - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color(0.13, 0.1, 0.13, 0.55 * fade))
+		draw_rect(Rect2(Vector2(at) - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color(1.0, 0.93, 0.62, 0.95 * fade))
 
 
 func _draw_nozzle() -> void:
@@ -461,6 +497,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var turned: bool = d != dir
 	if turned:
 		dir = d
+		_aim_t = AIM_SEC
 	if burning() != was or color != prev or turned:
 		_mark_beam()
 	queue_redraw()

@@ -90,7 +90,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 
 
 func logic_hint() -> String:
-	return "Мяу-пианино, нота %s: луч — мяу · ПКМ — другая нота · [E] — сыграть" % NOTES[dir % NOTES.size()]
+	return "Нота %s · ПКМ — другая нота · [E] — сыграть" % NOTES[dir % NOTES.size()]
 
 
 func _draw() -> void:

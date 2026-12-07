@@ -89,6 +89,111 @@ static func draw_note(canvas: CanvasItem, at: Vector2, text: String) -> void:
 	_draw_label(canvas, at, text, C_NOTE)
 
 
+# ------------------------------------------------------------------ ТАБЛИЧКИ НЕ ЛОЖАТСЯ ДРУГ НА ДРУГА
+
+## Таблички работников, как они стоят сейчас: место (instance id) → [рамка в px мира, идёт ли
+## работник, низ таблички на обычной высоте]. По ним табличка поднимается над чужой, а не
+## ложится поверх («непонятно, какой котик что делает»). Раньше высоту задавал номер места в
+## цепочке соседей слева: работники этажом выше или ниже и те, кто идёт мимо, в счёт не шли —
+## их имена и подписи сливались.
+##
+## Кто кому уступает (порядок не зависит от того, кого кадр нарисовал первым):
+##   * табличка того, кто на экране ниже, стоит на месте, верхняя встаёт над ней — так подпись
+##     не уезжает далеко от своего котика (этаж — 16 px, табличка с подписью — 21);
+##   * на одном этаже стоящий главнее идущего: тот пройдёт мимо, а табличка стоящего не прыгает;
+##   * равные — по старшинству места.
+static var _label_boxes: Dictionary = {}
+## Зазор между табличками, px мира.
+const LABEL_GAP: float = 1.0
+## Работники на одном этаже: низ их табличек отличается меньше чем на столько px (мастер у
+## верстака покачивается на пиксель — этаж от этого не меняется).
+const LABEL_SAME_FLOOR: float = 6.0
+## Сколько раз табличка обходит мешающие (над одной может стоять другая).
+const LABEL_TRIES: int = 6
+
+
+## Сколько px от низа букв имени до низа букв подписи над ним.
+static func note_rise() -> float:
+	var k: float = label_scale()
+	return roundf(16.0 * k) - roundf(5.0 * k)
+
+
+## Рамка таблички на обычной высоте: имя и (если есть) подпись над ним — те же плашки, что
+## рисует _draw_label. base — середина нижней кромки букв имени.
+static func label_box(base: Vector2, name: String, note: String) -> Rect2:
+	var k: float = label_scale()
+	var size: int = roundi(float(NAME_FONT) * k)
+	var font: Font = ThemeDB.fallback_font
+	var w: float = ceilf(font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	var top: float = base.y - roundf(8.0 * k)
+	if note != "":
+		w = maxf(w, ceilf(font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x))
+		top -= note_rise()
+	return Rect2(roundf(base.x - w * 0.5) - 2.0, top, w + 4.0, base.y - roundf(8.0 * k) + roundf(10.0 * k) - top)
+
+
+## Поставить табличку работника места owner_id: box — её рамка на обычной высоте (px мира).
+## Табличка встаёт над теми, кому уступает (см. выше), вплотную, но не выше max_lift px:
+## дальше она оторвалась бы от котика. Рамка запоминается. Возвращает подъём в px.
+static func label_lift(owner_id: int, box: Rect2, walking: bool, max_lift: float) -> float:
+	var lift: float = 0.0
+	var placed: Rect2 = box
+	var gone: int = 0
+	for attempt in LABEL_TRIES:
+		# Верх самой высокой из табличек, что мешают на этой высоте.
+		var top: float = INF
+		for id in _label_boxes:
+			if id == owner_id:
+				continue
+			if not is_instance_id_valid(id):
+				gone = id
+				continue
+			var e: Array = _label_boxes[id]
+			if not _label_first(e, id, box.end.y, walking, owner_id):
+				continue
+			var r: Rect2 = (e[0] as Rect2).grow(LABEL_GAP)
+			if r.intersects(placed):
+				top = minf(top, r.position.y)
+		if top == INF:
+			break
+		lift = minf(max_lift, ceilf(box.end.y - top))
+		placed = Rect2(box.position - Vector2(0.0, lift), box.size)
+		if lift >= max_lift:
+			break
+	# Место удалили мимо дерева сцены: его табличку убираем (по одной за раз — реже не бывает).
+	if gone != 0:
+		_label_boxes.erase(gone)
+	var mine = _label_boxes.get(owner_id)
+	if mine is Array:
+		mine[0] = placed
+		mine[1] = walking
+		mine[2] = box.end.y
+	else:
+		_label_boxes[owner_id] = [placed, walking, box.end.y]
+	return lift
+
+
+## Уступает ли табличка места my_id табличке e места id.
+static func _label_first(e: Array, id: int, my_base: float, my_walking: bool, my_id: int) -> bool:
+	var dy: float = float(e[2]) - my_base
+	if absf(dy) >= LABEL_SAME_FLOOR:
+		return dy > 0.0
+	if bool(e[1]) != my_walking:
+		return my_walking
+	return id < my_id
+
+
+## Таблички нет: работника нет, он за кадром или идёт сквозь стену.
+static func label_drop(owner_id: int) -> void:
+	_label_boxes.erase(owner_id)
+
+
+## Рамка таблички места owner_id, как она стоит сейчас (пустая — таблички нет).
+static func label_rect(owner_id: int) -> Rect2:
+	var e = _label_boxes.get(owner_id)
+	return e[0] if e is Array else Rect2()
+
+
 ## Список рабочих мест живёт не дольше стольких кадров физики (и пока число построек то же).
 const PLACES_KEEP: int = 10
 static var _places: Array = []

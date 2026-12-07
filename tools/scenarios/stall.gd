@@ -10,6 +10,10 @@ extends ScenarioBase
 ##    третий ушедший за день уносит сердечко;
 ##  * все покупатели дня пришли — прогноз на завтра, и завтра спрашивают именно это;
 ##  * ночью новых нет; хозяин далеко — прилавок закрыт и терпение не тает; очередь — до трёх;
+##  * хозяин рядом, но не у прилавка (дальше STALL_AT_CELLS клеток): приходит только тот, чей
+##    заказ лежит в сундуке, — даже если по плану он не первый; остальные ждут хозяина, никто
+##    не уходит обиженным; подошёл к прилавку — пришли; товар забрали из-под носа у того, кто
+##    пришёл сам, — ждёт без обид, а к ночи идёт домой;
 ##  * второй прилавок того же хозяина закрыт; чужой не забрать; звёзды дают работников;
 ##  * снял прилавок с очередью — серия заново, а план дня не начинается сначала;
 ##  * сохранение и запись сети читаются обратно; подсказки влезают в плашку.
@@ -38,6 +42,7 @@ func run() -> void:
 	await _forecast_and_day()
 	await _closed()
 	await _owners()
+	await _aside()
 	_net_and_save()
 	await _hints()
 	_cleanup()
@@ -371,6 +376,140 @@ func _owners() -> void:
 	pail.free()
 
 
+# ------------------------------------------------------------------ ХОЗЯИН НЕ У ПРИЛАВКА
+
+## Место в STALL_AT_CELLS + 1 клетке от прилавка: рядом (прилавок открыт), но уже не «у прилавка».
+func _aside_pos() -> Vector2:
+	var x: int = _bx + 6 + Balance.STALL_AT_CELLS + 1
+	# За площадкой базы (bx + 17) пол не обязан быть ровным: стелем его сами.
+	if not World.is_solid_cell(Vector2i(x, _base)):
+		World.set_tile(x, _base, IDs.T.STONE)
+	for y in [_row, _row - 1]:
+		World.set_tile(x, y, IDs.T.AIR)
+	return Vector2(float(x * World.TILE) + 8.0, float(_base * World.TILE) - 11.0)
+
+
+func _stand(at: Vector2) -> void:
+	player.global_position = at
+	player.vel = Vector2.ZERO
+	await wait(0.7)
+
+
+## Сколько строк ленты содержат part.
+func _notes_with(part: String) -> int:
+	var n: int = 0
+	for note in UI.hud.notes:
+		if String(note.get("text", "")).contains(part):
+			n += 1
+	return n
+
+
+## Хозяин копает под прилавком или ушёл на другой этаж: приходят только те, чей заказ лежит в
+## сундуке, остальные ждут хозяина — и никто не уходит обиженным.
+func _aside() -> void:
+	var stall: Stall = _stall()
+	var chest: Chest = World.machines.get(Vector2i(_bx + 7, _row)) as Chest
+	var keep: Dictionary = _farm().duplicate(true)
+	var home: Vector2 = player.global_position
+	var away: Vector2 = _aside_pos()
+	var flowers: Array = [IDs.I.FLOWER, 6, 1]
+	var coal: Array = [IDs.I.COAL, 5, 1]
+	var logs: Array = [IDs.I.LOG, 8, 1]
+	chest_take_all(chest)
+	stall.queue.clear()
+	stall._next_t = 999.0
+	player.remove_meta("stall_wait_taught")
+	UI.hud.clear_notes()
+	var st: Dictionary = _farm()
+	st["plan"] = [flowers.duplicate(), coal.duplicate(), coal.duplicate(), logs.duplicate()]
+	st["came"] = 0
+	st["left"] = 0
+	st["hearts"] = 0
+	st["streak"] = 0
+	st["half"] = 0
+	chest.receive_item(IDs.I.COAL, 5)
+	await _stand(away)
+	ok("хозяин в %d клетках от прилавка: открыто, но встречать покупателей некому" % (Balance.STALL_AT_CELLS + 1),
+			stall.why == Stall.Why.OPEN and stall.owner_away and not stall.remote and not stall.waits_owner,
+			"why %d, не у прилавка %s" % [stall.why, stall.owner_away])
+	# Первый по плану просит цветы, которых нет: вместо него приходит второй — за углём из сундука.
+	var c: Dictionary = await _next_customer(stall)
+	var sold: bool = await wait_until(func() -> bool: return int(c.get("st", 0)) == Stall.Cs.HAPPY,
+			Balance.STALL_SERVE + 2.0)
+	ok("без хозяина приходит тот, чей заказ в сундуке, — хоть по плану он второй; берёт сам, сердечко есть",
+			sold and int(c.get("id", 0)) == IDs.I.COAL and bool(c.get("solo", false))
+			and chest_count(chest, IDs.I.COAL) == 0 and int(st["hearts"]) == 1 and int(st["came"]) == 1, str(c))
+	ok("план дня никого не потерял: цветы, уголь и брёвна — впереди, в прежнем порядке",
+			st["plan"] == [coal, flowers, coal, logs], str(st["plan"]))
+	await _queue_empty(stall)
+	# Остальным отдать нечего: не приходят, пока хозяин не подойдёт, — и не уходят обиженными.
+	stall._next_t = 0.05
+	await wait(1.8)
+	var row: String = String(((FarmBoard._stall(stall)["rows"] as Array)[0] as Dictionary)["text"])
+	ok("остальные не приходят и не уходят обиженными: ждут хозяина", stall.queue.is_empty() and stall.waits_owner
+			and int(st["came"]) == 1 and int(st["left"]) == 0 and int(st["hearts"]) == 1,
+			"пришло %d, ушло %d" % [int(st["came"]), int(st["left"])])
+	var asks: String = "%s, %s" % [Farm.order_text(IDs.I.FLOWER, 6), Farm.order_text(IDs.I.COAL, 5)]
+	ok("хозяину сказано, почему тихо и что просят; доска хозяйства называет, кого ждут",
+			note_has("Покупатели ждут тебя у прилавка: просят %s. Положи товар в сундук" % asks)
+			and row == "ждут тебя у прилавка: %s" % asks, row)
+	ok("подсказка и строка прилавка говорят то же", stall.logic_hint() == "Покупатели ждут хозяина у прилавка"
+			and stall.status_line().contains("ждут хозяина у прилавка"), stall.logic_hint())
+	# Уголь снова в сундуке, а в очереди за ним уже стоят: второй такой покупатель вдвоём не придёт.
+	var promised: Dictionary = stall._arrive(IDs.I.COAL, 5, 1)
+	chest.receive_item(IDs.I.COAL, 5)
+	ok("на пять углей двое не придут: товар, за которым уже стоят, в счёт не идёт",
+			stall._stocked_from(st["plan"], int(st["came"])) < 0, "%d" % stall._stocked_from(st["plan"], int(st["came"])))
+	stall.queue.erase(promised)
+	chest_take_all(chest)
+	# Хозяин подошёл — покупатель пришёл за цветами, как раньше.
+	await _stand(home)
+	var d: Dictionary = await _next_customer(stall)
+	ok("хозяин у прилавка — приходят и за тем, чего в сундуке нет", not stall.owner_away and not stall.waits_owner
+			and int(d.get("id", 0)) == IDs.I.FLOWER and not bool(d.get("solo", true)) and int(st["came"]) == 2, str(d))
+	player.inv.add(IDs.I.FLOWER, 6)
+	stall.interact(player)
+	ok("отдал из рюкзака — доволен", int(d.get("st", 0)) == Stall.Cs.HAPPY and int(st["hearts"]) == 2
+			and int(st["streak"]) == 2, "сердечек %d" % int(st["hearts"]))
+	await _queue_empty(stall)
+	# Следующему тоже отдать нечего: хозяину — короткая строка, по одной на покупателя.
+	await _stand(away)
+	var short: String = "У прилавка ждут тебя: просят %s, %s." % [Farm.order_text(IDs.I.COAL, 5), Farm.order_text(IDs.I.LOG, 8)]
+	var called: int = _notes_with(short)
+	await _stand(home)
+	await _stand(away)
+	ok("о следующем ждущем — короткая строка, и одна: шаг туда-сюда через границу её не повторяет",
+			called == 1 and _notes_with("У прилавка ждут тебя") == 1 and stall.waits_owner,
+			"строк %d, потом %d" % [called, _notes_with("У прилавка ждут тебя")])
+	# Товар забрали, пока покупатель шёл к нему сам: ждёт без обид, а к ночи идёт домой.
+	chest.receive_item(IDs.I.COAL, 5)
+	await _stand(away)
+	var n0: int = int(st["came"])
+	stall._next_t = 0.05
+	await wait_until(func() -> bool: return int(st["came"]) > n0, 3.0)
+	var e: Dictionary = stall.queue[stall.queue.size() - 1] if not stall.queue.is_empty() else {}
+	chest_take_all(chest)
+	await wait(Balance.STALL_ARRIVE + 0.8)
+	var left0: float = float(e.get("left", -1.0))
+	await wait(1.0)
+	ok("товар забрали из-под носа у того, кто пришёл сам: ждёт, терпение стоит", int(e.get("st", 0)) == Stall.Cs.WAIT
+			and bool(e.get("solo", false)) and stall._held(e) and is_equal_approx(float(e.get("left", 0.0)), left0),
+			"st %d, терпение %.1f → %.1f" % [int(e.get("st", 0)), left0, float(e.get("left", 0.0))])
+	Game.time_of_day = 0.8
+	var went: bool = await wait_until(func() -> bool: return int(e.get("st", 0)) == Stall.Cs.SAD, 2.0)
+	ok("к ночи он идёт домой без обид: никто не «ушёл», сердечки и серия целы", went and int(st["left"]) == 0
+			and int(st["hearts"]) == 2 and int(st["streak"]) == 2 and not note_has("ушёл без покупки"),
+			"ушло %d, серия %d" % [int(st["left"]), int(st["streak"])])
+	await _queue_empty(stall)
+	# Как было до проверки: день, сердечки и серия — прежние, хозяин у прилавка.
+	Game.time_of_day = 0.2
+	chest_take_all(chest)
+	stall.queue.clear()
+	Game.farm[_uid] = keep
+	stall._next_t = 999.0
+	await _stand(home)
+
+
 # ------------------------------------------------------------------ СЕТЬ И СОХРАНЕНИЕ
 
 func _net_and_save() -> void:
@@ -378,15 +517,17 @@ func _net_and_save() -> void:
 	var c: Dictionary = stall._arrive(IDs.I.IRON_INGOT, 3, 2)
 	c["st"] = Stall.Cs.WAIT
 	c["left"] = float(c["full"]) * 0.5
+	c["solo"] = true
 	stall.streak = 6
 	stall.forecast = [IDs.I.APPLE, IDs.I.COAL]
+	stall.waits_owner = true
 	var twin: Stall = MachineBase.create("Stall") as Stall
 	var used: int = twin.apply_net_state(stall.net_state())
 	var tc: Dictionary = twin.queue[0] if twin.queue.size() == 1 else {}
 	ok("запись сети прилавка читается обратно: хозяин, сердечки, серия, прогноз, очередь",
 			used == stall.net_state().size() and twin.owner_uid == Chest.owner_tag(stall.owner_uid) and twin.hearts == stall.hearts
 			and twin.streak == 6 and twin.why == stall.why and twin.side == stall.side and twin.forecast == stall.forecast
-			and twin.has_chest == stall.has_chest and not tc.is_empty() and int(tc["id"]) == IDs.I.IRON_INGOT
+			and twin.has_chest == stall.has_chest and twin.waits_owner and not tc.is_empty() and int(tc["id"]) == IDs.I.IRON_INGOT
 			and int(tc["n"]) == 3 and int(tc["who"]) == int(c["who"]) and int(tc["st"]) == Stall.Cs.WAIT
 			and absf(float(tc["left"]) - float(c["left"])) < 2.0, "прочитано %d из %d" % [used, stall.net_state().size()])
 	# Клиент между пакетами сам считает терпение; тот же покупатель не прыгает на место.
@@ -399,9 +540,15 @@ func _net_and_save() -> void:
 	twin.free()
 	var copy: Stall = MachineBase.create("Stall") as Stall
 	copy.load_state(stall.save_state())
-	ok("сохранение помнит хозяина и очередь", copy.owner_uid == stall.owner_uid and copy.queue.size() == 1
-			and int(copy.queue[0]["id"]) == IDs.I.IRON_INGOT and int(copy.queue[0]["price"]) == 2
-			and is_equal_approx(float(copy.queue[0]["left"]), float(c["left"])))
+	ok("сохранение помнит хозяина и очередь — и того, кто пришёл без хозяина", copy.owner_uid == stall.owner_uid
+			and copy.queue.size() == 1 and int(copy.queue[0]["id"]) == IDs.I.IRON_INGOT and int(copy.queue[0]["price"]) == 2
+			and is_equal_approx(float(copy.queue[0]["left"]), float(c["left"])) and bool(copy.queue[0]["solo"]))
+	# Сохранение до правки: в строке покупателя девять чисел — он считается пришедшим при хозяине.
+	var old: Dictionary = stall.save_state()
+	((old["queue"] as Array)[0] as Array).resize(9)
+	copy.load_state(old)
+	ok("старое сохранение очереди читается: покупатель — обычный", copy.queue.size() == 1
+			and not bool(copy.queue[0]["solo"]) and int(copy.queue[0]["id"]) == IDs.I.IRON_INGOT)
 	copy.free()
 	var saved = Game.save_state().get("farm", {})
 	var back: Dictionary = Farm.clean((saved as Dictionary).get(_uid, {})) if saved is Dictionary else {}
@@ -413,6 +560,7 @@ func _net_and_save() -> void:
 			and int(Farm.clean({"hearts": 1000})["hearts"]) == int(Farm.STAR_HEARTS[4]))
 	stall.queue.clear()
 	stall.streak = int(_farm()["streak"])
+	stall.waits_owner = false
 
 
 # ------------------------------------------------------------------ ПОДСКАЗКИ
@@ -430,6 +578,11 @@ func _hints() -> void:
 		probe.has_chest = true
 		worst.append(probe.logic_hint())
 		probe.free()
+	var asked: Stall = MachineBase.create("Stall") as Stall
+	asked.why = Stall.Why.OPEN
+	asked.waits_owner = true
+	worst.append(asked.logic_hint())
+	asked.free()
 	var cut: Array[String] = []
 	for h in worst:
 		var full: String = h + " · [X] — забрать"

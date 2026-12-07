@@ -5,9 +5,12 @@ extends RefCounted
 ## и сервер остаются на месте.
 ##
 ##   * На площадке — три заказа от трёх других краёв: что привезти и сколько рыбок заплатят.
-##   * На рассвете ракета забирает заказанное из сундука рядом и улетает; старт стоит
+##   * На рассвете ракета забирает заказанное из сундуков рядом и улетает; старт стоит
 ##     MAIL_FUEL угля. На следующем рассвете возвращается: рыбки — в почтовый ящик (и дальше в
-##     копилку рядом), с ними — письмо.
+##     копилку рядом), с ними — письмо. Сундуки — все, что видит площадка (как у верстака:
+##     Workplace.chests_near, и ящики запроса тоже): червь носит уголь в ящик запроса —
+##     почта отправляет его сама. Раньше брала только из ближайшего: рядом два сундука —
+##     и не понять, в какой класть.
 ##   * Спрос живой: привёз товар — завтра за него платят на пятую часть меньше (не ниже 60 %);
 ##     не возил — цена растёт на десятую в день, до полутора. Возить выгодно разное.
 ##   * Доверие края растёт с каждым выполненным заказом: заказы становятся крупнее.
@@ -210,51 +213,73 @@ static func letter(b: String, n: int) -> String:
 
 # ------------------------------------------------------------------ РАССВЕТ
 
-## Сколько предмета id в сундуке.
-static func _count(chest: Chest, id: int) -> int:
+## Сундуки площадки списком: массив как есть, один сундук — список из него, null — пусто.
+static func chest_list(chests) -> Array:
+	if chests is Array:
+		return chests
+	return [chests] if chests != null and is_instance_valid(chests) else []
+
+
+## Сколько предмета id в сундуках.
+static func _count(chests: Array, id: int) -> int:
 	var n: int = 0
-	for s in chest.slots:
-		if not s.is_empty() and s.id == id:
-			n += s.count
+	for chest in chests:
+		for s in (chest as Chest).slots:
+			if not s.is_empty() and s.id == id:
+				n += s.count
 	return n
 
 
-static func _take(chest: Chest, id: int, n: int) -> void:
+## Забрать n предметов id из сундуков, ближние первыми. В touched дописывает сундуки, из
+## которых что-то взято (по сети едет их новое содержимое).
+static func _take(chests: Array, id: int, n: int, touched: Array) -> void:
 	var left: int = n
-	for s in chest.slots:
+	for chest in chests:
 		if left <= 0:
 			break
-		if not s.is_empty() and s.id == id:
-			left -= s.take(left)
-	chest.queue_redraw()
+		var was: int = left
+		for s in (chest as Chest).slots:
+			if left <= 0:
+				break
+			if not s.is_empty() and s.id == id:
+				left -= s.take(left)
+		if left != was:
+			(chest as Chest).queue_redraw()
+			if not touched.has(chest):
+				touched.append(chest)
 
 
-## Какие заказы сундук закрывает прямо сейчас: массив bool по заказам. Один предмет в двух
-## заказах делится по порядку; топливо на старт (MAIL_FUEL угля) держится в запасе.
-static func ready(orders: Array, chest: Chest) -> Array:
+## Какие заказы сундуки закрывают прямо сейчас: массив bool по заказам. chests — сундук или
+## список сундуков (вместе). Один предмет в двух заказах делится по порядку; топливо на старт
+## (MAIL_FUEL угля) держится в запасе.
+static func ready(orders: Array, chests) -> Array:
+	var list: Array = chest_list(chests)
 	var out: Array = []
 	var spent: Dictionary = {IDs.I.COAL: Balance.MAIL_FUEL}
 	for o in orders:
 		var id: int = int(o[1])
-		var ok: bool = chest != null and _count(chest, id) - int(spent.get(id, 0)) >= int(o[2])
+		var ok: bool = not list.is_empty() and _count(list, id) - int(spent.get(id, 0)) >= int(o[2])
 		if ok:
 			spent[id] = int(spent.get(id, 0)) + int(o[2])
 		out.append(ok)
 	return out
 
 
-## Хватает ли в сундуке угля на старт.
-static func fuel_ok(chest: Chest) -> bool:
-	return chest != null and _count(chest, IDs.I.COAL) >= Balance.MAIL_FUEL
+## Хватает ли в сундуках угля на старт.
+static func fuel_ok(chests) -> bool:
+	return _count(chest_list(chests), IDs.I.COAL) >= Balance.MAIL_FUEL
 
 
 ## Рассвет на почтовой площадке игрока uid (хост): ракета возвращается с рыбой и письмом,
-## забирает из сундука chest вчерашние заказы и улетает, на доске — новые заказы.
+## забирает из сундуков chests (сундук или список) вчерашние заказы и улетает, на доске —
+## новые заказы.
 ## Итог: {"back": рыбок привезла (−1 — не летала), "letter": текст письма, "from": край письма,
-## "sent": [заказы, что улетели], "why": "" | "fuel" (нет угля на старт) | "empty" (нечего везти)}.
-static func dawn(uid: int, day: int, chest: Chest) -> Dictionary:
+## "sent": [заказы, что улетели], "why": "" | "fuel" (нет угля на старт) | "empty" (нечего везти),
+## "chests": [сундуки, из которых ракета что-то взяла]}.
+static func dawn(uid: int, day: int, chests) -> Dictionary:
 	var st: Dictionary = state(uid)
-	var res: Dictionary = {"back": -1, "letter": "", "from": "", "sent": [], "why": ""}
+	var list: Array = chest_list(chests)
+	var res: Dictionary = {"back": -1, "letter": "", "from": "", "sent": [], "why": "", "chests": []}
 	if int(st["day"]) == day:
 		return res
 	var first: bool = int(st["day"]) < 0
@@ -275,10 +300,10 @@ static func dawn(uid: int, day: int, chest: Chest) -> Dictionary:
 	var delivered: Dictionary = {}
 	var orders: Array = st["orders"]
 	if not first and not orders.is_empty():
-		var ok: Array = ready(orders, chest)
+		var ok: Array = ready(orders, list)
 		if not ok.has(true):
 			res["why"] = "empty"
-		elif not fuel_ok(chest):
+		elif not fuel_ok(list):
 			res["why"] = "fuel"
 		else:
 			var due: int = 0
@@ -287,13 +312,13 @@ static func dawn(uid: int, day: int, chest: Chest) -> Dictionary:
 					continue
 				var o: Array = orders[i]
 				var id: int = int(o[1])
-				_take(chest, id, int(o[2]))
+				_take(list, id, int(o[2]), res["chests"])
 				due += payout(int(o[3]), demand(st, id))
 				delivered[id] = true
 				st["trust"][String(o[0])] = int((st["trust"] as Dictionary).get(String(o[0]), 0)) + 1
 				(st["from"] as Array).append(String(o[0]))
 				(res["sent"] as Array).append(o)
-			_take(chest, IDs.I.COAL, Balance.MAIL_FUEL)
+			_take(list, IDs.I.COAL, Balance.MAIL_FUEL, res["chests"])
 			st["away"] = true
 			st["due"] = due
 			st["sent"] = int(st["sent"]) + 1

@@ -210,7 +210,17 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 			elif miss != "":
 				free = "%s; а пока — %s" % ["свободно" if pooled else "ждёт котика-ниндзя", miss]
 			elif w is WorkBench and (w as WorkBench).sample != IDs.I.NONE:
-				free = "образец — %s; %s" % [DB.item_name((w as WorkBench).sample).to_lower(), who]
+				var bench: WorkBench = w
+				var made: String = DB.item_name(bench.sample).to_lower()
+				if pooled and bench.missing != IDs.I.NONE:
+					# Мастер ушёл туда, где есть дело, а верстак стоит: припасов нет. Это затор, и
+					# снять его может хозяин — «?» остаётся, стоит кто-то у верстака или нет.
+					# Раньше значок гас, едва работник уходил, и доска то звала хозяина, то
+					# писала «заторов нет» (плейтест башни, декабрь 2026).
+					rows.append(_row(icon, w.place_name().capitalize(), "образец — %s: не хватает — %s" % [made,
+							DB.item_name(bench.missing).to_lower()], Mark.ASK, "", w.cell))
+					continue
+				free = "образец — %s; %s" % [made, who]
 			rows.append(_row(icon, w.place_name().capitalize(), free, Mark.IDLE, "", w.cell))
 			continue
 		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], w.state_text(), work_mark(w),
@@ -274,6 +284,11 @@ static func _stall(s: Stall) -> Dictionary:
 	elif s.why == Stall.Why.FAR:
 		text = "прилавок закрыт: ты далеко, покупатели подождут"
 		mark = Mark.IDLE
+	elif s.waits_owner:
+		# Товара оставшихся покупателей в сундуках нет: без хозяина у прилавка они не приходят.
+		var rest: String = Farm.rest_text(s.owner_uid)
+		text = "ждут тебя у прилавка: %s" % rest if rest != "" else "ждут тебя у прилавка: их товара в сундуках нет"
+		mark = Mark.IDLE
 	elif not s.has_chest:
 		text = "поставь рядом сундук с товаром — будут брать сами"
 		mark = Mark.ASK
@@ -319,8 +334,14 @@ static func _mail(pad: MailPad) -> Dictionary:
 			pay += " ▲"
 		elif (flags & MailPad.OF_DOWN) != 0:
 			pay += " ▼"
+		var where: String = "положи в сундук"
+		if is_ready:
+			where = "уже в сундуке"
+		elif (flags & MailPad.OF_STOCK) != 0:
+			# Без «?»: запас можно держать подальше от ракеты нарочно, чтобы она его не продала.
+			where = "есть в сундуках хозяйства: донеси к ракете"
 		rows.append(_row(int(o[1]), String(Mail.TO.get(String(o[0]), "Другому краю")), "%s × %d — %s" % [DB.item_name(int(o[1])),
-				int(o[2]), "уже в сундуке" if is_ready else "положи в сундук"], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell))
+				int(o[2]), where], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell))
 	return {"title": "ПОЧТА", "note": "", "rows": rows}
 
 

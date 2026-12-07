@@ -68,7 +68,7 @@ func _on_turned() -> void:
 
 
 func logic_hint() -> String:
-	return "Мигалка: луч %s есть, %s нет · ПКМ или [E] — чаще или реже" % [seconds_text(), seconds_text()]
+	return "Мигалка: такт %s · [E] или ПКМ — другой" % seconds_text()
 
 
 func _draw() -> void:

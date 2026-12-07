@@ -118,6 +118,7 @@ const NO_CELL: Vector2i = Vector2i(-1, -1)
 const C_DIG: Color = Color(1.0, 0.72, 0.32)
 const C_BUILD: Color = Color(0.45, 0.9, 1.0)
 const C_FOE: Color = Color(1.0, 0.4, 0.4)
+const C_PICK: Color = Color(1.0, 0.84, 0.36)
 ## Короткий тап держит клавишу хотя бы столько физических кадров: нажатие и
 ## отпускание в одном кадре иначе прошли бы мимо Player.
 const PULSE_FRAMES: int = 3
@@ -128,7 +129,7 @@ const PINCH_WAIT: int = 4
 ## звёздочку ниндзя (star_target). Палец, который давно держит клетку, сам её не отбивает.
 const STAR_TAP_FRAMES: int = 20
 ## Длина ключа видимого состояния (см. _fill_key).
-const KEY_LEN: int = 17
+const KEY_LEN: int = 18
 ## Без касания столько секунд — контролы гаснут. Касание сбрасывает отсчёт.
 const AUTO_HIDE_SEC: float = 15.0
 ## Плавное гашение и появление, с. Пока идёт fade, ввод ещё жив: палец, лёгший
@@ -152,6 +153,7 @@ const BUTTONS: Array = [
 	{"id": "pause", "key": 0, "glyph": "", "cap": "меню"},   # #119: ESC на телефоне
 	{"id": "fw", "key": KEY_F, "glyph": "", "cap": "ракета"},   # фейерверк: только с ним в рюкзаке
 	{"id": "chat", "key": 0, "glyph": "", "cap": "чат"},   # чат: только в сети с товарищами (chat_shown)
+	{"id": "pick", "key": 0, "glyph": "", "cap": "забрать"},   # только у своей постройки (_pick_ready)
 ]
 
 ## Включено ли сенсорное управление (видно и читает касания).
@@ -430,6 +432,8 @@ func _shown(id: String, blocking: bool) -> bool:
 		return _v_ready()
 	if id == "fw":
 		return _fw_ready()
+	if id == "pick":
+		return _pick_ready()
 	if id == "chat":
 		return btn_center.has("chat") and chat_shown()
 	return id != "g" or rollcall_shown()
@@ -439,6 +443,15 @@ func _shown(id: String, blocking: bool) -> bool:
 func _fw_ready() -> bool:
 	var p: Player = _player()
 	return p != null and p.inv != null and p.inv.count_of(IDs.I.FIREWORK) > 0
+
+
+## Кнопка «забрать»: герой у своей постройки, которую можно снять, — то же условие, что
+## делает плашку над хотбаром кнопкой «Забрать» (HUD). На компьютере для этого есть клавиша X;
+## на телефоне была только плашка — строка высотой в два миллиметра (отзыв: «непонятно, как
+## забирать»). Круглая кнопка — размером с [E] и рядом с ней.
+func _pick_ready() -> bool:
+	var hud: HUD = UI.hud
+	return hud != null and is_instance_valid(hud) and hud._plate_is_pickup()
 
 
 ## Импульс готов: тот же emp_cd, что пускает Player._empulse. Кнопку рисуем и
@@ -613,6 +626,10 @@ func _layout(sz: Vector2) -> void:
 		"g": gg,
 		"build": build,
 		"fw": fw,
+		# «забрать» — над стиком, вплотную к его захвату. Рядом с E круга нет: на низком экране
+		# ряд Q стоит прямо над рядом боя, и кнопка ложилась на «укрытие». Слева над стиком
+		# пусто на любом экране. Видна только у своей постройки (_pick_ready).
+		"pick": Vector2(stick_center.x, stick_center.y - stick_radius * STICK_GRAB - r * BTN_GRAB - 4.0 * _k),
 	}
 	# «чат» — в ряду Q, V и G, слева от G. Только в сети с товарищами: в одиночной игре
 	# кнопки нет и в раскладке, HUD её место не обходит.
@@ -671,13 +688,15 @@ func _layout_portrait(sz: Vector2, r: float, m: float, g: float,
 		"build": build,
 		# «ракета» — слева от E в нижнем ряду: выше — полоса хотбара.
 		"fw": Vector2(e.x - (2.0 * action_r + 14.0 * k), e.y),
+		# «забрать» — над «ракетой», слева от «копать»: в том же блоке под большим пальцем.
+		"pick": Vector2(e.x - (2.0 * action_r + 14.0 * k), run.y),
 	}
 	if _layout_chat:
 		btn_center["chat"] = Vector2(gg.x - step, q.y)   # слева от G, в том же ряду
 	btn_radius = {}
 	for id in btn_center:
 		btn_radius[id] = r
-	for id in ["build", "e", "run", "fw"]:
+	for id in ["build", "e", "run", "fw", "pick"]:
 		btn_radius[id] = action_r
 	btn_radius["jump"] = jump_r
 
@@ -795,6 +814,12 @@ func _finger_down(index: int, pos: Vector2) -> bool:
 		build_mode = not st.is_empty() and DB.item_place(st.id) != ""
 		_ghost_armed = false   # режим выбрал сам игрок
 		_fingers[index] = {"kind": "hotbar", "id": ""}
+		return true
+	# Палец чуть выше или ниже кнопки «Забрать», в зазоре у карточки цели или хотбара: это
+	# тоже она — строка в два миллиметра высотой, и мимо неё тап копал бы землю под героем.
+	if hud != null and hud.has_method("pickup_plate_near") and hud.pickup_plate_near(pos):
+		_fingers[index] = {"kind": "hud", "id": ""}
+		_pickup_from_plate()
 		return true
 	if _world_finger >= 0 and _pinch_a < 0 and _zoom() != null:
 		_pinch_start(index, pos)
@@ -923,6 +948,10 @@ func _press(id: String) -> void:
 		"build":
 			build_mode = not build_mode
 			_ghost_armed = false   # режим выбрал сам игрок
+		"pick":
+			# Как тап по плашке «Забрать»: снять постройку под прицелом — и она в лапе.
+			_pickup_from_plate()
+			_btn_pulse[id] = PULSE_FRAMES
 		_:
 			_btn_hold[id] = int(_btn_hold.get(id, 0)) + 1
 			_btn_pulse[id] = PULSE_FRAMES
@@ -991,8 +1020,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if not p.touch_input.has("keys"):
 		p.touch_input["keys"] = _keys   # сценарий мог снять шов
-	_keys[KEY_A] = stick_vec.x < -DEAD
-	_keys[KEY_D] = stick_vec.x > DEAD
+	# На лиане палец редко держит джойстик ровно вверх. Пока наклон больше вверх-вниз, чем
+	# вбок, котик лезет прямо и с лианы не сходит: раньше 20° в сторону — и он шёл мимо
+	# лианы, а с высоты падал (плейтест новичка на телефоне, декабрь 2026).
+	var steady: bool = p.on_liana() and absf(stick_vec.y) > absf(stick_vec.x)
+	_keys[KEY_A] = stick_vec.x < -DEAD and not steady
+	_keys[KEY_D] = stick_vec.x > DEAD and not steady
 	_keys[KEY_W] = stick_vec.y < -STICK_JUMP
 	# Джойстик вниз — пике на элитрах (на земле S ничего не делает).
 	_keys[KEY_S] = stick_vec.y > STICK_JUMP
@@ -1404,6 +1437,7 @@ func _fill_key() -> void:
 	_key[14] = 1 if _player() != null else 0
 	_key[15] = 1 if _v_ready() else 0
 	_key[16] = 1 if _fw_ready() else 0
+	_key[17] = 1 if _pick_ready() else 0
 	# Альфа в ключе не нужна: modulate круга не зависит от _draw_pad.
 
 
@@ -1509,10 +1543,12 @@ func _draw_stick() -> void:
 func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, p: Player) -> void:
 	var c: Vector2 = btn_center[id]
 	var r: float = float(btn_radius[id])
-	var k: float = stick_radius / STICK_R if id in ["build", "e", "run", "jump", "fw"] else _k
+	var k: float = stick_radius / STICK_R if id in ["build", "e", "run", "jump", "fw", "pick"] else _k
 	var fill: Color = Color(0.55, 0.85, 1.0, 0.36) if on else Color(1, 1, 1, 0.12)
 	if id == "build" and not on:
 		fill = Color(C_DIG, 0.3)   # режим виден и без подписи: «копать» — тёплый, «строить» — голубой
+	elif id == "pick" and not on:
+		fill = Color(C_PICK, 0.3)   # жёлтая, как рамка плашки «Забрать» над хотбаром
 	_pad.draw_circle(c, r, fill)
 	_pad.draw_arc(c, r, 0.0, TAU, 40, Color(1, 1, 1, 0.65 if on else 0.35), 2.0 * k, true)
 	var ink: Color = Color(1, 1, 1, 0.92)
@@ -1559,6 +1595,14 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 			for sp in [Vector2(-13, -10), Vector2(13, -12), Vector2(-11, 4), Vector2(12, 2)]:
 				_pad.draw_rect(Rect2(c + Vector2(0, dy) + sp * k - Vector2(1.5, 1.5) * k,
 						Vector2(3.0, 3.0) * k), ink)
+		"pick":
+			# Стрелка вверх из лотка — «поднять постройку»: тот же знак, что у плашки «Забрать».
+			var o: Vector2 = c + Vector2(0, dy - 1.0 * k)
+			var s: float = 4.5 * k
+			_pad.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -3.4 * s),
+					o + Vector2(2.6 * s, -0.6 * s), o + Vector2(-2.6 * s, -0.6 * s)]), ink)
+			_pad.draw_rect(Rect2(o + Vector2(-1.0 * s, -0.7 * s), Vector2(2.0 * s, 2.2 * s)), ink)
+			_pad.draw_rect(Rect2(o + Vector2(-3.2 * s, 2.3 * s), Vector2(6.4 * s, 0.9 * s)), ink)
 		"chat":
 			# Облачко реплики: плашка с хвостиком и три точки.
 			var o: Vector2 = c + Vector2(0, dy - 2.0 * k)

@@ -196,7 +196,8 @@ func chest_hint() -> String:
 	if need > 0:
 		return "Нужен %s · [E] — другой груз" % WormPets.gear_name(need).to_lower()
 	var more: int = ask_count() - 1
-	return "[E] — открыть, выбрать груз · %s%s" % [DB.item_name(wanted()).to_lower(), (" и ещё %d" % more) if more > 0 else ""]
+	# «открыть, выбрать груз · железная руда и ещё 1» в плашку уже не входило: короче.
+	return "[E] — выбрать груз · %s%s" % [DB.item_name(wanted()).to_lower(), (" и ещё %d" % more) if more > 0 else ""]
 
 
 ## То же для телефона: одна фраза без « · » (плашка телефона режет подсказку по нему): груз

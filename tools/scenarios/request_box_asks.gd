@@ -9,10 +9,15 @@ extends ScenarioBase
 ##  * выбрано несколько — червь носит их по очереди, рейс за рейсом; полный груз пропускает;
 ##  * поворот ящика (ПКМ) по-прежнему ставит один следующий образец;
 ##  * набор грузов пишется в сохранение и идёт по сети; файл без набора читается как один образец;
-##  * ряд влезает в окно на всех четырёх экранах и не налезает на ячейки, кнопки и рюкзак.
+##  * ряд влезает в окно на всех четырёх экранах и не налезает на ячейки, кнопки и рюкзак;
+##  * на мониторе нижний ряд рюкзака стоит над строкой дуг — и у сундука, и у ящика запроса
+##    (с рядом «что носить» рюкзак на экране 16:9 наезжал на неё).
 
 const SCREENS: Array = [[Vector2(1280, 720), false, "монитор 16:9"], [Vector2(1280, 960), false, "монитор 4:3"],
 		[Vector2(1600, 720), true, "телефон лёжа"], [Vector2(1280, 2844), true, "экран стоя"]]
+## Мониторы для проверки нижнего ряда рюкзака: от узкого до сверхширокого.
+const DESK_SCREENS: Array = [Vector2(1280, 720), Vector2(1366, 768), Vector2(1600, 900), Vector2(1920, 1080),
+		Vector2(2560, 1080), Vector2(1280, 960), Vector2(1280, 1024)]
 
 var _base: int = 0
 var _row: int = 0
@@ -30,7 +35,7 @@ func run() -> void:
 	var n: int = WormPets.CARGO.size()
 	ok("новый ящик носит уголь: в наборе один груз", box.wanted() == IDs.I.COAL and box.ask_count() == 1 and box.asked(0)
 			and box.ask_ids() == [IDs.I.COAL])
-	ok("подсказка у ящика зовёт выбрать груз в окне", box.chest_hint() == "[E] — открыть, выбрать груз · уголь"
+	ok("подсказка у ящика зовёт выбрать груз в окне", box.chest_hint() == "[E] — выбрать груз · уголь"
 			and box.touch_hint().contains("выбери груз в окне"), box.chest_hint())
 
 	# Окно ящика: ряд «что носить» под ячейками.
@@ -60,6 +65,7 @@ func run() -> void:
 	panel._click(panel._ask_rect(1).get_center(), true)
 	ok("правая кнопка по ряду ничего не меняет", box.ask_count() == 1 and box.asked(1))
 	await _screens(panel, box)
+	await _desk_bottom(panel, box)
 	panel.close()
 
 	# Червь носит выбранное по очереди.
@@ -79,7 +85,7 @@ func run() -> void:
 			and chest_count(box, IDs.I.COAL) == burrow.load_of(IDs.I.COAL, false)
 			and chest_count(box, IDs.I.COPPER_ORE) == 2 * burrow.load_of(IDs.I.COPPER_ORE, false), str(got))
 	ok("этикетка ящика — груз следующего рейса", box.wanted() == IDs.I.COAL, DB.item_name(box.wanted()))
-	ok("подсказка считает набор: «и ещё 1»", box.chest_hint() == "[E] — открыть, выбрать груз · уголь и ещё 1", box.chest_hint())
+	ok("подсказка считает набор: «и ещё 1»", box.chest_hint() == "[E] — выбрать груз · уголь и ещё 1", box.chest_hint())
 	# Набор: уголь и железная руда; зуба нет — червь носит то, что ему по зубам, и не встаёт.
 	box.asks = (1 << 0) | (1 << 5)
 	box.dir = 5
@@ -131,6 +137,54 @@ func _tip_text(lines: Array) -> String:
 	for l in lines:
 		parts.append(String(l["t"]))
 	return " | ".join(parts)
+
+
+## Мониторы: нижний ряд рюкзака — над строкой дуг, у сундука и у ящика запроса. Окно 16:9
+## широкое, но невысокое: ячейки в нём крупные, а под ячейками ящика запроса ещё ряд «что
+## носить» — последний ряд рюкзака наезжал на «Дуги 0/6». Теперь шаг ячеек уступает.
+func _desk_bottom(panel: InventoryPanel, box: RequestBox) -> void:
+	var touch0: bool = UI.touch_on
+	var scale0: float = UI.ui_scale
+	UI.touch_on = false
+	var plain: Chest = put_machine("Chest", Vector2i(_bx + 7, _row), 0) as Chest
+	var fails: Array = []
+	var steps: Array = []
+	# «Размер интерфейса» 100 % и 250 %: с крупным окно на любом экране 16:9 — наименьшей высоты.
+	for ui_scale in [1.0, 2.5]:
+		UI.set_ui_scale(float(ui_scale), false)
+		for canvas in DESK_SCREENS:
+			UI.force_canvas = canvas
+			var pair: Array = []
+			for target in [plain, box]:
+				panel.open_chest(player, target)
+				panel._sync()
+				var label: String = "%d×%d при %d %%, %s" % [int(canvas.x), int(canvas.y), int(float(ui_scale) * 100.0),
+						"ящик запроса" if target == box else "сундук"]
+				if panel.lay() != InventoryPanel.Lay.DESK:
+					fails.append("%s: раскладка не ПК" % label)
+					continue
+				var last: Rect2 = panel._inv_slot_rect(player.inv.size - 1)
+				var goal_top: float = panel._panel_pos().y + panel._goal_y() - float(UI.FONT["small"])
+				if last.end.y > goal_top:
+					fails.append("%s: нижний ряд рюкзака (до %.0f) наезжает на строку дуг (с %.0f)" % [label, last.end.y, goal_top])
+				if panel._cell() < InventoryPanel.INV_SLOT or panel._cell() > InventoryPanel.DESK_CELL_MAX:
+					fails.append("%s: шаг ячеек %d" % [label, panel._cell()])
+				pair.append(panel._cell())
+			steps.append(pair)
+	UI.force_canvas = Vector2.ZERO
+	UI.set_ui_scale(scale0, false)
+	UI.touch_on = touch0
+	remove_machine(plain.cell)
+	panel.open_chest(player, box)
+	panel._sync()
+	await wait(0.1)
+	ok("мониторы (%d, интерфейс 100 и 250 %%): нижний ряд рюкзака над строкой дуг — у сундука и у ящика запроса"
+			% DESK_SCREENS.size(), fails.is_empty(), "; ".join(PackedStringArray(fails.slice(0, 4))))
+	# 16:9: у сундука шаг прежний, крупный; у ящика запроса — меньше ровно настолько, чтобы встать.
+	ok("экран 16:9: сундук — на прежнем крупном шаге, ящик запроса — чуть мельче", steps.size() == 2 * DESK_SCREENS.size()
+			and (steps[0] as Array).size() == 2 and int(steps[0][0]) == InventoryPanel.DESK_CELL_MAX
+			and int(steps[0][1]) < int(steps[0][0]) and int(steps[0][1]) >= InventoryPanel.DESK_CELL_MAX - 4,
+			"шаги [сундук, ящик] по экранам: %s" % str(steps))
 
 
 ## Четыре экрана: ряд «что носить» в окне и врозь с ячейками ящика, кнопками и рюкзаком.
