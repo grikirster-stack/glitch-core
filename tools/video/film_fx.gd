@@ -49,6 +49,10 @@ var boards: Dictionary[String, Board] = {}
 ## Круги множеств (#613): какие сундуки найдёт запрос с «И», «ИЛИ» и «НЕ». Поиска в игре нет —
 ## круги и заливку ведёт режиссёр.
 var venns: Dictionary[String, VennFigure] = {}
+## Листинг программы (#611): текст в ровной сетке, полоса на выполняемой строке и «экран» с выводом.
+## Игра программ не исполняет: строку, значения и печать ведёт режиссёр.
+var codes: Dictionary[String, CodeListing] = {}
+var _glyph_w: Dictionary = {}  # ширина знака съёмочного шрифта по размеру: её спрашивает сетка листинга
 ## Свой WorldFX вне дерева: он хранит и старит только съёмочные дуги.
 ## Их рисует film_fx своей пиксельной кистью на материале свечения.
 var _arc_fx: Node
@@ -462,6 +466,36 @@ func boards_state() -> Dictionary:
 	return out
 
 
+## Листинги (#611): список {id, at: [x, y], lang, title, lines, cols, nums, line, error, set, show, screen,
+## screen_at, screen_cols, type, input, cursor, scale} или false — убрать все. Запись с тем же id меняет листинг,
+## а не создаёт второй; {"id": …, "remove": true} убирает один, не трогая остальные.
+func set_codes(list) -> void:
+	if (list is bool and not list) or (list is Array and list.is_empty()):
+		codes.clear()
+		return
+	if not list is Array:
+		return
+	for entry in list:
+		if not entry is Dictionary:
+			continue
+		var id := String(entry.get("id", "code"))
+		if bool(entry.get("remove", false)):
+			codes.erase(id)
+			continue
+		var listing: CodeListing = codes.get(id)
+		if listing == null:
+			listing = CodeListing.new()
+			codes[id] = listing
+		listing.configure(entry)
+
+
+func codes_state() -> Dictionary:
+	var out := {}
+	for id in codes:
+		out[id] = codes[id].state()
+	return out
+
+
 ## Круги множеств (#613): список {id, at: [x, y], r, gap, n, circles: [[x, y, r], …], show, mode, regions, labels,
 ## title, font, colors, fill, alpha, dim, box: [x0, y0, x1, y1], frame, draw, fade} или false — убрать все. Запись с тем же id меняет
 ## фигуру, а не создаёт вторую; {"id": …, "remove": true} убирает одну, не трогая остальные.
@@ -602,6 +636,8 @@ func _physics_process(delta: float) -> void:
 		boards[id].advance(delta)
 	for id in venns:
 		venns[id].advance(delta)
+	for id in codes:
+		codes[id].advance(delta)
 
 
 func set_sprites(list) -> void:
@@ -830,6 +866,8 @@ func _draw() -> void:
 				Color(Color(g["color"]), a))
 	for id in boards:
 		_draw_board(font, boards[id])
+	for id in codes:
+		_draw_code(font, codes[id])
 	for id in gauges:
 		_draw_gauge(font, gauges[id])
 	for b in bubbles:
@@ -900,6 +938,96 @@ func _frame_rect(rect: Rect2, color: Color, thick: float = 1.0) -> void:
 	draw_rect(Rect2(rect.position.x, rect.end.y - thick, rect.size.x, thick), color)
 	draw_rect(Rect2(rect.position, Vector2(thick, rect.size.y)), color)
 	draw_rect(Rect2(rect.end.x - thick, rect.position.y, thick, rect.size.y), color)
+
+
+## Строка в ровной сетке: каждый знак стоит по центру своей клетки, широкий сжат до её ширины.
+## tints — цвета по знакам; где их нет, знак рисуется цветом ink. zoom — масштаб листинга.
+func _glyphs(font: Font, corner: Vector2, text: String, tints: Array, ink: Color, limit: int, zoom: float) -> void:
+	var cell: Vector2 = CodeListing.CELL * zoom
+	var base: float = corner.y + cell.y - 2.0 * zoom
+	# Крупный листинг рисуется шрифтом своего размера, а не растянутым мелким: знаки остаются чёткими.
+	var size: int = roundi(TAG_SIZE * zoom)
+	for k in mini(text.length(), limit):
+		var ch: String = text[k]
+		if ch == " ":
+			continue
+		var key: String = "%d %s" % [size, ch]
+		var w: float = _glyph_w.get(key, -1.0)
+		if w < 0.0:
+			w = font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			_glyph_w[key] = w
+		var color: Color = ink
+		if k < tints.size():
+			var tint: Color = tints[k]
+			color = Color(tint, ink.a)
+		draw_set_transform(Vector2(roundf(corner.x + (k + 0.5) * cell.x), base), 0.0,
+				Vector2(minf(1.0, cell.x / maxf(w, 1.0)), 1.0))
+		draw_string(font, Vector2(roundf(-w * 0.5), 0.0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Листинг программы (#611): тёмная панель, полоса на выполняемой строке, красная черта под ошибкой;
+## под листингом или в своём месте — «экран» с выводом и мигающим курсором.
+func _draw_code(font: Font, c: CodeListing) -> void:
+	var zoom: float = c.scale
+	var cell: Vector2 = CodeListing.CELL * zoom
+	var cols: int = c.width()
+	var count: int = c.lines.size()
+	if count == 0 and not c.screen_on:
+		return
+	var appear: float = clampf(c.elapsed / 0.25, 0.0, 1.0)
+	var pad: Vector2 = Vector2(3.0, 2.0) * zoom
+	var gutter: float = (2.0 * cell.x + pad.x) if c.nums else 0.0
+	var origin: Vector2 = (c.at - global_position).round()
+	var size: Vector2 = Vector2(gutter + cols * cell.x + 2.0 * pad.x, count * cell.y + 2.0 * pad.y)
+	var accent: Color = Color("#FFD86E")
+	if count > 0:
+		draw_rect(Rect2(origin - Vector2.ONE, size + Vector2(2.0, 2.0)), Color(C_EDGE, appear))
+		draw_rect(Rect2(origin, size), Color(Color("#1B2330"), appear))
+		if c.title != "":
+			_plate(font, Vector2(origin.x + size.x * 0.5, origin.y - 4.0), c.title, Color("#FFE6A8"), appear)
+		if c.nums:
+			draw_rect(Rect2(origin.x, origin.y, gutter, size.y), Color(0.08, 0.07, 0.1, 0.6 * appear))
+		if c.line > 0 and c.bar > 0.0:
+			draw_rect(Rect2(origin.x + 1.0, roundf(origin.y + pad.y + (c.bar - 1.0) * cell.y), size.x - 2.0, cell.y),
+					Color(accent, 0.3 * appear))
+		var left: float = origin.x + gutter + pad.x
+		for i in c.visible():
+			var top: float = origin.y + pad.y + i * cell.y
+			if c.changed.has(i):
+				draw_rect(Rect2(origin.x + 1.0, top, size.x - 2.0, cell.y),
+						Color(accent, 0.7 * (1.0 - c.changed[i] / CodeListing.FLASH) * appear))
+			if c.nums:
+				_glyphs(font, Vector2(origin.x + zoom, top), str(i + 1).lpad(2), [],
+						Color(CodeListing.REMARK, appear), 2, zoom)
+			_glyphs(font, Vector2(left, top), c.lines[i], c.paints[i], Color(CodeListing.INK, appear), cols, zoom)
+			if c.error == i + 1:
+				draw_rect(Rect2(left, top + cell.y - zoom, mini(c.lines[i].length(), cols) * cell.x, zoom),
+						Color(Color("#FF5036"), appear))
+	if not c.screen_on:
+		return
+	var wide: int = c.screen_width()
+	var corner: Vector2 = origin + Vector2(0.0, size.y + 3.0) if count > 0 else origin
+	if c.screen_at.is_finite():
+		corner = (c.screen_at - global_position).round()
+	var box: Vector2 = Vector2(wide * cell.x + 2.0 * pad.x, maxi(c.screen.size(), 1) * cell.y + 2.0 * pad.y)
+	var glow: Color = Color("#8EE07A")
+	draw_rect(Rect2(corner - Vector2.ONE, box + Vector2(2.0, 2.0)), Color(C_EDGE, appear))
+	draw_rect(Rect2(corner, box), Color(Color("#0C1410"), appear))
+	var last: int = c.screen.size() - 1
+	for i in c.screen.size():
+		var text: String = c.screen[i]
+		var tints: Array = []
+		var from: int = c.inputs.get(i, -1)
+		if from >= 0:
+			for k in text.length():
+				tints.append(Color("#FFE6A8") if k >= from else glow)
+		_glyphs(font, corner + Vector2(pad.x, pad.y + i * cell.y),
+				text.substr(0, int(floorf(c.typed))) if i == last else text, tints, Color(glow, appear), wide, zoom)
+	if c.cursor and fmod(c.elapsed, 0.8) < 0.5:
+		var column: int = 0 if last < 0 else mini(int(floorf(c.typed)), wide - 1)
+		draw_rect(Rect2(corner.x + pad.x + column * cell.x, corner.y + pad.y + zoom + maxi(last, 0) * cell.y,
+				cell.x - zoom, cell.y - 2.0 * zoom), Color(glow, appear))
 
 
 ## Ярлык с иконками предметов игры (те же, что в рюкзаке): at — середина нижнего края, текст — справа от иконок.
@@ -1497,6 +1625,215 @@ class Board:
 				"col": col,
 				"tone": tone, "font": font_size, "changed": pairs, "shown": snappedf(shown(), 0.01),
 				"rect": [at.x, at.y, at.x + cols * cell.x, at.y + rows.size() * cell.y]}
+
+
+## Листинг программы: строки в ровной сетке знаков, как в редакторе. Служебные слова, числа и строки в кавычках
+## раскрашены, полоса плавно переезжает на выполняемую строку. «Экран» печатает вывод по буквам, ввод — другим
+## цветом. Часы — игровые секунды.
+class CodeListing:
+	const WORDS := {
+		"pascal": ["program", "var", "const", "begin", "end", "if", "then", "else", "while", "do", "for", "to",
+				"downto", "repeat", "until", "integer", "real", "boolean", "char", "string", "array", "of", "div",
+				"mod", "and", "or", "not", "true", "false", "read", "readln", "write", "writeln"],
+		"kumir": ["алг", "нач", "кон", "если", "то", "иначе", "все", "нц", "кц", "пока", "для", "от", "до", "раз",
+				"цел", "вещ", "лог", "сим", "лит", "таб", "ввод", "вывод", "нс", "и", "или", "не", "да", "нет"],
+	}
+	const CELL := Vector2(5.0, 9.0)   # клетка знака, px мира
+	const INK := Color("#DDF5E4")
+	const KEY := Color("#FFD86E")
+	const NUMBER := Color("#8CD3FF")
+	const QUOTED := Color("#FFB07A")
+	const REMARK := Color("#8A93A6")
+	const MAX_COLS := 28
+	const TYPE_CPS := 24.0            # знаков экрана в секунду
+	const BAR_SPEED := 12.0           # строк в секунду: полоса переезжает, а не прыгает
+	const FLASH := 0.5                # сколько секунд светится изменённая строка
+	var at := Vector2.ZERO            # левый верхний угол, px мира
+	var lang := "plain"
+	var title := ""
+	var lines: Array[String] = []
+	var paints: Array = []            # цвета знаков по строкам
+	var cols := 0                     # ширина в знаках; 0 — по самой длинной строке
+	var nums := false                 # номера строк слева
+	var line := 0                     # выполняемая строка, с единицы; 0 — полосы нет
+	var bar := 0.0                    # где полоса сейчас
+	var error := 0                    # строка с ошибкой; 0 — нет
+	var show := -1                    # сколько строк видно; −1 — все
+	var changed: Dictionary[int, float] = {}
+	var screen_on := false
+	var screen: Array[String] = []
+	var screen_at := Vector2.INF      # свой угол экрана; иначе экран стоит под листингом
+	var screen_cols := 0              # ширина экрана в знаках; 0 — как у листинга
+	var typed := 0.0                  # сколько знаков последней строки экрана уже напечатано
+	var inputs: Dictionary[int, int] = {}   # строка экрана → с какого знака в ней идёт ввод
+	var cursor := false
+	var scale := 1.0                  # масштаб: короткий листинг рисуют вдвое крупнее
+	var elapsed := 0.0
+
+	func width() -> int:
+		if cols > 0:
+			return cols
+		var longest := 4
+		for text in lines:
+			longest = maxi(longest, text.length())
+		return mini(longest, MAX_COLS)
+
+	func screen_width() -> int:
+		return screen_cols if screen_cols > 0 else width()
+
+	func visible() -> int:
+		return lines.size() if show < 0 else mini(show, lines.size())
+
+	func advance(delta: float) -> void:
+		elapsed += delta
+		if line > 0:
+			bar = move_toward(bar, float(line), BAR_SPEED * delta)
+		if not screen.is_empty():
+			typed = minf(typed + TYPE_CPS * delta, float(screen[-1].length()))
+		for key in changed.keys():
+			changed[key] += delta
+			if changed[key] >= FLASH:
+				changed.erase(key)
+
+	## JSON отдаёт числа дробными: 5.0 в строке — это «5».
+	static func _txt(value) -> String:
+		if value is float and value == floorf(value):
+			return str(int(value))
+		return str(value)
+
+	static func _int(value, fallback: int) -> int:
+		return int(value) if (value is float or value is int) else fallback
+
+	static func _word_char(ch: String) -> bool:
+		return ch == "_" or ch.is_valid_int() or ch.to_lower() != ch.to_upper()
+
+	func _paint(text: String) -> Array[Color]:
+		var out: Array[Color] = []
+		out.resize(text.length())
+		out.fill(INK)
+		if lang == "plain":
+			return out
+		var words: Array = WORDS[lang]
+		var quote := "'" if lang == "pascal" else "\""
+		var i := 0
+		while i < text.length():
+			var ch := text[i]
+			if ch == quote:
+				var close := text.find(quote, i + 1)
+				if close < 0:
+					close = text.length() - 1
+				for k in range(i, close + 1):
+					out[k] = QUOTED
+				i = close + 1
+			elif (lang == "pascal" and text.substr(i, 2) == "//") or (lang == "kumir" and ch == "|"):
+				for k in range(i, text.length()):
+					out[k] = REMARK
+				break
+			elif _word_char(ch):
+				var stop := i
+				while stop < text.length() and _word_char(text[stop]):
+					stop += 1
+				var word := text.substr(i, stop - i)
+				var tint := INK
+				if word.is_valid_int():
+					tint = NUMBER
+				elif words.has(word.to_lower()):
+					tint = KEY
+				for k in range(i, stop):
+					out[k] = tint
+				i = stop
+			else:
+				i += 1
+		return out
+
+	func _repaint() -> void:
+		paints.clear()
+		for text in lines:
+			paints.append(_paint(text))
+
+	func configure(e: Dictionary) -> void:
+		var spot = e.get("at")
+		if spot is Array and spot.size() == 2:
+			at = Vector2(float(spot[0]) * 16.0, float(spot[1]) * 16.0)
+		if e.has("lang"):
+			lang = String(e["lang"]) if WORDS.has(String(e["lang"])) else "plain"
+		if e.has("title"):
+			title = String(e["title"])
+		if e.has("cols"):
+			cols = clampi(_int(e["cols"], 0), 0, MAX_COLS)
+		if e.has("nums"):
+			nums = bool(e["nums"])
+		if e.has("scale"):
+			scale = clampf(float(e["scale"]) if (e["scale"] is float or e["scale"] is int) else 1.0, 1.0, 3.0)
+		if e.get("lines") is Array:
+			lines.clear()
+			for text in e["lines"]:
+				lines.append(_txt(text))
+			changed.clear()
+		if e.get("set") is Array:
+			# Строка меняется на месте и на полсекунды вспыхивает; номера строк — с единицы.
+			for pair in e["set"]:
+				if pair is Array and pair.size() >= 2:
+					var index := _int(pair[0], 0) - 1
+					if index >= 0 and index < 64:
+						while lines.size() <= index:
+							lines.append("")
+						if lines[index] != _txt(pair[1]):
+							lines[index] = _txt(pair[1])
+							changed[index] = 0.0
+		_repaint()
+		if e.has("show"):
+			show = _int(e["show"], -1)
+		if e.has("line"):
+			line = clampi(_int(e["line"], 0), 0, lines.size())
+			if bar <= 0.0 or line == 0:
+				bar = float(line)
+		if e.has("error"):
+			error = _int(e["error"], 0)
+		var place = e.get("screen_at")
+		if place is Array and place.size() == 2:
+			screen_at = Vector2(float(place[0]) * 16.0, float(place[1]) * 16.0)
+		if e.has("screen_cols"):
+			screen_cols = clampi(_int(e["screen_cols"], 0), 0, MAX_COLS)
+		if e.has("screen"):
+			# Строки экрана целиком; false — убрать экран.
+			screen.clear()
+			inputs.clear()
+			screen_on = e["screen"] is Array
+			if screen_on:
+				for text in e["screen"]:
+					screen.append(_txt(text))
+			typed = float(screen[-1].length()) if not screen.is_empty() else 0.0
+		if e.has("type"):
+			# Новая строка вывода печатается по буквам.
+			screen_on = true
+			screen.append(_txt(e["type"]))
+			typed = 0.0
+		if e.has("input"):
+			# Ввод допечатывается в конец последней строки своим цветом.
+			screen_on = true
+			if screen.is_empty():
+				screen.append("")
+			var last := screen.size() - 1
+			if not inputs.has(last):
+				inputs[last] = screen[last].length()
+			typed = minf(typed, float(screen[last].length()))
+			screen[last] += _txt(e["input"])
+		if e.has("cursor"):
+			cursor = bool(e["cursor"])
+			screen_on = screen_on or cursor
+
+	func state() -> Dictionary:
+		var marks: Array = []
+		for index in inputs:
+			marks.append([index, inputs[index]])
+		marks.sort()
+		return {"at": [snappedf(at.x / 16.0, 0.01), snappedf(at.y / 16.0, 0.01)], "lang": lang, "title": title,
+				"lines": lines.duplicate(), "cols": width(), "nums": nums, "shown": visible(), "line": line,
+				"bar": snappedf(bar, 0.01), "error": error, "screen_on": screen_on, "screen": screen.duplicate(),
+				"typed": int(floorf(typed)), "inputs": marks, "cursor": cursor, "scale": scale,
+				"size": [((2.0 * CELL.x + 3.0 if nums else 0.0) + width() * CELL.x + 6.0) * scale,
+						(lines.size() * CELL.y + 4.0) * scale]}
 
 
 ## Круги множеств: один, два или три круга. Область — часть рисунка, лежащая ровно в данных кругах:
