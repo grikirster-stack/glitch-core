@@ -242,6 +242,62 @@ def check_boards(camera):
     assert frame(False, 0) == {}
 
 
+def check_venns(camera):
+    def frame(venns, duration):
+        setup = {} if venns is None else {"venn": venns}
+        ack, state = camera.play([{"setup": setup, "dur": duration}])
+        figures = state["film"]["venns"]
+        disk = camera.wait("status.json", lambda s: s.get("seq") == ack["seq"])
+        assert disk["film"]["venns"] == figures
+        return figures
+
+    # Два круга: центры разведены на gap, заливки нет, контур обводится за 0,6 с.
+    pair = {"id": "v", "at": [352, 34], "r": 2.5, "gap": 3, "labels": ["рыба", "яблоки"], "title": "рыба"}
+    venn = frame([pair], 0.3)["v"]
+    assert venn["n"] == 2 and venn["r"] == 2.5 and venn["centers"] == [[350.5, 34], [353.5, 34]], venn
+    assert venn["mode"] == "none" and venn["regions"] == [] and venn["blend"] == 1, venn
+    assert venn["show"] == "ab" and all(0.4 <= part <= 0.6 for part in venn["drawn"]), venn
+    # Рамка «всего» — круги с полем в клетку.
+    assert venn["box"] == [347, 30.5, 357, 37.5] and venn["labels"] == ["рыба", "яблоки"], venn
+    # «И» — только пересечение; заливка меняется за 0,4 с.
+    # Запрос можно дать кусками со своим цветом: в статусе он одной строкой.
+    venn = frame([{"id": "v", "mode": "and", "title": ["рыба ", ["И", "#FFD86E"], " яблоки"]}], 0.2)["v"]
+    assert venn["mode"] == "and" and venn["regions"] == ["ab"] and 0.35 <= venn["blend"] <= 0.65, venn
+    venn = frame(None, 0.5)["v"]
+    assert venn["blend"] == 1 and venn["drawn"] == [1, 1] and venn["title"] == "рыба И яблоки", venn
+    # «ИЛИ» — все три области, «НЕ рыба» — всё вне первого круга, «исключающее ИЛИ» — без пересечения.
+    assert frame([{"id": "v", "mode": "or"}], 0)["v"]["regions"] == ["a", "b", "ab"]
+    assert frame([{"id": "v", "mode": "not_a"}], 0)["v"]["regions"] == ["out", "b"]
+    assert frame([{"id": "v", "mode": "xor"}], 0)["v"]["regions"] == ["a", "b"]
+    # Режим считает только нарисованные круги: без второго круга «ИЛИ» — это первый круг целиком.
+    assert frame([{"id": "v", "show": "a", "mode": "or"}], 0)["v"]["regions"] == ["a"]
+    assert frame([{"id": "v", "show": "ab"}], 0)["v"]["regions"] == ["a", "b", "ab"]
+    # Области поимённо и своя рамка; убранный круг в заливке не участвует.
+    venn = frame([{"id": "v", "regions": ["a", "out"], "show": "a", "box": [346, 30, 358, 38]}], 0.1)["v"]
+    assert venn["mode"] == "regions" and venn["regions"] == ["out", "a"] and venn["show"] == "a", venn
+    assert venn["box"] == [346, 30, 358, 38] and venn["drawn"] == [1, 0], venn
+    # Круг вернули: без draw и fade он на месте сразу.
+    venn = frame([{"id": "v", "show": "ab", "draw": 0, "fade": 0, "mode": "b", "box": False}], 0.05)["v"]
+    assert venn["drawn"] == [1, 1] and venn["blend"] == 1 and venn["regions"] == ["b", "ab"], venn
+    assert venn["box"] == [347, 30.5, 357, 37.5], venn
+    # Три круга: третий внизу посередине, «И» — середина рисунка.
+    trio = frame([{"id": "t", "at": [360, 34], "n": 3, "r": 2, "gap": 2, "mode": "and"}], 0.1)["t"]
+    assert trio["n"] == 3 and trio["regions"] == ["abc"] and trio["centers"][2][0] == 360, trio
+    assert trio["centers"][0][1] == trio["centers"][1][1] < trio["centers"][2][1], trio
+    assert frame([{"id": "t", "mode": "xor"}], 0)["t"]["regions"] == ["a", "b", "c", "abc"]
+    # Свои круги: центры и радиусы поимённо, третий стоит отдельно; тень ложится на невыбранное.
+    loose = frame([{"id": "t", "circles": [[358, 34, 2], [360, 34, 2], [364, 34, 1]], "regions": ["ab", "c"],
+                    "dim": 0.4}], 0.1)["t"]
+    assert loose["n"] == 3 and loose["centers"] == [[358, 34], [360, 34], [364, 34]], loose
+    assert loose["radii"] == [2, 2, 1] and loose["regions"] == ["ab", "c"] and loose["dim"] == 0.4, loose
+    assert loose["box"] == [355, 31, 366, 37], loose
+    # Два своих круга вместо трёх: число кругов следует за списком, области — за режимом.
+    loose = frame([{"id": "t", "circles": [[358, 34, 2], [361, 34, 1.5]], "mode": "or"}], 0.1)["t"]
+    assert loose["n"] == 2 and loose["radii"] == [2, 1.5] and loose["regions"] == ["a", "b", "ab"], loose
+    assert set(frame([{"id": "t", "remove": True}], 0.1)) == {"v"}
+    assert frame(False, 0) == {}
+
+
 def check_tags(camera):
     def frame(tags, duration):
         setup = {} if tags is None else {"tags": tags}
@@ -256,6 +312,9 @@ def check_tags(camera):
     state = frame([lamp, {"at": [355.5, 34.25], "text": "ПРАВДА = 1"}], 0.1)
     assert state["лампа"]["alpha"] == 1 and 0.15 <= state["ПРАВДА = 1"]["alpha"] <= 0.4, state
     assert "ЛОЖЬ = 0" not in state
+    # Ярлык с иконками предметов: номера предметов видны в статусе, у обычной подписи их нет.
+    state = frame([lamp, {"at": [355.5, 36], "text": "×3", "items": [1, 2]}], 0.1)
+    assert state["×3"]["items"] == [1, 2] and "items" not in state["лампа"], state
     assert frame([], 0) == {}
 
 
@@ -353,19 +412,22 @@ def check(godot, coop, port):
                                                     "glow": [{"id": "wire", "cells": [[1, 0]], "t": 1}],
                                                     "lines": [{"id": "force", "kind": "arrow", "pts": [[1, 0], [1, 2]]}],
                                                     "sprite": [{"id": "lamp", "kind": "filament", "at": [3, 5], "heat": 1}],
-                                                    "board": [{"id": "bits", "at": [3, 2], "cells": [["1", "0"]]}]},
+                                                    "board": [{"id": "bits", "at": [3, 2], "cells": [["1", "0"]]}],
+                                                    "venn": [{"id": "sets", "at": [3, 2], "mode": "and"}]},
                                          "dur": 0.1}])
             assert "client" in client["film"]["dots"]
             assert client["film"]["glow"]["wire"]["cells"] == [[1, 0, 1]]
             assert client["film"]["lines"]["force"]["tips"] == [[1, 2]]
             assert client["film"]["sprites"]["lamp"]["heat"] == 1
             assert client["film"]["boards"]["bits"]["cells"] == [["1", "0"]]
+            assert client["film"]["venns"]["sets"]["regions"] == ["ab"]
             _, host = camera.play([{"dur": 0.1}])
             assert not host.get("film", {}).get("dots")
             assert not host.get("film", {}).get("glow")
             assert not host.get("film", {}).get("lines")
             assert not host.get("film", {}).get("sprites")
             assert not host.get("film", {}).get("boards")
+            assert not host.get("film", {}).get("venns")
             for sender, observer, y in [(camera, actors[1], 20), (actors[1], camera, 37)]:
                 bolt = {"from": [352, y], "to": [352, 38], "n": 3, "gap": 0.12, "flash": 0.4}
                 _, own = sender.play([{"setup": {"arc": bolt}, "dur": 0.45}])
@@ -403,6 +465,7 @@ def check(godot, coop, port):
             check_lines(camera)
             check_sprites(camera)
             check_boards(camera)
+            check_venns(camera)
             check_tags(camera)
             check_arc(camera)
             check_say_style(camera)
