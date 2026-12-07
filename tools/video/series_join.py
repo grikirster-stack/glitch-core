@@ -36,6 +36,12 @@ CARD_SECONDS = 2.0
 OUTRO_SAY = ("Вот и весь выпуск. Ставь лайк и подписывайся на канал Кирборг — "
              "впереди новые выпуски о том, как думает компьютер!")
 BANNED = ("урок", "класс", "учебник", "параграф", "школ", "экзамен")   # слова, которых нет в названии и описании
+# Слова, которые не оставляем в конце первой строки титра: предлог или союз читается вместе со следующим словом.
+HANGING = {"и", "а", "но", "в", "во", "на", "с", "со", "из", "к", "ко", "по", "о", "об", "у", "за", "от", "до",
+           "для", "без", "не", "что", "как", "или"}
+# Заголовок превью выпуска, когда название не делится на две строки близкой длины: пакет рисует короткую строку
+# крупнее, а ровный разрез оставляет в конце строки предлог («…ЛОГИКА, ИЗ»).
+THUMB_LINES = {3: ["ДА И НЕТ: ЛОГИКА", "ВНУТРИ КОМПЬЮТЕРА"]}
 
 
 def release_plan(number):
@@ -63,14 +69,24 @@ def missing_parts(keys, hook_key):
     return lost
 
 
-def two_lines(text, limit=26):
-    """Название в одну или две строки близкой длины (для титра и превью)."""
+def two_lines(text, limit=26, tidy=False):
+    """Название в одну или две строки близкой длины (для титра и превью).
+    tidy — не оставлять предлог или союз в конце первой строки: такой разрез считается хуже на 12 знаков."""
     words = text.split()
     if len(text) <= limit or len(words) < 2:
         return [text]
-    cuts = [(abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))), i) for i in range(1, len(words))]
-    cut = min(cuts)[1]
+
+    def cost(cut):
+        hanging = tidy and words[cut - 1].strip("«»,:;—").lower() in HANGING
+        return abs(len(" ".join(words[:cut])) - len(" ".join(words[cut:]))) + (12 if hanging else 0)
+
+    cut = min(range(1, len(words)), key=cost)
     return [" ".join(words[:cut]), " ".join(words[cut:])]
+
+
+def sentence(title):
+    """Название выпуска как предложение: за ним идёт следующее, поэтому без знака в конце оно получает точку."""
+    return title if title[-1] in "?!.…" else title + "."
 
 
 def question_card(video, index, count, question, tmp):
@@ -80,7 +96,7 @@ def question_card(video, index, count, question, tmp):
     card = ImageEnhance.Brightness(still.filter(ImageFilter.GaussianBlur(9))).enhance(0.5)
     draw = ImageDraw.Draw(card)
     YA.text_outlined(draw, (width / 2, height * 0.3), f"ЧАСТЬ {index} ИЗ {count}", 46, fill=YA.YELLOW, stroke=6, shadow=4)
-    lines = two_lines(question)
+    lines = two_lines(question, tidy=True)
     size = min(YA.fit_size(line, width - 200, 84, stroke=10) for line in lines)
     y = height * 0.48
     for line in lines:
@@ -99,10 +115,10 @@ def question_card(video, index, count, question, tmp):
 def release_md(number, title, plan, yt, timeline, tags, playlist, name):
     """youtube.md выпуска: название, описание с главами, теги, плейлист."""
     mmss = lambda s: "%d:%02d" % (int(s) // 60, int(s) % 60)  # noqa: E731
-    full = f"{title} Информатика с котиками, выпуск {number} | Мур-Глитч"
+    full = f"{sentence(title)} Информатика с котиками, выпуск {number} | Мур-Глитч"
     chapters = "\n".join(f"{t} {text}" for t, text in timeline["chapters"])
     questions = "\n".join(f"• {item['title']}" for item in plan)
-    about = (f"{title} В этом выпуске — {len(plan)} коротких историй из игры «Мур-Глитч»: котики Тим и Кир "
+    about = (f"{sentence(title)} В этом выпуске — {len(plan)} коротких историй из игры «Мур-Глитч»: котики Тим и Кир "
              f"разбираются, как устроен компьютер, на лампах, рычагах и лучах.\n\n{questions}")
     series = ENV.SERIES["informatics"]
     md = f"""# YouTube: {full}
@@ -251,7 +267,7 @@ def main(argv):
 
     # Превью: кадры двух серий (крючка и последней) с названием выпуска; заголовок — там же, где у серии.
     cats = [(pack["cats"][0], 0.10, 0.62, False), (pack["cats"][1], 0.90, 0.62, False)]
-    words = [line.upper() for line in two_lines(title)]
+    words = THUMB_LINES.get(args.release) or [line.upper() for line in two_lines(title)]
     for letter, key in (("a", hook_key), ("b", keys[-1] if keys[-1] != hook_key else keys[0])):
         source = EP.EPISODES[key].PACK
         # Кадр превью серии уже выбран её пакетом; нет его — берём кадр из середины ролика.
