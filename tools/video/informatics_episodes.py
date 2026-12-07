@@ -4880,3 +4880,297 @@ class I26:
 
 
 EP.EPISODES["i26"] = I26
+
+
+# ------------------------------------------------------------------ I28. МАССИВ
+class I28:
+    """Как хранить сто чисел под одним именем: массив «грибы» — семь сундуков подряд, по одному на день недели.
+    Кир находит сундук по номеру и ищет самый большой сбор: идёт по номерам и запоминает лучший. Потом склад —
+    три полки по четыре места: номеров два, полка и место. Сколько грибов лежит в сундуках, режиссёр читает
+    из игры (mprobe → items) и сверяет с репликами. Постановка: грибы по сундукам раскладывает режиссёр,
+    ряд сундуков сменяется складом за кадром (вырезано). Рисунок съёмки — табло массива над сундуками,
+    ярлыки с числом, номера под полом и на стойке склада, сетка на сто клеток."""
+
+    SERIES = "informatics"
+    TITLE = ("Как хранить сто чисел под одним именем?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ОДНО ИМЯ —", "СЕМЬ СУНДУКОВ!")
+    CENTER = 364.5                       # ряд сундуков 361–367, Кир в столбце 360, Тим в столбце 368
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    FIRST = 361                          # первый сундук ряда; семь сундуков стоят подряд
+    KIR_X, TIM_X = 360, 368
+    PICKED = [3, 5, 4, 9, 2, 7, 6]       # грибов по дням недели; самый большой сбор — в четвёртый день
+    # Табло массива: клетка шириной в сундук — ровно над своим сундуком. Над сеткой ещё строка номеров
+    # и название: они должны остаться ниже подписи крючка в одну строку.
+    TABLE = (361.0, 35.0)
+    RACK = 363                           # склад: места в столбцах 363–366, стойки — в 362 и 367
+    SHELVES = (37, 39, 41)               # ряды сундуков на полках, сверху вниз: полка 1, 2 и 3
+    STORE = [[2, 6, 1, 4], [5, 3, 8, 7], [9, 2, 6, 3]]   # грибов на складе: полка, место
+    PICK = (2, 3)                        # «полка два, место три»
+    GRID = (361.4, 32.5)                 # сетка на сто клеток — над складом
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, я неделю ходил за грибами! Семь дней — семь сундуков."),
+        "t01": ("t", "И у каждого своё имя? «Понедельник», «вторник»… Запутаешься!"),
+        "k02": ("k", "Имя у них одно — «грибы». А различаю я их по номеру."),
+        "n01": ("n", "Много значений под одним именем — это массив. Каждое значение находят по номеру."),
+        "t02": ("t", "Тогда скажи: сколько грибов в сундуке номер четыре?"),
+        "k03": ("k", "Номер четыре — девять грибов!"),
+        "t03": ("t", "А в номере два?"),
+        "k04": ("k", "Пять!"),
+        "n02": ("n", "Как найти самый большой сбор? Идём по номерам и запоминаем лучший. Первый — три. "
+                     "Второй — пять: больше. Третий — меньше. Четвёртый — девять: новый лучший! "
+                     "Пятый, шестой, седьмой — меньше. Ответ — номер четыре."),
+        "t04": ("t", "Четвёртый день — четверг. Славно ты тогда погулял!"),
+        "n03": ("n", "А если сундуки стоят на полках, одного номера мало. Нужны два: номер полки и номер места."),
+        "n04": ("n", "Полка два, место три — здесь восемь грибов."),
+        "k06": ("k", "Два номера — и любой сундук найдётся!"),
+        "n05": ("n", "Десять полок по десять мест — это уже сто сундуков. А имя у них всё равно одно."),
+        "n06": ("n", "Запомни. Массив — это много значений под одним именем. Каждое находят по номеру, "
+                     "а в таблице номеров два: строка и столбец."),
+    }
+    # Между рядом сундуков и складом площадку перестраивает режиссёр — этот кусок вырезан.
+    CUT = [("старт", 0, "перестройка", 0, {"hold": 2.5}), ("склад", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Семь сундуков — одно имя"), ("номер", "Сундук по номеру"),
+                ("поиск", "Самый большой сбор"), ("склад", "Полка и место: два номера"), ("вывод", "Что запомнить")]
+    HOOK = ("номер", 30, 135)            # Тим называет номер, Кир бежит к четвёртому сундуку
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("много значений", "badge:ИМЯ", "МАССИВ: ОДНО ИМЯ", "", 0, (255, 255, 255)),
+            ("находят по номеру", "badge:№", "ИЩЕМ ПО НОМЕРУ", "", 0, (255, 255, 255)),
+            ("номеров два", "badge:2", "ТАБЛИЦА: ДВА НОМЕРА", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ОДНО ИМЯ —", "СЕМЬ СУНДУКОВ!"],
+        # Табло массива стоит у верха кадра: у широкого крючка подпись в одну строку и кадр без обрезки.
+        "hook_text_wide": ["ОДНО ИМЯ — СЕМЬ СУНДУКОВ!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Семь сундуков — и у всех одно имя! Как найти нужный?",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "МАССИВ — ОДНО ИМЯ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, что такое массив. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ОДНО ИМЯ —", "СЕМЬ СУНДУКОВ!"], "b": ["ПОЛКА ДВА,", "МЕСТО ТРИ!"],
+                   "sticker": "МАССИВ", "sticker_a": (0.5, 0.455), "sticker_b": (0.77, 0.5),
+                   "sticker_shorts": (0.5, 0.66), "lines_y_b": 0.13},
+        # Превью без табло: A — ряд сундуков с номерами под полом; B — склад целиком, найденный сундук с ярлыком.
+        # Кадр B почти без увеличения и с заголовком повыше: под двумя строками должна уместиться верхняя полка.
+        "thumb_a_at": ("имя", 0.9), "thumb_a_crop": (640, 461, 1.4),
+        "thumb_b_at": ("место", 0.9), "thumb_b_crop": (640, 387, 1.08),
+        "yt_title": "Как хранить сто чисел под одним именем? Массив | Мур-Глитч",
+        "yt_alt": ["Одно имя — семь сундуков: что такое массив",
+                   "Полка два, место три: как устроена таблица"],
+        "yt_about": [
+            "Кир неделю ходил за грибами и каждый день складывал их в новый сундук. Семь сундуков — и у всех одно "
+            "имя, «грибы»: различают их по номеру. Так устроен массив. Тим и Кир в игре «Мур-Глитч» находят сундук "
+            "по номеру, ищут самый большой сбор за неделю и строят склад, где номеров уже два: номер полки "
+            "и номер места.",
+            "Сундуки в ролике настоящие, и числа взяты из игры: сколько грибов лежит в сундуке, мы читаем "
+            "из самого сундука. Грибы по сундукам раскладываем мы, за кадром. Табло, ярлыки и номера "
+            "мы нарисовали.",
+        ],
+        "yt_remember": ["массив — много значений под одним именем;",
+                        "каждое значение находят по номеру;",
+                        "чтобы найти самое большое, идут по номерам и запоминают лучшее;",
+                        "в таблице номеров два: строка и столбец."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "массив", "что такое массив",
+                    "таблица", "номер элемента", "поиск наибольшего", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #массив",
+        "yt_home": "Попробуй дома: запиши в ряд, сколько страниц ты читал в каждый день недели. Найди самое большое "
+                   "число способом из ролика: иди по порядку и запоминай лучшее. А теперь так же найди самое "
+                   "маленькое!",
+        "yt_shorts": "Одно имя — семь сундуков! Что такое массив",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        FIRST, RACK = cls.FIRST, cls.RACK
+        row = [FIRST + index for index in range(7)]
+        mushroom = I["MUSHROOM"]
+        gold, plain = "#FFD86E", "#FFFFFF"
+        scene = {"held": [], "labels": []}
+
+        def read():
+            """Сколько грибов лежит в каждом сундуке ряда на самом деле."""
+            found = EP.machines(tim, [row[0], G, row[-1], G])
+            scene["held"] = [int(((found.get((x, G)) or {}).get("items") or {}).get(str(mushroom), 0)) for x in row]
+            return scene["held"]
+
+        def tags(hide=None, best=None, lifted=None):
+            """Ярлыки над сундуками и подписи под полом. Ярлык сундука, перед которым стоит Кир, убран: он
+            закрывал бы мордочку. Лучший — жёлтый; поднятый ярлык висит над головой Кира."""
+            over = []
+            for index, x in enumerate(row):
+                if index == hide:
+                    continue
+                over.append({"at": [x + 0.5, G - 1.1 if index == lifted else G], "items": [mushroom],
+                             "count": scene["held"][index], "color": gold if index == best else plain})
+            return over + scene["labels"]
+
+        def at_chest(index, best=None):
+            """Кир идёт к сундуку с этим номером: столбец табло подсвечен, лучший сундук в рамке."""
+            kir.soft([{"goto": [row[index], G], "max": 5}, {"face": 1}])
+            board = {"id": "m", "col": index}
+            if best is not None:
+                board["mark"] = [[0, best]]
+            tim.act([{"setup": {"board": [board], "tags": tags(hide=index, best=best)}, "dur": 0}])
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(cls.KIR_X)]}}, {"wait": 0.3},
+                 {"setup": {"build": [[x, G, "Chest"] for x in row]}},
+                 {"setup": {"stock": [[x, G, mushroom, count] for x, count in zip(row, cls.PICKED)]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": -1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        start = list(read())
+        S.note("старт: грибов в сундуках", start)
+        if start != cls.PICKED:
+            raise RuntimeError(f"в сундуках {start}, а по сценарию {cls.PICKED}")
+        ack = tim.act([{"setup": {"tags": tags()}, "dur": 0}, {"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Семь сундуков — одно имя. Имя и номера встают под полом по словам Кира.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+        name = [{"at": [FIRST - 0.8, 42.75], "text": "грибы", "color": gold}]
+        numbers = [{"at": [x + 0.5, 42.75], "text": str(index + 1), "color": gold} for index, x in enumerate(row)]
+        scene["labels"] = name
+        named = {"tags": tags()}
+        scene["labels"] = name + numbers
+        numbered = {"tags": tags()}
+        S.say(tim, "k02", pause=0.0, mid=[(at_phrase(S, "k02", "«грибы»", -0.3), named, 0),
+                                          (at_phrase(S, "k02", "по номеру", -0.3), numbered, 0)])
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "имя", ack)                  # кадр превью A — через 0,9 с: ряд сундуков, имя и номера, табло нет
+        tim.act([{"wait": 1.3}])
+        table = {"board": [{"id": "m", "at": list(cls.TABLE), "cell": [16, 12], "font": 9, "title": "массив «грибы»",
+                            "head": [str(index + 1) for index in range(7)], "cells": [list(start)], "grow": 0.3}]}
+        S.say(tim, "n01", pause=0.3, mid=[(at_phrase(S, "n01", "это массив"), table, 0)])
+
+        # 2. Сундук по номеру: что лежит, Кир «читает» в сундуке, а режиссёр — в игре.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "номер", ack)
+        S.say(tim, "t02", pause=0.1)
+        at_chest(3)
+        if read()[3] != 9:
+            raise RuntimeError(f"в четвёртом сундуке {scene['held'][3]} грибов, а в реплике девять")
+        S.say(tim, "k03", pause=0.3)
+        S.say(tim, "t03", pause=0.1)
+        at_chest(1)
+        if scene["held"][1] != 5:
+            raise RuntimeError(f"во втором сундуке {scene['held'][1]} грибов, а в реплике пять")
+        S.say(tim, "k04", pause=0.4)
+
+        # 3. Самый большой сбор: Кир идёт по номерам под слова рассказчицы, лучший сундук — в рамке и жёлтый.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "поиск", ack)
+        begin = S.say(tim, "n02", pause=0.0, block=False)["start_frame"]
+
+        def until(second):
+            """Дождаться секунды реплики: остаток добирается по кадрам игры."""
+            now = tim.act([{"wait": 0.05}])["end_frame"]
+            rest = second - (now - begin) / 30.0
+            if rest > 0.03:
+                tim.act([{"wait": rest}])
+
+        best = None
+        for index, word in enumerate(("Первый", "Второй", "Третий", "Четвёртый", "Пятый", "шестой", "седьмой")):
+            until(at_phrase(S, "n02", word) - 0.45)
+            if best is None or scene["held"][index] > scene["held"][best]:
+                best = index
+            at_chest(index, best=best)
+        S.note("поиск: лучший сундук номер", best + 1, "в нём", scene["held"][best])
+        if best != 3:
+            raise RuntimeError(f"самый большой сбор в сундуке {best + 1}, а в реплике — в четвёртом")
+        # Ответ: Кир возвращается к лучшему сундуку и поднимает его ярлык над головой.
+        until(at_phrase(S, "n02", "Ответ") - 0.6)
+        kir.soft([{"goto": [row[best], G], "max": 5}, {"face": 1}])
+        tim.act([{"setup": {"board": [{"id": "m", "col": best, "mark": [[0, best]]}],
+                            "tags": tags(best=best, lifted=best)}, "dur": 0}])
+        until(S.dur["n02"] + 0.4)
+        # Облачко Тима закрыло бы поднятый ярлык: Кир возвращается на своё место, ярлык — на сундук.
+        EP.both(lambda: kir.soft([{"goto": [cls.KIR_X, G], "max": 6}, {"face": 1}]),
+                lambda: tim.act([{"wait": 0.25}, {"setup": {"tags": tags(best=best)}, "dur": 0}]))
+        tim.act([{"wait": 0.2}])
+        S.say(tim, "t04", pause=0.4)
+
+        # Перестройка (вырезано): ряд сундуков убран, на его месте склад — три полки по четыре места.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "перестройка", ack)
+        tim.act([{"setup": {"tags": [], "board": False}, "dur": 0}])
+        kir.soft([{"goto": [cls.KIR_X, G], "max": 8}, {"face": 1}])
+        log = T["LOG"]
+        posts = [[x, y, log] for x in (RACK - 1, RACK + 4) for y in range(cls.SHELVES[0], G + 1)]
+        boards = [[x, y + 1, log] for x in range(RACK, RACK + 4) for y in cls.SHELVES[:-1]]
+        places = [(RACK + place, shelf_row, count) for shelf_row, line in zip(cls.SHELVES, cls.STORE)
+                  for place, count in enumerate(line)]
+        tim.act([{"setup": {"unstock": [[x, G, mushroom, 0] for x in row]}},
+                 {"setup": {"unbuild": [[x, G] for x in row]}}, {"wait": 0.2},
+                 {"setup": {"set": posts + boards, "sheath": [RACK, cls.SHELVES[0], RACK + 3, G, 1]}}, {"wait": 0.2},
+                 {"setup": {"build": [[x, y, "Chest"] for x, y, _count in places]}},
+                 {"setup": {"stock": [[x, y, mushroom, count] for x, y, count in places]}}, {"wait": 0.5}])
+        found = EP.machines(tim, [RACK, cls.SHELVES[0], RACK + 3, G])
+        stored = [[int(((found.get((RACK + place, shelf_row)) or {}).get("items") or {}).get(str(mushroom), 0))
+                   for place in range(4)] for shelf_row in cls.SHELVES]
+        S.note("склад: грибов по полкам", stored, "Кир в столбце", int(kir.status()["player"]["pos"][0] // 16))
+        if stored != cls.STORE:
+            raise RuntimeError(f"на складе {stored}, а по сценарию {cls.STORE}")
+        shelf, place = cls.PICK
+        value = stored[shelf - 1][place - 1]
+        if value != 8:
+            raise RuntimeError(f"на полке {shelf}, месте {place} лежит {value} грибов, а в реплике восемь")
+
+        def rack_tags(shelves=False, places=False, pick_shelf=False, pick_place=False):
+            """Подписи склада: имя под полом, номера полок на стойке, номера мест под полом, ярлык найденного."""
+            out = [{"at": [RACK - 1.6, 42.75], "text": "склад", "color": gold}]
+            if shelves:
+                out += [{"at": [RACK - 0.5, shelf_row + 0.75], "text": str(number),
+                         "color": gold if pick_shelf and number == shelf else plain}
+                        for number, shelf_row in enumerate(cls.SHELVES, start=1)]
+            if places:
+                out += [{"at": [RACK + number - 0.5, 42.75], "text": str(number),
+                         "color": gold if pick_place and number == place else plain} for number in range(1, 5)]
+            if pick_place:
+                out.append({"at": [RACK + place - 0.5, cls.SHELVES[shelf - 1]], "items": [mushroom], "count": value,
+                            "color": gold})
+            return {"tags": out}
+
+        ack = tim.act([{"setup": rack_tags(), "dur": 0}, {"wait": 0.8}])
+        S.mark(tim, "склад", ack)
+
+        # 4. Склад: номеров два — полка и место.
+        S.say(tim, "n03", pause=0.3, mid=[(at_phrase(S, "n03", "номер полки"), rack_tags(shelves=True), 0),
+                                          (at_phrase(S, "n03", "номер места"), rack_tags(True, True), 0)])
+        S.say(tim, "n04", pause=0.0, mid=[(at_phrase(S, "n04", "Полка два"), rack_tags(True, True, True), 0),
+                                          (at_phrase(S, "n04", "место три"), rack_tags(True, True, True, True), 0)])
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "место", ack)                # кадр превью B — через 0,9 с: склад, найденный сундук с ярлыком
+        tim.act([{"wait": 1.3}])
+        S.say(tim, "k06", pause=0.3)
+        hundred = {"board": [{"id": "h", "at": list(cls.GRID), "cell": [10, 7],
+                              "cells": [[""] * 10 for _line in range(10)], "mark": [[shelf - 1, place - 1]],
+                              "grow": 0.6}]}
+        S.say(tim, "n05", pause=0.5, mid=[(at_phrase(S, "n05", "сто сундуков", -0.6), hundred, 0)])
+
+        # 5. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i28"] = I28
