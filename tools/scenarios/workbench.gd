@@ -9,7 +9,8 @@ extends ScenarioBase
 ##    сундук полон;
 ##  * два верстака у одного сундука работают цепочкой: руда → слитки → зеркало;
 ##  * снятый посреди работы верстак и выход из игры припасы не съедают;
-##  * доска хозяйства: «делает: стекло», нехватка — «?»; подсказки не длиннее плашки;
+##  * доска хозяйства: «делает: стекло», нехватка — «?», и он не гаснет, когда мастер ушёл на
+##    другое место; подсказки не длиннее плашки;
 ##  * сохранение и запись сети.
 
 var _row: int = 0
@@ -317,6 +318,41 @@ func _board_and_hints() -> void:
 	bench.missing = IDs.I.NONE
 	bench.moved = 2
 	ok("клавиша «E» рисуется над табличкой образца", bench.mark_lift() > 0.0)
+	# Мастер ушёл туда, где есть дело (у хозяина есть ещё работник — у второго верстака): место
+	# свободно, а припасов по-прежнему нет. Затор остаётся на доске, «?» не гаснет.
+	var second: WorkBench = _place("Bench", 6) as WorkBench
+	second.hire(player, 3)
+	second.set_process(false)
+	var master: int = bench.worker
+	var state0: int = bench.state
+	bench.worker = 0
+	bench.state = Workplace.St.EMPTY
+	bench.missing = IDs.I.SAND
+	row = _row_of("Верстак")
+	ok("мастер ушёл на другое место — нехватка припаса остаётся на доске с «?»", second.worker > 0
+			and int(row.get("mark", -1)) == FarmBoard.Mark.ASK
+			and String(row.get("text", "")) == "образец — стекло: не хватает — песок"
+			and int(FarmBoard.build(player)["asks"]) >= 1, str(row))
+	bench.missing = IDs.I.NONE
+	row = _row_of("Верстак")
+	ok("припасы есть — свободный верстак ждёт работника без «?»", int(row.get("mark", -1)) == FarmBoard.Mark.IDLE
+			and String(row.get("text", "")) == "образец — стекло; работник придёт сам", str(row))
+	# Работников у хозяина нет вовсе: стоять некому, «?» не нужен — верстак ждёт котика-ниндзя.
+	var helper: int = second.worker
+	var state1: int = second.state
+	second.worker = 0
+	second.state = Workplace.St.EMPTY
+	bench.missing = IDs.I.SAND
+	row = _row_of("Верстак")
+	ok("работников нет вовсе — без «?»: верстак ждёт котика-ниндзя", int(row.get("mark", -1)) == FarmBoard.Mark.IDLE
+			and String(row.get("text", "")) == "образец — стекло; ждёт котика-ниндзя", str(row))
+	ok("у второго верстака был работник хозяина", helper > 0 and state1 != Workplace.St.EMPTY)
+	World.machines.erase(second.cell)
+	second.queue_free()
+	Game.workers_waiting.erase(_uid)
+	bench.worker = master
+	bench.state = state0
+	bench.missing = IDs.I.NONE
 	bench.set_process(true)
 
 
