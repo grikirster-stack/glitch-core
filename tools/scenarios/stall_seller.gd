@@ -7,8 +7,8 @@ extends ScenarioBase
 ##  * работник занят делом — покупатель берёт из сундука сам, как раньше;
 ##  * появилось дело на прежнем месте — продавец уходит туда; прилавок без него работает;
 ##  * хозяин далеко: с работником прилавок открыт, приходит только тот, чей заказ есть в
-##    сундуке; заказа нет — терпение стоит, никто не уходит обиженным; ночью (работники
-##    спят) без хозяина прилавок закрыт;
+##    сундуке, — и не обязательно первый по плану; заказа нет — терпение стоит, никто не
+##    уходит обиженным; ночью (работники спят) без хозяина прилавок закрыт;
 ##  * расколдованный котик остаётся и у прилавка; снял прилавок — продавец переходит на
 ##    свободное место или ждёт новое; новый прилавок берёт ждущего;
 ##  * выручку продавец кладёт в копилку рядом (полная лишнего не берёт); покупатель взял сам
@@ -253,8 +253,24 @@ func _owner_far() -> void:
 			and chest_count(chest, int(next[0])) == 0 and int(_farm()["hearts"]) == hearts0 + 1,
 			"сердечек %d" % int(_farm()["hearts"]))
 	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
-	# Покупатель уже ждёт, а товар из сундука забрали: терпение стоит, никто не обижен.
+	# В сундуке — заказ не следующего по плану, а того, кто за ним: приходит он. Раньше первый
+	# по плану без товара держал за собой всех, и прилавок с продавцом простаивал.
 	var plan: Array = _farm()["plan"]
+	var k: int = int(_farm()["came"])
+	plan[k] = [IDs.I.FLOWER, 6, 1]
+	plan[k + 1] = [IDs.I.COAL, 5, 1]
+	Workplace.stow(chest, IDs.I.COAL, 5)
+	stall._next_t = 0.05
+	var jumped: bool = await wait_until(func() -> bool: return int(_farm()["came"]) > k, 3.0)
+	stall._next_t = 999.0
+	var q: Dictionary = stall.queue[stall.queue.size() - 1] if not stall.queue.is_empty() else {}
+	var given: bool = not q.is_empty() and await wait_until(func() -> bool: return int(q["st"]) == Stall.Cs.HAPPY,
+			Balance.STALL_ARRIVE + Balance.STALL_SELLER_SERVE + 3.0)
+	ok("в сундуке заказ не первого по плану: приходит тот, чей товар есть, продавец отдаёт — план не стоит",
+			jumped and given and int(q.get("id", 0)) == IDs.I.COAL and chest_count(chest, IDs.I.COAL) == 0
+			and int((plan[k] as Array)[0]) == IDs.I.COAL and int((plan[k + 1] as Array)[0]) == IDs.I.FLOWER, str(plan))
+	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
+	# Покупатель уже ждёт, а товар из сундука забрали: терпение стоит, никто не обижен.
 	c = stall._arrive(int(plan[0][0]), int(plan[0][1]), int(plan[0][2]))
 	await wait_until(func() -> bool: return int(c["st"]) == Stall.Cs.WAIT, Balance.STALL_ARRIVE + 1.0)
 	await wait(0.7)

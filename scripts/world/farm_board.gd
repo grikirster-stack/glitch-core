@@ -274,6 +274,11 @@ static func _stall(s: Stall) -> Dictionary:
 	elif s.why == Stall.Why.FAR:
 		text = "прилавок закрыт: ты далеко, покупатели подождут"
 		mark = Mark.IDLE
+	elif s.waits_owner:
+		# Товара оставшихся покупателей в сундуках нет: без хозяина у прилавка они не приходят.
+		var rest: String = Farm.rest_text(s.owner_uid)
+		text = "ждут тебя у прилавка: %s" % rest if rest != "" else "ждут тебя у прилавка: их товара в сундуках нет"
+		mark = Mark.IDLE
 	elif not s.has_chest:
 		text = "поставь рядом сундук с товаром — будут брать сами"
 		mark = Mark.ASK
