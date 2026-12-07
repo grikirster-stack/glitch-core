@@ -188,7 +188,7 @@ func hint() -> String:
 		return "[E] — занять прокат: он ничей"
 	var id: int = gear()
 	var cost: String = "бесплатно" if mine(Game.player) else "за %s" % fish(price(id), true)
-	return "[E] — взять %s %s · ПКМ — выбрать" % [DB.item_name(id).to_lower(), cost]
+	return "[E] — %s %s · ПКМ — выбрать" % [DB.item_name(id).to_lower(), cost]
 
 
 ## Телефон: выбрать — тап по прокату в режиме стройки (как поворот), взять — кнопка [E].

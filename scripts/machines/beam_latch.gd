@@ -105,8 +105,7 @@ func interact(_p) -> void:
 
 
 func logic_hint() -> String:
-	return "Защёлка %s: импульс луча переключает · [E] — %s" % [
-			"включена (светит дальше)" if on else "выключена", "выключить" if on else "включить"]
+	return "Защёлка включена: светит · [E] — выключить" if on else "Защёлка выключена · [E] — включить"
 
 
 func _draw() -> void:

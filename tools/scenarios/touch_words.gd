@@ -43,7 +43,7 @@ func run() -> void:
 	ok("телефон: в сообщениях ленты нет слов клавиатуры и мыши", left.is_empty(), "; ".join(left))
 	var plates: Array = []
 	for hint in ["W / S — лезть по лесенке", HUD.HINT_LIANA, HUD.HINT_SWIM, HUD.HINT_RIDE,
-			"Канат готов: повесь гондолу — ПКМ ею у опоры"]:
+			Pylon.HINT_NO_CABIN]:
 		var plate: String = hud._touch_hint(String(hint))
 		if plate == "" or _desktop_in(plate) != "":
 			plates.append("«%s» → «%s»" % [hint, plate])

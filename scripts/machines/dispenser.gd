@@ -179,13 +179,19 @@ func waiting() -> bool:
 
 
 func logic_hint() -> String:
-	var tail: String = ""
-	if _empty:
-		tail = " (сундук пуст)"
-	elif waiting():
-		tail = " (ждёт, пока заберут)" if _wait_id == IDs.I.NONE \
-				else " (ждёт, пока заберут: %s)" % DB.item_name(_wait_id).to_lower()
-	return "Раздатчик: луч зажёгся — предмет из сундука рядом летит вперёд · ПКМ или [E] — повернуть" + tail
+	return hint_for(_empty, waiting(), _wait_id)
+
+
+## Подсказка раздатчика по его состоянию. Плашка ПК вмещает около 45 знаков вместе с
+## « · [X] — забрать»: прежняя строка (88 знаков) обрывалась на «летит вп…», и ни «повернуть»,
+## ни «сундук пуст», ни «ждёт» до игрока не доходили. Состояние — первым.
+static func hint_for(empty: bool, waits: bool, wait_id: int) -> String:
+	if empty:
+		return "Сундук рядом пуст · [E] — повернуть носик"
+	if waits:
+		# Не «забери»: следом в плашке идёт «[X] — забрать» — это уже про сам раздатчик.
+		return "Раздатчик ждёт: %s у носика" % ("выданное" if wait_id == IDs.I.NONE else DB.item_name(wait_id).to_lower())
+	return "Бросает вещь по лучу · [E] — повернуть носик"
 
 
 func net_state() -> PackedByteArray:

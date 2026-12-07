@@ -226,7 +226,7 @@ const TOUCH_NOTE_WORDS: Array = [
 ## То же для нижней плашки — подсказки, которые собирают сами постройки и домики.
 const TOUCH_HINT_WORDS: Array = [
 	["W / S — лезть по лесенке", "Джойстик вверх и вниз — лезть по лесенке"],
-	["повесь гондолу — ПКМ ею у опоры", "тапни гондолой по опоре"],
+	["ПКМ гондолой у опоры — повесить", "тапни гондолой по опоре"],
 ]
 
 const INTRO_LINES: Array = [
@@ -293,7 +293,8 @@ const HINT_GRAVE: String = "[E] — прочитать: могилка %s"
 const HINT_GRAVE_FLOWER: String = "[E] — положить цветок: %s"
 const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"
 const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"
-const HINT_GIANT_ANGRY: String = "Большой Мур сердится! Возьми в руку вишню, яблоко или кокос — и E"
+## Коротко: прежняя строка («…Возьми в руку вишню, яблоко или кокос — и E») в плашку не входила.
+const HINT_GIANT_ANGRY: String = "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"
 ## Дикий червь рядом, лакомство в лапе (docs/worms.md): сколько сердечек уже есть.
 const HINT_WORM_FEED: String = "[E] — угостить червя: сердечек %d из %d"
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
@@ -314,7 +315,7 @@ const HINT_GROWING: String = "%s растёт: %d %%"
 const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"
 const HINT_EAT: String = "ПКМ — съесть"
 ## Горнолыжный курорт (docs/ski.md).
-const HINT_SHAPE: String = "ПКМ — слепить из снега: горка вверх вправо → влево → полублок → блок"
+const HINT_SHAPE: String = "ПКМ — лепить снег: горка вправо → влево → полублок → блок"
 const HINT_SHAPE_SNOW: String = "Шейпер лепит снег: наведи на снежный блок или снег"
 const HINT_RIDE: String = "Катись с горки! A / D — толкаться · S — тормоз"
 const HINT_RIDE_SNOW: String = "Санки, лыжи и доска едут по снегу — найди снежную горку"
@@ -986,10 +987,13 @@ func _compute_hint(_pos: Vector2) -> String:
 	if kind == player.ET_BURNER:
 		return _pickup_or(burner_hint(tg["node"]), tg["node"])
 	if kind == player.ET_LOGIC:
-		# Телефон: плашка — кнопка «Забрать», переключает кнопка [E]. ПК: что сделает E.
+		# Телефон: плашка — кнопка «Забрать», переключает кнопка [E]. ПК: что сделает E и
+		# как забрать — [X], как у остальных построек. Прежний хвост « · удерживать [E] —
+		# разобрать» (28 знаков из 59, что входят в плашку) оставлял подсказке половину строки:
+		# у огонька, раздатчика, заслонки она обрывалась на самом деле.
 		if UI.touch_on:
 			return _pickup_or(String(tg["node"].logic_hint()), tg["node"])
-		return String(tg["node"].logic_hint()) + _dismantle_tail(tg["node"])
+		return String(tg["node"].logic_hint()) + (HINT_PICKUP_TAIL if _can_show_pickup(tg["node"]) else "")
 	if kind == player.ET_ACCUMULATOR:
 		return _pickup_or(HINT_ACCUMULATOR + _dismantle_tail(tg["node"]), tg["node"])
 	if kind == player.ET_SIREN:

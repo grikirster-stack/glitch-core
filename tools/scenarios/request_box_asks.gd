@@ -35,7 +35,7 @@ func run() -> void:
 	var n: int = WormPets.CARGO.size()
 	ok("новый ящик носит уголь: в наборе один груз", box.wanted() == IDs.I.COAL and box.ask_count() == 1 and box.asked(0)
 			and box.ask_ids() == [IDs.I.COAL])
-	ok("подсказка у ящика зовёт выбрать груз в окне", box.chest_hint() == "[E] — открыть, выбрать груз · уголь"
+	ok("подсказка у ящика зовёт выбрать груз в окне", box.chest_hint() == "[E] — выбрать груз · уголь"
 			and box.touch_hint().contains("выбери груз в окне"), box.chest_hint())
 
 	# Окно ящика: ряд «что носить» под ячейками.
@@ -85,7 +85,7 @@ func run() -> void:
 			and chest_count(box, IDs.I.COAL) == burrow.load_of(IDs.I.COAL, false)
 			and chest_count(box, IDs.I.COPPER_ORE) == 2 * burrow.load_of(IDs.I.COPPER_ORE, false), str(got))
 	ok("этикетка ящика — груз следующего рейса", box.wanted() == IDs.I.COAL, DB.item_name(box.wanted()))
-	ok("подсказка считает набор: «и ещё 1»", box.chest_hint() == "[E] — открыть, выбрать груз · уголь и ещё 1", box.chest_hint())
+	ok("подсказка считает набор: «и ещё 1»", box.chest_hint() == "[E] — выбрать груз · уголь и ещё 1", box.chest_hint())
 	# Набор: уголь и железная руда; зуба нет — червь носит то, что ему по зубам, и не встаёт.
 	box.asks = (1 << 0) | (1 << 5)
 	box.dir = 5
