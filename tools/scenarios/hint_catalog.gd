@@ -1,0 +1,108 @@
+class_name HintCatalog
+extends RefCounted
+## Что постройки говорят в плашке над хотбаром: каждая постройка в обычном состоянии и во
+## всех настройках. Один список на две проверки: hint_fit — строки целиком входят в плашку
+## ПК, phone_plate — на телефоне из них получается понятный хвост кнопки «Забрать».
+
+## Все виды построек (MachineBase.create): новый вид — дописать сюда.
+const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "Collector", "Accumulator", "Siren",
+		"RainbowCore", "SporeBed", "Press", "Storage", "CatBed", "Ember", "ColorGlass", "Shutter", "Lever", "Button",
+		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
+		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
+		"Rod", "Barrel", "Mail", "Bench", "Guard"]
+
+
+## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
+## hero_uid — герой проверки: свой прокат бесплатный, чужой — за рыбки.
+static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
+	var out: Array = []
+	if m.has_method("logic_hint"):
+		out.append(String(m.call("logic_hint")))
+	match kind:
+		"Shutter":
+			for mode in [Shutter.MODE_YES, Shutter.MODE_NOT]:
+				m.set("mode", mode)
+				out.append(m.logic_hint())
+		"Piano":
+			for d in MeowPiano.NOTES.size():
+				m.dir = d
+				out.append(m.logic_hint())
+		"Latch", "Lever", "Plate":
+			for on in [false, true]:
+				m.set("on", on)
+				out.append(m.logic_hint())
+		"Delay":
+			for d in Balance.DELAY_TICKS.size():
+				m.dir = d
+				out.append(m.logic_hint())
+		"Blinker":
+			for d in Balance.BLINK_TICKS.size():
+				m.dir = d
+				out.append(m.logic_hint())
+		"Neuron":
+			for on in [false, true]:
+				m.set("firing", on)
+				out.append(m.logic_hint())
+		"Sensor":
+			for d in BeamSensor.MODES.size():
+				m.dir = d
+				out.append(m.logic_hint())
+		"SignalLamp":
+			for c in [0, Beams.W]:
+				m.set("lit_color", c)
+				out.append(m.logic_hint())
+		"ColorGlass":
+			for c in range(1, Beams.NAME.size()):
+				m.set("filter", c)
+				out.append(m.logic_hint())
+		"Ember":
+			for c in Ember.COLORS:
+				for coal in [0, Balance.EMBER_FUEL_MAX]:
+					for sun in [false, true]:
+						for paw in [false, true]:
+							out.append(Ember.hint_for(int(c), coal, sun, paw))
+		"Dispenser":
+			out.append(Dispenser.hint_for(true, false, IDs.I.NONE))
+			out.append(Dispenser.hint_for(false, true, IDs.I.NONE))
+			for id in DB.item_defs.keys():
+				out.append(Dispenser.hint_for(false, true, int(id)))
+		"Pylon":
+			out.append_array([Pylon.HINT_CABLE, Pylon.HINT_BARE, Pylon.HINT_NO_CABIN, Pylon.HINT_CALL, Pylon.HINT_CALL_LIT])
+		"RequestBox":
+			# Один груз, все грузы разом (« и ещё 6») и груз, на который червю нужно снаряжение.
+			var box: RequestBox = m as RequestBox
+			var all: int = (1 << WormPets.CARGO.size()) - 1
+			for i in WormPets.CARGO.size():
+				for asks in [1 << i, all]:
+					box.asks = asks
+					box.dir = i
+					out.append(box.chest_hint())
+		"SkiRental":
+			# Свой прокат (бесплатно) и чужой (за рыбки): каждая вещь с витрины.
+			var rental: SkiRental = m as SkiRental
+			for d in SkiRental.GEAR.size():
+				rental.dir = d
+				for uid in [hero_uid, 987654]:
+					rental.owner_uid = uid
+					out.append(rental.hint())
+		"WormBurrow":
+			var burrow: WormBurrow = m as WormBurrow
+			burrow.has_worm = true
+			burrow.trips = 999
+			for i in WormPets.NAMES.size():
+				burrow.name_i = i
+				for st in [WormBurrow.St.AWAY, WormBurrow.St.SLEEP, WormBurrow.St.HOME]:
+					burrow.state = int(st)
+					burrow.progress = 0.0
+					out.append(burrow.logic_hint())
+				for why in [WormBurrow.Why.NONE, WormBurrow.Why.NO_FEEDER, WormBurrow.Why.NO_BOX, WormBurrow.Why.BOX_FULL]:
+					out.append(WormBurrow.wait_hint(burrow.worm_name(), int(why), 1))
+				for layer in [1, 2]:
+					out.append(WormBurrow.wait_hint(burrow.worm_name(), WormBurrow.Why.NO_GEAR, layer))
+			for layer in [1, 2]:
+				out.append(WormBurrow.gear_hint(int(WormPets.GEAR_ITEMS[layer])))
+			for i in WormPets.DECOR.size():
+				out.append(WormBurrow.decor_hint(i))
+			burrow.owner_uid = 987654
+			out.append(burrow.logic_hint())
+	return out

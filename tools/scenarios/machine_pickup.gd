@@ -512,7 +512,9 @@ func _touch_chest() -> void:
 		# Опустошили: плашка — кнопка «Забрать» с рамкой и значком, тап по ней забирает.
 		for s in chest.slots:
 			s.take(s.count)
-		var want: String = HUD.TOUCH_CHEST_PICKUP if kind == "Chest" else "Забрать: " + title
+		# Ящик запроса: кнопка «Забрать» и хвостом — что делает [E] и какой груз выбран.
+		var want: String = HUD.TOUCH_CHEST_PICKUP if kind == "Chest" \
+				else "Забрать: %s · %s" % [title, HUD.touch_tail(String(chest.call("chest_hint")))]
 		ok("%s пуст: плашка — «%s»" % [title, want], await wait_until(func() -> bool:
 			return hud._plate_text() == want, 2.0), "«%s»" % hud._plate_text())
 		await wait(0.1)

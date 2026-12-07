@@ -841,6 +841,7 @@ func _write_status() -> Dictionary:
 		# и строка под карточкой. Прохождение «глазами игрока» читает слова игры, а не код.
 		st["hud"] = {
 			"plate": str(hud.call("plate_text")) if hud.has_method("plate_text") else "",
+			"plate_shown": str(hud.call("plate_shown")) if hud.has_method("plate_shown") else "",
 			"hint": str(_raw(hud, "hint_text")),
 			"detail": str(_raw(hud, "tracker_detail")),
 		}

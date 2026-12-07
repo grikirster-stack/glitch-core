@@ -796,6 +796,12 @@ func _finger_down(index: int, pos: Vector2) -> bool:
 		_ghost_armed = false   # режим выбрал сам игрок
 		_fingers[index] = {"kind": "hotbar", "id": ""}
 		return true
+	# Палец чуть выше или ниже кнопки «Забрать», в зазоре у карточки цели или хотбара: это
+	# тоже она — строка в два миллиметра высотой, и мимо неё тап копал бы землю под героем.
+	if hud != null and hud.has_method("pickup_plate_near") and hud.pickup_plate_near(pos):
+		_fingers[index] = {"kind": "hud", "id": ""}
+		_pickup_from_plate()
+		return true
 	if _world_finger >= 0 and _pinch_a < 0 and _zoom() != null:
 		_pinch_start(index, pos)
 		return true
