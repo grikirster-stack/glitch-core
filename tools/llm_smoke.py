@@ -248,6 +248,43 @@ def check_boards(camera):
     assert frame(False, 0) == {}
 
 
+def check_codes(camera):
+    def frame(codes, duration):
+        setup = {} if codes is None else {"code": codes}
+        _, state = camera.play([{"setup": setup, "dur": duration}])
+        return state["film"]["codes"]
+
+    lines = ["var x: integer;", "begin", "  x := 5;", "  x := x + 1;", "  writeln(x)", "end."]
+    listing = frame([{"id": "prog", "at": [352, 30], "lang": "pascal", "lines": lines, "line": 3}], 0.1)["prog"]
+    assert listing["at"] == [352, 30] and listing["lines"] == lines and listing["lang"] == "pascal", listing
+    # Ширина — по самой длинной строке; первая полоса встаёт сразу на свою строку.
+    assert listing["cols"] == 15 and listing["shown"] == 6 and listing["line"] == 3 and listing["bar"] == 3, listing
+    assert listing["size"] == [81, 58] and not listing["screen_on"], listing
+    # Полоса переезжает на новую строку, а не прыгает: двенадцать строк в секунду.
+    listing = frame([{"id": "prog", "line": 5}], 0.1)["prog"]
+    assert listing["line"] == 5 and 3.9 <= listing["bar"] <= 4.5, listing
+    assert frame(None, 0.3)["prog"]["bar"] == 5
+    # Строка меняется на месте, листинг показан не целиком, ошибка помечена.
+    listing = frame([{"id": "prog", "set": [[4, "  x := x + 2;"]], "show": 4, "error": 4}], 0.1)["prog"]
+    assert listing["lines"][3] == "  x := x + 2;" and listing["shown"] == 4 and listing["error"] == 4, listing
+    # Экран: вывод печатается по буквам, 24 знака в секунду; ввод дописывается в ту же строку.
+    typing = {"id": "prog", "show": None, "error": 0, "screen": ["готово"], "type": "Сколько рыбок? "}
+    listing = frame([typing], 0.25)["prog"]
+    assert listing["screen"] == ["готово", "Сколько рыбок? "] and 5 <= listing["typed"] <= 7, listing
+    listing = frame([{"id": "prog", "cursor": True}], 0.6)["prog"]
+    assert listing["typed"] == 15 and listing["cursor"] and listing["shown"] == 6 and listing["error"] == 0, listing
+    listing = frame([{"id": "prog", "input": 7, "cursor": False}], 0.2)["prog"]
+    assert listing["screen"][1] == "Сколько рыбок? 7" and listing["typed"] == 16, listing
+    assert listing["inputs"] == [[1, 15]] and not listing["cursor"], listing
+    # Незнакомый язык — обычный текст; масштаб удваивает панель; второй листинг живёт сам по себе.
+    state = frame([{"id": "words", "at": [352, 36], "lang": "basic", "lines": ["шаг 1", "шаг 2"], "nums": True,
+                    "scale": 2}], 0.1)
+    assert state["words"]["lang"] == "plain" and state["words"]["size"] == [88, 44] and "prog" in state, state
+    assert state["words"]["scale"] == 2 and state["prog"]["scale"] == 1, state
+    assert set(frame([{"id": "prog", "remove": True}], 0.1)) == {"words"}
+    assert frame(False, 0) == {}
+
+
 def check_venns(camera):
     def frame(venns, duration):
         setup = {} if venns is None else {"venn": venns}
@@ -485,6 +522,7 @@ def check(godot, coop, port):
             check_lines(camera)
             check_sprites(camera)
             check_boards(camera)
+            check_codes(camera)
             check_venns(camera)
             check_tags(camera)
             check_arc(camera)

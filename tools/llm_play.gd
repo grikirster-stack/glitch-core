@@ -713,7 +713,8 @@ func _write_status() -> Dictionary:
 				"glow": _film_fx.call("glow_state"), "lines": _film_fx.call("lines_state"),
 				"sprites": _film_fx.call("sprites_state"), "arc": _film_fx.call("arc_state"),
 				"bubbles": _film_fx.call("bubbles_state"), "boards": _film_fx.call("boards_state"),
-				"tags": _film_fx.call("tags_state"), "venns": _film_fx.call("venns_state")}
+				"tags": _film_fx.call("tags_state"), "venns": _film_fx.call("venns_state"),
+				"codes": _film_fx.call("codes_state")}
 	if player != null and is_instance_valid(player):
 		var pos: Vector2 = player.global_position
 		st["life"] = {"deaths": _deaths, "last_death_cell": _death_cell,
@@ -2610,6 +2611,10 @@ func _setup(s: Dictionary) -> void:
 	if s.has("venn"):
 		# Круги множеств (film_fx, #613): [{id, at, r, gap, n, show, mode, regions, labels, title, …}] или false.
 		_film().set_venns(s["venn"])
+	if s.has("code"):
+		# Листинг программы (film_fx, #611): [{id, at, lang, lines, line, error, set, show, screen, type, input,
+		# cursor, …}] или false.
+		_film().set_codes(s["code"])
 	if s.has("arc"):
 		var source := get_multiplayer().get_unique_id()
 		var arc: Dictionary = _film().start_arc(s["arc"], source)
