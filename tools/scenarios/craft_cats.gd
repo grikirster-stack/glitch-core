@@ -9,9 +9,11 @@ extends ScenarioBase
 ##    подсказка значка — имя и сколько рецептов; рецепт из раздела делается кликом;
 ##  * подсветка рецепта из другого раздела (карточка «Сделай …») возвращает «Всё»; окно помнит
 ##    раздел, пока игра открыта;
-##  * пять экранов, с сундуком и без: значки в окне и не лежат на кнопках, ячейках и строках,
-##    подписи в рамках; на ПК и на телефоне лёжа строк в списке столько же, сколько без
-##    разделов; тап по значку выбирает раздел.
+##  * пять экранов, с сундуком и без: значки в окне и не лежат на кнопках, ячейках, строках и
+##    чужих подписях, свои подписи в рамках; на ПК и на телефоне лёжа строк в списке столько
+##    же, сколько без разделов, полоса над списком стоит ровно одну; тап выбирает раздел;
+##  * телефон лёжа с открытым сундуком: полоса встаёт, только пока списку остаётся две
+##    строки, — иначе в списке все рецепты, а раздел окно помнит.
 
 ## Холст и способ управления: [px холста, палец, подпись].
 const SCREENS: Array = [[Vector2(1280, 720), false, "монитор 16:9"], [Vector2(1280, 960), false, "монитор 4:3"],
@@ -216,20 +218,24 @@ func _screens() -> void:
 				panel.open(player)
 			panel.set_cat(CraftCats.ALL)
 			await _frame()
+			var plain: int = _plain_rows()
 			if panel.recipe_rows() == 0:
-				continue   # телефон лёжа, сундук открыт: под ним нет места и списку
+				# Телефон лёжа, сундук открыт: под ним нет места и списку. Разделы тут ни при чём.
+				if plain > 0:
+					fails.append("%s: разделы спрятали список (без них строк %d)" % [label, plain])
+				continue
 			seen += 1
 			var cats: Array = panel.cat_list()
 			if cats.size() != CraftCats.COUNT:
 				fails.append("%s: разделов %d" % [label, cats.size()])
 				continue
 			# Строки списка: на ПК и на телефоне лёжа (значки в шапке) их столько же, сколько
-			# без разделов; полоса над списком стоит не больше одной строки.
-			var lost: int = _plain_rows() - panel.recipe_rows()
+			# без разделов; полоса над списком стоит ровно одну строку.
+			var lost: int = plain - panel.recipe_rows()
 			var in_head: bool = panel._cats_in_head()
 			if in_head:
 				head += 1
-			if lost < 0 or lost > 1 or ((in_head or panel.lay() == InventoryPanel.Lay.DESK) and lost != 0):
+			if lost != (0 if in_head or panel.lay() == InventoryPanel.Lay.DESK else 1):
 				fails.append("%s: разделы отняли у списка строк: %d" % [label, lost])
 			_geometry(label, with_chest, fails)
 			checked += await _texts(label, fails)
@@ -247,12 +253,66 @@ func _screens() -> void:
 			if UI.touch_on == (String(panel._hover_target().get("kind", "")) == "cat"):
 				fails.append("%s: подсказка значка — только под мышью" % label)
 			panel.mouse_pos = Vector2(-1, -1)
+	ok("пять экранов: значки разделов в окне, не лежат на кнопках, ячейках, строках и подписях, свои подписи в рамках, тап выбирает раздел",
+			fails.is_empty() and seen >= 8 and head == 2, "раскладок %d, в шапке %d, подписей %d; %s" % [seen, head, checked,
+			"; ".join(PackedStringArray(fails.slice(0, 4)))])
+	await _under_chest(box)
 	UI.force_canvas = Vector2.ZERO
 	UI.touch_on = touch0
 	remove_machine(box.cell)
-	ok("пять экранов: значки разделов в окне, не лежат на кнопках, ячейках и строках, подписи в рамках, тап выбирает раздел",
-			fails.is_empty() and seen >= 8 and head == 2, "раскладок %d, в шапке %d, подписей %d; %s" % [seen, head, checked,
-			"; ".join(PackedStringArray(fails.slice(0, 4)))])
+
+
+## Телефон лёжа с открытым сундуком: списку под сундуком места в обрез. Окно всё ниже и
+## ниже — полоса разделов встаёт над списком, только пока после неё остаются две строки;
+## иначе в списке все рецепты (разделы не прячут сам список), а выбранный раздел окно помнит.
+func _under_chest(box: Chest) -> void:
+	UI.touch_on = true
+	var all: Array = panel._recipes("hand")
+	var wrong: Array = []
+	var tight: int = -1     ## высота холста, где без разделов под сундуком ровно две строки
+	var roomy: int = 0      ## сколько высот, где разделы встали
+	var h: int = 900
+	while h >= 400:
+		UI.force_canvas = Vector2(1600, h)
+		panel.open_chest(player, box)
+		panel.set_cat(CraftCats.ALL)
+		await _frame()
+		var plain: int = _plain_rows()
+		var rows: int = panel.recipe_rows()
+		var on: bool = panel.cats_on()
+		if panel.lay() != InventoryPanel.Lay.WIDE:
+			wrong.append("высота %d: раскладка не «телефон лёжа»" % h)
+		elif plain < 3:
+			# Двух строк (или списка вовсе) разделам мало: окно как без них.
+			if on or rows != plain or panel.listed() != all or not is_zero_approx(panel._cat_band()):
+				wrong.append("высота %d: строк без разделов %d, с ними %d, разделы %s" % [h, plain, rows, "есть" if on else "нет"])
+			if plain == 2 and tight < 0:
+				tight = h
+		else:
+			roomy += 1
+			if not on or rows != plain - 1 or panel._cats_in_head():
+				wrong.append("высота %d: строк без разделов %d, с ними %d, разделы %s" % [h, plain, rows, "есть" if on else "нет"])
+		h -= 6
+	ok("под сундуком на телефоне лёжа разделы встают, только пока списку остаётся две строки, и стоят ровно одну",
+			wrong.is_empty() and tight > 0 and roomy > 0, "высот с разделами %d, две строки без них — при высоте %d; %s" % [roomy,
+			tight, "; ".join(PackedStringArray(wrong.slice(0, 3)))])
+	if tight < 0:
+		return
+	# Раздел выбран в рюкзаке, потом открыт сундук в тесном окне: список весь, раздел помнится.
+	UI.force_canvas = Vector2(1600, tight)
+	panel.open(player)
+	panel.set_cat(CraftCats.FARM)
+	var farm_n: int = panel.listed().size()
+	panel.open_chest(player, box)
+	await _frame()
+	var whole: bool = not panel.cats_on() and panel.listed() == all and panel.cat_list().is_empty()
+	panel.close()
+	panel.open(player)
+	await _frame()
+	ok("тесное окно с сундуком показывает все рецепты, а выбранный раздел окно помнит", whole and farm_n == int(_per[CraftCats.FARM])
+			and panel.cats_on() and panel.cat == CraftCats.FARM and panel.listed().size() == farm_n,
+			"в «Хозяйстве» %d, раздел после сундука — %s" % [farm_n, String(CraftCats.NAMES[panel.cat])])
+	panel.set_cat(CraftCats.ALL)
 
 
 ## Значки разделов: внутри окна, не пересекаются между собой и ни с чем, что нажимается.
@@ -319,4 +379,9 @@ func _texts(label: String, fails: Array) -> int:
 		for o in body:
 			if o != e and r.intersection(o["rect"]).get_area() > 2.0:
 				fails.append("%s: «%s» налезает на «%s»" % [label, e["text"], o["text"]])
+	# Сами значки не лежат на чужих подписях (шапка списка стоит прямо над полосой).
+	for k in panel.cat_list().size():
+		for o in body:
+			if String(o["tag"]) != "cats" and panel._cat_rect(k).intersection(o["rect"]).get_area() > 2.0:
+				fails.append("%s: значок %d лежит на подписи «%s»" % [label, k, o["text"]])
 	return mine.size()

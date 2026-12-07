@@ -676,16 +676,21 @@ func _rec_w() -> float:
 	return _panel_size().x - _rec_x() - 16.0
 
 
-## Верх первой строки рецептов (заголовок списка — над ней).
+## Верх первой строки рецептов (заголовок списка и полоса разделов — над ней).
 func _rec_y() -> float:
-	var band: float = _cat_band()
+	return _rec_top() + _cat_band()
+
+
+## Где начинался бы список без полосы разделов: от этой линии считаются и его шапка, и
+## сама полоса.
+func _rec_top() -> float:
 	match lay():
 		Lay.WIDE:
-			return (76.0 if chest == null else _chest_block_end() + 36.0) + band
+			return 76.0 if chest == null else _chest_block_end() + 36.0
 		Lay.TALL:
-			return _inv_end_y() + 40.0 + band
+			return _inv_end_y() + 40.0
 	# ПК: без полосы вкладок список начинается выше и в нём на строку больше.
-	return 116.0 - _desk_up() - (10.0 if TABS.size() <= 1 else 0.0) + band
+	return 116.0 - _desk_up() - (10.0 if TABS.size() <= 1 else 0.0)
 
 
 ## Место под строками рецептов: подписи списка и нижние строки окна.
@@ -736,7 +741,9 @@ func _cats_sync() -> void:
 		# «Всё» и один раздел — выбирать не из чего.
 		if _cats.size() < 3:
 			_cats = []
-	if not _cats.has(cat):
+	# Раздел, которого среди показанных нет, выбрать нельзя. Разделов нет вовсе (рецептов
+	# мало, кадр подставил свой список) — выбранный помним: listed() отдаёт тогда все.
+	if not _cats.is_empty() and not _cats.has(cat):
 		cat = CraftCats.ALL
 	_listed = all
 	if cat != CraftCats.ALL:
@@ -749,22 +756,31 @@ func _cats_sync() -> void:
 	_cats_shot = shot
 
 
-## Есть ли над списком разделы: рецептов больше CATS_FROM и они хотя бы в двух разделах.
+## Есть ли над списком разделы: рецептов больше CATS_FROM, они хотя бы в двух разделах, и
+## полосе есть место (_cats_fit).
 func cats_on() -> bool:
 	_cats_sync()
-	return not _cats.is_empty()
+	return not _cats.is_empty() and _cats_fit()
+
+
+## Телефон лёжа с открытым сундуком: списку под сундуком едва хватает места. Полоса
+## разделов встаёт над ним, только если после неё останутся хотя бы две строки, — иначе
+## разделы спрятали бы сам список (recipe_rows). Нет полосы — в списке все рецепты, а
+## выбранный раздел окно помнит до закрытия сундука.
+func _cats_fit() -> bool:
+	if lay() != Lay.WIDE or chest == null:
+		return true
+	return _panel_size().y - _rec_top() - _rec_foot() - float(RECIPE_H) >= 2.0 * float(RECIPE_H)
 
 
 ## Разделы над списком по порядку: «Всё» и те, где открыт хоть один рецепт.
 func cat_list() -> Array:
-	_cats_sync()
-	return _cats.duplicate()
+	return _cats.duplicate() if cats_on() else []
 
 
 ## Рецепты в списке на экране: все или выбранного раздела.
 func listed() -> Array:
-	_cats_sync()
-	return _listed
+	return _listed if cats_on() else _cats_src
 
 
 ## Выбрать раздел: список — с начала.
@@ -781,11 +797,12 @@ func _cats_in_head() -> bool:
 	return lay() == Lay.WIDE and chest == null
 
 
-## Высота полосы разделов над списком (0 — разделов нет или они в шапке окна).
+## Высота полосы разделов над списком (0 — разделов нет или они в шапке окна). У пальца
+## она ровно в строку рецепта: список теряет одну строку, не больше.
 func _cat_band() -> float:
 	if not cats_on() or _cats_in_head():
 		return 0.0
-	return (CAT_DESK if lay() == Lay.DESK else CAT_TOUCH) + 6.0
+	return CAT_DESK + 6.0 if lay() == Lay.DESK else float(RECIPE_H)
 
 
 ## Значок раздела номер k среди показанных (cat_list).
