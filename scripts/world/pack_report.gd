@@ -112,7 +112,8 @@ static func stats() -> Dictionary:
 		if World.get_tile(x2, s - 1) == IDs.T.WATER or World.get_tile(x2, s) == IDs.T.WATER:
 			wet += 1
 	var ores: Dictionary = {}
-	for k in ["COAL_ORE", "COPPER_ORE", "IRON_ORE", "CRYSTAL_ORE", "SCRAP_ORE", "LAVA", "WATER", "LIGHT_CRYSTAL"]:
+	for k in ["COAL_ORE", "COPPER_ORE", "IRON_ORE", "CRYSTAL_ORE", "SCRAP_ORE", "SULFUR_ORE", "LAVA", "WATER",
+			"LIGHT_CRYSTAL"]:
 		ores[k] = int(counts.get(IDs.T[k], 0))
 	var custom: Dictionary = {}
 	if WorldPack.active():

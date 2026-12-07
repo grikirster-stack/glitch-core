@@ -53,6 +53,11 @@ var despawn: bool = true
 ## (что не влезло в инвентарь — остаётся в мешке).
 var bag: Array = []
 
+## Тело предмета для столкновений с миром, px.
+const BODY: Vector2 = Vector2(10.0, 10.0)
+## Сколько раз предмет отскочил от резины (сценарии).
+var bounces: int = 0
+
 var _ground_key: Vector3i = Vector3i(0, 0, -1)
 var _registered: bool = false
 
@@ -202,11 +207,27 @@ func _magnet_step(delta: float, dist: float) -> float:
 func _fall(delta: float) -> bool:
 	_drop_bob()
 	vel.y += 900.0 * delta
-	var res: Dictionary = World.move_body(global_position, vel * delta, Vector2(10.0, 10.0))
+	var res: Dictionary = World.move_body(global_position, vel * delta, BODY)
 	global_position = res["position"]
 	if res["hit_x"]:
-		vel.x = 0.0
+		# Резиновая стена отбрасывает и предмет (docs/rubber.md).
+		if absf(vel.x) >= Balance.RUBBER_THING_MIN \
+				and World.rubber_touch(global_position, BODY, Vector2i(1 if vel.x > 0.0 else -1, 0)):
+			vel.x = -vel.x * Balance.RUBBER_THING_K
+		else:
+			vel.x = 0.0
 	if not res["hit_y"]:
+		return false
+	# На резине предмет подпрыгивает, пока удар не ослабнет; от резинового потолка — вниз.
+	if absf(vel.y) >= Balance.RUBBER_THING_MIN \
+			and World.rubber_touch(global_position, BODY, Vector2i(0, 1 if vel.y > 0.0 else -1)):
+		vel.y = -vel.y * Balance.RUBBER_THING_K
+		bounces += 1
+		return false
+	if vel.y < 0.0:
+		# Стукнулся о потолок — падает дальше. Раньше такой предмет «ложился» под потолком и
+		# висел в воздухе на пару пикселей выше пола.
+		vel.y = 0.0
 		return false
 	vel.y = 0.0
 	vel.x *= 0.7

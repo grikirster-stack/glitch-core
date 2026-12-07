@@ -19,6 +19,8 @@ var hitter: Node2D = null
 var net_puppet: bool = false
 var net_id: int = 0
 var _spin: float = 0.0
+## Сколько раз звёздочка отскочила от резины.
+var bounces: int = 0
 
 
 static func create(at: Vector2, v: Vector2, by: Node2D) -> Shuriken:
@@ -75,6 +77,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var np: Vector2 = global_position + vel * delta
 	if World.is_solid_cell(World.world_to_cell(np)):
+		if _ricochet(np):
+			queue_redraw()
+			return
 		stuck = 0.8
 		vel = Vector2.ZERO
 		Sfx.play_at("place", global_position, -14.0, 2.2)
@@ -100,6 +105,27 @@ func _physics_process(delta: float) -> void:
 				queue_free()
 				return
 	queue_redraw()
+
+
+## Резина звёздочку не держит: та отскакивает зеркально и летит дальше золотой — героев уже
+## не ранит, а попав в ниндзя, расколдовывает его (docs/rubber.md). np — куда летела; false —
+## не резина или отскоков уже RUBBER_STAR_BOUNCES.
+func _ricochet(np: Vector2) -> bool:
+	if bounces >= Balance.RUBBER_STAR_BOUNCES or not DB.tile_rubber(World.get_tile_v(World.world_to_cell(np))):
+		return false
+	var side_x: bool = World.is_solid_cell(World.world_to_cell(Vector2(np.x, global_position.y)))
+	var side_y: bool = World.is_solid_cell(World.world_to_cell(Vector2(global_position.x, np.y)))
+	if side_x or not side_y:
+		vel.x = -vel.x
+	if side_y or not side_x:
+		vel.y = -vel.y
+	bounces += 1
+	reflected = true
+	life = maxf(life, 1.5)
+	Sfx.play_at("boing", global_position, -10.0, 1.5)
+	if Net.is_host():
+		NetPlayers.send_sound(global_position, "boing", -10.0, 1.5)
+	return true
 
 
 ## Взмах героя by отразил звёздочку: обратно в бросившего, быстрее.

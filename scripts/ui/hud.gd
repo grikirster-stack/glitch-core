@@ -317,6 +317,9 @@ const HINT_LIANA: String = "W / S — лезть по лиане · пробел
 const HINT_SHAKE: String = "[E] — потрясти: %s"
 const HINT_PICK: String = "[E] — сорвать цветы"
 const HINT_RIPENING: String = "%s: плоды ещё зреют"
+## Каучуковое дерево (docs/rubber.md): сок из плошки собирают, а не трясут.
+const HINT_TAP: String = "[E] — собрать сок: %s"
+const HINT_SAP: String = "%s: сок ещё набегает"
 const HINT_GROWING: String = "%s растёт: %d %%"
 const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"
 const HINT_EAT: String = "ПКМ — съесть"
@@ -1081,8 +1084,11 @@ func _compute_hint(_pos: Vector2) -> String:
 		var pl = tg["node"]
 		if not bool(pl.call("grown")):
 			return HINT_GROWING % [pl.plant_name(), int(round(float(pl.call("growth")) * 100.0))]
+		var tap: bool = bool(Plant.info(String(pl.kind)).get("tap", false))
 		if Game.flora_at(int(tg.get("plant", 0))) <= 0:
-			return HINT_RIPENING % pl.plant_name() + HINT_CHOP_TAIL
+			return (HINT_SAP if tap else HINT_RIPENING) % pl.plant_name() + HINT_CHOP_TAIL
+		if tap:
+			return HINT_TAP % pl.plant_name() + HINT_CHOP_TAIL
 		return (HINT_PICK if String(pl.kind) == "bush" else HINT_SHAKE % pl.plant_name()) + HINT_CHOP_TAIL
 	if kind == player.ET_REPAIR:
 		return HINT_REPAIR

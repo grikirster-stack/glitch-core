@@ -13,7 +13,7 @@ const NAMES: Array[String] = ["Всё", "Основа", "Лучи", "Логик�
 ## Что лежит в разделе — вторая строка подсказки значка.
 const ABOUT: Array[String] = [
 	"Все рецепты подряд",
-	"Слитки, стекло, сундук, стены, двери — с чего всё начинается",
+	"Слитки, стекло, сундук, стены, двери, резина — с чего всё начинается",
 	"Горелка и всё, что ведёт, красит и ловит её луч",
 	"Огонёк, рычаги, датчики и блоки, которые думают",
 	"Места для работников, копилка, прилавок, удочка и почта",
@@ -29,6 +29,7 @@ const OF: Dictionary = {
 	IDs.I.COPPER_INGOT: BASE, IDs.I.IRON_INGOT: BASE, IDs.I.GLASS: BASE, IDs.I.PANEL: BASE,
 	IDs.I.LAMP: BASE, IDs.I.CHEST: BASE, IDs.I.STORAGE: BASE, IDs.I.DOOR: BASE, IDs.I.SHEATH: BASE,
 	IDs.I.STEEL_WALL: BASE, IDs.I.VENT_GRATE: BASE, IDs.I.CAT_BED: BASE, IDs.I.FIREWORK: BASE,
+	IDs.I.RUBBER: BASE,
 
 	IDs.I.BURNER: BEAMS, IDs.I.MIRROR: BEAMS, IDs.I.MIXER: BEAMS, IDs.I.PRISM: BEAMS,
 	IDs.I.COLLECTOR: BEAMS, IDs.I.ACCUMULATOR: BEAMS, IDs.I.PHAROS: BEAMS, IDs.I.LENS: BEAMS,
