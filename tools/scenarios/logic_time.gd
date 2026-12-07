@@ -10,7 +10,13 @@ extends ScenarioBase
 ##  * мелодия: кнопка → пианино ДО → задержка → пианино МИ → задержка → пианино СОЛЬ —
 ##    ноты по очереди с паузой задержки (луч идёт сквозь пианино);
 ##  * раздатчик: импульс — предмет из сундука рядом вылетает вперёд; пусто — вхолостую;
+##    прежний такой же предмет не забрали — ждёт (другой вид выдаёт), забрали — выдаёт; с
+##    мигалкой у кормушки лишнее остаётся в сундуке; герой ловит у носика — выдаёт на каждый
+##    импульс; «ждёт» и «пусто» едут клиенту в состоянии машины;
 ##  * сохранение: настройки задержки и мигалки, защёлка включена — после загрузки та же.
+
+## Сколько секунд герой ловит яблоки у раздатчика с мигалкой.
+const CATCH_SEC: float = 4.0
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -276,13 +282,47 @@ func _dispenser() -> void:
 			and chest_count(ch, IDs.I.APPLE) == 1, "в сундуке %d" % chest_count(ch, IDs.I.APPLE))
 	await wait(Balance.BUTTON_SECONDS + 0.3)
 	ok("один импульс — один предмет", ds.given == 1)
+	# Яблоко лежит перед носиком: второй импульс ничего не выдаёт — раздатчик ждёт, пока его
+	# заберут (с мигалкой он выбрасывал весь сундук за секунды, лишнее пропадало на полу).
 	bt.press()
-	await wait(0.5)
+	var held: bool = await wait_until(func() -> bool: return ds.waits >= 1, 1.0)
+	ok("прежнее яблоко не забрали — раздатчик ждёт и второе не выдаёт", held and ds.given == 1 and ds.misses == 0
+			and chest_count(ch, IDs.I.APPLE) == 1 and ds.waiting() and ds.logic_hint().contains("ждёт"),
+			"выдано %d, ждал %d, «%s»" % [ds.given, ds.waits, ds.logic_hint()])
+	# По сети «ждёт» и «сундук пуст» едут клиенту в свободном байте состояния машины.
+	var flags: Array = _net_flags(ds)
+	ok("сеть: клиент узнаёт, что раздатчик ждёт (длина состояния прежняя)", flags == [MachineBase.NET_BASE_BYTES, false, true],
+			str(flags))
 	await wait(Balance.BUTTON_SECONDS + 0.2)
+	# Другой вид в сундуке яблоко не задерживает: вишня летит следом.
+	ch.receive_item(IDs.I.CHERRY, 1)
+	bt.press()
+	var cherry: bool = await wait_until(func() -> bool: return ds.given == 2, 1.0)
+	ok("другой вид выдаётся: перед носиком по одной штуке каждого", cherry and chest_count(ch, IDs.I.APPLE) == 1
+			and chest_count(ch, IDs.I.CHERRY) == 0)
+	await wait(Balance.BUTTON_SECONDS + 0.4)
+	# Яблоко забрали — следующий импульс выдаёт второе.
+	_take_items(c + Vector2i(6, 0))
+	await wait(0.1)
+	ok("забрали — раздатчик больше не ждёт", not ds.waiting())
+	await wait(Dispenser.WAIT_CHECK + 0.2)
+	flags = _net_flags(ds)
+	ok("забрали — лампа «ждёт» гаснет сама, без нового импульса", flags == [MachineBase.NET_BASE_BYTES, false, false],
+			str(flags))
+	bt.press()
+	var second: bool = await wait_until(func() -> bool: return ds.given == 3, 1.0)
+	ok("предмет забрали — раздатчик выдаёт следующий", second and chest_count(ch, IDs.I.APPLE) == 0)
+	await wait(Balance.BUTTON_SECONDS + 0.4)
+	_take_items(c + Vector2i(6, 0))
+	await wait(0.1)
 	bt.press()
 	var miss: bool = await wait_until(func() -> bool: return ds.misses >= 1, 1.0)
-	ok("сундук пуст — раздатчик щёлкает вхолостую", ds.given == 2 and miss and chest_count(ch, IDs.I.APPLE) == 0)
+	ok("сундук пуст — раздатчик щёлкает вхолостую", ds.given == 3 and miss and chest_count(ch, IDs.I.APPLE) == 0)
+	flags = _net_flags(ds)
+	ok("сеть: клиент узнаёт, что сундук пуст", flags == [MachineBase.NET_BASE_BYTES, true, false], str(flags))
 	await wait(Balance.BUTTON_SECONDS + 0.2)
+	await _feeder_line(c, ds, ch)
+	await _catcher(c, ds, ch)
 	for n in scene.get_children():
 		if n is ItemEntity and (n as Node2D).global_position.distance_to(World.cell_to_world(c + Vector2i(6, 0))) < 80.0:
 			n.queue_free()
@@ -330,6 +370,84 @@ func _settle() -> void:
 
 func _col(c: Vector2i) -> int:
 	return World.beams.color_at(c)
+
+
+## Кормушка червя с раздатчиком и мигалкой (плейтест башни): в сундуке двенадцать яблок, в
+## кормушку влезает восемь. Раньше раздатчик выбрасывал все двенадцать за шесть секунд, и
+## лишнее через пять минут пропадало на полу. Теперь лишнее остаётся в сундуке.
+func _feeder_line(c: Vector2i, ds: Dispenser, ch: Chest) -> void:
+	_take_items(c + Vector2i(6, 0))
+	remove_machine(c + Vector2i(2, 0))
+	var feeder: WormFeeder = put_machine("WormFeeder", c + Vector2i(5, 0), 0) as WormFeeder
+	ch.receive_item(IDs.I.APPLE, 12)
+	var given0: int = ds.given
+	put_machine("Blinker", c + Vector2i(2, 0), 0)
+	var full: bool = await wait_until(func() -> bool:
+		return feeder.food() == Balance.PET_FEEDER_CAP and ds.waiting(), 20.0)
+	await wait(1.5)
+	var lying: int = _items_near(c + Vector2i(6, 0))
+	ok("мигалка и раздатчик у кормушки: кормушка полна, одно яблоко лежит рядом, остальные — в сундуке",
+			full and feeder.food() == Balance.PET_FEEDER_CAP and lying == 1 and chest_count(ch, IDs.I.APPLE) == 3
+			and ds.given - given0 == 9, "в кормушке %d, на полу %d, в сундуке %d, выдано %d" % [feeder.food(), lying,
+			chest_count(ch, IDs.I.APPLE), ds.given - given0])
+	# Червь съел лакомство: кормушка подбирает лежащее, раздатчик выдаёт следующее.
+	feeder.eat_one()
+	var again: bool = await wait_until(func() -> bool:
+		return feeder.food() == Balance.PET_FEEDER_CAP and chest_count(ch, IDs.I.APPLE) == 2, 6.0)
+	await wait(1.0)
+	ok("червь съел одно — кормушка добрала, раздатчик выдал следующее, на полу снова одно", again
+			and _items_near(c + Vector2i(6, 0)) == 1, "в кормушке %d, на полу %d, в сундуке %d" % [feeder.food(),
+			_items_near(c + Vector2i(6, 0)), chest_count(ch, IDs.I.APPLE)])
+	_take_items(c + Vector2i(6, 0))
+	remove_machine(c + Vector2i(5, 0))
+
+
+## Герой стоит в двух клетках от носика и ловит (ролик «Сила тока»: мигалка 0,4 с, яблоки —
+## заряды). Пока предмет забирают, раздатчик не простаивает: выдаёт на каждый импульс.
+func _catcher(c: Vector2i, ds: Dispenser, ch: Chest) -> void:
+	remove_machine(c + Vector2i(2, 0))
+	await _settle()
+	_take_items(c + Vector2i(6, 0))
+	ch.receive_item(IDs.I.APPLE, 30)
+	(World.machines.get(c) as Ember).add_coal(2)
+	var home: Vector2 = player.global_position
+	stand_at_cell(c + Vector2i(6, 0))
+	await wait(0.4)
+	var had: int = player.inv.count_of(IDs.I.APPLE)
+	var given0: int = ds.given
+	var waits0: int = ds.waits
+	put_machine("Blinker", c + Vector2i(2, 0), 0)
+	await wait(CATCH_SEC)
+	remove_machine(c + Vector2i(2, 0))
+	await wait(1.2)
+	var out: int = ds.given - given0
+	var got: int = player.inv.count_of(IDs.I.APPLE) - had
+	# Импульс мигалки — раз в 0,4 с; первый и последний могут не попасть в окно.
+	var want: int = int(CATCH_SEC / 0.4) - 2
+	ok("герой ловит у носика — раздатчик выдаёт на каждый импульс мигалки, ничего не лежит", out >= want
+			and got == out and _items_near(c + Vector2i(6, 0)) == 0,
+			"выдано %d (ждали от %d), поймано %d, ждал %d раз, лежит %d" % [out, want, got, ds.waits - waits0,
+			_items_near(c + Vector2i(6, 0))])
+	player.global_position = home
+	player.vel = Vector2.ZERO
+
+
+## Что узнаёт о раздатчике клиент: [прочитано байт, сундук пуст, ждёт].
+func _net_flags(ds: Dispenser) -> Array:
+	var twin: Dispenser = Dispenser.new()
+	var used: int = twin.apply_net_state(ds.net_state())
+	var out: Array = [used, twin._empty, twin._net_wait]
+	twin.free()
+	return out
+
+
+## Забрать всё, что лежит у клетки c (как герой, который подошёл и подобрал).
+func _take_items(c: Vector2i) -> void:
+	var p: Vector2 = World.cell_to_world(c)
+	for it in scene.get_children():
+		if it is ItemEntity and (it as Node2D).global_position.distance_to(p) < 80.0:
+			(it as ItemEntity)._unregister()
+			it.queue_free()
 
 
 func _items_near(c: Vector2i) -> int:

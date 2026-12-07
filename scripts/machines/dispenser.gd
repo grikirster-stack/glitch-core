@@ -5,10 +5,25 @@ extends MachineBase
 ## повернуть). «Встал на плитку — получил вишенку», «кнопка — выдать фонарик гостю»,
 ## с мигалкой — раздаёт по одному сам. Сундук пуст — щёлкает вхолостую.
 ##
+## Выдаёт по одному и ждёт, пока прежний такой же предмет заберут: с мигалкой он выбрасывал
+## сундук яблок за шесть секунд, кормушка брала восемь, остальное через пять минут пропадало
+## на полу (плейтест башни, декабрь 2026). Теперь лишнее лежит в сундуке, а перед носиком —
+## одна штука каждого вида. Улетело вниз, в шахту, — значит, забрали: жёлоб работает как раньше.
+##
 ## Предметы — у хоста: выдаёт он (клиенту предмет приходит обычным SPAWN). Луч каждый
 ## считает сам, фронт хост ловит у себя, звук — всем.
 
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+## Где раздатчик смотрит, лежит ли ещё прежний предмет: столько клеток вперёд от себя (и одна
+## назад — брошенное вверх падает под него) и столько вбок. Предмет ложится в клетке-двух от
+## носика, а кучки сливаются в двух клетках (ItemEntity.MERGE_CELLS).
+const WAIT_AHEAD: int = 4
+const WAIT_SIDE: int = 2
+const WAIT_CHECK: float = 0.5
+## Клиенту — в свободном байте состояния машины (MachineBase.net_state, как у сундука):
+## сундук пуст, ждёт. Длина пакета та же.
+const NF_EMPTY: int = 1
+const NF_WAIT: int = 2
 
 var lit: bool = false
 var _lit_now: bool = false
@@ -16,9 +31,18 @@ var _was_lit: bool = false
 var _cd: float = 0.0
 var _flash: float = 0.0
 var _empty: bool = false
-## Сколько выдано и сколько раз сундук был пуст (проверки).
+## Сколько выдано, сколько раз сундук был пуст и сколько раз ждал, пока заберут (проверки).
 var given: int = 0
 var misses: int = 0
+var waits: int = 0
+## Последний выданный предмет, пока он летит, и вид предмета, которого раздатчик ждёт.
+var _last: ItemEntity = null
+var _wait_id: int = IDs.I.NONE
+## Раз в WAIT_CHECK секунд ждущий раздатчик смотрит, не забрали ли предмет: лампа гаснет сразу,
+## а не со следующим импульсом (с кнопкой его может не быть долго).
+var _wait_t: float = 0.0
+## Клиент: «ждёт» по слову хоста (вид предмета по сети не идёт).
+var _net_wait: bool = false
 
 
 func _init() -> void:
@@ -49,33 +73,75 @@ func _process(delta: float) -> void:
 	if Net.is_authority() and lit and not _was_lit and _cd <= 0.0:
 		dispense()
 	_was_lit = lit
+	if _wait_id != IDs.I.NONE and Net.is_authority():
+		_wait_t -= delta
+		if _wait_t <= 0.0:
+			_wait_t = WAIT_CHECK
+			if not lies_ahead(_wait_id):
+				_wait_id = IDs.I.NONE
+				queue_redraw()
 
 
-## Выдать один предмет из соседнего сундука вперёд. Возвращает id (NONE — пусто).
+## Выдать один предмет из соседнего сундука вперёд. Возвращает id (NONE — пусто или ждёт,
+## пока заберут прежний). Вид, что ещё лежит перед носиком, пропускает: в сундуке яблоки и
+## вишни — перед раздатчиком лежит по одной штуке каждого.
 func dispense() -> int:
 	_cd = Balance.DISPENSER_COOLDOWN
 	_flash = 1.0
 	var front: Vector2i = NEIGHBORS[dir & 3]
+	var held: Array = [IDs.I.NONE]
+	var taken: Callable = func(id: int) -> bool:
+		if lies_ahead(id):
+			held[0] = id
+			return false
+		return true
 	for d in NEIGHBORS:
 		if d == front:
 			continue
 		var n = World.machines.get(cell + d)
 		if not (n is Chest):
 			continue
-		var id: int = n.take_any()
+		var id: int = n.take_any(IDs.I.NONE, taken)
 		if id == IDs.I.NONE:
 			continue
 		_pop(id)
 		given += 1
 		_empty = false
+		_wait_id = IDs.I.NONE
 		_sound("craft", -8.0, 1.3)
 		queue_redraw()
 		return id
-	misses += 1
-	_empty = true
-	_sound("power", -14.0, 0.6)
+	if int(held[0]) != IDs.I.NONE:
+		# В сундуке есть что выдать, но прежнее ещё не забрали.
+		waits += 1
+		_wait_id = int(held[0])
+		_wait_t = WAIT_CHECK
+		_empty = false
+		_sound("power", -18.0, 0.9)
+	else:
+		misses += 1
+		_empty = true
+		_wait_id = IDs.I.NONE
+		_sound("power", -14.0, 0.6)
 	queue_redraw()
 	return IDs.I.NONE
+
+
+## Лежит ли ещё перед раздатчиком предмет id: в полёте после броска или на земле в клетках
+## впереди. Тот, что уже летит к герою (магнит), — забран.
+func lies_ahead(id: int) -> bool:
+	if is_instance_valid(_last) and not _last.is_queued_for_deletion() and _last.item_id == id \
+			and not _last.grounded and not _last.magnet:
+		return true
+	var dv: Vector2i = NEIGHBORS[dir & 3]
+	var side: Vector2i = Vector2i(absi(dv.y), absi(dv.x))
+	for k in range(-1, WAIT_AHEAD + 1):
+		for s in range(-WAIT_SIDE, WAIT_SIDE + 1):
+			var c: Vector2i = cell + dv * k + side * s
+			var e = ItemEntity._ground.get(Vector3i(c.x, c.y, id))
+			if e != null and is_instance_valid(e) and not e.is_queued_for_deletion() and not bool(e.magnet):
+				return true
+	return false
 
 
 func _pop(id: int) -> void:
@@ -86,6 +152,7 @@ func _pop(id: int) -> void:
 	# Бросок носиком вперёд — после _ready предмета: тот ставит случайный подброс.
 	e.vel = dv * Balance.DISPENSER_TOSS + Vector2(0.0, -60.0)
 	e.pickup_delay = 0.3
+	_last = e
 
 
 func _sound(id: String, db: float, pitch: float) -> void:
@@ -104,9 +171,40 @@ func _on_turned() -> void:
 	queue_redraw()
 
 
+## Ждёт ли раздатчик прямо сейчас, пока заберут выданное (для подсказки и лампы).
+func waiting() -> bool:
+	if not Net.is_authority():
+		return _net_wait
+	return _wait_id != IDs.I.NONE and lies_ahead(_wait_id)
+
+
 func logic_hint() -> String:
-	return "Раздатчик: луч зажёгся — предмет из сундука рядом летит вперёд · ПКМ или [E] — повернуть" \
-			+ (" (сундук пуст)" if _empty else "")
+	var tail: String = ""
+	if _empty:
+		tail = " (сундук пуст)"
+	elif waiting():
+		tail = " (ждёт, пока заберут)" if _wait_id == IDs.I.NONE \
+				else " (ждёт, пока заберут: %s)" % DB.item_name(_wait_id).to_lower()
+	return "Раздатчик: луч зажёгся — предмет из сундука рядом летит вперёд · ПКМ или [E] — повернуть" + tail
+
+
+func net_state() -> PackedByteArray:
+	var b: PackedByteArray = super()
+	b[2] = (NF_EMPTY if _empty else 0) | (NF_WAIT if _wait_id != IDs.I.NONE else 0)
+	return b
+
+
+func apply_net_state(b: PackedByteArray) -> int:
+	var o: int = super(b)
+	if o < 0:
+		return -1
+	var empty: bool = (int(b[2]) & NF_EMPTY) != 0
+	var wait: bool = (int(b[2]) & NF_WAIT) != 0
+	if empty != _empty or wait != _net_wait:
+		_empty = empty
+		_net_wait = wait
+		queue_redraw()
+	return o
 
 
 func _draw() -> void:
@@ -119,4 +217,10 @@ func _draw() -> void:
 	var col: Color = C_HAZARD.lerp(Color.WHITE, _flash * 0.6)
 	draw_rect(Rect2(nose.x - 2.0, nose.y - 2.0, 4.0, 4.0), C_FRAME)
 	draw_rect(Rect2(nose.x - 1.0, nose.y - 1.0, 2.0, 2.0), col)
-	_draw_lamp(Vector2(-4.0, 3.0), C_LAMP_OFF if _empty else (C_BIO if lit else C_SCREEN))
+	# Лампа: красная — сундук пуст, жёлтая — ждёт, пока заберут выданное, зелёная — луч горит.
+	var lamp: Color = C_BIO if lit else C_SCREEN
+	if _empty:
+		lamp = C_LAMP_OFF
+	elif _wait_id != IDs.I.NONE or _net_wait:
+		lamp = C_HAZARD
+	_draw_lamp(Vector2(-4.0, 3.0), lamp)
