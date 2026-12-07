@@ -391,6 +391,13 @@ def check(godot, coop, port):
             assert st["film"]["gauges"]["t"] == 60, st["film"]
             _, st = camera.play([{"setup": {"gauge": False}, "dur": 0.1}])
             assert st["film"]["gauges"] == {}, st["film"]
+            # Стрелочный прибор со шкалой и дрожью (#659): в статусе — заданное значение, дрожит только стрелка.
+            _, st = camera.play([{"setup": {"gauge": [{"id": "d", "kind": "dial", "at": [0, 0], "min": 0,
+                                                       "max": 9, "value": 6.6, "marks": 9, "numbers": True,
+                                                       "plain": True, "shake": 0.4, "scale": 2.4}]}, "dur": 0.4}])
+            assert st["film"]["gauges"]["d"] == 6.6, st["film"]
+            _, st = camera.play([{"setup": {"gauge": False}, "dur": 0.1}])
+            assert st["film"]["gauges"] == {}, st["film"]
             check_dots(camera)
             check_glow(camera)
             check_lines(camera)

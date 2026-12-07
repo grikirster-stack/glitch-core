@@ -445,7 +445,9 @@ func boards_state() -> Dictionary:
 ## или false — убрать все. Запись с тем же id меняет прибор, а не создаёт второй.
 ## kind: thermo — столбик; dial — стрелка; compass — value в градусах от «вверх»;
 ## leaves — раскрытие листочков 0…1. to и sec — плавный ход к значению за время игры.
-## scale — размер компаса (1 — обычный); у крупного компаса по ободу деления.
+## scale — размер компаса и стрелочного прибора (1 — обычный); у крупного компаса по ободу деления.
+## У dial (#659): marks — число промежутков шкалы (по умолчанию шесть), numbers — цифры у делений,
+## plain — без числа под прибором, shake — дрожь стрелки в единицах шкалы (в статусе — заданное значение).
 ## who — ник героя, «@cat» или «@npc:4»: прибор едет за ним, at — сдвиг от точки над головой (клетки).
 func set_gauges(list) -> void:
 	if not (list is Array) or (list as Array).is_empty():
@@ -471,6 +473,9 @@ func set_gauges(list) -> void:
 			g["scale"] = clampf(float(e["scale"]), 0.5, 4.0)
 		if e.has("who"):
 			g["who"] = String(e["who"])
+		for k in ["marks", "numbers", "plain", "shake"]:
+			if e.has(k):
+				g[k] = e[k]
 		if e.has("value"):
 			g["value"] = float(e["value"])
 			g["to"] = float(e["value"])
@@ -927,18 +932,34 @@ func _draw_gauge(font: Font, g: Dictionary) -> void:
 	var below: float = 22.0
 	match String(g["kind"]):
 		"dial":
-			draw_rect(Rect2(c.x - 16.0, c.y - 12.0, 32.0, 23.0), ink)
-			draw_rect(Rect2(c.x - 15.0, c.y - 11.0, 30.0, 21.0), paper)
-			var pivot: Vector2 = c + Vector2(0.0, 7.0)
-			for i in 7:
-				var ta: float = lerpf(-1.05, 1.05, float(i) / 6.0)
+			var ds: float = float(g.get("scale", 1.0))
+			var marks: int = maxi(1, int(g.get("marks", 6)))
+			var numbered: bool = bool(g.get("numbers", false))
+			var plain: bool = bool(g.get("plain", false))
+			draw_rect(Rect2(c.x - 16.0 * ds, c.y - 12.0 * ds, 32.0 * ds, 23.0 * ds), ink)
+			draw_rect(Rect2(c.x - 16.0 * ds + 1.0, c.y - 12.0 * ds + 1.0, 32.0 * ds - 2.0, 23.0 * ds - 2.0), paper)
+			var pivot: Vector2 = c + Vector2(0.0, 7.0 * ds)
+			for i in marks + 1:
+				var ta: float = lerpf(-1.05, 1.05, float(i) / float(marks))
 				var td: Vector2 = Vector2(sin(ta), -cos(ta))
-				draw_line(pivot + td * (12.0 if i % 3 == 0 else 13.5), pivot + td * 15.5, ink, 1.0)
-			var na: float = lerpf(-1.05, 1.05, k)
-			draw_line(pivot, pivot + Vector2(sin(na), -cos(na)) * 14.0, col, 1.5)
-			draw_circle(pivot, 2.0, ink)
-			_plate(font, c + Vector2(0.0, 20.0), num + String(g["unit"]), Color.WHITE, a)
-			below = 29.0
+				# Длинное деление — каждое третье на шкале в шесть промежутков; с цифрами все короткие: место — цифрам.
+				var major: bool = not numbered and (marks != 6 or i % 3 == 0)
+				draw_line(pivot + td * (12.0 if major else 13.5) * ds, pivot + td * 15.5 * ds, ink, 1.0)
+				if numbered:
+					_fit_text(font, pivot + td * 10.5 * ds, str(roundi(lerpf(lo, hi, float(i) / float(marks)))),
+							maxi(6, roundi(3.0 * ds)), 9.0, ink)
+			# Дрожь: стрелка гуляет вокруг значения, как под помехой; само значение (и статус) не меняется.
+			var shown: float = k
+			var shake: float = float(g.get("shake", 0.0))
+			if shake > 0.0:
+				var wobble: float = 0.6 * sin(float(g["t"]) * 13.0) + 0.4 * sin(float(g["t"]) * 31.0 + 1.3)
+				shown = clampf(k + shake / maxf(0.0001, hi - lo) * wobble, 0.0, 1.0)
+			var na: float = lerpf(-1.05, 1.05, shown)
+			draw_line(pivot, pivot + Vector2(sin(na), -cos(na)) * 14.0 * ds, col, 1.5 * ds)
+			draw_circle(pivot, 2.0 * ds, ink)
+			if not plain:
+				_plate(font, c + Vector2(0.0, 12.0 * ds + 8.0), num + String(g["unit"]), Color.WHITE, a)
+			below = 12.0 * ds + (9.0 if plain else 17.0)
 		"compass":
 			var size: float = float(g.get("scale", 1.0))
 			var rim: float = 12.0 * size
