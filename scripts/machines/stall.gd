@@ -9,8 +9,11 @@ extends MachineBase
 ##     обрывается. Три довольных подряд — рыбок в полтора раза больше, шесть — вдвое.
 ##   * Сердечки копятся в звёзды хозяйства (Farm): заказы дороже, с каждой звездой — ещё работник.
 ##   * Вечером над прилавком — прогноз: что спросят завтра.
-##   * Покупатели приходят, только пока хозяин не дальше STALL_REACH клеток: ушёл в шахту —
+##   * Покупатели приходят, только пока хозяин не дальше STALL_REACH клеток: ушёл далеко —
 ##     прилавок закрыт, очередь ждёт и никто не обижен. Ночью новых нет.
+##   * Хозяин рядом, но не у прилавка (дальше STALL_AT_CELLS клеток): приходит только тот, чей
+##     заказ уже лежит в сундуках, — и не обязательно первый по плану дня. Остальные придут,
+##     когда хозяин подойдёт к прилавку: встречать их без товара некому.
 ##   * Продавец (WorkSeller): пришёл покупатель — свободный работник хозяина встаёт за прилавок
 ##     и отдаёт заказ из сундука рядом. С ним прилавок работает и без хозяина поблизости: тогда
 ##     приходят только те, чей заказ уже лежит в сундуке, — никто не уходит обиженным.
@@ -57,6 +60,12 @@ const C_HEART: Color = Color("#FF6A8A")
 const C_FISH: Color = Color("#6FB8E8")
 const C_OUT: Color = Color("#2A1E24")
 
+## Хозяину, когда оставшихся покупателей встречать некому: иначе тишина у прилавка читается
+## как «покупатели кончились». Первый раз за игру — что с этим делать, дальше — коротко, что
+## просят: по строке на покупателя, как прежнее «У прилавка Сметанка: просит…».
+const NOTE_WAIT_FIRST: String = "Покупатели ждут тебя у прилавка: просят %s. Положи товар в сундук рядом — придут и без тебя."
+const NOTE_WAIT: String = "У прилавка ждут тебя: просят %s."
+
 ## Чей прилавок: uid профиля (−1 — ничей, 0 — из одиночной игры), ник для подписи.
 var owner_uid: int = -1
 var owner_nick: String = ""
@@ -77,6 +86,14 @@ var seller: WorkSeller = null
 ## Хозяин далеко, прилавок держит продавец (хост): покупатели приходят только за тем, что
 ## лежит в сундуке, и берут товар только из его лап.
 var remote: bool = false
+## Хозяин не у прилавка (хост): далеко или просто дальше STALL_AT_CELLS клеток. Покупатель,
+## чьего заказа нет в сундуках, не приходит.
+var owner_away: bool = false
+## Очередь пуста, а оставшихся покупателей дня встречать некому: товара в сундуках нет,
+## хозяин не у прилавка. Для доски хозяйства и подсказок; клиенту — битом записи сети.
+var waits_owner: bool = false
+## О каком покупателе дня хозяину уже сказано «ждут тебя» (день × 16 + номер; _tell_wait).
+var _wait_told: int = -1
 var _next_t: float = 0.0
 var _slow_t: float = 0.0
 var _serve_t: float = 0.0
@@ -171,6 +188,31 @@ func _owner_near() -> bool:
 	return d.x <= reach and d.y <= reach
 
 
+## Хозяин у прилавка: ближе STALL_AT_CELLS клеток — он сам встречает покупателей.
+func _owner_at() -> bool:
+	var h: Node2D = _owner_hero()
+	if h == null:
+		return false
+	var d: Vector2 = (h.global_position - global_position).abs()
+	var reach: float = float(Balance.STALL_AT_CELLS * World.TILE)
+	return d.x <= reach and d.y <= reach
+
+
+## Номер первого из оставшихся покупателей плана (с k-го), чей заказ уже лежит в сундуках
+## рядом. −1 — такого нет. Товар, за которым в очереди уже стоят, в счёт не идёт: два
+## покупателя на пять углей вдвоём не придут.
+func _stocked_from(plan: Array, k: int) -> int:
+	var promised: Dictionary = {}
+	for c in queue:
+		if int(c["st"]) == Cs.WAIT or int(c["st"]) == Cs.ARRIVE:
+			promised[int(c["id"])] = int(promised.get(int(c["id"]), 0)) + int(c["n"])
+	for j in range(k, plan.size()):
+		var id: int = int(plan[j][0])
+		if _chest_with(id, int(plan[j][1]) + int(promised.get(id, 0))) != null:
+			return j
+	return -1
+
+
 ## Продавец за прилавком или идёт сюда: не спит и получил рыбку за смену.
 func seller_active() -> bool:
 	return seller != null and seller.worker > 0 and (seller.state == Workplace.St.IDLE
@@ -227,6 +269,7 @@ func _refresh() -> void:
 	var st: Dictionary = Farm.state(owner_uid)
 	seller.follow_stall()
 	remote = not _owner_near()
+	owner_away = remote or not _owner_at()
 	if not _is_primary(st):
 		why = Why.SPARE
 	elif remote and not _seller_ready():
@@ -246,6 +289,14 @@ func _refresh() -> void:
 	streak = int(st["streak"])
 	came = int(st["came"])
 	plan_size = (st["plan"] as Array).size()
+	var waits: bool = why == Why.OPEN and owner_away and queue.is_empty() and came < plan_size \
+			and _stocked_from(st["plan"], came) < 0
+	if waits != waits_owner:
+		waits_owner = waits
+		queue_redraw()
+	# Хозяин в двух шагах — зовём словами; ушёл далеко (прилавок держит продавец) — не дёргаем.
+	if waits and not remote:
+		_tell_wait(st)
 	# Прогноз — когда сегодняшние покупатели кончились: вечером и ночью.
 	var show: bool = why == Why.NIGHT or why == Why.DONE or (why == Why.OPEN and Game.is_dusk())
 	forecast = Farm.forecast(owner_uid, {} if Farm.has_next(owner_uid) else stock()) if show else []
@@ -269,9 +320,11 @@ func _tick_queue(delta: float) -> void:
 					c["t"] = 0.0
 			Cs.WAIT:
 				c["t"] = float(c["t"]) + delta
-				# Хозяин далеко, а заказа в сундуках нет: покупатель ждёт без обид, как у
-				# закрытого прилавка, — продавцу нечего ему отдать.
+				# Хозяина у прилавка нет, а заказа в сундуках нет: покупатель ждёт без обид,
+				# как у закрытого прилавка, — отдать ему нечего. К ночи идёт домой, тоже без обид.
 				if _held(c):
+					if Game.is_night():
+						_go_home(c)
 					continue
 				c["left"] = float(c["left"]) - delta
 				if float(c["left"]) <= 0.0:
@@ -290,9 +343,29 @@ func _tick_queue(delta: float) -> void:
 		_serve_from_chest()
 
 
-## Терпение покупателя стоит: хозяин далеко, а его заказа в сундуках рядом нет.
+## Строка хозяину: покупатели ждут его у прилавка. По разу на покупателя дня: хозяин, который
+## ходит туда-сюда через границу «у прилавка», одну и ту же строку дважды не получит.
+func _tell_wait(st: Dictionary) -> void:
+	var key: int = int(st["day"]) * 16 + int(st["came"])
+	if key == _wait_told:
+		return
+	var boss: Node2D = _owner_hero()
+	if boss == null or not boss.has_method("tell"):
+		return
+	_wait_told = key
+	var asks: String = Farm.rest_text(owner_uid)
+	if boss.has_meta("stall_wait_taught"):
+		boss.tell(NOTE_WAIT % asks, Color(0.85, 0.9, 1.0))
+		return
+	boss.set_meta("stall_wait_taught", true)
+	boss.tell(NOTE_WAIT_FIRST % asks, Color(0.85, 0.9, 1.0))
+
+
+## Терпение покупателя стоит: его заказа в сундуках рядом нет, а хозяин далеко — или
+## покупатель пришёл сам, когда хозяина у прилавка не было (solo): он шёл за товаром из
+## сундука, и не его вина, что товар успели забрать.
 func _held(c: Dictionary) -> bool:
-	return remote and not bool(c.get("goods", true))
+	return (remote or bool(c.get("solo", false))) and not bool(c.get("goods", true))
 
 
 func _tick_arrivals(delta: float) -> void:
@@ -306,10 +379,19 @@ func _tick_arrivals(delta: float) -> void:
 	var k: int = int(st["came"])
 	if k >= plan.size():
 		return
-	# Хозяин далеко: приходит только тот, чей заказ уже лежит в сундуке, — продавец отдаст сам.
-	if remote and _chest_with(int(plan[k][0]), int(plan[k][1])) == null:
-		_next_t = 1.0
-		return
+	# Хозяин не у прилавка: приходит только тот, чей заказ уже лежит в сундуках, — возьмёт сам
+	# или из лап продавца. Первым зовём такого, даже если по плану он дальше: раньше покупатель
+	# без товара в начале плана держал за собой всех, и без хозяина прилавок простаивал.
+	if owner_away:
+		var j: int = _stocked_from(plan, k)
+		if j < 0:
+			_next_t = 1.0
+			return
+		if j != k:
+			# Остальные сохраняют свой порядок: позванный просто встаёт вперёд.
+			var first: Array = plan[j]
+			plan.remove_at(j)
+			plan.insert(k, first)
 	st["came"] = k + 1
 	came = k + 1
 	_next_t = _rng.randf_range(float(Balance.STALL_EVERY[0]), float(Balance.STALL_EVERY[1]))
@@ -325,7 +407,7 @@ func _arrive(id: int, n: int, price: int) -> Dictionary:
 		who = (who + 1) % Farm.NAMES.size()
 	var full: float = _rng.randf_range(float(Balance.STALL_PATIENCE[0]), float(Balance.STALL_PATIENCE[1]))
 	var c: Dictionary = {"st": Cs.ARRIVE, "who": who, "id": id, "n": n, "price": price, "left": full, "full": full,
-			"t": Balance.STALL_ARRIVE, "pay": 0, "x": -1.0}
+			"t": Balance.STALL_ARRIVE, "pay": 0, "x": -1.0, "solo": owner_away}
 	queue.append(c)
 	_sound("cat_meow", -13.0, _rng.randf_range(1.15, 1.45))
 	c["goods"] = _chest_with(id, n) != null
@@ -488,6 +570,13 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 	queue_redraw()
 
 
+## Ждал без хозяина до ночи: идёт домой ни с чем, но без обид — серия и сердечки целы.
+func _go_home(c: Dictionary) -> void:
+	c["st"] = Cs.SAD
+	c["t"] = Balance.STALL_LEAVE
+	queue_redraw()
+
+
 ## Не дождался: уходит ни с чем, серия обрывается.
 func _walk_away(c: Dictionary) -> void:
 	var res: Dictionary = Farm.walked_away(owner_uid)
@@ -571,6 +660,8 @@ func status_line() -> String:
 			return "Прилавок спит до утра. %s %s" % [forecast_line(), tail]
 		Why.DONE:
 			return "На сегодня покупатели кончились. %s %s" % [forecast_line(), tail]
+	if waits_owner:
+		return "Покупатели ждут хозяина у прилавка: их товара в сундуках рядом нет. Товар в сундуке — придут и без хозяина. %s" % tail
 	if not has_chest:
 		return "Прилавок открыт. Поставь рядом сундук с товаром — покупатели будут брать сами. %s" % tail
 	if seller.worker > 0:
@@ -614,6 +705,8 @@ func logic_hint() -> String:
 			return "Прилавок закрыт: хозяин далеко"
 		Why.NIGHT, Why.DONE:
 			return "[E] — что спросят завтра"
+	if waits_owner:
+		return "Покупатели ждут хозяина у прилавка"
 	if not has_chest:
 		return "Поставь рядом сундук с товаром"
 	if seller.worker > 0 and seller.state != Workplace.St.COME:
@@ -870,7 +963,7 @@ func save_state() -> Dictionary:
 	var rows: Array = []
 	for c in queue:
 		rows.append([int(c["st"]), int(c["who"]), int(c["id"]), int(c["n"]), int(c["price"]), float(c["left"]),
-				float(c["full"]), float(c["t"]), int(c["pay"])])
+				float(c["full"]), float(c["t"]), int(c["pay"]), 1 if bool(c.get("solo", false)) else 0])
 	d["queue"] = rows
 	var who: Dictionary = seller.seller_save()
 	if not who.is_empty():
@@ -892,7 +985,8 @@ func load_state(d: Dictionary) -> void:
 				queue.append({"st": clampi(int(r[0]), Cs.ARRIVE, Cs.SAD), "who": posmod(int(r[1]), Farm.NAMES.size()),
 						"id": int(r[2]), "n": clampi(int(r[3]), 1, 99), "price": clampi(int(r[4]), 1, 9),
 						"left": maxf(0.0, float(r[5])), "full": maxf(1.0, float(r[6])), "t": maxf(0.0, float(r[7])),
-						"pay": clampi(int(r[8]), 0, 255), "x": -1.0})
+						"pay": clampi(int(r[8]), 0, 255), "x": -1.0,
+						"solo": (r as Array).size() >= 10 and int(r[9]) != 0})
 	seller.follow_stall()
 	seller.seller_load(d.get("seller"))
 	_slow_t = 0.0
@@ -900,9 +994,10 @@ func load_state(d: Dictionary) -> void:
 
 
 ## Хвост после базы: метка хозяина u16 · сердечки u8 · серия u8 · флаги u8 (причина — биты
-## 0–2, очередь справа — 8, сундук рядом — 16) · пришло и план u8 (по 4 бита) · прогноз
-## 3 × u16 · SLOTS покупателей по NET_SLOT: состояние u8 (бит 7 — терпение стоит: хозяин
-## далеко, заказа в сундуках нет) · кто u8 · предмет u16 · сколько u8 · терпение u8 (в
+## 0–2, очередь справа — 8, сундук рядом — 16, покупатели ждут хозяина у прилавка — 32) ·
+## пришло и план u8 (по 4 бита) · прогноз
+## 3 × u16 · SLOTS покупателей по NET_SLOT: состояние u8 (бит 7 — терпение стоит: заказа в
+## сундуках нет, а хозяин не у прилавка, _held) · кто u8 · предмет u16 · сколько u8 · терпение u8 (в
 ## 1/PATIENCE_STEPS) · рыбок u8 · всего терпения, с u8 · продавец NET_SELLER (WorkSeller).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
@@ -913,7 +1008,7 @@ func net_state() -> PackedByteArray:
 	b.encode_u16(o, 0xFFFF if owner_uid < 0 else Chest.owner_tag(owner_uid))
 	b[o + 2] = clampi(hearts, 0, 255)
 	b[o + 3] = clampi(streak, 0, 255)
-	b[o + 4] = (why & 7) | (8 if side > 0 else 0) | (16 if has_chest else 0)
+	b[o + 4] = (why & 7) | (8 if side > 0 else 0) | (16 if has_chest else 0) | (32 if waits_owner else 0)
 	b[o + 5] = clampi(came, 0, 15) | (clampi(plan_size, 0, 15) << 4)
 	for k in mini(3, forecast.size()):
 		b.encode_u16(o + 6 + k * 2, int(forecast[k]))
@@ -942,6 +1037,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	why = int(b[o + 4]) & 7
 	side = 1 if (int(b[o + 4]) & 8) != 0 else -1
 	has_chest = (int(b[o + 4]) & 16) != 0
+	waits_owner = (int(b[o + 4]) & 32) != 0
 	came = int(b[o + 5]) & 15
 	plan_size = int(b[o + 5]) >> 4
 	forecast = []

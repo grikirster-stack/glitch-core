@@ -395,6 +395,21 @@ static func order_text(id: int, n: int) -> String:
 	return "%s × %d" % [DB.item_name(id), n]
 
 
+## Заказы покупателей дня, что ещё не приходили: «Цветок × 6, Фонарь × 3» (не больше limit;
+## "" — все пришли или плана у этого экрана нет: клиенту план дня по сети не идёт).
+static func rest_text(uid: int, limit: int = 2) -> String:
+	if not Game.farm.has(uid):
+		return ""
+	var st: Dictionary = state(uid)
+	var plan: Array = st["plan"]
+	var parts: PackedStringArray = PackedStringArray()
+	for k in range(int(st["came"]), plan.size()):
+		if parts.size() >= limit:
+			break
+		parts.append(order_text(int(plan[k][0]), int(plan[k][1])))
+	return ", ".join(parts)
+
+
 ## «Яблоко, Уголь и Стекло» — для строки прогноза.
 static func names_text(ids: Array) -> String:
 	var names: PackedStringArray = PackedStringArray()
