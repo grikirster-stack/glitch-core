@@ -416,6 +416,24 @@ func _check_data() -> void:
 	var craft_problems: Array = guide.craft_problems()
 	_ok("каждый рецепт записан в раздел крафта", craft_problems.is_empty(),
 			"; ".join(PackedStringArray(craft_problems.slice(0, 4))))
+	# Подсказка рецепта под входом, которого не хватает, говорит, как его добыть: строка есть
+	# у каждого входа и не длиннее строки «где взять».
+	var no_how: Array = []
+	for r in DB.recipes:
+		for id in r["in"].keys():
+			var how: String = ItemNotes.how_to_get(int(id))
+			if (how == "" or how.length() > ItemNotes.SOURCE_MAX) and not no_how.has(DB.item_name(int(id))):
+				no_how.append(DB.item_name(int(id)))
+	_ok("у каждого входа рецепта есть строка «как добыть» не длиннее %d знаков" % ItemNotes.SOURCE_MAX, no_how.is_empty(),
+			", ".join(PackedStringArray(no_how)))
+	# Слова о глубине жил — как в генерации мира: уголь и медь сразу под землёй, железо
+	# глубже меди, кристалл — с середины.
+	_ok("подсказки о глубине жил не расходятся с миром", float(World.REGROW_DEPTH[IDs.T.COAL_ORE]) < 0.1
+			and float(World.REGROW_DEPTH[IDs.T.COPPER_ORE]) < 0.1
+			and float(World.REGROW_DEPTH[IDs.T.IRON_ORE]) > float(World.REGROW_DEPTH[IDs.T.COPPER_ORE]) + 0.1
+			and float(World.REGROW_DEPTH[IDs.T.CRYSTAL_ORE]) >= 0.4
+			and String(ItemNotes.VEINS[IDs.I.IRON_ORE]).contains("поглубже")
+			and String(ItemNotes.VEINS[IDs.I.CRYSTAL]).contains("глубоко"), str(World.REGROW_DEPTH))
 	_ok("дверь и обшивка делаются лапками", not guide.recipe_of(IDs.I.DOOR).is_empty()
 			and not guide.recipe_of(IDs.I.SHEATH).is_empty())
 	_ok("строка первой находки: имя, тире, описание со строчной — а «E» остаётся клавишей",
