@@ -412,6 +412,10 @@ func _check_data() -> void:
 	var item_problems: Array = guide.problems()
 	_ok("у каждого предмета есть описание и источник", item_problems.is_empty(),
 			"; ".join(PackedStringArray(item_problems.slice(0, 4))))
+	# Разделы крафта (CraftCats): рецепт без раздела молча осел бы в «Основе».
+	var craft_problems: Array = guide.craft_problems()
+	_ok("каждый рецепт записан в раздел крафта", craft_problems.is_empty(),
+			"; ".join(PackedStringArray(craft_problems.slice(0, 4))))
 	_ok("дверь и обшивка делаются лапками", not guide.recipe_of(IDs.I.DOOR).is_empty()
 			and not guide.recipe_of(IDs.I.SHEATH).is_empty())
 	_ok("строка первой находки: имя, тире, описание со строчной — а «E» остаётся клавишей",
@@ -420,7 +424,8 @@ func _check_data() -> void:
 			and ItemNotes.first_line(IDs.I.DRILL) == "", ItemNotes.first_line(IDs.I.SCRAP))
 	_ok("справочник docs/blocks.md собран из игры (после правки — tools/item_guide.gd)",
 			guide.table_in_doc() == guide.table()
-			and guide.table_in_doc(guide.BLOCKS_BEGIN, guide.BLOCKS_END) == guide.blocks_table())
+			and guide.table_in_doc(guide.BLOCKS_BEGIN, guide.BLOCKS_END) == guide.blocks_table()
+			and guide.table_in_doc(guide.CRAFTS_BEGIN, guide.CRAFTS_END) == guide.crafts_table())
 	# Указатель документов: каждый docs/*.md назван в docs/README.md — новый документ
 	# не теряется (раньше про червя и работников не знал даже README игры).
 	var index: String = FileAccess.get_file_as_string("res://docs/README.md")
