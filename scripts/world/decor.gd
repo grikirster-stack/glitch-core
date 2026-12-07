@@ -98,7 +98,7 @@ func _ready() -> void:
 	_natural.resize(IDs.TILE_COUNT)
 	for id in [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE,
 			IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE,
-			IDs.T.SCRAP_ORE, IDs.T.BEDROCK]:
+			IDs.T.SCRAP_ORE, IDs.T.BEDROCK, IDs.T.SULFUR_ORE]:
 		_natural[id] = 1
 
 

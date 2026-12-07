@@ -14,9 +14,11 @@ extends RefCounted
 const NAMES: Array[String] = ["Сметанка", "Пушок", "Ириска", "Барон", "Муся", "Клубочек", "Зефирка", "Васька",
 		"Булочка", "Тучка", "Лучик", "Фантик", "Мармеладка", "Гвоздик", "Соня", "Пряник"]
 
-## Товары: [предмет, сколько, цена в рыбках, с какой звезды спрашивают, только в этом краю].
+## Товары: [предмет, сколько, цена в рыбках, с какой звезды спрашивают, где продают].
 ## Цена — рыбка примерно за 15 секунд труда в товаре (docs/economy.md § 1; сверяет
 ## tools/economy_audit.py на всех краях). Плод — местный: в снегу вместо яблок шишки.
+## Где продают: "" — везде, название края — только в нём, ONLY_RUBBER — где растёт каучук.
+const ONLY_RUBBER: String = "plant:rubber"
 const GOODS: Array = [
 	[IDs.I.APPLE, 5, 1, 1, ""], [IDs.I.CHERRY, 5, 1, 1, ""], [IDs.I.FLOWER, 6, 1, 1, ""],
 	[IDs.I.LOG, 8, 1, 1, ""], [IDs.I.COAL, 5, 1, 1, ""], [IDs.I.STONE, 8, 1, 1, ""],
@@ -24,7 +26,15 @@ const GOODS: Array = [
 	[IDs.I.IRON_INGOT, 3, 2, 3, ""], [IDs.I.LAMP, 3, 2, 3, ""], [IDs.I.CRYSTAL, 5, 2, 3, ""],
 	[IDs.I.PRISM, 3, 2, 4, ""], [IDs.I.MIRROR, 2, 2, 4, ""], [IDs.I.DOOR, 5, 2, 4, ""],
 	[IDs.I.PIE, 2, 2, 3, Biomes.CITY],
+	# Резина (docs/rubber.md): сок — как плод, сера — как кристалл, блок — товар мастера.
+	[IDs.I.LATEX, 5, 1, 1, ONLY_RUBBER], [IDs.I.SULFUR, 4, 2, 3, ""],
+	[IDs.I.RUBBER, 4, 2, 4, ONLY_RUBBER],
 ]
+## Товары «с полки»: за ними приходят, только когда они уже лежат в сундуках у прилавка и их
+## хватает на заказ. Сера лежит у самой лавы, каучуковых деревьев в мире шесть: покупатель не
+## требует их с того, кто ими не торгует (ушёл без товара — серия сгорела, каждый третий
+## ушедший уносит сердечко). Положил в сундук — придут и за ними.
+const SHELF_ONLY: Array = [IDs.I.LATEX, IDs.I.SULFUR, IDs.I.RUBBER]
 ## Заказы дня по звёздам: цены четырёх покупателей. Сумма — доход за смену без серии.
 const PLANS: Array = [[1, 1, 1, 1], [1, 1, 1, 2], [1, 1, 2, 2], [1, 2, 2, 2], [1, 2, 2, 2]]
 ## Каждый такой покупатель дня (первый, третий) просит то, что уже лежит в сундуках у прилавка
@@ -273,7 +283,7 @@ static func goods(biome: String, star_count: int) -> Array:
 	var out: Array = []
 	var have: Dictionary = {}
 	for g in GOODS:
-		if int(g[3]) > star_count or (String(g[4]) != "" and String(g[4]) != biome):
+		if int(g[3]) > star_count or not sold_in(String(g[4]), biome):
 			continue
 		var id: int = Biomes.local_item(biome, int(g[0]))
 		if have.has(id):
@@ -281,6 +291,15 @@ static func goods(biome: String, star_count: int) -> Array:
 		have[id] = true
 		out.append([id, int(g[1]), int(g[2]), int(g[3])])
 	return out
+
+
+## Продают ли в краю biome товар с пометкой only (пятое поле GOODS).
+static func sold_in(only: String, biome: String) -> bool:
+	if only == "":
+		return true
+	if only == ONLY_RUBBER:
+		return Biomes.rubber_grows(biome)
+	return only == biome
 
 
 ## План дня: до четырёх заказов [предмет, сколько, цена]. Цены — PLANS по звёздам, товар —
@@ -292,7 +311,8 @@ static func goods(biome: String, star_count: int) -> Array:
 ## торгует тем, что в ней лежит. Хозяйство, которое само возит уголь и яблоки, получает на них
 ## покупателей, а не только на цветы и брёвна, которых в цепочке нет (плейтест, декабрь 2026:
 ## +1 рыбка за смену при зарплате −3). Остальные заказы — по-прежнему случайные: повод
-## добыть руками и вырастить цепочку. Пустой stock — план как раньше.
+## добыть руками и вырастить цепочку. Пустой stock — план как раньше. Товары «с полки»
+## (SHELF_ONLY) без запаса не спрашивают вовсе.
 static func make_plan(seed: int, star_count: int, biome: String, stock: Dictionary = {}) -> Array:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed
@@ -306,11 +326,11 @@ static func make_plan(seed: int, star_count: int, biome: String, stock: Dictiona
 		slot += 1
 		var fit: Array = []
 		for g in pool:
-			if int(g[2]) == int(price) and int(used.get(int(g[0]), 0)) < 2:
+			if int(g[2]) == int(price) and int(used.get(int(g[0]), 0)) < 2 and _on_shelf(g, left):
 				fit.append(g)
 		if fit.is_empty():
 			for g in pool:
-				if int(g[2]) <= int(price):
+				if int(g[2]) <= int(price) and _on_shelf(g, left):
 					fit.append(g)
 		if fit.is_empty():
 			continue
@@ -334,6 +354,12 @@ static func make_plan(seed: int, star_count: int, biome: String, stock: Dictiona
 		out[i] = out[j]
 		out[j] = t
 	return out
+
+
+## Можно ли спросить товар g при запасе left: товар «с полки» (SHELF_ONLY) — только когда
+## в сундуках его хватает на заказ, остальные — всегда.
+static func _on_shelf(g: Array, left: Dictionary) -> bool:
+	return not SHELF_ONLY.has(int(g[0])) or int(left.get(int(g[0]), 0)) >= int(g[1])
 
 
 static func _seed(uid: int, day: int) -> int:

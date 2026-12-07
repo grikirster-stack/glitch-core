@@ -16,7 +16,7 @@ class_name OreCensus
 
 const ORES: Dictionary = {
 	IDs.T.COAL_ORE: "уголь", IDs.T.SCRAP_ORE: "хлам", IDs.T.COPPER_ORE: "медь",
-	IDs.T.IRON_ORE: "железо", IDs.T.CRYSTAL_ORE: "кристалл",
+	IDs.T.IRON_ORE: "железо", IDs.T.CRYSTAL_ORE: "кристалл", IDs.T.SULFUR_ORE: "сера",
 }
 
 

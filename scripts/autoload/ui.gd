@@ -657,6 +657,12 @@ func spawn_chip(cell: Vector2i, color: Color) -> void:
 		world_fx.spawn_chip(cell, color)
 
 
+## Брызги в точке мира в сторону push (отскок от резины).
+func spawn_burst(world_pos: Vector2, color: Color, push: Vector2) -> void:
+	if world_fx:
+		world_fx.spawn_burst(world_pos, color, push)
+
+
 func spawn_slash(world_pos: Vector2) -> void:
 	if world_fx:
 		world_fx.spawn_slash(world_pos)

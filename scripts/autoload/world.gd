@@ -338,6 +338,9 @@ func generate(p_seed: int) -> void:
 	var n_iron: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.16, 2, world_seed + 97)
 	var n_crys: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.14, 2, world_seed + 109)
 	var n_scrap: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.11, 2, world_seed + 131)
+	# Сера (docs/rubber.md): свой шум, глубже всех руд. Берёт только камень, что остался после
+	# остальных жил, — прежние жилы на том же сиде стоят, где стояли.
+	var n_sulfur: FastNoiseLite = _noise(FastNoiseLite.TYPE_SIMPLEX, 0.15, 2, world_seed + 163)
 	# Богатство руд мира сервера: множитель 1 — пороги как были, 0 — руды нет.
 	# Биом тоже богаче или беднее рудой (Горы — железом, Адский край — углём и кристаллом).
 	var t_coal: float = ore_threshold(0.60, WorldPack.ore("coal") * Biomes.ore(biome, "coal"))
@@ -345,6 +348,7 @@ func generate(p_seed: int) -> void:
 	var t_copper: float = ore_threshold(0.63, WorldPack.ore("copper") * Biomes.ore(biome, "copper"))
 	var t_iron: float = ore_threshold(0.66, WorldPack.ore("iron") * Biomes.ore(biome, "iron"))
 	var t_crys: float = ore_threshold(0.70, WorldPack.ore("crystal") * Biomes.ore(biome, "crystal"))
+	var t_sulfur: float = ore_threshold(SULFUR_NOISE, WorldPack.ore("sulfur") * Biomes.ore(biome, "sulfur"))
 
 	for x in range(W):
 		var top: int = surface[x]
@@ -372,6 +376,10 @@ func generate(p_seed: int) -> void:
 			v = n_crys.get_noise_2d(float(x), float(y))
 			if v > t_crys and depth > 0.45:
 				tiles[idx] = IDs.T.CRYSTAL_ORE
+				continue
+			v = n_sulfur.get_noise_2d(float(x), float(y))
+			if v > t_sulfur and depth > float(REGROW_DEPTH[IDs.T.SULFUR_ORE]) and tiles[idx] == IDs.T.STONE:
+				tiles[idx] = IDs.T.SULFUR_ORE
 
 	# --- 5b. Песчаные карманы: песок для стекла не только у далёких озёр (ревизия
 	# баланса, docs/economy.md § 7 «Песок для стекла»). Своё ГСЧ — мир не сдвигается.
@@ -2429,12 +2437,15 @@ var ore_initial: Dictionary = {}
 ## Сколько рассветов отрастание уже отработало (load не вызывает его повторно).
 var ore_regrow_dawns: int = 0
 
-const REGROW_ORES: Array[int] = [IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE]
+const REGROW_ORES: Array[int] = [IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE,
+		IDs.T.SULFUR_ORE]
 const _REGROW_DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## С какой доли глубины (от поверхности до дна) руда встречается — как при генерации:
 ## новая жила закладывается не мельче.
 const REGROW_DEPTH: Dictionary = {IDs.T.COAL_ORE: 0.03, IDs.T.COPPER_ORE: 0.06, IDs.T.IRON_ORE: 0.22,
-		IDs.T.CRYSTAL_ORE: 0.45}
+		IDs.T.CRYSTAL_ORE: 0.45, IDs.T.SULFUR_ORE: 0.55}
+## Порог шума серной жилы при генерации (как 0.70 у кристалла: меньше — серы больше).
+const SULFUR_NOISE: float = 0.66
 ## Сколько случайных клеток пробовать на одну новую жилу.
 const REGROW_SEED_TRIES: int = 60
 
@@ -2662,7 +2673,10 @@ func regrow_trees(day: int) -> int:
 			continue
 		var kind: String = Biomes.tree_swap(biome)
 		if kind == "":
-			kind = "sakura" if rng.randf() < 0.5 else "apple"
+			# Сакура, яблоня — и изредка каучуковое дерево: в мирах старше резины оно
+			# приходит и так (docs/rubber.md). Бросок один, как прежде.
+			var roll: float = rng.randf()
+			kind = "sakura" if roll < 0.45 else ("apple" if roll < 0.9 else "rubber")
 		if plant_denial(kind, Vector2i(x, ground - 1)) != "":
 			continue
 		add_planted(kind, x, ground, Game.game_time)
@@ -2934,6 +2948,22 @@ func move_body(pos: Vector2, motion: Vector2, size: Vector2, phantom: bool = fal
 			else:
 				p.y = (floor((p.y - half.y) / TILE) + 1) * TILE + half.y + 0.01
 	return {"position": p, "hit_x": hit_x, "hit_y": hit_y, "on_ground": on_ground}
+
+
+## Резина вплотную к телу (центр pos, размер size) со стороны side: (0, 1) — под ним,
+## (0, −1) — над ним, (±1, 0) — сбоку. Хоть одна клетка вдоль этой грани резиновая —
+## предмет, котик-моб и звёздочка от неё отскакивают (docs/rubber.md).
+func rubber_touch(pos: Vector2, size: Vector2, side: Vector2i) -> bool:
+	var half: Vector2 = size * 0.5
+	for k in [-0.8, 0.0, 0.8]:
+		var p: Vector2 = pos
+		if side.y != 0:
+			p += Vector2(half.x * k, float(side.y) * (half.y + 2.0))
+		else:
+			p += Vector2(float(side.x) * (half.x + 2.0), half.y * k)
+		if DB.tile_rubber(get_tile_v(world_to_cell(p))):
+			return true
+	return false
 
 
 # ------------------------------------------------------------ СНЕЖНЫЕ ГОРКИ (docs/ski.md)
@@ -4423,9 +4453,17 @@ func load_state(d: Dictionary) -> bool:
 	explored_reset.emit()
 	var oi: Dictionary = d.get("ore_initial", {})
 	if oi is Dictionary and not oi.is_empty():
+		# Перепись только что созданного мира того же сида: сколько каждой руды кладёт
+		# генератор сейчас.
+		var fresh: Dictionary = ore_initial.duplicate()
 		ore_initial.clear()
 		for k in oi.keys():
 			ore_initial[str(k)] = int(oi[k])
+		# Руды, которой в файле ещё не было (сера — в мирах старше резины): цель отрастания —
+		# нынешняя норма генератора. Жилы проступят сами, по нескольку клеток за рассвет.
+		for tid in REGROW_ORES:
+			if not ore_initial.has(str(tid)):
+				ore_initial[str(tid)] = int(fresh.get(str(tid), 0))
 	elif ore_initial.is_empty():
 		_census_ores()
 	ore_regrow_dawns = int(d.get("ore_regrow_dawns", ore_regrow_dawns))
@@ -5125,7 +5163,7 @@ func _village_deep_well(cx: int, floor_y: int) -> void:
 func _well_rock(t: int) -> bool:
 	return t == IDs.T.STONE or t == IDs.T.DIRT or t == IDs.T.GRASS or t == IDs.T.SAND or t == IDs.T.SANDSTONE \
 			or t == IDs.T.MOSS or t == IDs.T.COPPER_ORE or t == IDs.T.IRON_ORE or t == IDs.T.CRYSTAL_ORE \
-			or t == IDs.T.COAL_ORE or t == IDs.T.SCRAP_ORE
+			or t == IDs.T.COAL_ORE or t == IDs.T.SCRAP_ORE or t == IDs.T.SULFUR_ORE
 
 
 ## Годится ли столбец x под колодец: сверху земля под открытым небом, до улицы — порода мира
@@ -5707,6 +5745,12 @@ func _place_plants() -> void:
 		var way: Plant = _add_plant("sakura", c.x, c.y)
 		way.no_chop = true
 		_way_plants.append(way)
+		taken.append(c.x)
+	# Каучуковые деревья (docs/rubber.md) — самыми последними: номера всех прежних растений
+	# остаются теми же. Где они растут — Biomes.rubber_grows (там же сок и резину просят у
+	# прилавка).
+	if Biomes.rubber_grows(biome):
+		_place_rubber_trees(taken)
 
 
 ## Сакура на островке звездочёта (держит лиану; null — деревни нет).
@@ -5746,6 +5790,68 @@ func _place_spot_trees(taken: Array[int]) -> void:
 		_add_plant("sakura" if r.randf() < 0.55 else "apple", x, ground)
 		taken.append(x)
 		n += 1
+
+
+const RUBBER_TREE_SALT: int = 0x52554252   # «RUBR»
+## Каучуковых деревьев на лугах мира. Первые два — недалеко от лагеря, по одному с каждой
+## стороны (от RUBBER_NEAR.x до RUBBER_NEAR.y клеток): сок находится в первой же прогулке.
+const RUBBER_TREES: int = 6
+const RUBBER_NEAR: Vector2i = Vector2i(30, 95)
+
+
+## Каучуковые деревья: на ровной траве, не теснее PLANT_GAP к другим растениям, мимо базы,
+## Мурграда и озёр. Свой ГСЧ: остальной мир на том же сиде не сдвигается.
+func _place_rubber_trees(taken: Array[int]) -> void:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ RUBBER_TREE_SALT
+	var n: int = 0
+	for side in [-1, 1]:
+		for attempt in 80:
+			var x: int = W / 2 + side * r.randi_range(RUBBER_NEAR.x, RUBBER_NEAR.y)
+			if _rubber_spot(x, taken):
+				_add_plant("rubber", x, surface[x])
+				taken.append(x)
+				n += 1
+				break
+	var tries: int = 0
+	while n < RUBBER_TREES and tries < 400:
+		tries += 1
+		var x2: int = r.randi_range(6, W - 7)
+		if _rubber_spot(x2, taken):
+			_add_plant("rubber", x2, surface[x2])
+			taken.append(x2)
+			n += 1
+
+
+## Годится ли столбец x под дикое каучуковое дерево.
+func _rubber_spot(x: int, taken: Array[int]) -> bool:
+	if x < 6 or x > W - 7 or absi(x - W / 2) <= 26:
+		return false
+	if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
+		return false
+	var ground: int = surface[x]
+	if get_tile(x, ground) != IDs.T.GRASS or ground > SEA_LEVEL:
+		return false
+	for t in taken:
+		if absi(t - x) < PLANT_GAP:
+			return false
+	for c in range(x - 2, x + 3):
+		if absi(surface[c] - ground) > 1 or get_tile(c, surface[c] - 1) != IDs.T.AIR:
+			return false
+	return _plant_room(Vector2i(x, ground))
+
+
+## Над клеткой земли ground есть место дереву: трава или глина под стволом, четыре пустые
+## клетки над ней и ни одной постройки в них.
+func _plant_room(ground: Vector2i) -> bool:
+	var soil: int = get_tile(ground.x, ground.y)
+	if soil != IDs.T.GRASS and soil != IDs.T.DIRT and soil != IDs.T.MOSS:
+		return false
+	for dy in range(1, 5):
+		var c: Vector2i = Vector2i(ground.x, ground.y - dy)
+		if get_tile_v(c) != IDs.T.AIR or machines.has(c):
+			return false
+	return true
 
 
 ## Пальмы — на песке у воды (берега озёр), до PALMS_MAX штук, не теснее PLANT_GAP.
@@ -6255,6 +6361,14 @@ func apply_plant_specs(specs: Array) -> void:
 			continue
 		(p as Plant).born = float(s[3])
 		(p as Plant).alive = bool(s[4])
+	# Каучуковое дерево, которого в списке нет, появилось в генераторе позже файла (мир
+	# старше резины): оно встаёт, только если его место герой не застроил и не срыл.
+	for i in plants.size():
+		var q = plants[i]
+		if taken.has(i) or not is_instance_valid(q) or (q as Plant).kind != "rubber" or (q as Plant).born >= 0.0:
+			continue
+		if not _plant_room(world_to_cell((q as Plant).global_position)):
+			(q as Plant).alive = false
 
 
 func _plant_is(p, kind: String, cell: Vector2i) -> bool:

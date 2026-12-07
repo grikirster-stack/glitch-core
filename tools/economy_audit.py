@@ -26,7 +26,7 @@ SPECIAL = {"ELYTRA": 600.0, "LOOT_BAG": 0.0}   # шкатулка теней о�
 # Редкие награды-вехи: дороже задания нарочно (элитры — за последнее задание разведчика).
 RARE_REWARD = {"ELYTRA"}
 ORE_TILE = {"COAL": "COAL_ORE", "COPPER_ORE": "COPPER_ORE", "IRON_ORE": "IRON_ORE", "CRYSTAL": "CRYSTAL_ORE",
-            "SCRAP": "SCRAP_ORE", "SAND": "SAND", "LAMP": "LIGHT_CRYSTAL", "ICE": "ICE"}
+            "SCRAP": "SCRAP_ORE", "SAND": "SAND", "LAMP": "LIGHT_CRYSTAL", "ICE": "ICE", "SULFUR": "SULFUR_ORE"}
 PLANT_RU = {"sakura": "сакура", "apple": "яблоня", "bush": "куст", "palm": "пальма", "spruce": "ёлочка", "mushroom": "гигантский гриб"}
 BIOME_RU = {"meadow": "Мурград", "snow": "Снег", "mushroom": "Грибной лес", "city": "Город", "mountains": "Горы", "hell": "Адский край"}
 
@@ -372,7 +372,8 @@ def main():
            " → ".join(f"×{s:.2f}" for s in steps), not bad_steps, "; ".join(bad_steps))
     metric("Груз без гринда", "доля самой дорогой вещи в грузе", "≤ 60 %", "; ".join(heavy) if heavy else "везде ≤ 60 %",
            not heavy)
-    # 7.6 Стоки ресурсов: у сырья не меньше двух применений (рецепты, задания, груз, еда, топливо).
+    # 7.6 Стоки ресурсов: у сырья не меньше двух применений (рецепты, задания, груз, еда, топливо,
+    # прилавок: покупатели уносят товар за рыбки).
     sinks = defaultdict(set)
     for r in d["recipes"]:
         for k in r["in"]:
@@ -393,6 +394,9 @@ def main():
             sinks[k].add("ставится")
     if e.get("worm_pet", {}).get("scale"):
         sinks[e["worm_pet"]["scale"]].add("украшение норы")
+    for rows in e.get("stall", {}).get("goods", {}).values():
+        for row in rows:
+            sinks[row[0]].add("прилавок")
     raw_keys = [k for k in raw_values(d, "meadow") if k not in SPECIAL and not items.get(k, {}).get("legacy")]
     thin = [f"{name(k)} ({', '.join(sorted(sinks[k])) or 'никуда'})" for k in raw_keys
             if len(sinks[k]) < 2 and not k.startswith("SEED") and k != "SPORE"]
