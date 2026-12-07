@@ -108,6 +108,29 @@ func _plate_clear() -> bool:
 	return r.has_area() and not hud._hits_grab(r, hud._grab_circles())
 
 
+## Круглая кнопка «забрать» никому не мешает: "" — или на что она легла (кнопка, стик, блок HUD).
+func _pick_overlap() -> String:
+	if not tc._shown("pick", false):
+		return "кнопки нет"
+	var c: Vector2 = tc.btn_center["pick"]
+	var r: float = float(tc.btn_radius["pick"])
+	for id in tc.btn_center:
+		if String(id) == "pick" or not tc._shown(String(id), false):
+			continue
+		if c.distance_to(tc.btn_center[id]) < r + float(tc.btn_radius[id]) - 0.5:
+			return String(id)
+	if c.distance_to(tc.stick_center) < r + tc.stick_radius - 0.5:
+		return "стик"
+	# Блоки HUD — в логических px: круг кнопки (с запасом захвата пальца) переводим туда же.
+	var k: float = 1.0 / UI.ui_scale
+	var grab: Dictionary = {"c": c * k, "r": r * TouchControls.BTN_GRAB * k}
+	for key in ["hint", "card", "hotbar", "hp", "map", "notes"]:
+		var block: Rect2 = hud.layout_rect(String(key))
+		if block.has_area() and hud._hits_grab(block, [grab]):
+			return String(key)
+	return ""
+
+
 # ------------------------------------------------------------------ ВСЕ ПОСТРОЙКИ
 
 func _all_kinds() -> void:
@@ -117,6 +140,7 @@ func _all_kinds() -> void:
 	var cut: Array = []
 	var hidden: Dictionary = {}
 	var with_tail: Dictionary = {}
+	var crowded: Array = []
 	var seen: int = 0
 	for screen in SCREENS:
 		hidden[String(screen[3])] = []
@@ -143,6 +167,8 @@ func _all_kinds() -> void:
 			var shown: String = _shown_on(screen[0], float(screen[1]), float(screen[2]))
 			if shown.contains("…") or not shown.begins_with("Забрать") or not _plate_clear():
 				cut.append("%s, %s: «%s»" % [kind, screen[3], shown])
+			if _pick_overlap() != "":
+				crowded.append("%s, %s: %s" % [kind, screen[3], _pick_overlap()])
 			elif tail != "" and shown != "Забрать · " + tail:
 				(hidden[String(screen[3])] as Array).append("%s: «%s»" % [kind, shown])
 			elif tail != "":
@@ -156,6 +182,8 @@ func _all_kinds() -> void:
 			", ".join(PackedStringArray(no_tail)))
 	ok("на пяти экранах плашка не обрезана «…», остаётся кнопкой «Забрать» и не лежит под пальцем на стике и кнопках",
 			cut.is_empty(), " | ".join(PackedStringArray(cut.slice(0, 4))))
+	ok("на пяти экранах круглая кнопка «забрать» видна и не лежит на кнопках, стике, плашке, цели и хотбаре",
+			crowded.is_empty(), " | ".join(PackedStringArray(crowded.slice(0, 4))))
 	for screen in SCREENS:
 		var lost: Array = hidden[String(screen[3])]
 		if bool(screen[4]):
@@ -251,6 +279,28 @@ func _button_and_busy() -> void:
 	ok("тап на четыре px выше кнопки забирает постройку, а не копает", near, "в рюкзаке %d" % player.inv.count_of(IDs.I.FISH_PAIL))
 	_empty_paws()
 	tc.build_mode = false
+	# Круглая кнопка «забрать» над стиком: её нет, пока рядом нет своей постройки; у постройки
+	# она размером с [E], и тап по ней забирает — как клавиша X на компьютере.
+	_stand_near(_cell)
+	await wait(0.45)
+	var spot: Vector2 = tc.btn_center["pick"]
+	ok("рядом нет своей постройки — круглой кнопки «забрать» нет, тап туда — не кнопка",
+			not tc._shown("pick", false) and tc.control_at(spot) == "", tc.control_at(spot))
+	_put("Pail")
+	_stand_near(_cell)
+	await wait(0.45)
+	spot = tc.btn_center["pick"]
+	ok("у своей копилки — круглая кнопка «забрать» над стиком, размером с [E]", tc._shown("pick", false)
+			and tc.control_at(spot) == "pick" and is_equal_approx(float(tc.btn_radius["pick"]), float(tc.btn_radius["e"]))
+			and spot.y < tc.stick_center.y - tc.stick_radius and _pick_overlap() == "", "%s, %s" % [str(spot), _pick_overlap()])
+	await _tap(5, spot)
+	await get_tree().physics_frame
+	var by_button: bool = await wait_until(func() -> bool:
+		return not World.machines.has(_cell) and player.inv.count_of(IDs.I.FISH_PAIL) == 1, 1.5)
+	ok("тап по круглой кнопке «забрать» вернул копилку в рюкзак и включил стройку", by_button and tc.build_mode,
+			"в рюкзаке %d" % player.inv.count_of(IDs.I.FISH_PAIL))
+	_empty_paws()
+	tc.build_mode = false
 	# Прилавок с покупателем занят делом: плашка — заказ, а не кнопка «Забрать».
 	var stall: Stall = _put("Stall") as Stall
 	_stand_near(_cell)
@@ -262,8 +312,8 @@ func _button_and_busy() -> void:
 	var busy: String = hud._plate_text()
 	ok("прилавок: пустой — «Забрать: Прилавок · …», с покупателем — что он просит, и это не кнопка",
 			idle.begins_with("Забрать: %s · " % DB.item_name(IDs.I.STALL))
-			and busy == "[E] — просят: %s" % Farm.order_text(IDs.I.IRON_INGOT, 3) and not hud._plate_is_pickup(),
-			"«%s» → «%s»" % [idle, busy])
+			and busy == "[E] — просят: %s" % Farm.order_text(IDs.I.IRON_INGOT, 3) and not hud._plate_is_pickup()
+			and not tc._shown("pick", false), "«%s» → «%s»" % [idle, busy])
 	stall.queue.clear()
 	# Чужая копилка: забрать нельзя — подсказка постройки как есть, без «Забрать».
 	remove_machine(_cell)
