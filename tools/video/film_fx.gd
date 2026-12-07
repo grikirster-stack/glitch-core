@@ -41,6 +41,9 @@ var dots: Dictionary[String, DotCloud] = {}
 var heat_areas: Dictionary[String, HeatArea] = {}
 var line_figures: Dictionary[String, LineFigure] = {}
 var sprites: Dictionary[String, ExperimentSprite] = {}
+## Табло из клеток (#609): разряды числа, таблица истинности, значения переменных, ряд ячеек памяти.
+## В игре нет таблиц и крупных чисел в кадре — их ведёт режиссёр.
+var boards: Dictionary[String, Board] = {}
 ## Свой WorldFX вне дерева: он хранит и старит только съёмочные дуги.
 ## Их рисует film_fx своей пиксельной кистью на материале свечения.
 var _arc_fx: Node
@@ -382,12 +385,60 @@ func _halo_on() -> bool:
 
 ## Подписи: [{"at": [клетка x, клетка y] (дробные — от угла клетки), "text": "…", "color": "#hex"}].
 ## Пустой список — убрать все.
+## Та же подпись на том же месте не проявляется заново: смена одной подписи не заставляет мигать остальные.
 func set_tags(list: Array) -> void:
-	tags.clear()
+	var old: Array = tags
+	tags = []
 	for e in list:
 		var at: Array = e.get("at", [0, 0])
-		tags.append({"at": Vector2(float(at[0]) * 16.0, float(at[1]) * 16.0), "text": String(e.get("text", "")),
-				"color": Color(String(e.get("color", "#FFFFFF"))), "t": 0.0})
+		var spot := Vector2(float(at[0]) * 16.0, float(at[1]) * 16.0)
+		var txt := String(e.get("text", ""))
+		var age := 0.0
+		for o in old:
+			if String(o["text"]) == txt and (o["at"] as Vector2).is_equal_approx(spot):
+				age = float(o["t"])
+				break
+		tags.append({"at": spot, "text": txt, "color": Color(String(e.get("color", "#FFFFFF"))), "t": age})
+
+
+## Подписи для статуса харнесса: текст, место в клетках и видимость 0…1.
+func tags_state() -> Array:
+	var out: Array = []
+	for g in tags:
+		var spot: Vector2 = g["at"]
+		out.append({"text": String(g["text"]), "at": [snappedf(spot.x / 16.0, 0.01), snappedf(spot.y / 16.0, 0.01)],
+				"alpha": snappedf(clampf(float(g["t"]) / 0.4, 0.0, 1.0), 0.01)})
+	return out
+
+
+## Табло: список {id, at: [x, y], cell: [w, h], head, side, title, cells, set, mark, row, col, strike, dim,
+## ink, tone, font, grow} или false — убрать все. Запись с тем же id меняет табло, а не создаёт второе;
+## {"id": …, "remove": true} убирает одно, не трогая остальные.
+func set_boards(list) -> void:
+	if (list is bool and not list) or (list is Array and list.is_empty()):
+		boards.clear()
+		return
+	if not list is Array:
+		return
+	for entry in list:
+		if not entry is Dictionary:
+			continue
+		var id := String(entry.get("id", "board"))
+		if bool(entry.get("remove", false)):
+			boards.erase(id)
+			continue
+		var board: Board = boards.get(id)
+		if board == null:
+			board = Board.new()
+			boards[id] = board
+		board.configure(entry)
+
+
+func boards_state() -> Dictionary:
+	var out := {}
+	for id in boards:
+		out[id] = boards[id].state()
+	return out
 
 
 ## Приборы: список {id, kind, at: [x, y], min, max, value, to, sec, unit, label, color, scale}
@@ -491,6 +542,8 @@ func _physics_process(delta: float) -> void:
 		line_figures[id].advance(delta)
 	for id in sprites:
 		sprites[id].advance(delta)
+	for id in boards:
+		boards[id].advance(delta)
 
 
 func set_sprites(list) -> void:
@@ -711,6 +764,8 @@ func _draw() -> void:
 				Color(0.08, 0.07, 0.1, 0.78 * a))
 		draw_string(font, Vector2(roundf(p.x), roundf(p.y)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE,
 				Color(Color(g["color"]), a))
+	for id in boards:
+		_draw_board(font, boards[id])
 	for id in gauges:
 		_draw_gauge(font, gauges[id])
 	for b in bubbles:
@@ -761,6 +816,94 @@ func _plate(font: Font, p: Vector2, txt: String, col: Color, a: float) -> void:
 	var q: Vector2 = Vector2(roundf(p.x - tw * 0.5), roundf(p.y))
 	draw_rect(Rect2(q.x - 2.0, q.y - TAG_SIZE + 1.0, roundf(tw) + 4.0, TAG_SIZE + 2.0), Color(0.08, 0.07, 0.1, 0.78 * a))
 	draw_string(font, q, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE, Color(col, a))
+
+
+## Текст по центру точки at: длинный сжимается по ширине до max_w, squash < 1 — «переворот» клетки табло.
+func _fit_text(font: Font, at: Vector2, txt: String, size: int, max_w: float, color: Color, squash: float = 1.0) -> void:
+	if txt == "":
+		return
+	var width: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var fit: float = minf(1.0, max_w / maxf(width, 1.0))
+	var base: float = roundf((font.get_ascent(size) - font.get_descent(size)) * 0.5)
+	draw_set_transform(at.round(), 0.0, Vector2(fit, squash))
+	draw_string(font, Vector2(roundf(-width * 0.5), base), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Рамка толщиной thick пикселей по внутреннему краю прямоугольника.
+func _frame_rect(rect: Rect2, color: Color, thick: float = 1.0) -> void:
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x, thick)), color)
+	draw_rect(Rect2(rect.position.x, rect.end.y - thick, rect.size.x, thick), color)
+	draw_rect(Rect2(rect.position, Vector2(thick, rect.size.y)), color)
+	draw_rect(Rect2(rect.end.x - thick, rect.position.y, thick, rect.size.y), color)
+
+
+## Табло (#609). Рисунок — пиксельный, в размерах мира: клетка мира — 16 px, клетка табло — Board.cell.
+func _draw_board(font: Font, b: Board) -> void:
+	var cols: int = b.columns()
+	var count: int = b.rows.size()
+	if cols == 0 or count == 0:
+		return
+	var screen: bool = b.tone == "screen"
+	var paper: Color = Color("#1B2330") if screen else C_PAPER
+	var ink: Color = Color("#DDF5E4") if screen else C_INK
+	var grid: Color = Color("#3B4A63") if screen else Color(C_EDGE, 0.45)
+	var accent: Color = Color("#FFD86E")
+	var strip: Color = Color(0.08, 0.07, 0.1, 0.85)
+	var note: Color = Color("#FFE6A8")
+	var origin: Vector2 = (b.at - global_position).round()
+	var size: Vector2 = Vector2(cols * b.cell.x, count * b.cell.y)
+	var appear: float = clampf(b.elapsed / 0.25, 0.0, 1.0)
+	var shown: float = b.shown()
+	var head_h: float = TAG_SIZE + 3.0
+	draw_rect(Rect2(origin - Vector2(2.0, 2.0), size + Vector2(4.0, 4.0)), Color(C_EDGE, appear))
+	draw_rect(Rect2(origin - Vector2.ONE, size + Vector2(2.0, 2.0)), Color(paper, appear))
+	var top: float = origin.y - 2.0
+	if not b.head.is_empty():
+		top -= head_h
+		draw_rect(Rect2(origin.x - 2.0, top, size.x + 4.0, head_h), Color(strip, strip.a * appear))
+		for c in mini(cols, b.head.size()):
+			_fit_text(font, Vector2(origin.x + (c + 0.5) * b.cell.x, top + head_h * 0.5), b.head[c], TAG_SIZE,
+					b.cell.x - 1.0, Color(note, appear))
+	if not b.side.is_empty():
+		var side_w: float = 0.0
+		for label in b.side:
+			side_w = maxf(side_w, font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE).x)
+		side_w = roundf(side_w) + 5.0
+		draw_rect(Rect2(origin.x - 2.0 - side_w, origin.y - 2.0, side_w, size.y + 4.0), Color(strip, strip.a * appear))
+		for r in mini(count, b.side.size()):
+			_fit_text(font, Vector2(origin.x - 2.0 - side_w * 0.5, origin.y + (r + 0.5) * b.cell.y), b.side[r], TAG_SIZE,
+					side_w - 2.0, Color(note, appear * clampf(shown - float(r), 0.0, 1.0)))
+	if b.title != "":
+		_plate(font, Vector2(origin.x + size.x * 0.5, top - 3.0), b.title, note, appear)
+	for r in count:
+		var row_alpha: float = clampf(shown - float(r), 0.0, 1.0) * appear
+		for c in cols:
+			var key: Vector2i = Vector2i(c, r)
+			var rect: Rect2 = Rect2(origin + Vector2(c * b.cell.x, r * b.cell.y), b.cell)
+			if r == b.row or c == b.col:
+				draw_rect(rect, Color(accent, 0.38 * appear))
+			var squash: float = 1.0
+			if b.changed.has(key):
+				var age: float = b.changed[key]
+				draw_rect(rect, Color(accent, 0.8 * (1.0 - age / Board.FLASH)))
+				squash = clampf(age / Board.FLIP, 0.1, 1.0)
+			var txt: String = b.text(r, c)
+			if txt != "" and row_alpha > 0.0:
+				var color: Color = b.ink.get(key, ink)
+				if b.dim.has(key):
+					color.a *= 0.35
+				_fit_text(font, rect.get_center(), txt, b.font_size, b.cell.x - 2.0, Color(color, color.a * row_alpha), squash)
+	for c in range(1, cols):
+		draw_rect(Rect2(origin.x + c * b.cell.x, origin.y, 1.0, size.y), Color(grid, grid.a * appear))
+	for r in range(1, count):
+		draw_rect(Rect2(origin.x, origin.y + r * b.cell.y, size.x, 1.0), Color(grid, grid.a * appear))
+	for key in b.mark:
+		if key.x >= 0 and key.x < cols and key.y >= 0 and key.y < count:
+			_frame_rect(Rect2(origin + Vector2(key.x * b.cell.x, key.y * b.cell.y), b.cell).grow(1.0), Color(accent, appear), 2.0)
+	for r in b.strike:
+		if r >= 0 and r < count:
+			draw_rect(Rect2(origin.x + 1.0, origin.y + roundf((r + 0.5) * b.cell.y), size.x - 2.0, 1.0), Color("#E8483A", appear))
 
 
 ## Прибор (#452). Рисунок — пиксельный, в размерах мира: клетка — 16 px.
@@ -963,6 +1106,173 @@ static func _wrap(text: String, cols: int, limit: float) -> PackedStringArray:
 	if line != "":
 		out.append(line)
 	return out
+
+
+## Табло: сетка клеток с текстом. Внутри клетка — Vector2i(столбец, строка); в командах и статусе — [строка, столбец].
+## Часы — игровые секунды: по ним идут проявление строк, «переворот» и вспышка изменённой клетки.
+class Board:
+	const FLIP := 0.3      # клетка «переворачивается» на новое значение, с
+	const FLASH := 0.8     # вспышка изменённой клетки гаснет, с
+	var at := Vector2.ZERO
+	var cell := Vector2(12.0, 12.0)
+	var head: Array[String] = []
+	var side: Array[String] = []
+	var rows: Array[Array] = []
+	var changed: Dictionary[Vector2i, float] = {}
+	var mark: Array[Vector2i] = []
+	var dim: Array[Vector2i] = []
+	var strike: Array[int] = []
+	var ink: Dictionary[Vector2i, Color] = {}
+	var row := -1
+	var col := -1
+	var tone := "paper"
+	var font_size := 8
+	var title := ""
+	var grow := 0.0
+	var elapsed := 0.0
+
+	func columns() -> int:
+		var n := head.size()
+		for line in rows:
+			n = maxi(n, line.size())
+		return n
+
+	func text(r: int, c: int) -> String:
+		if r < 0 or r >= rows.size() or c < 0 or c >= rows[r].size():
+			return ""
+		return String(rows[r][c])
+
+	## Сколько строк уже проявилось; дробная часть — строка проявляется.
+	func shown() -> float:
+		if grow <= 0.0:
+			return float(rows.size())
+		return float(rows.size()) * clampf(elapsed / grow, 0.0, 1.0)
+
+	func advance(delta: float) -> void:
+		elapsed += delta
+		for key in changed.keys():
+			changed[key] += delta
+			if changed[key] >= FLASH:
+				changed.erase(key)
+
+	## JSON отдаёт числа дробными: 5.0 в клетке — это «5».
+	static func _txt(value) -> String:
+		if value is float and value == floorf(value):
+			return str(int(value))
+		return str(value)
+
+	static func _strings(value) -> Array[String]:
+		var out: Array[String] = []
+		if value is Array:
+			for item in value:
+				out.append(_txt(item))
+		return out
+
+	static func _cells(value) -> Array[Vector2i]:
+		var out: Array[Vector2i] = []
+		if value is Array:
+			for pair in value:
+				if pair is Array and pair.size() >= 2:
+					out.append(Vector2i(int(pair[1]), int(pair[0])))
+		return out
+
+	static func _index(value) -> int:
+		return int(value) if (value is float or value is int) else -1
+
+	func _put(r: int, c: int, value: String, flash: bool) -> void:
+		if r < 0 or c < 0 or r > 63 or c > 63:
+			return
+		while rows.size() <= r:
+			rows.append([])
+		var line: Array = rows[r]
+		while line.size() <= c:
+			line.append("")
+		if String(line[c]) != value:
+			line[c] = value
+			if flash:
+				changed[Vector2i(c, r)] = 0.0
+
+	func configure(e: Dictionary) -> void:
+		var spot = e.get("at")
+		if spot is Array and spot.size() == 2:
+			at = Vector2(float(spot[0]) * 16.0, float(spot[1]) * 16.0)
+		var box = e.get("cell")
+		if box is Array and box.size() == 2:
+			cell = Vector2(roundf(clampf(float(box[0]), 6.0, 64.0)), roundf(clampf(float(box[1]), 6.0, 64.0)))
+		if e.has("head"):
+			head = _strings(e["head"])
+		if e.has("side"):
+			side = _strings(e["side"])
+		if e.has("title"):
+			title = String(e["title"])
+		if e.has("tone"):
+			tone = "screen" if String(e["tone"]) == "screen" else "paper"
+		if e.has("font"):
+			font_size = clampi(int(e["font"]), 6, 32)
+		var table = e.get("cells")
+		if table is Array:
+			# Новое табло проявляется целиком; в готовом вспыхивают только изменившиеся клетки.
+			var fresh := rows.is_empty()
+			rows.resize(mini(rows.size(), table.size()))
+			for r in table.size():
+				var line = table[r]
+				if not line is Array:
+					continue
+				if r < rows.size():
+					rows[r].resize(mini(rows[r].size(), line.size()))
+				for c in line.size():
+					_put(r, c, _txt(line[c]), not fresh)
+				if r >= rows.size():
+					rows.append([])
+		var edits = e.get("set")
+		if edits is Array:
+			for item in edits:
+				if item is Array and item.size() >= 3:
+					_put(int(item[0]), int(item[1]), _txt(item[2]), true)
+		if e.has("mark"):
+			mark = _cells(e["mark"])
+		if e.has("dim"):
+			dim = _cells(e["dim"])
+		if e.has("strike"):
+			strike.clear()
+			if e["strike"] is Array:
+				for r in e["strike"]:
+					strike.append(int(r))
+		if e.has("ink"):
+			ink.clear()
+			if e["ink"] is Array:
+				for item in e["ink"]:
+					if item is Array and item.size() >= 3:
+						ink[Vector2i(int(item[1]), int(item[0]))] = Color(String(item[2]))
+		if e.has("row"):
+			row = _index(e["row"])
+		if e.has("col"):
+			col = _index(e["col"])
+		if e.has("grow"):
+			grow = maxf(0.0, float(e["grow"]))
+			elapsed = 0.0
+
+	static func _pairs(cells: Array[Vector2i]) -> Array:
+		var out: Array = []
+		for key in cells:
+			out.append([key.y, key.x])
+		return out
+
+	func state() -> Dictionary:
+		var flashing: Array[Vector2i] = []
+		flashing.assign(changed.keys())
+		var pairs := _pairs(flashing)
+		pairs.sort()
+		var inks: Array = []
+		for key in ink:
+			inks.append([key.y, key.x, "#" + ink[key].to_html(false)])
+		inks.sort()
+		var cols := columns()
+		return {"at": [snappedf(at.x / 16.0, 0.01), snappedf(at.y / 16.0, 0.01)], "cell": [cell.x, cell.y],
+				"size": [cols, rows.size()], "head": head, "side": side, "title": title, "cells": rows.duplicate(true),
+				"mark": _pairs(mark), "dim": _pairs(dim), "strike": strike, "ink": inks, "row": row, "col": col,
+				"tone": tone, "font": font_size, "changed": pairs, "shown": snappedf(shown(), 0.01),
+				"rect": [at.x, at.y, at.x + cols * cell.x, at.y + rows.size() * cell.y]}
 
 
 ## У каждой клетки своё начальное значение и расстояние по материалу от источника.

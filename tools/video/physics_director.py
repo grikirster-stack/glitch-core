@@ -1,12 +1,14 @@
-"""Режиссёр серии «Физика с котиками Мурры» (docs/video_physics/).
+"""Режиссёр научно-популярных серий: «Физика с котиками Мурры» (docs/video_physics/) и
+«Информатика с котиками Мурры» (docs/video_informatics/).
 
     python3 tools/video/physics_director.py t09 --mode fast --quick   # проверка действий
     python3 tools/video/physics_director.py t09 --mode movie --take a1
     python3 tools/video/physics_director.py recon                      # карта площадки
 
 Тим (хост, пишет видео) и Кир (клиент) по сети ставят опыт; рассказчица — без облачка.
-Сцены серий — в tools/video/physics_episodes.py. Запись: videos/physics/<серия>/raw/<дубль>.avi
-и <дубль>_marks.json (кадры сцен и начала реплик) — для physics_edit.py.
+Сцены серий — в tools/video/physics_episodes.py (информатика — informatics_episodes.py). Запись:
+videos/<серия>/<ролик>/raw/<дубль>.avi и <дубль>_marks.json (кадры сцен и начала реплик) — для
+physics_edit.py. Папку серии называет поле SERIES у класса ролика (physics_env.video_dir).
 """
 import argparse
 import json
@@ -31,9 +33,9 @@ class Shoot:
 
     def __init__(self, ep, quick):
         self.ep = ep
-        self.vid = ROOT / "videos" / "physics" / ep
+        self.vid = ENV.video_dir(ep)
         self.raw = self.vid / "raw"
-        self.base = ROOT / ".work" / "physics" / "run" / ep
+        self.base = ENV.work_dir(ep)
         self.marks, self.vo, self.log, self.dur = [], [], [], {}
         self.quick = quick
         self.lines, self.speaker = {}, {}
@@ -84,6 +86,9 @@ class Cat(CD.Cat):
 
     lost = False
     portrait_center = None   # столбец центра площадки в вертикальном дубле
+    # В записи игра не ждёт режиссёра: пока он читает ответ и пишет следующую команду, идут кадры простоя.
+    # Вертикальный дубль рисуется быстрее широкого, и при опросе раз в 0,2 с он выходил длиннее на 7–14 с.
+    POLL = 0.05
 
     def act(self, actions, timeout=300, **extra):
         return super().act(actions, timeout=timeout, **extra)
@@ -204,7 +209,7 @@ def main():
     ep = EP.EPISODES[a.episode]
     if a.episode and a.mode == "movie" or not a.quick:
         import physics_tts as TTS
-        voice = ROOT / "videos" / "physics" / a.episode / "voice"
+        voice = ENV.video_dir(a.episode) / "voice"
         voice.mkdir(parents=True, exist_ok=True)
         names = {"n": "narrator", "t": "tim", "k": "kir"}
         spoken = getattr(ep, "TTS_TEXT", {})

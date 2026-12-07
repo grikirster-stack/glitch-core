@@ -712,7 +712,8 @@ func _write_status() -> Dictionary:
 		st["film"] = {"gauges": _film_fx.call("gauges_state"), "dots": _film_fx.call("dots_state"),
 				"glow": _film_fx.call("glow_state"), "lines": _film_fx.call("lines_state"),
 				"sprites": _film_fx.call("sprites_state"), "arc": _film_fx.call("arc_state"),
-				"bubbles": _film_fx.call("bubbles_state")}
+				"bubbles": _film_fx.call("bubbles_state"), "boards": _film_fx.call("boards_state"),
+				"tags": _film_fx.call("tags_state")}
 	if player != null and is_instance_valid(player):
 		var pos: Vector2 = player.global_position
 		st["life"] = {"deaths": _deaths, "last_death_cell": _death_cell,
@@ -2593,6 +2594,9 @@ func _setup(s: Dictionary) -> void:
 		_film().set_lines(s["lines"])
 	if s.has("sprite"):
 		_film().set_sprites(s["sprite"])
+	if s.has("board"):
+		# Табло из клеток (film_fx, #609): [{id, at, cell, head, side, cells, set, mark, row, col, …}] или false.
+		_film().set_boards(s["board"])
 	if s.has("arc"):
 		var source := get_multiplayer().get_unique_id()
 		var arc: Dictionary = _film().start_arc(s["arc"], source)

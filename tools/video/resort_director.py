@@ -97,6 +97,8 @@ class Cat:
             time.sleep(0.5)
         raise RuntimeError(f"{self.name}: нет статуса")
 
+    POLL = 0.2   # как часто смотреть, ответила ли игра, с
+
     def act(self, actions, timeout=900, **extra):
         """Партия действий; ждёт ack. Возвращает ack (dict)."""
         with self.lock:
@@ -118,7 +120,7 @@ class Cat:
                     return ack
                 if self.proc.poll() is not None:
                     raise RuntimeError(f"{self.name}: процесс вышел")
-                time.sleep(0.2)
+                time.sleep(self.POLL)
             raise RuntimeError(f"{self.name}: нет ack {seq}")
 
     def quit(self):

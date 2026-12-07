@@ -374,6 +374,28 @@ def summary_frame(t, seconds, bg=None, rows=(), head="ЗАПОМНИ"):
             k = 1.0 + 0.08 * math.sin((t - t0) * 8)
             pts = [(-10, -46), (20, -46), (4, -8), (24, -8), (-14, 46), (-2, 6), (-20, 6)]
             d.polygon([(ix + px * k, y + py * k) for px, py in pts], fill=YELLOW + (255,), outline=INK + (255,), width=5)
+        elif kind == "bulb":            # горящая лампа: «это можно проверить»
+            pulse = 1.0 + 0.06 * math.sin((t - t0) * 6)
+            r = 38 * pulse
+            d.rectangle((ix - 16, y + 26, ix + 16, y + 46), fill=(120, 130, 146, 255), outline=INK + (255,), width=5)
+            d.ellipse((ix - r, y - 6 - r, ix + r, y - 6 + r), fill=(142, 224, 122, 255), outline=INK + (255,), width=6)
+            d.ellipse((ix - 20, y - 30, ix - 4, y - 14), fill=(226, 250, 216, 255))
+        elif kind == "bits":            # единица и ноль: правда и ложь
+            for dx, digit, fill in ((-32, "1", (142, 224, 122)), (32, "0", (255, 138, 122))):
+                d.rounded_rectangle((ix + dx - 28, y - 42, ix + dx + 28, y + 42), radius=10, fill=INK + (255,),
+                                    outline=fill + (255,), width=5)
+                d.text((ix + dx, y), digit, font=font(62), fill=fill + (255,), anchor="mm")
+        elif kind.startswith("badge:"):  # слово на жёлтой плашке: «И», «ИЛИ», «НЕ», «ЕСЛИ»…
+            word = kind.split(":", 1)[1]
+            size = fit(word, 54, 150)
+            box = d.textbbox((ix, y), word, font=font(size), anchor="mm")
+            half = max(46, (box[2] - box[0]) // 2 + 18)
+            d.rounded_rectangle((ix - half, y - 40, ix + half, y + 40), radius=14, fill=YELLOW + (255,),
+                                outline=INK + (255,), width=6)
+            d.text((ix, y), word, font=font(size), fill=INK + (255,), anchor="mm")
+        elif kind == "ask":             # вопросительный знак: не высказывание
+            d.ellipse((ix - 44, y - 44, ix + 44, y + 44), fill=(201, 205, 214, 255), outline=INK + (255,), width=6)
+            d.text((ix, y), "?", font=font(66), fill=INK + (255,), anchor="mm")
         else:   # mirror
             _dashes(d, ix - 130, ix - 20, y, t)
             _dashes(d, y - 44, y - 96, ix, t, vertical=True)
