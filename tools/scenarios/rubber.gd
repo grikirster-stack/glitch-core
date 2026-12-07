@@ -106,8 +106,9 @@ func _world() -> void:
 			if World.get_tile(x, y) != IDs.T.SULFUR_ORE:
 				continue
 			cells += 1
+			# Запас в двадцатую долю глубины: после жил поверхность ещё ровняют (лагерь, озёра).
 			var s: int = World.surface[x]
-			if float(y - s) / float(World.H - s) <= float(World.REGROW_DEPTH[IDs.T.SULFUR_ORE]):
+			if float(y - s) / float(World.H - s) <= float(World.REGROW_DEPTH[IDs.T.SULFUR_ORE]) - 0.05:
 				shallow += 1
 	ok("серные жилы лежат в самой глубине", cells > 100 and shallow == 0 and int(World.ore_initial.get(key, 0)) == cells,
 			"клеток %d, выше нормы %d, перепись %s" % [cells, shallow, str(World.ore_initial.get(key, "нет"))])
