@@ -1,0 +1,63 @@
+{
+  "format": "glitch-world/1",
+  "title": "Звёздное зёрнышко 2",
+  "world": {
+    "biome": "meadow"
+  },
+  "blocks": [
+    {
+      "key": "murluga_grass",
+      "name": "Трава Мурлуги",
+      "colors": [
+        "#5CC84C",
+        "#3FA23E",
+        "#92E272"
+      ],
+      "pattern": "dots"
+    },
+    {
+      "key": "murluga_bank",
+      "name": "Бережок островка",
+      "colors": [
+        "#3E9E46",
+        "#2F7F3A",
+        "#5CC84C"
+      ],
+      "pattern": "dots",
+      "solid": false
+    },
+    {
+      "key": "murluga_lilac",
+      "name": "Сиреневая стена",
+      "colors": [
+        "#A9A2F2",
+        "#8A82D4",
+        "#D2CEFF"
+      ],
+      "pattern": "plain",
+      "solid": false
+    },
+    {
+      "key": "murluga_pink",
+      "name": "Розовая ножка",
+      "colors": [
+        "#F28DAA",
+        "#D46E8E",
+        "#FFC4D4"
+      ],
+      "pattern": "plain",
+      "solid": false
+    },
+    {
+      "key": "murluga_window",
+      "name": "Окошко",
+      "colors": [
+        "#3A3766",
+        "#2A2850",
+        "#6A66A8"
+      ],
+      "pattern": "plain",
+      "solid": false
+    }
+  ]
+}

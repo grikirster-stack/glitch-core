@@ -1,11 +1,13 @@
 """Проверка настоящих процессов llm_play, включая двух независимо управляемых котов."""
 import argparse
 import math
+import struct
 import sys
 from contextlib import ExitStack
 from pathlib import Path
 import tempfile
 import time
+import zlib
 
 from llm_session import PlayerSession
 
@@ -285,6 +287,104 @@ def check_codes(camera):
     assert frame(False, 0) == {}
 
 
+def check_cat_pen(camera):
+    def frame(cat, duration):
+        _, state = camera.play([{"setup": {"cat": cat}, "dur": duration}])
+        return state["film"]["cat"]
+
+    spot = camera.status()["player"]["pos"]
+    start = [round(spot[0]) + 40, round(spot[1]) - 64]
+    state = frame({"hatch": start, "speed": 120}, 0.3)
+    assert state["alive"] and not state["pen"] and state["strokes"] == 0, state
+    # Перо опущено: кот чертит — летит по прямой с постоянной скоростью и встаёт точно в точку. Три клетки
+    # на скорости 120 — это 0,4 с. До этого он покачивался, поэтому линия может начаться на пару пикселей
+    # выше или ниже цели; кончается она ровно в цели, и кот стоит там же.
+    goal = [start[0] + 48, start[1]]
+    state = frame({"pen": True, "to": goal}, 0.6)
+    assert state["pen"] and state["strokes"] == 1 and state["points"] >= 12, state
+    first, last = state["ends"]
+    assert abs(last[0] - first[0] - 3) < 0.2 and abs(last[1] - first[1]) < 0.25, state
+    for axis in (0, 1):
+        assert abs(last[axis] - goal[axis] / 16.0) < 0.011 and abs(state["at"][axis] - goal[axis] / 16.0) < 0.011, state
+    # Стрелка «куда кот смотрит»: первый показ — сразу под заданным углом, к новому углу она доворачивает
+    # плавно (360 градусов в секунду), false убирает её.
+    assert "head" not in state, state
+    state = frame({"head": 0}, 0.1)
+    assert state["head"] == 0 and state["head_now"] == 0, state
+    state = frame({"head": 90}, 0.1)
+    assert state["head"] == 90 and 0 < state["head_now"] < 90, state
+    assert frame({"speed": 120}, 0.4)["head_now"] == 90
+    assert "head" not in frame({"head": False}, 0.1)
+    state = frame({"speed": 120}, 0.1)
+    # Перо поднято: кот летит дальше, линия не растёт; erase стирает нарисованное.
+    count = state["points"]
+    state = frame({"pen": False, "to": start}, 1.0)
+    assert not state["pen"] and state["points"] == count and state["strokes"] == 1, state
+    assert frame({"erase": True}, 0.1)["strokes"] == 0
+    assert not frame({"bye": True}, 0.1)["alive"]
+
+
+def write_gray_png(path, width, height, value):
+    """Серый PNG одной яркости без сторонних библиотек — маска силуэтов для setup backdrop."""
+    def chunk(tag, data):
+        body = tag + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+    rows = (b"\x00" + bytes([value]) * width) * height
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def check_folk(camera, tmp):
+    """Странные существа и декорации съёмки (ролик «Звёздное зёрнышко 2», docs/strange_folk.md)."""
+    def folk(orders, duration=0.1):
+        # Отчёт о существах снимается в момент приказа: второй, пустой приказ читает их после ожидания.
+        ack, _ = camera.play([{"setup": {"folk": orders}, "dur": duration}, {"setup": {"folk": []}, "dur": 0.05}])
+        return {row["name"]: row for row in ack["probe"]["folk"]}
+
+    spot = camera.status()["player"]["pos"]
+    feet = [round(spot[0]) + 48, round(spot[1] + 11.5)]
+    # Пыхтун появляется под землёй и вылезает; надувашку надувают за заданное время.
+    rows = folk([{"name": "Пых", "kind": "pyh", "at": feet, "out": 0, "now": True}])
+    assert rows["Пых"]["kind"] == "pyh" and rows["Пых"]["out"] == 0 and not rows["Пых"]["ambient"], rows
+    assert folk([{"name": "Пых", "out": 1}], 1.2)["Пых"]["out"] == 1
+    rows = folk([{"name": "Мак", "kind": "mak", "at": [feet[0] + 32, feet[1]], "air": 0, "now": True}])
+    assert rows["Мак"]["air"] == 0, rows
+    rows = folk([{"name": "Мак", "air": 1, "sec": 0.5}], 0.25)
+    assert 0.2 < rows["Мак"]["air"] < 0.8, rows
+    assert folk([], 0.6)["Мак"]["air"] == 1
+    # Колесо с котиками и струя брызг: струя в отчёт не идёт — это рисунок.
+    rows = folk([{"name": "Колесо", "kind": "wheel", "at": [feet[0], feet[1] - 120], "spin": 0.3},
+                 {"spout": {"id": "s", "at": [feet[0], feet[1] - 60], "sec": 1, "power": 200}}], 0.3)
+    assert sorted(rows) == ["Колесо", "Мак", "Пых"] and rows["Колесо"]["kind"] == "wheel", rows
+    # Склейка: камера и зум встают на место сразу, без доводки.
+    target = [round(spot[0]) + 96, round(spot[1]) - 32]
+    _, state = camera.play([{"setup": {"cam": {"at": target, "zoom": 3.0, "smooth": 0, "now": True}}, "dur": 0.05}])
+    assert math.dist(state["cam"]["pos"], target) < 1.5 and abs(state["cam"]["zoom"] - 3.0) < 0.01, state["cam"]
+    # Камера за существом: Пых в середине кадра (со сдвигом shift).
+    _, state = camera.play([{"setup": {"cam": {"follow": "@folk:Пых", "shift": [0, -24], "zoom": 2.2, "smooth": 0,
+                                               "now": True}}, "dur": 0.2}])
+    at = folk([])["Пых"]["at"]
+    assert math.dist(state["cam"]["pos"], [at[0], at[1] - 24]) < 3.0, (state["cam"], at)
+    camera.play([{"setup": {"cam": {"follow": "", "zoom": 2.2, "smooth": 6}}, "dur": 0.3}])
+    # false убирает всех.
+    ack, _ = camera.play([{"setup": {"folk": False}, "dur": 0.1}])
+    assert ack["probe"]["folk"] == [], ack["probe"]
+    # Фон декорации: свои маски дальнего и среднего плана и цвета; reset возвращает фон края.
+    far, mid = Path(tmp) / "far.png", Path(tmp) / "mid.png"
+    write_gray_png(far, 640, 96, 80)
+    write_gray_png(mid, 960, 128, 40)
+    ack, _ = camera.play([{"setup": {"backdrop": {"far": far.as_posix(), "mid": mid.as_posix(), "glow": "#FF8A4A",
+                                                   "colors": {"day": {"sky_top": "#3F7FE0", "far1": "#9BDD97"},
+                                                              "night": {"mid1": "#261E30"}}}}, "dur": 0.2}])
+    assert ack["probe"]["backdrop"] == {"far": True, "mid": True, "colors": 3, "reset": False}, ack["probe"]
+    ack, _ = camera.play([{"setup": {"backdrop": {"reset": True}}, "dur": 0.2}])
+    assert ack["probe"]["backdrop"] == {"far": False, "mid": False, "colors": 0, "reset": True}, ack["probe"]
+    # Рельеф площадки: столько столбцов получили новый верхний ряд.
+    ack, _ = camera.play([{"setup": {"relief": [[10, 12, 40], [14, 14, 41]]}, "dur": 0.2}])
+    assert ack["probe"]["relief"] == 4, ack["probe"]
+
+
 def check_venns(camera):
     def frame(venns, duration):
         setup = {} if venns is None else {"venn": venns}
@@ -525,6 +625,8 @@ def check(godot, coop, port):
             check_codes(camera)
             check_venns(camera)
             check_tags(camera)
+            check_cat_pen(camera)
+            check_folk(camera, tmp)
             check_arc(camera)
             check_say_style(camera)
         for i, actor in enumerate(actors):
