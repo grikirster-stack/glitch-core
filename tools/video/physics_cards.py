@@ -385,6 +385,14 @@ def summary_frame(t, seconds, bg=None, rows=(), head="ЗАПОМНИ"):
                 d.rounded_rectangle((ix + dx - 28, y - 42, ix + dx + 28, y + 42), radius=10, fill=INK + (255,),
                                     outline=fill + (255,), width=5)
                 d.text((ix + dx, y), digit, font=font(62), fill=fill + (255,), anchor="mm")
+        elif kind.startswith("badge:"):  # слово на жёлтой плашке: «И», «ИЛИ», «НЕ», «ЕСЛИ»…
+            word = kind.split(":", 1)[1]
+            size = fit(word, 54, 150)
+            box = d.textbbox((ix, y), word, font=font(size), anchor="mm")
+            half = max(46, (box[2] - box[0]) // 2 + 18)
+            d.rounded_rectangle((ix - half, y - 40, ix + half, y + 40), radius=14, fill=YELLOW + (255,),
+                                outline=INK + (255,), width=6)
+            d.text((ix, y), word, font=font(size), fill=INK + (255,), anchor="mm")
         elif kind == "ask":             # вопросительный знак: не высказывание
             d.ellipse((ix - 44, y - 44, ix + 44, y + 44), fill=(201, 205, 214, 255), outline=INK + (255,), width=6)
             d.text((ix, y), "?", font=font(66), fill=INK + (255,), anchor="mm")
