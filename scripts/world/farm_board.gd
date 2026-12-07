@@ -334,8 +334,14 @@ static func _mail(pad: MailPad) -> Dictionary:
 			pay += " ▲"
 		elif (flags & MailPad.OF_DOWN) != 0:
 			pay += " ▼"
+		var where: String = "положи в сундук"
+		if is_ready:
+			where = "уже в сундуке"
+		elif (flags & MailPad.OF_STOCK) != 0:
+			# Без «?»: запас можно держать подальше от ракеты нарочно, чтобы она его не продала.
+			where = "есть в сундуках хозяйства: донеси к ракете"
 		rows.append(_row(int(o[1]), String(Mail.TO.get(String(o[0]), "Другому краю")), "%s × %d — %s" % [DB.item_name(int(o[1])),
-				int(o[2]), "уже в сундуке" if is_ready else "положи в сундук"], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell))
+				int(o[2]), where], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell))
 	return {"title": "ПОЧТА", "note": "", "rows": rows}
 
 

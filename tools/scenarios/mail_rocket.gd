@@ -11,7 +11,8 @@ extends ScenarioBase
 ##  * работает и без хозяина рядом; вторая площадка закрыта, чужую не забрать; снятая и
 ##    поставленная заново не начинает день сначала;
 ##  * сундуков рядом несколько — берёт из всех, ближние первыми: заказ по частям из двух
-##    сундуков, уголь из ящика запроса (груз червя); сундук дальше шести клеток — не её;
+##    сундуков, уголь из ящика запроса (груз червя); сундук дальше шести клеток — не её, но
+##    доска знает, что товар в хозяйстве есть, и зовёт донести (чужие сундуки и тайники — не в счёт);
 ##  * сохранение и запись сети; подсказки.
 
 var _base: int = 0
@@ -182,6 +183,29 @@ func _first_day() -> void:
 			and note_has("Снегу нужно: Бревно × 30 — заплатят 4 рыбки, положи в сундук рядом"), String(tg.get("kind", "")))
 	pad.interact(player)
 	ok("второе нажатие — второй заказ", note_has("Адскому краю нужно: Фонарь × 7"))
+	# Доску заказов видно только вблизи: отошёл — площадка перерисована без неё, вернулся — с ней,
+	# хотя на самой площадке ничего не менялось (раньше доска не появлялась, пока не сменится заказ).
+	var near: Vector2 = player.global_position
+	var draws: Array = [0]
+	var count: Callable = func() -> void: draws[0] += 1
+	pad.draw.connect(count)
+	await wait(0.3)
+	var seen0: bool = pad._board_shown() and pad._board_near
+	var lift0: float = pad.mark_lift()
+	draws[0] = 0
+	player.global_position = near + Vector2(float((Balance.MAIL_BOARD_CELLS + 4) * World.TILE), 0.0)
+	await wait(0.3)
+	var away_draws: int = draws[0]
+	var hidden: bool = not pad._board_shown() and not pad._board_near
+	var lift1: float = pad.mark_lift()
+	draws[0] = 0
+	player.global_position = near
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+	pad.draw.disconnect(count)
+	ok("герой отошёл — доска заказов убрана, подошёл — нарисована снова, клавиша «E» над ней",
+			seen0 and hidden and pad._board_near and away_draws >= 1 and draws[0] >= 1 and lift1 < lift0
+			and is_equal_approx(pad.mark_lift(), lift0), "перерисовок %d и %d, «E» на %.0f → %.0f px" % [away_draws, draws[0], lift0, lift1])
 	chest.receive_item(IDs.I.LOG, 31)
 	chest.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
 	await wait(0.7)
@@ -310,6 +334,7 @@ func _many_chests() -> void:
 	far.receive_item(IDs.I.LOG, 25)
 	box.receive_item(IDs.I.COAL, 21)
 	away.receive_item(IDs.I.LAMP, 7)
+	pad._stock_t = 0
 	await wait(0.7)
 	var flags: Array = []
 	for o in pad.orders:
@@ -317,6 +342,28 @@ func _many_chests() -> void:
 	ok("брёвна частями в двух сундуках — заказ готов; угля в ящике запроса 21 — на заказ и старт мало; фонари в сундуке за семь клеток — не почты",
 			flags == [true, false, false] and pad.why == MailPad.Why.READY and pad.info_lines()[0].contains("уже лежит в сундуке рядом"),
 			"%s, «%s»" % [str(flags), pad.info_lines()[0]])
+	# Фонари ракета не возьмёт, но они лежат в своём сундуке хозяйства: доска зовёт их донести.
+	var lamps: Dictionary = (FarmBoard._mail(pad)["rows"] as Array).back()
+	ok("фонари в своём сундуке за семь клеток: заказ не готов, но доска знает, что товар в хозяйстве есть",
+			_stocked(pad) == [false, false, true]
+			and pad.info_lines()[2].contains("есть в твоих сундуках, но дальше %d клеток от площадки: донеси" % Balance.WORK_CHEST_CELLS)
+			and String(lamps["text"]) == "Фонарь × 7 — есть в сундуках хозяйства: донеси к ракете"
+			and int(lamps["mark"]) == FarmBoard.Mark.IDLE, "%s, «%s»" % [str(_stocked(pad)), pad.info_lines()[2]])
+	# Чужой сундук и тайник руин — не запас хозяина.
+	away.owner_uid = _uid + 7
+	pad._stock_t = 0
+	await wait(0.7)
+	var alien: Array = _stocked(pad)
+	away.owner_uid = _uid
+	away.permanent = true
+	pad._stock_t = 0
+	await wait(0.7)
+	var cache: Array = _stocked(pad)
+	away.permanent = false
+	pad._stock_t = 0
+	await wait(0.7)
+	ok("чужой сундук и тайник руин запасом хозяйства не считаются", alien == [false, false, false]
+			and cache == [false, false, false] and _stocked(pad) == [false, false, true], "%s, %s" % [str(alien), str(cache)])
 	box.receive_item(IDs.I.COAL, 1)
 	await wait(0.7)
 	ok("угля в ящике запроса 22 — готов и заказ угля", (int(pad.orders[1][4]) & MailPad.OF_READY) != 0, str(pad.orders))
@@ -340,13 +387,22 @@ func _many_chests() -> void:
 	await wait(0.7)
 
 
+## У каких заказов товар есть в сундуках хозяйства, но далеко от площадки (OF_STOCK).
+func _stocked(pad: MailPad) -> Array:
+	var out: Array = []
+	for o in pad.orders:
+		out.append((int(o[4]) & MailPad.OF_STOCK) != 0)
+	return out
+
+
 # ------------------------------------------------------------------ СЕТЬ И СОХРАНЕНИЕ
 
 func _net_and_save() -> void:
 	var pad: MailPad = _pad()
 	pad.away = true
 	pad.till = 9
-	pad.orders = [[Biomes.SNOW, IDs.I.LOG, 45, 6, MailPad.OF_READY | MailPad.OF_DOWN], [Biomes.HELL, IDs.I.LAMP, 7, 6, MailPad.OF_UP]]
+	pad.orders = [[Biomes.SNOW, IDs.I.LOG, 45, 6, MailPad.OF_READY | MailPad.OF_DOWN],
+			[Biomes.HELL, IDs.I.LAMP, 7, 6, MailPad.OF_UP | MailPad.OF_STOCK]]
 	var twin: MailPad = MachineBase.create("Mail") as MailPad
 	var used: int = twin.apply_net_state(pad.net_state())
 	ok("запись сети площадки читается обратно: хозяин, ракета в пути, ящик, заказы", used == pad.net_state().size()
