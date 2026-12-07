@@ -241,6 +241,10 @@ def check_boards(camera):
     assert board["cross"] == [2] and state["truth"]["cross"] == [], state
     state = frame([{"id": "bits", "remove": True}], 0.6)
     assert "bits" not in state and state["truth"]["shown"] == 4, state
+    # Клетка с текстом бывает широкой: ширина — до 160 px, высота — до 64.
+    state = frame([{"id": "plan", "at": [352, 38], "cell": [124, 13], "cells": [["огонёк — к двери"]]},
+                   {"id": "huge", "at": [352, 40], "cell": [400, 400], "cells": [[""]]}], 0.1)
+    assert state["plan"]["cell"] == [124, 13] and state["huge"]["cell"] == [160, 64], state
     assert frame(False, 0) == {}
 
 
@@ -317,6 +321,11 @@ def check_tags(camera):
     # Ярлык с иконками предметов: номера предметов видны в статусе, у обычной подписи их нет.
     state = frame([lamp, {"at": [355.5, 36], "text": "×3", "items": [1, 2]}], 0.1)
     assert state["×3"]["items"] == [1, 2] and "items" not in state["лампа"], state
+    # Число в углу иконки: приходит строкой, а при его смене ярлык не проявляется заново.
+    stack = {"at": [355.5, 36], "items": [1]}
+    assert frame([lamp, dict(stack, count=5)], 0.5)[""]["count"] == "5"
+    state = frame([lamp, dict(stack, count=7)], 0.1)
+    assert state[""]["count"] == "7" and state[""]["alpha"] == 1 and "count" not in state["лампа"], state
     assert frame([], 0) == {}
 
 
@@ -462,6 +471,15 @@ def check(godot, coop, port):
             assert st["film"]["gauges"]["d"] == 6.6, st["film"]
             _, st = camera.play([{"setup": {"gauge": False}, "dur": 0.1}])
             assert st["film"]["gauges"] == {}, st["film"]
+            # Сундук съёмки: stock кладёт предметы, mprobe показывает, что лежит, unstock забирает.
+            ack, _ = camera.play([{"setup": {"build": [[352, 30, "Chest"]]}, "dur": 0.1},
+                                  {"setup": {"stock": [[352, 30, 1, 5], [352, 30, 2, 3]]}, "dur": 0.1},
+                                  {"setup": {"mprobe": [352, 30, 352, 30]}, "dur": 0.1}])
+            assert ack["mprobe"][0]["items"] == {"1": 5, "2": 3}, ack["mprobe"]
+            ack, _ = camera.play([{"setup": {"unstock": [[352, 30, 1, 2], [352, 30, 2, 0], [352, 30, 7, 1]]},
+                                   "dur": 0.1}, {"setup": {"mprobe": [352, 30, 352, 30]}, "dur": 0.1}])
+            assert ack["probe"]["unstock"] == [0, 0, 1] and ack["mprobe"][0]["items"] == {"1": 3}, ack
+            camera.play([{"setup": {"unbuild": [[352, 30]]}, "dur": 0.1}])
             check_dots(camera)
             check_glow(camera)
             check_lines(camera)

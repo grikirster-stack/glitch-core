@@ -9,6 +9,8 @@ extends Node2D
 
 const FONT_SIZE: int = 8
 const TAG_SIZE: int = 7
+## Число в углу иконки ярлыка: крупнее подписи, чтобы читалось поверх предмета.
+const COUNT_SIZE: int = 9
 const LINE_H: float = 9.0
 const COLS: int = 26
 ## Букв в секунду: реплика печатается, пока её говорят.
@@ -389,7 +391,8 @@ func _halo_on() -> bool:
 ## Подписи: [{"at": [клетка x, клетка y] (дробные — от угла клетки), "text": "…", "color": "#hex"}].
 ## Пустой список — убрать все.
 ## "items": [номер предмета, …] — ярлык с иконками предметов игры (как в рюкзаке): at — середина нижнего
-## края ярлыка, text встаёт справа от иконок.
+## края ярлыка, text встаёт справа от иконок. "count" — число в углу последней иконки, как в ячейке рюкзака:
+## ярлык остаётся шириной в иконки, а смена числа не заставляет его проявляться заново.
 ## Та же подпись на том же месте не проявляется заново: смена одной подписи не заставляет мигать остальные.
 func set_tags(list: Array) -> void:
 	var old: Array = tags
@@ -402,13 +405,16 @@ func set_tags(list: Array) -> void:
 		if e.get("items") is Array:
 			for item in e["items"]:
 				items.append(int(item))
+		var count := ""
+		if e.get("count") != null:
+			count = Board._txt(e["count"])
 		var age := 0.0
 		for o in old:
 			if String(o["text"]) == txt and (o["at"] as Vector2).is_equal_approx(spot) and o["items"] == items:
 				age = float(o["t"])
 				break
 		tags.append({"at": spot, "text": txt, "color": Color(String(e.get("color", "#FFFFFF"))), "t": age,
-				"items": items})
+				"items": items, "count": count})
 
 
 ## Подписи для статуса харнесса: текст, место в клетках и видимость 0…1.
@@ -420,6 +426,8 @@ func tags_state() -> Array:
 				"alpha": snappedf(clampf(float(g["t"]) / 0.4, 0.0, 1.0), 0.01)}
 		if not (g["items"] as Array).is_empty():
 			row["items"] = g["items"]
+		if String(g["count"]) != "":
+			row["count"] = g["count"]
 		out.append(row)
 	return out
 
@@ -912,6 +920,16 @@ func _draw_item_tag(font: Font, g: Dictionary, a: float) -> void:
 	if txt != "":
 		draw_string(font, corner + Vector2(16.0 * icons.size() + 2.0, 11.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1,
 				TAG_SIZE, Color(Color(g["color"]), a))
+	var count: String = String(g["count"])
+	if count != "":
+		# Число поверх нижнего правого угла последней иконки: светлое, в тёмной обводке толщиной в пиксель.
+		var count_w: float = roundf(font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_SIZE).x)
+		var spot: Vector2 = corner + Vector2(16.0 * icons.size() - count_w, 15.0)
+		var edge := Color(0.08, 0.07, 0.1, a)
+		for shift: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1),
+				Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			draw_string(font, spot + shift, count, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_SIZE, edge)
+		draw_string(font, spot, count, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_SIZE, Color(Color(g["color"]), a))
 
 
 ## Круги множеств (#613). Рисунок — пиксельный, в размерах мира. Заливка идёт построчно: каждая область
@@ -1397,7 +1415,8 @@ class Board:
 			at = Vector2(float(spot[0]) * 16.0, float(spot[1]) * 16.0)
 		var box = e.get("cell")
 		if box is Array and box.size() == 2:
-			cell = Vector2(roundf(clampf(float(box[0]), 6.0, 64.0)), roundf(clampf(float(box[1]), 6.0, 64.0)))
+			# Широкая клетка вмещает строку текста целиком: шаг плана, примету, название.
+			cell = Vector2(roundf(clampf(float(box[0]), 6.0, 160.0)), roundf(clampf(float(box[1]), 6.0, 64.0)))
 		if e.has("head"):
 			head = _strings(e["head"])
 		if e.has("side"):

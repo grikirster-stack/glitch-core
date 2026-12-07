@@ -2698,6 +2698,14 @@ func _setup(s: Dictionary) -> void:
 					mi["open"] = bool(m.call("is_open"))
 				if m.has_method("burning"):
 					mi["burning"] = bool(m.call("burning"))
+				if m.get("slots") is Array:
+					# Что лежит в сундуке или ящике: {номер предмета: сколько}. Съёмка читает «значение
+					# переменной» из игры, а не из сценария.
+					var held: Dictionary = {}
+					for stack in m.get("slots"):
+						if stack != null and not stack.is_empty():
+							held[str(int(stack.id))] = int(held.get(str(int(stack.id)), 0)) + int(stack.count)
+					mi["items"] = held
 				found.append(mi)
 		_mprobe = found
 	if s.has("probe"):
@@ -2796,6 +2804,26 @@ func _setup(s: Dictionary) -> void:
 			else:
 				over.append(int(row[3]))
 		_probe["stock"] = over
+	if s.has("unstock"):
+		# Забрать предметы из сундука клетки (хост): [[x, y, id, n], …]; n = 0 — все такие. Сколько
+		# не нашлось — в ack.probe.unstock.
+		var chest_ops: GDScript = load("res://scripts/net/inv_ops.gd")
+		var lack: Array = []
+		for row in s["unstock"]:
+			var crate = world.get("machines").get(Vector2i(int(row[0]), int(row[1])))
+			var wanted: int = int(row[3]) if row.size() > 3 else 0
+			var missing: int = wanted
+			if crate != null and is_instance_valid(crate) and crate.get("slots") is Array:
+				for stack in crate.get("slots"):
+					if stack == null or stack.is_empty() or int(stack.id) != int(row[2]):
+						continue
+					if wanted <= 0:
+						stack.take(int(stack.count))
+					elif missing > 0:
+						missing -= int(stack.take(missing))
+				chest_ops.call("chest_changed", crate)
+			lack.append(missing)
+		_probe["unstock"] = lack
 	for wr in s.get("worm_raid", []):
 		# Набег дикого червя на ящик запроса в клетке (хост): [x, y, через сколько секунд] —
 		# без ночного жребия (он 40 % и раз в 2–3 ночи), по тем же правилам: защищён ящик или нет.
