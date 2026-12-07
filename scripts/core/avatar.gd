@@ -17,7 +17,8 @@ extends RefCounted
 ##          "breath": фаза (мерцание фонаря/антенны),
 ##          "impostor": bool (двойник: визор цвета опасности, фонарь погашен),
 ##          "lit": bool (визор двойника вспыхнул), "tint": Color, "tint_k": 0..1
-##          (подмешать цвет — оглушение)}; нет ключа — значение покоя.
+##          (подмешать цвет — оглушение), "shadow": false — не рисовать тень у ступней
+##          (её кладёт на землю GroundShadow)}; нет ключа — значение покоя.
 
 ## Размер корпуса героя — Player.SIZE (равенство проверяет menu_test). Своя
 ## константа, чтобы шов не тянул за собой player.gd и автозагрузки мира: превью
@@ -444,6 +445,14 @@ static func squash(lay: Dictionary) -> void:
 		lay[k] = r
 
 
+## Тень у ступней: для превью, окон и тех, кто всегда стоит на земле. state.shadow == false —
+## не рисовать: тень на земле положит GroundShadow.
+static func _shadow(canvas: CanvasItem) -> void:
+	var feet: float = SIZE.y * 0.5
+	canvas.draw_rect(Rect2(-7.0, feet, 14.0, 1.0), SHADOW)
+	canvas.draw_rect(Rect2(-5.0, feet + 1.0, 10.0, 1.0), SHADOW)
+
+
 static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictionary) -> void:
 	if lay.has("cat"):
 		_draw_cat(canvas, lay, look, state)
@@ -478,10 +487,10 @@ static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictiona
 	var pd: Color = pc.darkened(0.28)
 	var boot: Color = c2d.darkened(0.35)
 
-	# Тень — плоская, ступенькой.
-	var feet: float = SIZE.y * 0.5
-	canvas.draw_rect(Rect2(-7.0, feet, 14.0, 1.0), SHADOW)
-	canvas.draw_rect(Rect2(-5.0, feet + 1.0, 10.0, 1.0), SHADOW)
+	# Тень — плоская, ступенькой. В мире её кладёт на землю сам хозяин рисунка
+	# (GroundShadow): в прыжке она остаётся внизу, у края уступа обрезана.
+	if state.get("shadow", true):
+		_shadow(canvas)
 	# Контур 1 px вокруг всего силуэта — первым проходом, под заливкой.
 	for k in OUTLINED:
 		var o: Variant = lay.get(k)
@@ -761,9 +770,8 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 	var t: Rect2 = lay["torso"]
 	var by: float = t.position.y
 
-	var feet: float = SIZE.y * 0.5
-	canvas.draw_rect(Rect2(-7.0, feet, 14.0, 1.0), SHADOW)
-	canvas.draw_rect(Rect2(-5.0, feet + 1.0, 10.0, 1.0), SHADOW)
+	if state.get("shadow", true):
+		_shadow(canvas)
 
 	# Плащ — самым задним слоем.
 	if pack == 2:

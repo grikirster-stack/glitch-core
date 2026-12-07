@@ -4125,6 +4125,17 @@ func _works_ahead() -> bool:
 	return (World.cell_to_world(mining_cell).x - global_position.x) * float(facing) > -4.0
 
 
+## Тень — часть рисунка (наклонена и опущена вместе с ним): котик стоит на земле, а рисунок
+## сдвинут ездой или склоном (xf). Иначе её кладёт на землю GroundShadow.
+func shadow_in_drawing(lie: float, xf: Transform2D) -> bool:
+	return on_ground and lie <= 0.0 and xf != Transform2D.IDENTITY
+
+
+## Ширина тени: у лежащего котика она длиннее — тело легло вдоль земли.
+func shadow_width(lie: float) -> float:
+	return roundf(lerpf(GroundShadow.WIDE, SIZE.y + 2.0, clampf(lie, 0.0, 1.0)) * 0.5) * 2.0
+
+
 func _draw() -> void:
 	# Погиб — на месте только могилка и мешок: тело не стоит столбиком до возрождения
 	# (у прокси хоста и марионеток кадр не перерисовывался — котик «стоял» 15 с, съёмка курорта).
@@ -4140,18 +4151,24 @@ func _draw() -> void:
 	var ride: int = ride_gear() if lie <= 0.0 else 0
 	var lay: Dictionary = body_layout(ride)
 	var shifted: bool = false
+	var xf: Transform2D = ride_xform(ride) if lie <= 0.0 else Transform2D.IDENTITY
+	# Тень лежит на земле под котиком (GroundShadow): в прыжке она остаётся внизу, у края
+	# уступа обрезана, у спящего не поворачивается вместе с телом. На склоне и в санях рисунок
+	# наклонён и опущен — там тень, как и была, часть рисунка.
+	var own_shadow: bool = shadow_in_drawing(lie, xf)
+	if not own_shadow:
+		GroundShadow.draw(self, foot_point(), on_ground, shadow_width(lie))
 	if lie > 0.0:
 		var e: float = lie * lie * (3.0 - 2.0 * lie)
 		draw_set_transform(Vector2(0.0, 5.0 * e).round(), float(facing) * PI * 0.5 * e, Vector2.ONE)
 	else:
-		var xf: Transform2D = ride_xform(ride)
 		if xf != Transform2D.IDENTITY:
 			draw_set_transform_matrix(xf)
 			shifted = true
 		if not hiding and has_elytra():
 			_draw_elytra(lay)
 	Avatar.draw(self, lay, look, {"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath,
-			"outfit": BiomeStyle.outfit(World.biome)})   # в Снегу — ушанка и варежки (BiomeStyle)
+			"outfit": BiomeStyle.outfit(World.biome), "shadow": own_shadow})   # в Снегу — ушанка и варежки (BiomeStyle)
 	if ride != 0:
 		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
 		_draw_ski_gear(ride, slope_angle() - ride_lean(ride), ride == IDs.I.SKIS and tricking())

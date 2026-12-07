@@ -2247,11 +2247,11 @@ func _draw_echo() -> void:
 		base = Color(0.46, 0.20, 0.42)
 	if stun > 0.0:
 		base = base.lerp(STUN_TINT, 0.55)
+	# Тень на земле — плоская полоса: в прыжке остаётся внизу, у края уступа обрезана.
+	GroundShadow.draw(self, global_position + Vector2(0.0, SIZE.y * 0.5), on_ground, GroundShadow.WIDE, GROUND_SHADOW, false)
 	_face(facing < 0)
 	if stun > 0.0:
 		_draw_frost()
-	# Тень на земле — плоская полоса.
-	draw_rect(Rect2(-7.0, SIZE.y * 0.5, 14.0, 1.0), GROUND_SHADOW)
 	_sync_flee_outline()
 	# Расслоение: красная копия шлема и корпуса влево, циановая вправо.
 	var d: float = _split_d(t, 9.0)
@@ -2542,6 +2542,8 @@ func _draw_doppel() -> void:
 	var lay: Dictionary = _mask_layout() if masked else _hero_layout()
 	var lk: int = look if masked else int(lay["look"])
 	var r: Rect2 = lay["body"]
+	# Тень двойника — как у героя: на земле под ним (GroundShadow), не у ступней в воздухе.
+	GroundShadow.draw(self, global_position + Vector2(0.0, SIZE.y * 0.5), on_ground)
 	# Раскладка уже повёрнута по facing героя; смотрит двойник в другую сторону — отражаем.
 	_face((int(lay["facing"]) < 0) != (facing < 0))
 	var rate: float = 31.0 if frozen else 11.0
@@ -2549,7 +2551,7 @@ func _draw_doppel() -> void:
 		draw_rect(Rect2(r.position - Vector2(1.0, 0.0), r.size), SPLIT_RED)
 		draw_rect(Rect2(r.position + Vector2(1.0, 0.0), r.size), SPLIT_CYAN)
 	Avatar.draw(self, lay, lk, {"breath": t, "impostor": true, "outfit": BiomeStyle.outfit(World.biome),
-			"lit": sin(t * rate) > 0.1, "tint": STUN_TINT, "tint_k": 0.55 if stun > 0.0 else 0.0})
+			"lit": sin(t * rate) > 0.1, "tint": STUN_TINT, "tint_k": 0.55 if stun > 0.0 else 0.0, "shadow": false})
 	if NetTeam.lamp_state(self) == NetTeam.Lamp.RED:   # СЕТЬ (MP-J): на перекличке — красный
 		Avatar.draw_rollcall(self, lay, false)
 	_face(false)
