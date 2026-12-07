@@ -95,7 +95,7 @@ SYSTEM = """Ты — конструктор миров детской игры �
 {"format":"glitch-world/1","id","title","author","description",
  "lore":{"intro":[строки при входе],"chapters":[{"title","text"} ×до 9 — журнал терминалов]},
  "world":{"biome":"meadow|snow|mushroom","height":24..90,"hills":0..3,"caves":0..2,"tunnels":0..8,
-          "lava":0..2,"trees":0..3,"lakes":0..3,"ores":{"coal","copper","iron","crystal","scrap":0..3},
+          "lava":0..2,"trees":0..3,"lakes":0..3,"ores":{"coal","copper","iron","crystal","scrap","sulfur":0..3},
           "plants":{"density":0..3,"kinds":[...]},"weather":"auto|none|snow|spores",
           "sky":{"day":[верх,горизонт],"dusk":[..],"night":[..],"far":[..]}},
  "rules":{"day_length","night_danger","phantoms","mobs":{"ninja","worm","birds","giant"},

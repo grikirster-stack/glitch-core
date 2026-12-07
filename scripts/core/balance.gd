@@ -447,6 +447,48 @@ const RUN_MIN_SPEED: float = 120.0   ## заезд для рекорда ско�
 const FALL_SAFE_TILES: float = 6.0
 const FALL_DMG_PER_TILE: float = 6.0
 const FALL_FREE_SPEED: float = 150.0
+## Резина (docs/rubber.md). Сок каучука с серой — резиновый блок: RUBBER_CRAFT_LATEX сока и
+## одна сера дают RUBBER_CRAFT_OUT блоков. Блок пружинит и смягчает падение; чем толще
+## резина под лапами (сам блок и резина под ним, до RUBBER_LAYERS слоёв), тем сильнее — в
+## таблицах ниже значения для одного, двух и трёх слоёв.
+const RUBBER_CRAFT_LATEX: int = 2
+const RUBBER_CRAFT_OUT: int = 2
+const RUBBER_LAYERS: int = 3
+## Отскок сам собой (ничего не нажато): доля скорости удара, что возвращается вверх.
+## Слабее RUBBER_BOUNCE_MIN резина не подбрасывает — шаг со ступеньки не прыжок.
+const RUBBER_BOUNCE_K: Array = [0.60, 0.70, 0.80]
+const RUBBER_BOUNCE_MIN: float = 160.0
+## Раскачка: с зажатым прыжком резина подбрасывает сильнее удара — во столько раз, но не
+## выше RUBBER_BOUNCE_MAX, px/с: это 11, 15 и 19 клеток высоты (v² / 2g). Потолок ниже
+## безопасной высоты той же толщины: батут сам по себе не ушибает.
+const RUBBER_PUMP_K: Array = [1.14, 1.31, 1.46]
+const RUBBER_BOUNCE_MAX: Array = [575.0, 668.0, 749.0]
+## Прыжок с резины с места: во столько раз сильнее обычного — 7, 8,5 и 10 клеток против трёх.
+const RUBBER_JUMP_K: Array = [1.5, 1.65, 1.8]
+## Падение на резину: до RUBBER_SAFE_TILES клеток — не больно (на земле — FALL_SAFE_TILES),
+## дальше урон за клетку — доля RUBBER_FALL_K от обычного.
+const RUBBER_SAFE_TILES: Array = [12.0, 18.0, 24.0]
+const RUBBER_FALL_K: float = 0.5
+## Резиновая стена: влетел в неё боком быстрее RUBBER_WALL_MIN — отбросит назад с долей
+## скорости RUBBER_WALL_K; RUBBER_WALL_FLY секунд котик летит сам (к этой стене руль не
+## слушается). В воздухе с зажатым прыжком это толчок лапами: назад не слабее
+## RUBBER_WALL_KICK и вверх на RUBBER_WALL_UP — по трубе из двух резиновых стенок (три
+## клетки между ними) котик поднимается зигзагом, от стенки к стенке.
+const RUBBER_WALL_MIN: float = 110.0
+const RUBBER_WALL_K: float = 0.9
+const RUBBER_WALL_KICK: float = 190.0
+const RUBBER_WALL_FLY: float = 0.2
+const RUBBER_WALL_GAP: float = 0.12   ## пауза до следующего отскока от стены, с
+const RUBBER_WALL_UP: float = 265.0
+## Резиновый потолок: прыгнул в него быстрее RUBBER_CEIL_MIN — отобьёт вниз с этой долей скорости.
+const RUBBER_CEIL_MIN: float = 110.0
+const RUBBER_CEIL_K: float = 0.8
+## Предметы и котики-мобы (ниндзя, Большой Мур) на резине: доля скорости в отскок и удар,
+## слабее которого лежат и стоят спокойно, px/с.
+const RUBBER_THING_K: float = 0.55
+const RUBBER_THING_MIN: float = 90.0
+## Звёздочка ниндзя рикошетит от резины не больше стольких раз (потом втыкается).
+const RUBBER_STAR_BOUNCES: int = 3
 const GLIDE_STALL: float = 90.0         ## медленнее — сваливание: нос сам идёт вниз, px/с
 const GLIDE_MAX_SPEED: float = 560.0    ## потолок скорости (позиция в сети: ≤ бег + падение)
 const GLIDE_TURN_KEEP: float = 0.6      ## доля скорости после разворота A/D

@@ -1352,14 +1352,25 @@ func plant_pick(p, i: int) -> String:
 		return ""
 	var info: Dictionary = _plant_info(i)
 	var n: int = int(flora[i])
+	var tap: bool = bool(info.get("tap", false))
 	if n <= 0:
+		if tap:
+			return "%s: сок ещё набегает в плошку" % String(info["name"])
 		return "%s: плоды ещё зреют" % String(info["name"])
 	var item: int = int(info["item"])
-	if String(plant.kind) == "bush":
+	# Цветы с куста и сок из плошки каучукового дерева — сразу в рюкзак; деревья трясут.
+	if String(plant.kind) == "bush" or tap:
 		flora[i] = 0
 		var left: int = p.inv.add(item, n)
 		if left > 0:
 			ItemEntity.drop(item, left, p.global_position)
+		if tap:
+			_flora_dirty = true
+			_flora_send_t = 0.0
+			if Net.is_host():
+				_send_flora()
+				_flora_dirty = false
+			return "Собрано: %s × %d. С серой из него выйдет резина" % [DB.item_name(item).to_lower(), n]
 	else:
 		var take: int = mini(2, n)
 		flora[i] = n - take
@@ -1386,7 +1397,7 @@ func plant_take(i: int) -> Array:
 	var n: int = int(flora[i])
 	if n <= 0:
 		return [item, 0]
-	var take: int = n if String(plant.kind) == "bush" else mini(2, n)
+	var take: int = n if String(plant.kind) == "bush" or bool(_plant_info(i).get("tap", false)) else mini(2, n)
 	flora[i] = n - take
 	plant.call("shake")
 	_flora_dirty = true

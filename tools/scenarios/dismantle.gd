@@ -11,6 +11,7 @@ extends ScenarioBase
 ## ТЭЦ коротким E щёлкает рубильником, а удержанием снимается.
 
 const ROW_OFF: int = 6      ## площадка под базой: столько рядов ниже релея
+const PLANT_CLEAR: int = 5  ## растения ближе стольких клеток к площадке — прочь (крона и досягаемость E)
 
 
 func run() -> void:
@@ -168,12 +169,21 @@ func run() -> void:
 	finish()
 
 
-## Ровная площадка: пол — сталь, над ним пусто.
+## Ровная площадка: пол — сталь, над ним пусто. Деревья и кусты над ней убираем: площадка
+## бывает вровень с землёй, и растение рядом с постройкой само становится целью E (на сиде
+## 12345 у неразборного зеркала росло каучуковое дерево).
 func _platform(row: int, x0: int, x1: int) -> void:
 	for x in range(x0, x1 + 1):
 		World.set_tile(x, row + 1, IDs.T.STEEL)
 		World.set_tile(x, row, IDs.T.AIR)
 		World.set_tile(x, row - 1, IDs.T.AIR)
+	for p in World.plants:
+		if not is_instance_valid(p):
+			continue
+		var px: int = World.world_to_cell((p as Plant).global_position).x
+		if px >= x0 - PLANT_CLEAR and px <= x1 + PLANT_CLEAR:
+			(p as Plant).alive = false
+			(p as Plant).queue_redraw()
 
 
 ## Встать справа от постройки (в 16 px от неё) — на пол площадки.

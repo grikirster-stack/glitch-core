@@ -23,7 +23,7 @@ const MAX_INTRO: int = 6
 const BIOMES_OK: Array = ["meadow", "snow", "mushroom"]
 const WEATHER_OK: Array = ["auto", "none", "snow", "spores"]
 const WHERE_OK: Array = ["none", "surface", "ground", "cave", "deep"]
-const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom"]
+const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber"]
 const MOBS: Array = ["ninja", "worm", "birds", "giant"]
 
 ## Применённый мир ({} — обычный).
@@ -50,7 +50,7 @@ static func defaults() -> Dictionary:
 		"lore": {"intro": [], "chapters": []},
 		"world": {"biome": "meadow", "height": 44, "hills": 1.0, "caves": 1.0, "tunnels": 4,
 				"lava": 1.0, "trees": 1.0, "lakes": 1.0,
-				"ores": {"coal": 1.0, "copper": 1.0, "iron": 1.0, "crystal": 1.0, "scrap": 1.0},
+				"ores": {"coal": 1.0, "copper": 1.0, "iron": 1.0, "crystal": 1.0, "scrap": 1.0, "sulfur": 1.0},
 				"plants": {"density": 1.0, "kinds": []},
 				"weather": "auto", "sky": {}},
 		"rules": {"day_length": 1.0, "night_danger": 1.0, "phantoms": true,
