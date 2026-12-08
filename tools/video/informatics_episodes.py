@@ -8174,3 +8174,336 @@ class I41:
 
 
 EP.EPISODES["i41"] = I41
+
+
+# ------------------------------------------------------------------ I42. DIV И MOD: ЧИСЛО НА ЦИФРЫ
+class I42:
+    """Как разобрать число на цифры: операции div и mod. Число 352 стоит на табло разрядов, под ним три сундука —
+    «a», «b» и «c»: сотни, десятки и единицы. Программа из шести строк: остаток от деления на десять — последняя
+    цифра, она ложится яблоками в сундук единиц; деление нацело на десять её отрезает — цифра на табло
+    перечёркнута. Так же достают десятки и сотни, потом цифры складывают, и writeln печатает сумму. Те же строки
+    разбирают второе число — 907: в сундуке десятков пусто. Яблоки кладёт режиссёр и после каждого числа читает
+    сундуки из игры: что лежит в сундуках, то и складывается. Рисунок съёмки — листинг, экран, табло и подписи."""
+
+    SERIES = "informatics"
+    TITLE = ("Как разобрать число на цифры?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ЧИСЛО РАЗОБРАЛИ", "НА ЦИФРЫ!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # Листинг — слева вверху, экран — под ним. В широком кадре табло разрядов стоит над сундуками: каждая
+    # цифра — над своим сундуком; у сундуков стоит Тим, Кир — слева (на превью ник Кира не должен
+    # выглядывать из-за котика-наклейки). В вертикальном табло стоит справа от листинга, сундуки — теснее.
+    WIDE = {"tim": 361, "kir": 359, "code": (356.0, 32.2), "chests": (363, 366, 369), "board": (362.0, 35.0),
+            "cell": 48, "head": ["сотни", "десятки", "единицы"]}
+    TALL = {"tim": 360.5, "kir": 362, "code": (360.6, 32.0), "chests": (364, 366, 368), "board": (366.6, 33.3),
+            "cell": 22, "head": ["сот.", "дес.", "ед."]}
+    NAMES = ("a", "b", "c")              # сундуки слева направо: сотни, десятки, единицы
+    NUMBERS = (352, 907)
+    PROGRAM = ["c := x mod 10;", "x := x div 10;", "b := x mod 10;", "a := x div 10;", "s := a + b + c;", "writeln(s)"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, сложи цифры числа триста пятьдесят два!"),
+        "t01": ("t", "Три, пять и два — десять! А как это сделает программа?"),
+        "n01": ("n", "Ей помогут две операции: «mod» — остаток от деления и «div» — деление нацело."),
+        "n02": ("n", "Остаток от деления на десять — это последняя цифра. Двойка — в единицы."),
+        "n03": ("n", "А деление нацело на десять её отрезает. Остаётся тридцать пять."),
+        "k02": ("k", "Отрезали последнюю цифру — и снова то же самое!"),
+        "n04": ("n", "Верно. Остаток — пятёрка: это десятки. А тройка, что осталась, — сотни."),
+        "n05": ("n", "Осталось сложить цифры: три плюс пять плюс два — десять."),
+        "t02": ("t", "Число разобрали на цифры! А с другим числом получится?"),
+        "n06": ("n", "Те же строки разберут любое трёхзначное число. Девятьсот семь: семь, ноль и девять — "
+                     "в сумме шестнадцать."),
+        "n07": ("n", "Запомни. «Mod» десять даёт последнюю цифру числа, а «div» десять её отрезает. "
+                     "Так число разбирают на цифры."),
+    }
+    TTS_TEXT = {   # слова Паскаля в кадре стоят латиницей, а голос читает их по-русски
+        "n01": "Ей помогут две операции: «мод» — остаток от деления и «див» — деление нацело.",
+        "n07": "Запомни. «Мод» десять даёт последнюю цифру числа, а «див» десять её отрезает. "
+               "Так число разбирают на цифры.",
+    }
+    CUT = [("старт", 0, "операции", 0, {"hold": 2.5}), ("операции", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Сумма цифр числа"), ("операции", "Div и mod"), ("другое", "Другое число"),
+                ("вывод", "Что запомнить")]
+    HOOK = ("разбор", -8, 150)           # второе число: цифры одна за другой ложатся в сундуки, на экране сумма
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n07", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("даёт последнюю", "badge:mod", "MOD 10 — ЦИФРА", "", 0, (255, 255, 255)),
+            ("её отрезает", "badge:div", "DIV 10 — ОТРЕЗАТЬ", "", 0, (255, 255, 255)),
+            ("разбирают", "bulb", "ЧИСЛО — НА ЦИФРЫ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ЧИСЛО РАЗОБРАЛИ", "НА ЦИФРЫ!"],
+        # Листинг стоит у верха кадра: у широкого крючка подпись в одну строку и кадр без обрезки.
+        "hook_text_wide": ["ЧИСЛО РАЗОБРАЛИ НА ЦИФРЫ!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Отрежь последнюю цифру!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ЧИСЛО РАЗОБРАЛИ НА ЦИФРЫ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как программа разбирает число на цифры. Ставь лайк и подписывайся "
+                     "на канал Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ЧИСЛО РАЗОБРАЛИ", "НА ЦИФРЫ!"], "b": ["ОТРЕЖЬ", "ПОСЛЕДНЮЮ ЦИФРУ!"],
+                   "sticker": "DIV И MOD", "sticker_a": (0.5, 0.95), "sticker_b": (0.5, 0.95),
+                   "sticker_shorts": (0.5, 0.62)},
+        # Превью — три сундука крупно, ниже табло и экрана: A — в сундуках три, пять и два; B — второе
+        # число, девять, ноль и семь. Наклейка — под именами сундуков.
+        "thumb_a_at": ("итог", 0.8), "thumb_a_crop": (702, 514, 1.75),
+        "thumb_b_at": ("итог2", 0.4), "thumb_b_crop": (702, 514, 1.75),
+        "yt_title": "Как разобрать число на цифры? Div и mod | Мур-Глитч",
+        "yt_alt": ["Отрежь последнюю цифру! Операции div и mod",
+                   "Сумма цифр числа: как это считает программа"],
+        "yt_about": [
+            "Сложить цифры числа 352 в уме легко: три, пять и два — десять. А как это сделает программа? "
+            "Ей нужны две операции. Mod — остаток от деления: остаток от деления на десять — это последняя "
+            "цифра числа. Div — деление нацело: оно эту цифру отрезает. Котики в игре «Мур-Глитч» разбирают "
+            "число по шагам: цифры ложатся яблоками в три сундука — сотни, десятки и единицы.",
+            "Сундуки и яблоки в ролике настоящие. Яблоки в сундуки кладём мы, за кадром, и после каждого "
+            "числа считаем их по игре: складывается то, что лежит в сундуках. Листинг, экран и табло "
+            "с числом мы нарисовали.",
+        ],
+        "yt_remember": ["mod — остаток от деления, div — деление нацело;",
+                        "x mod 10 — последняя цифра числа;",
+                        "x div 10 — число без последней цифры;",
+                        "повторяя эти два шага, число разбирают на цифры."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "div mod", "сумма цифр числа", "целочисленное деление", "остаток от деления",
+                    "программирование для детей", "как думает компьютер", "научпоп для детей", "почемучка",
+                    "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: разбери на цифры число 648 — запиши, что окажется в «c», в «x», в «b» и в «a» "
+                   "после каждой строки. А что получится, если число четырёхзначное?",
+        "yt_shorts": "Отрежь последнюю цифру! Div и mod",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        chests = dict(zip(cls.NAMES, spot["chests"]))
+        apple = I["APPLE"]
+        gold = "#FFD86E"
+        scene = {"held": {}}
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def digits(number):
+            return [int(sign) for sign in f"{number:03d}"]
+
+        def table(number):
+            """Табло разрядов: число по цифрам, без рамок и крестов."""
+            return {"board": [{"id": "x", "at": list(spot["board"]), "cell": [spot["cell"], 18], "font": 14,
+                               "title": "x", "head": spot["head"], "cells": [[str(d) for d in digits(number)]],
+                               "mark": [], "cross": [], "dim": []}]}
+
+        def pointed(column, cut=()):
+            """Рамка на цифре column; cut — столбцы уже отрезанных цифр: они перечёркнуты и бледные."""
+            frame = [[0, column]] if column is not None else []
+            return {"board": [{"id": "x", "mark": frame, "cross": list(cut), "dim": [[0, c] for c in cut]}]}
+
+        def show():
+            """Прочитать сундуки и обновить подписи: имена под полом, над сундуком — яблоко с числом, если
+            в переменную уже что-то положили."""
+            xs = sorted(chests.values())
+            found = EP.machines(tim, [xs[0], G, xs[-1], G])
+            for name in scene["held"]:
+                scene["held"][name] = int(((found.get((chests[name], G)) or {}).get("items") or {}).get(str(apple), 0))
+            tags = [{"at": [x + 0.5, 42.75], "text": name, "color": gold} for name, x in chests.items()]
+            tags += [{"at": [chests[name] + 0.5, G], "items": [apple], "count": count}
+                     for name, count in scene["held"].items()]
+            tim.act([{"setup": {"tags": tags}, "dur": 0}])
+            return dict(scene["held"])
+
+        def assign(name, count):
+            """В сундук name ложится count яблок; сколько легло — читается из игры."""
+            if count:
+                tim.act([{"setup": {"stock": [[chests[name], G, apple, count]]}, "dur": 0}, {"wait": 0.15}])
+            scene["held"][name] = count
+            show()
+            if scene["held"][name] != count:
+                raise RuntimeError(f"в сундуке «{name}» {scene['held'][name]} яблок, а по программе — {count}")
+
+        def emptied():
+            """Новый запуск: сундуки пусты, экран чист."""
+            scene["held"] = {}
+            tim.act([{"setup": {"unstock": [[x, G, apple, 0] for x in chests.values()]}, "dur": 0}, {"wait": 0.1},
+                     {"setup": bar(0, screen=False), "dur": 0}])
+            show()
+
+        def act(setup):
+            tim.act([{"setup": setup, "dur": 0}])
+
+        def thought(text):
+            """Расчёт в облачке Тима (без голоса) — как часть команды. Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def calc(text):
+            act(thought(text))
+
+        def frame_mark(name, ack, second):
+            """Метка посреди реплики: её кадр считается от начала реплики."""
+            S.mark(tim, name, {"start_frame": ack["start_frame"] + int(round(second * 30.0))})
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last = 0.0
+            for second, action in steps:
+                last = max(last + 0.25, second)
+                until(last)
+                action()
+            until(S.dur[key] + pause)
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def total(number):
+            """Сверка после разбора числа: в сундуках — его цифры; сумма считается по сундукам."""
+            held = show()
+            want = dict(zip(cls.NAMES, digits(number)))
+            S.note(f"число {number}: в сундуках", held)
+            if held != want:
+                raise RuntimeError(f"число {number}: в сундуках {held}, а цифры — {want}")
+            return sum(held.values())
+
+        first, second = cls.NUMBERS
+        if (digits(first), sum(digits(first)), digits(second), sum(digits(second))) != ([3, 5, 2], 10, [9, 0, 7], 16):
+            raise RuntimeError("цифры и суммы чисел не те, что в репликах")
+        if (first % 10, first // 10, first // 10 % 10, first // 100) != (2, 35, 5, 3):
+            raise RuntimeError("шаги разбора первого числа не те, что в репликах")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [int(spot["kir"]), G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(spot["kir"])]}}, {"wait": 0.3},
+                 {"setup": {"build": [[x, G, "Chest"] for x in chests.values()]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        toward = 1 if spot["tim"] < spot["kir"] else -1          # котики смотрят друг на друга
+        EP.both(lambda: tim.act([{"face": toward}]), lambda: kir.act([{"face": -toward}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        show()
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Число на табло разрядов; в уме цифры сложить легко — а как это сделает программа?
+        key = "k01"
+        S.say(tim, key, pause=0.3, mid=[(at_phrase(S, key, "числа", -0.2), table(first), 0)])
+        S.say(tim, "t01", pause=0.3)
+        code = {"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": 1, "cols": 16, "lines": cls.PROGRAM,
+                "line": 0}
+        key = "n01"
+        shown = at_phrase(S, key, "две операции", -0.2)
+        ack = S.say(tim, key, pause=0.3, mid=[(shown, {"code": [code]}, 0),
+                                              (at_phrase(S, key, "«mod»", 0.0), bar(1), 0),
+                                              (at_phrase(S, key, "«div»", 0.0), bar(2), 0),
+                                              (S.dur[key] + 0.1, bar(0), 0)])
+        frame_mark("операции", ack, shown)
+
+        # 2. Последняя цифра — остаток от деления на десять; деление нацело её отрезает.
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": 1}]))
+        key = "n02"
+        speak(key, [(0.3, lambda: act(dict(bar(1), **thought(f"{first} mod 10")))),
+                    (at_phrase(S, key, "последняя цифра", -0.4),
+                     lambda: act(dict(pointed(2), **thought(f"{first} mod 10 = {first % 10}")))),
+                    (at_phrase(S, key, "Двойка", 0.0), lambda: (calc(""), assign("c", first % 10)))])
+        key = "n03"
+        speak(key, [(0.2, lambda: act(dict(bar(2), **pointed(None), **thought(f"{first} div 10")))),
+                    (at_phrase(S, key, "отрезает", -0.3),
+                     lambda: (marked("отрезал"),
+                              act(dict(pointed(None, cut=[2]), **thought(f"{first} div 10 = {first // 10}"))))),
+                    (S.dur[key] + 0.1, lambda: calc(""))])
+        S.say(tim, "k02", pause=0.3)
+        key = "n04"
+        speak(key, [(at_phrase(S, key, "Остаток", 0.0), lambda: act(dict(bar(3), **pointed(1, cut=[2])))),
+                    (at_phrase(S, key, "пятёрка", 0.2), lambda: assign("b", first // 10 % 10)),
+                    (at_phrase(S, key, "А тройка", 0.0), lambda: act(dict(bar(4), **pointed(0, cut=[2])))),
+                    (at_phrase(S, key, "сотни", -0.2), lambda: assign("a", first // 100))])
+
+        # 3. Цифры складываются; сумма — по тому, что лежит в сундуках.
+        result = total(first)
+        if result != sum(digits(first)):
+            raise RuntimeError(f"сумма по сундукам {result}")
+        held = dict(scene["held"])
+        key = "n05"
+        speak(key, [(at_phrase(S, key, "сложить", -0.2), lambda: act(dict(bar(5), **pointed(None, cut=[2])))),
+                    (at_phrase(S, key, "три плюс", 0.0), lambda: calc(f"{held['a']} + {held['b']} + {held['c']}")),
+                    (at_phrase(S, key, "десять", -0.1),
+                     lambda: (calc(f"{held['a']} + {held['b']} + {held['c']} = {result}"),
+                              act(bar(6, screen=[], type=str(result)))))], pause=0.5)
+        marked("итог")                           # кадр превью A — через 0,8 с: в сундуках три, пять и два
+        calc("")
+        tim.act([{"setup": bar(0), "dur": 0}, {"wait": 0.9}])
+
+        # 4. Те же строки — другое число.
+        marked("другое")
+        asked = {"board": [{"id": "x", "cells": [["?", "?", "?"]], "mark": [], "cross": [], "dim": []}]}
+        key = "t02"
+        S.say(tim, key, pause=0.3, mid=[(at_phrase(S, key, "А с другим", 0.0), dict(bar(0, screen=False), **asked), 0)])
+        again = cls.NUMBERS[1]
+        key = "n06"
+
+        def reset():
+            emptied()
+            act(table(again))
+
+        def sweep():
+            """«Те же строки»: полоса проходит по всем строкам листинга."""
+            steps = []
+            for number in range(1, len(cls.PROGRAM) + 1):
+                steps += [{"setup": bar(number), "dur": 0}, {"wait": 0.2}]
+            tim.act(steps + [{"setup": bar(0), "dur": 0}])
+
+        def first_digit():
+            marked("разбор")                     # отсюда крючок: три цифры ложатся в сундуки, на экране сумма
+            act(dict(bar(1), **pointed(2)))
+            assign("c", again % 10)
+
+        def summed():
+            """Сумма печатается сразу за последней цифрой; кадр превью B — пока над Тимом нет облачка."""
+            act(dict(bar(6, screen=[], type=str(sum(digits(again)))), **pointed(None, cut=[2])))
+            marked("итог2")                      # кадр превью B — через 0,4 с: в сундуках девять, ноль и семь
+            tim.act([{"wait": 0.7}])
+
+        speak(key, [(0.3, reset), (0.9, sweep),
+                    (at_phrase(S, key, "Девятьсот семь", 0.3), first_digit),
+                    (at_phrase(S, key, "семь, ноль", 0.4),
+                     lambda: (act(dict(bar(3), **pointed(1, cut=[2]))), assign("b", again // 10 % 10))),
+                    (at_phrase(S, key, "и девять", 0.0),
+                     lambda: (act(dict(bar(4), **pointed(0, cut=[2]))), assign("a", again // 100))),
+                    (0.0, summed),
+                    (at_phrase(S, key, "в сумме", 0.1),
+                     lambda: calc(" + ".join(str(d) for d in digits(again)) + f" = {sum(digits(again))}"))],
+              pause=0.4)
+        result = total(again)
+        ack = tim.act([{"wait": 0.05}])
+        lines = ((((ack.get("status") or {}).get("film") or {}).get("codes") or {}).get("p") or {}).get("screen")
+        S.note("второе число: сумма по сундукам", result, "на экране", lines)
+        if result != sum(digits(again)) or lines != [str(result)]:
+            raise RuntimeError(f"второе число: сумма по сундукам {result}, на экране {lines}")
+        calc("")
+        tim.act([{"setup": bar(0), "dur": 0}])
+
+        # 5. Вывод.
+        marked("вывод")
+        S.say(tim, "n07", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i42"] = I42
