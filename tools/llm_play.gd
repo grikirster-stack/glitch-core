@@ -776,6 +776,7 @@ func _write_status() -> Dictionary:
 		st["nearby_threats"] = nearby
 		st["movement"] = {"wall_left": player.touching_wall(-1), "wall_right": player.touching_wall(1),
 			"climbing": player.climbing, "ground": player.on_ground, "water": player.in_water(),
+			"auto_steps": player.auto_steps,
 			"ice": player.on_ice(), "cap": player.on_cap(), "liana": world.liana_at(pos),
 			"ladder": player.get("_on_ladder"), "elytra": player.has_elytra(), "can_glide": player._can_glide(),
 			"gliding": player.gliding, "boosting": player.boosting(), "fatigue": player.fatigue, "air": player.air,
