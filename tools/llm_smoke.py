@@ -702,6 +702,34 @@ def check(godot, coop, port):
             assert (rod["kind"], rod["cast"], rod["fish_n"], rod["fish_cap"]) == ("Rod", 0, 7, 12), ack["mprobe"]
             camera.play([{"setup": {"unbuild": [[350, 20]]}, "dur": 0.1},
                          {"setup": {"fill": [349, 20, 357, 25, air]}, "dur": 0.1}])
+            # Раздатчик в mprobe: сколько выдал, сколько раз ждал, пока заберут прежний предмет, и сколько раз
+            # сундук был пуст. Пол под носиком нужен, чтобы выданное лежало перед ним, а не падало вниз.
+            camera.play([{"setup": {"fill": [349, 24, 357, 24, stone]}, "dur": 0.1},
+                         {"setup": {"build": [[350, 23, "Ember", 0, 2], [351, 23, "Lever"],
+                                              [352, 23, "Dispenser", 0], [352, 22, "Chest"]]}, "dur": 0.1},
+                         {"setup": {"stock": [[352, 22, 1, 2]], "machine_set": [[350, 23, {"coal": 8}]]}, "dur": 0.4}])
+
+            def feeder(switch=None, wait=0.1):
+                """Щёлкнуть рычагом перед раздатчиком (None — не трогать) и прочитать его счётчики."""
+                steps = [{"setup": {"machine_set": [[351, 23, {"on": switch}]]}, "dur": wait}] if switch is not None else []
+                reply, _ = camera.play(steps + [{"setup": {"mprobe": [352, 23, 352, 23]}, "dur": 0.1}])
+                machine = reply["mprobe"][0]
+                return machine["given"], machine["waits"], machine["misses"]
+
+            assert feeder() == (0, 0, 0)
+            assert feeder(True, 1.2) == (1, 0, 0), "луч зажёгся — раздатчик выдал один предмет"
+            feeder(False, 0.6)
+            assert feeder(True, 1.0) == (1, 1, 0), "прежний предмет лежит у носика — раздатчик ждёт"
+            camera.play([{"setup": {"unstock": [[352, 22, 1, 1]]}, "dur": 0.1}])
+            feeder(False, 0.6)
+            assert feeder(True, 1.0) == (1, 1, 1), "сундук пуст — раздатчик щёлкнул вхолостую"
+            # Коллектор в mprobe: открыто ли над ним небо. Камень над ним — небо закрыто.
+            ack, _ = camera.play([{"setup": {"build": [[356, 23, "Collector", 0]]}, "dur": 0.1},
+                                  {"setup": {"set": [[356, 21, stone]]}, "dur": 0.8},
+                                  {"setup": {"mprobe": [356, 23, 356, 23]}, "dur": 0.1}])
+            assert ack["mprobe"][0]["sky_open"] is False, ack["mprobe"]
+            camera.play([{"setup": {"unbuild": [[350, 23], [351, 23], [352, 23], [352, 22], [356, 23]]}, "dur": 0.1},
+                         {"setup": {"fill": [349, 20, 357, 25, air]}, "dur": 0.1}])
             check_dots(camera)
             check_glow(camera)
             check_lines(camera)
