@@ -75,7 +75,7 @@ python tools/worldsmith/worldsmith.py --check worlds/clouds.json     # пров�
 | `world.height` | средняя высота земли 24..90 (44; море на 52 — ниже 50 будет больше воды) |
 | `world.hills`, `caves`, `tunnels`, `lava`, `trees`, `lakes` | множители рельефа (1 — как обычно, 0 — нет) |
 | `world.ores` | богатство руд `coal`, `copper`, `iron`, `crystal`, `scrap`, `sulfur`: 0..3 |
-| `world.plants` | `kinds` — какие растения (`sakura`, `apple`, `bush`, `palm`, `spruce`, `mushroom`, `rubber`), `density` |
+| `world.plants` | `kinds` — какие растения (`sakura`, `apple`, `bush`, `palm`, `spruce`, `mushroom`, `rubber`, `wheat` — колоски, `nest` — гнёзда пыхтунов), `density`. Колоски и гнёзда ставятся, только если названы в `kinds` (без своего списка — как в обычном мире) |
 | `world.weather` | `auto` (по биому), `none`, `snow`, `spores` |
 | `world.sky` | небо: `day`, `dusk`, `night` — по паре цветов (верх, горизонт), `far` — дали |
 | `rules` | `day_length` (1 = 240 с), `night_danger` (0 — теней нет), `phantoms`, `mobs` (`ninja`, `worm`, `birds`, `giant`), `fall_damage`, `gravity` (0.3..2), `jump`, `regrow`, `fatigue` (0 — без усталости и сна, 2 — вдвое быстрее), `starter_kit` (вместо обычного), `starter_extra` (в добавку) |

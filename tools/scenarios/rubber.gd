@@ -210,8 +210,8 @@ func _world() -> void:
 	for i in World.plants.size():
 		if String(World.plants[i].kind) == "rubber":
 			first_rubber = mini(first_rubber, i)
-		else:
-			last_other = i
+		elif not Plant.LATE_KINDS.has(String(World.plants[i].kind)):
+			last_other = i   # колоски и гнёзда пыхтунов пришли в игру позже каучука и стоят за ним
 	for p in trees:
 		var d: int = absi(World.world_to_cell(p.global_position).x - mid)
 		if d >= World.RUBBER_NEAR.x and d <= World.RUBBER_NEAR.y:
@@ -649,5 +649,10 @@ func _star() -> void:
 	ok("звёздочка от резины отскакивает золотой и летит обратно", back and star.reflected and star.vel.x < 0.0
 			and star.stuck <= 0.0, "отскоков %d, скорость %s" % [star.bounces if is_instance_valid(star) else -1,
 			str(star.vel) if is_instance_valid(star) else "нет"])
-	var stuck: bool = await wait_until(func() -> bool: return not is_instance_valid(star) or star.stuck > 0.0, 4.0)
-	ok("а в камень втыкается, как прежде", stuck and (not is_instance_valid(star) or star.bounces == 1))
+	# Воткнувшись, звёздочка становится предметом (её можно забрать — сценарий ninja_star),
+	# а сама исчезает: следим по номеру узла, а не по ссылке.
+	var sid: int = star.get_instance_id()
+	var pins0: int = ItemEntity.pinned_count()
+	var stuck: bool = await wait_until(func() -> bool: return not is_instance_id_valid(sid), 4.0)
+	ok("а в камень втыкается — и торчит в нём предметом", stuck and ItemEntity.pinned_count() == pins0 + 1,
+			"торчит %d" % ItemEntity.pinned_count())

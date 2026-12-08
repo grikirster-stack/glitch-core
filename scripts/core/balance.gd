@@ -539,9 +539,19 @@ const FOUNTAIN_DRINK_FATIGUE: float = 30.0
 const FOUNTAIN_DRINK_HEAL: float = 15.0
 const FATIGUE_FOOD: Dictionary = {IDs.I.CHERRY: 12.0, IDs.I.COCONUT: 8.0, IDs.I.APPLE: 5.0, IDs.I.MUSHROOM: 5.0,
 		IDs.I.PIE: 35.0}
-## Пекарня Города котиков: вишнёвый пирог из стольких вишен и угля для печки.
-const PIE_CHERRIES: int = 3
+## Пирог своими лапами (хотелка детей, docs/cats.md): три колоска — мука; в печку (своя
+## или печь пекарни Города котиков) идут мука, яйцо из гнезда, вишни и уголь — и через
+## OVEN_BAKE_TIME секунд выходит пирог. Раньше пирог был только в пекарне: три вишни и уголь.
+## Цена в секундах труда выросла с 12 до 19 — задание Бабушки, прилавок и пирог червю
+## остаются в целях ревизии (docs/economy.md § 7).
+const FLOUR_WHEAT: int = 3
+const PIE_FLOUR: int = 1
+const PIE_EGGS: int = 1
+const PIE_CHERRIES: int = 2
 const PIE_COAL: int = 1
+const OVEN_BAKE_TIME: float = 6.0
+## Припасов в печке — не больше чем на столько пирогов (тележка возит их из сундука).
+const OVEN_SETS: int = 4
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05
 const BIRD_NIGHT_CHANCE: float = 0.30   ## шанс, что этой ночью прилетит стая
@@ -579,6 +589,21 @@ const SHURIKEN_DMG: float = 7.0
 const SHURIKEN_KNOCK: float = 80.0
 const SHURIKEN_LIFE: float = 2.5
 const SHURIKEN_REFLECT_DMG: float = 60.0  ## отражённая взмахом звёздочка расколдовывает сразу
+## Звёздочка в лапах (хотелка детей, docs/cats.md): воткнулась в стену или землю — торчит
+## STAR_STUCK_TIME секунд (последние STAR_STUCK_WARN мигает), и её забирает герой, подошедший
+## ближе STAR_PICK_DIST: издалека она не притягивается — за ней надо сходить. Разом в мире
+## торчит не больше STAR_STUCK_MAX: отряд из пяти ниндзя бросает по шесть звёздочек в секунду.
+## Бросок героя: STAR_THROW_SPEED px/с, STAR_THROW_LIFE секунд полёта (30 клеток), не чаще
+## раза в STAR_THROW_CD. Урон STAR_THROW_DMG — слабее взмаха (38), зато издалека: ниндзя
+## расколдуют две звёздочки (отбитая взмахом — по-прежнему одна), птицу сбивает одна.
+const STAR_STUCK_TIME: float = 25.0
+const STAR_STUCK_WARN: float = 6.0
+const STAR_PICK_DIST: float = 30.0
+const STAR_STUCK_MAX: int = 24
+const STAR_THROW_SPEED: float = 300.0
+const STAR_THROW_LIFE: float = 1.6
+const STAR_THROW_DMG: float = 30.0
+const STAR_THROW_CD: float = 0.45
 ## Большой Мур: добрый великан. Обидели (взмах, импульс) — медленно идёт за обидчиком
 ## и бьёт лапой: 14 урона раз в ~2,1 с (замах 0,5 + пауза 1,6) — стоять рядом ≈ 15 с до
 ## нуля; идёт 58 px/с — от него легко уйти (герой 168), но он не отстаёт сам.

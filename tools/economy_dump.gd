@@ -31,16 +31,26 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			ins[ik[int(k)]] = int(r["in"][k])
 		recipes.append({"out": ik[int(r["out"])], "amount": int(r["amount"]), "in": ins,
 				"blueprint": Game.blueprint_name(int(r["out"])) != "", "reveal": String(r.get("reveal", ""))})
-	# Печь пекарни (Город котиков, HouseInterior.bake) — тоже рецепт: вишни и уголь → пирог.
-	recipes.append({"out": "PIE", "amount": 1, "in": {"CHERRY": Balance.PIE_CHERRIES, "COAL": Balance.PIE_COAL},
-			"blueprint": false, "reveal": "", "station": "oven"})
+	# Печка и печь пекарни Города котиков (Oven, HouseInterior.bake) — тоже рецепт: мука, яйцо,
+	# плоды и уголь → пирог. Плод — вишня, а где сакуры не растут — местный (шишка, гриб:
+	# Biomes.LOCAL_FRUIT), поэтому рецептов несколько: ревизия берёт тот, что собирается в краю.
+	var pie_fruits: Array = [IDs.I.CHERRY]
+	for fruit in Biomes.LOCAL_FRUIT.values():
+		if not pie_fruits.has(int(fruit)):
+			pie_fruits.append(int(fruit))
+	for fruit in pie_fruits:
+		recipes.append({"out": "PIE", "amount": 1, "in": {"FLOUR": Balance.PIE_FLOUR, "EGG": Balance.PIE_EGGS,
+				ik[int(fruit)]: Balance.PIE_CHERRIES, "COAL": Balance.PIE_COAL},
+				"blueprint": false, "reveal": "", "station": "oven"})
 	var plant_script: GDScript = load("res://scripts/entities/plant.gd")
 	var plants: Dictionary = {}
 	for k2 in plant_script.KINDS.keys():
 		var pk: Dictionary = plant_script.KINDS[k2]
 		plants[k2] = {"item": ik[int(pk["item"])], "max": pk["max"], "regrow": pk["regrow"], "seed": ik[int(pk["seed"])],
 				"seed2": pk["seed2"], "logs": pk["logs"], "log_item": ik[int(pk.get("log_item", IDs.I.LOG))],
-				"chop": pk["chop"], "grow": pk["grow"], "extra": _keys(pk.get("extra", []), ik)}
+				"chop": pk["chop"], "grow": pk["grow"], "extra": _keys(pk.get("extra", []), ik),
+				# pick — E забирает весь урожай разом (колоски, яйца из гнезда); fixed — не рубят.
+				"pick": bool(pk.get("pick", false)), "fixed": bool(pk.get("fixed", false))}
 	var loot: Dictionary = {"ruin": {}, "sky": {}, "terminal": []}
 	for role in World.RUIN_LOOT.keys():
 		var arr: Array = []

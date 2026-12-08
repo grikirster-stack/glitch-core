@@ -23,7 +23,7 @@ const MAX_INTRO: int = 6
 const BIOMES_OK: Array = ["meadow", "snow", "mushroom"]
 const WEATHER_OK: Array = ["auto", "none", "snow", "spores"]
 const WHERE_OK: Array = ["none", "surface", "ground", "cave", "deep"]
-const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber"]
+const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber", "wheat", "nest"]
 const MOBS: Array = ["ninja", "worm", "birds", "giant"]
 
 ## Применённый мир ({} — обычный).

@@ -4,8 +4,8 @@ extends ScenarioBase
 ##    железа больше; первое задание Бабушки — железо для кузни;
 ##  * Адский край — моря из лавы, воды нет, лавы в глубине больше, земля красная
 ##    (атлас 2), над поверхностью искры; кочек лишайника нет; огненные грибы;
-##  * Город — ровный, домиков втрое больше, есть пекарня с вывеской; печь: 3 вишни и уголь —
-##    вишнёвый пирог; без вишен — подсказка; первое задание — испечь пироги.
+##  * Город — ровный, домиков втрое больше, есть пекарня с вывеской; печь: мука, яйцо, вишни
+##    и уголь — вишнёвый пирог; без припасов — подсказка; первое задание — испечь пироги.
 
 var _seed0: int = 0
 
@@ -86,17 +86,27 @@ func _mountain_route() -> void:
 			and not v.cargo_need.is_empty() and hud.card_text == "Собери брёвна для склада", hud.card_text)
 
 
+## Печь пекарни печёт по рецепту своей печки (Oven.recipe): мука, яйцо, вишни и уголь.
 func _bake() -> void:
 	var cherry: int = Biomes.local_item(World.biome, IDs.I.CHERRY)
-	player.inv.remove_id(cherry, player.inv.count_of(cherry))
+	for id in Oven.part_ids():
+		player.inv.remove_id(int(id), player.inv.count_of(int(id)))
 	var said: String = HouseInterior.bake(player)
-	ok("без вишен печь подсказывает, что нужно", said.contains("Для пирога нужно"), said)
-	player.inv.add(cherry, 3)
-	player.inv.add(IDs.I.COAL, 1)
+	ok("без припасов печь подсказывает, что нужно и где это взять", said.contains("Для пирога нужно")
+			and said.contains("мука") and said.contains("яйцо") and said.contains("колосков") and said.contains("пыхтунов"), said)
+	player.inv.add(cherry, Balance.PIE_CHERRIES)
+	player.inv.add(IDs.I.COAL, Balance.PIE_COAL)
 	var pies: int = player.inv.count_of(IDs.I.PIE)
 	said = HouseInterior.bake(player)
-	ok("3 вишни и уголь — вишнёвый пирог", player.inv.count_of(IDs.I.PIE) == pies + 1
-			and player.inv.count_of(cherry) == 0, said)
+	ok("одних вишен и угля мало: не хватает муки и яйца — печь ничего не взяла", player.inv.count_of(IDs.I.PIE) == pies
+			and player.inv.count_of(cherry) == Balance.PIE_CHERRIES and player.inv.count_of(IDs.I.COAL) == Balance.PIE_COAL
+			and said.contains("Не хватает: мука и яйцо"), said)
+	player.inv.add(IDs.I.FLOUR, Balance.PIE_FLOUR)
+	player.inv.add(IDs.I.EGG, Balance.PIE_EGGS)
+	said = HouseInterior.bake(player)
+	ok("мука, яйцо, вишни и уголь — вишнёвый пирог", player.inv.count_of(IDs.I.PIE) == pies + 1
+			and player.inv.count_of(cherry) == 0 and player.inv.count_of(IDs.I.FLOUR) == 0
+			and player.inv.count_of(IDs.I.EGG) == 0 and player.inv.count_of(IDs.I.COAL) == 0, said)
 	ok("пирог сытный и бодрит", DB.item_food(IDs.I.PIE) >= 40.0 and float(Balance.FATIGUE_FOOD.get(IDs.I.PIE, 0.0)) >= 30.0)
 
 
