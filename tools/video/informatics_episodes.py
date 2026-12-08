@@ -14441,3 +14441,388 @@ class I35:
 
 
 EP.EPISODES["i35"] = I35
+
+
+# ------------------------------------------------------------------ I34. ЦИКЛ «ДО»
+class I34:
+    """Когда пора остановиться: цикл «до» — сначала действие, потом проверка. Первая сцена — настоящая
+    рыбалка. У берега пруда стоит удочка; Кир закидывает её клавишей E, как игрок, и тянет той же клавишей.
+    В первый раз он дёргает слишком рано — леска смотана, рыбки нет; дальше ждёт, пока клюнет, и тянет
+    вовремя. Клюёт ли, смотана ли леска и сколько рыб в пруду, режиссёр читает из игры (mprobe удочки);
+    поймана ли рыбка, решает число рыб в пруду — по нему огонёк шага идёт из ромба «поймал?» назад
+    к действию или к концу. Сколько забросов понадобится, заранее не знает никто: поклёвка в игре случайна.
+    Вторая сцена — тот же цикл в коридоре со стеной сразу: действие стоит до проверки, и Кир упирается
+    в стену — цикл «пока» сюда подошёл бы лучше. Пруд и коридор готовит режиссёр (рыб в пруд выпускает он),
+    между сценами перестройка вырезана. Рисунок съёмки — блок-схема и облачко Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Когда пора остановиться?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ЛОВИ, ПОКА", "НЕ КЛЮНЕТ!")
+    CENTER = 365.5
+    CAM_Y = 37.5                         # кадр на треть клетки выше обычного: над схемой — место подписи крючка
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    KIR_X, ROD, TIM_X = 361, 362, 369    # Кир у удочки на левом берегу, Тим — на правом
+    POND = (363, 368, 4)                 # пруд: столбцы с первого по последний и глубина; 24 клетки воды
+    FISH = 12                            # столько рыб выпущено в пруд: больше он не держит
+    WALL = 365                           # вторая сцена: стена сразу справа от Кира
+    # flow — блок действия схемы (в вертикальном кадре — овал «начало»): в широком кадре блоки стоят в ряд,
+    # в вертикальном — столбиком.
+    WIDE = {"flow": (362.2, 34.4)}
+    TALL = {"flow": (365.5, 27.0)}
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, как поймать рыбку?"),
+        "t01": ("t", "Закинь удочку, потяни — и проверь!"),
+        "n01": ("n", "Это цикл «до». Сначала действие, потом проверка: закинь удочку и тяни. Поймал? "
+                     "Если нет — закидывай снова."),
+        "k02": ("k", "Ой, рано дёрнул!"),
+        "n02": ("n", "Проверка отвечает «нет» — и цикл возвращается к действию. Теперь Кир ждёт, "
+                     "пока поплавок нырнёт."),
+        "k03": ("k", "Поймал!"),
+        "n03": ("n", "Проверка отвечает «да» — цикл закончился. Сколько раз закидывать, заранее неизвестно. "
+                     "Но хотя бы раз — обязательно: не закинешь удочку — не поймаешь."),
+        "t02": ("t", "А в коридоре такой цикл подведёт!"),
+        "n04": ("n", "Стена стоит сразу. Но цикл «до» сначала шагает — и только потом проверяет."),
+        "k04": ("k", "Ой! Стена!"),
+        "n05": ("n", "Запомни. В цикле «до» проверка стоит после действия, поэтому действие выполняется "
+                     "хотя бы один раз. А в цикле «пока» проверка стоит перед действием."),
+    }
+    # Между сценами площадку перестраивает режиссёр — этот кусок вырезан.
+    CUT = [("старт", 0, "перестройка", 0, {"hold": 2.5}), ("коридор", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Как поймать рыбку?"), ("цикл", "Сначала действие, потом проверка"),
+                ("рано", "Не поймал — снова"), ("клюёт", "Поймал!"), ("коридор", "Цикл «до» в коридоре"),
+                ("вывод", "Что запомнить")]
+    HOOK = ("клюёт", -45, 150)           # поплавок ныряет — Кир тянет, и рыбка вылетает из воды
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("проверка стоит после", "badge:<>", "ПРОВЕРКА — ПОСЛЕ ДЕЙСТВИЯ", "", 0, (255, 255, 255)),
+            ("хотя бы", "badge:1", "ХОТЯ БЫ ОДИН РАЗ", "", 0, (255, 255, 255)),
+            ("А в цикле", "badge:?", "В «ПОКА» ПРОВЕРКА — ДО", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ЛОВИ, ПОКА", "НЕ КЛЮНЕТ!"],
+        # В широком кадре схема стоит под подписью в одну строку; в вертикальном схема занимает верх кадра,
+        # и подпись в две строки опущена под неё.
+        "hook_text_wide": ["ЛОВИ, ПОКА НЕ КЛЮНЕТ!"],
+        "hook_text_y": 0.03,
+        "hook_text_y_portrait": 0.4,
+        "hook_say": "Сначала закинь — потом проверяй!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "СНАЧАЛА ДЕЛАЙ — ПОТОМ ПРОВЕРЯЙ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как работает цикл «до». Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Превью — пруд и удочка крупно, ниже схемы: A — клюёт, B — леска закинута.
+        "thumbs": {"a": ["ЛОВИ, ПОКА", "НЕ КЛЮНЕТ!"], "b": ["СНАЧАЛА ЗАКИНЬ —", "ПОТОМ ПРОВЕРЯЙ!"],
+                   "sticker": "ЦИКЛ «ДО»", "sticker_a": (0.5, 0.45), "sticker_b": (0.5, 0.33),
+                   "sticker_shorts": (0.5, 0.66), "lines_y_a": 0.06, "lines_y_b": 0.06, "lines_y_shorts": 0.5},
+        "thumb_a_at": ("клюёт", 0.25), "thumb_a_crop": (614, 540, 2.0),
+        "thumb_b_at": ("рано", 0.3), "thumb_b_crop": (614, 540, 2.0),
+        "yt_title": "Когда пора остановиться? Цикл «до» | Мур-Глитч",
+        "yt_alt": ["Лови, пока не клюнет! Как работает цикл «до»",
+                   "Сначала закинь — потом проверяй: цикл с проверкой в конце"],
+        "yt_about": [
+            "Сколько раз закидывать удочку, чтобы поймать рыбку? Заранее не знает никто — но хотя бы один раз "
+            "закинуть придётся. Это цикл «до»: сначала действие, потом проверка. Котики в игре «Мур-Глитч» "
+            "рыбачат по-настоящему: Кир закидывает удочку и тянет, а поймал или нет — решает проверка. "
+            "А потом тот же цикл попадает в коридор со стеной — и становится ясно, чем он отличается "
+            "от цикла «пока».",
+            "Рыбалка в ролике настоящая: Кир закидывает и тянет сам, как игрок, а клюёт ли и сколько рыб "
+            "в пруду, мы читаем из игры. Пруд выкопали и заселили для съёмки, между сценами площадку "
+            "перестроили. Блок-схему и подписи мы нарисовали.",
+        ],
+        "yt_remember": ["в цикле «до» сначала действие, потом проверка;",
+                        "действие выполняется хотя бы один раз;",
+                        "сколько будет повторов, заранее неизвестно;",
+                        "в цикле «пока» проверка стоит перед действием."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "цикл до", "цикл",
+                    "цикл с постусловием", "алгоритм", "блок-схема", "рыбалка", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #алгоритм",
+        "yt_home": "Попробуй дома: бросай кубик, пока не выпадет шестёрка. Сколько бросков вышло? Можно ли "
+                   "узнать это заранее? А обойтись совсем без бросков?",
+        "yt_shorts": "Лови, пока не клюнет! Цикл «до»",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        KIR_X, ROD, TIM_X = cls.KIR_X, cls.ROD, cls.TIM_X
+        left, right, depth = cls.POND
+        water, stone, air = T["WATER"], T["STONE"], T["AIR"]
+        pit = [left, G + 1, right, G + depth]
+        scene = {"casts": 0, "caught": False, "fish": 0, "frame": 0}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Заметка в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        # Блок-схема цикла «до»: действие стоит перед ромбом, стрелка «нет» возвращается к действию.
+        # В широком кадре блоки стоят в ряд, в вертикальном — столбиком.
+        if portrait:
+            places = {"start": [0, 0], "do": [0, 1.5], "q": [0, 3.3], "end": [0, 5.2]}
+            back = {"from": "q", "to": "do", "text": "нет", "out": "left", "in": "left",
+                    "via": [[-2.9, 3.3], [-2.9, 1.5]]}
+        else:
+            places = {"start": [-4.4, 0], "do": [0, 0], "q": [4.8, 0], "end": [9.2, 0]}
+            back = {"from": "q", "to": "do", "text": "нет", "out": "bottom", "in": "bottom",
+                    "via": [[4.8, 1.6], [0, 1.6]]}
+        arrows = [["start", "do"], ["do", "q"], ["q", "end", "да"], back]
+
+        def ends(arrow):
+            return (arrow["from"], arrow["to"]) if isinstance(arrow, dict) else (arrow[0], arrow[1])
+
+        def chart(names, action, asked, loop=True, **more):
+            """Схема из блоков names; action и asked — что написано в действии и в ромбе. loop — нарисована
+            ли стрелка «нет»."""
+            texts = {"start": ("start", "начало"), "do": ("op", action), "q": ("if", asked), "end": ("end", "конец")}
+            nodes = [{"id": name, "kind": texts[name][0], "text": texts[name][1], "at": places[name]} for name in names]
+            links = [arrow for arrow in arrows if all(name in names for name in ends(arrow))
+                     and (loop or arrow is not back)]
+            entry = {"id": "f", "at": list(spot["flow"]), "nodes": nodes, "links": links}
+            return {"flow": [dict(entry, **more)]}
+
+        def fishing(names, **more):
+            return chart(names, "закинь и тяни", "поймал?", **more)
+
+        def stroll(path, speed=6, rest=0.2):
+            return {"flow": [{"id": "f", "walk": path, "speed": speed, "pause": rest}]}
+
+        def rod(wait=0.05):
+            """Удочка по игре: заброс (0 — леска смотана, 1 — поплавок на воде, 2 — клюёт) и рыб в пруду."""
+            ack = tim.act([{"setup": {"mprobe": [ROD, G, ROD, G]}, "dur": 0}, {"wait": wait}])
+            return {"cast": int(probed(ack, (ROD, G), "cast") or 0), "fish": int(probed(ack, (ROD, G), "fish_n") or 0),
+                    "cap": int(probed(ack, (ROD, G), "fish_cap") or 0), "frame": ack["end_frame"]}
+
+        def wait_cast(want, limit):
+            """Ждём, пока заброс станет want; возвращает состояние удочки. limit — запас в секундах кадров:
+            на репетиции кадры идут быстрее игрового времени."""
+            now = rod(0.1)
+            first = now["frame"]
+            while now["cast"] != want and (now["frame"] - first) / 30.0 < limit:
+                now = rod(0.1)
+            return now
+
+        def press():
+            """Кир нажимает E у удочки: закинуть, а когда она закинута — тянуть."""
+            kir.soft([{"use": [ROD, G], "key": 69}])
+
+        def throw():
+            """Действие цикла, первая половина: Кир закидывает удочку."""
+            before = rod()
+            if before["cast"] != 0:
+                raise RuntimeError(f"удочка уже закинута: {before}")
+            scene.update(casts=scene["casts"] + 1, fish=before["fish"])
+            press()
+            now = wait_cast(1, 6.0)
+            if now["cast"] != 1:
+                raise RuntimeError(f"заброс {scene['casts']}: удочка не закинута, {now}")
+
+        def reel(patient):
+            """Вторая половина: Кир тянет. patient — ждёт ли он, пока клюнет; нетерпеливый дёргает через
+            секунду, и леска возвращается пустой. Поймана ли рыбка, решает число рыб в пруду."""
+            if patient:
+                bite = wait_cast(2, 60.0)
+                if bite["cast"] != 2:
+                    raise RuntimeError(f"заброс {scene['casts']}: не клюнуло, {bite}")
+                # Поклёвка длится две с половиной секунды: метка и пауза — одним батчем, иначе Кир опоздает.
+                # Облачко «ждём» уходит в тот же миг: ждать больше нечего, а кадр превью остаётся чистым.
+                S.mark(tim, "клюёт", tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.4}]))
+            else:
+                # Клюёт не раньше чем через две с лишним секунды после заброса: Кир дёргает раньше.
+                S.mark(tim, "рано", tim.act([{"wait": 0.6}]))
+            press()
+            after = wait_cast(0, 8.0)
+            scene.update(caught=after["fish"] == scene["fish"] - 1, frame=after["frame"])
+            S.note("заброс", scene["casts"], "ждал поклёвки", patient, "рыб в пруду было", scene["fish"],
+                   "стало", after["fish"], "поймал", scene["caught"])
+            if after["cast"] != 0 or after["fish"] not in (scene["fish"], scene["fish"] - 1):
+                raise RuntimeError(f"заброс {scene['casts']}: удочка {after}")
+            return scene["caught"]
+
+        def cast(patient):
+            """Один круг цикла целиком: закинул и потянул. Возвращает, поймана ли рыбка."""
+            throw()
+            return reel(patient)
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [KIR_X, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        ground = PD.probe(tim, pit)                 # что лежало на месте пруда: вернётся перед второй сценой
+        stands = [[TIM] + PD.stand(TIM_X), [KIR] + PD.stand(KIR_X)]
+        tim.act([{"setup": {"teleport": stands, "clear_inv": True}}, {"wait": 0.3},
+                 {"setup": {"fill": pit + [water], "relief": [[left, right, G + depth + 1]]}}, {"wait": 0.3},
+                 {"setup": {"build": [[ROD, G, "Rod"]]}}, {"wait": 0.3}])
+        ack = tim.act([{"setup": {"pond": [[left, G + 1, cls.FISH]]}}, {"wait": 2.4}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": -1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        pond = ((ack.get("probe") or {}).get("pond") or [[]])[0]
+        ready = rod()
+        S.note("старт: пруд (рыб, предел, клеток воды)", pond, "удочка", {k: ready[k] for k in ("cast", "fish", "cap")})
+        if pond != [cls.FISH, cls.FISH, (right - left + 1) * depth] or (ready["cast"], ready["fish"]) != (0, cls.FISH):
+            raise RuntimeError(f"пруд {pond}, удочка {ready}")
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Как поймать рыбку: закинь, потяни — и проверь.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+
+        # 2. Цикл «до»: сначала действие, потом проверка. Схема растёт вслед за словами.
+        marked("цикл")
+        key = "n01"
+        whole = ["start", "do", "q", "end"]
+        do_at = max(1.5, at_phrase(S, key, "Сначала действие", -0.1))
+        ask_at = max(do_at + 1.2, at_phrase(S, key, "потом проверка", -0.1))
+        throw_at = max(ask_at + 1.2, at_phrase(S, key, "закинь удочку", -0.1))
+        got_at = max(throw_at + 1.2, at_phrase(S, key, "Поймал?", -0.1))
+        no_at = max(got_at + 1.2, at_phrase(S, key, "Если нет", -0.1))
+        # Под длинной репликой кадр не стоит: на каждой фразе меняется подсвеченный блок и облачко Тима.
+        speak(key, [(0.3, lambda: act(fishing(["start"], active="start", grow=0.3))),
+                    (do_at, lambda: act(fishing(["start", "do"], active="do"))),
+                    (ask_at, lambda: act(fishing(whole, loop=False, active="q"))),
+                    (throw_at, lambda: act(dict(fishing(whole, loop=False, active="do"),
+                                                **calc("действие: закинь и тяни")))),
+                    (got_at, lambda: act(dict(fishing(whole, loop=False, active="q"),
+                                              **calc("проверка: поймал?")))),
+                    (no_at, lambda: act(dict(fishing(whole, active="do"), **calc("нет — закидывай снова"))))],
+              pause=0.3)
+
+        # 3. Первый заброс: Кир дёргает слишком рано — рыбки нет, проверка отвечает «нет».
+        act(dict(stroll(["start", "do"], speed=8, rest=0.1), **calc("")))
+        first = cast(False)
+        if first:
+            raise RuntimeError("рыбка поймана с первого раза, а Кир дёрнул рано")
+        act(dict(stroll(["do", "q"]), **calc("поймал? — нет")))
+        S.say(tim, "k02", pause=0.3)
+
+        # 4. Цикл возвращается к действию. Кир закидывает снова и ждёт, пока клюнет; не поймал — ещё круг.
+        key = "n02"
+
+        def again():
+            """Кир закидывает удочку во второй раз — на словах о том, что теперь он ждёт."""
+            throw()
+            act(calc("ждём: поплавок нырнёт — тяни!"))
+
+        def patient():
+            """Кир ждёт поклёвки и тянет; не поймал — ещё круг. Ждать конца реплики нельзя: клюёт через
+            две-четыре секунды после заброса, а поклёвка длится две с половиной."""
+            caught = reel(True)
+            while not caught:
+                act(dict(stroll(["do", "q", "do"]), **calc("поймал? — нет, ещё раз")))
+                if scene["casts"] >= 5:
+                    raise RuntimeError("рыбка не ловится: пять забросов")
+                caught = cast(True)
+            act(dict(stroll(["do", "q", "end"]), **calc(f"поймал? — да! Забросов: {scene['casts']}")))
+
+        cast_at = at_phrase(S, key, "Теперь Кир", -0.4)
+        speak(key, [(0.2, lambda: act(dict(stroll(["q", "do"]), **calc("")))),
+                    (at_phrase(S, key, "и цикл возвращается", 0.0), lambda: act(calc("назад — к действию!"))),
+                    (cast_at, again), (cast_at + 0.3, patient)], pause=0.0)
+        if scene["casts"] != 2 and not S.quick:
+            raise RuntimeError(f"забросов {scene['casts']}, а дубль рассчитан на два")
+        # «Поймал!» звучит не раньше, чем рыбка вылетит из воды: 0,8 с после рывка.
+        since = (tim.act([{"wait": 0.05}])["end_frame"] - scene["frame"]) / 30.0
+        if since < 0.8:
+            tim.act([{"wait": 0.8 - since}])
+        S.say(tim, "k03", pause=0.3)
+
+        # 5. Проверка ответила «да». Сколько кругов будет, заранее неизвестно, но один — обязательно.
+        key = "n03"
+        once_at = max(3.0, at_phrase(S, key, "Но хотя бы", -0.1))
+        speak(key, [(0.3, lambda: act(calc(""))),
+                    (at_phrase(S, key, "Сколько раз", -0.1), lambda: act(calc("сколько раз? Заранее не узнать"))),
+                    (once_at - 0.35, lambda: act(calc(""))),
+                    (once_at, lambda: act(dict(calc("но один раз — обязательно"), flow=[{"id": "f", "active": "do"}]))),
+                    (S.dur[key] - 0.2, lambda: act(calc("")))], pause=0.4)
+
+        # Перестройка (вырезано): пруд засыпан, удочки нет; Кир стоит в коридоре, стена — сразу справа от него.
+        marked("перестройка")
+        wall = cls.WALL
+        earth = [[left + column, G + 1 + row, int(tile)] for row, line in enumerate(ground)
+                 for column, tile in enumerate(line)]
+        # Сначала вода уходит (тайл «воздух» осушает клетку), потом возвращается земля: блок, поставленный
+        # прямо в воду, вытеснил бы её наверх — и в коридоре стояли бы лужи.
+        tim.act([{"setup": dict(calc(""), flow=[{"id": "f", "remove": True}]), "dur": 0},
+                 {"setup": {"unbuild": [[ROD, G]], "fill": pit + [air]}}, {"wait": 0.3},
+                 {"setup": {"set": earth + [[wall, y, stone] for y in (G - 1, G)], "relief": [[left, right, G + 1]]}},
+                 {"wait": 0.3},
+                 {"setup": {"teleport": [[TIM] + PD.stand(TIM_X), [KIR] + PD.stand(wall - 1)]}}, {"wait": 0.4}])
+        EP.both(lambda: tim.act([{"face": -1}]), lambda: kir.act([{"face": 1}]))
+        after = PD.probe(tim, pit)
+        if after != ground:
+            raise RuntimeError("пруд не засыпан: тайлы не те, что были")
+
+        def where(ack=None):
+            status = (ack or {}).get("status") or kir.status()
+            return int(status["player"]["pos"][0] // 16)
+
+        def walking(names, **more):
+            return chart(names, "шагни вправо", "стена?", **more)
+
+        S.note("коридор: Кир в клетке", where(), "стена в клетке", wall)
+        act(walking(["start", "do", "q", "end"], active="start"))
+        ack = tim.act([{"wait": 0.8}])
+        S.mark(tim, "коридор", ack)
+
+        # 6. Тот же цикл в коридоре: стена стоит сразу, но действие идёт до проверки — и Кир упирается в стену.
+        S.say(tim, "t02", pause=0.3)
+        key = "n04"
+
+        def bump():
+            """Действие до проверки: Кир шагает в стену и остаётся на месте — так показывает игра."""
+            act(stroll(["start", "do"], speed=8, rest=0.1))
+            # Клавиша «вправо», а не goto: искать обход и запрыгивать на стену Кир не должен.
+            at = where(kir.soft([{"keys": {"68": True}, "dur": 0.6}, {"face": 1}, {"wait": 0.1}]))
+            S.note("шаг в стену: Кир в клетке", at)
+            if at != wall - 1:
+                raise RuntimeError(f"Кир прошёл сквозь стену: клетка {at}")
+            act(dict(stroll(["do", "q", "end"]), **calc("шаг — в стену!")))
+
+        speak(key, [(at_phrase(S, key, "сначала шагает", -0.2), bump)], pause=0.2)
+        S.say(tim, "k04", pause=0.3)
+
+        # 7. Вывод.
+        marked("вывод")
+        act(calc(""))
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i34"] = I34
