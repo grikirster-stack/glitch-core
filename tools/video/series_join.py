@@ -1,6 +1,6 @@
 """Сборка длинного выпуска по теме из готовых серий «Информатики с котиками» (#615).
 
-    python3 tools/video/series_join.py <номер выпуска> [--hook i05] [--check] [--md]
+    python3 tools/video/series_join.py <номер выпуска> [--hook i05] [--check] [--md] [--thumbs]
 
 Состав и название выпуска — в docs/video_informatics/episodes.json (поля release, release_title).
 Серии берутся без своих крючков, заставок и концовок: videos/informatics/<серия>/<серия>.mp4.
@@ -12,6 +12,7 @@
 Крючок — у первой серии выпуска с оценкой «A» (настоящая механика), иначе у первой; --hook задаёт серию явно.
 Если какой-то серии выпуска нет на диске, скрипт называет её и ничего не собирает. --check только проверяет состав.
 --md переписывает youtube.md готового выпуска по его timeline.json: видео, субтитры и превью остаются как были.
+--thumbs перерисовывает превью готового выпуска: видео, субтитры и youtube.md остаются как были.
 Перед запуском у каждой серии должен быть собран пакет (physics_pack.py): оттуда берётся готовый крючок.
 """
 import argparse
@@ -140,6 +141,30 @@ def question_card(video, index, count, question, tmp):
     return clip
 
 
+def release_thumbs(number, title, keys, hook_key, yt, tmp):
+    """Превью выпуска: кадры двух серий (крючка и последней) с названием выпуска. Заголовок и наклейка
+    «ВЫПУСК N» стоят там же, где у серии: её пакет уже выбрал места, которые не закрывают главное в кадре
+    (у I41 низ кадра занят линейкой, и наклейка внизу легла бы на её отметки). Наклейка выпуска выше
+    наклейки серии, поэтому ниже 0,93 высоты кадра она не опускается: иначе её край срезается."""
+    pack = EP.EPISODES[hook_key].PACK
+    cats = [(pack["cats"][0], 0.10, 0.62, False), (pack["cats"][1], 0.90, 0.62, False)]
+    words = THUMB_LINES.get(number) or [line.upper() for line in two_lines(title)]
+    for letter, key in (("a", hook_key), ("b", keys[-1] if keys[-1] != hook_key else keys[0])):
+        source = EP.EPISODES[key].PACK
+        # Кадр превью серии уже выбран её пакетом; нет его — берём кадр из середины ролика.
+        shot = ENV.video_dir(key) / "youtube" / "tmp" / ("thumb_src.png" if letter == "a" else "thumb_b_src.png")
+        if shot.is_file():
+            still = Image.open(shot).convert("RGB")
+        else:
+            series_mp4 = ENV.video_dir(key) / f"{key}.mp4"
+            still = PP.frame(series_mp4, YP.duration(series_mp4) / 2, tmp / f"thumb_{letter}_src.png")
+        crop = source.get(f"thumb_{letter}_crop", (640, 360, 1.3))
+        sticker_x, sticker_y = source["thumbs"].get(f"sticker_{letter}", (0.5, 0.93))
+        YA.thumbnail(still, (crop[0], crop[1]), crop[2], words, str(yt / f"thumb_{letter}.jpg"), cats=cats,
+                     sticker_text=f"ВЫПУСК {number}", sticker_at=(sticker_x, min(sticker_y, 0.93)),
+                     lines_y=source["thumbs"].get(f"lines_y_{letter}", 0.17), line_size=110)
+
+
 def release_md(number, title, plan, yt, timeline, tags, playlist, name):
     """youtube.md выпуска: название, описание с главами, теги, плейлист."""
     mmss = lambda s: "%d:%02d" % (int(s) // 60, int(s) % 60)  # noqa: E731
@@ -228,6 +253,7 @@ def main(argv):
     parser.add_argument("--hook", help="серия, чей крючок открывает выпуск")
     parser.add_argument("--check", action="store_true", help="только проверить, что все серии на месте")
     parser.add_argument("--md", action="store_true", help="только переписать youtube.md готового выпуска")
+    parser.add_argument("--thumbs", action="store_true", help="только перерисовать превью готового выпуска")
     args = parser.parse_args(argv)
 
     title, plan = release_plan(args.release)
@@ -260,6 +286,16 @@ def main(argv):
     for folder in (vid / "voice", tmp):
         folder.mkdir(parents=True, exist_ok=True)
     YP.W, YP.H = SIZE
+    if args.thumbs:
+        ready = yt / "timeline.json"
+        if not ready.is_file():
+            raise SystemExit(f"Выпуск {args.release} ещё не собран: нет {ready.relative_to(ROOT)}")
+        # Крючок — тот, с которым выпуск собран: его серия даёт кадр превью A.
+        built_with = args.hook or json.loads(ready.read_text(encoding="utf-8")).get("hook_from", hook_key)
+        release_thumbs(args.release, title, keys, built_with, yt, tmp)
+        print(f"превью выпуска {args.release} перерисованы: {(yt / 'thumb_a.jpg').relative_to(ROOT)}, "
+              f"{(yt / 'thumb_b.jpg').relative_to(ROOT)}")
+        return
 
     # Крючок — готовый, из пакета серии; заставка канала; общая концовка со своим голосом.
     hook_vid = ENV.video_dir(hook_key)
@@ -305,23 +341,7 @@ def main(argv):
                      "chapters": YP.chapter_marks(chapters)})
     (yt / "timeline.json").write_text(json.dumps(timeline, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    # Превью: кадры двух серий (крючка и последней) с названием выпуска; заголовок — там же, где у серии.
-    cats = [(pack["cats"][0], 0.10, 0.62, False), (pack["cats"][1], 0.90, 0.62, False)]
-    words = THUMB_LINES.get(args.release) or [line.upper() for line in two_lines(title)]
-    for letter, key in (("a", hook_key), ("b", keys[-1] if keys[-1] != hook_key else keys[0])):
-        source = EP.EPISODES[key].PACK
-        # Кадр превью серии уже выбран её пакетом; нет его — берём кадр из середины ролика.
-        shot = ENV.video_dir(key) / "youtube" / "tmp" / ("thumb_src.png" if letter == "a" else "thumb_b_src.png")
-        if shot.is_file():
-            still = Image.open(shot).convert("RGB")
-        else:
-            series_mp4 = ENV.video_dir(key) / f"{key}.mp4"
-            still = PP.frame(series_mp4, YP.duration(series_mp4) / 2, tmp / f"thumb_{letter}_src.png")
-        crop = source.get(f"thumb_{letter}_crop", (640, 360, 1.3))
-        YA.thumbnail(still, (crop[0], crop[1]), crop[2], words, str(yt / f"thumb_{letter}.jpg"), cats=cats,
-                     sticker_text=f"ВЫПУСК {args.release}", sticker_at=(0.5, 0.93),
-                     lines_y=source["thumbs"].get(f"lines_y_{letter}", 0.17), line_size=110)
-
+    release_thumbs(args.release, title, keys, hook_key, yt, tmp)
     release_md(args.release, title, plan, yt, timeline, release_tags(keys), playlist, name)
     print(json.dumps(timeline, ensure_ascii=False, indent=1))
 
