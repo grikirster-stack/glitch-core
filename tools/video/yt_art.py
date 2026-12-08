@@ -182,6 +182,9 @@ def outro_card(bg_frame, title, big, out_png, size=(1280, 720)):
     return out_png
 
 
+TITLE_TOP = 10      # ближе стольких px к верхнему краю заголовок превью не подходит
+
+
 def thumbnail(frame, center, zoom, lines, out_jpg, cats=(), sticker_text=None, sticker_at=(0.79, 0.60),
               size=(1280, 720), lines_y=0.17, line_size=128, accent_line=1):
     """Превью: увеличенный кусок кадра, яркость и виньетка, 1–2 строки крупно, котики
@@ -197,6 +200,10 @@ def thumbnail(frame, center, zoom, lines, out_jpg, cats=(), sticker_text=None, s
     y = h * lines_y
     for i, line in enumerate(lines):
         s = fit_size(line, w - 90, line_size, stroke=12)
+        if i == 0:
+            # Короткая строка рисуется крупно: у верха кадра её срезал бы край (у «Ё» пропадали точки).
+            top = d.textbbox((w / 2, y), line, font=font(s, True), anchor="mm", stroke_width=12)[1]
+            y += max(0.0, TITLE_TOP - top)
         box = text_outlined(d, (w / 2, y), line, s, fill=YELLOW if i == accent_line else WHITE, stroke=12, shadow=8)
         y = box[3] + s * 0.42
     if sticker_text:
