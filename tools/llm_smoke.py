@@ -682,6 +682,12 @@ def check(godot, coop, port):
                                    "dur": 0.1}, {"setup": {"mprobe": [352, 30, 352, 30]}, "dur": 0.1}])
             assert ack["probe"]["unstock"] == [0, 0, 1] and ack["mprobe"][0]["items"] == {"1": 3}, ack
             camera.play([{"setup": {"unbuild": [[352, 30]]}, "dur": 0.1}])
+            # Пианино в mprobe: нота и сколько раз прозвучало — съёмка мелодии сверяет их с игрой.
+            ack, _ = camera.play([{"setup": {"build": [[352, 30, "Piano", 2]]}, "dur": 0.1},
+                                  {"setup": {"mprobe": [352, 30, 352, 30]}, "dur": 0.1}])
+            piano = ack["mprobe"][0]
+            assert (piano["kind"], piano["dir"], piano["plays"]) == ("Piano", 2, 0), ack["mprobe"]
+            camera.play([{"setup": {"unbuild": [[352, 30]]}, "dur": 0.1}])
             check_dots(camera)
             check_glow(camera)
             check_lines(camera)

@@ -2770,7 +2770,8 @@ func _setup(s: Dictionary) -> void:
 				var mi: Dictionary = {"cell": [mc.x, mc.y], "kind": String(m.kind), "dir": int(m.dir),
 					"on": m.get("on"), "mode": m.get("mode")}
 				# Что горит в схеме (съёмка, разбор дубля): нейрон, заслонка, горелка, маяк, смеситель.
-				for f in ["firing", "color", "active", "lit"]:
+				# plays — сколько раз прозвучало пианино, given — сколько предметов выдал раздатчик.
+				for f in ["firing", "color", "active", "lit", "plays", "given"]:
 					if m.get(f) != null:
 						mi[f] = m.get(f)
 				if m.has_method("is_open"):
