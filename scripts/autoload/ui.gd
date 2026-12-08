@@ -408,6 +408,9 @@ func _input(event: InputEvent) -> void:
 			chat.close()
 			get_viewport().set_input_as_handled()
 		return
+	if _hotbar_click(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: InputEventKey = event
 		if (k.keycode == KEY_T or k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER) \
@@ -428,11 +431,20 @@ func _input(event: InputEvent) -> void:
 		elif k.keycode == KEY_K and pause.can_pause():   # навыки котика (Skills)
 			pause.show_skills(true)
 			get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_E and panel.visible:
+			# E закрывает рюкзак и сундук, как в Minecraft: чем открыл — тем и закрыл.
+			panel.close()
+			_mute_e()
+			get_viewport().set_input_as_handled()
 		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and storage.visible:
 			storage.close()
+			if k.keycode == KEY_E:
+				_mute_e()
 			get_viewport().set_input_as_handled()
 		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and neuron.visible:
 			neuron.close()
+			if k.keycode == KEY_E:
+				_mute_e()
 			get_viewport().set_input_as_handled()
 		elif telescope != null and telescope.visible and telescope.key(k.keycode):
 			get_viewport().set_input_as_handled()
@@ -449,7 +461,7 @@ func _input(event: InputEvent) -> void:
 			quick_save()
 			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_F9:
-			quick_load()
+			_f9_pressed()
 			get_viewport().set_input_as_handled()
 
 
@@ -497,6 +509,26 @@ func save_as(title: String) -> bool:
 	return true
 
 
+## F9 стирает всё, что сделано после сохранения, — одной клавишей и без вопроса. Случайное
+## нажатие стоило бы ребёнку целой смены (автосохранение — раз в смену, на рассвете). Поэтому
+## первое F9 спрашивает, а загружает второе — в течение F9_CONFIRM секунд. Когда загрузить
+## нельзя (сохранения нет, сеть, глава, хардкор), вопроса нет: F9 сразу говорит почему.
+const F9_CONFIRM: float = 4.0
+const F9_ASK: String = "Загрузить сохранение? Всё, что сделано после него, пропадёт. Нажми F9 ещё раз"
+var _f9_at: int = -1000000
+
+
+func _f9_pressed() -> void:
+	var now: int = Time.get_ticks_msec()
+	var can_load: bool = not hardcore() and not Game.in_mission() and not Net.is_online() and Save.exists()
+	if not can_load or float(now - _f9_at) <= F9_CONFIRM * 1000.0:
+		_f9_at = -1000000
+		quick_load()
+		return
+	_f9_at = now
+	Game.notify(F9_ASK, Color(1.0, 0.8, 0.5))
+
+
 func quick_load() -> bool:
 	if hardcore():
 		Game.notify("Хардкор: сохранений нет.", Color(1.0, 0.6, 0.4))
@@ -515,6 +547,39 @@ func quick_load() -> bool:
 func hardcore() -> bool:
 	var sc: Node = get_tree().current_scene
 	return sc != null and sc.get("hardcore") == true
+
+
+## Окно закрыли клавишей E: это нажатие — уже не «действие». Без этого герой в том же кадре
+## видел зажатую E и открывал сундук (доску склада, нейрон) снова.
+func _mute_e() -> void:
+	if player != null and is_instance_valid(player):
+		player.mute_e()
+
+
+## Клик мышью по ячейке хотбара выбирает её — как тап на телефоне. Курсор в игре свободный,
+## и ребёнок жмёт на вещь, которую хочет взять в лапу. true — клик наш.
+func _hotbar_click(event: InputEvent) -> bool:
+	if touch_on or not (event is InputEventMouseButton) or blocking():
+		return false
+	var mb: InputEventMouseButton = event
+	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	var slot: int = hotbar_slot_at(mb.position)
+	if slot < 0:
+		return false
+	player.inv.selected = slot
+	return true
+
+
+## Ячейка хотбара под точкой экрана (−1 — мимо): идёт забег, герой жив.
+func hotbar_slot_at(pos: Vector2) -> int:
+	if hud == null or player == null or not is_instance_valid(player) or player.dead \
+			or Game.state != Game.State.PLAYING:
+		return -1
+	for i in player.inv.hotbar_size:
+		if hud.hotbar_slot_rect(i).has_point(pos):
+			return i
+	return -1
 
 
 func toggle_inventory() -> void:

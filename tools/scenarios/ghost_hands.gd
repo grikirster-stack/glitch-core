@@ -326,7 +326,9 @@ func _touch_chest() -> void:
 	player.inv.selected = 0
 	tc.build_mode = false
 	var hud: HUD = UI.hud
-	# Пустой сундук над раздатчиком: плашка забирает сундук, по которому тапнули.
+	# Пустой сундук над раздатчиком: плашка забирает сундук, по которому тапнули. Тап по
+	# сундуку открывает его (docs/kids-controls.md); закрыли — прицел остался на нём, хотя
+	# раздатчик к герою ближе.
 	var top: Vector2i = stand + Vector2i(1, -1)
 	var disp: Vector2i = stand + Vector2i(1, 0)
 	put_machine("Dispenser", disp, 0)
@@ -334,9 +336,14 @@ func _touch_chest() -> void:
 	_settle_camera()
 	await wait(0.4)
 	await _tap_cell(top)
+	var opened: bool = await wait_until(func() -> bool:
+		return UI.panel.visible and UI.panel.chest == World.machines.get(top), 1.5)
+	ok("тач: тап по пустому сундуку открывает его", opened)
+	UI.panel.close()
 	await wait(0.4)
-	ok("тач: тап по пустому сундуку — плашка «Забрать сундук»", hud._plate_text() == HUD.TOUCH_CHEST_PICKUP,
-			"«%s»" % hud._plate_text())
+	ok("тач: сундук закрыли — плашка «Забрать сундук» о нём же, не о раздатчике рядом",
+			hud._plate_text() == HUD.TOUCH_CHEST_PICKUP and player.building_cell == top,
+			"«%s», прицел %s" % [hud._plate_text(), str(player.building_cell)])
 	var plate: Rect2 = hud.layout_screen_rect("hint")
 	await _tap(3, plate.get_center())
 	var taken: bool = await wait_until(func() -> bool: return not World.machines.has(top), 1.5)
@@ -352,8 +359,18 @@ func _touch_chest() -> void:
 	var bed_c: Vector2i = stand + Vector2i(1, 0)
 	put_machine("CatBed", bed_c, 0)
 	_settle_camera()
+	await wait(0.4)
+	# Тап по лежанке — как E: котик ложится (бодрого она не укладывает — скажет почему).
+	# Встал — плашка «Забрать лежанку» на месте.
+	var taps0: int = tc.use_taps
 	await _tap_cell(bed_c)
 	await wait(0.4)
+	ok("тач: тап по лежанке — действие E, а не копка", tc.use_taps == taps0 + 1 and World.machines.has(bed_c),
+			"тапов-действий %d" % (tc.use_taps - taps0))
+	if player.sleeping:
+		player.wake_up(false)
+	await wait(0.4)
+	plate = hud.layout_screen_rect("hint")
 	ok("тач: у лежанки вплотную плашка «Забрать лежанку»", hud._plate_text() == HUD.TOUCH_BED_PICKUP
 			and hud.pickup_plate_at(plate.get_center()), "«%s»" % hud._plate_text())
 	await _tap(3, hud.layout_screen_rect("hint").get_center())

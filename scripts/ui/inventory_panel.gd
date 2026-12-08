@@ -1403,7 +1403,7 @@ func _draw_bottom(origin: Vector2) -> void:
 	else:
 		parts = ["ЛКМ — взять/положить", "ПКМ — половина"]
 		parts.append("Shift+ЛКМ — переложить в сундук/инвентарь" if chest else "Shift+ЛКМ — хотбар/рюкзак")
-		parts.append_array(["I / Esc — закрыть", "наведи — подсказка"])
+		parts.append_array(["E / Esc — закрыть", "наведи — подсказка"])
 	# Части по важности: что не влезает целиком — пропускаем, не обрезаем.
 	var line: String = ""
 	for p in parts:

@@ -1742,6 +1742,7 @@ func _update_step(prev_phase: float, phase: float, sprint: bool) -> void:
 
 
 func _handle_input(dt: float) -> void:
+	_use_tick()
 	if dead:
 		return
 	# Спит: мир не копается, E и действия молчат — только «проснуться» на лежанке.
@@ -1773,6 +1774,7 @@ func _handle_input(dt: float) -> void:
 	_local_interaction_input()
 	_critter_input()
 	_talk_input()
+	_void_e_input()
 	_firework_input(dt)
 	if net_role == NetRole.OWNER:   # СЕТЬ (ADR-002): действия своего героя клиента — у хоста
 		return
@@ -1808,14 +1810,48 @@ func _handle_input(dt: float) -> void:
 	var grab: Vector2i = _aim_cell(mouse)
 	building_cell = grab
 
-	# Карточка цели и плашки HUD не ловят мышь (опрос кнопки идёт мимо GUI).
-	# Клик по ним не копает, не бьёт и не ставит клетку мира под курсором.
-	if _pointer_on_hud():
-		_drop_world_aim()
-		return
-
+	# Карточка цели и плашки HUD не ловят мышь (опрос кнопки идёт мимо GUI): клик по ним не
+	# копает, не бьёт и не ставит клетку мира под курсором. Клавиши при этом слышны. Раньше
+	# курсор на хотбаре — а удар и рубка на всё время нажатия — глушили Q, X, E и V: импульс
+	# молчал, пока мышь внизу экрана или зажата левая кнопка, а E после сундука «залипала».
+	var on_hud: bool = _pointer_on_hud()
 	var in_reach: bool = mouse.distance_to(global_position) <= REACH
+	if on_hud:
+		_drop_world_aim()
+	else:
+		_pointer_actions(dt, mouse, cell, grab, in_reach)
 
+	# Q — импульс
+	if _key(KEY_Q) and emp_cd <= 0.0:
+		_empulse()
+
+	# X — забрать свою машину. Не ЛКМ: удар и копка клетку под курсором не снимают.
+	# Бит 12 пакета ввода (KEY_BITS): у клиента LAN то же нажатие доходит до прокси.
+	var x_down: bool = _key(KEY_X)
+	if x_down and not _x_prev and in_reach:
+		_try_pickup(grab)
+	_x_prev = x_down
+
+	# E — взаимодействие
+	var e_down: bool = _key(KEY_E)
+	if e_down:
+		_do_interact(dt, not _e_prev)
+	else:
+		task_progress = 0.0
+		_e_used = false
+		_dismantle_t = 0.0
+	_e_prev = e_down
+
+	# V — вентиляция (по фронту: зажатая V не дёргает укрытие каждый кадр)
+	var v_down: bool = _key(KEY_V)
+	if v_down and not _v_prev:
+		_toggle_hide()
+	_v_prev = v_down
+
+
+## Мышь по миру за этот кадр: левая кнопка бьёт, рубит и копает, правая бросает, ставит и
+## поворачивает. Ранний выход отсюда не глушит клавиши: их _handle_input читает после.
+func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i, in_reach: bool) -> void:
 	var lmb: bool = _mouse_down(MOUSE_BUTTON_LEFT)
 	# Прицел копки свой герой видит всегда (рамка в HUD); прокси хоста он нужен только
 	# пока владелец копает — луч по клеткам на каждого стоящего игрока не пускаем.
@@ -1883,33 +1919,6 @@ func _handle_input(dt: float) -> void:
 	else:
 		_place_cd = 0.0   # новое нажатие ставит сразу: короткий клик или тап не теряется
 
-	# Q — импульс
-	if _key(KEY_Q) and emp_cd <= 0.0:
-		_empulse()
-
-	# X — забрать свою машину. Не ЛКМ: удар и копка клетку под курсором не снимают.
-	# Бит 12 пакета ввода (KEY_BITS): у клиента LAN то же нажатие доходит до прокси.
-	var x_down: bool = _key(KEY_X)
-	if x_down and not _x_prev and in_reach:
-		_try_pickup(grab)
-	_x_prev = x_down
-
-	# E — взаимодействие
-	var e_down: bool = _key(KEY_E)
-	if e_down:
-		_do_interact(dt, not _e_prev)
-	else:
-		task_progress = 0.0
-		_e_used = false
-		_dismantle_t = 0.0
-	_e_prev = e_down
-
-	# V — вентиляция (по фронту: зажатая V не дёргает укрытие каждый кадр)
-	var v_down: bool = _key(KEY_V)
-	if v_down and not _v_prev:
-		_toggle_hide()
-	_v_prev = v_down
-
 
 ## Клетка, на которую наведён курсор (или палец): клетка мира под ним — а если он на
 ## работнике, что стоит у своего рабочего места, то клетка этого места. Котик крупнее и
@@ -1927,6 +1936,16 @@ func _aim_cell(at: Vector2) -> Vector2i:
 ## Состояние клавиши. Если сценарий подменил ввод — читаем его,
 ## иначе — обычный Input. Читается каждый кадр, ничего не кэшируется.
 func _key(code: int) -> bool:
+	if code == KEY_E:
+		# ПКМ или тап по вещи с действием — это E (_use_step).
+		if _use_e > 0 or _use_hold:
+			return true
+		# Этим нажатием E уже закрыли окно (UI._input): до отпускания клавиши герой её не
+		# слышит — иначе сундук, закрытый клавишей E, тут же открывался бы снова.
+		if _e_mute:
+			if _e_raw():
+				return false
+			_e_mute = false
 	if test_input.has("keys"):
 		var k: Dictionary = test_input["keys"]
 		if k.has(code):
@@ -1940,12 +1959,34 @@ func _key(code: int) -> bool:
 	return Input.is_key_pressed(code)
 
 
+## Клавиша E сейчас зажата на самом деле (шов сценария, палец, клавиатура) — без «нажатий
+## за игрока» и без глушения.
+func _e_raw() -> bool:
+	if test_input.has("keys") and (test_input["keys"] as Dictionary).has(KEY_E):
+		return bool(test_input["keys"][KEY_E])
+	if touch_input.has("keys") and bool(touch_input["keys"].get(KEY_E, false)):
+		return true
+	return Input.is_key_pressed(KEY_E)
+
+
+## Окно закрыли клавишей E: до её отпускания герой E не слышит (UI._input).
+func mute_e() -> void:
+	_e_mute = true
+
+
+var _e_mute: bool = false
+
+
 ## Состояние кнопки мыши (см. _key). ПКМ своего героя сначала смотрит призрак схемы:
-## нажатие, которое поставило бы в его клетку не то, глотается (_ghost_step).
+## нажатие, которое поставило бы в его клетку не то, глотается (_ghost_step). Потом —
+## «использовать»: ПКМ по сундуку, двери или лежанке — это E, а не блок в ту же клетку
+## (_use_step).
 func _mouse_down(btn: int) -> bool:
 	var down: bool = _mouse_raw(btn)
 	if btn == MOUSE_BUTTON_RIGHT and net_role != NetRole.PROXY and net_role != NetRole.PUPPET:
-		return down and not _ghost_veto(down)
+		var ghost: bool = _ghost_veto(down)
+		var used: bool = _use_veto(down and not ghost)
+		return down and not ghost and not used
 	return down
 
 
@@ -1957,6 +1998,245 @@ func _mouse_raw(btn: int) -> bool:
 	if touch_input.has("mouse_buttons"):
 		return bool(touch_input["mouse_buttons"].get(btn, false))
 	return Input.is_mouse_button_pressed(btn)
+
+
+# --- «Использовать»: ПКМ и тап по вещи — то же, что E (docs/kids-controls.md) ----------
+## Ребёнок из Minecraft открывает сундук правой кнопкой мыши, на телефоне — тапом по
+## сундуку; из Roblox — тапом по значку «E» над вещью. Раньше ПКМ по сундуку не делала
+## ничего (с блоком в лапе — «Занято»), а тап копал пол под ним. Теперь ПКМ или тап по вещи,
+## у которой есть действие E, — это E. Постройку, которую ПКМ поворачивает, она по-прежнему
+## поворачивает; дерево по-прежнему рубят ЛКМ и трясут E. Решает свой герой, до отправки
+## ввода хосту (как призрак схемы): ПКМ глотается, а E уходит хосту обычным путём.
+##
+## Цели одного нажатия: палец или кнопку можно держать — E нажмётся один раз (удержание E
+## пустой лапой разбирает постройку, а палец на рычаге — не разбор).
+const USE_TAP: Array[String] = [ET_CHEST, ET_STORAGE, ET_BED, ET_DOOR, ET_CAT, ET_GIANT, ET_WORM,
+		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_PHAROS,
+		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_PAIL, ET_LOAD,
+		ET_GONDOLA, ET_ENTRY]
+## Цели удержания: терминал читают, ядро запускают — E держится, пока держат ПКМ или палец.
+const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON]
+## Житель, Большой Мур, червь, фонтан, могилка и гондола стоят не по клеткам: курсор или
+## палец «на них» — в такой рамке от точки цели, px (котик выше клетки, палец шире курсора).
+const USE_BOX: Rect2 = Rect2(-20.0, -44.0, 40.0, 58.0)
+## Сам проём двери домика от точки VillageHouse.door_pos() (центр проёма, клетка над полом), px.
+const ENTRY_DOOR: Rect2 = Rect2(-11.0, -30.0, 22.0, 46.0)
+## Сколько кадров физики держится E после ПКМ или тапа — как короткое нажатие клавиши.
+const USE_FRAMES: int = 3
+
+## E «нажата» ещё столько кадров; _use_start — нажать с начала следующего кадра: тогда все,
+## кто слушает E (_local_interaction_input, _do_interact), видят одно и то же нажатие.
+var _use_e: int = 0
+var _use_start: bool = false
+## Это нажатие ПКМ ушло в «использовать»: до отпускания не ставит блок и не крутит.
+var _use_mute: bool = false
+## ПКМ или палец держат на терминале или ядре: E зажата, пока их не отпустят.
+var _use_hold: bool = false
+## Куда показали: пока E нажата за игрока, курсор героя стоит здесь — E достаётся той вещи,
+## по которой щёлкнули, даже если мышь или палец уже ушли.
+var _use_at: Vector2 = Vector2.ZERO
+var _use_rmb_prev: bool = false
+var _use_frame: int = -1
+## Сколько раз ПКМ или тап сработали как E (сценарии).
+var use_clicks: int = 0
+
+
+## Что «использует» ПКМ или тап в мировой точке at: цель E под указателем ({} — ничего).
+## placing — нажатие несёт смысл ПКМ (на телефоне — тап в режиме «строить»): постройку,
+## которую ПКМ поворачивает, не трогаем — она повернётся; вещь в лапе со своим действием
+## (звёздочку бросают, гондолу вешают) важнее «использовать». Тап в режиме «копать» ничего
+## не ставит и не бросает — там вещь под пальцем открывается всегда.
+func use_target(at: Vector2, placing: bool = true) -> Dictionary:
+	if not _net_view() or dead or sleeping or house != null or riding >= 0 or net_ride or _ui_blocking():
+		return {}
+	var cell: Vector2i = _aim_cell(at)
+	var m = World.machines.get(cell)
+	if placing and m != null and is_instance_valid(m) and bool(m.can_turn):
+		return {}
+	# Цель E считается по клетке под указателем — как если бы курсор уже стоял здесь.
+	var was: Vector2i = building_cell
+	building_cell = cell
+	var tg: Dictionary = interact_target()
+	building_cell = was
+	# Герой стоит у двери домика или котолёта: E войдёт в неё раньше любой цели, кроме
+	# гондолы и станции главы (_local_interaction_input). ПКМ и тап — так же: по двери —
+	# войти; мимо двери — ничего, иначе «открыть сундук» завело бы в домик.
+	if tg.get("kind", "") != ET_GONDOLA and not _station_near():
+		var entry: Dictionary = _entry_door()
+		if not entry.is_empty():
+			return entry if USE_BOX.has_point(at - Vector2(entry["pos"])) else {}
+	if tg.is_empty():
+		return {}
+	var kind: String = String(tg["kind"])
+	if not (USE_TAP.has(kind) or USE_HOLD.has(kind)) or not _use_points_at(tg, at, cell):
+		return {}
+	if placing and _hand_takes_rmb(cell, tg.get("node")):
+		return {}
+	return tg
+
+
+## Дверь домика Мурграда или дверца котолёта, у которой стоит герой: E в неё войдёт
+## (_local_interaction_input). {} — герой не у двери.
+func _entry_door() -> Dictionary:
+	var h = World.house_door_near(global_position, VillageHouse.DOOR_REACH)
+	if h == null and Game.voyage != null:
+		h = Game.voyage.rocket_door_near(global_position)
+	if h == null:
+		return {}
+	var door: Vector2 = h.door_pos()
+	return {"kind": ET_ENTRY, "cell": World.world_to_cell(door), "node": h, "pos": door}
+
+
+## Герой у станции главы «Первый рейс»: E откроет её раньше двери домика.
+func _station_near() -> bool:
+	return Game.first_flight() and not Game.mission.target_at(global_position).is_empty()
+
+
+## Вещь в лапе сама знает, что делать с ПКМ по этой цели: звёздочку ниндзя бросают, гондолу
+## вешают у опоры, ведром черпают воду и льют в неё. Такое нажатие — вещи, а не
+## «использовать»: иначе ПКМ гондолой по опоре звала бы гондолу, которой ещё нет (подсказка
+## опоры так и говорит: «ПКМ гондолой у опоры — повесить»), а звёздочка, брошенная в ниндзя
+## у сундука, открывала бы сундук.
+func _hand_takes_rmb(cell: Vector2i, node) -> bool:
+	var stack: ItemStack = inv.selected_stack()
+	if stack.is_empty():
+		return false
+	var place: String = DB.item_place(stack.id)
+	if place.begins_with("throw:"):
+		return true
+	if place.begins_with("gondola:"):
+		return node is Pylon
+	if place.begins_with("bucket:"):
+		return World.get_tile_v(cell) == IDs.T.WATER
+	return false
+
+
+## Указатель at (клетка cell) стоит на самой цели tg, а не рядом с ней.
+func _use_points_at(tg: Dictionary, at: Vector2, cell: Vector2i) -> bool:
+	var kind: String = String(tg["kind"])
+	var tc: Vector2i = tg["cell"]
+	if kind == ET_TERMINAL:
+		# Терминал — клетка мира: под указателем должен стоять он сам, а не место, где он был.
+		return tc == cell and World.get_tile_v(tc) == IDs.T.TERMINAL
+	if tg.get("node") is MachineBase or kind == ET_DOOR:
+		return tc == cell
+	return USE_BOX.has_point(at - Vector2(tg["pos"]))
+
+
+## Под указателем постройка с действием E, но герой до неё не дотягивается ("" — нет такой).
+## ПКМ по далёкому сундуку говорит «подойди», а не ставит в его клетку блок.
+func _use_far(at: Vector2) -> String:
+	var cell: Vector2i = _aim_cell(at)
+	# Дверь домика Мурграда под указателем, а герой до неё не дошёл.
+	if _entry_door().is_empty() and not _hand_takes_rmb(cell, null):
+		for h in World.village_houses:
+			if is_instance_valid(h) and ENTRY_DOOR.has_point(at - (h as VillageHouse).door_pos()):
+				return "Подойди к двери — и войдёшь"
+	var m = World.machines.get(cell)
+	if m == null or not is_instance_valid(m) or bool(m.can_turn) or _hand_takes_rmb(cell, m):
+		return ""
+	# Та же проверка, что у цели E, но «стоя вплотную»: есть ли у постройки действие вообще.
+	var near: Dictionary = _target_at(cell, (m as Node2D).global_position, false)
+	if near.is_empty() or not USE_TAP.has(String(near["kind"])):
+		return ""
+	var item: int = MachineBase.machine_item_id(String(m.kind))
+	return "Подойди ближе" if item == IDs.I.NONE else "Подойди ближе: %s" % DB.item_name(item).to_lower()
+
+
+## Проглотить ли ПКМ: решение — на первом кадре нажатия и держится до отпускания (как
+## _ghost_veto: спрашивают и постановка, и пакет ввода клиента — считаем раз в кадр физики).
+func _use_veto(down: bool) -> bool:
+	var f: int = Engine.get_physics_frames()
+	if f != _use_frame:
+		if f - _use_frame > 1:
+			_use_rmb_prev = false
+		_use_frame = f
+		_use_step(down)
+	return _use_mute
+
+
+func _use_step(down: bool) -> void:
+	var fresh: bool = down and not _use_rmb_prev
+	_use_rmb_prev = down
+	if not down:
+		if _use_mute:
+			use_end()
+		_use_mute = false
+		return
+	if not fresh:
+		return
+	_use_mute = false
+	var at: Vector2 = _mouse_pos()
+	var tg: Dictionary = use_target(at, true)
+	if tg.is_empty():
+		var far: String = _use_far(at)
+		if far != "" and not _ui_blocking() and house == null:
+			_use_mute = true
+			_notify(far, Color(1.0, 0.8, 0.5))
+		return
+	_use_mute = true
+	use_begin(tg, at)
+
+
+## Нажать E за игрока по цели tg в мировой точке at (ПКМ — _use_step, тап — TouchControls).
+## Одно нажатие: с начала следующего кадра и на USE_FRAMES кадров (у клиента сети — на кадр
+## дольше: пакет ввода уходит через кадр). Терминал и ядро — E зажата до use_end().
+func use_begin(tg: Dictionary, at: Vector2) -> void:
+	_use_at = at
+	use_clicks += 1
+	if USE_HOLD.has(String(tg.get("kind", ""))):
+		_use_hold = true
+	else:
+		_use_start = true
+
+
+## ПКМ или палец отпустили: E, зажатая за игрока, отпущена.
+func use_end() -> void:
+	_use_hold = false
+
+
+## E сейчас нажата за игрока (ПКМ или тап по вещи).
+func using() -> bool:
+	return _use_e > 0 or _use_start or _use_hold
+
+
+## E нажата, а трогать рядом нечего. Ребёнок из Minecraft ждёт от E рюкзак — говорим, где он.
+## Не чаще раза в VOID_E_GAP секунд и не больше VOID_E_MAX раз за игру; на телефоне рюкзак —
+## кнопка на экране, там подсказка не нужна.
+const VOID_E_GAP: float = 20.0
+const VOID_E_MAX: int = 3
+const VOID_E_TIP: String = "Рядом нечего трогать. Рюкзак и рецепты — Tab или I"
+var _void_e_prev: bool = false
+var _void_e_t: float = -1000.0
+## Сколько раз подсказка уже показана (сценарии).
+var void_e_tips: int = 0
+
+
+func _void_e_input() -> void:
+	if not _net_view():
+		return
+	var e: bool = _key(KEY_E)
+	var fresh: bool = e and not _void_e_prev
+	_void_e_prev = e
+	if not fresh or _e_took or _e_used or uses_touch() or house != null or riding >= 0 or net_ride \
+			or _ui_blocking():
+		return
+	if void_e_tips >= VOID_E_MAX or Game.game_time - _void_e_t < VOID_E_GAP:
+		return
+	if not interact_target().is_empty():
+		return
+	_void_e_t = Game.game_time
+	void_e_tips += 1
+	_notify(VOID_E_TIP, Color(0.85, 0.9, 1.0))
+
+
+## Такт «использовать»: в начале кадра ввода, до всех, кто читает E.
+func _use_tick() -> void:
+	if _use_e > 0:
+		_use_e -= 1
+	if _use_start:
+		_use_start = false
+		_use_e = USE_FRAMES + (1 if net_role == NetRole.OWNER else 0)
 
 
 # --- Призрак схемы ведёт руку (GhostPlan, docs/logic.md «Построить по схеме») ---------
@@ -2099,8 +2379,11 @@ func _screen_pointer() -> Vector2:
 	return get_viewport().get_mouse_position()
 
 
-## Позиция «курсора» в мире (см. _key).
+## Позиция «курсора» в мире (см. _key). Пока E нажата за игрока (ПКМ или тап по вещи) —
+## точка, куда показали: мышь и палец за три кадра успевают уйти.
 func _mouse_pos() -> Vector2:
+	if _use_e > 0 or _use_hold:
+		return _use_at
 	if test_input.has("mouse"):
 		var m: Vector2 = test_input["mouse"]
 		return m
@@ -2821,6 +3104,7 @@ const ET_PAIL: String = "pail"                  ## копилка: E — пол�
 const ET_WORKPLACE: String = "workplace"        ## корзина, тележка: E — погладить работника, узнать, чем занят
 const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
 const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
+const ET_ENTRY: String = "entry"                ## дверь домика Мурграда, дверца котолёта: E — войти (ПКМ и тап — Player.use_target)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -2850,6 +3134,11 @@ func interact_target() -> Dictionary:
 	var aimed: Dictionary = _target_at(building_cell, pos)
 	if not aimed.is_empty():
 		return aimed
+	# Дверь под курсором — тоже «объект под курсором»: сундук или житель по соседству её не
+	# перебивают. Раньше E (а теперь и ПКМ, и тап) с курсором на двери открывала сундук рядом.
+	var aimed_door: Dictionary = _door_at(building_cell, pos)
+	if not aimed_door.is_empty():
+		return aimed_door
 	# Житель Мурграда рядом — поговорить (docs/cats.md).
 	var npc: Dictionary = _village_target(pos)
 	if not npc.is_empty():
@@ -3602,12 +3891,21 @@ func _talk_to(tg: Dictionary) -> void:
 
 
 ## Дверь под курсором или ближайшая в радиусе E. Открытая и закрытая — одна цель.
+## Дверь в клетке c, до которой герой дотягивается ({} — там не дверь или далеко).
+func _door_at(c: Vector2i, pos: Vector2) -> Dictionary:
+	var tid: int = World.get_tile_v(c)
+	if tid != IDs.T.DOOR and tid != IDs.T.DOOR_OPEN:
+		return {}
+	var at: Vector2 = World.cell_to_world(c)
+	if at.distance_to(pos) > E_MACHINE:
+		return {}
+	return {"kind": ET_DOOR, "cell": c, "node": null, "pos": at}
+
+
 func _door_target(pos: Vector2) -> Dictionary:
-	var aimed: int = World.get_tile_v(building_cell)
-	if aimed == IDs.T.DOOR or aimed == IDs.T.DOOR_OPEN:
-		var ap: Vector2 = World.cell_to_world(building_cell)
-		if ap.distance_to(pos) <= E_MACHINE:
-			return {"kind": ET_DOOR, "cell": building_cell, "node": null, "pos": ap}
+	var aimed: Dictionary = _door_at(building_cell, pos)
+	if not aimed.is_empty():
+		return aimed
 	var r: int = int(ceil(E_MACHINE / float(World.TILE))) + 1
 	var pc: Vector2i = World.world_to_cell(pos)
 	var best: Vector2i = Vector2i(-1, -1)
@@ -3865,7 +4163,11 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 				tg["node"].interact(self)
 		ET_CHEST:
 			# Сундук — через сетевую обёртку: у прокси окно открывает владелец (MP-G).
+			# Одно нажатие — одно открытие: окно закрыли, а E ещё зажата — сундук не
+			# распахивается снова.
 			_open_chest(tg["node"])
+			_e_used = true
+			return
 		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON, ET_PAIL:
 			# Окно склада и гондолу (сесть, выйти) решает вид героя: здесь E только
 			# занята, чтобы удержание не разобрало доску или опору рядом.
