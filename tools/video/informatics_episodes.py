@@ -32,6 +32,16 @@ def hide_vine(S, tim):
     tim.act([{"setup": {"set": [[x, y, leaves] for (x, y), old in zip(vine, was) if old == T["AIR"]]}}])
     S.note("лиана: тайлы у верха были", was)
 
+
+BUSH = (369, 371)      # столбцы куста у дома
+
+
+def hide_bush(tim):
+    """Куст у дома рисуется поверх блоков и построек: что стоит в его столбцах, за ним не видно. Серия,
+    которой эти клетки нужны, убирает куст из кадра — у хоста, мир при этом не меняется."""
+    tim.act([{"setup": {"hide": {"plants": list(BUSH)}}}])
+
+
 def door_open(tim, cell):
     """Открыта ли дверь на луче в клетке cell: тайл сменился на «открыта»."""
     return EP.tile(tim, cell) == T["LIGHT_DOOR_OPEN"]
@@ -12415,6 +12425,7 @@ class I29:
         EP.prepare(tim, kir)
         kir.act([{"goto": [spot["kir"], G], "max": 22}, {"wait": 0.3}])
         hide_vine(S, tim)
+        hide_bush(tim)
         build = [[EMB, G, "Ember", 0, GREEN], [BTN, G, "Button"]]
         build += [[x, G, "Piano", note] for x, note in zip(pianos, cls.TUNE)]
         build += [[x, G, "Delay", cls.PAUSE] for x in delays]
@@ -12447,8 +12458,11 @@ class I29:
 
         # 1. Песенка: Тим жмёт кнопку, луч идёт по ряду — до, ми, соль. Ноты в табло — по счётчикам пианино.
         S.say(tim, "k01", pause=0.3)
-        S.say(tim, "t01", pause=0.3)
-        first = play("играет", 0, before=heard([["", "", ""]], ["играет"]))
+        # Под длинной репликой Тима кадр не стоит: посреди неё встаёт табло для нот.
+        key = "t01"
+        speak(key, [(max(2.3, at_phrase(S, key, "Жму кнопку", 0.3)),
+                     lambda: act(heard([["", "", ""]], ["играет"])))], pause=0.3)
+        first = play("играет", 0)
         if first != ["ДО", "МИ", "СОЛЬ"]:
             raise RuntimeError(f"прозвучало {first}, а в репликах до, ми, соль")
         tim.act([{"wait": 1.0}, {"setup": names(notes), "dur": 0}])
@@ -12818,6 +12832,7 @@ class I30:
         EP.prepare(tim, kir)
         kir.act([{"goto": [cls.KIR_X, G], "max": 22}, {"wait": 0.3}])
         hide_vine(S, tim)
+        hide_bush(tim)
         stands = [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(cls.KIR_X)]
         tim.act([{"setup": {"teleport": stands, "clear_inv": True}}, {"wait": 0.3},
                  {"setup": {"build": [[x, G, "Chest"] for x in [SOURCE] + baskets]}}, {"wait": 0.2},
@@ -14107,7 +14122,6 @@ class I35:
     ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
     START = 365                          # Кир стоит посередине будущего забора и дотягивается до всех мест
     POSTS = (362, 364, 366, 368, 370)    # столбы стоят через клетку
-    BUSH = (369, 371)                    # столбцы куста у дома: он заслонил бы пятый столб
     # Вторая сцена: огонёк и плитка, дальше две защёлки и салютница через клетку — в просветах виден луч.
     # rest — куда Кир сходит с плитки.
     RING = {"ember": 361, "plate": 362, "rest": 363, "first": 364, "second": 366, "launcher": 368}
@@ -14293,8 +14307,7 @@ class I35:
         EP.prepare(tim, kir)
         kir.act([{"goto": [START, G], "max": 22}, {"wait": 0.3}])
         hide_vine(S, tim)
-        # Куст у дома растёт перед клеткой пятого столба и закрывает его: в этой серии куста в кадре нет.
-        tim.act([{"setup": {"hide": {"plants": list(cls.BUSH)}}}])
+        hide_bush(tim)                              # куст у дома закрыл бы пятый столб
         stands = [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(START)]
         tim.act([{"setup": {"teleport": stands, "clear_inv": True}}, {"wait": 0.3},
                  {"setup": {"give": [[KIR, I["LOG"], len(posts)]]}}, {"wait": 0.5}])
