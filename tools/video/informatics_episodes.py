@@ -6251,3 +6251,292 @@ class I22:
 
 
 EP.EPISODES["i22"] = I22
+
+
+# ------------------------------------------------------------------ I24. ЯЗЫК ДЛЯ МАШИНЫ: ДВЕ ЯМЫ И ВЁДРА
+class I24:
+    """На каком языке говорят с машиной: задача о четырёх вёдрах и язык из трёх слов. Под полом вырыты две ямы,
+    на пять вёдер и на три, — их видно в разрезе. Вода в них настоящая, а ведро воды в игре — ровно одна клетка.
+    В большой яме пять вёдер, оставить нужно четыре. Кир говорит «отлей немного» — такую команду не выполнить.
+    Тогда появляется язык из трёх слов: «перелей», «вылей», «наполни». Программа из пяти строк оставляет
+    в большой яме четыре ведра. Строку с переставленными словами машина не понимает: порядок записи строгий.
+    Воду переливает режиссёр шагами самой реплики, по ведру за шаг, и после каждой реплики сверяет уровни
+    с картой тайлов. Рисунок съёмки — листинг, стрелки и подписи."""
+
+    SERIES = "informatics"
+    TITLE = ("На каком языке говорят с машиной?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ЧЕТЫРЕ ВЕДРА", "БЕЗ ЛИНЕЙКИ!")
+    CENTER = 365.5
+    CAM_Y = 41.7                         # камера ниже обычного: под полом видны ямы в разрезе, ряды 42–47
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    KIR_X, TIM_X = 361, 370              # чёрный Кир — слева, на светлом фоне; Тим — у стены дома
+    FLOOR = G + 1                        # ряд пола: ямы идут от него вниз
+    SIZES = {"А": 5, "Б": 3}             # сколько вёдер входит в яму; в большой с самого начала пять
+    # Листинг стоит под полом слева, ямы — правее. В вертикальном кадре места меньше: листинг обычного
+    # размера, ямы сдвинуты к Тиму.
+    WIDE = {"wells": {"А": 364, "Б": 366}, "code": (356.0, 42.5), "scale": 1.25}
+    TALL = {"wells": {"А": 366, "Б": 368}, "code": (360.15, 42.5), "scale": 1}
+    PLAN = ["отлей немного"]
+    WORDS = ["перелей", "вылей", "наполни"]
+    MOVES = (("pour", "А", "Б"), ("empty", "Б"), ("pour", "А", "Б"), ("fill", "А"), ("pour", "А", "Б"))
+    WRONG = "Б в А перелей"
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "t01": ("t", "Кир, задачка! В большой яме пять вёдер воды. Малая — на три, пустая."),
+        "t02": ("t", "Оставь в большой ровно четыре ведра. Меток на стенках нет!"),
+        "k01": ("k", "Легко! Отлей немного в малую — и готово."),
+        "n01": ("n", "«Отлей немного» — это сколько?"),
+        "k02": ("k", "Ну… ведро. Или два?"),
+        "n02": ("n", "Вот и машина не поймёт. Ей нужен язык, где слов мало и у каждого ровно один смысл."),
+        "n03": ("n", "В языке этих ям три слова. «Перелей» — лить из одной ямы в другую, пока первая не опустеет "
+                     "или вторая не наполнится."),
+        "n04": ("n", "«Вылей» — опустошить яму."),
+        "n05": ("n", "Снова «перелей»: теперь большая яма пуста. «Наполни» — долить её до краёв."),
+        "n06": ("n", "И последнее «перелей»: в малую входит одно ведро — в большой остаётся ровно четыре!"),
+        "k03": ("k", "Четыре! И ни одной метки!"),
+        "n07": ("n", "А порядок слов в таком языке строгий. Напишем наоборот: «Б в А перелей»."),
+        "k04": ("k", "Ошибка! Машина не поняла ни слова!"),
+        "n08": ("n", "Запомни. Язык программирования устроен так: слов мало, у каждого ровно один смысл, "
+                     "а порядок записи строгий."),
+    }
+    TTS_TEXT = {   # буквы в кавычках голос читает по именам
+        "n07": "А порядок слов в таком языке строгий. Напишем наоборот: «бэ в а, перелей».",
+    }
+    CUT = [("старт", 0, "язык", 0, {"hold": 2.5}), ("язык", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Задача: оставить четыре ведра"), ("язык", "Язык из трёх слов"),
+                ("порядок", "Строгий порядок слов и вывод")]
+    HOOK = ("наполни", -5, 135)          # «наполни» и последнее «перелей»: в большой яме остаётся четыре ведра
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n08", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("слов мало", "badge:3", "СЛОВ МАЛО", "", 0, (255, 255, 255)),
+            ("ровно один смысл", "badge:1", "СМЫСЛ — ОДИН", "", 0, (255, 255, 255)),
+            ("порядок записи", "badge:1-2-3", "ПОРЯДОК СТРОГИЙ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ЧЕТЫРЕ ВЕДРА", "БЕЗ ЛИНЕЙКИ!"],
+        # Сцена занимает весь широкий кадр: у крючка подпись в одну строку у самого верха и кадр без обрезки.
+        "hook_text_wide": ["ЧЕТЫРЕ ВЕДРА БЕЗ ЛИНЕЙКИ!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Наполни! Перелей! В большой яме — ровно четыре ведра!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ТРИ СЛОВА — И ГОТОВО!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, на каком языке говорят с машиной. Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["КАК ОТМЕРИТЬ", "ЧЕТЫРЕ ВЕДРА?"], "b": ["ЧЕТЫРЕ ВЕДРА", "БЕЗ ЛИНЕЙКИ!"],
+                   "sticker": "ЯЗЫК ДЛЯ МАШИНЫ", "sticker_a": (0.5, 0.5), "sticker_b": (0.5, 0.5),
+                   "sticker_shorts": (0.5, 0.45)},
+        # Превью без листинга: A — задача, в большой яме пять вёдер; B — итог, в большой яме четыре.
+        "thumb_a_at": ("задача", 0.9), "thumb_a_crop": (640, 470, 1.25),
+        "thumb_b_at": ("итог", 0.6), "thumb_b_crop": (640, 470, 1.25),
+        "yt_title": "На каком языке говорят с машиной? Четыре ведра без линейки | Мур-Глитч",
+        "yt_alt": ["Три слова — и машина поняла: перелей, вылей, наполни",
+                   "Как отмерить четыре ведра, если ямы на пять и на три?"],
+        "yt_about": [
+            "В большой яме пять вёдер воды, малая — на три ведра. Нужно оставить в большой ровно четыре, а меток "
+            "на стенках нет. «Отлей немного» — так говорят люди, но машина такой команды не поймёт: немного — "
+            "это сколько? Тим и Кир в игре «Мур-Глитч» записывают решение на языке из трёх слов: «перелей», "
+            "«вылей» и «наполни». У каждого слова ровно один смысл, а порядок слов строгий — и пять строк "
+            "программы отмеряют четыре ведра.",
+            "Вода в ролике настоящая: ведро воды в игре — это ровно одна клетка. Переливаем её мы, за кадром, "
+            "по ведру за раз; листинг, стрелки и числа мы нарисовали.",
+        ],
+        "yt_remember": ["машине алгоритм записывают на особом языке;",
+                        "слов в нём мало, и у каждого ровно один смысл;",
+                        "порядок записи строгий: переставил слова — машина не поймёт;",
+                        "такие языки называют языками программирования."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "язык программирования",
+                    "формальный язык", "исполнитель Водолей", "задача о переливании", "алгоритм",
+                    "программирование для детей", "как думает компьютер", "научпоп для детей", "почемучка",
+                    "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #программирование",
+        "yt_home": "Попробуй дома: две банки — на пять стаканов и на три — и кран с водой. Тремя командами — "
+                   "«наполни», «вылей», «перелей» — отмерь ровно один стакан. А потом запиши своё решение "
+                   "по строчкам, как программу.",
+        "yt_shorts": "Четыре ведра без линейки! Язык из трёх слов",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        wells, sizes, FLOOR = spot["wells"], cls.SIZES, cls.FLOOR
+        dirt, air, water = T["DIRT"], T["AIR"], T["WATER"]
+        level = {"А": sizes["А"], "Б": 0}
+        text = {"pour": "перелей {} в {}", "empty": "вылей {}", "fill": "наполни {}"}
+        program = [text[move[0]].format(*move[1:]) for move in cls.MOVES]
+
+        def cell(name, bucket):
+            """Клетка ведра номер bucket в яме name; счёт вёдер — от дна, с единицы."""
+            return [wells[name], FLOOR + sizes[name] - bucket]
+
+        def labels():
+            """Подписи над ямами: имя ямы и сколько в ней вёдер."""
+            return [{"at": [wells[name] + 0.5, FLOOR - 0.25], "text": f"{name}: {level[name]}"} for name in wells]
+
+        def levels():
+            """Сколько вёдер в ямах по карте тайлов."""
+            left, right = min(wells.values()), max(wells.values())
+            ack = tim.act([{"setup": {"probe": [left, FLOOR, right, FLOOR + max(sizes.values()) - 1]}, "dur": 0},
+                           {"wait": 0.05}])
+            rows = (ack.get("probe") or {}).get("rows") or []
+            return {name: sum(1 for row in rows if int(row[x - left]) == water) for name, x in wells.items()}
+
+        def expect(name, pair):
+            """Сверка с игрой: в ямах столько вёдер, сколько названо в реплике."""
+            found = levels()
+            S.note(f"{name}: в ямах по карте", found, "по программе", dict(level))
+            if found != level or (level["А"], level["Б"]) != tuple(pair):
+                raise RuntimeError(f"{name}: в ямах {found}, а должно быть {pair}")
+
+        def listing(lines, **more):
+            """Листинг под полом: тот же номер — те же место и ширина, меняются только строки."""
+            entry = {"id": "p", "at": list(spot["code"]), "lang": "plain", "scale": spot["scale"], "cols": 13,
+                     "lines": lines, "line": 0, "error": 0}
+            entry.update(more)
+            return {"code": [entry]}
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def arrow(move):
+            """Стрелка команды: «перелей» — дугой из ямы в яму, «наполни» — сверху в яму, «вылей» — из ямы вверх."""
+            top, sky = FLOOR - 1.0, FLOOR - 3.5
+            x = wells[move[1]] + 0.5
+            if move[0] == "pour":
+                x2 = wells[move[2]] + 0.5
+                pts = [[x, top], [(x + x2) / 2.0, top - 1.1], [x2, top]]
+            else:
+                pts = [[x, sky], [x, top]] if move[0] == "fill" else [[x, top], [x, sky]]
+            return {"lines": [{"id": "flow", "kind": "arrow", "pts": pts, "color": "#6FC3FF", "flow": 3, "grow": 0.2}]}
+
+        def command(number, second, times=None, pace=0.3):
+            """Шаги реплики для строки программы number с секунды second: полоса листинга, стрелка и вёдра
+            по одному — в секунды times или через pace. Возвращает шаги и секунду, когда команда выполнена."""
+            move = cls.MOVES[number - 1]
+            first = move[1]
+            if move[0] == "pour":
+                count = min(level[first], sizes[move[2]] - level[move[2]])
+            else:
+                count = sizes[first] - level[first] if move[0] == "fill" else level[first]
+            if count <= 0:
+                raise RuntimeError(f"строка {number}: команде нечего делать")
+            head = bar(number)
+            head.update(arrow(move))
+            steps, clock = [(second, head, 0)], second + 0.35
+            for index in range(count):
+                if times:
+                    clock = max(clock, times[min(index, len(times) - 1)])
+                cells = []
+                if move[0] != "fill":
+                    cells.append(cell(first, level[first]) + [air])
+                    level[first] -= 1
+                if move[0] != "empty":
+                    target = first if move[0] == "fill" else move[2]
+                    level[target] += 1
+                    cells.append(cell(target, level[target]) + [water])
+                steps.append((clock, {"set": cells, "tags": labels()}, 0))
+                clock += pace
+            steps.append((clock + 0.1, {"lines": [{"id": "flow", "remove": True}]}, 0))
+            return steps, clock + 0.15
+
+        def frame_mark(name, ack, second):
+            """Метка посреди реплики: её кадр считается от начала реплики."""
+            S.mark(tim, name, {"start_frame": ack["start_frame"] + int(round(second * 30.0))})
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        # Под полом — ровная земля, в ней две ямы; в большой с самого начала пять вёдер воды.
+        dig = [[x, FLOOR + depth, air] for name, x in wells.items() for depth in range(sizes[name])]
+        pool = [cell("А", bucket) + [water] for bucket in range(1, level["А"] + 1)]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(cls.KIR_X)]}}, {"wait": 0.3},
+                 {"setup": {"fill": [350, FLOOR + 1, 381, FLOOR + 8, dirt]}}, {"wait": 0.3},
+                 {"setup": {"set": dig}}, {"wait": 0.3},
+                 {"setup": {"set": pool, "tags": labels()}}, {"wait": 0.8}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": -1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        expect("старт", (5, 0))
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Задача: оставить в большой яме четыре ведра. Слова человека машине не годятся.
+        S.say(tim, "t01", pause=0.3)
+        S.say(tim, "t02", pause=0.3)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "задача", ack)               # кадр превью A — через 0,9 с: ямы и вода, листинга ещё нет
+        tim.act([{"wait": 1.2}])
+        S.say(tim, "k01", pause=0.3, mid=[(at_phrase(S, "k01", "Отлей немного", -0.1), listing(cls.PLAN), 0)])
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "язык", ack)
+        S.say(tim, "n01", pause=0.3, mid=[(0.3, bar(0, error=1), 0)])
+        S.say(tim, "k02", pause=0.3)
+        # Словарь языка: сначала одно слово, на «слов мало» — все три; потом полоса проходит по ним.
+        words_at = at_phrase(S, "n02", "Ей нужен язык", -0.1)
+        all_at = max(words_at + 1.0, at_phrase(S, "n02", "слов мало", -0.1))
+        sweep = max(all_at + 0.9, at_phrase(S, "n02", "ровно один смысл", -0.1))
+        steps = [(words_at, listing(cls.WORDS[:1]), 0), (all_at, listing(cls.WORDS), 0), (sweep, bar(1), 0),
+                 (sweep + 0.4, bar(2), 0), (sweep + 0.8, bar(3), 0), (sweep + 1.3, bar(0), 0)]
+        S.say(tim, "n02", pause=0.3, mid=steps)
+
+        # 2. Три слова языка — по строкам программы. Вёдра идут по словам реплики.
+        key = "n03"
+        steps = [(0.15, listing(program, nums=True), 0)]
+        first, done = command(1, max(1.0, at_phrase(S, key, "«Перелей»", -0.1)),
+                              times=[at_phrase(S, key, "лить из одной"), at_phrase(S, key, "пока первая"),
+                                     at_phrase(S, key, "или вторая", 0.5)])
+        S.say(tim, key, pause=0.3, mid=steps + first)
+        expect("перелей", (2, 3))
+        second, done = command(2, 0.15, pace=0.35)
+        S.say(tim, "n04", pause=0.3, mid=second)
+        expect("вылей", (2, 0))
+        key = "n05"
+        third, done = command(3, 0.2, pace=0.45)
+        fill_at = max(done + 0.3, at_phrase(S, key, "«Наполни»", -0.1))
+        fourth, done = command(4, fill_at, pace=0.3)
+        ack = S.say(tim, key, pause=0.3, mid=third + fourth)
+        frame_mark("наполни", ack, fill_at)      # отсюда крючок: «наполни» и последнее «перелей»
+        expect("наполни", (5, 2))
+        key = "n06"
+        last, done = command(5, 0.3, times=[at_phrase(S, key, "в малую входит", 0.3)])
+        four = {"glow": [{"id": "four", "cells": [cell("А", bucket) for bucket in range(1, level["А"] + 1)],
+                          "t": 0.5, "to": 0.05, "sec": 0.3}]}
+        four.update(bar(0))
+        last.append((max(done + 0.4, at_phrase(S, key, "ровно четыре", -0.1)), four, 0))
+        S.say(tim, key, pause=0.3, mid=last)
+        expect("четыре ведра", (4, 3))
+        if len(four["glow"][0]["cells"]) != 4:
+            raise RuntimeError("в большой яме подсвечено не четыре ведра")
+        S.say(tim, "k03", pause=0.3)
+
+        # 3. Порядок слов строгий: переставленные слова машина не понимает. Вода при этом не меняется.
+        ack = tim.act([{"setup": {"glow": False}, "dur": 0}, {"wait": 0.05}])
+        S.mark(tim, "порядок", ack)
+        key = "n07"
+        swap = {"code": [{"id": "p", "set": [[len(program), cls.WRONG]], "line": len(program)}]}
+        S.say(tim, key, pause=0.3, mid=[(at_phrase(S, key, "Напишем", -0.1), swap, 0)])
+        S.say(tim, "k04", pause=0.3, mid=[(0.2, bar(len(program), error=len(program)), 0)])
+        expect("строгий порядок", (4, 3))
+        # Листинг убран: кадр превью B — итог, в большой яме четыре ведра, через 0,6 с.
+        ack = tim.act([{"setup": {"code": False}, "dur": 0}, {"wait": 0.05}])
+        S.mark(tim, "итог", ack)
+        tim.act([{"wait": 1.2}])
+
+        # 4. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n08", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i24"] = I24
