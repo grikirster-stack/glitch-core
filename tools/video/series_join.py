@@ -43,7 +43,10 @@ HANGING = {"и", "а", "но", "в", "во", "на", "с", "со", "из", "к",
            "для", "без", "не", "что", "как", "или"}
 # Заголовок превью выпуска, когда название не делится на две строки близкой длины: пакет рисует короткую строку
 # крупнее, а ровный разрез оставляет в конце строки предлог («…ЛОГИКА, ИЗ»).
-THUMB_LINES = {3: ["ДА И НЕТ: ЛОГИКА", "ВНУТРИ КОМПЬЮТЕРА"]}
+THUMB_LINES = {3: ["ДА И НЕТ: ЛОГИКА", "ВНУТРИ КОМПЬЮТЕРА"],
+               7: ["ПО ПОРЯДКУ, ЕСЛИ, ПОКА:", "ИЗ ЧЕГО СОБРАНА ПРОГРАММА"]}
+# Столько знаков YouTube оставляет названию ролика.
+TITLE_LIMIT = 100
 # О чём выпуск — вторая половина первой фразы описания; ключ — сезон серий выпуска до точки.
 SEASON_ABOUT = {
     "Сезон 1": "котики Тим и Кир разбираются, как устроен компьютер, на лампах, рычагах и лучах.",
@@ -118,6 +121,16 @@ def sentence(title):
     return title if title[-1] in "?!.…" else title + "."
 
 
+def release_title(title, number):
+    """Название ролика выпуска. Длинное название выпуска вместе с «Информатика с котиками» не помещается
+    в сто знаков (выпуск 7 — 101) — тогда серия названа короче."""
+    for series in ("Информатика с котиками", "Информатика"):
+        full = f"{sentence(title)} {series}, выпуск {number} | Мур-Глитч"
+        if len(full) <= TITLE_LIMIT:
+            break
+    return full
+
+
 def question_card(video, index, count, question, tmp):
     """Двухсекундный титр перед серией: её вопрос на размытом кадре этой же серии. Возвращает клип."""
     width, height = SIZE
@@ -168,7 +181,7 @@ def release_thumbs(number, title, keys, hook_key, yt, tmp):
 def release_md(number, title, plan, yt, timeline, tags, playlist, name):
     """youtube.md выпуска: название, описание с главами, теги, плейлист."""
     mmss = lambda s: "%d:%02d" % (int(s) // 60, int(s) % 60)  # noqa: E731
-    full = f"{sentence(title)} Информатика с котиками, выпуск {number} | Мур-Глитч"
+    full = release_title(title, number)
     chapters = "\n".join(f"{t} {text}" for t, text in timeline["chapters"])
     questions = "\n".join(f"• {item['title']}" for item in plan)
     stories = plural(len(plan), "короткая история", "короткие истории", "коротких историй")
@@ -192,7 +205,7 @@ def release_md(number, title, plan, yt, timeline, tags, playlist, name):
 
 ## Основные сведения
 
-**Название** ({len(full)} из 100):
+**Название** ({len(full)} из {TITLE_LIMIT}):
 
 ```
 {full}

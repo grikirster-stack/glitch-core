@@ -2536,7 +2536,7 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "sheath": [x0, y0, x1, y1, код], "halo": {"at": [x, y], "src": [x, y]} | false,
 ##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
 ##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n,
-##   "stock": [[x, y, id, n], …], "audit": true,
+##   "stock": [[x, y, id, n], …], "pond": [[x, y, рыб], …], "audit": true,
 ##   "backdrop": {"far": png, "mid": png, "colors": {…}, "glow": "#hex"}, "relief": [[x0, x1, ряд], …]}}
 ## fish, skills, cam, reveal, облачка, подписи, ореол, обшивка и телескоп — свой процесс (у
 ## каждого свой APPDATA и свой кадр); остальное — только хост (инвентари героев и мир у
@@ -2770,7 +2770,12 @@ func _setup(s: Dictionary) -> void:
 				var mi: Dictionary = {"cell": [mc.x, mc.y], "kind": String(m.kind), "dir": int(m.dir),
 					"on": m.get("on"), "mode": m.get("mode")}
 				# Что горит в схеме (съёмка, разбор дубля): нейрон, заслонка, горелка, маяк, смеситель.
-				for f in ["firing", "color", "active", "lit"]:
+				# plays — сколько раз прозвучало пианино, given — сколько предметов выдал раздатчик,
+				# shots — сколько раз выстрелила салютница, flips — сколько раз щёлкнула защёлка. Удочка:
+				# cast — заброс (0 — леска смотана, 1 — поплавок на воде, 2 — клюёт), fish_n и fish_cap —
+				# сколько рыб в её водоёме и сколько он держит.
+				for f in ["firing", "color", "active", "lit", "plays", "given", "shots", "flips", "cast", "fish_n",
+						"fish_cap"]:
 					if m.get(f) != null:
 						mi[f] = m.get(f)
 				if m.has_method("is_open"):
@@ -2920,6 +2925,19 @@ func _setup(s: Dictionary) -> void:
 				chest_ops.call("chest_changed", crate)
 			lack.append(missing)
 		_probe["unstock"] = lack
+	if s.has("pond"):
+		# Выпустить рыб в водоём клетки (хост): [[x, y, n], …] — пруд съёмки не заселять мальками из ведра.
+		# Что стало в каждом водоёме — в ack.probe.pond: [рыб, предел, клеток воды]; [] — в клетке не вода.
+		var fishery: GDScript = load("res://scripts/world/fishery.gd")
+		var ponds: Array = []
+		for row in s["pond"]:
+			var water: Dictionary = fishery.call("body_at", Vector2i(int(row[0]), int(row[1])))
+			if water.is_empty():
+				ponds.append([])
+				continue
+			fishery.call("add", water, int(row[2]))
+			ponds.append([int(fishery.call("count", water)), int(water["cap"]), int(water["cells"])])
+		_probe["pond"] = ponds
 	for wr in s.get("worm_raid", []):
 		# Набег дикого червя на ящик запроса в клетке (хост): [x, y, через сколько секунд] —
 		# без ночного жребия (он 40 % и раз в 2–3 ночи), по тем же правилам: защищён ящик или нет.
