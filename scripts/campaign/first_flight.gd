@@ -355,7 +355,7 @@ const INSTRUCTION := {
 	"ryzh": "Рыжик ждёт у почты. Подойди к нему и нажми E.",
 	"probe": "Иди за стрелкой к пульту почты. Нажми E.",
 	"glass": "Иди за стрелкой в сортировочную, к посылкам. Нажми E.",
-	"forge": "Открой рюкзак (I). Нажми «Медный слиток» два раза, потом «Зеркало». Медь про запас — в сундуке рядом.",
+	"forge": "Открой рюкзак (Tab). Нажми «Медный слиток» два раза, потом «Зеркало». Медь про запас — в сундуке рядом.",
 	"receive": "Иди за стрелкой к лучу «обратно». Возьми своё зеркало в лапу и поставь на пустое место у метки.",
 	"call": "Обе лампы горят! Иди за стрелкой к почте и нажми E.",
 	"crew": "Почта Снега отвечает. Иди за стрелкой и нажми E.",
@@ -450,7 +450,9 @@ func live_hint() -> String:
 	if id == "post_snow" and stage == 2 and not found.has("home") and _party_lost():
 		return "Котики отстали. Вернись к ним — они пойдут за тобой."
 	if id == "post_launch" and trial_live:
-		return ("Тень рядом! Тапай по ней — бей лапой." if UI.touch_on else "Тень рядом! Щёлкай по ней — бей лапой.")+" Импульс (Q) её оглушит."
+		# Слова мыши и клавиш: подсказку собирает хост, а читают её и с телефона — там её
+		# переводит показ (HUD.device_words).
+		return "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
 	if id == "post_launch" and stage == 2:
 		var next_arc := _arcs_hint()
 		if next_arc != "": return next_arc
@@ -465,7 +467,7 @@ func live_hint() -> String:
 func _radio_hint() -> String:
 	var hero = lead()
 	if hero == null: return ""
-	var turn := "Тапни зеркало — оно повернётся." if UI.touch_on else "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся."
+	var turn := "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся."   # телефону — HUD.device_words
 	var here: Vector2 = hero.global_position
 	if not _achieved("eaves|workshop"):
 		for key in ["eaves","workshop"]:

@@ -135,6 +135,14 @@ func count_of(id: int) -> int:
 			total += s.count
 	return total
 
+
+## Лежит ли предмет в хотбаре (хоть одна стопка): в лапу вещь берут оттуда.
+func in_hotbar(id: int) -> bool:
+	for i in mini(hotbar_size, slots.size()):
+		if slots[i].id == id:
+			return true
+	return false
+
 func remove_id(id: int, amount: int = 1) -> bool:
 	if count_of(id) < amount:
 		return false

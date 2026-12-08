@@ -11,6 +11,10 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## говорит, что его надо опустошить (пуст ли сундук, он знает от хоста). Про сенсорный
 ## экран клиента хост знает по флагу ввода IF_TOUCH: его подсказки называют кнопки.
 ## «Нажал и отпустил» одной пачкой пакетов в кадре хоста не теряется.
+##
+## Граница хотбара прокси — как у владельца (флаг IF_HOTBAR6), а не как у хоста: настройка
+## «Хотбар: 6 / 10» у каждого своя, на телефоне по умолчанию шесть. Раньше хост считал по
+## себе: у хоста с телефона клиент с компьютера не мог взять в лапу ячейки 7–10.
 
 const WAIT: float = 8.0
 
@@ -24,6 +28,10 @@ func run_host() -> void:
 	var p0: Player = hero_of(0)
 	if p0 == null:
 		ok("прокси клиента есть", false)
+		await barrier("bar6")
+		await barrier("bar6ok")
+		await barrier("bar10")
+		await barrier("barend")
 		await barrier("plan")
 		await barrier("lmb")
 		await barrier("held")
@@ -35,6 +43,7 @@ func run_host() -> void:
 		await barrier("done")
 		finish()
 		return
+	await _hotbar_host(p0)
 	var cell: Vector2i = await _prep(p0)
 	var had: int = p0.inv.count_of(IDs.I.BURNER)
 	share_put("plan", {"cx": cell.x, "cy": cell.y})
@@ -72,6 +81,22 @@ func run_host() -> void:
 	await barrier("done")
 	share_clear(["plan"])
 	finish()
+
+
+## Хотбар прокси — шесть ячеек или десять — хост берёт из флага ввода владельца.
+func _hotbar_host(p0: Player) -> void:
+	await barrier("bar6")
+	var six: bool = await wait_until(func() -> bool: return p0.inv.hotbar_size == Inventory.HOTBAR_MIN, WAIT)
+	ok("хост: клиент выбрал «Хотбар: 6» — у прокси шесть ячеек", six, "у прокси %d" % p0.inv.hotbar_size)
+	await barrier("bar6ok")
+	await barrier("bar10")
+	# Хост с телефона: его собственная граница — шесть. Клиенту с десятью она не указ.
+	p0.inv.hotbar_size = Inventory.HOTBAR_MIN
+	var ten: bool = await wait_until(func() -> bool:
+		return p0.inv.hotbar_size == Inventory.HOTBAR_MAX and p0.inv.selected == 8, WAIT)
+	ok("хост: у клиента десять ячеек — девятая берётся в лапу, а не обрезается до шестой", ten,
+			"у прокси хотбар %d, в лапе ячейка %d" % [p0.inv.hotbar_size, p0.inv.selected])
+	await barrier("barend")
 
 
 ## Тап пальца — один-два пакета ввода. Сеть доставила их пачкой: «нажата» и «отпущена»
@@ -123,6 +148,7 @@ func _prep(p0: Player) -> Vector2i:
 
 func run_client(_i: int) -> void:
 	await barrier("in")
+	await _hotbar_client()
 	await barrier("plan")
 	var plan = share_get("plan")
 	if not (plan is Dictionary) or not (plan as Dictionary).has("cx"):
@@ -166,6 +192,25 @@ func run_client(_i: int) -> void:
 	await barrier("burst")
 	await barrier("done")
 	finish()
+
+
+## Настройка «Хотбар: 6 / 10» у клиента: сначала шесть, потом десять и девятая ячейка в лапе.
+func _hotbar_client() -> void:
+	var size0: int = player.inv.hotbar_size
+	var slot0: int = player.inv.selected
+	player.apply_hotbar_size(Inventory.HOTBAR_MIN)
+	await barrier("bar6")
+	await barrier("bar6ok")   # хост увидел шесть — только теперь меняем обратно
+	player.apply_hotbar_size(Inventory.HOTBAR_MAX)
+	hold(KEY_9)
+	await wait(0.3)
+	release(KEY_9)
+	ok("c0: с десятью ячейками клавиша 9 берёт девятую", player.inv.selected == 8, "в лапе ячейка %d" % player.inv.selected)
+	await barrier("bar10")
+	await barrier("barend")
+	player.apply_hotbar_size(size0)
+	player.inv.selected = mini(slot0, player.inv.hotbar_size - 1)
+	await wait(0.2)
 
 
 ## Телефон: тап по плашке «Забрать» у своей горелки. Шов сценария снят — ввод идёт

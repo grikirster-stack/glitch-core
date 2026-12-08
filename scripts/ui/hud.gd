@@ -235,6 +235,25 @@ const TOUCH_NOTE_WORDS: Array = [
 	["Пробел — выпрыгнуть", "«Прыжок» — выпрыгнуть"],
 	["ПКМ гондолой у опоры", "тапни гондолой по опоре"],
 	["ПКМ ею у опоры", "тапни ею по опоре"],
+	# Клавиши в скобках и в репликах: на телефоне у каждой своя кнопка — её и называем.
+	[" (F9 — загрузить)", ""],
+	["(J → ", "(«журнал» → "],
+	[" (J)", " — кнопка «журнал»"],
+	["Открой рюкзак (Tab)", "Открой рюкзак"],
+	["Импульс (Q)", "Кнопка «импульс»"],
+	["клавишей X", "кнопкой «забрать»"],
+	["держи W", "веди джойстик вверх"],
+	["выше, S — сесть", "выше, джойстик вниз — сесть"],
+	["наведи на опору", "тапни по опоре"],
+	["наведи на воду", "тапни по воде"],
+	["Щёлкай по ней", "Тапай по ней"],
+	["Щёлкни по зеркалу правой кнопкой мыши", "Тапни зеркало"],
+	# Тетрадь схем: правой кнопки у пальца нет — постройку крутит тап в режиме «строить».
+	["(ПКМ поворачивает)", "(поворачивает тап в режиме «строить»)"],
+	["ПКМ по мигалке", "Тап по мигалке в режиме «строить»"],
+	["ПКМ по пианино", "Тап в режиме «строить» по пианино"],
+	["(ПКМ — куда)", "(куда — тап в режиме «строить»)"],
+	["к двери (ПКМ)", "к двери (тап в режиме «строить»)"],
 ]
 ## То же для нижней плашки — подсказки, которые собирают сами постройки и домики.
 const TOUCH_HINT_WORDS: Array = [
@@ -700,8 +719,7 @@ func _process(delta: float) -> void:
 
 
 func notify(text: String, color: Color, icon: int = 0) -> void:
-	if UI.touch_on:
-		text = touch_words(text, TOUCH_NOTE_WORDS)
+	text = device_words(text)
 	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text)})
 	while notes.size() > 6:
 		notes.remove_at(0)
@@ -831,6 +849,13 @@ static func touch_words(text: String, words: Array) -> String:
 		if text.contains(String(pair[0])):
 			text = text.replace(String(pair[0]), String(pair[1]))
 	return text
+
+
+## Строка, как её прочтёт игрок за этим устройством: на телефоне — без слов клавиатуры и
+## мыши. Для всего, что написано один раз, а читается на разных устройствах: лента,
+## подсказка главы (её собирает хост), реплика жителя, шаги тетради схем.
+static func device_words(text: String) -> String:
+	return touch_words(text, TOUCH_NOTE_WORDS) if UI.touch_on else text
 
 
 ## Короткая подсказка телефона. hint_text не трогаем — его читают сценарии.
@@ -2067,7 +2092,7 @@ func _mission_help() -> String:
 	var raw: String = String(Game.mission.hint)
 	if UI.touch_on and raw.contains("забери и поставь"):
 		return "Забери горелку и поставь на метку"
-	return _one_hint(raw)
+	return _one_hint(device_words(raw))
 
 
 ## Шаг обучения: самый дальний выполненный признак (вперёд — сразу, назад — никогда).
@@ -2097,21 +2122,34 @@ func _compute_tutorial() -> void:
 	elif clay >= TUT_CLAY and stone >= TUT_STONE:
 		lvl = Tut.CRAFT
 	tutorial_step = maxi(tutorial_step, lvl)
-	var n: int = int(TUT_NUM.get(tutorial_step, 4))
-	match tutorial_step:
+	var bagged: bool = player != null and player.inv.count_of(IDs.I.BURNER) > 0 and not player.inv.in_hotbar(IDs.I.BURNER)
+	tutorial_text = tutorial_line(tutorial_step, stone, clay, bagged)
+
+
+## Строка шага обучения для этого устройства ("" — обучение пройдено): на телефоне — про
+## палец и кнопки слоя, на компьютере — про клавиши. stone и clay — сколько уже накопано;
+## bagged — горелка сделана, но лежит в рюкзаке, а не в хотбаре.
+func tutorial_line(step: int, stone: int, clay: int, bagged: bool = false) -> String:
+	var n: int = int(TUT_NUM.get(step, 4))
+	match step:
 		Tut.DIG:
-			tutorial_text = "%d/4 Копай: %s — камень %d/%d, глина %d/%d" % [n,
+			return "%d/4 Копай: %s — камень %d/%d, глина %d/%d" % [n,
 					"тап" if UI.touch_on else "ЛКМ", mini(stone, TUT_STONE), TUT_STONE,
 					mini(clay, TUT_CLAY), TUT_CLAY]
 		Tut.CRAFT:
-			tutorial_text = "%d/4 Крафт: I — «Горелка»" % n
+			# Раньше «Крафт: I»: на телефоне клавиши I нет, а на компьютере карточка начала
+			# игры и «Управление» называют Tab.
+			return ("%d/4 Крафт: «рюкзак» — «Горелка»" if UI.touch_on else "%d/4 Крафт: Tab — «Горелка»") % n
 		Tut.PLACE:
-			tutorial_text = ("%d/4 Горелка: выбери в хотбаре, тап у базы" if UI.touch_on
-					else "%d/4 Горелка: ПКМ — у базы") % n
+			if bagged:
+				# Хотбар был занят — горелка легла в рюкзак. «Выбери в хотбаре» тут обман: внизу
+				# экрана её нет, и ребёнок не знает, где искать.
+				return ("%d/4 Горелка в рюкзаке: тапни её, потом хотбар" if UI.touch_on
+						else "%d/4 Горелка в рюкзаке: переложи её в хотбар") % n
+			return ("%d/4 Горелка: выбери в хотбаре, тап у базы" if UI.touch_on else "%d/4 Горелка: ПКМ — у базы") % n
 		Tut.TERMINAL:
-			tutorial_text = "%d/4 Терминал: держите [E]" % n
-		_:
-			tutorial_text = ""
+			return "%d/4 Терминал: держи [E]" % n
+	return ""
 
 
 ## Первые n слов, без обрезки «…». Пустая строка остаётся пустой.
@@ -3425,7 +3463,7 @@ func _touch_stage_help() -> String:
 	# Длинный текст подгонка срезала до описания без действия.
 	match st:
 		1:
-			return "Крафт I, тап у базы"
+			return "Крафт: «рюкзак», тап у базы"
 		2:
 			return "Копай тапом по земле"
 		3:
@@ -5334,7 +5372,8 @@ func _draw_card(font: Font) -> void:
 					counter2, sf2, C_BIO.lerp(C_LINE, 0.25))
 		elif Game.first_flight():
 			var fs := _card_sub_font()
-			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text("J — путевой журнал", fs, r.end.x - tx - 8.0), fs, C_BIO)
+			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text("«журнал» — путевой журнал" if UI.touch_on
+					else "J — путевой журнал", fs, r.end.x - tx - 8.0), fs, C_BIO)
 
 
 ## Три смеси на карточке: R+G, G+B, R+B. Квадраты, без букв и клавиш.

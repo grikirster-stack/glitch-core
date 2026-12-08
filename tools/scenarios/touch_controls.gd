@@ -1027,14 +1027,44 @@ func _autohide() -> void:
 			tc.controls_hidden and tc.controls_alpha <= 0.0
 			and not bool(player.touch_input.get("keys", {}).get(KEY_D, false)),
 			"alpha %.3f idle %.2f" % [tc.controls_alpha, tc.idle_sec])
-	# Открытый инвентарь отсчёт не копит: кнопки вернутся сразу, как окно закроют.
-	_touch(4, Vector2(8, 8), true)
-	_touch(4, Vector2(8, 8), false)
+	# Палец лёг на погасший джойстик и повёл: котик идёт сразу, а не со второго касания.
+	# Раньше первый палец на стике только возвращал контролы. Ведём влево: справа котик уже
+	# дошёл до стены, пока стик держали.
+	var x0: float = player.global_position.x
+	_touch(0, tc.stick_center + Vector2(-tc.stick_radius * 0.8, 0.0), true)
+	await wait(0.3)
+	ok("первый палец на погасшем джойстике возвращает контролы и сразу ведёт котика",
+			tc.controls_shown() and bool(player.touch_input.get("keys", {}).get(KEY_A, false))
+			and player.global_position.x < x0 - 4.0,
+			"alpha %.2f, A %s, dx %.1f" % [tc.controls_alpha, str(player.touch_input.get("keys", {}).get(KEY_A, false)),
+			player.global_position.x - x0])
+	_touch(0, tc.stick_center + Vector2(-tc.stick_radius * 0.8, 0.0), false)
+	await wait(0.2)
+	# Дальше контролы гасим сами (то же состояние, что после отсчёта — он проверен выше):
+	# ждать по 15 с перед каждой проверкой незачем.
+	tc._hide_controls()
+	# Хотбар не гаснет — и отвечает с первого тапа: вещь в лапе меняется сразу.
+	var pick: int = 2 if player.inv.selected != 2 else 3
+	_tap(3, UI.hud.hotbar_slot_rect(pick).get_center())
 	await wait(0.1)
-	ok("тап по пустому месту тоже возвращает и сам ничего не жмёт",
+	ok("первый тап по ячейке хотбара после простоя берёт вещь в лапу и возвращает контролы",
+			player.inv.selected == pick and tc.controls_shown() and not player.touch_input.has("mouse_buttons"),
+			"в лапе ячейка %d, ждали %d" % [player.inv.selected, pick])
+	await wait(0.2)
+	tc._hide_controls()
+	# Палец на мире после простоя — обычный палец на мире: контролы вернулись, а касание
+	# не пропало. Раньше оно только возвращало контролы: плашка говорит «Тапни клетку —
+	# поставить», ребёнок тапает — и ничего. Точка — небо над героем: копать там нечего.
+	var sky: Vector2 = _screen(player.global_position + Vector2(0.0, -96.0))
+	_touch(4, sky, true)
+	await get_tree().process_frame
+	ok("палец на мире после простоя возвращает контролы и сам работает как обычный",
 			tc.controls_shown() and tc.control_at(tc.btn_center["jump"]) == "jump"
-			and not tc.held("jump") and not player.touch_input.has("mouse_buttons"),
-			"alpha %.2f" % tc.controls_alpha)
+			and not tc.held("jump") and tc._world_finger == 4,
+			"alpha %.2f, палец мира %d" % [tc.controls_alpha, tc._world_finger])
+	_touch(4, sky, false)
+	await wait(0.3)
+	# Открытый инвентарь отсчёт не копит: кнопки вернутся сразу, как окно закроют.
 	_tap(2, tc.btn_center["inv"])
 	await wait(0.2)
 	var idle_open: float = tc.idle_sec

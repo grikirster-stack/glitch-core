@@ -288,6 +288,18 @@ static func craft_check(p: Player, rec: Dictionary) -> Dictionary:
 	return {"code": "ok", "near": near, "reason": ""}
 
 
+## Строка «Скрафчено»: куда легла вещь. Хотбар бывает занят (на телефоне в нём шесть ячеек,
+## и набор новичка занимает все) — тогда готовая постройка ложится в рюкзак, а ищут её внизу
+## экрана. Тому, что ставят или едят из лапы, строка говорит, что делать.
+static func craft_text(p: Player, out_id: int, amount: int) -> String:
+	var head: String = "Скрафчено: %s ×%d" % [DB.item_name(out_id), amount]
+	if p.inv.in_hotbar(out_id):
+		return head + " — в хотбаре."
+	if DB.item_place(out_id) != "" or DB.item_food(out_id) > 0.0:
+		return head + " — в рюкзаке. Переложи в хотбар — возьмёшь в лапу."
+	return head + " — в рюкзаке."
+
+
 ## Сделать рецепт (проверка уже пройдена): руками — в инвентарь (полон — под ноги),
 ## станком near — сырьё в станок. Итог: {text, tone} для обратной связи.
 static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictionary:
@@ -305,7 +317,7 @@ static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictiona
 			out = {"text": "Скрафчено: %s ×%d — инвентарь полон, лежит под ногами." % [DB.item_name(out_id), amount],
 					"tone": Tone.WARN}
 		else:
-			out = {"text": "Скрафчено: %s ×%d — в инвентаре." % [DB.item_name(out_id), amount], "tone": Tone.OK}
+			out = {"text": craft_text(p, out_id, amount), "tone": Tone.OK}
 	else:
 		# Станков нет (#170): сырьё возвращаем, крафт не уходит «в никуда».
 		for id in rec["in"].keys():

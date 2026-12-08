@@ -39,6 +39,7 @@ func run() -> void:
 	await _step(hud, HUD.Tut.PLACE)
 	ok("горелка в инвентаре → шаг «поставить»", hud.tutorial_step == HUD.Tut.PLACE
 			and hud.tutorial_text.contains("Горелка"), "«%s»" % hud.tutorial_text)
+	await _bagged(hud)
 	player.inv.remove_id(IDs.I.BURNER, 1)
 	await _frames(hud, 3)
 	ok("горелка ушла из инвентаря — шаг назад не идёт", hud.tutorial_step == HUD.Tut.PLACE, str(hud.tutorial_step))
@@ -85,6 +86,51 @@ func run() -> void:
 			and hud.tutorial_text == "", "«%s»" % hud.tutorial_text)
 	ok("HUD перерисован после смены шага", hud.stat_redraws > r0)
 	finish()
+
+
+## Хотбар занят (на телефоне в нём шесть ячеек, набор новичка занимает все) — готовая горелка
+## ложится в рюкзак. Раньше шаг всё равно говорил «выбери в хотбаре», а строка «Скрафчено» —
+## «в инвентаре»: ребёнок искал горелку внизу экрана.
+func _bagged(hud: HUD) -> void:
+	var inv: Inventory = player.inv
+	var at: int = -1
+	for i in inv.slots.size():
+		if inv.slots[i].id == IDs.I.BURNER:
+			at = i
+	var bag: int = -1
+	for i in range(inv.hotbar_size, mini(inv.open, inv.size)):
+		if inv.slots[i].is_empty():
+			bag = i
+			break
+	ok("горелка в хотбаре, в рюкзаке есть место", at >= 0 and at < inv.hotbar_size and bag >= 0
+			and inv.in_hotbar(IDs.I.BURNER), "ячейка %d, свободная в рюкзаке %d" % [at, bag])
+	if at < 0 or bag < 0:
+		return
+	var in_bar: String = hud.tutorial_text
+	var made_bar: String = InvOps.craft_text(player, IDs.I.BURNER, 1)
+	inv.slots[bag] = inv.slots[at]
+	inv.slots[at] = ItemStack.new()
+	inv.changed.emit()
+	await wait(0.4)
+	var in_bag: String = hud.tutorial_text
+	var made_bag: String = InvOps.craft_text(player, IDs.I.BURNER, 1)
+	ok("горелка в рюкзаке — шаг говорит, где она и что с ней сделать", not inv.in_hotbar(IDs.I.BURNER)
+			and in_bag.begins_with("3/4 Горелка в рюкзаке") and in_bag.contains("хотбар") and in_bag != in_bar,
+			"в хотбаре «%s», в рюкзаке «%s»" % [in_bar, in_bag])
+	ok("строка «Скрафчено» говорит, куда легла вещь, и что постройку надо переложить в хотбар",
+			made_bar.ends_with("— в хотбаре.") and made_bag.contains("— в рюкзаке. Переложи в хотбар")
+			and InvOps.craft_text(player, IDs.I.CLAW_PICK, 1) == "Скрафчено: %s ×1 — в рюкзаке." % DB.item_name(IDs.I.CLAW_PICK),
+			"«%s» / «%s»" % [made_bar, made_bag])
+	UI.touch_on = true
+	var phone: String = hud.tutorial_line(HUD.Tut.PLACE, 0, 0, true)
+	UI.touch_on = false
+	ok("на телефоне тот же шаг — про тап, и в строке есть действие", phone.contains("тапни") and phone.contains("хотбар")
+			and hud._touch_has_action(phone), "«%s»" % phone)
+	inv.slots[at] = inv.slots[bag]
+	inv.slots[bag] = ItemStack.new()
+	inv.changed.emit()
+	await wait(0.4)
+	ok("переложил в хотбар — шаг снова «поставь у базы»", hud.tutorial_text == in_bar, "«%s»" % hud.tutorial_text)
 
 
 ## Подождать n кадров HUD (а не секунд: первый кадр бывает длинным).
