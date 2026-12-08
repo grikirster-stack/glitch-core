@@ -10,6 +10,9 @@ extends Workplace
 ##     кладёт в конце.
 ##   * Два верстака у одного сундука работают цепочкой: первый плавит слитки, второй делает
 ##     из них зеркала.
+##   * Образец заказан в ящике заказа рядом (OrderBox) — мастер делает ровно под заказ и
+##     встаёт: «заказ выполнен». Готовое кладёт в этот ящик. Вещь рядом не заказана —
+##     делает про запас, как раньше.
 ## Считает хост; клиенту — хвост net_state (образец и чего не хватает).
 
 const NET_BENCH: int = 4
@@ -24,9 +27,15 @@ const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
 var sample: int = IDs.I.NONE
 ## Чего сейчас не хватает в сундуке (IDs.I.NONE — всего хватает).
 var missing: int = IDs.I.NONE
-## Хост: что мастер взял из сундука на вещь в работе ({предмет: сколько}) и сколько выйдет.
+## Хост: что мастер взял из сундука на вещь в работе ({предмет: сколько}), сколько выйдет и
+## что это за вещь. Вещь помнится с начала работы: сменили образец посреди неё — выйдет то,
+## на что брали припасы (раньше из двух песчинок выходило зеркало).
 var _taken: Dictionary = {}
 var _making: int = 0
+var _make_id: int = IDs.I.NONE
+## Хост: ящик заказа, которому обещана вещь в работе (клетка; _for_n = 0 — никому).
+var _for_cell: Vector2i = Vector2i.ZERO
+var _for_n: int = 0
 
 
 func _init() -> void:
@@ -136,6 +145,7 @@ func interact(p) -> void:
 
 ## Дело есть, когда показан образец, в хранилищах рядом хватает припасов, а в сундуке есть
 ## место под готовое. Заодно запоминает, чего не хватает (missing) — для подсказки.
+## Образец заказан в ящике заказа рядом: дело есть, только пока его там меньше, чем просили.
 func work_why() -> int:
 	missing = IDs.I.NONE
 	if sample == IDs.I.NONE:
@@ -145,13 +155,54 @@ func work_why() -> int:
 		return Why.NO_TARGET
 	if linked_chest() == null:
 		return Why.NO_CHEST
+	# Заказ набран — припасы мастер не трогает и чего не хватает, не спрашивает.
+	var left: int = order_left(sample)
+	if left == 0:
+		return Why.DONE
 	for k in r["in"].keys():
 		if _count_near(int(k)) < int(r["in"][k]):
 			missing = int(k)
 			return Why.NOTHING
-	if chest_for(sample) == null:
+	if (left > 0 and _want_box(sample) == null) or (left < 0 and chest_for(sample) == null):
 		return Why.CHEST_FULL
 	return Why.NONE
+
+
+## Ближний ящик заказа рядом, где вещь id ждут и где под неё есть место (null — такого нет).
+func _want_box(id: int) -> OrderBox:
+	for m in order_boxes(id):
+		if chest_room(m, id):
+			return m
+	return null
+
+
+## Вещь в работе обещана ящику заказа box: пока мастер стучит, второй за ту же не берётся.
+func _promise(box: OrderBox) -> void:
+	_unpromise()
+	if box == null or _making <= 0:
+		return
+	_for_cell = box.cell
+	_for_n = _making
+	box.promise(_make_id, _for_n)
+
+
+func _unpromise() -> void:
+	if _for_n <= 0:
+		return
+	var box = World.machines.get(_for_cell)
+	if box is OrderBox and is_instance_valid(box):
+		(box as OrderBox).unpromise(_make_id, _for_n)
+	_for_n = 0
+
+
+## Работу прервали, не закончив (ночь, нет рыбки за смену): обещанное ящику заказа снято, а
+## взятые припасы возвращаются в сундук (_process). Раньше припасы вещи, начатой перед
+## закатом, утром пропадали.
+func _go(s: int, w: int) -> void:
+	if state == St.WORK and s != St.WORK and _making > 0:
+		_unpromise()
+		_making = 0
+	super(s, w)
 
 
 func _start_trip() -> void:
@@ -163,11 +214,15 @@ func _start_trip() -> void:
 		_go(St.IDLE, w)
 		return
 	var r: Dictionary = recipe_for(sample, null)
+	# Кому вещь: ящик заказа выбираем до того, как мастер взял припасы, — они могут лежать в нём же.
+	var box: OrderBox = _want_box(sample)
 	_taken = {}
 	for k in r["in"].keys():
 		_take_near(int(k), int(r["in"][k]))
 		_taken[int(k)] = int(r["in"][k])
 	_making = int(r["amount"])
+	_make_id = sample
+	_promise(box)
 	trip_cells = Vector2i.ZERO
 	_leave(Balance.BENCH_EVERY)
 
@@ -194,14 +249,15 @@ func _midway() -> void:
 	_sound("pickup", -16.0, 0.8)
 
 
-## Вещь готова: в сундуки рядом, ближние первыми; сундуки сняли или они полны — на землю
-## у верстака.
+## Вещь готова: в ящик заказа, где её ждут, иначе — в сундуки рядом, ближние первыми; сундуки
+## сняли или они полны — на землю у верстака.
 func _finish_trip() -> void:
 	if _making <= 0:
 		return
-	var left: int = stow_near(sample, _making)
+	_unpromise()
+	var left: int = stow_near(_make_id, _making)
 	if left > 0:
-		ItemEntity.drop(sample, left, global_position + Vector2(0.0, -6.0))
+		ItemEntity.drop(_make_id, left, global_position + Vector2(0.0, -6.0))
 	_count(_making)
 	_making = 0
 	_taken = {}
@@ -209,6 +265,7 @@ func _finish_trip() -> void:
 
 ## Сняли верстак посреди работы — припасы возвращаются на землю.
 func _on_destroyed() -> void:
+	_unpromise()
 	if Net.is_authority() and _making > 0:
 		for k in _taken.keys():
 			ItemEntity.drop(int(k), int(_taken[k]), global_position + Vector2(0.0, -6.0))
@@ -226,6 +283,10 @@ func _why_text() -> String:
 		Why.NOTHING:
 			return "ждёт: не хватает — %s" % DB.item_name(missing).to_lower() if missing != IDs.I.NONE \
 					else "ждёт: в сундуке не хватает припасов"
+		Why.CHEST_FULL:
+			# Рядом только ящик заказа, а образец в нём не заказан (или ящик забит): сундука нет.
+			if only_order_boxes():
+				return "ждёт: ящик это не берёт"
 	return super()
 
 
@@ -246,6 +307,8 @@ func why_short() -> String:
 		return "нет образца"
 	if state == St.IDLE and why == Why.NOTHING:
 		return "нет припасов"
+	if state == St.IDLE and why == Why.CHEST_FULL and only_order_boxes():
+		return "ящик не берёт"
 	return super()
 
 
@@ -256,11 +319,20 @@ func status_line() -> String:
 		var miss: String = lacks()
 		var who: String = "Работник придёт сам, когда в сундуках рядом будут припасы." if Workers.pool_size(self) > 0 \
 				else "Ночью расколдуй котика-ниндзя — он останется мастером."
+		if order_done() and Workers.pool_size(self) > 0:
+			who = "Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше."
 		return "Верстак: место свободно. %s %s%s" % [who, tail, (" А пока: %s." % miss) if miss != "" else ""]
 	if (state == St.WORK or why == Why.NONE) and sample != IDs.I.NONE:
-		return "%s делает: %s (нужно: %s). За смену: %d." % [worker_name(), DB.item_name(sample).to_lower(),
-				needs_text(recipe_for(sample, null)), moved]
+		var left: int = order_left(sample)
+		return "%s делает: %s (нужно: %s).%s За смену: %d." % [worker_name(), DB.item_name(sample).to_lower(),
+				needs_text(recipe_for(sample, null)), (" По заказу — ещё %d." % left) if left > 0 else "", moved]
 	return super()
+
+
+## Образец заказан в ящике заказа рядом, и заказ набран: делать тут пока нечего. Читает и
+## клиент: что лежит в ящике заказа, ему приходит записью сети.
+func order_done() -> bool:
+	return sample != IDs.I.NONE and order_left(sample) == 0
 
 
 ## Плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать» (сценарий workbench).
@@ -275,6 +347,8 @@ func logic_hint() -> String:
 		var miss: String = lacks()
 		if miss != "":
 			return "Верстак: %s" % miss
+		if order_done():
+			return "Верстак: заказ выполнен"
 		# Чего не хватит мастеру, видно заранее; а работник хозяина придёт сам, когда припасы
 		# появятся: «ждёт котика-ниндзя» верстак говорит, только пока работников нет вовсе.
 		if Net.is_authority():
@@ -366,18 +440,21 @@ func load_state(d: Dictionary) -> void:
 	queue_redraw()
 
 
-## Хост: припасы прерванной работы — обратно в сундук (или на землю), раз после загрузки.
+## Хост: припасы прерванной работы — обратно в сундуки рядом (или на землю): после загрузки
+## и когда работу прервала ночь. Возвращают, как брали: и в ящик заказа тоже.
 func _process(delta: float) -> void:
 	if Net.is_authority() and _making <= 0 and not _taken.is_empty():
-		var chest: Chest = linked_chest()
 		for k in _taken.keys():
 			var left: int = int(_taken[k])
-			if chest != null:
-				left = stow(chest, int(k), left)
+			for m in chests_near(cell):
+				if left <= 0:
+					break
+				var was: int = left
+				left = stow(m, int(k), left, true)
+				if left != was:
+					InvOps.chest_changed(m)
 			if left > 0:
 				ItemEntity.drop(int(k), left, global_position + Vector2(0.0, -6.0))
-		if chest != null:
-			InvOps.chest_changed(chest)
 		_taken = {}
 	super(delta)
 

@@ -156,6 +156,8 @@ var _inspect: Dictionary = {}
 ## Телефон: сколько строк сетки инвентаря уехало вверх (крупные ячейки не
 ## влезают все сразу левее рецептов).
 var _inv_scroll: int = 0
+## Ящик заказа: выбранная ячейка ряда «что держать» — её число меняют кнопки «−» и «+».
+var _order_sel: int = 0
 ## Кадр физики, на котором окно открыли: первые UI.OPEN_GUARD_FRAMES оно не принимает тапов.
 var _opened_frame: int = -100000
 var _drag_acc: float = 0.0
@@ -193,7 +195,9 @@ func open_chest(p: Player, c: Chest) -> void:
 	chest = c
 	_bind_seen(p)
 	visible = true
-	_chest_title = "ЯЩИК ЗАПРОСА" if c is RequestBox else "СУНДУК"
+	_chest_title = "ЯЩИК ЗАПРОСА" if c is RequestBox else ("ЯЩИК ЗАКАЗА" if c is OrderBox else "СУНДУК")
+	# Ящик заказа: число меняют у выбранной ячейки ряда — сначала это первая с заказом.
+	_order_sel = maxi(0, (c as OrderBox).shown_row()) if c is OrderBox else 0
 	for rc in World.ruin_caches:
 		if rc.get("chest") == c:
 			_chest_title = "ТАЙНИК «%s»" % String(rc.get("name", ""))
@@ -433,11 +437,11 @@ func _mark_rect() -> Rect2:
 		Lay.WIDE:
 			return Rect2(o + Vector2(_panel_size().x - 272.0 - MARK_W, 6), Vector2(MARK_W, 44))
 		Lay.TALL:
-			# Ящику запроса метка базы ни к чему: на её месте — ряд «что носить».
-			if _asks_on():
+			# Ящику запроса и ящику заказа метка базы ни к чему: на её месте — их ряд.
+			if _row_on():
 				return Rect2()
 			return Rect2(o + Vector2(16, _chest_end_y() + 8.0), Vector2(_panel_size().x - 32.0, 44.0 if UI.touch_on else 30.0))
-	if _asks_on():
+	if _row_on():
 		return Rect2()
 	# Под «Забрать/Сложить». Сетка инвентаря ниже.
 	return Rect2(o + Vector2(16, _chest_end_y() + 26.0), Vector2(_chest_w(), 22))
@@ -481,11 +485,62 @@ func _ask_rect(k: int) -> Rect2:
 	return Rect2(_panel_pos() + Vector2(_chest_x() + float(k) * c, _asks_y()), Vector2(c - 4.0, c - 4.0))
 
 
+# ---- Ящик заказа: что держать и сколько
+
+## Открыт ящик заказа: под его ячейками — ряд «что держать» (OrderBox).
+func _orders_on() -> bool:
+	return chest != null and chest is OrderBox
+
+
+## Под ячейками сундука есть ряд: «что носить» у ящика запроса или «что держать» у ящика заказа.
+func _row_on() -> bool:
+	return _asks_on() or _orders_on()
+
+
+## Ячейка заказа k (OrderBox.ROWS). Пустая — ящик заказа не открыт. Стоит там же, где ячейки
+## груза у ящика запроса.
+func _order_rect(k: int) -> Rect2:
+	if not _orders_on() or k < 0 or k >= OrderBox.ROWS:
+		return Rect2()
+	var c: float = _ask_step()
+	return Rect2(_panel_pos() + Vector2(_chest_x() + float(k) * c, _asks_y()), Vector2(c - 4.0, c - 4.0))
+
+
+## Кнопки числа у ряда: k = 0 — «−», 1 — «+». У ящика заказа — число выбранной ячейки, у
+## ящика запроса — сколько держать каждого груза. ПК: сразу за восемью ячейками ряда. У
+## пальца и стоя: под столбиком кнопок сундука, на всю его ширину пополам.
+func _num_rect(k: int) -> Rect2:
+	if not _row_on():
+		return Rect2()
+	var o: Vector2 = _panel_pos()
+	var h: float = _ask_step() - 4.0
+	if lay() == Lay.DESK:
+		var x: float = _chest_x() + float(WormPets.CARGO.size()) * _ask_step() + 6.0
+		return Rect2(o + Vector2(x + float(k) * (NUM_W_DESK + 4.0), _asks_y()), Vector2(NUM_W_DESK, h))
+	var bx: float = _chest_x() + CHEST_COLS * TOUCH_CELL + 8.0
+	var w: float = floorf((_panel_size().x - bx - 16.0 - 4.0) * 0.5)
+	return Rect2(o + Vector2(bx + float(k) * (w + 4.0), _asks_y()), Vector2(w, h))
+
+
+## Ширина кнопки числа на ПК.
+const NUM_W_DESK: float = 30.0
+
+
+## Место между ячейками заказа и кнопками числа: что выбрано и сколько уже лежит.
+func _order_info_rect() -> Rect2:
+	if not _orders_on():
+		return Rect2()
+	var c: float = _ask_step()
+	var x0: float = _chest_x() + float(OrderBox.ROWS) * c + 4.0
+	var x1: float = _chest_x() + float(WormPets.CARGO.size()) * c - 4.0
+	return Rect2(_panel_pos() + Vector2(x0, _asks_y()), Vector2(x1 - x0, c - 4.0))
+
+
 ## Низ блока сундука: ниже него — рюкзак (стоя) или рецепты (телефон лёжа).
 func _chest_block_end() -> float:
 	if chest == null:
 		return _chest_grid_y() - 8.0
-	if _asks_on() and lay() != Lay.DESK:
+	if _row_on() and lay() != Lay.DESK:
 		return _asks_end_y()
 	if lay() == Lay.TALL:
 		return _mark_rect().end.y - _panel_pos().y
@@ -554,7 +609,7 @@ func _cell() -> int:
 		return TOUCH_CELL
 	if _cell_try > 0:
 		return _cell_try
-	var mode: int = 0 if chest == null else (2 if _asks_on() else 1)
+	var mode: int = 0 if chest == null else (2 if _row_on() else 1)
 	var slots: int = player.inv.size if player != null and player.inv != null else 0
 	if _panel_size() == _cell_for and mode == _cell_mode and slots == _cell_slots:
 		return _cell_val
@@ -609,7 +664,7 @@ func _inv_y() -> float:
 			return 70.0 if chest == null else _chest_block_end() + 26.0
 	# ПК. Сундук открыт: «ВЫ» — под кнопкой метки (у ящика запроса — под рядом «что
 	# носить»), на 6 px выше сетки. Закрыт — под подсказкой про сундук (она 158 px от 78).
-	if _asks_on():
+	if _row_on():
 		return _asks_end_y() + 26.0
 	if chest != null:
 		return _mark_rect().end.y - _panel_pos().y + 30.0
@@ -1087,10 +1142,14 @@ func _draw_chest(origin: Vector2) -> void:
 		_button(_move_rect(), "переложить", _quick_latch)
 	if _asks_on():
 		_draw_asks(origin)
+	elif _orders_on():
+		_draw_orders(origin)
 
 
-## Подпись ряда «что носить» ящика запроса.
-const ASKS_CAPTION: String = "ЧТО НОСИТЬ ЧЕРВЮ — выбери груз"
+## Подпись ряда «что носить» ящика запроса: за тире — сколько держать каждого груза.
+const ASKS_CAPTION: String = "ЧТО НОСИТЬ ЧЕРВЮ — %s"
+## Подпись ряда «что держать» ящика заказа.
+const ORDERS_CAPTION: String = "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 const C_ASK_ON: Color = Color(0.20, 0.17, 0.08, 0.96)
 const C_ASK_OFF: Color = Color(0.08, 0.09, 0.12, 0.92)
 
@@ -1101,7 +1160,10 @@ const C_ASK_OFF: Color = Color(0.08, 0.09, 0.12, 0.92)
 func _draw_asks(origin: Vector2) -> void:
 	_tag = "chest"
 	var box: RequestBox = chest
-	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), ASKS_CAPTION, maxf(300.0, _chest_w()), UI.FONT["small"], C_CHEST)
+	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), ASKS_CAPTION % box.keep_text(), maxf(300.0, _chest_w()),
+			UI.FONT["small"], C_CHEST)
+	_button(_num_rect(0), "−", box.keep > 0)
+	_button(_num_rect(1), "+", box.keep < RequestBox.KEEP_STEPS[RequestBox.KEEP_STEPS.size() - 1])
 	for k in WormPets.CARGO.size():
 		var r: Rect2 = _ask_rect(k)
 		var on: bool = box.asked(k)
@@ -1123,6 +1185,50 @@ func _draw_asks(origin: Vector2) -> void:
 				# Следующий рейс — за этим грузом: уголок слева сверху.
 				draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(6, 2)), C_CHEST)
 				draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(2, 6)), C_CHEST)
+
+
+## Ряд «что держать» ящика заказа: ячейки заказов (значок вещи и число), между ними и
+## кнопками числа — что выбрано и сколько уже лежит. Выбранная ячейка — в золотой рамке:
+## её число меняют «−» и «+».
+func _draw_orders(origin: Vector2) -> void:
+	_tag = "chest"
+	var box: OrderBox = chest
+	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), ORDERS_CAPTION, maxf(300.0, _chest_w()), UI.FONT["small"], C_CHEST)
+	var sel: int = clampi(_order_sel, 0, OrderBox.ROWS - 1)
+	for k in OrderBox.ROWS:
+		var r: Rect2 = _order_rect(k)
+		var id: int = box.want_id[k]
+		var on: bool = id != IDs.I.NONE
+		draw_rect(r, C_ASK_ON if on else C_ASK_OFF)
+		if on:
+			_icon(id, r.grow(-4.0))
+			# Число заказа — в правом нижнем углу, как счёт стопки.
+			var num: String = str(box.want_n[k])
+			var nw: float = _w(num, UI.FONT["small"])
+			draw_rect(Rect2(r.end.x - nw - 4.0, r.end.y - 14.0, nw + 3.0, 13.0), Color(0.05, 0.06, 0.08, 0.85))
+			_str(Vector2(r.end.x - nw - 2.0, r.end.y - 3.0), num, UI.FONT["small"], C_OK if box.have(id) >= box.want_n[k] else C_TEXT)
+		else:
+			# Пустая ячейка: плюсик — сюда кладут образец.
+			var c: Vector2 = r.get_center().round()
+			draw_rect(Rect2(c + Vector2(-4, -1), Vector2(8, 2)), Color(1, 1, 1, 0.28))
+			draw_rect(Rect2(c + Vector2(-1, -4), Vector2(2, 8)), Color(1, 1, 1, 0.28))
+		var picked: bool = k == sel and on
+		draw_rect(r, C_CHEST if picked else Color(1, 1, 1, 0.45 if r.has_point(mouse_pos) else 0.16), false, 2.0 if picked else 1.0)
+	var info: Rect2 = _order_info_rect()
+	var sel_id: int = box.want_id[sel]
+	if sel_id != IDs.I.NONE:
+		var lying: int = box.have(sel_id)
+		_text(info.position + Vector2(0.0, floorf(info.size.y * 0.5) - 3.0), DB.item_name(sel_id), info.size.x, UI.FONT["small"],
+				C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, info)
+		_text(info.position + Vector2(0.0, floorf(info.size.y * 0.5) + 12.0), "есть %d из %d" % [lying, box.want_n[sel]],
+				info.size.x, UI.FONT["small"], C_OK if lying >= box.want_n[sel] else C_DIM, HORIZONTAL_ALIGNMENT_LEFT, info)
+	else:
+		var y: float = floorf(info.size.y * 0.5) - 3.0
+		for line in _wrap("Положи в ячейку вещь из рюкзака", info.size.x, UI.FONT["small"], 2):
+			_text(info.position + Vector2(0.0, y), line, info.size.x, UI.FONT["small"], C_DIM, HORIZONTAL_ALIGNMENT_LEFT, info)
+			y += 15.0
+	_button(_num_rect(0), "−", sel_id != IDs.I.NONE)
+	_button(_num_rect(1), "+", sel_id != IDs.I.NONE and box.want_n[sel] < OrderBox.MAX_COUNT)
 
 
 ## Запертая ячейка («Большой рюкзак»): тёмная, с замочком. Что там лежит (старое
@@ -1548,6 +1654,14 @@ func _hover_target() -> Dictionary:
 			for k in WormPets.CARGO.size():
 				if _ask_rect(k).has_point(p):
 					return {"kind": "ask", "i": k}
+		if _orders_on():
+			for k in OrderBox.ROWS:
+				if _order_rect(k).has_point(p):
+					return {"kind": "order", "i": k}
+		if _row_on():
+			for k in 2:
+				if _num_rect(k).has_point(p):
+					return {"kind": "num", "i": k}
 	if _inspect_rect().has_point(p):
 		return {"kind": "inspect"}
 	if _close_rect().has_point(p):
@@ -1604,6 +1718,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 				out.append(_line("Q — бросить одну штуку вперёд, другу в лапы", C_DIM))
 		"ask":
 			out = _ask_tooltip(int(t["i"]))
+		"order":
+			out = _order_tooltip(int(t["i"]))
+		"num":
+			out = _num_tooltip(int(t["i"]) == 1)
 		"take_all":
 			out.append(_line("Переложить всё из сундука в инвентарь (что влезет).", C_TEXT))
 		"put_all":
@@ -1658,6 +1776,47 @@ func _ask_tooltip(k: int) -> Array:
 		out.append(_line("Выбрано. %s — снять%s" % [act, "" if box.ask_count() > 1 else " (один груз остаётся всегда)"], C_HEAD))
 	elif need == 0:
 		out.append(_line("%s — пусть носит и это. Выбрано несколько — носит по очереди" % act, C_HEAD))
+	return out
+
+
+## Подсказка ячейки заказа: что заказано и сколько уже лежит — или как заказать.
+func _order_tooltip(k: int) -> Array:
+	var out: Array = []
+	if not _orders_on() or k < 0 or k >= OrderBox.ROWS:
+		return out
+	var box: OrderBox = chest
+	var id: int = box.want_id[k]
+	var act: String = "Тап" if UI.touch_on else "Клик"
+	if id == IDs.I.NONE:
+		out.append(_line("Пустая ячейка заказа", C_TEXT))
+		out.append(_line("Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя", C_ABOUT))
+		return out
+	out.append(_line("%s: есть %d из %d" % [DB.item_name(id), box.have(id), box.want_n[k]], C_TEXT, id))
+	out.append(_line("Мастер, корзина и тележка рядом несут и делают, пока не станет столько", C_ABOUT))
+	if held.is_empty():
+		out.append(_line("%s — выбрать; «−» и «+» меняют число" % act, C_HEAD))
+	elif held.id != id:
+		out.append(_line("%s — заказать вместо этого: %s" % [act, DB.item_name(held.id).to_lower()], C_HEAD))
+	return out
+
+
+## Подсказка кнопок числа: у ящика заказа — число выбранной вещи, у ящика запроса — сколько
+## держать каждого груза.
+func _num_tooltip(up: bool) -> Array:
+	var out: Array = []
+	if _asks_on():
+		var rbox: RequestBox = chest
+		out.append(_line("Сколько держать каждого груза: %s" % rbox.keep_text(), C_TEXT))
+		out.append(_line("Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон", C_ABOUT))
+		out.append(_line("Больше" if up else "Меньше; до конца — без предела", C_HEAD))
+	elif _orders_on():
+		var box: OrderBox = chest
+		var sel: int = clampi(_order_sel, 0, OrderBox.ROWS - 1)
+		if box.want_id[sel] == IDs.I.NONE:
+			out.append(_line("Сначала положи в ячейку ряда вещь из рюкзака", C_TEXT))
+		else:
+			out.append(_line("%s: держать %d" % [DB.item_name(box.want_id[sel]), box.want_n[sel]], C_TEXT, box.want_id[sel]))
+			out.append(_line("Больше" if up else "Меньше; на единице — снять заказ", C_HEAD))
 	return out
 
 
@@ -1727,6 +1886,10 @@ func _inspect_anchor() -> Vector2:
 		return _chest_slot_rect(int(_inspect["i"])).get_center()
 	if kind == "ask" and _inspect.has("i"):
 		return _ask_rect(int(_inspect["i"])).get_center()
+	if kind == "order" and _inspect.has("i"):
+		return _order_rect(int(_inspect["i"])).get_center()
+	if kind == "num" and _inspect.has("i"):
+		return _num_rect(int(_inspect["i"])).get_center()
 	if kind == "recipe":
 		return _list_rect().get_center()
 	return _inspect_rect().get_center()
@@ -1737,9 +1900,10 @@ func _inspect_anchor() -> Vector2:
 ## куда только что положили стопку, сами подсказку не показывают: она висела поверх соседних
 ## строк, пока не тапнешь в другое место. На телефоне про вещь рассказывает «осмотр»; кнопки
 ## и ящик запроса объясняют себя по-прежнему (так же молчит значок раздела, _hover_target).
+## Кнопки числа «−» и «+» жмут по нескольку раз подряд: что вышло, говорит строка внизу окна.
 func _tip_target() -> Dictionary:
 	var target: Dictionary = _hover_target()
-	if UI.touch_on and String(target.get("kind", "")) in ["inv", "chest", "recipe"]:
+	if UI.touch_on and String(target.get("kind", "")) in ["inv", "chest", "recipe", "num"]:
 		target = {}
 	if target.is_empty() and not _inspect.is_empty():
 		target = _inspect
@@ -1990,6 +2154,24 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 					pick_ask(k)
 					queue_redraw()
 					return
+		if _orders_on() and not right:
+			for k in OrderBox.ROWS:
+				if _order_rect(k).has_point(pos):
+					if _arm_inspect("order", k, right):
+						return
+					_quick_latch = false
+					pick_order(k)
+					queue_redraw()
+					return
+		if _row_on() and not right:
+			for k in 2:
+				if _num_rect(k).has_point(pos):
+					if _arm_inspect("num", k, right):
+						return
+					_quick_latch = false
+					step_num(k == 1)
+					queue_redraw()
+					return
 		if _move_rect().has_point(pos) and not right:
 			_quick_latch = not _quick_latch
 			queue_redraw()
@@ -2128,14 +2310,74 @@ func pick_ask(k: int) -> void:
 						queue_redraw())
 		return
 	var said: String = box.toggle_ask(k)
+	_row_said(said, "Червь носит")
+
+
+## Что вышло из команды ряда — строкой обратной связи окна и звуком: fine — начало строки,
+## которой постройка отвечает, когда всё получилось.
+func _row_said(said: String, fine: String) -> void:
 	if said == "":
 		return
-	var fine: bool = said.begins_with("Червь носит")
-	if fine:
+	var good: bool = said.begins_with(fine)
+	if good:
 		Sfx.play("pickup", -12.0)
 	else:
 		Sfx.play("power", -14.0, 0.7)
-	_feedback(said, C_OK if fine else C_WARN)
+	_feedback(said, C_OK if good else C_WARN)
+
+
+## Клиент: команда ряда хосту (InvOp.NEURON — клетка, действие, аргумент); ответ — строкой
+## обратной связи.
+func _row_send(act: int, arg: int, fine: String) -> void:
+	InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx((chest as Chest).cell), "act": act, "arg": arg},
+			func(_ok: bool, said: String) -> void:
+				if said != "":
+					_feedback(said, C_OK if said.begins_with(fine) else C_WARN)
+					queue_redraw())
+
+
+## Ряд «что держать»: тап по ячейке k. С вещью в лапе — она образец заказа этой ячейки (вещь
+## остаётся в лапе); с пустой лапой — ячейка выбрана: её число меняют «−» и «+».
+func pick_order(k: int) -> void:
+	if not _orders_on() or k < 0 or k >= OrderBox.ROWS:
+		return
+	var box: OrderBox = chest
+	if held.is_empty():
+		_order_sel = k
+		if box.want_id[k] == IDs.I.NONE:
+			_feedback("Возьми вещь из рюкзака и положи в эту ячейку: она станет образцом заказа и останется у тебя.", C_WARN)
+		else:
+			_feedback("%s: есть %d из %d. Число меняют «−» и «+»." % [DB.item_name(box.want_id[k]), box.have(box.want_id[k]),
+					box.want_n[k]], C_TEXT)
+		return
+	_order_sel = k
+	if Net.is_client():
+		# Рука клиента — окно: стопка лежит в своей ячейке, хосту идёт её номер.
+		if _hand_from.is_empty():
+			return
+		var from_box: bool = int(_hand_from[0]) == NetCodec.Box.CHEST
+		_row_send(OrderBox.ACT_PICK + k, (int(_hand_from[1]) & (OrderBox.ARG_FROM_BOX - 1)) | (OrderBox.ARG_FROM_BOX if from_box else 0),
+				"Заказ")
+		return
+	_row_said(box.set_order(k, held.id), "Заказ")
+
+
+## Кнопки «−» и «+» у ряда: у ящика заказа — число выбранной ячейки, у ящика запроса —
+## сколько держать каждого груза.
+func step_num(up: bool) -> void:
+	if _orders_on():
+		var box: OrderBox = chest
+		var sel: int = clampi(_order_sel, 0, OrderBox.ROWS - 1)
+		if Net.is_client():
+			_row_send((OrderBox.ACT_MORE if up else OrderBox.ACT_LESS) + sel, 0, "Заказ")
+			return
+		_row_said(box.step(sel, up), "Заказ")
+	elif _asks_on():
+		var rbox: RequestBox = chest
+		if Net.is_client():
+			_row_send(RequestBox.ACT_KEEP, 1 if up else 0, "Червь носит")
+			return
+		_row_said(rbox.step_keep(up), "Червь носит")
 
 
 func put_all() -> int:
