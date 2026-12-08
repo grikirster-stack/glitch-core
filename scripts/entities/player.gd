@@ -132,6 +132,8 @@ var sleep_bed: bool = false
 var sleep_anim: float = 0.0
 ## Марионетка: «устал» (бит PF2_TIRED) — глазки слипаются.
 var net_tired: bool = false
+## Марионетка: ступень кирки-когтя из строки STATE (PF2_PICK), 0 — кирки нет.
+var net_pick: int = 0
 var _fatigue_said: int = 0
 var _wake_prev: bool = true
 var _sleep_note_cd: float = 0.0
@@ -1305,6 +1307,32 @@ func has_elytra() -> bool:
 	if net_role == NetRole.PUPPET:
 		return net_elytra
 	return inv != null and inv.count_of(IDs.I.ELYTRA) > 0
+
+
+## Кирка-коготь (docs/cats.md): ступень лучшей кирки в рюкзаке, 1…3; 0 — кирки нет. В лапу
+## её не берут — работает из любой ячейки, как элитры. У марионетки рюкзака нет — ступень
+## приходит в строке STATE.
+func pick_tier() -> int:
+	if net_role == NetRole.PUPPET:
+		return net_pick
+	if inv == null:
+		return 0
+	var best: int = 0
+	for id in Balance.CLAW_PICKS:
+		if inv.count_of(int(id)) > 0:
+			best = maxi(best, Balance.pick_tier(int(id)))
+	return best
+
+
+## Во сколько раз кирка-коготь ускоряет копку (без кирки — ×1).
+func tool_k() -> float:
+	return Balance.pick_k(pick_tier())
+
+
+## Скорость копки героя: усталость, навык «Острые коготки» и кирка-коготь. Клетка твёрдости
+## hard копается hard / dig_k() секунд (не быстрее 0,15 / dig_k()).
+func dig_k() -> float:
+	return fatigue_work_k() * Skills.dig_k(skills) * tool_k()
 
 
 ## Можно ли держать крылья открытыми: не в укрытии, не оглушён, не в воде и лаве.
@@ -2606,7 +2634,7 @@ func _do_mining(cell: Vector2i, dt: float) -> void:
 	if mining_cell != cell:
 		mining_cell = cell
 		mining_progress = 0.0
-	mining_progress += dt / maxf(0.15, DB.tile_hard(tid)) * fatigue_work_k() * Skills.dig_k(skills)
+	mining_progress += dt / maxf(0.15, DB.tile_hard(tid)) * dig_k()
 	noise = maxf(noise, 46.0)
 	if fmod(mining_progress, 0.35) < dt:
 		_sfx_here("mine", -14.0, randf_range(0.85, 1.2))
@@ -5016,6 +5044,9 @@ func _draw_mining_fx(pivot: Vector2) -> void:
 		draw_rect(m["rect"], m["color"])
 	if not marks["flash"].is_empty():
 		draw_rect(marks["flash"]["rect"], marks["flash"]["color"])
+	# Кирка-коготь в лапе — поверх луча: видно, чем котик копает.
+	for pt in pick_marks(pivot, cell_pos, mining_progress, pick_tier()):
+		draw_colored_polygon(pt["points"], pt["color"])
 
 
 ## Ритм удара света, доля прогресса. Тот же шаг, что у звука mine и крошки.
@@ -5073,6 +5104,43 @@ func _mine_beam_marks(pivot: Vector2, cell_pos: Vector2, progress: float) -> Dic
 			"color": Color(1.0, 0.98, 0.82, 0.95),
 		}
 	return {"squares": squares, "cracks": cracks, "flash": flash, "kick": kick}
+
+
+## Замах кирки-когтя между ударами, рад: на бите клюв смотрит в клетку, посередине поднят.
+const PICK_SWING: float = 1.0
+## Кирка в осях «вдоль рукояти от лапы, поперёк»: [x, y, ширина, высота, что это]. Клюв —
+## коготь на дальнем конце: короткий верхний зуб и длинный нижний, загнутый к лапе.
+const PICK_PARTS: Array = [
+	[-2.0, -0.5, 9.0, 1.0, "wood"], [-2.0, 0.5, 9.0, 1.0, "wood_d"],
+	[6.0, -3.0, 2.0, 7.0, "head"], [7.0, -3.0, 1.0, 6.0, "head_hi"],
+	[5.0, -4.0, 2.0, 1.0, "head_hi"], [5.0, 4.0, 2.0, 1.0, "head"], [4.0, 5.0, 2.0, 1.0, "head_d"],
+]
+
+
+## Кирка-коготь в лапе копающего: многоугольники [{points, color}] в осях героя. Пусто — кирки
+## нет (tier 0) или котик не копает. Только из прогресса, двух точек и ступени: марионетка в
+## сети рисует то же самое. Замах идёт в такт лучу (MINE_BEAT); клюв всегда загнут вниз.
+func pick_marks(pivot: Vector2, cell_pos: Vector2, progress: float, tier: int) -> Array:
+	var item: int = Balance.pick_item(tier)
+	if item == IDs.I.NONE or progress <= 0.0:
+		return []
+	var to_cell: Vector2 = cell_pos - pivot
+	var side: float = -1.0 if to_cell.x < 0.0 else 1.0
+	var phase: float = fmod(clampf(progress, 0.0, 1.0), MINE_BEAT) / MINE_BEAT
+	var ang: float = to_cell.angle() - side * sin(phase * PI) * PICK_SWING
+	var head: Color = DB.item_color(item)
+	var tones: Dictionary = {"wood": DB.WOOD, "wood_d": DB.WOOD_D, "head": head,
+			"head_hi": head.lightened(0.35), "head_d": head.darkened(0.3)}
+	var out: Array = []
+	for part in PICK_PARTS:
+		# Зеркало поперёк рукояти: слева от героя ось «поперёк» смотрит вверх, а коготь — вниз.
+		var y0: float = float(part[1]) if side > 0.0 else -float(part[1]) - float(part[3])
+		var r: Rect2 = Rect2(float(part[0]), y0, float(part[2]), float(part[3]))
+		var pts: PackedVector2Array = PackedVector2Array()
+		for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			pts.append(c.rotated(ang) + pivot)
+		out.append({"points": pts, "color": tones[String(part[4])]})
+	return out
 
 
 func _make_slash_fx(p: Vector2) -> void:
@@ -5462,6 +5530,7 @@ func net_state_row(slot: int) -> Dictionary:
 		flags2 |= NetCodec.PF2_SLEEP
 	if tired():
 		flags2 |= NetCodec.PF2_TIRED
+	flags2 |= (pick_tier() << NetCodec.PF2_PICK_SHIFT) & NetCodec.PF2_PICK_MASK
 	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / max_hp(),
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
 		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2}
@@ -5573,6 +5642,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	net_boost = (flags2 & NetCodec.PF2_BOOST) != 0
 	sleeping = (flags2 & NetCodec.PF2_SLEEP) != 0
 	net_tired = (flags2 & NetCodec.PF2_TIRED) != 0
+	net_pick = (flags2 & NetCodec.PF2_PICK_MASK) >> NetCodec.PF2_PICK_SHIFT
 	if gliding:
 		glide_pitch = atan2(v.y, maxf(absf(v.x), 1.0))
 	_net_apply_mining(row)
