@@ -729,7 +729,6 @@ func _write_status() -> Dictionary:
 			st["player"]["target"] = [String(et.get("kind", "")), [etc.x, etc.y] if etc is Vector2i else []]
 		st["diag"] = {
 			"vel": _v2(player, "vel"),
-			"hiding": _flag(player, "hiding"),
 			"stun": _num(player, "_stun"),
 			"floor": _flag(player, "on_floor"),
 			"role": _num(player, "net_role"),
@@ -1519,7 +1518,7 @@ func _keep_watch() -> void:
 		if game.raid_phase in [1, 2]:
 			_notice("raid_warning" if game.raid_phase == 1 else "raid_contact")
 	var danger: Array = []
-	if _watch and not player.dead and not player.hiding and not player.sleeping and player.house == null and not ui.blocking():
+	if _watch and not player.dead and not player.sleeping and player.house == null and not ui.blocking():
 		danger = _threats()
 	if danger.is_empty() or danger[0].d >= 130.0:
 		if _guarding:

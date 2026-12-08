@@ -1,6 +1,6 @@
 class_name Player
 extends Node2D
-## Капсула-член экипажа: копает, строит, чинит, прячется в вентиляции.
+## Капсула-член экипажа: копает, строит, чинит.
 
 signal died
 
@@ -81,11 +81,6 @@ var _ghost_rmb_prev: bool = false
 var _ghost_frame: int = -10
 var _ghost_cell: Vector2i = Vector2i(-1, -1)
 var task_progress: float = 0.0
-var hiding: bool = false
-## Сколько ещё можно сидеть в вентиляции, с (тикает от Balance.HIDE_MAX к нулю).
-var hide_timer: float = 0.0
-## Через сколько секунд можно снова залезть в вентиляцию (Balance.HIDE_COOLDOWN).
-var hide_cd: float = 0.0
 var noise: float = 0.0
 var invuln: float = 0.0
 var slash_cd: float = 0.0
@@ -186,8 +181,7 @@ var _hit_flash: float = 0.0
 var _shake: float = 0.0
 var _noise_level: float = 0.0
 var _step_gap: float = 0.0
-## Клавиши прошлого кадра: V и E срабатывают по фронту нажатия.
-var _v_prev: bool = false
+## Клавиша прошлого кадра: E срабатывает по фронту нажатия.
 var _e_prev: bool = false
 ## Пауза между единицами хлама при ремонте с зажатой E, с.
 var _repair_cd: float = 0.0
@@ -247,8 +241,7 @@ func _physics_process(delta: float) -> void:
 	crouch = maxf(0.0, crouch - dt)
 	noise = maxf(0.0, noise - dt * 40.0)
 	_repair_cd = maxf(0.0, _repair_cd - dt)
-	if net_role != NetRole.OWNER:   # СЕТЬ (ADR-002): укрытие и HP героя клиента считает хост
-		_tick_hide(dt)
+	if net_role != NetRole.OWNER:   # СЕТЬ (ADR-002): HP героя клиента считает хост
 		_regen += dt
 		if _regen > 6.0 and hp < max_hp():
 			_regen = 0.0
@@ -304,7 +297,7 @@ func _physics_process(delta: float) -> void:
 
 	# Шум: покой — тишина, ходьба — тихо, бег — громко (сравнимо с копкой).
 	var noise_target: float = 0.0
-	if not hiding and absf(vel.x) > MOVE_EPS:
+	if absf(vel.x) > MOVE_EPS:
 		noise_target = NOISE_RUN if sprint else NOISE_WALK
 	_noise_level = move_toward(_noise_level, noise_target, NOISE_RAMP * dt)
 	if noise_target > 0.0:
@@ -336,7 +329,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	_space_prev = space_down
 
 	var move_dir: float = 0.0
-	if not hiding and _stun <= 0.0:
+	if _stun <= 0.0:
 		if _key(KEY_A) or _key(KEY_LEFT):
 			move_dir -= 1.0
 		if _key(KEY_D) or _key(KEY_RIGHT):
@@ -352,8 +345,6 @@ func _integrate(dt: float, sprint: bool) -> void:
 			return
 
 	var target_speed: float = (SPRINT_SPEED if sprint else SPEED) * fatigue_work_k() * Skills.run_k(skills)
-	if hiding:
-		target_speed = SPEED * 0.4
 	var swimming: bool = in_water()
 	if swimming:
 		target_speed *= SWIM_SPEED_K
@@ -368,7 +359,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var was_ground: bool = on_ground
 	var uphill: float = 0.0
 	_ski_up_t = maxf(0.0, _ski_up_t - dt)
-	skiing = gear != 0 and not swimming and not in_lava and not hiding and _stun <= 0.0 \
+	skiing = gear != 0 and not swimming and not in_lava and _stun <= 0.0 \
 			and ((on_ground and on_snow()) or (not on_ground and _ski_air))
 	if skiing:
 		uphill = _ski(dt, move_dir, gear)
@@ -399,7 +390,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Двойного прыжка нет: после прыжка _coyote обнуляется, а наземлиться
 	# можно только на твёрдом.
 	var jumped: bool = false
-	if not hiding and _stun <= 0.0 and (_jump_buffer > 0.0 or hop > 0.0) and (on_ground or _coyote > 0.0):
+	if _stun <= 0.0 and (_jump_buffer > 0.0 or hop > 0.0) and (on_ground or _coyote > 0.0):
 		crouch = CROUCH_TIME
 		# С прыгучей шляпки гриба и с резины прыжок выше.
 		var spring: float = _jump_boost()
@@ -462,7 +453,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
 	var was_climbing: bool = climbing
 	var wall_climb: bool = not on_liana and not swimming and not on_ground and jump_held \
-			and absf(move_dir) > 0.01 and not hiding and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1)
+			and absf(move_dir) > 0.01 and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1)
 	climbing = on_liana or wall_climb
 	if wall_climb:
 		vel.y = minf(vel.y, -CLIMB_SPEED)
@@ -776,7 +767,7 @@ var _rode_snow: bool = false
 ## Рисовать доску под ногами и не шагать: предмет для катания в руке, а под ногами снег
 ## или пусто после снега (летим). Считается у всех — и у марионетки (предмет в руке из сети).
 func ski_pose() -> bool:
-	if ski_gear() == 0 or gliding or sleeping or hiding or in_water() or riding >= 0 or net_ride:
+	if ski_gear() == 0 or gliding or sleeping or in_water() or riding >= 0 or net_ride:
 		return false
 	if on_snow():
 		_rode_snow = true
@@ -1307,7 +1298,7 @@ func _liana_side_safe(side: int) -> bool:
 func _liana_grab(space_fresh: bool) -> bool:
 	var here: bool = World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4)) \
 			or World.liana_at(global_position + Vector2(0.0, SIZE.y * 0.45))
-	if not here or hiding or _stun > 0.0 or gliding:
+	if not here or _stun > 0.0 or gliding:
 		_liana_hold = false
 		return false
 	if space_fresh and _liana_hold:
@@ -1356,9 +1347,9 @@ func dig_k() -> float:
 	return fatigue_work_k() * Skills.dig_k(skills) * tool_k()
 
 
-## Можно ли держать крылья открытыми: не в укрытии, не оглушён, не в воде и лаве.
+## Можно ли держать крылья открытыми: не оглушён, не в воде и лаве.
 func _can_glide() -> bool:
-	if hiding or _stun > 0.0 or dead:
+	if _stun > 0.0 or dead:
 		return false
 	return not DB.is_liquid(World.get_tile_v(World.world_to_cell(global_position)))
 
@@ -1461,7 +1452,7 @@ func _firework_input(dt: float) -> void:
 	var down: bool = f_key or (in_hand and _mouse_down(MOUSE_BUTTON_RIGHT))
 	var fresh: bool = down and not _fw_prev
 	_fw_prev = down
-	if not fresh or _fw_cd > 0.0 or house != null or hiding:
+	if not fresh or _fw_cd > 0.0 or house != null:
 		return
 	if _ui_blocking() or _end_screen_open():
 		return
@@ -1586,10 +1577,10 @@ func _fatigue_notes() -> void:
 		_notify("Котик засыпает на ходу! Ещё чуть-чуть — и уснёт прямо тут", Color(1.0, 0.75, 0.6), IDs.I.CAT_BED)
 
 
-## Свалиться можно на земле: в воде, на лиане, в полёте и в укрытии — терпит до земли.
+## Свалиться можно на земле: в воде, на лиане и в полёте — терпит до земли.
 func _can_collapse() -> bool:
 	return on_ground and not in_water() and not gliding and not climbing and not _liana_hold \
-			and not hiding and house == null and not dead
+			and house == null and not dead
 
 
 ## Котик свалился с ног и уснул на месте (медленно, встанет сам, не выспавшись).
@@ -1761,7 +1752,7 @@ func touching_wall(dir: int) -> bool:
 ## на мире — это левая кнопка (TouchControls): у клиента сети шкала копки приходит с хоста
 ## с опозданием, а палец виден сразу.
 func _step_ahead(move_dir: float) -> bool:
-	if not auto_step or not uses_touch() or not on_ground or absf(move_dir) < 0.01 or hiding or _stun > 0.0:
+	if not auto_step or not uses_touch() or not on_ground or absf(move_dir) < 0.01 or _stun > 0.0:
 		return false
 	if gliding or sleeping or _liana_hold or mining_progress > 0.0 or _mouse_raw(MOUSE_BUTTON_LEFT):
 		return false
@@ -1962,12 +1953,6 @@ func _handle_input(dt: float) -> void:
 		_e_used = false
 		_dismantle_t = 0.0
 	_e_prev = e_down
-
-	# V — вентиляция (по фронту: зажатая V не дёргает укрытие каждый кадр)
-	var v_down: bool = _key(KEY_V)
-	if v_down and not _v_prev:
-		_toggle_hide()
-	_v_prev = v_down
 
 
 ## Мышь по миру за этот кадр: левая кнопка бьёт, рубит и копает, правая бросает, ставит и
@@ -3151,7 +3136,7 @@ func throws_in_hand() -> bool:
 ## Бросить звёздочку из лапы в сторону точки mouse. Летит прямо, пока не попадёт во врага
 ## или не воткнётся (Shuriken.thrown_by); не чаще раза в Balance.STAR_THROW_CD.
 func _throw_star(mouse: Vector2) -> void:
-	if _throw_cd > 0.0 or hiding:
+	if _throw_cd > 0.0:
 		return
 	var hand: Vector2 = global_position + Vector2(0.0, -4.0)
 	var dir: Vector2 = mouse - hand
@@ -4629,50 +4614,6 @@ func _repair(best: MachineBase) -> void:
 			int(best.hp), int(best.max_hp)], Color(0.7, 0.95, 0.7))
 
 
-# ------------------------------------------------- УКРЫТИЕ (ADR-001 § 4.8)
-## В вентиляции — не дольше Balance.HIDE_MAX: hide_timer тикает, потом выталкивает.
-## Повторно залезть можно через Balance.HIDE_COOLDOWN после выхода (любого).
-## Внутри герой неуязвим; после выхода — короткая передышка, не бессрочная.
-func _tick_hide(dt: float) -> void:
-	if not hiding:
-		hide_cd = maxf(0.0, hide_cd - dt)
-		return
-	hide_timer = maxf(0.0, hide_timer - dt)
-	if hide_timer <= 0.0:
-		_leave_vent()
-		_notify("Вентиляция вытолкнула вас наружу.", Color(1.0, 0.75, 0.5))
-
-
-func _leave_vent() -> void:
-	hiding = false
-	hide_timer = 0.0
-	hide_cd = Balance.HIDE_COOLDOWN
-	invuln = minf(invuln, 0.6)
-	_sfx_here("power", -16.0, 0.8)
-
-
-func _toggle_hide() -> void:
-	if hiding:
-		_leave_vent()
-		return
-	for v in World.vents:
-		if World.cell_to_world(v).distance_to(global_position) < 40.0:
-			if hide_cd > 0.0:
-				_notify("Вентиляция ещё не остыла: %d с." % ceili(hide_cd), Color(0.8, 0.8, 0.8))
-				return
-			if _net_vent_busy(v):   # СЕТЬ (ADR-002 § 4.7): одна вентиляция — один герой
-				return
-			hiding = true
-			hide_timer = Balance.HIDE_MAX
-			invuln = Balance.HIDE_MAX + 0.6
-			vel = Vector2.ZERO
-			_sfx_here("power", -14.0)
-			_notify("Ты в укрытии: %d с, тени тебя не видят." % int(Balance.HIDE_MAX),
-					Color(0.6, 0.9, 1.0))
-			return
-	_notify("Рядом нет вентиляции.", Color(0.8, 0.8, 0.8))
-
-
 func collect(item_id: int, count: int) -> int:
 	var left: int = inv.add(item_id, count)
 	if left < count:
@@ -4722,11 +4663,9 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 func _die() -> void:
 	hp = 0.0
 	dead = true
-	hiding = false
 	gliding = false
 	sleeping = false
 	sleep_bed = false
-	hide_timer = 0.0
 	vel = Vector2.ZERO
 	task_progress = 0.0
 	mining_progress = 0.0
@@ -4772,15 +4711,12 @@ func respawn_at(pos: Vector2) -> void:
 	vel = Vector2.ZERO
 	hp = max_hp()
 	dead = false
-	hiding = false
 	gliding = false
 	sleeping = false
 	sleep_bed = false
 	sleep_anim = 0.0
 	fatigue = 0.0   # новая жизнь — со свежими силами
 	_fatigue_said = 0
-	hide_timer = 0.0
-	hide_cd = 0.0
 	invuln = 2.0
 	_stun = 0.0
 	_regen = 0.0
@@ -4798,7 +4734,7 @@ func respawn_at(pos: Vector2) -> void:
 ## tank, leg_*, boot_* — Rect2; light — Vector2 (место фонаря на шлеме).
 ## ride — на чём едет (ride_gear()); −1 — узнать самому.
 func body_layout(ride: int = -1) -> Dictionary:
-	var air: bool = (not on_ground and not hiding and absf(vel.y) > 40.0) or gliding
+	var air: bool = (not on_ground and absf(vel.y) > 40.0) or gliding
 	if ride < 0:
 		ride = ride_gear()
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, _breath, absf(vel.x) / SPEED, air,
@@ -4859,9 +4795,9 @@ func _draw() -> void:
 		if xf != Transform2D.IDENTITY:
 			draw_set_transform_matrix(xf)
 			shifted = true
-		if not hiding and has_elytra():
+		if has_elytra():
 			_draw_elytra(lay)
-	Avatar.draw(self, lay, look, {"hiding": hiding, "flash": _hit_flash / HIT_FLASH, "breath": _breath,
+	Avatar.draw(self, lay, look, {"flash": _hit_flash / HIT_FLASH, "breath": _breath,
 			"outfit": BiomeStyle.outfit(World.biome), "shadow": own_shadow})   # в Снегу — ушанка и варежки (BiomeStyle)
 	if ride != 0:
 		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
@@ -5258,7 +5194,6 @@ func save_state() -> Dictionary:
 		"pos": global_position, "vel": vel, "on_ground": on_ground, "facing": facing,
 		"hp": hp, "inv": slots_out, "selected": inv.selected,
 		"seen": inv.seen_items.keys(),
-		"hiding": hiding, "hide_timer": hide_timer, "hide_cd": hide_cd,
 		"invuln": invuln, "emp_cd": emp_cd, "slash_cd": slash_cd, "noise": noise,
 		"regen": _regen, "fatigue": fatigue,
 		"fountain_drink": fountain_drink_day, "fountain_wish": fountain_wish_day,
@@ -5298,10 +5233,11 @@ func load_state(d: Dictionary) -> void:
 	else:
 		for id in inv.held_ids():
 			inv.seen_items[id] = true
-	hiding = bool(d.get("hiding", false))
-	hide_timer = float(d.get("hide_timer", 0.0))
-	hide_cd = float(d.get("hide_cd", 0.0))
 	invuln = float(d.get("invuln", 0.0))
+	# Файл записан, пока котик сидел в вентиляции (укрытие снято, #705): он стоит рядом с
+	# ней, а от шести секунд неуязвимости остаётся столько же, сколько давал выход из неё.
+	if bool(d.get("hiding", false)):
+		invuln = minf(invuln, 0.6)
 	emp_cd = float(d.get("emp_cd", 0.0))
 	slash_cd = float(d.get("slash_cd", 0.0))
 	noise = float(d.get("noise", 0.0))
@@ -5379,15 +5315,15 @@ func _net_view() -> bool:
 	return net_role == NetRole.LOCAL or net_role == NetRole.OWNER
 
 
-## Урон, смерть, укрытие считает этот процесс (одиночная, свой герой хоста, прокси на связи).
+## Урон и смерть считает этот процесс (одиночная, свой герой хоста, прокси на связи).
 func _net_takes_damage() -> bool:
 	return net_role == NetRole.LOCAL or (net_role == NetRole.PROXY and net_linked)
 
 
-## Может ли герой быть целью фантома (MP-F): живой, не спрятался, на связи.
+## Может ли герой быть целью фантома (MP-F): живой, на связи.
 ## «Сервер» выделенного сервера — никогда.
 func net_targetable() -> bool:
-	return not server_ghost and not dead and not hiding and net_linked
+	return not server_ghost and not dead and net_linked
 
 
 ## Выделенный сервер (--server, docs/server.md): свой герой хоста — «сервер»: не играет,
@@ -5399,7 +5335,6 @@ func _ghost_tick() -> void:
 	dead = false
 	hp = max_hp()
 	invuln = 1.0e9
-	hiding = true
 	visible = false
 	vel = Vector2.ZERO
 	global_position = Vector2(float(World.W * World.TILE) * 0.5, -480.0)
@@ -5570,7 +5505,11 @@ func net_input_sample() -> Dictionary:
 	var inside: bool = house != null
 	for code in NetCodec.KEY_BITS + NetCodec.KEY_BITS_HI:
 		var down: bool = _key(int(code))
-		if inside and int(code) in [KEY_E, KEY_Q, KEY_X, KEY_V, KEY_F]:
+		if inside and int(code) in [KEY_E, KEY_Q, KEY_X, KEY_F]:
+			down = false
+		# V осталась в маске от укрытия в вентиляции (#705): её место держит раскладку ввода
+		# PROTO 78. Хост прежней версии по ней ещё прячет героя — не шлём.
+		if int(code) == KEY_V:
 			down = false
 		keys[code] = down
 	return {"keys": keys, "mouse": _mouse_pos(), "buttons": {
@@ -5585,8 +5524,6 @@ func net_state_row(slot: int) -> Dictionary:
 		flags |= NetCodec.PF_FACING_LEFT
 	if on_ground:
 		flags |= NetCodec.PF_ON_GROUND
-	if hiding:
-		flags |= NetCodec.PF_HIDING
 	if dead:
 		flags |= NetCodec.PF_DEAD
 	if _key(KEY_SHIFT) and absf(vel.x) > MOVE_EPS:
@@ -5620,8 +5557,6 @@ func net_state_row(slot: int) -> Dictionary:
 ## Личное состояние прокси для владельца (OWN); эпоху и поправку ведёт NetPlayers.
 func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 	var flags: int = (epoch & 3) << NetCodec.OF_EPOCH_SHIFT
-	if hiding:
-		flags |= NetCodec.OF_HIDING
 	if dead:
 		flags |= NetCodec.OF_DEAD
 	if _stun > 0.0:
@@ -5630,8 +5565,8 @@ func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 		flags |= NetCodec.OF_INVULN
 	if sleeping:
 		flags |= NetCodec.OF_SLEEP
-	var d: Dictionary = {"hp": hp / max_hp(), "flags": flags, "hide_timer": hide_timer,
-		"emp_cd": emp_cd, "seq_ack": seq_ack, "fatigue": fatigue, "bed": sleep_bed}
+	var d: Dictionary = {"hp": hp / max_hp(), "flags": flags, "emp_cd": emp_cd, "seq_ack": seq_ack,
+		"fatigue": fatigue, "bed": sleep_bed}
 	if correction:
 		d["correction"] = global_position
 	return d
@@ -5645,8 +5580,6 @@ func net_apply_own(d: Dictionary) -> void:
 	var new_hp: float = float(d["hp"]) * max_hp()
 	if absf(new_hp - hp) > 0.01:
 		hp = new_hp
-	hiding = (flags & NetCodec.OF_HIDING) != 0
-	hide_timer = float(d["hide_timer"])
 	emp_cd = float(d["emp_cd"])
 	if (flags & NetCodec.OF_STUN) != 0:
 		_stun = maxf(_stun, 1.0 / float(Net.TICK_HZ))
@@ -5663,7 +5596,6 @@ func net_apply_own(d: Dictionary) -> void:
 	var now_dead: bool = (flags & NetCodec.OF_DEAD) != 0
 	if now_dead and not dead:
 		dead = true
-		hiding = false
 		vel = Vector2.ZERO
 		task_progress = 0.0
 		mining_progress = 0.0
@@ -5706,7 +5638,6 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	var flags: int = int(row["flags"])
 	facing = -1 if (flags & NetCodec.PF_FACING_LEFT) != 0 else 1
 	on_ground = (flags & NetCodec.PF_ON_GROUND) != 0
-	hiding = (flags & NetCodec.PF_HIDING) != 0
 	var was_dead: bool = dead
 	dead = (flags & NetCodec.PF_DEAD) != 0
 	if dead != was_dead:
@@ -5755,26 +5686,11 @@ func _net_puppet_tick(dt: float) -> void:
 	queue_redraw()
 
 
-# --- MP-I (#94): кооператив — укрытие на одного, терминал команды, мешок владельца (§ 4.7)
+# --- MP-I (#94): кооператив — терминал команды, мешок владельца (§ 4.7)
 ## uid профиля владельца героя (по нему — мешок, парковка, сохранение; 0 — одиночная).
 var net_uid: int = 0
-## Вентиляция, в которой сидит герой (пока hiding): «Вентиляция занята: Аня».
-var net_vent: Vector2i = Vector2i(-1, -1)
 ## Личная статистика для экрана итогов (ведёт хост, NetCoop): {"deaths": N}.
 var net_stats: Dictionary = {"deaths": 0}
-
-
-## Вентиляцию v уже занял товарищ (только в сети): личное «Вентиляция занята: Аня».
-## false — свободна (герой сейчас в неё залезет — запоминаем, в какую).
-func _net_vent_busy(v: Vector2i) -> bool:
-	if not Net.is_online():
-		return false
-	for h in Game.players:
-		if h != self and is_instance_valid(h) and h.hiding and h.net_vent == v:
-			_notify("Вентиляция занята: %s." % String(h.nick), Color(1.0, 0.75, 0.5))
-			return true
-	net_vent = v
-	return false
 
 
 ## Терминал прочитан (хост): всем — кто прочёл и где. Глава, чертёж и подарок —

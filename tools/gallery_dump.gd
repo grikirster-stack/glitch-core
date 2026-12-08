@@ -454,12 +454,10 @@ func _dump_world_views() -> void:
 			n += 1
 	print("машин в мире: %d кадров" % n)
 
-	# Игрок: обычный и в вентиляции.
+	# Игрок.
 	var player_scr: GDScript = load("res://scripts/entities/player.gd")
-	for hiding in [false, true]:
-		var p: Node2D = player_scr.new()
-		p.set("hiding", hiding)
-		await _shoot_node(p, "world/player%s.png" % ("_hiding" if hiding else ""), Vector2i(128, 160), Vector2(0, -4))
+	var hero: Node2D = player_scr.new()
+	await _shoot_node(hero, "world/player.png", Vector2i(128, 160), Vector2(0, -4))
 
 	# Фантомы: типы из Balance.PHANTOMS, если фантом уже знает своё поле типа (#27).
 	var ph_scr: GDScript = load("res://scripts/entities/phantom.gd")
@@ -692,7 +690,7 @@ func _dump_shots() -> void:
 	await _grab("shots/place_terminal.png", true)
 	await _look_at(world.cell_to_world(world.beacon_cell) + Vector2(0, -tile), false, 3.5)
 	await _grab("shots/place_relay.png", true)
-	# Вентиляция под землёй (не та, что у базы) и игрок в ней.
+	# Вентиляция под землёй (не та, что у базы) и игрок у неё.
 	var vents: Array = world.get("vents")
 	var vent: Vector2i = vents[0]
 	for v in vents:
@@ -701,11 +699,8 @@ func _dump_shots() -> void:
 			break
 	print("вентиляций: %d, в кадре %s" % [vents.size(), str(vent)])
 	await _look_at(world.cell_to_world(vent) + Vector2(0, -3), true, 3.0)
-	p.set("hiding", true)
-	p.queue_redraw()
 	await _frames(3)
 	await _grab("shots/place_vent.png", true)
-	p.set("hiding", false)
 	# Вода и лава: первые подходящие клетки мира.
 	var water: Vector2i = _find_tile(IDs.T.WATER, 0)
 	if water.x >= 0:

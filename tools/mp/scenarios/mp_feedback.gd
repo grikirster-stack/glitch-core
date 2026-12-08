@@ -5,14 +5,14 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##
 ##  * код: в player.gd вне секции «СЕТЬ» нет прямых Sfx./Game.notify/UI.* —
 ##    все вызовы обратной связи (31) идут через обёртки;
-##  * V вдали от вентиляций (одно нажатие в один кадр — его несёт счётчик нажатий):
-##    «Рядом нет вентиляции» видит только нажавший — клиент 0 у себя, хост у себя;
-##    клиент 1 — ни одного;
+##  * личное уведомление (Player.tell): строку своего героя видит хост, строку прокси
+##    клиента 0 — только клиент 0; клиент 1 — ни одной;
 ##  * Q в один кадр: импульс на хосте (кулдаун прокси), звук и кольцо — всем;
 ##  * удар по прокси: вспышка урона и HP — только у владельца; марионетка у
 ##    клиента 1 мигает (флаг удара в STATE).
 
-const NO_VENT: String = "Рядом нет вентиляции."
+## Строка личного уведомления: её говорят своему герою хоста и прокси клиента 0.
+const NOTE: String = "Сюда нельзя поставить."
 ## Ожидание события (игровые секунды каждого процесса; под нагрузкой машины — с запасом).
 const WAIT: float = 6.0
 ## После барьера: чужое событие, если бы ушло не тому, успело бы дойти.
@@ -74,24 +74,24 @@ func run_host() -> void:
 		finish()
 		return
 	var sx: int = World.world_to_cell(World.spawn_point).x
-	var far0: Vector2 = vent_free_spot(sx + 30, 1)
-	var farh: Vector2 = vent_free_spot(sx - 30, -1)
-	ok("клиент 0 вдали от вентиляций", await teleport_proxy(p0, far0) and far_from_vents(p0.global_position, 40.0))
+	var far0: Vector2 = surface_stand(sx + 30)
+	var farh: Vector2 = surface_stand(sx - 30)
+	ok("клиент 0 в стороне от лагеря", await teleport_proxy(p0, far0))
 	player.global_position = farh
 	player.vel = Vector2.ZERO
 	await wait(0.4)
-	ok("свой герой хоста вдали от вентиляций", far_from_vents(player.global_position, 40.0))
 
-	# --- V: личное уведомление.
+	# --- Личное уведомление: своему герою — у себя, прокси — только владельцу.
 	Game.notification.connect(_on_note)
-	await barrier("v")
-	await tap(KEY_V)                 # свой герой хоста (LOCAL)
-	await wait_until(func() -> bool: return _count(NO_VENT) >= 1, WAIT)
-	await barrier("v_done", -1, 30.0)
+	await barrier("note")
+	player.tell(NOTE)                # свой герой хоста (LOCAL)
+	p0.tell(NOTE)                    # прокси клиента 0 — событием ему одному
+	await wait_until(func() -> bool: return _count(NOTE) >= 1, WAIT)
+	await barrier("note_done", -1, 30.0)
 	await wait(GRACE)
 	Game.notification.disconnect(_on_note)
-	ok("хост: только своё «%s» — одно, чужое (клиента 0) не показано" % NO_VENT,
-			_count(NO_VENT) == 1, str(_texts))
+	ok("хост: только своё «%s» — одно, чужое (клиента 0) не показано" % NOTE,
+			_count(NOTE) == 1, str(_texts))
 
 	# --- Q: импульс клиента 0 по нажатию в один кадр.
 	var cd0: float = p0.emp_cd
@@ -158,17 +158,16 @@ func run_client(i: int) -> void:
 		ok("c1: марионетка клиента 0 есть", await wait_puppets([0], 10.0))
 		_watch = hero_of(0)
 	Game.notification.connect(_on_note)
-	await barrier("v")
+	await barrier("note")
 	if i == 0:
-		await tap(KEY_V)
-		await wait_until(func() -> bool: return _count(NO_VENT) >= 1, WAIT)
-	await barrier("v_done", -1, 30.0)
+		await wait_until(func() -> bool: return _count(NOTE) >= 1, WAIT)
+	await barrier("note_done", -1, 30.0)
 	await wait(GRACE)                # чужое уведомление, если бы ушло всем, уже дошло бы
 	Game.notification.disconnect(_on_note)
 	if i == 0:
-		ok("c0: «%s» — у нажавшего, одно" % NO_VENT, _count(NO_VENT) == 1, str(_texts))
+		ok("c0: «%s» — у своего героя, одно" % NOTE, _count(NOTE) == 1, str(_texts))
 	else:
-		ok("c1: чужих «%s» нет (ни хоста, ни клиента 0)" % NO_VENT, _count(NO_VENT) == 0, str(_texts))
+		ok("c1: чужих «%s» нет (ни хоста, ни клиента 0)" % NOTE, _count(NOTE) == 0, str(_texts))
 
 	UI.net_events.clear()
 	await barrier("q")

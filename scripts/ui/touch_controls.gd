@@ -53,8 +53,8 @@ extends CanvasLayer
 ##
 ## Раскладка при 1280×720 (не перекрывает HUD): слева снизу — джойстик;
 ## справа снизу — «копать»/«строить», E, бег, прыжок (ниже уведомлений, правее
-## хотбара); справа под миникартой — J, I, ниже — Q и V. Q рисуется всегда: на
-## перезарядке — дуга по кромке, шов её не жмёт. V — только рядом с вентиляцией.
+## хотбара); справа под миникартой — J, I, ниже — Q. Q рисуется всегда: на
+## перезарядке — дуга по кромке, шов её не жмёт.
 ## Размер кнопок учитывает DPI, а в портрете нижние контролы также растут с шириной экрана.
 ## Портрет (тач и высота > 1.2 ширины, как HUD._compute_layout): стик слева внизу,
 ## кнопки действий справа внизу, меню/журнал/инвентарь справа сверху — внутри
@@ -63,9 +63,8 @@ extends CanvasLayer
 ## Всё рисуется одним Control и только при смене видимого состояния.
 ##
 ## Сеть (#135): в сетевой игре с товарищами есть G — перекличка (NetTeam читает G через
-## тот же шов Player._key, у клиента она уходит счётчиком нажатий пакета ввода). Q, V и
-## G тогда стоят одним рядом под I и J (V слева от Q, G слева от V), чтобы колонка не
-## опустилась на нижние кнопки. Плашку команды HUD на телефоне не рисует, поэтому лёжа
+## тот же шов Player._key, у клиента она уходит счётчиком нажатий пакета ввода). G стоит
+## в ряду Q, слева от неё. Плашку команды HUD на телефоне не рисует, поэтому лёжа
 ## I и J стоят там же, где в одиночной игре, — сразу под миникартой; стоя ряд меню ещё
 ## обходит её место (HUD.team_plate_rect). В одиночной игре G нет, раскладка прежняя.
 ##
@@ -141,14 +140,13 @@ const FADE_SEC: float = 0.25
 
 ## Кнопки: id, клавиша шва (0 — действие без клавиши), подпись крупно и мелко.
 ## Раскладка — в _layout(). Буква остаётся только там, где на неё ссылается подсказка
-## («[E] — открыть», «[V] — укрытие»). Рюкзак, дневник и импульс — картинкой: буквы I, J и Q
+## («[E] — открыть»). Рюкзак, дневник и импульс — картинкой: буквы I, J и Q
 ## ребёнку на телефоне ничего не говорят (аудит интерфейса, docs/audit-2026-12.md § 9).
 const BUTTONS: Array = [
 	{"id": "jump", "key": KEY_SPACE, "glyph": "", "cap": "прыжок"},
 	{"id": "run", "key": KEY_SHIFT, "glyph": "", "cap": "бег"},
 	{"id": "e", "key": KEY_E, "glyph": "E", "cap": "действие"},   # подпись — по цели (_e_cap)
 	{"id": "q", "key": KEY_Q, "glyph": "", "cap": "импульс"},
-	{"id": "v", "key": KEY_V, "glyph": "V", "cap": "укрытие"},
 	{"id": "inv", "key": 0, "glyph": "", "cap": "рюкзак"},
 	{"id": "journal", "key": 0, "glyph": "", "cap": "журнал"},
 	{"id": "build", "key": 0, "glyph": "", "cap": "копать"},   # подпись — по режиму (#149)
@@ -385,7 +383,7 @@ func _player() -> Player:
 
 
 ## Управление сейчас работает: герой жив, забег идёт. Автоскрытие сюда не входит:
-## рисунок и условные Q/V/пауза живут как раньше, ввод глушит controls_hidden.
+## рисунок и условные Q/пауза живут как раньше, ввод глушит controls_hidden.
 func _active() -> bool:
 	var p: Player = _player()
 	return enabled and p != null and not p.dead and Game.state == Game.State.PLAYING
@@ -435,9 +433,8 @@ func _team_rows() -> int:
 
 
 ## Кнопку видно и она жмётся: G — только в сети, при открытом окне — ни одной.
-## Q на месте всегда: перезарядка — дуга, не дырка. V — пока рядом вентиляция
-## или герой уже в ней (выйти). Дырка V не сдвигает ряд. Клавиши Q и V на ПК
-## читает Player._key из Input — видимость кнопки их не глушит.
+## Q на месте всегда: перезарядка — дуга, не дырка. Клавишу Q на ПК читает
+## Player._key из Input — видимость кнопки её не глушит.
 func _shown(id: String, blocking: bool) -> bool:
 	if UI.pause != null and UI.pause.visible:
 		return false   # #119: в паузе — только её панель
@@ -445,8 +442,6 @@ func _shown(id: String, blocking: bool) -> bool:
 		# Открыто окно: оно занимает весь экран и закрывается своей кнопкой в шапке
 		# («закрыть», ×) или «Назад» телефона. Круглые кнопки лежали бы поверх его строк.
 		return false
-	if id == "v":
-		return _v_ready()
 	if id == "fw":
 		return _fw_ready()
 	if id == "pick":
@@ -476,20 +471,6 @@ func _pick_ready() -> bool:
 func _q_ready() -> bool:
 	var p: Player = _player()
 	return p != null and p.emp_cd <= 0.0
-
-
-## Вентиляция рядом — тот же порог 40 px, что у Player._toggle_hide. В укрытии кнопка
-## остаётся: иначе из вентиляции не выйти. Отдельного «рядом» в игре нет — не выдумываем.
-func _v_ready() -> bool:
-	var p: Player = _player()
-	if p == null:
-		return false
-	if p.hiding:
-		return true
-	for v in World.vents:
-		if World.cell_to_world(v).distance_to(p.global_position) < 40.0:
-			return true
-	return false
 
 
 ## Множитель раскладки, заданный тестом (> 0): окно headless — 64×64 px, по нему dpi не посчитать.
@@ -585,9 +566,8 @@ func _layout(sz: Vector2) -> void:
 	stick_center = Vector2(left + m + 10.0 * _k + stick_radius, sz.y - bottom - m - stick_radius)
 	var jump: Vector2 = Vector2(sz.x - right - m - jr, sz.y - bottom - m - jr)
 	var run: Vector2 = Vector2(jump.x - jr - g - r, sz.y - bottom - m - r)
-	# Под миникартой HUD (HUD.right_column_bottom без товарищей) — I и J, под ними столбиком
-	# Q и V. В сети с товарищами и при размере интерфейса выше 100 % — Q, V и G (перекличка)
-	# одним рядом: колонка ниже налезла бы на уведомления и нижние кнопки.
+	# Под миникартой HUD (HUD.right_column_bottom без товарищей) — I и J, под I — Q. G
+	# (перекличка, только в сети) и чат стоят в ряду Q, слева от неё.
 	# 126 — прежний якорь под миникартой; вырез только поднимает его, не опускает.
 	# Места под плашку команды здесь нет: на телефоне HUD её не рисует (HUD._compute_layout —
 	# только без тача). Раньше оно оставалось: с тремя товарищами при интерфейсе 250 % ряд
@@ -597,39 +577,30 @@ func _layout(sz: Vector2) -> void:
 	var inv: Vector2 = Vector2(sz.x - right - m - r, top + r)
 	var step: float = 2.0 * r + g
 	var q: Vector2 = Vector2(inv.x, inv.y + step)
-	var v: Vector2 = Vector2(inv.x, q.y + step)
-	var one_row: bool = _layout_team > 0 or UI.ui_scale > 1.0
 	# Нижняя треть экрана — место HUD: цель с кнопкой «?», плашка, хотбар. Колонка меню и
 	# ряда Q туда не заходит, пока её можно поднять — не выше миникарты и суток телефона
 	# (HUD.touch_strip_bottom) и выреза. С чатом и G ряд Q тянется влево до середины экрана,
 	# и его круги садились на «?» у цели. На мониторе (100 %) колонка и так выше трети.
-	var column: float = r + step * (1.0 if one_row else 2.0) + r * BTN_GRAB
+	var column: float = r + step + r * BTN_GRAB
 	var roof: float = maxf(top_in + m + r, HUD.touch_strip_bottom() * UI.ui_scale + 8.0)
 	var lifted: float = maxf(minf(top, sz.y * HUD.TOUCH_BAND - column), minf(top, roof))
 	if lifted < top:
 		top = lifted
 		inv = Vector2(inv.x, top + r)
 		q = Vector2(inv.x, inv.y + step)
-		v = Vector2(inv.x, q.y + step)
-	if one_row:
-		v = Vector2(q.x - step, q.y)
 	var e: Vector2 = Vector2(run.x - step, run.y)
 	# «копать»/«строить» — четвёртая кнопка ряда боя, слева от E, размером с прыжок.
 	# Над стиком её круг захвата пересекал джойстик (зазор около −10 px при k=1).
-	# Центры I/J/паузы и Q/V/G не трогаем: сценарий стережёт колонку I.
+	# Центры I/J/паузы и Q/G не трогаем: сценарий стережёт колонку I.
 	var build: Vector2 = Vector2(e.x - r - g - jr, e.y)
 	# «ракета» — над прыжком: в полёте большой палец уже там. На низком экране телефона
-	# столбец Q/V спускается к прыжку, и «ракета» ложилась на «импульс»: тогда она встаёт
-	# в ряд Q рядом с «импульсом», а V, G и чат сдвигаются на место левее.
+	# ряд Q спускается к прыжку, и «ракета» ложилась на «импульс»: тогда она встаёт
+	# в ряд Q рядом с «импульсом», а G и чат сдвигаются на место левее.
 	var fw: Vector2 = Vector2(jump.x, jump.y - jr - g - r)
 	var row_x: float = q.x
-	if fw.y - r < maxf(q.y, v.y) + r + g * 0.5:
+	if fw.y - r < q.y + r + g * 0.5:
 		fw = Vector2(q.x - step, q.y)
 		row_x = fw.x
-		if one_row:
-			v = Vector2(fw.x - step, q.y)
-	if one_row:
-		row_x = v.x
 	var gg: Vector2 = Vector2(row_x - step, q.y)
 	btn_center = {
 		"jump": jump,
@@ -639,16 +610,15 @@ func _layout(sz: Vector2) -> void:
 		"journal": Vector2(inv.x - step, inv.y),
 		"pause": Vector2(inv.x - 2.0 * step, inv.y),   # #119
 		"q": q,
-		"v": v,
 		"g": gg,
 		"build": build,
 		"fw": fw,
 		# «забрать» — над стиком, вплотную к его захвату. Рядом с E круга нет: на низком экране
-		# ряд Q стоит прямо над рядом боя, и кнопка ложилась на «укрытие». Слева над стиком
+		# ряд Q стоит прямо над рядом боя, и кнопка ложилась на него. Слева над стиком
 		# пусто на любом экране. Видна только у своей постройки (_pick_ready).
 		"pick": Vector2(stick_center.x, stick_center.y - stick_radius * STICK_GRAB - r * BTN_GRAB - 4.0 * _k),
 	}
-	# «чат» — в ряду Q, V и G, слева от G. Только в сети с товарищами: в одиночной игре
+	# «чат» — в ряду Q и G, слева от G. Только в сети с товарищами: в одиночной игре
 	# кнопки нет и в раскладке, HUD её место не обходит.
 	if _layout_chat:
 		btn_center["chat"] = Vector2((btn_center["g"] as Vector2).x - step, q.y)
@@ -660,7 +630,7 @@ func _layout(sz: Vector2) -> void:
 ## Портрет: стик слева внизу, действия справа внизу, меню/пауза сверху справа.
 ## Ряд меню — под правым столбцом HUD: миникарта и, в сети, плашка команды
 ## (HUD.right_column_bottom). Нижний ряд — выше полосы хотбара (хотбар сидит
-## над верхом стика/кнопок). Q/V/G — справа, ниже карточки «Сейчас» (HUD кладёт
+## над верхом стика/кнопок). Q и G — справа, ниже карточки «Сейчас» (HUD кладёт
 ## её под ряд меню): слева накрыли бы карточку, над стиком — полосу хотбара.
 func _layout_portrait(sz: Vector2, r: float, m: float, g: float,
 		left: float, top_in: float, right: float, bottom: float) -> void:
@@ -685,13 +655,12 @@ func _layout_portrait(sz: Vector2, r: float, m: float, g: float,
 	var inv: Vector2 = Vector2(sz.x - right - m - r, row_y)
 	var journal: Vector2 = Vector2(inv.x - step, row_y)
 	var pause: Vector2 = Vector2(inv.x - 2.0 * step, row_y)
-	# Q, V, G — правый край, ниже карточки «Сейчас». HUD опускает её под ряд
+	# Q и G — правый край, ниже карточки «Сейчас». HUD опускает её под ряд
 	# pause/journal/inv (низ круга + 4 лог. px, высота CARD_H_TOUCH) и сам
 	# этот ряд не двигает. Сразу под кругами кнопки накрыли бы карточку.
 	var card_end: float = row_y + r + (4.0 + HUD.CARD_H_TOUCH) * UI.ui_scale
 	var q: Vector2 = Vector2(inv.x, card_end + 8.0 * UI.ui_scale + r)
-	var v: Vector2 = Vector2(journal.x, q.y)
-	var gg: Vector2 = Vector2(pause.x, q.y)
+	var gg: Vector2 = Vector2(journal.x, q.y)
 	btn_center = {
 		"jump": jump,
 		"run": run,
@@ -700,7 +669,6 @@ func _layout_portrait(sz: Vector2, r: float, m: float, g: float,
 		"journal": journal,
 		"pause": pause,
 		"q": q,
-		"v": v,
 		"g": gg,
 		"build": build,
 		# «ракета» — слева от E в нижнем ряду: выше — полоса хотбара.
@@ -1104,7 +1072,6 @@ func _physics_process(delta: float) -> void:
 	var blocking: bool = UI.blocking()
 	# Q на экране и на перезарядке, но шов жмёт только готовый импульс.
 	_keys[KEY_Q] = _shown("q", blocking) and held("q") and _q_ready()
-	_keys[KEY_V] = _shown("v", blocking) and held("v")
 	_keys[KEY_G] = held("g")
 	_keys[KEY_F] = _shown("fw", blocking) and held("fw")
 	for id in _btn_pulse:
@@ -1513,16 +1480,16 @@ func _fill_key() -> void:
 	if p == null:
 		return
 	_key[9] = int(24.0 * (1.0 - p.emp_cd / p.emp_max))
-	_key[10] = 1 if p.hiding else 0
+	# Ячейки 10 и 15 свободны: раньше — «в укрытии» и кнопка «укрытие» (#705). Номера
+	# остальных не сдвигаем: их читают сценарии.
 	_key[11] = int(p.task_progress * 24.0)
 	# Палец на мире и отпущенный короткий тап (_world_ghost): пока идёт любой из них, рисуются
 	# кольцо радиуса и рамка клетки. Без тапа в ключе кольцо после него оставалось на экране
 	# до следующего нажатия: тап отработал, а перерисовать было некому.
 	_key[12] = (1 if _world_finger >= 0 else 0) | (2 if _world_ghost > 0 else 0)
 	_key[13] = (1 if rollcall_shown() else 0) | (2 if _rollcall_on() else 0) | (4 if chat_shown() else 0)
-	# Q на месте всегда; дуга перезарядки — в _key[9]. V появляется и пропадает.
+	# Q на месте всегда; дуга перезарядки — в _key[9].
 	_key[14] = 1 if _player() != null else 0
-	_key[15] = 1 if _v_ready() else 0
 	_key[16] = 1 if _fw_ready() else 0
 	_key[17] = 1 if _pick_ready() else 0
 	_key[18] = 1 if _e_hold() else 0
@@ -1547,8 +1514,6 @@ func _draw_pad() -> void:
 			on = run_latched
 		elif id == "build":
 			on = build_mode
-		elif id == "v":
-			on = on or p.hiding
 		elif id == "g":
 			on = on or _rollcall_on()   # идёт перекличка — G отвечает
 		elif id == "inv":

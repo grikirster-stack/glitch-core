@@ -320,8 +320,6 @@ const FREE_NIGHTS_NEED: int = 1
 const CORE_HP: float = 300.0
 
 # --------------------------------------------------------------- § 4.8 Игрок
-const HIDE_MAX: float = 6.0            ## с в вентиляции, потом выталкивает
-const HIDE_COOLDOWN: float = 10.0
 const RESPAWN_DELAY: float = 3.0
 
 # ------------------------------------------------------- Туман войны (#59)

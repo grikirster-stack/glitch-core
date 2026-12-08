@@ -97,7 +97,7 @@ func hit_test(p: Vector2, r: float, lagged: bool = false) -> bool:
 	return false
 
 
-## Ближайший живой герой, которого можно задеть (не спрятался, на связи), ближе limit.
+## Ближайший живой герой, которого можно задеть (на связи), ближе limit.
 static func nearest_hero(at: Vector2, limit: float = INF) -> Node2D:
 	var best: Node2D = null
 	var best_d: float = limit
