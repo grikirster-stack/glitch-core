@@ -12131,3 +12131,478 @@ class I23:
 
 
 EP.EPISODES["i23"] = I23
+
+
+# ------------------------------------------------------------------ I29. ЛИНЕЙНЫЙ АЛГОРИТМ
+class I29:
+    """Что будет, если переставить команды: линейный алгоритм. Ряд на полу — настоящая механика: огонёк, кнопка
+    и цепочка «пианино — задержка — пианино — задержка — пианино»; за каждой задержкой оставлена пустая клетка,
+    в ней виден луч. Тим жмёт кнопку, луч идёт по ряду, и каждое пианино мяукает своей нотой в свой черёд:
+    до, ми, соль. Что и в каком порядке прозвучало, режиссёр читает из игры (нота и счётчик plays каждого
+    пианино) — по ним заполняется табло «играет». Кир идёт к пианино и перестраивает два из них друг в друга
+    (ПКМ, как игрок): ноты те же, порядок другой — и песенка другая. Блок-схема повторяет ряд: огонёк шага
+    идёт по блокам, пока луч идёт по клеткам. Во второй части то же с числами: три команды по порядку дают
+    десять, а с переставленными второй и третьей — семь; значения режиссёр считает по строкам листинга.
+    Рисунок съёмки — блок-схема, оба табло, листинг, подписи нот и облачко счёта у Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Что будет, если переставить команды?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ЛУЧ ИГРАЕТ", "ПО НОТАМ!")
+    CENTER = 365.5
+    CAM_Y = 37.5                         # кадр на треть клетки выше обычного: над схемой — место подписи крючка
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    TIM_X = 361                          # котики стоят у начала ряда: Тим достаёт до кнопки клавишей E
+    EMB, BTN = 362, 363                  # огонёк светит вправо, кнопка пропускает луч на две секунды
+    PIANOS = (364, 367, 370)             # за каждой задержкой — пустая клетка: в ней виден луч
+    DELAYS = (365, 368)
+    END = 371                            # бревно за последним пианино гасит луч
+    TUNER_X = 369                        # отсюда Кир достаёт до обоих пианино, которые перестраивает
+    TUNE = (0, 2, 4)                     # ноты пианино в начале: до, ми, соль
+    SWAP = (1, 2)                        # какие два пианино Кир перестраивает друг в друга
+    PAUSE = 3                            # настройка задержек: полсекунды
+    NOTES = ("ДО", "РЕ", "МИ", "ФА", "СОЛЬ", "ЛЯ", "СИ", "ДО")       # как в игре (MeowPiano.NOTES)
+    STEPS = (("set", 2), ("add", 3), ("mul", 2))                     # программа второй части
+    # flow — середина первого блока схемы, step — шаг между блоками (в широком кадре они стоят в ряд,
+    # в вертикальном — столбиком), rest — сколько огонёк шага стоит на блоке: за четыре перехода он проходит
+    # схему за ту же секунду, что луч — ряд. heard — табло прозвучавших нот, code и table — листинг и табло
+    # значений второй части.
+    # kir — где стоит Кир: в широком кадре на клетку левее, там котики не заслоняют друг друга.
+    WIDE = {"kir": 359, "flow": (359.1, 34.5), "step": 3.2, "rest": 0.15, "heard": (363.65, 36.0),
+            "code": (357.9, 32.6), "table": (368.2, 34.0)}
+    TALL = {"kir": 360, "flow": (365.5, 26.8), "step": 1.375, "rest": 0.2, "heard": (363.65, 33.6),
+            "code": (361.7, 28.0), "table": (363.85, 34.2)}
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, зачем тут пианино? И часики между ними!"),
+        "t01": ("t", "Это песенка! Жму кнопку, и луч играет по нотам."),
+        "n01": ("n", "Луч бежит по ряду слева направо, и каждая клетка для него — команда. Пианино — «мяукни», "
+                     "часики — «подожди». Команды выполняются одна за другой, каждая — ровно один раз. "
+                     "Такой алгоритм называют линейным."),
+        "t02": ("t", "Смотри на схему!"),
+        "k02": ("k", "А если поменять две ноты местами?"),
+        "t03": ("t", "Меняй! Послушаем, что теперь сыграет луч."),
+        "k03": ("k", "Ой! Песенка сломалась!"),
+        "n02": ("n", "Команды остались те же, но порядок другой — и результат другой. В линейном алгоритме "
+                     "порядок — часть смысла."),
+        "n03": ("n", "С числами то же самое. Кладём в переменную двойку. Прибавляем три — получаем пять. "
+                     "Умножаем на два — выходит десять."),
+        "n04": ("n", "А теперь поменяем местами вторую и третью команды. Двойку умножаем на два — четыре. "
+                     "Прибавляем три — семь. Было десять, а стало семь!"),
+        "n05": ("n", "Запомни. В линейном алгоритме команды выполняются по порядку, одна за другой, и каждая — "
+                     "ровно один раз. Переставишь команды — получишь другой результат."),
+    }
+    # Звук игры втрое громче обычного: мяу-пианино здесь — главное, а в записи оно тише голосов.
+    CUT = [("старт", 0, "линейный", 0, {"hold": 2.5, "game_vol": 2.4}),
+           ("линейный", 0, "конец", 0, {"fade_out": 1.5, "game_vol": 2.4})]
+    CHAPTERS = [("старт", "Песенка из пианино"), ("линейный", "Команды по порядку"),
+                ("меняем", "Меняем ноты местами"), ("числа", "То же с числами"), ("вывод", "Что запомнить")]
+    HOOK = ("сломалась", -12, 150)       # Тим жмёт кнопку — и переставленные ноты звучат в другом порядке
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("по порядку", "badge:>>", "КОМАНДЫ — ПО ПОРЯДКУ", "", 0, (255, 255, 255)),
+            ("ровно один раз", "badge:1", "КАЖДАЯ — ОДИН РАЗ", "", 0, (255, 255, 255)),
+            ("Переставишь", "badge:!", "ПЕРЕСТАВИЛ — ИТОГ ДРУГОЙ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ЛУЧ ИГРАЕТ", "ПО НОТАМ!"],
+        # В широком кадре схема стоит под подписью в одну строку; в вертикальном схема и табло занимают
+        # верх кадра, и подпись в две строки опущена под них.
+        "hook_text_wide": ["ЛУЧ ИГРАЕТ ПО НОТАМ!"],
+        "hook_text_y": 0.03,
+        "hook_text_y_portrait": 0.49,
+        "hook_say": "Я поменял две ноты местами — и песня сломалась!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ПОРЯДОК ВАЖЕН!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, почему команды нельзя переставлять как попало. Ставь лайк и подписывайся "
+                     "на канал Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Превью — ряд с лучом крупно, ниже схемы: вверху табло прозвучавших нот и наклейка, заголовок —
+        # под ними, на месте облачков. Наклейки котиков закрывают края кадра — слева под ними сами котики.
+        "thumbs": {"a": ["ЛУЧ ИГРАЕТ ПО НОТАМ!"], "b": ["ПЕРЕСТАВИЛ — И СЛОМАЛ!"],
+                   "shorts": ["ЛУЧ ИГРАЕТ", "ПО НОТАМ!"],
+                   "sticker": "ПО ПОРЯДКУ", "sticker_a": (0.84, 0.1), "sticker_b": (0.84, 0.13),
+                   "sticker_shorts": (0.5, 0.7), "lines_y_a": 0.24, "lines_y_b": 0.34, "lines_y_shorts": 0.55},
+        "thumb_a_at": ("играет", 1.8), "thumb_a_crop": (740, 480, 1.5),
+        "thumb_b_at": ("сломалась", 1.8), "thumb_b_crop": (740, 480, 1.5),
+        "thumb_shorts_at": ("сломалась", 1.8),
+        "yt_title": "Что будет, если переставить команды? Линейный алгоритм | Мур-Глитч",
+        "yt_alt": ["Луч играет по нотам! Линейный алгоритм на мяу-пианино",
+                   "Переставил команды — и песня сломалась: почему порядок важен"],
+        "yt_about": [
+            "В линейном алгоритме команды выполняются по порядку, одна за другой, и каждая — ровно один раз. "
+            "Котики в игре «Мур-Глитч» собирают песенку из мяу-пианино: луч бежит по ряду, и каждая клетка "
+            "для него — команда. Стоит поменять две ноты местами — и песенка уже другая. С числами "
+            "то же самое: три команды по порядку дают десять, а переставленные — семь.",
+            "Пианино, часики-задержки, кнопка и луч в ролике настоящие: какая нота и в каком порядке "
+            "прозвучала, мы читаем из игры. Блок-схему, табло, листинг и подписи мы нарисовали.",
+        ],
+        "yt_remember": ["в линейном алгоритме команды идут одна за другой;",
+                        "каждая команда выполняется ровно один раз;",
+                        "на блок-схеме это цепочка блоков без развилок;",
+                        "переставишь команды — получишь другой результат."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "линейный алгоритм", "алгоритм",
+                    "порядок команд", "блок-схема", "присваивание", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #алгоритм",
+        "yt_home": "Попробуй дома: запиши по шагам, как ты завариваешь чай. А теперь поменяй два шага местами — "
+                   "сначала налей воду, а потом поставь чашку. Что получится?",
+        "yt_shorts": "Луч играет по нотам! Линейный алгоритм",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        EMB, BTN, END = cls.EMB, cls.BTN, cls.END
+        pianos, delays = list(cls.PIANOS), list(cls.DELAYS)
+        rect = [pianos[0], G, pianos[-1], G]
+        gold = "#FFD86E"
+        blocks = ["n1", "w1", "n2", "w2", "n3"]
+        scene = {"a": None, "trace": {0: [], 1: []}}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Счёт в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def think(text, **setup):
+            """Новое облачко Тима — после короткой паузы без облачка: смена текста на месте в кадре почти не видна."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}, {"setup": dict(setup, **calc(text)), "dur": 0}])
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        def seen():
+            """Пианино по игре: постройки ряда в ответе на mprobe (мгновенный шаг — кадров простоя нет)."""
+            return tim.act([{"setup": {"mprobe": rect}, "dur": 0}, {"wait": 0.05}])
+
+        def tuned():
+            """Ноты пианино слева направо (по настройке каждого) и сколько раз каждое прозвучало."""
+            ack = seen()
+            notes = [cls.NOTES[int(probed(ack, (x, G), "dir")) % len(cls.NOTES)] for x in pianos]
+            return notes, [int(probed(ack, (x, G), "plays")) for x in pianos]
+
+        def names(notes, sung=()):
+            """Под каждым пианино — его нота; над теми, что прозвучали (sung — их номера), — «мяу!»."""
+            def middle(index):
+                """Середина подписи пианино: в вертикальном кадре последнее стоит у края, подпись сдвинута."""
+                return pianos[index] + (0.3 if portrait and index == len(pianos) - 1 else 0.5)
+
+            tags = [{"at": [middle(index), 42.75], "text": note, "color": gold} for index, note in enumerate(notes)]
+            tags += [{"at": [middle(index), 40.45], "text": "мяу!", "color": "#FFFFFF"} for index in sung]
+            return {"tags": tags}
+
+        def chart(count, notes, **more):
+            """Схема из первых count блоков: «мяу» с нотой своего пианино, между ними паузы. Размер блоков
+            задан: перестроенные ноты не сдвигают стрелки."""
+            texts = [f"мяу {notes[0]}", "пауза", f"мяу {notes[1]}", "пауза", f"мяу {notes[2]}"]
+            nodes = []
+            for index in range(count):
+                shift = index * spot["step"]
+                nodes.append({"id": blocks[index], "kind": "op", "text": texts[index],
+                              "at": [0, shift] if portrait else [shift, 0],
+                              "size": [2.75 if index % 2 == 0 else 2.0, 0.875]})
+            links = [[blocks[index], blocks[index + 1]] for index in range(count - 1)]
+            return {"flow": [dict({"id": "f", "at": list(spot["flow"]), "nodes": nodes, "links": links}, **more)]}
+
+        def stroll(speed, rest):
+            """Огонёк шага идёт по всем блокам схемы."""
+            return {"flow": [{"id": "f", "walk": blocks, "speed": speed, "pause": rest}]}
+
+        def heard(rows, side):
+            """Табло прозвучавших нот: строка — одно нажатие кнопки."""
+            return {"board": [{"id": "s", "at": list(spot["heard"]), "cell": [30, 12], "side": side, "cells": rows,
+                               "tone": "screen"}]}
+
+        def shown(name):
+            """Что сейчас стоит в клетках табло name — из статуса съёмки."""
+            film = (tim.act([{"wait": 0.05}]).get("status") or {}).get("film") or {}
+            return ((film.get("boards") or {}).get(name) or {}).get("cells")
+
+        def play(name, line, light=False, before=None):
+            """Тим жмёт кнопку клавишей E — луч идёт по ряду. Какое пианино прозвучало, видно по счётчикам игры:
+            нота ложится в строку line табло в том порядке, в каком прозвучала, над пианино встаёт «мяу!».
+            light — огонёк шага идёт по схеме вместе с лучом; before — что поставить в кадр в миг нажатия.
+            Батчей до нажатия два: каждый лишний — это кадры простоя. Возвращает ноты по порядку звучания."""
+            ack = seen()
+            first = ack["end_frame"]
+            # Луч прошлого нажатия должен погаснуть: пианино звучит, только когда луч зажигается заново.
+            while any(probed(ack, (x, G), "lit") for x in pianos) and (ack["end_frame"] - first) / 30.0 < 12.0:
+                ack = tim.act([{"setup": {"mprobe": rect}, "dur": 0}, {"wait": 0.1}])
+            if any(probed(ack, (x, G), "lit") for x in pianos):
+                raise RuntimeError("луч прошлого нажатия не погас")
+            notes = [cls.NOTES[int(probed(ack, (x, G), "dir")) % len(cls.NOTES)] for x in pianos]
+            was = [int(probed(ack, (x, G), "plays")) for x in pianos]
+            steps = [{"setup": dict(before or {}, **calc("")), "dur": 0}, {"use": [BTN, G], "key": 69}]
+            if light:
+                steps.append({"setup": stroll(7, spot["rest"]), "dur": 0})
+            ack = tim.act(steps + [{"wait": 0.05}])
+            S.mark(tim, name, ack)
+            first, order = ack["end_frame"], []
+            # Предел — с запасом: на репетиции кадры идут вдвое быстрее игрового времени.
+            while len(order) < len(pianos) and (ack["end_frame"] - first) / 30.0 < 8.0:
+                ack = tim.act([{"setup": {"mprobe": rect}, "dur": 0}, {"wait": 0.08}])
+                fresh = [index for index, x in enumerate(pianos)
+                         if index not in order and int(probed(ack, (x, G), "plays") or 0) > was[index]]
+                if fresh:
+                    cells = [[line, len(order) + place, notes[index]] for place, index in enumerate(fresh)]
+                    order += fresh
+                    act(dict({"board": [{"id": "s", "set": cells}]}, **names(notes, order)))
+            now = [int(probed(ack, (x, G), "plays") or 0) for x in pianos]
+            rose = [new - old for old, new in zip(was, now)]
+            S.note(name + ": прозвучали", [notes[index] for index in order], "счётчики пианино", was, now)
+            if order != [0, 1, 2] or rose != [1, 1, 1]:
+                raise RuntimeError(f"{name}: пианино прозвучали в порядке {order}, счётчики выросли на {rose}")
+            return [notes[index] for index in order]
+
+        def retune():
+            """Кир идёт к пианино и перестраивает два из них друг в друга: ПКМ — следующая нота по кругу, как
+            у игрока. Щелчок клиента по сети может потеряться, поэтому после каждой серии щелчков ноты читаются
+            из игры, и Кир дощёлкивает остаток."""
+            i, j = cls.SWAP
+            goal = {i: cls.TUNE[j], j: cls.TUNE[i]}
+            want = [cls.NOTES[note] for note in cls.TUNE]
+            want[i], want[j] = want[j], want[i]
+            kir.soft([{"goto": [cls.TUNER_X, G], "max": 8}, {"face": -1}])
+            clicks = 0
+            for _try in range(5):
+                ack = seen()
+                left = {index: (note - int(probed(ack, (pianos[index], G), "dir"))) % len(cls.NOTES)
+                        for index, note in goal.items()}
+                if not any(left.values()):
+                    break
+                steps = []
+                for index, count in left.items():
+                    steps += [{"turn": [pianos[index], G], "n": 1}, {"wait": 0.08}] * count
+                clicks += sum(left.values())
+                kir.soft(steps)
+                tim.act([{"wait": 0.2}])
+            notes = tuned()[0]
+            S.note("Кир перестроил пианино: щелчков", clicks, "ноты", notes)
+            if notes != want:
+                raise RuntimeError(f"после перестройки ноты {notes}, а нужны {want}")
+            return notes
+
+        if (cls.TUNE, cls.SWAP, cls.STEPS) != ((0, 2, 4), (1, 2), (("set", 2), ("add", 3), ("mul", 2))):
+            raise RuntimeError("ноты и числа не те, что в репликах")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [spot["kir"], G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        build = [[EMB, G, "Ember", 0, GREEN], [BTN, G, "Button"]]
+        build += [[x, G, "Piano", note] for x, note in zip(pianos, cls.TUNE)]
+        build += [[x, G, "Delay", cls.PAUSE] for x in delays]
+        stands = [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(spot["kir"])]
+        tim.act([{"setup": {"teleport": stands}}, {"wait": 0.3},
+                 {"setup": {"set": [[END, G, T["LOG"]]], "build": build}},
+                 {"setup": {"machine_set": [[EMB, G, {"coal": 8}]]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        found = EP.machines(tim, [EMB, G, pianos[-1], G])
+        kinds = [(found.get((x, G)) or {}).get("kind", "") for x in range(EMB, pianos[-1] + 1)]
+        waits = [int((found.get((x, G)) or {}).get("dir", -1)) for x in delays]
+        notes, counts = tuned()
+        tiles = PD.probe(tim, [EMB, G, END, G])[0]
+        gaps = [int(tiles[x + 1 - EMB]) for x in delays]            # клетки за задержками: в них виден луч
+        S.note("старт: ряд", kinds, "ноты", notes, "задержки", waits, "счётчики", counts,
+               "клетки за задержками", gaps, "за рядом", int(tiles[-1]))
+        if kinds != ["Ember", "Button", "Piano", "Delay", "", "Piano", "Delay", "", "Piano"]:
+            raise RuntimeError(f"ряд собран не так: {kinds}")
+        if waits != [cls.PAUSE] * 2 or gaps != [T["AIR"]] * 2 or int(tiles[-1]) != T["LOG"]:
+            raise RuntimeError(f"задержки {waits}, клетки за ними {gaps}, за рядом {tiles[-1]}")
+        if notes != ["ДО", "МИ", "СОЛЬ"] or counts != [0, 0, 0]:
+            raise RuntimeError(f"ноты {notes}, счётчики {counts}")
+        act(names(notes))
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Песенка: Тим жмёт кнопку, луч идёт по ряду — до, ми, соль. Ноты в табло — по счётчикам пианино.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+        first = play("играет", 0, before=heard([["", "", ""]], ["играет"]))
+        if first != ["ДО", "МИ", "СОЛЬ"]:
+            raise RuntimeError(f"прозвучало {first}, а в репликах до, ми, соль")
+        tim.act([{"wait": 1.0}, {"setup": names(notes), "dur": 0}])
+
+        # 2. Каждая клетка — команда: блоки схемы встают по словам, потом по ним проходит огонёк шага.
+        marked("линейный")
+        key = "n01"
+        cell_at = max(1.2, at_phrase(S, key, "каждая клетка", -0.2))
+        piano_at = max(cell_at + 2.1, at_phrase(S, key, "Пианино", -0.1))
+        clock_at = max(piano_at + 1.0, at_phrase(S, key, "часики", -0.1))
+        order_at = max(clock_at + 1.2, at_phrase(S, key, "Команды выполняются", 0.0))
+        once_at = max(order_at + 1.6, at_phrase(S, key, "ровно один раз", -0.1))
+        name_at = max(once_at + 1.4, at_phrase(S, key, "Такой алгоритм", 0.0))
+
+        def told(text, **more):
+            """Заметка Тима к словам рассказчицы; more — что в этот миг происходит со схемой."""
+            return lambda: act(dict(calc(text), **more))
+
+        speak(key, [(0.3, lambda: act(chart(1, notes, active="n1", grow=0.3))),
+                    (cell_at, lambda: act(chart(2, notes, active="w1"))),
+                    (cell_at + 0.5, lambda: act(chart(3, notes, active="n2"))),
+                    (cell_at + 1.0, lambda: act(chart(4, notes, active="w2"))),
+                    (cell_at + 1.5, lambda: act(chart(5, notes, active="n3"))),
+                    (piano_at, told("пианино — «мяукни»", flow=[{"id": "f", "active": "n1"}])),
+                    (clock_at - 0.35, told("")),
+                    (clock_at, told("часики — «подожди»", flow=[{"id": "f", "active": "w1"}])),
+                    (order_at - 0.35, told("")),
+                    (order_at, told("по порядку, одна за другой", **stroll(4, 0.3))),
+                    (once_at - 0.35, told("")),
+                    (once_at, told("каждая — ровно один раз")),
+                    (name_at - 0.35, told("")),
+                    (name_at, told("это линейный алгоритм")),
+                    (S.dur[key] - 0.1, told(""))], pause=0.3)
+
+        # 3. Схема и ряд — одно и то же: кнопка нажата ещё раз, огонёк шага идёт по блокам вместе с лучом.
+        S.say(tim, "t02", pause=0.2)
+        again = play("схема", 0, light=True,
+                     before={"board": [{"id": "s", "set": [[0, column, ""] for column in range(3)]}]})
+        if again != first:
+            raise RuntimeError(f"во второй раз прозвучало {again}")
+        tim.act([{"wait": 1.0}, {"setup": names(notes), "dur": 0}])
+
+        # 4. Кир меняет две ноты местами: команды те же, порядок другой. Подписи и схема — по нотам из игры.
+        marked("меняем")
+        S.say(tim, "k02", pause=0.2)
+        tuning = {}
+
+        def swap_notes():
+            """Кир у пианино: после его щелчков подписи, схема и табло встают по нотам из игры; он идёт назад."""
+            tuning["notes"] = retune()
+            fresh = tuning["notes"]
+            act(dict(names(fresh), **chart(5, fresh, active=""), **heard([first, ["", "", ""]], ["было", "стало"])))
+            kir.soft([{"goto": [spot["kir"], G], "max": 8}, {"face": 1}])
+
+        speak("t03", [(0.2, swap_notes)], pause=0.3)
+        notes = tuning["notes"]
+        tim.act([{"wait": 0.4}])
+        second = play("сломалась", 1)
+        tim.act([{"wait": 0.3}])
+        S.say(tim, "k03", pause=0.3)
+        S.note("было", first, "стало", second, "табло", shown("s"))
+        if second != ["ДО", "СОЛЬ", "МИ"] or shown("s") != [first, second]:
+            raise RuntimeError(f"после перестройки прозвучало {second}, на табло {shown('s')}")
+
+        # 5. Порядок — часть смысла: на табло в рамках ноты, которые поменялись местами.
+        key = "n02"
+        moved = [[line, column] for line in range(2) for column in range(3) if first[column] != second[column]]
+        other_at = max(1.2, at_phrase(S, key, "но порядок", 0.0))
+        sense_at = max(other_at + 2.0, at_phrase(S, key, "В линейном", 0.0))
+        same = dict(calc("ноты те же: до, ми, соль"), board=[{"id": "s", "mark": moved}], **names(notes))
+        speak(key, [(0.3, lambda: act(same)),
+                    (other_at - 0.35, lambda: act(calc(""))),
+                    (other_at, lambda: act(calc("порядок другой — песня другая"))),
+                    (sense_at - 0.35, lambda: act(calc(""))),
+                    (sense_at, lambda: act(calc("порядок — часть смысла"))),
+                    (S.dur[key] - 0.2, lambda: act(calc("")))], pause=0.3)
+
+        # 6. То же с числами: три команды по порядку. Значение после каждой считается по строке листинга.
+        marked("числа")
+        text = {"set": "a := {};", "add": "a := a + {};", "mul": "a := a * {};"}
+        straight, mixed = [0, 1, 2], [0, 2, 1]
+
+        def program(order):
+            return [text[cls.STEPS[index][0]].format(cls.STEPS[index][1]) for index in order]
+
+        def table(rows, side, **more):
+            """Табло значений: столбец — шаг программы, строка — порядок команд."""
+            entry = {"id": "v", "at": list(spot["table"]), "cell": [26, 12], "title": "чему равно a",
+                     "head": ["шаг 1", "шаг 2", "шаг 3"], "side": side, "cells": rows, "tone": "screen"}
+            return {"board": [dict(entry, **more)]}
+
+        def step(order, number, line):
+            """Шаг number программы в порядке order: полоса встаёт на строку, значение ложится в строку line
+            табло. Счёт — в облачке Тима."""
+            kind, value = cls.STEPS[order[number]]
+            old = scene["a"]
+            new = {"set": value, "add": (old or 0) + value, "mul": (old or 0) * value}[kind]
+            scene["a"] = new
+            scene["trace"][line].append(new)
+            note = {"set": f"кладём в a число {value}", "add": f"{old} + {value} = {new} — в a теперь {new}",
+                    "mul": f"{old} × {value} = {new} — в a теперь {new}"}[kind]
+            think(note, code=[{"id": "p", "line": number + 1}],
+                  board=[{"id": "v", "set": [[line, number, str(new)]]}])
+
+        def opened():
+            """Схема и табло нот уходят; на их месте — листинг и табло значений."""
+            listing = {"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": 2, "cols": 11,
+                       "lines": program(straight), "line": 0}
+            boards = [{"id": "s", "remove": True}] + table([["", "", ""]], ["a"])["board"]
+            act({"flow": [{"id": "f", "remove": True}], "code": [listing], "board": boards})
+
+        key = "n03"
+        speak(key, [(0.2, opened),
+                    (at_phrase(S, key, "Кладём", -0.3), lambda: step(straight, 0, 0)),
+                    (at_phrase(S, key, "Прибавляем", -0.3), lambda: step(straight, 1, 0)),
+                    (at_phrase(S, key, "Умножаем", -0.3), lambda: step(straight, 2, 0))], pause=0.5)
+        was = scene["a"]
+        S.note("по порядку", program(straight), "итог", was, "табло", shown("v"))
+        if was != 10:
+            raise RuntimeError(f"по порядку вышло {was}, а в реплике десять")
+        marked("десять")
+
+        # 7. Вторая и третья команды меняются местами — и вместо десяти выходит семь.
+        key = "n04"
+
+        def swapped():
+            """Строки листинга меняются местами (они вспыхивают), в табло — вторая строка для нового порядка."""
+            scene["a"] = None
+            lines = program(mixed)
+            act(dict(calc(""), code=[{"id": "p", "set": [[2, lines[1]], [3, lines[2]]], "line": 0}],
+                     board=table([scene["trace"][0], ["", "", ""]], ["было", "стало"])["board"]))
+
+        def compared():
+            think(f"было {was}, а стало {scene['a']}!", code=[{"id": "p", "line": 0}],
+                  board=[{"id": "v", "mark": [[0, 2], [1, 2]]}])
+
+        two_at = at_phrase(S, key, "Двойку", 0.0)
+        speak(key, [(at_phrase(S, key, "поменяем", -0.2), swapped),
+                    (two_at - 1.1, lambda: step(mixed, 0, 1)),
+                    (two_at + 0.1, lambda: step(mixed, 1, 1)),
+                    (at_phrase(S, key, "Прибавляем", -0.3), lambda: step(mixed, 2, 1)),
+                    (at_phrase(S, key, "Было десять", -0.3), compared)], pause=0.6)
+        now = scene["a"]
+        want = [[str(value) for value in scene["trace"][line]] for line in range(2)]
+        S.note("переставили", program(mixed), "итог", now, "по шагам", scene["trace"], "табло", shown("v"))
+        if now != 7 or scene["trace"] != {0: [2, 5, 10], 1: [2, 4, 7]} or shown("v") != want:
+            raise RuntimeError(f"после перестановки вышло {now}, шаги {scene['trace']}, на табло {shown('v')}")
+
+        # 8. Вывод.
+        marked("вывод")
+        act(calc(""))
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i29"] = I29
