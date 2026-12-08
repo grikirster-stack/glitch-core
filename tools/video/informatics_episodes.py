@@ -14839,3 +14839,446 @@ class I34:
 
 
 EP.EPISODES["i34"] = I34
+
+
+# ------------------------------------------------------------------ I21. АВТОМАТ
+class I21:
+    """Можно ли выиграть не думая: если для задачи есть алгоритм, его можно поручить машине. Первая сцена —
+    игра «Последнее яблоко». В сундуке семь яблок, за ход берут одно или два, побеждает тот, кто взял
+    последнее. Ходы Кира заданы, Тим считает свой ход по правилу: оставить в сундуке число, которое делится
+    на три. Яблоки настоящие: режиссёр перекладывает их из сундука в рюкзак того, кто ходит, а сколько
+    осталось, читает из игры. Вторая сцена — автомат из настоящей механики. Две кнопки стоят на двух лучах:
+    белый луч коллектора за кнопкой «взял одно» призма делит на цветные, и они включают оба раздатчика
+    у сундука; луч огонька за кнопкой «взял два» включает один. Огонёк белым не бывает, поэтому первый луч
+    даёт коллектор. Кир берёт яблоки и жмёт кнопку сам, клавишей E; автомат выбрасывает свои
+    яблоки из того же сундука, и они летят в рюкзак Тима, который стоит рядом и не смотрит. Сколько выдал
+    каждый раздатчик и сколько осталось в сундуке, читается из игры. Между сценами площадку перестраивает
+    режиссёр (вырезано). Рисунок съёмки — табло, ярлыки и облачко Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Можно ли выиграть не думая?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("АВТОМАТ", "НЕ ПРОИГРЫВАЕТ!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    APPLES = 7                           # первая игра: Тим ходит первым
+    KIR_TAKES = (1, 2)                   # ходы Кира в обеих играх
+    CHEST, TIM_X, KIR_X = 365, 363, 367  # первая игра: сундук между котиками, до него — клетка
+    # Автомат: пульт на подставке (коллектор над огоньком и две кнопки), Кир между пультом и сундуком, над
+    # сундуком раздатчик и призма, справа от сундука второй раздатчик, над ним зеркало. Тим стоит за автоматом.
+    # Коллектору нужно открытое небо: над столбцами 358–361 висит островок, там он не светит.
+    PANEL, BUTTONS, STAND, BOX, OUT, TIM_AWAY = 363, 364, 365, 366, 367, 369
+    STOCK = 6                            # вторая игра: Кир ходит первым, и число делится на три
+    # board — левый верхний угол клеток табло.
+    WIDE = {"game": (361.4, 34.9), "auto": (361.75, 34.9)}
+    TALL = {"game": (361.4, 29.0), "auto": (361.75, 29.0)}
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "t01": ("t", "Сыграем в «Последнее яблоко»?"),
+        "k01": ("k", "Давай! А как играть?"),
+        "n01": ("n", "В сундуке семь яблок. За ход берут одно или два. Кто взял последнее — тот победил."),
+        "n02": ("n", "Тим берёт одно — осталось шесть. Кир — одно: осталось пять. Тим — два: осталось три. "
+                     "Кир — два: осталось одно. И последнее яблоко забирает Тим!"),
+        "k02": ("k", "Как ты это делаешь?!"),
+        "n03": ("n", "У Тима есть секрет — алгоритм. После его хода в сундуке остаётся число, которое делится "
+                     "на три: шесть, три, ноль. Кир берёт одно — Тим берёт два. Кир берёт два — Тим берёт одно. "
+                     "Вместе — всегда три."),
+        "t02": ("t", "Тут и думать не надо!"),
+        "n04": ("n", "А раз думать не надо, эту работу можно поручить машине."),
+        "t03": ("t", "Играй с автоматом. А я отвернусь!"),
+        "n05": ("n", "У автомата две кнопки. Кнопка «взял одно» включает оба раздатчика, кнопка «взял два» — "
+                     "только один."),
+        "n06": ("n", "В сундуке шесть яблок, Кир ходит первым. Берёт одно — автомат выдаёт два. Берёт два — "
+                     "и автомат выдаёт последнее яблоко!"),
+        "k03": ("k", "Опять последнее яблоко не моё!"),
+        "n07": ("n", "Запомни. Если для задачи есть алгоритм, думать уже не нужно: его можно поручить машине. "
+                     "Так появляются автоматы."),
+    }
+    # Между сценами площадку перестраивает режиссёр — этот кусок вырезан.
+    CUT = [("старт", 0, "перестройка", 0, {"hold": 2.5}), ("автомат", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Игра «Последнее яблоко»"), ("игра", "Кто возьмёт последнее?"),
+                ("секрет", "Секрет Тима"), ("автомат", "Играет автомат"), ("вывод", "Что запомнить")]
+    HOOK = ("последнее", -45, 150)       # Кир берёт два, жмёт кнопку — и автомат выбрасывает последнее яблоко
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n07", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("есть алгоритм", "badge:1", "ЕСТЬ АЛГОРИТМ", "", 0, (255, 255, 255)),
+            ("думать уже", "badge:2", "ДУМАТЬ НЕ НУЖНО", "", 0, (255, 255, 255)),
+            ("поручить машине", "badge:3", "ЕГО ВЫПОЛНИТ МАШИНА", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["АВТОМАТ", "НЕ ПРОИГРЫВАЕТ!"],
+        # В широком кадре табло стоит под подписью в одну строку; в вертикальном табло стоит у верха кадра,
+        # и подпись в две строки опущена под него.
+        "hook_text_wide": ["АВТОМАТ НЕ ПРОИГРЫВАЕТ!"],
+        "hook_text_y": 0.03,
+        "hook_text_y_portrait": 0.3,
+        "hook_say": "Опять последнее яблоко не моё!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "АВТОМАТ НЕ ПРОИГРЫВАЕТ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, откуда берутся автоматы. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Превью: A — автомат отвечает на ход, яблоки летят; B — игра у сундука.
+        "thumbs": {"a": ["АВТОМАТ", "НЕ ПРОИГРЫВАЕТ!"], "b": ["КТО ВОЗЬМЁТ", "ПОСЛЕДНЕЕ?"],
+                   "sticker": "АЛГОРИТМ", "sticker_a": (0.36, 0.93), "sticker_b": (0.5, 0.45),
+                   "sticker_shorts": (0.5, 0.62), "lines_y_a": 0.06, "lines_y_b": 0.06, "lines_y_shorts": 0.3},
+        # Метка «ответ» стоит на батче, в котором режиссёр увидел, что автомат выдал яблоки; сами яблоки
+        # летят на долю секунды раньше, в широком и в вертикальном дубле — в разные кадры.
+        "thumb_a_at": ("ответ", -0.15), "thumb_a_crop": (621, 463, 1.4),
+        "thumb_shorts_at": ("ответ", -0.05),
+        "thumb_b_at": ("игра", 3.0), "thumb_b_crop": (640, 470, 1.5),
+        "yt_title": "Можно ли выиграть не думая? Алгоритм и автомат | Мур-Глитч",
+        "yt_alt": ["Автомат не проигрывает! Как алгоритм превращается в машину",
+                   "Игра «Последнее яблоко»: секрет, с которым не проиграть"],
+        "yt_about": [
+            "В сундуке лежат яблоки. За ход можно взять одно или два, а побеждает тот, кто взял последнее. "
+            "Тим выигрывает раз за разом — у него есть секрет: оставлять сопернику число, которое делится "
+            "на три. Это алгоритм, и думать с ним уже не нужно. А раз не нужно думать, его можно поручить "
+            "машине: котики в игре «Мур-Глитч» собирают автомат из кнопок, призмы и раздатчиков, и он "
+            "обыгрывает Кира сам.",
+            "Автомат настоящий: Кир жмёт кнопки сам, лучи включают раздатчики, а те выбрасывают яблоки "
+            "из сундука. Сколько яблок осталось и сколько выдал автомат, мы читаем из игры. Яблоки котиков "
+            "из сундука в рюкзак перекладывали мы, ходы Кира выбраны заранее, между сценами площадку "
+            "перестроили. Табло и подписи мы нарисовали.",
+        ],
+        "yt_remember": ["алгоритм — точный порядок действий, который ведёт к цели;",
+                        "с алгоритмом не нужно думать — нужно только выполнять;",
+                        "поэтому алгоритм можно поручить машине;",
+                        "машина, которая выполняет алгоритм сама, — автомат."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "алгоритм", "автомат",
+                    "исполнитель", "игра ним", "выигрышная стратегия", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #алгоритм",
+        "yt_home": "Попробуй дома: положи десять пуговиц и сыграй с кем-нибудь по тем же правилам. Сколько "
+                   "пуговиц надо взять первым ходом, чтобы потом всегда оставлять число, которое делится на три?",
+        "yt_shorts": "Автомат не проигрывает! Алгоритм и машина",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        CHEST, TIM_X, KIR_X = cls.CHEST, cls.TIM_X, cls.KIR_X
+        apple = I["APPLE"]
+        log = T["LOG"]
+        gold, sky = "#FFD86E", "#8CEBFF"
+        under = 43.3                               # нижний край ярлыка под полом
+        scene = {"left": 0, "have": {TIM: 0, KIR: 0}, "moves": []}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Счёт в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def think(text, **setup):
+            """Новое облачко Тима — после короткой паузы без облачка: смена текста на месте почти не видна."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}, {"setup": dict(setup, **calc(text)), "dur": 0}])
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        def held(ack, cell):
+            """Сколько яблок в сундуке cell — из ответа на mprobe."""
+            return int((probed(ack, cell, "items") or {}).get(str(apple), 0))
+
+        # ---------------------------------------------------------------- первая игра: Тим против Кира
+        def labels():
+            """Ярлыки с числом яблок: над сундуком — сколько осталось, под котиками — сколько у каждого."""
+            return {"tags": [{"at": [CHEST + 0.5, G], "items": [apple], "count": scene["left"]},
+                             {"at": [TIM_X + 0.5, under], "items": [apple], "count": scene["have"][TIM]},
+                             {"at": [KIR_X + 0.5, under], "items": [apple], "count": scene["have"][KIR]}]}
+
+        def move(nick, count):
+            """Ход: режиссёр перекладывает count яблок из сундука в рюкзак того, кто ходит; сколько осталось,
+            читается из игры тем же батчем, и число ложится в табло."""
+            index = len(scene["moves"])
+            ack = tim.act([{"setup": {"unstock": [[CHEST, G, apple, count]], "give": [[nick, apple, count]]}, "dur": 0},
+                           {"wait": 0.05}, {"setup": {"mprobe": [CHEST, G, CHEST, G]}, "dur": 0}, {"wait": 0.05}])
+            scene["left"] = held(ack, (CHEST, G))
+            scene["have"][nick] += count
+            scene["moves"].append((nick, count, scene["left"]))
+            flash = {"glow": [{"id": "x", "cells": [[CHEST, G]], "t": 0.5, "to": 0.9, "sec": 0.3, "pulse": True}]}
+            act(dict(labels(), board=[{"id": "g", "set": [[0, index, str(scene["left"])]], "col": index}], **flash))
+
+        def tim_move():
+            """Ход Тима по его правилу: оставить в сундуке число, которое делится на три."""
+            take = scene["left"] % 3
+            if take == 0:
+                raise RuntimeError(f"в сундуке {scene['left']} яблок — правило Тима хода не даёт")
+            move(TIM, take)
+
+        if (cls.APPLES, cls.KIR_TAKES, cls.STOCK) != (7, (1, 2), 6):
+            raise RuntimeError("числа не те, что в репликах")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [KIR_X, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        hide_bush(tim)
+        stands = [[TIM] + PD.stand(TIM_X), [KIR] + PD.stand(KIR_X)]
+        tim.act([{"setup": {"teleport": stands, "clear_inv": True}}, {"wait": 0.3},
+                 {"setup": {"build": [[CHEST, G, "Chest"]]}}, {"wait": 0.2},
+                 {"setup": {"stock": [[CHEST, G, apple, cls.APPLES]]}}, {"wait": 0.4}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        ack = tim.act([{"setup": {"mprobe": [CHEST, G, CHEST, G]}, "dur": 0}, {"wait": 0.05}])
+        scene["left"] = held(ack, (CHEST, G))
+        S.note("старт: яблок в сундуке", scene["left"], "у Тима", EP.inv_count(tim, apple),
+               "у Кира", EP.inv_count(kir, apple))
+        if scene["left"] != cls.APPLES:
+            raise RuntimeError(f"в сундуке {scene['left']} яблок, а нужно {cls.APPLES}")
+        act(labels())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Правила: одно или два яблока за ход, побеждает тот, кто взял последнее.
+        S.say(tim, "t01", pause=0.3)
+        S.say(tim, "k01", pause=0.3)
+        key = "n01"
+        speak(key, [(at_phrase(S, key, "За ход", -0.1), lambda: act(calc("за ход — 1 или 2 яблока"))),
+                    (at_phrase(S, key, "Кто взял", -0.3), lambda: think("взял последнее — победил!"))], pause=0.3)
+
+        # 2. Игра: ходы Кира заданы, Тим считает свой ход по правилу; остаток после хода — из игры.
+        marked("игра")
+        key = "n02"
+        owners = ["Тим", "Кир", "Тим", "Кир", "Тим"]
+        strip = {"board": [{"id": "g", "at": list(spot["game"]), "cell": [26, 14], "font": 10,
+                            "title": "осталось в сундуке", "head": owners, "cells": [[""] * len(owners)],
+                            "tone": "screen"}]}
+        first, second = cls.KIR_TAKES
+        speak(key, [(0.1, lambda: (act(dict(strip, **calc(""))), tim_move())),
+                    (at_phrase(S, key, "Кир — одно", -0.2), lambda: move(KIR, first)),
+                    (at_phrase(S, key, "Тим — два", -0.2), tim_move),
+                    (at_phrase(S, key, "Кир — два", -0.2), lambda: move(KIR, second)),
+                    (at_phrase(S, key, "И последнее", -0.1), tim_move)], pause=0.3)
+        bags = {TIM: EP.inv_count(tim, apple), KIR: EP.inv_count(kir, apple)}
+        S.note("игра: ходы (кто, взял, осталось)", scene["moves"], "в рюкзаках", bags)
+        if [left for _nick, _count, left in scene["moves"]] != [6, 5, 3, 1, 0] or bags != scene["have"] \
+                or scene["moves"][-1][0] != TIM:
+            raise RuntimeError(f"игра пошла не по репликам: {scene['moves']}, рюкзаки {bags}")
+        tim.act([{"setup": dict(glow=False, board=[{"id": "g", "col": -1}]), "dur": 0}, {"wait": 0.3}])
+        S.say(tim, "k02", pause=0.3)
+
+        # 3. Секрет Тима: после его хода остаток делится на три; вместе с ходом Кира уходит три яблока.
+        marked("секрет")
+        key = "n03"
+        mine = [index for index, (nick, _count, _left) in enumerate(scene["moves"]) if nick == TIM]
+        yours = [index for index in range(len(scene["moves"])) if index not in mine]
+        after_at = max(1.6, at_phrase(S, key, "После его хода", -0.1))
+        left_at = max(after_at + 1.6, at_phrase(S, key, "остаётся число", -0.1))
+        named_at = max(left_at + 1.6, at_phrase(S, key, "шесть, три, ноль", -0.1))
+        # Под длинной репликой кадр не стоит: облачко меняется, ходы Кира в табло гаснут, остатки отмечены.
+        steps = [(0.3, lambda: act(calc("секрет Тима — алгоритм!"))),
+                 (after_at, lambda: think("смотрим ходы Тима", board=[{"id": "g", "dim": [[0, c] for c in yours]}])),
+                 (left_at, lambda: think("что остаётся в сундуке?"))]
+
+
+        def divisible(order):
+            """Ещё один остаток после хода Тима отмечен в табло (отметки ставятся списком целиком)."""
+            cloud = calc("делится на три!") if order == 0 else {}
+            act(dict(cloud, board=[{"id": "g", "mark": [[0, column] for column in mine[:order + 1]]}]))
+
+        steps += [(named_at + 0.65 * order, lambda order=order: divisible(order)) for order in range(len(mine))]
+        pair_at = max(named_at + 0.65 * len(mine) + 0.6, at_phrase(S, key, "Кир берёт одно", -0.2))
+        swap_at = max(pair_at + 1.6, at_phrase(S, key, "Кир берёт два", -0.2))
+        steps += [(pair_at, lambda: think("Кир — 1, Тим — 2: вместе 3")),
+                  (swap_at, lambda: think("Кир — 2, Тим — 1: вместе 3")),
+                  (max(swap_at + 1.6, at_phrase(S, key, "Вместе", -0.1)), lambda: think("вместе — всегда три!"))]
+        speak(key, steps, pause=0.4)
+        if any(scene["moves"][column][2] % 3 for column in mine):
+            raise RuntimeError(f"после хода Тима остаток не делится на три: {scene['moves']}")
+        act(calc(""))
+        S.say(tim, "t02", pause=0.3)
+        key = "n04"
+        speak(key, [(0.4, lambda: act(calc("думать не надо…"))),
+                    (at_phrase(S, key, "эту работу", 0.6), lambda: think("…поручим машине!"))], pause=0.4)
+
+        # Перестройка (вырезано): вместо сундука — автомат. Пульт на подставке: коллектор и огонёк, перед
+        # каждым кнопка; сундук с яблоками, над ним раздатчик и призма, справа раздатчик, над ним зеркало.
+        # Бревно над призмой гасит её третий луч, который ушёл бы вверх.
+        marked("перестройка")
+        panel, buttons, stand = cls.PANEL, cls.BUTTONS, cls.STAND
+        box, out, away = cls.BOX, cls.OUT, cls.TIM_AWAY
+        one, two = (buttons, G - 2), (buttons, G - 1)          # кнопки «взял одно» и «взял два»
+        upper, lower = (box, G - 1), (out, G)                  # раздатчики: над сундуком и справа от него
+        crate = (box, G)
+        logs = [[panel, G, log], [buttons, G, log], [box, G - 3, log], [out, G - 3, log]]
+        parts = [[panel, G - 2, "Collector", 0], [buttons, G - 2, "Button"],
+                 [panel, G - 1, "Ember", 0, GREEN], [buttons, G - 1, "Button"],
+                 [box, G - 2, "Prism", 0], [out, G - 2, "Mirror", 1],
+                 [box, G - 1, "Dispenser", 0], [box, G, "Chest"], [out, G, "Dispenser", 0]]
+        tim.act([{"setup": dict(calc(""), board=[{"id": "g", "remove": True}], tags=[], glow=False), "dur": 0},
+                 {"setup": {"unbuild": [[CHEST, G]], "clear_inv": True}}, {"wait": 0.2},
+                 {"setup": {"set": logs, "build": parts}},
+                 {"setup": {"machine_set": [[panel, G - 1, {"coal": 8}]]}}, {"wait": 0.6},
+                 {"setup": {"stock": [[box, G, apple, cls.STOCK]],
+                            "teleport": [[TIM] + PD.stand(away), [KIR] + PD.stand(stand)]}}, {"wait": 0.6}])
+        EP.both(lambda: tim.act([{"face": -1}]), lambda: kir.act([{"face": -1}]))
+        rect = [panel, G - 2, out, G]
+
+        def state(wait=0.05):
+            """Что сейчас в игре: яблок в сундуке, сколько выдал каждый раздатчик, горит ли на них луч."""
+            ack = tim.act([{"setup": {"mprobe": rect}, "dur": 0}, {"wait": wait}])
+            return {"left": held(ack, crate),
+                    "given": [int(probed(ack, cell, "given") or 0) for cell in (upper, lower)],
+                    "lit": [bool(probed(ack, cell, "lit")) for cell in (upper, lower)],
+                    "waits": [int(probed(ack, cell, "waits") or 0) for cell in (upper, lower)],
+                    "on": [bool(probed(ack, cell, "on")) for cell in (one, two)],
+                    "sky": probed(ack, (panel, G - 2), "sky_open"),
+                    "frame": ack["end_frame"], "ack": ack}
+
+        def waited(ready, limit):
+            """Ждём, пока состояние автомата не станет таким, как нужно; limit — запас в секундах кадров."""
+            now = state(0.1)
+            start = now["frame"]
+            while not ready(now) and (now["frame"] - start) / 30.0 < limit:
+                now = state(0.1)
+            return now
+
+        found = EP.machines(tim, rect)
+        cells = (one, two, (box, G - 2), (out, G - 2), upper, crate, lower)
+        kinds = [(found.get(cell) or {}).get("kind") for cell in cells]
+        ready = state()
+        S.note("автомат: постройки", kinds, "в сундуке", ready["left"], "выдано", ready["given"], "лучи", ready["lit"],
+               "небо над коллектором", ready["sky"])
+        if kinds != ["Button", "Button", "Prism", "Mirror", "Dispenser", "Chest", "Dispenser"] \
+                or (ready["left"], ready["given"], ready["lit"]) != (cls.STOCK, [0, 0], [False, False]):
+            raise RuntimeError(f"автомат собран не так: {kinds}, {ready}")
+        if ready["sky"] is not True:
+            # Над столбцами 358–361 висит островок: под ним коллектор не светит, и белого луча нет.
+            raise RuntimeError("над коллектором нет неба: он не светит")
+        scene.update(left=ready["left"], rounds=[])
+        names = [{"at": [panel - 1.0, G - 1.5], "text": "взял 1", "color": sky},
+                 {"at": [panel - 1.0, G - 0.5], "text": "взял 2", "color": gold}]
+
+        def marks(extra=()):
+            """Подписи кнопок и ярлыки: под сундуком — сколько в нём яблок, под Тимом — сколько выдал автомат."""
+            given = sum(scene["given"]) if "given" in scene else 0
+            return {"tags": names + [{"at": [box + 0.5, under], "items": [apple], "count": scene["left"]},
+                                     {"at": [away + 0.5, under], "items": [apple], "count": given}] + list(extra)}
+
+        act(marks())
+        ack = tim.act([{"wait": 0.8}])
+        S.mark(tim, "автомат", ack)
+
+        # 4. Играет автомат: Тим отворачивается.
+        key = "t03"
+        speak(key, [(max(0.5, S.dur[key] - 0.5), lambda: tim.act([{"face": 1}]))], pause=0.3)
+
+        # 5. Как устроен автомат: одна кнопка включает оба раздатчика, другая — один.
+        key = "n05"
+
+        def shown(cells, text):
+            note = [{"at": [box + 1.0, G - 3.45], "text": text, "color": gold}]
+            act(dict(marks(note), glow=[{"id": "x", "cells": [list(cell) for cell in cells], "t": 0.5, "to": 0.9,
+                                         "sec": 0.3, "pulse": True}]))
+
+        both_at = at_phrase(S, key, "Кнопка «взял одно»", -0.1)
+        single_at = max(both_at + 3.0, at_phrase(S, key, "кнопка «взял два»", -0.1))
+        speak(key, [(0.3, lambda: shown([one, two], "две кнопки")),
+                    (both_at, lambda: shown([one], "кнопка «взял 1»")),
+                    (both_at + 1.5, lambda: shown([one, upper, lower], "оба раздатчика")),
+                    (single_at, lambda: shown([two], "кнопка «взял 2»")),
+                    (single_at + 1.3, lambda: shown([two, upper], "один раздатчик"))], pause=0.3)
+        act(dict(marks(), glow=False))
+
+        # 6. Игра с автоматом: Кир берёт яблоки и жмёт кнопку, автомат отвечает сам.
+        key = "n06"
+        tally = {"board": [{"id": "a", "at": list(spot["auto"]), "cell": [40, 12], "title": "кто сколько взял",
+                            "head": ["Кир", "автомат", "осталось"], "cells": [["", "", ""] for _ in cls.KIR_TAKES],
+                            "tone": "screen"}]}
+
+        def turn(index, take, before=None, after=None):
+            """Круг игры: Кир берёт take яблок (их перекладывает режиссёр) и жмёт свою кнопку клавишей E;
+            автомат отвечает сам. Сколько выдали раздатчики и сколько осталось в сундуке, читается из игры.
+            before — метка на батче перед нажатием; after — на батче, в котором автомат выдал яблоки
+            (они ещё летят: кадр превью)."""
+            button = one if take == 1 else two
+            # Импульс кнопки длится две секунды: раздатчик сработает, только когда луч зажжётся заново.
+            # Предел — с запасом: на репетиции кадры идут быстрее игрового времени.
+            calm = waited(lambda now: not any(now["lit"]), 12.0)
+            if any(calm["lit"]):
+                raise RuntimeError(f"круг {index + 1}: луч прошлого хода ещё горит, {calm}")
+            kir.soft([{"face": 1}])
+            ack = tim.act([{"setup": {"unstock": [[box, G, apple, take]], "give": [[KIR, apple, take]]}, "dur": 0},
+                           {"wait": 0.05}, {"setup": {"mprobe": rect}, "dur": 0}, {"wait": 0.05}])
+            scene["left"] = held(ack, crate)
+            act(dict(marks(), glow=False, board=[{"id": "a", "set": [[index, 0, str(take)]], "row": index}]))
+            ack = tim.act([{"wait": 0.05}])
+            if before:
+                S.mark(tim, before, ack)
+            pressed_at = ack["end_frame"]
+            kir.soft([{"face": -1}, {"use": list(button), "key": 69}])
+            want = sum(calm["given"]) + 3 - take
+            done = waited(lambda now: sum(now["given"]) >= want, 6.0)
+            S.note("круг", index + 1, "кнопки", done["on"], "лучи на раздатчиках", done["lit"], "выдано", done["given"],
+                   "кадров от нажатия", done["frame"] - pressed_at)
+            if sum(done["given"]) < want:
+                # Нажатие клиента не дошло до игры: кнопку нажимает режиссёр — и это пишется в журнал.
+                S.note("кнопку нажал режиссёр", index + 1)
+                pressed = [[button[0], button[1], {"hold_left": 2.0, "on": True}]]
+                tim.act([{"setup": {"machine_set": pressed}, "dur": 0}])
+                done = waited(lambda now: sum(now["given"]) >= want, 4.0)
+            if after:
+                S.mark(tim, after, done["ack"])
+            reply = sum(done["given"]) - sum(calm["given"])
+            scene.update(left=done["left"], given=done["given"])
+            scene["rounds"].append((take, reply, done["left"], list(done["given"])))
+            act(dict(marks(), board=[{"id": "a", "set": [[index, 1, str(reply)], [index, 2, str(done["left"])]],
+                                      "row": index}]))
+            return done
+
+        def ready_to_play():
+            """Кир поворачивается к сундуку: его ход."""
+            kir.soft([{"face": 1}])
+            shown([crate], "ход Кира")
+
+        speak(key, [(0.2, lambda: act(tally)),
+                    (at_phrase(S, key, "Кир ходит первым", -0.2), ready_to_play),
+                    (at_phrase(S, key, "Берёт одно", -0.3), lambda: turn(0, first, after="ответ")),
+                    (at_phrase(S, key, "Берёт два", -0.3), lambda: turn(1, second, before="последнее"))], pause=0.4)
+        tim.act([{"wait": 0.6}])
+        bags = {TIM: EP.inv_count(tim, apple), KIR: EP.inv_count(kir, apple)}
+        S.note("автомат: круги (Кир взял, автомат выдал, осталось, по раздатчикам)", scene["rounds"],
+               "в рюкзаках", bags)
+        if [(take, reply, left) for take, reply, left, _given in scene["rounds"]] != [(1, 2, 3), (2, 1, 0)] \
+                or bags != {TIM: 3, KIR: 3}:
+            raise RuntimeError(f"автомат сыграл не так: {scene['rounds']}, рюкзаки {bags}")
+        S.say(tim, "k03", pause=0.4)
+
+        # 7. Вывод.
+        marked("вывод")
+        S.say(tim, "n07", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i21"] = I21
