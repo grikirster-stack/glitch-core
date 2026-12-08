@@ -233,6 +233,10 @@ var use_taps: int = 0
 var _world_wait: int = 0
 ## Короткий тап отпущен до конца ожидания: столько кадров он ещё работает по _world_screen.
 var _world_ghost: int = 0
+## Кадр, в котором палец лёг на открытое окно. Клик, эмулированный из касания, движок
+## раздаёт раньше самого касания: окно от него могло закрыться (кнопка «закрыть»), и
+## касание, пришедшее следом, легло бы уже на мир или на кнопку слоя под окном.
+var _modal_tap_frame: int = -1
 ## Сколько кадров тап по миру ещё «свежий» (STAR_TAP_FRAMES) и взял ли он уже звёздочку:
 ## тогда клетку под пальцем этот тап не копает и не застраивает.
 var _world_fresh: int = 0
@@ -762,6 +766,13 @@ func _input(event: InputEvent) -> void:
 	var eat: bool = false
 	if event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
+		if st.pressed and _modal_tap_frame == Engine.get_process_frames():
+			# Этот палец уже отдан окну (его клик пришёл первым, см. ниже). Окно могло от него
+			# закрыться — тогда тап по «закрыть» ложился на мир: сбрасывал прицел, рисовал кольцо
+			# радиуса, а на экране, где под «закрыть» лежит кнопка «рюкзак», открывал окно снова.
+			_modal_tap_frame = -1
+			idle_sec = 0.0
+			return
 		if st.pressed and (reveal_armed or controls_hidden):
 			# Первый тап после автоскрытия возвращает контролы. Кнопка под
 			# пальцем срабатывает сразу: после 15 с она не должна молчать (#310).
@@ -784,8 +795,12 @@ func _input(event: InputEvent) -> void:
 		var sd: InputEventScreenDrag = event
 		eat = _finger_move(sd.index, sd.position)
 	elif event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		# Палец лёг на открытое окно: запоминаем до того, как окно получит клик.
+		if mb.pressed and mb.device == InputEvent.DEVICE_ID_EMULATION and _modal_open():
+			_modal_tap_frame = Engine.get_process_frames()
 		# Клик (настоящий или эмулированный из касания) по нашей кнопке — не панелям.
-		eat = controls_shown() and _active() and control_at((event as InputEventMouseButton).position) != ""
+		eat = controls_shown() and _active() and control_at(mb.position) != ""
 	if eat:
 		get_viewport().set_input_as_handled()
 
@@ -1444,7 +1459,7 @@ func _process(delta: float) -> void:
 	if _key != _last_key:
 		_last_key = _key.duplicate()
 		_pad.queue_redraw()
-	elif _world_finger >= 0 and _active():
+	elif (_world_finger >= 0 or _world_ghost > 0) and _active():
 		_pad.queue_redraw()   # рамка цели и кольцо радиуса едут за камерой
 
 
@@ -1507,7 +1522,10 @@ func _fill_key() -> void:
 	_key[9] = int(24.0 * (1.0 - p.emp_cd / p.emp_max))
 	_key[10] = 1 if p.hiding else 0
 	_key[11] = int(p.task_progress * 24.0)
-	_key[12] = 1 if _world_finger >= 0 else 0
+	# Палец на мире и отпущенный короткий тап (_world_ghost): пока идёт любой из них, рисуются
+	# кольцо радиуса и рамка клетки. Без тапа в ключе кольцо после него оставалось на экране
+	# до следующего нажатия: тап отработал, а перерисовать было некому.
+	_key[12] = (1 if _world_finger >= 0 else 0) | (2 if _world_ghost > 0 else 0)
 	_key[13] = (1 if rollcall_shown() else 0) | (2 if _rollcall_on() else 0) | (4 if chat_shown() else 0)
 	# Q на месте всегда; дуга перезарядки — в _key[9]. V появляется и пропадает.
 	_key[14] = 1 if _player() != null else 0
