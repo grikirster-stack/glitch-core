@@ -12606,3 +12606,338 @@ class I29:
 
 
 EP.EPISODES["i29"] = I29
+
+
+# ------------------------------------------------------------------ I30. ДЕЛЕНИЕ НАЦЕЛО И ОСТАТОК
+class I30:
+    """Как разложить яблоки поровну: деление нацело и остаток. В сундуке лежит семнадцать яблок; Кир носит их
+    в сундуки-корзины по пять. Яблоки настоящие: из сундука они попадают в рюкзак Кира, из рюкзака — в корзину
+    (перекладывает режиссёр в миг, когда Кир подошёл), а сколько лежит в сундуке и в корзинах, читается из игры
+    (mprobe → items) после каждой ходки. По этим числам идут ярлыки и табло, по ним же решается, хватит ли
+    яблок на следующую корзину: три корзины полные, в сундуке два яблока — на четвёртую не хватает. Строки
+    листинга выполняет режиссёр (div и mod — как в Паскале), и ответы сверяются с тем, что вышло в игре.
+    Во второй части те же два действия решают другую задачу: сто тридцать минут — это два часа и десять
+    минут. Рисунок съёмки — листинг, табло, ярлыки с числом, подписи под полом и облачко счёта у Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Как разложить яблоки поровну?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ТРИ КОРЗИНЫ", "И ДВА ЛИШНИХ!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    TIM_X, KIR_X = 360, 363              # Тим слева, Кир — между сундуком и первой корзиной
+    SOURCE = 362                         # сундук с яблоками
+    BASKETS = (364, 366, 368, 370)       # сундуки-корзины стоят через клетку; четвёртая останется пустой
+    APPLES, SIZE = 17, 5                 # сколько яблок и по сколько в корзину
+    MINUTES, HOUR = 130, 60              # вторая задача: сколько часов и минут в ста тридцати минутах
+    SHARE = ["k := {} div {};", "r := {} mod {};"]
+    CLOCK = ["h := {} div {};", "m := {} mod {};"]
+    # count — табло счёта ходок; code — листинг из двух строк (в широком кадре вдвое крупнее обычного,
+    # в вертикальном — в полтора раза: иначе он шире кадра), memory — табло ответов: правее листинга,
+    # в вертикальном кадре — под ним.
+    WIDE = {"count": (362.75, 35.3), "code": (356.0, 32.8), "scale": 2, "memory": (368.3, 34.2)}
+    TALL = {"count": (362.75, 33.0), "code": (361.45, 30.0), "scale": 1.5, "memory": (363.25, 34.3)}
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, у меня семнадцать яблок. Как их разложить?"),
+        "t01": ("t", "Клади по пять в корзину — и считай корзины!"),
+        "n01": ("n", "Пять яблок — в первую корзину: осталось двенадцать. Ещё пять — во вторую: осталось семь. "
+                     "Ещё пять — в третью. А двух яблок на четвёртую корзину не хватит."),
+        "k02": ("k", "Три полные корзины — и два яблока лишние!"),
+        "n02": ("n", "У деления нацело два ответа. Сколько раз пять помещается в семнадцати? Три раза — "
+                     "это частное. А два яблока остались — это остаток."),
+        "k03": ("k", "А сто тридцать минут — это сколько часов?"),
+        "n03": ("n", "В часе шестьдесят минут. Сколько раз шестьдесят помещается в ста тридцати? Два раза — "
+                     "это два часа. А в остатке — десять минут."),
+        "t02": ("t", "Те же два действия!"),
+        "n04": ("n", "Запомни. Деление нацело отвечает, сколько раз одно число помещается в другом. Остаток — "
+                     "это то, что не поместилось. В программах их записывают словами div и mod."),
+    }
+    TTS_TEXT = {   # слова Паскаля в кадре стоят латиницей, а голос читает их по-русски
+        "n04": "Запомни. Деление нацело отвечает, сколько раз одно число помещается в другом. Остаток — "
+               "это то, что не поместилось. В программах их записывают словами «див» и «мод».",
+    }
+    CUT = [("старт", 0, "три", 0, {"hold": 2.5}), ("три", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Семнадцать яблок"), ("три", "Три корзины и два лишних"),
+                ("деление", "Частное и остаток"), ("время", "Минуты и часы"), ("вывод", "Что запомнить")]
+    HOOK = ("третья", -9, 150)           # третья ходка: в сундуке осталось два яблока — на корзину не хватает
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n04", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("сколько раз", "badge:3", "17 DIV 5 — ТРИ РАЗА", "", 0, (255, 255, 255)),
+            ("Остаток", "badge:2", "17 MOD 5 — ДВА ЛИШНИХ", "", 0, (255, 255, 255)),
+            ("записывают", "badge::=", "В ПРОГРАММЕ — DIV И MOD", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ТРИ КОРЗИНЫ", "И ДВА ЛИШНИХ!"],
+        # У верха широкого кадра стоит табло счёта: подпись крючка в одну строку помещается над ним.
+        "hook_text_wide": ["ТРИ КОРЗИНЫ И ДВА ЛИШНИХ!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Два яблока лишние! Куда их девать?",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ДЕЛИМ С ОСТАТКОМ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, что такое деление нацело и остаток. Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Превью — сундуки с яблоками крупно, ниже табло: три корзины по пять и два яблока в сундуке.
+        "thumbs": {"a": ["ТРИ КОРЗИНЫ", "И ДВА ЛИШНИХ!"], "b": ["СЕМНАДЦАТЬ", "НА ПЯТЬ НЕ ДЕЛИТСЯ?"],
+                   "sticker": "17 : 5 = 3 (ост. 2)", "sticker_a": (0.5, 0.42), "sticker_b": (0.5, 0.42),
+                   "sticker_shorts": (0.5, 0.55), "lines_y_a": 0.1, "lines_y_b": 0.1, "lines_y_shorts": 0.12},
+        "thumb_a_at": ("три", -0.3), "thumb_a_crop": (662, 495, 1.6),
+        "thumb_b_at": ("старт", 1.0), "thumb_b_crop": (662, 495, 1.6),
+        "yt_title": "Как разложить яблоки поровну? Деление нацело и остаток | Мур-Глитч",
+        "yt_alt": ["Три корзины и два лишних! Что такое div и mod",
+                   "Сколько часов в ста тридцати минутах? Деление нацело и остаток"],
+        "yt_about": [
+            "У деления нацело два ответа: сколько раз одно число помещается в другом и что осталось. Котики "
+            "в игре «Мур-Глитч» раскладывают семнадцать яблок по корзинам на пять штук: выходит три полные "
+            "корзины и два яблока в остатке. В программах эти действия записывают словами div и mod — "
+            "и те же два действия превращают сто тридцать минут в два часа и десять минут.",
+            "Яблоки в ролике настоящие: сколько их лежит в сундуке и в корзинах, мы читаем из игры после "
+            "каждой ходки. Раскладывает яблоки из сундука в сундук режиссёр — в миг, когда Кир подошёл. "
+            "Листинг, табло и подписи мы нарисовали.",
+        ],
+        "yt_remember": ["деление нацело отвечает, сколько раз одно число помещается в другом;",
+                        "остаток — то, что не поместилось;",
+                        "в программах их записывают словами div и mod;",
+                        "так минуты переводят в часы: делят нацело на шестьдесят."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "деление нацело", "остаток",
+                    "div mod", "деление с остатком", "часы и минуты", "линейный алгоритм",
+                    "программирование для детей", "как думает компьютер", "научпоп для детей", "почемучка",
+                    "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #алгоритм",
+        "yt_home": "Попробуй дома: найди остаток от деления числа 352 на десять. А числа 2026? Что это "
+                   "за цифра в записи числа?",
+        "yt_shorts": "Три корзины и два лишних! Деление нацело и остаток",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        SOURCE, baskets, size = cls.SOURCE, list(cls.BASKETS), cls.SIZE
+        apple = I["APPLE"]
+        gold, sky = "#FFD86E", "#8CEBFF"
+        rect = [SOURCE, G, baskets[-1], G]
+        scene = {"left": None, "held": [], "memory": {}, "lines": []}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Счёт в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def think(text, **setup):
+            """Новое облачко Тима — после короткой паузы без облачка: смена текста на месте в кадре почти не видна."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}, {"setup": dict(setup, **calc(text)), "dur": 0}])
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        def counted(ack):
+            """Яблоки в сундуке и в корзинах — из ответа на mprobe."""
+            def held(x):
+                return int((probed(ack, (x, G), "items") or {}).get(str(apple), 0))
+
+            scene["left"], scene["held"] = held(SOURCE), [held(x) for x in baskets]
+            return scene["left"], scene["held"]
+
+        def full():
+            """Сколько корзин полны."""
+            return sum(1 for count in scene["held"] if count == size)
+
+        def labels():
+            """Ярлыки с числом яблок над сундуками и подписи под полом."""
+            tags = [{"at": [SOURCE + 0.5, G], "items": [apple], "count": scene["left"]}]
+            tags += [{"at": [x + 0.5, G], "items": [apple], "count": count} for x, count in zip(baskets, scene["held"])]
+            tags += [{"at": [SOURCE + 0.5, 42.75], "text": "яблоки", "color": gold}]
+            tags += [{"at": [x + 0.5, 42.75], "text": str(index + 1), "color": sky} for index, x in enumerate(baskets)]
+            return {"tags": tags}
+
+        def moved(setup):
+            """Режиссёр перекладывает яблоки, и тем же батчем числа читаются из игры; ярлыки и табло — по ним."""
+            ack = tim.act([{"setup": setup, "dur": 0}, {"wait": 0.05}, {"setup": {"mprobe": rect}, "dur": 0},
+                           {"wait": 0.05}])
+            counted(ack)
+            act(dict(labels(), board=[{"id": "c", "set": [[0, 0, str(scene["left"])], [0, 1, str(full())]]}]))
+
+        def trip(index):
+            """Ходка: Кир берёт из сундука пять яблок и несёт в корзину index. Хватит ли на корзину, решает
+            число яблок в сундуке — оно прочитано из игры."""
+            if scene["left"] < size:
+                raise RuntimeError(f"в сундуке {scene['left']} яблок — на корзину не хватает")
+            kir.soft([{"goto": [SOURCE, G], "max": 6}])
+            moved({"unstock": [[SOURCE, G, apple, size]], "give": [[KIR, apple, size]]})
+            kir.soft([{"select": apple}, {"goto": [baskets[index], G], "max": 6}])
+            S.note("ходка", index + 1, "в лапах у Кира", EP.inv_count(kir, apple), "в сундуке", scene["left"])
+            moved({"clear_inv": KIR, "stock": [[baskets[index], G, apple, size]]})
+
+        def parsed(line):
+            """Строка листинга «имя := выражение;»: имя, выражение и оно же с числами из памяти вместо имён."""
+            name, expression = [part.strip() for part in line.rstrip(";").split(":=")]
+            shown = " ".join(str(scene["memory"].get(token, token)) for token in expression.split())
+            return name, expression, shown
+
+        def run_line(line, note=None):
+            """Строка листинга выполняется над памятью; div и mod — как в Паскале. Возвращает имя, значение
+            и запись счёта для облачка."""
+            name, expression, shown = parsed(line)
+            code = expression.replace("div", "//").replace("mod", "%")
+            value = eval(code, {"__builtins__": {}}, dict(scene["memory"]))
+            scene["memory"][name] = value
+            if shown == str(value):
+                return name, value, f"кладём в {name} число {value}"
+            return name, value, f"{shown} = {value} — {note or 'это ' + name}"
+
+        if (cls.APPLES, cls.SIZE, cls.MINUTES, cls.HOUR) != (17, 5, 130, 60):
+            raise RuntimeError("числа не те, что в репликах")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        stands = [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(cls.KIR_X)]
+        tim.act([{"setup": {"teleport": stands, "clear_inv": True}}, {"wait": 0.3},
+                 {"setup": {"build": [[x, G, "Chest"] for x in [SOURCE] + baskets]}}, {"wait": 0.2},
+                 {"setup": {"stock": [[SOURCE, G, apple, cls.APPLES]]}}, {"wait": 0.4}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        counted(tim.act([{"setup": {"mprobe": rect}, "dur": 0}, {"wait": 0.05}]))
+        S.note("старт: яблок в сундуке", scene["left"], "в корзинах", scene["held"])
+        if (scene["left"], scene["held"]) != (cls.APPLES, [0] * len(baskets)):
+            raise RuntimeError(f"в сундуке {scene['left']} яблок, в корзинах {scene['held']}")
+        act(labels())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Семнадцать яблок по пять в корзину: три ходки, и на четвёртую корзину не хватает.
+        S.say(tim, "k01", pause=0.3)
+        key = "t01"
+        tally = {"board": [{"id": "c", "at": list(spot["count"]), "cell": [44, 12],
+                            "title": f"{cls.APPLES} яблок по {size}", "head": ["в сундуке", "корзин"],
+                            "cells": [[str(scene["left"]), str(full())]], "tone": "screen"}]}
+        speak(key, [(at_phrase(S, key, "считай", -0.2), lambda: act(tally))])
+        key = "n01"
+
+        def verdict():
+            """На четвёртую корзину не хватает: в сундуке яблок меньше, чем нужно на корзину."""
+            left = scene["left"]
+            if left >= size or full() != len(baskets) - 1:
+                raise RuntimeError(f"в сундуке {left} яблок, полных корзин {full()}")
+            kir.soft([{"goto": [SOURCE + 1, G], "max": 6}, {"face": -1}])
+            act(dict(calc(f"{left} меньше {size} — не хватает"), board=[{"id": "c", "mark": [[0, 0]]}]))
+
+        speak(key, [(0.1, lambda: trip(0)),
+                    (at_phrase(S, key, "Ещё пять — во вторую", -0.3), lambda: trip(1)),
+                    (at_phrase(S, key, "Ещё пять — в третью", -0.3), lambda: (marked("третья"), trip(2))),
+                    (at_phrase(S, key, "А двух", -0.2), verdict)], pause=0.2)
+        S.note("разложили: в сундуке", scene["left"], "в корзинах", scene["held"], "полных", full())
+        if (scene["left"], scene["held"]) != (2, [5, 5, 5, 0]):
+            raise RuntimeError(f"в сундуке {scene['left']}, в корзинах {scene['held']}, а в репликах два и три по пять")
+        tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.9}])
+        marked("три")                              # за треть секунды до метки — кадр превью: облачков нет
+        S.say(tim, "k02", pause=0.3)
+
+        # 2. Два ответа деления: частное и остаток. Строки листинга считает режиссёр и сверяет с игрой.
+        marked("деление")
+        key = "n02"
+
+        def memory(title, head):
+            """Табло ответов: слева — сколько раз поместилось, справа — что осталось."""
+            return {"id": "m", "at": list(spot["memory"]), "cell": [36, 12], "title": title, "head": head,
+                    "cells": [["", ""]], "tone": "screen"}
+
+        def opened():
+            """Табло счёта уходит; встают листинг из двух строк и табло ответов."""
+            listing = {"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": spot["scale"], "cols": 16,
+                       "lines": scene["lines"], "line": 0}
+            boards = [{"id": "c", "remove": True}, memory(f"{cls.APPLES} : {size}", ["частное", "остаток"])]
+            act({"code": [listing], "board": boards})
+
+        def asked(number, text):
+            """Вопрос строки number: полоса встаёт на неё, в облачке Тима — что надо сосчитать."""
+            think(text, code=[{"id": "p", "line": number + 1}])
+
+        def answer(number, note, cells=()):
+            """Строка number листинга: ответ ложится в табло, а сундуки, о которых речь, подсвечены."""
+            _name, value, text = run_line(scene["lines"][number], note)
+            more = {"glow": [{"id": "x", "cells": [[x, G] for x in cells], "t": 0.5, "to": 0.9, "sec": 0.3,
+                              "pulse": True}]} if cells else {}
+            think(text, code=[{"id": "p", "line": number + 1}],
+                  board=[{"id": "m", "set": [[0, number, str(value)]]}], **more)
+            return value
+
+        got = {}
+        scene["lines"] = [line.format(cls.APPLES, size) for line in cls.SHARE]
+        filled = [x for x, count in zip(baskets, scene["held"]) if count]
+        often_at = max(1.2, at_phrase(S, key, "Сколько раз", -0.3))
+        speak(key, [(0.2, opened),
+                    (often_at, lambda: asked(0, f"сколько раз {size} в {cls.APPLES}?")),
+                    (max(often_at + 1.6, at_phrase(S, key, "Три раза", -0.3)),
+                     lambda: got.update(k=answer(0, "частное", filled))),
+                    (at_phrase(S, key, "А два яблока", -0.3),
+                     lambda: got.update(r=answer(1, "остаток", [SOURCE])))], pause=0.5)
+        S.note("листинг", scene["lines"], "ответы", got, "в игре: корзин", full(), "в сундуке", scene["left"])
+        if (got.get("k"), got.get("r")) != (full(), scene["left"]):
+            raise RuntimeError(f"по листингу {got}, а в игре корзин {full()} и в сундуке {scene['left']}")
+        tim.act([{"setup": dict(calc(""), glow=False), "dur": 0}, {"wait": 0.3}])
+
+        # 3. Те же два действия — другая задача: сто тридцать минут — это сколько часов и минут.
+        marked("время")
+        S.say(tim, "k03", pause=0.3)
+        scene["memory"] = {}
+        scene["lines"] = [line.format(cls.MINUTES, cls.HOUR) for line in cls.CLOCK]
+        key = "n03"
+
+        def reopened():
+            """В листинге — те же два действия с другими числами; табло ответов — часы и минуты."""
+            act({"code": [{"id": "p", "lines": scene["lines"], "line": 0}],
+                 "board": [memory(f"{cls.MINUTES} минут", ["часы", "минуты"])]})
+
+        often_at = max(1.5, at_phrase(S, key, "Сколько раз", -0.3))
+        speak(key, [(0.2, reopened),
+                    (often_at, lambda: asked(0, f"сколько раз {cls.HOUR} в {cls.MINUTES}?")),
+                    (max(often_at + 1.6, at_phrase(S, key, "Два раза", -0.3)),
+                     lambda: got.update(h=answer(0, "часы"))),
+                    (at_phrase(S, key, "А в остатке", -0.3), lambda: got.update(m=answer(1, "минуты")))],
+              pause=0.5)
+        S.note("листинг", scene["lines"], "ответы", {name: got.get(name) for name in "hm"})
+        if (got.get("h"), got.get("m")) != (2, 10) or got["h"] * cls.HOUR + got["m"] != cls.MINUTES:
+            raise RuntimeError(f"по листингу {got}, а в реплике два часа и десять минут")
+        tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}])
+        S.say(tim, "t02", pause=0.3)
+
+        # 4. Вывод.
+        marked("вывод")
+        act({"code": [{"id": "p", "line": 0}]})
+        S.say(tim, "n04", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i30"] = I30
