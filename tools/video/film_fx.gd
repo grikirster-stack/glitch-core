@@ -52,6 +52,9 @@ var venns: Dictionary[String, VennFigure] = {}
 ## Листинг программы (#611): текст в ровной сетке, полоса на выполняемой строке и «экран» с выводом.
 ## Игра программ не исполняет: строку, значения и печать ведёт режиссёр.
 var codes: Dictionary[String, CodeListing] = {}
+## Блок-схемы (#612): блоки по видам, стрелки под прямым углом, огонёк шага идёт от блока к блоку.
+## Игра алгоритмов не исполняет: какой блок горит и куда идёт огонёк, ведёт режиссёр.
+var flows: Dictionary[String, FlowChart] = {}
 var _glyph_w: Dictionary = {}  # ширина знака съёмочного шрифта по размеру: её спрашивает сетка листинга
 ## Свой WorldFX вне дерева: он хранит и старит только съёмочные дуги.
 ## Их рисует film_fx своей пиксельной кистью на материале свечения.
@@ -508,6 +511,36 @@ func codes_state() -> Dictionary:
 	return out
 
 
+## Блок-схемы (#612): список {id, at: [x, y], nodes, links, active, walk, speed, pause, grow, panel} или false —
+## убрать все. Запись с тем же id меняет схему, а не создаёт вторую; {"id": …, "remove": true} убирает одну,
+## не трогая остальные.
+func set_flows(list) -> void:
+	if (list is bool and not list) or (list is Array and list.is_empty()):
+		flows.clear()
+		return
+	if not list is Array:
+		return
+	for entry in list:
+		if not entry is Dictionary:
+			continue
+		var id := String(entry.get("id", "flow"))
+		if bool(entry.get("remove", false)):
+			flows.erase(id)
+			continue
+		var chart: FlowChart = flows.get(id)
+		if chart == null:
+			chart = FlowChart.new()
+			flows[id] = chart
+		chart.configure(entry)
+
+
+func flows_state() -> Dictionary:
+	var out := {}
+	for id in flows:
+		out[id] = flows[id].state()
+	return out
+
+
 ## Круги множеств (#613): список {id, at: [x, y], r, gap, n, circles: [[x, y, r], …], show, mode, regions, labels,
 ## title, font, colors, fill, alpha, dim, box: [x0, y0, x1, y1], frame, draw, fade} или false — убрать все. Запись с тем же id меняет
 ## фигуру, а не создаёт вторую; {"id": …, "remove": true} убирает одну, не трогая остальные.
@@ -650,6 +683,8 @@ func _physics_process(delta: float) -> void:
 		venns[id].advance(delta)
 	for id in codes:
 		codes[id].advance(delta)
+	for id in flows:
+		flows[id].advance(delta)
 
 
 func set_sprites(list) -> void:
@@ -952,6 +987,8 @@ func _draw() -> void:
 		_draw_board(font, boards[id])
 	for id in codes:
 		_draw_code(font, codes[id])
+	for id in flows:
+		_draw_flow(font, flows[id])
 	for id in gauges:
 		_draw_gauge(font, gauges[id])
 	for b in bubbles:
@@ -1147,6 +1184,115 @@ func _draw_code(font: Font, c: CodeListing) -> void:
 		var column: int = 0 if last < 0 else mini(int(floorf(c.typed)), wide - 1)
 		draw_rect(Rect2(corner.x + pad.x + column * cell.x, corner.y + pad.y + zoom + maxi(last, 0) * cell.y,
 				cell.x - zoom, cell.y - 2.0 * zoom), Color(glow, appear))
+
+
+## Блок-схема (#612): тёмная панель, блоки по видам — овал, прямоугольник, параллелограмм, ромб, — стрелки
+## под прямым углом и подписи у их начала. Горящий блок — жёлтый; огонёк шага — яркая точка на стрелке.
+func _draw_flow(font: Font, f: FlowChart) -> void:
+	if f.nodes.is_empty():
+		return
+	var origin: Vector2 = (f.at - global_position).round()
+	var appear: float = clampf(f.elapsed / 0.25, 0.0, 1.0)
+	var shown: float = f.shown()
+	var accent: Color = Color("#FFD86E")
+	var wire: Color = Color("#9DB2D6")
+	var body: Color = Color("#2B3850")
+	var ink: Color = Color("#DDF5E4")
+	var cv := PixelCanvas.live(self)
+	if f.panel:
+		var box: Rect2 = f.bounds().grow(6.0)
+		draw_rect(Rect2(origin + box.position - Vector2.ONE, box.size + Vector2(2.0, 2.0)), Color(C_EDGE, appear))
+		draw_rect(Rect2(origin + box.position, box.size), Color(Color("#1B2330"), appear))
+	# Блоки проявляются по порядку; стрелка видна, когда видны оба её блока.
+	var alpha: Array[float] = []
+	for i in f.nodes.size():
+		alpha.append(appear * clampf(shown - float(i), 0.0, 1.0))
+	for link in f.links:
+		var a: float = minf(alpha[f.index(String(link["from"]))], alpha[f.index(String(link["to"]))])
+		if a <= 0.0:
+			continue
+		var path := PackedVector2Array()
+		for p in (link["pts"] as PackedVector2Array):
+			path.append(origin + p)
+		cv.draw_polyline(path, Color(wire, a), 1.0)
+		var tip: Vector2 = path[-1]
+		var dir: Vector2 = (tip - path[-2]).normalized()
+		var wing: Vector2 = dir.orthogonal() * 3.0
+		cv.draw_colored_polygon(PackedVector2Array([tip, tip - dir * 5.0 + wing, tip - dir * 5.0 - wing]), Color(wire, a))
+	for i in f.nodes.size():
+		var a: float = alpha[i]
+		if a <= 0.0:
+			continue
+		var node: Dictionary = f.nodes[i]
+		var mid: Vector2 = origin + (node["mid"] as Vector2)
+		var size: Vector2 = node["size"]
+		var kind: String = String(node["kind"])
+		var lit: bool = String(node["id"]) == f.active
+		var fill: Color = body
+		var edge: Color = wire
+		var pen: Color = ink
+		if lit:
+			fill = accent.lerp(Color.WHITE, 0.3 * (0.5 + 0.5 * sin(f.elapsed * 7.0)))
+			edge = Color("#FFF6D8")
+			pen = C_INK
+		var shape: PackedVector2Array = _flow_shape(kind, mid, size * 0.5)
+		cv.draw_colored_polygon(shape, Color(fill, a))
+		shape.append(shape[0])
+		cv.draw_polyline(shape, Color(edge, a), 1.0)
+		var lines: Array = node["lines"]
+		var room: float = size.x * 0.66 if kind == "if" else size.x - 6.0
+		for k in lines.size():
+			_fit_text(font, Vector2(mid.x, mid.y + (k - (lines.size() - 1) * 0.5) * FlowChart.ROW), String(lines[k]),
+					TAG_SIZE, room, Color(pen, a))
+	# Подписи стрелок — поверх блоков, вплотную к началу стрелки: над горизонтальной, справа от вертикальной.
+	# «Да» — зелёная, «нет» — красная. На панели подпись без плашки: так она встаёт и у короткой стрелки.
+	for link in f.links:
+		var text: String = String(link["text"])
+		var a: float = minf(alpha[f.index(String(link["from"]))], alpha[f.index(String(link["to"]))])
+		if text == "" or a <= 0.0:
+			continue
+		var pts: PackedVector2Array = link["pts"]
+		var start: Vector2 = origin + pts[0]
+		var go: Vector2 = (pts[1] - pts[0]).normalized()
+		var wide: float = roundf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE).x)
+		var left: Vector2 = start + Vector2(3.0 if go.x >= 0.0 else -3.0 - wide, -3.0)
+		if absf(go.y) > 0.5:
+			left = start + Vector2(4.0, 8.0 if go.y > 0.0 else -3.0)
+		var tint: Color = Color("#FFE6A8")
+		if text.to_lower() == "да":
+			tint = Color("#8EE07A")
+		elif text.to_lower() == "нет":
+			tint = Color("#FF8A7A")
+		if f.panel:
+			draw_string(font, left.round(), text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE, Color(tint, a))
+		else:
+			_plate(font, left + Vector2(wide * 0.5, 0.0), text, tint, a)
+	if f.moving():
+		var spot: Vector2 = (origin + f.light()).round()
+		draw_rect(Rect2(spot - Vector2(3.0, 3.0), Vector2(7.0, 7.0)), Color(accent, 0.35 * appear))
+		draw_rect(Rect2(spot - Vector2(2.0, 2.0), Vector2(5.0, 5.0)), Color(accent, appear))
+		draw_rect(Rect2(spot - Vector2.ONE, Vector2(3.0, 3.0)), Color(Color.WHITE, appear))
+
+
+## Контур блока схемы по часовой стрелке: mid — середина, half — половина размера. Ромб — развилка,
+## параллелограмм — ввод и вывод, овал со срезанными углами — начало и конец, прямоугольник — действие.
+func _flow_shape(kind: String, mid: Vector2, half: Vector2) -> PackedVector2Array:
+	var x0: float = mid.x - half.x
+	var x1: float = mid.x + half.x
+	var y0: float = mid.y - half.y
+	var y1: float = mid.y + half.y
+	match kind:
+		"if":
+			return PackedVector2Array([Vector2(mid.x, y0), Vector2(x1, mid.y), Vector2(mid.x, y1), Vector2(x0, mid.y)])
+		"io":
+			return PackedVector2Array([Vector2(x0 + FlowChart.LEAN, y0), Vector2(x1, y0), Vector2(x1 - FlowChart.LEAN, y1),
+					Vector2(x0, y1)])
+		"start", "end":
+			var cut: float = minf(4.0, half.y - 1.0)
+			return PackedVector2Array([Vector2(x0 + cut, y0), Vector2(x1 - cut, y0), Vector2(x1, y0 + cut),
+					Vector2(x1, y1 - cut), Vector2(x1 - cut, y1), Vector2(x0 + cut, y1), Vector2(x0, y1 - cut),
+					Vector2(x0, y0 + cut)])
+	return PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)])
 
 
 ## Ярлык с иконками предметов игры (те же, что в рюкзаке): at — середина нижнего края, текст — справа от иконок.
@@ -1953,6 +2099,322 @@ class CodeListing:
 				"typed": int(floorf(typed)), "inputs": marks, "cursor": cursor, "scale": scale,
 				"size": [((2.0 * CELL.x + 3.0 if nums else 0.0) + width() * CELL.x + 6.0) * scale,
 						(lines.size() * CELL.y + 4.0) * scale]}
+
+## Блок-схема: блоки стоят по клеткам, стрелки идут под прямым углом. Блок «под огоньком» горит, огонёк шага
+## идёт по стрелкам от блока к блоку. Схему игра не исполняет: шаги ведёт режиссёр. Часы — игровые секунды.
+class FlowChart:
+	const TILE := 16.0
+	const FONT := 7          # шрифт подписей — тот же, что у tags
+	const ROW := 8.0         # шаг строк текста в блоке, px
+	const LEAN := 4.0        # наклон боков параллелограмма, px
+	const KINDS := ["start", "end", "op", "io", "if"]
+	const SIDES := ["top", "bottom", "left", "right"]
+	var at := Vector2.ZERO               # точка, от которой отсчитаны середины блоков, px мира
+	var nodes: Array[Dictionary] = []    # {id, kind, lines, mid, size} — середина и размер в px от at
+	var links: Array[Dictionary] = []    # {from, to, text, out, in, pts, stroke} — ломаная в px от at
+	var specs: Array = []                # связи, как их задал режиссёр: по ним пути строятся заново
+	var active := ""
+	var walk: Array[String] = []
+	var step := 0            # блок прогулки, на котором огонёк стоит или из которого вышел
+	var along := 0.0         # сколько пройдено по стрелке к следующему блоку, px
+	var rest := 0.0          # сколько огоньку ещё стоять на блоке, с
+	var speed := 4.0         # клеток за секунду
+	var pause := 0.3
+	var grow := 0.0
+	var elapsed := 0.0
+	var panel := true
+
+	func index(id: String) -> int:
+		for i in nodes.size():
+			if String(nodes[i]["id"]) == id:
+				return i
+		return -1
+
+	## Сколько блоков уже проявилось; дробная часть — блок проявляется.
+	func shown() -> float:
+		if grow <= 0.0:
+			return float(nodes.size())
+		return float(nodes.size()) * clampf(elapsed / grow, 0.0, 1.0)
+
+	## Прогулка окончена (или её нет): огонёк стоит на последнем блоке.
+	func done() -> bool:
+		return walk.size() < 2 or step >= walk.size() - 1
+
+	## Огонёк в пути между блоками.
+	func moving() -> bool:
+		return not done() and rest <= 0.0 and along > 0.0
+
+	## Где огонёк шага в пути, px от at.
+	func light() -> Vector2:
+		var path: LineStroke = _path(walk[step], walk[step + 1])
+		return path.point_at(minf(along, path.length))
+
+	func advance(delta: float) -> void:
+		elapsed += delta
+		if done():
+			return
+		if rest > 0.0:
+			rest = maxf(0.0, rest - delta)
+			return
+		var path: LineStroke = _path(walk[step], walk[step + 1])
+		active = ""
+		along += speed * TILE * delta
+		if along >= path.length:
+			step += 1
+			along = 0.0
+			rest = pause
+			active = walk[step]
+
+	## Путь огонька от блока a к блоку b: стрелка между ними, а если её нет — прямая между серединами.
+	func _path(a: String, b: String) -> LineStroke:
+		for link in links:
+			if String(link["from"]) == a and String(link["to"]) == b:
+				return link["stroke"]
+		return LineStroke.new(PackedVector2Array([nodes[index(a)]["mid"], nodes[index(b)]["mid"]]))
+
+	func _linked(a: String, b: String) -> bool:
+		for link in links:
+			if String(link["from"]) == a and String(link["to"]) == b:
+				return true
+		return false
+
+	## Размер блока по тексту: ромбу нужно место под скосы, параллелограмму — под наклон. Размеры чётные:
+	## середина блока стоит на сетке пикселей.
+	static func _fit(kind: String, wide: float, count: int) -> Vector2:
+		var size := Vector2(maxf(wide + 10.0, 30.0), maxi(count, 1) * ROW + 6.0)
+		match kind:
+			"if":
+				size = Vector2(maxf(wide * 1.4 + 10.0, 40.0), size.y + 8.0)
+			"io":
+				size.x += 2.0 * LEAN
+			"start", "end":
+				size.x += 4.0
+		return Vector2(ceilf(size.x * 0.5) * 2.0, ceilf(size.y * 0.5) * 2.0)
+
+	## Точка на стороне блока, откуда выходит или куда входит стрелка.
+	static func _anchor(node: Dictionary, side: String) -> Vector2:
+		var mid: Vector2 = node["mid"]
+		var half: Vector2 = (node["size"] as Vector2) * 0.5
+		var lean: float = LEAN * 0.5 if String(node["kind"]) == "io" else 0.0   # бок параллелограмма наклонён
+		match side:
+			"top":
+				return mid - Vector2(0.0, half.y)
+			"bottom":
+				return mid + Vector2(0.0, half.y)
+			"left":
+				return mid - Vector2(half.x - lean, 0.0)
+		return mid + Vector2(half.x - lean, 0.0)
+
+	## Связь задана списком [откуда, куда, подпись, {out, in, via}] или словарём с теми же полями.
+	static func _spec(raw) -> Dictionary:
+		if raw is Dictionary:
+			return raw
+		var spec := {}
+		if raw is Array and raw.size() >= 2:
+			spec = {"from": String(raw[0]), "to": String(raw[1])}
+			if raw.size() >= 3 and raw[2] is String:
+				spec["text"] = raw[2]
+			if raw[-1] is Dictionary:
+				spec.merge(raw[-1])
+		return spec
+
+	## Ломаная под прямым углом: из стороны out через точки via в сторону into. Где соседние точки не лежат
+	## на одной прямой, ставится угол; последний отрезок входит в блок с нужной стороны.
+	static func _bend(from: Vector2, via: PackedVector2Array, to: Vector2, out: String,
+			into: String) -> PackedVector2Array:
+		var stops := PackedVector2Array([from])
+		stops.append_array(via)
+		stops.append(to)
+		var pts := PackedVector2Array([from])
+		var flat: bool = out == "left" or out == "right"      # следующий отрезок начнётся по горизонтали
+		for k in range(1, stops.size()):
+			var here: Vector2 = pts[-1]
+			var next: Vector2 = stops[k]
+			var end_flat: bool = not flat
+			if k == stops.size() - 1:
+				end_flat = into == "left" or into == "right"
+			if is_equal_approx(here.x, next.x) or is_equal_approx(here.y, next.y):
+				flat = is_equal_approx(here.x, next.x)
+			elif flat and not end_flat:
+				pts.append(Vector2(next.x, here.y))
+				flat = true
+			elif not flat and end_flat:
+				pts.append(Vector2(here.x, next.y))
+				flat = false
+			elif flat:
+				var middle: float = roundf((here.x + next.x) * 0.5)
+				pts.append(Vector2(middle, here.y))
+				pts.append(Vector2(middle, next.y))
+				flat = false
+			else:
+				var level: float = roundf((here.y + next.y) * 0.5)
+				pts.append(Vector2(here.x, level))
+				pts.append(Vector2(next.x, level))
+				flat = true
+			pts.append(next)
+		return pts
+
+	func _set_nodes(list: Array) -> void:
+		var font: Font = ThemeDB.fallback_font
+		nodes.clear()
+		for item in list:
+			if not item is Dictionary or nodes.size() >= 48:
+				continue
+			var kind := String(item.get("kind", "op"))
+			if not KINDS.has(kind):
+				kind = "op"
+			var lines: Array[String] = []
+			var wide := 0.0
+			for part in String(item.get("text", "")).split("\n"):
+				if lines.size() >= 3:
+					break
+				var line: String = part.strip_edges()
+				lines.append(line)
+				wide = maxf(wide, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x)
+			var size := _fit(kind, wide, lines.size())
+			var box = item.get("size")
+			if box is Array and box.size() == 2:
+				size = Vector2(clampf(roundf(float(box[0]) * TILE * 0.5) * 2.0, 12.0, 320.0),
+						clampf(roundf(float(box[1]) * TILE * 0.5) * 2.0, 10.0, 160.0))
+			var mid := Vector2.ZERO
+			var spot = item.get("at")
+			if spot is Array and spot.size() == 2:
+				mid = Vector2(float(spot[0]) * TILE, float(spot[1]) * TILE).round()
+			nodes.append({"id": String(item.get("id", str(nodes.size()))), "kind": kind, "lines": lines, "mid": mid,
+					"size": size})
+
+	func _set_links() -> void:
+		links.clear()
+		for raw in specs:
+			var spec := _spec(raw)
+			var first := String(spec.get("from", ""))
+			var second := String(spec.get("to", ""))
+			var i := index(first)
+			var j := index(second)
+			if i < 0 or j < 0 or i == j:
+				continue
+			var a: Dictionary = nodes[i]
+			var b: Dictionary = nodes[j]
+			var d: Vector2 = (b["mid"] as Vector2) - (a["mid"] as Vector2)
+			var out := String(spec.get("out", ""))
+			var into := String(spec.get("in", ""))
+			var via := PackedVector2Array()
+			if spec.get("via") is Array:
+				for xy in spec["via"]:
+					if xy is Array and xy.size() == 2:
+						via.append((Vector2(float(xy[0]), float(xy[1])) * TILE).round())
+			# Обратная стрелка по той же прямой легла бы на прямую: она обходит блоки сверху или слева.
+			if out == "" and into == "" and via.is_empty() and _linked(second, first):
+				if absf(d.y) <= 1.0:
+					var lift: float = minf(_anchor(a, "top").y, _anchor(b, "top").y) - 10.0
+					out = "top"
+					into = "top"
+					via = PackedVector2Array([Vector2((a["mid"] as Vector2).x, lift), Vector2((b["mid"] as Vector2).x, lift)])
+				elif absf(d.x) <= 1.0:
+					var edge: float = minf(_anchor(a, "left").x, _anchor(b, "left").x) - 10.0
+					out = "left"
+					into = "left"
+					via = PackedVector2Array([Vector2(edge, (a["mid"] as Vector2).y), Vector2(edge, (b["mid"] as Vector2).y)])
+			if not SIDES.has(out):
+				if absf(d.x) <= 1.0:
+					out = "bottom" if d.y > 0.0 else "top"
+				else:
+					out = "right" if d.x > 0.0 else "left"
+			if not SIDES.has(into):
+				if absf(d.y) <= 1.0:
+					into = "left" if d.x > 0.0 else "right"
+				else:
+					into = "top" if d.y > 0.0 else "bottom"
+			var pts := _bend(_anchor(a, out), via, _anchor(b, into), out, into)
+			links.append({"from": first, "to": second, "text": String(spec.get("text", "")), "out": out, "in": into,
+					"pts": pts, "stroke": LineStroke.new(pts)})
+
+	func _start_walk(value) -> void:
+		walk.clear()
+		step = 0
+		along = 0.0
+		rest = pause
+		if value is Array:
+			for item in value:
+				if index(String(item)) >= 0:
+					walk.append(String(item))
+		active = walk[0] if not walk.is_empty() else ""
+
+	func configure(e: Dictionary) -> void:
+		var spot = e.get("at")
+		if spot is Array and spot.size() == 2:
+			at = Vector2(float(spot[0]) * TILE, float(spot[1]) * TILE).round()
+		if e.has("panel"):
+			panel = bool(e["panel"])
+		if e.has("speed"):
+			speed = clampf(float(e["speed"]), 0.5, 40.0)
+		if e.has("pause"):
+			pause = clampf(float(e["pause"]), 0.0, 5.0)
+		var rebuilt := false
+		if e.get("nodes") is Array:
+			_set_nodes(e["nodes"])
+			rebuilt = true
+		if e.get("links") is Array:
+			specs = (e["links"] as Array).duplicate(true)
+			rebuilt = true
+		if rebuilt:
+			_set_links()
+			# Блоки сменились: прогулка по прежним блокам не имеет смысла.
+			walk.clear()
+			step = 0
+			along = 0.0
+			rest = 0.0
+			if index(active) < 0:
+				active = ""
+		if e.has("grow"):
+			grow = maxf(0.0, float(e["grow"]))
+			elapsed = 0.0
+		if e.has("walk"):
+			_start_walk(e["walk"])
+		elif e.has("active"):
+			walk.clear()
+			step = 0
+			along = 0.0
+			rest = 0.0
+			var wanted := String(e["active"]) if e["active"] is String else ""
+			active = wanted if index(wanted) >= 0 else ""
+
+	## Прямоугольник схемы в px от at: блоки и стрелки.
+	func bounds() -> Rect2:
+		if nodes.is_empty():
+			return Rect2()
+		var box := Rect2((nodes[0]["mid"] as Vector2) - (nodes[0]["size"] as Vector2) * 0.5, nodes[0]["size"])
+		for node in nodes:
+			box = box.merge(Rect2((node["mid"] as Vector2) - (node["size"] as Vector2) * 0.5, node["size"]))
+		for link in links:
+			for p in (link["pts"] as PackedVector2Array):
+				box = box.expand(p)
+		return box
+
+	func state() -> Dictionary:
+		var blocks: Array = []
+		for node in nodes:
+			var mid: Vector2 = node["mid"]
+			var size: Vector2 = node["size"]
+			blocks.append({"id": node["id"], "kind": node["kind"], "text": "\n".join(PackedStringArray(node["lines"])),
+					"at": [snappedf(mid.x / TILE, 0.01), snappedf(mid.y / TILE, 0.01)], "size": [size.x, size.y]})
+		var arrows: Array = []
+		for link in links:
+			var pts: Array = []
+			for p in (link["pts"] as PackedVector2Array):
+				pts.append([snappedf(p.x / TILE, 0.01), snappedf(p.y / TILE, 0.01)])
+			arrows.append({"from": link["from"], "to": link["to"], "text": link["text"], "out": link["out"],
+					"in": link["in"], "pts": pts})
+		var box := bounds()
+		var out := {"at": [snappedf(at.x / TILE, 0.01), snappedf(at.y / TILE, 0.01)], "nodes": blocks, "links": arrows,
+				"active": active, "walk": walk.duplicate(), "step": step, "done": done(), "moving": moving(),
+				"shown": snappedf(shown(), 0.01), "panel": panel,
+				"rect": [at.x + box.position.x, at.y + box.position.y, at.x + box.end.x, at.y + box.end.y]}
+		if moving():
+			var spot := light()
+			out["light"] = [snappedf(spot.x / TILE, 0.01), snappedf(spot.y / TILE, 0.01)]
+		return out
+
 
 
 ## Круги множеств: один, два или три круга. Область — часть рисунка, лежащая ровно в данных кругах:
