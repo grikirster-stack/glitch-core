@@ -11364,3 +11364,402 @@ class I46:
 
 
 EP.EPISODES["i46"] = I46
+
+
+# ------------------------------------------------------------------ I47. ВЛОЖЕННЫЕ РАЗВИЛКИ
+class I47:
+    """Что делать, если дорог больше двух: одна развилка внутри другой. «Термометр котиков» — линейка под полом
+    от минус трёх до трёх: слева от нуля пол снежный, справа — песок. Программа читает, на какой клетке стоит
+    Кир, и отвечает: «мороз», «ноль» или «тепло» — три ответа, значит, две развилки, вторая стоит в ветке else
+    первой. Блок-схема с двумя ромбами: огонёк шага идёт по стрелкам «да» и «нет». Вторая запись — три проверки
+    подряд: ответ тот же, но проверок всегда три. Третья — программа Кира: else стоит под первым if, а относится
+    к ближайшему — и в мороз программа отвечает «тепло». Клетку Кира и пол под ним режиссёр читает из игры
+    (снег и песок — тайлы карты), ответ считается по клетке. Рисунок съёмки — листинг, блок-схема, экран,
+    подписи и облачко проверки у Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Что делать, если дорог больше двух?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ТРИ ДОРОГИ —", "ДВЕ РАЗВИЛКИ!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # zero — клетка нуля линейки: отметка t стоит в клетке zero + t. Листинг — слева вверху, экран под ним —
+    # в одну строку. Блок-схема вытянута в ряд: в широком кадре она справа от листинга, в вертикальном — над ним.
+    # flow — середина первого ромба.
+    WIDE = {"tim": 359, "zero": 365, "code": (356.0, 32.3), "flow": (365.9, 33.4)}
+    TALL = {"tim": 360.5, "zero": 365, "code": (360.0, 32.8), "flow": (362.2, 29.6)}
+    SPAN = 3                             # линейка — от минус трёх до трёх
+    START = -3                           # где Кир стоит в начале: рядом с Тимом
+    STANDS = (-2, 3, 0, -2)              # мороз, тепло, ноль — и снова мороз, для программы Кира
+    NESTED = ["readln(t);", "if t < 0", "  then write('мороз')", "  else if t = 0", "    then write('ноль')",
+              "    else write('тепло')"]
+    THREE = ["readln(t);", "if t < 0 then write('мороз');", "if t = 0 then write('ноль');",
+             "if t > 0 then write('тепло')"]
+    KIRS = ["readln(t);", "if t <= 0 then", "  if t = 0", "    then write('ноль')", "else write('тепло')"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, у развилки две дороги. А у термометра три ответа!"),
+        "t01": ("t", "Значит, развилок будет две — одна внутри другой. Встань на минус два!"),
+        "n01": ("n", "Первая развилка спрашивает: температура меньше нуля? Если да — ответ «мороз». Если нет — "
+                     "в ветке «else» стоит вторая развилка: ноль это или тепло."),
+        "n02": ("n", "Кир на минус двух: меньше нуля — да. Ответ «мороз», вторая развилка не понадобилась."),
+        "k02": ("k", "А если не то и не другое?"),
+        "n03": ("n", "Плюс три. Меньше нуля — нет. Равно нулю — тоже нет. Остаётся третья дорога — «тепло»."),
+        "n04": ("n", "То же можно записать тремя проверками подряд. Кир встал на ноль: ответ верный, "
+                     "но проверок всегда три."),
+        "k03": ("k", "А я напишу по-своему!"),
+        "t02": ("t", "Проверь её на морозе!"),
+        "k04": ("k", "Тепло?! Тут же мороз!"),
+        "n05": ("n", "Кир писал «else» для первого «if». Но «else» всегда относится к ближайшему «if» — "
+                     "здесь ко второму. Минус два меньше нуля, но не ноль — вот и вышло «тепло»."),
+        "n06": ("n", "Запомни. Когда дорог больше двух, одну развилку вкладывают в другую. Слово «else» "
+                     "относится к ближайшему «if». А одну и ту же задачу можно записать по-разному."),
+    }
+    TTS_TEXT = {   # слова Паскаля в кадре стоят латиницей, а голос читает их по-русски
+        "n01": "Первая развилка спрашивает: температура меньше нуля? Если да — ответ «мороз». Если нет — "
+               "в ветке «элс» стоит вторая развилка: ноль это или тепло.",
+        "n05": "Кир писал «элс» для первого «иф». Но «элс» всегда относится к ближайшему «иф» — "
+               "здесь ко второму. Минус два меньше нуля, но не ноль — вот и вышло «тепло».",
+        "n06": "Запомни. Когда дорог больше двух, одну развилку вкладывают в другую. Слово «элс» "
+               "относится к ближайшему «иф». А одну и ту же задачу можно записать по-разному.",
+    }
+    CUT = [("старт", 0, "вложенные", 0, {"hold": 2.5}), ("вложенные", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Три ответа"), ("вложенные", "Развилка в развилке"), ("другое", "Не то и не другое"),
+                ("подряд", "Три проверки подряд"), ("своя", "Чьё это else?"), ("вывод", "Что запомнить")]
+    HOOK = ("мороз", -3, 150)            # Кир встаёт на минус два, а его программа отвечает «тепло»
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("вкладывают", "badge:2", "ТРИ ДОРОГИ — ДВЕ РАЗВИЛКИ", "", 0, (255, 255, 255)),
+            ("относится", "badge:!", "ELSE — К БЛИЖАЙШЕМУ IF", "", 0, (255, 216, 110)),
+            ("одну и ту же", "badge:=", "ЗАПИСАТЬ МОЖНО ПО-РАЗНОМУ", "", 0, (255, 255, 255))]}),
+    ]
+    PACK = {
+        "hook_text": ["«ТЕПЛО» —", "В МОРОЗ?!"],
+        # У верха широкого кадра — листинг и экран: подпись крючка в одну строку стоит под ними, над облачками.
+        "hook_text_wide": ["«ТЕПЛО» — В МОРОЗ?!"],
+        "hook_text_y": 0.425,
+        "hook_say": "Тепло?! Тут же мороз!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ТРИ ДОРОГИ — ДВЕ РАЗВИЛКИ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как программа выбирает из трёх дорог. Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Наклейка стоит сбоку от Кира: внизу кадра превью — линейка.
+        "thumbs": {"a": ["«ТЕПЛО» —", "В МОРОЗ?!"], "b": ["ТРИ ДОРОГИ —", "ДВЕ РАЗВИЛКИ!"],
+                   "sticker": "ELSE IF", "sticker_a": (0.62, 0.6), "sticker_b": (0.42, 0.6),
+                   "sticker_shorts": (0.5, 0.6), "lines_y_a": 0.13, "lines_y_b": 0.13},
+        # Превью — линейка крупно, ниже листинга и экрана: A — Кир на минус двух, а ответ «тепло» (в этом кадре
+        # нет блок-схемы: на обложке Shorts заголовок встал бы поверх неё); B — Кир на плюс трёх.
+        "thumb_a_at": ("жара", 0.9), "thumb_a_crop": (640, 502, 1.65),
+        "thumb_b_at": ("тепло", 1.0), "thumb_b_crop": (640, 502, 1.65),
+        "yt_title": "Что делать, если дорог больше двух? Вложенные развилки | Мур-Глитч",
+        "yt_alt": ["Три дороги — две развилки! Как вложить один if в другой",
+                   "«Тепло» — в мороз?! Чьё это else"],
+        "yt_about": [
+            "У развилки две дороги. А если ответов три: мороз, ноль или тепло? Тогда одну развилку "
+            "вкладывают в другую. Котики в игре «Мур-Глитч» ходят по линейке-термометру, а программа "
+            "отвечает, что под лапами. Ту же задачу записывают тремя проверками подряд. А потом Кир "
+            "пишет программу по-своему — и в мороз она отвечает «тепло»: слово else относится "
+            "к ближайшему if.",
+            "Линейка в ролике настоящая: слева от нуля пол снежный, справа — песок. Клетку, на которой "
+            "стоит Кир, мы читаем из игры, и ответ программы зависит от неё. Листинг, блок-схему, экран "
+            "и подписи мы нарисовали.",
+        ],
+        "yt_remember": ["когда вариантов больше двух, одну развилку вкладывают в другую;",
+                        "слово else относится к ближайшему if;",
+                        "одну задачу можно записать по-разному: вложенными развилками или проверками подряд;",
+                        "у проверок подряд выполняются все условия, даже когда ответ уже найден."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "if else", "вложенные ветвления", "условный оператор", "блок-схема",
+                    "программирование для детей", "как думает компьютер", "научпоп для детей", "почемучка",
+                    "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: придумай правило для оценки за контрольную — «отлично», «хорошо» или "
+                   "«надо подучить». Сколько развилок понадобится? А сколько проверок подряд?",
+        "yt_shorts": "«Тепло» — в мороз?! Чьё это else",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        snow, sand = T["SNOW"], T["SAND"]
+        zero, reach = spot["zero"], cls.SPAN
+        cold, plain, warm = "#8CEBFF", "#FFFFFF", "#FFB36B"
+        box, scene = {}, {"was": []}
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Проверка условия в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def think(text, **setup):
+            """Новое облачко Тима — после короткой паузы без облачка: смена текста на месте в кадре почти не видна."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}, {"setup": dict(setup, **calc(text)), "dur": 0}])
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        def where():
+            """Отметка линейки, на которой стоит Кир, — по игре."""
+            return int(kir.status()["player"]["pos"][0] // 16) - zero
+
+        def walk(mark):
+            """Кир идёт на отметку mark; где он встал, читается из игры."""
+            kir.soft([{"goto": [zero + mark, G], "max": 6}, {"face": -1}])
+            if where() != mark:
+                raise RuntimeError(f"Кир на отметке {where()}, а шёл на {mark}")
+
+        def read():
+            """Программа читает «t»: это отметка под Киром. Пол под ним — снег при минусе, песок при плюсе."""
+            t = where()
+            floor = EP.tile(tim, (zero + t, G + 1))
+            if (floor == snow) != (t < 0) or (floor == sand) != (t > 0):
+                raise RuntimeError(f"на отметке {t} под лапами тайл {floor}")
+            box["t"] = t
+            return t
+
+        def lit_cell(t):
+            """Пол под отметкой t подсвечен: отсюда программа берёт «t»."""
+            return {"glow": [{"id": "t", "rect": [zero + t, G + 1, zero + t, G + 1], "t": 0.5, "to": 0.9,
+                              "sec": 0.3, "pulse": True}]}
+
+        def ruler():
+            """Числа линейки под полом: минус — голубые, ноль — белый, плюс — оранжевые."""
+            return {"tags": [{"at": [zero + t + 0.5, 42.75], "text": str(t),
+                              "color": cold if t < 0 else warm if t > 0 else plain}
+                             for t in range(-reach, reach + 1)]}
+
+        def answer(t):
+            """Что отвечают вложенные развилки и три проверки подряд."""
+            return "мороз" if t < 0 else "ноль" if t == 0 else "тепло"
+
+        def kirs_answer(t):
+            """Что отвечает программа Кира, как её читает компьютер: else — пара ближайшего if, второго."""
+            if t <= 0:
+                return "ноль" if t == 0 else "тепло"
+            return None
+
+        def screen():
+            ack = tim.act([{"wait": 0.05}])
+            film = (ack.get("status") or {}).get("film") or {}
+            return ((film.get("codes") or {}).get("p") or {}).get("screen")
+
+        # Блок-схема: два ромба в ряд, стрелки «нет» идут вправо, «да» — вниз, к ответам.
+        shapes = {"q1": {"id": "q1", "kind": "if", "text": "t < 0?", "at": [0, 0], "size": [2.6, 1.375]},
+                  "frost": {"id": "frost", "kind": "io", "text": "мороз", "at": [0, 2.0], "size": [2.2, 0.875]},
+                  "q2": {"id": "q2", "kind": "if", "text": "t = 0?", "at": [3.5, 0], "size": [2.6, 1.375]},
+                  "zero": {"id": "zero", "kind": "io", "text": "ноль", "at": [3.5, 2.0], "size": [2.2, 0.875]},
+                  "warm": {"id": "warm", "kind": "io", "text": "тепло", "at": [6.8, 0], "size": [2.2, 0.875]}}
+        arrows = [["q1", "frost", "да"], ["q1", "q2", "нет"], ["q2", "zero", "да"], ["q2", "warm", "нет"]]
+        whole = ["q1", "frost", "q2", "zero", "warm"]
+
+        def chart(names, **more):
+            """Схема из блоков names: она растёт вслед за словами рассказчицы."""
+            links = [arrow for arrow in arrows if arrow[0] in names and arrow[1] in names]
+            entry = {"id": "f", "at": list(spot["flow"]), "nodes": [shapes[name] for name in names], "links": links}
+            return {"flow": [dict(entry, **more)]}
+
+        def step(path):
+            return {"flow": [{"id": "f", "walk": path, "speed": 4, "pause": 0.3}]}
+
+        if tuple(answer(t) for t in cls.STANDS[:3]) != ("мороз", "тепло", "ноль") or cls.STANDS[3] >= 0:
+            raise RuntimeError("отметки не те, что в репликах")
+        if (cls.STANDS, kirs_answer(cls.STANDS[3])) != ((-2, 3, 0, -2), "тепло"):
+            raise RuntimeError("отметки не те, что в репликах")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [zero + cls.START, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        floor = [[zero + t, G + 1, snow if t < 0 else sand] for t in range(-reach, reach + 1) if t != 0]
+        stands = [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(zero + cls.START)]
+        tim.act([{"setup": {"teleport": stands}}, {"wait": 0.3}, {"setup": {"set": floor}}, {"wait": 0.4}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        act(ruler())
+        S.note("Кир на отметке", read())
+        if box["t"] != cls.START:
+            raise RuntimeError(f"Кир на отметке {box['t']}")
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Три ответа — две развилки: вторая стоит в ветке else первой. Кир встаёт на минус два.
+        S.say(tim, "k01", pause=0.3)
+        key = "t01"
+        speak(key, [(at_phrase(S, key, "Встань", -0.1), lambda: walk(cls.STANDS[0]))])
+        listing = {"code": [{"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": 1, "cols": 23,
+                             "lines": cls.NESTED, "line": 0, "screen_cols": 8}]}
+
+        def opened():
+            act(listing)
+            marked("вложенные")
+
+        key = "n01"
+        first_at = at_phrase(S, key, "температура", -0.1)
+        yes_at = max(first_at + 1.0, at_phrase(S, key, "Если да", -0.1))
+        no_at = max(yes_at + 1.0, at_phrase(S, key, "Если нет", -0.1))
+        second_at = max(no_at + 1.0, at_phrase(S, key, "вторая развилка", -0.1))
+        three_at = max(second_at + 0.9, at_phrase(S, key, "ноль это", -0.1))
+        speak(key, [(0.3, opened),
+                    (first_at, lambda: act(dict(bar(2), **chart(["q1"], active="q1", grow=0.3)))),
+                    (yes_at, lambda: act(dict(bar(3), **chart(["q1", "frost"], active="frost")))),
+                    (no_at, lambda: act(dict(bar(4), **chart(["q1", "frost", "q2"], active="q2")))),
+                    (second_at, lambda: act(dict(bar(4), **chart(whole, active="q2")))),
+                    (three_at, lambda: act(dict(bar(0), **chart(whole, active=""),
+                                                **calc("три ответа — две развилки")))),
+                    (S.dur[key] - 0.2, lambda: act(calc("")))], pause=0.4)
+
+        # 2. Минус два: хватило первой развилки. Плюс три: «нет», снова «нет» — и третья дорога.
+        def asked(note=True):
+            """Программа читает «t»: клетка под Киром подсвечена, экран чист."""
+            t = read()
+            more = calc(f"t = {t}: меньше нуля?") if note else {}
+            act(dict(bar(1, screen=[]), **lit_cell(t), **more))
+
+        def first_check():
+            t = box["t"]
+            think(f"{t} < 0 — {'да' if t < 0 else 'нет'}", **bar(2), **step(["q1", "frost" if t < 0 else "q2"]))
+
+        def second_check():
+            t = box["t"]
+            think(f"{t} = 0 — {'да' if t == 0 else 'нет'}", **bar(4), **step(["q2", "zero" if t == 0 else "warm"]))
+
+        def printed(name):
+            """Ответ печатается на экране; облачко убрано — через секунду кадр превью."""
+            text = answer(box["t"])
+            act(dict(bar({"мороз": 3, "ноль": 5, "тепло": 6}[text], type=text), **calc("")))
+            marked(name)
+
+        key = "n02"
+        speak(key, [(0.2, asked),
+                    (at_phrase(S, key, "меньше нуля", -0.2), first_check),
+                    (at_phrase(S, key, "Ответ", -0.2), lambda: printed("холод")),
+                    (at_phrase(S, key, "вторая развилка", 0.0), lambda: act(calc("вторая не нужна"))),
+                    (S.dur[key] - 0.2, lambda: act(calc("")))], pause=0.3)
+        S.note("Кир на отметке", box["t"], "экран", screen())
+        if (box["t"], screen()) != (cls.STANDS[0], ["мороз"]):
+            raise RuntimeError(f"мороз: t = {box['t']}, экран {screen()}")
+        marked("другое")
+        key = "k02"
+        speak(key, [(at_phrase(S, key, "не то", 0.3), lambda: walk(cls.STANDS[1]))], pause=0.2)
+        key = "n03"
+        speak(key, [(0.2, lambda: asked(note=False)),
+                    (at_phrase(S, key, "Меньше нуля", 0.0), first_check),
+                    (at_phrase(S, key, "Равно нулю", -0.1), second_check),
+                    (at_phrase(S, key, "«тепло»", -0.3), lambda: printed("тепло"))], pause=0.3)
+        S.note("Кир на отметке", box["t"], "экран", screen())
+        if (box["t"], screen()) != (cls.STANDS[1], ["тепло"]):
+            raise RuntimeError(f"тепло: t = {box['t']}, экран {screen()}")
+
+        # 3. Та же задача — тремя проверками подряд. Кир на нуле: ответ тот же, а проверок всегда три.
+        marked("подряд")
+        key = "n04"
+
+        def rewritten():
+            act({"flow": [{"id": "f", "remove": True}], "glow": False,
+                 "code": [{"id": "p", "lines": cls.THREE, "cols": 28, "line": 0, "screen": False}]})
+
+        def three():
+            """Кир встаёт на ноль — и программа делает три проверки, каждая со своим номером в облачке."""
+            walk(cls.STANDS[2])
+            t = read()
+            act(dict(bar(1), **lit_cell(t)))
+            checks = [(2, t < 0, f"{t} < 0"), (3, t == 0, f"{t} = 0"), (4, t > 0, f"{t} > 0")]
+            for number, (line, holds, text) in enumerate(checks, 1):
+                more = {"screen": [], "type": answer(t)} if holds else {}
+                think(f"{number}: {text} — {'да' if holds else 'нет'}", **bar(line, **more))
+                tim.act([{"wait": 0.55}])
+            box["checks"] = len(checks)
+
+        speak(key, [(0.2, rewritten),
+                    (at_phrase(S, key, "Кир встал", -0.9), three),
+                    (S.dur[key] - 0.1, lambda: act(dict(bar(0), **calc(""))))], pause=0.4)
+        S.note("Кир на отметке", box["t"], "проверок", box["checks"], "экран", screen())
+        if (box["t"], box["checks"], screen()) != (cls.STANDS[2], 3, ["ноль"]):
+            raise RuntimeError(f"ноль: t = {box['t']}, экран {screen()}")
+
+        # 4. Программа Кира: else стоит под первым if, а относится к ближайшему. В мороз она отвечает «тепло».
+        marked("своя")
+        key = "k03"
+
+        def own():
+            act({"glow": False, "code": [{"id": "p", "lines": cls.KIRS, "cols": 23, "line": 0, "screen": False}]})
+
+        speak(key, [(at_phrase(S, key, "по-своему", -0.3), own)], pause=0.2)
+        marked("мороз")
+        key = "t02"
+
+        def frost():
+            """Кир встаёт на минус два; программа идёт по строкам без остановок и печатает ответ."""
+            walk(cls.STANDS[3])
+            t = read()
+            box["said"] = kirs_answer(t)
+            tim.act([{"setup": dict(bar(1), **lit_cell(t)), "dur": 0}, {"wait": 0.35},
+                     {"setup": bar(2), "dur": 0}, {"wait": 0.35}, {"setup": bar(3), "dur": 0}, {"wait": 0.35},
+                     {"setup": bar(5, screen=[], type=box["said"]), "dur": 0}])
+            marked("жара")                      # кадр превью: Кир на снегу, на экране «тепло», облачков нет
+
+        speak(key, [(at_phrase(S, key, "на морозе", -0.2), frost)], pause=0.0)
+        tim.act([{"wait": 1.1}])
+        S.note("Кир на отметке", box["t"], "его программа отвечает", box["said"], "экран", screen())
+        if (box["t"], box["said"], screen()) != (cls.STANDS[3], "тепло", ["тепло"]):
+            raise RuntimeError(f"программа Кира: t = {box['t']}, экран {screen()}")
+        S.say(tim, "k04", pause=0.3)
+        key = "n05"
+        t = box["t"]
+        nearest_at = at_phrase(S, key, "Но «else»", 0.0)
+        here_at = max(nearest_at + 1.6, at_phrase(S, key, "здесь ко второму", -0.1))
+        run_at = max(here_at + 1.2, at_phrase(S, key, "Минус два", -0.1))
+        zero_at = max(run_at + 1.0, at_phrase(S, key, "но не ноль", -0.1))
+        out_at = max(zero_at + 1.0, at_phrase(S, key, "вот и вышло", -0.1))
+        real = {"code": [{"id": "p", "set": [[5, "  " + cls.KIRS[4]]], "line": 5}]}
+        speak(key, [(0.3, lambda: act(dict(bar(5), **calc("else — чьё оно?")))),
+                    (nearest_at - 0.4, lambda: act(calc(""))),
+                    (nearest_at, lambda: act(dict(real, **calc("else — к ближайшему if")))),
+                    (here_at - 0.35, lambda: act(calc(""))),
+                    (here_at, lambda: act(dict(bar(3), **calc("здесь — ко второму")))),
+                    (run_at - 0.35, lambda: act(calc(""))),
+                    (run_at, lambda: act(dict(bar(2), **calc(f"{t} <= 0 — да")))),
+                    (zero_at, lambda: think(f"{t} = 0 — нет", **bar(3))),
+                    (out_at, lambda: act(dict(bar(5), **calc(""))))], pause=0.5)
+
+        # 5. Вывод.
+        act({"glow": False, **bar(0)})
+        marked("вывод")
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i47"] = I47
