@@ -688,6 +688,20 @@ def check(godot, coop, port):
             piano = ack["mprobe"][0]
             assert (piano["kind"], piano["dir"], piano["plays"]) == ("Piano", 2, 0), ack["mprobe"]
             camera.play([{"setup": {"unbuild": [[352, 30]]}, "dur": 0.1}])
+            # Пруд съёмки: каменная чаша с водой, pond выпускает в неё рыб, удочка на берегу видит их в mprobe.
+            # Чаша 6 × 4 клетки воды держит 12 рыб (по рыбе на две клетки); в клетке без воды pond отвечает [].
+            stone, water, air = 1, 13, 0      # номера тайлов из IDs.T
+            ack, _ = camera.play([{"setup": {"fill": [349, 20, 357, 25, stone]}, "dur": 0.1},
+                                  {"setup": {"fill": [351, 21, 356, 24, water]}, "dur": 0.1},
+                                  {"setup": {"fill": [349, 20, 357, 20, air]}, "dur": 0.1},
+                                  {"setup": {"pond": [[353, 22, 7], [349, 19, 3]]}, "dur": 0.1}])
+            assert ack["probe"]["pond"] == [[7, 12, 24], []], ack["probe"]
+            ack, _ = camera.play([{"setup": {"build": [[350, 20, "Rod"]]}, "dur": 2.4},
+                                  {"setup": {"mprobe": [350, 20, 350, 20]}, "dur": 0.1}])
+            rod = ack["mprobe"][0]
+            assert (rod["kind"], rod["cast"], rod["fish_n"], rod["fish_cap"]) == ("Rod", 0, 7, 12), ack["mprobe"]
+            camera.play([{"setup": {"unbuild": [[350, 20]]}, "dur": 0.1},
+                         {"setup": {"fill": [349, 20, 357, 25, air]}, "dur": 0.1}])
             check_dots(camera)
             check_glow(camera)
             check_lines(camera)
