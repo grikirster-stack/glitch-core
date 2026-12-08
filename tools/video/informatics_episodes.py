@@ -8507,3 +8507,342 @@ class I42:
 
 
 EP.EPISODES["i42"] = I42
+
+
+# ------------------------------------------------------------------ I43. КОД СИМВОЛА: ORD И CHR
+class I43:
+    """Какой номер у буквы: у каждого символа есть числовой код. Таблица кодов: у «A» — 65, у «B» — 66 и дальше
+    по порядку. Функция ord называет код буквы, chr по коду возвращает букву; код плюс один — следующая буква.
+    На этом Кир строит шифр: слово «KOT» по буквам превращается в коды, к каждому прибавляется единица — выходит
+    «LPU»; Тим идёт по той же записке снизу вверх и читает слово. В конце — буква в памяти: восемь настоящих
+    ламп, горят «64» и «1» — это 65, буква «A». Лампы стоят на лучах, рычаги ставит режиссёр и сверяет с игрой,
+    какие лампы горят. Таблица, записка, листинг и табло памяти — рисунок съёмки; коды считает режиссёр."""
+
+    SERIES = "informatics"
+    TITLE = ("Какой номер у буквы?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("У БУКВЫ", "ЕСТЬ НОМЕР!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # Таблица кодов, записка и листинг стоят выше облачков. В широком кадре листинг слева, таблица справа;
+    # в вертикальном таблица сверху, листинг под ней. desk — куда Кир отходит писать записку, lamps — левый
+    # столбец стенда из восьми ламп.
+    WIDE = {"tim": 359, "kir": 361, "desk": 365, "code": (356.0, 32.3), "memory": (356.1, 35.2),
+            "table": (366.0, 34.6), "note": (367.3, 34.1), "lamps": 364}
+    TALL = {"tim": 360.5, "kir": 362, "desk": 364, "code": (360.2, 34.4), "memory": (367.9, 35.4),
+            "table": (362.4, 33.2), "note": (363.6, 33.0), "lamps": 363}
+    LETTERS = "ABCDE"                    # буквы таблицы кодов
+    WORD = "KOT"                         # слово записки: латинские буквы, которые читаются и по-русски
+    PROGRAM = ["k := ord('A');", "c := chr(k + 1);"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, компьютер хранит только числа. А как же он хранит буквы?"),
+        "t01": ("t", "Тоже числами! У каждой буквы есть свой номер — код."),
+        "n01": ("n", "Вот таблица кодов. У буквы «A» код шестьдесят пять, у «B» — шестьдесят шесть, и дальше "
+                     "по порядку."),
+        "k02": ("k", "Буква «A» — это шестьдесят пять?!"),
+        "n02": ("n", "Да. Функция «ord» называет код буквы, а функция «chr» по коду возвращает букву."),
+        "n03": ("n", "Код плюс один — это следующая буква. На этом можно построить шифр."),
+        "k03": ("k", "Шифр? Тогда я напишу Тиму секретную записку!"),
+        "n04": ("n", "Кир берёт слово, превращает буквы в коды и к каждому прибавляет единицу. "
+                     "Получается абракадабра."),
+        "t02": ("t", "«LPU»? Отнимаю от кодов единицу… Это же «KOT»!"),
+        "n05": ("n", "А в памяти код буквы лежит как любое число — нулями и единицами. Горят шестьдесят четыре "
+                     "и один: это шестьдесят пять, буква «A»."),
+        "n06": ("n", "Запомни. У каждого символа есть числовой код. «Ord» называет код символа, "
+                     "а «chr» по коду возвращает символ."),
+    }
+    TTS_TEXT = {   # латинские буквы и имена функций в кадре стоят как есть, а голос читает их по-русски
+        "n01": "Вот таблица кодов. У буквы «а» код шестьдесят пять, у «бэ» — шестьдесят шесть, и дальше "
+               "по порядку.",
+        "k02": "Буква «а» — это шестьдесят пять?!",
+        "n02": "Да. Функция «орд» называет код буквы, а функция «чар» по коду возвращает букву.",
+        "t02": "«Эл пэ у»? Отнимаю от кодов единицу… Это же «кот»!",
+        "n05": "А в памяти код буквы лежит как любое число — нулями и единицами. Горят шестьдесят четыре "
+               "и один: это шестьдесят пять, буква «а».",
+        "n06": "Запомни. У каждого символа есть числовой код. «Орд» называет код символа, "
+               "а «чар» по коду возвращает символ.",
+    }
+    CUT = [("старт", 0, "таблица", 0, {"hold": 2.5}), ("таблица", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Как компьютер хранит буквы?"), ("таблица", "Код буквы"), ("функции", "Ord и chr"),
+                ("шифр", "Секретная записка"), ("память", "Буква в памяти"), ("вывод", "Что запомнить")]
+    HOOK = ("вопрос", -12, 150)          # таблица кодов готова, Кир переспрашивает: «A» — это 65?!
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("У каждого", "badge:65", "У СИМВОЛА ЕСТЬ КОД", "", 0, (255, 255, 255)),
+            ("«Ord»", "badge:A", "ORD — КОД БУКВЫ", "", 0, (255, 255, 255)),
+            ("а «chr»", "badge:66", "CHR — БУКВА ПО КОДУ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["У БУКВЫ", "ЕСТЬ НОМЕР!"],
+        # Листинг и таблица стоят у верха кадра: у широкого крючка подпись в одну строку и кадр без обрезки.
+        "hook_text_wide": ["У БУКВЫ ЕСТЬ НОМЕР!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Буква «а» — это шестьдесят пять?!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "У БУКВЫ ЕСТЬ НОМЕР!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как компьютер хранит буквы. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["У БУКВЫ", "ЕСТЬ НОМЕР!"], "b": ["БУКВА «A» —", "ЭТО 65?!"],
+                   "sticker": "A = 65", "sticker_a": (0.5, 0.96), "sticker_b": (0.5, 0.96),
+                   "sticker_shorts": (0.5, 0.38)},
+        # Превью — восемь ламп крупно: горят «64» и «1», это код буквы «A».
+        "thumb_a_at": ("лампы", 1.0), "thumb_a_crop": (796, 440, 1.45),
+        "thumb_b_at": ("лампы", 1.0), "thumb_b_crop": (796, 440, 1.45),
+        "yt_title": "Какой номер у буквы? Коды символов, ord и chr | Мур-Глитч",
+        "yt_alt": ["Буква «A» — это 65?! Как компьютер хранит буквы",
+                   "Секретная записка из кодов: функции ord и chr"],
+        "yt_about": [
+            "Компьютер хранит только числа — а буквы? Тоже числами: у каждого символа есть свой код. У буквы "
+            "«A» это 65, у «B» — 66, и дальше по порядку. Функция ord называет код буквы, а chr по коду "
+            "возвращает букву. Котики в игре «Мур-Глитч» строят на этом шифр: Кир прибавляет к кодам единицу "
+            "и пишет Тиму секретную записку, а Тим отнимает единицу и читает её.",
+            "Восемь ламп в конце ролика настоящие: они стоят на лучах, и горят те, что дают в сумме 65. "
+            "Рычаги под огоньками ставим мы. Таблицу кодов, записку и листинг мы нарисовали. Коды в ролике — "
+            "для латинских букв: у русских букв код зависит от кодировки.",
+        ],
+        "yt_remember": ["у каждого символа есть числовой код;",
+                        "ord называет код символа, chr по коду возвращает символ;",
+                        "коды букв идут подряд: код плюс один — следующая буква;",
+                        "в памяти код лежит как любое число — нулями и единицами."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "ord chr", "код символа", "кодировка", "шифр Цезаря", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: зашифруй слово «MAMA» — прибавь к коду каждой буквы единицу. Код буквы «M» — 77. "
+                   "А потом дай записку другу, пусть расшифрует.",
+        "yt_shorts": "Буква «A» — это 65?! Коды символов",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        gold = "#FFD86E"
+        codes = [ord(letter) for letter in cls.LETTERS]
+        word = [ord(letter) for letter in cls.WORD]
+        secret = "".join(chr(code + 1) for code in word)
+        bits = [int(sign) for sign in f"{ord('A'):08b}"]
+        weights = [2 ** (7 - index) for index in range(8)]
+        columns = [spot["lamps"] + index for index in range(8)]
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Расчёт в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def cells(board):
+            """Клетки табло board — по игре."""
+            ack = tim.act([{"wait": 0.05}])
+            film = (ack.get("status") or {}).get("film") or {}
+            return ((film.get("boards") or {}).get(board) or {}).get("cells")
+
+        def frame_mark(name, ack, second):
+            """Метка посреди реплики: её кадр считается от начала реплики."""
+            S.mark(tim, name, {"start_frame": ack["start_frame"] + int(round(second * 30.0))})
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги (ходьба Кира)."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last = 0.0
+            for second, action in steps:
+                last = max(last + 0.25, second)
+                until(last)
+                action()
+            until(S.dur[key] + pause)
+
+        if (codes[:2], chr(codes[0] + 1), secret, bits) != ([65, 66], "B", "LPU", [0, 1, 0, 0, 0, 0, 0, 1]):
+            raise RuntimeError("коды, шифр и биты не те, что в репликах")
+        if sum(weight for weight, bit in zip(weights, bits) if bit) != ord("A"):
+            raise RuntimeError("веса горящих ламп не дают код буквы")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [int(spot["kir"]), G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(spot["kir"])]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Таблица кодов: у каждой буквы свой номер, номера идут подряд.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+        table = {"board": [{"id": "t", "at": list(spot["table"]), "cell": [22 if not portrait else 20, 12],
+                            "title": "коды букв", "head": list(cls.LETTERS), "cells": [[""] * len(codes)]}]}
+
+        def code_at(index):
+            return {"board": [{"id": "t", "set": [[0, index, str(codes[index])]]}]}
+
+        key = "n01"
+        shown = 0.3
+        first = max(shown + 0.8, at_phrase(S, key, "шестьдесят пять", 0.0))
+        second = max(first + 0.8, at_phrase(S, key, "шестьдесят шесть", 0.0))
+        rest = max(second + 0.8, at_phrase(S, key, "и дальше", 0.0))
+        # Тим показывает лапой: в его облачке — та же пара, что встаёт в таблице. Облачко каждый раз новое.
+        pairs = [f"«{letter}» — это {code}" for letter, code in zip(cls.LETTERS, codes)]
+        ack = S.say(tim, key, pause=0.3, mid=[(shown, table, 0), (first, dict(code_at(0), **calc(pairs[0])), 0),
+                                              (second - 0.35, calc(""), 0),
+                                              (second, dict(code_at(1), **calc(pairs[1])), 0),
+                                              (rest, dict(code_at(2), **calc("")), 0)]
+                    + [(rest + 0.35 * index, code_at(2 + index), 0) for index in range(1, len(codes) - 2)])
+        frame_mark("таблица", ack, shown)        # таблица появилась: отсюда основная часть после заставки
+        got = cells("t")
+        S.note("таблица кодов", got)
+        if got != [[str(code) for code in codes]]:
+            raise RuntimeError(f"в таблице кодов {got}")
+        ack = S.say(tim, "k02", pause=0.3)
+        frame_mark("вопрос", ack, 0.0)           # отсюда крючок: Кир переспрашивает над готовой таблицей
+
+        # 2. Ord и chr: буква — код, код — буква; код плюс один — следующая буква.
+        marked("функции")
+        listing = {"code": [{"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": 1, "cols": 18,
+                             "lines": cls.PROGRAM, "line": 0}],
+                   "board": [{"id": "m", "at": list(spot["memory"]), "cell": [30 if not portrait else 24, 12],
+                              "title": "память", "head": ["k", "c"], "cells": [["", ""]], "tone": "screen"},
+                             {"id": "t", "mark": [[0, 0]]}]}
+        key = "n02"
+        opened = at_phrase(S, key, "Функция", -0.1)
+        asked = max(opened + 0.6, at_phrase(S, key, "«ord»", 0.0))
+        named = max(asked + 0.8, at_phrase(S, key, "называет", 0.3))
+        back = max(named + 1.0, at_phrase(S, key, "а функция", 0.2))
+        # Что вернула каждая функция — в облачке Тима; облачко каждый раз новое.
+        first_letter = cls.LETTERS[0]
+        to_code = dict(bar(1), **calc(f"ord('{first_letter}') = {codes[0]}"))
+        to_letter = dict(bar(2), **calc(f"chr({codes[0]}) = '{first_letter}'"))
+        S.say(tim, key, pause=0.3, mid=[(opened, listing, 0), (asked, to_code, 0),
+                                        (named, {"board": [{"id": "m", "set": [[0, 0, str(codes[0])]]}]}, 0),
+                                        (back - 0.35, calc(""), 0), (back, to_letter, 0),
+                                        (back + 1.9, calc(""), 0)])
+        key = "n03"
+        following = chr(codes[0] + 1)
+        plus = calc(f"{codes[0]} + 1 = {codes[0] + 1}")
+        next_letter = dict(calc(f"{codes[0] + 1} — это «{following}»"),
+                           board=[{"id": "m", "set": [[0, 1, f"'{following}'"]]}, {"id": "t", "mark": [[0, 1]]}])
+        letter_at = max(1.2, at_phrase(S, key, "следующая", -0.2))
+        S.say(tim, key, pause=0.3, mid=[(0.2, plus, 0), (letter_at, next_letter, 0),
+                                        (max(letter_at + 1.2, at_phrase(S, key, "На этом", 0.0)),
+                                         dict(bar(0), **calc("")), 0)])
+        got = cells("m")
+        S.note("память после ord и chr", got)
+        if got != [[str(codes[0]), "'B'"]]:
+            raise RuntimeError(f"после ord и chr в памяти {got}")
+
+        # 3. Шифр: буквы — в коды, к кодам — единицу, коды — снова в буквы. Тим идёт по записке обратно.
+        marked("шифр")
+        side = ["слово", "коды", "плюс 1", "шифр"]
+        rows = [list(cls.WORD), [str(code) for code in word], [str(code + 1) for code in word], list(secret)]
+
+        def note(count):
+            """Записка: первые count строк; новая строка проявляется под прежними."""
+            return {"board": [{"id": "n", "at": list(spot["note"]), "cell": [24, 12], "title": "записка",
+                               "side": side[:count], "cells": rows[:count], "row": count - 1}]}
+
+        def away():
+            """Таблица, листинг и память убраны; Кир отходит писать записку."""
+            act({"code": False, "board": [{"id": "t", "remove": True}, {"id": "m", "remove": True}]})
+            kir.soft([{"goto": [spot["desk"], G], "max": 6}, {"face": 1}])
+
+        speak("k03", [(at_phrase(S, "k03", "Тогда", -0.2), away)])
+        key = "n04"
+        steps, clock = [], 0.0
+        for count, (phrase, shift) in enumerate((("берёт слово", 0.0), ("в коды", -0.3), ("прибавляет", -0.1),
+                                                 ("абракадабра", -0.3)), 1):
+            clock = max(clock + 0.5, at_phrase(S, key, phrase, shift))       # строки — строго по порядку
+            steps.append((clock, note(count), 0))
+        S.say(tim, key, pause=0.3, mid=steps)
+        got = cells("n")
+        S.note("записка", got)
+        if got != rows or "".join(got[-1]) != secret:
+            raise RuntimeError(f"в записке {got}")
+        # Записка «отправлена»: Тим видит только шифр — строки над ним бледные; он проходит их снизу вверх.
+        hidden = [[row, column] for row in range(3) for column in range(len(word))]
+        key = "t02"
+
+        def reveal(row):
+            dim = [[r, c] for r in range(row) for c in range(len(word))]
+            return lambda: act({"board": [{"id": "n", "row": row, "dim": dim}]})
+
+        kir.soft([{"face": -1}])
+        act({"board": [{"id": "n", "row": 3, "dim": hidden}]})
+        speak(key, [(at_phrase(S, key, "Отнимаю", -0.1), reveal(2)), (at_phrase(S, key, "единицу", 0.0), reveal(1)),
+                    (at_phrase(S, key, "Это же", 0.1), reveal(0))], pause=0.5)
+        if "".join(chr(ord(letter) - 1) for letter in secret) != cls.WORD:
+            raise RuntimeError("шифр не читается обратно")
+
+        # 4. Буква в памяти: восемь ламп, горят те, чьи веса дают код.
+        marked("память")
+        top = G - 4
+        build, levers, lamps = bit_stand(columns, top=top)
+        under = [{"at": [x + 0.5, top + 3.8], "text": str(weight), "color": gold}
+                 for x, weight in zip(columns, weights)]
+        stand = {"board": [{"id": "n", "remove": True}], "build": build, "tags": under}
+        switch = {"machine_set": [[lever[0], lever[1], {"on": bool(bit)}] for lever, bit in zip(levers, bits)]}
+        ones = [index for index, bit in enumerate(bits) if bit]
+        summed = " + ".join(str(weights[index]) for index in ones)
+        answer = {"tags": under + [{"at": [columns[0] + 4.0, top - 0.35],
+                                    "text": f"{summed} = {ord('A')} — буква A", "color": gold}]}
+
+        def shine(count):
+            """Столбцы первых count горящих ламп подсвечены: их веса складываются."""
+            return {"glow": [{"id": f"w{index}", "rect": [columns[index], top, columns[index], top + 2], "t": 0.5,
+                              "to": 0.85, "sec": 0.3, "pulse": True} for index in ones[:count]]}
+
+        def home():
+            kir.soft([{"goto": [int(spot["kir"]), G], "max": 6}, {"face": 1}])
+            act(stand)
+
+        def summed_up():
+            act(dict(answer, **calc("")))
+            marked("лампы")                      # кадр превью — через секунду: горят «64» и «1», сумма — 65
+
+        def adding(count):
+            """Подсвечены столбцы первых count горящих ламп, их веса складываются в облачке Тима."""
+            return lambda: act(dict(shine(count), **calc(" + ".join(str(weights[index]) for index in ones[:count]))))
+
+        key = "n05"
+        speak(key, [(0.2, home), (max(2.0, at_phrase(S, key, "нулями", -0.2)), lambda: act(switch)),
+                    (at_phrase(S, key, "шестьдесят четыре", 0.0), adding(1)),
+                    (at_phrase(S, key, "и один", 0.0), adding(2)),
+                    (at_phrase(S, key, "это шестьдесят пять", 0.0), summed_up)], pause=0.3)
+        ack = tim.act([{"wait": 0.3}])
+        glow = [int(lit(ack, lamp)) for lamp in lamps]
+        total = sum(weight for weight, on in zip(weights, glow) if on)
+        S.note("лампы слева направо", glow, "сумма весов", total)
+        if glow != bits or total != ord("A"):
+            raise RuntimeError(f"лампы {glow}, сумма весов {total}, а код буквы — {ord('A')}")
+
+        # 5. Вывод.
+        marked("вывод")
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i43"] = I43
