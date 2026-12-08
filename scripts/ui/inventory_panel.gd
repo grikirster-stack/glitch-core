@@ -1609,7 +1609,7 @@ func _tooltip_for(t: Dictionary) -> Array:
 		"put_all":
 			out.append(_line("Переложить весь рюкзак в сундук. Хотбар (верхний ряд) остаётся при тебе.", C_TEXT))
 		"move":
-			out.append(_line("Тап по ячейке переложит стопку, как Shift+ЛКМ. Ещё раз — отмена.", C_TEXT))
+			out.append(_line("Тап по ячейке переложит стопку: из сундука в рюкзак или обратно. Ещё раз — отмена.", C_TEXT))
 		"inspect":
 			if not held.is_empty():
 				out.append(_line("Бросить стопку из лапы вперёд — другу. Подобрать её сможет любой.", C_TEXT))
@@ -1732,10 +1732,22 @@ func _inspect_anchor() -> Vector2:
 	return _inspect_rect().get_center()
 
 
-func _draw_tooltip() -> void:
+## Про что сейчас подсказка: вещь под курсором, а нет её — та, что выбрана «осмотром».
+## У пальца «курсор» остаётся там, где был тап. Рецепт, который только что сделали, и ячейка,
+## куда только что положили стопку, сами подсказку не показывают: она висела поверх соседних
+## строк, пока не тапнешь в другое место. На телефоне про вещь рассказывает «осмотр»; кнопки
+## и ящик запроса объясняют себя по-прежнему (так же молчит значок раздела, _hover_target).
+func _tip_target() -> Dictionary:
 	var target: Dictionary = _hover_target()
+	if UI.touch_on and String(target.get("kind", "")) in ["inv", "chest", "recipe"]:
+		target = {}
 	if target.is_empty() and not _inspect.is_empty():
 		target = _inspect
+	return target
+
+
+func _draw_tooltip() -> void:
+	var target: Dictionary = _tip_target()
 	var lines: Array = _tooltip_for(target)
 	if lines.is_empty():
 		return

@@ -209,12 +209,12 @@ func refresh() -> void:
 			var task := String(goal.text)
 			if goal.need > 1: task += "  %d/%d" % [goal.have, goal.need]
 			if body.text.is_empty():
-				body.text = "Сейчас — " + task + "\n" + mission.hint
+				body.text = "Сейчас — " + task + "\n" + HUD.device_words(mission.hint)
 			else:
 				remaining.append(task)
 		var ep: int = mini(mission.stage, mission.book.episodes.size() - 1)
 		var scene: Dictionary = mission.book.episodes[ep]
-		if not has_completed_goal and scene.line != mission.hint: lines.append(scene.line)
+		if not has_completed_goal and scene.line != mission.hint: lines.append(HUD.device_words(scene.line))
 		if not remaining.is_empty():
 			lines.append("Ещё в этом этапе\n" + "\n".join(remaining))
 		for n in range(1,mission.chapter):

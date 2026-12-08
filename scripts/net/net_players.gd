@@ -306,9 +306,15 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 	st["mouse"] = d["mouse"]
 	st["last_ms"] = Time.get_ticks_msec()
 	st["rx"] = int(st["rx"]) + 1
-	p.inv.selected = clampi(int(d["slot"]), 0, p.inv.hotbar_size - 1)
 	var flags: int = int(d["flags"])
 	p.net_touch = (flags & NetCodec.IF_TOUCH) != 0
+	# Граница хотбара — как у владельца (шесть ячеек или десять), а не как у хоста: по ней
+	# выбирается ячейка, перекладывается стопка и собирается мешок при гибели. Стопки не
+	# двигаем: ячейки 7–10 у владельца с шестью — обычный рюкзак.
+	var bar: int = Inventory.HOTBAR_MIN if (flags & NetCodec.IF_HOTBAR6) != 0 else Inventory.HOTBAR_MAX
+	if p.inv.hotbar_size != bar:
+		p.inv.hotbar_size = bar
+	p.inv.selected = clampi(int(d["slot"]), 0, p.inv.hotbar_size - 1)
 	if p.dead:
 		return                   # мёртвый стоит, позиция владельца не важна
 	var pos: Vector2 = d["pos"]
@@ -479,6 +485,8 @@ func _client_tick() -> void:
 			flags |= NetCodec.IF_RIDE
 		if UI.touch_on:
 			flags |= NetCodec.IF_TOUCH
+		if own.inv.hotbar_size <= Inventory.HOTBAR_MIN:
+			flags |= NetCodec.IF_HOTBAR6
 		Net.send(NetCodec.Msg.INPUT, NetCodec.encode_input({"seq": _seq,
 			"keys": NetCodec.keys_mask(keys, s["buttons"], UI.blocking()), "mouse": s["mouse"],
 			"slot": own.inv.selected, "presses": _presses, "pos": own.global_position,

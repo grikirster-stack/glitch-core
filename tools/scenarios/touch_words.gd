@@ -8,7 +8,13 @@ extends ScenarioBase
 ##  * остальные сообщения с клавишами — пирог, трамплин, гондола, элитры, канат — в ленте
 ##    телефона без «ПКМ», «пробел», «W —» и «S —»;
 ##  * плашка телефона: лесенка в домике, лиана, вода, канат без гондолы — про джойстик и тап;
-##  * таблицы замен сами не оставляют слов клавиатуры.
+##  * таблицы замен сами не оставляют слов клавиатуры;
+##  * клавиши в скобках и репликах — «(J)», «(F9 — загрузить)», «клавишей X», «наведи на
+##    воду» — на телефоне названы кнопками; на компьютере строки прежние;
+##  * обучение «1/4 … 4/4» и короткая подсказка этапа на телефоне не называют клавишу I
+##    (раньше «Крафт: I — „Горелка“»), на компьютере — Tab, как карточка начала игры;
+##  * подсказки главы «Первый полёт» (их собирает хост, читают с любого устройства), реплика
+##    кузнеца облачком, шаги тетради схем и строки навыков — без клавиш и мыши.
 
 ## Сообщения ленты, в которых игра называет клавиши и мышь (как они написаны в коде).
 const FEED: Array = [
@@ -20,7 +26,18 @@ const FEED: Array = [
 	"Канат натянут: 24 клетки. Теперь гондола — ПКМ ею у опоры",
 	"На этом канате нет гондолы — повесь её: ПКМ гондолой у опоры",
 ]
-const DESKTOP: Array = ["ПКМ", "ЛКМ", "пробел", "Пробел", "W —", "S —", "W / S", "A / D"]
+## Строки с клавишами в скобках и в репликах: [как написано в коде, что должно быть на телефоне].
+const KEYED: Array = [
+	["Забег сохранён (F9 — загрузить).", "Забег сохранён."],
+	["Журнал: глава «Потеря связи» (J)", "кнопка «журнал»"],
+	["Шкатулка: внутри записка для дневника (J).", "кнопка «журнал»"],
+	["Гондолу вешают у опоры с канатом: наведи на опору", "тапни по опоре"],
+	["Ведром черпают воду: наведи на воду.", "тапни по воде"],
+	["Резина — батут! Держи прыжок — выше, S — сесть", "джойстик вниз — сесть"],
+]
+const DESKTOP: Array = ["ПКМ", "ЛКМ", "пробел", "Пробел", "W —", "S —", "W / S", "A / D", "F9", "(J", "(I)", "(Q)",
+		"(Tab)", "Tab —", "I —", "Крафт I", "клавиш", "аведи", "Щёлк", " щёлк", "кнопкой мыши", "держи W", "Shift",
+		"импульс Q"]
 
 
 func run() -> void:
@@ -54,9 +71,118 @@ func run() -> void:
 		if _desktop_in(String(pair[1])) != "" or _desktop_in(String(pair[0])) == "":
 			tables.append(String(pair[0]))
 	ok("таблицы замен: слева слова клавиатуры, справа их нет", tables.is_empty(), "; ".join(tables))
+	_keyed(hud)
+	_tutorial(hud)
+	_campaign()
+	_voices()
 	UI.touch_on = was
 	hud.clear_notes()
 	finish()
+
+
+## Клавиши в скобках и репликах: на телефоне — кнопки, на компьютере — как написано.
+func _keyed(hud: HUD) -> void:
+	var bad: Array = []
+	for pair in KEYED:
+		UI.touch_on = true
+		hud.clear_notes()
+		Game.notify(String(pair[0]))
+		var phone: String = _last_note(hud)
+		UI.touch_on = false
+		hud.clear_notes()
+		Game.notify(String(pair[0]))
+		var desk: String = _last_note(hud)
+		if _desktop_in(phone) != "" or not phone.contains(String(pair[1])) or desk != String(pair[0]):
+			bad.append("«%s» → телефон «%s», компьютер «%s»" % [pair[0], phone, desk])
+	UI.touch_on = true
+	ok("клавиши в скобках и репликах: на телефоне — кнопки, на компьютере строка прежняя", bad.is_empty(), "; ".join(bad))
+	ok("строки навыков клавиш не называют", _desktop_in(Skills.effect_text(Skills.PULSE, 1)) == ""
+			and _desktop_in(Skills.step_text(Skills.PULSE, 0)) == "", Skills.effect_text(Skills.PULSE, 1))
+
+
+## Обучение «1/4 … 4/4» и короткая подсказка этапа: на телефоне — без клавиш.
+func _tutorial(hud: HUD) -> void:
+	var phone: Array = []
+	var desk: Array = []
+	for step in [HUD.Tut.DIG, HUD.Tut.CRAFT, HUD.Tut.PLACE, HUD.Tut.TERMINAL]:
+		for touch in [true, false]:
+			UI.touch_on = touch
+			(phone if touch else desk).append(hud.tutorial_line(int(step), 2, 1))
+	UI.touch_on = true
+	var left: Array = []
+	for line in phone:
+		if _desktop_in(String(line)) != "":
+			left.append(String(line))
+	ok("обучение на телефоне: четыре шага, клавиш и мыши в них нет", phone.size() == 4 and left.is_empty(),
+			"шагов %d; %s" % [phone.size(), "; ".join(left)])
+	ok("шаг «Крафт»: на телефоне — «рюкзак», на компьютере — Tab", phone.size() == 4 and desk.size() == 4
+			and String(phone[1]).contains("«рюкзак»") and String(desk[1]).contains("Tab")
+			and not String(desk[1]).contains("I —"), "телефон «%s», компьютер «%s»" % [
+			phone[1] if phone.size() > 1 else "", desk[1] if desk.size() > 1 else ""])
+	ok("обучение обращается на «ты»: «держи», а не «держите»", not String(phone[3]).contains("держите")
+			and not String(desk[3]).contains("держите") and String(desk[3]).contains("держи [E]"), String(desk[3]))
+	var stages: Array = []
+	var stage0: int = Game.objective_stage
+	var relay0: bool = Game.relay_active
+	Game.relay_active = false
+	for st in range(1, Game.OBJECTIVE_STAGES + 1):
+		Game.objective_stage = st
+		var line: String = hud._touch_stage_help()
+		if line == "" or _desktop_in(line) != "" or not hud._touch_has_action(line):
+			stages.append("%d: «%s»" % [st, line])
+	Game.objective_stage = stage0
+	Game.relay_active = relay0
+	ok("короткая подсказка этапа на телефоне: с действием и без клавиш", stages.is_empty(), "; ".join(stages))
+
+
+## Подсказки главы собирает хост, а читают их с любого устройства: показ переводит сам.
+func _campaign() -> void:
+	var flight: Script = load("res://scripts/campaign/first_flight.gd")
+	var book: Script = load("res://scripts/campaign/flight_script.gd")
+	var lines: Array = (flight.get_script_constant_map()["INSTRUCTION"] as Dictionary).values()
+	for route in (book.get_script_constant_map()["ROUTES"] as Dictionary).values():
+		lines.append_array(route)
+	lines.append("Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит.")
+	lines.append("Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы.")
+	var keyed: int = 0
+	var left: Array = []
+	for line in lines:
+		if _desktop_in(String(line)) != "":
+			keyed += 1
+		var shown: String = HUD.device_words(String(line))
+		if _desktop_in(shown) != "":
+			left.append("«%s»" % shown)
+	ok("«Первый полёт» на телефоне: в подсказках главы нет клавиш и мыши", keyed >= 4 and left.is_empty(),
+			"строк %d, с клавишами %d; %s" % [lines.size(), keyed, "; ".join(left)])
+	UI.touch_on = false
+	ok("на компьютере подсказка главы прежняя", HUD.device_words("Лезь по лиане у фонтана: держи W.")
+			== "Лезь по лиане у фонтана: держи W.")
+	UI.touch_on = true
+
+
+## Реплика облачком, шаги тетради схем.
+func _voices() -> void:
+	var cat: VillageCat = VillageCat.new()
+	var said: Array = []
+	for tip in HouseInterior.SMITH_TIPS:
+		cat.say(String(tip))
+		if _desktop_in(cat.say_text) != "":
+			said.append(cat.say_text)
+	cat.say(Game.LOCK_QUEST_OFFER)
+	if _desktop_in(cat.say_text) != "" or not cat.say_text.contains("«журнал» → «Тетрадь схем»"):
+		said.append(cat.say_text)
+	cat.free()
+	ok("облачко жителя на телефоне: «кнопкой „забрать“», «журнал → Тетрадь схем»", said.is_empty(), "; ".join(said))
+	var steps: Array = []
+	var keyed: int = 0
+	for page in SchemeBook.PAGES:
+		for st in (page as Dictionary).get("steps", []):
+			if _desktop_in(String(st)) != "":
+				keyed += 1
+			if _desktop_in(HUD.device_words(String(st))) != "":
+				steps.append(String(st))
+	ok("тетрадь схем на телефоне: в шагах нет «ПКМ»", keyed >= 4 and steps.is_empty(),
+			"шагов с мышью %d; %s" % [keyed, "; ".join(steps)])
 
 
 ## Срубить настоящее дерево и прочитать, что сказала лента — на компьютере и на телефоне.
