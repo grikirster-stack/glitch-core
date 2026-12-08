@@ -15,6 +15,11 @@ extends Node2D
 ## сети не ездят, в сохранение не идут, ни с чем не сталкиваются и ничего в мире не меняют.
 ## Съёмка (tools/llm_play.gd, setup "folk") ставит и ведёт их сама — тогда наблюдатели
 ## не приходят.
+##
+## Пыхтуны несут яйца (идея владельца: они вроде рептилий): их гнёзда — растения мира
+## (Plant "nest", яйца считает хост), а у каждого гнезда сидит сторож-пыхтун и греет кладку.
+## Сторож — тоже только рисунок: подойдёшь ближе WATCH_SHY — ныряет в землю, отойдёшь —
+## вылезает; ночью спит под землёй (tick_sitters).
 
 const PUFFERS: Array = ["pyh", "puh"]
 const BLOATS: Array = ["mak", "roza"]
@@ -36,6 +41,10 @@ const WATCH_SHY: float = 60.0
 const WATCH_NEAR: int = 8
 const WATCH_FAR: int = 13
 const WATCH_BLOAT_CHANCE: float = 0.3
+## Сторожа гнёзд: гнёзда дальше этого от героя не стережём (их и не видно), px; на сколько
+## px от гнезда сидит сторож (пыхтун шириной 28 px: ближе — заслонит кладку).
+const NEST_VIEW: float = 560.0
+const NEST_SIDE: float = 28.0
 
 const GRAVITY: float = 520.0
 const MAX_FALL: float = 280.0
@@ -141,6 +150,8 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _watch_in: float = 0.0
 var _world_key: String = ""
 var _clock: float = 0.0
+## Сторожа гнёзд пыхтунов: номер растения-гнезда → Being.
+var _sitters: Dictionary = {}
 
 
 ## Узел существ для съёмки и сценариев: создаёт, если его ещё нет, и выключает наблюдателей.
@@ -389,6 +400,10 @@ func _process(delta: float) -> void:
 	var hero = UI.player
 	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
 	_tick_watchers(delta, hero, hp)
+	# Сторожа гнёзд сами появляются только в игре: в сценариях, автотестах и на съёмке
+	# (TestEnv) их ставит тот, кто зовёт tick_sitters. Уже поставленные живут по общим правилам.
+	if (PixelCanvas.can_draw() and not TestEnv.active()) or not _sitters.is_empty():
+		tick_sitters(hp)
 	_clock += delta
 	for b in beings:
 		if b.gone:
@@ -681,6 +696,78 @@ func _drop_ambient() -> void:
 	for b in beings:
 		if b.ambient:
 			b.gone = true
+	drop_sitters()
+
+
+# ------------------------------------------------------------------ СТОРОЖА ГНЁЗД
+
+## У каждого гнезда пыхтунов неподалёку от героя (точка hp) сидит сторож и смотрит на кладку.
+## Герой ближе WATCH_SHY к гнезду или ночь — сторож под землёй; иначе — снаружи. Гнездо ушло
+## из вида, пропало или спрятано — сторожа нет. Съёмка (staged) ведёт существ сама: сторожей
+## не ставим.
+func tick_sitters(hp: Vector2) -> void:
+	if staged or not hp.is_finite():
+		drop_sitters()
+		return
+	var seen: Dictionary = {}
+	for p in World.plants:
+		# Гнездо, спрятанное съёмкой (llm_play, setup "hide"), сторожа не держит.
+		if not is_instance_valid(p) or String(p.kind) != "nest" or not bool(p.alive) or not bool(p.visible):
+			continue
+		var at: Vector2 = p.global_position
+		if at.distance_to(hp) > NEST_VIEW:
+			continue
+		var i: int = int(p.index)
+		seen[i] = true
+		var b: Being = _sitters.get(i)
+		if b == null or b.gone:
+			var side: float = _sitter_side(at, i)
+			if side == 0.0:
+				continue   # рядом с гнездом нет ровного места — сторож не вылезает
+			b = spawn(String(PUFFERS[i % 2]), "", at + Vector2(side, 0.0))
+			b.out = 0.0
+			b.out_to = 0.0
+			b.look = at + Vector2(0.0, -6.0)
+			b.facing = -1 if side > 0.0 else 1
+			_sitters[i] = b
+		var want: float = 0.0 if hp.distance_to(at) < WATCH_SHY or Game.is_night() else 1.0
+		if b.out_to != want:
+			b.out_to = want
+			_dust(b, 5)
+	for i in _sitters.keys():
+		if not seen.has(i):
+			(_sitters[i] as Being).gone = true
+			_sitters.erase(i)
+
+
+## С какой стороны от гнезда (его основание — at) сядет сторож: сдвиг по x, px. Два соседних
+## столбца должны быть вровень с гнездом — земля под лапами, над ней две пустые клетки без
+## построек. Чётные гнёзда сторожат справа, нечётные слева; 0 — сесть негде.
+func _sitter_side(at: Vector2, i: int) -> float:
+	var ground: Vector2i = World.world_to_cell(at)
+	var first: int = 1 if i % 2 == 0 else -1
+	for dir in [first, -first]:
+		var level: bool = true
+		for step in [1, 2]:
+			var c: Vector2i = ground + Vector2i(int(dir) * int(step), 0)
+			if not World.is_solid_cell(c) or World.machines.has(c + Vector2i(0, -1)) \
+					or World.get_tile(c.x, c.y - 1) != IDs.T.AIR or World.get_tile(c.x, c.y - 2) != IDs.T.AIR:
+				level = false
+		if level:
+			return NEST_SIDE * float(dir)
+	return 0.0
+
+
+## Сторож гнезда с номером растения i (null — нет).
+func sitter(i: int) -> Being:
+	var b: Being = _sitters.get(i)
+	return b if b != null and not b.gone else null
+
+
+func drop_sitters() -> void:
+	for i in _sitters.keys():
+		(_sitters[i] as Being).gone = true
+	_sitters.clear()
 
 
 # ------------------------------------------------------------------ РИСУНОК
