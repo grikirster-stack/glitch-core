@@ -595,6 +595,13 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.FLOUR, "Мука", Color("#F4EBD8"), "flour", 30, "")
 	_add_item_def(IDs.I.EGG, "Яйцо", Color("#F6EBD2"), "egg", 30, "")
 	_add_item_def(IDs.I.OVEN, "Печка", Color("#B5654A"), "oven", 5, "machine:Oven")
+	# Кирка-коготь (docs/cats.md): не ставится и в лапу не берётся — лежит в рюкзаке, и котик
+	# копает быстрее (Balance.CLAW_PICKS). Цвет — металл клюва: медь, железо, кристалл. Имена
+	# короткие, без «-коготь»: имя предмета стоит в подсказках построек, и длиннее 17 знаков
+	# («Почтовая площадка») оно не влезает в плашку раздатчика и верстака.
+	_add_item_def(IDs.I.CLAW_PICK, "Медная кирка", PAL["copper"], "claw_pick", 1, "")
+	_add_item_def(IDs.I.CLAW_PICK_IRON, "Железная кирка", Color(0.87, 0.90, 0.94), "claw_pick", 1, "")
+	_add_item_def(IDs.I.CLAW_PICK_CRYSTAL, "Кристальная кирка", PAL["crystal"], "claw_pick", 1, "")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -785,6 +792,13 @@ func _build_recipes() -> void:
 	# нужна). Сам пирог — не рецепт рюкзака: его печёт печка (Oven, печь пекарни).
 	_recipe(IDs.I.FLOUR, 1, {IDs.I.WHEAT: Balance.FLOUR_WHEAT}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.OVEN, 1, {IDs.I.CLAY: 8, IDs.I.STONE: 4}, "hand", 0.0, "", "bake")
+	# Кирка-коготь (docs/cats.md): клюв из трёх слитков на рукояти из двух брёвен — строка
+	# появляется с первым медным слитком. Дальше кирку улучшают: медная и железные слитки —
+	# железная, железная и кристаллы — кристальная. Старая уходит в новую — в рюкзаке всегда
+	# одна; строка следующей видна, как только в рюкзаке побывал любой её вход.
+	_recipe(IDs.I.CLAW_PICK, 1, {IDs.I.COPPER_INGOT: 3, IDs.I.LOG: 2}, "hand", 0.0, "", "copper")
+	_recipe(IDs.I.CLAW_PICK_IRON, 1, {IDs.I.CLAW_PICK: 1, IDs.I.IRON_INGOT: 3}, "hand", 0.0, "", "seen")
+	_recipe(IDs.I.CLAW_PICK_CRYSTAL, 1, {IDs.I.CLAW_PICK_IRON: 1, IDs.I.CRYSTAL: 3}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -3701,6 +3715,31 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 7, 12, Color("#FFE27A"))
 			_px(img, 8, 12, Color("#FFE27A"))
 			_px(img, 7, 11, Color("#FFE27A"))
+		"claw_pick":
+			# Кирка-коготь: деревянная рукоять наискось и клюв — изогнутый коготь цвета металла.
+			# Клюв — дуга вокруг нижнего конца рукояти: толстая у рукояти, к концам сходит в
+			# остриё; свет по наружной кромке, тень — по внутренней.
+			for i in 8:
+				_px(img, 2 + i, 13 - i, WOOD_D if i % 2 == 0 else WOOD)
+				_px(img, 3 + i, 13 - i, WOOD_HI if i < 3 else WOOD)
+			var hub: Vector2 = Vector2(3.5, 12.5)
+			var reach: float = 10.4
+			for y in range(TILE_SIZE):
+				for x in range(TILE_SIZE):
+					var d: Vector2 = Vector2(float(x) + 0.5, float(y) + 0.5) - hub
+					var turn: float = (rad_to_deg(d.angle()) + 45.0) / 40.0
+					if absf(turn) > 1.0:
+						continue
+					var thick: float = 3.2 - 2.2 * pow(absf(turn), 1.4)
+					var off: float = d.length() - reach
+					if absf(off) > thick * 0.5:
+						continue
+					var hc: Color = c
+					if off > thick * 0.5 - 1.0:
+						hc = c.lightened(0.35)
+					elif off < -thick * 0.5 + 0.9 and thick > 2.0:
+						hc = c.darkened(0.3)
+					_px(img, x, y, hc)
 
 
 func _px(img: Image, x: int, y: int, c: Color) -> void:

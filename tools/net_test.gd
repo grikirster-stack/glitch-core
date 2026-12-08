@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 77
-const SCHEMA_HASH: String = "229f8d0b3249e8a3d74050633853271e"
+const SCHEMA_PROTO: int = 78
+const SCHEMA_HASH: String = "0464ef802347ef12c8097fa8fda59e12"
 
 const PORT_BASE: int = 24900
 const LOOP: String = "127.0.0.1"
@@ -174,7 +174,7 @@ func _codec() -> void:
 	var pl: Dictionary = {"slot": 3, "pos": Vector2(10239.75, 0.25), "vel": Vector2(248, -520),
 			"flags": NetCodec.PF_FACING_LEFT | NetCodec.PF_DEAD | NetCodec.PF_ROLLCALL, "hp": 1.0, "mine_cell": 115199,
 			"mine": 0.0, "held": 255, "anim": 1.0, "noise": 255.0,
-			"flags2": NetCodec.PF2_GLIDE | NetCodec.PF2_ELYTRA}
+			"flags2": NetCodec.PF2_GLIDE | NetCodec.PF2_ELYTRA | (3 << NetCodec.PF2_PICK_SHIFT)}   # кристальная кирка-коготь
 	var ph: Dictionary = {"id": 65535, "pos": Vector2(0.0, 2880.0), "vel": Vector2(-2048.0, 2032.0),
 			"kind": 7, "state": 3, "facing_left": true, "frozen": false, "stunned": true, "hp": 0.0,
 			"stun": 12.75, "flags": 255}
@@ -206,7 +206,8 @@ func _codec() -> void:
 	var sd: Dictionary = NetCodec.decode_state(sb)
 	ok("STATE разобран", sd.size() == 4 and sd["players"].size() == 2 and sd["phantoms"].size() == 1 and sd["items"].size() == 3)
 	if sd.size() == 4:
-		ok("игрок туда-обратно (граница мира, скорость, флаги, клетка копки)", sd["players"][0] == pl,
+		ok("игрок туда-обратно (граница мира, скорость, флаги, клетка копки, ступень кирки)", sd["players"][0] == pl
+				and (int(sd["players"][0]["flags2"]) & NetCodec.PF2_PICK_MASK) >> NetCodec.PF2_PICK_SHIFT == 3,
 				str(sd["players"][0]))
 		ok("фантом туда-обратно (вид 7, состояние 3, скорость ±2048/16)", sd["phantoms"][0] == ph,
 				str(sd["phantoms"][0]))

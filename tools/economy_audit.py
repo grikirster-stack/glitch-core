@@ -717,6 +717,46 @@ def main():
                0.10 <= gd["night_loss"] / income_1 <= 0.30, "заметно, но хозяйство не разоряет")
         metric("Сторож окупается", "предел кражи за ночь / зарплата сторожа", "≥ 3", f"{gd['night_loss'] / gd['pay']:.0f}",
                gd["night_loss"] / gd["pay"] >= 3.0)
+    # 7.16 Кирка-коготь (docs/cats.md): лежит в рюкзаке — копка быстрее. Ступень должна
+    # окупаться за день-другой копки (дороже — её не делают, дешевле — это не цель), самая
+    # быстрая копка — не мгновенная, а ручной червь нужен и хозяину лучшей кирки. Цены выше
+    # считают копку без кирки и навыка: так копает новичок.
+    pk = e.get("picks")
+    if pk and all(base.get(item) for item, _k in pk["k"]):
+        steps = []
+        prev_cost, prev_k = 0.0, 1.0
+        for item, k in pk["k"]:
+            cost = base[item]
+            saved = DAY_DIG * (1.0 / prev_k - 1.0 / k)      # секунд копки в день бережёт ступень
+            steps.append((name(item), k, cost, (cost - prev_cost) / saved))
+            prev_cost, prev_k = cost, k
+        k_max = pk["k"][-1][1]
+        fastest = pk["stone"] / (pk["skill_max"] * k_max)
+        w("\nКирка-коготь: " + "; ".join(
+            f"{n} — копка ×{k:g}, {fmt(cost)} работы, окупается за {pay:.1f} дня копки" for n, k, cost, pay in steps)
+          + f". Каждая следующая делается из предыдущей. С навыком «Острые коготки» (×{pk['skill_max']:g}) лучшая кирка "
+          f"копает ×{pk['skill_max'] * k_max:.2f}: камень — {fastest:.2f} с вместо {pk['stone']:g} с.\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        pays = [pay for _n, _k, _c, pay in steps]
+        metric("Кирка окупается", "цена ступени / секунд копки, что она бережёт за день", "0,5–3 дня копки",
+               "; ".join(f"{n}: {pay:.1f}" for n, _k, _c, pay in steps), 0.5 <= min(pays) and max(pays) <= 3.0,
+               "дороже — кирку не делают, дешевле — это не цель, а подарок")
+        metric("Самая быстрая копка", "твёрдость камня / (навык × лучшая кирка)", "≥ 0,4 с", f"{fastest:.2f} с",
+               fastest >= 0.4, "быстрее — копка перестаёт быть работой, шахта роется сама")
+        wp2 = e.get("worm_pet")
+        if wp2:
+            shifts = [e["day_length"] / (t + wp2["rest"]) for t in wp2["trips"]]
+            shares = []
+            for b in d["biomes"]:
+                for item, layer, *counts in wp2["cargo"]:
+                    if item in vals[b]:
+                        first = counts[wp2["gear_level"][layer] - 1]
+                        shares.append(shifts[layer] * vals[b][item] * first / (DAY_DIG * k_max))
+            if shares:
+                metric("Червь нужен и с лучшей киркой", "польза червя за смену / день копки × лучшая кирка", "≥ 10 %",
+                       f"{min(shares) * 100:.0f}–{max(shares) * 100:.0f} %", min(shares) >= 0.10,
+                       "меньше — с киркой выгоднее копать самому, и червя не заводят")
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:

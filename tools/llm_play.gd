@@ -1464,7 +1464,7 @@ func _track_dig() -> void:
 
 
 ## Копка под курсором: цель (первая твёрдая по лучу), тайл, сколько секунд держать ЛКМ
-## с учётом усталости и навыков, прогресс и почему копка не идёт ("" — идёт или ЛКМ нет).
+## с учётом усталости, навыков и кирки-когтя, прогресс и почему копка не идёт ("" — идёт или ЛКМ нет).
 func _dig_status() -> Dictionary:
 	var ti = player.get("test_input")
 	var mouse: Vector2 = ti.get("mouse", Vector2.ZERO) if ti is Dictionary else Vector2.ZERO
@@ -1477,7 +1477,7 @@ func _dig_status() -> Dictionary:
 	var tid: int = int(world.get_tile_v(cell))
 	var db: Node = root.get_node("DB")
 	var hard: float = float(db.tile_hard(tid))
-	var k: float = maxf(0.01, float(player.fatigue_work_k()) * float(_skills_db.dig_k(player.skills)))
+	var k: float = maxf(0.01, float(player.dig_k()))   # усталость, навык и кирка-коготь
 	var why: String = ""
 	if lmb:
 		if _footing_note == "keep_floor":
