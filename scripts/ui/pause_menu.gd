@@ -55,9 +55,11 @@ const CTRL_GAP: float = 24.0
 ## Зазор между строками таблицы, px.
 const CTRL_ROW_SEP: float = 4.0
 ## Окно строк не ниже этого, а выше — сколько занимает таблица и сколько даёт экран. Остальное
-## на странице (заголовок, зачин, «Назад», поля подложки) — CTRL_CHROME_H.
+## на странице (заголовок, зачин, ряд кнопок, поля подложки) — CTRL_CHROME_H.
 const CTRL_ROWS_MIN: float = 200.0
 const CTRL_CHROME_H: float = 190.0
+## Ширина кнопок под таблицей («Колесо мыши» и «Назад» стоят в один ряд), px.
+const CTRL_BTN_W: float = 250.0
 const BUTTON_H: float = MainMenu.BUTTON_H
 const ACCENT: Color = MainMenu.ACCENT
 const DIM: Color = Color(0.72, 0.78, 0.88)
@@ -106,6 +108,7 @@ var _skills_direct: bool = false
 var controls_button: Button
 var controls_box: VBoxContainer
 var controls_lead: Label
+var controls_wheel: Button
 var controls_scroll: ScrollContainer
 var controls_grid: GridContainer
 var control_rows: Array = []
@@ -144,7 +147,7 @@ func apply_scale(f: float) -> void:
 	if skills_box != null and skills_box.visible:
 		_fit_skills()   # окно повернули или растянули, пока открыты навыки
 	if controls_box != null and controls_box.visible:
-		_fill_controls(ControlsHelp.rows(UI.touch_on))
+		_refresh_controls()
 
 
 func is_open() -> bool:
@@ -597,10 +600,42 @@ func _build_controls(page: VBoxContainer) -> void:
 	controls_grid.add_theme_constant_override("v_separation", int(CTRL_ROW_SEP))
 	controls_grid.add_theme_constant_override("h_separation", 10)
 	controls_scroll.add_child(controls_grid)
+	# Под таблицей — «Колесо мыши» и «Назад» в один ряд. Колесо — только там, где есть мышь.
+	# Настройка живёт здесь, рядом со строками про колесо: покрутил, вещь в лапе сменилась
+	# вместо зума — открыл «Управление», тут же и ответ, и кнопка. В настройках меню девятая
+	# строка увела бы «Назад» за край экрана.
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 10)
+	controls_box.add_child(buttons)
+	controls_wheel = _button("")
+	controls_wheel.custom_minimum_size = Vector2(CTRL_BTN_W, BUTTON_H)
+	controls_wheel.tooltip_text = "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет"
+	controls_wheel.pressed.connect(_on_wheel_pressed)
+	buttons.add_child(controls_wheel)
 	var back_b: Button = _button("Назад")
-	back_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back_b.custom_minimum_size = Vector2(CTRL_BTN_W, BUTTON_H)
 	back_b.pressed.connect(back)
-	controls_box.add_child(back_b)
+	buttons.add_child(back_b)
+
+
+## «Колесо мыши: вещи» (как в Minecraft) или «зум» (как было раньше). Пишется в профиль;
+## идущий забег слушается сразу, строки справки про колесо меняются местами.
+func _on_wheel_pressed() -> void:
+	var on: bool = not Profile.read_wheel_zoom()
+	Profile.write_wheel_zoom(on)
+	var p: Player = get_tree().get_first_node_in_group("player") as Player
+	if p != null and p.view_zoom != null:
+		p.view_zoom.wheel_zoom = on
+	_refresh_controls()
+
+
+## Подпись кнопки колеса и строки таблицы — по устройству и по настройке колеса.
+func _refresh_controls() -> void:
+	var wheel_zoom: bool = Profile.read_wheel_zoom()
+	controls_wheel.visible = not UI.touch_on
+	controls_wheel.text = "Колесо мыши: %s" % ("зум" if wheel_zoom else "вещи")
+	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom))
 
 
 ## Две колонки таблицы помещаются по ширине экрана.
@@ -623,7 +658,7 @@ func show_controls() -> void:
 	status_label.visible = false
 	title_label.text = "УПРАВЛЕНИЕ"
 	controls_lead.text = ControlsHelp.lead(UI.touch_on)
-	_fill_controls(ControlsHelp.rows(UI.touch_on))
+	_refresh_controls()
 	controls_box.visible = true
 
 

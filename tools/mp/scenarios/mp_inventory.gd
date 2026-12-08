@@ -227,6 +227,20 @@ func run_client(i: int) -> void:
 	ok("E у сундука: окно открыто у клиента (CHEST с хоста)", opened)
 	ok("содержимое сундука — с хоста", ch != null and ch.slots[0].id == IDs.I.SCRAP and ch.slots[0].count == 9
 			and ch.slots[1].id == IDs.I.STONE and ch.slots[1].count == 30, "" if ch == null else str(ch.slots.slice(0, 5)))
+	# --- Правая кнопка мыши по сундуку — то же E (docs/kids-controls.md): что под курсором,
+	# решает свой герой, а окно, как и по E, открывает хост.
+	if opened and ch != null:
+		panel.close()
+		await wait(0.4)
+		var uses0: int = player.use_clicks
+		aim(ch.global_position)
+		await wait(0.2)
+		press_mouse(MOUSE_BUTTON_RIGHT)
+		var by_rmb: bool = await wait_until(func() -> bool: return panel.visible and panel.chest == ch, WAIT)
+		release_mouse(MOUSE_BUTTON_RIGHT)
+		clear_input()
+		ok("ПКМ по сундуку: окно открыто у клиента (то же E, CHEST с хоста)", by_rmb and player.use_clicks == uses0 + 1,
+				"окно %s, «использовано» %d" % [str(panel.visible), player.use_clicks - uses0])
 	await barrier("open")
 	await barrier("ui")
 

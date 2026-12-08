@@ -10,6 +10,12 @@ extends RefCounted
 ## Правила текста: слева — что нажать, справа — что будет, коротко и глаголом. Слов «ЛКМ» и
 ## «ПКМ» нет: ребёнок говорит «левая кнопка мыши».
 
+## Подписи строк про колесо мыши: как есть и при настройке «Колесо мыши: зум».
+const WHEEL_ITEMS: String = "1 … 0, колесо мыши"
+const WHEEL_ZOOM: String = "Ctrl и колесо,  +  −"
+const WHEEL_ITEMS_ALT: String = "1 … 0, Ctrl и колесо"
+const WHEEL_ZOOM_ALT: String = "Колесо мыши,  +  −"
+
 ## Компьютер: [что нажать, что будет].
 const DESK: Array = [
 	["A  D  или стрелки", "идти"],
@@ -22,7 +28,7 @@ const DESK: Array = [
 	["E", "действие рядом: открыть, поговорить"],
 	["E — держи", "читать терминал; пустой лапой — разобрать"],
 	["X", "забрать свою постройку в рюкзак"],
-	["1 … 0, колесо мыши", "взять вещь в лапу (или клик по ячейке)"],
+	[WHEEL_ITEMS, "взять вещь в лапу (или клик по ячейке)"],
 	["Tab или I", "рюкзак и рецепты; закрыть — E или Esc"],
 	["J", "журнал: дневник, находки, хозяйство"],
 	["N", "тетрадь схем"],
@@ -30,7 +36,7 @@ const DESK: Array = [
 	["Q", "импульс: оглушить тени рядом"],
 	["V", "спрятаться в вентиляцию"],
 	["F", "ракета: взлёт на элитрах и салют"],
-	["Ctrl и колесо,  +  −", "приблизить и отдалить"],
+	[WHEEL_ZOOM, "приблизить и отдалить"],
 	["T или Enter", "чат в игре по сети"],
 	["G", "перекличка: где друзья"],
 	["F5 и F9", "сохранить; F9 два раза — загрузить"],
@@ -59,9 +65,22 @@ const LEAD_DESK: String = "Как в Майнкрафте: левая кнопк
 const LEAD_TOUCH: String = "Палец на земле копает, тап по вещи — открывает."
 
 
-## Строки справки для этого устройства.
-static func rows(touch: bool) -> Array:
-	return TOUCH if touch else DESK
+## Строки справки для этого устройства. wheel_zoom — настройка «Колесо мыши: зум»: колесо
+## приближает и отдаляет, а вещи листает Ctrl и колесо.
+static func rows(touch: bool, wheel_zoom: bool = false) -> Array:
+	if touch:
+		return TOUCH
+	if not wheel_zoom:
+		return DESK
+	var out: Array = []
+	for row in DESK:
+		var key: String = String(row[0])
+		if key == WHEEL_ITEMS:
+			key = WHEEL_ITEMS_ALT
+		elif key == WHEEL_ZOOM:
+			key = WHEEL_ZOOM_ALT
+		out.append([key, row[1]])
+	return out
 
 
 static func lead(touch: bool) -> String:

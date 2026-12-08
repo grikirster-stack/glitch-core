@@ -11,6 +11,8 @@ extends ScenarioBase
 ##  * E закрывает рюкзак и сундук — и тем же нажатием не открывает сундук снова; E там, где
 ##    трогать нечего, говорит, где рюкзак, — один раз, а не каждое нажатие;
 ##  * клик по ячейке хотбара берёт вещь в лапу;
+##  * вещь в лапе со своим действием важнее: звёздочку ниндзя ПКМ бросает и над сундуком;
+##  * дверь домика Мурграда: ПКМ и тап у двери — войти, издалека — «подойди к двери»;
 ##  * телефон: тап по сундуку открывает его в режиме «копать» и с блоком в режиме «строить»;
 ##    зеркало в «строить» тап поворачивает; тап по значку «E» над сундуком — то же, что кнопка
 ##    E; палец на терминале читает его; подпись кнопки E — «действие», у терминала — «держи».
@@ -40,10 +42,12 @@ func run() -> void:
 	_help()
 	await _rmb_chest()
 	await _rmb_others()
+	await _hand_first()
 	await _rmb_terminal()
 	await _e_closes()
 	await _void_e()
 	await _hotbar_click()
+	await _house_door()
 	await _pause_page()
 	await _phone()
 	_cleanup()
@@ -220,6 +224,37 @@ func _rmb_others() -> void:
 	await wait(0.1)
 
 
+## Вещь в лапе со своим действием ПКМ важнее «использовать»: звёздочку ниндзя бросают, даже
+## когда курсор на сундуке (ниндзя у сундука — частый случай: бросок не должен открывать окно).
+func _hand_first() -> void:
+	var chest: Chest = put_machine("Chest", _cell(NEAR), 0) as Chest
+	await _stand(HERO)
+	var slot: int = empty_slot()
+	player.inv.slots[slot] = ItemStack.new(IDs.I.NINJA_STAR, 2)
+	player.inv.selected = slot
+	player.inv.changed.emit()
+	var thrown0: int = player.stars_thrown
+	var uses0: int = player.use_clicks
+	await _rmb(_at(NEAR))
+	ok("со звёздочкой в лапе ПКМ по сундуку бросает её, а не открывает сундук", chest != null
+			and player.stars_thrown == thrown0 + 1 and player.use_clicks == uses0 and not UI.panel.visible,
+			"брошено %d, «использовано» %d" % [player.stars_thrown - thrown0, player.use_clicks - uses0])
+	player.inv.slots[slot] = ItemStack.new()
+	player.inv.changed.emit()
+	# Брошенная звёздочка летит дальше и втыкается: убираем её, чтобы котик не подобрал.
+	await wait(0.3)
+	for s in get_tree().get_nodes_in_group("shuriken"):
+		s.queue_free()
+	for e in ItemEntity._pins:
+		if is_instance_valid(e) and not e.is_queued_for_deletion():
+			e.queue_free()
+	remove_machine(_cell(NEAR))
+	if UI.panel.visible:
+		UI.panel.close()
+	clear_input()
+	await wait(0.2)
+
+
 ## Настоящий терминал лагеря (клетка с тайлом TERMINAL), ближайший к ядру; (−1, −1) — нет.
 func _terminal() -> Vector2i:
 	var best: Vector2i = Vector2i(-1, -1)
@@ -349,6 +384,91 @@ func _hotbar_click() -> void:
 	await wait(0.15)
 	ok("клик по ячейке хотбара берёт вещь в лапу", player.inv.selected == 3, "ячейка %d" % player.inv.selected)
 	player.inv.selected = 0
+	# Курсор остался на хотбаре — клавиши всё равно слышны. Раньше курсор на плашке HUD
+	# глушил Q, X, E и V, а E после сундука «залипала» до тех пор, пока мышь не уйдёт.
+	var chest: Chest = put_machine("Chest", _cell(NEAR), 0) as Chest
+	await _stand(HERO)
+	player.inv.selected = empty_slot()
+	hold(KEY_E)
+	var first: bool = await wait_until(func() -> bool: return UI.panel.visible and UI.panel.chest == chest, 1.0)
+	release(KEY_E)
+	UI.panel.close()
+	player.test_input["screen_mouse"] = at
+	await wait(0.3)
+	ok("курсор на хотбаре: игра видит, что он на плашке", first and player._pointer_on_hud(), str(at))
+	hold(KEY_E)
+	var again: bool = await wait_until(func() -> bool: return UI.panel.visible and UI.panel.chest == chest, 1.0)
+	release(KEY_E)
+	ok("курсор на хотбаре: E снова открывает сундук рядом", again)
+	UI.panel.close()
+	await wait(0.2)
+	player.emp_cd = 0.0
+	hold(KEY_Q)
+	await wait(0.15)
+	release(KEY_Q)
+	ok("курсор на хотбаре: Q — импульс срабатывает", player.emp_cd > 0.0, "перезарядка %.1f с" % player.emp_cd)
+	player.emp_cd = 0.0
+	player.test_input.erase("screen_mouse")
+	remove_machine(_cell(NEAR))
+	clear_input()
+
+
+# ------------------------------------------------------------------ ДВЕРЬ ДОМИКА
+
+## Домик Мурграда: ПКМ по двери издалека говорит «подойди», у двери — заводит внутрь, как E.
+func _first_house() -> VillageHouse:
+	for h in World.village_houses:
+		if is_instance_valid(h):
+			return h
+	return null
+
+
+## Камера сразу на герое: после прыжка через полкарты сглаживание ещё едет, а тапу нужна
+## точка экрана.
+func _settle_camera() -> void:
+	if player.camera == null:
+		return
+	player.camera.reset_smoothing()
+	player.camera.global_position = player.global_position
+	player.camera.force_update_scroll()
+
+
+func _house_door() -> void:
+	var home: VillageHouse = _first_house()
+	ok("в мире есть домик Мурграда", home != null)
+	if home == null:
+		return
+	clear_input()
+	player.inv.selected = empty_slot()
+	var door: Vector2 = home.door_pos()
+	# Издалека: пять клеток от двери — E не достаёт, ПКМ по двери говорит, что делать.
+	player.global_position = door + Vector2(-80.0, 5.0)
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+	await _rmb(door)
+	ok("ПКМ по двери домика издалека: «подойди к двери», внутрь не вошёл", player.house == null
+			and _last_note().begins_with("Подойди к двери"), _last_note())
+	# У двери: ПКМ по ней — войти, как E.
+	player.global_position = door + Vector2(0.0, 5.0)
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+	var uses0: int = player.use_clicks
+	aim(door)
+	await wait(0.1)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	var inside: bool = await wait_until(func() -> bool: return player.house == home, 1.5)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.3)
+	ok("ПКМ по двери домика у двери — котик вошёл внутрь", inside and player.use_clicks == uses0 + 1,
+			"в домике %s, «использовано» %d" % [str(player.house == home), player.use_clicks - uses0])
+	if player.house != null:
+		hold(KEY_E)
+		await wait(0.15)
+		release(KEY_E)
+		await wait(0.4)
+	ok("E у двери изнутри — снова снаружи", player.house == null)
+	clear_input()
+	await _stand(HERO)
 
 
 # ------------------------------------------------------------------ ПАУЗА: «УПРАВЛЕНИЕ»
@@ -376,6 +496,27 @@ func _pause_page() -> void:
 	ok("на компьютере вся справка видна без прокрутки", pm.controls_two_columns()
 			and grid_h > 100.0 and grid_h <= window_h + 1.0,
 			"таблица %.0f px, окно %.0f px" % [grid_h, window_h])
+	# Кнопка «Колесо мыши» под таблицей: вещи ↔ зум. Забег слушается сразу, строки справки
+	# про колесо меняются местами. Профиль сценария свой (TestEnv) — и возвращаем как было.
+	if Profile.read_wheel_zoom():
+		Profile.write_wheel_zoom(false)
+		pm.show_controls()
+	var vz: ViewZoom = player.view_zoom
+	ok("под справкой кнопка «Колесо мыши: вещи»", pm.controls_wheel.is_visible_in_tree()
+			and pm.controls_wheel.text == "Колесо мыши: вещи", pm.controls_wheel.text)
+	pm.controls_wheel.pressed.emit()
+	await get_tree().process_frame
+	var keys: String = ""
+	for row in pm.control_rows:
+		keys += (row[0] as Label).text + " | "
+	ok("«Колесо мыши: зум»: забег слушается сразу, строки справки про колесо поменялись",
+			pm.controls_wheel.text == "Колесо мыши: зум" and vz.wheel_zoom and Profile.read_wheel_zoom()
+			and keys.contains(ControlsHelp.WHEEL_ITEMS_ALT) and keys.contains(ControlsHelp.WHEEL_ZOOM_ALT)
+			and not keys.contains(ControlsHelp.WHEEL_ITEMS), keys)
+	pm.controls_wheel.pressed.emit()
+	await get_tree().process_frame
+	ok("ещё раз — снова «вещи»", pm.controls_wheel.text == "Колесо мыши: вещи" and not vz.wheel_zoom
+			and not Profile.read_wheel_zoom())
 	pm.back()
 	ok("«Назад» возвращает к пунктам паузы", pm.visible and pm._items.visible and not pm.controls_box.visible
 			and pm.title_label.text != "УПРАВЛЕНИЕ")
@@ -466,14 +607,36 @@ func _phone() -> void:
 		await wait(0.3)
 		ok("телефон: палец на терминале читает его; отпустил — чтение остановилось", reading
 				and player.task_progress <= 0.001, "прогресс после отпускания %.2f" % player.task_progress)
+	# Дверь домика Мурграда: тап по ней заводит внутрь, как кнопка E.
+	var home: VillageHouse = _first_house()
+	if home != null:
+		var door: Vector2 = home.door_pos()
+		player.global_position = door + Vector2(0.0, 5.0)
+		player.vel = Vector2.ZERO
+		_settle_camera()
+		await wait(0.4)
+		_settle_camera()
+		await _tap(8, _screen(door))
+		var inside: bool = await wait_until(func() -> bool: return player.house == home, 1.5)
+		ok("телефон: тап по двери домика — котик вошёл внутрь", inside, "в домике %s" % str(player.house == home))
+		await wait(0.3)   # нажатие E от тапа ещё длится три кадра: новое E — после него
+		if player.house != null:
+			hold(KEY_E)
+			await wait(0.15)
+			release(KEY_E)
+			await wait(0.4)
+		ok("телефон: кнопка E у двери изнутри — снова снаружи", player.house == null)
+		clear_input()
+		await _stand(HERO)
+		_settle_camera()
 	# Страница «Управление» на телефоне — кнопки и жесты.
 	var pm: PauseMenu = UI.pause
 	pm.open()
 	pm.show_controls()
 	await get_tree().process_frame
-	ok("«Управление» на телефоне: кнопки и жесты", pm.controls_box.visible
-			and pm.control_rows.size() == ControlsHelp.TOUCH.size() and pm.controls_lead.text == ControlsHelp.LEAD_TOUCH,
-			"строк %d" % pm.control_rows.size())
+	ok("«Управление» на телефоне: кнопки и жесты, кнопки «Колесо мыши» нет", pm.controls_box.visible
+			and pm.control_rows.size() == ControlsHelp.TOUCH.size() and pm.controls_lead.text == ControlsHelp.LEAD_TOUCH
+			and not pm.controls_wheel.visible, "строк %d" % pm.control_rows.size())
 	pm.close()
 	tc.set_enabled(false)
 	clear_input()
