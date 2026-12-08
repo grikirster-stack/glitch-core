@@ -64,6 +64,8 @@ const E_KIND: Dictionary = {
 	"Barrel": "logic",
 	# Почтовая площадка: E — забрать рыбки и узнать заказы; снимает только [X].
 	"Mail": "stall",
+	# Печка: E — заложить припасы пирога; держать E — разобрать.
+	"Oven": "logic",
 }
 
 var _down: Dictionary = {}
@@ -418,9 +420,11 @@ func _placeables() -> Array:
 			continue
 		# Шейпер не ставится — он лепит снег (место "shape:", проверяет ski_slope); гондола
 		# вешается на канат у опоры ("gondola:", проверяет cableway); ведро черпает и льёт
-		# воду ("bucket:", проверяет pond).
+		# воду ("bucket:", проверяет pond); звёздочку ниндзя бросают ("throw:", проверяет
+		# ninja_star).
 		var pl: String = DB.item_place(id)
-		if pl != "" and not pl.begins_with("shape:") and not pl.begins_with("gondola:") and not pl.begins_with("bucket:"):
+		if pl != "" and not pl.begins_with("shape:") and not pl.begins_with("gondola:") and not pl.begins_with("bucket:") \
+				and not pl.begins_with("throw:"):
 			out.append(id)
 	out.sort()
 	return out

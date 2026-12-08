@@ -137,7 +137,8 @@ func _stick(np: Vector2) -> void:
 	queue_free()
 
 
-## Кому уже сказали, что воткнувшуюся звёздочку можно забрать (по id узла героя).
+## Кому уже сказали, что воткнувшуюся звёздочку можно забрать: id узла героя → когда
+## (Game.game_time). Отметка из будущего — забег начался заново: говорим снова.
 static var _pick_told: Dictionary = {}
 ## Героя ближе этого к воткнувшейся звёздочке зовём её забрать, px.
 const PICK_TELL_DIST: float = 160.0
@@ -151,11 +152,13 @@ func _tell_pick() -> void:
 		return
 	var inv = hero.get("inv")
 	var key: int = hero.get_instance_id()
-	if inv == null or inv.has_seen(IDs.I.NINJA_STAR) or _pick_told.has(key):
+	if inv == null or inv.has_seen(IDs.I.NINJA_STAR):
+		return
+	if _pick_told.has(key) and Game.game_time >= float(_pick_told[key]):
 		return
 	if _pick_told.size() > 64:
 		_pick_told.clear()
-	_pick_told[key] = true
+	_pick_told[key] = Game.game_time
 	hero.tell("Звёздочка воткнулась рядом! Подойди — заберёшь её, а потом брось сам.", Color(0.85, 0.78, 1.0))
 
 

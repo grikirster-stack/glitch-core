@@ -224,7 +224,10 @@ func _tell_cracked(by: Node2D) -> void:
 	if by == null or not is_instance_valid(by) or not by.has_method("tell"):
 		return
 	var key: int = by.get_instance_id()
-	if Game.game_time - float(_crack_told.get(key, -1.0e9)) < CRACK_TELL_GAP:
+	# Отметка из будущего — часы забега начались заново (новый мир): она не в счёт. Иначе
+	# в новом забеге строка молчала бы, пока его время не догонит прежнее.
+	var since: float = Game.game_time - float(_crack_told.get(key, -1.0e9))
+	if since >= 0.0 and since < CRACK_TELL_GAP:
 		return
 	if _crack_told.size() > 64:
 		_crack_told.clear()
