@@ -86,6 +86,9 @@ const BRACKET_PAD: float = 4.0
 ## Рамка интерактива вокруг объекта: на сколько px шире клетки и толщина линии.
 const MARK_GROW: float = 2.0
 const MARK_W: float = 2.0
+## Тап по клавише «E» над целью — то же, что кнопка E. Клавиша — 22 px (два миллиметра на
+## телефоне): запас под палец со всех сторон, px экрана.
+const USE_KEY_SLOP: float = 12.0
 
 var player = null   ## Ссылка на игрока без статического типа (иначе цикл зависимостей).
 var notes: Array = []          ## [{text, color, ttl}]
@@ -242,16 +245,19 @@ const TOUCH_HINT_WORDS: Array = [
 const INTRO_LINES: Array = [
 	"Джойстик — идти",
 	"Тап — копать",
+	"Тап по сундуку — открыть",
 	"«меню» — пауза",
 ]
 const INTRO_STEP: float = 5.0
-const INTRO_TIME: float = 15.0
+const INTRO_TIME: float = 20.0
 ## Подсказка управления картинками клавиш (ADR-005 § 8.2: кнопка — картинкой, не словом):
-## два ряда по четыре, только главное. [надпись на клавише, что делает]. «@L» / «@R» —
-## картинка мыши с подсвеченной левой / правой кнопкой (слово «ЛКМ» ребёнок не знает).
+## два ряда по четыре, только главное. [надпись на клавише, что делает]. «@L» / «@R» / «@W» —
+## картинка мыши с подсвеченной левой кнопкой, правой или колесом (слово «ЛКМ» ребёнок не
+## знает). Импульса здесь нет: его клавиша написана на самой полоске «ИМПУЛЬС [Q]», а вот
+## как взять в лапу другую вещь, не было сказано нигде. Все клавиши — пауза, «Управление».
 const CONTROLS_CAPS: Array = [
 	[["A  D", "идти"], ["ПРОБЕЛ", "прыжок"], ["@L", "копать"], ["@R", "поставить"]],
-	[["E", "действие"], ["I", "рюкзак"], ["Q", "импульс"], ["ESC", "пауза"]],
+	[["E", "действие"], ["TAB", "рюкзак"], ["@W", "другая вещь"], ["ESC", "пауза"]],
 ]
 ## Плашка «Новый цвет!» (ADR-005 § 13): первый раз за игру луч нового цвета — праздник
 ## и одна строка, что этот цвет делает. Так ребёнок сам собирает таблицу цветов § 5.
@@ -2631,6 +2637,20 @@ func mark_on_world(world_pos: Vector2) -> bool:
 	return _mark_world.grow(float(World.TILE)).has_point(world_pos)
 
 
+## Точка мира — на клавише «E» над целью (с запасом под палец): тап по ней на телефоне — то
+## же, что кнопка E (TouchControls._use_tap). Дети из Roblox жмут на сам значок.
+func use_key_at(world_pos: Vector2) -> bool:
+	if _mark_world.size == Vector2.ZERO:
+		return false
+	var zoom: float = get_viewport().get_canvas_transform().get_scale().x
+	if zoom < 0.01:
+		zoom = 1.0
+	var r: Rect2 = _mark_world.grow(MARK_GROW / zoom)
+	var box: float = 22.0 / zoom
+	var key: Rect2 = Rect2(r.get_center().x - box * 0.5, r.position.y - 6.0 / zoom - box - _mark_lift, box, box)
+	return key.grow(USE_KEY_SLOP / zoom).has_point(world_pos)
+
+
 ## Экранный прямоугольник рамки при текущей камере (не кэш прошлого кадра).
 func mark_live_rect() -> Rect2:
 	if _mark_world.size == Vector2.ZERO:
@@ -3299,7 +3319,7 @@ func _plate_text() -> String:
 	var short: String = _touch_hint(hint_text)
 	if short != "" and not _guide_plate_wins(hint_text):
 		return short
-	# Шаг цепочки важнее вводных строк: иначе 15 с телефон не видит действие.
+	# Шаг цепочки важнее вводных строк: иначе всё время ввода (INTRO_TIME) телефон не видит действие.
 	if _guide_owns_card() and guide_plate != "":
 		return guide_plate
 	if _voyage_card_active and not quiet_card:
@@ -4918,7 +4938,7 @@ func _draw_controls(font: Font, w: float, ta: float) -> void:
 			var cap: String = String(it[0])
 			var cap_w: float = _cap_w(cap, fs)
 			if cap.begins_with("@"):
-				_draw_mouse_icon(Rect2(x, y - 1.0, cap_w, CAP_H + 2.0), cap == "@L", ta)
+				_draw_mouse_icon(Rect2(x, y - 1.0, cap_w, CAP_H + 2.0), cap.substr(1), ta)
 			else:
 				var cap_r: Rect2 = Rect2(x, y, cap_w, CAP_H)
 				draw_rect(cap_r, Color(C_PLATE_HI, ta))
@@ -5164,17 +5184,24 @@ func _cap_w(cap: String, fs: int) -> float:
 
 
 ## Мышь квадратами (ADR-003: всё квадратное): корпус, две кнопки, нужная — жёлтая.
-func _draw_mouse_icon(r: Rect2, left: bool, ta: float) -> void:
+## which: "L" — левая кнопка, "R" — правая, "W" — колесо между ними.
+func _draw_mouse_icon(r: Rect2, which: String, ta: float) -> void:
 	draw_rect(r, Color(C_PLATE_HI, ta))
 	draw_rect(r, Color(C_LINE, 0.9 * ta), false, 1.5)
 	var half: float = floorf(r.size.x * 0.5)
 	var btn_h: float = floorf(r.size.y * 0.42)
-	var btn: Rect2 = Rect2(r.position + Vector2(0.0 if left else half, 0.0), Vector2(half, btn_h))
-	draw_rect(btn.grow(-1.5), Color(C_HAZARD, ta))
+	if which != "W":
+		var btn: Rect2 = Rect2(r.position + Vector2(0.0 if which == "L" else half, 0.0), Vector2(half, btn_h))
+		draw_rect(btn.grow(-1.5), Color(C_HAZARD, ta))
 	draw_line(Vector2(r.position.x + half, r.position.y), Vector2(r.position.x + half, r.position.y + btn_h),
 			Color(C_LINE, 0.9 * ta), 1.5)
 	draw_line(Vector2(r.position.x, r.position.y + btn_h), Vector2(r.end.x, r.position.y + btn_h),
 			Color(C_LINE, 0.9 * ta), 1.5)
+	if which == "W":
+		# Колесо: жёлтый столбик поверх черты между кнопками.
+		var wheel: Rect2 = Rect2(r.position.x + half - 3.0, r.position.y + 2.0, 6.0, btn_h - 3.0)
+		draw_rect(wheel, Color(C_HAZARD, ta))
+		draw_rect(wheel, Color(C_LINE, 0.9 * ta), false, 1.0)
 
 
 func _card_width() -> float:

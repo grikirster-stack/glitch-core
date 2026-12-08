@@ -297,6 +297,27 @@ static func write_fatigue(on: bool, path: String = "") -> void:
 	store(cfg, path)
 
 
+## «Колесо мыши» (docs/kids-controls.md): нет — листает предметы хотбара, как в Minecraft;
+## да — приближает и отдаляет, как было раньше. Поля нет — листает предметы.
+static func read_wheel_zoom(path: String = "") -> bool:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path) != OK:
+		return false
+	var v: Variant = cfg.get_value("access", "wheel_zoom", false)
+	return v if v is bool else false
+
+
+static func write_wheel_zoom(on: bool, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("access", "wheel_zoom", on)
+	store(cfg, path)
+
+
 ## «Чат по сети» (docs/chat.md), ChatRules.Mode: выключен, только готовые фразы, фразы и
 ## свой текст. Для взрослого: что ребёнок на этом устройстве видит и пишет; для игры,
 ## созданной из меню, — ещё и режим чата всей игры. Нет поля — фразы и текст с фильтром.

@@ -191,7 +191,9 @@ func _touch_plate(cell: Vector2i) -> void:
 			"машина %s, горелок %d → %d" % [World.machines.has(cell), had, player.inv.count_of(IDs.I.BURNER)])
 
 
-## Телефон: тап по сундуку с вещами — почему его не забрать (о вещах клиент знает от хоста).
+## Телефон: тап по сундуку — то же, что кнопка E (docs/kids-controls.md): что под пальцем,
+## решает герой клиента, окно сундука присылает хост. Раньше тап только говорил «открой и вынь
+## всё»; теперь о том, что забрать можно пустой, говорят плашка и заголовок окна.
 func _touch_chest(cell: Vector2i) -> void:
 	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
 	if tc == null:
@@ -208,10 +210,16 @@ func _touch_chest(cell: Vector2i) -> void:
 	var screen: Vector2 = get_viewport().get_canvas_transform() * World.cell_to_world(cell)
 	ok("c0: сундук на экране, не под кнопками", not UI.hud.covers_screen(screen) and tc.control_at(screen) == "",
 			str(screen))
+	var chest: Chest = World.machines.get(cell) as Chest
+	var taps0: int = tc.use_taps
 	await _tap(2, screen)
-	var said: bool = await wait_until(func() -> bool: return note_has("вынь всё") and note_has("над хотбаром"), WAIT)
-	ok("c0: тап по сундуку с вещами — «открой и вынь всё», словами телефона", said,
-			"«%s»" % (String(UI.hud.notes.back().get("text", "")) if not UI.hud.notes.is_empty() else ""))
+	var opened: bool = await wait_until(func() -> bool: return UI.panel.visible and UI.panel.chest == chest, WAIT)
+	ok("c0: тап по сундуку с вещами открывает его (то же E: окно прислал хост)", opened and tc.use_taps == taps0 + 1,
+			"окно %s, тапов-действий %d" % [str(UI.panel.visible), tc.use_taps - taps0])
+	ok("c0: сундук на месте — тап его не снял", World.machines.get(cell) == chest)
+	if UI.panel.visible:
+		UI.panel.close()
+	await wait(0.2)
 
 
 func _tap(index: int, pos: Vector2) -> void:
