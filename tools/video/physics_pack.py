@@ -173,16 +173,26 @@ def main(key):
     # 1. Shorts: кроп во весь вертикальный кадр (без заставки: она горизонтальная).
     edit_p = json.loads((vid / "edit_portrait.json").read_text(encoding="utf-8"))
     cfg_p = {**base, "game": "tmp_portrait/joined.mp4", "hook": edit_p["hook"], "hook_crop": p["hook_crop_portrait"]}
+    # Подпись вертикального крючка обычно стоит над листингом. Когда там главное в кадре (блок-схема),
+    # ей дают свою высоту: PACK["hook_text_y_portrait"].
+    if "hook_text_y_portrait" in p:
+        cfg_p["hook_text_y"] = p["hook_text_y_portrait"]
     main_p = vid / f"{key}_portrait.mp4"
     parts, _, _, _ = build(cfg_p, vid, yt / "tmp_portrait", main_p, (1080, 1920), intro=False)
     body = yt / "tmp_portrait" / "shorts_body.mp4"
     YP.concat(parts, body)
-    still = frame(vid / "tmp_portrait" / "joined.mp4", still_at(p, edit_p, "thumb_a", 2.6),
+    # Обложка Shorts — кадр превью A; свой миг для неё — PACK["thumb_shorts_at"], своя высота заголовка —
+    # PACK["thumbs"]["lines_y_shorts"].
+    cover = "thumb_shorts" if "thumb_shorts_at" in p else "thumb_a"
+    still = frame(vid / "tmp_portrait" / "joined.mp4", still_at(p, edit_p, cover, 2.6),
                   yt / "tmp_portrait" / "thumb_src.png")
     cats_p = [(p["cats"][0], 0.24, 0.20, False), (p["cats"][1], 0.76, 0.20, False)] if p.get("shorts_cats", True) else []
-    YA.thumbnail(still, (p["thumb_portrait"][0], p["thumb_portrait"][1]), p["thumb_portrait"][2], p["thumbs"]["a"],
+    # Строки обложки — как у превью A; свои — PACK["thumbs"]["shorts"] (когда у превью A одна длинная строка).
+    YA.thumbnail(still, (p["thumb_portrait"][0], p["thumb_portrait"][1]), p["thumb_portrait"][2],
+                 p["thumbs"].get("shorts", p["thumbs"]["a"]),
                  str(yt / "thumb_shorts.jpg"), cats=cats_p, sticker_text=p["thumbs"]["sticker"],
-                 sticker_at=p["thumbs"].get("sticker_shorts", (0.5, 0.72)), size=(1080, 1920), lines_y=0.16, line_size=150)
+                 sticker_at=p["thumbs"].get("sticker_shorts", (0.5, 0.72)), size=(1080, 1920),
+                 lines_y=p["thumbs"].get("lines_y_shorts", 0.16), line_size=150)
     shorts = yt / f"{key}_shorts.mp4"
     subprocess.run([YP.FF, "-y", "-v", "error", "-i", str(body), "-loop", "1", "-t", "0.6", "-i", str(yt / "thumb_shorts.jpg"),
                     "-f", "lavfi", "-t", "0.6", "-i", "anullsrc=r=48000:cl=stereo", "-filter_complex",
