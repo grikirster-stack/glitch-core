@@ -11009,3 +11009,358 @@ class I45:
 
 
 EP.EPISODES["i45"] = I45
+
+
+# ------------------------------------------------------------------ I46. СОСТАВНОЙ ОПЕРАТОР: BEGIN … END
+class I46:
+    """Как сделать несколько дел в одной ветке: составной оператор. Программа Кира — «если ночь, закрой дверь
+    и зажги фонарь». Без begin и end вторая команда в развилку не входит: фонарь горит и днём. Рядом настоящая
+    схема из двух лучей: дверцу на луче днём держит открытой датчик «день», фонарь — лампа над дверцей. В схеме
+    та же ошибка: луч идёт в лампу мимо датчика. Тим сам ставит перед лампой датчик и переключает его на «ночь»
+    (ПКМ) — днём лампа гаснет. Ночь наступает ускоренно (time_lapse): дверь закрывается, лампа загорается.
+    Значение «night» режиссёр читает с датчика двери, лампу и дверь — из игры. Рисунок съёмки — листинг, экран,
+    табло «night», подписи и облачко Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Как сделать несколько дел в одной ветке?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ФОНАРЬ", "ГОРИТ ДНЁМ!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # Кир стоит слева (в широком кадре — не левее 359: его облачко у края кадра не прижимается, а режется),
+    # Тим — ближе к схеме: датчик он ставит сам (reach — откуда: ПКМ достаёт на 5,6 клетки).
+    # Схема — в рядах котиков и ниже облачков: облачко её не закрывает. memory — табло «night» справа
+    # от листинга: под листингом — экран.
+    WIDE = {"kir": 359, "tim": 361, "reach": 363, "code": (356.0, 32.3), "memory": (365.4, 33.6)}
+    TALL = {"kir": 360.5, "tim": 362, "reach": 364, "code": (360.0, 32.0), "memory": (369.0, 33.3)}
+    EMB, SEN, HUT, WALL = 365, 366, 368, 369      # огоньки, датчики, дверца с лампой над ней, стена за ними
+    DUSK = 3.0                           # за сколько секунд наступает ночь
+    KIRS = ["if night then", "  writeln('закрой дверь');", "  writeln('зажги фонарь')"]
+    FIXED = ["if night then", "begin", "  writeln('закрой дверь');", "  writeln('зажги фонарь')", "end"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, смотри: фонарь горит днём! Я же написал: если ночь!"),
+        "t01": ("t", "Давай посмотрим, как компьютер читает твою программу."),
+        "n01": ("n", "Сейчас день: условие ложно. Команду после «then» программа пропускает. А вторая команда "
+                     "в развилку не входит — она выполняется всегда."),
+        "n02": ("n", "После «then» можно поставить только одну команду. Чтобы в ветку вошли обе, их заключают "
+                     "между словами «begin» и «end». Это составной оператор."),
+        "t02": ("t", "А в схеме поставлю перед фонарём датчик ночи."),
+        "n03": ("n", "Теперь днём программа пропускает обе команды: экран пуст, фонарь не горит."),
+        "k02": ("k", "А что будет ночью?"),
+        "n04": ("n", "Наступает ночь — условие истинно. Теперь программа выполняет обе команды, одну за другой."),
+        "k03": ("k", "Дверь закрыта, фонарь горит. Спокойной ночи!"),
+        "n05": ("n", "Запомни. После «then» и после «else» можно поставить только одну команду. Несколько команд "
+                     "объединяют словами «begin» и «end» — получается составной оператор."),
+    }
+    TTS_TEXT = {   # слова Паскаля в кадре стоят латиницей, а голос читает их по-русски
+        "n01": "Сейчас день: условие ложно. Команду после «зэн» программа пропускает. А вторая команда "
+               "в развилку не входит — она выполняется всегда.",
+        "n02": "После «зэн» можно поставить только одну команду. Чтобы в ветку вошли обе, их заключают "
+               "между словами «бегин» и «энд». Это составной оператор.",
+        "n05": "Запомни. После «зэн» и после «элс» можно поставить только одну команду. Несколько команд "
+               "объединяют словами «бегин» и «энд» — получается составной оператор.",
+    }
+    CUT = [("старт", 0, "листинг", 0, {"hold": 2.5}), ("листинг", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Фонарь горит днём"), ("листинг", "Как идёт программа"), ("правило", "Слова begin и end"),
+                ("чиним", "Чиним схему"), ("вечер", "Наступает ночь"), ("вывод", "Что запомнить")]
+    HOOK = ("датчик", -3, 150)           # фонарь горит днём; Тим ставит перед ним датчик ночи — и фонарь гаснет
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("только одну", "badge:1", "ПОСЛЕ THEN — ОДНА КОМАНДА", "", 0, (255, 255, 255)),
+            ("объединяют", "badge:+", "НЕСКОЛЬКО — В BEGIN … END", "", 0, (255, 255, 255)),
+            ("составной оператор", "badge:!", "ЭТО СОСТАВНОЙ ОПЕРАТОР", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ФОНАРЬ", "ГОРИТ ДНЁМ!"],
+        # У верха широкого кадра — листинг: подпись крючка в одну строку стоит под ним, над облачками.
+        "hook_text_wide": ["ФОНАРЬ ГОРИТ ДНЁМ!"],
+        "hook_text_y": 0.36,
+        "hook_say": "Я же написал: если ночь!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ФОНАРЬ ГОРИТ НОЧЬЮ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, зачем нужны слова «бегин» и «энд». Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Наклейка — справа от домика, на фоне стены: слева от неё огоньки, датчики, дверь и лампа.
+        "thumbs": {"a": ["ФОНАРЬ", "ГОРИТ ДНЁМ!"], "b": ["ДВА ДЕЛА —", "ОДНА ВЕТКА!"],
+                   "sticker": "BEGIN…END", "sticker_a": (0.71, 0.51), "sticker_b": (0.71, 0.51),
+                   "sticker_shorts": (0.5, 0.6), "lines_y_a": 0.13, "lines_y_b": 0.13},
+        # Превью — схема крупно, ниже листинга и правее экрана: A — день, лампа горит (ошибка); B — ночь.
+        "thumb_a_at": ("старт", 0.5), "thumb_a_crop": (848, 470, 1.5),
+        "thumb_b_at": ("ночь", 1.0), "thumb_b_crop": (848, 470, 1.5),
+        "yt_title": "Зачем нужны begin и end? Составной оператор | Мур-Глитч",
+        "yt_alt": ["Фонарь горит днём! Как сделать несколько дел в одной ветке",
+                   "Два дела — одна ветка: слова begin и end в Паскале"],
+        "yt_about": [
+            "Кир написал программу: если ночь — закрой дверь и зажги фонарь. Но фонарь горит и днём! "
+            "После then можно поставить только одну команду, и вторая в развилку не попала. Чтобы в ветку "
+            "вошли обе, их заключают между словами begin и end — получается составной оператор. Котики "
+            "в игре «Мур-Глитч» читают программу строка за строкой и чинят схему.",
+            "Схема в ролике настоящая: огоньки, датчики дня и ночи, дверь на луче и лампа. Ночь наступает "
+            "ускоренно, дверь закрывается сама, лампа загорается сама. Значение «night» мы читаем с датчика. "
+            "Листинг, экран и подписи мы нарисовали: сама программа схемой не управляет.",
+        ],
+        "yt_remember": ["после then и после else можно поставить только одну команду;",
+                        "несколько команд заключают между словами begin и end;",
+                        "begin … end вместе с командами — составной оператор;",
+                        "отступы помогают читать программу, но компьютер на них не смотрит."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "begin end", "составной оператор", "условный оператор", "ветвление",
+                    "программирование для детей", "как думает компьютер", "научпоп для детей", "почемучка",
+                    "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: запиши правило «если идёт дождь — возьми зонт и надень сапоги». "
+                   "Какие команды нужно заключить между begin и end? Что будет, если про них забыть?",
+        "yt_shorts": "Фонарь горит днём! Зачем нужны begin и end",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        log, door_tile = T["LOG"], T["LIGHT_DOOR"]
+        EMB, SEN, HUT, WALL = cls.EMB, cls.SEN, cls.HUT, cls.WALL
+        top, low = G - 1, G                          # ряд луча лампы и ряд луча дверцы
+        lamp, day_sensor, night_sensor = (HUT, top), (SEN, low), (SEN, top)
+        gold, sky = "#FFD86E", "#8CEBFF"
+        home = int(spot["tim"])
+        seen = {}
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Что Тим читает в листинге — в его облачке (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        def state():
+            """Что сейчас в игре: ночь ли (датчик «день» у двери луч не пропускает), горит ли лампа,
+            открыта ли дверь."""
+            ack = tim.act([{"setup": {"probe": [HUT, low, HUT, low]}, "dur": 0}, {"wait": 0.05}])
+            rows = (ack.get("probe") or {}).get("rows") or []
+            opened = bool(rows) and int(rows[0][0]) == T["LIGHT_DOOR_OPEN"]
+            return {"night": not lit(ack, day_sensor), "lamp": lit(ack, lamp), "door": opened}
+
+        def expect(name, **want):
+            """Сверка с игрой: ночь, лампа и дверь — такие, как сказано в реплике."""
+            seen.update(state())
+            S.note(name, dict(seen))
+            wrong = {key: seen[key] for key, value in want.items() if seen[key] != value}
+            if wrong:
+                raise RuntimeError(f"{name}: в игре {seen}, а нужно {want}")
+
+        def memory():
+            return {"board": [{"id": "m", "set": [[0, 0, "true" if seen["night"] else "false"]]}]}
+
+        def condition():
+            """Строка if: значение night — с датчика двери. Оно ложится на табло, ответ — в облачко Тима."""
+            seen.update(state())
+            act(dict(bar(1), **memory(), **calc("ночь? — да, ночь!" if seen["night"] else "ночь? — нет, день")))
+
+        def shine(cell):
+            return {"glow": [{"id": "it", "rect": [cell[0], cell[1], cell[0], cell[1]], "t": 0.5, "to": 0.9,
+                              "sec": 0.3, "pulse": True}]}
+
+        def names(night_label):
+            """Подписи схемы: фонарь над лампой, дверь и датчик «день» под полом, датчик «ночь» над своим датчиком."""
+            tags = [{"at": [HUT + 0.5, top - 0.4], "text": "фонарь", "color": gold},
+                    {"at": [HUT + 0.5, 42.75], "text": "дверь", "color": gold},
+                    {"at": [SEN + 0.5, 42.75], "text": "день", "color": sky}]
+            if night_label:
+                tags.append({"at": [SEN + 0.5, top - 0.4], "text": "ночь", "color": sky})
+            return {"tags": tags}
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [int(spot["kir"]), G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        # Будка: дверца на луче, над ней лампа-фонарь, за ними стена из брёвен — луч дальше не идёт.
+        hut = [[WALL, top, log], [WALL, low, log], [HUT, low, door_tile]]
+        build = [[EMB, low, "Ember", 0, GREEN], [SEN, low, "Sensor", 0], [EMB, top, "Ember", 0, GREEN],
+                 [HUT, top, "SignalLamp"]]
+        stands = [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(spot["kir"])]
+        tim.act([{"setup": {"teleport": stands, "give": [[TIM, I["SENSOR"], 1]], "set": hut}}, {"wait": 0.3},
+                 {"setup": {"build": build}},
+                 {"setup": {"machine_set": [[EMB, low, {"coal": 8}], [EMB, top, {"coal": 8}]]}}, {"wait": 0.8}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": -1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        act(names(False))
+        expect("старт: день, лампа горит мимо датчика, дверь открыта", night=False, lamp=True, door=True)
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Фонарь горит днём, хотя в программе — «если ночь»: на этих словах Кира встаёт листинг его программы.
+        # Смотрим, как компьютер её читает: рядом появляется табло переменной night.
+        listing = {"code": [{"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": 1, "cols": 26,
+                             "lines": cls.KIRS, "line": 0, "screen_cols": 12}]}
+        memory_board = {"board": [{"id": "m", "at": list(spot["memory"]), "cell": [30, 12], "head": ["night"],
+                                   "cells": [[""]], "tone": "screen"}]}
+
+        def opened():
+            act(memory_board)
+            marked("листинг")
+
+        key = "k01"
+        speak(key, [(at_phrase(S, key, "Я же написал", -0.1), lambda: act(listing))])
+        key = "t01"
+        speak(key, [(at_phrase(S, key, "как компьютер", -0.2), opened)])
+
+        # 2. День: условие ложно, команда после then пропущена, а вторая команда — вне развилки.
+        key = "n01"
+
+        def outside():
+            """Третья строка встаёт без отступа: в развилку она не входит, как бы её ни сдвинул Кир."""
+            real = {"code": [{"id": "p", "set": [[3, cls.KIRS[2].strip()]], "line": 3}]}
+            act(dict(real, **calc("она — вне развилки")))
+
+        def always():
+            """Команда печатается на экране; лампа в игре и правда горит."""
+            act(dict(bar(3, screen=[], type="зажги фонарь"), **shine(lamp), **calc("")))
+
+        skip_at = at_phrase(S, key, "Команду после", -0.1)
+        out_at = max(skip_at + 1.2, at_phrase(S, key, "А вторая", -0.1))
+        always_at = max(out_at + 1.2, at_phrase(S, key, "она выполняется", -0.1))
+        speak(key, [(0.3, condition),
+                    (skip_at - 0.35, lambda: act(calc(""))),
+                    (skip_at, lambda: act(dict(bar(2), **calc("эту — пропускаем")))),
+                    (out_at - 0.35, lambda: act(calc(""))),
+                    (out_at, outside),
+                    (always_at, always),
+                    (S.dur[key] - 0.1, lambda: act({"glow": False}))], pause=0.4)
+        expect("программа Кира днём", night=False, lamp=True, door=True)
+
+        # 3. После then — только одна команда. Две команды заключают между begin и end: составной оператор.
+        marked("правило")
+        key = "n02"
+        roomy = [cls.FIXED[0], "", cls.FIXED[2], cls.FIXED[3], ""]
+        begin_at = at_phrase(S, key, "«begin»", -0.2)
+        end_at = max(begin_at + 0.5, at_phrase(S, key, "«end»", -0.2))
+        whole_at = max(end_at + 1.2, at_phrase(S, key, "Это составной", -0.1))
+
+        def word(number, **more):
+            """Слово begin или end встаёт на своё место в листинге."""
+            return dict({"code": [{"id": "p", "set": [[number, cls.FIXED[number - 1]]], "line": number}]}, **more)
+
+        def whole():
+            """Полоса пробегает от begin до end: четыре строки — одна команда."""
+            tim.act([{"setup": dict(bar(2), **calc("составной оператор")), "dur": 0}, {"wait": 0.25},
+                     {"setup": bar(3), "dur": 0}, {"wait": 0.25}, {"setup": bar(4), "dur": 0}, {"wait": 0.25},
+                     {"setup": bar(5), "dur": 0}])
+
+        speak(key, [(0.3, lambda: act(dict(bar(2), **calc("после then — одна команда")))),
+                    (at_phrase(S, key, "Чтобы", -0.4), lambda: act(dict(bar(0), **calc("")))),
+                    (at_phrase(S, key, "их заключают", -0.1),
+                     lambda: act({"code": [{"id": "p", "lines": roomy, "line": 0, "screen": False}]})),
+                    (begin_at, lambda: act(word(2, **calc("begin — начало, end — конец")))),
+                    (end_at, lambda: act(word(5))),
+                    (whole_at - 0.45, lambda: act(calc(""))),
+                    (whole_at, whole),
+                    (S.dur[key] - 0.2, lambda: act(dict(bar(0), **calc(""))))], pause=0.3)
+
+        # 4. В схеме — та же правка: перед лампой встаёт датчик «ночь». Тим ставит и переключает его сам —
+        # молча: облачко над ним закрыло бы подпись датчика.
+        marked("чиним")
+        S.say(tim, "t02", pause=0.3)
+        marked("датчик")
+
+        def fixed():
+            tim.act([{"goto": [spot["reach"], G], "max": 6}, {"face": 1}])
+            if not EP.place(S, tim, night_sensor, I["SENSOR"], turns=1):
+                S.note("датчик поставил режиссёр")
+                tim.act([{"setup": {"build": [[SEN, top, "Sensor", 0]]}}, {"wait": 0.2}])
+            mode = (EP.machines(tim, (SEN, top, SEN, top)).get(night_sensor) or {}).get("dir")
+            if mode != 1:
+                S.note("датчик переключил режиссёр, было", mode)
+                tim.act([{"setup": {"build": [[SEN, top, "Sensor", 1]]}}, {"wait": 0.3}])
+            tim.act([{"setup": names(True), "dur": 0}, {"goto": [home, G], "max": 6}, {"face": -1}, {"wait": 0.2}])
+
+        fixed()
+        expect("датчик «ночь» перед лампой, день", night=False, lamp=False, door=True)
+
+        # 5. Днём программа с begin и end пропускает обе команды.
+        key = "n03"
+
+        def skipped():
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3},
+                     {"setup": dict(bar(0), **calc("обе — пропускаем")), "dur": 0}])
+
+        speak(key, [(0.3, condition),
+                    (at_phrase(S, key, "пропускает", -0.4), skipped),
+                    (at_phrase(S, key, "экран пуст", -0.1), lambda: act(bar(0, screen=[]))),
+                    (at_phrase(S, key, "фонарь не горит", -0.1), lambda: act(dict(shine(lamp), **calc(""))))],
+              pause=0.4)
+        if seen["night"] or seen["lamp"]:
+            raise RuntimeError(f"днём после правки: {seen}")
+
+        # 6. Ночь: условие истинно — выполняются обе команды. Дверь закрывается, лампа загорается сами.
+        marked("вечер")
+        act({"glow": False})
+        S.say(tim, "k02", pause=0.1)
+        key = "n04"
+
+        def dusk():
+            """Темнеет; как только датчики сработали — программа идёт по строкам: условие, обе команды, end."""
+            ack = tim.act([{"setup": {"time_lapse": {"to": 0.72, "sec": cls.DUSK}}, "dur": 0}, {"wait": 0.1}])
+            first = ack["end_frame"]
+            while not lit(ack, lamp) and (ack["end_frame"] - first) / 30.0 < cls.DUSK + 4.0:
+                ack = tim.act([{"wait": 0.1}])
+            S.note("ночь: лампа зажглась через", round((ack["end_frame"] - first) / 30.0, 1))
+            seen.update(state())
+            tim.act([{"setup": dict(bar(1), **memory(), **calc("ночь? — да, ночь!")), "dur": 0}, {"wait": 0.7},
+                     {"setup": bar(3, type="закрой дверь"), "dur": 0}, {"wait": 0.7},
+                     {"setup": bar(4, type="зажги фонарь"), "dur": 0}, {"wait": 0.7},
+                     {"setup": dict(bar(5), **calc("")), "dur": 0}])
+            marked("ночь")                         # кадр превью: ночь, дверь закрыта, лампа горит, облачков нет
+
+        speak(key, [(0.1, dusk)], pause=0.5)
+        expect("ночь", night=True, lamp=True, door=False)
+        ack = tim.act([{"wait": 0.05}])
+        film = (ack.get("status") or {}).get("film") or {}
+        typed = ((film.get("codes") or {}).get("p") or {}).get("screen")
+        S.note("экран ночью", typed)
+        if typed != ["закрой дверь", "зажги фонарь"]:
+            raise RuntimeError(f"на экране {typed}")
+        S.say(tim, "k03", pause=0.4)
+
+        # 7. Вывод.
+        act(bar(0))
+        marked("вывод")
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i46"] = I46
