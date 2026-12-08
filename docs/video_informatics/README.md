@@ -195,11 +195,12 @@
   сказано по его сезону (`SEASON_ABOUT`). Наклейка «ВЫПУСК N» на превью стоит там же, где наклейка
   серии, чей кадр взят: это место уже выбрано так, чтобы не закрывать главное в кадре. Собраны
   выпуск 1 (I01–I06, 11:03), выпуск 2 (I07–I09, 5:09), выпуск 3 (I10–I16, 13:38), выпуск 6
-  (I25–I28, 6:42), выпуск 8 (I36–I38, 4:15), выпуск 9 (I39–I40, 2:55) и выпуск 10 (I41–I44, 5:54):
-  `videos/informatics/release_01/youtube/`, `videos/informatics/release_02/youtube/`,
-  `videos/informatics/release_03/youtube/`, `videos/informatics/release_06/youtube/`,
-  `videos/informatics/release_08/youtube/`, `videos/informatics/release_09/youtube/`,
-  `videos/informatics/release_10/youtube/`.
+  (I25–I28, 6:42), выпуск 8 (I36–I38, 4:15), выпуск 9 (I39–I40, 2:55), выпуск 10 (I41–I44, 5:54)
+  и выпуск 12 (I48–I51, 5:31): `videos/informatics/release_01/youtube/`,
+  `videos/informatics/release_02/youtube/`, `videos/informatics/release_03/youtube/`,
+  `videos/informatics/release_06/youtube/`, `videos/informatics/release_08/youtube/`,
+  `videos/informatics/release_09/youtube/`, `videos/informatics/release_10/youtube/`,
+  `videos/informatics/release_12/youtube/`.
 
 Мир и площадка — те же, что у физики: сид 31337, ровный ряд у лагеря.
 
@@ -210,9 +211,9 @@
 3. `venn` и I12 — сделано: первый сезон снят целиком, выпуски 1–3 собраны.
 4. Серии сезона «Алгоритмы», которым хватает табло: сняты I17, I20, I25, I26 и I28; дальше — I21.
 5. `code` — готово: сняты I27, I18, I19, I22 и I24, выпуск 6 собран. Сезон «Первые программы»
-   начат: сняты I36–I44 и I48–I51, выпуски 8–10 собраны.
+   начат: сняты I36–I44 и I48–I51, выпуски 8–10 и 12 собраны.
 6. `flow`, затем выпуски 5, 7 и 11.
-7. Сборка выпусков по мере готовности серий. Выпуски 1–3, 6 и 8–10 собраны.
+7. Сборка выпусков по мере готовности серий. Выпуски 1–3, 6, 8–10 и 12 собраны.
 
 ## Как снимаем
 
