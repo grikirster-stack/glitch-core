@@ -7,6 +7,9 @@ extends Chest
 ## очереди. Раньше образец был один и менялся только поворотом ящика (ПКМ, на телефоне — тап
 ## в режиме стройки): «надо не класть в него, а выбирать, что принести, из того, что
 ## доступно» (владелец, декабрь 2026). Поворот остался: он ставит один следующий образец.
+## Там же, кнопками «−» и «+», — сколько держать каждого груза (keep): червь идёт в рейс, пока
+## под этим числом есть место на целый груз, а набрал — ждёт. Без числа он носил, пока ящик не
+## полон: 24 ячейки по 99, тормоза не было (разбор хозяйства, декабрь 2026).
 ## Раздатчик берёт из ящика, доска склада считает его складом. Ночью к ящику без защиты
 ## приходит дикий червь (WormRaids, набег): свет, стена или сытый пирогом сторож его берегут.
 
@@ -16,10 +19,17 @@ const C_WOOD_HI: Color = Color("#C89260")
 const C_LABEL: Color = Color("#FFF2D8")
 ## Команда окна (InvOp.NEURON, как у копилки): arg — номер вида груза, выбрать или снять.
 const ACT_ASK: int = 1
+## Команда окна: сколько держать — arg 1 «больше», 0 «меньше» (по лесенке KEEP_STEPS).
+const ACT_KEEP: int = 2
+## Лесенка числа «сколько держать каждого груза»: 0 — без предела, пока ящик не полон.
+## Число идёт по сети одним байтом.
+const KEEP_STEPS: Array[int] = [0, 10, 20, 30, 40, 60, 80, 120, 160, 240]
 
 ## Что носить: набор видов груза, бит i — WormPets.CARGO[i]. Пустым не бывает. dir базы —
 ## вид из набора, за которым пойдёт следующий рейс: он же нарисован на этикетке ящика.
 var asks: int = 1
+## Сколько держать каждого выбранного груза (0 — без предела).
+var keep: int = 0
 
 
 func _init() -> void:
@@ -127,8 +137,54 @@ func toggle_ask(i: int) -> String:
 	return "Червь носит: %s.%s" % [asks_text(), " По очереди, рейс за рейсом." if ask_count() > 1 else ""]
 
 
-## Команда окна от героя клиента (InvOps, как у копилки): выбрать или снять вид груза.
+## Сколько груза id лежит в ящике (хост; у клиента ячейки закрытого ящика устаревают).
+func count_of(id: int) -> int:
+	var n: int = 0
+	for s in slots:
+		if not s.is_empty() and s.id == id:
+			n += s.count
+	return n
+
+
+## Сколько груза id червь принесёт следующим рейсом, если целый груз — load: под числом keep
+## есть место на весь груз — весь; груза в ящике нет вовсе, а число меньше груза — сколько
+## просили; иначе 0 — груза хватает. Рейс стоит лакомства, поэтому за горсткой червь не ходит.
+func load_under_keep(id: int, load: int) -> int:
+	if keep <= 0:
+		return load
+	var lying: int = count_of(id)
+	if keep - lying >= load:
+		return load
+	return mini(load, keep) if lying == 0 else 0
+
+
+## «до 20 каждого» или «без предела» — для подписи ряда и подсказок.
+func keep_text() -> String:
+	return "до %d каждого" % keep if keep > 0 else "без предела"
+
+
+## Изменить число «сколько держать» по лесенке KEEP_STEPS (хост и одиночная): up — больше,
+## иначе меньше. Возвращает строку для окна.
+func step_keep(up: bool) -> String:
+	var at: int = 0
+	for i in KEEP_STEPS.size():
+		if KEEP_STEPS[i] <= keep:
+			at = i
+	if up and at >= KEEP_STEPS.size() - 1:
+		return "Больше %d — только без предела: нажми «−» до конца." % keep
+	at = clampi(at + (1 if up else -1), 0, KEEP_STEPS.size() - 1)
+	keep = KEEP_STEPS[at]
+	queue_redraw()
+	if keep <= 0:
+		return "Червь носит без предела: пока ящик не полон."
+	return "Червь носит, пока каждого груза меньше %d. Набрал — отдыхает." % keep
+
+
+## Команда окна от героя клиента (InvOps, как у копилки): выбрать или снять вид груза,
+## больше или меньше держать.
 func net_cmd(_p, act: int, arg: int) -> String:
+	if act == ACT_KEEP:
+		return step_keep(arg != 0)
 	return toggle_ask(arg) if act == ACT_ASK else ""
 
 
@@ -252,6 +308,9 @@ func _draw() -> void:
 func save_state() -> Dictionary:
 	var d: Dictionary = super()
 	d["asks"] = asks
+	# Без предела ключа нет: файл прежний.
+	if keep > 0:
+		d["keep"] = keep
 	return d
 
 
@@ -262,29 +321,33 @@ func load_state(d: Dictionary) -> void:
 	asks = int(d.get("asks", 1 << posmod(dir, n))) & ((1 << n) - 1)
 	if asks == 0 or not asked(posmod(dir, n)):
 		asks |= 1 << posmod(dir, n)
+	keep = clampi(int(d.get("keep", 0)), 0, KEEP_STEPS[KEEP_STEPS.size() - 1])
 	queue_redraw()
 
 
 ## Образец — в dir базы (0…4 в два бита сети не влезает): свой байт после хвоста сундука,
-## за ним — байт набора грузов.
+## за ним — байт набора грузов и байт «сколько держать».
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	b.append(dir & 0xFF)
 	b.append(asks & 0xFF)
+	b.append(clampi(keep, 0, 255))
 	return b
 
 
 func apply_net_state(b: PackedByteArray) -> int:
 	var o: int = super(b)
-	if o < 0 or b.size() < o + 2:
+	if o < 0 or b.size() < o + 3:
 		return o
 	var n: int = WormPets.CARGO.size()
 	var d: int = posmod(int(b[o]), n)
 	var a: int = int(b[o + 1]) & ((1 << n) - 1)
 	if a == 0:
 		a = 1 << d
-	if d != dir or a != asks:
+	var k: int = int(b[o + 2])
+	if d != dir or a != asks or k != keep:
 		dir = d
 		asks = a
+		keep = k
 		queue_redraw()
-	return o + 2
+	return o + 3

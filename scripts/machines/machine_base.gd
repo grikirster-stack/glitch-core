@@ -194,6 +194,9 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Пирог своими лапами: печка (docs/cats.md) ---
 		"Oven":
 			m = Oven.new()
+		# --- Хозяйство, этап 8: ящик заказа (docs/workers.md § 3, ADR-007) ---
+		"OrderBox":
+			m = OrderBox.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

@@ -4,7 +4,8 @@ extends Workplace
 ## спиной тележки и везёт в первую постройку впереди по прямой (до CART_REACH клеток),
 ## которая это примет: сундук, кормушку, горелку, печку. Что нести, решает приёмник: кормушка
 ## берёт только лакомства, горелка — только топливо, печка — припасы пирога, поэтому фильтры
-## не нужны.
+## не нужны. Ящик заказа (OrderBox) берёт только заказанное и не больше числа: набран — тележка
+## везёт дальше по прямой, а некуда — встаёт: «заказ выполнен».
 ## ПКМ поворачивает тележку. Цель — на прямой, а идёт котик по дороге (WorkerPath): в обход
 ## стены, по шахте с этажа на этаж. Ходка тем дольше, чем длиннее дорога.
 
@@ -96,6 +97,7 @@ func _plan() -> Dictionary:
 	# Первая постройка впереди, которая что-то из сундука примет.
 	var any: bool = false
 	var full: bool = false
+	var done: bool = false
 	var loaded: bool = false
 	for s in from.slots:
 		if not s.is_empty() and (only == IDs.I.NONE or s.id == only):
@@ -108,11 +110,28 @@ func _plan() -> Dictionary:
 		any = true
 		var id: int = pick(from, m, only)
 		if id == IDs.I.NONE:
-			# Сундук берёт всё: не взял — значит, полон.
-			full = full or (loaded and m is Chest)
+			if m is OrderBox:
+				# Ящик заказа берёт только заказанное: груз в нём заказан и набран — заказ выполнен;
+				# не заказан вовсе — этому ящику он не нужен, как лакомство горелке.
+				done = done or _order_met(from, m)
+			else:
+				# Сундук берёт всё: не взял — значит, полон.
+				full = full or (loaded and m is Chest)
 			continue
 		return {"why": Why.NONE, "k": k, "id": id}
-	return {"why": Why.CHEST_FULL if full else (Why.NOTHING if any else Why.NO_TARGET)}
+	if full:
+		return {"why": Why.CHEST_FULL}
+	if done:
+		return {"why": Why.DONE}
+	return {"why": Why.NOTHING if any else Why.NO_TARGET}
+
+
+## В сундуке from лежит то, что заказано в ящике box (и что возит тележка), — и заказ на это набран.
+func _order_met(from: Chest, box: OrderBox) -> bool:
+	for s in from.slots:
+		if not s.is_empty() and (only == IDs.I.NONE or s.id == only) and box.ordered(s.id):
+			return true
+	return false
 
 
 func work_why() -> int:
@@ -130,7 +149,9 @@ func _start_trip() -> void:
 	var c: Vector2i = cell + _ahead() * k
 	var m = World.machines.get(c)
 	var n: int = 0
-	while n < Balance.CART_LOAD and accepts(m, id) and from.take_any(id) == id:
+	# В ящик заказа — не больше, чем там не хватает: лишнее не катаем туда и обратно.
+	var cap: int = mini(Balance.CART_LOAD, (m as OrderBox).wants(id)) if m is OrderBox else Balance.CART_LOAD
+	while n < cap and accepts(m, id) and from.take_any(id) == id:
 		n += 1
 	if n <= 0:
 		_go(St.IDLE, Why.NOTHING)
@@ -169,7 +190,7 @@ func _finish_trip() -> void:
 	var left: int = _carry_n
 	var src: Chest = source()
 	if src != null:
-		left = stow(src, _carry_id, _carry_n)
+		left = stow(src, _carry_id, _carry_n, true)
 		InvOps.chest_changed(src)
 	if left > 0:
 		ItemEntity.drop(_carry_id, left, global_position + Vector2(0.0, -6.0))

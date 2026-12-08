@@ -552,10 +552,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 		Op.NEURON:
 			# Окно нейрона у клиента: урок, вес, порог, сброс — считает хост. Только рядом с героем.
 			# Та же команда «клетка, действие, аргумент» — у копилки хозяйства (положил рыбки),
-			# у проката курорта (занять ничей прокат) и у ящика запроса (выбрать груз червю).
+			# у проката курорта (занять ничей прокат), у ящика запроса (выбрать груз червю и число)
+			# и у ящика заказа (образец и число заказа).
 			var nc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
 			var nm = World.machines.get(nc)
-			if not (nm is Neuron or nm is FishPail or nm is SkiRental or nm is RequestBox) \
+			if not (nm is Neuron or nm is FishPail or nm is SkiRental or nm is RequestBox or nm is OrderBox) \
 					or World.cell_to_world(nc).distance_to(p.global_position) > 24.0 * World.TILE:
 				res["text"] = "Постройка далеко."
 				return res

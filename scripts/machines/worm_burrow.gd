@@ -20,8 +20,9 @@ extends MachineBase
 ## Считает хост; клиент рисует по состоянию из net_state.
 
 enum St { EMPTY, HOME, AWAY, SLEEP, WAIT }
-## Почему червь не уходит в рейс (подсказка и значок над норой).
-enum Why { NONE, NO_FEEDER, HUNGRY, NO_BOX, BOX_FULL, NO_GEAR }
+## Почему червь не уходит в рейс (подсказка и значок над норой). ENOUGH — в ящике запроса уже
+## столько груза, сколько просили держать (RequestBox.keep): делать ничего не надо.
+enum Why { NONE, NO_FEEDER, HUNGRY, NO_BOX, BOX_FULL, NO_GEAR, ENOUGH }
 
 const C_EARTH: Color = Color("#8A6A50")
 const C_EARTH_HI: Color = Color("#A8845F")
@@ -57,6 +58,8 @@ var _timer: float = 0.0
 var _trip: float = float(Balance.PET_TRIPS[0])
 ## Этот рейс — с пирогом.
 var _rich: bool = false
+## Сколько груза нести в этом рейсе, если ящик просит меньше целого (0 — целый груз).
+var _load_cap: int = 0
 ## Слой текущего рейса (0 — верхний): по нему клиент считает, сколько рейсу осталось.
 var trip_layer: int = 0
 ## Хост: E по пустой норе, когда у героя есть место для нового червя, — переспросить.
@@ -209,23 +212,32 @@ func _try_leave() -> void:
 	if box == null:
 		_go(St.WAIT, Why.NO_BOX)
 		return
-	# Груз — из выбранных в ящике, по очереди: первый, что червю по зубам и влезет в ящик.
+	# Груз — из выбранных в ящике, по очереди: первый, что червю по зубам, влезет в ящик и
+	# которого там меньше, чем просили держать.
 	var want: int = IDs.I.NONE
 	var layer: int = 0
 	var no_gear: int = 0
 	var full: bool = false
+	var enough: bool = false
+	var cap: int = 0
 	for id in box.ask_ids():
 		var l: int = WormPets.layer_of(int(id))
 		if l > gear:
 			no_gear = l if no_gear == 0 else mini(no_gear, l)
 			continue
-		if not box.has_room(int(id), load_of(int(id), boost > 0)):
+		var load: int = load_of(int(id), boost > 0)
+		if not box.has_room(int(id), load):
 			full = true
+			continue
+		var bring: int = box.load_under_keep(int(id), load)
+		if bring <= 0:
+			enough = true
 			continue
 		want = int(id)
 		layer = l
+		cap = bring if bring < load else 0
 		break
-	if want == IDs.I.NONE and no_gear > 0 and not full:
+	if want == IDs.I.NONE and no_gear > 0 and not full and not enough:
 		_go(St.WAIT, Why.NO_GEAR)
 		# Один раз на образец: червь встал — хозяин должен знать почему и что делать. Раньше
 		# над норой появлялся только «?», а про зуб говорила подсказка, если подойти.
@@ -236,7 +248,8 @@ func _try_leave() -> void:
 		return
 	_gear_said = -1
 	if want == IDs.I.NONE:
-		_go(St.WAIT, Why.BOX_FULL)
+		# Ящик полон — затор; груза просто хватает — червь отдыхает, пока его не убудет.
+		_go(St.WAIT, Why.BOX_FULL if full else Why.ENOUGH)
 		return
 	box.set_current(want)
 	var feeder: WormFeeder = linked_feeder()
@@ -257,6 +270,7 @@ func _try_leave() -> void:
 		_tell_owner("%s съел пирог! %d рейса несёт больше и сам сторожит ящик." % [worm_name(), boost],
 				Color(0.75, 1.0, 0.7))
 	_rich = boost > 0
+	_load_cap = cap
 	cargo_id = want
 	trip_layer = layer
 	_trip = WormPets.trip_time(layer)
@@ -276,6 +290,9 @@ func load_of(id: int, rich: bool) -> int:
 ## Каждый PET_SCALE_EVERY-й рейс — ещё и чешуйка.
 func _come_back() -> void:
 	var n: int = load_of(cargo_id, _rich)
+	if _load_cap > 0:
+		n = mini(n, _load_cap)
+	_load_cap = 0
 	var was: int = level()
 	_put(cargo_id, n)
 	trips += 1
@@ -569,6 +586,8 @@ func _why_text() -> String:
 			return "рядом нет ящика запроса"
 		Why.BOX_FULL:
 			return "ящик запроса полон"
+		Why.ENOUGH:
+			return "груза в ящике хватает"
 		Why.NO_GEAR:
 			var box: RequestBox = linked_box()
 			var layer: int = box.missing_gear() if box != null else 1
@@ -625,6 +644,8 @@ static func wait_hint(who: String, reason: int, gear_layer: int) -> String:
 			what = "нет ящика запроса"
 		Why.BOX_FULL:
 			what = "ящик запроса полон"
+		Why.ENOUGH:
+			what = "груза хватает"
 		Why.NO_GEAR:
 			what = "нужен %s" % WormPets.gear_name(gear_layer).to_lower()
 	return "[E] — %s ждёт: %s" % [who, what]
@@ -687,7 +708,8 @@ func _draw() -> void:
 		var ph: float = fmod(_t * 0.5, 1.0)
 		draw_string(font, Vector2(7.0, -5.0 - roundf(ph * 6.0)), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
 				Color(0.85, 0.9, 1.0, 1.0 - ph))
-	elif state == St.WAIT:
+	elif state == St.WAIT and why != Why.ENOUGH:
+		# Груза в ящике хватает — знака нет: лапа хозяина не нужна.
 		draw_string(font, Vector2(7.0, -6.0 - rise), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#FFD84A"))
 	# Имя на тёмной плашке над норой, под ним — звёздочки уровня.
 	var label: String = worm_name()
@@ -837,7 +859,7 @@ func load_state(d: Dictionary) -> void:
 		name_i = posmod(int(w.get("name", 0)), WormPets.NAMES.size())
 		trips = maxi(0, int(w.get("trips", 0)))
 		state = clampi(int(w.get("state", St.HOME)), St.HOME, St.WAIT)
-		why = clampi(int(w.get("why", Why.NONE)), Why.NONE, Why.NO_GEAR)
+		why = clampi(int(w.get("why", Why.NONE)), Why.NONE, Why.ENOUGH)
 		cargo_id = int(w.get("cargo", IDs.I.NONE))
 		gear = clampi(int(w.get("gear", 0)), 0, WormPets.GEAR_ITEMS.size() - 1)
 		boost = clampi(int(w.get("boost", 0)), 0, Balance.PET_PIE_TRIPS)
@@ -881,7 +903,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 		return -1
 	has_worm = (b[o] & 8) != 0
 	state = clampi(b[o] & 7, St.EMPTY, St.WAIT)
-	why = clampi((b[o] >> 4) & 7, Why.NONE, Why.NO_GEAR)
+	why = clampi((b[o] >> 4) & 7, Why.NONE, Why.ENOUGH)
 	name_i = posmod(int(b[o + 1]), WormPets.NAMES.size())
 	coat = clampi(int(b[o + 2]), 0, Avatar.CAT_COATS.size() - 1)
 	var u: int = b.decode_u16(o + 3)
