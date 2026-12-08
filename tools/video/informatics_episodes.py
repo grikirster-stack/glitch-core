@@ -9617,3 +9617,314 @@ class I48:
 
 
 EP.EPISODES["i48"] = I48
+
+
+# ------------------------------------------------------------------ I49. ЦИКЛ REPEAT: НА КАКОЙ ДЕНЬ
+class I49:
+    """На какой день получится: цикл repeat. Перед Киром каменная стена в шесть блоков. В первый день он
+    прокапывает один блок, каждый следующий день — на блок больше. Цикл repeat прибавляет день, копает и только
+    потом проверяет, пройдена ли стена: день первый — один блок, второй — три, третий — шесть, выход. Потом
+    рядом встаёт та же программа с while: у неё проверка в начале, а у repeat — в конце, поэтому repeat делает
+    хотя бы один круг, даже если стены нет. Блоки стены убирает режиссёр, Кир идёт в тоннель сам; длину
+    тоннеля после каждого дня режиссёр читает с карты тайлов — это и есть «s» на табло. Рисунок съёмки —
+    листинги, табло памяти, номера блоков под полом, подпись дня и облачко проверки у Тима. Задача
+    из плана про десятую часть заменена: дробные блоки в игре не выкопать."""
+
+    SERIES = "informatics"
+    TITLE = ("На какой день получится?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("КАЖДЫЙ ДЕНЬ", "ЧУТЬ БОЛЬШЕ!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # wall — левый столбец стены (она в шесть блоков, тоннель — в два ряда: котику нужно два ряда высоты).
+    # Листинг repeat — слева вверху, табло памяти — справа от него; листинг while встаёт ещё правее
+    # (в вертикальном кадре — на место табло памяти). note — табло «стены нет» под вторым листингом:
+    # координата — левый край клеток, подписи строк стоят ещё левее.
+    # screen — экран листинга в широком кадре: справа от листинга, над табло памяти. Под листингом он
+    # попадал бы в кадр превью чёрным углом.
+    WIDE = {"tim": 359, "kir": 361, "wall": 363, "code": (356.0, 32.3), "memory": (362.6, 34.6),
+            "second": (366.8, 32.3), "note": (369.2, 37.25), "screen": (362.6, 32.3)}
+    TALL = {"tim": 360.5, "kir": 362, "wall": 363, "code": (360.0, 32.0), "memory": (366.2, 33.3),
+            "second": (365.6, 32.0), "note": (367.5, 36.8)}
+    THICK = 6
+    REPEAT = ["d := 0; s := 0;", "repeat", "  d := d + 1;", "  s := s + d", "until s >= 6;", "writeln(d)"]
+    WHILE = ["d := 0; s := 0;", "while s < 6 do", "begin", "  d := d + 1;", "  s := s + d", "end;", "writeln(d)"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, за стеной выход! Сегодня копаю блок, завтра — два, потом — три."),
+        "t01": ("t", "Стена — шесть блоков. На какой день пройдёшь? Посчитаем циклом!"),
+        "n01": ("n", "Цикл «repeat» повторяет команды до тех пор, пока условие не станет истинным: прибавить "
+                     "день, прокопать блоки — и проверить."),
+        "n02": ("n", "День первый: один блок. Мало."),      # у каждого дня своя реплика: слова идут с делом
+        "n03": ("n", "День второй: ещё два, всего три. Мало."),
+        "n04": ("n", "День третий: ещё три."),
+        "n05": ("n", "Шесть из шести: условие истинно, и цикл закончился. Ответ — на третий день."),
+        "k02": ("k", "Прошёл! А циклом «while» так можно?"),
+        "n06": ("n", "Можно. Только у «while» проверка стоит в начале, а у «repeat» — в конце."),
+        "t02": ("t", "Значит, «repeat» хоть раз да копнёт — даже если стены нет!"),
+        "n07": ("n", "Запомни. Цикл «repeat» повторяет команды, пока условие не станет истинным. Проверка "
+                     "стоит после команд, поэтому один круг будет всегда."),
+    }
+    TTS_TEXT = {   # слова Паскаля в кадре стоят латиницей, а голос читает их по-русски
+        "n01": "Цикл «рипит» повторяет команды до тех пор, пока условие не станет истинным: прибавить "
+               "день, прокопать блоки — и проверить.",
+        "k02": "Прошёл! А циклом «вайл» так можно?",
+        "n06": "Можно. Только у «вайл» проверка стоит в начале, а у «рипит» — в конце.",
+        "t02": "Значит, «рипит» хоть раз да копнёт — даже если стены нет!",
+        "n07": "Запомни. Цикл «рипит» повторяет команды, пока условие не станет истинным. Проверка "
+               "стоит после команд, поэтому один круг будет всегда.",
+    }
+    CUT = [("старт", 0, "цикл", 0, {"hold": 2.5}), ("цикл", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Стена в шесть блоков"), ("цикл", "Цикл repeat"), ("день1", "Три дня"),
+                ("сравнение", "Repeat и while"), ("вывод", "Что запомнить")]
+    HOOK = ("день2", -10, 150)           # второй день и начало третьего: Кир копает всё дальше
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n07", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("повторяет", "badge:?", "ДО ТЕХ ПОР, ПОКА НЕ", "", 0, (255, 255, 255)),
+            ("Проверка", "badge:2", "ПРОВЕРКА — В КОНЦЕ", "", 0, (255, 255, 255)),
+            ("один круг", "badge:1", "ОДИН КРУГ — ВСЕГДА", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["КАЖДЫЙ ДЕНЬ", "ЧУТЬ БОЛЬШЕ!"],
+        # Листинг стоит у верха кадра: у широкого крючка подпись в одну строку и кадр без обрезки.
+        "hook_text_wide": ["КАЖДЫЙ ДЕНЬ ЧУТЬ БОЛЬШЕ!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Сегодня блок, завтра два… А когда пройду стену?",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "НА ТРЕТИЙ ДЕНЬ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как работает цикл «рипит». Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["КАЖДЫЙ ДЕНЬ", "ЧУТЬ БОЛЬШЕ!"], "b": ["НА КАКОЙ ДЕНЬ", "ПОЛУЧИТСЯ?"],
+                   "sticker": "REPEAT", "sticker_a": (0.5, 0.96), "sticker_b": (0.5, 0.96),
+                   "sticker_shorts": (0.5, 0.56), "lines_y_a": 0.13, "lines_y_b": 0.13},
+        # Превью — стена и тоннель крупно, ниже листинга: A — середина пути, Кир в тоннеле; B — стена пройдена.
+        "thumb_a_at": ("день3", 0.45), "thumb_a_crop": (733, 495, 1.6),
+        "thumb_b_at": ("выход", 0.8), "thumb_b_crop": (733, 495, 1.6),
+        "yt_title": "На какой день получится? Цикл repeat | Мур-Глитч",
+        "yt_alt": ["Каждый день чуть больше: как работает цикл repeat",
+                   "Repeat и while: чем отличаются два цикла"],
+        "yt_about": [
+            "Перед Киром стена в шесть блоков. В первый день он прокапывает один блок, а каждый следующий "
+            "день — на блок больше. На какой день он пройдёт стену? Считает цикл repeat: прибавить день, "
+            "прокопать блоки — и только потом проверить, не пора ли остановиться. Котики в игре «Мур-Глитч» "
+            "проходят цикл по шагам и сравнивают его с циклом while.",
+            "Стена в ролике настоящая, Кир идёт в тоннель сам. Блоки стены убираем мы, за кадром, а длину "
+            "тоннеля после каждого дня считаем по карте игры: число «s» на табло — это она. Листинги и табло "
+            "мы нарисовали.",
+        ],
+        "yt_remember": ["repeat повторяет команды до тех пор, пока условие не станет истинным;",
+                        "проверка стоит после команд;",
+                        "поэтому один круг цикл сделает всегда;",
+                        "у while проверка в начале: кругов может не быть вовсе."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "цикл repeat", "repeat until", "цикл с постусловием", "цикл while", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: стена — десять блоков, правило то же: день — блок, потом на блок больше. "
+                   "На какой день Кир её пройдёт? Запиши по дням, сколько блоков прокопано всего.",
+        "yt_shorts": "Каждый день чуть больше! Цикл repeat",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        stone, air = T["STONE"], T["AIR"]
+        gold = "#FFD86E"
+        wall = spot["wall"]
+        scene = {"d": 0, "s": 0}
+        # Номера блоков — подписи под полом: по ним видно, сколько прокопано.
+        numbers = [{"at": [wall + index + 0.5, 42.75], "text": str(index + 1), "color": gold}
+                   for index in range(cls.THICK)]
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Проверка условия в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def put(column, value):
+            return {"board": [{"id": "m", "set": [[0, column, str(value)]]}]}
+
+        def tunnel():
+            """Длина тоннеля по карте тайлов: сколько столбцов стены открыто в оба ряда."""
+            rows = PD.probe(tim, [wall, G - 1, wall + cls.THICK - 1, G])
+            return sum(1 for upper, lower in zip(rows[0], rows[1]) if int(upper) == air and int(lower) == air)
+
+        def checked():
+            """Проверка «s >= 6» в облачке Тима; возвращает, истинно ли условие."""
+            done = scene["s"] >= cls.THICK
+            act(dict(bar(5), **calc(f"{scene['s']} >= {cls.THICK} — {'да' if done else 'нет'}")))
+            return done
+
+        def day(pace):
+            """Один круг цикла: прибавить день, прокопать столько блоков, какой сегодня день, — и проверить.
+            Кир идёт в тоннель за каждым убранным блоком; длина тоннеля читается с карты."""
+            scene["d"] += 1
+            label = {"at": [wall + cls.THICK / 2.0, G - 2.35], "text": f"день {scene['d']}", "color": gold}
+            act(dict(bar(3), tags=numbers + [label], **put(0, scene["d"]), **calc("")))
+            tim.act([{"wait": pace}])
+            act(bar(4))
+            for _block in range(scene["d"]):
+                x = wall + scene["s"]
+                tim.act([{"setup": {"set": [[x, G - 1, air], [x, G, air]]}, "dur": 0}, {"wait": 0.1}])
+                scene["s"] += 1
+                kir.soft([{"goto": [x, G], "max": 3}, {"face": 1}])
+            if tunnel() != scene["s"]:
+                raise RuntimeError(f"день {scene['d']}: тоннель {tunnel()} блоков, а по программе — {scene['s']}")
+            act(put(1, scene["s"]))
+            tim.act([{"wait": pace}])
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last = 0.0
+            for second, action in steps:
+                last = max(last + 0.25, second)
+                until(last)
+                action()
+            until(S.dur[key] + pause)
+
+        if (1 + 2 + 3, cls.THICK) != (6, 6):
+            raise RuntimeError("стена должна кончиться ровно на третий день")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [int(spot["kir"]), G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        bricks = [[wall + column, row, stone] for column in range(cls.THICK) for row in (G - 2, G - 1, G)]
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(spot["kir"])]}}, {"wait": 0.3},
+                 {"setup": {"set": bricks}}, {"wait": 0.4}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        if tunnel() != 0:
+            raise RuntimeError("стена должна быть целой")
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Стена в шесть блоков; каждый день — на блок больше. На какой день Кир её пройдёт?
+        S.say(tim, "k01", pause=0.3)
+        program = {"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": 1, "cols": 16,
+                   "lines": cls.REPEAT, "line": 0}
+        if "screen" in spot:
+            program.update(screen_at=list(spot["screen"]), screen_cols=8)
+        listing = {"code": [program],
+                   "board": [{"id": "m", "at": list(spot["memory"]), "cell": [30, 12], "title": "память",
+                              "head": ["d", "s"], "cells": [["0", "0"]], "tone": "screen"}]}
+        def opened():
+            act(listing)
+            marked("цикл")
+
+        key = "t01"
+        speak(key, [(at_phrase(S, key, "шесть блоков", -0.1), lambda: act({"tags": numbers})),
+                    (at_phrase(S, key, "Посчитаем", -0.1), opened)])
+        key = "n01"
+        loop_at = max(0.8, at_phrase(S, key, "повторяет", -0.1))
+        until_at = max(loop_at + 0.6, at_phrase(S, key, "до тех пор", -0.2))
+        plus_at = max(until_at + 1.2, at_phrase(S, key, "прибавить", -0.1))
+        dig_at = max(plus_at + 0.5, at_phrase(S, key, "прокопать", -0.1))
+        test_at = max(dig_at + 0.5, at_phrase(S, key, "и проверить", 0.0))
+
+        def to_wall():
+            """На словах «прокопать блоки» Кир подходит к стене."""
+            act(bar(4))
+            kir.soft([{"goto": [wall - 1, G], "max": 4}, {"face": 1}])
+
+        # Тим читает листинг про себя: что значит until и что лежит в переменных. Облачко каждый раз новое.
+        speak(key, [(loop_at, lambda: act(bar(2))),
+                    (until_at, lambda: act(dict(bar(5), **calc("until — до тех пор, пока не…")))),
+                    (plus_at - 0.7, lambda: act(calc(""))),
+                    (plus_at - 0.2, lambda: act(dict(bar(3), **calc("d — день, s — блоки")))),
+                    (dig_at, to_wall), (test_at, lambda: act(dict(bar(5), **calc(""))))])
+
+        # 2. Три дня: прибавить день, прокопать, проверить. У каждого дня своя реплика.
+        def dug(name, pace):
+            marked(name)
+            day(pace)
+
+        def not_yet():
+            if checked():
+                raise RuntimeError(f"тоннель {scene['s']} блоков: цикл не должен был закончиться")
+
+        key = "n02"
+        speak(key, [(0.1, lambda: dug("день1", 0.35)), (at_phrase(S, key, "Мало", -0.1), not_yet)])
+        key = "n03"
+        speak(key, [(0.0, lambda: dug("день2", 0.2)), (at_phrase(S, key, "Мало", -0.1), not_yet)])
+        speak("n04", [(0.0, lambda: dug("день3", 0.2))], pause=0.2)
+        key = "n05"
+
+        def finished():
+            if not checked():
+                raise RuntimeError(f"тоннель {scene['s']} блоков: цикл должен был закончиться")
+
+        def answered():
+            act(dict(bar(6, screen=[], type=str(scene["d"])), **calc("")))
+            kir.soft([{"goto": [wall + cls.THICK, G], "max": 4}, {"face": -1}])
+            marked("выход")                      # кадр превью B — через 0,8 с: стена пройдена, Кир снаружи
+
+        speak(key, [(0.2, finished), (at_phrase(S, key, "цикл закончился", -0.1), lambda: act(calc(""))),
+                    (at_phrase(S, key, "Ответ", -0.2), answered)], pause=0.5)
+        S.note("после цикла: дней", scene["d"], "тоннель по карте", tunnel())
+        if (scene["d"], tunnel()) != (3, cls.THICK):
+            raise RuntimeError(f"после цикла дней {scene['d']}, тоннель {tunnel()}")
+        act(bar(0))
+        S.say(tim, "k02", pause=0.3)
+
+        # 3. Та же программа с while: проверка в начале. Repeat делает хотя бы один круг.
+        marked("сравнение")
+        second = {"code": [{"id": "w", "at": list(spot["second"]), "lang": "pascal", "scale": 1, "cols": 16,
+                            "lines": cls.WHILE, "line": 2}]}
+        if portrait:
+            second["board"] = [{"id": "m", "remove": True}]
+        key = "n06"
+        top_at = max(0.6, at_phrase(S, key, "у «while»", -0.2))
+        end_at = max(top_at + 1.6, at_phrase(S, key, "а у «repeat»", 0.0))
+        S.say(tim, key, pause=0.3, mid=[(top_at, dict(second, tags=[], **calc("while: проверка — в начале")), 0),
+                                        (end_at - 0.35, calc(""), 0),
+                                        (end_at, dict(bar(5), **calc("repeat: проверка — в конце")), 0),
+                                        (max(end_at + 1.4, S.dur[key] - 0.1), calc(""), 0)])
+
+        def note(count):
+            """Табло «если стены нет»: первые count строк; вторая строка встаёт под первой."""
+            return {"board": [{"id": "n", "at": list(spot["note"]), "cell": [40, 12], "title": "если стены нет",
+                               "side": ["repeat", "while"][:count], "cells": [["1 круг"], ["0 кругов"]][:count],
+                               "tone": "screen"}]}
+
+        key = "t02"
+        once_at = at_phrase(S, key, "хоть раз", -0.2)
+        none_at = max(once_at + 1.0, at_phrase(S, key, "даже если", 0.0))
+        both = {"code": [{"id": "p", "line": 5}, {"id": "w", "line": 2}]}
+        S.say(tim, key, pause=0.4, mid=[(once_at, dict(bar(4), **note(1)), 0), (none_at, dict(both, **note(2)), 0)])
+
+        # 4. Вывод.
+        marked("вывод")
+        S.say(tim, "n07", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i49"] = I49
