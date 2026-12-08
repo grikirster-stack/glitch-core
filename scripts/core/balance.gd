@@ -604,6 +604,41 @@ const STAR_THROW_SPEED: float = 300.0
 const STAR_THROW_LIFE: float = 1.6
 const STAR_THROW_DMG: float = 30.0
 const STAR_THROW_CD: float = 0.45
+## Вещь, брошенная из рюкзака (InvOps.drop, docs/kids-controls.md): летит вперёд от героя
+## примерно на шесть с половиной клеток — дальше радиуса притяжения (ItemEntity.MAGNET_DIST,
+## 70 px), иначе она тут же вернулась бы в лапы. DROP_PICKUP_DELAY секунд её не подбирает
+## никто, потом — ближайший герой: другу, что стоит впереди, она ближе.
+const DROP_THROW: Vector2 = Vector2(260.0, -180.0)
+const DROP_PICKUP_DELAY: float = 1.5
+## Кирка-коготь (docs/cats.md, «Инструменты и приспособления»; хотелка детей): лежит в
+## рюкзаке — и котик копает быстрее, в лапу брать не надо (как элитры). Во сколько раз —
+## по предмету; в рюкзаке несколько — считается лучшая. Прочности нет: игра детская. Рубку
+## деревьев кирка не ускоряет. С навыком «Острые коготки» (до ×1,45) множители
+## перемножаются: кристальная кирка у прокачанного котика — ×2,6, камень за полсекунды.
+## Порядок — по ступеням: номер ступени (1…3) едет по сети в записи героя (PF2_PICK).
+const CLAW_PICKS: Dictionary = {
+	IDs.I.CLAW_PICK: 1.25,
+	IDs.I.CLAW_PICK_IRON: 1.5,
+	IDs.I.CLAW_PICK_CRYSTAL: 1.8,
+}
+
+
+## Ступень кирки-когтя по предмету: 1…3 по порядку CLAW_PICKS, 0 — не кирка.
+static func pick_tier(id: int) -> int:
+	return CLAW_PICKS.keys().find(id) + 1
+
+
+## Предмет ступени tier (IDs.I.NONE — такой ступени нет).
+static func pick_item(tier: int) -> int:
+	var ids: Array = CLAW_PICKS.keys()
+	return int(ids[tier - 1]) if tier >= 1 and tier <= ids.size() else IDs.I.NONE
+
+
+## Во сколько раз быстрее копает кирка ступени tier (без кирки — ×1).
+static func pick_k(tier: int) -> float:
+	return float(CLAW_PICKS.get(pick_item(tier), 1.0))
+
+
 ## Большой Мур: добрый великан. Обидели (взмах, импульс) — медленно идёт за обидчиком
 ## и бьёт лапой: 14 урона раз в ~2,1 с (замах 0,5 + пауза 1,6) — стоять рядом ≈ 15 с до
 ## нуля; идёт 58 px/с — от него легко уйти (герой 168), но он не отстаёт сам.

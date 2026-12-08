@@ -150,7 +150,11 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"siren_time": Balance.SIREN_TIME, "pay": Balance.WORKER_PAY,
 				# Ночью тень таскает рыбки из копилки: предел за ночь и сколько уносит одна.
 				"night_loss": Balance.PAIL_NIGHT_LOSS, "carry": Balance.SHADE_FISH_CARRY,
-				"shade_night": int(Balance.PHANTOMS["shade"]["from_night"])}}
+				"shade_night": int(Balance.PHANTOMS["shade"]["from_night"])},
+			# Кирка-коготь (docs/cats.md): во сколько раз быстрее копка по ступеням ([предмет,
+			# множитель]), навык «Острые коготки» на последнем уровне и твёрдость камня.
+			"picks": {"k": _picks(ik), "skill_max": Skills.dig_k({Skills.DIG: Skills.MAX_LEVEL}),
+				"stone": DB.tile_hard(IDs.T.STONE)}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
@@ -163,6 +167,14 @@ static func _keyed(d: Dictionary, ik: Array) -> Dictionary:
 	var out: Dictionary = {}
 	for k in d.keys():
 		out[ik[int(k)]] = d[k]
+	return out
+
+
+## Кирки-когти по ступеням: [предмет, во сколько раз быстрее копка].
+static func _picks(ik: Array) -> Array:
+	var out: Array = []
+	for id in Balance.CLAW_PICKS:
+		out.append([ik[int(id)], float(Balance.CLAW_PICKS[id])])
 	return out
 
 

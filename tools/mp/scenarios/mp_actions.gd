@@ -73,6 +73,9 @@ func run_host() -> void:
 	var drop: int = DB.tile_drop(tid)
 	var put: int = int(DB.item_place(drop).substr(5))
 	_plan = {"dig": dig, "drop": drop, "tid": tid, "put": put, "term": term}
+	# Кирка-коготь (docs/cats.md): хост кладёт железную в рюкзак прокси — копку героя клиента
+	# считает он, значит и кирку. Клиенту она приедет в INV, второму клиенту — ступенью в STATE.
+	p0.inv.add(IDs.I.CLAW_PICK_IRON, 1)
 	share_put("plan", _plan)
 	await barrier("plan")
 
@@ -84,9 +87,18 @@ func run_host() -> void:
 	var p1_0: int = p1.inv.count_of(drop)
 	var started: bool = await wait_until(func() -> bool: return p0.mining_progress > 0.0, 5.0)
 	var t_eff: float = wall_clock()
+	var t_dig: float = now()
 	ok("копка клиента идёт на хосте (прокси)", started and p0.mining_cell == dig, str(p0.mining_cell))
+	var pick_k: float = float(Balance.CLAW_PICKS[IDs.I.CLAW_PICK_IRON])
+	ok("хост: у прокси клиента железная кирка-коготь — копка быстрее в %s раза" % ItemNotes.times(pick_k),
+			p0.pick_tier() == 2 and is_equal_approx(p0.tool_k(), pick_k), "ступень %d, ×%.2f" % [p0.pick_tier(), p0.tool_k()])
 	var broke: bool = await wait_until(func() -> bool: return World.get_tile_v(dig) == IDs.T.AIR, 8.0)
+	var took: float = now() - t_dig
 	ok("хост: тайл сломан", broke, "%s → воздух" % DB.tile_name(tid))
+	# Лапами клетка копается «твёрдость / навык» секунд; с киркой — заметно быстрее.
+	var bare: float = DB.tile_hard(tid) / maxf(0.01, p0.dig_k() / p0.tool_k())
+	ok("хост: с киркой прокси выкопал клетку быстрее, чем лапами", broke and took < bare * 0.9,
+			"%.2f с, лапами %.2f с, с киркой ждали %.2f с" % [took, bare, bare / pick_k])
 	var got: bool = await wait_until(func() -> bool: return p0.inv.count_of(drop) > drop0, 5.0)
 	ok("хост: дроп подобрал прокси клиента 0 (ближайший живой герой)", got,
 			"%s %d → %d" % [DB.item_name(drop), drop0, p0.inv.count_of(drop)])
@@ -223,6 +235,8 @@ func _actor() -> void:
 	var dig: Vector2i = _plan["dig"]
 	var drop: int = int(_plan["drop"])
 	var have0: int = player.inv.count_of(drop)
+	ok("c0: кирка-коготь с хоста — в своём рюкзаке (INV)", await wait_until(func() -> bool:
+		return player.pick_tier() == 2, 5.0), "ступень %d" % player.pick_tier())
 	# Копка: навести и держать ЛКМ, пока хост не сломает тайл и не отдаст дроп.
 	aim(World.cell_to_world(dig))
 	share_put("press", wall_clock())
@@ -273,13 +287,19 @@ func _watcher() -> void:
 	var at: Vector2 = World.cell_to_world(dig)
 	var pup: Player = hero_of(0)
 	var mined: bool = false
+	var tier: int = -1
+	var marks: int = 0
 	var t_end: float = now() + 15.0
 	# До барьера «dug»: марионетка копает ту же клетку.
 	while now() < t_end and not mined:
 		if pup != null and pup.mining_cell == dig and pup.mining_progress > 0.0:
 			mined = true
+			tier = pup.pick_tier()
+			marks = pup.pick_marks(Vector2(4.0, -2.0), at - pup.global_position, pup.mining_progress, tier).size()
 		await wait(0.02)
 	ok("c1: марионетка клиента 0 копает ту же клетку (STATE)", mined)
+	ok("c1: у марионетки в лапе железная кирка-коготь — ступень пришла в STATE, рюкзака у неё нет",
+			tier == 2 and marks == Player.PICK_PARTS.size(), "ступень %d, частей рисунка %d" % [tier, marks])
 	await barrier("dug")
 	# Звук — в точке героя (копает он), крошки — в клетке.
 	var r: float = Player.REACH + 16.0

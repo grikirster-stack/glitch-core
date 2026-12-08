@@ -863,6 +863,11 @@ func _write_status() -> Dictionary:
 			"build": bool(tc.get("build_mode")),
 			"hidden": bool(tc.get("controls_hidden")),
 			"aim": [aim.x, aim.y],
+			# Палец на мире (−1 — нет), кадры отпущенного тапа и все пальцы слоя: видно,
+			# не остался ли на мире палец, которого уже нет на экране.
+			"world_finger": int(tc.get("_world_finger")),
+			"ghost": int(tc.get("_world_ghost")),
+			"fingers": str(tc.get("_fingers")),
 			"plate_rect": [int(plate.position.x), int(plate.position.y), int(plate.size.x), int(plate.size.y)],
 			"pickup": plate.has_area() and bool(hud.call("pickup_plate_at", plate.get_center())),
 			"buttons": buttons,
@@ -1459,7 +1464,7 @@ func _track_dig() -> void:
 
 
 ## Копка под курсором: цель (первая твёрдая по лучу), тайл, сколько секунд держать ЛКМ
-## с учётом усталости и навыков, прогресс и почему копка не идёт ("" — идёт или ЛКМ нет).
+## с учётом усталости, навыков и кирки-когтя, прогресс и почему копка не идёт ("" — идёт или ЛКМ нет).
 func _dig_status() -> Dictionary:
 	var ti = player.get("test_input")
 	var mouse: Vector2 = ti.get("mouse", Vector2.ZERO) if ti is Dictionary else Vector2.ZERO
@@ -1472,7 +1477,7 @@ func _dig_status() -> Dictionary:
 	var tid: int = int(world.get_tile_v(cell))
 	var db: Node = root.get_node("DB")
 	var hard: float = float(db.tile_hard(tid))
-	var k: float = maxf(0.01, float(player.fatigue_work_k()) * float(_skills_db.dig_k(player.skills)))
+	var k: float = maxf(0.01, float(player.dig_k()))   # усталость, навык и кирка-коготь
 	var why: String = ""
 	if lmb:
 		if _footing_note == "keep_floor":

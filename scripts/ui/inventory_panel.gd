@@ -956,7 +956,11 @@ func _draw() -> void:
 	_tag = "panel"
 	_text(origin + Vector2(16, 26.0 if _lay == Lay.DESK else 34.0), "РЮКЗАК И КРАФТ", 360, UI.FONT["body"], C_TITLE)
 	if UI.touch_on:
-		_button(_inspect_rect(), "осмотр", not _inspect.is_empty())
+		# Стопка в руке: осматривать нечем — на этом месте «бросить» (другу в лапы).
+		if held.is_empty():
+			_button(_inspect_rect(), "осмотр", not _inspect.is_empty())
+		else:
+			_button(_inspect_rect(), "бросить", true)
 		_button(_close_rect(), "закрыть", true)
 
 	# ---- Вкладки -------------------------------------------------------------
@@ -1388,10 +1392,10 @@ func _draw_bottom(origin: Vector2) -> void:
 	if not held.is_empty() and UI.touch_on:
 		# Палец: ни ЛКМ, ни ПКМ — только тап.
 		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "тап по ячейке — положить",
-				"закроешь — вернётся в рюкзак"]
+				"бросить — другу в лапы", "закроешь — вернётся в рюкзак"]
 	elif not held.is_empty():
 		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "ЛКМ по ячейке — положить",
-				"ПКМ — положить 1", "закроешь панель — вернётся в инвентарь"]
+				"ПКМ — положить 1", "Q или клик мимо окна — бросить", "закроешь панель — вернётся в инвентарь"]
 	elif UI.touch_on:
 		parts = ["осмотр — что это", "переложить — стопка" if chest else "тап — взять"]
 		# Подсказки, которые раньше стояли под сеткой: теперь сетка занимает всю высоту.
@@ -1597,6 +1601,7 @@ func _tooltip_for(t: Dictionary) -> Array:
 				else:
 					out.append(_line("Shift+ЛКМ — переложить в хотбар", C_HEAD))
 				out.append(_line("ЛКМ — взять в руку, ПКМ — взять половину", C_DIM))
+				out.append(_line("Q — бросить одну штуку вперёд, другу в лапы", C_DIM))
 		"ask":
 			out = _ask_tooltip(int(t["i"]))
 		"take_all":
@@ -1606,7 +1611,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 		"move":
 			out.append(_line("Тап по ячейке переложит стопку, как Shift+ЛКМ. Ещё раз — отмена.", C_TEXT))
 		"inspect":
-			out.append(_line("Тап по ячейке или рецепту покажет, что это и хватает ли. Ещё раз — спрятать.", C_TEXT))
+			if not held.is_empty():
+				out.append(_line("Бросить стопку из лапы вперёд — другу. Подобрать её сможет любой.", C_TEXT))
+			else:
+				out.append(_line("Тап по ячейке или рецепту покажет, что это и хватает ли. Ещё раз — спрятать.", C_TEXT))
 		"close":
 			out.append(_line("Закрыть инвентарь. Предмет в руке вернётся в ячейку.", C_TEXT))
 		"tab":
@@ -1928,6 +1936,11 @@ func _max_scroll() -> int:
 
 ## Клик в точке pos (координаты панели). right — ПКМ, shift — с зажатым Shift.
 func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
+	# Клик мимо окна со стопкой в руке — бросить её (правая кнопка — одну штуку). У пальца
+	# окно на весь экран, полей почти нет: там бросает кнопка «бросить».
+	if not held.is_empty() and not UI.touch_on and not _pr.has_point(pos):
+		drop_held(1 if right else -1)
+		return
 	var quick: bool = shift and not right and held.is_empty()
 	# Сундук
 	if chest:
@@ -1973,6 +1986,13 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 		close()
 		return
 	if _inspect_rect().has_point(pos) and not right:
+		# Со стопкой в руке на месте «осмотра» стоит «бросить».
+		if not held.is_empty():
+			drop_held()
+			# Палец остался на кнопке, а она снова «осмотр»: её подсказка сразу после броска
+			# сбивала с толку. Строка внизу уже сказала, что брошено.
+			mouse_pos = Vector2(-1, -1)
+			return
 		if _inspect.is_empty():
 			_inspect = {"kind": "armed"}
 		else:
@@ -2115,6 +2135,89 @@ func put_all() -> int:
 	var r: Dictionary = InvOps.put_all(player.inv, chest)
 	InvOps.chest_changed(chest)
 	return _op_feedback(r, -12.0)
+
+
+# ---- Бросить вещь (docs/kids-controls.md) ----------------------------------------
+## В Minecraft вещь бросают клавишей Q или кликом мимо окна, на телефоне — кнопкой. У нас
+## отдать вещь другу можно было только через сундук: команда «бросить» в сети была, а нажать
+## её было нечем. Теперь стопка из руки летит вперёд от героя (InvOps.drop): клик мимо окна
+## (правая кнопка — одну штуку), клавиша Q, на телефоне — кнопка «бросить» в шапке.
+
+## Бросить стопку из руки: n штук, n < 0 — всю. Возвращает, сколько брошено (у клиента
+## сети — сколько попросили: бросает хост).
+func drop_held(n: int = -1) -> int:
+	if held.is_empty() or player == null:
+		return 0
+	var k: int = held.count if n < 0 else mini(n, held.count)
+	if Net.is_client():   # СЕТЬ (ADR-002): рука — окно, стопка лежит в своей ячейке у хоста
+		if _hand_from.is_empty():
+			return 0
+		var fbox: int = int(_hand_from[0])
+		var fslot: int = int(_hand_from[1])
+		InvOps.send(NetCodec.InvOp.DROP, {"from": fbox, "fslot": fslot, "id": held.id, "n": k,
+				"cell": InvOps.cell_of(chest) if fbox == NetCodec.Box.CHEST else NetCodec.CELL_NONE},
+				_on_net_op.bind(-12.0))
+		_net_predict_drop(fbox, fslot, k)
+		held.take(k)
+		if held.is_empty():
+			_hand_from = []
+		queue_redraw()
+		return k
+	var r: Dictionary = InvOps.drop(player, _hand, 0, k)
+	queue_redraw()
+	return _op_feedback(r, -12.0)
+
+
+## Бросить n штук прямо из ячейки (клавиша Q над ячейкой): kind — "inv" или "chest".
+func drop_slot(kind: String, index: int, n: int = 1) -> int:
+	if player == null or (kind == "chest" and chest == null):
+		return 0
+	var box: int = NetCodec.Box.CHEST if kind == "chest" else NetCodec.Box.INV
+	var arr = _box_slots(box)
+	if arr == null or index < 0 or index >= arr.size():
+		return 0
+	var s: ItemStack = arr[index]
+	if s.is_empty():
+		return 0
+	var k: int = mini(n, s.count)
+	if Net.is_client():   # СЕТЬ (ADR-002): бросает хост
+		InvOps.send(NetCodec.InvOp.DROP, {"from": box, "fslot": index, "id": s.id, "n": k,
+				"cell": InvOps.cell_of(chest) if box == NetCodec.Box.CHEST else NetCodec.CELL_NONE},
+				_on_net_op.bind(-12.0))
+		_net_predict_drop(box, index, k)
+		queue_redraw()
+		return k
+	var r: Dictionary = InvOps.drop(player, arr, index, k)
+	if box == NetCodec.Box.CHEST:
+		InvOps.chest_changed(chest)
+	queue_redraw()
+	return _op_feedback(r, -12.0)
+
+
+## Клиент: прогноз броска — стопка в своём рюкзаке убывает сразу, а не через круг до хоста
+## (иначе брошенное на миг «возвращалось» в ячейку). Хост на любую команду отвечает свежим
+## рюкзаком (InvOps._on_cmd): отказ — и прогноз откатится. Сундук не трогаем: при отказе
+## «сундук далеко» его содержимое хост не присылает.
+func _net_predict_drop(box: int, index: int, n: int) -> void:
+	if box != NetCodec.Box.INV or player == null:
+		return
+	var arr: Array = player.inv.slots
+	if index < 0 or index >= arr.size():
+		return
+	(arr[index] as ItemStack).take(n)
+	player.inv.changed.emit()
+
+
+## Клавиша Q при открытом окне: стопка в руке — бросить её; рука пуста — одну штуку из
+## ячейки под курсором (как в Minecraft). true — что-то брошено.
+func drop_key() -> bool:
+	if not held.is_empty():
+		return drop_held() > 0
+	var t: Dictionary = _hover_target()
+	var kind: String = String(t.get("kind", ""))
+	if kind != "inv" and kind != "chest":
+		return false
+	return drop_slot(kind, int(t["i"]), 1) > 0
 
 
 ## Итог команды InvOps ({n, text, tone}) — звук и строка обратной связи. Возвращает n.

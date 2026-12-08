@@ -46,6 +46,8 @@ func run() -> void:
 	await _rmb_terminal()
 	await _e_closes()
 	await _void_e()
+	await _drop()
+	await _night_sleep()
 	await _hotbar_click()
 	await _house_door()
 	await _pause_page()
@@ -351,23 +353,156 @@ func _e_closes() -> void:
 func _void_e() -> void:
 	clear_input()
 	await _stand(HERO)
+	aim(_at(FREE))
 	await wait(0.2)
 	ok("рядом нечего трогать: цели E нет", player.interact_target().is_empty(), str(player.interact_target().get("kind", "")))
-	player.void_e_tips = 0
-	player._void_e_t = -1000.0
-	hold(KEY_E)
+	var opens0: int = player.void_e_opens
+	_key_down(KEY_E)
+	var opened: bool = await wait_until(func() -> bool: return UI.panel.visible and UI.panel.chest == null, 1.0)
+	await wait(0.3)   # клавиша ещё зажата: рюкзак не мигает и не закрывается сам
+	var stays: bool = UI.panel.visible
+	_key_up(KEY_E)
 	await wait(0.15)
-	release(KEY_E)
-	await wait(0.2)
-	ok("E там, где трогать нечего: «Рюкзак и рецепты — Tab или I»", player.void_e_tips == 1
-			and _last_note() == Player.VOID_E_TIP, _last_note())
-	for i in 3:
-		hold(KEY_E)
-		await wait(0.1)
-		release(KEY_E)
-		await wait(0.1)
-	ok("подсказка — один раз, а не на каждое нажатие", player.void_e_tips == 1, "%d" % player.void_e_tips)
+	ok("E там, где трогать нечего, открывает рюкзак, как в Minecraft", opened and stays
+			and player.void_e_opens == opens0 + 1, "открыт %s, держится %s, раз %d" % [str(opened), str(stays),
+			player.void_e_opens - opens0])
+	_key_down(KEY_E)
+	await wait(0.3)
+	var closed: bool = not UI.panel.visible
+	_key_up(KEY_E)
+	await wait(0.15)
+	ok("вторая E закрывает рюкзак и тем же нажатием не открывает снова", closed and not UI.panel.visible
+			and player.void_e_opens == opens0 + 1, "закрыт %s, раз %d" % [str(closed), player.void_e_opens - opens0])
+	# Правая кнопка по пустой клетке — не клавиша E: рюкзак она не открывает.
+	player.inv.selected = empty_slot()
+	await _rmb(_at(FREE))
+	ok("правая кнопка по пустому месту рюкзак не открывает", not UI.panel.visible and player.void_e_opens == opens0 + 1)
+	if UI.panel.visible:
+		UI.panel.close()
 	clear_input()
+
+
+# ------------------------------------------------------------------ БРОСИТЬ ВЕЩЬ
+
+## Лежащий в мире предмет id (ближайший к точке at); null — нет такого.
+func _item_on_ground(id: int, at: Vector2) -> ItemEntity:
+	var best: ItemEntity = null
+	for n in _all_items():
+		if int(n.item_id) != id or n.is_queued_for_deletion():
+			continue
+		if best == null or n.global_position.distance_to(at) < best.global_position.distance_to(at):
+			best = n
+	return best
+
+
+func _all_items() -> Array:
+	var out: Array = []
+	_collect_items(get_tree().root, out)
+	return out
+
+
+func _collect_items(node: Node, out: Array) -> void:
+	if node is ItemEntity:
+		out.append(node)
+		return
+	for c in node.get_children():
+		_collect_items(c, out)
+
+
+## Вещь из рюкзака бросают другу: клик мимо окна со стопкой в руке, клавиша Q над ячейкой.
+## Брошенное летит вперёд дальше радиуса притяжения и само в лапы не возвращается.
+func _drop() -> void:
+	clear_input()
+	await _stand(3)
+	player.facing = 1
+	for e in _all_items():
+		e.queue_free()
+	await wait(0.1)
+	var slot: int = empty_slot()
+	player.inv.slots[slot] = ItemStack.new(IDs.I.COAL, 5)
+	player.inv.changed.emit()
+	var had: int = player.inv.count_of(IDs.I.COAL)
+	UI.toggle_inventory()
+	await wait(0.2)
+	var panel: InventoryPanel = UI.panel
+	panel._click_inv(slot, false)
+	ok("стопка угля в руке окна", panel.visible and panel.held.id == IDs.I.COAL and panel.held.count == 5,
+			"в руке %d" % panel.held.count)
+	var outside: Vector2 = Vector2(6.0, 6.0)
+	ok("точка мимо окна есть (на компьютере окно не во весь экран)", not panel._pr.has_point(outside), str(panel._pr))
+	panel._click(outside, true)
+	await wait(0.1)
+	ok("правый клик мимо окна бросает одну штуку", panel.held.count == 4 and _item_on_ground(IDs.I.COAL, player.global_position) != null,
+			"в руке %d" % panel.held.count)
+	panel._click(outside, false)
+	await wait(0.1)
+	ok("клик мимо окна бросает всю стопку из руки", panel.held.is_empty() and player.inv.count_of(IDs.I.COAL) == had - 5,
+			"угля %d → %d" % [had, player.inv.count_of(IDs.I.COAL)])
+	# Клавиша Q над ячейкой — одна штука, как в Minecraft.
+	player.inv.slots[slot] = ItemStack.new(IDs.I.STONE, 3)
+	player.inv.changed.emit()
+	panel.mouse_pos = panel._inv_slot_rect(slot).get_center()
+	_key_down(KEY_Q)
+	await wait(0.15)
+	_key_up(KEY_Q)
+	ok("Q над ячейкой бросает одну штуку", player.inv.slots[slot].count == 2 and panel.visible,
+			"в ячейке %d" % player.inv.slots[slot].count)
+	player.inv.slots[slot] = ItemStack.new()
+	player.inv.changed.emit()
+	panel.close()
+	# Уголь улетел вперёд дальше притяжения и лежит, пока к нему не подойдут.
+	await wait(1.2)
+	var coal: ItemEntity = _item_on_ground(IDs.I.COAL, player.global_position)
+	var away: float = coal.global_position.x - player.global_position.x if coal != null else 0.0
+	ok("брошенное улетело вперёд дальше радиуса притяжения", coal != null and away > ItemEntity.MAGNET_DIST,
+			"на %.0f px, притяжение %.0f px" % [away, ItemEntity.MAGNET_DIST])
+	await wait(Balance.DROP_PICKUP_DELAY + 0.8)
+	ok("и само в лапы не вернулось", player.inv.count_of(IDs.I.COAL) == had - 5 and _item_on_ground(IDs.I.COAL, player.global_position) != null,
+			"угля в рюкзаке %d" % player.inv.count_of(IDs.I.COAL))
+	# Подошёл — подобрал: брошенное не пропадает.
+	if coal != null and is_instance_valid(coal):
+		player.global_position = Vector2(coal.global_position.x - 24.0, player.global_position.y)
+		player.vel = Vector2.ZERO
+	var back: bool = await wait_until(func() -> bool: return player.inv.count_of(IDs.I.COAL) == had, 3.0)
+	ok("подошёл к брошенному — подобрал", back, "угля %d из %d" % [player.inv.count_of(IDs.I.COAL), had])
+	player.inv.remove_id(IDs.I.COAL, player.inv.count_of(IDs.I.COAL))
+	for e in _all_items():
+		e.queue_free()
+	clear_input()
+	await _stand(HERO)
+
+
+# ------------------------------------------------------------------ СОН И НОЧЬ
+
+## Лежанка ночь не пропускает (в Minecraft — пропускает): тому, кто впервые лёг в сумерках,
+## говорят об этом один раз.
+func _night_sleep() -> void:
+	clear_input()
+	var day0: float = Game.time_of_day
+	put_machine("CatBed", _cell(HERO + 1), 0)
+	await _stand(HERO)
+	player.inv.selected = empty_slot()
+	Game.time_of_day = Balance.DUSK_START + 0.01
+	# Усталость в сценариях выключена — на лежанку ложится и раненый котик (она лечит).
+	player.hp = player.max_hp() - 40.0
+	_hud.notes = []
+	await _rmb(_at(HERO + 1))
+	var slept: bool = await wait_until(func() -> bool: return player.sleeping, 1.0)
+	ok("в сумерках котик лёг на лежанку — ему сказали, что ночь сон не пропускает", slept
+			and note_has("Ночь не проспать"), _last_note())
+	player.wake_up(false)
+	await wait(0.2)
+	_hud.notes = []
+	player.hp = player.max_hp() - 40.0
+	await _rmb(_at(HERO + 1))
+	await wait_until(func() -> bool: return player.sleeping, 1.0)
+	ok("второй раз про ночь не повторяют", player.sleeping and not note_has("Ночь не проспать"), _last_note())
+	player.wake_up(false)
+	player.hp = player.max_hp()
+	Game.time_of_day = day0
+	remove_machine(_cell(HERO + 1))
+	clear_input()
+	await wait(0.2)
 
 
 func _hotbar_click() -> void:
@@ -461,12 +596,16 @@ func _house_door() -> void:
 	await wait(0.3)
 	ok("ПКМ по двери домика у двери — котик вошёл внутрь", inside and player.use_clicks == uses0 + 1,
 			"в домике %s, «использовано» %d" % [str(player.house == home), player.use_clicks - uses0])
+	# Внутри то же правило: правая кнопка по двери — выйти, как E.
+	if player.house != null and player.house.interior != null:
+		await _rmb(player.house.interior.door_spawn())
+		await wait(0.3)
+	ok("ПКМ по двери изнутри — снова снаружи", player.house == null)
 	if player.house != null:
 		hold(KEY_E)
 		await wait(0.15)
 		release(KEY_E)
 		await wait(0.4)
-	ok("E у двери изнутри — снова снаружи", player.house == null)
 	clear_input()
 	await _stand(HERO)
 
@@ -560,8 +699,17 @@ func _phone() -> void:
 	var opened: bool = await wait_until(func() -> bool: return UI.panel.visible and UI.panel.chest == chest, 1.5)
 	ok("телефон: тап по сундуку открывает его, пол под ним не копается", opened and tc.use_taps == taps0 + 1
 			and World.get_tile_v(_cell(NEAR) + Vector2i(0, 1)) == floor0 and player.mining_progress <= 0.001)
-	UI.panel.close()
+	# Окно закрывают его кнопкой «закрыть» — прицел остаётся на сундуке (плашка и «забрать»
+	# говорят о нём). Раньше этот же палец ложился на мир новым тапом и прицел сбрасывал.
+	await wait(0.4)   # только что открытое окно первые кадры тапов не слушает (UI.open_guard)
+	await _tap(12, UI.panel.get_global_transform_with_canvas() * UI.panel._close_rect().get_center())
 	await wait(0.3)
+	ok("телефон: сундук закрыли кнопкой «закрыть» — окно закрыто, прицел остался на сундуке",
+			not UI.panel.visible and tc._use_cell == _cell(NEAR) and tc._world_finger < 0,
+			"окно %s, прицел %s, сундук %s" % [str(UI.panel.visible), str(tc._use_cell), str(_cell(NEAR))])
+	if UI.panel.visible:
+		UI.panel.close()
+		await wait(0.3)
 	# Тап по значку «E» над сундуком — то же, что кнопка E.
 	var frame: Rect2 = _hud.mark_live_rect()
 	ok("телефон: рамка и значок «E» стоят над сундуком", _hud.mark_visible() and _hud.mark_on_world(_at(NEAR)), str(frame))
@@ -619,16 +767,64 @@ func _phone() -> void:
 		await _tap(8, _screen(door))
 		var inside: bool = await wait_until(func() -> bool: return player.house == home, 1.5)
 		ok("телефон: тап по двери домика — котик вошёл внутрь", inside, "в домике %s" % str(player.house == home))
-		await wait(0.3)   # нажатие E от тапа ещё длится три кадра: новое E — после него
+		await wait(0.4)   # нажатие E от тапа ещё длится три кадра: новое — после него
+		# Внутри тап по двери выводит наружу — то же, что кнопка E.
+		if player.house != null and player.house.interior != null:
+			_settle_camera()
+			await wait(0.2)
+			await _tap(9, _screen(player.house.interior.door_spawn()))
+			await wait(0.5)
+		ok("телефон: тап по двери изнутри — снова снаружи", player.house == null)
 		if player.house != null:
 			hold(KEY_E)
 			await wait(0.15)
 			release(KEY_E)
 			await wait(0.4)
-		ok("телефон: кнопка E у двери изнутри — снова снаружи", player.house == null)
 		clear_input()
 		await _stand(HERO)
 		_settle_camera()
+	# Тап по «закрыть» в шапке рюкзака закрывает его — и этот же палец не ложится ни на мир, ни
+	# на кнопку слоя под окном. Клик, эмулированный из касания, движок раздаёт раньше самого
+	# касания: окно закрывалось от клика, а касание попадало уже в игру — кольцо радиуса,
+	# сброшенный прицел; там, где под «закрыть» лежит кнопка «рюкзак», окно открывалось снова.
+	UI.toggle_inventory()
+	await wait(0.5)
+	var close_at: Vector2 = UI.panel.get_global_transform_with_canvas() * UI.panel._close_rect().get_center()
+	touch_event(10, close_at, true)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok("телефон: тап «закрыть» закрывает рюкзак, палец не достаётся ни миру, ни кнопке под окном",
+			not UI.panel.visible and tc._world_finger < 0 and tc._fingers.is_empty(),
+			"окно %s, палец на мире %d, пальцы слоя %s" % [str(UI.panel.visible), tc._world_finger, str(tc._fingers)])
+	touch_event(10, close_at, false)
+	await wait(0.3)
+	ok("телефон: палец поднят — рюкзак закрыт, отпущенного тапа по миру нет", not UI.panel.visible
+			and tc._world_ghost == 0 and tc.aim_cell == TouchControls.NO_CELL,
+			"окно %s, тап %d, клетка %s" % [str(UI.panel.visible), tc._world_ghost, str(tc.aim_cell)])
+	if UI.panel.visible:
+		UI.panel.close()
+		await wait(0.2)
+	# Короткий тап по небу: пока он отрабатывает, кольцо радиуса на экране, отработал — слой
+	# перерисован без кольца. Раньше ключ перерисовки не знал об отпущенном тапе, и кольцо
+	# оставалось до следующего нажатия.
+	var sky: Vector2 = _screen(player.global_position + Vector2(0.0, -150.0))
+	touch_event(11, sky, true)
+	await get_tree().process_frame
+	var down: bool = tc._world_finger == 11
+	touch_event(11, sky, false)
+	await get_tree().process_frame
+	await wait_until(func() -> bool: return tc._world_ghost == 0, 1.0)
+	tc._fill_key()
+	var idle_key: int = int(tc._key[12])
+	# Сколько кадров тап отрабатывает, зависит от темпа кадров — ключ проверяем на его состоянии.
+	tc._world_ghost = 2
+	tc._fill_key()
+	var tap_key: int = int(tc._key[12])
+	tc._world_ghost = 0
+	tc._fill_key()
+	ok("телефон: отпущенный тап по небу есть в ключе перерисовки, отработал — ушёл из него (кольцо не остаётся)",
+			down and tc._world_finger < 0 and idle_key == 0 and tap_key != 0 and int(tc._key[12]) == 0,
+			"палец лёг %s, ключ без тапа %d, с тапом %d, после %d" % [str(down), idle_key, tap_key, int(tc._key[12])])
 	# Страница «Управление» на телефоне — кнопки и жесты.
 	var pm: PauseMenu = UI.pause
 	pm.open()

@@ -107,6 +107,10 @@ const PF2_ELYTRA: int = 2       ## элитры в рюкзаке — сложе
 const PF2_BOOST: int = 4        ## летит на фейерверке — за спиной след искр
 const PF2_SLEEP: int = 8        ## спит: лежит на боку, над ним «Zz»
 const PF2_TIRED: int = 16       ## устал: зевает, глазки слипаются
+## Кирка-коготь в рюкзаке: её ступень 1…3 (Balance.pick_tier) в двух старших свободных битах,
+## 0 — кирки нет. Марионетка рисует кирку в лапе, пока герой копает (PROTO 78).
+const PF2_PICK_SHIFT: int = 5
+const PF2_PICK_MASK: int = 96
 
 ## Флаги OWN.
 const OF_HIDING: int = 1
@@ -1081,6 +1085,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([PF2_GLIDE, PF2_ELYTRA, IF_GLIDE]))   # элитры
 	out.append_array(var_to_bytes([KEY_BITS_HI, KEY_BITS_HI_FROM, PF2_BOOST]))   # фейерверки
 	out.append_array(var_to_bytes([OF_SLEEP, REST_BED, PF2_SLEEP, PF2_TIRED, OWN_BYTES]))   # усталость и сон
+	out.append_array(var_to_bytes([PF2_PICK_SHIFT, PF2_PICK_MASK]))   # кирка-коготь
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы
 	out.append_array(encode_mobs([{"kind": 1, "id": 7, "pos": Vector2(1200.0, 640.5), "flags": 0x29},

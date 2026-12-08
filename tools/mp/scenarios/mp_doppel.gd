@@ -314,7 +314,10 @@ func run_client(i: int) -> void:
 		"%s" % str(team().stats))
 	if i == 0:
 		ok("c0: всплеск GlitchFx «двойник раскрыт»", int(team().stats["reveal_fx"]) >= 1, str(team().stats))
-		ok("c0: урон двойника виден (hp марионетки)", dop != null and dop.hp < dop.max_hp,
+		# Здоровье марионетки едет снимком теней, а «глючит» — отдельным сообщением: на занятой
+		# машине снимок приходит позже, поэтому его ждём, а не читаем в тот же кадр.
+		ok("c0: урон двойника виден (hp марионетки)", dop != null and await wait_until(func() -> bool:
+			return is_instance_valid(dop) and dop.hp < dop.max_hp, WAIT),
 				"%.0f / %.0f" % [dop.hp if dop != null else 0.0, dop.max_hp if dop != null else 0.0])
 	await barrier("hit_seen")
 	if i == 2:

@@ -132,6 +132,8 @@ var sleep_bed: bool = false
 var sleep_anim: float = 0.0
 ## Марионетка: «устал» (бит PF2_TIRED) — глазки слипаются.
 var net_tired: bool = false
+## Марионетка: ступень кирки-когтя из строки STATE (PF2_PICK), 0 — кирки нет.
+var net_pick: int = 0
 var _fatigue_said: int = 0
 var _wake_prev: bool = true
 var _sleep_note_cd: float = 0.0
@@ -1307,6 +1309,32 @@ func has_elytra() -> bool:
 	return inv != null and inv.count_of(IDs.I.ELYTRA) > 0
 
 
+## Кирка-коготь (docs/cats.md): ступень лучшей кирки в рюкзаке, 1…3; 0 — кирки нет. В лапу
+## её не берут — работает из любой ячейки, как элитры. У марионетки рюкзака нет — ступень
+## приходит в строке STATE.
+func pick_tier() -> int:
+	if net_role == NetRole.PUPPET:
+		return net_pick
+	if inv == null:
+		return 0
+	var best: int = 0
+	for id in Balance.CLAW_PICKS:
+		if inv.count_of(int(id)) > 0:
+			best = maxi(best, Balance.pick_tier(int(id)))
+	return best
+
+
+## Во сколько раз кирка-коготь ускоряет копку (без кирки — ×1).
+func tool_k() -> float:
+	return Balance.pick_k(pick_tier())
+
+
+## Скорость копки героя: усталость, навык «Острые коготки» и кирка-коготь. Клетка твёрдости
+## hard копается hard / dig_k() секунд (не быстрее 0,15 / dig_k()).
+func dig_k() -> float:
+	return fatigue_work_k() * Skills.dig_k(skills) * tool_k()
+
+
 ## Можно ли держать крылья открытыми: не в укрытии, не оглушён, не в воде и лаве.
 func _can_glide() -> bool:
 	if hiding or _stun > 0.0 or dead:
@@ -1552,6 +1580,10 @@ func _collapse() -> void:
 	_sfx_here("place", -6.0, 0.55)
 
 
+## Сон ночь не пропускает: строка тому, кто впервые лёг в сумерках или ночью.
+const NIGHT_SLEEP_NOTE: String = "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит"
+
+
 ## Уснуть на лежанке в точке at (ступни): своя постройка или лежанка в домике.
 ## false — не уснул (бодрый и здоровый, уже спит, погиб).
 func sleep_on_bed(at: Vector2) -> bool:
@@ -1570,6 +1602,11 @@ func sleep_on_bed(at: Vector2) -> bool:
 	sleep_anim = 1.0   # на лежанку ложатся, а не валятся
 	var how: String = "прыжок" if uses_touch() else "пробел"
 	_notify("Мур-р… Котик уснул на лежанке. Проснуться — %s" % how, Color(0.85, 0.85, 1.0), IDs.I.CAT_BED)
+	# В Minecraft кровать пропускает ночь — у нас нет: ночью базу защищают. Говорим об этом
+	# один раз, когда котик впервые лёг в сумерках или ночью (docs/kids-controls.md § 4).
+	if (Game.is_night() or Game.is_dusk()) and not has_meta("night_sleep_told"):
+		set_meta("night_sleep_told", true)
+		_notify(NIGHT_SLEEP_NOTE, Color(0.8, 0.85, 1.0), IDs.I.CAT_BED)
 	return true
 
 
@@ -1786,6 +1823,9 @@ func _handle_input(dt: float) -> void:
 	if house != null:
 		dig_cell = Vector2i(-1, -1)
 		mining_progress = 0.0
+		# Правая кнопка по двери, вещи или хозяину — то же E (_use_step): блоки тут не ставят.
+		if net_role != NetRole.PROXY and net_role != NetRole.PUPPET:
+			_use_veto(_mouse_raw(MOUSE_BUTTON_RIGHT))
 		var e_in: bool = _key(KEY_E)
 		if e_in:
 			_do_interact(dt, not _e_prev)
@@ -2047,8 +2087,10 @@ var use_clicks: int = 0
 ## (звёздочку бросают, гондолу вешают) важнее «использовать». Тап в режиме «копать» ничего
 ## не ставит и не бросает — там вещь под пальцем открывается всегда.
 func use_target(at: Vector2, placing: bool = true) -> Dictionary:
-	if not _net_view() or dead or sleeping or house != null or riding >= 0 or net_ride or _ui_blocking():
+	if not _net_view() or dead or sleeping or riding >= 0 or net_ride or _ui_blocking():
 		return {}
+	if house != null:
+		return _house_use_target(at)
 	var cell: Vector2i = _aim_cell(at)
 	var m = World.machines.get(cell)
 	if placing and m != null and is_instance_valid(m) and bool(m.can_turn):
@@ -2085,6 +2127,34 @@ func _entry_door() -> Dictionary:
 		return {}
 	var door: Vector2 = h.door_pos()
 	return {"kind": ET_ENTRY, "cell": World.world_to_cell(door), "node": h, "pos": door}
+
+
+## В домике: то, что E сделает сейчас (дверь наружу, вещь, хозяин), — если указатель стоит
+## на этом. Порядок тот же, что у клавиши (_local_interaction_input): дверь, потом ближняя
+## вещь или хозяин — кто ближе к герою. {} — под указателем не то, что тронет E.
+func _house_use_target(at: Vector2) -> Dictionary:
+	if not is_instance_valid(house) or house.interior == null:
+		return {}
+	var it: HouseInterior = house.interior
+	var pos: Vector2 = global_position
+	if it.door_near(pos):
+		var door: Vector2 = it.door_spawn()
+		if not USE_BOX.has_point(at - door):
+			return {}
+		return {"kind": ET_ENTRY, "cell": World.world_to_cell(door), "node": house, "pos": door}
+	var item: Dictionary = it.item_near(pos)
+	var host: Dictionary = _house_cat_target(pos)
+	if not host.is_empty() and (item.is_empty()
+			or Vector2(host["pos"]).distance_to(pos) < it.item_pos(item).distance_to(pos)):
+		return host if USE_BOX.has_point(at - Vector2(host["pos"])) else {}
+	if item.is_empty():
+		return {}
+	# Вещь шире клетки (лежанка, полка) — рамка по её ширине.
+	var spot: Vector2 = it.item_pos(item)
+	var half: float = float(int(item["w"])) * HouseInterior.C * 0.5 + 6.0
+	if not Rect2(-half, USE_BOX.position.y, half * 2.0, USE_BOX.size.y).has_point(at - spot):
+		return {}
+	return {"kind": ET_ENTRY, "cell": World.world_to_cell(spot), "node": house, "pos": spot}
 
 
 ## Герой у станции главы «Первый рейс»: E откроет её раньше двери домика.
@@ -2200,16 +2270,13 @@ func using() -> bool:
 	return _use_e > 0 or _use_start or _use_hold
 
 
-## E нажата, а трогать рядом нечего. Ребёнок из Minecraft ждёт от E рюкзак — говорим, где он.
-## Не чаще раза в VOID_E_GAP секунд и не больше VOID_E_MAX раз за игру; на телефоне рюкзак —
-## кнопка на экране, там подсказка не нужна.
-const VOID_E_GAP: float = 20.0
-const VOID_E_MAX: int = 3
-const VOID_E_TIP: String = "Рядом нечего трогать. Рюкзак и рецепты — Tab или I"
+## E нажата, а трогать рядом нечего — открывается рюкзак, как в Minecraft (решение
+## владельца, docs/kids-controls.md § 4). У вещи E по-прежнему её действие: рюкзак — только
+## когда цели E нет вовсе. Закрывает его та же E (UI._input). На телефоне рюкзак — кнопка на
+## экране; в домике, в гондоле и при открытом окне E занята своим.
 var _void_e_prev: bool = false
-var _void_e_t: float = -1000.0
-## Сколько раз подсказка уже показана (сценарии).
-var void_e_tips: int = 0
+## Сколько раз E открыла рюкзак (сценарии).
+var void_e_opens: int = 0
 
 
 func _void_e_input() -> void:
@@ -2218,16 +2285,14 @@ func _void_e_input() -> void:
 	var e: bool = _key(KEY_E)
 	var fresh: bool = e and not _void_e_prev
 	_void_e_prev = e
-	if not fresh or _e_took or _e_used or uses_touch() or house != null or riding >= 0 or net_ride \
-			or _ui_blocking():
-		return
-	if void_e_tips >= VOID_E_MAX or Game.game_time - _void_e_t < VOID_E_GAP:
+	# Нажатие за игрока (правая кнопка или тап по вещи) — не клавиша: рюкзак оно не открывает.
+	if not fresh or using() or _e_took or _e_used or uses_touch() or house != null or riding >= 0 \
+			or net_ride or _ui_blocking() or _end_screen_open():
 		return
 	if not interact_target().is_empty():
 		return
-	_void_e_t = Game.game_time
-	void_e_tips += 1
-	_notify(VOID_E_TIP, Color(0.85, 0.9, 1.0))
+	void_e_opens += 1
+	UI.toggle_inventory()
 
 
 ## Такт «использовать»: в начале кадра ввода, до всех, кто читает E.
@@ -2569,7 +2634,7 @@ func _do_mining(cell: Vector2i, dt: float) -> void:
 	if mining_cell != cell:
 		mining_cell = cell
 		mining_progress = 0.0
-	mining_progress += dt / maxf(0.15, DB.tile_hard(tid)) * fatigue_work_k() * Skills.dig_k(skills)
+	mining_progress += dt / maxf(0.15, DB.tile_hard(tid)) * dig_k()
 	noise = maxf(noise, 46.0)
 	if fmod(mining_progress, 0.35) < dt:
 		_sfx_here("mine", -14.0, randf_range(0.85, 1.2))
@@ -4979,6 +5044,9 @@ func _draw_mining_fx(pivot: Vector2) -> void:
 		draw_rect(m["rect"], m["color"])
 	if not marks["flash"].is_empty():
 		draw_rect(marks["flash"]["rect"], marks["flash"]["color"])
+	# Кирка-коготь в лапе — поверх луча: видно, чем котик копает.
+	for pt in pick_marks(pivot, cell_pos, mining_progress, pick_tier()):
+		draw_colored_polygon(pt["points"], pt["color"])
 
 
 ## Ритм удара света, доля прогресса. Тот же шаг, что у звука mine и крошки.
@@ -5036,6 +5104,43 @@ func _mine_beam_marks(pivot: Vector2, cell_pos: Vector2, progress: float) -> Dic
 			"color": Color(1.0, 0.98, 0.82, 0.95),
 		}
 	return {"squares": squares, "cracks": cracks, "flash": flash, "kick": kick}
+
+
+## Замах кирки-когтя между ударами, рад: на бите клюв смотрит в клетку, посередине поднят.
+const PICK_SWING: float = 1.0
+## Кирка в осях «вдоль рукояти от лапы, поперёк»: [x, y, ширина, высота, что это]. Клюв —
+## коготь на дальнем конце: короткий верхний зуб и длинный нижний, загнутый к лапе.
+const PICK_PARTS: Array = [
+	[-2.0, -0.5, 9.0, 1.0, "wood"], [-2.0, 0.5, 9.0, 1.0, "wood_d"],
+	[6.0, -3.0, 2.0, 7.0, "head"], [7.0, -3.0, 1.0, 6.0, "head_hi"],
+	[5.0, -4.0, 2.0, 1.0, "head_hi"], [5.0, 4.0, 2.0, 1.0, "head"], [4.0, 5.0, 2.0, 1.0, "head_d"],
+]
+
+
+## Кирка-коготь в лапе копающего: многоугольники [{points, color}] в осях героя. Пусто — кирки
+## нет (tier 0) или котик не копает. Только из прогресса, двух точек и ступени: марионетка в
+## сети рисует то же самое. Замах идёт в такт лучу (MINE_BEAT); клюв всегда загнут вниз.
+func pick_marks(pivot: Vector2, cell_pos: Vector2, progress: float, tier: int) -> Array:
+	var item: int = Balance.pick_item(tier)
+	if item == IDs.I.NONE or progress <= 0.0:
+		return []
+	var to_cell: Vector2 = cell_pos - pivot
+	var side: float = -1.0 if to_cell.x < 0.0 else 1.0
+	var phase: float = fmod(clampf(progress, 0.0, 1.0), MINE_BEAT) / MINE_BEAT
+	var ang: float = to_cell.angle() - side * sin(phase * PI) * PICK_SWING
+	var head: Color = DB.item_color(item)
+	var tones: Dictionary = {"wood": DB.WOOD, "wood_d": DB.WOOD_D, "head": head,
+			"head_hi": head.lightened(0.35), "head_d": head.darkened(0.3)}
+	var out: Array = []
+	for part in PICK_PARTS:
+		# Зеркало поперёк рукояти: слева от героя ось «поперёк» смотрит вверх, а коготь — вниз.
+		var y0: float = float(part[1]) if side > 0.0 else -float(part[1]) - float(part[3])
+		var r: Rect2 = Rect2(float(part[0]), y0, float(part[2]), float(part[3]))
+		var pts: PackedVector2Array = PackedVector2Array()
+		for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			pts.append(c.rotated(ang) + pivot)
+		out.append({"points": pts, "color": tones[String(part[4])]})
+	return out
 
 
 func _make_slash_fx(p: Vector2) -> void:
@@ -5425,6 +5530,7 @@ func net_state_row(slot: int) -> Dictionary:
 		flags2 |= NetCodec.PF2_SLEEP
 	if tired():
 		flags2 |= NetCodec.PF2_TIRED
+	flags2 |= (pick_tier() << NetCodec.PF2_PICK_SHIFT) & NetCodec.PF2_PICK_MASK
 	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / max_hp(),
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
 		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2}
@@ -5536,6 +5642,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	net_boost = (flags2 & NetCodec.PF2_BOOST) != 0
 	sleeping = (flags2 & NetCodec.PF2_SLEEP) != 0
 	net_tired = (flags2 & NetCodec.PF2_TIRED) != 0
+	net_pick = (flags2 & NetCodec.PF2_PICK_MASK) >> NetCodec.PF2_PICK_SHIFT
 	if gliding:
 		glide_pitch = atan2(v.y, maxf(absf(v.x), 1.0))
 	_net_apply_mining(row)

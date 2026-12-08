@@ -230,7 +230,9 @@ static func return_hand(p: Player, chest, hand: Array) -> void:
 	hand[0] = ItemStack.new()
 
 
-## Выбросить n предметов из ячейки под ноги. Итог: {n, text, tone}.
+## Бросить n предметов из ячейки: вещь летит вперёд от героя, дальше радиуса притяжения —
+## другу в лапы, а не обратно в рюкзак (Balance.DROP_THROW). Раньше она падала под ноги и
+## через полсекунды возвращалась бросившему. Итог: {n, text, tone}.
 static func drop(p: Player, arr: Array, index: int, n: int) -> Dictionary:
 	if index < 0 or index >= arr.size() or n <= 0:
 		return {"n": 0, "text": "", "tone": Tone.DIM}
@@ -247,9 +249,11 @@ static func drop(p: Player, arr: Array, index: int, n: int) -> Dictionary:
 		return {"n": 1, "text": "Прокат забрал %s: прокатное не выбрасывают" % DB.item_name(gear).to_lower(),
 				"tone": Tone.INFO}
 	var k: int = s.take(n)
-	ItemEntity.drop(id, k, p.global_position)
+	var e: ItemEntity = ItemEntity.drop(id, k, p.global_position + Vector2(0.0, -4.0))
+	e.vel = Vector2(float(p.facing) * Balance.DROP_THROW.x, Balance.DROP_THROW.y)
+	e.pickup_delay = Balance.DROP_PICKUP_DELAY
 	p.inv.changed.emit()
-	return {"n": k, "text": "Выброшено: %s ×%d" % [DB.item_name(id), k], "tone": Tone.INFO}
+	return {"n": k, "text": "Брошено: %s ×%d" % [DB.item_name(id), k], "tone": Tone.INFO}
 
 
 ## Хотбар: выбрать ячейку i.
