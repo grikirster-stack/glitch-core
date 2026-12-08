@@ -25,7 +25,9 @@ const GOODS: Array = [
 	[IDs.I.GLASS, 5, 1, 2, ""], [IDs.I.COPPER_INGOT, 4, 2, 2, ""],
 	[IDs.I.IRON_INGOT, 3, 2, 3, ""], [IDs.I.LAMP, 3, 2, 3, ""], [IDs.I.CRYSTAL, 5, 2, 3, ""],
 	[IDs.I.PRISM, 3, 2, 4, ""], [IDs.I.MIRROR, 2, 2, 4, ""], [IDs.I.DOOR, 5, 2, 4, ""],
-	[IDs.I.PIE, 2, 2, 3, Biomes.CITY],
+	# Пирог (docs/cats.md, «Пирог своими лапами»): своя печка печёт его в любом краю. В Городе
+	# котиков пекарня — там пирог спрашивают всегда, в остальных краях — «с полки» (SHELF_FREE).
+	[IDs.I.PIE, 2, 2, 3, ""],
 	# Резина (docs/rubber.md): сок — как плод, сера — как кристалл, блок — товар мастера.
 	[IDs.I.LATEX, 5, 1, 1, ONLY_RUBBER], [IDs.I.SULFUR, 4, 2, 3, ""],
 	[IDs.I.RUBBER, 4, 2, 4, ONLY_RUBBER],
@@ -33,8 +35,11 @@ const GOODS: Array = [
 ## Товары «с полки»: за ними приходят, только когда они уже лежат в сундуках у прилавка и их
 ## хватает на заказ. Сера лежит у самой лавы, каучуковых деревьев в мире шесть: покупатель не
 ## требует их с того, кто ими не торгует (ушёл без товара — серия сгорела, каждый третий
-## ушедший уносит сердечко). Положил в сундук — придут и за ними.
-const SHELF_ONLY: Array = [IDs.I.LATEX, IDs.I.SULFUR, IDs.I.RUBBER]
+## ушедший уносит сердечко). Положил в сундук — придут и за ними. Пирог пекут не все: он тоже
+## «с полки» — кроме Города котиков, где пекарня и пирог спрашивают, как обычный товар.
+const SHELF_ONLY: Array = [IDs.I.LATEX, IDs.I.SULFUR, IDs.I.RUBBER, IDs.I.PIE]
+## Край, где товар «с полки» спрашивают и без запаса: предмет → край.
+const SHELF_FREE: Dictionary = {IDs.I.PIE: Biomes.CITY}
 ## Заказы дня по звёздам: цены четырёх покупателей. Сумма — доход за смену без серии.
 const PLANS: Array = [[1, 1, 1, 1], [1, 1, 1, 2], [1, 1, 2, 2], [1, 2, 2, 2], [1, 2, 2, 2]]
 ## Каждый такой покупатель дня (первый, третий) просит то, что уже лежит в сундуках у прилавка
@@ -326,11 +331,11 @@ static func make_plan(seed: int, star_count: int, biome: String, stock: Dictiona
 		slot += 1
 		var fit: Array = []
 		for g in pool:
-			if int(g[2]) == int(price) and int(used.get(int(g[0]), 0)) < 2 and _on_shelf(g, left):
+			if int(g[2]) == int(price) and int(used.get(int(g[0]), 0)) < 2 and _on_shelf(g, left, biome):
 				fit.append(g)
 		if fit.is_empty():
 			for g in pool:
-				if int(g[2]) <= int(price) and _on_shelf(g, left):
+				if int(g[2]) <= int(price) and _on_shelf(g, left, biome):
 					fit.append(g)
 		if fit.is_empty():
 			continue
@@ -356,10 +361,15 @@ static func make_plan(seed: int, star_count: int, biome: String, stock: Dictiona
 	return out
 
 
-## Можно ли спросить товар g при запасе left: товар «с полки» (SHELF_ONLY) — только когда
+## Товар id в краю biome — «с полки»: за ним приходят, только когда он лежит в сундуках.
+static func shelf_only(id: int, biome: String) -> bool:
+	return SHELF_ONLY.has(id) and String(SHELF_FREE.get(id, "")) != biome
+
+
+## Можно ли спросить товар g при запасе left: товар «с полки» (shelf_only) — только когда
 ## в сундуках его хватает на заказ, остальные — всегда.
-static func _on_shelf(g: Array, left: Dictionary) -> bool:
-	return not SHELF_ONLY.has(int(g[0])) or int(left.get(int(g[0]), 0)) >= int(g[1])
+static func _on_shelf(g: Array, left: Dictionary, biome: String) -> bool:
+	return not shelf_only(int(g[0]), biome) or int(left.get(int(g[0]), 0)) >= int(g[1])
 
 
 static func _seed(uid: int, day: int) -> int:

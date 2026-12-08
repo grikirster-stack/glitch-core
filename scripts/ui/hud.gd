@@ -125,6 +125,9 @@ const TOUCH_CHEST_FULL: String = "[E] — открыть. Пустой можн�
 ## отбивает звёздочку, пока она летит рядом (TouchControls.star_target).
 const HINT_NINJA: String = "Ниндзя заколдован: ЛКМ по звёздочке отобьёт её в него"
 const TOUCH_NINJA: String = "Тап, когда летит звёздочка"
+## Звёздочка ниндзя в лапе (подобрал ту, что воткнулась): её бросают сами.
+const HINT_THROW: String = "ПКМ — бросить звёздочку: в ниндзя, тень или птицу"
+const TOUCH_THROW: String = "Тапни в сторону врага — бросить звёздочку"
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
 const NINJA_HINT_REACH: float = 260.0
 ## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
@@ -178,6 +181,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_PICKUP_CORE: TOUCH_PICKUP_CORE,
 	HINT_PLACE: TOUCH_PLACE,
 	HINT_NINJA: TOUCH_NINJA,
+	HINT_THROW: TOUCH_THROW,
 	HINT_ACCUMULATOR: "[E] — накопитель",
 	HINT_HIDING: "[V] — вылезти",
 	HINT_REPAIR: "[E] — починить",
@@ -320,6 +324,9 @@ const HINT_RIPENING: String = "%s: плоды ещё зреют"
 ## Каучуковое дерево (docs/rubber.md): сок из плошки собирают, а не трясут.
 const HINT_TAP: String = "[E] — собрать сок: %s"
 const HINT_SAP: String = "%s: сок ещё набегает"
+## Колоски и гнездо пыхтунов (docs/cats.md): что сделает E и чего ждать — слова вида растения.
+const HINT_PLANT_PICK: String = "[E] — %s"
+const HINT_PLANT_WAIT: String = "%s: %s"
 const HINT_GROWING: String = "%s растёт: %d %%"
 const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"
 const HINT_EAT: String = "ПКМ — съесть"
@@ -1085,6 +1092,13 @@ func _compute_hint(_pos: Vector2) -> String:
 		if not bool(pl.call("grown")):
 			return HINT_GROWING % [pl.plant_name(), int(round(float(pl.call("growth")) * 100.0))]
 		var tap: bool = bool(Plant.info(String(pl.kind)).get("tap", false))
+		# Колоски и гнездо пыхтунов (docs/cats.md): свои слова; гнездо к тому же не рубят.
+		var own: Dictionary = Plant.info(String(pl.kind))
+		if own.has("hint"):
+			var tail: String = "" if bool(own.get("fixed", false)) else HINT_CHOP_TAIL
+			if Game.flora_at(int(tg.get("plant", 0))) <= 0:
+				return HINT_PLANT_WAIT % [pl.plant_name(), String(own.get("wait", ""))] + tail
+			return HINT_PLANT_PICK % String(own["hint"]) + tail
 		if Game.flora_at(int(tg.get("plant", 0))) <= 0:
 			return (HINT_SAP if tap else HINT_RIPENING) % pl.plant_name() + HINT_CHOP_TAIL
 		if tap:
@@ -1218,6 +1232,9 @@ func _place_hint() -> String:
 		return HINT_EAT
 	if not st.is_empty() and World.seed_kind(st.id) != "":
 		return HINT_PLANT
+	# Звёздочка ниндзя в лапе: бросают в сторону курсора, досягаемость ни при чём.
+	if not st.is_empty() and DB.item_place(st.id).begins_with("throw:"):
+		return HINT_THROW
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
 	if not st.is_empty() and st.id == IDs.I.CABLE:
 		return HINT_CABLE

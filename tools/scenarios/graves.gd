@@ -89,6 +89,11 @@ func run() -> void:
 	# 7. E: надпись и цветок.
 	var gi: int = 0
 	var gpos: Vector2 = World.grave_node(gi).global_position
+	# У растения E — растению (Player.interact_target), а рядом с могилкой могли оказаться
+	# колоски или росток, который посадил рассвет: проверяем могилку без соседей.
+	for p in World.plants:
+		if is_instance_valid(p) and p.global_position.distance_to(gpos) < 4.0 * float(World.TILE):
+			p.alive = false
 	player.global_position = gpos + Vector2(-14.0, -12.0)
 	player.vel = Vector2.ZERO
 	await wait(0.3)
