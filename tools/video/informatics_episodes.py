@@ -11763,3 +11763,371 @@ class I47:
 
 
 EP.EPISODES["i47"] = I47
+
+
+# ------------------------------------------------------------------ I23. БЛОК-СХЕМА
+class I23:
+    """Как нарисовать алгоритм: блок-схема. Тот же алгоритм с досками, что в I22, — отрезай от длинной короткую,
+    пока не сравняются, — но рисунком. Блоки встают по одному: овал — начало и конец, ромб — вопрос с двумя
+    выходами, прямоугольник — действие; стрелка назад — повторение. Потом по стрелкам идёт огонёк шага, а доски
+    режутся: шесть и четыре, два и четыре, два и два — «да», конец. Доски — два ряда настоящих блоков; их длины
+    режиссёр читает с карты тайлов, и путь огонька считается по ним. В конце — настоящая развилка игры: датчик
+    «день» пропускает луч в лампу, а ночью (она наступает ускоренно) — нет. Рисунок съёмки — блок-схемы, листинг
+    в начале, подсветка куска доски, подписи и облачко проверки у Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Как нарисовать алгоритм?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("АЛГОРИТМ", "МОЖНО НАРИСОВАТЬ!")
+    CENTER = 365.5
+    CAM_Y = 37.5                         # кадр на треть клетки выше обычного: над схемой — место подписи крючка
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    X0 = 361                             # левый край обеих досок
+    KIR_X, TIM_X = X0 - 1, X0 + 9        # Кир слева, Тим справа; облачка проходят над досками
+    LOW, TOP = G, G - 1                  # ряды досок: нижняя лежит на полу, верхняя — на ней
+    PAIR = (6, 4)                        # длины досок, нижняя и верхняя: общая мерка — две клетки
+    EMB, SEN, LAMP = 364, 365, 367       # настоящая развилка: огонёк, датчик «день», лампа — в ряду пола
+    DUSK = 3.0                           # за сколько секунд наступает ночь
+    # Блок-схема: в широком кадре — в ряд, под подписью крючка и над облачками; в вертикальном — столбиком,
+    # над листингом. flow — середина ромба (в столбике — середина овала «начало»), small — ромб малой схемы
+    # датчика. code — листинг трёх строк: он стоит в начале, пока схемы ещё нет.
+    WIDE = {"code": (361.2, 33.0), "flow": (365.9, 34.4), "small": (363.0, 34.4)}
+    TALL = {"code": (361.2, 28.6), "flow": (364.5, 27.0), "small": (362.3, 28.3)}
+    PROGRAM = ["сравни доски", "от длинной отрежь короткую", "повтори, пока не равны"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, алгоритм словами я запомнил. А нарисовать его можно?"),
+        "t01": ("t", "Можно! Каждому шагу — свой блок, а порядок покажут стрелки."),
+        "n01": ("n", "Овал — это начало и конец. Ромб — вопрос, у него два выхода: «да» и «нет». "
+                     "Прямоугольник — действие."),
+        "k02": ("k", "А эта стрелка идёт назад!"),
+        "t02": ("t", "Это повторение: пока доски не равны, режем снова."),
+        "n02": ("n", "Идём по стрелкам. Шесть и четыре: равны? Нет — режем. Два и четыре: равны? Опять нет — "
+                     "режем. Два и два: равны? Да — конец!"),
+        "k03": ("k", "Ромб спрашивает — стрелки отвечают!"),
+        "n03": ("n", "Круг из стрелок на схеме видно сразу. А в тексте повторение надо искать по словам."),
+        "n04": ("n", "Развилки есть и в самой игре. Датчик дня — настоящий ромб: днём он пропускает луч, "
+                     "и лампа горит. А ночью — нет."),
+        "k04": ("k", "Лампа погасла: огонёк ушёл по стрелке «нет»!"),
+        "n05": ("n", "Запомни. Блок-схема — это рисунок алгоритма. Овал — начало и конец, прямоугольник — "
+                     "действие, ромб — вопрос с двумя выходами. Стрелки показывают порядок."),
+    }
+    CUT = [("старт", 0, "схема", 0, {"hold": 2.5}), ("схема", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Алгоритм словами"), ("схема", "Овал, ромб, прямоугольник"),
+                ("идём", "Идём по стрелкам"), ("петля", "Круг из стрелок"), ("датчик", "Развилка в игре"),
+                ("вывод", "Что запомнить")]
+    HOOK = ("готово", -132, 150)         # второй кусок отрезан, доски равны — огонёк уходит по стрелке «да»
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("Овал", "badge:()", "ОВАЛ — НАЧАЛО И КОНЕЦ", "", 0, (255, 255, 255)),
+            ("прямоугольник", "badge:[]", "ПРЯМОУГОЛЬНИК — ДЕЙСТВИЕ", "", 0, (255, 255, 255)),
+            ("ромб", "badge:<>", "РОМБ — ВОПРОС: ДА ИЛИ НЕТ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["АЛГОРИТМ", "МОЖНО НАРИСОВАТЬ!"],
+        # В широком кадре схема стоит под подписью в одну строку; в вертикальном она занимает верх кадра,
+        # и подпись в две строки опущена под неё.
+        "hook_text_wide": ["АЛГОРИТМ МОЖНО НАРИСОВАТЬ!"],
+        "hook_text_y": 0.03,
+        "hook_text_y_portrait": 0.45,
+        "hook_say": "Ромб спрашивает — стрелки отвечают!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "АЛГОРИТМ НАРИСОВАН!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как нарисовать алгоритм. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Превью — схема крупно: заголовок в одну строку стоит над ней, доски и котики остаются ниже кадра.
+        "thumbs": {"a": ["АЛГОРИТМ МОЖНО НАРИСОВАТЬ!"], "b": ["ДАТЧИК — ТОЖЕ РОМБ!"],
+                   "shorts": ["АЛГОРИТМ", "МОЖНО НАРИСОВАТЬ!"],
+                   "sticker": "БЛОК-СХЕМА", "sticker_a": (0.5, 0.88), "sticker_b": (0.5, 0.88),
+                   "sticker_shorts": (0.5, 0.62), "lines_y_a": 0.10, "lines_y_b": 0.10, "lines_y_shorts": 0.40},
+        "thumb_a_at": ("готово", 1.0), "thumb_a_crop": (640, 240, 1.5),
+        "thumb_b_at": ("день", 0.3), "thumb_b_crop": (640, 240, 1.5),
+        "yt_title": "Как нарисовать алгоритм? Блок-схема | Мур-Глитч",
+        "yt_alt": ["Алгоритм можно нарисовать! Овал, ромб и прямоугольник",
+                   "Ромб спрашивает — стрелки отвечают: что такое блок-схема"],
+        "yt_about": [
+            "Алгоритм можно записать словами, а можно нарисовать. Блок-схема — это рисунок алгоритма: овал — "
+            "начало и конец, прямоугольник — действие, ромб — вопрос с двумя выходами, а стрелки показывают "
+            "порядок. Котики в игре «Мур-Глитч» рисуют алгоритм Евклида — тот самый, с досками, — и идут "
+            "по стрелкам: огонёк шага доходит до ромба, и доски режутся, пока не сравняются.",
+            "Доски в ролике — настоящие блоки игры: их длины мы читаем из игры, и путь огонька зависит от них. "
+            "Датчик дня, луч и лампа тоже настоящие, ночь наступает ускоренно. Блок-схемы, листинг и подписи "
+            "мы нарисовали.",
+        ],
+        "yt_remember": ["блок-схема — рисунок алгоритма;",
+                        "овал — начало и конец, прямоугольник — действие;",
+                        "ромб — вопрос с двумя выходами: «да» и «нет»;",
+                        "стрелки показывают порядок, а круг из стрелок — повторение."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "блок-схема", "алгоритм",
+                    "алгоритм Евклида", "ромб овал прямоугольник", "ветвление", "цикл",
+                    "программирование для детей", "как думает компьютер", "научпоп для детей", "почемучка",
+                    "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #алгоритм",
+        "yt_home": "Попробуй дома: нарисуй блок-схему утра. Начало — проснулся. Ромб — «сегодня в школу?». "
+                   "Что будет на стрелке «да», а что — на стрелке «нет»?",
+        "yt_shorts": "Алгоритм можно нарисовать! Блок-схема",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        X0, LOW, TOP = cls.X0, cls.LOW, cls.TOP
+        EMB, SEN, LAMP = cls.EMB, cls.SEN, cls.LAMP
+        log, air = T["LOG"], T["AIR"]
+        gold, sky = "#FFD86E", "#8CEBFF"
+        scene = {"pair": [0, 0], "trace": []}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Проверка в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def think(text, **setup):
+            """Новое облачко Тима — после короткой паузы без облачка: смена текста на месте в кадре почти не видна."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}, {"setup": dict(setup, **calc(text)), "dur": 0}])
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        def lengths():
+            """Длины досок по карте тайлов: нижняя и верхняя."""
+            ack = tim.act([{"setup": {"probe": [X0, TOP, X0 + 8, LOW]}, "dur": 0}, {"wait": 0.05}])
+            rows = (ack.get("probe") or {}).get("rows") or [[], []]
+            count = [sum(1 for tile in row if int(tile) == log) for row in rows]
+            return count[1], count[0]
+
+        def labels():
+            """Подписи: длина — на первом блоке каждой доски; под полом — пары длин по шагам."""
+            low, top = scene["pair"]
+            tags = [{"at": [X0 + 0.5, LOW + 0.72], "text": str(low)}, {"at": [X0 + 0.5, TOP + 0.72], "text": str(top)},
+                    {"at": [cls.CENTER, 42.75], "text": " → ".join(scene["trace"]), "color": gold}]
+            return {"tags": tags}
+
+        def piece():
+            """Кусок на конце длинной доски длиной с короткую: (ряд, первая клетка, последняя клетка)."""
+            low, top = scene["pair"]
+            row, long, short = (LOW, low, top) if low > top else (TOP, top, low)
+            return row, X0 + long - short, X0 + long - 1
+
+        # Блок-схема. Блоки и стрелки одни и те же, расставлены по-разному: в широком кадре — в ряд,
+        # в вертикальном — столбиком (там обратная стрелка сама обходит блоки слева).
+        action = {"id": "cut", "kind": "op", "text": "от длинной\nотрежь короткую", "size": [4.75, 1.125]}
+        if portrait:
+            shapes = {"start": {"id": "start", "kind": "start", "text": "начало", "at": [0, 0]},
+                      "q": {"id": "q", "kind": "if", "text": "равны?", "at": [0, 1.55]},
+                      "end": {"id": "end", "kind": "end", "text": "конец", "at": [3.9, 1.55]},
+                      "cut": dict(action, at=[0, 3.55])}
+            back = ["cut", "q"]
+        else:
+            shapes = {"start": {"id": "start", "kind": "start", "text": "начало", "at": [-4.6, 0]},
+                      "q": {"id": "q", "kind": "if", "text": "равны?", "at": [0, 0]},
+                      "end": {"id": "end", "kind": "end", "text": "конец", "at": [3.9, 0]},
+                      "cut": dict(action, at=[0, 2.0])}
+            # Обратная стрелка обходит действие слева и вливается в стрелку от «начала» перед ромбом.
+            back = {"from": "cut", "to": "q", "out": "left", "in": "left", "via": [[-2.7, 2.0], [-2.7, 0]]}
+        arrows = [["start", "q"], ["q", "end", "да"], ["q", "cut", "нет"], back]
+
+        def ends(arrow):
+            return (arrow["from"], arrow["to"]) if isinstance(arrow, dict) else (arrow[0], arrow[1])
+
+        def chart(names, loop=True, **more):
+            """Схема из блоков names: она растёт вслед за словами. loop — нарисована ли обратная стрелка."""
+            links = [arrow for arrow in arrows if all(name in names for name in ends(arrow))
+                     and (loop or arrow is not back)]
+            entry = {"id": "f", "at": list(spot["flow"]), "nodes": [shapes[name] for name in names], "links": links}
+            return {"flow": [dict(entry, **more)]}
+
+        def step(path, speed=4):
+            return {"flow": [{"id": "f", "walk": path, "speed": speed, "pause": 0.3}]}
+
+        if cls.PAIR != (6, 4):
+            raise RuntimeError("длины досок не те, что в репликах")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        low, top = cls.PAIR
+        cells = [[X0 + k, LOW, log if k < low else air] for k in range(9)]
+        cells += [[X0 + k, TOP, log if k < top else air] for k in range(9)]
+        scene["pair"], scene["trace"] = [low, top], [f"{low} и {top}"]
+        stands = [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(cls.KIR_X)]
+        tim.act([{"setup": {"teleport": stands}}, {"wait": 0.3}, {"setup": dict({"set": cells}, **labels())},
+                 {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": -1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        S.note("старт: доски по карте", list(lengths()))
+        if lengths() != cls.PAIR:
+            raise RuntimeError(f"доски {lengths()}, а нужны {cls.PAIR}")
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Алгоритм словами Кир помнит: три строки стоят над площадкой. А теперь — рисунком.
+        listing = {"code": [{"id": "p", "at": list(spot["code"]), "lang": "plain", "scale": 1, "cols": 26,
+                             "lines": cls.PROGRAM, "line": 0}]}
+        key = "k01"
+        speak(key, [(at_phrase(S, key, "словами", -0.2), lambda: act(listing))])
+        key = "t01"
+
+        def first_block():
+            """Листинг уходит, на его месте встаёт первый блок схемы."""
+            act(dict({"code": False}, **chart(["start"], active="start", grow=0.3)))
+            marked("схема")
+
+        speak(key, [(at_phrase(S, key, "свой блок", -0.2), first_block)])
+
+        # 2. Овал, ромб, прямоугольник: блоки встают по словам рассказчицы.
+        key = "n01"
+        oval_at = 0.2
+        romb_at = max(oval_at + 1.2, at_phrase(S, key, "Ромб", -0.1))
+        exits_at = max(romb_at + 1.0, at_phrase(S, key, "два выхода", -0.1))
+        box_at = max(exits_at + 1.0, at_phrase(S, key, "Прямоугольник", -0.1))
+        speak(key, [(oval_at, lambda: act(chart(["start", "end"], active="end"))),
+                    (romb_at, lambda: act(chart(["start", "end", "q"], active="q"))),
+                    (exits_at, lambda: act(calc("два выхода: «да» и «нет»"))),
+                    (box_at - 0.35, lambda: act(calc(""))),
+                    (box_at, lambda: act(chart(["start", "end", "q", "cut"], loop=False, active="cut")))],
+              pause=0.3)
+        key = "k02"
+        speak(key, [(0.1, lambda: act(chart(["start", "end", "q", "cut"], active="")))], pause=0.2)
+        S.say(tim, "t02", pause=0.3)
+
+        # 3. Идём по стрелкам: огонёк шага доходит до ромба, доски сравниваются и режутся, пока не равны.
+        marked("идём")
+        key = "n02"
+
+        def compared(want_equal):
+            """Ромб: длины досок — с карты тайлов; сравнение — в облачке Тима."""
+            found = lengths()
+            if list(found) != scene["pair"] or (found[0] == found[1]) != want_equal:
+                raise RuntimeError(f"доски {found}, по шагам {scene['pair']}")
+            text = f"{found[0]} и {found[1]} — равны!" if want_equal else f"{found[0]} и {found[1]} — не равны"
+            think(text, flow=[{"id": "f", "active": "q"}])
+
+        def cut():
+            """Стрелка «нет»: кусок на конце длинной доски краснеет и отрезается; огонёк возвращается к ромбу."""
+            row, first, last = piece()
+            red = {"id": "piece", "rect": [first, row, last, row], "t": 0.5, "to": 1.0, "sec": 0.3, "pulse": True}
+            low, top = scene["pair"]
+            scene["pair"] = [low - top, top] if row == LOW else [low, top - low]
+            scene["trace"].append(f"{scene['pair'][0]} и {scene['pair'][1]}")
+            gone = {"set": [[x, row, air] for x in range(first, last + 1)], "glow": False}
+            gone.update(labels())
+            gone.update(step(["cut", "q"], speed=8))
+            gone.update(calc(""))
+            tim.act([{"setup": dict(step(["q", "cut"]), glow=[red]), "dur": 0}, {"wait": 0.7},
+                     {"setup": gone, "dur": 0}])
+
+        def done():
+            """Стрелка «да»: огонёк уходит в «конец». Облачко убрано — через секунду кадр превью."""
+            act(dict(step(["q", "end"]), **calc("")))
+            tim.act([{"wait": 0.6}])
+            marked("готово")
+
+        speak(key, [(0.2, lambda: act(step(["start", "q"]))),
+                    (at_phrase(S, key, "Шесть и четыре", -0.1), lambda: compared(False)),
+                    (at_phrase(S, key, "Нет — режем", -0.1), cut),
+                    (at_phrase(S, key, "Два и четыре", -0.1), lambda: compared(False)),
+                    (at_phrase(S, key, "Опять нет", -0.1), cut),
+                    (at_phrase(S, key, "Два и два", -0.1), lambda: compared(True)),
+                    (at_phrase(S, key, "Да — конец", -0.1), done)], pause=1.2)
+        S.note("доски по карте", list(lengths()), "по шагам", " → ".join(scene["trace"]))
+        if lengths() != (2, 2) or scene["trace"] != ["6 и 4", "2 и 4", "2 и 2"]:
+            raise RuntimeError(f"доски {lengths()}, шаги {scene['trace']}")
+        S.say(tim, "k03", pause=0.3)
+
+        # 4. Круг из стрелок — повторение: на схеме его видно сразу.
+        marked("петля")
+        key = "n03"
+        speak(key, [(0.2, lambda: act(dict(step(["q", "cut", "q", "cut", "q"], speed=6),
+                                           **calc("круг из стрелок — повторение")))),
+                    (at_phrase(S, key, "А в тексте", -0.4), lambda: act(calc(""))),
+                    (at_phrase(S, key, "А в тексте", 0.0), lambda: act(calc("в тексте: «повтори, пока не равны»"))),
+                    (S.dur[key] - 0.1, lambda: act(calc("")))], pause=0.3)
+
+        # 5. Настоящая развилка игры: датчик «день». Днём луч проходит — лампа горит; ночью — нет.
+        marked("датчик")
+        key = "n04"
+        lamp, sensor = (LAMP, LOW), (SEN, LOW)
+        small = {"id": "s", "at": list(spot["small"]),
+                 "nodes": [{"id": "q", "kind": "if", "text": "день?", "at": [0, 0]},
+                           {"id": "on", "kind": "io", "text": "лампа горит", "at": [4.3, 0]},
+                           {"id": "off", "kind": "io", "text": "темно", "at": [0, 2.1]}],
+                 "links": [["q", "on", "да"], ["q", "off", "нет"]]}
+        # Подписи: датчик — над собой (под полом он лёг бы на подпись лампы), лампа — под полом.
+        names = [{"at": [SEN + 0.5, LOW - 0.4], "text": "датчик дня", "color": sky},
+                 {"at": [LAMP + 0.5, 42.75], "text": "лампа", "color": gold}]
+
+        def stand():
+            """Схема алгоритма уходит; у досок встают огонёк, датчик и лампа, над ними — малая схема."""
+            tim.act([{"setup": {"flow": [{"id": "f", "remove": True}, dict(small, grow=0.4)], "tags": names,
+                                "build": [[EMB, LOW, "Ember", 0, GREEN], [SEN, LOW, "Sensor", 0],
+                                          [LAMP, LOW, "SignalLamp"]]}, "dur": 0},
+                     {"setup": {"machine_set": [[EMB, LOW, {"coal": 8}]]}, "dur": 0}, {"wait": 0.5}])
+
+        def day():
+            """Днём датчик пропускает луч: огонёк схемы идёт по стрелке «да»."""
+            ack = tim.act([{"wait": 0.05}])
+            S.note("день: датчик и лампа", lit(ack, sensor), lit(ack, lamp))
+            if not (lit(ack, sensor) and lit(ack, lamp)):
+                raise RuntimeError("днём лампа за датчиком «день» не горит")
+            act(dict({"flow": [{"id": "s", "walk": ["q", "on"], "speed": 4, "pause": 0.3}]}, **calc("")))
+            tim.act([{"wait": 0.7}])
+            marked("день")                         # кадр превью: малая схема, огонёк на «лампа горит»
+
+        def night():
+            """Темнеет; как только лампа погасла — огонёк схемы идёт по стрелке «нет»."""
+            dusk = dict({"time_lapse": {"to": 0.72, "sec": cls.DUSK}}, **calc("темнеет — что скажет ромб?"))
+            ack = tim.act([{"setup": dusk, "dur": 0}, {"wait": 0.1}])
+            first = ack["end_frame"]
+            # Предел — с запасом: на репетиции кадры идут вдвое быстрее игрового времени.
+            while lit(ack, lamp) and (ack["end_frame"] - first) / 30.0 < cls.DUSK * 3.0 + 6.0:
+                ack = tim.act([{"wait": 0.1}])
+            S.note("ночь: лампа погасла через", round((ack["end_frame"] - first) / 30.0, 1),
+                   "датчик и лампа", lit(ack, sensor), lit(ack, lamp))
+            if lit(ack, sensor) or lit(ack, lamp):
+                raise RuntimeError("ночью лампа за датчиком «день» горит")
+            act(dict({"flow": [{"id": "s", "walk": ["q", "off"], "speed": 4, "pause": 0.3}]}, **calc("")))
+
+        speak(key, [(0.2, stand),
+                    (at_phrase(S, key, "настоящий ромб", -0.1), lambda: act(calc("датчик — это ромб"))),
+                    (at_phrase(S, key, "днём он", -0.1), day),
+                    (at_phrase(S, key, "А ночью", -2.0), night)], pause=0.3)
+        S.say(tim, "k04", pause=0.4)
+
+        # 6. Вывод.
+        marked("вывод")
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i23"] = I23
