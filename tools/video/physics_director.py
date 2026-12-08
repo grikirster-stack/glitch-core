@@ -13,7 +13,8 @@ physics_edit.py. Папку серии называет поле SERIES у кл�
 После дубля и после репетиции режиссёр читает журналы игры (tim.log и kira.log в рабочей папке серии).
 Есть в них ошибки скриптов — дубль не засчитан: игра с такими ошибками идёт дальше, но часть её не работает.
 Так бывает после слияния main с новым классом (class_name), пока не выполнен импорт:
-godot --headless --path . --import. Ключ --allow-script-errors снимает запрет.
+godot --headless --path . --import. Ключ --allow-script-errors снимает запрет. Чтобы импорт шёл секунды,
+режиссёр кладёт в videos/ пустой .gdignore: кадры монтажа Godot не разбирает.
 """
 import argparse
 import json
@@ -224,6 +225,7 @@ def main():
     a = ap.parse_args()
     if a.take is None:
         a.take = "a1_portrait" if a.portrait else "a1"
+    ENV.hide_videos_from_godot()
     if a.episode == "recon":
         base = ROOT / ".work" / "physics" / "run" / "recon"
         tim, kir = launch(base)
