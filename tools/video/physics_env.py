@@ -79,6 +79,17 @@ def work_dir(key):
     return ROOT / ".work" / series(key) / "run" / key
 
 
+def hide_videos_from_godot():
+    """В videos/ лежат десятки тысяч кадров монтажа. Пустой .gdignore говорит Godot их не импортировать:
+    импорт проекта (godot --headless --path . --import) идёт секунды, а не десятки минут. Папка videos/
+    в репозиторий не входит, поэтому файл кладёт съёмка."""
+    folder = ROOT / "videos"
+    folder.mkdir(exist_ok=True)
+    marker = folder / ".gdignore"
+    if not marker.exists():
+        marker.write_text("", encoding="utf-8")
+
+
 def duration(path):
     import subprocess
     out = subprocess.run([str(FFPROBE), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
