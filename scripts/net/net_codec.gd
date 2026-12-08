@@ -79,6 +79,9 @@ const HELLO_MAX: int = 512      ## рукопожатие длиннее — м�
 const WELCOME_MAX: int = 65536
 
 ## Биты клавиш пакета ввода (§ 4.2.3). Дописывать только в конец.
+## V (бит 10) свободна: раньше — укрытие в вентиляции (#705). Клиент её не шлёт
+## (Player.net_input_sample), хост не читает; место в маске и счётчик в PRESS_KEYS
+## остаются — раскладка ввода PROTO 78 прежняя.
 ## X — явный забор своей машины (#309). Индекс 12: длина INPUT не растёт (маска u32).
 ## Номер бита — индекс в KEY_BITS. Прежние 12–14 (ЛКМ, ПКМ, окно) сдвинуты на 13–15:
 ## отдельный бит 15 для X совпал бы с ЛКМ.
@@ -92,16 +95,16 @@ const BIT_WINDOW: int = 15      ## у клиента открыто окно (и
 const KEY_BITS_HI: Array = [KEY_F]
 const KEY_BITS_HI_FROM: int = 16
 
-## Флаги игрока в STATE.
+## Флаги игрока в STATE. Бит 2 (значение 4) свободен: раньше — «в укрытии» (#705);
+## хост его не ставит, клиент не читает.
 const PF_FACING_LEFT: int = 1
 const PF_ON_GROUND: int = 2
-const PF_HIDING: int = 4
 const PF_DEAD: int = 8
 const PF_SPRINT: int = 16
 const PF_STUN: int = 32
 const PF_HIT: int = 64
 const PF_ROLLCALL: int = 128
-## Второй байт флагов игрока в STATE (первый занят целиком): элитры.
+## Второй байт флагов игрока в STATE (в первом свободен только бит 2): элитры.
 const PF2_GLIDE: int = 1        ## крылья раскрыты — герой планирует
 const PF2_ELYTRA: int = 2       ## элитры в рюкзаке — сложены за спиной
 const PF2_BOOST: int = 4        ## летит на фейерверке — за спиной след искр
@@ -112,8 +115,7 @@ const PF2_TIRED: int = 16       ## устал: зевает, глазки сли
 const PF2_PICK_SHIFT: int = 5
 const PF2_PICK_MASK: int = 96
 
-## Флаги OWN.
-const OF_HIDING: int = 1
+## Флаги OWN. Бит 0 (значение 1) свободен: раньше — «в укрытии» (#705).
 const OF_DEAD: int = 2
 const OF_STUN: int = 4
 const OF_INVULN: int = 8
@@ -538,9 +540,11 @@ static func _get_item(b: PackedByteArray, o: int) -> Dictionary:
 
 
 # ------------------------------------------------------------------ СВОЙ ГЕРОЙ (OWN)
-## hp u8 (доля) · флаги u8 (OF_*) · hide_timer u8 (×40) · emp_cd u8 (×20) · seq_ack u16 ·
+## hp u8 (доля) · флаги u8 (OF_*) · запас u8 · emp_cd u8 (×20) · seq_ack u16 ·
 ## отдых u8 (усталость 0..100 в 7 битах, REST_BED — на лежанке)
 ## [+ поправка позиции 2×u16, если OF_CORRECTION]. 7 или 11 Б.
+## Запас — бывший таймер укрытия в вентиляции (#705): хост пишет 0, клиент байт не
+## читает. Место осталось, чтобы раскладка PROTO 78 не менялась.
 
 static func encode_own(d: Dictionary) -> PackedByteArray:
 	var flags: int = int(d.get("flags", 0)) & 0xFF & ~OF_CORRECTION
@@ -551,7 +555,7 @@ static func encode_own(d: Dictionary) -> PackedByteArray:
 	out.resize(OWN_BYTES + (4 if has_corr else 0))
 	out.encode_u8(0, frac_u8(float(d.get("hp", 1.0))))
 	out.encode_u8(1, flags)
-	out.encode_u8(2, clampi(roundi(float(d.get("hide_timer", 0.0)) * 40.0), 0, 255))
+	out.encode_u8(2, int(d.get("spare", 0)) & 0xFF)
 	out.encode_u8(3, clampi(roundi(float(d.get("emp_cd", 0.0)) * 20.0), 0, 255))
 	out.encode_u16(4, int(d.get("seq_ack", 0)) & 0xFFFF)
 	var rest: int = clampi(roundi(float(d.get("fatigue", 0.0))), 0, 100)
@@ -575,7 +579,6 @@ static func decode_own(b: PackedByteArray) -> Dictionary:
 	var d: Dictionary = {
 		"hp": u8_frac(b.decode_u8(0)),
 		"flags": flags & ~OF_CORRECTION,
-		"hide_timer": b.decode_u8(2) / 40.0,
 		"emp_cd": b.decode_u8(3) / 20.0,
 		"seq_ack": b.decode_u16(4),
 		"fatigue": float(b.decode_u8(6) & 0x7F),
@@ -589,7 +592,7 @@ static func decode_own(b: PackedByteArray) -> Dictionary:
 # ------------------------------------------------------------------ ВВОД КЛИЕНТА (26 Б)
 ## seq u16 · клавиши u32 (KEY_BITS 0–12, BIT_LMB 13, BIT_RMB 14, BIT_WINDOW 15, KEY_BITS_HI
 ## с 16: F) · мышь 2×u16 ·
-## слот u8 · счётчики нажатий E/Q/V/G по 4 бита (u16) · позиция 2×f32 ·
+## слот u8 · счётчики нажатий E/Q/V/G по 4 бита (u16; V свободна) · позиция 2×f32 ·
 ## скорость 2×s16 · флаги u8 (1 — facing_left, 2 — on_ground).
 
 static func encode_input(d: Dictionary) -> PackedByteArray:
@@ -1053,7 +1056,9 @@ static func schema_sample() -> PackedByteArray:
 				"state": 2, "facing_left": true, "frozen": true, "stunned": false, "hp": 0.76,
 				"stun": 1.5, "flags": 5}],
 				[{"id": 300, "pos": Vector2(10.0, 20.0), "vel": Vector2(48, -96)}]),
-		encode_own({"hp": 0.9, "flags": OF_HIDING, "hide_timer": 2.5, "emp_cd": 4.0, "seq_ack": 999,
+		# Свободный бит 0 флагов и байт запаса в образце заполнены, как при укрытии: байты
+		# образца прежние — прежний и хэш схемы PROTO 78. Текст уведомления ниже — тоже.
+		encode_own({"hp": 0.9, "flags": 1, "spare": 100, "emp_cd": 4.0, "seq_ack": 999,
 				"correction": Vector2(100.0, 200.0)}),
 		encode_input({"seq": 65535, "keys": 0x5005, "mouse": Vector2(321.0, 654.0), "slot": 3,
 				"presses": 0x4321, "pos": Vector2(5000.5, 1400.25), "vel": Vector2(-248, 520), "flags": 3}),
@@ -1150,7 +1155,8 @@ const IF_TOUCH: int = 64
 const IF_HOTBAR6: int = 128
 ## Эпоха поправки в флагах OWN (биты 5–6).
 const OF_EPOCH_SHIFT: int = 5
-## Счётчики нажатий пакета ввода по порядку (presses_get i): E, Q, V, G.
+## Счётчики нажатий пакета ввода по порядку (presses_get i): E, Q, V, G. Счётчик V
+## свободен (см. KEY_BITS).
 const PRESS_KEYS: Array = [KEY_E, KEY_Q, KEY_V, KEY_G]
 
 

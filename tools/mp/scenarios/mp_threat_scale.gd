@@ -9,7 +9,7 @@ extends "res://tools/mp/scenarios/mp_threat_base.gd"
 ## Вживую: клиенты входят по одному — N = 1, 2, 3, 4 героев на связи; директор
 ## начинает ночь — бюджет × (1 + 0.5·(N − 1)), N ночи запомнен, пауза до следующего
 ## фантома — интервал_N. Вчетвером: спавн — у героя с наименьшим числом
-## преследователей (ничья — дальний от базы, спрятавшийся — не в счёт); чёрный ящик в
+## преследователей (ничья — дальний от базы); чёрный ящик в
 ## инвентаре товарища вскрыт хостом; шлюз открывается товарищу, а не только хосту.
 
 const EPS: float = 0.0001
@@ -148,13 +148,6 @@ func _spawn_side() -> void:
 	ok("ничья по преследователям — дальний от базы (клиент 2)", Threat.spawn_hero() == hs[2]
 			and Threat.pursuers_of(hs[0]) == Threat.pursuers_of(hs[2]))
 	ok("точка спавна — у этого героя", Threat.spawn_anchor() == (hs[2] as Player).global_position)
-	hs[2].hiding = true
-	hs[2].hide_timer = 30.0
-	var nxt: Node2D = Threat.spawn_hero()
-	ok("спрятавшийся — не в счёт: другой герой с наименьшим числом преследователей",
-			nxt != hs[2] and nxt != null and Threat.pursuers_of(nxt) == 1, str(nxt.get("nick") if nxt != null else ""))
-	hs[2].hiding = false
-	hs[2].hide_timer = 0.0
 	clear_phantoms()
 
 

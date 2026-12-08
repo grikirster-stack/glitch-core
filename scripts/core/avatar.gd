@@ -13,7 +13,7 @@ extends RefCounted
 ## facing = -1 каждая отражается относительно оси героя x = 0). Её зовёт
 ## Player.body_layout() — героя, превью меню и двойника рисует одна раскладка.
 ## Раскладка зависит от look: шлем, аксессуар и ранец меняют геометрию.
-## state — {"hiding": bool, "flash": 0..1 (покраснение после урона),
+## state — {"flash": 0..1 (покраснение после урона),
 ##          "breath": фаза (мерцание фонаря/антенны),
 ##          "impostor": bool (двойник: визор цвета опасности, фонарь погашен),
 ##          "lit": bool (визор двойника вспыхнул), "tint": Color, "tint_k": 0..1
@@ -457,7 +457,6 @@ static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictiona
 	if lay.has("cat"):
 		_draw_cat(canvas, lay, look, state)
 		return
-	var hiding: bool = state.get("hiding", false)
 	var flash: float = state.get("flash", 0.0)
 	var breath: float = state.get("breath", 0.0)
 	var impostor: bool = state.get("impostor", false)
@@ -474,11 +473,6 @@ static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictiona
 		pc = pc.lerp(tint, tint_k)
 		c2 = c2.lerp(tint, tint_k * 0.6)
 		c2d = c2d.lerp(tint, tint_k * 0.6)
-	if hiding:
-		pc = pc.darkened(0.45)
-		c2 = c2.darkened(0.45)
-		c2d = c2d.darkened(0.45)
-		vis = vis.darkened(0.45)
 	# Покраснение после урона: ткань теплеет, контур краснеет.
 	if flash > 0.0:
 		pc = pc.lerp(HURT, flash * 0.85)
@@ -518,7 +512,7 @@ static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictiona
 	canvas.draw_rect(Rect2(t.position.x, t.position.y, t.size.x, 1.0), pc.lightened(0.2))
 	canvas.draw_rect(Rect2(t.position.x, t.end.y - 2.0, t.size.x, 2.0), c2d)
 	canvas.draw_rect(lay["chest"], c2)
-	canvas.draw_rect(lay["chest_led"], LED if not hiding else LED.darkened(0.5))
+	canvas.draw_rect(lay["chest_led"], LED)
 	# Передняя нога.
 	canvas.draw_rect(lay["leg_front"], pc)
 	canvas.draw_rect(lay["boot_front"], boot)
@@ -540,11 +534,9 @@ static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictiona
 		var lit: bool = state.get("lit", true)
 		vis = DANGER.lightened(0.15) if lit else DANGER.darkened(0.45)
 		vtop = DANGER.lightened(0.45) if lit else DANGER.darkened(0.3)
-	elif hiding:
-		vtop = vtop.darkened(0.45)
 	canvas.draw_rect(lay["visor"], vis)
 	canvas.draw_rect(lay["visor_top"], vtop)
-	canvas.draw_rect(lay["visor_glint"], VISOR_HI if not hiding else VISOR_HI.darkened(0.45))
+	canvas.draw_rect(lay["visor_glint"], VISOR_HI)
 	# Рука поверх корпуса, перчатка — тканью.
 	canvas.draw_rect(lay["arm"], pd)
 	canvas.draw_rect(lay["glove"], c2d)
@@ -554,22 +546,18 @@ static func draw(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictiona
 	if ant != null:
 		canvas.draw_rect(ant, c2d)
 		var tip: Rect2 = lay["antenna_tip"]
-		canvas.draw_rect(tip, LAMP_OFF if impostor or hiding else ANT_TIP.lerp(Color.WHITE, pulse * 0.3))
-		if not impostor and not hiding:
+		canvas.draw_rect(tip, LAMP_OFF if impostor else ANT_TIP.lerp(Color.WHITE, pulse * 0.3))
+		if not impostor:
 			canvas.draw_rect(tip.grow(1.0), Color(ANT_TIP, 0.18 + 0.22 * pulse))
 	for k in LAMPS:
 		var l: Variant = lay.get(k)
 		if l == null:
 			continue
-		if impostor or hiding:
+		if impostor:
 			canvas.draw_rect(l, LAMP_OFF)
 		else:
 			canvas.draw_rect(l, LAMP)
 			canvas.draw_rect((l as Rect2).grow(1.0), Color(LAMP, 0.16 + 0.12 * pulse))
-
-	if hiding:
-		# Укрытие: квадратная рамка вокруг героя.
-		canvas.draw_rect(Rect2(-13.0, -15.0, 26.0, 28.0), Color(0.4, 0.9, 1.0, 0.5), false, 1.0)
 
 
 # ------------------------------------------------------------------ РАСКЛАДКА КОТИКА
@@ -734,7 +722,6 @@ static func _mirror_all(rs: Array, f: int) -> Array:
 ## Узор окраса (пятна, полоски, «фрак», сиамские кончики) кладётся от частей
 ## раскладки — у присевшего котика пятна едут вместе с телом.
 static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dictionary) -> void:
-	var hiding: bool = state.get("hiding", false)
 	var flash: float = state.get("flash", 0.0)
 	var impostor: bool = state.get("impostor", false)
 	var tint_k: float = state.get("tint_k", 0.0)
@@ -752,11 +739,6 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		base = base.lerp(tint, tint_k)
 		p1 = p1.lerp(tint, tint_k * 0.6)
 		p2 = p2.lerp(tint, tint_k * 0.6)
-	if hiding:
-		base = base.darkened(0.45)
-		p1 = p1.darkened(0.45)
-		p2 = p2.darkened(0.45)
-		iris = iris.darkened(0.45)
 	if flash > 0.0:
 		base = base.lerp(HURT, flash * 0.6)
 		out = out.lerp(HURT_LINE, flash)
@@ -848,7 +830,7 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 	# Усики-антенны.
 	if lay.has("antenna"):
 		_part(canvas, lay["antenna"], p1 if pat == "stripes" else base.darkened(0.25), out)
-		var tip_c: Color = CAT_ANT_TIP if not impostor and not hiding else LAMP_OFF
+		var tip_c: Color = CAT_ANT_TIP if not impostor else LAMP_OFF
 		_part(canvas, [lay["antenna_tip"], lay["antenna_tip2"]], tip_c, out)
 	# Голова — скруглённый квадрат: крест из двух прямоугольников.
 	_part(canvas, [lay["head_v"], lay["head_h"], lay["snout"]], base, out)
@@ -880,7 +862,7 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		canvas.draw_rect(ir, iris)
 		var gl: Rect2 = Rect2(e.position.x, e.position.y, 1.0, 1.0) if f > 0 \
 				else Rect2(e.end.x - 1.0, e.position.y, 1.0, 1.0)
-		canvas.draw_rect(gl, Color.WHITE if not hiding else Color(0.6, 0.6, 0.6))
+		canvas.draw_rect(gl, Color.WHITE)
 	canvas.draw_rect(lay["nose"], CAT_PINK)
 	canvas.draw_rect(lay["mouth"], out)
 	# Одёжка. Под шапкой биома своя шапочка, бантик и очки не видны (шарфик — на шее).
@@ -904,8 +886,6 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 	# Лапка вперёд (копает, чинит) — поверх тела.
 	if lay.get("arm_over", false):
 		_cat_arm(canvas, lay, pat, base, p1, out, f, mittens)
-	if hiding:
-		canvas.draw_rect(Rect2(-13.0, -21.0, 26.0, 34.0), Color(0.4, 0.9, 1.0, 0.5), false, 1.0)
 
 
 ## Ближняя лапка одним силуэтом с подушечкой; розовое пятнышко — снизу спереди.

@@ -88,8 +88,6 @@ func _draw() -> void:
 ## раскладка — body_layout() до V4 (MenuTest.Legacy.layout).
 func _old_draw() -> void:
 	var body_col: Color = Color(0.86, 0.22, 0.24)
-	if hiding:
-		body_col = body_col.darkened(0.45)
 	var flash: float = _hit_flash / HIT_FLASH
 	if flash > 0.0:
 		body_col = body_col.lerp(Color(1.0, 0.74, 0.64), flash * 0.85)
@@ -111,8 +109,6 @@ func _old_draw() -> void:
 	draw_circle(lay["light"], 1.6, Color(1.0, 0.35, 0.3, 0.5 + blink * 0.5))
 	if flash > 0.0:
 		draw_rect(r, Color(1.0, 0.35, 0.32, flash * 0.8), false, 1.5)
-	if hiding:
-		draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, Color(0.4, 0.9, 1.0, 0.5), 1.5)
 	_draw_mining_fx(Vector2(0.0, -6.0))
 """
 
@@ -146,12 +142,10 @@ class Legacy:
 
 
 	## xf — преобразование холста, под которым рисуем (лист с увеличением).
-	static func draw(c: CanvasItem, lay: Dictionary, hiding: bool, flash: float, breath: float,
+	static func draw(c: CanvasItem, lay: Dictionary, flash: float, breath: float,
 			xf: Transform2D = Transform2D.IDENTITY) -> void:
 		var size: Vector2 = Vector2(12.0, 22.0)
 		var body_col: Color = Color(0.86, 0.22, 0.24)
-		if hiding:
-			body_col = body_col.darkened(0.45)
 		if flash > 0.0:
 			body_col = body_col.lerp(Color(1.0, 0.74, 0.64), flash * 0.85)
 		var r: Rect2 = lay["body"]
@@ -171,8 +165,6 @@ class Legacy:
 		c.draw_circle(lay["light"], 1.6, Color(1.0, 0.35, 0.3, 0.5 + blink * 0.5))
 		if flash > 0.0:
 			c.draw_rect(r, Color(1.0, 0.35, 0.32, flash * 0.8), false, 1.5)
-		if hiding:
-			c.draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, Color(0.4, 0.9, 1.0, 0.5), 1.5)
 
 
 ## Лист картинок: герои (до V4 — Legacy, после — Avatar.draw) и подписи.
@@ -201,8 +193,7 @@ class Sheet extends Node2D:
 			draw_set_transform_matrix(xf)
 			var st: Dictionary = it["state"]
 			if it.get("legacy", false):
-				Legacy.draw(self, it["lay"], st.get("hiding", false), st.get("flash", 0.0),
-						st.get("breath", 0.0), xf)
+				Legacy.draw(self, it["lay"], st.get("flash", 0.0), st.get("breath", 0.0), xf)
 			else:
 				Avatar.draw(self, it["lay"], it["look"], st)
 			if it.has("pick"):
@@ -1697,16 +1688,15 @@ func _save_shot() -> void:
 
 
 ## Позы листа героя: подпись, фаза шага, доля скорости, дыхание, прыжок, работа,
-## укрытие, урон.
+## урон.
 const SHEET_POSES: Array = [
-	["стоит", 0.0, 0.0, 0.3, false, false, false, 0.0],
-	["шаг 1", 1.3, 1.0, 0.0, false, false, false, 0.0],
-	["шаг 2", 2.9, 1.0, 0.0, false, false, false, 0.0],
-	["шаг 3", 4.4, 1.0, 0.0, false, false, false, 0.0],
-	["прыжок", 0.0, 0.6, 0.0, true, false, false, 0.0],
-	["копка", 0.0, 0.0, 0.0, false, true, false, 0.0],
-	["укрытие", 0.0, 0.0, 0.3, false, false, true, 0.0],
-	["урон", 0.0, 0.0, 0.3, false, false, false, 0.8],
+	["стоит", 0.0, 0.0, 0.3, false, false, 0.0],
+	["шаг 1", 1.3, 1.0, 0.0, false, false, 0.0],
+	["шаг 2", 2.9, 1.0, 0.0, false, false, 0.0],
+	["шаг 3", 4.4, 1.0, 0.0, false, false, 0.0],
+	["прыжок", 0.0, 0.6, 0.0, true, false, 0.0],
+	["копка", 0.0, 0.0, 0.0, false, true, 0.0],
+	["урон", 0.0, 0.0, 0.3, false, false, 0.8],
 ]
 
 
@@ -1747,7 +1737,7 @@ func _sheet_facing() -> Dictionary:
 					lay = Avatar.layout(0, facing, p[1], p[3], p[2], p[4], p[5])
 				var it: Dictionary = {"pos": Vector2(x0 + cw * c + cw * 0.5, y + 130.0), "scale": sc,
 						"lay": lay, "look": 0, "legacy": legacy,
-						"state": {"breath": p[3], "hiding": p[6], "flash": p[7]}}
+						"state": {"breath": p[3], "flash": p[6]}}
 				if p[5]:
 					it["pick"] = Vector2(0.0, -6.0) if legacy else (lay["glove"] as Rect2).get_center()
 					it["cell"] = Vector2(22.0 * facing, 8.0)
@@ -1791,7 +1781,6 @@ func _sheet_variants() -> Dictionary:
 	row2.append(["", dl, -1, {"impostor": true, "lit": true}, "двойник"])
 	row2.append(["", dl, -1, {"impostor": true, "lit": false, "tint": Color(0.6, 0.85, 1.0),
 			"tint_k": 0.55}, "оглушён"])
-	row2.append(["", dl, 1, {"hiding": true}, "в укрытии"])
 	rows.append([["Рюкзак / баллоны — 4", "Двойник — тем же Avatar с видом героя"], row2])
 	var row3: Array = []
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()

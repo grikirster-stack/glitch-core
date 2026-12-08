@@ -60,7 +60,7 @@ func wait_until(cond: Callable, timeout: float) -> bool:
 	return bool(cond.call())
 
 
-## Игровые часы, с — по физическим кадрам (игрок, фантомы, укрытие).
+## Игровые часы, с — по физическим кадрам (игрок, фантомы).
 ## Замеры длительности в сценариях — по ним, а не по Time.get_ticks_msec().
 func now() -> float:
 	return runner.sim_time
