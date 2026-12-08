@@ -37,7 +37,7 @@ func run() -> void:
 	finish()
 
 
-## После 15 с первый тап по прыжку прыгает. Пустой тап только возвращает контролы.
+## После 15 с первый тап по прыжку прыгает, а палец на мире — обычный палец на мире.
 func _idle_jump() -> void:
 	_lift_all()
 	await wait(0.2)
@@ -55,12 +55,15 @@ func _idle_jump() -> void:
 			"dy %.1f" % (y0 - player.global_position.y))
 	await wait_until(func() -> bool: return player.on_ground, 2.0)
 	await wait(TouchControls.AUTO_HIDE_SEC + 0.8)
-	_tap(4, Vector2(8, 8))
-	await wait(0.15)
-	ok("тап мимо кнопок после 15 с только возвращает",
-			tc.controls_shown() and not tc.held("jump")
-			and not player.touch_input.has("mouse_buttons"),
-			"hidden %s" % tc.controls_hidden)
+	# Небо над героем: палец на мире, но копать там нечего.
+	var sky: Vector2 = get_viewport().get_canvas_transform() * (player.global_position + Vector2(0.0, -96.0))
+	_touch(4, sky, true)
+	await get_tree().process_frame
+	ok("палец на мире после 15 с возвращает контролы и сам не пропадает",
+			tc.controls_shown() and not tc.held("jump") and tc._world_finger == 4,
+			"hidden %s, палец мира %d" % [tc.controls_hidden, tc._world_finger])
+	_touch(4, sky, false)
+	await wait(0.3)
 
 
 ## Удержание показывает клетку и стрелку и не тратит камень. Отпуск ставит один раз.
@@ -265,6 +268,20 @@ func _finger_craft() -> void:
 			player.inv.count_of(IDs.I.GLASS) == 1
 			and player.inv.count_of(IDs.I.SAND) == 0,
 			"стекло %d песок %d" % [player.inv.count_of(IDs.I.GLASS), player.inv.count_of(IDs.I.SAND)])
+	# Палец не «наводит»: после тапа «курсор» остаётся на строке рецепта. Без «осмотра» её
+	# подсказка не висит поверх соседних строк; с «осмотром» — показана. (Мышь наводит, как
+	# раньше, — сценарий craft_feedback.)
+	_panel_tap(panel._inspect_rect().get_center())   # снять «осмотр»
+	_panel_tap(panel._recipe_row_rect(vis).get_center())
+	var plain: Dictionary = panel._tip_target()
+	var over_row: bool = String(panel._hover_target().get("kind", "")) == "recipe"
+	_panel_tap(panel._inspect_rect().get_center())
+	_panel_tap(panel._recipe_row_rect(vis).get_center())
+	var inspected: String = String(panel._tip_target().get("kind", ""))
+	_panel_tap(panel._inspect_rect().get_center())
+	ok("тап по рецепту без «осмотра» подсказку не оставляет, с «осмотром» — показывает",
+			over_row and plain.is_empty() and inspected == "recipe",
+			"палец на строке %s, без осмотра %s, с осмотром «%s»" % [str(over_row), str(plain), inspected])
 	_panel_tap(panel._close_rect().get_center())
 	await wait(0.1)
 	ok("закрыть убирает панель", not panel.visible)

@@ -727,7 +727,7 @@ func _draw_page(font: Font) -> void:
 	var steps: Array = []
 	var steps_h: float = 0.0
 	for st in p.get("steps", []):
-		var text: String = String(st)
+		var text: String = HUD.device_words(String(st))
 		var h: float = minf(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, steps_w - 22.0, fs).y,
 				3.0 * font.get_height(fs))
 		steps.append([text, maxf(20.0, h) + 4.0])

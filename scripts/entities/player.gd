@@ -169,6 +169,18 @@ var touch_input: Dictionary = {}
 var _coyote: float = 0.0
 var _jump_buffer: float = 0.0
 var _jump_prev: bool = false
+## Телефон: котик сам запрыгивает на ступеньку, в которую упёрся, — как в Minecraft на
+## телефоне (docs/kids-controls.md). Ступенька — не выше клетки, над ней и над головой
+## свободно; прыжок низкий, в самый раз на клетку (AUTO_STEP_RISE, px). Выключается на
+## странице «Управление» (Profile.read_auto_step); на компьютере его нет — там пробел.
+## По сети прыгает сам владелец: позицию своего героя ведёт он, хосту знать не нужно.
+const AUTO_STEP_RISE: float = 23.0
+## Сколько клеток от героя проверяем на лаву и обрыв (_step_safe): ступенька и две за ней —
+## дальше прыжок не уносит.
+const AUTO_STEP_LAND: int = 3
+var auto_step: bool = true
+## Сколько раз котик запрыгнул на ступеньку сам (сценарии).
+var auto_steps: int = 0
 var _stun: float = 0.0
 var _hit_flash: float = 0.0
 var _shake: float = 0.0
@@ -211,6 +223,7 @@ func _ready() -> void:
 	add_child(view_zoom)   # зум из профиля — в своём _ready
 	camera.make_current()
 	z_index = 5
+	auto_step = Profile.read_auto_step()
 
 
 func _physics_process(delta: float) -> void:
@@ -377,15 +390,23 @@ func _integrate(dt: float, sprint: bool) -> void:
 		else:
 			vel.x = move_toward(vel.x, 0.0, FRICTION * dt * grip)
 
+	# Телефон: упёрся в ступеньку — котик запрыгивает сам (hop — скорость низкого прыжка).
+	# Свой прыжок (кнопка, джойстик вверх) важнее: он уже лежит в буфере и будет высоким.
+	var hop: float = 0.0
+	if _jump_buffer <= 0.0 and not skiing and not swimming and not in_lava and _step_ahead(move_dir):
+		hop = _hop_speed()
 	# Прыжок: койот-тайм (0.1 с после края) + буфер нажатия (0.12 с).
 	# Двойного прыжка нет: после прыжка _coyote обнуляется, а наземлиться
 	# можно только на твёрдом.
 	var jumped: bool = false
-	if not hiding and _stun <= 0.0 and _jump_buffer > 0.0 and (on_ground or _coyote > 0.0):
+	if not hiding and _stun <= 0.0 and (_jump_buffer > 0.0 or hop > 0.0) and (on_ground or _coyote > 0.0):
 		crouch = CROUCH_TIME
 		# С прыгучей шляпки гриба и с резины прыжок выше.
 		var spring: float = _jump_boost()
 		vel.y = JUMP_VELOCITY * WorldPack.jump() * spring
+		if hop > 0.0:
+			vel.y = -hop
+			auto_steps += 1
 		if spring > 1.0:
 			_bounce_air = true   # прыгнул с батута сам: «не ушибся» при посадке на него же ни к чему
 		# Прыжок с горки вверх на лыжах — ещё и подброс трамплина: выше, чем с места.
@@ -1730,6 +1751,66 @@ func touching_wall(dir: int) -> bool:
 		if World.is_solid_cell(World.world_to_cell(Vector2(x, global_position.y + dy))):
 			return true
 	return false
+
+
+## Ступенька на пути: герой на телефоне стоит на земле, идёт в сторону move_dir и упёрся в
+## преграду не выше клетки, над которой (и над его головой) хватает места.
+## Меряем телом героя, а не клетками: горка и полублок — тоже «твёрдые клетки», но на них
+## котик шагает сам (World.move_hero), и прыгать перед ними незачем.
+## Пока палец копает — не прыгаем: блок перед носом как раз и копают, идя на него. Палец
+## на мире — это левая кнопка (TouchControls): у клиента сети шкала копки приходит с хоста
+## с опозданием, а палец виден сразу.
+func _step_ahead(move_dir: float) -> bool:
+	if not auto_step or not uses_touch() or not on_ground or absf(move_dir) < 0.01 or hiding or _stun > 0.0:
+		return false
+	if gliding or sleeping or _liana_hold or mining_progress > 0.0 or _mouse_raw(MOUSE_BUTTON_LEFT):
+		return false
+	var at: Vector2 = global_position - SIZE * 0.5
+	var ahead: Vector2 = at + Vector2(1.0 if move_dir > 0.0 else -1.0, 0.0)
+	# Впереди свободно — идём; с подъёмом на полклетки свободно — это горка или полублок.
+	if not World.rect_solid_hero(Rect2(ahead, SIZE)) \
+			or not World.rect_solid_hero(Rect2(ahead - Vector2(0.0, World.SLOPE_STEP), SIZE)):
+		return false
+	# Прыжок поднимает на клетку: над головой — место подпрыгнуть, на ступеньке — встать в рост.
+	var up: Vector2 = Vector2(0.0, float(World.TILE) + 1.0)
+	if World.rect_solid_hero(Rect2(at - up, SIZE)) or World.rect_solid_hero(Rect2(ahead - up, SIZE)):
+		return false
+	return _step_safe(1 if move_dir > 0.0 else -1)
+
+
+## За ступенькой не опасно. Сам котик запрыгивает только туда, где приземлится на землю:
+## на ступеньке или в двух клетках за ней лава или обрыв глубже безопасного падения — стоит
+## (туда прыгают кнопкой). Прыжок несёт котика на две клетки от края ступеньки (бегом — на
+## две с половиной): узкий бортик он перелетает, а палец отпустить джойстик не успеет.
+## Без этого бортик у лавы, который на компьютере останавливает котика, на телефоне сам
+## бы в неё и подсаживал. Так же лиана над пропастью не отпускает котика сама
+## (_liana_side_safe).
+func _step_safe(dir: int) -> bool:
+	var c: Vector2i = World.world_to_cell(global_position)
+	for step in range(1, AUTO_STEP_LAND + 1):
+		if not _landing_safe(c.x + dir * step, c.y - 1):
+			return false
+	return true
+
+
+## Столбец x вниз от ряда row (ряд героя на ступеньке): раньше лавы и не дальше безопасного
+## падения есть земля или вода.
+func _landing_safe(x: int, row: int) -> bool:
+	for k in int(Balance.FALL_SAFE_TILES) + 2:
+		var t: int = World.get_tile(x, row + k)
+		if t == IDs.T.LAVA:
+			return false
+		if t == IDs.T.WATER or World.is_solid_cell(Vector2i(x, row + k)):
+			return true
+	return false
+
+
+## Скорость прыжка на ступеньку, px/с вверх: на AUTO_STEP_RISE при гравитации этого мира.
+## 0 — правила мира (слабый прыжок, тяжёлая гравитация) не дают запрыгнуть и на клетку:
+## тогда котик не скачет у ступеньки на месте.
+func _hop_speed() -> float:
+	var v: float = sqrt(2.0 * GRAVITY * WorldPack.gravity() * AUTO_STEP_RISE)
+	return v if -JUMP_VELOCITY * WorldPack.jump() >= v else 0.0
 
 
 ## Сколько твёрдых клеток подряд над полом сбоку dir (до 4): высота стенки ямы.

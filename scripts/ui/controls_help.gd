@@ -16,6 +16,11 @@ const WHEEL_ZOOM: String = "Ctrl и колесо,  +  −"
 const WHEEL_ITEMS_ALT: String = "1 … 0, Ctrl и колесо"
 const WHEEL_ZOOM_ALT: String = "Колесо мыши,  +  −"
 
+## Строка телефона про ступеньку: как есть и при настройке «Ступеньки: кнопкой».
+const STEP_KEY: String = "Ступенька на пути"
+const STEP_AUTO: String = "котик запрыгнет сам"
+const STEP_BUTTON: String = "жми «прыжок» или веди джойстик вверх"
+
 ## Компьютер: [что нажать, что будет].
 const DESK: Array = [
 	["A  D  или стрелки", "идти"],
@@ -47,6 +52,7 @@ const DESK: Array = [
 const TOUCH: Array = [
 	["Джойстик слева", "идти; вверх — прыжок, вниз — сесть"],
 	["«прыжок»", "прыгнуть; у стены держи — лезет вверх"],
+	[STEP_KEY, STEP_AUTO],
 	["«бег»", "бежать: нажал — бежит, ещё раз — идёт"],
 	["Палец на земле", "держи: копать, рубить дерево, бить тень"],
 	["Тап по сундуку, двери, котику", "открыть, поговорить — как кнопка E"],
@@ -66,10 +72,16 @@ const LEAD_TOUCH: String = "Палец на земле копает, тап по
 
 
 ## Строки справки для этого устройства. wheel_zoom — настройка «Колесо мыши: зум»: колесо
-## приближает и отдаляет, а вещи листает Ctrl и колесо.
-static func rows(touch: bool, wheel_zoom: bool = false) -> Array:
+## приближает и отдаляет, а вещи листает Ctrl и колесо. auto_step — настройка телефона
+## «Ступеньки: сам»; при «кнопкой» строка про ступеньку говорит, чем на неё запрыгнуть.
+static func rows(touch: bool, wheel_zoom: bool = false, auto_step: bool = true) -> Array:
 	if touch:
-		return TOUCH
+		if auto_step:
+			return TOUCH
+		var by_button: Array = []
+		for row in TOUCH:
+			by_button.append([row[0], STEP_BUTTON if String(row[0]) == STEP_KEY else row[1]])
+		return by_button
 	if not wheel_zoom:
 		return DESK
 	var out: Array = []

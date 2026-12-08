@@ -37,7 +37,8 @@ func run() -> void:
 	# Строка — в списке панели, не в полном DB: закрытые чертежи там не рисуются.
 	var row: Rect2 = _row_of(panel._recipes("hand"), copper)
 	await _move(row.position + Vector2(60, 12))
-	var tip: String = _joined(panel._tooltip_for(panel._hover_target()))
+	# _tip_target — то, что рисует окно: у мыши это рецепт под курсором (у пальца — только «осмотр»).
+	var tip: String = _joined(panel._tooltip_for(panel._tip_target()))
 	ok("подсказка называет вход словами и «есть/нужно»", tip.contains("Медная руда — есть 0 / нужно 2"), tip)
 	ok("подсказка называет выход и как делается", tip.contains("Медный слиток") and tip.contains("Делается лапками"), tip)
 	ok("подсказка говорит, как добыть то, чего не хватает, и не называет нехватку второй раз",

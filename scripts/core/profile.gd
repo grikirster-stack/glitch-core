@@ -318,6 +318,27 @@ static func write_wheel_zoom(on: bool, path: String = "") -> void:
 	store(cfg, path)
 
 
+## «Ступеньки» на телефоне (docs/kids-controls.md): да — котик сам запрыгивает на ступеньку
+## в клетку высотой, как в Minecraft на телефоне; нет — только кнопкой «прыжок». Поля нет — да.
+static func read_auto_step(path: String = "") -> bool:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path) != OK:
+		return true
+	var v: Variant = cfg.get_value("access", "auto_step", true)
+	return v if v is bool else true
+
+
+static func write_auto_step(on: bool, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("access", "auto_step", on)
+	store(cfg, path)
+
+
 ## «Чат по сети» (docs/chat.md), ChatRules.Mode: выключен, только готовые фразы, фразы и
 ## свой текст. Для взрослого: что ребёнок на этом устройстве видит и пишет; для игры,
 ## созданной из меню, — ещё и режим чата всей игры. Нет поля — фразы и текст с фильтром.

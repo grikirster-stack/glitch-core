@@ -109,6 +109,8 @@ var controls_button: Button
 var controls_box: VBoxContainer
 var controls_lead: Label
 var controls_wheel: Button
+## Телефон: «Ступеньки: сам / кнопкой» (Player.auto_step).
+var controls_step: Button
 var controls_scroll: ScrollContainer
 var controls_grid: GridContainer
 var control_rows: Array = []
@@ -613,6 +615,12 @@ func _build_controls(page: VBoxContainer) -> void:
 	controls_wheel.tooltip_text = "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет"
 	controls_wheel.pressed.connect(_on_wheel_pressed)
 	buttons.add_child(controls_wheel)
+	# На телефоне на этом месте — «Ступеньки»: запрыгивает ли котик на ступеньку сам.
+	controls_step = _button("")
+	controls_step.custom_minimum_size = Vector2(CTRL_BTN_W, BUTTON_H)
+	controls_step.tooltip_text = "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
+	controls_step.pressed.connect(_on_step_pressed)
+	buttons.add_child(controls_step)
 	var back_b: Button = _button("Назад")
 	back_b.custom_minimum_size = Vector2(CTRL_BTN_W, BUTTON_H)
 	back_b.pressed.connect(back)
@@ -630,12 +638,26 @@ func _on_wheel_pressed() -> void:
 	_refresh_controls()
 
 
-## Подпись кнопки колеса и строки таблицы — по устройству и по настройке колеса.
+## «Ступеньки: сам» (как в Minecraft на телефоне) или «кнопкой». Пишется в профиль; идущий
+## забег слушается сразу, строка справки про ступеньку говорит то, что теперь правда.
+func _on_step_pressed() -> void:
+	var on: bool = not Profile.read_auto_step()
+	Profile.write_auto_step(on)
+	var p: Player = get_tree().get_first_node_in_group("player") as Player
+	if p != null:
+		p.auto_step = on
+	_refresh_controls()
+
+
+## Подписи кнопок настроек и строки таблицы — по устройству и по настройкам.
 func _refresh_controls() -> void:
 	var wheel_zoom: bool = Profile.read_wheel_zoom()
 	controls_wheel.visible = not UI.touch_on
 	controls_wheel.text = "Колесо мыши: %s" % ("зум" if wheel_zoom else "вещи")
-	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom))
+	var auto_step: bool = Profile.read_auto_step()
+	controls_step.visible = UI.touch_on
+	controls_step.text = "Ступеньки: %s" % ("сам" if auto_step else "кнопкой")
+	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom, auto_step))
 
 
 ## Две колонки таблицы помещаются по ширине экрана.
