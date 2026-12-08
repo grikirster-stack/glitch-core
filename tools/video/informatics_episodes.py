@@ -10244,3 +10244,314 @@ class I50:
 
 
 EP.EPISODES["i50"] = I50
+
+
+# ------------------------------------------------------------------ I51. КАКОЙ ЦИКЛ ВЫБРАТЬ
+class I51:
+    """Какой цикл выбрать: одна задача и два цикла. Кир несёт яблоки корзинами и называет, сколько в каждой;
+    ноль значит «всё». Сколько будет корзин, заранее неизвестно, поэтому for не годится. Программа с repeat
+    читает число и прибавляет его, пока не придёт ноль: три, пять, два, ноль — в сундуке десять яблок.
+    Рядом встаёт та же программа с while: проверка у неё в начале, первое число читают до цикла; Кир
+    называет те же корзины ещё раз — и снова десять. Яблоки в сундук кладёт режиссёр и после каждой корзины
+    читает из игры, сколько их стало; на экранах под листингами — ввод и ответ. В плане серии считали рыбу
+    и делили улов на крупный и мелкий: рыбы в игре предметом нет, а развилка увела бы серию от циклов.
+    Рисунок съёмки — листинги, экраны, подписи и облачко с мыслями Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Какой цикл выбрать?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ДВА ПУТИ —", "ОДИН ОТВЕТ!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # Листинг repeat — слева вверху, листинг while — правее. Экраны в широком кадре стоят справа от своих
+    # листингов (screen, screen2): под листингом экран попадал бы в кадр превью чёрным углом. В вертикальном
+    # кадре экраны — под листингами. Сундук «s» стоит между котиками: Кир — справа от него (на превью он виден
+    # целиком, вместе с ником); kir0 — откуда он подходит к сундуку.
+    WIDE = {"tim": 359, "chest": 362, "kir": 364, "kir0": 367, "code": (356.0, 32.3), "screen": (361.6, 32.3),
+            "second": (364.9, 32.3), "screen2": (370.6, 32.3)}
+    TALL = {"tim": 360.5, "chest": 362, "kir": 364, "kir0": 366, "code": (360.0, 32.0), "second": (365.6, 32.0)}
+    BASKETS = (3, 5, 2, 0)               # сколько яблок в корзинах; ноль — корзины кончились
+    REPEAT = ["s := 0;", "repeat", "  readln(k);", "  s := s + k", "until k = 0;", "writeln(s)"]
+    WHILE = ["s := 0;", "readln(k);", "while k <> 0 do", "begin", "  s := s + k;", "  readln(k)", "end;",
+             "writeln(s)"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, я несу яблоки корзинами. А сколько будет корзин — не знаю!"),
+        "t01": ("t", "Называй, сколько в каждой. Скажешь «ноль» — значит, всё!"),
+        "n01": ("n", "Число повторов неизвестно, и цикл «for» тут не годится. Берём «repeat»: читать число "
+                     "и прибавлять, пока не придёт ноль."),
+        "k02": ("k", "Три! Пять! Два! Ноль!"),
+        "n02": ("n", "Ноль — и цикл остановился. Всего десять яблок."),
+        "n03": ("n", "Ту же задачу решает «while». У него проверка в начале, поэтому первое число читают "
+                     "до цикла."),
+        "t02": ("t", "Кир, называй корзины ещё раз!"),
+        "k03": ("k", "Три! Пять! Два! И ноль!"),
+        "n04": ("n", "И снова десять."),
+        "t03": ("t", "Два пути — один ответ!"),
+        "n05": ("n", "Запомни. Число повторов известно заранее — бери «for». Неизвестно — «while» или «repeat»: "
+                     "у первого проверка в начале, у второго — в конце."),
+    }
+    TTS_TEXT = {   # слова Паскаля в кадре стоят латиницей, а голос читает их по-русски
+        "n01": "Число повторов неизвестно, и цикл «фор» тут не годится. Берём «рипит»: читать число "
+               "и прибавлять, пока не придёт ноль.",
+        "n03": "Ту же задачу решает «вайл». У него проверка в начале, поэтому первое число читают "
+               "до цикла.",
+        "n05": "Запомни. Число повторов известно заранее — бери «фор». Неизвестно — «вайл» или «рипит»: "
+               "у первого проверка в начале, у второго — в конце.",
+    }
+    CUT = [("старт", 0, "цикл", 0, {"hold": 2.5}), ("цикл", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Сколько будет корзин?"), ("цикл", "Считаем циклом repeat"),
+                ("второй", "Та же задача с while"), ("вывод", "Что запомнить")]
+    HOOK = ("корзины", -6, 150)          # Кир называет корзины: три, пять, два — и ноль останавливает цикл
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("известно заранее", "badge:for", "FOR — ЗНАЕМ СКОЛЬКО", "", 0, (255, 255, 255)),
+            ("у первого", "badge:1", "WHILE — ПРОВЕРКА ДО", "", 0, (255, 255, 255)),
+            ("у второго", "badge:2", "REPEAT — ПОСЛЕ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ДВА ПУТИ —", "ОДИН ОТВЕТ!"],
+        # Листинг стоит у верха кадра: у широкого крючка подпись в одну строку и кадр без обрезки.
+        "hook_text_wide": ["ДВА ПУТИ — ОДИН ОТВЕТ!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Ноль — значит, стоп!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ДВА ПУТИ — ОДИН ОТВЕТ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, какой цикл когда выбирать. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ДВА ПУТИ —", "ОДИН ОТВЕТ!"], "b": ["НОЛЬ —", "ЗНАЧИТ, СТОП!"],
+                   "sticker": "FOR, WHILE, REPEAT", "sticker_a": (0.5, 0.96), "sticker_b": (0.5, 0.96),
+                   "sticker_shorts": (0.5, 0.62), "lines_y_a": 0.13, "lines_y_b": 0.13},
+        # Превью — сундук и Кир крупно, ниже листингов: в сундуке десять яблок. Кадры без облачков:
+        # A — сразу после ответа, B — перед вторым листингом.
+        "thumb_a_at": ("десять", 1.2), "thumb_a_crop": (640, 495, 1.6),
+        "thumb_b_at": ("второй", -0.3), "thumb_b_crop": (640, 495, 1.6),
+        "yt_title": "Какой цикл выбрать? For, while и repeat | Мур-Глитч",
+        "yt_alt": ["Два пути — один ответ: repeat и while решают одну задачу",
+                   "Три цикла Паскаля: когда какой брать"],
+        "yt_about": [
+            "Кир несёт яблоки корзинами и сам не знает, сколько их будет. Он называет, сколько яблок "
+            "в каждой корзине, а когда корзины кончатся — говорит «ноль». Как посчитать все яблоки? Цикл for "
+            "не годится: число повторов неизвестно. Котики в игре «Мур-Глитч» решают задачу двумя циклами — "
+            "repeat и while — и получают один и тот же ответ.",
+            "Яблоки в сундуке настоящие: после каждой корзины мы читаем из игры, сколько их стало. Кладём "
+            "яблоки мы, за кадром. Листинги и экраны мы нарисовали.",
+        ],
+        "yt_remember": ["число повторов известно заранее — цикл for;",
+                        "неизвестно — while или repeat;",
+                        "у while проверка в начале, у repeat — в конце;",
+                        "одну задачу можно решить разными циклами."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "циклы", "for while repeat", "выбор цикла", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: какой цикл взять, чтобы десять раз хлопнуть в ладоши? А чтобы хлопать, пока "
+                   "не устанешь? Объясни, почему.",
+        "yt_shorts": "Два пути — один ответ! Какой цикл выбрать",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        apple = I["APPLE"]
+        gold = "#FFD86E"
+        chest = spot["chest"]
+        total = sum(cls.BASKETS)
+        scene = {"s": 0}
+
+        def line(listing, number, **more):
+            return {"code": [dict({"id": listing, "line": number}, **more)]}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Мысль Тима в облачке (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def held():
+            """Сколько яблок в сундуке — по игре."""
+            found = EP.machines(tim, [chest, G, chest, G])
+            scene["s"] = int(((found.get((chest, G)) or {}).get("items") or {}).get(str(apple), 0))
+            return scene["s"]
+
+        def tags():
+            out = [{"at": [chest + 0.5, 42.75], "text": "s", "color": gold}]
+            if scene["s"]:
+                out.append({"at": [chest + 0.5, G], "items": [apple], "count": scene["s"]})
+            return {"tags": out}
+
+        def basket(listing, rows, index):
+            """Корзина index: число встаёт на экран листинга listing, яблоки ложатся в сундук. rows — номера
+            строк «прочитать» и «прибавить» в этом листинге. Шаги идут одним батчем: корзины не должны
+            отставать от слов Кира."""
+            count = cls.BASKETS[index]
+            before = scene["s"]
+            steps = [{"setup": line(listing, rows[0], input=(" " if index else "") + str(count)), "dur": 0}]
+            if count:
+                steps += [{"wait": 0.15},
+                          {"setup": dict(line(listing, rows[1]), stock=[[chest, G, apple, count]]), "dur": 0}]
+            tim.act(steps + [{"wait": 0.1}])
+            if held() != before + count:
+                raise RuntimeError(f"корзина {index + 1}: в сундуке {scene['s']} яблок, а должно быть {before + count}")
+            act(tags())
+
+        def screen_of(listing):
+            ack = tim.act([{"wait": 0.05}])
+            film = (ack.get("status") or {}).get("film") or {}
+            return ((film.get("codes") or {}).get(listing) or {}).get("screen")
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def frame_mark(name, ack, second):
+            """Метка посреди реплики: её кадр считается от начала реплики."""
+            S.mark(tim, name, {"start_frame": ack["start_frame"] + int(round(second * 30.0))})
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last = 0.0
+            for second, action in steps:
+                last = max(last + 0.25, second)
+                until(last)
+                action()
+            until(S.dur[key] + pause)
+
+        if total != 10 or cls.BASKETS[-1] != 0 or 0 in cls.BASKETS[:-1]:
+            raise RuntimeError("корзины должны дать десять яблок, а ноль — стоять последним")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [int(spot["kir0"]), G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(spot["kir0"])]}}, {"wait": 0.3},
+                 {"setup": {"build": [[chest, G, "Chest"]]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        if held() != 0:
+            raise RuntimeError("сундук должен быть пуст")
+        act(tags())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Сколько будет корзин — неизвестно: for не годится, берём repeat.
+        S.say(tim, "k01", pause=0.3)
+
+        def come():
+            """Кир подходит к сундуку: сейчас будет называть корзины."""
+            kir.soft([{"goto": [int(spot["kir"]), G], "max": 6}, {"face": -1}])
+
+        speak("t01", [(at_phrase(S, "t01", "Скажешь", -0.2), come)])
+
+        def program(name, at, lines, screen):
+            """Листинг name; в широком кадре его экран стоит справа от него."""
+            code = {"id": name, "at": list(spot[at]), "lang": "pascal", "scale": 1, "cols": 16, "lines": lines,
+                    "line": 0}
+            if screen in spot:
+                code.update(screen_at=list(spot[screen]), screen_cols=8)
+            return {"code": [code]}
+
+        first = program("p", "code", cls.REPEAT, "screen")
+        key = "n01"
+        doubt_at = max(0.6, at_phrase(S, key, "цикл «for»", -0.5))
+        shown = max(doubt_at + 1.5, at_phrase(S, key, "Берём", -0.3))
+        read_at = max(shown + 0.8, at_phrase(S, key, "читать число", -0.1))
+        add_at = max(read_at + 0.6, at_phrase(S, key, "и прибавлять", 0.0))
+        stop_at = max(add_at + 0.6, at_phrase(S, key, "пока не придёт", 0.0))
+        # Тим примеряет for — и не знает, что написать после «to»; потом читает листинг: что лежит в переменных.
+        ack = S.say(tim, key, pause=0.3, mid=[(doubt_at, calc("for i := 1 to ??? do"), 0),
+                                              (shown - 0.35, calc(""), 0), (shown, first, 0),
+                                              (read_at, dict(line("p", 3), **calc("k — корзина, s — всего")), 0),
+                                              (add_at, line("p", 4), 0), (stop_at, line("p", 5), 0),
+                                              (stop_at + 0.6, calc(""), 0)])
+        frame_mark("цикл", ack, shown)
+        act(line("p", 2, screen=[], cursor=True))
+
+        # 2. Кир называет корзины: три, пять, два — и ноль останавливает цикл.
+        key = "k02"
+        words = ("Три", "Пять", "Два", "Ноль")
+
+        def named(index):
+            def step():
+                if index == 0:
+                    marked("корзины")            # отсюда крючок: корзины одна за другой, ноль — стоп
+                basket("p", (3, 4), index)
+            return step
+
+        speak(key, [(at_phrase(S, key, word, 0.0), named(index)) for index, word in enumerate(words)], pause=0.2)
+        key = "n02"
+
+        def answered():
+            act(line("p", 6, type=str(scene["s"]), cursor=False))
+            marked("десять")                     # кадр превью A — через 1,2 с: в сундуке десять яблок
+
+        speak(key, [(0.1, lambda: act(dict(line("p", 5), **calc("k = 0 — стоп!")))),
+                    (at_phrase(S, key, "Всего", -0.5), lambda: act(calc(""))),
+                    (at_phrase(S, key, "Всего", -0.2), answered)], pause=0.5)
+        lines = screen_of("p")
+        S.note("repeat: в сундуке", scene["s"], "на экране", lines)
+        if scene["s"] != total or lines != [" ".join(str(count) for count in cls.BASKETS), str(total)]:
+            raise RuntimeError(f"repeat: в сундуке {scene['s']}, на экране {lines}")
+        act(line("p", 0))
+
+        # 3. Та же задача с while: проверка в начале, первое число читают до цикла. Ответ тот же.
+        marked("второй")
+        second = program("w", "second", cls.WHILE, "screen2")
+        key = "n03"
+        test_at = max(1.6, at_phrase(S, key, "проверка в начале", -0.2))
+        first_at = max(test_at + 1.6, at_phrase(S, key, "первое число", -0.1))
+        S.say(tim, key, pause=0.3, mid=[(0.4, second, 0),
+                                        (test_at, dict(line("w", 3), **calc("проверка — в начале")), 0),
+                                        (first_at - 0.35, calc(""), 0),
+                                        (first_at, dict(line("w", 2), **calc("первое число — до цикла")), 0),
+                                        (max(first_at + 1.6, S.dur[key] - 0.2), calc(""), 0)])
+
+        def emptied():
+            """Сундук пуст, экран второго листинга ждёт ввода."""
+            tim.act([{"setup": {"unstock": [[chest, G, apple, 0]]}, "dur": 0}, {"wait": 0.1}])
+            if held() != 0:
+                raise RuntimeError("сундук должен опустеть перед вторым счётом")
+            act(dict(tags(), **line("w", 2, screen=[], cursor=True)))
+
+        def again(index):
+            return lambda: basket("w", (2 if index == 0 else 6, 5), index)
+
+        speak("t02", [(0.1, emptied)])
+        key = "k03"
+        speak(key, [(at_phrase(S, key, word, 0.0), again(index))
+                    for index, word in enumerate(("Три", "Пять", "Два", "И ноль"))], pause=0.2)
+        speak("n04", [(0.1, lambda: act(line("w", 8, type=str(scene["s"]), cursor=False)))], pause=0.4)
+        lines = screen_of("w")
+        S.note("while: в сундуке", scene["s"], "на экране", lines)
+        if scene["s"] != total or lines != [" ".join(str(count) for count in cls.BASKETS), str(total)]:
+            raise RuntimeError(f"while: в сундуке {scene['s']}, на экране {lines}")
+        act({"code": [{"id": "p", "line": 6}, {"id": "w", "line": 8}]})
+        S.say(tim, "t03", pause=0.5)
+
+        # 4. Вывод.
+        marked("вывод")
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i51"] = I51
