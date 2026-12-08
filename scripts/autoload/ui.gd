@@ -431,6 +431,10 @@ func _input(event: InputEvent) -> void:
 		elif k.keycode == KEY_K and pause.can_pause():   # навыки котика (Skills)
 			pause.show_skills(true)
 			get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_Q and panel.visible:
+			# Q в открытом рюкзаке — бросить вещь, как в Minecraft (в игре Q — импульс).
+			panel.drop_key()
+			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_E and panel.visible:
 			# E закрывает рюкзак и сундук, как в Minecraft: чем открыл — тем и закрыл.
 			panel.close()

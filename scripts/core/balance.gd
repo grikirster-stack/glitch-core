@@ -601,6 +601,12 @@ const STAR_STUCK_WARN: float = 6.0
 const STAR_PICK_DIST: float = 30.0
 const STAR_STUCK_MAX: int = 24
 const STAR_THROW_SPEED: float = 300.0
+## Вещь, брошенная из рюкзака (InvOps.drop, docs/kids-controls.md): летит вперёд от героя
+## примерно на шесть с половиной клеток — дальше радиуса притяжения (ItemEntity.MAGNET_DIST,
+## 70 px), иначе она тут же вернулась бы в лапы. DROP_PICKUP_DELAY секунд её не подбирает
+## никто, потом — ближайший герой: другу, что стоит впереди, она ближе.
+const DROP_THROW: Vector2 = Vector2(260.0, -180.0)
+const DROP_PICKUP_DELAY: float = 1.5
 const STAR_THROW_LIFE: float = 1.6
 const STAR_THROW_DMG: float = 30.0
 const STAR_THROW_CD: float = 0.45

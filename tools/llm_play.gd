@@ -863,6 +863,11 @@ func _write_status() -> Dictionary:
 			"build": bool(tc.get("build_mode")),
 			"hidden": bool(tc.get("controls_hidden")),
 			"aim": [aim.x, aim.y],
+			# Палец на мире (−1 — нет), кадры отпущенного тапа и все пальцы слоя: видно,
+			# не остался ли на мире палец, которого уже нет на экране.
+			"world_finger": int(tc.get("_world_finger")),
+			"ghost": int(tc.get("_world_ghost")),
+			"fingers": str(tc.get("_fingers")),
 			"plate_rect": [int(plate.position.x), int(plate.position.y), int(plate.size.x), int(plate.size.y)],
 			"pickup": plate.has_area() and bool(hud.call("pickup_plate_at", plate.get_center())),
 			"buttons": buttons,

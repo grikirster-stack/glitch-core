@@ -115,9 +115,19 @@ func run_host() -> void:
 
 	# --- drop и select клиента 1.
 	var coal_items0: int = _ground(IDs.I.COAL)
+	var coal_have0: int = p1.inv.count_of(IDs.I.COAL)
 	await barrier("drop")
 	ok("хост: выброшенный клиентом 1 уголь лежит на земле",
 			await wait_until(func() -> bool: return _ground(IDs.I.COAL) > coal_items0, WAIT))
+	# Брошенное летит от героя и полторы секунды никому в лапы не идёт (Balance.DROP_PICKUP_DELAY):
+	# раньше вещь падала под ноги и через полсекунды возвращалась бросившему.
+	var thrown: ItemEntity = _ground_item(IDs.I.COAL)
+	ok("хост: брошенный уголь сразу не подобрать — летит другу, а не обратно в лапы",
+			thrown != null and thrown.pickup_delay > 0.6,
+			"нет предмета" if thrown == null else "задержка подбора %.2f с" % thrown.pickup_delay)
+	ok("хост: уголь у прокси клиента 1 списан", await wait_until(func() -> bool:
+		return p1.inv.count_of(IDs.I.COAL) < coal_have0, WAIT),
+			"было %d, стало %d" % [coal_have0, p1.inv.count_of(IDs.I.COAL)])
 	ok("хост: select клиента 1 — ячейка хотбара 4", await wait_until(func() -> bool: return p1.inv.selected == 4, WAIT),
 			"ячейка %d" % p1.inv.selected)
 	await barrier("dropped")
@@ -201,6 +211,15 @@ func _ground(id: int) -> int:
 		if c is ItemEntity and c.item_id == id:
 			n += 1
 	return n
+
+
+## Самый свежий предмет id на земле (null — нет).
+func _ground_item(id: int) -> ItemEntity:
+	var best: ItemEntity = null
+	for c in get_tree().current_scene.get_children():
+		if c is ItemEntity and c.item_id == id and (best == null or c.age < best.age):
+			best = c
+	return best
 
 
 # ------------------------------------------------------------------ КЛИЕНТ
@@ -315,11 +334,37 @@ func run_client(i: int) -> void:
 				break
 		ok("у клиента 1 есть уголь", ci >= 0)
 		if ci >= 0:
-			var res: Array = []
-			InvOps.send(NetCodec.InvOp.DROP, {"from": NetCodec.Box.INV, "fslot": ci, "id": IDs.I.COAL, "n": 1,
-					"cell": NetCodec.CELL_NONE}, func(okk: bool, text: String) -> void: res.append([okk, text]))
-			await wait_until(func() -> bool: return not res.is_empty(), WAIT)
-			ok("drop: хост выполнил", not res.is_empty() and bool(res[0][0]), str(res))
+			# Клавиша Q над ячейкой рюкзака (InventoryPanel.drop_slot): бросает хост.
+			var coal0: int = player.inv.count_of(IDs.I.COAL)
+			var asked: int = panel.drop_slot("inv", ci, 1)
+			ok("drop: Q над ячейкой — команда ушла хосту", asked == 1 and InvOps.pending_count() == 1,
+					"просили %d, в пути %d" % [asked, InvOps.pending_count()])
+			await wait_until(func() -> bool: return InvOps.pending_count() == 0, WAIT)
+			ok("drop: хост выполнил — уголь списан у клиента (INV с хоста)", await wait_until(func() -> bool:
+				return player.inv.count_of(IDs.I.COAL) == coal0 - 1, WAIT),
+					"уголь %d → %d" % [coal0, player.inv.count_of(IDs.I.COAL)])
+			ok("drop: обратная связь с хоста", panel.last_feedback.begins_with("Брошено"), panel.last_feedback)
+			# Стопка в руке (рука — окно): бросок берёт её из своей ячейки у хоста.
+			var hi: int = -1
+			for k in player.inv.size:
+				if player.inv.slots[k].id == IDs.I.COAL and player.inv.slots[k].count >= 2:
+					hi = k
+					break
+			if hi >= 0:
+				var coal1: int = player.inv.count_of(IDs.I.COAL)
+				panel._click_inv(hi, false)
+				var in_hand: int = panel.held.count
+				var threw: int = panel.drop_held(1)
+				ok("drop: стопка в руке — одна штука ушла хосту, остальное в руке",
+						threw == 1 and panel.held.count == in_hand - 1 and InvOps.pending_count() == 1,
+						"брошено %d, в руке %d из %d, в пути %d" % [threw, panel.held.count, in_hand,
+						InvOps.pending_count()])
+				await wait_until(func() -> bool: return InvOps.pending_count() == 0, WAIT)
+				ok("drop из руки: хост выполнил — у клиента на один уголь меньше", await wait_until(func() -> bool:
+					return player.inv.count_of(IDs.I.COAL) == coal1 - 1, WAIT),
+						"уголь %d → %d" % [coal1, player.inv.count_of(IDs.I.COAL)])
+				panel._click_inv(hi, false)   # остаток — обратно в ячейку
+				ok("остаток из руки вернулся в ячейку", panel.held.is_empty(), str(panel.held))
 		InvOps.select(player, 4)
 	await barrier("dropped")
 

@@ -1552,6 +1552,10 @@ func _collapse() -> void:
 	_sfx_here("place", -6.0, 0.55)
 
 
+## Сон ночь не пропускает: строка тому, кто впервые лёг в сумерках или ночью.
+const NIGHT_SLEEP_NOTE: String = "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит"
+
+
 ## Уснуть на лежанке в точке at (ступни): своя постройка или лежанка в домике.
 ## false — не уснул (бодрый и здоровый, уже спит, погиб).
 func sleep_on_bed(at: Vector2) -> bool:
@@ -1570,6 +1574,11 @@ func sleep_on_bed(at: Vector2) -> bool:
 	sleep_anim = 1.0   # на лежанку ложатся, а не валятся
 	var how: String = "прыжок" if uses_touch() else "пробел"
 	_notify("Мур-р… Котик уснул на лежанке. Проснуться — %s" % how, Color(0.85, 0.85, 1.0), IDs.I.CAT_BED)
+	# В Minecraft кровать пропускает ночь — у нас нет: ночью базу защищают. Говорим об этом
+	# один раз, когда котик впервые лёг в сумерках или ночью (docs/kids-controls.md § 4).
+	if (Game.is_night() or Game.is_dusk()) and not has_meta("night_sleep_told"):
+		set_meta("night_sleep_told", true)
+		_notify(NIGHT_SLEEP_NOTE, Color(0.8, 0.85, 1.0), IDs.I.CAT_BED)
 	return true
 
 
@@ -1786,6 +1795,9 @@ func _handle_input(dt: float) -> void:
 	if house != null:
 		dig_cell = Vector2i(-1, -1)
 		mining_progress = 0.0
+		# Правая кнопка по двери, вещи или хозяину — то же E (_use_step): блоки тут не ставят.
+		if net_role != NetRole.PROXY and net_role != NetRole.PUPPET:
+			_use_veto(_mouse_raw(MOUSE_BUTTON_RIGHT))
 		var e_in: bool = _key(KEY_E)
 		if e_in:
 			_do_interact(dt, not _e_prev)
@@ -2047,8 +2059,10 @@ var use_clicks: int = 0
 ## (звёздочку бросают, гондолу вешают) важнее «использовать». Тап в режиме «копать» ничего
 ## не ставит и не бросает — там вещь под пальцем открывается всегда.
 func use_target(at: Vector2, placing: bool = true) -> Dictionary:
-	if not _net_view() or dead or sleeping or house != null or riding >= 0 or net_ride or _ui_blocking():
+	if not _net_view() or dead or sleeping or riding >= 0 or net_ride or _ui_blocking():
 		return {}
+	if house != null:
+		return _house_use_target(at)
 	var cell: Vector2i = _aim_cell(at)
 	var m = World.machines.get(cell)
 	if placing and m != null and is_instance_valid(m) and bool(m.can_turn):
@@ -2085,6 +2099,34 @@ func _entry_door() -> Dictionary:
 		return {}
 	var door: Vector2 = h.door_pos()
 	return {"kind": ET_ENTRY, "cell": World.world_to_cell(door), "node": h, "pos": door}
+
+
+## В домике: то, что E сделает сейчас (дверь наружу, вещь, хозяин), — если указатель стоит
+## на этом. Порядок тот же, что у клавиши (_local_interaction_input): дверь, потом ближняя
+## вещь или хозяин — кто ближе к герою. {} — под указателем не то, что тронет E.
+func _house_use_target(at: Vector2) -> Dictionary:
+	if not is_instance_valid(house) or house.interior == null:
+		return {}
+	var it: HouseInterior = house.interior
+	var pos: Vector2 = global_position
+	if it.door_near(pos):
+		var door: Vector2 = it.door_spawn()
+		if not USE_BOX.has_point(at - door):
+			return {}
+		return {"kind": ET_ENTRY, "cell": World.world_to_cell(door), "node": house, "pos": door}
+	var item: Dictionary = it.item_near(pos)
+	var host: Dictionary = _house_cat_target(pos)
+	if not host.is_empty() and (item.is_empty()
+			or Vector2(host["pos"]).distance_to(pos) < it.item_pos(item).distance_to(pos)):
+		return host if USE_BOX.has_point(at - Vector2(host["pos"])) else {}
+	if item.is_empty():
+		return {}
+	# Вещь шире клетки (лежанка, полка) — рамка по её ширине.
+	var spot: Vector2 = it.item_pos(item)
+	var half: float = float(int(item["w"])) * HouseInterior.C * 0.5 + 6.0
+	if not Rect2(-half, USE_BOX.position.y, half * 2.0, USE_BOX.size.y).has_point(at - spot):
+		return {}
+	return {"kind": ET_ENTRY, "cell": World.world_to_cell(spot), "node": house, "pos": spot}
 
 
 ## Герой у станции главы «Первый рейс»: E откроет её раньше двери домика.
@@ -2200,16 +2242,13 @@ func using() -> bool:
 	return _use_e > 0 or _use_start or _use_hold
 
 
-## E нажата, а трогать рядом нечего. Ребёнок из Minecraft ждёт от E рюкзак — говорим, где он.
-## Не чаще раза в VOID_E_GAP секунд и не больше VOID_E_MAX раз за игру; на телефоне рюкзак —
-## кнопка на экране, там подсказка не нужна.
-const VOID_E_GAP: float = 20.0
-const VOID_E_MAX: int = 3
-const VOID_E_TIP: String = "Рядом нечего трогать. Рюкзак и рецепты — Tab или I"
+## E нажата, а трогать рядом нечего — открывается рюкзак, как в Minecraft (решение
+## владельца, docs/kids-controls.md § 4). У вещи E по-прежнему её действие: рюкзак — только
+## когда цели E нет вовсе. Закрывает его та же E (UI._input). На телефоне рюкзак — кнопка на
+## экране; в домике, в гондоле и при открытом окне E занята своим.
 var _void_e_prev: bool = false
-var _void_e_t: float = -1000.0
-## Сколько раз подсказка уже показана (сценарии).
-var void_e_tips: int = 0
+## Сколько раз E открыла рюкзак (сценарии).
+var void_e_opens: int = 0
 
 
 func _void_e_input() -> void:
@@ -2218,16 +2257,14 @@ func _void_e_input() -> void:
 	var e: bool = _key(KEY_E)
 	var fresh: bool = e and not _void_e_prev
 	_void_e_prev = e
-	if not fresh or _e_took or _e_used or uses_touch() or house != null or riding >= 0 or net_ride \
-			or _ui_blocking():
-		return
-	if void_e_tips >= VOID_E_MAX or Game.game_time - _void_e_t < VOID_E_GAP:
+	# Нажатие за игрока (правая кнопка или тап по вещи) — не клавиша: рюкзак оно не открывает.
+	if not fresh or using() or _e_took or _e_used or uses_touch() or house != null or riding >= 0 \
+			or net_ride or _ui_blocking() or _end_screen_open():
 		return
 	if not interact_target().is_empty():
 		return
-	_void_e_t = Game.game_time
-	void_e_tips += 1
-	_notify(VOID_E_TIP, Color(0.85, 0.9, 1.0))
+	void_e_opens += 1
+	UI.toggle_inventory()
 
 
 ## Такт «использовать»: в начале кадра ввода, до всех, кто читает E.
