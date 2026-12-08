@@ -13731,3 +13731,357 @@ class I32:
 
 
 EP.EPISODES["i32"] = I32
+
+
+# ------------------------------------------------------------------ I33. ЦИКЛ «ПОКА»
+class I33:
+    """Сколько шагов до стены: цикл «пока». Кир — исполнитель: перед каждым шагом проверка «справа свободно?»,
+    если да — он шагает вправо, и клетка пола под ним закрашивается. Стена настоящая: два каменных блока;
+    свободна ли клетка справа, режиссёр читает с карты тайлов, и по ответу огонёк шага идёт по блок-схеме
+    с петлёй — в действие или к концу. Кир шагает сам, пол под ним «красит» режиссёр (плитка становится
+    снежной), счётчик шагов растёт по тому, где Кир стоит в игре. Три коридора подряд: в три клетки, в семь
+    (программа та же, шагов больше) и стена сразу — действие не выполняется ни разу. Между коридорами стену
+    переставляет режиссёр, Кир возвращается в начало сам. Рисунок съёмки — блок-схема, счётчик и облачко
+    проверки у Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Сколько шагов до стены?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ИДИ, ПОКА", "СВОБОДНО!")
+    CENTER = 365.5
+    CAM_Y = 37.5                         # кадр на треть клетки выше обычного: над схемой — место подписи крючка
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    START = 361                          # откуда Кир начинает каждый коридор
+    WALLS = (365, 369, 362)              # где стоит стена в трёх коридорах: три клетки, семь и ни одной
+    # tim — где стоит Тим (в широком кадре на клетку левее, там котики не заслоняют друг друга); flow — середина
+    # ромба схемы (в вертикальном — овала «начало»): в широком кадре блоки стоят в ряд, в вертикальном —
+    # столбиком; count — счётчик шагов: в широком кадре правее схемы, в вертикальном — под ней (панель
+    # схемы рисуется поверх табло).
+    WIDE = {"tim": 359, "flow": (365.9, 34.3), "count": (372.5, 34.6)}
+    TALL = {"tim": 360, "flow": (364.5, 27.0), "count": (364.4, 33.1)}
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, сколько шагов до стены?"),
+        "t01": ("t", "Не считай! Иди, пока справа свободно."),
+        "n01": ("n", "Это цикл «пока». Перед каждым шагом — проверка условия: справа свободно? Если да — шагни, "
+                     "закрась клетку и вернись к проверке."),
+        "n02": ("n", "Справа свободно — шаг. Снова свободно — ещё шаг. И ещё один. А теперь справа стена: "
+                     "условие неверно — и цикл закончился."),
+        "k02": ("k", "Три шага — и стена!"),
+        "t02": ("t", "А теперь коридор длиннее!"),
+        "n03": ("n", "Программа та же, а шагов уже семь. Сколько раз повторять, цикл узнаёт по дороге."),
+        "k03": ("k", "А если стена сразу?"),
+        "n04": ("n", "Проверка — и сразу «нет». Действие не выполнилось ни разу."),
+        "n05": ("n", "Запомни. Цикл «пока» повторяет действие, пока условие верно. Проверка стоит перед "
+                     "действием, поэтому повторов может не быть совсем."),
+    }
+    CUT = [("старт", 0, "цикл", 0, {"hold": 2.5}), ("цикл", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Сколько шагов до стены?"), ("цикл", "Проверка перед каждым шагом"),
+                ("три", "Коридор в три клетки"), ("семь", "Коридор в семь клеток"), ("сразу", "Стена сразу"),
+                ("вывод", "Что запомнить")]
+    HOOK = ("семь", -6, 150)             # длинный коридор: Кир шагает и красит, пока справа свободно
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("повторяет", "badge:<>", "ПОКА ВЕРНО — ПОВТОРЯЙ", "", 0, (255, 255, 255)),
+            ("Проверка стоит", "badge:1", "СНАЧАЛА — ПРОВЕРКА", "", 0, (255, 255, 255)),
+            ("повторов может", "badge:0", "МОЖЕТ, И НИ РАЗУ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ИДИ, ПОКА", "СВОБОДНО!"],
+        # В широком кадре схема стоит под подписью в одну строку; в вертикальном схема занимает верх кадра,
+        # и подпись в две строки опущена под неё.
+        "hook_text_wide": ["ИДИ, ПОКА СВОБОДНО!"],
+        "hook_text_y": 0.03,
+        "hook_text_y_portrait": 0.44,
+        "hook_say": "А если стена сразу? Тогда ни шагу!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ПОКА СВОБОДНО — ИДИ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как работает цикл «пока». Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Превью — коридор крупно, ниже схемы: A — клетки закрашены, Кир у стены; B — стена сразу. Кадр
+        # сдвинут к Киру: наклейки котиков закрывают края.
+        "thumbs": {"a": ["ИДИ, ПОКА", "СВОБОДНО!"], "b": ["СТЕНА СРАЗУ —", "НИ ШАГУ!"],
+                   "sticker": "ЦИКЛ «ПОКА»", "sticker_a": (0.5, 0.45), "sticker_b": (0.5, 0.45),
+                   "sticker_shorts": (0.5, 0.66), "lines_y_a": 0.06, "lines_y_b": 0.06, "lines_y_shorts": 0.5},
+        "thumb_a_at": ("дошёл", 0.6), "thumb_a_crop": (802, 540, 2.0),
+        "thumb_b_at": ("ноль", -0.3), "thumb_b_crop": (390, 540, 2.0),
+        "yt_title": "Сколько шагов до стены? Цикл «пока» | Мур-Глитч",
+        "yt_alt": ["Иди, пока свободно! Как работает цикл «пока»",
+                   "А если стена сразу? Цикл, который может не сделать ни шага"],
+        "yt_about": [
+            "Сколько шагов до стены, если не знаешь длину коридора? Считать не нужно: иди, пока справа "
+            "свободно. Это цикл «пока»: перед каждым шагом — проверка условия. Котики в игре «Мур-Глитч» "
+            "проходят с одной и той же программой коридор в три клетки и в семь. А если стена стоит сразу, "
+            "действие не выполняется ни разу.",
+            "Стена в ролике настоящая: свободна ли клетка справа, мы читаем из игры, и по ответу идёт огонёк "
+            "блок-схемы. Кир шагает сам, плитку пола под ним меняет режиссёр. Блок-схему, счётчик и подписи "
+            "мы нарисовали.",
+        ],
+        "yt_remember": ["цикл «пока» повторяет действие, пока условие верно;",
+                        "проверка стоит перед действием;",
+                        "сколько будет повторов, заранее неизвестно;",
+                        "если условие неверно сразу, действие не выполнится ни разу."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "цикл пока", "цикл", "алгоритм",
+                    "цикл с предусловием", "блок-схема", "исполнитель", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #алгоритм",
+        "yt_home": "Попробуй дома: поиграй в исполнителя. Команда — «пока впереди свободно, шагни». Сколько "
+                   "шагов выйдет от дивана до стены? А от стены до стены?",
+        "yt_shorts": "Иди, пока свободно! Цикл «пока»",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        START = cls.START
+        stone, snow, air = T["STONE"], T["SNOW"], T["AIR"]
+        last = max(cls.WALLS) - 1
+        scene = {"x": START, "steps": 0, "painted": [], "wall": None, "floor": {}}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Проверка в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        # Блок-схема цикла: в широком кадре блоки стоят в ряд, в вертикальном — столбиком (там обратная
+        # стрелка сама обходит блоки слева).
+        if portrait:
+            shapes = {"start": {"id": "start", "kind": "start", "text": "начало", "at": [0, 0]},
+                      "q": {"id": "q", "kind": "if", "text": "справа\nсвободно?", "at": [0, 1.75]},
+                      "end": {"id": "end", "kind": "end", "text": "конец", "at": [4.1, 1.75]},
+                      "go": {"id": "go", "kind": "op", "text": "шагни и закрась", "at": [0, 4.0]}}
+            back = ["go", "q"]
+        else:
+            shapes = {"start": {"id": "start", "kind": "start", "text": "начало", "at": [-4.6, 0]},
+                      "q": {"id": "q", "kind": "if", "text": "справа\nсвободно?", "at": [0, 0]},
+                      "end": {"id": "end", "kind": "end", "text": "конец", "at": [4.6, 0]},
+                      "go": {"id": "go", "kind": "op", "text": "шагни и закрась", "at": [0, 2.2]}}
+            # Обратная стрелка обходит действие слева и вливается в стрелку от «начала» перед ромбом.
+            back = {"from": "go", "to": "q", "out": "left", "in": "left", "via": [[-2.9, 2.2], [-2.9, 0]]}
+        arrows = [["start", "q"], ["q", "end", "нет"], ["q", "go", "да"], back]
+
+        def ends(arrow):
+            return (arrow["from"], arrow["to"]) if isinstance(arrow, dict) else (arrow[0], arrow[1])
+
+        def chart(names, loop=True, **more):
+            """Схема из блоков names: она растёт вслед за словами. loop — нарисована ли обратная стрелка."""
+            links = [arrow for arrow in arrows if all(name in names for name in ends(arrow))
+                     and (loop or arrow is not back)]
+            entry = {"id": "f", "at": list(spot["flow"]), "nodes": [shapes[name] for name in names], "links": links}
+            return {"flow": [dict(entry, **more)]}
+
+        def stroll(path, speed=6, rest=0.2):
+            return {"flow": [{"id": "f", "walk": path, "speed": speed, "pause": rest}]}
+
+        def where(ack=None):
+            """Клетка, в которой стоит Кир: из ответа на его же команду, а без ответа — из его статуса."""
+            status = (ack or {}).get("status") or kir.status()
+            return int(status["player"]["pos"][0] // 16)
+
+        def look(setup=None, talk=False):
+            """Проверка условия цикла: свободна ли клетка справа от Кира — по карте тайлов. setup — что
+            поставить в кадр тем же батчем; talk — ответ встаёт в облачко Тима."""
+            x = scene["x"]
+            ack = tim.act([{"setup": dict(setup or {}, probe=[x + 1, G, x + 1, G]), "dur": 0}, {"wait": 0.05}])
+            rows = (ack.get("probe") or {}).get("rows") or []
+            is_free = bool(rows) and int(rows[0][0]) == air
+            if talk:
+                act(calc("справа свободно? — да" if is_free else "справа стена — нет!"))
+            return is_free
+
+        def step():
+            """Действие цикла: Кир шагает вправо сам. Где он встал, читается из игры."""
+            x = scene["x"] + 1
+            walk = [{"goto": [x, G], "max": 1.5}, {"face": 1}]
+            at = where(kir.soft(walk))
+            if at != x:
+                at = where(kir.soft(walk))
+            if at != x:
+                raise RuntimeError(f"Кир в клетке {at}, а шагал в {x}")
+            scene["x"] = x
+            scene["steps"] += 1
+            scene["painted"].append(x)
+            # Плитка под Киром закрашена, счётчик вырос — одним батчем со следующей проверкой.
+            return {"set": [[x, G + 1, snow]], "board": [{"id": "n", "set": [[0, 0, str(scene["steps"])]]}]}
+
+        def turn():
+            """Один круг цикла, начиная с ромба: проверка (ответ — в облачке Тима); если свободно — шаг
+            и возврат к ромбу. Возвращает, был ли шаг."""
+            if not look(talk=True):
+                return False
+            act(stroll(["q", "go"], speed=8, rest=0.1))
+            done = step()
+            act(dict(done, **stroll(["go", "q"], speed=10, rest=0.1)))
+            return True
+
+        def corridor(index):
+            """Новый коридор: Кир возвращается в начало, пол снова не закрашен, стена встаёт на новое место."""
+            at = where(kir.soft([{"goto": [START, G], "max": 8}, {"face": 1}]))
+            if at != START:
+                raise RuntimeError(f"Кир вернулся в клетку {at}, а не в начало коридора")
+            wall = cls.WALLS[index]
+            cells = [[x, G + 1, tile] for x, tile in scene["floor"].items()]
+            if scene["wall"] is not None:
+                cells += [[scene["wall"], y, air] for y in (G - 1, G)]
+            cells += [[wall, y, stone] for y in (G - 1, G)]
+            scene.update(x=START, steps=0, painted=[], wall=wall)
+            tim.act([{"setup": dict(calc(""), set=cells, board=[{"id": "n", "set": [[0, 0, "0"]]}],
+                                    flow=[{"id": "f", "active": "start"}]), "dur": 0}, {"wait": 0.3}])
+
+        def checked(name, steps):
+            """Сверка с игрой после коридора: шагов столько, сколько свободных клеток, все они закрашены."""
+            row = PD.probe(tim, [START + 1, G + 1, last, G + 1])[0]
+            painted = [START + 1 + index for index, tile in enumerate(row) if int(tile) == snow]
+            S.note(name, "шагов", scene["steps"], "Кир в клетке", where(), "закрашены", painted,
+                   "стена в клетке", scene["wall"])
+            cells = list(range(START + 1, START + steps + 1))
+            if (scene["steps"], where(), painted) != (steps, START + steps, cells):
+                raise RuntimeError(f"{name}: шагов {scene['steps']}, закрашены {painted}, а нужно {steps}")
+            if scene["wall"] != START + steps + 1:
+                raise RuntimeError(f"{name}: стена в клетке {scene['wall']}")
+
+        if cls.WALLS != (365, 369, 362):
+            raise RuntimeError("коридоры не те, что в репликах: три клетки, семь и ни одной")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [START, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        floor = PD.probe(tim, [START + 1, G + 1, last, G + 1])[0]
+        scene["floor"] = {START + 1 + index: int(tile) for index, tile in enumerate(floor)}
+        first = cls.WALLS[0]
+        stands = [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(START)]
+        tim.act([{"setup": {"teleport": stands, "set": [[first, y, stone] for y in (G - 1, G)]}}, {"wait": 0.5}])
+        scene["wall"] = first
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        S.note("старт: Кир в клетке", where(), "пол коридора", sorted(set(scene["floor"].values())),
+               "стена в клетке", first)
+        if where() != START or snow in scene["floor"].values():
+            raise RuntimeError(f"Кир в клетке {where()}, пол {scene['floor']}")
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Сколько шагов до стены? Считать не нужно: иди, пока справа свободно.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+
+        # 2. Цикл «пока»: проверка перед каждым шагом. Схема растёт вслед за словами.
+        marked("цикл")
+        key = "n01"
+        counter = {"board": [{"id": "n", "at": list(spot["count"]), "cell": [36, 14], "font": 10,
+                              "head": ["шагов"], "cells": [["0"]], "tone": "screen"}]}
+        ask_at = max(1.5, at_phrase(S, key, "проверка условия", -0.2))
+        yes_at = max(ask_at + 1.6, at_phrase(S, key, "Если да", -0.1))
+        back_at = max(yes_at + 1.4, at_phrase(S, key, "вернись", -0.2))
+        speak(key, [(0.3, lambda: act(chart(["start"], active="start", grow=0.3))),
+                    (ask_at, lambda: act(chart(["start", "q"], active="q"))),
+                    (yes_at, lambda: act(chart(["start", "q", "go"], loop=False, active="go"))),
+                    (back_at, lambda: act(dict(chart(["start", "q", "go", "end"], active="q"), **counter,
+                                               **calc("и снова — к проверке"))))], pause=0.3)
+
+        # 3. Коридор в три клетки: три круга — и проверка отвечает «нет».
+        marked("три")
+        key = "n02"
+        went = []
+
+        def wall_ahead():
+            """Справа стена: условие неверно, огонёк уходит к «концу»."""
+            if look(talk=True):
+                raise RuntimeError("в конце коридора справа свободно")
+            act(stroll(["q", "end"]))
+
+        def over():
+            """Цикл закончился: в облачке Тима — сколько шагов вышло."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3},
+                     {"setup": calc(f"цикл закончился: шагов — {scene['steps']}"), "dur": 0}])
+
+        wall_at = at_phrase(S, key, "А теперь справа", -0.2)
+        speak(key, [(0.2, lambda: (act(stroll(["start", "q"], speed=8, rest=0.1)), went.append(turn()))),
+                    (at_phrase(S, key, "Снова свободно", -0.2), lambda: went.append(turn())),
+                    (at_phrase(S, key, "И ещё один", -0.2), lambda: went.append(turn())),
+                    (wall_at, wall_ahead),
+                    (max(wall_at + 2.0, at_phrase(S, key, "и цикл закончился", -0.4)), over)], pause=0.3)
+        if went != [True, True, True]:
+            raise RuntimeError(f"круги первого коридора: {went}")
+        checked("коридор в три клетки", 3)
+        act(calc(""))
+        S.say(tim, "k02", pause=0.3)
+
+        # 4. Коридор в семь клеток: программа та же, шагов больше. Кир идёт без остановок.
+        speak("t02", [(0.1, lambda: corridor(1))], pause=0.2)
+        marked("семь")
+        key = "n03"
+
+        def long_walk():
+            """Круги идут без остановок: шаг Кира — и одним батчем закрашенная плитка, счётчик, огонёк
+            по петле и следующая проверка."""
+            free = look(stroll(["start", "q"], speed=10, rest=0.1))
+            while free:
+                done = step()
+                free = look(dict(done, **stroll(["q", "go", "q"], speed=12, rest=0.05)))
+            act(dict(stroll(["q", "end"]), **calc("справа стена — нет!")))
+
+        speak(key, [(0.1, long_walk)], pause=0.3)
+        checked("коридор в семь клеток", 7)
+        tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}])
+        marked("дошёл")                            # кадр превью — через 0,6 с: семь клеток закрашены, облачков нет
+        tim.act([{"wait": 1.0}])
+
+        # 5. Стена сразу: проверка отвечает «нет» с первого раза — действие не выполняется ни разу.
+        speak("k03", [(0.1, lambda: corridor(2))], pause=0.2)
+        marked("сразу")
+        key = "n04"
+
+        def at_once():
+            act(stroll(["start", "q"], speed=8, rest=0.1))
+            tim.act([{"wait": 0.4}])
+            if look(talk=True):
+                raise RuntimeError("стена стоит сразу, а справа свободно")
+            act(stroll(["q", "end"]))
+
+        speak(key, [(0.1, at_once)], pause=0.3)
+        checked("стена сразу", 0)
+        tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.9}])
+        marked("ноль")                             # за треть секунды до метки — кадр превью: облачков нет
+
+        # 6. Вывод.
+        marked("вывод")
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i33"] = I33
