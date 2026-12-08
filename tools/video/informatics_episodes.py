@@ -13322,3 +13322,412 @@ class I31:
 
 
 EP.EPISODES["i31"] = I31
+
+
+# ------------------------------------------------------------------ I32. СЛОЖНЫЙ ВЫБОР ИЗ ПРОСТЫХ РАЗВИЛОК
+class I32:
+    """Как найти самый полный сундук из трёх: сложный выбор собирают из простых развилок. Первая сцена — три
+    сундука с грибами. Кир идёт от сундука к сундуку и сравнивает по одному: лучший — первый; во втором больше?
+    в третьем больше? Сколько грибов в каждом сундуке, режиссёр читает из игры (mprobe → items), сравнения
+    считаются по этим числам, и по ним же огонёк шага идёт по блок-схеме с двумя ромбами подряд. Вторая сцена —
+    условие из двух частей на настоящей механике: луч огонька идёт к двери через датчик «день» и нажимную
+    плитку. Дверь открыта, только когда сейчас день И на плитке гость: днём без гостя она закрыта, с гостем —
+    открыта, ночью (она наступает ускоренно) закрыта и с гостем. Каждый случай ложится строкой в табло — по
+    тому, что показывают датчик, плитка и дверь в игре. Между сценами площадку перестраивает режиссёр
+    (вырезано). Рисунок съёмки — блок-схемы, табло, ярлыки с числом, подписи и облачко Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Как найти самый полный сундук из трёх?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ГДЕ БОЛЬШЕ", "ГРИБОВ?")
+    CENTER = 365.5
+    CAM_Y = 37.5                         # кадр на треть клетки выше обычного: над схемой — место подписи крючка
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    TIM_X = 361
+    CHESTS = (364, 366, 368)             # сундуки стоят через клетку: Кир встаёт слева от каждого
+    HELD = (6, 3, 8)                     # сколько грибов в сундуках
+    # Вторая сцена: огонёк, датчик «день», плитка и дверь в две клетки стоят через клетку — в просветах виден луч.
+    GATE = {"ember": 362, "sensor": 364, "plate": 366, "door": 368, "wall": 370}
+    DUSK = 3.0                           # за сколько секунд наступает ночь
+    # pick — первый блок схемы выбора (в широком кадре блоки стоят в ряд, в вертикальном — столбиком);
+    # both — ромб схемы условия «и», table — табло случаев; kir — где Кир стоит в начале второй сцены.
+    WIDE = {"pick": (358.25, 34.5), "both": (359.6, 34.6), "table": (368.2, 34.2), "kir": 359}
+    TALL = {"pick": (363.85, 26.6), "both": (363.0, 27.2), "table": (362.1, 30.6), "kir": 360}
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, в каком сундуке больше всего грибов?"),
+        "t01": ("t", "Сравнивай по одному, а лучший запоминай!"),
+        "n01": ("n", "Сначала лучший — первый: в нём шесть грибов. Во втором три. Три больше шести? Нет — лучший "
+                     "прежний. В третьем восемь. Восемь больше шести? Да — теперь лучший третий."),
+        "k02": ("k", "Самый полный — третий!"),
+        "n02": ("n", "Две развилки подряд — и выбор из трёх готов. Так сложный выбор собирают из простых "
+                     "развилок."),
+        "t02": ("t", "А условия соединяют словом «и»!"),
+        "n03": ("n", "Дверь открывается, если сейчас день и на плитке гость. День есть, а гостя нет — "
+                     "дверь закрыта."),
+        "k03": ("k", "Я пришёл — и дверь открылась!"),
+        "n04": ("n", "А ночью гость на месте, но дня нет — и дверь закрыта. Условие с «и» верно, только когда "
+                     "верны обе части."),
+        "n05": ("n", "Запомни. Сложный выбор собирают из простых развилок — подряд или одна в другой. "
+                     "А условия соединяют словами «и» и «или»."),
+    }
+    # Между сценами площадку перестраивает режиссёр — этот кусок вырезан.
+    CUT = [("старт", 0, "перестройка", 0, {"hold": 2.5}), ("дверь", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Три сундука с грибами"), ("выбор", "Сравниваем по одному"),
+                ("две", "Две развилки подряд"), ("дверь", "Условие со словом «и»"), ("вывод", "Что запомнить")]
+    HOOK = ("да", -45, 150)              # в третьем сундуке больше — ярлык «лучший» переходит к нему
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("из простых", "badge:<>", "СЛОЖНЫЙ ВЫБОР — ИЗ ПРОСТЫХ", "", 0, (255, 255, 255)),
+            ("подряд", "badge:2", "РАЗВИЛКИ — ПОДРЯД", "", 0, (255, 255, 255)),
+            ("соединяют", "badge:&", "УСЛОВИЯ — «И», «ИЛИ»", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ГДЕ БОЛЬШЕ", "ГРИБОВ?"],
+        # В широком кадре схема стоит под подписью в одну строку; в вертикальном схема занимает верх кадра,
+        # и подпись в две строки опущена под неё.
+        "hook_text_wide": ["ГДЕ БОЛЬШЕ ГРИБОВ?"],
+        "hook_text_y": 0.03,
+        "hook_text_y_portrait": 0.495,
+        "hook_say": "Сравнивай по одному!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "СРАВНИВАЙ ПО ОДНОМУ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как собрать сложный выбор из простых развилок. Ставь лайк и подписывайся "
+                     "на канал Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Превью — сундуки и дверь крупно, ниже схемы и табло: A — лучший сундук найден, B — гость на плитке,
+        # дверь открыта. У кадра A наклейка стоит под сундуками: над ними — ярлык «лучший».
+        "thumbs": {"a": ["ГДЕ БОЛЬШЕ", "ГРИБОВ?"], "b": ["ДЕНЬ И ГОСТЬ —", "ДВЕРЬ ОТКРЫТА!"],
+                   "sticker": "ПО ОДНОМУ!", "sticker_a": (0.5, 0.93), "sticker_b": (0.5, 0.5),
+                   "sticker_shorts": (0.5, 0.64), "lines_y_a": 0.06, "lines_y_b": 0.08, "lines_y_shorts": 0.52},
+        "thumb_a_at": ("третий", -0.3), "thumb_a_crop": (702, 540, 2.0),
+        "thumb_b_at": ("гость", 1.0), "thumb_b_crop": (671, 514, 1.75),
+        "yt_title": "Как найти самый полный сундук из трёх? Сложный выбор из развилок | Мур-Глитч",
+        "yt_alt": ["Где больше грибов? Две развилки подряд и условие «и»",
+                   "Сравнивай по одному: как алгоритм выбирает из трёх"],
+        "yt_about": [
+            "Выбрать из трёх алгоритм сразу не умеет — зато умеет сравнить два числа. Котики в игре «Мур-Глитч» "
+            "ищут самый полный сундук с грибами: запоминают лучший и сравнивают с ним остальные по одному. "
+            "Получаются две развилки подряд. А потом собирают дверь, которая открывается, только когда "
+            "сейчас день и на плитке стоит гость, — условие из двух частей со словом «и».",
+            "Грибы в сундуках настоящие: сколько их, мы читаем из игры, и сравнения считаются по этим числам. "
+            "Датчик дня, плитка и дверь на луче тоже настоящие; ночь наступает ускоренно, между сценами "
+            "площадку перестроили. Блок-схемы, табло и подписи мы нарисовали.",
+        ],
+        "yt_remember": ["сложный выбор собирают из простых развилок;",
+                        "чтобы выбрать из трёх, сравнивают по одному и запоминают лучший;",
+                        "условия соединяют словами «и», «или»;",
+                        "условие с «и» верно, только когда верны обе части."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "ветвление", "алгоритм",
+                    "наибольшее из трёх", "составное условие", "логическое и", "блок-схема",
+                    "программирование для детей", "как думает компьютер", "научпоп для детей", "почемучка",
+                    "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #алгоритм",
+        "yt_home": "Попробуй дома: возьми три карандаша и найди самый длинный, сравнивая только по два. "
+                   "Сколько сравнений понадобилось? А если карандашей четыре?",
+        "yt_shorts": "Где больше грибов? Сравнивай по одному!",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        chests = list(cls.CHESTS)
+        mushroom, log, air = I["MUSHROOM"], T["LOG"], T["AIR"]
+        door_tile, open_tile = T["LIGHT_DOOR"], T["LIGHT_DOOR_OPEN"]
+        top, low = G - 1, G
+        gold, sky = "#FFD86E", "#8CEBFF"
+        ordinal = ["первый", "второй", "третий"]
+        scene = {"held": [], "best": None}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Счёт в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def think(text, **setup):
+            """Новое облачко Тима — после короткой паузы без облачка: смена текста на месте в кадре почти не видна."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}, {"setup": dict(setup, **calc(text)), "dur": 0}])
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        def counted():
+            """Сколько грибов в каждом сундуке — из игры."""
+            ack = tim.act([{"setup": {"mprobe": [chests[0], G, chests[-1], G]}, "dur": 0}, {"wait": 0.05}])
+            scene["held"] = [int((probed(ack, (x, G), "items") or {}).get(str(mushroom), 0)) for x in chests]
+            return scene["held"]
+
+        def labels():
+            """Ярлыки с числом грибов, номера сундуков под полом и ярлык «лучший» над лучшим сундуком."""
+            held = zip(chests, scene["held"])
+            tags = [{"at": [x + 0.5, G], "items": [mushroom], "count": count} for x, count in held]
+            tags += [{"at": [x + 0.5, 42.75], "text": str(index + 1), "color": sky} for index, x in enumerate(chests)]
+            more = {}
+            if scene["best"] is not None:
+                x = chests[scene["best"]]
+                tags.append({"at": [x + 0.5, 39.95], "text": "лучший", "color": gold})
+                more["glow"] = [{"id": "best", "cells": [[x, G]], "t": 0.5, "to": 0.9, "sec": 0.3, "pulse": True}]
+            return dict({"tags": tags}, **more)
+
+        def pick(**more):
+            """Схема выбора: лучший — первый, потом две развилки подряд. В широком кадре главная линия идёт
+            слева направо, действия веток «да» стоят под ней; в вертикальном — сверху вниз, действия справа."""
+            if portrait:
+                places = {"start": [0, 0], "q2": [0, 1.75], "set2": [3.3, 3.5], "q3": [0, 4.75], "set3": [3.3, 6.5],
+                          "end": [0, 7.6]}
+            else:
+                places = {"start": [0, 0], "q2": [4.6, 0], "set2": [7.5, 2.0], "q3": [10.4, 0], "set3": [13.3, 2.0],
+                          "end": [15.2, 0]}
+            texts = {"start": ("op", "лучший — 1-й"), "q2": ("if", "во 2-м\nбольше?"), "set2": ("op", "лучший — 2-й"),
+                     "q3": ("if", "в 3-м\nбольше?"), "set3": ("op", "лучший — 3-й"), "end": ("end", "готово")}
+            shapes = [{"id": name, "kind": kind, "text": text, "at": places[name]}
+                      for name, (kind, text) in texts.items()]
+            if portrait:
+                links = [["start", "q2"], ["q2", "q3", "нет"], ["q2", "set2", "да"], ["set2", "q3"],
+                         ["q3", "end", "нет"], ["q3", "set3", "да"], ["set3", "end"]]
+            else:
+                def down(asked, action):
+                    return {"from": asked, "to": action, "text": "да", "out": "bottom", "in": "left"}
+
+                def back(action, onward):
+                    """Из действия ветки «да» — вверх на главную линию и по ней в следующий блок."""
+                    return {"from": action, "to": onward, "out": "top", "in": "left", "via": [[places[action][0], 0]]}
+
+                links = [["start", "q2"], ["q2", "q3", "нет"], down("q2", "set2"), back("set2", "q3"),
+                         ["q3", "end", "нет"], down("q3", "set3"), back("set3", "end")]
+            entry = {"id": "f", "at": list(spot["pick"]), "nodes": shapes, "links": links}
+            return {"flow": [dict(entry, **more)]}
+
+        def stroll(chart, path):
+            return {"flow": [{"id": chart, "walk": path, "speed": 5, "pause": 0.3}]}
+
+        def beside(index):
+            """Кир встаёт слева от сундука index; где он встал, читается из игры."""
+            kir.soft([{"goto": [chests[index] - 1, G], "max": 6}, {"face": 1}])
+            at = int(kir.status()["player"]["pos"][0] // 16)
+            if at != chests[index] - 1:
+                raise RuntimeError(f"Кир в клетке {at}, а шёл к сундуку {index + 1}")
+
+        def compared(index):
+            """Развилка для сундука index: больше, чем в лучшем, — лучший теперь он. Числа — из игры."""
+            held = counted()
+            value, best = held[index], held[scene["best"]]
+            bigger = value > best
+            asked, action = f"q{index + 1}", f"set{index + 1}"
+            onward = "end" if index == len(chests) - 1 else f"q{index + 2}"
+            path = [asked, action, onward] if bigger else [asked, onward]
+            verdict = "да!" if bigger else "нет"
+            act(dict(stroll("f", path), **calc(f"{value} больше {best}? — {verdict}")))
+            return bigger
+
+        def crowned(index):
+            """Ярлык «лучший» переходит к сундуку index."""
+            scene["best"] = index
+            act(labels())
+
+        if cls.HELD != (6, 3, 8):
+            raise RuntimeError("числа грибов не те, что в репликах")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [chests[0] - 1, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        stands = [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(chests[0] - 1)]
+        tim.act([{"setup": {"teleport": stands}}, {"wait": 0.3},
+                 {"setup": {"build": [[x, G, "Chest"] for x in chests]}}, {"wait": 0.2},
+                 {"setup": {"stock": [[x, G, mushroom, count] for x, count in zip(chests, cls.HELD)]}}, {"wait": 0.4}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": 1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        S.note("старт: грибов в сундуках", counted())
+        if tuple(scene["held"]) != cls.HELD:
+            raise RuntimeError(f"в сундуках {scene['held']}, а нужно {cls.HELD}")
+        act(labels())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Выбрать из трёх: сравнивать по одному и запоминать лучший. Схема встаёт на словах Тима.
+        S.say(tim, "k01", pause=0.3)
+        key = "t01"
+
+        def drawn():
+            act(pick(grow=0.8))
+            marked("выбор")
+
+        speak(key, [(at_phrase(S, key, "а лучший", -0.2), drawn)])
+
+        # 2. Две развилки подряд: огонёк шага идёт по схеме, Кир — от сундука к сундуку.
+        key = "n01"
+        went = {}
+
+        def first():
+            crowned(0)
+            act({"flow": [{"id": "f", "active": "start"}]})
+
+        def second():
+            beside(1)
+            act(stroll("f", ["start", "q2"]))
+
+        def third():
+            act(calc(""))
+            beside(2)
+
+        def last():
+            marked("да")
+            went["third"] = compared(2)
+
+        speak(key, [(0.2, first),
+                    (at_phrase(S, key, "Во втором", -0.3), second),
+                    (at_phrase(S, key, "Три больше", -0.2), lambda: went.update(second=compared(1))),
+                    (at_phrase(S, key, "В третьем", -0.4), third),
+                    (at_phrase(S, key, "Восемь больше", -0.2), last),
+                    (at_phrase(S, key, "теперь лучший", -0.1), lambda: crowned(2))], pause=0.3)
+        S.note("сравнения: во втором больше", went.get("second"), "в третьем больше", went.get("third"),
+               "лучший", ordinal[scene["best"]], "грибов", scene["held"])
+        if (went.get("second"), went.get("third"), scene["best"]) != (False, True, 2):
+            raise RuntimeError(f"сравнения {went}, лучший {scene['best']}, а в реплике — нет, да и третий")
+        tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.9}])
+        marked("третий")                           # за треть секунды до метки — кадр превью: облачков нет
+        S.say(tim, "k02", pause=0.3)
+
+        marked("две")
+        key = "n02"
+        build_at = max(2.2, at_phrase(S, key, "Так сложный", 0.0))
+        speak(key, [(0.3, lambda: act(dict({"flow": [{"id": "f", "active": "q2"}]}, **calc("развилка первая…")))),
+                    (1.3, lambda: act({"flow": [{"id": "f", "active": "q3"}]})),
+                    (1.6, lambda: think("…и развилка вторая")),
+                    (build_at - 0.1, lambda: think("сложный выбор — из простых"))], pause=0.4)
+
+        # Перестройка (вырезано): вместо сундуков — огонёк, датчик «день», плитка и дверь на луче.
+        marked("перестройка")
+        gate = cls.GATE
+        ember, sensor, plate, door, wall = [gate[name] for name in ("ember", "sensor", "plate", "door", "wall")]
+        walls = [[door, top, door_tile], [door, low, door_tile], [wall, top, log], [wall, low, log]]
+        tim.act([{"setup": dict(calc(""), tags=[], glow=False, flow=[{"id": "f", "remove": True}]), "dur": 0},
+                 {"setup": {"unstock": [[x, G, mushroom, 0] for x in chests]}},
+                 {"setup": {"unbuild": [[x, G] for x in chests]}}, {"wait": 0.2},
+                 {"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(spot["kir"])], "set": walls}},
+                 {"wait": 0.2},
+                 {"setup": {"build": [[ember, low, "Ember", 0, GREEN], [sensor, low, "Sensor", 0],
+                                      [plate, low, "Plate"]]}},
+                 {"setup": {"machine_set": [[ember, low, {"coal": 8}]]}}, {"wait": 0.6}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": 1}]))
+        cases = []
+
+        def state(wait=0.05):
+            """Что сейчас в игре: день ли (датчик пропускает луч), стоит ли гость на плитке, открыта ли дверь."""
+            ack = tim.act([{"setup": {"probe": [door, top, door, low]}, "dur": 0}, {"wait": wait}])
+            tiles = [int(row[0]) for row in (ack.get("probe") or {}).get("rows") or []]
+            return {"day": lit(ack, (sensor, low)), "guest": lit(ack, (plate, low)), "door": tiles == [open_tile] * 2,
+                    "shut": tiles == [door_tile] * 2, "frame": ack["end_frame"]}
+
+        def case(name, **want):
+            """Случай сверяется с игрой и ложится строкой в табло: день, гость, дверь."""
+            now = state()
+            S.note(name, {key: value for key, value in now.items() if key != "frame"})
+            wrong = {key: now[key] for key, value in want.items() if now[key] != value}
+            if wrong:
+                raise RuntimeError(f"{name}: в игре {now}, а нужно {want}")
+            cases.append(["да" if now["day"] else "нет", "да" if now["guest"] else "нет",
+                          "открыта" if now["door"] else "закрыта"])
+            return {"board": [{"id": "t", "at": list(spot["table"]), "cell": [38, 12], "title": "день и гость",
+                               "head": ["день", "гость", "дверь"], "cells": [list(row) for row in cases],
+                               "row": len(cases) - 1, "tone": "screen"}]}
+
+        def both(count, **more):
+            """Схема условия из двух частей: ромб и одна ветка."""
+            shapes = [{"id": "q", "kind": "if", "text": "день и\nгость?", "at": [0, 0]},
+                      {"id": "open", "kind": "op", "text": "открыть дверь", "at": [5.0, 0]}]
+            links = [["q", "open", "да"]] if count > 1 else []
+            entry = {"id": "g", "at": list(spot["both"]), "nodes": shapes[:count], "links": links}
+            return {"flow": [dict(entry, **more)]}
+
+        names = [{"at": [sensor + 0.5, 42.75], "text": "день", "color": sky},
+                 {"at": [plate + 0.5, 42.75], "text": "плитка", "color": sky},
+                 {"at": [door + 0.5, 42.75], "text": "дверь", "color": gold}]
+        found = EP.machines(tim, [ember, low, plate, low])
+        kinds = [(found.get((x, low)) or {}).get("kind") for x in (ember, sensor, plate)]
+        S.note("дверь: постройки", kinds, "стена за дверью", EP.tile(tim, (wall, low)) == log)
+        if kinds != ["Ember", "Sensor", "Plate"]:
+            raise RuntimeError(f"схема двери собрана не так: {kinds}")
+        act({"tags": names})
+        ack = tim.act([{"wait": 0.8}])
+        S.mark(tim, "дверь", ack)
+
+        # 3. Условие из двух частей: день есть, гостя нет — дверь закрыта.
+        S.say(tim, "t02", pause=0.3)
+        key = "n03"
+        speak(key, [(0.3, lambda: act(both(1, active="q", grow=0.3))),
+                    (at_phrase(S, key, "если сейчас", -0.2), lambda: act(both(2, active="q"))),
+                    (at_phrase(S, key, "День есть", -0.2),
+                     lambda: act(case("день без гостя", day=True, guest=False, shut=True)))], pause=0.2)
+
+        # 4. Гость встал на плитку: день и гость — дверь открылась.
+        kir.soft([{"goto": [plate, G], "max": 8}, {"face": 1}])
+        now = state(0.1)
+        first_frame = now["frame"]
+        while not now["door"] and (now["frame"] - first_frame) / 30.0 < 8.0:
+            now = state(0.1)
+        act(dict(case("день и гость", day=True, guest=True, door=True), **stroll("g", ["q", "open"])))
+        marked("гость")                            # кадр превью — через секунду: гость на плитке, дверь открыта
+        tim.act([{"wait": 1.3}])
+        S.say(tim, "k03", pause=0.3)
+
+        # 5. Ночью гость на месте, а дня нет: одной части мало — дверь закрыта.
+        marked("ночь")
+        key = "n04"
+
+        def night():
+            """Темнеет; как только дверь закрылась — случай ложится в табло."""
+            ack = tim.act([{"setup": {"time_lapse": {"to": 0.72, "sec": cls.DUSK}}, "dur": 0}, {"wait": 0.1}])
+            first = ack["end_frame"]
+            now = state(0.1)
+            # Предел — с запасом: на репетиции кадры идут вдвое быстрее игрового времени.
+            while not now["shut"] and (now["frame"] - first) / 30.0 < cls.DUSK * 10.0 + 10.0:
+                now = state(0.1)
+            S.note("ночь: дверь закрылась через", round((now["frame"] - first) / 30.0, 1), "с после заката")
+            act(dict(case("ночь с гостем", day=False, guest=True, shut=True), flow=[{"id": "g", "active": "q"}]))
+
+        parts_at = at_phrase(S, key, "Условие с", -0.1)
+        speak(key, [(0.1, night),
+                    (parts_at, lambda: act(calc("нужны обе части: день и гость"))),
+                    (parts_at + 2.2, lambda: act(dict(calc(""), flow=[{"id": "g", "active": ""}])))], pause=0.4)
+        S.note("табло случаев", cases)
+        if cases != [["да", "нет", "закрыта"], ["да", "да", "открыта"], ["нет", "да", "закрыта"]]:
+            raise RuntimeError(f"случаи {cases}")
+
+        # 6. Вывод.
+        marked("вывод")
+        act(calc(""))
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i32"] = I32
