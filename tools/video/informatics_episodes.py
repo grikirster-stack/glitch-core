@@ -14085,3 +14085,359 @@ class I33:
 
 
 EP.EPISODES["i33"] = I33
+
+
+# ------------------------------------------------------------------ I35. ЦИКЛ СО СЧЁТЧИКОМ
+class I35:
+    """Как повторить ровно пять раз: цикл со счётчиком. Первая сцена — забор. Кир ставит столбы сам, как
+    игрок: брёвна у него в рюкзаке, и он дотягивается до всех пяти мест, стоя посередине. Счётчик на табло
+    растёт с каждым кругом: пока он не больше пяти, огонёк шага идёт по блок-схеме в действие, на шестёрке —
+    к концу. Сколько столбов стоит, режиссёр считает по карте тайлов. Вторая сцена — счётчик из настоящей
+    механики: луч идёт через нажимную плитку в две защёлки подряд и в салютницу. Каждая защёлка делит
+    импульсы пополам, и салют взлетает на каждый четвёртый шаг на плитку. Кир встаёт на плитку четыре раза;
+    включены ли защёлки и горит ли луч в салютнице, читается из игры. Между сценами площадку перестраивает
+    режиссёр (вырезано); он же включает первую защёлку, чтобы счёт начался с нуля. Рисунок съёмки —
+    блок-схема, табло и облачко Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Как повторить ровно пять раз?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("РОВНО ПЯТЬ —", "НИ СТОЛБОМ БОЛЬШЕ!")
+    CENTER = 365.5
+    CAM_Y = 37.5                         # кадр на треть клетки выше обычного: над схемой — место подписи крючка
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    START = 365                          # Кир стоит посередине будущего забора и дотягивается до всех мест
+    POSTS = (362, 364, 366, 368, 370)    # столбы стоят через клетку
+    BUSH = (369, 371)                    # столбцы куста у дома: он заслонил бы пятый столб
+    # Вторая сцена: огонёк и плитка, дальше две защёлки и салютница через клетку — в просветах виден луч.
+    # rest — куда Кир сходит с плитки.
+    RING = {"ember": 361, "plate": 362, "rest": 363, "first": 364, "second": 366, "launcher": 368}
+    GUESTS = 4                           # на каком госте взлетает салют
+    # tim — где стоит Тим (в широком кадре на клетку левее); flow — середина ромба схемы (в вертикальном —
+    # первого блока): в широком кадре блоки стоят в два ряда, в вертикальном — столбиком; count — счётчик.
+    WIDE = {"tim": 359, "flow": (366.6, 34.3), "count": (356.3, 34.7), "guests": (359.2, 34.6)}
+    # В вертикальном кадре счётчик стоит под схемой: её панель рисуется поверх табло и закрыла бы его.
+    TALL = {"tim": 360, "flow": (364.3, 27.0), "count": (364.4, 34.0), "guests": (361.0, 30.0)}
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "t01": ("t", "Кир, поставь ровно пять столбов!"),
+        "k01": ("k", "А как не сбиться со счёта?"),
+        "n01": ("n", "Заведём счётчик. Сначала в нём единица. Пока счётчик не больше пяти, ставим столб "
+                     "и прибавляем к счётчику один."),
+        "n02": ("n", "Первый столб. Второй. Третий. Четвёртый. Пятый. В счётчике шесть: шесть больше пяти — "
+                     "и цикл закончился."),
+        "k02": ("k", "Ровно пять — ни столбом больше!"),
+        "t02": ("t", "А этот счётчик считает гостей сам!"),
+        "n03": ("n", "Плитка, две защёлки и салютница. Каждый шаг на плитку — один импульс. Первый гость — "
+                     "тихо. Второй — тихо. Третий — тихо. А четвёртому — салют!"),
+        "k03": ("k", "Я четвёртый — и мне салют!"),
+        "n04": ("n", "Запомни. Когда число повторов известно заранее, заводят счётчик. С каждым кругом он "
+                     "растёт на единицу, а на последнем числе цикл заканчивается."),
+    }
+    # Между сценами площадку перестраивает режиссёр — этот кусок вырезан.
+    CUT = [("старт", 0, "перестройка", 0, {"hold": 2.5}), ("гости", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Ровно пять столбов"), ("счётчик", "Цикл со счётчиком"), ("забор", "Ставим забор"),
+                ("гости", "Счётчик из защёлок"), ("вывод", "Что запомнить")]
+    HOOK = ("четвёртый", -75, 150)       # четвёртый шаг на плитку — и салютница стреляет
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n04", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("известно заранее", "badge:5", "ЧИСЛО ПОВТОРОВ ИЗВЕСТНО", "", 0, (255, 255, 255)),
+            ("С каждым кругом", "badge:+1", "КАЖДЫЙ КРУГ — ПЛЮС ОДИН", "", 0, (255, 255, 255)),
+            ("на последнем", "badge:!", "ПОСЛЕДНЕЕ ЧИСЛО — СТОП", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["КАЖДОМУ ЧЕТВЁРТОМУ —", "САЛЮТ!"],
+        # В широком кадре табло стоит под подписью в одну строку; в вертикальном табло стоит у верха кадра,
+        # и подпись в две строки опущена под него.
+        "hook_text_wide": ["КАЖДОМУ ЧЕТВЁРТОМУ — САЛЮТ!"],
+        "hook_text_y": 0.03,
+        "hook_text_y_portrait": 0.3,
+        "hook_say": "Счётчик сказал: четыре. Салют!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "РОВНО ПЯТЬ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как повторить действие ровно столько раз, сколько нужно. Ставь лайк "
+                     "и подписывайся на канал Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Превью: A — пять столбов (схема к этому мигу убрана, кадр широкий — столбы стоят между наклейками
+        # котиков); B — салют четвёртому гостю: вверху табло и вспышка, заголовок — под ними.
+        "thumbs": {"a": ["РОВНО ПЯТЬ —", "НИ СТОЛБОМ БОЛЬШЕ!"], "b": ["КАЖДОМУ ЧЕТВЁРТОМУ —", "САЛЮТ!"],
+                   "shorts": ["РОВНО ПЯТЬ —", "НИ СТОЛБОМ БОЛЬШЕ!"],
+                   "sticker": "СЧЁТЧИК", "sticker_a": (0.5, 0.45), "sticker_b": (0.5, 0.63),
+                   "sticker_shorts": (0.5, 0.62), "lines_y_a": 0.06, "lines_y_b": 0.34, "lines_y_shorts": 0.3},
+        "thumb_a_at": ("пять", -0.3), "thumb_a_crop": (704, 455, 1.36),
+        "thumb_b_at": ("четвёртый", 1.0), "thumb_b_crop": (671, 420, 1.2),
+        "yt_title": "Как повторить ровно пять раз? Цикл со счётчиком | Мур-Глитч",
+        "yt_alt": ["Ровно пять — ни столбом больше! Что такое цикл со счётчиком",
+                   "Каждому четвёртому — салют: счётчик из защёлок"],
+        "yt_about": [
+            "Как сделать что-то ровно пять раз и не сбиться? Завести счётчик: с каждым кругом он растёт "
+            "на единицу, а на последнем числе цикл заканчивается. Котики в игре «Мур-Глитч» ставят забор "
+            "из пяти столбов со счётчиком на табло. А потом собирают счётчик из настоящих деталей: плитка, "
+            "две защёлки и салютница считают гостей сами — салют взлетает каждому четвёртому.",
+            "Столбы Кир ставит сам, как игрок, а сколько их стоит, мы считаем по карте игры. Плитка, защёлки "
+            "и салютница настоящие: что включено, мы читаем из игры. Между сценами площадку перестроили. "
+            "Блок-схему, табло и подписи мы нарисовали.",
+        ],
+        "yt_remember": ["число повторов известно заранее — нужен цикл со счётчиком;",
+                        "с каждым кругом счётчик растёт на единицу;",
+                        "на последнем числе цикл заканчивается;",
+                        "считать умеет и схема: защёлка делит импульсы пополам."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "цикл со счётчиком", "цикл",
+                    "счётчик", "цикл с параметром", "алгоритм", "блок-схема", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #алгоритм",
+        "yt_home": "Попробуй дома: сделай ровно семь приседаний, считая вслух. Что в этом цикле счётчик, "
+                   "а что — действие? На каком числе ты остановишься?",
+        "yt_shorts": "Каждому четвёртому — салют! Цикл со счётчиком",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        START, posts = cls.START, list(cls.POSTS)
+        log, air = T["LOG"], T["AIR"]
+        sky = "#8CEBFF"
+        scene = {"i": 1}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Счёт в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        # Блок-схема цикла со счётчиком. В широком кадре главная линия идёт слева направо, тело цикла стоит
+        # под ней; в вертикальном — столбиком, обратная стрелка обходит блоки слева.
+        if portrait:
+            places = {"start": [0, 0], "q": [0, 1.6], "end": [3.7, 1.6], "put": [0, 3.5], "inc": [0, 5.0]}
+            back = {"from": "inc", "to": "q", "out": "left", "in": "left", "via": [[-2.9, 5.0], [-2.9, 1.6]]}
+        else:
+            places = {"start": [-6.6, 0], "q": [0, 0], "end": [4.4, 0], "put": [0, 2.1], "inc": [-4.3, 2.1]}
+            back = {"from": "inc", "to": "q", "out": "top", "in": "left", "via": [[-4.3, 0]]}
+        texts = {"start": ("op", "i := 1"), "q": ("if", "i <= 5?"), "end": ("end", "конец"),
+                 "put": ("op", "поставь столб"), "inc": ("op", "i := i + 1")}
+        shapes = {name: {"id": name, "kind": kind, "text": text, "at": places[name]}
+                  for name, (kind, text) in texts.items()}
+        arrows = [["start", "q"], ["q", "end", "нет"], ["q", "put", "да"], ["put", "inc"], back]
+
+        def ends(arrow):
+            return (arrow["from"], arrow["to"]) if isinstance(arrow, dict) else (arrow[0], arrow[1])
+
+        def chart(names, **more):
+            """Схема из блоков names: она растёт вслед за словами."""
+            links = [arrow for arrow in arrows if all(name in names for name in ends(arrow))]
+            entry = {"id": "f", "at": list(spot["flow"]), "nodes": [shapes[name] for name in names], "links": links}
+            return {"flow": [dict(entry, **more)]}
+
+        def stroll(path, speed=7, rest=0.15):
+            return {"flow": [{"id": "f", "walk": path, "speed": speed, "pause": rest}]}
+
+        def counter(**more):
+            entry = {"id": "n", "at": list(spot["count"]), "cell": [30, 14], "font": 10, "head": ["i"],
+                     "cells": [[str(scene["i"])]], "tone": "screen"}
+            return {"board": [dict(entry, **more)]}
+
+        def standing():
+            """Сколько столбов стоит и где — по карте тайлов."""
+            ack = tim.act([{"setup": {"probe": [posts[0], G, posts[-1], G]}, "dur": 0}, {"wait": 0.05}])
+            row = ((ack.get("probe") or {}).get("rows") or [[]])[0]
+            return [posts[0] + index for index, tile in enumerate(row) if int(tile) == log]
+
+        def post():
+            """Один круг цикла: проверка счётчика; если он не больше пяти — Кир ставит столб сам, как игрок,
+            и счётчик растёт. Возвращает, был ли поставлен столб."""
+            number = scene["i"]
+            if number > len(posts):
+                act(dict(stroll(["q", "end"]), **calc(f"{number} больше {len(posts)} — стоп!")))
+                return False
+            x = posts[number - 1]
+            if not EP.place(S, kir, (x, G), I["LOG"]):
+                S.note("столб поставил режиссёр", number)
+                tim.act([{"setup": {"set": [[x, G, log]]}, "dur": 0}, {"wait": 0.1}])
+            scene["i"] = number + 1
+            # Огонёк проходит круг схемы, счётчик растёт — одним батчем: Кир ставит столбы под счёт голоса.
+            act(dict(stroll(["q", "put", "inc", "q"], speed=14, rest=0.05),
+                     board=[{"id": "n", "set": [[0, 0, str(scene["i"])]]}]))
+            return True
+
+        if len(posts) != 5 or cls.GUESTS != 4:
+            raise RuntimeError("числа не те, что в репликах")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [START, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        # Куст у дома растёт перед клеткой пятого столба и закрывает его: в этой серии куста в кадре нет.
+        tim.act([{"setup": {"hide": {"plants": list(cls.BUSH)}}}])
+        stands = [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(START)]
+        tim.act([{"setup": {"teleport": stands, "clear_inv": True}}, {"wait": 0.3},
+                 {"setup": {"give": [[KIR, I["LOG"], len(posts)]]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        if START in posts or max(abs(x - START) for x in posts) > 5:
+            raise RuntimeError("Кир не дотянется до всех столбов со своего места")
+        row = PD.probe(tim, [posts[0], G, posts[-1], G])[0]
+        S.note("старт: место забора", sorted(set(int(tile) for tile in row)),
+               "брёвен у Кира", EP.inv_count(kir, I["LOG"]))
+        if any(int(tile) != air for tile in row):
+            raise RuntimeError(f"место забора занято: {row}")
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Ровно пять столбов: как не сбиться со счёта?
+        S.say(tim, "t01", pause=0.3)
+        S.say(tim, "k01", pause=0.3)
+
+        # 2. Счётчик: схема цикла растёт вслед за словами.
+        marked("счётчик")
+        key = "n01"
+        one_at = max(1.3, at_phrase(S, key, "Сначала", -0.1))
+        while_at = max(one_at + 1.5, at_phrase(S, key, "Пока счётчик", -0.1))
+        put_at = max(while_at + 1.5, at_phrase(S, key, "ставим столб", -0.2))
+        plus_at = max(put_at + 1.0, at_phrase(S, key, "прибавляем", -0.2))
+        speak(key, [(0.3, lambda: act(counter(grow=0.3))),
+                    (one_at, lambda: act(chart(["start"], active="start", grow=0.3))),
+                    (while_at, lambda: act(chart(["start", "q", "end"], active="q"))),
+                    (put_at, lambda: act(chart(["start", "q", "end", "put"], active="put"))),
+                    (plus_at, lambda: act(chart(["start", "q", "end", "put", "inc"], active="inc")))], pause=0.3)
+
+        # 3. Забор: пять кругов — пять столбов; на шестёрке проверка отвечает «нет».
+        marked("забор")
+        key = "n02"
+        built = []
+        words = ["Первый столб", "Второй", "Третий", "Четвёртый", "Пятый"]
+        steps = [(0.2, lambda: (act(stroll(["start", "q"], speed=9, rest=0.1)), built.append(post())))]
+        steps += [(at_phrase(S, key, word, -0.2), lambda: built.append(post())) for word in words[1:]]
+        six_at = at_phrase(S, key, "В счётчике шесть", -0.1)
+        steps += [(six_at, lambda: built.append(post()))]
+
+        def over():
+            """Цикл закончился: в облачке Тима — сколько столбов встало."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3},
+                     {"setup": calc(f"цикл закончился: столбов — {len(standing())}"), "dur": 0}])
+
+        steps += [(max(six_at + 2.2, at_phrase(S, key, "и цикл закончился", -0.4)), over)]
+        speak(key, steps, pause=0.3)
+        fence = standing()
+        S.note("забор: круги", built, "столбы в клетках", fence, "счётчик", scene["i"],
+               "брёвен у Кира", EP.inv_count(kir, I["LOG"]))
+        if built != [True] * 5 + [False] or fence != posts or scene["i"] != 6:
+            raise RuntimeError(f"забор: круги {built}, столбы {fence}, счётчик {scene['i']}")
+        # Для кадра превью схема и счётчик убраны: в кадре остаётся забор.
+        tim.act([{"setup": dict(calc(""), flow=[{"id": "f", "remove": True}], board=[{"id": "n", "remove": True}]),
+                  "dur": 0}, {"wait": 0.9}])
+        marked("пять")                             # за треть секунды до метки — кадр превью: облачков нет
+        S.say(tim, "k02", pause=0.5)
+
+        # Перестройка (вырезано): вместо забора — огонёк, плитка, две защёлки и салютница. Защёлки режиссёр
+        # включает заранее: с такого положения салют взлетает на четвёртый шаг на плитку.
+        marked("перестройка")
+        ring = cls.RING
+        ember, plate, first, second, launcher = [(ring[name], G) for name in
+                                                 ("ember", "plate", "first", "second", "launcher")]
+        rest = ring["rest"]
+        parts = [first, second, launcher]
+        tim.act([{"setup": dict(calc(""), set=[[x, G, air] for x in posts]), "dur": 0}, {"wait": 0.2},
+                 {"setup": {"teleport": [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(rest)], "clear_inv": True}},
+                 {"wait": 0.2},
+                 {"setup": {"build": [[ember[0], G, "Ember", 0, GREEN], [plate[0], G, "Plate"],
+                                      [first[0], G, "Latch"], [second[0], G, "Latch"],
+                                      [launcher[0], G, "Launcher"]]}},
+                 {"setup": {"machine_set": [[ember[0], G, {"coal": 8}]]}}, {"wait": 0.6},
+                 # Включена первая защёлка — её луч сам щёлкает вторую, и салютница стреляет ещё за кадром.
+                 {"setup": {"machine_set": [[first[0], G, {"on": True, "color": GREEN, "out_dir": 0}]]}},
+                 {"wait": 1.5}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        rect = [plate[0], G, launcher[0], G]
+
+        def state(wait=0.05):
+            """Что сейчас в игре: нажата ли плитка, включены ли защёлки, горит ли луч в салютнице."""
+            ack = tim.act([{"setup": {"mprobe": rect}, "dur": 0}, {"wait": wait}])
+            return {"plate": lit(ack, plate), "first": bool(probed(ack, first, "on")),
+                    "second": bool(probed(ack, second, "on")), "fire": bool(probed(ack, launcher, "lit")),
+                    "frame": ack["end_frame"]}
+
+        def bits(now):
+            return [now["first"], now["second"], now["fire"]]
+
+        found = EP.machines(tim, rect)
+        kinds = [(found.get(cell) or {}).get("kind") for cell in [plate] + parts]
+        ready = state()
+        S.note("счётчик гостей: постройки", kinds, "защёлки и салютница", bits(ready), "плитка", ready["plate"])
+        if kinds != ["Plate", "Latch", "Latch", "Launcher"] or bits(ready) != [True, True, True] or ready["plate"]:
+            raise RuntimeError(f"счётчик гостей собран не так: {kinds}, {ready}")
+        names = [{"at": [plate[0] + 0.5, 42.75], "text": "плитка", "color": sky},
+                 {"at": [launcher[0] + 0.5, 42.75], "text": "салют", "color": "#FFD86E"}]
+        tally = {"board": [{"id": "g", "at": list(spot["guests"]), "cell": [30, 14], "font": 10, "title": "гость №",
+                            "cells": [["", "", "", ""]], "tone": "screen"}]}
+        act({"tags": names})
+        ack = tim.act([{"wait": 0.8}])
+        S.mark(tim, "гости", ack)
+
+        # 4. Счётчик из защёлок: каждый шаг на плитку — импульс; четвёртому гостю — салют.
+        S.say(tim, "t02", pause=0.3)
+        key = "n03"
+        seen = []
+
+        def guest(number):
+            """Гость number: Кир встаёт на плитку и сходит с неё — одним батчем, под счёт рассказчицы. Что
+            стало с защёлками и салютницей, читается из игры тем же батчем, каким номер гостя ложится в табло."""
+            kir.soft([{"goto": [plate[0], G], "max": 3}, {"wait": 0.4}, {"goto": [rest, G], "max": 3},
+                      {"face": -1}])
+            shown = {"board": [{"id": "g", "set": [[0, number - 1, str(number)]], "col": number - 1}]}
+            ack = tim.act([{"setup": dict(shown, mprobe=rect), "dur": 0}, {"wait": 0.05}])
+            seen.append([bool(probed(ack, first, "on")), bool(probed(ack, second, "on")),
+                         bool(probed(ack, launcher, "lit"))])
+
+        def last():
+            marked("четвёртый")
+            guest(4)
+
+        speak(key, [(0.3, lambda: act(tally)),
+                    (at_phrase(S, key, "Первый гость", -0.3), lambda: guest(1)),
+                    (at_phrase(S, key, "Второй", -0.3), lambda: guest(2)),
+                    (at_phrase(S, key, "Третий", -0.3), lambda: guest(3)),
+                    (at_phrase(S, key, "А четвёртому", -0.3), last)], pause=0.4)
+        S.note("гости: защёлки и салютница после каждого", seen)
+        want = [[False, True, True], [True, False, False], [False, False, False], [True, True, True]]
+        if seen != want:
+            raise RuntimeError(f"счётчик гостей: {seen}, а нужно {want}")
+        S.say(tim, "k03", pause=0.4)
+
+        # 5. Вывод.
+        marked("вывод")
+        S.say(tim, "n04", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i35"] = I35
