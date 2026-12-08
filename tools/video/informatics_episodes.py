@@ -7794,3 +7794,1455 @@ class I40:
 
 
 EP.EPISODES["i40"] = I40
+
+
+# ------------------------------------------------------------------ I41. ГОТОВЫЕ ФУНКЦИИ
+class I41:
+    """Что язык умеет считать сам: готовые функции. Кир прыгнул на два и семь десятых метра и стоит на линейке
+    под полом — между отметками «2» и «3». Round округляет до ближайшего целого: Кир шагает к тройке. Int
+    отбрасывает дробный хвост: Кир идёт к двойке. Frac оставляет один хвост: отрезок от двойки до флажка «2.7».
+    Потом квадрат и корень: sqr складывает из снежных блоков квадрат четыре на четыре, sqrt находит его сторону.
+    И random: шесть клеток с номерами, загорается случайная, Кир бежит к ней. Значения переменных показывает
+    табло памяти под листингом. Кир ходит сам; блоки ставит режиссёр и считает их по карте тайлов; случайные
+    числа выбраны заранее. Рисунок съёмки — листинг, табло, подписи отметок и подсветка клеток."""
+
+    SERIES = "informatics"
+    TITLE = ("Что язык умеет считать сам?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ТРИ СПОСОБА", "ОТРЕЗАТЬ ХВОСТ!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # Листинг — слева вверху, табло памяти — полоской под ним: всё выше облачков. two — клетка отметки «2»
+    # (метр на линейке — четыре клетки), rest — где Кир ждёт, пока строят квадрат, square — левый столбец
+    # квадрата (правее стоит куст: он рисуется поверх блоков), dice — клетка с номером один.
+    WIDE = {"tim": 359, "code": (356.0, 32.3), "memory": (356.1, 36.3), "two": 363, "rest": 361, "square": 365,
+            "dice": 363}
+    TALL = {"tim": 360.5, "code": (360.6, 32.0), "memory": (360.7, 36.0), "two": 362, "rest": 362, "square": 365,
+            "dice": 363}
+    MARKS = (2, 3, 4)                    # целые отметки линейки
+    JUMP = 2.7                           # длина прыжка, метров
+    METRE = 4                            # клеток в метре на линейке
+    SIDE = 4                             # сторона квадрата, блоков
+    ROLLS = (4, 1, 5)                    # «случайные» числа выбраны заранее: оба дубля одинаковые
+    TAIL = ["x := 2.7;", "a := round(x);", "b := int(x);", "c := frac(x);"]
+    POWER = ["s := sqr(4);", "a := sqrt(s);"]
+    CHANCE = ["k := random(6) + 1;"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "t01": ("t", "Кир прыгнул на два и семь десятых метра. Что записать — два или три?"),
+        "k01": ("k", "Пиши три! Почти три же!"),
+        "n01": ("n", "Смотря как спросить. В Паскале есть готовые функции — они считают сами."),
+        "n02": ("n", "Функция «round» округляет до ближайшего целого. До тройки ближе — получается три."),
+        "n03": ("n", "«Int» отбрасывает дробный хвост. Целых метров только два."),
+        "n04": ("n", "А «frac» оставляет один хвост: ноль целых семь десятых."),
+        "k02": ("k", "Одно число — три ответа! Мне нравится «round»."),
+        "n05": ("n", "Есть и другие. «Sqr» возводит в квадрат: четыре на четыре — шестнадцать блоков."),
+        "n06": ("n", "«Sqrt» идёт обратно — извлекает корень: у квадрата из шестнадцати блоков сторона четыре."),
+        "t02": ("t", "Туда и обратно: из четырёх — шестнадцать, из шестнадцати — четыре!"),
+        "n07": ("n", "А «random» выдаёт случайное число."),
+        "k03": ("k", "Как кубик?"),
+        "n08": ("n", "Да. Здесь — от одного до шести. Бросаем!"),
+        "k04": ("k", "Четыре! Теперь один! Пять! Не угадаешь!"),
+        "n09": ("n", "Запомни: в языке есть готовые функции. Одни разбирают дробное число, другие считают "
+                     "квадрат и корень, а третьи выдают случайное число."),
+    }
+    TTS_TEXT = {   # имена функций в кадре стоят латиницей, а голос читает их по-русски
+        "n02": "Функция «раунд» округляет до ближайшего целого. До тройки ближе — получается три.",
+        "n03": "«Инт» отбрасывает дробный хвост. Целых метров только два.",
+        "n04": "А «фрак» оставляет один хвост: ноль целых семь десятых.",
+        "k02": "Одно число — три ответа! Мне нравится «раунд».",
+        "n05": "Есть и другие. «Эс кью эр» возводит в квадрат: четыре на четыре — шестнадцать блоков.",
+        "n06": "«Эс кью эр тэ» идёт обратно — извлекает корень: у квадрата из шестнадцати блоков сторона четыре.",
+        "n07": "А «рандом» выдаёт случайное число.",
+    }
+    CUT = [("старт", 0, "функции", 0, {"hold": 2.5}), ("функции", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Два или три?"), ("функции", "Round, int и frac"), ("квадрат", "Квадрат и корень"),
+                ("случай", "Случайное число"), ("вывод", "Что запомнить")]
+    HOOK = ("целая", -50, 150)           # на табло уже три; Кир идёт от тройки к двойке — и в памяти два
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n09", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("Одни", "badge:2.7", "ROUND, INT, FRAC", "", 0, (255, 255, 255)),
+            ("другие", "badge:16", "SQR И SQRT", "", 0, (255, 255, 255)),
+            ("а третьи", "ask", "RANDOM — СЛУЧАЙ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ТРИ СПОСОБА", "ОТРЕЗАТЬ ХВОСТ!"],
+        # Листинг стоит у верха кадра: у широкого крючка подпись в одну строку и кадр без обрезки.
+        "hook_text_wide": ["ТРИ СПОСОБА ОТРЕЗАТЬ ХВОСТ!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Два и семь десятых — это два или три?",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ФУНКЦИИ СЧИТАЮТ САМИ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, какие функции уже есть в языке. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ТРИ СПОСОБА", "ОТРЕЗАТЬ ХВОСТ!"], "b": ["2,7 — ЭТО", "ДВА ИЛИ ТРИ?"],
+                   "sticker": "ROUND, INT, FRAC", "sticker_a": (0.6, 0.6), "sticker_b": (0.4, 0.6),
+                   "sticker_shorts": (0.5, 0.6)},
+        # Превью — линейка под полом крупно, ниже табло памяти: A — отрезок «0.7» от двойки до флажка,
+        # Кир стоит на двойке; B — Кир шагнул к тройке. Наклейка — сбоку от Кира.
+        "thumb_a_at": ("хвост", 4.3), "thumb_a_crop": (640, 512, 1.9),
+        "thumb_b_at": ("округлил", 1.5), "thumb_b_crop": (640, 512, 1.9),
+        "yt_title": "Что язык умеет считать сам? Round, int, frac, sqr, sqrt и random | Мур-Глитч",
+        "yt_alt": ["Два и семь десятых — это два или три? Готовые функции Паскаля",
+                   "Три способа отрезать хвост: round, int и frac"],
+        "yt_about": [
+            "Кир прыгнул на два и семь десятых метра. Что записать — два или три? Смотря какую функцию "
+            "спросить. Round округляет до ближайшего целого, int отбрасывает дробный хвост, а frac оставляет "
+            "только его. Котики в игре «Мур-Глитч» проверяют это на линейке, потом складывают из блоков "
+            "квадрат — так работают sqr и sqrt — и ловят случайное число, которое выдаёт random.",
+            "Кир ходит по линейке сам, блоки квадрата — настоящие, их ставим мы и считаем по карте игры. "
+            "Программу игра не исполняет: листинг и табло памяти мы нарисовали, а «случайные» числа выбрали "
+            "заранее. Int возвращает целую часть как дробное число — 2.0; на табло оно записано короче.",
+        ],
+        "yt_remember": ["round округляет до ближайшего целого;",
+                        "int отбрасывает дробную часть, frac оставляет только её;",
+                        "sqr возводит в квадрат, sqrt извлекает квадратный корень;",
+                        "random выдаёт случайное число; ещё есть abs — модуль числа."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "round int frac", "sqr sqrt", "random", "стандартные функции", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: возьми число 7,5. Что дадут round, int и frac? А число 9,2? Проверь себя "
+                   "на линейке: отметь число и посмотри, какая целая отметка ближе.",
+        "yt_shorts": "2,7 — это два или три? Round, int и frac",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        import math
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        gold, sky = "#FFD86E", "#8CD3FF"
+        snow, air = T["SNOW"], T["AIR"]
+        two, left, first = spot["two"], spot["square"], spot["dice"]
+        flag = two + 0.5 + (cls.JUMP - 2) * cls.METRE          # где на линейке стоит флажок «2.7», клетки
+        whole, tail = math.trunc(cls.JUMP), cls.JUMP - math.trunc(cls.JUMP)
+        scene = {"board": ""}
+
+        def mark(number):
+            """Клетка отметки number на линейке."""
+            return two + (number - 2) * cls.METRE
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def memory(names, values, lines):
+            """Табло памяти под листингом в lines строк: имена в шапке, значения в строке. Прежнее табло
+            убирается; под коротким листингом табло стоит выше."""
+            gone = [{"id": scene["board"], "remove": True}] if scene["board"] else []
+            scene["board"] = "m" + str(len(names)) + names[0]
+            x, y = spot["memory"]
+            return {"board": gone + [{"id": scene["board"], "at": [x, y - (len(cls.TAIL) - lines) * 9.0 / 16.0],
+                                      "cell": [26, 12], "title": "память", "head": list(names),
+                                      "cells": [list(values)], "tone": "screen"}]}
+
+        def put(column, text):
+            return {"board": [{"id": scene["board"], "set": [[0, column, text]]}]}
+
+        def stored():
+            """Строка значений на табло памяти — по игре."""
+            ack = tim.act([{"wait": 0.05}])
+            film = (ack.get("status") or {}).get("film") or {}
+            return (((film.get("boards") or {}).get(scene["board"]) or {}).get("cells") or [[]])[0]
+
+        def where(cat):
+            return int(cat.status()["player"]["pos"][0] // 16)
+
+        def lit(cell, level=0.9):
+            """Подсветка пола под отметкой линейки или под клеткой с номером."""
+            return {"glow": [{"id": "spot", "rect": [cell, G + 1, cell, G + 1], "t": 0.5, "to": level, "sec": 0.3,
+                              "pulse": True}]}
+
+        def ruler(*more):
+            """Подписи линейки под полом: целые отметки и флажок прыжка; more — подписи сверх них."""
+            tags = [{"at": [mark(n) + 0.5, 42.75], "text": str(n), "color": gold} for n in cls.MARKS]
+            tags.append({"at": [flag, 42.75], "text": str(cls.JUMP), "color": sky})
+            return {"tags": tags + list(more)}
+
+        def frame_mark(name, ack, second):
+            """Метка посреди реплики: её кадр считается от начала реплики."""
+            S.mark(tim, name, {"start_frame": ack["start_frame"] + int(round(second * 30.0))})
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги (ходьба Кира)."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            for second, action in steps:
+                until(second)
+                action()
+            until(S.dur[key] + pause)
+
+        def walk(cell, name, **setup):
+            """Кир идёт в клетку cell; метка name ставится в начале пути; setup — что показать, когда дошёл."""
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+            kir.soft([{"goto": [cell, G], "max": 6}, {"face": 1}])
+            if where(kir) != cell:
+                raise RuntimeError(f"{name}: Кир в столбце {where(kir)}, а шёл в {cell}")
+            if setup:
+                tim.act([{"setup": setup, "dur": 0}])
+
+        if (round(cls.JUMP), whole, f"{tail:.1f}") != (3, 2, "0.7"):
+            raise RuntimeError("round, int и frac от длины прыжка не те, что в репликах")
+        if (cls.SIDE ** 2, math.isqrt(cls.SIDE ** 2)) != (16, 4):
+            raise RuntimeError("квадрат и корень не те, что в репликах")
+        if any(not 1 <= roll <= 6 for roll in cls.ROLLS) or cls.ROLLS != (4, 1, 5):
+            raise RuntimeError("случайные числа не те, что в реплике Кира")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [int(flag), G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(flag - 0.5)]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        tim.act([{"setup": ruler(), "dur": 0}])
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Два и семь десятых: round, int и frac. Кир — указатель на линейке.
+        S.say(tim, "t01", pause=0.3)
+        S.say(tim, "k01", pause=0.3)
+        listing = {"code": [{"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": 1, "cols": 20,
+                             "lines": cls.TAIL, "line": 1}]}
+        listing.update(memory(["x", "a", "b", "c"], [str(cls.JUMP), "", "", ""], len(cls.TAIL)))
+        key = "n01"
+        shown = at_phrase(S, key, "готовые функции", -0.2)
+        ack = S.say(tim, key, pause=0.3, mid=[(shown, listing, 0)])
+        frame_mark("функции", ack, shown)
+        key = "n02"
+        speak(key, [(at_phrase(S, key, "округляет", -0.2), lambda: tim.act([{"setup": bar(2), "dur": 0}])),
+                    (at_phrase(S, key, "До тройки", -0.1),
+                     lambda: walk(mark(3), "округлил", **dict(put(1, str(round(cls.JUMP))), **lit(mark(3)))))])
+        key = "n03"
+        speak(key, [(at_phrase(S, key, "отбрасывает", -0.3), lambda: tim.act([{"setup": bar(3), "dur": 0}])),
+                    (at_phrase(S, key, "Целых", -0.3),
+                     lambda: walk(mark(2), "целая", **dict(put(2, str(whole)), **lit(mark(2)))))])
+        key = "n04"
+        piece = {"lines": [{"id": "tail", "kind": "arrow", "pts": [[mark(2) + 0.5, 42.2], [flag, 42.2]],
+                            "color": sky, "flow": 3, "grow": 0.4}]}
+        piece.update(ruler({"at": [(mark(2) + 0.5 + flag) / 2.0, 41.85], "text": f"{tail:.1f}", "color": sky}))
+        cut = at_phrase(S, key, "оставляет", -0.2)
+        # Хвост Кир «называет» облачком без голоса: в вертикальном кадре без него картинка замирала.
+        named = dict(put(3, f"{tail:.1f}"), say={"who": KIR, "text": f"{tail:.1f}", "t": 1.4})
+        ack = S.say(tim, key, pause=0.3, mid=[(cut, dict(bar(4), **piece), 0),
+                                              (max(cut + 0.8, at_phrase(S, key, "ноль целых", 0.2)), named, 0),
+                                              (S.dur[key] + 0.1, bar(0), 0)])
+        frame_mark("хвост", ack, cut)            # кадр превью A — через 4,3 с: отрезок «0.7», облачка уже нет
+        values = stored()
+        S.note("после round, int и frac на табло", values, "Кир в столбце", where(kir))
+        if values != [str(cls.JUMP), "3", "2", "0.7"] or where(kir) != mark(2):
+            raise RuntimeError(f"после трёх функций на табло {values}, Кир в столбце {where(kir)}")
+        S.say(tim, "k02", pause=0.3)
+
+        # 2. Квадрат и корень: из блоков складывается квадрат, у квадрата находится сторона.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "квадрат", ack)
+        rows = [G - index for index in range(cls.SIDE)]
+
+        def cleared():
+            """Линейка убрана, листинг и табло — для квадрата; Кир отходит, чтобы не заслонять стройку."""
+            fresh = {"tags": [], "glow": False, "lines": [{"id": "tail", "remove": True}]}
+            fresh.update({"code": [{"id": "p", "lines": cls.POWER, "line": 0}]})
+            fresh.update(memory(["s", "a"], ["", ""], len(cls.POWER)))
+            tim.act([{"setup": fresh, "dur": 0}])
+            kir.soft([{"goto": [spot["rest"], G], "max": 6}, {"face": 1}])
+
+        def built():
+            """Квадрат растёт рядами снизу вверх; клетки через одну подкрашены, чтобы блоки было видно."""
+            steps = []
+            for index, row in enumerate(rows):
+                tiles = [[left + column, row, snow] for column in range(cls.SIDE)]
+                dark = [[left + column, y] for y in rows[:index + 1] for column in range(cls.SIDE)
+                        if (column + y) % 2 == 0]
+                steps += [{"setup": {"set": tiles, "glow": [{"id": "grid", "cells": dark, "t": 0.14}]}, "dur": 0},
+                          {"wait": 0.3}]
+            tim.act(steps)
+
+        def counted():
+            """Блоки квадрата — по карте тайлов: сколько их и какой длины нижний ряд."""
+            grid = PD.probe(tim, [left, rows[-1], left + cls.SIDE - 1, rows[0]])
+            total = sum(1 for line in grid for tile in line if int(tile) == snow)
+            side = sum(1 for tile in grid[-1] if int(tile) == snow) if grid else 0
+            return total, side
+
+        label = {"at": [left + cls.SIDE / 2.0, rows[-1] - 0.35], "text": f"{cls.SIDE} × {cls.SIDE} = {cls.SIDE ** 2}",
+                 "color": gold}
+
+        def tally():
+            """Сверка с игрой и подпись: сколько блоков в квадрате — столько ложится в «s»."""
+            total, side = counted()
+            S.note("в квадрате блоков", total, "в нижнем ряду", side)
+            if (total, side) != (cls.SIDE ** 2, cls.SIDE):
+                raise RuntimeError(f"в квадрате {total} блоков, в нижнем ряду {side}")
+            tim.act([{"setup": dict(put(0, str(total)), tags=[label]), "dur": 0}])
+
+        key = "n05"
+        speak(key, [(0.2, cleared),
+                    (at_phrase(S, key, "«Sqr»", -0.1), lambda: tim.act([{"setup": bar(1), "dur": 0}])),
+                    (at_phrase(S, key, "четыре на четыре", 0.0), built),
+                    (at_phrase(S, key, "шестнадцать", 0.0), tally)])
+        key = "n06"
+        whole_square = [left, rows[-1], left + cls.SIDE - 1, G]
+        asked = {"tags": [label, {"at": [left + cls.SIDE / 2.0, 42.75], "text": "сторона ?", "color": gold}]}
+        ripple = {"glow": [{"id": "count", "rect": whole_square, "t": 0.5,
+                            "spread": {"from": [left, G], "speed": 8, "to": 0.8}}]}
+        found = {"glow": [{"id": "count", "cells": []},
+                          {"id": "side", "rect": [left, G, left + cls.SIDE - 1, G], "t": 0.5, "to": 0.95, "sec": 0.4,
+                           "pulse": True}],
+                 "tags": [label, {"at": [left + cls.SIDE / 2.0, 42.75], "text": f"сторона {cls.SIDE}", "color": gold}]}
+        found.update(put(1, str(math.isqrt(cls.SIDE ** 2))))
+        root_at = max(0.8, at_phrase(S, key, "извлекает корень", 0.0))
+        blocks_at = max(root_at + 1.0, at_phrase(S, key, "из шестнадцати", -0.1))
+        side_at = max(blocks_at + 1.2, at_phrase(S, key, "сторона", 0.2))
+        S.say(tim, key, pause=0.3, mid=[(0.0, bar(2), 0), (root_at, asked, 0), (blocks_at, ripple, 0),
+                                        (side_at, found, 0), (max(side_at + 0.8, S.dur[key] + 0.1), bar(0), 0)])
+        values = stored()
+        S.note("после sqr и sqrt на табло", values)
+        if values != ["16", "4"]:
+            raise RuntimeError(f"после квадрата и корня на табло {values}")
+        S.say(tim, "t02", pause=0.3)
+
+        # 3. Random: шесть клеток, загорается случайная, Кир бежит к ней.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "случай", ack)
+        # Поле кубика — полоска табло на земле под полом: шесть клеток с номерами. Выпавшая клетка — в рамке.
+        strip = {"board": [{"id": "d", "at": [first, G + 1.06], "cell": [16, 14], "font": 10,
+                            "cells": [[str(number) for number in range(1, 7)]]}]}
+
+        def table():
+            """Квадрат убран; в листинге — одна строка, в памяти — одна переменная."""
+            fresh = {"set": [[left + column, row, air] for row in rows for column in range(cls.SIDE)],
+                     "glow": False, "tags": []}
+            fresh.update({"code": [{"id": "p", "lines": cls.CHANCE, "line": 0}]})
+            fresh.update(memory(["k"], [""], len(cls.CHANCE)))
+            tim.act([{"setup": fresh, "dur": 0}])
+
+        def sweep():
+            """«От одного до шести»: подсветка пробегает по всем клеткам полоски."""
+            steps = []
+            for column in range(6):
+                steps += [{"setup": {"board": [{"id": "d", "col": column}]}, "dur": 0}, {"wait": 0.12}]
+            tim.act(steps + [{"setup": {"board": [{"id": "d", "col": None}]}, "dur": 0}])
+
+        def roll(number, name):
+            """Строка выполняется ещё раз: в «k» новое число, его клетка — в рамке, Кир бежит к ней."""
+            cell = first + number - 1
+            again = dict(bar(1))
+            again["board"] = put(0, str(number))["board"] + [{"id": "d", "col": number - 1,
+                                                              "mark": [[0, number - 1]]}]
+            tim.act([{"setup": bar(0), "dur": 0}, {"wait": 0.1}, {"setup": again, "dur": 0}])
+            walk(cell, name)
+
+        key = "n07"
+        speak(key, [(0.2, table),
+                    (at_phrase(S, key, "«random»", 0.1), lambda: tim.act([{"setup": bar(1), "dur": 0}])),
+                    (at_phrase(S, key, "случайное", -0.1), lambda: tim.act([{"setup": strip, "dur": 0}]))])
+        S.say(tim, "k03", pause=0.2)
+        key = "n08"
+        speak(key, [(at_phrase(S, key, "от одного", -0.1), sweep),
+                    (at_phrase(S, key, "Бросаем", -0.2), lambda: roll(cls.ROLLS[0], "бросок"))])
+        key = "k04"
+        speak(key, [(at_phrase(S, key, "Теперь", -0.5), lambda: roll(cls.ROLLS[1], "бросок2")),
+                    (at_phrase(S, key, "Пять", -0.9), lambda: roll(cls.ROLLS[2], "бросок3"))], pause=0.5)
+        values = stored()
+        S.note("после трёх бросков на табло", values, "Кир в столбце", where(kir))
+        if values != [str(cls.ROLLS[-1])] or where(kir) != first + cls.ROLLS[-1] - 1:
+            raise RuntimeError(f"после бросков на табло {values}, Кир в столбце {where(kir)}")
+
+        # 4. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n09", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i41"] = I41
+
+
+# ------------------------------------------------------------------ I42. DIV И MOD: ЧИСЛО НА ЦИФРЫ
+class I42:
+    """Как разобрать число на цифры: операции div и mod. Число 352 стоит на табло разрядов, под ним три сундука —
+    «a», «b» и «c»: сотни, десятки и единицы. Программа из шести строк: остаток от деления на десять — последняя
+    цифра, она ложится яблоками в сундук единиц; деление нацело на десять её отрезает — цифра на табло
+    перечёркнута. Так же достают десятки и сотни, потом цифры складывают, и writeln печатает сумму. Те же строки
+    разбирают второе число — 907: в сундуке десятков пусто. Яблоки кладёт режиссёр и после каждого числа читает
+    сундуки из игры: что лежит в сундуках, то и складывается. Рисунок съёмки — листинг, экран, табло и подписи."""
+
+    SERIES = "informatics"
+    TITLE = ("Как разобрать число на цифры?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ЧИСЛО РАЗОБРАЛИ", "НА ЦИФРЫ!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # Листинг — слева вверху, экран — под ним. В широком кадре табло разрядов стоит над сундуками: каждая
+    # цифра — над своим сундуком; у сундуков стоит Тим, Кир — слева (на превью ник Кира не должен
+    # выглядывать из-за котика-наклейки). В вертикальном табло стоит справа от листинга, сундуки — теснее.
+    WIDE = {"tim": 361, "kir": 359, "code": (356.0, 32.2), "chests": (363, 366, 369), "board": (362.0, 35.0),
+            "cell": 48, "head": ["сотни", "десятки", "единицы"]}
+    TALL = {"tim": 360.5, "kir": 362, "code": (360.6, 32.0), "chests": (364, 366, 368), "board": (366.6, 33.3),
+            "cell": 22, "head": ["сот.", "дес.", "ед."]}
+    NAMES = ("a", "b", "c")              # сундуки слева направо: сотни, десятки, единицы
+    NUMBERS = (352, 907)
+    PROGRAM = ["c := x mod 10;", "x := x div 10;", "b := x mod 10;", "a := x div 10;", "s := a + b + c;", "writeln(s)"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, сложи цифры числа триста пятьдесят два!"),
+        "t01": ("t", "Три, пять и два — десять! А как это сделает программа?"),
+        "n01": ("n", "Ей помогут две операции: «mod» — остаток от деления и «div» — деление нацело."),
+        "n02": ("n", "Остаток от деления на десять — это последняя цифра. Двойка — в единицы."),
+        "n03": ("n", "А деление нацело на десять её отрезает. Остаётся тридцать пять."),
+        "k02": ("k", "Отрезали последнюю цифру — и снова то же самое!"),
+        "n04": ("n", "Верно. Остаток — пятёрка: это десятки. А тройка, что осталась, — сотни."),
+        "n05": ("n", "Осталось сложить цифры: три плюс пять плюс два — десять."),
+        "t02": ("t", "Число разобрали на цифры! А с другим числом получится?"),
+        "n06": ("n", "Те же строки разберут любое трёхзначное число. Девятьсот семь: семь, ноль и девять — "
+                     "в сумме шестнадцать."),
+        "n07": ("n", "Запомни. «Mod» десять даёт последнюю цифру числа, а «div» десять её отрезает. "
+                     "Так число разбирают на цифры."),
+    }
+    TTS_TEXT = {   # слова Паскаля в кадре стоят латиницей, а голос читает их по-русски
+        "n01": "Ей помогут две операции: «мод» — остаток от деления и «див» — деление нацело.",
+        "n07": "Запомни. «Мод» десять даёт последнюю цифру числа, а «див» десять её отрезает. "
+               "Так число разбирают на цифры.",
+    }
+    CUT = [("старт", 0, "операции", 0, {"hold": 2.5}), ("операции", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Сумма цифр числа"), ("операции", "Div и mod"), ("другое", "Другое число"),
+                ("вывод", "Что запомнить")]
+    HOOK = ("разбор", -8, 150)           # второе число: цифры одна за другой ложатся в сундуки, на экране сумма
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n07", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("даёт последнюю", "badge:mod", "MOD 10 — ЦИФРА", "", 0, (255, 255, 255)),
+            ("её отрезает", "badge:div", "DIV 10 — ОТРЕЗАТЬ", "", 0, (255, 255, 255)),
+            ("разбирают", "bulb", "ЧИСЛО — НА ЦИФРЫ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ЧИСЛО РАЗОБРАЛИ", "НА ЦИФРЫ!"],
+        # Листинг стоит у верха кадра: у широкого крючка подпись в одну строку и кадр без обрезки.
+        "hook_text_wide": ["ЧИСЛО РАЗОБРАЛИ НА ЦИФРЫ!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Отрежь последнюю цифру!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ЧИСЛО РАЗОБРАЛИ НА ЦИФРЫ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как программа разбирает число на цифры. Ставь лайк и подписывайся "
+                     "на канал Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ЧИСЛО РАЗОБРАЛИ", "НА ЦИФРЫ!"], "b": ["ОТРЕЖЬ", "ПОСЛЕДНЮЮ ЦИФРУ!"],
+                   "sticker": "DIV И MOD", "sticker_a": (0.5, 0.95), "sticker_b": (0.5, 0.95),
+                   "sticker_shorts": (0.5, 0.62)},
+        # Превью — три сундука крупно, ниже табло и экрана: A — в сундуках три, пять и два; B — второе
+        # число, девять, ноль и семь. Наклейка — под именами сундуков.
+        "thumb_a_at": ("итог", 0.8), "thumb_a_crop": (702, 514, 1.75),
+        "thumb_b_at": ("итог2", 0.4), "thumb_b_crop": (702, 514, 1.75),
+        "yt_title": "Как разобрать число на цифры? Div и mod | Мур-Глитч",
+        "yt_alt": ["Отрежь последнюю цифру! Операции div и mod",
+                   "Сумма цифр числа: как это считает программа"],
+        "yt_about": [
+            "Сложить цифры числа 352 в уме легко: три, пять и два — десять. А как это сделает программа? "
+            "Ей нужны две операции. Mod — остаток от деления: остаток от деления на десять — это последняя "
+            "цифра числа. Div — деление нацело: оно эту цифру отрезает. Котики в игре «Мур-Глитч» разбирают "
+            "число по шагам: цифры ложатся яблоками в три сундука — сотни, десятки и единицы.",
+            "Сундуки и яблоки в ролике настоящие. Яблоки в сундуки кладём мы, за кадром, и после каждого "
+            "числа считаем их по игре: складывается то, что лежит в сундуках. Листинг, экран и табло "
+            "с числом мы нарисовали.",
+        ],
+        "yt_remember": ["mod — остаток от деления, div — деление нацело;",
+                        "x mod 10 — последняя цифра числа;",
+                        "x div 10 — число без последней цифры;",
+                        "повторяя эти два шага, число разбирают на цифры."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "div mod", "сумма цифр числа", "целочисленное деление", "остаток от деления",
+                    "программирование для детей", "как думает компьютер", "научпоп для детей", "почемучка",
+                    "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: разбери на цифры число 648 — запиши, что окажется в «c», в «x», в «b» и в «a» "
+                   "после каждой строки. А что получится, если число четырёхзначное?",
+        "yt_shorts": "Отрежь последнюю цифру! Div и mod",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        chests = dict(zip(cls.NAMES, spot["chests"]))
+        apple = I["APPLE"]
+        gold = "#FFD86E"
+        scene = {"held": {}}
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def digits(number):
+            return [int(sign) for sign in f"{number:03d}"]
+
+        def table(number):
+            """Табло разрядов: число по цифрам, без рамок и крестов."""
+            return {"board": [{"id": "x", "at": list(spot["board"]), "cell": [spot["cell"], 18], "font": 14,
+                               "title": "x", "head": spot["head"], "cells": [[str(d) for d in digits(number)]],
+                               "mark": [], "cross": [], "dim": []}]}
+
+        def pointed(column, cut=()):
+            """Рамка на цифре column; cut — столбцы уже отрезанных цифр: они перечёркнуты и бледные."""
+            frame = [[0, column]] if column is not None else []
+            return {"board": [{"id": "x", "mark": frame, "cross": list(cut), "dim": [[0, c] for c in cut]}]}
+
+        def show():
+            """Прочитать сундуки и обновить подписи: имена под полом, над сундуком — яблоко с числом, если
+            в переменную уже что-то положили."""
+            xs = sorted(chests.values())
+            found = EP.machines(tim, [xs[0], G, xs[-1], G])
+            for name in scene["held"]:
+                scene["held"][name] = int(((found.get((chests[name], G)) or {}).get("items") or {}).get(str(apple), 0))
+            tags = [{"at": [x + 0.5, 42.75], "text": name, "color": gold} for name, x in chests.items()]
+            tags += [{"at": [chests[name] + 0.5, G], "items": [apple], "count": count}
+                     for name, count in scene["held"].items()]
+            tim.act([{"setup": {"tags": tags}, "dur": 0}])
+            return dict(scene["held"])
+
+        def assign(name, count):
+            """В сундук name ложится count яблок; сколько легло — читается из игры."""
+            if count:
+                tim.act([{"setup": {"stock": [[chests[name], G, apple, count]]}, "dur": 0}, {"wait": 0.15}])
+            scene["held"][name] = count
+            show()
+            if scene["held"][name] != count:
+                raise RuntimeError(f"в сундуке «{name}» {scene['held'][name]} яблок, а по программе — {count}")
+
+        def emptied():
+            """Новый запуск: сундуки пусты, экран чист."""
+            scene["held"] = {}
+            tim.act([{"setup": {"unstock": [[x, G, apple, 0] for x in chests.values()]}, "dur": 0}, {"wait": 0.1},
+                     {"setup": bar(0, screen=False), "dur": 0}])
+            show()
+
+        def act(setup):
+            tim.act([{"setup": setup, "dur": 0}])
+
+        def thought(text):
+            """Расчёт в облачке Тима (без голоса) — как часть команды. Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def calc(text):
+            act(thought(text))
+
+        def frame_mark(name, ack, second):
+            """Метка посреди реплики: её кадр считается от начала реплики."""
+            S.mark(tim, name, {"start_frame": ack["start_frame"] + int(round(second * 30.0))})
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last = 0.0
+            for second, action in steps:
+                last = max(last + 0.25, second)
+                until(last)
+                action()
+            until(S.dur[key] + pause)
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def total(number):
+            """Сверка после разбора числа: в сундуках — его цифры; сумма считается по сундукам."""
+            held = show()
+            want = dict(zip(cls.NAMES, digits(number)))
+            S.note(f"число {number}: в сундуках", held)
+            if held != want:
+                raise RuntimeError(f"число {number}: в сундуках {held}, а цифры — {want}")
+            return sum(held.values())
+
+        first, second = cls.NUMBERS
+        if (digits(first), sum(digits(first)), digits(second), sum(digits(second))) != ([3, 5, 2], 10, [9, 0, 7], 16):
+            raise RuntimeError("цифры и суммы чисел не те, что в репликах")
+        if (first % 10, first // 10, first // 10 % 10, first // 100) != (2, 35, 5, 3):
+            raise RuntimeError("шаги разбора первого числа не те, что в репликах")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [int(spot["kir"]), G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(spot["kir"])]}}, {"wait": 0.3},
+                 {"setup": {"build": [[x, G, "Chest"] for x in chests.values()]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        toward = 1 if spot["tim"] < spot["kir"] else -1          # котики смотрят друг на друга
+        EP.both(lambda: tim.act([{"face": toward}]), lambda: kir.act([{"face": -toward}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        show()
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Число на табло разрядов; в уме цифры сложить легко — а как это сделает программа?
+        key = "k01"
+        S.say(tim, key, pause=0.3, mid=[(at_phrase(S, key, "числа", -0.2), table(first), 0)])
+        S.say(tim, "t01", pause=0.3)
+        code = {"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": 1, "cols": 16, "lines": cls.PROGRAM,
+                "line": 0}
+        key = "n01"
+        shown = at_phrase(S, key, "две операции", -0.2)
+        ack = S.say(tim, key, pause=0.3, mid=[(shown, {"code": [code]}, 0),
+                                              (at_phrase(S, key, "«mod»", 0.0), bar(1), 0),
+                                              (at_phrase(S, key, "«div»", 0.0), bar(2), 0),
+                                              (S.dur[key] + 0.1, bar(0), 0)])
+        frame_mark("операции", ack, shown)
+
+        # 2. Последняя цифра — остаток от деления на десять; деление нацело её отрезает.
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": 1}]))
+        key = "n02"
+        speak(key, [(0.3, lambda: act(dict(bar(1), **thought(f"{first} mod 10")))),
+                    (at_phrase(S, key, "последняя цифра", -0.4),
+                     lambda: act(dict(pointed(2), **thought(f"{first} mod 10 = {first % 10}")))),
+                    (at_phrase(S, key, "Двойка", 0.0), lambda: (calc(""), assign("c", first % 10)))])
+        key = "n03"
+        speak(key, [(0.2, lambda: act(dict(bar(2), **pointed(None), **thought(f"{first} div 10")))),
+                    (at_phrase(S, key, "отрезает", -0.3),
+                     lambda: (marked("отрезал"),
+                              act(dict(pointed(None, cut=[2]), **thought(f"{first} div 10 = {first // 10}"))))),
+                    (S.dur[key] + 0.1, lambda: calc(""))])
+        S.say(tim, "k02", pause=0.3)
+        key = "n04"
+        speak(key, [(at_phrase(S, key, "Остаток", 0.0), lambda: act(dict(bar(3), **pointed(1, cut=[2])))),
+                    (at_phrase(S, key, "пятёрка", 0.2), lambda: assign("b", first // 10 % 10)),
+                    (at_phrase(S, key, "А тройка", 0.0), lambda: act(dict(bar(4), **pointed(0, cut=[2])))),
+                    (at_phrase(S, key, "сотни", -0.2), lambda: assign("a", first // 100))])
+
+        # 3. Цифры складываются; сумма — по тому, что лежит в сундуках.
+        result = total(first)
+        if result != sum(digits(first)):
+            raise RuntimeError(f"сумма по сундукам {result}")
+        held = dict(scene["held"])
+        key = "n05"
+        speak(key, [(at_phrase(S, key, "сложить", -0.2), lambda: act(dict(bar(5), **pointed(None, cut=[2])))),
+                    (at_phrase(S, key, "три плюс", 0.0), lambda: calc(f"{held['a']} + {held['b']} + {held['c']}")),
+                    (at_phrase(S, key, "десять", -0.1),
+                     lambda: (calc(f"{held['a']} + {held['b']} + {held['c']} = {result}"),
+                              act(bar(6, screen=[], type=str(result)))))], pause=0.5)
+        marked("итог")                           # кадр превью A — через 0,8 с: в сундуках три, пять и два
+        calc("")
+        tim.act([{"setup": bar(0), "dur": 0}, {"wait": 0.9}])
+
+        # 4. Те же строки — другое число.
+        marked("другое")
+        asked = {"board": [{"id": "x", "cells": [["?", "?", "?"]], "mark": [], "cross": [], "dim": []}]}
+        key = "t02"
+        S.say(tim, key, pause=0.3, mid=[(at_phrase(S, key, "А с другим", 0.0), dict(bar(0, screen=False), **asked), 0)])
+        again = cls.NUMBERS[1]
+        key = "n06"
+
+        def reset():
+            emptied()
+            act(table(again))
+
+        def sweep():
+            """«Те же строки»: полоса проходит по всем строкам листинга."""
+            steps = []
+            for number in range(1, len(cls.PROGRAM) + 1):
+                steps += [{"setup": bar(number), "dur": 0}, {"wait": 0.2}]
+            tim.act(steps + [{"setup": bar(0), "dur": 0}])
+
+        def first_digit():
+            marked("разбор")                     # отсюда крючок: три цифры ложатся в сундуки, на экране сумма
+            act(dict(bar(1), **pointed(2)))
+            assign("c", again % 10)
+
+        def summed():
+            """Сумма печатается сразу за последней цифрой; кадр превью B — пока над Тимом нет облачка."""
+            act(dict(bar(6, screen=[], type=str(sum(digits(again)))), **pointed(None, cut=[2])))
+            marked("итог2")                      # кадр превью B — через 0,4 с: в сундуках девять, ноль и семь
+            tim.act([{"wait": 0.7}])
+
+        speak(key, [(0.3, reset), (0.9, sweep),
+                    (at_phrase(S, key, "Девятьсот семь", 0.3), first_digit),
+                    (at_phrase(S, key, "семь, ноль", 0.4),
+                     lambda: (act(dict(bar(3), **pointed(1, cut=[2]))), assign("b", again // 10 % 10))),
+                    (at_phrase(S, key, "и девять", 0.0),
+                     lambda: (act(dict(bar(4), **pointed(0, cut=[2]))), assign("a", again // 100))),
+                    (0.0, summed),
+                    (at_phrase(S, key, "в сумме", 0.1),
+                     lambda: calc(" + ".join(str(d) for d in digits(again)) + f" = {sum(digits(again))}"))],
+              pause=0.4)
+        result = total(again)
+        ack = tim.act([{"wait": 0.05}])
+        lines = ((((ack.get("status") or {}).get("film") or {}).get("codes") or {}).get("p") or {}).get("screen")
+        S.note("второе число: сумма по сундукам", result, "на экране", lines)
+        if result != sum(digits(again)) or lines != [str(result)]:
+            raise RuntimeError(f"второе число: сумма по сундукам {result}, на экране {lines}")
+        calc("")
+        tim.act([{"setup": bar(0), "dur": 0}])
+
+        # 5. Вывод.
+        marked("вывод")
+        S.say(tim, "n07", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i42"] = I42
+
+
+# ------------------------------------------------------------------ I43. КОД СИМВОЛА: ORD И CHR
+class I43:
+    """Какой номер у буквы: у каждого символа есть числовой код. Таблица кодов: у «A» — 65, у «B» — 66 и дальше
+    по порядку. Функция ord называет код буквы, chr по коду возвращает букву; код плюс один — следующая буква.
+    На этом Кир строит шифр: слово «KOT» по буквам превращается в коды, к каждому прибавляется единица — выходит
+    «LPU»; Тим идёт по той же записке снизу вверх и читает слово. В конце — буква в памяти: восемь настоящих
+    ламп, горят «64» и «1» — это 65, буква «A». Лампы стоят на лучах, рычаги ставит режиссёр и сверяет с игрой,
+    какие лампы горят. Таблица, записка, листинг и табло памяти — рисунок съёмки; коды считает режиссёр."""
+
+    SERIES = "informatics"
+    TITLE = ("Какой номер у буквы?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("У БУКВЫ", "ЕСТЬ НОМЕР!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # Таблица кодов, записка и листинг стоят выше облачков. В широком кадре листинг слева, таблица справа;
+    # в вертикальном таблица сверху, листинг под ней. desk — куда Кир отходит писать записку, lamps — левый
+    # столбец стенда из восьми ламп.
+    WIDE = {"tim": 359, "kir": 361, "desk": 365, "code": (356.0, 32.3), "memory": (356.1, 35.2),
+            "table": (366.0, 34.6), "note": (367.3, 34.1), "lamps": 364}
+    TALL = {"tim": 360.5, "kir": 362, "desk": 364, "code": (360.2, 34.4), "memory": (367.9, 35.4),
+            "table": (362.4, 33.2), "note": (363.6, 33.0), "lamps": 363}
+    LETTERS = "ABCDE"                    # буквы таблицы кодов
+    WORD = "KOT"                         # слово записки: латинские буквы, которые читаются и по-русски
+    PROGRAM = ["k := ord('A');", "c := chr(k + 1);"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, компьютер хранит только числа. А как же он хранит буквы?"),
+        "t01": ("t", "Тоже числами! У каждой буквы есть свой номер — код."),
+        "n01": ("n", "Вот таблица кодов. У буквы «A» код шестьдесят пять, у «B» — шестьдесят шесть, и дальше "
+                     "по порядку."),
+        "k02": ("k", "Буква «A» — это шестьдесят пять?!"),
+        "n02": ("n", "Да. Функция «ord» называет код буквы, а функция «chr» по коду возвращает букву."),
+        "n03": ("n", "Код плюс один — это следующая буква. На этом можно построить шифр."),
+        "k03": ("k", "Шифр? Тогда я напишу Тиму секретную записку!"),
+        "n04": ("n", "Кир берёт слово, превращает буквы в коды и к каждому прибавляет единицу. "
+                     "Получается абракадабра."),
+        "t02": ("t", "«LPU»? Отнимаю от кодов единицу… Это же «KOT»!"),
+        "n05": ("n", "А в памяти код буквы лежит как любое число — нулями и единицами. Горят шестьдесят четыре "
+                     "и один: это шестьдесят пять, буква «A»."),
+        "n06": ("n", "Запомни. У каждого символа есть числовой код. «Ord» называет код символа, "
+                     "а «chr» по коду возвращает символ."),
+    }
+    TTS_TEXT = {   # латинские буквы и имена функций в кадре стоят как есть, а голос читает их по-русски
+        "n01": "Вот таблица кодов. У буквы «а» код шестьдесят пять, у «бэ» — шестьдесят шесть, и дальше "
+               "по порядку.",
+        "k02": "Буква «а» — это шестьдесят пять?!",
+        "n02": "Да. Функция «орд» называет код буквы, а функция «чар» по коду возвращает букву.",
+        "t02": "«Эл пэ у»? Отнимаю от кодов единицу… Это же «кот»!",
+        "n05": "А в памяти код буквы лежит как любое число — нулями и единицами. Горят шестьдесят четыре "
+               "и один: это шестьдесят пять, буква «а».",
+        "n06": "Запомни. У каждого символа есть числовой код. «Орд» называет код символа, "
+               "а «чар» по коду возвращает символ.",
+    }
+    CUT = [("старт", 0, "таблица", 0, {"hold": 2.5}), ("таблица", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Как компьютер хранит буквы?"), ("таблица", "Код буквы"), ("функции", "Ord и chr"),
+                ("шифр", "Секретная записка"), ("память", "Буква в памяти"), ("вывод", "Что запомнить")]
+    HOOK = ("вопрос", -12, 150)          # таблица кодов готова, Кир переспрашивает: «A» — это 65?!
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("У каждого", "badge:65", "У СИМВОЛА ЕСТЬ КОД", "", 0, (255, 255, 255)),
+            ("«Ord»", "badge:A", "ORD — КОД БУКВЫ", "", 0, (255, 255, 255)),
+            ("а «chr»", "badge:66", "CHR — БУКВА ПО КОДУ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["У БУКВЫ", "ЕСТЬ НОМЕР!"],
+        # Листинг и таблица стоят у верха кадра: у широкого крючка подпись в одну строку и кадр без обрезки.
+        "hook_text_wide": ["У БУКВЫ ЕСТЬ НОМЕР!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Буква «а» — это шестьдесят пять?!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "У БУКВЫ ЕСТЬ НОМЕР!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как компьютер хранит буквы. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["У БУКВЫ", "ЕСТЬ НОМЕР!"], "b": ["БУКВА «A» —", "ЭТО 65?!"],
+                   "sticker": "A = 65", "sticker_a": (0.5, 0.96), "sticker_b": (0.5, 0.96),
+                   "sticker_shorts": (0.5, 0.38)},
+        # Превью — восемь ламп крупно: горят «64» и «1», это код буквы «A».
+        "thumb_a_at": ("лампы", 1.0), "thumb_a_crop": (796, 440, 1.45),
+        "thumb_b_at": ("лампы", 1.0), "thumb_b_crop": (796, 440, 1.45),
+        "yt_title": "Какой номер у буквы? Коды символов, ord и chr | Мур-Глитч",
+        "yt_alt": ["Буква «A» — это 65?! Как компьютер хранит буквы",
+                   "Секретная записка из кодов: функции ord и chr"],
+        "yt_about": [
+            "Компьютер хранит только числа — а буквы? Тоже числами: у каждого символа есть свой код. У буквы "
+            "«A» это 65, у «B» — 66, и дальше по порядку. Функция ord называет код буквы, а chr по коду "
+            "возвращает букву. Котики в игре «Мур-Глитч» строят на этом шифр: Кир прибавляет к кодам единицу "
+            "и пишет Тиму секретную записку, а Тим отнимает единицу и читает её.",
+            "Восемь ламп в конце ролика настоящие: они стоят на лучах, и горят те, что дают в сумме 65. "
+            "Рычаги под огоньками ставим мы. Таблицу кодов, записку и листинг мы нарисовали. Коды в ролике — "
+            "для латинских букв: у русских букв код зависит от кодировки.",
+        ],
+        "yt_remember": ["у каждого символа есть числовой код;",
+                        "ord называет код символа, chr по коду возвращает символ;",
+                        "коды букв идут подряд: код плюс один — следующая буква;",
+                        "в памяти код лежит как любое число — нулями и единицами."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "ord chr", "код символа", "кодировка", "шифр Цезаря", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: зашифруй слово «MAMA» — прибавь к коду каждой буквы единицу. Код буквы «M» — 77. "
+                   "А потом дай записку другу, пусть расшифрует.",
+        "yt_shorts": "Буква «A» — это 65?! Коды символов",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        gold = "#FFD86E"
+        codes = [ord(letter) for letter in cls.LETTERS]
+        word = [ord(letter) for letter in cls.WORD]
+        secret = "".join(chr(code + 1) for code in word)
+        bits = [int(sign) for sign in f"{ord('A'):08b}"]
+        weights = [2 ** (7 - index) for index in range(8)]
+        columns = [spot["lamps"] + index for index in range(8)]
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Расчёт в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def cells(board):
+            """Клетки табло board — по игре."""
+            ack = tim.act([{"wait": 0.05}])
+            film = (ack.get("status") or {}).get("film") or {}
+            return ((film.get("boards") or {}).get(board) or {}).get("cells")
+
+        def frame_mark(name, ack, second):
+            """Метка посреди реплики: её кадр считается от начала реплики."""
+            S.mark(tim, name, {"start_frame": ack["start_frame"] + int(round(second * 30.0))})
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги (ходьба Кира)."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last = 0.0
+            for second, action in steps:
+                last = max(last + 0.25, second)
+                until(last)
+                action()
+            until(S.dur[key] + pause)
+
+        if (codes[:2], chr(codes[0] + 1), secret, bits) != ([65, 66], "B", "LPU", [0, 1, 0, 0, 0, 0, 0, 1]):
+            raise RuntimeError("коды, шифр и биты не те, что в репликах")
+        if sum(weight for weight, bit in zip(weights, bits) if bit) != ord("A"):
+            raise RuntimeError("веса горящих ламп не дают код буквы")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [int(spot["kir"]), G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(spot["kir"])]}}, {"wait": 0.5}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Таблица кодов: у каждой буквы свой номер, номера идут подряд.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+        table = {"board": [{"id": "t", "at": list(spot["table"]), "cell": [22 if not portrait else 20, 12],
+                            "title": "коды букв", "head": list(cls.LETTERS), "cells": [[""] * len(codes)]}]}
+
+        def code_at(index):
+            return {"board": [{"id": "t", "set": [[0, index, str(codes[index])]]}]}
+
+        key = "n01"
+        shown = 0.3
+        first = max(shown + 0.8, at_phrase(S, key, "шестьдесят пять", 0.0))
+        second = max(first + 0.8, at_phrase(S, key, "шестьдесят шесть", 0.0))
+        rest = max(second + 0.8, at_phrase(S, key, "и дальше", 0.0))
+        # Тим показывает лапой: в его облачке — та же пара, что встаёт в таблице. Облачко каждый раз новое.
+        pairs = [f"«{letter}» — это {code}" for letter, code in zip(cls.LETTERS, codes)]
+        ack = S.say(tim, key, pause=0.3, mid=[(shown, table, 0), (first, dict(code_at(0), **calc(pairs[0])), 0),
+                                              (second - 0.35, calc(""), 0),
+                                              (second, dict(code_at(1), **calc(pairs[1])), 0),
+                                              (rest, dict(code_at(2), **calc("")), 0)]
+                    + [(rest + 0.35 * index, code_at(2 + index), 0) for index in range(1, len(codes) - 2)])
+        frame_mark("таблица", ack, shown)        # таблица появилась: отсюда основная часть после заставки
+        got = cells("t")
+        S.note("таблица кодов", got)
+        if got != [[str(code) for code in codes]]:
+            raise RuntimeError(f"в таблице кодов {got}")
+        ack = S.say(tim, "k02", pause=0.3)
+        frame_mark("вопрос", ack, 0.0)           # отсюда крючок: Кир переспрашивает над готовой таблицей
+
+        # 2. Ord и chr: буква — код, код — буква; код плюс один — следующая буква.
+        marked("функции")
+        listing = {"code": [{"id": "p", "at": list(spot["code"]), "lang": "pascal", "scale": 1, "cols": 18,
+                             "lines": cls.PROGRAM, "line": 0}],
+                   "board": [{"id": "m", "at": list(spot["memory"]), "cell": [30 if not portrait else 24, 12],
+                              "title": "память", "head": ["k", "c"], "cells": [["", ""]], "tone": "screen"},
+                             {"id": "t", "mark": [[0, 0]]}]}
+        key = "n02"
+        opened = at_phrase(S, key, "Функция", -0.1)
+        asked = max(opened + 0.6, at_phrase(S, key, "«ord»", 0.0))
+        named = max(asked + 0.8, at_phrase(S, key, "называет", 0.3))
+        back = max(named + 1.0, at_phrase(S, key, "а функция", 0.2))
+        # Что вернула каждая функция — в облачке Тима; облачко каждый раз новое.
+        first_letter = cls.LETTERS[0]
+        to_code = dict(bar(1), **calc(f"ord('{first_letter}') = {codes[0]}"))
+        to_letter = dict(bar(2), **calc(f"chr({codes[0]}) = '{first_letter}'"))
+        S.say(tim, key, pause=0.3, mid=[(opened, listing, 0), (asked, to_code, 0),
+                                        (named, {"board": [{"id": "m", "set": [[0, 0, str(codes[0])]]}]}, 0),
+                                        (back - 0.35, calc(""), 0), (back, to_letter, 0),
+                                        (back + 1.9, calc(""), 0)])
+        key = "n03"
+        following = chr(codes[0] + 1)
+        plus = calc(f"{codes[0]} + 1 = {codes[0] + 1}")
+        next_letter = dict(calc(f"{codes[0] + 1} — это «{following}»"),
+                           board=[{"id": "m", "set": [[0, 1, f"'{following}'"]]}, {"id": "t", "mark": [[0, 1]]}])
+        letter_at = max(1.2, at_phrase(S, key, "следующая", -0.2))
+        S.say(tim, key, pause=0.3, mid=[(0.2, plus, 0), (letter_at, next_letter, 0),
+                                        (max(letter_at + 1.2, at_phrase(S, key, "На этом", 0.0)),
+                                         dict(bar(0), **calc("")), 0)])
+        got = cells("m")
+        S.note("память после ord и chr", got)
+        if got != [[str(codes[0]), "'B'"]]:
+            raise RuntimeError(f"после ord и chr в памяти {got}")
+
+        # 3. Шифр: буквы — в коды, к кодам — единицу, коды — снова в буквы. Тим идёт по записке обратно.
+        marked("шифр")
+        side = ["слово", "коды", "плюс 1", "шифр"]
+        rows = [list(cls.WORD), [str(code) for code in word], [str(code + 1) for code in word], list(secret)]
+
+        def note(count):
+            """Записка: первые count строк; новая строка проявляется под прежними."""
+            return {"board": [{"id": "n", "at": list(spot["note"]), "cell": [24, 12], "title": "записка",
+                               "side": side[:count], "cells": rows[:count], "row": count - 1}]}
+
+        def away():
+            """Таблица, листинг и память убраны; Кир отходит писать записку."""
+            act({"code": False, "board": [{"id": "t", "remove": True}, {"id": "m", "remove": True}]})
+            kir.soft([{"goto": [spot["desk"], G], "max": 6}, {"face": 1}])
+
+        speak("k03", [(at_phrase(S, "k03", "Тогда", -0.2), away)])
+        key = "n04"
+        steps, clock = [], 0.0
+        for count, (phrase, shift) in enumerate((("берёт слово", 0.0), ("в коды", -0.3), ("прибавляет", -0.1),
+                                                 ("абракадабра", -0.3)), 1):
+            clock = max(clock + 0.5, at_phrase(S, key, phrase, shift))       # строки — строго по порядку
+            steps.append((clock, note(count), 0))
+        S.say(tim, key, pause=0.3, mid=steps)
+        got = cells("n")
+        S.note("записка", got)
+        if got != rows or "".join(got[-1]) != secret:
+            raise RuntimeError(f"в записке {got}")
+        # Записка «отправлена»: Тим видит только шифр — строки над ним бледные; он проходит их снизу вверх.
+        hidden = [[row, column] for row in range(3) for column in range(len(word))]
+        key = "t02"
+
+        def reveal(row):
+            dim = [[r, c] for r in range(row) for c in range(len(word))]
+            return lambda: act({"board": [{"id": "n", "row": row, "dim": dim}]})
+
+        kir.soft([{"face": -1}])
+        act({"board": [{"id": "n", "row": 3, "dim": hidden}]})
+        speak(key, [(at_phrase(S, key, "Отнимаю", -0.1), reveal(2)), (at_phrase(S, key, "единицу", 0.0), reveal(1)),
+                    (at_phrase(S, key, "Это же", 0.1), reveal(0))], pause=0.5)
+        if "".join(chr(ord(letter) - 1) for letter in secret) != cls.WORD:
+            raise RuntimeError("шифр не читается обратно")
+
+        # 4. Буква в памяти: восемь ламп, горят те, чьи веса дают код.
+        marked("память")
+        top = G - 4
+        build, levers, lamps = bit_stand(columns, top=top)
+        under = [{"at": [x + 0.5, top + 3.8], "text": str(weight), "color": gold}
+                 for x, weight in zip(columns, weights)]
+        stand = {"board": [{"id": "n", "remove": True}], "build": build, "tags": under}
+        switch = {"machine_set": [[lever[0], lever[1], {"on": bool(bit)}] for lever, bit in zip(levers, bits)]}
+        ones = [index for index, bit in enumerate(bits) if bit]
+        summed = " + ".join(str(weights[index]) for index in ones)
+        answer = {"tags": under + [{"at": [columns[0] + 4.0, top - 0.35],
+                                    "text": f"{summed} = {ord('A')} — буква A", "color": gold}]}
+
+        def shine(count):
+            """Столбцы первых count горящих ламп подсвечены: их веса складываются."""
+            return {"glow": [{"id": f"w{index}", "rect": [columns[index], top, columns[index], top + 2], "t": 0.5,
+                              "to": 0.85, "sec": 0.3, "pulse": True} for index in ones[:count]]}
+
+        def home():
+            kir.soft([{"goto": [int(spot["kir"]), G], "max": 6}, {"face": 1}])
+            act(stand)
+
+        def summed_up():
+            act(dict(answer, **calc("")))
+            marked("лампы")                      # кадр превью — через секунду: горят «64» и «1», сумма — 65
+
+        def adding(count):
+            """Подсвечены столбцы первых count горящих ламп, их веса складываются в облачке Тима."""
+            return lambda: act(dict(shine(count), **calc(" + ".join(str(weights[index]) for index in ones[:count]))))
+
+        key = "n05"
+        speak(key, [(0.2, home), (max(2.0, at_phrase(S, key, "нулями", -0.2)), lambda: act(switch)),
+                    (at_phrase(S, key, "шестьдесят четыре", 0.0), adding(1)),
+                    (at_phrase(S, key, "и один", 0.0), adding(2)),
+                    (at_phrase(S, key, "это шестьдесят пять", 0.0), summed_up)], pause=0.3)
+        ack = tim.act([{"wait": 0.3}])
+        glow = [int(lit(ack, lamp)) for lamp in lamps]
+        total = sum(weight for weight, on in zip(weights, glow) if on)
+        S.note("лампы слева направо", glow, "сумма весов", total)
+        if glow != bits or total != ord("A"):
+            raise RuntimeError(f"лампы {glow}, сумма весов {total}, а код буквы — {ord('A')}")
+
+        # 5. Вывод.
+        marked("вывод")
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i43"] = I43
+
+
+# ------------------------------------------------------------------ I44. ЛОГИЧЕСКИЙ ТИП: TRUE И FALSE
+class I44:
+    """Может ли программа ответить «да» или «нет»: логический тип. В сундуке «n» семь вишен; вишни встают парами,
+    одна остаётся без пары. Программа проверяет чётность так же: остаток от деления на два сравнивает с нулём,
+    и результат сравнения — false — ложится в переменную «ans» типа boolean; лампа «ans» не горит. Кир кладёт
+    восьмую вишню — ответ true, лампа горит. Вторая задача — три доски: есть ли среди них две одинаковые?
+    Три сравнения соединены словом or; у досок 4, 4 и 6 ответ true, у досок 4, 5 и 6 — false. Лампа стоит
+    на луче: рычаг под огоньком ставит режиссёр по ответу и сверяет, горит ли лампа. Число вишен он читает
+    из сундука, длины досок — по карте тайлов. Рисунок съёмки — листинг, табло, подписи и вишни парами."""
+
+    SERIES = "informatics"
+    TITLE = ("Может ли программа ответить «да» или «нет»?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ПРОГРАММА", "ГОВОРИТ ДА!")
+    CENTER = 365.5
+    CAM_Y = 37.8
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    # Листинг — слева вверху, табло — под ним. grid — левый столбец вишен, lamp — столбец и верхний ряд стенда
+    # лампы (в вертикальном кадре он на ряд выше: у правого края куст рисуется поверх нижнего ряда),
+    # planks — левый край досок.
+    WIDE = {"tim": 359, "kir": 361, "chest": 363, "grid": 365, "lamp": (372, G - 3), "code": (356.0, 32.3),
+            "planks": 363}
+    TALL = {"tim": 360.5, "kir": 362, "chest": 363, "grid": 365, "lamp": (370, G - 4), "code": (360.6, 32.0),
+            "planks": 363}
+    CHERRIES = 7
+    PLANKS = {"a": 4, "b": 4, "c": 6}    # длины досок; во второй раз доска «b» на клетку длиннее
+    PARITY = ["n := 7;", "ans := n mod 2 = 0;"]
+    KIND = "var ans: boolean;"
+    EQUAL = ["ans := (a = b) or (a = c)", "    or (b = c);"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, у меня семь вишен. Семь — это чётное число?"),
+        "t01": ("t", "Проверим! Ставь вишни парами."),
+        "k02": ("k", "Одна осталась без пары!"),
+        "n01": ("n", "Значит, семь — нечётное. Программа проверяет так же: делит число на два и смотрит "
+                     "на остаток."),
+        "n02": ("n", "Остаток — один, а не ноль. Сравнение отвечает «нет» — в Паскале это false."),
+        "n03": ("n", "Такой ответ хранит переменная типа boolean: в ней лежит либо true, либо false."),
+        "k03": ("k", "А если добавить ещё одну вишню?"),
+        "t02": ("t", "Восемь вишен. Чётное? Правда! Лампа горит!"),
+        "n04": ("n", "Ответы можно соединять. Есть ли среди трёх досок две одинаковые?"),
+        "n05": ("n", "Три сравнения соединяет слово «or» — «или»: хватит одной правды. Первые две доски равны, "
+                     "и ответ — true."),
+        "k04": ("k", "А если доски — четыре, пять и шесть?"),
+        "n06": ("n", "Теперь все три сравнения ложны, и ответ — false."),
+        "n07": ("n", "Запомни. Логическая переменная хранит true или false. В неё кладут результат сравнения, "
+                     "а ответы соединяют словами and, or и not."),
+    }
+    TTS_TEXT = {   # слова Паскаля в кадре стоят латиницей, а голос читает их по-русски
+        "n02": "Остаток — один, а не ноль. Сравнение отвечает «нет» — в Паскале это «фолс».",
+        "n03": "Такой ответ хранит переменная типа «булеан»: в ней лежит либо «тру», либо «фолс».",
+        "n05": "Три сравнения соединяет слово «ор» — «или»: хватит одной правды. Первые две доски равны, "
+               "и ответ — «тру».",
+        "n06": "Теперь все три сравнения ложны, и ответ — «фолс».",
+        "n07": "Запомни. Логическая переменная хранит «тру» или «фолс». В неё кладут результат сравнения, "
+               "а ответы соединяют словами «энд», «ор» и «нот».",
+    }
+    CUT = [("старт", 0, "проверка", 0, {"hold": 2.5}), ("проверка", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Чётное ли число вишен?"), ("проверка", "Сравнение отвечает да или нет"),
+                ("восьмая", "Восемь вишен"), ("доски", "Три доски и слово or"), ("вывод", "Что запомнить")]
+    HOOK = ("правда", -75, 150)          # восьмая вишня встала в пару — ответ true, лампа загорается
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n07", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("хранит", "badge:?", "TRUE ИЛИ FALSE", "", 0, (255, 255, 255)),
+            ("кладут", "badge:=", "ОТВЕТ СРАВНЕНИЯ", "", 0, (255, 255, 255)),
+            ("соединяют", "badge:or", "AND, OR И NOT", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ПРОГРАММА", "ГОВОРИТ ДА!"],
+        # Листинг стоит у верха кадра: у широкого крючка подпись в одну строку и кадр без обрезки.
+        "hook_text_wide": ["ПРОГРАММА ГОВОРИТ ДА!"],
+        "hook_text_y": 0.03,
+        "hook_say": "Чётное? — Правда!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ПРОГРАММА ГОВОРИТ ДА!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как программа отвечает «да» и «нет». Ставь лайк и подписывайся на канал "
+                     "Кирборг — впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ПРОГРАММА", "ГОВОРИТ ДА!"], "b": ["ЧЁТНОЕ", "ИЛИ НЕТ?"],
+                   "sticker": "TRUE / FALSE", "sticker_a": (0.5, 0.96), "sticker_b": (0.5, 0.96),
+                   "sticker_shorts": (0.5, 0.62), "lines_y_a": 0.13, "lines_y_b": 0.13},
+        # Превью — вишни парами и лампа: A — восемь вишен, лампа горит; B — семь вишен, одна без пары.
+        "thumb_a_at": ("лампа", 0.6), "thumb_a_crop": (858, 487, 1.55),
+        "thumb_b_at": ("проверка", -1.0), "thumb_b_crop": (858, 487, 1.55),
+        "yt_title": "Может ли программа ответить «да» или «нет»? Тип boolean | Мур-Глитч",
+        "yt_alt": ["Программа говорит да! Логический тип: true и false",
+                   "Чётное или нет? Как программа отвечает на вопросы"],
+        "yt_about": [
+            "У Кира семь вишен — чётное это число или нет? Вишни встают парами, и одна остаётся без пары. "
+            "Программа проверяет так же: делит число на два и сравнивает остаток с нулём. Ответ сравнения — "
+            "«да» или «нет», в Паскале это true и false; хранит его переменная типа boolean. Котики в игре "
+            "«Мур-Глитч» зажигают этим ответом лампу, а потом соединяют три сравнения словом or.",
+            "Вишни в сундуке, доски и лампа в ролике настоящие: число вишен и длины досок мы читаем из игры. "
+            "Лампа стоит на луче; рычаг под огоньком ставим мы — по ответу программы. Листинг, табло "
+            "и вишни парами мы нарисовали.",
+        ],
+        "yt_remember": ["логическая переменная (boolean) хранит true или false;",
+                        "ей можно присвоить результат сравнения;",
+                        "n mod 2 = 0 — проверка, чётное ли число;",
+                        "ответы соединяют словами and, or и not."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "Паскаль", "Pascal",
+                    "boolean", "true false", "логический тип", "чётное число", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #Паскаль",
+        "yt_home": "Попробуй дома: запиши сравнение, которое отвечает true, когда число делится на три. "
+                   "А какое сравнение ответит true, только если все три доски одинаковые?",
+        "yt_shorts": "Программа говорит да! True и false",
+        "yt_playlist": "Информатика с котиками: первые программы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        cherry, log, air = I["CHERRY"], T["LOG"], T["AIR"]
+        gold, yes, no = "#FFD86E", "#8EE07A", "#FF8A7A"
+        chest, grid, left = spot["chest"], spot["grid"], spot["planks"]
+        lamp_x, lamp_top = spot["lamp"]
+        code_x, code_y = spot["code"]
+        build, levers, lamps = bit_stand([lamp_x], top=lamp_top)
+        lever, lamp = levers[0], lamps[0]
+        plank_rows = {"a": G - 2, "b": G - 1, "c": G}
+        scene = {"held": None, "shown": 0, "planks": {}}
+
+        def bar(number, **more):
+            return {"code": [dict({"id": "p", "line": number}, **more)]}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Расчёт в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def word(value):
+            return "true" if value else "false"
+
+        def tags():
+            """Все подписи кадра: имя и число вишен у сундука, вишни парами, имя лампы, длины досок."""
+            out = [{"at": [lamp_x + 0.5, lamp_top + 3.8], "text": "ans", "color": gold}]
+            if scene["held"] is not None:
+                out += [{"at": [chest + 0.5, 42.75], "text": "n", "color": gold},
+                        {"at": [chest + 0.5, G], "items": [cherry], "count": scene["held"]}]
+            for index in range(scene["shown"]):
+                column, level = divmod(index, 2)
+                out.append({"at": [grid + column + 0.5, G + 1 - 1.1 * level], "items": [cherry]})
+            for name, length in scene["planks"].items():
+                out.append({"at": [left + length + 1.2, plank_rows[name] + 0.75], "text": f"{name} = {length}",
+                            "color": gold})
+            return {"tags": out}
+
+        def counted():
+            """Сколько вишен в сундуке — по игре."""
+            found = EP.machines(tim, [chest, G, chest, G])
+            scene["held"] = int(((found.get((chest, G)) or {}).get("items") or {}).get(str(cherry), 0))
+            return scene["held"]
+
+        def answer(value, name):
+            """Ответ — в лампу: рычаг под огоньком ставится по ответу; горит ли лампа, читается из игры."""
+            ack = tim.act([{"setup": {"machine_set": [[lever[0], lever[1], {"on": bool(value)}]]}, "dur": 0},
+                           {"wait": 0.35}])
+            S.note(f"{name}: ответ", word(value), "лампа горит", lit(ack, lamp))
+            if lit(ack, lamp) != bool(value):
+                raise RuntimeError(f"{name}: ответ {word(value)}, а лампа {'горит' if lit(ack, lamp) else 'не горит'}")
+
+        def measured():
+            """Длины досок — по карте тайлов."""
+            rows = PD.probe(tim, [left, G - 2, left + 7, G])
+            return {name: sum(1 for tile in rows[index] if int(tile) == log) for index, name in enumerate("abc")}
+
+        def frame_mark(name, ack, second):
+            """Метка посреди реплики: её кадр считается от начала реплики."""
+            S.mark(tim, name, {"start_frame": ack["start_frame"] + int(round(second * 30.0))})
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last = 0.0
+            for second, action in steps:
+                last = max(last + 0.25, second)
+                until(last)
+                action()
+            until(S.dur[key] + pause)
+
+        if cls.CHERRIES % 2 != 1 or (cls.CHERRIES + 1) % 2 != 0:
+            raise RuntimeError("семь должно быть нечётным, восемь — чётным")
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [int(spot["kir"]), G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        S.note("тайлы у куста", PD.probe(tim, [368, G - 1, 372, G]))
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(spot["tim"]), [KIR] + PD.stand(spot["kir"])]}}, {"wait": 0.3},
+                 {"setup": {"build": [[chest, G, "Chest"]] + build}}, {"wait": 0.4},
+                 {"setup": {"stock": [[chest, G, cherry, cls.CHERRIES]]}}, {"wait": 0.4}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        if counted() != cls.CHERRIES:
+            raise RuntimeError(f"в сундуке {scene['held']} вишен, а нужно {cls.CHERRIES}")
+        act(tags())
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Семь вишен встают парами: одна остаётся без пары.
+        S.say(tim, "k01", pause=0.3)
+        key = "t01"
+        begin = at_phrase(S, key, "Ставь", 0.0)
+
+        def pairs(count):
+            scene["shown"] = count
+            return tags()
+
+        steps = [(begin + 0.45 * index, pairs(2 * (index + 1)), 0) for index in range(cls.CHERRIES // 2)]
+        S.say(tim, key, pause=0.3, mid=steps)
+        gap = grid + cls.CHERRIES // 2           # столбец вишни без пары: мигает пустое место над ней
+        lone = {"glow": [{"id": "lone", "rect": [gap, G - 1, gap, G - 1], "t": 0.5, "to": 0.95, "sec": 0.3,
+                          "pulse": True}]}
+        S.say(tim, "k02", pause=0.3, mid=[(0.0, dict(pairs(cls.CHERRIES), **lone), 0)])
+
+        # 2. Программа проверяет так же: остаток от деления на два сравнивает с нулём.
+        held = scene["held"]
+        code = {"id": "p", "at": [code_x, code_y], "lang": "pascal", "scale": 1, "cols": 26,
+                "lines": [f"n := {held};", cls.PARITY[1]], "line": 1}
+        memory = {"id": "m", "at": [code_x + 0.1, code_y + 2.9], "cell": [34, 12], "title": "память",
+                  "head": ["n", "ans"], "cells": [[str(held), ""]], "tone": "screen"}
+        key = "n01"
+        shown = at_phrase(S, key, "Программа", -0.2)
+        ack = S.say(tim, key, pause=0.3, mid=[(shown, {"code": [code], "board": [memory]}, 0),
+                                              (at_phrase(S, key, "делит", -0.1), bar(2), 0),
+                                              (at_phrase(S, key, "остаток", -0.3),
+                                               calc(f"{held} mod 2 = {held % 2}"), 0)])
+        frame_mark("проверка", ack, shown)       # кадр превью B — за секунду до метки: семь вишен, одна без пары
+        key = "n02"
+        verdict = dict(calc(f"{held % 2} = 0 — {'да' if held % 2 == 0 else 'нет'}"))
+        stored = {"board": [{"id": "m", "set": [[0, 1, word(held % 2 == 0)]]}]}
+        S.say(tim, key, pause=0.3, mid=[(at_phrase(S, key, "Сравнение", -0.2), verdict, 0),
+                                        (at_phrase(S, key, "false", -0.3), dict(stored, **calc("")), 0)])
+        answer(held % 2 == 0, "семь вишен")
+        key = "n03"
+        typed = {"code": [{"id": "p", "lines": [""] + [f"n := {held};", cls.PARITY[1]], "set": [[1, cls.KIND]],
+                           "line": 0}],
+                 "board": [{"id": "m", "at": [code_x + 0.1, code_y + 2.9 + 9.0 / 16.0]}]}
+        typed_at = at_phrase(S, key, "переменная", -0.2)
+        kind_at = max(typed_at + 1.0, at_phrase(S, key, "boolean", 0.0))
+        on_at = max(kind_at + 1.0, at_phrase(S, key, "либо true", 0.0))
+        off_at = max(on_at + 1.0, at_phrase(S, key, "либо false", 0.0))
+
+        def lamp_shows(value):
+            """Лампа показывает значение: рычаг под огоньком ставится в том же шаге, что и облачко Тима."""
+            shown_as = "true — горит" if value else "false — не горит"
+            return dict(calc(shown_as), machine_set=[[lever[0], lever[1], {"on": value}]])
+
+        S.say(tim, key, pause=0.3, mid=[(typed_at, typed, 0), (kind_at, calc("boolean: true или false"), 0),
+                                        (on_at, lamp_shows(True), 0), (off_at, lamp_shows(False), 0),
+                                        (max(off_at + 1.2, S.dur[key] + 0.1), calc(""), 0)])
+        answer(held % 2 == 0, "семь вишен, после показа лампы")
+
+        # 3. Восьмая вишня: пара сложилась — ответ true, лампа горит.
+        marked("восьмая")
+
+        def eighth():
+            """Кир подходит к сундуку, в сундук ложится ещё одна вишня; сколько их стало — читается из игры."""
+            kir.soft([{"goto": [chest - 1, G], "max": 6}, {"face": 1}])
+            tim.act([{"setup": {"stock": [[chest, G, cherry, 1]]}, "dur": 0}, {"wait": 0.2}])
+            if counted() != cls.CHERRIES + 1:
+                raise RuntimeError(f"в сундуке {scene['held']} вишен, а должно стать {cls.CHERRIES + 1}")
+            scene["shown"] = scene["held"]
+            fresh = dict(tags(), glow=[{"id": "lone", "cells": []}])
+            fresh.update({"code": [{"id": "p", "set": [[2, f"n := {scene['held']};"]], "line": 2}],
+                          "board": [{"id": "m", "set": [[0, 0, str(scene["held"])], [0, 1, ""]]}]})
+            act(fresh)
+
+        speak("k03", [(at_phrase(S, "k03", "добавить", 0.0), eighth)])
+        held = scene["held"]
+        key = "t02"
+
+        def truth():
+            marked("правда")                     # отсюда крючок: ответ true, лампа загорается
+            verdict = calc(f"{held % 2} = 0 — {'да' if held % 2 == 0 else 'нет'}")
+            act(dict({"board": [{"id": "m", "set": [[0, 1, word(held % 2 == 0)]]}]}, **verdict))
+            answer(held % 2 == 0, "восемь вишен")
+
+        # Ответ сравнения стоит в облачке до конца реплики и уходит перед кадром превью: в вертикальном кадре
+        # Кир от сундука не отходит, и без этого кадр замирал бы до самых досок.
+        speak(key, [(at_phrase(S, key, "Чётное", -0.2),
+                     lambda: act(dict(bar(3), **calc(f"{held} mod 2 = {held % 2}")))),
+                    (at_phrase(S, key, "Правда", -0.1), truth),
+                    (S.dur[key] - 0.2, lambda: act(calc("")))], pause=0.5)
+        if held % 2 != 0:
+            raise RuntimeError("после восьмой вишни число должно быть чётным")
+        kir.soft([{"goto": [int(spot["kir"]), G], "max": 6}, {"face": 1}])
+        marked("лампа")                          # кадр превью A — через 0,6 с: восемь вишен, лампа горит
+        tim.act([{"wait": 1.0}])
+
+        # 4. Три доски: есть ли среди них две одинаковые? Три сравнения соединены словом or.
+        marked("доски")
+        table = {"id": "q", "at": [code_x + 2.0, code_y + 1.65], "cell": [40, 12],
+                 "side": ["a = b", "a = c", "b = c", "ans"], "cells": [[""], [""], [""], [""]], "tone": "screen"}
+
+        def cleared():
+            """Вишни, сундук и память убраны; лампа гаснет; в листинге — сравнения досок."""
+            scene.update(held=None, shown=0)
+            fresh = dict(tags(), unstock=[[chest, G, cherry, 0]], glow=False)
+            fresh.update({"code": [{"id": "p", "lines": cls.EQUAL, "line": 0}],
+                          "board": [{"id": "m", "remove": True}, table],
+                          "machine_set": [[lever[0], lever[1], {"on": False}]]})
+            tim.act([{"setup": fresh, "dur": 0}, {"wait": 0.1}, {"setup": {"unbuild": [[chest, G]]}, "dur": 0}])
+            kir.soft([{"goto": [int(spot["kir"]), G], "max": 6}, {"face": 1}])
+
+        def plank(name):
+            """Доска name ложится на место; её длина читается с карты тайлов и встаёт в подпись."""
+            row, length = plank_rows[name], cls.PLANKS[name]
+            tiles = [[left + index, row, log] for index in range(length)]
+            tim.act([{"setup": {"set": tiles}, "dur": 0}, {"wait": 0.1}])
+            scene["planks"][name] = measured()[name]
+            act(tags())
+
+        key = "n04"
+        speak(key, [(0.2, cleared), (at_phrase(S, key, "среди трёх", -0.6), lambda: plank("c")),
+                    (at_phrase(S, key, "трёх досок", -0.1), lambda: plank("b")),
+                    (at_phrase(S, key, "две одинаковые", -0.3), lambda: plank("a"))])
+
+        def compared(name, at):
+            """Шаги реплики: три сравнения по длинам досок из игры и их «или»; лампа — по ответу."""
+            sizes = scene["planks"]
+            results = [sizes["a"] == sizes["b"], sizes["a"] == sizes["c"], sizes["b"] == sizes["c"]]
+            steps = []
+            for index, value in enumerate(results):
+                fill = {"board": [{"id": "q", "set": [[index, 0, word(value)]], "row": index,
+                                   "ink": [[row, 0, yes if results[row] else no] for row in range(index + 1)]}]}
+                steps.append((at[0] + 0.5 * index, dict(bar(1 if index < 2 else 2), **fill), 0))
+            total = any(results)
+            paint = [[row, 0, yes if value else no] for row, value in enumerate(results + [total])]
+            sum_up = {"board": [{"id": "q", "set": [[3, 0, word(total)]], "row": 3, "ink": paint}],
+                      "machine_set": [[lever[0], lever[1], {"on": total}]], "glow": False}
+            sum_up.update(calc(""))
+            steps.append((max(at[0] + 1.6, at[1]), dict(bar(0), **sum_up), 0))
+            S.note(f"{name}: доски", dict(sizes), "сравнения", results, "ответ", total)
+            return steps, total
+
+        key = "n05"
+        steps, total = compared("первые доски",
+                                (at_phrase(S, key, "соединяет", 0.0), at_phrase(S, key, "и ответ", 0.2)))
+        sizes = scene["planks"]
+        same = {"glow": [{"id": name, "rect": [left, plank_rows[name], left + sizes[name] - 1, plank_rows[name]],
+                          "t": 0.5, "to": 0.9, "sec": 0.3, "pulse": True} for name in "ab"],
+                "board": [{"id": "q", "row": 0}]}
+        last = steps.pop()                       # ответ и лампа — после подсказки про равные доски
+        hint_at = max(steps[-1][0] + 0.9, at_phrase(S, key, "хватит", 0.0))
+        equal_at = max(hint_at + 1.0, at_phrase(S, key, "Первые две", 0.3))
+        steps += [(hint_at, same, 0), (equal_at, calc(f"{sizes['a']} = {sizes['b']} — да"), 0),
+                  (max(equal_at + 0.8, last[0]), last[1], 0)]
+        S.say(tim, key, pause=0.2, mid=steps)
+        if scene["planks"] != cls.PLANKS or total is not True:
+            raise RuntimeError(f"доски {scene['planks']}, ответ {total}")
+        answer(total, "доски 4, 4 и 6")
+        tim.act([{"wait": 0.5}])
+
+        def longer():
+            """Доска «b» становится на клетку длиннее: одинаковых досок больше нет."""
+            tim.act([{"setup": {"set": [[left + cls.PLANKS["b"], plank_rows["b"], log]]}, "dur": 0}, {"wait": 0.1}])
+            scene["planks"].update(measured())
+            act(dict(tags(), board=[{"id": "q", "set": [[row, 0, ""] for row in range(4)], "row": None}]))
+
+        speak("k04", [(at_phrase(S, "k04", "пять", -0.2), longer)])
+        key = "n06"
+        steps, total = compared("вторые доски", (0.2, at_phrase(S, key, "и ответ", 0.2)))
+        S.say(tim, key, pause=0.2, mid=steps)
+        if total is not False or sorted(scene["planks"].values()) != [4, 5, 6]:
+            raise RuntimeError(f"доски {scene['planks']}, ответ {total}")
+        answer(total, "доски 4, 5 и 6")
+        tim.act([{"wait": 0.6}])
+
+        # 5. Вывод.
+        marked("вывод")
+        S.say(tim, "n07", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i44"] = I44
