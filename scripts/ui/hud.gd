@@ -324,6 +324,9 @@ const HINT_RIPENING: String = "%s: плоды ещё зреют"
 ## Каучуковое дерево (docs/rubber.md): сок из плошки собирают, а не трясут.
 const HINT_TAP: String = "[E] — собрать сок: %s"
 const HINT_SAP: String = "%s: сок ещё набегает"
+## Колоски и гнездо пыхтунов (docs/cats.md): что сделает E и чего ждать — слова вида растения.
+const HINT_PLANT_PICK: String = "[E] — %s"
+const HINT_PLANT_WAIT: String = "%s: %s"
 const HINT_GROWING: String = "%s растёт: %d %%"
 const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"
 const HINT_EAT: String = "ПКМ — съесть"
@@ -1089,6 +1092,13 @@ func _compute_hint(_pos: Vector2) -> String:
 		if not bool(pl.call("grown")):
 			return HINT_GROWING % [pl.plant_name(), int(round(float(pl.call("growth")) * 100.0))]
 		var tap: bool = bool(Plant.info(String(pl.kind)).get("tap", false))
+		# Колоски и гнездо пыхтунов (docs/cats.md): свои слова; гнездо к тому же не рубят.
+		var own: Dictionary = Plant.info(String(pl.kind))
+		if own.has("hint"):
+			var tail: String = "" if bool(own.get("fixed", false)) else HINT_CHOP_TAIL
+			if Game.flora_at(int(tg.get("plant", 0))) <= 0:
+				return HINT_PLANT_WAIT % [pl.plant_name(), String(own.get("wait", ""))] + tail
+			return HINT_PLANT_PICK % String(own["hint"]) + tail
 		if Game.flora_at(int(tg.get("plant", 0))) <= 0:
 			return (HINT_SAP if tap else HINT_RIPENING) % pl.plant_name() + HINT_CHOP_TAIL
 		if tap:

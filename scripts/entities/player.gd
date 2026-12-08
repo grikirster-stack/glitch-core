@@ -2415,9 +2415,10 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if why_seed != "":
 				_notify(why_seed, Color(1.0, 0.75, 0.55))
 			else:
+				var sown: Dictionary = Plant.info(World.seed_kind(stack.id))
 				inv.remove_at(inv.selected, 1)
 				_sfx_here("place", -10.0, 1.4)
-				_notify("Посажено! Росток вырастет в дерево.", Color(0.7, 1.0, 0.7))
+				_notify(String(sown.get("planted", "Посажено! Росток вырастет в дерево.")), Color(0.7, 1.0, 0.7))
 		return
 	# Еда (яблоко, вишня): ПКМ — съесть, лечит.
 	var food: float = DB.item_food(stack.id)

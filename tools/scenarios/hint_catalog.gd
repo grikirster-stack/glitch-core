@@ -9,7 +9,7 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"RainbowCore", "SporeBed", "Press", "Storage", "CatBed", "Ember", "ColorGlass", "Shutter", "Lever", "Button",
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
-		"Rod", "Barrel", "Mail", "Bench", "Guard"]
+		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
@@ -105,4 +105,21 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 				out.append(WormBurrow.decor_hint(i))
 			burrow.owner_uid = 987654
 			out.append(burrow.logic_hint())
+		"Oven":
+			# Печётся (печка свободна и полна), остановлена налётом — и рецепт каждого края:
+			# плод в нём свой (вишня, шишка, гриб).
+			var oven: Oven = m as Oven
+			var here: String = World.biome
+			for b in Biomes.ORDER:
+				World.biome = String(b)
+				out.append(oven.logic_hint())
+			World.biome = here
+			oven.baking = true
+			oven.progress = 1.0
+			out.append(oven.logic_hint())
+			oven.stock = {IDs.I.FLOUR: 99, IDs.I.EGG: 99, IDs.I.CHERRY: 99, IDs.I.COAL: 99}
+			oven._net_sets = Balance.OVEN_SETS
+			out.append(oven.logic_hint())
+			oven.raid_stopped = true
+			out.append(oven.logic_hint())
 	return out

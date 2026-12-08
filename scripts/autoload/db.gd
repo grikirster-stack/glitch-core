@@ -590,7 +590,7 @@ func _build_item_defs() -> void:
 	# "throw:" — ПКМ бросает в сторону курсора (на телефоне это режим стройки: тап — бросок).
 	_add_item_def(IDs.I.NINJA_STAR, "Звёздочка ниндзя", Color("#C8CED8"), "ninja_star", 30, "throw:star")
 	# Пирог своими лапами (docs/cats.md): колосок — и урожай, и семечко; мука — из трёх
-	# колосков; яйцо — из гнезда; печка печёт пирог из муки, яйца, вишен и угля.
+	# колосков; яйцо — из гнезда пыхтунов; печка печёт пирог из муки, яйца, вишен и угля.
 	_add_item_def(IDs.I.WHEAT, "Колосок", Color("#E8C24A"), "wheat", 30, "")
 	_add_item_def(IDs.I.FLOUR, "Мука", Color("#F4EBD8"), "flour", 30, "")
 	_add_item_def(IDs.I.EGG, "Яйцо", Color("#F6EBD2"), "egg", 30, "")
@@ -3657,7 +3657,7 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			for p in [Vector2i(7, 8), Vector2i(8, 8), Vector2i(7, 9), Vector2i(8, 10), Vector2i(7, 11)]:
 				_px(img, p.x, p.y, Color("#E8C24A"))
 		"egg":
-			# Яйцо пеструшки: кремовое, острым концом вверх, в коричневую крапинку.
+			# Яйцо пыхтунов: кремовое, острым концом вверх, в коричневую крапинку.
 			for y in range(3, 14):
 				var rx: float = 4.3 if y >= 9 else 2.3 + float(y - 3) * 0.34
 				for x in range(2, 14):
