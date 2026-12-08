@@ -2,8 +2,9 @@ class_name WorkCart
 extends Workplace
 ## Тележка (docs/workers.md, этап 1): рабочее место возчика. Котик берёт из сундука за
 ## спиной тележки и везёт в первую постройку впереди по прямой (до CART_REACH клеток),
-## которая это примет: сундук, кормушку, горелку. Что нести, решает приёмник: кормушка
-## берёт только лакомства, горелка — только топливо, поэтому фильтры не нужны.
+## которая это примет: сундук, кормушку, горелку, печку. Что нести, решает приёмник: кормушка
+## берёт только лакомства, горелка — только топливо, печка — припасы пирога, поэтому фильтры
+## не нужны.
 ## ПКМ поворачивает тележку. Цель — на прямой, а идёт котик по дороге (WorkerPath): в обход
 ## стены, по шахте с этажа на этаж. Ходка тем дольше, чем длиннее дорога.
 
@@ -52,7 +53,7 @@ func _has_target() -> bool:
 		var m = World.machines.get(cell + _ahead() * k)
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or m is Workplace or m is FishPail:
 			continue
-		if m is Chest or m is WormFeeder or m is Burner or m is Ember or m is Press:
+		if m is Chest or m is WormFeeder or m is Burner or m is Ember or m is Press or m is Oven:
 			return true
 	return false
 

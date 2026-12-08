@@ -16,7 +16,7 @@ const ABOUT: Array[String] = [
 	"Слитки, стекло, сундук, стены, двери, резина — с чего всё начинается",
 	"Горелка и всё, что ведёт, красит и ловит её луч",
 	"Огонёк, рычаги, датчики и блоки, которые думают",
-	"Места для работников, копилка, прилавок, удочка и почта",
+	"Места для работников, копилка, прилавок, удочка, почта, мука и печка",
 	"Нора, кормушка, ящик запроса и снаряжение червя",
 	"Снег, санки и лыжи, канатка, табло и прокат",
 ]
@@ -42,7 +42,7 @@ const OF: Dictionary = {
 
 	IDs.I.WORK_BASKET: FARM, IDs.I.WORK_CART: FARM, IDs.I.FISH_PAIL: FARM, IDs.I.WORKBENCH: FARM,
 	IDs.I.GUARD_POST: FARM, IDs.I.STALL: FARM, IDs.I.WORK_ROD: FARM, IDs.I.BUCKET: FARM,
-	IDs.I.RAIN_BARREL: FARM, IDs.I.MAIL_PAD: FARM,
+	IDs.I.RAIN_BARREL: FARM, IDs.I.MAIL_PAD: FARM, IDs.I.FLOUR: FARM, IDs.I.OVEN: FARM,
 
 	IDs.I.WORM_BURROW: WORM, IDs.I.WORM_FEEDER: WORM, IDs.I.REQUEST_BOX: WORM, IDs.I.WORM_TOOTH: WORM,
 	IDs.I.WORM_DRILL: WORM,
