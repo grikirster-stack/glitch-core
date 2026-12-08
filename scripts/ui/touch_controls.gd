@@ -129,7 +129,7 @@ const PINCH_WAIT: int = 4
 ## звёздочку ниндзя (star_target). Палец, который давно держит клетку, сам её не отбивает.
 const STAR_TAP_FRAMES: int = 20
 ## Длина ключа видимого состояния (см. _fill_key).
-const KEY_LEN: int = 18
+const KEY_LEN: int = 19
 ## Без касания столько секунд — контролы гаснут. Касание сбрасывает отсчёт.
 const AUTO_HIDE_SEC: float = 15.0
 ## Плавное гашение и появление, с. Пока идёт fade, ввод ещё жив: палец, лёгший
@@ -143,7 +143,7 @@ const FADE_SEC: float = 0.25
 const BUTTONS: Array = [
 	{"id": "jump", "key": KEY_SPACE, "glyph": "", "cap": "прыжок"},
 	{"id": "run", "key": KEY_SHIFT, "glyph": "", "cap": "бег"},
-	{"id": "e", "key": KEY_E, "glyph": "E", "cap": "держать"},
+	{"id": "e", "key": KEY_E, "glyph": "E", "cap": "действие"},   # подпись — по цели (_e_cap)
 	{"id": "q", "key": KEY_Q, "glyph": "", "cap": "импульс"},
 	{"id": "v", "key": KEY_V, "glyph": "V", "cap": "укрытие"},
 	{"id": "inv", "key": 0, "glyph": "", "cap": "рюкзак"},
@@ -209,6 +209,10 @@ var _world_spent: bool = false
 ## Тап по клетке призрака схемы сам включил «строить» (в лапе было не то): блок не
 ## встал — режим возвращается к «копать», иначе следующий тап по породе молчал бы.
 var _ghost_armed: bool = false
+## Постройка, по которой тапнули «использовать»: прицел остаётся на ней, пока герой рядом
+## и не тапнул по миру в другом месте. Сундук открыли и закрыли — плашка и кнопка «забрать»
+## говорят о нём же, а не о ближайшей постройке по соседству (_use_aim).
+var _use_cell: Vector2i = NO_CELL
 ## Забор плашкой у клиента сети: столько кадров держим X шва над клеткой _x_cell —
 ## машину снимает прокси на хосте, сам клиент её снять не может.
 var _x_pulse: int = 0
@@ -221,6 +225,10 @@ const X_PULSE_NET: int = 36
 const X_PRESS: int = 6
 const X_AGAIN: int = 20
 var _x_notes: int = 0
+## «Использовать» (docs/kids-controls.md): палец лёг на вещь с действием E — сундук, дверь,
+## жителя — или на значок «E» над ней. Это E: одно нажатие за игрока, а на терминале и
+## ядре — пока держат палец (Player.use_begin / use_end). Сколько раз так было — сценариям.
+var use_taps: int = 0
 ## Кадров до того, как палец по миру начнёт работать (PINCH_WAIT).
 var _world_wait: int = 0
 ## Короткий тап отпущен до конца ожидания: столько кадров он ещё работает по _world_screen.
@@ -349,8 +357,10 @@ func release_all() -> void:
 	stick_vec = Vector2.ZERO
 	for k in _keys:
 		_keys[k] = false
+	_use_cell = NO_CELL
 	var p: Player = _player()
 	if p != null:
+		p.use_end()
 		p.touch_input.erase("mouse_buttons")
 		p.touch_input.erase("mouse")
 
@@ -824,7 +834,12 @@ func _finger_down(index: int, pos: Vector2) -> bool:
 	if _world_finger >= 0 and _pinch_a < 0 and _zoom() != null:
 		_pinch_start(index, pos)
 		return true
+	# Тап по вещи с действием — «использовать»: сундук открывается, житель говорит, дверь
+	# открывается. Землю под такой вещью этот палец не копает и блок в неё не ставит.
+	if _world_finger < 0 and _pinch_a < 0 and _use_tap(index, pos):
+		return false
 	if _world_finger < 0 and _pinch_a < 0:
+		_use_cell = NO_CELL   # новый тап по миру — новый прицел
 		_world_finger = index
 		_world_screen = pos
 		_world_start = pos
@@ -867,6 +882,10 @@ func _finger_up(index: int) -> bool:
 			if _world_ghost <= 0:
 				aim_cell = NO_CELL
 				aim_foe = false
+		"use":
+			var hero: Player = _player()
+			if hero != null:
+				hero.use_end()
 		"pinch":
 			var other: int = _pinch_b if index == _pinch_a else _pinch_a
 			if _fingers.has(other):
@@ -890,6 +909,46 @@ func _finger_move(index: int, pos: Vector2) -> bool:
 		_fingers[index]["pos"] = pos
 		_pinch_update()
 	return kind == "stick" or kind == "btn" or kind == "hotbar" or kind == "pinch" or kind == "hud"
+
+
+## Палец лёг в точку экрана pos: если там вещь с действием E — это нажатие E. true — да.
+## В режиме «строить» постройку, которую тап поворачивает, он по-прежнему поворачивает.
+func _use_tap(index: int, pos: Vector2) -> bool:
+	var p: Player = _player()
+	if p == null:
+		return false
+	var at: Vector2 = world_point(pos)
+	var tg: Dictionary = p.use_target(at, build_mode)
+	if tg.is_empty():
+		# Значок «E» над вещью — тоже она: дети из Roblox жмут на сам значок. С блоком в лапе
+		# в режиме «строить» клетка над вещью нужна стройке — там значок тап не ловит.
+		var hand: ItemStack = p.inv.selected_stack()
+		var building: bool = build_mode and not hand.is_empty() and DB.item_place(hand.id) != ""
+		var hud: HUD = UI.hud
+		if building or hud == null or not hud.use_key_at(at):
+			return false
+		tg = p.interact_target()
+		var kind: String = String(tg.get("kind", ""))
+		if tg.is_empty() or not (Player.USE_TAP.has(kind) or Player.USE_HOLD.has(kind)):
+			return false
+		at = Vector2(tg["pos"])
+	use_taps += 1
+	p.use_begin(tg, at)
+	_use_cell = Vector2i(tg["cell"]) if tg.get("node") is MachineBase else NO_CELL
+	_fingers[index] = {"kind": "use", "id": ""}
+	return true
+
+
+## Прицел остаётся на постройке, по которой тапнули: она на месте и герой до неё дотягивается.
+## Ушёл, забрал её или тапнул по миру — прицел снова свободен.
+func _use_aim(p: Player) -> bool:
+	if _use_cell == NO_CELL:
+		return false
+	if World.machines.has(_use_cell) and _in_reach(p.global_position, _use_cell):
+		return true
+	_use_cell = NO_CELL
+	p.touch_input.erase("mouse")
+	return false
 
 
 ## Сколько кадров отпущенный тап держит кнопку шва. У клиента сети — на кадр дольше:
@@ -1055,12 +1114,23 @@ func _physics_process(delta: float) -> void:
 		p.touch_input["mouse_buttons"] = _mbtn
 		p.touch_input["mouse"] = World.cell_to_world(_x_cell)
 		return
+	# «Использовать»: E за игрока жмёт сам герой, и курсор его стоит на вещи. Палец на ней
+	# мир не копает и блок не ставит.
+	if p.using():
+		_mbtn[MOUSE_BUTTON_LEFT] = false
+		_mbtn[MOUSE_BUTTON_RIGHT] = false
+		p.touch_input["mouse_buttons"] = _mbtn
+		return
 	# Пока палец на экране, кнопки мыши — только наши: эмулированный клик
 	# под джойстиком или кнопкой мир не копает.
+	var sticky: bool = _use_aim(p)
 	if _fingers.is_empty() and _world_ghost <= 0:
 		_ghost_disarm(p)
 		p.touch_input.erase("mouse_buttons")
-		p.touch_input.erase("mouse")
+		if sticky:
+			p.touch_input["mouse"] = World.cell_to_world(_use_cell)
+		else:
+			p.touch_input.erase("mouse")
 		return
 	var waiting: bool = _world_finger >= 0 and _world_wait > 0
 	if waiting:
@@ -1082,6 +1152,8 @@ func _physics_process(delta: float) -> void:
 		p.touch_input["mouse"] = _aim_point
 	elif world:
 		p.touch_input["mouse"] = world_point(_world_screen)
+	elif sticky:
+		p.touch_input["mouse"] = World.cell_to_world(_use_cell)
 	elif not p.touch_input.has("mouse"):
 		p.touch_input["mouse"] = world_point(_world_start)
 	if _world_ghost > 0:
@@ -1438,6 +1510,7 @@ func _fill_key() -> void:
 	_key[15] = 1 if _v_ready() else 0
 	_key[16] = 1 if _fw_ready() else 0
 	_key[17] = 1 if _pick_ready() else 0
+	_key[18] = 1 if _e_hold() else 0
 	# Альфа в ключе не нужна: modulate круга не зависит от _draw_pad.
 
 
@@ -1470,7 +1543,24 @@ func _draw_pad() -> void:
 		var cap: String = String(b["cap"])
 		if id == "build" and build_mode:
 			cap = "строить"
+		elif id == "e" and _e_hold():
+			cap = "держи"
 		_draw_button(font, id, String(b["glyph"]), cap, on, p)
+
+
+## Цель E просит удержания (терминал, ядро, разбор, ремонт) — тогда кнопка подписана «держи»,
+## иначе «действие». Раньше подпись всегда была «держать», и сундук дети держали пальцем.
+func _e_hold() -> bool:
+	var hud: HUD = UI.hud
+	if hud == null:
+		return false
+	var hint: String = hud.hint_text
+	return hint.contains("(держи)") or hint.contains("удерживать") or hint.contains("Удерживай")
+
+
+## Подпись кнопки E сейчас (сценарии).
+func e_caption() -> String:
+	return "держи" if _e_hold() else "действие"
 
 
 ## Пока палец на мире: кольцо радиуса, рамка клетки и, в стройке, стрелка

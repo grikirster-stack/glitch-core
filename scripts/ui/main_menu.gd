@@ -579,6 +579,25 @@ func _refresh_hotbar_button() -> void:
 	hotbar_button.text = "Ячеек в хотбаре: %d" % _hotbar_now()
 
 
+## «Колесо мыши»: вещи (как в Minecraft) или зум (как было раньше). Пишется в профиль; идущий
+## забег подхватывает сразу.
+var wheel_button: Button = null
+
+
+func _refresh_wheel_button() -> void:
+	if wheel_button != null:
+		wheel_button.text = "Колесо мыши: %s" % ("зум" if Profile.read_wheel_zoom(profile_path) else "вещи")
+
+
+func _on_wheel_pressed() -> void:
+	var on: bool = not Profile.read_wheel_zoom(profile_path)
+	Profile.write_wheel_zoom(on, profile_path)
+	_refresh_wheel_button()
+	var p: Player = get_tree().get_first_node_in_group("player") as Player
+	if p != null and p.view_zoom != null:
+		p.view_zoom.wheel_zoom = on
+
+
 # ------------------------------------------------------------------ ДЕТСКОЕ МЕНЮ
 ## Первый экран — одна большая «Играть»: следующая непройденная глава. Остальное —
 ## на своих экранах: «Свободная игра» (номер мира, одна жизнь, новый мир, загрузить),
@@ -787,6 +806,14 @@ func _build_settings_screen() -> void:
 	_refresh_hotbar_button()
 	_setting_cell(grid, cell_w, hotbar_button,
 			"Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.")
+	# Колесо мыши — только там, где мышь есть: на телефоне лишняя строка увела бы «Назад» за край.
+	if not (DisplayServer.is_touchscreen_available() or OS.get_cmdline_user_args().has("--touch")):
+		wheel_button = _button("")
+		wheel_button.tooltip_text = "Что делает колесо мыши в игре: листает вещи в хотбаре или приближает и отдаляет"
+		wheel_button.pressed.connect(_on_wheel_pressed)
+		_refresh_wheel_button()
+		_setting_cell(grid, cell_w, wheel_button,
+				"Колесо листает вещи внизу экрана, как в Майнкрафте. Зум тогда — Ctrl и колесо или клавиши + и −.")
 	var calm_button: Button = GlitchFx.menu_toggle(_button(""), profile, profile_path)
 	_setting_cell(grid, cell_w, calm_button, "Если от мигания устают глаза — включи.")
 	sound_button = _button("")

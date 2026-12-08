@@ -104,10 +104,14 @@ func run() -> void:
 	await wait(0.3)
 	ok("мир изменился", World.tiles != snap["world"]["tiles"] and not World.machines.has(c0 + Vector2i(3, 0)))
 
-	# --- F9
+	# --- F9: первое нажатие спрашивает (случайное не стирает смену), второе загружает.
+	await _press(KEY_F9)
+	var asked: String = String(UI.hud.notes.back().get("text", "")) if not UI.hud.notes.is_empty() else ""
+	ok("первое F9 только спрашивает: мир не тронут", not cap.has("loaded")
+			and not World.machines.has(c0 + Vector2i(3, 0)) and asked == UI.F9_ASK, asked)
 	await _press(KEY_F9)
 	_disconnect(on_saved, on_loaded)
-	ok("F9 загрузил файл", cap.has("loaded"), Save.last_error)
+	ok("второе F9 загрузило файл", cap.has("loaded"), Save.last_error)
 	if not cap.has("loaded"):
 		_cleanup(slot0)
 		return

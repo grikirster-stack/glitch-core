@@ -2,10 +2,15 @@ class_name ViewZoom
 extends Node2D
 ## Зум камеры своего героя: ближе — рассмотреть, дальше — увидеть картину целиком.
 ##
-## ПК: колесо мыши (и прокрутка трекпада) — шаг STEP, + и − (и на цифровом блоке) —
+## ПК: Ctrl + колесо мыши (и прокрутка трекпада) — шаг STEP, + и − (и на цифровом блоке) —
 ## тоже, средняя кнопка мыши — сброс к DEFAULT, щипок трекпада (InputEventMagnifyGesture).
 ## Колесо и клавиши доводят зум плавно (SMOOTH). Телефон: щипок двумя пальцами по миру
 ## ведёт TouchControls — set_now() без доводки, зум идёт ровно за пальцами.
+##
+## Само колесо, без Ctrl, листает предметы хотбара — как в Minecraft и Terraria: дети
+## крутят колесо, чтобы взять другой блок, а экран от этого уезжал (docs/kids-controls.md).
+## Кому привычнее зум колесом — «Колесо мыши: зум» в настройках (wheel_zoom): тогда наоборот,
+## колесо — зум, Ctrl + колесо — предметы.
 ##
 ## Зум не трогаем, пока открыта панель или пауза (колесо там листает списки) и вне
 ## забега. В портрете герой выше центра, чтобы пальцы не закрывали землю перед ним.
@@ -40,6 +45,10 @@ var target: float = DEFAULT
 var current: float = DEFAULT
 ## До записи в профиль, с; < 0 — писать нечего.
 var _save_t: float = -1.0
+## «Колесо мыши: зум» из настроек (Profile.read_wheel_zoom): читается при входе в забег.
+var wheel_zoom: bool = false
+## Недокрученный шаг трекпада: прокрутка идёт долями, ячейка меняется на целом шаге.
+var _slot_acc: float = 0.0
 
 
 func _ready() -> void:
@@ -47,6 +56,7 @@ func _ready() -> void:
 	var saved: float = Profile.read_zoom()
 	target = clampf(saved, MIN, MAX) if saved > 0.0 else DEFAULT
 	current = target
+	wheel_zoom = Profile.read_wheel_zoom()
 	_apply()
 
 
@@ -75,6 +85,30 @@ func reset() -> void:
 	zoom_to(DEFAULT)
 
 
+## Колесо мыши на steps щелчков (вверх — больше нуля). Без Ctrl — предметы хотбара, с Ctrl —
+## зум; с настройкой «Колесо мыши: зум» — наоборот.
+func wheel(steps: float, ctrl: bool) -> void:
+	if ctrl != wheel_zoom:
+		step(steps)
+	else:
+		scroll_slots(steps)
+
+
+## Листать хотбар: колесо вниз — следующая ячейка справа, вверх — слева, по кругу (как в
+## Minecraft). Пустые ячейки не пропускаем: пустая лапа тоже нужна — разобрать постройку.
+func scroll_slots(steps: float) -> void:
+	var p: Node = get_parent()
+	var inv: Inventory = p.get("inv") as Inventory if p != null else null
+	if inv == null or inv.hotbar_size <= 0:
+		return
+	_slot_acc += steps
+	var whole: int = int(_slot_acc)
+	if whole == 0:
+		return
+	_slot_acc -= float(whole)
+	inv.selected = posmod(inv.selected - whole, inv.hotbar_size)
+
+
 ## Зум сейчас можно менять: идёт забег, нет панели и паузы.
 func allowed() -> bool:
 	return camera != null and Game.state == Game.State.PLAYING and not UI.blocking()
@@ -89,9 +123,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var f: float = mb.factor if mb.factor > 0.0 else 1.0
 		match mb.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				step(f)
+				wheel(f, mb.ctrl_pressed)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				step(-f)
+				wheel(-f, mb.ctrl_pressed)
 			MOUSE_BUTTON_MIDDLE:
 				reset()
 			_:

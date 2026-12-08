@@ -113,9 +113,12 @@ func _plate_text_checks() -> void:
 	var a: String = hud._plate_text()
 	Game.game_time = 11.0
 	var b: String = hud._plate_text()
+	Game.game_time = 16.0
+	var c: String = hud._plate_text()
+	# Третья строка — про тап по вещи (docs/kids-controls.md): тап по сундуку открывает его.
 	ok("ввод: одна строка, меняется, раньше туториала",
-			a == "Джойстик — идти" and b == "«меню» — пауза" and not a.contains("\n"),
-			"«%s» → «%s»" % [a, b])
+			a == "Джойстик — идти" and b == "Тап по сундуку — открыть" and c == "«меню» — пауза"
+			and not a.contains("\n"), "«%s» → «%s» → «%s»" % [a, b, c])
 	Game.game_time = 20.0
 	hud._intro_done = true
 	ok("после ввода — одна строка tutorial_text",

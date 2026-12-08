@@ -488,7 +488,8 @@ func _touch_chest() -> void:
 				"«%s»" % hud._plate_text())
 		ok("%s с вещами: плашка — не кнопка" % title, not bool(hud._lay.get("hint_pick", false))
 				and not hud.pickup_plate_at(hud.layout_screen_rect("hint").get_center()))
-		# Тап по самому сундуку: герой говорит, что делать, пол под ним не копается.
+		# Тап по самому сундуку открывает его — как кнопка E (docs/kids-controls.md); раньше
+		# герой только говорил «открой и вынь всё». Пол под сундуком не копается.
 		var floor_cell: Vector2i = cell + Vector2i(0, 1)
 		var floor0: int = World.get_tile_v(floor_cell)
 		ok("%s: палец на постройке — породу рядом тап не выбирает" % title,
@@ -496,9 +497,8 @@ func _touch_chest() -> void:
 		player._pickup_tip_t = 0.0
 		await _tap(5, _screen(World.cell_to_world(cell)))
 		await get_tree().physics_frame
-		await wait(0.3)
-		ok("%s с вещами: тап по нему — «открой и вынь всё»" % title, note_has("вынь всё") and note_has(title),
-				_last_note())
+		var tap_opened: bool = await wait_until(func() -> bool: return UI.panel.visible and UI.panel.chest == chest, 1.5)
+		ok("%s с вещами: тап по нему открывает его" % title, tap_opened, _last_note())
 		ok("%s: тап его не снял и пол не копнул" % title, World.machines.get(cell) == chest
 				and World.get_tile_v(floor_cell) == floor0 and player.mining_progress <= 0.001)
 		# Окно сундука говорит то же; у постоянного (тайник руины) хвоста нет.

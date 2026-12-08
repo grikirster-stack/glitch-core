@@ -45,6 +45,19 @@ const SKILL_ROWS_H2: float = 300.0
 ## странице (заголовок, рыбки, строка итога, «Назад», поля подложки) — SKILL_CHROME_H.
 const SKILL_ROWS_MIN: float = 300.0
 const SKILL_CHROME_H: float = 200.0
+## «Управление»: ширина подписи клавиши и пояснения в одной колонке и зазор между колонками,
+## px. Пояснение шире прежних 250: почти все строки стали в одну строчку, и в две колонки
+## двадцать три строки компьютера видны без прокрутки (в 250 px была видна треть — справку
+## листали, не зная, что внизу есть ещё).
+const CTRL_KEY_W: float = 180.0
+const CTRL_TEXT_W: float = 336.0
+const CTRL_GAP: float = 24.0
+## Зазор между строками таблицы, px.
+const CTRL_ROW_SEP: float = 4.0
+## Окно строк не ниже этого, а выше — сколько занимает таблица и сколько даёт экран. Остальное
+## на странице (заголовок, зачин, «Назад», поля подложки) — CTRL_CHROME_H.
+const CTRL_ROWS_MIN: float = 200.0
+const CTRL_CHROME_H: float = 190.0
 const BUTTON_H: float = MainMenu.BUTTON_H
 const ACCENT: Color = MainMenu.ACCENT
 const DIM: Color = Color(0.72, 0.78, 0.88)
@@ -88,6 +101,14 @@ var skills_scroll: ScrollContainer
 var skills_grid: GridContainer
 ## Страницу открыли клавишей K (не из паузы): «Назад» закрывает, а не ведёт к пунктам.
 var _skills_direct: bool = false
+## «Управление» (ControlsHelp): кнопка в пунктах и своя страница — что нажимать на этом
+## устройстве. Строки: [что нажать: Label, что будет: Label].
+var controls_button: Button
+var controls_box: VBoxContainer
+var controls_lead: Label
+var controls_scroll: ScrollContainer
+var controls_grid: GridContainer
+var control_rows: Array = []
 ## Предупреждение «забег не сохранён»: подпись и кнопки.
 var confirm_box: VBoxContainer
 var confirm_label: Label
@@ -122,6 +143,8 @@ func apply_scale(f: float) -> void:
 	root.size = get_viewport().get_visible_rect().size / f
 	if skills_box != null and skills_box.visible:
 		_fit_skills()   # окно повернули или растянули, пока открыты навыки
+	if controls_box != null and controls_box.visible:
+		_fill_controls(ControlsHelp.rows(UI.touch_on))
 
 
 func is_open() -> bool:
@@ -331,7 +354,7 @@ func _input(event: InputEvent) -> void:
 
 ## ESC и «Назад» Android (UI.go_back, #149): из предупреждения — к пунктам, иначе «Продолжить».
 func back() -> void:
-	if confirm_box.visible or name_box.visible:
+	if confirm_box.visible or name_box.visible or controls_box.visible:
 		_show_items()
 	elif skills_box.visible and not _skills_direct:
 		_show_items()
@@ -412,9 +435,20 @@ func _build() -> void:
 		# Ширину делят поровну: кнопка паузы сама по себе шириной в колонку.
 		(b as Button).custom_minimum_size = Vector2(0, BUTTON_H)
 		(b as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# «Навыки котика» и «Управление» — одной строкой, как «Сохранить» и «Сохранить как…»:
+	# колонка паузы не растёт (DESIGN_H).
+	var info_row: HBoxContainer = HBoxContainer.new()
+	info_row.add_theme_constant_override("separation", 8)
+	_items.add_child(info_row)
 	skills_button = _button("Навыки котика")
 	skills_button.pressed.connect(show_skills.bind(false))
-	_items.add_child(skills_button)
+	info_row.add_child(skills_button)
+	controls_button = _button("Управление")
+	controls_button.pressed.connect(show_controls)
+	info_row.add_child(controls_button)
+	for b in [skills_button, controls_button]:
+		(b as Button).custom_minimum_size = Vector2(0, BUTTON_H)
+		(b as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	restart_button = _button("Начать главу заново")
 	restart_button.pressed.connect(restart_chapter)
 	restart_button.visible = false
@@ -442,6 +476,7 @@ func _build() -> void:
 	confirm_box.add_child(confirm_back_button)
 
 	_build_skills(page)
+	_build_controls(page)
 
 	# Страница «Сохранить как»: название, подсказка, «Сохранить» и «Назад».
 	name_box = VBoxContainer.new()
@@ -478,6 +513,7 @@ func _show_items() -> void:
 	_items.visible = true
 	confirm_box.visible = false
 	skills_box.visible = false
+	controls_box.visible = false
 	name_box.visible = false
 	hint_label.visible = true
 	status_label.visible = true
@@ -539,6 +575,127 @@ func _build_skills(page: VBoxContainer) -> void:
 	skills_box.add_child(back_b)
 
 
+# ------------------------------------------------------------------ УПРАВЛЕНИЕ
+
+## Страница «Управление»: строка-зачин, таблица «что нажать — что будет», «Назад».
+func _build_controls(page: VBoxContainer) -> void:
+	controls_box = VBoxContainer.new()
+	controls_box.add_theme_constant_override("separation", 6)
+	controls_box.visible = false
+	page.add_child(controls_box)
+	controls_lead = MainMenu.make_label("", UI.FONT["small"], Color(1.0, 0.82, 0.5))
+	controls_lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls_lead.custom_minimum_size = Vector2(COL_W, 0)
+	controls_box.add_child(controls_lead)
+	controls_scroll = ScrollContainer.new()
+	controls_scroll.custom_minimum_size = Vector2(COL_W, CTRL_ROWS_MIN)
+	controls_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	controls_box.add_child(controls_scroll)
+	controls_grid = GridContainer.new()
+	controls_grid.columns = 2
+	controls_grid.add_theme_constant_override("v_separation", int(CTRL_ROW_SEP))
+	controls_grid.add_theme_constant_override("h_separation", 10)
+	controls_scroll.add_child(controls_grid)
+	var back_b: Button = _button("Назад")
+	back_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back_b.pressed.connect(back)
+	controls_box.add_child(back_b)
+
+
+## Две колонки таблицы помещаются по ширине экрана.
+func controls_two_columns() -> bool:
+	var col: float = CTRL_KEY_W + CTRL_TEXT_W + 10.0
+	return root.size.x >= col * 2.0 + CTRL_GAP + 2.0 * PLATE_PAD + 2.0 * UI.PANEL_MARGIN
+
+
+## Открыть страницу «Управление»: клавиши на компьютере, кнопки и жесты на телефоне.
+func show_controls() -> void:
+	if not visible:
+		open()
+		if not visible:
+			return
+	_items.visible = false
+	confirm_box.visible = false
+	name_box.visible = false
+	skills_box.visible = false
+	hint_label.visible = false
+	status_label.visible = false
+	title_label.text = "УПРАВЛЕНИЕ"
+	controls_lead.text = ControlsHelp.lead(UI.touch_on)
+	_fill_controls(ControlsHelp.rows(UI.touch_on))
+	controls_box.visible = true
+
+
+## Строки таблицы. В две колонки первая половина строк идёт слева сверху вниз, вторая —
+## справа: читают столбиком, а не зигзагом.
+func _fill_controls(rows: Array) -> void:
+	for c in controls_grid.get_children():
+		controls_grid.remove_child(c)
+		c.queue_free()
+	control_rows.clear()
+	var two: bool = controls_two_columns()
+	controls_grid.columns = 5 if two else 2
+	var half: int = int(ceil(float(rows.size()) / 2.0)) if two else rows.size()
+	for i in half:
+		_control_row(rows[i])
+		if not two:
+			continue
+		var gap: Control = Control.new()
+		gap.custom_minimum_size = Vector2(CTRL_GAP - 20.0, 0)
+		controls_grid.add_child(gap)
+		if half + i < rows.size():
+			_control_row(rows[half + i])
+		else:
+			for k in 2:
+				controls_grid.add_child(Control.new())
+	var col: float = CTRL_KEY_W + CTRL_TEXT_W + 10.0
+	var free_h: float = root.size.y - 2.0 * UI.PANEL_MARGIN - CTRL_CHROME_H
+	var rows_h: float = _controls_height(rows, half, two) + 8.0   # запас: низ последней строки не под кнопкой
+	controls_scroll.custom_minimum_size = Vector2(col * 2.0 + CTRL_GAP if two else maxf(COL_W, col),
+			clampf(rows_h, CTRL_ROWS_MIN, maxf(CTRL_ROWS_MIN, free_h)))
+	controls_lead.custom_minimum_size = Vector2(controls_scroll.custom_minimum_size.x, 0)
+
+
+## Высота таблицы, px. Считаем по шрифту сами: подпись с переносом узнаёт свою высоту только
+## после раскладки, а окну прокрутки она нужна сразу — иначе страница на кадр открывается
+## с прокруткой и прыгает.
+func _controls_height(rows: Array, half: int, two: bool) -> float:
+	var total: float = 0.0
+	for i in half:
+		var h: float = _control_row_height(rows[i])
+		if two and half + i < rows.size():
+			h = maxf(h, _control_row_height(rows[half + i]))
+		total += h
+	return total + CTRL_ROW_SEP * float(maxi(0, half - 1))
+
+
+func _control_row_height(row: Array) -> float:
+	return maxf(_wrapped_height(String(row[0]), CTRL_KEY_W), _wrapped_height(String(row[1]), CTRL_TEXT_W))
+
+
+## Высота подписи шрифтом таблицы при переносе по словам в ширину width.
+func _wrapped_height(text: String, width: float) -> float:
+	var font: Font = controls_lead.get_theme_font("font")
+	var size: int = int(UI.FONT["small"])
+	var line_h: float = font.get_height(size)
+	var lines: int = maxi(1, int(round(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT,
+			width, size).y / line_h)))
+	return line_h * float(lines) + float(controls_lead.get_theme_constant("line_spacing")) * float(lines - 1)
+
+
+func _control_row(row: Array) -> void:
+	var key: Label = MainMenu.make_label(String(row[0]), UI.FONT["small"], ACCENT)
+	key.custom_minimum_size = Vector2(CTRL_KEY_W, 0)
+	key.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls_grid.add_child(key)
+	var what: Label = MainMenu.make_label(String(row[1]), UI.FONT["small"], Color(0.92, 0.95, 1.0))
+	what.custom_minimum_size = Vector2(CTRL_TEXT_W, 0)
+	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls_grid.add_child(what)
+	control_rows.append([key, what])
+
+
 ## Открыть страницу навыков. direct — клавишей K из игры (пауза открывается сама).
 func show_skills(direct: bool = false) -> void:
 	if not visible:
@@ -549,6 +706,7 @@ func show_skills(direct: bool = false) -> void:
 	_items.visible = false
 	confirm_box.visible = false
 	name_box.visible = false
+	controls_box.visible = false
 	hint_label.visible = false
 	_fit_skills()
 	skills_box.visible = true
