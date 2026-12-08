@@ -1352,14 +1352,32 @@ func plant_pick(p, i: int) -> String:
 		return ""
 	var info: Dictionary = _plant_info(i)
 	var n: int = int(flora[i])
+	var tap: bool = bool(info.get("tap", false))
+	# Колоски и гнездо пыхтунов (docs/cats.md): своё «ещё не готово» и своё «что дальше».
+	var pick: bool = bool(info.get("pick", false))
 	if n <= 0:
+		if pick:
+			return "%s: %s" % [String(info["name"]), String(info.get("wait", "ещё не готово"))]
+		if tap:
+			return "%s: сок ещё набегает в плошку" % String(info["name"])
 		return "%s: плоды ещё зреют" % String(info["name"])
 	var item: int = int(info["item"])
-	if String(plant.kind) == "bush":
+	# Цветы с куста, сок из плошки каучукового дерева, колоски и яйца — сразу в рюкзак;
+	# деревья трясут.
+	if String(plant.kind) == "bush" or tap or pick:
 		flora[i] = 0
 		var left: int = p.inv.add(item, n)
 		if left > 0:
 			ItemEntity.drop(item, left, p.global_position)
+		if tap or pick:
+			_flora_dirty = true
+			_flora_send_t = 0.0
+			if Net.is_host():
+				_send_flora()
+				_flora_dirty = false
+			if pick:
+				return "Собрано: %s × %d. %s" % [DB.item_name(item).to_lower(), n, String(info.get("got", ""))]
+			return "Собрано: %s × %d. С серой из него выйдет резина" % [DB.item_name(item).to_lower(), n]
 	else:
 		var take: int = mini(2, n)
 		flora[i] = n - take
@@ -1386,7 +1404,8 @@ func plant_take(i: int) -> Array:
 	var n: int = int(flora[i])
 	if n <= 0:
 		return [item, 0]
-	var take: int = n if String(plant.kind) == "bush" else mini(2, n)
+	var all: bool = bool(_plant_info(i).get("tap", false)) or bool(_plant_info(i).get("pick", false))
+	var take: int = n if String(plant.kind) == "bush" or all else mini(2, n)
 	flora[i] = n - take
 	plant.call("shake")
 	_flora_dirty = true
@@ -1415,6 +1434,9 @@ func chop_plant(p, i: int) -> String:
 		# Лианы к звездочёту, в нору разведчика и дорога в спрятанный Мурград.
 		return "%s держит лиану — рубить нельзя." % String(plant.call("plant_name"))
 	var info: Dictionary = _plant_info(i)
+	if bool(info.get("fixed", false)):
+		# Гнездо пыхтунов: его не разоряют — яйца берут E, и пыхтуны снесут новые.
+		return "%s не трогают: возьми яйца [E] — пыхтуны снесут новые." % String(info["name"])
 	var at: Vector2 = plant.global_position + Vector2(0.0, -10.0)
 	var grown_up: bool = bool(plant.call("grown"))
 	var logs: int = int(info.get("logs", 0)) if grown_up else 0
@@ -1430,8 +1452,9 @@ func chop_plant(p, i: int) -> String:
 			ItemEntity.drop(int(ex[0]), int(ex[1]), at + Vector2(0.0, -4.0))
 			tail_extra += " и %s: %d" % [DB.item_name(int(ex[0])).to_lower(), int(ex[1])]
 	ItemEntity.drop(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0))
-	if int(flora[i]) > 0 and grown_up:
-		ItemEntity.drop(int(info["item"]), int(flora[i]), at + Vector2(0.0, -6.0))
+	var ripe: int = int(flora[i]) if grown_up else 0
+	if ripe > 0:
+		ItemEntity.drop(int(info["item"]), ripe, at + Vector2(0.0, -6.0))
 	plant.alive = false
 	flora[i] = 0
 	_flora_dirty = true
@@ -1443,6 +1466,9 @@ func chop_plant(p, i: int) -> String:
 	if logs > 0:
 		tail = (" и брёвна: %d" % logs) if log_item == IDs.I.LOG else (" и %s: %d" % [DB.item_name(log_item).to_lower(), logs])
 	tail += tail_extra
+	if info.has("chopped"):
+		# Колоски: срезали под корень — и семечки, и урожай тут одно и то же.
+		return String(info["chopped"]) % (seeds + ripe)
 	return "Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!" % [
 			String(info["name"]), seeds, tail]
 

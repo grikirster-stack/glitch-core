@@ -36,6 +36,7 @@ const GAP_MS: Dictionary = {
 	"firework_pop": 90,
 	"ski_swish": 110,
 	"gondola_bell": 400,
+	"boing": 70,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -55,6 +56,8 @@ const LAZY: Dictionary = {
 	"gondola_bell": RATE,
 	"coin": RATE,
 	"fanfare": RATE,
+	# Резина (docs/rubber.md): отскок от батута, стены и потолка.
+	"boing": RATE,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -275,6 +278,8 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_coin()
 		"fanfare":
 			return _syn_fanfare()
+		"boing":
+			return _syn_boing()
 	return PackedFloat32Array()
 
 
@@ -580,6 +585,22 @@ func _syn_ski_land() -> PackedFloat32Array:
 		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.2
 		phase += TAU * lerpf(140.0, 60.0, t) / float(RATE)
 		data[i] = (sin(phase) * exp(-t * 9.0) * 0.6 + lp * exp(-t * 5.0) * 0.5)
+	return data
+
+
+## Отскок от резины: «бойнг» — тон взлетает и дрожит, как пружина, и быстро гаснет.
+func _syn_boing() -> PackedFloat32Array:
+	var n: int = int(0.3 * RATE)
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var phase: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		var s: float = float(i) / float(RATE)
+		var f: float = 170.0 + 250.0 * (1.0 - exp(-t * 7.0)) + sin(TAU * 26.0 * s) * 46.0 * (1.0 - t)
+		phase += TAU * f / float(RATE)
+		var env: float = minf(1.0, t * 40.0) * exp(-t * 4.2)
+		data[i] = (sin(phase) * 0.55 + sin(phase * 2.0) * 0.16) * env
 	return data
 
 

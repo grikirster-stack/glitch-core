@@ -396,6 +396,21 @@ func spawn_chip(cell: Vector2i, color: Color) -> void:
 		})
 
 
+## Брызги в точке мира (отскок от резины): n крошек разлетаются от точки в сторону push
+## (px/с) и чуть вразброс. Те же частицы, что у крошки тайла, — и тот же предел.
+func spawn_burst(pos: Vector2, color: Color, push: Vector2, n: int = 5) -> void:
+	for i in n:
+		if chips.size() >= MAX_CHIPS:
+			chips.remove_at(0)
+		chips.append({
+			"pos": pos + Vector2(randf_range(-4.0, 4.0), randf_range(-1.5, 1.5)),
+			"vel": push + Vector2(randf_range(-55.0, 55.0), randf_range(-40.0, 20.0)),
+			"life": randf_range(0.2, 0.42),
+			"color": color,
+			"size": randf_range(1.5, 2.5),
+		})
+
+
 func spawn_ring(pos: Vector2, color: Color) -> void:
 	if rings.size() >= MAX_RINGS:
 		rings.remove_at(0)

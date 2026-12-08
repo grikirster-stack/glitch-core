@@ -53,6 +53,22 @@ var despawn: bool = true
 ## (что не влезло в инвентарь — остаётся в мешке).
 var bag: Array = []
 
+## Воткнувшийся предмет — звёздочка ниндзя в стене или в земле (docs/cats.md, хотелка
+## детей): не падает и ни с чем не сливается, торчит Balance.STAR_STUCK_TIME секунд и
+## рассыпается. Забирает её герой, подошедший ближе Balance.STAR_PICK_DIST: издалека она
+## не притягивается — за ней надо сходить. Клетку, в которой она сидит (pin_cell),
+## выкопали — падает и дальше живёт обычным предметом.
+var pinned: bool = false
+var pin_cell: Vector2i = Vector2i(-1, -1)
+## Воткнувшиеся предметы мира по порядку (хост): их не больше Balance.STAR_STUCK_MAX —
+## самый старый рассыпается раньше срока.
+static var _pins: Array = []
+
+## Тело предмета для столкновений с миром, px.
+const BODY: Vector2 = Vector2(10.0, 10.0)
+## Сколько раз предмет отскочил от резины (сценарии).
+var bounces: int = 0
+
 var _ground_key: Vector3i = Vector3i(0, 0, -1)
 var _registered: bool = false
 
@@ -66,6 +82,44 @@ static func drop(id: int, n: int, pos: Vector2) -> ItemEntity:
 	e.global_position = pos
 	World.add_world_node(e)
 	return e
+
+
+## Воткнуть предмет id в твёрдую клетку cell у точки pos (хост): торчит и ждёт, пока его
+## заберут. Лишние (сверх Balance.STAR_STUCK_MAX) рассыпаются, начиная с самого старого.
+static func pin(id: int, pos: Vector2, cell: Vector2i) -> ItemEntity:
+	var e: ItemEntity = drop(id, 1, pos)
+	e.vel = Vector2.ZERO
+	e.pinned = true
+	e.pin_cell = cell
+	e.grounded = true
+	e.pickup_delay = 0.3
+	var live: Array = []
+	for q in _pins:
+		if is_instance_valid(q) and not q.is_queued_for_deletion() and q.pinned:
+			live.append(q)
+	while live.size() >= Balance.STAR_STUCK_MAX:
+		(live.pop_front() as ItemEntity)._expire()
+	live.append(e)
+	_pins = live
+	e.queue_redraw()
+	return e
+
+
+## Сколько предметов сейчас торчит в стенах (сценарии).
+static func pinned_count() -> int:
+	var n: int = 0
+	for q in _pins:
+		if is_instance_valid(q) and not q.is_queued_for_deletion() and q.pinned:
+			n += 1
+	return n
+
+
+## Воткнувшийся предмет отпустило: клетку выкопали или его потянул к себе герой.
+func _unpin() -> void:
+	pinned = false
+	grounded = false
+	vel = Vector2.ZERO
+	queue_redraw()
 
 
 func _ready() -> void:
@@ -90,14 +144,24 @@ func _get_player() -> Node2D:
 	return _player
 
 
+## Срок жизни несобранного предмета и сколько секунд перед концом он мигает: воткнувшаяся
+## звёздочка торчит недолго.
+func life_time() -> float:
+	return Balance.STAR_STUCK_TIME if pinned else LIFETIME
+
+
+func warn_time() -> float:
+	return Balance.STAR_STUCK_WARN if pinned else WARN_TIME
+
+
 ## Сколько секунд осталось до исчезновения (INF — не исчезает).
 func time_left() -> float:
-	return LIFETIME - age if despawn else INF
+	return life_time() - age if despawn else INF
 
 
 ## Предмет мигает: скоро исчезнет.
 func is_warning() -> bool:
-	return despawn and time_left() <= WARN_TIME
+	return despawn and time_left() <= warn_time()
 
 
 ## Покачивание лежащего предмета: целый пиксель туда-сюда по sin(age*3).
@@ -123,12 +187,14 @@ func _physics_process(delta: float) -> void:
 	age += delta
 	pickup_delay = maxf(0.0, pickup_delay - delta)
 	if despawn:
-		if age >= LIFETIME:
+		var life: float = life_time()
+		var warn: float = warn_time()
+		if age >= life:
 			_expire()
 			return
-		if age >= LIFETIME - WARN_TIME:
+		if age >= life - warn:
 			# Мигание ускоряется к концу: от 2 до 6 Гц.
-			var f: float = lerpf(2.0, 6.0, (age - (LIFETIME - WARN_TIME)) / WARN_TIME)
+			var f: float = lerpf(2.0, 6.0, (age - (life - warn)) / warn)
 			modulate.a = 0.35 + 0.65 * absf(cos(age * PI * f))
 		elif modulate.a != 1.0:
 			modulate.a = 1.0
@@ -142,11 +208,15 @@ func _physics_process(delta: float) -> void:
 		magnet = false
 		grounded = false
 	var d: float = global_position.distance_to(player.global_position)
-	if d < MAGNET_DIST and pickup_delay <= 0.0 and not magnet and alive:
+	# Воткнувшаяся звёздочка издалека не летит в лапы: к ней подходят.
+	var reach: float = Balance.STAR_PICK_DIST if pinned else MAGNET_DIST
+	if d < reach and pickup_delay <= 0.0 and not magnet and alive:
 		magnet = true
 		_magnet_t = 0.0
 		_unregister()
 		_drop_bob()
+		if pinned:
+			_unpin()
 	if magnet:
 		var dir: Vector2 = (player.global_position - global_position).normalized()
 		global_position += dir * _magnet_step(delta, d)
@@ -163,6 +233,11 @@ func _physics_process(delta: float) -> void:
 				grounded = false
 				vel = Vector2.ZERO
 				pickup_delay = FULL_RETRY
+		return
+	if pinned:
+		# Клетку под звёздочкой выкопали — держаться не за что: падает, как любой предмет.
+		if not World.is_solid_cell(pin_cell):
+			_unpin()
 		return
 	if grounded:
 		_bob_tick()
@@ -202,11 +277,27 @@ func _magnet_step(delta: float, dist: float) -> float:
 func _fall(delta: float) -> bool:
 	_drop_bob()
 	vel.y += 900.0 * delta
-	var res: Dictionary = World.move_body(global_position, vel * delta, Vector2(10.0, 10.0))
+	var res: Dictionary = World.move_body(global_position, vel * delta, BODY)
 	global_position = res["position"]
 	if res["hit_x"]:
-		vel.x = 0.0
+		# Резиновая стена отбрасывает и предмет (docs/rubber.md).
+		if absf(vel.x) >= Balance.RUBBER_THING_MIN \
+				and World.rubber_touch(global_position, BODY, Vector2i(1 if vel.x > 0.0 else -1, 0)):
+			vel.x = -vel.x * Balance.RUBBER_THING_K
+		else:
+			vel.x = 0.0
 	if not res["hit_y"]:
+		return false
+	# На резине предмет подпрыгивает, пока удар не ослабнет; от резинового потолка — вниз.
+	if absf(vel.y) >= Balance.RUBBER_THING_MIN \
+			and World.rubber_touch(global_position, BODY, Vector2i(0, 1 if vel.y > 0.0 else -1)):
+		vel.y = -vel.y * Balance.RUBBER_THING_K
+		bounces += 1
+		return false
+	if vel.y < 0.0:
+		# Стукнулся о потолок — падает дальше. Раньше такой предмет «ложился» под потолком и
+		# висел в воздухе на пару пикселей выше пола.
+		vel.y = 0.0
 		return false
 	vel.y = 0.0
 	vel.x *= 0.7
@@ -271,6 +362,12 @@ func _draw() -> void:
 	var tex: ImageTexture = DB.item_texture(item_id)
 	if tex == null:
 		return
+	if pinned:
+		# Воткнулась: меньше, чем лежащий предмет, и под углом — видно, что торчит из стены.
+		draw_set_transform(Vector2.ZERO, 0.5 if (pin_cell.x + pin_cell.y) % 2 == 0 else -0.5, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-5.0, -5.0, 10.0, 10.0), false, Color(1, 1, 1, 0.95))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	draw_texture_rect(tex, Rect2(-7.0, -7.0, 14.0, 14.0), false, Color(1, 1, 1, 0.95))
 	if count > 1:
 		draw_rect(Rect2(-7.0, -9.0, 14.0, 8.0), Color(0, 0, 0, 0.45))
@@ -303,6 +400,8 @@ const NET_RECORD_BYTES: int = 15
 const NIF_GROUNDED: int = 1
 const NIF_DESPAWN: int = 2
 const NIF_MAGNET: int = 4
+## Воткнут в стену (звёздочка ниндзя): клетку марионетка не знает — отпускает её хост.
+const NIF_PINNED: int = 8
 
 ## Номер предмета в сессии (хост выдаёт 1..65535; 0 — не разослан / не от хоста).
 var net_id: int = 0
@@ -321,7 +420,7 @@ func net_record() -> PackedByteArray:
 	b.encode_s16(7, clampi(roundi(vel.x), -32768, 32767))
 	b.encode_s16(9, clampi(roundi(vel.y), -32768, 32767))
 	b[11] = (NIF_GROUNDED if grounded else 0) | (NIF_DESPAWN if despawn else 0) \
-			| (NIF_MAGNET if magnet else 0)
+			| (NIF_MAGNET if magnet else 0) | (NIF_PINNED if pinned else 0)
 	b.encode_u16(12, clampi(roundi(age * 10.0), 0, 0xFFFF))
 	b[14] = clampi(roundi(pickup_delay * 100.0), 0, 255)
 	return b
@@ -337,6 +436,7 @@ func net_apply(b: PackedByteArray, p_bag: Array) -> bool:
 	vel = Vector2(b.decode_s16(7), b.decode_s16(9))
 	grounded = (b[11] & NIF_GROUNDED) != 0
 	despawn = (b[11] & NIF_DESPAWN) != 0
+	pinned = (b[11] & NIF_PINNED) != 0
 	magnet = false
 	age = b.decode_u16(12) / 10.0
 	pickup_delay = b[14] / 100.0
@@ -358,7 +458,8 @@ func _net_puppet(delta: float) -> void:
 	var d: float = global_position.distance_to(hero.global_position) if hero != null else INF
 	# Мешок погибшего (MP-I, #94) поднимает только владелец, а владельца клиент не знает:
 	# мешок не притягиваем «на глаз», ждём ответа хоста (DESPAWN).
-	if not magnet and d < MAGNET_DIST and pickup_delay <= 0.0 and bag.is_empty():
+	var reach: float = Balance.STAR_PICK_DIST if pinned else MAGNET_DIST
+	if not magnet and d < reach and pickup_delay <= 0.0 and bag.is_empty():
 		magnet = true
 		_magnet_t = 0.0
 	if magnet:
@@ -370,6 +471,8 @@ func _net_puppet(delta: float) -> void:
 			return
 		global_position += (hero.global_position - global_position).normalized() * _magnet_step(delta, d)
 		return
+	if pinned:
+		return   # торчит в стене, пока хост не скажет иное
 	if grounded:
 		_bob_tick()
 		return

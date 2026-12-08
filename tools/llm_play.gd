@@ -1287,7 +1287,7 @@ func _tiles_around() -> Dictionary:
 	return out
 
 
-## Рудные тайлы вокруг: COPPER_ORE=8, IRON_ORE=9, CRYSTAL_ORE=10, COAL_ORE=11.
+## Рудные тайлы вокруг: COPPER_ORE=8, IRON_ORE=9, CRYSTAL_ORE=10, COAL_ORE=11 — и серная жила.
 func _ores_around(c: Vector2i) -> Array:
 	var out: Array = []
 	if world == null:
@@ -1296,7 +1296,7 @@ func _ores_around(c: Vector2i) -> Array:
 		for dy in range(-18, 19):
 			var cc := Vector2i(c.x + dx, c.y + dy)
 			var t: int = int(world.get_tile_v(cc))
-			if t >= 8 and t <= 11:
+			if (t >= 8 and t <= 11) or t == IDs.T.SULFUR_ORE:
 				out.append({"cell": [cc.x, cc.y], "tile": t, "d": absi(dx) + absi(dy)})
 	out.sort_custom(func(a, b): return int(a["d"]) < int(b["d"]))
 	var closest := out.slice(0, 12)

@@ -16,7 +16,7 @@ const MUZZLE: Vector2 = Vector2(0.0, -6.0)
 ## Руда, которую белый показывает сквозь породу. Камень и земля — нет.
 const ORES: Array[int] = [
 	IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE,
-	IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.LIGHT_CRYSTAL,
+	IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.LIGHT_CRYSTAL, IDs.T.SULFUR_ORE,
 ]
 
 ## Цвет луча, который попал на последнем перестроении. 0 — луча нет.

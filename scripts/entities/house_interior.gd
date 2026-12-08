@@ -56,7 +56,7 @@ const ACTIONS: Dictionary = {
 	"backpack": "заглянуть в рюкзак",
 	"telescope": "посмотреть в телескоп: куда летит котолёт",
 	"globe": "покрутить глобус",
-	"oven": "испечь вишнёвый пирог (3 вишни + уголь)",
+	"oven": "испечь пирог: мука, яйцо, вишни и уголь",
 	"stove": "погреться у печки",
 	"picks": "посмотреть кирки горняков",
 	"fan": "включить вентилятор",
@@ -521,7 +521,7 @@ func interact(it: Dictionary, p) -> String:
 		"picture":
 			return "Картина: фонтан Мурграда с крылатой кошкой и радугой."
 		"oven":
-			# Печь пекарни: у клиента пекёт хост (вишни и уголь в инвентаре героя — у него).
+			# Печь пекарни: у клиента пекёт хост (припасы в инвентаре героя — у него).
 			_fx.append(["sparks", at + Vector2(0.0, -14.0), 0.6])
 			if p != null and p.get("net_role") == Player.NetRole.OWNER:
 				InvOps.send(NetCodec.InvOp.BAKE, {}, func(_ok: bool, text: String) -> void:
@@ -532,20 +532,19 @@ func interact(it: Dictionary, p) -> String:
 	return ""
 
 
-## Печь пекарни (Город котиков): 3 вишни и уголь — вишнёвый пирог. Считает тот, у кого
-## инвентарь героя (одиночная, хост; клиенту — команда InvOp.BAKE). Строка — что сказать.
+## Печь пекарни (Город котиков): мука, яйцо, вишни и уголь — вишнёвый пирог. Рецепт тот же,
+## что у своей печки (Oven.recipe), только пирог готов сразу: печь пекарни всегда горячая.
+## Считает тот, у кого инвентарь героя (одиночная, хост; клиенту — команда InvOp.BAKE).
+## Строка — что сказать.
 static func bake(p) -> String:
 	if p == null or not is_instance_valid(p):
 		return ""
 	var inv: Inventory = p.get("inv")
-	var cherry: int = Biomes.local_item(World.biome, IDs.I.CHERRY)
-	var have_c: int = inv.count_of(cherry)
-	var have_coal: int = inv.count_of(IDs.I.COAL)
-	if have_c < Balance.PIE_CHERRIES or have_coal < Balance.PIE_COAL:
-		return "Для пирога нужно: %s × %d и уголь для печки (есть %d и %d). Вишни — на сакурах." % [
-				DB.item_name(cherry), Balance.PIE_CHERRIES, have_c, have_coal]
-	inv.remove_id(cherry, Balance.PIE_CHERRIES)
-	inv.remove_id(IDs.I.COAL, Balance.PIE_COAL)
+	var todo: Dictionary = Oven.plan(inv)
+	if not (todo["lack"] as Array).is_empty():
+		return Oven.lack_line(todo["lack"])
+	for row in todo["take"]:
+		inv.remove_id(int(row[0]), int(row[1]))
 	var left: int = inv.add(IDs.I.PIE, 1)
 	if left > 0:
 		ItemEntity.drop(IDs.I.PIE, left, p.global_position)
