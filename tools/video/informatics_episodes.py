@@ -12941,3 +12941,384 @@ class I30:
 
 
 EP.EPISODES["i30"] = I30
+
+
+# ------------------------------------------------------------------ I31. ВЕТВЛЕНИЕ
+class I31:
+    """Как алгоритм выбирает дорогу: ветвление. Первая сцена — полная развилка на настоящей механике. Луч
+    огонька идёт через датчик «день» в дверь на луче, дальше зеркало поворачивает его вниз, в бок заслонки
+    «НЕ». Днём датчик луч пропускает: дверь открыта, заслонка закрыта, и второй луч до лампы не доходит —
+    фонарь не горит. Ночью (она наступает ускоренно) первого луча нет: дверь закрывается, заслонка
+    открывается, и второй огонёк зажигает лампу. Условие одно, ветки две; рядом блок-схема с тем же выбором,
+    огонёк шага уходит по стрелке «да» или «нет» — по тому, что показывает датчик в игре. Вторая сцена —
+    неполное ветвление: плитка и мяу-пианино. Кир встаёт на плитку — луч проходит, пианино мяукает; сошёл —
+    ничего не происходит. Между сценами площадку перестраивает режиссёр (вырезано). Что открыто, что горит
+    и сколько раз прозвучало пианино, читается из игры. Рисунок съёмки — блок-схемы, подписи и облачко Тима."""
+
+    SERIES = "informatics"
+    TITLE = ("Как алгоритм выбирает дорогу?", "Мур-Глитч · информатика с котиками")
+    TITLE_BIG = ("ДНЁМ ДВЕРЬ,", "НОЧЬЮ ФОНАРЬ!")
+    CENTER = 365.5
+    CAM_Y = 37.5                         # кадр на треть клетки выше обычного: над схемой — место подписи крючка
+    ZOOM = 3.9                           # широкий кадр — 20 клеток; в вертикальном PD.cam держит зум 3
+    TIM_X, KIR_X = 361, 364              # Тим слева от полки, Кир — между полкой и дверью
+    SHELF = (362, 363)                   # полка из брёвен: на ней огонёк и датчик «день», луч идёт над полом
+    DOOR = 365                           # дверь на луче в две клетки
+    SUN, GATE, LAMP = 366, 367, 369      # за дверью на полу: второй огонёк, заслонка «НЕ» и лампа-фонарь;
+    #                                      над заслонкой — зеркало: оно поворачивает первый луч вниз, ей в бок
+    FAR = 370                            # куда Кир проходит через дверь
+    DUSK = 3.0                           # за сколько секунд наступает ночь
+    BELL = {"ember": 369, "plate": 367, "piano": 365, "end": 363, "guest": 370}   # вторая сцена: луч идёт влево
+    NOTE = 4                             # нота пианино-звонка: соль
+    # fork — середина ромба схемы развилки, bell — ромба схемы звонка. В широком кадре блоки стоят в ряд,
+    # в вертикальном ветки уходят вниз.
+    WIDE = {"fork": (365.5, 34.4), "bell": (361.4, 34.4)}
+    TALL = {"fork": (365.5, 28.0), "bell": (364.2, 27.5)}
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, а дверь сама решает, когда открыться?"),
+        "t01": ("t", "За неё решает датчик: сейчас день?"),
+        "n01": ("n", "Это ветвление. Алгоритм проверяет условие и выбирает одну из двух веток. Сейчас день — "
+                     "условие верно: луч проходит датчик, и дверь открыта."),
+        "k02": ("k", "А ночью?"),
+        "n02": ("n", "Ночью условие неверно. Луча нет — дверь закрыта. Зато открылась заслонка, и горит фонарь: "
+                     "это вторая ветка — «иначе»."),
+        "t02": ("t", "Одно условие — и две дороги!"),
+        "n03": ("n", "Бывает ветвление и без «иначе». Вот плитка-звонок: если на ней гость — пианино мяукнет."),
+        "k03": ("k", "Мяу! Это я пришёл!"),
+        "n04": ("n", "А если гостя нет — ничего не происходит. Это неполное ветвление."),
+        "n05": ("n", "Запомни. Ветвление — это развилка: если условие верно, выполняется одна ветка, иначе — "
+                     "другая. В неполном ветвлении второй ветки нет."),
+    }
+    # Между сценами площадку перестраивает режиссёр — этот кусок вырезан. Звук игры громче обычного:
+    # мяу-пианино в записи тише голосов.
+    CUT = [("старт", 0, "перестройка", 0, {"hold": 2.5, "game_vol": 2.4}),
+           ("звонок", 0, "конец", 0, {"fade_out": 1.5, "game_vol": 2.4})]
+    CHAPTERS = [("старт", "Дверь решает сама?"), ("ветвление", "Условие и две ветки"),
+                ("сумерки", "Ночью — фонарь"), ("звонок", "Ветвление без «иначе»"), ("вывод", "Что запомнить")]
+    HOOK = ("сумерки", -9, 150)          # темнеет: дверь закрывается, а фонарь загорается сам
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("если условие", "badge:?", "УСЛОВИЕ ВЕРНО — ОДНА ВЕТКА", "", 0, (255, 255, 255)),
+            ("иначе", "badge:<>", "ИНАЧЕ — ДРУГАЯ", "", 0, (255, 255, 255)),
+            ("В неполном", "badge:1", "БЕЗ «ИНАЧЕ» — НЕПОЛНОЕ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ДНЁМ ДВЕРЬ,", "НОЧЬЮ ФОНАРЬ!"],
+        # В широком кадре схема стоит под подписью в одну строку; в вертикальном схема занимает верх кадра,
+        # и подпись в две строки опущена под неё.
+        "hook_text_wide": ["ДНЁМ ДВЕРЬ, НОЧЬЮ ФОНАРЬ!"],
+        "hook_text_y": 0.03,
+        "hook_text_y_portrait": 0.32,
+        "hook_say": "Она сама решает, что делать!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ЕСЛИ — ИНАЧЕ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как алгоритм выбирает дорогу. Ставь лайк и подписывайся на канал Кирборг — "
+                     "впереди новые серии о том, как думает компьютер!",
+        "cats": ("tim_stand", "kira_stand"),
+        # Превью — дверь, заслонка и лампа крупно, ниже схемы: A — день, дверь открыта; B — ночь, горит фонарь.
+        # Кадр сдвинут вправо: наклейки котиков закрывают края, а лампа стоит у правого.
+        "thumbs": {"a": ["ДНЁМ ДВЕРЬ,", "НОЧЬЮ ФОНАРЬ!"], "b": ["ОНА РЕШАЕТ", "САМА!"],
+                   "shorts": ["ДНЁМ ДВЕРЬ,", "НОЧЬЮ ФОНАРЬ!"],
+                   "sticker": "ЕСЛИ — ИНАЧЕ", "sticker_a": (0.5, 0.47), "sticker_b": (0.5, 0.47),
+                   "sticker_shorts": (0.5, 0.62), "lines_y_a": 0.1, "lines_y_b": 0.1, "lines_y_shorts": 0.38},
+        "thumb_a_at": ("день", -0.3), "thumb_a_crop": (671, 486, 1.54),
+        "thumb_b_at": ("ночь", 0.7), "thumb_b_crop": (671, 486, 1.54),
+        "thumb_shorts_at": ("ночь", 0.7),
+        "yt_title": "Как алгоритм выбирает дорогу? Ветвление | Мур-Глитч",
+        "yt_alt": ["Днём дверь, ночью фонарь! Что такое ветвление",
+                   "Она решает сама: условие, две ветки и ветвление без «иначе»"],
+        "yt_about": [
+            "Ветвление — это развилка в алгоритме: если условие верно, выполняется одна ветка, иначе — другая. "
+            "Котики в игре «Мур-Глитч» собирают такую развилку из луча: датчик дня проверяет условие, и днём "
+            "открыта дверь, а ночью вместо неё горит фонарь. А потом строят звонок из плитки и мяу-пианино — "
+            "ветвление без «иначе»: гость пришёл — мяу, гостя нет — тишина.",
+            "Датчик, дверь на луче, заслонка, лампа, плитка и пианино в ролике настоящие: что открыто и что "
+            "горит, мы читаем из игры. Ночь наступает ускоренно, между двумя сценами площадку перестроили. "
+            "Блок-схемы и подписи мы нарисовали.",
+        ],
+        "yt_remember": ["ветвление — развилка в алгоритме;",
+                        "если условие верно, выполняется одна ветка, иначе — другая;",
+                        "на блок-схеме условие — ромб с выходами «да» и «нет»;",
+                        "в неполном ветвлении второй ветки нет."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "информатика для детей", "ветвление", "алгоритм",
+                    "если иначе", "условие", "блок-схема", "неполное ветвление", "программирование для детей",
+                    "как думает компьютер", "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков",
+                    "пиксельная игра"],
+        "yt_hash": "#МурГлитч #информатикадлядетей #алгоритм",
+        "yt_home": "Попробуй дома: придумай ветвление для утра. Условие — «идёт дождь?». Что ты сделаешь, если "
+                   "да, и что — если нет?",
+        "yt_shorts": "Днём дверь, ночью фонарь! Что такое ветвление",
+        "yt_playlist": "Информатика с котиками: алгоритмы",
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        spot = cls.TALL if portrait else cls.WIDE
+        log, air, door_tile, open_tile = T["LOG"], T["AIR"], T["LIGHT_DOOR"], T["LIGHT_DOOR_OPEN"]
+        top, low = G - 1, G                          # ряд луча (над полом) и ряд пола
+        DOOR = cls.DOOR
+        ember, sensor = (cls.SHELF[0], top), (cls.SHELF[1], top)
+        mirror, sun, gate, lamp = (cls.GATE, top), (cls.SUN, low), (cls.GATE, low), (cls.LAMP, low)
+        parts = (ember, sensor, mirror, sun, gate, lamp)
+        yellow = 3                                   # цвет луча фонаря (Beams.Y)
+        gold, sky = "#FFD86E", "#8CEBFF"
+        seen = {}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Заметка в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def think(text, **setup):
+            """Новое облачко Тима — после короткой паузы без облачка: смена текста на месте в кадре почти не видна."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}, {"setup": dict(setup, **calc(text)), "dur": 0}])
+
+        def marked(name):
+            ack = tim.act([{"wait": 0.05}])
+            S.mark(tim, name, ack)
+
+        def speak(key, steps, pause=0.3):
+            """Реплика идёт, а режиссёр по кадрам ждёт нужную секунду и выполняет шаги."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            last_at = 0.0
+            for second, action in steps:
+                last_at = max(last_at + 0.25, second)
+                until(last_at)
+                action()
+            until(S.dur[key] + pause)
+
+        def state(wait=0.05):
+            """Что сейчас в игре: пропускает ли датчик луч, открыты ли дверь и заслонка, горит ли лампа."""
+            look = {"probe": [DOOR, top, DOOR, low], "mprobe": [gate[0], low, gate[0], low]}
+            ack = tim.act([{"setup": look, "dur": 0}, {"wait": wait}])
+            tiles = [int(row[0]) for row in (ack.get("probe") or {}).get("rows") or []]
+            return {"day": lit(ack, sensor), "door": tiles == [open_tile] * 2, "shut": tiles == [door_tile] * 2,
+                    "gate": bool(probed(ack, gate, "open")), "lamp": lit(ack, lamp), "frame": ack["end_frame"]}
+
+        def expect(name, **want):
+            """Сверка с игрой: датчик, дверь, заслонка и лампа — такие, как сказано в реплике."""
+            seen.update(state())
+            S.note(name, {key: value for key, value in seen.items() if key != "frame"})
+            wrong = {key: seen[key] for key, value in want.items() if seen[key] != value}
+            if wrong:
+                raise RuntimeError(f"{name}: в игре {seen}, а нужно {want}")
+
+        def names():
+            """Подписи первой сцены под полом: датчик, дверь, режим заслонки и фонарь."""
+            return {"tags": [{"at": [sensor[0] + 0.5, 42.75], "text": "день", "color": sky},
+                             {"at": [DOOR + 0.5, 42.75], "text": "дверь", "color": gold},
+                             {"at": [gate[0] + 0.5, 42.75], "text": "НЕ", "color": "#FFFFFF"},
+                             {"at": [lamp[0] + 0.5, 42.75], "text": "фонарь", "color": gold}]}
+
+        def fork(count, **more):
+            """Схема полной развилки из первых count блоков: ромб и две ветки. В широком кадре ветки стоят
+            по бокам от ромба, в вертикальном — уходят от него вниз."""
+            side, drop = (2.8, 1.9) if portrait else (4.7, 0)
+            shapes = [{"id": "q", "kind": "if", "text": "день?", "at": [0, 0]},
+                      {"id": "yes", "kind": "op", "text": "открыть дверь", "at": [side, drop]},
+                      {"id": "no", "kind": "op", "text": "зажечь фонарь", "at": [-side, drop]}]
+            links = [["q", "yes", "да"], ["q", "no", "нет"]] if count > 1 else []
+            entry = {"id": "f", "at": list(spot["fork"]), "nodes": shapes[:count], "links": links}
+            return {"flow": [dict(entry, **more)]}
+
+        def bell(count, **more):
+            """Схема звонка: у ромба одна ветка с действием, стрелка «нет» идёт мимо него."""
+            if portrait:
+                places = [[0, 0], [2.6, 1.6], [0, 3.2]]
+                past = ["q", "next", "нет"]
+            else:
+                places = [[0, 0], [4.4, 0], [8.6, 0]]
+                past = {"from": "q", "to": "next", "text": "нет", "out": "bottom", "in": "bottom",
+                        "via": [[0, 1.5], [8.6, 1.5]]}
+            texts = [("q", "if", "гость?"), ("ring", "op", "мяукнуть"), ("next", "op", "дальше")]
+            shapes = [{"id": name, "kind": kind, "text": text, "at": place}
+                      for (name, kind, text), place in zip(texts, places)]
+            links = [["q", "ring", "да"], ["ring", "next"], past] if count > 1 else []
+            entry = {"id": "b", "at": list(spot["bell"]), "nodes": shapes[:count], "links": links}
+            return {"flow": [dict(entry, **more)]}
+
+        def stroll(chart, path):
+            return {"flow": [{"id": chart, "walk": path, "speed": 4, "pause": 0.3}]}
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [cls.KIR_X, G], "max": 22}, {"wait": 0.3}])
+        hide_vine(S, tim)
+        # Первый луч идёт над полом: огонёк и датчик стоят на полке, зеркало («\») поворачивает луч вниз,
+        # в бок заслонки. Второй луч — по полу: огонёк, заслонка (ось вдоль луча, режим «НЕ») и лампа.
+        tiles = [[x, low, log] for x in cls.SHELF] + [[DOOR, top, door_tile], [DOOR, low, door_tile]]
+        build = [[ember[0], top, "Ember", 0, GREEN], [sensor[0], top, "Sensor", 0], [mirror[0], top, "Mirror", 1],
+                 [sun[0], low, "Ember", 0, yellow], [gate[0], low, "Shutter", 0], [lamp[0], low, "SignalLamp"]]
+        stands = [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(cls.KIR_X)]
+        tim.act([{"setup": {"teleport": stands, "set": tiles}}, {"wait": 0.3}, {"setup": {"build": build}},
+                 {"setup": {"machine_set": [[ember[0], top, {"coal": 8}], [sun[0], low, {"coal": 8}]]}},
+                 {"wait": 0.8}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
+        found = EP.machines(tim, [ember[0], top, lamp[0], low])
+        kinds = [(found.get(cell) or {}).get("kind") for cell in parts]
+        S.note("старт: постройки", kinds, "зеркало", (found.get(mirror) or {}).get("dir"),
+               "заслонка: ось и режим", (found.get(gate) or {}).get("dir"), (found.get(gate) or {}).get("mode"))
+        if kinds != ["Ember", "Sensor", "Mirror", "Ember", "Shutter", "SignalLamp"]:
+            raise RuntimeError(f"схема собрана не так: {kinds}")
+        act(names())
+        expect("старт: день, дверь открыта, фонарь не горит", day=True, door=True, gate=False, lamp=False)
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+        tim.act([{"wait": 0.7}])
+
+        # 1. Дверь не решает сама: за неё проверяет условие датчик.
+        S.say(tim, "k01", pause=0.3)
+        S.say(tim, "t01", pause=0.3)
+
+        # 2. Ветвление: условие и две ветки. Днём условие верно — огонёк схемы уходит по стрелке «да»,
+        # а Кир проходит в открытую дверь.
+        marked("ветвление")
+        key = "n01"
+
+        def day():
+            """День: что показывает датчик, читается из игры — по нему огонёк схемы выбирает стрелку."""
+            seen.update(state())
+            if not (seen["day"] and seen["door"]):
+                raise RuntimeError(f"днём: {seen}")
+            act(dict(stroll("f", ["q", "yes"]), **calc("день? — да!")))
+
+        def through():
+            """Кир проходит в открытую дверь и встаёт за лампой."""
+            kir.soft([{"goto": [cls.FAR, G], "max": 8}, {"face": -1}])
+            at = int(kir.status()["player"]["pos"][0] // 16)
+            S.note("Кир прошёл в дверь и стоит в клетке", at)
+            if at != cls.FAR:
+                raise RuntimeError(f"Кир в клетке {at}, а шёл в {cls.FAR}")
+
+        two_at = max(1.6, at_phrase(S, key, "одну из двух", -0.2))
+        day_at = max(two_at + 1.5, at_phrase(S, key, "Сейчас день", -0.1))
+        speak(key, [(0.3, lambda: act(fork(1, active="q", grow=0.3))),
+                    (two_at, lambda: act(fork(3, active="q"))),
+                    (day_at, day),
+                    (max(day_at + 1.4, at_phrase(S, key, "луч проходит", -0.2)), through)], pause=0.3)
+        expect("день: Кир за дверью", day=True, door=True, gate=False, lamp=False)
+        tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.9}])
+        marked("день")                             # за треть секунды до метки — кадр превью: облачков нет
+
+        # 3. Ночь: условие неверно — работает вторая ветка. Дверь закрывается и лампа загорается сами.
+        S.say(tim, "k02", pause=0.2)
+        marked("сумерки")
+        key = "n02"
+
+        def night():
+            """Темнеет; как только лампа зажглась — огонёк схемы идёт по стрелке «нет»."""
+            dusk = dict({"time_lapse": {"to": 0.72, "sec": cls.DUSK}}, **calc("темнеет…"))
+            first = tim.act([{"setup": dusk, "dur": 0}, {"wait": 1.8}, {"setup": calc(""), "dur": 0}])["end_frame"]
+            now = state(0.1)
+            # Предел — с запасом: на репетиции кадры идут вдвое быстрее игрового времени.
+            while not now["lamp"] and (now["frame"] - first) / 30.0 < cls.DUSK * 3.0 + 6.0:
+                now = state(0.1)
+            seen.update(now)
+            S.note("ночь: лампа зажглась через", round(1.8 + (now["frame"] - first) / 30.0, 1), "с после заката")
+            act(stroll("f", ["q", "no"]))
+            marked("ночь")                         # кадр превью — через 0,7 с: ночь, горит фонарь, облачков нет
+            tim.act([{"wait": 1.0}, {"setup": calc("день? — нет, ночь!"), "dur": 0}])
+
+        else_at = at_phrase(S, key, "это вторая", -0.1)
+        speak(key, [(0.1, night),
+                    (else_at - 0.35, lambda: act(calc(""))),
+                    (else_at, lambda: act(calc("вторая ветка — «иначе»")))], pause=0.3)
+        expect("ночь: дверь закрыта, заслонка открыта, фонарь горит", day=False, shut=True, gate=True, lamp=True)
+        tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}])
+        S.say(tim, "t02", pause=0.5)
+
+        # Перестройка (вырезано): снова день; вместо двери и фонаря — звонок из плитки и пианино, луч идёт влево.
+        marked("перестройка")
+        plate, piano = (cls.BELL["plate"], low), (cls.BELL["piano"], low)
+        source, end, guest = cls.BELL["ember"], cls.BELL["end"], cls.BELL["guest"]
+        gone = [[x, low, air] for x in cls.SHELF] + [[DOOR, top, air], [DOOR, low, air]]
+        tim.act([{"setup": {"tags": [], "flow": [{"id": "f", "remove": True}], "time": 0.30, "freeze": True}, "dur": 0},
+                 {"setup": {"unbuild": [list(cell) for cell in parts]}}, {"wait": 0.2},
+                 {"setup": {"set": gone + [[end, low, log]]}}, {"wait": 0.2},
+                 {"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(guest)]}}, {"wait": 0.2},
+                 {"setup": {"build": [[source, low, "Ember", 2, GREEN], [plate[0], low, "Plate"],
+                                      [piano[0], low, "Piano", cls.NOTE]]}},
+                 {"setup": {"machine_set": [[source, low, {"coal": 8}]]}}, {"wait": 0.6}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
+        rect = [piano[0], low, source, low]
+
+        def heard(wait=0.05):
+            """Плитка и пианино по игре: нажата ли плитка и сколько раз прозвучало пианино."""
+            ack = tim.act([{"setup": {"mprobe": rect}, "dur": 0}, {"wait": wait}])
+            return {"pressed": lit(ack, plate), "plays": int(probed(ack, piano, "plays") or 0),
+                    "frame": ack["end_frame"]}
+
+        found = EP.machines(tim, rect)
+        kinds = [(found.get((x, low)) or {}).get("kind") for x in (source, plate[0], piano[0])]
+        quiet = heard()
+        S.note("звонок: постройки", kinds, "плитка нажата", quiet["pressed"], "пианино прозвучало", quiet["plays"],
+               "за пианино бревно", EP.tile(tim, (end, low)) == log)
+        if kinds != ["Ember", "Plate", "Piano"] or quiet["pressed"] or quiet["plays"] != 0:
+            raise RuntimeError(f"звонок собран не так: {kinds}, {quiet}")
+        labels = [{"at": [plate[0] + 0.5, 42.75], "text": "плитка", "color": sky}]
+        act({"tags": labels})
+        ack = tim.act([{"wait": 0.8}])
+        S.mark(tim, "звонок", ack)
+
+        # 4. Ветвление без «иначе»: гость на плитке — пианино мяукает.
+        key = "n03"
+        speak(key, [(0.3, lambda: act(bell(1, active="q", grow=0.3))),
+                    (at_phrase(S, key, "если на ней", -0.2), lambda: act(bell(3, active="q")))], pause=0.1)
+        kir.soft([{"goto": [plate[0], G], "max": 6}, {"face": -1}])
+        now = heard(0.1)
+        first = now["frame"]
+        while now["plays"] == quiet["plays"] and (now["frame"] - first) / 30.0 < 8.0:
+            now = heard(0.1)
+        S.note("гость на плитке: плитка нажата", now["pressed"], "пианино прозвучало", now["plays"])
+        if not now["pressed"] or now["plays"] != quiet["plays"] + 1:
+            raise RuntimeError(f"гость на плитке, а пианино прозвучало {now['plays']} раз")
+        sung = labels + [{"at": [piano[0] + 0.5, low - 0.55], "text": "мяу!", "color": "#FFFFFF"}]
+        act(dict(stroll("b", ["q", "ring", "next"]), tags=sung))
+        marked("гость")
+        tim.act([{"wait": 0.9}])
+        S.say(tim, "k03", pause=0.2)
+
+        # 5. Гостя нет — ничего не происходит: огонёк схемы идёт мимо действия.
+        kir.soft([{"goto": [guest, G], "max": 6}, {"face": -1}])
+        key = "n04"
+
+        def nobody():
+            """Кир сошёл с плитки: она отпущена, пианино молчит — так показывает игра."""
+            now = heard()
+            S.note("гостя нет: плитка нажата", now["pressed"], "пианино прозвучало", now["plays"])
+            if now["pressed"] or now["plays"] != quiet["plays"] + 1:
+                raise RuntimeError(f"гостя нет, а плитка нажата или пианино прозвучало снова: {now}")
+            act(dict(stroll("b", ["q", "next"]), tags=labels, **calc("гость? — нет")))
+
+        half_at = at_phrase(S, key, "Это неполное", -0.1)
+        speak(key, [(0.2, nobody),
+                    (half_at - 0.35, lambda: act(calc(""))),
+                    (half_at, lambda: act(calc("неполное ветвление")))], pause=0.4)
+
+        # 6. Вывод.
+        marked("вывод")
+        act(calc(""))
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+
+
+EP.EPISODES["i31"] = I31
