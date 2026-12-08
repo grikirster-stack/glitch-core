@@ -9,6 +9,11 @@
 Сцены серий — в tools/video/physics_episodes.py (информатика — informatics_episodes.py). Запись:
 videos/<серия>/<ролик>/raw/<дубль>.avi и <дубль>_marks.json (кадры сцен и начала реплик) — для
 physics_edit.py. Папку серии называет поле SERIES у класса ролика (physics_env.video_dir).
+
+После дубля и после репетиции режиссёр читает журналы игры (tim.log и kira.log в рабочей папке серии).
+Есть в них ошибки скриптов — дубль не засчитан: игра с такими ошибками идёт дальше, но часть её не работает.
+Так бывает после слияния main с новым классом (class_name), пока не выполнен импорт:
+godot --headless --path . --import. Ключ --allow-script-errors снимает запрет.
 """
 import argparse
 import json
@@ -180,6 +185,21 @@ def launch(base, movie=None, fps=30, port=24910, res="1280x720", biome="meadow")
     return tim, kir
 
 
+def script_errors(base):
+    """Ошибки скриптов в журналах игры: {имя журнала: (сколько ошибок, первая из них)}."""
+    found = {}
+    for name in ("tim", "kira"):
+        path = base / f"{name}.log"
+        if not path.is_file():
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        hits = [number for number, line in enumerate(lines) if "SCRIPT ERROR" in line]
+        if hits:
+            first = " ".join(part.strip() for part in lines[hits[0]:hits[0] + 2])
+            found[name] = (len(hits), first)
+    return found
+
+
 def recon(tim, kir, rect=(330, 26, 384, 46)):
     """Карта площадки у лагеря: тайлы, постройки, герои — в .work/physics/recon.json."""
     rows = probe(tim, rect)
@@ -199,6 +219,8 @@ def main():
     ap.add_argument("--take")
     ap.add_argument("--quick", action="store_true", help="реплики по 0,3 с — проверить действия")
     ap.add_argument("--portrait", action="store_true", help="вертикальный дубль 540×960 для Shorts")
+    ap.add_argument("--allow-script-errors", action="store_true",
+                    help="засчитать дубль, даже если в журнале игры есть ошибки скриптов")
     a = ap.parse_args()
     if a.take is None:
         a.take = "a1_portrait" if a.portrait else "a1"
@@ -245,6 +267,12 @@ def main():
         state.update({"marks": shoot.marks, "vo": shoot.vo, "dur": shoot.dur, "log": shoot.log})
         (shoot.raw / f"{a.take}_marks.json").write_text(
             json.dumps(state, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    errors = script_errors(shoot.base)
+    for name, (count, first) in errors.items():
+        print(f"[!] {name}.log: ошибок скриптов — {count}; первая: {first}", flush=True)
+    if errors and not a.allow_script_errors:
+        sys.exit("дубль не засчитан: в журнале игры ошибки скриптов. После свежего main нужен импорт: "
+                 "godot --headless --path . --import")
 
 
 if __name__ == "__main__":
