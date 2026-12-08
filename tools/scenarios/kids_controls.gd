@@ -93,7 +93,7 @@ func _help() -> void:
 		desk += "%s | %s\n" % [String(row[0]), String(row[1])]
 	var missing: Array = []
 	for key in ["A", "D", "Пробел", "W", "Shift", "S", "Левая кнопка мыши", "Правая кнопка мыши", "E", "X", "1",
-			"колесо", "Tab", "I", "J", "N", "K", "Q", "V", "F", "Ctrl", "T", "Enter", "G", "F5", "F9", "Esc"]:
+			"колесо", "Tab", "I", "J", "N", "K", "Q", "F", "Ctrl", "T", "Enter", "G", "F5", "F9", "Esc"]:
 		if not desk.contains(String(key)):
 			missing.append(key)
 	ok("справка «Управление» называет каждую клавишу, которую слушает игра", missing.is_empty(), str(missing))
@@ -106,6 +106,8 @@ func _help() -> void:
 		if not touch.contains(String(word)):
 			lost.append(word)
 	ok("справка телефона называет джойстик, каждую кнопку и жесты", lost.is_empty(), str(lost))
+	ok("справка не зовёт прятаться в вентиляцию: укрытие снято (#705)",
+			not desk.contains("вентиляц") and not touch.contains("укрыти"))
 	var slang: Array = []
 	for row in ControlsHelp.DESK + ControlsHelp.TOUCH:
 		for part in row:

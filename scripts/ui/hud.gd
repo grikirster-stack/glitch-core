@@ -186,7 +186,6 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_NINJA: TOUCH_NINJA,
 	HINT_THROW: TOUCH_THROW,
 	HINT_ACCUMULATOR: "[E] — накопитель",
-	HINT_HIDING: "[V] — вылезти",
 	HINT_REPAIR: "[E] — починить",
 	HINT_LOAD: "[E] — загрузить",
 	HINT_SIREN: "[E] — сирену",
@@ -294,7 +293,6 @@ const DISC_TEXT: Dictionary = {
 }
 ## Сколько секунд забега видна подсказка управления (последние 6 — затухает).
 const CONTROLS_SEC: float = 22.0
-const HINT_HIDING: String = "Вы в вентиляции. [V] — вылезть"
 ## Яма глубже прыжка (присоски скафандра, плейтест): как вылезти. Телефон — TOUCH_HINTS.
 const HINT_HOLE: String = "Прижмись к стене и держи прыжок — вылезешь"
 const HINT_HOLE_TOUCH: String = "Джойстик вверх и к стене — вылезешь"
@@ -575,7 +573,6 @@ var _hint_hash: int = 0
 var _hint_t: float = 0.0
 var _hint_pos: Vector2 = Vector2(INF, INF)
 var _hint_machines: int = -1
-var _hint_hiding: bool = false
 var _hint_cell: Vector2i = Vector2i(-1, -1)   ## клетка под курсором (подсказка зависит от неё)
 ## Клетка рамки интерактива в мировых px (то, что рисует _world_mark).
 var _mark_world: Rect2 = Rect2()
@@ -587,7 +584,7 @@ var _state_t: float = 0.0
 var _state_hash: int = 0
 var _last_game_time: float = 0.0
 var _vent_sig: int = -1
-## Вводное обучение на телефоне пройдено: игрок пошёл, копнул, построил или спрятался,
+## Вводное обучение на телефоне пройдено: игрок пошёл, копнул или построил,
 ## либо прошло INTRO_TIME. На ПК не используется.
 var _intro_done: bool = false
 ## Цвета, которые уже горели на маяке в этом забеге (бит = маска Beams).
@@ -795,19 +792,17 @@ func _update_hint(delta: float) -> void:
 		return
 	var pos: Vector2 = player.global_position
 	if _hint_t > 0.0 and pos.distance_squared_to(_hint_pos) < 0.25 \
-			and World.machines.size() == _hint_machines and player.hiding == _hint_hiding \
+			and World.machines.size() == _hint_machines \
 			and player.building_cell == _hint_cell and not bool(player.get("in_hole")):
 		return
 	_hint_t = HINT_RECHECK_SEC
 	_hint_pos = pos
 	_hint_machines = World.machines.size()
-	_hint_hiding = player.hiding
 	_hint_cell = player.building_cell
 	_set_hint(_compute_hint(pos))
 
 
-## Копает или строит: нижняя плашка мешает и гаснет. Прятки — отдельная подсказка
-## («[V] — вылезти»), плашку не прячут.
+## Копает или строит: нижняя плашка мешает и гаснет.
 func _player_acting() -> bool:
 	if player == null:
 		return false
@@ -816,8 +811,8 @@ func _player_acting() -> bool:
 	return player.mining_progress > 0.0 or player._place_cd > 0.0
 
 
-## Ввод крутится первые INTRO_TIME секунд, по одной строке. Шаг и прятки его
-## не гасят: иначе игрок, который сразу пошёл, вводных строк не увидит.
+## Ввод крутится первые INTRO_TIME секунд, по одной строке. Шаг его
+## не гасит: иначе игрок, который сразу пошёл, вводных строк не увидит.
 ## Копание и стройка тоже не гасят — плашка остаётся, строка просто сменяется.
 func _update_intro() -> void:
 	if _intro_done or not UI.touch_on:
@@ -894,7 +889,7 @@ func _touch_hint(text: String) -> String:
 	s = s.replace(" (удерживать 3 с)", "")
 	s = s.replace(" (удерживать)", "")
 	s = s.strip_edges()
-	# Десктоп-слова на телефоне невыполнимы: кнопки там только [E] и [V].
+	# Десктоп-слова на телефоне невыполнимы: из клавиш там только кнопка [E].
 	# Пустая плашка честнее команды, которую нельзя нажать.
 	if s.contains("ЛКМ") or s.contains("ПКМ") or s.contains("[X]"):
 		return ""
@@ -913,8 +908,6 @@ func _compute_hint(_pos: Vector2) -> String:
 	_hint_lift = 0.0
 	if player.sleeping:
 		return ""   # спит: посередине экрана своя надпись (_draw_sleep_overlay)
-	if player.hiding:
-		return HINT_HIDING
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
 	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:
 		var ih: String = player.house.interior.hint_at(player.global_position)
@@ -5740,7 +5733,7 @@ func _fill_team_key() -> void:
 			_key[b + 3] = 0
 			continue
 		_key[b] = int(m.hp)
-		_key[b + 1] = (1 if m.dead else 0) | (2 if m.rollcall_t > 0.0 else 0) | (4 if m.hiding else 0)
+		_key[b + 1] = (1 if m.dead else 0) | (2 if m.rollcall_t > 0.0 else 0)
 		_key[b + 2] = int(m.look)
 		_key[b + 3] = m.get_instance_id() & 0x7fffffff
 

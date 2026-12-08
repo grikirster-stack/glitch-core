@@ -27,7 +27,7 @@ extends ScenarioBase
 ## Раскладка: ландшафт 1280×720 и портрет 1280×2844 (как tools/ui_scale_test.gd).
 ## Кнопки и стик внутри safe-rect, стик и действия не на полосе хотбара; зоны
 ## захвата стика и «строить» не пересекаются и в ландшафте (кнопка в ряду боя),
-## и в портрете. Меню и Q/V/G не на карточке задания. Меню и пауза внутри
+## и в портрете. Меню и Q/G не на карточке задания. Меню и пауза внутри
 ## safe-rect. Холст — аргумент _layout, окно не трогаем: headless размер до кадра
 ## не применяет. Колонку I/J/паузы ландшафта не двигаем.
 
@@ -191,7 +191,7 @@ func _layout_checks() -> void:
 	tc._layout(Vector2(1561, 720))
 	ok("длинный телефон: «ракета» в ряду «импульса», рядом с ним",
 			is_equal_approx(tc.btn_center["fw"].y, tc.btn_center["q"].y)
-			and tc.btn_center["fw"].x < tc.btn_center["q"].x and tc.btn_center["v"].x < tc.btn_center["fw"].x,
+			and tc.btn_center["fw"].x < tc.btn_center["q"].x and tc.btn_center["g"].x < tc.btn_center["fw"].x,
 			"ракета %s, импульс %s" % [str(tc.btn_center["fw"]), str(tc.btn_center["q"])])
 	tc.force_k = 1.0
 	UI.ui_scale = 1.0
@@ -269,7 +269,7 @@ func _layout_on(canvas: Vector2, portrait: bool, tag: String) -> void:
 			outside.append("%s %s" % [id, str(br)])
 		# Хотбар сидит над стиком и действиями. Верхние кнопки проверяем отдельно
 		# против карточки — на полосу хотбара они не претендуют.
-		if id in ["pause", "journal", "inv", "q", "v", "g"]:
+		if id in ["pause", "journal", "inv", "q", "g"]:
 			pass
 		elif br.intersects(hotbar):
 			on_bar.append("%s %s" % [id, str(br)])
@@ -289,14 +289,14 @@ func _layout_on(canvas: Vector2, portrait: bool, tag: String) -> void:
 	if portrait:
 		var card: Rect2 = _portrait_card(canvas)
 		var on_card: Array = []
-		for id in ["pause", "journal", "inv", "q", "v", "g"]:
+		for id in ["pause", "journal", "inv", "q", "g"]:
 			if not tc._shown(id, false):
 				continue
 			var cr: float = float(tc.btn_radius[id])
 			var cbr: Rect2 = Rect2(tc.btn_center[id] - Vector2(cr, cr), Vector2(cr, cr) * 2.0)
 			if cbr.intersects(card):
 				on_card.append("%s %s" % [id, str(cbr)])
-		ok("%s: меню и Q/V/G не на карточке задания" % tag, on_card.is_empty(),
+		ok("%s: меню и Q/G не на карточке задания" % tag, on_card.is_empty(),
 				"%s; карточка %s" % [", ".join(on_card), str(card)])
 	var build_r: float = float(tc.btn_radius["build"])
 	var gap: float = tc.stick_center.distance_to(tc.btn_center["build"]) \
@@ -371,12 +371,12 @@ func _net_row_checks() -> void:
 			is_equal_approx(tc.btn_center["inv"].y, solo_y),
 			"I на y=%.0f, в одиночной игре %.0f" % [tc.btn_center["inv"].y, solo_y])
 	var row_bottom: float = 0.0
-	for id in ["q", "fw", "v", "g", "chat"]:
+	for id in ["q", "fw", "g", "chat"]:
 		row_bottom = maxf(row_bottom, tc.btn_center[id].y + float(tc.btn_radius[id]))
 	var fight_top: float = INF
 	for id in ["jump", "run", "e", "build"]:
 		fight_top = minf(fight_top, tc.btn_center[id].y - float(tc.btn_radius[id]))
-	ok("и ряд «импульс, ракета, укрытие, G, чат» целиком выше ряда боя", row_bottom <= fight_top + 0.5,
+	ok("и ряд «импульс, ракета, G, чат» целиком выше ряда боя", row_bottom <= fight_top + 0.5,
 			"низ ряда %.0f, верх ряда боя %.0f" % [row_bottom, fight_top])
 	# Нижняя треть — место HUD: цель с кнопкой «?», плашка, хотбар. Ряд Q с чатом тянется
 	# до середины экрана: зайди он в треть, круг «чата» сел бы на «?». Выше миникарты и
@@ -391,7 +391,7 @@ func _net_row_checks() -> void:
 	tc._layout_team = 0
 
 
-## Круги меню и Q/V/G не садятся на плашку команды. Прямоугольник — HUD.team_plate_rect
+## Круги меню и Q/G не садятся на плашку команды. Прямоугольник — HUD.team_plate_rect
 ## в логических px, умноженный на ui_scale (как HUD._touch_rects переводит кнопки).
 func _team_plate_clear(canvas: Vector2, n: int) -> void:
 	var s: float = UI.ui_scale
@@ -399,16 +399,16 @@ func _team_plate_clear(canvas: Vector2, n: int) -> void:
 	var plate: Rect2 = Rect2(logical.position * s, logical.size * s)
 	var hit: Array = []
 	var outside: Array = []
-	for id in ["pause", "journal", "inv", "q", "v", "g"]:
+	for id in ["pause", "journal", "inv", "q", "g"]:
 		var rr: float = float(tc.btn_radius[id])
 		var br: Rect2 = Rect2(tc.btn_center[id] - Vector2(rr, rr), Vector2(rr, rr) * 2.0)
 		if br.intersects(plate):
 			hit.append("%s %s" % [id, str(br)])
 		if not Rect2(Vector2.ZERO, canvas).encloses(br):
 			outside.append("%s %s" % [id, str(br)])
-	ok("портрет, товарищей %d: меню и Q/V/G не на плашке команды" % n, hit.is_empty(),
+	ok("портрет, товарищей %d: меню и Q/G не на плашке команды" % n, hit.is_empty(),
 			"%s; плашка %s" % [", ".join(hit), str(plate)])
-	ok("портрет, товарищей %d: круги меню и Q/V/G внутри канваса" % n, outside.is_empty(),
+	ok("портрет, товарищей %d: круги меню и Q/G внутри канваса" % n, outside.is_empty(),
 			", ".join(outside))
 
 

@@ -1,5 +1,5 @@
 extends "res://tools/mp/scenarios/mp_players_base.gd"
-## Общее сценариев «Кооператив» (MP-I, #94): mp_death, mp_team_wipe, mp_vent_one,
+## Общее сценариев «Кооператив» (MP-I, #94): mp_death, mp_team_wipe, mp_terminal_team,
 ## mp_relay_coop, mp_save_rejoin, mp_disconnect.
 ##
 ## Повторный вход того же клиента (тот же uid): хост запускает процесс клиента i ещё раз

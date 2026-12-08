@@ -422,7 +422,7 @@ class Runner extends Node:
 		_dig_near_water()
 		# Туман: кусок пещер открыт.
 		world.reveal_around(_c0 + Vector2i(0, 20), 9)
-		# Герой: инвентарь, хотбар, кулдауны укрытия.
+		# Герой: инвентарь, хотбар, кулдаун импульса.
 		var p = game.player
 		if p != null:
 			p.invuln = 1.0e9
@@ -430,7 +430,7 @@ class Runner extends Node:
 			p.inv.add(IDs.I.SCRAP, 17)
 			p.inv.add(IDs.I.IRON_INGOT, 9)
 			p.inv.selected = 3
-			p.hide_cd = 4.25
+			p.emp_cd = 4.25
 			p.hp = 73.0
 		# Game и Tech с прогрессом, терминал прочитан.
 		game.blueprints = PackedStringArray(["STEEL_WALL"])

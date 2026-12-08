@@ -227,11 +227,14 @@ func _codec() -> void:
 	ok("STATE пустой", NetCodec.decode_state(NetCodec.encode_state(1, [], [], [])).get("tick") == 1)
 
 	# Свой герой
-	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_HIDING | NetCodec.OF_STUN | NetCodec.OF_SLEEP,
-			"hide_timer": 6.0, "emp_cd": 8.0, "seq_ack": 65535, "fatigue": 87.0, "bed": true}
+	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_STUN | NetCodec.OF_SLEEP,
+			"emp_cd": 8.0, "seq_ack": 65535, "fatigue": 87.0, "bed": true}
 	var ob: PackedByteArray = NetCodec.encode_own(own)
 	ok("OWN без поправки — 7 Б (с усталостью и сном), туда-обратно", ob.size() == 7 and NetCodec.decode_own(ob) == own,
 			str(NetCodec.decode_own(ob)))
+	# Укрытие в вентиляции снято (#705): его бит флагов и байт таймера остались запасом.
+	ok("OWN: запас на месте таймера укрытия — ноль, бит укрытия не стоит", ob[2] == 0 and (ob[1] & 1) == 0,
+			"байт %d, флаги %d" % [ob[2], ob[1]])
 	var own2: Dictionary = own.duplicate()
 	own2["correction"] = Vector2(10240, 2880)
 	var ob2: PackedByteArray = NetCodec.encode_own(own2)
@@ -369,7 +372,7 @@ func _sizes() -> void:
 	var it: Dictionary = {"id": 3, "pos": Vector2(10, 20), "vel": Vector2(16, -32)}
 	var inp: Dictionary = {"seq": 1, "keys": 5, "mouse": Vector2(5100, 1390), "slot": 2, "presses": 0x11,
 			"pos": Vector2(5000.25, 1400.5), "vel": Vector2(168, 0), "flags": 2}
-	var own: Dictionary = {"hp": 0.8, "flags": 1, "hide_timer": 3.0, "emp_cd": 0.0, "seq_ack": 7}
+	var own: Dictionary = {"hp": 0.8, "flags": 2, "emp_cd": 0.0, "seq_ack": 7}
 	var gl: Dictionary = {"time": 0.66, "day": 3, "state": 0, "research": 12, "stage": 2, "relay_active": false,
 			"relay_timer": 0.0, "tasks_done": 2, "tasks_total": 5, "threat": 1, "threat_budget": 7.5,
 			"brownout": false, "hash": 12345678, "game_time": 1234.5}

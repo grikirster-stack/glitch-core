@@ -340,10 +340,12 @@ func _touch_g() -> void:
 	await wait(0.4)                 # HUD пересчитал товарищей, раскладка встала
 	ok("c1: в сети с товарищами есть кнопка G (перекличка)", tc.rollcall_shown()
 			and tc.control_at(tc.btn_center["g"]) == "g")
-	ok("c1: G в ряду Q и V, рядом с V", is_equal_approx(tc.btn_center["g"].y, tc.btn_center["q"].y)
-			and is_equal_approx(tc.btn_center["v"].y, tc.btn_center["q"].y)
-			and tc.btn_center["g"].distance_to(tc.btn_center["v"]) <= float(tc.btn_radius["v"]) * 2.0 + 20.0 * tc._k,
-			"G %s, V %s, Q %s" % [str(tc.btn_center["g"]), str(tc.btn_center["v"]), str(tc.btn_center["q"])])
+	# Сосед G справа — «импульс»; на низком экране между ними встаёт «ракета».
+	var g_gap: float = minf(tc.btn_center["g"].distance_to(tc.btn_center["q"]),
+			tc.btn_center["g"].distance_to(tc.btn_center["fw"]))
+	ok("c1: G в ряду Q, вплотную к соседней кнопке", is_equal_approx(tc.btn_center["g"].y, tc.btn_center["q"].y)
+			and g_gap <= float(tc.btn_radius["g"]) * 2.0 + 20.0 * tc._k,
+			"G %s, Q %s, ракета %s" % [str(tc.btn_center["g"]), str(tc.btn_center["q"]), str(tc.btn_center["fw"])])
 	# Плашку команды HUD на телефоне не рисует, и места под неё кнопки не оставляют (с тремя
 	# товарищами ряд меню съезжал на ряд боя): сверяем с миникартой и сутками сенсорного HUD.
 	var plate: Rect2 = UI.hud.layout_screen_rect("team")
