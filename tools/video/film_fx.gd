@@ -27,6 +27,8 @@ var game: Node = null
 var edge_colors: Dictionary = {}
 ## Облачка: {who, lines, chars, t, life}.
 var bubbles: Array = []
+## Очередь облачков (plan_say): {who, text, life, wait} — появится через wait секунд.
+var say_queue: Array[Dictionary] = []
 var _say_cols := 0  # исходный перенос по словам до COLS
 var _say_clamp := Vector2(-INF, INF)
 ## Подписи к блокам (научпоп): {"at": Vector2 мир, "text", "color": Color, "t"} — мелким
@@ -338,12 +340,50 @@ func _sync_glow() -> void:
 
 
 func say(who: String, text: String, life: float) -> void:
+	say_queue = say_queue.filter(func(q): return String(q["who"]) != who)
+	_show_bubble(who, text, life)
+
+
+func _show_bubble(who: String, text: String, life: float) -> void:
 	bubbles = bubbles.filter(func(b): return String(b["who"]) != who)
 	if text.strip_edges() == "":
 		return
 	var b := {"who": who, "text": text, "t": 0.0, "life": life}
 	_shape_bubble(b, _say_bounds())
 	bubbles.append(b)
+
+
+## План облачков: [{in, who, text, t}] — облачко появится само через in секунд, пустой текст его уберёт.
+## Часы те же, что у облачков. У говорящего одна очередь: новый план сменяет записи тех, кто в нём назван,
+## а обычная реплика (say) снимает очередь говорящего. false — очистить всё.
+func plan_say(plan) -> void:
+	if plan is bool and not plan:
+		say_queue.clear()
+		return
+	if not plan is Array:
+		return
+	var fresh: Array[Dictionary] = []
+	var named := {}
+	for one in plan:
+		if not one is Dictionary or not ExperimentSprite._number(one.get("in", 0.0)):
+			continue
+		var who := String(one.get("who", ""))
+		named[who] = true
+		fresh.append({"who": who, "text": String(one.get("text", "")), "life": float(one.get("t", 4.0)),
+				"wait": maxf(0.0, float(one.get("in", 0.0)))})
+	say_queue = say_queue.filter(func(q): return not named.has(String(q["who"])))
+	say_queue.append_array(fresh)
+
+
+func _advance_say_queue(delta: float) -> void:
+	var waiting: Array[Dictionary] = []
+	for q in say_queue:
+		q["wait"] = float(q["wait"]) - delta
+		if float(q["wait"]) > 0.0:
+			waiting.append(q)
+		else:
+			_show_bubble(String(q["who"]), String(q["text"]), float(q["life"]))
+	say_queue = waiting
 
 
 func set_say_style(style) -> void:
@@ -375,6 +415,7 @@ func _say_bounds() -> Vector2:
 
 func hush() -> void:
 	bubbles.clear()
+	say_queue.clear()
 
 
 ## Ореол: словарь (см. halo) или пустой — убрать.
@@ -850,6 +891,8 @@ func cat_state() -> Dictionary:
 
 func _process(delta: float) -> void:
 	_bob += delta
+	if not say_queue.is_empty():
+		_advance_say_queue(delta)
 	for b in bubbles:
 		b["t"] = float(b["t"]) + delta
 	for g in tags:

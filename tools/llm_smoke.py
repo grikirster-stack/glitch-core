@@ -574,6 +574,35 @@ def check_say_style(camera):
     camera.play([{"setup": {"hush": True}, "dur": 0}])
 
 
+def check_say_plan(camera):
+    """Облачка по часам: реплика появляется сама через заданное время, у говорящего одна очередь.
+    Между командами проходит неизвестное время, поэтому у каждой проверки запас в две с половиной секунды."""
+    who = camera.status()["player"]["nick"]
+
+    def shown(setup, duration):
+        _, state = camera.play([{"setup": setup, "dur": duration}])
+        return {name: " ".join(bubble["lines"]) for name, bubble in state["film"]["bubbles"].items()}
+
+    def line(text, after=None):
+        return {"who": who, "text": text, "t": 30, **({} if after is None else {"in": after})}
+
+    plan = [line("вторая часть", 1.0), line("", 4.0), line("третья часть", 7.0)]
+    assert shown({"say": line("первая часть"), "say_plan": plan}, 0.3) == {who: "первая часть"}
+    assert shown({}, 1.2) == {who: "вторая часть"}, "вторая часть сменила первую"
+    assert shown({}, 3.0) == {}, "облачко убрано пустой записью плана"
+    assert shown({}, 3.0) == {who: "третья часть"}, "показана третья часть"
+    # Обычная реплика снимает очередь говорящего, новый план — записи тех, кто в нём назван.
+    late = [line("не появится", 1.0)]
+    assert shown({"say_plan": late}, 0.1) == {who: "третья часть"}
+    assert shown({"say": line("новая реплика")}, 1.5) == {who: "новая реплика"}
+    assert shown({"say_plan": late}, 0.1) == {who: "новая реплика"}
+    assert shown({"say_plan": [line("замена", 0.3)]}, 1.5) == {who: "замена"}
+    assert shown({"say_plan": late}, 0.1) == {who: "замена"}
+    assert shown({"say_plan": False}, 1.5) == {who: "замена"}, "false очищает очередь"
+    assert shown({"say_plan": late}, 0.1) == {who: "замена"}
+    assert shown({"hush": True}, 1.5) == {}, "hush убирает и облачка, и очередь"
+
+
 def check_arc(camera):
     def frame(setup, duration):
         ack, state = camera.play([{"setup": setup, "dur": duration}])
@@ -743,6 +772,7 @@ def check(godot, coop, port):
             check_folk(camera, tmp)
             check_arc(camera)
             check_say_style(camera)
+            check_say_plan(camera)
         for i, actor in enumerate(actors):
             actor.submit([{"keys": {("65" if i else "68"): True, "87": True}, "dur": 0.85}])
         after = [actor.result()[1] for actor in actors]

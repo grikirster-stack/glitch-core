@@ -2611,6 +2611,9 @@ func _setup(s: Dictionary) -> void:
 		var sv = s["say"]
 		for one in (sv if sv is Array else [sv]):
 			_film().say(String(one.get("who", "")), String(one.get("text", "")), float(one.get("t", 4.0)))
+	if s.has("say_plan"):
+		# Облачка по часам: [{in, who, text, t}] — появятся сами через in секунд; false — очистить очередь.
+		_film().plan_say(s["say_plan"])
 	if s.has("hush"):
 		_film().hush()
 	if s.has("tags"):
