@@ -447,6 +447,48 @@ const RUN_MIN_SPEED: float = 120.0   ## заезд для рекорда ско�
 const FALL_SAFE_TILES: float = 6.0
 const FALL_DMG_PER_TILE: float = 6.0
 const FALL_FREE_SPEED: float = 150.0
+## Резина (docs/rubber.md). Сок каучука с серой — резиновый блок: RUBBER_CRAFT_LATEX сока и
+## одна сера дают RUBBER_CRAFT_OUT блоков. Блок пружинит и смягчает падение; чем толще
+## резина под лапами (сам блок и резина под ним, до RUBBER_LAYERS слоёв), тем сильнее — в
+## таблицах ниже значения для одного, двух и трёх слоёв.
+const RUBBER_CRAFT_LATEX: int = 2
+const RUBBER_CRAFT_OUT: int = 2
+const RUBBER_LAYERS: int = 3
+## Отскок сам собой (ничего не нажато): доля скорости удара, что возвращается вверх.
+## Слабее RUBBER_BOUNCE_MIN резина не подбрасывает — шаг со ступеньки не прыжок.
+const RUBBER_BOUNCE_K: Array = [0.60, 0.70, 0.80]
+const RUBBER_BOUNCE_MIN: float = 160.0
+## Раскачка: с зажатым прыжком резина подбрасывает сильнее удара — во столько раз, но не
+## выше RUBBER_BOUNCE_MAX, px/с: это 11, 15 и 19 клеток высоты (v² / 2g). Потолок ниже
+## безопасной высоты той же толщины: батут сам по себе не ушибает.
+const RUBBER_PUMP_K: Array = [1.14, 1.31, 1.46]
+const RUBBER_BOUNCE_MAX: Array = [575.0, 668.0, 749.0]
+## Прыжок с резины с места: во столько раз сильнее обычного — 7, 8,5 и 10 клеток против трёх.
+const RUBBER_JUMP_K: Array = [1.5, 1.65, 1.8]
+## Падение на резину: до RUBBER_SAFE_TILES клеток — не больно (на земле — FALL_SAFE_TILES),
+## дальше урон за клетку — доля RUBBER_FALL_K от обычного.
+const RUBBER_SAFE_TILES: Array = [12.0, 18.0, 24.0]
+const RUBBER_FALL_K: float = 0.5
+## Резиновая стена: влетел в неё боком быстрее RUBBER_WALL_MIN — отбросит назад с долей
+## скорости RUBBER_WALL_K; RUBBER_WALL_FLY секунд котик летит сам (к этой стене руль не
+## слушается). В воздухе с зажатым прыжком это толчок лапами: назад не слабее
+## RUBBER_WALL_KICK и вверх на RUBBER_WALL_UP — по трубе из двух резиновых стенок (три
+## клетки между ними) котик поднимается зигзагом, от стенки к стенке.
+const RUBBER_WALL_MIN: float = 110.0
+const RUBBER_WALL_K: float = 0.9
+const RUBBER_WALL_KICK: float = 190.0
+const RUBBER_WALL_FLY: float = 0.2
+const RUBBER_WALL_GAP: float = 0.12   ## пауза до следующего отскока от стены, с
+const RUBBER_WALL_UP: float = 265.0
+## Резиновый потолок: прыгнул в него быстрее RUBBER_CEIL_MIN — отобьёт вниз с этой долей скорости.
+const RUBBER_CEIL_MIN: float = 110.0
+const RUBBER_CEIL_K: float = 0.8
+## Предметы и котики-мобы (ниндзя, Большой Мур) на резине: доля скорости в отскок и удар,
+## слабее которого лежат и стоят спокойно, px/с.
+const RUBBER_THING_K: float = 0.55
+const RUBBER_THING_MIN: float = 90.0
+## Звёздочка ниндзя рикошетит от резины не больше стольких раз (потом втыкается).
+const RUBBER_STAR_BOUNCES: int = 3
 const GLIDE_STALL: float = 90.0         ## медленнее — сваливание: нос сам идёт вниз, px/с
 const GLIDE_MAX_SPEED: float = 560.0    ## потолок скорости (позиция в сети: ≤ бег + падение)
 const GLIDE_TURN_KEEP: float = 0.6      ## доля скорости после разворота A/D
@@ -497,9 +539,19 @@ const FOUNTAIN_DRINK_FATIGUE: float = 30.0
 const FOUNTAIN_DRINK_HEAL: float = 15.0
 const FATIGUE_FOOD: Dictionary = {IDs.I.CHERRY: 12.0, IDs.I.COCONUT: 8.0, IDs.I.APPLE: 5.0, IDs.I.MUSHROOM: 5.0,
 		IDs.I.PIE: 35.0}
-## Пекарня Города котиков: вишнёвый пирог из стольких вишен и угля для печки.
-const PIE_CHERRIES: int = 3
+## Пирог своими лапами (хотелка детей, docs/cats.md): три колоска — мука; в печку (своя
+## или печь пекарни Города котиков) идут мука, яйцо из гнезда, вишни и уголь — и через
+## OVEN_BAKE_TIME секунд выходит пирог. Раньше пирог был только в пекарне: три вишни и уголь.
+## Цена в секундах труда выросла с 12 до 19 — задание Бабушки, прилавок и пирог червю
+## остаются в целях ревизии (docs/economy.md § 7).
+const FLOUR_WHEAT: int = 3
+const PIE_FLOUR: int = 1
+const PIE_EGGS: int = 1
+const PIE_CHERRIES: int = 2
 const PIE_COAL: int = 1
+const OVEN_BAKE_TIME: float = 6.0
+## Припасов в печке — не больше чем на столько пирогов (тележка возит их из сундука).
+const OVEN_SETS: int = 4
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05
 const BIRD_NIGHT_CHANCE: float = 0.30   ## шанс, что этой ночью прилетит стая
@@ -537,6 +589,21 @@ const SHURIKEN_DMG: float = 7.0
 const SHURIKEN_KNOCK: float = 80.0
 const SHURIKEN_LIFE: float = 2.5
 const SHURIKEN_REFLECT_DMG: float = 60.0  ## отражённая взмахом звёздочка расколдовывает сразу
+## Звёздочка в лапах (хотелка детей, docs/cats.md): воткнулась в стену или землю — торчит
+## STAR_STUCK_TIME секунд (последние STAR_STUCK_WARN мигает), и её забирает герой, подошедший
+## ближе STAR_PICK_DIST: издалека она не притягивается — за ней надо сходить. Разом в мире
+## торчит не больше STAR_STUCK_MAX: отряд из пяти ниндзя бросает по шесть звёздочек в секунду.
+## Бросок героя: STAR_THROW_SPEED px/с, STAR_THROW_LIFE секунд полёта (30 клеток), не чаще
+## раза в STAR_THROW_CD. Урон STAR_THROW_DMG — слабее взмаха (38), зато издалека: ниндзя
+## расколдуют две звёздочки (отбитая взмахом — по-прежнему одна), птицу сбивает одна.
+const STAR_STUCK_TIME: float = 25.0
+const STAR_STUCK_WARN: float = 6.0
+const STAR_PICK_DIST: float = 30.0
+const STAR_STUCK_MAX: int = 24
+const STAR_THROW_SPEED: float = 300.0
+const STAR_THROW_LIFE: float = 1.6
+const STAR_THROW_DMG: float = 30.0
+const STAR_THROW_CD: float = 0.45
 ## Большой Мур: добрый великан. Обидели (взмах, импульс) — медленно идёт за обидчиком
 ## и бьёт лапой: 14 урона раз в ~2,1 с (замах 0,5 + пауза 1,6) — стоять рядом ≈ 15 с до
 ## нуля; идёт 58 px/с — от него легко уйти (герой 168), но он не отстаёт сам.

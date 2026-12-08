@@ -31,12 +31,37 @@ const KINDS: Dictionary = {
 	"mushroom": {"name": "Гигантский гриб", "item": IDs.I.MUSHROOM, "max": 3, "regrow": 55.0, "w": 6, "h": 7,
 		"seed": IDs.I.SPORE, "seed2": 0.5, "logs": 3, "log_item": IDs.I.MUSH_CAP, "chop": 1.2, "grow": 200.0,
 		"soil": "grass", "extra": [[IDs.I.LOG, 2]]},   # ножка — брёвна: в грибном лесу других деревьев нет
+	# Каучуковое дерево (docs/rubber.md): из надреза на стволе в плошку стекает белый сок.
+	# tap — E собирает его из плошки прямо в рюкзак (не трясут); срубишь — брёвна и семечко.
+	"rubber": {"name": "Каучуковое дерево", "item": IDs.I.LATEX, "max": 3, "regrow": 55.0, "w": 4, "h": 7,
+		"seed": IDs.I.SEED_RUBBER, "seed2": 0.4, "logs": 3, "chop": 1.6, "grow": 240.0, "soil": "grass", "tap": true},
+	# Пирог своими лапами (docs/cats.md): колоски — дикая пшеничка лугов. pick — E срезает все
+	# колоски прямо в рюкзак (как цветы с куста). Колосок — и урожай, и семечко: срезал под
+	# корень (ЛКМ) или посадил (ПКМ) — растут новые. hint, wait, got, planted — слова для
+	# плашки HUD и строк герою; low — растение низкое, дереву рядом не мешает.
+	"wheat": {"name": "Колоски", "item": IDs.I.WHEAT, "max": 3, "regrow": 45.0, "w": 2, "h": 2,
+		"seed": IDs.I.WHEAT, "seed2": 0.5, "logs": 0, "chop": 0.5, "grow": 90.0, "soil": "grass",
+		"pick": true, "low": true, "hint": "срезать колоски", "wait": "колоски ещё зреют",
+		"got": "Из трёх колосков выйдет мука", "planted": "Посажено! Скоро тут вырастут колоски.",
+		"chopped": "Колоски срезаны под корень — колосков: %d. Колосок можно посадить: вырастут новые"},
+	# Гнездо пыхтунов в траве (идея владельца: пыхтуны Пых и Пух — вроде рептилий, им и нести
+	# яйца). Живут пыхтуны под землёй, а кладку греют наверху, на солнце; яйцо появляется раз
+	# в regrow секунд. pick — E берёт яйца в рюкзак; fixed — гнездо не рубят и не сажают: место
+	# пыхтуны выбирают сами. У гнезда сидит сторож-пыхтун (StrangeFolk, только рисунок).
+	"nest": {"name": "Гнездо пыхтунов", "item": IDs.I.EGG, "max": 2, "regrow": 150.0, "w": 2, "h": 1,
+		"seed": IDs.I.NONE, "seed2": 0.0, "logs": 0, "chop": 0.5, "grow": 1.0, "soil": "grass",
+		"pick": true, "fixed": true, "low": true, "hint": "взять яйца", "wait": "пыхтуны ещё не снесли яйцо",
+		"got": "С мукой, вишнями и углём — в печку: выйдет пирог"},
 }
 ## Семечко → вид растения.
 const SEED_KIND: Dictionary = {
 	IDs.I.SEED_SAKURA: "sakura", IDs.I.SEED_APPLE: "apple", IDs.I.SEED_PALM: "palm", IDs.I.SEED_BUSH: "bush",
-	IDs.I.SEED_SPRUCE: "spruce", IDs.I.SPORE: "mushroom",
+	IDs.I.SEED_SPRUCE: "spruce", IDs.I.SPORE: "mushroom", IDs.I.SEED_RUBBER: "rubber", IDs.I.WHEAT: "wheat",
 }
+## Виды, что пришли в игру позже остальных (каучук, колоски, гнёзда): генератор ставит их в
+## конец списка растений, а в мире из сохранения старше них они встают, только если место
+## свободно (World.apply_plant_specs).
+const LATE_KINDS: Array = ["rubber", "wheat", "nest"]
 ## Ближе — E по растению.
 const REACH: float = 34.0
 ## Дальше от своего героя — лепестки не считаем и не перерисовываем.
@@ -101,6 +126,24 @@ func plant_name() -> String:
 	return String(info(kind)["name"])
 
 
+## E забирает с растения вида k всё разом и прямо в рюкзак: цветы с куста, сок из плошки
+## каучукового дерева (tap), колоски и яйца из гнезда (pick). Деревья — трясут.
+static func picks_all(k: String) -> bool:
+	var d: Dictionary = info(k)
+	return k == "bush" or bool(d.get("tap", false)) or bool(d.get("pick", false))
+
+
+## Растение вида k не рубят и не сажают (гнездо пыхтунов).
+static func is_fixed(k: String) -> bool:
+	return bool(info(k).get("fixed", false))
+
+
+## Низкое растение (колоски, гнездо): дереву рядом с ним не тесно — рассвет сажает ростки
+## и возле него (World.regrow_trees).
+static func is_low(k: String) -> bool:
+	return bool(info(k).get("low", false))
+
+
 ## Доля роста 0..1 (1 — взрослое: плоды, тряска).
 func growth() -> float:
 	if born < 0.0:
@@ -127,6 +170,9 @@ const HIT: Dictionary = {
 	"mushroom_red": Rect2(-43.0, -90.0, 87.0, 90.0),
 	"mushroom_violet": Rect2(-35.0, -95.0, 71.0, 95.0),
 	"mushroom_amber": Rect2(-47.0, -84.0, 95.0, 84.0),
+	"rubber": Rect2(-38.0, -104.0, 76.0, 104.0),
+	"wheat": Rect2(-13.0, -24.0, 26.0, 24.0),
+	"nest": Rect2(-11.0, -12.0, 22.0, 12.0),
 	"bush": Rect2(-16.0, -24.0, 32.0, 24.0),
 	"palm": Rect2(-22.0, -122.0, 64.0, 122.0),
 }
@@ -213,6 +259,10 @@ func _draw() -> void:
 	if not _seen or not alive or not PixelCanvas.can_draw():
 		return
 	if not grown():
+		if kind == "wheat":
+			_shadow_live(20.0)
+			_draw_wheat_young(growth())
+			return
 		cv = PixelCanvas.live(self)
 		_sapling(growth())
 		return
@@ -256,6 +306,14 @@ func _draw() -> void:
 			for bx in [-5.0, 4.0]:
 				draw_rect(Rect2(bx, -4.0, 1.0, 3.0), Color("#8E4A36"))
 		return
+	if kind == "wheat":
+		_shadow_live(26.0)
+		_draw_wheat(roundf(sway * 0.5))
+		return
+	if kind == "nest":
+		_shadow_live(22.0)
+		_draw_nest()
+		return
 	# Сакура и яблоня — по референсам детей (PixelFlora): ствол с ковром лепестков,
 	# крона-облако с ветками; плоды и падающие лепестки — поверх.
 	var t: Dictionary = PixelFlora.tree(variant())
@@ -269,6 +327,8 @@ func _draw() -> void:
 		_cone_fruit(c)
 	elif kind == "mushroom":
 		_mush_fruit()
+	elif kind == "rubber":
+		_latex_fruit()
 	else:
 		_apple_fruit(c)
 	var pal: Array = PixelFlora.PAL[String(t["pal"])]
@@ -331,7 +391,8 @@ func _sapling(g: float) -> void:
 	cv.draw_rect(Rect2(-1.0, -h, 3.0, h), PixelCanvas.edge(stem))
 	cv.draw_rect(Rect2(0.0, -h, 1.0, h), stem)
 	var leaf: Color = {"sakura": SAKURA, "apple": APPLE_LEAF, "palm": PALM_LEAF, "bush": BUSH,
-			"spruce": Color("#2F8058"), "mushroom": Color("#C6A8F0")}.get(kind, BUSH)
+			"spruce": Color("#2F8058"), "mushroom": Color("#C6A8F0"), "rubber": Color("#45A87A"),
+			"wheat": WHEAT_STEM}.get(kind, BUSH)
 	var pairs: int = 1 + int(g * 3.0)
 	for k in pairs:
 		var y: float = -h + 2.0 + float(k) * 6.0
@@ -375,6 +436,12 @@ static func _crown_y_of(k: String) -> float:
 			return -92.0
 		"mushroom":
 			return -72.0
+		"rubber":
+			return -80.0
+		"wheat":
+			return -14.0
+		"nest":
+			return -5.0
 	return -56.0
 
 
@@ -392,6 +459,114 @@ func _mush_fruit() -> void:
 		draw_rect(Rect2(fp + Vector2(-2.0, -7.0), Vector2(5.0, 2.0)), Color("#C9865A"))
 		draw_rect(Rect2(fp + Vector2(-1.0, -8.0), Vector2(3.0, 1.0)), Color("#C9865A"))
 		draw_rect(Rect2(fp + Vector2(-1.0, -7.0), Vector2(1.0, 1.0)), Color("#F2C8A0"))
+
+
+## Сок каучука: плошка висит на стволе всегда (в картинке ствола), сок в ней — по числу
+## «плодов»: белая струйка от надреза и уровень в плошке; полная — капля через край.
+func _latex_fruit() -> void:
+	if fruit <= 0:
+		return
+	var milk: Color = Color("#F6F1E2")
+	var shade: Color = Color("#D8D0BC")
+	# Струйка по желобку от надреза к плошке.
+	draw_rect(Rect2(0.0, -PixelFlora.RUBBER_CUT_Y + 1.0, 1.0, float(PixelFlora.RUBBER_CUT_Y - PixelFlora.RUBBER_CUP_Y) - 1.0), milk)
+	# Сок в плошке горкой над краем: 1–3 px — сколько набежало.
+	var level: int = mini(fruit, 3)
+	var brim: float = -float(PixelFlora.RUBBER_CUP_Y) - float(level) + 1.0
+	draw_rect(Rect2(-5.0, brim, 10.0, float(level)), milk)
+	draw_rect(Rect2(3.0, brim, 2.0, float(level)), shade)
+	draw_rect(Rect2(-4.0, brim, 2.0, 1.0), Color.WHITE)
+	if fruit >= 3:
+		# Полная плошка: капля сползает с края — издалека видно, что пора собирать.
+		var drip: float = roundf(absf(sin(_t * 2.2)) * 3.0)
+		draw_rect(Rect2(-7.0, -float(PixelFlora.RUBBER_CUP_Y) + 1.0 + drip, 1.0, 2.0), milk)
+
+
+## Колоски (docs/cats.md, «Пирог своими лапами»): пучок стеблей, на трёх — золотые колосья.
+## Сколько колосьев налилось — столько и срежут (fruit); срезанный стебель стоит коротким.
+const WHEAT_STEM: Color = Color("#A9A04A")
+const WHEAT_STEM_D: Color = Color("#7E7A34")
+const WHEAT_SPROUT: Color = Color("#7FB04A")
+const WHEAT_EAR: Color = Color("#E8C24A")
+const WHEAT_EAR_HI: Color = Color("#FFE58A")
+const WHEAT_EAR_D: Color = Color("#B88A2A")
+
+
+func _draw_wheat(sway: float) -> void:
+	# Трава у корней и два пустых стебелька — куртинку видно и когда колосья срезаны.
+	for g in [[-10.0, 5.0], [-5.0, 8.0], [4.0, 7.0], [9.0, 5.0]]:
+		draw_rect(Rect2(float(g[0]), -float(g[1]), 1.0, float(g[1])), WHEAT_STEM_D)
+	for k in 3:
+		var x: float = -7.0 + float(k) * 7.0
+		var ripe: bool = k < fruit
+		var h: float = [17.0, 20.0, 16.0][k] if ripe else 9.0
+		var top: float = sway if ripe else 0.0
+		# Стебель: низ стоит, верх качается вместе с колосом.
+		draw_rect(Rect2(x, -h * 0.5, 1.0, h * 0.5), WHEAT_STEM)
+		draw_rect(Rect2(x + top, -h, 1.0, h * 0.5), WHEAT_STEM)
+		draw_rect(Rect2(x + 1.0, -6.0, 2.0, 1.0), WHEAT_STEM_D)
+		if not ripe:
+			continue
+		var ex: float = x + top
+		# Колос — овал 3×8 в тёмной кромке со срезанными углами: зёрна ёлочкой (слева блик,
+		# справа тень), сверху три усика. Макушка клонится в сторону от середины куртинки.
+		var lean: float = float(k - 1)
+		draw_rect(Rect2(ex - 2.0, -h - 5.0, 5.0, 7.0), OUT)
+		draw_rect(Rect2(ex - 1.0 + lean, -h - 7.0, 3.0, 2.0), OUT)
+		draw_rect(Rect2(ex - 1.0, -h + 2.0, 3.0, 1.0), OUT)
+		draw_rect(Rect2(ex - 1.0, -h - 5.0, 3.0, 7.0), WHEAT_EAR)
+		draw_rect(Rect2(ex + lean, -h - 6.0, 1.0, 1.0), WHEAT_EAR)
+		for row in 4:
+			var gy: float = -h - 5.0 + float(row) * 2.0
+			draw_rect(Rect2(ex - 1.0, gy, 1.0, 1.0), WHEAT_EAR_HI)
+			draw_rect(Rect2(ex + 1.0, gy, 1.0, 1.0), WHEAT_EAR_D)
+			if row < 3:
+				draw_rect(Rect2(ex, gy + 1.0, 1.0, 1.0), WHEAT_EAR_D)
+		for awn in [[-2.0, 2.0], [0.0, 3.0], [2.0, 2.0]]:
+			draw_rect(Rect2(ex + float(awn[0]) + lean, -h - 7.0 - float(awn[1]), 1.0, float(awn[1])), WHEAT_EAR_HI)
+
+
+## Росток колосков: зелёные стебельки тянутся вверх, колосьев ещё нет (дереву — _sapling).
+func _draw_wheat_young(g: float) -> void:
+	for tuft in [[-10.0, 3.0], [9.0, 3.0]]:
+		draw_rect(Rect2(float(tuft[0]), -float(tuft[1]), 1.0, float(tuft[1])), WHEAT_STEM_D)
+	for k in 3:
+		var x: float = -7.0 + float(k) * 7.0
+		var h: float = roundf(3.0 + [9.0, 12.0, 8.0][k] * g)
+		draw_rect(Rect2(x, -h, 1.0, h), WHEAT_SPROUT)
+		draw_rect(Rect2(x + 1.0, -h + 1.0, 1.0, 1.0), WHEAT_SPROUT)
+		if g > 0.5:
+			draw_rect(Rect2(x - 1.0, -h + 3.0, 1.0, 1.0), WHEAT_SPROUT)
+
+
+## Гнездо пыхтунов: чаша из сухой травы, в ней — яйца в крапинку (fruit). Сторожа-пыхтуна
+## рядом рисует StrangeFolk: он греет кладку и ныряет в землю, когда котик подходит.
+const NEST_TWIG: Color = Color("#B89A5A")
+const NEST_TWIG_D: Color = Color("#7E6436")
+const NEST_TWIG_HI: Color = Color("#E0C888")
+const NEST_EGG: Color = Color("#F6EBD2")
+const NEST_SPECK: Color = Color("#B98A5E")
+
+
+func _draw_nest() -> void:
+	# Яйца — за передним краем чаши: видны макушки.
+	for k in fruit:
+		var ex: float = -5.0 + float(k) * 6.0
+		draw_rect(Rect2(ex - 1.0, -11.0, 5.0, 6.0), OUT)
+		draw_rect(Rect2(ex, -10.0, 3.0, 5.0), NEST_EGG)
+		draw_rect(Rect2(ex, -10.0, 1.0, 2.0), Color.WHITE)
+		draw_rect(Rect2(ex + 1.0, -8.0, 1.0, 1.0), NEST_SPECK)
+		draw_rect(Rect2(ex + 2.0, -10.0, 1.0, 1.0), NEST_SPECK)
+	# Чаша: тёмная кромка, плетёнка через пиксель, светлый верхний край, торчащие веточки.
+	draw_rect(Rect2(-9.0, -7.0, 18.0, 7.0), OUT)
+	draw_rect(Rect2(-8.0, -6.0, 16.0, 5.0), NEST_TWIG)
+	draw_rect(Rect2(-8.0, -6.0, 16.0, 1.0), NEST_TWIG_HI)
+	for x in range(-7, 8, 3):
+		draw_rect(Rect2(float(x), -4.0, 2.0, 1.0), NEST_TWIG_D)
+		draw_rect(Rect2(float(x) + 1.0, -2.0, 2.0, 1.0), NEST_TWIG_D)
+	draw_rect(Rect2(-11.0, -8.0, 3.0, 1.0), NEST_TWIG_D)
+	draw_rect(Rect2(8.0, -9.0, 3.0, 1.0), NEST_TWIG_D)
+	draw_rect(Rect2(-10.0, -1.0, 20.0, 1.0), NEST_TWIG_D)
 
 
 ## Шишки висят под нижними лапами ёлочки.

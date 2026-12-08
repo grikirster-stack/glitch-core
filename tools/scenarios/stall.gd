@@ -2,7 +2,8 @@ extends ScenarioBase
 ## Хозяйство, этап 2 (docs/workers.md § 8): прилавок с покупателями.
 ##  * рецепт прилавка закрыт, пока не выполнено первое задание жителя;
 ##  * правила Farm: звёзды по сердечкам, серия (в полтора раза и вдвое — ровно, через
-##    «половинки»), план дня по звёздам, местные плоды, пирог — только в Городе;
+##    «половинки»), план дня по звёздам, местные плоды; пирог без запаса спрашивают только
+##    в Городе, в остальных краях он — товар «с полки»;
 ##    доход за смену — не больше 75 % обычного;
 ##  * покупатель приходит, ждёт с полоской терпения; товар из рюкзака отдаёт E, из сундука
 ##    рядом покупатель берёт сам;
@@ -131,9 +132,20 @@ func _rules() -> void:
 	var snow: Array = Farm.goods(Biomes.SNOW, 5).map(func(g) -> int: return int(g[0]))
 	var city: Array = Farm.goods(Biomes.CITY, 5).map(func(g) -> int: return int(g[0]))
 	ok("новичка просят только о простом, по рыбке за заказ", cheap and first.size() >= 5, "%d" % first.size())
-	ok("в снегу вместо яблок и вишен — местный плод, пирог — только в Городе",
-			not snow.has(IDs.I.APPLE) and not snow.has(IDs.I.CHERRY) and snow.has(IDs.I.SEED_SPRUCE)
-			and not snow.has(IDs.I.PIE) and city.has(IDs.I.PIE), str(snow))
+	ok("в снегу вместо яблок и вишен — местный плод", not snow.has(IDs.I.APPLE) and not snow.has(IDs.I.CHERRY)
+			and snow.has(IDs.I.SEED_SPRUCE), str(snow))
+	# Пирог пекут в любом краю (своя печка), но спрашивают без запаса только в Городе: там
+	# пекарня. В остальных краях он — товар «с полки».
+	var pie_asked: Dictionary = {}
+	for b in [Biomes.SNOW, Biomes.MEADOW, Biomes.CITY]:
+		for s in 40:
+			for o in Farm.make_plan(700 + s, Farm.STARS_MAX, String(b)):
+				if int(o[0]) == IDs.I.PIE:
+					pie_asked[b] = int(pie_asked.get(b, 0)) + 1
+	ok("пирог без запаса спрашивают только в Городе, в других краях он — «с полки»", snow.has(IDs.I.PIE)
+			and city.has(IDs.I.PIE) and Farm.shelf_only(IDs.I.PIE, Biomes.SNOW) and Farm.shelf_only(IDs.I.PIE, Biomes.MEADOW)
+			and not Farm.shelf_only(IDs.I.PIE, Biomes.CITY) and not pie_asked.has(Biomes.SNOW)
+			and not pie_asked.has(Biomes.MEADOW) and int(pie_asked.get(Biomes.CITY, 0)) > 0, str(pie_asked))
 	# Серия платит ровно в полтора раза: половинка рыбки не теряется.
 	var st: Dictionary = _farm()
 	st["streak"] = 3

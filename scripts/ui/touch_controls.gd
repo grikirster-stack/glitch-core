@@ -1292,6 +1292,10 @@ func _nearest_pickup(p: Player) -> Vector2i:
 func place_target(p: Player, tap: Vector2) -> Dictionary:
 	var from: Vector2 = p.global_position
 	var c: Vector2i = World.world_to_cell(tap)
+	# Звёздочка ниндзя в лапе: бросок туда, куда тапнули, — на любое расстояние, в воздух
+	# и в стену одинаково (Player._throw_star берёт направление на точку тапа).
+	if p.throws_in_hand():
+		return {"cell": c, "point": tap}
 	# Шейпер (docs/ski.md): цель — снежная клетка под пальцем, тап меняет её форму.
 	if DB.item_place(p.inv.selected_stack().id).begins_with("shape:"):
 		return _cell_target(c) if p.can_shape_at(c) else {}
@@ -1423,7 +1427,7 @@ func _fill_key() -> void:
 			mask |= 1 << i
 	_key[4] = mask
 	_key[5] = 1 if run_latched else 0
-	_key[6] = 1 if build_mode else 0
+	_key[6] = (1 if build_mode else 0) | (2 if p != null and p.throws_in_hand() else 0)
 	_key[7] = int(_layout_size.x)
 	_key[8] = int(_layout_size.y)
 	if p == null:
@@ -1469,7 +1473,8 @@ func _draw_pad() -> void:
 			on = UI.journal.visible
 		var cap: String = String(b["cap"])
 		if id == "build" and build_mode:
-			cap = "строить"
+			# Со звёздочкой ниндзя в лапе тап не строит, а бросает.
+			cap = "бросить" if p != null and p.throws_in_hand() else "строить"
 		_draw_button(font, id, String(b["glyph"]), cap, on, p)
 
 

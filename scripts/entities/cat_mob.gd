@@ -40,6 +40,8 @@ var net_id: int = 0
 ## Хост: строка флагов последнего кадра (марионетка — пришедшая).
 var flags: int = 0
 var _net_target: Vector2 = Vector2.ZERO
+## Сколько раз котика подбросила резина (сценарии).
+var bounces: int = 0
 var _smoke_pulse: float = 0.0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Хост: путь за последние кадры — взмах героя клиента целится в марионетку (как у птиц).
@@ -58,9 +60,15 @@ func _walk(delta: float, want_vx: float, jump_v: float) -> void:
 	var res: Dictionary = World.move_body(global_position, vel * delta, size)
 	global_position = res["position"]
 	if res["hit_y"]:
-		if vel.y > 0.0:
-			on_ground = true
-		vel.y = 0.0
+		if vel.y >= Balance.RUBBER_THING_MIN and World.rubber_touch(global_position, size, Vector2i(0, 1)):
+			# Резина подбрасывает и котика-моба: упал на батут — попрыгал (docs/rubber.md).
+			vel.y = -vel.y * Balance.RUBBER_THING_K
+			on_ground = false
+			bounces += 1
+		else:
+			if vel.y > 0.0:
+				on_ground = true
+			vel.y = 0.0
 	elif absf(vel.y) > 1.0:
 		on_ground = false
 	if res["hit_x"]:

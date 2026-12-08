@@ -26,6 +26,8 @@ const PAL: Dictionary = {
 	"mush_red": ["#FFB09A", "#F47A62", "#E0483E", "#C23A36", "#A8302E", "#7E2228"],
 	"mush_violet": ["#E6C8FF", "#C6A8F0", "#A880E0", "#8C62C8", "#6E48A8", "#523486"],
 	"mush_amber": ["#FFE6A0", "#FFC860", "#F2A03A", "#D8802E", "#B05E26", "#84421E"],
+	# Каучуковое дерево (docs/rubber.md): нефритовая глянцевая листва — не спутать с яблоней.
+	"rubber": ["#C6EDC8", "#86D2A0", "#4AAE80", "#2C8A6C", "#1E685A", "#144A46"],
 	# Ножка гриба: блик, середина, тень, край.
 	"stalk": ["#FFF8EC", "#F2E6D0", "#D8C8AE", "#AE9C84", "#86765F", "#5E5244"],
 }
@@ -40,6 +42,8 @@ const BARK: Dictionary = {
 	"green": ["#B07650", "#86522F", "#633820", "#3E2418"],
 	"autumn": ["#8E4452", "#70343F", "#56262F", "#3A1820"],
 	"wind": ["#6A4A44", "#4E3430", "#3A2622", "#261816"],
+	# Каучуковое дерево: светлая гладкая кора.
+	"rubber": ["#DDD5C6", "#B9AF9E", "#93897A", "#5E574E"],
 }
 const W: int = 104
 const H: int = 116
@@ -48,6 +52,10 @@ const CX: int = 52
 ## Сколько нижних строк картинки ствола занимает ковёр лепестков (строки GY, GY − 1, …):
 ## растение рисует их только над землёй (Plant._draw_body).
 const CARPET_ROWS: int = 3
+## Каучуковое дерево: на какой высоте над землёй нижняя точка надреза и край плошки, px.
+## Сок между ними и в плошке рисует растение (Plant._latex_fruit) — сколько его натекло.
+const RUBBER_CUT_Y: int = 31
+const RUBBER_CUP_Y: int = 17
 
 static var _cache: Dictionary = {}
 
@@ -112,6 +120,19 @@ static func tree(v: String) -> Dictionary:
 			_mush_cap(crown, GY - hgt, {"mushroom_red": 42, "mushroom_violet": 34, "mushroom_amber": 46}[v],
 					_cols(PAL[key]), Color(String(MUSH_SPOTS[key])), v.length())
 			d = {"crown_c": Vector2(0, -hgt - 10), "pal": key, "fruit_y": float(hgt + 10)}
+		"rubber":
+			# Каучуковое дерево: высокий прямой светлый ствол с надрезами «ёлочкой» и плошкой,
+			# крона — выше и площе яблоневой, нефритовая.
+			var bark6: PackedColorArray = _cols(BARK["rubber"])
+			var th6: int = 66
+			_trunk(body, th6, 10.0, 6.0, bark6, 0.0, 2)
+			_rubber_tap(body, bark6)
+			var ty6: int = GY - th6
+			var br6: Array = [[CX, ty6 + 6, CX - 22, ty6 - 10, 2], [CX, ty6 + 6, CX + 22, ty6 - 8, 2],
+					[CX, ty6 + 4, CX - 2, ty6 - 22, 2]]
+			_canopy(crown, Vector2(CX, GY - 80), Vector2(36, 19), _cols(PAL["rubber"]), 13,
+					{"branches": br6, "bark": bark6, "holes": 0.02})
+			d = {"crown_c": Vector2(0, -80), "pal": "rubber", "fruit_y": 0.0}
 		"apple":
 			var bark2: PackedColorArray = _cols(BARK["green"])
 			_trunk(body, 50, 6.0, 5.0, bark2, 0.0, 2)
@@ -144,6 +165,38 @@ static func tree(v: String) -> Dictionary:
 	d["at"] = Vector2(-CX, -GY)
 	_cache[v] = d
 	return d
+
+
+## Подсочка каучукового дерева: два надреза «ёлочкой» (нижний — свежий, тёмный, верхний —
+## старый шрам), желобок от нижнего к плошке и сама плошка на стволе.
+static func _rubber_tap(img: Image, bark: PackedColorArray) -> void:
+	# Ствол в ширину чётный: его середина — пара столбцов CX − 1 и CX.
+	var fresh: Color = Color("#6A4636")
+	for cut in [[RUBBER_CUT_Y, fresh], [RUBBER_CUT_Y + 13, bark[2]]]:
+		var apex: int = GY - int(cut[0])
+		for k in 4:
+			for row in 2:
+				img.set_pixel(CX - 1 - k, apex - k * 2 - row, cut[1])
+				img.set_pixel(CX + k, apex - k * 2 - row, cut[1])
+	for y in range(GY - RUBBER_CUT_Y + 1, GY - RUBBER_CUP_Y):
+		img.set_pixel(CX, y, fresh)
+	var bowl: Color = Color("#A9744A")
+	var rim: Color = Color("#D6A86E")
+	var edge: Color = Color("#5E3A26")
+	for row in 7:
+		var y2: int = GY - RUBBER_CUP_Y + row
+		var half: int = [5, 5, 5, 4, 4, 3, 2][row]
+		for x in range(CX - 1 - half, CX + half + 1):
+			var c: Color = bowl
+			if row == 0:
+				c = rim
+			elif x == CX - 1 - half or x == CX + half or row == 6:
+				c = edge
+			elif x <= CX - half + 1:
+				c = bowl.lightened(0.2)
+			elif x >= CX + half - 2:
+				c = bowl.darkened(0.2)
+			img.set_pixel(x, y2, c)
 
 
 ## Ярусы ёлочки: снизу широкий, к макушке уже; свет слева, тень справа; край —
