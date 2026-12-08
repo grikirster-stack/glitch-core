@@ -7,7 +7,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    расхождение p95 ≤ 2 px, ложных поправок нет; прыжок виден на хосте;
 ##  * клиент 1: марионетка рисуется на INTERP_DELAY в прошлом — её отклонение от
 ##    траектории прокси хоста в тот же момент часов хоста p95 ≤ 1 клетки;
-##  * поправка: хост переставил прокси — владелец оказался там же;
+##  * поправка: хост переставил прокси — владелец оказался там же; близкую перестановку
+##    пакет ввода, отправленный до неё, не отменяет;
 ##  * «без связи»: клиент 0 молчит 1.6 с — прокси «без связи», урона не получает;
 ##    ввод вернулся — снова на связи; урон дошёл владельцу (OWN).
 ## Замер: расхождение p95 (хост по пакетам; хост ↔ владелец в реальном времени —
@@ -92,6 +93,26 @@ func run_host() -> void:
 	share_put("ref", _ref)
 	await barrier("ref")
 
+	# --- Близкая перестановка и пакет ввода «из прошлого». Владелец шлёт место 30 раз в
+	# секунду: пакет, ушедший до перестановки, приходит раньше следующего такта хоста и несёт
+	# прежнее место. До него рукой подать (в пределах position_ok) — раньше хост принимал его
+	# за обычный шаг: прокси возвращался, поправка не уходила, телепорт молча пропадал.
+	var from: Vector2 = p0.global_position
+	var near: Vector2 = _near_spot(from)
+	ok("рядом есть место для близкой перестановки", near != from, str(from))
+	var corr1: int = int(st["corr_n"])
+	p0.global_position = near
+	p0.vel = Vector2.ZERO
+	np()._on_input(p0.peer_id, _stale_input(p0, st, from))
+	ok("близкая перестановка: пакет ввода «из прошлого» её не отменил",
+			p0.global_position.distance_to(near) < 0.5 and bool(st["corr"]) and int(st["corr_n"]) == corr1 + 1,
+			"прокси в %.1f px от нового места, поправок +%d" % [p0.global_position.distance_to(near),
+			int(st["corr_n"]) - corr1])
+	var took: bool = await wait_until(func() -> bool:
+		return not bool(st["corr"]) and absf(p0.global_position.x - near.x) < 8.0, 3.0)
+	ok("близкая перестановка: владелец встал туда же", took,
+			"по x %.1f px" % absf(p0.global_position.x - near.x))
+
 	# --- Поправка: хост переставляет прокси — владелец там же.
 	var back: Vector2 = World.spawn_point
 	var moved: bool = await teleport_proxy(p0, back)
@@ -117,6 +138,32 @@ func run_host() -> void:
 	await barrier("done")
 	share_clear(["ref", "c0_wall", "back"])
 	finish()
+
+
+## Свободное место в шаге вбок от from: туда хост переставит прокси, а прежнее место
+## останется «правдоподобным шагом» (position_ok в обе стороны). Нет такого — from.
+func _near_spot(from: Vector2) -> Vector2:
+	var dt: float = 1.0 / float(Net.INPUT_HZ)
+	for o in [Vector2(24, 0), Vector2(-24, 0), Vector2(24, -16), Vector2(-24, -16)]:
+		var c: Vector2 = from + o
+		if NetPlayers.position_ok(from, c, dt) and NetPlayers.position_ok(c, from, dt):
+			return c
+	return from
+
+
+## Пакет ввода «из прошлого»: следующий по счёту, те же клавиши и эпоха, что знает хост,
+## а место — прежнее. Так выглядит пакет, который владелец отправил до перестановки.
+func _stale_input(p: Player, st: Dictionary, pos: Vector2) -> PackedByteArray:
+	var flags: int = (int(st["epoch"]) & 3) << NetCodec.IF_EPOCH_SHIFT
+	if p.facing < 0:
+		flags |= NetCodec.IF_FACING_LEFT
+	if p.on_ground:
+		flags |= NetCodec.IF_ON_GROUND
+	if p.inv.hotbar_size <= Inventory.HOTBAR_MIN:
+		flags |= NetCodec.IF_HOTBAR6
+	return NetCodec.encode_input({"seq": (int(st["seq"]) + 1) & 0xFFFF, "keys": int(st["keys"]),
+			"mouse": st["mouse"], "slot": p.inv.selected, "presses": int(st["presses"]),
+			"pos": pos, "vel": Vector2.ZERO, "flags": flags})
 
 
 ## Отставание прокси от владельца по общим часам: для каждого кадра хоста —
