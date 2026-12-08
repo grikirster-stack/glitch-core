@@ -287,6 +287,67 @@ def check_codes(camera):
     assert frame(False, 0) == {}
 
 
+def check_flows(camera):
+    def frame(flows, duration):
+        setup = {} if flows is None else {"flow": flows}
+        _, state = camera.play([{"setup": setup, "dur": duration}])
+        return state["film"]["flows"]
+
+    nodes = [{"id": "s", "kind": "start", "text": "начало", "at": [0, 0]},
+             {"id": "q", "kind": "if", "text": "равны?", "at": [0, 2]},
+             {"id": "cut", "kind": "op", "text": "отрежь\nменьшую", "at": [4, 2]},
+             {"id": "e", "kind": "end", "text": "конец", "at": [0, 4]}]
+    links = [["s", "q"], ["q", "e", "да"], ["q", "cut", "нет"], ["cut", "q"]]
+    chart = frame([{"id": "f", "at": [352, 27], "nodes": nodes, "links": links, "active": "q"}], 0.1)["f"]
+    assert chart["at"] == [352, 27] and chart["active"] == "q" and chart["shown"] == 4 and chart["panel"], chart
+    assert [(node["id"], node["kind"], node["at"]) for node in chart["nodes"]] == [
+        ("s", "start", [0, 0]), ("q", "if", [0, 2]), ("cut", "op", [4, 2]), ("e", "end", [0, 4])], chart
+    assert chart["nodes"][2]["text"] == "отрежь\nменьшую" and chart["done"] and not chart["moving"], chart
+    # Ромб выше прямоугольника в одну строку, блок в две строки — выше блока в одну.
+    high = {node["id"]: node["size"][1] for node in chart["nodes"]}
+    assert high["q"] > high["s"] == high["e"] and high["cut"] > high["s"], high
+    assert chart["rect"][0] < 352 * 16 < chart["rect"][2] and chart["rect"][1] < 27 * 16 < chart["rect"][3], chart
+    arrows = {(link["from"], link["to"]): link for link in chart["links"]}
+    # Стрелка вниз — прямая из нижней стороны в верхнюю; «нет» уходит из правого угла ромба по горизонтали.
+    down = arrows[("s", "q")]
+    assert (down["out"], down["in"]) == ("bottom", "top") and len(down["pts"]) == 2, down
+    assert down["pts"][0][0] == down["pts"][1][0] == 0 and 0 < down["pts"][0][1] < down["pts"][1][1] < 2, down
+    side = arrows[("q", "cut")]
+    assert side["text"] == "нет" and (side["out"], side["in"]) == ("right", "left"), side
+    assert [point[1] for point in side["pts"]] == [2, 2] and 0 < side["pts"][0][0] < side["pts"][1][0] < 4, side
+    # Обратная стрелка не ложится на прямую: обходит блоки сверху и входит в ромб сверху.
+    back = arrows[("cut", "q")]
+    assert (back["out"], back["in"]) == ("top", "top") and len(back["pts"]) == 4, back
+    assert back["pts"][0][0] == back["pts"][1][0] == 4 and back["pts"][2][0] == back["pts"][3][0] == 0, back
+    assert back["pts"][1][1] == back["pts"][2][1] < min(back["pts"][0][1], back["pts"][3][1]), back
+    # Огонёк шага: стоит на первом блоке, идёт по стрелке (блоки не горят), зажигает следующий блок.
+    chart = frame([{"id": "f", "walk": ["s", "q", "cut", "q", "e"], "speed": 2, "pause": 0.5}], 0.2)["f"]
+    assert chart["active"] == "s" and chart["step"] == 0 and not chart["moving"] and not chart["done"], chart
+    chart = frame(None, 0.5)["f"]
+    assert chart["moving"] and chart["active"] == "" and chart["step"] == 0, chart
+    assert chart["light"][0] == 0 and down["pts"][0][1] < chart["light"][1] < down["pts"][1][1], chart
+    chart = frame(None, 0.5)["f"]
+    assert chart["active"] == "q" and chart["step"] == 1 and not chart["moving"] and "light" not in chart, chart
+    chart = frame([{"id": "f", "speed": 40, "pause": 0}], 1.5)["f"]
+    assert chart["done"] and chart["active"] == "e" and chart["step"] == 4 and not chart["moving"], chart
+    # Явно названный блок отменяет прогулку; схема проявляется по порядку блоков.
+    chart = frame([{"id": "f", "active": "cut", "grow": 1.0}], 0.5)["f"]
+    assert chart["active"] == "cut" and chart["walk"] == [] and 1.5 <= chart["shown"] <= 2.5, chart
+    assert frame(None, 0.7)["f"]["shown"] == 4
+    # Свой размер блока, связь словарём с обходом через точки, схема без панели; вторая схема живёт сама.
+    loop = {"from": "b", "to": "a", "text": "ещё", "out": "left", "in": "left", "via": [[-3, 3], [-3, 0]]}
+    state = frame([{"id": "g", "at": [360, 27], "panel": False,
+                    "nodes": [{"id": "a", "kind": "io", "text": "ввод", "at": [0, 0], "size": [3, 1]},
+                              {"id": "b", "kind": "op", "text": "шаг", "at": [0, 3]}], "links": [loop]}], 0.1)
+    other = state["g"]
+    assert other["nodes"][0]["size"] == [48, 16] and not other["panel"] and "f" in state, state
+    route = other["links"][0]
+    assert (route["out"], route["in"], route["text"]) == ("left", "left", "ещё"), route
+    assert len(route["pts"]) == 4 and route["pts"][1] == [-3, 3] and route["pts"][2] == [-3, 0], route
+    assert set(frame([{"id": "f", "remove": True}], 0.1)) == {"g"}
+    assert frame(False, 0) == {}
+
+
 def check_cat_pen(camera):
     def frame(cat, duration):
         _, state = camera.play([{"setup": {"cat": cat}, "dur": duration}])
@@ -561,7 +622,9 @@ def check(godot, coop, port):
                                                     "lines": [{"id": "force", "kind": "arrow", "pts": [[1, 0], [1, 2]]}],
                                                     "sprite": [{"id": "lamp", "kind": "filament", "at": [3, 5], "heat": 1}],
                                                     "board": [{"id": "bits", "at": [3, 2], "cells": [["1", "0"]]}],
-                                                    "venn": [{"id": "sets", "at": [3, 2], "mode": "and"}]},
+                                                    "venn": [{"id": "sets", "at": [3, 2], "mode": "and"}],
+                                                    "flow": [{"id": "plan", "at": [3, 2], "active": "a",
+                                                              "nodes": [{"id": "a", "text": "шаг"}]}]},
                                          "dur": 0.1}])
             assert "client" in client["film"]["dots"]
             assert client["film"]["glow"]["wire"]["cells"] == [[1, 0, 1]]
@@ -569,6 +632,7 @@ def check(godot, coop, port):
             assert client["film"]["sprites"]["lamp"]["heat"] == 1
             assert client["film"]["boards"]["bits"]["cells"] == [["1", "0"]]
             assert client["film"]["venns"]["sets"]["regions"] == ["ab"]
+            assert client["film"]["flows"]["plan"]["active"] == "a"
             _, host = camera.play([{"dur": 0.1}])
             assert not host.get("film", {}).get("dots")
             assert not host.get("film", {}).get("glow")
@@ -576,6 +640,7 @@ def check(godot, coop, port):
             assert not host.get("film", {}).get("sprites")
             assert not host.get("film", {}).get("boards")
             assert not host.get("film", {}).get("venns")
+            assert not host.get("film", {}).get("flows")
             for sender, observer, y in [(camera, actors[1], 20), (actors[1], camera, 37)]:
                 bolt = {"from": [352, y], "to": [352, 38], "n": 3, "gap": 0.12, "flash": 0.4}
                 _, own = sender.play([{"setup": {"arc": bolt}, "dur": 0.45}])
@@ -623,6 +688,7 @@ def check(godot, coop, port):
             check_sprites(camera)
             check_boards(camera)
             check_codes(camera)
+            check_flows(camera)
             check_venns(camera)
             check_tags(camera)
             check_cat_pen(camera)
