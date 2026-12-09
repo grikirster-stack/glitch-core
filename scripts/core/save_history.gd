@@ -151,13 +151,21 @@ static func keep_dawn(slot: String, day: int) -> bool:
 	return true
 
 
-## Мир открывают из меню: запомнить, каким он лежал. Прежняя запись «вход» убирается. Если
-## такое же состояние в истории уже есть (вошли сразу после рассвета или после возврата),
-## новая не нужна. true — запись положена.
+## Мир открывают из меню: запомнить, каким он лежал. Запись «вход» одна на мир: прежняя
+## убирается. Если такое же состояние в истории уже есть (вошли сразу после рассвета или
+## вернулись к записи), новая не нужна; а если это сама запись «вход» — она и остаётся.
+## true — запись положена.
 static func keep_entry(slot: String, day: int) -> bool:
-	_drop_kind(slot, ENTRY)
 	var main: PackedByteArray = _slot_bytes(slot)
-	if main.is_empty() or has_state(slot, main):
+	if main.is_empty():
+		return false
+	for key in keys(slot):
+		if kind_of(key) == ENTRY:
+			var e: Dictionary = read(slot, key)
+			if bool(e["ok"]) and e["main"] == main:
+				return false
+	_drop_kind(slot, ENTRY)
+	if has_state(slot, main):
 		return false
 	return keep(slot, ENTRY, day)
 

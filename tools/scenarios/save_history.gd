@@ -213,6 +213,10 @@ func _entry() -> void:
 	_save_day(SLOT, 33)
 	ok("запись «вход» одна на мир: новая сменяет прежнюю", SaveHistory.keep_entry(SLOT, 33)
 			and _hist(SLOT).has("e33") and not _hist(SLOT).has("e32"), str(_hist(SLOT)))
+	var entry_time: int = int(SaveHistory.read(SLOT, "e33")["time"])
+	ok("вошли ещё раз с тем же состоянием (вернулись к записи «вход») — она остаётся как была",
+			not SaveHistory.keep_entry(SLOT, 33) and _hist(SLOT).has("e33")
+			and int(SaveHistory.read(SLOT, "e33")["time"]) == entry_time, str(_hist(SLOT)))
 	_save_day(SLOT, 34)
 	SaveHistory.keep_dawn(SLOT, 34)
 	ok("вошли сразу после рассвета — прежний «вход» убран, новый не нужен", not SaveHistory.keep_entry(SLOT, 34)

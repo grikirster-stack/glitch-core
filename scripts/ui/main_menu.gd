@@ -833,9 +833,12 @@ static func workshop_session(k: int, info: Dictionary) -> Dictionary:
 func open_workshop(k: int) -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
+	var info: Dictionary = workshop_info(k)
+	if not info.is_empty():   # какой мастерская была при входе — запись её истории (#749)
+		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
 	profile.save_to(profile_path)
 	Net.local_profile = profile.to_net()
-	Net.session = workshop_session(k, workshop_info(k))
+	Net.session = workshop_session(k, info)
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
@@ -1160,7 +1163,7 @@ func go_back() -> void:
 		"host", "browser", "ip":
 			show_screen("together")
 		"load":
-			show_screen("host" if load_for == LOAD_HOST else "free")
+			load_back()
 		"workshop":
 			show_screen("free")
 		_:
@@ -1986,9 +1989,23 @@ func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
 ##   «Создать игру»: сид формы — из файла (поле закрыто), после создания лобби
 ##     Net.session["load"] = слот (крюк MP-I) — при «Старт» хост грузит его
 ##     (Save.load_net); «Новый мир» — отказаться.
+## Под списком (#749): «Удалить» — мир со всеми его файлами, вторым нажатием; звёздочка —
+## избранный мир стоит первым; «Автосохранения» — тот же экран с записями истории
+## выбранного мира (SaveHistory: рассветы, «вход в игру», «до возврата»), «Загрузить»
+## там возвращает мир к записи. Строку, которая не читается, выбрать можно — чтобы удалить.
 
 const LOAD_SINGLE: String = "single"
 const LOAD_HOST: String = "host"
+## Третий вид экрана «load»: записи истории одного мира.
+const LOAD_COPIES: String = "copies"
+## Сколько секунд «Удалить» ждёт второго нажатия.
+const DELETE_CONFIRM: float = 5.0
+const T_DELETE: String = "Удалить"
+const T_DELETE_SURE: String = "Точно удалить?"
+const T_COPIES: String = "Автосохранения"
+const STAR_COLOR: Color = Color(1.0, 0.82, 0.3)
+## Цвет строки, которая не читается, — как у выключенной кнопки темы.
+const DIM_ROW_COLOR: Color = Color(0.45, 0.48, 0.55)
 ## Высота строки сохранения (две строки текста), px.
 const SAVE_ROW_H: float = 66.0
 ## Строк сохранений без прокрутки (четыре: пятую сменила строка «Принять файл» и «Отправить другу»).
@@ -2013,16 +2030,30 @@ var load_go_button: Button
 ## «Принять файл» кладёт такой файл новым сохранением (Save.export_bundle / import_bundle).
 var load_export_button: Button
 var load_import_button: Button
+## «Автосохранения», «Удалить» и звёздочка избранного (#749).
+var load_copies_button: Button
+var load_delete_button: Button
+var load_fav_button: Button
+var load_scroll: ScrollContainer
+## Мир, чьи записи истории на экране (Save.slot_info); {} — на экране миры.
+var copies_world: Dictionary = {}
+## Строка, у которой «Удалить» нажали один раз (−1 — ни у какой), и когда, мс.
+var delete_armed: int = -1
+var _delete_armed_at: int = 0
 
 
 func _build_load_screen() -> void:
 	var page: VBoxContainer = _net_page("Загрузить")
 	screens["load"] = page
 	load_title = page.get_child(0) as Label
+	# В заголовке записей истории стоит название мира: длинное не должно распирать страницу.
+	load_title.clip_text = true
+	load_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(NET_W, SAVE_ROWS_SHOWN * (SAVE_ROW_H + 6.0))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page.add_child(scroll)
+	load_scroll = scroll
 	load_list = VBoxContainer.new()
 	load_list.add_theme_constant_override("separation", 6)
 	load_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2035,12 +2066,32 @@ func _build_load_screen() -> void:
 	load_import_button.pressed.connect(import_file)
 	load_export_button = _button("Отправить другу")
 	load_export_button.pressed.connect(export_selected)
-	_buttons_row(page, [load_import_button, load_export_button])
+	load_delete_button = _button(T_DELETE)
+	load_delete_button.pressed.connect(delete_selected)
+	load_fav_button = _button("")
+	load_fav_button.custom_minimum_size = Vector2(BUTTON_H + 8.0, BUTTON_H)
+	load_fav_button.tooltip_text = "Избранное: мир со звёздочкой стоит в списке первым"
+	load_fav_button.pressed.connect(toggle_fav)
+	load_fav_button.draw.connect(func() -> void:
+			draw_star(load_fav_button, load_fav_button.size * 0.5, 13.0, selected_fav(), load_fav_button.disabled))
+	# Четыре кнопки в ряд шириной страницы: длинным подписям места больше, звёздочке — её
+	# квадрат. Третий ряд кнопок на телефоне не поместился бы (см. SAVE_ROWS_SHOWN).
+	var actions: HBoxContainer = HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	var shares: Array = [[load_import_button, 1.15], [load_export_button, 1.35], [load_delete_button, 1.0]]
+	for e in shares:
+		(e[0] as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		(e[0] as Button).size_flags_stretch_ratio = float(e[1])
+		actions.add_child(e[0])
+	actions.add_child(load_fav_button)
+	page.add_child(actions)
 	var back: Button = _button("Назад")
-	back.pressed.connect(func() -> void: show_screen("host" if load_for == LOAD_HOST else "free"))
+	back.pressed.connect(load_back)
+	load_copies_button = _button(T_COPIES)
+	load_copies_button.pressed.connect(show_copies)
 	load_go_button = _button("Загрузить")
 	load_go_button.pressed.connect(load_selected)
-	_buttons_row(page, [back, load_go_button])
+	_buttons_row(page, [back, load_copies_button, load_go_button])
 
 
 ## «Создать игру»: строка «Мир» — подпись и кнопка «Из сохранения…» / «Новый мир».
@@ -2077,20 +2128,48 @@ func _refresh_load_buttons() -> void:
 		host_load_button.disabled = not has_saves and host_load_slot == ""
 
 
-## Экран «load» для одиночной игры (LOAD_SINGLE) или формы хоста (LOAD_HOST).
+## Экран «load» для одиночной игры (LOAD_SINGLE) или формы хоста (LOAD_HOST): список миров.
 func show_load(mode: String) -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
 	load_for = mode
-	load_title.text = "Загрузить" if mode == LOAD_SINGLE else "Сохранение для сетевой игры"
-	load_go_button.text = "Загрузить" if mode == LOAD_SINGLE else "Выбрать"
+	copies_world = {}
 	refresh_saves()
 	show_screen("load")
 
 
-## Перечитать сохранения и построить строки; выбрана первая читаемая.
+## «Автосохранения»: на том же экране — записи истории выбранного мира (SaveHistory).
+func show_copies() -> void:
+	if load_for != LOAD_SINGLE or not row_loadable(selected_save):
+		return
+	var world: Dictionary = saves[selected_save]
+	if SaveHistory.count(String(world["slot"])) == 0:
+		return
+	copies_world = world
+	load_for = LOAD_COPIES
+	refresh_saves()
+	_fit_menu()
+
+
+## «Назад» экрана «load»: из записей истории — к мирам (тот же мир выбран), иначе — на экран,
+## с которого пришли.
+func load_back() -> void:
+	if load_for != LOAD_COPIES:
+		show_screen("host" if load_for == LOAD_HOST else "free")
+		return
+	var slot: String = String(copies_world.get("slot", ""))
+	load_for = LOAD_SINGLE
+	copies_world = {}
+	refresh_saves()
+	select_slot(slot)
+	_fit_menu()
+
+
+## Перечитать список и построить строки: миры (Save.list_saves) или записи истории мира
+## copies_world. Выбрана первая строка, которую можно загрузить.
 func refresh_saves() -> void:
-	saves = Save.list_saves()
+	var copies: bool = load_for == LOAD_COPIES
+	saves = SaveHistory.list(String(copies_world.get("slot", ""))) if copies else Save.list_saves()
 	for b in save_buttons:
 		b.queue_free()
 	save_buttons.clear()
@@ -2107,7 +2186,14 @@ func refresh_saves() -> void:
 		b.button_group = group
 		# Мастерская — только одиночная: в сетевую игру её сохранение не берут.
 		var usable: bool = bool(info["ok"]) and not (load_for == LOAD_HOST and bool(info.get("creative", false)))
-		b.disabled = not usable
+		# Строку, которая не читается, выбрать можно — иначе её не удалить. Загрузить её
+		# нельзя, и выглядит она тускло, как выключенная.
+		b.disabled = bool(info["ok"]) and not usable
+		if not bool(info["ok"]):
+			for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+				b.add_theme_color_override(c, DIM_ROW_COLOR)
+		if bool(info.get("fav", false)):
+			b.draw.connect(func() -> void: draw_star(b, Vector2(b.size.x - 28.0, b.size.y * 0.5), 10.0, true, false))
 		b.pressed.connect(select_save.bind(i))
 		load_list.add_child(b)
 		save_buttons.append(b)
@@ -2115,47 +2201,213 @@ func refresh_saves() -> void:
 			selected_save = i
 	if selected_save >= 0:
 		save_buttons[selected_save].set_pressed_no_signal(true)
-	_refresh_load_buttons()
-	load_go_button.disabled = selected_save < 0
-	load_export_button.disabled = selected_save < 0
-	if saves.is_empty():
-		load_hint_label.text = "Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл»."
-	elif selected_save < 0:
-		load_hint_label.text = "Ни одно сохранение не читается."
+	if copies:
+		var named: String = String(copies_world.get("title", ""))
+		load_title.text = "%s «%s»" % [T_COPIES, named] if named != "" else T_COPIES
 	else:
-		load_hint_label.text = "Тап по строке — выбрать. «Отправить другу» — файл этого мира."
+		load_title.text = "Загрузить" if load_for == LOAD_SINGLE else "Сохранение для сетевой игры"
+	load_go_button.text = "Выбрать" if load_for == LOAD_HOST else "Загрузить"
+	_disarm_delete()
+	_refresh_load_buttons()
+	_refresh_load_actions()
+	load_hint_label.text = row_hint()
+
+
+## Подсказка под списком: что делать с выбранной строкой.
+func row_hint() -> String:
+	if load_for == LOAD_COPIES:
+		return "«Загрузить» вернёт мир к выбранной записи. Нынешний останется строкой «До возврата»."
+	if saves.is_empty():
+		return "Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл»."
+	if selected_save < 0:
+		return "Ни одно сохранение не читается. Выбери строку — её можно удалить."
+	if not row_loadable(selected_save):
+		return "Этот файл не читается: его можно только удалить."
+	if load_for == LOAD_SINGLE and not load_copies_button.disabled:
+		return "Тап по строке — выбрать. «Автосохранения» — вернуть мир к прошлому рассвету."
+	return "Тап по строке — выбрать. «Отправить другу» — файл этого мира."
+
+
+## Строку i можно загрузить (выбрать для хоста, отправить другу): она есть, читается и не
+## закрыта для этого экрана.
+func row_loadable(i: int) -> bool:
+	return i >= 0 and i < saves.size() and bool(saves[i]["ok"]) and not save_buttons[i].disabled
+
+
+## Кнопки под списком: что можно сделать с выбранной строкой.
+func _refresh_load_actions() -> void:
+	var copies: bool = load_for == LOAD_COPIES
+	var picked: bool = selected_save >= 0 and selected_save < saves.size()
+	var loadable: bool = row_loadable(selected_save)
+	load_go_button.disabled = not loadable
+	load_export_button.disabled = not loadable
+	load_delete_button.disabled = not picked
+	load_import_button.visible = not copies
+	load_fav_button.visible = not copies
+	load_fav_button.disabled = not picked
+	load_fav_button.queue_redraw()
+	load_copies_button.visible = load_for == LOAD_SINGLE
+	var n: int = SaveHistory.count(String(saves[selected_save]["slot"])) if loadable and load_for == LOAD_SINGLE else 0
+	load_copies_button.disabled = n == 0
+	load_copies_button.text = "%s (%d)" % [T_COPIES, n] if n > 0 else T_COPIES
+	load_copies_button.tooltip_text = "К какому рассвету вернуть этот мир" if n > 0 \
+			else "У этого мира автосохранений пока нет: первое ляжет на рассвете"
 
 
 func select_save(i: int) -> void:
-	if i < 0 or i >= saves.size() or not bool(saves[i]["ok"]) or save_buttons[i].disabled:
+	if i < 0 or i >= saves.size() or save_buttons[i].disabled:
 		return
 	selected_save = i
-	save_buttons[i].set_pressed_no_signal(true)
-	load_go_button.disabled = false
-	load_export_button.disabled = false
+	for k in save_buttons.size():
+		save_buttons[k].set_pressed_no_signal(k == i)
+	_disarm_delete()
+	_refresh_load_actions()
+	load_hint_label.text = row_hint()
+
+
+## Выбрать строку мира по слоту и показать её (после звёздочки, возврата из записей).
+func select_slot(slot: String) -> void:
+	for i in saves.size():
+		if String(saves[i]["slot"]) == slot and not bool(saves[i].get("copy", false)) and not save_buttons[i].disabled:
+			select_save(i)
+			var b: Button = save_buttons[i]
+			(func() -> void:
+				if is_instance_valid(b) and b.is_inside_tree() and is_instance_valid(load_scroll):
+					load_scroll.ensure_control_visible(b)).call_deferred()
+			return
 
 
 ## «Загрузить» / «Выбрать» внизу экрана.
 func load_selected() -> void:
-	if selected_save < 0 or selected_save >= saves.size():
+	if not row_loadable(selected_save):
 		return
 	var info: Dictionary = saves[selected_save]
 	if load_for == LOAD_HOST:
 		pick_host_load(info)
 		show_screen("host")
 		return
+	if load_for == LOAD_COPIES:
+		if restore_selected():
+			_start_from_save(Save.slot_info(String(info["slot"])))
+		return
 	_start_from_save(info)
+
+
+## Вернуть мир к выбранной записи истории (SaveHistory.restore). Игру не запускает — это
+## делает load_selected. false — не вышло, причина в подсказке.
+func restore_selected() -> bool:
+	if load_for != LOAD_COPIES or not row_loadable(selected_save):
+		return false
+	var info: Dictionary = saves[selected_save]
+	var res: Dictionary = SaveHistory.restore(String(info["slot"]), String(info["key"]))
+	if not bool(res["ok"]):
+		load_hint_label.text = "Вернуться к записи не вышло: %s." % String(res["error"])
+		return false
+	return true
 
 
 ## Одиночная игра из сохранения: «Загрузить» → «Загрузить» и «Продолжить» (#119).
 func _start_from_save(info: Dictionary) -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
+	# Каким мир был при входе — запись истории (SaveHistory): к ней возвращаются, когда за
+	# игру всё пошло не так. Сетевое сохранение в одиночной пишется в другой слот — ему незачем.
+	if not bool(info.get("net", false)):
+		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
 	profile.save_to(profile_path)
 	Net.local_profile = profile.to_net()
 	Net.session = load_session(info)
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+# ------------------------------------------------------------------ УДАЛЕНИЕ И ИЗБРАННОЕ (#749)
+
+## «Удалить»: первое нажатие спрашивает, второе — не позже чем через DELETE_CONFIRM секунд —
+## удаляет выбранный мир со всеми его файлами (Save.delete_world) или одну запись истории.
+func delete_selected() -> void:
+	if selected_save < 0 or selected_save >= saves.size():
+		return
+	var now: int = Time.get_ticks_msec()
+	if delete_armed != selected_save or float(now - _delete_armed_at) > DELETE_CONFIRM * 1000.0:
+		delete_armed = selected_save
+		_delete_armed_at = now
+		load_delete_button.text = T_DELETE_SURE
+		load_hint_label.text = delete_question(saves[selected_save])
+		get_tree().create_timer(DELETE_CONFIRM).timeout.connect(_delete_timeout.bind(now))
+		return
+	var info: Dictionary = saves[selected_save]
+	var slot: String = String(info["slot"])
+	_disarm_delete()
+	if load_for == LOAD_COPIES:
+		SaveHistory.remove(slot, String(info["key"]))
+		if SaveHistory.count(slot) == 0:
+			load_back()   # записей не осталось — назад к мирам
+		else:
+			refresh_saves()
+			load_hint_label.text = "Запись удалена."
+		return
+	Save.delete_world(slot)
+	if host_load_slot == slot:
+		clear_host_load()
+	refresh_saves()
+	refresh_continue()
+	if not saves.is_empty():
+		load_hint_label.text = "Мир удалён."
+
+
+## Вопрос перед удалением строки.
+static func delete_question(info: Dictionary) -> String:
+	if bool(info.get("copy", false)):
+		return "Запись «%s» удалится насовсем. Нажми ещё раз." % save_row_text(info).get_slice("\n", 0)
+	var title: String = String(info.get("title", ""))
+	var what: String = "Мир «%s»" % title if title != "" else "Мир от %s" % format_time(int(info.get("time", 0)))
+	return "%s удалится насовсем вместе с автосохранениями. Нажми ещё раз." % what
+
+
+func _disarm_delete() -> void:
+	delete_armed = -1
+	if load_delete_button != null:
+		load_delete_button.text = T_DELETE
+
+
+## Второго нажатия не дождались: кнопка снова «Удалить».
+func _delete_timeout(armed_at: int) -> void:
+	if delete_armed >= 0 and _delete_armed_at == armed_at:
+		_disarm_delete()
+
+
+## Звёздочка: выбранный мир — в избранное или из него. Избранные стоят в списке первыми.
+func toggle_fav() -> void:
+	if load_for == LOAD_COPIES or selected_save < 0 or selected_save >= saves.size():
+		return
+	var slot: String = String(saves[selected_save]["slot"])
+	var on: bool = not Save.is_fav(slot)
+	Save.set_fav(slot, on)
+	refresh_saves()
+	select_slot(slot)
+	load_hint_label.text = "Мир в избранном: он первый в списке." if on else "Звёздочка снята."
+
+
+## У выбранной строки стоит звёздочка.
+func selected_fav() -> bool:
+	return selected_save >= 0 and selected_save < saves.size() and bool(saves[selected_save].get("fav", false))
+
+
+## Звёздочка избранного — рисунком, а не знаком: в шрифте игры такого знака нет, и на
+## телефоне вместо него мог бы выйти пустой квадрат.
+static func draw_star(c: CanvasItem, center: Vector2, r: float, filled: bool, dim: bool) -> void:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for i in 10:
+		var a: float = -PI * 0.5 + float(i) * PI / 5.0
+		pts.append(center + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.42))
+	var col: Color = STAR_COLOR if filled else Color(0.78, 0.83, 0.92)
+	if dim:
+		col = DIM_ROW_COLOR
+	if filled:
+		c.draw_colored_polygon(pts, col)
+	pts.append(pts[0])
+	c.draw_polyline(pts, col, 2.0, true)
 
 
 ## «Создать игру» из сохранения: сид — из файла (поле закрыто), слот — в create_game.
@@ -2188,7 +2440,10 @@ static func load_session(info: Dictionary) -> Dictionary:
 
 
 ## Строка списка: название или тип и дата; сид, смена, игроки (битый файл — причина).
+## Запись истории мира (SaveHistory.list) — своя строка, copy_row_text.
 static func save_row_text(info: Dictionary) -> String:
+	if bool(info.get("copy", false)):
+		return copy_row_text(info)
 	var kind: String = "Одиночная"
 	if bool(info.get("net", false)):
 		kind = "Сетевая «%s»" % String(info["name"]) if String(info.get("name", "")) != "" else "Сетевая"
@@ -2204,6 +2459,24 @@ static func save_row_text(info: Dictionary) -> String:
 		var nicks: PackedStringArray = info.get("nicks", PackedStringArray())
 		who = "игроков %d: %s" % [int(info["players"]), ", ".join(nicks)]
 	return "%s\nсид %d · смена %d · %s" % [head, int(info["seed"]), int(info["day"]), who]
+
+
+## Строка записи истории: что это за запись, какой смены и когда записана; ниже — зачем она.
+static func copy_row_text(info: Dictionary) -> String:
+	var day: int = int(info.get("day", 0))
+	var when: String = format_time(int(info.get("time", 0)))
+	var head: String = "Рассвет смены %d · %s" % [day, when]
+	var note: String = "автосохранение"
+	match String(info.get("kind", "")):
+		SaveHistory.ENTRY:
+			head = "Вход в игру, смена %d · %s" % [day, when]
+			note = "каким мир был, когда в него вошли"
+		SaveHistory.UNDO:
+			head = "До возврата, смена %d · %s" % [day, when]
+			note = "что было в мире перед возвратом назад"
+	if not bool(info.get("ok", false)):
+		note = "не читается: %s" % String(info.get("error", ""))
+	return "%s\n%s" % [head, note]
 
 
 ## Время файла (unix, UTC) по местным часам: «дд.мм.гггг чч:мм».
@@ -2239,16 +2512,24 @@ static func downloads_dir() -> String:
 	return dir if dir != "" and DirAccess.dir_exists_absolute(dir) else OS.get_user_data_dir()
 
 
-## «Отправить другу»: выбранное сохранение — одним файлом.
+## «Отправить другу»: выбранное сохранение — одним файлом. Запись истории уходит как есть:
+## это тот же файл мира, друг примет её обычным «Принять файл».
 func export_selected() -> void:
-	if selected_save < 0 or selected_save >= saves.size():
+	if not row_loadable(selected_save):
 		return
-	var slot: String = String(saves[selected_save]["slot"])
-	var bytes: PackedByteArray = Save.export_bundle(slot)
+	var info: Dictionary = saves[selected_save]
+	var slot: String = String(info["slot"])
+	var bytes: PackedByteArray = PackedByteArray()
+	var file_name: String = ""
+	if bool(info.get("copy", false)):
+		bytes = FileAccess.get_file_as_bytes(SaveHistory.path_for(slot, String(info["key"])))
+		file_name = Save.bundle_file_name(slot, int(info.get("day", 0)))
+	else:
+		bytes = Save.export_bundle(slot)
+		file_name = Save.bundle_file_name(slot)
 	if bytes.is_empty():
-		load_hint_label.text = "Файл не собрать: %s." % Save.last_error
+		load_hint_label.text = "Файл не собрать: %s." % (Save.last_error if Save.last_error != "" else "записи нет")
 		return
-	var file_name: String = Save.bundle_file_name(slot)
 	if native_files():
 		var asked: int = DisplayServer.file_dialog_show("Куда положить файл мира", downloads_dir(), file_name, false,
 				DisplayServer.FILE_DIALOG_MODE_SAVE_FILE, bundle_filters(),
@@ -2312,6 +2593,7 @@ func import_bytes(bytes: PackedByteArray, fallback_title: String = "") -> bool:
 	for i in saves.size():
 		if String(saves[i]["slot"]) == String(res["slot"]):
 			select_save(i)
+	refresh_continue()   # принятый мир — самый свежий: «Продолжить» на главном экране теперь про него
 	load_hint_label.text = "Мир «%s» принят: он в списке. «Загрузить» — играть в нём." % String(res["title"])
 	return true
 
