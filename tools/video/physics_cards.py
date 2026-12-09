@@ -318,7 +318,10 @@ def summary_frame(t, seconds, bg=None, rows=(), head="ЗАПОМНИ"):
         d.rounded_rectangle((box[0] - 28, box[1] - 14, box[2] + 28, box[3] + 14), radius=16, fill=YELLOW + (255,),
                             outline=INK + (255,), width=6)
         d.text((W / 2, hy), head, font=f, fill=INK + (255,), anchor="mm")
-    ys = [H * k for k in ((0.36, 0.50, 0.64) if PORTRAIT else (0.303, 0.572, 0.82))]
+    if len(rows) > 3:       # четыре строки стоят плотнее: раньше четвёртая в кадр не попадала (E11)
+        ys = [H * k for k in ((0.33, 0.45, 0.57, 0.69) if PORTRAIT else (0.27, 0.45, 0.63, 0.81))]
+    else:
+        ys = [H * k for k in ((0.36, 0.50, 0.64) if PORTRAIT else (0.303, 0.572, 0.82))]
     icon_x, text_x = (120, 236) if PORTRAIT else (170, 330)
     for (t0, kind, text, sub, sub_t, color), y in zip(rows, ys):
         u = (t - t0) / 0.5
@@ -460,8 +463,10 @@ def _flame(d, x, y, color, t, s=1.0):
     d.rectangle((x - 9 * s, y + 4 * s, x + 9 * s, y + 24 * s), fill=light + (255,))
 
 
-def bars_frame(t, seconds, title="", rows=(), unit="с", champion="ЧЕМПИОН!"):
-    """Полоски растут с одной скоростью, как горело топливо: короткая останавливается раньше."""
+def bars_frame(t, seconds, title="", rows=(), unit="с", champion="ЧЕМПИОН!", notes=()):
+    """Полоски растут с одной скоростью, как горело топливо: короткая останавливается раньше.
+    notes — [(секунда, строка)]: подпись под полосками сменяется по словам рассказа. Без неё готовая таблица
+    стоит в кадре без движения до конца реплики."""
     img = Image.new("RGB", (LW, LH))
     d = ImageDraw.Draw(img)
     for y in range(LH):
@@ -503,6 +508,15 @@ def bars_frame(t, seconds, title="", rows=(), unit="с", champion="ЧЕМПИО�
                 d.rounded_rectangle((box[0] - 22, box[1] - 10, box[2] + 22, box[3] + 10), radius=14, fill=YELLOW + (255,),
                                     outline=INK + (255,), width=6)
                 d.text((cx, cy), champion, font=f, fill=INK + (255,), anchor="mm")
+    line = None
+    for when, text in notes:
+        if t >= when:
+            line = (when, text)
+    if line:
+        u = (t - line[0]) / 0.3
+        size = fit(line[1], 56 if PORTRAIT else 46, W - 120)
+        outlined(d, (W / 2, H * (0.80 if PORTRAIT else 0.94) + (1 - clamp(u)) * 18), line[1], size * ease_back(u),
+                 YELLOW, 7, alpha=int(255 * clamp(u * 2.2)))
     return img
 
 
@@ -578,7 +592,7 @@ def render(kind, out_dir, seconds, **params):
     elif kind == "space":
         events = space_events()
     elif kind == "bars":
-        events = bars_events(params["rows"])
+        events = bars_events(params["rows"]) + [(when, "pop", 0) for when, _ in params.get("notes", ())]
     elif kind == "states":
         events = [(0.1, "pop", 0)] + [(when * seconds, "blip", 587.33 + 196 * i) for i, (_, _, when) in enumerate(params["panels"])]
     else:
