@@ -126,6 +126,33 @@ def at_phrase(S, key, phrase, shift=0.0):
     return max(0.0, S.dur[key] * text.index(phrase) / len(text) + shift)
 
 
+def notes(S, key, rows, gap=0.3):
+    """Заметки в облачке Тима под репликой key — шаги для mid у S.say: под долгим рассказом кадр не стоит.
+    rows — (когда, текст[, setup]): когда — секунда реплики или её слово; текст — что в облачке ("" — убрать,
+    None — не трогать); setup — что ещё поставить в кадр в тот же миг (шаг табло, подпись, подсветку).
+    Перед новым облачком прежнее на треть секунды исчезает: смена текста на месте в кадре почти не видна.
+    К концу реплики облачко уходит."""
+    hush = {"who": TIM, "text": " ", "t": 0.03}
+    steps, shown = [], False
+    for row in rows:
+        second = row[0] if isinstance(row[0], (int, float)) else at_phrase(S, key, row[0], -0.2)
+        text = row[1]
+        setup = dict(row[2]) if len(row) > 2 else {}
+        if text:
+            if shown:
+                steps.append((max(0.0, second - gap), {"say": hush}, 0))
+            setup["say"] = {"who": TIM, "text": text, "t": 6.0}
+            shown = True
+        elif text is not None and shown:
+            setup["say"] = hush
+            shown = False
+        if setup:
+            steps.append((second, setup, 0))
+    if shown:
+        steps.append((max(0.0, S.dur[key] - 0.1), {"say": hush}, 0))
+    return steps
+
+
 # ------------------------------------------------------------------ I10. ВЫСКАЗЫВАНИЕ
 class I10:
     """Что может быть правдой или ложью. Всё в кадре — настоящая механика: датчик пропускает луч огонька днём
@@ -3905,6 +3932,14 @@ class I17:
         "n05": ("n", "Запомни. Алгоритм — это точный план из шагов: от того, что есть, к тому, что нужно. "
                      "Поменяешь шаги местами — получишь другой результат."),
     }
+    BEATS = {      # длинные реплики котиков идут по частям, чтобы кадр под ними не стоял; здесь — свои границы
+        "k01": ["нажал кнопку", "вошёл"],
+        "t03": ["Шаг второй", "сразу за"],
+        "t04": ["Она открыта"],
+        # под рассказом — заметки котиков: (слова реплики или секунда, текст облачка[, кто — "k", по умолчанию Тим])
+        "n01": [(0.4, "огонёк — носиком к двери!", "k")],
+        "n03": [(0.6, "точный план — это алгоритм"), ("к тому, что нужно", "от «есть» к «нужно» — по шагам")],
+    }
     CUT = [("старт", 0, "план", 0, {"hold": 2.5}), ("план", 0, "конец", 0, {"fade_out": 1.5})]
     CHAPTERS = [("старт", "Хочу автодверь"), ("план", "Точный план по шагам"), ("проверка", "Поменяли шаги местами"),
                 ("вывод", "Что запомнить")]
@@ -4009,15 +4044,27 @@ class I17:
                 S.note("постройку убрал режиссёр", list(cell))
                 tim.act([{"setup": {"unbuild": [list(cell)]}, "dur": 0}, {"wait": 0.1}])
 
-        def during(key, action, pause, lead=0.0, setup=None):
+        def during(key, action, pause, lead=0.0, setup=None, early=None):
             """Реплика звучит, а действие идёт в это время: через lead секунд — шаг табло setup и действие,
-            после него — остаток реплики и пауза."""
+            после него — остаток реплики и пауза. early — (секунда, setup): что поставить в кадр раньше действия.
+            Действие стоит ближе к концу реплики, шаг табло — раньше: так кадр под репликой не стоит."""
             begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
-            if lead > 0.0 or setup:
-                tim.act([{"wait": max(0.05, lead)}] + ([{"setup": setup, "dur": 0}] if setup else []))
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            if early:
+                until(early[0])
+                tim.act([{"setup": early[1], "dur": 0}])
+            if lead > 0.0:
+                until(lead)
+            if setup:
+                tim.act([{"setup": setup, "dur": 0}])
             action()
-            now = tim.act([{"wait": 0.05}])["end_frame"]
-            tim.act([{"wait": max(0.2, S.dur[key] + pause - (now - begin) / 30.0)}])
+            until(S.dur[key] + pause)
 
         def step(row):
             """Шаг плана на табло: строка подсвечена, выполненные — зелёные."""
@@ -4038,16 +4085,25 @@ class I17:
         tim.act([{"setup": {"npc_hide": near}}])
         EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.act([{"face": -1}]))
         PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=cls.ZOOM, smooth=0)
-        ack = tim.act([{"setup": {"tags": [{"at": [CHEST, 42.75], "text": "кладовая", "color": C_NOTE}]}, "dur": 0},
-                       {"wait": 1.0}])
+        room = {"at": [CHEST, 42.75], "text": "кладовая", "color": C_NOTE}
+        ack = tim.act([{"setup": {"tags": [room]}, "dur": 0}, {"wait": 1.0}])
         S.mark(tim, "старт", ack)
 
         # 1. Как попало: кнопка, рядом огонёк носиком вверх — дверь не открывается. Кнопка встаёт первой:
         # новый огонёк смотрит вправо, и без кнопки на пути его луч на миг открыл бы дверь.
-        S.say(tim, "k01", pause=0.3)
-        S.say(tim, "t01", pause=0.2)
+        # Под длинной репликой Кира кадр не стоит: на словах «нажал кнопку» он подходит к двери, о которой
+        # мечтает, а на слове «вошёл» возвращается к Тиму.
+        during("k01", lambda: kir.soft([{"goto": [DOOR - 1, G], "max": 4}, {"face": 1}, {"wait": 2.1},
+                                        {"goto": [cls.KIR_X, G], "max": 4}, {"face": -1}]), 0.3,
+               lead=at_phrase(S, "k01", "нажал кнопку", -0.2))
+        # Под длинной репликой Тима кадр не стоит: под полом встаёт ярлык с тем, что есть у него в рюкзаке,
+        # а на словах «говори» Кир оглядывается на дверь.
+        have = {"tags": [room, {"at": [cls.TIM_X + 0.5, 43.3], "items": [ember, button]}]}
+        during("t01", lambda: kir.soft([{"face": 1}, {"wait": 0.5}, {"face": -1}]), 0.2,
+               lead=at_phrase(S, "t01", "Говори", -0.2), early=(0.6, have))
 
         def careless():
+            tim.act([{"setup": {"tags": [room]}, "dur": 0}])
             put(second, button)
             put(first, ember, aim=3)
 
@@ -4060,6 +4116,12 @@ class I17:
         S.note("как попало: кнопка нажата, дверь открылась", opened)
         if opened:
             raise RuntimeError("огонёк светит вверх, а дверь открылась")
+        # Кнопка отпускается сама через две секунды; под конец реплики Кир жмёт её ещё раз.
+        now = tim.act([{"wait": 0.05}])["end_frame"]
+        again = max(2.9, at_phrase(S, "k03", "а не работает", -0.2)) - (now - begin) / 30.0
+        if again > 0.03:
+            tim.act([{"wait": again}])
+        kir.soft([{"use": list(second), "key": 69}])
         now = tim.act([{"wait": 0.05}])["end_frame"]
         tim.act([{"wait": max(0.2, S.dur["k03"] - (now - begin) / 30.0)}])
         ack = tim.act([{"wait": 0.05}])
@@ -4076,23 +4138,31 @@ class I17:
         S.say(tim, "t02", pause=0.2, mid=[(at_phrase(S, "t02", "Нужен", -0.3), plan, 0)])
         take(second)
         take(first)
-        during("n01", lambda: put(first, ember, aim=0), 0.2, setup=step(0))
+        during("n01", lambda: put(first, ember, aim=0), 0.2, lead=at_phrase(S, "n01", "носиком", -0.3),
+               early=(0.0, step(0)))
         opened = wait_door(True, 1.5)
         S.note("шаг первый: огонёк светит в дверь, она открылась", opened)
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "луч", ack)                  # кадр превью — через 0,6 с: луч в двери, она открыта
         tim.act([{"wait": 0.8}])
         S.say(tim, "k04", pause=0.2)
-        during("t03", lambda: put(second, button), 0.2, lead=at_phrase(S, "t03", "Шаг второй"), setup=step(1))
+        during("t03", lambda: put(second, button), 0.2, lead=at_phrase(S, "t03", "кнопка", -0.2),
+               early=(at_phrase(S, "t03", "Шаг второй", -0.1), step(1)))
         closed = wait_door(False, 2.0)
         S.note("шаг второй: кнопка на луче, дверь закрылась", closed)
         tim.act([{"setup": step(2), "dur": 0}])
-        S.say(tim, "n02", pause=0.1)
+        # Кир жмёт кнопку и входит, пока рассказчица говорит: «нажми кнопку — и входи».
+        begin = S.say(tim, "n02", pause=0.0, block=False)["start_frame"]
+        tim.act([{"wait": at_phrase(S, "n02", "нажми", -0.2)}])
         box = {}
         EP.both(lambda: box.update(opened=wait_door(True, 1.5)),
                 lambda: kir.soft([{"use": list(second), "key": 69}, {"goto": [ROOM, G], "max": 5}, {"face": -1}]))
         closed_after = wait_door(False, 4.0)
         inside = kir.status()["player"]["pos"][0] / 16.0 > DOOR + 1.0
+        now = tim.act([{"wait": 0.05}])["end_frame"]
+        rest = S.dur["n02"] + 0.1 - (now - begin) / 30.0
+        if rest > 0.03:
+            tim.act([{"wait": rest}])
         S.note("шаг третий: дверь открылась", box.get("opened"), "закрылась сама", closed_after, "Кир в кладовой", inside)
         if not (opened and closed and box.get("opened") and closed_after and inside):
             raise RuntimeError("план из трёх шагов не сработал как надо")
@@ -4101,9 +4171,19 @@ class I17:
         named = {"board": [{"id": "p", "title": "алгоритм: автодверь"}]}
         # Строка «что есть, шаги, что нужно» стоит по центру над планом: три клетки по 44 px — 8,25 клетки мира.
         formula = {"board": [{"id": "w", "at": [bx - 1.08, by - 1.75], "cell": [44, 11], "grow": 0.3,
-                              "cells": [["что есть", "шаги", "что нужно"]], "mark": [[0, 1]]}]}
+                              "cells": [["что есть", "шаги", "что нужно"]], "mark": [[0, 0]]}]}
+
+        def shine(column, row=None):
+            """Клетка строки «что есть — шаги — что нужно» в рамке; row — какой шаг плана подсвечен."""
+            boards = [{"id": "w", "mark": [[0, column]]}]
+            return {"board": boards + ([{"id": "p", "row": row}] if row is not None else [])}
+
+        paced = at_phrase(S, "n03", "шаг за шагом", -0.2)
         S.say(tim, "n03", pause=0.4, mid=[(at_phrase(S, "n03", "называют алгоритмом"), named, 0),
-                                          (at_phrase(S, "n03", "от того"), formula, 0)])
+                                          (at_phrase(S, "n03", "от того"), formula, 0),
+                                          (at_phrase(S, "n03", "к тому", -0.1), shine(2), 0),
+                                          (paced, shine(1, 0), 0), (paced + 0.45, shine(1, 1), 0),
+                                          (paced + 0.9, shine(1, 2), 0)])
 
         # 3. Проверка: те же шаги в другом порядке — сначала кнопка, потом огонёк.
         ack = tim.act([{"wait": 0.05}])
@@ -4111,22 +4191,35 @@ class I17:
         swapped = {"board": [{"id": "w", "remove": True},
                              {"id": "p", "title": "те же шаги, другой порядок", "row": None, "ink": [],
                               "set": [[0, 0, "кнопка"], [1, 0, "огонёк — к двери"]], "mark": [[0, 0], [1, 0]]}]}
-        S.say(tim, "n04", pause=0.8, mid=[(at_phrase(S, "n04", "сначала кнопка"), swapped, 0)])
+        S.say(tim, "n04", pause=0.8, mid=notes(S, "n04", [
+            (0.4, "проверим себя!"),
+            ("если поменять", "а если поменять шаги?"),
+            ("сначала кнопка", None, swapped),
+            ("потом огонёк", "что теперь будет?")]))
         take(second)
         take(first)
         put(first, button)
         put(second, ember, aim=0)
         always = wait_door(True, 1.5)
-        S.say(tim, "t04", pause=0.3)
-        kir.soft([{"goto": [cls.KIR_X, G], "max": 6}, {"face": -1}])
+        during("t04", lambda: kir.soft([{"goto": [cls.KIR_X, G], "max": 6}, {"face": -1}]), 0.3,
+               lead=at_phrase(S, "t04", "Она открыта", -0.3))
         still = wait_door(True, 0.3)
         S.note("другой порядок: дверь открыта без кнопки", always, "и не закрылась", still)
         if not (always and still):
             raise RuntimeError("огонёк за кнопкой светит в дверь, а она закрыта")
-        S.say(tim, "k06", pause=0.4)
+        def glow(cells):
+            return {"id": "x", "cells": [list(cell) for cell in cells], "t": 0.5, "to": 0.9, "sec": 0.3, "pulse": True}
+
+        same = at_phrase(S, "k06", "Шаги те же", -0.2)
+        S.say(tim, "k06", pause=0.4, mid=[
+            (0.4, {"glow": [glow([first])]}, 0),
+            (same, {"board": [{"id": "p", "row": 0}]}, 0),
+            (same + 0.5, {"board": [{"id": "p", "row": 1}]}, 0),
+            (at_phrase(S, "k06", "а вышло", -0.1),
+             {"board": [{"id": "p", "row": None}], "glow": [glow([(DOOR, G - 1), (DOOR, G)])]}, 0)])
 
         # 4. Вывод.
-        ack = tim.act([{"wait": 0.05}])
+        ack = tim.act([{"setup": {"glow": False}, "dur": 0}, {"wait": 0.05}])
         S.mark(tim, "вывод", ack)
         S.say(tim, "n05", pause=1.2)
         ack = tim.act([{"wait": 0.3}])
@@ -4154,7 +4247,7 @@ class I20:
     F0 = 361                             # столбец блока с двойкой; девять блоков — до столбца 369
     KIR_X, TIM_X = F0 - 1, F0 + 9        # Кир начинает слева и идёт по ряду к Тиму
     SIGNS = (362.3, 33.6)                # приметы алгоритма — выше облачков
-    HUNDRED = (361.75, 33.3)             # стена до ста: сто клеток по центру кадра
+    HUNDRED = (361.75, 32.3)             # стена до ста: сто клеток по центру кадра, целиком выше облачков
     PRIMES = [2, 3, 5, 7]
     MUSIC = "snow"
     LINES = {      # реплики котиков — не длиннее 70 знаков
@@ -4177,6 +4270,7 @@ class I20:
         "n05": ("n", "Запомни. Совет оставляет выбор, а алгоритм — нет: шаги понятны, выполняются одинаково "
                      "и обязательно кончаются."),
     }
+    BEATS = {}     # длинные реплики котиков идут по частям, чтобы кадр под ними не стоял
     CUT = [("старт", 0, "шаги", 0, {"hold": 2.5}), ("шаги", 0, "конец", 0, {"fade_out": 1.5})]
     CHAPTERS = [("старт", "Совет: убери лишние"), ("шаги", "Алгоритм: каждое второе, каждое третье"),
                 ("пятёрка", "Работа кончилась сама"), ("приметы", "Пять примет алгоритма"), ("вывод", "Что запомнить")]
@@ -4236,7 +4330,8 @@ class I20:
         F0 = cls.F0
         snow, air = T["SNOW"], T["AIR"]
         columns = list(range(F0, F0 + 9))
-        state = {"rule": "", "tint": {}}
+        gold, red, ask = "#FFD86E", C_FALSE, "#8CEBFF"
+        state = {"rule": "", "tint": {}, "left": list(range(2, 11))}
 
         def number(x):
             return x - F0 + 2
@@ -4244,17 +4339,25 @@ class I20:
         def column(n):
             return F0 + n - 2
 
+        def look(left, rule, tint, extra=()):
+            """Подписи чисел left под блоками (tint — цвета) и подпись правила под полом."""
+            tags = [{"at": [column(n) + 0.5, G + 0.72], "text": str(n), "color": tint.get(n, "#FFFFFF")} for n in left]
+            if rule:
+                tags.append({"at": [F0 + 4.5, 42.75], "text": rule, "color": gold})
+            return {"tags": tags + list(extra)}
+
         def sync():
             """Подписи чисел — по карте тайлов: блок выбит — подписи нет. Возвращает числа, что ещё в ряду."""
             ack = tim.act([{"setup": {"probe": [F0, G, F0 + 8, G]}, "dur": 0}])
             rows = (ack.get("probe") or {}).get("rows") or []
-            left = [x for x in columns if rows and int(rows[0][x - F0]) == snow]
-            tags = [{"at": [x + 0.5, G + 0.72], "text": str(number(x)),
-                     "color": state["tint"].get(number(x), "#FFFFFF")} for x in left]
-            if state["rule"]:
-                tags.append({"at": [F0 + 4.5, 42.75], "text": state["rule"], "color": "#FFD86E"})
-            tim.act([{"setup": {"tags": tags}, "dur": 0}])
-            return [number(x) for x in left]
+            left = [number(x) for x in columns if rows and int(rows[0][x - F0]) == snow]
+            tim.act([{"setup": look(left, state["rule"], state["tint"]), "dur": 0}])
+            return left
+
+        def phase(rule, tint):
+            """Новое правило под полом и новые цвета чисел: запомнить для sync и вернуть подписи для кадра."""
+            state.update(rule=rule, tint=dict(tint))
+            return look(state["left"], rule, tint)
 
         def knock(n, from_top):
             """Кир выбивает блок с числом n: встаёт на него и копает под собой или копает соседний блок сбоку.
@@ -4286,22 +4389,33 @@ class I20:
         S.mark(tim, "старт", ack)
 
         # 1. Совет: «убери лишние» — непонятно, какие.
-        S.say(tim, "t01", pause=0.3)
-        S.say(tim, "k01", pause=0.3)
-        S.say(tim, "n01", pause=0.4)
+        every = state["left"]
+        S.say(tim, "t01", pause=0.3, mid=[
+            (at_phrase(S, "t01", "особенные числа", -0.2), look(every, "", {n: gold for n in every}), 0),
+            (at_phrase(S, "t01", "Убери лишние", -0.2), phase("совет: убери лишние", {}), 0)])
+        S.say(tim, "k01", pause=0.3, mid=[
+            (at_phrase(S, "k01", "Это просто совет", -0.2), phase("совет: а какие — лишние?", {}), 0),
+            (at_phrase(S, "k01", "я не знаю", -0.2), phase("совет: а какие — лишние?", {n: ask for n in every}), 0)])
+        S.say(tim, "n01", pause=0.4, mid=notes(S, "n01", [
+            (0.4, "совет: решай сам…", phase("совет: убери лишние", {})),
+            ("Алгоритм — нет", "алгоритм: выбора нет", phase("алгоритм: по шагам", {})),
+            ("каждый шаг понятен", "каждый шаг понятен…"),
+            ("выполняется одинаково", "…и у всех выходит одинаково")]))
 
         # 2. Алгоритм. Шаг первый: каждое второе после двойки. Кир идёт по блокам слева направо.
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "шаги", ack)
-        state["rule"] = "шаг 1: каждое второе"
-        state["tint"] = {2: "#FFD86E"}
-        sync()
-        S.say(tim, "t02", pause=0.2)
+        rule = "шаг 1: каждое второе"
+        tim.act([{"setup": phase(rule, {}), "dur": 0}])
+        S.say(tim, "t02", pause=0.2, mid=[
+            (at_phrase(S, "t02", "двойку оставь", -0.2), phase(rule, {2: gold}), 0),
+            (at_phrase(S, "t02", "каждое второе", -0.2), phase(rule, {2: gold, 4: red, 6: red, 8: red, 10: red}), 0)])
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "долой", ack)
         begin = S.say(tim, "k02", pause=0.0, block=False)["start_frame"]
         for n in (4, 6, 8, 10):
             left = knock(n, True)
+        state["left"] = left
         S.note("после шага 1 в ряду", left)
         now = tim.act([{"wait": 0.05}])["end_frame"]
         tim.act([{"wait": max(0.2, S.dur["k02"] + 0.2 - (now - begin) / 30.0)}])
@@ -4312,13 +4426,15 @@ class I20:
         tim.act([{"wait": 1.2}])
 
         # Шаг второй: каждое третье после тройки. Шестёрки уже нет, остаётся девятка — она сбоку от Кира.
-        state["rule"] = "шаг 2: каждое третье"
-        state["tint"] = {2: "#FFD86E", 3: "#FFD86E"}
-        sync()
-        S.say(tim, "t03", pause=0.2)
+        rule = "шаг 2: каждое третье"
+        tim.act([{"setup": phase(rule, {2: gold}), "dur": 0}])
+        S.say(tim, "t03", pause=0.2, mid=[
+            (at_phrase(S, "t03", "тройку оставь", -0.2), phase(rule, {2: gold, 3: gold}), 0),
+            (at_phrase(S, "t03", "каждое третье", -0.2), phase(rule, {2: gold, 3: gold, 9: red}), 0)])
         begin = S.say(tim, "k03", pause=0.0, block=False)["start_frame"]
         tim.act([{"wait": at_phrase(S, "k03", "Остаётся")}])
         left = knock(9, False)
+        state["left"] = left
         now = tim.act([{"wait": 0.05}])["end_frame"]
         tim.act([{"wait": max(0.2, S.dur["k03"] + 0.3 - (now - begin) / 30.0)}])
         S.note("после шага 2 в ряду", left)
@@ -4328,18 +4444,28 @@ class I20:
         # Пятёрка: выбивать нечего — работа кончилась.
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "пятёрка", ack)
-        state["rule"] = "шаг 3: каждое пятое"
-        state["tint"] = {2: "#FFD86E", 3: "#FFD86E", 5: "#FFD86E"}
-        sync()
-        S.say(tim, "n02", pause=0.8)
-        S.say(tim, "k04", pause=0.3)
+        rule = "шаг 3: каждое пятое"
+        tim.act([{"setup": phase(rule, {2: gold, 3: gold}), "dur": 0}])
+        S.say(tim, "n02", pause=0.8, mid=notes(S, "n02", [
+            ("следующая — пятёрка", None, phase(rule, {2: gold, 3: gold, 5: gold})),
+            ("Какое число", "каждое пятое после пяти — это…")]))
+        ghost = [{"at": [column(10) + 0.5, G + 0.72], "text": "10", "color": "#8A8F9A"}]
+        S.say(tim, "k04", pause=0.3, mid=[
+            (at_phrase(S, "k04", "Её уже выбили", -0.2), look(left, rule, state["tint"], ghost), 0),
+            (at_phrase(S, "k04", "Больше убирать", -0.2), phase("работа кончилась!", state["tint"]), 0)])
         state["rule"] = "простые числа"
         state["tint"] = {n: C_TRUE for n in cls.PRIMES}
         sync()
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "простые", ack)              # кадр превью — через 0,8 с: простые числа зелёные, облачка нет
         tim.act([{"wait": 1.2}])
-        S.say(tim, "n03", pause=0.4)
+        kept = {"glow": [{"id": "x", "cells": [[column(n), G] for n in cls.PRIMES], "t": 0.5, "to": 0.9, "sec": 0.3,
+                          "pulse": True}]}
+        S.say(tim, "n03", pause=0.4, mid=notes(S, "n03", [
+            (0.3, "работа кончилась сама!"),
+            ("Остались числа", "2, 3, 5 и 7 — чем похожи?", kept),
+            ("делятся только", "делятся только на себя и на 1", {"glow": False}),
+            ("Их называют", "это простые числа!")]))
 
         # 3. Пять примет алгоритма — табло, строки проявляются по словам.
         ack = tim.act([{"wait": 0.05}])
@@ -4353,8 +4479,8 @@ class I20:
                                "side": [str(i + 1) for i in range(count)], "cells": [[text] for text in signs[:count]],
                                "ink": [[row, 0, "#2E7D46"] for row in range(count)]}]}
 
-        S.say(tim, "n04", pause=0.4, mid=[(at_phrase(S, "n04", phrase), listed(index + 1), 0)
-                                          for index, phrase in enumerate(words)])
+        S.say(tim, "n04", pause=0.4, mid=notes(S, "n04", [(0.2, "пять примет алгоритма"), ("Каждый шаг", "")])
+              + [(at_phrase(S, "n04", phrase), listed(index + 1), 0) for index, phrase in enumerate(words)])
 
         # Числа до ста: те же шаги — выбиты кратные двум, трём, пяти и семи; остались простые.
         hx, hy = cls.HUNDRED
@@ -4362,20 +4488,22 @@ class I20:
 
         def sieve(prime):
             """Клетки, которые гаснут на шаге prime: кратные ему, кроме него самого."""
-            return {"board": [{"id": "h", "set": [[(n - 1) // 10, (n - 1) % 10, ""]
-                                                  for n in range(2 * prime, 101, prime)]}]}
+            return {"board": [{"id": "h", "mark": [[(prime - 1) // 10, (prime - 1) % 10]],
+                               "set": [[(n - 1) // 10, (n - 1) % 10, ""] for n in range(2 * prime, 101, prime)]}]}
 
         primes = [n for n in range(2, 101) if all(n % d for d in range(2, int(n ** 0.5) + 1))]
         hundred = {"board": [{"id": "c", "remove": True},
                              {"id": "h", "at": [hx, hy], "cell": [12, 9], "font": 6, "cells": grid, "grow": 0.4}]}
-        green = {"board": [{"id": "h", "ink": [[(n - 1) // 10, (n - 1) % 10, "#2E7D46"] for n in primes]}]}
+        green = {"board": [{"id": "h", "mark": [], "ink": [[(n - 1) // 10, (n - 1) % 10, "#2E7D46"] for n in primes]}]}
         length = S.dur["n06"]
         first = at_phrase(S, "n06", "Те же шаги")
         last = at_phrase(S, "n06", "Этот способ")
         pace = (last - first) / 4.0
         S.say(tim, "n06", pause=0.5, mid=[(0.0, hundred, 0)]
               + [(first + pace * index, sieve(prime), 0) for index, prime in enumerate((2, 3, 5, 7))]
-              + [(min(length, last + 0.2), green, 0)])
+              + [(min(length, last + 0.2), green, 0)]
+              + notes(S, "n06", [("Этот способ", "это решето Эратосфена"),
+                                 ("больше двух тысяч", "ему больше 2000 лет!")]))
         ack = tim.act([{"setup": {"probe": [F0, G, F0 + 8, G]}, "dur": 0}, {"wait": 0.05}])
         board = ack["status"]["film"]["boards"]["h"]["cells"]
         shown = sorted(int(text) for line in board for text in line if text)
@@ -5618,11 +5746,15 @@ class I18:
         tim.act([{"wait": 0.7}])
 
         # 1. Три команды исполнителя — подпись под полом, на ряд ниже обычного: под полом видны закрашенные клетки.
-        skills = {"tags": [{"at": [(LEFT + RIGHT + 1) / 2.0, 43.4], "text": "умеет: вправо · влево · закрась",
-                            "color": gold}]}
+        def skills(count):
+            """Подпись с первыми count командами: она растёт вместе с репликой Тима, и кадр под ней не стоит."""
+            words = " · ".join(["вправо", "влево", "закрась"][:count])
+            return {"tags": [{"at": [(LEFT + RIGHT + 1) / 2.0, 43.4], "text": "умеет: " + words, "color": gold}]}
+
         S.say(tim, "t01", pause=0.3)
         S.say(tim, "k01", pause=0.2)
-        S.say(tim, "t02", pause=0.3, mid=[(at_phrase(S, "t02", "вправо", -0.3), skills, 0)])
+        S.say(tim, "t02", pause=0.3, mid=[(at_phrase(S, "t02", word, -0.3), skills(index + 1), 0)
+                                          for index, word in enumerate(("вправо", "влево", "закрась"))])
 
         # 2. Программа: команды по порядку. Кир шагает сам, пол под ним красит режиссёр.
         ack = tim.act([{"wait": 0.05}])
@@ -5639,7 +5771,16 @@ class I18:
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "покрашено", ack)            # кадр превью B — через 0,9 с: две клетки закрашены, облачка нет
         tim.act([{"wait": 1.3}])
-        S.say(tim, "n01", pause=0.4)
+
+        def bar(number):
+            return {"code": [{"id": "p", "line": number}]}
+
+        S.say(tim, "n01", pause=0.4, mid=notes(S, "n01", [
+            (0.4, "Кир не спрашивает «зачем?»"),
+            ("Он берёт команду", "взял команду — выполнил", bar(1)),
+            ("выполняет её точно", None, bar(2)),
+            ("переходит к следующей", "…и берёт следующую", bar(3)),
+            ("Так работает", "это и есть исполнитель!", bar(4))]))
 
         # 3. Незнакомая команда: Кир её не понимает и останавливается.
         ack = tim.act([{"wait": 0.05}])
@@ -5651,7 +5792,9 @@ class I18:
         if back != [True]:
             raise RuntimeError("команда «влево» не выполнилась, хотя слева свободно")
         S.say(tim, "k02", pause=0.3)
-        S.say(tim, "n02", pause=0.4)
+        S.say(tim, "n02", pause=0.4, mid=notes(S, "n02", [
+            (0.3, "у Кира три команды"),
+            ("Встретил незнакомую", "«подпрыгни»? Такой нет — стоп!")]))
 
         # 4. Невозможная команда: слева стена, котик в неё упирается.
         ack = tim.act([{"wait": 0.05}])
@@ -5668,7 +5811,11 @@ class I18:
         S.mark(tim, "упёрся", ack)               # кадр превью A — через 0,9 с: Кир у стенки, облачка нет
         tim.act([{"wait": 1.3}])
         S.say(tim, "k03", pause=0.3)
-        S.say(tim, "n03", pause=0.5)
+        S.say(tim, "n03", pause=0.5, mid=notes(S, "n03", [
+            (0.3, "команда знакомая…"),
+            ("нельзя", "…а слева стена!"),
+            ("как быть", "что делать? Не придумывает"),
+            ("он останавливается", "стоит и ждёт")]))
 
         # 5. Вывод.
         ack = tim.act([{"wait": 0.05}])
