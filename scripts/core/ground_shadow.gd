@@ -114,6 +114,10 @@ static func cast(feet: Vector2, grounded: bool, half: float = WIDE * 0.5) -> Dic
 ## то, что вернула cast (сценарии сверяют).
 static func draw(canvas: Node2D, feet: Vector2, grounded: bool, wide: float = WIDE, color: Color = COLOR,
 		step: bool = true) -> Dictionary:
+	# Мира ещё нет (замер рисунка героя в тесте меню, существо вне сцены игры): земли под
+	# тенью нет — и клеток, которые можно спросить, тоже.
+	if World.tiles.is_empty():
+		return {}
 	var s: Dictionary = cast(feet, grounded, wide * 0.5)
 	if s.is_empty():
 		return s

@@ -36,6 +36,9 @@ static var _slots: Dictionary = {}
 static var last_error: String = ""
 ## Путь файла (--world=): процессы биомов вселенной получают тот же.
 static var path: String = ""
+## Мастерская (ADR-011, Game.creative): опасности выключены поверх правил файла — ночи без
+## теней, мобов нет, усталости и урона от падения нет. Ставит Game вместе со своим флагом.
+static var peaceful: bool = false
 
 
 static func active() -> bool:
@@ -78,12 +81,12 @@ static func jump() -> float:
 
 
 static func fall_damage() -> float:
-	return _num("rules", "fall_damage", 1.0)
+	return 0.0 if peaceful else _num("rules", "fall_damage", 1.0)
 
 
 ## Усталость (Balance.FATIGUE_*): 0 — котики не устают, 2 — устают вдвое быстрее.
 static func fatigue() -> float:
-	return _num("rules", "fatigue", 1.0)
+	return 0.0 if peaceful else _num("rules", "fatigue", 1.0)
 
 
 static func day_length() -> float:
@@ -91,7 +94,7 @@ static func day_length() -> float:
 
 
 static func night_danger() -> float:
-	if not data.is_empty() and not bool(data["rules"]["phantoms"]):
+	if peaceful or (not data.is_empty() and not bool(data["rules"]["phantoms"])):
 		return 0.0
 	return _num("rules", "night_danger", 1.0)
 
@@ -101,6 +104,8 @@ static func regrow() -> float:
 
 
 static func mob_on(kind: String) -> bool:
+	if peaceful:
+		return false
 	if data.is_empty():
 		return true
 	return bool((data["rules"]["mobs"] as Dictionary).get(kind, true))

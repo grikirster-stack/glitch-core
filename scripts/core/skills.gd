@@ -215,6 +215,8 @@ static func load_profile() -> Dictionary:
 ## Выучить следующий уровень навыка id за рыбки профиля. "" — выучен, иначе почему нет.
 ## done — сколько уже сделано того, что навык требует сверх рыбок (рейсы червей героя).
 static func buy(id: String, done: int = 0) -> String:
+	if WorldPack.peaceful:
+		return "В мастерской навыки не учат: рыбки и навыки профиля она не трогает"
 	var skills: Dictionary = load_profile()
 	if info(id).is_empty():
 		return "Такого навыка нет"

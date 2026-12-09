@@ -55,6 +55,27 @@ const OF: Dictionary = {
 }
 
 
+## Раздел мастерской (Creative.catalog): вещи, которые лапками не делают, — руда, семена, еда,
+## находки. В обычной игре его нет: в списке одни рецепты, поэтому в COUNT и в таблицы выше он
+## не входит. Имя, пояснение и значок любого раздела — name_of, about_of, icon_of.
+const RAW: int = 7
+const RAW_NAME: String = "Сырьё"
+const RAW_ABOUT: String = "Руда, семена, еда и находки — то, что лапками не делают"
+const RAW_ICON: int = IDs.I.COAL
+
+
+static func name_of(c: int) -> String:
+	return RAW_NAME if c == RAW else String(NAMES[c])
+
+
+static func about_of(c: int) -> String:
+	return RAW_ABOUT if c == RAW else String(ABOUT[c])
+
+
+static func icon_of(c: int) -> int:
+	return RAW_ICON if c == RAW else int(ICONS[c])
+
+
 ## Раздел рецепта, который делает предмет item. Незаписанный — «Основа» (и провал craft_cats).
 static func of(item: int) -> int:
 	return int(OF.get(item, BASE))
