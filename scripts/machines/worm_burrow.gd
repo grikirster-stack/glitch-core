@@ -213,30 +213,39 @@ func _try_leave() -> void:
 		_go(St.WAIT, Why.NO_BOX)
 		return
 	# Груз — из выбранных в ящике, по очереди: первый, что червю по зубам, влезет в ящик и
-	# которого там меньше, чем просили держать.
+	# которого там меньше, чем просили держать. В один ящик носят и соседи (WormPets.inbound):
+	# за грузом, за которым уже ушёл другой червь, идём, только если больше не за чем, а груз в
+	# пути — в счёт числа «держать». Раньше пять червей у одного ящика уходили за одним и тем
+	# же: угля — на три ящика, песка — ни горсти (стенд farm_factory).
+	var inbound: Dictionary = WormPets.inbound(box, self)
 	var want: int = IDs.I.NONE
 	var layer: int = 0
 	var no_gear: int = 0
 	var full: bool = false
 	var enough: bool = false
 	var cap: int = 0
-	for id in box.ask_ids():
-		var l: int = WormPets.layer_of(int(id))
-		if l > gear:
-			no_gear = l if no_gear == 0 else mini(no_gear, l)
-			continue
-		var load: int = load_of(int(id), boost > 0)
-		if not box.has_room(int(id), load):
-			full = true
-			continue
-		var bring: int = box.load_under_keep(int(id), load)
-		if bring <= 0:
-			enough = true
-			continue
-		want = int(id)
-		layer = l
-		cap = bring if bring < load else 0
-		break
+	for fresh_only in [true, false]:
+		for id in box.ask_ids():
+			if fresh_only and inbound.has(int(id)):
+				continue
+			var l: int = WormPets.layer_of(int(id))
+			if l > gear:
+				no_gear = l if no_gear == 0 else mini(no_gear, l)
+				continue
+			var load: int = load_of(int(id), boost > 0)
+			if not box.has_room(int(id), load):
+				full = true
+				continue
+			var bring: int = box.load_under_keep(int(id), load, int(inbound.get(int(id), 0)))
+			if bring <= 0:
+				enough = true
+				continue
+			want = int(id)
+			layer = l
+			cap = bring if bring < load else 0
+			break
+		if want != IDs.I.NONE or inbound.is_empty():
+			break
 	if want == IDs.I.NONE and no_gear > 0 and not full and not enough:
 		_go(St.WAIT, Why.NO_GEAR)
 		# Один раз на образец: червь встал — хозяин должен знать почему и что делать. Раньше
@@ -280,6 +289,14 @@ func _try_leave() -> void:
 	_sound("pickup", -10.0, 0.7)
 
 
+## Сколько штук червь несёт из рейса сейчас (0 — он дома).
+func coming() -> int:
+	if state != St.AWAY or cargo_id == IDs.I.NONE:
+		return 0
+	var n: int = load_of(cargo_id, _rich)
+	return mini(n, _load_cap) if _load_cap > 0 else n
+
+
 ## Сколько предмета id червь принесёт за рейс: по уровню, с пирогом — больше.
 func load_of(id: int, rich: bool) -> int:
 	var n: int = WormPets.cargo_count(id, level())
@@ -311,11 +328,12 @@ func _come_back() -> void:
 		var next: String = WormPets.gear_name(level() - 1)
 		_tell_owner("%s подрос! Теперь носит больше%s." % [worm_name(),
 				(" и ему впору %s" % next) if next != "" else ""], Color(0.75, 1.0, 0.7))
-	cargo_id = IDs.I.NONE
-	# Выбрано несколько грузов — следующий рейс за следующим из них.
+	# Выбрано несколько грузов — следующий рейс за следующим из них. Очередь двигает тот, чей
+	# груз на этикетке: соседи по ящику ушли позже и уже поставили свой.
 	var box: RequestBox = linked_box()
-	if box != null:
+	if box != null and box.wanted() == cargo_id:
 		box.advance()
+	cargo_id = IDs.I.NONE
 	_settle()
 	_sound("pickup", -8.0, 1.2)
 

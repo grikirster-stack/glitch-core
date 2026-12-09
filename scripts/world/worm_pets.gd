@@ -308,6 +308,26 @@ static func raid_eat(box: RequestBox) -> int:
 	return eaten
 
 
+## Что несут в ящик box черви в рейсе, кроме червя норы me: {предмет: сколько штук в пути}.
+## Нора носит в ящик не дальше PET_LINK_CELLS клеток — соседей ищем в клетках вокруг ящика, а
+## не среди всех построек мира: спрашивают раз в секунду у каждой норы, что ждёт рейса.
+static func inbound(box: RequestBox, me: WormBurrow) -> Dictionary:
+	var out: Dictionary = {}
+	if box == null:
+		return out
+	var r: int = Balance.PET_LINK_CELLS
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var home: WormBurrow = World.machines.get(box.cell + Vector2i(dx, dy)) as WormBurrow
+			if home == null or home == me or not is_instance_valid(home) or home.is_queued_for_deletion():
+				continue
+			if not home.has_worm or home.state != WormBurrow.St.AWAY or home.cargo_id == IDs.I.NONE \
+					or home.linked_box() != box:
+				continue
+			out[home.cargo_id] = int(out.get(home.cargo_id, 0)) + home.coming()
+	return out
+
+
 ## Нора с червём, которая носит в этот ящик (null — в него никто не носит).
 static func burrow_of(box: RequestBox) -> WormBurrow:
 	for b in burrows():

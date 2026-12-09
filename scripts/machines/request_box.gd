@@ -149,10 +149,11 @@ func count_of(id: int) -> int:
 ## Сколько груза id червь принесёт следующим рейсом, если целый груз — load: под числом keep
 ## есть место на весь груз — весь; груза в ящике нет вовсе, а число меньше груза — сколько
 ## просили; иначе 0 — груза хватает. Рейс стоит лакомства, поэтому за горсткой червь не ходит.
-func load_under_keep(id: int, load: int) -> int:
+## coming — сколько этого груза уже несут сюда другие черви: он в счёт, как лежащий.
+func load_under_keep(id: int, load: int, coming: int = 0) -> int:
 	if keep <= 0:
 		return load
-	var lying: int = count_of(id)
+	var lying: int = count_of(id) + coming
 	if keep - lying >= load:
 		return load
 	return mini(load, keep) if lying == 0 else 0
