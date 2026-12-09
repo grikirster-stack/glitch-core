@@ -57,6 +57,7 @@ const E_KIND: Dictionary = {
 	"Cart": "workplace",
 	"Bench": "workplace",
 	"Guard": "workplace",
+	"Lumber": "workplace",
 	"Pail": "pail",
 	# Прилавок: E — отдать покупателю товар из рюкзака; снимает только [X].
 	"Stall": "stall",
@@ -114,7 +115,7 @@ func _desktop_item(id: int) -> void:
 		# корзина и тележка: E — погладить работника; у них снимает только [X]).
 		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental" \
 				or kind == "Neuron" or kind == "RequestBox" or kind == "Pail" or kind == "Basket" or kind == "Cart" or kind == "Bench" or kind == "Guard" \
-				or kind == "Stall" or kind == "Rod" or kind == "Mail" or kind == "OrderBox":
+				or kind == "Stall" or kind == "Rod" or kind == "Mail" or kind == "OrderBox" or kind == "Lumber":
 			return
 		_give(id)
 		await _rmb(cell)

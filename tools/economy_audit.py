@@ -757,6 +757,85 @@ def main():
                 metric("Червь нужен и с лучшей киркой", "польза червя за смену / день копки × лучшая кирка", "≥ 10 %",
                        f"{min(shares) * 100:.0f}–{max(shares) * 100:.0f} %", min(shares) >= 0.10,
                        "меньше — с киркой выгоднее копать самому, и червя не заводят")
+    # 7.17 Пенёк лесоруба и самоходное хозяйство (docs/workers.md § 3; стенд farm_factory). До
+    # пенька брёвна рубил только герой: хозяйство не могло ни продать бревно и дверь, ни собрать
+    # заказ краёв на брёвна, ни построить себе новую тележку. Меряем: роща у одного пенька кормит
+    # лесоруба, заказ почты на брёвна — дело двух-трёх рядов рощи, а из всех предметов игры
+    # хозяйство само (черви, корзины, лесорубы, грядка, мастера и печка) делает большинство.
+    lm = e.get("lumber")
+    if lm and st and ml and e.get("worm_pet"):
+        light = e["day_length"] * e["night_start"]
+        per_day = light / (lm["every"] + lm["rest"])
+        row_trees = (2 * lm["reach"]) // lm["gap"] + 1
+        live = [k for k, v in items.items() if not v.get("legacy")]
+        logs_shift, pays, mail_rows, auto = {}, {}, {}, {}
+        left_home = []
+        for b, bio in d["biomes"].items():
+            trees = [d["plants"][k] for k in bio["plants"] if d["plants"][k]["logs"] > 0 and not d["plants"][k].get("fixed")]
+            if not trees:
+                continue
+            # Брёвен с дерева: само бревно или то, что ствол даёт сверх шляпок (гигантский гриб).
+            def logs_of(p):
+                return (p["logs"] if p["log_item"] == "LOG" else 0) + sum(n for i, n in p.get("extra", []) if i == "LOG")
+            best = max(trees, key=lambda p: logs_of(p) * min(1.0, e["day_length"] / p["grow"]))
+            per_tree = logs_of(best) * min(1.0, e["day_length"] / best["grow"])
+            logs_shift[b] = per_tree * row_trees
+            log_price = min((price / count for rows in [st["goods"].get(b, [])] for item, count, price, _star in rows if item == "LOG"),
+                            default=None)
+            if log_price:
+                pays[b] = logs_shift[b] * log_price / lm["pay"]
+            big = max((math.ceil(count * ml["trust_k"][-1]) for _to, item, count, _price in ml["goods"].get(b, []) if item == "LOG"),
+                      default=0)
+            if big and per_tree > 0:
+                mail_rows[b] = big / per_tree / row_trees
+            # Что хозяйство добывает само в этом краю: груз червя, плоды корзины, брёвна, семечки и
+            # плоды лесоруба, волокно грядки; остальное — рецепты лапками и печка.
+            have = {row[0] for row in e["worm_pet"]["cargo"]} | {e["worm_pet"]["scale"], lm["fiber"]}
+            for k in bio["plants"]:
+                p = d["plants"][k]
+                have.add(p["item"])
+                if p["logs"] > 0 and not p.get("fixed"):
+                    have |= {p["log_item"], p["seed"]} | {i for i, _n in p.get("extra", [])}
+            grown = True
+            while grown:
+                grown = False
+                for r in d["recipes"]:
+                    if r["out"] not in have and all(i in have for i in r["in"]):
+                        have.add(r["out"])
+                        grown = True
+            auto[b] = sum(1 for k in live if k in have) / len(live)
+            if b == "meadow":
+                left_home = [name(k) for k in live if k not in have]
+        w(f"\nПенёк лесоруба: дерево — {lm['every']:g} с и {lm['rest']:g} с передышки, не дальше {lm['reach']} клеток; на месте дерева лесоруб "
+          f"сажает семечко, росток растёт {min(p['grow'] for p in d['plants'].values() if p['logs'] > 0):g}–"
+          f"{max(p['grow'] for p in d['plants'].values() if p['logs'] > 0):g} с. Роща в один ряд у пенька — {row_trees} деревьев "
+          f"(сажают не ближе {lm['gap']} клеток), брёвен за смену — "
+          + ", ".join(f"{BIOME_RU[b]} {v:.0f}" for b, v in logs_shift.items()) + ".\n")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        metric("Лесоруб: деревьев за день", "световой день / (дерево + передышка)", "10–20", f"{per_day:.0f}", 10.0 <= per_day <= 20.0)
+        metric("Лесоруб успевает за рощей", "деревьев в ряду у пенька / деревьев за день", "≤ 60 %", f"{row_trees / per_day * 100:.0f} %",
+               row_trees / per_day <= 0.60, "один лесоруб должен успевать срубить и второй ряд, на уступе выше")
+        if pays:
+            lo, hi = min(pays, key=pays.get), max(pays, key=pays.get)
+            metric("Лесоруб окупается", "брёвна с ряда рощи за смену по цене прилавка / зарплата", "1,2–4",
+                   f"×{pays[lo]:.1f}–×{pays[hi]:.1f} ({BIOME_RU[lo]} — {BIOME_RU[hi]})", 1.2 <= pays[lo] and pays[hi] <= 4.0,
+                   "меньше — пенёк не ставят, больше — брёвна дешевле труда")
+        if mail_rows:
+            lo, hi = min(mail_rows, key=mail_rows.get), max(mail_rows, key=mail_rows.get)
+            metric("Заказ почты на брёвна — роще", "деревьев на самый крупный заказ брёвен / деревьев в ряду у пенька", "1–4 ряда",
+                   f"{mail_rows[lo]:.1f}–{mail_rows[hi]:.1f} ({BIOME_RU[lo]} — {BIOME_RU[hi]})",
+                   1.0 <= mail_rows[lo] and mail_rows[hi] <= 4.0, "заказ краёв — повод вырастить рощу, а не один ряд у дома")
+        if auto:
+            lo, hi = min(auto, key=auto.get), max(auto, key=auto.get)
+            w(f"\nСамоходное хозяйство: из {len(live)} предметов игры черви, корзины, лесорубы, грядка, мастера и печка сами делают "
+              f"{auto[lo] * 100:.0f}–{auto[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]}). В Мурграде без лап героя не сделать: "
+              + ", ".join(left_home) + ".\n")
+            w("| Метрика | Формула | Цель | Факт | |")
+            w("|---|---|---|---|---|")
+            metric("Хозяйство делает само", "предметы, которые работники добывают и делают без героя / все предметы, по краям", "≥ 75 %",
+                   f"{auto[lo] * 100:.0f}–{auto[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]})", auto[lo] >= 0.75,
+                   "ниже — в цепочках дыра: сырьё, которое носит только герой")
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:

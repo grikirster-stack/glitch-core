@@ -144,6 +144,11 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"trust_k": Balance.MAIL_TRUST_K},
 			# Верстак (docs/workers.md § 3): одна вещь за BENCH_EVERY секунд и секунду передышки.
 			"bench": {"every": Balance.BENCH_EVERY, "rest": 1.0},
+			# Пенёк лесоруба (docs/workers.md § 3): дерево за LUMBER_EVERY секунд и секунду передышки,
+			# не дальше LUMBER_REACH клеток; деревья сажают не ближе трёх клеток друг к другу
+			# (World.plant_denial). Волокно хозяйство растит само — грядка под белым лучом.
+			"lumber": {"every": Balance.LUMBER_EVERY, "rest": 1.0, "reach": Balance.LUMBER_REACH, "gap": 3,
+				"pay": Balance.WORKER_PAY, "fiber": String(ik[IDs.I.SPORE_FIBER])},
 			# Пост сторожа (docs/workers.md § 3): звон раз в обход, тени бегут GUARD_FLEE секунд.
 			"guard": {"every": Balance.GUARD_EVERY, "rest": 1.0, "flee": Balance.GUARD_FLEE,
 				"radius": Balance.GUARD_RADIUS, "siren_radius": Balance.SIREN_RADIUS_TILES,
