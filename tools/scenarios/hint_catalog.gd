@@ -89,6 +89,14 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 				out.append(Dispenser.hint_for(false, true, int(id)))
 		"Pylon":
 			out.append_array([Pylon.HINT_CABLE, Pylon.HINT_BARE, Pylon.HINT_NO_CABIN, Pylon.HINT_CALL, Pylon.HINT_CALL_LIT])
+			# Гондола с грузом: каждая вещь игры полной кабинкой и с «+12» (два заказа пополам).
+			for id in DB.item_defs.keys():
+				if not OrderBox.can_order(int(id)):
+					continue
+				var half: int = Balance.CABIN_CARGO / 2
+				out.append(Pylon.hint_cargo(Cableway.cargo_brief({"cargo": [[int(id), Balance.CABIN_CARGO, -1]]})))
+				out.append(Pylon.hint_cargo(Cableway.cargo_brief(
+						{"cargo": [[int(id), half, -1], [IDs.I.COAL, Balance.CABIN_CARGO - half, -1]]})))
 		"RequestBox":
 			# Один груз, все грузы разом (« и ещё 6») и груз, на который червю нужно снаряжение.
 			var box: RequestBox = m as RequestBox

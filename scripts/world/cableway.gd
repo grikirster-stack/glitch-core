@@ -236,6 +236,7 @@ func unlink_all(c: Vector2i, dropped: Array = []) -> int:
 		var cab: Dictionary = cabins[i]
 		if cab["a"] == c or cab["b"] == c:
 			dropped.append(cabin_floor(cab))
+			_spill(cab)
 			cabins.remove_at(i)
 	if n > 0 or not dropped.is_empty():
 		_changed()
@@ -276,6 +277,7 @@ func add_cabin(c: Vector2i) -> String:
 func remove_cabin(id: int) -> void:
 	for i in cabins.size():
 		if int(cabins[i]["id"]) == id:
+			_spill(cabins[i])
 			cabins.remove_at(i)
 			_changed()
 			return
@@ -344,6 +346,10 @@ func call_to(c: Vector2i) -> String:
 		return "На этом канате нет гондолы — повесь её: ПКМ гондолой у опоры"
 	if cabin_stop(cab) == c and int(cab["st"]) == ST_STOP:
 		return "Гондола уже здесь — подойди к кабинке и нажми E"
+	# Позвали стоящую кабинку: она берёт у своей станции то, что заказано на линии.
+	var from: Vector2i = cabin_stop(cab)
+	if int(cab["st"]) == ST_STOP and from.x >= 0:
+		cargo_stop(cab, from)
 	_go(cab, c)
 	return "Гондола едет к этой опоре"
 
@@ -441,6 +447,259 @@ func riders(cab: Dictionary) -> int:
 	return n
 
 
+# ------------------------------------------------------------------ ГРУЗ
+
+## Грузовая гондола (docs/workers.md § 3 и § 12; владелец, 09.12.2026: «использовать гондолы
+## для транспортировки»). Правило одно: **гондола везёт заказанное**. У опоры стоит ящик заказа
+## (OrderBox) — кабинка на других станциях линии сама берёт из сундуков то, чего в нём не
+## хватает, и привозит. Без заказов груз не трогает: катает котиков, как раньше.
+##
+##   * Станция — опора: её сундуки и ящики — не дальше WORK_CHEST_CELLS клеток, как у
+##     рабочих мест хозяйства.
+##   * Берёт из обычных сундуков и ящиков запроса червя; из ящиков заказа не берёт — в них
+##     вещь уже на месте.
+##   * За рейс — не больше Balance.CABIN_CARGO предметов; заказов несколько — место делится
+##     между ними поровну.
+##   * Заказ набрали, пока груз ехал, — лишнее ложится в сундук станции, где его больше никто
+##     не ждёт, а нет сундука — едет дальше.
+##   * На сервере груз — хозяина заказа: кабинка берёт только из его сундуков и ничьих.
+## Считает хост. Груз — cab["cargo"]: [[предмет, сколько, uid хозяина заказа], …]. Клиенту
+## вместо uid идёт метка (Chest.owner_tag): uid — ключ к герою на сервере.
+
+## Груз из записи сети или файла: тройки подряд, только настоящие предметы.
+static func _cargo_rows(flat: Array) -> Array:
+	var out: Array = []
+	var total: int = 0
+	for i in range(0, flat.size() - 2, 3):
+		var id: int = int(flat[i])
+		var n: int = clampi(int(flat[i + 1]), 0, Balance.CABIN_CARGO - total)
+		if n > 0 and DB.item_defs.has(id):
+			out.append([id, n, int(flat[i + 2])])
+			total += n
+	return out
+
+
+## Сколько предметов в кабинке.
+static func cargo_count(cab: Dictionary) -> int:
+	var n: int = 0
+	for row in cab.get("cargo", []):
+		n += int(row[1])
+	return n
+
+
+## Что везёт кабинка — словами: «уголь × 12, бревно × 4» ("" — пусто).
+static func cargo_text(cab: Dictionary) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for row in cab.get("cargo", []):
+		parts.append("%s × %d" % [DB.item_name(int(row[0])).to_lower(), int(row[1])])
+	return ", ".join(parts)
+
+
+## То же коротко, для плашки: «уголь ×12 +8» — первая вещь и сколько ещё (как «+3» у ящика заказа).
+static func cargo_brief(cab: Dictionary) -> String:
+	var rows: Array = cab.get("cargo", [])
+	if rows.is_empty():
+		return ""
+	var first: String = "%s ×%d" % [DB.item_name(int(rows[0][0])).to_lower(), int(rows[0][1])]
+	var rest: int = cargo_count(cab) - int(rows[0][1])
+	return first if rest <= 0 else "%s +%d" % [first, rest]
+
+
+## Ящики заказа станции c, ближние первыми.
+static func order_boxes_at(c: Vector2i) -> Array:
+	var out: Array = []
+	for m in Workplace.chests_near(c, true):
+		if m is OrderBox:
+			out.append(m)
+	return out
+
+
+## Сундуки станции c, из которых кабинка берёт и куда кладёт лишнее: не ящики заказа.
+## Обычные сундуки — первыми, ящики запроса червя — за ними.
+static func stores_at(c: Vector2i) -> Array:
+	var out: Array = []
+	var worm: Array = []
+	for m in Workplace.chests_near(c, true):
+		if m is OrderBox:
+			continue
+		if m is RequestBox:
+			worm.append(m)
+		else:
+			out.append(m)
+	out.append_array(worm)
+	return out
+
+
+## Сундук chest годится хозяину заказа uid: его собственный или ничей — как у почтовой
+## площадки (MailPad). Чужой сундук кабинка не трогает, даже если заказ стоит рядом.
+static func _for_owner(chest: Chest, uid: int) -> bool:
+	return chest.owned_by(uid)
+
+
+## Строки груза и спроса — [[предмет, сколько, хозяин], …]: прибавить n (можно и убавить).
+static func _rows_add(rows: Array, id: int, n: int, uid: int) -> void:
+	if n == 0:
+		return
+	for row in rows:
+		if int(row[0]) == id and int(row[2]) == uid:
+			row[1] = int(row[1]) + n
+			return
+	rows.append([id, n, uid])
+
+
+static func _rows_n(rows: Array, id: int, uid: int) -> int:
+	for row in rows:
+		if int(row[0]) == id and int(row[2]) == uid:
+			return int(row[1])
+	return 0
+
+
+## Чего ждут ящики заказа других станций линии опоры c: [[предмет, сколько, хозяин], …].
+## Ящик, до которого достаёт и эта станция, не в счёт: в него отсюда не возят.
+func cargo_wanted(c: Vector2i) -> Array:
+	var want: Array = []
+	var here: Array = order_boxes_at(c)
+	var seen: Array = []
+	for s in line_of(c):
+		if s == c:
+			continue
+		for b in order_boxes_at(s):
+			if here.has(b) or seen.has(b):
+				continue
+			seen.append(b)
+			var box: OrderBox = b
+			for k in OrderBox.ROWS:
+				var id: int = box.want_id[k]
+				# Одна вещь — одна ячейка ряда: повтор в записи ящика не удваивает спрос.
+				if id != IDs.I.NONE and box.row_of(id) == k:
+					_rows_add(want, id, box.wants(id), box.owner_uid)
+	return want
+
+
+## Опора с канатом, до сундуков которой достаёт клетка cell ((-1, -1) — такой нет): постройка
+## в этой клетке — сундук или ящик её станции. Ближняя опора — первой.
+func station_near(cell: Vector2i) -> Vector2i:
+	var r: int = Balance.WORK_CHEST_CELLS
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_d: int = 1 << 30
+	for k in links.keys():
+		var p: Vector2i = k
+		var d: Vector2i = (p - cell).abs()
+		if d.x > r or d.y > r or not is_pylon(p):
+			continue
+		var dd: int = d.x * d.x + d.y * d.y
+		if dd < best_d:
+			best_d = dd
+			best = p
+	return best
+
+
+## На линии опоры c есть хоть один ящик заказа: гондола этой линии возит груз.
+func line_has_orders(c: Vector2i) -> bool:
+	for s in line_of(c):
+		if not order_boxes_at(s).is_empty():
+			return true
+	return false
+
+
+## Кабинка встала у опоры c (хост): выгрузить заказанное здесь, лишнее — в сундук станции,
+## взять то, что ждут ящики заказа других опор линии. true — груз или сундуки изменились.
+func cargo_stop(cab: Dictionary, c: Vector2i) -> bool:
+	if not Net.is_authority() or not is_pylon(c):
+		return false
+	var touched: Array = []
+	# 1. Выгрузка: что ждут ящики заказа этой станции.
+	var kept: Array = []
+	var boxes_here: Array = order_boxes_at(c)
+	for row in cab.get("cargo", []):
+		var id: int = int(row[0])
+		var n: int = int(row[1])
+		var uid: int = int(row[2])
+		for b in boxes_here:
+			if n <= 0:
+				break
+			var box: OrderBox = b
+			if box.owner_uid != uid:
+				continue
+			var left: int = box.put(id, n)
+			if left != n and not touched.has(box):
+				touched.append(box)
+			n = left
+		if n > 0:
+			kept.append([id, n, uid])
+	# 2. Что уже в кабинке: нужное другим станциям едет дальше, остальное — в сундук этой.
+	var want: Array = cargo_wanted(c)
+	var cargo: Array = []
+	var stores: Array = stores_at(c)
+	for row in kept:
+		var id: int = int(row[0])
+		var uid: int = int(row[2])
+		var go_on: int = mini(int(row[1]), maxi(0, _rows_n(want, id, uid)))
+		var extra: int = int(row[1]) - go_on
+		for st in stores:
+			if extra <= 0:
+				break
+			var store: Chest = st
+			if not _for_owner(store, uid):
+				continue
+			var left: int = Workplace.stow(store, id, extra)
+			if left != extra and not touched.has(store):
+				touched.append(store)
+			extra = left
+		_rows_add(cargo, id, go_on + extra, uid)
+		_rows_add(want, id, -go_on, uid)
+	# 3. Погрузка: из сундуков станции — то, чего ещё ждут. Первый круг — каждому заказу
+	#    поровну, второй — остаток места тому, кому ещё надо.
+	var room: int = Balance.CABIN_CARGO - cargo_count({"cargo": cargo})
+	var open: int = 0
+	for row in want:
+		if int(row[1]) > 0:
+			open += 1
+	var share: int = maxi(1, room / maxi(1, open))
+	for round_i in 2:
+		for row in want:
+			var id: int = int(row[0])
+			var uid: int = int(row[2])
+			var quota: int = mini(int(row[1]), room if round_i == 1 else mini(room, share))
+			for st in stores:
+				if quota <= 0:
+					break
+				var store: Chest = st
+				if not _for_owner(store, uid):
+					continue
+				var take: int = mini(quota, Stall.chest_count(store, id))
+				if take <= 0:
+					continue
+				Stall.chest_take(store, id, take)
+				_rows_add(cargo, id, take, uid)
+				row[1] = int(row[1]) - take
+				quota -= take
+				room -= take
+				if not touched.has(store):
+					touched.append(store)
+	var was: String = cargo_text(cab)
+	if cargo.is_empty():
+		cab.erase("cargo")
+	else:
+		cab["cargo"] = cargo
+	for m in touched:
+		InvOps.chest_changed(m)
+	if touched.is_empty() and cargo_text(cab) == was:
+		return false
+	sound(cabin_floor(cab) - Vector2(0.0, CAB_H * 0.5), "place" if cargo.is_empty() else "pickup", -12.0, 0.9)
+	_changed()
+	return true
+
+
+## Кабинку сняли или канат оборвали (хост): груз падает на землю под ней.
+func _spill(cab: Dictionary) -> void:
+	if not Net.is_authority():
+		return
+	for row in cab.get("cargo", []):
+		ItemEntity.drop(int(row[0]), int(row[1]), cabin_floor(cab) - Vector2(0.0, 8.0))
+	cab.erase("cargo")
+
+
 # ------------------------------------------------------------------ ХОД
 
 func _physics_process(delta: float) -> void:
@@ -475,6 +734,7 @@ func _tick(cab: Dictionary, dt: float, authority: bool) -> void:
 			if authority:
 				cab["halt"] = true   # хост: постоять HALT_WAIT и ехать дальше к goal
 				sound(cabin_floor(cab) - Vector2(0.0, CAB_H * 0.5), "gondola_bell", -9.0, 1.15)
+				cargo_stop(cab, line[hi])
 				_changed()
 			return
 		if absf(np - goal_p) < 0.01:
@@ -488,6 +748,7 @@ func _tick(cab: Dictionary, dt: float, authority: bool) -> void:
 				# Седок успевает выйти: на конце стоянка дольше, чем после посадки.
 				cab["wait"] = Balance.CABIN_RIDE_WAIT - Balance.CABIN_ARRIVE_WAIT
 				sound(cabin_floor(cab) - Vector2(0.0, CAB_H * 0.5), "gondola_bell", -6.0)
+				cargo_stop(cab, cab["goal"])
 				_changed()
 		return
 	if not authority:
@@ -513,6 +774,10 @@ func _tick(cab: Dictionary, dt: float, authority: bool) -> void:
 		return
 	var total: float = float(w2["cum"][line2.size() - 1])
 	var to_end: Vector2i = line2[line2.size() - 1] if float(w2["p"]) <= total * 0.5 else line2[0]
+	# Перед рейсом — ещё раз к сундукам: заказ могли поставить, пока кабинка стояла.
+	var here: Vector2i = cabin_stop(cab)
+	if here.x >= 0:
+		cargo_stop(cab, here)
 	_go(cab, to_end)
 
 
@@ -555,11 +820,17 @@ func queue_redraw_all() -> void:
 # ------------------------------------------------------------------ СЕТЬ И СОХРАНЕНИЕ
 
 ## Состояние для сохранения и сети. full = false — только гондолы (поправка в пути).
-func state_dict(full: bool = true) -> Dictionary:
+## for_net — клиенту: вместо uid хозяина груза идёт метка, как у сундука (Chest.owner_tag).
+func state_dict(full: bool = true, for_net: bool = false) -> Dictionary:
 	var c: Array = []
 	for cab in cabins:
+		# Одиннадцатым — груз подряд: предмет, сколько, хозяин заказа (старый клиент его не читает).
+		var cargo: Array = []
+		for row in cab.get("cargo", []):
+			var uid: int = int(row[2])
+			cargo.append_array([int(row[0]), int(row[1]), Chest.owner_tag(uid) if for_net and uid >= 0 else uid])
 		c.append([int(cab["id"]), cab["a"].x, cab["a"].y, cab["b"].x, cab["b"].y, float(cab["f"]),
-				cab["goal"].x, cab["goal"].y, int(cab["st"]), float(cab["wait"])])
+				cab["goal"].x, cab["goal"].y, int(cab["st"]), float(cab["wait"]), cargo])
 	if not full:
 		return {"c": c, "n": _next_id}
 	var l: Array = []
@@ -602,6 +873,8 @@ func set_state(d: Dictionary, smooth: bool = false) -> void:
 		var cab: Dictionary = {"id": int(e[0]), "a": Vector2i(int(e[1]), int(e[2])),
 				"b": Vector2i(int(e[3]), int(e[4])), "f": clampf(float(e[5]), 0.0, 1.0),
 				"goal": Vector2i(int(e[6]), int(e[7])), "st": int(e[8]), "wait": float(e[9])}
+		if e.size() >= 11 and e[10] is Array:
+			cab["cargo"] = _cargo_rows(e[10])
 		if smooth and old.has(cab["id"]):
 			var mine: Dictionary = old[cab["id"]]
 			if int(mine["st"]) == ST_GO and int(cab["st"]) == ST_GO and mine["goal"] == cab["goal"] \
@@ -641,7 +914,7 @@ func _net_send(delta: float) -> void:
 			moving = true
 			break
 	if dirty or (moving and _sync_t <= 0.0):
-		Net.send(NetCodec.Msg.CABLE, var_to_bytes(state_dict(dirty)))
+		Net.send(NetCodec.Msg.CABLE, var_to_bytes(state_dict(dirty, true)))
 		dirty = false
 		_sync_t = Balance.CABLE_SYNC
 
@@ -655,6 +928,11 @@ const C_CAB_D: Color = Color("#9E2E2B")
 const C_CAB_HI: Color = Color("#F07A6E")
 const C_GLASS: Color = Color("#BFE6F5")
 const C_STEEL: Color = Color("#5E6B78")
+const C_CRATE: Color = Color("#C89260")
+const C_CRATE_D: Color = Color("#7A4A2C")
+const C_CRATE_HI: Color = Color("#E8C48A")
+const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
+const C_GOLD: Color = Color("#FFD24A")
 
 
 func _draw() -> void:
@@ -686,6 +964,16 @@ func _draw_cabin(cab: Dictionary) -> void:
 	draw_rect(Rect2(r.position.x + 1.0, r.position.y + 1.0, r.size.x - 2.0, 1.0), C_CAB_HI)
 	draw_rect(Rect2(r.position.x + 2.0, r.position.y + 6.0, r.size.x - 4.0, 18.0), C_GLASS.darkened(0.08))
 	draw_rect(Rect2(r.position.x + 2.0, r.position.y + 6.0, 2.0, 18.0), C_GLASS.lightened(0.4))
+	# Груз: ящик у окна — выше передней стенки, его видно и с седоком. Чем больше везёт, тем
+	# выше стопка (до трёх ящиков).
+	var load: int = cargo_count(cab)
+	if load > 0:
+		var crates: int = clampi(ceili(float(load) * 3.0 / float(Balance.CABIN_CARGO)), 1, 3)
+		for k in crates:
+			var top_y: float = r.end.y - 12.0 - 5.0 * float(k + 1)
+			draw_rect(Rect2(r.position.x + 3.0, top_y, 8.0, 5.0), C_CRATE_D)
+			draw_rect(Rect2(r.position.x + 4.0, top_y + 1.0, 6.0, 3.0), C_CRATE)
+			draw_rect(Rect2(r.position.x + 6.0, top_y + 1.0, 2.0, 3.0), C_CRATE_HI)
 	draw_rect(Rect2(r.position.x, r.end.y - 3.0, r.size.x, 3.0), C_CAB_D)
 	draw_rect(Rect2(r.position.x, r.position.y, 1.0, r.size.y), C_CAB_HI)
 	draw_rect(Rect2(r.end.x - 1.0, r.position.y, 1.0, r.size.y), C_CAB_D)
@@ -712,3 +1000,17 @@ func _draw_fronts() -> void:
 		_front.draw_rect(Rect2(r.position.x + 1.0, r.position.y + 1.0, r.size.x - 2.0, 1.0), C_CAB_HI)
 		# Номер-табличка на дверце: жёлтая полоска.
 		_front.draw_rect(Rect2(fl.x - 3.0, r.end.y - 8.0, 6.0, 2.0), Color("#E3B341"))
+		# Табличка груза над канатом, как у ящика заказа: значок первой вещи и сколько всего везёт.
+		var load: int = cargo_count(cab)
+		if load <= 0 or not PixelCanvas.can_draw():
+			continue
+		var count: String = str(load)
+		var pw: float = 12.0 + PixelCanvas.glyphs_width(count, 2.0) + 3.0
+		var x0: float = roundf(fl.x - pw * 0.5)
+		var y0: float = fl.y - ATTACH - 19.0
+		_front.draw_rect(Rect2(x0, y0, pw, 14.0), C_PLATE)
+		_front.draw_rect(Rect2(fl.x - 1.0, y0 + 14.0, 2.0, 2.0), C_PLATE)
+		var tex: Texture2D = DB.item_texture(int(cab["cargo"][0][0]))
+		if tex != null:
+			_front.draw_texture_rect(tex, Rect2(x0 + 1.0, y0 + 2.0, 10.0, 10.0), false)
+		PixelCanvas.draw_glyphs(_front, Vector2(x0 + 12.0, y0 + 2.0), count, C_GOLD, 2.0)
