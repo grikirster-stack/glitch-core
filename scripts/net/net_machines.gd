@@ -335,11 +335,14 @@ func _scan_items(full: bool) -> void:
 
 const SIG_GROUNDED: int = 1 << 20
 const SIG_MAGNET: int = 1 << 21
+## Предмет ждёт хозяина (ItemEntity.keep): срок жизни снят. Клиенту это уходит флагом записи
+## (NIF_DESPAWN) — подпись меняется, даже если предмет уже снова лежит, как лежал.
+const SIG_KEEP: int = 1 << 30
 
 
 func _sig(e) -> int:
 	return (e.count & 0xFFFFF) | (SIG_GROUNDED if e.grounded else 0) | (SIG_MAGNET if e.magnet else 0) \
-			| (e.bag.size() << 22)
+			| (e.bag.size() << 22) | (0 if e.despawn else SIG_KEEP)
 
 
 func _item_payload(e) -> PackedByteArray:

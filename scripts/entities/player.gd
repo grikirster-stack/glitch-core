@@ -4811,6 +4811,8 @@ func collect(item_id: int, count: int) -> int:
 
 
 ## Рюкзак полон, а предмет рядом лежит: подсказать, что делать (не чаще раза в 20 с).
+## И что с предметом будет: он ждёт на земле без срока (ItemEntity.keep) — можно спокойно
+## идти к сундуку и вернуться.
 var _bag_note_t: float = -1.0e9
 
 
@@ -4819,7 +4821,7 @@ func _bag_full_note() -> void:
 		return
 	_bag_note_t = Game.game_time
 	var more: String = " или выучи «Большой рюкзак» (пауза → «Навыки котика»)" if inv.open < inv.size else ""
-	_notify("Рюкзак полон! Сложи лишнее в сундук%s." % more, Color(1.0, 0.8, 0.45))
+	_notify("Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук%s." % more, Color(1.0, 0.8, 0.45))
 
 
 func damage(amount: float, knock: Vector2, cause: String = "") -> void:
