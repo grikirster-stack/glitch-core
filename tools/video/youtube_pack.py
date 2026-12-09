@@ -252,13 +252,17 @@ def caption_png(lines, out_png, top=0.15):
     from PIL import ImageDraw
     d = ImageDraw.Draw(img)
     y = H * top
+    floor = 0.0
     for i, line in enumerate(lines):
         s = YA.fit_size(line, W - 120, 104, stroke=10)
         if i == 0:
             y = max(y, s * 0.45 + 16.0)      # крупная строка у самого верха не срезается краем кадра
+        else:
+            y = YA.line_below(d, (W / 2, y), line, s, floor, stroke=10)   # и не наезжает на мелкую над ней
         box = YA.text_outlined(d, (W / 2, y), line, s, fill=YA.YELLOW if i == len(lines) - 1 else YA.WHITE,
                                stroke=10, shadow=7)
-        y = box[3] + s * 0.42
+        floor = box[3]
+        y = floor + s * 0.42
     img.save(out_png)
     return out_png
 
