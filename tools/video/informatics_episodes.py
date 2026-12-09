@@ -4559,6 +4559,7 @@ class I25:
         "n05": ("n", "Запомни. У переменной есть имя, тип и значение. Имя и тип остаются, значение меняется. "
                      "А константа не меняется никогда."),
     }
+    BEATS = {}     # длинные реплики котиков идут по частям, чтобы кадр под ними не стоял
     CUT = [("старт", 0, "типы", 0, {"hold": 2.5}), ("типы", 0, "конец", 0, {"fade_out": 1.5})]
     CHAPTERS = [("старт", "Сундук с ярлыком"), ("типы", "Слово, «да-нет» и константа"), ("вывод", "Что запомнить")]
     HOOK = ("кладу", -15, 135)           # Кир кладёт два яблока: ярлык тот же, а в сундуке уже семь
@@ -4657,14 +4658,29 @@ class I25:
             """Число яблок в кадре: ярлык над сундуком и клетка табло."""
             return dict(value(0, count), tags=names + [chest_tag(count)])
 
-        def during(key, action, pause, lead=0.0):
-            """Реплика звучит, а действие идёт в это время; после него — остаток реплики и пауза."""
+        def during(key, action, pause, lead=0.0, early=()):
+            """Реплика звучит, а действие идёт в это время; после него — остаток реплики и пауза.
+            early — [(секунда, setup), …]: что поставить в кадр до действия, чтобы кадр под репликой не стоял."""
             begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+
+            def until(second):
+                now = tim.act([{"wait": 0.05}])["end_frame"]
+                rest = second - (now - begin) / 30.0
+                if rest > 0.03:
+                    tim.act([{"wait": rest}])
+
+            for second, setup in early:
+                until(second)
+                tim.act([{"setup": setup, "dur": 0}])
             if lead > 0.0:
-                tim.act([{"wait": lead}])
+                until(lead)
             action()
-            now = tim.act([{"wait": 0.05}])["end_frame"]
-            tim.act([{"wait": max(0.2, S.dur[key] + pause - (now - begin) / 30.0)}])
+            until(S.dur[key] + pause)
+
+        def framed(*cells, after=None):
+            """Клетки табло в рамке: [строка, столбец]. after — шаг табло, за которым встаёт рамка."""
+            frame = [{"id": "m", "mark": [list(cell) for cell in cells]}]
+            return {"board": (after["board"] if after else []) + frame}
 
         EP.prepare(tim, kir)
         kir.act([{"goto": [cls.KIR_X, G], "max": 22}, {"wait": 0.3}])
@@ -4718,7 +4734,13 @@ class I25:
         S.note("яблоки: было, положили два, забрали три", start, seven, four)
         if (seven, four) != (7, 4):
             raise RuntimeError(f"в сундуке {seven} и {four} яблок, а в репликах семь и четыре")
-        S.say(tim, "n01", pause=0.4)
+        S.say(tim, "n01", pause=0.4, mid=notes(S, "n01", [
+            (0.3, "сундук с ярлыком — переменная"),
+            ("У неё есть имя", "имя — «яблоки»", framed((0, 0))),
+            ("и значение", "значение — сколько яблок", framed((0, 2))),
+            ("имя остаётся", None, framed((0, 0))),
+            ("а значение меняется", "было 5, стало 7, теперь 4", framed((0, 2))),
+            (S.dur["n01"] - 0.15, None, framed())]))
 
         # 2. Другие типы: «гость» — слово, «открыто» — да или нет.
         ack = tim.act([{"wait": 0.05}])
@@ -4735,9 +4757,11 @@ class I25:
         S.say(tim, "k03", pause=0.3)
         third = {"board": [{"id": "m", "cells": [["яблоки", "число", four], ["гость", "слово", who],
                                                  ["открыто", "да-нет", "нет"]], "row": 2}]}
-        S.say(tim, "n02", pause=0.2, mid=[(at_phrase(S, "n02", "А у переменной"), third, 0)])
-        kir.soft([{"goto": [button[0] + 1, G], "max": 5}, {"face": -1}])
-        tim.act([{"setup": value(1, guest()), "dur": 0}, {"wait": 0.2}])
+        during("n02", lambda: kir.soft([{"goto": [button[0] + 1, G], "max": 5}, {"face": -1}]), 0.2,
+               lead=at_phrase(S, "n02", "значений всего", -0.1),
+               early=[(at_phrase(S, "n02", "значение — слово", -0.2), framed((1, 2))),
+                      (at_phrase(S, "n02", "А у переменной"), framed(after=third))])
+        tim.act([{"setup": framed((2, 2), after=value(1, guest())), "dur": 0}, {"wait": 0.2}])
         S.say(tim, "k04", pause=0.9)             # облачко успевает погаснуть до кадра превью
         kir.soft([{"use": list(button), "key": 69}])
         opened = wait_door(True, 1.5)
@@ -4753,14 +4777,23 @@ class I25:
         # Тип: что можно хранить. Слово в «яблоки» — ошибка, клетка краснеет и возвращается к числу.
         wrong = {"board": [{"id": "m", "set": [[0, 2, KIR]], "row": 0, "ink": [[0, 2, no]], "mark": [[0, 2]]}]}
         right = {"board": [{"id": "m", "set": [[0, 2, four]], "row": None, "ink": [], "mark": []}]}
-        S.say(tim, "n03", pause=0.4, mid=[(at_phrase(S, "n03", "В «яблоки»"), wrong, 0),
-                                          (min(S.dur["n03"], at_phrase(S, "n03", "В «яблоки»") + 1.6), right, 0)])
+        S.say(tim, "n03", pause=0.4, mid=notes(S, "n03", [
+            (0.3, "что можно хранить?"),
+            ("её тип", "это решает тип", framed((0, 1), (1, 1), (2, 1))),
+            ("число, слово", None, framed((0, 1))),
+            ("слово или", None, framed((1, 1))),
+            ("«да-нет»", "", framed((2, 1)))])
+              + [(at_phrase(S, "n03", "В «яблоки»"), wrong, 0),
+                 (min(S.dur["n03"], at_phrase(S, "n03", "В «яблоки»") + 1.6), right, 0)])
         # Константа — тоже величина со своим типом, только значение у неё всегда одно.
         const = {"board": [{"id": "m", "title": "переменные и константа",
                             "cells": [["яблоки", "число", four], ["гость", "слово", guest()],
                                       ["открыто", "да-нет", "нет"], ["неделя", "число", "всегда 7"]],
                             "row": 3, "mark": [[3, 2]]}]}
-        S.say(tim, "n04", pause=0.5, mid=[(at_phrase(S, "n04", "Дней в неделе"), const, 0)])
+        S.say(tim, "n04", pause=0.5, mid=notes(S, "n04", [
+            (0.3, "а что не меняется никогда?"),
+            ("Дней в неделе", None, const),
+            ("Это константа", "константа: всегда семь")]))
 
         # 3. Вывод.
         ack = tim.act([{"wait": 0.05}])
@@ -4813,6 +4846,9 @@ class I26:
         "n04": ("n", "Складывать можно даже слова: «мур» плюс «глитч» — получится «мурглитч»."),
         "n05": ("n", "Запомни. В выражении сначала считают скобки, потом умножение и деление, "
                      "и только потом сложение и вычитание."),
+    }
+    BEATS = {      # длинные реплики котиков идут по частям, чтобы кадр под ними не стоял; здесь — свои границы
+        "t01": ["в первом", "и в трёх"],
     }
     CUT = [("старт", 0, "правило", 0, {"hold": 2.5}), ("правило", 0, "конец", 0, {"fade_out": 1.5})]
     CHAPTERS = [("старт", "Сколько яблок в сундуках?"), ("счёт", "Пересчитали по сундукам"),
@@ -4969,15 +5005,23 @@ class I26:
         twelve = dict(step("r", 1, "2 + 12"), tags=tags())
         answer = {"board": [{"id": "r", "set": [[2, 0, str(total)]], "ink": [[2, 0, good]], "mark": [[2, 0]]},
                             {"id": "a", "ink": [[2, 0, bad]], "strike": [2], "mark": []}]}
-        S.say(tim, "n01", pause=0.4, mid=[(at_phrase(S, "n01", "Сначала умножение"), rule, 0),
-                                          (at_phrase(S, "n01", "— двенадцать"), twelve, 0),
-                                          (at_phrase(S, "n01", "— четырнадцать"), answer, 0)])
+        S.say(tim, "n01", pause=0.4, mid=notes(S, "n01", [
+            (0.4, "почему вышло двадцать?"),
+            ("а по старшинству", "не подряд, а по старшинству!"),
+            ("три на четыре", "сначала 3 × 4"),
+            ("Потом сложение", "потом 2 + 12")])
+              + [(at_phrase(S, "n01", "Сначала умножение"), rule, 0),
+                 (at_phrase(S, "n01", "— двенадцать"), twelve, 0),
+                 (at_phrase(S, "n01", "— четырнадцать"), answer, 0)])
 
         # 4. Скобки: два сундука и ещё три, в каждом по четыре — вот когда выходит двадцать.
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "скобки", ack)
         brackets = {"board": [{"id": "a", "remove": True}, column("p", cls.LEFT, "со скобками", "(2 + 3) × 4")]}
-        EP.both(lambda: S.say(tim, "n02", pause=0.2, mid=[(at_phrase(S, "n02", "Тогда ставят"), brackets, 0)]),
+        bracket_notes = notes(S, "n02", [(0.4, "а когда выйдет двадцать?"), ("Тогда ставят", ""),
+                                         ("их считают первыми", "скобки считают первыми")])
+        EP.both(lambda: S.say(tim, "n02", pause=0.2,
+                              mid=bracket_notes + [(at_phrase(S, "n02", "Тогда ставят"), brackets, 0)]),
                 lambda: kir.soft([{"goto": [FIRST + 1, G], "max": 6}, {"face": 1}]))
         tim.act([{"setup": {"build": [[EXTRA, G, "Chest"]]}},
                  {"setup": {"stock": [[EXTRA, G, apple, 4], [FIRST, G, apple, 2]]}}, {"wait": 0.2}])
@@ -4989,7 +5033,14 @@ class I26:
         if five != [4] * 5:
             raise RuntimeError(f"в сундуках {five}, а в реплике пять раз по четыре")
         tim.act([{"setup": {"tags": tags()}, "dur": 0}, {"wait": 0.3}])
-        S.say(tim, "t03", pause=0.2)
+
+        def counted(count):
+            """Ярлыки первых count сундуков — жёлтые: Тим показывает, о каких сундуках говорит."""
+            scene["counted"] = count
+            return {"tags": tags()}
+
+        S.say(tim, "t03", pause=0.2, mid=[(at_phrase(S, "t03", "два сундука", -0.2), counted(2), 0),
+                                          (at_phrase(S, "t03", "ещё три", -0.2), counted(5), 0)])
         twenty = {"board": [{"id": "p", "set": [[2, 0, str(sum(five))]], "ink": [[2, 0, good]], "mark": [[2, 0]]}]}
         S.say(tim, "k07", pause=0.3, mid=[(at_phrase(S, "k07", "— пять", -0.3), step("p", 1, "5 × 4"), 0),
                                           (at_phrase(S, "k07", "— двадцать", -0.3), twenty, 0)])
@@ -4997,17 +5048,30 @@ class I26:
             raise RuntimeError(f"в пяти сундуках {sum(five)} яблок, а в реплике двадцать")
 
         # Значение выражения: число, «да-нет» или слово. Перед таблицей кадр без табло — для превью B.
-        clear = {"board": [{"id": "p", "remove": True}, {"id": "r", "remove": True}]}
+        clear = dict(counted(0), board=[{"id": "p", "remove": True}, {"id": "r", "remove": True}])
         ack = tim.act([{"setup": clear, "dur": 0}, {"wait": 0.05}])
         S.mark(tim, "пять сундуков", ack)        # кадр превью B — через 0,9 с: пять сундуков и запись со скобками
         tim.act([{"wait": 1.3}])
         table = {"board": [{"id": "v", "at": list(cls.VALUES), "cell": [70, 12], "font": 9,
                             "head": ["выражение", "значение"],
                             "cells": [["2 + 3 × 4", total], ["(2 + 3) × 4", sum(five)]], "ink": [], "grow": 0.4}]}
-        compare = {"board": [{"id": "v", "set": [[2, 0, f"{sum(five)} > {total}"], [2, 1, "да"]], "row": 2}]}
-        words = {"board": [{"id": "v", "set": [[3, 0, "«мур» + «глитч»"], [3, 1, "«мурглитч»"]], "row": 3}]}
-        S.say(tim, "n03", pause=0.3, mid=[(0.0, table, 0), (at_phrase(S, "n03", "двадцать больше"), compare, 0)])
-        S.say(tim, "n04", pause=0.5, mid=[(at_phrase(S, "n04", "«мур»"), words, 0)])
+        numbers = {"board": [{"id": "v", "mark": [[0, 1], [1, 1]]}]}
+        compare = {"board": [{"id": "v", "set": [[2, 0, f"{sum(five)} > {total}"], [2, 1, "?"]], "row": 2, "mark": []}]}
+        yes = {"board": [{"id": "v", "set": [[2, 1, "да"]], "mark": [[2, 1]]}]}
+        words = {"board": [{"id": "v", "set": [[3, 0, "«мур» + «глитч»"], [3, 1, "?"]], "row": 3, "mark": []}]}
+        glued = {"board": [{"id": "v", "set": [[3, 1, "«мурглитч»"]], "mark": [[3, 1]]}]}
+        # Таблица заполняется по словам рассказчицы, между шагами — заметки Тима: кадр под рассказом не стоит.
+        S.say(tim, "n03", pause=0.3, mid=[(0.0, table, 0)] + notes(S, "n03", [
+            (0.6, "у выражения есть значение"),
+            ("Оно бывает числом", None, numbers),
+            ("а бывает ответом", "а бывает «да» или «нет»"),
+            ("двадцать больше", "", compare),
+            ("четырнадцати?", "больше ли 20, чем 14?"),
+            ("Да.", "", yes)]))
+        S.say(tim, "n04", pause=0.5, mid=notes(S, "n04", [
+            (0.3, "а слова складывают?"),
+            ("«мур»", "", words),
+            ("получится", "вышло одно слово!", glued)]))
 
         # 5. Вывод.
         ack = tim.act([{"wait": 0.05}])
@@ -5068,6 +5132,11 @@ class I28:
                      "а в таблице номеров два: строка и столбец."),
     }
     # Между рядом сундуков и складом площадку перестраивает режиссёр — этот кусок вырезан.
+    BEATS = {      # длинные реплики котиков идут по частям, чтобы кадр под ними не стоял; под рассказом
+        # о складе облачко котика закрыло бы полки — заметка встаёт подписью над складом, в точке (столбец, ряд)
+        "n03": [("на полках", "одного номера мало", (365.0, 35.8)),
+                ("Нужны два", "два номера: полка и место", (365.0, 35.8))],
+    }
     CUT = [("старт", 0, "перестройка", 0, {"hold": 2.5}), ("склад", 0, "конец", 0, {"fade_out": 1.5})]
     CHAPTERS = [("старт", "Семь сундуков — одно имя"), ("номер", "Сундук по номеру"),
                 ("поиск", "Самый большой сбор"), ("склад", "Полка и место: два номера"), ("вывод", "Что запомнить")]
@@ -5154,6 +5223,15 @@ class I28:
                              "count": scene["held"][index], "color": gold if index == best else plain})
             return over + scene["labels"]
 
+        def calc(text):
+            """Заметка в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def shine(cells):
+            """Подсветка клеток: о каких сундуках сейчас речь."""
+            return {"glow": [{"id": "x", "cells": [list(cell) for cell in cells], "t": 0.5, "to": 0.9, "sec": 0.3,
+                              "pulse": True}]}
+
         def at_chest(index, best=None):
             """Кир идёт к сундуку с этим номером: столбец табло подсвечен, лучший сундук в рамке."""
             kir.soft([{"goto": [row[index], G], "max": 5}, {"face": 1}])
@@ -5182,7 +5260,17 @@ class I28:
 
         # 1. Семь сундуков — одно имя. Имя и номера встают под полом по словам Кира.
         S.say(tim, "k01", pause=0.3)
-        S.say(tim, "t01", pause=0.3)
+        days = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
+
+        def dated(count):
+            """Под первыми count сундуками — дни недели: Тим перечисляет имена, и кадр под репликой не стоит."""
+            scene["labels"] = [{"at": [x + 0.5, 42.75], "text": day, "color": plain}
+                               for x, day in zip(row[:count], days)]
+            return {"tags": tags()}
+
+        S.say(tim, "t01", pause=0.3, mid=[(at_phrase(S, "t01", "«Понедельник»", -0.2), dated(1), 0),
+                                          (at_phrase(S, "t01", "«вторник»", -0.2), dated(2), 0),
+                                          (at_phrase(S, "t01", "Запутаешься", -0.2), dated(7), 0)])
         name = [{"at": [FIRST - 0.8, 42.75], "text": "грибы", "color": gold}]
         numbers = [{"at": [x + 0.5, 42.75], "text": str(index + 1), "color": gold} for index, x in enumerate(row)]
         scene["labels"] = name
@@ -5196,7 +5284,10 @@ class I28:
         tim.act([{"wait": 1.3}])
         table = {"board": [{"id": "m", "at": list(cls.TABLE), "cell": [16, 12], "font": 9, "title": "массив «грибы»",
                             "head": [str(index + 1) for index in range(7)], "cells": [list(start)], "grow": 0.3}]}
-        S.say(tim, "n01", pause=0.3, mid=[(at_phrase(S, "n01", "это массив"), table, 0)])
+        S.say(tim, "n01", pause=0.3, mid=notes(S, "n01", [
+            (0.3, "семь значений — одно имя"),
+            ("это массив", "", table),
+            ("Каждое значение", "номер — и сундук найден")]))
 
         # 2. Сундук по номеру: что лежит, Кир «читает» в сундуке, а режиссёр — в игре.
         ack = tim.act([{"wait": 0.05}])
@@ -5224,9 +5315,16 @@ class I28:
             if rest > 0.03:
                 tim.act([{"wait": rest}])
 
+        until(0.3)
+        tim.act([{"setup": calc("где больше всего грибов?"), "dur": 0}])
+        until(at_phrase(S, "n02", "Идём по номерам", -0.2))
+        tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3},
+                 {"setup": calc("идём по номерам, помним лучший"), "dur": 0}])
         best = None
         for index, word in enumerate(("Первый", "Второй", "Третий", "Четвёртый", "Пятый", "шестой", "седьмой")):
             until(at_phrase(S, "n02", word) - 0.45)
+            if index == 0:
+                tim.act([{"setup": calc(""), "dur": 0}])
             if best is None or scene["held"][index] > scene["held"][best]:
                 best = index
             at_chest(index, best=best)
@@ -5243,12 +5341,15 @@ class I28:
         EP.both(lambda: kir.soft([{"goto": [cls.KIR_X, G], "max": 6}, {"face": 1}]),
                 lambda: tim.act([{"wait": 0.25}, {"setup": {"tags": tags(best=best)}, "dur": 0}]))
         tim.act([{"wait": 0.2}])
-        S.say(tim, "t04", pause=0.4)
+        scene["labels"] = [dict(label, text="чт") if label["text"] == str(best + 1) else label
+                           for label in scene["labels"]]
+        S.say(tim, "t04", pause=0.4, mid=[(at_phrase(S, "t04", "четверг", -0.2), {"tags": tags(best=best)}, 0),
+                                          (at_phrase(S, "t04", "Славно", -0.1), shine([(row[best], G)]), 0)])
 
         # Перестройка (вырезано): ряд сундуков убран, на его месте склад — три полки по четыре места.
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "перестройка", ack)
-        tim.act([{"setup": {"tags": [], "board": False}, "dur": 0}])
+        tim.act([{"setup": {"tags": [], "board": False, "glow": False}, "dur": 0}])
         kir.soft([{"goto": [cls.KIR_X, G], "max": 8}, {"face": 1}])
         log = T["LOG"]
         posts = [[x, y, log] for x in (RACK - 1, RACK + 4) for y in range(cls.SHELVES[0], G + 1)]
@@ -5290,7 +5391,16 @@ class I28:
         S.mark(tim, "склад", ack)
 
         # 4. Склад: номеров два — полка и место.
-        S.say(tim, "n03", pause=0.3, mid=[(at_phrase(S, "n03", "номер полки"), rack_tags(shelves=True), 0),
+        # Облачко Тима закрыло бы полки, поэтому под рассказом — подсветка: сначала полки по очереди, потом
+        # один сундук, который нужно назвать.
+        shelves = [[(RACK + spot, shelf_row) for spot in range(4)] for shelf_row in cls.SHELVES]
+        wanted = (RACK + place - 1, cls.SHELVES[shelf - 1])
+        down = at_phrase(S, "n03", "стоят на полках", -0.2)
+        S.say(tim, "n03", pause=0.3, mid=[(down, shine(shelves[0]), 0), (down + 0.5, shine(shelves[1]), 0),
+                                          (down + 1.0, shine(shelves[2]), 0),
+                                          (at_phrase(S, "n03", "одного номера мало", -0.1), shine([wanted]), 0),
+                                          (at_phrase(S, "n03", "Нужны два", -0.1), {"glow": False}, 0),
+                                          (at_phrase(S, "n03", "номер полки"), rack_tags(shelves=True), 0),
                                           (at_phrase(S, "n03", "номер места"), rack_tags(True, True), 0)])
         S.say(tim, "n04", pause=0.0, mid=[(at_phrase(S, "n04", "Полка два"), rack_tags(True, True, True), 0),
                                           (at_phrase(S, "n04", "место три"), rack_tags(True, True, True, True), 0)])
@@ -5301,10 +5411,12 @@ class I28:
         hundred = {"board": [{"id": "h", "at": list(cls.GRID), "cell": [10, 7],
                               "cells": [[""] * 10 for _line in range(10)], "mark": [[shelf - 1, place - 1]],
                               "grow": 0.6}]}
-        S.say(tim, "n05", pause=0.5, mid=[(at_phrase(S, "n05", "сто сундуков", -0.6), hundred, 0)])
+        whole = [cell for line in shelves for cell in line]
+        S.say(tim, "n05", pause=0.5, mid=[(at_phrase(S, "n05", "сто сундуков", -0.6), hundred, 0),
+                                          (at_phrase(S, "n05", "А имя у них", -0.2), shine(whole), 0)])
 
         # 5. Вывод.
-        ack = tim.act([{"wait": 0.05}])
+        ack = tim.act([{"setup": {"glow": False}, "dur": 0}, {"wait": 0.05}])
         S.mark(tim, "вывод", ack)
         S.say(tim, "n06", pause=1.2)
         ack = tim.act([{"wait": 0.3}])
@@ -5354,6 +5466,7 @@ class I27:
                      "Чтобы поменять два значения местами, нужна третья переменная."),
     }
     # Между сундуком «x» и обменом площадку перестраивает режиссёр — этот кусок вырезан.
+    BEATS = {}     # длинные реплики котиков идут по частям, чтобы кадр под ними не стоял
     CUT = [("старт", 0, "перестройка", 0, {"hold": 2.5}), ("обмен", 0, "конец", 0, {"fade_out": 1.5})]
     CHAPTERS = [("старт", "Икс равно икс плюс один?"), ("обмен", "Как поменять значения местами"),
                 ("третий", "Третий сундук"), ("вывод", "Что запомнить")]
@@ -5459,10 +5572,29 @@ class I27:
                 action()
             until(S.dur[key] + pause)
 
-        def listing(key, lines):
+        def listing(key, lines, line=0):
             """Листинг вдвое крупнее обычного; ширина — по самой длинной строке серии, чтобы панель не прыгала."""
             return {"code": [{"id": key, "at": [cx, cy], "lang": "pascal", "scale": 2, "cols": 11,
-                              "lines": lines, "line": 0}]}
+                              "lines": lines, "line": line}]}
+
+        def bar(key, line, error=0):
+            """Полоса листинга на строке line; error — строка с красной чертой (0 — нет)."""
+            return {"code": [{"id": key, "line": line, "error": error}]}
+
+        def act(setup):
+            return tim.act([{"setup": setup, "dur": 0}])
+
+        def calc(text):
+            """Заметка в облачке Тима (без голоса). Пустой текст убирает облачко."""
+            return {"say": {"who": TIM, "text": text, "t": 6.0} if text else {"who": TIM, "text": " ", "t": 0.03}}
+
+        def think(text):
+            """Новое облачко Тима — после короткой паузы без облачка: смена текста на месте почти не видна."""
+            tim.act([{"setup": calc(""), "dur": 0}, {"wait": 0.3}, {"setup": calc(text), "dur": 0}])
+
+        def glow(cells):
+            return {"glow": [{"id": "x", "cells": [[x, G] for x in cells], "t": 0.5, "to": 0.9, "sec": 0.3,
+                              "pulse": True}]}
 
         EP.prepare(tim, kir)
         kir.act([{"goto": [X - 1, G], "max": 22}, {"wait": 0.3}])
@@ -5482,12 +5614,18 @@ class I27:
         tim.act([{"wait": 0.7}])
 
         # 1. Сундук «x»: пять, шесть, два. Команда кладёт новое значение, старое пропадает.
-        S.say(tim, "k01", pause=0.3)
-        program = listing("p", ["x := 5;", "x := x + 1;"])
-        S.say(tim, "t01", pause=0.3, mid=[(at_phrase(S, "t01", "а команда", -0.3), program, 0)])
+        # Под длинными репликами кадр не стоит: листинг встаёт уже в реплике Кира, строка с «икс плюс один»
+        # подчёркнута как ошибка, а в ответе Тима черта уходит — это не ошибка, а команда.
+        program = listing("p", ["x := 5;", "x := x + 1;"], line=2)
+        S.say(tim, "k01", pause=0.3, mid=[(at_phrase(S, "k01", "«икс равно", -0.2), program, 0),
+                                          (at_phrase(S, "k01", "Так не бывает", -0.2), bar("p", 2, error=2), 0)])
+        S.say(tim, "t01", pause=0.3, mid=[(at_phrase(S, "t01", "а команда", -0.3), bar("p", 2), 0),
+                                          (at_phrase(S, "t01", "новое значение", 0.2), bar("p", 0), 0)])
         speak("n01", [("положить", lambda: assign(X, 5, "p", 1))])
-        speak("n02", [("Вторая", lambda: tim.act([{"setup": {"code": [{"id": "p", "line": 2}]}, "dur": 0}])),
-                      ("положить обратно", lambda: assign(X, scene["held"][X] + 1))], pause=0.1)
+        speak("n02", [("Вторая", lambda: act(bar("p", 2))),
+                      ("взять то", lambda: act(calc("в иксе лежит пять"))),
+                      ("прибавить один", lambda: think("пять плюс один — шесть")),
+                      ("положить обратно", lambda: (act(calc("")), assign(X, scene["held"][X] + 1)))], pause=0.1)
         if scene["held"][X] != 6:
             raise RuntimeError(f"в сундуке x {scene['held'][X]} яблок, а в реплике шесть")
         ack = tim.act([{"wait": 0.05}])
@@ -5496,14 +5634,14 @@ class I27:
         S.say(tim, "k02", pause=0.3)
         S.say(tim, "t02", pause=0.3)
         third = {"code": [{"id": "p", "set": [[3, "x := 2;"]]}]}
-        speak("n03", [("положить в икс два", lambda: (tim.act([{"setup": third, "dur": 0}]), assign(X, 2, "p", 3)))],
-              pause=0.6)
+        speak("n03", [("положить в икс два", lambda: (tim.act([{"setup": third, "dur": 0}]), assign(X, 2, "p", 3))),
+                      ("И шестёрки", lambda: act(calc("шестёрка пропала!")))], pause=0.6)
         S.note("сундук x после трёх команд", scene["held"][X])
 
         # Перестройка (вырезано): вместо сундука «x» — сундуки «a» и «b» с тремя и семью яблоками.
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "перестройка", ack)
-        tim.act([{"setup": {"tags": [], "code": False}, "dur": 0},
+        tim.act([{"setup": dict(calc(""), tags=[], code=False), "dur": 0},
                  {"setup": {"unstock": [[X, G, apple, 0]]}}, {"setup": {"unbuild": [[X, G]]}}, {"wait": 0.2},
                  {"setup": {"teleport": [[TIM] + PD.stand(T + 1), [KIR] + PD.stand(A - 1)]}}, {"wait": 0.2},
                  {"setup": {"build": [[A, G, "Chest"], [B, G, "Chest"]]}},
@@ -5518,7 +5656,10 @@ class I27:
         S.mark(tim, "обмен", ack)
 
         # 2. Обмен в две команды теряет тройку.
-        S.say(tim, "n04", pause=0.3)
+        S.say(tim, "n04", pause=0.3, mid=notes(S, "n04", [
+            ("В первом сундуке", "в первом — три", glow([A])),
+            ("во втором", "во втором — семь", glow([B])),
+            ("Надо поменять", "а надо — семь и три!", {"glow": False})]))
         speak("k03", [("В первый", lambda: assign(A, scene["held"][B], "s", 1)),
                       ("И наоборот", lambda: assign(B, scene["held"][A], "s", 2))], pause=0.0)
         lost = show()
@@ -5527,7 +5668,9 @@ class I27:
             raise RuntimeError(f"после «a := b; b := a» в сундуках {lost}, а в реплике семь и семь")
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "пропала", ack)
-        S.say(tim, "k04", pause=0.3)
+        S.say(tim, "k04", pause=0.3, mid=[(at_phrase(S, "k04", "Семь и семь", -0.2), glow([A, B]), 0),
+                                          (at_phrase(S, "k04", "А тройка", -0.2),
+                                           dict(bar("s", 2, error=2), glow=False), 0)])
 
         # 3. Третий сундук: значение сначала откладывают.
         ack = tim.act([{"wait": 0.05}])
@@ -5536,15 +5679,20 @@ class I27:
         def spare():
             tim.act([{"setup": {"build": [[T, G, "Chest"]]}}, {"wait": 0.1}])
             scene["chests"] = [(A, "a"), (B, "b"), (T, "t")]
-            show(**{"code": [{"id": "s", "lines": ["t := a;", "a := b;", "b := t;"], "line": 0}]})
+            show(**{"code": [{"id": "s", "lines": ["t := a;", "a := b;", "b := t;"], "line": 0, "error": 0}]})
 
         speak("t03", [("Вернём", lambda: assign(A, 3, "s", 0)), ("Нужен третий", spare)])
         ready = show()
         if ready != [3, 7, 0]:
             raise RuntimeError(f"перед обменом в сундуках {ready}, а должно быть три, семь и пусто")
+        # Между шагами — заметки Тима: что теперь лежит в сундуке. К кадру превью облачка уже нет.
         speak("n05", [("Шаг первый", lambda: assign(T, scene["held"][A], "s", 1)),
-                      ("Шаг второй", lambda: assign(A, scene["held"][B], "s", 2)),
-                      ("Шаг третий", lambda: assign(B, scene["held"][T], "s", 3))], pause=0.1)
+                      ("сколько в первом", lambda: act(calc("тройка — в запасном"))),
+                      ("Шаг второй", lambda: (act(calc("")), assign(A, scene["held"][B], "s", 2))),
+                      ("сколько во втором", lambda: act(calc("в первом — семь"))),
+                      ("Шаг третий", lambda: (act(calc("")), assign(B, scene["held"][T], "s", 3))),
+                      ("три из запасного", lambda: act(calc("во втором — три. Готово!")))], pause=0.1)
+        act(calc(""))
         swapped = show()
         S.note("после трёх команд", swapped)
         if swapped != [7, 3, 3]:
