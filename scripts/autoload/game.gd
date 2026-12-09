@@ -1473,6 +1473,49 @@ func chop_plant(p, i: int) -> String:
 			String(info["name"]), seeds, tail]
 
 
+## Рубят ли растение i работники-лесорубы: живое дерево (брёвна есть), не лиана-опора и не
+## гнездо. Куст, колоски и росток с брёвнами 0 — не дерево.
+func plant_fellable(i: int) -> bool:
+	var plant = World.plants[i] if i >= 0 and i < World.plants.size() else null
+	if plant == null or not is_instance_valid(plant) or not bool(plant.alive) or bool(plant.get("no_chop")):
+		return false
+	var info: Dictionary = _plant_info(i)
+	return int(info.get("logs", 0)) > 0 and not bool(info.get("fixed", false))
+
+
+## Работник-лесоруб срубил взрослое дерево i (хост): [[предмет, сколько], …] — то же, что
+## дерево даёт герою (chop_plant): брёвна, что ещё даёт ствол, спелые плоды и, с шансом seed2,
+## лишнее семечко. Первое семечко лесоруб тут же сажает на месте дерева: растение i снова
+## росток. Узел тот же — номера растений не съезжают, а список растений мира не растёт с
+## каждым срубленным деревом. [] — рубить нечего.
+func plant_fell(i: int) -> Array:
+	_ensure_flora()
+	if not Net.is_authority() or not plant_fellable(i):
+		return []
+	var plant = World.plants[i]
+	if not bool(plant.call("grown")):
+		return []
+	var info: Dictionary = _plant_info(i)
+	var out: Array = [[int(info.get("log_item", IDs.I.LOG)), int(info["logs"])]]
+	for ex in info.get("extra", []):
+		out.append([int(ex[0]), int(ex[1])])
+	if randf() < float(info.get("seed2", 0.0)):
+		out.append([int(info.get("seed", IDs.I.SEED_BUSH)), 1])
+	var ripe: int = int(flora[i])
+	if ripe > 0:
+		out.append([int(info["item"]), ripe])
+	plant.born = game_time
+	plant.call("shake")
+	flora[i] = 0
+	_flora_t[i] = 0.0
+	_flora_dirty = true
+	_flora_send_t = 0.0
+	if Net.is_host():
+		_send_flora()
+		_flora_dirty = false
+	return out
+
+
 ## Посадить семечко seed_id в клетку cell (хост). "" — посажено, иначе — почему нет.
 func plant_seed(_p, seed_id: int, cell: Vector2i) -> String:
 	var kind: String = World.seed_kind(seed_id)

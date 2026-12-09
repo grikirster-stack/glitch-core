@@ -14,7 +14,7 @@ extends ScenarioBase
 ## место, прилавок и почта, логика на лучах, ящик запроса, ящик заказа). Новая постройка — дописать сюда.
 const KINDS: Array = ["Pail", "Basket", "Cart", "Bench", "Rod", "Guard", "Stall", "Mail", "WormFeeder", "WormBurrow",
 		"RequestBox", "OrderBox", "Barrel", "Ember", "ColorGlass", "Shutter", "Lever", "Button", "Plate", "Sensor", "SignalLamp",
-		"Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Neuron", "Oven", "Counter"]
+		"Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Neuron", "Oven", "Counter", "Lumber"]
 ## Экраны телефона: холст, масштаб интерфейса, во сколько раз крупнее кнопки (TouchControls
 ## растит их до 10 мм: на телефоне 6,5″ это 1,1, на маленьком — 1,2–1,3), имя, виден ли хвост.
 const SCREENS: Array = [[Vector2(1280, 720), 1.0, 1.0, "лёжа 16:9", true], [Vector2(1600, 720), 1.0, 1.1, "лёжа 20:9", true],

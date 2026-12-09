@@ -21,7 +21,7 @@ const HINT_STALL: String = "Выполни задание жителя Мург�
 const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."
 const HINT_ORDERS: String = "заказов нет: открой ящик и выбери, что держать"
 const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD,
-		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST, "Seller": IDs.I.STALL}
+		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST, "Seller": IDs.I.STALL, "Lumber": IDs.I.WORK_LUMBER}
 
 
 ## Постройки хозяйства героя: {"places", "pails", "stalls", "mails", "burrows", "orders"} —
