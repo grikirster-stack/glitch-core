@@ -885,8 +885,9 @@ class Runner extends Node:
 				t_single.replace("\n", " | "))
 		_ok("строка сетевого: имя игры, сид, смена, ники", t_net.begins_with("Сетевая «Экспедиция Аня» · ")
 				and t_net.contains("сид 777 · смена 5 · игроков 2: Аня, Борис"), t_net.replace("\n", " | "))
-		_ok("битый файл — серая строка с причиной", b_bad.disabled and b_bad.text.contains("не читается"),
-				b_bad.text.replace("\n", " | "))
+		_ok("битый файл — тусклая строка с причиной, загрузить её нельзя", b_bad.text.contains("не читается")
+				and not menu.row_loadable(by_slot.get(SAVE_SLOTS[2], 0))
+				and b_bad.get_theme_color("font_color") == mm.DIM_ROW_COLOR, b_bad.text.replace("\n", " | "))
 		var ts: String = mm.format_time(int(menu.saves[by_slot.get(SAVE_SLOTS[0], 0)]["time"]))
 		_ok("дата файла — дд.мм.гггг чч:мм, сегодня", ts.length() == 16 and ts.substr(6, 4)
 				== str(Time.get_datetime_dict_from_system()["year"]) and mm.format_time(0) == "дата неизвестна", ts)
@@ -895,9 +896,14 @@ class Runner extends Node:
 				and menu.save_buttons[menu.selected_save].button_pressed)
 		var k_net: int = by_slot.get(SAVE_SLOTS[1], 0)
 		menu.save_buttons[k_net].pressed.emit()
+		_ok("тап по строке — выбор", menu.selected_save == k_net and menu.save_buttons[k_net].button_pressed)
+		# Строку, которая не читается, выбрать можно — иначе её не удалить (#749).
 		b_bad.pressed.emit()
-		_ok("тап по строке — выбор (битая не выбирается)", menu.selected_save == k_net
-				and menu.save_buttons[k_net].button_pressed)
+		_ok("битую строку можно выбрать: «Удалить» открыта, «Загрузить» и «Отправить другу» серые",
+				menu.selected_save == by_slot.get(SAVE_SLOTS[2], 0) and b_bad.button_pressed
+				and not menu.save_buttons[k_net].button_pressed and not menu.load_delete_button.disabled
+				and menu.load_go_button.disabled and menu.load_export_button.disabled)
+		menu.save_buttons[k_net].pressed.emit()
 		var ses: Dictionary = mm.load_session(menu.saves[by_slot.get(SAVE_SLOTS[0], 0)])
 		_ok("одиночная из сохранения: сид файла, без хардкора, слот в Net.session[load]",
 				ses == {"mode": "single", "seed": 4242, "hardcore": false, "load": SAVE_SLOTS[0]}, str(ses))
@@ -933,6 +939,7 @@ class Runner extends Node:
 				and menu.host_load_button.text == "Из сохранения…")
 		menu.show_screen("main")
 		_check_exchange(menu, save_s, mm)
+		_check_history(menu, save_s, mm)
 		for s in SAVE_SLOTS:
 			save_s.remove(s)
 		_ok("тест убрал за собой свои слоты", not save_s.exists(SAVE_SLOTS[0]) and not save_s.exists(SAVE_SLOTS[1])
@@ -1051,6 +1058,138 @@ class Runner extends Node:
 		_ok("«Назад» из мастерской — экран «Свободная игра»", menu.current_screen == "free")
 		menu.queue_free()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+	## История мира, удаление и звёздочка на экране «Загрузить» (#749): кнопки под списком,
+	## «Автосохранения» — записи выбранного мира, возврат к записи, «Удалить» вторым нажатием
+	## (запись, мир, битый файл), звёздочка ставит мир первым.
+	func _check_history(menu, save_s: GDScript, mm) -> void:
+		print("== Меню: история мира, удаление и звёздочка (#749) ==")
+		var hist: GDScript = load("res://scripts/core/save_history.gd")
+		var world: Node = get_tree().root.get_node("World")
+		var grid: PackedByteArray = PackedByteArray()
+		grid.resize(int(world.get("W")) * int(world.get("H")))
+		var slot: String = SAVE_SLOTS[0]
+		var body: Dictionary = {"version": save_s.VERSION, "seed": 4242, "title": "Мой замок",
+				"game": {"day_number": 3}, "player": {}, "world": {"w": int(world.get("W")), "h": int(world.get("H")),
+				"tiles": grid, "fluid": grid, "explored": grid}}
+		_write_save(save_s, slot, body)
+		hist.clear(slot)
+		for s in SAVE_SLOTS:
+			save_s.set_fav(s, false)
+		menu.show_load("single")
+		menu.select_slot(slot)
+		var page: Control = menu.screens["load"]
+		var need: Vector2 = page.get_combined_minimum_size()
+		_ok("под списком: «Удалить» и звёздочка — в ряду обмена, «Автосохранения» — между «Назад» и «Загрузить»",
+				menu.load_delete_button.get_parent() == menu.load_export_button.get_parent()
+				and menu.load_fav_button.get_parent() == menu.load_export_button.get_parent()
+				and menu.load_copies_button.get_parent() == menu.load_go_button.get_parent()
+				and menu.load_copies_button.get_index() == menu.load_go_button.get_index() - 1
+				and menu.load_delete_button.text == "Удалить" and not menu.load_delete_button.disabled)
+		_ok("экран «Загрузить» с новыми кнопками не шире страницы и влезает по высоте в 720",
+				need.x <= float(mm.NET_W) + 0.5 and need.y <= 700.0, "%.0f × %.0f px" % [need.x, need.y])
+		_ok("у мира без истории «Автосохранения» серая", menu.load_copies_button.disabled
+				and menu.load_copies_button.text == "Автосохранения")
+		# Два рассвета (смены 3 и 4), в слоте — смена 5.
+		hist.keep(slot, hist.DAWN, 3)
+		body["game"] = {"day_number": 4}
+		_write_save(save_s, slot, body)
+		hist.keep(slot, hist.DAWN, 4)
+		body["game"] = {"day_number": 5}
+		_write_save(save_s, slot, body)
+		var now_bytes: PackedByteArray = FileAccess.get_file_as_bytes(save_s.path_for(slot))
+		menu.refresh_saves()
+		menu.select_slot(slot)
+		_ok("у мира с историей — «Автосохранения (2)»", not menu.load_copies_button.disabled
+				and menu.load_copies_button.text == "Автосохранения (2)", menu.load_copies_button.text)
+		menu.load_copies_button.pressed.emit()
+		var first: String = menu.save_buttons[0].text if not menu.save_buttons.is_empty() else ""
+		_ok("«Автосохранения»: тот же экран, записи этого мира — новые сверху", menu.current_screen == "load"
+				and menu.load_for == "copies" and menu.load_title.text == "Автосохранения «Мой замок»" and menu.saves.size() == 2
+				and first.begins_with("Рассвет смены 4 · ") and first.ends_with("\nавтосохранение")
+				and menu.selected_save == 0 and menu.load_go_button.text == "Загрузить", first.replace("\n", " | "))
+		_ok("у записей нет «Принять файл», звёздочки и «Автосохранения»; загрузить, отправить и удалить — можно",
+				not menu.load_import_button.visible and not menu.load_fav_button.visible
+				and not menu.load_copies_button.visible and not menu.load_delete_button.disabled
+				and not menu.load_export_button.disabled and not menu.load_go_button.disabled
+				and menu.load_hint_label.text.contains("До возврата"), menu.load_hint_label.text)
+		_ok("файл записи для друга зовётся со сменой", save_s.bundle_file_name(slot, 4) == "Мой_замок_смена_4.mursave"
+				and save_s.bundle_file_name(slot) == "Мой_замок.mursave", save_s.bundle_file_name(slot, 4))
+		# Возврат к рассвету смены 3: в слоте — тот мир, прежнее — строкой «До возврата».
+		menu.select_save(1)
+		var back_ok: bool = menu.restore_selected()
+		menu.refresh_saves()
+		var undo_row: int = -1
+		for k in menu.saves.size():
+			if String(menu.saves[k]["key"]) == "u5":
+				undo_row = k
+		_ok("возврат к записи: в слоте мир того рассвета, прежнее — строкой «До возврата»", back_ok
+				and int(save_s.slot_info(slot)["day"]) == 3 and undo_row >= 0 and menu.saves.size() == 3
+				and hist.read(slot, "u5")["main"] == now_bytes
+				and String(menu.save_buttons[maxi(undo_row, 0)].text).begins_with("До возврата, смена 5 · "),
+				str(hist.keys(slot)))
+		# «Удалить» запись: первое нажатие спрашивает, другая строка вопрос снимает, второе — удаляет.
+		menu.select_save(undo_row)
+		menu.load_delete_button.pressed.emit()
+		_ok("«Удалить»: первое нажатие только спрашивает", hist.count(slot) == 3
+				and menu.load_delete_button.text == "Точно удалить?" and menu.delete_armed == undo_row
+				and menu.load_hint_label.text.contains("насовсем"), menu.load_hint_label.text)
+		_ok("с вопросом на кнопке страница по-прежнему не шире", page.get_combined_minimum_size().x <= float(mm.NET_W) + 0.5,
+				"%.0f px" % page.get_combined_minimum_size().x)
+		menu.select_save((undo_row + 1) % 3)
+		_ok("выбрали другую строку — вопрос снят", menu.load_delete_button.text == "Удалить" and menu.delete_armed == -1
+				and hist.count(slot) == 3)
+		menu.select_save(undo_row)
+		menu.load_delete_button.pressed.emit()
+		menu.load_delete_button.pressed.emit()
+		_ok("второе нажатие удаляет запись — и только её", hist.count(slot) == 2 and not Array(hist.keys(slot)).has("u5")
+				and menu.saves.size() == 2 and menu.load_for == "copies" and save_s.exists(slot), str(hist.keys(slot)))
+		# Запись истории — тот же файл мира: принимается, как от друга.
+		var taken: String = save_s.title_slot("Мой замок")
+		save_s.remove(taken)
+		menu.go_back()
+		_ok("«Назад» из записей — к мирам, тот же мир выбран", menu.current_screen == "load" and menu.load_for == "single"
+				and menu.load_title.text == "Загрузить" and menu.load_import_button.visible
+				and menu.selected_save >= 0 and String(menu.saves[menu.selected_save]["slot"]) == slot)
+		_ok("запись истории принимается как обычный файл мира",
+				menu.import_bytes(FileAccess.get_file_as_bytes(hist.path_for(slot, "d4"))) and save_s.exists(taken)
+				and int(save_s.slot_info(taken)["day"]) == 4, menu.load_hint_label.text)
+		save_s.remove(taken)
+		menu.refresh_saves()
+		# Звёздочка: сетевое сохранение записано раньше, но встаёт первым.
+		menu.select_slot(SAVE_SLOTS[1])
+		menu.load_fav_button.pressed.emit()
+		_ok("звёздочка: мир — первый в списке и остаётся выбранным, отметка в файле", save_s.is_fav(SAVE_SLOTS[1])
+				and String(menu.saves[0]["slot"]) == SAVE_SLOTS[1] and bool(menu.saves[0]["fav"])
+				and menu.selected_save == 0 and menu.selected_fav() and FileAccess.file_exists(save_s.marks_path()),
+				String(menu.saves[0]["slot"]))
+		menu.load_fav_button.pressed.emit()
+		_ok("второе нажатие звёздочку снимает", not save_s.is_fav(SAVE_SLOTS[1]) and not menu.selected_fav()
+				and String(menu.saves[menu.selected_save]["slot"]) == SAVE_SLOTS[1])
+		# «Удалить» мир: файл, история и звёздочка; битый файл удаляется так же.
+		save_s.set_fav(slot, true)
+		menu.refresh_saves()
+		var worlds: int = menu.saves.size()
+		menu.select_slot(slot)
+		menu.load_delete_button.pressed.emit()
+		var asked: bool = save_s.exists(slot) and menu.load_hint_label.text.contains("«Мой замок»")
+		var armed_w: float = page.get_combined_minimum_size().x
+		menu.load_delete_button.pressed.emit()
+		_ok("«Удалить» мир: вопрос с названием, вторым нажатием — ни файла, ни истории, ни звёздочки", asked
+				and not save_s.exists(slot) and hist.count(slot) == 0 and not save_s.is_fav(slot)
+				and menu.saves.size() == worlds - 1 and menu.load_delete_button.text == "Удалить", menu.load_hint_label.text)
+		_ok("четыре кнопки в ряд и «Точно удалить?» на одной из них — страница не шире", armed_w <= float(mm.NET_W) + 0.5,
+				"%.0f px" % armed_w)
+		var k_bad: int = -1
+		for k in menu.saves.size():
+			if String(menu.saves[k]["slot"]) == SAVE_SLOTS[2]:
+				k_bad = k
+		menu.select_save(k_bad)
+		menu.load_delete_button.pressed.emit()
+		menu.load_delete_button.pressed.emit()
+		_ok("файл, который не читается, тоже удаляется", k_bad >= 0 and not save_s.exists(SAVE_SLOTS[2])
+				and menu.saves.size() == worlds - 2)
+		menu.show_screen("main")
 
 	## Обмен мирами: «Отправить другу» пишет выбранное сохранение файлом, «Принять файл»
 	## кладёт такой файл новым сохранением и выбирает его в списке.
