@@ -2771,13 +2771,16 @@ func _setup(s: Dictionary) -> void:
 					"on": m.get("on"), "mode": m.get("mode")}
 				# Что горит в схеме (съёмка, разбор дубля): нейрон, заслонка, горелка, маяк, смеситель.
 				# plays — сколько раз прозвучало пианино, given — сколько предметов выдал раздатчик,
-				# shots — сколько раз выстрелила салютница, flips — сколько раз щёлкнула защёлка. Удочка:
+				# shots — сколько раз выстрелила салютница, flips — сколько раз щёлкнула защёлка. Счётчик:
+				# value — цифра, base — основание, counted и carries — импульсов и переносов. Удочка:
 				# cast — заброс (0 — леска смотана, 1 — поплавок на воде, 2 — клюёт), fish_n и fish_cap —
 				# сколько рыб в её водоёме и сколько он держит.
 				for f in ["firing", "color", "active", "lit", "plays", "given", "shots", "flips", "cast", "fish_n",
-						"fish_cap"]:
+						"fish_cap", "value", "counted", "carries"]:
 					if m.get(f) != null:
 						mi[f] = m.get(f)
+				if String(m.kind) == "Counter":
+					mi["base"] = int(m.call("base"))
 				if m.has_method("is_open"):
 					mi["open"] = bool(m.call("is_open"))
 				if m.has_method("burning"):
