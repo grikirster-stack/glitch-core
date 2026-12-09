@@ -422,6 +422,10 @@ func _input(event: InputEvent) -> void:
 				and Net.is_online() and NetChat.instance != null and not blocking():
 			toggle_chat()   # чат по сети (docs/chat.md)
 			get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_T and Game.creative and not blocking():
+			# Мастерская (ADR-011): T — кнопка времени. В сети T — чат, но мастерская одиночная.
+			hud._on_clock()
+			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_I or k.keycode == KEY_TAB:
 			toggle_inventory()
 			get_viewport().set_input_as_handled()

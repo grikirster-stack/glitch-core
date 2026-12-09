@@ -217,7 +217,7 @@ func _start() -> void:
 func _intro_notify() -> void:
 	if Game.creative:
 		# Мастерская: что тут можно, а не история Мурры.
-		for line in Creative.INTRO:
+		for line in Creative.intro(UI.touch_on):
 			Game.notify(line, Color(0.75, 1.0, 0.85))
 		return
 	if WorldPack.active() and not WorldPack.intro().is_empty():

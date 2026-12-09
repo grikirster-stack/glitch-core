@@ -277,6 +277,17 @@ const CONTROLS_CAPS: Array = [
 	[["A  D", "идти"], ["ПРОБЕЛ", "прыжок"], ["@L", "копать"], ["@R", "поставить"]],
 	[["E", "действие"], ["TAB", "рюкзак"], ["@W", "другая вещь"], ["ESC", "пауза"]],
 ]
+## Третий ряд той же подсказки — только в мастерской (ADR-011): полёт и кнопка времени.
+const CONTROLS_CAPS_CREATIVE: Array = [["ПРОБЕЛ ×2", "полёт"], ["W  S", "выше и ниже"], ["T", "время суток"]]
+
+
+## Ряды подсказки управления для этой игры: в мастерской — с рядом про полёт и время.
+static func controls_caps() -> Array:
+	if not Game.creative:
+		return CONTROLS_CAPS
+	var out: Array = CONTROLS_CAPS.duplicate()
+	out.append(CONTROLS_CAPS_CREATIVE)
+	return out
 ## Плашка «Новый цвет!» (ADR-005 § 13): первый раз за игру луч нового цвета — праздник
 ## и одна строка, что этот цвет делает. Так ребёнок сам собирает таблицу цветов § 5.
 const DISC_SEC: float = 4.0
@@ -618,6 +629,10 @@ func _ready() -> void:
 	_guide_hide = _guide_button("Скрыть", _on_guide_hide)
 	_guide_help = _guide_button("?", _on_guide_help)
 	_guide_help.tooltip_text = "Подсказки по строительству мастерской"
+	# Кнопка времени мастерской (ADR-011): значок рисуем сами — солнце, месяц, «стоит».
+	_clock_btn = _guide_button("", _on_clock)
+	_clock_btn.tooltip_text = "Время суток [T]: идёт само → утро → день → ночь"
+	_clock_btn.draw.connect(_draw_clock_btn)
 	_map_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
 	_map_tex = ImageTexture.create_from_image(_map_img)
 	_fog_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
@@ -2308,7 +2323,8 @@ func _burner_near() -> bool:
 
 ## Целых секунд до ночи (вверх) в сумерках, иначе -1.
 func _night_countdown() -> int:
-	if not Game.is_dusk():
+	# В мастерской ночь ничем не грозит: отсчёта «до ночи» там нет.
+	if not Game.is_dusk() or Game.creative:
 		return -1
 	return int(ceil((Balance.NIGHT_START - Game.time_of_day) * Balance.DAY_LENGTH))
 
@@ -2506,12 +2522,16 @@ func _draw_map_layer() -> void:
 	# ПК: r == MAP_SIZE, rect совпадает с draw_texture. Тач: текстура вписана.
 	# Нативный размер (ПК, 186×52) — draw_texture: тест миникарты зовёт слой вне
 	# _draw, а draw_texture_rect там падает. Ужатая карта телефона — только в _draw.
+	# В мастерской (ADR-011) тумана войны нет — и миникарта открыта целиком.
+	var fog: bool = not Game.creative
 	if r.size == Vector2(MAP_SIZE):
 		c.draw_texture(_map_tex, r.position)
-		c.draw_texture(_fog_tex, r.position)
+		if fog:
+			c.draw_texture(_fog_tex, r.position)
 	else:
 		c.draw_texture_rect(_map_tex, r, false)
-		c.draw_texture_rect(_fog_tex, r, false)
+		if fog:
+			c.draw_texture_rect(_fog_tex, r, false)
 	c.draw_rect(r, Color(C_LINE, 0.25), false, 1.0)
 	var sx: float = r.size.x / float(World.W)
 	var sy: float = r.size.y / float(World.H)
@@ -3061,7 +3081,7 @@ func layout_screen_rect(key: String) -> Rect2:
 func covers_screen(pos: Vector2) -> bool:
 	_ensure_layout()
 	var point := pos / UI.ui_scale
-	for key in ["card", "hp", "emp", "rest", "day", "countdown", "map", "team", "hint", "notes", "status"]:
+	for key in ["card", "hp", "emp", "rest", "day", "countdown", "map", "team", "hint", "notes", "status", "clock"]:
 		var r: Rect2 = _lay.get(key, Rect2())
 		if r.has_point(point):
 			return true
@@ -3105,7 +3125,7 @@ func _layout_sig() -> int:
 			team_mates.size(), night_countdown, Game.day_number, Game.phase_name(), tsig,
 			player != null, _hotbar_count(), card_text, card_have, card_need, Game.signal_sent,
 			1 if UI.touch_on else 0, 1 if _intro_done else 0, _intro_index(),
-			1 if _player_acting() else 0, rest_shown()])
+			1 if _player_acting() else 0, rest_shown(), Game.creative, Game.clock_mode])
 
 
 ## Узел TouchControls, если сенсорное управление включено (иначе null).
@@ -3292,6 +3312,8 @@ func day_label() -> String:
 	var s: String = "Смена %d — %s" % [Game.day_number, Game.phase_name()]
 	if Game.creative:
 		s = "Мастерская — %s" % Game.phase_name()   # смены там не в счёт: видно режим и время суток
+		if Game.clock_stopped():
+			s += " · стоит"   # кнопка времени: часы стоят на этом времени суток
 	if Game.signal_sent:
 		s += " · Сигнал отправлен"
 	# Котолёт: в другом биоме — его имя первым (Мурград не пишем — дом).
@@ -3504,6 +3526,55 @@ func _card_sub_font() -> int:
 
 
 func _compute_layout() -> Dictionary:
+	var L: Dictionary = _layout_blocks()
+	_place_clock(L)
+	return L
+
+
+## Кнопка времени мастерской (ADR-011, этап М2) на мониторе: квадрат слева от строки суток.
+## На телефоне её нет — там круглая кнопка «время» в ряду «импульса» (TouchControls).
+const CLOCK_W: float = 28.0
+var _clock_btn: Button = null
+
+
+func _place_clock(L: Dictionary) -> void:
+	if _clock_btn == null:
+		return
+	var on: bool = L.has("clock")
+	_clock_btn.visible = on
+	_clock_btn.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+	if on:
+		var r: Rect2 = L["clock"]
+		_clock_btn.position = r.position
+		_clock_btn.size = r.size
+		_clock_btn.queue_redraw()
+
+
+func _on_clock() -> void:
+	var said: String = Game.cycle_clock()
+	if said != "":
+		Game.notify(said, Color(1.0, 0.9, 0.6))
+	_state_t = 0.0
+
+
+## Значок на кнопке времени: ночью — месяц, иначе солнце; часы стоят — под ним полоска.
+func _draw_clock_btn() -> void:
+	var b: Button = _clock_btn
+	var o: Vector2 = b.size * 0.5 + Vector2(0.0, -1.0 if Game.clock_stopped() else 0.0)
+	var ink: Color = C_INTERACT
+	if Game.is_night():
+		b.draw_circle(o, 7.0, ink)
+		b.draw_circle(o + Vector2(3.5, -3.0), 6.5, C_PLATE)
+	else:
+		b.draw_circle(o, 4.5, ink)
+		for i in 8:
+			var ray: Vector2 = Vector2.RIGHT.rotated(TAU * float(i) / 8.0)
+			b.draw_line(o + ray * 6.5, o + ray * 9.5, ink, 1.5)
+	if Game.clock_stopped():
+		b.draw_rect(Rect2(o + Vector2(-8.0, 10.0), Vector2(16.0, 2.0)), ink)
+
+
+func _layout_blocks() -> Dictionary:
 	var L: Dictionary = {}
 	var w: float = size.x
 	var h: float = size.y
@@ -3522,6 +3593,9 @@ func _compute_layout() -> Dictionary:
 				L["rest"] = Rect2(PAD + HP_W + 6.0, 8.0, REST_W, HP_H)
 		var dw: float = maxf(_tw(day_label(), fs), STRIP_W)
 		L["day"] = Rect2(w - PAD - dw, 6.0, dw, 34.0)
+		if Game.creative:
+			# Мастерская: кнопка времени — слева от строки суток, которой она правит.
+			L["clock"] = Rect2(w - PAD - dw - 8.0 - CLOCK_W, 6.0, CLOCK_W, CLOCK_W)
 		if night_countdown >= 0:
 			var cw: float = _tw(_countdown_label(), fb) + 24.0
 			L["countdown"] = Rect2((w - cw) * 0.5, 8.0, cw, 26.0)
@@ -4824,7 +4898,8 @@ func _draw() -> void:
 	# цвет угрозы. Метку ставим по квантованному времени — ровно тому, что в
 	# ключе перерисовки. night — на уровне функции: скобки в конце _draw
 	# читают ту же переменную и когда блока суток в раскладке нет.
-	var night: bool = Game.is_night()
+	# В мастерской (ADR-011) ночь — просто темнота: ни цвета угрозы, ни скобок по краям.
+	var night: bool = Game.is_night() and not Game.creative
 	var dl: float = Game.daylight()
 	if _lay.has("day"):
 		var day: Rect2 = _lay["day"]
@@ -4969,7 +5044,8 @@ func _draw_controls(font: Font, w: float, ta: float) -> void:
 	const ITEM_GAP: float = 22.0
 	var widths: Array = []
 	var block_w: float = 0.0
-	for row in CONTROLS_CAPS:
+	var caps: Array = controls_caps()
+	for row in caps:
 		var rw: float = 0.0
 		for it in row:
 			rw += _cap_w(String(it[0]), fs) + 8.0 + _tw(String(it[1]), fb) + ITEM_GAP
@@ -4978,11 +5054,11 @@ func _draw_controls(font: Font, w: float, ta: float) -> void:
 		block_w = maxf(block_w, rw)
 	var top: float = cy - CAP_H + 2.0
 	draw_rect(Rect2((w - block_w) * 0.5 - 14.0, top - 10.0, block_w + 28.0,
-			ROW_GAP * float(CONTROLS_CAPS.size()) + 10.0), Color(C_PLATE, C_PLATE.a * ta))
-	for r in CONTROLS_CAPS.size():
+			ROW_GAP * float(caps.size()) + 10.0), Color(C_PLATE, C_PLATE.a * ta))
+	for r in caps.size():
 		var x: float = (w - float(widths[r])) * 0.5
 		var y: float = top + float(r) * ROW_GAP
-		for it in CONTROLS_CAPS[r]:
+		for it in caps[r]:
 			var cap: String = String(it[0])
 			var cap_w: float = _cap_w(cap, fs)
 			if cap.begins_with("@"):
@@ -5079,6 +5155,10 @@ func _update_discovery(delta: float) -> void:
 	# плашка «Маяк под красным жжёт теней» выскакивала посреди задачи с зеркалами, и цвет
 	# считался найденным ещё до того, как он что-то значил.
 	if Game.first_flight() and int(Game.mission.chapter) != 4:
+		return
+	# Мастерская профиль не трогает: «найденные цвета» копятся в нём — там их не открывают,
+	# и плашка «Маяк под красным жжёт теней» схему не закрывает.
+	if Game.creative:
 		return
 	var present: int = 0
 	# Только сильные лучи: тонкий луч огонька маяк не кормит — «под красным жжёт» был бы враньём.

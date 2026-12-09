@@ -65,6 +65,17 @@ const TOUCH: Array = [
 	["«меню»", "пауза и это окно"],
 ]
 
+## Мастерская (ADR-011) — одиночная игра без теней: строки про чат, перекличку и импульс там
+## ни к чему. На их месте — полёт и кнопка времени, число строк то же (окно паузы рассчитано
+## на него). Ключ — левая подпись строки, которую заменяем.
+const CREATIVE_DESK: Dictionary = {
+	"T или Enter": ["T", "мастерская: время — утро, день, ночь"],
+	"G": ["Пробел дважды", "мастерская: полёт; W и S — выше и ниже"],
+}
+const CREATIVE_TOUCH: Dictionary = {
+	"«импульс»": ["«полёт» и «время»", "летать; часы: утро, день, ночь"],
+}
+
 ## Одна строка над таблицей: главное сходство с играми, которые ребёнок уже знает.
 const LEAD_DESK: String = "Как в Майнкрафте: левая кнопка мыши ломает, правая — ставит и открывает."
 const LEAD_TOUCH: String = "Палец на земле копает, тап по вещи — открывает."
@@ -73,24 +84,25 @@ const LEAD_TOUCH: String = "Палец на земле копает, тап по
 ## Строки справки для этого устройства. wheel_zoom — настройка «Колесо мыши: зум»: колесо
 ## приближает и отдаляет, а вещи листает Ctrl и колесо. auto_step — настройка телефона
 ## «Ступеньки: сам»; при «кнопкой» строка про ступеньку говорит, чем на неё запрыгнуть.
-static func rows(touch: bool, wheel_zoom: bool = false, auto_step: bool = true) -> Array:
-	if touch:
-		if auto_step:
-			return TOUCH
-		var by_button: Array = []
-		for row in TOUCH:
-			by_button.append([row[0], STEP_BUTTON if String(row[0]) == STEP_KEY else row[1]])
-		return by_button
-	if not wheel_zoom:
-		return DESK
+## creative — игра в мастерской: вместо строк про сеть и тени — полёт и кнопка времени.
+static func rows(touch: bool, wheel_zoom: bool = false, auto_step: bool = true, creative: bool = false) -> Array:
+	var swap: Dictionary = {}
+	if creative:
+		swap = CREATIVE_TOUCH if touch else CREATIVE_DESK
 	var out: Array = []
-	for row in DESK:
+	for row in (TOUCH if touch else DESK):
 		var key: String = String(row[0])
-		if key == WHEEL_ITEMS:
+		var what: String = String(row[1])
+		if swap.has(key):
+			out.append((swap[key] as Array).duplicate())
+			continue
+		if touch and not auto_step and key == STEP_KEY:
+			what = STEP_BUTTON
+		elif not touch and wheel_zoom and key == WHEEL_ITEMS:
 			key = WHEEL_ITEMS_ALT
-		elif key == WHEEL_ZOOM:
+		elif not touch and wheel_zoom and key == WHEEL_ZOOM:
 			key = WHEEL_ZOOM_ALT
-		out.append([key, row[1]])
+		out.append([key, what])
 	return out
 
 

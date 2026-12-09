@@ -82,6 +82,35 @@ var creative: bool = false:
 		# перечитать его у своего героя.
 		if was != v and player != null and is_instance_valid(player) and player.has_method("apply_skills"):
 			player.apply_skills(player.skills)
+		if not v:
+			clock_mode = Creative.CLOCK_RUN
+## Кнопка времени мастерской (этап М2): Creative.CLOCK_RUN — часы идут сами; утро, день и
+## ночь — часы стоят на этом времени суток: лучи и свет проверяют в темноте, а она не уходит.
+var clock_mode: int = Creative.CLOCK_RUN
+
+
+## Следующее положение кнопки времени: идёт само → утро → день → ночь → идёт само.
+## Возвращает строку для игрока. Вне мастерской ничего не делает.
+func cycle_clock() -> String:
+	if not creative:
+		return ""
+	set_clock((clock_mode + 1) % Creative.CLOCK_TIMES.size())
+	if clock_mode == Creative.CLOCK_RUN:
+		return "Время: пошло само. Сейчас %s." % phase_name().to_lower()
+	return "Время: %s, часы стоят." % Creative.CLOCK_NAMES[clock_mode]
+
+
+## Поставить кнопку времени в положение mode. Часы переводятся без рассвета: смены в
+## мастерской не в счёт, «Смена N» и рыбок за ночь здесь нет.
+func set_clock(mode: int) -> void:
+	clock_mode = clampi(mode, 0, Creative.CLOCK_TIMES.size() - 1) if creative else Creative.CLOCK_RUN
+	if clock_mode != Creative.CLOCK_RUN:
+		time_of_day = Creative.CLOCK_TIMES[clock_mode]
+
+
+## Стоят ли часы суток: мастерская, кнопка времени не в положении «идёт само».
+func clock_stopped() -> bool:
+	return creative and clock_mode != Creative.CLOCK_RUN
 
 
 func _ready() -> void:
@@ -203,7 +232,8 @@ func _process(delta: float) -> void:
 	if state != State.PLAYING:
 		return
 	game_time += delta
-	advance_clock(delta / (DAY_LENGTH * WorldPack.day_length()))
+	if not clock_stopped():
+		advance_clock(delta / (DAY_LENGTH * WorldPack.day_length()))
 	_tick_cat(delta)
 	_tick_birds()
 	_tick_mobs()
@@ -250,7 +280,10 @@ func advance_clock(dt: float) -> void:
 			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
 				give_fish(h, FISH_DAWN)
 	day_started.emit(day_number)
-	notify("Смена %d. Тени стали хитрее." % day_number, Color(0.9, 0.9, 0.7))
+	if creative:
+		notify("Утро в мастерской.", Color(0.9, 0.9, 0.7))   # теней тут нет — пугать нечем
+	else:
+		notify("Смена %d. Тени стали хитрее." % day_number, Color(0.9, 0.9, 0.7))
 	update_objective()
 
 
@@ -519,6 +552,8 @@ func update_objective() -> void:
 	if not Net.is_authority():   # СЕТЬ (ADR-002): этап цели приходит от хоста
 		return
 	if in_mission():             # КАМПАНИЯ: цель — задачи главы, этапы релея молчат
+		return
+	if creative:                 # МАСТЕРСКАЯ: целей нет — «Цель 2/6: накопай руды» тут не говорят
 		return
 	# Меню и смена сцены: героя ещё нет — цель свободной игры не объявляем. Иначе кадр между
 	# меню и главой успевал написать «Цель 1/6: прочитай терминал» поверх карточки главы.
@@ -2333,6 +2368,7 @@ func save_state() -> Dictionary:
 	d["plants"] = World.plant_specs()
 	d["workshop_help"] = not help_hidden
 	d["creative"] = creative        # мастерская (ADR-011); старый файл — обычная игра
+	d["clock_mode"] = clock_mode    # кнопка времени мастерской: часы стоят и после загрузки
 	d["world_schemes"] = world_schemes.duplicate(true)
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
@@ -2348,6 +2384,9 @@ func load_state(d: Dictionary) -> void:
 			set(f, d[f])
 	# Мастерская: только одиночная игра. Файл мастерской, поднятый сервером, — обычная игра.
 	creative = bool(d.get("creative", false)) and not Net.is_online()
+	# Часы мастерской: положение кнопки — из файла; время суток уже прочитано выше.
+	clock_mode = clampi(int(d.get("clock_mode", Creative.CLOCK_RUN)), 0, Creative.CLOCK_TIMES.size() - 1) \
+			if creative else Creative.CLOCK_RUN
 	if not d.has("relay_have"):
 		relay_have = {}
 	relay_have = relay_have.duplicate()

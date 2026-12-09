@@ -1,10 +1,13 @@
 extends SceneTree
-## Кадр мастерской (docs/adr/0011-workshop.md, README): режим «креатив» — в окне рюкзака вместо
-## рецептов каталог всех вещей игры, над списком восемь разделов, в углу «Мастерская — УТРО».
+## Кадры мастерской (docs/adr/0011-workshop.md, README): режим «креатив».
+##  1. Каталог: в окне рюкзака вместо рецептов все вещи игры, над списком восемь разделов.
+##  2. Полёт: часы стоят на ночи, в небе — площадка со схемой из двух горелок и зеркал, котик
+##     летит рядом; в углу кнопка времени с месяцем и «Мастерская — НОЧЬ · стоит».
 ## Игра запущена так же, как из меню: сессией новой мастерской. Headless не рисует — окно за
 ## экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 \
-##     --resolution 1280x720 --script res://tools/creative_shot.gd -- --seed=31337 [--out=res://…png]
+##     --resolution 1280x720 --script res://tools/creative_shot.gd -- --seed=31337 \
+##     [--out=res://…png] [--out-fly=res://…png] [--out-hud=…png]
 
 const HARD_LIMIT: float = 40.0
 
@@ -12,6 +15,7 @@ var _elapsed: float = 0.0
 var _out: String = "res://docs/img/shots/creative_catalog.png"
 var _seed: int = 31337
 var _out_hud: String = ""
+var _out_fly: String = "res://docs/img/shots/creative_fly.png"
 
 
 func _initialize() -> void:
@@ -22,6 +26,8 @@ func _initialize() -> void:
 			_seed = int(a.substr(7))
 		elif a.begins_with("--out-hud="):
 			_out_hud = a.substr(10)
+		elif a.begins_with("--out-fly="):
+			_out_fly = a.substr(10)
 	if DisplayServer.get_name() == "headless":
 		print("creative_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -90,7 +96,78 @@ func _run() -> void:
 		panel.close()
 		await _frames(20)
 		root.get_texture().get_image().save_png(ProjectSettings.globalize_path(_out_hud))
-	quit(0 if err == OK and cats.size() == 8 and _stacks(player) >= 3 and int(player.inv.open) == int(player.inv.size) else 1)
+	var fly_ok: bool = await _fly_frame(player, game, hud, panel)
+	quit(0 if err == OK and fly_ok and cats.size() == 8 and _stacks(player) >= 3
+			and int(player.inv.open) == int(player.inv.size) else 1)
+
+
+## Второй кадр: остановленная ночь, площадка в небе с двумя лучами, котик летит рядом.
+func _fly_frame(player: Node2D, game: Node, hud: Node, panel) -> bool:
+	if _out_fly == "":
+		return true
+	panel.close()
+	var world: Node = root.get_node("World")
+	var mb: GDScript = load("res://scripts/machines/machine_base.gd")
+	var home: Vector2i = world.world_to_cell(player.global_position)
+	var deck: int = home.y - 9      # ряд настила: девять клеток над лагерем
+	var row: int = deck - 1         # ряд построек на нём
+	var x0: int = home.x - 7
+	for x in range(x0, x0 + 15):
+		for y in range(deck - 12, deck):
+			world.set_tile(x, y, IDs.T.AIR)
+		world.set_tile(x, deck, IDs.T.ROOM_PANEL)
+	# Фонари под настилом: тёплый свет на котика, иначе ночью он — тень на тёмном небе.
+	for x in [x0 + 3, x0 + 7, x0 + 11]:
+		world.set_tile(x, deck, IDs.T.LIGHT_CRYSTAL)
+	# Красная горелка светит вправо, синяя — влево; зеркала уводят оба луча в небо.
+	var red_c: Vector2i = Vector2i(x0 + 1, row)
+	var blue_c: Vector2i = Vector2i(x0 + 13, row)
+	var left_m: Vector2i = Vector2i(x0 + 5, row)
+	var right_m: Vector2i = Vector2i(x0 + 9, row)
+	for e in [["Burner", red_c], ["Burner", blue_c], ["Mirror", left_m], ["Mirror", right_m]]:
+		if not mb.place_machine(String(e[0]), e[1]):
+			push_error("creative_shot: не встало: %s" % String(e[0]))
+			return false
+	var red = world.machines[red_c]
+	var blue = world.machines[blue_c]
+	while int(red.dir) != 0:
+		red.turn()
+	while int(blue.dir) != 2:
+		blue.turn()
+	red.add_fuel(IDs.I.COAL, 2)
+	blue.add_fuel(IDs.I.CRYSTAL, 2)
+	while int(world.machines[right_m].dir) != 1:
+		world.machines[right_m].turn()
+	game.call("set_clock", 3)       # ночь, часы стоят
+	player.call("set_flying", true)
+	player.global_position = world.cell_to_world(Vector2i(x0 + 7, row - 3))
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", 1)
+	if hud != null:
+		hud.call("clear_notes")
+		hud.set("quiet_card", true)   # карточка клавиш начала игры кадр не закрывает
+	var cam: Camera2D = player.get("camera")
+	if cam != null:
+		cam.position_smoothing_enabled = false
+		cam.reset_smoothing()
+	# Лучи встают за пару тактов схемы; ждём оба.
+	var lit: bool = false
+	for i in 240:
+		await process_frame
+		if int(world.beams.color_at(left_m + Vector2i(0, -3))) != 0 and int(world.beams.color_at(right_m + Vector2i(0, -3))) != 0:
+			lit = true
+			break
+	await _frames(20)
+	if hud != null:
+		hud.call("clear_notes")   # «Свет не дотянулся» — правда, но кадр не про неё
+	await _frames(3)
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(_out_fly)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err: int = img.save_png(path)
+	print("creative_shot: %s (%d), лучи в небо %s, летит %s, часы стоят %s, сутки «%s»" % [path, err, str(lit),
+			str(player.get("flying")), str(game.call("clock_stopped")), str(hud.call("day_label")) if hud != null else ""])
+	return err == OK and lit and bool(player.get("flying")) and bool(game.call("clock_stopped"))
 
 
 func _stacks(player) -> int:
