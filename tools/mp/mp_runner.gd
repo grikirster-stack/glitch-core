@@ -258,6 +258,12 @@ func _host_one(name: String) -> void:
 		return
 	var reg: Dictionary = MP_REGISTRY[name]
 	print("== Сетевой сценарий: %s ==" % String(reg["title"]))
+	# Файл сценария не разобрался (опечатка в mp_*.gd): раньше .new() обрывал прогон молча, и
+	# итог был «проверок 0, провалов 0» с кодом 0 — CI такую поломку не замечал.
+	var script: Script = load(MP_DIR + String(reg["file"])) as Script
+	if script == null or not script.can_instantiate():
+		ok("сценарий загрузился", false, String(reg["file"]))
+		return
 	if _ran_any:
 		_reset_world()
 	_ran_any = true
@@ -279,7 +285,7 @@ func _host_one(name: String) -> void:
 	if host_hero != null:
 		host_hero.server_ghost = Net.dedicated
 	var n: int = int(_opts.get("clients", reg.get("clients", 2)))
-	_sc = load(MP_DIR + String(reg["file"])).new()
+	_sc = script.new()
 	_sc.setup(self, scene)
 	_sc.mp_setup(-1, n, name)
 	add_child(_sc)
@@ -492,7 +498,12 @@ func _client_flow(name: String) -> void:
 		_client_end()
 		return
 	var reg: Dictionary = MP_REGISTRY[name]
-	_sc = load(MP_DIR + String(reg["file"])).new()
+	var script: Script = load(MP_DIR + String(reg["file"])) as Script
+	if script == null or not script.can_instantiate():
+		ok("сценарий загрузился", false, String(reg["file"]))
+		_client_end()
+		return
+	_sc = script.new()
 	_sc.setup(self, scene)
 	_sc.mp_setup(mp_role, int(_opts.get("clients", reg.get("clients", 2))), name)
 	add_child(_sc)
