@@ -242,6 +242,7 @@ class Runner extends Node:
 		_check_compact()       # телефон: экран «Твой герой», меню под экран
 		_check_saves()         # «Загрузить» (#132)
 		_check_workshop()      # «Мастерская» (ADR-011)
+		_check_atelier()       # «Ателье» (ADR-010)
 		_check_net_forms()     # MP-H (#93)
 		_check_discovery()     # MP-H (#93)
 		if bench:
@@ -735,9 +736,9 @@ class Runner extends Node:
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:
 		var net: Node = get_tree().root.get_node("Net")
-		_ok("экраны построены: свободная, мастерская, вместе, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
-				menu.screens.size() == 12 and menu.screens.has("campaign") and menu.screens.has("free")
-				and menu.screens.has("workshop")
+		_ok("экраны построены: свободная, мастерская, ателье, вместе, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
+				menu.screens.size() == 13 and menu.screens.has("campaign") and menu.screens.has("free")
+				and menu.screens.has("workshop") and menu.screens.has("atelier")
 				and menu.screens.has("together") and menu.screens.has("settings") and menu.current_screen == "main"
 				and not menu.screens["host"].visible and menu.screens["main"].visible)
 		_ok("детское меню: «Играть» — глава 1, сеть и сид не на первом экране",
@@ -965,6 +966,164 @@ class Runner extends Node:
 		DirAccess.remove_absolute(dead)
 		menu.queue_free()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+	# --- «Ателье» (ADR-010): свой рисунок на грудке котика — холст по клеткам, нитки и катушки
+	# за рыбки. Профиль — временный файл теста.
+	func _check_atelier() -> void:
+		print("== Меню: «Ателье» (ADR-010) ==")
+		var atelier: GDScript = load("res://scripts/core/atelier.gd")
+		var path: String = TestEnv.file(TMP_PROFILE)
+		DirAccess.remove_absolute(path)
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", path)
+		menu.set("compact", 0)
+		add_child(menu)
+		_ok("главный экран: кнопка «Свой рисунок» — в одном ряду со «Случайно», над строками вида",
+				menu.atelier_button.is_visible_in_tree() and menu.atelier_button.text == "Свой рисунок"
+				and menu.atelier_button.get_parent() == menu.random_button.get_parent()
+				and menu.atelier_button.get_parent() is HBoxContainer)
+		# Примерили платное — под видом встала «Купить…». Страница и с ней помещается в 720 рядов:
+		# своей строки у ателье нет, иначе нижняя кнопка уезжала за край окна.
+		var kept_look: int = int(menu.profile.look)
+		var offered: bool = false
+		for k in 6:
+			menu.step_part(Profile.Look.ACCESSORY, 1)
+			if menu.buy_button.visible:
+				offered = true
+				break
+		var tall: float = (menu.main_page as Control).get_combined_minimum_size().y
+		_ok("главный экран с «Купить…» помещается в 720 рядов", offered and tall <= 720.0, "%.0f px" % tall)
+		menu.profile.look = kept_look
+		menu.trial_look = -1
+		menu._refresh_look()
+		menu.atelier_button.pressed.emit()
+		var ed = menu.atelier_editor
+		var page: Control = menu.screens["atelier"]
+		var wide: Array = []
+		for c in page.find_children("*", "Control", true, false):
+			if (c as Control).is_visible_in_tree() and (c as Control).size.x > menu.size.x + 1.0:
+				wide.append((c as Control).get_class())
+		_ok("экран «Ателье»: холст 8 × 7, палитра из ластика и пятнадцати цветов; помещается в 720 и по ширине",
+				menu.current_screen == "atelier" and int(atelier.W) == 8 and int(atelier.H) == 7
+				and (atelier.PALETTE as Array).size() == 16 and (atelier.PALETTE_NAMES as Array).size() == 16
+				and ed.cell_rect(55).end.x <= ed.custom_minimum_size.x and ed.swatch_rect(15).end.y <= ed.custom_minimum_size.y
+				and page.get_combined_minimum_size().y <= 700.0 and wide.is_empty(),
+				"%.0f px, редактор %s" % [page.get_combined_minimum_size().y, str(ed.custom_minimum_size)])
+		_ok("первая катушка — в подарок: восемь свободных ниток; на вторую рыбок нет — кнопка серая с ценой, и сказано, откуда рыбки",
+				menu.atelier_threads_label.text == "Нитки: свободно 8 из 8" and menu.atelier_buy_button.disabled
+				and menu.atelier_buy_button.text == "Катушка — 10 рыбок (есть 0)" and menu.atelier_clear_button.disabled
+				and menu.atelier_note_label.text.contains("за задания"),
+				"%s · %s · %s" % [menu.atelier_threads_label.text, menu.atelier_buy_button.text, menu.atelier_note_label.text])
+		# Вышить клетку: выбранный цвет, нитка ушла, котик в превью носит рисунок.
+		ed.press(ed.swatch_rect(4).get_center())
+		ed.press(ed.cell_rect(0).get_center())
+		ed.release()
+		_ok("тап по образцу — цвет выбран; тап по клетке — вышита, нитка ушла, рисунок на котике и в профиле",
+				int(ed.color) == 4 and int(ed.cells[0]) == 4 and menu.atelier_threads_label.text == "Нитки: свободно 7 из 8"
+				and not (menu.atelier_preview.chest as Array).is_empty() and not (menu.preview.chest as Array).is_empty()
+				and int(atelier.read(path)[0]) == 4, menu.atelier_threads_label.text)
+		# Мазок: ведём палец по ряду — семь клеток; восьмая нитка последняя, девятой клетке не хватает.
+		ed.press(ed.cell_rect(1).get_center())
+		for i in range(2, 8):
+			ed.drag(ed.cell_rect(i).get_center())
+		ed.release()
+		var row_done: bool = atelier.used(ed.cells) == 8
+		ed.press(ed.cell_rect(8).get_center())
+		ed.release()
+		_ok("мазок по ряду вышивает его весь; девятой клетке нитки нет — сказано, что нужна катушка",
+				row_done and int(ed.cells[8]) == 0 and menu.atelier_threads_label.text == "Нитки: свободно 0 из 8"
+				and menu.atelier_note_label.text.contains("катушка"), menu.atelier_note_label.text)
+		# Перекрасить — даром; ластик возвращает нитку.
+		ed.press(ed.swatch_rect(11).get_center())
+		ed.press(ed.cell_rect(3).get_center())
+		ed.release()
+		var recolored: bool = int(ed.cells[3]) == 11 and atelier.used(ed.cells) == 8 and ed.last_note == ""
+		ed.press(ed.swatch_rect(0).get_center())
+		ed.press(ed.cell_rect(7).get_center())
+		ed.release()
+		_ok("перекрасить вышитую клетку — даром; ластик распарывает, нитка возвращается",
+				recolored and int(ed.cells[7]) == 0 and menu.atelier_threads_label.text == "Нитки: свободно 1 из 8",
+				menu.atelier_threads_label.text)
+		ed.press(ed.cell_rect(6).get_center(), MOUSE_BUTTON_RIGHT)
+		ed.release()
+		_ok("правая кнопка мыши распарывает клетку с любым цветом в лапе", int(ed.cells[6]) == 0
+				and atelier.free_threads(ed.cells, path) == 2)
+		# Катушка за рыбки: 10, следующая — 15.
+		Profile.add_fish(30, path)
+		menu.refresh_atelier()
+		var offer: String = menu.atelier_buy_button.text
+		menu.atelier_buy_button.pressed.emit()
+		_ok("катушка: 10 рыбок за восемь ниток, следующая — 15; рыбки списаны",
+				offer == "Катушка: +8 ниток за 10 рыбок" and Profile.read_fish(path) == 20 and atelier.threads(path) == 16
+				and menu.atelier_buy_button.text == "Катушка: +8 ниток за 15 рыбок"
+				and menu.atelier_threads_label.text == "Нитки: свободно 10 из 16" and menu.atelier_note_label.text.contains("Катушка твоя"),
+				"%s → %s; %s" % [offer, menu.atelier_buy_button.text, menu.atelier_threads_label.text])
+		# Быстрый мазок: между двумя событиями палец проскочил шесть клеток — линия без дыр.
+		# Нитки для неё — из только что купленной катушки: редактор о них уже знает.
+		ed.press(ed.swatch_rect(9).get_center())
+		ed.press(ed.cell_rect(16).get_center())
+		ed.drag(ed.cell_rect(23).get_center())
+		ed.release()
+		var swept: bool = true
+		for i in range(16, 24):
+			swept = swept and int(ed.cells[i]) == 9
+		_ok("быстрый мазок от края до края ряда — без дыр, и нитки новой катушки в деле", swept
+				and menu.atelier_threads_label.text == "Нитки: свободно 2 из 16" and ed.last_note == "",
+				"%s; ряд %s" % [menu.atelier_threads_label.text, str(Array(ed.cells.slice(16, 24)))])
+		# Наискосок: от клетки (0, 3) к клетке (3, 6) — четыре клетки по диагонали, перекраска поверх.
+		ed.press(ed.cell_rect(16).get_center())
+		ed.drag(ed.cell_rect(16).get_center() + Vector2(1.0, 1.0))   # та же клетка — ничего не меняет
+		ed.release()
+		var diag: Array = Array(ed.line_cells(3 * 8, 6 * 8 + 3))
+		_ok("линия мазка: наискосок — по клетке на шаг, начало не повторяется, конец на месте",
+				diag == [4 * 8 + 1, 5 * 8 + 2, 6 * 8 + 3] and Array(ed.line_cells(5, 5)).is_empty()
+				and Array(ed.line_cells(7, 0)) == [6, 5, 4, 3, 2, 1, 0], str(diag))
+		var named: String = ed._color_label.text
+		ed.press(ed.swatch_rect(0).get_center())
+		_ok("под палитрой — как зовут выбранный цвет и чем распарывают", named == "Цвет: бирюзовый"
+				and ed._color_label.text == "Ластик" and ed._hint_label.text.contains("Правая кнопка")
+				and ed.notes_rect().end.y <= ed.custom_minimum_size.y + 0.5
+				and ed.notes_rect().position.y >= ed.swatch_rect(15).end.y, "%s → %s" % [named, ed._color_label.text])
+		menu.atelier_buy_button.pressed.emit()
+		menu.atelier_buy_button.pressed.emit()
+		_ok("на третью катушку (20) рыбок не хватило: кошелёк цел, кнопка серая", Profile.read_fish(path) == 5
+				and atelier.threads(path) == 24 and menu.atelier_buy_button.disabled
+				and menu.atelier_buy_button.text == "Катушка — 20 рыбок (есть 5)", menu.atelier_buy_button.text)
+		# «Распороть всё» — со второго нажатия; нитки возвращаются, рыбки — нет.
+		menu.atelier_clear_button.pressed.emit()
+		var asked: bool = menu.atelier_clear_button.text == "Точно распороть?" and atelier.used(ed.cells) == 14
+		menu.atelier_clear_button.pressed.emit()
+		_ok("«Распороть всё» спрашивает и распарывает со второго нажатия: нитки свободны, рыбки не вернулись",
+				asked and atelier.used(ed.cells) == 0 and menu.atelier_threads_label.text == "Нитки: свободно 24 из 24"
+				and Profile.read_fish(path) == 5 and atelier.used(atelier.read(path)) == 0
+				and (menu.preview.chest as Array).is_empty(), menu.atelier_threads_label.text)
+		# «Готово»: рисунок в профиле, меню — на главном экране.
+		ed.press(ed.swatch_rect(6).get_center())
+		ed.press(ed.cell_rect(27).get_center())
+		ed.release()
+		for b in page.find_children("*", "Button", true, false):
+			if (b as Button).text == "Готово":
+				(b as Button).pressed.emit()
+		_ok("«Готово» — главный экран; рисунок записан, прочие поля профиля целы", menu.current_screen == "main"
+				and int(atelier.read(path)[27]) == 6 and Profile.read_fish(path) == 5 and atelier.spools(path) == 2
+				and Profile.load_or_create(path).nick == menu.profile.nick)
+		menu.queue_free()
+		# Телефон: кнопка «Свой рисунок» — на экране «Твой герой», «Готово» возвращает туда.
+		var phone = load(MENU_SCENE).instantiate()
+		phone.set("profile_path", path)
+		phone.set("compact", 1)
+		add_child(phone)
+		phone.show_screen("hero")
+		var on_hero: bool = phone.atelier_button.is_visible_in_tree() \
+				and phone.atelier_button.get_parent() == phone.random_button.get_parent()
+		phone.atelier_button.pressed.emit()
+		var opened: bool = phone.current_screen == "atelier" and int(phone.atelier_editor.cells[27]) == 6
+		phone.atelier_done()
+		_ok("телефон: ателье — с экрана «Твой герой», рисунок на месте, «Готово» возвращает к герою",
+				on_hero and opened and phone.current_screen == "hero" and float(phone.menu_scale) >= 0.6,
+				"масштаб %.2f" % float(phone.menu_scale))
+		phone.queue_free()
+		DirAccess.remove_absolute(path)
 
 	# --- «Мастерская» (ADR-011): экран с тремя слотами режима «креатив». Слоты — названные
 	# сохранения «Мастерская 1–3»; файлы тестовые (TestEnv), мастерские игрока не видны.
@@ -1480,6 +1639,9 @@ var _frames: int = 0
 var _shot_path: String = ""
 ## Какой экран меню снимать (--menu-screen=free|workshop|settings|…); пусто — главный.
 var _shot_screen: String = ""
+## «Размер надписей» для снимка (--menu-ui=2 — как на телефоне; вместе с --touch меню
+## растёт под экран). Ноль — как есть.
+var _shot_ui: float = 0.0
 var _checks: int = 0
 var _fails: int = 0
 
@@ -1490,6 +1652,8 @@ func _initialize() -> void:
 			_shot_path = a.substr(12)
 		elif a.begins_with("--menu-screen="):
 			_shot_screen = a.substr(14)
+		elif a.begins_with("--menu-ui="):
+			_shot_ui = a.substr(10).to_float()
 		elif a.begins_with("--sheets="):
 			_sheets_dir = a.substr(9)
 
@@ -1894,12 +2058,31 @@ func _shot_step() -> bool:
 			var f: FileAccess = FileAccess.open(save_s.path_for(SAVE_SLOTS[0]), FileAccess.WRITE)
 			f.store_buffer(save_s.encode({"version": save_s.VERSION, "seed": 31337, "game": {"day_number": 4}}))
 			f.close()
+			var ui: Node = root.get_node_or_null("UI")
+			if _shot_ui > 0.0 and ui != null:
+				ui.call("set_ui_scale", _shot_ui, false)   # в профиль не пишем: только этот снимок
 			_menu = load(MENU_SCENE).instantiate()
 			_menu.set("profile_path", TestEnv.file(TMP_PROFILE))
 			root.add_child(_menu)
 			current_scene = _menu
 			if _shot_screen == "workshop":
 				_menu.show_workshop()   # строки слотов пишет показ экрана
+			elif _shot_screen == "atelier":
+				# Ателье с готовым рисунком: сердечко на тридцать две нитки, три купленные катушки.
+				var atelier: GDScript = load("res://scripts/core/atelier.gd")
+				var heart: PackedByteArray = atelier.blank()
+				var rows: Array = [".XX..XX.", "XWXXXXXX", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX...", "........"]
+				for y in rows.size():
+					for x in 8:
+						var ch: String = String(rows[y])[x]
+						heart[y * 8 + x] = 4 if ch == "X" else (1 if ch == "W" else 0)
+				var cfg: ConfigFile = ConfigFile.new()
+				Profile.fetch(cfg, TestEnv.file(TMP_PROFILE))
+				cfg.set_value("atelier", "spools", 3)
+				cfg.set_value("wallet", "fish", 35)
+				Profile.store(cfg, TestEnv.file(TMP_PROFILE))
+				atelier.write(heart, TestEnv.file(TMP_PROFILE))
+				_menu.show_atelier()
 			elif _shot_screen != "" and _menu.screens.has(_shot_screen):
 				_menu.show_screen(_shot_screen)
 			_frames = 0

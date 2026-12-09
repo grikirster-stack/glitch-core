@@ -2551,7 +2551,8 @@ func _draw_doppel() -> void:
 		draw_rect(Rect2(r.position - Vector2(1.0, 0.0), r.size), SPLIT_RED)
 		draw_rect(Rect2(r.position + Vector2(1.0, 0.0), r.size), SPLIT_CYAN)
 	Avatar.draw(self, lay, lk, {"breath": t, "impostor": true, "outfit": BiomeStyle.outfit(World.biome),
-			"lit": sin(t * rate) > 0.1, "tint": STUN_TINT, "tint_k": 0.55 if stun > 0.0 else 0.0, "shadow": false})
+			"lit": sin(t * rate) > 0.1, "tint": STUN_TINT, "tint_k": 0.55 if stun > 0.0 else 0.0, "shadow": false,
+			"stitch": lay.get("stitch", [])})
 	if NetTeam.lamp_state(self) == NetTeam.Lamp.RED:   # СЕТЬ (MP-J): на перекличке — красный
 		Avatar.draw_rollcall(self, lay, false)
 	_face(false)
@@ -2585,4 +2586,9 @@ func _hero_layout() -> Dictionary:
 	if not (lay.has("helmet") and lay.has("arm") and lay.has("tank")):
 		lay = Avatar.layout(look, 1, 0.0, jitter, 0.0, false, false).duplicate()
 	lay["look"] = look
+	# Двойник копирует облик целиком — и рисунок из ателье тоже: иначе героя с вышивкой от
+	# двойника отличал бы один взгляд на грудку.
+	var runs = hero.get("_chest_runs") if hero != null and is_instance_valid(hero) else null
+	# Ключ свой, "stitch": "chest" в раскладке уже занят прямоугольником грудки.
+	lay["stitch"] = runs if runs is Array else []
 	return lay

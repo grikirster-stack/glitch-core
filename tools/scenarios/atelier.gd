@@ -1,0 +1,221 @@
+extends ScenarioBase
+## Ателье, этап А1 (docs/adr/0010-atelier.md): свой рисунок на грудке котика.
+##  * запись рисунка: цифра на клетку, пустой холст — пустая строка; чужая длина и чужой знак —
+##    пустой холст; туда и обратно без потерь;
+##  * нитки: первая катушка в подарок; новая клетка берёт нитку, перекрасить — даром, распороть —
+##    нитка возвращается; без ниток клетка не вышивается; катушка стоит 10, 15, 20… рыбок, без
+##    рыбок кошелёк цел; на весь холст хватает шести купленных катушек — седьмую не продают;
+##  * профиль: рисунок и катушки пишутся рядом с рыбками и ником и ничего не стирают;
+##  * рисунок на котике: полоски сливают соседние клетки одного цвета; клетка стоит на своём
+##    пикселе тела под головой; котик повернулся — рисунок отзеркален; ни в одной позе (стоит,
+##    шагает, прыгает, копает, сидит на санках, на доске, в трюках, присел) рисунок не выходит
+##    за тело и не залезает под голову и лапки;
+##  * герой: рисунок надет — полоски готовы и идут в рисование; снят — пусто; двойник носит
+##    тот же рисунок.
+
+const TMP: String = "user://atelier_scn.cfg"
+
+var _path: String = ""
+
+
+func run() -> void:
+	_path = TestEnv.file(TMP)
+	DirAccess.remove_absolute(_path)
+	_record()
+	_threads()
+	_profile()
+	_on_cat()
+	await _hero()
+	DirAccess.remove_absolute(_path)
+	finish()
+
+
+func _heart() -> PackedByteArray:
+	var cells: PackedByteArray = Atelier.blank()
+	var rows: Array = [".XX..XX.", "XWXXXXXX", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX...", "........"]
+	for y in rows.size():
+		for x in Atelier.W:
+			var ch: String = String(rows[y])[x]
+			cells[y * Atelier.W + x] = 4 if ch == "X" else (1 if ch == "W" else 0)
+	return cells
+
+
+# ------------------------------------------------------------------ ЗАПИСЬ
+
+func _record() -> void:
+	var heart: PackedByteArray = _heart()
+	var code: String = Atelier.encode(heart)
+	ok("запись рисунка: цифра на клетку — %d знаков; пустой холст — пустая строка" % Atelier.CELLS,
+			code.length() == Atelier.CELLS and Atelier.encode(Atelier.blank()) == "" and Atelier.CELLS == 56, code)
+	ok("запись читается обратно без потерь", Atelier.decode(code) == heart and Atelier.used(heart) == 32)
+	var bad_len: PackedByteArray = Atelier.decode(code + "0")
+	var bad_char: PackedByteArray = Atelier.decode("z" + code.substr(1))
+	ok("чужая длина и чужой знак — пустой холст, а не мусор на котике", Atelier.used(bad_len) == 0 and Atelier.used(bad_char) == 0
+			and bad_len.size() == Atelier.CELLS and Atelier.used(Atelier.decode("")) == 0)
+	var full: PackedByteArray = Atelier.blank()
+	for i in Atelier.CELLS:
+		full[i] = 1 + i % 15
+	ok("все пятнадцать цветов и ластик переживают запись", Atelier.decode(Atelier.encode(full)) == full
+			and Atelier.PALETTE.size() == 16 and Atelier.PALETTE_NAMES.size() == 16)
+
+
+# ------------------------------------------------------------------ НИТКИ
+
+func _threads() -> void:
+	var cells: PackedByteArray = Atelier.blank()
+	ok("первая катушка — в подарок: %d ниток, катушек не куплено" % Atelier.GIFT, Atelier.threads(_path) == Atelier.GIFT
+			and Atelier.spools(_path) == 0 and Atelier.free_threads(cells, _path) == Atelier.GIFT)
+	var fails: Array = []
+	for i in Atelier.GIFT:
+		if Atelier.paint(cells, i, 4, _path) != "":
+			fails.append(i)
+	var ninth: String = Atelier.paint(cells, Atelier.GIFT, 4, _path)
+	ok("восемь клеток вышиты подарочными нитками; девятой нитки нет — клетка пустая и сказано почему",
+			fails.is_empty() and Atelier.used(cells) == Atelier.GIFT and int(cells[Atelier.GIFT]) == 0
+			and ninth.contains("катушка"), ninth)
+	ok("перекрасить вышитую клетку — даром, и без свободных ниток", Atelier.paint(cells, 3, 11, _path) == ""
+			and int(cells[3]) == 11 and Atelier.used(cells) == Atelier.GIFT)
+	ok("распороть клетку — нитка возвращается и вышивает другую", Atelier.paint(cells, 0, 0, _path) == ""
+			and Atelier.free_threads(cells, _path) == 1 and Atelier.paint(cells, 20, 6, _path) == ""
+			and Atelier.free_threads(cells, _path) == 0)
+	ok("мимо холста и чужой цвет — отказ, холст цел", Atelier.paint(cells, -1, 4, _path) != ""
+			and Atelier.paint(cells, Atelier.CELLS, 4, _path) != "" and Atelier.paint(cells, 2, 16, _path) != ""
+			and Atelier.used(cells) == Atelier.GIFT)
+	# Катушки за рыбки.
+	var poor: String = Atelier.buy_spool(_path)
+	ok("без рыбок катушку не купить: кошелёк и нитки целы", poor.contains("10 рыбок") and Profile.read_fish(_path) == 0
+			and Atelier.spools(_path) == 0, poor)
+	Profile.add_fish(1000, _path)
+	var prices: Array = []
+	var bought: int = 0
+	while Atelier.can_buy(_path) and bought < 20:
+		prices.append(Atelier.spool_price(_path))
+		if Atelier.buy_spool(_path) != "":
+			break
+		bought += 1
+	var paid: int = 1000 - Profile.read_fish(_path)
+	ok("катушка — восемь ниток за 10, 15, 20… рыбок; на весь холст хватает шести — седьмую не продают",
+			prices == [10, 15, 20, 25, 30, 35] and bought == 6 and paid == 135 and Atelier.threads(_path) == Atelier.CELLS
+			and Atelier.buy_spool(_path) != "" and Profile.read_fish(_path) == 865,
+			"цены %s, заплачено %d, ниток %d" % [str(prices), paid, Atelier.threads(_path)])
+	var all_ok: bool = true
+	for i in Atelier.CELLS:
+		all_ok = all_ok and Atelier.paint(cells, i, 9, _path) == ""
+	ok("с шестью катушками вышит весь холст", all_ok and Atelier.used(cells) == Atelier.CELLS
+			and Atelier.free_threads(cells, _path) == 0)
+
+
+# ------------------------------------------------------------------ ПРОФИЛЬ
+
+func _profile() -> void:
+	var heart: PackedByteArray = _heart()
+	Atelier.write(heart, _path)
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path)
+	ok("рисунок в профиле — рядом с рыбками и катушками, ничего не стёр", Atelier.read(_path) == heart
+			and Profile.read_fish(_path) == 865 and Atelier.spools(_path) == 6
+			and String(cfg.get_value(Atelier.SECTION, "chest", "")).length() == Atelier.CELLS)
+	Atelier.write(Atelier.blank(), _path)
+	ok("распоротый рисунок — пустая запись; катушки остались", Atelier.used(Atelier.read(_path)) == 0
+			and Atelier.spools(_path) == 6 and Profile.read_fish(_path) == 865)
+	cfg = ConfigFile.new()
+	Profile.fetch(cfg, _path)
+	cfg.set_value(Atelier.SECTION, "chest", "не рисунок")
+	cfg.set_value(Atelier.SECTION, "spools", "много")
+	Profile.store(cfg, _path)
+	ok("мусор в профиле — пустой холст и ноль катушек", Atelier.used(Atelier.read(_path)) == 0 and Atelier.spools(_path) == 0
+			and Atelier.threads(_path) == Atelier.GIFT)
+
+
+# ------------------------------------------------------------------ НА КОТИКЕ
+
+func _on_cat() -> void:
+	var heart: PackedByteArray = _heart()
+	var runs: Array = Atelier.runs(heart)
+	var covered: int = 0
+	for r in runs:
+		covered += int(r[2])
+	ok("полоски: соседние клетки одного цвета слиты — %d полосок на %d клетки" % [runs.size(), Atelier.used(heart)],
+			covered == Atelier.used(heart) and runs.size() < Atelier.used(heart) / 2 and Atelier.runs(Atelier.blank()).is_empty(),
+			str(runs.slice(0, 4)))
+	# Клетка — пиксель тела: левая верхняя клетка холста у смотрящего вправо — у спины, под головой.
+	var look: int = Profile.DEFAULT_LOOK
+	var lay: Dictionary = Avatar.layout(look, 1, 0.0, 0.0, 0.0, false, false)
+	var torso: Rect2 = lay["torso"]
+	var first: Rect2 = Atelier.run_rect(torso, 1, [0, 0, 1, 4])
+	var last: Rect2 = Atelier.run_rect(torso, 1, [Atelier.W - 1, Atelier.H - 1, 1, 4])
+	var head: Rect2 = lay["head_h"]
+	ok("холст лежит на теле: первая клетка — у спины под головой и её контуром, последняя — над лапками",
+			first.position == torso.position + Vector2(0.0, float(Atelier.TOP)) and first.position.y >= head.end.y + 1.0
+			and last.end.x == torso.end.x and last.end.y <= (lay["leg_front"] as Rect2).position.y,
+			"тело %s, первая %s, последняя %s, голова до %.0f" % [str(torso), str(first), str(last), head.end.y])
+	var lay_l: Dictionary = Avatar.layout(look, -1, 0.0, 0.0, 0.0, false, false)
+	var torso_l: Rect2 = lay_l["torso"]
+	var first_l: Rect2 = Atelier.run_rect(torso_l, -1, [0, 0, 1, 4])
+	var wide: Rect2 = Atelier.run_rect(torso, 1, [1, 2, 3, 4])
+	var wide_l: Rect2 = Atelier.run_rect(torso_l, -1, [1, 2, 3, 4])
+	ok("котик повернулся — рисунок отзеркален вместе с ним", is_equal_approx(first_l.end.x, -first.position.x)
+			and is_equal_approx(wide_l.position.x, -wide.end.x) and is_equal_approx(wide_l.size.x, 3.0)
+			and is_equal_approx(first_l.position.y, first.position.y), "вправо %s, влево %s" % [str(wide), str(wide_l)])
+	# Во всех позах: рисунок внутри тела, не под головой и не на лапках.
+	var full: PackedByteArray = Atelier.blank()
+	full.fill(4)
+	var all_runs: Array = Atelier.runs(full)
+	var poses: Array = [["стоит", 0.0, 0.0, false, false, Avatar.POSE_STAND], ["шаг", 1.3, 1.0, false, false, Avatar.POSE_STAND],
+			["шаг 2", 2.9, 1.0, false, false, Avatar.POSE_STAND], ["прыжок", 0.0, 0.6, true, false, Avatar.POSE_STAND],
+			["копает", 0.0, 0.0, false, true, Avatar.POSE_STAND], ["санки", 0.0, 0.0, false, false, Avatar.POSE_SIT],
+			["доска", 0.0, 0.0, false, false, Avatar.POSE_BOARD], ["доска вниз", 0.0, 0.0, false, false, Avatar.POSE_BOARD_DOWN],
+			["доска вверх", 0.0, 0.0, false, false, Avatar.POSE_BOARD_UP], ["грэб", 0.0, 0.0, false, false, Avatar.POSE_BOARD_GRAB],
+			["ножницы", 0.0, 0.0, false, false, Avatar.POSE_SKI_SPLIT]]
+	var out: Array = []
+	var drawn: int = 0
+	for pose in poses:
+		for f in [1, -1]:
+			for squashed in [false, true]:
+				var pl: Dictionary = Avatar.layout(look, f, float(pose[1]), 0.3, float(pose[2]), bool(pose[3]), bool(pose[4]),
+						int(pose[5]))
+				if squashed:
+					pl = pl.duplicate()
+					Avatar.squash(pl)
+				var t: Rect2 = pl["torso"]
+				var top: float = (pl["head_h"] as Rect2).end.y
+				for r in all_runs:
+					var rr: Rect2 = Atelier.run_rect(t, f, r)
+					if not rr.has_area():
+						continue
+					drawn += 1
+					if not t.grow(0.01).encloses(rr) or rr.position.y < top + 1.0 - 0.01:
+						out.append("%s %s%s: %s вне тела %s" % [pose[0], "→" if f > 0 else "←", " присел" if squashed else "",
+								str(rr), str(t)])
+	ok("одиннадцать поз, обе стороны, стоя и присев: рисунок не выходит за тело и не лезет под голову", out.is_empty()
+			and drawn > 200, "полосок %d; %s" % [drawn, "; ".join(PackedStringArray(out.slice(0, 3)))])
+
+
+# ------------------------------------------------------------------ ГЕРОЙ
+
+func _hero() -> void:
+	ok("сценарий начинается без рисунка: рисунок игрока в проверки не попадает", player.chest.is_empty()
+			and player._chest_runs.is_empty())
+	player.set_chest(_heart())
+	await wait(0.2)
+	ok("герой надел рисунок: полоски готовы и идут в рисование", player.chest == _heart()
+			and player._chest_runs == Atelier.runs(_heart()) and not player._chest_runs.is_empty())
+	# Двойник копирует облик героя целиком — с вышивкой.
+	var doppel: Node = spawn_phantom_at(player.global_position + Vector2(96.0, 0.0), "doppel")
+	var copied: bool = false
+	var whole: bool = false
+	if doppel != null and doppel.has_method("_hero_layout"):
+		# Пара кадров: двойник рисуется с рисунком — раскладка должна это пережить.
+		await wait(0.2)
+		var dl: Dictionary = doppel._hero_layout()
+		copied = dl.get("stitch", []) == player._chest_runs
+		# Рисунок лежит под своим ключом: прямоугольник грудки в раскладке не затёрт.
+		whole = dl.get("chest") is Rect2 and dl.get("torso") is Rect2
+		doppel.queue_free()
+	ok("двойник носит тот же рисунок: по грудке его не отличить", copied)
+	ok("раскладка двойника цела: рисунок лежит рядом с грудкой, а не вместо неё", whole)
+	player.set_chest(Atelier.blank())
+	ok("пустой холст — рисунка нет", player.chest.is_empty() and player._chest_runs.is_empty())
+	player.set_chest(PackedByteArray([1, 2, 3]))
+	ok("чужой размер холста герой не надевает", player.chest.is_empty() and player._chest_runs.is_empty())
+	await wait(0.1)
