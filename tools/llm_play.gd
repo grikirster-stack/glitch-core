@@ -74,6 +74,8 @@ var _join_port: int = -1
 var _load_slot: String = ""
 ## Номер слота мастерской (--creative[=k]); 0 — обычная игра.
 var _creative: int = 0
+## Холст новой мастерской (--canvas=flat); пусто — обычный мир.
+var _canvas: String = ""
 var _footing_note: String = ""
 ## Игра «с телефона» (--touch): пустой ввод шва не подменяет палец — см. _apply_input.
 var _touch_mode: bool = false
@@ -149,6 +151,9 @@ func _initialize() -> void:
 			# Одиночная игра в мастерской (ADR-011), как кнопка «Мастерская N» в меню:
 			# --creative или --creative=2 — номер слота.
 			_creative = maxi(1, int(a.substr(11))) if a.begins_with("--creative=") else 1
+		elif a.begins_with("--canvas="):
+			# Холст новой мастерской (вместе с --creative): flat — ровная площадка.
+			_canvas = a.substr(9)
 	root.size = _res
 	if _res.x < _res.y:
 		root.content_scale_size = _res
@@ -187,6 +192,8 @@ func _boot() -> void:
 			net.get("session")["load"] = _load_slot
 		if _creative > 0:
 			net.get("session")["creative"] = _creative
+			if _canvas != "":
+				net.get("session")["canvas"] = _canvas
 		change_scene_to_file(GAME_SCENE)
 		await _frames(30)
 	elif _role == "host":

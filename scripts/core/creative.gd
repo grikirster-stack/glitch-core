@@ -50,6 +50,86 @@ const CLOCK_TIMES: Array[float] = [-1.0, 0.10, 0.42, 0.85]
 const CLOCK_NAMES: Array[String] = ["идёт само", "утро", "день", "ночь"]
 
 
+## Холсты новой мастерской (этап М4): на каком мире она строится. «world» — обычный мир
+## сида; «flat» — ровная земля без холмов, пещер, руды и озёр, леса почти нет: чистый лист.
+## Лагерь, Мурград и то, что растёт у лагеря по сюжету (каучук, колоски, гнёзда), остаются на
+## обоих. Холст — файл мира (WorldPack) с настройками генератора; он живёт в сохранении, как
+## любой свой мир сервера.
+const CANVASES: Array[String] = ["world", "flat"]
+const CANVAS_NAMES: Dictionary = {"world": "обычный мир", "flat": "ровная площадка"}
+const CANVAS_ABOUT: Dictionary = {
+	"world": "Холмы, пещеры, руда и деревья — как в игре.",
+	"flat": "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа.",
+}
+## Название карты, в которую превращается мастерская («Играть на этой карте»).
+const MAP_TITLE: String = "Моя карта"
+const MAP_TITLES_MAX: int = 99
+
+
+## Файл мира холста (текст JSON для WorldPack.apply_text). "" — обычный мир.
+static func canvas_text(canvas: String) -> String:
+	if canvas != "flat":
+		return ""
+	return JSON.stringify({
+		"format": WorldPack.FORMAT, "id": "canvas_flat", "title": "Ровная площадка", "author": "Мастерская",
+		"description": "Холст мастерской: ровная земля без холмов, пещер и руды.",
+		"world": {"biome": "meadow", "height": 44, "hills": 0.0, "caves": 0.0, "tunnels": 0, "lava": 0.0,
+			"trees": 0.0, "lakes": 0.0,
+			"ores": {"coal": 0.0, "copper": 0.0, "iron": 0.0, "crystal": 0.0, "scrap": 0.0, "sulfur": 0.0},
+			"plants": {"density": 0.0}},
+	})
+
+
+## Следующий холст по кругу (кнопка на экране «Мастерская»).
+static func next_canvas(canvas: String) -> String:
+	return CANVASES[(maxi(0, CANVASES.find(canvas)) + 1) % CANVASES.size()]
+
+
+## Свободное название для карты из мастерской: «Моя карта», «Моя карта 2», …
+static func free_map_title() -> String:
+	for n in range(1, MAP_TITLES_MAX + 1):
+		var t: String = MAP_TITLE if n == 1 else "%s %d" % [MAP_TITLE, n]
+		if not Save.exists(Save.title_slot(t)):
+			return t
+	return ""
+
+
+## «Играть на этой карте» (этап М4). Мастерская записана и остаётся как была, а игра
+## продолжается в её копии — обычной игрой в своём названном сохранении «Моя карта»:
+## постройки на месте, смена первая, рассвет, рюкзак стартовый (вещи из мастерской в игру
+## не вынести). Так карту и зовут друзей: «Создать игру → Из сохранения…».
+## Возвращает название нового сохранения; "" — не вышло (почему — Save.last_error).
+static func play_map(p: Player, scene: Node) -> String:
+	if not Game.creative or Net.is_online() or p == null or not is_instance_valid(p):
+		Save.last_error = "это не мастерская"
+		return ""
+	if not Save.save_game(Save.slot):
+		return ""
+	var title: String = free_map_title()
+	if title == "":
+		Save.last_error = "слишком много карт с названием «%s» — удали лишние в «Загрузить»" % MAP_TITLE
+		return ""
+	if not Save.save_as(title):
+		return ""
+	p.set_flying(false)
+	for i in p.inv.slots.size():
+		p.inv.slots[i] = ItemStack.new()
+	p.inv.selected = 0
+	Game.creative = false   # часы пошли, опасности вернулись, рюкзак — по навыкам
+	Game.day_number = 1
+	Game.nights_survived = 0
+	Game.wave = 0
+	Game.time_of_day = Balance.START_TIME
+	Threat.reset()
+	if scene != null and scene.has_method("give_starter_kit"):
+		scene.give_starter_kit(p)
+	p.hp = p.max_hp()
+	p.inv.changed.emit()
+	if not Save.save_game(Save.slot):
+		return ""
+	return title
+
+
 ## Название мастерской k (1…SLOTS) — оно же название сохранения.
 static func title(k: int) -> String:
 	return "Мастерская %d" % clampi(k, 1, SLOTS)
@@ -60,9 +140,13 @@ static func slot(k: int) -> String:
 	return Save.title_slot(title(k))
 
 
-## Сессия новой мастерской k для main.gd (формат Net.session).
-static func session(k: int) -> Dictionary:
-	return {"mode": "single", "seed": -1, "hardcore": false, "creative": clampi(k, 1, SLOTS)}
+## Сессия новой мастерской k для main.gd (формат Net.session). canvas — холст (CANVASES):
+## у обычного мира ключа нет.
+static func session(k: int, canvas: String = "world") -> Dictionary:
+	var s: Dictionary = {"mode": "single", "seed": -1, "hardcore": false, "creative": clampi(k, 1, SLOTS)}
+	if canvas != "world" and CANVASES.has(canvas):
+		s["canvas"] = canvas
+	return s
 
 
 ## Вещь есть в каталоге: настоящая, не снятая, не прокатная и не служебная.
