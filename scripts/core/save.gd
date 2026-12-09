@@ -927,12 +927,13 @@ static func slots() -> PackedStringArray:
 
 
 ## Что в слоте: {slot, time (unix, изменён), ok, error, seed, day, net, name, title, nicks,
-## players}. Файл читается целиком (распаковка); ok = false — не наш или битый.
+## players, creative}. Файл читается целиком (распаковка); ok = false — не наш или битый.
+## creative — сохранение мастерской (ADR-011): хост с него не поднять.
 static func slot_info(s: String) -> Dictionary:
 	var path: String = path_for(s)
 	var info: Dictionary = {"slot": s, "time": FileAccess.get_modified_time(path), "ok": false,
 			"error": "", "seed": 0, "day": 1, "net": false, "name": "", "title": "",
-			"nicks": PackedStringArray(), "players": 1}
+			"nicks": PackedStringArray(), "players": 1, "creative": false}
 	var err0: String = last_error   # список не портит причину последней операции F5/F9
 	last_error = "сохранения нет"
 	var d: Dictionary = decode(FileAccess.get_file_as_bytes(path)) if FileAccess.file_exists(path) else {}
@@ -948,6 +949,7 @@ static func slot_info(s: String) -> Dictionary:
 	info["seed"] = int(d.get("seed", 0))
 	var g = d.get("game", {})
 	info["day"] = int(g.get("day_number", 1)) if g is Dictionary else 1
+	info["creative"] = bool(g.get("creative", false)) if g is Dictionary else false   # мастерская (ADR-011)
 	var pl = d.get("players")
 	if pl is Dictionary and not (pl as Dictionary).is_empty():
 		info["net"] = true

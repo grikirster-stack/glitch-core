@@ -56,6 +56,13 @@ func _start() -> void:
 	# Названное сохранение («Сохранить как…») дальше пишется в свой слот; новая игра, глава
 	# и сеть — в основной: загруженный чужой мир не затрёт свой.
 	Save.enter_slot(String(Net.session.get("load", "")) if String(Net.session.get("mode", "")) == "single" else "")
+	# Мастерская (ADR-011): меню называет номер слота — новая мастерская пишется в него сразу.
+	# Из файла флаг вернётся сам (Game.load_state): и из экрана мастерской, и из «Загрузить».
+	var workshop: int = int(Net.session.get("creative", 0)) if String(Net.session.get("mode", "")) == "single" else 0
+	if workshop > 0:
+		Game.creative = true
+		Save.slot = Creative.slot(workshop)
+		Save.title = Creative.title(workshop)
 	# Биом (котолёт): новая игра — Мурград; клиент — мир хоста (биом из приветствия).
 	World.biome = String(Net.session.get("biome", Biomes.MEADOW)) if Net.is_client() else Biomes.MEADOW
 	if WorldPack.active() and not Net.is_client():
@@ -208,6 +215,11 @@ func _start() -> void:
 
 
 func _intro_notify() -> void:
+	if Game.creative:
+		# Мастерская: что тут можно, а не история Мурры.
+		for line in Creative.INTRO:
+			Game.notify(line, Color(0.75, 1.0, 0.85))
+		return
 	if WorldPack.active() and not WorldPack.intro().is_empty():
 		# Свой мир сервера: своё вступление вместо истории Мурры.
 		Game.notify("Мир «%s»" % WorldPack.title(), Color(1.0, 0.9, 0.55))
@@ -904,7 +916,10 @@ func _menu_load() -> void:
 	if Save.load_game(slot):
 		print("МЕНЮ: загружено сохранение «%s» (%.1f мс), смена %d" % [slot, Save.last_load_ms,
 				Game.day_number])
-		Game.notify("Забег загружен: смена %d." % Game.day_number, Color(0.6, 1.0, 0.75))
+		if Game.creative:
+			Game.notify("Мастерская загружена: всё есть и ничего не грозит.", Color(0.75, 1.0, 0.85))
+		else:
+			Game.notify("Забег загружен: смена %d." % Game.day_number, Color(0.6, 1.0, 0.75))
 	else:
 		print("МЕНЮ: сохранение «%s» не загружено: %s" % [slot, Save.last_error])
 		Game.notify("Загрузить нельзя: %s." % Save.last_error, Color(1.0, 0.6, 0.4))

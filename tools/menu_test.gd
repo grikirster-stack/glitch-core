@@ -27,7 +27,8 @@ class_name MenuTest
 ##   godot --path . --windowed --position -10000,-10000 --resolution 1280x720 \
 ##         --script res://tools/menu_test.gd -- --menu-shot=res://docs/img/menu.png \
 ##         --sheets=res://docs/img/
-## (--sheets= — папка для player_facing.png и avatar_variants.png).
+## (--sheets= — папка для player_facing.png и avatar_variants.png; --menu-screen=workshop —
+## снять не главный экран, а названный: free, workshop, settings…).
 ##
 ## Режим --script: глобальные имена автозагрузок и player.gd (он ссылается на
 ## World) на этапе компиляции недоступны — их берём через load()/get_node().
@@ -240,6 +241,7 @@ class Runner extends Node:
 		_check_update()        # проверка обновления (#300), без сети
 		_check_compact()       # телефон: экран «Твой герой», меню под экран
 		_check_saves()         # «Загрузить» (#132)
+		_check_workshop()      # «Мастерская» (ADR-011)
 		_check_net_forms()     # MP-H (#93)
 		_check_discovery()     # MP-H (#93)
 		if bench:
@@ -733,8 +735,9 @@ class Runner extends Node:
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:
 		var net: Node = get_tree().root.get_node("Net")
-		_ok("экраны построены: свободная, вместе, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
-				menu.screens.size() == 11 and menu.screens.has("campaign") and menu.screens.has("free")
+		_ok("экраны построены: свободная, мастерская, вместе, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
+				menu.screens.size() == 12 and menu.screens.has("campaign") and menu.screens.has("free")
+				and menu.screens.has("workshop")
 				and menu.screens.has("together") and menu.screens.has("settings") and menu.current_screen == "main"
 				and not menu.screens["host"].visible and menu.screens["main"].visible)
 		_ok("детское меню: «Играть» — глава 1, сеть и сид не на первом экране",
@@ -953,6 +956,99 @@ class Runner extends Node:
 				"убрано %d" % swept)
 		save_s.remove(SAVE_SLOTS[0])
 		DirAccess.remove_absolute(dead)
+		menu.queue_free()
+		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+	# --- «Мастерская» (ADR-011): экран с тремя слотами режима «креатив». Слоты — названные
+	# сохранения «Мастерская 1–3»; файлы тестовые (TestEnv), мастерские игрока не видны.
+	func _check_workshop() -> void:
+		print("== Меню: «Мастерская» (ADR-011) ==")
+		var save_s: GDScript = load("res://scripts/core/save.gd")
+		var creative: GDScript = load("res://scripts/core/creative.gd")
+		var mm = load(MENU_SCRIPT)
+		var slots: int = int(creative.SLOTS)
+		for k in range(1, slots + 1):
+			save_s.remove(creative.slot(k))
+		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", TestEnv.file(TMP_PROFILE))
+		add_child(menu)
+		menu.show_screen("free")
+		_ok("«Свободная игра»: кнопка «Мастерская» в одном ряду с «Загрузить» и «Новый мир»",
+				menu.workshop_button.text == "Мастерская" and menu.workshop_button.is_visible_in_tree()
+				and menu.workshop_button.get_parent() == menu.load_button.get_parent()
+				and menu.workshop_button.get_parent() == menu.single_button.get_parent())
+		menu.workshop_button.pressed.emit()
+		var fresh: bool = menu.workshop_buttons.size() == slots and menu.workshop_reset_buttons.size() == slots
+		for k in slots:
+			fresh = fresh and String(menu.workshop_buttons[k].text).contains("Мастерская %d — новая" % (k + 1)) \
+					and not menu.workshop_reset_buttons[k].visible
+		_ok("экран «Мастерская»: три слота, пустые — «новая», стирать нечего", menu.current_screen == "workshop" and fresh,
+				String(menu.workshop_buttons[0].text))
+		var page: Control = menu.screens["workshop"]
+		var wide: Array = []
+		for c in page.find_children("*", "Control", true, false):
+			if (c as Control).is_visible_in_tree() and (c as Control).size.x > menu.size.x + 1.0:
+				wide.append((c as Control).get_class())
+		_ok("экран «Мастерская» помещается: по высоте 720 и по ширине окна", page.get_combined_minimum_size().y <= 700.0
+				and wide.is_empty(), "%.0f px, шире окна: %s" % [page.get_combined_minimum_size().y, str(wide)])
+		var new_ses: Dictionary = mm.workshop_session(2, mm.workshop_info(2))
+		_ok("пустой слот — новая мастерская: одиночная игра, случайный мир, номер слота, без загрузки",
+				String(new_ses.get("mode", "")) == "single" and int(new_ses.get("seed", 0)) == -1
+				and int(new_ses.get("creative", 0)) == 2 and not new_ses.has("load"), str(new_ses))
+		# Занятый слот: файл мастерской — «продолжить», рядом «Заново».
+		var world: Node = get_tree().root.get_node("World")
+		var grid: PackedByteArray = PackedByteArray()
+		grid.resize(int(world.get("W")) * int(world.get("H")))
+		_write_save(save_s, creative.slot(2), {"version": save_s.VERSION, "seed": 555, "title": creative.title(2),
+				"game": {"day_number": 4, "creative": true}, "player": {}, "world": {"w": int(world.get("W")),
+				"h": int(world.get("H")), "tiles": grid, "fluid": grid, "explored": grid}})
+		menu.refresh_workshop()
+		var kept: Dictionary = mm.workshop_session(2, mm.workshop_info(2))
+		_ok("занятый слот — «продолжить» с датой, рядом «Заново»; сессия грузит файл с его сидом",
+				String(menu.workshop_buttons[1].text).contains("Мастерская 2 — продолжить · ")
+				and menu.workshop_reset_buttons[1].visible and not menu.workshop_reset_buttons[0].visible
+				and String(kept.get("load", "")) == creative.slot(2) and int(kept.get("seed", 0)) == 555
+				and int(kept.get("creative", 0)) == 2, "%s; %s" % [menu.workshop_buttons[1].text, str(kept)])
+		# «Загрузить» мастерскую показывает с пометкой, а хосту её не даёт.
+		menu.show_load("single")
+		var row: int = -1
+		for k in menu.saves.size():
+			if String(menu.saves[k]["slot"]) == creative.slot(2):
+				row = k
+		var single_ok: bool = row >= 0 and not menu.save_buttons[row].disabled \
+				and String(menu.save_buttons[row].text).begins_with("«Мастерская 2» · мастерская · ")
+		menu.show_load("host")
+		row = -1
+		for k in menu.saves.size():
+			if String(menu.saves[k]["slot"]) == creative.slot(2):
+				row = k
+		_ok("«Загрузить»: мастерская в списке с пометкой; для сетевой игры её строка серая", single_ok and row >= 0
+				and menu.save_buttons[row].disabled and menu.selected_save != row,
+				String(menu.save_buttons[row].text).get_slice("\n", 0) if row >= 0 else "нет строки")
+		# Мастерской делятся файлом, как любым миром: у друга она встаёт в тот же слот.
+		var file: String = TestEnv.file("user://menu_test/Мастерская_2.mursave")
+		DirAccess.make_dir_recursive_absolute(file.get_base_dir())
+		menu.show_load("single")
+		var sent: bool = menu.export_to(file, save_s.export_bundle(creative.slot(2)))
+		save_s.remove(creative.slot(2))
+		var taken: bool = menu.import_from(file)
+		_ok("мастерской можно поделиться файлом: принятая встаёт в свой слот и остаётся мастерской", sent and taken
+				and save_s.exists(creative.slot(2)) and bool(save_s.slot_info(creative.slot(2)).get("creative", false))
+				and String(mm.workshop_row_text(2, mm.workshop_info(2))).contains("Мастерская 2 — продолжить"),
+				menu.load_hint_label.text)
+		DirAccess.remove_absolute(file)
+		# «Заново»: первое нажатие спрашивает, второе стирает.
+		menu.show_workshop()
+		menu.workshop_reset_buttons[1].pressed.emit()
+		_ok("«Заново»: первое нажатие только спрашивает", save_s.exists(creative.slot(2))
+				and menu.workshop_reset_buttons[1].text == "Точно стереть?", menu.workshop_reset_buttons[1].text)
+		menu.workshop_reset_buttons[1].pressed.emit()
+		_ok("«Заново»: второе нажатие стирает слот — он снова «новая»", not save_s.exists(creative.slot(2))
+				and String(menu.workshop_buttons[1].text).contains("Мастерская 2 — новая")
+				and not menu.workshop_reset_buttons[1].visible, String(menu.workshop_buttons[1].text))
+		menu.go_back()
+		_ok("«Назад» из мастерской — экран «Свободная игра»", menu.current_screen == "free")
 		menu.queue_free()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
 
@@ -1232,6 +1328,8 @@ var _step: int = 0
 var _menu = null
 var _frames: int = 0
 var _shot_path: String = ""
+## Какой экран меню снимать (--menu-screen=free|workshop|settings|…); пусто — главный.
+var _shot_screen: String = ""
 var _checks: int = 0
 var _fails: int = 0
 
@@ -1240,6 +1338,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--menu-shot="):
 			_shot_path = a.substr(12)
+		elif a.begins_with("--menu-screen="):
+			_shot_screen = a.substr(14)
 		elif a.begins_with("--sheets="):
 			_sheets_dir = a.substr(9)
 
@@ -1648,6 +1748,10 @@ func _shot_step() -> bool:
 			_menu.set("profile_path", TestEnv.file(TMP_PROFILE))
 			root.add_child(_menu)
 			current_scene = _menu
+			if _shot_screen == "workshop":
+				_menu.show_workshop()   # строки слотов пишет показ экрана
+			elif _shot_screen != "" and _menu.screens.has(_shot_screen):
+				_menu.show_screen(_shot_screen)
 			_frames = 0
 			_step = 1
 		1:

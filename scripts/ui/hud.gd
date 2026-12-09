@@ -1591,7 +1591,7 @@ func _guide_owns_card() -> bool:
 
 
 func _workshop_available() -> bool:
-	if Game.in_mission() or Game.relay_active or guide_line == "":
+	if Game.creative or Game.in_mission() or Game.relay_active or guide_line == "":
 		return false
 	var v := Game.voyage
 	return v == null or (not v.fueling and v.countdown < 0.0 and v.flight < 0.0)
@@ -2071,14 +2071,28 @@ func _on_guide_help() -> void:
 	_state_t = 0.0
 
 
+## Карточка «Сейчас» молчит: съёмка без неё или мастерская (ADR-011) — там заданий нет,
+## игрок сам решает, что строить.
+func _cards_off() -> bool:
+	return quiet_card or Game.creative
+
+
 ## Записать карточку. Текст длиннее 6 слов режется — полный текст глав правит G*.
 func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> void:
-	card_text = "" if quiet_card else _card_words(text, CARD_WORDS)
+	card_mix = false
+	if Game.creative:
+		# Мастерская: ни текста, ни счёта, ни стрелки «до брёвен 29 шагов» у края экрана.
+		card_text = ""
+		card_have = 0
+		card_need = 0
+		card_icon = -1
+		card_at = Vector2.INF
+		return
+	card_text = "" if _cards_off() else _card_words(text, CARD_WORDS)
 	card_have = maxi(0, have)
 	card_need = maxi(0, need)
 	card_icon = icon
 	card_at = at if at is Vector2 else Vector2.INF
-	card_mix = false
 
 
 ## Подсказка этапа. На тач длинная десктопная строка не влезает в плашку.
@@ -3276,6 +3290,8 @@ func _wrap_text(text: String, fs: int, max_w: float, max_lines: int) -> Array:
 
 func day_label() -> String:
 	var s: String = "Смена %d — %s" % [Game.day_number, Game.phase_name()]
+	if Game.creative:
+		s = "Мастерская — %s" % Game.phase_name()   # смены там не в счёт: видно режим и время суток
 	if Game.signal_sent:
 		s += " · Сигнал отправлен"
 	# Котолёт: в другом биоме — его имя первым (Мурград не пишем — дом).
@@ -3345,7 +3361,7 @@ func _plate_text() -> String:
 		# Чужое действие под прицелом важнее шага. Пустой прицел — шаг цепочки.
 		if _guide_plate_wins(hint_text):
 			return guide_plate
-		if hint_text == "" and _voyage_card_active and not quiet_card:
+		if hint_text == "" and _voyage_card_active and not _cards_off():
 			return tracker_detail
 		return hint_text
 	var short: String = _touch_hint(hint_text)
@@ -3354,7 +3370,7 @@ func _plate_text() -> String:
 	# Шаг цепочки важнее вводных строк: иначе всё время ввода (INTRO_TIME) телефон не видит действие.
 	if _guide_owns_card() and guide_plate != "":
 		return guide_plate
-	if _voyage_card_active and not quiet_card:
+	if _voyage_card_active and not _cards_off():
 		return tracker_detail
 	var intro: String = _intro_line()
 	if intro != "":

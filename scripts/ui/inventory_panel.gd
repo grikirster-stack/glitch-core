@@ -788,13 +788,16 @@ func _cats_sync() -> void:
 		return
 	_cat_n = {CraftCats.ALL: all.size()}
 	for r in all:
-		var c: int = CraftCats.of(int(r["out"]))
+		var c: int = _cat_of(r)
 		_cat_n[c] = int(_cat_n.get(c, 0)) + 1
 	_cats = []
 	if not shot and all.size() > CATS_FROM:
 		for c in CraftCats.COUNT:
 			if int(_cat_n.get(c, 0)) > 0:
 				_cats.append(c)
+		# «Сырьё» бывает только в каталоге мастерской: у рецептов такого раздела нет.
+		if int(_cat_n.get(CraftCats.RAW, 0)) > 0:
+			_cats.append(CraftCats.RAW)
 		# «Всё» и один раздел — выбирать не из чего.
 		if _cats.size() < 3:
 			_cats = []
@@ -806,11 +809,16 @@ func _cats_sync() -> void:
 	if cat != CraftCats.ALL:
 		_listed = []
 		for r in all:
-			if CraftCats.of(int(r["out"])) == cat:
+			if _cat_of(r) == cat:
 				_listed.append(r)
 	_cats_src = all
 	_cats_cat = cat
 	_cats_shot = shot
+
+
+## Раздел строки списка: у рецепта — по предмету, у строки каталога мастерской — свой.
+static func _cat_of(rec: Dictionary) -> int:
+	return int(rec["cat"]) if rec.has("cat") else CraftCats.of(int(rec["out"]))
 
 
 ## Есть ли над списком разделы: рецептов больше CATS_FROM, они хотя бы в двух разделах, и
@@ -872,6 +880,8 @@ func _cat_rect(k: int) -> Rect2:
 		return Rect2(_panel_pos() + Vector2(_rec_x() + float(k) * (w + CAT_GAP), 6.0), Vector2(w, CAT_TOUCH))
 	var desk: bool = lay() == Lay.DESK
 	var size_k: Vector2 = Vector2(CAT_W_DESK, CAT_DESK) if desk else Vector2(CAT_W_TOUCH, CAT_TOUCH)
+	# В мастерской разделов восемь: значки сжимаются, чтобы полоса не вышла за колонку списка.
+	size_k.x = minf(size_k.x, floorf((_rec_w() - CAT_GAP * float(n - 1)) / float(n)))
 	# Полоса — между подписями списка и его первой строкой.
 	var y: float = _rec_y() - _cat_band() - (2.0 if desk else 6.0)
 	return Rect2(_panel_pos() + Vector2(_rec_x() + float(k) * (size_k.x + CAT_GAP), y), size_k)
@@ -1316,16 +1326,18 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 		_text(Vector2(rx, head - 12.0), "Чтобы мастерить, закрой сундук и открой рюкзак.", rw, UI.FONT["small"], C_DIM)
 		return
 	# Выбран раздел — шапка называет его: значок без подписи понятен не каждому.
-	var picked: String = " · %s" % String(CraftCats.NAMES[cat]) if cats_on() and cat != CraftCats.ALL else ""
+	var picked: String = " · %s" % CraftCats.name_of(cat) if cats_on() and cat != CraftCats.ALL else ""
 	if _lay == Lay.DESK:
 		# С разделами пояснение под списком уступило место их полосе: что слиток — это две
 		# руды, договаривает шапка.
 		var plain: String = " — руками, сразу в инвентарь%s" % (". Слиток — две руды." if cats_on() else "")
-		_text(Vector2(rx, head - 26.0), "РЕЦЕПТЫ%s" % (picked if picked != "" else plain), rw, UI.FONT["small"], C_HEAD)
+		if Game.creative:
+			plain = " — все вещи игры, даром"
+		_text(Vector2(rx, head - 26.0), "%s%s" % [_list_title(), picked if picked != "" else plain], rw, UI.FONT["small"], C_HEAD)
 		_text(Vector2(rx, head - 8.0), String(st[0]), rw, UI.FONT["small"], st[1])
 	else:
 		# Телефон и экран стоя: заголовок и подсказка — одной строкой, место — строкам.
-		var hw: float = _text(Vector2(rx, head - 12.0), "РЕЦЕПТЫ%s" % picked, rw, UI.FONT["small"], C_HEAD)
+		var hw: float = _text(Vector2(rx, head - 12.0), "%s%s" % [_list_title(), picked], rw, UI.FONT["small"], C_HEAD)
 		_text(Vector2(rx + hw + 10.0, head - 12.0), String(st[0]), rw - hw - 10.0, UI.FONT["small"], st[1])
 	_draw_cats()
 	_tag = "recipes"
@@ -1401,13 +1413,13 @@ func _draw_cats() -> void:
 			draw_rect(r, Color(1, 1, 1, 0.06))
 		draw_rect(r, Color(0.4, 0.8, 1.0, 0.9) if on else Color(1, 1, 1, 0.2), false, 1.0)
 		if c == CraftCats.ALL:
-			var word: String = String(CraftCats.NAMES[c])
+			var word: String = CraftCats.name_of(c)
 			var ww: float = _w(word, UI.FONT["small"])
 			_text(Vector2(r.get_center().x - ww * 0.5, r.get_center().y + 5.0), word, r.size.x - 4.0, UI.FONT["small"],
 					Color(1, 1, 1) if on else Color(0.7, 0.75, 0.85), HORIZONTAL_ALIGNMENT_LEFT, r)
 		else:
 			var side: float = minf(r.size.x, r.size.y) - 8.0
-			_icon(int(CraftCats.ICONS[c]), Rect2(r.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)),
+			_icon(CraftCats.icon_of(c), Rect2(r.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)),
 					Color(1, 1, 1, 1.0) if on else Color(1, 1, 1, 0.8))
 	# Справа от значков — что выбрано и сколько там рецептов (под курсором — что под ним):
 	# значок без слова понятен не сразу. Не влезло — не рисуем, слово есть в шапке списка.
@@ -1418,7 +1430,7 @@ func _draw_cats() -> void:
 			if _cat_rect(k).has_point(mouse_pos):
 				named = int(_cats[k])
 	var n: int = int(_cat_n.get(named, 0))
-	var label: String = "%s · %d" % [String(CraftCats.NAMES[named]), n]
+	var label: String = "%s · %d" % [CraftCats.name_of(named), n]
 	var room: float = _panel_pos().x + (_panel_size().x - 264.0 - 12.0 if _cats_in_head() else _rec_x() + _rec_w()) - last.end.x - 10.0
 	if _w(label, UI.FONT["small"]) <= room:
 		_text(Vector2(last.end.x + 10.0, last.get_center().y + 5.0), label, room, UI.FONT["small"],
@@ -1427,6 +1439,10 @@ func _draw_cats() -> void:
 
 ## Строка состояния под заголовком рецептов: [текст, цвет].
 func _station_line(_station: String) -> Array:
+	if Game.creative:
+		if UI.touch_on:
+			return ["тап — стопка твоя" if _lay != Lay.DESK else "Тап по вещи — стопка в рюкзак.", C_DIM]
+		return ["клик — стопка твоя" if _lay != Lay.DESK else "Наведи — что это. Клик — стопка в рюкзак.", C_DIM]
 	if UI.touch_on:
 		return ["тап — сделать" if _lay != Lay.DESK else "Тап по рецепту — сделать.", C_DIM]
 	return ["наведи — что нужно, клик — сделать" if _lay != Lay.DESK else "Наведи — что нужно. Клик — сделать.", C_DIM]
@@ -1614,6 +1630,11 @@ func _draw_recipe(r: Rect2, rec: Dictionary) -> void:
 	if int(rec["amount"]) > 1:
 		title += " ×%d" % int(rec["amount"])
 	_text(r.position + Vector2(42, 17), title, r.size.x - 42 - tw - 18, UI.FONT["small"], name_col, HORIZONTAL_ALIGNMENT_LEFT, r)
+	if bool(rec.get("free", false)):
+		# Каталог мастерской: входов нет — вместо них, что даст тап.
+		_text(r.position + Vector2(42, 34), "стопка в рюкзак — даром", r.size.x - 48, UI.FONT["small"], C_DIM,
+				HORIZONTAL_ALIGNMENT_LEFT, r)
+		return
 	# Входы — иконка и короткое имя. Счёт «есть/нужно» остаётся в подсказке.
 	var ins: Array = rec["in"].keys()
 	var gx: float = r.position.x + 42
@@ -1740,9 +1761,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 		"cat":
 			var c: int = int(t["i"])
 			var n: int = int(_cat_n.get(c, 0))
-			out.append(_line("%s: %d %s" % [String(CraftCats.NAMES[c]), n,
-					Lore._plural(n, PackedStringArray(["рецепт", "рецепта", "рецептов"]))], C_TEXT, int(CraftCats.ICONS[c])))
-			out.append(_line(String(CraftCats.ABOUT[c]), C_DIM))
+			var things: PackedStringArray = PackedStringArray(["вещь", "вещи", "вещей"]) if Game.creative \
+					else PackedStringArray(["рецепт", "рецепта", "рецептов"])
+			out.append(_line("%s: %d %s" % [CraftCats.name_of(c), n, Lore._plural(n, things)], C_TEXT, CraftCats.icon_of(c)))
+			out.append(_line("Все вещи игры подряд" if Game.creative and c == CraftCats.ALL else CraftCats.about_of(c), C_DIM))
 		"recipe":
 			out = _recipe_tooltip(t["rec"])
 	return out
@@ -1850,6 +1872,10 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 	var about: String = ItemNotes.about(out_id)
 	if about != "":
 		out.append(_line(about, C_ABOUT))
+	if bool(rec.get("free", false)):
+		out.append(_line("Мастерская: бери сколько нужно.", C_DIM))
+		out.append(_line("%s — стопка сразу в рюкзаке." % ("Тап без «осмотра»" if UI.touch_on else "Клик"), C_OK))
+		return out
 	out.append(_line("Делается лапками · сразу", C_DIM))
 	var bare: Array = []     ## чего не хватает, а как добыть — сказать нечего
 	for id in rec["in"].keys():
@@ -2043,7 +2069,14 @@ func _missing(rec: Dictionary) -> Array:
 ## Одна строка про чертежи (#169): сколько уже есть. Имя следующего
 ## сюда не входит — длинное («Решётка вентиляции») резалось в «…».
 func _blueprint_line() -> String:
+	if Game.creative:
+		return "Всё открыто"   # коротко: на телефоне лёжа за ней в той же строке идёт счёт строк
 	return "Чертежи: %d из %d" % [Game.blueprints.size(), Game.blueprint_total()]
+
+
+## Слово над списком: в мастерской это каталог вещей, а не рецепты.
+func _list_title() -> String:
+	return "МАСТЕРСКАЯ" if Game.creative else "РЕЦЕПТЫ"
 
 
 # ---------------------------------------------------------------- КЭШ РЕЦЕПТОВ
@@ -2051,7 +2084,7 @@ func _blueprint_line() -> String:
 func _check_cache() -> void:
 	var seen_n: int = player.inv.seen_items.size() if player != null and player.inv != null else 0
 	var bp_n: int = Game.blueprints.size()
-	var key: int = DB.recipes.size() * 1000 + seen_n * 10 + bp_n
+	var key: int = DB.recipes.size() * 1000 + seen_n * 10 + bp_n + (50000000 if Game.creative else 0)
 	if _cache_size == key:
 		return
 	_cache_size = key
@@ -2097,9 +2130,13 @@ func _recipes(station: String) -> Array:
 	_check_cache()
 	if not _recipes_cache.has(station):
 		var shown: Array = []
-		for r in DB.recipes_for(station):
-			if DB.recipe_unlocked(r, player):
-				shown.append(r)
+		if Game.creative and station == "hand":
+			# Мастерская (ADR-011): вместо рецептов — каталог всех вещей игры, строки без входов.
+			shown = Creative.catalog()
+		else:
+			for r in DB.recipes_for(station):
+				if DB.recipe_unlocked(r, player):
+					shown.append(r)
 		_recipes_cache[station] = shown
 	return _recipes_cache[station]
 
