@@ -2961,7 +2961,11 @@ func _hang_gondola(cell: Vector2i) -> void:
 		return
 	inv.remove_at(inv.selected, 1)
 	_sfx_here("place_machine", -8.0, 1.2)
-	_notify("Гондола на канате! E у кабинки — сесть и поехать", Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
+	# У линии уже стоит ящик заказа — гондола будет возить в него груз: говорим об этом сразу.
+	if World.cableway.line_has_orders(best):
+		_notify(NOTE_GONDOLA_CARGO, Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
+	else:
+		_notify("Гондола на канате! E у кабинки — сесть и поехать", Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
 
 
 ## Ведро (свой пруд, docs/workers.md § 4). Пустое черпает клетку воды (ровно FLUID_MAX порций:
@@ -5482,6 +5486,12 @@ func request_base_mark(c: Chest) -> bool:
 	return false
 
 
+## Грузовая гондола: что сказать, когда ящик заказа встал у опоры и когда гондолу повесили на
+## линию, где ящик заказа уже есть.
+const NOTE_ORDER_AT_PYLON: String = "Ящик заказа у опоры: гондола привезёт заказанное с других станций"
+const NOTE_GONDOLA_CARGO: String = "Гондола на канате! Она возит и груз — в ящик заказа у опоры"
+
+
 ## Игрок поставил машину. Сундук запоминает, чей он: иначе чужой неотличим от своего.
 ## Ящик запроса и ящик заказа — те же сундуки; нора помнит хозяина, его ник и окрас (бантик червя).
 func _stamp_placed(kind: String, cell: Vector2i) -> void:
@@ -5492,6 +5502,9 @@ func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	if (kind != "Chest" and kind != "RequestBox" and kind != "OrderBox") or m == null or not (m is Chest):
 		return
 	m.owner_uid = int(net_uid) if get("net_uid") != null else 0
+	# Ящик заказа у опоры с канатом — станция грузовой гондолы (docs/workers.md § 3, «этап 11»).
+	if kind == "OrderBox" and World.cableway != null and World.cableway.station_near(cell).x >= 0:
+		_notify(NOTE_ORDER_AT_PYLON, Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)
 
 
 ## Владелец: удар с хоста (событие HIT) — отбрасывание, заморозка ввода, вспышка, тряска.

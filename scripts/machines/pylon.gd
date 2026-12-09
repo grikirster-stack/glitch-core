@@ -99,6 +99,12 @@ const HINT_CALL: String = "[E] — позвать гондолу"
 const HINT_CALL_LIT: String = "[E] — позвать гондолу · луч: едет сама"
 
 
+## Гондола линии везёт груз what («уголь ×12 +8»): его и показываем. Коротко: с самым длинным
+## именем вещи и хвостом « · [X] — забрать» строка должна войти в плашку ПК (сценарий hint_fit).
+static func hint_cargo(what: String) -> String:
+	return "[E] — позвать · груз: %s" % what
+
+
 func logic_hint() -> String:
 	var cw: Cableway = World.cableway
 	var who = Game.player
@@ -106,8 +112,11 @@ func logic_hint() -> String:
 		return HINT_CABLE
 	if cw == null or cw.linked(cell).is_empty():
 		return HINT_BARE
-	if cw.cabin_on_line(cell).is_empty():
+	var cab: Dictionary = cw.cabin_on_line(cell)
+	if cab.is_empty():
 		return HINT_NO_CABIN
+	if Cableway.cargo_count(cab) > 0:
+		return hint_cargo(Cableway.cargo_brief(cab))
 	return HINT_CALL_LIT if lit else HINT_CALL
 
 
