@@ -131,7 +131,7 @@ def notes_markdown(repo, server, version, tag, prev_tag, prs, commits, bump):
 		groups[key].append("- %s (#%d)" % (p["title"].strip(), p["number"]))
 
 	base_url = "%s/%s" % (server, repo)
-	lines = ["## ГЛИТЧ-КОРЕ %s" % tag, ""]
+	lines = ["## Мур-Глитч %s" % tag, ""]
 	if prev_tag:
 		lines.append("Изменения с %s: %d PR, %d коммитов в main (повышение: %s)."
 				% (prev_tag, len(prs), len(commits), bump))

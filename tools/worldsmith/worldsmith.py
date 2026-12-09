@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Worldsmith — конструктор своих миров ГЛИТЧ-КОРЕ с помощью ЛЛМ (docs/world-packs.md).
+"""Worldsmith — конструктор своих миров «Мур-Глитч» с помощью ЛЛМ (docs/world-packs.md).
 
 ЛЛМ получает справку игры (ключи предметов и блоков, жители, пределы), пример мира и
 просьбу («хочу пиратский архипелаг…», можно с картинками-референсами), пишет файл мира
@@ -78,7 +78,7 @@ def check_pack(godot_bin: str, pack_text: str, seed: int) -> tuple[dict, bytes |
 
 # ----------------------------------------------------------------------------- промпт
 
-SYSTEM = """Ты — конструктор миров детской игры ГЛИТЧ-КОРЕ (2D пиксель-арт, мир котиков Мурры:
+SYSTEM = """Ты — конструктор миров детской игры «Мур-Глитч» (2D пиксель-арт, мир котиков Мурры:
 копать, строить, задания жителей, ночью тени). Ты пишешь ФАЙЛ МИРА — JSON формата "glitch-world/1".
 Игроки — дети 8–12 лет: мир добрый, интересный, с понятными целями и шутками; без жестокости.
 
@@ -240,7 +240,7 @@ def run_openai(s: Session, system: str, user_blocks: list) -> None:
 # ----------------------------------------------------------------------------- main
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Конструктор своих миров ГЛИТЧ-КОРЕ с ЛЛМ")
+    ap = argparse.ArgumentParser(description="Конструктор своих миров «Мур-Глитч» с ЛЛМ")
     ap.add_argument("request", nargs="?", default="", help="какой мир хотим (по-русски)")
     ap.add_argument("--ref", action="append", default=[], help="картинка-референс (можно несколько)")
     ap.add_argument("--provider", choices=["anthropic", "openai"], default=os.environ.get("WORLDSMITH_PROVIDER", "anthropic"))

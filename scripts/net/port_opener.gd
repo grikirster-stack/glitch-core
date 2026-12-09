@@ -12,7 +12,7 @@ extends Node
 signal finished(ok: bool, ip: String, note: String)
 
 ## Как называется проброс в списке роутера.
-const MAPPING_NAME: String = "Glitch-Core"
+const MAPPING_NAME: String = "Mur-Glitch"
 ## Сколько ждать ответа роутера, мс.
 const DISCOVER_MS: int = 2000
 
