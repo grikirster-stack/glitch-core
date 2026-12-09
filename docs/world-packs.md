@@ -33,16 +33,20 @@ godot --headless --path . -- --pack-reference
 скопируйте сохранение в каталог данных игры под именем её автосохранения.
 
 ```sh
-data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/ГЛИТЧ-КОРЕ"
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/Мур-Глитч"
 mkdir -p "$data_dir"
 cp -n worlds/save_kosmosklon.sav "$data_dir/save_mp_Космосклон_auto.sav"
 godot --headless --path . -- --server=24652 --name=Космосклон --seed=31337 --no-upnp \
   --world=worlds/kosmosklon.json --mp-load=mp_Космосклон_auto
 ```
 
-На Windows каталог данных — `%APPDATA%\Godot\app_userdata\ГЛИТЧ-КОРЕ`. При первом
+На Windows каталог данных — `%APPDATA%\Godot\app_userdata\Мур-Глитч`. При первом
 запуске скопируйте туда `save_kosmosklon.sav` как `save_mp_Космосклон_auto.sav`.
 Этот же слот сервер обновляет на рассвете и восстанавливает при перезапуске.
+
+Если на этой учётной записи осталась папка данных с прежним именем игры, сервер работает
+в ней и говорит об этом при запуске — сохранение кладите туда
+([docs/server.md](server.md), «Переезд папки данных»).
 
 ## Как сделать мир с ЛЛМ
 
