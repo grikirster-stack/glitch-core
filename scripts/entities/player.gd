@@ -257,6 +257,8 @@ func _physics_process(delta: float) -> void:
 	var sprint: bool = _key(KEY_SHIFT) and fatigue < Balance.FATIGUE_EXHAUSTED
 	if net_role != NetRole.PROXY:   # СЕТЬ (ADR-002): прокси не интегрирует — позиция из сети
 		_clamp_in_house()
+		if flying and (sleeping or house != null or riding >= 0 or not Game.creative):
+			set_flying(false)   # лёг спать, вошёл в домик, сел в гондолу — полёт кончился
 		if sleeping:
 			_integrate_sleep(dt)
 		elif house != null:
@@ -291,8 +293,8 @@ func _physics_process(delta: float) -> void:
 	_tick_swish(dt, ride_pose)
 
 	# Шаги: звук по фазе шага, громче и выше на бегу. Стоящий игрок молчит.
-	# В полёте на элитрах ногами не шагают.
-	if not gliding and not ride_pose:
+	# В полёте — на элитрах и в мастерской — ногами не шагают.
+	if not gliding and not flying and not ride_pose:
 		_update_step(prev_phase, walk_anim, sprint)
 
 	# Шум: покой — тишина, ходьба — тихо, бег — громко (сравнимо с копкой).
@@ -336,6 +338,11 @@ func _integrate(dt: float, sprint: bool) -> void:
 			move_dir += 1.0
 	_wall_fly = maxf(0.0, _wall_fly - dt)
 	_wall_cd = maxf(0.0, _wall_cd - dt)
+
+	# Мастерская (ADR-011, этап М2): прыжок дважды подряд — полёт, ещё дважды — упасть.
+	if _fly_input(dt, space_fresh):
+		_fly(dt, move_dir, sprint)
+		return
 
 	if gliding:
 		if space_fresh or not _can_glide():
@@ -503,6 +510,89 @@ func _integrate(dt: float, sprint: bool) -> void:
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
+
+
+# --- Полёт мастерской (docs/adr/0011-workshop.md, этап М2).
+## В мастерской котик летает, как в креативе Minecraft: прыжок дважды подряд — взлетел и
+## висит; W/↑/прыжок — выше, S/↓ — ниже, A/D — вбок, с бегом — вдвое быстрее. Ещё раз
+## дважды прыжок — лапки сложены, котик падает (урона в мастерской нет). Сел на землю,
+## держа «вниз», — полёт кончился сам. На телефоне те же клавиши даёт джойстик и кнопка
+## прыжка (TouchControls), отдельной кнопки не нужно.
+var flying: bool = false
+## Сколько ещё ждём второе нажатие прыжка, с.
+var _fly_tap: float = 0.0
+var _fly_told: bool = false
+
+
+## Ввод полёта: ловит двойное нажатие. true — этот кадр герой летит.
+func _fly_input(dt: float, space_fresh: bool) -> bool:
+	if not Game.creative:
+		if flying:
+			set_flying(false)
+		return false
+	_fly_tap = maxf(0.0, _fly_tap - dt)
+	if space_fresh and _stun <= 0.0:
+		if _fly_tap > 0.0:
+			_fly_tap = 0.0
+			set_flying(not flying)
+		else:
+			_fly_tap = Balance.FLY_DOUBLE_TAP
+	return flying
+
+
+## Взлететь или сложить лапки. Полёт — только в мастерской.
+func set_flying(on: bool) -> void:
+	on = on and Game.creative
+	if on == flying:
+		return
+	flying = on
+	_fall_from = INF
+	if on:
+		if gliding:
+			_close_wings()
+		climbing = false
+		skiing = false
+		_ski_air = false
+		vel.y = minf(vel.y, 0.0)   # падал — завис; летел вверх с прыжка — доезжает плавно
+		_sfx_self("step", -14.0, 1.5)
+		if not _fly_told:
+			_fly_told = true
+			if UI.touch_on:
+				_notify("Полёт! Вверх и вниз — джойстиком. «Полёт» ещё раз — на землю.", Color(0.75, 1.0, 0.85))
+			else:
+				_notify("Полёт! Вверх и вниз — W и S. Прыжок дважды — на землю.", Color(0.75, 1.0, 0.85))
+	else:
+		_sfx_self("step", -16.0, 0.9)
+
+
+func _fly(dt: float, move_dir: float, sprint: bool) -> void:
+	var up: bool = _key(KEY_W) or _key(KEY_UP) or _key(KEY_SPACE)
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	var dir: Vector2 = Vector2(move_dir, (1.0 if down else 0.0) - (1.0 if up else 0.0))
+	if _stun > 0.0:
+		dir = Vector2.ZERO
+	var speed: float = Balance.FLY_SPEED * (Balance.FLY_FAST_K if sprint else 1.0)
+	# По диагонали не быстрее, чем прямо.
+	vel = vel.move_toward(dir.limit_length(1.0) * speed, Balance.FLY_ACCEL * dt)
+	if absf(move_dir) > 0.01:
+		facing = 1 if move_dir > 0.0 else -1
+	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, false)
+	global_position = res["position"]
+	var landed: bool = bool(res["hit_y"]) and vel.y > 0.0
+	if res["hit_x"]:
+		vel.x = 0.0
+	if res["hit_y"]:
+		vel.y = 0.0
+	on_ground = false
+	climbing = false
+	skiing = false
+	in_hole = false
+	_coyote = 0.0
+	_jump_buffer = 0.0
+	# Сел на землю, держа «вниз», — дальше пешком.
+	if landed and down:
+		on_ground = true
+		set_flying(false)
 
 
 # --- Вода (хотелка ребёнка: «продумать плавание и дыхание под водой»).
@@ -1006,7 +1096,7 @@ func _tick_fall() -> void:
 	# Больше 6 клеток за кадр — телепорт (у прокси с запасом на пачку пакетов ввода).
 	var jumped: bool = _fall_prev.is_finite() and global_position.distance_to(_fall_prev) > 96.0
 	_fall_prev = global_position
-	if jumped or not _net_takes_damage() or house != null or gliding or climbing or _liana_hold or in_water() \
+	if jumped or not _net_takes_damage() or house != null or gliding or flying or climbing or _liana_hold or in_water() \
 			or riding >= 0 or net_ride:
 		_fall_from = INF
 		if on_ground:
@@ -1968,6 +2058,8 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 		dig_cell = Vector2i(-1, -1)
 	dig_denied_t = maxf(0.0, dig_denied_t - dt)
 	_pickup_tip_t = maxf(0.0, _pickup_tip_t - dt)
+	# Быстрая копка мастерской: отпустил кнопку — следующий клик ломает сразу.
+	_fast_dig_cd = maxf(0.0, _fast_dig_cd - dt) if lmb else 0.0
 	if lmb:
 		# Первый кадр нажатия — до _flag_denied: он сам ставит _lmb_was, и проверка
 		# «не _lmb_was» ниже была всегда ложной — обшивку ЛКМ было не снять.
@@ -1982,7 +2074,7 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 			_lmb_was = true
 			return
 		_flag_denied(cell)
-		if first_press and in_reach and World.is_protected(cell):
+		if first_press and in_reach and World.is_protected(cell) and not Game.creative:
 			var pt: int = World.get_tile_v(cell)
 			if pt == IDs.T.TREE or pt == IDs.T.LEAVES:
 				_notify("Этот свечник держит лиану к островку звездочёта — его не рубят!", Color(1.0, 0.75, 0.55))
@@ -2675,10 +2767,12 @@ func dig_target(mouse: Vector2) -> Vector2i:
 
 
 ## Можно ли копать клетку: твёрдая, не машина и не слишком крепкая (как _do_mining).
+## В мастерской (ADR-011) фундаменты базы и Мурграда тоже копаются: карта своя. Коренную
+## породу и Радужное ядро не берёт и она.
 static func can_dig(c: Vector2i) -> bool:
 	var tid: int = World.get_tile_v(c)
 	return tid != IDs.T.AIR and not DB.is_liquid(tid) and DB.tile_hard(tid) <= 100.0 \
-			and not World.is_protected(c)
+			and (Game.creative or not World.is_protected(c))
 
 
 ## Нажатая ЛКМ на твёрдую клетку под курсором, которую копать нельзя (упёрлись в другую
@@ -2691,12 +2785,25 @@ func _flag_denied(cursor_cell: Vector2i) -> void:
 	_lmb_was = true
 
 
+## Пауза быстрой копки мастерской, с: пока больше нуля, зажатая кнопка клетку не ломает.
+var _fast_dig_cd: float = 0.0
+
+
 func _do_mining(cell: Vector2i, dt: float) -> void:
 	var tid: int = World.get_tile_v(cell)
 	if tid == IDs.T.AIR:
 		mining_progress = 0.0
 		return
 	if DB.tile_hard(tid) > 100.0:
+		return
+	if Game.creative:
+		# Мастерская: клетка за удар. Клик ломает сразу, зажатая кнопка — не чаще
+		# Balance.CREATIVE_DIG_GAP (счёт паузы — _pointer_actions).
+		mining_cell = cell
+		mining_progress = 0.0
+		if _fast_dig_cd <= 0.0:
+			_fast_dig_cd = Balance.CREATIVE_DIG_GAP
+			_break_tile(cell)
 		return
 	if mining_cell != cell:
 		mining_cell = cell
@@ -2715,6 +2822,15 @@ func _break_tile(cell: Vector2i) -> void:
 	var tid: int = World.get_tile_v(cell)
 	var drop: int = DB.tile_drop(tid)
 	World.set_tile(cell.x, cell.y, IDs.T.AIR)
+	if Game.creative:
+		# Мастерская: добычи нет — вещей там сколько угодно, а рюкзак не резиновый. Дерево без
+		# опоры всё равно падает, только брёвен не оставляет. В счёт добычи клетка не идёт.
+		var over: int = World.get_tile(cell.x, cell.y - 1)
+		if tid == IDs.T.TREE or tid == IDs.T.LEAVES or over == IDs.T.TREE or over == IDs.T.LEAVES:
+			World.fix_floating_near(cell)
+		_sfx_here("break", -8.0, randf_range(0.9, 1.15))
+		_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), tid)
+		return
 	# Сломан ствол или ветка — крона, оставшаяся без опоры, падает. Под деревом
 	# выкопали землю — тоже: раньше оно висело в воздухе. Упавшие стебли дают брёвна,
 	# как срубленные по одному (отзыв ребёнка, ноябрь 2026: «срубил низ — дерево
@@ -2831,7 +2947,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 				_notify(why_seed, Color(1.0, 0.75, 0.55))
 			else:
 				var sown: Dictionary = Plant.info(World.seed_kind(stack.id))
-				inv.remove_at(inv.selected, 1)
+				_spend_hand()
 				_sfx_here("place", -10.0, 1.4)
 				_notify(String(sown.get("planted", "Посажено! Росток вырастет в дерево.")), Color(0.7, 1.0, 0.7))
 		return
@@ -2878,7 +2994,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			_notify("Решётку ставят на вентиляцию.", Color(1.0, 0.6, 0.5))
 			return
 		World.set_tile(cell.x, cell.y, tid)
-		inv.remove_at(inv.selected, 1)
+		_spend_hand()
 		_sfx_here("place", -10.0)
 	elif place.begins_with("machine:"):
 		# «machine:» — 8 символов, вид машины начинается с девятого.
@@ -2902,12 +3018,19 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if ground != IDs.T.AIR:
 				_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), ground)
 			_stamp_placed(kind, cell)
-			inv.remove_at(inv.selected, 1)
+			_spend_hand()
 			_sfx_here("place_machine", -8.0)
 			if kind == "Pylon":
 				_pylon_placed(cell)
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
+
+
+## Поставил вещь из лапы — она потрачена. В мастерской (ADR-011) вещи не кончаются: стопка
+## остаётся как была, блок за блоком можно класть без похода в каталог.
+func _spend_hand() -> void:
+	if not Game.creative:
+		inv.remove_at(inv.selected, 1)
 
 
 ## Опора поставлена: трос в рюкзаке — канат сам натягивается к ближайшей опоре.
@@ -3111,11 +3234,14 @@ func _chop_plant(mouse: Vector2, dt: float) -> bool:
 		_chop_t = 0.0
 	_chop_t += dt
 	noise = maxf(noise, 30.0)
-	mining_progress = clampf(_chop_t / float(Plant.info(pl.kind).get("chop", 1.0)), 0.0, 0.99)
+	var chop_need: float = float(Plant.info(pl.kind).get("chop", 1.0))
+	if Game.creative:
+		chop_need = minf(chop_need, Balance.CREATIVE_CHOP)   # мастерская: рубим мигом
+	mining_progress = clampf(_chop_t / chop_need, 0.0, 0.99)
 	if fmod(_chop_t, 0.3) < dt:
 		_sfx_here("mine", -12.0, randf_range(0.7, 0.9))
 		pl.shake()
-	if _chop_t >= float(Plant.info(pl.kind).get("chop", 1.0)):
+	if _chop_t >= chop_need:
 		_chop_t = 0.0
 		mining_progress = 0.0
 		var line: String = Game.chop_plant(self, pl.index)
@@ -3186,7 +3312,7 @@ func _place_sheath(cell: Vector2i, _stack: ItemStack) -> void:
 	if not World.set_sheath(cell, World.SHEATH_BACK):
 		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
 		return
-	inv.remove_at(inv.selected, 1)
+	_spend_hand()
 	_sfx_here("place", -12.0, 1.2)
 
 
@@ -3802,7 +3928,7 @@ func _ride_exit(jump: bool) -> void:
 ## выпрыгнул на ходу — гондола едет, а у станции на земле под кабинкой пол.
 func _ride_catch() -> void:
 	_ride_catch_cool = maxf(0.0, _ride_catch_cool - get_physics_process_delta_time())
-	if riding >= 0 or on_ground or gliding or World.cableway == null or World.cableway.cabins.is_empty():
+	if riding >= 0 or on_ground or gliding or flying or World.cableway == null or World.cableway.cabins.is_empty():
 		return
 	# Только настоящее падение: вышел из гондолы на пол под ней — стоишь в её рамке, и кадр
 	# без опоры под лапами посадкой обратно быть не должен.
@@ -4752,7 +4878,7 @@ func respawn_at(pos: Vector2) -> void:
 ## tank, leg_*, boot_* — Rect2; light — Vector2 (место фонаря на шлеме).
 ## ride — на чём едет (ride_gear()); −1 — узнать самому.
 func body_layout(ride: int = -1) -> Dictionary:
-	var air: bool = (not on_ground and absf(vel.y) > 40.0) or gliding
+	var air: bool = (not on_ground and absf(vel.y) > 40.0) or gliding or flying
 	if ride < 0:
 		ride = ride_gear()
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, _breath, absf(vel.x) / SPEED, air,

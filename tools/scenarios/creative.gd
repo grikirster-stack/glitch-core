@@ -221,11 +221,12 @@ func _hud() -> void:
 	ok("кнопки помощи «?» в мастерской нет", not hud._workshop_available() and not hud._guide_owns_card())
 	ok("строка смены называет режим", hud.day_label().begins_with("Мастерская — "), hud.day_label())
 	var long_lines: Array = []
-	for line in Creative.INTRO:
-		if String(line).length() > HUD.NOTE_LONG:
-			long_lines.append(line)
-	ok("вступление мастерской — короткие строки: лента покажет их все разом, без «…»", Creative.INTRO.size() >= 2
-			and long_lines.is_empty(), str(long_lines))
+	for touch in [false, true]:
+		for line in Creative.intro(touch):
+			if String(line).length() > HUD.NOTE_LONG:
+				long_lines.append(line)
+	ok("вступление мастерской — короткие строки: лента покажет их все разом, без «…»", Creative.intro(false).size() == 4
+			and Creative.intro(true).size() == 4 and long_lines.is_empty(), str(long_lines))
 	Game.creative = false
 	hud._set_card("Собери брёвна для склада", 4, 6, IDs.I.LOG, far)
 	var card: bool = hud.card_text != "" and hud.day_label().begins_with("Смена ") and hud.card_at == far \

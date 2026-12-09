@@ -2555,6 +2555,7 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "cam": {"follow": ник, "at": [x, y], "zoom": 2.2, "smooth": 6}, "clear_inv": true|ник|[ники],
 ##   "rested": true, "set": [[x, y, тайл], …], "fill": [x0, y0, x1, y1, тайл], "probe": [x0, y0, x1, y1],
 ##   "reveal": [x0, y0, x1, y1], "fog": false, "quiet_card": true, "ui_scale": 2.5,
+##   "fly": true, "clock": 0…3 (мастерская, --creative: полёт и кнопка времени),
 ##   "sheath": [x0, y0, x1, y1, код], "halo": {"at": [x, y], "src": [x, y]} | false,
 ##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
 ##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n,
@@ -3080,6 +3081,11 @@ func _setup(s: Dictionary) -> void:
 		root.get_node("Threat").call("spawn_phantom", String(ph.get("kind", "echo")),
 				Vector2(float(at[0]), float(at[1])), {"seek": bool(ph.get("seek", true)),
 				"harmless": bool(ph.get("harmless", false))})
+	if s.has("fly") and player != null and is_instance_valid(player):
+		player.call("set_flying", bool(s["fly"]))   # мастерская (--creative): взлететь или сесть
+	if s.has("clock"):
+		# Мастерская: кнопка времени — 0 идёт само, 1 утро, 2 день, 3 ночь (часы стоят).
+		game.call("set_clock", int(s["clock"]))
 	if s.has("time"):
 		game.time_of_day = float(s["time"])
 	if s.has("freeze"):

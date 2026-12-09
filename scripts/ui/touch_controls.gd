@@ -155,6 +155,10 @@ const BUTTONS: Array = [
 	{"id": "fw", "key": KEY_F, "glyph": "", "cap": "ракета"},   # фейерверк: только с ним в рюкзаке
 	{"id": "chat", "key": 0, "glyph": "", "cap": "чат"},   # чат: только в сети с товарищами (chat_shown)
 	{"id": "pick", "key": 0, "glyph": "", "cap": "забрать"},   # только у своей постройки (_pick_ready)
+	# Мастерская (ADR-011, этап М2): только в режиме «креатив». Стоят в ряду «импульса», на
+	# местах G и чата, — те бывают только в сети, а мастерская — одиночная игра.
+	{"id": "fly", "key": 0, "glyph": "", "cap": "полёт"},     # взлететь и сесть (на ПК — прыжок дважды)
+	{"id": "clock", "key": 0, "glyph": "", "cap": "время"},   # часы: идут сами, утро, день, ночь (на ПК — T)
 ]
 
 ## Включено ли сенсорное управление (видно и читает касания).
@@ -191,6 +195,8 @@ var _layout_insets: Vector4 = Vector4.ZERO
 var _layout_team: int = 0
 ## В раскладке есть место под кнопку «чат» (сеть с товарищами).
 var _layout_chat: bool = false
+## В раскладке есть кнопки мастерской («полёт», «время»): режим — на момент раскладки.
+var _layout_creative: bool = false
 ## NetTeam (без типа — цикл зависимостей, как в HUD); ищется только в сети.
 var _team: Node = null
 var _k: float = 1.0
@@ -448,6 +454,8 @@ func _shown(id: String, blocking: bool) -> bool:
 		return _pick_ready()
 	if id == "chat":
 		return btn_center.has("chat") and chat_shown()
+	if id == "fly" or id == "clock":
+		return Game.creative and btn_center.has(id)   # кнопки мастерской
 	return id != "g" or rollcall_shown()
 
 
@@ -500,6 +508,7 @@ func _relayout() -> void:
 	_layout_ui = UI.ui_scale
 	_layout_team = _team_rows()
 	_layout_chat = rollcall_shown()
+	_layout_creative = Game.creative
 	_layout_insets = safe_insets(_layout_size)
 	_layout(_layout_size)
 	_pad.queue_redraw()
@@ -622,6 +631,10 @@ func _layout(sz: Vector2) -> void:
 	# кнопки нет и в раскладке, HUD её место не обходит.
 	if _layout_chat:
 		btn_center["chat"] = Vector2((btn_center["g"] as Vector2).x - step, q.y)
+	if _layout_creative:
+		# Мастерская: «полёт» — на месте G, «время» — на месте чата.
+		btn_center["fly"] = gg
+		btn_center["clock"] = Vector2(gg.x - step, q.y)
 	btn_radius = {}
 	for id in btn_center:
 		btn_radius[id] = jr if id == "jump" or id == "build" else r
@@ -678,6 +691,9 @@ func _layout_portrait(sz: Vector2, r: float, m: float, g: float,
 	}
 	if _layout_chat:
 		btn_center["chat"] = Vector2(gg.x - step, q.y)   # слева от G, в том же ряду
+	if _layout_creative:
+		btn_center["fly"] = gg                             # мастерская: на месте G
+		btn_center["clock"] = Vector2(gg.x - step, q.y)    # и чата
 	btn_radius = {}
 	for id in btn_center:
 		btn_radius[id] = r
@@ -987,6 +1003,16 @@ func _press(id: String) -> void:
 			# Как тап по плашке «Забрать»: снять постройку под прицелом — и она в лапе.
 			_pickup_from_plate()
 			_btn_pulse[id] = PULSE_FRAMES
+		"fly":
+			# Мастерская: взлететь или сложить лапки — то же, что прыжок дважды.
+			var flyer: Player = _player()
+			if flyer != null:
+				flyer.set_flying(not flyer.flying)
+		"clock":
+			# Мастерская: следующее положение часов; что вышло — строкой в ленту.
+			var said: String = Game.cycle_clock()
+			if said != "":
+				Game.notify(said, Color(1.0, 0.9, 0.6))
 		_:
 			_btn_hold[id] = int(_btn_hold.get(id, 0)) + 1
 			_btn_pulse[id] = PULSE_FRAMES
@@ -1413,7 +1439,8 @@ func _process(delta: float) -> void:
 	var vp_now: Vector2 = get_viewport().get_visible_rect().size
 	var insets_now: Vector4 = safe_insets(vp_now)
 	if vp_now != _layout_size or _team_rows() != _layout_team or UI.ui_scale != _layout_ui \
-			or rollcall_shown() != _layout_chat or not insets_now.is_equal_approx(_layout_insets):
+			or rollcall_shown() != _layout_chat or Game.creative != _layout_creative \
+			or not insets_now.is_equal_approx(_layout_insets):
 		_relayout()
 	_fill_key()
 	if _key != _last_key:
@@ -1480,8 +1507,9 @@ func _fill_key() -> void:
 	if p == null:
 		return
 	_key[9] = int(24.0 * (1.0 - p.emp_cd / p.emp_max))
-	# Ячейки 10 и 15 свободны: раньше — «в укрытии» и кнопка «укрытие» (#705). Номера
-	# остальных не сдвигаем: их читают сценарии.
+	# Ячейка 15 свободна: раньше — кнопка «укрытие» (#705). Номера остальных не сдвигаем: их
+	# читают сценарии. Ячейка 10 — мастерская: режим, полёт и положение часов.
+	_key[10] = (1 if Game.creative else 0) | (2 if p.flying else 0) | (Game.clock_mode << 2)
 	_key[11] = int(p.task_progress * 24.0)
 	# Палец на мире и отпущенный короткий тап (_world_ghost): пока идёт любой из них, рисуются
 	# кольцо радиуса и рамка клетки. Без тапа в ключе кольцо после него оставалось на экране
@@ -1520,7 +1548,13 @@ func _draw_pad() -> void:
 			on = UI.panel.visible
 		elif id == "journal":
 			on = UI.journal.visible
+		elif id == "fly":
+			on = p != null and p.flying
+		elif id == "clock":
+			on = Game.clock_stopped()
 		var cap: String = String(b["cap"])
+		if id == "clock" and Game.clock_stopped():
+			cap = String(Creative.CLOCK_NAMES[Game.clock_mode])   # часы стоят: на каком времени суток
 		if id == "build" and build_mode:
 			# Со звёздочкой ниндзя в лапе тап не строит, а бросает.
 			cap = "бросить" if p != null and p.throws_in_hand() else "строить"
@@ -1709,6 +1743,28 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 					var ly: float = -4.0 + 5.0 * float(row)
 					_pad.draw_line(o + Vector2(sx * 4.5, ly + 0.6) * k, o + Vector2(sx * 12.0, ly - 1.0) * k,
 							shade, 1.6 * k)
+		"fly":
+			# Полёт: два крыла от спинки вверх и в стороны.
+			var o: Vector2 = c + Vector2(0, dy)
+			for side in [-1.0, 1.0]:
+				var sx: float = float(side)
+				_pad.draw_colored_polygon(PackedVector2Array([o + Vector2(sx * 2.0, 4.0) * k,
+						o + Vector2(sx * 17.0, -12.0) * k, o + Vector2(sx * 15.0, -1.0) * k,
+						o + Vector2(sx * 9.0, 6.0) * k]), ink)
+			_pad.draw_circle(o + Vector2(0, 1.0) * k, 4.0 * k, ink)
+		"clock":
+			# Часы мастерской: ночью — месяц, иначе солнце; стоят — под ним полоска горизонта.
+			var o: Vector2 = c + Vector2(0, dy - 1.0 * k)
+			if Game.clock_mode == Creative.CLOCK_NIGHT or (not Game.clock_stopped() and Game.is_night()):
+				_pad.draw_circle(o, 10.0 * k, ink)
+				_pad.draw_circle(o + Vector2(5.0, -4.0) * k, 9.0 * k, Color(0.12, 0.14, 0.22, 0.95))
+			else:
+				_pad.draw_circle(o, 6.5 * k, ink)
+				for i in 8:
+					var ray: Vector2 = Vector2.RIGHT.rotated(TAU * float(i) / 8.0)
+					_pad.draw_line(o + ray * 9.5 * k, o + ray * 14.0 * k, ink, 2.5 * k, true)
+			if Game.clock_stopped():
+				_pad.draw_rect(Rect2(o + Vector2(-13.0, 15.0) * k, Vector2(26.0, 2.5) * k), ink)
 		"q":
 			# Импульс: огонёк и две расходящиеся волны.
 			var o: Vector2 = c + Vector2(0, dy - 1.0 * k)

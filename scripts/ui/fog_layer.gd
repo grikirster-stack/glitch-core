@@ -67,6 +67,8 @@ var _radius: float = -1.0
 var _target: float = -1.0
 var _last_ct: Transform2D = Transform2D(0.0, Vector2(INF, INF))
 var _mat: ShaderMaterial = null
+## Режим, по которому выставлена видимость слоя: мастерская — тумана нет.
+var _creative: bool = false
 
 
 func _ready() -> void:
@@ -195,6 +197,11 @@ func _apply_rect(rect: Rect2i) -> void:
 func _process(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	stat_frames += 1
+	# Мастерская (ADR-011, этап М2): карта своя и видна целиком — тумана нет. Режим меняет
+	# загрузка; слой прячем и возвращаем только по смене режима — съёмка гасит его сама.
+	if Game.creative != _creative:
+		_creative = Game.creative
+		visible = not _creative
 	# Заливка изменённых чанков: обычно пусто, при шаге в новое — 1–2 чанка.
 	if not _dirty_list.is_empty():
 		for i in _dirty_list:

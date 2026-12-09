@@ -657,7 +657,7 @@ func _refresh_controls() -> void:
 	var auto_step: bool = Profile.read_auto_step()
 	controls_step.visible = UI.touch_on
 	controls_step.text = "Ступеньки: %s" % ("сам" if auto_step else "кнопкой")
-	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom, auto_step))
+	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom, auto_step, Game.creative))
 
 
 ## Две колонки таблицы помещаются по ширине экрана.

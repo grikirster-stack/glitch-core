@@ -1244,6 +1244,10 @@ func _tick_raid(delta: float) -> void:
 		return
 	if not Game.is_night() or Game.day_number < 1:
 		return
+	# Ночи без теней — свой мир сервера с «phantoms: false» и мастерская (ADR-011): налёт —
+	# тоже тень, его там нет. Раньше третья такая ночь всё равно объявляла налёт.
+	if WorldPack.night_danger() <= 0.0:
+		return
 	# Ночь началась, налёта ещё нет — предупреждение до контакта.
 	# Ночи 1–2 — эхо и прежний потолок. Лишний фантом налёта ломает бюджет.
 	if not active:
