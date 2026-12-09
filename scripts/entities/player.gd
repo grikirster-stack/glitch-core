@@ -2569,6 +2569,10 @@ func _take_in_hand(item: int) -> int:
 			return Hand.WAIT
 		inv.swap(inv.selected, i)
 		return Hand.READY
+	# Мастерская (ADR-011): блока в рюкзаке нет — он появляется сам, вещей там сколько угодно.
+	# Рюкзак полон — тогда уж «нет»: призрак скажет, чего ждёт.
+	if Game.creative and Creative.listed(item) and inv.add(item, Creative.batch(item)) < Creative.batch(item):
+		return _take_in_hand(item)
 	return Hand.NONE
 
 

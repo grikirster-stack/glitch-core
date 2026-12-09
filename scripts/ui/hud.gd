@@ -918,7 +918,39 @@ func _set_hint(h: String) -> void:
 	_hint_hash = h.hash()
 
 
-func _compute_hint(_pos: Vector2) -> String:
+func _compute_hint(pos: Vector2) -> String:
+	var h: String = _hint_for(pos)
+	# Мастерская (ADR-011, этап М3): курсор на луче в пустой клетке — щуп. Он важнее подсказки
+	# ближайшей постройки: указали-то не на неё. Рамка цели E при этом не рисуется.
+	if Game.creative and not UI.blocking():
+		var probe: String = probe_hint()
+		if probe != "":
+			_hint_target = Rect2()
+			_hint_lift = 0.0
+			return probe
+	return h
+
+
+## Щуп мастерской: какой луч идёт через клетку под курсором (на телефоне — под последним
+## тапом). Тонкий луч огонька годится только для схем, сильный — кормит маяк, грядку и ядро:
+## с виду они похожи, а схема из-за этого «не работает». "" — луча в клетке нет.
+const HINT_PROBE_THIN: String = "Щуп: %s луч, тонкий — только для схем"
+const HINT_PROBE_STRONG: String = "Щуп: %s луч, сильный"
+
+
+func probe_hint() -> String:
+	if player == null or World.beams == null or not player.has_method("_mouse_pos"):
+		return ""
+	var cell: Vector2i = World.world_to_cell(player._mouse_pos())
+	var color: int = World.beams.color_at(cell) & 7
+	# Клетка с постройкой говорит о себе сама (её подсказка E), щуп — про луч в воздухе.
+	if color == 0 or World.machines.has(cell):
+		return ""
+	var name: String = String(Beams.NAME[color]).to_lower()
+	return (HINT_PROBE_STRONG if World.beams.strong_cells.has(cell) else HINT_PROBE_THIN) % name
+
+
+func _hint_for(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	_hint_lift = 0.0
 	if player.sleeping:

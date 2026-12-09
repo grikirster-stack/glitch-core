@@ -348,7 +348,8 @@ func _buttons() -> Array:
 	_layout()
 	var cur: Dictionary = current()
 	var building: bool = GhostPlan.active != null and is_instance_valid(GhostPlan.active)
-	var list: Array = [["build", "Построить по схеме"]]
+	# В мастерской (ADR-011) схема встаёт целиком — и кнопка называется по делу.
+	var list: Array = [["build", "Поставить схему" if Game.creative else "Построить по схеме"]]
 	if building:
 		list.append(["stop", "Убрать" if _tall else "Убрать призрак"])
 	list.append(["code", "Код"])
@@ -450,6 +451,20 @@ func press(id: String) -> void:
 			var s: Dictionary = cur["s"]
 			var ghost: GhostPlan = GhostPlan.start(s, GhostPlan.anchor_for(p, s))
 			close()
+			if Game.creative:
+				# Мастерская (ADR-011, этап М3): схема встаёт целиком, блоки даром, огоньки с углём.
+				var built: int = ghost.build_all(p)
+				var left: int = ghost.pending()
+				if left == 0:
+					# В ленту про это уже сказал сам призрак («Схема … собрана! Включай и пробуй») —
+					# второй строкой то же самое не повторяем.
+					last_note = "Схема «%s» поставлена целиком: блоки даром, огоньки с углём." % String(s["title"])
+				else:
+					_say("Схема «%s»: встало %s, ждёт %s. Освободи красные клетки и нажми на призрак — блок встанет сам."
+							% [String(s["title"]), GhostPlan.blocks(built), GhostPlan.blocks(left)])
+				_reveal()
+				queue_redraw()
+				return
 			_say("Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!"
 					% String(s["title"]))
 			# Чего не хватает и что мешает — сразу, а не красными рамками без слов.
@@ -578,8 +593,12 @@ func paste_code(text: String = "") -> bool:
 	Profile.write_schemes(mine)
 	page = _mine_page(mine.size() - 1)
 	_reveal()
-	_say("Схема «%s» в тетради: %s. «Построить по схеме» поставит призрак." % [String(s["title"]),
-			GhostPlan.blocks((s["cells"] as Array).size())])
+	if Game.creative:
+		_say("Схема «%s» в тетради: %s. «Поставить схему» — и она встанет рядом целиком." % [String(s["title"]),
+				GhostPlan.blocks((s["cells"] as Array).size())])
+	else:
+		_say("Схема «%s» в тетради: %s. «Построить по схеме» поставит призрак." % [String(s["title"]),
+				GhostPlan.blocks((s["cells"] as Array).size())])
 	queue_redraw()
 	return true
 
@@ -810,7 +829,7 @@ func _draw_need(at: Vector2, font: Font, p: Dictionary, right: float) -> void:
 		if tex != null:
 			draw_texture_rect(tex, r, false)
 		var have: int = inv.count_of(int(id)) if inv != null else 0
-		var enough: bool = have >= int(nd[id])
+		var enough: bool = have >= int(nd[id]) or Game.creative   # в мастерской блоки даром
 		draw_string(font, Vector2(x + 26.0, at.y + 20.0), "×%d" % int(nd[id]), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				UI.FONT["small"], C_OK if enough else C_MISS)
 		x += 62.0
