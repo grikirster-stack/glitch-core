@@ -33,6 +33,8 @@ import resort_director as RD  # noqa: E402
 ROOT, I, T = RD.ROOT, RD.I, RD.T
 TIM, KIR = "Тим", "Кир"      # Кир — мальчик: ник над котиком и облачка (папка клиента — kira)
 SEED = 31337
+FPS = 30                     # кадров в секунду у записи: в кадрах считаются метки, крючок и кадры превью
+TYPE_CPS = 24.0              # знаков в секунду печатает облачко (film_fx.gd): допечатанное стоит ещё секунду
 G = 41                       # ряд, по которому ходят котики справа от лагеря (пол — ряд 42)
 TILE_NAME = {v: k for k, v in T.items()}
 
@@ -79,13 +81,18 @@ class Shoot:
         self.quick = quick
         self.lines, self.speaker = {}, {}
         self.beats = None
+        self.bubbles = []        # облачка дубля: [кадр, чьё, текст, срок в секундах, вид] — см. track
 
-    def load_lines(self, lines):
-        """lines: {ключ: (кто, текст)}; кто — "n" (рассказчица), "t" (Тим), "k" (Кир)."""
+    def load_lines(self, lines, dur=None):
+        """lines: {ключ: (кто, текст)}; кто — "n" (рассказчица), "t" (Тим), "k" (Кир). dur — длины реплик
+        готового дубля: с ними файлы озвучки не читаются (preview_check.py)."""
         who = {"n": "", "t": TIM, "k": KIR}
         for key, (speaker, text) in lines.items():
             self.lines[key] = text
             self.speaker[key] = who[speaker]
+            if dur is not None:
+                self.dur[key] = dur.get(key, 0.0)
+                continue
             path = self.vid / "voice" / f"{key}.mp3"
             self.dur[key] = 0.3 if self.quick else ENV.duration(path)
 
@@ -215,8 +222,73 @@ class Shoot:
             acts.append({"wait": max(0.05, d + pause - at)})
         ack = tim.act(acts)
         self.vo.append([key, ack["start_frame"]])
+        self.track(key, ack["start_frame"], text, life, plan, mid if block else ())
         print(f"[vo] {key} frame={ack['start_frame']} {d:.1f} с", flush=True)
         return ack
+
+    def track(self, key, frame, text, life, plan, mid):
+        """Запомнить облачка реплики key: что и с какого кадра встаёт в кадр. Облачко говорящего, его части
+        и заметки слушателя из BEATS идут по очереди plan, заметки помощника notes — по секундам шагов mid."""
+        who = self.speaker[key]
+        rows = [(0.0, who, text, life)] if who else []
+        rows += [(entry["in"], entry["who"], entry["text"], entry.get("t", 8.0)) for entry in plan]
+        for step in mid:
+            say = step[1].get("say") if isinstance(step[1], dict) else None
+            if say:
+                rows.append((step[0], say.get("who", ""), say.get("text", ""), say.get("t", 4.0)))
+        for second, name, words, seconds in rows:
+            kind = "реплика" if name == who else "подпись" if name.startswith("@at") else "заметка"
+            self.bubbles.append([frame + round(second * FPS), name, words.strip(), seconds, kind])
+
+    def bubble_spans(self):
+        """Облачка дубля отрезками кадров: [(с какого, по какой, чьё, текст, вид)]. Облачко стоит свой срок,
+        но не меньше, чем печатается, и ещё секунду (так считает игра), или до следующего облачка того же
+        хозяина; пустой текст убирает его сразу."""
+        rows = sorted(self.bubbles, key=lambda row: row[0])
+        spans = []
+        for index, (frame, name, words, seconds, kind) in enumerate(rows):
+            if not words:
+                continue
+            until = frame + round(max(seconds, len(words) / TYPE_CPS + 1.0) * FPS)
+            for later in rows[index + 1:]:
+                if later[1] == name:
+                    until = min(until, later[0])
+                    break
+            spans.append((frame, until, name, words, kind))
+        return spans
+
+    def frame_notes(self, ep, portrait):
+        """Что лишнего попадёт из дубля в кадр превью и в крючок: [строка замечания]. Кадр превью — без
+        облачков: облачко закрывает опыт и спорит с заголовком, а в первую и последнюю четверть секунды
+        оно полупрозрачное и выглядит в кадре пятном (запас — три кадра с обеих сторон).
+        В крючке не место заметке слушателя и подписи: он идёт под своим заголовком и своим голосом.
+        Кадры считаются так же, как в пакете (physics_pack.still_at) и в монтаже (HOOK), — в расчёте на то,
+        что от метки до кадра монтаж идёт без склеек и ускорения; облачка — те, что прошли через say.
+        Широкий дубль отвечает за превью A и B, вертикальный — за обложку Shorts."""
+        pack = getattr(ep, "PACK", None) or {}
+        marks = {label: frame for label, frame, *_ in self.marks if frame is not None}
+        hook = getattr(ep, "HOOK", None)
+        hook_from = marks[hook[0]] + hook[1] if hook and hook[0] in marks else None
+        if portrait:
+            stills = [("обложка Shorts", "thumb_shorts" if "thumb_shorts_at" in pack else "thumb_a", 2.6)]
+        else:
+            stills = [("превью A", "thumb_a", 2.6)] + ([] if "thumb_b_card" in pack else [("превью B", "thumb_b", 0.5)])
+        spans, found = self.bubble_spans(), []
+        for title, name, shift in stills:
+            at = pack.get(name + "_at")
+            if at:
+                frame = marks[at[0]] + at[1] * FPS if at[0] in marks else None
+            else:
+                frame = None if hook_from is None else hook_from + pack.get(name + "_shift", shift) * FPS
+            for first, last, _, words, kind in spans:
+                if frame is not None and first - 3 <= frame <= last + 3:
+                    found.append(f"{title}: в кадре {kind} «{words}» — стоит с {(first - frame) / FPS:+.1f} "
+                                 f"по {(last - frame) / FPS:+.1f} с от кадра")
+        if hook_from is not None:
+            for first, last, _, words, kind in spans:
+                if kind != "реплика" and first < hook_from + hook[2] and last > hook_from:
+                    found.append(f"крючок: в нём {kind} «{words}»")
+        return found
 
     def note(self, *row):
         self.log.append(list(row))
@@ -397,9 +469,13 @@ def main():
     finally:
         for c in (kir, tim):
             c.quit()
-        state.update({"marks": shoot.marks, "vo": shoot.vo, "dur": shoot.dur, "log": shoot.log})
+        state.update({"marks": shoot.marks, "vo": shoot.vo, "dur": shoot.dur, "log": shoot.log,
+                      "bubbles": shoot.bubbles})
         (shoot.raw / f"{a.take}_marks.json").write_text(
             json.dumps(state, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    if not a.quick:      # в репетиции реплики по 0,3 с и заметок нет
+        for line in shoot.frame_notes(ep, a.portrait):
+            print(f"[!] {line}", flush=True)
     errors = script_errors(shoot.base)
     for name, (count, first) in errors.items():
         print(f"[!] {name}.log: ошибок скриптов — {count}; первая: {first}", flush=True)
