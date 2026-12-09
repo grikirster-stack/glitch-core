@@ -129,6 +129,9 @@ func _start() -> void:
 	Game.bag_limit = scenarios.is_empty() and not _args.has("--test") and not _net.has("scenario")
 	if Game.bag_limit:
 		player.apply_skills(Skills.load_profile())
+		# Свой рисунок из ателье (ADR-010) — тоже из профиля и тоже не в проверках: рисунок
+		# игрока не должен попадать в их кадры.
+		player.set_chest(Atelier.read())
 	# Правила проката (docs/ski.md): флаги --rentals=N и --rent-time=МИН важнее всего; без них
 	# выделенному серверу — умолчания, своей игре — настройка «Прокатов на карте». Сценарии
 	# и автотест настройку игрока не читают: она не должна менять проверки.

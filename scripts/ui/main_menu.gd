@@ -303,6 +303,7 @@ func _refresh_look() -> void:
 	preview.look = look
 	if hero_preview != null:
 		hero_preview.look = look
+	_refresh_stitch()
 	Net.local_profile = profile.to_net()
 
 
@@ -359,14 +360,21 @@ func _build() -> void:
 		left.add_child(hero_button)
 		left.add_child(_make_update_button())   # под героем место свободно и палец достаёт
 		look_box = _build_hero_page()
+	# Над строками вида — две кнопки в ряд: случайный котик и свой рисунок (ателье, ADR-010).
+	# Отдельной строки ателье не занимает: под видом ещё встаёт «Купить…», и на экране
+	# 720 рядов страница иначе не помещается.
 	var head: HBoxContainer = HBoxContainer.new()
-	var head_l: Label = make_label("Вид персонажа", 20, ACCENT)
-	head_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(head_l)
+	head.add_theme_constant_override("separation", 8)
 	random_button = _button("Случайно")
-	random_button.custom_minimum_size = Vector2(150, BUTTON_H)
+	random_button.tooltip_text = "Случайный вид котика из того, что уже есть"
+	random_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	random_button.pressed.connect(randomize_look)
 	head.add_child(random_button)
+	atelier_button = _button("Свой рисунок")
+	atelier_button.tooltip_text = "Ателье: вышей рисунок на грудке котика — одна нитка на клетку"
+	atelier_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	atelier_button.pressed.connect(show_atelier)
+	head.add_child(atelier_button)
 	look_box.add_child(head)
 	for i in Profile.Look.PARTS:
 		look_box.add_child(_look_row(i))
@@ -626,6 +634,142 @@ func _build_hero_page() -> VBoxContainer:
 	done.pressed.connect(hero_done)
 	left.add_child(done)
 	return content
+
+
+# ------------------------------------------------------------------ АТЕЛЬЕ (ADR-010)
+## Свой рисунок на грудке котика: холст по клеткам и палитра (AtelierEditor), справа — котик
+## в этом рисунке, счёт ниток, катушка за рыбки и «Распороть всё». Рисунок и катушки живут в
+## профиле; что и сколько стоит — Atelier.
+
+var atelier_button: Button
+var atelier_editor: AtelierEditor
+var atelier_preview: AvatarPreview
+var atelier_threads_label: Label
+var atelier_fish_label: Label
+var atelier_buy_button: Button
+var atelier_clear_button: Button
+var atelier_note_label: Label
+## «Распороть всё» нажали один раз: второе нажатие распарывает.
+var atelier_clear_armed: bool = false
+
+
+func _build_atelier_screen() -> void:
+	var page: VBoxContainer = _net_page("Ателье")
+	screens["atelier"] = page
+	_dim_note(page, "Вышей свой рисунок на грудке котика. Одна нитка — одна клетка. "
+			+ "Перекрасить клетку — даром, распороть — нитка вернётся.")
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	page.add_child(row)
+	atelier_editor = AtelierEditor.new()
+	atelier_editor.touch = compact == 1
+	atelier_editor.changed.connect(refresh_atelier)
+	row.add_child(atelier_editor)
+	var side: VBoxContainer = VBoxContainer.new()
+	side.custom_minimum_size = Vector2(250, 0)
+	side.add_theme_constant_override("separation", 8)
+	row.add_child(side)
+	# Котик в рисунке: сцена выше котика с ушками, чтобы он не лез на подпись экрана.
+	var cat_scale: float = PREVIEW_SCALE * 0.7
+	var stage: Control = Control.new()
+	stage.custom_minimum_size = Vector2(250, (Avatar.SIZE.y + 6.0) * cat_scale + 8.0)
+	side.add_child(stage)
+	atelier_preview = AvatarPreview.new()
+	atelier_preview.still = true
+	atelier_preview.scale = Vector2(cat_scale, cat_scale)
+	atelier_preview.position = Vector2(125, stage.custom_minimum_size.y - 4.0 - Avatar.SIZE.y * 0.5 * cat_scale)
+	stage.add_child(atelier_preview)
+	atelier_threads_label = make_label("", 17, Color(0.9, 0.93, 1.0))
+	side.add_child(atelier_threads_label)
+	atelier_fish_label = make_label("", 16, Color(1.0, 0.85, 0.55))
+	side.add_child(atelier_fish_label)
+	atelier_buy_button = _button("")
+	atelier_buy_button.pressed.connect(atelier_buy)
+	side.add_child(atelier_buy_button)
+	atelier_clear_button = _button("Распороть всё")
+	atelier_clear_button.pressed.connect(atelier_clear)
+	side.add_child(atelier_clear_button)
+	atelier_note_label = make_label("", 15, Color(1.0, 0.75, 0.55))
+	atelier_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	atelier_note_label.custom_minimum_size = Vector2(250, 40)
+	side.add_child(atelier_note_label)
+	var done: Button = _button("Готово")
+	_style_primary(done)
+	done.pressed.connect(atelier_done)
+	_buttons_row(page, [done])
+
+
+func show_atelier() -> void:
+	atelier_clear_armed = false
+	atelier_editor.load_profile(profile_path)
+	refresh_atelier()
+	show_screen("atelier")
+
+
+## Подписи ателье и котики во всех превью — по рисунку в редакторе. Зовётся на каждую
+## вышитую клетку, поэтому за профилем ходит дважды (катушки и рыбки), остальное считает.
+func refresh_atelier() -> void:
+	var cells: PackedByteArray = atelier_editor.cells
+	var bought: int = Atelier.spools(profile_path)
+	var total: int = Atelier.threads_for(bought)
+	var free: int = maxi(0, total - Atelier.used(cells))
+	atelier_threads_label.text = "Нитки: свободно %d из %d" % [free, total]
+	var fish: int = Profile.read_fish(profile_path)
+	atelier_fish_label.text = "Рыбки: %d" % fish
+	var price: int = Atelier.price_for(bought)
+	atelier_buy_button.visible = total < Atelier.CELLS
+	atelier_buy_button.disabled = fish < price
+	atelier_buy_button.text = "Катушка: +%d ниток за %d рыбок" % [Atelier.SPOOL, price] if fish >= price \
+			else "Катушка — %d рыбок (есть %d)" % [price, fish]
+	atelier_clear_button.disabled = Atelier.used(cells) == 0
+	atelier_clear_button.text = "Точно распороть?" if atelier_clear_armed else "Распороть всё"
+	# Сказать нечего, а на катушку не хватает — напомнить, откуда берутся рыбки.
+	var note: String = atelier_editor.last_note
+	if note == "" and atelier_buy_button.visible and fish < price:
+		note = "Рыбки дают за задания котиков, птиц и ночи."
+	atelier_note_label.text = note
+	_refresh_stitch(cells)
+
+
+## Котики в превью меню носят рисунок: тот, что в профиле, или тот, что сейчас в редакторе.
+func _refresh_stitch(cells: PackedByteArray = PackedByteArray()) -> void:
+	if cells.is_empty():
+		cells = Atelier.read(profile_path)
+	var runs: Array = Atelier.runs(cells)
+	for p in [preview, hero_preview, atelier_preview]:
+		if p != null:
+			(p as AvatarPreview).chest = runs
+			(p as AvatarPreview).look = _shown_look()
+
+
+func atelier_buy() -> void:
+	var why: String = Atelier.buy_spool(profile_path)
+	atelier_editor.refresh_threads()
+	atelier_editor.last_note = why if why != "" else "Катушка твоя: +%d ниток." % Atelier.SPOOL
+	atelier_clear_armed = false
+	refresh_atelier()
+	if wallet_label != null:
+		wallet_label.text = "Рыбки: %d — за задания котиков, птиц и ночи" % Profile.read_fish(profile_path)
+
+
+## «Распороть всё»: первое нажатие спрашивает, второе распарывает. Нитки возвращаются.
+func atelier_clear() -> void:
+	if not atelier_clear_armed:
+		atelier_clear_armed = true
+		refresh_atelier()
+		return
+	atelier_clear_armed = false
+	atelier_editor.clear_all()
+	atelier_editor.last_note = "Распорото: все нитки снова свободны."
+	refresh_atelier()
+
+
+## «Готово»: рисунок записан, назад — к герою (на телефоне) или на главный экран.
+func atelier_done() -> void:
+	atelier_editor.commit()
+	_refresh_stitch()
+	show_screen("hero" if screens.has("hero") else "main")
 
 
 ## «Готово» на экране героя. Примеряли некупленное — котик остаётся в прежнем (купленном)
@@ -1185,6 +1329,8 @@ func go_back() -> void:
 			load_back()
 		"workshop":
 			show_screen("free")
+		"atelier":
+			atelier_done()
 		_:
 			show_screen("main")
 
@@ -1219,18 +1365,22 @@ func _draw() -> void:
 ## шов раскладки один (#58); от вида (look) зависит и раскладка (шлем, ранец).
 class AvatarPreview extends Node2D:
 	var look: int = 0
+	## Свой рисунок из ателье: полоски Atelier.runs (пусто — рисунка нет).
+	var chest: Array = []
+	## Котик не вертится (экран ателье: рисунок сверяют с холстом, а холст не зеркалят).
+	var still: bool = false
 	var t: float = 0.0
 	var _pose: Player = Player.new()
 
 	func _process(delta: float) -> void:
 		t += delta
 		_pose._breath = t
-		_pose.facing = 1 if int(t / TURN_EVERY) % 2 == 0 else -1
+		_pose.facing = 1 if still or int(t / TURN_EVERY) % 2 == 0 else -1
 		queue_redraw()
 
 	func _draw() -> void:
 		_pose.look = look
-		Avatar.draw(self, _pose.body_layout(), look, {"breath": t})
+		Avatar.draw(self, _pose.body_layout(), look, {"breath": t, "stitch": chest})
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE and is_instance_valid(_pose):
@@ -1308,6 +1458,7 @@ func _build_net_screens() -> void:
 	screens["main"] = main_page
 	_build_free_screen()       # детское меню: свободная игра
 	_build_workshop_screen()   # мастерская (ADR-011): три слота креатива
+	_build_atelier_screen()    # ателье (ADR-010): свой рисунок на грудке котика
 	_build_together_screen()   # детское меню: вместе по сети
 	_build_settings_screen()   # детское меню: настройки
 	if _hero_page != null:

@@ -1,0 +1,304 @@
+class_name AtelierEditor
+extends Control
+## Редактор рисунка ателье (docs/adr/0010-atelier.md): холст грудки по клеткам и палитра.
+## Стоит на экране меню «Ателье». Мышь: левая кнопка — вышить клетку выбранным цветом (можно
+## вести, не отпуская), правая — распороть. Палец — то же, что левая кнопка; распороть —
+## «ластик» в палитре. Рисунок пишется в профиль в конце мазка, а не на каждой клетке:
+## профиль — файл, а палец ведут по десятку клеток в секунду.
+##
+## Нитки и цену катушки считает Atelier; редактор только спрашивает его и говорит, почему
+## клетка не вышилась (last_note). О перемене — сигнал changed: меню обновляет счёт ниток и
+## котика в превью. Сигнал идёт, когда что-то изменилось, а не на каждое движение мыши.
+
+signal changed
+
+## Клетка холста и образец цвета, логические px: под палец на телефоне (меню там крупнее).
+## Холст по высоте — как колонка с котиком и кнопками справа от него: страница не растёт.
+const CELL: float = 54.0
+const SWATCH: float = 52.0
+const SWATCH_GAP: float = 6.0
+const PALETTE_COLS: int = 4
+## Зазор между холстом и палитрой.
+const GAP: float = 20.0
+const C_CLOTH: Color = Color(0.13, 0.15, 0.2)
+const C_GRID: Color = Color(1, 1, 1, 0.12)
+const C_EDGE: Color = Color(0.35, 0.55, 0.75, 0.8)
+const C_PICK: Color = Color(1.0, 0.9, 0.5)
+const HINT_MOUSE: String = "Правая кнопка мыши — распороть клетку."
+const HINT_TOUCH: String = "Крестик — ластик: распороть клетку."
+
+var cells: PackedByteArray = Atelier.blank()
+## Выбранный цвет палитры: 0 — ластик.
+var color: int = 4
+## Файл профиля ("" — профиль игрока; тесты дают свой).
+var profile_path: String = ""
+## Почему последняя клетка не вышилась ("" — вышилась).
+var last_note: String = ""
+## Сколько ниток у котика: подарок и катушки. Читается из профиля при открытии и после
+## покупки (refresh_threads), а не на каждую клетку.
+var threads_total: int = Atelier.GIFT
+## Рисуют пальцем: подсказка про ластик вместо правой кнопки мыши.
+var touch: bool = false:
+	set(v):
+		touch = v
+		_refresh_labels()
+var _stroke: int = 0      ## кнопка мыши, которой ведут мазок (0 — мазка нет)
+var _last_cell: int = -1  ## последняя клетка мазка: от неё тянется линия к следующей
+var _dirty: bool = false
+var _color_label: Label
+var _hint_label: Label
+
+
+func _init() -> void:
+	custom_minimum_size = size_needed()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_NONE
+	# Под палитрой — как зовут выбранный цвет и чем распарывают: место там свободно.
+	var under: Rect2 = notes_rect()
+	_color_label = _note_label(Color(0.9, 0.93, 1.0), 17)
+	_color_label.position = under.position
+	_color_label.size = Vector2(under.size.x, 24.0)
+	_hint_label = _note_label(Color(0.62, 0.68, 0.8), 15)
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint_label.position = under.position + Vector2(0.0, 28.0)
+	_hint_label.size = Vector2(under.size.x, under.size.y - 28.0)
+	_refresh_labels()
+
+
+func _note_label(col: Color, font_size: int) -> Label:
+	var l: Label = Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", col)
+	add_child(l)
+	return l
+
+
+func _refresh_labels() -> void:
+	if _color_label == null:
+		return
+	_color_label.text = "Ластик" if color == 0 else "Цвет: %s" % Atelier.PALETTE_NAMES[color]
+	_hint_label.text = HINT_TOUCH if touch else HINT_MOUSE
+
+
+static func palette_size() -> Vector2:
+	var rows: int = int(ceil(float(Atelier.PALETTE.size()) / float(PALETTE_COLS)))
+	return Vector2(float(PALETTE_COLS) * SWATCH + float(PALETTE_COLS - 1) * SWATCH_GAP,
+			float(rows) * SWATCH + float(rows - 1) * SWATCH_GAP)
+
+
+static func size_needed() -> Vector2:
+	var palette: Vector2 = palette_size()
+	return Vector2(float(Atelier.W) * CELL + GAP + palette.x, maxf(float(Atelier.H) * CELL, palette.y))
+
+
+## Место под палитрой: подписи цвета и подсказки.
+func notes_rect() -> Rect2:
+	var palette: Vector2 = palette_size()
+	var x0: float = float(Atelier.W) * CELL + GAP
+	return Rect2(x0, palette.y + 12.0, palette.x, maxf(0.0, size_needed().y - palette.y - 12.0))
+
+
+## Взять рисунок и нитки из профиля path.
+func load_profile(path: String = "") -> void:
+	profile_path = path
+	cells = Atelier.read(path)
+	_dirty = false
+	_stroke = 0
+	_last_cell = -1
+	last_note = ""
+	refresh_threads()
+	queue_redraw()
+
+
+## Перечитать число ниток (после покупки катушки).
+func refresh_threads() -> void:
+	threads_total = Atelier.threads(profile_path)
+
+
+func grid_rect() -> Rect2:
+	return Rect2(Vector2.ZERO, Vector2(float(Atelier.W) * CELL, float(Atelier.H) * CELL))
+
+
+func cell_rect(i: int) -> Rect2:
+	return Rect2(Vector2(float(i % Atelier.W) * CELL, float(i / Atelier.W) * CELL), Vector2(CELL, CELL))
+
+
+## Образец цвета k палитры (0 — ластик).
+func swatch_rect(k: int) -> Rect2:
+	var x0: float = float(Atelier.W) * CELL + GAP
+	return Rect2(Vector2(x0 + float(k % PALETTE_COLS) * (SWATCH + SWATCH_GAP), float(k / PALETTE_COLS) * (SWATCH + SWATCH_GAP)),
+			Vector2(SWATCH, SWATCH))
+
+
+## Клетка холста под точкой (−1 — мимо).
+func cell_at(pos: Vector2) -> int:
+	if not grid_rect().has_point(pos):
+		return -1
+	return clampi(int(pos.y / CELL), 0, Atelier.H - 1) * Atelier.W + clampi(int(pos.x / CELL), 0, Atelier.W - 1)
+
+
+## Образец палитры под точкой (−1 — мимо).
+func swatch_at(pos: Vector2) -> int:
+	for k in Atelier.PALETTE.size():
+		if swatch_rect(k).has_point(pos):
+			return k
+	return -1
+
+
+func select(k: int) -> void:
+	color = clampi(k, 0, Atelier.PALETTE.size() - 1)
+	_refresh_labels()
+	queue_redraw()
+	changed.emit()
+
+
+## Вышить клетку i цветом c. "" — готово, иначе почему нет.
+func paint_cell(i: int, c: int) -> String:
+	var before: int = int(cells[i]) if i >= 0 and i < cells.size() else -1
+	var note_before: String = last_note
+	last_note = Atelier.paint_with(cells, i, c, threads_total)
+	var painted: bool = last_note == "" and before != c
+	if painted:
+		_dirty = true
+	if painted or last_note != note_before:
+		queue_redraw()
+		changed.emit()
+	return last_note
+
+
+## Записать рисунок в профиль, если он менялся (конец мазка, уход с экрана).
+func commit() -> void:
+	if not _dirty:
+		return
+	_dirty = false
+	Atelier.write(cells, profile_path)
+
+
+## Распороть всё: нитки возвращаются, рыбки — нет.
+func clear_all() -> void:
+	cells = Atelier.blank()
+	_dirty = true
+	last_note = ""
+	commit()
+	queue_redraw()
+	changed.emit()
+
+
+## Нажатие в точке pos кнопкой button (MOUSE_BUTTON_LEFT или RIGHT) — как пальцем или мышью.
+func press(pos: Vector2, button: int = MOUSE_BUTTON_LEFT) -> void:
+	var k: int = swatch_at(pos)
+	if k >= 0:
+		select(k)
+		return
+	var i: int = cell_at(pos)
+	if i < 0:
+		return
+	_stroke = button
+	_last_cell = i
+	paint_cell(i, _stroke_color())
+
+
+## Палец или мышь ведут мазок через точку pos. Между двумя событиями палец успевает
+## проскочить клетку-другую: от прошлой клетки к новой тянется линия, дыр в мазке нет.
+func drag(pos: Vector2) -> void:
+	if _stroke == 0:
+		return
+	var i: int = cell_at(pos)
+	if i < 0:
+		_last_cell = -1   # вышли за холст: вернутся — линию через весь холст не тянем
+		return
+	if i == _last_cell:
+		return
+	var c: int = _stroke_color()
+	if _last_cell < 0:
+		paint_cell(i, c)
+	else:
+		for cell in line_cells(_last_cell, i):
+			paint_cell(cell, c)
+	_last_cell = i
+
+
+func release() -> void:
+	_stroke = 0
+	_last_cell = -1
+	commit()
+
+
+func _stroke_color() -> int:
+	return 0 if _stroke == MOUSE_BUTTON_RIGHT else color
+
+
+## Клетки на прямой от клетки a до клетки b, без a и с b (линия Брезенхема).
+static func line_cells(a: int, b: int) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	var x: int = a % Atelier.W
+	var y: int = a / Atelier.W
+	var x1: int = b % Atelier.W
+	var y1: int = b / Atelier.W
+	var dx: int = absi(x1 - x)
+	var dy: int = -absi(y1 - y)
+	var sx: int = 1 if x < x1 else -1
+	var sy: int = 1 if y < y1 else -1
+	var err: int = dx + dy
+	while x != x1 or y != y1:
+		var e2: int = 2 * err
+		if e2 >= dy:
+			err += dy
+			x += sx
+		if e2 <= dx:
+			err += dx
+			y += sy
+		out.append(y * Atelier.W + x)
+	return out
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
+			return
+		if mb.pressed:
+			press(mb.position, mb.button_index)
+		elif mb.button_index == _stroke:
+			release()
+		accept_event()
+	elif event is InputEventMouseMotion and _stroke != 0:
+		drag((event as InputEventMouseMotion).position)
+		accept_event()
+
+
+func _notification(what: int) -> void:
+	# Палец ушёл с экрана меню, экран сменили — мазок кончился, рисунок записан.
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_EXIT_TREE:
+		_stroke = 0
+		_last_cell = -1
+		commit()
+
+
+func _draw() -> void:
+	var grid: Rect2 = grid_rect()
+	draw_rect(grid, C_CLOTH)
+	for i in Atelier.CELLS:
+		var c: int = int(cells[i])
+		if c != 0:
+			draw_rect(cell_rect(i).grow(-1.0), Atelier.PALETTE[c])
+	for k in range(1, Atelier.W):
+		draw_rect(Rect2(float(k) * CELL, 0.0, 1.0, grid.size.y), C_GRID)
+	for k in range(1, Atelier.H):
+		draw_rect(Rect2(0.0, float(k) * CELL, grid.size.x, 1.0), C_GRID)
+	draw_rect(grid, C_EDGE, false, 2.0)
+	var pad: float = SWATCH * 0.26
+	for k in Atelier.PALETTE.size():
+		var r: Rect2 = swatch_rect(k)
+		if k == 0:
+			# Ластик: пустая ткань с крестиком.
+			draw_rect(r, C_CLOTH)
+			draw_line(r.position + Vector2(pad, pad), r.end - Vector2(pad, pad), Color(1, 1, 1, 0.75), 3.0)
+			draw_line(Vector2(r.end.x - pad, r.position.y + pad), Vector2(r.position.x + pad, r.end.y - pad),
+					Color(1, 1, 1, 0.75), 3.0)
+		else:
+			draw_rect(r, Atelier.PALETTE[k])
+		draw_rect(r, Color(0, 0, 0, 0.5), false, 1.0)
+		if k == color:
+			draw_rect(r.grow(3.0), C_PICK, false, 3.0)

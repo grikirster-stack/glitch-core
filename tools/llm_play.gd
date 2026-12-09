@@ -2563,6 +2563,7 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "rested": true, "set": [[x, y, тайл], …], "fill": [x0, y0, x1, y1, тайл], "probe": [x0, y0, x1, y1],
 ##   "reveal": [x0, y0, x1, y1], "fog": false, "quiet_card": true, "ui_scale": 2.5,
 ##   "fly": true, "clock": 0…3 (мастерская, --creative: полёт и кнопка времени),
+##   "chest": "0440…" (рисунок из ателье на грудке героя: 56 цифр палитры, "" — снять),
 ##   "sheath": [x0, y0, x1, y1, код], "halo": {"at": [x, y], "src": [x, y]} | false,
 ##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
 ##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n,
@@ -3088,6 +3089,10 @@ func _setup(s: Dictionary) -> void:
 		root.get_node("Threat").call("spawn_phantom", String(ph.get("kind", "echo")),
 				Vector2(float(at[0]), float(at[1])), {"seek": bool(ph.get("seek", true)),
 				"harmless": bool(ph.get("harmless", false))})
+	if s.has("chest") and player != null and is_instance_valid(player):
+		# Свой рисунок из ателье на грудке героя: запись Atelier.encode (56 цифр), "" — снять.
+		var atelier: GDScript = load("res://scripts/core/atelier.gd")
+		player.call("set_chest", atelier.decode(String(s["chest"])))
 	if s.has("fly") and player != null and is_instance_valid(player):
 		player.call("set_flying", bool(s["fly"]))   # мастерская (--creative): взлететь или сесть
 	if s.has("clock"):
