@@ -680,16 +680,23 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 ## Сохранить забег в слот. Пишем во временный файл и подменяем: оборванная
 ## запись не портит прежнее сохранение.
 static func save_game(s: String = slot) -> bool:
+	return not write_game(s).is_empty()
+
+
+## То же, что save_game, но итог — записанные байты (пусто — не вышло). Рассвет кладёт их же
+## записью истории (SaveHistory.keep_dawn), не перечитывая файл: чтение только что
+## записанного файла в Windows ждёт антивирус — это 70–90 мс на кадр рассвета вместо 5.
+static func write_game(s: String = slot) -> PackedByteArray:
 	var t0: int = Time.get_ticks_usec()
 	close_windows()
 	_claim(s)
 	var bytes: PackedByteArray = encode(gather())
 	if not _write_slot(s, bytes):
-		return false
+		return PackedByteArray()
 	last_size = bytes.size()
 	last_save_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	last_error = ""
-	return true
+	return bytes
 
 
 ## Эта игра впервые пишет в слот s — свой основной или мир биома при нём, — а в основном

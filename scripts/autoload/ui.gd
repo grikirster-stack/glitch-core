@@ -373,12 +373,13 @@ func _on_dawn_save(day: int) -> void:
 	# Смена уже отмечена: повторный day_started в ту же смену (перемотка смерти
 	# дописывает её, не шлёт сигнал второй раз) файл не перепишет.
 	_dawn_saved_day = day
-	if not Save.save_game():
+	var written: PackedByteArray = Save.write_game()
+	if written.is_empty():
 		_dawn_saved_day = -1
 		return
 	# Рассвет остаётся и отдельной записью истории мира: к нему можно вернуться из меню
 	# («Загрузить» → «Автосохранения»), когда следующая запись уже легла поверх.
-	SaveHistory.keep_dawn(Save.slot, day)
+	SaveHistory.keep_dawn(Save.slot, day, written)
 	Game.notify(DAWN_SAVED, DAWN_SAVED_COLOR)
 	_tell_kept()
 

@@ -125,27 +125,33 @@ static func list(slot: String) -> Array:
 
 
 ## Положить запись: основной файл слота и миры биомов, как они лежат на диске, под ключом
-## вида kind и смены day. Запись с тем же ключом заменяется. false — слота нет или файл не
-## записать (Save.last_error не трогаем: рассвет сам уже записан).
-static func keep(slot: String, kind: String, day: int) -> bool:
+## вида kind и смены day. Запись с тем же ключом заменяется. main — байты основного файла,
+## если они на руках (только что записаны): тогда файл не перечитывается. false — слота
+## нет или файл не записать (Save.last_error не трогаем: рассвет сам уже записан).
+static func keep(slot: String, kind: String, day: int, main: PackedByteArray = PackedByteArray()) -> bool:
 	var key: String = key_for(kind, day)
-	var main_path: String = Save.path_for(slot)
-	if kind_of(key) == "" or slot == "" or not FileAccess.file_exists(main_path):
+	if kind_of(key) == "" or slot == "":
 		return false
-	var main: PackedByteArray = FileAccess.get_file_as_bytes(main_path)
+	var at: int = int(Time.get_unix_time_from_system())
+	if main.is_empty():
+		var main_path: String = Save.path_for(slot)
+		if not FileAccess.file_exists(main_path):
+			return false
+		main = FileAccess.get_file_as_bytes(main_path)
+		at = int(FileAccess.get_modified_time(main_path))
 	if main.is_empty():
 		return false
 	var parks: Dictionary = {}
 	for b in Save.park_biomes(slot):
 		parks[b] = FileAccess.get_file_as_bytes(Save.path_for("%s@%s" % [slot, b]))
-	var bytes: PackedByteArray = Save.pack_bundle("", main, parks,
-			{"at": int(FileAccess.get_modified_time(main_path)), "day": maxi(day, 0), "kind": kind})
+	var bytes: PackedByteArray = Save.pack_bundle("", main, parks, {"at": at, "day": maxi(day, 0), "kind": kind})
 	return _write(path_for(slot, key), bytes)
 
 
-## Рассвет смены day: запись и уборка лишних рассветов.
-static func keep_dawn(slot: String, day: int) -> bool:
-	if not keep(slot, DAWN, day):
+## Рассвет смены day: запись и уборка лишних рассветов. main — байты, которые рассвет
+## только что записал в слот (Save.write_game): перечитывать их с диска — долго.
+static func keep_dawn(slot: String, day: int, main: PackedByteArray = PackedByteArray()) -> bool:
+	if not keep(slot, DAWN, day, main):
 		return false
 	thin(slot)
 	return true
