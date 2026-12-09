@@ -87,6 +87,17 @@ def fit_size(text, max_w, size, black=True, stroke=10):
     return s
 
 
+def line_below(draw, xy, text, size, floor, stroke=10):
+    """Высота центра строки заголовка, которая стоит под другой; floor — низ строки над ней.
+    Шаг строк считается по кеглю верхней, и крупная строка под мелкой наезжала на её буквы. Теперь нижняя
+    опускается ровно настолько, чтобы её обводка заходила на верхнюю не дальше толщины обводки: контуры
+    сливаются, буквы целы. Точки «Ё» и «Й» в счёт не идут: они выше заглавных и встают между буквами."""
+    x, y = xy
+    plain = text.replace("Ё", "Е").replace("Й", "И")
+    top = draw.textbbox((x, y), plain, font=font(size, True), anchor="mm", stroke_width=stroke)[1]
+    return y + max(0.0, floor - stroke - top)
+
+
 def cat(name, height):
     im = Image.open(CATS / f"{name}.png").convert("RGBA")
     w = round(im.width * height / im.height)
@@ -198,14 +209,18 @@ def thumbnail(frame, center, zoom, lines, out_jpg, cats=(), sticker_text=None, s
             c = c.transpose(Image.FLIP_LEFT_RIGHT)
         img.alpha_composite(c, (int(w * x_frac - c.width / 2), h - c.height + int(h * 0.04)))
     y = h * lines_y
+    floor = 0.0
     for i, line in enumerate(lines):
         s = fit_size(line, w - 90, line_size, stroke=12)
         if i == 0:
             # Короткая строка рисуется крупно: у верха кадра её срезал бы край (у «Ё» пропадали точки).
             top = d.textbbox((w / 2, y), line, font=font(s, True), anchor="mm", stroke_width=12)[1]
             y += max(0.0, TITLE_TOP - top)
+        else:
+            y = line_below(d, (w / 2, y), line, s, floor, stroke=12)
         box = text_outlined(d, (w / 2, y), line, s, fill=YELLOW if i == accent_line else WHITE, stroke=12, shadow=8)
-        y = box[3] + s * 0.42
+        floor = box[3]
+        y = floor + s * 0.42
     if sticker_text:
         sticker(d, (w * sticker_at[0], h * sticker_at[1]), sticker_text, size=int(min(w, h) * 0.065))
     text_outlined(d, (w - 24, h - 22), "KirBorgG", int(min(w, h) * 0.045), fill=YELLOW, stroke=5,
