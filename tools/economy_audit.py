@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ревизия экономики ГЛИТЧ-КОРЕ (docs/economy.md).
+"""Ревизия экономики «Мур-Глитч» (docs/economy.md).
 
   godot --headless --path . -- --economy-dump=.work/economy.json --seed=31337
   python tools/economy_audit.py .work/economy.json > docs/economy.md
