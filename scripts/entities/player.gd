@@ -1709,7 +1709,8 @@ func apply_skills(d: Dictionary) -> void:
 	var full: bool = hp >= max_hp() - 0.01
 	skills = d.duplicate()
 	emp_max = EMP_BASE * Skills.pulse_k(skills)
-	bag_open = Skills.bag_slots(skills) if Game.bag_limit else BAG_ALL
+	# В мастерской (ADR-011) рюкзак открыт целиком: вещей там сколько угодно, носить есть что.
+	bag_open = Skills.bag_slots(skills) if Game.bag_limit and not Game.creative else BAG_ALL
 	if inv != null:
 		inv.set_open(bag_open)
 	if full:
@@ -3475,7 +3476,8 @@ func _pail_put(m: FishPail) -> void:
 	if m.room() <= 0:
 		_notify("Копилка полна: %s" % FishPail.fishes(m.fish), Color(1.0, 0.86, 0.5))
 		return
-	var free: bool = Game.scenario_mode and not Game.fish_in_scenario
+	# Мастерская кошелёк профиля не трогает: рыбки в копилку там кладутся даром.
+	var free: bool = (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
 	var n: int = mini(Balance.PAIL_STEP, m.room())
 	if not free:
 		n = mini(n, Profile.read_fish())
@@ -3536,7 +3538,7 @@ func _rent(m: SkiRental) -> void:
 		_notify(early, Color(1.0, 0.86, 0.5))
 		return
 	var cost: int = m.price_for(self, id)
-	var free: bool = cost == 0 or (Game.scenario_mode and not Game.fish_in_scenario)
+	var free: bool = cost == 0 or (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
 	if not free and not Profile.spend_fish(cost):
 		_notify("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы" % [
 				SkiRental.fish(cost), Profile.read_fish()], Color(1.0, 0.75, 0.55))
@@ -3558,6 +3560,8 @@ func _rent(m: SkiRental) -> void:
 		_select_item(int(Balance.RENT_ITEM[id]))
 	_sfx_self("coin", -6.0)   # монетка — тому, кто платит (рыбки свои)
 	var deal: String = "бесплатно, прокат твой" if cost == 0 else "за %s" % SkiRental.fish(cost, true)
+	if Game.creative and cost > 0:
+		deal = "бесплатно: это мастерская"
 	_notify("Прокат: %s на %d мин %s — катись с горки!" % [what, m.minutes(), deal], Color(1.0, 0.86, 0.5),
 			int(Balance.RENT_ITEM[id]))
 
@@ -4650,6 +4654,8 @@ func _bag_full_note() -> void:
 func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 	if invuln > 0.0 or dead or not _net_takes_damage():   # СЕТЬ: урон считает хост
 		return
+	if Game.creative:
+		return   # мастерская (ADR-011): ничего не грозит — ни лава, ни падение, ни тени
 	if cause != "":
 		last_cause = cause   # для надписи на могилке (Graves)
 	hp -= amount

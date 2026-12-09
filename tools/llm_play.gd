@@ -72,6 +72,8 @@ var _clock_offset: int = -2147483648
 var _join_ip: String = "127.0.0.1"
 var _join_port: int = -1
 var _load_slot: String = ""
+## Номер слота мастерской (--creative[=k]); 0 — обычная игра.
+var _creative: int = 0
 var _footing_note: String = ""
 ## Игра «с телефона» (--touch): пустой ввод шва не подменяет палец — см. _apply_input.
 var _touch_mode: bool = false
@@ -143,6 +145,10 @@ func _initialize() -> void:
 			# Хост и одиночная игра: загрузить сохранение (слот save_<слот>.sav в данных игры) —
 			# как «Загрузить» в лобби или в меню. Сид одиночной игры — тот, с которым мир сохраняли.
 			_load_slot = a.substr(7)
+		elif a.begins_with("--creative"):
+			# Одиночная игра в мастерской (ADR-011), как кнопка «Мастерская N» в меню:
+			# --creative или --creative=2 — номер слота.
+			_creative = maxi(1, int(a.substr(11))) if a.begins_with("--creative=") else 1
 	root.size = _res
 	if _res.x < _res.y:
 		root.content_scale_size = _res
@@ -179,6 +185,8 @@ func _boot() -> void:
 		net.set("session", {"mode": "single", "seed": _seed, "nick": _nick, "hardcore": false})
 		if _load_slot != "":
 			net.get("session")["load"] = _load_slot
+		if _creative > 0:
+			net.get("session")["creative"] = _creative
 		change_scene_to_file(GAME_SCENE)
 		await _frames(30)
 	elif _role == "host":
@@ -1024,10 +1032,11 @@ func _panel_status() -> Dictionary:
 	var cats: Array = []
 	if panel != null and panel.visible:
 		var shown: Array = panel.cat_list()
-		var names: Array = load("res://scripts/core/craft_cats.gd").NAMES
+		# name_of, а не таблица NAMES: у каталога мастерской есть раздел «Сырьё» сверх неё.
+		var cats_db: GDScript = load("res://scripts/core/craft_cats.gd")
 		for k in shown.size():
 			var cc: Vector2 = panel.get_global_transform_with_canvas() * panel._cat_rect(k).get_center()
-			cats.append({"cat": int(shown[k]), "name": String(names[int(shown[k])]),
+			cats.append({"cat": int(shown[k]), "name": String(cats_db.name_of(int(shown[k]))),
 				"on": int(shown[k]) == int(panel.cat), "click": [cc.x, cc.y]})
 	out["cats"] = cats
 	# Другие окна, что забирают ввод: склад (доска) и телескоп.

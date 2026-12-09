@@ -70,6 +70,18 @@ var objective_stage: int = 0
 ## как player: цикл autoload → class_name. Цель главы заменяет четыре этапа релея:
 ## update_objective молчит, трекер HUD показывает задачи главы.
 var mission = null
+## Мастерская — режим «креатив» (docs/adr/0011-workshop.md): всё есть и ничего не грозит.
+## Флаг живёт в сохранении; правила мира без опасностей — WorldPack.peaceful. Только одиночная
+## игра: в сети флаг не поднимается. Слоты, каталог вещей и слова — Creative.
+var creative: bool = false:
+	set(v):
+		var was: bool = creative
+		creative = v
+		WorldPack.peaceful = v
+		# Рюкзак мастерской открыт целиком (Player.apply_skills): режим сменила загрузка —
+		# перечитать его у своего героя.
+		if was != v and player != null and is_instance_valid(player) and player.has_method("apply_skills"):
+			player.apply_skills(player.skills)
 
 
 func _ready() -> void:
@@ -82,6 +94,7 @@ func _ready() -> void:
 ## Сброс забега (при перезапуске сцены).
 func reset_run() -> void:
 	state = State.PLAYING
+	creative = false                # мастерскую включает main.gd (меню) или файл сохранения
 	time_of_day = Balance.START_TIME
 	day_number = 1
 	tasks_done = 0
@@ -1214,7 +1227,8 @@ var _village_hinted: bool = false
 
 func _tick_village_hint() -> void:
 	_tick_village_warmth()
-	if _village_hinted or mission != null or scenario_mode or game_time < 12.0:
+	# В мастерской никуда не зовут: игрок сам решает, что строить и куда идти.
+	if _village_hinted or creative or mission != null or scenario_mode or game_time < 12.0:
 		return
 	_village_hinted = true
 	var p = local_player
@@ -1593,6 +1607,8 @@ func give_fish(p, n: int) -> void:
 func fish_local(n: int) -> void:
 	if n <= 0 or (scenario_mode and not fish_in_scenario):
 		return
+	if creative:
+		return   # мастерская профиль не трогает: рыбок там не зарабатывают
 	var total: int = Profile.add_fish(n)
 	notify("+%d %s — всего %d (лавка героя в меню)" % [n, Lore._plural(n, PackedStringArray(["рыбка", "рыбки", "рыбок"])),
 			total], Color(1.0, 0.82, 0.5))
@@ -2316,6 +2332,7 @@ func save_state() -> Dictionary:
 	d["flora"] = flora.duplicate()
 	d["plants"] = World.plant_specs()
 	d["workshop_help"] = not help_hidden
+	d["creative"] = creative        # мастерская (ADR-011); старый файл — обычная игра
 	d["world_schemes"] = world_schemes.duplicate(true)
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
@@ -2329,6 +2346,8 @@ func load_state(d: Dictionary) -> void:
 	for f in SAVE_FIELDS:
 		if d.has(f):
 			set(f, d[f])
+	# Мастерская: только одиночная игра. Файл мастерской, поднятый сервером, — обычная игра.
+	creative = bool(d.get("creative", false)) and not Net.is_online()
 	if not d.has("relay_have"):
 		relay_have = {}
 	relay_have = relay_have.duplicate()

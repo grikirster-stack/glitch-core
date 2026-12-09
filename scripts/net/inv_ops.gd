@@ -311,11 +311,18 @@ static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictiona
 	var amount: int = int(rec["amount"])
 	if station == "hand":
 		var left: int = p.inv.add(out_id, amount)
-		if left > 0:
+		if left > 0 and bool(rec.get("free", false)):
+			# Каталог мастерской: что не влезло, под ноги не сыплем — вещей там сколько угодно.
+			out = {"text": "Рюкзак полон: освободи ячейку — и бери." if left >= amount
+					else "В рюкзаке: %s ×%d — больше не влезло." % [DB.item_name(out_id), amount - left], "tone": Tone.WARN}
+		elif left > 0:
 			# Инвентарь полон — результат не пропадает, падает под ноги.
 			ItemEntity.drop(out_id, left, p.global_position)
 			out = {"text": "Скрафчено: %s ×%d — инвентарь полон, лежит под ногами." % [DB.item_name(out_id), amount],
 					"tone": Tone.WARN}
+		elif bool(rec.get("free", false)):
+			# Каталог мастерской (Creative): вещь не сделана, а взята.
+			out = {"text": "В рюкзаке: %s ×%d." % [DB.item_name(out_id), amount], "tone": Tone.OK}
 		else:
 			out = {"text": craft_text(p, out_id, amount), "tone": Tone.OK}
 	else:
@@ -323,7 +330,8 @@ static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictiona
 		for id in rec["in"].keys():
 			p.inv.add(int(id), int(rec["in"][id]))
 		out = {"text": "Станков больше нет: крафт только руками.", "tone": Tone.WARN}
-	Game.stats_crafted += 1
+	if not bool(rec.get("free", false)):
+		Game.stats_crafted += 1
 	return out
 
 

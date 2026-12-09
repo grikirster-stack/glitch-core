@@ -745,10 +745,112 @@ func _build_free_screen() -> void:
 	page.add_child(hardcore_box)
 	load_button = _button("Загрузить")   # #132: экран «load» со списком сохранений
 	load_button.pressed.connect(show_load.bind(LOAD_SINGLE))
+	workshop_button = _button("Мастерская")   # ADR-011: режим «креатив» в своих слотах
+	workshop_button.tooltip_text = "Всё есть и ничего не грозит: своя карта и проверка схем"
+	workshop_button.pressed.connect(show_workshop)
 	single_button = _button("▶  Новый мир")
 	_style_primary(single_button)
 	single_button.pressed.connect(start_single)
-	_buttons_row(page, [_back_button(), load_button, single_button])
+	_buttons_row(page, [_back_button(), workshop_button, load_button, single_button])
+
+
+# ------------------------------------------------------------------ «МАСТЕРСКАЯ» (ADR-011)
+## Режим «креатив»: три своих слота. Пустой слот — новая мастерская, занятый — продолжить;
+## «Заново» стирает слот со второго нажатия. Профиль мастерская не трогает (Creative).
+
+var workshop_button: Button
+var workshop_buttons: Array[Button] = []
+var workshop_reset_buttons: Array[Button] = []
+## Номер слота, у которого «Заново» нажали один раз (−1 — ни у какого).
+var workshop_armed: int = -1
+
+
+func _build_workshop_screen() -> void:
+	var page: VBoxContainer = _net_page("Мастерская")
+	screens["workshop"] = page
+	_dim_note(page, "Это креатив: всё есть и ничего не грозит. Строй свою карту и проверяй схемы. "
+			+ "Рыбки, навыки и главы мастерская не трогает.")
+	for k in range(1, Creative.SLOTS + 1):
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var b: Button = _button("")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.pressed.connect(open_workshop.bind(k))
+		row.add_child(b)
+		var again: Button = _button("Заново")
+		again.custom_minimum_size = Vector2(190, BUTTON_H)
+		again.pressed.connect(reset_workshop.bind(k))
+		row.add_child(again)
+		page.add_child(row)
+		workshop_buttons.append(b)
+		workshop_reset_buttons.append(again)
+	_buttons_row(page, [_back_button("free")])
+
+
+func show_workshop() -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	workshop_armed = -1
+	refresh_workshop()
+	show_screen("workshop")
+
+
+func refresh_workshop() -> void:
+	for k in range(1, Creative.SLOTS + 1):
+		var info: Dictionary = workshop_info(k)
+		workshop_buttons[k - 1].text = workshop_row_text(k, info)
+		var again: Button = workshop_reset_buttons[k - 1]
+		again.visible = not info.is_empty()
+		again.text = "Точно стереть?" if workshop_armed == k else "Заново"
+
+
+## Что лежит в слоте мастерской k: Save.slot_info или {} — слот пуст либо файл не читается.
+static func workshop_info(k: int) -> Dictionary:
+	var s: String = Creative.slot(k)
+	if not Save.exists(s):
+		return {}
+	var info: Dictionary = Save.slot_info(s)
+	return info if bool(info.get("ok", false)) else {}
+
+
+static func workshop_row_text(k: int, info: Dictionary) -> String:
+	if info.is_empty():
+		return "▶  %s — новая" % Creative.title(k)
+	return "▶  %s — продолжить · %s" % [Creative.title(k), format_time(int(info.get("time", 0)))]
+
+
+## Сессия мастерской k для main.gd: новая — по случайному сиду, занятый слот — из файла.
+static func workshop_session(k: int, info: Dictionary) -> Dictionary:
+	var s: Dictionary = Creative.session(k)
+	if not info.is_empty():
+		s["seed"] = int(info["seed"])
+		s["load"] = String(info["slot"])
+	return s
+
+
+func open_workshop(k: int) -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	profile.save_to(profile_path)
+	Net.local_profile = profile.to_net()
+	Net.session = workshop_session(k, workshop_info(k))
+	_leave()
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## «Заново»: первое нажатие спрашивает, второе стирает слот вместе с мирами котолёта.
+func reset_workshop(k: int) -> void:
+	if workshop_armed != k:
+		workshop_armed = k
+	else:
+		var s: String = Creative.slot(k)
+		for b in Save.park_biomes(s):
+			Save.remove("%s@%s" % [s, b])
+		Save.remove(s)
+		workshop_armed = -1
+	refresh_workshop()
 
 
 func _build_together_screen() -> void:
@@ -1059,6 +1161,8 @@ func go_back() -> void:
 			show_screen("together")
 		"load":
 			show_screen("host" if load_for == LOAD_HOST else "free")
+		"workshop":
+			show_screen("free")
 		_:
 			show_screen("main")
 
@@ -1181,6 +1285,7 @@ var _net_wired: bool = false
 func _build_net_screens() -> void:
 	screens["main"] = main_page
 	_build_free_screen()       # детское меню: свободная игра
+	_build_workshop_screen()   # мастерская (ADR-011): три слота креатива
 	_build_together_screen()   # детское меню: вместе по сети
 	_build_settings_screen()   # детское меню: настройки
 	if _hero_page != null:
@@ -2000,11 +2105,13 @@ func refresh_saves() -> void:
 		b.add_theme_font_size_override("font_size", 17)
 		b.toggle_mode = true
 		b.button_group = group
-		b.disabled = not bool(info["ok"])
+		# Мастерская — только одиночная: в сетевую игру её сохранение не берут.
+		var usable: bool = bool(info["ok"]) and not (load_for == LOAD_HOST and bool(info.get("creative", false)))
+		b.disabled = not usable
 		b.pressed.connect(select_save.bind(i))
 		load_list.add_child(b)
 		save_buttons.append(b)
-		if selected_save < 0 and bool(info["ok"]):
+		if selected_save < 0 and usable:
 			selected_save = i
 	if selected_save >= 0:
 		save_buttons[selected_save].set_pressed_no_signal(true)
@@ -2020,7 +2127,7 @@ func refresh_saves() -> void:
 
 
 func select_save(i: int) -> void:
-	if i < 0 or i >= saves.size() or not bool(saves[i]["ok"]):
+	if i < 0 or i >= saves.size() or not bool(saves[i]["ok"]) or save_buttons[i].disabled:
 		return
 	selected_save = i
 	save_buttons[i].set_pressed_no_signal(true)
@@ -2087,6 +2194,8 @@ static func save_row_text(info: Dictionary) -> String:
 		kind = "Сетевая «%s»" % String(info["name"]) if String(info.get("name", "")) != "" else "Сетевая"
 	if String(info.get("title", "")) != "":
 		kind = "«%s»" % String(info["title"])   # названное сохранение («Сохранить как…»)
+	if bool(info.get("creative", false)):
+		kind += " · мастерская"   # режим «креатив» (ADR-011): только одиночная игра
 	var head: String = "%s · %s" % [kind, format_time(int(info.get("time", 0)))]
 	if not bool(info.get("ok", false)):
 		return "%s\nне читается: %s" % [head, String(info.get("error", ""))]
