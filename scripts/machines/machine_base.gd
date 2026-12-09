@@ -200,6 +200,9 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Логика, набор 5: счёт (docs/logic.md) ---
 		"Counter":
 			m = BeamCounter.new()
+		# --- Заводной котик (ADR-008, docs/clockwork.md) ---
+		"Clockwork":
+			m = ClockworkConsole.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

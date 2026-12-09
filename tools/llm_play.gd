@@ -2786,6 +2786,18 @@ func _setup(s: Dictionary) -> void:
 						mi[f] = m.get(f)
 				if String(m.kind) == "Counter":
 					mi["base"] = int(m.call("base"))
+				# Пульт заводного котика: tape — лента словами, state — 0 ждёт, 1 идёт, 2 готово,
+				# 3 отказ; cat — клетка котика, face — куда смотрит, cur — клетка ленты (−1 — нет),
+				# why — причина отказа словом, steps — сколько команд выполнено с пуска.
+				if String(m.kind) == "Clockwork":
+					var cat_at: Vector2i = m.call("cat_cell")
+					mi["tape"] = String(m.call("tape_text"))
+					mi["state"] = int(m.get("state"))
+					mi["cat"] = [cat_at.x, cat_at.y]
+					mi["face"] = int(m.call("facing"))
+					mi["cur"] = int(m.get("cur"))
+					mi["why"] = String(m.WHY_TEXT[int(m.get("why"))])
+					mi["steps"] = int(m.get("steps"))
 				if m.has_method("is_open"):
 					mi["open"] = bool(m.call("is_open"))
 				if m.has_method("burning"):
@@ -2994,7 +3006,8 @@ func _setup(s: Dictionary) -> void:
 		if ns.has("teach"):
 			nn.call("teach", int(ns["teach"]) != 0)
 	for ms in s.get("machine_set", []):
-		# Свойства постройки: [x, y, {поле: значение}] (накопитель — запас и цвет, рычаг — on).
+		# Свойства постройки: [x, y, {поле: значение}] (накопитель — запас и цвет, рычаг — on,
+		# пульт заводного котика — tape, slow и run).
 		var mm = world.get("machines").get(Vector2i(int(ms[0]), int(ms[1])))
 		if mm == null or not is_instance_valid(mm):
 			continue
@@ -3002,6 +3015,17 @@ func _setup(s: Dictionary) -> void:
 		for k in props:
 			if String(k) == "on" and mm.has_method("set_on"):
 				mm.call("set_on", bool(props[k]))
+			elif String(k) == "tape" and mm.has_method("set_tape"):
+				# Пульт заводного котика: лента — команды числами (1 — шаг, 2 — кругом, 3 — жди).
+				mm.call("set_tape", props[k])
+			elif String(k) == "run" and mm.has_method("go_home"):
+				# Пульт: true — пуск, false — стоп, "home" — на место. Ленту называют раньше.
+				if props[k] is String:
+					mm.call("go_home")
+				elif bool(props[k]):
+					mm.call("run")
+				else:
+					mm.call("stop")
 			else:
 				mm.set(String(k), props[k])
 		mm.queue_redraw()

@@ -607,6 +607,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.ORDER_BOX, "Ящик заказа", Color("#5E8A5A"), "chest", 5, "machine:OrderBox")
 	# Логика, набор 5 (docs/logic.md): счётчик — разряд числа. Три в ряд — трёхзначное число.
 	_add_item_def(IDs.I.COUNTER, "Счётчик", Color("#3E5A78"), "mixer", 10, "machine:Counter")
+	# Заводной котик (ADR-008, docs/clockwork.md): пульт с лентой команд и котик-исполнитель при нём.
+	_add_item_def(IDs.I.CLOCKWORK, "Пульт", Color("#C9A445"), "mixer", 5, "machine:Clockwork")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -812,6 +814,11 @@ func _build_recipes() -> void:
 	# есть несколько защёлок. Виден вместе с остальной логикой («light»). В конец списка: номера
 	# прежних рецептов не съезжают.
 	_recipe(IDs.I.COUNTER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1, IDs.I.COAL: 1}, "hand", 0.0, "", "light")
+	# Пульт заводного котика (ADR-008 § 5): медь — лента и провода, железо — сам котик, стекло — экран,
+	# кристалл — «завод». Виден вместе с остальной логикой («light»): исполнитель не должен ждать ни
+	# жителя, ни хозяйства. В конец списка: номера прежних рецептов не съезжают.
+	_recipe(IDs.I.CLOCKWORK, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.IRON_INGOT: 1, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1},
+			"hand", 0.0, "", "light")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
