@@ -85,6 +85,7 @@ func _no_flight_outside() -> void:
 func _fly() -> void:
 	await _home()
 	UI.hud.clear_notes()
+	player._fly_told = false   # сценарий до нас мог уже взлетать: подсказка — раз на героя
 	await _double_tap()
 	ok("мастерская: прыжок дважды подряд — котик летит", player.flying and not player.on_ground)
 	ok("первый взлёт говорит, чем править", note_has("Полёт!"))
