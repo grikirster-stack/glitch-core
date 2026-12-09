@@ -4811,6 +4811,8 @@ func collect(item_id: int, count: int) -> int:
 
 
 ## Рюкзак полон, а предмет рядом лежит: подсказать, что делать (не чаще раза в 20 с).
+## И что с предметом будет: он ждёт на земле без срока (ItemEntity.keep) — можно спокойно
+## идти к сундуку и вернуться.
 var _bag_note_t: float = -1.0e9
 
 
@@ -4819,7 +4821,7 @@ func _bag_full_note() -> void:
 		return
 	_bag_note_t = Game.game_time
 	var more: String = " или выучи «Большой рюкзак» (пауза → «Навыки котика»)" if inv.open < inv.size else ""
-	_notify("Рюкзак полон! Сложи лишнее в сундук%s." % more, Color(1.0, 0.8, 0.45))
+	_notify("Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук%s." % more, Color(1.0, 0.8, 0.45))
 
 
 func damage(amount: float, knock: Vector2, cause: String = "") -> void:
@@ -4987,7 +4989,8 @@ func _draw() -> void:
 		if has_elytra():
 			_draw_elytra(lay)
 	Avatar.draw(self, lay, look, {"flash": _hit_flash / HIT_FLASH, "breath": _breath,
-			"outfit": BiomeStyle.outfit(World.biome), "shadow": own_shadow})   # в Снегу — ушанка и варежки (BiomeStyle)
+			"outfit": BiomeStyle.outfit(World.biome), "shadow": own_shadow,   # в Снегу — ушанка и варежки (BiomeStyle)
+			"stitch": _chest_runs})   # свой рисунок из ателье
 	if ride != 0:
 		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
 		_draw_ski_gear(ride, slope_angle() - ride_lean(ride), ride == IDs.I.SKIS and tricking())
@@ -5469,6 +5472,19 @@ var peer_id: int = 1
 ## Рисует Avatar.draw (котик; шов ADR-003 V4); 0 — вид по умолчанию.
 var look: int = 0
 var nick: String = ""
+## Свой рисунок из ателье (Atelier, docs/adr/0010-atelier.md): клетки холста грудки. Пустой —
+## рисунка нет. Меняют через set_chest: полоски для рисования считаются один раз.
+var chest: PackedByteArray = PackedByteArray()
+var _chest_runs: Array = []
+
+
+## Надеть рисунок из ателье (клетки холста грудки; пустой массив — снять).
+func set_chest(cells: PackedByteArray) -> void:
+	chest = cells if cells.size() == Atelier.CELLS and Atelier.used(cells) > 0 else PackedByteArray()
+	_chest_runs = Atelier.runs(chest) if not chest.is_empty() else []
+	queue_redraw()
+
+
 ## Огонёк ответа на перекличку (G), с (MP-J).
 var rollcall_t: float = 0.0
 

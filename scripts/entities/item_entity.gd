@@ -11,7 +11,9 @@ extends Node2D
 ##    у младшего — подбрасывая в кучку, игрок продлевает ей жизнь;
 ##  * срок жизни: несобранный предмет живёт LIFETIME (5 минут). За WARN_TIME
 ##    до конца он мигает, затем рассыпается облачком частиц. Предмет с
-##    despawn = false (например, мешок с хотбаром после смерти) живёт вечно.
+##    despawn = false живёт вечно: мешок с хотбаром после смерти и всё, что ждёт
+##    хозяина (keep) — добыча, которая не влезла в полный рюкзак, и содержимое
+##    снесённой постройки;
 ##  * перерисовка — только при смене счётчика (раньше — каждый кадр полёта).
 
 ## Срок жизни несобранного предмета, с.
@@ -29,6 +31,16 @@ const MAGNET_SPEED_TO: float = 560.0
 const MAGNET_RAMP: float = 0.3
 ## Пауза перед повторным притягиванием, если инвентарь полон, с.
 const FULL_RETRY: float = 1.0
+## Кучка, что ждёт хозяина (keep), лежит долго — может быть, всегда. Чтобы сотни таких кучек
+## не съедали кадр, лежащая осматривается не каждый кадр физики, а раз в столько кадров:
+## вернувшегося героя она замечает на долю секунды позже. Замер (tools, декабрь 2026): кадр
+## лежащей кучки у хоста с пятью героями — 25 мкс, спящей — 3,7 мкс.
+const KEEP_NAP: int = 10
+## И больше стольких ждущих кучек в мире не бывает: сверх того самая старая снова живёт
+## обычный срок (уборка, #7). Забытая добыча не копится без конца — тысяча лежащих кучек
+## стоила бы серверу миллисекунд в каждом кадре.
+const KEEP_MAX: int = 240
+const KEEP_GROUP: StringName = &"item_kept"
 
 ## Общая ссылка на игрока (см. _get_player).
 static var _player: Node2D = null
@@ -71,6 +83,15 @@ var bounces: int = 0
 
 var _ground_key: Vector3i = Vector3i(0, 0, -1)
 var _registered: bool = false
+## Через сколько кадров физики ждущая кучка осмотрится (KEEP_NAP) и сколько секунд она
+## проспала с прошлого раза: возраст и пауза подбора идут по этим секундам.
+var _nap: int = 0
+var _nap_dt: float = 0.0
+
+
+## Пока больше нуля, всё, что кладёт drop(), ждёт хозяина (keep): так постройка высыпает
+## своё содержимое (MachineBase._spill). Счётчик, а не флаг: высыпания бывают вложенными.
+static var keep_drops: int = 0
 
 
 ## Положить в мир стопку: n штук предмета id в точке pos (мировые px). Предмет сам
@@ -80,8 +101,51 @@ static func drop(id: int, n: int, pos: Vector2) -> ItemEntity:
 	e.item_id = id
 	e.count = n
 	e.global_position = pos
+	if keep_drops > 0:
+		e.keep()
 	World.add_world_node(e)
 	return e
+
+
+## Предмет ждёт хозяина: срок жизни с него снят, он не мигает и не рассыпается — как мешок
+## после смерти. Так ждёт добыча, которую герой хотел взять, а рюкзак был полон: рюкзак
+## конечен (18 ячеек без навыка «Большой рюкзак»), игра сама зовёт сложить лишнее в сундук,
+## а пока герой ходил к сундуку, оставшееся у ног рассыпалось по сроку уборки — даже когда
+## он стоял над добычей (#760, жалоба игроков: «рюкзак переполнен, разгрузились,
+## вернулись — части добычи нет»). Тем же путём ждёт всё, что игра кладёт под ноги, когда
+## рюкзак полон: награда жителя, крафт, снятая постройка, стопка из руки окна. Кучка, в
+## которую такой предмет влился, ждёт целиком (absorb). Уборка (#7) остаётся для добычи,
+## к которой герой не подходил.
+func keep() -> void:
+	if not despawn:
+		return
+	despawn = false
+	modulate.a = 1.0
+	add_to_group(KEEP_GROUP)
+	if is_inside_tree():
+		_keep_limit()
+
+
+## Ждущих кучек стало больше KEEP_MAX — самая старая снова смертна: обычный срок с начала
+## (подойдёт к ней герой с полным рюкзаком — будет ждать опять). Считает хост: у клиента
+## предметы — марионетки, их срок приходит записью.
+func _keep_limit() -> void:
+	if not Net.is_authority():
+		return
+	var all: Array = get_tree().get_nodes_in_group(KEEP_GROUP)
+	if all.size() <= KEEP_MAX:
+		return
+	var oldest: ItemEntity = null
+	for n in all:
+		var e: ItemEntity = n as ItemEntity
+		if e == null or e == self or e.is_queued_for_deletion():
+			continue
+		if oldest == null or e.age > oldest.age:
+			oldest = e
+	if oldest != null:
+		oldest.despawn = true
+		oldest.age = 0.0
+		oldest.remove_from_group(KEEP_GROUP)
 
 
 ## Воткнуть предмет id в твёрдую клетку cell у точки pos (хост): торчит и ждёт, пока его
@@ -125,6 +189,12 @@ func _unpin() -> void:
 func _ready() -> void:
 	z_index = 4
 	vel = Vector2(randf_range(-40.0, 40.0), randf_range(-130.0, -70.0))
+	# Ждущие кучки просыпаются вразнобой, а не все в один кадр (загрузка сохранения).
+	_nap = 1 + int(get_instance_id() % KEEP_NAP)
+	# Ждёт хозяина с рождения: из сохранения или высыпана постройкой (keep до входа в сцену).
+	if not despawn and bag.is_empty():
+		add_to_group(KEEP_GROUP)
+		_keep_limit()
 	if Net.is_online():   # СЕТЬ (ADR-002): хост рассылает предмет, у клиента — марионетка
 		add_to_group(NET_GROUP)
 
@@ -184,8 +254,19 @@ func _physics_process(delta: float) -> void:
 	if not Net.is_authority():   # СЕТЬ (ADR-002): подбор и слияние — на хосте
 		_net_puppet(delta)
 		return
-	age += delta
-	pickup_delay = maxf(0.0, pickup_delay - delta)
+	if not despawn and grounded and not magnet and not pinned and bag.is_empty():
+		# Ждёт хозяина и лежит: осматривается раз в KEEP_NAP кадров. Мешок погибшего не
+		# спит — у него счёт времени до «поднимет любой» (MP_BAG_OWNER_LOCK).
+		_nap -= 1
+		if _nap > 0:
+			_nap_dt += delta
+			return
+		_nap = KEEP_NAP
+	# Возраст и пауза подбора — и за проспанные кадры; полёт и падение — по одному кадру.
+	var passed: float = delta + _nap_dt
+	_nap_dt = 0.0
+	age += passed
+	pickup_delay = maxf(0.0, pickup_delay - passed)
 	if despawn:
 		var life: float = life_time()
 		var warn: float = warn_time()
@@ -198,6 +279,8 @@ func _physics_process(delta: float) -> void:
 			modulate.a = 0.35 + 0.65 * absf(cos(age * PI * f))
 		elif modulate.a != 1.0:
 			modulate.a = 1.0
+	elif modulate.a != 1.0:
+		modulate.a = 1.0   # ждёт хозяина (keep): мигал — перестал
 	var player: Node2D = _get_player()
 	if player == null:
 		_net_bag_fall(delta)   # СЕТЬ (MP-I): мешок падает, пока его некому поднять
@@ -228,7 +311,9 @@ func _physics_process(delta: float) -> void:
 				queue_free()
 			else:
 				# Инвентарь полон: падаем обратно и ждём, а не дёргаем collect каждый кадр.
+				# Ждём без срока: герой хотел взять — заберёт, когда разгрузится (keep).
 				_set_count(left)
+				keep()
 				magnet = false
 				grounded = false
 				vel = Vector2.ZERO
@@ -331,6 +416,8 @@ func absorb(other: ItemEntity) -> void:
 	_set_count(count + other.count)
 	age = minf(age, other.age)
 	despawn = despawn and other.despawn
+	if not despawn and bag.is_empty():
+		add_to_group(KEEP_GROUP)   # влилась ждущая — кучка ждёт целиком
 	other.count = 0
 	other._unregister()
 	other.queue_free()

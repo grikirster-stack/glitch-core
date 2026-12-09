@@ -803,6 +803,11 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 			_fill(canvas, [mirror(Rect2(0.0, by, 3.0, 6.0), f)], p2)
 		"stars":
 			_fill(canvas, [mirror(Rect2(-2.0, by + 3.0, 1.0, 1.0), f), mirror(Rect2(1.0, by + 6.0, 1.0, 1.0), f)], p2)
+	# Свой рисунок из ателье (Atelier): вышит на грудке — поверх узора окраса, под ремнём
+	# сумки, бубенчиком и фартуком. state["stitch"] — полоски Atelier.runs.
+	var stitched: Array = state.get("stitch", [])
+	if not stitched.is_empty():
+		Atelier.draw(canvas, t, f, stitched, flash)
 	if pack == 1:
 		# Ремень сумки наискосок через грудь и сама сумка у бедра.
 		var strap: Array = []

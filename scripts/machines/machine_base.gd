@@ -345,15 +345,14 @@ func destroy() -> void:
 		return
 	_destroyed = true
 	destroyed.emit(self)
-	_on_destroyed()
-	_drop_output()
+	_spill()
 	if World.machines.get(cell) == self:
 		World.machines.erase(cell)
 	if World.beams != null:
 		World.beams.note_machines()
 	var item: int = machine_item_id(kind)
 	if item != IDs.I.NONE and randf() < DESTROY_DROP_CHANCE:
-		ItemEntity.drop(item, 1, global_position + Vector2(0.0, -4.0))
+		ItemEntity.drop(item, 1, global_position + Vector2(0.0, -4.0)).keep()
 	var col: Color = DB.item_color(item) if item != IDs.I.NONE else Color(0.5, 0.5, 0.55)
 	for i in DESTROY_CHIPS:
 		UI.spawn_chip(cell, col)
@@ -389,8 +388,7 @@ func dismantle() -> int:
 	if not Net.is_authority():   # СЕТЬ (ADR-002): снос — событие от хоста
 		return IDs.I.NONE
 	var item: int = machine_item_id(kind)
-	_on_destroyed()      # содержимое постройки — на землю
-	_drop_output()
+	_spill()             # содержимое постройки — на землю
 	if World.machines.get(cell) == self:
 		World.machines.erase(cell)
 	if World.beams != null:
@@ -402,6 +400,17 @@ func dismantle() -> int:
 		UI.spawn_chip(cell, col)
 	queue_free()
 	return item
+
+
+## Содержимое постройки — на землю (снос и разбор): то, что высыпает наследник
+## (_on_destroyed), и готовое, которое ещё не отдали. Высыпанное ждёт хозяина и не
+## рассыпается по сроку уборки (ItemEntity.keep): сундук или горелку могут снести, пока
+## герой в шахте, — «ничего не пропадает» должно быть правдой и через пять минут.
+func _spill() -> void:
+	ItemEntity.keep_drops += 1
+	_on_destroyed()
+	_drop_output()
+	ItemEntity.keep_drops -= 1
 
 
 ## Высыпать на землю готовое, которое ещё не отдали.
