@@ -172,7 +172,7 @@ func start_single() -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
 	profile.save_to(profile_path)
-	Net.local_profile = profile.to_net()
+	_publish_profile()
 	Net.session = session_for(seed_edit.text, hardcore_box.button_pressed)
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
@@ -211,6 +211,13 @@ func set_part(i: int, idx: int) -> void:
 
 func step_part(i: int, d: int) -> void:
 	set_part(i, Avatar.resolve(_shown_look(), i) + d)
+
+
+## Профиль — в Net.local_profile: его шлёт рукопожатие. Рисунок из ателье едет вместе с
+## ником и видом — тот, что записан в профиле этого меню.
+func _publish_profile() -> void:
+	Net.local_profile = profile.to_net()
+	Net.local_profile["chest"] = Atelier.encode(Atelier.read(profile_path))
 
 
 ## «Случайно» — котик из того, что уже есть (купленное и бесплатное).
@@ -258,7 +265,7 @@ func _on_nick_changed(text: String) -> void:
 	if err == "" and text.strip_edges() != profile.nick:
 		profile.nick = text.strip_edges()
 		profile.save_to(profile_path)
-		Net.local_profile = profile.to_net()
+		_publish_profile()
 
 
 func _leave() -> void:
@@ -304,7 +311,7 @@ func _refresh_look() -> void:
 	if hero_preview != null:
 		hero_preview.look = look
 	_refresh_stitch()
-	Net.local_profile = profile.to_net()
+	_publish_profile()
 
 
 # ------------------------------------------------------------------ ВЁРСТКА
@@ -769,6 +776,7 @@ func atelier_clear() -> void:
 func atelier_done() -> void:
 	atelier_editor.commit()
 	_refresh_stitch()
+	_publish_profile()   # товарищи по сети увидят новый рисунок
 	show_screen("hero" if screens.has("hero") else "main")
 
 
@@ -1000,7 +1008,7 @@ func open_workshop(k: int) -> void:
 	if not info.is_empty():   # какой мастерская была при входе — запись её истории (#749)
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
 	profile.save_to(profile_path)
-	Net.local_profile = profile.to_net()
+	_publish_profile()
 	Net.session = workshop_session(k, info, workshop_canvas)
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
@@ -1030,7 +1038,31 @@ func _build_together_screen() -> void:
 		b.pressed.connect(net_actions[k])
 		net_buttons.append(b)
 		page.add_child(b)
+	# Рисунки из ателье (ADR-010): видит ли это устройство то, что вышили другие игроки.
+	show_patterns = Atelier.read_show(profile_path)
+	patterns_button = _button("")
+	patterns_button.pressed.connect(_on_patterns_pressed)
+	_refresh_patterns_button()
+	page.add_child(patterns_button)
+	_dim_note(page, "Для взрослого: показывать ли рисунки, которые другие игроки вышили на своих "
+			+ "котиках. Скрыты — и своя игра их никому не раздаёт.")
 	_buttons_row(page, [_back_button()])
+
+
+## «Рисунки других котиков»: видны или скрыты на этом устройстве (Atelier.read_show).
+var patterns_button: Button = null
+var show_patterns: bool = true
+
+
+func _refresh_patterns_button() -> void:
+	if patterns_button != null:
+		patterns_button.text = "Рисунки других котиков: %s" % ("видны" if show_patterns else "скрыты")
+
+
+func _on_patterns_pressed() -> void:
+	show_patterns = not show_patterns
+	Atelier.write_show(show_patterns, profile_path)
+	_refresh_patterns_button()
 
 
 func _build_settings_screen() -> void:
@@ -1676,7 +1708,7 @@ func create_game() -> void:
 		sd = Campaign.SEED   # ADR-004: глава — на мире кампании
 	profile.port = int(f["port"])
 	profile.save_to(profile_path)
-	Net.local_profile = profile.to_net()
+	_publish_profile()
 	_use_lobby()
 	# Игра через интернет: роутер сам откроет порт (UPnP), в лобби — адрес для друзей.
 	# Тесты и привязка к петле — без роутера.
@@ -1684,6 +1716,8 @@ func create_game() -> void:
 	Net.upnp_wanted = net_bind == "*"
 	# Чат своей игры — как в настройке «Чат по сети» на этом устройстве (docs/chat.md).
 	Net.chat_mode = ChatRules.mode_for_host(OS.get_cmdline_user_args(), false, Profile.read_chat(profile_path))
+	# Рисунки из ателье в своей игре — как в настройке «Рисунки других котиков».
+	Net.patterns = Atelier.host_allows(OS.get_cmdline_user_args(), Atelier.read_show(profile_path))
 	if lobby.host(int(f["port"]), net_bind, sd, String(f["name"]), int(f["slots"]), discovery_port) != OK:
 		host_error_label.text = "Не удалось создать игру: " + NetLobby.last_reason
 		lobby.queue_free()
@@ -1972,7 +2006,7 @@ func connect_to(ip: String, port: int, remember: String = "") -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
 	profile.save_to(profile_path)
-	Net.local_profile = profile.to_net()
+	_publish_profile()
 	_pending_addr = remember
 	connect_label.add_theme_color_override("font_color", Color(0.9, 0.93, 1.0))
 	connect_label.text = "Подключение к %s:%d…" % [ip, port]
@@ -2120,6 +2154,16 @@ func _refresh_lobby() -> void:
 				else "Нажмите «Готов», когда будете готовы"]
 
 
+## Рисунок из ателье на котике игрока в лобби: полоски Atelier.runs. Свой — пока игра
+## рисунки раздаёт; чужой — если на этом устройстве их не скрыли.
+func _lobby_stitch(e: Dictionary) -> Array:
+	if not Net.patterns_on():
+		return []
+	if int(e.get("peer", 0)) != Net.my_id() and not show_patterns:
+		return []
+	return Atelier.runs(Atelier.decode(String(e.get("chest", ""))))
+
+
 func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
@@ -2128,6 +2172,7 @@ func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
 	stage.custom_minimum_size = Vector2(56, 62)
 	var pv: AvatarPreview = AvatarPreview.new()
 	pv.look = int(e["look"]) & 0xFFFF
+	pv.chest = _lobby_stitch(e)
 	pv.scale = Vector2(LOBBY_PREVIEW_SCALE, LOBBY_PREVIEW_SCALE)
 	pv.position = Vector2(28, 62 - Avatar.SIZE.y * 0.5 * LOBBY_PREVIEW_SCALE - 4.0)
 	stage.add_child(pv)
@@ -2485,7 +2530,7 @@ func _start_from_save(info: Dictionary) -> void:
 	if not bool(info.get("net", false)):
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
 	profile.save_to(profile_path)
-	Net.local_profile = profile.to_net()
+	_publish_profile()
 	Net.session = load_session(info)
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
@@ -2908,7 +2953,7 @@ func start_campaign() -> void:
 	if campaign_pick == "" or Net.nick_error(nick_edit.text) != "":
 		return
 	profile.save_to(profile_path)
-	Net.local_profile = profile.to_net()
+	_publish_profile()
 	Net.session = campaign_session(campaign_pick)
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)

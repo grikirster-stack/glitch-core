@@ -70,6 +70,10 @@ const LIST: Array = [
 
 ## Путь профиля для покупок ("" — обычный профиль). Сценарии подменяют на свой файл.
 static var profile_path: String = ""
+## Навыки не учатся: идёт мастерская (ставит Game.creative). Свой флаг, а не
+## WorldPack.peaceful: тот класс живёт на автозагрузках, и ссылка на него отсюда ломала
+## инструменты в режиме --script — tools/net_test.gd не собирался и молча терял проверки.
+static var frozen: bool = false
 
 
 static func info(id: String) -> Dictionary:
@@ -215,7 +219,7 @@ static func load_profile() -> Dictionary:
 ## Выучить следующий уровень навыка id за рыбки профиля. "" — выучен, иначе почему нет.
 ## done — сколько уже сделано того, что навык требует сверх рыбок (рейсы червей героя).
 static func buy(id: String, done: int = 0) -> String:
-	if WorldPack.peaceful:
+	if frozen:
 		return "В мастерской навыки не учат: рыбки и навыки профиля она не трогает"
 	var skills: Dictionary = load_profile()
 	if info(id).is_empty():

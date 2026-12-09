@@ -1,0 +1,171 @@
+extends "res://tools/mp/scenarios/mp_players_base.gd"
+## mp_atelier и mp_atelier_off (docs/adr/0010-atelier.md, этап А2): рисунок из ателье по сети.
+##
+## Рисунок уходит хосту в приветствии и раздаётся всем в списке игроков. У хоста он — из
+## профиля для сети (реестр "chest"), у клиентов — флагом --chest.
+##
+## mp_atelier — игра рисунки раздаёт. Хост и два клиента, у каждого свой рисунок:
+##  * список игроков у всех несёт три рисунка — те, что вышили хозяева;
+##  * прокси на хосте и марионетки у клиентов носят рисунки своих хозяев, свой герой — свой;
+##  * «Рисунки других котиков: скрыты» у хоста и у клиента 1 прячет чужие рисунки только на
+##    их экранах, свой рисунок на месте; вернули — рисунки вернулись без перезахода;
+##  * двойник в маске товарища носит его рисунок — и у хоста (маска — сам герой), и у
+##    клиента (товарища находят по нику); со скрытыми рисунками и на двойнике пусто.
+##
+## mp_atelier_off — хозяин игры рисунки выключил (реестр "patterns": false; у сервера это
+## флаг --patterns=off). Клиент узнаёт об этом из приветствия; рисунков нет ни в списке
+## игроков, ни на прокси, ни на марионетках, ни на своих героях; клиенту сказано словами.
+
+const HOST_ART: String = "bbbbbbbb000000007777777700000000bbbbbbbb0000000077777777"
+const ARTS: Array = ["04400440414444444444444404444440004444000004400000000000",
+		"00066000000660006666666606666660006666000660066066000066"]
+const NICKS: Array = ["Аня", "Борис"]
+const WAIT: float = 6.0
+
+
+func client_args(i: int) -> PackedStringArray:
+	return PackedStringArray(["--nick=" + String(NICKS[i]), "--chest=" + String(ARTS[i])])
+
+
+func _off() -> bool:
+	return mp_name == "mp_atelier_off"
+
+
+func _cells(code: String) -> PackedByteArray:
+	return Atelier.decode(code)
+
+
+## Рисунок игрока с этим uid в списке игроков ("?" — игрока нет).
+func _listed(uid: int) -> String:
+	var id: int = peer_of_uid(uid)
+	return String(Net.peers[id].get("chest", "")) if Net.peers.has(id) else "?"
+
+
+func _wears(p: Player, code: String) -> bool:
+	return p != null and p.chest == _cells(code) and p._chest_runs == Atelier.runs(_cells(code))
+
+
+func _bare(p: Player) -> bool:
+	return p != null and p.chest.is_empty() and p._chest_runs.is_empty()
+
+
+# ------------------------------------------------------------------ ХОСТ
+
+func run_host() -> void:
+	ok("хост + %d клиент(а) вошли" % clients, await wait_players(1 + clients, 45.0))
+	ok("прокси клиентов с вводом", await wait_proxies(clients, 10.0))
+	await barrier("in")
+	if _off():
+		await _host_off()
+	else:
+		await _host_on()
+	await barrier("done")
+	finish()
+
+
+func _host_on() -> void:
+	var p0: Player = hero_of(0)
+	var p1: Player = hero_of(1)
+	ok("хост: игра рисунки раздаёт", Net.patterns_on() and bool(Net.session.get("patterns", false)))
+	ok("хост: в списке игроков — три рисунка, каждый от своего хозяина",
+			String(Net.peers[1].get("chest", "")) == HOST_ART and _listed(client_uid(0)) == String(ARTS[0])
+			and _listed(client_uid(1)) == String(ARTS[1]),
+			"хост %s…, c0 %s…, c1 %s…" % [String(Net.peers[1].get("chest", "")).left(8), _listed(client_uid(0)).left(8),
+			_listed(client_uid(1)).left(8)])
+	ok("хост: прокси носят рисунки своих хозяев, свой герой — свой", _wears(p0, String(ARTS[0]))
+			and _wears(p1, String(ARTS[1])) and _wears(player, HOST_ART))
+	# Двойник в маске товарища: рисунок — как у него.
+	var doppel: Node = spawn_phantom_at(player.global_position + Vector2(160.0, 0.0), "doppel")
+	var masked: bool = false
+	if doppel != null and p0 != null:
+		# Двойник стоит: жертву и маску сам не выбирает — маску даёт сценарий.
+		doppel.set_physics_process(false)
+		doppel._net_set_mask(p0)
+		doppel.queue_redraw()
+		await wait(0.2)   # пара кадров рисования в маске
+		masked = doppel.nick == "Аня" and doppel._mask_stitch() == p0._chest_runs and not p0._chest_runs.is_empty()
+	ok("хост: двойник в маске Ани носит её рисунок", masked)
+	# «Рисунки других котиков: скрыты» — только на этом экране.
+	np().set_show_patterns(false)
+	var hidden: bool = _bare(p0) and _bare(p1) and _wears(player, HOST_ART)
+	var bare_mask: bool = doppel != null and (doppel._mask_stitch() as Array).is_empty()
+	ok("хост скрыл чужие рисунки: прокси без рисунков, свой на месте, на двойнике пусто", hidden and bare_mask)
+	ok("хост скрыл у себя — список игроков прежний: клиентам рисунки идут",
+			_listed(client_uid(0)) == String(ARTS[0]) and _listed(client_uid(1)) == String(ARTS[1]))
+	np().set_show_patterns(true)
+	ok("хост вернул — рисунки на прокси без перезахода", _wears(p0, String(ARTS[0])) and _wears(p1, String(ARTS[1])))
+	if doppel != null:
+		doppel.queue_free()
+	await barrier("seen", -1, 20.0)
+
+
+func _host_off() -> void:
+	var p0: Player = hero_of(0)
+	ok("хост: игра рисунки не раздаёт", not Net.patterns_on())
+	ok("хост: в списке игроков рисунков нет — ни своего, ни присланного клиентом",
+			String(Net.peers[1].get("chest", "?")) == "" and _listed(client_uid(0)) == "",
+			"хост «%s», c0 «%s»" % [String(Net.peers[1].get("chest", "?")), _listed(client_uid(0))])
+	ok("хост: прокси и свой герой — без рисунков", _bare(p0) and _bare(player))
+	await barrier("seen", -1, 20.0)
+
+
+# ------------------------------------------------------------------ КЛИЕНТ
+
+func run_client(i: int) -> void:
+	await barrier("in")
+	if _off():
+		await _client_off(i)
+	else:
+		await _client_on(i)
+	await barrier("done")
+	finish()
+
+
+func _client_on(i: int) -> void:
+	var other: int = 1 - i
+	ok("c%d: из приветствия — игра рисунки раздаёт" % i, Net.patterns_on() and bool(Net.session.get("patterns", false)))
+	ok("c%d: марионетки хоста и товарища на месте" % i, await wait_puppets([other], WAIT)
+			and await wait_until(func() -> bool: return np().heroes.has(1), WAIT))
+	var host_puppet: Player = np().heroes.get(1) as Player
+	var mate: Player = hero_of(other)
+	ok("c%d: в списке игроков — три рисунка" % i, String(Net.peers[1].get("chest", "")) == HOST_ART
+			and String(Net.peers[Net.my_id()].get("chest", "")) == String(ARTS[i])
+			and _listed(client_uid(other)) == String(ARTS[other]),
+			"хост %s…, свой %s…, товарищ %s…" % [String(Net.peers[1].get("chest", "")).left(8),
+			String(Net.peers[Net.my_id()].get("chest", "")).left(8), _listed(client_uid(other)).left(8)])
+	ok("c%d: свой герой носит свой рисунок" % i, _wears(player, String(ARTS[i])))
+	ok("c%d: марионетки носят рисунки хоста и товарища" % i, _wears(host_puppet, HOST_ART)
+			and _wears(mate, String(ARTS[other])))
+	# Двойник в маске товарища: на клиенте хозяина маски находят по нику.
+	var ph: Phantom = Phantom.new()
+	ph.kind = "doppel"
+	ph.net_apply_mask(String(NICKS[other]), mate.look if mate != null else 0)
+	var same: bool = mate != null and ph._mask_stitch() == mate._chest_runs and not mate._chest_runs.is_empty()
+	ok("c%d: двойник в маске «%s» носит рисунок товарища" % [i, NICKS[other]], same)
+	if i == 1:
+		np().set_show_patterns(false)
+		ok("c1 скрыл чужие рисунки: марионетки без рисунков, свой на месте, на двойнике пусто",
+				_bare(host_puppet) and _bare(mate) and _wears(player, String(ARTS[1]))
+				and (ph._mask_stitch() as Array).is_empty())
+		np().set_show_patterns(true)
+		ok("c1 вернул — рисунки на марионетках без перезахода", _wears(host_puppet, HOST_ART)
+				and _wears(mate, String(ARTS[0])))
+	else:
+		ok("c0: у товарища рисунки скрыты, а у меня всё на месте", _wears(host_puppet, HOST_ART)
+				and _wears(mate, String(ARTS[1])))
+	ph.free()
+	await barrier("seen", -1, 20.0)
+
+
+func _client_off(i: int) -> void:
+	ok("c%d: из приветствия — рисунки в этой игре выключены" % i, not Net.patterns_on()
+			and Net.session.has("patterns") and not bool(Net.session["patterns"]))
+	ok("c%d: свой рисунок ушёл хосту в приветствии, но в списке игроков его нет" % i,
+			String(Net.local_profile.get("chest", "")) == String(ARTS[i])
+			and String(Net.peers[Net.my_id()].get("chest", "?")) == ""
+			and String(Net.peers[1].get("chest", "?")) == "")
+	ok("c%d: марионетка хоста на месте" % i, await wait_until(func() -> bool: return np().heroes.has(1), WAIT))
+	ok("c%d: свой герой и марионетка хоста — без рисунков" % i, _bare(player) and _bare(np().heroes.get(1) as Player))
+	ok("c%d: сказано словами, что рисунки выключены" % i, np().said_patterns_off,
+			"в ленте сейчас: %s" % str(note_has("рисунки")))
+	await barrier("seen", -1, 20.0)

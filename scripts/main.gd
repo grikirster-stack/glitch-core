@@ -559,6 +559,10 @@ func _net_boot() -> bool:
 		return true
 	_net = Net.parse_args(_args)
 	Net.apply_args(_net)
+	# Игра без меню (флаги --mp-host, --mp-join): рисунок из ателье для приветствия — из
+	# профиля. Из меню он уже пришёл вместе с ником и видом.
+	if not Net.local_profile.has("chest"):
+		Net.local_profile["chest"] = Atelier.encode(Atelier.read())
 	_net_session_args()
 	if _net.has("join_ip") and not Net.is_client():
 		Net.session_started.connect(_on_net_joined, CONNECT_ONE_SHOT)
@@ -638,6 +642,9 @@ func _net_start() -> void:
 		Net.upnp_wanted = Net.dedicated and not _net.has("no_upnp")
 	# Чат: флаг --chat=, иначе выделенному серверу — фразы и свой текст с фильтром (docs/chat.md).
 		Net.chat_mode = ChatRules.mode_for_host(_args, Net.dedicated, Profile.read_chat())
+		# Рисунки из ателье: флаг --patterns=off|on, иначе серверу — раздаёт, своей игре —
+		# настройка хозяина «Рисунки других котиков» (docs/adr/0010-atelier.md).
+		Net.patterns = Atelier.host_allows(_args, Net.dedicated or Atelier.read_show())
 		if Net.host(port, bind, seed_value, title, int(_net.get("max", Balance.MP_MAX_PLAYERS))) == OK:
 			print("СЕТЬ: хост %s:%d, сид %d%s" % [bind, port, seed_value, " — выделенный сервер" if Net.dedicated else ""])
 			Net.session["biome"] = World.biome
@@ -740,6 +747,8 @@ func _become_server() -> void:
 	print("СЕРВЕР: «%s» ждёт игроков на порту %d (мест %d)" % [String(Net.session.get("session_name", "")),
 			int(Net.session.get("port", Net.GAME_PORT)), Net.max_players - 1])
 	print("СЕРВЕР: чат — %s (флаг --chat=off|phrases|text, docs/chat.md)" % ChatRules.mode_label(NetChat.server_mode()))
+	print("СЕРВЕР: рисунки на котиках — %s (флаг --patterns=off|on, docs/adr/0010-atelier.md)" % (
+			"видны всем" if Net.patterns_on() else "выключены"))
 	print("СЕРВЕР: прокат — не больше %d на карте, срок %d мин (флаги --rentals=N и --rent-time=МИН, docs/ski.md)" % [
 			Game.rentals_max, Game.rent_minutes])
 

@@ -21,6 +21,9 @@ const GAME_SCENE: String = "res://scenes/main.tscn"
 var _out_dir: String = ""
 var _seed: int = 31337
 var _look: int = 0
+## Рисунок из ателье на грудке героя (--chest=<запись Atelier.encode>): по сети едет в
+## приветствии, в одиночной игре надевается при входе.
+var _chest: String = ""
 var _step: bool = false
 var _start_frame: int = 0
 var _deaths: int = 0
@@ -111,6 +114,8 @@ func _initialize() -> void:
 			_seed = int(a.trim_prefix("--seed="))
 		elif a.begins_with("--look="):
 			_look = int(a.trim_prefix("--look=")) & 0xffff
+		elif a.begins_with("--chest="):
+			_chest = a.trim_prefix("--chest=").strip_edges()
 		elif a.begins_with("--io="):
 			_out_dir = a.trim_prefix("--io=")
 		elif a == "--step":
@@ -185,7 +190,7 @@ func _boot() -> void:
 	if _role != "single":
 		(get_multiplayer() as SceneMultiplayer).peer_packet.connect(_on_film_packet)
 	var net: Node = root.get_node("Net")
-	net.set("local_profile", {"uid": 0, "nick": _nick, "look": _look})
+	net.set("local_profile", {"uid": 0, "nick": _nick, "look": _look, "chest": _chest})
 	if _role == "single":
 		net.set("session", {"mode": "single", "seed": _seed, "nick": _nick, "hardcore": false})
 		if _load_slot != "":
@@ -243,6 +248,10 @@ func _boot() -> void:
 	if scene != null:
 		player = scene.get("player")
 	_pick_player()
+	if _chest != "" and _role == "single" and is_instance_valid(player):
+		# Одиночная игра: рисунок из флага — на героя (в сети его надевает NetPlayers).
+		var atelier0: GDScript = load("res://scripts/core/atelier.gd")
+		player.call("set_chest", atelier0.decode(_chest))
 	# Меню держит мир на паузе — в игре время должно идти (как в kid_playtest).
 	Engine.time_scale = 1.0
 	_write_status()

@@ -974,6 +974,8 @@ class Runner extends Node:
 		var atelier: GDScript = load("res://scripts/core/atelier.gd")
 		var path: String = TestEnv.file(TMP_PROFILE)
 		DirAccess.remove_absolute(path)
+		# Меню кладёт профиль с рисунком в Net.local_profile: после секции возвращаем прежний.
+		var net_profile0: Dictionary = get_tree().root.get_node("Net").local_profile.duplicate()
 		var menu = load(MENU_SCENE).instantiate()
 		menu.set("profile_path", path)
 		menu.set("compact", 0)
@@ -1107,6 +1109,32 @@ class Runner extends Node:
 		_ok("«Готово» — главный экран; рисунок записан, прочие поля профиля целы", menu.current_screen == "main"
 				and int(atelier.read(path)[27]) == 6 and Profile.read_fish(path) == 5 and atelier.spools(path) == 2
 				and Profile.load_or_create(path).nick == menu.profile.nick)
+		# Сеть (этап А2): рисунок едет в приветствии вместе с ником и видом.
+		var net: Node = get_tree().root.get_node("Net")
+		var sent: String = String(net.local_profile.get("chest", "?"))
+		_ok("рисунок — в профиле для сети: та же запись, что в файле", sent == atelier.encode(atelier.read(path))
+				and sent.length() == int(atelier.CELLS) and int(net.local_profile.get("look", -1)) == int(menu.profile.look), sent)
+		# «Рисунки других котиков» — на экране «Вместе по сети»: настройка устройства.
+		menu.show_screen("together")
+		var pb: Button = menu.patterns_button
+		var tall_net: float = (menu.screens["together"] as Control).get_combined_minimum_size().y
+		_ok("«Вместе по сети»: кнопка «Рисунки других котиков: видны», страница помещается в 720",
+				pb != null and pb.is_visible_in_tree() and pb.text == "Рисунки других котиков: видны"
+				and atelier.read_show(path) and tall_net <= 700.0, "%s, %.0f px" % [pb.text if pb != null else "нет", tall_net])
+		pb.pressed.emit()
+		var mine: Array = menu._lobby_stitch({"peer": net.my_id(), "chest": sent})
+		var theirs: Array = menu._lobby_stitch({"peer": net.my_id() + 7, "chest": sent})
+		_ok("нажали — «скрыты»: в профиле записано, чужой котик в лобби без рисунка, свой — в рисунке",
+				pb.text == "Рисунки других котиков: скрыты" and not atelier.read_show(path) and not menu.show_patterns
+				and theirs.is_empty() and not mine.is_empty() and Profile.read_fish(path) == 5, pb.text)
+		_ok("игра, созданная с этого устройства, рисунки тогда не раздаёт; флаг --patterns=on важнее",
+				not atelier.host_allows(PackedStringArray(), atelier.read_show(path))
+				and atelier.host_allows(PackedStringArray(["--patterns=on"]), atelier.read_show(path)))
+		pb.pressed.emit()
+		_ok("ещё раз — снова «видны»: чужой котик в лобби в своём рисунке", pb.text == "Рисунки других котиков: видны"
+				and atelier.read_show(path) and menu._lobby_stitch({"peer": net.my_id() + 7, "chest": sent}) == mine
+				and menu._lobby_stitch({"peer": net.my_id() + 7, "chest": "мусор"}).is_empty())
+		menu.show_screen("main")
 		menu.queue_free()
 		# Телефон: кнопка «Свой рисунок» — на экране «Твой герой», «Готово» возвращает туда.
 		var phone = load(MENU_SCENE).instantiate()
@@ -1123,6 +1151,7 @@ class Runner extends Node:
 				on_hero and opened and phone.current_screen == "hero" and float(phone.menu_scale) >= 0.6,
 				"масштаб %.2f" % float(phone.menu_scale))
 		phone.queue_free()
+		get_tree().root.get_node("Net").local_profile = net_profile0
 		DirAccess.remove_absolute(path)
 
 	# --- «Мастерская» (ADR-011): экран с тремя слотами режима «креатив». Слоты — названные
