@@ -13,7 +13,9 @@ extends MachineBase
 ##     полу, по стене, прыжком на уступ, через дверь. Дороги нет — «дымовым шагом».
 ##   * Работники сами берут работу: у места нет дела — работник уходит на свободное место
 ##     хозяина, где дело есть (Workers.reassign); место, где дело заждалось, забирает
-##     работника у занятого. Сторож в этом не участвует: его работа — ночь.
+##     работника у занятого — когда тот отстоял вахту (WORKER_WATCH); срочное место (urgent:
+##     покупатель ждёт, а хозяин далеко) зовёт ближнего сразу (Workers.answer_call). Дорога
+##     до места в счёт. Сторож в этом не участвует: его работа — ночь.
 ## Считает хост. Снял своё место — работник переходит на свободное, а нет его — ждёт
 ## (Game.workers_waiting) и переезжает на следующее, которое поставишь.
 
@@ -64,6 +66,9 @@ var _idle_t: float = 0.0
 ## Хост: сколько секунд на свободном месте дело ждёт работника.
 var _want_t: float = 0.0
 var _want_tick: float = 0.0
+## Хост: сколько секунд работник стоит на этом месте — «вахта» (Balance.WORKER_WATCH). Дорога
+## сюда не в счёт.
+var _watch_t: float = 0.0
 ## Дорога текущей ходки (WorkerPath) в px от середины места и для какой цели она считана.
 var _path: PackedVector2Array = PackedVector2Array()
 var _path_len: float = 0.0
@@ -113,6 +118,18 @@ func joins_pool() -> bool:
 ## Сколько секунд дело на свободном месте ждёт работника (хост).
 func want_time() -> float:
 	return _want_t
+
+
+## Срочное ли тут дело: такое место зовёт ближнего работника сразу, не дожидаясь очереди и не
+## глядя на его вахту (Workers.answer_call). Срочно то, что ждать не может: покупатель у
+## прилавка (WorkSeller) — его терпение идёт. Спрашивают, только когда дело есть.
+func urgent() -> bool:
+	return false
+
+
+## Сколько секунд работник уже стоит на этом месте (хост).
+func watch_time() -> float:
+	return _watch_t
 
 
 ## Принимает ли место работников сейчас. Место продавца — только у открытого прилавка хозяина
@@ -195,6 +212,7 @@ func hire(hero, seed: int) -> void:
 	worker = posmod(seed, Workers.NAMES.size()) + 1
 	paid_day = Game.day_number + (1 if Game.is_night() and _sleeps_now() else 0)
 	_pet_t = 1.6
+	_watch_t = 0.0
 	_settle()
 	CatMob.puff(global_position)
 	_sound("cat_meow", -8.0, 1.2)
@@ -225,6 +243,7 @@ func _release() -> void:
 	_path_for = Vector2i(9999, 9999)
 	_idle_t = 0.0
 	_want_t = 0.0
+	_watch_t = 0.0
 	_go(St.EMPTY, Why.NONE)
 	queue_redraw()
 
@@ -236,6 +255,7 @@ func take_worker(name_i: int, paid: int, from: Vector2i) -> void:
 	paid_day = paid
 	_idle_t = 0.0
 	_want_t = 0.0
+	_watch_t = 0.0
 	var d: Vector2i = from - cell
 	trip_cells = Vector2i(clampi(d.x, -127, 127), clampi(d.y, -127, 127))
 	var cells: int = path_cells()
@@ -296,7 +316,9 @@ func _process(delta: float) -> void:
 		if _timer <= 0.0:
 			_settle()
 			_timer = 0.2
-	elif state == St.WORK:
+		return
+	_watch_t += delta
+	if state == St.WORK:
 		progress = clampf(1.0 - _timer / maxf(0.1, _trip), 0.0, 1.0)
 		if not _mid and progress >= 0.5:
 			_mid = true
@@ -305,15 +327,18 @@ func _process(delta: float) -> void:
 			_finish_trip()
 			_settle()
 			_idle_t = 0.0
-			# Ходка сделана: если на свободном месте дело заждалось — туда.
-			Workers.reassign(self, Balance.WORKER_FAIR_WAIT)
+			# Ходка сделана: зовёт срочное место — туда; вахта отстояна, а на свободном месте
+			# дело заждалось — туда.
+			Workers.after_trip(self)
 	elif _timer <= 0.0:
 		_timer = 1.0
 		_start_trip()
 		if state == St.IDLE and why != Why.NONE:
-			# Дела тут нет: подождал — и туда, где оно есть.
+			# Дела тут нет: срочное место зовёт сразу; иначе подождал — и туда, где дело есть.
 			_idle_t += 1.0
-			if _idle_t >= Balance.WORKER_SWITCH_WAIT and Workers.reassign(self, 0.0):
+			if Workers.answer_call(self):
+				_idle_t = 0.0
+			elif _idle_t >= Balance.WORKER_SWITCH_WAIT and Workers.reassign(self, 0.0):
 				_idle_t = 0.0
 		else:
 			_idle_t = 0.0

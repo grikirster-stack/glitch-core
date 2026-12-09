@@ -130,7 +130,7 @@ Wants=network-online.target
 [Service]
 User=glitch
 WorkingDirectory=/opt/glitch-core
-Environment=STOP_FILE=/home/glitch/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ/server_stop
+Environment=STOP_FILE=/home/glitch/.local/share/godot/app_userdata/Мур-Глитч/server_stop
 ExecStart=/usr/bin/stdbuf -oL -eL /opt/glitch-core/glitch-core.x86_64 --headless -- --server --seed=31337 --name=Мурград --max=8 --no-upnp
 # Остановка с сохранением: сервер видит файл, предупреждает игроков, пишет мир и выходит сам.
 ExecStop=/bin/sh -c 'touch "$STOP_FILE"; while kill -0 $MAINPID 2>/dev/null; do sleep 0.2; done'
@@ -185,7 +185,7 @@ docker run -d --name glitch --restart unless-stopped --memory 1g \
     -p 24642:24642/udp -v glitch-data:/home/glitch/.local/share/godot glitch-core
 
 # Остановить или перезапустить с сохранением (docker stop шлёт SIGTERM — мир не запишется):
-docker exec glitch sh -c 'touch "$HOME/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ/server_stop"'
+docker exec glitch sh -c 'touch "$HOME/.local/share/godot/app_userdata/Мур-Глитч/server_stop"'
 ```
 
 Том `glitch-data` хранит сохранения между перезапусками контейнера. Сервер работает от
@@ -313,11 +313,11 @@ docker exec glitch sh -c 'touch "$HOME/.local/share/godot/app_userdata/ГЛИТ�
 последний игрок и при остановке **файлом**. При запуске он печатает путь:
 
 ```
-СЕРВЕР: остановить с сохранением — создать или обновить файл /home/glitch/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ/server_stop
+СЕРВЕР: остановить с сохранением — создать или обновить файл /home/glitch/.local/share/godot/app_userdata/Мур-Глитч/server_stop
 ```
 
 ```sh
-touch /home/glitch/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ/server_stop
+touch /home/glitch/.local/share/godot/app_userdata/Мур-Глитч/server_stop
 ```
 
 Сервер замечает файл за секунду, пишет игрокам «Сервер перезапускается. Мир сохранён —
@@ -325,11 +325,7 @@ touch /home/glitch/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ/server_st
 Служба с `Restart=always` поднимает его заново — так выглядит и перезапуск, и обновление.
 Файл не стирается: его читают и процессы биомов вселенной (каждый сохраняет свой мир и
 выходит); новый процесс на старый файл не смотрит — только на тот, что изменён после
-его запуска. В Windows то же делает `echo stop > "%APPDATA%\Godot\app_userdata\ГЛИТЧ-КОРЕ\server_stop"`.
-
-Папка зовётся по прежнему имени игры. Когда проект переименовали в «Мур-Глитч», её оставили
-на месте (`config/custom_user_dir_name` в `project.godot`), чтобы миры и сохранения никуда
-не переезжали, а службы и скрипты не пришлось переписывать.
+его запуска. В Windows то же делает `echo stop > "%APPDATA%\Godot\app_userdata\Мур-Глитч\server_stop"`.
 
 `kill`, Ctrl+C, `docker stop` и `systemctl kill` мир не сохраняют: пропадёт всё с
 последнего сохранения.
@@ -342,10 +338,50 @@ touch /home/glitch/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ/server_st
 
 ```sh
 # crontab пользователя glitch: копия раз в час, хранить неделю
-0 * * * * tar -czf /var/backups/glitch/$(date +\%F-\%H).tgz -C /home/glitch/.local/share/godot/app_userdata ГЛИТЧ-КОРЕ && find /var/backups/glitch -mtime +7 -delete
+0 * * * * tar -czf /var/backups/glitch/$(date +\%F-\%H).tgz -C /home/glitch/.local/share/godot/app_userdata Мур-Глитч && find /var/backups/glitch -mtime +7 -delete
 ```
 
 Вернуть мир: остановить сервер файлом, распаковать копию на место, запустить.
+
+### Переезд папки данных
+
+Пока игра звалась по-другому, папка данных называлась `ГЛИТЧ-КОРЕ`. У игроков игра
+переносит её сама при первом запуске новой версии. **Сервер сам не переезжает**: на его
+папку смотрят служба, файл остановки, автообновление и резервные копии. Сервер,
+поставленный раньше, продолжает работать в прежней папке и говорит об этом при запуске:
+
+```
+ДАННЫЕ: остаёмся в прежней папке /home/glitch/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ — выделенный сервер сам папку не переносит.
+```
+
+В папке появляется файл `server_here.txt`. Пока он там (или там лежит `server_stop`), игра
+на той же учётной записи тоже работает с этой папкой и данные из-под сервера не уводит.
+Во всех командах этого документа для такого сервера вместо `Мур-Глитч` подставляйте
+`ГЛИТЧ-КОРЕ` — пока не переедете.
+
+Переехать можно в любой день. Сначала обновите скрипт автообновления, если он стоит
+(`install -Dm755 tools/server/autoupdate.py ~/.local/lib/glitch-core/autoupdate.py`): новый
+понимает обе папки, прежний после переезда не найдёт сохранение. Затем:
+
+```sh
+sudo systemctl stop glitch-core              # остановка с сохранением
+cd /home/glitch/.local/share/godot/app_userdata
+rm -r "Мур-Глитч/logs" && rmdir "Мур-Глитч"    # в новой папке только журналы; будь там что-то ещё — rmdir откажет
+mv "ГЛИТЧ-КОРЕ" "Мур-Глитч"
+rm "Мур-Глитч/server_here.txt"               # метка «сервер остаётся в прежней папке» больше не нужна
+```
+
+Поправьте путь в `STOP_FILE` службы, в задании резервных копий и в своих скриптах,
+выполните `sudo systemctl daemon-reload` и запустите службу. В журнале должны быть
+`СЕТЬ: загружено сохранение …` и путь к файлу остановки уже в новой папке.
+
+Том Docker из примера выше смонтирован в `…/share/godot` — обе папки лежат в нём, и
+переезд тот же (команды — внутри контейнера или на томе). Если же том смонтирован прямо
+в прежнюю папку, переименовывать нечего: смонтируйте его в новую —
+`-v glitch-data:/home/glitch/.local/share/godot/app_userdata/Мур-Глитч`.
+
+Вернуть старую версию игры после переезда — значит и папку переименовать обратно: старая
+сборка новую папку не видит.
 
 ### Обновление игры
 
@@ -383,7 +419,7 @@ touch /home/glitch/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ/server_st
 WorkingDirectory=%h/.local/opt/glitch-core/current
 Environment=LANG=C.UTF-8
 Environment=XDG_DATA_HOME=%h/.local/share/glitch-world
-Environment="STOP_FILE=%h/.local/share/glitch-world/godot/app_userdata/ГЛИТЧ-КОРЕ/server_stop"
+Environment="STOP_FILE=%h/.local/share/glitch-world/godot/app_userdata/Мур-Глитч/server_stop"
 ExecStart=/usr/bin/stdbuf -oL -eL %h/.local/opt/glitch-core/current/glitch-core.x86_64 --headless -- --server=24642 --name=Мурград --max=8 --no-upnp
 ExecStop=/bin/sh -c 'touch "$$STOP_FILE"; while kill -0 "$$MAINPID" 2>/dev/null; do sleep 0.2; done'
 TimeoutStopSec=30

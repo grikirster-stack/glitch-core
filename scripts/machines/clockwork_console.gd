@@ -1,0 +1,710 @@
+class_name ClockworkConsole
+extends MachineBase
+## Пульт заводного котика (ADR-008, docs/clockwork.md) — исполнитель с лентой команд.
+##
+## У пульта стоит заводной котик. Он выполняет ленту — по одной команде, по порядку, ровно
+## как записано. Не может — останавливается, показывает команду красным и говорит почему:
+## программа себя не чинит, её чинит автор.
+##
+## Этап 1 — команды «шаг», «кругом», «жди». Ленту (до Balance.CLOCKWORK_TAPE клеток) собирают
+## в окне пульта (E, ClockworkPanel); в мире она видна над пультом, выполняемая клетка — в
+## рамке. Команда занимает такт (Balance.CLOCKWORK_TICK, «медленно» — CLOCKWORK_TICK_SLOW).
+##
+## Котик стоит на полу и смотрит влево или вправо. «Свободно», «стена» и «обрыв» — те же
+## правила, по которым ходят работники (WorkerPath.passable, stands). Дальше
+## Balance.CLOCKWORK_LEASH клеток от пульта он не отходит. Пол из-под котика убрали — он
+## опускается на пол ниже, как упавшая вещь.
+##
+## «Пуск» читает ленту с первой клетки, а котик идёт оттуда, где стоит. «На место» возвращает
+## его к пульту. ПКМ по пульту — с какой стороны стоит котик и куда смотрит.
+##
+## Считает хост. Клиенту идёт хвост net_state: где котик, куда смотрит, что выполняет, почему
+## отказался и сама лента. Окно у клиента своё, команды — InvOp.NEURON (net_cmd).
+
+enum Cmd { NONE, STEP, TURN, WAIT }
+enum St { IDLE, RUN, DONE, FAIL }
+enum Why { NONE, WALL, CLIFF, LEASH }
+
+## Команды окна (InvOp.NEURON: act, arg).
+const ACT_INSERT: int = 1       ## arg: место << 4 | команда — вставить команду перед клеткой «место»
+const ACT_ERASE: int = 2        ## arg: клетка — убрать её, лента смыкается
+const ACT_CLEAR: int = 3        ## стереть ленту
+const ACT_RUN: int = 4          ## пуск: лента с первой клетки
+const ACT_STOP: int = 5         ## стоп: котик остаётся, где стоит
+const ACT_HOME: int = 6         ## на место: котик у пульта
+const ACT_SLOW: int = 7         ## arg: 1 — медленно, 0 — обычный такт
+
+const CMD_NAME: Array[String] = ["", "шаг", "кругом", "жди"]
+const WHY_TEXT: Array[String] = ["", "стена", "обрыв", "далеко от пульта"]
+## Команды, которые есть в палитре окна.
+const PALETTE: Array[int] = [Cmd.STEP, Cmd.TURN, Cmd.WAIT]
+
+## Значки команд 5×5: строка — пять бит слева направо. Лапка, две встречные стрелки, пауза.
+const GLYPHS: Array = [
+	[0, 0, 0, 0, 0],
+	[21, 0, 14, 31, 14],
+	[8, 31, 0, 31, 2],
+	[0, 27, 27, 27, 0],
+]
+## Заводной котик 12×12, смотрит вправо: рама, эмаль, блик, тень, глаз, нос, ключик, колёса.
+const CAT: Array[String] = [
+	"....o.....o.",
+	"...obo...obo",
+	"...obboooobo",
+	"...obhhhhbbo",
+	"k..obebbbebo",
+	"kk.obbbnbbbo",
+	"koooobbbbbo.",
+	".obhhbooooo.",
+	".obbbbbbbdo.",
+	".obbbbbbbdo.",
+	"..owwoowwo..",
+	"...ww..ww...",
+]
+## Ключик повернулся: вторая поза (строки 4–6), пока котик заведён.
+const CAT_KEY_TURN: Array[String] = ["...obebbbebo", "kkkobbbnbbbo", ".oooobbbbbo."]
+const C_INK: Color = Color("#FFE7A0")
+const C_NOSE: Color = Color("#F2B8A0")
+const C_FAIL: Color = Color("#B0392C")
+## Клетка ленты над пультом, px: значок 5×5 и поле в пиксель.
+const TAPE_CELL: float = 7.0
+## Сколько клеток ленты в ряду над пультом и в окне.
+const TAPE_ROW: int = 8
+## Котик едет из клетки в клетку столько секунд (рисунок); такт команды длиннее.
+const SLIDE_TIME: float = 0.3
+## Пауза между «пуск» и первой командой, с.
+const START_DELAY: float = 0.2
+## Глубже стольких клеток котик за один такт не опускается.
+const FALL_MAX: int = 24
+
+## Лента: Balance.CLOCKWORK_TAPE байт, команды подряд с начала, 0 — пусто. Младшие четыре
+## бита — команда, старшие — её число (этап 2: «повтори N»).
+var tape: PackedByteArray = PackedByteArray()
+var state: int = St.IDLE
+## Почему котик отказался (state = FAIL).
+var why: int = Why.NONE
+## Следующая команда ленты.
+var pc: int = 0
+## Клетка ленты, которую котик выполняет или на которой отказался (−1 — нет).
+var cur: int = -1
+## Котик стоит у пульта, как поставили: клетку и сторону даёт home().
+var at_home: bool = true
+## Клетка котика (смещение от пульта) и куда он смотрит — когда он не у пульта.
+var cat: Vector2i = Vector2i.ZERO
+var face: int = 1
+var slow: bool = false
+## Сколько команд выполнено с пуска и сколько раз жали «пуск» (проверки, съёмка, звук клиента).
+var steps: int = 0
+var runs: int = 0
+## До следующей команды, с.
+var _left: float = 0.0
+## Рисунок: откуда едет котик (px от пульта) и сколько проехал, 0…1.
+var _from: Vector2 = Vector2.ZERO
+var _slide: float = 1.0
+var _t: float = 0.0
+
+
+func _init() -> void:
+	kind = "Clockwork"
+	z_index = 3
+	can_turn = true
+	turn_steps = 2
+	tape.resize(Balance.CLOCKWORK_TAPE)
+
+
+# ------------------------------------------------------------------ ЛЕНТА
+## Сколько команд на ленте.
+func tape_len() -> int:
+	for i in tape.size():
+		if tape[i] == 0:
+			return i
+	return tape.size()
+
+
+## Команда в клетке i (Cmd.NONE — пусто).
+func cmd_at(i: int) -> int:
+	return int(tape[i]) & 0x0F if i >= 0 and i < tape.size() else Cmd.NONE
+
+
+## Лента словами: «шаг, шаг, кругом».
+func tape_text() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for i in tape_len():
+		out.append(CMD_NAME[cmd_at(i)])
+	return ", ".join(out)
+
+
+## Вставить команду перед клеткой at (at = длине ленты — в конец). false — лента полна
+## или такой команды нет. Правка останавливает программу.
+func insert_cmd(at: int, c: int) -> bool:
+	var n: int = tape_len()
+	if n >= tape.size() or not (c in PALETTE):
+		return false
+	var i: int = clampi(at, 0, n)
+	for k in range(n, i, -1):
+		tape[k] = tape[k - 1]
+	tape[i] = c
+	_edited()
+	return true
+
+
+## Убрать клетку at: лента смыкается. false — такой клетки нет.
+func erase_cmd(at: int) -> bool:
+	var n: int = tape_len()
+	if at < 0 or at >= n:
+		return false
+	for k in range(at, n - 1):
+		tape[k] = tape[k + 1]
+	tape[n - 1] = 0
+	_edited()
+	return true
+
+
+func clear_tape() -> void:
+	tape.fill(0)
+	_edited()
+
+
+## Записать ленту целиком (сценарии, съёмка): команды Cmd по порядку.
+func set_tape(cmds: Array) -> void:
+	tape.fill(0)
+	var n: int = 0
+	for c in cmds:
+		if n < tape.size() and int(c) in PALETTE:
+			tape[n] = int(c)
+			n += 1
+	_edited()
+
+
+## Ленту правили: программа останавливается, котик остаётся, где стоит.
+func _edited() -> void:
+	if state != St.IDLE:
+		state = St.IDLE
+	pc = 0
+	cur = -1
+	why = Why.NONE
+	_left = 0.0
+	queue_redraw()
+
+
+# ------------------------------------------------------------------ КОТИК
+## Куда котик смотрит у пульта: 1 — вправо, −1 — влево (ПКМ по пульту).
+func home_face() -> int:
+	return 1 if dir == 0 else -1
+
+
+## Где котик стоит у пульта (смещение от него): сбоку, а если там не встать — у самого пульта.
+func home() -> Vector2i:
+	var side: Vector2i = Vector2i(home_face(), 0)
+	return side if WorkerPath.stands(cell + side) else Vector2i.ZERO
+
+
+## Где котик сейчас (смещение от пульта) и куда смотрит.
+func where() -> Vector2i:
+	return home() if at_home else cat
+
+
+func facing() -> int:
+	return home_face() if at_home else face
+
+
+## Клетка мира, где стоит котик.
+func cat_cell() -> Vector2i:
+	return cell + where()
+
+
+## Почему котику не шагнуть в клетку мира to (Why.NONE — можно).
+func step_block(to: Vector2i) -> int:
+	if not WorkerPath.passable(to):
+		return Why.WALL
+	if not WorkerPath.stands(to):
+		return Why.CLIFF
+	if maxi(absi(to.x - cell.x), absi(to.y - cell.y)) > Balance.CLOCKWORK_LEASH:
+		return Why.LEASH
+	return Why.NONE
+
+
+func tick_time() -> float:
+	return Balance.CLOCKWORK_TICK_SLOW if slow else Balance.CLOCKWORK_TICK
+
+
+## Пуск: лента с первой клетки, котик — оттуда, где стоит. false — лента пуста.
+func run() -> bool:
+	if tape_len() == 0:
+		return false
+	_leave_home()
+	pc = 0
+	cur = -1
+	why = Why.NONE
+	steps = 0
+	runs = (runs + 1) & 0xFF
+	state = St.RUN
+	_left = START_DELAY
+	queue_redraw()
+	return true
+
+
+## Стоп: программа останавливается, котик остаётся, где стоит.
+func stop() -> void:
+	state = St.IDLE
+	pc = 0
+	cur = -1
+	why = Why.NONE
+	_left = 0.0
+	queue_redraw()
+
+
+## На место: котик возвращается к пульту, лента — на первую клетку.
+func go_home() -> void:
+	var was: Vector2 = _cat_px()
+	stop()
+	at_home = true
+	cat = Vector2i.ZERO
+	face = 1
+	_slide_from(was)
+
+
+## Котик больше не «как поставили»: его клетка и сторона теперь свои.
+func _leave_home() -> void:
+	if not at_home:
+		return
+	cat = home()
+	face = home_face()
+	at_home = false
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	_t += delta
+	if _slide < 1.0:
+		_slide = minf(1.0, _slide + delta / SLIDE_TIME)
+		queue_redraw()
+	if state != St.RUN or not Net.is_authority():
+		return
+	_left -= delta
+	if _left <= 0.0:
+		_advance()
+
+
+## Такт: следующая команда ленты. После последней котик стоит ещё такт — и «готово».
+func _advance() -> void:
+	_fall()
+	if pc >= tape_len():
+		state = St.DONE
+		cur = -1
+		_left = 0.0
+		queue_redraw()
+		return
+	cur = pc
+	match cmd_at(pc):
+		Cmd.STEP:
+			var to: Vector2i = cat + Vector2i(face, 0)
+			var block: int = step_block(cell + to)
+			if block != Why.NONE:
+				_refuse(block)
+				return
+			_move(to)
+		Cmd.TURN:
+			face = -face
+	_tick_sound(cmd_at(pc))
+	pc += 1
+	steps = (steps + 1) & 0xFF
+	_left += tick_time()
+	queue_redraw()
+
+
+## Отказ: команда не выполнена, программа стоит, клетка ленты — красная.
+func _refuse(reason: int) -> void:
+	state = St.FAIL
+	why = reason
+	_left = 0.0
+	anim = 1.0
+	_fail_sound()
+	queue_redraw()
+
+
+## Пол из-под котика убрали: он опускается на пол ниже.
+func _fall() -> void:
+	var c: Vector2i = cell + cat
+	var n: int = 0
+	while n < FALL_MAX and WorkerPath.passable(c) and not WorkerPath.stands(c) \
+			and WorkerPath.passable(c + Vector2i(0, 1)):
+		c.y += 1
+		n += 1
+	if n > 0:
+		_move(c - cell)
+
+
+func _move(to: Vector2i) -> void:
+	var was: Vector2 = _cat_px()
+	cat = to
+	_slide_from(was)
+
+
+func _slide_from(was: Vector2) -> void:
+	_from = was
+	_slide = 0.0
+	queue_redraw()
+
+
+func _tick_sound(c: int) -> void:
+	if not is_inside_tree():
+		return
+	if c == Cmd.STEP:
+		Sfx.play_at("place", global_position + Vector2(where()) * float(World.TILE), -20.0, 1.7)
+	elif c == Cmd.TURN:
+		Sfx.play_at("place", global_position + Vector2(where()) * float(World.TILE), -20.0, 1.3)
+
+
+func _fail_sound() -> void:
+	if not is_inside_tree():
+		return
+	Sfx.play_at("power", global_position + Vector2(where()) * float(World.TILE), -12.0, 0.6)
+
+
+## ПКМ: котик встаёт с другой стороны пульта — и сразу на место.
+func _on_turned() -> void:
+	super()
+	go_home()
+
+
+func interact(_p) -> void:
+	pass
+
+
+# ------------------------------------------------------------------ ОКНО И СЕТЬ
+## Команда окна у хоста (своё окно и InvOp.NEURON героя клиента). Ответ — строка для окна.
+func net_cmd(_p, act: int, arg: int) -> String:
+	match act:
+		ACT_INSERT:
+			if not insert_cmd((arg >> 4) & 15, arg & 15):
+				return "Лента полна: на ней %d команд." % tape.size() if tape_len() >= tape.size() else ""
+		ACT_ERASE:
+			erase_cmd(arg & 15)
+		ACT_CLEAR:
+			clear_tape()
+		ACT_RUN:
+			if not run():
+				return "Лента пуста: сначала собери команды."
+		ACT_STOP:
+			stop()
+		ACT_HOME:
+			go_home()
+		ACT_SLOW:
+			slow = arg != 0
+			queue_redraw()
+	return ""
+
+
+## Команда из окна: хост и одиночная — сразу, клиент — хосту (InvOp.NEURON). cb(текст).
+func command(p, act: int, arg: int, cb: Callable = Callable()) -> void:
+	if Net.is_authority():
+		var said: String = net_cmd(p, act, arg)
+		if cb.is_valid():
+			cb.call(said)
+		return
+	InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(cell), "act": act, "arg": arg},
+			func(_ok: bool, reason: String) -> void:
+				if cb.is_valid():
+					cb.call(reason))
+
+
+## Аргумент ACT_INSERT.
+static func insert_arg(at: int, c: int) -> int:
+	return ((at & 15) << 4) | (c & 15)
+
+
+## Что с программой — одной строкой (окно и плашка).
+func status_text() -> String:
+	var n: int = tape_len()
+	match state:
+		St.RUN:
+			return "идёт: команда %d из %d" % [mini(cur + 1, n) if cur >= 0 else 1, n]
+		St.DONE:
+			return "готово: команд выполнено — %d" % n
+		St.FAIL:
+			return "не могу: %s (команда %d — «%s»)" % [WHY_TEXT[why], cur + 1, CMD_NAME[cmd_at(cur)]]
+	if n == 0:
+		return "лента пуста"
+	return "команд на ленте — %d" % n
+
+
+func logic_hint() -> String:
+	match state:
+		St.RUN:
+			return "Пульт: %s · [E] — лента" % status_text()
+		St.FAIL:
+			return "Пульт: не могу — %s · [E] — лента" % WHY_TEXT[why]
+		St.DONE:
+			return "Пульт: готово · [E] — лента"
+	if tape_len() == 0:
+		return "Пульт: лента пуста · [E] — собрать"
+	return "Пульт: %s · [E] — лента и пуск" % status_text()
+
+
+# ------------------------------------------------------------------ ВИД
+func has_time_animation() -> bool:
+	return state == St.RUN
+
+
+## Где ноги котика сейчас (px от середины пульта): середина нижней кромки его клетки.
+func _cat_stand() -> Vector2:
+	var w: Vector2i = where()
+	return Vector2(float(w.x * World.TILE), float(w.y * World.TILE) + 8.0)
+
+
+## То же с ездой между клетками.
+func _cat_px() -> Vector2:
+	var to: Vector2 = _cat_stand()
+	if _slide >= 1.0:
+		return to
+	return _from.lerp(to, Motion.settle(_slide) if _slide_soft() else _slide).round()
+
+
+## Шаг на клетку — ровно, возврат к пульту и падение — с мягкой посадкой.
+func _slide_soft() -> bool:
+	return _from.distance_to(_cat_stand()) > float(World.TILE) * 1.5
+
+
+func _draw() -> void:
+	if has_meta("icon"):
+		_draw_icon()
+		return
+	_draw_post()
+	_draw_tape()
+	_draw_cat(_cat_px(), facing(), state == St.RUN)
+	if state == St.FAIL and PixelCanvas.can_draw():
+		Workers.draw_note(self, refusal_at(), refusal_text())
+
+
+## Что котик говорит, когда отказался.
+func refusal_text() -> String:
+	return "Не могу: %s" % WHY_TEXT[why]
+
+
+## Где встаёт его облачко (px от середины пульта; середина нижней кромки букв): над головой
+## котика, а у самого пульта, где оно легло бы на ленту, — над лентой.
+func refusal_at() -> Vector2:
+	var at: Vector2 = _cat_px() + Vector2(0.0, -16.0)
+	var strip: Rect2 = tape_rect()
+	if strip.size.x <= 0.0:
+		return at
+	var box: Rect2 = Workers.label_box(at, refusal_text(), "")
+	if box.intersects(strip.grow(1.0)):
+		at.y -= box.end.y - strip.position.y + 1.0
+	return at
+
+
+## Место ленты над пультом (px от его середины); пустая лента — пустая рамка.
+func tape_rect() -> Rect2:
+	var n: int = tape_len()
+	if n == 0:
+		return Rect2()
+	var s: float = TAPE_CELL * _tape_scale()
+	var rows: int = (n + TAPE_ROW - 1) / TAPE_ROW
+	var w: float = float(mini(n, TAPE_ROW)) * s
+	return Rect2(-w * 0.5, -12.0 - float(rows) * s, w, float(rows) * s)
+
+
+## На телефоне значки ленты вдвое крупнее.
+func _tape_scale() -> float:
+	return 2.0 if UI.touch_on else 1.0
+
+
+## Столбик пульта: экран с огоньком состояния, щель ленты и ключик на боку.
+func _draw_post() -> void:
+	_draw_body(Rect2(-5.0, -8.0, 10.0, 16.0), true, false)
+	draw_rect(Rect2(-3.0, -6.0, 6.0, 5.0), C_SCREEN)
+	var lamp: Color = C_FRAME
+	match state:
+		St.RUN:
+			lamp = C_BIO
+		St.DONE:
+			lamp = C_HAZARD
+		St.FAIL:
+			lamp = C_LAMP_OFF
+	draw_rect(Rect2(-1.0, -5.0, 2.0, 3.0), lamp)
+	draw_rect(Rect2(-3.0, 1.0, 6.0, 2.0), C_FRAME)
+	draw_rect(Rect2(-2.0, 2.0, 4.0, 1.0), C_INK)
+	draw_rect(Rect2(-3.0, 5.0, 6.0, 1.0), C_METAL_D)
+	# Ключик — с той стороны, где котика нет.
+	var kx: float = -7.0 if home_face() > 0 else 5.0
+	if state == St.RUN and fmod(_t, 0.4) < 0.2:
+		draw_rect(Rect2(kx, -1.0, 2.0, 2.0), C_HAZARD)
+	else:
+		draw_rect(Rect2(kx, -2.0, 2.0, 4.0), C_HAZARD)
+
+
+## Лента над пультом: значки в ряд (длинная — в два ряда), выполняемая клетка — в рамке,
+## клетка отказа — красная. На телефоне значки вдвое крупнее.
+func _draw_tape() -> void:
+	var n: int = tape_len()
+	if n == 0:
+		return
+	var k: float = _tape_scale()
+	var s: float = TAPE_CELL * k
+	var rows: int = (n + TAPE_ROW - 1) / TAPE_ROW
+	for i in n:
+		var row: int = i / TAPE_ROW
+		var in_row: int = mini(TAPE_ROW, n - row * TAPE_ROW)
+		var x: float = -float(in_row) * s * 0.5 + float(i % TAPE_ROW) * s
+		var y: float = -8.0 - 4.0 - float(rows - row) * s
+		var r: Rect2 = Rect2(x, y, s, s)
+		var failed: bool = state == St.FAIL and i == cur
+		draw_rect(r, C_FAIL if failed else C_SCREEN)
+		draw_glyph(self, cmd_at(i), r.position + Vector2(k, k), k, Color.WHITE if failed else C_INK)
+		if state == St.RUN and i == cur:
+			draw_rect(r, C_HAZARD, false, k)
+
+
+## Значок команды c: левый верхний угол at, пиксель значка — квадрат со стороной px.
+static func draw_glyph(canvas: CanvasItem, c: int, at: Vector2, px: float, col: Color) -> void:
+	if c <= 0 or c >= GLYPHS.size():
+		return
+	var rows: Array = GLYPHS[c]
+	for y in 5:
+		for x in 5:
+			if (int(rows[y]) >> (4 - x)) & 1:
+				canvas.draw_rect(Rect2(at.x + float(x) * px, at.y + float(y) * px, px, px), col)
+
+
+## Заводной котик: feet — середина нижней кромки, to — куда смотрит, wound — заведён (ключик
+## крутится, котик покачивается).
+func _draw_cat(feet: Vector2, to: int, wound: bool) -> void:
+	var bob: float = 1.0 if wound and fmod(_t, 0.25) < 0.125 else 0.0
+	var turn: bool = wound and fmod(_t, 0.4) < 0.2
+	var w: int = CAT[0].length()
+	var top: Vector2 = Vector2(feet.x - float(w) * 0.5, feet.y - float(CAT.size()) - bob)
+	for y in CAT.size():
+		var line: String = CAT_KEY_TURN[y - 4] if turn and y >= 4 and y <= 6 else CAT[y]
+		for x in w:
+			var col: Color = _cat_color(line[x])
+			if col.a <= 0.0:
+				continue
+			var px: float = float(x) if to > 0 else float(w - 1 - x)
+			draw_rect(Rect2(top.x + px, top.y + float(y), 1.0, 1.0), col)
+
+
+static func _cat_color(ch: String) -> Color:
+	match ch:
+		"o":
+			return C_FRAME
+		"b":
+			return C_METAL
+		"h":
+			return C_METAL_HI
+		"d":
+			return C_METAL_D
+		"e", "w":
+			return C_SCREEN
+		"n":
+			return C_NOSE
+		"k":
+			return C_HAZARD
+	return Color(0, 0, 0, 0)
+
+
+## Значок предмета: столбик пульта и котик рядом, оба в одной клетке.
+func _draw_icon() -> void:
+	_draw_body(Rect2(-8.0, -8.0, 6.0, 16.0), true, false)
+	draw_rect(Rect2(-7.0, -6.0, 4.0, 4.0), C_SCREEN)
+	draw_rect(Rect2(-6.0, -5.0, 2.0, 2.0), C_BIO)
+	draw_rect(Rect2(-7.0, 1.0, 4.0, 1.0), C_INK)
+	_draw_cat(Vector2(3.0, 8.0), 1, false)
+
+
+# ------------------------------------------------------------------ СОХРАНЕНИЕ И СЕТЬ
+func save_state() -> Dictionary:
+	var d: Dictionary = super()
+	d["tape"] = Array(tape.slice(0, tape_len()))
+	d["run"] = state
+	d["why"] = why
+	d["pc"] = pc
+	d["cur"] = cur
+	d["at_home"] = at_home
+	d["cat"] = cat
+	d["face"] = face
+	d["slow"] = slow
+	d["steps"] = steps
+	d["left"] = _left
+	return d
+
+
+## Файл без этих ключей — пульт с пустой лентой, котик на месте.
+func load_state(d: Dictionary) -> void:
+	super(d)
+	tape.fill(0)
+	var saved = d.get("tape", [])
+	if saved is Array:
+		var n: int = 0
+		for c in saved:
+			if n < tape.size() and (int(c) & 0x0F) in PALETTE:
+				tape[n] = int(c) & 0xFF
+				n += 1
+	var n_cmds: int = tape_len()
+	state = clampi(int(d.get("run", St.IDLE)), St.IDLE, St.FAIL)
+	why = clampi(int(d.get("why", Why.NONE)), Why.NONE, Why.LEASH)
+	pc = clampi(int(d.get("pc", 0)), 0, n_cmds)
+	cur = clampi(int(d.get("cur", -1)), -1, n_cmds - 1)
+	at_home = bool(d.get("at_home", true))
+	var c = d.get("cat", Vector2i.ZERO)
+	cat = c if c is Vector2i else Vector2i.ZERO
+	face = -1 if int(d.get("face", 1)) < 0 else 1
+	slow = bool(d.get("slow", false))
+	steps = int(d.get("steps", 0)) & 0xFF
+	_left = clampf(float(d.get("left", 0.0)), 0.0, Balance.CLOCKWORK_TICK_SLOW)
+	_slide = 1.0
+	queue_redraw()
+
+
+const NET_TAIL: int = 6
+
+## Хвост: смещение котика dx, dy (+128) · флаги (бит 0 — смотрит влево, биты 1–2 — состояние,
+## 3–5 — причина отказа, 6 — медленно, 7 — у пульта) · клетка ленты + 1 · счётчик команд ·
+## счётчик пусков · лента (Balance.CLOCKWORK_TAPE байт).
+func net_state() -> PackedByteArray:
+	var b: PackedByteArray = super()
+	var w: Vector2i = where()
+	b.append(clampi(w.x, -127, 127) + 128)
+	b.append(clampi(w.y, -127, 127) + 128)
+	b.append((1 if facing() < 0 else 0) | ((state & 3) << 1) | ((why & 7) << 3)
+			| ((1 if slow else 0) << 6) | ((1 if at_home else 0) << 7))
+	b.append((cur + 1) & 0xFF)
+	b.append(steps & 0xFF)
+	b.append(runs & 0xFF)
+	b.append_array(tape)
+	return b
+
+
+func apply_net_state(b: PackedByteArray) -> int:
+	var o: int = super(b)
+	var n: int = tape.size()
+	if o < 0 or b.size() < o + NET_TAIL + n:
+		return -1
+	var was: Vector2 = _cat_px()
+	var stood: Vector2 = _cat_stand()
+	var flags: int = int(b[o + 2])
+	at_home = (flags & 0x80) != 0
+	cat = Vector2i(int(b[o]) - 128, int(b[o + 1]) - 128)
+	face = -1 if (flags & 1) != 0 else 1
+	var st: int = (flags >> 1) & 3
+	why = (flags >> 3) & 7
+	slow = (flags & 0x40) != 0
+	cur = int(b[o + 3]) - 1
+	var st_steps: int = int(b[o + 4])
+	var failed: bool = st == St.FAIL and state != St.FAIL
+	var stepped: bool = st_steps != steps and st == St.RUN
+	state = st
+	steps = st_steps
+	runs = int(b[o + 5])
+	for i in n:
+		tape[i] = b[o + NET_TAIL + i]
+	if _cat_stand() != stood:
+		_slide_from(was)
+	if failed:
+		anim = 1.0
+		_fail_sound()
+	elif stepped and cur >= 0:
+		_tick_sound(cmd_at(cur))
+	queue_redraw()
+	return o + NET_TAIL + n

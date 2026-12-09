@@ -869,7 +869,7 @@ func _t_panels() -> void:
 		# не меньше ×1,45 на 16:9 и ×1,7 на вытянутом экране.
 		grew = grew and (place.y > place.x or f_inv >= (1.7 if place.x > place.y * 2.0 else 1.45))
 	UI.set_ui_scale(s0, false)
-	_ok("окна (рюкзак, журнал, схемы, склад, нейрон) при каждом коэффициенте занимают место под окно целиком и не вылезают; пауза влезает",
+	_ok("окна (рюкзак, журнал, схемы, склад, нейрон, пульт) при каждом коэффициенте занимают место под окно целиком и не вылезают; пауза влезает",
 			bad.is_empty(), "\n       ".join(bad.slice(0, 6)))
 	_ok("рюкзак при 250 % на холстах телефона — не больше коэффициента интерфейса и в экране целиком", fits)
 	_ok("рюкзак на телефоне лёжа крупнее прежних ×1,30: не меньше ×1,45 на 16:9 и ×1,7 на вытянутом экране", grew)
@@ -886,6 +886,8 @@ func _windows() -> Array:
 		["тетрадь схем", UI.schemes, SchemeBook.min_size(place, touch), SchemeBook.MAX_TALL if tall else SchemeBook.MAX_COLS],
 		["склад", UI.storage, StoragePanel.min_size(place, touch), StoragePanel.MAX_TALL if tall else StoragePanel.MAX_COLS],
 		["нейрон", UI.neuron, NeuronPanel.min_size(place, touch), NeuronPanel.MAX_TALL if tall else NeuronPanel.MAX_COLS],
+		["пульт", UI.clockwork, ClockworkPanel.min_size(place, touch),
+				ClockworkPanel.MAX_TALL if tall else ClockworkPanel.MAX_COLS],
 	]
 
 # --------------------------------------------------------------------------- шрифты

@@ -9,7 +9,7 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"RainbowCore", "SporeBed", "Press", "Storage", "CatBed", "Ember", "ColorGlass", "Shutter", "Lever", "Button",
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
-		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter"]
+		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter", "Lumber", "Clockwork"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
@@ -44,6 +44,21 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 			for d in Balance.COUNTER_BASES.size():
 				m.dir = d
 				m.set("value", int(Balance.COUNTER_BASES[d]) - 1)
+				out.append(m.logic_hint())
+		"Clockwork":
+			# Полная лента: идёт последняя команда, готово и отказ с самой длинной причиной.
+			var full: Array = []
+			for i in Balance.CLOCKWORK_TAPE:
+				full.append(ClockworkConsole.Cmd.STEP)
+			m.call("set_tape", full)
+			out.append(m.logic_hint())
+			m.set("cur", Balance.CLOCKWORK_TAPE - 1)
+			for st in [ClockworkConsole.St.RUN, ClockworkConsole.St.DONE]:
+				m.set("state", st)
+				out.append(m.logic_hint())
+			m.set("state", ClockworkConsole.St.FAIL)
+			for why in range(1, ClockworkConsole.WHY_TEXT.size()):
+				m.set("why", why)
 				out.append(m.logic_hint())
 		"Neuron":
 			for on in [false, true]:
