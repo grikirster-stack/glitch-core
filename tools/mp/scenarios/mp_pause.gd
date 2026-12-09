@@ -7,7 +7,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    в меню»; у хоста прокси клиента получает бит окна (net_window_open) — существующий
 ##    пакет ввода, схема та же; мир хоста идёт (Game.game_time растёт);
 ##  * хост жмёт ESC: дерево не на паузе, мир идёт; «Сохранить» доступна (F5 хоста),
-##    выход — «Сохранить и выйти в меню», подсказка «закончит игру для всех»;
+##    выход — «Сохранить и выйти в меню», подсказка «закончит игру для всех»; «Сохранить»
+##    пишет сохранение этой сетевой игры, а не слот одиночной (#749);
 ##  * ESC закрывает паузу у обоих, бит окна у прокси снят.
 
 const WAIT: float = 6.0
@@ -37,6 +38,18 @@ func run_host() -> void:
 	var t1: float = Game.game_time
 	await wait(0.5)
 	ok("хост: в своей паузе мир идёт", Game.game_time > t1 + 0.2, "%.2f → %.2f" % [t1, Game.game_time])
+	# «Сохранить» хоста (то же, что его F5) — в сохранение этой сетевой игры: туда же пишет
+	# рассвет, и при нём лежат её миры биомов. Раньше запись ложилась в слот одиночной —
+	# поверх безымянного мира хозяина (#749).
+	var net_slot: String = Save.net_auto_slot(String(Net.session.get("session_name", "")))
+	Save.remove(net_slot)
+	Save.remove(Save.DEFAULT_SLOT)
+	pm.save_button.pressed.emit()
+	ok("хост: «Сохранить» пишет сохранение сетевой игры, слот одиночной не тронут", Save.run_slot() == net_slot
+			and Save.exists(net_slot) and not Save.exists(Save.DEFAULT_SLOT)
+			and bool(Save.slot_info(net_slot)["net"]) and pm.status_label.text.contains("сохранён"),
+			"%s | %s" % [net_slot, pm.status_label.text])
+	Save.remove(net_slot)
 	await press(KEY_ESCAPE)
 	ok("хост: ESC закрыл паузу", not pm.visible and not UI.blocking())
 	await barrier("host_done")

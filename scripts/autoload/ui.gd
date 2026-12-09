@@ -373,10 +373,27 @@ func _on_dawn_save(day: int) -> void:
 	# Смена уже отмечена: повторный day_started в ту же смену (перемотка смерти
 	# дописывает её, не шлёт сигнал второй раз) файл не перепишет.
 	_dawn_saved_day = day
-	if not Save.save_game():
+	var written: PackedByteArray = Save.write_game()
+	if written.is_empty():
 		_dawn_saved_day = -1
 		return
+	# Рассвет остаётся и отдельной записью истории мира: к нему можно вернуться из меню
+	# («Загрузить» → «Автосохранения»), когда следующая запись уже легла поверх.
+	SaveHistory.keep_dawn(Save.slot, day, written)
 	Game.notify(DAWN_SAVED, DAWN_SAVED_COLOR)
+	_tell_kept()
+
+
+## Запись новой игры впервые легла в основной слот, и мир, который там лежал, переехал в
+## названный (Save.keep_previous): сказать, где он теперь. Строка — не длиннее HUD.NOTE_LONG.
+const KEPT_NOTE: String = "Прежний мир цел: «%s» в меню «Загрузить»."
+
+
+func _tell_kept() -> void:
+	if Save.kept_title == "":
+		return
+	Game.notify(KEPT_NOTE % Save.kept_title, Color(0.75, 0.9, 1.0))
+	Save.kept_title = ""
 
 
 ## true — этот рассвет надо записать. Пустая причина save_blocker — можно.
@@ -492,10 +509,13 @@ func quick_save() -> bool:
 	if why != "":
 		Game.notify("Сохранить нельзя: %s." % why, Color(1.0, 0.6, 0.4))
 		return false
-	if not Save.save_game():
+	# Хост сетевой игры пишет в её сохранение (там же рассвет и её миры биомов), а не в
+	# слот одиночной: раньше его F5 ложилась поверх безымянного одиночного мира.
+	if not Save.save_game(Save.run_slot()):
 		Game.notify("Ошибка сохранения: %s" % Save.last_error, Color(1.0, 0.4, 0.4))
 		return false
-	Game.notify("Забег сохранён (F9 — загрузить).", Color(0.6, 1.0, 0.75))
+	Game.notify("Мир сохранён." if Net.is_online() else "Забег сохранён (F9 — загрузить).", Color(0.6, 1.0, 0.75))
+	_tell_kept()
 	run_saved.emit()
 	return true
 

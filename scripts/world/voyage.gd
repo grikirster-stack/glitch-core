@@ -979,11 +979,9 @@ func park_slot(b: String) -> String:
 	return "%s@%s" % [main_slot(), b]
 
 
-## Основной слот текущей игры: F5 в одиночной, автосохранение в сети.
+## Основной слот текущей игры: F5 в одиночной, сохранение сетевой игры у хоста.
 func main_slot() -> String:
-	if Net.is_host():
-		return Save.net_auto_slot(String(Net.session.get("session_name", "")))
-	return Save.slot
+	return Save.run_slot()
 
 
 ## Перелёт в биом to (хост и одиночная): прежний мир — в его слот, новый — из слота
