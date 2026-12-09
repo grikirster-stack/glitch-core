@@ -1,0 +1,61 @@
+{
+ "format": "glitch-world/1",
+ "id": "home_yard",
+ "title": "Двор у Большого дерева",
+ "author": "Мур-Глитч",
+ "description": "Макет новой середины карты: Большое дерево с домиком, батуты и фонарики. Стоит слева от лагеря.",
+ "lore": {"intro": [
+  "Это макет: каким может стать место старта — двор у Большого дерева.",
+  "Иди налево от лагеря: дерево видно издалека.",
+  "По стволу котик лезет на когтях: подойди к стволу и держи прыжок.",
+  "У корней — батут: прыгни на него и держи прыжок."
+ ]},
+ "world": {"biome": "meadow", "plants": {"kinds": ["apple", "sakura", "bush"], "density": 1.3}},
+ "rules": {"starter_extra": [["FIREWORK", 6], ["APPLE", 4]]},
+ "blocks": [
+  {"key": "bark", "name": "Кора Большого дерева", "colors": ["#7A4E36", "#553422", "#9C6A48"], "pattern": "planks", "hard": 3.0},
+  {"key": "leaf", "name": "Листва", "colors": ["#4FB89A", "#2F7F72", "#FFD1E8"], "pattern": "dots", "hard": 0.3, "solid": false},
+  {"key": "leaf_dark", "name": "Тенистая листва", "colors": ["#3A9C86", "#256B62", "#8FE0C0"], "pattern": "dots", "hard": 0.3, "solid": false},
+  {"key": "plank", "name": "Настил", "colors": ["#E0B07A", "#A8743E", "#F6D9A8"], "pattern": "planks", "hard": 1.2},
+  {"key": "wall", "name": "Стенка домика", "colors": ["#F3DDB5", "#CDAE80", "#FFF1D6"], "pattern": "planks", "hard": 0.6, "solid": false},
+  {"key": "lantern", "name": "Фонарик", "colors": ["#FFC857", "#B86A1E", "#FFF3C4"], "pattern": "glow", "hard": 0.4, "light": 0.9, "solid": false},
+  {"key": "roof", "name": "Черепица", "colors": ["#E0605A", "#9E2E2B", "#F59A8C"], "pattern": "tiles", "hard": 1.2},
+  {"key": "hollow", "name": "Дупло", "colors": ["#4A2F22", "#33201A", "#5E3B2A"], "pattern": "plain", "hard": 3.0, "solid": false}
+ ],
+ "structures": [
+  {
+   "name": "Большое дерево", "x": -44, "place": "ground",
+   "legend": {"T": "custom:bark", "L": "custom:leaf", "l": "custom:leaf_dark", "p": "custom:plank", "w": "custom:wall", "o": "custom:lantern", "R": "custom:roof", "H": "custom:hollow", "N": "TREE", "U": "RUBBER", "G": "GLASS", "~": "WATER", "C": "chest", "Q": "MUSH_CAP"},
+   "chest": [["APPLE", 6], ["FIREWORK", 6], ["SEED_APPLE", 2], ["LAMP", 4]],
+   "rows": [
+    "                                                ",
+    "                  LLLLLLLLLLLLLL                ",
+    "               LLLLLLLLLLLLLLLLLL               ",
+    "            LLLLLLLLLLLLLLLLLLLLLLLL            ",
+    "           LLLLLLLLLLLLLLLLLLLLLLLLLL           ",
+    "          LLLLLLLoLLLLLLLLLLLLoLLLLLLL          ",
+    "         LLLLLLLLLLLLLLLLLLLLLLLLLLLLLL         ",
+    "        LLLLolLLLLLLLLLLlLLLLLLLLLLlLLLL        ",
+    "        LLlLLllLLLLLLlLollLLLLLLllLolLLL        ",
+    "        LlllLRRRLLlLlllLLlLLLlllllLLlLLL        ",
+    "        lllRRRRRRRlll......lllllllLLllll        ",
+    "        olRRRRRRRRRll......lllllLlllllll        ",
+    "          lpwwwowplll.TTTT.llollllllll          ",
+    "         o Gwwwwww....TTTT.lllllllllol          ",
+    "         N pwCwwww....TTTT.lllllllll            ",
+    "         pppppppppppp.TTTT......ol              ",
+    "                 llll.TTTT......N               ",
+    "                     .TTTTppppppp               ",
+    "              o      .TTTT                      ",
+    "              N      .TTTT                      ",
+    "              ppppppp.TTTT                      ",
+    "                     .TTTT                      ",
+    "                     .TTTT                      ",
+    "                     .TTTT                      ",
+    "  o       ppp        .THHT                   o  ",
+    "  N        N         .HHHH        UUUU       N  ",
+    "  N  QQQ   N     C   UHHHH       pUUUUp p~~p N  "
+   ]
+  }
+ ]
+}
