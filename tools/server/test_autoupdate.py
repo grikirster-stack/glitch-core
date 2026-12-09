@@ -67,6 +67,22 @@ class WorldTests(unittest.TestCase):
             updater.deploy(Path("install"), [running], Path("releases/v1.0.0"), Path("transaction"))
             ctl.assert_not_called()
 
+    def test_data_home_follows_the_server_rule(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            world = updater.World("world.service", data, "slot")
+            new, old = (data / "godot/app_userdata" / name for name in updater.DATA_DIRS)
+            # Новая установка: прежней папки нет.
+            self.assertEqual(world.save, new / "save_slot.sav")
+            # Сервер, поставленный до переименования, остаётся в прежней папке —
+            # даже когда движок уже завёл рядом новую (в ней только журналы).
+            old.mkdir(parents=True)
+            (new / "logs").mkdir(parents=True)
+            self.assertEqual(world.save, old / "save_slot.sav")
+            # Отметка переезда в новой папке: в прежнюю больше не смотрим.
+            (new / updater.MOVED_MARK).write_text("[moved]\n")
+            self.assertEqual(world.save, new / "save_slot.sav")
+
     def test_worlds_cannot_share_data(self):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory)

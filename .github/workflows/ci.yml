@@ -88,6 +88,14 @@ jobs:
           python3 -B tools/llm_smoke.py
           python3 -B tools/llm_smoke.py --coop
 
+      # Переезд папки данных (scripts/core/data_move.gd): игра и выделенный сервер без
+      # --test, в песочнице вместо папки данных системы. Тут же проверка, что движок
+      # по-прежнему читает настройки проекта при каждом обращении к user://, — на ней
+      # держится «сервер остаётся в прежней папке».
+      - name: Переезд папки данных (настоящие процессы)
+        timeout-minutes: 6
+        run: python3 -B tools/data_move_smoke.py
+
       - name: Автотесты (сид 31337)
         timeout-minutes: 5
         run: godot --headless --path . -- --test --seed=31337

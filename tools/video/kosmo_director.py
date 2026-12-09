@@ -30,7 +30,7 @@ T = RD.T
 TIM, KIR = "Тим", "Кир"
 SLOT = "kosmosklon"
 SAVE = ROOT / "worlds" / "save_kosmosklon.sav"
-USERDIR = Path("Godot") / "app_userdata" / "ГЛИТЧ-КОРЕ"
+USERDIR = Path("Godot") / "app_userdata" / "Мур-Глитч"
 
 # ------------------------------------------------------------------ МЕСТА КУРОРТА
 START = (626, 10)          # старт: верхний правый край, площадка ряд 11

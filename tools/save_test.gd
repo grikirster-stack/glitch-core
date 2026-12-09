@@ -81,22 +81,18 @@ class Runner extends Node:
 		_next(1, 0.1)
 
 
-	## Папка данных (user://) на компьютере — там же, где была, пока проект звался по-старому:
-	## в ней сохранения и профили игроков. Проект теперь «Мур-Глитч», а папку держит
-	## application/config/custom_user_dir_name: движок сам пишет «godot» со строчной, а в
-	## Windows и macOS — с заглавной, поэтому у них свои строки (.windows, .macos).
-	## У телефона папка приложения своя, имя проекта ей не важно.
+	## Папка данных (user://) на компьютере зовётся как проект — «Мур-Глитч». Из папки с
+	## прежним именем игра переезжает сама при первом запуске (scripts/core/data_move.gd):
+	## переезд проверяется здесь же на временных папках. Тестовый прогон всегда работает в
+	## новой папке, настоящую папку игрока он не трогает.
 	func _check_user_dir() -> void:
 		var title: String = str(ProjectSettings.get_setting("application/config/name"))
 		_ok("проект зовётся «Мур-Глитч»", title == "Мур-Глитч", title)
-		var tail: String = "/godot/app_userdata/ГЛИТЧ-КОРЕ"
-		match OS.get_name():
-			"Windows", "macOS":
-				tail = "/Godot/app_userdata/ГЛИТЧ-КОРЕ"
-			"Android", "iOS", "visionOS":
-				return
+		if not DataMove.on_computer():
+			return               # у телефона папка приложения своя, переезжать нечему
 		var dir: String = OS.get_user_data_dir()
-		_ok("папка сохранений — на прежнем месте", dir.ends_with(tail), dir)
+		_ok("папка данных зовётся как проект", dir.ends_with("/app_userdata/Мур-Глитч"), dir)
+		DataMoveTest.run(_ok)
 
 
 	func _ok(label: String, cond: bool, extra: String = "") -> void:

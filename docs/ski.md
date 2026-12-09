@@ -246,8 +246,10 @@
 
 Карта сохранена слотом `ski_resort`. Чтобы поднять её на своём сервере, положите
 `save_ski_resort.sav` в папку данных игры сервера: на Windows это
-`%APPDATA%\Godot\app_userdata\ГЛИТЧ-КОРЕ`, на Linux —
-`~/.local/share/godot/app_userdata/ГЛИТЧ-КОРЕ`. Запуск:
+`%APPDATA%\Godot\app_userdata\Мур-Глитч`, на Linux —
+`~/.local/share/godot/app_userdata/Мур-Глитч`. Сервер, поставленный до переименования игры,
+держит данные в папке с прежним именем: какая папка в деле, он печатает при запуске
+([docs/server.md](server.md), «Переезд папки данных»). Запуск:
 
 ```sh
 glitch-core --headless -- --server --mp-load=ski_resort --name=Курорт --no-upnp

@@ -20,6 +20,9 @@ from pathlib import Path
 
 REPOSITORY = "grikirster-stack/glitch-core"
 BINARY = "glitch-core.x86_64"
+# Папка данных игры в godot/app_userdata и её прежнее имя; отметка «переезд сделан».
+DATA_DIRS = ("Мур-Глитч", "ГЛИТЧ-КОРЕ")
+MOVED_MARK = "moved_here.cfg"
 VERSION = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)")
 READY = r"^СЕРВЕР: «.*» ждёт игроков на порту ([0-9]+) \(мест ([0-9]+)\)$"
 PLAYERS = r"^СЕРВЕР: (вошёл|вышел) .* \(пир [0-9]+\), игроков ([0-9]+)$"
@@ -32,8 +35,18 @@ class World:
     slot: str
 
     @property
+    def home(self):
+        """Папка данных игры — по тем же правилам, что у сервера (scripts/core/data_move.gd).
+
+        Игра переименована: новые установки держат данные в папке с новым именем. Сервер,
+        поставленный раньше, остаётся в прежней, пока админ не переедет (docs/server.md).
+        """
+        new, old = (self.data / "godot/app_userdata" / name for name in DATA_DIRS)
+        return old if old.is_dir() and not (new / MOVED_MARK).is_file() else new
+
+    @property
     def save(self):
-        return self.data / "godot/app_userdata/ГЛИТЧ-КОРЕ" / f"save_{self.slot}.sav"
+        return self.home / f"save_{self.slot}.sav"
 
     def loaded(self, log, port, places):
         return (
