@@ -1050,6 +1050,19 @@ func _panel_status() -> Dictionary:
 		out["neuron"] = {"cell": [nr.cell.x, nr.cell.y], "firing": nr.firing, "weights": Array(nr.weights),
 			"threshold": nr.threshold, "sum": nr.total(), "lessons": nr.lessons, "mistakes": nr.mistakes,
 			"note": np.note, "buttons": nb}
+	var cwp = ui.get("clockwork")
+	if cwp != null and cwp.visible and cwp.console != null and is_instance_valid(cwp.console):
+		# Окно пульта заводного котика: что на ленте и экранные центры кнопок (click или
+		# setup.clockwork_press): close, slot:0…15, cmd:1 (шаг), cmd:2 (кругом), cmd:3 (жди), erase,
+		# clear, run, stop, home, slow.
+		var cw_x: Transform2D = cwp.get_global_transform_with_canvas()
+		var cw_buttons: Dictionary = {}
+		var cw_rects: Dictionary = cwp.buttons()
+		for cw_name in cw_rects:
+			var cw_center: Vector2 = cw_x * (cw_rects[cw_name] as Rect2).get_center()
+			cw_buttons[cw_name] = [cw_center.x, cw_center.y]
+		out["clockwork"] = {"cell": [cwp.console.cell.x, cwp.console.cell.y],
+			"tape": String(cwp.console.tape_text()), "note": String(cwp.note), "buttons": cw_buttons}
 	# Все нейроны мира: горит ли, какие входы горят, веса и порог (съёмка, проверки).
 	var neurons: Array = []
 	for m in world.get("machines").values():
@@ -2749,6 +2762,25 @@ func _setup(s: Dictionary) -> void:
 	if s.has("neuron_press") and ui.get("neuron") != null and ui.get("neuron").visible:
 		# Кнопка окна нейрона по имени: yes, no, reset, t-, t+, w-:грань, w+:грань (как ЛКМ).
 		ui.get("neuron").press(String(s["neuron_press"]))
+	if s.has("clockwork_ui"):
+		# Окно пульта заводного котика своего героя: {"at": [x, y], "dock": -1} — открыть у пульта в
+		# клетке; dock — где окно: 1 — у правого края, −1 — у левого (мир виден рядом, после «пуска»
+		# такое окно остаётся), 0 — посередине. {"dock": n} без клетки — только место окна: открывает
+		# его герой сам, клавишей E у пульта. false — закрыть.
+		var cw_ui = s["clockwork_ui"]
+		var cw_win = ui.get("clockwork")
+		if cw_ui is Dictionary:
+			if cw_win != null and cw_ui.has("dock"):
+				cw_win.dock = int(cw_ui.get("dock", 0))
+			var cw_at: Array = cw_ui.get("at", [])
+			if cw_at.size() == 2:
+				ui.call("open_clockwork", world.get("machines").get(Vector2i(int(cw_at[0]), int(cw_at[1]))))
+		elif cw_win != null:
+			cw_win.close()
+	if s.has("clockwork_press") and ui.get("clockwork") != null and ui.get("clockwork").visible:
+		# Кнопка окна пульта по имени (как ЛКМ): cmd:1, cmd:2, cmd:3, erase, clear, run, stop, home,
+		# slow, close.
+		ui.get("clockwork").press(String(s["clockwork_press"]))
 	if s.has("aboard") and game.voyage != null:
 		# Свой герой — в кабину котолёта (true, как E у дверцы) или наружу (false). У клиента
 		# «на борту» уходит хосту командой, как у живого игрока.

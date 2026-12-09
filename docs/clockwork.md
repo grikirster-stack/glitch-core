@@ -73,7 +73,7 @@
 | E у пульта | цель `Player.ET_CONSOLE` |
 | Числа | `Balance.CLOCKWORK_TAPE`, `CLOCKWORK_TICK`, `CLOCKWORK_TICK_SLOW`, `CLOCKWORK_LEASH` |
 | Предмет и рецепт | `IDs.I.CLOCKWORK`, таблицы `DB`; описание — `ItemNotes` |
-| Съёмка | `setup.machine_set`: `tape` — команды числами, `slow`, `run` (`true`, `false`, `"home"`); в статусе постройки — `tape`, `state`, `cat`, `face`, `cur`, `why`, `steps` (`tools/llm_play.gd`) |
+| Съёмка | `setup.machine_set`: `tape` — команды числами, `slow`, `run` (`true`, `false`, `"home"`); в статусе постройки — `tape`, `state`, `cat`, `face`, `cur`, `why`, `steps`. Окно пульта: `setup.clockwork_ui` — место окна (`dock`: −1 — слева, 1 — справа, 0 — посередине) и открыть у пульта в клетке (`at`), `false` — закрыть; `setup.clockwork_press` — кнопка по имени; в статусе `panel.clockwork` — лента и точки кнопок для `click` (`tools/llm_play.gd`) |
 
 ### Сеть
 
