@@ -1032,10 +1032,11 @@ func _panel_status() -> Dictionary:
 	var cats: Array = []
 	if panel != null and panel.visible:
 		var shown: Array = panel.cat_list()
-		var names: Array = load("res://scripts/core/craft_cats.gd").NAMES
+		# name_of, а не таблица NAMES: у каталога мастерской есть раздел «Сырьё» сверх неё.
+		var cats_db: GDScript = load("res://scripts/core/craft_cats.gd")
 		for k in shown.size():
 			var cc: Vector2 = panel.get_global_transform_with_canvas() * panel._cat_rect(k).get_center()
-			cats.append({"cat": int(shown[k]), "name": String(names[int(shown[k])]),
+			cats.append({"cat": int(shown[k]), "name": String(cats_db.name_of(int(shown[k]))),
 				"on": int(shown[k]) == int(panel.cat), "click": [cc.x, cc.y]})
 	out["cats"] = cats
 	# Другие окна, что забирают ввод: склад (доска) и телескоп.
