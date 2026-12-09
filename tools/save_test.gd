@@ -305,6 +305,11 @@ class Runner extends Node:
 		var loaded: Dictionary = save_s.decode(FileAccess.get_file_as_bytes(path))
 		_ok("в файле смена рассвета", int(loaded.get("game", {}).get("day_number", -1)) == int(game.day_number),
 				"файл %s" % str(loaded.get("game", {}).get("day_number", -1)))
+		# История мира (#749): рассвет остаётся отдельной записью — к нему можно вернуться.
+		var hist: GDScript = load("res://scripts/core/save_history.gd")
+		var entry: Dictionary = hist.read("dawn", "d%d" % int(game.day_number))
+		_ok("рассвет лёг записью истории мира — тем же файлом", Array(hist.keys("dawn")) == ["d%d" % int(game.day_number)]
+				and bool(entry["ok"]) and entry["main"] == FileAccess.get_file_as_bytes(path), str(hist.keys("dawn")))
 		_dawn_mtime = FileAccess.get_modified_time(path)
 		_dawn_notes = 0
 		# Та же смена: день не пересекаем, сигнал не должен прийти снова.
@@ -345,6 +350,10 @@ class Runner extends Node:
 				and int(game.day_number) == before + 1
 				and FileAccess.get_modified_time(path) >= _dawn_mtime,
 				"строк %d, %d → %d" % [_dawn_notes, before, int(game.day_number)])
+		var hist: GDScript = load("res://scripts/core/save_history.gd")
+		var keys: Array = Array(hist.keys("dawn"))
+		_ok("в истории мира — оба рассвета, по записи на смену", keys.size() == 2 and keys.has("d%d" % before)
+				and keys.has("d%d" % (before + 1)), str(keys))
 		_next(6, 0.05)
 
 

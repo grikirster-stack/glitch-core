@@ -4,6 +4,9 @@ extends RefCounted
 ## F9 — загрузить (UI). Один слот по умолчанию: user://save_1.sav. Из меню — «Загрузить»
 ## (list_saves, #132) и «Продолжить» (latest_single, #119). Пауза в забеге (PauseMenu,
 ## #119): «Сохранить» и «Сохранить и выйти в меню» пишут в тот же слот, что F5.
+## Чужую игру запись не стирает (#749): новая игра уводит прежнюю из своего слота в
+## названный (keep_previous). Прошлое мира — рассветы и «как было при входе» — хранит
+## SaveHistory: к записи можно вернуться из меню «Загрузить» → «Автосохранения».
 ##
 ## Что пишется — по одному словарю на систему, каждая сериализует себя сама:
 ##   world    — World.save_state(): тайлы, вода (уровни и очередь), туман войны,
@@ -49,6 +52,12 @@ static var slot: String = DEFAULT_SLOT
 ## Название текущей игры ("" — без названия): пишется в файл и читается из него.
 ## «Сохранить как…» (save_as) кладёт игру в свой слот — см. раздел «Названия и обмен».
 static var title: String = ""
+## Слот, в который эта игра ещё не писала ("" — пишем в свой): там может лежать другая
+## игра. Первая запись сначала уводит её в названный слот (_claim), а не стирает.
+static var _unclaimed: String = ""
+## Название мира, который keep_previous только что увёл из-под новой игры ("" — не
+## уводил). Читает и гасит UI: игроку говорят, где теперь его прежний мир.
+static var kept_title: String = ""
 ## Замеры последней операции (для PR, тестов и HUD).
 static var last_save_ms: float = 0.0
 static var last_load_ms: float = 0.0
@@ -673,6 +682,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 static func save_game(s: String = slot) -> bool:
 	var t0: int = Time.get_ticks_usec()
 	close_windows()
+	_claim(s)
 	var bytes: PackedByteArray = encode(gather())
 	if not _write_slot(s, bytes):
 		return false
@@ -680,6 +690,19 @@ static func save_game(s: String = slot) -> bool:
 	last_save_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	last_error = ""
 	return true
+
+
+## Эта игра впервые пишет в слот s — свой основной или мир биома при нём, — а в основном
+## лежит другая игра (новая игра после безымянной; сетевое сохранение, открытое в
+## одиночной): прежний мир уходит в названный слот, а не стирается.
+static func _claim(s: String) -> void:
+	if _unclaimed == "" or (s != _unclaimed and not s.begins_with(_unclaimed + "@")):
+		return
+	var mine: String = _unclaimed
+	_unclaimed = ""
+	var kept: String = keep_previous(mine)
+	if kept != "":
+		kept_title = slot_title(kept)
 
 
 ## Байты — в файл слота: через временный файл и переименование.
@@ -719,6 +742,10 @@ static func load_game(s: String = slot) -> bool:
 	if d.is_empty() or not apply(d):
 		return false
 	title = clean_title(String(d.get("title", "")))
+	if title == "":
+		title = slot_title(s)   # мир, который увела новая игра: названия в файле ещё нет
+	if s == _unclaimed:
+		_unclaimed = ""   # в слоте — эта же игра: её и продолжаем писать
 	last_load_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	return true
 
@@ -767,11 +794,14 @@ static func set_aside(s: String) -> String:
 	return ProjectSettings.globalize_path("user://" + kept)
 
 
-## Удалить слот (тесты и сценарии убирают за собой).
+## Удалить файл слота и историю мира при нём (тесты и сценарии убирают за собой). Миры
+## биомов — отдельные слоты «<слот>@<биом>»; мир целиком удаляет delete_world.
 static func remove(s: String) -> void:
 	var dir: DirAccess = DirAccess.open("user://")
 	if dir != null and dir.file_exists(path_for(s).get_file()):
 		dir.remove(path_for(s).get_file())
+	if not s.contains("@"):
+		SaveHistory.clear(s)
 
 
 # ------------------------------------------------------------------ СЕТЬ (ADR-002, MP-C #88)
@@ -933,6 +963,7 @@ static func slot_info(s: String) -> Dictionary:
 	var info: Dictionary = {"slot": s, "time": FileAccess.get_modified_time(path), "ok": false,
 			"error": "", "seed": 0, "day": 1, "net": false, "name": "", "title": "",
 			"nicks": PackedStringArray(), "players": 1}
+	info["title"] = slot_title(s)   # пока файл не назвал себя сам (мир, отложенный новой игрой)
 	var err0: String = last_error   # список не портит причину последней операции F5/F9
 	last_error = "сохранения нет"
 	var d: Dictionary = decode(FileAccess.get_file_as_bytes(path)) if FileAccess.file_exists(path) else {}
@@ -944,7 +975,9 @@ static func slot_info(s: String) -> Dictionary:
 		info["error"] = why
 		return info
 	info["ok"] = true
-	info["title"] = clean_title(String(d.get("title", "")))
+	var named: String = clean_title(String(d.get("title", "")))
+	if named != "":
+		info["title"] = named
 	info["seed"] = int(d.get("seed", 0))
 	var g = d.get("game", {})
 	info["day"] = int(g.get("day_number", 1)) if g is Dictionary else 1
@@ -964,12 +997,18 @@ static func slot_info(s: String) -> Dictionary:
 	return info
 
 
-## Все сохранения для меню: новые сверху.
+## Все сохранения для меню: избранные (fav — звёздочка, set_fav) первыми, дальше новые
+## сверху.
 static func list_saves() -> Array:
 	var out: Array = []
+	var marked: PackedStringArray = favs()
 	for s in slots():
-		out.append(slot_info(s))
+		var info: Dictionary = slot_info(s)
+		info["fav"] = marked.has(s)
+		out.append(info)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if bool(a["fav"]) != bool(b["fav"]):
+				return bool(a["fav"])
 			if int(a["time"]) != int(b["time"]):
 				return int(a["time"]) > int(b["time"])
 			return String(a["slot"]) < String(b["slot"]))
@@ -1047,10 +1086,14 @@ static func enter_slot(s: String = "") -> void:
 	elif slot.begins_with(NAMED_PREFIX):
 		slot = DEFAULT_SLOT
 	title = ""
+	# Игра пришла не из своего слота (новая; сетевое сохранение, открытое в одиночной): в
+	# слоте может лежать другая игра — первая запись её не сотрёт (_claim).
+	_unclaimed = "" if s == slot else slot
 
 
-## «Сохранить как…»: текущая игра — в слот названия вместе с мирами биомов; дальше игра
-## пишется туда же. Занятое название — то же сохранение: файл заменяется.
+## «Сохранить как…»: текущая игра — в слот названия вместе с мирами биомов и историей
+## (SaveHistory); дальше игра пишется туда же. Занятое название — то же сохранение: файл
+## заменяется, история прежней игры с таким названием уходит.
 static func save_as(raw: String) -> bool:
 	var t: String = clean_title(raw)
 	var why: String = title_error(t)
@@ -1059,6 +1102,9 @@ static func save_as(raw: String) -> bool:
 		return false
 	var from: String = slot
 	var to: String = title_slot(t)
+	# В прежнем слоте лежит эта же игра? Новая игра, которая в него ещё не писала, чужие
+	# миры биомов и чужую историю с собой не берёт.
+	var mine: bool = from != _unclaimed
 	var title0: String = title
 	title = t
 	if not save_game(to):
@@ -1067,11 +1113,15 @@ static func save_as(raw: String) -> bool:
 	if to != from:
 		for b in park_biomes(to):   # миры биомов прежней игры с таким же названием
 			remove("%s@%s" % [to, b])
-		var dir: DirAccess = DirAccess.open("user://")
-		for b in park_biomes(from):
-			if dir != null:
-				dir.copy(path_for("%s@%s" % [from, b]), path_for("%s@%s" % [to, b]))
+		SaveHistory.clear(to)
+		if mine:
+			var dir: DirAccess = DirAccess.open("user://")
+			for b in park_biomes(from):
+				if dir != null:
+					dir.copy(path_for("%s@%s" % [from, b]), path_for("%s@%s" % [to, b]))
+			SaveHistory.copy(from, to)
 	slot = to
+	_unclaimed = ""   # игра живёт в названном слоте: прежний ей больше не нужен
 	return true
 
 
@@ -1110,12 +1160,45 @@ static func export_bundle(s: String) -> PackedByteArray:
 	var parks: Dictionary = {}
 	for b in park_biomes(s):
 		parks[b] = FileAccess.get_file_as_bytes(path_for("%s@%s" % [s, b]))
+	last_error = ""
+	return pack_bundle(clean_title(String(d.get("title", ""))), main, parks)
+
+
+## Файл мира из частей: «GCPK», версия (u32), var_to_bytes({title, main, parks} и extra).
+## extra — поля записи истории (SaveHistory); import_bundle их не читает.
+static func pack_bundle(t: String, main: PackedByteArray, parks: Dictionary, extra: Dictionary = {}) -> PackedByteArray:
+	var body: Dictionary = {"title": t, "main": main, "parks": parks}
+	body.merge(extra)
 	var out: PackedByteArray = BUNDLE_MAGIC.to_ascii_buffer()
 	out.resize(BUNDLE_HEADER)
 	out.encode_u32(4, BUNDLE_VERSION)
-	out.append_array(var_to_bytes({"title": clean_title(String(d.get("title", ""))), "main": main, "parks": parks}))
-	last_error = ""
+	out.append_array(var_to_bytes(body))
 	return out
+
+
+## Разобрать файл мира: {title, main, parks и прочие поля} или {error — почему нет}.
+## Голый файл сохранения сюда не годится (его принимает import_bundle).
+static func unpack_bundle(bytes: PackedByteArray) -> Dictionary:
+	if bytes.size() > BUNDLE_MAX_BYTES:
+		return {"error": "файл слишком большой"}
+	if bytes.size() < BUNDLE_HEADER or bytes.slice(0, 4).get_string_from_ascii() != BUNDLE_MAGIC:
+		return {"error": "это не файл мира"}
+	if bytes.decode_u32(4) > BUNDLE_VERSION:
+		return {"error": "файл из более новой версии игры — обнови игру"}
+	var v = bytes_to_var(bytes.slice(BUNDLE_HEADER))   # объекты не декодируются
+	if not (v is Dictionary) or not ((v as Dictionary).get("main") is PackedByteArray):
+		return {"error": "файл повреждён"}
+	var body: Dictionary = v
+	var parks: Dictionary = {}
+	var p = body.get("parks", {})
+	if p is Dictionary:
+		for b in p:
+			if Biomes.is_known(String(b)) and p[b] is PackedByteArray:
+				parks[String(b)] = p[b]
+	body["parks"] = parks
+	body["title"] = clean_title(String(body.get("title", "")))
+	body.erase("error")
+	return body
 
 
 ## Принять файл мира: новый названный слот, свои сохранения целы. Название — из файла,
@@ -1187,3 +1270,143 @@ static func _grid_error(d: Dictionary) -> String:
 			or _bytes_len(wd.get("explored")) != n:
 		return "сетка мира в файле повреждена"
 	return ""
+
+
+## Почему эти байты — не мир, который можно положить в слот ("" — можно): файл читается и
+## сетка нашего размера. last_error не трогает.
+static func world_error(main: PackedByteArray) -> String:
+	var err0: String = last_error
+	var d: Dictionary = decode(main)
+	var why: String = last_error if d.is_empty() else _grid_error(d)
+	last_error = err0
+	return why
+
+
+## Коротко о файле мира по его байтам: {ok, error, seed, day, title}. last_error не трогает.
+static func peek(bytes: PackedByteArray) -> Dictionary:
+	var out: Dictionary = {"ok": false, "error": "", "seed": 0, "day": 0, "title": ""}
+	var err0: String = last_error
+	var d: Dictionary = decode(bytes)
+	if d.is_empty() or int(d.get("version", 0)) <= 0:
+		out["error"] = last_error if d.is_empty() else "файл повреждён"
+		last_error = err0
+		return out
+	last_error = err0
+	out["ok"] = true
+	out["seed"] = int(d.get("seed", 0))
+	out["title"] = clean_title(String(d.get("title", "")))
+	var g = d.get("game", {})
+	out["day"] = int(g.get("day_number", 1)) if g is Dictionary else 1
+	return out
+
+
+# ------------------------------------------------------------------ СВОЙ СЛОТ И ЧУЖАЯ ИГРА (#749)
+## Слот у игры один — основной или названный. Чужую игру в нём запись не стирает: мир,
+## который там лежал, переезжает в названный слот «Прежний мир» со всем своим — мирами
+## биомов, историей (SaveHistory) и звёздочкой — и остаётся в списке «Загрузить».
+
+## Название мира, который новая игра увела из своего слота; занято — «Прежний мир 2».
+const KEPT_TITLE: String = "Прежний мир"
+
+
+## Слот текущей игры: в одиночной — slot (F5, рассвет), у хоста сети — сохранение этой
+## сетевой игры (рядом с ним её миры биомов, Voyage.park_slot).
+static func run_slot() -> String:
+	if Net.is_host():
+		return net_auto_slot(String(Net.session.get("session_name", "")))
+	return slot
+
+
+## Название по слоту: «s_Прежний_мир_2» → «Прежний мир 2» ("" — слот не названный). Нужно
+## миру, который увела новая игра: его файл переименован как есть и названия внутри не
+## несёт. У остальных названных сохранений название лежит в самом файле.
+static func slot_title(s: String) -> String:
+	if not s.begins_with(NAMED_PREFIX):
+		return ""
+	return clean_title(s.substr(NAMED_PREFIX.length()).replace("_", " "))
+
+
+## Увести мир из слота s в свободный названный слот «Прежний мир». Итог — новый слот
+## ("" — слот пуст или переименовать не вышло: тогда запись ляжет поверх, как раньше).
+static func keep_previous(s: String) -> String:
+	if not exists(s):
+		return ""
+	var t: String = KEPT_TITLE
+	var n: int = 1
+	while exists(title_slot(t)):
+		n += 1
+		t = "%s %d" % [KEPT_TITLE, n]
+	var to: String = title_slot(t)
+	return to if _move_world(s, to) else ""
+
+
+## Мир из слота from — в свободный слот to: основной файл, миры биомов, история, звёздочка.
+## Только переименованием: время файлов прежнее, и нечитаемый файл остаётся цел.
+static func _move_world(from: String, to: String) -> bool:
+	var dir: DirAccess = DirAccess.open("user://")
+	if dir == null:
+		return false
+	for b in park_biomes(to):   # сироты мира, который когда-то так звался
+		remove("%s@%s" % [to, b])
+	if dir.rename(path_for(from).get_file(), path_for(to).get_file()) != OK:
+		return false
+	for b in park_biomes(from):
+		dir.rename(path_for("%s@%s" % [from, b]).get_file(), path_for("%s@%s" % [to, b]).get_file())
+	SaveHistory.move(from, to)
+	var marked: bool = is_fav(from)
+	set_fav(from, false)
+	set_fav(to, marked)
+	return true
+
+
+## Удалить мир насовсем (меню «Загрузить» → «Удалить»): основной файл, миры биомов,
+## историю и звёздочку.
+static func delete_world(s: String) -> void:
+	for b in park_biomes(s):
+		remove("%s@%s" % [s, b])
+	remove(s)
+	set_fav(s, false)
+
+
+# ------------------------------------------------------------------ ИЗБРАННОЕ (#749)
+## Звёздочка в меню «Загрузить»: избранные миры стоят в списке первыми (list_saves).
+## Отметки лежат отдельным файлом — время сохранения от звёздочки не меняется.
+
+const MARKS_PATH: String = "user://saves.cfg"
+
+
+## Файл отметок; в тестовом прогоне — свой у процесса, как профиль.
+static func marks_path() -> String:
+	return TestEnv.file(MARKS_PATH) if TestEnv.active() else MARKS_PATH
+
+
+## Слоты со звёздочкой.
+static func favs() -> PackedStringArray:
+	var cfg: ConfigFile = ConfigFile.new()
+	if not FileAccess.file_exists(marks_path()) or cfg.load(marks_path()) != OK:
+		return PackedStringArray()
+	var v = cfg.get_value("saves", "fav", PackedStringArray())
+	return v if v is PackedStringArray else PackedStringArray()
+
+
+static func is_fav(s: String) -> bool:
+	return favs().has(s)
+
+
+## Поставить или снять звёздочку. Файл пишется, только если что-то изменилось.
+static func set_fav(s: String, on: bool) -> void:
+	var list: PackedStringArray = favs()
+	if list.has(s) == on:
+		return
+	if on:
+		list.append(s)
+	else:
+		list.remove_at(list.find(s))
+	if list.is_empty():   # отметок не осталось — пустой файл не держим
+		var dir: DirAccess = DirAccess.open("user://")
+		if dir != null:
+			dir.remove(marks_path().get_file())
+		return
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.set_value("saves", "fav", list)
+	cfg.save(marks_path())
