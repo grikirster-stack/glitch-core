@@ -13,16 +13,13 @@ config_version=5
 config/name="Мур-Глитч"
 config/description="Пиксельная песочница про котиков, которые строят машины из света."
 run/main_scene="res://scenes/main.tscn"
-config/use_custom_user_dir=true
-config/custom_user_dir_name="godot/app_userdata/ГЛИТЧ-КОРЕ"
-config/custom_user_dir_name.windows="Godot/app_userdata/ГЛИТЧ-КОРЕ"
-config/custom_user_dir_name.macos="Godot/app_userdata/ГЛИТЧ-КОРЕ"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
 
+Boot="*res://scripts/autoload/boot.gd"
 DB="*res://scripts/autoload/db.gd"
 World="*res://scripts/autoload/world.gd"
 Game="*res://scripts/autoload/game.gd"
