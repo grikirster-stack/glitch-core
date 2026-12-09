@@ -2257,6 +2257,8 @@ func _use_points_at(tg: Dictionary, at: Vector2, cell: Vector2i) -> bool:
 		return tc == cell and World.get_tile_v(tc) == IDs.T.TERMINAL
 	if tg.get("node") is MachineBase or kind == ET_DOOR:
 		return tc == cell
+	if kind == ET_GIANT:
+		return _giant_box(tg["node"]).has_point(at - Vector2(tg["pos"]))
 	return USE_BOX.has_point(at - Vector2(tg["pos"]))
 
 
@@ -3225,7 +3227,7 @@ const ET_SPORE_BED: String = "spore_bed"        ## грядка: E забира�
 const ET_PRESS: String = "press"
 const ET_DOOR: String = "door"                  ## дверь: E открывает и закрывает (#312)
 const ET_CAT: String = "cat"                    ## житель Мурграда: E — поговорить, сдать задание
-const ET_GIANT: String = "giant"                ## Большой Мур: E — погладить, сердитого — угостить фруктом
+const ET_GIANT: String = "giant"                ## Большой Мур: E — погладить, сердитого — угостить фруктом; у построек — после них
 const E_GIANT: float = 44.0
 const ET_PLANT: String = "plant"                ## яблоня, сакура, куст: E — потрясти, сорвать
 const ET_STORAGE: String = "storage"            ## доска склада: E — окно склада (груз котолёта)
@@ -3255,7 +3257,8 @@ var _task_cell: Vector2i = Vector2i(-1, -1)
 ## Цель E: {"kind": ET_*, "cell": Vector2i, "node": машина или null, "pos": Vector2}.
 ## Пустой словарь — E сейчас некуда.
 ## Правило: объект под курсором, если герой до него дотягивается (радиус E
-## объекта); иначе — ближайший к герою.
+## объекта); иначе — ближайший к герою. Большой Мур — после построек и дверей: у того,
+## что построил игрок, есть дело, а Мур пришёл посидеть (см. ниже).
 func interact_target() -> Dictionary:
 	if not is_inside_tree():
 		return {}   # сессия кончилась, сцена уходит, а HUD ещё дорисовывает кадр
@@ -3280,11 +3283,14 @@ func interact_target() -> Dictionary:
 	var npc: Dictionary = _village_target(pos)
 	if not npc.is_empty():
 		return npc
-	# Большой Мур рядом — погладить или угостить.
-	for g in get_tree().get_nodes_in_group("giant_cat"):
-		if (g as Node2D).global_position.distance_to(pos) < E_GIANT:
-			return {"kind": ET_GIANT, "cell": World.world_to_cell(g.global_position), "node": g,
-					"pos": (g as Node2D).global_position}
+	# Большой Мур рядом (docs/cats.md). Сразу E достаётся ему, только когда на него показали
+	# курсором или пальцем — или он сердит, а в лапе фрукт: помириться важнее сундука.
+	# Спокойный Мур, который пришёл и уселся у грядки, E у построек и дверей не отбирает:
+	# его очередь ниже, после них. Раньше он стоял здесь всегда — у грядки с Муром E только
+	# гладила его, и волокно с лотка было не забрать (#753).
+	var giant: Dictionary = _giant_target(pos)
+	if not giant.is_empty() and (_giant_aimed(giant["node"]) or _giant_feed(giant["node"])):
+		return giant
 	# Дикий червь рядом и лакомство в лапе — угостить (приручение, docs/worms.md).
 	var worm: Dictionary = _worm_target(pos)
 	if not worm.is_empty():
@@ -3323,6 +3329,9 @@ func interact_target() -> Dictionary:
 	var door: Dictionary = _door_target(pos)
 	if not door.is_empty():
 		return door
+	# Дела у построек и дверей нет — тогда Мур: погладить, а сердитого — услышать, чем угостить.
+	if not giant.is_empty():
+		return giant
 	# Яблоня, сакура, цветочный куст — потрясти или сорвать. После машин и дверей:
 	# сирена или горелка рядом с деревом важнее (дерево растёт где попало).
 	var pl = World.plant_near(pos, Plant.REACH)
@@ -3342,6 +3351,38 @@ func interact_target() -> Dictionary:
 				"pos": fn.pool_center()}
 	# Рядом нет ничего с особым действием E — разбор: ближайшая машина.
 	return _dismantle_target(pos)
+
+
+## Большой Мур, до которого герой дотягивается ({} — его рядом нет).
+func _giant_target(pos: Vector2) -> Dictionary:
+	for g in get_tree().get_nodes_in_group("giant_cat"):
+		if is_instance_valid(g) and (g as Node2D).global_position.distance_to(pos) < E_GIANT:
+			return {"kind": ET_GIANT, "cell": World.world_to_cell(g.global_position), "node": g,
+					"pos": (g as Node2D).global_position}
+	return {}
+
+
+## Рамка «на Муре» от его середины, px: общая рамка «использовать» (USE_BOX) и всё его тело.
+## Мур вдвое выше жителя: его ноги ниже общей рамки, и тап по ним проходил мимо.
+func _giant_box(g: Node2D) -> Rect2:
+	var body: Vector2 = g.get("size")
+	return USE_BOX.merge(Rect2(-body * 0.5, body))
+
+
+## На Мура показали: клетка под курсором или пальцем (building_cell) задевает его рамку.
+## Клетка, а не точка: по клетке цель E считают и клавиша, и ПКМ с тапом (use_target).
+func _giant_aimed(g: Node2D) -> bool:
+	if building_cell.x < 0:
+		return false
+	return _giant_box(g).grow(float(World.TILE) * 0.5).has_point(World.cell_to_world(building_cell) - g.global_position)
+
+
+## Сердитого Мура сейчас угостят: в лапе фрукт, который он любит (GiantCat.FOODS).
+func _giant_feed(g: Node2D) -> bool:
+	if not bool(g.call("angry")):
+		return false
+	var sel: ItemStack = inv.selected_stack()
+	return not sel.is_empty() and GiantCat.FOODS.has(sel.id)
 
 
 ## Червь, которого можно угостить: лакомство в лапе, голова или колечко ближе PET_FEED_REACH.
