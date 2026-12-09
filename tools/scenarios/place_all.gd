@@ -44,6 +44,8 @@ const E_KIND: Dictionary = {
 	"Neuron": "neuron",
 	# Логика, набор 5: счётчик — E обнуляет, держать E — разобрать.
 	"Counter": "logic",
+	# Заводной котик: E у пульта открывает окно ленты; снимает только [X].
+	"Clockwork": "console",
 	# Прокат курорта: E — взять санки, лыжи или доску за рыбок; снимает только [X].
 	"SkiRental": "rental",
 	# Ручной червь: нора и кормушка — E по-своему, держать E — разобрать (пустую нору);
@@ -111,11 +113,12 @@ func _desktop_item(id: int) -> void:
 		await _machine_e(id, kind, cell)
 		await _machine_x(id, cell)
 		# Второй путь снятия — удержание E пустой рукой (ядро: E — запуск, сундук: E —
-		# открыть, прокат: E — взять напрокат, нейрон: E — окно, копилка: E — положить рыбки,
+		# открыть, прокат: E — взять напрокат, нейрон и пульт: E — окно, копилка: E — положить рыбки,
 		# корзина и тележка: E — погладить работника; у них снимает только [X]).
 		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental" \
 				or kind == "Neuron" or kind == "RequestBox" or kind == "Pail" or kind == "Basket" or kind == "Cart" or kind == "Bench" or kind == "Guard" \
-				or kind == "Stall" or kind == "Rod" or kind == "Mail" or kind == "OrderBox" or kind == "Lumber":
+				or kind == "Stall" or kind == "Rod" or kind == "Mail" or kind == "OrderBox" or kind == "Lumber" \
+				or kind == "Clockwork":
 			return
 		_give(id)
 		await _rmb(cell)

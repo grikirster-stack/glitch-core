@@ -1,0 +1,114 @@
+extends "res://tools/mp/scenarios/mp_players_base.gd"
+## mp_clockwork: заводной котик по сети (ADR-008, docs/clockwork.md).
+##
+## Хост строит в небе дорожку: каменный пол, пульт, стена в четырёх клетках от него. Клиент
+## стоит у пульта, набирает ленту в окне (команды InvOp.NEURON) и жмёт «пуск»: исполняет хост,
+## клиент по net_state видит ленту, котика, выполняемую клетку и «готово». Вторая лента ведёт
+## котика в стену: отказ с причиной и клеткой ленты виден клиенту. «На место» — котик у пульта
+## у обоих.
+
+const STEP: int = ClockworkConsole.Cmd.STEP
+
+var _o: Vector2i = Vector2i.ZERO
+
+
+func run_host() -> void:
+	ok("хост + клиент вошли", await wait_players(1 + clients, 45.0))
+	ok("прокси клиента с вводом", await wait_proxies(clients, 10.0))
+	await barrier("in")
+	var p0: Player = hero_of(0)
+	if p0 == null:
+		finish()
+		return
+	Game.time_of_day = 0.3
+	_o = Vector2i(clampi(World.world_to_cell(World.spawn_point).x + 40, 30, World.W - 40), 8)
+	for y in range(_o.y - 4, _o.y + 3):
+		for x in range(_o.x - 2, _o.x + 16):
+			World.set_tile(x, y, IDs.T.AIR)
+	for x in range(_o.x - 2, _o.x + 16):
+		World.set_tile(x, _o.y + 1, IDs.T.STONE)
+	var cc: Vector2i = _o + Vector2i(2, 0)
+	MachineBase.place_machine("Clockwork", cc)
+	World.set_tile(cc.x + 4, cc.y, IDs.T.STONE)
+	await wait(0.5)
+	ok("клиент у пульта", await teleport_proxy(p0, World.cell_to_world(cc + Vector2i(-1, 0)) + Vector2(0.0, -3.0)))
+	share_put("clockwork", [cc.x, cc.y])
+	await barrier("built")
+	var m: ClockworkConsole = World.machines.get(cc) as ClockworkConsole
+	ok("хост: лента клиента пришла командами окна — шаг, шаг, кругом, шаг", await wait_until(func() -> bool:
+		return m != null and m.tape_text() == "шаг, шаг, кругом, шаг", 6.0), m.tape_text() if m != null else "-")
+	await barrier("taped")
+	ok("хост: «пуск» клиента — лента выполнена: котик в двух клетках от пульта, смотрит влево", await wait_until(func() -> bool:
+		return m != null and m.state == ClockworkConsole.St.DONE and m.where() == Vector2i(2, 0) and m.facing() == -1, 8.0),
+			"состояние %d, котик %s" % [m.state if m != null else -1, m.where() if m != null else Vector2i.ZERO])
+	await barrier("ran")
+	ok("хост: вторая лента клиента — котик упёрся в стену на третьем шаге", await wait_until(func() -> bool:
+		return (m != null and m.state == ClockworkConsole.St.FAIL and m.why == ClockworkConsole.Why.WALL and m.cur == 2
+				and m.where() == Vector2i(3, 0)), 10.0),
+			"состояние %d, причина %d, клетка ленты %d, котик %s" % [m.state if m != null else -1,
+			m.why if m != null else -1, m.cur if m != null else -1, m.where() if m != null else Vector2i.ZERO])
+	await barrier("refused")
+	ok("хост: «на место» клиента — котик у пульта", await wait_until(func() -> bool:
+		return m != null and m.at_home and m.state == ClockworkConsole.St.IDLE and m.where() == Vector2i(1, 0), 6.0))
+	await barrier("homed")
+	await barrier("done")
+	share_clear(["clockwork"])
+	finish()
+
+
+func run_client(_i: int) -> void:
+	await barrier("in")
+	await barrier("built")
+	var s = share_get("clockwork")
+	if not (s is Array) or (s as Array).size() < 2:
+		ok("c0: хост передал клетку пульта", false, str(s))
+		for name in ["taped", "ran", "refused", "homed", "done"]:
+			await barrier(name)
+		finish()
+		return
+	var cc: Vector2i = Vector2i(int(s[0]), int(s[1]))
+	ok("c0: пульт пришёл", await wait_until(func() -> bool: return World.machines.get(cc) is ClockworkConsole, 5.0))
+	var m: ClockworkConsole = World.machines.get(cc) as ClockworkConsole
+	if m == null:
+		for name in ["taped", "ran", "refused", "homed", "done"]:
+			await barrier(name)
+		finish()
+		return
+	ok("c0: котик у пульта, лента пуста", await wait_until(func() -> bool:
+		return m.where() == Vector2i(1, 0) and m.tape_len() == 0 and m.at_home, 4.0), "котик %s" % m.where())
+	UI.open_clockwork(m)
+	var w: ClockworkPanel = UI.clockwork
+	ok("c0: окно пульта открылось", w.visible)
+	for name in ["cmd:1", "cmd:1", "cmd:2", "cmd:1"]:
+		w.press(name)
+	ok("c0: набранная лента вернулась в net_state", await wait_until(func() -> bool:
+		return m.tape_text() == "шаг, шаг, кругом, шаг", 5.0), m.tape_text())
+	ok("c0: курсор окна — за последней командой", w.caret == 4, str(w.caret))
+	await barrier("taped")
+	w.press("run")
+	ok("c0: хост ответил на «пуск» — окно закрылось", await wait_until(func() -> bool: return not w.visible, 5.0))
+	ok("c0: клиент видит, что программа идёт: состояние и клетка ленты", await wait_until(func() -> bool:
+		return m.state == ClockworkConsole.St.RUN and m.cur >= 0, 4.0), "состояние %d, клетка %d" % [m.state, m.cur])
+	ok("c0: котик дошёл и у клиента: в двух клетках от пульта, смотрит влево, «готово»", await wait_until(func() -> bool:
+		return m.state == ClockworkConsole.St.DONE and m.where() == Vector2i(2, 0) and m.facing() == -1, 8.0),
+			"состояние %d, котик %s" % [m.state, m.where()])
+	await barrier("ran")
+	m.command(player, ClockworkConsole.ACT_HOME, 0)
+	m.command(player, ClockworkConsole.ACT_CLEAR, 0)
+	for i in 4:
+		m.command(player, ClockworkConsole.ACT_INSERT, ClockworkConsole.insert_arg(i, STEP))
+	m.command(player, ClockworkConsole.ACT_RUN, 0)
+	ok("c0: отказ у стены виден клиенту: причина, клетка ленты, котик у стены", await wait_until(func() -> bool:
+		return (m.state == ClockworkConsole.St.FAIL and m.why == ClockworkConsole.Why.WALL and m.cur == 2
+				and m.where() == Vector2i(3, 0)), 10.0),
+			"состояние %d, причина %d, клетка ленты %d, котик %s" % [m.state, m.why, m.cur, m.where()])
+	ok("c0: облачко и плашка говорят «не могу: стена»", m.refusal_text() == "Не могу: стена"
+			and m.logic_hint().contains("не могу — стена"), m.logic_hint())
+	await barrier("refused")
+	m.command(player, ClockworkConsole.ACT_HOME, 0)
+	ok("c0: «на место» — котик у пульта и у клиента", await wait_until(func() -> bool:
+		return m.at_home and m.state == ClockworkConsole.St.IDLE and m.where() == Vector2i(1, 0), 6.0),
+			"котик %s" % m.where())
+	await barrier("homed")
+	await barrier("done")
+	finish()

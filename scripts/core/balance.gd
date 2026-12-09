@@ -69,6 +69,12 @@ const LATCH_SYNC_GRACE: float = 0.8
 ## а до следующего переноса луч успевает погаснуть даже у двоичного разряда под мигалкой 0,2 с.
 const COUNTER_BASES: Array[int] = [10, 2, 8, 16]
 const COUNTER_CARRY_TICKS: int = 2
+## Заводной котик (ADR-008, docs/clockwork.md): сколько клеток на ленте пульта, сколько секунд
+## занимает команда (и сколько — в режиме «медленно»), на сколько клеток котик отходит от пульта.
+const CLOCKWORK_TAPE: int = 16
+const CLOCKWORK_TICK: float = 0.5
+const CLOCKWORK_TICK_SLOW: float = 1.0
+const CLOCKWORK_LEASH: int = 12
 ## Раздатчик: не чаще раза в столько с; предмет вылетает вперёд с такой скоростью, px/с.
 const DISPENSER_COOLDOWN: float = 0.3
 const DISPENSER_TOSS: float = 90.0

@@ -2118,7 +2118,7 @@ func _mouse_raw(btn: int) -> bool:
 ## пустой лапой разбирает постройку, а палец на рычаге — не разбор).
 const USE_TAP: Array[String] = [ET_CHEST, ET_STORAGE, ET_BED, ET_DOOR, ET_CAT, ET_GIANT, ET_WORM,
 		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_PHAROS,
-		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_PAIL, ET_LOAD,
+		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_LOAD,
 		ET_GONDOLA, ET_ENTRY]
 ## Цели удержания: терминал читают, ядро запускают — E держится, пока держат ПКМ или палец.
 const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON]
@@ -3231,6 +3231,7 @@ const ET_LOGIC: String = "logic"                ## логика на лучах:
 const ET_GONDOLA: String = "gondola"            ## гондола канатки: E — сесть или выйти (решает свой герой)
 const ET_RENTAL: String = "rental"              ## прокат курорта: E — взять за рыбок (платит свой герой)
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
+const ET_CONSOLE: String = "console"            ## пульт заводного котика: E — окно ленты (решает свой герой)
 const ET_PAIL: String = "pail"                  ## копилка: E — положить рыбки (платит свой герой)
 const ET_WORKPLACE: String = "workplace"        ## корзина, тележка: E — погладить работника, узнать, чем занят
 const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
@@ -3440,6 +3441,10 @@ func _local_interaction_input() -> void:
 		_e_took = true
 		_sfx_self("pickup", -12.0, 1.25)
 		UI.open_neuron(tgk["node"])
+	elif tgk.get("kind") == ET_CONSOLE:
+		_e_took = true
+		_sfx_self("pickup", -12.0, 1.25)
+		UI.open_clockwork(tgk["node"])
 	elif tgk.get("kind") == ET_RENTAL:
 		_e_took = true
 		_e_used = true
@@ -4126,6 +4131,9 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 		elif m is Neuron and d < E_MACHINE:
 			# Нейрон (docs/logic.md, пакет 4): E — окно весов и уроков. Снять — [X].
 			tg["kind"] = ET_NEURON
+		elif m is ClockworkConsole and d < E_MACHINE:
+			# Пульт заводного котика (docs/clockwork.md): E — окно ленты. Снять — [X].
+			tg["kind"] = ET_CONSOLE
 		elif m is FishPail and d < E_MACHINE:
 			# Копилка (docs/workers.md): E — положить рыбки из своего кошелька. Снять — [X].
 			tg["kind"] = ET_PAIL
@@ -4299,7 +4307,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			_open_chest(tg["node"])
 			_e_used = true
 			return
-		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON, ET_PAIL:
+		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL:
 			# Окно склада и гондолу (сесть, выйти) решает вид героя: здесь E только
 			# занята, чтобы удержание не разобрало доску или опору рядом.
 			_e_used = true
