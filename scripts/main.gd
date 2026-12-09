@@ -63,6 +63,13 @@ func _start() -> void:
 		Game.creative = true
 		Save.slot = Creative.slot(workshop)
 		Save.title = Creative.title(workshop)
+		# Холст новой мастерской (этап М4): файл мира с настройками генератора. У мастерской
+		# из сохранения он придёт из файла сам, как у любого своего мира.
+		var canvas: String = String(Net.session.get("canvas", ""))
+		if canvas != "" and not Net.session.has("load"):
+			var canvas_err: String = WorldPack.apply_text(Creative.canvas_text(canvas))
+			if canvas_err != "":
+				print("МАСТЕРСКАЯ: холст «%s» не применился: %s" % [canvas, canvas_err])
 	# Биом (котолёт): новая игра — Мурград; клиент — мир хоста (биом из приветствия).
 	World.biome = String(Net.session.get("biome", Biomes.MEADOW)) if Net.is_client() else Biomes.MEADOW
 	if WorldPack.active() and not Net.is_client():

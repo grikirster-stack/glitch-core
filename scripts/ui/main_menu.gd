@@ -786,7 +786,22 @@ func _build_workshop_screen() -> void:
 		page.add_child(row)
 		workshop_buttons.append(b)
 		workshop_reset_buttons.append(again)
+	# Холст новой мастерской (этап М4): обычный мир или ровная площадка. Занятым слотам он
+	# не нужен — у них мир уже есть.
+	workshop_canvas_button = _button("")
+	workshop_canvas_button.pressed.connect(next_workshop_canvas)
+	page.add_child(workshop_canvas_button)
 	_buttons_row(page, [_back_button("free")])
+
+
+## Холст, на котором встанет новая мастерская (Creative.CANVASES).
+var workshop_canvas: String = "world"
+var workshop_canvas_button: Button
+
+
+func next_workshop_canvas() -> void:
+	workshop_canvas = Creative.next_canvas(workshop_canvas)
+	refresh_workshop()
 
 
 func show_workshop() -> void:
@@ -804,6 +819,8 @@ func refresh_workshop() -> void:
 		var again: Button = workshop_reset_buttons[k - 1]
 		again.visible = not info.is_empty()
 		again.text = "Точно стереть?" if workshop_armed == k else "Заново"
+	workshop_canvas_button.text = "Холст новой мастерской: %s" % String(Creative.CANVAS_NAMES[workshop_canvas])
+	workshop_canvas_button.tooltip_text = String(Creative.CANVAS_ABOUT[workshop_canvas])
 
 
 ## Что лежит в слоте мастерской k: Save.slot_info или {} — слот пуст либо файл не читается.
@@ -821,12 +838,14 @@ static func workshop_row_text(k: int, info: Dictionary) -> String:
 	return "▶  %s — продолжить · %s" % [Creative.title(k), format_time(int(info.get("time", 0)))]
 
 
-## Сессия мастерской k для main.gd: новая — по случайному сиду, занятый слот — из файла.
-static func workshop_session(k: int, info: Dictionary) -> Dictionary:
+## Сессия мастерской k для main.gd: новая — по случайному сиду на холсте canvas, занятый
+## слот — из файла (холст там уже свой, выбор на экране его не касается).
+static func workshop_session(k: int, info: Dictionary, canvas: String = "world") -> Dictionary:
+	if info.is_empty():
+		return Creative.session(k, canvas)
 	var s: Dictionary = Creative.session(k)
-	if not info.is_empty():
-		s["seed"] = int(info["seed"])
-		s["load"] = String(info["slot"])
+	s["seed"] = int(info["seed"])
+	s["load"] = String(info["slot"])
 	return s
 
 
@@ -838,7 +857,7 @@ func open_workshop(k: int) -> void:
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
 	profile.save_to(profile_path)
 	Net.local_profile = profile.to_net()
-	Net.session = workshop_session(k, info)
+	Net.session = workshop_session(k, info, workshop_canvas)
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
 

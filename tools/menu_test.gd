@@ -999,6 +999,17 @@ class Runner extends Node:
 				wide.append((c as Control).get_class())
 		_ok("экран «Мастерская» помещается: по высоте 720 и по ширине окна", page.get_combined_minimum_size().y <= 700.0
 				and wide.is_empty(), "%.0f px, шире окна: %s" % [page.get_combined_minimum_size().y, str(wide)])
+		# Холст новой мастерской (этап М4): кнопка листает «обычный мир» и «ровную площадку».
+		var canvas0: String = String(menu.workshop_canvas_button.text)
+		menu.workshop_canvas_button.pressed.emit()
+		var flat_ses: Dictionary = mm.workshop_session(2, mm.workshop_info(2), menu.workshop_canvas)
+		var canvas1: String = String(menu.workshop_canvas_button.text)
+		menu.workshop_canvas_button.pressed.emit()
+		_ok("кнопка холста: обычный мир → ровная площадка → обычный мир; сессия несёт выбранный холст",
+				canvas0 == "Холст новой мастерской: обычный мир" and canvas1 == "Холст новой мастерской: ровная площадка"
+				and String(menu.workshop_canvas_button.text) == canvas0 and String(flat_ses.get("canvas", "")) == "flat"
+				and menu.workshop_canvas == "world" and page.get_combined_minimum_size().y <= 700.0,
+				"%s → %s; %s" % [canvas0, canvas1, str(flat_ses)])
 		var new_ses: Dictionary = mm.workshop_session(2, mm.workshop_info(2))
 		_ok("пустой слот — новая мастерская: одиночная игра, случайный мир, номер слота, без загрузки",
 				String(new_ses.get("mode", "")) == "single" and int(new_ses.get("seed", 0)) == -1

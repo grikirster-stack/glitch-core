@@ -239,6 +239,31 @@ func refresh() -> void:
 	title_label.text = "ПАУЗА" if not Net.is_online() else "МЕНЮ"
 	if skills_button != null:
 		skills_button.text = "Навыки котика (рыбок: %d)" % Profile.read_fish(Skills.profile_path)
+		skills_button.visible = not Game.creative
+	if play_map_button != null:
+		play_map_button.visible = Game.creative
+		play_map_button.disabled = why != ""
+
+
+## «Играть на этой карте»: мастерская остаётся в своём слоте, а игра продолжается в её
+## копии — обычной игрой в названном сохранении «Моя карта» (Creative.play_map).
+var play_map_button: Button = null
+
+
+func play_map() -> bool:
+	var p: Player = get_tree().get_first_node_in_group("player") as Player
+	var title: String = Creative.play_map(p, get_tree().current_scene)
+	if title == "":
+		status_label.text = "Не вышло: %s." % Save.last_error
+		status_label.add_theme_color_override("font_color", WARN)
+		return false
+	close(true)
+	if UI.hud != null:
+		UI.hud.clear_notes()
+	Game.notify("Обычная игра на твоей карте: сохранение «%s»." % title, Color(0.75, 1.0, 0.85))
+	Game.notify("Мастерская осталась как была. Рюкзак — стартовый.", Color(0.75, 1.0, 0.85))
+	Game.notify("Позвать друзей: меню — Вместе — Создать игру — Из сохранения.", Color(0.85, 0.92, 1.0))
+	return true
 
 
 ## Идёт глава кампании в одиночной игре.
@@ -448,10 +473,17 @@ func _build() -> void:
 	skills_button = _button("Навыки котика")
 	skills_button.pressed.connect(show_skills.bind(false))
 	info_row.add_child(skills_button)
+	# Мастерская (ADR-011, этап М4): навыки там не учат — на их месте выход в обычную игру
+	# на этой же карте. Колонка паузы не растёт.
+	play_map_button = _button("Играть на этой карте")
+	play_map_button.tooltip_text = "Мастерская останется как была, а на её копии начнётся обычная игра"
+	play_map_button.pressed.connect(play_map)
+	play_map_button.visible = false
+	info_row.add_child(play_map_button)
 	controls_button = _button("Управление")
 	controls_button.pressed.connect(show_controls)
 	info_row.add_child(controls_button)
-	for b in [skills_button, controls_button]:
+	for b in [skills_button, play_map_button, controls_button]:
 		(b as Button).custom_minimum_size = Vector2(0, BUTTON_H)
 		(b as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	restart_button = _button("Начать главу заново")
