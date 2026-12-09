@@ -222,7 +222,7 @@ func _svg(view: Rect2i, size: int, with_bg: bool, with_fg: bool, mono: bool) -> 
 	var lines: PackedStringArray = []
 	lines.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%d %d %d %d" shape-rendering="crispEdges">' % [
 		size, size, view.position.x, view.position.y, view.size.x, view.size.y])
-	lines.append("<!-- ГЛИТЧ-КОРЕ: котик Пятныш машет лапкой (пиксель-арт по рисунку детей). Сгенерировано tools/icon_dump.gd — правьте карту там. -->")
+	lines.append("<!-- Мур-Глитч: котик Пятныш машет лапкой (пиксель-арт по рисунку детей). Сгенерировано tools/icon_dump.gd — правьте карту там. -->")
 	for y in range(view.position.y, view.end.y):
 		var x: int = view.position.x
 		while x < view.end.x:

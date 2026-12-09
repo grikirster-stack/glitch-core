@@ -160,7 +160,7 @@ func _setup() -> void:
 	if player:
 		player.invuln = 1.0e9
 		player.global_position = world.spawn_point
-	print("=== СТОРОЖ ФРИЗОВ — Glitch-Core ===")
+	print("=== СТОРОЖ ФРИЗОВ — Мур-Глитч ===")
 	print("сид: %d   порог фриза: %.0f мс   жёсткий фриз: %.0f мс" % [seed_value, hitch_ms, HARD_HITCH_MS])
 	print("режим: %s%s" % ["headless" if DisplayServer.get_name() == "headless" else "окно",
 			"   (замеры отрисовки включены)" if probe_render else ""])
@@ -344,7 +344,7 @@ func _write_report() -> void:
 	if f == null:
 		print("не удалось записать отчёт: ", FileAccess.get_open_error())
 		return
-	f.store_line("=== СТОРОЖ ФРИЗОВ — Glitch-Core ===")
+	f.store_line("=== СТОРОЖ ФРИЗОВ — Мур-Глитч ===")
 	f.store_line("сид: %d   порог фриза: %.0f мс   жёсткий фриз: %.0f мс   режим: %s"
 			% [seed_value, hitch_ms, HARD_HITCH_MS,
 			"headless" if DisplayServer.get_name() == "headless" else "окно"])

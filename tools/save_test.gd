@@ -77,7 +77,26 @@ class Runner extends Node:
 		_slot0 = String(save_s.slot)
 		save_s.slot = SLOT
 		print("== Сохранение ==")
+		_check_user_dir()
 		_next(1, 0.1)
+
+
+	## Папка данных (user://) на компьютере — там же, где была, пока проект звался по-старому:
+	## в ней сохранения и профили игроков. Проект теперь «Мур-Глитч», а папку держит
+	## application/config/custom_user_dir_name: движок сам пишет «godot» со строчной, а в
+	## Windows и macOS — с заглавной, поэтому у них свои строки (.windows, .macos).
+	## У телефона папка приложения своя, имя проекта ей не важно.
+	func _check_user_dir() -> void:
+		var title: String = str(ProjectSettings.get_setting("application/config/name"))
+		_ok("проект зовётся «Мур-Глитч»", title == "Мур-Глитч", title)
+		var tail: String = "/godot/app_userdata/ГЛИТЧ-КОРЕ"
+		match OS.get_name():
+			"Windows", "macOS":
+				tail = "/Godot/app_userdata/ГЛИТЧ-КОРЕ"
+			"Android", "iOS", "visionOS":
+				return
+		var dir: String = OS.get_user_data_dir()
+		_ok("папка сохранений — на прежнем месте", dir.ends_with(tail), dir)
 
 
 	func _ok(label: String, cond: bool, extra: String = "") -> void:
