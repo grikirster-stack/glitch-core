@@ -313,7 +313,7 @@ func _hints() -> void:
 		worst.append(cart.logic_hint())
 	cart.state = Workplace.St.IDLE
 	for w in [Workplace.Why.NO_CHEST, Workplace.Why.CHEST_FULL, Workplace.Why.NO_TARGET, Workplace.Why.NO_SOURCE,
-			Workplace.Why.NOTHING]:
+			Workplace.Why.NOTHING, Workplace.Why.DONE]:
 		cart.why = int(w)
 		worst.append(cart.logic_hint())
 	cart.free()

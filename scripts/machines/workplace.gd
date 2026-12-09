@@ -20,7 +20,9 @@ extends MachineBase
 ## COME — работник идёт к этому месту с прежнего (trip_cells — откуда).
 enum St { EMPTY, IDLE, WORK, REST, SLEEP, COME }
 ## Почему работник стоит (для подсказки и значка «?»).
-enum Why { NONE, NO_PAY, NO_CHEST, CHEST_FULL, NO_TARGET, NO_SOURCE, NOTHING }
+## DONE — заказ выполнен: вещь, которую тут делают или носят, заказана в ящике заказа рядом,
+## и её там уже столько, сколько просили (OrderBox). Делать ничего не надо.
+enum Why { NONE, NO_PAY, NO_CHEST, CHEST_FULL, NO_TARGET, NO_SOURCE, NOTHING, DONE }
 
 const NET_TAIL: int = 7
 const C_OUT: Color = Color("#2A1E24")
@@ -439,18 +441,34 @@ static func chests_near(c: Vector2i, boxes: bool = false) -> Array:
 	return out
 
 
-## Ближний сундук, куда влезет предмет id (null — сундуков рядом нет или все полны).
-func chest_for(id: int) -> Chest:
+## Сундуки рядом в том порядке, в каком в них кладут: сначала ящики заказа (в них идёт только
+## заказанное), потом обычные сундуки; и те и другие — ближние первыми.
+func _stow_order() -> Array:
+	var boxes: Array = []
+	var plain: Array = []
 	for m in chests_near(cell):
+		if m is OrderBox:
+			boxes.append(m)
+		else:
+			plain.append(m)
+	return boxes + plain
+
+
+## Ближний сундук, куда влезет предмет id (null — сундуков рядом нет или все полны). Ящик
+## заказа, где эту вещь ждут, — раньше обычного сундука.
+func chest_for(id: int) -> Chest:
+	for m in _stow_order():
 		if chest_room(m, id):
 			return m
 	return null
 
 
-## Положить n предметов id в сундуки рядом, ближние первыми. Возвращает, сколько не влезло.
+## Положить n предметов id в сундуки рядом: сначала в ящики заказа, где эту вещь ждут (не
+## больше, чем заказано), остальное — в обычные сундуки; ближние первыми. Возвращает, сколько
+## не влезло.
 func stow_near(id: int, n: int) -> int:
 	var left: int = n
-	for m in chests_near(cell):
+	for m in _stow_order():
 		if left <= 0:
 			break
 		var was: int = left
@@ -458,6 +476,37 @@ func stow_near(id: int, n: int) -> int:
 		if left != was:
 			InvOps.chest_changed(m)
 	return left
+
+
+## Из хранилищ рядом — одни ящики заказа: то, что в них не заказано, положить некуда. Мастер и
+## сборщик тогда говорят не «сундук полон», а «ящик это не берёт».
+func only_order_boxes() -> bool:
+	var near: Array = chests_near(cell)
+	for m in near:
+		if not (m is OrderBox):
+			return false
+	return not near.is_empty()
+
+
+## Ящики заказа рядом (не дальше WORK_CHEST_CELLS клеток), где заказана вещь id, ближние первыми.
+func order_boxes(id: int) -> Array:
+	var out: Array = []
+	for m in chests_near(cell):
+		if m is OrderBox and (m as OrderBox).ordered(id):
+			out.append(m)
+	return out
+
+
+## Сколько вещи id ещё ждут ящики заказа рядом. −1 — её рядом никто не заказывал: работник
+## делает её про запас, как раньше. 0 — заказана и набрана: заказ выполнен.
+func order_left(id: int) -> int:
+	var boxes: Array = order_boxes(id)
+	if boxes.is_empty():
+		return -1
+	var n: int = 0
+	for b in boxes:
+		n += (b as OrderBox).wants(id)
+	return n
 
 
 ## Начать ходку (наследник): задать trip_cells, вызвать _leave(секунды) или _go(IDLE, причина).
@@ -483,8 +532,11 @@ func _leave(seconds: float) -> void:
 	_go(St.WORK, Why.NONE)
 
 
-## Есть ли в сундуке место под предмет id.
+## Есть ли в сундуке место под предмет id. Ящик заказа берёт только заказанное и только пока
+## его меньше, чем просили.
 static func chest_room(chest: Chest, id: int) -> bool:
+	if chest is OrderBox and (chest as OrderBox).wants(id) <= 0:
+		return false
 	for s in chest.slots:
 		if s.is_empty() or (s.id == id and s.count < DB.item_max_stack(id)):
 			return true
@@ -494,7 +546,12 @@ static func chest_room(chest: Chest, id: int) -> bool:
 ## Положить n предметов id в сундук, как в рюкзак: сначала в начатые стопки до предела,
 ## потом в пустые ячейки. Возвращает, сколько не влезло. (Chest.receive_item рассчитан на
 ## луч и раздатчик — по одному предмету: стопку он кладёт в первую пустую ячейку целиком.)
-static func stow(chest: Chest, id: int, n: int) -> int:
+## В ящик заказа идёт только заказанное и не больше числа (OrderBox.put). back — вещь
+## возвращают туда, откуда взяли (остаток тележки, припасы прерванной работы): кладётся как
+## в обычный сундук.
+static func stow(chest: Chest, id: int, n: int, back: bool = false) -> int:
+	if chest is OrderBox and not back:
+		return (chest as OrderBox).put(id, n)
 	var left: int = Inventory.stack_into(chest.slots, id, n)
 	if left != n:
 		chest.queue_redraw()
@@ -602,6 +659,8 @@ func _why_text() -> String:
 			return "ждёт: нет сундука за спиной"
 		Why.NOTHING:
 			return "ждёт: пока нечего нести"
+		Why.DONE:
+			return "ждёт: заказ выполнен"
 	return "работает"
 
 
@@ -643,6 +702,8 @@ func why_short() -> String:
 			return "нет сундука сзади"
 		Why.NOTHING:
 			return "нечего нести"
+		Why.DONE:
+			return "заказ выполнен"
 	return ""
 
 
@@ -976,7 +1037,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	if st != state:
 		_path_for = Vector2i(9999, 9999)   # новая ходка — дорога считается заново
 	state = st
-	why = clampi((b[o] >> 3) & 7, Why.NONE, Why.NOTHING)
+	why = clampi((b[o] >> 3) & 7, Why.NONE, Why.DONE)
 	worker = clampi(int(b[o + 1]), 0, Workers.NAMES.size())
 	var u: int = b.decode_u16(o + 2)
 	owner_uid = -1 if u == 0xFFFF else u

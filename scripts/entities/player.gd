@@ -5475,13 +5475,13 @@ func request_base_mark(c: Chest) -> bool:
 
 
 ## Игрок поставил машину. Сундук запоминает, чей он: иначе чужой неотличим от своего.
-## Ящик запроса — тот же сундук; нора помнит хозяина, его ник и окрас (бантик червя).
+## Ящик запроса и ящик заказа — те же сундуки; нора помнит хозяина, его ник и окрас (бантик червя).
 func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	var m = World.machines.get(cell)
 	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental or m is Stall or m is MailPad:
 		m.stamp(self)
 		return
-	if (kind != "Chest" and kind != "RequestBox") or m == null or not (m is Chest):
+	if (kind != "Chest" and kind != "RequestBox" and kind != "OrderBox") or m == null or not (m is Chest):
 		return
 	m.owner_uid = int(net_uid) if get("net_uid") != null else 0
 

@@ -19,14 +19,15 @@ const HINT_WORMS: String = "Приручи червя лакомством и п
 const HINT_WORKERS: String = "Поставь корзину, тележку, удочку или верстак и расколдуй ночью котика-ниндзя — он останется работать."
 const HINT_STALL: String = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."
 const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."
+const HINT_ORDERS: String = "заказов нет: открой ящик и выбери, что держать"
 const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD,
 		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST, "Seller": IDs.I.STALL}
 
 
-## Постройки хозяйства героя: {"places", "pails", "stalls", "mails", "burrows"} — слева
-## направо по миру.
+## Постройки хозяйства героя: {"places", "pails", "stalls", "mails", "burrows", "orders"} —
+## слева направо по миру.
 static func own(hero) -> Dictionary:
-	var out: Dictionary = {"places": [], "pails": [], "stalls": [], "mails": [], "burrows": []}
+	var out: Dictionary = {"places": [], "pails": [], "stalls": [], "mails": [], "burrows": [], "orders": []}
 	if hero == null or not is_instance_valid(hero):
 		return out
 	for m in World.machines.values():
@@ -46,6 +47,8 @@ static func own(hero) -> Dictionary:
 			key = "mails"
 		elif m is WormBurrow:
 			key = "burrows"
+		elif m is OrderBox:
+			key = "orders"
 		if key != "" and bool(m.mine(hero)):
 			(out[key] as Array).append(m)
 			# Продавец за прилавком — тоже работник (свободное место продавца в список не идёт:
@@ -82,7 +85,9 @@ static func build(hero) -> Dictionary:
 	var stall: Stall = _active(mine["stalls"], Stall.Why.SPARE, Stall.Why.NOBODY)
 	var pad: MailPad = _active(mine["mails"], MailPad.Why.SPARE, MailPad.Why.NOBODY)
 	var burrows: Array = mine["burrows"]
-	var empty: bool = places.is_empty() and pails.is_empty() and stall == null and pad == null and burrows.is_empty()
+	var orders: Array = mine["orders"]
+	var empty: bool = places.is_empty() and pails.is_empty() and stall == null and pad == null and burrows.is_empty() \
+			and orders.is_empty()
 	var stars: int = Farm.stars(stall.hearts) if stall != null else 0
 	var sections: Array = []
 	var hired: int = 0
@@ -99,6 +104,8 @@ static func build(hero) -> Dictionary:
 		var limit: int = Workers.limit_of(hero) if Net.is_authority() \
 				else Balance.WORKERS_PER_HERO + Farm.worker_bonus(maxi(1, stars))
 		sections.append(_workers(places, hired, limit))
+		if not orders.is_empty():
+			sections.append(_orders(orders))
 		var pay: Dictionary = _pails(pails, hired)
 		if not (pay["rows"] as Array).is_empty():
 			sections.append(pay)
@@ -228,7 +235,7 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 					rows.append(_row(icon, w.place_name().capitalize(), "образец — %s: не хватает — %s" % [made,
 							DB.item_name(bench.missing).to_lower()], Mark.ASK, "", w.cell))
 					continue
-				free = "образец — %s; %s" % [made, who]
+				free = "образец — %s; %s" % [made, "заказ выполнен" if bench.order_done() else who]
 			rows.append(_row(icon, w.place_name().capitalize(), free, Mark.IDLE, "", w.cell))
 			continue
 		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], w.state_text(), work_mark(w),
@@ -236,6 +243,33 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 	if rows.is_empty():
 		rows.append(_hint(HINT_WORKERS))
 	return {"title": "РАБОТНИКИ", "note": "%d из %d" % [hired, limit], "rows": rows}
+
+
+## Ящики заказа героя (OrderBox): строка на каждую заказанную вещь — сколько лежит из скольких.
+## Набрано — зелёный огонёк; не хватает — серая рамка: это дело работников рядом, лапа хозяина
+## не нужна. Что лежит в ящике, клиент знает из записи сети.
+static func _orders(boxes: Array) -> Dictionary:
+	var rows: Array = []
+	var total: int = 0
+	var met: int = 0
+	for m in boxes:
+		var box: OrderBox = m
+		if box.order_count() == 0:
+			rows.append(_row(IDs.I.ORDER_BOX, "Ящик заказа", HINT_ORDERS, Mark.IDLE, "", box.cell))
+			continue
+		for k in OrderBox.ROWS:
+			var id: int = box.want_id[k]
+			if id == IDs.I.NONE:
+				continue
+			var lying: int = box.have(id)
+			var want: int = box.want_n[k]
+			total += 1
+			if lying >= want:
+				met += 1
+			rows.append(_row(id, DB.item_name(id), "заказ набран" if lying >= want
+					else "не хватает %d: несут и делают работники рядом" % (want - lying),
+					Mark.OK if lying >= want else Mark.IDLE, "%d из %d" % [lying, want], box.cell))
+	return {"title": "ЗАКАЗЫ", "note": ("набрано %d из %d" % [met, total]) if total > 0 else "", "rows": rows}
 
 
 ## Значок работника: спит, ждёт зарплату или сундук («?»), нечего нести (ждёт своего часа).
@@ -248,6 +282,9 @@ static func work_mark(w: Workplace) -> int:
 			return Mark.ASK
 	if w.state == Workplace.St.WORK or w.why == Workplace.Why.NONE:
 		return Mark.OK
+	# Заказ выполнен — ждать нечего и делать ничего не надо.
+	if w.why == Workplace.Why.DONE:
+		return Mark.IDLE
 	return Mark.IDLE if w.why == Workplace.Why.NOTHING and not (w is WorkBench) else Mark.ASK
 
 
@@ -407,6 +444,7 @@ static func _worms(burrows: Array) -> Dictionary:
 				mark = Mark.ASK
 			WormBurrow.St.WAIT:
 				text = "ждёт: %s" % b._why_text()
-				mark = Mark.ASK
+				# Груза набрано, сколько просили держать, — это не затор.
+				mark = Mark.IDLE if b.why == WormBurrow.Why.ENOUGH else Mark.ASK
 		rows.append(_row(IDs.I.WORM_BURROW, "%s · червь" % b.worm_name(), text, mark, "рейсов %d" % b.trips, b.cell))
 	return {"title": "ЧЕРВИ", "note": "%d" % living if living > 0 else "", "rows": rows}

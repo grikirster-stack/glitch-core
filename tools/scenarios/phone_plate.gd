@@ -11,9 +11,9 @@ extends ScenarioBase
 ##  * занятая делом постройка (покупатель у прилавка) и чужая — подсказка, а не кнопка.
 
 ## Постройки, у которых плашка телефона — кнопка «Забрать» с хвостом (Player: копилка, рабочее
-## место, прилавок и почта, логика на лучах, ящик запроса). Новая постройка — дописать сюда.
+## место, прилавок и почта, логика на лучах, ящик запроса, ящик заказа). Новая постройка — дописать сюда.
 const KINDS: Array = ["Pail", "Basket", "Cart", "Bench", "Rod", "Guard", "Stall", "Mail", "WormFeeder", "WormBurrow",
-		"RequestBox", "Barrel", "Ember", "ColorGlass", "Shutter", "Lever", "Button", "Plate", "Sensor", "SignalLamp",
+		"RequestBox", "OrderBox", "Barrel", "Ember", "ColorGlass", "Shutter", "Lever", "Button", "Plate", "Sensor", "SignalLamp",
 		"Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Neuron", "Oven"]
 ## Экраны телефона: холст, масштаб интерфейса, во сколько раз крупнее кнопки (TouchControls
 ## растит их до 10 мм: на телефоне 6,5″ это 1,1, на маленьком — 1,2–1,3), имя, виден ли хвост.
@@ -152,7 +152,7 @@ func _all_kinds() -> void:
 		_stand_near(_cell)
 		await wait(0.45)
 		var title: String = DB.item_name(MachineBase.machine_item_id(String(kind)))
-		var hint: String = String(m.call("chest_hint")) if m is RequestBox else String(m.call("logic_hint"))
+		var hint: String = String(m.call("chest_hint")) if m.has_method("chest_hint") else String(m.call("logic_hint"))
 		var tail: String = HUD.touch_tail(hint)
 		var want: String = "Забрать: " + title + ((" · " + tail) if tail != "" else "")
 		var plate: String = hud._plate_text()

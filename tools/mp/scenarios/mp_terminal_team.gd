@@ -27,7 +27,8 @@ func run_host() -> void:
 		return
 	var tp: Vector2 = World.cell_to_world(term)
 	var stand: Vector2 = _stand_near(tp)
-	ok("Аня у терминала", await teleport_proxy(p0, stand))
+	var at_term: bool = await teleport_proxy(p0, stand)
+	ok("Аня у терминала", at_term, "%.1f px от места" % p0.global_position.distance_to(stand))
 	player.global_position = stand
 	player.vel = Vector2.ZERO
 	await wait(0.4)

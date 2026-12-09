@@ -9,7 +9,7 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"RainbowCore", "SporeBed", "Press", "Storage", "CatBed", "Ember", "ColorGlass", "Shutter", "Lever", "Button",
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
-		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven"]
+		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
@@ -95,7 +95,8 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 					burrow.state = int(st)
 					burrow.progress = 0.0
 					out.append(burrow.logic_hint())
-				for why in [WormBurrow.Why.NONE, WormBurrow.Why.NO_FEEDER, WormBurrow.Why.NO_BOX, WormBurrow.Why.BOX_FULL]:
+				for why in [WormBurrow.Why.NONE, WormBurrow.Why.NO_FEEDER, WormBurrow.Why.NO_BOX, WormBurrow.Why.BOX_FULL,
+						WormBurrow.Why.ENOUGH]:
 					out.append(WormBurrow.wait_hint(burrow.worm_name(), int(why), 1))
 				for layer in [1, 2]:
 					out.append(WormBurrow.wait_hint(burrow.worm_name(), WormBurrow.Why.NO_GEAR, layer))
@@ -105,6 +106,28 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 				out.append(WormBurrow.decor_hint(i))
 			burrow.owner_uid = 987654
 			out.append(burrow.logic_hint())
+		"OrderBox":
+			# Без заказов; заказ на каждую вещь игры — пустой и набранный до 99 (самая длинная
+			# строка: длинное имя и «99/99»); четыре заказа сразу («+3»).
+			var obox: OrderBox = m as OrderBox
+			out.append(obox.chest_hint())
+			for id in DB.item_defs.keys():
+				if not OrderBox.can_order(int(id)):
+					continue
+				obox.want_id[0] = int(id)
+				obox.want_n[0] = OrderBox.MAX_COUNT
+				out.append(obox.chest_hint())
+				Inventory.stack_into(obox.slots, int(id), OrderBox.MAX_COUNT)
+				out.append(obox.chest_hint())
+				for k in OrderBox.ROWS - 1:
+					obox.want_id[k + 1] = [IDs.I.COAL, IDs.I.GLASS, IDs.I.APPLE][k]
+					obox.want_n[k + 1] = 5
+				out.append(obox.chest_hint())
+				for k in OrderBox.ROWS:
+					obox.want_id[k] = IDs.I.NONE
+					obox.want_n[k] = 0
+				for s in obox.slots:
+					s.take(s.count)
 		"Oven":
 			# Печётся (печка свободна и полна), остановлена налётом — и рецепт каждого края:
 			# плод в нём свой (вишня, шишка, гриб).

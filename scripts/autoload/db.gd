@@ -602,6 +602,9 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.CLAW_PICK, "Медная кирка", PAL["copper"], "claw_pick", 1, "")
 	_add_item_def(IDs.I.CLAW_PICK_IRON, "Железная кирка", Color(0.87, 0.90, 0.94), "claw_pick", 1, "")
 	_add_item_def(IDs.I.CLAW_PICK_CRYSTAL, "Кристальная кирка", PAL["crystal"], "claw_pick", 1, "")
+	# Хозяйство, этап 8 (docs/workers.md § 3, ADR-007): ящик заказа — сундук с числами. Работники
+	# рядом кладут в него только заказанное и не больше числа.
+	_add_item_def(IDs.I.ORDER_BOX, "Ящик заказа", Color("#5E8A5A"), "chest", 5, "machine:OrderBox")
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -799,6 +802,10 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.CLAW_PICK, 1, {IDs.I.COPPER_INGOT: 3, IDs.I.LOG: 2}, "hand", 0.0, "", "copper")
 	_recipe(IDs.I.CLAW_PICK_IRON, 1, {IDs.I.CLAW_PICK: 1, IDs.I.IRON_INGOT: 3}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.CLAW_PICK_CRYSTAL, 1, {IDs.I.CLAW_PICK_IRON: 1, IDs.I.CRYSTAL: 3}, "hand", 0.0, "", "seen")
+	# Ящик заказа: ящик из брёвен и железная табличка с числом. Строка появляется вместе с
+	# рабочими местами — после первого расколдованного котика. В конец списка: номера прежних
+	# рецептов не съезжают.
+	_recipe(IDs.I.ORDER_BOX, 1, {IDs.I.LOG: 4, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 

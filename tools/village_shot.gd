@@ -705,6 +705,65 @@ func _run() -> void:
 			player.global_position = world.cell_to_world(Vector2i(bx12 + 7, by12)) + Vector2(-6.0, -3.0)
 			player.set("facing", -1)
 			target = world.cell_to_world(Vector2i(bx12 + 3, by12 - 2))
+		elif _find == "order_box" or _find == "order_window" or _find == "order_worm":
+			# Хозяйство, этап 8 (docs/workers.md § 3): ящики заказа. Слева мастер делает стекло — в
+			# ящике рядом его три из пяти; справа заказ на слитки набран, мастер стоит: «заказ
+			# выполнен». --find=order_window — окно ящика заказа с рядом «что держать»;
+			# --find=order_worm — окно ящика запроса с числом «сколько держать».
+			var sp15: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx15: int = sp15.x + 8
+			var by15: int = int(world.surface[bx15]) - 1
+			for dx15 in range(-8, 16):
+				for dy15 in range(0, 5):
+					world.set_tile(bx15 + dx15, by15 - dy15, 0)
+				world.set_tile(bx15 + dx15, by15 + 1, int(IDs.T.GRASS))
+			for p15 in world.get("plants"):
+				var wpx15: float = (p15 as Node2D).global_position.x
+				if wpx15 > float((bx15 - 9) * 16) and wpx15 < float((bx15 + 17) * 16):
+					(p15 as Node2D).visible = false
+			var mb15 = load("res://scripts/machines/machine_base.gd")
+			for k15 in [["Chest", -2], ["Bench", 0], ["OrderBox", 3], ["Bench", 9], ["OrderBox", 12]]:
+				mb15.place_machine(String(k15[0]), Vector2i(bx15 + int(k15[1]), by15))
+			Inventory.stack_into(world.machines[Vector2i(bx15 - 2, by15)].slots, int(IDs.I.SAND), 14)
+			Inventory.stack_into(world.machines[Vector2i(bx15 - 2, by15)].slots, int(IDs.I.COPPER_ORE), 6)
+			# Клетка, имя, состояние (2 работает, 1 ждёт), причина (7 — заказ выполнен), образец, за смену.
+			for s15 in [[0, 1, 2, 0, int(IDs.I.GLASS), 3], [9, 4, 1, 7, int(IDs.I.COPPER_INGOT), 4]]:
+				var place15 = world.machines[Vector2i(bx15 + int(s15[0]), by15)]
+				place15.stamp(player)
+				place15.set("worker", int(s15[1]) + 1)
+				place15.set("state", int(s15[2]))
+				place15.set("why", int(s15[3]))
+				place15.set("sample", int(s15[4]))
+				place15.set("moved", int(s15[5]))
+				place15.set("progress", 0.4)
+				place15.set_process(false)
+				place15.queue_redraw()
+			# Ящик заказа: клетка, [вещь, число, лежит] по ячейкам ряда.
+			for o15 in [[3, [[int(IDs.I.GLASS), 5, 3], [int(IDs.I.LAMP), 2, 0]]], [12, [[int(IDs.I.COPPER_INGOT), 4, 4]]]]:
+				var box15 = world.machines[Vector2i(bx15 + int(o15[0]), by15)]
+				box15.set("owner_uid", 0)
+				var rows15: Array = o15[1]
+				for r15 in rows15.size():
+					box15.want_id[r15] = int(rows15[r15][0])
+					box15.want_n[r15] = int(rows15[r15][1])
+					Inventory.stack_into(box15.slots, int(rows15[r15][0]), int(rows15[r15][2]))
+				box15.queue_redraw()
+			if _find == "order_worm":
+				mb15.place_machine("RequestBox", Vector2i(bx15 - 5, by15))
+				var worm15 = world.machines[Vector2i(bx15 - 5, by15)]
+				worm15.set("asks", 0b10001)   # уголь и песок
+				worm15.set("keep", 20)
+				Inventory.stack_into(worm15.slots, int(IDs.I.COAL), 16)
+				Inventory.stack_into(worm15.slots, int(IDs.I.SAND), 8)
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.ORDER_BOX), 1)
+			player.inv.slots[1] = ItemStack.new(int(IDs.I.GLASS), 2)
+			player.inv.slots[2] = ItemStack.new(int(IDs.I.LAMP), 1)
+			player.inv.selected = 3
+			player.set("look", Profile.DEFAULT_LOOK)
+			# Герой у первого ящика заказа: над хотбаром — что заказано и сколько лежит.
+			player.global_position = world.cell_to_world(Vector2i(bx15 + 5, by15)) + Vector2(0.0, -3.0)
+			player.set("facing", -1)
+			target = world.cell_to_world(Vector2i(bx15 + 4, by15 - 2))
 		elif _find == "stall" or _find == "stall_evening":
 			# Хозяйство, этап 2 (docs/workers.md § 8): прилавок с очередью — двое ждут (зелёная и
 			# жёлтая полоска), третий уходит с покупкой; вечером — прогноз на завтра.
@@ -899,7 +958,8 @@ func _run() -> void:
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
 				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
-				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard" and _find != "pail_raid":   # герой поставлен сам
+				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard" and _find != "pail_raid" \
+				and not _find.begins_with("order_"):   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
@@ -957,6 +1017,16 @@ func _run() -> void:
 				ui.call("open_chest", ch)
 		else:
 			ui.get("panel").call("open", player)
+	if (_find == "order_window" or _find == "order_worm") and ui != null and player != null:
+		# Окно ящика заказа: ячейки с грузом, под ними ряд «что держать» и кнопки числа; окно
+		# ящика запроса — ряд «что носить» и те же кнопки. Без имени класса: в режиме --script
+		# автозагрузок при компиляции ещё нет.
+		for m15 in world.machines.values():
+			var kind15: String = String(m15.get("kind"))
+			if (_find == "order_window" and kind15 == "OrderBox" and int(m15.call("order_count")) > 1) \
+					or (_find == "order_worm" and kind15 == "RequestBox"):
+				ui.call("open_chest", m15)
+				break
 	if _find == "skills" and ui != null:
 		# Навыки котика (docs/economy.md): пауза на странице навыков, часть уже выучена.
 		var sk = load("res://scripts/core/skills.gd")
@@ -969,7 +1039,7 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
-	if _find in ["worm_pet", "workers", "stall", "stall_evening", "fishing", "mail", "mail_launch"]:
+	if _find in ["worm_pet", "workers", "stall", "stall_evening", "fishing", "mail", "mail_launch", "order_box", "order_window", "order_worm"]:
 		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.

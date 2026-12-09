@@ -4,6 +4,8 @@ extends Workplace
 ## кустам не дальше BASKET_REACH клеток, трясёт их и несёт плоды в сундук рядом — в любой
 ## не дальше WORK_CHEST_CELLS клеток, где есть место. Плод растёт раз в 40–70 с, поэтому
 ## одна корзина обходит сад из шести-восьми деревьев: больше сад — больше корзин.
+## Плод заказан в ящике заказа рядом (OrderBox) — корзина собирает его только под заказ: набрали,
+## сколько просили, — плоды остаются на дереве.
 
 const C_WICKER: Color = Color("#C89A5A")
 const C_WICKER_D: Color = Color("#8E6636")
@@ -12,6 +14,8 @@ const C_WICKER_HI: Color = Color("#E6C088")
 var _plant_i: int = -1
 var _carry_id: int = IDs.I.NONE
 var _carry_n: int = 0
+## Последний поиск (_ripe_plant) пропустил спелое растение: его плод заказан рядом и уже набран.
+var _order_skip: bool = false
 
 
 func _init() -> void:
@@ -41,8 +45,11 @@ func setup_problem() -> String:
 
 
 ## Ближайшее растение с плодами не дальше BASKET_REACH клеток (номер в World.plants; −1 — нет).
+## Плод, что заказан в ящике заказа рядом и уже набран, корзина не берёт (_order_skip).
 func _ripe_plant() -> int:
 	Game._ensure_flora()
+	_order_skip = false
+	var full: Dictionary = {}   # плод → заказ на него набран (на один поиск)
 	var best: int = -1
 	var best_d: int = 1 << 30
 	for i in mini(World.plants.size(), Game.flora.size()):
@@ -53,6 +60,12 @@ func _ripe_plant() -> int:
 			continue
 		var dc: Vector2i = World.world_to_cell(pl.global_position) - cell
 		if absi(dc.x) > Balance.BASKET_REACH or absi(dc.y) > Balance.BASKET_REACH:
+			continue
+		var item: int = int(Game._plant_info(i)["item"])
+		if not full.has(item):
+			full[item] = order_left(item) == 0
+		if bool(full[item]):
+			_order_skip = true
 			continue
 		var d: int = dc.x * dc.x + dc.y * dc.y
 		if d < best_d:
@@ -67,7 +80,8 @@ func work_why() -> int:
 		return Why.NO_CHEST
 	var i: int = _ripe_plant()
 	if i < 0:
-		return Why.NOTHING
+		# Спелое есть, но его рядом заказали и уже набрали: заказ выполнен.
+		return Why.DONE if _order_skip else Why.NOTHING
 	if chest_for(int(Game._plant_info(i)["item"])) == null:
 		return Why.CHEST_FULL
 	return Why.NONE
@@ -115,12 +129,17 @@ func _finish_trip() -> void:
 func _why_text() -> String:
 	if why == Why.NOTHING:
 		return "ждёт: плоды ещё зреют"
+	# Рядом только ящик заказа, а этот плод в нём не заказан (или ящик забит): сундука нет.
+	if why == Why.CHEST_FULL and only_order_boxes():
+		return "ждёт: ящик это не берёт"
 	return super()
 
 
 func why_short() -> String:
 	if state == St.IDLE and why == Why.NOTHING:
 		return "плоды зреют"
+	if state == St.IDLE and why == Why.CHEST_FULL and only_order_boxes():
+		return "ящик не берёт"
 	return super()
 
 

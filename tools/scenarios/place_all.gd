@@ -66,6 +66,8 @@ const E_KIND: Dictionary = {
 	"Mail": "stall",
 	# Печка: E — заложить припасы пирога; держать E — разобрать.
 	"Oven": "logic",
+	# Ящик заказа — сундук с числами: E открывает, снимает только [X].
+	"OrderBox": "chest",
 }
 
 var _down: Dictionary = {}
@@ -110,7 +112,7 @@ func _desktop_item(id: int) -> void:
 		# корзина и тележка: E — погладить работника; у них снимает только [X]).
 		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental" \
 				or kind == "Neuron" or kind == "RequestBox" or kind == "Pail" or kind == "Basket" or kind == "Cart" or kind == "Bench" or kind == "Guard" \
-				or kind == "Stall" or kind == "Rod" or kind == "Mail":
+				or kind == "Stall" or kind == "Rod" or kind == "Mail" or kind == "OrderBox":
 			return
 		_give(id)
 		await _rmb(cell)

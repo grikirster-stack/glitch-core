@@ -1,0 +1,409 @@
+class_name OrderBox
+extends Chest
+## Ящик заказа (docs/workers.md § 3, docs/adr/0007-farm-orders.md): сундук с числами. В окне под
+## ячейками — ряд «что держать»: до ROWS вещей, у каждой число. Работники рядом (не дальше
+## WORK_CHEST_CELLS клеток) кладут в ящик только заказанное и не больше числа: мастер у
+## верстака делает вещь, пока её меньше, чем заказано, корзина собирает плод, тележка везёт
+## груз — и встают: «заказ выполнен». Так у хозяйства появилось слово «сколько»: раньше каждый
+## работал до упора, пока есть сырьё и место, и резерв делали расстоянием (разбор хозяйства,
+## декабрь 2026: «можно указать количество — сколько и чего мы хотим там иметь, и работники
+## сами это делают», владелец).
+##
+##   * Образец заказа — вещь из рюкзака или из самого ящика: её кладут в ячейку ряда, вещь
+##     остаётся у хозяина.
+##   * Число — кнопками «−» и «+» по лесенке STEPS; «−» на единице снимает заказ.
+##   * Берут из ящика, как из сундука: покупатель у прилавка, ракета, мастер (припасы),
+##     тележка за спиной, хозяин. Руками хозяин кладёт что угодно: лишнее просто лежит.
+##   * Над ящиком — значок первой ненабранной вещи и «6/10».
+## Считает хост; клиенту — хвост net_state: заказы и сколько каждой вещи уже лежит (ячейки
+## закрытого сундука клиенту не идут).
+
+## Сколько вещей можно заказать в одном ящике.
+const ROWS: int = 4
+## Самое большое число заказа: одна стопка.
+const MAX_COUNT: int = 99
+## Число нового заказа.
+const DEFAULT_COUNT: int = 10
+## Лесенка чисел: «+» ставит следующее, «−» — предыдущее.
+const STEPS: Array[int] = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 99]
+## Команды окна (InvOp.NEURON: клетка, действие u8, аргумент u8). Номер ячейки ряда — в самом
+## действии: ACT_PICK + ряд, ACT_MORE + ряд, ACT_LESS + ряд.
+const ACT_PICK: int = 1    ## образец — вещь из ячейки arg (бит ARG_FROM_BOX — ячейка этого ящика, иначе рюкзака)
+const ACT_MORE: int = 5
+const ACT_LESS: int = 9
+const ARG_FROM_BOX: int = 0x80
+## Запись ряда в хвосте сети: вещь u16 · число u8 · лежит u8.
+const NET_ROW: int = 4
+## Раз в столько секунд ящик сверяет, сколько заказанного в нём лежит (табличка над ним).
+const LOOK_EVERY: float = 0.25
+
+const C_WOOD: Color = Color("#A86E44")
+const C_WOOD_D: Color = Color("#7A4A2C")
+const C_BAND: Color = Color("#5E8A5A")
+const C_BAND_HI: Color = Color("#86B07C")
+const C_PAPER: Color = Color("#FFF2D8")
+const C_INK: Color = Color("#6A5646")
+const C_TICK: Color = Color("#3FAE5A")
+const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
+const C_GOLD: Color = Color("#FFD24A")
+const C_DONE: Color = Color("#7BE08A")
+
+## Заказы по ячейкам ряда: вещь (IDs.I.NONE — ячейка пуста) и сколько держать.
+var want_id: PackedInt32Array = PackedInt32Array()
+var want_n: PackedInt32Array = PackedInt32Array()
+## Хост: что уже делают для этого ящика (вещь → сколько): мастер взял припасы и стучит.
+## Пока вещь в работе, второй мастер за ту же не берётся. В сохранение не идёт.
+var _promised: Dictionary = {}
+## Клиент: сколько заказанного лежит, по ячейкам ряда (из хвоста сети).
+var _net_have: PackedInt32Array = PackedInt32Array()
+var _look_t: float = 0.0
+var _look_sig: int = -1
+
+
+func _init() -> void:
+	super()   # слоты сундука: свой _init базовый сам не зовёт
+	kind = "OrderBox"
+	want_id.resize(ROWS)
+	want_n.resize(ROWS)
+	_net_have.resize(ROWS)
+	for k in ROWS:
+		want_id[k] = IDs.I.NONE
+		want_n[k] = 0
+		_net_have[k] = 0
+
+
+# ------------------------------------------------------------------ ЗАКАЗЫ
+
+## Ячейка ряда, где заказана вещь id (−1 — не заказана).
+func row_of(id: int) -> int:
+	if id == IDs.I.NONE:
+		return -1
+	for k in ROWS:
+		if want_id[k] == id:
+			return k
+	return -1
+
+
+func ordered(id: int) -> bool:
+	return row_of(id) >= 0
+
+
+## Сколько вещи id заказано держать (0 — не заказана).
+func target(id: int) -> int:
+	var k: int = row_of(id)
+	return want_n[k] if k >= 0 else 0
+
+
+## Сколько вещи id лежит в ящике. Клиент знает это только про заказанное — из хвоста сети.
+func have(id: int) -> int:
+	if Net.is_client():
+		var k: int = row_of(id)
+		return _net_have[k] if k >= 0 else 0
+	var n: int = 0
+	for s in slots:
+		if not s.is_empty() and s.id == id:
+			n += s.count
+	return n
+
+
+## Сколько вещи id можно положить по заказу прямо сейчас: число минус то, что уже лежит.
+func room(id: int) -> int:
+	return maxi(0, target(id) - have(id))
+
+
+## Сколько вещи id ещё нужно принести или сделать: без того, что уже в работе у мастера.
+func wants(id: int) -> int:
+	return maxi(0, room(id) - int(_promised.get(id, 0)))
+
+
+## Мастер взялся сделать n штук id для этого ящика (хост).
+func promise(id: int, n: int) -> void:
+	if n > 0:
+		_promised[id] = int(_promised.get(id, 0)) + n
+
+
+## Мастер закончил или бросил работу: обещанное снято.
+func unpromise(id: int, n: int) -> void:
+	var left: int = int(_promised.get(id, 0)) - n
+	if left > 0:
+		_promised[id] = left
+	else:
+		_promised.erase(id)
+
+
+## Сколько вещей заказано.
+func order_count() -> int:
+	var n: int = 0
+	for k in ROWS:
+		if want_id[k] != IDs.I.NONE:
+			n += 1
+	return n
+
+
+## Первая ячейка ряда с заказом, которого ещё не хватает (−1 — всё набрано или заказов нет).
+func first_open() -> int:
+	for k in ROWS:
+		if want_id[k] != IDs.I.NONE and have(want_id[k]) < want_n[k]:
+			return k
+	return -1
+
+
+## Все заказы набраны (и хоть один есть).
+func done() -> bool:
+	return order_count() > 0 and first_open() < 0
+
+
+## Ячейка ряда для таблички и подсказки: первая ненабранная, а всё набрано — первая с заказом.
+func shown_row() -> int:
+	var k: int = first_open()
+	if k >= 0:
+		return k
+	for i in ROWS:
+		if want_id[i] != IDs.I.NONE:
+			return i
+	return -1
+
+
+## «стекло 6/10» — заказ ячейки k ("" — ячейка пуста).
+func row_text(k: int) -> String:
+	if k < 0 or k >= ROWS or want_id[k] == IDs.I.NONE:
+		return ""
+	return "%s %d/%d" % [DB.item_name(want_id[k]).to_lower(), have(want_id[k]), want_n[k]]
+
+
+## Положить заказанное: не больше, чем не хватает до числа. Возвращает, сколько не взяли.
+## Так кладут работники и постройки; хозяин руками кладёт мимо этого правила — в ячейки.
+func put(id: int, n: int) -> int:
+	var take: int = mini(n, room(id))
+	if take <= 0:
+		return n
+	var left: int = Inventory.stack_into(slots, id, take)
+	if left != take:
+		queue_redraw()
+	return n - (take - left)
+
+
+## Постройки (пресс, грядка, тележка) кладут в ящик заказа по тому же правилу.
+func receive_item(item_id: int, count: int) -> int:
+	return put(item_id, count)
+
+
+## Можно ли заказать вещь id: настоящая, не снятая и не прокатная (прокатное живёт в рюкзаке).
+static func can_order(id: int) -> bool:
+	return id != IDs.I.NONE and DB.item_defs.has(id) and not DB.item_legacy(id) and not Balance.rented(id)
+
+
+## Поставить образец id в ячейку ряда row (хост и одиночная). Возвращает строку для окна:
+## что теперь заказано — или почему так нельзя.
+func set_order(row: int, id: int) -> String:
+	if row < 0 or row >= ROWS:
+		return ""
+	if not can_order(id):
+		return "Такую вещь заказать нельзя."
+	var name: String = DB.item_name(id).to_lower()
+	var other: int = row_of(id)
+	if other >= 0 and other != row:
+		return "Вещь «%s» уже заказана в соседней ячейке: число меняй там." % name
+	if want_id[row] != id:
+		want_id[row] = id
+		want_n[row] = DEFAULT_COUNT
+	_look_sig = -1
+	queue_redraw()
+	return "Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько." % [name, want_n[row]]
+
+
+## Изменить число заказа в ячейке row по лесенке STEPS: up — больше, иначе меньше; «меньше» на
+## единице снимает заказ. Возвращает строку для окна.
+func step(row: int, up: bool) -> String:
+	if row < 0 or row >= ROWS:
+		return ""
+	if want_id[row] == IDs.I.NONE:
+		return "Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа."
+	var name: String = DB.item_name(want_id[row]).to_lower()
+	var n: int = want_n[row]
+	if up:
+		if n >= MAX_COUNT:
+			return "Больше %d в один ящик не заказать." % MAX_COUNT
+		for v in STEPS:
+			if v > n:
+				n = v
+				break
+	else:
+		var lower: int = 0
+		for v in STEPS:
+			if v < n:
+				lower = v
+		if lower <= 0:
+			want_id[row] = IDs.I.NONE
+			want_n[row] = 0
+			_look_sig = -1
+			queue_redraw()
+			return "Заказ снят: %s." % name
+		n = lower
+	want_n[row] = n
+	_look_sig = -1
+	queue_redraw()
+	return "Заказ: %s × %d." % [name, n]
+
+
+## Команда окна от героя клиента (InvOps, как у ящика запроса): образец или число.
+func net_cmd(p, act: int, arg: int) -> String:
+	if act >= ACT_PICK and act < ACT_PICK + ROWS:
+		var src = slots if (arg & ARG_FROM_BOX) != 0 else (p.inv.slots if p != null and p.get("inv") != null else null)
+		var i: int = arg & (ARG_FROM_BOX - 1)
+		if src == null or i >= src.size() or (src[i] as ItemStack).is_empty():
+			return "В лапе пусто: возьми вещь из рюкзака и положи в ячейку ряда."
+		return set_order(act - ACT_PICK, int((src[i] as ItemStack).id))
+	if act >= ACT_MORE and act < ACT_MORE + ROWS:
+		return step(act - ACT_MORE, true)
+	if act >= ACT_LESS and act < ACT_LESS + ROWS:
+		return step(act - ACT_LESS, false)
+	return ""
+
+
+# ------------------------------------------------------------------ ХОЗЯИН И ПОДСКАЗКИ
+
+## Свой ли ящик герою hero (доска хозяйства).
+func mine(hero) -> bool:
+	return owner_uid >= 0 and owned_by(WormPets.uid_of(hero))
+
+
+## Подсказка HUD у ящика (вместо «открыть сундук»): коротко — вместе с « · [X] — забрать» она
+## должна войти в плашку ПК (сценарий hint_fit меряет её с самым длинным именем вещи).
+func chest_hint() -> String:
+	var k: int = shown_row()
+	if k < 0:
+		return "[E] — выбрать заказ"
+	var more: int = order_count() - 1
+	return "[E] — заказ · %s%s" % [row_text(k), (" +%d" % more) if more > 0 else ""]
+
+
+## То же для телефона: одна фраза без « · » (плашка телефона режет подсказку по нему).
+func touch_hint() -> String:
+	var k: int = shown_row()
+	if k < 0:
+		return "[E] — ящик заказа: выбери в окне, что держать"
+	var more: int = order_count() - 1
+	return "[E] — ящик заказа: %s%s" % [row_text(k), (" и ещё %d" % more) if more > 0 else ""]
+
+
+# ------------------------------------------------------------------ РИСУНОК
+
+## Клавиша «E» рисуется над табличкой заказа (HUD), а не поверх неё.
+func mark_lift() -> float:
+	return 15.0 if shown_row() >= 0 else 0.0
+
+
+## Табличка над ящиком показывает, сколько заказанного лежит: сверяем изредка — ячейки меняют
+## и хозяин в окне, и покупатель, и мастер.
+func _process(delta: float) -> void:
+	super(delta)
+	_look_t -= delta
+	if _look_t > 0.0:
+		return
+	_look_t = LOOK_EVERY
+	var sig: int = 0
+	for k in ROWS:
+		if want_id[k] != IDs.I.NONE:
+			sig = sig * 131 + want_id[k] * 7 + want_n[k] * 3 + have(want_id[k]) + 1
+	if sig != _look_sig:
+		_look_sig = sig
+		queue_redraw()
+
+
+func _draw() -> void:
+	# Деревянный ящик с зелёной крышкой, на боку — листок заказа с галочками.
+	draw_rect(Rect2(-8.0, -6.0, 16.0, 14.0), C_WOOD_D)
+	draw_rect(Rect2(-7.0, -5.0, 14.0, 12.0), C_WOOD)
+	draw_rect(Rect2(-7.0, -5.0, 14.0, 3.0), C_BAND)
+	draw_rect(Rect2(-7.0, -5.0, 14.0, 1.0), C_BAND_HI)
+	draw_rect(Rect2(-5.0, -1.0, 10.0, 8.0), C_WOOD_D)
+	draw_rect(Rect2(-4.0, 0.0, 8.0, 6.0), C_PAPER)
+	for k in 3:
+		var y: float = 1.0 + float(k) * 2.0
+		draw_rect(Rect2(-3.0, y, 1.0, 1.0), C_TICK)
+		draw_rect(Rect2(-1.0, y, 4.0, 1.0), C_INK)
+	if has_meta("icon") or not PixelCanvas.can_draw():
+		return
+	# Табличка: значок вещи и «лежит/заказано». Зелёные цифры — всё набрано.
+	var row: int = shown_row()
+	if row < 0:
+		return
+	var id: int = want_id[row]
+	var text: String = "%d/%d" % [have(id), want_n[row]]
+	var w: float = PixelCanvas.glyphs_width(text, 2.0)
+	var pw: float = 12.0 + w + 3.0
+	var x0: float = roundf(-pw * 0.5)
+	draw_rect(Rect2(x0, -22.0, pw, 14.0), C_PLATE)
+	draw_rect(Rect2(-1.0, -8.0, 2.0, 2.0), C_PLATE)
+	var tex: Texture2D = DB.item_texture(id)
+	if tex != null:
+		draw_texture_rect(tex, Rect2(x0 + 1.0, -20.0, 10.0, 10.0), false)
+	PixelCanvas.draw_glyphs(self, Vector2(x0 + 12.0, -20.0), text, C_DONE if done() else C_GOLD, 2.0)
+
+
+# ------------------------------------------------------------------ СОХРАНЕНИЕ И СЕТЬ
+
+func save_state() -> Dictionary:
+	var d: Dictionary = super()
+	var rows: Array = []
+	for k in ROWS:
+		if want_id[k] != IDs.I.NONE:
+			rows.append([k, want_id[k], want_n[k]])
+	if not rows.is_empty():
+		d["orders"] = rows
+	return d
+
+
+func load_state(d: Dictionary) -> void:
+	super(d)
+	for k in ROWS:
+		want_id[k] = IDs.I.NONE
+		want_n[k] = 0
+	var rows = d.get("orders", [])
+	if rows is Array:
+		for e in rows:
+			if not (e is Array) or (e as Array).size() < 3:
+				continue
+			var k: int = int(e[0])
+			var id: int = int(e[1])
+			if k < 0 or k >= ROWS or not can_order(id) or row_of(id) >= 0:
+				continue
+			want_id[k] = id
+			want_n[k] = clampi(int(e[2]), 1, MAX_COUNT)
+	_promised.clear()
+	_look_sig = -1
+	queue_redraw()
+
+
+## После хвоста сундука — ROWS записей по NET_ROW байт: вещь u16 · число u8 · лежит u8.
+func net_state() -> PackedByteArray:
+	var b: PackedByteArray = super()
+	var o: int = b.size()
+	b.resize(o + ROWS * NET_ROW)
+	for k in ROWS:
+		var id: int = want_id[k]
+		b.encode_u16(o + k * NET_ROW, clampi(id, 0, 0xFFFF))
+		b[o + k * NET_ROW + 2] = clampi(want_n[k], 0, 255)
+		b[o + k * NET_ROW + 3] = clampi(have(id), 0, 255) if id != IDs.I.NONE else 0
+	return b
+
+
+func apply_net_state(b: PackedByteArray) -> int:
+	var o: int = super(b)
+	if o < 0 or b.size() < o + ROWS * NET_ROW:
+		return o
+	var changed: bool = false
+	for k in ROWS:
+		var id: int = b.decode_u16(o + k * NET_ROW)
+		id = id if DB.item_defs.has(id) else IDs.I.NONE
+		var n: int = int(b[o + k * NET_ROW + 2]) if id != IDs.I.NONE else 0
+		var lying: int = int(b[o + k * NET_ROW + 3])
+		if id != want_id[k] or n != want_n[k] or lying != _net_have[k]:
+			want_id[k] = id
+			want_n[k] = n
+			_net_have[k] = lying
+			changed = true
+	if changed:
+		queue_redraw()
+	return o + ROWS * NET_ROW
