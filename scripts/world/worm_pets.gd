@@ -299,12 +299,12 @@ static func raid_eat(box: RequestBox) -> int:
 		eaten += bite
 		var left: int = s.count - bite
 		if left > 0:
-			ItemEntity.drop(s.id, left, at + Vector2(float(k % 5 - 2) * 4.0, 0.0)).despawn = false
+			ItemEntity.drop(s.id, left, at + Vector2(float(k % 5 - 2) * 4.0, 0.0)).keep()
 			k += 1
 		s.take(s.count)
 	var item: int = box.dismantle()
 	if item != IDs.I.NONE:
-		ItemEntity.drop(item, 1, at).despawn = false
+		ItemEntity.drop(item, 1, at).keep()
 	return eaten
 
 
