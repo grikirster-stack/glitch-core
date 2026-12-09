@@ -2778,11 +2778,14 @@ func _setup(s: Dictionary) -> void:
 				# waits — сколько раз ждал, пока заберут прежний, misses — сколько раз сундук был пуст.
 				# Удочка: cast — заброс (0 — леска смотана, 1 — поплавок на воде, 2 — клюёт), fish_n
 				# и fish_cap — сколько рыб в её водоёме и сколько он держит. Коллектор: sky_open —
-				# открыто ли над ним небо (под крышей он не светит).
+				# открыто ли над ним небо (под крышей он не светит). Счётчик: value — цифра, base —
+				# основание, counted и carries — сколько импульсов сосчитал и сколько раз ушёл перенос.
 				for f in ["firing", "color", "active", "lit", "plays", "given", "waits", "misses", "shots", "flips",
-						"cast", "fish_n", "fish_cap", "sky_open"]:
+						"cast", "fish_n", "fish_cap", "sky_open", "value", "counted", "carries"]:
 					if m.get(f) != null:
 						mi[f] = m.get(f)
+				if String(m.kind) == "Counter":
+					mi["base"] = int(m.call("base"))
 				if m.has_method("is_open"):
 					mi["open"] = bool(m.call("is_open"))
 				if m.has_method("burning"):

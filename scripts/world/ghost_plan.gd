@@ -19,7 +19,7 @@ const TILE_ITEMS: Dictionary = {IDs.I.LIGHT_DOOR: [IDs.T.LIGHT_DOOR, IDs.T.LIGHT
 ## Постройки логики, которые тетрадь запоминает («Запомнить мою схему»).
 const LOGIC_KINDS: Array[String] = ["Ember", "Lever", "Button", "Shutter", "ColorGlass", "Plate", "Sensor",
 		"SignalLamp", "Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Mirror", "Mixer", "Prism",
-		"Chest", "Burner", "Collector", "Neuron"]
+		"Chest", "Burner", "Collector", "Neuron", "Counter"]
 ## Сколько клеток вокруг котика запоминает «Запомнить мою схему» (влево-вправо, вверх, вниз).
 const CAPTURE_HALF_W: int = 12
 const CAPTURE_UP: int = 10
@@ -404,6 +404,8 @@ static func label_of(m) -> String:
 		return ["ДЕНЬ", "НОЧЬ", "ВРАГ"][posmod(int(m.dir), 3)]
 	if m is Neuron:
 		return "≥%d" % (m as Neuron).threshold   # порог: сколько «за» нужно, чтобы загореться
+	if m is BeamCounter:
+		return "осн. %d" % (m as BeamCounter).base()   # основание: сколько цифр у разряда
 	return ""
 
 

@@ -197,6 +197,9 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Хозяйство, этап 8: ящик заказа (docs/workers.md § 3, ADR-007) ---
 		"OrderBox":
 			m = OrderBox.new()
+		# --- Логика, набор 5: счёт (docs/logic.md) ---
+		"Counter":
+			m = BeamCounter.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

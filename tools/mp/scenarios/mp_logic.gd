@@ -15,6 +15,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## клиента «В мир» — у хоста в тетради мира и обратно у клиента (Msg.SCHEME_UP / SCHEMES).
 ## Пакет 4: окно нейрона у клиента — вес и урок командой InvOp.NEURON, считает хост; веса,
 ## порог и «горит» — у клиента по net_state.
+## Набор 5: огонёк → кнопка → счётчик единиц → счётчик десятков. Девятка хоста доходит до
+## клиента (net_state); хост жмёт кнопку — «10» и у клиента (свой такт, перенос — свой луч);
+## E хоста обнуляет у клиента сразу, смена основания доходит байтом флагов.
 
 const PLATE_WAIT: float = 12.0
 
@@ -136,6 +139,29 @@ func run_host() -> void:
 			"носик %d, веса %s, порог %d" % [nr.dir if nr != null else -1,
 					str(Array(nr.weights)) if nr != null else "-", nr.threshold if nr != null else -99])
 	await barrier("neuron_ghost")
+	# Набор 5: счёт. Единицы стоят на девяти — следующий импульс даёт перенос в десятки.
+	var y3: int = _o.y - 4
+	MachineBase.place_machine("Ember", Vector2i(_o.x, y3))
+	(World.machines[Vector2i(_o.x, y3)] as Ember).add_coal(2)
+	MachineBase.place_machine("Button", Vector2i(_o.x + 2, y3))
+	MachineBase.place_machine("Counter", Vector2i(_o.x + 4, y3))
+	MachineBase.place_machine("Counter", Vector2i(_o.x + 6, y3))
+	var ones: BeamCounter = World.machines.get(Vector2i(_o.x + 4, y3)) as BeamCounter
+	var tens: BeamCounter = World.machines.get(Vector2i(_o.x + 6, y3)) as BeamCounter
+	ones.set_value(9)
+	await wait(0.6)
+	await barrier("count_built")
+	await barrier("count_seen")
+	(World.machines.get(Vector2i(_o.x + 2, y3)) as BeamButton).press()
+	ok("хост: импульс кнопки — «09» плюс один стало «10»", await wait_until(func() -> bool:
+		return ones.value == 0 and tens.value == 1, 2.0), "%d%d" % [tens.value, ones.value])
+	await barrier("counted")
+	tens.interact(null)
+	ok("хост: E — десятки обнулены", tens.value == 0)
+	await barrier("count_reset")
+	ones.turn()
+	ok("хост: ПКМ — счётчик единиц стал двоичным", ones.base() == 2, str(ones.base()))
+	await barrier("count_base")
 	await barrier("done")
 	share_clear(["logic"])
 	finish()
@@ -238,6 +264,25 @@ func run_client(_i: int) -> void:
 			return nr.dir == 1 and Array(nr.weights) == [2, -3, 1, 4] and nr.threshold == 3, 6.0),
 				"носик %d, веса %s, порог %d" % [nr.dir, str(Array(nr.weights)), nr.threshold])
 	await barrier("neuron_ghost")
+	await barrier("count_built")
+	var y3: int = y - 4
+	ok("c0: счётчики пришли, на единицах — девятка хоста (net_state)", await wait_until(func() -> bool:
+		var a = World.machines.get(Vector2i(x0 + 4, y3))
+		return a is BeamCounter and int(a.value) == 9 and World.machines.get(Vector2i(x0 + 6, y3)) is BeamCounter, 5.0))
+	var ones: BeamCounter = World.machines.get(Vector2i(x0 + 4, y3)) as BeamCounter
+	var tens: BeamCounter = World.machines.get(Vector2i(x0 + 6, y3)) as BeamCounter
+	await barrier("count_seen")
+	ok("c0: хост нажал кнопку — «10» и у клиента", await wait_until(func() -> bool:
+		return ones != null and tens != null and ones.value == 0 and tens.value == 1, 4.0),
+			"%d%d" % [tens.value if tens != null else -1, ones.value if ones != null else -1])
+	await barrier("counted")
+	ok("c0: E хоста по десяткам — у клиента ноль сразу", await wait_until(func() -> bool:
+		return tens != null and tens.value == 0, 1.2))
+	await barrier("count_reset")
+	ok("c0: хост сменил основание — и у клиента счётчик двоичный", await wait_until(func() -> bool:
+		return ones != null and ones.base() == 2 and ones.value == 0, 3.0),
+			"основание %d" % (ones.base() if ones != null else -1))
+	await barrier("count_base")
 	await barrier("done")
 	finish()
 
