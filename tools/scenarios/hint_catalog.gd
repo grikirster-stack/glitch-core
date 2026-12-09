@@ -9,7 +9,7 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"RainbowCore", "SporeBed", "Press", "Storage", "CatBed", "Ember", "ColorGlass", "Shutter", "Lever", "Button",
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
-		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox"]
+		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
@@ -38,6 +38,12 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 		"Blinker":
 			for d in Balance.BLINK_TICKS.size():
 				m.dir = d
+				out.append(m.logic_hint())
+		"Counter":
+			# Каждое основание с самой широкой цифрой.
+			for d in Balance.COUNTER_BASES.size():
+				m.dir = d
+				m.set("value", int(Balance.COUNTER_BASES[d]) - 1)
 				out.append(m.logic_hint())
 		"Neuron":
 			for on in [false, true]:
