@@ -50,7 +50,13 @@ var _metas_was: Array = []
 
 func run() -> void:
 	_read_args()
+	# Стенд мерит хозяйство, а не оборону: мобов, птиц и усталости нет. Сценарий до нас мог
+	# оставить мир «живым» (fire_worm_lava не снимал mobs_in_scenario) — и на CI, где стенд идёт
+	# после всех, дикие черви за две смены сносили ящик запроса: мастера сидели без руды.
 	Game.fish_in_scenario = false
+	Game.mobs_in_scenario = false
+	Game.birds_in_scenario = false
+	Game.fatigue_in_scenario = false
 	player.invuln = 1.0e9
 	_metas_was = Array(player.get_meta_list())
 	_base = stand_in_corridor(1)
@@ -82,7 +88,8 @@ func run() -> void:
 	speed_up(SPEED)
 	await _simulate(int(_args["shifts"]))
 	normal_speed()
-	_report()
+	if _gone().is_empty():
+		_report()
 	ok("хозяйство отработало %d смен" % int(_args["shifts"]), _shifts.size() == int(_args["shifts"]))
 	_checks()
 	player.invuln = 0.0
@@ -95,7 +102,10 @@ func run() -> void:
 ## Что завод обязан успеть за две смены с холодного старта, пока хозяин далеко. Числа — с
 ## запасом: замер идёт на ускорении, и нагруженная машина сдвигает ходки на секунду-другую.
 func _checks() -> void:
-	if _shifts.size() < 2 or String(_args["owner"]) != "far":
+	# Постройку мог снести только мир (мобы, набег): тогда остальные числа — не про хозяйство.
+	var lost: PackedStringArray = _gone()
+	ok("постройки завода целы: за прогон ни одна не пропала", lost.is_empty(), ", ".join(lost))
+	if not lost.is_empty() or _shifts.size() < 2 or String(_args["owner"]) != "far":
 		return
 	var fish: int = 0
 	var stall: int = 0
@@ -130,6 +140,15 @@ func _checks() -> void:
 	ok("работники на местах и получили рыбку за каждую смену после первой: хозяйство платит им само",
 			hired == int(_args["workers"]) and pay == int(_args["workers"]) * Balance.WORKER_PAY * (_shifts.size() - 1),
 			"работников %d, зарплата за прогон %d" % [hired, pay])
+
+
+## Постройки завода, которых к концу прогона нет (метки).
+func _gone() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for tag in _m.keys():
+		if not is_instance_valid(_m[tag]) or (_m[tag] as Node).is_queued_for_deletion():
+			out.append(String(tag))
+	return out
 
 
 func _read_args() -> void:
@@ -417,6 +436,9 @@ func _simulate(shifts: int) -> void:
 		player.vel = Vector2.ZERO
 		if clock >= next_sample:
 			next_sample += 1.0
+			if not _gone().is_empty():
+				print("  [хоз] прогон оборван: пропали постройки — %s" % ", ".join(_gone()))
+				return
 			_sample()
 			if int(_args["debug"]) > 0 and int(next_sample) % 15 == 0:
 				_debug_line()

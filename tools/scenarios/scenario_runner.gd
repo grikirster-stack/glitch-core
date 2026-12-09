@@ -1204,6 +1204,12 @@ func _reset_world() -> void:
 	# ставит time_scale 8 и снимает его в finish(); по таймауту finish не
 	# зовётся, и следующий сценарий живёт ускоренным.
 	Engine.time_scale = 1.0
+	# И его «живой мир» тоже: мобов, птиц и усталость сценарий включает себе сам. Сценарий
+	# «Огненный червь в лаве» оставлял mobs_in_scenario — и полсотни сценариев после него шли
+	# с дикими червями и ниндзя; стенд завода (две смены) терял от них постройки.
+	Game.mobs_in_scenario = false
+	Game.birds_in_scenario = false
+	Game.fatigue_in_scenario = false
 	var p: Player = scene.get("player")
 	# Фантомы прошлого сценария — долой.
 	for n in get_tree().get_nodes_in_group("phantom"):
