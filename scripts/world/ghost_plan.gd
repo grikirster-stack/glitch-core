@@ -208,6 +208,35 @@ static func missing(s: Dictionary, inv) -> Dictionary:
 	return out
 
 
+## Мастерская (docs/adr/0011-workshop.md, этап М3): поставить схему целиком. В свободные
+## клетки блоки встают даром, сразу повёрнутые и настроенные, огоньки — с углём: схема
+## работает и ночью, и под крышей. Клетки, занятые чужим, и клетка, где стоит сам котик,
+## остаются призраками: освободил — нажал на призрак — блок встал. Возвращает, сколько
+## блоков встало. Только мастерская: она одиночная, постройки ставит этот же процесс.
+func build_all(p = null) -> int:
+	if not Game.creative:
+		return 0
+	var n: int = 0
+	for e in cells:
+		if bool(e["done"]) or _blocked(e):
+			continue
+		var c: Vector2i = e["c"]
+		if p != null and is_instance_valid(p) and p.has_method("_cell_hits_hero") and p._cell_hits_hero(c):
+			continue
+		if TILE_ITEMS.has(int(e["item"])):
+			var tiles: Array = TILE_ITEMS[int(e["item"])]
+			if not tiles.has(World.get_tile(c.x, c.y)):
+				World.set_tile(c.x, c.y, int(tiles[0]))
+				n += 1
+		elif not World.machines.has(c) and MachineBase.place_machine(String(e["kind"]), c):
+			n += 1
+			var m = World.machines.get(c)
+			if m is Ember:
+				(m as Ember).add_coal(Balance.EMBER_FUEL_MAX)
+	_check()
+	return n
+
+
 ## Сколько клеток ещё ждут блока.
 func pending() -> int:
 	var n: int = 0
