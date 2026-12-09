@@ -1,0 +1,215 @@
+class_name WorkLumber
+extends Workplace
+## Пенёк лесоруба (docs/workers.md § 3, этап 9 хозяйства): рабочее место лесоруба. Котик идёт к
+## взрослому дереву не дальше LUMBER_REACH клеток, рубит его и тут же сажает на его месте
+## семечко; брёвна, лишнее семечко и спелые плоды несёт в сундук рядом — в любой не дальше
+## WORK_CHEST_CELLS клеток, где есть место. Росток вырастает за 200–260 с, поэтому роща даёт
+## бревно раз в смену с дерева: больше брёвен — больше деревьев, а не лесорубов.
+##
+##   * Рубит всё, что рубит герой и что даёт брёвна: сакуру, яблоню, пальму, ёлочку, каучуковое
+##     дерево, гигантский гриб (шляпки и брёвна). Кусты, колоски, гнёзда и деревья-опоры лиан —
+##     нет.
+##   * Срубленное дерево плодов не даёт, пока не вырастет: сад для корзины ставят дальше
+##     LUMBER_REACH клеток от пенька. Это выбор хозяина — плоды или брёвна с этого места.
+##   * Бревно заказано в ящике заказа рядом (OrderBox) — лесоруб рубит только под заказ: набрали,
+##     сколько просили, — деревья стоят.
+## До пенька брёвна добывал только герой: хозяйство не могло ни продать бревно и дверь, ни
+## собрать заказ краёв на брёвна, ни построить себе новую тележку (стенд farm_factory).
+## Считает хост; у клиента дерево становится ростком по списку растений (Msg.FLORA).
+
+const C_WOOD: Color = Color("#A86E44")
+const C_WOOD_D: Color = Color("#7A4A2C")
+const C_WOOD_HI: Color = Color("#D8A66C")
+const C_RING: Color = Color("#E8C48A")
+const C_IRON: Color = Color("#C8D0DC")
+const C_IRON_D: Color = Color("#7A8496")
+const C_LOG: Color = Color("#B07A48")
+
+var _plant_i: int = -1
+## Что лесоруб несёт от дерева: [[предмет, сколько], …].
+var _carry: Array = []
+## Последний поиск (_tree) пропустил взрослое дерево: его брёвна заказаны рядом и уже набраны.
+var _order_skip: bool = false
+
+
+func _init() -> void:
+	kind = "Lumber"
+	z_index = 3
+
+
+func job_text() -> String:
+	return "рубит деревья у пенька"
+
+
+func place_name() -> String:
+	return "пенёк"
+
+
+## Дерево i, которое рубят, стоит в досягаемости пенька: смещение его клетки от пенька
+## (Vector2i(9999, 9999) — нет: далеко, не дерево или его не рубят).
+func _reach(i: int) -> Vector2i:
+	var pl = World.plants[i]
+	if pl == null or not is_instance_valid(pl):
+		return Vector2i(9999, 9999)
+	var dc: Vector2i = World.world_to_cell(pl.global_position) - cell
+	if absi(dc.x) > Balance.LUMBER_REACH or absi(dc.y) > Balance.LUMBER_REACH or not Game.plant_fellable(i):
+		return Vector2i(9999, 9999)
+	return dc
+
+
+## Пеньку нужен сундук рядом и дерево в досягаемости (оно может ещё расти).
+func setup_problem() -> String:
+	if linked_chest() == null:
+		return "поставь сундук рядом"
+	for i in World.plants.size():
+		if _reach(i).x != 9999:
+			return ""
+	return "рядом нет деревьев"
+
+
+## Ближайшее взрослое дерево не дальше LUMBER_REACH клеток (номер в World.plants; −1 — нет).
+## Дерево, чьи брёвна заказаны в ящике заказа рядом и уже набраны, лесоруб не трогает.
+func _tree() -> int:
+	_order_skip = false
+	var full: Dictionary = {}   # что даёт ствол → заказ на это набран (на один поиск)
+	var best: int = -1
+	var best_d: int = 1 << 30
+	for i in World.plants.size():
+		var dc: Vector2i = _reach(i)
+		if dc.x == 9999 or not bool(World.plants[i].call("grown")):
+			continue
+		var item: int = int(Game._plant_info(i).get("log_item", IDs.I.LOG))
+		if not full.has(item):
+			full[item] = order_left(item) == 0
+		if bool(full[item]):
+			_order_skip = true
+			continue
+		var d: int = dc.x * dc.x + dc.y * dc.y
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## Дело есть, когда рядом сундук с местом под брёвна и взрослое дерево.
+func work_why() -> int:
+	if linked_chest() == null:
+		return Why.NO_CHEST
+	var i: int = _tree()
+	if i < 0:
+		# Взрослые деревья есть, но брёвна рядом заказали и уже набрали: заказ выполнен.
+		return Why.DONE if _order_skip else Why.NOTHING
+	if chest_for(int(Game._plant_info(i).get("log_item", IDs.I.LOG))) == null:
+		return Why.CHEST_FULL
+	return Why.NONE
+
+
+func _start_trip() -> void:
+	var w: int = work_why()
+	if w != Why.NONE:
+		_go(St.IDLE, w)
+		return
+	_plant_i = _tree()
+	_carry = []
+	# Цель — клетка у ствола: дерево стоит на земле, его точка — в твёрдой клетке под ним.
+	var at: Vector2i = World.world_to_cell(World.plants[_plant_i].global_position)
+	if World.is_solid_cell(at):
+		at.y -= 1
+	trip_cells = at - cell
+	# Дерево — LUMBER_EVERY секунд; в обход стены дольше: клетка дороги — WORKER_STEP секунд.
+	_leave(maxf(Balance.LUMBER_EVERY, float(path_cells()) * 2.0 * Balance.WORKER_STEP))
+
+
+## У дерева: срубить и посадить семечко (Game.plant_fell). Дерево успел срубить герой или оно
+## ещё росток — лесоруб вернётся с пустыми лапами.
+func _midway() -> void:
+	_carry = Game.plant_fell(_plant_i)
+	if not _carry.is_empty():
+		_sound("mine", -10.0, 0.75)
+
+
+## У пенька: брёвна, семечко и плоды — в сундуки рядом, ближние первыми.
+func _finish_trip() -> void:
+	_unload()
+
+
+## Положить ношу: что не влезло или сундуки сняли — на землю у пенька. В счёт «за смену» идут
+## брёвна (или шляпки гриба) — то, ради чего дерево рубили.
+func _unload() -> void:
+	if _carry.is_empty():
+		return
+	var logs: int = int(_carry[0][1])
+	for row in _carry:
+		var left: int = stow_near(int(row[0]), int(row[1]))
+		if left > 0:
+			ItemEntity.drop(int(row[0]), left, global_position + Vector2(0.0, -6.0))
+	_carry = []
+	_count(logs)
+
+
+## Ходку прервали на обратном пути (ночь, нет рыбки за смену): ноша не пропадает.
+func _go(s: int, w: int) -> void:
+	if state == St.WORK and s != St.WORK and not _carry.is_empty() and Net.is_authority():
+		_unload()
+	super(s, w)
+
+
+func _on_destroyed() -> void:
+	if Net.is_authority():
+		for row in _carry:
+			ItemEntity.drop(int(row[0]), int(row[1]), global_position + Vector2(0.0, -6.0))
+	_carry = []
+	super()
+
+
+func _why_text() -> String:
+	if why == Why.NOTHING:
+		return "ждёт: деревья ещё растут"
+	# Рядом только ящик заказа, а бревно в нём не заказано (или ящик забит): сундука нет.
+	if why == Why.CHEST_FULL and only_order_boxes():
+		return "ждёт: ящик это не берёт"
+	return super()
+
+
+func _work_text() -> String:
+	return "рубит дерево"
+
+
+func count_text() -> String:
+	return "брёвен за смену %d" % moved if moved > 0 else ""
+
+
+func why_short() -> String:
+	if state == St.IDLE and why == Why.NOTHING:
+		return "деревья растут"
+	if state == St.IDLE and why == Why.CHEST_FULL and only_order_boxes():
+		return "ящик не берёт"
+	return super()
+
+
+func _draw() -> void:
+	# Пенёк с годовыми кольцами на срезе и топор, воткнутый в него; в значке и после первой
+	# ходки рядом лежит полено.
+	draw_rect(Rect2(-6.0, 2.0, 12.0, 6.0), C_WOOD_D)
+	draw_rect(Rect2(-5.0, 2.0, 10.0, 5.0), C_WOOD)
+	draw_rect(Rect2(-7.0, 7.0, 3.0, 1.0), C_WOOD_D)
+	draw_rect(Rect2(4.0, 7.0, 3.0, 1.0), C_WOOD_D)
+	draw_rect(Rect2(-3.0, 3.0, 1.0, 4.0), C_WOOD_D)
+	draw_rect(Rect2(2.0, 4.0, 1.0, 3.0), C_WOOD_D)
+	draw_rect(Rect2(-6.0, 0.0, 12.0, 2.0), C_WOOD_HI)
+	draw_rect(Rect2(-4.0, 0.0, 8.0, 1.0), C_RING)
+	draw_rect(Rect2(-2.0, 1.0, 4.0, 1.0), C_RING)
+	# Топор: топорище наискось, лезвие в срезе.
+	for k in 6:
+		draw_rect(Rect2(-1.0 + float(k), -1.0 - float(k), 2.0, 1.0), C_WOOD_D)
+	draw_rect(Rect2(-4.0, -3.0, 4.0, 3.0), C_IRON)
+	draw_rect(Rect2(-4.0, -1.0, 4.0, 1.0), C_IRON_D)
+	draw_rect(Rect2(-5.0, -2.0, 1.0, 2.0), C_IRON)
+	if has_meta("icon") or moved > 0:
+		draw_rect(Rect2(5.0, 5.0, 3.0, 3.0), C_LOG)
+		draw_rect(Rect2(5.0, 5.0, 3.0, 1.0), C_WOOD_HI)
+	if has_meta("icon"):
+		return
+	# Котик: у пенька или на дороге к дереву и обратно (на обратном пути — с бревном).
+	var spot: Dictionary = worker_spot()
+	_draw_worker(spot["at"], int(spot["face"]), C_LOG if _returning() and state == St.WORK else Color(0, 0, 0, 0))

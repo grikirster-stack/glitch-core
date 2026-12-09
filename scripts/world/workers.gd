@@ -11,6 +11,13 @@ extends RefCounted
 ## после ходки. Раньше котик был привязан к месту, у которого его расколдовали: «два кота
 ## стоят и ничего не делают, хотя я рядом поставил удочку» (плейтест, декабрь 2026).
 ##
+## Раздача по важности (стенд farm_factory, декабрь 2026). Мест больше, чем работников, —
+## заждавшееся есть всегда, и котик уходил после каждой ходки: четверть светового дня
+## хозяйство шло, а не работало, а покупатель ждал продавца в общей очереди и уходил. Теперь:
+##   * срочное место (Workplace.urgent) зовёт ближнего работника сразу (answer_call);
+##   * пришёл на место — стоит вахту WORKER_WATCH секунд и только потом уходит (after_trip);
+##   * дорога в счёт: секунда ходу стоит WORKER_WALK_WEIGHT секунд ожидания (reassign).
+##
 ## Зарплата — рыбка за смену из копилки рядом (FishPail). Нет рыбки — работник отдыхает
 ## и не уходит. Ночью работники спят.
 
@@ -365,10 +372,21 @@ static func _open_places(from: Workplace) -> Array:
 	return out
 
 
+## Сколько секунд работнику идти с места a на место b: клетка — WORKER_STEP секунд. Считаем
+## по прямой (шаги по сторонам клеток): дорогу в обход стен знает WorkerPath, а выбирать место
+## по ней на каждую ходку дорого.
+static func walk_secs(a: Workplace, b: Workplace) -> float:
+	var dc: Vector2i = b.cell - a.cell
+	return float(absi(dc.x) + absi(dc.y)) * Balance.WORKER_STEP
+
+
 ## Работник места from уходит туда, где есть дело (хост). min_wait — сколько секунд дело на
 ## свободном месте должно прождать: 0 — у from дела нет, годится любое место с делом;
 ## WORKER_FAIR_WAIT — у from дело есть, но другое место заждалось. Из подходящих — то, что
-## ждёт дольше, среди равных — ближнее. true — ушёл.
+## ждёт дольше; дорога в счёт: секунда ходу стоит WORKER_WALK_WEIGHT секунд ожидания. Раньше
+## расстояние только рассуживало равных, и котик шёл через всё хозяйство мимо места в пяти
+## клетках, которое прождало на секунду меньше. У from дело есть — уходит, только если идти
+## стоит: место прождало дольше, чем стоит дорога до него. true — ушёл.
 static func reassign(from: Workplace, min_wait: float) -> bool:
 	if not Net.is_authority() or from == null or from.worker <= 0 or from.owner_uid < 0 or not from.joins_pool():
 		return false
@@ -378,8 +396,9 @@ static func reassign(from: Workplace, min_wait: float) -> bool:
 		var w: Workplace = m
 		if w.want_time() < min_wait or w.work_why() != Workplace.Why.NONE:
 			continue
-		var dc: Vector2i = w.cell - from.cell
-		var score: float = w.want_time() * 100.0 - float(absi(dc.x) + absi(dc.y))
+		var score: float = w.want_time() - Balance.WORKER_WALK_WEIGHT * walk_secs(from, w)
+		if min_wait > 0.0 and score <= 0.0:
+			continue
 		if score > best_score:
 			best_score = score
 			best = w
@@ -389,6 +408,70 @@ static func reassign(from: Workplace, min_wait: float) -> bool:
 	from.send_worker(best)
 	_teach_switch(best, who)
 	return true
+
+
+## Ходка на месте from сделана (хост): зовёт срочное место — туда; иначе работник стоит вахту
+## (WORKER_WATCH секунд), и только потом уходит туда, где дело заждалось. true — ушёл.
+static func after_trip(from: Workplace) -> bool:
+	if answer_call(from):
+		return true
+	if from == null or from.watch_time() < Balance.WORKER_WATCH:
+		return false
+	return reassign(from, Balance.WORKER_FAIR_WAIT)
+
+
+## Срочное место зовёт (Workplace.urgent): работник места from идёт туда, если он ближний из
+## тех, кто может прийти, — остальные остаются при своём деле. Зовут и того, кто стоит без
+## дела, и того, кто только что кончил ходку; вахта тут не в счёт. true — ушёл.
+static func answer_call(from: Workplace) -> bool:
+	if not Net.is_authority() or from == null or from.worker <= 0 or from.owner_uid < 0 or not from.joins_pool():
+		return false
+	# Сам на срочном деле — не уходит: покупатель ждёт его тут.
+	if from.urgent() and from.work_why() == Workplace.Why.NONE:
+		return false
+	var best: Workplace = null
+	var best_walk: float = INF
+	# Срочных мест мало (продавец у прилавка) — сначала дешёвое «зовёт ли», потом всё остальное:
+	# спрашивают каждую секунду у каждого работника без дела.
+	for m in places():
+		var w: Workplace = m
+		if w == from or w.worker > 0 or not w.urgent() or w.owner_uid != from.owner_uid or w._destroyed \
+				or not w.joins_pool() or not w.open_for_hire():
+			continue
+		var dc: Vector2i = w.cell - from.cell
+		if maxi(absi(dc.x), absi(dc.y)) > Balance.WORKER_SWITCH_CELLS or w.work_why() != Workplace.Why.NONE \
+				or w.pail_problem() != "":
+			continue
+		var walk: float = walk_secs(from, w)
+		if walk < best_walk and not _closer_hand(w, from, walk):
+			best_walk = walk
+			best = w
+	if best == null:
+		return false
+	var who: String = from.worker_name()
+	from.send_worker(best)
+	_teach_switch(best, who)
+	return true
+
+
+## Есть ли у хозяина работник ближе к месту place, чем me (идти me — my_walk секунд), который
+## тоже может прийти: работает или ждёт, не спит и не занят срочным делом сам. Кто уже идёт на
+## другое место, не в счёт — он дойдёт и возьмётся за своё.
+static func _closer_hand(place: Workplace, me: Workplace, my_walk: float) -> bool:
+	for m in places():
+		var w: Workplace = m
+		if w == me or w == place or w.worker <= 0 or w.owner_uid != place.owner_uid or not w.joins_pool() or w._destroyed:
+			continue
+		if w.state != Workplace.St.IDLE and w.state != Workplace.St.WORK:
+			continue
+		if w.urgent() and w.work_why() == Workplace.Why.NONE:
+			continue
+		var dc: Vector2i = w.cell - place.cell
+		if maxi(absi(dc.x), absi(dc.y)) > Balance.WORKER_SWITCH_CELLS:
+			continue
+		if walk_secs(w, place) < my_walk:
+			return true
+	return false
 
 
 ## Первый переход работника — слово хозяину, раз за игру: работники ходят за делом сами.

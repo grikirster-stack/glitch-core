@@ -9,6 +9,12 @@ extends ScenarioBase
 ##  * хозяин далеко: с работником прилавок открыт, приходит только тот, чей заказ есть в
 ##    сундуке, — и не обязательно первый по плану; заказа нет — терпение стоит, никто не
 ##    уходит обиженным; ночью (работники спят) без хозяина прилавок закрыт;
+##  * хозяин далеко, работники заняты, а покупатель пришёл — место продавца срочное: после
+##    ходки идёт ближний из них, вахту не достояв; хозяин рядом — срочности нет, покупатель
+##    берёт из сундука сам;
+##  * хозяин рядом, но не у самого прилавка (дальше STALL_SELF_CELLS клеток), а продавец есть —
+##    торгует продавец: за товаром, которого нет в сундуке, не приходят; подошёл к прилавку —
+##    пришли; без работников «у прилавка» — прежние STALL_AT_CELLS клеток;
 ##  * расколдованный котик остаётся и у прилавка; снял прилавок — продавец переходит на
 ##    свободное место или ждёт новое; новый прилавок берёт ждущего;
 ##  * выручку продавец кладёт в копилку рядом (полная лишнего не берёт); покупатель взял сам
@@ -37,6 +43,8 @@ func run() -> void:
 	await _comes_and_sells()
 	await _busy_and_back()
 	await _owner_far()
+	await _urgent_call()
+	await _owner_nearby()
 	await _hire_and_pickup()
 	_net_and_save()
 	_cleanup()
@@ -303,6 +311,124 @@ func _owner_far() -> void:
 	player.global_position = home
 	player.vel = Vector2.ZERO
 	await wait(1.0)
+
+
+# ------------------------------------------------------------------ СРОЧНОЕ ДЕЛО: ПОКУПАТЕЛЬ ЖДЁТ
+
+## Хозяин далеко, оба работника заняты у корзин, а к прилавку пришёл покупатель за товаром из
+## сундука: отдать его может только продавец. Место продавца зовёт сразу — идёт ближний из двоих,
+## как только кончит ходку, вахту не достояв; дальний остаётся при деле.
+func _urgent_call() -> void:
+	var stall: Stall = _stall()
+	var chest: Chest = World.machines.get(_at(5)) as Chest
+	var far_basket: WorkBasket = World.machines.get(_at(13)) as WorkBasket
+	_empty(chest)
+	stall.queue.clear()
+	_farm()["came"] = 0
+	var who: String = stall.seller.worker_name()
+	# Вторая корзина — ближе к прилавку; дело у обеих: яблоня с плодами в досягаемости каждой.
+	var near_basket: WorkBasket = _place("Basket", 9) as WorkBasket
+	_place("Chest", 10)
+	_fruit(60)
+	var went: bool = await wait_until(func() -> bool: return near_basket.worker > 0, Balance.WORKER_SWITCH_WAIT + 4.0)
+	ok("покупателей нет, у корзин поспели плоды — продавец ушёл к ближней: дорога в счёт", went
+			and near_basket.worker_name() == who and far_basket.worker == 0 and stall.seller.worker == 0,
+			"ближняя %d, дальняя %d" % [near_basket.worker, far_basket.worker])
+	far_basket.hire(player, 8)
+	var other: String = far_basket.worker_name()
+	await wait_until(func() -> bool: return near_basket.state == Workplace.St.WORK and far_basket.state == Workplace.St.WORK,
+			12.0 * Balance.WORKER_STEP + 4.0)
+	ok("место продавца срочное, только когда хозяин далеко: рядом с хозяином покупатель берёт из сундука сам",
+			not stall.remote and not stall.seller.urgent())
+	var home: Vector2 = player.global_position
+	player.global_position = home + Vector2(float((Balance.STALL_REACH + 12) * World.TILE), 0.0)
+	await wait(0.8)
+	var next: Array = _stock(chest)
+	var c: Dictionary = await _customer(stall)
+	ok("хозяин далеко, оба работника при деле, покупатель пришёл за товаром из сундука — место продавца зовёт",
+			not c.is_empty() and stall.remote and stall.seller.urgent() and stall.seller.work_why() == Workplace.Why.NONE
+			and near_basket.worker > 0 and far_basket.worker > 0, "why %d" % stall.seller.work_why())
+	var took: bool = await wait_until(func() -> bool: return stall.seller.worker > 0, Balance.BASKET_EVERY + 5.0)
+	ok("после ходки к прилавку идёт ближний работник, вахту не достояв; дальний остаётся при деле", took
+			and stall.seller.worker_name() == who and near_basket.worker == 0 and far_basket.worker_name() == other,
+			"за прилавком %s, у дальней корзины %s" % [stall.seller.worker_name(), far_basket.worker_name()])
+	var sold: bool = not c.is_empty() and await wait_until(func() -> bool: return int(c["st"]) == Stall.Cs.HAPPY,
+			6.0 * Balance.WORKER_STEP + Balance.STALL_SELLER_SERVE + 3.0)
+	ok("дошёл и отдал заказ, пока полоска зелёная", sold and chest_count(chest, int(next[0])) == 0,
+			"в сундуке %d" % chest_count(chest, int(next[0])))
+	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
+	# Убрать за собой: плодов нет, второй работник и ближняя корзина — долой, хозяин дома.
+	_fruit(0)
+	far_basket._release()
+	remove_machine(_at(9))
+	remove_machine(_at(10))
+	player.global_position = home
+	player.vel = Vector2.ZERO
+	await wait(1.0)
+
+
+# ------------------------------------------------------------------ ХОЗЯИН РЯДОМ, НО НЕ У ПРИЛАВКА
+
+func _owner_nearby() -> void:
+	var stall: Stall = _stall()
+	var chest: Chest = World.machines.get(_at(5)) as Chest
+	_empty(chest)
+	stall.queue.clear()
+	_farm()["came"] = 0
+	var home: Vector2 = player.global_position
+	var near: int = Balance.STALL_SELF_CELLS + 3
+	var aside: Vector2 = Vector2(World.cell_to_world(_at(4 + near)).x, home.y)
+	# Хозяин чинит что-то в шести клетках от прилавка; продавец на месте.
+	player.global_position = aside
+	player.vel = Vector2.ZERO
+	await wait(0.8)
+	ok("хозяин в %d клетках от прилавка, продавец есть — торгует продавец, а не хозяин" % near,
+			stall.why == Stall.Why.OPEN and not stall.remote and stall.owner_away and stall._seller_ready()
+			and near <= Balance.STALL_AT_CELLS, "away %s, remote %s" % [str(stall.owner_away), str(stall.remote)])
+	var came0: int = int(_farm()["came"])
+	var left0: int = int(_farm()["left"])
+	stall._next_t = 0.05
+	await wait(2.4)
+	ok("за товаром, которого нет в сундуке, никто не приходит — обижаться некому", int(_farm()["came"]) == came0
+			and stall.queue.is_empty() and int(_farm()["left"]) == left0 and stall.waits_owner
+			and stall.logic_hint() == "Покупатели ждут хозяина у прилавка", stall.logic_hint())
+	ok("хозяину сказано, что его ждут и что товар в сундуке всё решит", note_has("ждут тебя"))
+	# Тот же заказ в сундуке — приходит, продавец отдаёт.
+	var next: Array = _stock(chest)
+	var arrived: bool = await wait_until(func() -> bool: return int(_farm()["came"]) > came0, 3.0)
+	stall._next_t = 999.0
+	var c: Dictionary = stall.queue[stall.queue.size() - 1] if not stall.queue.is_empty() else {}
+	var sold: bool = not c.is_empty() and await wait_until(func() -> bool: return int(c["st"]) == Stall.Cs.HAPPY,
+			Balance.STALL_ARRIVE + Balance.STALL_SELLER_SERVE + 3.0)
+	ok("товар лёг в сундук — покупатель пришёл, продавец отдал, хозяин работу не бросал", arrived and sold
+			and chest_count(chest, int(next[0])) == 0)
+	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
+	# Хозяин подошёл к самому прилавку — торгует сам: приходят и за тем, чего в сундуке нет.
+	player.global_position = home
+	player.vel = Vector2.ZERO
+	await wait(0.8)
+	came0 = int(_farm()["came"])
+	stall._next_t = 0.05
+	var came: bool = await wait_until(func() -> bool: return int(_farm()["came"]) > came0, 3.0)
+	stall._next_t = 999.0
+	ok("хозяин у самого прилавка (ближе %d клеток) — встречает покупателей сам: пришёл и тот, чьего товара нет" % Balance.STALL_SELF_CELLS,
+			came and not stall.owner_away and not stall.queue.is_empty(), "away %s" % str(stall.owner_away))
+	stall.queue.clear()
+	# Работников нет вовсе — «у прилавка» по-прежнему в десяти клетках: торговать больше некому.
+	var keep_w: int = stall.seller.worker
+	var keep_s: int = stall.seller.state
+	stall.seller.worker = 0
+	stall.seller.state = Workplace.St.EMPTY
+	player.global_position = aside
+	await wait(0.8)
+	ok("без работников хозяин в %d клетках — «у прилавка», как раньше" % near, not stall._seller_ready()
+			and not stall.owner_away and not stall.remote)
+	stall.seller.worker = keep_w
+	stall.seller.state = keep_s
+	player.global_position = home
+	player.vel = Vector2.ZERO
+	_farm()["came"] = 0
+	await wait(0.8)
 
 
 # ------------------------------------------------------------------ НАНЯТЬ И СНЯТЬ

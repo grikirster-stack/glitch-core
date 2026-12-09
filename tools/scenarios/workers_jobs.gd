@@ -6,8 +6,10 @@ extends ScenarioBase
 ##  * у места нет дела — работник сам уходит на свободное место хозяина, где оно есть; смена,
 ##    за которую он получил рыбку, идёт с ним; свободное место говорит «ждёт работника», а не
 ##    «ждёт котика-ниндзя»;
-##  * место, где дело заждалось, забирает работника у занятого после ходки: один котик на
-##    два места ходит между ними;
+##  * место, где дело заждалось, забирает работника у занятого после ходки — когда тот отстоял
+##    вахту (WORKER_WATCH): один котик на два места ходит между ними, а не после каждой ходки;
+##  * дорога в счёт: из двух свободных мест работник берёт ближнее, если дальнее ждёт ненамного
+##    дольше;
 ##  * сторож поста не бросает и на дневную работу не ходит;
 ##  * сняли место с работником — он переходит на свободное; некуда — ждёт, и ждать могут двое;
 ##  * сундук — любой не дальше WORK_CHEST_CELLS клеток: ближний полон — плоды идут в следующий;
@@ -34,6 +36,7 @@ func run() -> void:
 	await wait(0.3)
 	await _any_job()
 	await _fair()
+	await _near_first()
 	_guard_stays()
 	await _pickup_moves()
 	await _chests()
@@ -131,17 +134,57 @@ func _fair() -> void:
 	ok("у свободной тележки дело ждёт — счёт идёт", cart2.want_time() >= 2.0 and cart2.work_why() == Workplace.Why.NONE,
 			"%.1f с" % cart2.want_time())
 	ok("пока дело ждёт меньше %d с, работник не уходит" % int(Balance.WORKER_FAIR_WAIT), cart1.worker > 0)
-	# Дело у второй заждалось: после ходки работник идёт к ней.
+	# Дело у второй заждалось, но вахту у первой работник не отстоял: ещё ходка — и он тут же.
 	cart2._want_t = Balance.WORKER_FAIR_WAIT
+	var moved0: int = cart1.moved
+	await wait_until(func() -> bool: return cart1.moved > moved0, 9.0)
+	await wait(0.3)
+	ok("вахта не отстояна — работник остаётся, хотя у второй дело заждалось", cart1.worker > 0 and cart2.worker == 0
+			and cart1.moved > moved0 and cart1.watch_time() < Balance.WORKER_WATCH,
+			"на месте %.1f с из %d, у второй ждут %.1f с" % [cart1.watch_time(), int(Balance.WORKER_WATCH), cart2.want_time()])
+	# Вахта отстояна: после ходки работник идёт ко второй.
+	cart1._watch_t = Balance.WORKER_WATCH
 	var went: bool = await wait_until(func() -> bool: return cart2.worker > 0, 9.0)
-	ok("дело заждалось — после ходки работник перешёл ко второй тележке", went and cart1.worker == 0
+	ok("вахта отстояна, дело заждалось — после ходки работник перешёл ко второй тележке", went and cart1.worker == 0
 			and cart2.worker_name() == who and cart1.moved >= Balance.CART_LOAD, "%s, у первой %d" % [cart2.worker_name(), cart1.moved])
+	ok("вахта на новом месте — с нуля: дорога не в счёт", cart2.watch_time() < 1.0, "%.1f с" % cart2.watch_time())
 	var second: bool = await wait_until(func() -> bool: return chest_count(dst2, IDs.I.COAL) >= Balance.CART_LOAD, 12.0)
 	ok("и возит у второй; первая теперь ждёт своей очереди", second and cart1.want_time() > 0.0,
 			"угля %d, первая ждёт %.1f с" % [chest_count(dst2, IDs.I.COAL), cart1.want_time()])
 	ok("свободная тележка зовёт: «ждёт работника» и как её повернуть — в плашку влезает",
 			cart1.logic_hint() == "Тележка ждёт работника · ПКМ — повернуть", cart1.logic_hint())
 	_wipe([2, 3, 6, 9, 10, 13])
+
+
+# ------------------------------------------------------------------ ДОРОГА В СЧЁТ
+
+## Два свободных места с делом: ближнее ждёт пять секунд, дальнее — десять. Раньше работник шёл
+## к тому, что ждёт дольше, через весь двор; теперь секунда ходу стоит WORKER_WALK_WEIGHT секунд
+## ожидания, и он берёт ближнее.
+func _near_first() -> void:
+	var idle: WorkBasket = _place("Basket", 2) as WorkBasket
+	idle.hire(player, 9)
+	var who: String = idle.worker_name()
+	await wait(1.4)
+	var src_n: Chest = _place("Chest", 4) as Chest
+	var near: WorkCart = _place("Cart", 5, 0) as WorkCart
+	_place("Chest", 7)
+	var src_f: Chest = _place("Chest", 13) as Chest
+	var far: WorkCart = _place("Cart", 14, 0) as WorkCart
+	_place("Chest", 16)
+	Workplace.stow(src_n, IDs.I.STONE, 30)
+	Workplace.stow(src_f, IDs.I.COAL, 30)
+	near._want_t = 5.0
+	far._want_t = 10.0
+	var near_score: float = near.want_time() - Balance.WORKER_WALK_WEIGHT * Workers.walk_secs(idle, near)
+	var far_score: float = far.want_time() - Balance.WORKER_WALK_WEIGHT * Workers.walk_secs(idle, far)
+	ok("дорога в счёт: дальнее место ждёт дольше, но ближнее выгоднее", far.want_time() > near.want_time()
+			and near_score > far_score, "ближнее %.1f, дальнее %.1f" % [near_score, far_score])
+	var went: bool = await wait_until(func() -> bool: return near.worker > 0 or far.worker > 0,
+			Balance.WORKER_SWITCH_WAIT + 3.0)
+	ok("работник без дела ушёл к ближнему месту, а не через весь двор", went and near.worker > 0 and far.worker == 0
+			and near.worker_name() == who, "ближнее %d, дальнее %d" % [near.worker, far.worker])
+	_wipe([2, 4, 5, 7, 13, 14, 16])
 
 
 # ------------------------------------------------------------------ СТОРОЖ

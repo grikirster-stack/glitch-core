@@ -188,13 +188,17 @@ func _owner_near() -> bool:
 	return d.x <= reach and d.y <= reach
 
 
-## Хозяин у прилавка: ближе STALL_AT_CELLS клеток — он сам встречает покупателей.
+## Хозяин у прилавка: ближе STALL_AT_CELLS клеток — он сам встречает покупателей. Есть кому
+## встать за прилавок (продавец тут или придёт сам) — «у прилавка» значит у самого прилавка,
+## ближе STALL_SELF_CELLS клеток: хозяин, который работает по соседству, торговлю не ведёт, и
+## за товаром, которого в сундуках нет, никто не приходит.
 func _owner_at() -> bool:
 	var h: Node2D = _owner_hero()
 	if h == null:
 		return false
 	var d: Vector2 = (h.global_position - global_position).abs()
-	var reach: float = float(Balance.STALL_AT_CELLS * World.TILE)
+	var cells: int = Balance.STALL_SELF_CELLS if _seller_ready() else Balance.STALL_AT_CELLS
+	var reach: float = float(cells * World.TILE)
 	return d.x <= reach and d.y <= reach
 
 
