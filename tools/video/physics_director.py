@@ -19,6 +19,9 @@ godot --headless --path . --import. Ключ --allow-script-errors снимае�
 import argparse
 import json
 from pathlib import Path
+import itertools
+import math
+import re
 import sys
 import time
 
@@ -34,8 +37,38 @@ G = 41                       # ряд, по которому ходят коти
 TILE_NAME = {v: k for k, v in T.items()}
 
 
+def split_points(text, count, least=8, most=38, inner=8):
+    """Где разрезать реплику на части (не меньше count): после конца фразы, двоеточия, тире или запятой.
+    Знаки препинания важнее ровных долей; часть длиннее most знаков — это четыре секунды неподвижного облачка.
+    Часть короче least знаков не нужна, а не последняя — ещё и не короче inner: её сменит следующая, и короткую
+    не успеть прочесть. Возвращает номера знаков, с которых начинаются части после первой; резать негде — []."""
+    fines = {}
+    for match in re.finditer(r"[.!?…]+ |[:;] | — |, | ", text):
+        token = match.group(0)
+        fines[match.end()] = 0 if token[0] in ".!?…" else 6 if token[0] in ":; " and token != " " else \
+            10 if token[0] == "," else 30
+    best = None
+    for parts in (count, count + 1):
+        even = len(text) / parts
+        for cuts in itertools.combinations(sorted(fines), parts - 1):
+            bounds = (0,) + cuts + (len(text),)
+            sizes = [len(text[a:b].strip()) for a, b in zip(bounds, bounds[1:])]
+            if min(sizes) < least or min(sizes[:-1]) < inner:
+                continue
+            cost = (sum(fines[cut] for cut in cuts) + 2 * sum(max(0, size - most) for size in sizes)
+                    + 0.5 * sum(abs(size - even) for size in sizes) + 8 * (parts - count))
+            if best is None or cost < best[0]:
+                best = (cost, list(cuts))
+    return best[1] if best else []
+
+
 class Shoot:
     """Один дубль: метки, реплики, журнал."""
+
+    SPLIT_FROM = 4.0     # реплика котика от четырёх секунд показывается по частям: иначе кадр под ней стоит
+    PART = 3.6           # часть облачка — в среднем не дольше 3,6 с голоса: печатается она полторы секунды
+    GAP = 0.3            # на столько облачко исчезает перед новым: смену текста на месте в кадре почти не видно
+    KEEP = 3.6           # заметка держится не дольше: она уже прочитана, а её уход — тоже движение в кадре
 
     def __init__(self, ep, quick):
         self.ep = ep
@@ -45,6 +78,7 @@ class Shoot:
         self.marks, self.vo, self.log, self.dur = [], [], [], {}
         self.quick = quick
         self.lines, self.speaker = {}, {}
+        self.beats = None
 
     def load_lines(self, lines):
         """lines: {ключ: (кто, текст)}; кто — "n" (рассказчица), "t" (Тим), "k" (Кир)."""
@@ -55,6 +89,96 @@ class Shoot:
             path = self.vid / "voice" / f"{key}.mp3"
             self.dur[key] = 0.3 if self.quick else ENV.duration(path)
 
+    def load_beats(self, beats):
+        """Поле серии BEATS — {ключ реплики: правило}: что меняется в кадре под длинной репликой, чтобы он не
+        стоял. Серия с этим полем показывает длинные реплики котиков по частям (границы режиссёр находит сам).
+        Правило — список: строка — слова реплики, с которых начинается новая часть облачка (свои границы);
+        (когда, текст[, кто]) — заметка слушателя: когда — секунда реплики или её слова, текст — что в облачке
+        ("" — убрать прежнюю), кто — "t" или "k" (по умолчанию Тим) либо точка кадра (столбец, ряд): там заметка
+        встаёт подписью, когда облачко котика закрыло бы стенд; пара точек — для широкого и вертикального кадра.
+        False — реплику не делить."""
+        self.beats = beats
+        for key, rows in (beats or {}).items():
+            if key not in self.lines:
+                sys.exit(f"BEATS: в серии нет реплики {key}")
+            for row in rows or []:
+                phrase = row if isinstance(row, str) else row[0]
+                if isinstance(phrase, str) and phrase not in self.lines[key]:
+                    sys.exit(f"BEATS: в реплике {key} нет слов «{phrase}»")
+                if isinstance(row, str):
+                    continue
+                who = row[2] if len(row) > 2 else "t"
+                if isinstance(who, str):
+                    if who not in ("t", "k"):
+                        sys.exit(f"BEATS: в реплике {key} заметку показывает «t», «k» или точка кадра, а не «{who}»")
+                    if {"t": TIM, "k": KIR}[who] == self.speaker[key]:
+                        sys.exit(f"BEATS: в реплике {key} заметка стоит у самого говорящего")
+                else:
+                    points = who if isinstance(who[0], (tuple, list)) else [who]
+                    if not all(len(point) == 2 for point in points) or len(points) > 2:
+                        sys.exit(f"BEATS: в реплике {key} точка подписи — (столбец, ряд) или пара таких точек")
+
+    @staticmethod
+    def note_owner(who, portrait):
+        """Чьё облачко у заметки: «t» и «k» — котики, точка (столбец, ряд) — подпись на этом месте кадра."""
+        if isinstance(who, str):
+            return {"t": TIM, "k": KIR}[who]
+        point = who[-1 if portrait else 0] if isinstance(who[0], (tuple, list)) else who
+        return f"@at:{point[0]:g},{point[1]:g}"
+
+    def parts(self, key):
+        """Части облачка реплики котика: [(секунда, текст), …]; короткая реплика — одна часть."""
+        text, d = self.lines[key], self.dur[key]
+        rule = (self.beats or {}).get(key, [])
+        named = [row for row in rule or [] if isinstance(row, str)]
+        if named:
+            cuts = sorted(text.index(phrase) for phrase in named)
+        elif rule is False or d < self.SPLIT_FROM:
+            return [(0.0, text)]
+        else:
+            # Не последняя часть звучит не меньше 1,4 с: иначе её не успеть прочесть.
+            cuts = split_points(text, math.ceil(d / self.PART), inner=math.ceil(1.4 * len(text) / d))
+        bounds = [0] + cuts + [len(text)]
+        return [(d * a / len(text), text[a:b].strip()) for a, b in zip(bounds, bounds[1:])]
+
+    def beat_plan(self, key, portrait=False):
+        """Что показать под репликой key: текст первого облачка говорящего, его срок и очередь облачков по
+        часам игры (say_plan) — следующие части реплики и заметки слушателя из BEATS. Заметка в кадре одна:
+        она уходит за треть секунды до следующей, через KEEP секунд или с концом реплики."""
+        d, who, text = self.dur[key], self.speaker[key], self.lines[key]
+        if self.beats is None or self.quick:
+            return text, d + 0.8, []
+        plan, life = [], d + 0.8
+        if who:
+            parts = self.parts(key)
+            starts = [max(0.6, at - 0.15) for at, _ in parts[1:]] + [d]
+            if len(parts) > 1:
+                text, life = parts[0][1], starts[0] + 1.0
+            for index, (_, part) in enumerate(parts[1:]):
+                begin = starts[index]
+                plan.append({"in": round(begin - self.GAP, 2), "who": who, "text": ""})
+                plan.append({"in": round(begin, 2), "who": who, "text": part,
+                             "t": round(starts[index + 1] - begin + 0.8, 2)})
+        rows = []
+        for row in self.beats.get(key) or []:
+            if isinstance(row, str):
+                continue
+            when = row[0]
+            if isinstance(when, str):
+                when = max(0.0, d * self.lines[key].index(when) / len(self.lines[key]) - 0.2)
+            rows.append((when, row[1], self.note_owner(row[2] if len(row) > 2 else "t", portrait)))
+        rows.sort(key=lambda row: row[0])
+        for index, (when, note, name) in enumerate(rows):
+            if not note:
+                continue
+            until = d - 0.1
+            if index + 1 < len(rows):
+                until = min(until, rows[index + 1][0] - (self.GAP if rows[index + 1][1] else 0.0))
+            until = max(when + 0.5, min(until, when + self.KEEP))
+            plan.append({"in": round(when, 2), "who": name, "text": note, "t": 8.0})
+            plan.append({"in": round(until, 2), "who": name, "text": ""})
+        return text, life, sorted(plan, key=lambda entry: entry["in"])
+
     def mark(self, tim, label, ack=None):
         fr = ack["start_frame"] if ack else (tim.status().get("diag") or {}).get("frame")
         self.marks.append([label, fr, time.time()])
@@ -62,12 +186,18 @@ class Shoot:
 
     def say(self, tim, key, pause=0.4, block=True, mid=()):
         """Реплика: облачко над говорящим (у рассказчицы — без облачка) и пауза на длину голоса.
+        У серии с полем BEATS длинная реплика котика идёт по частям, а под рассказом сменяются заметки слушателя
+        (см. load_beats): их показывает сама игра по своим часам, и шаги mid от этого не съезжают.
         mid — [(секунда от начала реплики, setup), …]: что сделать, пока звучит голос. Шаг без длительности
         занимает полсекунды игры, и следующие шаги съезжают; (секунда, setup, 0) — мгновенный шаг."""
         d = self.dur[key]
         acts = []
+        text, life, plan = self.beat_plan(key, tim.portrait_center is not None)
         if self.speaker[key]:
-            acts.append({"setup": {"say": {"who": self.speaker[key], "text": self.lines[key], "t": d + 0.8}}})
+            first = {"say": {"who": self.speaker[key], "text": text, "t": life}}
+            acts.append({"setup": dict(first, say_plan=plan) if plan else first})
+        elif plan:
+            acts.append({"setup": {"say_plan": plan}, "dur": 0})
         if not block:
             acts.append({"wait": 0.05})
         else:
@@ -249,6 +379,7 @@ def main():
         TTS.main(voice, voice / "lines.json")
     shoot = Shoot(a.episode, a.quick)
     shoot.load_lines(ep.LINES)
+    shoot.load_beats(getattr(ep, "BEATS", None))
     shoot.raw.mkdir(parents=True, exist_ok=True)
     movie = shoot.raw / f"{a.take}.avi" if a.mode == "movie" else None
     if movie is not None and movie.exists():
