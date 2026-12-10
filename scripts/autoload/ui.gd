@@ -472,8 +472,13 @@ func _input(event: InputEvent) -> void:
 				_mute_e()
 			get_viewport().set_input_as_handled()
 		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and (neuron.visible or clockwork.visible):
-			neuron.close()
-			clockwork.close()
+			if clockwork.visible and clockwork.picking:
+				# Открыт выбор образца груза: клавиша закрывает его, окно пульта остаётся.
+				clockwork.picking = false
+				clockwork.queue_redraw()
+			else:
+				neuron.close()
+				clockwork.close()
 			if k.keycode == KEY_E:
 				_mute_e()
 			get_viewport().set_input_as_handled()
