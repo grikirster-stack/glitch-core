@@ -907,8 +907,31 @@ func objective_text() -> String:
 	return head
 
 
+## Котолёт ведёт карточку «Сейчас» с первой минуты, ещё до доски склада (Voyage.card(always)).
+## Так везде, кроме старого мира без стартовых чертежей с начатым проектом сигнала: там, пока
+## сигнал не ушёл, котолёт ведёт только с построенным складом.
+func voyage_card_always() -> bool:
+	return signal_sent or objective_stage <= 1 or has_blueprint("SPORE_BED")
+
+
+## Ведёт ли игрока линия сигнала: карточка «Сейчас» показывает этап «N/6», а не шаг котолёта.
+## Одно правило на карточку (HUD._compute_tracker) и на строки ленты (_enter_stage): сигнал
+## ведёт, пока идёт удержание, в старом мире с начатым проектом и там, где котолёту некуда
+## лететь — все края облетели, склада нет.
+func signal_leads() -> bool:
+	if relay_active or voyage == null:
+		return true
+	return voyage.card(voyage_card_always()).is_empty()
+
+
 func _enter_stage(s: int) -> void:
 	set_objective_stage(s)
+	# «Цель N/6» — голос линии сигнала. Пока карточку ведёт котолёт, лента о ней молчит: иначе
+	# целей две сразу — «Собери брёвна для склада» на карточке и «Цель 2/6: накопай руды» в
+	# ленте (#781). Этап растёт как раньше: карточка вернётся к сигналу, когда котолёту станет
+	# некуда лететь. Запущенное ядро (этап 6) говорит всегда — удержание начал сам игрок.
+	if not signal_leads():
+		return
 	var bp: Vector2 = _core_pos()
 	match s:
 		2:
@@ -2581,7 +2604,8 @@ func net_global() -> Dictionary:
 
 
 ## Клиент: глобальный пакет хоста. Рассвет и этап цели — с теми же уведомлениями,
-## что видит хост (тексты — как в _process и _enter_stage).
+## что видит хост (тексты — как в _process и _enter_stage). Об этапе сигнала каждый судит
+## по своей карточке: пока её ведёт котолёт, строки «Цель N/6» нет и у клиента (signal_leads).
 func net_apply_global(d: Dictionary) -> void:
 	var t: float = float(d["time"])
 	if absf(wrapf(t - time_of_day, -0.5, 0.5)) > NET_CLOCK_SNAP:
