@@ -82,6 +82,9 @@ static func create(p_kind: String) -> MachineBase:
 	match p_kind:
 		"Chest":
 			m = Chest.new()
+		# --- Хранитель мира (docs/adr/0009-living-universe.md): пост ставит генератор ---
+		"KeeperPost":
+			m = KeeperPost.new()
 		# --- Свет (ADR-005, #164) ---
 		"Burner":
 			m = Burner.new()

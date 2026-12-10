@@ -25,6 +25,12 @@ const WEATHER_OK: Array = ["auto", "none", "snow", "spores"]
 const WHERE_OK: Array = ["none", "surface", "ground", "cave", "deep"]
 const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber", "wheat", "nest"]
 const MOBS: Array = ["ninja", "worm", "birds", "giant"]
+## Хранитель (раздел keeper): сколько фраз на случай, областей и клеток в них он держит.
+const KEEPER_PHRASES: int = 6
+const KEEPER_AREAS: int = 8
+const KEEPER_AREA_CELLS: int = 4000
+## Случаи, на которые у хранителя есть фразы (KeeperRules.DEFAULT_PHRASES — умолчания).
+const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait"]
 
 ## Применённый мир ({} — обычный).
 static var data: Dictionary = {}
@@ -61,6 +67,8 @@ static func defaults() -> Dictionary:
 				"fall_damage": 1.0, "gravity": 1.0, "jump": 1.0, "regrow": 1.0, "fatigue": 1.0,
 				"starter_kit": null, "starter_extra": []},
 		"blocks": [], "recipes": [], "npcs": [], "structures": [],
+		# Хранитель мира (docs/adr/0009-living-universe.md): {} — хранителя нет.
+		"keeper": {},
 	}
 
 
@@ -238,6 +246,7 @@ static func parse(src: String) -> Dictionary:
 	_parse_recipes(src_d.get("recipes", []), p, slots, errors, warns)
 	_parse_npcs(src_d.get("npcs", []), p, slots, errors)
 	_parse_structures(src_d.get("structures", []), p, slots, errors, warns)
+	_parse_keeper(src_d.get("keeper", null), p, slots, errors, warns)
 	return {"ok": errors.is_empty(), "pack": p, "errors": errors, "warnings": warns}
 
 
@@ -472,6 +481,106 @@ static func _parse_structures(v, p: Dictionary, slots: Dictionary, errors: Array
 				"depth": clampi(int(s.get("depth", 12)), 0, 60), "rows": rows, "legend": legend,
 				"chest": _items(s.get("chest", []), slots, errors, "structures «%s».chest" % nm, 8)})
 	p["structures"] = out
+
+
+## Хранитель мира — устав (docs/adr/0009-living-universe.md, docs/world-packs.md): котик,
+## который держит постройки файла и названные области в порядке. Раздела нет — хранителя нет.
+##   name — имя; look — [окрас, голова, одёжка, за спиной], как у жителей;
+##   x — где его пост: сдвиг от центра мира (нет — у первой его постройки); at — точная
+##   клетка поста [x, y] для мира из сохранения;
+##   keeps — имена построек structures, которые он держит (пусто — все);
+##   areas — области мира, которые он держит такими, какими застал: [{name, rect: [x, y, w, h]}];
+##   pace — блоков в секунду; carry — блоков за ходку; supply — блоков в минуту ему
+##   подвозят сами (0 — только то, что принесут игроки);
+##   stock — запас его сундука; phrases — что он говорит: hello, fix, tidy, done, wait.
+static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
+	p["keeper"] = {}
+	if v == null:
+		return
+	if not (v is Dictionary):
+		errors.append("keeper: нужен объект {}")
+		return
+	var nm: String = _str(v.get("name", ""), 24)
+	if nm == "":
+		errors.append("keeper: нужно имя хранителя — name")
+		return
+	var k: Dictionary = {"name": nm, "look": [0, 4, 2, 0], "x": null, "keeps": [], "areas": [],
+			"pace": _clamp(v, "pace", 1.0, 0.25, 4.0, warns, "keeper"),
+			"carry": int(_clamp(v, "carry", 8.0, 1.0, 24.0, warns, "keeper")),
+			"supply": _clamp(v, "supply", 6.0, 0.0, 60.0, warns, "keeper"),
+			"stock": _items(v.get("stock", []), slots, errors, "keeper.stock", 12), "phrases": {}}
+	var look = v.get("look", null)
+	if look is Array and look.size() == 4:
+		k["look"] = [clampi(int(look[0]), 0, 15), clampi(int(look[1]), 4, 7), clampi(int(look[2]), 0, 4),
+				clampi(int(look[3]), 0, 3)]
+	elif look != null:
+		warns.append("keeper.look: нужно четыре числа [окрас, голова, одёжка, за спиной] — взят вид по умолчанию")
+	if v.has("x"):
+		k["x"] = int(_clamp(v, "x", 0.0, -300.0, 300.0, warns, "keeper"))
+	# Точная клетка поста — для мира, который живёт в сохранении: рельеф там уже не от сида.
+	var at = v.get("at", null)
+	if at is Array and at.size() == 2:
+		k["at"] = [maxi(0, int(at[0])), maxi(0, int(at[1]))]
+	elif at != null:
+		warns.append("keeper.at: нужна клетка [x, y] — пропущено")
+	# Постройки, которые он держит: только те, что есть в этом же файле.
+	var known: Array = []
+	for s in p["structures"]:
+		known.append(String(s["name"]))
+	for raw in _arr(v.get("keeps", [])):
+		var key: String = _str(raw, 40)
+		if not known.has(key):
+			errors.append("keeper.keeps: «%s» — нет такой постройки в structures (есть: %s)" % [key,
+					", ".join(PackedStringArray(known)) if not known.is_empty() else "ни одной"])
+		elif not (k["keeps"] as Array).has(key):
+			(k["keeps"] as Array).append(key)
+	# Области: прямоугольники в клетках мира, которые он держит такими, какими застал.
+	var cells: int = 0
+	for a in _arr(v.get("areas", [])):
+		if (k["areas"] as Array).size() >= KEEPER_AREAS:
+			warns.append("keeper.areas: не больше %d — лишние пропущены" % KEEPER_AREAS)
+			break
+		var r = a.get("rect", null) if a is Dictionary else null
+		if not (r is Array) or r.size() != 4:
+			errors.append("keeper.areas: область — {\"name\": …, \"rect\": [x, y, ширина, высота]}")
+			continue
+		var an: String = _str(a.get("name", "область %d" % ((k["areas"] as Array).size() + 1)), 40)
+		var rect: Rect2i = Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))
+		if rect.size.x < 1 or rect.size.y < 1 or rect.position.x < 0 or rect.position.y < 0:
+			errors.append("keeper.areas «%s»: клетки и размеры — не меньше нуля, ширина и высота — от 1" % an)
+			continue
+		cells += rect.get_area()
+		if cells > KEEPER_AREA_CELLS:
+			errors.append("keeper.areas: в областях больше %d клеток — хранителю столько не удержать" % KEEPER_AREA_CELLS)
+			break
+		(k["areas"] as Array).append({"name": an, "rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y]})
+	if (k["keeps"] as Array).is_empty() and (k["areas"] as Array).is_empty() and known.is_empty():
+		warns.append("keeper: держать нечего — в файле нет ни построек (structures), ни областей (keeper.areas)")
+	# Фразы: только строки, не длиннее облачка; чего нет — скажет словами по умолчанию.
+	var ph = v.get("phrases", {})
+	if ph is Dictionary:
+		for case in ph.keys():
+			if not KEEPER_CASES.has(String(case)):
+				warns.append("keeper.phrases: «%s» — нет такого случая (есть: %s)" % [case, ", ".join(PackedStringArray(KEEPER_CASES))])
+				continue
+			var lines: Array = []
+			for line in _arr(ph[case]):
+				var s2: String = _str(line, 90)
+				if s2 != "" and lines.size() < KEEPER_PHRASES:
+					lines.append(s2)
+			if not lines.is_empty():
+				(k["phrases"] as Dictionary)[String(case)] = lines
+	p["keeper"] = k
+
+
+## Есть ли у применённого мира хранитель.
+static func has_keeper() -> bool:
+	return not data.is_empty() and not (data.get("keeper", {}) as Dictionary).is_empty()
+
+
+## Устав хранителя применённого мира ({} — хранителя нет).
+static func keeper() -> Dictionary:
+	return data.get("keeper", {}) if not data.is_empty() else {}
 
 
 ## [["ПРЕДМЕТ", n], …] → [[id, n], …]; ошибки — в errors.

@@ -211,6 +211,9 @@ static func apply(d: Dictionary) -> bool:
 		return false
 	var refund: Array = []
 	_place_machines(d.get("machines", []), refund)
+	# Хранитель мира: файл записан до того, как в файл мира дописали устав, — пост встаёт
+	# сейчас; пост из файла — на месте, мир знает его клетку.
+	World.ensure_keeper()
 	var grown: String = ""
 	if vm < 0:
 		# Файл старой версии: что ставит генератор — на своё место в этом мире.
