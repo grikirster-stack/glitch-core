@@ -4,6 +4,9 @@ extends MachineBase
 ## у сундука хранителя; у неё живёт котик-хранитель — её и рисует сама постройка, как рабочее
 ## место рисует работника. Моба нет, клиенту — хвост net_state.
 ##
+## Для игроков он не «хранитель», а сосед: такой же котик с ником над головой, который живёт
+## в этом мире. Так его и показывает игра — в подсказках, на табличке, в чате (ADR-009 § 5).
+##
 ## Что делает хранитель (считает хост):
 ##   * раз в SCAN_EVERY секунд сверяет мир с эталоном (KeeperRules): постройки файла мира и
 ##     области устава, которые он держит;
@@ -13,7 +16,14 @@ extends MachineBase
 ##   * вернулся — складывает находки и лишнее в сундук и идёт дальше;
 ##   * блоков нет — ждёт подвоза (supply блоков в минуту появляется в сундуке само) или
 ##     помощи: игрок может положить блоки в сундук;
-##   * здоровается с героем, который подошёл, и говорит, что делает, — фразами устава.
+##   * здоровается с героем, которого увидел, и говорит, что делает, — фразами устава:
+##     облачком над собой, а изредка и строкой чата, как игрок (CHAT_GAP и соседние числа
+##     не дают ему частить);
+##   * слышит готовые фразы чата и отвечает на них, как ответил бы игрок: на «Привет!» —
+##     приветствием, на «Спасибо!» — «Мяу!» (REPLIES). Свой текст игроков он не читает;
+##   * вышивает себе нашивку на грудке — как игрок в ателье (Atelier): ниток у него столько,
+##     сколько заработал (PATCH_WORK, PATCH_DAY), шьёт по клетке, готовый рисунок носит
+##     PATCH_WEAR смен и берётся за следующий из устава (keeper.patches).
 ##
 ## Чего не делает: не трогает клетки вне эталона и постройки игроков; не ставит блок в
 ## клетку, где стоит герой; не дерётся и урона не получает. Постройку нельзя забрать.
@@ -21,8 +31,12 @@ extends MachineBase
 enum St { HOME, GO, FIX, BACK, WAIT }
 
 ## Хвост net_state после базы: состояние u8 · цель ходки dx, dy s16 · что несёт (тайл) u8 ·
-## случай фразы u8 · номер фразы u8 · счётчик фраз u8. Доля пути — в progress базы.
-const NET_TAIL: int = 9
+## случай фразы u8 · номер фразы u8 · счётчик фраз u8 · к кому обращается (слот игрока, NO_SLOT —
+## ни к кому) u8 · номер нашивки u8 · сколько её клеток вышито u8. Доля пути — в progress базы.
+const NET_TAIL: int = 12
+const NO_SLOT: int = NetCodec.TEAM_NO_SLOT
+## Случай «готовая фраза чата» (в say_case и в кадре CHAT.NPC): номер фразы — ChatRules.PHRASES.
+const CASE_READY: int = 100
 ## Где хранитель стоит у поста: ноги, px от середины клетки.
 const HOME: Vector2 = Vector2(-11.0, 8.0)
 ## Сверка мира с эталоном, с.
@@ -31,9 +45,40 @@ const SCAN_EVERY: float = 2.0
 const REACH: int = 4
 ## Поломок в одной сверке разбирает не больше стольких (остальные — в следующую).
 const SCAN_MAX: int = 96
-## Здоровается с героем ближе стольких px и не чаще раза в столько секунд.
+## Здоровается облачком с героем ближе стольких px от таблички и не чаще раза в столько секунд.
 const HELLO_DIST: float = 72.0
 const HELLO_EVERY: float = 45.0
+## «Видит» героя ближе стольких px от себя (не от таблички): с ним здоровается в чате и при нём
+## говорит в чат, чем занят.
+const SEE_DIST: float = 240.0
+## Чат (docs/chat.md): сказанное облачком изредка идёт и строкой чата, как у игрока. Чтобы он
+## не частил: любая его строка — не чаще раза в CHAT_GAP секунд; с одним и тем же игроком
+## здоровается в чате раз в CHAT_HELLO_AGAIN; о деле — раз в CHAT_CASE_GAP на случай и только
+## когда кого-то видит. Случая нет в таблице («готово») — только облачко.
+const CHAT_GAP: float = 45.0
+const CHAT_HELLO_AGAIN: float = 600.0
+const CHAT_CASE_GAP: Dictionary = {"fix": 240.0, "tidy": 360.0, "wait": 300.0, "patch": 600.0}
+## Помнит стольких, с кем здоровался.
+const CHAT_MEMORY: int = 64
+## Слышит готовые фразы чата от героев не дальше стольких px и отвечает, как ответил бы игрок:
+## что сказали → чем ответить (готовая фраза; "" — приветствием из устава, по имени).
+const HEAR_DIST: float = 480.0
+const REPLIES: Dictionary = {"Привет!": "", "Пока!": "Пока!", "Спасибо!": "Мяу!", "Где ты?": "Я тут!",
+		"Давай строить!": "Да", "Молодец!": "Спасибо!", "Мяу!": "Мяу!"}
+## Отвечает не сразу — через столько секунд, как тот, кто набирает ответ, — и не чаще раза в REPLY_GAP.
+const REPLY_DELAY: float = 1.4
+const REPLY_GAP: float = 8.0
+## Нашивка: нитка — за столько починенных или убранных блоков и PATCH_DAY ниток за каждую
+## прожитую миром смену; первые Atelier.GIFT — в подарок, как игроку.
+const PATCH_WORK: int = 4
+const PATCH_DAY: int = 2
+## Вышивает по клетке раз в столько секунд, пока стоит у таблички.
+const PATCH_STITCH: float = 12.0
+## Готовый рисунок носит столько смен, потом распарывает и берётся за следующий.
+const PATCH_WEAR: int = 2
+## Ник над головой — на этой высоте над макушкой, облачко — над ником (как у героя в чате).
+const NICK_LIFT: float = 9.0
+const SAY_LIFT: float = 22.0
 ## О нехватке блоков напоминает не чаще, с.
 const WAIT_SAY_EVERY: float = 30.0
 const SAY_TIME: float = 5.0
@@ -65,6 +110,17 @@ var say_i: int = 0
 var say_n: int = 0
 var say_text: String = ""
 var say_t: float = 0.0
+## К кому он обращается этой фразой: слот игрока (клиенту — в хвосте) и его ник — на место
+## «{nick}» во фразе.
+var say_to: int = NO_SLOT
+var say_nick: String = ""
+## Сколько строк он написал в чат (замер сценариев).
+var chat_lines: int = 0
+## Нашивка на грудке: какой рисунок устава он сейчас вышивает, сколько его клеток вышито и в
+## какую смену он закончен (0 — ещё шьёт).
+var patch_no: int = 0
+var patch_done: int = 0
+var patch_day: int = 0
 
 var _t: float = 0.0
 var _timer: float = 0.0
@@ -74,6 +130,22 @@ var _scan_t: float = 1.0
 var _supply_acc: float = 0.0
 var _hello_t: float = 3.0
 var _wait_say_t: float = 0.0
+## Хост: свои часы (секунды работы) и до какой их отметки молчит в чате — вообще, по случаям
+## и с кем уже здоровался (ник → отметка).
+var _clock: float = 0.0
+var _chat_until: float = 3.0
+var _case_until: Dictionary = {}
+var _greeted: Dictionary = {}
+## Хост: кому и чем он собирается ответить в чате (готовая фраза; "" — приветствие), через
+## сколько секунд, и до какой отметки своих часов больше не отвечает.
+var _reply_to: Node2D = null
+var _reply_text: String = ""
+var _reply_t: float = 0.0
+var _reply_until: float = 0.0
+## Нашивка: до следующего стежка, с; полоски для рисования и для чего они посчитаны.
+var _stitch_t: float = PATCH_STITCH
+var _patch_runs: Array = []
+var _patch_key: int = -1
 ## Хост: эталон «клетка → тайл» и собран ли он.
 var _bp: Dictionary = {}
 var _bp_ready: bool = false
@@ -108,7 +180,7 @@ func rules() -> Dictionary:
 
 
 func keeper_name() -> String:
-	return String(rules().get("name", "Хранитель"))
+	return String(rules().get("name", "Котик"))
 
 
 ## Сундук хранителя: стоит вплотную к посту.
@@ -117,7 +189,9 @@ func chest() -> Chest:
 
 
 func pickup_denied() -> String:
-	return "Это пост хранителя — он тут живёт"
+	if rules().is_empty():
+		return "Эту табличку не забрать"
+	return "Это табличка: тут живёт %s" % keeper_name()
 
 
 func pickup_denied_for(_hero) -> String:
@@ -138,12 +212,15 @@ func _process(delta: float) -> void:
 		say_t = maxf(0.0, say_t - delta)
 	if not Net.is_authority() or rules().is_empty():
 		return
+	_clock += delta
 	_hello_t -= delta
 	_wait_say_t -= delta
 	_tick_supply(delta)
+	_tick_reply(delta)
 	match state:
 		St.HOME, St.WAIT:
 			_greet()
+			_tick_patch(delta)
 			_scan_t -= delta
 			if _scan_t <= 0.0:
 				_scan_t = SCAN_EVERY
@@ -372,16 +449,82 @@ func _tick_supply(delta: float) -> void:
 		box.queue_redraw()
 
 
-## Здоровается с героем, который подошёл к посту.
+## Здоровается с героем, которого видит. С тем, с кем ещё не здоровался (или давно), — по имени:
+## облачком и строкой в чат. Тому, кто подошёл к табличке вплотную, — только облачком и не чаще
+## HELLO_EVERY: одно и то же в чат он по сто раз не пишет.
 func _greet() -> void:
-	if _hello_t > 0.0 or say_t > 0.0:
+	if say_t > 0.0:
 		return
-	var here: Vector2 = global_position
-	for h in Game.players:
-		if is_instance_valid(h) and not bool(h.get("dead")) and (h as Node2D).global_position.distance_to(here) <= HELLO_DIST:
+	if _clock >= _chat_until:
+		var here: Vector2 = keeper_world_pos()
+		for h in Game.players:
+			if not _alive(h) or (h as Node2D).global_position.distance_to(here) > SEE_DIST:
+				continue
+			var key: String = _nick_of(h)
+			if _clock < float(_greeted.get(key, -1.0)):
+				continue
+			_remember(key)
 			_hello_t = HELLO_EVERY
-			_say("hello")
+			_say("hello", h)
 			return
+	if _hello_t > 0.0:
+		return
+	for h in Game.players:
+		if _alive(h) and (h as Node2D).global_position.distance_to(global_position) <= HELLO_DIST:
+			_hello_t = HELLO_EVERY
+			_say("hello", h, false)
+			return
+
+
+## Живой герой, а не невидимый герой выделенного сервера.
+static func _alive(h) -> bool:
+	return h != null and is_instance_valid(h) and not bool(h.get("dead")) and not bool(h.get("server_ghost"))
+
+
+## Кого он сейчас видит: ближний живой герой не дальше SEE_DIST от него самого (null — никого).
+func _seen() -> Node2D:
+	var here: Vector2 = keeper_world_pos()
+	var best: Node2D = null
+	var best_d: float = SEE_DIST
+	for h in Game.players:
+		if not _alive(h):
+			continue
+		var d: float = (h as Node2D).global_position.distance_to(here)
+		if d <= best_d:
+			best_d = d
+			best = h
+	return best
+
+
+## Ник героя: в одиночной игре у героя ника нет — берётся из профиля.
+static func _nick_of(h) -> String:
+	if h == null or not is_instance_valid(h):
+		return ""
+	var nick: String = String(h.get("nick"))
+	if nick == "" and h == Game.local_player:
+		nick = String(Net.local_profile.get("nick", ""))
+	return nick
+
+
+## Слот героя в сетевой игре (NO_SLOT — одиночная или героя нет): по нему клиент узнаёт ник.
+static func _slot_of(h) -> int:
+	if h == null or not is_instance_valid(h) or not Net.is_online():
+		return NO_SLOT
+	return int(Net.peers.get(int(h.get("peer_id")), {}).get("slot", NO_SLOT))
+
+
+## Запомнить, что с этим игроком поздоровался: снова — через CHAT_HELLO_AGAIN секунд.
+func _remember(key: String) -> void:
+	if _greeted.size() >= CHAT_MEMORY:
+		var oldest: String = ""
+		for k in _greeted.keys():
+			if _clock >= float(_greeted[k]):
+				_greeted.erase(k)
+			elif oldest == "" or float(_greeted[k]) < float(_greeted[oldest]):
+				oldest = k
+		if _greeted.size() >= CHAT_MEMORY:
+			_greeted.erase(oldest)
+	_greeted[key] = _clock + CHAT_HELLO_AGAIN
 
 
 ## Стоит ли кто-то из героев в клетке c.
@@ -422,26 +565,183 @@ static func _take_from(box: Chest, item: int, n: int) -> void:
 
 # ------------------------------------------------------------------ ФРАЗЫ
 
-## Сказать фразу на случай case: по кругу из фраз устава. Клиенты получат номер в net_state.
-func _say(case: String) -> void:
+## Сказать фразу на случай case: по кругу из фраз устава — облачком над собой. to — к кому он
+## обращается (null — к тому, кого видит): его ник встанет на место «{nick}». chat — можно ли
+## ещё и строкой в чат (если пришло время, _chat_ok; force — это ответ на слова игрока, перерывы
+## не в счёт). Клиенты получат номер фразы и слот адресата в net_state, строку чата — кадром CHAT.
+func _say(case: String, to: Node2D = null, chat: bool = true, force: bool = false) -> void:
 	var lines: Array = KeeperRules.phrases(rules(), case)
 	if lines.is_empty():
 		return
+	var whom: Node2D = to if to != null else _seen()
 	say_case = maxi(0, WorldPack.KEEPER_CASES.find(case))
 	say_i = (say_n + cell.x) % lines.size()
+	if to != null and chat:
+		# Обращается лично и в чат: если в уставе есть фразы с именем — берёт одну из них.
+		var named: Array = []
+		for i in lines.size():
+			if String(lines[i]).contains(WorldPack.KEEPER_NICK):
+				named.append(i)
+		if not named.is_empty():
+			say_i = int(named[say_n % named.size()])
 	say_n = (say_n + 1) % 250
+	say_to = _slot_of(whom)
+	say_nick = _nick_of(whom)
 	_show_phrase()
+	if chat and whom != null and (force or _chat_ok(case)):
+		_chat_line(case)
+
+
+## Сказать готовую фразу чата номер i (ChatRules.PHRASES) герою to — облачком и строкой в чат:
+## так он отвечает на готовые фразы игроков, теми же словами, что есть у всех.
+func _say_ready(i: int, to: Node2D) -> void:
+	if i < 0 or i >= ChatRules.PHRASES.size():
+		return
+	say_case = CASE_READY
+	say_i = i
+	say_n = (say_n + 1) % 250
+	say_to = _slot_of(to)
+	say_nick = _nick_of(to)
+	_show_phrase()
+	if NetChat.resident_say(keeper_name(), say_text, keeper_world_pos(), say_case, say_i, say_to):
+		chat_lines += 1
 
 
 func _show_phrase() -> void:
-	var case: String = String(WorldPack.KEEPER_CASES[clampi(say_case, 0, WorldPack.KEEPER_CASES.size() - 1)])
-	var lines: Array = KeeperRules.phrases(rules(), case)
-	if lines.is_empty():
-		return
-	say_text = String(lines[posmod(say_i, lines.size())])
+	if say_case == CASE_READY:
+		if say_i < 0 or say_i >= ChatRules.PHRASES.size():
+			return
+		say_text = ChatRules.PHRASES[say_i]
+	else:
+		var case: String = String(WorldPack.KEEPER_CASES[clampi(say_case, 0, WorldPack.KEEPER_CASES.size() - 1)])
+		var lines: Array = KeeperRules.phrases(rules(), case)
+		if lines.is_empty():
+			return
+		say_text = KeeperRules.fill(String(lines[posmod(say_i, lines.size())]), say_nick)
 	say_t = SAY_TIME
 	_say_lines = SpeechBubble.wrap(say_text, SAY_COLS)
 	queue_redraw()
+
+
+# ------------------------------------------------------------------ ОТВЕТЫ В ЧАТЕ
+
+## Герой сказал в чате готовую фразу номер phrase (зовёт NetChat на хосте). Если это фраза, на
+## которую отвечают (REPLIES), а герой недалеко — он ответит через REPLY_DELAY секунд. Свой
+## текст игроков сюда не попадает: его он не читает.
+func hear(hero: Node2D, phrase: int) -> void:
+	if not Net.is_authority() or rules().is_empty() or not _alive(hero) or phrase < 0 \
+			or phrase >= ChatRules.PHRASES.size():
+		return
+	if _reply_to != null or _clock < _reply_until:
+		return
+	var said: String = ChatRules.PHRASES[phrase]
+	if not REPLIES.has(said) or hero.global_position.distance_to(keeper_world_pos()) > HEAR_DIST:
+		return
+	_reply_to = hero
+	_reply_text = String(REPLIES[said])
+	_reply_t = REPLY_DELAY
+
+
+func _tick_reply(delta: float) -> void:
+	if _reply_to == null:
+		return
+	_reply_t -= delta
+	if _reply_t > 0.0:
+		return
+	var hero: Node2D = _reply_to
+	var ready: String = _reply_text
+	_reply_to = null
+	_reply_until = _clock + REPLY_GAP
+	if not _alive(hero):
+		return
+	if ready == "":
+		# «Привет!»: с кем ещё не здоровался — фразой устава, по имени; остальным — «Привет!».
+		var key: String = _nick_of(hero)
+		if _clock >= float(_greeted.get(key, -1.0)):
+			_remember(key)
+			_hello_t = HELLO_EVERY
+			_say("hello", hero, true, true)
+			_chat_until = maxf(_chat_until, _clock + REPLY_GAP)
+			return
+		ready = ChatRules.PHRASES[0]
+	_say_ready(ChatRules.PHRASES.find(ready), hero)
+	_chat_until = maxf(_chat_until, _clock + REPLY_GAP)
+
+
+# ------------------------------------------------------------------ НАШИВКА
+
+## Сколько у него ниток: подарок, как игроку, по нитке за PATCH_WORK сделанных блоков и по
+## PATCH_DAY за каждую смену, прожитую миром. Больше холста не нужно.
+func threads() -> int:
+	return mini(Atelier.CELLS, Atelier.GIFT + (fixed + tidied) / PATCH_WORK + maxi(0, Game.day_number - 1) * PATCH_DAY)
+
+
+## Рисунок, который он сейчас вышивает (пустой массив — нашивок в уставе нет).
+func patch_drawing() -> PackedByteArray:
+	var list: Array = KeeperRules.patches(rules())
+	if list.is_empty():
+		return PackedByteArray()
+	return list[posmod(patch_no, list.size())]
+
+
+## Стежок: раз в PATCH_STITCH секунд у таблички — ещё одна клетка, пока хватает ниток. Готовый
+## рисунок он носит PATCH_WEAR смен, потом распарывает и начинает следующий из устава.
+func _tick_patch(delta: float) -> void:
+	_stitch_t -= delta
+	if _stitch_t > 0.0:
+		return
+	_stitch_t = PATCH_STITCH
+	var list: Array = KeeperRules.patches(rules())
+	if list.is_empty():
+		return
+	var total: int = Atelier.used(list[posmod(patch_no, list.size())])
+	if patch_done < total:
+		if patch_done < threads():
+			patch_done += 1
+			queue_redraw()
+			if patch_done >= total:
+				patch_day = Game.day_number
+				_say("patch")
+		return
+	if patch_day <= 0:
+		patch_day = Game.day_number   # запись без отметки: считаем, что закончил сегодня
+	if list.size() > 1 and Game.day_number >= patch_day + PATCH_WEAR:
+		patch_no = (patch_no + 1) % list.size()
+		patch_done = 0
+		patch_day = 0
+		queue_redraw()
+
+
+## Полоски нашивки для Avatar (state["stitch"]): вышитая часть рисунка. Считаются заново, только
+## когда рисунок или число стежков изменились.
+func patch_runs() -> Array:
+	var key: int = patch_no * 256 + patch_done
+	if key != _patch_key:
+		_patch_key = key
+		var drawing: PackedByteArray = patch_drawing()
+		_patch_runs = Atelier.runs(KeeperRules.patch_cells(drawing, patch_done)) if not drawing.is_empty() else []
+	return _patch_runs
+
+
+## Пора ли этой фразе в чат: общий перерыв между его строками прошёл, а о деле — ещё и перерыв
+## этого случая. Здороваться с кем и как часто, решает _greet.
+func _chat_ok(case: String) -> bool:
+	if _clock < _chat_until:
+		return false
+	if case == "hello":
+		return true
+	return CHAT_CASE_GAP.has(case) and _clock >= float(_case_until.get(case, 0.0))
+
+
+## Только что сказанное — строкой в чат (NetChat): себе и тем, кто рядом. Чат в этой игре
+## выключен — строки нет, и перерывы не тратятся.
+func _chat_line(case: String) -> void:
+	if not NetChat.resident_say(keeper_name(), say_text, keeper_world_pos(), say_case, say_i, say_to):
+		return
+	_chat_until = _clock + CHAT_GAP
+	if CHAT_CASE_GAP.has(case):
+		_case_until[case] = _clock + float(CHAT_CASE_GAP[case])
+	chat_lines += 1
 
 
 # ------------------------------------------------------------------ ИГРОК
@@ -453,25 +753,26 @@ func interact(p) -> void:
 	p.tell(status_line(), Color(1.0, 0.95, 0.8))
 
 
-## Подсказка у поста (HUD): чей он и что даёт E.
+## Подсказка у таблички (HUD): чья она и что даёт E. Слова «хранитель» тут нет: для игрока
+## он — сосед с ником. Род имени неизвестен — фразы без «он» и «его».
 func logic_hint() -> String:
 	if rules().is_empty():
-		return "Пост хранителя: в этом мире хранителя нет"
-	return "[E] — спросить хранителя, чем он занят. Блоки для починки — в его сундук рядом"
+		return "Табличка: тут пока никто не живёт"
+	return "%s. [E] — спросить, как дела. Блоки для починки — в сундук рядом" % keeper_name()
 
 
 func status_line() -> String:
 	if rules().is_empty():
-		return "Пост хранителя: в этом мире хранителя нет"
+		return "Табличка: тут пока никто не живёт"
 	var nm: String = keeper_name()
 	match state:
 		St.GO, St.FIX:
-			return "%s чинит свой мир. Починил блоков: %d, убрал чужих: %d" % [nm, fixed, tidied]
+			return "%s чинит постройки. Починено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
 		St.BACK:
-			return "%s несёт находки в сундук. Починил блоков: %d, убрал чужих: %d" % [nm, fixed, tidied]
+			return "%s несёт находки в сундук. Починено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
 		St.WAIT:
 			return "%s ждёт подвоза: в сундуке нет нужных блоков. Положи — починит быстрее" % nm
-	return "%s следит за порядком. Починил блоков: %d, убрал чужих: %d" % [nm, fixed, tidied]
+	return "%s следит за порядком. Починено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
 
 
 # ------------------------------------------------------------------ РИСУНОК
@@ -563,7 +864,7 @@ func _draw() -> void:
 			false, carrying or working)
 	var mid: Vector2 = (at - Vector2(0.0, Avatar.SIZE.y * 0.5)).round()
 	draw_set_transform(draw_offset() + mid, 0.0, Vector2.ONE)
-	Avatar.draw(self, lay, look, {"breath": _t, "outfit": BiomeStyle.outfit(World.biome)})
+	Avatar.draw(self, lay, look, {"breath": _t, "outfit": BiomeStyle.outfit(World.biome), "stitch": patch_runs()})
 	if carrying:
 		# Блок в вытянутых лапках — цвета того тайла, который он ставит.
 		var g: Rect2 = lay["glove"]
@@ -574,12 +875,14 @@ func _draw() -> void:
 		draw_rect(Rect2(c, Vector2(4.0, 4.0)), col)
 		draw_rect(Rect2(c, Vector2(4.0, 1.0)), col.lightened(0.3))
 	draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
-	var k: float = Workers.label_scale()
-	var rise: float = 30.0 + roundf(5.0 * k)
-	Workers.draw_name(self, Vector2(at.x, at.y - rise), keeper_name())
-	if say_t > 0.0 and not _say_lines.is_empty():
+	# Ник — как у товарища по сети (NetPlayers.NickTag): буквы с тенью в тон его скафандра, без
+	# плашки работника. Облачко — над ником, на той же высоте, что у героя в чате.
+	var head: float = at.y - Avatar.SIZE.y
+	NetPlayers.draw_nick(self, Vector2(at.x, head - NICK_LIFT), keeper_name(), look)
+	# Того, кого игрок «не слушает» в чате, он не слышит и облачком — как любого игрока.
+	if say_t > 0.0 and not _say_lines.is_empty() and not NetChat.muted.has(keeper_name()):
 		draw_set_transform(draw_offset() + Vector2(at.x, 0.0), 0.0, Vector2.ONE)
-		SpeechBubble.draw(self, _say_lines, at.y - rise - roundf(11.0 * k), clampf(say_t / SpeechBubble.FADE, 0.0, 1.0),
+		SpeechBubble.draw(self, _say_lines, head - SAY_LIFT, clampf(say_t / SpeechBubble.FADE, 0.0, 1.0),
 				(SAY_TIME - say_t) / SpeechBubble.GROW)
 		draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
 
@@ -594,6 +897,8 @@ func save_state() -> Dictionary:
 	d["fixed"] = fixed
 	d["tidied"] = tidied
 	d["trips"] = trips
+	if patch_no != 0 or patch_done != 0:
+		d["patch"] = [patch_no, patch_done, patch_day]
 	if not area_shots.is_empty():
 		var shots: Array = []
 		for s in area_shots:
@@ -616,6 +921,12 @@ func load_state(d: Dictionary) -> void:
 	fixed = maxi(0, int(d.get("fixed", 0)))
 	tidied = maxi(0, int(d.get("tidied", 0)))
 	trips = maxi(0, int(d.get("trips", 0)))
+	var patch = d.get("patch", [])
+	var has_patch: bool = patch is Array and patch.size() == 3
+	patch_no = maxi(0, int(patch[0])) if has_patch else 0
+	patch_done = clampi(int(patch[1]), 0, Atelier.CELLS) if has_patch else 0
+	patch_day = maxi(0, int(patch[2])) if has_patch else 0
+	_patch_key = -1
 	area_shots.clear()
 	var shots = d.get("areas", [])
 	if shots is Array:
@@ -647,6 +958,9 @@ func net_state() -> PackedByteArray:
 	b[o + 6] = say_case & 0xFF
 	b[o + 7] = say_i & 0xFF
 	b[o + 8] = say_n & 0xFF
+	b[o + 9] = say_to & 0xFF
+	b[o + 10] = patch_no & 0xFF
+	b[o + 11] = patch_done & 0xFF
 	return b
 
 
@@ -663,8 +977,13 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var n: int = int(b[o + 8])
 	say_case = int(b[o + 6])
 	say_i = int(b[o + 7])
+	say_to = int(b[o + 9])
+	patch_no = int(b[o + 10])
+	patch_done = int(b[o + 11])
 	if n != say_n:
 		say_n = n
+		# К кому он обращается — ник по слоту из списка игроков этой игры.
+		say_nick = "" if say_to == NO_SLOT else NetTeam.nick_of_slot(say_to)
 		_show_phrase()
 	queue_redraw()
 	return o + NET_TAIL

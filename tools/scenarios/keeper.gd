@@ -13,7 +13,17 @@ extends ScenarioBase
 ##    игрок — чинит сразу;
 ##  * на голову герою блок не ставит: ждёт, пока тот уйдёт;
 ##  * вне эталона ничего не трогает; постройку игрока на своей клетке не трогает;
-##  * здоровается с героем у поста; E у поста — чем он занят;
+##  * для игроков он сосед, а не «хранитель»: увидел героя — здоровается по имени облачком и
+##    строкой чата, как игрок; второй раз в чат не здоровается; о деле пишет редко («чиню» —
+##    раз в четыре минуты), «готово» — только облачком; чат выключен или сосед в списке «не
+##    слушать» — строки нет; в подсказках, на табличке и в текстах мира слова «хранитель» нет;
+##    на миникарте он — точка, как товарищ; E у таблички — чем он занят;
+##  * на готовые фразы чата отвечает, как игрок: «Спасибо!» — «Мяу!», «Привет!» — приветствием
+##    (уже здоровался — просто «Привет!»); не частит, издалека и на фразы без ответа молчит;
+##  * нашивка на грудке: устав называет схемы ателье или свои рисунки (кривые — ошибки
+##    словами), ниток — подарок, по нитке за четыре блока работы и по две за смену; шьёт по
+##    клетке, пока хватает ниток; закончил — говорит об этом, носит две смены и берётся за
+##    следующую; сохранение помнит нашивку;
 ##  * сохранение помнит счёт и пост; мир из сохранения без поста получает его при загрузке;
 ##  * область устава (кусок мира, которого нет в файле) он держит такой, какой застал: землю
 ##    подсыпает без запаса, чужой блок уносит; трава и земля для него одно и то же; снимок
@@ -53,6 +63,8 @@ func run() -> void:
 	await _not_on_head()
 	await _not_mine()
 	await _talk()
+	await _replies()
+	await _patch(src)
 	await _saving()
 	await _areas(src)
 	_restore(plain_hash)
@@ -271,19 +283,292 @@ func _not_mine() -> void:
 const SCAN: float = KeeperPost.SCAN_EVERY
 
 
+## Поставить героя на землю в колонке x (клетки от таблички): рельеф слева от неё неровный.
+func _stand(dx: int) -> void:
+	var x: int = _post.cell.x + dx
+	var y: int = World._keeper_floor(x)
+	player.global_position = World.cell_to_world(Vector2i(x, y)) + Vector2(0.0, -3.0)
+	player.vel = Vector2.ZERO
+
+
+## Сколько строк соседа сейчас в уведомлениях («Попрыгун: …» — как строка чата от игрока).
+func _chat_notes() -> int:
+	var n: int = 0
+	for note in UI.hud.notes:
+		if String(note.get("text", "")).begins_with("Попрыгун: "):
+			n += 1
+	return n
+
+
 func _talk() -> void:
+	var k: Dictionary = WorldPack.keeper()
+	var nick0: String = player.nick
+	player.nick = "Кира"
+	NetChat.solo_setting = ChatRules.Mode.TEXT
+	var hello: Array = []
+	for s in KeeperRules.phrases(k, "hello"):
+		hello.append(KeeperRules.fill(String(s), "Кира"))
+	ok("фразы: «{nick}» — имя того, к кому он обращается; не к кому — уходит вместе с запятой",
+			KeeperRules.fill("Привет, {nick}! Заходи.", "Кира") == "Привет, Кира! Заходи."
+			and KeeperRules.fill("Привет, {nick}! Заходи.", "") == "Привет! Заходи."
+			and KeeperRules.fill("{nick}, смотри, батут!", "") == "Смотри, батут!"
+			and KeeperRules.fill("Чиню.", "Кира") == "Чиню." and String(hello[0]).begins_with("Привет, Кира!"), str(hello))
+	# Героя не видно — молчит.
+	_stand(-int(KeeperPost.SEE_DIST / float(World.TILE)) - 6)
+	_post._hello_t = 0.0
+	_post.say_t = 0.0
+	_post._chat_until = 0.0
+	_post._greeted.clear()
+	_post.say_n = _post.cell.x % 2   # первой пойдёт фраза с именем
+	UI.hud.notes = []
+	var lines0: int = _post.chat_lines
+	await wait(1.0)
+	ok("героя не видно — сосед молчит и в чат не пишет", _post.say_t <= 0.0 and _post.chat_lines == lines0
+			and _chat_notes() == 0)
+	# Увидел: здоровается по имени — облачком над собой и строкой в чат, как игрок.
+	_stand(-9)
+	var greeted: bool = await wait_until(func() -> bool: return _post.chat_lines == lines0 + 1, 5.0)
+	ok("увидел героя — здоровается по имени: облачко над ним и строка в чате, как от игрока", greeted
+			and _post.say_text == String(hello[0]) and _post.say_t > 0.0 and _post.say_nick == "Кира"
+			and note_has("Попрыгун: " + String(hello[0])) and _chat_notes() == 1,
+			"«%s», строк в чате %d" % [_post.say_text, _post.chat_lines - lines0])
+	# Не частит: ушёл и вернулся — второй раз в чат не здоровается.
+	_stand(-int(KeeperPost.SEE_DIST / float(World.TILE)) - 6)
+	await wait(0.5)
+	_post.say_t = 0.0
+	_post._chat_until = 0.0
+	_stand(-9)
+	await wait(1.5)
+	ok("ушёл и вернулся — в чат второй раз не здоровается", _post.chat_lines == lines0 + 1 and _chat_notes() == 1)
+	# У самой таблички — облачко (как раньше), но не строка в чат.
 	_post._hello_t = 0.0
 	_post.say_t = 0.0
 	player.global_position = World.cell_to_world(_post.cell) + Vector2(-24.0, -3.0)
 	player.vel = Vector2.ZERO
-	var hello: bool = await wait_until(func() -> bool:
-		return KeeperRules.phrases(WorldPack.keeper(), "hello").has(_post.say_text) and _post.say_t > 0.0, 5.0)
-	ok("герой подошёл к посту — хранитель здоровается фразой устава", hello, "«%s»" % _post.say_text)
+	var bubble: bool = await wait_until(func() -> bool: return hello.has(_post.say_text) and _post.say_t > 0.0, 5.0)
+	ok("герой подошёл к табличке — здоровается облачком, а в чат одно и то же не пишет", bubble
+			and _post.chat_lines == lines0 + 1, "«%s»" % _post.say_text)
 	var said: String = _post.say_text
 	await wait(1.0)
 	ok("и не повторяет приветствие каждую секунду", _post.say_text == said and _post._hello_t > 10.0)
-	ok("E у поста — чем он занят и сколько сделал", _post.status_line().contains("Попрыгун")
-			and _post.status_line().contains("Починил блоков: %d" % _post.fixed), _post.status_line())
+	# О деле — в чат, но редко: первая поломка при игроке — строкой, «готово» — только облачком,
+	# вторая поломка подряд — только облачком.
+	var c: Vector2i = _rect(0).position + Vector2i(0, 3)
+	_post._chat_until = 0.0
+	_post._case_until.clear()   # о починках он уже писал выше, пока герой стоял у беседки
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	var wrote: bool = await wait_until(func() -> bool: return _post.chat_lines == lines0 + 2, 6.0)
+	ok("сломали при нём блок — пишет в чат, что чинит", wrote and KeeperRules.phrases(k, "fix").has(_post.say_text)
+			and note_has("Попрыгун: " + _post.say_text), "«%s», строк %d" % [_post.say_text, _post.chat_lines - lines0])
+	var home: bool = await wait_until(_calm, WAIT)
+	ok("«готово» говорит только облачком", home and KeeperRules.phrases(k, "done").has(_post.say_text)
+			and _post.chat_lines == lines0 + 2, "«%s»" % _post.say_text)
+	_post._chat_until = 0.0   # общий перерыв прошёл, а перерыв «чиню» — ещё нет
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	var went: bool = await wait_until(func() -> bool: return _post.state == KeeperPost.St.GO, 6.0)
+	ok("вторая поломка подряд — облачко есть, строки в чате нет: о деле он пишет редко", went
+			and KeeperRules.phrases(k, "fix").has(_post.say_text) and _post.chat_lines == lines0 + 2
+			and float(_post._case_until.get("fix", 0.0)) > _post._clock + 200.0)
+	await wait_until(_calm, WAIT)
+	# Чат выключен в настройках устройства — строки нет, облачко остаётся.
+	NetChat.solo_setting = ChatRules.Mode.OFF
+	_post._chat_until = 0.0
+	_post._case_until.clear()
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	went = await wait_until(func() -> bool: return _post.state == KeeperPost.St.GO, 6.0)
+	ok("чат выключен в настройках — в чат не пишет, облачко остаётся", went and _post.chat_lines == lines0 + 2
+			and _post.say_t > 0.0 and _post._chat_until <= _post._clock)
+	await wait_until(_calm, WAIT)
+	# «Не слушать» работает и для соседа: он сказал, а у игрока строки нет.
+	NetChat.solo_setting = ChatRules.Mode.TEXT
+	NetChat.muted["Попрыгун"] = true
+	UI.hud.notes = []
+	_post._chat_until = 0.0
+	_post._case_until.clear()
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	wrote = await wait_until(func() -> bool: return _post.chat_lines == lines0 + 3, 6.0)
+	ok("сосед в списке «не слушать» — его строки у игрока нет", wrote and _chat_notes() == 0)
+	NetChat.muted.erase("Попрыгун")
+	NetChat.solo_setting = -1
+	await wait_until(_calm, WAIT)
+	player.nick = nick0
+	# Слова: для игрока он не «хранитель».
+	var port_board = World.machines.get(World.port_board)
+	var shown: Array = [_post.logic_hint(), _post.status_line(), _post.pickup_denied(),
+			String(port_board.pickup_denied()) if port_board != null else "",
+			String(WorldPack.data.get("description", "")), JSON.stringify(WorldPack.data.get("lore", {})),
+			JSON.stringify(k.get("phrases", {})), JSON.stringify(KeeperRules.DEFAULT_PHRASES)]
+	var named: bool = false
+	for s in shown:
+		named = named or String(s).to_lower().contains("хранител")
+	ok("в подсказке, на табличке, на доске порта, в описании мира и во фразах слова «хранитель» нет", not named
+			and _post.logic_hint().begins_with("Попрыгун") and _post.pickup_denied().contains("Попрыгун"), str(shown.slice(0, 4)))
+	ok("E у таблички — чем он занят и сколько сделал", _post.status_line().contains("Попрыгун")
+			and _post.status_line().contains("Починено блоков: %d" % _post.fixed), _post.status_line())
+	# На миникарте он — точка, как товарищ по игре.
+	UI.hud._team_t = 0.0
+	await wait(0.3)
+	var dots: PackedInt32Array = UI.hud._team_dots
+	ok("на миникарте сосед — точка цвета его скафандра, хотя играем одни", dots.size() == 3
+			and dots[2] == KeeperRules.look(k) and UI.hud.team_mates.is_empty(), str(dots))
+
+
+# ------------------------------------------------------------------ ОТВЕТЫ В ЧАТЕ
+
+func _phrase(text: String) -> int:
+	return ChatRules.PHRASES.find(text)
+
+
+## Готовые фразы чата он слышит и отвечает на них, как ответил бы игрок. В одиночной игре
+## чата нет — тут фразу «говорит» сам сценарий (по сети это делает NetChat, сценарий mp_keeper).
+func _replies() -> void:
+	var nick0: String = player.nick
+	player.nick = "Кира"
+	NetChat.solo_setting = ChatRules.Mode.TEXT
+	player.global_position = World.cell_to_world(_post.cell) + Vector2(-24.0, -3.0)
+	player.vel = Vector2.ZERO
+	UI.hud.notes = []
+	_post._reply_until = 0.0
+	var lines0: int = _post.chat_lines
+	_post.hear(player, _phrase("Спасибо!"))
+	ok("ответ не мгновенный: сначала он «набирает»", _post._reply_to == player and _post.chat_lines == lines0)
+	var answered: bool = await wait_until(func() -> bool: return _post.chat_lines == lines0 + 1, 4.0)
+	ok("на «Спасибо!» отвечает «Мяу!» — облачком и строкой чата, той же готовой фразой, что есть у всех", answered
+			and _post.say_text == "Мяу!" and _post.say_case == KeeperPost.CASE_READY and note_has("Попрыгун: Мяу!"),
+			"«%s»" % _post.say_text)
+	_post.hear(player, _phrase("Мяу!"))
+	await wait(KeeperPost.REPLY_DELAY + 1.0)
+	ok("сразу на вторую фразу не отвечает: не чаще раза в %d с" % int(KeeperPost.REPLY_GAP),
+			_post.chat_lines == lines0 + 1 and _post._reply_to == null)
+	# «Привет!»: с этим героем он уже здоровался — отвечает просто «Привет!».
+	_post._reply_until = 0.0
+	_post.hear(player, _phrase("Привет!"))
+	answered = await wait_until(func() -> bool: return _post.chat_lines == lines0 + 2, 4.0)
+	ok("на «Привет!» того, с кем уже здоровался, отвечает коротко — «Привет!»", answered and _post.say_text == "Привет!",
+			"«%s»" % _post.say_text)
+	# С кем ещё не здоровался — приветствием из устава, по имени.
+	_post._reply_until = 0.0
+	_post._greeted.clear()
+	_post.hear(player, _phrase("Привет!"))
+	answered = await wait_until(func() -> bool: return _post.chat_lines == lines0 + 3, 4.0)
+	ok("на «Привет!» нового знакомого — приветствием из устава, по имени", answered
+			and _post.say_text.begins_with("Привет, Кира!") and _post._greeted.has("Кира"), "«%s»" % _post.say_text)
+	# Фраза без ответа и герой далеко — молчит.
+	_post._reply_until = 0.0
+	_post.hear(player, _phrase("Нет"))
+	var deaf: bool = _post._reply_to == null
+	_stand(-int(KeeperPost.HEAR_DIST / float(World.TILE)) - 6)
+	_post.hear(player, _phrase("Спасибо!"))
+	ok("на фразу, на которую нечего ответить, и на слова издалека — молчит", deaf and _post._reply_to == null
+			and _post.chat_lines == lines0 + 3)
+	player.global_position = World.cell_to_world(_post.cell) + Vector2(-24.0, -3.0)
+	player.vel = Vector2.ZERO
+	player.nick = nick0
+	NetChat.solo_setting = -1
+
+
+# ------------------------------------------------------------------ НАШИВКА
+
+## Нашивка на грудке: он вышивает её, как игрок в ателье, — ниток столько, сколько заработал.
+func _patch(src: String) -> void:
+	var k: Dictionary = WorldPack.keeper()
+	var list: Array = KeeperRules.patches(k)
+	ok("устав: три нашивки — схемы ателье «лапка», «радуга» и «звезда»", list.size() == 3
+			and list[0] == Atelier.guide_cells(4) and list[1] == Atelier.guide_cells(5) and list[2] == Atelier.guide_cells(1))
+	var j: Dictionary = JSON.parse_string(src)
+	var own: Dictionary = j.duplicate(true)
+	own["keeper"]["patches"] = [["........", ".4....4.", "........", "...66...", "........", ".5....5.", "..5555.."], "Котик"]
+	var r_own: Dictionary = WorldPack.parse(JSON.stringify(own))
+	var own_list: Array = KeeperRules.patches(r_own["pack"]["keeper"])
+	var bad: Dictionary = j.duplicate(true)
+	bad["keeper"]["patches"] = ["дракон", ["...", "..."], ["........", "....z...", "........", "........", "........", "........", "........"]]
+	var e_bad: Array = WorldPack.parse(JSON.stringify(bad))["errors"]
+	var none: Dictionary = j.duplicate(true)
+	none["keeper"]["patches"] = []
+	var auto: Dictionary = j.duplicate(true)
+	(auto["keeper"] as Dictionary).erase("patches")
+	var auto_list: Array = KeeperRules.patches(WorldPack.parse(JSON.stringify(auto))["pack"]["keeper"])
+	ok("нашивки в уставе: свой рисунок рядами и схема по имени; кривые — ошибки словами; [] — без нашивки; нет ключа — все схемы ателье",
+			bool(r_own["ok"]) and own_list.size() == 2 and Atelier.used(own_list[0]) == 10 and int(own_list[0][1 * Atelier.W + 1]) == 4
+			and own_list[1] == Atelier.guide_cells(7)
+			and e_bad.size() == 3 and String(e_bad[0]).contains("«дракон»") and String(e_bad[0]).contains("сердечко")
+			and String(e_bad[1]).contains("рядов") and String(e_bad[2]).contains("«z»")
+			and KeeperRules.patches(WorldPack.parse(JSON.stringify(none))["pack"]["keeper"]).is_empty()
+			and auto_list.size() == Atelier.guide_count(), "%s | %d" % [str(e_bad), auto_list.size()])
+	# Нитки: подарок, по нитке за четыре блока работы и по две за смену.
+	var fixed0: int = _post.fixed
+	var tidied0: int = _post.tidied
+	var day0: int = Game.day_number
+	_post.fixed = 0
+	_post.tidied = 0
+	Game.day_number = 1
+	var gift: bool = _post.threads() == Atelier.GIFT
+	_post.fixed = 9
+	_post.tidied = 3
+	var worked: bool = _post.threads() == Atelier.GIFT + 3
+	Game.day_number = 4
+	ok("нитки: подарок — как игроку, по нитке за четыре блока работы и по две за прожитую смену; больше холста не нужно",
+			gift and worked and _post.threads() == Atelier.GIFT + 3 + 6
+			and (func() -> bool:
+				_post.fixed = 100000
+				return _post.threads() == Atelier.CELLS).call(), "ниток %d" % _post.threads())
+	# Шьёт по клетке, пока хватает ниток.
+	_post.fixed = 0
+	_post.tidied = 0
+	Game.day_number = 1
+	_post.patch_no = 0
+	_post.patch_done = 0
+	_post.patch_day = 0
+	var total: int = Atelier.used(list[0])
+	for i in 3:
+		_post._stitch_t = 0.0
+		await wait(0.15)
+	ok("шьёт по клетке: три стежка — три клетки «лапки» на грудке, ряд за рядом", _post.patch_done == 3
+			and Atelier.used(KeeperRules.patch_cells(list[0], 3)) == 3 and not _post.patch_runs().is_empty()
+			and _post.patch_drawing() == list[0], "вышито %d" % _post.patch_done)
+	_post.patch_done = Atelier.GIFT
+	_post._stitch_t = 0.0
+	await wait(0.15)
+	var stuck: bool = _post.patch_done == Atelier.GIFT
+	_post.fixed = KeeperPost.PATCH_WORK
+	_post._stitch_t = 0.0
+	await wait(0.15)
+	ok("нитки кончились — не шьёт; починил четыре блока — ещё нитка и ещё клетка", stuck
+			and _post.patch_done == Atelier.GIFT + 1, "вышито %d из %d, ниток %d" % [_post.patch_done, total, _post.threads()])
+	# Последняя клетка: рисунок готов — говорит об этом; носит PATCH_WEAR смен и берётся за следующий.
+	_post.fixed = 100000
+	_post.patch_done = total - 1
+	_post.say_t = 0.0
+	_post._stitch_t = 0.0
+	await wait(0.15)
+	ok("последний стежок — нашивка готова, и он об этом говорит", _post.patch_done == total and _post.patch_day == 1
+			and KeeperRules.phrases(k, "patch").size() == 2
+			and (_post.say_text.contains("ашивк")), "«%s»" % _post.say_text)
+	_post._stitch_t = 0.0
+	await wait(0.15)
+	var worn: bool = _post.patch_no == 0 and _post.patch_done == total
+	Game.day_number = 1 + KeeperPost.PATCH_WEAR
+	_post._stitch_t = 0.0
+	await wait(0.15)
+	ok("готовую нашивку носит две смены, потом распарывает и берётся за следующую — «радугу»", worn
+			and _post.patch_no == 1 and _post.patch_done == 0 and _post.patch_drawing() == list[1] and _post.patch_runs().is_empty())
+	# Клиенту нашивка идёт двумя байтами в хвосте состояния, сохранение её помнит.
+	_post.patch_done = 7
+	var tail: PackedByteArray = _post.net_state()
+	ok("нашивка в хвосте состояния: номер рисунка и число стежков", tail.size() >= KeeperPost.NET_TAIL
+			and int(tail[tail.size() - 2]) == 1 and int(tail[tail.size() - 1]) == 7)
+	ok("сохранение с нашивкой записано", Save.save_game(SLOT))
+	_post.patch_no = 2
+	_post.patch_done = 1
+	ok("загрузка вернула нашивку: вторая, семь стежков", Save.load_game(SLOT) and World.keeper_post() != null
+			and World.keeper_post().patch_no == 1 and World.keeper_post().patch_done == 7)
+	await wait(0.3)
+	_post = World.keeper_post()
+	Save.remove(SLOT)
+	_post.fixed = fixed0
+	_post.tidied = tidied0
+	Game.day_number = day0
+	_post._stitch_t = 1.0e9   # дальше сценарий считает ходки и фразы: шитьё не мешает
 
 
 # ------------------------------------------------------------------ СОХРАНЕНИЕ

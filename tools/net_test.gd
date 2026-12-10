@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 85
-const SCHEMA_HASH: String = "2c4e8e2f789d2abe05d781c457f850a0"
+const SCHEMA_PROTO: int = 86
+const SCHEMA_HASH: String = "bee663e33007022e2bdf99f6ed3fa98c"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -1068,6 +1068,14 @@ func _codec_chat() -> bool:
 			and NetCodec.decode_chat(PackedByteArray([9, 1, 2])).is_empty()
 			and NetCodec.decode_chat(fat).is_empty())
 	ok("CHAT идёт надёжным каналом 2 (клиент ↔ хост)", int(NetS.CHANNEL_OF.get(NetCodec.Msg.CHAT, -1)) == 2)
+	# Строка соседа по миру: слов в кадре нет — слот адресата, случай и номер фразы.
+	ok("CHAT.NPC туда-обратно: к кому обращается, случай, номер фразы — четыре байта",
+			NetCodec.encode_chat_npc(3, 1, 4).size() == 4
+			and NetCodec.decode_chat(NetCodec.encode_chat_npc(3, 1, 4))
+			== {"kind": ev.NPC, "slot": 3, "phrase": 1, "index": 4, "text": ""}
+			and int(NetCodec.decode_chat(NetCodec.encode_chat_npc(NetCodec.TEAM_NO_SLOT, 0, 0))["slot"]) == NetCodec.TEAM_NO_SLOT)
+	ok("CHAT.NPC битый (короче, длиннее) → {}", NetCodec.decode_chat(PackedByteArray([ev.NPC, 1, 2])).is_empty()
+			and NetCodec.decode_chat(PackedByteArray([ev.NPC, 1, 2, 3, 4])).is_empty())
 	return true
 
 

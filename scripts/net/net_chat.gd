@@ -50,6 +50,9 @@ var serial: int = 0
 static var muted: Dictionary = {}
 ## Настройка «Чат по сети» этого устройства (ChatRules.Mode).
 var own_setting: int = ChatRules.Mode.TEXT
+## Одиночная игра (узла чата в ней нет): настройка «Чат по сети» для строк соседа по миру.
+## −1 — читать из профиля; сценарии подставляют своё.
+static var solo_setting: int = -1
 ## Замеры и проверки сценария mp_chat.
 var stats: Dictionary = {}
 ## Игроков не больше — сообщение слышат все (HEAR_ALL; сценарий ставит 0 — «большой сервер»).
@@ -184,6 +187,11 @@ func _on_chat(sender: int, payload: PackedByteArray) -> void:
 	var d: Dictionary = NetCodec.decode_chat(payload)
 	if d.is_empty():
 		return
+	if int(d["kind"]) == NetCodec.ChatEv.NPC:
+		# Сосед по миру говорит только с хоста: от клиента такой кадр — мусор.
+		if not Net.is_host() and sender == 1:
+			_show_resident_frame(int(d["slot"]), int(d["phrase"]), int(d["index"]))
+		return
 	var text_kind: bool = int(d["kind"]) == NetCodec.ChatEv.TEXT
 	if Net.is_host():
 		if sender != 1:
@@ -219,6 +227,13 @@ func _host_say(peer: int, text_kind: bool, phrase: int, text: String) -> void:
 		mark = "  [фильтр: %d%s]" % [int(r["hits"]), ", личное" if bool(r["personal"]) else ""]
 	print("ЧАТ: %s: %s%s" % [nick, String(r["text"]), mark])
 	_show(slot, text_kind, phrase, String(r["text"]))
+	if not text_kind:
+		# Готовую фразу слышит и сосед по миру (KeeperPost): на «Привет!» он ответит, как
+		# ответил бы игрок. Свой текст игроков до него не доходит.
+		var post: KeeperPost = World.keeper_post()
+		var hero: Player = _hero_of(peer)
+		if post != null and is_instance_valid(post) and hero != null:
+			post.hear(hero, phrase)
 
 
 ## Память о говорившем. Ключ — uid (выйти и войти, чтобы сбросить штраф, не выйдет);
@@ -269,6 +284,26 @@ func _spread(peer: int, payload: PackedByteArray) -> void:
 		Net.send(NetCodec.Msg.CHAT, payload, id)
 
 
+## То же для говорящего без героя-игрока (сосед по миру, KeeperPost): at — где он стоит.
+## Правило одно с игроками: в небольшой игре слышат все, на большом сервере — кто рядом.
+func _spread_at(at: Vector2, payload: PackedByteArray) -> void:
+	var clients: int = 0
+	var near: PackedInt32Array = PackedInt32Array()
+	for h in Game.players:
+		var p: Player = h as Player
+		if p == null or not is_instance_valid(p) or p.net_role != Player.NetRole.PROXY:
+			continue
+		clients += 1
+		if p.dead or p.global_position.distance_to(at) <= HEAR_REACH:
+			near.append(p.peer_id)
+	if clients <= hear_all or near.size() == clients:
+		Net.send(NetCodec.Msg.CHAT, payload)
+		return
+	stats["near"] = int(stats.get("near", 0)) + 1
+	for id in near:
+		Net.send(NetCodec.Msg.CHAT, payload, id)
+
+
 func _hero_of(peer: int) -> Player:
 	for h in Game.players:
 		var p: Player = h as Player
@@ -280,6 +315,79 @@ func _hero_of(peer: int) -> Player:
 
 func _now() -> float:
 	return float(Time.get_ticks_msec()) / 1000.0
+
+
+# ------------------------------------------------------------------ СОСЕД ПО МИРУ
+
+## Котик, который живёт в этом мире (KeeperPost), написал в чат — так же, как пишут игроки:
+## строкой «Ник: текст», тем же, кому слышен игрок на его месте (_spread_at). Зовут хост и
+## одиночная игра. at — где он стоит. case и index — случай и номер фразы файла мира (или
+## KeeperPost.CASE_READY и номер готовой фразы чата), to_slot — к кому он обращается: слов в
+## кадре нет, клиент берёт их из своей копии файла мира. false — чат выключен (режим игры, а
+## в одиночной — настройка устройства): строки не будет ни у кого.
+static func resident_say(nick: String, body: String, at: Vector2, case: int, index: int, to_slot: int) -> bool:
+	if nick == "" or body == "":
+		return false
+	if not Net.is_online():
+		# Одиночная игра: узла чата нет и говорить больше не с кем, но сосед говорит — строкой,
+		# как сказал бы игрок. Чат выключен в настройках устройства — молчит.
+		if (solo_setting if solo_setting >= 0 else Profile.read_chat()) == ChatRules.Mode.OFF:
+			return false
+		if not muted.has(nick):
+			Game.notify("%s: %s" % [nick, body], C_CHAT)
+		return true
+	var chat: NetChat = instance
+	if chat == null or not is_instance_valid(chat) or not chat._active or not Net.is_host() \
+			or server_mode() == ChatRules.Mode.OFF:
+		return false
+	chat._spread_at(at, NetCodec.encode_chat_npc(to_slot, case, index))
+	# В журнал сервера — как любая строка чата: взрослый видит, что говорилось в игре.
+	print("ЧАТ: %s: %s" % [nick, body])
+	chat.stats["resident"] = int(chat.stats.get("resident", 0)) + 1
+	chat._show_resident(nick, body)
+	return true
+
+
+## Кадр CHAT.NPC у клиента: слова — из своей копии файла мира (она пришла с приветствием).
+func _show_resident_frame(to_slot: int, case: int, index: int) -> void:
+	var k: Dictionary = WorldPack.keeper()
+	if k.is_empty():
+		return
+	var body: String = ""
+	if case == KeeperPost.CASE_READY:
+		# Он ответил готовой фразой чата — той же, что есть у всех игроков.
+		if index < 0 or index >= ChatRules.PHRASES.size():
+			return
+		body = ChatRules.PHRASES[index]
+	else:
+		if case < 0 or case >= WorldPack.KEEPER_CASES.size():
+			return
+		var lines: Array = KeeperRules.phrases(k, String(WorldPack.KEEPER_CASES[case]))
+		if lines.is_empty():
+			return
+		var whom: String = "" if to_slot == NetCodec.TEAM_NO_SLOT else NetTeam.nick_of_slot(to_slot)
+		body = KeeperRules.fill(String(lines[posmod(index, lines.size())]), whom)
+	stats["resident"] = int(stats.get("resident", 0)) + 1
+	_show_resident(String(k.get("name", "")), body)
+
+
+## Строка соседа по миру у этого игрока: в уведомлениях и в окне чата — как у любого игрока
+## (там же его можно «не слушать»). Облачко над ним рисует он сам (KeeperPost).
+func _show_resident(nick: String, body: String) -> void:
+	if Net.no_view or nick == "" or body == "":
+		return               # выделенный сервер: экрана нет, строка уже в журнале
+	if mode() == ChatRules.Mode.OFF:
+		stats["hidden"] = int(stats.get("hidden", 0)) + 1
+		return
+	if muted.has(nick):
+		stats["muted"] = int(stats.get("muted", 0)) + 1
+		return
+	history.append({"slot": -1, "nick": nick, "text": body, "own": false})
+	while history.size() > HISTORY_MAX:
+		history.remove_at(0)
+	serial += 1
+	stats["shown"] = int(stats.get("shown", 0)) + 1
+	Game.notify("%s: %s" % [nick, body], C_CHAT)
 
 
 # ------------------------------------------------------------------ ПОКАЗАТЬ
