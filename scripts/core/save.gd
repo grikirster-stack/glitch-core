@@ -64,6 +64,9 @@ static var last_load_ms: float = 0.0
 static var last_size: int = 0          ## байт в файле
 static var last_raw_size: int = 0      ## байт до сжатия
 static var last_error: String = ""
+## Сколько героев последняя сетевая загрузка не взяла из файла: они ничего не сделали
+## (NetCoop.untouched).
+static var last_idle_dropped: int = 0
 ## Игра запущена с файлом мира (флаг --world=): он главнее копии, которая лежит в сохранении.
 ## Так в живой мир дописывают соседа, порт или новые фразы — правкой файла и перезапуском.
 ## Ставит main.gd; без флага (меню «Загрузить», мастерская) мир идёт по копии из сохранения.
@@ -936,7 +939,9 @@ static func _net_gather(d: Dictionary) -> void:
 	for uid in Net.parked:
 		players[int(uid)] = (Net.parked[uid] as Dictionary).duplicate(true)
 	for h in Game.players:
-		if is_instance_valid(h) and int(h.net_uid) != 0:
+		# «Сервер» выделенного сервера — не герой: ключ у него с каждым запуском новый, и в
+		# файле после каждого перезапуска оставалась бы ещё одна его запись (#803).
+		if is_instance_valid(h) and int(h.net_uid) != 0 and not bool(h.server_ghost):
 			var entry: Dictionary = hero_entry(h)
 			# Мир записали, пока герой сидел в кабине котолёта: в файле он стоит у дверцы.
 			if Game.voyage != null:
@@ -953,6 +958,7 @@ static func _net_apply(d: Dictionary) -> void:
 		if is_instance_valid(h) and int(h.net_uid) != 0:
 			on_line[int(h.net_uid)] = h
 	Net.parked.clear()   # прежние парковки — из другого забега
+	last_idle_dropped = 0
 	var players: Dictionary = d["players"]
 	for uid in players:
 		var e = players[uid]
@@ -960,6 +966,11 @@ static func _net_apply(d: Dictionary) -> void:
 			continue
 		if on_line.has(int(uid)):
 			NetCoop.restore_hero(on_line[int(uid)], e)
+		elif NetCoop.untouched(e) or NetCoop.ghost_entry(e):
+			# Герой, который ничего не сделал (проверка после обновления, заход на минуту),
+			# и «сервер» прошлых запусков: из файла они не берутся — и со следующей записью
+			# из файла уйдут.
+			last_idle_dropped += 1
 		else:
 			Net.parked[int(uid)] = (e as Dictionary).duplicate(true)
 

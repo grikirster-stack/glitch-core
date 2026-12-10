@@ -74,6 +74,8 @@ var _clock_in: String = ""
 var _clock_offset: int = -2147483648
 var _join_ip: String = "127.0.0.1"
 var _join_port: int = -1
+## Ключ героя на чужом сервере (--uid=число): тот же ключ — тот же герой. Ноль — случайный.
+var _uid: int = 0
 var _load_slot: String = ""
 ## Номер слота мастерской (--creative[=k]); 0 — обычная игра.
 var _creative: int = 0
@@ -148,6 +150,14 @@ func _initialize() -> void:
 				_join_port = int(addr.substr(colon + 1))
 				addr = addr.substr(0, colon)
 			_join_ip = addr
+		elif a.begins_with("--uid="):
+			# Клиент на чужом сервере: войти прежним героем. Сервер помнит героя по этому ключу;
+			# без флага ключ случайный, и каждый вход оставляет в сохранении мира нового героя.
+			_uid = int(a.substr(6))
+		elif a.begins_with("--build="):
+			# Клиент из исходников на сервере выпущенной версии: назвать её номер (хост сверяет
+			# версии). Только когда сетевой код и правда тот же, что у этой версии.
+			ProjectSettings.set_setting("application/config/version", a.substr(8).strip_edges())
 		elif a.begins_with("--load="):
 			# Хост и одиночная игра: загрузить сохранение (слот save_<слот>.sav в данных игры) —
 			# как «Загрузить» в лобби или в меню. Сид одиночной игры — тот, с которым мир сохраняли.
@@ -190,7 +200,7 @@ func _boot() -> void:
 	if _role != "single":
 		(get_multiplayer() as SceneMultiplayer).peer_packet.connect(_on_film_packet)
 	var net: Node = root.get_node("Net")
-	net.set("local_profile", {"uid": 0, "nick": _nick, "look": _look, "chest": _chest})
+	net.set("local_profile", {"uid": _uid, "nick": _nick, "look": _look, "chest": _chest})
 	if _role == "single":
 		net.set("session", {"mode": "single", "seed": _seed, "nick": _nick, "hardcore": false})
 		if _load_slot != "":

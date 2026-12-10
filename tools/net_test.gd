@@ -801,51 +801,88 @@ func _worlds() -> bool:
 	ok("название мира пишет чужой человек: грубое слово на карточке заменено",
 			String(ServerProbe.parse_reply(_probe_welcome(rude, "дебил сервер"), 1, mine, "0.58.0")["title"]) != "дебил мир"
 			and String(ServerProbe.parse_reply(_probe_welcome(rude, "дебил сервер"), 1, mine, "0.58.0")["name"]) != "дебил сервер")
+	# Все четыре мира созвездия записаны в игре — с адресом, парой слов и открыткой.
+	var ids: Array = []
+	var full_cards: bool = true
+	for w in ws:
+		ids.append(String(w["id"]))
+		full_cards = (full_cards and (w["art"] as Array).size() == WorldList.ART_H and String(w["about"]) != ""
+				and String(w["host"]).ends_with(".tun.ply.gg") and int(w["port"]) > 1024)
+	ok("в игре записаны четыре мира созвездия: дом, «Космосклон», «Резиновый лес» и «Заводной двор» — у каждого свой адрес, пара слов и открытка",
+			ids == ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"] and full_cards
+			and String(ws[1]["biome"]) == "snow" and String(ws[2]["biome"]) == "mushroom" and String(ws[3]["biome"]) == "mountains", str(ids))
 	# Соседи по созвездию: мир из списка игры называет их в ответе на пробу — меню показывает.
 	var root_id: String = String(WorldList.WORLDS[0]["id"])
+	var other_root: Dictionary = ws[1]
 	var with_links: Dictionary = info.duplicate()
 	with_links["links"] = [
-		{"id": "kosmosklon", "name": "Космосклон", "biome": "snow", "addr": "kosmo.example.org:29350"},
-		{"id": "clockwork_yard", "name": "Заводной двор", "biome": "mountains", "addr": "yard.example.org:40001"},
+		{"id": "star_garden", "name": "Звёздный сад", "biome": "meadow", "addr": "garden.example.org:29350"},
+		{"id": "night_land", "name": "Ночной край", "biome": "city", "addr": "night.example.org:40001"},
 		{"id": "плохой id", "name": "Кривой", "biome": "meadow", "addr": "a.example.org:1"},
 		{"id": "no_addr", "name": "Без адреса", "biome": "meadow", "addr": "не адрес"},
 		{"id": root_id, "name": "Двойник дома", "biome": "meadow", "addr": "b.example.org:2"},
+		{"id": String(other_root["id"]), "name": "Переехавший сосед", "biome": "hell", "addr": "moved.example.org:3"},
 		"не запись"]
 	var r_links: Dictionary = ServerProbe.parse_reply(_probe_welcome(with_links), 50, mine, "0.58.0")
 	ok("ответ на пробу с соседями: годные записи разобраны, кривые отброшены; старый сервер соседей не называет",
-			bool(r_links["links_known"]) and (r_links["links"] as Array).size() == 3
-			and r_links["links"][0] == {"id": "kosmosklon", "title": "Космосклон", "biome": "snow", "addr": "kosmo.example.org:29350"}
+			bool(r_links["links_known"]) and (r_links["links"] as Array).size() == 4
+			and r_links["links"][0] == {"id": "star_garden", "title": "Звёздный сад", "biome": "meadow", "addr": "garden.example.org:29350"}
 			and not bool(r_new["links_known"]) and (r_new["links"] as Array).is_empty()
 			and not bool(silent["links_known"]), str(r_links["links"]))
 	WorldList.forget_learned()
 	var base_n: int = (WorldList.current()["worlds"] as Array).size()
 	var learned_first: bool = WorldList.learn(root_id, r_links["links"])
 	var after: Array = WorldList.current()["worlds"]
-	var yard: Dictionary = after[after.size() - 1] if not after.is_empty() else {}
-	ok("меню узнаёт соседей от мира из списка игры: карточек стало на две больше — с адресом, парой слов и готовой открыткой; сам дом двойником не встал",
-			learned_first and after.size() == base_n + 2 and after[base_n]["id"] == "kosmosklon"
-			and after[base_n]["host"] == "kosmo.example.org" and int(after[base_n]["port"]) == 29350
-			and String(after[base_n]["about"]) == String(WorldList.ABOUT_SPARE["kosmosklon"])
+	var night: Dictionary = after[after.size() - 1] if not after.is_empty() else {}
+	ok("меню узнаёт от мира из списка игры о новых мирах: карточек стало на две больше; знакомый игре мир — с парой слов и готовой открыткой, незнакомый — со строкой по его краю и без рисунка",
+			learned_first and after.size() == base_n + 2 and after[base_n]["id"] == "star_garden"
+			and after[base_n]["host"] == "garden.example.org" and int(after[base_n]["port"]) == 29350
+			and String(after[base_n]["about"]) == String(WorldList.ABOUT_SPARE["star_garden"])
 			and (after[base_n]["art"] as Array).size() == WorldList.ART_H
-			and yard.get("id") == "clockwork_yard" and yard.get("biome") == "mountains"
-			and (yard.get("art", []) as Array).size() == WorldList.ART_H, str(after.size()))
-	ok("тот же рассказ второй раз — список не менялся; чужому миру (не из списка игры) не верим",
-			not WorldList.learn(root_id, r_links["links"]) and not WorldList.learn("kosmosklon", [{"id": "evil", "title": "Чужой", "biome": "meadow", "addr": "evil.example.org:1"}])
+			and night.get("id") == "night_land" and night.get("biome") == "city"
+			and String(night.get("about", "")) == String(WorldList.BIOME_ABOUT["city"])
+			and (night.get("art", []) as Array).is_empty(), str(after.size()))
+	var same_root: Dictionary = after[1] if after.size() > 1 else {}
+	ok("мир, записанный в игре, от рассказа соседа не меняется: дом двойником не встал, у соседа прежние адрес, название и край",
+			base_n == ws.size() and after[0]["id"] == root_id and after[0]["host"] == ws[0]["host"]
+			and same_root.get("id") == other_root["id"] and same_root.get("host") == other_root["host"]
+			and int(same_root.get("port", 0)) == int(other_root["port"]) and same_root.get("title") == other_root["title"]
+			and same_root.get("biome") == other_root["biome"], str(same_root.get("host", "")))
+	ok("тот же рассказ второй раз — список не менялся; узнанному миру (его нет в списке игры) не верим",
+			not WorldList.learn(root_id, r_links["links"]) and not WorldList.learn("star_garden", [{"id": "evil", "title": "Чужой", "biome": "meadow", "addr": "evil.example.org:1"}])
 			and (WorldList.current()["worlds"] as Array).size() == base_n + 2)
+	# О том же мире рассказал второй мир из списка игры: карточка одна, и уйдёт она, когда
+	# замолчат оба.
+	var second_root: String = String(other_root["id"])
+	var twice: bool = WorldList.learn(second_root, [r_links["links"][0]])
+	ok("о том же мире рассказал второй мир из списка игры — второй карточки нет",
+			not twice and (WorldList.current()["worlds"] as Array).size() == base_n + 2)
 	# Список лежит в файле: при следующем запуске карточки видны сразу.
 	WorldList._learned_ready = false
 	WorldList.learned = []
 	var reloaded: Array = WorldList.current()["worlds"]
-	ok("узнанные миры пережили перезапуск меню", reloaded.size() == base_n + 2 and reloaded[base_n]["id"] == "kosmosklon"
+	ok("узнанные миры пережили перезапуск меню", reloaded.size() == base_n + 2 and reloaded[base_n]["id"] == "star_garden"
 			and FileAccess.file_exists(WorldList.learned_path()))
 	var fewer: bool = WorldList.learn(root_id, [r_links["links"][1]])
 	var moved: Array = [(r_links["links"][1] as Dictionary).duplicate()]
-	moved[0]["addr"] = "yard2.example.org:40002"
+	moved[0]["addr"] = "night2.example.org:40002"
 	var readdr: bool = WorldList.learn(root_id, moved)
 	var now_list: Array = WorldList.current()["worlds"]
 	ok("сервер перестал называть мир — карточка ушла; сменил адрес мира — адрес на карточке новый; соседей нет — остаётся список игры",
-			fewer and readdr and now_list.size() == base_n + 1 and now_list[base_n]["host"] == "yard2.example.org"
+			fewer and readdr and now_list.size() == base_n + 1 and now_list[base_n]["host"] == "night2.example.org"
 			and WorldList.learn(root_id, []) and (WorldList.current()["worlds"] as Array).size() == base_n)
+	# Файл со старой сборки: в нём «узнанными» лежат миры, которые теперь записаны в игре.
+	var stale: FileAccess = FileAccess.open(WorldList.learned_path(), FileAccess.WRITE)
+	stale.store_string(JSON.stringify({"format": WorldList.FORMAT, "worlds": [
+		{"id": String(other_root["id"]), "title": "Старый сосед", "addr": "old.example.org:7", "biome": "snow", "from": root_id},
+		{"id": "star_garden", "title": "Звёздный сад", "addr": "garden.example.org:29350", "biome": "meadow", "from": root_id}]}))
+	stale.close()
+	WorldList._learned_ready = false
+	WorldList.learned = []
+	var healed: Array = WorldList.current()["worlds"]
+	ok("файл узнанных миров со старой сборки: мир, который теперь записан в игре, из него не берётся — адрес вшитый; остальные на месте",
+			healed.size() == base_n + 1 and healed[1]["host"] == other_root["host"] and healed[base_n]["id"] == "star_garden",
+			str(healed.size()))
 	WorldList.forget_learned()
 	ok("пара слов о мире без своей строки — по его краю; файл узнанных миров убран",
 			WorldList.about_for("кто-то", "hell") == String(WorldList.BIOME_ABOUT["hell"]) and WorldList.about_for("кто-то", "нет края") == ""
