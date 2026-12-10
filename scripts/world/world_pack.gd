@@ -32,7 +32,8 @@ const MACHINES_OK: Array = ["Ember", "ColorGlass", "Shutter", "Lever", "Button",
 		"Counter", "CatBed", "Barrel"]
 const MAX_RECIPES: int = 16
 const MAX_INTRO: int = 6
-const BIOMES_OK: Array = ["meadow", "snow", "mushroom"]
+## Все края игры (Biomes.ORDER): у каждого мира сервера может быть свой.
+const BIOMES_OK: Array = ["meadow", "snow", "mushroom", "city", "mountains", "hell"]
 const WEATHER_OK: Array = ["auto", "none", "snow", "spores"]
 const WHERE_OK: Array = ["none", "surface", "ground", "cave", "deep"]
 const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber", "wheat", "nest"]
@@ -153,6 +154,36 @@ static func ore(kind: String) -> float:
 ## Базовый биом мира файла ("" — нет файла).
 static func biome() -> String:
 	return String(data["world"]["biome"]) if not data.is_empty() else ""
+
+
+## Можно ли миру из сохранения жить дальше по другому файлу мира. old_text — файл, по
+## которому мир строился (копия лежит в сохранении; "" — обычный мир без файла), new_text —
+## файл, с которым запущен сервер. "" — можно, иначе причина словами.
+## Мир остаётся тем же, только если генератор строит его так же: край и рельеф (раздел world,
+## кроме сида) и свои блоки (blocks) — прежние. Правила, тексты, жители, рецепты, постройки и
+## хранитель с портом меняться могут: так в живой мир дописывают соседа.
+static func upgrade_blocker(old_text: String, new_text: String) -> String:
+	if new_text == "":
+		return "файла мира нет"
+	var fresh: Dictionary = parse(new_text)
+	if not bool(fresh["ok"]):
+		return "в файле мира ошибки"
+	var was: Dictionary = defaults()
+	if old_text != "":
+		var old: Dictionary = parse(old_text)
+		if not bool(old["ok"]):
+			return "копия файла мира в сохранении не читается"
+		was = old["pack"]
+	var now: Dictionary = fresh["pack"]
+	var land_was: Dictionary = (was["world"] as Dictionary).duplicate(true)
+	var land_now: Dictionary = (now["world"] as Dictionary).duplicate(true)
+	land_was.erase("seed")
+	land_now.erase("seed")
+	if var_to_str(land_was) != var_to_str(land_now):
+		return "край или рельеф другие (раздел world)"
+	if var_to_str(was["blocks"]) != var_to_str(now["blocks"]):
+		return "свои блоки другие (раздел blocks)"
+	return ""
 
 
 ## Сид генератора из файла мира (world.seed); −1 — не задан (сид случайный или из --seed=).

@@ -1,0 +1,53 @@
+# Созвездие «Мур-Глитч»: все миры нашего сервера (murhost). Читает tools/server/constellation.py.
+# Порядок работы — docs/constellation.md.
+
+root = "~/.local/opt/glitch-core"          # releases/<тег> и ссылка current
+links = "~/.local/share/glitch-links"      # общая папка созвездия: карточки миров и рейсы
+units = "~/.config/systemd/user"
+max = 40                                   # мест в каждом мире
+bind = "127.0.0.1"                         # снаружи миры видны только через туннели
+min_version = "v0.61.0"                    # с этой версии файл мира главнее копии в сохранении
+
+# Дом: живой мир из сохранения. Файл мира дописывает в него соседа Пончика, порт и навес.
+# name — имя игры: по нему назван слот сохранения (mp_Мур_Глитч_auto). Не менять.
+[[worlds]]
+id = "murgrad"
+unit = "glitch-core.service"
+name = "Мур-Глитч"
+port = 24642
+data = "~/.local/share/glitch-core"
+world = "res://worlds/murgrad.json"
+public = "woody-vie.tun.ply.gg:51164"
+
+# «Космосклон»: живой мир из сохранения. Файл мира дописывает соседа Снежка и порт.
+# Адрес — тот, которым пользуется прежняя проверка обновлений; имя туннеля из панели Playit
+# надёжнее: впишите его, если знаете.
+[[worlds]]
+id = "kosmosklon"
+unit = "glitch-resort.service"
+name = "Космосклон"
+port = 24652
+data = "~/.local/share/glitch-resort"
+world = "res://worlds/kosmosklon.json"
+seed = 31337
+public = "147.185.221.217:29350"
+
+# «Резиновый лес» — новый мир, грибной край, сосед Попрыгун. Нужен туннель UDP → 127.0.0.1:24662.
+[[worlds]]
+id = "rubber_forest"
+unit = "glitch-forest.service"
+name = "Резиновый лес"
+port = 24662
+data = "~/.local/share/glitch-forest"
+world = "res://worlds/rubber_forest.json"
+public = ""
+
+# «Заводной двор» — новый мир, горы, сосед Винтик. Нужен туннель UDP → 127.0.0.1:24672.
+[[worlds]]
+id = "clockwork_yard"
+unit = "glitch-yard.service"
+name = "Заводной двор"
+port = 24672
+data = "~/.local/share/glitch-yard"
+world = "res://worlds/clockwork_yard.json"
+public = ""

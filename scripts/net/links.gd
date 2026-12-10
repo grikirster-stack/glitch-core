@@ -334,6 +334,22 @@ static func neighbors(fresh: bool = false) -> Array:
 	return out
 
 
+## Соседи для меню «Наши миры» (ответ на пробу сервера, Net.server_info): [{id, name, biome,
+## addr}]. Только миры с внешним адресом (--link-addr): по адресу частной сети чужой игрок не
+## войдёт, а из меню входят из интернета.
+static func public_list() -> Array:
+	var out: Array = []
+	for c in neighbors():
+		for a in c["addrs"]:
+			var parts: Array = split_addr(String(a))
+			if parts.is_empty() or String(parts[0]) == "" or is_near(String(parts[0])):
+				continue
+			out.append({"id": String(c["id"]), "name": String(c["name"]), "biome": String(c["biome"]),
+					"addr": "%s:%d" % [String(parts[0]), int(parts[1])]})
+			break
+	return out
+
+
 static func neighbor(world_id: String, fresh: bool = false) -> Dictionary:
 	for c in neighbors(fresh):
 		if String(c["id"]) == world_id:

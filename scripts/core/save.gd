@@ -64,6 +64,13 @@ static var last_load_ms: float = 0.0
 static var last_size: int = 0          ## байт в файле
 static var last_raw_size: int = 0      ## байт до сжатия
 static var last_error: String = ""
+## Игра запущена с файлом мира (флаг --world=): он главнее копии, которая лежит в сохранении.
+## Так в живой мир дописывают соседа, порт или новые фразы — правкой файла и перезапуском.
+## Ставит main.gd; без флага (меню «Загрузить», мастерская) мир идёт по копии из сохранения.
+static var file_pack_wins: bool = false
+## Что решила последняя загрузка про файл мира: "" — файл и копия совпали (или флага нет),
+## "file" — мир пошёл по файлу, иначе — почему файл не подошёл (мир идёт по копии).
+static var pack_note: String = ""
 
 
 ## Файл слота. В тестовом прогоне (TestEnv, #132) — с суффиксом процесса:
@@ -176,6 +183,19 @@ static func apply(d: Dictionary) -> bool:
 	var bio: String = String(d.get("biome", Biomes.MEADOW))
 	# Свой мир сервера: файл мира из сохранения (старый сейв — обычный мир).
 	var pack_src: String = String(d.get("world_pack", ""))
+	pack_note = ""
+	if file_pack_wins and WorldPack.text != "" and pack_src != WorldPack.text:
+		# Сервер запущен с --world=, а в сохранении — прежняя копия файла (или мир строили
+		# вовсе без файла). Мир остаётся тем же, если край, рельеф и свои блоки не тронуты:
+		# тогда дальше он идёт по файлу — с соседом, портом и текстами из него.
+		var why: String = WorldPack.upgrade_blocker(pack_src, WorldPack.text)
+		if why == "":
+			pack_note = "file"
+			print("МИР: файл мира новее копии в сохранении — мир идёт по файлу")
+			pack_src = WorldPack.text
+		else:
+			pack_note = why
+			print("МИР: файл мира этому сохранению не подходит (%s) — мир идёт по копии из сохранения" % why)
 	var pack_changed: bool = pack_src != WorldPack.text
 	if pack_changed:
 		var perr: String = WorldPack.apply_text(pack_src)

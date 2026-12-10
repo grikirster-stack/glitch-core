@@ -2,7 +2,7 @@ extends ScenarioBase
 ## Сосед-изобретатель, этап К3б (docs/adr/0009-living-universe.md, § 17): машины в рисунке
 ## постройки файла мира и библиотека «на вырост» — мир worlds/clockwork_yard.json.
 ##  * файл: машины в legend (предмет, поворот, настройки, лента пульта словами), библиотека
-##    и сид разобраны без замечаний; кривые описания — ошибки словами;
+##    и сид разобраны без замечаний; биом мира — горы; кривые описания — ошибки словами;
 ##  * мир: машины стоят, повёрнуты и настроены, как в файле; забрать их нельзя, крутить можно;
 ##    на месте построек библиотеки — пустая площадка; сид файла ставит постройки в ряд;
 ##  * огонькам сосед подкидывает уголь из своего сундука и говорит об этом; ночью его штуки
@@ -22,6 +22,8 @@ const FILE: String = "res://worlds/clockwork_yard.json"
 const SLOT: String = "inventor_test"
 const WAIT: float = 60.0
 const NOON: float = 0.3
+## Сид из файла мира: на нём в горах все четыре постройки встают в ряд у поста.
+const YARD_SEED: int = 2
 const STEP: int = ClockworkConsole.Cmd.STEP
 const TURN: int = ClockworkConsole.Cmd.TURN
 const HOLD: int = ClockworkConsole.Cmd.WAIT
@@ -80,8 +82,10 @@ func _file(src: String) -> void:
 	var k: Dictionary = pack.get("keeper", {})
 	ok("устав: библиотека «на вырост» из двух построек, за новую — через смену; держит и их; сид мира — из файла",
 			k.get("library") == ["Шарманка", "Эстафета"] and int(k.get("library_days", 0)) == 1
-			and (k.get("keeps", []) as Array).size() == 4 and int((pack["world"] as Dictionary).get("seed", -1)) == 1,
+			and (k.get("keeps", []) as Array).size() == 4 and int((pack["world"] as Dictionary).get("seed", -1)) == YARD_SEED,
 			"%s, смен %s, держит %s" % [str(k.get("library")), str(k.get("library_days")), str(k.get("keeps"))])
+	var land: String = String((pack["world"] as Dictionary).get("biome", ""))
+	ok("свой биом: «Заводной двор» стоит в горах", land == Biomes.MOUNTAINS, "биом «%s»" % land)
 	var j: Dictionary = JSON.parse_string(src)
 	var wrong_item: Dictionary = j.duplicate(true)
 	wrong_item["structures"][0]["legend"]["M"] = {"item": "BURNER"}
@@ -169,7 +173,7 @@ func _placed() -> void:
 		if not bool(s["ok"]) or String(s["why"]) != "":
 			shifted.append("%s: %s" % [s["name"], s["why"]])
 	ok("сид из файла мира: все четыре постройки встали в ряд справа от поста, ни одна не сдвинута",
-			World.world_seed == 1 and names == ["Часовой", "Салютная пушка", "Шарманка", "Эстафета"] and shifted.is_empty()
+			World.world_seed == YARD_SEED and names == ["Часовой", "Салютная пушка", "Шарманка", "Эстафета"] and shifted.is_empty()
 			and _post.cell.x < _rect(0).position.x and _rect(0).end.x <= _rect(1).position.x
 			and _rect(1).end.x <= _rect(2).position.x and _rect(2).end.x <= _rect(3).position.x,
 			"сид %d, %s" % [World.world_seed, str(shifted)])

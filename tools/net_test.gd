@@ -801,6 +801,55 @@ func _worlds() -> bool:
 	ok("название мира пишет чужой человек: грубое слово на карточке заменено",
 			String(ServerProbe.parse_reply(_probe_welcome(rude, "дебил сервер"), 1, mine, "0.58.0")["title"]) != "дебил мир"
 			and String(ServerProbe.parse_reply(_probe_welcome(rude, "дебил сервер"), 1, mine, "0.58.0")["name"]) != "дебил сервер")
+	# Соседи по созвездию: мир из списка игры называет их в ответе на пробу — меню показывает.
+	var root_id: String = String(WorldList.WORLDS[0]["id"])
+	var with_links: Dictionary = info.duplicate()
+	with_links["links"] = [
+		{"id": "kosmosklon", "name": "Космосклон", "biome": "snow", "addr": "kosmo.example.org:29350"},
+		{"id": "clockwork_yard", "name": "Заводной двор", "biome": "mountains", "addr": "yard.example.org:40001"},
+		{"id": "плохой id", "name": "Кривой", "biome": "meadow", "addr": "a.example.org:1"},
+		{"id": "no_addr", "name": "Без адреса", "biome": "meadow", "addr": "не адрес"},
+		{"id": root_id, "name": "Двойник дома", "biome": "meadow", "addr": "b.example.org:2"},
+		"не запись"]
+	var r_links: Dictionary = ServerProbe.parse_reply(_probe_welcome(with_links), 50, mine, "0.58.0")
+	ok("ответ на пробу с соседями: годные записи разобраны, кривые отброшены; старый сервер соседей не называет",
+			bool(r_links["links_known"]) and (r_links["links"] as Array).size() == 3
+			and r_links["links"][0] == {"id": "kosmosklon", "title": "Космосклон", "biome": "snow", "addr": "kosmo.example.org:29350"}
+			and not bool(r_new["links_known"]) and (r_new["links"] as Array).is_empty()
+			and not bool(silent["links_known"]), str(r_links["links"]))
+	WorldList.forget_learned()
+	var base_n: int = (WorldList.current()["worlds"] as Array).size()
+	var learned_first: bool = WorldList.learn(root_id, r_links["links"])
+	var after: Array = WorldList.current()["worlds"]
+	var yard: Dictionary = after[after.size() - 1] if not after.is_empty() else {}
+	ok("меню узнаёт соседей от мира из списка игры: карточек стало на две больше — с адресом, парой слов и готовой открыткой; сам дом двойником не встал",
+			learned_first and after.size() == base_n + 2 and after[base_n]["id"] == "kosmosklon"
+			and after[base_n]["host"] == "kosmo.example.org" and int(after[base_n]["port"]) == 29350
+			and String(after[base_n]["about"]) == String(WorldList.ABOUT_SPARE["kosmosklon"])
+			and (after[base_n]["art"] as Array).size() == WorldList.ART_H
+			and yard.get("id") == "clockwork_yard" and yard.get("biome") == "mountains"
+			and (yard.get("art", []) as Array).size() == WorldList.ART_H, str(after.size()))
+	ok("тот же рассказ второй раз — список не менялся; чужому миру (не из списка игры) не верим",
+			not WorldList.learn(root_id, r_links["links"]) and not WorldList.learn("kosmosklon", [{"id": "evil", "title": "Чужой", "biome": "meadow", "addr": "evil.example.org:1"}])
+			and (WorldList.current()["worlds"] as Array).size() == base_n + 2)
+	# Список лежит в файле: при следующем запуске карточки видны сразу.
+	WorldList._learned_ready = false
+	WorldList.learned = []
+	var reloaded: Array = WorldList.current()["worlds"]
+	ok("узнанные миры пережили перезапуск меню", reloaded.size() == base_n + 2 and reloaded[base_n]["id"] == "kosmosklon"
+			and FileAccess.file_exists(WorldList.learned_path()))
+	var fewer: bool = WorldList.learn(root_id, [r_links["links"][1]])
+	var moved: Array = [(r_links["links"][1] as Dictionary).duplicate()]
+	moved[0]["addr"] = "yard2.example.org:40002"
+	var readdr: bool = WorldList.learn(root_id, moved)
+	var now_list: Array = WorldList.current()["worlds"]
+	ok("сервер перестал называть мир — карточка ушла; сменил адрес мира — адрес на карточке новый; соседей нет — остаётся список игры",
+			fewer and readdr and now_list.size() == base_n + 1 and now_list[base_n]["host"] == "yard2.example.org"
+			and WorldList.learn(root_id, []) and (WorldList.current()["worlds"] as Array).size() == base_n)
+	WorldList.forget_learned()
+	ok("пара слов о мире без своей строки — по его краю; файл узнанных миров убран",
+			WorldList.about_for("кто-то", "hell") == String(WorldList.BIOME_ABOUT["hell"]) and WorldList.about_for("кто-то", "нет края") == ""
+			and not FileAccess.file_exists(WorldList.learned_path()))
 	return true
 
 

@@ -67,6 +67,7 @@ func run() -> void:
 	await _patch(src)
 	await _saving()
 	await _areas(src)
+	await _file_wins(src)
 	_restore(plain_hash)
 	clear_input()
 	finish()
@@ -676,7 +677,79 @@ func _make() -> void:
 	player.vel = Vector2.ZERO
 
 
+# ------------------------------------------------------------------ ФАЙЛ МИРА ГЛАВНЕЕ СОХРАНЕНИЯ
+
+## Сервер запущен с файлом мира (--world=), а в сохранении — мир, который строили без файла
+## или по прежней его копии. Файл главнее: так в живой мир дописывают соседа и порт. Мир при
+## этом остаётся тем же — клетки из сохранения; файл с другим краем или своими блоками не
+## подходит, и мир идёт по копии из сохранения.
+func _file_wins(src: String) -> void:
+	var j: Dictionary = JSON.parse_string(src)
+	# Файл для мира, который строили без файла: край и рельеф — как у обычного мира.
+	var plain_land: Dictionary = j.duplicate(true)
+	plain_land.erase("world")
+	var new_text: String = JSON.stringify(plain_land)
+	var other_land: Dictionary = plain_land.duplicate(true)
+	other_land["world"] = {"biome": "snow"}
+	var own_blocks: Dictionary = plain_land.duplicate(true)
+	own_blocks["blocks"] = [{"key": "kafel", "name": "Кафель", "colors": ["#F0A0C0"]}]
+	var bare: Dictionary = j.duplicate(true)
+	bare.erase("keeper")
+	ok("что можно дописать в живой мир: соседа, порт, постройки, фразы; другой край или свои блоки — нельзя, и сказано почему",
+			WorldPack.upgrade_blocker("", new_text) == "" and WorldPack.upgrade_blocker(JSON.stringify(bare), src) == ""
+			and WorldPack.upgrade_blocker("", JSON.stringify(other_land)).contains("world")
+			and WorldPack.upgrade_blocker("", JSON.stringify(own_blocks)).contains("blocks")
+			and WorldPack.upgrade_blocker("", src).contains("world") and WorldPack.upgrade_blocker("", "{") != "",
+			"%s | %s" % [WorldPack.upgrade_blocker("", JSON.stringify(other_land)), WorldPack.upgrade_blocker("", JSON.stringify(own_blocks))])
+	# Мир без файла: игрок поставил стекло высоко над лагерем — в стороне от будущих построек.
+	WorldPack.clear()
+	_make()
+	var mark: Vector2i = Vector2i(World.W / 2 + 3, 4)
+	World.set_tile(mark.x, mark.y, IDs.T.GLASS)
+	var saved_plain: bool = Save.save_game(SLOT)
+	ok("обычный мир без файла и без соседа записан", World.keeper_post() == null and saved_plain,
+			"пост %s, запись %s: %s" % [str(World.keeper_post() != null), str(saved_plain), Save.last_error])
+	# Сервер запущен с файлом: мир построен по нему, поверх ложится сохранение.
+	ok("файл мира применён (как флагом --world=)", WorldPack.apply_text(new_text) == "")
+	_make()
+	Save.file_pack_wins = true
+	var loaded: bool = Save.load_game(SLOT)
+	await wait(0.4)
+	_post = World.keeper_post()
+	var hut: Rect2i = _rect(0)
+	# Порт в давно перестроенном мире встаёт только на ровное свободное место (сценарий port):
+	# тут проверяем соседа.
+	ok("сохранение без файла загружено под файлом: мир идёт по файлу — сосед встал; клетки мира — из сохранения",
+			loaded and Save.pack_note == "file" and WorldPack.has_keeper() and _post != null
+			and World.get_tile_v(mark) == IDs.T.GLASS and World.get_tile_v(hut.position + Vector2i(0, 2)) != IDs.T.LOG,
+			"загружено %s (%s), пометка «%s», пост %s, порт %s, стекло %s" % [str(loaded), Save.last_error, Save.pack_note,
+			str(_post != null), str(World.port_cell), str(World.get_tile_v(mark) == IDs.T.GLASS)])
+	var built: bool = _post != null and await wait_until(func() -> bool:
+		return World.get_tile_v(hut.position + Vector2i(0, 2)) == IDs.T.LOG, WAIT * 2.0)
+	ok("постройку файла, которой в сохранении не было, сосед строит сам — как чинит", built
+			and _post.blueprint().has(hut.position + Vector2i(0, 2)))
+	ok("мир записан уже с файлом: следующая загрузка — без вопросов", Save.save_game(SLOT) and Save.load_game(SLOT)
+			and Save.pack_note == "" and WorldPack.has_keeper() and World.keeper_post() != null)
+	# Файл с другим краем этому сохранению не подходит: мир идёт по копии из сохранения.
+	ok("файл с другим краем применён", WorldPack.apply_text(JSON.stringify(other_land)) == "")
+	_make()
+	var loaded2: bool = Save.load_game(SLOT)
+	ok("файл с другим краем сохранению не подходит: мир идёт по копии из сохранения, и сказано почему", loaded2
+			and Save.pack_note.contains("world") and WorldPack.text == new_text and World.biome == Biomes.MEADOW
+			and World.keeper_post() != null, Save.pack_note)
+	# Без флага (меню «Загрузить») — всегда копия из сохранения.
+	Save.file_pack_wins = false
+	ok("другой файл применён, флага нет", WorldPack.apply_text(src) == "")
+	_make()
+	ok("без флага --world= мир идёт по копии из сохранения", Save.load_game(SLOT) and Save.pack_note == ""
+			and WorldPack.text == new_text)
+	await wait(0.2)
+	_post = World.keeper_post()
+	Save.remove(SLOT)
+
+
 func _restore(plain_hash: int) -> void:
+	Save.file_pack_wins = false
 	WorldPack.clear()
 	_make()
 	ok("файл мира снят — обычный мир без хранителя", not WorldPack.active() and hash(World.tiles) == plain_hash

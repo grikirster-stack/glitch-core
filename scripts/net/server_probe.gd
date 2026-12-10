@@ -187,7 +187,7 @@ func _close() -> void:
 ## Итог «сервер не ответил».
 static func offline(why: String) -> Dictionary:
 	return {"online": false, "name": "", "title": "", "biome": "", "n": -1, "max": -1, "day": 0, "st": "",
-			"proto": -1, "build": "", "ms": -1, "why": why}
+			"proto": -1, "build": "", "ms": -1, "why": why, "links_known": false, "links": []}
 
 
 ## Итог из ответа хоста w (NetCodec.decode_welcome_loose): {} — ответили не по-нашему.
@@ -223,6 +223,11 @@ static func parse_reply(w: Dictionary, ms: int, my_proto: int, my_build: String)
 			out["name"] = NetScript.shown_name(String(info["name"]).substr(0, 64))
 		if info.get("open") is bool and not bool(info["open"]):
 			out["why"] = NetScript.R_CLOSED
+		# Соседи по созвездию (Links.public_list): меню покажет их карточками (WorldList.learn).
+		# links_known — сервер умеет их называть: пустой список значит «соседей нет».
+		if info.has("links"):
+			out["links_known"] = true
+			out["links"] = WorldList.clean_links(info["links"])
 	else:
 		# Сервер старее пробы: «версии разные: протокол хоста N, у вас 0».
 		var re: RegEx = RegEx.create_from_string("протокол хоста ([0-9]+)")
