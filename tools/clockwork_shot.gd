@@ -4,8 +4,12 @@ extends SceneTree
 ##     рамке), котик упёрся в стену («Не могу: стена», клетка ленты красная), повёрнутый пульт с
 ##     длинной лентой в два ряда;
 ##   * docs/img/shots/clockwork_hands.png — курьер: огонёк и мигалка заводят пульт, котик взял
-##     уголь из сундука, поднялся на ступеньку и несёт его в огонёк наверху;
-##   * docs/img/shots/clockwork_panel.png — окно пульта: лента, курсор, палитра, пуск.
+##     уголь из сундука, поднялся на ступеньку и несёт его в огонёк наверху; у ленты —
+##     табличка с образцом груза;
+##   * docs/img/shots/clockwork_panel.png — окно пульта: лента, курсор, палитра, пуск, кнопка
+##     «берёт» с образцом;
+##   * docs/img/shots/clockwork_pick.png — выбор образца груза поверх окна: «любое» и вещи из
+##     рюкзака героя.
 ## С ключом --phone — ещё и окно на телефоне лёжа с отказом котика, в .work/shots/ (в репозиторий не идёт).
 ##
 ## Классы с автозагрузками (машины) в --script не компилируются заранее — команды ленты здесь
@@ -20,6 +24,7 @@ extends SceneTree
 const OUT: String = "res://docs/img/shots/clockwork.png"
 const OUT_PANEL: String = "res://docs/img/shots/clockwork_panel.png"
 const OUT_HANDS: String = "res://docs/img/shots/clockwork_hands.png"
+const OUT_PICK: String = "res://docs/img/shots/clockwork_pick.png"
 const OUT_PHONE: String = "res://.work/shots/clockwork_panel_%s.png"
 const HARD_LIMIT: float = 60.0
 ## Кадр курьера: крупнее остальных, из окна 1280×720 — полоса с площадкой.
@@ -120,8 +125,10 @@ func _run() -> void:
 		(player.get("camera") as Camera2D).reset_smoothing()
 	# Окно пульта: лента из семи команд, курсор после третьей.
 	var e2: int = FAILED
+	var e4: int = FAILED
 	if ui != null and player != null and long != null:
-		long.call("set_tape", [STEP, STEP, TURN, STEP, STEP, TURN, WAIT])
+		long.call("set_tape", [TAKE, STEP, STEP, PUT, TURN, STEP, STEP, TURN])
+		long.set("want_id", IDs.I.COAL)
 		player.global_position = world.cell_to_world(long.cell) + Vector2(0.0, -4.0)
 		await _frames(4)
 		ui.call("open_clockwork", long)
@@ -130,6 +137,12 @@ func _run() -> void:
 		await _frames(20)
 		e2 = _save(OUT_PANEL)
 		print("clockwork_shot: %s (%d)" % [OUT_PANEL, e2])
+		# Выбор образца: кнопка «берёт» открывает поверх окна вещи из рюкзака героя.
+		panel.call("press", "want")
+		await _frames(20)
+		e4 = _save(OUT_PICK)
+		print("clockwork_shot: %s (%d)" % [OUT_PICK, e4])
+		panel.set("picking", false)
 		if OS.get_cmdline_user_args().has("--phone"):
 			long.set("state", 3)
 			long.set("why", 1)
@@ -137,7 +150,7 @@ func _run() -> void:
 			ui.set("touch_on", true)
 			await _frames(20)
 			print("clockwork_shot: лёжа (%d)" % _save(OUT_PHONE % "wide"))
-	quit(0 if e1 == OK and e2 == OK and e3 == OK else 1)
+	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK else 1)
 
 
 ## Курьер: огонёк и мигалка заводят пульт; перед котиком сундук, за ним ступенька, наверху —
@@ -162,6 +175,7 @@ func _hands(at: Vector2i, cam: Camera2D) -> int:
 	if con != null:
 		con.set("hold_id", IDs.I.COAL)
 		con.set("hold_n", 4)
+		con.set("want_id", IDs.I.COAL)
 		con.queue_redraw()
 	var zoom: Vector2 = cam.zoom if cam != null else Vector2.ONE
 	if cam != null:

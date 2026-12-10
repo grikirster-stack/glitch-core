@@ -15,8 +15,14 @@ extends ScenarioBase
 ##    тот же отказ второй раз не звучит;
 ##  * курьер на мигалке: ходит сам, пока в сундуке есть уголь, встаёт с «сундук пуст» и идёт
 ##    снова, когда уголь положили;
-##  * пульт сняли — груз на земле; сохранение и сеть помнят груз; окно: семь команд в палитре
-##    и строка «в лапах».
+##  * образец груза: показали котику вещь — «возьми» берёт только такие, даже если первым в
+##    сундуке лежит другое; такой вещи нет — «не могу: нет такой вещи» (сундук пуст —
+##    по-прежнему «сундук пуст»); образец снят — снова то, что лежит первым; в лапах уже
+##    что-то есть — добирает того же; смена образца останавливает программу; курьер с образцом
+##    носит из сундука, где лежит всё подряд, только своё; образец в файле мира — ключом
+##    предмета, сосед мира снимает чужой образец;
+##  * пульт сняли — груз на земле; сохранение и сеть помнят груз и образец; окно: семь команд
+##    в палитре, строка «в лапах», кнопка «берёт» и выбор образца из рюкзака.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
 const TURN: int = ClockworkConsole.Cmd.TURN
@@ -59,6 +65,7 @@ func run() -> void:
 	await _busy_and_retry()
 	await _courier()
 	await _dismantle()
+	await _sample()
 	_save_net()
 	await _window()
 	clear_input()
@@ -422,6 +429,149 @@ func _dismantle() -> void:
 			"на земле %d" % (_items_of(APPLE) - lying))
 
 
+# ------------------------------------------------------------------ ОБРАЗЕЦ ГРУЗА
+
+func _sample() -> void:
+	var m: ClockworkConsole = _track(COL, 28, 10)
+	var box: Chest = put_machine("Chest", m.cell + Vector2i(2, 0), 0) as Chest
+	Workplace.stow(box, APPLE, 3)
+	Workplace.stow(box, COAL, 6)
+	var e: Ember = _receiver(m.cell + Vector2i(6, 0))
+	ok("образец не показан: табличек у ленты нет, слов об образце — тоже", m.want_id == IDs.I.NONE and m.want_text() == ""
+			and m.want_rect().size == Vector2.ZERO)
+	m.set_tape([TAKE])
+	var set_ok: bool = m.set_want(COAL)
+	m.run()
+	await _until_stops(m, 3.0)
+	ok("показали уголь: первыми в сундуке лежат яблоки, но «возьми» берёт уголь — %d штуки" % CARRY, set_ok
+			and m.state == DONE and m.hold_id == COAL and m.hold_n == CARRY and chest_count(box, APPLE) == 3
+			and chest_count(box, COAL) == 6 - CARRY and m.want_text() == DB.item_name(COAL).to_lower(),
+			"в лапах %d × %d, яблок %d, угля %d" % [m.hold_id, m.hold_n, chest_count(box, APPLE), chest_count(box, COAL)])
+	var plate: Rect2 = m.want_rect()
+	var strip: Rect2 = m.tape_rect()
+	ok("образец виден у ленты над пультом: табличка слева от неё", plate.size.x >= ClockworkConsole.WANT_PX
+			and plate.end.x <= strip.position.x and is_equal_approx(plate.position.y, strip.position.y), "%s | %s" % [plate, strip])
+	m.go_home()
+	# Такой вещи в сундуке нет — отказ свой, не «сундук пуст».
+	var changed: bool = m.set_want(STONE)
+	m.run()
+	await _until_stops(m, 3.0)
+	var spec: Dictionary = {"kind": "Clockwork", "dir": 0}
+	ok("показали камень, а его в сундуке нет: «не могу: нет такой вещи», котик у пульта и ничего не взял", changed
+			and m.state == FAIL and m.why == ClockworkConsole.Why.NO_SUCH and m.hold_n == 0 and m.where() == m.home()
+			and m.refusal_text() == "Не могу: нет такой вещи" and chest_count(box, APPLE) == 3 and chest_count(box, COAL) == 6,
+			"причина %d, «%s»" % [m.why, m.refusal_text()])
+	ok("для соседа мира это не поломка: курьер ждёт свой груз у пульта", KeeperRules.machine_ok(m, spec))
+	var apples: int = chest_count(box, APPLE)
+	_empty(box)
+	m.run()
+	await _until_stops(m, 3.0)
+	ok("сундук пуст вовсе — «сундук пуст», как без образца", m.state == FAIL and m.why == ClockworkConsole.Why.EMPTY,
+			"причина %d" % m.why)
+	Workplace.stow(box, APPLE, apples)
+	Workplace.stow(box, COAL, 6)
+	# Образец сняли — снова то, что лежит первым.
+	var cleared: bool = m.set_want(IDs.I.NONE)
+	m.run()
+	await _until_stops(m, 3.0)
+	ok("образец сняли: «возьми» снова берёт то, что лежит первым, — яблоки", cleared and m.state == DONE
+			and m.hold_id == APPLE and m.hold_n == 3 and chest_count(box, COAL) == 6 and m.want_rect().size == Vector2.ZERO,
+			"в лапах %d × %d" % [m.hold_id, m.hold_n])
+	# В лапах уже яблоки: показали уголь — котик добирает то, что несёт; образец ждёт пустых лап.
+	Workplace.stow(box, APPLE, 1)
+	m.stop()
+	m.set_want(COAL)
+	m.run()
+	await _until_stops(m, 3.0)
+	ok("в лапах уже яблоки: «возьми» добирает их, а не образец", m.state == DONE and m.hold_id == APPLE
+			and m.hold_n == CARRY and chest_count(box, COAL) == 6, "в лапах %d × %d" % [m.hold_id, m.hold_n])
+	m.go_home()
+	# Смена образца — правка программы: она останавливается. Тот же образец и негодная вещь — не правка.
+	m.set_tape([WAIT, WAIT, WAIT, WAIT])
+	m.run()
+	await wait(0.6)
+	var ran: bool = m.state == RUN
+	var again: bool = m.set_want(COAL)
+	var still: bool = m.state == RUN
+	var rented: bool = m.set_want(IDs.I.RENT_SKIS)
+	var swapped: bool = m.set_want(APPLE)
+	ok("показать тот же образец или прокатную вещь — ничего не меняет; новый образец останавливает программу",
+			ran and not again and still and not rented and swapped and m.state == IDLE and m.want_id == APPLE,
+			"шла %s, тот же %s, прокат %s, новый %s, состояние %d" % [ran, again, rented, swapped, m.state])
+	# Курьер с образцом: в сундуке всё подряд, а в огонёк едет только уголь.
+	_empty(box)
+	Workplace.stow(box, APPLE, 3)
+	Workplace.stow(box, COAL, 6)
+	m.set_want(COAL)
+	m.set_tape(ROUND_TRIP)
+	m.run()
+	await _until_stops(m, 9.0)
+	m.run()
+	await _until_stops(m, 9.0)
+	ok("курьер с образцом: два круга — шесть углей в огоньке, яблоки в сундуке не тронуты", m.state == DONE
+			and e.coal == 6 and chest_count(box, COAL) == 0 and chest_count(box, APPLE) == 3 and m.hold_n == 0,
+			"угля в огоньке %d, в сундуке угля %d, яблок %d" % [e.coal, chest_count(box, COAL), chest_count(box, APPLE)])
+	m.run()
+	await _until_stops(m, 4.0)
+	ok("уголь кончился, яблоки остались: котик ждёт у пульта — «нет такой вещи»", m.state == FAIL
+			and m.why == ClockworkConsole.Why.NO_SUCH and m.where() == m.home() and KeeperRules.machine_ok(m, spec),
+			"причина %d, котик %s" % [m.why, m.where()])
+	# Команда окна: образец — вещь из ячейки рюкзака героя; вещь остаётся у него.
+	var coal_before: int = player.inv.count_of(COAL)
+	player.inv.add(COAL, 5)
+	player.inv.add(IDs.I.RENT_SKIS, 1)
+	var coal_slot: int = _slot_of(COAL)
+	var skis_slot: int = _slot_of(IDs.I.RENT_SKIS)
+	var empty_slot: int = _slot_of(IDs.I.NONE)
+	m.set_want(IDs.I.NONE)
+	var said: String = m.net_cmd(player, ClockworkConsole.ACT_WANT, coal_slot)
+	ok("команда окна «образец»: вещь из ячейки рюкзака — образец, сама она остаётся у героя", coal_slot >= 0
+			and m.want_id == COAL and said == "Котик берёт только: %s." % DB.item_name(COAL).to_lower()
+			and player.inv.count_of(COAL) == coal_before + 5, "«%s», ячейка %d" % [said, coal_slot])
+	var no_rent: String = m.net_cmd(player, ClockworkConsole.ACT_WANT, skis_slot)
+	var no_item: String = m.net_cmd(player, ClockworkConsole.ACT_WANT, empty_slot)
+	var far_slot: String = m.net_cmd(player, ClockworkConsole.ACT_WANT, 200)
+	ok("прокатную вещь и пустую ячейку котику не показать — образец прежний", m.want_id == COAL
+			and no_rent == "Такую вещь котику не показать." and no_item == "В этой ячейке рюкзака пусто."
+			and far_slot == "В этой ячейке рюкзака пусто.", "%s | %s | %s" % [no_rent, no_item, far_slot])
+	var any: String = m.net_cmd(player, ClockworkConsole.ACT_WANT, ClockworkConsole.WANT_ANY)
+	ok("«любое» снимает образец", m.want_id == IDs.I.NONE and any == "Котик берёт то, что лежит в сундуке первым.", any)
+	player.inv.remove_id(COAL, 5)
+	player.inv.remove_id(IDs.I.RENT_SKIS, 1)
+	# Файл мира: образец — ключом предмета; пульту без него записано «образца нет».
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/clockwork_yard.json"))
+	j["structures"][0]["legend"]["C"]["state"]["want"] = "COAL"
+	var with_want: Dictionary = WorldPack.parse(JSON.stringify(j))
+	var wanted: int = -1
+	for s in ((with_want["pack"] as Dictionary).get("structures", [{}])[0] as Dictionary).get("machines", []):
+		if String(s["kind"]) == "Clockwork":
+			wanted = int((s.get("state", {}) as Dictionary).get("want", -1))
+	j["structures"][0]["legend"]["C"]["state"]["want"] = "НЕТ_ТАКОГО"
+	var bad: Array = WorldPack.parse(JSON.stringify(j))["errors"]
+	j["structures"][0]["legend"]["C"]["state"].erase("want")
+	var plain: Dictionary = WorldPack.parse(JSON.stringify(j))
+	var default_want: int = -1
+	var plain_spec: Dictionary = {}
+	for s2 in ((plain["pack"] as Dictionary).get("structures", [{}])[0] as Dictionary).get("machines", []):
+		if String(s2["kind"]) == "Clockwork":
+			plain_spec = s2
+			default_want = int((s2.get("state", {}) as Dictionary).get("want", -1))
+	ok("файл мира: образец — ключом предмета; чужой ключ — ошибка словами; пульту без образца записано «образца нет»",
+			bool(with_want["ok"]) and wanted == COAL and not bad.is_empty() and String(bad[0]).contains("образец груза")
+			and String(bad[0]).contains("«НЕТ_ТАКОГО»") and bool(plain["ok"]) and default_want == IDs.I.NONE,
+			"%d | %s | %d" % [wanted, str(bad), default_want])
+	# Сосед мира держит свой пульт без образца: игрок показал котику вещь — сосед её снимет.
+	var kept: ClockworkConsole = _track(COL, 32, 8)
+	World.pack_machine_apply(kept, plain_spec)
+	var same_before: bool = World.pack_machine_same(kept, plain_spec)
+	kept.set_want(APPLE)
+	var differs: bool = not World.pack_machine_same(kept, plain_spec) and not KeeperRules.machine_ok(kept, plain_spec)
+	World.pack_machine_apply(kept, plain_spec)
+	ok("пульт соседа мира: чужой образец — «перенастроили», сосед возвращает как в файле", same_before and differs
+			and kept.want_id == IDs.I.NONE and World.pack_machine_same(kept, plain_spec),
+			"до %s, после чужого образца отличается %s, образец %d" % [same_before, differs, kept.want_id])
+
+
 # ------------------------------------------------------------------ СОХРАНЕНИЕ, СЕТЬ, ОКНО
 
 func _save_net() -> void:
@@ -430,34 +580,43 @@ func _save_net() -> void:
 	m.hold_id = COAL
 	m.hold_n = 3
 	m.hold_from = m.cell + Vector2i(2, 0)
+	m.want_id = APPLE
 	m.run()
 	m._refuse(ClockworkConsole.Why.NOWHERE)
 	var st: Dictionary = m.save_state()
-	ok("сохранение помнит груз и сундук, из которого он взят", st.get("hold") == [COAL, 3]
-			and st.get("hold_from") == m.cell + Vector2i(2, 0) and int(st.get("why", -1)) == ClockworkConsole.Why.NOWHERE, str(st))
+	ok("сохранение помнит груз, сундук, из которого он взят, и образец", st.get("hold") == [COAL, 3]
+			and st.get("hold_from") == m.cell + Vector2i(2, 0) and int(st.get("why", -1)) == ClockworkConsole.Why.NOWHERE
+			and int(st.get("want", -1)) == APPLE, str(st))
 	var copy: ClockworkConsole = ClockworkConsole.new()
 	copy.load_state(st)
-	ok("загрузка: тот же груз, та же причина отказа", copy.hold_id == COAL and copy.hold_n == 3
-			and copy.hold_from == m.hold_from and copy.why == ClockworkConsole.Why.NOWHERE and copy.state == FAIL)
-	copy.load_state({"kind": "Clockwork", "cell": Vector2i.ZERO, "dir": 0, "hold": [99999, 3]})
-	var no_item: bool = copy.hold_n == 0
-	copy.load_state({"kind": "Clockwork", "cell": Vector2i.ZERO, "dir": 0, "hold": [COAL, 99], "why": 99})
-	ok("кривая запись: чужой вещи в лапах нет, лишнее обрезано, причина — в пределах списка", no_item
-			and copy.hold_n == CARRY and copy.why == ClockworkConsole.WHY_TEXT.size() - 1,
-			"в лапах %d, причина %d" % [copy.hold_n, copy.why])
+	ok("загрузка: тот же груз, та же причина отказа, тот же образец", copy.hold_id == COAL and copy.hold_n == 3
+			and copy.hold_from == m.hold_from and copy.why == ClockworkConsole.Why.NOWHERE and copy.state == FAIL
+			and copy.want_id == APPLE)
+	copy.load_state({"kind": "Clockwork", "cell": Vector2i.ZERO, "dir": 0, "hold": [99999, 3], "want": 99999})
+	var no_item: bool = copy.hold_n == 0 and copy.want_id == IDs.I.NONE
+	copy.load_state({"kind": "Clockwork", "cell": Vector2i.ZERO, "dir": 0, "hold": [COAL, 99], "why": 99,
+			"want": IDs.I.RENT_SKIS})
+	ok("кривая запись: чужой вещи в лапах и в образце нет, лишнее обрезано, причина — в пределах списка, прокатная вещь — не образец",
+			no_item and copy.hold_n == CARRY and copy.why == ClockworkConsole.WHY_TEXT.size() - 1
+			and copy.want_id == IDs.I.NONE, "в лапах %d, причина %d, образец %d" % [copy.hold_n, copy.why, copy.want_id])
+	copy.load_state({"kind": "Clockwork", "cell": Vector2i.ZERO, "dir": 0})
+	ok("файл без образца (прежние версии) — образца нет", copy.want_id == IDs.I.NONE and copy.save_state().get("want") == IDs.I.NONE)
 	copy.free()
 	var twin: ClockworkConsole = ClockworkConsole.new()
 	var pack: PackedByteArray = m.net_state()
 	var used: int = twin.apply_net_state(pack)
-	ok("net_state: хвост — %d байт; до клиента доезжают груз и причина отказа" % (ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE),
+	ok("net_state: хвост — %d байт; до клиента доезжают груз, образец и причина отказа" % (ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE),
 			used == pack.size() and pack.size() == MachineBase.NET_BASE_BYTES + ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE
-			and twin.hold_id == COAL and twin.hold_n == 3 and twin.why == ClockworkConsole.Why.NOWHERE and twin.state == FAIL
-			and twin.tape_text() == "возьми, шаг, положи", "%d из %d, в лапах %d × %d, причина %d" % [used, pack.size(),
-			twin.hold_id, twin.hold_n, twin.why])
+			and ClockworkConsole.NET_TAIL == 12 and twin.hold_id == COAL and twin.hold_n == 3 and twin.want_id == APPLE
+			and twin.why == ClockworkConsole.Why.NOWHERE and twin.state == FAIL
+			and twin.tape_text() == "возьми, шаг, положи", "%d из %d, в лапах %d × %d, образец %d, причина %d" % [used, pack.size(),
+			twin.hold_id, twin.hold_n, twin.want_id, twin.why])
 	m.hold_n = 0
 	m.hold_id = IDs.I.NONE
+	m.want_id = IDs.I.NONE
 	twin.apply_net_state(m.net_state())
-	ok("лапы опустели — и у клиента тоже", twin.hold_n == 0 and twin.hold_id == IDs.I.NONE)
+	ok("лапы опустели, образец сняли — и у клиента тоже", twin.hold_n == 0 and twin.hold_id == IDs.I.NONE
+			and twin.want_id == IDs.I.NONE)
 	twin.free()
 	m.stop()
 
@@ -484,6 +643,44 @@ func _window() -> void:
 	m.hold_n = 0
 	m.hold_id = IDs.I.NONE
 	ok("лапы пусты — строка об этом молчит", not w.status_line().contains("В лапах"), w.status_line())
+	# Кнопка «берёт»: образец груза выбирают из рюкзака героя.
+	var coal_name: String = DB.item_name(COAL).to_lower()
+	var coal_was: int = player.inv.count_of(COAL)
+	player.inv.add(COAL, 3)
+	player.inv.add(APPLE, 2)
+	player.inv.add(IDs.I.RENT_SKIS, 1)
+	ok("в окне есть кнопка «берёт»; образца нет — на ней «любое»", w.buttons().has("want") and w.want_label() == "БЕРЁТ: ЛЮБОЕ"
+			and not w.picking and not w.buttons().has("pick:any"), w.want_label())
+	w.press("want")
+	var shown: Array = []
+	for e in w.choices():
+		shown.append(int(e["id"]))
+	var pbs: Dictionary = w.buttons()
+	ok("«берёт» открывает выбор: «любое» и по клетке на каждый вид вещей из рюкзака; прокатной вещи в выборе нет",
+			w.picking and shown[0] == IDs.I.NONE and shown.count(COAL) == 1 and shown.has(APPLE)
+			and not shown.has(IDs.I.RENT_SKIS) and pbs.has("pick:any") and pbs.has("pick:%d" % _slot_of(COAL)), str(shown))
+	w.click((pbs["pick:%d" % _slot_of(COAL)] as Rect2).get_center())
+	ok("тап по углю: «возьми» берёт только уголь, выбор закрылся, уголь остался в рюкзаке", m.want_id == COAL
+			and not w.picking and player.inv.count_of(COAL) == coal_was + 3 and w.want_label() == "БЕРЁТ: %s" % coal_name
+			and w.status_line().contains("Берёт только: %s." % coal_name) and w.note == "Котик берёт только: %s." % coal_name,
+			"%s | %s" % [w.want_label(), w.note])
+	player.inv.remove_id(COAL, player.inv.count_of(COAL))
+	w.press("want")
+	var with_now: Array = w.choices()
+	ok("показанный образец виден в выборе, даже когда такой вещи в рюкзаке уже нет", w.picking and with_now.size() >= 2
+			and String(with_now[1]["name"]) == "pick:now" and int(with_now[1]["id"]) == COAL, str(with_now))
+	var frame: Rect2 = w.buttons()["pick:box"]
+	w.click(frame.position - Vector2(6.0, 6.0))
+	ok("тап мимо рамки закрывает выбор, образец прежний", not w.picking and m.want_id == COAL)
+	w.press("want")
+	w.click((w.buttons()["pick:any"] as Rect2).get_center())
+	ok("«любое» снимает образец: на кнопке снова «любое», строка состояния об образце молчит", m.want_id == IDs.I.NONE
+			and not w.picking and w.want_label() == "БЕРЁТ: ЛЮБОЕ" and not w.status_line().contains("Берёт только"),
+			"%s | %s" % [w.want_label(), w.status_line()])
+	player.inv.remove_id(APPLE, 2)
+	player.inv.remove_id(IDs.I.RENT_SKIS, 1)
+	if coal_was > 0:
+		player.inv.add(COAL, coal_was)
 	w.press("close")
 	# Стоя команды идут в два ряда: кнопки не мельче пальца и подписи не теснятся.
 	var tall: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), ClockworkPanel.MIN_TALL), true, true)
@@ -503,6 +700,42 @@ func _window() -> void:
 		if label2 > (wide[pair[0]] as Rect2).size.x - 4.0:
 			tight.append(String(pair[1]))
 	ok("лёжа в самом узком окне подписи всех девяти кнопок ряда помещаются", tight.is_empty(), str(tight))
+	# «Берёт»: лёжа — в заголовке между названием и крестиком, стоя — своим рядом.
+	var title_w: float = font.get_string_size("ПУЛЬТ — лента заводного котика", HORIZONTAL_ALIGNMENT_LEFT, -1,
+			int(UI.FONT["title"]) - 6).x
+	var head_ok: bool = true
+	var head_note: Array = []
+	for lay in [[ClockworkPanel.MIN_DESK, false], [ClockworkPanel.MIN_WIDE, true]]:
+		var bs2: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), lay[0]), false, bool(lay[1]))
+		var want_r: Rect2 = bs2["want"]
+		var room: float = want_r.position.x - 10.0 - 28.0
+		head_note.append("названию %.0f из %.0f px" % [title_w, room])
+		head_ok = head_ok and want_r.end.x <= (bs2["close"] as Rect2).position.x - 8.0 and title_w <= room \
+				and want_r.size.x >= 180.0 and want_r.size.y >= 36.0
+	ok("лёжа «берёт» стоит в заголовке: названию окна места хватает, до крестика — зазор", head_ok, str(head_note))
+	var want_t: Rect2 = tall["want"]
+	var status_t: Rect2 = tall["status"]
+	ok("стоя «берёт» — отдельный ряд под «убрать» и «очистить»; строке состояния остаётся три строки",
+			want_t.position.y > (tall["erase"] as Rect2).end.y and (tall["run"] as Rect2).position.y > want_t.end.y
+			and want_t.size.y >= 48.0 and status_t.size.y >= 3.0 * font.get_height(int(UI.FONT["body"])),
+			"%s, состоянию %.0f px" % [want_t, status_t.size.y])
+	# Выбор образца: шестнадцать клеток помещаются в окно при любой раскладке.
+	var many: Array = []
+	for i in ClockworkPanel.PICK_MAX + 1:
+		many.append({"name": "pick:%d" % i, "id": COAL, "slot": i})
+	var fits: bool = true
+	var cells: Array = []
+	for lay2 in [[ClockworkPanel.MIN_DESK, false], [ClockworkPanel.MIN_WIDE, false], [ClockworkPanel.MIN_TALL, true]]:
+		var pr: Rect2 = Rect2(Vector2(10.0, 10.0), lay2[0])
+		var pl: Dictionary = ClockworkPanel.pick_layout(pr, bool(lay2[1]), many)
+		var frame2: Rect2 = pl["pick:box"]
+		fits = fits and pr.encloses(frame2) and pl.size() == many.size() + 1
+		for e2 in many:
+			var cell: Rect2 = pl[String(e2["name"])]
+			fits = fits and frame2.encloses(cell) and cell.size.x >= 60.0
+		cells.append("%.0f × %.0f" % [(pl["pick:0"] as Rect2).size.x, (pl["pick:0"] as Rect2).size.y])
+	ok("выбор образца: «любое» и %d вещей помещаются в окно лёжа и стоя, клетка не уже 60 px" % ClockworkPanel.PICK_MAX,
+			fits, str(cells))
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ
@@ -537,6 +770,17 @@ func _empty(box: Chest) -> void:
 	for s in box.slots:
 		if not s.is_empty():
 			s.take(s.count)
+
+
+## Ячейка рюкзака героя с вещью id (IDs.I.NONE — первая пустая; −1 — нет такой).
+func _slot_of(id: int) -> int:
+	for i in player.inv.slots.size():
+		var st: ItemStack = player.inv.slots[i]
+		if id == IDs.I.NONE and (st == null or st.is_empty()):
+			return i
+		if id != IDs.I.NONE and st != null and not st.is_empty() and st.id == id:
+			return i
+	return -1
 
 
 ## Сколько предмета id лежит на земле.

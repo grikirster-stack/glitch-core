@@ -14,6 +14,10 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Этап 3а: второй пульт с сундуком яблок перед котиком и ступенькой за сундуком. Клиент
 ## набирает «возьми, шаг, вверх» и жмёт «пуск»: берёт и идёт котик у хоста, клиент видит груз
 ## в его лапах и котика на ступеньке.
+##
+## Этап 3б: третий пульт, в сундуке перед котиком сверху яблоки, под ними уголь. Клиент в окне
+## жмёт «берёт» и показывает котику уголь из своего рюкзака (InvOp.NEURON: ячейка рюкзака):
+## образец записывает хост, клиент видит его на кнопке и табличкой у ленты; «возьми» берёт уголь.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
 
@@ -99,8 +103,37 @@ func run_host() -> void:
 			"состояние %d, причина %d, в лапах %d, котик %s" % [hm.state if hm != null else -1, hm.why if hm != null else -1,
 			hm.hold_n if hm != null else -1, hm.where() if hm != null else Vector2i.ZERO])
 	await barrier("carried")
+	# Этап 3б: образец груза. Третий пульт этажом ниже; в сундуке перед котиком сверху яблоки,
+	# под ними уголь. Клиент стоит у пульта и показывает котику уголь из своего рюкзака.
+	var sc: Vector2i = _o + Vector2i(2, 4)
+	for x in range(_o.x - 2, _o.x + 10):
+		for y in range(_o.y + 2, _o.y + 5):
+			World.set_tile(x, y, IDs.T.AIR)
+		World.set_tile(x, _o.y + 5, IDs.T.STONE)
+	MachineBase.place_machine("Clockwork", sc)
+	MachineBase.place_machine("Chest", sc + Vector2i(2, 0))
+	var sm: ClockworkConsole = World.machines.get(sc) as ClockworkConsole
+	var sbox: Chest = World.machines.get(sc + Vector2i(2, 0)) as Chest
+	if sbox != null:
+		Workplace.stow(sbox, IDs.I.APPLE, 2)
+		Workplace.stow(sbox, IDs.I.COAL, 5)
+	ok("клиент у третьего пульта", await teleport_proxy(p0, World.cell_to_world(sc + Vector2i(-1, 0)) + Vector2(0.0, -3.0)))
+	var coal0: int = p0.inv.count_of(IDs.I.COAL)
+	share_put("clockwork_sample", [sc.x, sc.y])
+	await wait(0.5)
+	await barrier("sample")
+	ok("хост: клиент показал котику уголь из своего рюкзака — образец записан, уголь остался у клиента", await wait_until(func() -> bool:
+		return sm != null and sm.want_id == IDs.I.COAL, 6.0) and p0.inv.count_of(IDs.I.COAL) == coal0 and coal0 > 0,
+			"образец %d, угля у клиента %d → %d" % [sm.want_id if sm != null else -1, coal0, p0.inv.count_of(IDs.I.COAL)])
+	await barrier("wanted")
+	ok("хост: «возьми» клиента — в лапах уголь, хотя первыми в сундуке лежат яблоки", await wait_until(func() -> bool:
+		return (sm != null and sm.state == ClockworkConsole.St.DONE and sm.hold_id == IDs.I.COAL
+				and sm.hold_n == Balance.CLOCKWORK_CARRY), 8.0) and sbox != null and Stall.chest_count(sbox, IDs.I.APPLE) == 2,
+			"состояние %d, причина %d, в лапах %d × %d" % [sm.state if sm != null else -1, sm.why if sm != null else -1,
+			sm.hold_id if sm != null else -1, sm.hold_n if sm != null else -1])
+	await barrier("sampled")
 	await barrier("done")
-	share_clear(["clockwork", "clockwork_beam", "clockwork_hands"])
+	share_clear(["clockwork", "clockwork_beam", "clockwork_hands", "clockwork_sample"])
 	finish()
 
 
@@ -110,7 +143,7 @@ func run_client(_i: int) -> void:
 	var s = share_get("clockwork")
 	if not (s is Array) or (s as Array).size() < 2:
 		ok("c0: хост передал клетку пульта", false, str(s))
-		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "hands", "carried", "done"]:
+		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "hands", "carried", "sample", "wanted", "sampled", "done"]:
 			await barrier(name)
 		finish()
 		return
@@ -118,7 +151,7 @@ func run_client(_i: int) -> void:
 	ok("c0: пульт пришёл", await wait_until(func() -> bool: return World.machines.get(cc) is ClockworkConsole, 5.0))
 	var m: ClockworkConsole = World.machines.get(cc) as ClockworkConsole
 	if m == null:
-		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "hands", "carried", "done"]:
+		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "hands", "carried", "sample", "wanted", "sampled", "done"]:
 			await barrier(name)
 		finish()
 		return
@@ -201,6 +234,45 @@ func run_client(_i: int) -> void:
 	else:
 		ok("c0: хост передал клетку второго пульта", false, str(hs))
 	await barrier("carried")
+	await barrier("sample")
+	var ss = share_get("clockwork_sample")
+	if ss is Array and (ss as Array).size() >= 2:
+		var sc: Vector2i = Vector2i(int(ss[0]), int(ss[1]))
+		ok("c0: третий пульт и сундук перед его котиком пришли", await wait_until(func() -> bool:
+			return World.machines.get(sc) is ClockworkConsole and World.machines.get(sc + Vector2i(2, 0)) is Chest, 5.0))
+		var sm: ClockworkConsole = World.machines.get(sc) as ClockworkConsole
+		if sm != null:
+			var coal_name: String = DB.item_name(IDs.I.COAL).to_lower()
+			var coal0: int = player.inv.count_of(IDs.I.COAL)
+			var slot: int = -1
+			for i in player.inv.slots.size():
+				if slot < 0 and not player.inv.slots[i].is_empty() and player.inv.slots[i].id == IDs.I.COAL:
+					slot = i
+			UI.open_clockwork(sm)
+			var w2: ClockworkPanel = UI.clockwork
+			w2.press("want")
+			ok("c0: «берёт» открывает выбор из своего рюкзака: в нём уголь стартового набора", w2.visible and w2.picking
+					and slot >= 0 and w2.buttons().has("pick:%d" % slot) and w2.want_label() == "БЕРЁТ: ЛЮБОЕ",
+					"ячейка %d, угля %d" % [slot, coal0])
+			w2.press("pick:%d" % slot)
+			ok("c0: образец вернулся в net_state: на кнопке «берёт: уголь», хост ответил словами, уголь остался в рюкзаке",
+					await wait_until(func() -> bool:
+						return sm.want_id == IDs.I.COAL and w2.note == "Котик берёт только: %s." % coal_name, 5.0)
+					and w2.want_label() == "БЕРЁТ: %s" % coal_name and not w2.picking and player.inv.count_of(IDs.I.COAL) == coal0,
+					"образец %d, «%s», «%s»" % [sm.want_id, w2.want_label(), w2.note])
+			await barrier("wanted")
+			w2.press("cmd:%d" % ClockworkConsole.Cmd.TAKE)
+			w2.press("run")
+			ok("c0: клиент видит уголь в лапах котика и табличку образца у ленты", await wait_until(func() -> bool:
+				return (sm.state == ClockworkConsole.St.DONE and sm.hold_id == IDs.I.COAL
+						and sm.hold_n == Balance.CLOCKWORK_CARRY), 8.0) and sm.want_rect().size.x > 0.0,
+					"состояние %d, причина %d, в лапах %d × %d" % [sm.state, sm.why, sm.hold_id, sm.hold_n])
+		else:
+			await barrier("wanted")
+	else:
+		ok("c0: хост передал клетку третьего пульта", false, str(ss))
+		await barrier("wanted")
+	await barrier("sampled")
 	await barrier("done")
 	finish()
 
