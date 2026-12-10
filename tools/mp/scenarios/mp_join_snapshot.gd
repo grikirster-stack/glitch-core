@@ -60,7 +60,9 @@ func run_host() -> void:
 		World.set_tile(bcell.x + k, bcell.y, IDs.T.AIR)
 	if MachineBase.place_machine("Burner", bcell):
 		var burner: Burner = World.machines[bcell]
-		burner.add_fuel(IDs.I.COAL, 1)
+		# С запасом: уголь горит 22 с, а процесс клиента на занятой машине запускается за 20 с —
+		# горелка успевала погаснуть до входа, и клиент луча не видел.
+		burner.add_fuel(IDs.I.COAL, 3)
 		World.beams.rebuild()
 	ok("хост: горелка горит до входа клиента", World.beams.color_at(bcell + Vector2i(1, 0)) == Beams.R)
 	_pour(Vector2i(_col + 1, _ground - 4), 3, 2)

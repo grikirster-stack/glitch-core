@@ -281,11 +281,21 @@ func advance_clock(dt: float) -> void:
 			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
 				give_fish(h, FISH_DAWN)
 	day_started.emit(day_number)
-	if creative:
-		notify("Утро в мастерской.", Color(0.9, 0.9, 0.7))   # теней тут нет — пугать нечем
-	else:
-		notify("Смена %d. Тени стали хитрее." % day_number, Color(0.9, 0.9, 0.7))
+	notify(dawn_line(day_number), DAWN_COLOR)
 	update_objective()
+
+
+const DAWN_COLOR: Color = Color(0.9, 0.9, 0.7)
+
+
+## Строка рассвета. Про тени — только там, где они есть: в мастерской и в мире без теней
+## (файл мира: rules.phantoms или rules.night_danger) пугать нечем.
+func dawn_line(day: int) -> String:
+	if creative:
+		return "Утро в мастерской."
+	if WorldPack.night_danger() <= 0.0:
+		return "Смена %d. Доброе утро!" % day
+	return "Смена %d. Тени стали хитрее." % day
 
 
 func is_night() -> bool:
@@ -2572,13 +2582,10 @@ func _net_client_process(delta: float) -> void:
 	if state != State.PLAYING:
 		return
 	game_time += delta
-	# Смену и ночь клиенту приносит пакет хоста: свои часы их не считают.
-	var saved_nights: int = nights_survived
-	var saved_day: int = day_number
-	advance_clock(delta / (DAY_LENGTH * WorldPack.day_length()))
-	nights_survived = saved_nights
-	if day_number != saved_day:
-		day_number = saved_day
+	# Смену, ночь и рассвет клиенту приносит пакет хоста (net_apply_global): свои часы только
+	# идут. Через advance_clock они шли со всем рассветом — и смену клиент слышал дважды: свои
+	# часы пересекают рассвет на полсекунды раньше или позже хоста.
+	time_of_day = fposmod(time_of_day + delta / (DAY_LENGTH * WorldPack.day_length()), 1.0)
 	if relay_active and _relay_hold_ok():   # MP-I (#94): без присмотра отсчёт стоит и здесь
 		relay_timer = maxf(0.0, relay_timer - delta * relay_speed)
 
@@ -2620,7 +2627,7 @@ func net_apply_global(d: Dictionary) -> void:
 	day_number = day
 	if new_day:
 		day_started.emit(day)
-		notify("Смена %d. Тени стали хитрее." % day, Color(0.9, 0.9, 0.7))
+		notify(dawn_line(day), DAWN_COLOR)
 	# d["research"] — заглушка старого пакета (счётчик данных снят, #169): не читаем.
 	tasks_total = int(d["tasks_total"])
 	if int(d["tasks_done"]) != tasks_done:
