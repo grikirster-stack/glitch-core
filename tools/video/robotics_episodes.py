@@ -2757,9 +2757,14 @@ class R19:
                             (max(cls.CYCLE + 3.0, hook_end + 0.5 + S.dur["k02"]),
                              lambda: S.say(tim, "n02", pause=0.0, block=False))])
         want_cells = [home_x - 1 - step for step in range(cls.STEPS)]
+        # Слова героев сверяются с секундомером записи: «четырнадцать» — от 13,5 до 14,5, «шесть» — от 5,5
+        # до 6,5. В репетиции (--quick) реплики по 0,3 с и заметок нет: режиссёр меньше занят между нажатиями,
+        # жмёт и опрашивает игру чаще, и тот же отсчёт выходит на 0,2–0,3 с короче. Там допуск снизу шире.
+        slack = 0.3 if S.quick else 0.0
         results["по одной команде"] = (done["cells"] == want_cells and len(done["lags"]) == cls.STEPS
                                        and all(3.0 <= lag <= 4.0 for lag in done["lags"])
-                                       and done["reached"] is not None and 13.5 <= done["reached"] < 14.5)
+                                       and done["reached"] is not None
+                                       and 13.5 - slack <= done["reached"] < 14.5)
         S.note("по одной команде: пуск через, с", done["lags"], "клетки котика", done["cells"], "приехал за, с",
                done["reached"], "" if results["по одной команде"] else "ОПЫТ НЕ СОШЁЛСЯ")
         after(S, tim, "n02", 0.3)
@@ -2773,7 +2778,7 @@ class R19:
         S.say(tim, "t05", pause=0.1)
         done = drive(1, "одна", 12.0, timed=[(0.6, lambda: S.say(tim, "n03", pause=0.0, block=False))])
         results["программой"] = (done["cells"] == [goal] and len(done["lags"]) == 1 and 3.0 <= done["lags"][0] <= 4.0
-                                 and done["reached"] is not None and 5.4 <= done["reached"] < 6.5)
+                                 and done["reached"] is not None and 5.5 - slack <= done["reached"] < 6.5)
         S.note("программой: пуск через, с", done["lags"], "клетки котика", done["cells"], "приехал за, с",
                done["reached"], "" if results["программой"] else "ОПЫТ НЕ СОШЁЛСЯ")
         after(S, tim, "n03", 0.2)
