@@ -18,6 +18,12 @@ extends MachineBase
 ## «Пуск» читает ленту с первой клетки, а котик идёт оттуда, где стоит. «На место» возвращает
 ## его к пульту. ПКМ по пульту — с какой стороны стоит котик и куда смотрит.
 ##
+## Этап 4 — пульт на лучах (ADR-008, § 3.3). Луч зажёгся в пульте — это «пуск», как от кнопки:
+## кнопка, плитка, датчик или задержка заводят котика без хозяина. Луч горит дальше — второго
+## пуска нет. Фронт ловится по тактам логики (Beams.clock), вход — прошлое перестроение луча,
+## как у защёлки. Сам котик нажимает плитки: стоит в клетке плитки — луч сквозь неё проходит
+## (PressurePlate.pressed_now ищет пульты по группе GROUP).
+##
 ## Считает хост. Клиенту идёт хвост net_state: где котик, куда смотрит, что выполняет, почему
 ## отказался и сама лента. Окно у клиента своё, команды — InvOp.NEURON (net_cmd).
 
@@ -33,6 +39,9 @@ const ACT_RUN: int = 4          ## пуск: лента с первой клет
 const ACT_STOP: int = 5         ## стоп: котик остаётся, где стоит
 const ACT_HOME: int = 6         ## на место: котик у пульта
 const ACT_SLOW: int = 7         ## arg: 1 — медленно, 0 — обычный такт
+
+## Группа узлов-пультов: по ней плитка узнаёт, стоит ли на ней заводной котик.
+const GROUP: StringName = &"clockwork"
 
 const CMD_NAME: Array[String] = ["", "шаг", "кругом", "жди"]
 const WHY_TEXT: Array[String] = ["", "стена", "обрыв", "далеко от пульта"]
@@ -96,6 +105,16 @@ var slow: bool = false
 ## Сколько команд выполнено с пуска и сколько раз жали «пуск» (проверки, съёмка, звук клиента).
 var steps: int = 0
 var runs: int = 0
+## Сколько из этих пусков дал луч (проверки, съёмка).
+var beam_runs: int = 0
+## Луч в пульте: вход прошлого перестроения, вход идущего прохода и вход прошлого такта.
+var _beam: bool = false
+var _beam_now: bool = false
+var _beam_prev: bool = false
+## Вход прочитан хотя бы одним перестроением после постановки или загрузки: до этого фронт
+## не ловим — пульт, поставленный в горящий луч или загруженный, сам не стартует.
+var _primed: bool = false
+var _rebuilt: bool = false
 ## До следующей команды, с.
 var _left: float = 0.0
 ## Рисунок: откуда едет котик (px от пульта) и сколько проехал, 0…1.
@@ -109,7 +128,13 @@ func _init() -> void:
 	z_index = 3
 	can_turn = true
 	turn_steps = 2
+	beam_passer = true
+	beam_logic = true
 	tape.resize(Balance.CLOCKWORK_TAPE)
+
+
+func _enter_tree() -> void:
+	add_to_group(GROUP)
 
 
 # ------------------------------------------------------------------ ЛЕНТА
@@ -360,6 +385,37 @@ func _fail_sound() -> void:
 	if not is_inside_tree():
 		return
 	Sfx.play_at("power", global_position + Vector2(where()) * float(World.TILE), -12.0, 0.6)
+
+
+# ------------------------------------------------------------------ ЛУЧ
+func beam_reset_inputs() -> void:
+	_beam = _beam_now
+	_beam_now = false
+	_rebuilt = true
+
+
+## Луч гаснет в корпусе: пульт его только замечает.
+func beam_pass(_in_dir: int, color: int) -> Array:
+	if (color & 7) != 0:
+		_beam_now = true
+	return []
+
+
+## Такт логики: луч зажёгся — «пуск». Пускает хост; клиент увидит это по хвосту net_state.
+func logic_step(_tick: int) -> void:
+	if not _primed:
+		if _rebuilt:
+			_primed = true
+			_beam_prev = _beam
+		return
+	if _beam and not _beam_prev and Net.is_authority() and run():
+		beam_runs = (beam_runs + 1) & 0xFF
+	_beam_prev = _beam
+
+
+## Горит ли в пульте луч (по прошлому перестроению).
+func beam_lit() -> bool:
+	return _beam
 
 
 ## ПКМ: котик встаёт с другой стороны пульта — и сразу на место.
@@ -654,6 +710,11 @@ func load_state(d: Dictionary) -> void:
 	steps = int(d.get("steps", 0)) & 0xFF
 	_left = clampf(float(d.get("left", 0.0)), 0.0, Balance.CLOCKWORK_TICK_SLOW)
 	_slide = 1.0
+	# Загруженный пульт в горящем луче сам не стартует: фронт — только после перестроения.
+	_primed = false
+	_rebuilt = false
+	if World.beams != null:
+		World.beams.mark_dirty()
 	queue_redraw()
 
 

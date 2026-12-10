@@ -2847,7 +2847,8 @@ func _setup(s: Dictionary) -> void:
 					mi["base"] = int(m.call("base"))
 				# Пульт заводного котика: tape — лента словами, state — 0 ждёт, 1 идёт, 2 готово,
 				# 3 отказ; cat — клетка котика, face — куда смотрит, cur — клетка ленты (−1 — нет),
-				# why — причина отказа словом, steps — сколько команд выполнено с пуска.
+				# why — причина отказа словом, steps — сколько команд выполнено с пуска; runs — сколько
+				# было пусков, beam_runs — сколько из них дал луч, beam — горит ли луч в пульте.
 				if String(m.kind) == "Clockwork":
 					var cat_at: Vector2i = m.call("cat_cell")
 					mi["tape"] = String(m.call("tape_text"))
@@ -2857,6 +2858,9 @@ func _setup(s: Dictionary) -> void:
 					mi["cur"] = int(m.get("cur"))
 					mi["why"] = String(m.WHY_TEXT[int(m.get("why"))])
 					mi["steps"] = int(m.get("steps"))
+					mi["runs"] = int(m.get("runs"))
+					mi["beam_runs"] = int(m.get("beam_runs"))
+					mi["beam"] = bool(m.call("beam_lit"))
 				if m.has_method("is_open"):
 					mi["open"] = bool(m.call("is_open"))
 				if m.has_method("burning"):
@@ -3066,7 +3070,7 @@ func _setup(s: Dictionary) -> void:
 			nn.call("teach", int(ns["teach"]) != 0)
 	for ms in s.get("machine_set", []):
 		# Свойства постройки: [x, y, {поле: значение}] (накопитель — запас и цвет, рычаг — on,
-		# пульт заводного котика — tape, slow и run).
+		# пульт заводного котика — tape, slow и run, ящик заказа — order).
 		var mm = world.get("machines").get(Vector2i(int(ms[0]), int(ms[1])))
 		if mm == null or not is_instance_valid(mm):
 			continue
@@ -3077,6 +3081,18 @@ func _setup(s: Dictionary) -> void:
 			elif String(k) == "tape" and mm.has_method("set_tape"):
 				# Пульт заводного котика: лента — команды числами (1 — шаг, 2 — кругом, 3 — жди).
 				mm.call("set_tape", props[k])
+			elif String(k) == "order" and mm.has_method("set_order") and props[k] is Array:
+				# Ящик заказа: [[вещь, сколько], …] по ячейкам ряда «что держать» — теми же шагами, что
+				# окно ящика: образец в ячейку, потом «−» и «+» до числа (оно из лесенки OrderBox.STEPS).
+				var order_rows: Array = props[k]
+				for order_i in order_rows.size():
+					var order_want: int = int(order_rows[order_i][1])
+					mm.call("set_order", order_i, int(order_rows[order_i][0]))
+					for _order_press in 24:
+						var order_now: int = int(mm.get("want_n")[order_i])
+						if order_now == order_want or order_now <= 0:
+							break
+						mm.call("step", order_i, order_now < order_want)
 			elif String(k) == "run" and mm.has_method("go_home"):
 				# Пульт: true — пуск, false — стоп, "home" — на место. Ленту называют раньше.
 				if props[k] is String:

@@ -1,5 +1,5 @@
 extends ScenarioBase
-## Заводной котик, этап 1 (ADR-008, docs/clockwork.md): пульт, лента и котик-исполнитель.
+## Заводной котик, этапы 1 и 4 (ADR-008, docs/clockwork.md): пульт, лента, котик-исполнитель и лучи.
 ## Дорожки в небе над лагерем: пол из камня, пульт в начале, котик рядом.
 ##  * рецепт руками, раздел «Логика», описание предмета и «как пользоваться»;
 ##  * лента: вставить, убрать, очистить; шестнадцать клеток, не больше; чужую команду не взять;
@@ -12,7 +12,10 @@ extends ScenarioBase
 ##  * сохранение посреди программы: после загрузки она продолжается с той же клетки;
 ##  * по сети: хвост net_state — где котик, куда смотрит, клетка ленты, отказ и сама лента;
 ##    команды окна — «клетка, действие, аргумент»;
-##  * окно: палитра, курсор, «убрать», «очистить», пуск закрывает окно; подсказки плашки.
+##  * окно: палитра, курсор, «убрать», «очистить», пуск закрывает окно; подсказки плашки;
+##  * этап 4, лучи: луч зажёгся — «пуск» (по фронту, пустую ленту не пускает); пульт в горящем
+##    луче и загруженный сами не стартуют; заводной котик нажимает плитку, а луч сквозь неё
+##    заводит второй пульт.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
 const TURN: int = ClockworkConsole.Cmd.TURN
@@ -39,6 +42,8 @@ func run() -> void:
 	await _stop_home_edit()
 	await _slow_and_fall()
 	_sides()
+	await _beam_run()
+	await _cat_on_plate()
 	await _save_load()
 	_net()
 	await _window()
@@ -214,6 +219,108 @@ func _sides() -> void:
 	ok("и шагнуть ему некуда: стена", m.step_block(m.cell + Vector2i(1, 0)) == ClockworkConsole.Why.WALL)
 	World.set_tile(m.cell.x + 1, y, IDs.T.AIR)
 	ok("освободили — снова рядом", m.where() == Vector2i(1, 0))
+
+
+## Этап 4: луч в пульт — «пуск». Дорожка: огонёк, рычаг, пульт; котик — справа от пульта.
+func _beam_run() -> void:
+	var y: int = _o.y + 46
+	for x in range(_o.x, _o.x + 14):
+		World.set_tile(x, y + 1, IDs.T.STONE)
+	var e: Ember = put_machine("Ember", Vector2i(_o.x, y), 0) as Ember
+	e.add_coal(8)
+	var lv: Lever = put_machine("Lever", Vector2i(_o.x + 2, y), 0) as Lever
+	var cc: Vector2i = Vector2i(_o.x + 4, y)
+	var m: ClockworkConsole = put_machine("Clockwork", cc, 0) as ClockworkConsole
+	m.set_tape([STEP, STEP])
+	await _settle()
+	ok("рычаг выключен: луча в пульте нет, котик ждёт", not m.beam_lit() and m.state == IDLE and m.runs == 0)
+	lv.set_on(true)
+	var started: bool = await wait_until(func() -> bool: return m.state == RUN, 1.5)
+	ok("луч зажёгся — это «пуск»", started and m.beam_lit() and m.runs == 1 and m.beam_runs == 1,
+			"состояние %d, пусков %d, из них по лучу %d" % [m.state, m.runs, m.beam_runs])
+	await _until_stops(m, 4.0)
+	ok("лента по лучу выполнена, как от кнопки: два шага", m.state == DONE and m.where() == Vector2i(3, 0),
+			"состояние %d, котик %s" % [m.state, m.where()])
+	await wait(0.8)
+	ok("луч горит дальше — второго пуска нет", m.beam_lit() and m.state == DONE and m.runs == 1)
+	lv.set_on(false)
+	await _settle()
+	ok("луч погас — котик стоит, где стоял", not m.beam_lit() and m.state == DONE and m.where() == Vector2i(3, 0))
+	lv.set_on(true)
+	started = await wait_until(func() -> bool: return m.runs == 2, 1.5)
+	await _until_stops(m, 4.0)
+	ok("погас и зажёгся — ещё пуск: лента с первой клетки, котик — с места", started and m.beam_runs == 2
+			and m.state == DONE and m.where() == Vector2i(5, 0), "пусков %d, котик %s" % [m.runs, m.where()])
+	# Пустая лента: луч её не пускает, счётчики стоят.
+	lv.set_on(false)
+	m.go_home()
+	m.clear_tape()
+	await _settle()
+	lv.set_on(true)
+	await _settle()
+	await wait(0.5)
+	ok("пустую ленту луч не пускает", m.beam_lit() and m.state == IDLE and m.runs == 2 and m.beam_runs == 2)
+	# Пульт поставили в уже горящий луч: сам не стартует — как защёлка.
+	remove_machine(cc)
+	await _settle()
+	var late: ClockworkConsole = put_machine("Clockwork", cc, 0) as ClockworkConsole
+	late.set_tape([STEP])
+	await _settle()
+	await wait(0.6)
+	ok("пульт поставили в горящий луч — сам он не стартует", late.beam_lit() and late.state == IDLE and late.runs == 0,
+			"луч %s, состояние %d, пусков %d" % [late.beam_lit(), late.state, late.runs])
+	# Загрузка: запись пульта читается при горящем луче — пуска нет, пока луч не зажгут заново.
+	late.load_state(late.save_state())
+	await _settle()
+	await wait(0.6)
+	ok("загруженный пульт в горящем луче — тоже", late.beam_lit() and late.state == IDLE and late.runs == 0
+			and late.tape_text() == "шаг", "состояние %d, пусков %d" % [late.state, late.runs])
+	lv.set_on(false)
+	await _settle()
+	lv.set_on(true)
+	started = await wait_until(func() -> bool: return late.runs == 1, 1.5)
+	await _until_stops(late, 3.0)
+	ok("а новый фронт его пускает", started and late.beam_runs == 1 and late.where() == Vector2i(2, 0))
+	for x in [0, 2, 4]:
+		remove_machine(Vector2i(_o.x + x, y))
+	await _settle()
+
+
+## Этап 4: заводной котик нажимает плитку. Дорожка: пульт, огонёк, плитка, второй пульт. Первый
+## котик едет на плитку сквозь огонёк (постройка ему не стена), луч проходит плитку и заводит
+## второй пульт: «один робот дал сигнал другому».
+func _cat_on_plate() -> void:
+	var y: int = _o.y + 49
+	for x in range(_o.x, _o.x + 14):
+		World.set_tile(x, y + 1, IDs.T.STONE)
+	var a: ClockworkConsole = put_machine("Clockwork", Vector2i(_o.x, y), 0) as ClockworkConsole
+	var e: Ember = put_machine("Ember", Vector2i(_o.x + 2, y), 0) as Ember
+	e.add_coal(8)
+	var pc: Vector2i = Vector2i(_o.x + 4, y)
+	var pl: PressurePlate = put_machine("Plate", pc, 0) as PressurePlate
+	var b: ClockworkConsole = put_machine("Clockwork", Vector2i(_o.x + 7, y), 0) as ClockworkConsole
+	a.set_tape([STEP, STEP, STEP, WAIT, WAIT, TURN, STEP])
+	b.set_tape([STEP, STEP])
+	await _settle()
+	await wait(0.3)
+	ok("на плитке никого: она отпущена, второй пульт без луча", not pl.on and not b.beam_lit() and b.state == IDLE)
+	a.run()
+	var pressed: bool = await wait_until(func() -> bool: return pl.on, 4.0)
+	ok("заводной котик встал на плитку — она нажата", pressed and a.cat_cell() == pc,
+			"плитка %s, котик %s" % [pl.on, a.cat_cell()])
+	var woke: bool = await wait_until(func() -> bool: return b.beam_runs == 1, 2.0)
+	ok("луч прошёл плитку и завёл второй пульт", woke and World.beams.color_at(pc + Vector2i(1, 0)) != 0,
+			"пусков по лучу %d, цвет за плиткой %d" % [b.beam_runs, World.beams.color_at(pc + Vector2i(1, 0))])
+	await _until_stops(a, 6.0)
+	var released: bool = await wait_until(func() -> bool: return not pl.on, 2.0)
+	ok("котик уехал с плитки — она отпущена", released and a.state == DONE and a.cat_cell() == pc + Vector2i(-1, 0),
+			"плитка %s, котик %s" % [pl.on, a.cat_cell()])
+	await _until_stops(b, 4.0)
+	ok("второй котик проехал свою ленту — и один раз", b.state == DONE and b.where() == Vector2i(3, 0) and b.runs == 1,
+			"состояние %d, котик %s, пусков %d" % [b.state, b.where(), b.runs])
+	for x in [0, 2, 4, 7]:
+		remove_machine(Vector2i(_o.x + x, y))
+	await _settle()
 
 
 func _save_load() -> void:
@@ -417,3 +524,9 @@ func _trace(m: ClockworkConsole, timeout: float) -> Array:
 
 func _until_stops(m: ClockworkConsole, timeout: float) -> void:
 	await wait_until(func() -> bool: return m.state != RUN, timeout)
+
+
+## Луч перестроен и такт логики прошёл: вход пульта и плитки — свежие.
+func _settle() -> void:
+	World.beams.mark_dirty()
+	await wait(0.3)
