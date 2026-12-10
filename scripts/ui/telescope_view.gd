@@ -564,6 +564,9 @@ func stargazer_line() -> String:
 	var b: String = Biomes.ORDER[sel]
 	if not night() and wish_day != Game.day_number:
 		return "Днём видно только миры. Приходи ночью — может, упадёт звезда и сбудется желание!"
+	if bool(v.links_mode()):
+		# Созвездие: в телескоп видны края Мурры, а котолёт отсюда летает в миры соседей.
+		return "Отсюда котолёт летает в соседние миры: %s. Куда — выбирают стрелками на доске склада у котолёта." % v.links_text()
 	if v.board_cell.x < 0 and bool(v.planet_locked()):
 		return "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 	if v.board_cell.x < 0:
@@ -591,8 +594,8 @@ func cabin_line() -> String:
 	if bool(v.planet_locked()):
 		return "Курс — вокруг «%s»! %s" % [Biomes.name_of(tb), why if why != "" else "Кто на борту — летит. Красная кнопка!"]
 	if why == "":
-		return "Курс на «%s»! Все на борт — и красная кнопка." % Biomes.name_of(tb)
-	return "Курс на «%s». %s" % [Biomes.name_of(tb), why]
+		return "Курс на «%s»! Все на борт — и красная кнопка." % v.dest_name(tb)
+	return "Курс на «%s». %s" % [v.dest_name(tb), why]
 
 
 ## Экран бортового компьютера: рамка, зелёные строки, мигающая лампочка.

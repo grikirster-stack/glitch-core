@@ -70,7 +70,13 @@ static func reference_data() -> Dictionary:
 				"pace": "0.25..4 (1) — блоков в секунду", "carry": "1..24 (8) — блоков за ходку",
 				"supply": "0..60 (6) — блоков в минуту ему подвозят, когда чинить нечем; 0 — только то, что принесут игроки",
 				"stock": "[[\"ПРЕДМЕТ\", n], …] — запас его сундука, до 12 строк",
-				"phrases": "{случай: [до %d фраз]}; случаи: %s" % [WorldPack.KEEPER_PHRASES, ", ".join(PackedStringArray(WorldPack.KEEPER_CASES))]},
+				"phrases": "{случай: [до %d фраз]}; случаи: %s" % [WorldPack.KEEPER_PHRASES, ", ".join(PackedStringArray(WorldPack.KEEPER_CASES))],
+				# Порт котолётов (ADR-009 § 8): площадка с готовым котолётом, доской склада и
+				# сундуком для билета. Летает он, когда сервер стоит в созвездии (--links).
+				"port": {"x": "-300..300 от лагеря — где площадка (нет — правее поста хранителя)",
+						"at": "[x, y] — точная клетка котолёта: для мира, который живёт в сохранении",
+						"board": "[x, y] — точная клетка доски склада (сундук встанет справа); нет — рядом с котолётом",
+						"ticket": "[[\"ПРЕДМЕТ\", n], …] — билет рейса, до %d строк; нет ключа — четверть обычного груза, [] — рейсы даром" % WorldPack.PORT_TICKET_LINES}},
 		"npcs": npcs, "avatar": {"coat 0..15": coats, "head 4..7": ["ушки", "усики", "кисточки", "вислоушки"],
 				"acc 0..4": Avatar.CAT_ACC_NAMES, "pack 0..3": Avatar.CAT_PACK_NAMES},
 		"lore": {"intro": "до %d строк" % WorldPack.MAX_INTRO, "chapters": "до 9 глав {title, text} — журнал терминалов (2 у лагеря, 7 в руинах)"},
@@ -173,10 +179,28 @@ static func keeper_stats() -> Dictionary:
 	for item in need:
 		if int(have.get(item, 0)) <= 0:
 			short.append(IDs.I.keys()[int(item)])
-	return {"name": k["name"], "placed": true, "post": [post.cell.x - World.W / 2, post.cell.y],
+	var out: Dictionary = {"name": k["name"], "placed": true, "post": [post.cell.x - World.W / 2, post.cell.y],
 			"cells": bp.size(), "blocks": need.size(), "supply_per_min": float(k.get("supply", 0.0)),
 			# Блоки эталона, которых в сундуке нет вовсе: без подвоза их ему взять негде.
 			"not_in_stock": short}
+	if not WorldPack.port().is_empty():
+		out["port"] = port_stats()
+	return out
+
+
+## Порт котолётов для отчёта: где встал котолёт, есть ли доска, какой билет.
+static func port_stats() -> Dictionary:
+	if World.port_cell.x < 0:
+		return {"placed": false, "why": "площадке не нашлось ровного сухого места — задайте keeper.port.at"}
+	var ticket = WorldPack.port().get("ticket")
+	var bill: Array = []
+	if ticket is Array:
+		for e in ticket:
+			bill.append([IDs.I.keys()[int(e[0])], int(e[1])])
+	return {"placed": true, "rocket": [World.port_cell.x - World.W / 2, World.port_cell.y],
+			"board": World.port_board.x >= 0,
+			# Билет: список из файла; "default" — четверть обычного груза для мира назначения.
+			"ticket": bill if ticket is Array else "default"}
 
 
 ## Где постройки не встают (x от центра лагеря): лагерь и деревня этого сида.

@@ -101,6 +101,8 @@ func _on_joined(p) -> void:
 		restore_hero(p, Net.parked[p.net_uid])
 		Net.parked.erase(p.net_uid)
 		print("СЕТЬ: %s вернулся — герой из парковки" % p.nick)   # uid — ключ к герою: в журнал не идёт
+	# Созвездие миров: прилетел котолётом — встаёт у его дверцы, где бы ни стоял раньше.
+	Links.greet(p)
 
 
 func _on_left(p) -> void:
@@ -108,7 +110,11 @@ func _on_left(p) -> void:
 		return
 	due.erase(p)
 	if p.net_uid != 0:
-		Net.parked[p.net_uid] = Save.hero_entry(p)
+		var entry: Dictionary = Save.hero_entry(p)
+		# Вышел, сидя в кабине котолёта (или улетел рейсом в соседний мир): место героя — у дверцы.
+		if Game.voyage != null:
+			Game.voyage.park_at_door(p, entry)
+		Net.parked[p.net_uid] = entry
 	if watching == p:
 		watching = null
 

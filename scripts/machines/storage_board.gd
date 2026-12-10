@@ -16,12 +16,39 @@ const INK: Color = Color("#6A5646")
 const TICK: Color = Color("#3FAE5A")
 const NOSE: Color = Color("#E8483A")
 
+## Доска порта котолётов (World._place_port): клетка его котолёта. (-1, -1) — обычная
+## доска. По ней мир из сохранения узнаёт свой порт (World.ensure_port).
+var port: Vector2i = Vector2i(-1, -1)
 var _t: float = 0.0
 
 
 func _init() -> void:
 	kind = "Storage"
 	z_index = 3
+
+
+func pickup_denied() -> String:
+	return "Это доска порта: её держит хранитель" if port.x >= 0 else ""
+
+
+## Доску порта тени и налёты не берут: без неё из мира не улететь.
+func take_damage(amount: float) -> void:
+	if port.x < 0:
+		super(amount)
+
+
+func save_state() -> Dictionary:
+	var d: Dictionary = super()
+	# Ключ есть только у доски порта: файлы обычных миров не растут.
+	if port.x >= 0:
+		d["port"] = port
+	return d
+
+
+func load_state(d: Dictionary) -> void:
+	super(d)
+	var c = d.get("port", null)
+	port = c if c is Vector2i else Vector2i(-1, -1)
 
 
 func has_time_animation() -> bool:

@@ -31,6 +31,8 @@ const KEEPER_AREAS: int = 8
 const KEEPER_AREA_CELLS: int = 4000
 ## Случаи, на которые у хранителя есть фразы (KeeperRules.DEFAULT_PHRASES — умолчания).
 const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait"]
+## Строк в билете порта (keeper.port.ticket) — не больше: список должен помещаться на доске.
+const PORT_TICKET_LINES: int = 6
 
 ## Применённый мир ({} — обычный).
 static var data: Dictionary = {}
@@ -492,7 +494,8 @@ static func _parse_structures(v, p: Dictionary, slots: Dictionary, errors: Array
 ##   areas — области мира, которые он держит такими, какими застал: [{name, rect: [x, y, w, h]}];
 ##   pace — блоков в секунду; carry — блоков за ходку; supply — блоков в минуту ему
 ##   подвозят сами (0 — только то, что принесут игроки);
-##   stock — запас его сундука; phrases — что он говорит: hello, fix, tidy, done, wait.
+##   stock — запас его сундука; phrases — что он говорит: hello, fix, tidy, done, wait;
+##   port — порт котолётов, который он держит (_parse_port).
 static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
 	p["keeper"] = {}
 	if v == null:
@@ -554,8 +557,10 @@ static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, wa
 			errors.append("keeper.areas: в областях больше %d клеток — хранителю столько не удержать" % KEEPER_AREA_CELLS)
 			break
 		(k["areas"] as Array).append({"name": an, "rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y]})
-	if (k["keeps"] as Array).is_empty() and (k["areas"] as Array).is_empty() and known.is_empty():
-		warns.append("keeper: держать нечего — в файле нет ни построек (structures), ни областей (keeper.areas)")
+	k["port"] = _parse_port(v.get("port", null), slots, errors, warns)
+	if (k["keeps"] as Array).is_empty() and (k["areas"] as Array).is_empty() and known.is_empty() \
+			and (k["port"] as Dictionary).is_empty():
+		warns.append("keeper: держать нечего — в файле нет ни построек (structures), ни областей (keeper.areas), ни порта (keeper.port)")
 	# Фразы: только строки, не длиннее облачка; чего нет — скажет словами по умолчанию.
 	var ph = v.get("phrases", {})
 	if ph is Dictionary:
@@ -571,6 +576,42 @@ static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, wa
 			if not lines.is_empty():
 				(k["phrases"] as Dictionary)[String(case)] = lines
 	p["keeper"] = k
+
+
+## Порт котолётов (keeper.port, ADR-009 § 8): площадка, на которой котолёт уже стоит.
+##   x — колонка от центра мира (как у построек) или at — точная клетка котолёта [x, y] для
+##   мира, который живёт в сохранении; board — точная клетка доски склада (сундук — справа);
+##   ticket — билет рейса [["ПРЕДМЕТ", n], …]: нет ключа — четверть обычного груза, [] — даром.
+## {} — порта нет.
+static func _parse_port(v, slots: Dictionary, errors: Array, warns: Array) -> Dictionary:
+	if v == null:
+		return {}
+	if not (v is Dictionary):
+		errors.append("keeper.port: нужен объект {}")
+		return {}
+	var port: Dictionary = {"x": null, "ticket": null}
+	if v.has("x"):
+		port["x"] = int(_clamp(v, "x", 0.0, -300.0, 300.0, warns, "keeper.port"))
+	for key in ["at", "board"]:
+		var cell = v.get(key, null)
+		if cell is Array and cell.size() == 2:
+			port[key] = [maxi(0, int(cell[0])), maxi(0, int(cell[1]))]
+		elif cell != null:
+			warns.append("keeper.port.%s: нужна клетка [x, y] — пропущено" % key)
+	if v.has("ticket"):
+		if v["ticket"] is Array:
+			port["ticket"] = _items(v["ticket"], slots, errors, "keeper.port.ticket", PORT_TICKET_LINES)
+		else:
+			errors.append("keeper.port.ticket: нужен список [[\"ПРЕДМЕТ\", сколько], …] (пустой — рейс бесплатный)")
+	for key in v.keys():
+		if not ["x", "at", "board", "ticket"].has(String(key)):
+			warns.append("keeper.port: неизвестный ключ «%s» — пропущен" % key)
+	return port
+
+
+## Порт применённого мира ({} — порта нет).
+static func port() -> Dictionary:
+	return keeper().get("port", {}) if has_keeper() else {}
 
 
 ## Есть ли у применённого мира хранитель.

@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 84
-const SCHEMA_HASH: String = "a1a467085a4eefbe38bbe59311f56e2a"
+const SCHEMA_PROTO: int = 85
+const SCHEMA_HASH: String = "2c4e8e2f789d2abe05d781c457f850a0"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -122,6 +122,36 @@ func _codec() -> bool:
 	var db: Node = root.get_node("/root/DB")
 	ok("id тайлов и предметов — 8 бит", db.tile_defs.size() <= 256 and db.item_defs.size() <= 256,
 			"тайлов %d, предметов %d" % [db.tile_defs.size(), db.item_defs.size()])
+
+	# Перелёт котолёта: биом, порт сервера биома (вселенная), адреса соседнего мира (созвездие, PROTO 85)
+	var hop: Dictionary = NetCodec.decode_travel(NetCodec.encode_travel(31337, "snow"))
+	var uni: Dictionary = NetCodec.decode_travel(NetCodec.encode_travel(7, "snow", 24652))
+	var hosts: Array = ["kosmo.example.org:31337", ":24652"]
+	var link_b: PackedByteArray = NetCodec.encode_travel(0, "snow", 24652, hosts, "Космосклон")
+	var link: Dictionary = NetCodec.decode_travel(link_b)
+	ok("TRAVEL туда-обратно: биом, порт вселенной, адреса и название мира созвездия",
+			hop == {"seed": 31337, "biome": "snow"} and int(uni.get("port", 0)) == 24652 and not uni.has("hosts")
+			and link.get("hosts") == hosts and String(link.get("world", "")) == "Космосклон" and int(link.get("port", 0)) == 24652,
+			"%d Б" % link_b.size())
+	ok("TRAVEL: адресов и букв не больше предела — лишнее не шлём", (NetCodec.decode_travel(NetCodec.encode_travel(0, "snow", 1,
+			["a:1", "b:2", "c:3", "d:4", "e:5", "x".repeat(200) + ":6"], "М".repeat(90))).get("hosts", []) as Array).size() == NetCodec.TRAVEL_HOSTS_MAX
+			and String(NetCodec.decode_travel(NetCodec.encode_travel(0, "snow", 1, [], "М".repeat(90))).get("world", "")).length() == NetCodec.TRAVEL_WORLD_MAX)
+	var bad_travel: Array = [
+		var_to_bytes({"seed": 0, "biome": "snow", "world": "Мир", "hosts": [5]}),
+		var_to_bytes({"seed": 0, "biome": "snow", "world": "Мир", "hosts": ["x".repeat(200)]}),
+		var_to_bytes({"seed": 0, "biome": "snow", "world": 5, "hosts": []}),
+		var_to_bytes({"seed": 0, "biome": "snow", "hosts": ["a:1"]}),
+		var_to_bytes({"seed": 0, "biome": "snow", "port": "24652"}),
+		var_to_bytes({"seed": "0", "biome": "snow"}),
+		var_to_bytes({"seed": 0, "biome": "snow", "world": "М", "hosts": ["a:1", "b:2", "c:3", "d:4", "e:5"]}),
+		var_to_bytes({"seed": 0, "biome": "x".repeat(2000)}),
+	]
+	var refused: int = 0
+	for junk in bad_travel:
+		if NetCodec.decode_travel(junk).is_empty():
+			refused += 1
+	ok("TRAVEL: чужие типы, лишние адреса и длинный кадр — отброшены целиком", refused == bad_travel.size(),
+			"%d из %d" % [refused, bad_travel.size()])
 
 	# Рукопожатие
 	var hello: Dictionary = {"proto": 1, "build": "0.5.0", "uid": -9223372036854775807, "nick": "Аня",

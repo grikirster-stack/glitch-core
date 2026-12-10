@@ -82,9 +82,13 @@ func hint_at(gpos: Vector2) -> String:
 			return why
 		if bool(v2.planet_locked()):
 			return "[E] — красная кнопка: облёт планеты!"
-		return "[E] — красная кнопка: летим в «%s»!" % Biomes.name_of(v2.target_biome())
+		return "[E] — красная кнопка: летим в «%s»!" % v2.dest_name(v2.target_biome())
 	if k == "starmap" and v2 != null:
 		var tb: String = String(v2.target_biome())
+		if bool(v2.links_mode()):
+			# Созвездие: миров на карте столько, сколько соседей, — E листает их по кругу.
+			return "[E] — другой мир (сейчас — «%s»)" % v2.dest_name(tb) if (v2.links as Array).size() > 1 \
+					else "Курс — мир «%s». Других рейсов отсюда нет" % v2.dest_name(tb)
 		return "[E] — карта миров: куда летим%s" % ((" (сейчас — «%s»)" % Biomes.name_of(tb)) if tb != "" else "")
 	return "[E] — %s" % String(CABIN_ACTIONS.get(k, "посмотреть"))
 
@@ -104,13 +108,21 @@ func interact(it: Dictionary, p) -> String:
 			# Карта — тот же вид миров, что телескоп звездочёта: планеты, маршрут, груз,
 			# «Летим туда!» (Voyage.pick_target). Звёздочки тут нет — говорит котолёт.
 			_fx.append(["beep", item_pos(it) - global_position + Vector2(0.0, -30.0), 1.0])
+			if bool(v.links_mode()):
+				# Созвездие: телескоп показывает биомы Мурры, а летим в миры соседей — их тут
+				# листает сама карта (как стрелки доски склада).
+				if (v.links as Array).size() < 2:
+					return "Курс — мир «%s». Других рейсов отсюда нет." % v.dest_name(v.target_biome())
+				var nxt: String = String(v.cycle_target(1))
+				var said: String = String(v.pick_target(p, nxt))
+				return said if said != "" else "Курс — мир «%s»!" % v.dest_name(nxt)
 			UI.open_telescope(p, true)
 			return ""
 		"button":
 			_fx.append(["beep", item_pos(it) - global_position + Vector2(0.0, -20.0), 0.6])
 			return v.request_launch(p)
 		"gauge":
-			var hold: String = "груз для «%s»" % Biomes.name_of(v.loaded_for) if v.loaded_for != "" else "пусто"
+			var hold: String = "груз для «%s»" % v.dest_name(v.loaded_for) if v.loaded_for != "" else "пусто"
 			return "Бак: %d%%. Трюм: %s. Крепость: %d — %s." % [int(float(v.fuel) * 100.0), hold, int(v.fort),
 					Voyage.level_name(int(v.fort_level))]
 	return ""
@@ -239,6 +251,18 @@ func _draw_live() -> void:
 ## Карта биомов на экране: кружки по цепочке, текущий — с котиком, цель — мигает.
 func _draw_map(r: Rect2, v) -> void:
 	if v == null:
+		return
+	if bool(v.links_mode()):
+		# Созвездие: точка на мир соседа в цвете его биома, цель мигает, спящий мир — серый.
+		var worlds: Array = v.links
+		for i in mini(worlds.size(), 6):
+			var w: Dictionary = worlds[i]
+			var wp: Vector2 = Vector2(r.position.x + 3.0 + float(i % 3) * 7.0, r.position.y + 5.0 + float(i / 3) * 10.0)
+			var wc: Color = Biomes.COLORS.get(String(w.get("biome", "")), Color.WHITE) if String(w.get("why", "")) == "" \
+					else Color(0.3, 0.32, 0.38)
+			if Voyage.LINK + String(w.get("id", "")) == String(v.target_biome()) and fmod(_t, 0.8) < 0.4:
+				wc = Color.WHITE
+			cv.draw_rect(Rect2(wp, Vector2(4.0, 4.0)), wc)
 		return
 	var n: int = Biomes.ORDER.size()
 	for i in n:

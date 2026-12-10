@@ -4,6 +4,11 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## марионетку не заводят, фантомы его не выбирают, место он не занимает; клиенты
 ## видят друг друга, как обычно.
 ##
+## Директор теней считает от игрока (#778): раньше в четырёх местах он брал героя хоста —
+## невидимого «сервера» над серединой мира. Эхо «подходило» к точке над лагерем, проверка
+## пути звала A* с клеткой вне мира (ошибка в журнале на каждое эхо), а награду за отбитый
+## налёт не получал никто.
+##
 ## Сервер одного края: котолёт летает только над своей планетой (docs/server.md).
 ## Клиент 0 садится в кабину, клиент 1 остаётся на земле; кнопка стартует без него.
 ## Экипаж видит звёзды и получает рыбок, оставшийся — взлёт и посадку; мир, сид и
@@ -29,10 +34,54 @@ func run_host() -> void:
 	ok("героев и игроков на связи — по числу клиентов, без «сервера»", Game.hero_count() == clients
 			and Threat.players_online() == clients, "%d / %d" % [Game.hero_count(), Threat.players_online()])
 	ok("строка «сервера» в пакет состояния не идёт", _state_rows() == clients, "%d" % _state_rows())
+	_host_threat(ghost)
 	await barrier("in")
 	await _host_lap()
 	await barrier("done")
 	finish()
+
+
+## Директор теней на сервере считает от игрока, а не от невидимого героя хоста (#778):
+## тень выходит у клиента — её цель и точка подхода у него же; путь до клетки над миром
+## A* не ищет; награду за отбитый налёт получает игрок.
+func _host_threat(ghost: Player) -> void:
+	var crew: Array = [hero_of(0), hero_of(1)]
+	var at: Vector2 = (crew[1] as Player).global_position + Vector2(96.0, 0.0)
+	# Клиенты стоят рядом: кто из двоих «ближний», решает директор — важно, что это игрок.
+	var lead: Player = Threat.hero_near(at) as Player
+	ok("герой у точки выхода тени — клиент, не «сервер»; у точки «сервера» — тоже клиент", crew.has(lead)
+			and crew.has(Threat.hero_near(ghost.global_position)))
+	var ghost_cell: Vector2i = World.world_to_cell(ghost.global_position)
+	var floor_cell: Vector2i = World.world_to_cell((crew[1] as Player).global_position)
+	ok("«сервер» висит над миром: путь к его клетке не ищем — ошибки A* в журнале нет", not World.in_bounds(ghost_cell.x, ghost_cell.y)
+			and not Threat._echo_stands(floor_cell, ghost_cell), str(ghost_cell))
+	if lead == null:
+		return
+	var made: Array = Threat.spawn_phantom("echo", at, {"seek": true, "harmless": true})
+	var echo: Phantom = made[0] if not made.is_empty() else null
+	ok("эхо вышло у клиента: его цель и точка подхода — клиент, а не точка над лагерем", echo != null
+			and echo.player == lead and echo.approach_at.distance_to(lead.global_position) < 4.0 and echo.approach_t > 0.0
+			and echo.approach_at.y > 0.0, "подход к %s" % (str(echo.approach_at) if echo != null else "—"))
+	if echo != null:
+		echo.alive = false
+		echo.queue_free()
+	var scrap0: int = lead.inv.count_of(IDs.I.SCRAP)
+	var ghost0: int = ghost.inv.count_of(IDs.I.SCRAP)
+	var keep: Array = [Game.raid_phase, Game.raid_active, Game.raid_remain, Game.raid_reward_id, Game.raid_number, Game.raid_target]
+	Game.raid_number = Game.raid_reward_id + 1
+	Game.raid_target = World.world_to_cell(lead.global_position)
+	Threat._raid_finish(true)
+	ok("награда за отбитый налёт — игроку у цели, а не «серверу»", lead.inv.count_of(IDs.I.SCRAP) == scrap0 + 2
+			and ghost.inv.count_of(IDs.I.SCRAP) == ghost0, "лома %d → %d" % [scrap0, lead.inv.count_of(IDs.I.SCRAP)])
+	lead.inv.remove_id(IDs.I.SCRAP, 2)
+	Game.raid_phase = keep[0]
+	Game.raid_active = keep[1]
+	Game.raid_remain = keep[2]
+	Game.raid_reward_id = keep[3]
+	Game.raid_number = keep[4]
+	Game.raid_target = keep[5]
+	if UI.hud != null:
+		UI.hud.raid_line = ""
 
 
 ## Облёт своей планеты: склад, груз, котолёт; на борту один из двух.

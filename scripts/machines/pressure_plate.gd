@@ -1,7 +1,8 @@
 class_name PressurePlate
 extends Lever
 ## Нажимная плитка (docs/logic.md, пакет 2): луч проходит сквозь неё, пока на плитке
-## стоит котик, житель или враг. Автодверь «подошёл — открылось», ловушка, звонок.
+## стоит котик, житель, враг или заводной котик (docs/clockwork.md, этап 4). Автодверь
+## «подошёл — открылось», ловушка, звонок.
 ## Кто стоит — считает хост (раз в PLATE_CHECK с); клиент видит «нажата» битом net_state.
 
 const PLATE_CHECK: float = 0.1
@@ -25,7 +26,7 @@ func _process(delta: float) -> void:
 	set_on(pressed_now())
 
 
-## Кто-то в клетке плитки: герой (живой), житель Мурграда или враг.
+## Кто-то в клетке плитки: герой (живой), житель Мурграда, враг или заводной котик.
 func pressed_now() -> bool:
 	var r: Rect2 = Rect2(World.cell_to_world(cell) - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
 	for p in Game.players:
@@ -36,6 +37,11 @@ func pressed_now() -> bool:
 		for n in get_tree().get_nodes_in_group(g):
 			if n is Node2D and r.grow(4.0).has_point((n as Node2D).global_position):
 				return true
+	# Заводной котик: только у пульта, который стоит в мире (не значок и не призрак схемы).
+	for m in get_tree().get_nodes_in_group(ClockworkConsole.GROUP):
+		var console: ClockworkConsole = m as ClockworkConsole
+		if console != null and World.machines.get(console.cell) == console and console.cat_cell() == cell:
+			return true
 	return false
 
 
