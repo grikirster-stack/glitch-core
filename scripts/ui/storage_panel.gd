@@ -188,6 +188,13 @@ func _say(s: String) -> void:
 	queue_redraw()
 
 
+## Счёт в строке груза: «3 / 4», собрано — «✓ 4 / 4», отдано — «✓ в трюме».
+static func count_text(have: int, need: int, loaded: bool) -> String:
+	if loaded:
+		return "✓ в трюме"
+	return ("✓ " if have >= need else "") + "%d / %d" % [have, need]
+
+
 func _draw() -> void:
 	var v = Game.voyage
 	if v == null:
@@ -254,7 +261,9 @@ func _draw() -> void:
 	var icon: float = minf(ICON + (4.0 if row >= 44.0 else 0.0), row - 6.0)
 	var x: float = _cargo.position.x
 	var cw: float = _cargo.size.x
-	var count_w: float = 104.0
+	# Груз уже отдан: сундук к этому мигу пуст, и «0 / 4» читалось бы как «билета нет».
+	var loaded: bool = bool(v.is_loaded())
+	var count_w: float = 124.0 if loaded else 104.0
 	# Имени — столько, сколько просит самое длинное (не больше 70 % места), полоске — остальное:
 	# при равных долях «Железная руда» обрезалась на узком экране.
 	var name_w: float = 0.0
@@ -268,7 +277,7 @@ func _draw() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, cw, fb, 3, C_DIM)
 	for id in ids:
 		var need: int = int(v.cargo_need[id])
-		var have: int = mini(int(v.cargo_have.get(id, 0)), need)
+		var have: int = need if loaded else mini(int(v.cargo_have.get(id, 0)), need)
 		var done: bool = have >= need
 		var mid_y: float = y + floorf(row * 0.5)
 		var tex: ImageTexture = DB.item_texture(int(id))
@@ -280,7 +289,7 @@ func _draw() -> void:
 		draw_rect(bar, Color(0.18, 0.17, 0.16))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(have) / float(maxi(need, 1)), bar.size.y)),
 				C_OK if done else C_BAR)
-		draw_string(font, Vector2(x + cw - count_w, mid_y + 7.0), ("✓ " if done else "") + "%d / %d" % [have, need],
+		draw_string(font, Vector2(x + cw - count_w, mid_y + 7.0), count_text(have, need, loaded),
 				HORIZONTAL_ALIGNMENT_RIGHT, count_w, fb, C_OK if done else C_TEXT)
 		y += row
 	# Кнопка и подсказка над ней.

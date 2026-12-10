@@ -450,9 +450,11 @@ static func intake() -> void:
 	var v = Game.voyage
 	for f in take_flights():
 		arrivals[int(f["uid"])] = {"from": String(f["from"]), "ret": bool(f["ret"]), "t": now}
+		var from_id: String = String(f["from"])
 		if v != null:
-			v.land_for_links(String(f["from"]), bool(f["ret"]))
-		print("СОЗВЕЗДИЕ: рейс из «%s» — ждём игрока" % String(f["from"]))
+			v.land_for_links(from_id, bool(f["ret"]))
+		# В журнале — название мира, как на доске порта (нет карточки соседа — его имя в созвездии).
+		print("СОЗВЕЗДИЕ: рейс из мира «%s» — ждём игрока" % (String(v.dest_name(Voyage.LINK + from_id)) if v != null else from_id))
 
 
 ## Герой вошёл (хост, после парковки NetCoop): прилетел котолётом — встаёт у его дверцы.
