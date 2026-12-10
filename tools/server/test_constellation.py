@@ -122,6 +122,15 @@ class UnitTests(unittest.TestCase):
             self.assertEqual(root, (folder / "opt").resolve())
             self.assertEqual([(world.unit, world.slot) for world in worlds], [("glitch-core.service", "mp_Мур_Глитч_auto")])
 
+    def test_updater_list_lives_where_the_service_reads_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            with patch.object(constellation.Path, "home", return_value=folder):
+                path = constellation.updater_toml_path()
+            # Служба читает список по этому пути: файл настроек созвездия может лежать где угодно.
+            self.assertEqual(path, folder / ".config/glitch-core/autoupdate.toml")
+            self.assertIn("%h/.config/glitch-core/autoupdate.toml", constellation.updater_unit_text(KIT))
+
 
 @unittest.skipUnless(os.name == "posix", "Ссылка current проверяется на Linux")
 class PlanTests(unittest.TestCase):
@@ -158,6 +167,8 @@ class PlanTests(unittest.TestCase):
             ("обновление", "настройки"), ("обновление", "служба"), ("обновление", "скрипт")])
         self.assertIn("мир будет построен заново", steps[2][2])
         self.assertIn("127.0.0.1:24672", steps[3][2])
+        # Список для автообновления — в домашней папке, а не рядом с файлом настроек.
+        self.assertIn((self.folder / ".config/glitch-core/autoupdate.toml").as_posix(), steps[4][2])
 
     def test_running_world_with_old_unit_is_restarted_with_a_save(self):
         config = constellation.load(self.path)
