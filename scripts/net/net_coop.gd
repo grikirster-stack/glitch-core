@@ -114,9 +114,60 @@ func _on_left(p) -> void:
 		# Вышел, сидя в кабине котолёта (или улетел рейсом в соседний мир): место героя — у дверцы.
 		if Game.voyage != null:
 			Game.voyage.park_at_door(p, entry)
-		Net.parked[p.net_uid] = entry
+		if untouched(entry):
+			# Зашёл и вышел, ничего не сделав: хранить нечего — вернётся таким же новичком.
+			print("СЕТЬ: %s вышел, ничего не сделав, — героя не храним" % p.nick)
+		else:
+			Net.parked[p.net_uid] = entry
 	if watching == p:
 		watching = null
+
+
+## Дальше этого от места появления герой уже «ходил», px (две клетки).
+const IDLE_DIST: float = 32.0
+
+
+## Запись героя, который ничего не сделал: стоит, где появился, в рюкзаке ровно стартовый
+## набор (StarterKit), ни одной гибели. Такого сервер не хранит: вернётся — появится таким же.
+## Иначе каждая проверка после обновления сервера и каждый заход «посмотреть» оставляли в
+## сохранении мира по герою: в доме их набралось 245 на одного настоящего игрока (#803).
+## В главе кампании набор свой — там правило молчит.
+static func untouched(e: Dictionary) -> bool:
+	if Game.in_mission() or bool(e.get("dead", false)):
+		return false
+	var stats = e.get("stats", {})
+	if stats is Dictionary:
+		for k in stats:
+			if (stats[k] is int or stats[k] is float) and not is_zero_approx(float(stats[k])):
+				return false
+	var st = e.get("state", {})
+	if not (st is Dictionary) or not ((st as Dictionary).get("pos") is Vector2):
+		return false
+	if ((st as Dictionary)["pos"] as Vector2).distance_to(World.spawn_point) > IDLE_DIST:
+		return false
+	var left: Dictionary = StarterKit.counts()
+	for s in (st as Dictionary).get("inv", []):
+		if not (s is Array) or (s as Array).size() < 2 or int(s[1]) <= 0:
+			continue
+		var id: int = int(s[0])
+		if not left.has(id):
+			return false
+		left[id] = int(left[id]) - int(s[1])
+	for id2 in left:
+		if int(left[id2]) != 0:
+			return false
+	return true
+
+
+## Запись «сервера» выделенного сервера из файла прежних версий: тогда его писали в файл
+## как героя, а ключ у него с каждым запуском новый — запись на запуск. Узнаём по имени и
+## месту: «сервер» висит над миром, игроку туда не попасть.
+static func ghost_entry(e: Dictionary) -> bool:
+	var st = e.get("state", {})
+	if String(e.get("nick", "")) != Net.SERVER_NICK or not (st is Dictionary):
+		return false
+	var pos = (st as Dictionary).get("pos")
+	return pos is Vector2 and (pos as Vector2).distance_to(Player.ghost_pos()) < 1.0
 
 
 ## Вернуть герою его запись (парковка или сохранение): позиция, HP, инвентарь,

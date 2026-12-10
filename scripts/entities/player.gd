@@ -5536,7 +5536,15 @@ func net_targetable() -> bool:
 
 ## Выделенный сервер (--server, docs/server.md): свой герой хоста — «сервер»: не играет,
 ## невидим, неуязвим, не цель фантомам, висит высоко над миром — там, где ничего нет.
+## В сохранение он не идёт (Save._net_gather): хранить ему нечего.
 var server_ghost: bool = false
+## На этой высоте висит «сервер», px: выше верхнего края мира.
+const GHOST_Y: float = -480.0
+
+
+## Где висит «сервер».
+static func ghost_pos() -> Vector2:
+	return Vector2(float(World.W * World.TILE) * 0.5, GHOST_Y)
 
 
 func _ghost_tick() -> void:
@@ -5545,7 +5553,7 @@ func _ghost_tick() -> void:
 	invuln = 1.0e9
 	visible = false
 	vel = Vector2.ZERO
-	global_position = Vector2(float(World.W * World.TILE) * 0.5, -480.0)
+	global_position = ghost_pos()
 
 
 ## Открыто ли окно, забирающее ввод у мира: у прокси — по пакету ввода владельца.
