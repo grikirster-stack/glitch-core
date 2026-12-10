@@ -746,7 +746,10 @@ func spawn_phantom(kind: String, pos: Vector2, opts: Dictionary = {}) -> Array:
 	var host: Node = get_tree().current_scene
 	if host == null:
 		return out
-	var pl: Node2D = _player()
+	# Первая цель тени — герой, у которого она вышла. На сервере своего героя у хоста нет
+	# («сервер» над миром): без этого тень до первой переклички целей шла бы к нему.
+	var lead: Node2D = hero_near(pos)
+	var pl: Node2D = lead if lead != null and Net.dedicated else _player()
 	var n: int = 1
 	var pid: int = 0
 	if kind == "swarm":
@@ -778,7 +781,7 @@ func spawn_phantom(kind: String, pos: Vector2, opts: Dictionary = {}) -> Array:
 			var at: Vector2 = opts.get("at", p.global_position)
 			p.approach(Balance.RAID_CONTACT_MAX, at)
 		elif bool(opts.get("seek", false)) and p.has_method("seek_until_seen"):
-			var hero := _player()
+			var hero: Node2D = lead
 			if hero != null:
 				# Волна (#333): подход сквозь свет — только до отхода, не всю ночь.
 				# Иначе эхо после паузы снова идёт в 112 px и сидит там до рассвета.
@@ -793,7 +796,10 @@ func spawn_phantom(kind: String, pos: Vector2, opts: Dictionary = {}) -> Array:
 ## вертикали иногда отдаёт путь, которого нет к спавну (#333, сид 4242).
 ## Тогда ищем заново. Нет пути — оставляем прежнюю точку, как было.
 func _echo_pos_with_path(pos: Vector2) -> Vector2:
-	var hero: Vector2i = World.world_to_cell(_player_pos())
+	var lead: Node2D = hero_near(pos)
+	if lead == null:
+		return Vector2.ZERO   # считать не от кого (пустой сервер): точка остаётся прежней
+	var hero: Vector2i = World.world_to_cell(lead.global_position)
 	var here: Vector2i = World.world_to_cell(pos)
 	if _echo_stands(here, hero):
 		return pos
@@ -801,7 +807,7 @@ func _echo_pos_with_path(pos: Vector2) -> Vector2:
 	# вертикали может снова отдать клетку без пути. Нет пола — не встаём.
 	var tried: Dictionary = {here: true}
 	for _i in 4:
-		var mouth: Vector2i = _echo_mouth(_player_pos())
+		var mouth: Vector2i = _echo_mouth(lead.global_position)
 		if mouth.x < 0 or tried.has(mouth):
 			return Vector2.ZERO
 		tried[mouth] = true
@@ -811,8 +817,11 @@ func _echo_pos_with_path(pos: Vector2) -> Vector2:
 
 
 ## Клетка рта годится, если из неё есть путь и под ногами пол.
-## Вода и шахта для A* не стена — без пола эхо проваливается.
+## Вода и шахта для A* не стена — без пола эхо проваливается. Клетка вне мира (герой
+## взлетел над верхним краем) пути не имеет: A* с ней не зовём — он пишет ошибку в журнал.
 func _echo_stands(cell: Vector2i, hero: Vector2i) -> bool:
+	if not World.in_bounds(cell.x, cell.y) or not World.in_bounds(hero.x, hero.y):
+		return false
 	if not World.is_solid_cell(cell + Vector2i.DOWN):
 		return false
 	return World.astar.get_id_path(cell, hero).size() > 1
@@ -1018,7 +1027,10 @@ func spawn_in_cave(kind: String = "echo") -> Array:
 func _update_dusk_hum() -> void:
 	var want: bool = Game.is_dusk() and not in_scenario()
 	if want and _dusk_hums.is_empty():
-		for v in nearest_vents(_player_pos()):
+		# На выделенном сервере своего героя у хоста нет: гудят вентиляции у игрока, а не под
+		# невидимым «сервером» над серединой мира.
+		var at: Vector2 = spawn_anchor() if Net.dedicated else _player_pos()
+		for v in nearest_vents(at):
 			_dusk_hums.append(Sfx.loop_start("vent_hum", World.cell_to_world(v), DUSK_HUM_DB))
 	elif not want and not _dusk_hums.is_empty():
 		_stop_dusk_hum()
@@ -1091,6 +1103,30 @@ func _player() -> Node2D:
 func _player_pos() -> Vector2:
 	var pl: Node2D = _player()
 	return pl.global_position if pl != null else World.spawn_point
+
+
+## Герой, от которого считать путь и подход тени, выходящей в точке pos. Один герой — он
+## сам. В сети — ближний к этой точке из тех, на кого тени охотятся: место выхода директор
+## выбирал у него же (spawn_anchor). На выделенном сервере свой герой хоста — невидимый
+## «сервер» над серединой мира: от него не считаем. null — считать не от кого.
+## Раньше тут везде стоял Game.player: на сервере эхо «подходило» к точке над лагерем, а
+## проверка пути звала A* с клеткой вне мира — ошибка в журнале на каждое эхо (#778).
+func hero_near(pos: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_d: float = INF
+	if Game.players.size() > 1:
+		for h in Game.players:
+			if not is_instance_valid(h) or not h.has_method("net_targetable") or not bool(h.call("net_targetable")):
+				continue
+			var d: float = (h as Node2D).global_position.distance_squared_to(pos)
+			if d < best_d:
+				best = h
+				best_d = d
+	if best == null:
+		best = _player()
+	if best == null or not is_instance_valid(best) or bool(best.get("server_ghost")):
+		return null
+	return best
 
 
 # ------------------------------------------------------------------ СОХРАНЕНИЕ (#37)
@@ -1386,7 +1422,9 @@ func _raid_finish(resolved: bool) -> void:
 	_raid_was_sync()
 	if resolved and Game.raid_reward_id != Game.raid_number:
 		Game.raid_reward_id = Game.raid_number
-		var hero = _player()
+		# На выделенном сервере своего героя у хоста нет: награду получает игрок, который
+		# ближе всех к цели налёта, — раньше её получал невидимый «сервер», то есть никто.
+		var hero = hero_near(World.cell_to_world(Game.raid_target)) if Net.dedicated else _player()
 		if hero != null and hero.get("inv") != null:
 			hero.inv.add(IDs.I.SCRAP, 2)
 	var line: String = _raid_result_line(resolved)
