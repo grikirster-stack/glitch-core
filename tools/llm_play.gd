@@ -2853,10 +2853,25 @@ func _setup(s: Dictionary) -> void:
 				# открыто ли над ним небо (под крышей он не светит). Счётчик: value — цифра, base —
 				# основание, counted и carries — сколько импульсов сосчитал и сколько раз ушёл перенос.
 				# Задержка: out_code — что сейчас на выходе (0 — темно, иначе луч вышел).
+				# Огонёк: coal — сколько угля в топке (тот, что горит, из запаса уже вычтен). Печка, пресс
+				# и грядка спор: made — сколько сделано.
 				for f in ["firing", "color", "active", "lit", "plays", "given", "waits", "misses", "shots", "flips",
-						"cast", "fish_n", "fish_cap", "sky_open", "value", "counted", "carries", "out_code"]:
-					if m.get(f) != null:
+						"cast", "fish_n", "fish_cap", "sky_open", "value", "counted", "carries", "out_code",
+						"coal", "made"]:
+					if m.get(f) != null and not (m.get(f) is Callable):
 						mi[f] = m.get(f)
+				# Огонёк: lit — горит ли он (от угля или от солнца). У него это метод, а не поле.
+				if String(m.kind) == "Ember":
+					mi["lit"] = bool(m.call("lit"))
+				# Печка: stock — припасы, что ещё не пошли в пирог ({номер предмета: сколько}), sets — на
+				# сколько пирогов их хватит, baking — печётся ли пирог.
+				if String(m.kind) == "Oven":
+					var oven_stock: Dictionary = {}
+					for stock_id in (m.get("stock") as Dictionary).keys():
+						oven_stock[str(int(stock_id))] = int((m.get("stock") as Dictionary)[stock_id])
+					mi["stock"] = oven_stock
+					mi["sets"] = int(m.call("sets"))
+					mi["baking"] = bool(m.get("baking"))
 				if String(m.kind) == "Counter":
 					mi["base"] = int(m.call("base"))
 				# Пульт заводного котика: tape — лента словами, state — 0 ждёт, 1 идёт, 2 готово,
