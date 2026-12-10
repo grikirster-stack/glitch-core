@@ -70,7 +70,8 @@ static func reference_data() -> Dictionary:
 				# Машины в рисунке: логика на лучах и заводной котик (docs/logic.md, docs/clockwork.md).
 				"machines": {"items": WorldPack.machine_keys(), "max": WorldPack.MAX_STRUCT_MACHINES,
 						"dir": "поворот: огонёк — куда светит (0 вправо, 1 вниз, 2 влево, 3 вверх); мигалка, задержка — номер такта; пианино — нота 0..7; пульт — 0: котик справа и смотрит вправо, 1: слева",
-						"state": "настройки машины: огонёк — color 1, 2 или 4 (красный, зелёный, синий); пульт — tape: \"шаг шаг кругом жди\" (до %d команд), slow: true/false" % Balance.CLOCKWORK_TAPE,
+						"state": "настройки машины: огонёк — color 1, 2 или 4 (красный, зелёный, синий); пульт — tape: \"шаг шаг кругом жди\" (до %d команд: %s), slow: true/false" % [Balance.CLOCKWORK_TAPE,
+								", ".join(PackedStringArray(ClockworkConsole.CMD_NAME.slice(1)))],
 						"floor": "под заводным котиком нужен твёрдый блок: под машинами рисуйте ряд пола",
 						"tape": "лента пульта должна кончаться там, где началась, — у пульта и лицом в ту же сторону: иначе хозяин мира будет возвращать котика"}},
 		# Хранитель мира (docs/adr/0009-living-universe.md): котик, который держит постройки

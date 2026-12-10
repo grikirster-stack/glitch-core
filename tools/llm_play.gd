@@ -1078,8 +1078,9 @@ func _panel_status() -> Dictionary:
 	var cwp = ui.get("clockwork")
 	if cwp != null and cwp.visible and cwp.console != null and is_instance_valid(cwp.console):
 		# Окно пульта заводного котика: что на ленте и экранные центры кнопок (click или
-		# setup.clockwork_press): close, slot:0…15, cmd:1 (шаг), cmd:2 (кругом), cmd:3 (жди), erase,
-		# clear, run, stop, home, slow.
+		# setup.clockwork_press): close, slot:0…15, cmd:1 (шаг), cmd:2 (кругом), cmd:3 (жди),
+		# cmd:4 (вверх), cmd:5 (вниз), cmd:6 (возьми), cmd:7 (положи), erase, clear, run, stop, home,
+		# slow.
 		var cw_x: Transform2D = cwp.get_global_transform_with_canvas()
 		var cw_buttons: Dictionary = {}
 		var cw_rects: Dictionary = cwp.buttons()
@@ -2805,7 +2806,7 @@ func _setup(s: Dictionary) -> void:
 		elif cw_win != null:
 			cw_win.close()
 	if s.has("clockwork_press") and ui.get("clockwork") != null and ui.get("clockwork").visible:
-		# Кнопка окна пульта по имени (как ЛКМ): cmd:1, cmd:2, cmd:3, erase, clear, run, stop, home,
+		# Кнопка окна пульта по имени (как ЛКМ): cmd:1 … cmd:7, erase, clear, run, stop, home,
 		# slow, close.
 		ui.get("clockwork").press(String(s["clockwork_press"]))
 	if s.has("aboard") and game.voyage != null:
@@ -2849,9 +2850,11 @@ func _setup(s: Dictionary) -> void:
 				# Пульт заводного котика: tape — лента словами, state — 0 ждёт, 1 идёт, 2 готово,
 				# 3 отказ; cat — клетка котика, face — куда смотрит, cur — клетка ленты (−1 — нет),
 				# why — причина отказа словом, steps — сколько команд выполнено с пуска; runs — сколько
-				# было пусков, beam_runs — сколько из них дал луч, beam — горит ли луч в пульте.
+				# было пусков, beam_runs — сколько из них дал луч, beam — горит ли луч в пульте;
+				# hold — что котик несёт в лапах: [номер предмета, сколько] ([0, 0] — лапы пусты).
 				if String(m.kind) == "Clockwork":
 					var cat_at: Vector2i = m.call("cat_cell")
+					mi["hold"] = [int(m.get("hold_id")), int(m.get("hold_n"))]
 					mi["tape"] = String(m.call("tape_text"))
 					mi["state"] = int(m.get("state"))
 					mi["cat"] = [cat_at.x, cat_at.y]

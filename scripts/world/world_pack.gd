@@ -595,7 +595,8 @@ static func _machine_spec(v: Dictionary, slots: Dictionary, errors: Array, where
 				for word in String(val).to_lower().replace(",", " ").split(" ", false):
 					var c: int = ClockworkConsole.CMD_NAME.find(word)
 					if c <= 0:
-						errors.append("%s — лента: нет команды «%s» (есть: шаг, кругом, жди)" % [where, word])
+						errors.append("%s — лента: нет команды «%s» (есть: %s)" % [where, word,
+								", ".join(PackedStringArray(ClockworkConsole.CMD_NAME.slice(1)))])
 						return {}
 					cmds.append(c)
 				val = cmds

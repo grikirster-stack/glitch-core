@@ -10,6 +10,10 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Этап 4: хост ставит огонёк и рычаг слева от пульта и плитку в двух шагах справа. Клиент
 ## включает рычаг (E): луч в пульт — «пуск» у хоста. Клиент свой луч тоже считает, но котика
 ## не пускает — видит ход и нажатую заводным котиком плитку по net_state.
+##
+## Этап 3а: второй пульт с сундуком яблок перед котиком и ступенькой за сундуком. Клиент
+## набирает «возьми, шаг, вверх» и жмёт «пуск»: берёт и идёт котик у хоста, клиент видит груз
+## в его лапах и котика на ступеньке.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
 
@@ -77,8 +81,26 @@ func run_host() -> void:
 			"состояние %d, котик %s, плитка %s" % [m.state if m != null else -1,
 			m.where() if m != null else Vector2i.ZERO, pl != null and pl.on])
 	await barrier("beamed")
+	# Этап 3а: второй пульт, перед котиком сундук с яблоками, за сундуком — ступенька.
+	var hc: Vector2i = cc + Vector2i(7, 0)
+	MachineBase.place_machine("Clockwork", hc)
+	MachineBase.place_machine("Chest", hc + Vector2i(2, 0))
+	World.set_tile(hc.x + 3, hc.y, IDs.T.STONE)
+	var hm: ClockworkConsole = World.machines.get(hc) as ClockworkConsole
+	var box: Chest = World.machines.get(hc + Vector2i(2, 0)) as Chest
+	if box != null:
+		Workplace.stow(box, IDs.I.APPLE, 3)
+	share_put("clockwork_hands", [hc.x, hc.y])
+	await wait(0.5)
+	await barrier("hands")
+	ok("хост: лента клиента «возьми, шаг, вверх» выполнена — яблоки в лапах, котик на ступеньке", await wait_until(func() -> bool:
+		return (hm != null and hm.state == ClockworkConsole.St.DONE and hm.hold_id == IDs.I.APPLE and hm.hold_n == 3
+				and hm.where() == Vector2i(3, -1)), 10.0),
+			"состояние %d, причина %d, в лапах %d, котик %s" % [hm.state if hm != null else -1, hm.why if hm != null else -1,
+			hm.hold_n if hm != null else -1, hm.where() if hm != null else Vector2i.ZERO])
+	await barrier("carried")
 	await barrier("done")
-	share_clear(["clockwork", "clockwork_beam"])
+	share_clear(["clockwork", "clockwork_beam", "clockwork_hands"])
 	finish()
 
 
@@ -88,7 +110,7 @@ func run_client(_i: int) -> void:
 	var s = share_get("clockwork")
 	if not (s is Array) or (s as Array).size() < 2:
 		ok("c0: хост передал клетку пульта", false, str(s))
-		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "done"]:
+		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "hands", "carried", "done"]:
 			await barrier(name)
 		finish()
 		return
@@ -96,7 +118,7 @@ func run_client(_i: int) -> void:
 	ok("c0: пульт пришёл", await wait_until(func() -> bool: return World.machines.get(cc) is ClockworkConsole, 5.0))
 	var m: ClockworkConsole = World.machines.get(cc) as ClockworkConsole
 	if m == null:
-		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "done"]:
+		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "hands", "carried", "done"]:
 			await barrier(name)
 		finish()
 		return
@@ -157,6 +179,28 @@ func run_client(_i: int) -> void:
 	else:
 		ok("c0: хост передал клетки рычага и плитки", false, str(wired))
 	await barrier("beamed")
+	await barrier("hands")
+	var hs = share_get("clockwork_hands")
+	if hs is Array and (hs as Array).size() >= 2:
+		var hc: Vector2i = Vector2i(int(hs[0]), int(hs[1]))
+		ok("c0: второй пульт и сундук перед его котиком пришли", await wait_until(func() -> bool:
+			return World.machines.get(hc) is ClockworkConsole and World.machines.get(hc + Vector2i(2, 0)) is Chest, 5.0))
+		var hm: ClockworkConsole = World.machines.get(hc) as ClockworkConsole
+		if hm != null:
+			var tape: Array = [ClockworkConsole.Cmd.TAKE, STEP, ClockworkConsole.Cmd.UP]
+			for i in tape.size():
+				hm.command(player, ClockworkConsole.ACT_INSERT, ClockworkConsole.insert_arg(i, int(tape[i])))
+			hm.command(player, ClockworkConsole.ACT_RUN, 0)
+			ok("c0: клиент видит ленту из новых команд, груз в лапах и котика на ступеньке", await wait_until(func() -> bool:
+				return (hm.tape_text() == "возьми, шаг, вверх" and hm.state == ClockworkConsole.St.DONE
+						and hm.hold_id == IDs.I.APPLE and hm.hold_n == 3 and hm.where() == Vector2i(3, -1)), 10.0),
+					"лента «%s», состояние %d, причина %d, в лапах %d × %d, котик %s" % [hm.tape_text(), hm.state, hm.why,
+					hm.hold_id, hm.hold_n, hm.where()])
+			ok("c0: «в лапах» словами — и у клиента", hm.hold_text() == "%s × 3" % DB.item_name(IDs.I.APPLE).to_lower(),
+					hm.hold_text())
+	else:
+		ok("c0: хост передал клетку второго пульта", false, str(hs))
+	await barrier("carried")
 	await barrier("done")
 	finish()
 

@@ -75,6 +75,10 @@ const CLOCKWORK_TAPE: int = 16
 const CLOCKWORK_TICK: float = 0.5
 const CLOCKWORK_TICK_SLOW: float = 1.0
 const CLOCKWORK_LEASH: int = 12
+## «Возьми»: в лапах не больше стольких вещей одного вида — как ходка тележки (CART_LOAD).
+## «Вниз»: с уступа котик спрыгивает не глубже стольких клеток; «вверх» — на ступеньку в один блок.
+const CLOCKWORK_CARRY: int = 4
+const CLOCKWORK_DROP: int = 3
 ## Раздатчик: не чаще раза в столько с; предмет вылетает вперёд с такой скоростью, px/с.
 const DISPENSER_COOLDOWN: float = 0.3
 const DISPENSER_TOSS: float = 90.0
