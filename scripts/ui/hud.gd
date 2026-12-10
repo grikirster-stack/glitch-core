@@ -1422,9 +1422,9 @@ func _compute_tracker() -> void:
 		_set_guide_card()
 		return
 	# У старых миров без стартовых чертежей сохраняем начатый проект сигнала.
-	# Построенный склад и в таком мире ведёт к перелёту.
-	var legacy_signal := Game.objective_stage > 1 and not Game.has_blueprint("SPORE_BED")
-	if not Game.relay_active and _set_voyage_card(not legacy_signal or Game.signal_sent):
+	# Построенный склад и в таком мире ведёт к перелёту. Правило — Game.voyage_card_always:
+	# его же спрашивает лента, прежде чем объявить «Цель N/6» (Game.signal_leads).
+	if not Game.relay_active and _set_voyage_card(Game.voyage_card_always()):
 		return
 	if Game.signal_sent and not Game.relay_active:
 		_compute_after_signal()
@@ -3399,7 +3399,8 @@ func plate_shown() -> String:
 ##   1. контекстная подсказка действия (_touch_hint);
 ##   2. вводная строка — по одной, первые INTRO_TIME секунд (раньше туториала);
 ##   3. шаг обучения (tutorial_text), одна строка;
-##   4. короткая подсказка этапа цели (_touch_stage_help).
+##   4. короткая подсказка этапа сигнала (_touch_stage_help) — пока карточку не ведёт котолёт:
+##      у него своя строка (tracker_detail), и она важнее вводных и обучения.
 ## Копание и стройка плашку не прячут: подсказка нужна и во время действия.
 func _plate_text() -> String:
 	# Строка налёта жива, только пока фаза не пустая. Иначе чужой сценарий
@@ -3463,12 +3464,22 @@ func _refit_src(plate: String, fitted: String) -> String:
 
 
 ## Строка плашки, которая влезает в max_w без «…». Сначала как есть. Если не
-## влезла — хвост с глаголом, иначе короткая подсказка этапа. Фрагмент без
+## влезла — хвост с глаголом, иначе короткая подсказка цели. Фрагмент без
 ## действия («Руда в камне») не возвращаем и плашку не прячем.
 func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 	var line: String = text.strip_edges()
 	if line == "":
 		return ""
+	# Строка шага котолёта собрана из частей через « · », главное — первым: «заправка 35% —
+	# пауза! · крепость 150 — Хрустальная цитадель». Не влезла — отбрасываем части справа.
+	if _voyage_plate(line) and max_w > 8.0 and _tw(line, fs) > max_w + 0.5:
+		var head: String = line
+		var cut: int = head.rfind(" · ")
+		while cut > 0:
+			head = head.substr(0, cut)
+			if _tw(head, fs) <= max_w + 0.5:
+				return head
+			cut = head.rfind(" · ")
 	# «Забрать: Копилка · [E] — положить рыбки: 19 из 30»: имя постройки игрок видит и так
 	# (рамка у клетки), поэтому им жертвуем первым — «Забрать · [E] — положить рыбки…». Не
 	# влезло и так — остаётся «Забрать: Копилка», как раньше.
@@ -3497,7 +3508,7 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 		var tail: String = line.substr(cut + sep.length()).strip_edges()
 		if _touch_has_action(tail) and _tw(tail, fs) <= max_w + 0.5:
 			return tail
-	var stage: String = _touch_stage_help()
+	var stage: String = _touch_goal_help()
 	if stage != "" and stage != line and _tw(stage, fs) <= max_w + 0.5:
 		return stage
 	var parts: PackedStringArray = line.split(" ", false)
@@ -3511,9 +3522,6 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 	return line
 
 
-## Короткая подсказка этапа, когда нет ни действия, ни ввода, ни шага обучения.
-## Свободная игра — этапы 1–6; глава — подсказка этапа, иначе та же формула.
-## Тексты сверены с _compute_tracker / Game.OBJECTIVE_TITLES, не с догадкой.
 ## Есть ли в строке действие, а не только описание предмета.
 func _touch_has_action(text: String) -> bool:
 	var low: String = text.to_lower()
@@ -3523,6 +3531,31 @@ func _touch_has_action(text: String) -> bool:
 	return false
 
 
+## Котолёт ведёт карточку, и она на экране (не съёмка без карточки и не мастерская).
+func _voyage_leads() -> bool:
+	return _voyage_card_active and not _cards_off() and card_text != ""
+
+
+## Плашка сейчас — строка шага котолёта (tracker_detail под его карточкой) или её начало,
+## уже сокращённое по частям: щель под плашку меряют до трёх раз, каждый раз уже.
+func _voyage_plate(line: String) -> bool:
+	if not _voyage_leads():
+		return false
+	var detail: String = tracker_detail.strip_edges()
+	return line == detail or detail.begins_with(line + " · ")
+
+
+## Короткая подсказка цели, когда своя строка в плашку не влезла. Пока карточку ведёт котолёт,
+## это его шаг — те же слова, что на карточке. Подсказка этапа сигнала под карточкой котолёта
+## звала к другому делу: «Держи [E] у ядра» под «Защищай котолёт!» запускало сигнал — второе
+## удержание посреди последней ночи (#781).
+func _touch_goal_help() -> String:
+	return card_text if _voyage_leads() else _touch_stage_help()
+
+
+## Короткая подсказка этапа сигнала, когда нет ни действия, ни ввода, ни шага обучения.
+## Свободная игра — этапы 1–6; глава — подсказка этапа, иначе та же формула.
+## Тексты сверены с _compute_tracker / Game.OBJECTIVE_TITLES, не с догадкой.
 func _touch_stage_help() -> String:
 	if Game.in_mission() and Game.mission != null:
 		var mh: String = _mission_help()
