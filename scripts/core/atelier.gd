@@ -13,6 +13,11 @@ extends RefCounted
 ## подарок: ателье начинается с рисунка, а не с цены. Рисунок и катушки живут в профиле, как
 ## окрас: из мира в мир.
 ##
+## По сети (этап А2): рисунок уходит хосту в приветствии той же записью, что лежит в
+## профиле, хост раздаёт его всем в списке игроков. Хозяин игры может рисунки выключить
+## (флаг --patterns=off или настройка «Рисунки других котиков» на его устройстве): тогда их
+## не видит никто. Та же настройка у игрока прячет чужие рисунки только на его экране.
+##
 ## Avatar грузят и меню, и тесты в режиме --script — без автозагрузок. Этот класс к
 ## автозагрузкам не обращается.
 
@@ -40,9 +45,28 @@ const PALETTE: Array[Color] = [
 ]
 const PALETTE_NAMES: Array[String] = ["ластик", "белый", "чёрный", "серый", "красный", "оранжевый", "жёлтый",
 		"салатовый", "зелёный", "бирюзовый", "голубой", "синий", "фиолетовый", "розовый", "коричневый", "персиковый"]
+## Схемы для вышивки: готовые рисунки-подсказки. Схема сама ничего не вышивает — на
+## холсте редактора она лежит канвой: в клетке бледная точка того цвета, каким её вышить.
+## Ряды сверху вниз, знак на клетку: точка — пусто, иначе цифра палитры (как в записи).
+const GUIDES: Array = [
+	{"name": "сердечко", "rows": [".44..44.", "41444444", "44444444", ".444444.", "..4444..", "...44...", "........"]},
+	{"name": "звезда", "rows": ["...66...", "...66...", "66666666", ".666666.", "..6666..", ".66..66.", "66....66"]},
+	{"name": "цветок", "rows": ["..dddd..", ".dd66dd.", ".dd66dd.", "..dddd..", "...88...", "..7887..", "...88..."]},
+	{"name": "рыбка", "rows": ["........", ".aaaa..a", "aa2aaaaa", "aaaaaaaa", ".aaaa..a", "........", "........"]},
+	{"name": "лапка", "rows": ["..d..d..", "d.d..d.d", "d......d", "..dddd..", ".dddddd.", ".dddddd.", "..dddd.."]},
+	{"name": "радуга", "rows": ["..4444..", ".455554.", "45666654", "456..654", "45....54", "........", "........"]},
+	{"name": "молния", "rows": ["....666.", "...666..", "..666...", ".666666.", "...666..", "..666...", ".666...."]},
+	{"name": "котик", "rows": ["5......5", "55....55", "55555555", "52555525", "555dd555", ".555555.", "..5555.."]},
+	{"name": "улыбка", "rows": [".666666.", "66266266", "66666666", "66666666", "64666646", "66444466", ".666666."]},
+]
 ## Раздел профиля.
 const SECTION: String = "atelier"
 const HEX: String = "0123456789abcdef"
+## Байт на рисунок в списке игроков: по две клетки на байт.
+const WIRE_BYTES: int = CELLS / 2
+## Слова флага сервера --patterns= и настройки устройства.
+const FLAG: String = "--patterns="
+const NOTE_OFF: String = "В этой игре рисунки на котиках выключены"
 
 
 # ------------------------------------------------------------------ РИСУНОК
@@ -74,6 +98,70 @@ static func decode(s: String) -> PackedByteArray:
 		if v < 0:
 			return blank()
 		out[i] = v
+	return out
+
+
+## Сколько схем для вышивки.
+static func guide_count() -> int:
+	return GUIDES.size()
+
+
+## Имя схемы k ("" — такой нет).
+static func guide_name(k: int) -> String:
+	return String(GUIDES[k]["name"]) if k >= 0 and k < GUIDES.size() else ""
+
+
+## Клетки схемы k: тот же холст, что у рисунка. Нет такой схемы — пустой холст.
+static func guide_cells(k: int) -> PackedByteArray:
+	var out: PackedByteArray = blank()
+	if k < 0 or k >= GUIDES.size():
+		return out
+	var rows: Array = GUIDES[k]["rows"]
+	for y in mini(rows.size(), H):
+		var row: String = String(rows[y])
+		for x in mini(row.length(), W):
+			var v: int = HEX.find(row[x])
+			if v > 0:
+				out[y * W + x] = v
+	return out
+
+
+## Сколько клеток схемы guide ещё не вышито её цветом (0 — схема готова).
+static func guide_left(cells: PackedByteArray, guide: PackedByteArray) -> int:
+	if cells.size() != CELLS or guide.size() != CELLS:
+		return 0
+	var n: int = 0
+	for i in CELLS:
+		if int(guide[i]) != 0 and int(cells[i]) != int(guide[i]):
+			n += 1
+	return n
+
+
+## Чужая запись рисунка (из сети, из флага) — в свою: что не рисунок, то пустая строка.
+static func clean(s: String) -> String:
+	return encode(decode(s))
+
+
+## Рисунок для списка игроков: WIRE_BYTES байт, по две клетки на байт. Пустой холст —
+## пустой массив.
+static func pack(cells: PackedByteArray) -> PackedByteArray:
+	var out: PackedByteArray = PackedByteArray()
+	if cells.size() != CELLS or used(cells) == 0:
+		return out
+	out.resize(WIRE_BYTES)
+	for i in WIRE_BYTES:
+		out[i] = ((int(cells[i * 2]) & 15) << 4) | (int(cells[i * 2 + 1]) & 15)
+	return out
+
+
+## Рисунок из списка игроков. Чужая длина — пустой холст.
+static func unpack(b: PackedByteArray) -> PackedByteArray:
+	var out: PackedByteArray = blank()
+	if b.size() != WIRE_BYTES:
+		return out
+	for i in WIRE_BYTES:
+		out[i * 2] = (int(b[i]) >> 4) & 15
+		out[i * 2 + 1] = int(b[i]) & 15
 	return out
 
 
@@ -153,6 +241,37 @@ static func write(cells: PackedByteArray, path: String = "") -> void:
 	Profile.fetch(cfg, _path(path))
 	cfg.set_value(SECTION, "chest", encode(cells))
 	Profile.store(cfg, _path(path))
+
+
+## «Рисунки других котиков» — настройка устройства, раздел [access] patterns. Для
+## взрослого: показывать ли на этом экране то, что вышили другие игроки. Поля нет —
+## показывать. Для игры, созданной с этого устройства, — ещё и режим всей игры.
+static func read_show(path: String = "") -> bool:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return true
+	var v: Variant = cfg.get_value("access", "patterns", true)
+	return bool(v) if v is bool else true
+
+
+static func write_show(on: bool, path: String = "") -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	cfg.set_value("access", "patterns", on)
+	Profile.store(cfg, _path(path))
+
+
+## Раздаёт ли рисунки игра, которую поднимает этот процесс: флаг --patterns=off|on важнее
+## всего; без него — настройка хозяина (серверу без флага — раздаёт).
+static func host_allows(args: PackedStringArray, own_setting: bool) -> bool:
+	for a in args:
+		if a.begins_with(FLAG):
+			var word: String = a.substr(FLAG.length()).strip_edges().to_lower()
+			if word == "off":
+				return false
+			if word == "on":
+				return true
+	return own_setting
 
 
 ## Сколько катушек куплено за рыбки (подарок не в счёт).

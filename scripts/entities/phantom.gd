@@ -2170,6 +2170,20 @@ func _net_reveal() -> void:
 	NetTeam.doppel_revealed(self)
 
 
+## Рисунок из ателье на маске — тот же, что у товарища, чей облик взят: иначе двойника
+## выдавала бы пустая грудка. У хоста маска — сам герой; у клиента его ищут по нику (ники
+## в игре разные). Что зритель видит на товарище, то и на двойнике: скрытый рисунок скрыт.
+func _mask_stitch() -> Array:
+	var who: Node = _net_mask if is_instance_valid(_net_mask) else null
+	if who == null:
+		for h in Game.players:
+			if is_instance_valid(h) and String(h.get("nick")) == nick:
+				who = h
+				break
+	var runs = who.get("_chest_runs") if who != null else null
+	return runs if runs is Array else []
+
+
 ## Раскладка маски: вид товарища, поза — по движению двойника (лицом по facing).
 ## Фаза шага — по координате, как Player.walk_anim (|vel.x|·dt·0.08 за кадр).
 func _mask_layout() -> Dictionary:
@@ -2552,7 +2566,7 @@ func _draw_doppel() -> void:
 		draw_rect(Rect2(r.position + Vector2(1.0, 0.0), r.size), SPLIT_CYAN)
 	Avatar.draw(self, lay, lk, {"breath": t, "impostor": true, "outfit": BiomeStyle.outfit(World.biome),
 			"lit": sin(t * rate) > 0.1, "tint": STUN_TINT, "tint_k": 0.55 if stun > 0.0 else 0.0, "shadow": false,
-			"stitch": lay.get("stitch", [])})
+			"stitch": _mask_stitch() if masked else lay.get("stitch", [])})
 	if NetTeam.lamp_state(self) == NetTeam.Lamp.RED:   # СЕТЬ (MP-J): на перекличке — красный
 		Avatar.draw_rollcall(self, lay, false)
 	_face(false)

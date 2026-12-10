@@ -78,6 +78,7 @@ var creative: bool = false:
 		var was: bool = creative
 		creative = v
 		WorldPack.peaceful = v
+		Skills.frozen = v   # в мастерской навыки не учат: рыбки и навыки профиля она не трогает
 		# Рюкзак мастерской открыт целиком (Player.apply_skills): режим сменила загрузка —
 		# перечитать его у своего героя.
 		if was != v and player != null and is_instance_valid(player) and player.has_method("apply_skills"):

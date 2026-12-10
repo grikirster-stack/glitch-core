@@ -111,9 +111,12 @@ jobs:
       # Автотест анимаций отдельным запуском: он умеет работать и сам по себе
       # (--script), без флага --test. Шаг ловит, что отдельная точка входа
       # не разъехалась с общим прогоном.
+      # Отдельные инструменты идут через tools/ci_tool.py: шаг красный и тогда, когда
+      # инструмент не собрался или в ходе прогона была ошибка скрипта. Сам инструмент
+      # этого не видит — проверки ниже ошибки просто не считаются, а итог зелёный.
       - name: Автотест анимаций (отдельный запуск)
         timeout-minutes: 5
-        run: godot --headless --path . --script res://tools/anim_test.gd -- --seed=31337
+        run: python3 -B tools/ci_tool.py res://tools/anim_test.gd -- --seed=31337
 
       # Индекс питания снят вместе с ТЭЦ (#170).
 
@@ -121,24 +124,24 @@ jobs:
       # что и секция «== Лор ==» общего прогона, и ловит расхождение точек входа.
       - name: Автотест лора (отдельный запуск)
         timeout-minutes: 5
-        run: godot --headless --path . --script res://tools/lore_test.gd
+        run: python3 -B tools/ci_tool.py res://tools/lore_test.gd
 
       # Процедурный звук (issue #36) — отдельным запуском: новые звуки, петли, голоса.
       - name: Автотест звука (отдельный запуск)
         timeout-minutes: 5
-        run: godot --headless --path . --script res://tools/sfx_test.gd
+        run: python3 -B tools/ci_tool.py res://tools/sfx_test.gd
 
       # Сохранение (issue #37) — отдельным запуском: «сохранил → загрузил → мир
       # побайтно равен» на трёх сидах CI в одном процессе.
       - name: Автотест сохранения (отдельный запуск)
         timeout-minutes: 5
-        run: godot --headless --path . --script res://tools/save_test.gd
+        run: python3 -B tools/ci_tool.py res://tools/save_test.gd
 
       # Сеть (ADR-002, issue #86), уровень 1: кодек, таблица рукопожатия, петля «хост +
       # 3 клиента» в одном процессе, хэш схемы протокола. ENet слушает только 127.0.0.1.
       - name: Автотест сети (отдельный запуск)
         timeout-minutes: 5
-        run: godot --headless --path . --script res://tools/net_test.gd
+        run: python3 -B tools/ci_tool.py res://tools/net_test.gd
 
       # Метрики баланса (docs/economy.md § 7–8): первая награда, честные награды,
       # лестница заданий, рыбки (первая покупка, самая дорогая цель, стоки), рост груза

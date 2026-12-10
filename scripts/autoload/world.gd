@@ -477,9 +477,11 @@ func generate(p_seed: int) -> void:
 	if biome == "snow" and not WorldPack.active():
 		_place_ski_resort()
 	# --- 10a'''. Свой мир сервера: свои блоки в породе и на поверхности, постройки.
+	keeper_cell = Vector2i(-1, -1)   # хранитель есть только у мира с уставом
 	if WorldPack.active():
 		_place_pack_blocks()
 		_place_pack_structures()
+		_place_keeper()
 	# --- 10a''''. Дорога в спрятанный Мурград: лианы на остров и колодец в пещеру — по
 	# готовой земле (озёра и постройки мира уже стоят), до растений и лиан.
 	_place_village_way()
@@ -1688,6 +1690,8 @@ func _rebuild_graves() -> void:
 
 ## Поставленные постройки файла мира: [{name, rect: Rect2i, ok}] (сводка, сценарии).
 var pack_structures: Array = []
+## Клетка поста хранителя мира ((−1, −1) — хранителя нет): её ищут сценарии и сводка.
+var keeper_cell: Vector2i = Vector2i(-1, -1)
 
 
 ## Свои блоки файла в породе и на поверхности: gen.where — surface (на траве, как кочки),
@@ -1812,6 +1816,87 @@ func _place_pack_structures() -> void:
 				for e in s["chest"]:
 					chest.receive_item(int(e[0]), int(e[1]))
 		rec["ok"] = true
+
+
+## Хранитель мира (устав — раздел keeper файла, docs/adr/0009-living-universe.md): его пост
+## и сундук рядом. Пост — машина KeeperPost: она и ведёт котика-хранителя. Устава нет —
+## ничего не ставится. Место: keeper.at — точная клетка (для миров, которые живут в
+## сохранении), keeper.x — колонка от центра мира, иначе — у первой его постройки.
+func _place_keeper() -> void:
+	keeper_cell = Vector2i(-1, -1)
+	var k: Dictionary = WorldPack.keeper()
+	if k.is_empty():
+		return
+	var post: Vector2i = _keeper_spot(k)
+	if post.x < 0 or not MachineBase.place_machine("KeeperPost", post):
+		return
+	keeper_cell = post
+	var box: Vector2i = post + Vector2i(1, 0)
+	if MachineBase.place_machine("Chest", box):
+		var chest: Chest = machines[box]
+		chest.permanent = true
+		for e in k.get("stock", []):
+			Inventory.stack_into(chest.slots, int(e[0]), int(e[1]))
+
+
+## Мир пришёл из сохранения, в котором хранителя ещё не было (устав дописали в файл мира
+## позже), — поставить пост сейчас. Пост на месте — ничего не делает. Зовёт хост после
+## загрузки. true — пост в мире есть.
+func ensure_keeper() -> bool:
+	if WorldPack.keeper().is_empty():
+		return false
+	for c in machines:
+		if machines[c] is KeeperPost:
+			keeper_cell = c
+			return true
+	_place_keeper()
+	return keeper_cell.x >= 0
+
+
+## Где встать посту хранителя: две свободные клетки рядом на одном полу (пост и сундук).
+## Ищет по тайлам мира, а не по рельефу генерации: мир из сохранения давно перестроен.
+func _keeper_spot(k: Dictionary) -> Vector2i:
+	var at = k.get("at")
+	var want: int = W / 2 + 26
+	var row: int = -1
+	if at is Array and at.size() == 2:
+		want = int(at[0])
+		row = int(at[1])
+	elif k.get("x") != null:
+		want = W / 2 + int(k["x"])
+	else:
+		var keeps: Array = k.get("keeps", [])
+		for s in pack_structures:
+			if bool(s["ok"]) and (keeps.is_empty() or keeps.has(String(s["name"]))):
+				want = (s["rect"] as Rect2i).position.x - 4
+				break
+	var keep: Array = _pack_keepout() if row < 0 else []
+	for d in 80:
+		for x in [want - d, want + d]:
+			if x < 4 or x + 1 > W - 4 or (row < 0 and not _pack_free(keep, x - 1, 4)):
+				continue
+			var y: int = row if row >= 0 else _keeper_floor(x)
+			if y < 3 or y > H - 4:
+				continue
+			var post: Vector2i = Vector2i(x, y)
+			var box: Vector2i = Vector2i(x + 1, y)
+			if get_tile_v(post) == IDs.T.AIR and get_tile_v(box) == IDs.T.AIR and not machines.has(post) \
+					and not machines.has(box) and DB.tile_solid(get_tile(x, y + 1)) and DB.tile_solid(get_tile(x + 1, y + 1)):
+				return post
+	return Vector2i(-1, -1)
+
+
+## Клетка над верхним твёрдым блоком колонки x (−1 — колонка пустая).
+func _keeper_floor(x: int) -> int:
+	for y in range(3, H - 3):
+		if DB.tile_solid(get_tile(x, y)):
+			return y - 1
+	return -1
+
+
+## Пост хранителя этого мира (null — хранителя нет).
+func keeper_post() -> KeeperPost:
+	return machines.get(keeper_cell) as KeeperPost
 
 
 func _pack_free(keep: Array, x0: int, wdt: int) -> bool:

@@ -974,6 +974,8 @@ class Runner extends Node:
 		var atelier: GDScript = load("res://scripts/core/atelier.gd")
 		var path: String = TestEnv.file(TMP_PROFILE)
 		DirAccess.remove_absolute(path)
+		# Меню кладёт профиль с рисунком в Net.local_profile: после секции возвращаем прежний.
+		var net_profile0: Dictionary = get_tree().root.get_node("Net").local_profile.duplicate()
 		var menu = load(MENU_SCENE).instantiate()
 		menu.set("profile_path", path)
 		menu.set("compact", 0)
@@ -1097,6 +1099,68 @@ class Runner extends Node:
 				asked and atelier.used(ed.cells) == 0 and menu.atelier_threads_label.text == "Нитки: свободно 24 из 24"
 				and Profile.read_fish(path) == 5 and atelier.used(atelier.read(path)) == 0
 				and (menu.preview.chest as Array).is_empty(), menu.atelier_threads_label.text)
+		# Схема для вышивки: канва из точек, вышиваешь — точки пропадают.
+		var gb: Button = menu.atelier_guide_button
+		var wide_before: float = page.get_combined_minimum_size().x
+		# Ширина страницы не зависит от подписи кнопки катушки: дешёвая, дорогая, серая.
+		var widths: Array = []
+		for words in ["Катушка: +8 ниток за 35 рыбок", "Катушка — 10 рыбок (есть 0)", "Катушка — 35 рыбок (есть 34)"]:
+			menu.atelier_buy_button.text = words
+			widths.append(page.get_combined_minimum_size().x)
+		menu.refresh_atelier()
+		_ok("страница ателье одной ширины при любой подписи катушки", widths.min() == widths.max()
+				and is_equal_approx(float(widths[0]), wide_before), str(widths))
+		var tool: Rect2 = Rect2(gb.position, gb.size)
+		_ok("«Вышить по схеме» — под палитрой, у нижнего края холста: подписи не закрывает, страница не выросла",
+				gb.text == "Вышить по схеме" and gb.get_parent() == ed and (ed.guide as PackedByteArray).is_empty()
+				and tool.end.y <= ed.custom_minimum_size.y + 0.5 and tool.position.x >= ed.swatch_rect(0).position.x - 0.5
+				and tool.end.x <= ed.custom_minimum_size.x + 0.5
+				and tool.position.y >= ed._hint_label.position.y + ed._hint_label.size.y
+				and page.get_combined_minimum_size().y <= 700.0,
+				"кнопка %s, страница %.0f px" % [str(tool), page.get_combined_minimum_size().y])
+		gb.pressed.emit()
+		var heart: PackedByteArray = atelier.guide_cells(0)
+		_ok("нажали — «Схема: сердечко»: на холсте канва, сказано, сколько осталось; ниток и рыбок не взяла",
+				gb.text == "Схема: сердечко" and ed.guide == heart and atelier.used(heart) == 32
+				and menu.atelier_note_label.text == "Вышивай по точкам: осталось 32."
+				and atelier.used(ed.cells) == 0 and Profile.read_fish(path) == 5
+				and is_equal_approx(page.get_combined_minimum_size().x, wide_before), menu.atelier_note_label.text)
+		ed.press(ed.swatch_rect(4).get_center())
+		ed.press(ed.cell_rect(1).get_center())
+		ed.release()
+		ed.press(ed.swatch_rect(6).get_center())
+		ed.press(ed.cell_rect(2).get_center())
+		ed.release()
+		_ok("вышил клетку цветом точки — осталось на одну меньше; другим цветом — точка осталась",
+				menu.atelier_note_label.text == "Вышивай по точкам: осталось 31." and int(ed.cells[2]) == 6
+				and atelier.guide_left(ed.cells, ed.guide) == 31, menu.atelier_note_label.text)
+		# Вся схема по ниткам: двадцать четыре нитки есть, на тридцать две клетки не хватит.
+		for i in int(atelier.CELLS):
+			if int(heart[i]) != 0:
+				ed.paint_cell(i, int(heart[i]))
+		var short: int = atelier.guide_left(ed.cells, ed.guide)
+		_ok("на схему не хватило ниток: вышито на все двадцать четыре, про катушку сказано",
+				atelier.used(ed.cells) == 24 and short == 8 and menu.atelier_note_label.text.contains("катушка"),
+				"осталось %d; %s" % [short, menu.atelier_note_label.text])
+		Profile.add_fish(20, path)
+		menu.refresh_atelier()
+		menu.atelier_buy_button.pressed.emit()
+		for i in int(atelier.CELLS):
+			if int(heart[i]) != 0:
+				ed.paint_cell(i, int(heart[i]))
+		ed.commit()
+		_ok("докупил катушку и довышил: «Схема «сердечко» вышита!»", atelier.guide_left(ed.cells, ed.guide) == 0
+				and menu.atelier_note_label.text == "Схема «сердечко» вышита!" and atelier.read(path) == heart,
+				menu.atelier_note_label.text)
+		var seen: Array = []
+		for k in int(atelier.guide_count()):
+			gb.pressed.emit()
+			seen.append(gb.text)
+		_ok("схемы листаются по кругу и возвращаются к «Вышить по схеме»: %d схем" % int(atelier.guide_count()),
+				seen.size() == int(atelier.guide_count()) and seen[-1] == "Вышить по схеме" and seen[0] == "Схема: звезда"
+				and (ed.guide as PackedByteArray).is_empty() and atelier.read(path) == heart, str(seen))
+		menu.atelier_clear_button.pressed.emit()
+		menu.atelier_clear_button.pressed.emit()
 		# «Готово»: рисунок в профиле, меню — на главном экране.
 		ed.press(ed.swatch_rect(6).get_center())
 		ed.press(ed.cell_rect(27).get_center())
@@ -1105,8 +1169,34 @@ class Runner extends Node:
 			if (b as Button).text == "Готово":
 				(b as Button).pressed.emit()
 		_ok("«Готово» — главный экран; рисунок записан, прочие поля профиля целы", menu.current_screen == "main"
-				and int(atelier.read(path)[27]) == 6 and Profile.read_fish(path) == 5 and atelier.spools(path) == 2
+				and int(atelier.read(path)[27]) == 6 and Profile.read_fish(path) == 5 and atelier.spools(path) == 3
 				and Profile.load_or_create(path).nick == menu.profile.nick)
+		# Сеть (этап А2): рисунок едет в приветствии вместе с ником и видом.
+		var net: Node = get_tree().root.get_node("Net")
+		var sent: String = String(net.local_profile.get("chest", "?"))
+		_ok("рисунок — в профиле для сети: та же запись, что в файле", sent == atelier.encode(atelier.read(path))
+				and sent.length() == int(atelier.CELLS) and int(net.local_profile.get("look", -1)) == int(menu.profile.look), sent)
+		# «Рисунки других котиков» — на экране «Вместе по сети»: настройка устройства.
+		menu.show_screen("together")
+		var pb: Button = menu.patterns_button
+		var tall_net: float = (menu.screens["together"] as Control).get_combined_minimum_size().y
+		_ok("«Вместе по сети»: кнопка «Рисунки других котиков: видны», страница помещается в 720",
+				pb != null and pb.is_visible_in_tree() and pb.text == "Рисунки других котиков: видны"
+				and atelier.read_show(path) and tall_net <= 700.0, "%s, %.0f px" % [pb.text if pb != null else "нет", tall_net])
+		pb.pressed.emit()
+		var mine: Array = menu._lobby_stitch({"peer": net.my_id(), "chest": sent})
+		var theirs: Array = menu._lobby_stitch({"peer": net.my_id() + 7, "chest": sent})
+		_ok("нажали — «скрыты»: в профиле записано, чужой котик в лобби без рисунка, свой — в рисунке",
+				pb.text == "Рисунки других котиков: скрыты" and not atelier.read_show(path) and not menu.show_patterns
+				and theirs.is_empty() and not mine.is_empty() and Profile.read_fish(path) == 5, pb.text)
+		_ok("игра, созданная с этого устройства, рисунки тогда не раздаёт; флаг --patterns=on важнее",
+				not atelier.host_allows(PackedStringArray(), atelier.read_show(path))
+				and atelier.host_allows(PackedStringArray(["--patterns=on"]), atelier.read_show(path)))
+		pb.pressed.emit()
+		_ok("ещё раз — снова «видны»: чужой котик в лобби в своём рисунке", pb.text == "Рисунки других котиков: видны"
+				and atelier.read_show(path) and menu._lobby_stitch({"peer": net.my_id() + 7, "chest": sent}) == mine
+				and menu._lobby_stitch({"peer": net.my_id() + 7, "chest": "мусор"}).is_empty())
+		menu.show_screen("main")
 		menu.queue_free()
 		# Телефон: кнопка «Свой рисунок» — на экране «Твой герой», «Готово» возвращает туда.
 		var phone = load(MENU_SCENE).instantiate()
@@ -1123,6 +1213,7 @@ class Runner extends Node:
 				on_hero and opened and phone.current_screen == "hero" and float(phone.menu_scale) >= 0.6,
 				"масштаб %.2f" % float(phone.menu_scale))
 		phone.queue_free()
+		get_tree().root.get_node("Net").local_profile = net_profile0
 		DirAccess.remove_absolute(path)
 
 	# --- «Мастерская» (ADR-011): экран с тремя слотами режима «креатив». Слоты — названные
@@ -2083,6 +2174,22 @@ func _shot_step() -> bool:
 				Profile.store(cfg, TestEnv.file(TMP_PROFILE))
 				atelier.write(heart, TestEnv.file(TMP_PROFILE))
 				_menu.show_atelier()
+			elif _shot_screen == "atelier_guide":
+				# Ателье со схемой для вышивки: «котик» вышит наполовину, дальше — точки канвы.
+				var atelier2: GDScript = load("res://scripts/core/atelier.gd")
+				var cat: PackedByteArray = atelier2.guide_cells(7)
+				for i in range(4 * 8, 7 * 8):
+					cat[i] = 0
+				var cfg2: ConfigFile = ConfigFile.new()
+				Profile.fetch(cfg2, TestEnv.file(TMP_PROFILE))
+				cfg2.set_value("atelier", "spools", 2)
+				cfg2.set_value("wallet", "fish", 12)
+				Profile.store(cfg2, TestEnv.file(TMP_PROFILE))
+				atelier2.write(cat, TestEnv.file(TMP_PROFILE))
+				_menu.show_atelier()
+				_menu.atelier_guide = 6
+				_menu.atelier_next_guide()
+				_menu.atelier_editor.select(5)
 			elif _shot_screen != "" and _menu.screens.has(_shot_screen):
 				_menu.show_screen(_shot_screen)
 			_frames = 0

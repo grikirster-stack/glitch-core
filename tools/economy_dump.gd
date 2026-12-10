@@ -159,13 +159,36 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# Кирка-коготь (docs/cats.md): во сколько раз быстрее копка по ступеням ([предмет,
 			# множитель]), навык «Острые коготки» на последнем уровне и твёрдость камня.
 			"picks": {"k": _picks(ik), "skill_max": Skills.dig_k({Skills.DIG: Skills.MAX_LEVEL}),
-				"stone": DB.tile_hard(IDs.T.STONE)}}
+				"stone": DB.tile_hard(IDs.T.STONE)},
+			# Ателье (docs/adr/0010-atelier.md): клеток на холсте, ниток в катушке и в подарок,
+			# цены катушек по порядку (пока ниток меньше, чем клеток) и схемы — сколько ниток
+			# просит каждая.
+			"atelier": {"cells": Atelier.CELLS, "spool": Atelier.SPOOL, "gift": Atelier.GIFT,
+				"prices": _spool_prices(), "guides": _guide_threads()}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "  "))
 	f.close()
 	print("ECONOMY_DUMP %s" % out_path)
+
+
+## Цены катушек ателье по порядку покупки: до тех пор, пока ниток не хватит на весь холст.
+static func _spool_prices() -> Array:
+	var out: Array = []
+	var n: int = 0
+	while Atelier.threads_for(n) < Atelier.CELLS and n < 64:
+		out.append(Atelier.price_for(n))
+		n += 1
+	return out
+
+
+## Схемы для вышивки: [имя, ниток].
+static func _guide_threads() -> Array:
+	var out: Array = []
+	for k in Atelier.guide_count():
+		out.append([Atelier.guide_name(k), Atelier.used(Atelier.guide_cells(k))])
+	return out
 
 
 static func _keyed(d: Dictionary, ik: Array) -> Dictionary:

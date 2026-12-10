@@ -101,6 +101,16 @@ const MP_REGISTRY: Dictionary = {
 		"desc": "прокси валится с ног — у владельца сон и стоп, у товарища марионетка спит; встал у всех; E у лежанки — сон на ней, владелец лёг сам, прыжок будит"},
 	"mp_skills": {"file": "mp_skills.gd", "title": "сеть: навыки котика", "clients": 1, "timeout_ms": 60000,
 		"desc": "клиент учит навыки в паузе — у себя сразу, хосту уровни командой InvOp.SKILLS: прокси перезаряжает Q (и копает, и держит урон) с навыками"},
+	# --- Хранитель мира (ADR-009, этап К1) ---
+	"mp_keeper": {"file": "mp_keeper.gd", "title": "сеть: хранитель мира", "clients": 1, "timeout_ms": 150000,
+		"desc": "хост применяет мир с уставом; у клиента пост хранителя и сундук там же; хост выбивает бревно — у клиента хранитель идёт к поломке с бревном и той же фразой, бревно встаёт у обоих, хранитель возвращается; E клиента у поста — ответ хоста лично ему; потом обычный мир"},
+	# --- Ателье по сети (ADR-010, этап А2) ---
+	"mp_atelier": {"file": "mp_atelier.gd", "title": "сеть: рисунки из ателье", "clients": 2, "timeout_ms": 90000,
+		"chest": "bbbbbbbb000000007777777700000000bbbbbbbb0000000077777777",
+		"desc": "хост и два клиента, у каждого свой рисунок: в списке игроков, на прокси и на марионетках он тот же, что вышил хозяин; свой рисунок — на своём герое; «Рисунки других котиков: скрыты» прячет чужие только на этом экране; двойник в маске товарища носит его рисунок"},
+	"mp_atelier_off": {"file": "mp_atelier.gd", "title": "сеть: рисунки выключены хозяином игры", "clients": 1,
+		"timeout_ms": 60000, "patterns": false, "chest": "bbbbbbbb000000007777777700000000bbbbbbbb0000000077777777",
+		"desc": "игра с рисунками «выключены»: клиент узнаёт это из приветствия, в списке игроков рисунков нет, прокси, марионетки и свои герои — без рисунков, клиенту сказано об этом словами"},
 	"mp_fireworks": {"file": "mp_fireworks.gd", "title": "сеть: фейерверки", "clients": 2, "timeout_ms": 90000,
 		"desc": "клиент на элитрах жмёт F — рывок у себя, ракету тратит прокси, марионетка со следом; клиент без элитр — салют у всех"},
 	"mp_actions": {"file": "mp_actions.gd", "title": "сеть: действия клиента", "clients": 2,
@@ -282,6 +292,10 @@ func _host_one(name: String) -> void:
 	# Режим чата игры (docs/chat.md): как у игры, которую никто не настраивал, — только
 	# фразы; сценарий чата просит свой ("chat" в реестре).
 	Net.chat_mode = int(reg.get("chat", ChatRules.Mode.PHRASES))
+	# Рисунки из ателье (docs/adr/0010-atelier.md): игра их раздаёт, пока сценарий не
+	# попросил иное ("patterns" в реестре); рисунок самого хоста — "chest" в реестре.
+	Net.patterns = bool(reg.get("patterns", true))
+	Net.local_profile["chest"] = String(reg.get("chest", ""))
 	if not _open_server(name):
 		Net.dedicated = false
 		ok("сервер поднят на %s" % LOOPBACK, false, Net.last_error)
@@ -315,6 +329,11 @@ func _host_one(name: String) -> void:
 				bool(c["summary"]) and int(c["code"]) == 0 and not bool(c["killed"]),
 				"код %d%s" % [int(c["code"]), ", убит по таймауту" if bool(c["killed"]) else ""])
 	Net.leave()
+	# Рисунок хоста и режим рисунков — только этого сценария: следующий начинает без них.
+	Net.patterns = true
+	Net.local_profile["chest"] = ""
+	if host_hero != null and is_instance_valid(host_hero):
+		host_hero.set_chest(PackedByteArray())
 	if FileAccess.file_exists(roster_share_path(port)):
 		DirAccess.remove_absolute(roster_share_path(port))
 	if Net.dedicated and host_hero != null and is_instance_valid(host_hero):

@@ -145,18 +145,20 @@ static func frame_payload(data: PackedByteArray) -> PackedByteArray:
 
 
 # ------------------------------------------------------------------ РУКОПОЖАТИЕ (auth)
-## hello: {proto, build, uid, nick, look, skills}; welcome: {ok, reason, seed, slot,
+## hello: {proto, build, uid, nick, look, skills, chest}; welcome: {ok, reason, seed, slot,
 ## session_name, nick}. Словари простых типов — var_to_bytes без объектов.
 
 const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid": TYPE_INT,
 		"nick": TYPE_STRING, "look": TYPE_INT,
-		"skills": TYPE_INT}   # навыки котика (Skills.pack, PROTO 43)
+		"skills": TYPE_INT,     # навыки котика (Skills.pack, PROTO 43)
+		"chest": TYPE_STRING}   # рисунок из ателье (Atelier.encode, "" — нет; PROTO 83)
 const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "seed": TYPE_INT,
 		"slot": TYPE_INT, "session_name": TYPE_STRING, "nick": TYPE_STRING,
 		"mission": TYPE_STRING,   # ADR-004: id главы кампании ("" — свободная игра)
 		"biome": TYPE_STRING,     # котолёт: биом мира хоста (PROTO 33)
 		"pack": TYPE_STRING,      # свой мир сервера: файл gzip+base64, "" — обычный (PROTO 38)
-		"chat": TYPE_INT}         # режим чата этой игры (ChatRules.Mode, PROTO 57)
+		"chat": TYPE_INT,         # режим чата этой игры (ChatRules.Mode, PROTO 57)
+		"patterns": TYPE_INT}     # рисунки из ателье в этой игре: 1 — раздаются, 0 — нет (PROTO 83)
 
 
 static func encode_hello(d: Dictionary) -> PackedByteArray:
@@ -204,8 +206,10 @@ static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELL
 
 
 # ------------------------------------------------------------------ СПИСОК ИГРОКОВ
-## u8 n + n × (u8 slot, u32 peer, s64 uid, u16 look, u8 len, ник UTF-8).
-## list — массив {slot, peer, uid, look, nick}.
+## u8 n + n × (u8 slot, u32 peer, s64 uid, u16 look, u8 len, ник UTF-8, u8 m, m байт рисунка).
+## list — массив {slot, peer, uid, look, nick, chest}. Рисунок из ателье (PROTO 83): в
+## списке — Atelier.pack, m = 0 (нет) или Atelier.WIRE_BYTES; в словаре — запись
+## Atelier.encode, как в профиле и в приветствии.
 
 static func encode_roster(list: Array) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
@@ -217,6 +221,10 @@ static func encode_roster(list: Array) -> PackedByteArray:
 		s.put_64(int(e.get("uid", 0)))
 		s.put_u16(int(e.get("look", 0)) & 0xFFFF)
 		_put_str8(s, String(e.get("nick", "")))
+		var stitch: PackedByteArray = Atelier.pack(Atelier.decode(String(e.get("chest", ""))))
+		s.put_u8(stitch.size())
+		if not stitch.is_empty():
+			s.put_data(stitch)
 	return s.data_array
 
 
@@ -228,7 +236,7 @@ static func decode_roster(b: PackedByteArray):
 	var n: int = s.get_u8()
 	var out: Array = []
 	for i in n:
-		if s.get_available_bytes() < 16:
+		if s.get_available_bytes() < 17:
 			return null
 		var e: Dictionary = {}
 		e["slot"] = s.get_u8()
@@ -239,6 +247,12 @@ static func decode_roster(b: PackedByteArray):
 		if nick == null:
 			return null
 		e["nick"] = nick
+		if s.get_available_bytes() < 1:
+			return null
+		var m: int = s.get_u8()
+		if (m != 0 and m != Atelier.WIRE_BYTES) or s.get_available_bytes() < m:
+			return null
+		e["chest"] = Atelier.encode(Atelier.unpack(s.get_data(m)[1])) if m > 0 else ""
 		out.append(e)
 	return out if s.get_available_bytes() == 0 else null
 
@@ -1037,12 +1051,15 @@ static func _get_str8(s: StreamPeerBuffer):
 static func schema_sample() -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
 	var parts: Array = [
-		encode_hello({"proto": 1, "build": "dev", "uid": 123456789012, "nick": "Аня", "look": 0x1234}),
+		encode_hello({"proto": 1, "build": "dev", "uid": 123456789012, "nick": "Аня", "look": 0x1234,
+				"chest": "04400440414444444444444404444440004444000004400000000000"}),
 		encode_welcome({"ok": true, "reason": "", "seed": 31337, "slot": 1,
 				"session_name": "Экспедиция", "nick": "Аня 2", "mission": "siege", "biome": "snow"}),
 		encode_rocket({"b": "snow", "rc": Vector2i(3, 4), "cd": 9.5}),
 		encode_travel(31337, "snow"),
-		encode_roster([{"slot": 0, "peer": 1, "uid": -5, "look": 7, "nick": "Хост"}]),
+		encode_roster([{"slot": 0, "peer": 1, "uid": -5, "look": 7, "nick": "Хост"},
+				{"slot": 1, "peer": 2, "uid": 0, "look": 0x0240, "nick": "Аня",
+				"chest": "04400440414444444444444404444440004444000004400000000000"}]),
 		encode_cells(PackedInt32Array([0, 115199]), PackedByteArray([3, 9])),
 		encode_machine_add({"kind": "belt", "cell": Vector2i(3, 4)}),
 		encode_u32(0x01020304),
