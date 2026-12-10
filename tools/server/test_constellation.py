@@ -1,0 +1,192 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import autoupdate
+import constellation
+
+KIT = Path(__file__).resolve().parent
+OURS = KIT / "constellation.toml"
+
+
+def write_config(folder, worlds, extra=""):
+    """Файл настроек во временной папке: всё лежит внутри неё."""
+    lines = [f'root = "{(folder / "opt").as_posix()}"', f'links = "{(folder / "links").as_posix()}"',
+             f'units = "{(folder / "units").as_posix()}"', "max = 40", 'bind = "127.0.0.1"', extra, ""]
+    for world in worlds:
+        lines.append("[[worlds]]")
+        for key, value in world.items():
+            lines.append(f"{key} = {value}" if isinstance(value, int) else f'{key} = "{value}"')
+        lines.append("")
+    path = folder / "config" / "constellation.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def two_worlds(folder):
+    return [
+        {"id": "home", "unit": "glitch-core.service", "name": "Мур-Глитч", "port": 24642,
+         "data": (folder / "data/home").as_posix(), "world": "res://worlds/murgrad.json", "public": "a.example.org:51164"},
+        {"id": "yard", "unit": "glitch-yard.service", "name": "Заводной двор", "port": 24672,
+         "data": (folder / "data/yard").as_posix(), "world": "res://worlds/clockwork_yard.json", "public": ""},
+    ]
+
+
+class ConfigTests(unittest.TestCase):
+    def test_our_constellation_is_valid(self):
+        config = constellation.load(OURS)
+        self.assertEqual([world.id for world in config.worlds], ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"])
+        self.assertEqual([world.port for world in config.worlds], [24642, 24652, 24662, 24672])
+        # Живые миры уже с адресами, новые ждут туннелей.
+        self.assertEqual([world.enabled for world in config.worlds], [True, True, False, False])
+        self.assertEqual(config.worlds[0].slot, "mp_Мур_Глитч_auto")
+        self.assertEqual(config.worlds[1].slot, "mp_Космосклон_auto")
+        self.assertEqual(config.worlds[3].slot, "mp_Заводной_двор_auto")
+        for world in config.worlds:
+            self.assertTrue((KIT.parent.parent / "worlds" / world.world.removeprefix("res://worlds/")).is_file(), world.world)
+
+    def test_rejects_clashing_and_malformed_worlds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            worlds = two_worlds(folder)
+            cases = {
+                "уже занят": dict(worlds[1], port=24642),
+                "id мира": dict(worlds[1], id="Заводной двор"),
+                "public": dict(worlds[1], public="http://a.example.org"),
+                "имя службы": dict(worlds[1], unit="yard"),
+                "имя игры": dict(worlds[1], name="Двор на 100%"),
+            }
+            for message, broken in cases.items():
+                with self.assertRaisesRegex(ValueError, message):
+                    constellation.load(write_config(folder, [worlds[0], broken]))
+
+    def test_public_address_is_written_into_the_right_world(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            path = write_config(folder, two_worlds(folder))
+            path.write_text("# наш сервер\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+            with patch("builtins.print"):
+                constellation.set_public(constellation.load(path), "yard", "b.example.org:40001")
+            config = constellation.load(path)
+            self.assertEqual([world.public for world in config.worlds], ["a.example.org:51164", "b.example.org:40001"])
+            self.assertTrue(path.read_text(encoding="utf-8").startswith("# наш сервер\n"))
+            with self.assertRaisesRegex(ValueError, "нет мира"):
+                constellation.set_public(config, "нет", "b.example.org:1")
+            with self.assertRaisesRegex(ValueError, "узел:порт"):
+                constellation.set_public(config, "yard", "не адрес")
+
+
+class UnitTests(unittest.TestCase):
+    def test_unit_runs_the_current_build_and_stops_with_a_save(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            worlds = two_worlds(folder)
+            worlds[1]["public"] = "b.example.org:40001"
+            config = constellation.load(write_config(folder, worlds))
+            with patch.object(constellation.Path, "home", return_value=folder):
+                text = constellation.unit_text(config, config.worlds[1])
+            self.assertIn("ExecStart=/usr/bin/stdbuf -oL -eL %h/opt/current/glitch-core.x86_64 --headless --max-fps 60 -- "
+                          '--server=24672 --mp-bind=127.0.0.1 --no-upnp "--name=Заводной двор" --max=40 '
+                          "--world=res://worlds/clockwork_yard.json --links=%h/links --link-id=yard "
+                          "--link-addr=b.example.org:40001\n", text)
+            self.assertIn("Environment=XDG_DATA_HOME=%h/data/yard\n", text)
+            self.assertIn('Environment="STOP_FILE=%h/data/yard/godot/app_userdata/Мур-Глитч/server_stop"\n', text)
+            self.assertIn("ExecStop=/bin/sh -c 'touch \"$$STOP_FILE\"; while kill -0 \"$$MAINPID\"", text)
+            self.assertIn("Restart=always\n", text)
+
+    def test_old_data_folder_keeps_its_stop_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            config = constellation.load(write_config(folder, two_worlds(folder)))
+            home = config.worlds[0]
+            old = home.data / "godot/app_userdata/ГЛИТЧ-КОРЕ"
+            old.mkdir(parents=True)
+            (home.data / "godot/app_userdata/Мур-Глитч/logs").mkdir(parents=True)
+            self.assertEqual(home.stop_file, old / "server_stop")
+            self.assertEqual(home.save, old / "save_mp_Мур_Глитч_auto.sav")
+            # Те же правила, что у автообновления.
+            twin = autoupdate.World(home.unit, home.data, home.slot)
+            self.assertEqual(twin.save, home.save)
+
+    def test_autoupdate_gets_only_running_worlds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            config = constellation.load(write_config(folder, two_worlds(folder)))
+            (folder / "opt").mkdir()
+            toml_path = folder / "autoupdate.toml"
+            toml_path.write_text(constellation.autoupdate_toml(config), encoding="utf-8")
+            root, worlds = autoupdate.settings(toml_path)
+            self.assertEqual(root, (folder / "opt").resolve())
+            self.assertEqual([(world.unit, world.slot) for world in worlds], [("glitch-core.service", "mp_Мур_Глитч_auto")])
+
+
+@unittest.skipUnless(os.name == "posix", "Ссылка current проверяется на Linux")
+class PlanTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.folder = Path(self.directory.name)
+        worlds = two_worlds(self.folder)
+        self.path = write_config(self.folder, worlds, 'min_version = "v0.61.0"')
+        self.build("v0.61.0")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def build(self, tag):
+        release = self.folder / "opt/releases" / tag
+        release.mkdir(parents=True, exist_ok=True)
+        (release / constellation.BINARY).write_text("")
+        link = self.folder / "opt/current"
+        if link.is_symlink():
+            link.unlink()
+        link.symlink_to(release)
+
+    def plan(self, active=False, count=0):
+        status = {"active": active, "pid": 0, "invocation": "x" if active else "", "loaded": active}
+        with patch.object(constellation, "unit_status", return_value=status), \
+             patch.object(constellation, "players", return_value=count), \
+             patch.object(constellation.Path, "home", return_value=self.folder):
+            return constellation.plan(constellation.load(self.path), KIT)
+
+    def test_fresh_server(self):
+        steps = self.plan()
+        self.assertEqual([(world, kind) for world, kind, _ in steps], [
+            ("home", "папка"), ("home", "служба"), ("home", "запуск"), ("yard", "ждёт"),
+            ("обновление", "настройки"), ("обновление", "служба"), ("обновление", "скрипт")])
+        self.assertIn("мир будет построен заново", steps[2][2])
+        self.assertIn("127.0.0.1:24672", steps[3][2])
+
+    def test_running_world_with_old_unit_is_restarted_with_a_save(self):
+        config = constellation.load(self.path)
+        config.units.mkdir(parents=True)
+        (config.units / "glitch-core.service").write_text("[Service]\nExecStart=старый\n", encoding="utf-8")
+        config.worlds[0].data.mkdir(parents=True)
+        steps = self.plan(active=True, count=2)
+        self.assertEqual([(world, kind) for world, kind, _ in steps][:2], [("home", "служба"), ("home", "перезапуск")])
+        self.assertIn("игроков 2", steps[1][2])
+
+    def test_old_build_waits_for_the_update(self):
+        self.build("v0.60.0")
+        steps = self.plan()
+        self.assertEqual([(world, kind) for world, kind, _ in steps], [("сервер", "стоп")])
+        self.assertIn("v0.61.0", steps[0][2])
+
+    def test_apply_does_not_kick_players(self):
+        config = constellation.load(self.path)
+        config.units.mkdir(parents=True)
+        (config.units / "glitch-core.service").write_text("[Service]\nExecStart=старый\n", encoding="utf-8")
+        status = {"active": True, "pid": 0, "invocation": "x", "loaded": True}
+        with patch.object(constellation, "unit_status", return_value=status), \
+             patch.object(constellation, "players", return_value=3), \
+             patch.object(constellation.Path, "home", return_value=self.folder), \
+             patch.object(constellation, "systemctl") as ctl, patch("builtins.print"):
+            self.assertEqual(constellation.apply(config, KIT), 2)
+            ctl.assert_not_called()
+        self.assertEqual((config.units / "glitch-core.service").read_text(encoding="utf-8"), "[Service]\nExecStart=старый\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

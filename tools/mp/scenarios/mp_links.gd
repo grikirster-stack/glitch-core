@@ -128,7 +128,9 @@ func _start_far_server(port: int, far_port: int) -> int:
 func run_client(i: int) -> void:
 	var v: Voyage = Game.voyage
 	player.invuln = 1.0e9
-	await barrier("rocket")
+	# Хост до барьера поднимает сервер соседнего мира и ждёт его карточку до минуты: на
+	# занятой машине третий процесс стартует дольше обычных тридцати секунд барьера.
+	await barrier("rocket", -1, 100.0)
 	var far_port: int = int(share_get("far_port")) if share_get("far_port") != null else 0
 	var home_port: int = int(Net.session.get("port", 0))
 	ok("c%d: метка в рюкзаке до полёта; на доске — мир соседа" % i, await wait_until(func() -> bool:

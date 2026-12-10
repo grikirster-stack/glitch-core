@@ -309,6 +309,38 @@ class Runner extends Node:
 		card.pressed.emit()
 		_ok("тап, пока мир не ответил, — «ещё спрашиваю»", menu.current_screen == "worlds"
 				and menu.worlds_note.text.contains("спрашиваю"), menu.worlds_note.text)
+		# Мир из списка игры называет соседей по созвездию — их карточки встают рядом.
+		WorldList.forget_learned()
+		var n0: int = menu.world_cards.size()
+		var told: Dictionary = live.duplicate()
+		told["links_known"] = true
+		told["links"] = [{"id": "kosmosklon", "title": "Космосклон", "biome": "snow", "addr": "127.0.0.1:9"},
+				{"id": "clockwork_yard", "title": "Заводной двор", "biome": "mountains", "addr": "127.0.0.1:10"}]
+		menu._on_world_probe(told, 0)
+		menu._refill_world_cards(false)   # в игре — отложенным вызовом в конце кадра; тест в сеть не ходит
+		var grown: Array = menu.world_cards
+		var kept: String = grown[0].status_text() if not grown.is_empty() else ""
+		_ok("дом назвал соседей по созвездию: карточек стало на две больше, у дома — прежнее «в сети», у новых — «спрашиваю…» и свои открытки; страница помещается в 720",
+				grown.size() == n0 + 2 and kept == "в сети · котиков: 3" and grown[n0].world["title"] == "Космосклон"
+				and grown[n0].status_text() == "спрашиваю…" and (grown[n0].world["art"] as Array).size() == WorldList.ART_H
+				and grown[n0 + 1].world["biome"] == "mountains" and menu.world_probes.size() == grown.size()
+				and (menu.screens["worlds"] as Control).get_combined_minimum_size().y <= 700.0,
+				"%d карточек, %.0f px" % [grown.size(), (menu.screens["worlds"] as Control).get_combined_minimum_size().y])
+		for p in menu.world_probes:
+			p.cancel()
+			p.timeout_ms = 200
+		told["links"] = []
+		menu._on_world_probe(told, 0)
+		menu._refill_world_cards(false)
+		_ok("дом больше не называет соседей — их карточки ушли, осталась карточка дома", menu.world_cards.size() == n0
+				and menu.world_probes.size() == n0)
+		WorldList.forget_learned()
+		for i in menu.world_cards.size():
+			menu.world_cards[i].world = (menu.world_cards[i].world as Dictionary).duplicate()
+			menu.world_cards[i].world["host"] = "127.0.0.1"
+			menu.world_cards[i].world["port"] = 9
+			menu.world_probes[i].cancel()
+			menu.world_probes[i].timeout_ms = 200
 		menu.go_back()
 		var idle: bool = true
 		for p in menu.world_probes:

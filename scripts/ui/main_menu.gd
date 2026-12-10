@@ -89,6 +89,8 @@ var net_buttons: Array[Button] = []
 var worlds_button: Button = null
 var world_cards: Array[WorldCard] = []
 var world_probes: Array[ServerProbe] = []
+var _worlds_scroll: ScrollContainer = null
+var _worlds_box: VBoxContainer = null
 var worlds_note: Label = null
 var _worlds_timer: Timer = null
 var status_label: Label
@@ -1799,6 +1801,9 @@ func _use_lobby() -> void:
 
 ## Как часто заново спрашивать миры, пока экран открыт, с.
 const WORLDS_REFRESH: float = 20.0
+## Карточек на экране без прокрутки и зазор между ними, px.
+const WORLDS_ON_SCREEN: int = 4
+const WORLDS_GAP: int = 10
 
 
 ## Экран «Наши миры» (WorldList): карточка на мир — открытка, название и состояние по пробе
@@ -1806,19 +1811,15 @@ const WORLDS_REFRESH: float = 20.0
 func _build_worlds_screen() -> void:
 	var page: VBoxContainer = _net_page("Наши миры")
 	screens["worlds"] = page
-	var list: Array = WorldList.current()["worlds"]
-	for i in list.size():
-		var card: WorldCard = WorldCard.new()
-		card.custom_minimum_size = Vector2(NET_W, WorldCard.H)
-		card.setup(list[i])
-		card.pressed.connect(_on_world_card.bind(i))
-		page.add_child(card)
-		world_cards.append(card)
-		var probe: ServerProbe = ServerProbe.new()
-		probe.name = "Probe%d" % i
-		probe.finished.connect(_on_world_probe.bind(i))
-		page.add_child(probe)
-		world_probes.append(probe)
+	# Карточки — в своей колонке: миров больше WORLDS_ON_SCREEN — колонка листается.
+	_worlds_scroll = ScrollContainer.new()
+	_worlds_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(_worlds_scroll)
+	_worlds_box = VBoxContainer.new()
+	_worlds_box.add_theme_constant_override("separation", WORLDS_GAP)
+	_worlds_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_worlds_scroll.add_child(_worlds_box)
+	_fill_world_cards()
 	worlds_note = make_label("", 16, DIM_COLOR)
 	worlds_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	worlds_note.custom_minimum_size = Vector2(NET_W, 44)
@@ -1830,6 +1831,48 @@ func _build_worlds_screen() -> void:
 	var again: Button = _button("Обновить")
 	again.pressed.connect(refresh_worlds)
 	_buttons_row(page, [_back_button("together"), again])
+
+
+## Карточки и пробы по списку меню (WorldList.current): миры игры и те, о которых рассказал
+## сервер (соседи по созвездию). Прежние карточки убираются.
+func _fill_world_cards() -> void:
+	for p in world_probes:
+		p.cancel()
+		p.queue_free()
+	for c in world_cards:
+		_worlds_box.remove_child(c)
+		c.queue_free()
+	world_cards.clear()
+	world_probes.clear()
+	var list: Array = WorldList.current()["worlds"]
+	for i in list.size():
+		var card: WorldCard = WorldCard.new()
+		card.custom_minimum_size = Vector2(NET_W, WorldCard.H)
+		card.setup(list[i])
+		card.pressed.connect(_on_world_card.bind(i))
+		_worlds_box.add_child(card)
+		world_cards.append(card)
+		var probe: ServerProbe = ServerProbe.new()
+		probe.finished.connect(_on_world_probe.bind(i))
+		_worlds_scroll.add_child(probe)
+		world_probes.append(probe)
+	var shown: int = clampi(list.size(), 1, WORLDS_ON_SCREEN)
+	_worlds_scroll.custom_minimum_size = Vector2(NET_W, float(shown) * WorldCard.H + float(shown - 1) * float(WORLDS_GAP))
+
+
+## Сервер назвал новых соседей (или перестал называть прежних): карточки перестраиваются,
+## а что уже известно о мирах — остаётся на них.
+func _refill_world_cards(ask: bool = true) -> void:
+	var seen: Dictionary = {}
+	for c in world_cards:
+		seen[String(c.world.get("id", ""))] = c.probe
+	_fill_world_cards()
+	for c in world_cards:
+		var id: String = String(c.world.get("id", ""))
+		if seen.has(id):
+			c.set_probe(seen[id])
+	if ask and current_screen == "worlds":
+		refresh_worlds()
 
 
 func show_worlds() -> void:
@@ -1858,8 +1901,14 @@ func _stop_world_probes() -> void:
 
 
 func _on_world_probe(res: Dictionary, i: int) -> void:
-	if i >= 0 and i < world_cards.size():
-		world_cards[i].set_probe(res)
+	if i < 0 or i >= world_cards.size():
+		return
+	var card: WorldCard = world_cards[i]
+	card.set_probe(res)
+	# Мир из списка игры назвал соседей по созвездию — их карточки встают рядом (в этом же
+	# кадре нельзя: мы внутри сигнала пробы, которую перестройка сотрёт).
+	if bool(res.get("links_known", false)) and WorldList.learn(String(card.world.get("id", "")), res.get("links", [])):
+		_refill_world_cards.call_deferred()
 
 
 ## Тап по карточке мира: в сети и версия та — входим; иначе говорим, почему нет.

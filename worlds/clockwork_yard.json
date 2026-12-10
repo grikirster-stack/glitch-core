@@ -23,12 +23,12 @@
     ]
   },
   "world": {
-    "biome": "meadow",
-    "hills": 0.3,
-    "caves": 0.6,
+    "biome": "mountains",
+    "hills": 0.8,
+    "caves": 0.8,
     "lakes": 0.4,
     "weather": "none",
-    "seed": 1
+    "seed": 2
   },
   "rules": {
     "night_danger": 0.0,

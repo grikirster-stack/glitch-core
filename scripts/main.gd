@@ -630,8 +630,12 @@ func _on_net_ended(reason: String) -> void:
 ## Что этот мир говорит о себе пробе (Net.server_info; меню «Наши миры»): смена, название
 ## своего мира сервера и биом. Игроков и версию Net знает сам.
 func _server_info_more() -> Dictionary:
-	return {"day": Game.day_number, "st": "game", "biome": World.biome,
+	var out: Dictionary = {"day": Game.day_number, "st": "game", "biome": World.biome,
 			"title": WorldPack.title() if WorldPack.active() else ""}
+	# Созвездие: соседние миры с внешними адресами — меню покажет их карточки без новой сборки.
+	if Links.active():
+		out["links"] = Links.public_list()
+	return out
 
 
 ## Мир готов: --mp-host поднимает сервер, --mp-scenario запускает харнесс.
@@ -758,6 +762,7 @@ func _apply_world_pack() -> bool:
 			path = a.substr(13)
 	if path == "":
 		WorldPack.clear()
+		Save.file_pack_wins = false
 		return true
 	var src: String = WorldPack.read_file(path)
 	var r: Dictionary = WorldPack.parse(src) if WorldPack.last_error == "" else {"ok": false, "errors": [WorldPack.last_error], "warnings": []}
@@ -773,6 +778,9 @@ func _apply_world_pack() -> bool:
 		return false
 	WorldPack.apply(r["pack"], src)
 	WorldPack.path = path
+	# Файл назван флагом: он главнее копии в сохранении (Save.apply) — так в живой мир
+	# дописывают соседа и порт.
+	Save.file_pack_wins = true
 	print("МИР: «%s» (%s)" % [WorldPack.title(), path])
 	return true
 

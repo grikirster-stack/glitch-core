@@ -1,0 +1,524 @@
+#!/usr/bin/env python3
+"""Созвездие миров на одном сервере: службы systemd --user, общая папка и автообновление.
+
+Один файл настроек называет все миры сервера: имя службы, порт, папку данных, файл мира и
+внешний адрес (туннель). Скрипт приводит сервер к этому описанию:
+
+    python3 constellation.py plan            # что будет сделано; ничего не меняет
+    python3 constellation.py apply           # сделать
+    python3 constellation.py status          # что сейчас работает
+    python3 constellation.py public <id> <адрес:порт>   # вписать адрес туннеля мира
+
+Мир без внешнего адреса (public = "") не запускается: из интернета в него не войти и не
+прилететь. Работающие миры перезапускаются с сохранением (файл остановки) и только пустыми.
+Подробно — docs/constellation.md.
+"""
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+import time
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+BINARY = "glitch-core.x86_64"
+# Папка данных игры в godot/app_userdata и её прежнее имя; отметка «переезд сделан»
+# (те же правила, что у сервера и у autoupdate.py).
+DATA_DIRS = ("Мур-Глитч", "ГЛИТЧ-КОРЕ")
+MOVED_MARK = "moved_here.cfg"
+VERSION = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)")
+READY = r"^СЕРВЕР: «.*» ждёт игроков на порту ([0-9]+) \(мест ([0-9]+)\)$"
+PLAYERS = r"^СЕРВЕР: (вошёл|вышел) .* \(пир [0-9]+\), игроков ([0-9]+)$"
+UPDATER_UNIT = "glitch-autoupdate.service"
+UPDATER_TIMER = "glitch-autoupdate.timer"
+DEFAULT_CONFIG = "~/.config/glitch-core/constellation.toml"
+
+
+@dataclass(frozen=True)
+class World:
+    id: str
+    unit: str
+    name: str
+    port: int
+    data: Path
+    world: str
+    public: str
+    seed: int | None
+
+    @property
+    def home(self):
+        """Папка данных игры этого мира (scripts/core/data_move.gd)."""
+        new, old = (self.data / "godot/app_userdata" / name for name in DATA_DIRS)
+        return old if old.is_dir() and not (new / MOVED_MARK).is_file() else new
+
+    @property
+    def stop_file(self):
+        return self.home / "server_stop"
+
+    @property
+    def slot(self):
+        """Слот автосохранения сервера: mp_<имя игры>_auto (Save.net_auto_slot)."""
+        safe = "".join(c if re.fullmatch(r"[0-9A-Za-zА-Яа-яЁё]", c) else "_" for c in self.name)
+        return f"mp_{safe}_auto"
+
+    @property
+    def save(self):
+        return self.home / f"save_{self.slot}.sav"
+
+    @property
+    def enabled(self):
+        return self.public != ""
+
+
+@dataclass(frozen=True)
+class Config:
+    path: Path
+    root: Path
+    links: Path
+    units: Path
+    places: int
+    bind: str
+    min_version: str
+    worlds: tuple[World, ...]
+
+    @property
+    def current(self):
+        return self.root / "current"
+
+
+def version(tag):
+    match = VERSION.fullmatch(tag)
+    if not match:
+        raise ValueError(f"Некорректная версия {tag!r}")
+    return tuple(map(int, match.groups()))
+
+
+def load(path):
+    path = Path(path).expanduser()
+    with path.open("rb") as source:
+        raw = tomllib.load(source)
+    worlds = []
+    seen = {"id": set(), "unit": set(), "port": set(), "data": set(), "name": set()}
+    for entry in raw.get("worlds", []):
+        world = World(
+            id=str(entry["id"]),
+            unit=str(entry["unit"]),
+            name=str(entry["name"]),
+            port=int(entry["port"]),
+            data=Path(str(entry["data"])).expanduser(),
+            world=str(entry.get("world", "")),
+            public=str(entry.get("public", "")).strip(),
+            seed=int(entry["seed"]) if "seed" in entry else None,
+        )
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", world.id):
+            raise ValueError(f"{world.id!r}: id мира — латиница, цифры и «_», до 32 знаков")
+        if not re.fullmatch(r"[a-zA-Z0-9_.@-]+\.service", world.unit) or world.unit.startswith("-"):
+            raise ValueError(f"{world.id}: некорректное имя службы {world.unit!r}")
+        if not 1024 <= world.port <= 65535:
+            raise ValueError(f"{world.id}: порт {world.port} — нужен 1024…65535")
+        if not world.name.strip() or any(c in world.name for c in '"\\%$\n'):
+            raise ValueError(f"{world.id}: имя игры пустое или с кавычками и знаками % $ \\")
+        if world.world and not world.world.startswith("res://") and not Path(world.world).expanduser().is_absolute():
+            raise ValueError(f"{world.id}: world — res://… или полный путь к файлу мира")
+        if world.public and not re.fullmatch(r"[A-Za-z0-9.-]+:[0-9]{1,5}(\|[A-Za-z0-9.-]+:[0-9]{1,5})*", world.public):
+            raise ValueError(f"{world.id}: public — «узел:порт» (несколько — через |)")
+        for key, value in (("id", world.id), ("unit", world.unit), ("port", world.port),
+                           ("data", world.data), ("name", world.name)):
+            if value in seen[key]:
+                raise ValueError(f"{world.id}: {key} «{value}» уже занят другим миром")
+            seen[key].add(value)
+        worlds.append(world)
+    if not worlds:
+        raise ValueError("В настройках нет ни одного мира ([[worlds]])")
+    return Config(
+        path=path,
+        root=Path(str(raw.get("root", "~/.local/opt/glitch-core"))).expanduser(),
+        links=Path(str(raw.get("links", "~/.local/share/glitch-links"))).expanduser(),
+        units=Path(str(raw.get("units", "~/.config/systemd/user"))).expanduser(),
+        places=int(raw.get("max", 40)),
+        bind=str(raw.get("bind", "127.0.0.1")),
+        min_version=str(raw.get("min_version", "v0.0.0")),
+        worlds=tuple(worlds),
+    )
+
+
+# ------------------------------------------------------------------ тексты файлов
+
+def home_spec(path):
+    """Путь для unit-файла: внутри домашней папки — через %h."""
+    home = Path.home()
+    try:
+        return "%h/" + path.relative_to(home).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def server_args(config, world):
+    args = [f"--server={world.port}", f"--mp-bind={config.bind}", "--no-upnp", f"--name={world.name}",
+            f"--max={config.places}"]
+    if world.seed is not None:
+        args.append(f"--seed={world.seed}")
+    if world.world:
+        args.append(f"--world={world.world}")
+    args += [f"--links={home_spec(config.links)}", f"--link-id={world.id}"]
+    if world.public:
+        args.append(f"--link-addr={world.public}")
+    return args
+
+
+def unit_text(config, world):
+    """Файл службы мира. Запуск — через ссылку current, остановка — файлом (с сохранением)."""
+    binary = f"{home_spec(config.current)}/{BINARY}"
+    data = home_spec(world.data)
+    quoted = " ".join(f'"{arg}"' if " " in arg else arg for arg in server_args(config, world))
+    return f"""[Unit]
+Description=Мур-Глитч — мир «{world.name}» ({world.id})
+
+[Service]
+WorkingDirectory={home_spec(config.current)}
+Environment=LANG=C.UTF-8
+Environment=XDG_DATA_HOME={data}
+Environment=XDG_CONFIG_HOME={data}
+Environment=XDG_CACHE_HOME={data}
+Environment="STOP_FILE={home_spec(world.stop_file)}"
+ExecStart=/usr/bin/stdbuf -oL -eL {binary} --headless --max-fps 60 -- {quoted}
+# Остановка с сохранением: сервер видит файл, предупреждает игроков, пишет мир и выходит сам.
+ExecStop=/bin/sh -c 'touch "$$STOP_FILE"; while kill -0 "$$MAINPID" 2>/dev/null; do sleep 0.2; done'
+TimeoutStopSec=40
+Restart=always
+RestartSec=5
+MemoryMax=1G
+
+[Install]
+WantedBy=default.target
+"""
+
+
+def autoupdate_toml(config):
+    """Настройки tools/server/autoupdate.py: все запущенные миры обновляются разом."""
+    lines = [f'root = "{config.root.as_posix()}"', ""]
+    for world in config.worlds:
+        if not world.enabled:
+            continue
+        lines += ["[[worlds]]", f'unit = "{world.unit}"', f'data = "{world.data.as_posix()}"',
+                  f'slot = "{world.slot}"', ""]
+    return "\n".join(lines)
+
+
+def updater_unit_text(kit):
+    return (kit / UPDATER_UNIT).read_text(encoding="utf-8")
+
+
+# ------------------------------------------------------------------ сервер как он есть
+
+def systemctl(*args, check=True):
+    result = subprocess.run(["systemctl", "--user", *args], text=True, capture_output=True, timeout=90)
+    if check and result.returncode != 0:
+        raise RuntimeError(f"systemctl --user {' '.join(args)}: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def unit_status(unit):
+    out = systemctl("show", "-p", "ActiveState", "-p", "MainPID", "-p", "InvocationID", "-p", "LoadState", unit, check=False)
+    status = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+    return {"active": status.get("ActiveState") == "active", "pid": int(status.get("MainPID", "0") or 0),
+            "invocation": status.get("InvocationID", ""), "loaded": status.get("LoadState") == "loaded"}
+
+
+def journal(unit, invocation, *options):
+    command = ["journalctl", "--user-unit", unit, "--no-pager", "-o", "cat", *options]
+    if invocation:
+        command.insert(3, f"_SYSTEMD_INVOCATION_ID={invocation}")
+    result = subprocess.run(command, text=True, capture_output=True, timeout=30)
+    return result.stdout.strip()
+
+
+def players(unit, status):
+    """Сколько игроков в мире по журналу: None — неизвестно."""
+    if not status["active"] or not status["invocation"]:
+        return None
+    line = journal(unit, status["invocation"], "-n", "1", "--grep", f"{READY}|{PLAYERS}")
+    event = re.fullmatch(PLAYERS, line)
+    if event:
+        return int(event[2])
+    return 0 if re.fullmatch(READY, line) else None
+
+
+def running_tag(status):
+    """Версия работающего процесса: имя папки сборки ("" — не узнать)."""
+    if status["pid"] <= 0:
+        return ""
+    try:
+        return (Path("/proc") / str(status["pid"]) / "exe").resolve().parent.name
+    except OSError:
+        return ""
+
+
+def wait_for(check, seconds, step=0.5):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if check():
+            return True
+        time.sleep(step)
+    return bool(check())
+
+
+# ------------------------------------------------------------------ план
+
+def plan(config, kit):
+    """Что нужно сделать, чтобы сервер совпал с настройками: список (мир, шаг, пояснение)."""
+    steps = []
+    current = config.current.resolve() if config.current.exists() else None
+    if current is None or not (current / BINARY).is_file():
+        steps.append(("сервер", "стоп", f"нет сборки по ссылке {config.current}"))
+        return steps
+    if version(current.name) < version(config.min_version):
+        steps.append(("сервер", "стоп", f"установлена {current.name}, нужна {config.min_version} или новее: "
+                                        "дождитесь автообновления"))
+        return steps
+    for world in config.worlds:
+        unit_path = config.units / world.unit
+        want = unit_text(config, world)
+        have = unit_path.read_text(encoding="utf-8") if unit_path.is_file() else None
+        status = unit_status(world.unit)
+        if not world.enabled:
+            steps.append((world.id, "ждёт", "нет внешнего адреса (public): мир не запускается. Создайте туннель "
+                                           f"UDP → {config.bind}:{world.port} и впишите адрес: "
+                                           f"constellation.py public {world.id} <узел:порт>"))
+            continue
+        if not world.data.is_dir():
+            steps.append((world.id, "папка", f"создать {world.data}"))
+        if have is None:
+            steps.append((world.id, "служба", f"новая служба {world.unit}, порт {world.port}"))
+        elif have != want:
+            steps.append((world.id, "служба", f"обновить {world.unit} (прежний файл — в резервную копию)"))
+        if status["active"] and have == want:
+            continue
+        if status["active"]:
+            count = players(world.unit, status)
+            who = "пуст" if count == 0 else ("игроков неизвестно" if count is None else f"игроков {count}")
+            steps.append((world.id, "перезапуск", f"остановить с сохранением и запустить заново (сейчас {who})"))
+        else:
+            first = "" if world.save.is_file() else " — мир будет построен заново (сохранения ещё нет)"
+            steps.append((world.id, "запуск", f"запустить {world.unit}{first}"))
+    want_toml = autoupdate_toml(config)
+    toml_path = config.path.parent / "autoupdate.toml"
+    if not toml_path.is_file() or toml_path.read_text(encoding="utf-8") != want_toml:
+        steps.append(("обновление", "настройки", f"записать {toml_path}: миры обновляются разом"))
+    updater_path = config.units / UPDATER_UNIT
+    if not updater_path.is_file() or updater_path.read_text(encoding="utf-8") != updater_unit_text(kit):
+        steps.append(("обновление", "служба", f"служба {UPDATER_UNIT} — на tools/server/autoupdate.py "
+                                             "(прежняя — в резервную копию)"))
+    script = Path.home() / ".local/lib/glitch-core/autoupdate.py"
+    if not script.is_file() or script.read_bytes() != (kit / "autoupdate.py").read_bytes():
+        steps.append(("обновление", "скрипт", f"поставить {script}"))
+    return steps
+
+
+def print_plan(steps):
+    if not steps:
+        print("Сервер совпадает с настройками: делать нечего.")
+        return
+    width = max(len(step[0]) for step in steps)
+    for world, kind, note in steps:
+        print(f"{world.ljust(width)}  {kind:<10}  {note}")
+
+
+# ------------------------------------------------------------------ дело
+
+def graceful_stop(world, status):
+    """Остановить мир с сохранением: файл остановки, потом — служба."""
+    if status["active"]:
+        world.stop_file.parent.mkdir(parents=True, exist_ok=True)
+        world.stop_file.touch()
+        pid = status["pid"]
+        if not wait_for(lambda: not (Path("/proc") / str(pid)).exists(), 40):
+            raise RuntimeError(f"{world.unit}: процесс не вышел за 40 с после файла остановки")
+        saved = f"автосохранение «{world.slot}» (остановка)" in journal(world.unit, status["invocation"], "-n", "40")
+        print(f"{world.id}: остановлен" + (", мир сохранён" if saved else " — в журнале нет строки о сохранении"))
+    # Служба с Restart=always поднялась бы сама: останавливаем и её.
+    systemctl("stop", world.unit, check=False)
+    world.stop_file.unlink(missing_ok=True)
+
+
+def start_and_check(config, world):
+    """Запустить службу и дождаться строки «ждёт игроков». Журнал — при неудаче."""
+    systemctl("start", world.unit)
+
+    def ready():
+        status = unit_status(world.unit)
+        if not status["active"] or not status["invocation"]:
+            return False
+        return any(int(port) == world.port for port, _ in re.findall(READY, journal(world.unit, status["invocation"]), re.M))
+
+    if not wait_for(ready, 90, 1.0):
+        status = unit_status(world.unit)
+        tail = journal(world.unit, status["invocation"], "-n", "40")
+        raise RuntimeError(f"{world.unit}: мир не поднялся за 90 с. Журнал:\n{tail}")
+    status = unit_status(world.unit)
+    log = journal(world.unit, status["invocation"])
+    notes = [line for line in log.splitlines() if line.startswith(("МИР:", "СОЗВЕЗДИЕ:")) or "сохранение" in line]
+    print(f"{world.id}: работает, порт {world.port}")
+    for line in notes[:12]:
+        print(f"    {line}")
+
+
+def backup_dir(config):
+    target = config.root / "backups" / time.strftime("constellation-%Y%m%dT%H%M%SZ", time.gmtime())
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def apply(config, kit, force=False):
+    steps = plan(config, kit)
+    if any(kind == "стоп" for _, kind, _ in steps):
+        print_plan(steps)
+        return 1
+    if not steps:
+        print_plan(steps)
+        return 0
+    busy = []
+    for world in config.worlds:
+        status = unit_status(world.unit)
+        if world.enabled and status["active"]:
+            count = players(world.unit, status)
+            unit_path = config.units / world.unit
+            changed = not unit_path.is_file() or unit_path.read_text(encoding="utf-8") != unit_text(config, world)
+            if changed and count != 0:
+                busy.append(f"{world.id}: игроков {'неизвестно' if count is None else count}")
+    if busy and not force:
+        print("В мирах, которые надо перезапустить, кто-то есть: " + "; ".join(busy))
+        print("Повторите позже или запустите с --force (игроков попросят выйти, мир сохранится).")
+        return 2
+    backup = backup_dir(config)
+    for name in [world.unit for world in config.worlds] + [UPDATER_UNIT, UPDATER_TIMER]:
+        if (config.units / name).is_file():
+            shutil.copy2(config.units / name, backup / name)
+    print(f"Прежние файлы служб — в {backup}")
+    # Автообновление не должно начаться посреди работы.
+    systemctl("stop", UPDATER_TIMER, check=False)
+    if not wait_for(lambda: systemctl("is-active", UPDATER_UNIT, check=False) != "activating", 360, 2.0):
+        raise RuntimeError("Автообновление идёт дольше шести минут — повторите позже")
+    config.links.mkdir(parents=True, exist_ok=True)
+    config.units.mkdir(parents=True, exist_ok=True)
+    try:
+        for world in config.worlds:
+            if not world.enabled:
+                continue
+            unit_path = config.units / world.unit
+            want = unit_text(config, world)
+            status = unit_status(world.unit)
+            same = unit_path.is_file() and unit_path.read_text(encoding="utf-8") == want
+            if same and status["active"]:
+                continue
+            world.data.mkdir(parents=True, exist_ok=True)
+            fresh = not world.save.is_file()
+            before = unit_path.read_text(encoding="utf-8") if unit_path.is_file() else None
+            graceful_stop(world, status)
+            try:
+                unit_path.write_text(want, encoding="utf-8")
+                systemctl("daemon-reload")
+                systemctl("enable", world.unit)
+                start_and_check(config, world)
+                if fresh:
+                    # Новый мир: сохранения ещё нет, а автообновлению оно нужно — пишем его
+                    # остановкой и поднимаем мир уже из сохранения.
+                    graceful_stop(world, unit_status(world.unit))
+                    if not world.save.is_file():
+                        raise RuntimeError(f"{world.unit}: после остановки нет сохранения {world.save}")
+                    start_and_check(config, world)
+            except Exception:
+                # Не вышло: мир, который работал, возвращаем на прежний файл службы.
+                systemctl("stop", world.unit, check=False)
+                if before is not None:
+                    unit_path.write_text(before, encoding="utf-8")
+                    systemctl("daemon-reload")
+                    systemctl("start", world.unit, check=False)
+                    print(f"{world.id}: возвращён прежний файл службы, мир запущен как был")
+                else:
+                    systemctl("disable", world.unit, check=False)
+                    unit_path.unlink(missing_ok=True)
+                    systemctl("daemon-reload")
+                raise
+        # Автообновление: один скрипт на все миры.
+        script = Path.home() / ".local/lib/glitch-core/autoupdate.py"
+        script.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(kit / "autoupdate.py", script)
+        script.chmod(0o755)
+        (config.path.parent / "autoupdate.toml").write_text(autoupdate_toml(config), encoding="utf-8")
+        (config.units / UPDATER_UNIT).write_text(updater_unit_text(kit), encoding="utf-8")
+        if (kit / UPDATER_TIMER).is_file():
+            (config.units / UPDATER_TIMER).write_text((kit / UPDATER_TIMER).read_text(encoding="utf-8"), encoding="utf-8")
+        systemctl("daemon-reload")
+    finally:
+        systemctl("enable", "--now", UPDATER_TIMER, check=False)
+    print("Готово. Проверка автообновления: systemctl --user start glitch-autoupdate.service; "
+          "journalctl --user -u glitch-autoupdate.service -n 20")
+    return 0
+
+
+def show_status(config):
+    now = time.time()
+    for world in config.worlds:
+        status = unit_status(world.unit)
+        state = "работает" if status["active"] else ("остановлен" if status["loaded"] else "службы нет")
+        count = players(world.unit, status)
+        card = config.links / "worlds" / f"{world.id}.json"
+        age = f"карточка {int(now - card.stat().st_mtime)} с назад" if card.is_file() else "карточки нет"
+        print(f"{world.id:<16} {state:<11} {running_tag(status) or '—':<9} порт {world.port}  "
+              f"игроков {'?' if count is None else count}  {age}  адрес {world.public or 'нет — мир не запускается'}")
+    timer = systemctl("is-active", UPDATER_TIMER, check=False)
+    print(f"автообновление: таймер {timer}")
+    return 0
+
+
+def set_public(config, world_id, address):
+    """Вписать адрес туннеля мира в файл настроек (комментарии файла остаются)."""
+    if not any(world.id == world_id for world in config.worlds):
+        raise ValueError(f"В настройках нет мира {world_id!r}")
+    if not re.fullmatch(r"[A-Za-z0-9.-]+:[0-9]{1,5}(\|[A-Za-z0-9.-]+:[0-9]{1,5})*", address):
+        raise ValueError("Адрес — «узел:порт» (несколько — через |)")
+    text = config.path.read_text(encoding="utf-8")
+    blocks = re.split(r"(?m)^(?=\[\[worlds\]\])", text)
+    for index, block in enumerate(blocks):
+        if re.search(rf'(?m)^id\s*=\s*"{re.escape(world_id)}"\s*$', block):
+            if re.search(r'(?m)^public\s*=', block):
+                blocks[index] = re.sub(r'(?m)^public\s*=.*$', f'public = "{address}"', block)
+            else:
+                blocks[index] = block.rstrip("\n") + f'\npublic = "{address}"\n\n'
+    config.path.write_text("".join(blocks), encoding="utf-8")
+    print(f"{world_id}: public = {address}. Дальше — constellation.py plan и apply.")
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--config", default=DEFAULT_CONFIG, help="файл настроек созвездия (TOML)")
+    parser.add_argument("--kit", default=str(Path(__file__).resolve().parent),
+                        help="папка с autoupdate.py и glitch-autoupdate.service (по умолчанию — рядом со скриптом)")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("plan", help="что будет сделано; ничего не меняет")
+    apply_parser = commands.add_parser("apply", help="привести сервер к настройкам")
+    apply_parser.add_argument("--force", action="store_true", help="перезапускать миры, даже если в них игроки")
+    commands.add_parser("status", help="что сейчас работает")
+    public_parser = commands.add_parser("public", help="вписать внешний адрес мира")
+    public_parser.add_argument("world")
+    public_parser.add_argument("address")
+    args = parser.parse_args(argv)
+    config = load(args.config)
+    kit = Path(args.kit)
+    if args.command == "plan":
+        print_plan(plan(config, kit))
+        return 0
+    if args.command == "apply":
+        return apply(config, kit, args.force)
+    if args.command == "status":
+        return show_status(config)
+    return set_public(config, args.world, args.address)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

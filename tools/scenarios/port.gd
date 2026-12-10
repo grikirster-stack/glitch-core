@@ -292,6 +292,16 @@ func _neighbors() -> void:
 	var wire: Dictionary = NetCodec.decode_rocket(NetCodec.encode_rocket(v.state_dict()))
 	ok("в кадре ROCKET клиенту — соседи и отметка порта", wire.get("ln") == [[NEAR, "Космосклон", Biomes.SNOW, ""]]
 			and bool(wire.get("pt", false)) and not bool(wire.get("lk", true)), str(wire.get("ln")))
+	# Меню «Наши миры» узнаёт соседей из ответа сервера на пробу: только миры с внешним адресом.
+	var shown: Array = Links.public_list()
+	_neighbor(-600.0, {"addrs": ["100.67.76.38:24652", ":24652"]})
+	var hidden: Array = Links.public_list()
+	_neighbor(-600.0, {"addrs": ["192.168.1.5:24652", "kosmo.example.org:31337"]})
+	var mixed: Array = Links.public_list()
+	_neighbor()
+	ok("соседи для меню «Наши миры»: мир с внешним адресом — с ним; только частная сеть — не называется",
+			shown == [{"id": NEAR, "name": "Космосклон", "biome": Biomes.SNOW, "addr": "kosmo.example.org:31337"}]
+			and hidden.is_empty() and mixed.size() == 1 and mixed[0]["addr"] == "kosmo.example.org:31337", "%s | %s" % [str(shown), str(hidden)])
 
 
 # ------------------------------------------------------------------ ХРАНИТЕЛЬ ДЕРЖИТ ПЛОЩАДКУ
