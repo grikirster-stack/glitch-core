@@ -1057,6 +1057,7 @@ static func schema_sample() -> PackedByteArray:
 				"session_name": "Экспедиция", "nick": "Аня 2", "mission": "siege", "biome": "snow"}),
 		encode_rocket({"b": "snow", "rc": Vector2i(3, 4), "cd": 9.5}),
 		encode_travel(31337, "snow"),
+		encode_travel(0, "snow", 24652, ["kosmo.example.org:31337"], "Космосклон"),
 		encode_roster([{"slot": 0, "peer": 1, "uid": -5, "look": 7, "nick": "Хост"},
 				{"slot": 1, "peer": 2, "uid": 0, "look": 0x0240, "nick": "Аня",
 				"chest": "04400440414444444444444404444440004444000004400000000000"}]),
@@ -1636,19 +1637,48 @@ static func decode_rocket(b: PackedByteArray) -> Dictionary:
 
 
 ## port > 0 — вселенная на своём сервере: переподключиться к этому порту того же адреса.
-static func encode_travel(world_seed: int, biome: String, port: int = 0) -> PackedByteArray:
+## hosts — созвездие миров (Links): рейс в соседний мир, его внешние адреса «узел:порт» и
+## название world; клиент пробует адреса по порядку (Links.order_addrs), мир и биом берёт из
+## приветствия того сервера.
+static func encode_travel(world_seed: int, biome: String, port: int = 0, hosts: Array = [],
+		world: String = "") -> PackedByteArray:
 	var d: Dictionary = {"seed": world_seed, "biome": biome}
 	if port > 0:
 		d["port"] = port
+	if world != "":
+		d["world"] = world.left(TRAVEL_WORLD_MAX)
+		var list: Array = []
+		for h in hosts:
+			if list.size() < TRAVEL_HOSTS_MAX and String(h).length() <= TRAVEL_HOST_MAX:
+				list.append(String(h))
+		d["hosts"] = list
 	return var_to_bytes(d)
 
 
+const TRAVEL_MAX: int = 1024
+const TRAVEL_HOSTS_MAX: int = 4
+const TRAVEL_HOST_MAX: int = 80
+const TRAVEL_WORLD_MAX: int = 40
+
+
+## {} — кадр негодный. Рейс в соседний мир — с ключами world (String) и hosts (Array строк):
+## чужой тип или лишняя длина — кадр отброшен целиком, а не «летим неизвестно куда».
 static func decode_travel(b: PackedByteArray) -> Dictionary:
-	if b.size() < 4 or b.size() > 256:
+	if b.size() < 4 or b.size() > TRAVEL_MAX:
 		return {}
 	var v = bytes_to_var(b)
 	if typeof(v) != TYPE_DICTIONARY or typeof(v.get("seed")) != TYPE_INT or typeof(v.get("biome")) != TYPE_STRING:
 		return {}
+	if v.has("port") and typeof(v["port"]) != TYPE_INT:
+		return {}
+	if v.has("world") or v.has("hosts"):
+		if typeof(v.get("world")) != TYPE_STRING or typeof(v.get("hosts")) != TYPE_ARRAY:
+			return {}
+		if String(v["world"]).length() > TRAVEL_WORLD_MAX or (v["hosts"] as Array).size() > TRAVEL_HOSTS_MAX:
+			return {}
+		for h in v["hosts"]:
+			if typeof(h) != TYPE_STRING or String(h).length() > TRAVEL_HOST_MAX:
+				return {}
 	return v
 
 

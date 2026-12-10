@@ -132,6 +132,8 @@ func _stop_tick(delta: float) -> void:
 		_save("остановка")
 		if Universe.active():
 			Universe.forget(World.biome)
+		if Links.active():
+			Links.forget()   # созвездие: соседи сразу видят, что рейса сюда нет
 		Net.leave(Net.R_HOST_LEFT)
 		_stage = Stage.CHILDREN
 		_stop_left = CHILDREN_WAIT_SEC

@@ -214,6 +214,8 @@ static func apply(d: Dictionary) -> bool:
 	# Хранитель мира: файл записан до того, как в файл мира дописали устав, — пост встаёт
 	# сейчас; пост из файла — на месте, мир знает его клетку.
 	World.ensure_keeper()
+	# Порт котолётов — так же: по доске порта из файла или поставить сейчас.
+	World.ensure_port()
 	var grown: String = ""
 	if vm < 0:
 		# Файл старой версии: что ставит генератор — на своё место в этом мире.
@@ -915,7 +917,11 @@ static func _net_gather(d: Dictionary) -> void:
 		players[int(uid)] = (Net.parked[uid] as Dictionary).duplicate(true)
 	for h in Game.players:
 		if is_instance_valid(h) and int(h.net_uid) != 0:
-			players[int(h.net_uid)] = hero_entry(h)
+			var entry: Dictionary = hero_entry(h)
+			# Мир записали, пока герой сидел в кабине котолёта: в файле он стоит у дверцы.
+			if Game.voyage != null:
+				Game.voyage.park_at_door(h, entry)
+			players[int(h.net_uid)] = entry
 	d["players"] = players
 
 

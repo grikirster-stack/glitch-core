@@ -478,10 +478,13 @@ func generate(p_seed: int) -> void:
 		_place_ski_resort()
 	# --- 10a'''. Свой мир сервера: свои блоки в породе и на поверхности, постройки.
 	keeper_cell = Vector2i(-1, -1)   # хранитель есть только у мира с уставом
+	port_cell = Vector2i(-1, -1)     # и порт котолётов — тоже
+	port_board = Vector2i(-1, -1)
 	if WorldPack.active():
 		_place_pack_blocks()
 		_place_pack_structures()
 		_place_keeper()
+		_place_port(true)
 	# --- 10a''''. Дорога в спрятанный Мурград: лианы на остров и колодец в пещеру — по
 	# готовой земле (озёра и постройки мира уже стоят), до растений и лиан.
 	_place_village_way()
@@ -1897,6 +1900,173 @@ func _keeper_floor(x: int) -> int:
 ## Пост хранителя этого мира (null — хранителя нет).
 func keeper_post() -> KeeperPost:
 	return machines.get(keeper_cell) as KeeperPost
+
+
+# ------------------------------------------------------------------ ПОРТ КОТОЛЁТОВ
+## Порт (keeper.port файла мира, docs/adr/0009-living-universe.md § 8): площадка из плит
+## мастерской (как пол лагеря), на которой котолёт уже стоит, а рядом — доска склада и сундук
+## для билета. Котолёт ставит Voyage (ensure_port), площадку держит хранитель
+## (KeeperPost.blueprint): плита — не товар, её он кладёт без запаса.
+
+## Клетка котолёта порта — над серединой площадки ((-1, -1) — порта нет).
+var port_cell: Vector2i = Vector2i(-1, -1)
+## Клетка доски порта ((-1, -1) — доске негде встать: летать можно только даром).
+var port_board: Vector2i = Vector2i(-1, -1)
+## Колонок площадки слева и справа от клетки котолёта: слева — доска, сундук и проход.
+const PORT_LEFT: int = 5
+const PORT_RIGHT: int = 3
+## Неба над площадкой расчищаем столько клеток выше носа (Voyage.SKY_NEED и запас).
+const PORT_SKY: int = 14
+## Из чего площадка: плита мастерской — пол лагеря. Не копается в руки и не кладётся из рюкзака.
+const PORT_FLOOR: int = IDs.T.STEEL
+
+
+## Поставить порт. fresh — мир только что построен генератором: землю под площадкой можно
+## выровнять. Иначе мир пришёл из сохранения и давно перестроен: ровнять нельзя — порт встаёт
+## только на свободное место (или точно в keeper.port.at) и трогает три клетки под котолётом.
+func _place_port(fresh: bool) -> void:
+	port_cell = Vector2i(-1, -1)
+	port_board = Vector2i(-1, -1)
+	var p: Dictionary = WorldPack.port()
+	if p.is_empty():
+		return
+	var cell: Vector2i = _port_spot(p, fresh)
+	if cell.x < 0:
+		print("МИР: порту котолётов негде встать — задайте keeper.port.at (клетка котолёта)")
+		return
+	_port_pad(cell, fresh)
+	port_cell = cell
+	var desk: Vector2i = _port_desk(p, cell)
+	if desk.x < 0 or not MachineBase.place_machine("Storage", desk):
+		print("МИР: доске порта негде встать рядом с котолётом — задайте keeper.port.board")
+		return
+	var board: StorageBoard = machines[desk]
+	board.permanent = true
+	board.port = cell
+	port_board = desk
+	if MachineBase.place_machine("Chest", desk + Vector2i(1, 0)):
+		(machines[desk + Vector2i(1, 0)] as Chest).permanent = true
+
+
+## Мир пришёл из сохранения: порт узнаём по его доске; доски нет (порт дописали в файл мира
+## позже) — ставим сейчас, ничего не ровняя. Зовёт хост после загрузки. true — порт есть.
+func ensure_port() -> bool:
+	port_cell = Vector2i(-1, -1)
+	port_board = Vector2i(-1, -1)
+	if WorldPack.port().is_empty():
+		return false
+	for c in machines:
+		var m = machines[c]
+		if m is StorageBoard and is_instance_valid(m) and (m as StorageBoard).port.x >= 0:
+			port_board = c
+			port_cell = (m as StorageBoard).port
+			return true
+	_place_port(false)
+	return port_cell.x >= 0
+
+
+## Клетка котолёта порта: keeper.port.at — точно; иначе колонка keeper.port.x от центра мира
+## (нет — правее поста хранителя), сдвинутая к ближнему свободному месту.
+func _port_spot(p: Dictionary, fresh: bool) -> Vector2i:
+	var at = p.get("at")
+	if at is Array and at.size() == 2:
+		return Vector2i(clampi(int(at[0]), 4, W - 5), clampi(int(at[1]), Rocket.H_TILES + 2, H - 4))
+	var want: int = W / 2 + 40
+	if p.get("x") != null:
+		want = W / 2 + int(p["x"])
+	elif keeper_cell.x >= 0:
+		want = keeper_cell.x + PORT_LEFT + 8
+	var keep: Array = _pack_keepout()
+	var span: int = PORT_LEFT + PORT_RIGHT + 1
+	for d in 80:
+		for cx in [want + d, want - d]:
+			var x0: int = cx - PORT_LEFT
+			if x0 < 4 or x0 + span > W - 4 or not _pack_free(keep, x0, span):
+				continue
+			# Не на посту хранителя и не на его сундуке.
+			if keeper_cell.x >= 0 and keeper_cell.x + 1 >= x0 - 1 and keeper_cell.x <= x0 + span:
+				continue
+			var y: int = _keeper_floor(cx)
+			if y < Rocket.H_TILES + PORT_SKY or y > H - 5 or _port_wet(x0, span, y):
+				continue
+			if not fresh and not _port_clear(Vector2i(cx, y)):
+				continue
+			return Vector2i(cx, y)
+	return Vector2i(-1, -1)
+
+
+## Вода или лава на площадке — порт туда не встаёт.
+func _port_wet(x0: int, span: int, y: int) -> bool:
+	for x in range(x0, x0 + span):
+		for yy in [y, y + 1]:
+			if DB.is_liquid(get_tile(x, yy)):
+				return true
+	return false
+
+
+## Свободно ли место под котолёт в перестроенном мире: твёрдый пол в три клетки, над ним
+## воздух на высоту котолёта и ни одной постройки игрока.
+func _port_clear(c: Vector2i) -> bool:
+	for dx in [-1, 0, 1]:
+		if not DB.tile_solid(get_tile(c.x + dx, c.y + 1)):
+			return false
+		for dy in range(0, Rocket.H_TILES + 1):
+			var at: Vector2i = Vector2i(c.x + dx, c.y - dy)
+			if get_tile_v(at) != IDs.T.AIR or machines.has(at):
+				return false
+	return true
+
+
+## Площадка под котолётом. Новый мир: девять колонок выровнены, верх — плиты, небо над
+## ними чисто. Перестроенный мир: только три клетки пола под котолётом и место корпуса.
+func _port_pad(c: Vector2i, fresh: bool) -> void:
+	var gy: int = c.y + 1
+	if not fresh:
+		for dx in [-1, 0, 1]:
+			if not DB.tile_solid(get_tile(c.x + dx, gy)):
+				set_tile(c.x + dx, gy, PORT_FLOOR)
+			for dy in range(0, Rocket.H_TILES + 1):
+				var at: Vector2i = Vector2i(c.x + dx, c.y - dy)
+				if at.y >= 0 and get_tile_v(at) != IDs.T.AIR and not machines.has(at):
+					set_tile(at.x, at.y, IDs.T.AIR)
+		return
+	for x in range(c.x - PORT_LEFT, c.x + PORT_RIGHT + 1):
+		for y in range(maxi(2, gy - Rocket.H_TILES - PORT_SKY), gy):
+			if get_tile(x, y) != IDs.T.AIR:
+				set_tile_raw(x, y, IDs.T.AIR)
+		set_tile_raw(x, gy, PORT_FLOOR)
+		# Под площадкой пусто (склон, пещера у поверхности) — подсыпать до твёрдого.
+		var y2: int = gy + 1
+		while y2 < H - 3 and not DB.tile_solid(get_tile(x, y2)) and y2 < gy + 12:
+			set_tile_raw(x, y2, IDs.T.DIRT)
+			y2 += 1
+		if x < surface.size():
+			surface[x] = gy
+
+
+## Где встать доске порта (сундук — справа от неё): keeper.port.board — точно; иначе слева от
+## котолёта, а занято — справа. Две свободные клетки на твёрдом полу.
+func _port_desk(p: Dictionary, c: Vector2i) -> Vector2i:
+	var b = p.get("board")
+	if b is Array and b.size() == 2:
+		var exact: Vector2i = Vector2i(int(b[0]), int(b[1]))
+		return exact if _desk_free(exact) else Vector2i(-1, -1)
+	for off in [-4, -5, 3, 4, -6, 5, -7, 6]:
+		for dy in [0, -1, 1, -2, 2]:
+			var desk: Vector2i = Vector2i(c.x + off, c.y + dy)
+			if _desk_free(desk):
+				return desk
+	return Vector2i(-1, -1)
+
+
+func _desk_free(desk: Vector2i) -> bool:
+	if desk.x < 3 or desk.x + 1 > W - 4 or desk.y < 3 or desk.y > H - 4:
+		return false
+	for dx in [0, 1]:
+		var at: Vector2i = desk + Vector2i(dx, 0)
+		if get_tile_v(at) != IDs.T.AIR or machines.has(at) or not DB.tile_solid(get_tile(at.x, at.y + 1)):
+			return false
+	return true
 
 
 func _pack_free(keep: Array, x0: int, wdt: int) -> bool:
