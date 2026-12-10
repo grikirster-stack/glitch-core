@@ -555,8 +555,9 @@ func _patch(src: String) -> void:
 	# Клиенту нашивка идёт двумя байтами в хвосте состояния, сохранение её помнит.
 	_post.patch_done = 7
 	var tail: PackedByteArray = _post.net_state()
+	# Последний байт хвоста — номер постройки библиотеки (сценарий inventor): тут её нет.
 	ok("нашивка в хвосте состояния: номер рисунка и число стежков", tail.size() >= KeeperPost.NET_TAIL
-			and int(tail[tail.size() - 2]) == 1 and int(tail[tail.size() - 1]) == 7)
+			and int(tail[tail.size() - 3]) == 1 and int(tail[tail.size() - 2]) == 7 and int(tail[tail.size() - 1]) == 0)
 	ok("сохранение с нашивкой записано", Save.save_game(SLOT))
 	_post.patch_no = 2
 	_post.patch_done = 1

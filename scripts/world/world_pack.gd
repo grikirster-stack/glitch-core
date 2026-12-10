@@ -18,6 +18,18 @@ const MAX_BYTES: int = 48000
 const MAX_STRUCT_W: int = 48
 const MAX_STRUCT_H: int = 40
 const MAX_STRUCTURES: int = 12
+## Постройки-машины в рисунке постройки: в legend символ — не блок, а описание
+## {"item": "EMBER", "dir": 0, "state": {…}}. В разобранной legend такой символ — число
+## MACHINE_BASE − номер описания в списке machines постройки.
+const MACHINE_BASE: int = -10
+## Клеток с машинами в одной постройке и ключей состояния у одной машины — не больше.
+const MAX_STRUCT_MACHINES: int = 48
+const MAX_MACHINE_STATE: int = 8
+## Какие машины можно рисовать в постройке: логика на лучах, заводной котик и мелочи без
+## хозяйства. Сундук — по-прежнему слово "chest" (у него содержимое).
+const MACHINES_OK: Array = ["Ember", "ColorGlass", "Shutter", "Lever", "Button", "Plate", "Sensor", "SignalLamp",
+		"Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Clockwork", "Mirror", "Prism", "Mixer",
+		"Counter", "CatBed", "Barrel"]
 const MAX_RECIPES: int = 16
 const MAX_INTRO: int = 6
 const BIOMES_OK: Array = ["meadow", "snow", "mushroom"]
@@ -31,11 +43,13 @@ const KEEPER_AREAS: int = 8
 const KEEPER_AREA_CELLS: int = 4000
 ## Случаи, на которые у хранителя есть фразы (KeeperRules.DEFAULT_PHRASES — умолчания). Номер
 ## случая идёт по сети: только дописывать в конец.
-const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait", "patch"]
+const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait", "patch", "new", "fuel"]
 ## Нашивок на грудке (keeper.patches) — не больше: он вышивает их одну за другой.
 const KEEPER_PATCHES: int = 12
-## Во фразе хранителя — имя того, к кому он обращается (KeeperRules.fill). Других вставок нет.
+## Во фразе хранителя — имя того, к кому он обращается (KeeperRules.fill), и название того, что
+## он строит (случай new). Других вставок нет.
 const KEEPER_NICK: String = "{nick}"
+const KEEPER_THING: String = "{thing}"
 ## Строк в билете порта (keeper.port.ticket) — не больше: список должен помещаться на доске.
 const PORT_TICKET_LINES: int = 6
 
@@ -68,7 +82,7 @@ static func defaults() -> Dictionary:
 				"lava": 1.0, "trees": 1.0, "lakes": 1.0,
 				"ores": {"coal": 1.0, "copper": 1.0, "iron": 1.0, "crystal": 1.0, "scrap": 1.0, "sulfur": 1.0},
 				"plants": {"density": 1.0, "kinds": []},
-				"weather": "auto", "sky": {}},
+				"weather": "auto", "sky": {}, "seed": -1},
 		"rules": {"day_length": 1.0, "night_danger": 1.0, "phantoms": true,
 				"mobs": {"ninja": true, "worm": true, "birds": true, "giant": true},
 				"fall_damage": 1.0, "gravity": 1.0, "jump": 1.0, "regrow": 1.0, "fatigue": 1.0,
@@ -139,6 +153,11 @@ static func ore(kind: String) -> float:
 ## Базовый биом мира файла ("" — нет файла).
 static func biome() -> String:
 	return String(data["world"]["biome"]) if not data.is_empty() else ""
+
+
+## Сид генератора из файла мира (world.seed); −1 — не задан (сид случайный или из --seed=).
+static func world_seed() -> int:
+	return int(data["world"].get("seed", -1)) if not data.is_empty() else -1
 
 
 ## Погода: "snow", "spores", "none" или "" — по биому.
@@ -306,6 +325,14 @@ static func _parse_world(v, p: Dictionary, warns: Array) -> void:
 		w["plants"]["kinds"] = kinds
 	var we: String = String(v.get("weather", "auto"))
 	w["weather"] = we if WEATHER_OK.has(we) else "auto"
+	# Сид генератора: автор подобрал его под свои постройки (деревня встаёт по сиду и может
+	# занять их место — `--pack-check` покажет «сдвинута»). Флаг --seed= главнее.
+	if v.has("seed"):
+		var sd = v["seed"]
+		if (sd is int or sd is float) and float(sd) >= 0.0 and float(sd) <= 2147483647.0 and is_equal_approx(float(sd), roundf(float(sd))):
+			w["seed"] = int(sd)
+		else:
+			warns.append("world.seed: нужно целое число 0…2147483647 — сид будет случайным")
 	var sky = v.get("sky", {})
 	if sky is Dictionary and not sky.is_empty():
 		var out: Dictionary = {}
@@ -454,11 +481,19 @@ static func _parse_structures(v, p: Dictionary, slots: Dictionary, errors: Array
 			errors.append("structures «%s»: строка длиннее %d символов" % [nm, MAX_STRUCT_W])
 			continue
 		var legend: Dictionary = {}
+		var machines: Array = []
 		var lg = s.get("legend", {})
 		if lg is Dictionary:
 			for ch in lg.keys():
 				if String(ch).length() != 1:
 					errors.append("structures «%s»: в legend ключ «%s» — один символ" % [nm, ch])
+					continue
+				if lg[ch] is Dictionary:
+					# Машина: огонёк, плитка, пульт заводного котика… (MACHINES_OK).
+					var spec: Dictionary = _machine_spec(lg[ch], slots, errors, "structures «%s»: legend «%s»" % [nm, ch])
+					if not spec.is_empty():
+						legend[String(ch)] = MACHINE_BASE - machines.size()
+						machines.append(spec)
 					continue
 				var val: String = String(lg[ch])
 				if val == "keep":
@@ -480,14 +515,90 @@ static func _parse_structures(v, p: Dictionary, slots: Dictionary, errors: Array
 		if not unknown.is_empty():
 			errors.append("structures «%s»: символы без legend: %s" % [nm, "".join(PackedStringArray(unknown.keys()))])
 			continue
+		var machine_cells: int = 0
+		for r4 in rows:
+			for c2 in String(r4):
+				if int(legend.get(c2, 0)) <= MACHINE_BASE:
+					machine_cells += 1
+		if machine_cells > MAX_STRUCT_MACHINES:
+			errors.append("structures «%s»: машин в рисунке %d — не больше %d" % [nm, machine_cells, MAX_STRUCT_MACHINES])
+			continue
 		var place: String = String(s.get("place", "ground"))
 		if not ["ground", "sky", "underground"].has(place):
 			warns.append("structures «%s»: place «%s» — можно ground, sky, underground" % [nm, place])
 			place = "ground"
 		out.append({"name": nm, "x": clampi(int(s.get("x", 40)), -300, 300), "place": place,
 				"depth": clampi(int(s.get("depth", 12)), 0, 60), "rows": rows, "legend": legend,
+				"machines": machines,
 				"chest": _items(s.get("chest", []), slots, errors, "structures «%s».chest" % nm, 8)})
 	p["structures"] = out
+
+
+## Описание машины в legend постройки: {"item": ключ предмета-постройки, "dir": 0..7,
+## "state": {ключ: значение}} → {kind, item, dir, state}; {} — описание кривое (ошибка в errors).
+##   dir — «поворот» машины: у огонька — куда светит (0 — вправо, 1 — вниз, 2 — влево, 3 —
+##   вверх), у мигалки и задержки — номер такта, у пианино — нота, у пульта — сторона котика;
+##   state — те же ключи, что машина пишет в сохранение (color у огонька, filter у стекла,
+##   on у рычага, mode у заслонки, tape и slow у пульта): значения проверяет сама машина,
+##   как при загрузке мира. Ленту пульта можно писать словами: "шаг шаг кругом жди".
+static func _machine_spec(v: Dictionary, slots: Dictionary, errors: Array, where: String) -> Dictionary:
+	var key: String = String(v.get("item", ""))
+	var id: int = item_id(key, slots)
+	var place: String = DB.item_place(id) if id >= 0 else ""
+	var kind: String = place.substr(8) if place.begins_with("machine:") else ""
+	if kind == "" or not MACHINES_OK.has(kind):
+		errors.append("%s — «%s» нельзя нарисовать в постройке (можно предметы: %s)" % [where, key, ", ".join(PackedStringArray(machine_keys()))])
+		return {}
+	var state: Dictionary = {}
+	var raw = v.get("state", {})
+	if raw is Dictionary:
+		for k in raw.keys():
+			var name: String = String(k)
+			var val = raw[k]
+			if state.size() >= MAX_MACHINE_STATE or not name.is_valid_identifier() or name.begins_with("_") \
+					or ["kind", "cell", "permanent", "hp", "max_hp"].has(name):
+				errors.append("%s — ключ состояния «%s» не годится" % [where, name])
+				return {}
+			if name == "tape" and val is String:
+				var cmds: Array = []
+				for word in String(val).to_lower().replace(",", " ").split(" ", false):
+					var c: int = ClockworkConsole.CMD_NAME.find(word)
+					if c <= 0:
+						errors.append("%s — лента: нет команды «%s» (есть: шаг, кругом, жди)" % [where, word])
+						return {}
+					cmds.append(c)
+				val = cmds
+			if val is Array:
+				var nums: Array = []
+				for x in val:
+					if not (x is int or x is float) or nums.size() >= 32:
+						errors.append("%s — «%s»: список — до 32 чисел" % [where, name])
+						return {}
+					nums.append(int(x))
+				state[name] = nums
+			elif val is bool or val is int:
+				state[name] = val
+			elif val is float:
+				state[name] = int(val) if is_equal_approx(val, roundf(val)) else val
+			elif val is String:
+				state[name] = String(val).substr(0, 64)
+			else:
+				errors.append("%s — «%s»: значение — число, да/нет, строка или список чисел" % [where, name])
+				return {}
+	elif raw != null:
+		errors.append("%s — state: нужен объект {ключ: значение}" % where)
+		return {}
+	return {"kind": kind, "item": id, "dir": clampi(int(v.get("dir", 0)), 0, 7), "state": state}
+
+
+## Ключи предметов, которые можно нарисовать машиной в постройке (справка, сообщения).
+static func machine_keys() -> Array:
+	var out: Array = []
+	for id in DB.item_defs.keys():
+		var place: String = DB.item_place(int(id))
+		if place.begins_with("machine:") and MACHINES_OK.has(place.substr(8)):
+			out.append(IDs.I.keys()[int(id)])
+	return out
 
 
 ## Хранитель мира — устав (docs/adr/0009-living-universe.md, docs/world-packs.md): котик,
@@ -562,6 +673,20 @@ static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, wa
 			errors.append("keeper.areas: в областях больше %d клеток — хранителю столько не удержать" % KEEPER_AREA_CELLS)
 			break
 		(k["areas"] as Array).append({"name": an, "rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y]})
+	# Библиотека «на вырост» (ADR-009 § 5): постройки файла, которых в мире сначала нет, — он
+	# соберёт их сам, по блоку, одну за другой: следующую — через library_days смен после того,
+	# как закончил предыдущую. Их он держит всегда.
+	k["library"] = []
+	for raw in _arr(v.get("library", [])):
+		var lib_key: String = _str(raw, 40)
+		if not known.has(lib_key):
+			errors.append("keeper.library: «%s» — нет такой постройки в structures (есть: %s)" % [lib_key,
+					", ".join(PackedStringArray(known)) if not known.is_empty() else "ни одной"])
+		elif not (k["library"] as Array).has(lib_key):
+			(k["library"] as Array).append(lib_key)
+			if not (k["keeps"] as Array).is_empty() and not (k["keeps"] as Array).has(lib_key):
+				(k["keeps"] as Array).append(lib_key)
+	k["library_days"] = int(_clamp(v, "library_days", 3.0, 1.0, 30.0, warns, "keeper"))
 	k["port"] = _parse_port(v.get("port", null), slots, errors, warns)
 	k["patches"] = _parse_patches(v, nm, errors, warns)
 	if (k["keeps"] as Array).is_empty() and (k["areas"] as Array).is_empty() and known.is_empty() \
@@ -579,10 +704,10 @@ static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, wa
 				var s2: String = _str(line, 90)
 				if s2 != "" and lines.size() < KEEPER_PHRASES:
 					lines.append(s2)
-					var rest: String = s2.replace(KEEPER_NICK, "")
+					var rest: String = s2.replace(KEEPER_NICK, "").replace(KEEPER_THING, "")
 					if rest.contains("{") or rest.contains("}"):
-						warns.append("keeper.phrases.%s: во фразе «%s» из вставок работает только %s — имя того, к кому он обращается"
-								% [case, s2, KEEPER_NICK])
+						warns.append("keeper.phrases.%s: во фразе «%s» из вставок работают только %s — имя того, к кому он обращается, — и %s — что он строит"
+								% [case, s2, KEEPER_NICK, KEEPER_THING])
 			if not lines.is_empty():
 				(k["phrases"] as Dictionary)[String(case)] = lines
 	p["keeper"] = k

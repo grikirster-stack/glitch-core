@@ -1749,6 +1749,9 @@ func _pack_keepout() -> Array:
 ## над землёй, underground — верх на depth клеток под землёй (комната в породе).
 func _place_pack_structures() -> void:
 	pack_structures.clear()
+	var keeper: Dictionary = WorldPack.keeper()
+	var keeps: Array = keeper.get("keeps", [])
+	var library: Array = keeper.get("library", [])
 	for s in WorldPack.data["structures"]:
 		var rows: Array = s["rows"]
 		var hgt: int = rows.size()
@@ -1794,7 +1797,16 @@ func _place_pack_structures() -> void:
 			continue
 		rec["rect"] = Rect2i(x0, top_y, wdt, hgt)
 		var legend: Dictionary = s["legend"]
+		var specs: Array = s.get("machines", [])
+		# Постройка «на вырост» (keeper.library): в мире сначала только ровная площадка и её
+		# сундуки — рисунок по блоку соберёт хранитель, когда придёт её время.
+		var later: bool = library.has(String(s["name"]))
+		rec["later"] = later
+		# Машины постройки, которую держит хранитель, — часть мира: забрать нельзя, крутить и
+		# настраивать можно (он вернёт, как было).
+		var kept: bool = not keeper.is_empty() and (keeps.is_empty() or keeps.has(String(s["name"])))
 		var chests: Array[Vector2i] = []
+		var machs: Array = []
 		for ry in hgt:
 			var row2: String = String(rows[ry])
 			for cx in row2.length():
@@ -1812,13 +1824,89 @@ func _place_pack_structures() -> void:
 					set_tile_raw(cell.x, cell.y, IDs.T.AIR)
 					chests.append(cell)
 					continue
+				if later:
+					set_tile_raw(cell.x, cell.y, IDs.T.AIR)
+					continue
+				if v <= WorldPack.MACHINE_BASE:
+					set_tile_raw(cell.x, cell.y, IDs.T.AIR)
+					machs.append([cell, specs[WorldPack.MACHINE_BASE - v]])
+					continue
 				set_tile_raw(cell.x, cell.y, v)
 		for c in chests:
 			if MachineBase.place_machine("Chest", c):
 				var chest: Chest = machines[c]
 				for e in s["chest"]:
 					chest.receive_item(int(e[0]), int(e[1]))
+		for e2 in machs:
+			pack_machine_put(e2[0], e2[1], kept)
 		rec["ok"] = true
+
+
+## Поставить машину из рисунка постройки файла мира (WorldPack._machine_spec): клетка должна
+## быть пустой; машина встаёт и получает поворот и состояние описания. Зовут генератор и
+## хранитель — он чинит и строит теми же руками (KeeperPost). false — не встала.
+func pack_machine_put(c: Vector2i, spec: Dictionary, kept: bool = false) -> bool:
+	if machines.has(c) or get_tile_v(c) != IDs.T.AIR:
+		return false
+	if not MachineBase.place_machine(String(spec["kind"]), c):
+		return false
+	var m: MachineBase = machines[c]
+	if kept:
+		m.permanent = true
+		m.turn_free = true
+		m.kept = true
+	pack_machine_apply(m, spec)
+	return true
+
+
+## Повернуть и настроить машину по описанию из файла мира: поворот и ключи состояния — те же,
+## что машина пишет в сохранение, значения она проверяет сама (load_state). Заводной котик
+## после этого стоит у пульта: лента начнётся с первой клетки.
+func pack_machine_apply(m: MachineBase, spec: Dictionary) -> void:
+	var d: Dictionary = m.save_state()
+	d["dir"] = int(spec.get("dir", 0))
+	var state: Dictionary = spec.get("state", {})
+	for k in state:
+		d[k] = state[k]
+	m.load_state(d)
+	if m.has_method("go_home"):
+		m.call("go_home")
+	if beams != null:
+		beams.mark_dirty()
+	m.queue_redraw()
+
+
+## Та ли машина стоит, что описана в файле мира: вид, поворот и названные ключи состояния.
+## Остальное (горит ли лампа, где сейчас заводной котик) — её жизнь, а не настройка.
+static func pack_machine_same(m: MachineBase, spec: Dictionary) -> bool:
+	if m == null or not is_instance_valid(m) or String(m.kind) != String(spec.get("kind", "")):
+		return false
+	var steps: int = m.turn_steps if m.turn_steps > 1 else 4
+	if posmod(m.dir, steps) != posmod(int(spec.get("dir", 0)), steps):
+		return false
+	var state: Dictionary = spec.get("state", {})
+	if state.is_empty():
+		return true
+	var have: Dictionary = m.save_state()
+	for k in state:
+		if not _same_setting(have.get(k), state[k]):
+			return false
+	return true
+
+
+static func _same_setting(a, b) -> bool:
+	if b is Array:
+		if not (a is Array or a is PackedByteArray or a is PackedInt32Array) or a.size() != (b as Array).size():
+			return false
+		for i in (b as Array).size():
+			if int(a[i]) != int(b[i]):
+				return false
+		return true
+	if b is bool:
+		return a is bool and bool(a) == bool(b)
+	if b is int or b is float:
+		return (a is int or a is float) and is_equal_approx(float(a), float(b))
+	return a is String and String(a) == String(b)
 
 
 ## Хранитель мира (устав — раздел keeper файла, docs/adr/0009-living-universe.md): его пост

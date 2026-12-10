@@ -32,8 +32,9 @@ enum St { HOME, GO, FIX, BACK, WAIT }
 
 ## Хвост net_state после базы: состояние u8 · цель ходки dx, dy s16 · что несёт (тайл) u8 ·
 ## случай фразы u8 · номер фразы u8 · счётчик фраз u8 · к кому обращается (слот игрока, NO_SLOT —
-## ни к кому) u8 · номер нашивки u8 · сколько её клеток вышито u8. Доля пути — в progress базы.
-const NET_TAIL: int = 12
+## ни к кому) u8 · номер нашивки u8 · сколько её клеток вышито u8 · за сколько построек
+## библиотеки он уже взялся u8. Доля пути — в progress базы.
+const NET_TAIL: int = 13
 const NO_SLOT: int = NetCodec.TEAM_NO_SLOT
 ## Случай «готовая фраза чата» (в say_case и в кадре CHAT.NPC): номер фразы — ChatRules.PHRASES.
 const CASE_READY: int = 100
@@ -57,7 +58,7 @@ const SEE_DIST: float = 240.0
 ## когда кого-то видит. Случая нет в таблице («готово») — только облачко.
 const CHAT_GAP: float = 45.0
 const CHAT_HELLO_AGAIN: float = 600.0
-const CHAT_CASE_GAP: Dictionary = {"fix": 240.0, "tidy": 360.0, "wait": 300.0, "patch": 600.0}
+const CHAT_CASE_GAP: Dictionary = {"fix": 240.0, "tidy": 360.0, "wait": 300.0, "patch": 600.0, "new": 60.0, "fuel": 600.0}
 ## Помнит стольких, с кем здоровался.
 const CHAT_MEMORY: int = 64
 ## Слышит готовые фразы чата от героев не дальше стольких px и отвечает, как ответил бы игрок:
@@ -76,6 +77,8 @@ const PATCH_DAY: int = 2
 const PATCH_STITCH: float = 12.0
 ## Готовый рисунок носит столько смен, потом распарывает и берётся за следующий.
 const PATCH_WEAR: int = 2
+## Что у него в лапах, когда он несёт машину (плитку, пульт): цвет этого тайла.
+const MACHINE_LOOK: int = IDs.T.STEEL
 ## Ник над головой — на этой высоте над макушкой, облачко — над ником (как у героя в чате).
 const NICK_LIFT: float = 9.0
 const SAY_LIFT: float = 22.0
@@ -100,6 +103,8 @@ var carry_tile: int = IDs.T.AIR
 var fixed: int = 0
 var tidied: int = 0
 var trips: int = 0
+## Сколько раз подкинул уголь в огоньки своих построек.
+var fed: int = 0
 ## Снимки областей устава: какими хранитель их застал (по порядку keeper.areas).
 var area_shots: Array = []
 ## Снимок площадки порта (port_rect): пусто — ещё не снят или порта нет.
@@ -121,6 +126,11 @@ var chat_lines: int = 0
 var patch_no: int = 0
 var patch_done: int = 0
 var patch_day: int = 0
+## Библиотека «на вырост» (keeper.library): за сколько её построек он уже взялся, в какую смену
+## закончил последнюю (0 — ещё не начинал считать) и строит ли сейчас.
+var lib_n: int = 0
+var lib_day: int = 0
+var lib_busy: bool = false
 
 var _t: float = 0.0
 var _timer: float = 0.0
@@ -259,7 +269,7 @@ func blueprint() -> Dictionary:
 		return _bp
 	_bp_ready = true
 	var k: Dictionary = rules()
-	_bp = KeeperRules.structures_blueprint(k)
+	_bp = KeeperRules.structures_blueprint(k, lib_n)
 	var areas: Array = k.get("areas", [])
 	if area_shots.size() != areas.size():
 		area_shots.clear()
@@ -302,6 +312,7 @@ func _plan() -> void:
 		state = St.HOME
 		trip_cells = Vector2i.ZERO
 		progress = 0.0
+		_library_step()
 		return
 	var box: Chest = chest()
 	var have: Dictionary = stock_of(box)
@@ -309,7 +320,9 @@ func _plan() -> void:
 	var target: Vector2i = Vector2i(-9999, -9999)
 	var picked: Array = []
 	var take: Dictionary = {}
-	var tidy_only: bool = true
+	# О чём он скажет, уходя: чинит (блок или машина), подкидывает уголь или только убирает.
+	var mends: bool = false
+	var fuels: bool = false
 	for f in faults:
 		var c: Vector2i = f["cell"]
 		if picked.size() >= limit:
@@ -325,11 +338,13 @@ func _plan() -> void:
 				continue
 			have[item] = int(have[item]) - 1
 			take[item] = int(take.get(item, 0)) + 1
-		if int(f["want"]) != IDs.T.AIR:
-			tidy_only = false
+		if String(f.get("fix", "")) == "fuel":
+			fuels = true
+		elif int(f["want"]) != IDs.T.AIR or f.has("mach"):
+			mends = true
 		if target.x <= -9999:
 			target = c
-			carry_tile = int(f["want"])
+			carry_tile = MACHINE_LOOK if f.has("mach") else int(f["want"])
 		picked.append(c)
 	if picked.is_empty():
 		# Чинить есть что, а нечем: ждёт подвоза и говорит об этом.
@@ -355,7 +370,7 @@ func _plan() -> void:
 	progress = 0.0
 	state = St.GO
 	trips += 1
-	_say("tidy" if tidy_only else "fix")
+	_say("fix" if mends else ("fuel" if fuels else "tidy"))
 
 
 ## Починить одну клетку ходки. false — на этом месте дел больше нет.
@@ -365,9 +380,13 @@ func _fix_one() -> bool:
 		var bp: Dictionary = blueprint()
 		if not bp.has(c):
 			continue
-		var f: Dictionary = KeeperRules.fault_at(c, int(bp[c]))
+		var f: Dictionary = KeeperRules.fault_at(c, bp[c])
 		if f.is_empty():
 			continue   # уже в порядке: кто-то починил раньше
+		if f.has("mach"):
+			if not _fix_machine(c, f):
+				continue   # машины в сумке нет — в следующую ходку
+			return not _todo.is_empty()
 		var want: int = int(f["want"])
 		var need: Dictionary = KeeperRules.needs(f)
 		var item: int = int(need["item"])
@@ -404,6 +423,86 @@ func _fix_one() -> bool:
 			NetPlayers.send_sound(at, "place", -12.0, 1.1)
 		return not _todo.is_empty()
 	return false
+
+
+## Клетка машины его постройки: поставить машину из сумки (чужой блок на её месте снять и
+## унести), настроить ту, что стоит, как в файле мира — повернуть, вернуть ленту пульта,
+## отвести заводного котика к пульту — или подкинуть уголь в огонёк. false — нечем.
+func _fix_machine(c: Vector2i, f: Dictionary) -> bool:
+	var spec: Dictionary = f["mach"]
+	var how: String = String(f.get("fix", ""))
+	if how == "fuel":
+		var ember = World.machines.get(c)
+		if not (ember is Ember) or int(_bag.get(IDs.I.COAL, 0)) <= 0 or (ember as Ember).add_coal(1) <= 0:
+			return false
+		_bag[IDs.I.COAL] = int(_bag[IDs.I.COAL]) - 1
+		fed += 1
+		carry_tile = IDs.T.COAL_ORE
+		var ember_at: Vector2 = World.cell_to_world(c)
+		Sfx.play_at("craft", ember_at, -12.0)
+		if Net.is_host():
+			NetPlayers.send_sound(ember_at, "craft", -12.0, 1.0)
+		return true
+	if how == "set":
+		var m = World.machines.get(c)
+		if m == null or not is_instance_valid(m):
+			return false
+		World.pack_machine_apply(m, spec)
+	else:
+		var item: int = int(spec["item"])
+		if int(_bag.get(item, 0)) <= 0:
+			return false
+		if int(f["have"]) != IDs.T.AIR:
+			var find: int = int(KeeperRules.needs(f)["find"])
+			if find != IDs.I.NONE:
+				_finds[find] = int(_finds.get(find, 0)) + 1
+			tidied += 1
+			World.set_tile(c.x, c.y, IDs.T.AIR)
+		if not World.pack_machine_put(c, spec, true):
+			return false
+		_bag[item] = int(_bag[item]) - 1
+	fixed += 1
+	carry_tile = MACHINE_LOOK
+	var at: Vector2 = World.cell_to_world(c)
+	NetPlayers.play_fx(NetCodec.Fx.CHIP_TILE, at, MACHINE_LOOK)
+	Sfx.play_at("place", at, -12.0, 1.1)
+	if Net.is_host():
+		NetPlayers.send_fx(NetCodec.Fx.CHIP_TILE, at, MACHINE_LOOK)
+		NetPlayers.send_sound(at, "place", -12.0, 1.1)
+	return true
+
+
+# ------------------------------------------------------------------ БИБЛИОТЕКА «НА ВЫРОСТ»
+
+## Что он сейчас строит или построил последним из библиотеки устава ("" — ещё ничего).
+func thing_name() -> String:
+	var lib: Array = rules().get("library", [])
+	return String(lib[lib_n - 1]) if lib_n >= 1 and lib_n <= lib.size() else ""
+
+
+## Всё в порядке, а со дня, когда он закончил прошлую постройку, прошло library_days смен —
+## берётся за следующую из библиотеки устава: её рисунок встаёт в эталон, дальше он строит её
+## так же, как чинит, — по блоку из сундука. true — взялся за новую.
+func _library_step() -> bool:
+	var lib: Array = rules().get("library", [])
+	if lib_busy:
+		# Стройка закончена: поломок нет. Отсюда считаем смены до следующей.
+		lib_busy = false
+		lib_day = Game.day_number
+		return false
+	if lib_n >= lib.size():
+		return false
+	if lib_day <= 0:
+		lib_day = Game.day_number   # первый день хранителя в этом мире
+		return false
+	if Game.day_number < lib_day + int(rules().get("library_days", 3)):
+		return false
+	lib_n += 1
+	lib_busy = true
+	_bp_ready = false
+	_scan_t = 0.5
+	_say("new")
+	return true
 
 
 ## Вернулся: находки и лишнее — в сундук (не влезло — на землю у поста), сразу новая сверка.
@@ -617,7 +716,7 @@ func _show_phrase() -> void:
 		var lines: Array = KeeperRules.phrases(rules(), case)
 		if lines.is_empty():
 			return
-		say_text = KeeperRules.fill(String(lines[posmod(say_i, lines.size())]), say_nick)
+		say_text = KeeperRules.fill(String(lines[posmod(say_i, lines.size())]), say_nick, thing_name())
 	say_t = SAY_TIME
 	_say_lines = SpeechBubble.wrap(say_text, SAY_COLS)
 	queue_redraw()
@@ -736,7 +835,7 @@ func _chat_ok(case: String) -> bool:
 ## Только что сказанное — строкой в чат (NetChat): себе и тем, кто рядом. Чат в этой игре
 ## выключен — строки нет, и перерывы не тратятся.
 func _chat_line(case: String) -> void:
-	if not NetChat.resident_say(keeper_name(), say_text, keeper_world_pos(), say_case, say_i, say_to):
+	if not NetChat.resident_say(keeper_name(), say_text, keeper_world_pos(), say_case, say_i, say_to, lib_n):
 		return
 	_chat_until = _clock + CHAT_GAP
 	if CHAT_CASE_GAP.has(case):
@@ -897,8 +996,12 @@ func save_state() -> Dictionary:
 	d["fixed"] = fixed
 	d["tidied"] = tidied
 	d["trips"] = trips
+	if fed != 0:
+		d["fed"] = fed
 	if patch_no != 0 or patch_done != 0:
 		d["patch"] = [patch_no, patch_done, patch_day]
+	if lib_n != 0 or lib_day != 0:
+		d["lib"] = [lib_n, lib_day, 1 if lib_busy else 0]
 	if not area_shots.is_empty():
 		var shots: Array = []
 		for s in area_shots:
@@ -921,12 +1024,18 @@ func load_state(d: Dictionary) -> void:
 	fixed = maxi(0, int(d.get("fixed", 0)))
 	tidied = maxi(0, int(d.get("tidied", 0)))
 	trips = maxi(0, int(d.get("trips", 0)))
+	fed = maxi(0, int(d.get("fed", 0)))
 	var patch = d.get("patch", [])
 	var has_patch: bool = patch is Array and patch.size() == 3
 	patch_no = maxi(0, int(patch[0])) if has_patch else 0
 	patch_done = clampi(int(patch[1]), 0, Atelier.CELLS) if has_patch else 0
 	patch_day = maxi(0, int(patch[2])) if has_patch else 0
 	_patch_key = -1
+	var lib = d.get("lib", [])
+	var has_lib: bool = lib is Array and lib.size() == 3
+	lib_n = maxi(0, int(lib[0])) if has_lib else 0
+	lib_day = maxi(0, int(lib[1])) if has_lib else 0
+	lib_busy = int(lib[2]) != 0 if has_lib else false
 	area_shots.clear()
 	var shots = d.get("areas", [])
 	if shots is Array:
@@ -961,6 +1070,7 @@ func net_state() -> PackedByteArray:
 	b[o + 9] = say_to & 0xFF
 	b[o + 10] = patch_no & 0xFF
 	b[o + 11] = patch_done & 0xFF
+	b[o + 12] = lib_n & 0xFF
 	return b
 
 
@@ -980,6 +1090,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	say_to = int(b[o + 9])
 	patch_no = int(b[o + 10])
 	patch_done = int(b[o + 11])
+	lib_n = int(b[o + 12])
 	if n != say_n:
 		say_n = n
 		# К кому он обращается — ник по слоту из списка игроков этой игры.

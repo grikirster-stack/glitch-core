@@ -1991,8 +1991,9 @@ static func team_schema_sample() -> PackedByteArray:
 ##   TEXT   — u8 длина · текст UTF-8, не длиннее CHAT_TEXT_MAX байт;
 ##   NPC    — строка соседа по миру (KeeperPost: котик, который живёт в мире и говорит фразами
 ##            его файла): слот — к кому он обращается (TEAM_NO_SLOT — ни к кому) · u8 случай
-##            (WorldPack.KEEPER_CASES) · u8 номер фразы. Слов в кадре нет: клиент берёт их из
-##            своей копии файла мира. Только хост → клиенты.
+##            (WorldPack.KEEPER_CASES) · u8 номер фразы · u8 число к фразе (случай «new» —
+##            номер постройки библиотеки, название которой встаёт на место «{thing}»). Слов
+##            в кадре нет: клиент берёт их из своей копии файла мира. Только хост → клиенты.
 ## Клиент → хост: слот не читается — хост знает отправителя по соединению. Хост → клиенты:
 ## сообщение, которое уже прошло проверку и фильтр (ChatRules.judge).
 ## Только дописывать в конец (иначе — поднять Net.PROTO).
@@ -2013,9 +2014,9 @@ static func encode_chat(kind: int, slot: int, phrase: int = 0, text: String = ""
 	return s.data_array
 
 
-## Строка соседа по миру: к кому обращается (слот), случай и номер фразы.
-static func encode_chat_npc(slot: int, case: int, index: int) -> PackedByteArray:
-	return PackedByteArray([ChatEv.NPC, slot & 0xFF, case & 0xFF, index & 0xFF])
+## Строка соседа по миру: к кому обращается (слот), случай, номер фразы и число к ней.
+static func encode_chat_npc(slot: int, case: int, index: int, arg: int = 0) -> PackedByteArray:
+	return PackedByteArray([ChatEv.NPC, slot & 0xFF, case & 0xFF, index & 0xFF, arg & 0xFF])
 
 
 ## {kind, slot, phrase, text} или {} у битого (чужой вид, не тот размер, текст длиннее
@@ -2032,8 +2033,8 @@ static func decode_chat(b: PackedByteArray) -> Dictionary:
 		if t != null and b.size() - 3 <= CHAT_TEXT_MAX:
 			return {"kind": kind, "slot": int(b[1]), "phrase": 0, "text": String(t)}
 	elif kind == ChatEv.NPC:
-		if b.size() == 4:
-			return {"kind": kind, "slot": int(b[1]), "phrase": int(b[2]), "index": int(b[3]), "text": ""}
+		if b.size() == 5:
+			return {"kind": kind, "slot": int(b[1]), "phrase": int(b[2]), "index": int(b[3]), "arg": int(b[4]), "text": ""}
 	return {}
 
 
@@ -2041,7 +2042,7 @@ static func decode_chat(b: PackedByteArray) -> Dictionary:
 static func chat_schema_sample() -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
 	for p in [encode_chat(ChatEv.PHRASE, 2, 5), encode_chat(ChatEv.TEXT, 3, 0, "Привет, я тут!"),
-			encode_chat_npc(1, 0, 1)]:
+			encode_chat_npc(1, 0, 1, 2)]:
 		out.append_array(encode_u32((p as PackedByteArray).size()))
 		out.append_array(p)
 	out.append_array(var_to_bytes([ChatEv.keys(), CHAT_TEXT_MAX, ChatRules.MODE_KEYS, ChatRules.PHRASES]))

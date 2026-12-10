@@ -4592,7 +4592,10 @@ func _try_pickup(cell: Vector2i) -> bool:
 	if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
 		return false
 	if bool(m.permanent):
-		_notify("Это постройка базы — её нельзя забрать", Color(1.0, 0.6, 0.5))
+		# Машину соседа по миру (KeeperPost, MachineBase.kept) забрать нельзя, но крутить и
+		# настраивать можно: об этом и говорим.
+		_notify("Это штука соседа: забрать нельзя, а покрутить и настроить — можно" if bool(m.get("kept"))
+				else "Это постройка базы — её нельзя забрать", Color(1.0, 0.6, 0.5))
 		return true
 	if m is Chest and not _chest_empty(m):
 		_notify(_chest_full_text(m), Color(1.0, 0.6, 0.5), MachineBase.machine_item_id(String(m.kind)))

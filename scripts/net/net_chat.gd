@@ -190,7 +190,7 @@ func _on_chat(sender: int, payload: PackedByteArray) -> void:
 	if int(d["kind"]) == NetCodec.ChatEv.NPC:
 		# Сосед по миру говорит только с хоста: от клиента такой кадр — мусор.
 		if not Net.is_host() and sender == 1:
-			_show_resident_frame(int(d["slot"]), int(d["phrase"]), int(d["index"]))
+			_show_resident_frame(int(d["slot"]), int(d["phrase"]), int(d["index"]), int(d["arg"]))
 		return
 	var text_kind: bool = int(d["kind"]) == NetCodec.ChatEv.TEXT
 	if Net.is_host():
@@ -322,10 +322,11 @@ func _now() -> float:
 ## Котик, который живёт в этом мире (KeeperPost), написал в чат — так же, как пишут игроки:
 ## строкой «Ник: текст», тем же, кому слышен игрок на его месте (_spread_at). Зовут хост и
 ## одиночная игра. at — где он стоит. case и index — случай и номер фразы файла мира (или
-## KeeperPost.CASE_READY и номер готовой фразы чата), to_slot — к кому он обращается: слов в
-## кадре нет, клиент берёт их из своей копии файла мира. false — чат выключен (режим игры, а
+## KeeperPost.CASE_READY и номер готовой фразы чата), to_slot — к кому он обращается, arg —
+## число к фразе (номер постройки библиотеки для «{thing}»): слов в кадре нет, клиент берёт
+## их из своей копии файла мира. false — чат выключен (режим игры, а
 ## в одиночной — настройка устройства): строки не будет ни у кого.
-static func resident_say(nick: String, body: String, at: Vector2, case: int, index: int, to_slot: int) -> bool:
+static func resident_say(nick: String, body: String, at: Vector2, case: int, index: int, to_slot: int, arg: int = 0) -> bool:
 	if nick == "" or body == "":
 		return false
 	if not Net.is_online():
@@ -340,7 +341,7 @@ static func resident_say(nick: String, body: String, at: Vector2, case: int, ind
 	if chat == null or not is_instance_valid(chat) or not chat._active or not Net.is_host() \
 			or server_mode() == ChatRules.Mode.OFF:
 		return false
-	chat._spread_at(at, NetCodec.encode_chat_npc(to_slot, case, index))
+	chat._spread_at(at, NetCodec.encode_chat_npc(to_slot, case, index, arg))
 	# В журнал сервера — как любая строка чата: взрослый видит, что говорилось в игре.
 	print("ЧАТ: %s: %s" % [nick, body])
 	chat.stats["resident"] = int(chat.stats.get("resident", 0)) + 1
@@ -349,7 +350,7 @@ static func resident_say(nick: String, body: String, at: Vector2, case: int, ind
 
 
 ## Кадр CHAT.NPC у клиента: слова — из своей копии файла мира (она пришла с приветствием).
-func _show_resident_frame(to_slot: int, case: int, index: int) -> void:
+func _show_resident_frame(to_slot: int, case: int, index: int, arg: int = 0) -> void:
 	var k: Dictionary = WorldPack.keeper()
 	if k.is_empty():
 		return
@@ -366,7 +367,10 @@ func _show_resident_frame(to_slot: int, case: int, index: int) -> void:
 		if lines.is_empty():
 			return
 		var whom: String = "" if to_slot == NetCodec.TEAM_NO_SLOT else NetTeam.nick_of_slot(to_slot)
-		body = KeeperRules.fill(String(lines[posmod(index, lines.size())]), whom)
+		# Число к фразе — номер постройки библиотеки: её название встаёт на место «{thing}».
+		var lib: Array = k.get("library", [])
+		var thing: String = String(lib[arg - 1]) if arg >= 1 and arg <= lib.size() else ""
+		body = KeeperRules.fill(String(lines[posmod(index, lines.size())]), whom, thing)
 	stats["resident"] = int(stats.get("resident", 0)) + 1
 	_show_resident(String(k.get("name", "")), body)
 

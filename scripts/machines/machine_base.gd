@@ -52,6 +52,9 @@ var permanent: bool = false
 ## Постройку главы разобрать нельзя, а крутить нужно: зеркала радиодвора в «Первом
 ## рейсе». Без флага неразборная постройка не крутится (тап мимо уводил луч лагеря).
 var turn_free: bool = false
+## Машина постройки, которую держит сосед по миру (хранитель, KeeperPost): забрать её нельзя,
+## а крутить и настраивать можно — он вернёт, как было. Ставит World.pack_machine_put.
+var kept: bool = false
 
 
 static func place_machine(p_kind: String, c: Vector2i) -> bool:
@@ -539,6 +542,8 @@ func save_state() -> Dictionary:
 	# Ключ есть только у поворотных построек главы: чужой сейв и пакет сети не растут.
 	if turn_free:
 		d["turn_free"] = true
+	if kept:
+		d["kept"] = true
 	return d
 
 
@@ -555,6 +560,7 @@ func load_state(d: Dictionary) -> void:
 	work_time = float(d.get("work_time", work_time))
 	permanent = bool(d.get("permanent", permanent))
 	turn_free = bool(d.get("turn_free", turn_free))
+	kept = bool(d.get("kept", kept))
 	raid_stopped = bool(d.get("raid_stopped", false))
 	_output = load_counts(d.get("output", {}))
 	_last_progress = -1.0

@@ -24,6 +24,8 @@ const DEFAULT_PHRASES: Dictionary = {
 	"done": ["Вот, как новое.", "Порядок."],
 	"wait": ["Блоки кончились — жду подвоза.", "Положишь блоков в мой сундук — починю быстрее."],
 	"patch": ["Смотри, {nick}, какую нашивку я вышил!", "Нашивка готова! Свою можно вышить в ателье — оно в главном меню."],
+	"new": ["Придумал новую штуку: «{thing}». Сейчас соберу!", "{nick}, смотри — строю «{thing}»."],
+	"fuel": ["Подкину уголька в огоньки: ночью без угля они гаснут.", "Огоньку нужен уголь — несу."],
 }
 ## Тайлы «земли»: друг друга заменяют без починки.
 const SOIL: Array = [IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS]
@@ -39,15 +41,22 @@ static func phrases(keeper: Dictionary, case: String) -> Array:
 	return own if not own.is_empty() else DEFAULT_PHRASES.get(case, [])
 
 
-## Фраза с именем того, к кому он обращается, на месте «{nick}». Обращаться не к кому — «{nick}»
-## уходит вместе с запятой рядом: «Привет, {nick}! Заходи» → «Привет! Заходи».
-static func fill(text: String, nick: String) -> String:
-	var mark: String = WorldPack.KEEPER_NICK
-	if not text.contains(mark):
-		return text
-	if nick != "":
-		return text.replace(mark, nick)
+## Фраза с именем того, к кому он обращается, на месте «{nick}» и с названием того, что он
+## строит, на месте «{thing}». Обращаться не к кому — «{nick}» уходит вместе с запятой рядом:
+## «Привет, {nick}! Заходи» → «Привет! Заходи». Названия нет — «новую штуку».
+static func fill(text: String, nick: String, thing: String = "") -> String:
 	var out: String = text
+	var what: String = WorldPack.KEEPER_THING
+	if out.contains(what):
+		if thing != "":
+			out = out.replace(what, thing)
+		else:
+			out = out.replace("«" + what + "»", "новую штуку").replace(what, "новую штуку")
+	var mark: String = WorldPack.KEEPER_NICK
+	if not out.contains(mark):
+		return out
+	if nick != "":
+		return out.replace(mark, nick)
 	for cut in [", " + mark, mark + ", ", " " + mark, mark + " ", mark]:
 		out = out.replace(cut, "")
 	out = out.strip_edges()
@@ -102,33 +111,62 @@ static func item_for(tile: int) -> int:
 	return int(_item_of.get(tile, IDs.I.NONE))
 
 
-## Эталон построек файла мира, которые держит хранитель: клетка → тайл. Постройка, которую
+## Эталон построек файла мира, которые держит хранитель: клетка → тайл (число) или машина
+## (словарь WorldPack._machine_spec: вид, предмет, поворот, состояние). Постройка, которую
 ## генератор не поставил (некуда, не влезла), в эталон не идёт. Сундуки постройки и клетки
-## «не трогать» — не его забота.
-static func structures_blueprint(keeper: Dictionary) -> Dictionary:
+## «не трогать» — не его забота. Постройки «на вырост» (keeper.library) входят в эталон по
+## одной: первые lib_n из списка — те, за которые он уже взялся.
+static func structures_blueprint(keeper: Dictionary, lib_n: int = 0) -> Dictionary:
 	var out: Dictionary = {}
 	if not WorldPack.active():
 		return out
 	var keeps: Array = keeper.get("keeps", [])
+	var library: Array = keeper.get("library", [])
 	var defs: Array = WorldPack.data["structures"]
 	for i in mini(defs.size(), World.pack_structures.size()):
-		var rec: Dictionary = World.pack_structures[i]
-		var def: Dictionary = defs[i]
-		if not bool(rec["ok"]) or (not keeps.is_empty() and not keeps.has(String(def["name"]))):
+		var nm: String = String(defs[i]["name"])
+		if not keeps.is_empty() and not keeps.has(nm):
 			continue
-		var origin: Vector2i = (rec["rect"] as Rect2i).position
-		var legend: Dictionary = def["legend"]
-		var rows: Array = def["rows"]
-		for ry in rows.size():
-			var row: String = String(rows[ry])
-			for cx in row.length():
-				var ch: String = row[cx]
-				if ch == " ":
-					continue
-				var want: int = IDs.T.AIR if ch == "." else int(legend.get(ch, -2))
-				if want >= 0:
-					out[origin + Vector2i(cx, ry)] = want
+		if library.find(nm) >= lib_n:
+			continue   # её время ещё не пришло: на месте — пустая площадка
+		_structure_into(out, i)
 	return out
+
+
+## Клетки постройки файла мира с именем nm — как в эталоне. Пусто — такой постройки нет или
+## она не встала.
+static func structure_cells(nm: String) -> Dictionary:
+	var out: Dictionary = {}
+	if not WorldPack.active():
+		return out
+	var defs: Array = WorldPack.data["structures"]
+	for i in mini(defs.size(), World.pack_structures.size()):
+		if String(defs[i]["name"]) == nm:
+			_structure_into(out, i)
+	return out
+
+
+## Дописать в эталон out клетки постройки номер i файла мира (по её рисунку и месту в мире).
+static func _structure_into(out: Dictionary, i: int) -> void:
+	var rec: Dictionary = World.pack_structures[i]
+	if not bool(rec["ok"]):
+		return
+	var def: Dictionary = WorldPack.data["structures"][i]
+	var origin: Vector2i = (rec["rect"] as Rect2i).position
+	var legend: Dictionary = def["legend"]
+	var specs: Array = def.get("machines", [])
+	var rows: Array = def["rows"]
+	for ry in rows.size():
+		var row: String = String(rows[ry])
+		for cx in row.length():
+			var ch: String = row[cx]
+			if ch == " ":
+				continue
+			var want: int = IDs.T.AIR if ch == "." else int(legend.get(ch, -2))
+			if want >= 0:
+				out[origin + Vector2i(cx, ry)] = want
+			elif want <= WorldPack.MACHINE_BASE:
+				out[origin + Vector2i(cx, ry)] = specs[WorldPack.MACHINE_BASE - want]
 
 
 ## Снимок области: тайлы клеток прямоугольника построчно — какой хранитель её застал.
@@ -162,22 +200,66 @@ static func same(want: int, have: int) -> bool:
 	return want == have or (SOIL.has(want) and SOIL.has(have))
 
 
-## Что не так в клетке: {} — всё в порядке или не его дело; иначе {cell, want, have}.
-static func fault_at(cell: Vector2i, want: int) -> Dictionary:
+## Что не так в клетке: {} — всё в порядке или не его дело; иначе {cell, want, have} и, если
+## в клетке должна стоять машина, mach — её описание. want — тайл, которым клетка должна
+## стать (у машины — воздух: она встаёт в пустую клетку); have — тайл, что там сейчас.
+##   * клетка блока: блока нет, блок не тот или стоит лишний; постройку игрока на своей
+##     клетке он не трогает;
+##   * клетка машины: машины нет (в клетке пусто или чужой блок) — поставить (fix = "put");
+##     стоит та же машина, но повёрнута или настроена иначе — настроить (fix = "set"); в
+##     огоньке кончился запас угля — подкинуть (fix = "fuel"); стоит другая машина — это
+##     постройка игрока, не трогает.
+static func fault_at(cell: Vector2i, want) -> Dictionary:
 	var have: int = World.get_tile_v(cell)
-	if same(want, have) or DB.is_liquid(have):
+	if want is Dictionary:
+		var m = World.machines.get(cell)
+		if m != null and is_instance_valid(m):
+			if String(m.kind) != String(want["kind"]):
+				return {}
+			if not machine_ok(m, want):
+				return {"cell": cell, "want": IDs.T.AIR, "have": IDs.T.AIR, "mach": want, "fix": "set"}
+			if wants_fuel(m):
+				return {"cell": cell, "want": IDs.T.AIR, "have": IDs.T.AIR, "mach": want, "fix": "fuel"}
+			return {}
+		if DB.is_liquid(have):
+			return {}
+		return {"cell": cell, "want": IDs.T.AIR, "have": have, "mach": want, "fix": "put"}
+	if same(int(want), have) or DB.is_liquid(have):
 		return {}
-	# Постройка игрока на его клетке: не трогает (этап К1 — только блоки).
+	# Постройка игрока на его клетке: не трогает.
 	if World.machines.has(cell):
 		return {}
-	return {"cell": cell, "want": want, "have": have}
+	return {"cell": cell, "want": int(want), "have": have}
+
+
+## В порядке ли машина эталона: поворот и настройки — как в файле мира. Заводной котик не
+## стоит в отказе («не могу: стена») и, когда не едет, стоит у пульта, как поставили: увели
+## (пуск из окна посреди ленты, «стоп» на полпути) — его надо вернуть. Отсюда правило для
+## лент в файле мира: лента кончается там, где началась, — у пульта и лицом в ту же сторону.
+static func machine_ok(m: MachineBase, spec: Dictionary) -> bool:
+	if not World.pack_machine_same(m, spec):
+		return false
+	if m is ClockworkConsole:
+		var console: ClockworkConsole = m as ClockworkConsole
+		if int(console.state) == ClockworkConsole.St.FAIL:
+			return false
+		if int(console.state) != ClockworkConsole.St.RUN \
+				and (console.where() != console.home() or console.facing() != console.home_face()):
+			return false
+	return true
+
+
+## Огоньку его постройки пора подкинуть угля: запас в топке кончился (днём под небом он горит
+## от солнца, ночью — от угля; один уголь горит Balance.EMBER_COAL_SECONDS).
+static func wants_fuel(m: MachineBase) -> bool:
+	return m is Ember and int((m as Ember).coal) <= 0
 
 
 ## Поломки эталона, ближние к клетке from — первыми; не больше max_n.
 static func faults(blueprint: Dictionary, from: Vector2i, max_n: int) -> Array:
 	var out: Array = []
 	for cell in blueprint:
-		var f: Dictionary = fault_at(cell, int(blueprint[cell]))
+		var f: Dictionary = fault_at(cell, blueprint[cell])
 		if not f.is_empty():
 			out.append(f)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -204,4 +286,11 @@ static func needs(fault: Dictionary) -> Dictionary:
 		find = DB.tile_drop(have)
 		if find == IDs.I.NONE:
 			find = item_for(have)
-	return {"item": item_for(want) if want != IDs.T.AIR else IDs.I.NONE, "find": find}
+	var item: int = item_for(want) if want != IDs.T.AIR else IDs.I.NONE
+	if fault.has("mach"):
+		match String(fault.get("fix", "")):
+			"put":
+				item = int((fault["mach"] as Dictionary)["item"])   # машину ставит из сундука, как блок
+			"fuel":
+				item = IDs.I.COAL
+	return {"item": item, "find": find}
