@@ -73,6 +73,11 @@ var render_time: float = 0.0
 var _buf: Dictionary = {}
 ## Фантомы по сети (MP-F, #92): строки пакета состояния, марионетки у клиента.
 var phantoms: NetPhantoms = null
+## «Рисунки других котиков» на этом экране (ателье, docs/adr/0010-atelier.md): настройка
+## устройства Atelier.read_show. Меняют через set_show_patterns — герои переодеваются сразу.
+var show_patterns: bool = true
+## Игроку с рисунком сказали, что в этой игре рисунки выключены.
+var said_patterns_off: bool = false
 
 
 func start(p_main: Node) -> void:
@@ -82,6 +87,8 @@ func start(p_main: Node) -> void:
 	add_child(phantoms)
 	phantoms.start(self)
 	process_physics_priority = -10   # раньше героев: прокси получают ввод в этом же кадре
+	# Настройку игрока читает только настоящая игра: проверки от неё не зависят.
+	show_patterns = Atelier.read_show() if Game.bag_limit else true
 	Net.session_started.connect(_begin)
 	Net.session_ended.connect(_end)
 	Net.peer_joined.connect(_on_peer_joined)
@@ -122,6 +129,7 @@ func _begin() -> void:
 		own.peer_id = Net.my_id()
 		own.nick = String(Net.session.get("nick", Net.local_profile.get("nick", "")))
 		own.net_epoch = 0
+		_dress_own(own)
 	for id in Net.peers:
 		_on_peer_joined(int(id), Net.peers[id])
 
@@ -141,6 +149,39 @@ func host_time() -> float:
 	return float(_frame) / float(Engine.physics_ticks_per_second)
 
 
+# ------------------------------------------------------------------ РИСУНКИ ИЗ АТЕЛЬЕ
+
+## Рисунок, в котором на этом экране ходит игрок из списка. Игра рисунки не раздаёт или
+## на этом устройстве чужие рисунки скрыты — без рисунка.
+func chest_of(info: Dictionary) -> PackedByteArray:
+	if not Net.patterns_on() or not show_patterns:
+		return PackedByteArray()
+	return Atelier.decode(String(info.get("chest", "")))
+
+
+## Свой герой в сети носит тот рисунок, что ушёл хосту в приветствии. Игра рисунки не
+## раздаёт — и свой не носит: иначе казалось бы, что его видят все. Об этом сказано словами.
+func _dress_own(own: Player) -> void:
+	var mine: PackedByteArray = Atelier.decode(String(Net.local_profile.get("chest", "")))
+	if Net.patterns_on():
+		if Net.local_profile.has("chest"):
+			own.set_chest(mine)
+		return
+	if not own.chest.is_empty() or Atelier.used(mine) > 0:
+		Game.notify(Atelier.NOTE_OFF + ".", Color(0.8, 0.8, 0.85))
+		said_patterns_off = true
+	own.set_chest(PackedByteArray())
+
+
+## «Рисунки других котиков»: показать или скрыть на этом экране — сразу, без перезахода.
+func set_show_patterns(on: bool) -> void:
+	show_patterns = on
+	for id in heroes:
+		var h: Player = heroes[id]
+		if is_instance_valid(h) and Net.peers.has(id):
+			h.set_chest(chest_of(Net.peers[id]))
+
+
 # ------------------------------------------------------------------ ГЕРОИ
 
 func _on_peer_joined(id: int, info: Dictionary) -> void:
@@ -153,6 +194,7 @@ func _on_peer_joined(id: int, info: Dictionary) -> void:
 		var h: Player = heroes[id]
 		h.nick = String(info.get("nick", h.nick))
 		h.look = int(info.get("look", h.look)) & 0xFFFF
+		h.set_chest(chest_of(info))
 		if Net.is_host():
 			h.apply_skills(Skills.unpack(int(info.get("skills", 0))))
 		return
@@ -161,6 +203,7 @@ func _on_peer_joined(id: int, info: Dictionary) -> void:
 	p.peer_id = id
 	p.look = int(info.get("look", 0)) & 0xFFFF
 	p.nick = String(info.get("nick", ""))
+	p.set_chest(chest_of(info))
 	if Net.is_host():   # навыки героя клиента: копку, урон, усталость считает хост
 		p.apply_skills(Skills.unpack(int(info.get("skills", 0))))
 	main.add_child(p)

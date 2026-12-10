@@ -27,7 +27,8 @@ const ALIVE_STALE: float = 12.0
 const SLEEP_AFTER: float = 900.0
 const INTAKE_EVERY: float = 1.0
 ## Флаги сервера, которые дом передаёт процессам биомов как есть (docs/server.md).
-const FORWARD_FLAGS: PackedStringArray = ["--server-stats", "--server-awake", "--chat", "--rentals", "--rent-time"]
+const FORWARD_FLAGS: PackedStringArray = ["--server-stats", "--server-awake", "--chat", "--rentals", "--rent-time",
+		"--patterns"]
 
 ## Имя вселенной ("" — обычная игра). Ставит main.gd по --universe=.
 static var uname: String = ""

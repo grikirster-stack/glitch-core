@@ -20,8 +20,12 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 82
-const SCHEMA_HASH: String = "498c6357bf841bfe4b62bb41567419f7"
+const SCHEMA_PROTO: int = 83
+const SCHEMA_HASH: String = "a1a467085a4eefbe38bbe59311f56e2a"
+
+## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
+const HEART: String = "04400440414444444444444404444440004444000004400000000000"
+const STRIPES: String = "bbbbbbbb000000007777777700000000bbbbbbbb0000000077777777"
 
 const PORT_BASE: int = 24900
 const LOOP: String = "127.0.0.1"
@@ -58,6 +62,13 @@ func ok(label: String, cond: bool, extra: String = "") -> void:
 		print("  FAIL %s %s" % [label, extra])
 
 
+## Секция теста дошла до своего конца: её функция вернула true. Ошибка скрипта обрывает
+## функцию на полуслове, и проверки ниже ошибки просто не считаются — итог оставался
+## зелёным. Так с версии 0.47.0 молча пропадали семьдесят проверок кодека.
+func _reached(section: String, done: Variant) -> void:
+	ok("секция «%s» дошла до конца" % section, done is bool and bool(done))
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
@@ -75,18 +86,18 @@ func _until(cond: Callable, timeout: float) -> bool:
 
 func _run() -> void:
 	await process_frame          # автозагрузки (DB, World) готовы
-	_codec()
-	_codec_inv()   # MP-G (#91): команды InvOps, CHEST, TECH
-	_codec_coop()  # MP-I (#94): смерть, вклад в релей, итоги
-	_codec_team()   # MP-J (#95): TEAM — перекличка, маска и «глюк» двойника
-	_codec_chat()   # чат (docs/chat.md): CHAT
-	_chat_filter()  # фильтр слов чата, ников и названий
-	_chat_rules()   # режимы чата и решение хоста по сообщению
-	_sizes()
-	_handshake_table()
-	_server_rules()
-	await _loop()
-	_schema()
+	_reached("кодек", _codec())
+	_reached("кодек инвентаря", _codec_inv())   # MP-G (#91): команды InvOps, CHEST, TECH
+	_reached("кодек кооператива", _codec_coop())  # MP-I (#94): смерть, вклад в релей, итоги
+	_reached("кодек команды", _codec_team())   # MP-J (#95): TEAM — перекличка, маска и «глюк» двойника
+	_reached("кодек чата", _codec_chat())   # чат (docs/chat.md): CHAT
+	_reached("фильтр слов", _chat_filter())  # фильтр слов чата, ников и названий
+	_reached("режимы чата", _chat_rules())   # режимы чата и решение хоста по сообщению
+	_reached("размеры сообщений", _sizes())
+	_reached("рукопожатие", _handshake_table())
+	_reached("правила сервера", _server_rules())
+	_reached("петля", await _loop())
+	_reached("схема", _schema())
 	print("")
 	print("ИТОГ: проверок %d, провалов %d" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -94,7 +105,7 @@ func _run() -> void:
 
 # ------------------------------------------------------------------ 1. КОДЕК
 
-func _codec() -> void:
+func _codec() -> bool:
 	print("== Кодек ==")
 	# Кадр
 	var fr: PackedByteArray = NetCodec.frame(NetCodec.Msg.STATE, PackedByteArray([1, 2]))
@@ -114,8 +125,16 @@ func _codec() -> void:
 
 	# Рукопожатие
 	var hello: Dictionary = {"proto": 1, "build": "0.5.0", "uid": -9223372036854775807, "nick": "Аня",
-			"look": 0xFFFF, "skills": Skills.pack({"dig": 3, "luck": 1})}
+			"look": 0xFFFF, "skills": Skills.pack({"dig": 3, "luck": 1}),
+			"chest": HEART}   # рисунок из ателье (PROTO 83)
 	ok("hello туда-обратно", NetCodec.decode_hello(NetCodec.encode_hello(hello)) == hello)
+	# Самое длинное приветствие: ник в шестнадцать русских букв, длинная сборка, рисунок на
+	# весь холст — и всё ещё с запасом до предела.
+	var fat: Dictionary = {"proto": NetS.PROTO, "build": "v123.456.789-rc.12", "uid": 9223372036854775807,
+			"nick": "Абвгдежзийклмноп", "look": 0xFFFF, "skills": 0xFFFF, "chest": "f".repeat(Atelier.CELLS)}
+	var fat_b: PackedByteArray = NetCodec.encode_hello(fat)
+	ok("hello с рисунком на весь холст помещается в %d Б с запасом" % NetCodec.HELLO_MAX,
+			fat_b.size() <= NetCodec.HELLO_MAX - 96 and NetCodec.decode_hello(fat_b) == fat, "%d Б" % fat_b.size())
 	ok("hello: мусор → {}", NetCodec.decode_hello(PackedByteArray([1, 2, 3])).is_empty())
 	ok("hello: не словарь → {}", NetCodec.decode_hello(var_to_bytes([1, 2])).is_empty())
 	ok("hello: поле не того типа → {}", NetCodec.decode_hello(var_to_bytes({"proto": "1", "build": "dev",
@@ -129,7 +148,8 @@ func _codec() -> void:
 			"mission": "siege",   # ADR-004: глава кампании хоста
 			"biome": "snow",      # котолёт: биом мира хоста (PROTO 33)
 			"pack": "",           # свой мир сервера (PROTO 38)
-			"chat": 2}            # режим чата игры (ChatRules.Mode, PROTO 57)
+			"chat": 2,            # режим чата игры (ChatRules.Mode, PROTO 57)
+			"patterns": 1}        # рисунки из ателье в этой игре (PROTO 83)
 	ok("welcome туда-обратно", NetCodec.decode_welcome(NetCodec.encode_welcome(welcome)) == welcome)
 	# Свой мир сервера: файл мира едет в приветствии (gzip+base64) — большой тоже.
 	var pack_src: String = FileAccess.get_file_as_string("res://worlds/star_garden.json")
@@ -142,12 +162,34 @@ func _codec() -> void:
 			and NetCodec.decode_welcome(wb) == welcome and wp.from_wire(wire) == pack_src, str(wb.size()))
 
 	# Список игроков
-	var roster: Array = [{"slot": 0, "peer": 1, "uid": -1, "look": 0, "nick": "Хост"},
-			{"slot": 3, "peer": 2147483647, "uid": 9223372036854775807, "look": 0xFFFF, "nick": "Ёжик_42"}]
-	ok("ROSTER туда-обратно", NetCodec.decode_roster(NetCodec.encode_roster(roster)) == roster)
+	var roster: Array = [{"slot": 0, "peer": 1, "uid": -1, "look": 0, "nick": "Хост", "chest": ""},
+			{"slot": 3, "peer": 2147483647, "uid": 9223372036854775807, "look": 0xFFFF, "nick": "Ёжик_42",
+			"chest": HEART}]
+	ok("ROSTER туда-обратно: игрок без рисунка и с рисунком", NetCodec.decode_roster(NetCodec.encode_roster(roster)) == roster)
 	var rb: PackedByteArray = NetCodec.encode_roster(roster)
 	ok("ROSTER обрезанный → null", NetCodec.decode_roster(rb.slice(0, rb.size() - 1)) == null)
 	ok("ROSTER с хвостом → null", NetCodec.decode_roster(rb + PackedByteArray([0])) == null)
+	# Рисунок в списке: 28 байт на игрока с рисунком, один — без; мусор вместо рисунка
+	# хост не раздаёт; чужая длина блока рисунка — кадр битый.
+	var bare: Array = [{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост"}]
+	var bare_b: PackedByteArray = NetCodec.encode_roster(bare)
+	var worn: Array = [{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост", "chest": HEART}]
+	var worn_b: PackedByteArray = NetCodec.encode_roster(worn)
+	ok("ROSTER: рисунок — %d Б на игрока, без рисунка — один байт" % Atelier.WIRE_BYTES,
+			worn_b.size() - bare_b.size() == Atelier.WIRE_BYTES and Atelier.WIRE_BYTES == 28
+			and String(NetCodec.decode_roster(bare_b)[0]["chest"]) == "", "%d и %d Б" % [bare_b.size(), worn_b.size()])
+	var junk: Array = [{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост", "chest": "не рисунок"}]
+	ok("ROSTER: мусор вместо рисунка в список не попадает", NetCodec.encode_roster(junk) == bare_b)
+	var odd: PackedByteArray = bare_b.duplicate()
+	odd[odd.size() - 1] = 5
+	ok("ROSTER: блок рисунка чужой длины → null", NetCodec.decode_roster(odd + PackedByteArray([1, 2, 3, 4, 5])) == null)
+	var all_cells: PackedByteArray = Atelier.blank()
+	for i in Atelier.CELLS:
+		all_cells[i] = i % 16
+	ok("рисунок для сети: две клетки на байт туда-обратно; чужая длина — пустой холст",
+			Atelier.unpack(Atelier.pack(all_cells)) == all_cells and Atelier.pack(Atelier.blank()).is_empty()
+			and Atelier.used(Atelier.unpack(PackedByteArray([1, 2, 3]))) == 0
+			and Atelier.clean(HEART) == HEART and Atelier.clean("zz") == "" and Atelier.clean(HEART.to_upper()) == HEART)
 
 	# Тайлы и вода
 	var idx: PackedInt32Array = PackedInt32Array([0, 1, 115199, 0xFFFFFF])
@@ -360,10 +402,11 @@ func _codec() -> void:
 	var kinds_ok: bool = NetCodec.PHANTOM_KINDS == (load("res://scripts/entities/phantom.gd") as GDScript) \
 			.get_script_constant_map().get("KINDS", [])
 	ok("типы фантомов кодека = Phantom.KINDS (3 бита)", kinds_ok and NetCodec.PHANTOM_KINDS.size() <= 8)
+	return true
 
 
 ## Размеры кодека против var_to_bytes(Dictionary) — таблица замера.
-func _sizes() -> void:
+func _sizes() -> bool:
 	print("== Замер: размер сообщений, кодек против var_to_bytes ==")
 	var pl: Dictionary = {"slot": 1, "pos": Vector2(5000.25, 1400.5), "vel": Vector2(168, 0), "flags": 2,
 			"hp": 0.8, "mine_cell": 56789, "mine": 0.4, "held": 9, "anim": 0.3, "noise": 14.0}
@@ -406,6 +449,7 @@ func _sizes() -> void:
 		print("  | %s | %d | %d | %.1f |" % [r[0], r[1], r[2], float(r[2]) / float(r[1])])
 	ok("кодек: игрок 19 Б, фантом 12 Б, предмет 8 Б, ввод 26 Б", rows[0][1] == 19 and rows[1][1] == 12
 			and rows[2][1] == 8 and rows[4][1] == 26)
+	return true
 
 
 func _rep(d: Dictionary, n: int) -> Array:
@@ -417,7 +461,7 @@ func _rep(d: Dictionary, n: int) -> Array:
 
 # ------------------------------------------------------------------ 2. РУКОПОЖАТИЕ
 
-func _handshake_table() -> void:
+func _handshake_table() -> bool:
 	print("== Рукопожатие: таблица решений хоста ==")
 	var hs: Dictionary = {"proto": NetS.PROTO, "build": "0.5.0", "open": true, "free_slot": 2,
 			"nicks": ["Хост", "Аня"]}
@@ -484,6 +528,19 @@ func _handshake_table() -> void:
 	ok("флаги: --mp-join=ip:порт, --look обрезается до u16, плохой порт → 24642",
 			pj.get("join_ip") == "192.168.1.5" and pj.get("join_port") == 25000 and pj.get("look") == 0xFFFF
 			and pj.get("host_port") == NetS.GAME_PORT and pj.get("scenario") == "all" and pj.get("role") == 2, str(pj))
+	var pc: Dictionary = NetS.parse_args(PackedStringArray(["--mp-join=10.0.0.2", "--chest=" + HEART]))
+	ok("флаги: --chest= — рисунок из ателье для приветствия", pc.get("chest") == HEART, str(pc.get("chest")))
+	# Рисунки в игре: флаг сервера важнее настройки хозяина; мусор во флаге — как без него.
+	var allow: Array = [
+		[["--patterns=off"], true, false], [["--patterns=on"], false, true], [["--patterns=OFF"], true, false],
+		[["--patterns=да"], true, true], [["--patterns=да"], false, false], [[], true, true], [[], false, false],
+		[["--chat=off", "--patterns=off", "--seed=1"], true, false],
+	]
+	var allow_bad: Array = []
+	for row in allow:
+		if Atelier.host_allows(PackedStringArray(row[0]), bool(row[1])) != bool(row[2]):
+			allow_bad.append(row)
+	ok("флаг --patterns=off|on важнее настройки хозяина, без флага решает она", allow_bad.is_empty(), str(allow_bad))
 	var pd: Dictionary = NetS.parse_args(PackedStringArray(["--mp-join=10.0.0.2"]))
 	ok("флаги: --mp-join без порта → 24642", pd.get("join_ip") == "10.0.0.2" and pd.get("join_port") == NetS.GAME_PORT)
 	ok("без флагов --mp-* — пусто", NetS.parse_args(PackedStringArray(["--test", "--seed=1"])).is_empty())
@@ -505,12 +562,13 @@ func _handshake_table() -> void:
 	ok("UPnP: «серые» адреса (локальные, CGNAT 100.64/10) распознаны", grey_bad.is_empty(), str(grey_bad))
 	ok("UPnP: «белые» и кривые адреса не считаются серыми", white_bad.is_empty(), str(white_bad))
 	ok("сборка: application/config/version или dev", NetS.build_id() != "", NetS.build_id())
+	return true
 
 
 # ------------------------------------------------------------------ 2а. ВЫДЕЛЕННЫЙ СЕРВЕР
 
 ## Правила сервера на сорок мест (docs/server.md): чистые функции, без сети.
-func _server_rules() -> void:
+func _server_rules() -> bool:
 	print("== Выделенный сервер: правила ==")
 	# Список игроков для клиента: свой uid — настоящий, чужие — нули.
 	var full: Array = [{"slot": 0, "peer": 1, "uid": 11, "look": 0, "nick": "Сервер"},
@@ -593,6 +651,7 @@ func _server_rules() -> void:
 	ok("строка здоровья: среднее, p95 и максимум шага", is_equal_approx(float(s["avg"]), 50.5)
 			and is_equal_approx(float(s["p95"]), 96.0) and is_equal_approx(float(s["max"]), 100.0) and int(s["n"]) == 100, str(s))
 	ok("строка здоровья: пустой период — нули", int(stats.step_stats(PackedFloat32Array())["n"]) == 0)
+	return true
 
 
 # ------------------------------------------------------------------ 3. ПЕТЛЯ
@@ -621,10 +680,10 @@ func _count(sender: int, payload: PackedByteArray, n: Node, m: int) -> void:
 	d["last_%d" % m] = payload
 
 
-func _loop() -> void:
+func _loop() -> bool:
 	print("== Петля: хост + 3 клиента, ENet на %s ==" % LOOP)
 	var host: Node = _make("H")
-	host.local_profile = {"uid": 1, "nick": "Хост", "look": 0}
+	host.local_profile = {"uid": 1, "nick": "Хост", "look": 0, "chest": STRIPES}
 	var port: int = 0
 	var base: int = PORT_BASE + OS.get_process_id() % 90
 	for k in 10:
@@ -633,7 +692,7 @@ func _loop() -> void:
 			break
 	ok("хост слушает %s:%d" % [LOOP, port], port > 0 and host.is_host() and host.is_authority(), host.last_error)
 	if port == 0:
-		return
+		return true
 	var cl: Array = []
 	var nicks: Array = ["Аня", "Аня", "Борис", "Вера", "Глеб"]
 	for i in 5:
@@ -641,6 +700,9 @@ func _loop() -> void:
 		c.local_profile = {"uid": 100 + i, "nick": nicks[i], "look": 0x1100 + i}
 		cl.append(c)
 	cl[4].hello_proto = NetS.PROTO + 1
+	# Рисунки из ателье: у первого клиента — сердечко, у третьего в профиле мусор.
+	cl[0].local_profile["chest"] = HEART
+	cl[2].local_profile["chest"] = "не рисунок"
 
 	var t0: int = Time.get_ticks_usec()
 	for i in 3:
@@ -675,6 +737,31 @@ func _loop() -> void:
 	host_uids.sort()
 	ok("чужие uid клиенту не приходят (в списке — нули)", foreign_uids == [0, 0, 0], str(foreign_uids))
 	ok("хост знает настоящие uid", host_uids == [1, 100, 101, 102], str(host_uids))
+	# Рисунки из ателье: из приветствия — в список игроков, от хоста — каждому клиенту.
+	var art_host: Dictionary = {}
+	for id in host.peers:
+		art_host[int(host.peers[id].get("uid", 0))] = String(host.peers[id].get("chest", "?"))
+	ok("рисунки у хоста: свой, сердечко первого клиента; у второго нет, мусор третьего не принят",
+			art_host == {1: STRIPES, 100: HEART, 101: "", 102: ""}, str(art_host))
+	var art_seen: Dictionary = {}
+	for e in cl[1].roster():
+		art_seen[String(e.get("nick", "?"))] = String(e.get("chest", "?"))
+	var first_ann: String = "Аня" if cl[0].session.get("nick") == "Аня" else "Аня 2"   # кому из двух Ань достался ник
+	var want_seen: Dictionary = {"Хост": STRIPES, "Аня": "", "Аня 2": "", "Борис": ""}
+	want_seen[first_ann] = HEART
+	ok("рисунки у клиента — те же, что у хоста; игра их раздаёт — это пришло в приветствии",
+			art_seen == want_seen and cl[1].patterns_on() and cl[1].session.get("patterns") == true, str(art_seen))
+	# Хозяин игры рисунки выключил: в список не попадает ни свой, ни присланный.
+	var quiet: Node = NetS.new()
+	quiet.session = {"patterns": false}
+	var kept: Node = NetS.new()
+	kept.session = {"patterns": true}
+	ok("игра без рисунков их не раздаёт; игра с рисунками раздаёт вычищенную запись",
+			quiet.shared_chest({"chest": HEART}) == "" and kept.shared_chest({"chest": HEART}) == HEART
+			and kept.shared_chest({"chest": "мусор"}) == "" and kept.shared_chest({}) == ""
+			and kept.patterns_on() and quiet.patterns_on())   # вне сети свой рисунок виден всегда
+	quiet.free()
+	kept.free()
 
 	# Пятый игрок и чужой протокол.
 	var fail_reason: Array = ["", ""]
@@ -740,6 +827,7 @@ func _loop() -> void:
 	ok("хост ушёл: клиенты — «%s»" % NetS.R_HOST_LEFT, ended[0] == NetS.R_HOST_LEFT and ended[1] == NetS.R_HOST_LEFT,
 			str(ended))
 	ok("все снова OFFLINE", not host.is_online() and not cl[0].is_online() and not cl[1].is_online())
+	return true
 
 
 ## Синтетика 20 Гц (как § 9.1): хост шлёт STATE (3 игрока + 16 фантомов), клиенты —
@@ -797,7 +885,7 @@ func _synthetic(host: Node, cl: Array) -> void:
 
 # ------------------------------------------------------------------ 4. СХЕМА
 
-func _schema() -> void:
+func _schema() -> bool:
 	print("== Схема протокола ==")
 	var db: Node = root.get_node("/root/DB")
 	var s: String = NetCodec.schema_sample().hex_encode()
@@ -810,15 +898,16 @@ func _schema() -> void:
 	if NetS.PROTO != SCHEMA_PROTO:
 		ok("PROTO поднят — обновите SCHEMA_PROTO и SCHEMA_HASH в tools/net_test.gd", false,
 				"PROTO %d, SCHEMA_PROTO %d, хэш %s" % [NetS.PROTO, SCHEMA_PROTO, h])
-		return
+		return true
 	ok("схема сообщений не изменилась без подъёма Net.PROTO", h == SCHEMA_HASH,
 			"" if h == SCHEMA_HASH else "хэш %s, ждали %s: поднимите Net.PROTO и обновите SCHEMA_PROTO/SCHEMA_HASH" % [h, SCHEMA_HASH])
+	return true
 
 
 # ------------------------------------------------------------------ 5. ИНВЕНТАРИ (MP-G, #91)
 
 ## Команды InvOps, сундук, исследования: туда-обратно, размеры, битые кадры.
-func _codec_inv() -> void:
+func _codec_inv() -> bool:
 	print("== Кодек: команды инвентаря, сундук, исследования (MP-G) ==")
 	var Op: Dictionary = NetCodec.InvOp
 	var samples: Array = [
@@ -861,12 +950,13 @@ func _codec_inv() -> void:
 	ok("TECH туда-обратно (узел, обрывок)", tu.get("kind") == NetCodec.TechEv.UNLOCK and tu.get("research") == 1234
 			and tu.get("arg") == 3 and tf.get("text") == "…сигнал…" and tf.get("research") == 7)
 	ok("TECH UNLOCK — 4 Б", NetCodec.encode_tech(NetCodec.TechEv.UNLOCK, 1, 1).size() == 4)
+	return true
 
 
 
 # ------------------------------------------------------------------ MP-I (#94): КООПЕРАТИВ
 
-func _codec_coop() -> void:
+func _codec_coop() -> bool:
 	print("== Кодек: кооператив (MP-I) ==")
 	var d: Dictionary = NetCodec.decode_coop(NetCodec.encode_coop_death(15.0, false))
 	var h: Dictionary = NetCodec.decode_coop(NetCodec.encode_coop_death(-1.0, true))
@@ -902,11 +992,12 @@ func _codec_coop() -> void:
 			and core.get("kind") == NetCodec.CoopEv.CORE and int(core.get("arcs", 0)) == 0x7F
 			and core.get("cell") == Vector2i(320, 90)
 			and none.get("cell") == Vector2i(-1, -1) and int(none.get("arcs", -1)) == 0x15)
+	return true
 
 
 # ------------------------------------------------------------------ 6. КОМАНДА (MP-J, #95)
 
-func _codec_team() -> void:
+func _codec_team() -> bool:
 	print("== Кодек команды: TEAM ==")
 	var ev: Dictionary = NetCodec.TeamEv
 	ok("TEAM.CALL туда-обратно", NetCodec.decode_team(NetCodec.encode_team(ev.CALL, 3))
@@ -922,11 +1013,12 @@ func _codec_team() -> void:
 			and NetCodec.decode_team(PackedByteArray([ev.CALL, 1, 2])).is_empty()
 			and NetCodec.decode_team(PackedByteArray([ev.MASK, 1, 2])).is_empty()
 			and NetCodec.decode_team(PackedByteArray([9, 1])).is_empty())
+	return true
 
 
 # ------------------------------------------------------------------ 7. ЧАТ (docs/chat.md)
 
-func _codec_chat() -> void:
+func _codec_chat() -> bool:
 	print("== Кодек чата: CHAT ==")
 	var ev: Dictionary = NetCodec.ChatEv
 	ok("CHAT.PHRASE туда-обратно", NetCodec.decode_chat(NetCodec.encode_chat(ev.PHRASE, 7, 15))
@@ -946,6 +1038,7 @@ func _codec_chat() -> void:
 			and NetCodec.decode_chat(PackedByteArray([9, 1, 2])).is_empty()
 			and NetCodec.decode_chat(fat).is_empty())
 	ok("CHAT идёт надёжным каналом 2 (клиент ↔ хост)", int(NetS.CHANNEL_OF.get(NetCodec.Msg.CHAT, -1)) == 2)
+	return true
 
 
 ## Есть ли в тексте кошачий звук, которым фильтр заменяет запрещённое (ChatFilter.MASKS).
@@ -958,7 +1051,7 @@ func _has_mask(text: String) -> bool:
 
 ## Фильтр слов: что обязано замениться кошачьим звуком («мяу», «мур», «фыр»…) и что
 ## обязано остаться как было.
-func _chat_filter() -> void:
+func _chat_filter() -> bool:
 	print("== Чат: фильтр слов ==")
 	# [сообщение, кусок, которого в ответе быть не должно]
 	var rude: Array = [
@@ -1098,10 +1191,11 @@ func _chat_filter() -> void:
 	ok("ники: %d грубых и с контактами отклонены" % nick_bad.size(), nick_bad_pass.is_empty(), str(nick_bad_pass))
 	ok("чужое название игры показывается без грубых слов", NetS.shown_name("Мурград Ани") == "Мурград Ани"
 			and NetS.shown_name("сервер дебилов") == "сервер мяф", NetS.shown_name("сервер дебилов"))
+	return true
 
 
 ## Режимы чата и решение хоста по сообщению (ChatRules.judge) — без сети, свои часы.
-func _chat_rules() -> void:
+func _chat_rules() -> bool:
 	print("== Чат: режимы и решение хоста ==")
 	var M: Dictionary = ChatRules.Mode
 	ok("выделенный сервер без флага — фразы и свой текст с фильтром (настройка устройства сервера не в счёт)",
@@ -1191,3 +1285,4 @@ func _chat_rules() -> void:
 		var d: Dictionary = ChatRules.judge(st, 100.0 * float(i), M.TEXT, true, 0, "у меня %d монет" % (250 + i))
 		counts_ok = counts_ok and bool(d["ok"]) and int(d["hits"]) == 0
 	ok("обычные числа раз в минуту фильтр не трогает", counts_ok)
+	return true

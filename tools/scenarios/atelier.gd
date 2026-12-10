@@ -11,7 +11,8 @@ extends ScenarioBase
 ##    шагает, прыгает, копает, сидит на санках, на доске, в трюках, присел) рисунок не выходит
 ##    за тело и не залезает под голову и лапки;
 ##  * герой: рисунок надет — полоски готовы и идут в рисование; снят — пусто; двойник носит
-##    тот же рисунок.
+##    тот же рисунок, раскладка его цела; двойник в маске товарища (сеть) берёт рисунок
+##    хозяина маски по нику.
 
 const TMP: String = "user://atelier_scn.cfg"
 
@@ -214,6 +215,17 @@ func _hero() -> void:
 		doppel.queue_free()
 	ok("двойник носит тот же рисунок: по грудке его не отличить", copied)
 	ok("раскладка двойника цела: рисунок лежит рядом с грудкой, а не вместо неё", whole)
+	# Сеть: двойник в маске товарища ищет хозяина маски по нику и берёт его рисунок.
+	var ph: Phantom = Phantom.new()
+	var nick0: String = player.nick
+	player.nick = "Маска"
+	ph.net_apply_mask("Маска", player.look)
+	var by_nick: bool = ph._mask_stitch() == player._chest_runs
+	ph.net_apply_mask("Никто", player.look)
+	ok("двойник в маске: рисунок хозяина маски — по нику; хозяина нет — пусто", by_nick
+			and (ph._mask_stitch() as Array).is_empty())
+	ph.free()
+	player.nick = nick0
 	player.set_chest(Atelier.blank())
 	ok("пустой холст — рисунка нет", player.chest.is_empty() and player._chest_runs.is_empty())
 	player.set_chest(PackedByteArray([1, 2, 3]))
