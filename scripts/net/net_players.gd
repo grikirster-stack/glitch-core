@@ -849,10 +849,16 @@ class NickTag extends Node2D:
 		var n: String = text()
 		if n == "":
 			return
-		var font: Font = ThemeDB.fallback_font
-		var w: float = font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-		var y: float = -Player.SIZE.y * 0.5 - LIFT
-		draw_string(font, Vector2(-w * 0.5 + 0.5, y + 0.5), n, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				FONT_SIZE, Color(0, 0, 0, 0.6))
-		draw_string(font, Vector2(-w * 0.5, y), n, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
-				Avatar.tag_color(int(get_parent().get("look"))).lightened(0.55))
+		NetPlayers.draw_nick(self, Vector2(0.0, -Player.SIZE.y * 0.5 - LIFT), n, int(get_parent().get("look")))
+
+
+## Ник над головой: буквы с тенью, тон — светлый цвет скафандра этого вида. at — середина
+## нижней кромки букв. Так подписаны товарищи (NickTag) и сосед по миру (KeeperPost): он
+## выглядит как игрок, а не как работник с табличкой.
+static func draw_nick(canvas: CanvasItem, at: Vector2, nick: String, look: int) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var w: float = font.get_string_size(nick, HORIZONTAL_ALIGNMENT_LEFT, -1, NickTag.FONT_SIZE).x
+	canvas.draw_string(font, Vector2(at.x - w * 0.5 + 0.5, at.y + 0.5), nick, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			NickTag.FONT_SIZE, Color(0, 0, 0, 0.6))
+	canvas.draw_string(font, Vector2(at.x - w * 0.5, at.y), nick, HORIZONTAL_ALIGNMENT_LEFT, -1, NickTag.FONT_SIZE,
+			Avatar.tag_color(look).lightened(0.55))

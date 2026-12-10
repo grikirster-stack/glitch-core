@@ -5818,7 +5818,12 @@ func team_beacon_rule(h) -> bool:
 
 
 func _update_team(delta: float) -> void:
-	if Game.players.size() <= 1 or not team_on:
+	# Сосед по миру (KeeperPost) — точка на миникарте, как у товарища: видно, что тут кто-то есть
+	# и где его искать. В плашку команды он не входит — и в одиночной игре точка есть.
+	var post: KeeperPost = World.keeper_post()
+	var resident: bool = post != null and is_instance_valid(post) and not post.rules().is_empty()
+	var alone: bool = Game.players.size() <= 1
+	if (alone and not resident) or not team_on:
 		if not team_mates.is_empty() or not _team_dots.is_empty():
 			team_mates.clear()
 			team_beacons.clear()
@@ -5835,8 +5840,13 @@ func _update_team(delta: float) -> void:
 	team_beacons.clear()
 	_team_nick_sig = 0
 	_team_dots_new.resize(0)
+	if resident:
+		var kc: Vector2i = World.world_to_cell(post.keeper_world_pos())
+		_team_dots_new.append(int(float(kc.x * MAP_SIZE.x) / float(World.W)))
+		_team_dots_new.append(int(float(kc.y * MAP_SIZE.y) / float(World.H)))
+		_team_dots_new.append(KeeperRules.look(post.rules()))
 	for h in Game.players:
-		if h == player or not is_instance_valid(h):
+		if alone or h == player or not is_instance_valid(h):
 			continue
 		if team_mates.size() < TEAM_MAX:
 			team_mates.append(h)

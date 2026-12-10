@@ -8,6 +8,14 @@ extends RefCounted
 ##                                    ошибки, предупреждения, сводка мира; картинка — карта мира.
 
 
+## Имена готовых схем ателье — для keeper.patches.
+static func _guide_names() -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for i in Atelier.guide_count():
+		names.append(Atelier.guide_name(i))
+	return ", ".join(names)
+
+
 ## Справка для ЛЛМ и автора: всё, на что можно сослаться в файле мира.
 static func reference_data() -> Dictionary:
 	var items: Array = []
@@ -70,7 +78,10 @@ static func reference_data() -> Dictionary:
 				"pace": "0.25..4 (1) — блоков в секунду", "carry": "1..24 (8) — блоков за ходку",
 				"supply": "0..60 (6) — блоков в минуту ему подвозят, когда чинить нечем; 0 — только то, что принесут игроки",
 				"stock": "[[\"ПРЕДМЕТ\", n], …] — запас его сундука, до 12 строк",
-				"phrases": "{случай: [до %d фраз]}; случаи: %s" % [WorldPack.KEEPER_PHRASES, ", ".join(PackedStringArray(WorldPack.KEEPER_CASES))],
+				"phrases": "{случай: [до %d фраз]}; случаи: %s; %s во фразе — имя того, к кому он обращается; в игре он говорит эти фразы облачком и изредка строкой чата и хранителем себя не называет" % [
+						WorldPack.KEEPER_PHRASES, ", ".join(PackedStringArray(WorldPack.KEEPER_CASES)), WorldPack.KEEPER_NICK],
+				"patches": "нашивки на грудке, которые он вышивает одну за другой, до %d: имя схемы ателье (%s) или свой рисунок — %d рядов по %d знаков, точка — пусто, цвет — цифра палитры 1…f; нет ключа — все схемы ателье по очереди, [] — без нашивки" % [
+						WorldPack.KEEPER_PATCHES, _guide_names(), Atelier.H, Atelier.W],
 				# Порт котолётов (ADR-009 § 8): площадка с готовым котолётом, доской склада и
 				# сундуком для билета. Летает он, когда сервер стоит в созвездии (--links).
 				"port": {"x": "-300..300 от лагеря — где площадка (нет — правее поста хранителя)",
@@ -182,7 +193,9 @@ static func keeper_stats() -> Dictionary:
 	var out: Dictionary = {"name": k["name"], "placed": true, "post": [post.cell.x - World.W / 2, post.cell.y],
 			"cells": bp.size(), "blocks": need.size(), "supply_per_min": float(k.get("supply", 0.0)),
 			# Блоки эталона, которых в сундуке нет вовсе: без подвоза их ему взять негде.
-			"not_in_stock": short}
+			"not_in_stock": short,
+			# Сколько нашивок он вышьет одну за другой (0 — без нашивки).
+			"patches": KeeperRules.patches(k).size()}
 	if not WorldPack.port().is_empty():
 		out["port"] = port_stats()
 	return out

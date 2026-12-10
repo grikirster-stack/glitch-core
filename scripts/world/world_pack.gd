@@ -29,8 +29,13 @@ const MOBS: Array = ["ninja", "worm", "birds", "giant"]
 const KEEPER_PHRASES: int = 6
 const KEEPER_AREAS: int = 8
 const KEEPER_AREA_CELLS: int = 4000
-## Случаи, на которые у хранителя есть фразы (KeeperRules.DEFAULT_PHRASES — умолчания).
-const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait"]
+## Случаи, на которые у хранителя есть фразы (KeeperRules.DEFAULT_PHRASES — умолчания). Номер
+## случая идёт по сети: только дописывать в конец.
+const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait", "patch"]
+## Нашивок на грудке (keeper.patches) — не больше: он вышивает их одну за другой.
+const KEEPER_PATCHES: int = 12
+## Во фразе хранителя — имя того, к кому он обращается (KeeperRules.fill). Других вставок нет.
+const KEEPER_NICK: String = "{nick}"
 ## Строк в билете порта (keeper.port.ticket) — не больше: список должен помещаться на доске.
 const PORT_TICKET_LINES: int = 6
 
@@ -558,6 +563,7 @@ static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, wa
 			break
 		(k["areas"] as Array).append({"name": an, "rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y]})
 	k["port"] = _parse_port(v.get("port", null), slots, errors, warns)
+	k["patches"] = _parse_patches(v, nm, errors, warns)
 	if (k["keeps"] as Array).is_empty() and (k["areas"] as Array).is_empty() and known.is_empty() \
 			and (k["port"] as Dictionary).is_empty():
 		warns.append("keeper: держать нечего — в файле нет ни построек (structures), ни областей (keeper.areas), ни порта (keeper.port)")
@@ -573,9 +579,74 @@ static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, wa
 				var s2: String = _str(line, 90)
 				if s2 != "" and lines.size() < KEEPER_PHRASES:
 					lines.append(s2)
+					var rest: String = s2.replace(KEEPER_NICK, "")
+					if rest.contains("{") or rest.contains("}"):
+						warns.append("keeper.phrases.%s: во фразе «%s» из вставок работает только %s — имя того, к кому он обращается"
+								% [case, s2, KEEPER_NICK])
 			if not lines.is_empty():
 				(k["phrases"] as Dictionary)[String(case)] = lines
 	p["keeper"] = k
+
+
+## Нашивки хранителя (keeper.patches): рисунки на грудке, которые он вышивает один за другим —
+## теми же нитками и на том же холсте, что игрок в ателье (Atelier). Запись — имя готовой схемы
+## ателье («сердечко», «звезда»…) или свой рисунок: Atelier.H рядов по Atelier.W знаков, точка —
+## пусто, иначе цифра палитры 1…f. Ключа нет — все схемы ателье, начиная со «своей» (по имени
+## хранителя: у разных хранителей первая нашивка разная); [] — без нашивки. Возвращает записи
+## рисунков (Atelier.encode).
+static func _parse_patches(v: Dictionary, keeper_name: String, errors: Array, warns: Array) -> Array:
+	var out: Array = []
+	if not v.has("patches"):
+		var first: int = absi(hash(keeper_name)) % Atelier.guide_count()
+		for i in Atelier.guide_count():
+			out.append(Atelier.encode(Atelier.guide_cells((first + i) % Atelier.guide_count())))
+		return out
+	var names: PackedStringArray = PackedStringArray()
+	for i in Atelier.guide_count():
+		names.append(Atelier.guide_name(i))
+	var no: int = 0
+	for raw in _arr(v["patches"]):
+		no += 1
+		if out.size() >= KEEPER_PATCHES:
+			warns.append("keeper.patches: не больше %d — лишние пропущены" % KEEPER_PATCHES)
+			break
+		var cells: PackedByteArray = Atelier.blank()
+		if raw is String:
+			var at: int = names.find(String(raw).strip_edges().to_lower())
+			if at < 0:
+				errors.append("keeper.patches: «%s» — нет такой схемы ателье (есть: %s)" % [raw, ", ".join(names)])
+				continue
+			cells = Atelier.guide_cells(at)
+		elif raw is Array:
+			var bad: String = ""
+			if raw.size() != Atelier.H:
+				bad = "нужно %d рядов" % Atelier.H
+			for y in (Atelier.H if bad == "" else 0):
+				var row: String = String(raw[y])
+				if row.length() != Atelier.W:
+					bad = "в ряду %d нужно %d знаков" % [y + 1, Atelier.W]
+					break
+				for x in Atelier.W:
+					var ch: String = row[x].to_lower()
+					var n: int = Atelier.HEX.find(ch)
+					if ch != "." and n < 1:
+						bad = "знак «%s» в ряду %d: точка — пусто, цвет — цифра 1…f" % [row[x], y + 1]
+						break
+					if n > 0:
+						cells[y * Atelier.W + x] = n
+				if bad != "":
+					break
+			if bad != "":
+				errors.append("keeper.patches: рисунок %d — %s" % [no, bad])
+				continue
+		else:
+			errors.append("keeper.patches: запись — имя схемы ателье или рисунок из %d рядов по %d знаков" % [Atelier.H, Atelier.W])
+			continue
+		if Atelier.used(cells) == 0:
+			warns.append("keeper.patches: пустой рисунок пропущен")
+			continue
+		out.append(Atelier.encode(cells))
+	return out
 
 
 ## Порт котолётов (keeper.port, ADR-009 § 8): площадка, на которой котолёт уже стоит.

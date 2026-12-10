@@ -14,13 +14,16 @@ extends RefCounted
 ##
 ## Узлов тут нет: ходит, носит и ставит KeeperPost.
 
-## Что говорит хранитель, если устав молчит: случай → фразы.
+## Что говорит хранитель, если устав молчит: случай → фразы. «{nick}» — имя того, к кому он
+## обращается (fill). В игре он не называет себя хранителем: для игроков он — сосед, такой же
+## котик с ником, который тут живёт (ADR-009 § 5).
 const DEFAULT_PHRASES: Dictionary = {
-	"hello": ["Привет! Я тут за порядком слежу.", "Заходи. Сломаешь что-нибудь — не беда, починю."],
+	"hello": ["Привет, {nick}! Я тут живу.", "Заходи. Сломаешь что-нибудь — не беда, починю."],
 	"fix": ["Опять разобрали. Чиню.", "Сейчас верну, как было."],
 	"tidy": ["А это тут откуда? Уберу в сундук.", "Лишнее сложу в свой сундук — заберёшь, если твоё."],
 	"done": ["Вот, как новое.", "Порядок."],
 	"wait": ["Блоки кончились — жду подвоза.", "Положишь блоков в мой сундук — починю быстрее."],
+	"patch": ["Смотри, {nick}, какую нашивку я вышил!", "Нашивка готова! Свою можно вышить в ателье — оно в главном меню."],
 }
 ## Тайлы «земли»: друг друга заменяют без починки.
 const SOIL: Array = [IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS]
@@ -34,6 +37,47 @@ static var _item_of_for: int = -1
 static func phrases(keeper: Dictionary, case: String) -> Array:
 	var own: Array = (keeper.get("phrases", {}) as Dictionary).get(case, [])
 	return own if not own.is_empty() else DEFAULT_PHRASES.get(case, [])
+
+
+## Фраза с именем того, к кому он обращается, на месте «{nick}». Обращаться не к кому — «{nick}»
+## уходит вместе с запятой рядом: «Привет, {nick}! Заходи» → «Привет! Заходи».
+static func fill(text: String, nick: String) -> String:
+	var mark: String = WorldPack.KEEPER_NICK
+	if not text.contains(mark):
+		return text
+	if nick != "":
+		return text.replace(mark, nick)
+	var out: String = text
+	for cut in [", " + mark, mark + ", ", " " + mark, mark + " ", mark]:
+		out = out.replace(cut, "")
+	out = out.strip_edges()
+	return out.substr(0, 1).to_upper() + out.substr(1)
+
+
+## Нашивки хранителя (keeper.patches): холсты Atelier.CELLS клеток по порядку устава.
+static func patches(keeper: Dictionary) -> Array:
+	var out: Array = []
+	for s in keeper.get("patches", []):
+		var cells: PackedByteArray = Atelier.decode(String(s))
+		if Atelier.used(cells) > 0:
+			out.append(cells)
+	return out
+
+
+## Рисунок, вышитый не до конца: первые done клеток холста drawing (ряд за рядом, как шьют).
+static func patch_cells(drawing: PackedByteArray, done: int) -> PackedByteArray:
+	var out: PackedByteArray = Atelier.blank()
+	if drawing.size() != Atelier.CELLS:
+		return out
+	var n: int = 0
+	for i in Atelier.CELLS:
+		if int(drawing[i]) == 0:
+			continue
+		if n >= done:
+			break
+		out[i] = drawing[i]
+		n += 1
+	return out
 
 
 ## Вид хранителя для Avatar (Profile.Look) из четырёх чисел устава.

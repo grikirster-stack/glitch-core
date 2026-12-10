@@ -1969,11 +1969,15 @@ static func team_schema_sample() -> PackedByteArray:
 # ------------------------------------------------------------------ ЧАТ (docs/chat.md)
 ## Кадр CHAT (канал 2): u8 вид (ChatEv) · u8 слот говорящего · дальше по виду:
 ##   PHRASE — u8 номер готовой фразы (ChatRules.PHRASES);
-##   TEXT   — u8 длина · текст UTF-8, не длиннее CHAT_TEXT_MAX байт.
+##   TEXT   — u8 длина · текст UTF-8, не длиннее CHAT_TEXT_MAX байт;
+##   NPC    — строка соседа по миру (KeeperPost: котик, который живёт в мире и говорит фразами
+##            его файла): слот — к кому он обращается (TEAM_NO_SLOT — ни к кому) · u8 случай
+##            (WorldPack.KEEPER_CASES) · u8 номер фразы. Слов в кадре нет: клиент берёт их из
+##            своей копии файла мира. Только хост → клиенты.
 ## Клиент → хост: слот не читается — хост знает отправителя по соединению. Хост → клиенты:
 ## сообщение, которое уже прошло проверку и фильтр (ChatRules.judge).
 ## Только дописывать в конец (иначе — поднять Net.PROTO).
-enum ChatEv { PHRASE, TEXT }
+enum ChatEv { PHRASE, TEXT, NPC }
 const CHAT_TEXT_MAX: int = 240
 
 
@@ -1990,8 +1994,13 @@ static func encode_chat(kind: int, slot: int, phrase: int = 0, text: String = ""
 	return s.data_array
 
 
+## Строка соседа по миру: к кому обращается (слот), случай и номер фразы.
+static func encode_chat_npc(slot: int, case: int, index: int) -> PackedByteArray:
+	return PackedByteArray([ChatEv.NPC, slot & 0xFF, case & 0xFF, index & 0xFF])
+
+
 ## {kind, slot, phrase, text} или {} у битого (чужой вид, не тот размер, текст длиннее
-## CHAT_TEXT_MAX).
+## CHAT_TEXT_MAX). У NPC phrase — случай, а номер фразы — в index.
 static func decode_chat(b: PackedByteArray) -> Dictionary:
 	if b.size() < 3:
 		return {}
@@ -2003,13 +2012,17 @@ static func decode_chat(b: PackedByteArray) -> Dictionary:
 		var t = decode_str8(b.slice(2))
 		if t != null and b.size() - 3 <= CHAT_TEXT_MAX:
 			return {"kind": kind, "slot": int(b[1]), "phrase": 0, "text": String(t)}
+	elif kind == ChatEv.NPC:
+		if b.size() == 4:
+			return {"kind": kind, "slot": int(b[1]), "phrase": int(b[2]), "index": int(b[3]), "text": ""}
 	return {}
 
 
 ## Образцы сообщений чата для schema_sample().
 static func chat_schema_sample() -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
-	for p in [encode_chat(ChatEv.PHRASE, 2, 5), encode_chat(ChatEv.TEXT, 3, 0, "Привет, я тут!")]:
+	for p in [encode_chat(ChatEv.PHRASE, 2, 5), encode_chat(ChatEv.TEXT, 3, 0, "Привет, я тут!"),
+			encode_chat_npc(1, 0, 1)]:
 		out.append_array(encode_u32((p as PackedByteArray).size()))
 		out.append_array(p)
 	out.append_array(var_to_bytes([ChatEv.keys(), CHAT_TEXT_MAX, ChatRules.MODE_KEYS, ChatRules.PHRASES]))
