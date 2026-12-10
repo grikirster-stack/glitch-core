@@ -2847,7 +2847,8 @@ func _setup(s: Dictionary) -> void:
 					mi["base"] = int(m.call("base"))
 				# Пульт заводного котика: tape — лента словами, state — 0 ждёт, 1 идёт, 2 готово,
 				# 3 отказ; cat — клетка котика, face — куда смотрит, cur — клетка ленты (−1 — нет),
-				# why — причина отказа словом, steps — сколько команд выполнено с пуска.
+				# why — причина отказа словом, steps — сколько команд выполнено с пуска; runs — сколько
+				# было пусков, beam_runs — сколько из них дал луч, beam — горит ли луч в пульте.
 				if String(m.kind) == "Clockwork":
 					var cat_at: Vector2i = m.call("cat_cell")
 					mi["tape"] = String(m.call("tape_text"))
@@ -2857,6 +2858,9 @@ func _setup(s: Dictionary) -> void:
 					mi["cur"] = int(m.get("cur"))
 					mi["why"] = String(m.WHY_TEXT[int(m.get("why"))])
 					mi["steps"] = int(m.get("steps"))
+					mi["runs"] = int(m.get("runs"))
+					mi["beam_runs"] = int(m.get("beam_runs"))
+					mi["beam"] = bool(m.call("beam_lit"))
 				if m.has_method("is_open"):
 					mi["open"] = bool(m.call("is_open"))
 				if m.has_method("burning"):
