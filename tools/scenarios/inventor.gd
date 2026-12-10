@@ -39,6 +39,8 @@ func run() -> void:
 	var src: String = FileAccess.get_file_as_string(FILE)
 	_file(src)
 	ok("файл мира применён", WorldPack.apply_text(src) == "" and WorldPack.has_keeper())
+	ok("в мире без теней рассвет про тени не говорит: «Доброе утро»", is_zero_approx(WorldPack.night_danger())
+			and Game.dawn_line(3) == "Смена 3. Доброе утро!", Game.dawn_line(3))
 	_make(WorldPack.world_seed())
 	await wait(0.4)
 	_post = World.keeper_post()

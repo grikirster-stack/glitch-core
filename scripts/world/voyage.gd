@@ -216,6 +216,10 @@ func _on_day(day: int) -> void:
 	if intro_done or day < 2 or not Net.is_authority() or Game.scenario_mode or Game.in_mission():
 		return
 	intro_done = true
+	# В мире с портом цель выбирают на доске порта, и о ней уже сказал сам мир: про телескоп
+	# тут говорить нечего — рейсы идут в соседние миры, а не по карте полётов.
+	if port_mode():
+		return
 	_team_say("Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке",
 			Color(0.8, 0.85, 1.0))
 
