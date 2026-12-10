@@ -57,6 +57,8 @@ var tidied: int = 0
 var trips: int = 0
 ## Снимки областей устава: какими хранитель их застал (по порядку keeper.areas).
 var area_shots: Array = []
+## Снимок площадки порта (port_rect): пусто — ещё не снят или порта нет.
+var port_shot: PackedByteArray = PackedByteArray()
 ## Последняя фраза: случай (номер в WorldPack.KEEPER_CASES), номер фразы, счётчик фраз.
 var say_case: int = 0
 var say_i: int = 0
@@ -190,12 +192,27 @@ func blueprint() -> Dictionary:
 		if i >= area_shots.size():
 			area_shots.append(KeeperRules.area_shot(rect))
 		KeeperRules.add_area(_bp, rect, area_shots[i])
+	# Порт котолётов (keeper.port): пол под котолётом, место его корпуса и небо над носом —
+	# такими, какими хранитель их застал. Засыпанную площадку он расчистит, подкопанную — вернёт.
+	if World.port_cell.x >= 0:
+		var pr: Rect2i = port_rect()
+		if port_shot.size() != pr.get_area():
+			port_shot = KeeperRules.area_shot(pr)
+		KeeperRules.add_area(_bp, pr, port_shot)
 	# Свои клетки — пост и сундук — он не «чинит».
 	_bp.erase(cell)
 	var box: Chest = chest()
 	if box != null:
 		_bp.erase(box.cell)
 	return _bp
+
+
+## Клетки порта, которые держит хранитель: три колонки под котолётом — от неба над носом
+## (Voyage.SKY_NEED) до пола площадки.
+static func port_rect() -> Rect2i:
+	var c: Vector2i = World.port_cell
+	var top: int = maxi(0, c.y - Rocket.H_TILES - Voyage.SKY_NEED + 1)
+	return Rect2i(c.x - 1, top, 3, c.y + 2 - top).intersection(Rect2i(0, 0, World.W, World.H))
 
 
 ## Сверка и план ходки: ближняя поломка, которую есть чем чинить, и соседние с ней.
@@ -582,6 +599,8 @@ func save_state() -> Dictionary:
 		for s in area_shots:
 			shots.append(Marshalls.raw_to_base64(s as PackedByteArray))
 		d["areas"] = shots
+	if not port_shot.is_empty():
+		d["port"] = Marshalls.raw_to_base64(port_shot)
 	var bag: Dictionary = {}
 	for src in [_bag, _finds]:
 		for item in (src as Dictionary):
@@ -602,6 +621,7 @@ func load_state(d: Dictionary) -> void:
 	if shots is Array:
 		for s in shots:
 			area_shots.append(Marshalls.base64_to_raw(String(s)))
+	port_shot = Marshalls.base64_to_raw(String(d["port"])) if d.has("port") else PackedByteArray()
 	# Что было в сумке на момент записи — вернётся в сундук с первой ходкой домой.
 	_bag.clear()
 	_finds = MachineBase.load_counts(d.get("bag", {}))

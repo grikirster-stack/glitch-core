@@ -67,6 +67,20 @@ const FORT_TILES: Array[int] = [IDs.T.STONE, IDs.T.SAND, IDs.T.LOG, IDs.T.GLASS,
 		IDs.T.CRYSTAL_BLOCK, IDs.T.VENT_GRATE, IDs.T.ICE]
 ## Клиент: попыток переподключиться к серверу биома (раз в 2 с) — он может подниматься.
 const HOP_TRIES: int = 20
+## Цель рейса в соседний мир созвездия (Links, ADR-009 § 8): «@<имя мира>». У биомов «@» нет.
+const LINK: String = "@"
+## Команда клиента «куда летим»: соседний мир — его номер в списке links с этим сдвигом.
+const LINK_ARG: int = 100
+## Клиент созвездия: кругов по адресам мира назначения, потом — попыток вернуться туда,
+## откуда летел. Мир назначения уже работает (спящий рейса не принимает), ждать нечего.
+const LINK_ROUNDS: int = 2
+const BACK_TRIES: int = 3
+## Котолёт, севший после рейса созвездия, ищет ровное место не дальше стольких клеток от
+## лагеря — и ничего не расчищает: чужой мир под себя не роет.
+const LINK_PAD_SEARCH: int = 60
+## Площадка лагеря — двенадцать клеток в каждую сторону от его середины (World._place_base):
+## прилетевший котолёт садится за её краем.
+const LINK_PAD_CAMP: int = 14
 ## Действия InvOp.VOYAGE.
 enum Act { NONE, BOARD_ON, BOARD_OFF, LAUNCH, BUILD, TARGET, STOP }
 
@@ -131,8 +145,32 @@ var _fort_t: float = 0.0
 
 var rocket: Rocket = null
 var universe: Universe = null
+## Созвездие (Links): соседние миры этого сервера — [{id, name, biome, why}], why — почему
+## туда сейчас нельзя ("" — можно). Хост читает их карточки (_recount), клиент узнаёт из
+## кадра ROCKET. Пусто — созвездия нет.
+var links: Array = []
+## Котолёт стоит в порту мира (клиент — из кадра ROCKET): бак всегда полон, после рейса
+## котолёт остаётся на площадке.
+var port: bool = false
+## В трюме — оплаченное «обратно» (котолёт сел после рейса созвездия там, где порта нет):
+## этот рейс нового «обратно» не даёт.
+var free_leg: bool = false
+var links_node: Links = null
+## Название мира, куда идёт рейс созвездия: для экрана полёта и «Посадка!».
+var _link_title: String = ""
+## Клиент: прилетел в соседний мир — на посадке сказать, что это за мир.
+var _link_arrived: bool = false
+## Клиент: рейс созвездия ждёт снимка мира — {title, came}: что сказать на посадке.
+var _arrive: Dictionary = {}
+## Клиент: про «рюкзак тут свой» уже сказано (один раз за запуск игры).
+var _bag_note_said: bool = false
 ## Клиент: перелёт во вселенной — переподключение к серверу биома {ip, port, tries, t}.
 var _hop: Dictionary = {}
+## Хост: кто улетел рейсом в другой процесс (вселенная, созвездие) — пир → [где была дверца,
+## когда улетел (мс)]. Его герой этого мира паркуется у дверцы (park_at_door); запись живёт
+## до ухода пира.
+var _door_riders: Dictionary = {}
+const DOOR_RIDER_MS: int = 30000
 var _tick_t: float = 0.0
 var _state_t: float = 0.0
 var _sent_hash: int = 0
@@ -147,7 +185,9 @@ var _client_flight: bool = false
 func _ready() -> void:
 	Net.on(NetCodec.Msg.ROCKET, _on_rocket)
 	Net.on(NetCodec.Msg.TRAVEL, _on_travel)
-	Net.peer_left.connect(func(id: int, _info: Dictionary) -> void: aboard.erase(id))
+	# Отложенно: в этом же сигнале NetCoop паркует героя вышедшего — ему ещё надо знать, что
+	# тот сидел в кабине (park_at_door).
+	Net.peer_left.connect(func(id: int, _info: Dictionary) -> void: _forget_rider.call_deferred(id))
 	# Новый игрок получает состояние сразу, а не на следующем повторе (STATE_EVERY).
 	Net.peer_joined.connect(func(_id: int, _info: Dictionary) -> void: _state_t = 0.0)
 	# Связь оборвалась посреди полёта: клиент сам мир не меняет — полёт просто кончается.
@@ -163,6 +203,10 @@ func _ready() -> void:
 	universe = Universe.new()
 	universe.name = "Universe"
 	add_child(universe)
+	# Созвездие миров (ADR-009 § 8): отдельные службы миров, перелёт — тем же переподключением.
+	links_node = Links.new()
+	links_node.name = "Links"
+	add_child(links_node)
 	Net.session_started.connect(_on_session_started)
 	Net.connection_failed.connect(_on_hop_failed)
 
@@ -211,6 +255,10 @@ func reset_world() -> void:
 	arcs_have = 0
 	core_near = false
 	raiders_near = 0
+	links = []
+	port = false
+	free_leg = false
+	_link_title = ""
 	_swapped = false
 	_await_snapshot = false
 	_sync_rocket_node()
@@ -262,6 +310,8 @@ func _host_process(delta: float) -> void:
 			_swapped = true
 			if planet_locked():
 				pass   # облёт: мир остаётся на месте, котолёт разворачивается над планетой
+			elif links_mode():
+				_hop_links(target_biome())   # созвездие: экипаж уходит в мир соседней службы
 			elif Universe.active() and not Game.first_flight():
 				_hop_aboard(target_biome())
 			else:
@@ -316,12 +366,17 @@ func _recount() -> void:
 		if not r.has(biome):
 			r.append(biome)
 		visited = r
+	# Созвездие: соседние миры — из их карточек (Links читает папку не чаще раза в 2 с).
+	links = Links.brief() if Links.active() and not Game.first_flight() else []
+	if World.port_cell.x >= 0 and flight < 0.0 and countdown < 0.0:
+		ensure_port()   # порт держит хранитель: котолёт на площадке стоит всегда
+	port = links_mode() and port_here()
 	board_cell = _find_board()
 	village_done = _village_done()
 	var tb: String = target_biome()
 	if tb != target and target != "" and not can_fly_to(target):
 		target = ""
-	cargo_need = Biomes.cargo(tb, visited.has(tb)) if tb != "" else {}
+	cargo_need = ticket_for(tb)
 	cargo_have = {}
 	for id in cargo_need:
 		cargo_have[id] = 0
@@ -342,8 +397,11 @@ func _recount() -> void:
 	changed.emit()
 
 
-## Первая доска склада (по клетке). Прежняя, если ещё стоит, — она и считает.
+## Первая доска склада (по клетке). Прежняя, если ещё стоит, — она и считает. В порту
+## созвездия считает доска порта: билет кладут в его сундук, а не на склад игроков.
 func _find_board() -> Vector2i:
+	if port and World.port_board.x >= 0 and World.machines.get(World.port_board) is StorageBoard:
+		return World.port_board
 	var prev = World.machines.get(board_cell) if board_cell.x >= 0 else null
 	if prev != null and is_instance_valid(prev) and not prev.is_queued_for_deletion() and prev is StorageBoard:
 		return board_cell
@@ -372,9 +430,17 @@ func store_chests() -> Array:
 	return out
 
 
-## Котолёт стоит и в трюме груз для выбранного биома.
+## Котолёт стоит и в трюме груз для выбранной цели. Рейс из порта с пустым билетом
+## (keeper.port.ticket: []) грузить нечем — он «загружен» всегда.
 func is_loaded() -> bool:
-	return rocket_cell.x >= 0 and loaded_for != "" and loaded_for == target_biome()
+	if rocket_cell.x < 0:
+		return false
+	var tb: String = target_biome()
+	if tb == "":
+		return false
+	if is_link(tb) and ticket_free():
+		return true
+	return loaded_for != "" and loaded_for == tb
 
 
 ## Сколько строк списка уже собрано и всего.
@@ -416,15 +482,115 @@ var lap_only: bool = false
 func planet_locked() -> bool:
 	if Net.is_client():
 		return lap_only
-	return Net.dedicated and not Universe.active() and not Game.first_flight()
+	return Net.dedicated and not Universe.active() and not links_mode() and not Game.first_flight()
+
+
+# --- созвездие миров (Links, ADR-009 § 8)
+
+## Сервер стоит в созвездии и соседи есть: котолёт летает в их миры, а не вокруг планеты.
+## Соседей нет (их службы ещё не поднимались) — сервер живёт как раньше, одним краем.
+func links_mode() -> bool:
+	return not links.is_empty() and not Game.first_flight()
+
+
+static func is_link(t: String) -> bool:
+	return t.begins_with(LINK)
+
+
+## Сосед по цели «@имя» ({} — такого нет).
+func link_of(t: String) -> Dictionary:
+	if is_link(t):
+		for l in links:
+			if String(l.get("id", "")) == t.substr(LINK.length()):
+				return l
+	return {}
+
+
+## Как цель называется на доске, в кабине и на экране полёта: мир соседа или биом.
+func dest_name(t: String) -> String:
+	if is_link(t):
+		return String(link_of(t).get("name", t.substr(LINK.length())))
+	return Biomes.name_of(t)
+
+
+## Биом цели: у соседнего мира — из его карточки.
+func dest_biome(t: String) -> String:
+	return String(link_of(t).get("biome", Biomes.MEADOW)) if is_link(t) else t
+
+
+## Почему в соседний мир сейчас нет рейса ("" — есть): «спит», «обновляется», «мест нет».
+func link_block(t: String) -> String:
+	return String(link_of(t).get("why", ""))
+
+
+## Котолёт стоит на площадке порта этого мира (keeper.port файла мира).
+func port_here() -> bool:
+	return World.port_cell.x >= 0 and rocket_cell == World.port_cell
+
+
+## Порт работает: мир в созвездии и котолёт на площадке. Бак всегда полон, после рейса
+## котолёт остаётся, цена рейса — билет порта.
+func port_mode() -> bool:
+	if Net.is_client():
+		return port
+	return links_mode() and port_here()
+
+
+## У мира есть порт — котолёт на нём стоит всегда (хост, из _recount — когда мир уже живой):
+## новый мир, мир из сохранения без котолёта, порт дописали в файл мира позже, котолёт улетел
+## с экипажем. В созвездии сюда же возвращается котолёт, который стоял не на площадке.
+func ensure_port() -> void:
+	if not Net.is_authority() or World.port_cell.x < 0 or flight >= 0.0 or Game.first_flight():
+		return
+	if rocket_cell == World.port_cell or (rocket_cell.x >= 0 and not links_mode()):
+		return
+	rocket_cell = World.port_cell
+	rocket_build = 1.0
+	_sync_rocket_node()
+
+
+## Билет порта из файла мира: {предмет: сколько}; null — в файле не задан.
+func _port_ticket():
+	var t = WorldPack.port().get("ticket")
+	if not (t is Array):
+		return null
+	var out: Dictionary = {}
+	for e in t:
+		out[int(e[0])] = int(out.get(int(e[0]), 0)) + int(e[1])
+	return out
+
+
+## Груз для рейса к цели t. Биом — как раньше: в первый раз полный список, в открытый —
+## четверть. Соседний мир созвездия — билет: в порту тот, что записан в файле мира, иначе
+## четверть обычного груза для биома того мира (как рейс в открытый биом).
+func ticket_for(t: String) -> Dictionary:
+	if t == "":
+		return {}
+	if not is_link(t):
+		return Biomes.cargo(t, visited.has(t))
+	if port_mode():
+		var own = _port_ticket()
+		if own != null:
+			return own
+	return Biomes.cargo(dest_biome(t), true, biome)
+
+
+## Рейс из порта даром: в файле мира билет задан пустым списком.
+func ticket_free() -> bool:
+	if not port_mode():
+		return false
+	var own = _port_ticket()
+	return own != null and (own as Dictionary).is_empty()
 
 
 ## Можно ли лететь в биом b: не сюда же; уже были — маршрут открыт; следующий по
 ## цепочке — первый (Снег) всегда, дальше — после TASKS_TO_OPEN заданий деревни здесь.
-## На сервере одного края — только облёт своей планеты.
+## На сервере одного края — только облёт своей планеты. В созвездии цели — соседние миры.
 func can_fly_to(b: String) -> bool:
 	if planet_locked():
 		return b == biome
+	if links_mode():
+		return not link_of(b).is_empty()
 	if b == biome or not Biomes.is_known(b):
 		return false
 	if visited.has(b):
@@ -438,6 +604,8 @@ func can_fly_to(b: String) -> bool:
 func locked_reason(b: String) -> String:
 	if planet_locked():
 		return "" if b == biome else "этот сервер живёт в одном краю — котолёт летает над своей планетой"
+	if links_mode():
+		return "" if can_fly_to(b) else "отсюда котолёт летает в соседние миры: %s" % links_text()
 	if b == biome:
 		return "мы здесь"
 	if can_fly_to(b):
@@ -457,11 +625,21 @@ func _frontier() -> String:
 	return best
 
 
-## Биом, куда сейчас собираем груз.
+## Соседние миры строкой: «Космосклон», «Поляна Попрыгуна».
+func links_text() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for l in links:
+		parts.append("«%s»" % String(l.get("name", l.get("id", "?"))))
+	return ", ".join(parts)
+
+
+## Цель, куда сейчас собираем груз: биом или соседний мир созвездия («@имя»).
 func target_biome() -> String:
 	if Game.first_flight(): return Biomes.SNOW if biome == Biomes.MEADOW else ""
 	if planet_locked():
 		return biome
+	if links_mode():
+		return target if can_fly_to(target) else LINK + String(links[0].get("id", ""))
 	if target != "" and can_fly_to(target):
 		return target
 	var nxt: String = Biomes.next_of(_frontier())
@@ -476,7 +654,7 @@ func target_biome() -> String:
 ## Сменить цель (стрелки на доске и карта в кабине). Клиент — командой хосту.
 func pick_target(_hero, b: String) -> String:
 	if not Net.is_authority():
-		_send_cmd(Act.TARGET, maxi(0, Biomes.index_of(b)))
+		_send_cmd(Act.TARGET, _target_arg(b))
 		return ""
 	if not can_fly_to(b):
 		return "Туда пока нельзя: %s." % locked_reason(b)
@@ -486,15 +664,35 @@ func pick_target(_hero, b: String) -> String:
 	_recount()
 	if planet_locked():
 		return "Облёт планеты! Груз: %s." % cargo_text()
+	if is_link(b):
+		var why: String = link_block(b)
+		var bill: String = "Билет не нужен" if cargo_need.is_empty() else "Билет: %s" % cargo_text()
+		return "Летим в мир «%s»! %s.%s" % [dest_name(b), bill, (" Сейчас он %s — рейса пока нет." % why) if why != "" else ""]
 	return "Летим в «%s»! Груз: %s." % [Biomes.name_of(b), cargo_text()]
 
 
-## Следующий открытый биом по кругу (стрелка ▶) или предыдущий (◀).
+## Номер цели для команды клиента: биом — его место в цепочке, соседний мир — место в
+## списке links со сдвигом LINK_ARG.
+func _target_arg(b: String) -> int:
+	if is_link(b):
+		for i in links.size():
+			if String(links[i].get("id", "")) == b.substr(LINK.length()):
+				return LINK_ARG + i
+		return LINK_ARG
+	return maxi(0, Biomes.index_of(b))
+
+
+## Следующий открытый биом по кругу (стрелка ▶) или предыдущий (◀). В созвездии — миры
+## соседей.
 func cycle_target(step: int) -> String:
 	var open: Array = []
-	for b in Biomes.ORDER:
-		if can_fly_to(b):
-			open.append(b)
+	if links_mode():
+		for l in links:
+			open.append(LINK + String(l.get("id", "")))
+	else:
+		for b in Biomes.ORDER:
+			if can_fly_to(b):
+				open.append(b)
 	if open.is_empty():
 		return ""
 	var i: int = open.find(target_biome())
@@ -529,10 +727,16 @@ func build_rocket(_hero) -> String:
 	if rocket_cell.x >= 0:
 		_take_cargo()
 		loaded_for = target_biome()
+		free_leg = false
 		cargo_ready = false
 		_recount()
-		_team_say("Груз в трюме котолёта! Впереди облёт планеты." if planet_locked()
-				else "Груз в трюме котолёта! Летим в «%s»." % Biomes.name_of(loaded_for), Color(1.0, 0.85, 0.4))
+		if planet_locked():
+			_team_say("Груз в трюме котолёта! Впереди облёт планеты.", Color(1.0, 0.85, 0.4))
+		elif port_mode():
+			_team_say("Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка."
+					% dest_name(loaded_for), Color(1.0, 0.85, 0.4))
+		else:
+			_team_say("Груз в трюме котолёта! Летим в «%s»." % dest_name(loaded_for), Color(1.0, 0.85, 0.4))
 		Sfx.play("power", -6.0, 1.1)
 		return ""
 	var pad: Vector2i = find_pad(board_cell)
@@ -542,6 +746,7 @@ func build_rocket(_hero) -> String:
 	rocket_cell = pad
 	rocket_build = 0.0
 	loaded_for = target_biome()
+	free_leg = false
 	cargo_ready = false
 	_sync_rocket_node()
 	_recount()
@@ -649,6 +854,33 @@ func set_aboard(hero, on: bool) -> void:
 	changed.emit()
 
 
+func _forget_rider(id: int) -> void:
+	aboard.erase(id)
+	_door_riders.erase(id)
+
+
+## Хост: запись героя, которого паркуют или пишут в файл, пока он в кабине котолёта. У кабины
+## своя карта: её клетки в мире — это земля, вода и камень справа от котолёта. Герой, который
+## вышел из игры в кресле (или улетел рейсом в мир соседа, а его герой остался тут), вернётся
+## к дверце, а не в озеро за котолётом.
+func park_at_door(p, entry: Dictionary) -> void:
+	if p == null or not is_instance_valid(p):
+		return
+	var id: int = int(p.peer_id) if int(p.peer_id) > 0 else 1
+	var at = null
+	var flew = _door_riders.get(id)
+	# Запись о рейсе годится, пока клиент уходит на другой сервер; не ушёл — она устарела.
+	if flew is Array and Time.get_ticks_msec() - int(flew[1]) < DOOR_RIDER_MS:
+		at = flew[0]
+	if at == null and aboard.has(id) and rocket != null and is_instance_valid(rocket):
+		at = rocket.door_pos() + Vector2(0.0, 4.0)
+	var st = entry.get("state")
+	if at == null or not (st is Dictionary):
+		return
+	st["pos"] = at
+	st["vel"] = Vector2.ZERO
+
+
 ## Сколько живых героев и сколько из них на борту; кого ждём.
 func _count_aboard() -> void:
 	if not Net.is_authority():
@@ -681,11 +913,15 @@ func launch_block() -> String:
 		return "Лететь пока некуда."
 	if not sky_clear():
 		return "Над котолётом нужно небо! Убери блоки над носом."
+	if is_link(target_biome()) and link_block(target_biome()) != "":
+		return "Мир «%s» сейчас %s — рейса пока нет." % [dest_name(target_biome()), link_block(target_biome())]
 	if not is_loaded():
 		if planet_locked():
 			return "Трюм пуст! Собери груз для облёта на складе и загрузи котолёт у доски."
+		if is_link(target_biome()):
+			return "Нужен билет до мира «%s»: положи его в сундук у доски склада и загрузи котолёт." % dest_name(target_biome())
 		return "Трюм пуст! Собери груз для «%s» на складе и загрузи котолёт у доски." % Biomes.name_of(target_biome())
-	if fuel < 1.0:
+	if fuel < 1.0 and not port_mode():
 		if fueling:
 			return "Бак заправляется: %d%%. Защищай котолёт!" % int(fuel * 100.0)
 		return "Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: %d/%d." % [arcs_have, arcs_need]
@@ -716,15 +952,19 @@ func request_launch(_hero) -> String:
 	_last_cd_sec = -1
 	if planet_locked():
 		_team_say("Облёт планеты! Кто в кабине — летит. 10… 9… 8…", Color(1.0, 0.85, 0.4))
+	elif is_link(tb):
+		_team_say("Рейс в мир «%s»! Кто в кабине — летит. 10… 9… 8…" % dest_name(tb), Color(1.0, 0.85, 0.4))
 	else:
 		_team_say("Летим в «%s»! 10… 9… 8…" % Biomes.name_of(tb), Color(1.0, 0.85, 0.4))
 	return ""
 
 
-## Летят только те, кто сел в кабину, а не вся компания: вселенная (свой процесс на край)
-## и сервер одного края (облёт). В обычной игре и в кампании ждём всех.
+## Летят только те, кто сел в кабину, а не вся компания: вселенная (свой процесс на край),
+## созвездие (соседние миры) и сервер одного края (облёт). В обычной игре и в кампании ждём всех.
 func _riders_only() -> bool:
-	return (Universe.active() or planet_locked()) and not Game.first_flight()
+	if Net.is_client():
+		return lap_only or links_mode()
+	return (Universe.active() or links_mode() or planet_locked()) and not Game.first_flight()
 
 
 ## Рыбок каждому, кто был на борту облёта, — как за задание жителя.
@@ -755,13 +995,15 @@ func _start_flight() -> void:
 	flight = 0.0
 	_swapped = false
 	flights += 1
+	_link_title = dest_name(target_biome()) if is_link(target_biome()) else ""
 	Net.patient_peers(true)   # перелёт строит мир — у всех кадр стоит секунды
 	Sfx.play("power", 0.0, 0.6)
 
 
 ## Пока летим — все герои целы (и на хосте прокси).
 func _keep_heroes_safe() -> void:
-	var crew_only: bool = planet_locked()   # облёт: кто остался на земле, играет как играл
+	# Облёт и рейс созвездия: кто остался на земле, играет как играл.
+	var crew_only: bool = planet_locked() or links_mode()
 	for p in Game.players:
 		if p == null or not is_instance_valid(p):
 			continue
@@ -785,6 +1027,17 @@ func _landed() -> void:
 			Game.notify("Посадка! Облетели «%s» — и снова дома." % Biomes.name_of(biome), Color(0.7, 0.95, 1.0))
 		changed.emit()
 		return
+	if _link_arrived or links_mode() or _link_title != "":
+		# Рейс созвездия. Кто прилетел — узнаёт, что это за мир; кто провожал — ничего: его
+		# мир на месте, улетел только котолёт с экипажем.
+		var came: bool = _link_arrived
+		var title: String = _link_title
+		_link_arrived = false
+		_link_title = ""
+		if came:
+			_say_link_landing(title)
+		changed.emit()
+		return
 	Game.notify("Посадка! Это «%s»: %s." % [Biomes.name_of(biome), String(Biomes.BLURBS.get(biome, ""))],
 			Color(0.7, 0.95, 1.0))
 	var why: String = String(BiomeStyle.outfit(biome).get("why", ""))
@@ -803,9 +1056,40 @@ func rides_local() -> bool:
 	return h != null and is_instance_valid(h) and h is Rocket
 
 
-## Виден ли своему игроку экран полёта: в перелёте — всем, на облёте — только экипажу.
+## Виден ли своему игроку экран полёта: в перелёте — всем, на облёте и в рейсе созвездия —
+## только экипажу (он в кабине, а после кадра TRAVEL — в пути к серверу соседнего мира).
 func sees_flight() -> bool:
-	return flight >= 0.0 and (not planet_locked() or rides_local())
+	if flight < 0.0:
+		return false
+	if links_mode() or _link_title != "":
+		return rides_local() or not _hop.is_empty() or _await_snapshot
+	return not planet_locked() or rides_local()
+
+
+## Строка экрана полёта (FlightFx): куда летим, а на посадке — что садимся.
+func flight_line(t: float) -> String:
+	if _await_snapshot and t >= FLIGHT_TIME:
+		return "Садимся…"
+	if planet_locked():
+		return "Облетаем «%s»…" % Biomes.name_of(biome) if t < SWAP_AT else "Возвращаемся домой…"
+	if _link_title != "":
+		return "Летим в мир «%s»…" % _link_title
+	return "Летим в «%s»…" % Biomes.name_of(biome if t >= SWAP_AT else target_biome())
+
+
+## Клиент прилетел в соседний мир созвездия: что это за мир. У своего мира сервера — первая
+## строка его вступления (всё вступление игрок видел, когда входил туда сам; пять строк на
+## каждой посадке вытесняли с экрана саму «Посадку»). Про рюкзак — один раз за запуск игры.
+func _say_link_landing(title: String) -> void:
+	var blurb: String = String(Biomes.BLURBS.get(biome, ""))
+	Game.notify("Посадка! Это мир «%s»%s." % [title if title != "" else Biomes.name_of(biome),
+			(": " + blurb) if blurb != "" and not WorldPack.active() else ""], Color(0.7, 0.95, 1.0))
+	if WorldPack.active() and not WorldPack.intro().is_empty():
+		Game.notify(String(WorldPack.intro()[0]), Color(0.8, 0.9, 1.0))
+	if not _bag_note_said:
+		_bag_note_said = true
+		Game.notify("Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой.",
+				Color(0.95, 0.9, 0.75))
 
 
 # ------------------------------------------------------------------ ЗАПРАВКА И КРЕПОСТЬ
@@ -815,8 +1099,17 @@ func sees_flight() -> bool:
 ## котолёта точат щит; на нуле заправка стоит, пока щит не отрастёт.
 func _tick_fuel(delta: float) -> void:
 	if Game.first_flight() and (Game.mission.id != "post_launch" or Game.mission.stage != 3 or biome == Biomes.SNOW): return
+	if port_mode():
+		# Порт: котолёт заправляет хранитель — бак всегда полон, «последней ночи» нет.
+		fuel = 1.0
+		fueling = false
+		fuel_paused = false
+		rocket_hp = ROCKET_HP
+		raiders_near = 0
+		return
 	var tb: String = target_biome()
-	arcs_need = ARCS_ROUTE if visited.has(tb) else Game.arc_need_count()
+	# Рейс в соседний мир созвездия — как в открытый биом: трёх дуг хватает.
+	arcs_need = ARCS_ROUTE if visited.has(tb) or is_link(tb) else Game.arc_need_count()
 	core_near = Game.core_placed() and absi(Game.core_cell.x - rocket_cell.x) <= CORE_NEAR \
 			and absi(Game.core_cell.y - rocket_cell.y) <= CORE_NEAR
 	arcs_have = Game.core_arc_count() if core_near else 0
@@ -1170,7 +1463,7 @@ func _place_heroes() -> void:
 ## перелёт ещё не начат (always включает подсказки по подготовке склада).
 func card(always: bool = false) -> Dictionary:
 	var tb: String = target_biome()
-	var title: String = "Котолёт → «%s»" % Biomes.name_of(tb) if tb != "" else "Котолёт"
+	var title: String = "Котолёт → «%s»" % dest_name(tb) if tb != "" else "Котолёт"
 	if planet_locked():
 		title = "Котолёт: облёт планеты"
 	if flight >= 0.0:
@@ -1206,6 +1499,9 @@ func card(always: bool = false) -> Dictionary:
 		if not sky_clear():
 			return {"text": "Освободи небо над котолётом", "at": door, "title": title,
 					"detail": "Убери блоки над носом котолёта"}
+		if is_link(tb) and link_block(tb) != "":
+			return {"text": "Рейса пока нет", "icon": IDs.I.STORAGE, "at": door, "title": title,
+					"detail": "мир «%s» сейчас %s · выбери другой на доске склада" % [dest_name(tb), link_block(tb)]}
 		if not me_in:
 			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
 					"at": door, "title": title, "detail": "Войди через дверцу котолёта"}
@@ -1218,7 +1514,8 @@ func card(always: bool = false) -> Dictionary:
 	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный
 	# рейс и уже начатый склад сохраняют собственный список груза.
 	var next: String = Biomes.next_of(_frontier())
-	if not planet_locked() and next != "" and not can_fly_to(next) and (tb == "" or (target == "" and board_cell.x < 0)):
+	if not planet_locked() and not links_mode() and next != "" and not can_fly_to(next) \
+			and (tb == "" or (target == "" and board_cell.x < 0)):
 		return _village_card(next)
 	if tb == "":
 		return {}
@@ -1230,7 +1527,9 @@ func card(always: bool = false) -> Dictionary:
 		if store_chests().is_empty():
 			return _store_item_card(IDs.I.CHEST, at, title)
 		var item: int = _missing_icon()
-		return {"text": "Неси груз на склад", "have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1), "counter": "Груз",
+		# Порт созвездия: это не стройка котолёта, а билет на готовый рейс.
+		return {"text": "Неси билет в сундук порта" if port_mode() else "Неси груз на склад",
+				"have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1), "counter": "Билет" if port_mode() else "Груз",
 				"icon": item, "at": at, "title": title, "detail": "В сундук · %s %d/%d" % [
 				DB.item_name(item), int(cargo_have.get(item, 0)), int(cargo_need.get(item, 0))]}
 	if not (always or has_rocket or flights > 0 or biome != Biomes.MEADOW):
@@ -1332,6 +1631,8 @@ func _hop_aboard(to: String) -> void:
 		var id: int = int(p.peer_id) if int(p.peer_id) > 0 else 1
 		if not aboard.has(id) or id == Net.my_id():
 			continue
+		if rocket != null and is_instance_valid(rocket):
+			_door_riders[id] = [rocket.door_pos() + Vector2(0.0, 4.0), Time.get_ticks_msec()]
 		if int(p.net_uid) != 0:
 			Universe.write_hero(int(p.net_uid), Save.hero_entry(p), to)
 		Net.send(NetCodec.Msg.TRAVEL, NetCodec.encode_travel(sd, to, Universe.port_of(to)), id)
@@ -1353,9 +1654,114 @@ func land_for_universe() -> void:
 	_state_t = 0.0
 
 
+# ------------------------------------------------------------------ СОЗВЕЗДИЕ (ADR-009 § 8)
+
+## Сервер мира в созвездии: те, кто на борту, улетают в соседний мир to («@имя»). В общую
+## папку — запись о рейсе (Links.write_flight), клиенту — TRAVEL с адресами того мира. Героя
+## с рюкзаком мир не отдаёт: он остаётся здесь, в парковке, и ждёт игрока обратно.
+## Котолёт порта остаётся на площадке; построенный игроками улетает с экипажем.
+func _hop_links(to: String) -> void:
+	var card: Dictionary = Links.neighbor(to.substr(LINK.length()), true)
+	var why: String = Links.why_not(card, aboard.size()) if not card.is_empty() else "спит"
+	if why != "":
+		# Мир уснул или заполнился, пока шёл отсчёт: никто никуда не летит, билет цел.
+		_link_title = ""
+		_team_say("Мир «%s» сейчас %s — котолёт вернулся. Билет остался в трюме." % [dest_name(to), why],
+				Color(1.0, 0.7, 0.4))
+		return
+	var gives_return: bool = not free_leg
+	var n: int = 0
+	for p in Game.players:
+		if p == null or not is_instance_valid(p) or bool(p.get("server_ghost")):
+			continue
+		var id: int = int(p.peer_id) if int(p.peer_id) > 0 else 1
+		if not aboard.has(id) or id == Net.my_id():
+			continue
+		# Герой остаётся в этом мире: его место — у дверцы, там его и застанет парковка.
+		if rocket != null and is_instance_valid(rocket):
+			_door_riders[id] = [rocket.door_pos() + Vector2(0.0, 4.0), Time.get_ticks_msec()]
+		Links.write_flight(int(p.net_uid), String(card["id"]), gives_return)
+		Net.send(NetCodec.Msg.TRAVEL, NetCodec.encode_travel(0, String(card["biome"]), int(card["port"]),
+				card["addrs"], String(card["name"])), id)
+		n += 1
+	print("СОЗВЕЗДИЕ: котолёт унёс %d в мир «%s»" % [n, String(card["name"])])
+	aboard.clear()
+	loaded_for = ""
+	free_leg = false
+	if port_mode():
+		return   # котолёт порта возвращается на площадку (Rocket._lift)
+	rocket_cell = Vector2i(-1, -1)
+	fuel = 0.0
+	fueling = false
+	_sync_rocket_node()
+
+
+## Сервер мира в созвездии: сюда летит рейс из мира from. Котолёт здесь уже стоит (порт или
+## свой) — прилетевшие выйдут у его дверцы. Не стоит — садится прилетевший: бак полон, а если
+## рейс оплачен «туда и обратно» (paid_return) — в трюме билет обратно. Место ищет рядом с
+## лагерем и ничего не расчищает; негде — котолёт не остаётся, герой выйдет там, где стоял.
+func land_for_links(from: String, paid_return: bool) -> void:
+	if rocket_cell.x >= 0 or not Net.is_authority():
+		return
+	ensure_port()
+	if rocket_cell.x >= 0:
+		return
+	var near: Vector2i = World.world_to_cell(World.spawn_point)
+	if World.beacon_cell.x >= 0:
+		near.x = World.beacon_cell.x   # середина лагеря: от неё и считаем край его площадки
+	var pad: Vector2i = Vector2i(-1, -1)
+	# Сначала — рядом с лагерем, а не на его площадке: там строят базу и ставят ядро. Места
+	# снаружи нет — тогда уж в самом лагере.
+	var rings: Array = range(LINK_PAD_CAMP, LINK_PAD_SEARCH + 1)
+	rings.append_array(range(2, LINK_PAD_CAMP))
+	for r in rings:
+		for sgn in [1, -1]:
+			if pad.x < 0:
+				pad = _pad_at_column(near.x + int(r) * sgn, near.y)
+	if pad.x < 0:
+		print("СОЗВЕЗДИЕ: котолёту негде сесть у лагеря — обратного рейса не будет")
+		return
+	rocket_cell = pad
+	rocket_build = 1.0
+	fuel = 1.0
+	fueling = false
+	loaded_for = ""
+	free_leg = false
+	_sync_rocket_node()
+	links = Links.brief()
+	var back: String = LINK + from
+	if can_fly_to(back):
+		target = back
+		if paid_return:
+			loaded_for = back
+			free_leg = true
+	_state_t = 0.0
+	changed.emit()
+
+
+## Клиент: рейс в соседний мир созвездия — адреса того мира по порядку (Links.order_addrs),
+## а не ответит ни один — обратно туда, откуда летел.
+func _start_link_hop(d: Dictionary) -> void:
+	var here: String = String(Net.session.get("host_ip", "127.0.0.1"))
+	var here_port: int = int(Net.session.get("port", Net.GAME_PORT))
+	var list: Array = Links.order_addrs(d.get("hosts", []), int(d.get("port", 0)), here)
+	if list.is_empty():
+		return
+	_link_title = String(d.get("world", ""))
+	_hop = {"list": list, "tries": 0, "t": 0.6, "link": true, "back": [here, here_port],
+			"home": String(Net.session.get("session_name", ""))}
+	_begin_hop()
+	print("КОТОЛЁТ (клиент): рейс в мир «%s», адресов %d" % [_link_title, list.size()])
+
+
 ## Клиент: переподключиться к серверу биома на том же адресе.
 func _start_hop(port: int) -> void:
 	_hop = {"ip": String(Net.session.get("host_ip", "127.0.0.1")), "port": port, "tries": 0, "t": 0.6}
+	_begin_hop()
+	print("КОТОЛЁТ (клиент): перелёт на порт %d" % port)
+
+
+func _begin_hop() -> void:
 	_client_flight = true
 	if flight < 0.0:
 		flight = SWAP_AT
@@ -1365,7 +1771,6 @@ func _start_hop(port: int) -> void:
 	Net.hopping = true
 	# Отложенно: мы внутри разбора пакетов пира — закрывать его прямо здесь нельзя.
 	Net.leave.call_deferred("перелёт котолёта")
-	print("КОТОЛЁТ (клиент): перелёт на порт %d" % port)
 
 
 func _tick_hop(delta: float) -> void:
@@ -1376,10 +1781,33 @@ func _tick_hop(delta: float) -> void:
 		return
 	_hop["tries"] = int(_hop["tries"]) + 1
 	_hop["t"] = 2.0
+	if _hop.has("list"):
+		_tick_link_hop()
+		return
 	if int(_hop["tries"]) > HOP_TRIES:
 		_hop_give_up()
 		return
 	if Net.join(String(_hop["ip"]), int(_hop["port"])) != OK:
+		_hop["t"] = 1.5
+
+
+## Рейс созвездия: адреса мира назначения по кругу; не ответил ни один — летим обратно в
+## мир отлёта (герой там ждёт у дверцы); не ответил и он — в меню.
+func _tick_link_hop() -> void:
+	var list: Array = _hop["list"]
+	var limit: int = BACK_TRIES if bool(_hop.get("returning", false)) else list.size() * LINK_ROUNDS
+	if int(_hop["tries"]) > limit:
+		if bool(_hop.get("returning", false)):
+			_hop_give_up()
+			return
+		print("КОТОЛЁТ (клиент): мир «%s» не ответил — возвращаемся" % _link_title)
+		_hop["returning"] = true
+		_hop["list"] = [_hop["back"]]
+		_hop["tries"] = 1
+		_link_title = String(_hop.get("home", ""))
+		list = _hop["list"]
+	var a: Array = list[(int(_hop["tries"]) - 1) % list.size()]
+	if Net.join(String(a[0]), int(a[1])) != OK:
 		_hop["t"] = 1.5
 
 
@@ -1393,6 +1821,8 @@ func _on_hop_failed(_reason: String) -> void:
 func _hop_give_up() -> void:
 	print("КОТОЛЁТ (клиент): сервер биома не ответил — в меню")
 	_hop = {}
+	_link_title = ""
+	_arrive = {}
 	Net.hopping = false
 	_client_flight = false
 	flight = -1.0
@@ -1404,6 +1834,9 @@ func _hop_give_up() -> void:
 ## Клиент вошёл на сервер биома: мир по сиду и биому из приветствия, дальше — снимок.
 func _on_session_started() -> void:
 	if _hop.is_empty() or not Net.is_client():
+		return
+	if bool(_hop.get("link", false)):
+		_enter_linked_world()
 		return
 	_hop = {}
 	Net.hopping = false
@@ -1435,6 +1868,57 @@ func _on_session_started() -> void:
 	print("КОТОЛЁТ (клиент): вошёл в «%s», сид %d" % [Biomes.name_of(to), sd])
 
 
+## Клиент вошёл на сервер соседнего мира созвездия (или вернулся в мир отлёта, если сосед не
+## ответил). Это другой мир целиком: свой файл мира, свои правила, свои чертежи и свой герой.
+## Поэтому с собой ничего не берём: файл мира — из приветствия, мир — по его сиду, остальное
+## придёт снимком, как при обычном входе.
+func _enter_linked_world() -> void:
+	var returned: bool = bool(_hop.get("returning", false))
+	_hop = {}
+	Net.hopping = false
+	var pack_err: String = WorldPack.apply_text(WorldPack.from_wire(String(Net.session.get("pack", ""))))
+	if pack_err != "":
+		print("МИР: файл хоста не применился: %s" % pack_err)
+	var to: String = String(Net.session.get("biome", Biomes.MEADOW))
+	var sd: int = int(Net.session.get("seed", World.world_seed))
+	var fl_keep: float = flight
+	var title: String = _link_title
+	_clear_live_world()
+	World.biome = to
+	Game.reset_run()
+	Threat.reset()
+	Threat.set_process(false)
+	if World.tilemap:
+		World.tilemap.clear()
+	World.generate(sd)
+	Game.tasks_total = World.terminals.size()
+	reset()
+	_fresh_hero()
+	flight = maxf(fl_keep, SWAP_AT)
+	_link_title = title
+	# Снимок мира несёт и состояние котолёта из файла (Save.apply → load_state): полёт и
+	# название мира оно сотрёт. Что сказать на посадке, ждёт снимка отдельно.
+	_arrive = {"title": title, "came": not returned}
+	_client_flight = true
+	_await_snapshot = true
+	Net.patient_peers(true)
+	if Game.net_world != null and not Game.net_world.snapshot_applied.is_connected(_on_snapshot_after_travel):
+		Game.net_world.snapshot_applied.connect(_on_snapshot_after_travel, CONNECT_ONE_SHOT)
+	print("КОТОЛЁТ (клиент): вошёл в мир «%s», сид %d" % [title, sd])
+
+
+## Клиент: в соседнем мире у игрока другой герой. Свой — с пустыми лапами и стартовым набором,
+## как при первом входе: если герой тут уже жил, хост пришлёт его рюкзак и место (парковка).
+func _fresh_hero() -> void:
+	var p = Game.player
+	if p == null or not is_instance_valid(p):
+		return
+	p.load_state({"pos": World.spawn_point})
+	var scene: Node = get_tree().current_scene
+	if scene != null and scene.has_method("give_starter_kit"):
+		scene.give_starter_kit(p)
+
+
 # ------------------------------------------------------------------ СЕТЬ
 
 func state_dict() -> Dictionary:
@@ -1443,7 +1927,23 @@ func state_dict() -> Dictionary:
 			"rb": snappedf(rocket_build, 0.05), "cd": snappedf(countdown, 0.25), "fl": flight >= 0.0,
 			"ab": aboard_n, "al": alive_n, "wait": waiting_for, "vd": village_done, "fn": flights,
 			"fu": snappedf(fuel, 0.01), "fg": fueling, "fp": fuel_paused, "hp": roundf(rocket_hp),
-			"fo": fort, "fl2": fort_level, "ah": arcs_have, "an": arcs_need, "cn": core_near, "rn": raiders_near, "lf": loaded_for, "lk": planet_locked()}
+			"fo": fort, "fl2": fort_level, "ah": arcs_have, "an": arcs_need, "cn": core_near, "rn": raiders_near, "lf": loaded_for, "lk": planet_locked(),
+			"ln": _links_wire(), "pt": port_mode()}
+
+
+## Соседние миры для кадра ROCKET: [[имя, название, биом, почему нельзя], …].
+func _links_wire() -> Array:
+	var out: Array = []
+	for l in links:
+		out.append([String(l.get("id", "")), String(l.get("name", "")), String(l.get("biome", "")),
+				String(l.get("why", ""))])
+	return out
+
+
+## Хост: состояние котолёта одному клиенту — сразу за снимком мира (NetWorld.send_snapshot).
+func net_state_to(peer: int) -> void:
+	if Net.is_host():
+		Net.send(NetCodec.Msg.ROCKET, NetCodec.encode_rocket(state_dict()), peer)
 
 
 ## Клиент: состояние хоста.
@@ -1476,11 +1976,21 @@ func apply_state(d: Dictionary) -> void:
 	var cd: float = float(d.get("cd", -1.0))
 	if cd < 0.0 or absf(cd - countdown) > 0.6:
 		countdown = cd
+	# Созвездие: соседи и порт — раньше цели и полёта (от них зависит, как их читать).
+	links = []
+	var ln = d.get("ln", [])
+	if ln is Array:
+		for e in ln:
+			if e is Array and e.size() >= 4 and links.size() < Links.MAX_NEIGHBORS:
+				links.append({"id": String(e[0]), "name": String(e[1]).left(40), "biome": String(e[2]),
+						"why": String(e[3]).left(24)})
+	port = bool(d.get("pt", false))
 	var fl: bool = bool(d.get("fl", false))
 	if fl and flight < 0.0:
 		flight = 0.0
 		countdown = -1.0
 		_client_flight = true
+		_link_title = dest_name(target_biome()) if is_link(target_biome()) else ""
 		Net.patient_peers(true)
 	aboard_n = int(d.get("ab", 0))
 	alive_n = int(d.get("al", 1))
@@ -1508,6 +2018,9 @@ func _on_travel(sender: int, payload: PackedByteArray) -> void:
 		return
 	var d: Dictionary = NetCodec.decode_travel(payload)
 	if d.is_empty():
+		return
+	if d.has("hosts"):
+		_start_link_hop(d)   # созвездие: мир соседней службы, адреса — в кадре
 		return
 	if int(d.get("port", 0)) > 0:
 		_start_hop(int(d["port"]))
@@ -1550,6 +2063,17 @@ func _on_snapshot_after_travel() -> void:
 	if p != null and is_instance_valid(p) and rocket != null and is_instance_valid(rocket):
 		p.global_position = rocket.door_pos() + Vector2(0.0, 4.0)
 		p.vel = Vector2.ZERO
+	if _arrive.is_empty():
+		return
+	# Рейс созвездия: снимок мира соседа получен — это и есть посадка (полёт в том мире не идёт).
+	var a: Dictionary = _arrive
+	_arrive = {}
+	flight = -1.0
+	_link_title = String(a.get("title", ""))
+	_link_arrived = bool(a.get("came", false))
+	_landed()
+	if not bool(a.get("came", false)):
+		Game.notify("Соседний мир не ответил — котолёт вернулся.", Color(1.0, 0.75, 0.5))
 
 
 ## Хост: команда клиента (InvOp.VOYAGE). Итог — строка ответа.
@@ -1566,6 +2090,8 @@ func net_cmd(hero, act: int, arg: int) -> String:
 		Act.BUILD:
 			return build_rocket(hero)
 		Act.TARGET:
+			if arg >= LINK_ARG and arg - LINK_ARG < links.size():
+				return pick_target(hero, LINK + String(links[arg - LINK_ARG].get("id", "")))
 			if arg >= 0 and arg < Biomes.ORDER.size():
 				return pick_target(hero, Biomes.ORDER[arg])
 	return ""
@@ -1590,9 +2116,13 @@ func _team_say(text: String, color: Color) -> void:
 # ------------------------------------------------------------------ СОХРАНЕНИЕ
 
 func save_state() -> Dictionary:
-	return {"biome": biome, "visited": Array(visited), "home_seed": home_seed, "flights": flights,
+	var d: Dictionary = {"biome": biome, "visited": Array(visited), "home_seed": home_seed, "flights": flights,
 			"intro_done": intro_done, "target": target, "rocket_cell": rocket_cell, "rocket_build": rocket_build,
 			"fuel": fuel, "rocket_hp": rocket_hp, "loaded_for": loaded_for}
+	# Ключ есть только у котолёта с оплаченным «обратно» (созвездие): обычные файлы не растут.
+	if free_leg:
+		d["free_leg"] = true
+	return d
 
 
 func load_state(d: Dictionary) -> void:
@@ -1616,6 +2146,7 @@ func load_state(d: Dictionary) -> void:
 	fuel = float(d.get("fuel", 0.0))
 	rocket_hp = float(d.get("rocket_hp", ROCKET_HP))
 	loaded_for = String(d.get("loaded_for", ""))
+	free_leg = bool(d.get("free_leg", false))
 	_sync_rocket_node()
 	_tick_t = 0.0
 	changed.emit()
