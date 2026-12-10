@@ -44,8 +44,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var hero = UI.player
-	_seen = hero != null and is_instance_valid(hero) and hero.global_position.distance_to(global_position) < 900.0
+	_seen = UI.eye().distance_to(global_position) < 900.0   # герой или камера редактора карты
 	if not _seen:
 		return
 	_t += delta

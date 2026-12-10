@@ -243,6 +243,12 @@ func refresh() -> void:
 	if play_map_button != null:
 		play_map_button.visible = Game.creative
 		play_map_button.disabled = why != ""
+	if editor_button != null:
+		# Игра на карте из мастерской (Creative.play_map): из неё есть дорога назад, в редактор.
+		editor_button.visible = Creative.can_return()
+		if Creative.is_trial():
+			lines.append("Проба карты: игра ещё не записана. В редакторе она не останется — нужна, так сохрани.")
+			hint_label.text = "\n".join(lines)
 
 
 ## «Играть на этой карте»: мастерская остаётся в своём слоте, а игра продолжается в её
@@ -251,6 +257,11 @@ var play_map_button: Button = null
 
 
 func play_map() -> bool:
+	# Из редактора карты играть начинает он сам: котик встаёт в лагере, а не там, где висел.
+	var ed: MapEditor = MapEditor.instance
+	if ed != null and is_instance_valid(ed) and ed.active:
+		close(true)
+		return ed.play() != ""
 	var p: Player = get_tree().get_first_node_in_group("player") as Player
 	var title: String = Creative.play_map(p, get_tree().current_scene)
 	if title == "":
@@ -260,9 +271,33 @@ func play_map() -> bool:
 	close(true)
 	if UI.hud != null:
 		UI.hud.clear_notes()
-	Game.notify("Обычная игра на твоей карте: сохранение «%s»." % title, Color(0.75, 1.0, 0.85))
-	Game.notify("Мастерская осталась как была. Рюкзак — стартовый.", Color(0.75, 1.0, 0.85))
-	Game.notify("Позвать друзей: меню — Вместе — Создать игру — Из сохранения.", Color(0.85, 0.92, 1.0))
+	for line in Creative.play_intro(UI.touch_on):
+		Game.notify(line, Color(0.75, 1.0, 0.85))
+	return true
+
+
+## «В редактор»: игра на карте началась из мастерской (Creative.play_map) — вернуться в её
+## редактор. Записанная игра сохраняется и остаётся в «Загрузить»; проба, которую ни разу не
+## записали, уходит без следа.
+var editor_button: Button = null
+
+
+func back_to_editor() -> bool:
+	var trial: bool = Creative.is_trial()
+	var game_title: String = Save.title
+	if not Creative.back_to_editor():
+		status_label.text = "Не вышло: %s." % Save.last_error
+		status_label.add_theme_color_override("font_color", WARN)
+		return false
+	close(true)
+	if UI.hud != null:
+		UI.hud.clear_notes()
+	Game.notify("Снова редактор: мастерская как была перед «Играть».", Color(0.75, 1.0, 0.85))
+	if trial:
+		Game.notify("Пробу карты не записывали — её не осталось.", Color(0.85, 0.92, 1.0))
+	else:
+		Game.notify("Игра осталась в «Загрузить»: «%s»." % game_title, Color(0.85, 0.92, 1.0))
+	UI.run_loaded.emit()
 	return true
 
 
@@ -448,9 +483,22 @@ func _build() -> void:
 	_items = VBoxContainer.new()
 	_items.add_theme_constant_override("separation", 8)
 	page.add_child(_items)
+	# «Продолжить» и, в игре на карте из мастерской, «Вернуться в редактор» — одной строкой:
+	# колонка паузы не растёт (DESIGN_H).
+	var top_row: HBoxContainer = HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 8)
+	_items.add_child(top_row)
 	continue_button = _button("Продолжить")
 	continue_button.pressed.connect(close.bind(true))
-	_items.add_child(continue_button)
+	top_row.add_child(continue_button)
+	editor_button = _button("В редактор")
+	editor_button.tooltip_text = "Вернуться в редактор карты: мастерская такая, какой была перед «Играть»"
+	editor_button.pressed.connect(func() -> void: back_to_editor())
+	editor_button.visible = false
+	top_row.add_child(editor_button)
+	for b in [continue_button, editor_button]:
+		(b as Button).custom_minimum_size = Vector2(0, BUTTON_H)
+		(b as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# «Сохранить» и «Сохранить как…» — одной строкой: колонка паузы не растёт.
 	var save_row: HBoxContainer = HBoxContainer.new()
 	save_row.add_theme_constant_override("separation", 8)
@@ -689,7 +737,11 @@ func _refresh_controls() -> void:
 	var auto_step: bool = Profile.read_auto_step()
 	controls_step.visible = UI.touch_on
 	controls_step.text = "Ступеньки: %s" % ("сам" if auto_step else "кнопкой")
-	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom, auto_step, Game.creative))
+	# В редакторе карты ни колеса вещей, ни ступенек нет: кнопки настроек котика прячутся.
+	if Game.editing:
+		controls_wheel.visible = false
+		controls_step.visible = false
+	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom, auto_step, Game.creative, Game.editing))
 
 
 ## Две колонки таблицы помещаются по ширине экрана.
@@ -711,7 +763,7 @@ func show_controls() -> void:
 	hint_label.visible = false
 	status_label.visible = false
 	title_label.text = "УПРАВЛЕНИЕ"
-	controls_lead.text = ControlsHelp.lead(UI.touch_on)
+	controls_lead.text = ControlsHelp.lead(UI.touch_on, Game.editing)
 	_refresh_controls()
 	controls_box.visible = true
 

@@ -637,6 +637,10 @@ func _ready() -> void:
 	_clock_btn = _guide_button("", _on_clock)
 	_clock_btn.tooltip_text = "Время суток [T]: идёт само → утро → день → ночь"
 	_clock_btn.draw.connect(_draw_clock_btn)
+	# «Пройтись котиком» из редактора карты (ADR-011, этап М5): кнопка назад, в редактор.
+	_edit_btn = _guide_button("", _on_edit)
+	_edit_btn.tooltip_text = "Вернуться в редактор карты [C]"
+	_edit_btn.draw.connect(_draw_edit_btn)
 	_map_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
 	_map_tex = ImageTexture.create_from_image(_map_img)
 	_fog_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
@@ -649,6 +653,18 @@ func _ready() -> void:
 	Game.objective_changed.connect(_on_state_signal)
 	# Копатель сломал решётку — сверить миникарту в этот же кадр.
 	World.grate_broken.connect(_on_grate_broken)
+
+
+## Показать или спрятать HUD целиком. В редакторе карты (ADR-011, этап М5) котика нет —
+## его полоски, хотбар, подсказки и рамка цели в мире не нужны: там своя панель (EditorPanel).
+## Строки ленты при этом копятся и гаснут как обычно — их рисует панель редактора.
+func set_shown(on: bool) -> void:
+	visible = on
+	if _world_mark != null and is_instance_valid(_world_mark):
+		_world_mark.visible = on
+	if on:
+		_lay_sig = -1
+		queue_redraw()
 
 
 func _on_grate_broken(_cell: Vector2i) -> void:
@@ -3121,7 +3137,7 @@ func layout_screen_rect(key: String) -> Rect2:
 func covers_screen(pos: Vector2) -> bool:
 	_ensure_layout()
 	var point := pos / UI.ui_scale
-	for key in ["card", "hp", "emp", "rest", "day", "countdown", "map", "team", "hint", "notes", "status", "clock"]:
+	for key in ["card", "hp", "emp", "rest", "day", "countdown", "map", "team", "hint", "notes", "status", "clock", "edit"]:
 		var r: Rect2 = _lay.get(key, Rect2())
 		if r.has_point(point):
 			return true
@@ -3165,7 +3181,7 @@ func _layout_sig() -> int:
 			team_mates.size(), night_countdown, Game.day_number, Game.phase_name(), tsig,
 			player != null, _hotbar_count(), card_text, card_have, card_need, Game.signal_sent,
 			1 if UI.touch_on else 0, 1 if _intro_done else 0, _intro_index(),
-			1 if _player_acting() else 0, rest_shown(), Game.creative, Game.clock_mode])
+			1 if _player_acting() else 0, rest_shown(), Game.creative, Game.clock_mode, MapEditor.waiting()])
 
 
 ## Узел TouchControls, если сенсорное управление включено (иначе null).
@@ -3611,16 +3627,37 @@ var _clock_btn: Button = null
 
 
 func _place_clock(L: Dictionary) -> void:
-	if _clock_btn == null:
-		return
-	var on: bool = L.has("clock")
-	_clock_btn.visible = on
-	_clock_btn.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
-	if on:
-		var r: Rect2 = L["clock"]
-		_clock_btn.position = r.position
-		_clock_btn.size = r.size
-		_clock_btn.queue_redraw()
+	for pair in [[_clock_btn, "clock"], [_edit_btn, "edit"]]:
+		var btn: Button = pair[0]
+		if btn == null:
+			continue
+		var on: bool = L.has(String(pair[1]))
+		btn.visible = on
+		btn.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+		if on:
+			var r: Rect2 = L[String(pair[1])]
+			btn.position = r.position
+			btn.size = r.size
+			btn.queue_redraw()
+
+
+## Кнопка «редактор» на мониторе: котик гуляет по карте мастерской («пройтись котиком»,
+## MapEditor.cat_mode) — она возвращает редактор. На телефоне — круглая кнопка TouchControls.
+var _edit_btn: Button = null
+
+
+func _on_edit() -> void:
+	if MapEditor.waiting():
+		MapEditor.instance.set_cat(false)
+
+
+## Значок кнопки «редактор»: карандаш.
+func _draw_edit_btn() -> void:
+	var b: Button = _edit_btn
+	var o: Vector2 = b.size * 0.5
+	b.draw_colored_polygon(PackedVector2Array([o + Vector2(-8.0, 8.0), o + Vector2(-6.5, 2.5), o + Vector2(3.5, -7.5),
+			o + Vector2(7.5, -3.5), o + Vector2(-2.5, 6.5)]), C_INTERACT)
+	b.draw_line(o + Vector2(1.0, -5.0), o + Vector2(5.0, -1.0), C_PLATE, 1.5)
 
 
 func _on_clock() -> void:
@@ -3669,6 +3706,9 @@ func _layout_blocks() -> Dictionary:
 		if Game.creative:
 			# Мастерская: кнопка времени — слева от строки суток, которой она правит.
 			L["clock"] = Rect2(w - PAD - dw - 8.0 - CLOCK_W, 6.0, CLOCK_W, CLOCK_W)
+			if MapEditor.waiting():
+				# Котик гуляет по карте из редактора: левее часов — кнопка «редактор».
+				L["edit"] = Rect2(w - PAD - dw - 8.0 - 2.0 * CLOCK_W - 6.0, 6.0, CLOCK_W, CLOCK_W)
 		if night_countdown >= 0:
 			var cw: float = _tw(_countdown_label(), fb) + 24.0
 			L["countdown"] = Rect2((w - cw) * 0.5, 8.0, cw, 26.0)

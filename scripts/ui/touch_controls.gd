@@ -159,6 +159,9 @@ const BUTTONS: Array = [
 	# местах G и чата, — те бывают только в сети, а мастерская — одиночная игра.
 	{"id": "fly", "key": 0, "glyph": "", "cap": "полёт"},     # взлететь и сесть (на ПК — прыжок дважды)
 	{"id": "clock", "key": 0, "glyph": "", "cap": "время"},   # часы: идут сами, утро, день, ночь (на ПК — T)
+	# Редактор карты (этап М5): котик гуляет по карте мастерской («пройтись котиком») — кнопка
+	# возвращает редактор. Стоит на месте «импульса»: теней в мастерской нет, оглушать некого.
+	{"id": "edit", "key": 0, "glyph": "", "cap": "редактор"},   # на ПК — C
 ]
 
 ## Включено ли сенсорное управление (видно и читает касания).
@@ -392,7 +395,8 @@ func _player() -> Player:
 ## рисунок и условные Q/пауза живут как раньше, ввод глушит controls_hidden.
 func _active() -> bool:
 	var p: Player = _player()
-	return enabled and p != null and not p.dead and Game.state == Game.State.PLAYING
+	# В редакторе карты (ADR-011, этап М5) котика нет: джойстика и кнопок тоже — там своя панель.
+	return enabled and p != null and not p.dead and Game.state == Game.State.PLAYING and not Game.editing
 
 
 ## Открыто окно, которое забирает ввод, или экран финала/смерти. Пока так —
@@ -456,6 +460,10 @@ func _shown(id: String, blocking: bool) -> bool:
 		return btn_center.has("chat") and chat_shown()
 	if id == "fly" or id == "clock":
 		return Game.creative and btn_center.has(id)   # кнопки мастерской
+	if id == "edit":
+		return MapEditor.waiting() and btn_center.has(id)   # котик гуляет по карте из редактора
+	if id == "q" and MapEditor.waiting():
+		return false   # на месте «импульса» — «редактор»
 	return id != "g" or rollcall_shown()
 
 
@@ -635,6 +643,7 @@ func _layout(sz: Vector2) -> void:
 		# Мастерская: «полёт» — на месте G, «время» — на месте чата.
 		btn_center["fly"] = gg
 		btn_center["clock"] = Vector2(gg.x - step, q.y)
+		btn_center["edit"] = q   # «редактор» — на месте «импульса» (видна, пока котик гуляет по карте)
 	btn_radius = {}
 	for id in btn_center:
 		btn_radius[id] = jr if id == "jump" or id == "build" else r
@@ -694,6 +703,7 @@ func _layout_portrait(sz: Vector2, r: float, m: float, g: float,
 	if _layout_creative:
 		btn_center["fly"] = gg                             # мастерская: на месте G
 		btn_center["clock"] = Vector2(gg.x - step, q.y)    # и чата
+		btn_center["edit"] = q                             # «редактор» — на месте «импульса»
 	btn_radius = {}
 	for id in btn_center:
 		btn_radius[id] = r
@@ -1013,6 +1023,10 @@ func _press(id: String) -> void:
 			var said: String = Game.cycle_clock()
 			if said != "":
 				Game.notify(said, Color(1.0, 0.9, 0.6))
+		"edit":
+			# Котик погулял по карте — назад, в редактор (ADR-011, этап М5).
+			if MapEditor.waiting():
+				MapEditor.instance.set_cat(false)
 		_:
 			_btn_hold[id] = int(_btn_hold.get(id, 0)) + 1
 			_btn_pulse[id] = PULSE_FRAMES
@@ -1509,7 +1523,8 @@ func _fill_key() -> void:
 	_key[9] = int(24.0 * (1.0 - p.emp_cd / p.emp_max))
 	# Ячейка 15 свободна: раньше — кнопка «укрытие» (#705). Номера остальных не сдвигаем: их
 	# читают сценарии. Ячейка 10 — мастерская: режим, полёт и положение часов.
-	_key[10] = (1 if Game.creative else 0) | (2 if p.flying else 0) | (Game.clock_mode << 2)
+	_key[10] = (1 if Game.creative else 0) | (2 if p.flying else 0) | (Game.clock_mode << 2) \
+			| (16 if MapEditor.waiting() else 0)
 	_key[11] = int(p.task_progress * 24.0)
 	# Палец на мире и отпущенный короткий тап (_world_ghost): пока идёт любой из них, рисуются
 	# кольцо радиуса и рамка клетки. Без тапа в ключе кольцо после него оставалось на экране
@@ -1765,6 +1780,12 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 					_pad.draw_line(o + ray * 9.5 * k, o + ray * 14.0 * k, ink, 2.5 * k, true)
 			if Game.clock_stopped():
 				_pad.draw_rect(Rect2(o + Vector2(-13.0, 15.0) * k, Vector2(26.0, 2.5) * k), ink)
+		"edit":
+			# Редактор карты: карандаш.
+			var o: Vector2 = c + Vector2(0, dy)
+			_pad.draw_colored_polygon(PackedVector2Array([o + Vector2(-13.0, 13.0) * k, o + Vector2(-10.5, 4.0) * k,
+					o + Vector2(6.0, -12.5) * k, o + Vector2(12.5, -6.0) * k, o + Vector2(-4.0, 10.5) * k]), ink)
+			_pad.draw_line(o + Vector2(2.0, -8.5) * k, o + Vector2(8.5, -2.0) * k, Color(0.05, 0.06, 0.10, 0.6), 2.5 * k)
 		"q":
 			# Импульс: огонёк и две расходящиеся волны.
 			var o: Vector2 = c + Vector2(0, dy - 1.0 * k)

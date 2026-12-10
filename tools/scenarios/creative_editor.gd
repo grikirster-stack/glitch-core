@@ -1,0 +1,979 @@
+extends ScenarioBase
+## Мастерская, этап М5 (docs/adr/0011-workshop.md): редактор карты.
+##  * мастерская открывается редактором: котика на карте нет (невидим, висит над миром, мир
+##    его не замечает), камера своя, HUD спрятан, на экране панель редактора; редактор сам
+##    не включается ни в обычной игре, ни в сценариях — там мастерская прежняя;
+##  * камера: клавиши, масштаб с неподвижной точкой под курсором, карта мира на панели;
+##  * палитра: вкладки не пусты, у каждой кисти имя и картинка, каждая рисует; взятая кисть
+##    ложится в быстрый ряд;
+##  * кисть ставит блок в любой клетке мира, размером до 9 × 9, мазок не рвётся; правая
+##    кнопка стирает; постройку ставит одно нажатие, клик по поворотной — поворачивает;
+##  * ластик снимает слой за мазок, постройка уходит без добычи, лагерь под защитой;
+##  * область заливает и очищает прямоугольник; сеятель сеет ресурс в породу и убирает его,
+##    семечком — сажает рощу; пипетка берёт то, что стоит в клетке;
+##  * рука: «настроить» открывает окно сундука и щёлкает рычаг, «повернуть» крутит зеркало;
+##  * схема из тетради встаёт под курсор целиком; отмена и повтор возвращают блоки и постройки;
+##  * сохранение помнит вид редактора, место котика в файле — не точка над миром;
+##  * «Играть»: обычная игра на карте, котик в лагере; несохранённая проба пропадает при
+##    возврате в редактор, записанная остаётся в «Загрузить»; «пройтись котиком» и обратно.
+
+const WORKSHOP: int = 3
+const LMB: int = MOUSE_BUTTON_LEFT
+const RMB: int = MOUSE_BUTTON_RIGHT
+
+var ed: MapEditor = null
+var _slot0: String = ""
+var _title0: String = ""
+## Угол чистой площадки далеко от лагеря: там сценарий рисует.
+var org: Vector2i = Vector2i.ZERO
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	clear_input()
+	_slot0 = Save.slot
+	_title0 = Save.title
+	ed = scene.get("map_editor")
+	ok("узел редактора есть в одиночной игре и спит: в сценарии и в обычной игре он сам не включается",
+			ed != null and not ed.active and not ed.wanted and not Game.editing and MapEditor.instance == ed)
+	if ed == null:
+		finish()
+		return
+	_wipe_slots()
+	await _open()
+	await _camera()
+	_palette()
+	await _brush()
+	_every_brush()
+	await _eraser()
+	_area()
+	await _sower()
+	await _hand()
+	await _stamp()
+	_undo()
+	await _save_load()
+	await _panel()
+	await _cat()
+	await _play()
+	_cleanup()
+	finish()
+
+
+# ------------------------------------------------------------------ ПОМОЩНИКИ
+
+func _wipe_slots() -> void:
+	for s in [Creative.slot(WORKSHOP), Save.title_slot(Creative.MAP_TITLE), Save.title_slot("%s 2" % Creative.MAP_TITLE)]:
+		Save.delete_world(s)
+
+
+func _cleanup() -> void:
+	ed.test_input = {}
+	ed.close()
+	Game.creative = false
+	Save.slot = _slot0
+	Save.title = _title0
+	_wipe_slots()
+	clear_input()
+
+
+func _center(c: Vector2i) -> Vector2:
+	return World.cell_to_world(c)
+
+
+## Указатель редактора — в клетку c, кнопки мыши — как сказано.
+func _aim(c: Vector2i, lmb: bool = false, rmb: bool = false) -> void:
+	ed.test_input = {"mouse": _center(c), "buttons": {LMB: lmb, RMB: rmb}}
+
+
+func _frames(n: int = 3) -> void:
+	for _i in n:
+		await get_tree().physics_frame
+
+
+## Клик кнопкой btn по клетке c: нажал, отпустил.
+func _click(c: Vector2i, btn: int = LMB) -> void:
+	_aim(c)
+	await _frames(2)
+	_aim(c, btn == LMB, btn == RMB)
+	await _frames(2)
+	_aim(c)
+	await _frames(2)
+
+
+## Мазок кнопкой btn от клетки a до клетки b: нажал в a, одним движением ушёл в b, отпустил.
+func _drag_cells(a: Vector2i, b: Vector2i, btn: int = LMB) -> void:
+	_aim(a)
+	await _frames(2)
+	_aim(a, btn == LMB, btn == RMB)
+	await _frames(2)
+	_aim(b, btn == LMB, btn == RMB)
+	await _frames(2)
+	_aim(b)
+	await _frames(2)
+
+
+func _tiles_in(r: Rect2i, tid: int) -> int:
+	var n: int = 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if World.get_tile(x, y) == tid:
+				n += 1
+	return n
+
+
+# ------------------------------------------------------------------ ВХОД
+
+func _open() -> void:
+	# Как main.gd для «Мастерская 3 — новая», только редактор открываем сами.
+	Game.creative = true
+	Save.slot = Creative.slot(WORKSHOP)
+	Save.title = Creative.title(WORKSHOP)
+	stand_in_corridor(4)
+	await wait(0.3)
+	var stood: Vector2 = player.global_position
+	var hero_cam: Camera2D = player.camera
+	ok("мастерская в сценарии — прежняя, с котиком: сама редактором не становится",
+			not ed.active and player.visible and not player.editing)
+	ed.open()
+	await wait(0.3)
+	var cam: Camera2D = get_viewport().get_camera_2d()
+	ok("редактор открыт: котика на карте нет — невидим и висит над миром, а не падает",
+			ed.active and Game.editing and player.editing and not player.visible
+			and player.global_position.y < 0.0 and is_equal_approx(player.global_position.y, Player.GHOST_Y),
+			"котик в %s" % str(player.global_position))
+	ok("камера своя и стоит там, где стоял котик; масштаб шире обычного", cam == ed.camera and cam != hero_cam
+			and ed.cam_pos.distance_to(stood) < 1.0 and ed.zoom < ViewZoom.DEFAULT,
+			"камера %s, котик стоял %s" % [str(ed.cam_pos), str(stood)])
+	ok("HUD котика спрятан, панель редактора на экране, джойстика телефона нет",
+			not UI.hud.visible and UI.editor.visible and UI.editor.editor == ed)
+	ok("мир котика не замечает: целью он не бывает, клавиш не слышит", not player.net_targetable()
+			and not player._key(KEY_E) and UI.eye().distance_to(ed.cam_pos) < 2.0)
+	# Далеко от лагеря, над землёй: там рисуем.
+	var x0: int = clampi(World.beacon_cell.x + 70, 24, World.W - 60)
+	org = Vector2i(x0, maxi(8, World.surface[x0] - 26))
+	clear_box(org - Vector2i(2, 2), 44, 24)
+	for m in World.machines.keys():
+		if Rect2i(org - Vector2i(2, 2), Vector2i(44, 24)).has_point(m):
+			remove_machine(m)
+	# И растений под площадкой нет: ближе трёх клеток к дереву другое не сажают.
+	for p in World.plants:
+		if is_instance_valid(p) and absi(World.world_to_cell((p as Plant).global_position).x - org.x - 20) < 30:
+			(p as Plant).alive = false
+
+
+# ------------------------------------------------------------------ КАМЕРА
+
+func _camera() -> void:
+	var p0: Vector2 = ed.cam_pos
+	ed.test_input = {"keys": {KEY_D: true}}
+	await wait(0.5)
+	var p1: Vector2 = ed.cam_pos
+	ed.test_input = {"keys": {KEY_D: true, KEY_SHIFT: true}}
+	await wait(0.5)
+	var p2: Vector2 = ed.cam_pos
+	ed.test_input = {"keys": {KEY_W: true}}
+	await wait(0.3)
+	var p3: Vector2 = ed.cam_pos
+	ed.test_input = {"keys": {}}
+	await wait(0.1)
+	ok("камера ходит с клавиш: вправо, с Shift быстрее, вверх; отпустил — стоит",
+			p1.x - p0.x > 100.0 and (p2.x - p1.x) > (p1.x - p0.x) * 1.8 and p3.y < p2.y - 40.0
+			and ed.cam_pos == p3 and absf(p1.y - p0.y) < 0.5,
+			"%.0f → %.0f → %.0f, вверх %.0f" % [p0.x, p1.x, p2.x, p2.y - p3.y])
+	# Масштаб: точка мира под курсором остаётся под курсором.
+	var at: Vector2 = Vector2(900.0, 200.0)
+	var under: Vector2 = ed.screen_to_world(at)
+	var z0: float = ed.zoom
+	ed.zoom_by(3.0, at)
+	await wait(0.6)
+	var near: Vector2 = ed.screen_to_world(at)
+	var z1: float = ed.zoom
+	ed.zoom_by(-40.0, at)
+	await wait(0.8)
+	var far_zoom: float = ed.zoom
+	ed.zoom_by(40.0, at)
+	await wait(0.8)
+	ok("масштаб: точка под курсором стоит на месте; пределы — от %.2f до %.1f" % [MapEditor.ZOOM_MIN, MapEditor.ZOOM_MAX],
+			z1 > z0 * 1.5 and near.distance_to(under) < 1.5 and is_equal_approx(far_zoom, MapEditor.ZOOM_MIN)
+			and is_equal_approx(ed.zoom, MapEditor.ZOOM_MAX), "%.2f → %.2f, сдвиг %.2f px" % [z0, z1, near.distance_to(under)])
+	ed.zoom_target = MapEditor.ZOOM_START
+	ed.zoom = MapEditor.ZOOM_START
+	# Камера не уходит за край мира; карта мира на панели переводит её одним нажатием.
+	ed.jump_to(Vector2(-500.0, -500.0))
+	var edge: Vector2 = ed.cam_pos
+	var map_r: Rect2 = UI.editor.screen_rects().get("map", Rect2())
+	var hit: Vector2 = map_r.position + map_r.size * Vector2(0.75, 0.5)
+	var over_map: bool = UI.editor.covers(hit)
+	UI.editor.press_at(hit)
+	UI.editor.release()
+	var want: Vector2 = Vector2(0.75 * float(World.W * World.TILE), 0.5 * float(World.H * World.TILE))
+	ok("камера не уходит за край мира; нажатие по карте мира переводит её в это место",
+			edge == Vector2.ZERO and map_r.has_area() and over_map and ed.cam_pos.distance_to(want) < 48.0,
+			"край %s, после карты %s, ждали %s" % [str(edge), str(ed.cam_pos), str(want)])
+	ed.jump_to(_center(org + Vector2i(20, 10)))
+	await wait(0.1)
+
+
+# ------------------------------------------------------------------ ПАЛИТРА
+
+func _palette() -> void:
+	var tabs: Array = EditorPalette.tabs()
+	var empty: PackedStringArray = PackedStringArray()
+	var bad: PackedStringArray = PackedStringArray()
+	var seen: Dictionary = {}
+	var twice: PackedStringArray = PackedStringArray()
+	for t in tabs:
+		var list: Array = EditorPalette.brushes(String(t["id"]))
+		if list.is_empty() or String(t["name"]) == "" or EditorPalette.icon_of(t["icon"]) == null:
+			empty.append(String(t["id"]))
+		for b in list:
+			var key: String = "%s:%d" % [String(b["kind"]), int(b["id"])]
+			if seen.has(key):
+				twice.append(key)
+			seen[key] = true
+			var name: String = EditorPalette.name_of(b)
+			if not EditorPalette.valid(b) or name == "" or name == "?" or name == "—" or EditorPalette.icon_of(b) == null:
+				bad.append(key)
+	ok("палитра: вкладок %d, ни одна не пуста, у каждой имя и значок" % tabs.size(), tabs.size() >= 9 and empty.is_empty(),
+			", ".join(empty))
+	ok("в палитре %d кистей: у каждой имя и картинка, ни одна не повторяется" % seen.size(),
+			seen.size() >= 80 and bad.is_empty() and twice.is_empty(), "плохие: %s; дважды: %s" % [", ".join(bad), ", ".join(twice)])
+	# Всё, что в игре ставится, в палитре есть: блоки — блоками, остальное — вещами.
+	var missing: PackedStringArray = PackedStringArray()
+	for row in Creative.catalog():
+		var id: int = int(row["out"])
+		var place: String = DB.item_place(id)
+		if place.begins_with("tile:"):
+			if not seen.has("tile:%d" % int(place.substr(5))):
+				missing.append(DB.item_name(id))
+		elif EditorPalette.placeable(id) and not seen.has("item:%d" % id):
+			missing.append(DB.item_name(id))
+	for t in [IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.SULFUR_ORE, IDs.T.SCRAP_ORE,
+			IDs.T.WATER, IDs.T.LAVA, IDs.T.BEDROCK, IDs.T.GRASS]:
+		if not seen.has("tile:%d" % int(t)):
+			missing.append(DB.tile_name(int(t)))
+	ok("всё, что в игре ставят, и то, чего в лапу не взять (руда, вода, лава, коренная порода), в палитре есть",
+			missing.is_empty(), ", ".join(missing))
+	# Взятая кисть ложится в выбранную ячейку быстрого ряда; та, что уже в ряду, — выбирается.
+	var q0: Array = ed.quick.duplicate(true)
+	ed.select_quick(4)
+	ed.pick(EditorPalette.tile(IDs.T.SULFUR_ORE))
+	var placed: bool = EditorPalette.same(ed.brush(), EditorPalette.tile(IDs.T.SULFUR_ORE)) and ed.quick_sel == 4
+	ed.pick(EditorPalette.tile(IDs.T.STONE))
+	ok("быстрый ряд из %d ячеек: новая кисть ложится в выбранную, знакомая — выбирается на своём месте" % MapEditor.QUICK,
+			q0.size() == MapEditor.QUICK and placed and ed.quick_sel == 0
+			and EditorPalette.same(ed.quick[4], EditorPalette.tile(IDs.T.SULFUR_ORE))
+			and EditorPalette.tab_of(EditorPalette.item(IDs.I.LEVER)) == "cat%d" % CraftCats.LOGIC,
+			"ячейка %d, кисть %s" % [ed.quick_sel, EditorPalette.name_of(ed.brush())])
+
+
+# ------------------------------------------------------------------ КИСТЬ
+
+func _brush() -> void:
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	ed.pick(EditorPalette.tile(IDs.T.STONE))
+	var far: float = _center(org).distance_to(player._edit_home)
+	var a: Vector2i = org + Vector2i(2, 4)
+	await _click(a)
+	ok("кисть ставит блок в любой клетке мира: до неё %d клеток от места котика, лапа героя — %.1f" % [
+			int(far / World.TILE), Player.REACH / World.TILE], World.get_tile_v(a) == IDs.T.STONE and far > Player.REACH * 6.0
+			and ed.strokes == 1, "блок %d, мазков %d" % [World.get_tile_v(a), ed.strokes])
+	# Мазок не рвётся: курсор ушёл за кадр на двенадцать клеток — линия сплошная.
+	var b0: Vector2i = org + Vector2i(4, 4)
+	var b1: Vector2i = org + Vector2i(16, 8)
+	await _drag_cells(b0, b1)
+	var gaps: int = 0
+	for c in MapEditor.line(b0, b1):
+		if World.get_tile_v(c) != IDs.T.STONE:
+			gaps += 1
+	ok("мазок не рвётся: одно движение на двенадцать клеток — сплошная линия", gaps == 0 and ed.strokes == 2,
+			"пропусков %d" % gaps)
+	# Размер кисти: 3 × 3 и 9 × 9.
+	ed.pick(EditorPalette.tile(IDs.T.COAL_ORE))
+	ed.sizes[MapEditor.Tool.BRUSH] = 3
+	await _click(org + Vector2i(22, 3))
+	var n3: int = _tiles_in(Rect2i(org + Vector2i(20, 1), Vector2i(5, 5)), IDs.T.COAL_ORE)
+	ed.step_size(10)
+	var big: int = ed.size()
+	await _click(org + Vector2i(32, 8))
+	var n9: int = _tiles_in(Rect2i(org + Vector2i(26, 2), Vector2i(13, 13)), IDs.T.COAL_ORE)
+	ed.step_size(-10)
+	ok("размер кисти: 3 × 3 кладёт 9 клеток, самый большой — %d × %d, самый малый — клетка" % [big, big],
+			n3 == 9 and big == 9 and n9 == 81 and ed.size() == 1, "3×3: %d, 9×9: %d" % [n3, n9])
+	# Правая кнопка стирает; вода и лава — тоже кисти.
+	await _click(a, RMB)
+	ed.pick(EditorPalette.tile(IDs.T.WATER))
+	var w: Vector2i = org + Vector2i(2, 12)
+	World.set_tile(w.x, w.y + 1, IDs.T.BEDROCK)
+	World.set_tile(w.x - 1, w.y, IDs.T.BEDROCK)
+	World.set_tile(w.x + 1, w.y, IDs.T.BEDROCK)
+	await _click(w)
+	ok("правая кнопка кисти стирает; вода — тоже кисть: клетка полна", World.get_tile_v(a) == IDs.T.AIR
+			and World.get_tile_v(w) == IDs.T.WATER and World.fluid_level(w) == World.FLUID_MAX,
+			"блок %d, воды %d" % [World.get_tile_v(a), World.fluid_level(w)])
+
+
+# ------------------------------------------------------------------ КАЖДАЯ КИСТЬ
+
+## Чистая клетка для пробы кисти: под ней плита, над ней пусто.
+func _spot() -> Vector2i:
+	var c: Vector2i = org + Vector2i(8, 16)
+	clear_box(c - Vector2i(2, 5), 5, 6)
+	for x in range(c.x - 2, c.x + 3):
+		World.set_tile(x, c.y + 1, IDs.T.STEEL)
+	return c
+
+
+func _items_on_ground() -> int:
+	return Save._item_nodes().size()
+
+
+func _every_brush() -> void:
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	var c: Vector2i = _spot()
+	var bad: PackedStringArray = PackedStringArray()
+	var tiles: int = 0
+	var machines: int = 0
+	var drops0: int = _items_on_ground()
+	for b in EditorPalette.all():
+		var name: String = EditorPalette.name_of(b)
+		ed.pick(b)
+		ed._finish_stroke()
+		if EditorPalette.is_tile(b):
+			var tid: int = int(b["id"])
+			World.set_tile(c.x, c.y, IDs.T.AIR)
+			var n: int = ed.paint_at(c)
+			# Решётку ставят только на вентиляцию: в чистом поле кисть её не кладёт — и говорит почему.
+			var want: bool = World.tile_place_ok(c, tid)
+			if (World.get_tile_v(c) == tid) != want or (n == 1) != want:
+				bad.append(name)
+			tiles += 1
+			World.set_tile(c.x, c.y, IDs.T.AIR)
+		elif EditorPalette.is_machine(b):
+			var kind: String = DB.item_place(int(b["id"])).substr(8)
+			ed.paint_at(c)
+			var m = World.machines.get(c)
+			if m == null or String(m.kind) != kind:
+				bad.append(name)
+			machines += 1
+			ed._finish_stroke()
+			ed.erase_cell(c)
+			ed._finish_stroke()
+			if World.machines.has(c):
+				bad.append(name + " (не стёрлась)")
+				remove_machine(c)
+	ok("каждая кисть рисует: блоков %d, построек %d — и постройка стирается без добычи" % [tiles, machines],
+			bad.is_empty() and tiles >= 35 and machines >= 45 and _items_on_ground() == drops0,
+			"%s; на земле вещей %d → %d" % [", ".join(bad), drops0, _items_on_ground()])
+	# Обшивка — фон: кисть 3 × 3 кладёт девять клеток, блок в клетке ей не мешает.
+	ed.pick(EditorPalette.item(IDs.I.SHEATH))
+	ed.sizes[MapEditor.Tool.BRUSH] = 3
+	World.set_tile(c.x, c.y, IDs.T.GLASS)
+	var sh: int = ed.paint_at(c + Vector2i(0, -1))
+	ed._finish_stroke()
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	ok("обшивка кладётся кистью любого размера и ложится за блок", sh == 9 and World.sheath_at(c) == World.SHEATH_BACK
+			and World.get_tile_v(c) == IDs.T.GLASS, "клеток %d" % sh)
+	# Семечко: дерево встаёт сразу взрослым и остаётся в списке растений мира.
+	var soil: Vector2i = org + Vector2i(30, 20)
+	clear_box(soil - Vector2i(6, 8), 13, 8)
+	for x in range(soil.x - 6, soil.x + 7):
+		World.set_tile(x, soil.y, IDs.T.GRASS)
+	var plants0: int = World.plants.size()
+	ed.pick(EditorPalette.item(IDs.I.SEED_APPLE))
+	var planted: int = ed.paint_at(soil + Vector2i(0, -1))
+	var again: int = ed.paint_at(soil + Vector2i(1, -1))
+	ed._finish_stroke()
+	var tree: Plant = World.plants[World.plants.size() - 1] if World.plants.size() > plants0 else null
+	ok("семечко кистью — сразу взрослое дерево с плодами; вплотную второе не сажается", planted == 1 and again == 0
+			and tree != null and tree.kind == "apple" and tree.grown() and Game.flora_at(tree.index) > 0
+			and World.plants.size() == plants0 + 1, "посажено %d и %d; «%s»" % [planted, again, ed.last_deny])
+
+
+# ------------------------------------------------------------------ ЛАСТИК
+
+func _eraser() -> void:
+	var c: Vector2i = _spot()
+	ed.sizes[MapEditor.Tool.ERASER] = 1
+	# Клетка с блоком и обшивкой: мазок снимает блок, следующий — обшивку.
+	World.set_tile(c.x, c.y, IDs.T.GLASS)
+	World.set_sheath(c, World.SHEATH_BACK)
+	ed.set_tool(MapEditor.Tool.ERASER)
+	await _click(c)
+	var after_one: Array = [World.get_tile_v(c), World.sheath_at(c)]
+	await _click(c)
+	ok("ластик снимает слой за мазок: сначала блок, потом обшивку за ним",
+			after_one == [IDs.T.AIR, World.SHEATH_BACK] and World.sheath_at(c) == World.SHEATH_NONE,
+			"после первого мазка %s" % str(after_one))
+	# Сундук с вещами: уходит целиком, на землю ничего не сыплется.
+	var chest: Chest = put_machine("Chest", c, 0) as Chest
+	chest.receive_item(IDs.I.COAL, 30)
+	var drops0: int = _items_on_ground()
+	await _click(c)
+	ok("ластик снимает сундук вместе с тем, что в нём лежало: на землю ничего не сыплется",
+			not World.machines.has(c) and _items_on_ground() == drops0, "на земле вещей %d → %d" % [drops0, _items_on_ground()])
+	# Постройки лагеря и терминал редактор не трогает — и говорит об этом.
+	var camp: Vector2i = MapEditor.NO_CELL
+	for cell in World.machines:
+		if bool(World.machines[cell].permanent):
+			camp = cell
+			break
+	var said: String = ""
+	if camp != MapEditor.NO_CELL:
+		ed._finish_stroke()
+		ed.erase_cell(camp)
+		said = ed.last_deny
+		ed._finish_stroke()
+	var term: Vector2i = World.terminals[0] if not World.terminals.is_empty() else MapEditor.NO_CELL
+	var term_kept: bool = true
+	if term != MapEditor.NO_CELL:
+		ed.erase_cell(term)
+		ed.pick(EditorPalette.tile(IDs.T.STONE))
+		ed.paint_tile(term, IDs.T.STONE)
+		ed._finish_stroke()
+		term_kept = World.get_tile_v(term) == IDs.T.TERMINAL
+	ok("постройку лагеря и терминал редактор не стирает и не закрашивает — и говорит почему",
+			camp != MapEditor.NO_CELL and World.machines.has(camp) and said.contains("лагеря") and term_kept
+			and ed.last_deny.contains("Терминал"), "«%s», «%s»" % [said, ed.last_deny])
+	# Растение стирается у ствола.
+	var plants: Array = World.plants
+	var tree: Plant = plants[plants.size() - 1]
+	var trunk: Vector2i = World.world_to_cell(tree.global_position) + Vector2i(0, -1)
+	ed.set_tool(MapEditor.Tool.ERASER)
+	await _click(trunk)
+	ok("ластик у ствола убирает дерево, посаженное кистью", not tree.alive)
+
+
+# ------------------------------------------------------------------ ОБЛАСТЬ
+
+func _area() -> void:
+	var a: Vector2i = org + Vector2i(18, 12)
+	var b: Vector2i = a + Vector2i(5, 3)
+	clear_cells(a - Vector2i(1, 1), b + Vector2i(1, 1))
+	ed.set_tool(MapEditor.Tool.AREA)
+	ed.pick(EditorPalette.tile(IDs.T.GLASS))
+	var filled: int = ed.area(b, a)   # от правого нижнего угла к левому верхнему — тоже область
+	var r: Rect2i = Rect2i(a, Vector2i(6, 4))
+	var in_rect: int = _tiles_in(r, IDs.T.GLASS)
+	var around: int = _tiles_in(r.grow(1), IDs.T.GLASS)
+	put_machine("Lever", a + Vector2i(2, -1), 0)
+	World.set_sheath(a, World.SHEATH_BACK)
+	var cleared: int = ed.area(a + Vector2i(0, -1), b, true)
+	ok("область заливает прямоугольник 6 × 4 выбранным блоком и не выходит за рамку", filled == 24 and in_rect == 24
+			and around == 24, "залито %d, в рамке %d, с каймой %d" % [filled, in_rect, around])
+	ok("очистка области снимает все слои разом: блоки, постройку, обшивку", cleared == 26 and _tiles_in(r, IDs.T.GLASS) == 0
+			and not World.machines.has(a + Vector2i(2, -1)) and World.sheath_at(a) == World.SHEATH_NONE, "снято %d" % cleared)
+	var huge: Rect2i = ed.area_rect(Vector2i(0, 0), Vector2i(World.W - 1, World.H - 1))
+	var back: Rect2i = ed.area_rect(Vector2i(World.W - 1, World.H - 1), Vector2i(0, 0))
+	ed.pick(EditorPalette.item(IDs.I.CHEST))
+	var none: int = ed.area(a, b)
+	ok("рамка не больше %d клеток и растёт от точки, где её начали; постройками область не заливают" % MapEditor.AREA_MAX,
+			huge.size.x * huge.size.y <= MapEditor.AREA_MAX and huge.position == Vector2i.ZERO
+			and back.end == Vector2i(World.W, World.H) and none == 0 and ed.last_deny.contains("Область"),
+			"%s и %s" % [str(huge), str(back)])
+
+
+# ------------------------------------------------------------------ СЕЯТЕЛЬ
+
+## Квадрат камня 13 × 13 с дырой посередине нижнего ряда; возвращает его середину.
+func _rock(at: Vector2i) -> Vector2i:
+	for y in range(at.y, at.y + 13):
+		for x in range(at.x, at.x + 13):
+			World.set_tile(x, y, IDs.T.STONE)
+	return at + Vector2i(6, 6)
+
+
+func _sower() -> void:
+	ed.set_tool(MapEditor.Tool.SEED)
+	ed.sizes[MapEditor.Tool.SEED] = 7
+	ed.pick(EditorPalette.tile(IDs.T.COAL_ORE))
+	var mid: Vector2i = _rock(org + Vector2i(0, 4))
+	var hole: Vector2i = mid + Vector2i(1, 1)
+	World.set_tile(hole.x, hole.y, IDs.T.AIR)
+	World.set_tile(mid.x - 1, mid.y, IDs.T.GLASS)
+	var box: Rect2i = Rect2i(org + Vector2i(0, 4), Vector2i(13, 13))
+	ed.density = 0
+	for k in 5:
+		ed.sow(mid)
+	var thin: int = _tiles_in(box, IDs.T.COAL_ORE)
+	ed.sow(mid, true)
+	var none: int = _tiles_in(box, IDs.T.COAL_ORE)
+	ed.density = 2
+	for k in 5:
+		ed.sow(mid)
+	ed._finish_stroke()
+	var thick: int = _tiles_in(box, IDs.T.COAL_ORE)
+	var outside: int = 0
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			if World.get_tile(x, y) == IDs.T.COAL_ORE and Vector2(Vector2i(x, y) - mid).length() > 3.5:
+				outside += 1
+	ok("сеятель сеет ресурс в породу: «редко» — %d клеток, «густо» — %d из 37 под кистью, за кругом — ни одной" % [thin, thick],
+			thin >= 1 and thick > thin * 2 and thick >= 15 and thick <= 37 and outside == 0, "за кругом %d" % outside)
+	ok("сеятель меняет только породу: пустая клетка и стекло остались как были; правая кнопка возвращает камень",
+			World.get_tile_v(hole) == IDs.T.AIR and World.get_tile_v(mid + Vector2i(-1, 0)) == IDs.T.GLASS and none == 0,
+			"после «убрать» руды %d" % none)
+	# Зажатая кнопка сеет проход за проходом, но не чаще SEED_GAP.
+	var mid2: Vector2i = _rock(org + Vector2i(15, 4))
+	var seeded0: int = ed.seeded
+	_aim(mid2)
+	await _frames(2)
+	_aim(mid2, true)
+	await wait(0.6)
+	_aim(mid2)
+	await _frames(3)
+	var held: int = _tiles_in(Rect2i(org + Vector2i(15, 4), Vector2i(13, 13)), IDs.T.COAL_ORE)
+	ok("зажатая кнопка сеет проход за проходом: за 0,6 с — %d клеток руды, один мазок в отмене" % held,
+			held > thick / 2 and held <= 37 and ed.seeded - seeded0 == held, "посеяно %d" % (ed.seeded - seeded0))
+	# Постройки и воду сеятель не сеет; семечком — сажает рощу на траве.
+	ed.pick(EditorPalette.tile(IDs.T.WATER))
+	var wet: int = ed.sow(mid)
+	var why: String = ed.last_deny
+	var soil: Vector2i = org + Vector2i(30, 20)
+	ed.sizes[MapEditor.Tool.SEED] = 9
+	ed.pick(EditorPalette.item(IDs.I.SEED_SAKURA))
+	var plants0: int = World.plants.size()
+	for k in 12:
+		ed.sow(soil + Vector2i(-2, -1))
+		ed.sow(soil + Vector2i(2, -1))
+	ed._finish_stroke()
+	var grove: int = World.plants.size() - plants0
+	ok("воду сеятель не сеет и говорит почему; семечком — сажает рощу: деревьев %d, не ближе трёх клеток" % grove,
+			wet == 0 and why.contains("Сеют") and grove >= 2 and grove <= 5, "«%s»" % why)
+	ed.density = 1
+
+
+# ------------------------------------------------------------------ РУКА, ПИПЕТКА
+
+func _hand() -> void:
+	var c: Vector2i = _spot()
+	var lever: Lever = put_machine("Lever", c, 0) as Lever
+	var mirror: MachineBase = put_machine("Mirror", c + Vector2i(2, 0), 0)
+	var chest: Chest = put_machine("Chest", c + Vector2i(-2, 0), 0) as Chest
+	ed.set_tool(MapEditor.Tool.HAND)
+	await _click(c)
+	var on1: bool = lever.on
+	await _click(c)
+	ok("рука: клик по рычагу — щёлкнул, ещё клик — обратно; котик при этом на карту не вернулся",
+			on1 and not lever.on and player.global_position.y < 0.0 and not player.visible)
+	var d0: int = mirror.dir
+	await _click(c + Vector2i(2, 0), RMB)
+	var d1: int = mirror.dir
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.pick(EditorPalette.tile(IDs.T.STONE))
+	await _click(c + Vector2i(2, 0))
+	ok("зеркало поворачивает правая кнопка руки — и клик кистью: блок поверх постройки не встаёт",
+			d1 != d0 and mirror.dir != d1 and World.machines.get(c + Vector2i(2, 0)) == mirror
+			and World.get_tile_v(c + Vector2i(2, 0)) == IDs.T.AIR, "положения %d → %d → %d" % [d0, d1, mirror.dir])
+	# Сундук: окно открыто, котик стоит у сундука; закрыли — снова над миром.
+	ed.set_tool(MapEditor.Tool.HAND)
+	await _click(c + Vector2i(-2, 0))
+	var opened: bool = UI.panel.visible and UI.panel.chest == chest
+	var near: bool = player.global_position.distance_to(chest.global_position) < 2.0
+	# Пока окно открыто, клик по миру ничего не рисует.
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	var strokes0: int = ed.strokes
+	await _click(c + Vector2i(0, -3))
+	var blocked: bool = World.get_tile_v(c + Vector2i(0, -3)) == IDs.T.AIR and ed.strokes == strokes0
+	UI.panel.close()
+	await _frames(4)
+	ok("рука открывает сундук: окно на экране, под ним мир не рисуется; закрыли — котик снова над миром",
+			opened and near and blocked and not UI.panel.visible and player.global_position.y < 0.0,
+			"окно %s, котик у сундука %s, мир под окном цел %s" % [str(opened), str(near), str(blocked)])
+	# У постройки без настроек рука так и говорит; клавиша E под курсором — то же, что рука.
+	var used: bool = ed.use(c + Vector2i(2, 0))
+	var why: String = ed.last_deny
+	_aim(c)
+	await _frames(3)
+	var ev: InputEventKey = InputEventKey.new()
+	ev.keycode = KEY_E
+	ev.pressed = true
+	var took: bool = ed.key(ev)
+	ok("у зеркала настроек нет — рука так и говорит; клавиша E под курсором — «настроить»: рычаг щёлкнул",
+			not used and why.contains("настроек нет") and took and lever.on, "«%s»" % why)
+	# Пипетка берёт то, что стоит в клетке: постройку, блок, обшивку.
+	World.set_tile(c.x + 1, c.y, IDs.T.CRYSTAL_ORE)
+	var p1: bool = ed.pipette(c) and EditorPalette.same(ed.brush(), EditorPalette.item(IDs.I.LEVER))
+	var p2: bool = ed.pipette(c + Vector2i(1, 0)) and EditorPalette.same(ed.brush(), EditorPalette.tile(IDs.T.CRYSTAL_ORE))
+	var p3: bool = not ed.pipette(c + Vector2i(1, -4))
+	ok("пипетка берёт кистью постройку и блок под курсором; из пустой клетки брать нечего", p1 and p2 and p3,
+			"%s %s %s" % [str(p1), str(p2), str(p3)])
+	for dx in [-2, 0, 2]:
+		remove_machine(c + Vector2i(dx, 0))
+	World.set_tile(c.x + 1, c.y, IDs.T.AIR)
+
+
+# ------------------------------------------------------------------ СХЕМА
+
+func _stamp() -> void:
+	var book: SchemeBook = UI.schemes
+	var c: Vector2i = _spot()
+	clear_box(c - Vector2i(2, 6), 14, 7)
+	for x in range(c.x - 2, c.x + 12):
+		World.set_tile(x, c.y + 1, IDs.T.STEEL)
+	_aim(c)
+	await _frames(3)
+	book.open(0)   # «Автодверь»
+	await _frames(2)
+	var caption: String = ""
+	for b in book._buttons():
+		if String(b["id"]) == "build":
+			caption = String(b["text"])
+	book.press("build")
+	await _frames(3)
+	var armed: bool = not ed.stamp.is_empty() and not book.visible and GhostPlan.active == null
+	var cells: Array = MapEditor.stamp_cells(ed.stamp, c)
+	var m0: int = World.machines.size()
+	await _click(c)
+	var built: int = 0
+	for e in cells:
+		var at: Vector2i = e[0]
+		if World.machines.has(at) or World.get_tile_v(at) == IDs.T.LIGHT_DOOR or World.get_tile_v(at) == IDs.T.LIGHT_DOOR_OPEN:
+			built += 1
+	var ember = World.machines.get(c)
+	ok("тетрадь схем в редакторе: «%s» — схема идёт к курсору, клик ставит её целиком в эту клетку" % caption,
+			armed and caption == "Поставить схему" and cells.size() == 4 and built == 4 and ember is Ember
+			and World.machines.size() == m0 + 2, "встало %d из %d, построек %d → %d" % [built, cells.size(), m0, World.machines.size()])
+	# Схема остаётся у курсора — ставь вторую; там, где занято, блок не встаёт, и редактор говорит.
+	var c2: Vector2i = c + Vector2i(0, -3)
+	World.set_tile(c2.x + 2, c2.y, IDs.T.STONE)
+	await _click(c2)
+	var half: bool = World.machines.get(c2) is Ember and not World.machines.has(c2 + Vector2i(2, 0)) and note_has("там занято")
+	var ev: InputEventKey = InputEventKey.new()
+	ev.keycode = KEY_ESCAPE
+	ev.pressed = true
+	var esc: bool = ed.key(ev)
+	ok("схема остаётся у курсора: вторая встала, занятая клетка пропущена; Esc убирает схему, а не открывает паузу",
+			half and esc and ed.stamp.is_empty() and not UI.pause.visible)
+	# «Запомнить мою схему» в редакторе берёт блоки у курсора, а не у котика над миром.
+	_aim(c)
+	await _frames(3)
+	var mine0: int = Profile.read_schemes().size()
+	book.open(0)
+	book.capture()
+	book.close()
+	var mine: Array = Profile.read_schemes()
+	ok("«Запомнить мою схему» берёт блоки вокруг курсора", mine.size() == mine0 + 1
+			and (mine[mine.size() - 1]["cells"] as Array).size() >= 4, book.last_note)
+	if mine.size() > mine0:
+		mine.remove_at(mine.size() - 1)
+		Profile.write_schemes(mine)
+
+
+# ------------------------------------------------------------------ ОТМЕНА
+
+func _undo() -> void:
+	var c: Vector2i = _spot()
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.sizes[MapEditor.Tool.BRUSH] = 3
+	ed.pick(EditorPalette.tile(IDs.T.COPPER_BLOCK))
+	World.set_tile(c.x, c.y, IDs.T.GLASS)
+	ed._finish_stroke()
+	var s0: int = ed.strokes
+	ed.paint_at(c)
+	ed._finish_stroke()
+	var r: Rect2i = Rect2i(c - Vector2i(1, 1), Vector2i(3, 3))
+	var after: int = _tiles_in(r, IDs.T.COPPER_BLOCK)
+	var did: bool = ed.undo()
+	var back: Array = [_tiles_in(r, IDs.T.COPPER_BLOCK), World.get_tile_v(c), World.get_tile_v(c + Vector2i(1, 1))]
+	var redid: bool = ed.redo()
+	ok("отмена возвращает мазок целиком — и то, что было под ним; повтор кладёт его снова",
+			ed.strokes == s0 + 1 and after == 8 and did and back == [0, IDs.T.GLASS, IDs.T.STEEL] and redid
+			and _tiles_in(r, IDs.T.COPPER_BLOCK) == 8, "после мазка %d, после отмены %s" % [after, str(back)])
+	ed.undo()
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	# Постройка: стёрли сундук с углём — отмена возвращает его с углём; поставили — отмена снимает.
+	var chest: Chest = put_machine("Chest", c, 0) as Chest
+	chest.receive_item(IDs.I.COAL, 12)
+	ed._finish_stroke()
+	ed.erase_cell(c)
+	ed._finish_stroke()
+	var gone: bool = not World.machines.has(c)
+	ed.undo()
+	var again = World.machines.get(c)
+	var coal: int = chest_count(again as Chest, IDs.I.COAL) if again is Chest else -1
+	ed.redo()
+	var gone2: bool = not World.machines.has(c)
+	ed.pick(EditorPalette.item(IDs.I.LEVER))
+	ed.paint_at(c)
+	ed._finish_stroke()
+	var put: bool = World.machines.get(c) is Lever
+	ed.undo()
+	ok("отмена возвращает стёртый сундук вместе с углём и снимает поставленную постройку",
+			gone and coal == 12 and gone2 and put and not World.machines.has(c), "угля %d" % coal)
+	for k in MapEditor.UNDO_MAX + 5:
+		ed.paint_tile(c + Vector2i(0, -1), IDs.T.STONE if k % 2 == 0 else IDs.T.GLASS)
+		ed._finish_stroke()
+	var depth: int = 0
+	while ed.can_undo() and depth < 200:
+		ed.undo()
+		depth += 1
+	ok("отмена помнит %d мазков; дальше отменять нечего" % MapEditor.UNDO_MAX, depth == MapEditor.UNDO_MAX and not ed.undo())
+	World.set_tile(c.x, c.y - 1, IDs.T.AIR)
+
+
+# ------------------------------------------------------------------ СОХРАНЕНИЕ
+
+func _save_load() -> void:
+	var mark: Vector2i = org + Vector2i(40, 2)
+	ed.pick(EditorPalette.tile(IDs.T.CRYSTAL_BLOCK))
+	ed.paint_tile(mark, IDs.T.CRYSTAL_BLOCK)
+	ed._finish_stroke()
+	ed.jump_to(_center(mark))
+	ed.zoom_target = 2.0
+	ed.zoom = 2.0
+	ed.select_quick(6)
+	ed.pick(EditorPalette.item(IDs.I.NEURON))
+	ed.set_tool(MapEditor.Tool.SEED)
+	await _frames(3)
+	var home: Vector2 = player._edit_home
+	var saved: bool = Save.save_game(Save.slot)
+	var d: Dictionary = Save.decode(FileAccess.get_file_as_bytes(Save.path_for(Save.slot)))
+	var hero: Vector2 = (d.get("player", {}) as Dictionary).get("pos", Vector2.INF)
+	var st: Dictionary = (d.get("game", {}) as Dictionary).get("editor", {})
+	ok("в файле мастерской: место котика — где он стоял, а не точка над миром; вид редактора записан",
+			saved and hero.distance_to(home) < 1.0 and hero.y > 0.0 and not st.is_empty()
+			and absf(float(st.get("zoom", 0.0)) - 2.0) < 0.01, "котик %s, вид %s" % [str(hero), str(st)])
+	# Испортили вид и мир — загрузка возвращает и то и другое.
+	World.set_tile(mark.x, mark.y, IDs.T.AIR)
+	ed.jump_to(Vector2(100.0, 100.0))
+	ed.zoom_target = 1.0
+	ed.zoom = 1.0
+	ed.select_quick(0)
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	var loaded: bool = UI.quick_load()
+	await wait(0.3)
+	ok("загрузка в редакторе: мир, камера, масштаб, инструмент и быстрый ряд — как в файле; котик по-прежнему над миром",
+			loaded and ed.active and World.get_tile_v(mark) == IDs.T.CRYSTAL_BLOCK and ed.cam_pos.distance_to(_center(mark)) < 1.0
+			and absf(ed.zoom - 2.0) < 0.01 and ed.tool == MapEditor.Tool.SEED and ed.quick_sel == 6
+			and EditorPalette.same(ed.brush(), EditorPalette.item(IDs.I.NEURON)) and player.global_position.y < 0.0
+			and not player.visible and player._edit_home.distance_to(home) < 1.0,
+			"камера %s, масштаб %.2f, инструмент %d, ячейка %d" % [str(ed.cam_pos), ed.zoom, ed.tool, ed.quick_sel])
+	await _autosave(mark)
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.zoom_target = MapEditor.ZOOM_START
+	ed.zoom = MapEditor.ZOOM_START
+
+
+## Редактор пишет мастерскую сам: раз в AUTOSAVE_SEC и только если в ней есть правки, которых
+## нет в файле. Ctrl+S — та же запись, что F5.
+func _autosave(mark: Vector2i) -> void:
+	var sel: int = ed.quick_sel
+	var extra: Vector2i = mark + Vector2i(2, 0)
+	var w0: int = Save.writes
+	var idle: bool = ed.autosave()
+	ed.paint_tile(extra, IDs.T.CRYSTAL_BLOCK)
+	ed._finish_stroke()
+	var pending: bool = ed.unsaved()
+	ed._autosave_t = MapEditor.AUTOSAVE_SEC - 0.05
+	await _frames(8)
+	var w1: int = Save.writes
+	var told: bool = note_has(UI.DAWN_SAVED)
+	var again: bool = ed.autosave()
+	# Блок стёрли мимо редактора и загрузили запись: он на месте — значит, лежал в файле.
+	World.set_tile(extra.x, extra.y, IDs.T.AIR)
+	var loaded: bool = UI.quick_load()
+	await wait(0.3)
+	ok("автосохранение: правок нет — не пишет; нарисовал — через две минуты запись легла сама, блок пережил загрузку; второй раз подряд не пишет",
+			not idle and pending and w1 == w0 + 1 and not again and Save.writes == w1 and loaded
+			and World.get_tile_v(extra) == IDs.T.CRYSTAL_BLOCK and not ed.unsaved() and told,
+			"записей %d → %d, после повтора %d" % [w0, w1, Save.writes])
+	ed.paint_tile(extra + Vector2i(2, 0), IDs.T.CRYSTAL_BLOCK)
+	ed._finish_stroke()
+	var k: InputEventKey = InputEventKey.new()
+	k.keycode = KEY_S
+	k.ctrl_pressed = true
+	k.pressed = true
+	var w2: int = Save.writes
+	var took: bool = ed.key(k)
+	ok("Ctrl+S записывает мастерскую, как F5: после своей записи автосохранению писать нечего",
+			took and Save.writes == w2 + 1 and not ed.unsaved() and not ed.autosave() and Save.writes == w2 + 1,
+			"записей %d → %d" % [w2, Save.writes])
+	ed.select_quick(sel)
+
+
+# ------------------------------------------------------------------ ПАНЕЛЬ
+
+func _rects_ok(rects: Dictionary, canvas: Vector2) -> String:
+	var keys: Array = rects.keys()
+	for i in keys.size():
+		var a: Rect2 = rects[keys[i]]
+		if not Rect2(Vector2.ZERO, canvas).grow(0.5).encloses(a):
+			return "%s за краем экрана: %s" % [str(keys[i]), str(a)]
+		for j in range(i + 1, keys.size()):
+			if a.intersects(rects[keys[j]]):
+				return "%s ложится на %s" % [str(keys[i]), str(keys[j])]
+	return ""
+
+
+func _panel() -> void:
+	var panel: EditorPanel = UI.editor
+	panel.collapsed = false
+	await _frames(3)
+	var canvas: Vector2 = get_viewport().get_visible_rect().size
+	var rects: Dictionary = panel.screen_rects()
+	var why: String = _rects_ok(rects, canvas)
+	ok("панель редактора на мониторе: ряд кнопок, палитра, быстрый ряд и карта мира — в экране и друг на друга не ложатся",
+			why == "" and rects.has("bar0") and rects.has("palette") and rects.has("quick") and rects.has("map")
+			and not rects.has("bar2"), "%s; %s" % [why, str(rects.keys())])
+	# Кнопки: инструмент, размер, отмена — и указатель над панелью мир не рисует.
+	panel.press("tool%d" % MapEditor.Tool.ERASER)
+	var t1: int = ed.tool
+	panel.press("tool%d" % MapEditor.Tool.BRUSH)
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	panel.press("size+")
+	var s1: int = ed.size()
+	panel.press("size-")
+	# Точка на плашке ряда, но мимо кнопок: её кромка.
+	var edge: Vector2 = (rects["bar0"] as Rect2).position + Vector2(1.0, 1.0)
+	var under: Vector2i = World.world_to_cell(ed.screen_to_world(edge))
+	var before: int = World.get_tile_v(under)
+	ed.pick(EditorPalette.tile(IDs.T.CRYSTAL_BLOCK))
+	ed.test_input = {"mouse": ed.screen_to_world(edge), "screen": edge, "buttons": {LMB: true}}
+	await _frames(3)
+	ed.test_input = {"mouse": ed.screen_to_world(edge), "screen": edge, "buttons": {}}
+	await _frames(2)
+	ok("кнопки панели: инструмент, размер кисти; нажатие по панели мир под ней не рисует",
+			t1 == MapEditor.Tool.ERASER and ed.tool == MapEditor.Tool.BRUSH and s1 == 3 and ed.size() == 1
+			and World.get_tile_v(under) == before and ed.hover == MapEditor.NO_CELL)
+	# Палитра: вкладка и клетка — нажатием; колесо листает; строка состояния называет кисть.
+	panel.open_tab(EditorPalette.TAB_ORE)
+	await _frames(2)
+	var cell: Rect2 = Rect2()
+	for e in panel._cells:
+		if EditorPalette.same(e["b"], EditorPalette.tile(IDs.T.IRON_ORE)):
+			cell = e["r"]
+	var s: float = panel.scale.x * UI.ui_scale
+	ed.test_input = {"mouse": Vector2.ZERO, "screen": cell.get_center() * s, "buttons": {LMB: true}}
+	await _frames(3)
+	ed.test_input = {"mouse": Vector2.ZERO, "screen": cell.get_center() * s, "buttons": {}}
+	await _frames(2)
+	_aim(org + Vector2i(1, 1))
+	await _frames(2)
+	ok("клик по клетке палитры берёт кисть; строка под рядом называет инструмент, кисть и клетку под курсором",
+			cell.has_area() and EditorPalette.same(ed.brush(), EditorPalette.tile(IDs.T.IRON_ORE))
+			and panel.status_line().contains("Кисть 1×1") and panel.status_line().contains(DB.tile_name(IDs.T.IRON_ORE))
+			and panel.status_line().contains("клетка %d, %d" % [org.x + 1, org.y + 1]), panel.status_line())
+	# Телефон стоя: ряд кнопок в две строки, всё в экране; палитра сворачивается после выбора.
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	var touch0: bool = tc.enabled
+	tc.set_enabled(true)
+	UI.force_canvas = Vector2(432.0, 936.0)
+	panel.collapsed = false
+	await _frames(3)
+	var tall: Dictionary = panel.screen_rects()
+	var why_tall: String = _rects_ok(tall, Vector2(432.0, 936.0))
+	panel.pick(EditorPalette.tile(IDs.T.SAND))
+	await _frames(2)
+	ok("телефон стоя: кнопки в два ряда, всё в экране и не ложится друг на друга; выбрал блок — палитра свернулась",
+			why_tall == "" and tall.has("bar1") and not tall.has("bar3") and tall.has("palette") and panel.collapsed
+			and not panel.screen_rects().has("palette") and not tc._active(), "%s; %s" % [why_tall, str(tall.keys())])
+	UI.force_canvas = Vector2.ZERO
+	tc.set_enabled(touch0)
+	panel.collapsed = false
+	await _frames(3)
+
+
+# ------------------------------------------------------------------ «ПРОЙТИСЬ КОТИКОМ»
+
+func _cat() -> void:
+	var c: Vector2i = _spot()
+	ed.jump_to(_center(c + Vector2i(0, -1)))
+	await _frames(3)
+	# Плитка под серединой экрана: котика на карте нет — она не нажата.
+	var plate: PressurePlate = put_machine("Plate", c, 0) as PressurePlate
+	await wait(0.3)
+	var pressed_edit: bool = plate.on
+	ed.set_cat(true)
+	await wait(0.5)
+	var at: Vector2 = player.global_position
+	ok("«пройтись котиком»: котик стоит там, куда смотрела камера, виден, камера снова его, HUD на месте",
+			not ed.active and ed.cat_mode and not Game.editing and Game.creative and player.visible and not player.editing
+			and at.distance_to(_center(c)) < 48.0 and get_viewport().get_camera_2d() == player.camera
+			and UI.hud.visible and not UI.editor.visible and MapEditor.waiting(),
+			"котик %s, площадка %s" % [str(at), str(_center(c))])
+	stand_at_cell(c)
+	await wait(0.4)
+	var pressed_cat: bool = plate.on
+	ok("плитку под камерой редактора никто не нажимал; встал на неё котик — нажата", not pressed_edit and pressed_cat,
+			"в редакторе %s, с котиком %s" % [str(pressed_edit), str(pressed_cat)])
+	# Мастерская с котиком — прежняя: полёт есть; кнопка «редактор» на HUD возвращает редактор.
+	player.set_flying(true)
+	await wait(0.2)
+	var flew: bool = player.flying
+	var edit_r: Rect2 = UI.hud.layout_rect("edit")
+	var clock_r: Rect2 = UI.hud.layout_rect("clock")
+	ok("у котика в мастерской всё как раньше — он летает; на HUD рядом с часами кнопка «редактор»",
+			flew and edit_r.has_area() and clock_r.has_area() and not edit_r.intersects(clock_r)
+			and UI.hud.covers_screen(edit_r.get_center() * UI.ui_scale))
+	UI.hud._on_edit()
+	await wait(0.4)
+	ok("кнопка «редактор» возвращает редактор: котика на карте нет, полёт сложен", ed.active and not ed.cat_mode
+			and not player.visible and not player.flying and player.global_position.y < 0.0 and not MapEditor.waiting()
+			and not UI.hud.layout_rect("edit").has_area())
+	# Котик мог копать и строить мимо редактора: после прогулки карта считается изменённой.
+	var w0: int = Save.writes
+	var walked: bool = ed.unsaved()
+	ok("после прогулки котика редактор считает карту изменённой: автосохранение её запишет",
+			walked and ed.autosave() and Save.writes == w0 + 1 and not ed.unsaved())
+	remove_machine(c)
+
+
+# ------------------------------------------------------------------ «ИГРАТЬ»
+
+func _play() -> void:
+	var mark: Vector2i = org + Vector2i(40, 2)
+	var view: Vector2 = ed.cam_pos
+	var title: String = ed.play()
+	await wait(0.5)
+	var feet: Vector2i = World.world_to_cell(player.global_position + Vector2(0.0, Player.SIZE.y * 0.5 + 2.0))
+	ok("«Играть»: обычная игра на карте — котик в лагере на земле, виден, камера его, рюкзак стартовый",
+			title == Creative.MAP_TITLE and not Game.creative and not Game.editing and not ed.active and player.visible
+			and player.global_position.distance_to(World.spawn_point) < 16.0 * World.TILE
+			and get_viewport().get_camera_2d() == player.camera and UI.hud.visible and not UI.editor.visible
+			and player.inv.count_of(IDs.I.LOG) == Balance.STARTER_LOG and Game.day_number == 1,
+			"«%s», котик %s, под ногами %d; %s" % [title, str(player.global_position), World.get_tile_v(feet), Save.last_error])
+	ok("карта та же: блок, нарисованный в редакторе, на месте; это проба — её ещё не записывали",
+			World.get_tile_v(mark) == IDs.T.CRYSTAL_BLOCK and Creative.can_return() and Creative.is_trial()
+			and Save.exists(Save.title_slot(title)))
+	UI.pause.refresh()
+	ok("пауза игры на карте: рядом с «Продолжить» — «В редактор», строка говорит, что проба не записана",
+			UI.pause.editor_button.visible and UI.pause.editor_button.get_parent() == UI.pause.continue_button.get_parent()
+			and UI.pause.hint_label.text.contains("Проба карты"), UI.pause.hint_label.text)
+	# В игре копнули и вернулись в редактор: мастерская — как была, пробы не осталось.
+	World.set_tile(mark.x, mark.y, IDs.T.AIR)
+	var back: bool = UI.pause.back_to_editor()
+	await wait(0.5)
+	ok("«В редактор» из пробы: мастерская такая, какой была перед «Играть», камера там же; пробы в «Загрузить» нет",
+			back and Game.creative and ed.active and World.get_tile_v(mark) == IDs.T.CRYSTAL_BLOCK
+			and ed.cam_pos.distance_to(view) < 1.0 and Save.slot == Creative.slot(WORKSHOP)
+			and Save.title == Creative.title(WORKSHOP) and not Save.exists(Save.title_slot(title))
+			and not Creative.can_return(), "%s; слот %s" % [Save.last_error, Save.slot])
+	# Записанная игра остаётся: «Играть», сохранили, вернулись — «Моя карта» в списке, обычная игра.
+	title = ed.play()
+	await wait(0.4)
+	var saved: bool = UI.quick_save()
+	var kept_trial: bool = Creative.is_trial()
+	UI.pause.refresh()
+	var hint: String = UI.pause.hint_label.text
+	back = UI.pause.back_to_editor()
+	await wait(0.5)
+	var info: Dictionary = Save.slot_info(Save.title_slot(title))
+	ok("записанная игра остаётся: после «В редактор» «Моя карта» лежит в «Загрузить» обычной игрой, а на экране снова редактор",
+			saved and not kept_trial and not hint.contains("Проба карты") and back and ed.active and Game.creative
+			and bool(info.get("ok", false)) and not bool(info.get("creative", true)) and note_has("Игра осталась"),
+			"%s" % str(info))
+	# Пауза в редакторе: «Играть на этой карте» ведёт туда же — котик встаёт в лагере.
+	UI.pause.refresh()
+	var shown: bool = UI.pause.play_map_button.visible and not UI.pause.editor_button.visible
+	var went: bool = UI.pause.play_map()
+	await wait(0.4)
+	ok("пауза редактора: «Играть на этой карте» — обычная игра, котик в лагере, а не там, где висел",
+			shown and went and not Game.creative and player.visible and player.global_position.y > 0.0
+			and player.global_position.distance_to(World.spawn_point) < 16.0 * World.TILE and Save.title == "%s 2" % Creative.MAP_TITLE,
+			"«%s», котик %s" % [Save.title, str(player.global_position)])
+	Creative.back_to_editor()
+	await wait(0.3)

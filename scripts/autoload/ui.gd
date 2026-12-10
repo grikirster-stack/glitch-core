@@ -7,6 +7,8 @@ extends CanvasLayer
 ## (_on_dawn_save): одна строка «Запись легла.»
 
 var hud: HUD
+## Панель редактора карты (ADR-011, этап М5): видна вместо HUD, пока работает MapEditor.
+var editor: EditorPanel
 var panel: InventoryPanel
 var journal: JournalPanel
 ## Тетрадь схем на лучах (N или вкладка журнала; docs/logic.md, пакет 3).
@@ -243,6 +245,7 @@ func _apply_scale() -> void:
 		return
 	scale = Vector2.ONE * ui_scale
 	place_full(hud)
+	place_full(editor, editor_scale() / ui_scale)
 	var room: Vector2 = window_room().size
 	place_window(panel, InventoryPanel.min_size(room, touch_on))
 	place_window(journal, JournalPanel.min_size(room, touch_on))
@@ -255,6 +258,40 @@ func _apply_scale() -> void:
 	place_full(flight)
 	place_full(snow)
 	pause.apply_scale(panel_scale(Vector2(PauseMenu.COL_W + 40.0, PauseMenu.DESIGN_H)))
+
+
+## Коэффициент панели редактора карты: не больше «Размера интерфейса» и так, чтобы её
+## наименьшая раскладка (EditorPanel.min_size) влезала в экран без выреза.
+func editor_scale(vp: Vector2 = Vector2.ZERO) -> float:
+	if vp == Vector2.ZERO:
+		vp = canvas()
+	var ins: Vector4 = safe_insets(vp)
+	var room: Vector2 = Vector2(maxf(1.0, vp.x - ins.x - ins.z), maxf(1.0, vp.y - ins.y - ins.w))
+	var need: Vector2 = EditorPanel.min_size(room)
+	return maxf(0.1, minf(ui_scale, minf(room.x / need.x, room.y / need.y)))
+
+
+## Редактор карты открылся (ed — MapEditor) или закрылся (null): его панель вместо HUD котика.
+func show_editor(ed) -> void:
+	if hud != null:
+		hud.set_shown(ed == null)
+	if editor == null:
+		return
+	if ed != null:
+		editor.show_panel(ed)
+	else:
+		editor.hide_panel()
+
+
+## Откуда игрок смотрит на мир: его котик, а в редакторе карты — середина экрана (котик
+## там висит над миром). По этой точке мир решает, что оживлять и показывать: растения
+## рядом, таблички руин, дымку небесного островка. Vector2.INF — смотреть некому.
+func eye() -> Vector2:
+	if Game.editing:
+		var cam: Camera2D = get_viewport().get_camera_2d()
+		if cam != null:
+			return cam.get_screen_center_position()
+	return player.global_position if player != null and is_instance_valid(player) else Vector2.INF
 
 
 ## Тап по карточке «Сделай …»: рюкзак открыт, нужный рецепт подсвечен.
@@ -286,6 +323,8 @@ func _ready() -> void:
 	add_child(snow)
 	hud = HUD.new()
 	add_child(hud)
+	editor = EditorPanel.new()   # под окнами: рюкзак и тетрадь открываются поверх редактора
+	add_child(editor)
 	panel = InventoryPanel.new()
 	add_child(panel)
 	journal = JournalPanel.new()
@@ -613,7 +652,7 @@ func _hotbar_click(event: InputEvent) -> bool:
 ## Ячейка хотбара под точкой экрана (−1 — мимо): идёт забег, герой жив.
 func hotbar_slot_at(pos: Vector2) -> int:
 	if hud == null or player == null or not is_instance_valid(player) or player.dead \
-			or Game.state != Game.State.PLAYING:
+			or Game.state != Game.State.PLAYING or Game.editing:
 		return -1
 	for i in player.inv.hotbar_size:
 		if hud.hotbar_slot_rect(i).has_point(pos):
