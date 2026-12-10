@@ -4320,7 +4320,7 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 			# Рабочее место: E — погладить работника и узнать, чем он занят. Снять — [X]:
 			# удержание E не разбирает, чтобы работник не съехал случайно.
 			tg["kind"] = ET_WORKPLACE
-		elif (m is Stall or m is MailPad) and d < E_MACHINE:
+		elif (m is Stall or m is MailPad or m is KeeperPost) and d < E_MACHINE:
 			# Прилавок (docs/workers.md § 8): E — отдать покупателю товар из рюкзака. Почтовая
 			# площадка (§ 5): E — забрать рыбки, узнать заказы. Снять — [X].
 			tg["kind"] = ET_STALL

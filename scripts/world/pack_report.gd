@@ -58,6 +58,19 @@ static func reference_data() -> Dictionary:
 		"structures": {"max": WorldPack.MAX_STRUCTURES, "size": "до %d×%d" % [WorldPack.MAX_STRUCT_W, WorldPack.MAX_STRUCT_H],
 				"place": ["ground", "sky", "underground"], "x": "-300..300 от лагеря (|x| < 20 + ширина/2 — нельзя)",
 				"legend": "символ → блок | \"chest\" | \"keep\"; пробел — не трогать, точка — воздух"},
+		# Хранитель мира (docs/adr/0009-living-universe.md): котик, который держит постройки
+		# файла и названные области в порядке.
+		"keeper": {"name": "имя хранителя, до 24 знаков (обязательно)",
+				"look": "[окрас 0..15, голова 4..7, одёжка 0..4, за спиной 0..3] — как у жителей",
+				"x": "-300..300 от лагеря — где его пост и сундук (нет — у первой его постройки)",
+				"at": "[x, y] — точная клетка поста: для мира, который живёт в сохранении",
+				"keeps": "имена построек structures, которые он держит (пусто — все)",
+				"areas": "до %d областей {name, rect: [x, y, ширина, высота]} в клетках мира, вместе не больше %d клеток: держит такими, какими застал" % [
+						WorldPack.KEEPER_AREAS, WorldPack.KEEPER_AREA_CELLS],
+				"pace": "0.25..4 (1) — блоков в секунду", "carry": "1..24 (8) — блоков за ходку",
+				"supply": "0..60 (6) — блоков в минуту ему подвозят, когда чинить нечем; 0 — только то, что принесут игроки",
+				"stock": "[[\"ПРЕДМЕТ\", n], …] — запас его сундука, до 12 строк",
+				"phrases": "{случай: [до %d фраз]}; случаи: %s" % [WorldPack.KEEPER_PHRASES, ", ".join(PackedStringArray(WorldPack.KEEPER_CASES))]},
 		"npcs": npcs, "avatar": {"coat 0..15": coats, "head 4..7": ["ушки", "усики", "кисточки", "вислоушки"],
 				"acc 0..4": Avatar.CAT_ACC_NAMES, "pack 0..3": Avatar.CAT_PACK_NAMES},
 		"lore": {"intro": "до %d строк" % WorldPack.MAX_INTRO, "chapters": "до 9 глав {title, text} — журнал терминалов (2 у лагеря, 7 в руинах)"},
@@ -134,8 +147,36 @@ static func stats() -> Dictionary:
 			"caves_pct": int(100.0 * float(under_air) / maxf(1.0, float(under_all))),
 			"tiles": ores, "custom_blocks": custom, "plants": plants, "lakes": World.lakes.size(),
 			"village": World.village_cell.x >= 0, "villagers": npcs, "structures": st,
+			"keeper": keeper_stats(),
 			"keepout": _keepout_rel(),
 			"chapters": WorldPack.data["lore"]["chapters"].size() if WorldPack.active() else 0}
+
+
+## Хранитель мира в сводке: кто, где встал его пост, сколько клеток держит и хватит ли
+## запаса сундука на одну полную починку его построек. {} — хранителя нет.
+static func keeper_stats() -> Dictionary:
+	var k: Dictionary = WorldPack.keeper()
+	if k.is_empty():
+		return {}
+	var post: KeeperPost = World.keeper_post()
+	if post == null:
+		return {"name": k["name"], "placed": false, "why": "посту и сундуку не нашлось двух свободных клеток на ровном месте"}
+	var bp: Dictionary = post.blueprint()
+	# Сколько каких блоков в эталоне и сколько из них лежит в сундуке.
+	var need: Dictionary = {}
+	for c in bp:
+		var item: int = KeeperRules.item_for(int(bp[c]))
+		if item != IDs.I.NONE:
+			need[item] = int(need.get(item, 0)) + 1
+	var have: Dictionary = KeeperPost.stock_of(post.chest())
+	var short: Array = []
+	for item in need:
+		if int(have.get(item, 0)) <= 0:
+			short.append(IDs.I.keys()[int(item)])
+	return {"name": k["name"], "placed": true, "post": [post.cell.x - World.W / 2, post.cell.y],
+			"cells": bp.size(), "blocks": need.size(), "supply_per_min": float(k.get("supply", 0.0)),
+			# Блоки эталона, которых в сундуке нет вовсе: без подвоза их ему взять негде.
+			"not_in_stock": short}
 
 
 ## Где постройки не встают (x от центра лагеря): лагерь и деревня этого сида.
