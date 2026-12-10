@@ -67,16 +67,22 @@ basename "$(readlink -f ~/.local/opt/glitch-core/current)"     # v0.61.0 или 
 ### 2. Скрипт и настройки
 
 ```sh
+# На нашем сервере curl не стоит, есть wget: берём, что найдётся.
+fetch() { if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"; else wget -q -O "$2" "$1"; fi; }
 TAG=$(basename "$(readlink -f ~/.local/opt/glitch-core/current)")
 RAW=https://raw.githubusercontent.com/grikirster-stack/glitch-core/$TAG/tools/server
 mkdir -p ~/.local/lib/glitch-core/kit ~/.config/glitch-core
 cd ~/.local/lib/glitch-core/kit
 for f in constellation.py autoupdate.py glitch-autoupdate.service glitch-autoupdate.timer; do
-    curl -fsSLO "$RAW/$f"
+    fetch "$RAW/$f" "$f"
 done
 # Настройки — один раз: дальше в них живут адреса туннелей.
-[ -f ~/.config/glitch-core/constellation.toml ] || curl -fsSL -o ~/.config/glitch-core/constellation.toml "$RAW/constellation.toml"
+[ -f ~/.config/glitch-core/constellation.toml ] || fetch "$RAW/constellation.toml" ~/.config/glitch-core/constellation.toml
 ```
+
+Настройки лежат в `~/.config/glitch-core/constellation.toml` — там скрипт ищет их сам. С другим
+файлом (`--config=путь`) он работает так же; список миров для автообновления всё равно пишет в
+`~/.config/glitch-core/autoupdate.toml`: там его читает служба.
 
 ### 3. Адреса туннелей
 

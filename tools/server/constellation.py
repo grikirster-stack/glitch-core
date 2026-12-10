@@ -212,6 +212,14 @@ def updater_unit_text(kit):
     return (kit / UPDATER_UNIT).read_text(encoding="utf-8")
 
 
+def updater_toml_path():
+    """Список миров для автообновления: там, где его читает служба (glitch-autoupdate.service).
+
+    Не рядом с файлом настроек: с --config=другой путь служба список бы не нашла.
+    """
+    return Path.home() / ".config/glitch-core/autoupdate.toml"
+
+
 # ------------------------------------------------------------------ сервер как он есть
 
 def systemctl(*args, check=True):
@@ -305,7 +313,7 @@ def plan(config, kit):
             first = "" if world.save.is_file() else " — мир будет построен заново (сохранения ещё нет)"
             steps.append((world.id, "запуск", f"запустить {world.unit}{first}"))
     want_toml = autoupdate_toml(config)
-    toml_path = config.path.parent / "autoupdate.toml"
+    toml_path = updater_toml_path()
     if not toml_path.is_file() or toml_path.read_text(encoding="utf-8") != want_toml:
         steps.append(("обновление", "настройки", f"записать {toml_path}: миры обновляются разом"))
     updater_path = config.units / UPDATER_UNIT
@@ -448,7 +456,9 @@ def apply(config, kit, force=False):
         script.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(kit / "autoupdate.py", script)
         script.chmod(0o755)
-        (config.path.parent / "autoupdate.toml").write_text(autoupdate_toml(config), encoding="utf-8")
+        toml_path = updater_toml_path()
+        toml_path.parent.mkdir(parents=True, exist_ok=True)
+        toml_path.write_text(autoupdate_toml(config), encoding="utf-8")
         (config.units / UPDATER_UNIT).write_text(updater_unit_text(kit), encoding="utf-8")
         if (kit / UPDATER_TIMER).is_file():
             (config.units / UPDATER_TIMER).write_text((kit / UPDATER_TIMER).read_text(encoding="utf-8"), encoding="utf-8")
