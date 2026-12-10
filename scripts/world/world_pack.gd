@@ -570,8 +570,10 @@ static func _parse_structures(v, p: Dictionary, slots: Dictionary, errors: Array
 ##   dir — «поворот» машины: у огонька — куда светит (0 — вправо, 1 — вниз, 2 — влево, 3 —
 ##   вверх), у мигалки и задержки — номер такта, у пианино — нота, у пульта — сторона котика;
 ##   state — те же ключи, что машина пишет в сохранение (color у огонька, filter у стекла,
-##   on у рычага, mode у заслонки, tape и slow у пульта): значения проверяет сама машина,
-##   как при загрузке мира. Ленту пульта можно писать словами: "шаг шаг кругом жди".
+##   on у рычага, mode у заслонки, tape, slow и want у пульта): значения проверяет сама
+##   машина, как при загрузке мира. Ленту пульта можно писать словами: "шаг шаг кругом жди";
+##   образец груза (want) — ключом предмета: "COAL". Пульту без want записывается «образца
+##   нет»: игрок показал котику соседа свой образец — сосед его снимет.
 static func _machine_spec(v: Dictionary, slots: Dictionary, errors: Array, where: String) -> Dictionary:
 	var key: String = String(v.get("item", ""))
 	var id: int = item_id(key, slots)
@@ -600,6 +602,13 @@ static func _machine_spec(v: Dictionary, slots: Dictionary, errors: Array, where
 						return {}
 					cmds.append(c)
 				val = cmds
+			if name == "want" and val is String:
+				# Образец груза пульта — ключом предмета, как в остальном файле.
+				var want: int = item_id(String(val), slots)
+				if want < 0 or not ClockworkConsole.can_want(want):
+					errors.append("%s — образец груза: нет предмета «%s»" % [where, String(val)])
+					return {}
+				val = want
 			if val is Array:
 				var nums: Array = []
 				for x in val:
@@ -620,6 +629,8 @@ static func _machine_spec(v: Dictionary, slots: Dictionary, errors: Array, where
 	elif raw != null:
 		errors.append("%s — state: нужен объект {ключ: значение}" % where)
 		return {}
+	if kind == "Clockwork" and not state.has("want"):
+		state["want"] = IDs.I.NONE
 	return {"kind": kind, "item": id, "dir": clampi(int(v.get("dir", 0)), 0, 7), "state": state}
 
 
