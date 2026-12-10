@@ -3,11 +3,14 @@ extends SceneTree
 ##   * docs/img/shots/clockwork.png — три пульта: котик идёт по ленте (выполняемая клетка в
 ##     рамке), котик упёрся в стену («Не могу: стена», клетка ленты красная), повёрнутый пульт с
 ##     длинной лентой в два ряда;
+##   * docs/img/shots/clockwork_hands.png — курьер: огонёк и мигалка заводят пульт, котик взял
+##     уголь из сундука, поднялся на ступеньку и несёт его в огонёк наверху;
 ##   * docs/img/shots/clockwork_panel.png — окно пульта: лента, курсор, палитра, пуск.
 ## С ключом --phone — ещё и окно на телефоне лёжа с отказом котика, в .work/shots/ (в репозиторий не идёт).
 ##
 ## Классы с автозагрузками (машины) в --script не компилируются заранее — команды ленты здесь
-## числами: 1 — шаг, 2 — кругом, 3 — жди; состояния: 1 — идёт, 3 — отказ.
+## числами: 1 — шаг, 2 — кругом, 3 — жди, 4 — вверх, 5 — вниз, 6 — возьми, 7 — положи;
+## состояния: 1 — идёт, 3 — отказ.
 ##
 ## Headless не рисует. Окно за экраном, без звука, скрипт сам выходит:
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
@@ -16,11 +19,19 @@ extends SceneTree
 
 const OUT: String = "res://docs/img/shots/clockwork.png"
 const OUT_PANEL: String = "res://docs/img/shots/clockwork_panel.png"
+const OUT_HANDS: String = "res://docs/img/shots/clockwork_hands.png"
 const OUT_PHONE: String = "res://.work/shots/clockwork_panel_%s.png"
 const HARD_LIMIT: float = 60.0
+## Кадр курьера: крупнее остальных, из окна 1280×720 — полоса с площадкой.
+const HANDS_ZOOM: float = 5.0
+const HANDS_CROP: Rect2i = Rect2i(0, 160, 1280, 400)
 const STEP: int = 1
 const TURN: int = 2
 const WAIT: int = 3
+const UP: int = 4
+const DOWN: int = 5
+const TAKE: int = 6
+const PUT: int = 7
 
 var _elapsed: float = 0.0
 var world: Node = null
@@ -101,6 +112,12 @@ func _run() -> void:
 	await _frames(50)
 	var e1: int = _save(OUT)
 	print("clockwork_shot: %s (%d)" % [OUT, e1])
+	# Курьер — отдельная площадка правее: камера уезжает к ней и возвращается.
+	var e3: int = await _hands(o + Vector2i(44, 2), player.get("camera") if player != null else null)
+	print("clockwork_shot: %s (%d)" % [OUT_HANDS, e3])
+	if player != null and player.get("camera") != null:
+		(player.get("camera") as Camera2D).global_position = world.cell_to_world(o + Vector2i(8, 4))
+		(player.get("camera") as Camera2D).reset_smoothing()
 	# Окно пульта: лента из семи команд, курсор после третьей.
 	var e2: int = FAILED
 	if ui != null and player != null and long != null:
@@ -120,7 +137,63 @@ func _run() -> void:
 			ui.set("touch_on", true)
 			await _frames(20)
 			print("clockwork_shot: лёжа (%d)" % _save(OUT_PHONE % "wide"))
-	quit(0 if e1 == OK and e2 == OK else 1)
+	quit(0 if e1 == OK and e2 == OK and e3 == OK else 1)
+
+
+## Курьер: огонёк и мигалка заводят пульт; перед котиком сундук, за ним ступенька, наверху —
+## огонёк-приёмник. Кадр — котик с углём в лапах только что поднялся на ступеньку.
+func _hands(at: Vector2i, cam: Camera2D) -> int:
+	for x in range(at.x - 8, at.x + 18):
+		for y in range(at.y - 7, at.y + 7):
+			world.set_tile(x, y, IDs.T.AIR)
+	for x in range(at.x - 8, at.x + 6):
+		world.set_tile(x, at.y + 1, IDs.T.STONE)
+	for x in range(at.x + 6, at.x + 18):
+		world.set_tile(x, at.y, IDs.T.STONE)
+		world.set_tile(x, at.y + 1, IDs.T.STONE)
+	var src = _machine("Ember", at, 0)
+	if src != null:
+		src.call("add_coal", 8)
+	_machine("Blinker", at + Vector2i(1, 0), 3)
+	var con = _put(at + Vector2i(2, 0), 0, [TAKE, STEP, STEP, UP, STEP, PUT, TURN, STEP, DOWN, STEP, STEP, TURN])
+	_machine("Chest", at + Vector2i(4, 0), 0)
+	_machine("Ember", at + Vector2i(8, -1), 3)
+	_pose(con, Vector2i(4, -1), 1, 1, 0, 3)
+	if con != null:
+		con.set("hold_id", IDs.I.COAL)
+		con.set("hold_n", 4)
+		con.queue_redraw()
+	var zoom: Vector2 = cam.zoom if cam != null else Vector2.ONE
+	if cam != null:
+		cam.zoom = Vector2(HANDS_ZOOM, HANDS_ZOOM)
+		cam.global_position = world.cell_to_world(at + Vector2i(5, -1))
+		cam.reset_smoothing()
+	# Площадка далеко от героя: без тумана войны и затемнения вне его круга обзора.
+	var fogs: Array = []
+	for n in current_scene.get_children():
+		if n.get_script() != null and n.get_script().get_global_name() == "FogLayer" and n.visible:
+			n.visible = false
+			fogs.append(n)
+	await _frames(40)
+	var err: int = _save(OUT_HANDS, HANDS_CROP)
+	for n in fogs:
+		n.visible = true
+	if cam != null:
+		cam.zoom = zoom
+	return err
+
+
+## Постройка вида kind в клетке cell носиком dir.
+func _machine(kind: String, cell: Vector2i, dir: int):
+	var mb: GDScript = load("res://scripts/machines/machine_base.gd")
+	world.set_tile(cell.x, cell.y, IDs.T.AIR)
+	if not mb.place_machine(kind, cell):
+		push_error("clockwork_shot: %s не встал в %s" % [kind, str(cell)])
+		return null
+	var m = world.machines[cell]
+	m.dir = dir
+	m._on_turned()
+	return m
 
 
 ## Поставить котика как посреди программы: клетка (смещение от пульта), сторона, состояние,
@@ -138,8 +211,11 @@ func _pose(m, at: Vector2i, face: int, state: int, why: int, cur: int) -> void:
 	m.queue_redraw()
 
 
-func _save(out: String) -> int:
+## Кадр в файл; crop — вырезать эту часть окна (пустой — кадр целиком).
+func _save(out: String, crop: Rect2i = Rect2i()) -> int:
 	var img: Image = root.get_texture().get_image()
+	if crop.size.x > 0 and crop.size.y > 0:
+		img = img.get_region(crop.intersection(Rect2i(Vector2i.ZERO, img.get_size())))
 	var path: String = ProjectSettings.globalize_path(out)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	return img.save_png(path)

@@ -3,8 +3,9 @@ extends Control
 ## Окно пульта (E у пульта; ADR-008, docs/clockwork.md) — лента заводного котика:
 ##   * лента — два ряда по восемь клеток; светлая черта — курсор: туда встанет новая команда,
 ##     тап по клетке переставляет его;
-##   * палитра — команды, которые котик знает: «шаг», «кругом», «жди». Других он не понимает,
-##     и набрать их нечем. «Убрать» стирает клетку перед курсором, «очистить» — всю ленту;
+##   * палитра — команды, которые котик знает: «шаг», «кругом», «вверх», «вниз», «жди», «возьми»,
+##     «положи». Других он не понимает, и набрать их нечем. «Убрать» стирает клетку перед
+##     курсором, «очистить» — всю ленту;
 ##   * «пуск», «стоп», «на место» и «медленно» (такт вдвое длиннее);
 ##   * строка состояния: сколько команд, какая выполняется, почему котик отказался.
 ## Кнопки — команды ClockworkConsole.command (хост сразу, клиент — InvOp.NEURON). «Пуск»
@@ -27,6 +28,10 @@ const GAP: float = 8.0
 ## Клетка ленты в окне: не крупнее стольких px, зазор между клетками.
 const SLOT_MAX: float = 64.0
 const SLOT_GAP: float = 6.0
+## Стоя команды палитры идут рядами по стольку кнопок.
+const TALL_COLS: int = 4
+## Лёжа кнопка «очистить» шире кнопки команды на столько её ширин.
+const CLEAR_EXTRA: float = 0.25
 const C_BG: Color = Color(0.07, 0.08, 0.11, 0.96)
 const C_EDGE: Color = Color(0.62, 0.52, 0.9, 0.9)
 const C_TEXT: Color = Color(0.96, 0.93, 0.85)
@@ -135,7 +140,8 @@ func _panel_size() -> Vector2:
 
 
 ## Кнопки окна: имя → прямоугольник (сценарии и съёмка жмут их по имени): close, клетки ленты
-## slot:0 … slot:15, команды палитры cmd:1 … cmd:3, erase, clear, run, stop, home, slow.
+## slot:0 … slot:15, команды палитры cmd:1 … cmd:7 (номер — ClockworkConsole.Cmd), erase, clear,
+## run, stop, home, slow.
 ## status — не кнопка: место строки состояния.
 func buttons() -> Dictionary:
 	_layout()
@@ -164,11 +170,13 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 	y += float(tape_rows) * slot + float(tape_rows - 1) * SLOT_GAP + 14.0
 	var cmds: Array[int] = ClockworkConsole.PALETTE
 	if tall:
-		# Стоя: команды в ряд, под ними «убрать» и «очистить», ниже — столбик пуска.
-		var bw: float = floorf((cw - GAP * float(cmds.size() - 1)) / float(cmds.size()))
+		# Стоя: команды в два ряда (как ходить — и что делать), под ними «убрать» и «очистить»,
+		# ниже — столбик пуска.
+		var bw: float = floorf((cw - GAP * float(TALL_COLS - 1)) / float(TALL_COLS))
 		for k in cmds.size():
-			out["cmd:%d" % cmds[k]] = Rect2(x0 + float(k) * (bw + GAP), y, bw, 72.0)
-		y += 72.0 + GAP
+			out["cmd:%d" % cmds[k]] = Rect2(x0 + float(k % TALL_COLS) * (bw + GAP),
+					y + float(k / TALL_COLS) * (72.0 + GAP), bw, 72.0)
+		y += float((cmds.size() + TALL_COLS - 1) / TALL_COLS) * (72.0 + GAP)
 		var half: float = floorf((cw - GAP) * 0.5)
 		out["erase"] = Rect2(x0, y, half, 52.0)
 		out["clear"] = Rect2(x0 + half + GAP, y, half, 52.0)
@@ -181,13 +189,15 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 		out["slow"] = Rect2(x0, y, cw, 48.0)
 		y += 48.0 + 14.0
 	else:
-		# Лёжа: ряд команд с «убрать» и «очистить», под ним ряд пуска.
+		# Лёжа: ряд команд с «убрать» и «очистить», под ним ряд пуска. «Очистить» — слово
+		# длиннее, кнопка шире: в ряду девять кнопок, и каждой подписи нужно место.
 		var n: int = cmds.size() + 2
-		var bw: float = floorf((cw - GAP * float(n - 1)) / float(n))
+		var bw: float = floorf((cw - GAP * float(n - 1)) / (float(n) + CLEAR_EXTRA))
 		for k in cmds.size():
 			out["cmd:%d" % cmds[k]] = Rect2(x0 + float(k) * (bw + GAP), y, bw, 64.0)
-		out["erase"] = Rect2(x0 + float(cmds.size()) * (bw + GAP), y, bw, 64.0)
-		out["clear"] = Rect2(x0 + float(cmds.size() + 1) * (bw + GAP), y, bw, 64.0)
+		var ex: float = x0 + float(cmds.size()) * (bw + GAP)
+		out["erase"] = Rect2(ex, y, bw, 64.0)
+		out["clear"] = Rect2(ex + bw + GAP, y, x0 + cw - (ex + bw + GAP), 64.0)
 		y += 64.0 + GAP + 2.0
 		var qw: float = floorf((cw - GAP * 3.0) / 4.0)
 		var k2: int = 0
@@ -301,16 +311,19 @@ func status_line() -> String:
 		return ""
 	var s: String = console.status_text()
 	s = s.substr(0, 1).to_upper() + s.substr(1)
+	# Что у котика в лапах: «на место» вернёт это в сундук.
+	var held: String = console.hold_text()
+	var tail: String = (" В лапах: %s." % held) if held != "" else ""
 	match console.state:
 		ClockworkConsole.St.FAIL:
-			return s + ". Котик остановился: поправь ленту и нажми «пуск»."
+			return s + ". Котик остановился: поправь ленту и нажми «пуск»." + tail
 		ClockworkConsole.St.DONE:
-			return s + ". «Пуск» — ещё раз с того места, где котик стоит."
+			return s + ". «Пуск» — ещё раз с того места, где котик стоит." + tail
 		ClockworkConsole.St.RUN:
-			return s + "."
+			return s + "." + tail
 	if console.tape_len() == 0:
-		return s + ". Нажимай команды — они встают в ленту по порядку."
-	return s + ". «Пуск» — котик выполнит их по порядку."
+		return s + ". Нажимай команды — они встают в ленту по порядку." + tail
+	return s + ". «Пуск» — котик выполнит их по порядку." + tail
 
 
 func _draw() -> void:

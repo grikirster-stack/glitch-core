@@ -54,9 +54,15 @@ func _has_target() -> bool:
 		var m = World.machines.get(cell + _ahead() * k)
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or m is Workplace or m is FishPail:
 			continue
-		if m is Chest or m is WormFeeder or m is Burner or m is Ember or m is Press or m is Oven:
+		if takes_cargo(m):
 			return true
 	return false
+
+
+## Постройка, в которую возят груз: сундук или то, что принимает предметы (кормушка, горелка,
+## огонёк, пресс, печка). По этому же списку кладёт груз заводной котик (ClockworkConsole).
+static func takes_cargo(m) -> bool:
+	return m is Chest or m is WormFeeder or m is Burner or m is Ember or m is Press or m is Oven
 
 
 func _ahead() -> Vector2i:

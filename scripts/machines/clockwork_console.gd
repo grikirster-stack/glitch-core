@@ -24,12 +24,21 @@ extends MachineBase
 ## как у защёлки. Сам котик нажимает плитки: стоит в клетке плитки — луч сквозь неё проходит
 ## (PressurePlate.pressed_now ищет пульты по группе GROUP).
 ##
+## Этап 3а — ступеньки и лапы (ADR-008, § 3.5). «Вверх» — на ступеньку в один блок, «вниз» —
+## с уступа на пол ниже (не глубже Balance.CLOCKWORK_DROP клеток): котик ходит не только по
+## ровному. «Возьми» — из сундука перед собой (нет — из того, в чьей клетке стоит) до
+## Balance.CLOCKWORK_CARRY вещей одного вида; «положи» — в постройку перед собой, которая это
+## примет: сундук, огонёк, горелку, кормушку, пресс, печку (WorkCart.takes_cargo). Приёмник
+## полон — груз остаётся в лапах и лента идёт дальше: в следующий круг он отдаст. Отказ — когда
+## взять негде или нечего и когда класть некуда вовсе. «На место» возвращает груз в сундук,
+## из которого он взят. Котик ничего не добывает и не продаёт: это дело работников хозяйства.
+##
 ## Считает хост. Клиенту идёт хвост net_state: где котик, куда смотрит, что выполняет, почему
-## отказался и сама лента. Окно у клиента своё, команды — InvOp.NEURON (net_cmd).
+## отказался, что несёт и сама лента. Окно у клиента своё, команды — InvOp.NEURON (net_cmd).
 
-enum Cmd { NONE, STEP, TURN, WAIT }
+enum Cmd { NONE, STEP, TURN, WAIT, UP, DOWN, TAKE, PUT }
 enum St { IDLE, RUN, DONE, FAIL }
-enum Why { NONE, WALL, CLIFF, LEASH }
+enum Why { NONE, WALL, CLIFF, LEASH, NO_STEP, HIGH, CEIL, NO_DROP, DEEP, NO_BOX, EMPTY, BARE, NOWHERE }
 
 ## Команды окна (InvOp.NEURON: act, arg).
 const ACT_INSERT: int = 1       ## arg: место << 4 | команда — вставить команду перед клеткой «место»
@@ -43,17 +52,24 @@ const ACT_SLOW: int = 7         ## arg: 1 — медленно, 0 — обычн
 ## Группа узлов-пультов: по ней плитка узнаёт, стоит ли на ней заводной котик.
 const GROUP: StringName = &"clockwork"
 
-const CMD_NAME: Array[String] = ["", "шаг", "кругом", "жди"]
-const WHY_TEXT: Array[String] = ["", "стена", "обрыв", "далеко от пульта"]
-## Команды, которые есть в палитре окна.
-const PALETTE: Array[int] = [Cmd.STEP, Cmd.TURN, Cmd.WAIT]
+const CMD_NAME: Array[String] = ["", "шаг", "кругом", "жди", "вверх", "вниз", "возьми", "положи"]
+const WHY_TEXT: Array[String] = ["", "стена", "обрыв", "далеко от пульта", "нет ступеньки", "высоко", "потолок",
+		"нет спуска", "глубоко", "нет сундука", "сундук пуст", "лапы пусты", "некуда положить"]
+## Команды, которые есть в палитре окна: сначала — как ходить, потом — ждать и что делать
+## лапами (стоя это два ряда кнопок: ClockworkPanel.TALL_COLS).
+const PALETTE: Array[int] = [Cmd.STEP, Cmd.TURN, Cmd.UP, Cmd.DOWN, Cmd.WAIT, Cmd.TAKE, Cmd.PUT]
 
-## Значки команд 5×5: строка — пять бит слева направо. Лапка, две встречные стрелки, пауза.
+## Значки команд 5×5: строка — пять бит слева направо. Лапка, две встречные стрелки, пауза,
+## стрелка наискосок вверх и вниз, стрелка из лотка и в лоток.
 const GLYPHS: Array = [
 	[0, 0, 0, 0, 0],
 	[21, 0, 14, 31, 14],
 	[8, 31, 0, 31, 2],
 	[0, 27, 27, 27, 0],
+	[15, 3, 5, 9, 16],
+	[16, 9, 5, 3, 15],
+	[4, 14, 0, 17, 31],
+	[14, 4, 0, 17, 31],
 ]
 ## Заводной котик 12×12, смотрит вправо: рама, эмаль, блик, тень, глаз, нос, ключик, колёса.
 const CAT: Array[String] = [
@@ -85,6 +101,8 @@ const SLIDE_TIME: float = 0.3
 const START_DELAY: float = 0.2
 ## Глубже стольких клеток котик за один такт не опускается.
 const FALL_MAX: int = 24
+## Вещь в лапах рисуется над спиной котика квадратом со стороной в столько px.
+const HOLD_PX: float = 8.0
 
 ## Лента: Balance.CLOCKWORK_TAPE байт, команды подряд с начала, 0 — пусто. Младшие четыре
 ## бита — команда, старшие — её число (этап 2: «повтори N»).
@@ -107,6 +125,11 @@ var steps: int = 0
 var runs: int = 0
 ## Сколько из этих пусков дал луч (проверки, съёмка).
 var beam_runs: int = 0
+## Что котик несёт в лапах: вещь и сколько (IDs.I.NONE, 0 — лапы пусты) и клетка сундука, из
+## которого он это взял: туда груз вернётся по «на место».
+var hold_id: int = IDs.I.NONE
+var hold_n: int = 0
+var hold_from: Vector2i = Vector2i(-1, -1)
 ## Луч в пульте: вход прошлого перестроения, вход идущего прохода и вход прошлого такта.
 var _beam: bool = false
 var _beam_now: bool = false
@@ -117,6 +140,9 @@ var _primed: bool = false
 var _rebuilt: bool = false
 ## До следующей команды, с.
 var _left: float = 0.0
+## Последний отказ, который прозвучал: [причина, клетка ленты, клетка котика]. Тот же отказ
+## подряд — молча; выполненная команда, «стоп», правка и пуск от игрока стирают запись.
+var _fail_sig: Array = []
 ## Рисунок: откуда едет котик (px от пульта) и сколько проехал, 0…1.
 var _from: Vector2 = Vector2.ZERO
 var _slide: float = 1.0
@@ -209,6 +235,7 @@ func _edited() -> void:
 	cur = -1
 	why = Why.NONE
 	_left = 0.0
+	_fail_sig = []
 	queue_redraw()
 
 
@@ -249,12 +276,47 @@ func step_block(to: Vector2i) -> int:
 	return Why.NONE
 
 
+## «Вверх»: на ступеньку в один блок — в клетку наискосок вперёд и вверх. Ответ — [почему
+## нельзя (Why.NONE — можно), куда (смещение от пульта)].
+func up_plan() -> Array:
+	var at: Vector2i = cell + cat
+	var front: Vector2i = at + Vector2i(face, 0)
+	if WorkerPath.passable(front):
+		return [Why.NO_STEP, cat]
+	if not WorkerPath.passable(at + Vector2i(0, -1)):
+		return [Why.CEIL, cat]
+	var to: Vector2i = front + Vector2i(0, -1)
+	if not WorkerPath.passable(to):
+		return [Why.HIGH, cat]
+	return [step_block(to), to - cell]
+
+
+## «Вниз»: вперёд с уступа и на пол ниже — не глубже Balance.CLOCKWORK_DROP клеток. Ответ —
+## как у up_plan.
+func down_plan() -> Array:
+	var front: Vector2i = cell + cat + Vector2i(face, 0)
+	if not WorkerPath.passable(front):
+		return [Why.WALL, cat]
+	if WorkerPath.stands(front):
+		return [Why.NO_DROP, cat]
+	var c: Vector2i = front
+	for k in Balance.CLOCKWORK_DROP:
+		# Ниже не пол и не воздух (лава): приземлиться негде.
+		if not WorkerPath.passable(c + Vector2i(0, 1)):
+			return [Why.CLIFF, cat]
+		c.y += 1
+		if WorkerPath.stands(c):
+			return [step_block(c), c - cell]
+	return [Why.DEEP, cat]
+
+
 func tick_time() -> float:
 	return Balance.CLOCKWORK_TICK_SLOW if slow else Balance.CLOCKWORK_TICK
 
 
-## Пуск: лента с первой клетки, котик — оттуда, где стоит. false — лента пуста.
-func run() -> bool:
+## Пуск: лента с первой клетки, котик — оттуда, где стоит. false — лента пуста. by_beam —
+## пустил луч, а не игрок: тот же отказ на том же месте второй раз не звучит (_refuse).
+func run(by_beam: bool = false) -> bool:
 	if tape_len() == 0:
 		return false
 	_leave_home()
@@ -265,6 +327,8 @@ func run() -> bool:
 	runs = (runs + 1) & 0xFF
 	state = St.RUN
 	_left = START_DELAY
+	if not by_beam:
+		_fail_sig = []
 	queue_redraw()
 	return true
 
@@ -276,13 +340,16 @@ func stop() -> void:
 	cur = -1
 	why = Why.NONE
 	_left = 0.0
+	_fail_sig = []
 	queue_redraw()
 
 
-## На место: котик возвращается к пульту, лента — на первую клетку.
+## На место: котик возвращается к пульту, лента — на первую клетку. Груз из лап — обратно
+## в сундук, из которого взят.
 func go_home() -> void:
 	var was: Vector2 = _cat_px()
 	stop()
+	_unload()
 	at_home = true
 	cat = Vector2i.ZERO
 	face = 1
@@ -331,20 +398,41 @@ func _advance() -> void:
 			_move(to)
 		Cmd.TURN:
 			face = -face
+		Cmd.UP, Cmd.DOWN:
+			var plan: Array = up_plan() if cmd_at(pc) == Cmd.UP else down_plan()
+			if int(plan[0]) != Why.NONE:
+				_refuse(int(plan[0]))
+				return
+			_move(plan[1])
+		Cmd.TAKE:
+			var no_take: int = _take()
+			if no_take != Why.NONE:
+				_refuse(no_take)
+				return
+		Cmd.PUT:
+			var no_put: int = _put()
+			if no_put != Why.NONE:
+				_refuse(no_put)
+				return
 	_tick_sound(cmd_at(pc))
+	_fail_sig = []
 	pc += 1
 	steps = (steps + 1) & 0xFF
 	_left += tick_time()
 	queue_redraw()
 
 
-## Отказ: команда не выполнена, программа стоит, клетка ленты — красная.
+## Отказ: команда не выполнена, программа стоит, клетка ленты — красная. Тот же отказ на том
+## же месте подряд (луч пускает котика снова, а сундук всё ещё пуст) звучит один раз.
 func _refuse(reason: int) -> void:
 	state = St.FAIL
 	why = reason
 	_left = 0.0
-	anim = 1.0
-	_fail_sound()
+	var sig: Array = [reason, cur, cat]
+	if sig != _fail_sig:
+		_fail_sig = sig
+		anim = 1.0
+		_fail_sound()
 	queue_redraw()
 
 
@@ -372,13 +460,110 @@ func _slide_from(was: Vector2) -> void:
 	queue_redraw()
 
 
+# ------------------------------------------------------------------ ЛАПЫ
+## Постройка рядом с котиком, годная для дела: сначала та, что перед ним, потом та, в чьей
+## клетке он стоит (сквозь постройки он проходит). Сам пульт не в счёт. fits(m) — годится ли.
+func _near(fits: Callable) -> MachineBase:
+	for off in [Vector2i(face, 0), Vector2i.ZERO]:
+		var m = World.machines.get(cell + cat + off)
+		if m != null and is_instance_valid(m) and m != self and not m.is_queued_for_deletion() and bool(fits.call(m)):
+			return m
+	return null
+
+
+## «Возьми»: из сундука рядом — до Balance.CLOCKWORK_CARRY вещей одного вида. В лапах уже
+## что-то есть — добирает того же. Why.NONE — в лапах есть груз; иначе почему нет.
+func _take() -> int:
+	var box: Chest = _near(func(m) -> bool: return m is Chest) as Chest
+	if box == null:
+		return Why.NO_BOX
+	var id: int = hold_id if hold_n > 0 else IDs.I.NONE
+	if id == IDs.I.NONE:
+		for s in box.slots:
+			if not s.is_empty():
+				id = int(s.id)
+				break
+	var got: int = 0
+	while id != IDs.I.NONE and hold_n < Balance.CLOCKWORK_CARRY and box.take_any(id) == id:
+		hold_n += 1
+		got += 1
+	if hold_n <= 0:
+		return Why.EMPTY
+	hold_id = id
+	if got > 0:
+		hold_from = box.cell
+		InvOps.chest_changed(box)
+	return Why.NONE
+
+
+## «Положи»: в постройку рядом, которая принимает груз (WorkCart.takes_cargo). Что она не
+## взяла — полна или ей это не нужно — остаётся в лапах, и это не отказ: лента идёт дальше, в
+## следующий круг котик попробует снова. Отказ — когда нести нечего или класть некуда вовсе.
+func _put() -> int:
+	if hold_n <= 0:
+		return Why.BARE
+	var m: MachineBase = _near(func(x) -> bool: return WorkCart.takes_cargo(x))
+	if m == null:
+		return Why.NOWHERE
+	var left: int = hold_n
+	if m is Chest:
+		left = Workplace.stow(m as Chest, hold_id, hold_n)
+		InvOps.chest_changed(m as Chest)
+	elif m.input_accepts(hold_id):
+		left = int(m.receive_item(hold_id, hold_n))
+	hold_n = clampi(left, 0, hold_n)
+	if hold_n <= 0:
+		hold_id = IDs.I.NONE
+	return Why.NONE
+
+
+## Лапы пустеют («на место», пульт сняли): груз — обратно в сундук, из которого взят, а что
+## не влезло или сундука уже нет — на землю у пульта. Ничего не пропадает.
+func _unload() -> void:
+	if hold_n <= 0 or not Net.is_authority():
+		return
+	var left: int = hold_n
+	var box = World.machines.get(hold_from)
+	if box != null and is_instance_valid(box) and not box.is_queued_for_deletion() and box is Chest:
+		left = Workplace.stow(box as Chest, hold_id, left, true)
+		InvOps.chest_changed(box as Chest)
+	if left > 0 and is_inside_tree():
+		# Груз ждёт хозяина у пульта и не рассыпается по сроку уборки.
+		ItemEntity.drop(hold_id, left, global_position + Vector2(0.0, -6.0)).keep()
+	hold_id = IDs.I.NONE
+	hold_n = 0
+	queue_redraw()
+
+
+## Что котик несёт — словами («уголь × 4»; "" — лапы пусты).
+func hold_text() -> String:
+	if hold_n <= 0 or hold_id == IDs.I.NONE:
+		return ""
+	return "%s × %d" % [DB.item_name(hold_id).to_lower(), hold_n]
+
+
+func _on_destroyed() -> void:
+	_unload()
+	super()
+
+
 func _tick_sound(c: int) -> void:
 	if not is_inside_tree():
 		return
-	if c == Cmd.STEP:
-		Sfx.play_at("place", global_position + Vector2(where()) * float(World.TILE), -20.0, 1.7)
-	elif c == Cmd.TURN:
-		Sfx.play_at("place", global_position + Vector2(where()) * float(World.TILE), -20.0, 1.3)
+	var at: Vector2 = global_position + Vector2(where()) * float(World.TILE)
+	match c:
+		Cmd.STEP:
+			Sfx.play_at("place", at, -20.0, 1.7)
+		Cmd.TURN:
+			Sfx.play_at("place", at, -20.0, 1.3)
+		Cmd.UP:
+			Sfx.play_at("place", at, -18.0, 2.1)
+		Cmd.DOWN:
+			Sfx.play_at("place", at, -18.0, 1.0)
+		Cmd.TAKE:
+			Sfx.play_at("pickup", at, -16.0, 1.2)
+		Cmd.PUT:
+			Sfx.play_at("pickup", at, -16.0, 0.85)
 
 
 func _fail_sound() -> void:
@@ -402,14 +587,22 @@ func beam_pass(_in_dir: int, color: int) -> Array:
 
 
 ## Такт логики: луч зажёгся — «пуск». Пускает хост; клиент увидит это по хвосту net_state.
+## Пока котик идёт по ленте, новый луч он не слышит: мигалка, которая чаще его круга, ленту не
+## сбивает. Стоит в отказе — луч пускает его снова и первую команду он пробует сразу: «сундук
+## пуст» не мигает, а как только в сундуке что-то появится, котик пойдёт.
 func logic_step(_tick: int) -> void:
 	if not _primed:
 		if _rebuilt:
 			_primed = true
 			_beam_prev = _beam
 		return
-	if _beam and not _beam_prev and Net.is_authority() and run():
-		beam_runs = (beam_runs + 1) & 0xFF
+	if _beam and not _beam_prev and Net.is_authority() and state != St.RUN:
+		var retry: bool = state == St.FAIL
+		if run(true):
+			beam_runs = (beam_runs + 1) & 0xFF
+			if retry:
+				_left = 0.0
+				_advance()
 	_beam_prev = _beam
 
 
@@ -509,11 +702,18 @@ func _cat_stand() -> Vector2:
 	return Vector2(float(w.x * World.TILE), float(w.y * World.TILE) + 8.0)
 
 
-## То же с ездой между клетками.
+## То же с ездой между клетками. На ступеньку котик сначала поднимается, потом едет вперёд;
+## с уступа — сначала вперёд, потом вниз: наискосок он шёл бы сквозь угол блока.
 func _cat_px() -> Vector2:
 	var to: Vector2 = _cat_stand()
 	if _slide >= 1.0:
 		return to
+	var d: Vector2 = to - _from
+	if absf(d.x) > 0.5 and absf(d.x) <= float(World.TILE) + 0.5 and absf(d.y) > 0.5:
+		var lead: float = 1.0 - (1.0 - _slide) * (1.0 - _slide)
+		var lag: float = _slide * _slide
+		var up: bool = d.y < 0.0
+		return Vector2(_from.x + d.x * (lag if up else lead), _from.y + d.y * (lead if up else lag)).round()
 	return _from.lerp(to, Motion.settle(_slide) if _slide_soft() else _slide).round()
 
 
@@ -529,6 +729,7 @@ func _draw() -> void:
 	_draw_post()
 	_draw_tape()
 	_draw_cat(_cat_px(), facing(), state == St.RUN)
+	_draw_hold(_cat_px())
 	if state == St.FAIL and PixelCanvas.can_draw():
 		Workers.draw_note(self, refusal_at(), refusal_text())
 
@@ -541,7 +742,7 @@ func refusal_text() -> String:
 ## Где встаёт его облачко (px от середины пульта; середина нижней кромки букв): над головой
 ## котика, а у самого пульта, где оно легло бы на ленту, — над лентой.
 func refusal_at() -> Vector2:
-	var at: Vector2 = _cat_px() + Vector2(0.0, -16.0)
+	var at: Vector2 = _cat_px() + Vector2(0.0, -16.0 - (HOLD_PX + 1.0 if hold_n > 0 else 0.0))
 	var strip: Rect2 = tape_rect()
 	if strip.size.x <= 0.0:
 		return at
@@ -641,6 +842,18 @@ func _draw_cat(feet: Vector2, to: int, wound: bool) -> void:
 			draw_rect(Rect2(top.x + px, top.y + float(y), 1.0, 1.0), col)
 
 
+## Груз в лапах: вещь над спиной котика (feet — середина нижней кромки его клетки).
+func _draw_hold(feet: Vector2) -> void:
+	if hold_n <= 0 or hold_id == IDs.I.NONE:
+		return
+	var at: Vector2 = Vector2(feet.x - HOLD_PX * 0.5, feet.y - float(CAT.size()) - HOLD_PX - 1.0)
+	var tex: Texture2D = DB.item_texture(hold_id) if PixelCanvas.can_draw() else null
+	if tex != null:
+		draw_texture_rect(tex, Rect2(at, Vector2(HOLD_PX, HOLD_PX)), false)
+	else:
+		draw_rect(Rect2(at + Vector2(1.0, 2.0), Vector2(HOLD_PX - 2.0, HOLD_PX - 3.0)), DB.item_color(hold_id))
+
+
 static func _cat_color(ch: String) -> Color:
 	match ch:
 		"o":
@@ -683,6 +896,9 @@ func save_state() -> Dictionary:
 	d["slow"] = slow
 	d["steps"] = steps
 	d["left"] = _left
+	if hold_n > 0:
+		d["hold"] = [hold_id, hold_n]
+		d["hold_from"] = hold_from
 	return d
 
 
@@ -699,7 +915,7 @@ func load_state(d: Dictionary) -> void:
 				n += 1
 	var n_cmds: int = tape_len()
 	state = clampi(int(d.get("run", St.IDLE)), St.IDLE, St.FAIL)
-	why = clampi(int(d.get("why", Why.NONE)), Why.NONE, Why.LEASH)
+	why = clampi(int(d.get("why", Why.NONE)), Why.NONE, WHY_TEXT.size() - 1)
 	pc = clampi(int(d.get("pc", 0)), 0, n_cmds)
 	cur = clampi(int(d.get("cur", -1)), -1, n_cmds - 1)
 	at_home = bool(d.get("at_home", true))
@@ -709,6 +925,16 @@ func load_state(d: Dictionary) -> void:
 	slow = bool(d.get("slow", false))
 	steps = int(d.get("steps", 0)) & 0xFF
 	_left = clampf(float(d.get("left", 0.0)), 0.0, Balance.CLOCKWORK_TICK_SLOW)
+	# Груз в лапах: [вещь, сколько]. Чужая вещь или кривая запись — лапы пусты.
+	hold_id = IDs.I.NONE
+	hold_n = 0
+	hold_from = Vector2i(-1, -1)
+	var held = d.get("hold", [])
+	if held is Array and held.size() == 2 and DB.item_defs.has(int(held[0])) and int(held[1]) > 0:
+		hold_id = int(held[0])
+		hold_n = mini(int(held[1]), Balance.CLOCKWORK_CARRY)
+		var from = d.get("hold_from", Vector2i(-1, -1))
+		hold_from = from if from is Vector2i else Vector2i(-1, -1)
 	_slide = 1.0
 	# Загруженный пульт в горящем луче сам не стартует: фронт — только после перестроения.
 	_primed = false
@@ -718,21 +944,25 @@ func load_state(d: Dictionary) -> void:
 	queue_redraw()
 
 
-const NET_TAIL: int = 6
+const NET_TAIL: int = 10
 
 ## Хвост: смещение котика dx, dy (+128) · флаги (бит 0 — смотрит влево, биты 1–2 — состояние,
-## 3–5 — причина отказа, 6 — медленно, 7 — у пульта) · клетка ленты + 1 · счётчик команд ·
-## счётчик пусков · лента (Balance.CLOCKWORK_TAPE байт).
+## 6 — медленно, 7 — у пульта) · клетка ленты + 1 · счётчик команд · счётчик пусков · причина
+## отказа · вещь в лапах u16 и сколько её · лента (Balance.CLOCKWORK_TAPE байт).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var w: Vector2i = where()
 	b.append(clampi(w.x, -127, 127) + 128)
 	b.append(clampi(w.y, -127, 127) + 128)
-	b.append((1 if facing() < 0 else 0) | ((state & 3) << 1) | ((why & 7) << 3)
-			| ((1 if slow else 0) << 6) | ((1 if at_home else 0) << 7))
+	b.append((1 if facing() < 0 else 0) | ((state & 3) << 1) | ((1 if slow else 0) << 6) | ((1 if at_home else 0) << 7))
 	b.append((cur + 1) & 0xFF)
 	b.append(steps & 0xFF)
 	b.append(runs & 0xFF)
+	b.append(why & 0xFF)
+	var held: int = clampi(hold_id, 0, 0xFFFF) if hold_n > 0 else 0
+	b.append(held & 0xFF)
+	b.append((held >> 8) & 0xFF)
+	b.append(clampi(hold_n, 0, 0xFF))
 	b.append_array(tape)
 	return b
 
@@ -749,7 +979,6 @@ func apply_net_state(b: PackedByteArray) -> int:
 	cat = Vector2i(int(b[o]) - 128, int(b[o + 1]) - 128)
 	face = -1 if (flags & 1) != 0 else 1
 	var st: int = (flags >> 1) & 3
-	why = (flags >> 3) & 7
 	slow = (flags & 0x40) != 0
 	cur = int(b[o + 3]) - 1
 	var st_steps: int = int(b[o + 4])
@@ -758,14 +987,22 @@ func apply_net_state(b: PackedByteArray) -> int:
 	state = st
 	steps = st_steps
 	runs = int(b[o + 5])
+	why = clampi(int(b[o + 6]), Why.NONE, WHY_TEXT.size() - 1)
+	var held: int = int(b[o + 7]) | (int(b[o + 8]) << 8)
+	hold_n = int(b[o + 9]) if DB.item_defs.has(held) else 0
+	hold_id = held if hold_n > 0 else IDs.I.NONE
 	for i in n:
 		tape[i] = b[o + NET_TAIL + i]
 	if _cat_stand() != stood:
 		_slide_from(was)
 	if failed:
-		anim = 1.0
-		_fail_sound()
+		var sig: Array = [why, cur, cat]
+		if sig != _fail_sig:
+			_fail_sig = sig
+			anim = 1.0
+			_fail_sound()
 	elif stepped and cur >= 0:
+		_fail_sig = []
 		_tick_sound(cmd_at(cur))
 	queue_redraw()
 	return o + NET_TAIL + n
