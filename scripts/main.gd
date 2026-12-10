@@ -50,6 +50,15 @@ func _start() -> void:
 	# одиночная — файл --world=. --pack-reference печатает справку для ЛЛМ и выходит.
 	if not _apply_world_pack():
 		return
+	# Сид из файла мира (world.seed): автор подобрал его под свои постройки. Флаг --seed=
+	# главнее; клиент берёт сид хоста (он уже в _args, _net_session_args).
+	if WorldPack.active() and WorldPack.world_seed() >= 0 and not Net.is_client() and mission_id == "":
+		var seed_given: bool = false
+		for a in _args:
+			if a.begins_with("--seed="):
+				seed_given = true
+		if not seed_given:
+			seed_value = WorldPack.world_seed()
 
 	Game.reset_run()
 	Threat.reset()

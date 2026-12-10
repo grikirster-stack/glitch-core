@@ -55,7 +55,8 @@ static func reference_data() -> Dictionary:
 				"trees": "0..3 (1, свечники луга)", "lakes": "0..3 (1)",
 				"ores": "coal, copper, iron, crystal, scrap: 0..3 (1)", "plants.kinds": WorldPack.PLANT_KINDS,
 				"plants.density": "0..3 (1)", "weather": WorldPack.WEATHER_OK,
-				"sky": "{day:[верх,горизонт], dusk:[…], night:[…], far:[дальний,ближний]} — цвета #RRGGBB"},
+				"sky": "{day:[верх,горизонт], dusk:[…], night:[…], far:[дальний,ближний]} — цвета #RRGGBB",
+				"seed": "0…2147483647 — сид генератора: подберите под свои постройки (--pack-check --seed=N покажет, не «сдвинута» ли постройка деревней); нет ключа — случайный; флаг --seed= главнее"},
 		"rules": {"day_length": "0.25..4 (1 = 240 с)", "night_danger": "0..3 (1)", "phantoms": "true/false",
 				"mobs": WorldPack.MOBS, "fall_damage": "0..3 (1)", "gravity": "0.3..2 (1)", "jump": "0.5..2 (1)",
 				"regrow": "0.25..4 (1)", "fatigue": "0..3 (1; 0 — без усталости и сна)", "starter_kit": "[[\"ПРЕДМЕТ\", n], …] — вместо обычного",
@@ -65,7 +66,13 @@ static func reference_data() -> Dictionary:
 				"ref": "в рецептах, наборах и постройках — \"custom:<key>\""},
 		"structures": {"max": WorldPack.MAX_STRUCTURES, "size": "до %d×%d" % [WorldPack.MAX_STRUCT_W, WorldPack.MAX_STRUCT_H],
 				"place": ["ground", "sky", "underground"], "x": "-300..300 от лагеря (|x| < 20 + ширина/2 — нельзя)",
-				"legend": "символ → блок | \"chest\" | \"keep\"; пробел — не трогать, точка — воздух"},
+				"legend": "символ → блок | \"chest\" | \"keep\" | машина {\"item\": КЛЮЧ, \"dir\": 0..7, \"state\": {…}}; пробел — не трогать, точка — воздух",
+				# Машины в рисунке: логика на лучах и заводной котик (docs/logic.md, docs/clockwork.md).
+				"machines": {"items": WorldPack.machine_keys(), "max": WorldPack.MAX_STRUCT_MACHINES,
+						"dir": "поворот: огонёк — куда светит (0 вправо, 1 вниз, 2 влево, 3 вверх); мигалка, задержка — номер такта; пианино — нота 0..7; пульт — 0: котик справа и смотрит вправо, 1: слева",
+						"state": "настройки машины: огонёк — color 1, 2 или 4 (красный, зелёный, синий); пульт — tape: \"шаг шаг кругом жди\" (до %d команд), slow: true/false" % Balance.CLOCKWORK_TAPE,
+						"floor": "под заводным котиком нужен твёрдый блок: под машинами рисуйте ряд пола",
+						"tape": "лента пульта должна кончаться там, где началась, — у пульта и лицом в ту же сторону: иначе хозяин мира будет возвращать котика"}},
 		# Хранитель мира (docs/adr/0009-living-universe.md): котик, который держит постройки
 		# файла и названные области в порядке.
 		"keeper": {"name": "имя хранителя, до 24 знаков (обязательно)",
@@ -73,13 +80,15 @@ static func reference_data() -> Dictionary:
 				"x": "-300..300 от лагеря — где его пост и сундук (нет — у первой его постройки)",
 				"at": "[x, y] — точная клетка поста: для мира, который живёт в сохранении",
 				"keeps": "имена построек structures, которые он держит (пусто — все)",
+				"library": "имена построек structures «на вырост»: в мире сначала пустая площадка, он соберёт их сам по блоку, одну за другой",
+				"library_days": "1..30 (3) — через сколько смен после прошлой постройки он берётся за следующую",
 				"areas": "до %d областей {name, rect: [x, y, ширина, высота]} в клетках мира, вместе не больше %d клеток: держит такими, какими застал" % [
 						WorldPack.KEEPER_AREAS, WorldPack.KEEPER_AREA_CELLS],
 				"pace": "0.25..4 (1) — блоков в секунду", "carry": "1..24 (8) — блоков за ходку",
 				"supply": "0..60 (6) — блоков в минуту ему подвозят, когда чинить нечем; 0 — только то, что принесут игроки",
 				"stock": "[[\"ПРЕДМЕТ\", n], …] — запас его сундука, до 12 строк",
-				"phrases": "{случай: [до %d фраз]}; случаи: %s; %s во фразе — имя того, к кому он обращается; в игре он говорит эти фразы облачком и изредка строкой чата и хранителем себя не называет" % [
-						WorldPack.KEEPER_PHRASES, ", ".join(PackedStringArray(WorldPack.KEEPER_CASES)), WorldPack.KEEPER_NICK],
+				"phrases": "{случай: [до %d фраз]}; случаи: %s; %s во фразе — имя того, к кому он обращается, %s — что он строит (случай new); в игре он говорит эти фразы облачком и изредка строкой чата и хранителем себя не называет" % [
+						WorldPack.KEEPER_PHRASES, ", ".join(PackedStringArray(WorldPack.KEEPER_CASES)), WorldPack.KEEPER_NICK, WorldPack.KEEPER_THING],
 				"patches": "нашивки на грудке, которые он вышивает одну за другой, до %d: имя схемы ателье (%s) или свой рисунок — %d рядов по %d знаков, точка — пусто, цвет — цифра палитры 1…f; нет ключа — все схемы ателье по очереди, [] — без нашивки" % [
 						WorldPack.KEEPER_PATCHES, _guide_names(), Atelier.H, Atelier.W],
 				# Порт котолётов (ADR-009 § 8): площадка с готовым котолётом, доской склада и
@@ -179,12 +188,36 @@ static func keeper_stats() -> Dictionary:
 	if post == null:
 		return {"name": k["name"], "placed": false, "why": "посту и сундуку не нашлось двух свободных клеток на ровном месте"}
 	var bp: Dictionary = post.blueprint()
-	# Сколько каких блоков в эталоне и сколько из них лежит в сундуке.
+	# Библиотека «на вырост»: её постройки в эталон войдут позже, но запас нужен и на них.
+	var library: Array = []
+	var later: Dictionary = {}
+	for nm in k.get("library", []):
+		var cells: Dictionary = KeeperRules.structure_cells(String(nm))
+		var lib_machines: int = 0
+		for c0 in cells:
+			later[c0] = cells[c0]
+			if cells[c0] is Dictionary:
+				lib_machines += 1
+		library.append({"name": String(nm), "placed": not cells.is_empty(), "cells": cells.size(), "machines": lib_machines})
+	# Сколько каких блоков и машин в эталоне и сколько из них лежит в сундуке.
 	var need: Dictionary = {}
-	for c in bp:
-		var item: int = KeeperRules.item_for(int(bp[c]))
-		if item != IDs.I.NONE:
-			need[item] = int(need.get(item, 0)) + 1
+	var machines: int = 0
+	var embers: int = 0
+	for part in [bp, later]:
+		for c in part:
+			var item: int = IDs.I.NONE
+			if part[c] is Dictionary:
+				item = int((part[c] as Dictionary)["item"])
+				if part == bp:
+					machines += 1
+				if String((part[c] as Dictionary)["kind"]) == "Ember":
+					embers += 1
+			else:
+				item = KeeperRules.item_for(int(part[c]))
+			if item != IDs.I.NONE:
+				need[item] = int(need.get(item, 0)) + 1
+	if embers > 0:
+		need[IDs.I.COAL] = int(need.get(IDs.I.COAL, 0)) + embers   # огонькам ночью нужен уголь
 	var have: Dictionary = KeeperPost.stock_of(post.chest())
 	var short: Array = []
 	for item in need:
@@ -195,7 +228,13 @@ static func keeper_stats() -> Dictionary:
 			# Блоки эталона, которых в сундуке нет вовсе: без подвоза их ему взять негде.
 			"not_in_stock": short,
 			# Сколько нашивок он вышьет одну за другой (0 — без нашивки).
-			"patches": KeeperRules.patches(k).size()}
+			"patches": KeeperRules.patches(k).size(),
+			# Машин в его постройках (огоньки, плитки, пульты заводных котиков…).
+			"machines": machines}
+	if not library.is_empty():
+		# Что он построит сам и как часто берётся за новое (в сменах).
+		out["library"] = library
+		out["library_days"] = int(k.get("library_days", 3))
 	if not WorldPack.port().is_empty():
 		out["port"] = port_stats()
 	return out
