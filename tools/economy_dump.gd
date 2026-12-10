@@ -82,6 +82,15 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 		for id3 in full.keys():
 			cg[ik[int(id3)]] = int(full[id3])
 		cargo[b2] = cg
+	# Билет рейса между мирами созвездия (ADR-009 § 8): четверть того же списка, собирают его
+	# в мире отлёта. Здесь — из мира-луга в мир каждого биома (и в такой же луг).
+	var tickets: Dictionary = {}
+	for dest in Biomes.ORDER:
+		var bill: Dictionary = {}
+		var quarter: Dictionary = Biomes.cargo(String(dest), true, Biomes.MEADOW)
+		for item_id in quarter.keys():
+			bill[ik[int(item_id)]] = int(quarter[item_id])
+		tickets[String(dest)] = bill
 	var ph: Dictionary = Balance.PHANTOMS.duplicate(true)
 	for pk2 in ph.keys():
 		ph[pk2]["fish"] = int(Balance.PHANTOM_FISH.get(pk2, 0))
@@ -166,7 +175,7 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			"atelier": {"cells": Atelier.CELLS, "spool": Atelier.SPOOL, "gift": Atelier.GIFT,
 				"prices": _spool_prices(), "guides": _guide_threads()}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
-			"biomes": biomes, "cargo": cargo, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
+			"biomes": biomes, "cargo": cargo, "tickets": tickets, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "  "))
 	f.close()

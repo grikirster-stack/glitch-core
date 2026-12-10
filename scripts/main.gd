@@ -654,8 +654,71 @@ func _net_start() -> void:
 				_become_server()
 			_net_load_save()
 			_universe_boot(port, title)
+			_links_boot(title)
 		else:
 			print("СЕТЬ: " + Net.last_error)
+
+
+## Созвездие миров (--links=<папка>, docs/server.md): эта служба — один из миров, соседи
+## узнают о ней по карточке в общей папке, а котолёт возит игроков между ними (Links).
+##   --link-id=имя — как мир зовётся в созвездии (по умолчанию — имя игры);
+##   --link-addr=узел:порт|… — внешние адреса этого мира для игроков (туннель, домен).
+func _links_boot(title: String) -> void:
+	var folder: String = ""
+	var own_id: String = ""
+	var own_addrs: String = ""
+	for a in _args:
+		if a.begins_with("--links="):
+			folder = a.substr(8)
+		elif a.begins_with("--link-id="):
+			own_id = a.substr(10)
+		elif a.begins_with("--link-addr="):
+			own_addrs = a.substr(12)
+	if folder.strip_edges() == "":
+		return
+	if not Net.dedicated:
+		print("СОЗВЕЗДИЕ: флаг --links работает только у выделенного сервера (--server)")
+		return
+	if Universe.uname != "":
+		print("СОЗВЕЗДИЕ: --links и --universe вместе не работают — созвездие выключено")
+		return
+	Links.configure(folder, own_id if own_id.strip_edges() != "" else title, own_addrs)
+	if not Links.active():
+		print("СОЗВЕЗДИЕ: у мира нет имени — задайте --link-id=имя (буквы и цифры)")
+		Links.configure("", "")
+		return
+	var twin: Dictionary = Links.name_taken()
+	if not twin.is_empty():
+		print("СОЗВЕЗДИЕ: имя «%s» уже занято миром «%s» на порту %d — задайте другое --link-id; созвездие выключено" % [
+				Links.id, String(twin["name"]), int(twin["port"])])
+		Links.configure("", "")
+		return
+	if not Links.write_card():
+		print("СОЗВЕЗДИЕ: не могу писать в папку %s — проверьте путь и права; созвездие выключено" % Links.dir)
+		Links.configure("", "")
+		return
+	var seen: PackedStringArray = PackedStringArray()
+	for c in Links.neighbors(true):
+		seen.append("«%s»%s" % [String(c["name"]), "" if Links.why_not(c) == "" else " (%s)" % Links.why_not(c)])
+	print("СОЗВЕЗДИЕ: мир «%s» (имя в созвездии — %s), папка %s" % [Links.title(), Links.id, Links.dir])
+	print("СОЗВЕЗДИЕ: адреса для игроков — %s" % (", ".join(Links.addrs) if not Links.addrs.is_empty()
+			else "тот же сервер, порт %d (внешний адрес — флаг --link-addr=адрес:порт)" % int(Net.session.get("port", 0))))
+	print("СОЗВЕЗДИЕ: соседи — %s" % (", ".join(seen) if not seen.is_empty() else "пока никого: их службы ещё не поднимались"))
+	if World.port_cell.x >= 0:
+		print("СОЗВЕЗДИЕ: порт котолётов — клетка %s, билет — %s" % [str(World.port_cell), _port_ticket_text()])
+
+
+## Билет порта словами — для журнала сервера.
+func _port_ticket_text() -> String:
+	var t = WorldPack.port().get("ticket")
+	if not (t is Array):
+		return "четверть обычного груза (в файле мира не задан)"
+	if (t as Array).is_empty():
+		return "не нужен (рейсы даром)"
+	var parts: PackedStringArray = PackedStringArray()
+	for e in t:
+		parts.append("%s ×%d" % [DB.item_name(int(e[0])).to_lower(), int(e[1])])
+	return ", ".join(parts)
 
 
 ## Свой мир: применить файл (хост, одиночная) или текст хоста (клиент). false — выйти

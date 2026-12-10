@@ -115,8 +115,11 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Подкопали — котолёт съезжает вниз до земли (а не висит в воздухе).
+## Подкопали — котолёт съезжает вниз до земли (а не висит в воздухе). Котолёт порта стоит на
+## своей площадке: её вернёт хранитель, а съехавший котолёт он обратно не поднимет.
 func _check_ground() -> void:
+	if bool(voyage.port_here()):
+		return
 	var y: int = cell.y + 1
 	if y >= World.H - 1:
 		return
@@ -133,7 +136,8 @@ func _lift() -> float:
 	var fl: float = float(voyage.flight) if voyage != null else -1.0
 	if fl <= 0.0:
 		return 0.0
-	if bool(voyage.planet_locked()):
+	# Облёт и рейс из порта созвездия: котолёт возвращается на свою площадку.
+	if bool(voyage.planet_locked()) or bool(voyage.port_mode()):
 		fl = maxf(0.0, minf(fl, Voyage.FLIGHT_TIME - fl))
 	return fl * fl * 60.0
 

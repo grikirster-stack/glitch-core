@@ -187,6 +187,20 @@ def main():
             issues.append(f"груз в «{BIOME_RU[b]}» ({fmt(cost)}) дешевле прошлого ({fmt(prev_cost)}) — цепочка должна дорожать")
         prev_cost = cost
     w("")
+    # Созвездие миров (ADR-009 § 8): рейс в мир соседнего сервера стоит билет — четверть списка.
+    if d.get("tickets"):
+        w("Рейс между мирами созвездия ([ADR-009](adr/0009-living-universe.md) § 8) стоит **билет** — четверть того же "
+          "списка, и собирают его в мире, откуда летят. Билет из мира-луга (порт мира может назначить свой — "
+          "`keeper.port.ticket` в файле мира):\n")
+        w("| Биом мира назначения | Билет | Цена билета |")
+        w("|---|---|---|")
+        for b in order:
+            bill = d["tickets"].get(b)
+            if not bill:
+                continue
+            cost = sum(base.get(k, 0) * n for k, n in bill.items())
+            w(f"| {BIOME_RU[b]} | {', '.join(f'{n} {name(k)}' for k, n in bill.items())} | {fmt(cost)} |")
+        w("")
     # --- 4. Лавка и рыбки
     e = d["econ"]
     shop_total = sum(sum(v) for v in e["shop"].values())

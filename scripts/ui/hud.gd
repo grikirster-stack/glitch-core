@@ -116,6 +116,10 @@ const HINT_BEACON_HOLD: String = "Отсчёт идёт — держитесь �
 const HINT_CHEST: String = "[E] — открыть сундук"
 ## Котолёт (docs/rocket.md): доска склада и дверца котолёта.
 const HINT_STORAGE: String = "[E] — склад: груз для котолёта %d/%d · [X] — забрать"
+## Доска, которую не снять (порт мира вне созвездия): без обещания «забрать».
+const HINT_STORAGE_FIXED: String = "[E] — склад: груз для котолёта %d/%d"
+const HINT_PORT: String = "[E] — порт: билет на котолёт %d/%d"
+const HINT_PORT_FREE: String = "[E] — порт: куда летит котолёт"
 const HINT_ROCKET_IN: String = "[E] — сесть в котолёт"
 const TOUCH_STORAGE: String = "Забрать доску · [E] — склад"
 const HINT_CHEST_PICKUP: String = "[E] — открыть сундук · [X] — забрать"
@@ -1138,7 +1142,11 @@ func _hint_for(_pos: Vector2) -> String:
 		return String(tg["node"].logic_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")
 	if kind == player.ET_STORAGE:
 		var vg = Game.voyage
-		return HINT_STORAGE % [vg.cargo_lines_done() if vg != null else 0, vg.cargo_need.size() if vg != null else 0]
+		var lines: Array = [vg.cargo_lines_done() if vg != null else 0, vg.cargo_need.size() if vg != null else 0]
+		# Доска порта котолётов: это билет на готовый рейс, и забрать её нельзя.
+		if vg != null and bool(vg.port_mode()) and tg["node"] is StorageBoard and (tg["node"] as StorageBoard).port.x >= 0:
+			return HINT_PORT_FREE if bool(vg.ticket_free()) else HINT_PORT % lines
+		return (HINT_STORAGE if _can_show_pickup(tg["node"]) else HINT_STORAGE_FIXED) % lines
 	if kind == player.ET_CAT:
 		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
 	if kind == player.ET_FOUNTAIN:

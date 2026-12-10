@@ -202,8 +202,9 @@ func _draw() -> void:
 	draw_rect(_pr, Color(C_BG, 1.0))
 	draw_rect(_pr, C_EDGE, false, 2.0)
 	var cr: Rect2 = close_rect()
-	draw_string(font, o + Vector2(16, 36), "СКЛАД — груз для котолёта", HORIZONTAL_ALIGNMENT_LEFT,
-			cr.position.x - o.x - 28.0, UI.FONT["title"] - 6, C_TEXT)
+	var in_port: bool = bool(v.port_mode())
+	draw_string(font, o + Vector2(16, 36), "ПОРТ — билет на котолёт" if in_port else "СКЛАД — груз для котолёта",
+			HORIZONTAL_ALIGNMENT_LEFT, cr.position.x - o.x - 28.0, UI.FONT["title"] - 6, C_TEXT)
 	draw_rect(cr, Color(0.16, 0.14, 0.12))
 	draw_rect(cr, C_EDGE, false, 1.0)
 	var cc: Vector2 = cr.get_center()
@@ -219,14 +220,28 @@ func _draw() -> void:
 	var mid: Rect2 = Rect2(prev_rect().end.x + 10.0, prev_rect().position.y, next_rect().position.x - prev_rect().end.x - 20.0, 44.0)
 	if tb != "":
 		var lap: bool = v.planet_locked()
-		draw_rect(Rect2(mid.position + Vector2(0, 10), Vector2(24, 24)), Biomes.COLORS.get(tb, Color.WHITE))
-		draw_string(font, mid.position + Vector2(32, 28), "Облёт планеты" if lap else "Летим в «%s»" % Biomes.name_of(tb),
-				HORIZONTAL_ALIGNMENT_LEFT, mid.size.x - 32, fb, C_TEXT)
+		var world: bool = Voyage.is_link(tb)   # созвездие: цель — мир соседней службы
+		var tbiome: String = String(v.dest_biome(tb))
+		draw_rect(Rect2(mid.position + Vector2(0, 10), Vector2(24, 24)), Biomes.COLORS.get(tbiome, Color.WHITE))
+		var head: String = "Облёт планеты" if lap else "Летим в «%s»" % v.dest_name(tb)
+		var head_size: int = fb
+		if world:
+			# Название чужого мира длиннее имён биомов: «Летим в» уходит в строку ниже, а шрифт
+			# ужимается, пока название не влезет между стрелками («Космосклон» обрезался).
+			head = "«%s»" % v.dest_name(tb)
+			while head_size > fs and font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, head_size).x > mid.size.x - 32.0:
+				head_size -= 1
+		draw_string(font, mid.position + Vector2(32, 28), head, HORIZONTAL_ALIGNMENT_LEFT, mid.size.x - 32, head_size, C_TEXT)
 		# Что там — под стрелками, во всю ширину блока и с переносом: в строке между
 		# стрелками длинное описание обрезалось.
-		var blurb: String = "Там: %s." % String(Biomes.BLURBS.get(tb, ""))
+		var blurb: String = "Там: %s." % String(Biomes.BLURBS.get(tbiome, ""))
 		if lap:
 			blurb = "Этот сервер живёт в одном краю: котолёт взлетит, облетит «%s» и сядет на место. Летят те, кто в кабине." % Biomes.name_of(tb)
+		elif world:
+			var why: String = String(v.link_block(tb))
+			blurb = "Летим в соседний мир. %s Летят те, кто в кабине; рюкзак там свой." % blurb
+			if why != "":
+				blurb = "Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже." % why
 		elif v.visited.has(tb):
 			blurb = "Маршрут открыт. " + blurb
 		draw_multiline_string(font, Vector2(_side.position.x, mid.end.y + 22.0), blurb, HORIZONTAL_ALIGNMENT_LEFT,
@@ -247,6 +262,10 @@ func _draw() -> void:
 		name_w = maxf(name_w, font.get_string_size(DB.item_name(int(id)), HORIZONTAL_ALIGNMENT_LEFT, -1, fb).x + 6.0)
 	name_w = minf(name_w, floorf((cw - icon - 12.0 - count_w - 16.0) * 0.7))
 	var y: float = _cargo.position.y
+	if ids.is_empty() and in_port and bool(v.ticket_free()):
+		# Порт с рейсами даром: список пуст не по ошибке — так записано в файле мира.
+		draw_multiline_string(font, Vector2(x, y + 28.0), "Билет не нужен: из этого порта котолёт возит даром.",
+				HORIZONTAL_ALIGNMENT_LEFT, cw, fb, 3, C_DIM)
 	for id in ids:
 		var need: int = int(v.cargo_need[id])
 		var have: int = mini(int(v.cargo_have.get(id, 0)), need)
@@ -269,9 +288,17 @@ func _draw() -> void:
 	var can: bool = bool(v.cargo_ready) and not v.is_loaded()
 	var caption: String = "ЗАГРУЗИТЬ КОТОЛЁТ!" if v.rocket_cell.x >= 0 else "ПОСТРОИТЬ КОТОЛЁТ!"
 	var hint: String = "Клади груз в сундуки рядом с доской (до %d клеток). Носите вместе!" % Voyage.STORE_RADIUS
+	if in_port:
+		caption = "ОТДАТЬ БИЛЕТ!"
+		hint = "Билет — то, что в списке. Клади в сундук у доски: кто принёс, тот и везёт всех, кто в кабине."
 	if v.is_loaded():
 		caption = "ГРУЗ В ТРЮМЕ"
 		hint = "Заправь котолёт (Радужное ядро рядом), потом все на борт — и красная кнопка."
+		if in_port:
+			caption = "БИЛЕТ НЕ НУЖЕН" if bool(v.ticket_free()) else "БИЛЕТ В ТРЮМЕ"
+			hint = "Котолёт порта заправлен. Садись в кабину — и красная кнопка."
+		elif float(v.fuel) >= 1.0:
+			hint = "Бак полон. Все, кто летит, — в кабину, и красная кнопка."
 		can = false
 	elif v.store_chests().is_empty() and Net.is_authority():
 		hint = "Поставь сундуки рядом с доской — это и есть склад."

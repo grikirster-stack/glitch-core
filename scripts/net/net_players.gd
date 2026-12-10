@@ -375,7 +375,11 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 		# В гондоле (IF_RIDE) — только скорость: у станции на краю плато кабинка с
 		# седоком может чиркнуть углом о снег, это не стена.
 		var riding: bool = (flags & NetCodec.IF_RIDE) != 0
-		if position_ok(p.global_position, pos, dt, riding):
+		# В кабине котолёта у героя своя карта, а её клетки в мире — земля и постройки справа от
+		# котолёта. Сверка «не в стене» там не к месту: котолёт, севший у лагеря или у холма,
+		# не давал клиенту дойти до красной кнопки — хост возвращал его к дверце.
+		var in_cabin: bool = Game.voyage != null and (Game.voyage.aboard as Dictionary).has(sender)
+		if position_ok(p.global_position, pos, dt, riding or in_cabin):
 			p.global_position = pos
 			p.vel = d["vel"]
 			p.facing = -1 if (flags & NetCodec.IF_FACING_LEFT) != 0 else 1

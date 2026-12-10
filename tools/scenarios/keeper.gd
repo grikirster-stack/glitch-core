@@ -125,10 +125,13 @@ func _placed() -> void:
 			and _post.permanent and box.permanent and _post.pickup_denied() != "")
 	var bp: Dictionary = _post.blueprint()
 	var pad: Rect2i = _rect(1)
-	ok("эталон: клетки беседки и батута; мир с ним совпадает", bp.size() == hut.get_area() - 2 + pad.get_area()
+	# Площадку порта (keeper.port, сценарий port) он держит тоже: её клетки — сверх построек.
+	var dock: int = KeeperPost.port_rect().get_area() if World.port_cell.x >= 0 else 0
+	ok("эталон: клетки беседки, батута и площадки порта; мир с ним совпадает",
+			bp.size() == hut.get_area() - 2 + pad.get_area() + dock and dock > 0
 			and int(bp[hut.position + Vector2i(0, 2)]) == IDs.T.LOG and int(bp[hut.position + Vector2i(4, 3)]) == IDs.T.AIR
 			and int(bp[pad.position + Vector2i(3, 1)]) == IDs.T.RUBBER and not bp.has(hut.position)
-			and KeeperRules.faults(bp, _post.cell, 8).is_empty(), "клеток %d" % bp.size())
+			and KeeperRules.faults(bp, _post.cell, 8).is_empty(), "клеток %d, из них порт %d" % [bp.size(), dock])
 	ok("котик-хранитель стоит у поста и зовётся по уставу", _post.keeper_name() == "Попрыгун"
 			and _post.state == KeeperPost.St.HOME and _post.keeper_world_pos().distance_to(_post.global_position) < 24.0)
 
