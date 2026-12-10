@@ -658,6 +658,13 @@ var atelier_clear_button: Button
 var atelier_note_label: Label
 ## «Распороть всё» нажали один раз: второе нажатие распарывает.
 var atelier_clear_armed: bool = false
+## Ширина колонки с котиком и кнопками на экране ателье: под самую длинную подпись катушки.
+const ATELIER_SIDE_W: float = 340.0
+## Подпись кнопки схемы, пока схема не выбрана.
+const GUIDE_OFFER: String = "Вышить по схеме"
+## Схема для вышивки на холсте: номер в Atelier.GUIDES, −1 — без схемы.
+var atelier_guide_button: Button
+var atelier_guide: int = -1
 
 
 func _build_atelier_screen() -> void:
@@ -673,19 +680,22 @@ func _build_atelier_screen() -> void:
 	atelier_editor.touch = compact == 1
 	atelier_editor.changed.connect(refresh_atelier)
 	row.add_child(atelier_editor)
+	# Колонка с котиком — одной ширины при любой подписи кнопки катушки: страница не
+	# «дышит», когда цена и рыбки меняются.
 	var side: VBoxContainer = VBoxContainer.new()
-	side.custom_minimum_size = Vector2(250, 0)
+	side.custom_minimum_size = Vector2(ATELIER_SIDE_W, 0)
 	side.add_theme_constant_override("separation", 8)
 	row.add_child(side)
 	# Котик в рисунке: сцена выше котика с ушками, чтобы он не лез на подпись экрана.
 	var cat_scale: float = PREVIEW_SCALE * 0.7
 	var stage: Control = Control.new()
-	stage.custom_minimum_size = Vector2(250, (Avatar.SIZE.y + 6.0) * cat_scale + 8.0)
+	stage.custom_minimum_size = Vector2(ATELIER_SIDE_W, (Avatar.SIZE.y + 6.0) * cat_scale + 16.0)
 	side.add_child(stage)
 	atelier_preview = AvatarPreview.new()
 	atelier_preview.still = true
 	atelier_preview.scale = Vector2(cat_scale, cat_scale)
-	atelier_preview.position = Vector2(125, stage.custom_minimum_size.y - 4.0 - Avatar.SIZE.y * 0.5 * cat_scale)
+	atelier_preview.position = Vector2(ATELIER_SIDE_W * 0.5,
+			stage.custom_minimum_size.y - 4.0 - Avatar.SIZE.y * 0.5 * cat_scale)
 	stage.add_child(atelier_preview)
 	atelier_threads_label = make_label("", 17, Color(0.9, 0.93, 1.0))
 	side.add_child(atelier_threads_label)
@@ -697,9 +707,15 @@ func _build_atelier_screen() -> void:
 	atelier_clear_button = _button("Распороть всё")
 	atelier_clear_button.pressed.connect(atelier_clear)
 	side.add_child(atelier_clear_button)
+	# Схема для вышивки — инструмент холста: кнопка стоит под палитрой, в самом редакторе.
+	# Ни колонка с котиком, ни страница от неё не растут.
+	atelier_guide_button = _button("")
+	atelier_guide_button.tooltip_text = "Готовый рисунок-подсказка: точки на холсте показывают, какую клетку каким цветом вышить"
+	atelier_guide_button.pressed.connect(atelier_next_guide)
+	atelier_editor.add_tool(atelier_guide_button)
 	atelier_note_label = make_label("", 15, Color(1.0, 0.75, 0.55))
 	atelier_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	atelier_note_label.custom_minimum_size = Vector2(250, 40)
+	atelier_note_label.custom_minimum_size = Vector2(ATELIER_SIDE_W, 40)
 	side.add_child(atelier_note_label)
 	var done: Button = _button("Готово")
 	_style_primary(done)
@@ -709,6 +725,8 @@ func _build_atelier_screen() -> void:
 
 func show_atelier() -> void:
 	atelier_clear_armed = false
+	atelier_guide = -1
+	atelier_editor.guide = PackedByteArray()
 	atelier_editor.load_profile(profile_path)
 	refresh_atelier()
 	show_screen("atelier")
@@ -731,9 +749,17 @@ func refresh_atelier() -> void:
 			else "Катушка — %d рыбок (есть %d)" % [price, fish]
 	atelier_clear_button.disabled = Atelier.used(cells) == 0
 	atelier_clear_button.text = "Точно распороть?" if atelier_clear_armed else "Распороть всё"
-	# Сказать нечего, а на катушку не хватает — напомнить, откуда берутся рыбки.
+	# Без схемы кнопка зовёт её взять: «Схема: нет» новичку ничего не обещает.
+	atelier_guide_button.text = "Схема: %s" % Atelier.guide_name(atelier_guide) if atelier_guide >= 0 \
+			else GUIDE_OFFER
+	# Сказать нечего: со схемой — сколько по ней осталось; без неё, когда на катушку не
+	# хватает, — откуда берутся рыбки.
 	var note: String = atelier_editor.last_note
-	if note == "" and atelier_buy_button.visible and fish < price:
+	if note == "" and atelier_guide >= 0:
+		var left: int = Atelier.guide_left(cells, atelier_editor.guide)
+		note = "Вышивай по точкам: осталось %d." % left if left > 0 \
+				else "Схема «%s» вышита!" % Atelier.guide_name(atelier_guide)
+	elif note == "" and atelier_buy_button.visible and fish < price:
 		note = "Рыбки дают за задания котиков, птиц и ночи."
 	atelier_note_label.text = note
 	_refresh_stitch(cells)
@@ -758,6 +784,18 @@ func atelier_buy() -> void:
 	refresh_atelier()
 	if wallet_label != null:
 		wallet_label.text = "Рыбки: %d — за задания котиков, птиц и ночи" % Profile.read_fish(profile_path)
+
+
+## «Схема»: следующая схема для вышивки по кругу, после последней — без схемы. Схема —
+## только канва из точек: ни ниток, ни рыбок не берёт и в профиль не пишется.
+func atelier_next_guide() -> void:
+	atelier_guide += 1
+	if atelier_guide >= Atelier.guide_count():
+		atelier_guide = -1
+	atelier_editor.guide = Atelier.guide_cells(atelier_guide) if atelier_guide >= 0 else PackedByteArray()
+	atelier_editor.last_note = ""
+	atelier_clear_armed = false
+	refresh_atelier()
 
 
 ## «Распороть всё»: первое нажатие спрашивает, второе распарывает. Нитки возвращаются.

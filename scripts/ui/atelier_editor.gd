@@ -24,6 +24,10 @@ const C_CLOTH: Color = Color(0.13, 0.15, 0.2)
 const C_GRID: Color = Color(1, 1, 1, 0.12)
 const C_EDGE: Color = Color(0.35, 0.55, 0.75, 0.8)
 const C_PICK: Color = Color(1.0, 0.9, 0.5)
+## Точка канвы — такая доля клетки.
+const GUIDE_DOT: float = 0.3
+## Высота кнопки инструмента под палитрой, как у кнопок меню.
+const TOOL_H: float = 52.0
 const HINT_MOUSE: String = "Правая кнопка мыши — распороть клетку."
 const HINT_TOUCH: String = "Крестик — ластик: распороть клетку."
 
@@ -37,6 +41,11 @@ var last_note: String = ""
 ## Сколько ниток у котика: подарок и катушки. Читается из профиля при открытии и после
 ## покупки (refresh_threads), а не на каждую клетку.
 var threads_total: int = Atelier.GIFT
+## Схема для вышивки (Atelier.guide_cells): канва из точек поверх холста. Пусто — без схемы.
+var guide: PackedByteArray = PackedByteArray():
+	set(v):
+		guide = v
+		queue_redraw()
 ## Рисуют пальцем: подсказка про ластик вместо правой кнопки мыши.
 var touch: bool = false:
 	set(v):
@@ -92,11 +101,29 @@ static func size_needed() -> Vector2:
 	return Vector2(float(Atelier.W) * CELL + GAP + palette.x, maxf(float(Atelier.H) * CELL, palette.y))
 
 
-## Место под палитрой: подписи цвета и подсказки.
+## Место под палитрой: подписи цвета и подсказки, ниже — кнопка инструмента (tool_rect).
 func notes_rect() -> Rect2:
 	var palette: Vector2 = palette_size()
 	var x0: float = float(Atelier.W) * CELL + GAP
 	return Rect2(x0, palette.y + 12.0, palette.x, maxf(0.0, size_needed().y - palette.y - 12.0))
+
+
+## Кнопка инструмента под палитрой, у нижнего края холста («Схема»): во всю ширину палитры.
+func tool_rect() -> Rect2:
+	var under: Rect2 = notes_rect()
+	return Rect2(under.position.x, under.end.y - TOOL_H, under.size.x, TOOL_H)
+
+
+## Поставить кнопку инструмента на её место. Кнопку делает меню — в своём стиле.
+func add_tool(b: Button) -> void:
+	var r: Rect2 = tool_rect()
+	b.custom_minimum_size = Vector2.ZERO
+	b.clip_text = true
+	add_child(b)
+	b.position = r.position
+	b.size = r.size
+	# Подсказке — место над кнопкой.
+	_hint_label.size = Vector2(_hint_label.size.x, maxf(0.0, r.position.y - _hint_label.position.y - 4.0))
 
 
 ## Взять рисунок и нитки из профиля path.
@@ -253,6 +280,32 @@ static func line_cells(a: int, b: int) -> PackedInt32Array:
 	return out
 
 
+## Точка канвы в клетке i (доля клетки GUIDE_DOT по центру).
+func guide_dot(i: int) -> Rect2:
+	var c: Rect2 = cell_rect(i)
+	var side: float = CELL * GUIDE_DOT
+	return Rect2(c.get_center() - Vector2(side, side) * 0.5, Vector2(side, side))
+
+
+## Канва схемы: в клетке, которую ещё не вышили её цветом, — точка этого цвета. На пустой
+## ткани точка бледная, на клетке другого цвета — яркая в тёмной рамке: её надо перекрасить.
+func _draw_guide() -> void:
+	if guide.size() != Atelier.CELLS:
+		return
+	for i in Atelier.CELLS:
+		var want: int = int(guide[i])
+		var have: int = int(cells[i])
+		if want == 0 or want == have:
+			continue
+		var dot: Rect2 = guide_dot(i)
+		var col: Color = Atelier.PALETTE[want]
+		if have == 0:
+			draw_rect(dot, Color(col.r, col.g, col.b, 0.62))
+		else:
+			draw_rect(dot.grow(2.0), Color(0.05, 0.05, 0.08))
+			draw_rect(dot, col)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
@@ -288,6 +341,7 @@ func _draw() -> void:
 	for k in range(1, Atelier.H):
 		draw_rect(Rect2(0.0, float(k) * CELL, grid.size.x, 1.0), C_GRID)
 	draw_rect(grid, C_EDGE, false, 2.0)
+	_draw_guide()
 	var pad: float = SWATCH * 0.26
 	for k in Atelier.PALETTE.size():
 		var r: Rect2 = swatch_rect(k)
