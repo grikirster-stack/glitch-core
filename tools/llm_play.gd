@@ -1098,7 +1098,8 @@ func _panel_status() -> Dictionary:
 			var cw_center: Vector2 = cw_x * (cw_rects[cw_name] as Rect2).get_center()
 			cw_buttons[cw_name] = [cw_center.x, cw_center.y]
 		out["clockwork"] = {"cell": [cwp.console.cell.x, cwp.console.cell.y],
-			"tape": String(cwp.console.tape_text()), "note": String(cwp.note), "buttons": cw_buttons}
+			"tape": String(cwp.console.tape_text()), "note": String(cwp.note), "buttons": cw_buttons,
+			"want": String(cwp.want_label()), "picking": bool(cwp.picking)}
 	# Все нейроны мира: горит ли, какие входы горят, веса и порог (съёмка, проверки).
 	var neurons: Array = []
 	for m in world.get("machines").values():
@@ -2817,7 +2818,8 @@ func _setup(s: Dictionary) -> void:
 			cw_win.close()
 	if s.has("clockwork_press") and ui.get("clockwork") != null and ui.get("clockwork").visible:
 		# Кнопка окна пульта по имени (как ЛКМ): cmd:1 … cmd:7, erase, clear, run, stop, home,
-		# slow, close.
+		# slow, close; want — открыть и закрыть выбор образца груза, pick:any и pick:<ячейка
+		# рюкзака> — выбрать в нём.
 		ui.get("clockwork").press(String(s["clockwork_press"]))
 	if s.has("aboard") and game.voyage != null:
 		# Свой герой — в кабину котолёта (true, как E у дверцы) или наружу (false). У клиента
@@ -2851,20 +2853,37 @@ func _setup(s: Dictionary) -> void:
 				# открыто ли над ним небо (под крышей он не светит). Счётчик: value — цифра, base —
 				# основание, counted и carries — сколько импульсов сосчитал и сколько раз ушёл перенос.
 				# Задержка: out_code — что сейчас на выходе (0 — темно, иначе луч вышел).
+				# Огонёк: coal — сколько угля в топке (тот, что горит, из запаса уже вычтен). Печка, пресс
+				# и грядка спор: made — сколько сделано.
 				for f in ["firing", "color", "active", "lit", "plays", "given", "waits", "misses", "shots", "flips",
-						"cast", "fish_n", "fish_cap", "sky_open", "value", "counted", "carries", "out_code"]:
-					if m.get(f) != null:
+						"cast", "fish_n", "fish_cap", "sky_open", "value", "counted", "carries", "out_code",
+						"coal", "made"]:
+					if m.get(f) != null and not (m.get(f) is Callable):
 						mi[f] = m.get(f)
+				# Огонёк: lit — горит ли он (от угля или от солнца). У него это метод, а не поле.
+				if String(m.kind) == "Ember":
+					mi["lit"] = bool(m.call("lit"))
+				# Печка: stock — припасы, что ещё не пошли в пирог ({номер предмета: сколько}), sets — на
+				# сколько пирогов их хватит, baking — печётся ли пирог.
+				if String(m.kind) == "Oven":
+					var oven_stock: Dictionary = {}
+					for stock_id in (m.get("stock") as Dictionary).keys():
+						oven_stock[str(int(stock_id))] = int((m.get("stock") as Dictionary)[stock_id])
+					mi["stock"] = oven_stock
+					mi["sets"] = int(m.call("sets"))
+					mi["baking"] = bool(m.get("baking"))
 				if String(m.kind) == "Counter":
 					mi["base"] = int(m.call("base"))
 				# Пульт заводного котика: tape — лента словами, state — 0 ждёт, 1 идёт, 2 готово,
 				# 3 отказ; cat — клетка котика, face — куда смотрит, cur — клетка ленты (−1 — нет),
 				# why — причина отказа словом, steps — сколько команд выполнено с пуска; runs — сколько
 				# было пусков, beam_runs — сколько из них дал луч, beam — горит ли луч в пульте;
-				# hold — что котик несёт в лапах: [номер предмета, сколько] ([0, 0] — лапы пусты).
+				# hold — что котик несёт в лапах: [номер предмета, сколько] ([0, 0] — лапы пусты);
+				# want — образец груза: номер предмета (0 — берёт то, что лежит первым).
 				if String(m.kind) == "Clockwork":
 					var cat_at: Vector2i = m.call("cat_cell")
 					mi["hold"] = [int(m.get("hold_id")), int(m.get("hold_n"))]
+					mi["want"] = int(m.get("want_id"))
 					mi["tape"] = String(m.call("tape_text"))
 					mi["state"] = int(m.get("state"))
 					mi["cat"] = [cat_at.x, cat_at.y]
@@ -3084,7 +3103,7 @@ func _setup(s: Dictionary) -> void:
 			nn.call("teach", int(ns["teach"]) != 0)
 	for ms in s.get("machine_set", []):
 		# Свойства постройки: [x, y, {поле: значение}] (накопитель — запас и цвет, рычаг — on,
-		# пульт заводного котика — tape, slow и run, ящик заказа — order).
+		# пульт заводного котика — tape, want, slow и run, ящик заказа — order).
 		var mm = world.get("machines").get(Vector2i(int(ms[0]), int(ms[1])))
 		if mm == null or not is_instance_valid(mm):
 			continue
@@ -3095,6 +3114,9 @@ func _setup(s: Dictionary) -> void:
 			elif String(k) == "tape" and mm.has_method("set_tape"):
 				# Пульт заводного котика: лента — команды числами (1 — шаг, 2 — кругом, 3 — жди).
 				mm.call("set_tape", props[k])
+			elif String(k) == "want" and mm.has_method("set_want"):
+				# Пульт: образец груза — номер предмета (0 — образца нет, берёт то, что лежит первым).
+				mm.call("set_want", int(props[k]))
 			elif String(k) == "order" and mm.has_method("set_order") and props[k] is Array:
 				# Ящик заказа: [[вещь, сколько], …] по ячейкам ряда «что держать» — теми же шагами, что
 				# окно ящика: образец в ячейку, потом «−» и «+» до числа (оно из лесенки OrderBox.STEPS).

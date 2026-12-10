@@ -345,15 +345,18 @@ static func fault_at(cell: Vector2i, want) -> Dictionary:
 ## стоит в отказе («не могу: стена») и, когда не едет, стоит у пульта, как поставили: увели
 ## (пуск из окна посреди ленты, «стоп» на полпути) — его надо вернуть. Отсюда правило для
 ## лент в файле мира: лента кончается там, где началась, — у пульта и лицом в ту же сторону.
-## Один отказ — не поломка: «сундук пуст» у пульта. Так курьер ждёт груза.
+## Два отказа — не поломка: «сундук пуст» и «нет такой вещи» у пульта. Так курьер ждёт
+## груза.
 static func machine_ok(m: MachineBase, spec: Dictionary) -> bool:
 	if not World.pack_machine_same(m, spec):
 		return false
 	if m is ClockworkConsole:
 		var console: ClockworkConsole = m as ClockworkConsole
 		var at_post: bool = console.where() == console.home() and console.facing() == console.home_face()
-		# Курьер у пустого сундука стоит у пульта и ждёт груза: это не поломка, чинить нечего.
-		var waits: bool = int(console.why) == ClockworkConsole.Why.EMPTY and at_post
+		# Курьер у пустого сундука (или у сундука без его груза) стоит у пульта и ждёт: это не
+		# поломка, чинить нечего.
+		var waits: bool = at_post and (int(console.why) == ClockworkConsole.Why.EMPTY
+				or int(console.why) == ClockworkConsole.Why.NO_SUCH)
 		if int(console.state) == ClockworkConsole.St.FAIL and not waits:
 			return false
 		if int(console.state) != ClockworkConsole.St.RUN and not at_post:

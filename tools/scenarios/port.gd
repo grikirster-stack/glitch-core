@@ -343,6 +343,9 @@ func _ticket_flight() -> void:
 	ok("билет в сундуке порта — «отдать билет»", v.cargo_ready and v.build_rocket(player) == "" and v.is_loaded()
 			and v.loaded_for == Voyage.LINK + NEAR and chest_count(box, IDs.I.LOG) == 0 and chest_count(box, IDs.I.APPLE) == 2,
 			"в сундуке брёвен %d, яблок %d" % [chest_count(box, IDs.I.LOG), chest_count(box, IDs.I.APPLE)])
+	ok("на доске после «отдать билет» строки билета — «✓ в трюме», а не «0 / 6»: сундук уже пуст",
+			StoragePanel.count_text(0, 6, true) == "✓ в трюме" and StoragePanel.count_text(3, 6, false) == "3 / 6"
+			and StoragePanel.count_text(6, 6, false) == "✓ 6 / 6")
 	ok("летят те, кто сел: пустая кабина не стартует", v.launch_block().contains("Садитесь"), v.launch_block())
 	var bag_logs: int = player.inv.count_of(IDs.I.LOG)
 	player._enter_house(v.rocket)

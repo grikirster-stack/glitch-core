@@ -7,6 +7,9 @@ extends Control
 ##     «положи». Других он не понимает, и набрать их нечем. «Убрать» стирает клетку перед
 ##     курсором, «очистить» — всю ленту;
 ##   * «пуск», «стоп», «на место» и «медленно» (такт вдвое длиннее);
+##   * «берёт» — образец груза: кнопка открывает поверх окна вещи из рюкзака героя; тап по
+##     вещи — «возьми» берёт только такие, «любое» — то, что лежит в сундуке первым. Вещь
+##     остаётся у героя;
 ##   * строка состояния: сколько команд, какая выполняется, почему котик отказался.
 ## Кнопки — команды ClockworkConsole.command (хост сразу, клиент — InvOp.NEURON). «Пуск»
 ## закрывает окно: котика видно в мире, лента — над пультом. Окно блокирует ввод в мир,
@@ -32,6 +35,14 @@ const SLOT_GAP: float = 6.0
 const TALL_COLS: int = 4
 ## Лёжа кнопка «очистить» шире кнопки команды на столько её ширин.
 const CLEAR_EXTRA: float = 0.25
+## Кнопка «берёт» в заголовке окна (лёжа): ширина. Стоя она — отдельный ряд на всю ширину.
+const WANT_W: float = 190.0
+## Выбор образца: вещей из рюкзака не больше стольких (и «любое» первым), клеток в ряду лёжа
+## и стоя, высота клетки (значок и подпись).
+const PICK_MAX: int = 15
+const PICK_COLS: int = 8
+const PICK_COLS_TALL: int = 4
+const PICK_H: float = 96.0
 const C_BG: Color = Color(0.07, 0.08, 0.11, 0.96)
 const C_EDGE: Color = Color(0.62, 0.52, 0.9, 0.9)
 const C_TEXT: Color = Color(0.96, 0.93, 0.85)
@@ -58,6 +69,8 @@ var _note_t: float = 0.0
 var caret: int = 0
 ## Сколько секунд назад ленту правили из этого окна: до ответа хоста курсор не подгоняется.
 var _caret_t: float = 9.0
+## Открыт выбор образца груза (кнопка «берёт»): поверх окна — вещи из рюкзака героя.
+var picking: bool = false
 
 
 func _ready() -> void:
@@ -72,12 +85,14 @@ func open(p, c: ClockworkConsole) -> void:
 	note = ""
 	caret = c.tape_len()
 	_caret_t = 9.0
+	picking = false
 	visible = true
 	queue_redraw()
 
 
 func close() -> void:
 	visible = false
+	picking = false
 	console = null
 
 
@@ -141,11 +156,56 @@ func _panel_size() -> Vector2:
 
 ## Кнопки окна: имя → прямоугольник (сценарии и съёмка жмут их по имени): close, клетки ленты
 ## slot:0 … slot:15, команды палитры cmd:1 … cmd:7 (номер — ClockworkConsole.Cmd), erase, clear,
-## run, stop, home, slow.
-## status — не кнопка: место строки состояния.
+## run, stop, home, slow, want (образец груза). Пока открыт выбор образца — ещё его клетки
+## (pick_layout): pick:any, pick:now, pick:<ячейка рюкзака>.
+## status и pick:box — не кнопки: место строки состояния и рамка выбора.
 func buttons() -> Dictionary:
 	_layout()
-	return layout(_pr, _tall, UI.touch_on)
+	var out: Dictionary = layout(_pr, _tall, UI.touch_on)
+	if picking:
+		out.merge(pick_layout(_pr, _tall, choices()))
+	return out
+
+
+## Что можно показать котику: «любое», показанный образец, если такой вещи в рюкзаке нет, и по
+## клетке на каждый вид вещей в рюкзаке героя — сначала хотбар. Запись — {name, id, slot}:
+## имя кнопки, вещь и ячейка рюкзака (у «любого» — ClockworkConsole.WANT_ANY).
+func choices() -> Array:
+	var out: Array = [{"name": "pick:any", "id": IDs.I.NONE, "slot": ClockworkConsole.WANT_ANY}]
+	if console == null or not is_instance_valid(console) or player == null or not is_instance_valid(player) \
+			or player.get("inv") == null:
+		return out
+	var seen: Dictionary = {}
+	var items: Array = []
+	for i in player.inv.slots.size():
+		var st: ItemStack = player.inv.slots[i]
+		if st == null or st.is_empty() or seen.has(int(st.id)) or not ClockworkConsole.can_want(int(st.id)):
+			continue
+		seen[int(st.id)] = true
+		items.append({"name": "pick:%d" % i, "id": int(st.id), "slot": i})
+	if console.want_id != IDs.I.NONE and not seen.has(console.want_id):
+		out.append({"name": "pick:now", "id": console.want_id, "slot": -1})
+	for e in items:
+		if out.size() > PICK_MAX:
+			break
+		out.append(e)
+	return out
+
+
+## Клетки выбора образца для окна pr: имя → прямоугольник; pick:box — рамка выбора. Лёжа —
+## PICK_COLS клеток в ряду, стоя — PICK_COLS_TALL.
+static func pick_layout(pr: Rect2, tall: bool, picks: Array) -> Dictionary:
+	var cols: int = PICK_COLS_TALL if tall else PICK_COLS
+	var rows: int = maxi(1, (picks.size() + cols - 1) / cols)
+	var bw: float = pr.size.x - 2.0 * PAD
+	var cell_w: float = floorf((bw - 2.0 * PAD - GAP * float(cols - 1)) / float(cols))
+	var bh: float = 56.0 + float(rows) * PICK_H + float(rows - 1) * GAP + PAD
+	var box: Rect2 = Rect2(pr.position.x + PAD, pr.position.y + floorf((pr.size.y - bh) * 0.5), bw, bh)
+	var out: Dictionary = {"pick:box": box}
+	for i in picks.size():
+		out[String(picks[i]["name"])] = Rect2(box.position.x + PAD + float(i % cols) * (cell_w + GAP),
+				box.position.y + 56.0 + float(i / cols) * (PICK_H + GAP), cell_w, PICK_H)
+	return out
 
 
 ## Раскладка окна pr: лёжа кнопки идут рядами, стоя (tall) — столбиком; touch — крестик крупнее.
@@ -157,6 +217,9 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 	var cw: float = pw - 2.0 * PAD
 	var close_size: Vector2 = Vector2(48.0, 44.0) if touch else Vector2(36.0, 36.0)
 	var out: Dictionary = {"close": Rect2(o + Vector2(pw - 12.0 - close_size.x, 7.0), close_size)}
+	if not tall:
+		# Лёжа «берёт» стоит в заголовке, слева от крестика: рядам кнопок высота не лишняя.
+		out["want"] = Rect2(o + Vector2(pw - 12.0 - close_size.x - 12.0 - WANT_W, 7.0), Vector2(WANT_W, close_size.y))
 	var per_row: int = ClockworkConsole.TAPE_ROW
 	var slot: float = floorf(minf(SLOT_MAX, (cw - SLOT_GAP * float(per_row - 1)) / float(per_row)))
 	if not tall:
@@ -180,7 +243,9 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 		var half: float = floorf((cw - GAP) * 0.5)
 		out["erase"] = Rect2(x0, y, half, 52.0)
 		out["clear"] = Rect2(x0 + half + GAP, y, half, 52.0)
-		y += 52.0 + 16.0
+		y += 52.0 + GAP
+		out["want"] = Rect2(x0, y, cw, 48.0)
+		y += 48.0 + 12.0
 		out["run"] = Rect2(x0, y, cw, 64.0)
 		y += 64.0 + GAP
 		out["stop"] = Rect2(x0, y, half, 56.0)
@@ -220,6 +285,16 @@ func _gui_input(event: InputEvent) -> void:
 ## курсор перед ней, правая — после.
 func click(pos: Vector2) -> void:
 	var bs: Dictionary = buttons()
+	if picking:
+		# Выбор образца открыт: тап по вещи — показать её котику, мимо рамки — закрыть выбор.
+		for name in bs:
+			if String(name).begins_with("pick:") and name != "pick:box" and (bs[name] as Rect2).has_point(pos):
+				press(String(name))
+				return
+		if not (bs["pick:box"] as Rect2).has_point(pos):
+			picking = false
+			queue_redraw()
+		return
 	for name in bs:
 		var r: Rect2 = bs[name]
 		if not r.has_point(pos):
@@ -242,7 +317,7 @@ func set_caret(at: int) -> void:
 
 
 ## Кнопка по имени: close, slot:i (курсор после клетки i), cmd:N, erase, clear, run, stop,
-## home, slow.
+## home, slow, want (открыть и закрыть выбор образца), pick:any, pick:<ячейка рюкзака>.
 func press(name: String) -> void:
 	if name == "close":
 		close()
@@ -251,6 +326,21 @@ func press(name: String) -> void:
 		return
 	var cb: Callable = func(said: String) -> void:
 		_say(said)
+	if name == "want":
+		picking = not picking
+		Sfx.play("pickup", -14.0, 1.1)
+		queue_redraw()
+		return
+	if name.begins_with("pick:"):
+		# Образец груза: вещь из ячейки рюкзака (она остаётся у героя) или «любое».
+		picking = false
+		if name == "pick:any":
+			console.command(player, ClockworkConsole.ACT_WANT, ClockworkConsole.WANT_ANY, cb)
+		elif name.substr(5).is_valid_int():
+			console.command(player, ClockworkConsole.ACT_WANT, int(name.substr(5)), cb)
+		Sfx.play("pickup", -12.0, 1.25)
+		queue_redraw()
+		return
 	if name.begins_with("slot:"):
 		set_caret(int(name.substr(5)) + 1)
 		return
@@ -311,9 +401,12 @@ func status_line() -> String:
 		return ""
 	var s: String = console.status_text()
 	s = s.substr(0, 1).to_upper() + s.substr(1)
-	# Что у котика в лапах: «на место» вернёт это в сундук.
+	# Что берёт «возьми» (образец груза) и что у котика в лапах: «на место» вернёт это в сундук.
+	var wants: String = console.want_text()
 	var held: String = console.hold_text()
-	var tail: String = (" В лапах: %s." % held) if held != "" else ""
+	var tail: String = (" Берёт только: %s." % wants) if wants != "" else ""
+	if held != "":
+		tail += " В лапах: %s." % held
 	match console.state:
 		ClockworkConsole.St.FAIL:
 			return s + ". Котик остановился: поправь ленту и нажми «пуск»." + tail
@@ -343,8 +436,10 @@ func _draw() -> void:
 	draw_rect(_pr, Color(C_BG, 1.0) if dock == 0 else C_BG)
 	draw_rect(_pr, C_EDGE, false, 2.0)
 	var cr: Rect2 = bs["close"]
+	# Лёжа заголовок делит строку с кнопкой «берёт»: ему — место до неё.
+	var title_end: float = cr.position.x if _tall else (bs["want"] as Rect2).position.x
 	draw_string(font, o + Vector2(PAD, 34.0), "ПУЛЬТ — лента заводного котика", HORIZONTAL_ALIGNMENT_LEFT,
-			cr.position.x - o.x - 28.0, ft - 6, C_TEXT)
+			title_end - o.x - 28.0, ft - 6, C_TEXT)
 	draw_rect(cr, Color(0.16, 0.14, 0.12))
 	draw_rect(cr, C_EDGE, false, 1.0)
 	var cc: Vector2 = cr.get_center()
@@ -362,6 +457,73 @@ func _draw() -> void:
 				Color(1.0, 0.85, 0.55))
 	draw_string(font, o + Vector2(PAD, ph - 10.0), "Тап по кнопкам   × — закрыть" if UI.touch_on
 			else "ЛКМ по кнопкам   E/ESC — закрыть", HORIZONTAL_ALIGNMENT_LEFT, pw - 2.0 * PAD, fs, C_DIM)
+	if picking:
+		_draw_picker(bs, font, fb, fs)
+
+
+## Что написано на кнопке «берёт»: образец или «любое».
+func want_label() -> String:
+	if console == null or not is_instance_valid(console) or console.want_id == IDs.I.NONE:
+		return "БЕРЁТ: ЛЮБОЕ"
+	return "БЕРЁТ: %s" % console.want_text()
+
+
+## Кнопка «берёт»: слово, значок образца и его название; образец показан — рамка светится.
+func _draw_want(r: Rect2, font: Font, fs: int) -> void:
+	var has: bool = console.want_id != IDs.I.NONE
+	draw_rect(r, C_BTN)
+	draw_rect(r, C_ON if has else C_EDGE, false, 2.0 if has else 1.0)
+	var icon: float = minf(24.0, r.size.y - 8.0)
+	var x: float = r.position.x + 10.0
+	var mid: float = r.get_center().y
+	if has:
+		# Значок — на светлой бумажке, как табличка образца у ленты: тёмный уголь на тёмной
+		# кнопке иначе не разглядеть.
+		draw_rect(Rect2(x - 2.0, mid - icon * 0.5 - 2.0, icon + 4.0, icon + 4.0), ClockworkConsole.C_PAPER)
+		var tex: Texture2D = DB.item_texture(console.want_id)
+		if tex != null:
+			draw_texture_rect(tex, Rect2(x, mid - icon * 0.5, icon, icon), false)
+		x += icon + 10.0
+	draw_string(font, Vector2(x, mid + float(fs) * 0.36), want_label(), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - x - 8.0, fs, C_TEXT)
+
+
+## Выбор образца поверх окна: «любое» и вещи из рюкзака героя — значок и название. Показанный
+## образец — в светлой рамке.
+func _draw_picker(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
+	draw_rect(_pr, Color(0.02, 0.03, 0.05, 0.72))
+	var box: Rect2 = bs["pick:box"]
+	draw_rect(box, Color(C_BG, 1.0))
+	draw_rect(box, C_ON, false, 2.0)
+	var picks: Array = choices()
+	var title: String = "Что брать из сундука? Покажи котику вещь из рюкзака" if picks.size() > 1 \
+			else "В рюкзаке пусто: показать нечего. Положи туда вещь — и покажи её котику"
+	draw_string(font, box.position + Vector2(PAD, 34.0), title, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 2.0 * PAD, fb, C_TEXT)
+	for e in picks:
+		var r: Rect2 = bs[String(e["name"])]
+		var id: int = int(e["id"])
+		var now: bool = id == console.want_id
+		draw_rect(r, C_BTN)
+		draw_rect(r, C_ON if now else C_EDGE, false, 2.0 if now else 1.0)
+		# Под значком — две строки подписи: «медный слиток» в одну не входит.
+		var line: float = font.get_height(fs)
+		var icon: float = minf(40.0, r.size.y - 2.0 * line - 14.0)
+		var at: Vector2 = Vector2(floorf(r.get_center().x - icon * 0.5), r.position.y + 7.0)
+		var label: String = "любое"
+		if id == IDs.I.NONE:
+			# «Любое»: три разные вещи разом — что лежит первым, то и возьмёт.
+			var third: float = floorf(icon / 3.0)
+			draw_rect(Rect2(at.x, at.y + icon - third, third, third), Color("#3A3340"))
+			draw_rect(Rect2(at.x + third + 1.0, at.y + third, third, third), Color("#C89260"))
+			draw_rect(Rect2(at.x + 2.0 * third + 2.0, at.y + icon - third, third, third), Color("#E0483E"))
+		else:
+			label = DB.item_name(id).to_lower()
+			var tex: Texture2D = DB.item_texture(id)
+			if tex != null:
+				draw_texture_rect(tex, Rect2(at, Vector2(icon, icon)), false)
+		var one: bool = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= r.size.x - 6.0
+		var top: float = at.y + icon + 3.0 + (line * 0.5 if one else 0.0)
+		draw_multiline_string(font, Vector2(r.position.x + 3.0, top + font.get_ascent(fs)), label, HORIZONTAL_ALIGNMENT_CENTER,
+				r.size.x - 6.0, fs, 2, C_TEXT)
 
 
 ## Лента: занятые клетки со значками, выполняемая — в рамке, отказ — красным, курсор — чертой.
@@ -407,6 +569,7 @@ func _draw_buttons(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
 	_btn(bs["slow"], "МЕДЛЕННО: ДА" if console.slow else "МЕДЛЕННО: НЕТ", font, fs, C_BTN)
 	if console.slow:
 		draw_rect(bs["slow"], C_ON, false, 2.0)
+	_draw_want(bs["want"], font, fs)
 
 
 ## Кнопка с подписью; sign: 1 — треугольник «пуск» слева от слова, 2 — квадрат «стоп».

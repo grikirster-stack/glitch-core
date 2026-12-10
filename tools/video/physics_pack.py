@@ -227,22 +227,25 @@ def main(key):
 
     # 3. Превью: A — кадр опыта, B — кадр вставки «космос».
     still = frame(vid / "tmp" / "joined.mp4", still_at(p, edit, "thumb_a", 2.6), yt / "tmp" / "thumb_src.png")
-    cats = [(p["cats"][0], 0.10, 0.62, False), (p["cats"][1], 0.90, 0.62, False)]
+    # Обычно в обоих превью — те же два котика. thumb_a_cats и thumb_b_cats — свой набор: (слева, справа),
+    # None — места не занимать; так кадру оставляют край, где в игре стоит герой.
+    cats_a = [(name, x, 0.62, False) for name, x in zip(p.get("thumb_a_cats", p["cats"]), (0.10, 0.90)) if name]
+    cats_b = [(name, x, 0.62, False) for name, x in zip(p.get("thumb_b_cats", p["cats"]), (0.10, 0.90)) if name]
     ax, ay, za = p.get("thumb_a_crop", (p["hook_crop"][0], p["hook_crop"][1], 1.5))        # свой кадр для A
     # Заголовок превью обычно у верха кадра; когда там главное (прибор, табло), его опускают: lines_y_a, lines_y_b.
-    YA.thumbnail(still, (ax, ay), za, p["thumbs"]["a"], str(yt / "thumb_a.jpg"), cats=cats,
+    YA.thumbnail(still, (ax, ay), za, p["thumbs"]["a"], str(yt / "thumb_a.jpg"), cats=cats_a,
                  sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_a", (0.79, 0.60)),
                  lines_y=p["thumbs"].get("lines_y_a", 0.17))
     CARDS.set_size(1280, 720)
     if "thumb_b_card" in p:                                   # превью B — кадр motion-вставки
         kind, at, seconds, params = p["thumb_b_card"]
         card = CARDS.FRAMES[kind](at, seconds, **params).convert("RGB")
-        YA.thumbnail(card, (640, 360), 1.0, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
+        YA.thumbnail(card, (640, 360), 1.0, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats_b,
                      sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_b", (0.36, 0.66)))
     else:                                                     # или другой момент опыта
         other = frame(vid / "tmp" / "joined.mp4", still_at(p, edit, "thumb_b", 0.5), yt / "tmp" / "thumb_b_src.png")
         cx, cy, zb = p.get("thumb_b_crop", (p["hook_crop"][0], p["hook_crop"][1], 1.9))   # свой кадр для B
-        YA.thumbnail(other, (cx, cy), zb, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats,
+        YA.thumbnail(other, (cx, cy), zb, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats_b,
                      sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_b", (0.79, 0.60)),
                      lines_y=p["thumbs"].get("lines_y_b", 0.17))
     youtube_md(ep, key, yt, tl, dm, shorts_len)

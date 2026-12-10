@@ -33,12 +33,19 @@ extends MachineBase
 ## взять негде или нечего и когда класть некуда вовсе. «На место» возвращает груз в сундук,
 ## из которого он взят. Котик ничего не добывает и не продаёт: это дело работников хозяйства.
 ##
+## Этап 3б — образец груза (ADR-008, § 3.5). Без образца «возьми» берёт то, что лежит в сундуке
+## первым. Образец — вещь, которую хозяин показал котику в окне пульта (кнопка «берёт»): тогда
+## «возьми» берёт только такие, а нет их в сундуке — «не могу: нет такой вещи». Образец
+## виден у ленты над пультом. Так один котик носит огоньку уголь из сундука, где лежит всё
+## подряд, — как тележка с образцом груза (WorkCart.only).
+##
 ## Считает хост. Клиенту идёт хвост net_state: где котик, куда смотрит, что выполняет, почему
-## отказался, что несёт и сама лента. Окно у клиента своё, команды — InvOp.NEURON (net_cmd).
+## отказался, что несёт, образец груза и сама лента. Окно у клиента своё, команды —
+## InvOp.NEURON (net_cmd).
 
 enum Cmd { NONE, STEP, TURN, WAIT, UP, DOWN, TAKE, PUT }
 enum St { IDLE, RUN, DONE, FAIL }
-enum Why { NONE, WALL, CLIFF, LEASH, NO_STEP, HIGH, CEIL, NO_DROP, DEEP, NO_BOX, EMPTY, BARE, NOWHERE }
+enum Why { NONE, WALL, CLIFF, LEASH, NO_STEP, HIGH, CEIL, NO_DROP, DEEP, NO_BOX, EMPTY, BARE, NOWHERE, NO_SUCH }
 
 ## Команды окна (InvOp.NEURON: act, arg).
 const ACT_INSERT: int = 1       ## arg: место << 4 | команда — вставить команду перед клеткой «место»
@@ -48,13 +55,16 @@ const ACT_RUN: int = 4          ## пуск: лента с первой клет
 const ACT_STOP: int = 5         ## стоп: котик остаётся, где стоит
 const ACT_HOME: int = 6         ## на место: котик у пульта
 const ACT_SLOW: int = 7         ## arg: 1 — медленно, 0 — обычный такт
+const ACT_WANT: int = 8         ## образец груза: arg — ячейка рюкзака героя с такой вещью, WANT_ANY — любой груз
+## Аргумент ACT_WANT «образца нет»: котик берёт то, что лежит в сундуке первым.
+const WANT_ANY: int = 0xFF
 
 ## Группа узлов-пультов: по ней плитка узнаёт, стоит ли на ней заводной котик.
 const GROUP: StringName = &"clockwork"
 
 const CMD_NAME: Array[String] = ["", "шаг", "кругом", "жди", "вверх", "вниз", "возьми", "положи"]
 const WHY_TEXT: Array[String] = ["", "стена", "обрыв", "далеко от пульта", "нет ступеньки", "высоко", "потолок",
-		"нет спуска", "глубоко", "нет сундука", "сундук пуст", "лапы пусты", "некуда положить"]
+		"нет спуска", "глубоко", "нет сундука", "сундук пуст", "лапы пусты", "некуда положить", "нет такой вещи"]
 ## Команды, которые есть в палитре окна: сначала — как ходить, потом — ждать и что делать
 ## лапами (стоя это два ряда кнопок: ClockworkPanel.TALL_COLS).
 const PALETTE: Array[int] = [Cmd.STEP, Cmd.TURN, Cmd.UP, Cmd.DOWN, Cmd.WAIT, Cmd.TAKE, Cmd.PUT]
@@ -103,6 +113,10 @@ const START_DELAY: float = 0.2
 const FALL_MAX: int = 24
 ## Вещь в лапах рисуется над спиной котика квадратом со стороной в столько px.
 const HOLD_PX: float = 8.0
+## Табличка с образцом груза у ленты: сторона, px (значок — на пиксель меньше с каждого края).
+const WANT_PX: float = 10.0
+const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
+const C_PAPER: Color = Color("#F0E4C8")
 
 ## Лента: Balance.CLOCKWORK_TAPE байт, команды подряд с начала, 0 — пусто. Младшие четыре
 ## бита — команда, старшие — её число (этап 2: «повтори N»).
@@ -130,6 +144,8 @@ var beam_runs: int = 0
 var hold_id: int = IDs.I.NONE
 var hold_n: int = 0
 var hold_from: Vector2i = Vector2i(-1, -1)
+## Образец груза: «возьми» берёт только такие вещи (IDs.I.NONE — то, что лежит первым).
+var want_id: int = IDs.I.NONE
 ## Луч в пульте: вход прошлого перестроения, вход идущего прохода и вход прошлого такта.
 var _beam: bool = false
 var _beam_now: bool = false
@@ -472,23 +488,28 @@ func _near(fits: Callable) -> MachineBase:
 
 
 ## «Возьми»: из сундука рядом — до Balance.CLOCKWORK_CARRY вещей одного вида. В лапах уже
-## что-то есть — добирает того же. Why.NONE — в лапах есть груз; иначе почему нет.
+## что-то есть — добирает того же. Лапы пусты: показан образец — берёт такие вещи, не показан —
+## то, что лежит в сундуке первым. Why.NONE — в лапах есть груз; иначе почему нет.
 func _take() -> int:
 	var box: Chest = _near(func(m) -> bool: return m is Chest) as Chest
 	if box == null:
 		return Why.NO_BOX
-	var id: int = hold_id if hold_n > 0 else IDs.I.NONE
+	# Первая вещь сундука: её берут без образца; по ней же видно, пуст ли сундук.
+	var first: int = IDs.I.NONE
+	for s in box.slots:
+		if not s.is_empty():
+			first = int(s.id)
+			break
+	var id: int = hold_id if hold_n > 0 else want_id
 	if id == IDs.I.NONE:
-		for s in box.slots:
-			if not s.is_empty():
-				id = int(s.id)
-				break
+		id = first
 	var got: int = 0
 	while id != IDs.I.NONE and hold_n < Balance.CLOCKWORK_CARRY and box.take_any(id) == id:
 		hold_n += 1
 		got += 1
 	if hold_n <= 0:
-		return Why.EMPTY
+		# В сундуке что-то лежит, но не образец — отказ другой: котик ждёт свой груз.
+		return Why.EMPTY if first == IDs.I.NONE else Why.NO_SUCH
 	hold_id = id
 	if got > 0:
 		hold_from = box.cell
@@ -533,6 +554,28 @@ func _unload() -> void:
 	hold_id = IDs.I.NONE
 	hold_n = 0
 	queue_redraw()
+
+
+# ------------------------------------------------------------------ ОБРАЗЕЦ ГРУЗА
+## Годится ли вещь в образец: настоящая, не снятая и не прокатная — как образец ящика заказа.
+static func can_want(id: int) -> bool:
+	return OrderBox.can_order(id)
+
+
+## Показать котику образец: «возьми» берёт только такие вещи. IDs.I.NONE — образца нет:
+## берёт то, что лежит первым. Это правка программы: она останавливается, котик остаётся,
+## где стоит. false — такой образец не годится или он уже показан.
+func set_want(id: int) -> bool:
+	if id == want_id or (id != IDs.I.NONE and not can_want(id)):
+		return false
+	want_id = id
+	_edited()
+	return true
+
+
+## Что берёт «возьми» — словами («уголь»; "" — образец не показан).
+func want_text() -> String:
+	return DB.item_name(want_id).to_lower() if want_id != IDs.I.NONE else ""
 
 
 ## Что котик несёт — словами («уголь × 4»; "" — лапы пусты).
@@ -623,7 +666,7 @@ func interact(_p) -> void:
 
 # ------------------------------------------------------------------ ОКНО И СЕТЬ
 ## Команда окна у хоста (своё окно и InvOp.NEURON героя клиента). Ответ — строка для окна.
-func net_cmd(_p, act: int, arg: int) -> String:
+func net_cmd(p, act: int, arg: int) -> String:
 	match act:
 		ACT_INSERT:
 			if not insert_cmd((arg >> 4) & 15, arg & 15):
@@ -642,7 +685,28 @@ func net_cmd(_p, act: int, arg: int) -> String:
 		ACT_SLOW:
 			slow = arg != 0
 			queue_redraw()
+		ACT_WANT:
+			return _cmd_want(p, arg)
 	return ""
+
+
+## Команда окна «образец груза»: вещь из ячейки arg рюкзака героя (WANT_ANY — образца нет).
+## Вещь остаётся у героя: котик её только запоминает. Ответ — строка для окна.
+func _cmd_want(p, arg: int) -> String:
+	if arg == WANT_ANY:
+		set_want(IDs.I.NONE)
+		return "Котик берёт то, что лежит в сундуке первым."
+	var id: int = IDs.I.NONE
+	if p != null and is_instance_valid(p) and p.get("inv") != null and arg >= 0 and arg < p.inv.slots.size():
+		var st: ItemStack = p.inv.slots[arg]
+		if st != null and not st.is_empty():
+			id = int(st.id)
+	if id == IDs.I.NONE:
+		return "В этой ячейке рюкзака пусто."
+	if not can_want(id):
+		return "Такую вещь котику не показать."
+	set_want(id)
+	return "Котик берёт только: %s." % want_text()
 
 
 ## Команда из окна: хост и одиночная — сразу, клиент — хосту (InvOp.NEURON). cb(текст).
@@ -728,6 +792,7 @@ func _draw() -> void:
 		return
 	_draw_post()
 	_draw_tape()
+	_draw_want()
 	_draw_cat(_cat_px(), facing(), state == St.RUN)
 	_draw_hold(_cat_px())
 	if state == St.FAIL and PixelCanvas.can_draw():
@@ -766,6 +831,35 @@ func tape_rect() -> Rect2:
 ## На телефоне значки ленты вдвое крупнее.
 func _tape_scale() -> float:
 	return 2.0 if UI.touch_on else 1.0
+
+
+## Табличка с образцом груза (px от середины пульта): слева от ленты, вровень с её верхним
+## рядом; ленты нет — над пультом. Образец не показан — пустая рамка.
+func want_rect() -> Rect2:
+	if want_id == IDs.I.NONE:
+		return Rect2()
+	var side: float = WANT_PX * _tape_scale()
+	var strip: Rect2 = tape_rect()
+	if strip.size.x <= 0.0:
+		return Rect2(-side * 0.5, -12.0 - side, side, side)
+	return Rect2(strip.position.x - side - 1.0, strip.position.y, side, side)
+
+
+## Образец груза — табличкой у ленты, как у тележки над столбиком: издали видно, что берёт
+## этот котик.
+func _draw_want() -> void:
+	var r: Rect2 = want_rect()
+	if r.size.x <= 0.0:
+		return
+	var k: float = _tape_scale()
+	# Светлая бумажка в тёмной рамке: на ней видны и уголь, и стекло.
+	draw_rect(r, C_PLATE)
+	draw_rect(r.grow(-k * 0.5), C_PAPER)
+	var tex: Texture2D = DB.item_texture(want_id) if PixelCanvas.can_draw() else null
+	if tex != null:
+		draw_texture_rect(tex, r.grow(-k), false)
+	else:
+		draw_rect(r.grow(-2.0 * k), DB.item_color(want_id))
 
 
 ## Столбик пульта: экран с огоньком состояния, щель ленты и ключик на боку.
@@ -896,6 +990,9 @@ func save_state() -> Dictionary:
 	d["slow"] = slow
 	d["steps"] = steps
 	d["left"] = _left
+	# Образец пишется всегда (0 — не показан): по нему сосед мира видит, что его штуку
+	# перенастроили (World.pack_machine_same).
+	d["want"] = want_id
 	if hold_n > 0:
 		d["hold"] = [hold_id, hold_n]
 		d["hold_from"] = hold_from
@@ -935,6 +1032,9 @@ func load_state(d: Dictionary) -> void:
 		hold_n = mini(int(held[1]), Balance.CLOCKWORK_CARRY)
 		var from = d.get("hold_from", Vector2i(-1, -1))
 		hold_from = from if from is Vector2i else Vector2i(-1, -1)
+	# Образец груза: чужая или снятая вещь — образца нет.
+	var wanted: int = int(d.get("want", IDs.I.NONE))
+	want_id = wanted if can_want(wanted) else IDs.I.NONE
 	_slide = 1.0
 	# Загруженный пульт в горящем луче сам не стартует: фронт — только после перестроения.
 	_primed = false
@@ -944,11 +1044,11 @@ func load_state(d: Dictionary) -> void:
 	queue_redraw()
 
 
-const NET_TAIL: int = 10
+const NET_TAIL: int = 12
 
 ## Хвост: смещение котика dx, dy (+128) · флаги (бит 0 — смотрит влево, биты 1–2 — состояние,
 ## 6 — медленно, 7 — у пульта) · клетка ленты + 1 · счётчик команд · счётчик пусков · причина
-## отказа · вещь в лапах u16 и сколько её · лента (Balance.CLOCKWORK_TAPE байт).
+## отказа · вещь в лапах u16 и сколько её · образец груза u16 · лента (Balance.CLOCKWORK_TAPE байт).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var w: Vector2i = where()
@@ -963,6 +1063,9 @@ func net_state() -> PackedByteArray:
 	b.append(held & 0xFF)
 	b.append((held >> 8) & 0xFF)
 	b.append(clampi(hold_n, 0, 0xFF))
+	var wanted: int = clampi(want_id, 0, 0xFFFF)
+	b.append(wanted & 0xFF)
+	b.append((wanted >> 8) & 0xFF)
 	b.append_array(tape)
 	return b
 
@@ -991,6 +1094,8 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var held: int = int(b[o + 7]) | (int(b[o + 8]) << 8)
 	hold_n = int(b[o + 9]) if DB.item_defs.has(held) else 0
 	hold_id = held if hold_n > 0 else IDs.I.NONE
+	var wanted: int = int(b[o + 10]) | (int(b[o + 11]) << 8)
+	want_id = wanted if DB.item_defs.has(wanted) else IDs.I.NONE
 	for i in n:
 		tape[i] = b[o + NET_TAIL + i]
 	if _cat_stand() != stood:
