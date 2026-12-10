@@ -14,8 +14,9 @@ extends MachineBase
 ##     дороге (WorkerPath, как работник) и чинит по блоку за 1 / pace секунд всё, до чего
 ##     достаёт с места (REACH клеток): ставит недостающее, чужое снимает и уносит;
 ##   * вернулся — складывает находки и лишнее в сундук и идёт дальше;
-##   * блоков нет — ждёт подвоза (supply блоков в минуту появляется в сундуке само) или
-##     помощи: игрок может положить блоки в сундук;
+##   * блоков нет — добывает сам, как игрок: камень и глину копает в своей шахте под постом,
+##     за брёвнами рубит дерево (оно вырастет снова). Из воздуха блоки не берутся: чего так
+##     не добыть (резина, стекло), он ждёт — игрок может положить блоки в его сундук;
 ##   * здоровается с героем, которого увидел, и говорит, что делает, — фразами устава:
 ##     облачком над собой, а изредка и строкой чата, как игрок (CHAT_GAP и соседние числа
 ##     не дают ему частить);
@@ -23,14 +24,20 @@ extends MachineBase
 ##     приветствием, на «Спасибо!» — «Мяу!» (REPLIES). Свой текст игроков он не читает;
 ##   * вышивает себе нашивку на грудке — как игрок в ателье (Atelier): ниток у него столько,
 ##     сколько заработал (PATCH_WORK, PATCH_DAY), шьёт по клетке, готовый рисунок носит
-##     PATCH_WEAR смен и берётся за следующий из устава (keeper.patches).
+##     PATCH_WEAR смен и берётся за следующий из устава (keeper.patches);
+##   * строит своё (голова, этап К3г): всё в порядке и он отдохнул keeper.rest минут — просит у
+##     головы (KeeperHead, служба на сервере) новую постройку, получает рисунок, проверяет его
+##     и собирает по блоку на своей площадке (keeper.sites) так же, как чинит. Площадки
+##     кончились — перестраивает самую старую. Головы нет — живёт, как жил.
 ##
 ## Чего не делает: не трогает клетки вне эталона и постройки игроков; не ставит блок в
 ## клетку, где стоит герой; не дерётся и урона не получает. Постройку нельзя забрать.
 
 enum St { HOME, GO, FIX, BACK, WAIT }
+## Зачем он вышел из дома: чинить и строить, копать в своей шахте или рубить дерево.
+enum Job { FIX, DIG, CHOP }
 
-## Хвост net_state после базы: состояние u8 · цель ходки dx, dy s16 · что несёт (тайл) u8 ·
+## Хвост net_state после базы: состояние и занятие ходки u8 · цель ходки dx, dy s16 · что несёт (тайл) u8 ·
 ## случай фразы u8 · номер фразы u8 · счётчик фраз u8 · к кому обращается (слот игрока, NO_SLOT —
 ## ни к кому) u8 · номер нашивки u8 · сколько её клеток вышито u8 · за сколько построек
 ## библиотеки он уже взялся u8. Доля пути — в progress базы.
@@ -58,7 +65,11 @@ const SEE_DIST: float = 240.0
 ## когда кого-то видит. Случая нет в таблице («готово») — только облачко.
 const CHAT_GAP: float = 45.0
 const CHAT_HELLO_AGAIN: float = 600.0
-const CHAT_CASE_GAP: Dictionary = {"fix": 240.0, "tidy": 360.0, "wait": 300.0, "patch": 600.0, "new": 60.0, "fuel": 600.0}
+const CHAT_CASE_GAP: Dictionary = {"fix": 240.0, "tidy": 360.0, "wait": 300.0, "patch": 600.0, "new": 60.0, "fuel": 600.0,
+		"idea": 60.0, "dig": 300.0}
+## Голова (KeeperHead): рисунок, который не подошёл, он просит заново не больше стольких раз
+## подряд — потом отдыхает и просит уже новый.
+const HEAD_RETRIES: int = 2
 ## Помнит стольких, с кем здоровался.
 const CHAT_MEMORY: int = 64
 ## Слышит готовые фразы чата от героев не дальше стольких px и отвечает, как ответил бы игрок:
@@ -84,6 +95,12 @@ const NICK_LIFT: float = 9.0
 const SAY_LIFT: float = 22.0
 ## О нехватке блоков напоминает не чаще, с.
 const WAIT_SAY_EVERY: float = 30.0
+## Блок в шахте он копает столько секунд на единицу твёрдости породы (камень — около трёх).
+const DIG_SLOW: float = 2.0
+## Свою постройку, которую нечем достроить, он через столько секунд оставляет как есть.
+const HEAD_STALL: float = 120.0
+## Сколько блоков, которые он добудет сам, голова может взять в рисунок сверх лежащих в сундуке.
+const HEAD_GATHER: int = 80
 const SAY_TIME: float = 5.0
 const SAY_COLS: int = 26
 ## Клетку, занятую героем, обходит столько раз, потом оставляет до следующей ходки.
@@ -105,6 +122,13 @@ var tidied: int = 0
 var trips: int = 0
 ## Сколько раз подкинул уголь в огоньки своих построек.
 var fed: int = 0
+## Чем занята ходка (Job) и сколько он за жизнь мира выкопал блоков и срубил деревьев: блоки
+## для построек он добывает сам.
+var job: int = Job.FIX
+var dug: int = 0
+var chopped: int = 0
+## Какой по счёту запас файла мира (keeper.kit) уже лежал в его сундуке.
+var kit_n: int = 0
 ## Снимки областей устава: какими хранитель их застал (по порядку keeper.areas).
 var area_shots: Array = []
 ## Снимок площадки порта (port_rect): пусто — ещё не снят или порта нет.
@@ -131,13 +155,30 @@ var patch_day: int = 0
 var lib_n: int = 0
 var lib_day: int = 0
 var lib_busy: bool = false
+## Голова (этап К3г, KeeperHead): его собственные постройки на площадках устава. Номер
+## площадки → запись {rect: [x, y, ширина, высота], fill — где подсыпать землю, name, rows,
+## legend, n — которая по счёту, busy — ещё строит}. Название в игре не показывается.
+var works: Dictionary = {}
+## Номер последней просьбы к голове; ждёт ли он ответа, для какой площадки и где она встанет.
+var head_seq: int = 0
+var head_wait: bool = false
+var head_site: int = -1
+var head_rect: Rect2i = Rect2i()
+## Сколько раз подряд рисунок не подошёл и чем: текст уходит в следующую просьбу.
+var head_tries: int = 0
+var head_error: String = ""
+## Сколько своих построек он начал за жизнь мира и их названия — последние, чтобы голова
+## не повторялась.
+var head_n: int = 0
+var head_names: Array = []
+## Секунд отдыха после своей последней постройки (свою следующую начнёт через keeper.rest минут).
+var head_rest: float = 0.0
 
 var _t: float = 0.0
 var _timer: float = 0.0
 var _trip: float = 1.0
 var _fix_t: float = 0.0
 var _scan_t: float = 1.0
-var _supply_acc: float = 0.0
 var _hello_t: float = 3.0
 var _wait_say_t: float = 0.0
 ## Хост: свои часы (секунды работы) и до какой их отметки молчит в чате — вообще, по случаям
@@ -164,8 +205,15 @@ var _bag: Dictionary = {}
 var _finds: Dictionary = {}
 var _todo: Array = []
 var _skips: Dictionary = {}
-## Хост: какого предмета не хватило в последней сверке (подвоз везёт его).
-var _short_item: int = IDs.I.NONE
+## Хост: чего не хватило в последней сверке — предмет → на сколько клеток. За этим он идёт
+## сам; что добывает сейчас, сколько нужно и сколько уже добыл; какое дерево рубит.
+var _short: Dictionary = {}
+var _want_item: int = IDs.I.NONE
+var _want_n: int = 0
+var _got_n: int = 0
+var _tree_i: int = -1
+## Хост: сколько секунд свою постройку нечем достроить.
+var _head_stall: float = 0.0
 var _say_lines: PackedStringArray = PackedStringArray()
 ## Дорога ходки (WorkerPath) в px от середины поста и для какой цели она считана.
 var _path: PackedVector2Array = PackedVector2Array()
@@ -225,7 +273,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_hello_t -= delta
 	_wait_say_t -= delta
-	_tick_supply(delta)
+	if not head_wait and not head_busy():
+		head_rest += delta
 	_tick_reply(delta)
 	match state:
 		St.HOME, St.WAIT:
@@ -246,7 +295,7 @@ func _process(delta: float) -> void:
 			_fix_t -= delta
 			if _fix_t <= 0.0:
 				_fix_t = _step()
-				if not _fix_one():
+				if not (_fix_one() if job == Job.FIX else _gather_one()):
 					state = St.BACK
 					_timer = _trip
 					carry_tile = IDs.T.AIR
@@ -286,6 +335,11 @@ func blueprint() -> Dictionary:
 		if port_shot.size() != pr.get_area():
 			port_shot = KeeperRules.area_shot(pr)
 		KeeperRules.add_area(_bp, pr, port_shot)
+	# Свои постройки (голова): площадка целиком — рисунок и воздух вокруг него.
+	for i in works:
+		var part: Dictionary = KeeperHead.cells(works[i])
+		for c in part:
+			_bp[c] = part[c]
 	# Свои клетки — пост и сундук — он не «чинит».
 	_bp.erase(cell)
 	var box: Chest = chest()
@@ -302,17 +356,20 @@ static func port_rect() -> Rect2i:
 	return Rect2i(c.x - 1, top, 3, c.y + 2 - top).intersection(Rect2i(0, 0, World.W, World.H))
 
 
-## Сверка и план ходки: ближняя поломка, которую есть чем чинить, и соседние с ней.
+## Сверка и план ходки: ближняя поломка, которую есть чем чинить, и соседние с ней. Чинить
+## нечем — идёт добывать сам (_gather); добыть негде — ждёт, пока блоки принесут.
 func _plan() -> void:
+	_kit_check()
 	var faults: Array = KeeperRules.faults(blueprint(), cell, SCAN_MAX)
-	_short_item = IDs.I.NONE
+	_short.clear()
 	if faults.is_empty():
 		if state == St.WAIT:
 			_say("done")
 		state = St.HOME
 		trip_cells = Vector2i.ZERO
 		progress = 0.0
-		_library_step()
+		if not _library_step() and not lib_busy:
+			_head_step()
 		return
 	var box: Chest = chest()
 	var have: Dictionary = stock_of(box)
@@ -325,17 +382,18 @@ func _plan() -> void:
 	var fuels: bool = false
 	for f in faults:
 		var c: Vector2i = f["cell"]
-		if picked.size() >= limit:
-			break
-		if target.x > -9999 and (absi(c.x - target.x) > REACH or absi(c.y - target.y) > REACH):
-			continue
 		var need: Dictionary = KeeperRules.needs(f)
 		var item: int = int(need["item"])
+		var short: bool = item != IDs.I.NONE and int(have.get(item, 0)) <= 0
+		if short:
+			# Этого в сундуке нет: сколько не хватает — по предметам (за ними он пойдёт сам).
+			_short[item] = int(_short.get(item, 0)) + 1
+			continue
+		if picked.size() >= limit:
+			continue
+		if target.x > -9999 and (absi(c.x - target.x) > REACH or absi(c.y - target.y) > REACH):
+			continue
 		if item != IDs.I.NONE:
-			if int(have.get(item, 0)) <= 0:
-				if _short_item == IDs.I.NONE:
-					_short_item = item
-				continue
 			have[item] = int(have[item]) - 1
 			take[item] = int(take.get(item, 0)) + 1
 		if String(f.get("fix", "")) == "fuel":
@@ -347,20 +405,36 @@ func _plan() -> void:
 			carry_tile = MACHINE_LOOK if f.has("mach") else int(f["want"])
 		picked.append(c)
 	if picked.is_empty():
-		# Чинить есть что, а нечем: ждёт подвоза и говорит об этом.
+		# Чинить есть что, а нечем. Что копается или растёт — добывает сам; остального ждёт.
+		if _gather():
+			return
 		state = St.WAIT
 		trip_cells = Vector2i.ZERO
 		progress = 0.0
 		if _wait_say_t <= 0.0:
 			_wait_say_t = WAIT_SAY_EVERY
 			_say("wait")
+		# Пока ждёт — своё не бросает: недостроенное оставит как есть, новое придумает.
+		if not lib_busy:
+			_head_stalled()
+			_head_step()
 		return
+	_head_stall = 0.0
 	for item in take:
 		_take_from(box, int(item), int(take[item]))
 		_bag[int(item)] = int(_bag.get(int(item), 0)) + int(take[item])
 	_todo = picked
 	_skips.clear()
-	trip_cells = target - cell
+	job = Job.FIX
+	_set_out(target - cell)
+	# Строит своё — об этом он уже сказал («придумал»): «чиню» и «убираю чужое» тут не к месту.
+	if not head_busy():
+		_say("fix" if mends else ("fuel" if fuels else "tidy"))
+
+
+## Выйти из дома к клетке to (смещение от поста): дорога, время в пути, счёт ходок.
+func _set_out(to: Vector2i) -> void:
+	trip_cells = to
 	_path_for = Vector2i(9999, 9999)
 	_trip = maxf(0.5, float(maxi(1, path_cells())) * Balance.WORKER_STEP)
 	if path_cells() == 0:
@@ -370,7 +444,92 @@ func _plan() -> void:
 	progress = 0.0
 	state = St.GO
 	trips += 1
-	_say("fix" if mends else ("fuel" if fuels else "tidy"))
+
+
+# ------------------------------------------------------------------ ДОБЫЧА: САМ, КАК ИГРОК
+
+## Чинить нечем — добыть самому. Из воздуха блоки не берутся: камень, глину и прочее, что
+## копается лапами, он копает в своей шахте под постом (KeeperRules.mine_cell), за брёвнами и
+## шляпками рубит ближнее взрослое дерево — оно вырастет снова (KeeperRules.tree_for). Чего
+## так не добыть (резина, стекло, машины) — ждёт, пока принесут. true — пошёл добывать.
+func _gather() -> bool:
+	for item in _short:
+		var spot: Vector2i = KeeperRules.mine_cell(cell, int(item), blueprint())
+		if spot.x >= 0:
+			_gather_start(Job.DIG, int(item), spot - cell)
+			return true
+		var tree: int = KeeperRules.tree_for(cell, int(item))
+		if tree >= 0:
+			_tree_i = tree
+			_gather_start(Job.CHOP, int(item),
+					World.world_to_cell((World.plants[tree] as Node2D).global_position) + Vector2i(0, -1) - cell)
+			return true
+	return false
+
+
+func _gather_start(kind: int, item: int, to: Vector2i) -> void:
+	job = kind
+	_want_item = item
+	_want_n = clampi(int(_short.get(item, 1)), 1, clampi(int(rules().get("carry", 8)), 1, 24))
+	_got_n = 0
+	carry_tile = IDs.T.AIR
+	_head_stall = 0.0
+	_set_out(to)
+	_say("dig")
+
+
+## Один шаг добычи на месте: выкопать блок в шахте или срубить дерево. Добытое идёт в сумку и
+## дома — в сундук. false — тут больше делать нечего.
+func _gather_one() -> bool:
+	if job == Job.CHOP:
+		var got: Array = Game.plant_fell(_tree_i)
+		for e in got:
+			_finds[int(e[0])] = int(_finds.get(int(e[0]), 0)) + int(e[1])
+		if not got.is_empty():
+			chopped += 1
+			carry_tile = IDs.T.LOG
+			var tree_at: Vector2 = World.cell_to_world(cell + trip_cells)
+			Sfx.play_at("place", tree_at, -8.0, 0.7)
+			if Net.is_host():
+				NetPlayers.send_sound(tree_at, "place", -8.0, 0.7)
+		_tree_i = -1
+		return false
+	if _got_n >= _want_n:
+		return false
+	var c: Vector2i = KeeperRules.mine_cell(cell, _want_item, blueprint())
+	if c.x < 0:
+		return false
+	var t: int = World.get_tile_v(c)
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	_finds[_want_item] = int(_finds.get(_want_item, 0)) + 1
+	_got_n += 1
+	dug += 1
+	carry_tile = t
+	# Копает столько, сколько копал бы игрок: твёрдую породу — дольше.
+	_fix_t = maxf(0.4, DB.tile_hard(t) * DIG_SLOW)
+	var at: Vector2 = World.cell_to_world(c)
+	NetPlayers.play_fx(NetCodec.Fx.CHIP_TILE, at, t)
+	Sfx.play_at("place", at, -12.0, 0.8)
+	if Net.is_host():
+		NetPlayers.send_fx(NetCodec.Fx.CHIP_TILE, at, t)
+		NetPlayers.send_sound(at, "place", -12.0, 0.8)
+	return _got_n < _want_n
+
+
+## Запас файла мира (keeper.stock) — стартовый: сундук получает его один раз. Номер запаса в
+## файле вырос (keeper.kit) — сундук получает запас ещё раз: так живому миру выдают новое,
+## не раздавая блоки без счёта.
+func _kit_check() -> void:
+	var kit: int = int(rules().get("kit", 0))
+	if kit <= kit_n:
+		return
+	kit_n = kit
+	var box: Chest = chest()
+	if box == null:
+		return
+	for e in rules().get("stock", []):
+		Inventory.stack_into(box.slots, int(e[0]), int(e[1]))
+	box.queue_redraw()
 
 
 ## Починить одну клетку ходки. false — на этом месте дел больше нет.
@@ -505,6 +664,297 @@ func _library_step() -> bool:
 	return true
 
 
+# ------------------------------------------------------------------ ГОЛОВА: СВОИ ПОСТРОЙКИ
+
+## Отдых между своими постройками, с (keeper.rest — минуты).
+func head_rest_need() -> float:
+	return float(rules().get("rest", 10.0)) * 60.0
+
+
+## Строит ли он сейчас своё.
+func head_busy() -> bool:
+	for i in works:
+		if bool((works[i] as Dictionary).get("busy", false)):
+			return true
+	return false
+
+
+## Есть ли в мире хоть один игрок: без зрителей он нового не затевает (и голову не зовёт).
+static func _anyone() -> bool:
+	for h in Game.players:
+		if _alive(h):
+			return true
+	return false
+
+
+## Свои постройки (зовёт _plan, когда чинить нечего или нечем): на площадке нет поломок —
+## постройка готова; просил у головы рисунок — посмотреть, пришёл ли ответ; отдохнул и есть
+## из чего строить — попросить новый.
+func _head_step() -> void:
+	for i in works:
+		var w: Dictionary = works[i]
+		if bool(w.get("busy", false)) and KeeperRules.faults(KeeperHead.cells(w), cell, 1).is_empty():
+			w["busy"] = false
+			head_rest = 0.0
+			_head_stall = 0.0
+			KeeperHead.journal({"event": "built", "site": int(i), "name": String(w.get("name", "")),
+					"blocks": KeeperHead.block_count(w.get("rows", []))})
+	if not KeeperHead.on(rules()) or head_busy():
+		return
+	if head_wait:
+		_head_take(KeeperHead.read_plan())
+		return
+	if head_rest < head_rest_need() or not _anyone():
+		return
+	if not _head_pick_site():
+		return
+	# Строить не из чего — голову не зовёт: блоков на постройку у него нет.
+	var have: Dictionary = head_have(head_site)
+	var total: int = 0
+	for key in have:
+		total = 9999 if int(have[key]) < 0 else total + int(have[key])
+	if total < KeeperHead.BLOCKS_MIN * 2:
+		return
+	head_tries = 0
+	head_error = ""
+	_head_ask()
+
+
+## Сколько каких блоков он может пустить на постройку площадки site: ключ блока → штук (−1 —
+## сколько угодно: блок ставится даром, с него ничего не падает). В счёт идут сундук, блоки
+## прежней постройки на этой площадке и то, что он добудет сам, — не больше HEAD_GATHER штук.
+func head_have(site: int) -> Dictionary:
+	var out: Dictionary = {}
+	var stock: Dictionary = stock_of(chest())
+	var old: Dictionary = {}
+	if works.has(site):
+		var standing: Dictionary = KeeperHead.cells(works[site])
+		for c in standing:
+			var item0: int = KeeperRules.cost_item(int(standing[c]))
+			if item0 != IDs.I.NONE and World.get_tile_v(c) == int(standing[c]):
+				old[item0] = int(old.get(item0, 0)) + 1
+	var pal: Dictionary = KeeperHead.palette(rules())
+	for key in pal:
+		var item: int = KeeperRules.cost_item(int(pal[key]))
+		if item == IDs.I.NONE:
+			out[key] = -1
+			continue
+		var n: int = int(stock.get(item, 0)) + int(old.get(item, 0))
+		var gather: int = KeeperRules.mine_count(cell, item, blueprint(), HEAD_GATHER)
+		if KeeperRules.tree_for(cell, item) >= 0:
+			gather += int(KeeperRules.tree_gives(KeeperRules.tree_for(cell, item)).get(item, 0))
+		out[key] = n + mini(HEAD_GATHER, gather)
+	return out
+
+
+## Свою постройку нечем достроить и добыть блоки негде (зовёт _plan, пока он ждёт): через
+## HEAD_STALL секунд он оставляет её такой, какая вышла, — как игрок, у которого кончились
+## блоки. Рисунок обрезается до того, что стоит, и площадка снова в порядке.
+func _head_stalled() -> void:
+	if not head_busy():
+		_head_stall = 0.0
+		return
+	_head_stall += SCAN_EVERY
+	if _head_stall < HEAD_STALL:
+		return
+	_head_stall = 0.0
+	for i in works:
+		var w: Dictionary = works[i]
+		if not bool(w.get("busy", false)):
+			continue
+		var rect: Rect2i = KeeperHead.work_rect(w)
+		var rows: Array = w.get("rows", [])
+		var legend: Dictionary = w.get("legend", {})
+		var width: int = 0
+		for r in rows:
+			width = maxi(width, String(r).length())
+		var origin: Vector2i = Vector2i(rect.position.x + (rect.size.x - width) / 2, rect.end.y - rows.size())
+		var kept: int = 0
+		for ry in rows.size():
+			var row: String = String(rows[ry])
+			var cut: String = ""
+			for cx in row.length():
+				var ch: String = row[cx]
+				var stands: bool = ch != "." and legend.has(ch) \
+						and World.get_tile_v(origin + Vector2i(cx, ry)) == WorldPack.tile_id(String(legend[ch]))
+				cut += ch if stands else "."
+				if stands:
+					kept += 1
+			rows[ry] = cut
+		w["busy"] = false
+		KeeperHead.journal({"event": "trimmed", "site": int(i), "name": String(w.get("name", "")), "blocks": kept})
+	head_rest = 0.0
+	_bp_ready = false
+
+
+## Прямоугольники площадок, на которых уже стоит его постройка.
+func _head_taken() -> Array:
+	var out: Array = []
+	for i in works:
+		out.append(KeeperHead.work_rect(works[i]))
+	return out
+
+
+## Куда строить новое (head_site, head_rect): первая площадка устава, для которой нашлось
+## место; все заняты — та, где стоит самая старая его постройка: её он перестроит на том же
+## месте. false — строить негде.
+func _head_pick_site() -> bool:
+	var k: Dictionary = rules()
+	var sites: Array = k.get("sites", [])
+	var taken: Array = _head_taken()
+	for i in sites.size():
+		if works.has(i):
+			continue
+		var rect: Rect2i = KeeperHead.site_place(k, i, cell, taken)["rect"]
+		if rect.size.x > 0:
+			head_site = i
+			head_rect = rect
+			return true
+	var oldest: int = -1
+	for i in works:
+		if oldest < 0 or int((works[i] as Dictionary).get("n", 0)) < int((works[oldest] as Dictionary).get("n", 0)):
+			oldest = int(i)
+	if oldest < 0:
+		return false
+	head_site = oldest
+	head_rect = KeeperHead.work_rect(works[oldest])
+	return head_rect.size.x > 0
+
+
+## Положить просьбу к голове: новый номер, названия прежних построек и — если прошлый рисунок
+## не подошёл — что в нём было не так.
+func _head_ask() -> void:
+	head_seq += 1
+	var k: Dictionary = rules()
+	var built: Array = []
+	if WorldPack.active():
+		var keeps: Array = k.get("keeps", [])
+		for s in WorldPack.data["structures"]:
+			if keeps.is_empty() or keeps.has(String(s["name"])):
+				built.append(String(s["name"]))
+	built.append_array(head_names)
+	head_wait = KeeperHead.write_ask(KeeperHead.ask(k, head_seq, built, head_error, head_have(head_site)))
+	if head_wait:
+		KeeperHead.journal({"event": "ask", "seq": head_seq, "site": head_site, "try": head_tries})
+
+
+## Ответ головы: тот ли номер и годится ли рисунок (KeeperHead.check). Годится — рисунок
+## встаёт в эталон на площадке, и дальше он строит его так же, как чинит: по блоку из
+## сундука. Не годится — просит заново, HEAD_RETRIES раз; потом отдыхает и просит уже новое.
+func _head_take(plan: Dictionary) -> void:
+	if plan.is_empty() or int(plan.get("seq", -1)) != head_seq:
+		return
+	var res: Dictionary = KeeperHead.check(plan, rules(), head_have(head_site))
+	var why: String = String(res["error"])
+	if why == "" and head_rect.size.x <= 0:
+		why = "площадке не нашлось места"
+	if why != "":
+		KeeperHead.journal({"event": "rejected", "seq": head_seq, "site": head_site, "why": why})
+		head_tries += 1
+		if head_tries > HEAD_RETRIES or head_rect.size.x <= 0:
+			head_wait = false
+			head_tries = 0
+			head_error = ""
+			head_rest = 0.0
+			return
+		head_error = why
+		_head_ask()
+		return
+	var fill: Array = (works[head_site] as Dictionary).get("fill", []) if works.has(head_site) \
+			else KeeperHead.site_fill(head_rect)
+	works[head_site] = {"rect": [head_rect.position.x, head_rect.position.y, head_rect.size.x, head_rect.size.y],
+			"fill": fill, "name": String(res["name"]), "rows": res["rows"], "legend": res["legend"], "n": head_n,
+			"busy": true}
+	head_n += 1
+	if String(res["name"]) != "":
+		head_names.append(String(res["name"]))
+		while head_names.size() > KeeperHead.BUILT_MAX:
+			head_names.pop_front()
+	head_wait = false
+	head_tries = 0
+	head_error = ""
+	head_rest = 0.0
+	_bp_ready = false
+	_scan_t = 0.5
+	KeeperHead.journal({"event": "accepted", "seq": head_seq, "site": head_site, "name": String(res["name"]),
+			"note": String(res["note"]), "by": KeeperHead.clean_text(plan.get("by", ""), 40), "blocks": int(res["blocks"])})
+	_say("idea")
+
+
+## Голова в сохранении ({} — писать нечего): свои постройки, номер просьбы и чего он ждёт.
+func _head_save() -> Dictionary:
+	if works.is_empty() and head_seq == 0 and head_names.is_empty():
+		return {}
+	var all: Dictionary = {}
+	for i in works:
+		all[str(i)] = (works[i] as Dictionary).duplicate(true)
+	var out: Dictionary = {"seq": head_seq, "n": head_n, "rest": int(head_rest), "names": head_names.duplicate(),
+			"works": all}
+	if head_wait:
+		out["wait"] = {"site": head_site, "rect": [head_rect.position.x, head_rect.position.y, head_rect.size.x,
+				head_rect.size.y], "tries": head_tries, "error": head_error}
+	return out
+
+
+## Голова из сохранения. Запись кривая или площадки в файле мира больше нет — постройка
+## остаётся в мире как есть, но он её больше не держит.
+func _head_load(v) -> void:
+	works.clear()
+	head_seq = 0
+	head_wait = false
+	head_site = -1
+	head_rect = Rect2i()
+	head_tries = 0
+	head_error = ""
+	head_n = 0
+	head_names.clear()
+	head_rest = 0.0
+	if not (v is Dictionary):
+		return
+	head_seq = maxi(0, int(v.get("seq", 0)))
+	head_n = maxi(0, int(v.get("n", 0)))
+	head_rest = maxf(0.0, float(v.get("rest", 0.0)))
+	var names = v.get("names", [])
+	if names is Array:
+		for nm in names:
+			if head_names.size() < KeeperHead.BUILT_MAX:
+				head_names.append(KeeperHead.clean_text(String(nm), KeeperHead.NAME_MAX))
+	var sites_n: int = (rules().get("sites", []) as Array).size()
+	var all = v.get("works", {})
+	if all is Dictionary:
+		for key in all:
+			var w = all[key]
+			var i: int = int(String(key)) if String(key).is_valid_int() else -1
+			if i < 0 or i >= sites_n or not (w is Dictionary):
+				continue
+			var rect: Rect2i = KeeperHead.work_rect(w)
+			var rows: Array = []
+			if w.get("rows", null) is Array:
+				for r in w["rows"]:
+					rows.append(String(r).substr(0, KeeperHead.SITE_MAX.x))
+			var legend: Dictionary = {}
+			if w.get("legend", null) is Dictionary:
+				for ch in w["legend"]:
+					legend[String(ch)] = String(w["legend"][ch])
+			if rect.size.x <= 0 or rows.is_empty() or rows.size() > rect.size.y:
+				continue
+			var fill: Array = []
+			if w.get("fill", null) is Array:
+				for e in w["fill"]:
+					if e is Array and e.size() == 2:
+						fill.append([int(e[0]), clampi(int(e[1]), 0, KeeperHead.FILL_DEPTH)])
+			works[i] = {"rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y], "fill": fill,
+					"name": KeeperHead.clean_text(String(w.get("name", "")), KeeperHead.NAME_MAX), "rows": rows,
+					"legend": legend, "n": maxi(0, int(w.get("n", 0))), "busy": bool(w.get("busy", false))}
+	var wait = v.get("wait", null)
+	if wait is Dictionary:
+		head_site = int(wait.get("site", -1))
+		head_rect = KeeperHead.work_rect(wait)
+		head_tries = clampi(int(wait.get("tries", 0)), 0, HEAD_RETRIES)
+		head_error = KeeperHead.clean_text(String(wait.get("error", "")), 200)
+		head_wait = head_site >= 0 and head_site < sites_n and head_rect.size.x > 0
+
+
 ## Вернулся: находки и лишнее — в сундук (не влезло — на землю у поста), сразу новая сверка.
 func _come_home() -> void:
 	var box: Chest = chest()
@@ -521,6 +971,7 @@ func _come_home() -> void:
 	_finds.clear()
 	_bag.clear()
 	_todo.clear()
+	job = Job.FIX
 	trip_cells = Vector2i.ZERO
 	carry_tile = IDs.T.AIR
 	progress = 0.0
@@ -528,24 +979,6 @@ func _come_home() -> void:
 	_scan_t = 0.4
 	if KeeperRules.faults(blueprint(), cell, 1).is_empty():
 		_say("done")
-
-
-## Подвоз: когда чинить нечем, в сундуке сами появляются недостающие блоки — supply в минуту.
-func _tick_supply(delta: float) -> void:
-	var per_min: float = float(rules().get("supply", 6.0))
-	if per_min <= 0.0 or _short_item == IDs.I.NONE:
-		_supply_acc = 0.0
-		return
-	_supply_acc += per_min / 60.0 * delta
-	if _supply_acc < 1.0:
-		return
-	var box: Chest = chest()
-	if box == null:
-		return
-	var n: int = int(_supply_acc)
-	_supply_acc -= float(n)
-	if Inventory.stack_into(box.slots, _short_item, n) != n:
-		box.queue_redraw()
 
 
 ## Здоровается с героем, которого видит. С тем, с кем ещё не здоровался (или давно), — по имени:
@@ -716,7 +1149,8 @@ func _show_phrase() -> void:
 		var lines: Array = KeeperRules.phrases(rules(), case)
 		if lines.is_empty():
 			return
-		say_text = KeeperRules.fill(String(lines[posmod(say_i, lines.size())]), say_nick, thing_name())
+		say_text = KeeperRules.fill(String(lines[posmod(say_i, lines.size())]), say_nick,
+				"" if case == "idea" else thing_name())
 	say_t = SAY_TIME
 	_say_lines = SpeechBubble.wrap(say_text, SAY_COLS)
 	queue_redraw()
@@ -835,7 +1269,8 @@ func _chat_ok(case: String) -> bool:
 ## Только что сказанное — строкой в чат (NetChat): себе и тем, кто рядом. Чат в этой игре
 ## выключен — строки нет, и перерывы не тратятся.
 func _chat_line(case: String) -> void:
-	if not NetChat.resident_say(keeper_name(), say_text, keeper_world_pos(), say_case, say_i, say_to, lib_n):
+	if not NetChat.resident_say(keeper_name(), say_text, keeper_world_pos(), say_case, say_i, say_to,
+			0 if case == "idea" else lib_n):
 		return
 	_chat_until = _clock + CHAT_GAP
 	if CHAT_CASE_GAP.has(case):
@@ -866,11 +1301,17 @@ func status_line() -> String:
 	var nm: String = keeper_name()
 	match state:
 		St.GO, St.FIX:
+			if job == Job.DIG:
+				return "%s добывает блоки сам: копает в своей шахте. Выкопано блоков: %d" % [nm, dug]
+			if job == Job.CHOP:
+				return "%s добывает блоки сам: рубит дерево. Срублено деревьев: %d" % [nm, chopped]
+			if head_busy():
+				return "%s строит кое-что новое. Поставлено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
 			return "%s чинит постройки. Починено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
 		St.BACK:
 			return "%s несёт находки в сундук. Починено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
 		St.WAIT:
-			return "%s ждёт подвоза: в сундуке нет нужных блоков. Положи — починит быстрее" % nm
+			return "%s ждёт: нужных блоков в сундуке нет, а добыть их негде. Положи в сундук — починит" % nm
 	return "%s следит за порядком. Починено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
 
 
@@ -998,10 +1439,17 @@ func save_state() -> Dictionary:
 	d["trips"] = trips
 	if fed != 0:
 		d["fed"] = fed
+	if dug != 0 or chopped != 0:
+		d["got"] = [dug, chopped]
+	if kit_n != 0:
+		d["kit"] = kit_n
 	if patch_no != 0 or patch_done != 0:
 		d["patch"] = [patch_no, patch_done, patch_day]
 	if lib_n != 0 or lib_day != 0:
 		d["lib"] = [lib_n, lib_day, 1 if lib_busy else 0]
+	var head: Dictionary = _head_save()
+	if not head.is_empty():
+		d["head"] = head
 	if not area_shots.is_empty():
 		var shots: Array = []
 		for s in area_shots:
@@ -1025,6 +1473,11 @@ func load_state(d: Dictionary) -> void:
 	tidied = maxi(0, int(d.get("tidied", 0)))
 	trips = maxi(0, int(d.get("trips", 0)))
 	fed = maxi(0, int(d.get("fed", 0)))
+	var got = d.get("got", [])
+	dug = maxi(0, int(got[0])) if got is Array and got.size() == 2 else 0
+	chopped = maxi(0, int(got[1])) if got is Array and got.size() == 2 else 0
+	kit_n = maxi(0, int(d.get("kit", 0)))
+	job = Job.FIX
 	var patch = d.get("patch", [])
 	var has_patch: bool = patch is Array and patch.size() == 3
 	patch_no = maxi(0, int(patch[0])) if has_patch else 0
@@ -1036,6 +1489,7 @@ func load_state(d: Dictionary) -> void:
 	lib_n = maxi(0, int(lib[0])) if has_lib else 0
 	lib_day = maxi(0, int(lib[1])) if has_lib else 0
 	lib_busy = int(lib[2]) != 0 if has_lib else false
+	_head_load(d.get("head", null))
 	area_shots.clear()
 	var shots = d.get("areas", [])
 	if shots is Array:
@@ -1060,7 +1514,8 @@ func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
 	b.resize(o + NET_TAIL)
-	b[o] = state & 7
+	# Младшие три бита — состояние, следующие два — чем занята ходка (Job).
+	b[o] = (state & 7) | ((job & 3) << 3)
 	b.encode_s16(o + 1, clampi(trip_cells.x, -32000, 32000))
 	b.encode_s16(o + 3, clampi(trip_cells.y, -32000, 32000))
 	b[o + 5] = carry_tile & 0xFF
@@ -1079,6 +1534,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	if o < 0 or b.size() < o + NET_TAIL:
 		return -1
 	state = clampi(int(b[o]) & 7, St.HOME, St.WAIT)
+	job = clampi((int(b[o]) >> 3) & 3, Job.FIX, Job.CHOP)
 	var to: Vector2i = Vector2i(b.decode_s16(o + 1), b.decode_s16(o + 3))
 	if to != trip_cells:
 		trip_cells = to

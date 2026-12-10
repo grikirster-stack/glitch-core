@@ -58,8 +58,7 @@ func run() -> void:
 	await _fix_one()
 	await _tidy()
 	await _batch()
-	await _supply()
-	await _helping_hand()
+	await _gather()
 	await _not_on_head()
 	await _not_mine()
 	await _talk()
@@ -80,12 +79,33 @@ func _charter(src: String) -> void:
 	var k: Dictionary = (r["pack"] as Dictionary).get("keeper", {})
 	ok("файл мира с уставом разобран без ошибок и предупреждений", bool(r["ok"]) and (r["errors"] as Array).is_empty()
 			and (r["warnings"] as Array).is_empty(), "%s %s" % [str(r["errors"]), str(r["warnings"])])
-	ok("устав: имя, вид, постройки, темп, сумка, подвоз, запас и фразы на пять случаев",
+	ok("устав: имя, вид, постройки, темп, сумка, стартовый запас и фразы на пять случаев; подвоза нет",
 			String(k.get("name", "")) == "Попрыгун" and k.get("look") == [7, 5, 1, 0]
 			and k.get("keeps") == ["Беседка", "Батут"] and is_equal_approx(float(k.get("pace", 0.0)), 2.0)
-			and int(k.get("carry", 0)) == 8 and is_equal_approx(float(k.get("supply", 0.0)), 12.0)
+			and int(k.get("carry", 0)) == 8 and not k.has("supply") and int(k.get("kit", -1)) == 0
 			and (k.get("stock", []) as Array).size() == 4 and (k.get("phrases", {}) as Dictionary).size() == 5, str(k.keys()))
 	var j: Dictionary = JSON.parse_string(src)
+	# Бесплатного подвоза нет: ключ supply из старого файла — предупреждение. Запас — конечный:
+	# в нём можно назвать и блок без своего предмета, если он падает с тайла (железный блок).
+	var old_file: Dictionary = j.duplicate(true)
+	old_file["keeper"]["supply"] = 12
+	var iron: Dictionary = j.duplicate(true)
+	iron["keeper"]["stock"] = [["IRON_BLOCK", 30], ["LOG", 4]]
+	iron["keeper"]["kit"] = 2
+	var junk: Dictionary = j.duplicate(true)
+	junk["keeper"]["stock"] = [["ВОЗДУХ", 5]]
+	var w_old: Array = WorldPack.parse(JSON.stringify(old_file))["warnings"]
+	var r_iron: Dictionary = WorldPack.parse(JSON.stringify(iron))
+	var e_junk: Array = WorldPack.parse(JSON.stringify(junk))["errors"]
+	ok("запас конечный: supply из старого файла — предупреждение; в запасе годится железный блок; номер запаса kit; чужой предмет — ошибка",
+			w_old.size() == 1 and String(w_old[0]).contains("supply") and bool(r_iron["ok"])
+			and r_iron["pack"]["keeper"]["stock"] == [[IDs.I.IRON_BLOCK, 30], [IDs.I.LOG, 4]] and int(r_iron["pack"]["keeper"]["kit"]) == 2
+			and e_junk.size() == 1 and String(e_junk[0]).contains("«ВОЗДУХ»"), "%s | %s | %s" % [str(w_old), str(r_iron["errors"]), str(e_junk)])
+	ok("чего стоит блок: земля — глина, железный блок и песчаник — то, что с них падает; даром — только то, с чего не падает ничего",
+			KeeperRules.cost_item(IDs.T.GRASS) == IDs.I.CLAY and KeeperRules.cost_item(IDs.T.DIRT) == IDs.I.CLAY
+			and KeeperRules.cost_item(IDs.T.IRON_BLOCK) == IDs.I.IRON_BLOCK and KeeperRules.cost_item(IDs.T.SANDSTONE) == IDs.I.STONE
+			and KeeperRules.cost_item(IDs.T.LOG) == IDs.I.LOG and KeeperRules.cost_item(IDs.T.STEEL) == IDs.I.NONE
+			and KeeperRules.cost_item(IDs.T.AIR) == IDs.I.NONE)
 	var no_name: Dictionary = j.duplicate(true)
 	(no_name["keeper"] as Dictionary).erase("name")
 	var foreign: Dictionary = j.duplicate(true)
@@ -212,35 +232,71 @@ func _empty(id: int) -> void:
 			s.take(s.count)
 
 
-func _supply() -> void:
-	var c: Vector2i = _rect(1).position + Vector2i(4, 1)
-	_empty(IDs.I.RUBBER)
-	World.set_tile(c.x, c.y, IDs.T.AIR)
-	var waits: bool = await wait_until(func() -> bool: return _post.state == KeeperPost.St.WAIT, 6.0)
-	ok("резины в сундуке нет: хранитель ждёт и говорит об этом, с места не уходит", waits
-			and KeeperRules.phrases(WorldPack.keeper(), "wait").has(_post.say_text) and World.get_tile_v(c) == IDs.T.AIR
-			and _post.keeper_world_pos().distance_to(_post.global_position) < 24.0 and _post.status_line().contains("ждёт подвоза"),
-			"«%s»" % _post.say_text)
-	var fixed: bool = await wait_until(func() -> bool: return World.get_tile_v(c) == IDs.T.RUBBER, 40.0)
-	var home: bool = await wait_until(_calm, WAIT)
-	ok("подвоз привёз резину — батут снова целый", fixed and home)
-
-
-func _helping_hand() -> void:
+func _gather() -> void:
+	# Резину не накопать и не срубить: из воздуха она не берётся — он ждёт, пока принесут.
 	var c: Vector2i = _rect(1).position + Vector2i(2, 1)
 	_empty(IDs.I.RUBBER)
-	# Подвоз в этом случае выключаем: чинит только то, что принёс игрок.
-	(WorldPack.data["keeper"] as Dictionary)["supply"] = 0.0
 	World.set_tile(c.x, c.y, IDs.T.AIR)
 	var waits: bool = await wait_until(func() -> bool: return _post.state == KeeperPost.St.WAIT, 6.0)
-	await wait(4.0)
+	ok("резины в сундуке нет, а самому её не добыть: хранитель ждёт и говорит об этом, с места не уходит", waits
+			and KeeperRules.phrases(WorldPack.keeper(), "wait").has(_post.say_text) and World.get_tile_v(c) == IDs.T.AIR
+			and _post.keeper_world_pos().distance_to(_post.global_position) < 24.0 and _post.status_line().contains("добыть их негде"),
+			"«%s»" % _post.say_text)
+	await wait(6.0)
 	var still: bool = World.get_tile_v(c) == IDs.T.AIR and _chest_count(IDs.I.RUBBER) == 0
 	_post.chest().receive_item(IDs.I.RUBBER, 3)
 	var fixed: bool = await wait_until(func() -> bool: return World.get_tile_v(c) == IDs.T.RUBBER, WAIT)
 	var home: bool = await wait_until(_calm, WAIT)
-	(WorldPack.data["keeper"] as Dictionary)["supply"] = 12.0
-	ok("без подвоза ждёт сколько угодно; игрок положил резину в его сундук — починил", waits and still and fixed and home
+	ok("бесплатного подвоза нет: ждёт сколько угодно; игрок положил резину в его сундук — починил", still and fixed and home
 			and _chest_count(IDs.I.RUBBER) == 2, "резины осталось %d" % _chest_count(IDs.I.RUBBER))
+	# Камень он добывает сам, как игрок: копает в своей шахте под постом.
+	var s: Vector2i = _rect(0).position + Vector2i(4, 5)
+	_empty(IDs.I.STONE)
+	var mine: Rect2i = KeeperRules.mine_rect(_post.cell)
+	var rock0: int = KeeperRules.mine_count(_post.cell, IDs.I.STONE, _post.blueprint())
+	var dug0: int = _post.dug
+	World.set_tile(s.x, s.y, IDs.T.AIR)
+	var went: bool = await wait_until(func() -> bool: return _post.job == KeeperPost.Job.DIG and _post.state != KeeperPost.St.HOME, 6.0)
+	var said: String = _post.say_text
+	var at: Vector2i = _post.cell + _post.trip_cells
+	ok("камня в сундуке нет — идёт копать сам: говорит об этом, цель — порода в его шахте под постом", went and rock0 > 0
+			and KeeperRules.phrases(WorldPack.keeper(), "dig").has(said) and mine.has_point(at) and mine.position.y == _post.cell.y + 2
+			and _post.status_line().contains("копает в своей шахте"), "«%s», клетка %s, шахта %s, камня в ней %d" % [said, str(at), str(mine), rock0])
+	fixed = await wait_until(func() -> bool: return World.get_tile_v(s) == IDs.T.STONE, 60.0)
+	home = await wait_until(_calm, WAIT)
+	ok("накопал камня и починил пол беседки: в шахте камня стало меньше ровно на выкопанное, пол под постом цел, в сундуке лишнего нет",
+			fixed and home and _post.dug == dug0 + 1 and KeeperRules.mine_count(_post.cell, IDs.I.STONE, _post.blueprint()) == rock0 - 1
+			and World.get_tile_v(at) == IDs.T.AIR and DB.tile_solid(World.get_tile(_post.cell.x, _post.cell.y + 1))
+			and _chest_count(IDs.I.STONE) == 0 and _post.job == KeeperPost.Job.FIX,
+			"выкопано %d, камня в шахте %d" % [_post.dug - dug0, KeeperRules.mine_count(_post.cell, IDs.I.STONE, _post.blueprint())])
+	# Брёвна — с дерева: срубит ближнее взрослое (оно вырастет снова) и принесёт, что с него упало.
+	var l: Vector2i = _rect(0).position + Vector2i(0, 3)
+	_empty(IDs.I.LOG)
+	World.add_planted("apple", _post.cell.x - 2, _post.cell.y + 1, -1.0)
+	var grown0: int = _grown_trees()
+	var chopped0: int = _post.chopped
+	World.set_tile(l.x, l.y, IDs.T.AIR)
+	went = await wait_until(func() -> bool: return _post.job == KeeperPost.Job.CHOP, 6.0)
+	var chop_line: String = _post.status_line()
+	fixed = await wait_until(func() -> bool: return World.get_tile_v(l) == IDs.T.LOG, 90.0)
+	home = await wait_until(_calm, WAIT)
+	ok("брёвен в сундуке нет — срубил дерево: взрослых деревьев стало на одно меньше, бревно на месте, остальные брёвна — в сундуке",
+			went and chop_line.contains("рубит дерево") and fixed and home and _post.chopped == chopped0 + 1
+			and _grown_trees() == grown0 - 1 and _chest_count(IDs.I.LOG) >= 1,
+			"срублено %d, взрослых деревьев %d → %d, брёвен в сундуке %d" % [_post.chopped - chopped0, grown0, _grown_trees(), _chest_count(IDs.I.LOG)])
+	# Дальше сценарию снова нужен полный сундук: как в начале.
+	for e in [[IDs.I.LOG, 16], [IDs.I.STONE, 24], [IDs.I.RUBBER, 16]]:
+		_empty(int(e[0]))
+		_post.chest().receive_item(int(e[0]), int(e[1]))
+
+
+## Сколько в мире взрослых деревьев, которые рубят.
+func _grown_trees() -> int:
+	var n: int = 0
+	for i in World.plants.size():
+		if is_instance_valid(World.plants[i]) and Game.plant_fellable(i) and bool(World.plants[i].call("grown")):
+			n += 1
+	return n
 
 
 # ------------------------------------------------------------------ ИГРОК РЯДОМ
@@ -612,7 +668,6 @@ func _areas(src: String) -> void:
 	var rect: Rect2i = Rect2i(post_cell.x - 7, post_cell.y, 4, 2)
 	var j: Dictionary = JSON.parse_string(src)
 	j["keeper"]["areas"] = [{"name": "Лужайка", "rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y]}]
-	j["keeper"]["supply"] = 0
 	var r: Dictionary = WorldPack.parse(JSON.stringify(j))
 	ok("устав с областью разобран", bool(r["ok"]) and (r["warnings"] as Array).is_empty()
 			and ((r["pack"]["keeper"]["areas"]) as Array).size() == 1, "%s %s" % [str(r["errors"]), str(r["warnings"])])
@@ -633,16 +688,18 @@ func _areas(src: String) -> void:
 	ok("область в эталоне: хранитель запомнил её такой, какой застал", bp.has(air_c) and int(bp[air_c]) == IDs.T.AIR
 			and bp.has(soil_c) and KeeperRules.SOIL.has(int(bp[soil_c])) and _post.area_shots.size() == 1
 			and (_post.area_shots[0] as PackedByteArray).size() == rect.get_area(), "клеток в эталоне %d" % bp.size())
-	# Игрок выкопал землю и поставил камень на лужайке: землю хранитель подсыплет без запаса,
-	# камень унесёт.
+	# Игрок выкопал землю и поставил камень на лужайке: глины в сундуке нет — хранитель
+	# накопает её в своей шахте и подсыплет землю; камень унесёт.
 	var stone0: int = _chest_count(IDs.I.STONE)
+	var dug0: int = _post.dug
 	World.set_tile(soil_c.x, soil_c.y, IDs.T.AIR)
 	World.set_tile(air_c.x, air_c.y, IDs.T.STONE)
 	var back: bool = await wait_until(func() -> bool:
-		return KeeperRules.SOIL.has(World.get_tile_v(soil_c)) and World.get_tile_v(air_c) == IDs.T.AIR, WAIT)
+		return KeeperRules.SOIL.has(World.get_tile_v(soil_c)) and World.get_tile_v(air_c) == IDs.T.AIR, 60.0)
 	var home: bool = await wait_until(_calm, WAIT)
-	ok("выкопанную землю подсыпал даром, чужой камень унёс в сундук", back and home
-			and _chest_count(IDs.I.STONE) == stone0 + 1, "камней %d → %d" % [stone0, _chest_count(IDs.I.STONE)])
+	ok("выкопанную землю подсыпал глиной, которую накопал сам; чужой камень унёс в сундук", back and home
+			and _chest_count(IDs.I.STONE) == stone0 + 1 and _post.dug == dug0 + 1 and _chest_count(IDs.I.CLAY) == 0,
+			"камней %d → %d, выкопано %d" % [stone0, _chest_count(IDs.I.STONE), _post.dug - dug0])
 	# Трава на земле выросла или вытоптана — для хранителя это одно и то же.
 	var trips0: int = _post.trips
 	World.set_tile(soil_c.x, soil_c.y, IDs.T.DIRT if World.get_tile_v(soil_c) == IDs.T.GRASS else IDs.T.GRASS)

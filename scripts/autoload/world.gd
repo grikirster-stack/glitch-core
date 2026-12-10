@@ -1926,8 +1926,10 @@ func _place_keeper() -> void:
 	if MachineBase.place_machine("Chest", box):
 		var chest: Chest = machines[box]
 		chest.permanent = true
+		# Стартовый запас — один раз: дальше блоки он добывает сам (KeeperPost._gather).
 		for e in k.get("stock", []):
 			Inventory.stack_into(chest.slots, int(e[0]), int(e[1]))
+		(machines[post] as KeeperPost).kit_n = int(k.get("kit", 0))
 
 
 ## Мир пришёл из сохранения, в котором хранителя ещё не было (устав дописали в файл мира

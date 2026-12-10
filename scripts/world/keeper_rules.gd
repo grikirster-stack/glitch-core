@@ -22,13 +22,23 @@ const DEFAULT_PHRASES: Dictionary = {
 	"fix": ["Опять разобрали. Чиню.", "Сейчас верну, как было."],
 	"tidy": ["А это тут откуда? Уберу в сундук.", "Лишнее сложу в свой сундук — заберёшь, если твоё."],
 	"done": ["Вот, как новое.", "Порядок."],
-	"wait": ["Блоки кончились — жду подвоза.", "Положишь блоков в мой сундук — починю быстрее."],
+	"wait": ["Блоков не хватает, а таких мне самому не добыть.", "Положишь блоков в мой сундук — починю."],
 	"patch": ["Смотри, {nick}, какую нашивку я вышил!", "Нашивка готова! Свою можно вышить в ателье — оно в главном меню."],
 	"new": ["Придумал новую штуку: «{thing}». Сейчас соберу!", "{nick}, смотри — строю «{thing}»."],
 	"fuel": ["Подкину уголька в огоньки: ночью без угля они гаснут.", "Огоньку нужен уголь — несу."],
+	"idea": ["Придумал кое-что новое. Сейчас соберу!", "{nick}, смотри, что я придумал! Строю."],
+	"dig": ["Блоки кончились. Схожу добуду сам.", "Нужны блоки — пойду копать."],
 }
 ## Тайлы «земли»: друг друга заменяют без починки.
 const SOIL: Array = [IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS]
+
+## Шахта соседа — откуда он сам берёт камень, глину, уголь и руду: порода под его постом. Столько колонок (пост — посередине), под потолком в MINE_ROOF клеток (пол под
+## постом остаётся целым), на столько рядов вглубь. Порода кончилась — добывать нечего.
+const MINE_W: int = 7
+const MINE_ROOF: int = 1
+const MINE_DEPTH: int = 40
+## За деревом он ходит не дальше стольких клеток от поста.
+const TREE_REACH: int = 60
 
 ## Предмет, которым ставят тайл: тайл → id предмета. Считается один раз.
 static var _item_of: Dictionary = {}
@@ -109,6 +119,105 @@ static func item_for(tile: int) -> int:
 				if not _item_of.has(t) and not SOIL.has(t):
 					_item_of[t] = id
 	return int(_item_of.get(tile, IDs.I.NONE))
+
+
+## Чего стоит ему поставить тайл: предмет-блок из сундука. У блока без своего предмета
+## (железный блок, песчаник) и у земли — то, что с такого блока падает, когда его ломают:
+## ломать его постройку ради вещей незачем — из воздуха он ничего не берёт. Даром ставится
+## только то, с чего ничего не падает (IDs.I.NONE).
+static func cost_item(tile: int) -> int:
+	if tile == IDs.T.AIR:
+		return IDs.I.NONE
+	var item: int = item_for(tile)
+	return item if item != IDs.I.NONE else DB.tile_drop(tile)
+
+
+# ------------------------------------------------------------------ ДОБЫЧА: ШАХТА И ДЕРЕВЬЯ
+
+## Клетки шахты соседа с постом в клетке post (пустой прямоугольник — копать негде).
+static func mine_rect(post: Vector2i) -> Rect2i:
+	var top: int = post.y + 1 + MINE_ROOF
+	var rows: int = mini(MINE_DEPTH, World.H - 4 - top)
+	if rows <= 0:
+		return Rect2i()
+	return Rect2i(post.x - MINE_W / 2, top, MINE_W, rows).intersection(Rect2i(3, 0, World.W - 6, World.H))
+
+
+## Можно ли ему выкопать клетку c: порода или руда, с которой что-то падает; не его эталон
+## (bp), не чья-то постройка (блоки, которых в природе нет, и машины) и не у воды или лавы.
+static func minable(c: Vector2i, bp: Dictionary) -> bool:
+	var t: int = World.get_tile_v(c)
+	if not DB.tile_solid(t) or DB.tile_drop(t) == IDs.I.NONE:
+		return false
+	if bp.has(c) or World.machines.has(c) or KeeperHead.MADE.has(t):
+		return false
+	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if DB.is_liquid(World.get_tile_v(c + d)):
+			return false
+	return true
+
+
+## Ближняя к потолку клетка шахты, из которой выйдет предмет item ((−1, −1) — такой нет).
+static func mine_cell(post: Vector2i, item: int, bp: Dictionary) -> Vector2i:
+	var rect: Rect2i = mine_rect(post)
+	for y in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var c: Vector2i = Vector2i(x, y)
+			if DB.tile_drop(World.get_tile_v(c)) == item and minable(c, bp):
+				return c
+	return Vector2i(-1, -1)
+
+
+## Сколько предмета item ещё лежит в его шахте (не больше limit — дальше не считаем).
+static func mine_count(post: Vector2i, item: int, bp: Dictionary, limit: int = 999) -> int:
+	var n: int = 0
+	var rect: Rect2i = mine_rect(post)
+	for y in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var c: Vector2i = Vector2i(x, y)
+			if DB.tile_drop(World.get_tile_v(c)) == item and minable(c, bp):
+				n += 1
+				if n >= limit:
+					return n
+	return n
+
+
+## Что даёт срубленное растение i кроме семечек и плодов: предмет → сколько (брёвна, шляпки).
+static func tree_gives(i: int) -> Dictionary:
+	var out: Dictionary = {}
+	if i < 0 or i >= World.plants.size() or not is_instance_valid(World.plants[i]):
+		return out
+	var info: Dictionary = Plant.KINDS.get(String(World.plants[i].kind), {})
+	if int(info.get("logs", 0)) > 0:
+		out[int(info.get("log_item", IDs.I.LOG))] = int(info["logs"])
+	for ex in info.get("extra", []):
+		out[int(ex[0])] = int(out.get(int(ex[0]), 0)) + int(ex[1])
+	return out
+
+
+## Ближнее к посту взрослое дерево, с которого выйдет предмет item (−1 — такого нет): не дальше
+## TREE_REACH клеток, не в лагере и не в деревне — там деревья не его. Срубленное вырастет снова.
+static func tree_for(post: Vector2i, item: int) -> int:
+	var best: int = -1
+	var best_d: int = TREE_REACH + 1
+	var zones: Array = World._pack_keepout()
+	for i in World.plants.size():
+		var p = World.plants[i]
+		if not is_instance_valid(p) or not Game.plant_fellable(i) or not bool(p.call("grown")):
+			continue
+		if not tree_gives(i).has(item):
+			continue
+		var c: Vector2i = World.world_to_cell((p as Node2D).global_position)
+		var off: bool = false
+		for z in zones:
+			if c.x >= int(z.x) and c.x < int(z.y):
+				off = true
+		var d: int = absi(c.x - post.x)
+		if off or d >= best_d or absi(c.y - post.y) > TREE_REACH:
+			continue
+		best = i
+		best_d = d
+	return best
 
 
 ## Эталон построек файла мира, которые держит хранитель: клетка → тайл (число) или машина
@@ -280,7 +389,8 @@ static func faults(blueprint: Dictionary, from: Vector2i, max_n: int) -> Array:
 
 
 ## Что нужно, чтобы починить поломку: {"item": предмет из сундука или NONE, "find": предмет
-## снятого чужого блока или NONE}. Природный тайл ставится без запаса.
+## снятого чужого блока или NONE}. Даром ставится только блок, с которого ничего не падает
+## (cost_item): всё остальное он берёт из сундука, а кончилось — добывает сам.
 static func needs(fault: Dictionary) -> Dictionary:
 	var want: int = int(fault["want"])
 	var have: int = int(fault["have"])
@@ -289,7 +399,7 @@ static func needs(fault: Dictionary) -> Dictionary:
 		find = DB.tile_drop(have)
 		if find == IDs.I.NONE:
 			find = item_for(have)
-	var item: int = item_for(want) if want != IDs.T.AIR else IDs.I.NONE
+	var item: int = cost_item(want)
 	if fault.has("mach"):
 		match String(fault.get("fix", "")):
 			"put":

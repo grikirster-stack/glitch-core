@@ -38,7 +38,8 @@
 | Миры | четыре службы из таблицы выше; каждая запускает сборку по ссылке `~/.local/opt/glitch-core/current` с файлом своего мира |
 | Туннели Playit | четыре туннеля UDP, по одному порту на мир: наружный адрес из таблицы → `127.0.0.1:<порт мира>` |
 | Обновление | [`tools/server/autoupdate.py`](../tools/server/autoupdate.py) (`~/.local/lib/glitch-core/autoupdate.py`), список миров — `~/.config/glitch-core/autoupdate.toml`: все миры обновляются разом |
-| Общая папка созвездия | `~/.local/share/glitch-links`: карточки миров и рейсы |
+| Общая папка созвездия | `~/.local/share/glitch-links`: карточки миров, рейсы и просьбы соседей к голове (`keepers/`) |
+| Голова соседей | [`tools/server/keeper_head.py`](../tools/server/keeper_head.py) (`~/.local/lib/glitch-core/keeper_head.py`), служба `glitch-keeper.service`; ключ MiniMax — `~/.config/glitch-core/keeper.env`. Подробно — [«Голова соседей»](#голова-соседей) |
 | Настройки набора | `~/.config/glitch-core/constellation.toml`; сам набор — `~/.local/lib/glitch-core/kit/` |
 | Мест | 40 в каждом мире |
 
@@ -83,7 +84,7 @@ TAG=$(basename "$(readlink -f ~/.local/opt/glitch-core/current)")
 RAW=https://raw.githubusercontent.com/grikirster-stack/glitch-core/$TAG/tools/server
 mkdir -p ~/.local/lib/glitch-core/kit ~/.config/glitch-core
 cd ~/.local/lib/glitch-core/kit
-for f in constellation.py autoupdate.py glitch-autoupdate.service glitch-autoupdate.timer; do
+for f in constellation.py autoupdate.py keeper_head.py glitch-autoupdate.service glitch-autoupdate.timer; do
     fetch "$RAW/$f" "$f"
 done
 # Настройки — один раз: дальше в них живут адреса туннелей.
@@ -247,21 +248,67 @@ systemctl --user start glitch-core.service glitch-resort.service glitch-autoupda
 вернуть сохранение из резервной копии автообновления
 (`~/.local/opt/glitch-core/backups/<время>-upgrade-<версия>/`).
 
-## Ключ MiniMax для К3г
+## Голова соседей
 
-На ONELAN ключ уже установлен у пользователя `mur` в
-`~/.config/glitch-core/keeper.env` с правами `0600`. Его читает будущая служба
-хранителей. Для неё предусмотрите в секции `[Service]` пользовательского systemd:
+Служба, которая придумывает соседям новые постройки (этап К3г,
+[ADR-009, § 20](adr/0009-living-universe.md#20-что-получилось-на-этапе-к3г-голова)). Одна на все
+миры сервера; с мирами говорит только через общую папку созвездия. Миры при её установке и
+перезапуске не трогаются.
 
-```ini
-EnvironmentFile=-%h/.config/glitch-core/keeper.env
+**Что нужно.** Во всех мирах — сборка игры с этапом К3г (v0.63.0 или новее): её приносит
+автообновление. В наборе — `keeper_head.py` и `constellation.py` той же версии (шаг 2).
+
+**Поставить.** Те же `plan` и `apply`:
+
+```sh
+cd ~/.local/lib/glitch-core/kit
+python3 constellation.py plan     # строки «голова»: скрипт, служба, запуск
+python3 constellation.py apply
 ```
 
-Служба берёт `MINIMAX_API_KEY` из окружения и использует
-`https://api.minimax.io/v1`, модель `MiniMax-M3.1-Flash` и `reasoning_effort=low`.
-Значение ключа остаётся в закрытом файле. Если ключа нет или API недоступен,
-хранитель продолжает работу по меню и шаблонам из [ADR-009](adr/0009-living-universe.md#5-хранитель).
-Ключ подготовлен, подключение службы относится к этапу К3г.
+`apply` кладёт скрипт в `~/.local/lib/glitch-core/keeper_head.py`, пишет службу
+`glitch-keeper.service` и запускает её.
+
+**Ключ и настройки.** На ONELAN ключ уже установлен у пользователя `mur` в
+`~/.config/glitch-core/keeper.env` с правами `0600`. Служба читает файл строкой
+`EnvironmentFile=-%h/.config/glitch-core/keeper.env`. В том же файле — настройки головы:
+
+| Строка | Что это | Нет строки |
+|---|---|---|
+| `MINIMAX_API_KEY=…` | ключ MiniMax | модель не зовётся: постройки жребием из заготовок |
+| `KEEPER_MODEL=MiniMax-M3` | модель | `MiniMax-M3` |
+| `KEEPER_PER_DAY=60` | обращений к модели в сутки на мир, вместе с повторами | 60 |
+| `KEEPER_PER_HOUR=8` | обращений к модели в час на мир | 8 |
+| `KEEPER_EFFORT=medium` | глубина размышления для `MiniMax-M4` и `MiniMax-M3.1-Flash`; `MiniMax-M3` думает сам, ему строка не нужна | не передаётся |
+
+После правки файла — `systemctl --user restart glitch-keeper.service`. Значение ключа остаётся в
+закрытом файле: в журналах, в папке созвездия и в репозитории его нет.
+
+**Посмотреть.**
+
+```sh
+python3 constellation.py status                                   # служба, ключ, счётчики по мирам
+journalctl --user -u glitch-keeper.service -n 20                  # строка на каждую просьбу
+tail -n 3 ~/.local/share/glitch-links/keepers/rubber_forest/journal.jsonl
+tail -n 5 ~/.local/share/glitch-links/keepers/rubber_forest/log.jsonl
+```
+
+| Файл в `~/.local/share/glitch-links/keepers/<мир>/` | Кто пишет | Что в нём |
+|---|---|---|
+| `ask.json` | мир | просьба: характер соседа, размер площадки, блоки, пример, названия прежних построек |
+| `plan.json` | служба | ответ: рисунок постройки, название, строка дневника |
+| `journal.jsonl` | служба | каждое обращение к модели: токены, секунды, рисунок, название, строка дневника; жребий — почему без модели |
+| `head_state.json` | служба | счётчики суток и часа, номер последнего ответа |
+| `log.jsonl` | мир | попросил, рисунок не подошёл (почему), принял, построил |
+
+Название постройки и строка дневника в игру не идут — они только в этих файлах. Читайте их: так
+видно, что модель придумывает для детей.
+
+**Выключить.** `systemctl --user disable --now glitch-keeper.service` — соседи живут, как до К3г:
+чинят и собирают библиотеку, своего не строят. Оставить постройки, но без модели — убрать строку
+`MINIMAX_API_KEY` из `keeper.env` и перезапустить службу.
+
+**Обновить.** Скрипт головы приходит не с автообновлением игры, а с набором: шаг 2 и `apply`.
 
 ## Дальше
 
