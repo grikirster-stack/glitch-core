@@ -28,7 +28,9 @@ class_name MenuTest
 ##         --script res://tools/menu_test.gd -- --menu-shot=res://docs/img/menu.png \
 ##         --sheets=res://docs/img/
 ## (--sheets= — папка для player_facing.png и avatar_variants.png; --menu-screen=workshop —
-## снять не главный экран, а названный: free, workshop, settings…).
+## снять не главный экран, а названный: free, workshop, settings…). «Наши миры» с живыми
+## серверами — --menu-screen=worlds --menu-build=0.62.0: меню называет себя этой версией,
+## иначе у сборки из исходников на карточках «версии разные: у мира 0.62.0, у тебя dev».
 ##
 ## Режим --script: глобальные имена автозагрузок и player.gd (он ссылается на
 ## World) на этапе компиляции недоступны — их берём через load()/get_node().
@@ -281,8 +283,9 @@ class Runner extends Node:
 				and menu.worlds_button.get_index() < menu.net_buttons[0].get_index() and page_h <= 700.0, "%.0f px" % page_h)
 		menu.show_screen("worlds")
 		var cards: Array = menu.world_cards
-		_ok("«Наши миры»: по карточке на мир из списка игры; пока ответа нет — «спрашиваю…»",
-				cards.size() == list.size() and cards.size() >= 1 and cards[0].world["title"] == list[0]["title"]
+		_ok("«Наши миры»: по карточке на мир из списка игры — все четыре на экране без прокрутки; пока ответа нет — «спрашиваю…»",
+				cards.size() == list.size() and cards.size() == 4 and cards.size() <= menu.WORLDS_ON_SCREEN
+				and cards[0].world["title"] == list[0]["title"] and cards[3].world["title"] == "Заводной двор"
 				and cards[0].status_text() == "спрашиваю…" and cards[0].is_visible_in_tree()
 				and (menu.screens["worlds"] as Control).get_combined_minimum_size().y <= 700.0)
 		for i in cards.size():
@@ -314,16 +317,16 @@ class Runner extends Node:
 		var n0: int = menu.world_cards.size()
 		var told: Dictionary = live.duplicate()
 		told["links_known"] = true
-		told["links"] = [{"id": "kosmosklon", "title": "Космосклон", "biome": "snow", "addr": "127.0.0.1:9"},
-				{"id": "clockwork_yard", "title": "Заводной двор", "biome": "mountains", "addr": "127.0.0.1:10"}]
+		told["links"] = [{"id": "star_garden", "title": "Звёздный сад", "biome": "meadow", "addr": "127.0.0.1:9"},
+				{"id": "night_land", "title": "Ночной край", "biome": "city", "addr": "127.0.0.1:10"}]
 		menu._on_world_probe(told, 0)
 		menu._refill_world_cards(false)   # в игре — отложенным вызовом в конце кадра; тест в сеть не ходит
 		var grown: Array = menu.world_cards
 		var kept: String = grown[0].status_text() if not grown.is_empty() else ""
-		_ok("дом назвал соседей по созвездию: карточек стало на две больше, у дома — прежнее «в сети», у новых — «спрашиваю…» и свои открытки; страница помещается в 720",
-				grown.size() == n0 + 2 and kept == "в сети · котиков: 3" and grown[n0].world["title"] == "Космосклон"
+		_ok("дом назвал новые миры созвездия: карточек стало на две больше (колонка листается), у дома — прежнее «в сети», у новых — «спрашиваю…», у знакомого игре мира своя открытка; страница помещается в 720",
+				grown.size() == n0 + 2 and kept == "в сети · котиков: 3" and grown[n0].world["title"] == "Звёздный сад"
 				and grown[n0].status_text() == "спрашиваю…" and (grown[n0].world["art"] as Array).size() == WorldList.ART_H
-				and grown[n0 + 1].world["biome"] == "mountains" and menu.world_probes.size() == grown.size()
+				and grown[n0 + 1].world["biome"] == "city" and menu.world_probes.size() == grown.size()
 				and (menu.screens["worlds"] as Control).get_combined_minimum_size().y <= 700.0,
 				"%d карточек, %.0f px" % [grown.size(), (menu.screens["worlds"] as Control).get_combined_minimum_size().y])
 		for p in menu.world_probes:
@@ -332,7 +335,7 @@ class Runner extends Node:
 		told["links"] = []
 		menu._on_world_probe(told, 0)
 		menu._refill_world_cards(false)
-		_ok("дом больше не называет соседей — их карточки ушли, осталась карточка дома", menu.world_cards.size() == n0
+		_ok("дом больше не называет новые миры — их карточки ушли, остались миры из списка игры", menu.world_cards.size() == n0
 				and menu.world_probes.size() == n0)
 		WorldList.forget_learned()
 		for i in menu.world_cards.size():
@@ -1811,6 +1814,9 @@ var _shot_screen: String = ""
 ## «Размер надписей» для снимка (--menu-ui=2 — как на телефоне; вместе с --touch меню
 ## растёт под экран). Ноль — как есть.
 var _shot_ui: float = 0.0
+## Версия сборки на снимке (--menu-build=0.62.0): какой меню назовёт себя серверам «Наших
+## миров». Пусто — как есть («dev» у сборки из исходников).
+var _shot_build: String = ""
 var _checks: int = 0
 var _fails: int = 0
 
@@ -1823,6 +1829,8 @@ func _initialize() -> void:
 			_shot_screen = a.substr(14)
 		elif a.begins_with("--menu-ui="):
 			_shot_ui = a.substr(10).to_float()
+		elif a.begins_with("--menu-build="):
+			_shot_build = a.substr(13).strip_edges()
 		elif a.begins_with("--sheets="):
 			_sheets_dir = a.substr(9)
 
@@ -2230,6 +2238,8 @@ func _shot_step() -> bool:
 			var ui: Node = root.get_node_or_null("UI")
 			if _shot_ui > 0.0 and ui != null:
 				ui.call("set_ui_scale", _shot_ui, false)   # в профиль не пишем: только этот снимок
+			if _shot_build != "":
+				ProjectSettings.set_setting("application/config/version", _shot_build)
 			_menu = load(MENU_SCENE).instantiate()
 			_menu.set("profile_path", TestEnv.file(TMP_PROFILE))
 			root.add_child(_menu)
