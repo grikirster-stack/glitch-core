@@ -6,6 +6,10 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## клиент по net_state видит ленту, котика, выполняемую клетку и «готово». Вторая лента ведёт
 ## котика в стену: отказ с причиной и клеткой ленты виден клиенту. «На место» — котик у пульта
 ## у обоих.
+##
+## Этап 4: хост ставит огонёк и рычаг слева от пульта и плитку в двух шагах справа. Клиент
+## включает рычаг (E): луч в пульт — «пуск» у хоста. Клиент свой луч тоже считает, но котика
+## не пускает — видит ход и нажатую заводным котиком плитку по net_state.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
 
@@ -51,8 +55,30 @@ func run_host() -> void:
 	ok("хост: «на место» клиента — котик у пульта", await wait_until(func() -> bool:
 		return m != null and m.at_home and m.state == ClockworkConsole.St.IDLE and m.where() == Vector2i(1, 0), 6.0))
 	await barrier("homed")
+	# Этап 4: луч в пульт — «пуск»; котик приезжает на плитку.
+	var ember_c: Vector2i = cc + Vector2i(-4, 0)
+	var lever_c: Vector2i = cc + Vector2i(-2, 0)
+	var plate_c: Vector2i = cc + Vector2i(3, 0)
+	MachineBase.place_machine("Ember", ember_c)
+	(World.machines[ember_c] as Ember).add_coal(4)
+	MachineBase.place_machine("Lever", lever_c)
+	MachineBase.place_machine("Plate", plate_c)
+	if m != null:
+		m.set_tape([STEP, STEP])
+	var pl: PressurePlate = World.machines.get(plate_c) as PressurePlate
+	share_put("clockwork_beam", [lever_c.x, lever_c.y, plate_c.x, plate_c.y])
+	await wait(0.5)
+	await barrier("wired")
+	ok("хост: рычаг клиента зажёг луч — пульт сам дал «пуск»", await wait_until(func() -> bool:
+		return m != null and m.beam_runs == 1, 8.0), "пусков по лучу %d" % (m.beam_runs if m != null else -1))
+	ok("хост: котик приехал на плитку и нажал её", await wait_until(func() -> bool:
+		return (m != null and m.state == ClockworkConsole.St.DONE and m.where() == Vector2i(3, 0)
+				and pl != null and pl.on), 6.0),
+			"состояние %d, котик %s, плитка %s" % [m.state if m != null else -1,
+			m.where() if m != null else Vector2i.ZERO, pl != null and pl.on])
+	await barrier("beamed")
 	await barrier("done")
-	share_clear(["clockwork"])
+	share_clear(["clockwork", "clockwork_beam"])
 	finish()
 
 
@@ -62,7 +88,7 @@ func run_client(_i: int) -> void:
 	var s = share_get("clockwork")
 	if not (s is Array) or (s as Array).size() < 2:
 		ok("c0: хост передал клетку пульта", false, str(s))
-		for name in ["taped", "ran", "refused", "homed", "done"]:
+		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "done"]:
 			await barrier(name)
 		finish()
 		return
@@ -70,7 +96,7 @@ func run_client(_i: int) -> void:
 	ok("c0: пульт пришёл", await wait_until(func() -> bool: return World.machines.get(cc) is ClockworkConsole, 5.0))
 	var m: ClockworkConsole = World.machines.get(cc) as ClockworkConsole
 	if m == null:
-		for name in ["taped", "ran", "refused", "homed", "done"]:
+		for name in ["taped", "ran", "refused", "homed", "wired", "beamed", "done"]:
 			await barrier(name)
 		finish()
 		return
@@ -110,5 +136,35 @@ func run_client(_i: int) -> void:
 		return m.at_home and m.state == ClockworkConsole.St.IDLE and m.where() == Vector2i(1, 0), 6.0),
 			"котик %s" % m.where())
 	await barrier("homed")
+	await barrier("wired")
+	var wired = share_get("clockwork_beam")
+	if wired is Array and (wired as Array).size() >= 4:
+		var lever_c: Vector2i = Vector2i(int(wired[0]), int(wired[1]))
+		var plate_c: Vector2i = Vector2i(int(wired[2]), int(wired[3]))
+		ok("c0: рычаг и плитка пришли, лента — два шага", await wait_until(func() -> bool:
+			return (World.machines.get(lever_c) is Lever and World.machines.get(plate_c) is PressurePlate
+					and m.tape_text() == "шаг, шаг"), 5.0), m.tape_text())
+		var runs0: int = m.runs
+		await _press_e(lever_c)
+		ok("c0: луч завёл котика у хоста — клиент видит два шага и «готово»", await wait_until(func() -> bool:
+			return m.runs != runs0 and m.state == ClockworkConsole.St.DONE and m.where() == Vector2i(3, 0), 8.0),
+				"пусков %d → %d, состояние %d, котик %s" % [runs0, m.runs, m.state, m.where()])
+		ok("c0: пускал хост: свой луч клиент видит, а своих пусков по лучу у него нет", m.beam_lit() and m.beam_runs == 0,
+				"луч %s, пусков по лучу %d" % [m.beam_lit(), m.beam_runs])
+		var pl: PressurePlate = World.machines.get(plate_c) as PressurePlate
+		ok("c0: плитка под заводным котиком нажата и у клиента", await wait_until(func() -> bool:
+			return pl != null and pl.on, 4.0))
+	else:
+		ok("c0: хост передал клетки рычага и плитки", false, str(wired))
+	await barrier("beamed")
 	await barrier("done")
 	finish()
+
+
+func _press_e(c: Vector2i) -> void:
+	aim(World.cell_to_world(c))
+	await wait(0.3)
+	hold(KEY_E)
+	await wait(0.2)
+	release(KEY_E)
+	await wait(0.2)
