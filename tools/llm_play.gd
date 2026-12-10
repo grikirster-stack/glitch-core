@@ -2839,8 +2839,9 @@ func _setup(s: Dictionary) -> void:
 				# и fish_cap — сколько рыб в её водоёме и сколько он держит. Коллектор: sky_open —
 				# открыто ли над ним небо (под крышей он не светит). Счётчик: value — цифра, base —
 				# основание, counted и carries — сколько импульсов сосчитал и сколько раз ушёл перенос.
+				# Задержка: out_code — что сейчас на выходе (0 — темно, иначе луч вышел).
 				for f in ["firing", "color", "active", "lit", "plays", "given", "waits", "misses", "shots", "flips",
-						"cast", "fish_n", "fish_cap", "sky_open", "value", "counted", "carries"]:
+						"cast", "fish_n", "fish_cap", "sky_open", "value", "counted", "carries", "out_code"]:
 					if m.get(f) != null:
 						mi[f] = m.get(f)
 				if String(m.kind) == "Counter":
