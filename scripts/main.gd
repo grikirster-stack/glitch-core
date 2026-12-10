@@ -264,34 +264,12 @@ func _give_kit(p: Player) -> void:
 	if Game.in_mission():
 		Game.mission.give_kit(p)
 		return
-	if WorldPack.active():
-		# Свой мир сервера: свой стартовый набор (если задан) и добавка к нему.
-		var own = WorldPack.data["rules"]["starter_kit"]
-		if own is Array:
-			for e in own:
-				p.inv.add(int(e[0]), int(e[1]))
-			for e2 in WorldPack.data["rules"]["starter_extra"]:
-				p.inv.add(int(e2[0]), int(e2[1]))
-			return
-		for e3 in WorldPack.data["rules"]["starter_extra"]:
-			p.inv.add(int(e3[0]), int(e3[1]))
-	p.inv.add(IDs.I.LAMP, 3)
-	p.inv.add(IDs.I.COAL, 6)
-	p.inv.add(IDs.I.STONE, 4)
-	p.inv.add(IDs.I.CLAY, 4)
-	# Панель, дверь и брёвна — в хотбаре. Бревно и есть дроп
-	# копки (IDs.I.LOG): если оно лежит только в рюкзаке, добыча докладывается
-	# туда, а цифра выбирает лишь хотбар — клиент не может поставить блок.
-	# Обшивка, слиток и стекло — в рюкзак. Девятый слот хотбара пуст: новая
-	# добыча идёт в руку. Полный хотбар ломал линзу, разбор и «Сложить всё».
-	p.inv.add(IDs.I.PANEL, Balance.ROOM_KIT_PANELS)
-	p.inv.add(IDs.I.DOOR, Balance.ROOM_KIT_DOORS)
-	p.inv.add(IDs.I.LOG, Balance.STARTER_LOG)
-	_kit_backpack(p, IDs.I.SHEATH, Balance.ROOM_KIT_SHEATH)
-	_kit_backpack(p, IDs.I.COPPER_INGOT, Balance.STARTER_COPPER_INGOT)
-	_kit_backpack(p, IDs.I.GLASS, Balance.STARTER_GLASS)
-	# Камень и глина — чтобы горелка открылась, когда предмет появится (C1).
-	# Медной руды в наборе нет: слиток открывается первым подбором.
+	# Что в наборе — StarterKit.list(): по нему же сервер узнаёт героя, который ничего не сделал.
+	for e in StarterKit.list():
+		if bool(e[2]):
+			_kit_backpack(p, int(e[0]), int(e[1]))
+		else:
+			p.inv.add(int(e[0]), int(e[1]))
 
 
 ## Стопка набора — в рюкзак, мимо хотбара. Панель, дверь и волокно в хотбаре остаются.
@@ -967,6 +945,9 @@ func _net_load_save() -> void:
 	if Save.load_net(slot):
 		print("СЕТЬ: загружено сохранение «%s» (%.1f мс), игроков ждёт %d" % [slot,
 				Save.last_load_ms, Net.parked.size()])
+		if Save.last_idle_dropped > 0:
+			# Проверки после обновлений, заходы на минуту и «сервер» прошлых запусков.
+			print("СЕТЬ: героев без дел из сохранения не взято: %d" % Save.last_idle_dropped)
 	else:
 		print("СЕТЬ: сохранение «%s» не загружено: %s" % [slot, Save.last_error])
 		_keep_unreadable(slot)
