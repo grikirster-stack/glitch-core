@@ -4243,3 +4243,463 @@ class R14:
 
 
 EP.EPISODES["r14"] = R14
+
+
+# ------------------------------------------------------------------ R23. ОГРАДА
+class R23:
+    """Зачем роботу ограда. Всё в кадре — настоящая механика: канатка (docs/ski.md) с автоматикой по лучу
+    и логика на лучах (docs/logic.md). Гондола сама ходит между двумя опорами — как робот в R14. Вокруг —
+    ограда: столб из брёвен с козырьком и дверь на луче. Рычаг один, а лучей через него два: синий сверху вниз
+    идёт в опору и включает автоматику, красный слева направо идёт к замку — зеркало поворачивает его в бок
+    заслонки, и та гасит зелёный луч, который открывает дверь. Рычаг включён — гондола ходит, дверь заперта;
+    выключен — гондола стоит, дверь открыта. Кир пробует войти и перелезть — не выходит; Тим выключает рычаг
+    клавишей E — Кир входит, сам забирает яблоки из сундука и выходит. Опоры и гондолу Тим ставит сам, как
+    игрок, до начала ролика. Ограду, помост, рычаг, огоньки, зеркало, заслонку и сундук с яблоками ставит
+    режиссёр. Рисунок съёмки — табло и подписи: что на табло, берётся из игры. О заводских роботах и красной
+    кнопке «стоп» — рассказ."""
+
+    SERIES = "robotics"
+    TITLE = ("Зачем роботу ограда?", "Мур-Глитч · робототехника с котиками")
+    TITLE_BIG = ("ЗАЧЕМ РОБОТУ", "ОГРАДА?")
+    A, B = 354, 358                              # опоры канатки; мачта — клетка опоры и две над ней
+    DECK = (352, 353)                            # помост Тима: настил на уровне верха мачты, под левым краем — столб
+    CHEST, LOCK, DOOR = 359, 360, 361            # сундук; столбец замка (зеркало и заслонка); дверь и столб ограды
+    KIR_X = 362                                  # Кир ждёт снаружи, у самой двери
+    CENTER = 357.6                               # середина площадки — для вертикального кадра
+    TALL_ZOOM = 2.7                              # зум вертикального кадра: при обычном 3,0 стенд от помоста
+                                                 # Тима до Кира у двери в кадр не входит (10,8 клетки из 10,5)
+    WIDE_X = 357.7                               # середина широкого кадра
+    CAM_Y = 38.0
+    NOTE = (356.6, 36.3)                         # заметки под рассказом — над красным лучом, под табло;
+                                                 # не длиннее 22 знаков: правее — козырёк ограды
+    APPLES = 3
+    CLIMB = 1.3                                  # сколько секунд Кир лезет на ограду: «влево» и «прыжок» зажаты;
+                                                 # попыток две — в крючке кадр не стоит
+    ENTER_AT = 4.6                               # на какой секунде рассказа о выключенном рычаге Кир идёт в дверь
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, за оградой сундук с яблоками! Можно, я сбегаю?"),
+        "t01": ("t", "Стой! Там ходит гондола. Она тебя не заметит."),
+        "n01": ("n", "Гондола у нас — как робот на заводе. Она ходит сама и по сторонам не смотрит. Поэтому "
+                     "к работающему роботу людей не пускают: вокруг него ставят ограду."),
+        "k02": ("k", "А я перелезу!"),
+        "k03": ("k", "Никак! Козырёк не пускает."),
+        "n02": ("n", "Перелезть не выйдет, а дверь в ограде связана с роботом. Рычаг включён: синий луч идёт "
+                     "к роботу, а красный запирает дверь."),
+        "t02": ("t", "Хочешь войти — сначала остановим робота. Выключаю!"),
+        "n03": ("n", "Рычаг выключен. Робот встал — и дверь открылась сама. Теперь входить можно."),
+        "k04": ("k", "Яблоки мои!"),
+        "t03": ("t", "Вышел? Включаю!"),
+        "n04": ("n", "Так устроены ограды у настоящих роботов: дверь открыта — робот стоит. А на крайний случай "
+                     "рядом всегда есть большая красная кнопка «стоп»."),
+        "n05": ("n", "Проверь себя. Рычаг включён, гондола ходит. Откроется ли дверь?"),
+        "k05": ("k", "Нет! Сначала надо выключить робота."),
+        "n06": ("n", "Запомни. Заводской робот по сторонам не смотрит. Поэтому вокруг него ставят ограду, "
+                     "а дверь в ней связывают с роботом: он работает — дверь заперта."),
+    }
+    BEATS = {      # реплики котиков идут по частям; под рассказом — заметки: (слова или секунда, текст, кто или точка)
+        "k01": ["Можно, я"],
+        "t01": ["Там ходит", "Она тебя"],
+        "n01": [(0.3, "гондола — как робот", NOTE), ("Она ходит", "по сторонам не смотрит", NOTE),
+                ("Поэтому", "людей не пускают", NOTE), ("вокруг него", "вокруг — ограда", NOTE)],
+        "k03": ["Козырёк"],
+        "n02": [(0.3, "не перелезть", NOTE), ("а дверь", "дверь — с роботом", NOTE),
+                ("синий луч", "синий луч — роботу", NOTE), ("а красный", "красный запирает дверь", NOTE)],
+        "t02": ["сначала", "Выключаю"],
+        "n03": [(0.3, "рычаг выключен", NOTE), ("Робот встал", "робот встал", NOTE),
+                ("и дверь", "дверь открылась сама", NOTE)],
+        "n04": [(0.3, "как на заводе", NOTE), ("дверь открыта", "дверь открыта —", NOTE),
+                ("робот стоит", "— робот стоит", NOTE), ("А на крайний", "на крайний случай —", NOTE),
+                ("большая красная", "красная кнопка «стоп»", NOTE)],
+        "n05": [("Рычаг включён", "рычаг включён", NOTE), ("Откроется", "откроется ли дверь?", NOTE)],
+        "k05": ["Сначала"],
+    }
+    CUT = [("старт", 0, "конец", 0, {"hold": 2.5, "fade_out": 1.5})]
+    CHAPTERS = [("старт", "Гондола никого не ждёт"), ("лезет", "Не перелезть"), ("стоп", "Стоп — и дверь открыта"),
+                ("снова", "Как на заводе"), ("проверь", "Проверь себя"), ("вывод", "Что запомнить")]
+    # Крючок — Кир лезет на ограду по столбу и повисает под козырьком. Голосов и облачков в этом куске
+    # записи нет: Кир говорит до него, а отвечает после.
+    HOOK = ("лезет", 0, 135)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("Заводской робот", "badge:!", "РОБОТ ПО СТОРОНАМ НЕ СМОТРИТ", "", 0, (255, 255, 255)),
+            ("Поэтому вокруг", "bulb", "ВОКРУГ НЕГО — ОГРАДА", "", 0, (255, 255, 255)),
+            ("он работает", "spin", "РОБОТ РАБОТАЕТ — ДВЕРЬ ЗАПЕРТА", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["К РОБОТУ —", "НЕ ПРОЛЕЗТЬ!"],
+        "hook_say": "Кир лезет к роботу через ограду — и никак не пролезет!",
+        # В широком крючке подпись — одной строкой у нижнего края: вверху кадра Кир висит под козырьком.
+        "hook_text_wide": ["К РОБОТУ — НЕ ПРОЛЕЗТЬ!"], "hook_text_y": 0.92,
+        "hook_crop": (802, 436, 1.34),           # табло — выше кадра крючка, Тим — левее
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ОГРАДА",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, зачем роботу ограда. Ставь лайк и подписывайся на канал Кирборг — "
+                     + OUTRO_NEXT,
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["К РОБОТУ —", "НЕ ПРОЛЕЗТЬ!"], "b": ["РОБОТ ВСТАЛ —", "ДВЕРЬ ОТКРЫЛАСЬ!"],
+                   "sticker": "ОГРАДА", "sticker_a": (0.5, 0.945), "sticker_b": (0.5, 0.945),
+                   "sticker_shorts": (0.5, 0.91)},
+        # Превью: A — Кир у запертой двери после двух попыток перелезть: красный луч идёт к замку (под
+        # козырьком он оказался бы под заголовком). B — рычаг выключен: дверь открыта, Кир у сундука.
+        # Обложка Shorts — Кир висит под козырьком: в узком кадре заголовок выше стенда.
+        # Кадр превью — без табло сверху и без подписей под полом: на их месте заголовок и наклейка.
+        "thumb_a_at": ("лезет", 4.2), "thumb_a_crop": (800, 413, 1.4),
+        "thumb_b_at": ("взял", 0.35), "thumb_b_crop": (800, 413, 1.4),
+        "thumb_shorts_at": ("лезет", 1.1),
+        "thumb_a_cats": (None, "kira_stand"),    # слева в превью A — рычаг и гондола у первой опоры
+        "yt_title": "Зачем роботу ограда? К роботу — только когда он стоит | Мур-Глитч",
+        "yt_alt": ["Почему к работающему роботу нельзя подходить",
+                   "Робот встал — дверь открылась: как устроена ограда робота"],
+        "yt_about": [
+            "Кир хочет взять яблоки из сундука, но сундук стоит за оградой — рядом с гондолой, которая ходит "
+            "сама. Дверь заперта, а перелезть не даёт козырёк. Тим выключает рычаг: гондола встаёт, дверь "
+            "открывается сама — и Кир спокойно забирает яблоки. Тим и Кир в игре «Мур-Глитч» разбираются, "
+            "зачем роботу ограда.",
+            "Заводской робот сильный и быстрый, а по сторонам не смотрит. Поэтому вокруг него ставят ограду, "
+            "а дверь в ней связывают с роботом: пока дверь открыта, робот стоит. А на крайний случай рядом "
+            "всегда есть большая красная кнопка «стоп».",
+            "Гондола, рычаг, лучи, замок и дверь в ролике настоящие — так они работают в игре. Через рычаг "
+            "идут два луча: синий включает гондолу, красный запирает дверь. Выключили рычаг — оба гаснут, "
+            "и зелёный луч открывает дверь. Опоры и гондолу Тим поставил сам до начала ролика, яблоки Кир "
+            "берёт из сундука сам. Ограду, помост, рычаг, замок и сундук для съёмки поставил монтаж, табло "
+            "и подписи нарисованы: что на табло, оно берёт из игры. Про заводских роботов и красную кнопку "
+            "мы только рассказали.",
+        ],
+        "yt_remember": ["заводской робот по сторонам не смотрит;",
+                        "поэтому вокруг него ставят ограду;",
+                        "дверь в ограде связана с роботом: он работает — дверь заперта;",
+                        "хочешь войти — сначала останови робота."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "робототехника для детей", "ограда робота",
+                    "безопасность роботов", "кнопка стоп", "как работает робот", "заводские роботы",
+                    "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #робототехника #роботы",
+        "yt_home": "Попробуй дома: поиграйте в робота и ограду. Один — робот: шагает на месте с закрытыми "
+                   "глазами. Второй может подойти к нему, только когда скажет «стоп!» — и робот замрёт.",
+        "yt_shorts": "К роботу — не пролезть! Зачем роботу ограда?",
+        "yt_playlist": PLAYLIST,
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        A, B, CHEST, LOCK, DOOR = cls.A, cls.B, cls.CHEST, cls.LOCK, cls.DOOR
+        wire, low = G - 3, G - 2                     # ряд рычага и красного луча — над мачтами; ряд замка
+        middle = cls.CENTER if portrait else cls.WIDE_X
+        apple = I["APPLE"]
+        door_tile, open_tile = T["LIGHT_DOOR"], T["LIGHT_DOOR_OPEN"]
+        red, blue = 1, 4                             # цвета лучей (Beams.R, Beams.B); зелёный — GREEN
+        results = {}
+        seen = {"stops": [], "at": None, "shown": None, "apples": cls.APPLES}
+        took = {}
+
+        def clock(ack):
+            return float((((ack.get("status") or {}).get("game") or {}).get("time")) or 0.0)
+
+        def cell_of(ack):
+            """Клетка Кира из его ответа."""
+            return list((((ack or {}).get("status") or {}).get("player") or {}).get("cell") or [None, None])
+
+        def read():
+            """Стенд из игры: гондола, рычаг, заслонка замка, клетки двери, яблоки в сундуке и часы игры."""
+            look_at = {"probe": [DOOR, low, DOOR, G], "mprobe": [A, wire, LOCK, G]}
+            ack = tim.act([{"setup": look_at, "dur": 0}, {"wait": 0.1}])
+            cable = (ack.get("status") or {}).get("cable") or {}
+            cabin = (cable.get("cabins") or [{}])[0]
+            found = {tuple(m["cell"]): m for m in ack.get("mprobe") or []}
+            tiles = [int(row[0]) for row in (ack.get("probe") or {}).get("rows") or []]
+            door = "открыта" if tiles == [open_tile] * 3 else "заперта" if tiles == [door_tile] * 3 else "…"
+            items = (found.get((CHEST, G)) or {}).get("items") or {}
+            return {"cabin": cabin, "lever": bool((found.get((A, wire)) or {}).get("on")),
+                    "gate": bool((found.get((LOCK, low)) or {}).get("open")), "door": door,
+                    "apples": int(items.get(str(apple), 0)), "powered": bool(cabin.get("powered")),
+                    "moving": int(cabin.get("st", 0)) != 0, "time": clock(ack)}
+
+        def stop_of(cabin):
+            """У какой опоры стоит гондола (столбец) — или None, если она в пути."""
+            if not cabin or int(cabin.get("st", 1)) != 0:
+                return None
+            f = float(cabin.get("f", 0.5))
+            if f <= 0.001:
+                return int(cabin["a"][0])
+            if f >= 0.999:
+                return int(cabin["b"][0])
+            return None
+
+        def words(now):
+            """Строка табло — по игре: рычаг, гондола, дверь."""
+            return ["ВКЛ" if now["lever"] else "ВЫКЛ", "ходит" if now["powered"] or now["moving"] else "стоит",
+                    now["door"]]
+
+        def tags():
+            # Подписи стоят в один ряд: второй ряд в широкий кадр не входит. Счёт яблок — из игры.
+            rows = [((A + B) / 2.0 + 0.2, 42.6, "гондола-робот"), (CHEST + 0.5, 42.6, f"яблок: {seen['apples']}"),
+                    (DOOR + 1.2, 42.6, "ограда")]
+            return {"tags": [{"at": [x, y], "text": text, "color": C_NOTE} for x, y, text in rows]}
+
+        def state_board(row, fresh=False):
+            """Табло: рычаг, робот и дверь — что сейчас в игре."""
+            entry = {"id": "state", "cells": [row]}
+            if fresh:
+                width = 44
+                # Шапка табло рисуется над клетками: в широком кадре табло стоит под самым верхом кадра
+                # и над козырьком ограды.
+                entry.update({"at": [middle - 3 * width / 32.0, 32.0 if portrait else 34.15], "cell": [width, 12],
+                              "head": ["РЫЧАГ", "РОБОТ", "ДВЕРЬ"], "grow": 0.4})
+            return {"board": [entry]}
+
+        def poll():
+            """Опрос стенда: где встала гондола — в журнал остановок; табло и счёт яблок — из игры."""
+            now = read()
+            at = stop_of(now["cabin"])
+            if at != seen["at"]:
+                seen["at"] = at
+                if at is not None:
+                    seen["stops"].append(at)
+            row = words(now)
+            if row != seen["shown"]:
+                seen["shown"] = row
+                tim.act([{"setup": state_board(row), "dur": 0}])
+            if now["apples"] != seen["apples"]:
+                seen["apples"] = now["apples"]
+                tim.act([{"setup": tags(), "dur": 0}])
+            return now
+
+        def play(steps, done, limit):
+            """Сцена по событиям игры (как в R14): шаги — [(готово ли: f(стенд, секунд), действие)], действие
+            возвращает, сколько секунд оно занимает."""
+            queue = list(steps)
+            now = poll()
+            start = now["time"]
+            busy, elapsed = 0.0, 0.0
+            while elapsed < limit:
+                now = poll()
+                elapsed = now["time"] - start
+                if queue and elapsed >= busy and queue[0][0](now, elapsed):
+                    busy = elapsed + float(queue.pop(0)[1]() or 0.0)
+                if not queue and elapsed >= busy and done(now, elapsed):
+                    return now
+            S.note("сцена не дождалась события за", limit, "с; шагов осталось", len(queue))
+            for _ready, action in queue:
+                action()
+            return now
+
+        def line(key, gap=0.3, busy=None):
+            """Реплика; busy — через сколько секунд можно идти дальше, не дожидаясь её конца."""
+            def go():
+                S.say(tim, key, pause=0.0, block=False)
+                return S.dur[key] + gap if busy is None else busy
+            return go
+
+        def marked(label):
+            def go():
+                S.mark(tim, label, tim.act([{"wait": 0.05}]))
+                return 0.0
+            return go
+
+        def always(_now, _elapsed):
+            return True
+
+        def hush(who):
+            """Убрать облачко героя: в крючке и в миг щелчка рычага облачков нет."""
+            return {"setup": {"say": {"who": who, "text": " ", "t": 0.03}}, "dur": 0}
+
+        def look(dx, smooth):
+            """Камера едет на dx клеток вбок от середины площадки. В узком кадре стенд занимает всю ширину —
+            там камера вместо этого поднимается на 0,8 клетки."""
+            if portrait:
+                return pan_setup(tim, (middle, cls.CAM_Y - (0.8 if dx else 0.0)), smooth)
+            return pan_setup(tim, (middle + dx, cls.CAM_Y), smooth)
+
+        def lean(dx, smooth, hold):
+            """Шаг сцены: камера плавно едет вбок; hold — сколько секунд до следующего шага."""
+            def go():
+                tim.act([look(dx, smooth), {"wait": 0.03}])
+                return hold
+            return go
+
+        def flip_lever(want):
+            """Тим щёлкает рычагом клавишей E; не вышло — рычаг ставит режиссёр, и это видно в журнале."""
+            ack = tim.act([hush(TIM), {"use": [A, wire], "key": 69}])
+            if read()["lever"] != want:
+                S.note("рычаг включил режиссёр" if want else "рычаг выключил режиссёр")
+                tim.act([{"setup": {"machine_set": [[A, wire, {"on": want}]]}, "dur": 0}])
+            return ack
+
+        EP.prepare(tim, kir)
+        if not portrait:
+            tim.act([{"setup": {"say_style": {"clamp": [0.01, 0.99]}}, "dur": 0}])
+        INF.hide_vine(S, tim)
+        # До начала ролика Тим сам ставит две опоры и вешает гондолу — как игрок: трос у него в рюкзаке,
+        # и канат между опорами натягивается сам. Остальное ставит режиссёр: помост, столб ограды с козырьком
+        # и дверь на луче, рычаг над мачтой первой опоры, три огонька, зеркало, заслонку и сундук с яблоками.
+        tim.act([{"setup": {"hide": {"plants": [cls.DECK[0] - 6, DOOR + 8]}}, "dur": 0},
+                 {"setup": {"teleport": [[TIM] + PD.stand(A + 2), [KIR] + PD.stand(cls.KIR_X)],
+                            "give": [[TIM, I["PYLON"], 2], [TIM, I["CABLE"], 1], [TIM, I["GONDOLA"], 1]]}},
+                 {"wait": 0.4}])
+        for cell, item, what in (((A, G), I["PYLON"], "опору А"), ((B, G), I["PYLON"], "опору Б"),
+                                 ((A, G), I["GONDOLA"], "гондолу")):
+            if not EP.place(S, tim, cell, item):
+                S.note("режиссёр: Тим не поставил", what)
+        deck = [[x, low, T["LOG"]] for x in cls.DECK] + [[cls.DECK[0], row, T["LOG"]] for row in (G - 1, G)]
+        fence = [[DOOR, row, door_tile] for row in (low, G - 1, G)]
+        fence += [[DOOR, row, T["LOG"]] for row in (G - 3, G - 4, G - 5, G - 6)]
+        fence += [[DOOR - 1, G - 6, T["LOG"]], [DOOR + 1, G - 6, T["LOG"]]]      # козырёк: выше прыжка
+        tim.act([{"setup": {"set": deck + fence, "teleport": [[TIM] + PD.stand(cls.DECK[0], ground=low)]}},
+                 {"wait": 0.4}, {"face": 1},
+                 {"setup": {"build": [[A, wire, "Lever"], [A, wire - 1, "Ember", 1, blue],
+                                      [cls.DECK[1], wire, "Ember", 0, red],
+                                      [LOCK, wire, "Mirror", 1], [LOCK, low, "Shutter", 0],
+                                      [CHEST, low, "Ember", 0, GREEN], [CHEST, G, "Chest"]]}}, {"wait": 0.3},
+                 {"setup": {"machine_set": [[A, wire - 1, {"coal": 8}], [cls.DECK[1], wire, {"coal": 8}],
+                                            [CHEST, low, {"coal": 8}], [A, wire, {"on": False}]],
+                            "stock": [[CHEST, G, apple, cls.APPLES]]}}, {"wait": 0.5}])
+        kir.soft([{"face": -1}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        if portrait:
+            # Те же поправки узкого кадра, что у PD.cam (горизонт ниже середины), но зум свой.
+            tim.act([{"setup": {"cam": {"at": [middle * 16, (cls.CAM_Y - 2.0) * 16], "zoom": cls.TALL_ZOOM,
+                                        "smooth": 0}}}])
+        else:
+            PD.cam(tim, at=(middle, cls.CAM_Y), zoom=4.4, smooth=0)
+        flip_lever(True)                             # рычаг включает Тим — до начала ролика
+        tim.act([{"wait": 0.6}])
+        now = read()
+        seen["at"] = stop_of(now["cabin"])
+        seen["apples"] = now["apples"]
+        seen["shown"] = words(now)
+        S.note("стенд: рычаг, автоматика, заслонка открыта, дверь, яблок в сундуке:", now["lever"], now["powered"],
+               now["gate"], now["door"], now["apples"])
+        tim.act([{"setup": tags(), "dur": 0}, {"setup": state_board(seen["shown"], fresh=True), "dur": 0}])
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+
+        # 1. За оградой — сундук с яблоками, а рядом ходит гондола: сама, от опоры до опоры. Дверь заперта.
+        S.say(tim, "k01", pause=0.2)
+        S.say(tim, "t01", pause=0.2)
+        seen["stops"] = []
+        now = play([(always, line("n01"))], lambda _now, _t: len(seen["stops"]) >= 2, 60.0)
+        first = list(seen["stops"])
+        results["робот ходит, дверь заперта"] = (now["lever"] and now["powered"] and now["door"] == "заперта"
+                                                 and len(first) >= 2 and set(first) == {A, B}
+                                                 and all(x != y for x, y in zip(first, first[1:])))
+        S.note("рычаг включён — рычаг, автоматика, дверь, остановки гондолы по порядку:", now["lever"],
+               now["powered"], now["door"], first, "" if results["робот ходит, дверь заперта"] else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 2. Кир пробует перелезть — как игрок: «влево» и «прыжок» зажаты, котик лезет по столбу на присосках
+        # и повисает под козырьком. От метки «лезет» — крючок ролика (HOOK): облачков и голосов в нём нет.
+        S.say(tim, "k02", pause=0.1)
+        ack = tim.act([hush(KIR), {"wait": 0.05}])
+        S.mark(tim, "лезет", ack)
+        begin = ack["end_frame"]
+        tops = []
+        for _attempt in range(2):
+            ack = kir.soft([{"keys": {"65": True, "32": True}, "dur": cls.CLIMB}])
+            tops.append(cell_of(ack))
+            kir.soft([{"wait": 0.55}])
+        ack = kir.soft([{"wait": 0.3}, {"face": -1}])
+        back = cell_of(ack)
+        rest = 4.6 - (tim.act([{"wait": 0.05}])["end_frame"] - begin) / 30.0
+        if rest > 0.03:
+            tim.act([{"wait": rest}])
+        now = poll()
+        results["не перелезть"] = (back[0] is not None and back[0] > DOOR and now["door"] == "заперта"
+                                   and all(top[1] is not None and top[1] <= G - 3 for top in tops))
+        S.note("Кир лезет дважды — клетки наверху, клетка после, дверь:", tops, back, now["door"],
+               "" if results["не перелезть"] else "ОПЫТ НЕ СОШЁЛСЯ")
+        S.say(tim, "k03", pause=0.2)
+        # Под рассказом о лучах камера едет к рычагу: оттуда идут оба луча.
+        play([(always, line("n02", busy=3.4)), (always, lean(-0.9, 1.0, S.dur["n02"] - 3.4 + 0.1)),
+              (always, lean(0.0, 1.2, 0.4))], lambda _now, _t: True, 60.0)
+
+        # 3. Стоп: Тим выключает рычаг клавишей E. Лучи гаснут: гондола встаёт, дверь открывается сама.
+        # Кир входит, сам открывает сундук (клавиша E), забирает яблоки и выходит.
+        S.say(tim, "t02", pause=0.1)
+        ack = flip_lever(False)
+        S.mark(tim, "стоп", ack)
+
+        def kir_apples():
+            """Кир идёт в открытую дверь, забирает яблоки из сундука («забрать всё» в его окне) и выходит."""
+            ack = kir.soft([{"goto": [LOCK, G], "max": 8}, {"face": -1}])
+            took["inside"] = cell_of(ack)
+            took["had"] = EP.inv_count(kir, apple)
+            ack = kir.soft([{"use": [CHEST, G], "key": 69}, {"wait": 0.4}]) or {}
+            panel = (ack.get("status") or {}).get("panel") or {}
+            if panel.get("take_all"):
+                kir.soft([{"click": list(panel["take_all"]), "dur": 0.3}, {"wait": 0.2}])
+            kir.soft([{"ui_key": 4194305}, {"wait": 0.2}])
+            took["has"] = EP.inv_count(kir, apple)
+            kir.soft([{"face": 1}, {"wait": 2.2}])
+            ack = kir.soft([{"goto": [cls.KIR_X, G], "max": 8}, {"face": -1}])
+            took["out"] = cell_of(ack)
+
+        worker = threading.Thread(target=kir_apples)
+
+        def kir_goes():
+            worker.start()
+            return max(0.0, S.dur["n03"] - cls.ENTER_AT) + 0.2
+
+        def took_mark():
+            """Кир забрал яблоки: метка для превью B — облачко Кира появится чуть позже."""
+            S.mark(tim, "взял", tim.act([{"wait": 0.05}]))
+            return 0.7
+
+        chest_before = seen["apples"]
+        now = play([(always, line("n03", busy=cls.ENTER_AT)),
+                    (lambda now, _t: now["door"] == "открыта", kir_goes),
+                    (lambda _now, _t: took.get("has") is not None, took_mark), (always, line("k04", 0.3))],
+                   lambda _now, _t: took.get("out") is not None, 60.0)
+        worker.join(40.0)
+        results["стоп — и открыто"] = (not now["lever"] and not now["powered"] and not now["moving"]
+                                       and now["door"] == "открыта" and now["gate"])
+        S.note("рычаг выключен — рычаг, автоматика, гондола едет, дверь:", now["lever"], now["powered"],
+               now["moving"], now["door"], "" if results["стоп — и открыто"] else "ОПЫТ НЕ СОШЁЛСЯ")
+        inside, out = took.get("inside") or [None], took.get("out") or [None]
+        results["яблоки"] = (inside[0] == LOCK and out[0] is not None and out[0] > DOOR
+                             and chest_before == cls.APPLES and now["apples"] == 0
+                             and took.get("has", 0) - took.get("had", 0) == cls.APPLES)
+        S.note("Кир за оградой — клетка внутри, клетка после, яблок в сундуке было и стало, у Кира было и стало:",
+               inside, out, chest_before, now["apples"], took.get("had"), took.get("has"),
+               "" if results["яблоки"] else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 4. Кир вышел — Тим включает рычаг: дверь закрывается, гондола снова ходит.
+        S.say(tim, "t03", pause=0.1)
+        ack = flip_lever(True)
+        S.mark(tim, "снова", ack)
+        seen["stops"] = []
+        now = play([(always, line("n04", busy=3.0)), (always, lean(0.8, 1.0, S.dur["n04"] - 3.0 + 0.1)),
+                    (always, lean(0.0, 1.2, 0.4))], lambda _now, _t: len(seen["stops"]) >= 1, 60.0)
+        results["снова работает"] = (now["lever"] and now["powered"] and now["door"] == "заперта"
+                                     and len(seen["stops"]) >= 1)
+        S.note("рычаг снова включён — рычаг, автоматика, дверь, остановки гондолы:", now["lever"], now["powered"],
+               now["door"], list(seen["stops"]), "" if results["снова работает"] else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 5. Проверка: рычаг включён — Кир толкает дверь (клавиша «влево»), она не открывается.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "проверь", ack)
+
+        def kir_pushes():
+            ack = kir.soft([{"keys": {"65": True}, "dur": 0.7}, {"wait": 0.2}])
+            took["push"] = cell_of(ack)
+            return 0.9
+
+        now = play([(always, line("n05", busy=max(0.5, S.dur["n05"] - 1.0))), (always, kir_pushes),
+                    (always, line("k05", 0.5))], lambda _now, _t: True, 60.0)
+        push = took.get("push") or [None]
+        results["дверь не открыть"] = push[0] is not None and push[0] > DOOR and now["door"] == "заперта"
+        S.note("проверка — Кир толкнул дверь: клетка Кира, дверь:", push, now["door"],
+               "" if results["дверь не открыть"] else "ОПЫТ НЕ СОШЁЛСЯ")
+        play([(always, marked("вывод")), (always, line("n06", 1.2))], lambda _now, _t: True, 60.0)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+        S.note("ИТОГ ОПЫТА: пока гондола ходила, Кир не вошёл и не перелез; рычаг выключили — гондола встала, "
+               "дверь открылась, Кир забрал яблоки; рычаг включили — дверь заперта, гондола пошла",
+               len(results) == 6 and all(results.values()), results)
+
+
+EP.EPISODES["r23"] = R23
