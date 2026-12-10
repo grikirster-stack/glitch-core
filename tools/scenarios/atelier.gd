@@ -6,6 +6,8 @@ extends ScenarioBase
 ##    нитка возвращается; без ниток клетка не вышивается; катушка стоит 10, 15, 20… рыбок, без
 ##    рыбок кошелёк цел; на весь холст хватает шести купленных катушек — седьмую не продают;
 ##  * профиль: рисунок и катушки пишутся рядом с рыбками и ником и ничего не стирают;
+##  * схемы для вышивки: каждая — холст из цветов палитры, имена разные; первая — по ниткам
+##    подарка и трёх катушек; остаток по схеме считает только клетки, вышитые её цветом;
 ##  * рисунок на котике: полоски сливают соседние клетки одного цвета; клетка стоит на своём
 ##    пикселе тела под головой; котик повернулся — рисунок отзеркален; ни в одной позе (стоит,
 ##    шагает, прыгает, копает, сидит на санках, на доске, в трюках, присел) рисунок не выходит
@@ -25,6 +27,7 @@ func run() -> void:
 	_record()
 	_threads()
 	_profile()
+	_guides()
 	_on_cat()
 	await _hero()
 	DirAccess.remove_absolute(_path)
@@ -126,6 +129,48 @@ func _profile() -> void:
 	Profile.store(cfg, _path)
 	ok("мусор в профиле — пустой холст и ноль катушек", Atelier.used(Atelier.read(_path)) == 0 and Atelier.spools(_path) == 0
 			and Atelier.threads(_path) == Atelier.GIFT)
+
+
+# ------------------------------------------------------------------ СХЕМЫ ДЛЯ ВЫШИВКИ
+
+func _guides() -> void:
+	var names: Dictionary = {}
+	var bad: Array = []
+	var sizes: Array = []
+	for k in Atelier.guide_count():
+		var rows: Array = Atelier.GUIDES[k]["rows"]
+		var name: String = Atelier.guide_name(k)
+		var cells: PackedByteArray = Atelier.guide_cells(k)
+		var marks: int = 0
+		var shaped: bool = rows.size() == Atelier.H
+		for row in rows:
+			shaped = shaped and String(row).length() == Atelier.W
+			for ch in String(row):
+				if ch == ".":
+					continue
+				marks += 1
+				shaped = shaped and Atelier.HEX.find(ch) > 0   # цвет палитры, не «пусто»
+		if not shaped or name == "" or names.has(name) or Atelier.used(cells) != marks or marks < Atelier.GIFT \
+				or Atelier.decode(Atelier.encode(cells)) != cells:
+			bad.append(name if name != "" else "№ %d" % k)
+		names[name] = true
+		sizes.append(marks)
+	ok("схемы для вышивки: %d штук, каждая — холст %d × %d из цветов палитры, имена разные" % [Atelier.guide_count(),
+			Atelier.W, Atelier.H], bad.is_empty() and Atelier.guide_count() >= 6, "не годятся: %s; ниток %s" % [str(bad), str(sizes)])
+	ok("первая схема — по ниткам подарка и трёх катушек, самая большая — не больше холста",
+			int(sizes[0]) <= Atelier.threads_for(3) and int(sizes.max()) <= Atelier.CELLS
+			and Atelier.used(Atelier.guide_cells(-1)) == 0 and Atelier.used(Atelier.guide_cells(Atelier.guide_count())) == 0
+			and Atelier.guide_name(-1) == "", "первая %d, самая большая %d" % [int(sizes[0]), int(sizes.max())])
+	var heart: PackedByteArray = Atelier.guide_cells(0)
+	var work: PackedByteArray = Atelier.blank()
+	var all_left: int = Atelier.guide_left(work, heart)
+	work[1] = int(heart[1])
+	work[2] = 11   # вышито, но не тем цветом — по схеме ещё не готово
+	work[0] = 9    # схема тут пустая: лишняя клетка в счёт не идёт
+	ok("остаток по схеме: пустой холст — вся схема; клетка её цветом — минус одна; чужой цвет и лишняя клетка счёт не меняют",
+			all_left == Atelier.used(heart) and Atelier.guide_left(work, heart) == all_left - 1
+			and Atelier.guide_left(heart, heart) == 0 and Atelier.guide_left(work, PackedByteArray()) == 0,
+			"всего %d, осталось %d" % [all_left, Atelier.guide_left(work, heart)])
 
 
 # ------------------------------------------------------------------ НА КОТИКЕ

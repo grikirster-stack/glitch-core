@@ -45,6 +45,20 @@ const PALETTE: Array[Color] = [
 ]
 const PALETTE_NAMES: Array[String] = ["ластик", "белый", "чёрный", "серый", "красный", "оранжевый", "жёлтый",
 		"салатовый", "зелёный", "бирюзовый", "голубой", "синий", "фиолетовый", "розовый", "коричневый", "персиковый"]
+## Схемы для вышивки: готовые рисунки-подсказки. Схема сама ничего не вышивает — на
+## холсте редактора она лежит канвой: в клетке бледная точка того цвета, каким её вышить.
+## Ряды сверху вниз, знак на клетку: точка — пусто, иначе цифра палитры (как в записи).
+const GUIDES: Array = [
+	{"name": "сердечко", "rows": [".44..44.", "41444444", "44444444", ".444444.", "..4444..", "...44...", "........"]},
+	{"name": "звезда", "rows": ["...66...", "...66...", "66666666", ".666666.", "..6666..", ".66..66.", "66....66"]},
+	{"name": "цветок", "rows": ["..dddd..", ".dd66dd.", ".dd66dd.", "..dddd..", "...88...", "..7887..", "...88..."]},
+	{"name": "рыбка", "rows": ["........", ".aaaa..a", "aa2aaaaa", "aaaaaaaa", ".aaaa..a", "........", "........"]},
+	{"name": "лапка", "rows": ["..d..d..", "d.d..d.d", "d......d", "..dddd..", ".dddddd.", ".dddddd.", "..dddd.."]},
+	{"name": "радуга", "rows": ["..4444..", ".455554.", "45666654", "456..654", "45....54", "........", "........"]},
+	{"name": "молния", "rows": ["....666.", "...666..", "..666...", ".666666.", "...666..", "..666...", ".666...."]},
+	{"name": "котик", "rows": ["5......5", "55....55", "55555555", "52555525", "555dd555", ".555555.", "..5555.."]},
+	{"name": "улыбка", "rows": [".666666.", "66266266", "66666666", "66666666", "64666646", "66444466", ".666666."]},
+]
 ## Раздел профиля.
 const SECTION: String = "atelier"
 const HEX: String = "0123456789abcdef"
@@ -85,6 +99,42 @@ static func decode(s: String) -> PackedByteArray:
 			return blank()
 		out[i] = v
 	return out
+
+
+## Сколько схем для вышивки.
+static func guide_count() -> int:
+	return GUIDES.size()
+
+
+## Имя схемы k ("" — такой нет).
+static func guide_name(k: int) -> String:
+	return String(GUIDES[k]["name"]) if k >= 0 and k < GUIDES.size() else ""
+
+
+## Клетки схемы k: тот же холст, что у рисунка. Нет такой схемы — пустой холст.
+static func guide_cells(k: int) -> PackedByteArray:
+	var out: PackedByteArray = blank()
+	if k < 0 or k >= GUIDES.size():
+		return out
+	var rows: Array = GUIDES[k]["rows"]
+	for y in mini(rows.size(), H):
+		var row: String = String(rows[y])
+		for x in mini(row.length(), W):
+			var v: int = HEX.find(row[x])
+			if v > 0:
+				out[y * W + x] = v
+	return out
+
+
+## Сколько клеток схемы guide ещё не вышито её цветом (0 — схема готова).
+static func guide_left(cells: PackedByteArray, guide: PackedByteArray) -> int:
+	if cells.size() != CELLS or guide.size() != CELLS:
+		return 0
+	var n: int = 0
+	for i in CELLS:
+		if int(guide[i]) != 0 and int(cells[i]) != int(guide[i]):
+			n += 1
+	return n
 
 
 ## Чужая запись рисунка (из сети, из флага) — в свою: что не рисунок, то пустая строка.
