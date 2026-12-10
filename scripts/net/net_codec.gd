@@ -158,7 +158,8 @@ const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "see
 		"biome": TYPE_STRING,     # котолёт: биом мира хоста (PROTO 33)
 		"pack": TYPE_STRING,      # свой мир сервера: файл gzip+base64, "" — обычный (PROTO 38)
 		"chat": TYPE_INT,         # режим чата этой игры (ChatRules.Mode, PROTO 57)
-		"patterns": TYPE_INT}     # рисунки из ателье в этой игре: 1 — раздаются, 0 — нет (PROTO 83)
+		"patterns": TYPE_INT,     # рисунки из ателье в этой игре: 1 — раздаются, 0 — нет (PROTO 83)
+		"info": TYPE_STRING}      # ответ на пробу: JSON сведений о сервере (Net.server_info), "" — вход (PROTO 87)
 
 
 static func encode_hello(d: Dictionary) -> PackedByteArray:
@@ -176,6 +177,24 @@ static func encode_welcome(d: Dictionary) -> PackedByteArray:
 
 static func decode_welcome(b: PackedByteArray) -> Dictionary:
 	return _unpick(b, WELCOME_FIELDS, WELCOME_MAX)
+
+
+## Ответ хоста на пробу (ServerProbe): тот же welcome, но сервер может быть старее или новее
+## этой игры — полей у него может быть меньше или больше. Чего нет — по умолчанию; поле не
+## того типа — {}. Обязательны только ok и reason: без них это не ответ хоста.
+static func decode_welcome_loose(b: PackedByteArray) -> Dictionary:
+	if b.size() < 4 or b.size() > WELCOME_MAX:
+		return {}
+	var v = bytes_to_var(b)
+	if typeof(v) != TYPE_DICTIONARY:
+		return {}
+	var d: Dictionary = v
+	if typeof(d.get("ok")) != TYPE_BOOL or typeof(d.get("reason")) != TYPE_STRING:
+		return {}
+	for k in WELCOME_FIELDS:
+		if d.has(k) and typeof(d[k]) != int(WELCOME_FIELDS[k]):
+			return {}
+	return _pick(d, WELCOME_FIELDS)
 
 
 static func _pick(d: Dictionary, fields: Dictionary) -> Dictionary:

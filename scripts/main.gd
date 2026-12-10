@@ -618,8 +618,16 @@ func _on_net_ended(reason: String) -> void:
 		get_tree().quit(0)
 
 
+## Что этот мир говорит о себе пробе (Net.server_info; меню «Наши миры»): смена, название
+## своего мира сервера и биом. Игроков и версию Net знает сам.
+func _server_info_more() -> Dictionary:
+	return {"day": Game.day_number, "st": "game", "biome": World.biome,
+			"title": WorldPack.title() if WorldPack.active() else ""}
+
+
 ## Мир готов: --mp-host поднимает сервер, --mp-scenario запускает харнесс.
 func _net_start() -> void:
+	Net.info_provider = _server_info_more
 	_net_players_start()
 	_net_inv_start()
 	_net_team_start()   # MP-J (#95): перекличка, двойник среди своих
