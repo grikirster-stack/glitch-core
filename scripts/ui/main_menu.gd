@@ -85,6 +85,12 @@ var hero_preview: AvatarPreview = null
 var _hero_page: VBoxContainer = null
 var _hero_nick_box: VBoxContainer = null
 var net_buttons: Array[Button] = []
+## «Наши миры» (WorldList): кнопка на экране «Вместе по сети», карточки миров и их пробы.
+var worlds_button: Button = null
+var world_cards: Array[WorldCard] = []
+var world_probes: Array[ServerProbe] = []
+var worlds_note: Label = null
+var _worlds_timer: Timer = null
 var status_label: Label
 var version_label: Label
 ## Кнопка «Обновить до X»: видна, когда вышла версия новее (#300). На телефоне — крупная,
@@ -261,6 +267,8 @@ func _on_nick_changed(text: String) -> void:
 	together_button.disabled = err != ""
 	for b in net_buttons:
 		b.disabled = err != ""
+	if worlds_button != null:
+		worlds_button.disabled = err != ""
 	_refresh_load_buttons()   # #132
 	if err == "" and text.strip_edges() != profile.nick:
 		profile.nick = text.strip_edges()
@@ -1070,6 +1078,15 @@ func _build_together_screen() -> void:
 	screens["together"] = page
 	_dim_note(page, "До 4 игроков в одной домашней сети (один Wi-Fi). Один нажимает "
 			+ "«Создать игру», остальные — «Найти игру».")
+	# Наши миры — первой и крупно: ребёнок выбирает мир по картинке, а не набирает адрес.
+	var worlds_why: String = WorldList.apply_args(OS.get_cmdline_user_args())
+	if worlds_why != "":
+		push_warning("МЕНЮ: " + worlds_why)
+	if not WorldList.current()["worlds"].is_empty():
+		worlds_button = _button("Наши миры")
+		_style_primary(worlds_button)
+		worlds_button.pressed.connect(show_worlds)
+		page.add_child(worlds_button)
 	var net_actions: Array[Callable] = [show_host_form, show_browser, show_ip]
 	for k in 3:
 		var b: Button = _button(["Создать игру", "Найти игру", "Подключиться по IP"][k])
@@ -1393,7 +1410,7 @@ func go_back() -> void:
 			connect_back_button.pressed.emit()
 		"lobby":
 			lobby_leave_button.pressed.emit()
-		"host", "browser", "ip":
+		"host", "browser", "ip", "worlds":
 			show_screen("together")
 		"load":
 			load_back()
@@ -1530,6 +1547,7 @@ func _build_net_screens() -> void:
 	_build_workshop_screen()   # мастерская (ADR-011): три слота креатива
 	_build_atelier_screen()    # ателье (ADR-010): свой рисунок на грудке котика
 	_build_together_screen()   # детское меню: вместе по сети
+	_build_worlds_screen()     # наши миры: карточки с открыткой и состоянием
 	_build_settings_screen()   # детское меню: настройки
 	if _hero_page != null:
 		screens["hero"] = _hero_page   # телефон: имя и вид героя
@@ -1573,6 +1591,8 @@ func show_screen(screen: String) -> void:
 		return
 	if current_screen == "browser" and screen != "browser" and browser != null:
 		browser.stop()
+	if current_screen == "worlds" and screen != "worlds":
+		_stop_world_probes()
 	current_screen = screen
 	for k in screens:
 		(screens[k] as Control).visible = k == screen
@@ -1773,6 +1793,99 @@ func _use_lobby() -> void:
 	lobby = NetLobby.ensure(get_tree())
 	if not lobby.changed.is_connected(_refresh_lobby):
 		lobby.changed.connect(_refresh_lobby)
+
+
+# ------------------------------------------------------------------ «НАШИ МИРЫ»
+
+## Как часто заново спрашивать миры, пока экран открыт, с.
+const WORLDS_REFRESH: float = 20.0
+
+
+## Экран «Наши миры» (WorldList): карточка на мир — открытка, название и состояние по пробе
+## (ServerProbe). Тап по карточке — войти.
+func _build_worlds_screen() -> void:
+	var page: VBoxContainer = _net_page("Наши миры")
+	screens["worlds"] = page
+	var list: Array = WorldList.current()["worlds"]
+	for i in list.size():
+		var card: WorldCard = WorldCard.new()
+		card.custom_minimum_size = Vector2(NET_W, WorldCard.H)
+		card.setup(list[i])
+		card.pressed.connect(_on_world_card.bind(i))
+		page.add_child(card)
+		world_cards.append(card)
+		var probe: ServerProbe = ServerProbe.new()
+		probe.name = "Probe%d" % i
+		probe.finished.connect(_on_world_probe.bind(i))
+		page.add_child(probe)
+		world_probes.append(probe)
+	worlds_note = make_label("", 16, DIM_COLOR)
+	worlds_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	worlds_note.custom_minimum_size = Vector2(NET_W, 44)
+	page.add_child(worlds_note)
+	_worlds_timer = Timer.new()
+	_worlds_timer.wait_time = WORLDS_REFRESH
+	_worlds_timer.timeout.connect(refresh_worlds)
+	page.add_child(_worlds_timer)
+	var again: Button = _button("Обновить")
+	again.pressed.connect(refresh_worlds)
+	_buttons_row(page, [_back_button("together"), again])
+
+
+func show_worlds() -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	worlds_note.add_theme_color_override("font_color", DIM_COLOR)
+	worlds_note.text = "Выбери мир. «Спит» — сервер выключен или обновляется: загляни через пять минут."
+	show_screen("worlds")
+	refresh_worlds()
+	_worlds_timer.start()
+
+
+## Спросить все миры заново: кто в сети, сколько там котиков и та ли версия.
+func refresh_worlds() -> void:
+	for i in world_cards.size():
+		var w: Dictionary = world_cards[i].world
+		if not world_probes[i].busy():
+			world_probes[i].start(String(w["host"]), int(w["port"]))
+
+
+func _stop_world_probes() -> void:
+	if _worlds_timer != null:
+		_worlds_timer.stop()
+	for p in world_probes:
+		p.cancel()
+
+
+func _on_world_probe(res: Dictionary, i: int) -> void:
+	if i >= 0 and i < world_cards.size():
+		world_cards[i].set_probe(res)
+
+
+## Тап по карточке мира: в сети и версия та — входим; иначе говорим, почему нет.
+func _on_world_card(i: int) -> void:
+	if i < 0 or i >= world_cards.size():
+		return
+	var card: WorldCard = world_cards[i]
+	var w: Dictionary = card.world
+	var r: Dictionary = card.probe
+	if r.is_empty():
+		_worlds_say("Ещё спрашиваю «%s» — секунду…" % String(w["title"]), false)
+		return
+	if not WorldList.can_join(r):
+		var why: String = String(r.get("why", ""))
+		if not bool(r.get("online", false)):
+			why = "мир спит: сервер выключен или обновляется. Загляни через пять минут"
+		_worlds_say("«%s»: %s." % [String(w["title"]), why], true)
+		refresh_worlds()
+		return
+	ip_edit.text = "%s:%d" % [String(w["host"]), int(w["port"])]
+	connect_by_ip()
+
+
+func _worlds_say(text: String, warn: bool) -> void:
+	worlds_note.add_theme_color_override("font_color", ERR_COLOR if warn else DIM_COLOR)
+	worlds_note.text = text
 
 
 # ------------------------------------------------------------------ «НАЙТИ ИГРУ»

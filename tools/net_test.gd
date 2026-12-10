@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 86
-const SCHEMA_HASH: String = "bee663e33007022e2bdf99f6ed3fa98c"
+const SCHEMA_PROTO: int = 87
+const SCHEMA_HASH: String = "8353b50824fa150a67cc91e499df46dc"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -96,6 +96,7 @@ func _run() -> void:
 	_reached("размеры сообщений", _sizes())
 	_reached("рукопожатие", _handshake_table())
 	_reached("правила сервера", _server_rules())
+	_reached("наши миры", _worlds())   # список миров игры и разбор ответа на пробу
 	_reached("петля", await _loop())
 	_reached("схема", _schema())
 	print("")
@@ -179,7 +180,8 @@ func _codec() -> bool:
 			"biome": "snow",      # котолёт: биом мира хоста (PROTO 33)
 			"pack": "",           # свой мир сервера (PROTO 38)
 			"chat": 2,            # режим чата игры (ChatRules.Mode, PROTO 57)
-			"patterns": 1}        # рисунки из ателье в этой игре (PROTO 83)
+			"patterns": 1,        # рисунки из ателье в этой игре (PROTO 83)
+			"info": ""}           # сведения о сервере в ответе на пробу (PROTO 87)
 	ok("welcome туда-обратно", NetCodec.decode_welcome(NetCodec.encode_welcome(welcome)) == welcome)
 	# Свой мир сервера: файл мира едет в приветствии (gzip+base64) — большой тоже.
 	var pack_src: String = FileAccess.get_file_as_string("res://worlds/star_garden.json")
@@ -689,6 +691,119 @@ func _server_rules() -> bool:
 var _got: Dictionary = {}      ## узел → {тип: число}
 
 
+# ------------------------------------------------------------------ НАШИ МИРЫ (docs/server.md)
+
+## Ответ хоста на пробу, как его шлёт Net._on_auth: отказ «проба» и сведения в info.
+func _probe_welcome(info: Dictionary, name: String = "Мир") -> Dictionary:
+	return NetCodec.decode_welcome_loose(NetCodec.encode_welcome({"ok": false, "reason": NetS.R_PROBE,
+			"session_name": name, "biome": "meadow", "slot": -1, "info": JSON.stringify(info)}))
+
+
+func _worlds() -> bool:
+	print("== Наши миры: список и проба ==")
+	# Список игры.
+	var list: Dictionary = WorldList.builtin()
+	var ws: Array = list["worlds"]
+	var arts_ok: bool = true
+	for w in ws:
+		arts_ok = arts_ok and ((w["art"] as Array).is_empty() or WorldList.art_error(w["art"]) == "")
+	for id in WorldList.ART_SPARE:
+		arts_ok = arts_ok and WorldList.art_error(WorldList.ART_SPARE[id]) == ""
+	ok("список миров игры: без ошибок, не пуст, у каждого адрес и порт; открытки — %d × %d" % [WorldList.ART_W, WorldList.ART_H],
+			(list["errors"] as Array).is_empty() and ws.size() >= 1 and arts_ok and String(ws[0]["host"]) != ""
+			and int(ws[0]["port"]) > 0 and String(ws[0]["title"]) != "", str(list["errors"]))
+	var a1: Dictionary = WorldList.split_addr("Woody-Vie.tun.ply.gg:51164")
+	var a2: Dictionary = WorldList.split_addr("10.1.1.17")
+	ok("адрес мира: имя и порт; без порта — порт игры; кривой — словами",
+			bool(a1["ok"]) and a1["host"] == "woody-vie.tun.ply.gg" and int(a1["port"]) == 51164
+			and bool(a2["ok"]) and int(a2["port"]) == int(NetS.GAME_PORT)
+			and not bool(WorldList.split_addr("")["ok"]) and not bool(WorldList.split_addr("мир:1")["ok"])
+			and not bool(WorldList.split_addr("a.b:99999")["ok"]) and not bool(WorldList.split_addr("http://a.b:1")["ok"]))
+	var art: Array = []
+	for y in WorldList.ART_H:
+		art.append(".".repeat(WorldList.ART_W - 1) + "4")
+	var raw: Array = [
+		{"id": "one", "title": "Первый", "addr": "a.example.org:1000", "about": "тест", "biome": "snow", "art": art},
+		{"id": "one", "title": "Двойник", "addr": "b.example.org"},
+		{"id": "two", "title": "", "addr": "b.example.org"},
+		{"id": "three", "title": "Третий", "addr": "плохой адрес"},
+		{"id": "four", "title": "Четвёртый", "addr": "c.example.org", "art": ["коротко"]},
+		"не запись"]
+	var cl: Dictionary = WorldList.clean(raw)
+	ok("проверка списка: двойник id, пустое название, кривой адрес и не запись пропущены; кривая открытка — мир без рисунка",
+			(cl["worlds"] as Array).size() == 2 and cl["worlds"][0]["id"] == "one" and int(cl["worlds"][0]["port"]) == 1000
+			and (cl["worlds"][0]["art"] as Array).size() == WorldList.ART_H and cl["worlds"][1]["id"] == "four"
+			and (cl["worlds"][1]["art"] as Array).is_empty() and (cl["errors"] as Array).size() == 5, str(cl["errors"]))
+	var text: String = JSON.stringify({"format": WorldList.FORMAT, "worlds": raw.slice(0, 1)})
+	ok("тот же список JSON-текстом (флаг --worlds=): разобран; не JSON и чужой формат — словами",
+			(WorldList.parse(text)["worlds"] as Array).size() == 1 and (WorldList.parse(text)["errors"] as Array).is_empty()
+			and (WorldList.parse("не json")["worlds"] as Array).is_empty()
+			and (WorldList.parse(JSON.stringify({"format": "x", "worlds": []}))["errors"] as Array).size() == 1)
+	# Ответ хоста: тот же welcome, но сервер может быть старее — без поля info.
+	var old: Dictionary = {"ok": false, "reason": "версии разные: протокол хоста 86, у вас 0", "seed": 0, "slot": -1,
+			"session_name": "Мур-Глитч", "nick": "", "mission": "", "biome": "meadow", "pack": "", "chat": 1, "patterns": 1}
+	var old_w: Dictionary = NetCodec.decode_welcome_loose(var_to_bytes(old))
+	var bad_type: Dictionary = old.duplicate()
+	bad_type["biome"] = 5
+	ok("ответ старого сервера (без info) разбирается; строгий разбор его не берёт; чужой тип поля и мусор — {}",
+			old_w.get("session_name") == "Мур-Глитч" and old_w.get("info") == ""
+			and NetCodec.decode_welcome(var_to_bytes(old)).is_empty()
+			and NetCodec.decode_welcome_loose(var_to_bytes(bad_type)).is_empty()
+			and NetCodec.decode_welcome_loose(var_to_bytes(123)).is_empty()
+			and NetCodec.decode_welcome_loose(var_to_bytes({"reason": "нет ok"})).is_empty())
+	var mine: int = 87
+	var r_old: Dictionary = ServerProbe.parse_reply(old_w, 120, mine, "0.58.0")
+	var r_same: Dictionary = ServerProbe.parse_reply(old_w, 120, 86, "0.57.1")
+	ok("старый сервер: жив, название и протокол из отказа; протокол младше — «ещё обновляется», тот же — можно войти",
+			bool(r_old["online"]) and r_old["name"] == "Мур-Глитч" and int(r_old["proto"]) == 86 and int(r_old["n"]) == -1
+			and String(r_old["why"]).contains("обновляется") and not WorldList.can_join(r_old)
+			and r_same["why"] == "" and WorldList.can_join(r_same) and WorldList.status_line(r_same) == "в сети",
+			"%s | %s" % [str(r_old["why"]), WorldList.status_line(r_same)])
+	var info: Dictionary = {"v": 1, "proto": mine, "build": "0.58.0", "name": "Мир", "n": 3, "max": 40, "open": true,
+			"day": 12, "st": "game", "title": "Космосклон", "biome": "snow"}
+	var r_new: Dictionary = ServerProbe.parse_reply(_probe_welcome(info), 80, mine, "0.58.0")
+	var empty: Dictionary = info.duplicate()
+	empty["n"] = 0
+	ok("новый сервер: игроки, места, смена, название и биом мира; строка карточки — «в сети · котиков: 3», пусто — «пока никого»",
+			bool(r_new["online"]) and int(r_new["n"]) == 3 and int(r_new["max"]) == 40 and int(r_new["day"]) == 12
+			and r_new["st"] == "game" and r_new["title"] == "Космосклон" and r_new["biome"] == "snow" and r_new["why"] == ""
+			and WorldList.can_join(r_new) and WorldList.status_line(r_new) == "в сети · котиков: 3"
+			and WorldList.status_line(ServerProbe.parse_reply(_probe_welcome(empty), 80, mine, "0.58.0")) == "в сети · пока никого",
+			WorldList.status_line(r_new))
+	var newer: Dictionary = info.duplicate()
+	newer["proto"] = mine + 1
+	var build_new: Dictionary = info.duplicate()
+	build_new["build"] = "0.59.0"
+	var build_old: Dictionary = info.duplicate()
+	build_old["build"] = "0.57.1"
+	var full: Dictionary = info.duplicate()
+	full["n"] = 40
+	var closed: Dictionary = info.duplicate()
+	closed["open"] = false
+	ok("почему нельзя войти: мир новее — «обнови игру», старее — «ещё обновляется», мест нет, игра закрыта",
+			String(ServerProbe.parse_reply(_probe_welcome(newer), 1, mine, "0.58.0")["why"]).contains("обнови игру")
+			and String(ServerProbe.parse_reply(_probe_welcome(build_new), 1, mine, "0.58.0")["why"]).contains("обнови игру")
+			and String(ServerProbe.parse_reply(_probe_welcome(build_old), 1, mine, "0.58.0")["why"]).contains("обновляется")
+			and ServerProbe.parse_reply(_probe_welcome(full), 1, mine, "0.58.0")["why"] == NetS.R_FULL
+			and ServerProbe.parse_reply(_probe_welcome(closed), 1, mine, "0.58.0")["why"] == NetS.R_CLOSED
+			and ServerProbe.version_cmp("0.58.0", "0.57.12") == 1 and ServerProbe.version_cmp("0.9.0", "0.10.0") == -1
+			and ServerProbe.version_cmp("dev", "0.1.0") == 0)
+	var junk: Dictionary = NetCodec.decode_welcome_loose(NetCodec.encode_welcome({"ok": false, "reason": NetS.R_PROBE,
+			"session_name": "Мир", "info": "не json"}))
+	var silent: Dictionary = ServerProbe.offline(ServerProbe.WHY_SILENT)
+	ok("мусор вместо сведений — мир в сети без подробностей; непонятный ответ — «нужна другая версия»; молчит — «спит», и на карточке «спрашиваю…», пока ответа нет",
+			bool(ServerProbe.parse_reply(junk, 1, mine, "x")["online"]) and int(ServerProbe.parse_reply(junk, 1, mine, "x")["n"]) == -1
+			and String(ServerProbe.parse_reply({}, 1, mine, "x")["why"]).contains("другая версия")
+			and not bool(silent["online"]) and WorldList.status_line(silent) == "спит" and not WorldList.can_join(silent)
+			and WorldList.status_line({}) == "спрашиваю…" and not WorldList.can_join({}))
+	var rude: Dictionary = info.duplicate()
+	rude["title"] = "дебил мир"
+	ok("название мира пишет чужой человек: грубое слово на карточке заменено",
+			String(ServerProbe.parse_reply(_probe_welcome(rude, "дебил сервер"), 1, mine, "0.58.0")["title"]) != "дебил мир"
+			and String(ServerProbe.parse_reply(_probe_welcome(rude, "дебил сервер"), 1, mine, "0.58.0")["name"]) != "дебил сервер")
+	return true
+
+
 func _make(holder_name: String) -> Node:
 	var h: Node = Node.new()
 	h.name = holder_name
@@ -817,6 +932,34 @@ func _loop() -> bool:
 	ok("второй вход тем же uid: отказ «уже в игре»", twin_reason[0] == NetS.R_SAME_HERO, "«%s»" % twin_reason[0])
 	await _frames(40)
 	ok("после отказа близнецу у хоста 4 игрока", host.peers.size() == 4)
+
+	# Проба (меню «Наши миры»): спросить сервер по игровому порту, не входя в игру.
+	var probe: ServerProbe = ServerProbe.new()
+	root.add_child(probe)
+	var got: Array = [{}]
+	probe.finished.connect(func(r: Dictionary) -> void: got[0] = r)
+	host.info_provider = func() -> Dictionary: return {"day": 7, "st": "game", "title": "Сад", "biome": "snow"}
+	probe.start(LOOP, port)
+	await _until(func() -> bool: return not (got[0] as Dictionary).is_empty(), 6.0)
+	var pr: Dictionary = got[0]
+	ok("проба: сервер в сети — название, игроки и места, версия, смена, название и биом мира",
+			bool(pr.get("online", false)) and pr.get("name") == "Петля" and int(pr.get("n", -1)) == 4
+			and int(pr.get("max", -1)) == 4 and int(pr.get("proto", -1)) == int(NetS.PROTO)
+			and pr.get("build") == NetS.build_id() and int(pr.get("day", 0)) == 7 and pr.get("st") == "game"
+			and pr.get("title") == "Сад" and pr.get("biome") == "snow" and int(pr.get("ms", -1)) >= 0, str(pr))
+	ok("проба: мест нет — так и сказано, войти нельзя", pr.get("why") == NetS.R_FULL and not WorldList.can_join(pr)
+			and WorldList.status_line(pr).contains(NetS.R_FULL), WorldList.status_line(pr))
+	await _frames(40)
+	ok("проба — не игрок: у хоста по-прежнему 4 игрока, слот не занят, отказанных не осталось",
+			host.peers.size() == 4 and host._accepted.is_empty() and host._rejected.is_empty())
+	got[0] = {}
+	probe.timeout_ms = 700
+	probe.start(LOOP, port + 200)
+	await _until(func() -> bool: return not (got[0] as Dictionary).is_empty(), 4.0)
+	ok("проба: по адресу никого нет — «спит»", not (got[0] as Dictionary).is_empty()
+			and not bool(got[0].get("online", true)) and WorldList.status_line(got[0]) == "спит" and not probe.busy(), str(got[0]))
+	probe.queue_free()
+	host.info_provider = Callable()
 
 	# Каналы.
 	host.send(NetCodec.Msg.STATE, NetCodec.encode_state(1, [], [], []))

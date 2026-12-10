@@ -271,6 +271,51 @@ class Runner extends Node:
 			fails += 1
 			print("  FAIL %s %s" % [label, extra])
 
+	# --- «Наши миры» (WorldList, docs/server.md): кнопка, карточки, состояние по пробе.
+	## Тест в сеть не ходит: миры карточек подменены петлёй с мёртвым портом, пробы ждут 0,2 с.
+	func _worlds_screen(menu, net: Node) -> void:
+		var list: Array = WorldList.builtin()["worlds"]
+		var page_h: float = (menu.screens["together"] as Control).get_combined_minimum_size().y
+		_ok("«Вместе по сети»: первой — кнопка «Наши миры», страница помещается в 720",
+				menu.worlds_button != null and menu.worlds_button.is_visible_in_tree() and menu.worlds_button.text == "Наши миры"
+				and menu.worlds_button.get_index() < menu.net_buttons[0].get_index() and page_h <= 700.0, "%.0f px" % page_h)
+		menu.show_screen("worlds")
+		var cards: Array = menu.world_cards
+		_ok("«Наши миры»: по карточке на мир из списка игры; пока ответа нет — «спрашиваю…»",
+				cards.size() == list.size() and cards.size() >= 1 and cards[0].world["title"] == list[0]["title"]
+				and cards[0].status_text() == "спрашиваю…" and cards[0].is_visible_in_tree()
+				and (menu.screens["worlds"] as Control).get_combined_minimum_size().y <= 700.0)
+		for i in cards.size():
+			cards[i].world = (cards[i].world as Dictionary).duplicate()
+			cards[i].world["host"] = "127.0.0.1"
+			cards[i].world["port"] = 9
+			menu.world_probes[i].timeout_ms = 200
+		var card = cards[0]
+		var live: Dictionary = {"online": true, "name": "Мир", "n": 3, "max": 40, "why": "", "proto": int(net.PROTO)}
+		card.set_probe(live)
+		var ok_text: String = card.status_text()
+		var ok_col: Color = card.status_color()
+		card.set_probe({"online": true, "name": "Мир", "n": 40, "max": 40, "why": net.R_FULL})
+		var full_text: String = card.status_text()
+		card.set_probe({"online": false, "why": "не отвечает"})
+		_ok("карточка: «в сети · котиков: 3» зелёным, «в сети, но мест нет» жёлтым, «спит» серым",
+				ok_text == "в сети · котиков: 3" and ok_col == card.C_OK and full_text == "в сети, но " + String(net.R_FULL)
+				and card.status_text() == "спит" and card.status_color() == card.C_OFF, "%s | %s | %s" % [ok_text, full_text, card.status_text()])
+		card.pressed.emit()
+		_ok("тап по спящему миру: не подключаемся, а говорим, что мир спит; пробу спрашиваем заново",
+				menu.current_screen == "worlds" and menu.worlds_note.text.contains("спит") and not net.is_online()
+				and menu.world_probes[0].busy(), menu.worlds_note.text)
+		card.set_probe({})
+		card.pressed.emit()
+		_ok("тап, пока мир не ответил, — «ещё спрашиваю»", menu.current_screen == "worlds"
+				and menu.worlds_note.text.contains("спрашиваю"), menu.worlds_note.text)
+		menu.go_back()
+		var idle: bool = true
+		for p in menu.world_probes:
+			idle = idle and not p.busy()
+		_ok("«Назад» Android с «Наших миров» — «Вместе по сети»; пробы остановлены", menu.current_screen == "together"
+				and idle and menu._worlds_timer.is_stopped())
+
 	# --- Ник
 	func _check_nicks() -> void:
 		var bad_ok: Array = []
@@ -736,8 +781,8 @@ class Runner extends Node:
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:
 		var net: Node = get_tree().root.get_node("Net")
-		_ok("экраны построены: свободная, мастерская, ателье, вместе, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
-				menu.screens.size() == 13 and menu.screens.has("campaign") and menu.screens.has("free")
+		_ok("экраны построены: свободная, мастерская, ателье, вместе, наши миры, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
+				menu.screens.size() == 14 and menu.screens.has("campaign") and menu.screens.has("free") and menu.screens.has("worlds")
 				and menu.screens.has("workshop") and menu.screens.has("atelier")
 				and menu.screens.has("together") and menu.screens.has("settings") and menu.current_screen == "main"
 				and not menu.screens["host"].visible and menu.screens["main"].visible)
@@ -772,6 +817,7 @@ class Runner extends Node:
 		menu.show_screen("ip")
 		menu.go_back()
 		_ok("«Назад» Android с «По IP» — экран «Вместе по сети»", menu.current_screen == "together")
+		_worlds_screen(menu, net)
 		menu.show_screen("main")
 		menu.net_buttons[0].pressed.emit()
 		_ok("«Создать игру» — форма: имя «Мурград <ник>», сид пусто, мест 4, порт из профиля",
@@ -1728,7 +1774,7 @@ var _step: int = 0
 var _menu = null
 var _frames: int = 0
 var _shot_path: String = ""
-## Какой экран меню снимать (--menu-screen=free|workshop|settings|…); пусто — главный.
+## Какой экран меню снимать (--menu-screen=free|workshop|settings|worlds|…); пусто — главный.
 var _shot_screen: String = ""
 ## «Размер надписей» для снимка (--menu-ui=2 — как на телефоне; вместе с --touch меню
 ## растёт под экран). Ноль — как есть.
@@ -2190,13 +2236,20 @@ func _shot_step() -> bool:
 				_menu.atelier_guide = 6
 				_menu.atelier_next_guide()
 				_menu.atelier_editor.select(5)
+			elif _shot_screen == "worlds":
+				_menu.show_worlds()   # «Наши миры»: пробы спрашивают миры (свой список — флаг --worlds=)
 			elif _shot_screen != "" and _menu.screens.has(_shot_screen):
 				_menu.show_screen(_shot_screen)
 			_frames = 0
 			_step = 1
 		1:
-			# Превью дышит; снимаем, когда герой стоит лицом вправо.
-			if _frames >= 45:
+			# Превью дышит; снимаем, когда герой стоит лицом вправо. «Наши миры» — когда миры
+			# ответили (или вышло время пробы).
+			var asking: bool = false
+			if _shot_screen == "worlds":
+				for p in _menu.world_probes:
+					asking = asking or p.busy()
+			if (_frames >= 45 and not asking) or _frames >= 600:
 				_step = 2
 				_save_shot()
 		3:

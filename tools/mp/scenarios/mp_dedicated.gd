@@ -9,6 +9,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## пути звала A* с клеткой вне мира (ошибка в журнале на каждое эхо), а награду за отбитый
 ## налёт не получал никто.
 ##
+## Проба (меню «Наши миры»): клиент спрашивает свой сервер по игровому порту — тот отвечает,
+## сколько на нём игроков (без записи «сервера») и идёт ли игра; игроком проба не становится.
+##
 ## Сервер одного края: котолёт летает только над своей планетой (docs/server.md).
 ## Клиент 0 садится в кабину, клиент 1 остаётся на земле; кнопка стартует без него.
 ## Экипаж видит звёзды и получает рыбок, оставшийся — взлёт и посадку; мир, сид и
@@ -152,9 +155,33 @@ func run_client(i: int) -> void:
 	ok("c%d: марионетки сервера нет" % i, not heroes.has(1), str(heroes.keys()))
 	ok("c%d: видит второго клиента" % i, heroes.size() == clients - 1, "%d" % heroes.size())
 	ok("c%d: героев в игре — только клиенты" % i, Game.players.size() == clients, "%d" % Game.players.size())
+	if i == 1:
+		await _client_probe()
 	await _client_lap(i)
 	await barrier("done")
 	finish()
+
+
+## Проба (меню «Наши миры», docs/server.md): клиент спрашивает свой же сервер по игровому
+## порту, как спросило бы меню, — не входя в игру второй раз.
+func _client_probe() -> void:
+	var probe: ServerProbe = ServerProbe.new()
+	add_child(probe)
+	var got: Array = [{}]
+	probe.finished.connect(func(r: Dictionary) -> void: got[0] = r)
+	probe.start(String(Net.session.get("host_ip", "127.0.0.1")), int(Net.session.get("port", 0)))
+	var answered: bool = await wait_until(func() -> bool: return not (got[0] as Dictionary).is_empty(), 8.0)
+	var r: Dictionary = got[0]
+	ok("c1: проба выделенного сервера: в сети, игроков — по числу клиентов (без «сервера»), мест — без его места, игра идёт, версия та же — войти можно",
+			answered and bool(r.get("online", false)) and int(r.get("n", -1)) == clients
+			and int(r.get("max", -1)) == Balance.MP_MAX_PLAYERS and r.get("st") == "game" and int(r.get("day", 0)) >= 1
+			and r.get("name") == String(Net.session.get("session_name", "")) and r.get("biome") == World.biome
+			and int(r.get("proto", -1)) == Net.PROTO and r.get("why") == "" and WorldList.can_join(r)
+			and WorldList.status_line(r) == "в сети · котиков: %d" % clients, str(r))
+	await wait(1.0)
+	ok("c1: проба — не игрок: список игроков прежний", Net.peers.size() == clients + 1 and Game.players.size() == clients,
+			"в списке %d" % Net.peers.size())
+	probe.queue_free()
 
 
 ## Облёт: клиент 0 летит, клиент 1 смотрит с земли.
