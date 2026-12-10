@@ -198,6 +198,22 @@ systemctl --user start glitch-core.service glitch-resort.service glitch-autoupda
 вернуть сохранение из резервной копии автообновления
 (`~/.local/opt/glitch-core/backups/<время>-upgrade-<версия>/`).
 
+## Ключ MiniMax для К3г
+
+На ONELAN ключ уже установлен у пользователя `mur` в
+`~/.config/glitch-core/keeper.env` с правами `0600`. Его читает будущая служба
+хранителей. Для неё предусмотрите в секции `[Service]` пользовательского systemd:
+
+```ini
+EnvironmentFile=-%h/.config/glitch-core/keeper.env
+```
+
+Служба берёт `MINIMAX_API_KEY` из окружения и использует
+`https://api.minimax.io/v1`, модель `MiniMax-M3.1-Flash` и `reasoning_effort=low`.
+Значение ключа остаётся в закрытом файле. Если ключа нет или API недоступен,
+хранитель продолжает работу по меню и шаблонам из [ADR-009](adr/0009-living-universe.md#5-хранитель).
+Ключ подготовлен, подключение службы относится к этапу К3г.
+
 ## Дальше
 
 | Задача | Что делать |
