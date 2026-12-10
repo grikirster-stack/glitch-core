@@ -1,4 +1,5 @@
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,13 +41,22 @@ class ConfigTests(unittest.TestCase):
         config = constellation.load(OURS)
         self.assertEqual([world.id for world in config.worlds], ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"])
         self.assertEqual([world.port for world in config.worlds], [24642, 24652, 24662, 24672])
-        # Живые миры уже с адресами, новые ждут туннелей.
-        self.assertEqual([world.enabled for world in config.worlds], [True, True, False, False])
+        # У всех четырёх миров есть туннель: созвездие развёрнуто целиком.
+        self.assertEqual([world.enabled for world in config.worlds], [True, True, True, True])
         self.assertEqual(config.worlds[0].slot, "mp_Мур_Глитч_auto")
         self.assertEqual(config.worlds[1].slot, "mp_Космосклон_auto")
         self.assertEqual(config.worlds[3].slot, "mp_Заводной_двор_auto")
         for world in config.worlds:
             self.assertTrue((KIT.parent.parent / "worlds" / world.world.removeprefix("res://worlds/")).is_file(), world.world)
+
+    def test_game_list_has_the_same_addresses(self):
+        """Игра и сервер называют один адрес мира: список «Наши миры» и настройки набора."""
+        game_list = (KIT.parent.parent / "scripts" / "net" / "world_list.gd").read_text(encoding="utf-8")
+        builtin = game_list[game_list.index("const WORLDS: Array = ["):game_list.index("const ART_SPARE")]
+        in_game = dict(re.findall(r'\{"id": "([a-z_0-9]+)".*?\n\s*"addr": "([^"]+)"', builtin))
+        config = constellation.load(OURS)
+        self.assertEqual(in_game, {world.id: world.public for world in config.worlds})
+        self.assertEqual(list(in_game), [world.id for world in config.worlds])
 
     def test_rejects_clashing_and_malformed_worlds(self):
         with tempfile.TemporaryDirectory() as directory:
