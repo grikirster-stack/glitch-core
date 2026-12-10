@@ -44,6 +44,145 @@ def after(S, tim, key, extra=0.2):
         tim.act([{"wait": rest}])
 
 
+def pan_setup(tim, at, smooth):
+    """Камера плавно едет в точку at (клетки мира): шаг setup без паузы. В узком кадре — те же поправки, что
+    у PD.cam: площадка остаётся по центру, горизонт ниже середины."""
+    x, y = at
+    if tim.portrait_center is not None:
+        x = min(max(x, tim.portrait_center - 0.6), tim.portrait_center + 0.6)
+        y -= 2.0
+    return {"setup": {"cam": {"at": [x * 16, y * 16], "smooth": smooth}}, "dur": 0}
+
+
+class Pult:
+    """Пульт заводного котика в кадре (docs/clockwork.md): окно пульта, щелчки по его кнопкам, пуск и табло
+    «лента словами». Тим подходит к пульту и открывает окно клавишей E; ленту набирает щелчками по тем же
+    кнопкам, что и игрок. В широком кадре окно стоит слева — пульт и котик видны рядом; в вертикальном оно
+    занимает кадр целиком. Пока котик идёт, Тим отходит от пульта: иначе его голова закрывает ленту над пультом.
+    Табло — рисунок съёмки: какая команда выполняется, оно берёт из игры."""
+
+    def __init__(self, S, tim, cell, middle, portrait, board_y=34.8):
+        self.S, self.tim = S, tim
+        self.x, self.y = cell
+        self.middle = middle                 # середина кадра, клетки: по ней ставится табло
+        self.portrait = portrait
+        self.near_x = self.x + 1             # отсюда Тим достаёт до пульта клавишей E
+        self.aside_x = self.x + 2            # сюда он отходит, пока котик идёт
+        self.board_y = board_y
+        self.pads = {}                       # кнопки окна: имя → точка экрана (из статуса игры)
+
+    def state(self):
+        """Что говорит о себе пульт: лента, состояние, клетка котика, выполняемая клетка ленты — из игры."""
+        ack = self.tim.act([{"setup": {"mprobe": [self.x, self.y, self.x, self.y]}, "dur": 0}, {"wait": 0.05}])
+        return next((m for m in ack.get("mprobe") or [] if m.get("kind") == "Clockwork"), {})
+
+    def board(self, cmds, per_row, title):
+        """Табло «лента словами»: команды строками по per_row клеток."""
+        rows = [[WORDS[c] for c in cmds[i:i + per_row]] for i in range(0, len(cmds), per_row)]
+        width = 29 if per_row <= 4 else 28       # шесть клеток по 28 px — 10,5 клетки мира: входят в узкий кадр
+        left = self.middle - per_row * width / 32.0
+        return {"board": [{"id": "tape", "remove": True},
+                          {"id": "tape", "at": [left, self.board_y], "cell": [width, 12], "title": title,
+                           "cells": rows, "grow": 0.4}]}
+
+    def window(self, show):
+        """Открыть окно пульта (Тим подходит и жмёт E) или закрыть его."""
+        tim, dock = self.tim, 0 if self.portrait else -1
+        if not show:
+            tim.act([{"setup": {"clockwork_ui": False}, "dur": 0}, {"wait": 0.15}])
+            return
+        ack = tim.act([{"setup": {"clockwork_ui": {"dock": dock}}, "dur": 0},
+                       {"goto": [self.near_x, self.y], "max": 6}, {"face": -1},
+                       {"use": [self.x, self.y], "key": 69}, {"wait": 0.4}])
+        panel = ((ack.get("status") or {}).get("panel") or {}).get("clockwork") or {}
+        if not panel:
+            self.S.note("окно пульта открыл режиссёр")
+            ack = tim.act([{"setup": {"clockwork_ui": {"at": [self.x, self.y], "dock": dock}}}, {"wait": 0.3}])
+            panel = ((ack.get("status") or {}).get("panel") or {}).get("clockwork") or {}
+        self.pads.clear()
+        self.pads.update(panel.get("buttons") or {})
+
+    def press(self, name, gap=0.3):
+        """Кнопка окна пульта: щелчок мышью в её середину; нет точки — та же кнопка по имени."""
+        if name in self.pads:
+            self.tim.act([{"click": self.pads[name], "dur": gap}])
+        else:
+            self.S.note("кнопку окна нажал режиссёр по имени", name)
+            self.tim.act([{"setup": {"clockwork_press": name}, "dur": 0}, {"wait": gap}])
+
+    def type_tape(self, cmds, gap=0.28, clear=False):
+        """Тим набирает ленту кнопками окна. Что встало на ленту, сверяется с игрой."""
+        if clear:
+            self.press("clear", 0.35)
+        for cmd in cmds:
+            self.press(f"cmd:{cmd}", gap)
+        want = ", ".join(WORDS[c] for c in cmds)
+        got = str(self.state().get("tape", ""))
+        if got != want:
+            self.S.note("ленту поставил режиссёр: в окне набралось", got)
+            self.tim.act([{"setup": {"machine_set": [[self.x, self.y, {"tape": cmds}]]}, "dur": 0}, {"wait": 0.2}])
+
+    def home(self):
+        """Тим возвращает котика к пульту кнопкой «на место»."""
+        self.window(True)
+        self.press("home", 0.35)
+        self.window(False)
+
+    def launch(self, cmds, per_row, label, voice=None, pan=None):
+        """Пуск: Тим жмёт кнопку, окно закрывается, над стендом встаёт табло с лентой словами, Тим отходит от
+        пульта. voice — реплика рассказчицы, которая начинается вместе с пуском; pan — (точка, плавность):
+        камера едет туда, пока котик идёт. Возвращает ack пуска."""
+        tim = self.tim
+        self.press("run", 0.2)
+        self.window(False)
+        steps = [{"setup": self.board(cmds, per_row, label), "dur": 0}]
+        if pan:
+            steps.append(pan_setup(tim, pan[0], pan[1]))
+        ack = tim.act(steps + [{"wait": 0.05}])
+        if voice:
+            self.S.say(tim, voice, pause=0.0, block=False)
+        tim.act([{"goto": [self.aside_x, self.y], "max": 4}, {"face": -1}])
+        return ack
+
+    def follow(self, cmds, per_row, limit, timed=(), on_cur=None):
+        """Пока котик выполняет ленту, рамка на табло идёт за ним: какую клетку он выполняет — из игры.
+        timed — [(секунда от пуска, действие)], on_cur — {номер клетки ленты: действие}. Возвращает последнее
+        состояние пульта; в нём far — самый левый столбец, до которого дошёл котик, right — самый правый."""
+        tim = self.tim
+
+        def clock(ack):
+            """Часы игры, с: по ним, а не по кадрам, — репетиция идёт без записи, и кадры там не секунды."""
+            return float((((ack.get("status") or {}).get("game") or {}).get("time")) or 0.0)
+
+        start = clock(tim.act([{"wait": 0.02}]))
+        todo = sorted(timed, key=lambda row: row[0])
+        hooks = dict(on_cur or {})
+        shown, seen, far, right = None, {}, None, None
+        for _turn in range(int(limit / 0.1) + 20):
+            ack = tim.act([{"setup": {"mprobe": [self.x, self.y, self.x, self.y]}, "dur": 0}, {"wait": 0.1}])
+            now = next((m for m in ack.get("mprobe") or [] if m.get("kind") == "Clockwork"), {})
+            seen = now or seen
+            elapsed = clock(ack) - start
+            while todo and elapsed >= todo[0][0]:
+                todo.pop(0)[1]()
+            if now.get("cat"):
+                far = now["cat"][0] if far is None else min(far, now["cat"][0])
+                right = now["cat"][0] if right is None else max(right, now["cat"][0])
+            cur = int(now.get("cur", -1))
+            if cur != shown and 0 <= cur < len(cmds):
+                tim.act([{"setup": {"board": [{"id": "tape", "mark": [[cur // per_row, cur % per_row]]}]},
+                          "dur": 0}])
+                shown = cur
+                if cur in hooks:
+                    hooks.pop(cur)()
+            if (int(now.get("state", 0)) != 1 and elapsed > 0.6) or elapsed > limit:
+                break
+        for _second, action in todo:
+            action()
+        tim.act([{"setup": {"board": [{"id": "tape", "mark": []}]}, "dur": 0}])
+        return dict(seen, far=far, right=right)
+
+
 # ------------------------------------------------------------------ R01. РОБОТ ИЛИ АВТОМАТ
 class R01:
     """Чем робот отличается от автомата. Всё в кадре — настоящая механика. Автомат с угощением из каталога схем:
@@ -183,10 +322,9 @@ class R01:
         portrait = tim.portrait_center is not None
         EMB, PLATE, DISP, CON = cls.EMB, cls.PLATE, cls.DISP, cls.CON
         kir_x = cls.KIR_X
-        near_x = CON + 1                     # отсюда Тим достаёт до пульта клавишей E
-        aside_x = CON + 2                    # сюда он отходит, пока котик идёт: лента над пультом открыта
         apple = I["APPLE"]
-        pads = {}                            # кнопки окна пульта: имя → точка экрана (из статуса игры)
+        pult = Pult(S, tim, (CON, G), cls.CENTER if portrait else cls.WIDE_X, portrait)
+        aside_x = pult.aside_x
 
         def probe(rect):
             ack = tim.act([{"setup": {"mprobe": rect}, "dur": 0}, {"wait": 0.05}])
@@ -198,109 +336,12 @@ class R01:
             left = int((found.get((DISP, G - 1), {}).get("items") or {}).get(str(apple), 0))
             return int(found.get((DISP, G), {}).get("given", 0)), left
 
-        def robot():
-            return probe([CON, G, CON, G]).get((CON, G), {})
-
         def names(rows):
             return {"tags": [{"at": [x, y], "text": text, "color": C_NOTE} for x, y, text in rows]}
 
         def camera():
             PD.cam(tim, at=(cls.CENTER if portrait else cls.WIDE_X, cls.CAM_Y), zoom=3.2 if portrait else 4.4,
                    smooth=0)
-
-        def tape_board(cmds, per_row, title):
-            """Табло «лента словами»: команды строками по per_row клеток. Рисунок съёмки."""
-            rows = [[WORDS[c] for c in cmds[i:i + per_row]] for i in range(0, len(cmds), per_row)]
-            width = 29 if per_row <= 4 else 28       # шесть клеток по 28 px — 10,5 клетки мира: входят в узкий кадр
-            middle = cls.CENTER if portrait else cls.WIDE_X
-            left = middle - per_row * width / 32.0
-            return {"board": [{"id": "tape", "remove": True},
-                              {"id": "tape", "at": [left, 34.8], "cell": [width, 12], "title": title, "cells": rows,
-                               "grow": 0.4}]}
-
-        def window(show):
-            """Окно пульта: Тим подходит и открывает его клавишей E. В широком кадре окно стоит слева — пульт
-            и котик видны рядом; в вертикальном оно занимает кадр целиком."""
-            if not show:
-                tim.act([{"setup": {"clockwork_ui": False}, "dur": 0}, {"wait": 0.15}])
-                return
-            ack = tim.act([{"setup": {"clockwork_ui": {"dock": 0 if portrait else -1}}, "dur": 0},
-                           {"goto": [near_x, G], "max": 6}, {"face": -1},
-                           {"use": [CON, G], "key": 69}, {"wait": 0.4}])
-            panel = ((ack.get("status") or {}).get("panel") or {}).get("clockwork") or {}
-            if not panel:
-                S.note("окно пульта открыл режиссёр")
-                ack = tim.act([{"setup": {"clockwork_ui": {"at": [CON, G], "dock": 0 if portrait else -1}}},
-                               {"wait": 0.3}])
-                panel = ((ack.get("status") or {}).get("panel") or {}).get("clockwork") or {}
-            pads.clear()
-            pads.update(panel.get("buttons") or {})
-
-        def press(name, gap=0.3):
-            """Кнопка окна пульта: щелчок мышью в её середину; нет точки — та же кнопка по имени."""
-            if name in pads:
-                tim.act([{"click": pads[name], "dur": gap}])
-            else:
-                S.note("кнопку окна нажал режиссёр по имени", name)
-                tim.act([{"setup": {"clockwork_press": name}, "dur": 0}, {"wait": gap}])
-
-        def type_tape(cmds, gap=0.28, clear=False):
-            """Тим набирает ленту кнопками окна. Что встало на ленту, сверяется с игрой."""
-            if clear:
-                press("clear", 0.35)
-            for cmd in cmds:
-                press(f"cmd:{cmd}", gap)
-            want = ", ".join(WORDS[c] for c in cmds)
-            got = str(robot().get("tape", ""))
-            if got != want:
-                S.note("ленту поставил режиссёр: в окне набралось", got)
-                tim.act([{"setup": {"machine_set": [[CON, G, {"tape": cmds}]]}, "dur": 0}, {"wait": 0.2}])
-
-        def follow(cmds, per_row, limit, timed=(), on_cur=None):
-            """Пока котик выполняет ленту, рамка на табло идёт за ним: какую клетку он выполняет — из игры.
-            timed — [(секунда от пуска, действие)], on_cur — {номер клетки ленты: действие}. Возвращает последнее
-            состояние пульта; в нём far — самый левый столбец, до которого дошёл котик."""
-            def clock(ack):
-                """Часы игры, с: по ним, а не по кадрам, — репетиция идёт без записи, и кадры там не секунды."""
-                return float((((ack.get("status") or {}).get("game") or {}).get("time")) or 0.0)
-
-            start = clock(tim.act([{"wait": 0.02}]))
-            todo = sorted(timed, key=lambda row: row[0])
-            hooks = dict(on_cur or {})
-            shown, seen, far = None, {}, None
-            for _turn in range(int(limit / 0.1) + 20):
-                ack = tim.act([{"setup": {"mprobe": [CON, G, CON, G]}, "dur": 0}, {"wait": 0.1}])
-                now = next((m for m in ack.get("mprobe") or [] if m.get("kind") == "Clockwork"), {})
-                seen = now or seen
-                elapsed = clock(ack) - start
-                while todo and elapsed >= todo[0][0]:
-                    todo.pop(0)[1]()
-                if now.get("cat"):
-                    far = now["cat"][0] if far is None else min(far, now["cat"][0])
-                cur = int(now.get("cur", -1))
-                if cur != shown and 0 <= cur < len(cmds):
-                    tim.act([{"setup": {"board": [{"id": "tape", "mark": [[cur // per_row, cur % per_row]]}]},
-                              "dur": 0}])
-                    shown = cur
-                    if cur in hooks:
-                        hooks.pop(cur)()
-                if (int(now.get("state", 0)) != 1 and elapsed > 0.6) or elapsed > limit:
-                    break
-            for _second, action in todo:
-                action()
-            tim.act([{"setup": {"board": [{"id": "tape", "mark": []}]}, "dur": 0}])
-            return dict(seen, far=far)
-
-        def launch(cmds, per_row, label, voice=None):
-            """Пуск: Тим жмёт кнопку, окно закрывается, над стендом встаёт табло с лентой словами, Тим отходит
-            от пульта. voice — реплика рассказчицы, которая начинается вместе с пуском. Возвращает ack пуска."""
-            press("run", 0.2)
-            window(False)
-            ack = tim.act([{"setup": tape_board(cmds, per_row, label), "dur": 0}, {"wait": 0.05}])
-            if voice:
-                S.say(tim, voice, pause=0.0, block=False)
-            tim.act([{"goto": [aside_x, G], "max": 4}, {"face": -1}])
-            return ack
 
         EP.prepare(tim, kir)
         if not portrait:
@@ -355,7 +396,7 @@ class R01:
                  {"setup": {"unbuild": [[EMB, G], [PLATE, G], [DISP, G], [DISP, G - 1]], "tags": []}}, {"wait": 0.2},
                  {"setup": {"build": [[CON, G, "Clockwork", 1]]}}, {"wait": 0.3},
                  {"setup": {"machine_set": [[CON, G, {"slow": True}]]}}, {"wait": 0.4}])
-        home = robot()
+        home = pult.state()
         S.note("пульт и котик: клетка котика, куда смотрит", home.get("cat"), home.get("face"))
         tim.act([{"goto": [aside_x, G], "max": 4}, {"face": -1}])
         ack = tim.act([{"setup": names([(CON + 0.5, 42.6, "пульт")])}, {"wait": 0.8}])
@@ -363,12 +404,12 @@ class R01:
 
         # 3. Лента «дозор»: Тим набирает её в окне пульта, рассказчица читает команды в такт котику.
         open_at = INF.at_phrase(S, "t03", "Его дело", 0.1)
-        staged(S, tim, "t03", [(open_at, lambda: window(True)),
+        staged(S, tim, "t03", [(open_at, lambda: pult.window(True)),
                                (max(open_at + 0.5, INF.at_phrase(S, "t03", "Набираю", 0.1)),
-                                lambda: type_tape(cls.PATROL))], pause=0.0)
-        ack = launch(cls.PATROL, 4, "ЛЕНТА: ДОЗОР", voice="n02")
+                                lambda: pult.type_tape(cls.PATROL))], pause=0.0)
+        ack = pult.launch(cls.PATROL, 4, "ЛЕНТА: ДОЗОР", voice="n02")
         S.mark(tim, "дозор", ack)            # кадр превью — через 1,9 с: котик идёт, на ленте рамка, облачка нет
-        done = follow(cls.PATROL, 4, 14.0)
+        done = pult.follow(cls.PATROL, 4, 14.0)
         S.note("дозор: состояние пульта, выполнено команд, клетка котика", done.get("state"), done.get("steps"),
                done.get("cat"), "" if done.get("cat") == home.get("cat") else "КОТИК НЕ ВЕРНУЛСЯ НА МЕСТО")
         after(S, tim, "n02", 0.2)
@@ -377,12 +418,12 @@ class R01:
         # 4. Тот же пульт, тот же котик — другая лента.
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "смена", ack)
-        staged(S, tim, "t04", [(0.3, lambda: window(True)),
+        staged(S, tim, "t04", [(0.3, lambda: pult.window(True)),
                                (max(0.8, INF.at_phrase(S, "t04", "только ленту", -0.2)),
-                                lambda: type_tape(cls.DANCE, clear=True))], pause=0.0)
-        ack = launch(cls.DANCE, 4, "ЛЕНТА: ТАНЕЦ", voice="n03")
+                                lambda: pult.type_tape(cls.DANCE, clear=True))], pause=0.0)
+        ack = pult.launch(cls.DANCE, 4, "ЛЕНТА: ТАНЕЦ", voice="n03")
         S.mark(tim, "танец", ack)            # кадр превью — через 1,9 с: тот же котик танцует, облачка нет
-        done = follow(cls.DANCE, 4, 14.0, timed=[(3.2, lambda: S.say(tim, "k04", pause=0.0, block=False))])
+        done = pult.follow(cls.DANCE, 4, 14.0, timed=[(3.2, lambda: S.say(tim, "k04", pause=0.0, block=False))])
         S.note("танец: состояние пульта, выполнено команд, клетка котика", done.get("state"), done.get("steps"),
                done.get("cat"))
         after(S, tim, "k04", 0.3)
@@ -393,9 +434,9 @@ class R01:
         ack = tim.act([{"wait": 0.05}])
         S.mark(tim, "проверь", ack)
         S.say(tim, "n05", pause=0.2)
-        staged(S, tim, "k05", [(0.2, lambda: window(True)),
-                               (0.9, lambda: type_tape(cls.LONG, gap=0.2, clear=True))], pause=0.0)
-        ack = launch(cls.LONG, 6, "ЛЕНТА: ДОЗОР ДО КИРА")
+        staged(S, tim, "k05", [(0.2, lambda: pult.window(True)),
+                               (0.9, lambda: pult.type_tape(cls.LONG, gap=0.2, clear=True))], pause=0.0)
+        ack = pult.launch(cls.LONG, 6, "ЛЕНТА: ДОЗОР ДО КИРА")
         S.mark(tim, "дальше", ack)
 
         def greet():
@@ -408,8 +449,8 @@ class R01:
             S.mark(tim, "слово", mark)
             S.say(tim, "n06", pause=0.0, block=False)
 
-        done = follow(cls.LONG, 6, 18.0, timed=[(1.2, lambda: S.say(tim, "t05", pause=0.0, block=False))],
-                      on_cur={5: greet, 7: word})
+        done = pult.follow(cls.LONG, 6, 18.0, timed=[(1.2, lambda: S.say(tim, "t05", pause=0.0, block=False))],
+                           on_cur={5: greet, 7: word})
         S.note("дозор до Кира: самый дальний столбец котика, выполнено команд, клетка в конце", done.get("far"),
                done.get("steps"), done.get("cat"),
                "" if done.get("far") == CON - 6 and done.get("cat") == home.get("cat") else "ОПЫТ НЕ СОШЁЛСЯ")
@@ -426,3 +467,927 @@ class R01:
 
 
 EP.EPISODES["r01"] = R01
+
+
+# ------------------------------------------------------------------ R16. ПОЧЕМУ РОБОТ ПРОМАХНУЛСЯ
+class R16:
+    """Почему робот промахнулся. Всё в кадре — настоящая механика заводного котика (docs/clockwork.md): лента из
+    трёх шагов, «пуск» читает её с первой клетки, а котик идёт оттуда, где стоит; «на место» возвращает его
+    к пульту. Коврик — нажимная плитка: Кир кладёт её сам (ПКМ) и сам забирает (X). Заводной котик плиток
+    не нажимает, для него это просто клетка пола. Ленту Тим набирает в окне пульта, «пуск» и «на место» жмёт там же.
+    Пульт ставит режиссёр. Рисунок съёмки — табло «лента словами»; камера едет за котиком, пока он идёт."""
+
+    SERIES = "robotics"
+    TITLE = ("Почему робот промахнулся?", "Мур-Глитч · робототехника с котиками")
+    TITLE_BIG = ("ПОЧЕМУ РОБОТ", "ПРОМАХНУЛСЯ?")
+    CON = 368                                    # пульт: заводной котик стоит слева от него, в клетке 367
+    MAT = 364                                    # коврик: три шага от котика
+    KIR_X = 360
+    CENTER = 365.0                               # середина площадки — для вертикального кадра
+    WIDE_X = 362.0                               # середина широкого кадра: окно пульта слева, пульт и котик — правее
+    CAM_Y = 38.6
+    TAPE = [STEP, STEP, STEP]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, вот мой коврик. Котик до него дойдёт?"),
+        "t01": ("t", "Дойдёт. До коврика три клетки — набираю три шага. Пуск!"),
+        "k02": ("k", "Точно на коврик! Умница!"),
+        "n01": ("n", "Только котик не шёл к коврику. Он сделал три шага — и коврик оказался под лапами."),
+        "k03": ("k", "А если я подвину коврик на одну клетку дальше?"),
+        "t02": ("t", "Лента та же: три шага. Пуск!"),
+        "k04": ("k", "Не дошёл! Коврик же вот он, рядом!"),
+        "t03": ("t", "Он его не видит. Он помнит только свои три шага."),
+        "n02": ("n", "Проверь себя. Котик стоит не у пульта, а Тим снова нажмёт «пуск». Куда он придёт?"),
+        "k05": ("k", "Ещё три шага — и мимо коврика! Перелёт!"),
+        "n03": ("n", "Так работают и заводские роботы: повторяют движения из программы. Поэтому и робота, "
+                     "и деталь ставят точно на свои места."),
+        "t04": ("t", "Котик — на место. Коврик — на место. А ленту не трогаем!"),
+        "k06": ("k", "Попал! Всё на своих местах."),
+        "n04": ("n", "Запомни. Робот по программе помнит движения, а не цель. Сдвинешь цель или самого робота — "
+                     "он промахнётся. Поэтому всё ставят точно на свои места."),
+    }
+    BEATS = {      # под длинной репликой кадр не стоит: реплики котиков идут по частям, а под рассказом —
+        # заметки котиков: (слова реплики или секунда, текст облачка[, кто — "k", по умолчанию Тим])
+        "k01": ["Котик до"],
+        "t01": ["До коврика", "набираю"],
+        "n01": [(0.6, "шёл не к коврику", "k"), ("Он сделал", "три шага — и всё", "k"),
+                ("и коврик", "коврик — под лапами", "k")],
+        "k03": ["на одну"],
+        "k04": ["Коврик же"],
+        "t03": ["Он помнит"],
+        "n02": [(1.0, "котик не у пульта", "k"), ("а Тим снова", "пуск ещё раз…", "k"),
+                ("Куда он", "куда придёт?", "k")],
+        "k05": ["и мимо"],
+        "n03": [(0.6, "как на заводе", "k"), ("повторяют движения", "повторяют движения", "k"),
+                ("Поэтому", "всё — точно на месте", "k")],
+        "t04": ["Коврик —", "А ленту"],
+    }
+    CUT = [("старт", 0, "конец", 0, {"hold": 2.5, "fade_out": 1.5})]
+    CHAPTERS = [("старт", "Три шага до коврика"), ("подвинул", "Коврик подвинули"), ("проверь", "Проверь себя"),
+                ("завод", "Как на заводе"), ("вывод", "Что запомнить")]
+    HOOK = ("недолёт", -70, 135)         # котик делает последний шаг и встаёт за клетку до коврика; Кир: «Не дошёл!»
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n04", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("Робот по программе", "bulb", "РОБОТ ПОМНИТ ДВИЖЕНИЯ, А НЕ ЦЕЛЬ", "", 0, (255, 255, 255)),
+            ("Сдвинешь цель", "badge:?", "СДВИНУЛ ЦЕЛЬ ИЛИ РОБОТА — ПРОМАХ", "", 0, (255, 255, 255)),
+            ("Поэтому всё", "badge:!", "ВСЁ СТАВЯТ ТОЧНО НА МЕСТО", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ПОЧЕМУ РОБОТ", "ПРОМАХНУЛСЯ?"],
+        "hook_say": "Эй, коврик же вот он! Почему ты не дошёл?",
+        "hook_crop": (800, 440, 1.25),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ТОЧНО НА МЕСТО!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, почему робот промахивается. Ставь лайк и подписывайся на канал Кирборг — "
+                     + OUTRO_NEXT,
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ПОЧЕМУ РОБОТ", "ПРОМАХНУЛСЯ?"], "b": ["ТРИ ШАГА —", "И МИМО!"],
+                   "sticker": "ОН НЕ ВИДИТ КОВРИК", "sticker_a": (0.5, 0.93), "sticker_b": (0.5, 0.93),
+                   "sticker_shorts": (0.5, 0.62)},
+        # Превью: A — котик встал за клетку до коврика; B — тот же котик ушёл за коврик на две клетки.
+        # Кадры — через 0,6 с после остановки: реплика Кира начинается позже, облачка в кадре нет.
+        "thumb_a_at": ("недолёт", 0.6), "thumb_a_crop": (900, 470, 1.6),
+        "thumb_b_at": ("перелёт", 0.6), "thumb_b_crop": (760, 470, 1.6),
+        "yt_title": "Почему робот промахнулся? Заводной котик и коврик | Мур-Глитч",
+        "yt_alt": ["Робот помнит шаги, а не цель: опыт с заводным котиком",
+                   "Три шага — и мимо! Почему робот не видит коврик"],
+        "yt_about": [
+            "Заводной котик делает три шага и встаёт точно на коврик. Кир подвинул коврик на одну клетку — и котик "
+            "не дошёл. Пустили его не от пульта — ушёл мимо. Тим и Кир в игре «Мур-Глитч» разбираются, почему "
+            "робот по программе промахивается.",
+            "Робот по программе помнит свои движения, а не цель. Поэтому на заводах и робота, и деталь ставят "
+            "точно на свои места.",
+            "Пульт, заводной котик и коврик в ролике настоящие — так они работают в игре. Ленту Тим набирает в окне "
+            "пульта, коврик Кир кладёт и забирает сам. Пульт для съёмки поставил монтаж. Табло с командами "
+            "словами нарисовано: какая команда выполняется, оно берёт из игры.",
+        ],
+        "yt_remember": ["робот по программе помнит движения, а не цель;",
+                        "сдвинешь цель — он пройдёт столько же шагов и промахнётся;",
+                        "пустишь его с другого места — тоже промахнётся;",
+                        "поэтому робота и деталь ставят точно на свои места."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "робототехника для детей", "как работает робот",
+                    "программа для робота", "почему робот ошибается", "заводной котик", "роботы на заводе",
+                    "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #робототехника #роботы",
+        "yt_home": "Попробуй дома: закрой глаза и сделай пять шагов до стула. Получилось? А теперь пусть кто-нибудь "
+                   "тихо подвинет стул — и сделай те же пять шагов. Так работает робот без глаз.",
+        "yt_shorts": "Три шага — и мимо! Почему робот промахнулся?",
+        "yt_playlist": PLAYLIST,
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        CON, MAT = cls.CON, cls.MAT
+        plate = I["PLATE"]
+        middle = cls.CENTER if portrait else cls.WIDE_X
+        pult = Pult(S, tim, (CON, G), middle, portrait)
+        mat = {"x": None}
+        results = {}
+
+        def tags():
+            rows = [(CON + 0.5, 42.6, "пульт")]
+            if mat["x"] is not None:
+                rows.append((mat["x"] + 0.5, 42.6, "коврик"))
+            return {"tags": [{"at": [x, y], "text": text, "color": C_NOTE} for x, y, text in rows]}
+
+        def mat_at():
+            """Где лежит коврик — из игры: столбец нажимной плитки на площадке (None — её нет)."""
+            ack = tim.act([{"setup": {"mprobe": [CON - 9, G, CON - 1, G]}, "dur": 0}, {"wait": 0.05}])
+            cells = [m["cell"][0] for m in ack.get("mprobe") or [] if m.get("kind") == "Plate"]
+            return cells[0] if cells else None
+
+        def lay(x):
+            """Кир кладёт коврик в клетку x: нажимная плитка из рюкзака, ПКМ — как игрок."""
+            if not EP.place(S, kir, (x, G), plate):
+                S.note("коврик положил режиссёр", x)
+                tim.act([{"setup": {"build": [[x, G, "Plate"]]}, "dur": 0}])
+            mat["x"] = mat_at()
+            tim.act([{"setup": tags(), "dur": 0}])
+
+        def lift():
+            """Кир забирает свой коврик клавишей X."""
+            was = mat["x"]
+            kir.soft([{"use": [was, G], "key": 88}, {"wait": 0.35}])
+            if mat_at() is not None:
+                S.note("коврик убрал режиссёр", was)
+                tim.act([{"setup": {"unbuild": [[was, G]], "give": [[KIR, plate, 1]]}, "dur": 0}, {"wait": 0.15}])
+            mat["x"] = None
+
+        def move(to):
+            """Кир переносит коврик: подошёл, забрал, положил в новую клетку и вернулся на своё место."""
+            kir.soft([{"goto": [min(mat["x"], to) - 1, G], "max": 6}, {"face": 1}])
+            lift()
+            lay(to)
+            kir.soft([{"goto": [cls.KIR_X, G], "max": 6}, {"face": 1}])
+
+        def run_tape(mark, pan_dx):
+            """Пуск ленты из трёх шагов: камера едет за котиком. Возвращает состояние пульта после остановки."""
+            ack = pult.launch(cls.TAPE, 3, "ЛЕНТА: ТРИ ШАГА", pan=((middle + pan_dx, cls.CAM_Y), 1.4))
+            S.mark(tim, mark, ack)
+            return pult.follow(cls.TAPE, 3, 8.0)
+
+        def judge(name, done, want):
+            """Где встал котик относительно коврика, клеток: 0 — на коврике, больше нуля — не дошёл, меньше —
+            ушёл дальше. Расхождение с ожидаемым — в журнал большими буквами."""
+            gap = None if not done.get("cat") or mat["x"] is None else done["cat"][0] - mat["x"]
+            results[name] = gap
+            S.note("котик и коврик —", name, "клетка котика", done.get("cat"), "коврик", mat["x"], "разница", gap,
+                   "" if gap == want else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        def back():
+            """Камера возвращается на середину площадки."""
+            tim.act([pan_setup(tim, (middle, cls.CAM_Y), 1.6), {"wait": 0.05}])
+
+        EP.prepare(tim, kir)
+        if not portrait:
+            # В широком кадре Тим стоит у правого края: облачко не должно уходить за кадр.
+            tim.act([{"setup": {"say_style": {"clamp": [0.01, 0.99]}}, "dur": 0}])
+        kir.act([{"goto": [MAT - 2, G], "max": 22}, {"face": 1}, {"wait": 0.3}])
+        INF.hide_vine(S, tim)
+        INF.hide_bush(tim)
+        tim.act([{"setup": {"teleport": [[TIM] + PD.stand(pult.aside_x)], "give": [[KIR, plate, 1]]}}, {"wait": 0.3},
+                 {"face": -1},
+                 {"setup": {"build": [[CON, G, "Clockwork", 1]]}}, {"wait": 0.3},
+                 {"setup": {"machine_set": [[CON, G, {"slow": True}]]}}, {"wait": 0.4}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        PD.cam(tim, at=(middle, cls.CAM_Y), zoom=3.2 if portrait else 4.4, smooth=0)
+        home = pult.state()
+        S.note("пульт и котик: клетка котика, куда смотрит", home.get("cat"), home.get("face"))
+        ack = tim.act([{"setup": tags()}, {"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+
+        # 1. Три шага — и котик на коврике.
+        staged(S, tim, "k01", [(0.4, lambda: lay(MAT))], pause=0.1)
+        kir.soft([{"goto": [cls.KIR_X, G], "max": 6}, {"face": 1}])
+        staged(S, tim, "t01", [(0.2, lambda: pult.window(True)),
+                               (max(1.0, INF.at_phrase(S, "t01", "набираю", 0.0)),
+                                lambda: pult.type_tape(cls.TAPE, gap=0.4))], pause=0.0)
+        done = run_tape("раз", 1.2)
+        judge("три шага до коврика", done, 0)
+        back()
+        S.say(tim, "k02", pause=0.3)
+        S.say(tim, "n01", pause=0.3)
+
+        # 2. Коврик подвинули на клетку дальше — лента та же.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "подвинул", ack)
+        pult.home()
+        tim.act([{"goto": [pult.aside_x, G], "max": 4}, {"face": -1}])
+        staged(S, tim, "k03", [(INF.at_phrase(S, "k03", "подвину", -0.3), lambda: move(MAT - 1))], pause=0.2)
+        staged(S, tim, "t02", [(0.2, lambda: pult.window(True))], pause=0.0)
+        done = run_tape("два", 1.2)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "недолёт", ack)          # кадр превью — через 0,6 с: котик за клетку до коврика, облачка нет
+        judge("коврик на клетку дальше", done, 1)
+        tim.act([{"wait": 1.0}])
+        S.say(tim, "k04", pause=0.3)
+        S.say(tim, "t03", pause=0.4)
+
+        # 3. Проверка: «пуск» с того места, где котик стоит.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "проверь", ack)
+        S.say(tim, "n02", pause=0.2)
+        pult.window(True)
+        done = run_tape("три", -0.6)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "перелёт", ack)          # кадр превью — через 0,6 с: котик на две клетки дальше коврика
+        judge("пуск не от пульта", done, -2)
+        tim.act([{"wait": 1.0}])
+        S.say(tim, "k05", pause=0.3)
+        back()
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "завод", ack)
+        S.say(tim, "n03", pause=0.4)
+
+        # 4. Котик и коврик — на свои места: та же лента снова попадает.
+        staged(S, tim, "t04", [(0.2, pult.home), (2.0, lambda: move(MAT))], pause=0.0)
+        pult.window(True)
+        done = run_tape("снова", 1.2)
+        judge("всё на своих местах", done, 0)
+        back()
+        S.say(tim, "k06", pause=0.4)
+
+        # 5. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n04", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+        want = {"три шага до коврика": 0, "коврик на клетку дальше": 1, "пуск не от пульта": -2,
+                "всё на своих местах": 0}
+        S.note("ИТОГ ОПЫТА: четыре пуска одной ленты — попал, не дошёл, ушёл мимо, попал", results == want)
+
+
+EP.EPISODES["r16"] = R16
+
+
+# ------------------------------------------------------------------ R09. РАБОЧАЯ ЗОНА
+class R09:
+    """Что такое рабочая зона. Всё в кадре — настоящая механика заводного котика (docs/clockwork.md): дальше
+    двенадцати клеток от пульта он не идёт — останавливается и говорит «Не могу: далеко от пульта». Пульт Тим
+    ставит сам, как игрок: ПКМ — поставить и повернуть (котик встаёт слева), X — забрать; ленты набирает в окне
+    пульта. Первый пульт стоит на площадке ещё до начала ролика. Рисунок съёмки — линейка под полом (клетки от
+    пульта), скобка «рабочая зона» и счётчик «клеток от пульта» в широком кадре; число на счётчике — из игры.
+    В вертикальном кадре вся зона не помещается: камера едет за котиком."""
+
+    SERIES = "robotics"
+    TITLE = ("Что такое рабочая зона?", "Мур-Глитч · робототехника с котиками")
+    TITLE_BIG = ("ЧТО ТАКОЕ", "РАБОЧАЯ ЗОНА?")
+    CON1, CON2 = 364, 360                        # пульт сначала и после того, как Тим переставил его ближе к Киру
+    # Кир зовёт котика отсюда; «дошёл» — котик в соседней клетке, 349. Ближе Киру стоять нельзя: надпись
+    # «Не могу: далеко от пульта» над вставшим котиком шире шести клеток и ушла бы ему за спину.
+    KIR_X = 348
+    LEASH = 12                                   # Balance.CLOCKWORK_LEASH: дальше от пульта котик не ходит
+    CENTER = 357.5                               # середина площадки — для вертикального кадра
+    # Широкий кадр: Кир у левого края, Тим у правого, окно пульта слева. Четверть клетки здесь — для превью:
+    # надпись над вставшим котиком встаёт ровно в просвет между рисунками котиков.
+    WIDE_X = 357.25
+    WIDE_X2 = 353.5                              # то же после переноса пульта: кадр едет за ним
+    CAM_Y = 39.0                                 # горизонт выше середины: под полом — линейка и скобка зоны
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Котик, иди ко мне! Тим, запусти его!"),
+        "t01": ("t", "До тебя четырнадцать шагов. Набираю — и пуск!"),
+        "n01": ("n", "Котик шагает. Клетка за клеткой — всё дальше от пульта. И вдруг — стоп!"),
+        "k02": ("k", "Эй, ты чего встал? Осталось всего три шага!"),
+        "t02": ("t", "Дальше двенадцати клеток от пульта он не ходит. Это его рабочая зона."),
+        "n02": ("n", "Рабочая зона есть у каждого робота. Это всё, до чего он дотягивается со своего места. "
+                     "Рука-робот на заводе достаёт только вокруг себя. А наш котик — на двенадцать клеток от пульта."),
+        "n03": ("n", "Проверь себя. Лента у котика длинная, а до Кира он не дошёл. Как ему помочь?"),
+        "k03": ("k", "Знаю! Переставить пульт ближе ко мне!"),
+        "t03": ("t", "Точно! Забираю пульт — и ставлю его ближе."),
+        "t04": ("t", "Зона переехала вместе с пультом. Десять шагов — и пуск!"),
+        "k04": ("k", "Дошёл! Одиннадцать клеток — он ещё в зоне!"),
+        "n04": ("n", "На заводе робот обычно стоит на месте. Поэтому детали подвозят прямо в его рабочую зону. "
+                     "А людям входить в неё нельзя: зону огораживают."),
+        "n05": ("n", "Запомни. Рабочая зона — это всё, до чего робот дотягивается со своего места. Нужно дальше — "
+                     "переставь робота или поднеси работу к нему."),
+    }
+    BEATS = {      # под длинной репликой кадр не стоит: реплики котиков идут по частям, а под рассказом —
+        # заметки котиков: (слова реплики или секунда, текст облачка[, кто — "k", по умолчанию Тим])
+        "k01": ["Тим, запусти"],
+        "t01": ["Набираю"],
+        "k02": ["Осталось"],
+        "t02": ["Это его"],
+        "n02": [(0.6, "рабочая зона"), ("Это всё", "докуда дотягивается"), ("Рука-робот", "рука — вокруг себя", "k"),
+                ("А наш котик", "котик — 12 клеток", "k")],
+        "n03": [(1.0, "лента длинная…", "k"), ("а до Кира", "а не дошёл!", "k"), ("Как ему", "как помочь?", "k")],
+        "t03": ["и ставлю"],
+        "t04": ["Десять шагов"],
+        "k04": ["Одиннадцать"],
+        "n04": [(0.6, "робот стоит на месте", "k"), ("Поэтому детали", "детали везут к нему", "k"),
+                ("А людям", "людям — нельзя", "k"), ("зону огораживают", "зона за оградой", "k")],
+    }
+    CUT = [("старт", 0, "конец", 0, {"hold": 2.5, "fade_out": 1.5})]
+    CHAPTERS = [("старт", "Котик, иди ко мне!"), ("стоп", "Двенадцать клеток — и стоп"),
+                ("проверь", "Проверь себя"), ("ближе", "Пульт переставили"), ("завод", "Как на заводе"),
+                ("вывод", "Что запомнить")]
+    HOOK = ("стоп", -80, 140)            # котик делает последние шаги и встаёт: «Не могу: далеко от пульта»
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("Рабочая зона", "bulb", "РАБОЧАЯ ЗОНА — ДОКУДА ДОСТАЁТ РОБОТ", "", 0, (255, 255, 255)),
+            ("Нужно дальше", "spin", "НУЖНО ДАЛЬШЕ — ПЕРЕСТАВЬ РОБОТА", "", 0, (255, 255, 255)),
+            ("или поднеси", "badge:!", "ИЛИ ПОДНЕСИ РАБОТУ К НЕМУ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["НЕ МОГУ:", "ДАЛЕКО!"],
+        "hook_say": "Эй, ты чего встал? Иди ко мне!",
+        "hook_crop": (512, 440, 1.25),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "РАБОЧАЯ ЗОНА!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, что такое рабочая зона робота. Ставь лайк и подписывайся на канал Кирборг — "
+                     + OUTRO_NEXT,
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["РОБОТ ВСТАЛ:", "«НЕ МОГУ»"], "b": ["ПУЛЬТ БЛИЖЕ —", "И ДОШЁЛ!"],
+                   "sticker": "РАБОЧАЯ ЗОНА РОБОТА", "sticker_a": (0.5, 0.52), "sticker_b": (0.5, 0.94),
+                   "sticker_shorts": (0.5, 0.62)},
+        # Превью: A — котик встал на границе зоны, над ним «Не могу: далеко от пульта»; B — пульт ближе, котик
+        # дошёл до Кира. Кадры — через 0,6 с после остановки: облачка в кадре ещё нет. В кадре A Кир стоит
+        # у самого края — за рисунком Тима; надпись над котиком шириной ровно в просвет между рисунками котиков;
+        # наклейка — между заголовком и надписью, внизу остаётся линейка клеток.
+        "thumb_a_at": ("стоп", 0.6), "thumb_a_crop": (348, 408, 1.84),
+        "thumb_b_at": ("дошёл", 0.6), "thumb_b_crop": (400, 415, 1.6),
+        "yt_title": "Что такое рабочая зона робота? Заводной котик встал на полпути | Мур-Глитч",
+        "yt_alt": ["Почему робот остановился? Двенадцать клеток — и стоп",
+                   "Рабочая зона: докуда дотягивается робот"],
+        "yt_about": [
+            "Кир зовёт заводного котика к себе, Тим набирает четырнадцать шагов — а котик встаёт, не дойдя: "
+            "«Не могу: далеко от пульта». Тим и Кир в игре «Мур-Глитч» разбираются, что такое рабочая зона "
+            "робота и как сделать, чтобы он всё-таки дошёл.",
+            "Рабочая зона есть у каждого робота: это всё, до чего он дотягивается со своего места. На заводе "
+            "детали подвозят прямо в неё, а людям входить туда нельзя.",
+            "Пульт и заводной котик в ролике настоящие — так они работают в игре: дальше двенадцати клеток от "
+            "пульта котик не идёт. Пульт Тим ставит и переносит сам, ленты набирает в окне пульта. Линейка под "
+            "полом, скобка «рабочая зона» и счётчик клеток нарисованы; число на счётчике — из игры.",
+        ],
+        "yt_remember": ["рабочая зона — это всё, до чего робот дотягивается со своего места;",
+                        "за её границей робот не работает, какую программу ни напиши;",
+                        "нужно дальше — переставь робота или поднеси работу к нему;",
+                        "на заводе рабочую зону огораживают: людям туда нельзя."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "робототехника для детей", "рабочая зона робота",
+                    "как работает робот", "роботы на заводе", "заводной котик", "программа для робота",
+                    "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #робототехника #роботы",
+        "yt_home": "Попробуй дома: сядь на стул и не вставай. До чего ты дотянешься рукой? Это твоя рабочая зона. "
+                   "А теперь подвинь стул — и зона переедет вместе с тобой.",
+        "yt_shorts": "Двенадцать клеток — и стоп! Что такое рабочая зона робота",
+        "yt_playlist": PLAYLIST,
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        CON1, CON2, KIR_X, LEASH = cls.CON1, cls.CON2, cls.KIR_X, cls.LEASH
+        console_item = I["CLOCKWORK"]
+        goal = KIR_X + 1                     # клетка рядом с Киром: сюда котик должен дойти
+        far = [STEP] * (CON1 - 1 - goal)     # от первого пульта до Кира — четырнадцать шагов
+        short = [STEP] * (CON2 - 1 - goal)   # от второго — десять
+        zoom = 3.0 if portrait else 3.9      # широкий кадр — 20,5 клетки: от Кира до Тима, окно пульта слева
+        cam_y = cls.CAM_Y - (2.0 if portrait else 0.0)       # в узком кадре горизонт ниже середины
+        kir_view = KIR_X + 5.0               # узкий кадр у Кира: он у левого края, котик идёт к нему
+
+        def look(x, smooth):
+            """Камера едет в столбец x (клетки мира); smooth — скорость доводки, 0 — сразу."""
+            return {"setup": {"cam": {"at": [x * 16, cam_y * 16], "smooth": smooth}}, "dur": 0}
+
+        def desk_view(con):
+            """Узкий кадр у пульта: пульт, котик слева от него и Тим справа — целиком."""
+            return con - 2.2
+
+        def follow_x(cat_x, con):
+            """Узкий кадр идёт за котиком: котик чуть левее середины, впереди видно, куда он идёт; у Кира
+            кадр встаёт — Кир, котик и надпись над ним помещаются целиком."""
+            return min(max(cat_x + 1.0, kir_view), desk_view(con))
+
+        def clock(ack):
+            """Часы игры, с: по ним, а не по кадрам, — репетиция идёт без записи, и кадры там не секунды."""
+            return float((((ack.get("status") or {}).get("game") or {}).get("time")) or 0.0)
+
+        def ruler(con, zone=False, stop=None):
+            """Линейка под полом: клетки от пульта; stop — клетка, где котик встал. zone — скобка рабочей зоны."""
+            rows = [{"at": [con + 0.5, 42.6], "text": "пульт", "color": C_NOTE}]
+            rows += [{"at": [con - k + 0.5, 42.6], "text": str(k), "color": EP.C_HOT if k == stop else C_NOTE}
+                     for k in range(1, LEASH + 1)]
+            out = {"tags": rows}
+            if zone:
+                out["lines"] = [{"id": "zone", "kind": "path", "color": "#FFD86E", "grow": 0.6,
+                                 "pts": [[con - LEASH, 43.0], [con - LEASH, 43.3], [con + 1, 43.3], [con + 1, 43.0]]}]
+                # В узкий кадр скобка целиком не входит: подпись стоит у обоих её концов.
+                spots = [(con - 9.6, "рабочая зона"), (con - 3.2, "рабочая зона")] if portrait \
+                    else [(con - LEASH / 2.0 + 0.5, "рабочая зона: 12 клеток от пульта")]
+                rows += [{"at": [x, 43.95], "color": "#FFD86E", "text": words} for x, words in spots]
+            return out
+
+        def counter(away, middle, fresh=False, limit=False):
+            """Счётчик широкого кадра: на сколько клеток котик от пульта; limit — рядом предел зоны."""
+            if not fresh:
+                return {"board": [{"id": "away", "set": [[0, 0, away]]}]}
+            head, row = ["клеток от пульта"], [away]
+            if limit:
+                head, row = head + ["предел"], row + [LEASH]
+            return {"board": [{"id": "away", "remove": True},
+                              {"id": "away", "at": [middle - len(head) * 70 / 32.0, 34.5], "cell": [70, 14],
+                               "font": 11, "grow": 0.3, "head": head, "cells": [row]}]}
+
+        def place_console(x):
+            """Тим ставит пульт в клетку x; котик нужен слева — не там встал, Тим поворачивает пульт (ПКМ)."""
+            if not EP.place(S, tim, (x, G), console_item):
+                S.note("пульт поставил режиссёр", x)
+                tim.act([{"setup": {"build": [[x, G, "Clockwork", 1]]}}, {"wait": 0.2}])
+            pult = Pult(S, tim, (x, G), cls.WIDE_X, portrait)
+            if pult.state().get("face") != -1:
+                tim.act([{"turn": [x, G], "n": 1}, {"wait": 0.25}])
+            if pult.state().get("face") != -1:
+                S.note("пульт повернул режиссёр", x)
+                tim.act([{"setup": {"build": [[x, G, "Clockwork", 1]]}, "dur": 0}, {"wait": 0.2}])
+            return pult
+
+        def walk(pult, mark, middle, timed=(), limit=False):
+            """Пуск ленты из одних шагов: Тим отходит и жмёт «пуск», счётчик идёт за котиком, в узком кадре
+            за ним едет камера. timed — [(секунда от пуска, действие)]. Возвращает состояние пульта после
+            остановки."""
+            con = pult.x
+            tim.act([{"goto": [pult.aside_x, G], "max": 4}, {"face": -1}])
+            pult.press("run", 0.1)
+            first = {"clockwork_ui": False}
+            if not portrait:
+                first.update(counter(1, middle, fresh=True, limit=limit))
+            ack = tim.act([{"setup": first, "dur": 0}, {"wait": 0.05}])
+            S.mark(tim, mark, ack)
+            start = clock(ack)
+            todo = sorted(timed, key=lambda row: row[0])
+            seen, shown = {}, None
+            for _turn in range(260):
+                ack = tim.act([{"setup": {"mprobe": [con, G, con, G]}, "dur": 0}, {"wait": 0.08}])
+                now = next((m for m in ack.get("mprobe") or [] if m.get("kind") == "Clockwork"), {})
+                seen = now or seen
+                elapsed = clock(ack) - start
+                while todo and elapsed >= todo[0][0]:
+                    todo.pop(0)[1]()
+                if now.get("cat"):
+                    away = con - now["cat"][0]
+                    if away != shown:
+                        tim.act([look(follow_x(now["cat"][0], con), 2.5) if portrait
+                                 else {"setup": counter(away, middle), "dur": 0}])
+                        shown = away
+                if (int(now.get("state", 0)) != 1 and elapsed > 0.6) or elapsed > 16.0:
+                    break
+            for _second, action in todo:
+                action()
+            return seen
+
+        EP.prepare(tim, kir)
+        if not portrait:
+            # В широком кадре котики стоят у самых краёв: облачка не должны уходить за кадр.
+            tim.act([{"setup": {"say_style": {"clamp": [0.01, 0.99]}}, "dur": 0}])
+        kir.act([{"goto": [KIR_X, G], "max": 40}, {"face": 1}, {"wait": 0.3}])
+        INF.hide_vine(S, tim)
+        # Яблоня и куст стоят на дороге котика и рисуются поверх него: в кадре их нет (мир при этом не меняется).
+        tim.act([{"setup": {"hide": {"plants": [KIR_X + 1, CON1 - 2]}}, "dur": 0},
+                 {"setup": {"teleport": [[TIM] + PD.stand(CON1 + 1)], "give": [[TIM, console_item, 1]]}},
+                 {"wait": 0.4}])
+        pult = place_console(CON1)
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}, {"goto": [pult.aside_x, G], "max": 4}, {"face": -1}])
+        home = pult.state()
+        S.note("первый пульт: клетка котика, куда смотрит", home.get("cat"), home.get("face"))
+        tim.act([{"setup": {"cam": {"at": [(kir_view if portrait else cls.WIDE_X) * 16, cam_y * 16], "zoom": zoom,
+                                    "smooth": 0}}}])
+        ack = tim.act([{"setup": ruler(CON1)}, {"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+
+        # 1. Четырнадцать шагов до Кира — а котик встаёт на двенадцатой клетке от пульта.
+        S.say(tim, "k01", pause=0.2)
+        open_at = 1.9 if portrait else 0.2       # в узком кадре камера сначала едет от Кира к пульту
+        steps = [(open_at, lambda: pult.window(True)),
+                 (max(open_at + 0.6, INF.at_phrase(S, "t01", "Набираю", 0.0)),
+                  lambda: pult.type_tape(far, gap=0.16))]
+        if portrait:
+            steps.append((0.0, lambda: tim.act([look(desk_view(CON1), 1.6)])))
+        staged(S, tim, "t01", steps, pause=0.0)
+        # Котик встаёт через 5,7 с после пуска: слово «стоп» у рассказчицы звучит в этот миг.
+        say_at = max(0.05, 5.8 - INF.at_phrase(S, "n01", "стоп", 0.0))
+        done = walk(pult, "идёт", cls.WIDE_X, timed=[(say_at, lambda: S.say(tim, "n01", pause=0.0, block=False))])
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "стоп", ack)             # кадр превью — через 0,6 с: котик встал, над ним «Не могу», облачка нет
+        away = CON1 - done["cat"][0] if done.get("cat") else None
+        S.note("первый пульт: шагов на ленте", len(far), "сделано", done.get("steps"), "состояние", done.get("state"),
+               "причина", done.get("why"), "клеток от пульта", away,
+               "" if away == LEASH and int(done.get("state", 0)) == 3 else "ОПЫТ НЕ СОШЁЛСЯ")
+        tim.act([{"setup": ruler(CON1, stop=away), "dur": 0}])
+        after(S, tim, "n01", 0.3)
+        tim.act([{"wait": 0.4}])
+        S.say(tim, "k02", pause=0.3)
+
+        def show_zone():
+            """Скобка рабочей зоны под линейкой; в узком кадре камера едет вдоль неё от котика к пульту."""
+            tim.act([{"setup": ruler(CON1, zone=True, stop=away), "dur": 0}]
+                    + ([look(desk_view(CON1), 0.9)] if portrait else []))
+
+        staged(S, tim, "t02", [(0.1, show_zone)], pause=0.3)
+        back = [(INF.at_phrase(S, "n02", "Рука-робот", -0.3),
+                 {"cam": {"at": [kir_view * 16, cam_y * 16], "smooth": 0.8}}, 0)] if portrait else []
+        S.say(tim, "n02", pause=0.4, mid=back)
+
+        # 2. Проверка: лента и так длинная — нужно переставить пульт.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "проверь", ack)
+        S.say(tim, "n03", pause=0.6)
+        S.say(tim, "k03", pause=0.2)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "ближе", ack)
+        moved = {}
+
+        def lift():
+            """Тим забирает пульт клавишей X: линейка и скобка уходят вместе с ним."""
+            tim.act([{"setup": {"lines": False, "tags": [], "board": False}, "dur": 0},
+                     {"goto": [CON1 + 1, G], "max": 4}, {"face": -1}, {"use": [CON1, G], "key": 88}, {"wait": 0.4}])
+            if pult.state():
+                S.note("первый пульт убрал режиссёр")
+                tim.act([{"setup": {"unbuild": [[CON1, G]], "give": [[TIM, console_item, 1]]}}, {"wait": 0.2}])
+
+        def put():
+            """Тим несёт пульт на три клетки ближе к Киру и ставит; кадр едет за ним."""
+            tim.act([look(desk_view(CON2) if portrait else cls.WIDE_X2, 1.4),
+                     {"goto": [CON2 + 1, G], "max": 6}, {"face": -1}])
+            moved["pult"] = place_console(CON2)
+            tim.act([{"setup": ruler(CON2, zone=True), "dur": 0}, {"wait": 0.3}])
+
+        steps = [(0.9 if portrait else 0.3, lift),
+                 (max(1.8, INF.at_phrase(S, "t03", "и ставлю", -0.2)), put)]
+        if portrait:
+            steps.append((0.0, lambda: tim.act([look(desk_view(CON1), 1.6)])))
+        staged(S, tim, "t03", steps, pause=0.2)
+        pult2 = moved["pult"]
+        home2 = pult2.state()
+        S.note("второй пульт: клетка котика, куда смотрит", home2.get("cat"), home2.get("face"))
+        open_at = max(0.3, INF.at_phrase(S, "t04", "Десять шагов", -0.4))
+        staged(S, tim, "t04", [(open_at, lambda: pult2.window(True)),
+                               (open_at + 0.6, lambda: pult2.type_tape(short, gap=0.16))], pause=0.0)
+        done2 = walk(pult2, "снова", cls.WIDE_X2, limit=True)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "дошёл", ack)            # кадр превью — через 0,6 с: котик рядом с Киром, облачка нет
+        away2 = CON2 - done2["cat"][0] if done2.get("cat") else None
+        S.note("второй пульт: шагов на ленте", len(short), "сделано", done2.get("steps"), "состояние",
+               done2.get("state"), "клетка котика", done2.get("cat"), "клеток от пульта", away2,
+               "" if done2.get("cat") and done2["cat"][0] == goal and int(done2.get("state", 0)) == 2
+               else "ОПЫТ НЕ СОШЁЛСЯ")
+        tim.act([{"wait": 1.0}])
+        S.say(tim, "k04", pause=0.4)
+
+        # 3. Как на заводе, и вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "завод", ack)
+        S.say(tim, "n04", pause=0.4)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+        S.note("ИТОГ ОПЫТА: от первого пульта котик встал на двенадцатой клетке, от второго дошёл до Кира",
+               away == LEASH and bool(done2.get("cat")) and done2["cat"][0] == goal)
+
+
+EP.EPISODES["r09"] = R09
+
+
+# ------------------------------------------------------------------ R17. ОБРАТНАЯ СВЯЗЬ
+class R17:
+    """Как робот узнаёт, что хватит: обратная связь. Всё в кадре — настоящая механика хозяйства (docs/workers.md):
+    мастер у верстака делает вещь по образцу, пока в сундуке рядом есть припасы; ящик заказа рядом называет
+    число — мастер делает, пока вещей в ящике меньше, и встаёт с подписью «заказ выполнен»; взяли из ящика —
+    доделывает. Верстак, сундук и ящик заказа ставит Тим, образец показывает он же (E с дверью в лапе). Мастера
+    нанимает режиссёр: в игре это расколдованный ночью котик-ниндзя. Режиссёр же кладёт брёвна в сундук, ставит
+    число в ящике заказа и забирает из него дверь «за Кира»; между опытами он убирает двери и возвращает брёвна —
+    этот кусок вырезан монтажом (CUT). Часть работы мастера показана ускоренно. Рисунок съёмки — ярлыки под
+    сундуком: сколько в нём брёвен и дверей; числа читаются из игры."""
+
+    SERIES = "robotics"
+    TITLE = ("Как робот узнаёт, что хватит?", "Мур-Глитч · робототехника с котиками")
+    TITLE_BIG = ("КАК РОБОТ УЗНАЁТ,", "ЧТО ХВАТИТ?")
+    # Мастер стоит слева от верстака, подписи над ним шире его на две клетки в обе стороны. Между верстаком
+    # и сундуком — клетка для Тима с образцом. Стенд от подписей мастера до Кира — 10,6 клетки: входит
+    # в вертикальный кадр (11,25), и котики в нём не стоят друг на друге.
+    BENCH, CHEST, BOX = 361, 363, 364
+    TIM_X, KIR_X = 366, 368                      # котики стоят справа: их облачка не закрывают подписи мастера
+    CENTER = 363.7                               # середина стенда — и для широкого, и для вертикального кадра
+    CAM_Y = 39.15                                # горизонт выше середины: под полом — подписи и ярлыки сундука
+    LOGS = 12                                    # брёвен в сундуке: на четыре двери
+    ORDER = 2                                    # заказ: держать две двери
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, мне нужны две двери. Попроси мастера!"),
+        "t01": ("t", "Мастер, вот образец. Делай двери!"),
+        "n01": ("n", "Мастер взял три бревна и стучит. Через десять секунд дверь будет готова. Но откуда ему знать, "
+                     "что двух дверей хватит?"),
+        "n02": ("n", "Мастер делает дверь за дверью: вторую, третью, четвёртую. И встал, только когда кончились "
+                     "брёвна."),
+        "k02": ("k", "Четыре двери! А мне нужно было две."),
+        "t02": ("t", "Он не смотрит, сколько уже сделал. Он просто делает."),
+        "t03": ("t", "Начнём сначала. Ставлю ящик заказа: в нём число — две двери."),
+        "t04": ("t", "Мастер, образец тот же. Делай!"),
+        "n03": ("n", "Сделал дверь — посмотрел в ящик: одна из двух, мало. Сделал вторую — две из двух. Стоп!"),
+        "k03": ("k", "Две двери — и он сам остановился!"),
+        "n04": ("n", "Это обратная связь. Сделал — посмотрел, что получилось, — и сравнил с заданием. Мало — делай "
+                     "ещё. Хватит — стой."),
+        "n05": ("n", "Проверь себя. Кир забрал из ящика одну дверь. Что сделает мастер?"),
+        "k04": ("k", "Он заметил! В ящике снова мало — и он взялся за дело."),
+        "n06": ("n", "Так устроены и роботы. Датчик говорит, где рука сейчас. Программа — где она должна быть. "
+                     "Мотор работает, пока разница не исчезнет."),
+        "n07": ("n", "Запомни. Обратная связь — это когда робот смотрит на результат и сравнивает его с заданием. "
+                     "Без неё он не знает, когда хватит."),
+    }
+    BEATS = {      # под длинной репликой кадр не стоит: реплики котиков идут по частям, а под рассказом —
+        # заметки котиков: (слова реплики или секунда, текст облачка[, кто — "k", по умолчанию Тим])
+        "k01": ["Попроси"],
+        "n01": [(0.5, "взял три бревна"), ("Через десять", "десять секунд…"), ("Но откуда", "а когда хватит?", "k")],
+        "t02": ["Он просто"],
+        "t03": ["Ставлю ящик"],
+        "n04": [(0.6, "обратная связь"), ("Сделал —", "сделал — посмотрел"), ("и сравнил", "сравнил с заданием"),
+                ("Мало —", "мало — делай ещё", "k"), ("Хватит —", "хватит — стой", "k")],
+        "n05": [("из ящика", "одну дверь забрали"), ("Что сделает", "что сделает мастер?")],
+        "k04": ["В ящике"],
+        "n06": [(0.6, "как у роботов"), ("Датчик говорит", "датчик: где рука"), ("Программа —", "программа: где надо"),
+                ("Мотор работает", "мотор: убрать разницу")],
+    }
+    # Работа мастера без заказа и с заказом — ускоренно; перестройка стенда между опытами вырезана.
+    CUT = [("старт", 0, "дальше", 0, {"hold": 2.5}),
+           ("дальше", 0, "кончились", 0, {"speed": 4.0, "label": "ускорено ×4"}),
+           ("кончились", 0, "перестройка", 0, {}),
+           ("заказ", 0, "работа", 0, {}),
+           ("работа", 0, "набрал", 0, {"speed": 3.0, "label": "ускорено ×3"}),
+           ("набрал", 0, "конец", 0, {"fade_out": 1.5})]
+    CHAPTERS = [("старт", "Две двери для Кира"), ("дальше", "Мастер не останавливается"),
+                ("заказ", "Ящик заказа: две двери"), ("проверь", "Проверь себя"), ("роботы", "Как у роботов"),
+                ("вывод", "Что запомнить")]
+    # Крючок: мастер доделывает четвёртую дверь (ускоренный кусок: 300 кадров записи — это 2,5 с ролика)
+    # и встаёт — «нет припасов». Реплика Кира начинается позже: в крючке у него свой голос.
+    HOOK = ("кончились", -300, 120)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n07", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("Обратная связь", "spin", "ОБРАТНАЯ СВЯЗЬ: СДЕЛАЛ — ПОСМОТРЕЛ", "", 0, (255, 255, 255)),
+            ("и сравнивает", "bulb", "СРАВНИЛ РЕЗУЛЬТАТ С ЗАДАНИЕМ", "", 0, (255, 255, 255)),
+            ("Без неё", "badge:?", "БЕЗ НЕЁ НЕ ЗНАЕШЬ, КОГДА ХВАТИТ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["СТОЙ!", "ХВАТИТ!"],
+        "hook_say": "Стой, мастер! Мне нужно было две!",
+        "hook_crop": (753, 440, 1.25),   # правее середины: в кадре целиком и мастер, и плашка «ускорено ×4»
+        "hook_text_y": 0.05,             # подпись крючка выше обычного: под ней подпись мастера «нет припасов»
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ОБРАТНАЯ СВЯЗЬ!",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, что такое обратная связь. Ставь лайк и подписывайся на канал Кирборг — "
+                     + OUTRO_NEXT,
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ПРОСИЛ ДВЕ —", "СДЕЛАЛ ЧЕТЫРЕ!"], "b": ["ДВЕ ИЗ ДВУХ —", "СТОП!"],
+                   "sticker": "", "lines_y_a": 0.13, "lines_y_b": 0.13},
+        # Превью: A — брёвна кончились, дверей четыре, мастер ждёт; B — заказ набран: на ящике «2/2».
+        # Кадры — в паузах без облачков: 0,7 с после «кончились» и 0,9 с после «набрал». Стенд занимает кадр
+        # от подписей мастера до ярлыков под сундуком — он почти целиком; наклейки нет: акценты здесь —
+        # подписи самой игры («нет припасов», «заказ выполнен», «2/2»), и наклейка их закрывала. Заголовок
+        # поднят (lines_y), чтобы не лечь на подпись мастера; Кир из кадра целиком за своим рисунком.
+        "thumb_a_at": ("кончились", 0.7), "thumb_a_crop": (571, 388, 1.12),
+        "thumb_b_at": ("набрал", 0.9), "thumb_b_crop": (571, 388, 1.12),
+        "yt_title": "Как робот узнаёт, что хватит? Обратная связь у мастера-котика | Мур-Глитч",
+        "yt_alt": ["Что такое обратная связь: мастер, двери и ящик заказа",
+                   "Попросил две двери — получил четыре. Чего не хватило мастеру?"],
+        "yt_about": [
+            "Кир попросил у мастера две двери — и получил четыре: мастер стучал, пока не кончились брёвна. Тим ставит "
+            "ящик заказа с числом, и мастер начинает сверяться: сколько сделано и сколько нужно. Котики в игре "
+            "«Мур-Глитч» разбираются, что такое обратная связь.",
+            "Так устроены и роботы: датчик говорит, где рука сейчас, программа — где она должна быть, а мотор "
+            "работает, пока разница не исчезнет.",
+            "Верстак, сундук, ящик заказа и мастер в ролике настоящие — так хозяйство работает в игре. Мастера нанял "
+            "монтаж: в игре это расколдованный котик-ниндзя. Брёвна в сундук и число в ящик заказа тоже положил "
+            "монтаж, он же забрал из ящика дверь за Кира. Перестройку между опытами мы вырезали, часть работы "
+            "мастера показали ускоренно. Ярлыки под сундуком нарисованы, числа на них — из игры.",
+        ],
+        "yt_remember": ["без обратной связи робот не знает, когда остановиться;",
+                        "обратная связь: сделал — посмотрел на результат — сравнил с заданием;",
+                        "мало — продолжает, хватит — стоит;",
+                        "так мотор робота ведёт руку точно в нужное место."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "робототехника для детей", "обратная связь",
+                    "как работает робот", "датчики робота", "управление роботом", "автоматика для детей",
+                    "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #робототехника #роботы",
+        "yt_home": "Попробуй дома: над раковиной налей в стакан воды до черты. Сначала с закрытыми глазами, потом "
+                   "с открытыми. Когда ты смотришь на черту и вовремя останавливаешься — это и есть обратная связь.",
+        "yt_shorts": "Стой, хватит! Как робот узнаёт, когда остановиться",
+        "yt_playlist": PLAYLIST,
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        BENCH, CHEST, BOX = cls.BENCH, cls.CHEST, cls.BOX
+        tim_x, kir_x = cls.TIM_X, cls.KIR_X
+        log, door = I["LOG"], I["DOOR"]
+        made_all = cls.LOGS // 3
+        shown = {}
+
+        def held():
+            """Что лежит рядом с мастером: (брёвен в сундуке, дверей в сундуке, дверей в ящике заказа) — из игры."""
+            ack = tim.act([{"setup": {"mprobe": [BENCH, G, BOX, G]}, "dur": 0}, {"wait": 0.05}])
+            found = {m["cell"][0]: m.get("items") or {} for m in ack.get("mprobe") or []}
+            chest, box = found.get(CHEST, {}), found.get(BOX, {})
+            return int(chest.get(str(log), 0)), int(chest.get(str(door), 0)), int(box.get(str(door), 0))
+
+        def tags(logs, doors, box=False):
+            """Подписи стенда и ярлыки под сундуком: сколько в нём брёвен и дверей."""
+            rows = [{"at": [BENCH + 0.4, 42.6], "text": "верстак", "color": C_NOTE},
+                    {"at": [CHEST - 0.05, 43.95], "items": [log], "count": logs},
+                    {"at": [CHEST + 1.05, 43.95], "items": [door], "count": doors}]
+            if box:
+                rows.append({"at": [BOX + 0.5, 42.6], "text": "заказ", "color": C_NOTE})
+            return {"tags": rows}
+
+        def refresh():
+            """Ярлыки идут за игрой: число меняется в тот миг, когда мастер взял брёвна или положил дверь."""
+            now = held()
+            key = (now[0], now[1], shown.get("box", False))
+            if key != shown.get("at"):
+                tim.act([{"setup": tags(*key), "dur": 0}])
+                shown["at"] = key
+            return now
+
+        def until(test, limit, step=0.25):
+            """Ждать события игры, обновляя ярлыки: test(брёвен, дверей в сундуке, дверей в ящике)."""
+            spent = 0.0
+            while spent < limit:
+                now = refresh()
+                if test(*now):
+                    return now
+                tim.act([{"wait": step}])
+                spent += step + 0.1
+            S.note("НЕ ДОЖДАЛИСЬ события за", limit, "с; брёвен, дверей в сундуке, дверей в ящике:", refresh())
+            return None
+
+        def watch(key, extra=0.2, timed=()):
+            """Реплика key звучит, а ярлыки идут за игрой. timed — [(секунда реплики, действие)]."""
+            begin = S.say(tim, key, pause=0.0, block=False)["start_frame"]
+            todo = sorted(timed, key=lambda row: row[0])
+            for _turn in range(400):
+                spent = (tim.act([{"wait": 0.2}])["end_frame"] - begin) / 30.0
+                while todo and spent >= todo[0][0]:
+                    todo.pop(0)[1]()
+                refresh()
+                if spent >= S.dur[key] + extra:
+                    break
+            for _second, action in todo:
+                action()
+
+        def sample():
+            """Тим подходит к верстаку и показывает образец: E с дверью в лапе. Мастер берётся за дело сразу."""
+            before = held()[0]
+            tim.act([{"select": door}, {"goto": [BENCH + 1, G], "max": 8}, {"face": -1},
+                     {"use": [BENCH, G], "key": 69}, {"wait": 0.3}])
+            if until(lambda logs, doors, box: logs < before, 2.0) is None:
+                S.note("образец поставил режиссёр")
+                tim.act([{"setup": {"machine_set": [[BENCH, G, {"sample": door}]]}}, {"wait": 0.5}])
+                until(lambda logs, doors, box: logs < before, 3.0)
+
+        def home():
+            tim.act([{"goto": [tim_x, G], "max": 8}, {"face": -1}])
+
+        EP.prepare(tim, kir)
+        kir.act([{"goto": [kir_x, G], "max": 22}, {"face": -1}, {"wait": 0.3}])
+        INF.hide_vine(S, tim)
+        INF.hide_bush(tim)
+        # Куст слева от верстака рисуется поверх мастера: в кадре его нет (мир при этом не меняется).
+        tim.act([{"setup": {"hide": {"plants": [BENCH - 3, BENCH - 1]}}, "dur": 0},
+                 {"setup": {"teleport": [[TIM] + PD.stand(CHEST + 1)],
+                            "give": [[TIM, I["WORKBENCH"], 1], [TIM, I["CHEST"], 1], [TIM, I["ORDER_BOX"], 1],
+                                     [TIM, door, 1], [TIM, log, 1]]}}, {"wait": 0.4}])
+        # Верстак и сундук ставит Тим — как игрок: так место получает хозяина, и к нему можно нанять мастера.
+        for cell, item, kind in (((BENCH, G), I["WORKBENCH"], "Bench"), ((CHEST, G), I["CHEST"], "Chest")):
+            if not EP.place(S, tim, cell, item):
+                S.note("постройку поставил режиссёр", kind, list(cell))
+                tim.act([{"setup": {"build": [[cell[0], cell[1], kind]]}},
+                         {"setup": {"machine_set": [[cell[0], cell[1], {"owner_uid": 0}]]}}])
+        ack = tim.act([{"setup": {"stock": [[CHEST, G, log, cls.LOGS]], "hire": 1}}, {"wait": 0.8}])
+        S.note("мастер нанят:", (ack.get("probe") or {}).get("hired"))
+        home()
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        PD.cam(tim, at=(cls.CENTER, cls.CAM_Y), zoom=3.2 if portrait else 4.4, smooth=0)
+        first = held()
+        ack = tim.act([{"setup": tags(first[0], first[1])}, {"wait": 1.0}])
+        shown["at"] = (first[0], first[1], False)
+        S.mark(tim, "старт", ack)
+        S.note("старт: брёвен и дверей в сундуке", list(first[:2]))
+
+        # 1. Без обратной связи: «Делай двери!» — и мастер делает, пока есть брёвна.
+        S.say(tim, "k01", pause=0.3)
+        staged(S, tim, "t01", [(0.2, sample)], pause=0.1)
+        watch("n01", 0.2, timed=[(0.0, home)])      # Тим отходит на место уже под рассказ
+        until(lambda logs, doors, box: doors >= 1, 8.0)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "дальше", ack)
+        began = ack["start_frame"]
+        S.say(tim, "n02", pause=0.0, block=False)
+        until(lambda logs, doors, box: logs == 0 and doors >= made_all, 60.0)
+        tim.act([{"wait": 1.2}])             # мастер заглянул в сундук: брёвен нет — он ждёт
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "кончились", ack)        # кадр превью — через 0,7 с: дверей четыре, брёвен ноль, облачка нет
+        made = held()
+        S.note("опыт 1: брёвен и дверей в сундуке", list(made[:2]),
+               "" if made[:2] == (0, made_all) else "ОПЫТ НЕ СОШЁЛСЯ")
+        # Рассказ шёл поверх ускоренного куска: в ролике кусок короче вчетверо. Не кончился голос — ждём его конца.
+        fast = (ack["start_frame"] - began) / 30.0 / 4.0
+        tim.act([{"wait": max(1.1, S.dur["n02"] - fast + 0.3)}])
+        S.say(tim, "k02", pause=0.3)
+        S.say(tim, "t02", pause=0.5)
+        ack = tim.act([{"wait": 0.2}])
+        S.mark(tim, "перестройка", ack)
+
+        # 2. За склейкой: двери убраны, брёвна возвращены, образца у мастера нет — он ждёт.
+        tim.act([{"setup": {"machine_set": [[BENCH, G, {"sample": I.get("NONE", 0)}]],
+                            "unstock": [[CHEST, G, door, 0]]}}, {"wait": 0.3},
+                 {"setup": {"stock": [[CHEST, G, log, cls.LOGS]]}}, {"wait": 0.6}])
+        again = refresh()
+        S.note("опыт 2, начало: брёвен и дверей в сундуке", list(again[:2]))
+        ack = tim.act([{"wait": 0.6}])
+        S.mark(tim, "заказ", ack)
+
+        def put_box():
+            """Тим ставит ящик заказа; число в нём — «держать две двери» — ставит режиссёр."""
+            if not EP.place(S, tim, (BOX, G), I["ORDER_BOX"]):
+                S.note("ящик заказа поставил режиссёр")
+                tim.act([{"setup": {"build": [[BOX, G, "OrderBox"]]}, "dur": 0}])
+            tim.act([{"setup": {"machine_set": [[BOX, G, {"order": [[door, cls.ORDER]]}]]}, "dur": 0}, {"wait": 0.1}])
+            shown["box"] = True
+            refresh()
+
+        staged(S, tim, "t03", [(max(0.3, INF.at_phrase(S, "t03", "Ставлю ящик", -0.1)), put_box)], pause=0.2)
+        staged(S, tim, "t04", [(0.1, sample)], pause=0.0)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "работа", ack)
+        began = ack["start_frame"]
+        S.say(tim, "n03", pause=0.0, block=False)
+        home()
+        until(lambda logs, doors, box: box >= cls.ORDER, 40.0)
+        tim.act([{"wait": 1.2}])             # мастер заглянул в ящик: заказ набран — он встаёт
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "набрал", ack)           # кадр превью — через 0,9 с: на ящике «2/2», мастер стоит, облачка нет
+        got = held()
+        S.note("опыт 2: брёвен в сундуке, дверей в сундуке, дверей в ящике", list(got),
+               "" if got == (cls.LOGS - 3 * cls.ORDER, 0, cls.ORDER) else "ОПЫТ НЕ СОШЁЛСЯ")
+        fast = (ack["start_frame"] - began) / 30.0 / 3.0
+        tim.act([{"wait": max(1.5, S.dur["n03"] - fast + 0.3)}])
+        S.say(tim, "k03", pause=0.3)
+        S.say(tim, "n04", pause=0.4)
+        # Мастер стоит: заказ набран, брёвна он больше не трогает.
+        still = held()
+        S.note("мастер стоит — в сундуке и ящике то же самое", list(still), "" if still == got else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 3. Проверка: из ящика забрали дверь — мастер замечает и доделывает.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "проверь", ack)
+        kir.soft([{"goto": [BOX + 1, G], "max": 6}, {"face": -1}])
+
+        def take():
+            """Дверь из ящика заказа забирает режиссёр — «за Кира»: Кир стоит у ящика, дверь уходит к нему.
+            Кир сразу отходит: у ящика он закрывает число над ним."""
+            tim.act([{"setup": {"unstock": [[BOX, G, door, 1]], "give": [[KIR, door, 1]]}, "dur": 0}])
+            kir.soft([{"goto": [kir_x, G], "max": 6}, {"face": -1}])
+
+        watch("n05", 0.0, timed=[(max(0.2, INF.at_phrase(S, "n05", "Кир забрал", 0.0)), take)])
+        taken = until(lambda logs, doors, box: logs < got[0], 6.0)
+        S.note("дверь забрали — мастер взял брёвна", list(taken) if taken else None,
+               "" if taken else "ОПЫТ НЕ СОШЁЛСЯ")
+        S.say(tim, "k04", pause=0.3)
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "роботы", ack)
+        watch("n06", 0.3)
+        until(lambda logs, doors, box: box >= cls.ORDER, 12.0)
+        tim.act([{"wait": 0.8}])
+        final = held()
+        S.note("после проверки: брёвен в сундуке, дверей в сундуке, дверей в ящике", list(final),
+               "" if final == (cls.LOGS - 3 * (cls.ORDER + 1), 0, cls.ORDER) else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 4. Вывод.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "вывод", ack)
+        S.say(tim, "n07", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+        S.note("ИТОГ ОПЫТА: без числа — четыре двери; с числом — две; забрали одну — доделал",
+               made[:2] == (0, made_all) and got == (cls.LOGS - 3 * cls.ORDER, 0, cls.ORDER)
+               and final == (cls.LOGS - 3 * (cls.ORDER + 1), 0, cls.ORDER))
+
+
+EP.EPISODES["r17"] = R17
