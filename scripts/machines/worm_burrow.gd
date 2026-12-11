@@ -359,6 +359,20 @@ func linked_box() -> RequestBox:
 
 
 func _linked(feeder: bool) -> MachineBase:
+	# Счёт на бумаге (AwayFarm): постройки в это время не ставят и не снимают, а нора спрашивает
+	# о кормушке и ящике на каждый рейс — ответ помнится на весь счёт.
+	if Game.on_paper:
+		var key: Vector3i = Vector3i(cell.x, cell.y, 1 if feeder else 0)
+		if not paper_links.has(key):
+			paper_links[key] = _find_linked(feeder)
+		return paper_links[key]
+	return _find_linked(feeder)
+
+
+static var paper_links: Dictionary = {}
+
+
+func _find_linked(feeder: bool) -> MachineBase:
 	var best: MachineBase = null
 	var best_d: int = 1 << 30
 	var r: int = Balance.PET_LINK_CELLS
@@ -390,12 +404,16 @@ func owner_hero() -> Node2D:
 
 
 func _tell_owner(text: String, color: Color) -> void:
+	if Game.on_paper:
+		return   # счёт на бумаге: хозяина тут нет; что случилось, скажет карточка «С возвращением!»
 	var h: Node2D = _owner_hero()
 	if h != null and h.has_method("tell"):
 		h.tell(text, color)
 
 
 func _sound(id: String, db: float, pitch: float) -> void:
+	if Game.on_paper:
+		return
 	Sfx.play_at(id, global_position, db, pitch)
 	if Net.is_host():
 		NetPlayers.send_sound(global_position, id, db, pitch)

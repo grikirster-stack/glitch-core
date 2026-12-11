@@ -24,6 +24,9 @@ const WAIT_CHECK: float = 0.5
 ## сундук пуст, ждёт. Длина пакета та же.
 const NF_EMPTY: int = 1
 const NF_WAIT: int = 2
+## Метка на выброшенном предмете: клетка сундука, из которого он взят. По ней кормушка червя
+## узнаёт, что её кормит раздатчик, и откуда (WormFeeder.fed_from).
+const FROM_CHEST: StringName = &"from_chest"
 
 var lit: bool = false
 var _lit_now: bool = false
@@ -104,7 +107,7 @@ func dispense() -> int:
 		var id: int = n.take_any(IDs.I.NONE, taken)
 		if id == IDs.I.NONE:
 			continue
-		_pop(id)
+		_pop(id, (n as Chest).cell)
 		given += 1
 		_empty = false
 		_wait_id = IDs.I.NONE
@@ -144,11 +147,12 @@ func lies_ahead(id: int) -> bool:
 	return false
 
 
-func _pop(id: int) -> void:
+func _pop(id: int, from: Vector2i) -> void:
 	var dv: Vector2 = Vector2(NEIGHBORS[dir & 3])
 	var c: Vector2i = cell + NEIGHBORS[dir & 3]
 	var at: Vector2 = World.cell_to_world(c) if not World.is_solid_cell(c) else global_position + Vector2(0.0, -6.0)
 	var e: ItemEntity = ItemEntity.drop(id, 1, at)
+	e.set_meta(FROM_CHEST, from)
 	# Бросок носиком вперёд — после _ready предмета: тот ставит случайный подброс.
 	e.vel = dv * Balance.DISPENSER_TOSS + Vector2(0.0, -60.0)
 	e.pickup_delay = 0.3
