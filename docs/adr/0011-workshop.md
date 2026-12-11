@@ -351,9 +351,9 @@
 | `scripts/autoload/ui.gd`, `scripts/ui/hud.gd`, `scripts/ui/touch_controls.gd` | панель вместо HUD, `UI.eye()`, кнопка «редактор» у котика |
 | `scripts/ui/pause_menu.gd`, `scripts/ui/main_menu.gd`, `scripts/ui/scheme_book.gd` | «В редактор», «Играть» у слота, схема под курсор |
 
-Проверки: сценарий `creative_editor` (75 проверок, три сида; мышь, клавиши и пальцы — ещё и
-настоящими событиями через движок); кнопка «Играть» в меню —
-`tools/menu_test.gd`; кадры — `tools/editor_shot.gd`.
+Проверки: сценарий `creative_editor` (78 проверок, три сида; мышь, клавиши и пальцы — ещё и
+настоящими событиями через движок; запуск «Играть» из меню — тем же кодом `main.gd`); кнопка
+«Играть» в меню — `tools/menu_test.gd`; кадры — `tools/editor_shot.gd`.
 
 ## 6. Открыто
 

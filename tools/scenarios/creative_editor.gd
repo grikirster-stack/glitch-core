@@ -68,7 +68,8 @@ func run() -> void:
 # ------------------------------------------------------------------ ПОМОЩНИКИ
 
 func _wipe_slots() -> void:
-	for s in [Creative.slot(WORKSHOP), Save.title_slot(Creative.MAP_TITLE), Save.title_slot("%s 2" % Creative.MAP_TITLE)]:
+	for s in [Creative.slot(WORKSHOP), Save.title_slot(Creative.MAP_TITLE), Save.title_slot("%s 2" % Creative.MAP_TITLE),
+			Save.title_slot("%s 3" % Creative.MAP_TITLE)]:
 		Save.delete_world(s)
 
 
@@ -1446,6 +1447,28 @@ func _cat() -> void:
 	var walked: bool = ed.unsaved()
 	ok("после прогулки котика редактор считает карту изменённой: автосохранение её запишет",
 			walked and ed.autosave() and Save.writes == w0 + 1 and not ed.unsaved())
+	# Телефон: у котика на месте «импульса» — круглая кнопка «редактор». Тап по ней — настоящим
+	# касанием через движок: редактор открывается, а сам этот палец в нём ничего не рисует.
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	var touch0: bool = tc.enabled
+	ed.test_input = {}
+	ed.set_cat(true)
+	tc.set_enabled(true)
+	await wait(0.4)
+	var round_btn: bool = tc._shown("edit", false) and not tc._shown("q", false) and tc.btn_center.has("edit")
+	var at_btn: Vector2 = tc.btn_center.get("edit", Vector2.ZERO)
+	var s0: int = ed.strokes
+	touch_event(0, at_btn, true)
+	await _frames(4)
+	var opened: bool = ed.active and not ed.cat_mode
+	touch_event(0, at_btn, false)
+	await wait(0.3)
+	ok("телефон: у котика мастерской на месте «импульса» — кнопка «редактор»; тап возвращает редактор, кнопок котика в нём нет, тот же палец ничего не рисует",
+			round_btn and opened and ed.active and not tc._active() and ed.strokes == s0 and ed._fingers.is_empty()
+			and ed.hover == MapEditor.NO_CELL, "кнопка %s, редактор %s, мазков %d" % [str(round_btn), str(opened), ed.strokes - s0])
+	tc.set_enabled(touch0)
+	_aim(c + Vector2i(0, -1))
+	await _frames(2)
 	remove_machine(c)
 
 
@@ -1504,3 +1527,22 @@ func _play() -> void:
 			"«%s», котик %s" % [Save.title, str(player.global_position)])
 	Creative.back_to_editor()
 	await wait(0.3)
+	# «Играть» у слота мастерской в меню: сессия с пометкой play. main.gd загрузил мастерскую
+	# (редактор её ещё не открыл — он просыпается в первом кадре) и сразу начинает игру.
+	ed.close()
+	await wait(0.2)
+	var as_loaded: bool = Game.creative and not ed.active and player.visible
+	ed.wanted = true
+	Net.session["play"] = true
+	scene._editor_start()
+	await wait(0.4)
+	ok("«Играть» из меню: после загрузки мастерской — сразу обычная игра, редактор не открывался, котик в лагере; пометка снята",
+			as_loaded and not Game.creative and not Game.editing and not ed.active and player.visible
+			and player.global_position.distance_to(World.spawn_point) < 16.0 * World.TILE and not Net.session.has("play")
+			and Creative.can_return() and note_has("Обычная игра на твоей карте"),
+			"«%s», котик %s" % [Save.title, str(player.global_position)])
+	back = UI.pause.back_to_editor()
+	await wait(0.4)
+	ok("из игры, начатой в меню, «В редактор» возвращает мастерскую: редактор открыт, блок на месте",
+			back and Game.creative and ed.active and World.get_tile_v(mark) == IDs.T.CRYSTAL_BLOCK
+			and Save.slot == Creative.slot(WORKSHOP), "слот %s" % Save.slot)
