@@ -10,9 +10,15 @@ extends ScenarioBase
 ##  * ничего не случилось во вред: смена, время суток, здоровье и тени — прежние;
 ##  * обещают только то, что вырастет: бочка полна — про воду в паузе больше ни слова;
 ##  * вышел на пять минут — мир прежний и молчит; мастерская не отдыхает;
-##  * настоящий файл: время записи слота читается, загрузка из меню даёт тот же отдых.
+##  * настоящий файл: время записи слота читается, загрузка из меню даёт тот же отдых;
+##  * посаженные деревья после возвращения остаются в сохранении: их время посадки не уходит в
+##    минус (в 0.68.0 уходило — и со следующей загрузкой дерево пропадало); запись из такого
+##    файла читается как «посажено взрослым».
 
 const SLOT: String = "selftest_away"
+
+## Клетки деревьев, посаженных героем: они должны пережить возвращение и загрузку.
+var _planted: Array = []
 
 
 func run() -> void:
@@ -81,6 +87,10 @@ func _prepare() -> Dictionary:
 	ok("посадил семечко — плоды на обобранном дереве не вернулись, у саженца их нет", seeded and tree >= 0
 			and Game.flora_at(tree) == 0 and Game.flora_at(World.plants.size() - 1) == 0
 			and Game.flora.size() == World.plants.size(), "плодов на дереве %d" % (Game.flora_at(tree) if tree >= 0 else -1))
+	if seeded:
+		_planted.append(World.world_to_cell((World.plants[World.plants.size() - 1] as Plant).global_position))
+	if sapling != null:
+		_planted.append(World.world_to_cell(sapling.global_position))
 	# Бочка под открытым небом у лагеря.
 	var spot: Vector2i = camp + Vector2i(8, 0)
 	World.set_tile(spot.x, spot.y, IDs.T.AIR)
@@ -211,9 +221,83 @@ func _real_file() -> void:
 	UI.hud.clear_notes()
 	var loaded: bool = Save.load_game(SLOT)
 	await wait(0.2)
+	# Файл записан после возвращения (_came_back): деревья героя прожили в нём двенадцать смен.
+	ok("посаженные деревья пережили возвращение и загрузку: стоят на местах, взрослые", _planted.size() == 2
+			and _planted_grown() == 2, "на месте %d из %d: %s" % [_planted_grown(), _planted.size(), _planted_said()])
 	var report: Array = Away.welcome(stamp)
 	ok("загрузка сохранения через два часа: мир отдыхал, строки в ленте", loaded and not report.is_empty()
 			and is_equal_approx(Away.rested, float(Balance.AWAY_MAX_DAYS) * Balance.DAY_LENGTH) and note_has("С возвращением"),
 			"строк %d, отдых %.0f с" % [report.size(), Away.rested])
+	# И ещё одно возвращение с записью и загрузкой: время посадки в минус не уходит.
+	var again: bool = Save.save_game(SLOT) and Save.load_game(SLOT)
+	await wait(0.2)
+	ok("второе возвращение, запись и загрузка — деревья героя на местах", again and _planted_grown() == 2,
+			"на месте %d: %s" % [_planted_grown(), _planted_said()])
 	Save.remove(SLOT)
 	Save.slot = slot0
+	_old_files()
+
+
+## Посаженное героем дерево в клетке c (null — его там нет).
+func _planted_at(c: Vector2i) -> Plant:
+	for p in World.plants:
+		if is_instance_valid(p) and (p as Plant).alive and (p as Plant).kind == "apple" \
+				and World.world_to_cell((p as Plant).global_position) == c:
+			return p
+	return null
+
+
+## Сколько деревьев героя стоит на местах взрослыми — с записью, которая останется в сохранении.
+func _planted_grown() -> int:
+	var n: int = 0
+	for c in _planted:
+		var p: Plant = _planted_at(c)
+		if p != null and p.grown() and (p.born >= 0.0 or is_equal_approx(p.born, Plant.BORN_GROWN)):
+			n += 1
+	return n
+
+
+func _planted_said() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for c in _planted:
+		var p: Plant = _planted_at(c)
+		parts.append("%s: %s" % [str(c), ("посажено %.1f" % p.born) if p != null else "нет"])
+	return ", ".join(parts)
+
+
+## Время посадки не уходит в минус; запись с минусом из файла версий 0.68.0–0.69.0 читается как
+## «посажено взрослым», запись −1 (дерево генератора, которого тут больше нет) — пропускается.
+func _old_files() -> void:
+	var now: float = Game.game_time
+	ok("время посадки после отдыха: не меньше нуля — прежнее, выросшее — «посажено взрослым», росток — с нуля",
+			is_equal_approx(Away.planted_born(100.0, 200.0), 100.0)
+			and is_equal_approx(Away.planted_born(-10.0, now + 5.0), Plant.BORN_GROWN)
+			and Away.planted_born(-10.0, now + 20.0) == 0.0)
+	ok("запись о времени посадки из файла: минус, которого быть не должно, — «посажено взрослым»",
+			is_equal_approx(World.spec_born(-1234.5), Plant.BORN_GROWN) and is_equal_approx(World.spec_born(-1.0), -1.0)
+			and is_equal_approx(World.spec_born(Plant.BORN_GROWN), Plant.BORN_GROWN) and is_equal_approx(World.spec_born(7.5), 7.5))
+	# Файл 0.68.0: у посаженной яблони время посадки −1234,5. Свободные клетки травы — у лагеря.
+	var spots: Array = []
+	for dx in range(40, 220):
+		var x: int = World.beacon_cell.x + dx
+		if World.plant_denial("apple", Vector2i(x, World.surface[x] - 1)) == "":
+			if spots.is_empty() or x - (spots[spots.size() - 1] as Vector2i).x >= 8:
+				spots.append(Vector2i(x, World.surface[x]))
+		if spots.size() >= 2:
+			break
+	if spots.size() < 2:
+		ok("нашлись две свободные клетки травы", false)
+		return
+	var lost: Vector2i = spots[0]
+	var wild: Vector2i = spots[1]
+	var specs: Array = World.plant_specs()
+	specs.append(["apple", lost.x, lost.y, -1234.5, true])
+	specs.append(["apple", wild.x, wild.y, -1.0, true])
+	World.apply_plant_specs(specs)
+	Game._ensure_flora()
+	var back: Plant = _planted_at(lost)
+	ok("дерево героя из такого файла возвращается взрослым и остаётся в сохранении; запись −1 пропущена",
+			back != null and back.grown() and is_equal_approx(back.born, Plant.BORN_GROWN) and _planted_at(wild) == null,
+			"посажено %s" % (str(back.born) if back != null else "нет"))
+	if back != null:
+		back.alive = false

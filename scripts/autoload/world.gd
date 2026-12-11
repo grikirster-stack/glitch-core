@@ -7123,10 +7123,11 @@ func apply_plant_specs(specs: Array) -> void:
 				if not taken.has(j) and _plant_is(plants[int(j)], kind, cell):
 					found = int(j)
 					break
+		var born: float = spec_born(float(s[3]))
 		if found < 0:
-			# Не из генератора: росток игрока (born ≥ 0) или дерево, посаженное редактором карты
-			# уже взрослым (Plant.BORN_GROWN). Запись −1 — дерево генератора, которого тут больше нет.
-			var planted: bool = float(s[3]) >= 0.0 or is_equal_approx(float(s[3]), Plant.BORN_GROWN)
+			# Не из генератора: росток игрока (born ≥ 0) или дерево, посаженное взрослым
+			# (Plant.BORN_GROWN). Запись −1 — дерево генератора, которого тут больше нет.
+			var planted: bool = born >= 0.0 or is_equal_approx(born, Plant.BORN_GROWN)
 			if not planted or not Plant.KINDS.has(kind):
 				continue
 			_add_plant(kind, cell.x, cell.y)
@@ -7135,7 +7136,7 @@ func apply_plant_specs(specs: Array) -> void:
 		var p = plants[found]
 		if not is_instance_valid(p):
 			continue
-		(p as Plant).born = float(s[3])
+		(p as Plant).born = born
 		(p as Plant).alive = bool(s[4])
 	# Каучуковое дерево, которого в списке нет, появилось в генераторе позже файла (мир
 	# старше резины): оно встаёт, только если его место герой не застроил и не срыл. То же —
@@ -7149,6 +7150,18 @@ func apply_plant_specs(specs: Array) -> void:
 		var room: bool = _plant_room(at) if (q as Plant).kind == "rubber" else _small_plant_room(at)
 		if not room:
 			(q as Plant).alive = false
+
+
+## Время посадки из записи о растении: ноль и больше — посажено тогда-то, −1 — дерево
+## генератора, Plant.BORN_GROWN — посажено взрослым. Другого минуса быть не должно, но он есть
+## в файлах версий 0.68.0–0.69.0: «пока тебя не было» сдвигало время посадки назад на время
+## отдыха, и у дерева, посаженного в первые минуты игры, оно уходило ниже нуля. Такая запись —
+## посаженное дерево, которое давно выросло: читаем её как «посажено взрослым», иначе дерево
+## игрока пропало бы при загрузке.
+static func spec_born(born: float) -> float:
+	if born >= 0.0 or is_equal_approx(born, -1.0) or is_equal_approx(born, Plant.BORN_GROWN):
+		return born
+	return Plant.BORN_GROWN
 
 
 func _plant_is(p, kind: String, cell: Vector2i) -> bool:
