@@ -5776,3 +5776,370 @@ class R04:
 
 
 EP.EPISODES["r04"] = R04
+
+
+class R18:
+    """Быстро или точно. Всё в кадре — настоящая механика (docs/clockwork.md, docs/logic.md).
+    Тим ждёт заводного котика в шести шагах от пульта. На ленте одна команда — «шаг»; луч в пульте — «пуск».
+    Луч идёт от коллектора через рычаг и призму: красный — прямо, в пульт, синий — вверх, в счётчик. Щёлкнул
+    рычагом — команда: счётчик прибавил единицу, котик шагнул. Пока котик идёт по ленте, новый луч он не
+    слышит («занят — не слышит»): Кир щёлкает быстро — счётчик показывает шесть, а шагов три. Кир сам обнуляет
+    счётчик (клавиша E) и возвращает котика кнопкой «на место» в своём окне пульта, а потом щёлкает не спеша:
+    шесть команд — шесть шагов. Проверка — в кадре: четыре быстрых щелчка — два шага. Стенд ставит режиссёр,
+    он же ставит на ленту «шаг». Рисунок съёмки — табло «команд, шагов», линейка под полом и подписи: числа —
+    из игры. О настоящих роботах — рассказ."""
+
+    SERIES = "robotics"
+    TITLE = ("Быстро или точно?", "Мур-Глитч · робототехника с котиками")
+    TITLE_BIG = ("БЫСТРО", "ИЛИ ТОЧНО?")
+    SUN, LEV, PRISM, CON = 362, 361, 360, 359    # коллектор (над ним небо), рычаг, призма (над ней счётчик), пульт
+    STEPS = 6                                    # шагов от старта до Тима
+    TIM_X, KIR_X = 351, 363
+    CENTER = 357.5                               # середина площадки — для вертикального кадра
+    WIDE_X = 357.0
+    TALL_ZOOM = 2.45                             # узкий кадр: 13,8 клетки в ширину — стенд входит целиком
+    TALL_Y = 35.1                                # и его середина по высоте: пол — на четырёх пятых кадра
+    CAM_Y = 39.0                                 # горизонт выше середины: под полом — линейка и подписи
+    NOTE = (355.0, 37.8)                         # заметки под рассказом — под табло (широкий кадр)
+    NOTE_TALL = (357.5, 34.8)
+    SPOT = (NOTE, NOTE_TALL)
+    FAST, SLOW = 0.08, 0.35                      # пауза между нажатиями рычага, с: быстро и не спеша
+    TEST = 4                                     # быстрых щелчков в «проверь себя»
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "t01": ("t", "Кир, пришли мне котика! До меня шесть шагов."),
+        "k01": ("k", "Щелчок рычага — команда «шаг». Шесть щелчков — и он у тебя!"),
+        "t02": ("t", "Он встал на полпути! Ты точно щёлкнул шесть раз?"),
+        "k02": ("k", "Шесть! Вот и счётчик показывает шесть."),
+        "n01": ("n", "Команд было шесть, а шагов — три. На каждый шаг котику нужно время. Пока он шагает, новую "
+                     "команду он не слышит: она пропадает."),
+        "n02": ("n", "Кир обнуляет счётчик и возвращает котика на старт."),
+        "k03": ("k", "Теперь не спеша. Раз… два… три… четыре… пять… шесть!"),
+        "t03": ("t", "Приехал! Точно ко мне."),
+        "n03": ("n", "У каждого робота есть своя наибольшая скорость. Торопить его бесполезно: он начинает "
+                     "ошибаться. Поэтому точную работу роботы делают не спеша."),
+        "n04": ("n", "Проверь себя. Кир щёлкнет быстро четыре раза. Сколько шагов пройдёт котик?"),
+        "k04": ("k", "Два! Каждую вторую команду он пропустил."),
+        "n05": ("n", "Запомни. Роботу на каждое движение нужно время. Командуешь быстрее, чем он успевает, — "
+                     "команды теряются. Хочешь точно — не торопи."),
+    }
+    BEATS = {      # реплики котиков идут по частям; под рассказом — заметки: (слова или секунда, текст, кто или точка)
+        "t01": ["До меня"],
+        "k01": ["Шесть щелчков"],
+        "t02": ["Ты точно"],
+        "k02": ["Вот и"],
+        "n01": [(0.3, "команд — 6, шагов — 3", SPOT), ("На каждый шаг", "на шаг нужно время", SPOT),
+                ("Пока он шагает", "шагает — не слышит", SPOT)],
+        "n02": [(0.3, "счётчик — на ноль", SPOT), ("возвращает", "котик — на старт", SPOT)],
+        "k03": ["Раз"],
+        "n03": [(0.3, "у робота есть предел", SPOT), ("Торопить", "торопишь — ошибается", SPOT),
+                ("Поэтому", "точно — значит не спеша", SPOT)],
+        "n04": [("Кир щёлкнет", "4 быстрых щелчка", SPOT), ("Сколько шагов", "сколько шагов?", SPOT)],
+    }
+    CUT = [("старт", 0, "конец", 0, {"hold": 2.5, "fade_out": 1.5})]
+    CHAPTERS = [("старт", "Шесть шагов до Тима"), ("быстро", "Быстро"), ("почему", "Куда пропали команды"),
+                ("неспеша", "Не спеша"), ("роботы", "Как у настоящих роботов"), ("проверь", "Проверь себя"),
+                ("вывод", "Что запомнить")]
+    # Крючок — Кир быстро щёлкает рычагом шесть раз, а котик проходит три шага и встаёт. Голосов и облачков
+    # в этом куске записи нет.
+    HOOK = ("быстро", 0, 135)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("Роботу на каждое", "spin", "НА ДВИЖЕНИЕ НУЖНО ВРЕМЯ", "", 0, (255, 255, 255)),
+            ("Командуешь быстрее", "bolt", "ТОРОПИШЬ — КОМАНДЫ ТЕРЯЮТСЯ", "", 0, (255, 255, 255)),
+            ("Хочешь точно", "bulb", "ТОЧНО — ЗНАЧИТ НЕ СПЕША", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["6 КОМАНД —", "А ШАГОВ 3!"],
+        # В широком крючке подпись — одной строкой под табло: у верхнего края она его закрывала.
+        "hook_text_wide": ["6 КОМАНД — А ШАГОВ 3!"], "hook_text_y": 0.31,
+        "hook_say": "Шесть команд — а котик прошёл только три шага!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "БЫСТРО ИЛИ ТОЧНО?",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, почему робота нельзя торопить. Ставь лайк и подписывайся на канал "
+                     "Кирборг — " + OUTRO_NEXT,
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["6 КОМАНД —", "3 ШАГА!"], "b": ["НЕ СПЕШИЛ —", "И ДОЕХАЛ!"],
+                   "sticker": "БЫСТРО ИЛИ ТОЧНО?", "sticker_a": (0.5, 0.945), "sticker_b": (0.5, 0.945),
+                   "sticker_shorts": (0.5, 0.91)},
+        # Превью: A — после быстрых щелчков котик стоит на полпути. B — после неспешных он у Тима. Стенд
+        # длинный — тринадцать клеток: рисунков котиков по краям нет, Тим и Кир в кадре — из игры. Оба кадра —
+        # за миг до реплики: облачков в них нет. В B камера в это время сдвинута к финишу — у кадра своя середина.
+        "thumb_a_at": ("встал", -0.4), "thumb_a_crop": (640, 443, 1.3), "thumb_a_cats": (None, None),
+        "thumb_b_at": ("доехал", -0.2), "thumb_b_crop": (735, 443, 1.3), "thumb_b_cats": (None, None),
+        "yt_title": "Быстро или точно? Почему робота нельзя торопить | Мур-Глитч",
+        "yt_alt": ["Шесть команд — три шага: куда пропали команды робота",
+                   "Почему точную работу роботы делают не спеша"],
+        "yt_about": [
+            "Тим ждёт заводного котика в шести шагах. Кир командует рычагом: щелчок — шаг. Щёлкнул шесть раз "
+            "быстро — счётчик показал шесть команд, а котик прошёл только три шага и встал на полпути. Щёлкнул "
+            "шесть раз не спеша — котик приехал точно к Тиму. Тим и Кир в игре «Мур-Глитч» разбираются, куда "
+            "пропали три команды.",
+            "У каждого робота есть своя наибольшая скорость: на каждое движение ему нужно время. Если "
+            "командовать быстрее, чем он успевает, робот начинает ошибаться. Поэтому точную работу роботы "
+            "делают не спеша.",
+            "Всё в ролике настоящее — так это работает в игре: щелчок рычага пускает луч в пульт, и заводной "
+            "котик делает шаг; тот же луч через призму попадает в счётчик. Пока котик шагает, новый луч он не "
+            "слышит. Рычагом щёлкает сам Кир; он же обнуляет счётчик и возвращает котика на старт кнопкой "
+            "«на место» в окне пульта. Стенд поставил монтаж, он же поставил на ленту команду «шаг». Табло, "
+            "линейка и подписи нарисованы; числа на табло — из игры. О настоящих роботах мы только рассказали.",
+        ],
+        "yt_remember": ["роботу на каждое движение нужно время;",
+                        "командуешь быстрее, чем он успевает, — команды теряются;",
+                        "торопить робота бесполезно: он начинает ошибаться;",
+                        "точную работу роботы делают не спеша."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "робототехника для детей", "скорость робота",
+                    "точность робота", "команды робота", "программа робота", "как работает робот",
+                    "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #робототехника #роботы",
+        "yt_home": "Попробуй дома: один — «робот», другой командует хлопками: хлопок — шаг. Хлопай не спеша — "
+                   "и «робот» дойдёт до двери. А теперь хлопай очень быстро: успеет ли он шагнуть на каждый "
+                   "хлопок?",
+        "yt_shorts": "Шесть команд — а шагов три! Почему робота нельзя торопить?",
+        "yt_playlist": PLAYLIST,
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        SUN, LEV, PRISM, CON = cls.SUN, cls.LEV, cls.PRISM, cls.CON
+        count_y = G - 1                              # счётчик стоит на призме
+        home = CON - 1                               # клетка котика: слева от пульта, смотрит влево
+        finish = home - cls.STEPS
+        middle = cls.CENTER if portrait else cls.WIDE_X
+        results = {}
+        seen = {"shown": None}
+
+        def clock(ack):
+            return float((((ack.get("status") or {}).get("game") or {}).get("time")) or 0.0)
+
+        def read():
+            """Стенд из игры: счётчик (цифра и сколько импульсов сосчитал), пульт (пуски по лучу, состояние,
+            клетка котика), рычаг, небо над коллектором, часы игры."""
+            ack = tim.act([{"setup": {"mprobe": [CON, count_y, SUN, G]}, "dur": 0}, {"wait": 0.1}])
+            found = {tuple(m["cell"]): m for m in ack.get("mprobe") or []}
+            pult, count = found.get((CON, G)) or {}, found.get((PRISM, count_y)) or {}
+            cat = list(pult.get("cat") or [home, G])
+            return {"digit": int(count.get("value", 0)), "counted": int(count.get("counted", 0)),
+                    "beam_runs": int(pult.get("beam_runs", 0)), "state": int(pult.get("state", 0)),
+                    "why": pult.get("why"), "cat": cat, "face": pult.get("face"), "tape": pult.get("tape"),
+                    "steps": home - int(cat[0]), "lever": bool((found.get((LEV, G)) or {}).get("on")),
+                    "sky": bool((found.get((SUN, G)) or {}).get("sky_open")), "time": clock(ack)}
+
+        def tags():
+            """Линейка под полом: шаги от старта; ниже — подписи."""
+            rows = [{"at": [home - k + 0.5, 42.6], "text": str(k), "color": C_NOTE} for k in range(1, cls.STEPS + 1)]
+            rows += [{"at": [finish + 0.5, 43.5], "text": "финиш", "color": C_NOTE},
+                     {"at": [LEV + 0.5, 42.6], "text": "рычаг", "color": C_NOTE}]
+            return {"tags": rows}
+
+        def count_board(row, fresh=False):
+            """Табло: сколько команд сосчитал счётчик и сколько шагов прошёл котик — из игры."""
+            entry = {"id": "count", "cells": [[str(value) for value in row]]}
+            if fresh:
+                width = 52
+                left = middle - 2 * width / 32.0 - (0.0 if portrait else 2.0)
+                entry.update({"at": [left, 31.6 if portrait else 35.0], "cell": [width, 13],
+                              "head": ["КОМАНД", "ШАГОВ"], "font": 11, "grow": 0.4})
+            return {"board": [entry]}
+
+        def poll():
+            """Опрос стенда; табло идёт за игрой."""
+            now = read()
+            row = (now["digit"], now["steps"])
+            if seen["shown"] is not None and row != seen["shown"]:
+                seen["shown"] = row
+                tim.act([{"setup": count_board(row), "dur": 0}])
+            return now
+
+        def marked(label):
+            S.mark(tim, label, tim.act([{"wait": 0.05}]))
+
+        def look(dx, smooth):
+            """Камера едет на dx клеток вбок от середины площадки. В узком кадре стенд занимает всю ширину —
+            там камера вместо этого поднимается на 0,8 клетки. Шаги котика мерка стоп-кадров не видит."""
+            if portrait:
+                rise = 0.8 if dx else 0.0
+                return {"setup": {"cam": {"at": [middle * 16, (cls.TALL_Y - rise) * 16], "smooth": smooth}}, "dur": 0}
+            return pan_setup(tim, (middle + dx, cls.CAM_Y), smooth)
+
+        def flick(count, gap):
+            """Кир щёлкает рычагом count раз: включил — выключил, между нажатиями gap секунд. Одним списком
+            действий: ритм держит игра Кира, а не режиссёр."""
+            steps = []
+            for _ in range(count):
+                steps += [{"use": [LEV, G], "key": 69}, {"wait": gap}, {"use": [LEV, G], "key": 69}, {"wait": gap}]
+            kir.soft(steps)
+
+        def command(count, gap, done=None, limit=16.0):
+            """Кир командует, табло идёт за игрой. Вернуть: сколько команд сосчитал счётчик, сколько шагов
+            прошёл котик, сколько пусков дал луч и сколько секунд игры шли команды — от первой до последней.
+            done — что сделать в тот миг, когда все команды сосчитаны и котик встал: реплика без ожидания.
+            Последняя пауза Кира идёт уже под неё — без голоса в ролике звучит одна тихая музыка."""
+            before = poll()
+            worker = threading.Thread(target=flick, args=(count, gap))
+            worker.start()
+            now, first, last, told = before, None, None, False
+            while now["time"] - before["time"] < limit:
+                now = poll()
+                sent = now["counted"] - before["counted"]
+                if sent >= 1 and first is None:
+                    first = now["time"]
+                if sent >= count and last is None:
+                    last = now["time"]
+                if last is not None and now["state"] != 1:
+                    if done is not None and not told:
+                        told = True
+                        done()
+                    if not worker.is_alive():
+                        break
+            worker.join(10.0)
+            tim.act([{"wait": 0.3}])
+            now = poll()
+            if done is not None and not told:
+                done()
+            return {"sent": now["counted"] - before["counted"], "digit": now["digit"],
+                    "steps": now["steps"] - before["steps"], "runs": now["beam_runs"] - before["beam_runs"],
+                    "cat": now["cat"], "lever": now["lever"],
+                    "seconds": round(last - first, 1) if first is not None and last is not None else None,
+                    "from": before["time"]}
+
+        def kir_resets():
+            """Кир сам: счётчик — клавишей E, котика на старт — кнопкой «на место» в своём окне пульта. Запись
+            идёт с экрана Тима: окна Кира в кадре нет."""
+            kir.soft([{"goto": [LEV, G], "max": 5}, {"use": [PRISM, count_y], "key": 69}, {"wait": 0.2}])
+            poll()
+            kir.soft([{"goto": [PRISM, G], "max": 5}])
+            ack = kir.soft([{"use": [CON, G], "key": 69}, {"wait": 0.3}]) or {}
+            panel = ((ack.get("status") or {}).get("panel") or {}).get("clockwork") or {}
+            if not panel:
+                S.note("режиссёр: окно пульта Киру открыл режиссёр")
+                kir.soft([{"setup": {"clockwork_ui": {"at": [CON, G]}}}, {"wait": 0.3}])
+            kir.soft([{"setup": {"clockwork_press": "home"}, "dur": 0}, {"wait": 0.3}])
+            kir.soft([{"setup": {"clockwork_ui": False}, "dur": 0}, {"wait": 0.1}])
+            poll()
+            kir.soft([{"goto": [cls.KIR_X, G], "max": 5}, {"face": -1}])
+
+        def fresh_start(label):
+            """После сброса: счётчик на нуле, котик у пульта, рычаг выключен. Не вышло у Кира — стенд доводит
+            режиссёр, и это видно в журнале."""
+            now = poll()
+            if now["digit"] != 0 or now["steps"] != 0 or now["lever"]:
+                S.note("режиссёр: сброс доделал режиссёр —", label, now["digit"], now["steps"], now["lever"])
+                tim.act([{"setup": {"machine_set": [[LEV, G, {"on": False}], [PRISM, count_y, {"value": 0}],
+                                                    [CON, G, {"run": "home"}]]}, "dur": 0}, {"wait": 0.4}])
+                now = poll()
+            return now
+
+        EP.prepare(tim, kir)
+        if not portrait:
+            tim.act([{"setup": {"say_style": {"clamp": [0.01, 0.99]}}, "dur": 0}])
+        INF.hide_vine(S, tim)
+        # Стенд ставит режиссёр: коллектор под открытым небом, рычаг, призма, на ней счётчик, пульт с котиком.
+        # Ленту — одну команду «шаг» — ставит тоже он. Белый луч коллектора призма делит: красный идёт прямо,
+        # в пульт, синий — вверх, в счётчик; зелёный уходит в землю.
+        tim.act([{"setup": {"hide": {"plants": [cls.TIM_X - 8, cls.KIR_X + 8]}}, "dur": 0},
+                 {"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X), [KIR] + PD.stand(cls.KIR_X)],
+                            "build": [[SUN, G, "Collector", 2], [LEV, G, "Lever"], [PRISM, G, "Prism", 2],
+                                      [PRISM, count_y, "Counter"], [CON, G, "Clockwork", 1]]}}, {"wait": 0.3},
+                 {"setup": {"machine_set": [[CON, G, {"tape": [STEP]}]]}}, {"wait": 0.8}])
+        EP.both(lambda: tim.act([{"face": 1}]), lambda: kir.soft([{"face": -1}]))
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        PD.cam(tim, at=(middle, cls.CAM_Y), zoom=3.0 if portrait else 4.4, smooth=0)
+        if portrait:
+            tim.act([{"setup": {"cam": {"at": [middle * 16, cls.TALL_Y * 16], "zoom": cls.TALL_ZOOM, "smooth": 0}},
+                      "dur": 0}])
+        first = read()
+        S.note("стенд: лента, клетка котика и куда смотрит, небо над коллектором, счётчик, рычаг включён:",
+               first["tape"], first["cat"], first["face"], first["sky"], first["digit"], first["lever"])
+        if first["cat"] != [home, G] or first["face"] != -1 or not first["sky"]:
+            raise RuntimeError(f"стенд не готов: котик {first['cat']}, смотрит {first['face']}, небо {first['sky']}")
+        tim.act([{"setup": tags(), "dur": 0}, {"setup": count_board((0, 0), fresh=True), "dur": 0}])
+        seen["shown"] = (0, 0)
+        ack = tim.act([{"wait": 0.4}])
+        S.mark(tim, "старт", ack)
+
+        # 1. Задача: до Тима шесть шагов. Щелчок рычага — команда «шаг».
+        S.say(tim, "t01", pause=0.2)
+        S.say(tim, "k01", pause=0.3)
+
+        # 2. Быстро: шесть щелчков подряд. От первого щелчка — крючок ролика (HOOK): облачков и голосов нет.
+        tim.act([{"setup": {"say": {"who": TIM, "text": " ", "t": 0.03}}, "dur": 0},
+                 {"setup": {"say": {"who": KIR, "text": " ", "t": 0.03}}, "dur": 0}, {"wait": 0.05}])
+        marked("быстро")
+        fast = command(cls.STEPS, cls.FAST)
+        hook_seconds = cls.HOOK[2] / 30.0 + 0.2
+        rest = hook_seconds - (poll()["time"] - fast["from"])
+        if rest > 0.03:
+            tim.act([{"wait": rest}])
+        marked("встал")
+        half = cls.STEPS // 2
+        results["быстро"] = (fast["sent"] == cls.STEPS and fast["digit"] == cls.STEPS and fast["steps"] == half
+                             and fast["runs"] == half and not fast["lever"])
+        S.note("быстро — команд сосчитал счётчик, цифра на нём, шагов котика, пусков по лучу, клетка котика, "
+               "секунд от первой команды до последней:", fast["sent"], fast["digit"], fast["steps"], fast["runs"],
+               fast["cat"], fast["seconds"], "" if results["быстро"] else "ОПЫТ НЕ СОШЁЛСЯ")
+        S.say(tim, "t02", pause=0.2)
+        S.say(tim, "k02", pause=0.3, block=False)
+        tim.act([look(1.0, 0.6)])                    # под долгую реплику Кира кадр не стоит: камера едет к счётчику
+        after(S, tim, "k02", 0.3)
+
+        # 3. Почему: пока котик шагает, новую команду он не слышит.
+        marked("почему")
+        S.say(tim, "n01", pause=0.3, block=False)
+        tim.act([{"wait": max(0.1, S.dur["n01"] * 0.45)}, look(0.0, 0.8)])
+        after(S, tim, "n01", 0.3)
+
+        # 4. Не спеша: Кир обнуляет счётчик, возвращает котика и щёлкает раз в секунду.
+        marked("неспеша")
+        staged(S, tim, "n02", [(0.3, kir_resets)])
+        tim.act([look(0.0, 1.0)])
+        fresh_start("перед неспешными щелчками")
+        S.say(tim, "k03", pause=0.2, block=False)
+        tim.act([{"wait": min(1.3, S.dur["k03"] * 0.22)}, look(-1.0, 0.4)])
+
+        def arrived():
+            marked("доехал")
+            S.say(tim, "t03", pause=0.4, block=False)
+
+        slow = command(cls.STEPS, cls.SLOW, done=arrived)
+        tim.act([look(0.0, 1.0)])
+        after(S, tim, "t03", 0.4)
+        results["не спеша"] = (slow["sent"] == cls.STEPS and slow["digit"] == cls.STEPS and slow["steps"] == cls.STEPS
+                               and slow["runs"] == cls.STEPS and slow["cat"] == [finish, G])
+        S.note("не спеша — команд сосчитал счётчик, цифра на нём, шагов котика, пусков по лучу, клетка котика, "
+               "секунд от первой команды до последней:", slow["sent"], slow["digit"], slow["steps"], slow["runs"],
+               slow["cat"], slow["seconds"], "" if results["не спеша"] else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 5. Как у настоящих роботов.
+        marked("роботы")
+        S.say(tim, "n03", pause=0.3, block=False)
+        tim.act([look(1.0, 1.2)])
+        tim.act([{"wait": max(0.1, S.dur["n03"] * 0.5)}, look(0.0, 1.2)])
+        after(S, tim, "n03", 0.3)
+
+        # 6. Проверка — в кадре: Кир обнуляет счётчик, возвращает котика и щёлкает быстро четыре раза.
+        marked("проверь")
+        staged(S, tim, "n04", [(0.3, kir_resets)])
+        fresh_start("перед проверкой")
+        test = command(cls.TEST, cls.FAST, done=lambda: S.say(tim, "k04", pause=0.5, block=False))
+        results["проверка"] = (test["sent"] == cls.TEST and test["digit"] == cls.TEST and test["steps"] == cls.TEST // 2
+                               and test["runs"] == cls.TEST // 2)
+        S.note("проверка — команд, цифра на счётчике, шагов котика, пусков по лучу:", test["sent"], test["digit"],
+               test["steps"], test["runs"], "" if results["проверка"] else "ОПЫТ НЕ СОШЁЛСЯ")
+        after(S, tim, "k04", 0.5)
+        marked("вывод")
+        S.say(tim, "n05", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+        S.note("ИТОГ ОПЫТА: шесть быстрых команд — три шага, шесть неспешных — шесть шагов, четыре быстрых — два",
+               len(results) == 3 and all(results.values()), results)
+
+
+EP.EPISODES["r18"] = R18
