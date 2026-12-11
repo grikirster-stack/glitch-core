@@ -9,6 +9,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## файлу из приветствия: свой герой этого мира (стартовый набор, без вещей из «альфы») стоит
 ## у дверцы котолёта порта. Потом клиент сам жмёт кнопку в порту и возвращается: в «альфе» его
 ## ждёт прежний герой с рюкзаком, а котолёт сел у лагеря с оплаченным «обратно».
+##
+## Хроника миров (Chronicle) записывает рейсы: «альфа» — кто и куда улетел и кто откуда
+## вернулся; «Поляна» — кто и откуда прилетел, и клиент читает это в её хронике.
 
 ## Вещь, которой нет ни в одном стартовом наборе: по ней видно, чей это рюкзак.
 const MARK: int = IDs.I.CRYSTAL
@@ -20,7 +23,17 @@ func _links_dir(port: int) -> String:
 	return ProjectSettings.globalize_path("user://mp_share/links_%d/" % port)
 
 
+## Записан ли в хронике рейс вида kind («in» — сюда, «out» — отсюда) героя nick и мира world.
+func _flight_noted(kind: String, nick: String, world: String) -> bool:
+	for rec in Chronicle.list:
+		for e in rec["ev"]:
+			if String(e[0]) == kind and String(e[1]) == nick and String(e[2]) == world:
+				return true
+	return false
+
+
 func run_host() -> void:
+	Chronicle.reset()
 	ok("хост + клиент вошли", await wait_players(1 + clients, 45.0))
 	ok("прокси клиента с вводом", await wait_proxies(clients, 20.0))
 	var port: int = int(Net.session.get("port", 0))
@@ -43,6 +56,7 @@ func run_host() -> void:
 	ok("теперь котолёт летает в мир соседа", v.links_mode() and not v.planet_locked()
 			and v.target_biome() == Voyage.LINK + FAR_ID, v.target_biome())
 	var p0: Player = hero_of(0)
+	var nick0: String = String(p0.nick)
 	p0.inv.add(MARK, 7)
 	# Котолёт «альфы» сразу готов: билет в трюме, бак полон (их проверяет сценарий port).
 	v.rocket_cell = v.find_pad(World.world_to_cell(World.spawn_point) + Vector2i(14, 0))
@@ -66,6 +80,8 @@ func run_host() -> void:
 	ok("летят те, кто сел: кнопка стартует", v.request_launch(null) == "" and v.countdown > 0.0, v.launch_block())
 	v.countdown = 0.5
 	ok("клиент ушёл с сервера «альфы»", await wait_until(func() -> bool: return Net.peers.size() <= 1, 20.0))
+	ok("хроника «альфы»: рейс в мир «%s» — с ником улетевшего" % FAR_TITLE, nick0 != "" and _flight_noted("out", nick0, FAR_TITLE),
+			str(Chronicle.list))
 	ok("котолёт без порта улетел с экипажем; герой клиента остался ждать в «альфе» с рюкзаком", v.rocket_cell.x < 0
 			and Net.parked.has(client_uid(0)) and _parked_count(client_uid(0), MARK) == 7, "в парковке %d" % Net.parked.size())
 	var parked_at: Vector2 = ((Net.parked.get(client_uid(0), {}) as Dictionary).get("state", {}) as Dictionary).get("pos", Vector2.ZERO)
@@ -81,6 +97,8 @@ func run_host() -> void:
 		var hero: Player = hero_of(0)
 		ok("его герой — прежний, с рюкзаком, и стоит у дверцы котолёта", hero.inv.count_of(MARK) == 7 and v.rocket != null
 				and hero.global_position.distance_to(v.rocket.door_pos()) < 80.0, "меток %d" % hero.inv.count_of(MARK))
+		ok("хроника «альфы»: и рейс из мира «%s» — он же вернулся" % FAR_TITLE, _flight_noted("in", nick0, FAR_TITLE),
+				str(Chronicle.list))
 	ok("клиент закончил дома", await wait_exit([0], 60.0))
 	if pid > 0:
 		OS.kill(pid)
@@ -163,6 +181,9 @@ func run_client(i: int) -> void:
 			and note_has("Рюкзак тут свой"), "полёт %.1f" % v.flight)
 	ok("c%d: доска порта и соседи пришли сразу за снимком мира" % i, v.board_cell == World.port_board
 			and World.port_board.x >= 0 and v.links.size() == 1, "доска %s" % str(v.board_cell))
+	var me: String = String(Net.session.get("nick", ""))
+	ok("c%d: хроника «Поляны» записала рейс — кто и из какого мира прилетел; клиент читает её у себя" % i, me != ""
+			and await wait_until(func() -> bool: return _flight_noted("in", me, "Тест mp_links"), 15.0), str(Chronicle.list))
 	# Обратно — сам: кабина и красная кнопка.
 	await _board(i)
 	ok("c%d: на борту — кнопка даёт отсчёт" % i, await wait_until(func() -> bool:

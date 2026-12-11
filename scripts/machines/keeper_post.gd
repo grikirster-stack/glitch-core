@@ -40,8 +40,11 @@ enum Job { FIX, DIG, CHOP }
 ## Хвост net_state после базы: состояние и занятие ходки u8 · цель ходки dx, dy s16 · что несёт (тайл) u8 ·
 ## случай фразы u8 · номер фразы u8 · счётчик фраз u8 · к кому обращается (слот игрока, NO_SLOT —
 ## ни к кому) u8 · номер нашивки u8 · сколько её клеток вышито u8 · за сколько построек
-## библиотеки он уже взялся u8. Доля пути — в progress базы.
-const NET_TAIL: int = 13
+## библиотеки он уже взялся u8 · чего он ждёт от игроков: ASKS_MAX раз предмет u16 и сколько u8
+## (предмет NONE — пусто). Доля пути — в progress базы.
+const NET_TAIL: int = 13 + ASKS_MAX * 3
+## Чего он ждёт от игроков — не больше стольких видов предметов (табличка и страница «Мир»).
+const ASKS_MAX: int = 3
 const NO_SLOT: int = NetCodec.TEAM_NO_SLOT
 ## Случай «готовая фраза чата» (в say_case и в кадре CHAT.NPC): номер фразы — ChatRules.PHRASES.
 const CASE_READY: int = 100
@@ -105,16 +108,27 @@ const SAY_TIME: float = 5.0
 const SAY_COLS: int = 26
 ## Клетку, занятую героем, обходит столько раз, потом оставляет до следующей ходки.
 const SKIP_TRIES: int = 3
+## Помощь (хроника мира, Chronicle): раз в столько секунд он сверяет сундук — чего в нём
+## прибавилось не от него самого, то принёс игрок, у которого сундук сейчас открыт.
+const GIFT_EVERY: float = 0.5
 const C_POST: Color = Color("#8E623E")
 const C_POST_D: Color = Color("#5E3F27")
 const C_BOARD: Color = Color("#E9D7A8")
 const C_PAW: Color = Color("#8E623E")
+
+## Сценарии: режим чата игры для названий его построек в хронике (shown_name); −1 — как в игре.
+static var test_chat_mode: int = -1
 
 var state: int = St.HOME
 ## Цель ходки: смещение от поста, клетки.
 var trip_cells: Vector2i = Vector2i.ZERO
 ## Что несёт в лапах: тайл блока (AIR — ничего).
 var carry_tile: int = IDs.T.AIR
+## Чего он ждёт от игроков: предметы, которых не хватило в последней сверке и которые ему самому
+## не добыть (резина, стекло, машины), — [[предмет, на сколько клеток], …], не больше ASKS_MAX,
+## сначала то, чего нужно больше. Считает хост; клиенту — в хвосте net_state: по ним подсказка
+## у таблички и страница «Мир» журнала говорят, что принести.
+var asks: Array = []
 ## Сколько клеток починил, сколько чужих блоков убрал и сколько ходок сделал — за всю
 ## жизнь мира (из этого складывается строка хроники).
 var fixed: int = 0
@@ -214,6 +228,16 @@ var _got_n: int = 0
 var _tree_i: int = -1
 ## Хост: сколько секунд свою постройку нечем достроить.
 var _head_stall: float = 0.0
+## Хост, помощь игроков: каким он видел свой сундук в прошлую сверку (предмет → штук), что ему
+## пригодится (предмет → true), сколько нужных блоков игрок положил за вычетом взятых (ник →
+## штук) и сколько из этого уже записано в хронику.
+var _gift_t: float = GIFT_EVERY
+var _stock_seen: Dictionary = {}
+var _stock_ready: bool = false
+var _wanted: Dictionary = {}
+var _wanted_ready: bool = false
+var _gave: Dictionary = {}
+var _noted: Dictionary = {}
 var _say_lines: PackedStringArray = PackedStringArray()
 ## Дорога ходки (WorkerPath) в px от середины поста и для какой цели она считана.
 var _path: PackedVector2Array = PackedVector2Array()
@@ -276,6 +300,10 @@ func _process(delta: float) -> void:
 	if not head_wait and not head_busy():
 		head_rest += delta
 	_tick_reply(delta)
+	_gift_t -= delta
+	if _gift_t <= 0.0:
+		_gift_t = GIFT_EVERY
+		_gift_check()
 	match state:
 		St.HOME, St.WAIT:
 			_greet()
@@ -317,6 +345,7 @@ func blueprint() -> Dictionary:
 	if _bp_ready:
 		return _bp
 	_bp_ready = true
+	_wanted_ready = false
 	var k: Dictionary = rules()
 	_bp = KeeperRules.structures_blueprint(k, lib_n)
 	var areas: Array = k.get("areas", [])
@@ -359,10 +388,12 @@ static func port_rect() -> Rect2i:
 ## Сверка и план ходки: ближняя поломка, которую есть чем чинить, и соседние с ней. Чинить
 ## нечем — идёт добывать сам (_gather); добыть негде — ждёт, пока блоки принесут.
 func _plan() -> void:
+	_gift_check()
 	_kit_check()
 	var faults: Array = KeeperRules.faults(blueprint(), cell, SCAN_MAX)
 	_short.clear()
 	if faults.is_empty():
+		asks = []
 		if state == St.WAIT:
 			_say("done")
 		state = St.HOME
@@ -404,6 +435,7 @@ func _plan() -> void:
 			target = c
 			carry_tile = MACHINE_LOOK if f.has("mach") else int(f["want"])
 		picked.append(c)
+	asks = _asks_now()
 	if picked.is_empty():
 		# Чинить есть что, а нечем. Что копается или растёт — добывает сам; остального ждёт.
 		if _gather():
@@ -423,6 +455,7 @@ func _plan() -> void:
 	for item in take:
 		_take_from(box, int(item), int(take[item]))
 		_bag[int(item)] = int(_bag.get(int(item), 0)) + int(take[item])
+	_stock_mark()
 	_todo = picked
 	_skips.clear()
 	job = Job.FIX
@@ -444,6 +477,29 @@ func _set_out(to: Vector2i) -> void:
 	progress = 0.0
 	state = St.GO
 	trips += 1
+
+
+## Чего он ждёт от игроков после этой сверки: то, чего не хватило и что ему самому не добыть —
+## ни выкопать в шахте, ни срубить.
+func _asks_now() -> Array:
+	var out: Array = []
+	for item in _short:
+		if KeeperRules.mine_cell(cell, int(item), blueprint()).x >= 0 or KeeperRules.tree_for(cell, int(item)) >= 0:
+			continue
+		out.append([int(item), clampi(int(_short[item]), 1, 255)])
+	out.sort_custom(func(a: Array, b: Array) -> bool:
+		return int(a[1]) > int(b[1]) if int(a[1]) != int(b[1]) else int(a[0]) < int(b[0]))
+	if out.size() > ASKS_MAX:
+		out.resize(ASKS_MAX)
+	return out
+
+
+## То же словами: «Резиновый блок ×12, Стекло ×4» ("" — он ничего не ждёт).
+func asks_text() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for a in asks:
+		parts.append("%s ×%d" % [DB.item_name(int(a[0])), int(a[1])])
+	return ", ".join(parts)
 
 
 # ------------------------------------------------------------------ ДОБЫЧА: САМ, КАК ИГРОК
@@ -530,6 +586,7 @@ func _kit_check() -> void:
 	for e in rules().get("stock", []):
 		Inventory.stack_into(box.slots, int(e[0]), int(e[1]))
 	box.queue_redraw()
+	_stock_mark()
 
 
 ## Починить одну клетку ходки. false — на этом месте дел больше нет.
@@ -648,6 +705,7 @@ func _library_step() -> bool:
 		# Стройка закончена: поломок нет. Отсюда считаем смены до следующей.
 		lib_busy = false
 		lib_day = Game.day_number
+		Chronicle.note("lib", thing_name())   # хроника мира: название — из файла мира
 		return false
 	if lib_n >= lib.size():
 		return false
@@ -699,6 +757,7 @@ func _head_step() -> void:
 			_head_stall = 0.0
 			KeeperHead.journal({"event": "built", "site": int(i), "name": String(w.get("name", "")),
 					"blocks": KeeperHead.block_count(w.get("rows", []))})
+			Chronicle.note("own", shown_name(String(w.get("name", ""))))
 	if not KeeperHead.on(rules()) or head_busy():
 		return
 	if head_wait:
@@ -783,6 +842,8 @@ func _head_stalled() -> void:
 			rows[ry] = cut
 		w["busy"] = false
 		KeeperHead.journal({"event": "trimmed", "site": int(i), "name": String(w.get("name", "")), "blocks": kept})
+		if kept > 0:
+			Chronicle.note("own", shown_name(String(w.get("name", ""))))
 	head_rest = 0.0
 	_bp_ready = false
 
@@ -957,6 +1018,7 @@ func _head_load(v) -> void:
 
 ## Вернулся: находки и лишнее — в сундук (не влезло — на землю у поста), сразу новая сверка.
 func _come_home() -> void:
+	_gift_check()
 	var box: Chest = chest()
 	for src in [_finds, _bag]:
 		for item in (src as Dictionary):
@@ -968,6 +1030,7 @@ func _come_home() -> void:
 				box.queue_redraw()
 			if left > 0:
 				ItemEntity.drop(int(item), left, global_position + Vector2(0.0, -4.0))
+	_stock_mark()
 	_finds.clear()
 	_bag.clear()
 	_todo.clear()
@@ -1093,6 +1156,120 @@ static func _take_from(box: Chest, item: int, n: int) -> void:
 			s.take(k)
 			n -= k
 	box.queue_redraw()
+
+
+# ------------------------------------------------------------------ ПОМОЩЬ ИГРОКОВ
+
+## Что ему пригодится (предмет → true): чем ставятся блоки и машины его построек, из чего он
+## строит своё (palette) и уголь, если в его постройках есть огоньки. Считается вместе с эталоном.
+func wanted() -> Dictionary:
+	if _wanted_ready:
+		return _wanted
+	var bp: Dictionary = blueprint()
+	_wanted_ready = true
+	_wanted = {}
+	for c in bp:
+		var want = bp[c]
+		if want is Dictionary:
+			_wanted[int(want["item"])] = true
+			if String(want.get("kind", "")) == "Ember":
+				_wanted[IDs.I.COAL] = true
+		else:
+			var item: int = KeeperRules.cost_item(int(want))
+			if item != IDs.I.NONE:
+				_wanted[item] = true
+	var pal: Dictionary = KeeperHead.palette(rules())
+	for key in pal:
+		var block: int = KeeperRules.cost_item(int(pal[key]))
+		if block != IDs.I.NONE:
+			_wanted[block] = true
+	return _wanted
+
+
+## Запомнить сундук таким, какой он сейчас: что он сам взял или положил — не помощь.
+func _stock_mark() -> void:
+	_stock_seen = stock_of(chest())
+	_stock_ready = true
+
+
+## У кого сейчас открыт его сундук: один герой — он; никого или несколько — null (кто именно
+## положил, не понять). Герои клиентов — подписчики сундука (InvOps), свой герой — окно сундука.
+func _opener(box: Chest) -> Node2D:
+	var found: Node2D = null
+	var n: int = 0
+	if InvOps.inst != null and Net.is_host():
+		for peer in InvOps.inst.subscribers(box):
+			for h in Game.players:
+				if is_instance_valid(h) and int(h.get("peer_id")) == int(peer):
+					found = h
+					n += 1
+	var own = Game.player
+	if own != null and is_instance_valid(own) and not bool(own.get("server_ghost")) and UI.panel != null \
+			and UI.panel.visible and UI.panel.chest == box:
+		found = own
+		n += 1
+	return found if n == 1 else null
+
+
+## Сверка сундука (раз в GIFT_EVERY секунд и перед каждым его собственным делом с сундуком):
+## нужных блоков прибавилось — их принёс тот, у кого сундук открыт; убавилось — он же и взял.
+## В хронику мира идёт помощь за вычетом взятого: положить и забрать — не помощь.
+func _gift_check() -> void:
+	var box: Chest = chest()
+	if box == null:
+		_stock_ready = false
+		return
+	var now: Dictionary = stock_of(box)
+	if not _stock_ready:
+		_stock_seen = now
+		_stock_ready = true
+		return
+	if now == _stock_seen:
+		return
+	var who: Node2D = _opener(box)
+	var nick: String = _nick_of(who)
+	if nick != "":
+		var need: Dictionary = wanted()
+		var d: int = 0
+		for item in now:
+			if need.has(item):
+				d += int(now[item]) - int(_stock_seen.get(item, 0))
+		for item in _stock_seen:
+			if need.has(item) and not now.has(item):
+				d -= int(_stock_seen[item])
+		if d != 0:
+			_gave[nick] = int(_gave.get(nick, 0)) + d
+			var diff: int = maxi(0, int(_gave[nick])) - int(_noted.get(nick, 0))
+			if diff != 0:
+				_noted[nick] = int(_noted.get(nick, 0)) + Chronicle.gift(nick, diff)
+	_stock_seen = now
+
+
+## Название своей постройки для хроники мира ("" — она будет там без названия). Название
+## придумала модель, а прочтут его дети, поэтому с ним — как со своим текстом игрока: только в
+## игре, где свой текст в чате разрешён (--chat=text, docs/chat.md), только буквы, цифры,
+## пробел и дефис, и только если такое имя пускает фильтр чата. chat_mode — режим чата игры
+## (−1 — этой игры).
+static func shown_name(raw: String, chat_mode: int = -1) -> String:
+	var mode: int = chat_mode
+	if mode < 0:
+		mode = test_chat_mode if test_chat_mode >= 0 else NetChat.server_mode()
+	if mode != ChatRules.Mode.TEXT:
+		return ""
+	var nm: String = ChatFilter.tidy(raw, KeeperHead.NAME_MAX)
+	var letters: int = 0
+	for i in nm.length():
+		var c: String = nm[i]
+		var u: int = c.unicode_at(0)
+		var letter: bool = (u >= 0x410 and u <= 0x44F) or u == 0x401 or u == 0x451 \
+				or (u >= 0x41 and u <= 0x5A) or (u >= 0x61 and u <= 0x7A)
+		if letter:
+			letters += 1
+		elif not ((u >= 0x30 and u <= 0x39) or c == " " or c == "-"):
+			return ""
+	if letters < 2 or not ChatFilter.name_ok(nm):
+		return ""
+	return nm
 
 
 # ------------------------------------------------------------------ ФРАЗЫ
@@ -1281,10 +1458,11 @@ func _chat_line(case: String) -> void:
 # ------------------------------------------------------------------ ИГРОК
 
 ## E у поста: хранитель говорит, чем занят (считает хост: счёт починок — у него).
-func interact(p) -> void:
-	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
-		return
-	p.tell(status_line(), Color(1.0, 0.95, 0.8))
+## E у таблички — хроника мира: свой герой открывает журнал на странице «Мир»
+## (Player._local_interaction_input), там и записи смен, и чем сосед занят сейчас. Отдельной
+## строки-уведомления больше нет: она закрывалась бы окном.
+func interact(_p) -> void:
+	pass
 
 
 ## Подсказка у таблички (HUD): чья она и что даёт E. Слова «хранитель» тут нет: для игрока
@@ -1292,7 +1470,27 @@ func interact(p) -> void:
 func logic_hint() -> String:
 	if rules().is_empty():
 		return "Табличка: тут пока никто не живёт"
-	return "%s. [E] — спросить, как дела. Блоки для починки — в сундук рядом" % keeper_name()
+	# Плашка подсказки короткая: длинная строка обрезается, поэтому главное — в начале.
+	if not asks.is_empty():
+		return "%s ждёт: %s — в сундук рядом" % [keeper_name(), asks_text()]
+	return "%s. [E] — хроника мира. Блоки — в сундук рядом" % keeper_name()
+
+
+## Чем он занят сейчас — коротко и без счёта: строка страницы «Мир» журнала. Считают и хост,
+## и клиент: состояние и занятие ходки приходят в хвосте net_state.
+func now_line() -> String:
+	match state:
+		St.GO, St.FIX:
+			if job == Job.DIG:
+				return "копает в своей шахте"
+			if job == Job.CHOP:
+				return "рубит дерево"
+			return "чинит и строит"
+		St.BACK:
+			return "несёт находки в сундук"
+		St.WAIT:
+			return "ждёт блоки: нужных в сундуке нет"
+	return "следит за порядком"
 
 
 func status_line() -> String:
@@ -1526,6 +1724,10 @@ func net_state() -> PackedByteArray:
 	b[o + 10] = patch_no & 0xFF
 	b[o + 11] = patch_done & 0xFF
 	b[o + 12] = lib_n & 0xFF
+	for i in ASKS_MAX:
+		var ask: Array = asks[i] if i < asks.size() else [IDs.I.NONE, 0]
+		b.encode_u16(o + 13 + i * 3, clampi(int(ask[0]), 0, 0xFFFF))
+		b[o + 15 + i * 3] = clampi(int(ask[1]), 0, 255)
 	return b
 
 
@@ -1547,6 +1749,11 @@ func apply_net_state(b: PackedByteArray) -> int:
 	patch_no = int(b[o + 10])
 	patch_done = int(b[o + 11])
 	lib_n = int(b[o + 12])
+	asks = []
+	for i in ASKS_MAX:
+		var item: int = b.decode_u16(o + 13 + i * 3)
+		if item != IDs.I.NONE and DB.item_defs.has(item):
+			asks.append([item, int(b[o + 15 + i * 3])])
 	if n != say_n:
 		say_n = n
 		# К кому он обращается — ник по слоту из списка игроков этой игры.

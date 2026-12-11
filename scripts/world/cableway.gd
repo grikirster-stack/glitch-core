@@ -382,6 +382,7 @@ func note_jump(p, tiles: float, crashed: bool) -> void:
 	if not crashed and tiles > float(rec_jump[0]) + 0.05:
 		rec_jump = [snappedf(tiles, 0.1), nick]
 		_record(p, "Рекорд курорта: прыжок %d м!" % roundi(tiles))
+		Chronicle.note("jump", nick, "", roundi(tiles))   # хроника мира
 	_redraw_boards()
 	_changed()
 
@@ -396,6 +397,7 @@ func note_speed(p, kmh: int) -> void:
 	if kmh > int(rec_speed[0]):
 		rec_speed = [kmh, nick]
 		_record(p, "Рекорд курорта: скорость %d км/ч!" % kmh)
+		Chronicle.note("speed", nick, "", kmh)   # хроника мира
 	_redraw_boards()
 	_changed()
 

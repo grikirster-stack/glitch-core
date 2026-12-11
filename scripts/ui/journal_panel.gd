@@ -22,6 +22,10 @@ extends Control
 ## Третья страница — «Хозяйство»: доска всех потоков (FarmBoard). Итог смены — сколько рыбок
 ## пришло и ушло — и строки разделов: работники, копилки, прилавок, почта, рыба, черви. Слева
 ## у строки значок: «?» — там нужна лапа хозяина. Страницы переключают вкладки в шапке.
+##
+## Четвёртая страница — «Мир»: хроника этого мира (Chronicle). Карточка мира — название,
+## смена, сосед и чем он занят, кто сейчас в мире — и записи смен: кто тут играл, что починил и
+## построил сосед, рейсы котолёта, рекорды. Её же открывает E у таблички соседа.
 ## Открытая панель блокирует ввод в мир так же, как инвентарь (`UI.blocking()`).
 
 ## Наименьшая раскладка: ПК, телефон лёжа (ниже — зато крупнее), экран стоя.
@@ -61,8 +65,18 @@ const PAGE_DIARY: String = "diary"
 const PAGE_FINDS: String = "finds"
 ## «Хозяйство» — доска всех потоков хозяйства героя (FarmBoard, docs/workers.md § 8).
 const PAGE_FARM: String = "farm"
-const PAGES: Array[String] = [PAGE_DIARY, PAGE_FINDS, PAGE_FARM]
-const PAGE_TABS: Dictionary = {PAGE_DIARY: "Дневник", PAGE_FINDS: "Находки", PAGE_FARM: "Хозяйство"}
+## «Мир» — хроника этого мира (Chronicle): кто тут играл, что починил и построил сосед,
+## рейсы и рекорды. Её же открывает E у таблички соседа.
+const PAGE_WORLD: String = "world"
+const PAGES: Array[String] = [PAGE_DIARY, PAGE_FINDS, PAGE_FARM, PAGE_WORLD]
+const PAGE_TABS: Dictionary = {PAGE_DIARY: "Дневник", PAGE_FINDS: "Находки", PAGE_FARM: "Хозяйство", PAGE_WORLD: "Мир"}
+## Страница «Мир»: в окне лёжа карточка мира стоит колонкой слева такой ширины.
+const WORLD_SIDE_W: float = 292.0
+## Зазор между записями хроники и как часто открытая страница сверяется с миром, с.
+const WORLD_GAP: float = 10.0
+const WORLD_REFRESH: float = 0.5
+## Фразы записи стоят под её заголовком с таким отступом.
+const WORLD_INDENT: float = 14.0
 ## Доска хозяйства: в низком окне (телефон лёжа) итог смены стоит колонкой слева такой ширины.
 const FARM_SIDE_W: float = 292.0
 ## Ниже этой высоты под шапкой итог уходит влево, а не наверх.
@@ -124,6 +138,15 @@ var _farm_cols: int = 1
 var _farm_side: bool = false
 var _farm_t: float = 0.0
 
+## Страница «Мир»: на сколько записей хроника пролистана (новые — сверху).
+var world_scroll: int = 0
+## Записи хроники для рисунка, новые первыми: {"head", "head_lines", "rows": [[фраза, строк], …], "h"}.
+var _world_recs: Array = []
+## Какую правку хроники (Chronicle.rev) страница уже разложила и какой была карточка мира.
+var _world_rev: int = -1
+var _world_card: Array = []
+var _world_t: float = 0.0
+
 ## Выбранная глава (номер 0..8) или -1 — ничего не прочитано.
 var selected: int = -1
 ## Сдвиг списка записок (колесо мыши; палец — над записками и текстом).
@@ -167,6 +190,8 @@ func open() -> void:
 	frag_scroll = 0
 	bp_scroll = 0
 	farm_scroll = 0
+	world_scroll = 0
+	_lay_key = []   # страница «Мир» раскладывается по хронике: с прошлого открытия она могла вырасти
 	_opened_frame = Engine.get_physics_frames()
 	visible = true
 	refresh_board()
@@ -180,6 +205,14 @@ func _process(delta: float) -> void:
 	if _farm_t >= (FARM_REFRESH if visible else FARM_REFRESH_HIDDEN):
 		_farm_t = 0.0
 		refresh_board()
+	# Страница «Мир»: хроника или карточка мира изменились — разложить заново.
+	if visible and page == PAGE_WORLD:
+		_world_t += delta
+		if _world_t >= WORLD_REFRESH:
+			_world_t = 0.0
+			if Chronicle.rev != _world_rev or world_card() != _world_card:
+				_lay_key = []
+				queue_redraw()
 
 
 ## Перечитать хозяйство героя (и перерисовать, если что-то изменилось).
@@ -225,6 +258,9 @@ func _layout() -> void:
 		return
 	if page == PAGE_FARM:
 		_layout_farm(top, bottom)
+		return
+	if page == PAGE_WORLD:
+		_layout_world(top, bottom)
 		return
 	_row_ch = 32.0 if touch else 24.0
 	var ch_h: float = HEAD + Lore.chapter_count() * _row_ch
@@ -368,8 +404,11 @@ func find_rect(k: int) -> Rect2:
 ## Открыть страницу: «Находки» — на предмете id (−1 — как были), «Хозяйство» или дневник.
 func show_page(p_page: String, id: int = -1) -> void:
 	page = p_page if PAGES.has(p_page) else PAGE_DIARY
+	_lay_key = []
 	if page == PAGE_FARM:
 		refresh_board()
+	if page == PAGE_WORLD:
+		world_scroll = 0
 	if page == PAGE_FINDS and id >= 0:
 		finds_sel = id
 		var k: int = ItemNotes.collection().find(id)
@@ -452,7 +491,7 @@ func _schemes_rect() -> Rect2:
 	return Rect2(Vector2(_close_rect().position.x - 8.0 - s.x, _close_rect().position.y), s)
 
 
-## Вкладка страницы в шапке: «Дневник», «Находки», «Хозяйство» — слева направо.
+## Вкладка страницы в шапке: «Дневник», «Находки», «Хозяйство», «Мир» — слева направо.
 func tab_rect(p_page: String) -> Rect2:
 	var i: int = PAGES.find(p_page)
 	if i < 0:
@@ -510,6 +549,11 @@ func _scroll_at(pos: Vector2, step: int) -> void:
 		farm_scroll = clampi(farm_scroll + step, 0, farm_max_scroll())
 		queue_redraw()
 		return
+	if page == PAGE_WORLD:
+		_layout()
+		world_scroll = clampi(world_scroll + step, 0, world_max_scroll())
+		queue_redraw()
+		return
 	if _block("bp").has_point(pos) and _bp_max_scroll() > 0:
 		bp_scroll = clampi(bp_scroll + step, 0, _bp_max_scroll())
 	else:
@@ -528,7 +572,7 @@ func _click(pos: Vector2) -> void:
 		if tab_rect(p_page).has_point(pos):
 			show_page(p_page)
 			return
-	if page == PAGE_FARM:
+	if page == PAGE_FARM or page == PAGE_WORLD:
 		return
 	if page == PAGE_FINDS:
 		var all: Array = ItemNotes.collection()
@@ -566,6 +610,10 @@ func _draw() -> void:
 			_draw_farm(font)
 			foot = "Значок «?» — там нужна твоя лапа   палец — листать   × — закрыть" if UI.touch_on \
 					else "Значок «?» — там нужна твоя лапа   колесо — листать   J/ESC — закрыть"
+		PAGE_WORLD:
+			_draw_world(font)
+			foot = "Новые записи — сверху   палец — листать   × — закрыть" if UI.touch_on \
+					else "Новые записи — сверху   колесо — листать   J/ESC — закрыть"
 		_:
 			_draw_crew(font)
 			_draw_chapters(font)
@@ -588,6 +636,8 @@ func header_stats() -> String:
 				return ""
 			var asks: int = int(board.get("asks", 0))
 			return "нужна лапа: %d" % asks if asks > 0 else "заторов нет"
+		PAGE_WORLD:
+			return "смена %d" % Game.day_number
 	return "глав %d/%d · записок %d" % [Tech.read_chapters.size(), Lore.chapter_count(), Tech.fragments.size()]
 
 
@@ -950,6 +1000,200 @@ func _draw_farm_mark(font: Font, at: Vector2, mark: int) -> void:
 			draw_rect(Rect2(at.x - 8.0, at.y - 8.0, 16.0, 16.0), Color(0.3, 0.18, 0.05), false, 1.0)
 			draw_string(font, Vector2(at.x - 8.0, at.y + 5.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 16.0, UI.FONT["small"],
 					Color(0.2, 0.12, 0.04))
+
+
+# ---------------------------------------------------------------- МИР
+
+## Как зовётся этот мир: название из файла мира, имя сетевой игры, название сохранения, биом.
+func world_title() -> String:
+	if WorldPack.active() and WorldPack.title() != "":
+		return WorldPack.title()
+	var net_name: String = String(Net.session.get("session_name", "")) if Net.is_online() else ""
+	if net_name != "":
+		return net_name
+	return Save.title if Save.title != "" else Biomes.name_of(World.biome)
+
+
+## Карточка мира: строки [текст, тон] — название, смена, сосед и чем он занят, кто сейчас в
+## мире, чего соседу не хватает (или как ему помочь) и что такое хроника. Тон — как у итога
+## хозяйства (_tone).
+func world_card() -> Array:
+	var out: Array = [["МИР «%s»" % world_title().to_upper(), "gold"], ["Смена %d" % Game.day_number, "dim"]]
+	var keeper: Dictionary = WorldPack.keeper()
+	var post: KeeperPost = World.keeper_post() if not keeper.is_empty() else null
+	if post != null and not is_instance_valid(post):
+		post = null
+	if not keeper.is_empty():
+		var busy: String = " — %s" % post.now_line() if post != null else ""
+		out.append(["Сосед: %s%s" % [String(keeper.get("name", "Котик")), busy], ""])
+	var here: Array = []
+	if Net.is_online():
+		for h in Game.players:
+			if h != null and is_instance_valid(h) and not bool(h.get("server_ghost")):
+				var nick: String = Chronicle.nick_of(h)
+				if nick != "":
+					here.append(nick)
+	if not here.is_empty():
+		out.append(["Сейчас в мире: %s" % Chronicle.names(here, Chronicle.WHO_MAX), ""])
+	if post != null and not post.asks.is_empty():
+		# Чего ему самому не добыть: вот что принести, чтобы имя осталось в хронике.
+		out.append(["Соседу не хватает: %s" % post.asks_text(), "ask"])
+		out.append(["Положи это в сундук у таблички — имя помощника останется в хронике.", "dim"])
+	elif not keeper.is_empty():
+		out.append(["Помочь соседу — положить блоки в сундук у таблички. Имя помощника останется в хронике.", "dim"])
+	elif Net.is_online():
+		out.append(["Хроника — что было в этом мире: кто играл, рейсы котолёта, рекорды и налёты.", "dim"])
+	else:
+		out.append(["Хроника — что было в этом мире: рекорды, налёты и сигналы.", "dim"])
+	return out
+
+
+## Показывать ли названия построек, которые сосед придумал сам: это текст модели, и игроку,
+## у которого свой текст в чате выключен (настройка «Чат по сети» на этом устройстве), он не
+## показывается. В сети — ещё и не больше, чем разрешает сервер.
+func world_own_names() -> bool:
+	if Net.is_online():
+		return NetChat.mode() >= ChatRules.Mode.TEXT
+	return (NetChat.solo_setting if NetChat.solo_setting >= 0 else Profile.read_chat()) >= ChatRules.Mode.TEXT
+
+
+## Сколько места займёт карточка мира при ширине w.
+func _world_card_h(w: float) -> float:
+	var h: float = 0.0
+	var lh: float = _line_h()
+	for s in world_card():
+		h += float(_wrap_lines(String(s[0]), w)) * lh + 3.0
+	return h
+
+
+## «Мир»: карточка мира и записи хроники. Лёжа — карточка колонкой слева, записи справа;
+## стоя — карточка сверху, записи под ней. Записи листаются, новые — сверху.
+func _layout_world(top: float, bottom: float) -> void:
+	var o: Vector2 = _pr.position
+	_blk = {}
+	var x: float = o.x + 16.0
+	var w: float = _pr.size.x - 32.0
+	var h: float = bottom - top
+	_world_card = world_card()
+	_world_rev = Chronicle.rev
+	if _tall:
+		var card_h: float = _world_card_h(w)
+		_blk["card"] = Rect2(x, top, w, card_h)
+		_blk["log"] = Rect2(x, top + card_h + 12.0, w, maxf(0.0, h - card_h - 12.0))
+	else:
+		_blk["card"] = Rect2(x, top, WORLD_SIDE_W, h)
+		_blk["log"] = Rect2(x + WORLD_SIDE_W + COL_GAP, top, w - WORLD_SIDE_W - COL_GAP, h)
+	var area: Rect2 = _blk["log"]
+	var lh: float = _line_h()
+	var keeper: Dictionary = WorldPack.keeper()
+	var nm: String = String(keeper.get("name", ""))
+	var own_names: bool = world_own_names()
+	_world_recs = []
+	for i in range(Chronicle.list.size() - 1, -1, -1):
+		var rec: Dictionary = Chronicle.list[i]
+		var head: String = Chronicle.head(rec, not keeper.is_empty())
+		var head_lines: int = _wrap_lines(head, area.size.x)
+		var rows: Array = []
+		var total: int = head_lines
+		for phrase in Chronicle.sentences(rec, nm, own_names):
+			var n: int = _wrap_lines(phrase, area.size.x - WORLD_INDENT)
+			rows.append([phrase, n])
+			total += n
+		_world_recs.append({"head": head, "head_lines": head_lines, "rows": rows, "h": float(total) * lh + WORLD_GAP})
+	world_scroll = clampi(world_scroll, 0, world_max_scroll())
+
+
+## Высота места под записи: заголовок блока сверху, а если всё не помещается — строка «ещё N» внизу.
+func _world_room_h() -> float:
+	var area: Rect2 = _blk.get("log", Rect2())
+	var h: float = area.size.y - HEAD
+	return h if _world_place(0, h).size() >= _world_recs.size() else h - 20.0
+
+
+## Где стоят видимые записи: [{"i": номер записи, "rect": Rect2}, …] при прокрутке from.
+func _world_place(from: int, h: float) -> Array:
+	var area: Rect2 = _blk.get("log", Rect2())
+	var out: Array = []
+	var y: float = 0.0
+	for i in range(from, _world_recs.size()):
+		var need: float = float(_world_recs[i]["h"])
+		if y + need - WORLD_GAP > h + 0.5:
+			# Запись выше всего места (смена с десятком событий на низком экране) всё равно
+			# показывается — сколько влезет: иначе до неё было бы не долистать.
+			if i == from:
+				out.append({"i": i, "rect": Rect2(area.position.x, area.position.y + HEAD, area.size.x, maxf(0.0, h))})
+			break
+		out.append({"i": i, "rect": Rect2(area.position.x, area.position.y + HEAD + y, area.size.x, need - WORLD_GAP)})
+		y += need
+	return out
+
+
+## Видимые записи при нынешней прокрутке (для рисунка и сценария).
+func world_placed() -> Array:
+	_layout()
+	return _world_place(world_scroll, _world_room_h())
+
+
+## На сколько записей хронику можно пролистать: пока хвост не поместится целиком.
+func world_max_scroll() -> int:
+	var n: int = _world_recs.size()
+	var h: float = _world_room_h()
+	for s in n:
+		if _world_place(s, h).size() >= n - s:
+			return s
+	return maxi(0, n - 1)
+
+
+func _draw_world(font: Font) -> void:
+	var fs: int = UI.FONT["small"]
+	var lh: float = _line_h()
+	var card: Rect2 = _blk["card"]
+	var area: Rect2 = _blk["log"]
+	# Карточка мира: лёжа — на своей плашке слева, стоя — строками над записями.
+	var cx: float = card.position.x
+	var cw: float = card.size.x
+	var cy: float = card.position.y
+	if not _tall:
+		draw_rect(card, Color(0.09, 0.10, 0.12))
+		draw_rect(card, Color(0.75, 0.68, 0.45, 0.3), false, 1.0)
+		cx += 10.0
+		cw -= 20.0
+		cy += 8.0
+	for s in _world_card:
+		var n: int = _wrap_lines(String(s[0]), cw)
+		if cy + float(n) * lh > card.end.y + 2.0:
+			break
+		draw_multiline_string(font, Vector2(cx, cy + lh - 4.0), String(s[0]), HORIZONTAL_ALIGNMENT_LEFT, cw, fs, n,
+				_tone(String(s[1])))
+		cy += float(n) * lh + 3.0
+	# Записи хроники.
+	_head(font, area, "ХРОНИКА")
+	draw_line(Vector2(area.position.x, area.position.y + HEAD - 3.0), Vector2(area.end.x, area.position.y + HEAD - 3.0),
+			Color(0.75, 0.68, 0.45, 0.25), 1.0)
+	if _world_recs.is_empty():
+		draw_multiline_string(font, area.position + Vector2(0.0, HEAD + lh), "Записей пока нет. Первая появится, когда в мире что-нибудь случится.",
+				HORIZONTAL_ALIGNMENT_LEFT, area.size.x, fs, 3, Color(0.55, 0.58, 0.64))
+		return
+	var placed: Array = world_placed()
+	for p in placed:
+		var rec: Dictionary = _world_recs[int(p["i"])]
+		var r: Rect2 = p["rect"]
+		var head_lines: int = int(rec["head_lines"])
+		draw_multiline_string(font, r.position + Vector2(0.0, lh - 4.0), String(rec["head"]), HORIZONTAL_ALIGNMENT_LEFT,
+				r.size.x, fs, head_lines, C_GOLD)
+		# Каждая фраза записи — своей строкой: рейс, работа соседа, постройка, помощь, рекорд.
+		var y: float = r.position.y + float(head_lines) * lh
+		for row in rec["rows"]:
+			if y + float(int(row[1])) * lh > r.end.y + 0.5:
+				break   # запись выше места: остальное не рисуем поверх строки «листай»
+			draw_multiline_string(font, Vector2(r.position.x + WORLD_INDENT, y + lh - 4.0), String(row[0]),
+					HORIZONTAL_ALIGNMENT_LEFT, r.size.x - WORLD_INDENT, fs, int(row[1]), Color(0.9, 0.92, 0.95))
+			y += float(int(row[1])) * lh
+	if world_max_scroll() > 0:
+		var hidden: int = _world_recs.size() - world_scroll - placed.size()
+		var note: String = "▼ ещё %d — листай" % hidden if hidden > 0 else "▲ листай вверх"
+		draw_string(font, Vector2(area.position.x, area.end.y - 4.0), note, HORIZONTAL_ALIGNMENT_LEFT, area.size.x, fs,
+				Color(0.6, 0.62, 0.68))
 
 
 # ---------------------------------------------------------------- НАХОДКИ

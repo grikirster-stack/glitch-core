@@ -479,3 +479,4 @@ static func greet(p) -> void:
 	var c: Dictionary = neighbor(from)
 	var nick: String = String(p.nick) if String(p.nick) != "" else "Котик"
 	NetCoop.team_notify("%s прилетел из мира «%s»!" % [nick, String(c.get("name", from))], Color(0.7, 0.95, 1.0))
+	Chronicle.note("in", nick, String(c.get("name", from)))   # хроника мира: рейс сюда

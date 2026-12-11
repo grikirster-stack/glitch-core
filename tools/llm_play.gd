@@ -972,8 +972,15 @@ func _write_status() -> Dictionary:
 				"raiders": v.raiders_near, "flight": v.flight, "aboard": [v.aboard_n, v.alive_n],
 				"core_arcs": int(game.get("core_arcs"))})
 	st["notes"] = _notes.duplicate()
+	# Сосед по миру (табличка KeeperPost): где стоит, чем занят, чего ждёт от игроков.
+	var post = world.call("keeper_post") if world != null else null
+	if post != null and is_instance_valid(post):
+		st["keeper"] = {"cell": [post.cell.x, post.cell.y], "name": String(post.call("keeper_name")),
+				"now": String(post.call("now_line")), "asks": String(post.call("asks_text")),
+				"hint": String(post.call("logic_hint"))}
 	if _board_wanted and player != null and is_instance_valid(player):
 		st["board"] = _board_status()
+		st["world"] = _world_status()
 	_write_json("status.json", st)
 	return st
 
@@ -1392,6 +1399,20 @@ func _on_game_note(text: String, _color: Color = Color.WHITE) -> void:
 	_notes.append([Engine.get_process_frames(), text])
 	if _notes.size() > NOTES_KEEP:
 		_notes = _notes.slice(_notes.size() - NOTES_KEEP)
+
+
+## Страница «Мир» журнала своего героя: карточка мира строками (название, смена, сосед и чем
+## он занят, кто сейчас в мире, чего соседу не хватает) и хроника — записи строками, новые первыми.
+func _world_status() -> Dictionary:
+	var jp = ui.get("journal") if ui != null else null
+	if jp == null:
+		return {}
+	var card: Array = []
+	for row in jp.call("world_card"):
+		card.append(String(row[0]))
+	var keeper: Dictionary = (load("res://scripts/world/world_pack.gd") as GDScript).call("keeper")
+	var chronicle: GDScript = load("res://scripts/world/chronicle.gd")
+	return {"card": card, "log": Array(chronicle.call("lines", String(keeper.get("name", ""))))}
 
 
 ## Доска хозяйства своего героя (FarmBoard): сколько строк с «?» и строки разделов словами.
@@ -2767,8 +2788,9 @@ func _setup(s: Dictionary) -> void:
 				player.call("_enter_house", hs)
 				break
 	if s.has("journal") and ui.get("journal") != null:
-		# Журнал своего героя, как J: "farm" — доска хозяйства, "diary", "finds"; false — закрыть.
-		# С открытой доской её строки идут в status.board.
+		# Журнал своего героя, как J: "farm" — доска хозяйства, "diary", "finds", "world" — хроника
+		# мира; false — закрыть. С открытым журналом в статус идут status.board (строки доски) и
+		# status.world (карточка мира и записи хроники).
 		var jp = ui.get("journal")
 		var page = s["journal"]
 		if page is String and page != "":

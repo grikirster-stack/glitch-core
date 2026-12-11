@@ -817,6 +817,9 @@ func _become_server() -> void:
 			"видны всем" if Net.patterns_on() else "выключены"))
 	print("СЕРВЕР: прокат — не больше %d на карте, срок %d мин (флаги --rentals=N и --rent-time=МИН, docs/ski.md)" % [
 			Game.rentals_max, Game.rent_minutes])
+	# Хроника мира — ещё и файлом рядом с сохранением: строка на смену, в которую что-то было.
+	Chronicle.file_path = "user://chronicle_%s.txt" % Save.net_auto_slot(String(Net.session.get("session_name", "")))
+	print("СЕРВЕР: хроника мира — %s (docs/server.md)" % ProjectSettings.globalize_path(Chronicle.file_path))
 
 
 ## Вселенная: дом — порт базы; сервер биома берёт свой мир из своего сохранения.
