@@ -600,15 +600,23 @@ static func _machine_spec(v: Dictionary, slots: Dictionary, errors: Array, where
 				errors.append("%s — ключ состояния «%s» не годится" % [where, name])
 				return {}
 			if name == "tape" and val is String:
-				var cmds: Array = []
-				for word in String(val).to_lower().replace(",", " ").split(" ", false):
-					var c: int = ClockworkConsole.CMD_NAME.find(word)
-					if c <= 0:
-						errors.append("%s — лента: нет команды «%s» (есть: %s)" % [where, word,
-								", ".join(PackedStringArray(ClockworkConsole.CMD_NAME.slice(1)))])
-						return {}
-					cmds.append(c)
-				val = cmds
+				# Лента словами: «возьми шаг шаг положи», блоки — «повтори 3 шаг конец».
+				var read: Array = ClockworkConsole.words_to_tape(String(val))
+				var cells: Array = read[0]
+				if String(read[1]) != "":
+					errors.append("%s — лента: нет команды «%s» (есть: %s)" % [where, String(read[1]),
+							ClockworkConsole.words_text()])
+					return {}
+				if cells.size() > Balance.CLOCKWORK_TAPE:
+					errors.append("%s — лента: %d клеток, а помещается %d" % [where, cells.size(), Balance.CLOCKWORK_TAPE])
+					return {}
+				# Блоки должны сходиться: иначе котик ленту не поймёт и не тронется с места.
+				var blocks: Dictionary = ClockworkConsole.parse(PackedByteArray(cells))
+				if int(blocks["why"]) != ClockworkConsole.Why.NONE:
+					errors.append("%s — лента: %s (клетка %d)" % [where, ClockworkConsole.WHY_TEXT[int(blocks["why"])],
+							int(blocks["at"]) + 1])
+					return {}
+				val = cells
 			if name == "want" and val is String:
 				# Образец груза пульта — ключом предмета, как в остальном файле.
 				var want: int = item_id(String(val), slots)

@@ -77,8 +77,8 @@ func _tape() -> void:
 	m.insert_cmd(1, WAIT)
 	m.insert_cmd(99, STEP)
 	ok("вставка: перед клеткой, а дальше конца — в конец", m.tape_text() == "шаг, жди, кругом, шаг", m.tape_text())
-	ok("команды, которой у котика нет, на ленту не поставить", not m.insert_cmd(0, 9) and not m.insert_cmd(0, 0)
-			and m.tape_len() == 4)
+	ok("команды, которой у котика нет, на ленту не поставить", not m.insert_cmd(0, ClockworkConsole.Cmd.size())
+			and not m.insert_cmd(0, 0) and m.tape_len() == 4)
 	m.erase_cmd(1)
 	ok("убрать клетку: лента смыкается", m.tape_text() == "шаг, кругом, шаг" and not m.erase_cmd(7), m.tape_text())
 	for i in 20:
@@ -408,10 +408,11 @@ func _window() -> void:
 	var w: ClockworkPanel = UI.clockwork
 	ok("окно пульта открывается и забирает ввод у мира", w.visible and UI.blocking())
 	var bs: Dictionary = w.buttons()
-	ok("в окне — шестнадцать клеток ленты, палитра из семи команд, пуск, стоп и «на место»",
+	ok("в окне — шестнадцать клеток ленты, палитра из семи команд и четырёх блоков, пуск, стоп и «на место»",
 			bs.has("slot:0") and bs.has("slot:15") and not bs.has("slot:16") and bs.has("cmd:1") and bs.has("cmd:2")
-			and bs.has("cmd:3") and bs.has("cmd:7") and not bs.has("cmd:8") and bs.has("run") and bs.has("stop")
-			and bs.has("home") and bs.has("slow") and bs.has("erase") and bs.has("clear") and bs.has("close"), str(bs.keys()))
+			and bs.has("cmd:3") and bs.has("cmd:7") and bs.has("cmd:8") and bs.has("cmd:11") and not bs.has("cmd:12")
+			and bs.has("run") and bs.has("stop") and bs.has("home") and bs.has("slow") and bs.has("erase")
+			and bs.has("clear") and bs.has("close"), str(bs.keys()))
 	var inside: bool = true
 	var frame: Rect2 = Rect2(w._panel_pos(), w._panel_size())
 	for name in bs:

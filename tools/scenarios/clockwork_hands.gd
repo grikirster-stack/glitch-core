@@ -77,7 +77,8 @@ func run() -> void:
 func _data() -> void:
 	var names: Array = Array(ClockworkConsole.CMD_NAME.slice(1))
 	ok("котик знает семь команд: к «шаг», «кругом», «жди» — «вверх», «вниз», «возьми», «положи»",
-			ClockworkConsole.PALETTE.size() == 7 and names == ["шаг", "кругом", "жди", "вверх", "вниз", "возьми", "положи"]
+			ClockworkConsole.PALETTE.size() == 7
+			and names.slice(0, 7) == ["шаг", "кругом", "жди", "вверх", "вниз", "возьми", "положи"]
 			and ClockworkConsole.GLYPHS.size() == ClockworkConsole.CMD_NAME.size(), str(names))
 	var glyphs: Dictionary = {}
 	for c in ClockworkConsole.PALETTE:
@@ -607,7 +608,7 @@ func _save_net() -> void:
 	var used: int = twin.apply_net_state(pack)
 	ok("net_state: хвост — %d байт; до клиента доезжают груз, образец и причина отказа" % (ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE),
 			used == pack.size() and pack.size() == MachineBase.NET_BASE_BYTES + ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE
-			and ClockworkConsole.NET_TAIL == 12 and twin.hold_id == COAL and twin.hold_n == 3 and twin.want_id == APPLE
+			and ClockworkConsole.NET_TAIL == 13 and twin.hold_id == COAL and twin.hold_n == 3 and twin.want_id == APPLE
 			and twin.why == ClockworkConsole.Why.NOWHERE and twin.state == FAIL
 			and twin.tape_text() == "возьми, шаг, положи", "%d из %d, в лапах %d × %d, образец %d, причина %d" % [used, pack.size(),
 			twin.hold_id, twin.hold_n, twin.want_id, twin.why])
@@ -631,7 +632,7 @@ func _window() -> void:
 	var all: bool = true
 	for c in ClockworkConsole.PALETTE:
 		all = all and bs.has("cmd:%d" % c)
-	ok("в палитре окна — все семь команд", w.visible and all and not bs.has("cmd:8"), str(bs.keys()))
+	ok("в палитре окна — все семь команд", w.visible and all, str(bs.keys()))
 	for name in ["cmd:%d" % TAKE, "cmd:%d" % STEP, "cmd:%d" % UP, "cmd:%d" % DOWN, "cmd:%d" % PUT]:
 		w.press(name)
 	ok("новые команды встают в ленту, как прежние", m.tape_text() == "возьми, шаг, вверх, вниз, положи" and w.caret == 5,
@@ -691,15 +692,16 @@ func _window() -> void:
 	var wide: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), ClockworkPanel.MIN_DESK), false, false)
 	var font: Font = ThemeDB.fallback_font
 	var tight: Array = []
-	for c in ClockworkConsole.PALETTE:
+	for c in ClockworkConsole.PALETTE + ClockworkConsole.BLOCKS:
 		var label: float = font.get_string_size(ClockworkConsole.CMD_NAME[c], HORIZONTAL_ALIGNMENT_LEFT, -1, int(UI.FONT["small"])).x
 		if label > (wide["cmd:%d" % c] as Rect2).size.x - 4.0:
 			tight.append(ClockworkConsole.CMD_NAME[c])
-	for pair in [["erase", "убрать"], ["clear", "очистить"]]:
+	for pair in [["erase", "убрать"], ["clear", "очистить"], ["home", "НА МЕСТО"], ["slow", "МЕДЛЕННО: НЕТ"]]:
 		var label2: float = font.get_string_size(String(pair[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(UI.FONT["small"])).x
 		if label2 > (wide[pair[0]] as Rect2).size.x - 4.0:
 			tight.append(String(pair[1]))
-	ok("лёжа в самом узком окне подписи всех девяти кнопок ряда помещаются", tight.is_empty(), str(tight))
+	ok("лёжа в самом узком окне подписи кнопок помещаются: оба ряда палитры, «на место» и «медленно»", tight.is_empty(),
+			str(tight))
 	# «Берёт»: лёжа — в заголовке между названием и крестиком, стоя — своим рядом.
 	var title_w: float = font.get_string_size("ПУЛЬТ — лента заводного котика", HORIZONTAL_ALIGNMENT_LEFT, -1,
 			int(UI.FONT["title"]) - 6).x
