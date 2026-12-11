@@ -146,6 +146,9 @@ var _world_recs: Array = []
 var _world_rev: int = -1
 var _world_card: Array = []
 var _world_t: float = 0.0
+## Для чего посчитаны _world_recs: правка хроники, ширина места, имя соседа, видны ли названия.
+## Карточка мира меняется чаще хроники (сосед пошёл, вернулся) — записи при этом не пересчитываются.
+var _world_recs_key: Array = []
 
 ## Выбранная глава (номер 0..8) или -1 — ничего не прочитано.
 var selected: int = -1
@@ -1088,18 +1091,21 @@ func _layout_world(top: float, bottom: float) -> void:
 	var keeper: Dictionary = WorldPack.keeper()
 	var nm: String = String(keeper.get("name", ""))
 	var own_names: bool = world_own_names()
-	_world_recs = []
-	for i in range(Chronicle.list.size() - 1, -1, -1):
-		var rec: Dictionary = Chronicle.list[i]
-		var head: String = Chronicle.head(rec, not keeper.is_empty())
-		var head_lines: int = _wrap_lines(head, area.size.x)
-		var rows: Array = []
-		var total: int = head_lines
-		for phrase in Chronicle.sentences(rec, nm, own_names):
-			var n: int = _wrap_lines(phrase, area.size.x - WORLD_INDENT)
-			rows.append([phrase, n])
-			total += n
-		_world_recs.append({"head": head, "head_lines": head_lines, "rows": rows, "h": float(total) * lh + WORLD_GAP})
+	var recs_key: Array = [Chronicle.rev, area.size.x, nm, own_names, lh]
+	if recs_key != _world_recs_key:
+		_world_recs_key = recs_key
+		_world_recs = []
+		for i in range(Chronicle.list.size() - 1, -1, -1):
+			var rec: Dictionary = Chronicle.list[i]
+			var head: String = Chronicle.head(rec, not keeper.is_empty())
+			var head_lines: int = _wrap_lines(head, area.size.x)
+			var rows: Array = []
+			var total: int = head_lines
+			for phrase in Chronicle.sentences(rec, nm, own_names):
+				var n: int = _wrap_lines(phrase, area.size.x - WORLD_INDENT)
+				rows.append([phrase, n])
+				total += n
+			_world_recs.append({"head": head, "head_lines": head_lines, "rows": rows, "h": float(total) * lh + WORLD_GAP})
 	world_scroll = clampi(world_scroll, 0, world_max_scroll())
 
 

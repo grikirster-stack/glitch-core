@@ -300,9 +300,29 @@ func _cleaning() -> void:
 			and Chronicle.rev > rev0)
 	Chronicle.from_net(var_to_bytes(saved["list"]))
 	var from_bytes: bool = Chronicle.list.is_empty()
-	Chronicle.from_net(bytes_to_var(var_to_bytes(saved["list"])))
-	ok("кадр сети: список записей; не список — пусто", from_bytes and Chronicle.list.size() == 1
-			and _event(_last(), "speed") == ["speed", "Кира", "", 54])
+	var frame: PackedByteArray = NetWorld.pack_chronicle(saved["list"])
+	var back = NetWorld.unpack_chronicle(frame)
+	Chronicle.from_net(back)
+	ok("кадр сети: список записей, сжатый; не список — пусто", from_bytes and back == saved["list"]
+			and Chronicle.list.size() == 1 and _event(_last(), "speed") == ["speed", "Кира", "", 54],
+			"кадр %d Б" % frame.size())
+	var cut: PackedByteArray = frame.slice(0, frame.size() - 3)
+	var huge: PackedByteArray = frame.duplicate()
+	huge.encode_u32(0, NetWorld.CHRONICLE_MAX_BYTES + 1)
+	ok("кривой кадр не разбирается: обрезанный, пустой, с длиной больше предела, не список внутри",
+			NetWorld.unpack_chronicle(cut) == null and NetWorld.unpack_chronicle(PackedByteArray()) == null
+			and NetWorld.unpack_chronicle(huge) == null and NetWorld.unpack_chronicle(NetWorld.pack_chronicle([]).slice(0, 4)) == null
+			and NetWorld.unpack_chronicle(_frame_of("не список")) == null)
+
+
+## Кадр хроники с произвольным содержимым (как собрал бы его чужой хост).
+func _frame_of(v) -> PackedByteArray:
+	var raw: PackedByteArray = var_to_bytes(v)
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(4)
+	out.encode_u32(0, raw.size())
+	out.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
+	return out
 
 
 # ------------------------------------------------------------------ НАЗВАНИЕ СВОЕЙ ПОСТРОЙКИ

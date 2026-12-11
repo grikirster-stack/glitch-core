@@ -49,8 +49,9 @@ const FLUID_CELLS_PER_TICK: int = 60
 ## Хроника мира (Chronicle) уходит клиентам не чаще раза в столько мс: записи правятся редко
 ## (рассвет, вошёл игрок, рейс, рекорд), но несколько правок подряд — один кадр.
 const CHRONICLE_GAP_MS: int = 2000
-## Клиент: кадр хроники больше этого не разбирается.
-const CHRONICLE_MAX_BYTES: int = 65536
+## Клиент: список хроники больше этого не разбирается (сорок самых длинных записей — 68 КБ,
+## обычных — 11 КБ; в кадре они сжаты).
+const CHRONICLE_MAX_BYTES: int = 131072
 
 # --- хост
 ## Клиенты, получившие снимок (в рассылке дельт): peer_id → true.
@@ -86,9 +87,11 @@ var last_host_hash: int = 0
 var globals_rx: int = 0
 ## Хост: сколько раз GLOBAL ушёл сразу, не дожидаясь такта (сигнал, перенос метки).
 var globals_now: int = 0
-## Хроника мира (Chronicle): сколько раз хост её разослал и сколько раз клиент её получил.
+## Хроника мира (Chronicle): сколько раз хост её разослал, сколько раз клиент её получил и
+## сколько байт был последний кадр хоста.
 var chronicle_tx: int = 0
 var chronicle_rx: int = 0
+var chronicle_bytes: int = 0
 
 # --- оба
 ## Размер последнего снимка, Б.
@@ -387,10 +390,36 @@ func _send_chronicle() -> void:
 		return
 	_chron_rev = Chronicle.rev
 	_chron_ms = now
-	var payload: PackedByteArray = var_to_bytes(Chronicle.list)
+	var payload: PackedByteArray = pack_chronicle(Chronicle.list)
 	for id in synced:
 		Net.send(NetCodec.Msg.CHRONICLE, payload, int(id))
 	chronicle_tx += 1
+	chronicle_bytes = payload.size()
+
+
+## Кадр CHRONICLE: длина несжатого списка u32 и сам список (var_to_bytes), сжатый ZSTD. В
+## записях повторяются ключи и ники: сорок записей — 11 КБ списком, а в кадре — в разы меньше.
+static func pack_chronicle(list: Array) -> PackedByteArray:
+	var raw: PackedByteArray = var_to_bytes(list)
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(4)
+	out.encode_u32(0, raw.size())
+	out.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
+	return out
+
+
+## Список записей из кадра CHRONICLE (null — кадр кривой или список больше CHRONICLE_MAX_BYTES).
+static func unpack_chronicle(payload: PackedByteArray):
+	if payload.size() < 5:
+		return null
+	var raw_size: int = payload.decode_u32(0)
+	if raw_size <= 0 or raw_size > CHRONICLE_MAX_BYTES:
+		return null
+	var raw: PackedByteArray = payload.slice(4).decompress(raw_size, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != raw_size:
+		return null
+	var v = bytes_to_var(raw)
+	return v if v is Array else null
 
 
 ## Хост: отдать GLOBAL сейчас, не ждать такта. Сигнал и перенос метки зовут это,
@@ -502,7 +531,7 @@ func _on_graves(sender: int, payload: PackedByteArray) -> void:
 func _on_chronicle(sender: int, payload: PackedByteArray) -> void:
 	if not Net.is_client() or sender != 1 or payload.size() > CHRONICLE_MAX_BYTES:
 		return
-	var v = bytes_to_var(payload)
+	var v = unpack_chronicle(payload)
 	if v is Array:
 		Chronicle.from_net(v)
 		chronicle_rx += 1
