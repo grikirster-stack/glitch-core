@@ -16,8 +16,9 @@ name: Релиз
 # Версия: последний тег vX.Y.Z (нет тегов → v0.1.0); auto = minor, если у PR с прошлого
 # тега (или у закрытых ими issue) есть метка gameplay/enhancement, иначе patch — см.
 # tools/release/plan.py. Версия прописывается в project.godot и export_presets.cfg
-# ТОЛЬКО в раннере: обратно в main ничего не коммитится, тег ставит gh release create,
-# поэтому workflow не зацикливается.
+# ТОЛЬКО в раннере: обратно в main ничего не коммитится, тег ставит шаг релиза — git push
+# встроенным ключом, а такой push новых прогонов не запускает, — поэтому workflow не
+# зацикливается.
 #
 # Godot и шаблоны экспорта — той же версии, что в ci.yml, напрямую из официальных
 # релизов godotengine, без сторонних actions для Godot.
@@ -459,6 +460,21 @@ jobs:
               echo "> ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS."
             } >> "$notes"
           fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          # Тег ставим сами, обычным git push, а не просим его у API релизов (--target). Если
+          # за время прогона в main поменялся файл в .github/workflows, API отвечает 403:
+          # встроенному ключу нельзя создать через него тег на коммит, где workflow не те,
+          # что в main (cli/cli#9514; так упал v0.69.1, #905). Тег, отправленный по git на
+          # коммит, который уже лежит в репозитории, под эту проверку не попадает.
+          git init -q tagging
+          git -C tagging remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git -C tagging fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C tagging tag "$TAG" FETCH_HEAD
+          git -C tagging push -q origin "refs/tags/$TAG"
+          # Релиз не создался — тег убираем: иначе следующая версия перескочит номер.
+          if ! gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Мур-Глитч $TAG" --notes-file "$notes" \
-            out/*.apk out/*.zip
+            out/*.apk out/*.zip; then
+            git -C tagging push -q origin ":refs/tags/$TAG" || true
+            echo "::error::Релиз $TAG не создан, тег убран"
+            exit 1
+          fi
