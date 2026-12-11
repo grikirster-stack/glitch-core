@@ -13,7 +13,10 @@ extends ScenarioBase
 ##    семечком — сажает рощу; пипетка берёт то, что стоит в клетке;
 ##  * рука: «настроить» открывает окно сундука и щёлкает рычаг, «повернуть» крутит зеркало;
 ##  * схема из тетради встаёт под курсор целиком; отмена и повтор возвращают блоки и постройки;
-##  * сохранение помнит вид редактора, место котика в файле — не точка над миром;
+##  * сохранение помнит вид редактора, место котика в файле — не точка над миром; редактор
+##    сам пишет мастерскую, когда в ней есть несохранённые правки;
+##  * настоящие события: колесо, средняя кнопка, клавиши, пальцы (тап, мазок, рамка области,
+##    два пальца) — прямо в MapEditor._input и через очередь движка (Input.parse_input_event);
 ##  * «Играть»: обычная игра на карте, котик в лагере; несохранённая проба пропадает при
 ##    возврате в редактор, записанная остаётся в «Загрузить»; «пройтись котиком» и обратно.
 
@@ -53,6 +56,9 @@ func run() -> void:
 	_undo()
 	await _save_load()
 	await _panel()
+	await _mouse_events()
+	await _touch_events()
+	await _engine_events()
 	await _cat()
 	await _play()
 	_cleanup()
@@ -582,6 +588,24 @@ func _hand() -> void:
 	ok("рука открывает сундук: окно на экране, под ним мир не рисуется; закрыли — котик снова над миром",
 			opened and near and blocked and not UI.panel.visible and player.global_position.y < 0.0,
 			"окно %s, котик у сундука %s, мир под окном цел %s" % [str(opened), str(near), str(blocked)])
+	# Окно закрыли кликом по его кнопке: кнопка мыши ещё нажата, а под курсором уже мир.
+	ed.set_tool(MapEditor.Tool.HAND)
+	await _click(c + Vector2i(-2, 0))
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	var spot: Vector2i = c + Vector2i(0, -3)
+	var reopened: bool = UI.panel.visible
+	_aim(spot, true)
+	await _frames(2)
+	UI.panel.close()
+	await _frames(5)
+	var clean: bool = World.get_tile_v(spot) == IDs.T.AIR and ed.strokes == strokes0
+	_aim(spot)
+	await _frames(2)
+	await _click(spot)
+	ok("окно закрыли кликом: пока кнопку мыши не отпустили, мир под курсором не рисуется; следующий клик — рисует",
+			reopened and clean and World.get_tile_v(spot) == IDs.T.STONE and ed.strokes == strokes0 + 1,
+			"окно %s, мир цел %s, мазков %d" % [str(reopened), str(clean), ed.strokes - strokes0])
+	World.set_tile(spot.x, spot.y, IDs.T.AIR)
 	# У постройки без настроек рука так и говорит; клавиша E под курсором — то же, что рука.
 	var used: bool = ed.use(c + Vector2i(2, 0))
 	var why: String = ed.last_deny
@@ -621,11 +645,17 @@ func _stamp() -> void:
 	for b in book._buttons():
 		if String(b["id"]) == "build":
 			caption = String(b["text"])
+	# Кнопку тетради жмут мышью: тетрадь закрылась, а кнопка мыши ещё нажата — это нажатие
+	# тетради, схему оно не ставит.
+	_aim(c, true)
 	book.press("build")
-	await _frames(3)
+	await _frames(4)
 	var armed: bool = not ed.stamp.is_empty() and not book.visible and GhostPlan.active == null
 	var cells: Array = MapEditor.stamp_cells(ed.stamp, c)
 	var m0: int = World.machines.size()
+	var early: bool = World.machines.has(c)
+	_aim(c)
+	await _frames(2)
 	await _click(c)
 	var built: int = 0
 	for e in cells:
@@ -633,8 +663,8 @@ func _stamp() -> void:
 		if World.machines.has(at) or World.get_tile_v(at) == IDs.T.LIGHT_DOOR or World.get_tile_v(at) == IDs.T.LIGHT_DOOR_OPEN:
 			built += 1
 	var ember = World.machines.get(c)
-	ok("тетрадь схем в редакторе: «%s» — схема идёт к курсору, клик ставит её целиком в эту клетку" % caption,
-			armed and caption == "Поставить схему" and cells.size() == 4 and built == 4 and ember is Ember
+	ok("тетрадь схем в редакторе: «%s» — схема идёт к курсору (то же нажатие её не ставит), клик ставит её целиком в эту клетку" % caption,
+			armed and not early and caption == "Поставить схему" and cells.size() == 4 and built == 4 and ember is Ember
 			and World.machines.size() == m0 + 2, "встало %d из %d, построек %d → %d" % [built, cells.size(), m0, World.machines.size()])
 	# Схема остаётся у курсора — ставь вторую; там, где занято, блок не встаёт, и редактор говорит.
 	var c2: Vector2i = c + Vector2i(0, -3)
@@ -874,6 +904,503 @@ func _panel() -> void:
 	UI.force_canvas = Vector2.ZERO
 	tc.set_enabled(touch0)
 	panel.collapsed = false
+	await _frames(3)
+
+
+# ------------------------------------------------------------------ НАСТОЯЩИЕ СОБЫТИЯ: МЫШЬ И ПАЛЬЦЫ
+# Выше указатель подставлял шов (test_input). Здесь события идут в MapEditor._input, как от
+# движка: колесо, средняя кнопка, клавиши, пальцы — и указатель редактор собирает сам.
+
+## Площадка для жестов: пусто, на экране она в середине, панель её не закрывает.
+func _stage() -> Vector2i:
+	var g: Vector2i = org + Vector2i(14, 5)
+	var box: Rect2i = Rect2i(g - Vector2i(10, 5), Vector2i(21, 11))
+	for m in World.machines.keys():
+		if box.has_point(m):
+			remove_machine(m)
+	clear_box(box.position, box.size.x, box.size.y)
+	ed.test_input = {}
+	ed.stamp = {}
+	_view(g)
+	return g
+
+
+func _view(g: Vector2i) -> void:
+	ed.zoom_target = MapEditor.ZOOM_START
+	ed.zoom = MapEditor.ZOOM_START
+	ed.jump_to(_center(g))
+
+
+## Точка экрана, в которой сейчас видна середина клетки c.
+func _at(c: Vector2i) -> Vector2:
+	return ed.world_to_screen(_center(c))
+
+
+func _wheel(pos: Vector2, up: bool, ctrl: bool = false) -> void:
+	var mb: InputEventMouseButton = InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_WHEEL_UP if up else MOUSE_BUTTON_WHEEL_DOWN
+	mb.pressed = true
+	mb.position = pos
+	mb.factor = 1.0
+	mb.ctrl_pressed = ctrl
+	ed._input(mb)
+
+
+func _button(pos: Vector2, btn: int, down: bool) -> void:
+	var mb: InputEventMouseButton = InputEventMouseButton.new()
+	mb.button_index = btn
+	mb.pressed = down
+	mb.position = pos
+	ed._input(mb)
+
+
+func _motion(pos: Vector2, rel: Vector2) -> void:
+	var mm: InputEventMouseMotion = InputEventMouseMotion.new()
+	mm.position = pos
+	mm.relative = rel
+	ed._input(mm)
+
+
+func _press(code: int, ctrl: bool = false) -> void:
+	var k: InputEventKey = InputEventKey.new()
+	k.keycode = code
+	k.pressed = true
+	k.ctrl_pressed = ctrl
+	ed._input(k)
+
+
+func _finger(index: int, pos: Vector2, down: bool) -> void:
+	var st: InputEventScreenTouch = InputEventScreenTouch.new()
+	st.index = index
+	st.position = pos
+	st.pressed = down
+	ed._input(st)
+
+
+func _finger_move(index: int, pos: Vector2) -> void:
+	var sd: InputEventScreenDrag = InputEventScreenDrag.new()
+	sd.index = index
+	sd.position = pos
+	ed._input(sd)
+
+
+func _mouse_events() -> void:
+	var panel: EditorPanel = UI.editor
+	var g: Vector2i = _stage()
+	await _frames(3)
+	var mid: Vector2 = _at(g)
+	# Колесо над картой — масштаб; с Ctrl — размер кисти.
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	var z0: float = ed.zoom_target
+	_wheel(mid, true)
+	var z1: float = ed.zoom_target
+	_wheel(mid, false)
+	var z2: float = ed.zoom_target
+	_wheel(mid, true, true)
+	var s1: int = ed.size()
+	_wheel(mid, false, true)
+	ok("колесо мыши над картой приближает и отдаляет, с Ctrl — меняет размер кисти",
+			not panel.covers(mid) and is_equal_approx(z1, z0 * MapEditor.ZOOM_STEP) and is_equal_approx(z2, z0)
+			and s1 == 3 and ed.size() == 1 and is_equal_approx(ed.zoom_target, z0),
+			"масштаб %.2f → %.2f → %.2f, кисть %d" % [z0, z1, z2, s1])
+	# Над быстрым рядом колесо выбирает ячейку, над палитрой — листает её. Палитра длиннее
+	# экрана на телефоне лёжа: холст 1600 × 720 при интерфейсе 250 %.
+	ed.select_quick(2)
+	var quick: Vector2 = (panel.screen_rects()["quick"] as Rect2).get_center()
+	_wheel(quick, false)
+	var q1: int = ed.quick_sel
+	_wheel(quick, true)
+	var q2: int = ed.quick_sel
+	var scale0: float = UI.ui_scale
+	UI.force_canvas = Vector2(1600.0, 720.0)
+	UI.set_ui_scale(2.5, false)
+	panel.open_tab(EditorPalette.TAB_GROUND)
+	await _frames(3)
+	var pal: Vector2 = (panel.screen_rects()["palette"] as Rect2).get_center()
+	var rows: String = "видно рядов %d из %d" % [panel._rows_vis, panel._rows_all]
+	var long: bool = panel._rows_all > panel._rows_vis
+	_wheel(pal, false)
+	var sc1: int = panel.scroll
+	_wheel(pal, true)
+	var sc2: int = panel.scroll
+	UI.set_ui_scale(scale0, false)
+	UI.force_canvas = Vector2.ZERO
+	await _frames(3)
+	ok("колесо над быстрым рядом выбирает ячейку, над длинной палитрой — листает её; масштаб при этом стоит",
+			q1 == 3 and q2 == 2 and long and sc1 == 1 and sc2 == 0 and is_equal_approx(ed.zoom_target, z0),
+			"ячейка %d → %d, %s, прокрутка %d → %d" % [q1, q2, rows, sc1, sc2])
+	# Средняя кнопка: тянешь — карта едет за курсором; клик — пипетка. Тачпад — два пальца.
+	_view(g)
+	await _frames(2)
+	mid = _at(g)
+	World.set_tile(g.x + 3, g.y, IDs.T.ROOM_PANEL)
+	ed.pick(EditorPalette.tile(IDs.T.STONE))
+	var cam0: Vector2 = ed.cam_pos
+	_button(mid, MOUSE_BUTTON_MIDDLE, true)
+	_motion(mid + Vector2(40.0, 0.0), Vector2(40.0, 0.0))
+	_motion(mid + Vector2(80.0, 16.0), Vector2(40.0, 16.0))
+	_button(mid + Vector2(80.0, 16.0), MOUSE_BUTTON_MIDDLE, false)
+	var moved: Vector2 = ed.cam_pos - cam0
+	var kept: bool = EditorPalette.same(ed.brush(), EditorPalette.tile(IDs.T.STONE))
+	_view(g)
+	await _frames(2)
+	var wall: Vector2 = _at(g + Vector2i(3, 0))
+	_button(wall, MOUSE_BUTTON_MIDDLE, true)
+	_button(wall, MOUSE_BUTTON_MIDDLE, false)
+	var took: bool = EditorPalette.same(ed.brush(), EditorPalette.tile(IDs.T.ROOM_PANEL))
+	var pg: InputEventPanGesture = InputEventPanGesture.new()
+	pg.position = mid
+	pg.delta = Vector2(1.0, -0.5)
+	cam0 = ed.cam_pos
+	ed._input(pg)
+	var swiped: Vector2 = ed.cam_pos - cam0
+	ok("средняя кнопка мыши: тянешь — карта едет за курсором, кисть прежняя; клик — пипетка; тачпад двумя пальцами ведёт карту",
+			moved.distance_to(Vector2(-80.0, -16.0) / ed.zoom) < 0.5 and kept and took
+			and swiped.distance_to(Vector2(1.0, -0.5) * MapEditor.PAN_GESTURE / ed.zoom) < 0.5,
+			"камера ушла на %s, тачпадом на %s" % [str(moved), str(swiped)])
+	# Клавиши: инструмент, размер, быстрый ряд, отмена и повтор.
+	_view(g)
+	var tools: Array = []
+	for code in [KEY_X, KEY_G, KEY_V, KEY_H, KEY_B]:
+		_press(code)
+		tools.append(ed.tool)
+	_press(KEY_BRACKETRIGHT)
+	var k1: int = ed.size()
+	_press(KEY_BRACKETLEFT)
+	_press(KEY_5)
+	var sel: int = ed.quick_sel
+	var spot: Vector2i = g + Vector2i(-3, 0)
+	ed.paint_tile(spot, IDs.T.CRYSTAL_BLOCK)
+	ed._finish_stroke()
+	_press(KEY_Z, true)
+	var undone: bool = World.get_tile_v(spot) == IDs.T.AIR
+	_press(KEY_Y, true)
+	ok("клавиши редактора: X G V H B — инструмент, [ и ] — размер кисти, 1–9 — быстрый ряд, Ctrl+Z и Ctrl+Y — отмена и повтор",
+			tools == [MapEditor.Tool.ERASER, MapEditor.Tool.AREA, MapEditor.Tool.SEED, MapEditor.Tool.HAND, MapEditor.Tool.BRUSH]
+			and k1 == 3 and ed.size() == 1 and sel == 4 and undone and World.get_tile_v(spot) == IDs.T.CRYSTAL_BLOCK,
+			"инструменты %s, кисть %d, ячейка %d" % [str(tools), k1, sel])
+
+
+func _touch_events() -> void:
+	var panel: EditorPanel = UI.editor
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	var touch0: bool = tc.enabled
+	tc.set_enabled(true)
+	var g: Vector2i = _stage()
+	await _frames(3)
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	ed.pick(EditorPalette.tile(IDs.T.CRYSTAL_BLOCK))
+	# Тап ставит блок; палец ведёт мазок; убрал палец — рамки кисти на карте нет.
+	var s0: int = ed.strokes
+	var a: Vector2i = g + Vector2i(-4, -2)
+	var free: bool = not panel.covers(_at(a)) and not panel.covers(_at(g + Vector2i(6, 4)))
+	_finger(0, _at(a), true)
+	await _frames(1)
+	_finger(0, _at(a), false)
+	await _frames(5)
+	var tapped: bool = World.get_tile_v(a) == IDs.T.CRYSTAL_BLOCK and ed.strokes == s0 + 1
+	var b0: Vector2i = g + Vector2i(-4, 0)
+	_finger(0, _at(b0), true)
+	await _frames(5)
+	for i in range(1, 7):
+		_finger_move(0, _at(b0 + Vector2i(i, 0)))
+		await _frames(1)
+	var shown: bool = ed.hover == b0 + Vector2i(6, 0)
+	_finger(0, _at(b0 + Vector2i(6, 0)), false)
+	await _frames(4)
+	var drawn: int = _tiles_in(Rect2i(b0, Vector2i(7, 1)), IDs.T.CRYSTAL_BLOCK)
+	ok("телефон: тап ставит блок, палец ведёт мазок без пропусков — один мазок в отмене; убрал палец — рамки кисти нет",
+			free and tapped and drawn == 7 and ed.strokes == s0 + 2 and shown and ed.hover == MapEditor.NO_CELL,
+			"тап %s, в мазке %d клеток, мазков %d" % [str(tapped), drawn, ed.strokes - s0])
+	# Тап по кнопке панели — её нажатие: мир под кнопкой не рисуется.
+	var bar: Vector2 = panel.button_screen_rect("tool%d" % MapEditor.Tool.AREA).get_center()
+	var under: Vector2i = World.world_to_cell(ed.screen_to_world(bar))
+	var before: int = World.get_tile_v(under)
+	_finger(0, bar, true)
+	await _frames(1)
+	_finger(0, bar, false)
+	await _frames(4)
+	var pressed: bool = ed.tool == MapEditor.Tool.AREA and World.get_tile_v(under) == before and ed.strokes == s0 + 2
+	# Область пальцем: рамка заливается, когда палец убран.
+	var r0: Vector2i = g + Vector2i(-4, 2)
+	_finger(0, _at(r0), true)
+	await _frames(5)
+	_finger_move(0, _at(r0 + Vector2i(5, 2)))
+	await _frames(2)
+	var framed: bool = ed._area_on and _tiles_in(Rect2i(r0, Vector2i(6, 3)), IDs.T.CRYSTAL_BLOCK) == 0
+	_finger(0, _at(r0 + Vector2i(5, 2)), false)
+	await _frames(4)
+	var filled: int = _tiles_in(Rect2i(r0, Vector2i(6, 3)), IDs.T.CRYSTAL_BLOCK)
+	# Рука: тап по рычагу — щёлкнул.
+	var lc: Vector2i = g + Vector2i(5, -2)
+	var lever: Lever = put_machine("Lever", lc, 0) as Lever
+	ed.set_tool(MapEditor.Tool.HAND)
+	_finger(0, _at(lc), true)
+	await _frames(1)
+	_finger(0, _at(lc), false)
+	await _frames(5)
+	ok("телефон: тап по кнопке панели мир не рисует; область заливается, когда палец убран; рука по тапу щёлкает рычаг",
+			pressed and framed and filled == 18 and lever.on,
+			"кнопка %s, рамка %s, залито %d, рычаг %s" % [str(pressed), str(framed), filled, str(lever.on)])
+	# Два пальца: карта едет за ними и меняет масштаб — и ничего не рисуется.
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	_view(g)
+	await _frames(2)
+	var s1: int = ed.strokes
+	var blocks0: int = _tiles_in(Rect2i(g - Vector2i(10, 5), Vector2i(21, 11)), IDs.T.CRYSTAL_BLOCK)
+	var p0: Vector2 = _at(g + Vector2i(-2, 4))
+	var p1: Vector2 = p0 + Vector2(120.0, 0.0)
+	var shift: Vector2 = Vector2(-50.0, 30.0)
+	var cam0: Vector2 = ed.cam_pos
+	_finger(0, p0, true)
+	await _frames(1)
+	_finger(1, p1, true)
+	await _frames(2)
+	_finger_move(0, p0 + shift)
+	_finger_move(1, p1 + shift)
+	await _frames(2)
+	var pan: Vector2 = ed.cam_pos - cam0
+	var center: Vector2 = (p0 + p1) * 0.5 + shift
+	var held: Vector2 = ed.screen_to_world(center)
+	_finger_move(0, center + Vector2(-90.0, 0.0))
+	_finger_move(1, center + Vector2(90.0, 0.0))
+	await _frames(2)
+	var z: float = ed.zoom
+	var slid: float = ed.screen_to_world(center).distance_to(held)
+	_finger(0, center + Vector2(-90.0, 0.0), false)
+	await _frames(3)
+	_finger(1, center + Vector2(90.0, 0.0), false)
+	await _frames(3)
+	ok("телефон: два пальца двигают карту и меняют масштаб, точка между ними стоит; при этом ничего не рисуется",
+			pan.distance_to(-shift / MapEditor.ZOOM_START) < 0.5 and absf(z - MapEditor.ZOOM_START * 1.5) < 0.01 and slid < 0.5
+			and ed.strokes == s1 and _tiles_in(Rect2i(g - Vector2i(10, 5), Vector2i(21, 11)), IDs.T.CRYSTAL_BLOCK) == blocks0,
+			"карта ушла на %s, масштаб %.2f, точка уехала на %.2f" % [str(pan), z, slid])
+	# Второй палец лёг чуть позже первого: первый успел поставить блок — он не в счёт.
+	_view(g)
+	await _frames(2)
+	var d: Vector2i = g + Vector2i(0, -4)
+	var s2: int = ed.strokes
+	_finger(0, _at(d), true)
+	await _frames(6)
+	var dabbed: bool = World.get_tile_v(d) == IDs.T.CRYSTAL_BLOCK
+	_finger(1, _at(d) + Vector2(140.0, 0.0), true)
+	await _frames(2)
+	var gone: bool = World.get_tile_v(d) == IDs.T.AIR
+	_finger(0, _at(d), false)
+	_finger(1, _at(d) + Vector2(140.0, 0.0), false)
+	await _frames(3)
+	ok("телефон: второй палец лёг следом за первым — блок, который первый успел поставить, убран и в отмену не идёт",
+			dabbed and gone and World.get_tile_v(d) == IDs.T.AIR and ed.strokes == s2, "поставил %s, убран %s" % [str(dabbed), str(gone)])
+	# Схема под пальцем: палец её ведёт, а встаёт она, когда палец убран.
+	g = _stage()
+	for x in range(g.x - 9, g.x + 10):
+		World.set_tile(x, g.y + 1, IDs.T.STEEL)
+	await _frames(2)
+	var book: SchemeBook = UI.schemes
+	book.open(0)   # «Автодверь»
+	await _frames(2)
+	book.press("build")
+	await _frames(3)
+	var anchor: Vector2i = g + Vector2i(-2, 0)
+	var m0: int = World.machines.size()
+	_finger(0, _at(anchor), true)
+	await _frames(8)
+	var waited: bool = World.machines.size() == m0 and not ed.stamp.is_empty()
+	_finger_move(0, _at(anchor + Vector2i(1, 0)))
+	await _frames(2)
+	_finger(0, _at(anchor + Vector2i(1, 0)), false)
+	await _frames(4)
+	ok("телефон: схема идёт за пальцем и встаёт, когда палец убран, — в клетку, где он был",
+			waited and World.machines.size() == m0 + 2 and World.machines.get(anchor + Vector2i(1, 0)) is Ember,
+			"пока палец лежал, построек %s; потом %d → %d" % ["не прибавилось" if waited else "прибавилось", m0, World.machines.size()])
+	ed.stamp = {}
+	_stage()
+	tc.set_enabled(touch0)
+	panel.collapsed = false
+	_aim(org + Vector2i(1, 1))
+	await _frames(3)
+
+
+# ------------------------------------------------------------------ СОБЫТИЯ ЧЕРЕЗ ДВИЖОК
+# Событие кладётся в очередь движка (Input.parse_input_event), как от настоящей мыши и
+# клавиатуры: его видят все узлы игры по очереди, а кнопки и место курсора редактор читает
+# из Input — тем же путём, что у игрока. Так ловится то, чего не видно при прямом вызове:
+# кто-то съел событие раньше редактора или отозвался на него вместе с ним.
+
+## Точка холста игры → точка окна: событие движка несёт место в окне, а не на холсте
+## (в headless окно 64 × 64, холст растянут на него).
+func _os_pos(pos: Vector2) -> Vector2:
+	return get_viewport().get_final_transform() * pos
+
+
+func _os_motion(pos: Vector2, mask: int = 0) -> void:
+	var mm: InputEventMouseMotion = InputEventMouseMotion.new()
+	mm.position = _os_pos(pos)
+	mm.global_position = mm.position
+	mm.button_mask = mask
+	Input.parse_input_event(mm)
+
+
+func _os_button(pos: Vector2, btn: int, down: bool) -> void:
+	var mb: InputEventMouseButton = InputEventMouseButton.new()
+	mb.position = _os_pos(pos)
+	mb.global_position = mb.position
+	mb.button_index = btn
+	mb.pressed = down
+	mb.factor = 1.0
+	Input.parse_input_event(mb)
+
+
+func _os_finger(index: int, pos: Vector2, down: bool) -> void:
+	var st: InputEventScreenTouch = InputEventScreenTouch.new()
+	st.index = index
+	st.position = _os_pos(pos)
+	st.pressed = down
+	Input.parse_input_event(st)
+
+
+func _os_finger_move(index: int, pos: Vector2, rel: Vector2) -> void:
+	var sd: InputEventScreenDrag = InputEventScreenDrag.new()
+	sd.index = index
+	sd.position = _os_pos(pos)
+	sd.relative = _os_pos(rel)
+	Input.parse_input_event(sd)
+
+
+func _os_key(code: int) -> void:
+	for down in [true, false]:
+		var k: InputEventKey = InputEventKey.new()
+		k.keycode = code
+		k.physical_keycode = code
+		k.pressed = down
+		Input.parse_input_event(k)
+
+
+func _engine_events() -> void:
+	var panel: EditorPanel = UI.editor
+	var g: Vector2i = _stage()
+	await _frames(3)
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	ed.pick(EditorPalette.tile(IDs.T.CRYSTAL_BLOCK))
+	var a: Vector2i = g + Vector2i(-3, 1)
+	var b: Vector2i = g + Vector2i(3, 1)
+	var s0: int = ed.strokes
+	# Мышь: навёл — рамка кисти; нажал и повёл — мазок; правая кнопка стирает.
+	_os_motion(_at(a))
+	await _frames(3)
+	var hovered: bool = ed.hover == a
+	_os_button(_at(a), MOUSE_BUTTON_LEFT, true)
+	await _frames(3)
+	_os_motion(_at(b), MOUSE_BUTTON_MASK_LEFT)
+	await _frames(3)
+	_os_button(_at(b), MOUSE_BUTTON_LEFT, false)
+	await _frames(3)
+	var drawn: int = _tiles_in(Rect2i(a, Vector2i(7, 1)), IDs.T.CRYSTAL_BLOCK)
+	var one: bool = ed.strokes == s0 + 1
+	_os_button(_at(b), MOUSE_BUTTON_RIGHT, true)
+	await _frames(3)
+	_os_button(_at(b), MOUSE_BUTTON_RIGHT, false)
+	await _frames(3)
+	ok("мышь через движок: навёл — рамка кисти в клетке, левая кнопка ведёт мазок без пропусков, правая стирает",
+			hovered and drawn == 7 and one and World.get_tile_v(b) == IDs.T.AIR and ed.strokes == s0 + 2,
+			"рамка %s, в мазке %d клеток, мазков %d" % [str(hovered), drawn, ed.strokes - s0])
+	# Колесо — масштаб редактора: вещи в лапе котика оно не листает, его камеру не трогает.
+	var sel0: int = player.inv.selected
+	var hero_zoom: Vector2 = player.camera.zoom
+	var z0: float = ed.zoom_target
+	_os_button(_at(g), MOUSE_BUTTON_WHEEL_UP, true)
+	_os_button(_at(g), MOUSE_BUTTON_WHEEL_UP, false)
+	await _frames(3)
+	var z1: float = ed.zoom_target
+	_os_button(_at(g), MOUSE_BUTTON_WHEEL_DOWN, true)
+	_os_button(_at(g), MOUSE_BUTTON_WHEEL_DOWN, false)
+	await _frames(3)
+	# Нажатие по кнопке панели: инструмент сменился, мир под кнопкой цел.
+	_view(g)
+	await _frames(2)
+	var bar: Vector2 = panel.button_screen_rect("tool%d" % MapEditor.Tool.HAND).get_center()
+	var under: Vector2i = World.world_to_cell(ed.screen_to_world(bar))
+	var before: int = World.get_tile_v(under)
+	var s1: int = ed.strokes
+	_os_motion(bar)
+	await _frames(2)
+	_os_button(bar, MOUSE_BUTTON_LEFT, true)
+	await _frames(3)
+	_os_button(bar, MOUSE_BUTTON_LEFT, false)
+	await _frames(3)
+	ok("колесо через движок — масштаб редактора: вещи котика не листаются, его камера стоит; клик по кнопке панели меняет инструмент и мир не трогает",
+			is_equal_approx(z1, z0 * MapEditor.ZOOM_STEP) and is_equal_approx(ed.zoom_target, z0) and player.inv.selected == sel0
+			and player.camera.zoom == hero_zoom and ed.tool == MapEditor.Tool.HAND and World.get_tile_v(under) == before
+			and ed.strokes == s1, "масштаб %.2f → %.2f → %.2f, инструмент %d" % [z0, z1, ed.zoom_target, ed.tool])
+	# Клавиши: X — ластик (берёт редактор), Tab — рюкзак (берёт игра); E в открытом рюкзаке
+	# закрывает его и постройку под курсором не трогает; E без окон — «настроить».
+	var lc: Vector2i = g + Vector2i(2, -2)
+	var lever: Lever = put_machine("Lever", lc, 0) as Lever
+	_os_motion(_at(lc))
+	await _frames(3)
+	_os_key(KEY_X)
+	await _frames(3)
+	var erasing: bool = ed.tool == MapEditor.Tool.ERASER
+	_os_key(KEY_TAB)
+	await _frames(3)
+	var bag: bool = UI.panel.visible
+	_os_key(KEY_E)
+	await _frames(3)
+	var closed: bool = not UI.panel.visible and not lever.on
+	# E в окне глушит E у котика на время (UI._mute_e) — редактору это не мешает.
+	_os_key(KEY_E)
+	await _frames(3)
+	var used: bool = lever.on
+	_os_key(KEY_N)
+	await _frames(3)
+	var book: bool = UI.schemes.visible
+	_os_key(KEY_ESCAPE)
+	await _frames(3)
+	ok("клавиши через движок: X — ластик, Tab — рюкзак; E закрывает рюкзак и рычаг под курсором не трогает, E без окон — щёлкает; N — тетрадь, Esc её закрывает",
+			erasing and bag and closed and used and book and not UI.schemes.visible and not UI.pause.visible and ed.active,
+			"ластик %s, рюкзак %s, закрыт %s, рычаг %s, тетрадь %s" % [str(erasing), str(bag), str(closed), str(used), str(book)])
+	remove_machine(lc)
+	# Палец через движок: вместе с касанием движок шлёт «мышь» (emulate_mouse_from_touch) —
+	# редактор её за мышь не считает: тап ставит один блок, и рамка кисти не остаётся висеть.
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	var touch0: bool = tc.enabled
+	tc.set_enabled(true)
+	g = _stage()
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	await _frames(3)
+	var s2: int = ed.strokes
+	var t: Vector2i = g + Vector2i(-2, -1)
+	_os_finger(0, _at(t), true)
+	await _frames(1)
+	_os_finger(0, _at(t), false)
+	await _frames(6)
+	var tapped: bool = World.get_tile_v(t) == IDs.T.CRYSTAL_BLOCK and ed.strokes == s2 + 1
+	var calm: bool = ed.hover == MapEditor.NO_CELL and not ed._mouse_real
+	var d0: Vector2i = g + Vector2i(-2, 2)
+	_os_finger(0, _at(d0), true)
+	await _frames(5)
+	for i in range(1, 5):
+		_os_finger_move(0, _at(d0 + Vector2i(i, 0)), Vector2(World.TILE * ed.zoom, 0.0))
+		await _frames(1)
+	_os_finger(0, _at(d0 + Vector2i(4, 0)), false)
+	await _frames(6)
+	var line_n: int = _tiles_in(Rect2i(d0, Vector2i(5, 1)), IDs.T.CRYSTAL_BLOCK)
+	ok("палец через движок: тап ставит один блок, палец ведёт мазок; «мышь», которую движок шлёт вместе с касанием, второй раз не рисует",
+			tapped and calm and line_n == 5 and ed.strokes == s2 + 2 and ed.hover == MapEditor.NO_CELL
+			and _tiles_in(Rect2i(g - Vector2i(10, 5), Vector2i(21, 11)), IDs.T.CRYSTAL_BLOCK) == 6,
+			"тап %s, после тапа спокойно %s, в мазке %d, мазков %d, блоков на площадке %d" % [str(tapped), str(calm), line_n,
+			ed.strokes - s2, _tiles_in(Rect2i(g - Vector2i(10, 5), Vector2i(21, 11)), IDs.T.CRYSTAL_BLOCK)])
+	tc.set_enabled(touch0)
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	# Курсор движка — туда, где он лежит у всех прочих сценариев: в угол окна.
+	var home: InputEventMouseMotion = InputEventMouseMotion.new()
+	Input.parse_input_event(home)
+	await _frames(2)
+	_stage()
+	_aim(org + Vector2i(1, 1))
 	await _frames(3)
 
 

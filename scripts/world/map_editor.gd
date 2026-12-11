@@ -43,7 +43,7 @@ const TOOL_ABOUT: Array[String] = [
 const TOOL_ABOUT_TOUCH: Array[String] = [
 	"Кисть: веди пальцем — рисует. Тап по постройке — повернуть.",
 	"Ластик: веди пальцем — стирает по слою за мазок.",
-	"Область: протяни рамку — зальётся выбранным блоком.",
+	"Область: протяни рамку и убери палец — зальётся выбранным блоком.",
 	"Сеятель: веди пальцем — сеет выбранный блок в породу.",
 	"Рука: тап по постройке — настроить. Веди пальцем — двигать карту.",
 ]
@@ -73,6 +73,12 @@ const QUICK: int = 9
 const DRAG_PX: float = 6.0
 ## Палец начинает рисовать через столько кадров физики: успеет лечь второй палец щипка.
 const TOUCH_WAIT: int = 3
+## Второй палец лёг не позже стольких кадров после первого — мазок первого не в счёт: это был
+## щипок, а не рисунок (0,3 с: пальцы ребёнка редко ложатся разом).
+const PINCH_UNDO: int = 18
+## Жест «два пальца по тачпаду» (InputEventPanGesture): пикселей экрана на единицу жеста —
+## как у самого Godot (ViewPanner): карта идёт за пальцами один к одному.
+const PAN_GESTURE: float = 32.0
 ## Растения ближе трёх клеток друг к другу не сажают; дальше стольких клеток по высоте —
 ## другой ярус, он не мешает (роща на островке над лесом).
 const PLANT_TIER: int = 10
@@ -133,6 +139,11 @@ var last_deny: String = ""
 
 var _lmb_was: bool = false
 var _rmb_was: bool = false
+## Где был указатель в прошлом кадре (экран): палец убран — там же идёт кадр «отпустил».
+var _ptr_screen: Vector2 = Vector2.ZERO
+## Только что закрылось окно (сундук, тетрадь схем, рюкзак), а кнопка мыши ещё нажата: это
+## нажатие — того окна, оно его и закрыло. Мир ждёт, пока кнопку отпустят.
+var _held_over: bool = false
 ## Нажатие началось на панели редактора — до отпускания оно её, а не мира.
 var _ui_press: bool = false
 ## Клик кисти повернул постройку — до отпускания кисть не рисует.
@@ -276,6 +287,7 @@ func _enter() -> void:
 	camera.make_current()
 	_apply_camera()
 	_reset_input()
+	_held_over = true   # кнопка мыши, нажатая до редактора, — не его
 	_autosave_t = 0.0
 	if _walked:
 		_walked = false
@@ -307,6 +319,7 @@ func _reset_input() -> void:
 	_lmb_was = false
 	_rmb_was = false
 	_ui_press = false
+	_held_over = false
 	_turned = false
 	_last = NO_CELL
 	_mmb_on = false
@@ -557,8 +570,11 @@ func arm_stamp(s: Dictionary) -> void:
 		return
 	_finish_stroke()
 	stamp = s
-	Game.notify("Схема «%s» — у курсора: %s — поставить, %s — убрать." % [String(s.get("title", "Схема")),
-			"тап" if UI.touch_on else "клик", "кнопка «кисть»" if UI.touch_on else "Esc"], C_NOTE)
+	var title: String = String(s.get("title", "Схема"))
+	if UI.touch_on:
+		Game.notify("Схема «%s»: веди пальцем по карте, отпусти — встанет. Убрать — кнопка «кисть»." % title, C_NOTE)
+	else:
+		Game.notify("Схема «%s» — у курсора: клик — поставить, Esc — убрать." % title, C_NOTE)
 
 
 func _deny(text: String) -> void:
@@ -679,6 +695,11 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMagnifyGesture:
 		zoom_by(log((event as InputEventMagnifyGesture).factor) / log(ZOOM_STEP), (event as InputEventMagnifyGesture).position)
 		get_viewport().set_input_as_handled()
+	elif event is InputEventPanGesture:
+		# Два пальца по тачпаду: карта идёт за ними.
+		cam_pos += (event as InputEventPanGesture).delta * PAN_GESTURE / zoom
+		zoom_target = zoom
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		if key(event as InputEventKey):
 			get_viewport().set_input_as_handled()
@@ -689,11 +710,14 @@ func _mouse_button(mb: InputEventMouseButton) -> bool:
 	var on_panel: bool = _panel() != null and _panel().covers(mb.position)
 	match mb.button_index:
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
-			if not mb.pressed or on_panel:
-				return false   # над палитрой колесо листает её
+			if not mb.pressed:
+				return false
 			var f: float = mb.factor if mb.factor > 0.0 else 1.0
 			if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				f = -f
+			if on_panel:
+				# Над палитрой колесо листает её, над быстрым рядом — выбирает ячейку.
+				return _panel().wheel_at(mb.position, f)
 			if mb.ctrl_pressed:
 				step_size(1 if f > 0.0 else -1)   # Ctrl и колесо — размер кисти
 			else:
@@ -824,8 +848,13 @@ func _pinch_begin() -> void:
 	_pinch_mid = (a + b) * 0.5
 	_pinch_zoom = zoom
 	zoom_target = zoom
-	# Второй палец лёг — это щипок: мазок первого пальца (если успел начаться) кончается.
-	_finish_stroke()
+	# Второй палец лёг — это щипок. Мазок первого пальца, если успел начаться, кончается; а
+	# если первый палец лёг только что — мазка и не было: мир возвращается, как был.
+	var first: int = maxi(int(_fingers[w[0]]["age"]), int(_fingers[w[1]]["age"]))
+	if first <= PINCH_UNDO:
+		_cancel_stroke()
+	else:
+		_finish_stroke()
 	_area_on = false
 
 
@@ -847,6 +876,7 @@ func _pinch_update() -> void:
 # ------------------------------------------------------------------ ВВОД: УКАЗАТЕЛЬ
 
 ## Указатель этого кадра: {ok, screen, world, lmb, rmb}. ok = false — указателя над миром нет.
+## finger = true — это палец (или его тап и кадр «отпустил»), а не мышь.
 func pointer() -> Dictionary:
 	if not test_input.is_empty():
 		var w: Vector2 = test_input.get("mouse", Vector2.ZERO)
@@ -859,10 +889,16 @@ func pointer() -> Dictionary:
 			return {"ok": false}
 		var f: Dictionary = _fingers[w[0]]
 		var s: Vector2 = f["pos"]
-		return {"ok": true, "screen": s, "world": screen_to_world(s), "lmb": int(f["age"]) >= TOUCH_WAIT, "rmb": false}
+		return {"ok": true, "screen": s, "world": screen_to_world(s), "lmb": int(f["age"]) >= TOUCH_WAIT, "rmb": false,
+				"finger": true}
 	if _tap_frames > 0:
-		return {"ok": true, "screen": _tap_pos, "world": screen_to_world(_tap_pos), "lmb": true, "rmb": false}
+		return {"ok": true, "screen": _tap_pos, "world": screen_to_world(_tap_pos), "lmb": true, "rmb": false, "finger": true}
 	if UI.touch_on and not _mouse_real:
+		if _lmb_was:
+			# Палец только что убран: один кадр «отпустил» в той же точке — рамка области
+			# заливается, рука настраивает постройку, схема встаёт.
+			return {"ok": true, "screen": _ptr_screen, "world": screen_to_world(_ptr_screen), "lmb": false, "rmb": false,
+					"finger": true}
 		return {"ok": false}   # пальцы убраны: указателя нет, пока не тронут экран или мышь
 	var m: Vector2 = get_viewport().get_mouse_position()
 	return {"ok": true, "screen": m, "world": screen_to_world(m),
@@ -893,16 +929,24 @@ func _physics_process(delta: float) -> void:
 		_lmb_was = false
 		_rmb_was = false
 		_ui_press = false
+		_held_over = blocked
 		hover = NO_CELL
 		return
 	var lmb: bool = bool(ptr["lmb"])
 	var rmb: bool = bool(ptr["rmb"])
+	if _held_over:
+		if lmb or rmb:
+			lmb = false
+			rmb = false
+		else:
+			_held_over = false
 	var fresh_l: bool = lmb and not _lmb_was
 	var fresh_r: bool = rmb and not _rmb_was
 	var up_l: bool = _lmb_was and not lmb
 	_lmb_was = lmb
 	_rmb_was = rmb
 	var screen: Vector2 = ptr["screen"]
+	_ptr_screen = screen
 	var over_panel: bool = _panel() != null and _panel().covers(screen)
 	if fresh_l or fresh_r:
 		_ui_press = over_panel
@@ -921,7 +965,10 @@ func _physics_process(delta: float) -> void:
 	hover = cell
 	focus = cell
 	if not stamp.is_empty():
-		if fresh_l:
+		# Мышь ставит схему нажатием. Палец её ведёт и ставит, когда отпущен: рамки видно
+		# из-под пальца, а щипок двумя пальцами ничего не ставит.
+		var put: bool = up_l if bool(ptr.get("finger", false)) else fresh_l
+		if put:
 			place_stamp(cell)
 		elif fresh_r:
 			stamp = {}
@@ -1040,6 +1087,20 @@ func _finish_stroke() -> void:
 	_redo.clear()
 	strokes += 1
 	_mark_edit()
+
+
+## Мазок не в счёт (второй палец лёг сразу за первым — это был щипок): мир — как до него.
+## В отмену он не идёт.
+func _cancel_stroke() -> void:
+	_last = NO_CELL
+	if _stroke.is_empty():
+		return
+	var s: Dictionary = _stroke
+	_stroke = {}
+	if not _changed(s):
+		return
+	_seal(s)
+	_apply(s, true)
 
 
 func _changed(s: Dictionary) -> bool:
