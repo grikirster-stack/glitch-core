@@ -50,7 +50,16 @@ class Page:
     slug: str       # папка страницы на сайте
 
 
-PAGES = (Page("docs/rules.md", "rules"), Page("docs/privacy.md", "privacy"))
+# Адрес сайта и его страницы — в site.json: тот же файл читает проверка меню игры
+# (tools/menu_test.gd), чтобы кнопки «Правила целиком» и «Политика данных» вели туда же.
+SITE = json.loads(Path(__file__).with_name("site.json").read_text(encoding="utf-8"))
+ADDRESS = str(SITE["address"])
+PAGES = tuple(Page(str(item["source"]), str(item["slug"])) for item in SITE["pages"])
+
+
+def address_of(page: Page) -> str:
+    """Адрес собранной страницы — тот, что открывает игра и что идёт в карточку магазина."""
+    return f"{ADDRESS}{page.slug}/"
 
 # Подстановка → переменная окружения с её значением.
 KEYS = {"ИЗДАТЕЛЬ": "STORE_PUBLISHER", "ПОЧТА": "STORE_EMAIL"}
@@ -264,6 +273,10 @@ def template_problems(root: Path) -> list[str]:
                 problems.append(f"{page.source} ({mode}): {failure}")
         if "{{ПОЧТА}}" not in template:
             problems.append(f"{page.source}: нет {{{{ПОЧТА}}}} — писать некуда")
+        # Файл в репозитории открывают и прежние версии игры: строка заготовки ведёт к странице.
+        notes = "".join(DRAFT.findall(template))
+        if f"]({address_of(page)})" not in notes:
+            problems.append(f"{page.source}: в куске «заготовка» нет ссылки на страницу {address_of(page)}")
     return problems
 
 

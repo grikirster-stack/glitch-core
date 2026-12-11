@@ -1,6 +1,7 @@
 """Страницы для магазина (tools/store/pages.py, ADR-017): заготовка → страница."""
 
 import io
+import re
 import tempfile
 import unittest
 import unittest.mock
@@ -18,6 +19,11 @@ def plain(text: str) -> str:
     return "<p>" + text + "</p>"
 
 
+def note(slug: str) -> str:
+    """Строка для читающего файл в репозитории: ведёт к собранной странице."""
+    return f"<!--заготовка-->\n> Читать [здесь]({pages.ADDRESS}{slug}/).\n\n<!--/заготовка-->\n"
+
+
 class Site:
     """Маленький репозиторий во временной папке: две заготовки, как в настоящем."""
 
@@ -25,8 +31,8 @@ class Site:
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
         (self.root / "docs").mkdir()
-        self.write("docs/rules.md", rules or "# Правила\n\nПишите: **{{ПОЧТА}}**. И [политика](privacy.md).\n")
-        self.write("docs/privacy.md", privacy or "# Политика\n\nИздатель — **{{ИЗДАТЕЛЬ}}**, почта — {{ПОЧТА}}.\n")
+        self.write("docs/rules.md", rules or "# Правила\n\n" + note("rules") + "Пишите: **{{ПОЧТА}}**. И [политика](privacy.md).\n")
+        self.write("docs/privacy.md", privacy or "# Политика\n\n" + note("privacy") + "Издатель — **{{ИЗДАТЕЛЬ}}**, почта — {{ПОЧТА}}.\n")
 
     def write(self, name: str, text: str) -> None:
         path = self.root / name
@@ -174,7 +180,7 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(pages.template_problems(pages.ROOT), [])
 
     def test_mail_address_in_a_template_is_a_problem(self):
-        site = Site(privacy="# Политика\n\nПишите: {{ПОЧТА}} или lichnaya@example.org\n")
+        site = Site(privacy="# Политика\n\n" + note("privacy") + "Пишите: {{ПОЧТА}} или lichnaya@example.org\n")
         self.addCleanup(site.close)
         problems = pages.template_problems(site.root)
         self.assertEqual(len(problems), 1)
@@ -187,6 +193,32 @@ class CheckTests(unittest.TestCase):
         problems = " | ".join(pages.template_problems(site.root))
         self.assertIn("ТЕЛЕФОН", problems)
         self.assertIn("нет {{ПОЧТА}}", problems)
+
+    def test_template_must_lead_the_reader_to_the_built_page(self):
+        """Файл в репозитории открывают прежние версии игры: в нём должна быть ссылка на страницу."""
+        site = Site(rules="# Правила\n\nПишите: {{ПОЧТА}}\n")
+        self.addCleanup(site.close)
+        self.assertEqual(pages.template_problems(site.root),
+                         [f"docs/rules.md: в куске «заготовка» нет ссылки на страницу {pages.ADDRESS}rules/"])
+        # Ссылка на чужую страницу или вне куска «заготовка» не считается.
+        site.write("docs/rules.md", "# Правила\n\n" + note("privacy") + f"Пишите: {{{{ПОЧТА}}}}, читать [тут]({pages.ADDRESS}rules/)\n")
+        self.assertEqual(len(pages.template_problems(site.root)), 1)
+
+    def test_site_address_and_pages_come_from_the_shared_file(self):
+        """site.json читает и проверка меню игры: адрес — https, страницы — файлы репозитория."""
+        self.assertTrue(pages.ADDRESS.startswith("https://") and pages.ADDRESS.endswith("/"))
+        self.assertEqual([page.slug for page in pages.PAGES], ["rules", "privacy"])
+        for page in pages.PAGES:
+            self.assertTrue((pages.ROOT / page.source).is_file(), page.source)
+            self.assertEqual(pages.address_of(page), f"{pages.ADDRESS}{page.slug}/")
+
+    def test_game_buttons_open_the_built_pages(self):
+        """Кнопки «Правила целиком» и «Политика данных» (scripts/ui/main_menu.gd) ведут на страницы
+        этого сайта. То же с другой стороны сверяет проверка меню игры."""
+        menu = (pages.ROOT / "scripts" / "ui" / "main_menu.gd").read_text(encoding="utf-8")
+        in_game = dict(re.findall(r'^const (RULES_URL|PRIVACY_URL): String = "([^"]+)"', menu, re.M))
+        built = {page.slug: pages.address_of(page) for page in pages.PAGES}
+        self.assertEqual(in_game, {"RULES_URL": built["rules"], "PRIVACY_URL": built["privacy"]})
 
     def test_missing_template_is_a_problem(self):
         site = Site()

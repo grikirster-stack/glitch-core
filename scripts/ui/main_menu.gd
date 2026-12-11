@@ -1037,10 +1037,12 @@ func _on_net_rules_back() -> void:
 	show_screen("together" if Profile.read_flag("net", "rules_seen", profile_path) else "main")
 
 
-## Страницы для взрослых (docs/rules.md, docs/privacy.md) — в браузере: их же адрес пойдёт
-## в карточку магазина. Что файлы на месте, сверяет tools/menu_test.gd.
-const RULES_URL: String = "https://github.com/grikirster-stack/glitch-core/blob/main/docs/rules.md"
-const PRIVACY_URL: String = "https://github.com/grikirster-stack/glitch-core/blob/main/docs/privacy.md"
+## Страницы для взрослых — в браузере: их же адрес идёт в карточку магазина. Это не файлы
+## репозитория (docs/rules.md, docs/privacy.md — заготовки без имени издателя), а сайт, который
+## из них собирает tools/store/pages.py (docs/adr/0017-store-card-and-money.md, § 3.4). Адреса
+## сверяет с tools/store/site.json проверка меню — tools/menu_test.gd.
+const RULES_URL: String = "https://grikirster-stack.github.io/glitch-core/rules/"
+const PRIVACY_URL: String = "https://grikirster-stack.github.io/glitch-core/privacy/"
 ## Какую страницу открыли последней (проверки смотрят сюда: браузера в них нет).
 var page_opened: String = ""
 ## Открывать ли страницы в браузере. Проверки ставят false — и без окна, и в окне: адрес
