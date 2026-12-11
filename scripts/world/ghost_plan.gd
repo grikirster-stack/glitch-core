@@ -409,10 +409,37 @@ static func capture(center: Vector2i, by: String) -> Dictionary:
 				beams.append([a.x - lo.x, a.y - lo.y, b.x - lo.x, b.y - lo.y, int(sg["color"]) & 7])
 				if beams.size() >= 24:
 					break
-	return {"title": "", "line": "Схема котика %s: %s." % [by, blocks(found.size())], "cells": found,
-			"beams": beams, "by": by,
-			"steps": ["Нажимай на призраки — нужный блок встанет и настроится сам.",
-				"Огоньку нужен уголь или солнце.", "Нажми, включи, наступи — и смотри, что будет."]}
+	return {"title": "", "line": auto_line(by, found.size()), "cells": found,
+			"beams": beams, "by": by, "steps": Array(AUTO_STEPS)}
+
+
+## Шаги, которые тетрадь сама пишет в запомненную схему.
+const AUTO_STEPS: Array[String] = [
+	"Нажимай на призраки — нужный блок встанет и настроится сам.",
+	"Огоньку нужен уголь или солнце.", "Нажми, включи, наступи — и смотри, что будет."]
+
+
+## Строка «что это» запомненной схемы: её тетрадь пишет сама.
+static func auto_line(by: String, n: int) -> String:
+	return "Схема котика %s: %s." % [by, blocks(n)] if by != "" else "Схема: %s." % blocks(n)
+
+
+## Подписи клеток, которые ставит сама игра (label_of и встроенные страницы тетради).
+const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "→"]
+static var _label_re: RegEx = null
+
+
+## Подпись клетки — из тех, что ставит сама игра? В схеме из чужих рук (код друга, тетрадь
+## мира) подпись может быть чем угодно: шесть знаков на клетку, шестьдесят четыре клетки —
+## это письмо мимо фильтра чата. Чужая подпись не показывается.
+static func label_ok(text: String) -> bool:
+	if text == "" or LABELS.has(text) or MeowPiano.NOTES.has(text):
+		return true
+	if _label_re == null:
+		_label_re = RegEx.new()
+		# «≥3» — порог нейрона, «0,5 с» и «2 с» — задержка и мигалка, «осн. 2» — основание счётчика.
+		_label_re.compile("^(≥\\d{1,2}|\\d{1,2}(,\\d)? с|осн\\. ?\\d{0,2})$")
+	return _label_re.search(text) != null
 
 
 static func _inside(c: Vector2i, lo: Vector2i, hi: Vector2i) -> bool:

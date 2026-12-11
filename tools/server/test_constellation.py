@@ -132,6 +132,30 @@ class UnitTests(unittest.TestCase):
             self.assertEqual(root, (folder / "opt").resolve())
             self.assertEqual([(world.unit, world.slot) for world in worlds], [("glitch-core.service", "mp_Мур_Глитч_auto")])
 
+    def test_head_unit_reads_the_key_from_the_closed_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            config = constellation.load(write_config(folder, two_worlds(folder)))
+            with patch.object(constellation.Path, "home", return_value=folder):
+                text = constellation.head_unit_text(config)
+            # Минус перед путём: файла нет — служба всё равно стартует (и строит жребием).
+            self.assertIn("EnvironmentFile=-%h/.config/glitch-core/keeper.env\n", text)
+            self.assertIn("ExecStart=/usr/bin/python3 -B %h/.local/lib/glitch-core/keeper_head.py --links %h/links\n", text)
+            self.assertIn("Restart=always\n", text)
+            self.assertNotIn("MINIMAX_API_KEY=", text)
+
+    def test_head_usage_in_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            config = constellation.load(write_config(folder, two_worlds(folder)))
+            state = config.links / "keepers" / "home" / "head_state.json"
+            state.parent.mkdir(parents=True)
+            state.write_text('{"answered": 7, "day": "2026-12-10", "calls": 5, "tokens": 31000}', encoding="utf-8")
+            (config.links / "keepers" / "yard").mkdir()
+            (config.links / "keepers" / "yard" / "head_state.json").write_text("{не json", encoding="utf-8")
+            self.assertEqual(constellation.head_usage(config),
+                             ["home             ответов 7, за 2026-12-10: обращений к модели 5, токенов 31000"])
+
     def test_updater_list_lives_where_the_service_reads_it(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -174,11 +198,39 @@ class PlanTests(unittest.TestCase):
         steps = self.plan()
         self.assertEqual([(world, kind) for world, kind, _ in steps], [
             ("home", "папка"), ("home", "служба"), ("home", "запуск"), ("yard", "ждёт"),
-            ("обновление", "настройки"), ("обновление", "служба"), ("обновление", "скрипт")])
+            ("обновление", "настройки"), ("обновление", "служба"), ("обновление", "скрипт"),
+            ("голова", "скрипт"), ("голова", "служба"), ("голова", "запуск")])
         self.assertIn("мир будет построен заново", steps[2][2])
         self.assertIn("127.0.0.1:24672", steps[3][2])
         # Список для автообновления — в домашней папке, а не рядом с файлом настроек.
         self.assertIn((self.folder / ".config/glitch-core/autoupdate.toml").as_posix(), steps[4][2])
+
+    def test_head_service_steps(self):
+        """Голова соседей: поставлена и работает — шагов нет; сменился скрипт — перезапуск без миров."""
+        config = constellation.load(self.path)
+        config.units.mkdir(parents=True)
+        script = self.folder / ".local/lib/glitch-core/keeper_head.py"
+        script.parent.mkdir(parents=True)
+        script.write_bytes((KIT / "keeper_head.py").read_bytes())
+        with patch.object(constellation.Path, "home", return_value=self.folder):
+            (config.units / constellation.HEAD_UNIT).write_text(constellation.head_unit_text(config), encoding="utf-8")
+        self.assertEqual([step for step in self.plan(active=True) if step[0] == "голова"], [])
+        self.assertEqual([kind for world, kind, _ in self.plan() if world == "голова"], ["запуск"])
+        script.write_text("# прежняя версия\n", encoding="utf-8")
+        steps = [step for step in self.plan(active=True) if step[0] == "голова"]
+        self.assertEqual([kind for _, kind, _ in steps], ["скрипт", "перезапуск"])
+        self.assertIn("миры не трогаются", steps[1][2])
+
+    def test_kit_without_the_head_script(self):
+        with tempfile.TemporaryDirectory() as directory:
+            kit = Path(directory)
+            for name in ("autoupdate.py", constellation.UPDATER_UNIT):
+                (kit / name).write_bytes((KIT / name).read_bytes())
+            status = {"active": False, "pid": 0, "invocation": "", "loaded": False}
+            with patch.object(constellation, "unit_status", return_value=status), \
+                 patch.object(constellation.Path, "home", return_value=self.folder):
+                steps = constellation.plan(constellation.load(self.path), kit)
+            self.assertEqual([kind for world, kind, _ in steps if world == "голова"], ["пропуск"])
 
     def test_running_world_with_old_unit_is_restarted_with_a_save(self):
         config = constellation.load(self.path)

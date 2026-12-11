@@ -12,7 +12,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## мяукнуло пианино клиента. E хоста по защёлке — у клиента выключена сразу (счётчик E).
 ## Тетрадь схем: призрак клиента настраивает постройку у хоста (InvOp.SETUP), а выученный
 ## нейрон из схемы — ещё и веса с порогом (те же команды, что у окна нейрона); схема
-## клиента «В мир» — у хоста в тетради мира и обратно у клиента (Msg.SCHEME_UP / SCHEMES).
+## клиента «В мир» — у хоста в тетради мира и обратно у клиента (Msg.SCHEME_UP / SCHEMES);
+## схема со своим текстом в игре «только готовые фразы» ложится в тетрадь словами тетради.
 ## Пакет 4: окно нейрона у клиента — вес и урок командой InvOp.NEURON, считает хост; веса,
 ## порог и «горит» — у клиента по net_state.
 ## Набор 5: огонёк → кнопка → счётчик единиц → счётчик десятков. Девятка хоста доходит до
@@ -119,6 +120,15 @@ func run_host() -> void:
 		return Game.world_schemes.size() == 1 and String(Game.world_schemes[0]["by"]) == String(p0.nick), 5.0),
 			"%d" % Game.world_schemes.size())
 	await barrier("shared")
+	Game.set_world_schemes([])
+	# Слова схемы — свой текст игрока. Игра харнесса идёт в режиме «только готовые фразы»:
+	# что бы ни прислал клиент, в тетрадь мира ложатся слова самой тетради, чужой подписи
+	# клетки нет. (Режим «фразы и свой текст» — фильтр чата — проверяет сценарий scheme_build.)
+	ok("хост, игра без своего текста: схема клиента со словами — в тетради мира словами самой тетради, чужой подписи клетки нет",
+			NetChat.server_mode() == ChatRules.Mode.PHRASES and not NetChat.free_text() and await wait_until(func() -> bool:
+				return Game.world_schemes.size() == 1 and _tamed(Game.world_schemes[0]), 10.0),
+			_words(Game.world_schemes[0]) if Game.world_schemes.size() == 1 else "%d" % Game.world_schemes.size())
+	await barrier("rude_shared")
 	Game.set_world_schemes([])
 	# Пакет 4: нейрон. Окно клиента шлёт команды (InvOp.NEURON) — вес и урок считает хост,
 	# веса и порог едут клиенту в net_state.
@@ -245,6 +255,14 @@ func run_client(_i: int) -> void:
 	ok("c0: тетрадь мира пришла обратно — схема клиента в ней", await wait_until(func() -> bool:
 		return Game.world_schemes.size() == 1 and String(Game.world_schemes[0]["by"]) == String(player.nick), 5.0),
 			"%d" % Game.world_schemes.size())
+	# Вторая схема — не раньше чем через три секунды (NetWorld.SCHEME_UP_EVERY), и со словами,
+	# которые фильтр чата не пропустил бы: клиент шлёт её как есть, мимо своей тетради.
+	await wait(NetWorld.SCHEME_UP_EVERY + 0.4)
+	Net.send(NetCodec.Msg.SCHEME_UP, var_to_bytes(_rude_scheme()))
+	await barrier("rude_shared")
+	ok("c0: и клиенту она пришла словами тетради", await wait_until(func() -> bool:
+		return Game.world_schemes.size() == 1 and _tamed(Game.world_schemes[0]), 5.0),
+			_words(Game.world_schemes[0]) if Game.world_schemes.size() == 1 else "%d" % Game.world_schemes.size())
 	await barrier("neuron_built")
 	var nc: Vector2i = Vector2i(x0 + 14, y - 4)
 	ok("c0: нейрон пришёл", await wait_until(func() -> bool: return World.machines.get(nc) is Neuron, 5.0))
@@ -314,3 +332,30 @@ func _press_e(c: Vector2i) -> void:
 	await wait(0.2)
 	release(KEY_E)
 	await wait(0.2)
+
+## Схема, какой её пришлёт недобрый клиент: слова — в названии, строке, шаге и подписи клетки.
+func _rude_scheme() -> Dictionary:
+	return {"title": "ты дебил, мой тг @vasya", "line": "приходи один, не говори маме",
+			"cells": [[0, 0, IDs.I.EMBER, "пиши", 0, Beams.R], [1, 0, IDs.I.SHUTTER, "ДА", 0, Shutter.MODE_YES]],
+			"beams": [], "steps": ["сколько тебе лет? мой номер 8 916 123 45 67"], "by": "кто-то"}
+
+
+func _words(s: Dictionary) -> String:
+	var parts: PackedStringArray = PackedStringArray([String(s.get("title", "")), String(s.get("line", "")), String(s.get("by", ""))])
+	for st in s.get("steps", []):
+		parts.append(String(st))
+	for c in s.get("cells", []):
+		parts.append(String(c[3]))
+	return " | ".join(parts)
+
+
+## В схеме не осталось слов клиента: название и строки — те, что пишет сама тетрадь, автор —
+## ник его котика, своя подпись «ДА» цела, чужая убрана.
+func _tamed(s: Dictionary) -> bool:
+	var words: String = _words(s).to_lower()
+	for bad in ["дебил", "vasya", "тг", "маме", "916", "сколько тебе", "пиши", "кто-то"]:
+		if words.contains(bad):
+			return false
+	var cells: Array = s.get("cells", [])
+	return cells.size() == 2 and String(cells[0][3]) == "" and String(cells[1][3]) == "ДА" \
+			and String(s.get("title", "")) == "Схема на 2 блока" and Array(s.get("steps", [])) == Array(GhostPlan.AUTO_STEPS)
