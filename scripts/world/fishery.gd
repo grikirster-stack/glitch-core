@@ -87,6 +87,21 @@ static func wild(i: int) -> Dictionary:
 ## заселяют мальками.
 static func body_at(c: Vector2i) -> Dictionary:
 	ensure()
+	# Счёт на бумаге (AwayFarm): вода в это время не течёт и ведром её не носят — водоём клетки
+	# помнится на весь счёт. Рыбак спрашивает о нём по нескольку раз на рыбку, а каждый вопрос —
+	# заливка до FILL_MAX клеток.
+	if Game.on_paper and paper_bodies.has(c):
+		return paper_bodies[c]
+	var found: Dictionary = _body_at(c)
+	if Game.on_paper:
+		paper_bodies[c] = found
+	return found
+
+
+static var paper_bodies: Dictionary = {}
+
+
+static func _body_at(c: Vector2i) -> Dictionary:
 	if World.get_tile_v(c) != IDs.T.WATER:
 		return {}
 	# Заливка по соседям: клетки водоёма, не больше FILL_MAX.

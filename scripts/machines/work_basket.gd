@@ -16,6 +16,9 @@ var _carry_id: int = IDs.I.NONE
 var _carry_n: int = 0
 ## Последний поиск (_ripe_plant) пропустил спелое растение: его плод заказан рядом и уже набран.
 var _order_skip: bool = false
+## Растение, которое нашёл последний work_why (−1 — нет): ходка начинается с него же, без
+## второго поиска.
+var _found_i: int = -1
 
 
 func _init() -> void:
@@ -52,8 +55,9 @@ func _ripe_plant() -> int:
 	var full: Dictionary = {}   # плод → заказ на него набран (на один поиск)
 	var best: int = -1
 	var best_d: int = 1 << 30
-	for i in mini(World.plants.size(), Game.flora.size()):
-		if int(Game.flora[i]) <= 0:
+	var flora_n: int = Game.flora.size()
+	for i in plant_scan():
+		if i >= flora_n or int(Game.flora[i]) <= 0:
 			continue
 		var pl = World.plants[i]
 		if not is_instance_valid(pl) or not bool(pl.call("grown")):
@@ -74,11 +78,34 @@ func _ripe_plant() -> int:
 	return best
 
 
+## Счёт на бумаге: плодов нет — через сколько секунд созреет первый на растениях в досягаемости
+## (росток сначала дорастёт). Плод зреет раз в regrow секунд (Game._tick_flora).
+func paper_wait() -> float:
+	var best: float = INF
+	var now: float = Game.game_time
+	var flora_n: int = Game.flora.size()
+	for i in plant_scan():
+		if i >= flora_n:
+			continue
+		var pl = World.plants[i]
+		if not is_instance_valid(pl) or not bool(pl.alive):
+			continue
+		var info: Dictionary = Game._plant_info(i)
+		if int(info["max"]) <= 0:
+			continue
+		var grows: float = maxf(0.0, float(pl.born) + float(info["grow"]) - now) if float(pl.born) >= 0.0 else 0.0
+		var period: float = float(info["regrow"]) / WorldPack.regrow()
+		best = minf(best, grows + maxf(0.0, period - Game._flora_t[i]))
+	return best
+
+
 ## Дело есть, когда рядом сундук с местом под плод и дерево или куст с плодами.
 func work_why() -> int:
+	_found_i = -1
 	if linked_chest() == null:
 		return Why.NO_CHEST
 	var i: int = _ripe_plant()
+	_found_i = i
 	if i < 0:
 		# Спелое есть, но его рядом заказали и уже набрали: заказ выполнен.
 		return Why.DONE if _order_skip else Why.NOTHING
@@ -92,7 +119,7 @@ func _start_trip() -> void:
 	if w != Why.NONE:
 		_go(St.IDLE, w)
 		return
-	var i: int = _ripe_plant()
+	var i: int = _found_i
 	_plant_i = i
 	_carry_id = IDs.I.NONE
 	_carry_n = 0

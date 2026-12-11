@@ -159,10 +159,11 @@ static func ledger(uid: int, day: int) -> Dictionary:
 
 ## Записать в книгу (хост): key — «stall», «mail», «fish» (рыбки пришли), «pay» (ушли
 ## работникам) или «lost» (унесли тени). Отрицательное n убавляет запись — тень бросила
-## рыбки. Ничьи постройки (uid < 0) книгу не ведут.
+## рыбки. Ничьи постройки (uid < 0) книгу не ведут. Счёт на бумаге (Away: хозяйство работало,
+## пока игрока не было) в книгу не идёт: она — про сегодняшнюю смену, а рекорд смены ставят сами.
 static func note(uid: int, key: String, n: int) -> void:
 	var k: int = LED_KEYS.find(key)
-	if uid < 0 or n == 0 or k < 0 or not Net.is_authority():
+	if uid < 0 or n == 0 or k < 0 or not Net.is_authority() or Game.on_paper:
 		return
 	var led: Dictionary = ledger(uid, Game.day_number)
 	led["now"][k] = clampi(int(led["now"][k]) + n, 0, 9999)

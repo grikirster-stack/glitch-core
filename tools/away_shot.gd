@@ -6,7 +6,10 @@ extends SceneTree
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/away_shot.gd -- --seed=4242
 ## Ключи: --out=путь — куда записать; --touch — раскладка телефона; --pause — вместо карточки
-## обычная пауза со строкой «Пока тебя нет, мир не замрёт…».
+## обычная пауза со строкой «Пока тебя нет, мир не замрёт…»; --farm — у лагеря хозяйство: копилка
+## с рыбками, сундук, корзина и пенёк с работниками у сада (карточка говорит, что принесли
+## котики; docs/img/shots/come_back_farm.png); --farms=N — N таких хозяйств в ряд (замер счёта:
+## время печатается строкой «away_shot: счёт … мс»).
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -48,11 +51,16 @@ func _run() -> void:
 	var ui: Node = root.get_node("UI")
 	var out: String = OUT
 	var pause_only: bool = false
+	var farms: int = 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
 		elif a == "--pause":
 			pause_only = true
+		elif a == "--farm":
+			farms = 1
+		elif a.begins_with("--farms="):
+			farms = maxi(0, int(a.substr(8)))
 	var player: Node2D = current_scene.get("player")
 	player.get("view_zoom").call("skip_intro")
 	player.set("look", Profile.DEFAULT_LOOK)
@@ -91,6 +99,8 @@ func _run() -> void:
 		if tiles[idx] == IDs.T.COAL_ORE:
 			world.call("set_tile", idx % w, int(idx / w), IDs.T.STONE)
 			dug += 1
+	for k in farms:
+		_farm(world, game, player, camp.x + 14 + k * FARM_STEP)
 	await _frames(6)
 	if pause_only:
 		ui.get("pause").call("open")
@@ -98,7 +108,10 @@ func _run() -> void:
 		var away: GDScript = load("res://scripts/core/away.gd")
 		var stamp: int = 1_800_000_000
 		away.set("now_override", stamp + 3600)
+		var t0: int = Time.get_ticks_usec()
 		var report: Array = away.call("welcome", stamp)
+		print("away_shot: счёт %.1f мс, хозяйств %d, итог %s" % [float(Time.get_ticks_usec() - t0) / 1000.0, farms,
+				str((away.get("got") as Dictionary).get("farm", {}))])
 		ui.get("pause").call("show_away", report)
 	await _frames(12)
 	var img: Image = root.get_texture().get_image()
@@ -107,6 +120,38 @@ func _run() -> void:
 	var err: int = img.save_png(path)
 	print("away_shot: %s (%d)" % [out, err])
 	quit(0 if err == OK else 1)
+
+
+## Шаг между хозяйствами в ряду, клеток (сад корзины — BASKET_REACH в обе стороны).
+const FARM_STEP: int = 20
+
+
+## Хозяйство у клетки x0 поверхности: копилка с рыбками, сундук, корзина и пенёк с работниками;
+## справа от них три взрослые яблони без плодов — корзине и лесорубу на двоих.
+func _farm(world: Node, game: Node, player: Node2D, x0: int) -> void:
+	var surface: PackedInt32Array = world.get("surface")
+	var base: GDScript = load("res://scripts/machines/machine_base.gd")
+	var kinds: Array = ["Pail", "Chest", "Basket", "Lumber"]
+	var ground: int = surface[x0]
+	for k in kinds.size():
+		var c: Vector2i = Vector2i(x0 + k, ground - 1)
+		# Ровная полка под постройки: пол на высоте первой клетки, над ним — воздух.
+		for y in range(ground - 4, ground):
+			world.call("set_tile", c.x, y, IDs.T.AIR)
+		world.call("set_tile", c.x, ground, IDs.T.STONE)
+		if not bool(base.call("place_machine", String(kinds[k]), c)):
+			continue
+		var m: Node = (world.get("machines") as Dictionary).get(c)
+		if m.has_method("stamp"):
+			m.call("stamp", player)
+		if String(kinds[k]) == "Pail":
+			m.set("fish", 30)
+		elif m.has_method("hire"):
+			m.call("hire", player, 3 + k)
+	for dx in [6, 9, 12]:
+		var x: int = x0 + int(dx)
+		world.call("add_planted", "apple", x, surface[x], -1.0)
+		game.call("note_planted")
 
 
 func _frames(n: int) -> void:

@@ -1576,6 +1576,10 @@ var flora: Array = []
 var _flora_t: PackedFloat32Array = PackedFloat32Array()
 var _flora_dirty: bool = false
 var _flora_send_t: float = 0.0
+## Идёт счёт «на бумаге» (Away, AwayFarm): мир проживает смены, пока игрока не было, — разом,
+## при загрузке. В это время рабочие места молчат, растения не качаются, клиентам ничего не
+## шлётся, а книга хозяйства сегодняшней смены не пишется.
+var on_paper: bool = false
 
 
 ## Плодов на растении i (нет данных — полное растение).
@@ -1685,7 +1689,8 @@ func plant_take(i: int) -> Array:
 	var all: bool = bool(_plant_info(i).get("tap", false)) or bool(_plant_info(i).get("pick", false))
 	var take: int = n if String(plant.kind) == "bush" or all else mini(2, n)
 	flora[i] = n - take
-	plant.call("shake")
+	if not on_paper:
+		plant.call("shake")
 	_flora_dirty = true
 	_flora_send_t = 0.0
 	if Net.is_host():
@@ -1696,6 +1701,8 @@ func plant_take(i: int) -> Array:
 
 ## Плоды и список растений — клиентам (срубили, посадили — у всех то же).
 func _send_flora() -> void:
+	if on_paper:
+		return   # счёт на бумаге: плоды и растения уйдут клиентам разом, когда он кончится
 	Net.send(NetCodec.Msg.FLORA, var_to_bytes({"f": flora, "p": World.plant_specs()}))
 
 
@@ -1783,7 +1790,8 @@ func plant_fell(i: int) -> Array:
 	if ripe > 0:
 		out.append([int(info["item"]), ripe])
 	plant.born = game_time
-	plant.call("shake")
+	if not on_paper:
+		plant.call("shake")
 	flora[i] = 0
 	_flora_t[i] = 0.0
 	_flora_dirty = true

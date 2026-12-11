@@ -3,12 +3,14 @@ extends RefCounted
 ## Пока тебя не было (docs/adr/0016-come-back.md, docs/come-back.md): мир растёт и без игрока.
 ##
 ## Закрыл игру, вернулся — растения подросли, плоды созрели, бочки набрали воды, рыбы в озёрах
-## прибавилось, руда в шахтах вернулась. Посадил перед выходом — вернулся к урожаю. Это и есть
-## «запущенный процесс»: причину вернуться игрок выбирает сам.
+## прибавилось, руда в шахтах вернулась, а котики-работники отработали свои смены: в сундуках
+## урожай, брёвна и готовые вещи, в копилке улов рыбаков (AwayFarm, этап В4). Посадил и нанял
+## перед выходом — вернулся к урожаю. Это и есть «запущенный процесс»: причину вернуться игрок
+## выбирает сам.
 ##
 ## Чего здесь нет нарочно (детская игра: без уловок, ADR-016 § 3): ничего не вянет и не
-## пропадает; тени не приходят; счёт смен и сложность стоят; хозяйство без хозяина не работает
-## (этап В3); наград «за вход» и счётчика дней подряд нет; игра о себе не напоминает.
+## пропадает; тени не приходят и копилку не грабят; счёт смен и сложность стоят; наград «за
+## вход» и счётчика дней подряд нет; игра о себе не напоминает.
 ##
 ## Время отсутствия — настоящие секунды между записью файла и его загрузкой (время изменения
 ## файла слота: в самом сохранении часов нет, снимок мира остаётся побайтно прежним). Короче
@@ -21,6 +23,8 @@ static var now_override: int = -1
 static var report: Array = []
 ## Сколько секунд мир отдыхал в последнее возвращение.
 static var rested: float = 0.0
+## Итог последнего возвращения в числах (apply): по нему пишутся строки; пусто — не уходил.
+static var got: Dictionary = {}
 
 
 static func now() -> int:
@@ -48,13 +52,24 @@ static func rest_seconds(stamp: int, at: int = -1) -> float:
 static func welcome(stamp: int, flew: bool = false) -> Array:
 	report = []
 	rested = 0.0
+	got = {}
 	if not Net.is_authority() or Game.creative or Game.in_mission():
 		return report
 	var rest: float = rest_seconds(stamp)
 	if rest <= 0.0:
 		return report
 	rested = rest
-	report = lines(apply(rest), rest, flew)
+	# Счёт идёт на часах мира, ушедших вперёд (apply): что бы в нём ни сорвалось, часы и тишина
+	# «на бумаге» в игру не протекают.
+	var clock: float = Game.game_time
+	var result = apply(rest)
+	Game.on_paper = false
+	Game.game_time = clock
+	if not (result is Dictionary):
+		push_error("Away: счёт отдыха мира не завершён")
+		return report
+	got = result
+	report = lines(got, rest, flew)
 	# В ленту — первая строка; остальное показывает карточка «С возвращением!» (main.gd,
 	# PauseMenu.show_away). Прилетели котолётом — карточки нет, в ленте ещё пара строк.
 	for row in report.slice(0, FLEW_LINES if flew else 1):
@@ -68,75 +83,107 @@ const FLEW_LINES: int = 3
 
 
 ## Дать миру отдохнуть rest секунд. Итог: grown — сколько растений выросло (саженцы, что
-## были до ухода), ripe — что созрело в разведанных местах (предмет → число), water — вёдер
-## в бочках, fish — рыб в водоёмах, dawns — сколько рассветов прошло (на каждый — ростки на
-## лугах, колоски и руда, как в игре), ore — руда поставлена в очередь на отрастание.
+## были до ухода), ripe — каких плодов прибавилось на растениях в разведанных местах (предмет →
+## число), water — вёдер в бочках, fish — рыб в водоёмах, dawns — сколько рассветов прошло (на
+## каждый — ростки на лугах, колоски и руда, как в игре), ore — руда поставлена в очередь на
+## отрастание, farm — что сделало хозяйство (AwayFarm.end; пусто — работников нет).
+##
+## Отдых идёт сменами: световая часть — по шагам (растения хозяйства, рыба и ходки работников),
+## ночь и остаток — разом. Часы мира на это время уходят вперёд и возвращаются, а время посадки
+## растений сдвигается назад: растение прожило отдых, счёт смен и время суток — прежние.
 static func apply(rest: float) -> Dictionary:
-	var out: Dictionary = {"grown": 0, "ripe": {}, "water": 0, "fish": 0, "dawns": 0, "ore": false}
+	var out: Dictionary = {"grown": 0, "ripe": {}, "water": 0, "fish": 0, "dawns": 0, "ore": false, "farm": {}}
 	if rest <= 0.0:
 		return out
 	var dawns: int = int(floor(rest / Balance.DAY_LENGTH))
 	out["dawns"] = dawns
-	# Рассветы: ростки на лугах и колоски — сразу, руда — по кусочку после загрузки (весь мир
-	# за кадр не просмотреть). Росток k-го рассвета растёт оставшееся время (lived).
-	var first_new: int = World.plants.size()
-	var lived: Dictionary = {}
+	Game._ensure_flora()
+	Fishery.ensure()
+	# Что было до отдыха: по этому считается итог.
+	var plants0: int = World.plants.size()
+	var flora0: Array = Game.flora.duplicate()
+	var was_grown: PackedByteArray = PackedByteArray()
+	was_grown.resize(plants0)
+	for i in plants0:
+		var p0: Plant = World.plants[i] as Plant
+		was_grown[i] = 1 if p0 != null and is_instance_valid(p0) and p0.grown() else 0
+	var fish0: float = _fish_total()
+	var clock0: float = Game.game_time
+	var farm: AwayFarm = AwayFarm.new()
+	Game.on_paper = true
+	farm.begin()
+	var light: float = Balance.DAY_LENGTH * (Balance.NIGHT_START - Balance.NIGHT_END)
 	for k in dawns:
+		if farm.crew.is_empty():
+			_pass(Balance.DAY_LENGTH, farm)
+		else:
+			farm.dawn()
+			var t: float = 0.0
+			while t < light - 0.001:
+				var dt: float = minf(AwayFarm.STEP, light - t)
+				_pass(dt, farm)
+				t += dt
+				farm.work(t)
+			farm.dusk()
+			_pass(Balance.DAY_LENGTH - light, farm)
+		# Рассвет: ростки на лугах и колоски — сразу, руда — по кусочку после загрузки (весь мир
+		# за кадр не просмотреть). Росток растёт оставшееся время.
 		var from: int = World.plants.size()
 		var key: int = Game.day_number * 1000 + 500 + k
 		World.regrow_trees(key)
 		World.regrow_wheat(key)
-		var left: float = rest - float(k + 1) * Balance.DAY_LENGTH
-		for i in range(from, World.plants.size()):
-			lived[i] = maxf(0.0, left)
+		farm.planted(from)
+	_pass(rest - float(dawns) * Balance.DAY_LENGTH, farm)
+	out["farm"] = farm.end()
+	Game.on_paper = false
 	out["ore"] = World.queue_rest_regrow(dawns, Game.day_number * 1000 + 500)
-	# Растения: саженцы растут всё время отдыха, на взрослых зреют плоды.
-	Game._ensure_flora()
-	var ripe: Dictionary = out["ripe"]
+	# Растения вдали от хозяйства: плоды за весь отдых разом (саженец — с тех пор, как вырос).
+	var tended: Dictionary = {}
+	for i in farm.plants:
+		tended[i] = true
 	for i in World.plants.size():
 		var p: Plant = World.plants[i] as Plant
 		if p == null or not is_instance_valid(p) or not p.alive:
 			continue
 		var info: Dictionary = Plant.info(p.kind)
-		var adult: float = rest   # сколько секунд отдыха растение было взрослым
+		if not tended.has(i) and p.grown() and i < Game.flora.size():
+			var adult: float = rest if p.born < 0.0 else clampf(Game.game_time - p.born - float(info["grow"]), 0.0, rest)
+			var room: int = int(info["max"]) - int(Game.flora[i])
+			var add: int = mini(room, int(floor(adult * WorldPack.regrow() / maxf(1.0, float(info["regrow"])))))
+			if add > 0:
+				Game.flora[i] = int(Game.flora[i]) + add
 		if p.born >= 0.0:
-			var was: bool = p.grown()
-			# Когда растение посажено, если считать от нынешних часов мира: может уйти в минус
-			# (посадили раньше, чем длился отдых) — в запись идёт planted_born.
-			var born: float = p.born - float(lived.get(i, rest))
-			adult = clampf(Game.game_time - born - float(info["grow"]), 0.0, rest)
-			p.born = planted_born(born, float(info["grow"]))
-			if i < first_new and not was and p.grown():
-				out["grown"] = int(out["grown"]) + 1
-				p.queue_redraw()
-		if not p.grown() or i >= Game.flora.size():
+			# Время посадки — назад на время отдыха, но не ниже нуля (planted_born): часы мира
+			# тут ещё стоят на конце отдыха, поэтому счёт идёт от них.
+			p.born = planted_born(p.born - rest, float(info["grow"]), clock0)
+	Game.game_time = clock0
+	Game._flora_dirty = true
+	# Итог по растениям: кто вырос и каких плодов прибавилось. В итог идут плоды там, где игрок
+	# уже бывал: про сад за туманом он не знает.
+	var ripe: Dictionary = out["ripe"]
+	for i in World.plants.size():
+		var p: Plant = World.plants[i] as Plant
+		if p == null or not is_instance_valid(p) or not p.alive:
 			continue
-		var room: int = int(info["max"]) - int(Game.flora[i])
-		var add: int = mini(room, int(floor(adult * WorldPack.regrow() / maxf(1.0, float(info["regrow"])))))
-		if add > 0:
-			Game.flora[i] = int(Game.flora[i]) + add
-			Game._flora_dirty = true
-			# В итог идут плоды там, где игрок уже бывал: про сад за туманом он не знает.
-			if World.is_explored(World.world_to_cell(p.global_position) + Vector2i(0, -1)):
-				ripe[int(info["item"])] = int(ripe.get(int(info["item"]), 0)) + add
+		if i < plants0 and was_grown[i] == 0 and p.grown():
+			out["grown"] = int(out["grown"]) + 1
+			p.queue_redraw()
+		if i >= Game.flora.size():
+			continue
+		var more: int = int(Game.flora[i]) - (int(flora0[i]) if i < flora0.size() else 0)
+		if more > 0 and World.is_explored(World.world_to_cell(p.global_position) + Vector2i(0, -1)):
+			var item: int = int(Plant.info(p.kind)["item"])
+			ripe[item] = int(ripe.get(item, 0)) + more
 	# Бочки под открытым небом.
 	for c in World.machines:
 		var m = World.machines[c]
 		if m is RainBarrel and is_instance_valid(m):
 			out["water"] = int(out["water"]) + (m as RainBarrel).rest(rest)
-	# Рыба в водоёмах: тот же закон роста, что в игре, шагами.
-	Fishery.ensure()
-	var fish0: float = _fish_total()
-	for step in FISH_STEPS:
-		Fishery.tick(rest / float(FISH_STEPS))
 	out["fish"] = int(floor(_fish_total() - fish0))
 	return out
 
 
-const FISH_STEPS: int = 24
-
-
-## Время посадки растения, прожившего отдых: born — когда оно посажено по нынешним часам мира
+## Время посадки растения, прожившего отдых: born — когда оно посажено по часам мира now
 ## (может быть меньше нуля), grow — за сколько секунд вырастает.
 ##
 ## В минус время посадки уходить не должно. По нему посаженное отличают от дикого: born ≥ 0 —
@@ -145,10 +192,26 @@ const FISH_STEPS: int = 24
 ## посаженное в первые минуты игры, после долгого отдыха уходило в минус — и со следующей
 ## загрузкой пропадало (v0.68.0). Поэтому выросшее становится «посаженным взрослым»
 ## (Plant.BORN_GROWN), а ростку, которому ещё расти, — время посадки ноль.
-static func planted_born(born: float, grow: float) -> float:
+static func planted_born(born: float, grow: float, now: float = -1.0) -> float:
 	if born >= 0.0:
 		return born
-	return Plant.BORN_GROWN if Game.game_time - born >= grow else 0.0
+	return Plant.BORN_GROWN if (Game.game_time if now < 0.0 else now) - born >= grow else 0.0
+
+
+## Отдых идёт: dt секунд. Часы мира — вперёд, плоды на растениях хозяйства и рыба в водоёмах
+## растут по закону игры (рыба — шагами не длиннее FISH_STEP).
+static func _pass(dt: float, farm: AwayFarm) -> void:
+	if dt <= 0.0:
+		return
+	Game.game_time += dt
+	farm.grow(dt)
+	var steps: int = maxi(1, int(ceil(dt / FISH_STEP)))
+	for s in steps:
+		Fishery.tick(dt / float(steps))
+
+
+## Рыба в водоёмах растёт шагами не длиннее стольких секунд (закон роста — не прямая).
+const FISH_STEP: float = 30.0
 
 
 static func _fish_total() -> float:
@@ -158,25 +221,22 @@ static func _fish_total() -> float:
 	return n
 
 
-## Строки возвращения по итогу apply: первая — приветствие, дальше — что выросло.
+## Строки возвращения по итогу apply: первая — приветствие, дальше — что сделало хозяйство и что
+## выросло. Строк после приветствия — не больше ROWS_MAX (карточка должна влезать в экран
+## телефона): хозяйство — первым, оно и есть «запущенный процесс»; в хвосте — то, о чём игра
+## скажет и так (руда доросла — строка в ленте).
 static func lines(got: Dictionary, rest: float, flew: bool = false) -> Array:
 	var out: Array = []
 	var days: int = maxi(1, int(round(rest / Balance.DAY_LENGTH)))
 	var head: String = Tr.s("Пока ты летал, этот край отдохнул. Смен прошло: %d.") if flew \
 			else Tr.s("С возвращением! Пока тебя не было, мир отдохнул. Смен прошло: %d.")
 	out.append([head % days, IDs.I.NONE])
+	out.append_array(farm_lines(got.get("farm", {}), int(got.get("dawns", 0))))
 	if int(got.get("grown", 0)) > 0:
 		out.append([Tr.s("Выросло растений: %d.") % int(got["grown"]), IDs.I.SEED_APPLE])
 	var ripe: Dictionary = got.get("ripe", {})
 	if not ripe.is_empty():
-		var ids: Array = ripe.keys()
-		ids.sort_custom(func(a, b) -> bool: return int(ripe[a]) > int(ripe[b]) or (int(ripe[a]) == int(ripe[b]) and int(a) < int(b)))
-		var parts: PackedStringArray = PackedStringArray()
-		for id in ids.slice(0, RIPE_SHOWN):
-			parts.append("%s × %d" % [DB.item_name(int(id)).to_lower(), int(ripe[id])])
-		if ids.size() > RIPE_SHOWN:
-			parts.append(Tr.s("и ещё"))
-		out.append([Tr.s("Созрело: %s.") % ", ".join(parts), int(ids[0])])
+		out.append([Tr.s("Созрело: %s.") % _listed(ripe), _top(ripe)])
 	if int(got.get("water", 0)) > 0:
 		out.append([Tr.s("Дождь налил в бочки вёдер: %d.") % int(got["water"]), IDs.I.BUCKET_WATER])
 	if int(got.get("fish", 0)) > 0:
@@ -185,10 +245,69 @@ static func lines(got: Dictionary, rest: float, flew: bool = false) -> Array:
 		out.append([Tr.s("В шахтах подрастает руда — загляни."), IDs.I.CLAW_PICK])
 	if out.size() == 1:
 		out.append([Tr.s("Всё на месте и ждёт тебя."), IDs.I.NONE])
-	return out
+	return out.slice(0, ROWS_MAX + 1)
 
 
 const RIPE_SHOWN: int = 3
+## Сколько строк со значком в итоге возвращения, не больше (приветствие — сверх того).
+const ROWS_MAX: int = 7
+
+
+## Что сделало хозяйство, пока игрока не было (итог AwayFarm.end): что прибавилось в сундуках,
+## сколько смен котики отработали из возможных, что с копилкой — и на чём хозяйство встало.
+## Последнее — его «зов» (ADR-016, § 5.2): работа без хозяина не вечна, она упирается в конечное
+## и ждёт. Упрёков нет: каждая такая строка говорит, что сделать, чтобы оно пошло дальше.
+static func farm_lines(farm: Dictionary, dawns: int = 0) -> Array:
+	var out: Array = []
+	if farm.is_empty():
+		return out
+	var goods: Dictionary = farm.get("goods", {})
+	if not goods.is_empty():
+		out.append([Tr.s("В сундуках прибавилось: %s.") % _listed(goods), _top(goods)])
+	var shifts: int = int(farm.get("shifts", 0))
+	var caught: int = int(farm.get("caught", 0))
+	var pay: int = int(farm.get("pay", 0))
+	if shifts > 0:
+		out.append([Tr.s("Котики (%d) отработали смен: %d из %d.") % [int(farm.get("crew", 0)), shifts,
+				maxi(shifts, int(farm.get("crew", 0)) * dawns)], IDs.I.WORK_BASKET])
+	if caught > 0 and pay > 0:
+		out.append([Tr.s("Копилка: улов рыбаков +%d, зарплата −%d.") % [caught, pay], IDs.I.FISH_PAIL])
+	elif pay > 0:
+		out.append([Tr.s("На зарплату из копилки ушло рыбок: %d.") % pay, IDs.I.FISH_PAIL])
+	if int(farm.get("idle", 0)) > 0:
+		out.append([Tr.s("В копилке кончились рыбки — положи ещё, и котики продолжат."), IDs.I.FISH_PAIL])
+	if bool(farm.get("full", false)):
+		out.append([Tr.s("Сундуки полны — поставь ещё сундук."), IDs.I.CHEST])
+	if bool(farm.get("pail_full", false)):
+		out.append([Tr.s("Копилки полны — забери рыбки."), IDs.I.FISH_PAIL])
+	if int(farm.get("short", IDs.I.NONE)) != IDs.I.NONE:
+		out.append([Tr.s("Мастеру не хватило: %s.") % DB.item_name(int(farm["short"])).to_lower(), int(farm["short"])])
+	if bool(farm.get("done", false)):
+		out.append([Tr.s("Заказы в ящиках набраны — котики ждут новых."), IDs.I.ORDER_BOX])
+	return out
+
+
+## «яблоко × 20, вишня × 20, колосок × 12, и ещё»: что больше — раньше, не больше RIPE_SHOWN видов.
+static func _listed(counts: Dictionary) -> String:
+	var ids: Array = _sorted(counts)
+	var parts: PackedStringArray = PackedStringArray()
+	for id in ids.slice(0, RIPE_SHOWN):
+		parts.append("%s × %d" % [DB.item_name(int(id)).to_lower(), int(counts[id])])
+	if ids.size() > RIPE_SHOWN:
+		parts.append(Tr.s("и ещё"))
+	return ", ".join(parts)
+
+
+## Предмет, которого в списке больше всего, — он значок строки.
+static func _top(counts: Dictionary) -> int:
+	return int(_sorted(counts)[0])
+
+
+static func _sorted(counts: Dictionary) -> Array:
+	var ids: Array = counts.keys()
+	ids.sort_custom(func(a, b) -> bool:
+		return int(counts[a]) > int(counts[b]) or (int(counts[a]) == int(counts[b]) and int(a) < int(b)))
+	return ids
 
 
 ## Руда доросла (World.take_rest_regrow): строка в ленту с числами по видам.
@@ -201,12 +320,46 @@ static func ore_line(added: Dictionary) -> String:
 	return "" if parts.is_empty() else Tr.s("Пока тебя не было, в шахтах подросло: %s.") % ", ".join(parts)
 
 
-## Что вырастет, пока игрока нет, — одной строкой для паузы. Пусто — расти нечему (или мир
-## не из тех, что отдыхают). Только то, что и правда случится: обещать лишнего нельзя.
+## Что хозяйство crew (AwayFarm.crew_of_world) обещает сделать без хозяина — частью строки паузы.
+## "" — рыбок в копилках нет ни на одну смену (или места стоят вне зон копилок). Срок выбирает
+## игрок — тем, сколько рыбок оставил: «хватит на 5 из 12 смен». С рыбаком число не называем:
+## его улов тоже идёт в копилку, и хватит на дольше.
+static func crew_promise(crew: Array) -> String:
+	var owners: Dictionary = {}
+	var payable: int = 0
+	var fisher: bool = false
+	for m in crew:
+		var w: Workplace = m
+		if w.linked_pail() == null:
+			continue
+		payable += 1
+		owners[w.owner_uid] = true
+		fisher = fisher or w is WorkRod
+	var fish: int = 0
+	for uid in owners.keys():
+		fish += FishPail.treasury(int(uid))
+	if payable <= 0 or fish < Balance.WORKER_PAY:
+		return ""
+	var lasts: int = mini(Balance.AWAY_MAX_DAYS, int(fish / (payable * Balance.WORKER_PAY)))
+	if fisher or lasts <= 0:
+		return Tr.s("котики поработают за рыбки из копилки")
+	return Tr.s("котики поработают (рыбок хватит на %d из %d смен)") % [lasts, Balance.AWAY_MAX_DAYS]
+
+
+## Что вырастет и кто поработает, пока игрока нет, — строкой для паузы. Пусто — расти нечему
+## (или мир не из тех, что отдыхают). Только то, что и правда случится: обещать лишнего нельзя.
 static func preview() -> String:
 	if not Net.is_authority() or Game.creative or Game.in_mission():
 		return ""
 	var parts: PackedStringArray = PackedStringArray()
+	# Хозяйство: котики работают за рыбки из копилки. Рыбок нет ни на одну смену — говорим
+	# это отдельно: до ухода ещё можно положить.
+	var crew: Array = AwayFarm.crew_of_world()
+	var fed: bool = false
+	var promise: String = crew_promise(crew)
+	if promise != "":
+		fed = true
+		parts.append(promise)
 	var saplings: int = 0
 	var unripe: bool = false
 	for i in World.plants.size():
@@ -235,6 +388,7 @@ static func preview() -> String:
 			break
 	if World.ore_missing():
 		parts.append(Tr.s("вернётся руда в шахтах"))
-	if parts.is_empty():
-		return ""
-	return Tr.s("Пока тебя нет, мир не замрёт: %s.") % ", ".join(parts)
+	var line: String = "" if parts.is_empty() else Tr.s("Пока тебя нет, мир не замрёт: %s.") % ", ".join(parts)
+	if not crew.is_empty() and not fed:
+		line = (line + " " + Tr.s("Копилка пуста: положи рыбок — и котики будут работать без тебя.")).strip_edges()
+	return line
