@@ -723,6 +723,9 @@ func _links_boot(title: String) -> void:
 		print("СОЗВЕЗДИЕ: не могу писать в папку %s — проверьте путь и права; созвездие выключено" % Links.dir)
 		Links.configure("", "")
 		return
+	# Метки игроков (PlayerTag) — по общей тайне созвездия: кого ребёнок перестал слушать в
+	# одном нашем мире, того он не слышит и в соседнем.
+	Net.tag_folder = Links.dir + "moderation/"
 	var seen: PackedStringArray = PackedStringArray()
 	for c in Links.neighbors(true):
 		seen.append("«%s»%s" % [String(c["name"]), "" if Links.why_not(c) == "" else " (%s)" % Links.why_not(c)])

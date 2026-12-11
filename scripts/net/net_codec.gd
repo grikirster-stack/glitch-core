@@ -228,10 +228,12 @@ static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELL
 
 
 # ------------------------------------------------------------------ СПИСОК ИГРОКОВ
-## u8 n + n × (u8 slot, u32 peer, s64 uid, u16 look, u8 len, ник UTF-8, u8 m, m байт рисунка).
-## list — массив {slot, peer, uid, look, nick, chest}. Рисунок из ателье (PROTO 83): в
+## u8 n + n × (u8 slot, u32 peer, s64 uid, u16 look, u8 len, ник UTF-8, u8 m, m байт рисунка,
+## u8 k, k знаков метки).
+## list — массив {slot, peer, uid, look, nick, chest, tag}. Рисунок из ателье (PROTO 83): в
 ## списке — Atelier.pack, m = 0 (нет) или Atelier.WIRE_BYTES; в словаре — запись
-## Atelier.encode, как в профиле и в приветствии.
+## Atelier.encode, как в профиле и в приветствии. Метка игрока (PROTO 96, PlayerTag): k = 0
+## (нет) или PlayerTag.LEN.
 
 static func encode_roster(list: Array) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
@@ -247,6 +249,8 @@ static func encode_roster(list: Array) -> PackedByteArray:
 		s.put_u8(stitch.size())
 		if not stitch.is_empty():
 			s.put_data(stitch)
+		var tag: String = String(e.get("tag", ""))
+		_put_str8(s, tag if PlayerTag.valid(tag) else "")
 	return s.data_array
 
 
@@ -275,6 +279,10 @@ static func decode_roster(b: PackedByteArray):
 		if (m != 0 and m != Atelier.WIRE_BYTES) or s.get_available_bytes() < m:
 			return null
 		e["chest"] = Atelier.encode(Atelier.unpack(s.get_data(m)[1])) if m > 0 else ""
+		var tag = _get_str8(s)
+		if tag == null or (String(tag) != "" and not PlayerTag.valid(String(tag))):
+			return null
+		e["tag"] = String(tag)
 		out.append(e)
 	return out if s.get_available_bytes() == 0 else null
 
@@ -1082,7 +1090,7 @@ static func schema_sample() -> PackedByteArray:
 		encode_travel(0, "snow", 24652, ["kosmo.example.org:31337"], "Космосклон"),
 		encode_roster([{"slot": 0, "peer": 1, "uid": -5, "look": 7, "nick": "Хост"},
 				{"slot": 1, "peer": 2, "uid": 0, "look": 0x0240, "nick": "Аня",
-				"chest": "04400440414444444444444404444440004444000004400000000000"}]),
+				"chest": "04400440414444444444444404444440004444000004400000000000", "tag": "0123456789ab"}]),
 		encode_cells(PackedInt32Array([0, 115199]), PackedByteArray([3, 9])),
 		encode_machine_add({"kind": "belt", "cell": Vector2i(3, 4)}),
 		encode_u32(0x01020304),
@@ -2001,10 +2009,12 @@ static func team_schema_sample() -> PackedByteArray:
 ##   FIX    — как TEXT: реплика игрока с этим номером теперь звучит так. Цензор счёл её
 ##            обидной уже после того, как её показали (ADR-014, § 3.6). Только хост → клиенты;
 ##            у кого такой реплики нет, тот кадр пропускает.
+##   REPORT — жалоба (ADR-014, § 3.7): слот — на кого · u8 причина (ChatRules.Report) · u16
+##            номер его реплики (0 — жалоба на игрока, а не на реплику). Только клиент → хост.
 ## Клиент → хост: слот не читается — хост знает отправителя по соединению. Хост → клиенты:
 ## сообщение, которое уже прошло проверку и фильтр (ChatRules.judge).
 ## Только дописывать в конец (иначе — поднять Net.PROTO).
-enum ChatEv { PHRASE, TEXT, NPC, FIX }
+enum ChatEv { PHRASE, TEXT, NPC, FIX, REPORT }
 const CHAT_TEXT_MAX: int = 240
 ## Номер реплики со своим текстом: u16, по кругу, 0 — «без номера».
 const CHAT_N_MAX: int = 0xFFFF
@@ -2030,9 +2040,19 @@ static func encode_chat_npc(slot: int, case: int, index: int, arg: int = 0) -> P
 	return PackedByteArray([ChatEv.NPC, slot & 0xFF, case & 0xFF, index & 0xFF, arg & 0xFF])
 
 
+## Жалоба на игрока в слоте slot: причина (ChatRules.Report) и номер его реплики (0 — нет).
+static func encode_chat_report(slot: int, reason: int, n: int = 0) -> PackedByteArray:
+	var s: StreamPeerBuffer = StreamPeerBuffer.new()
+	s.put_u8(ChatEv.REPORT)
+	s.put_u8(slot & 0xFF)
+	s.put_u8(reason & 0xFF)
+	s.put_u16(n & CHAT_N_MAX)
+	return s.data_array
+
+
 ## {kind, slot, phrase, text, n} или {} у битого (чужой вид, не тот размер, текст длиннее
-## CHAT_TEXT_MAX). У NPC phrase — случай, а номер фразы — в index; n — номер реплики у TEXT
-## и FIX (у остальных 0).
+## CHAT_TEXT_MAX). У NPC phrase — случай, а номер фразы — в index; n — номер реплики у TEXT,
+## FIX и REPORT (у остальных 0). У REPORT phrase — причина.
 static func decode_chat(b: PackedByteArray) -> Dictionary:
 	if b.size() < 3:
 		return {}
@@ -2049,6 +2069,9 @@ static func decode_chat(b: PackedByteArray) -> Dictionary:
 	elif kind == ChatEv.NPC:
 		if b.size() == 5:
 			return {"kind": kind, "slot": int(b[1]), "phrase": int(b[2]), "index": int(b[3]), "arg": int(b[4]), "text": "", "n": 0}
+	elif kind == ChatEv.REPORT:
+		if b.size() == 5:
+			return {"kind": kind, "slot": int(b[1]), "phrase": int(b[2]), "text": "", "n": b.decode_u16(3)}
 	return {}
 
 
@@ -2056,10 +2079,12 @@ static func decode_chat(b: PackedByteArray) -> Dictionary:
 static func chat_schema_sample() -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
 	for p in [encode_chat(ChatEv.PHRASE, 2, 5), encode_chat(ChatEv.TEXT, 3, 0, "Привет, я тут!", 513),
-			encode_chat_npc(1, 0, 1, 2), encode_chat(ChatEv.FIX, 3, 0, "мур мяу!", 513)]:   # i18n: нет — образец кадра
+			encode_chat_npc(1, 0, 1, 2), encode_chat(ChatEv.FIX, 3, 0, "мур мяу!", 513),   # i18n: нет — образец кадра
+			encode_chat_report(2, 1, 513)]:
 		out.append_array(encode_u32((p as PackedByteArray).size()))
 		out.append_array(p)
-	out.append_array(var_to_bytes([ChatEv.keys(), CHAT_TEXT_MAX, ChatRules.MODE_KEYS, ChatRules.PHRASES]))
+	out.append_array(var_to_bytes([ChatEv.keys(), CHAT_TEXT_MAX, ChatRules.MODE_KEYS, ChatRules.PHRASES,
+			ChatRules.REPORT_KEYS]))
 	return out
 
 

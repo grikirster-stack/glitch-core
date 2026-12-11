@@ -15,6 +15,9 @@ extends ScenarioBase
 ##    говорит «я жива». Жива и мир ей верит — чат придерживает реплики, окно пишется сразу,
 ##    ответы читаются часто; молчит дольше пятнадцати секунд или просит не ждать — не
 ##    придерживает. Ответ не по схеме мир не берёт, один и тот же дважды — тоже;
+##  * жалоба (§ 3.7): ложится в окно разговора (метки, причина, номер реплики — без слов) и в
+##    файл жалоб со словами реплики; окно с жалобой пишется сразу; жалоб в окне не больше
+##    восьми и не старше двадцати минут; причины, которой нет, мир не берёт;
 ##  * после перезапуска сервера счёт реплик идёт дальше, прежнее решение заново не объявляется.
 
 const WORLD: String = "poljana"
@@ -42,6 +45,7 @@ func run() -> void:
 	_verdict(watch)
 	_act(watch)
 	_censor(watch)
+	_reports(watch)
 	watch.free()
 	_restart()
 	ChatWatch.test_dir = _keep_dir
@@ -71,7 +75,8 @@ func _put(leaf: String, data: Dictionary) -> void:
 
 func _wipe() -> void:
 	var folder: String = ProjectSettings.globalize_path(_dir + "moderation/%s" % WORLD)
-	for leaf in ["window.json", "window.json.tmp", "verdict.json", "lines.json", "log.jsonl", "sanctions.json", "sanctions.json.tmp"]:
+	for leaf in ["window.json", "window.json.tmp", "verdict.json", "lines.json", "log.jsonl", "reports.jsonl", "reports.1.jsonl",
+			"sanctions.json", "sanctions.json.tmp"]:
 		DirAccess.remove_absolute(folder + "/" + leaf)
 	DirAccess.remove_absolute(folder)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_dir + "moderation"))
@@ -345,6 +350,58 @@ func _censor(watch: ChatWatch) -> void:
 	watch.line_advice.clear()
 	watch.mode = ChatWatch.Mode.ADVISE
 	Net.peers.erase(3)
+
+
+# ------------------------------------------------------------------ ЖАЛОБА
+
+## Жалоба игрока: в окно разговора — для службы, в файл жалоб — для взрослого.
+func _reports(watch: ChatWatch) -> void:
+	var anya: String = ChatWatch.token(WORLD, UID_ANYA, 2)
+	var boris: String = ChatWatch.token(WORLD, UID_BORIS, 3)
+	ChatWatch.instance = watch
+	watch.tick(7000.0)                       # окно записано: дальше видно, что его пишет жалоба
+	var seq0: int = watch.seq
+	var n: int = ChatWatch.heard(UID_BORIS, 3, true, "ты ничего не умеешь, отойди")
+	watch.tick(7000.1)
+	ok("реплика сама по себе окно сразу не пишет", watch.seq == seq0)
+	ChatWatch.reported(UID_ANYA, 2, UID_BORIS, 3, "rude", n, "ты ничего не умеешь, отойди")
+	var item: Dictionary = watch.reports[-1] if not watch.reports.is_empty() else {}
+	ok("жалоба у мира: кто, на кого, причина и номер реплики — метки, без ников",
+			watch.reports.size() == 1 and String(item.get("from", "")) == anya and String(item.get("on", "")) == boris
+			and String(item.get("reason", "")) == "rude" and int(item.get("n", 0)) == n, str(watch.reports))
+	watch.tick(7000.2)
+	var rows: Array = _json("window.json").get("reports", [])
+	ok("окно с жалобой пишется сразу, не дожидаясь двух секунд; слов реплики в записи жалобы нет",
+			watch.seq == seq0 + 1 and rows.size() == 1 and String(rows[0]["on"]) == boris and not (rows[0] as Dictionary).has("text"),
+			str(rows))
+	var file_text: String = _text("reports.jsonl")
+	ok("в файле жалоб — слова реплики; ни ника, ни uid", file_text.count("\n") == 1
+			and file_text.contains("ты ничего не умеешь, отойди") and file_text.contains(boris)
+			and not file_text.contains("Борис") and not file_text.contains(str(UID_BORIS)) and not file_text.contains(str(UID_ANYA)),
+			file_text)
+	ChatWatch.reported(UID_ANYA, 2, UID_BORIS, 3, "казнить", n, "")
+	ok("причины, которой нет, мир не берёт", watch.reports.size() == 1 and _text("reports.jsonl").count("\n") == 1)
+	for i in ChatWatch.REPORTS_MAX + 3:
+		ChatWatch.reported(UID_ANYA, 2, UID_BORIS, 3, "other", 0, "")
+	ok("жалоб в окне не больше %d, в файле — все" % ChatWatch.REPORTS_MAX, watch.reports.size() == ChatWatch.REPORTS_MAX
+			and _text("reports.jsonl").count("\n") == ChatWatch.REPORTS_MAX + 4)
+	# Старые жалобы уходят из окна вместе со старыми репликами.
+	for k in 3:
+		watch.reports[k]["t"] = Time.get_unix_time_from_system() - ChatWatch.WINDOW_SEC - 5.0
+	watch.flush()
+	ok("жалобы старше двадцати минут из окна убраны", watch.reports.size() == ChatWatch.REPORTS_MAX - 3
+			and (_json("window.json").get("reports", []) as Array).size() == ChatWatch.REPORTS_MAX - 3)
+	# Перезапуск: свежие жалобы на месте — служба могла их ещё не прочесть.
+	var again: ChatWatch = ChatWatch.boot(PackedStringArray(), ChatRules.Mode.TEXT)
+	watch.get_parent().remove_child(watch)
+	add_child(again)
+	ok("после перезапуска сервера свежие жалобы в окне на месте", again.reports.size() == ChatWatch.REPORTS_MAX - 3
+			and String(again.reports[-1]["reason"]) == "other" and String(again.reports[-1]["on"]) == boris)
+	again.free()
+	add_child(watch)
+	ChatWatch.instance = watch
+	watch.reports.clear()
+	watch.flush()
 
 
 # ------------------------------------------------------------------ ПЕРЕЗАПУСК СЕРВЕРА

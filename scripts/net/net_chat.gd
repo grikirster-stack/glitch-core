@@ -19,7 +19,15 @@ extends Node
 ## Кто что видит. Режим игры задаёт хозяин (Net.session["chat"], ChatRules.mode_for_host);
 ## настройка «Чат по сети» на своём устройстве (Profile.read_chat) может только урезать
 ## его: «только фразы» — чужой текст не показывается и свой не пишется, «выключен» —
-## не видно и не слышно ничего. Любого игрока можно перестать слушать (toggle_mute).
+## не видно и не слышно ничего. Любого игрока можно перестать слушать (toggle_mute) —
+## навсегда: устройство помнит его метку (PlayerTag), а не ник, и узнаёт его после
+## перезахода и под новым ником.
+##
+## Жалоба (ADR-014, § 3.7). В окне чата рядом с чужим сообщением — «жалоба» (report): кадр
+## CHAT.REPORT с причиной и номером реплики уходит хосту. Хост пишет её в журнал и в файл
+## рядом с окном разговора (ChatWatch.reported), тому, кто жалуется, говорит «спасибо», тому,
+## на кого жалуются, — ничего. Жалоб от одного игрока — не больше трёх подряд
+## (ChatRules.report). Сам игрок после жалобы обидчика не слышит.
 ##
 ## Большой сервер. Игроков больше HEAR_ALL — сообщение уходит только тем, чей герой не
 ## дальше HEAR_REACH от говорящего: на сорок игроков общий чат — сплошной шум, а
@@ -55,14 +63,20 @@ const TELL_EVERY: float = 1.5
 ## Узел этой сцены (окно чата и кнопки берут его без поиска по дереву).
 static var instance: NetChat = null
 
-## Последние сообщения, которые этот игрок видел: [{slot, nick, text, own, n}]; n — номер
-## реплики со своим текстом (0 — фраза или строка соседа): по нему хост её правит.
+## Последние сообщения, которые этот игрок видел: [{slot, nick, text, own, n, tag}]; n — номер
+## реплики со своим текстом (0 — фраза или строка соседа): по нему хост её правит и по нему
+## же на неё жалуются; tag — метка говорившего (PlayerTag, "" — нет).
 var history: Array = []
 ## Счётчик показанных сообщений (окно чата перерисовывается по нему).
 var serial: int = 0
-## Кого этот игрок не слушает: ник → true. Помнится, пока игра запущена: перелёт в
-## другой биом (новая сессия, новая сцена) список не сбрасывает.
+## Кого этот игрок не слушает по нику: ник → true. Так не слушают соседа по миру и игрока,
+## у которого нет метки. Помнится, пока игра запущена: перелёт в другой биом (новая сессия,
+## новая сцена) список не сбрасывает.
 static var muted: Dictionary = {}
+## Кого он не слушает навсегда: метка игрока (PlayerTag) → ник, под которым его перестали
+## слушать. Лежит в профиле (Profile.read_muted): выход из игры, новый ник обидчика и другой
+## мир того же созвездия этого не отменяют.
+static var muted_tags: Dictionary = {}
 ## Настройка «Чат по сети» этого устройства (ChatRules.Mode).
 var own_setting: int = ChatRules.Mode.TEXT
 ## Одиночная игра (узла чата в ней нет): настройка «Чат по сети» для строк соседа по миру.
@@ -78,6 +92,10 @@ var _senders: Dictionary = {}     ## хост: ключ игрока → пам�
 var _hinted: bool = false         ## подсказка «как открыть чат» уже была в этой сессии
 var _told: Dictionary = {}        ## хост: пир → [строка, когда] — одну и ту же строку не частим
 var _line_n: int = 0              ## хост: номер последней реплики со своим текстом (по кругу)
+## Хост: что было сказано — номер реплики → {peer, uid, nick, slot, text, wn}. По нему жалоба
+## находит реплику и её автора, даже если он уже вышел. Не больше SAID_MAX последних.
+var _said: Dictionary = {}
+const SAID_MAX: int = 64
 ## Хост: реплики, которые ждут цензора или его запоздалого ответа.
 var hold: ChatHold = ChatHold.new()
 
@@ -108,10 +126,12 @@ func _begin() -> void:
 	_hinted = false
 	serial = 0
 	_line_n = 0
+	_said.clear()
 	hold = ChatHold.new()
 	stats = {"sent": 0, "refused": 0, "shown": 0, "hidden": 0, "muted": 0, "filtered": 0, "near": 0,
-			"held": 0, "censored": 0, "fixed": 0}
+			"held": 0, "censored": 0, "fixed": 0, "reports": 0, "reports_refused": 0}
 	own_setting = Profile.read_chat()
+	muted_tags = Profile.read_muted()
 	Net.on(NetCodec.Msg.CHAT, _on_chat)
 	for h in Game.players:
 		_add_bubble(h)
@@ -177,19 +197,96 @@ static func text_closed_reason() -> String:
 	return ""
 
 
-func is_muted(nick: String) -> bool:
-	return muted.has(nick)
+## Метка игрока в слоте ("" — нет: хост её не дал, у профиля нет uid, слот пуст).
+static func tag_of_slot(slot: int) -> String:
+	for id in Net.peers:
+		if int(Net.peers[id].get("slot", -1)) == slot:
+			return String(Net.peers[id].get("tag", ""))
+	return ""
+
+
+## Метка игрока с таким ником: из списка игроков, а если он уже вышел — из его сообщений.
+func tag_of_nick(nick: String) -> String:
+	for id in Net.peers:
+		if String(Net.peers[id].get("nick", "")) == nick:
+			return String(Net.peers[id].get("tag", ""))
+	for i in range(history.size() - 1, -1, -1):
+		if String(history[i]["nick"]) == nick and String(history[i].get("tag", "")) != "":
+			return String(history[i]["tag"])
+	return ""
+
+
+## Не слушаем ли этого игрока. tag — его метка (пусто — найдём по нику).
+func is_muted(nick: String, tag: String = "") -> bool:
+	if muted.has(nick):
+		return true
+	if tag == "":
+		tag = tag_of_nick(nick)
+	return tag != "" and muted_tags.has(tag)
+
+
+## Перестать слушать игрока. С меткой — навсегда: запись ложится в профиль; без метки — по
+## нику, до выхода из игры.
+func mute(nick: String, tag: String = "") -> void:
+	if nick == "":
+		return
+	if tag == "":
+		tag = tag_of_nick(nick)
+	if tag == "":
+		muted[nick] = true
+	elif not muted_tags.has(tag):
+		muted_tags[tag] = nick
+		Profile.write_muted(muted_tags)
 
 
 ## Перестать слушать игрока или слушать снова. true — теперь не слушаем.
-func toggle_mute(nick: String) -> bool:
+func toggle_mute(nick: String, tag: String = "") -> bool:
 	if nick == "":
 		return false
-	if muted.has(nick):
+	if tag == "":
+		tag = tag_of_nick(nick)
+	if is_muted(nick, tag):
 		muted.erase(nick)
+		if tag != "" and muted_tags.has(tag):
+			muted_tags.erase(tag)
+			Profile.write_muted(muted_tags)
 		return false
-	muted[nick] = true
+	mute(nick, tag)
 	return true
+
+
+## Кого сейчас не слушаем — ники для строки «Не слушаешь» окна чата: те, кого не слушают по
+## нику, и те из игроков этой игры, чья метка в списке (под ником, который у них сейчас).
+func muted_names() -> PackedStringArray:
+	var names: PackedStringArray = PackedStringArray()
+	for nick in muted:
+		names.append(String(nick))
+	for id in Net.peers:
+		var tag: String = String(Net.peers[id].get("tag", ""))
+		var nick: String = String(Net.peers[id].get("nick", ""))
+		if tag != "" and muted_tags.has(tag) and nick != "" and not names.has(nick):
+			names.append(nick)
+	return names
+
+
+# ------------------------------------------------------------------ ПОЖАЛОВАТЬСЯ
+
+## Пожаловаться на игрока: msg — его сообщение из history, reason — ChatRules.Report. Хост
+## запишет жалобу и ответит «спасибо»; этого игрока мы больше не слышим.
+func report(msg: Dictionary, reason: int) -> void:
+	var slot: int = int(msg.get("slot", -1))
+	var nick: String = String(msg.get("nick", ""))
+	if slot < 0 or nick == "" or bool(msg.get("own", false)) or ChatRules.report_key(reason) == "" or not _active:
+		return
+	var n: int = int(msg.get("n", 0))
+	if Net.is_host():
+		_host_report(1, slot, reason, n)
+	else:
+		Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_report(slot, reason, n))
+	var tag: String = String(msg.get("tag", ""))
+	if not is_muted(nick, tag):
+		mute(nick, tag)
+	serial += 1                   # окно чата: его сообщение теперь «не слушаем»
 
 
 # ------------------------------------------------------------------ СКАЗАТЬ
@@ -234,6 +331,11 @@ func _on_chat(sender: int, payload: PackedByteArray) -> void:
 		# Править реплику может только хост.
 		if not Net.is_host() and sender == 1:
 			_fix(int(d["slot"]), int(d["n"]), String(d["text"]))
+		return
+	if int(d["kind"]) == NetCodec.ChatEv.REPORT:
+		# Жалобы принимает только хост.
+		if Net.is_host() and sender != 1:
+			_host_report(sender, int(d["slot"]), int(d["phrase"]), int(d["n"]))
 		return
 	var text_kind: bool = int(d["kind"]) == NetCodec.ChatEv.TEXT
 	if Net.is_host():
@@ -290,6 +392,9 @@ func _host_say(peer: int, text_kind: bool, phrase: int, text: String) -> void:
 			post.hear(hero, phrase)
 		return
 	_line_n = _line_n % NetCodec.CHAT_N_MAX + 1
+	_said[_line_n] = {"peer": peer, "uid": uid, "nick": nick, "slot": slot, "text": body, "wn": wn}
+	while _said.size() > SAID_MAX:
+		_said.erase(_said.keys()[0])
 	if wn > 0 and ChatWatch.acting():
 		# Реплику прочтёт цензор. Придержать её до ответа — или, если ждать не велено,
 		# разослать и помнить: ответ придёт — поправим.
@@ -317,6 +422,38 @@ func _deliver(peer: int, slot: int, text_kind: bool, phrase: int, text: String, 
 
 func _nick_of(peer: int) -> String:
 	return String(Net.peers[peer].get("nick", "?")) if Net.peers.has(peer) else "?"
+
+
+# ------------------------------------------------------------------ ХОСТ: ЖАЛОБА
+
+## Игрок sender жалуется на игрока в слоте slot: причина reason (ChatRules.Report), n — номер
+## его реплики (0 — жалоба на игрока, а не на реплику). Жалоба ложится в журнал сервера и в
+## файл мира (ChatWatch.reported); тому, кто жалуется, — «спасибо», тому, на кого, — ничего.
+func _host_report(sender: int, slot: int, reason: int, n: int) -> void:
+	var why: String = ChatRules.report_key(reason)
+	if why == "" or not Net.peers.has(sender) or server_mode() <= ChatRules.Mode.OFF:
+		return
+	# Реплика с таким номером от этого игрока: по ней автор находится и после его выхода.
+	var line: Dictionary = _said.get(n, {}) if n > 0 else {}
+	if not line.is_empty() and int(line["slot"]) != slot:
+		line = {}
+	var on_peer: int = int(line["peer"]) if not line.is_empty() else NetTeam._peer_of_slot(slot)
+	var on: Dictionary = Net.peers.get(on_peer, {})
+	var on_uid: int = int(line["uid"]) if not line.is_empty() else int(on.get("uid", 0))
+	var on_nick: String = String(line["nick"]) if not line.is_empty() else String(on.get("nick", ""))
+	if on_peer == 0 or on_peer == sender or on_nick == "" or (Net.dedicated and on_peer == 1):
+		return               # некого, сам на себя или на сам сервер — молча
+	var r: Dictionary = ChatRules.report(_sender(sender), _now(), "u%d" % on_uid if on_uid != 0 else "p%d" % on_peer)
+	_tell(sender, String(r["note"]))
+	if not bool(r["ok"]):
+		stats["reports_refused"] = int(stats.get("reports_refused", 0)) + 1
+	if not bool(r["fresh"]):
+		return
+	stats["reports"] = int(stats.get("reports", 0)) + 1
+	var said: String = String(line.get("text", ""))
+	print("ЖАЛОБА: %s жалуется на игрока %s — %s%s" % [_nick_of(sender), on_nick, String(ChatWatch.REPORT_NAMES[why]),
+			": «%s»" % said if said != "" else ""])
+	ChatWatch.reported(int(Net.peers[sender].get("uid", 0)), sender, on_uid, on_peer, why, int(line.get("wn", 0)), said)
 
 
 # ------------------------------------------------------------------ ХОСТ: ЦЕНЗОР
@@ -557,7 +694,7 @@ func _show_resident(nick: String, body: String) -> void:
 	if muted.has(nick):
 		stats["muted"] = int(stats.get("muted", 0)) + 1
 		return
-	history.append({"slot": -1, "nick": nick, "text": body, "own": false, "n": 0})
+	history.append({"slot": -1, "nick": nick, "text": body, "own": false, "n": 0, "tag": ""})
 	while history.size() > HISTORY_MAX:
 		history.remove_at(0)
 	serial += 1
@@ -577,7 +714,8 @@ func _show(slot: int, text_kind: bool, phrase: int, text: String, n: int = 0) ->
 		stats["hidden"] = int(stats["hidden"]) + 1
 		return
 	var nick: String = NetTeam.nick_of_slot(slot)
-	if muted.has(nick):
+	var tag: String = tag_of_slot(slot)
+	if is_muted(nick, tag):
 		stats["muted"] = int(stats["muted"]) + 1
 		return
 	var body: String = text
@@ -590,7 +728,7 @@ func _show(slot: int, text_kind: bool, phrase: int, text: String, n: int = 0) ->
 	if body == "":
 		return
 	var own: bool = slot == int(Net.session.get("slot", -1))
-	history.append({"slot": slot, "nick": nick, "text": body, "own": own, "n": n if text_kind else 0})
+	history.append({"slot": slot, "nick": nick, "text": body, "own": own, "n": n if text_kind else 0, "tag": tag})
 	while history.size() > HISTORY_MAX:
 		history.remove_at(0)
 	serial += 1
