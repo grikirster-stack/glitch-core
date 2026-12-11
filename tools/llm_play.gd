@@ -2928,6 +2928,16 @@ func _setup(s: Dictionary) -> void:
 				brow.append(int(world.get("beams").color_at(Vector2i(x, y))))
 			brows.append(brow)
 		_probe["beams"] = brows
+	if s.has("phprobe"):
+		# Тени в мире (съёмка): место каждой в клетках и безвредна ли она — ack.probe.phantoms.
+		# В списке угроз статуса безвредных теней нет, а датчик «ВРАГ» их видит.
+		var shades: Array = []
+		for n in get_nodes_in_group("phantom"):
+			if is_instance_valid(n) and n is Node2D:
+				var shade_at: Vector2 = (n as Node2D).global_position
+				shades.append([snappedf(shade_at.x / 16.0, 0.01), snappedf(shade_at.y / 16.0, 0.01),
+						bool(n.get("harmless"))])
+		_probe["phantoms"] = shades
 	if not root.get_node("Net").is_authority():
 		return
 	if s.has("peace"):
