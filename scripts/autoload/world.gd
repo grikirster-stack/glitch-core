@@ -1164,9 +1164,7 @@ class RuinSign extends Node2D:
 	var announced: bool = false
 
 	func _process(delta: float) -> void:
-		var p = UI.player
-		var near: bool = p != null and is_instance_valid(p) \
-				and p.global_position.distance_to(global_position) < SHOW_DIST
+		var near: bool = UI.eye().distance_to(global_position) < SHOW_DIST   # герой или камера редактора
 		var a: float = move_toward(alpha, 1.0 if near else 0.0, delta * 3.0)
 		if a != alpha:
 			alpha = a
@@ -1385,11 +1383,11 @@ class SkyWreck extends Node2D:
 	var opened: bool = false
 
 	func _process(delta: float) -> void:
-		var p = UI.player
+		var eye: Vector2 = UI.eye()   # герой, а в редакторе карты — середина экрана
 		var near: bool = false
-		if p != null and is_instance_valid(p):
-			var q: Vector2 = p.global_position.clamp(bounds.position, bounds.end)
-			near = q.distance_to(p.global_position) < Balance.SKY_REVEAL_TILES * World.TILE
+		if eye.is_finite():
+			var q: Vector2 = eye.clamp(bounds.position, bounds.end)
+			near = q.distance_to(eye) < Balance.SKY_REVEAL_TILES * World.TILE
 		var a: float = move_toward(haze, 0.0 if near else Balance.SKY_HAZE_ALPHA, delta * 2.0)
 		if a != haze:
 			haze = a
@@ -6756,7 +6754,10 @@ func seed_kind(item_id: int) -> String:
 
 
 ## Посадить семечко kind в клетку cell (над землёй): почему нельзя ("" — можно).
-func plant_denial(kind: String, cell: Vector2i) -> String:
+## tier > 0 — «слишком близко» считается и по высоте: растение на другом ярусе, дальше tier
+## клеток вверх или вниз, не мешает (редактор карты сажает рощу на островке над лесом). По
+## умолчанию — как было: ближе трёх клеток по горизонтали нельзя на любой высоте.
+func plant_denial(kind: String, cell: Vector2i, tier: int = 0) -> String:
 	if not in_bounds(cell.x, cell.y) or get_tile_v(cell) != IDs.T.AIR:
 		return "Сажают в пустую клетку над землёй"
 	var soil: int = get_tile(cell.x, cell.y + 1)
@@ -6769,8 +6770,10 @@ func plant_denial(kind: String, cell: Vector2i) -> String:
 		if get_tile(cell.x, c) != IDs.T.AIR:
 			return "Над ростком нужно место"
 	for p in plants:
-		if is_instance_valid(p) and (p as Plant).alive \
-				and absi(world_to_cell((p as Plant).global_position).x - cell.x) < 3:
+		if not is_instance_valid(p) or not (p as Plant).alive:
+			continue
+		var pc: Vector2i = world_to_cell((p as Plant).global_position)
+		if absi(pc.x - cell.x) < 3 and (tier <= 0 or absi(pc.y - cell.y - 1) < tier):
 			return "Слишком близко к другому растению"
 	# Фонтан Мурграда стоит на траве узлом, не тайлами: в чаше дерево не сажаем.
 	var fn: VillageFountain = fountain()
@@ -6834,7 +6837,10 @@ func apply_plant_specs(specs: Array) -> void:
 					found = int(j)
 					break
 		if found < 0:
-			if float(s[3]) < 0.0 or not Plant.KINDS.has(kind):
+			# Не из генератора: росток игрока (born ≥ 0) или дерево, посаженное редактором карты
+			# уже взрослым (Plant.BORN_GROWN). Запись −1 — дерево генератора, которого тут больше нет.
+			var planted: bool = float(s[3]) >= 0.0 or is_equal_approx(float(s[3]), Plant.BORN_GROWN)
+			if not planted or not Plant.KINDS.has(kind):
 				continue
 			_add_plant(kind, cell.x, cell.y)
 			found = plants.size() - 1

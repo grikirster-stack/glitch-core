@@ -1,0 +1,212 @@
+class_name EditorPalette
+extends RefCounted
+## Палитра редактора карты (docs/adr/0011-workshop.md, этап М5): чем рисуют в мастерской.
+## Кисть — словарь {kind, id}: блок мира (TILE, id — IDs.T) или вещь, которую ставят
+## (ITEM, id — IDs.I): постройка, обшивка, гондола, семечко. Блоки мира идут своим списком,
+## а не предметами: руду, воду, лаву, коренную породу и ствол свечника в игре в лапу не
+## взять, а карту без них не нарисовать. Вещи берутся из каталога мастерской
+## (Creative.catalog) — новая постройка попадает в палитру сама, в раздел своего рецепта.
+
+const TILE: String = "tile"
+const ITEM: String = "item"
+
+## Вкладка «Земля»: порода и всё, что растёт и течёт само.
+const GROUND: Array[int] = [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS, IDs.T.SAND, IDs.T.SANDSTONE,
+		IDs.T.SNOW, IDs.T.SNOW_RAMP_R, IDs.T.SNOW_RAMP_L, IDs.T.SNOW_HALF, IDs.T.ICE, IDs.T.MUSH_CAP,
+		IDs.T.TREE, IDs.T.LEAVES, IDs.T.WATER, IDs.T.LAVA, IDs.T.BEDROCK]
+## Вкладка «Руда»: ресурсы — их же сеет сеятель.
+const ORES: Array[int] = [IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE,
+		IDs.T.SULFUR_ORE, IDs.T.SCRAP_ORE]
+## Вкладка «Блоки»: из чего строят. Свои блоки мира (файл мира) дописываются сюда же.
+const BLOCKS: Array[int] = [IDs.T.LOG, IDs.T.GLASS, IDs.T.ROOM_PANEL, IDs.T.DOOR, IDs.T.STEEL_WALL,
+		IDs.T.LIGHT_CRYSTAL, IDs.T.RUBBER, IDs.T.COPPER_BLOCK, IDs.T.IRON_BLOCK, IDs.T.CRYSTAL_BLOCK,
+		IDs.T.STEEL, IDs.T.PANEL, IDs.T.LIGHT_DOOR, IDs.T.VENT_GRATE]
+## Порода, в которую сеятель сеет ресурс: камень, глина, песок и песчаник. Трава, снег и
+## всё построенное остаются как были.
+const HOSTS: Array[int] = [IDs.T.STONE, IDs.T.DIRT, IDs.T.SAND, IDs.T.SANDSTONE]
+## Во что превращается ресурс, который сеятель убирает (правая кнопка).
+const HOST_BACK: int = IDs.T.STONE
+
+## Вкладки по порядку: id, имя, что внутри и кисть-значок. Разделы построек — те же, что у
+## рецептов в рюкзаке (CraftCats): ребёнок ищет рычаг там же, где привык.
+const TAB_GROUND: String = "ground"
+const TAB_ORE: String = "ore"
+const TAB_BLOCKS: String = "blocks"
+const TAB_PLANTS: String = "plants"
+const TAB_CAT: String = "cat"   ## + номер раздела CraftCats: «cat1» — «Основа»
+
+## Быстрый ряд новой мастерской: с чего обычно начинают карту.
+const QUICK_START: Array = [[TILE, IDs.T.STONE], [TILE, IDs.T.DIRT], [TILE, IDs.T.GRASS], [TILE, IDs.T.SAND],
+		[TILE, IDs.T.COAL_ORE], [TILE, IDs.T.WATER], [TILE, IDs.T.LIGHT_CRYSTAL], [TILE, IDs.T.ROOM_PANEL],
+		[ITEM, IDs.I.CHEST]]
+
+static var _tile_tex: Dictionary = {}
+static var _tex_atlas: Texture2D = null
+
+
+static func tile(id: int) -> Dictionary:
+	return {"kind": TILE, "id": id}
+
+
+static func item(id: int) -> Dictionary:
+	return {"kind": ITEM, "id": id}
+
+
+static func is_tile(b: Dictionary) -> bool:
+	return String(b.get("kind", "")) == TILE
+
+
+static func is_item(b: Dictionary) -> bool:
+	return String(b.get("kind", "")) == ITEM
+
+
+static func same(a: Dictionary, b: Dictionary) -> bool:
+	return String(a.get("kind", "")) == String(b.get("kind", "")) and int(a.get("id", -1)) == int(b.get("id", -2))
+
+
+## Кисть из записи сохранения [kind, id] ({} — запись не годится или вещь больше не ставится).
+static func from_pair(v) -> Dictionary:
+	if not (v is Array) or (v as Array).size() < 2:
+		return {}
+	var b: Dictionary = {"kind": String(v[0]), "id": int(v[1])}
+	return b if valid(b) else {}
+
+
+static func to_pair(b: Dictionary) -> Array:
+	return [String(b.get("kind", "")), int(b.get("id", 0))] if not b.is_empty() else []
+
+
+## Кистью можно рисовать: блок мира есть, вещь ставится.
+static func valid(b: Dictionary) -> bool:
+	if is_tile(b):
+		var t: int = int(b["id"])
+		return t != IDs.T.AIR and DB.tile_defs.has(t)
+	if is_item(b):
+		return placeable(int(b["id"]))
+	return false
+
+
+## Вещь, которую редактор ставит: постройка, обшивка, гондола или семечко. Блоки, которые
+## в игре ставят предметом (камень, стекло, дверь), в палитре — блоки мира.
+static func placeable(id: int) -> bool:
+	if not Creative.listed(id):
+		return false
+	var place: String = DB.item_place(id)
+	return place.begins_with("machine:") or place.begins_with("sheath:") or place.begins_with("gondola:") \
+			or World.seed_kind(id) != ""
+
+
+static func is_seed(b: Dictionary) -> bool:
+	return is_item(b) and World.seed_kind(int(b["id"])) != ""
+
+
+static func is_sheath(b: Dictionary) -> bool:
+	return is_item(b) and DB.item_place(int(b["id"])).begins_with("sheath:")
+
+
+static func is_machine(b: Dictionary) -> bool:
+	return is_item(b) and DB.item_place(int(b["id"])).begins_with("machine:")
+
+
+static func name_of(b: Dictionary) -> String:
+	if is_tile(b):
+		return DB.tile_name(int(b["id"]))
+	if is_item(b):
+		return DB.item_name(int(b["id"]))
+	return "—"
+
+
+## Картинка кисти: блок — как он выглядит в мире, вещь — её иконка из рюкзака.
+static func icon_of(b: Dictionary) -> Texture2D:
+	if is_item(b):
+		return DB.item_texture(int(b["id"]))
+	if not is_tile(b):
+		return null
+	if _tex_atlas != DB.atlas_texture:   # атлас перерисован (свои блоки мира) — иконки заново
+		_tex_atlas = DB.atlas_texture
+		_tile_tex.clear()
+	var id: int = int(b["id"])
+	if not _tile_tex.has(id):
+		_tile_tex[id] = ImageTexture.create_from_image(DB.block_icon(id))
+	return _tile_tex[id]
+
+
+## Свои блоки мира (docs/world-packs.md), которые описал файл мира.
+static func custom_tiles() -> Array[int]:
+	var out: Array[int] = []
+	for k in DB.CUSTOM_SLOTS:
+		if not DB.item_legacy(IDs.I.CUSTOM_0 + k):
+			out.append(IDs.T.CUSTOM_0 + k)
+	return out
+
+
+## Вкладки палитры: [{id, name, about, icon}] — пустые разделы построек не показываем.
+static func tabs() -> Array:
+	var out: Array = [
+		{"id": TAB_GROUND, "name": "Земля", "about": "Порода, снег, вода и лава — из чего сделан мир",
+			"icon": tile(IDs.T.GRASS)},
+		{"id": TAB_ORE, "name": "Руда", "about": "Ресурсы: уголь, медь, железо, кристалл, сера, хлам",
+			"icon": tile(IDs.T.COAL_ORE)},
+		{"id": TAB_BLOCKS, "name": "Блоки", "about": "Из чего строят: стекло, панели, двери, фонари",
+			"icon": tile(IDs.T.GLASS)},
+	]
+	for c in range(CraftCats.BASE, CraftCats.COUNT):
+		var id: String = "%s%d" % [TAB_CAT, c]
+		if brushes(id).is_empty():
+			continue
+		out.append({"id": id, "name": CraftCats.name_of(c), "about": CraftCats.about_of(c),
+				"icon": item(CraftCats.icon_of(c))})
+	out.append({"id": TAB_PLANTS, "name": "Растения", "about": "Семечки: посадил — и дерево уже выросло",
+			"icon": item(IDs.I.SEED_APPLE)})
+	return out
+
+
+## Кисти вкладки по порядку.
+static func brushes(tab: String) -> Array:
+	var out: Array = []
+	match tab:
+		TAB_GROUND:
+			for t in GROUND:
+				out.append(tile(t))
+		TAB_ORE:
+			for t in ORES:
+				out.append(tile(t))
+		TAB_BLOCKS:
+			for t in BLOCKS:
+				out.append(tile(t))
+			for t in custom_tiles():
+				out.append(tile(t))
+			for row in Creative.catalog():
+				if DB.item_place(int(row["out"])).begins_with("sheath:"):
+					out.append(item(int(row["out"])))
+		TAB_PLANTS:
+			for row in Creative.catalog():
+				if World.seed_kind(int(row["out"])) != "":
+					out.append(item(int(row["out"])))
+		_:
+			if not tab.begins_with(TAB_CAT):
+				return out
+			var cat: int = int(tab.substr(TAB_CAT.length()))
+			for row in Creative.catalog():
+				var id: int = int(row["out"])
+				var place: String = DB.item_place(id)
+				if (place.begins_with("machine:") or place.begins_with("gondola:")) and CraftCats.of(id) == cat:
+					out.append(item(id))
+	return out
+
+
+## Все кисти палитры подряд (проверки: каждая рисуется).
+static func all() -> Array:
+	var out: Array = []
+	for t in tabs():
+		out.append_array(brushes(String(t["id"])))
+	return out
+
+
+## Вкладка, где лежит кисть ("" — её в палитре нет).
+static func tab_of(b: Dictionary) -> String:
+	for t in tabs():
+		for x in brushes(String(t["id"])):
+			if same(x, b):
+				return String(t["id"])
+	return ""

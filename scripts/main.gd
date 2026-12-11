@@ -191,6 +191,12 @@ func _start() -> void:
 	Game.state_changed.connect(_on_state_changed)
 	_setup_respawn()
 	add_child(TouchControls.new())   # сенсорное управление (#81): сенсорный экран или --touch
+	# Редактор карты мастерской (ADR-011, этап М5): после сенсорных кнопок — его _input раньше.
+	if not Net.is_client() and mission_id == "":
+		map_editor = MapEditor.new()
+		add_child(map_editor)
+		# Сценарии и автотест открывают редактор сами: мастерская в них — прежняя, с котиком.
+		map_editor.wanted = scenarios.is_empty() and not _args.has("--test") and not _net.has("scenario")
 
 	give_starter_kit(player)
 
@@ -229,12 +235,16 @@ func _start() -> void:
 
 	_net_start()   # СЕТЬ (ADR-002): --mp-host, сетевые сценарии --mp-scenario
 	_menu_load()   # МЕНЮ «Загрузить» (#132): одиночная игра из сохранения
+	_editor_start()   # МАСТЕРСКАЯ (ADR-011, этап М5): редактор карты
 	if Game.first_flight() and Net.is_authority():
 		Game.mission.resume_checkpoint()
 
 
 func _intro_notify() -> void:
 	if Game.creative:
+		# Мастерская открывается редактором карты — он скажет о себе сам (MapEditor._enter).
+		if map_editor != null and map_editor.wanted:
+			return
 		# Мастерская: что тут можно, а не история Мурры.
 		for line in Creative.intro(UI.touch_on):
 			Game.notify(line, Color(0.75, 1.0, 0.85))
@@ -1011,6 +1021,34 @@ func _menu_load() -> void:
 	else:
 		print("МЕНЮ: сохранение «%s» не загружено: %s" % [slot, Save.last_error])
 		Game.notify("Загрузить нельзя: %s." % Save.last_error, Color(1.0, 0.6, 0.4))
+
+
+# ------------------------------------------------- РЕДАКТОР КАРТЫ (ADR-011, этап М5)
+## Мастерская открывается редактором карты (MapEditor): котика на карте нет, камера
+## свободная, блоки — из палитры. Узел есть в любой одиночной игре и спит, пока игра не
+## мастерская: загрузили мастерскую (F9, «Вернуться в редактор») — он просыпается сам.
+## В сети и в главе редактора нет. Сценарии и автотест открывают его сами (wanted):
+## мастерская в них остаётся прежней, с котиком, — так её и проверяют этапы М1–М4.
+var map_editor: MapEditor = null
+
+
+func _editor_start() -> void:
+	if map_editor == null or Net.is_online() or Game.in_mission() or _net.has("scenario"):
+		return
+	# «Играть» у слота мастерской в меню: её карта — и сразу обычная игра на ней.
+	if not bool(Net.session.get("play", false)):
+		return
+	Net.session.erase("play")
+	if not Game.creative:
+		return
+	player.global_position = map_editor.stand_near(World.spawn_point)
+	player.vel = Vector2.ZERO
+	if Creative.play_map(player, self) == "":
+		Game.notify("Играть не вышло: %s. Открыт редактор." % Save.last_error, Color(1.0, 0.6, 0.4))
+		return
+	UI.hud.clear_notes()
+	for line in Creative.play_intro(UI.touch_on):
+		Game.notify(line, Color(0.75, 1.0, 0.85))
 
 
 # ------------------------------------------------- ПАУЗА: ВЫХОД В МЕНЮ (#119)

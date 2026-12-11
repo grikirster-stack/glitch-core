@@ -88,6 +88,13 @@ var creative: bool = false:
 ## Кнопка времени мастерской (этап М2): Creative.CLOCK_RUN — часы идут сами; утро, день и
 ## ночь — часы стоят на этом времени суток: лучи и свет проверяют в темноте, а она не уходит.
 var clock_mode: int = Creative.CLOCK_RUN
+## Редактор карты (ADR-011, этап М5): мастерская без котика — свободная камера, палитра и
+## кисти (MapEditor). Котик спрятан и висит над миром, как «сервер» выделенного сервера.
+## Флаг в сохранение не идёт: мастерская из меню сама открывается редактором.
+var editing: bool = false
+## Что редактор помнит о себе в сохранении: где стояла камера, масштаб, быстрый ряд кистей
+## ({} — редактор эту мастерскую ещё не открывал). Ключи — MapEditor.state().
+var editor_state: Dictionary = {}
 
 
 ## Следующее положение кнопки времени: идёт само → утро → день → ночь → идёт само.
@@ -125,6 +132,8 @@ func _ready() -> void:
 func reset_run() -> void:
 	state = State.PLAYING
 	creative = false                # мастерскую включает main.gd (меню) или файл сохранения
+	editing = false
+	editor_state = {}
 	time_of_day = Balance.START_TIME
 	day_number = 1
 	tasks_done = 0
@@ -2403,6 +2412,13 @@ func save_state() -> Dictionary:
 	d["workshop_help"] = not help_hidden
 	d["creative"] = creative        # мастерская (ADR-011); старый файл — обычная игра
 	d["clock_mode"] = clock_mode    # кнопка времени мастерской: часы стоят и после загрузки
+	if creative:
+		# Редактор карты открыт — его вид берём сейчас; закрыт («пройтись котиком») — каким был.
+		var ed: Node = get_tree().get_first_node_in_group("map_editor") if editing else null
+		if ed != null:
+			editor_state = ed.call("state")
+		if not editor_state.is_empty():
+			d["editor"] = editor_state.duplicate(true)   # камера, масштаб, быстрый ряд кистей
 	d["world_schemes"] = world_schemes.duplicate(true)
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
@@ -2421,6 +2437,8 @@ func load_state(d: Dictionary) -> void:
 	# Часы мастерской: положение кнопки — из файла; время суток уже прочитано выше.
 	clock_mode = clampi(int(d.get("clock_mode", Creative.CLOCK_RUN)), 0, Creative.CLOCK_TIMES.size() - 1) \
 			if creative else Creative.CLOCK_RUN
+	var ed = d.get("editor", {})
+	editor_state = (ed as Dictionary).duplicate(true) if creative and ed is Dictionary else {}
 	if not d.has("relay_have"):
 		relay_have = {}
 	relay_have = relay_have.duplicate()

@@ -231,6 +231,9 @@ func _physics_process(delta: float) -> void:
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
 		return
+	if editing:   # редактор карты: котика на карте нет (ADR-011, этап М5)
+		_edit_tick()
+		return
 	var dt: float = delta
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
@@ -522,6 +525,128 @@ var flying: bool = false
 ## Сколько ещё ждём второе нажатие прыжка, с.
 var _fly_tap: float = 0.0
 var _fly_told: bool = false
+
+# --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
+## В редакторе котика на карте нет: он невидим, не падает, клавиш и мыши не слышит и висит
+## над миром (GHOST_Y) — как «сервер» выделенного сервера. Мир его не замечает: плитка не
+## нажата, датчик молчит, житель не здоровается. Камеру, палитру и кисти ведёт MapEditor;
+## котик только ставит и настраивает за него (edit_place, edit_use): правила постройки,
+## поворота и «использовать» остаются одни на игру и на редактор.
+var editing: bool = false
+## Где стоял котик, когда открыли редактор: туда он вернётся и это место идёт в сохранение.
+var _edit_home: Vector2 = Vector2.ZERO
+
+
+## Войти в редактор карты или выйти из него. at — куда встать на выходе (INF — где стоял).
+func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
+	if on == editing:
+		return
+	if on:
+		set_flying(false)
+		if gliding:
+			_close_wings()
+		if sleeping:
+			wake_up(false)
+		if house != null:
+			_leave_house()
+		if riding >= 0:
+			_ride_exit(false)
+		use_end()
+		_drop_world_aim()
+		_edit_home = global_position
+	editing = on
+	visible = not on
+	vel = Vector2.ZERO
+	_fall_from = INF   # вход и выход из редактора — не падение
+	task_progress = 0.0
+	if on:
+		global_position = Vector2(global_position.x, GHOST_Y)
+		return
+	inv.hand = null
+	global_position = at if at.is_finite() else _edit_home
+	on_ground = false
+	if camera != null:
+		camera.make_current()
+		camera.reset_smoothing()
+
+
+## Такт котика в редакторе: ничего не делает и ни в чём не нуждается.
+func _edit_tick() -> void:
+	vel = Vector2.ZERO
+	hp = max_hp()
+	fatigue = 0.0
+	air = MAX_AIR
+	noise = 0.0
+	mining_progress = 0.0
+	task_progress = 0.0
+	on_ground = false
+	climbing = false
+	in_hole = false
+	dig_cell = Vector2i(-1, -1)
+	mining_cell = Vector2i(-1, -1)
+	if not _ui_blocking():
+		building_cell = Vector2i(-1, -1)
+
+
+## Редактор: поставить вещь item в клетку cell — так же, как правая кнопка мыши у героя с
+## этой вещью в лапе: постройка встаёт, семечко сажается, гондола вешается у опоры,
+## поворотная постройка под курсором поворачивается. item = NONE — пустая лапа: только
+## повернуть. fresh — новое нажатие (удержание постройку не ставит и не крутит). На время
+## вызова котик встаёт к клетке: «далеко» у вещей считается от него.
+func edit_place(cell: Vector2i, item: int, fresh: bool = true) -> void:
+	if not editing:
+		return
+	var back: Vector2 = global_position
+	global_position = World.cell_to_world(cell)
+	inv.hand = ItemStack.new(item, 1) if item != IDs.I.NONE else ItemStack.new()
+	# Трос к новой опоре канатки — из воздуха, как и всё в мастерской.
+	if item == IDs.I.PYLON and inv.count_of(IDs.I.CABLE) <= 0:
+		inv.add(IDs.I.CABLE, 1)
+	_do_place(cell, fresh)
+	inv.hand = null
+	global_position = back
+
+
+## Редактор: «настроить» то, что стоит в клетке, — то, что в игре делает E у героя рядом с
+## пустой лапой: окно сундука, нейрона, пульта и склада, рычаг, режим заслонки, цвет стекла,
+## рубильник горелки, дверь. true — у клетки нашлось действие. Пока открыто окно, котик
+## стоит у постройки (окна закрываются, когда герой отошёл); потом редактор его уводит.
+func edit_use(cell: Vector2i) -> bool:
+	if not editing or _ui_blocking():
+		return false
+	var tid: int = World.get_tile_v(cell)
+	if tid == IDs.T.DOOR or tid == IDs.T.DOOR_OPEN:
+		_toggle_door(cell)
+		return true
+	var m = World.machines.get(cell)
+	if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
+		return false
+	global_position = (m as Node2D).global_position
+	building_cell = cell
+	inv.hand = ItemStack.new()
+	var tg: Dictionary = _target_at(cell, global_position, false)
+	var done: bool = true
+	match String(tg.get("kind", "")):
+		ET_CHEST:
+			inv.hand = null
+			_open_chest(m)
+		ET_STORAGE:
+			inv.hand = null
+			UI.open_storage()
+		ET_NEURON:
+			inv.hand = null
+			UI.open_neuron(m)
+		ET_CONSOLE:
+			inv.hand = null
+			UI.open_clockwork(m)
+		ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_PHAROS, ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL:
+			m.interact(self)
+		_:
+			done = false
+	inv.hand = null
+	if done:
+		_sfx_self("pickup", -12.0, 1.2)
+	return done
 
 
 ## Ввод полёта: ловит двойное нажатие. true — этот кадр герой летит.
@@ -2135,6 +2260,8 @@ func _aim_cell(at: Vector2) -> Vector2i:
 ## Состояние клавиши. Если сценарий подменил ввод — читаем его,
 ## иначе — обычный Input. Читается каждый кадр, ничего не кэшируется.
 func _key(code: int) -> bool:
+	if editing:
+		return false   # редактор карты: клавиши — его, котик их не слышит
 	if code == KEY_E:
 		# ПКМ или тап по вещи с действием — это E (_use_step).
 		if _use_e > 0 or _use_hold:
@@ -2904,13 +3031,14 @@ const DENY_HERO: String = "Пересекается с героем"
 func place_denial(cell: Vector2i) -> String:
 	if not World.in_bounds(cell.x, cell.y):
 		return DENY_FAR
-	if World.cell_to_world(cell).distance_to(global_position) > REACH:
+	# Редактор карты ставит в любую клетку: лапа у него не кончается, и котика на карте нет.
+	if not editing and World.cell_to_world(cell).distance_to(global_position) > REACH:
 		return DENY_FAR
 	var tid: int = World.get_tile_v(cell)
 	# Открытая дверь — проход, но клетка уже занята створкой: вторую не ставим.
 	if tid == IDs.T.DOOR_OPEN or (tid != IDs.T.AIR and not DB.is_liquid(tid)) or World.machines.has(cell):
 		return DENY_BUSY
-	if _cell_hits_hero(cell):
+	if not editing and _cell_hits_hero(cell):
 		return DENY_HERO
 	return ""
 
@@ -3089,7 +3217,7 @@ func _hang_gondola(cell: Vector2i) -> void:
 	if why != "":
 		_notify(why, Color(1.0, 0.75, 0.55))
 		return
-	inv.remove_at(inv.selected, 1)
+	_spend_hand()
 	_sfx_here("place_machine", -8.0, 1.2)
 	# У линии уже стоит ящик заказа — гондола будет возить в него груз: говорим об этом сразу.
 	if World.cableway.line_has_orders(best):
@@ -5386,7 +5514,8 @@ func save_state() -> Dictionary:
 	for s in inv.slots:
 		slots_out.append([s.id, s.count])
 	return {
-		"pos": global_position, "vel": vel, "on_ground": on_ground, "facing": facing,
+		# В редакторе карты котик висит над миром: в файл идёт место, где он стоял.
+		"pos": _edit_home if editing else global_position, "vel": vel, "on_ground": on_ground, "facing": facing,
 		"hp": hp, "inv": slots_out, "selected": inv.selected,
 		"seen": inv.seen_items.keys(),
 		"invuln": invuln, "emp_cd": emp_cd, "slash_cd": slash_cd, "noise": noise,
@@ -5407,6 +5536,9 @@ func _rent_saved() -> Array:
 
 func load_state(d: Dictionary) -> void:
 	global_position = d.get("pos", global_position)
+	if editing:   # загрузка в редакторе карты: это место котика, сам он остаётся над миром
+		_edit_home = global_position
+		global_position = Vector2(global_position.x, GHOST_Y)
 	vel = d.get("vel", Vector2.ZERO)
 	on_ground = bool(d.get("on_ground", false))
 	_fall_from = INF   # загрузка — не падение
@@ -5531,7 +5663,7 @@ func _net_takes_damage() -> bool:
 ## Может ли герой быть целью фантома (MP-F): живой, на связи.
 ## «Сервер» выделенного сервера — никогда.
 func net_targetable() -> bool:
-	return not server_ghost and not dead and net_linked
+	return not server_ghost and not dead and net_linked and not editing
 
 
 ## Выделенный сервер (--server, docs/server.md): свой герой хоста — «сервер»: не играет,

@@ -449,6 +449,13 @@ func press(id: String) -> void:
 			if p == null or not is_instance_valid(p):
 				return
 			var s: Dictionary = cur["s"]
+			# Редактор карты (ADR-011, этап М5): котика нет — схема идёт к курсору, клик ставит
+			# её целиком в это место, и можно ставить ещё.
+			if Game.editing and MapEditor.instance != null and is_instance_valid(MapEditor.instance):
+				close()
+				MapEditor.instance.arm_stamp(s)
+				last_note = "Схема «%s» — у курсора: клик ставит её целиком." % String(s["title"])
+				return
 			var ghost: GhostPlan = GhostPlan.start(s, GhostPlan.anchor_for(p, s))
 			close()
 			if Game.creative:
@@ -510,9 +517,14 @@ func capture() -> void:
 	if p == null or not is_instance_valid(p):
 		return
 	var nick: String = String(p.nick) if String(p.nick) != "" else "котик"
-	var s: Dictionary = GhostPlan.capture(World.world_to_cell(p.global_position), nick)
+	# В редакторе карты котика нет: «рядом» — вокруг клетки, где был курсор.
+	var editing: bool = Game.editing and MapEditor.instance != null and is_instance_valid(MapEditor.instance) \
+			and MapEditor.instance.focus != MapEditor.NO_CELL
+	var center: Vector2i = MapEditor.instance.focus if editing else World.world_to_cell(p.global_position)
+	var s: Dictionary = GhostPlan.capture(center, nick)
 	if s.is_empty():
-		_say("Рядом нет блоков логики. Построй схему и встань рядом с ней.")
+		_say("У курсора нет блоков логики. Наведи на низ своей схемы и открой тетрадь." if editing
+				else "Рядом нет блоков логики. Построй схему и встань рядом с ней.")
 		return
 	var mine: Array = Profile.read_schemes()
 	s["title"] = "Моя схема %d" % (mine.size() + 1)
