@@ -461,8 +461,16 @@ func _run_anya() -> void:
 	# --- Жалоба: из окна чата, на реплику Бориса.
 	var boris: String = NICKS[1]
 	var boris_tag: String = c.tag_of_nick(boris)
+	# Слоты раздаются в порядке входа: кто из клиентов вошёл первым, от прогона не зависит только по нику.
+	var boris_slot: int = -1
+	var boris_uid: int = -1
+	for id in Net.peers:
+		if String(Net.peers[id].get("nick", "")) == boris:
+			boris_slot = int(Net.peers[id].get("slot", -1))
+			boris_uid = int(Net.peers[id].get("uid", -1))
 	ok("c0: метка Бориса пришла в списке игроков, его uid — нет", PlayerTag.valid(boris_tag)
-			and int(Net.peers[NetTeam._peer_of_slot(2)].get("uid", 0)) == 0 and not c.is_muted(boris), boris_tag)
+			and boris_slot > 0 and boris_uid == 0 and NetChat.tag_of_slot(boris_slot) == boris_tag and not c.is_muted(boris),
+			"%s, слот %d, uid %d" % [boris_tag, boris_slot, boris_uid])
 	await barrier("report")
 	ok("c0: реплика Бориса пришла", await wait_until(func() -> bool: return _said(boris, REPORT_TEXT) == 1, WAIT), str(c.history))
 	await barrier("report_said")
@@ -491,10 +499,10 @@ func _run_anya() -> void:
 			and _said(boris, "Мяу!") == 0, str(c.stats))
 	# Вторая жалоба на него же, жалоба на себя и на пустое место.
 	await barrier("report_again")
-	c.report({"slot": 2, "nick": boris, "n": 0, "tag": boris_tag, "own": false}, ChatRules.Report.OTHER)
+	c.report({"slot": boris_slot, "nick": boris, "n": 0, "tag": boris_tag, "own": false}, ChatRules.Report.OTHER)
 	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_report(int(Net.session.get("slot", 1)), ChatRules.Report.RUDE))
 	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_report(9, ChatRules.Report.RUDE))
-	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_report(2, 77))
+	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_report(boris_slot, 77))
 	await barrier("report_end")
 	# Вернуть Бориса: в окне чата он стоит в строке «Не слушаешь».
 	UI.toggle_chat()
