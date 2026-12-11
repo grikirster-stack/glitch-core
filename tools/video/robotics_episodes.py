@@ -3889,3 +3889,357 @@ class R03:
 
 
 EP.EPISODES["r03"] = R03
+
+
+# ------------------------------------------------------------------ R14. ДО УПОРА
+class R14:
+    """Как управлять проще всего. Всё в кадре — настоящая механика: канатка (docs/ski.md) — опоры, канат,
+    гондола — и её автоматика: луч огонька через рычаг в опору, и гондола сама ходит от конца линии до конца,
+    стоит и едет обратно. Клетки она не считает: едет до последней опоры. Кир ставит третью опору — канат
+    от второй натягивается сам, — и гондола ходит до неё, а у средней опоры делает остановку. Потом Кир
+    садится в гондолу и едет к Тиму. Опоры А и Б и гондолу Тим ставит сам, как игрок, до начала ролика; рычаг
+    включает клавишей E. Огонёк, рычаг и помост Тима ставит режиссёр, он же кладёт Киру в рюкзак опору и трос.
+    Рисунок съёмки — табло «остановки» и подписи: где стоит гондола, табло берёт из игры. О заводских
+    роботах — рассказ."""
+
+    SERIES = "robotics"
+    TITLE = ("Как управлять проще всего?", "Мур-Глитч · робототехника с котиками")
+    TITLE_BIG = ("КАК УПРАВЛЯТЬ", "ПРОЩЕ ВСЕГО?")
+    EMB, LEVER = 352, 353                        # огонёк и рычаг: луч идёт вправо, в опору А
+    A, B, C = 354, 358, 362                      # опоры канатки; третью Кир ставит в кадре
+    KIR_X = 360                                  # Кир ждёт между второй опорой и местом третьей
+    CENTER = 357.5                               # середина площадки — для вертикального кадра
+    WIDE_X = 357.5                               # середина широкого кадра
+    CAM_Y = 38.0
+    NOTE = (358.0, 37.4)                         # заметки под рассказом — над канатом, под табло
+    NAMES = ["А", "Б", "В"]
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, как управлять гондолой? Тут ни кнопок, ни ленты!"),
+        "t01": ("t", "А ей и не надо. Один рычаг: включил — и она ходит сама."),
+        "n01": ("n", "Гондола не считает клетки. Она едет до упора — до последней опоры. Постояла — и назад, "
+                     "до другого упора."),
+        "k02": ("k", "А до меня она не доезжает!"),
+        "t02": ("t", "Поставь у себя ещё одну опору. Это и будет новый упор."),
+        "n02": ("n", "Программу никто не менял: её и нет. Поставили новый упор — и путь стал длиннее. А у средней "
+                     "опоры гондола теперь делает остановку."),
+        "k03": ("k", "Доехала! Теперь прокачусь к тебе."),
+        "n03": ("n", "Так работают самые простые роботы на заводах. Их руки ходят от упора до упора: туда "
+                     "и обратно. Быстро, надёжно — и считать ничего не надо."),
+        "n04": ("n", "Проверь себя. Сможет ли гондола остановиться между опорами?"),
+        "k04": ("k", "Нет! Только там, где стоит упор."),
+        "n05": ("n", "Запомни. Самое простое управление — от упора до упора. Зато остановиться можно только там, "
+                     "где упор поставили заранее."),
+    }
+    BEATS = {      # реплики котиков идут по частям; под рассказом — заметки: (слова или секунда, текст, кто или точка)
+        "k01": ["Тут ни кнопок"],
+        "t01": ["Один рычаг", "и она ходит"],
+        "n01": [(0.3, "клетки не считает", NOTE), ("Она едет", "едет до упора", NOTE),
+                ("Постояла", "постояла — и назад", NOTE)],
+        "t02": ["Это и будет"],
+        "n02": [(0.3, "программы нет", NOTE), ("Поставили", "новый упор — путь длиннее", NOTE),
+                ("А у средней", "у средней опоры — остановка", NOTE)],
+        "k03": ["Теперь"],
+        "n03": [(0.4, "самые простые роботы", NOTE), ("Их руки", "от упора до упора", NOTE),
+                ("Быстро", "быстро и надёжно", NOTE), ("считать", "считать не надо", NOTE)],
+        "n04": [(0.9, "между опорами?", NOTE)],
+    }
+    CUT = [("старт", 0, "конец", 0, {"hold": 2.5, "fade_out": 1.5})]
+    CHAPTERS = [("старт", "Один рычаг"), ("пуск", "От упора до упора"), ("опора", "Новый упор"),
+                ("поехал", "К Тиму"), ("проверь", "Проверь себя"), ("вывод", "Что запомнить")]
+    # Крючок — Кир едет в гондоле от третьей опоры к первой: стоянка у средней и снова в путь.
+    # Голосов и облачков в этом куске записи нет: Кир говорит до него, рассказ начинается после.
+    HOOK = ("поехал", 0, 135)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n05", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("Самое простое", "spin", "ОТ УПОРА ДО УПОРА", "", 0, (255, 255, 255)),
+            ("Зато остановиться", "badge:!", "СТОП — ТОЛЬКО ТАМ, ГДЕ УПОР", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["ЕДЕТ САМА —", "ДО УПОРА!"],
+        "hook_say": "Гондола едет сама — и встаёт у последней опоры!",
+        "hook_crop": (640, 452, 1.35),           # табло «остановки» — выше кадра крючка: там его заголовок
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "ДО УПОРА",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, как управлять проще всего. Ставь лайк и подписывайся на канал Кирборг — "
+                     + OUTRO_NEXT,
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ЕДЕТ САМА —", "ДО УПОРА!"], "b": ["НОВЫЙ УПОР —", "НОВЫЙ ПУТЬ!"],
+                   "sticker": "ДО УПОРА", "sticker_a": (0.5, 0.945), "sticker_b": (0.5, 0.945),
+                   "sticker_shorts": (0.5, 0.91)},
+        # Превью: A — Кир в гондоле, она стоит у средней опоры; первая и третья опоры — за рисунками котиков,
+        # Тим на помосте — левее кадра. B — Кир поставил третью опору: канат к ней уже натянут.
+        "thumb_a_at": ("поехал", 1.5), "thumb_a_crop": (771, 488, 1.7),
+        "thumb_b_at": ("опора", 1.2), "thumb_b_crop": (903, 488, 1.7),
+        "yt_title": "Как управлять проще всего? Гондола едет до упора | Мур-Глитч",
+        "yt_alt": ["Ни кнопок, ни программы: как управляют самыми простыми роботами",
+                   "От упора до упора: гондола, которая не умеет считать"],
+        "yt_about": [
+            "У гондолы нет ни кнопок, ни ленты с командами — только рычаг. Тим включает его, и гондола сама "
+            "ходит по канату: до последней опоры и обратно. Кир ставит ещё одну опору — и гондола доезжает "
+            "уже до неё. Тим и Кир в игре «Мур-Глитч» разбираются, какое управление самое простое.",
+            "Так устроены самые простые заводские роботы. Их руки ходят от упора до упора: считать ничего "
+            "не надо, а чтобы поменять путь, переставляют упор. Это быстро и надёжно, но остановиться такой "
+            "робот может только там, где упор поставили заранее.",
+            "Канатка в ролике настоящая — так она работает в игре: луч через рычаг в опору, и гондола ходит "
+            "сама, от конца линии до конца. Две опоры и гондолу Тим поставил сам до начала ролика, третью "
+            "опору Кир ставит в кадре — канат к ней натягивается сам. Огонёк, рычаг и помост для съёмки "
+            "поставил монтаж, табло с остановками и подписи нарисованы: где стоит гондола, табло берёт "
+            "из игры. Про заводских роботов мы только рассказали.",
+        ],
+        "yt_remember": ["самое простое управление — от упора до упора;",
+                        "считать ничего не надо: робот едет, пока не упрётся;",
+                        "чтобы поменять путь, переставляют упор;",
+                        "остановиться можно только там, где упор поставили заранее."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "робототехника для детей", "управление роботом",
+                    "канатная дорога", "гондола", "как работает робот", "заводские роботы", "научпоп для детей",
+                    "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #робототехника #роботы",
+        "yt_home": "Попробуй дома: поставь два стула — это упоры. С закрытыми глазами иди от одного, пока "
+                   "не коснёшься другого, и назад. А теперь попроси переставить стул: считать шаги тебе не нужно!",
+        "yt_shorts": "Едет сама — до упора! Как управлять проще всего?",
+        "yt_playlist": PLAYLIST,
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        EMB, LEVER, A, B, C = cls.EMB, cls.LEVER, cls.A, cls.B, cls.C
+        deck = G - 2                                 # ряд, где Тим стоит на помосте
+        middle = cls.CENTER if portrait else cls.WIDE_X
+        results = {}
+        seen = {"stops": [], "at": None, "shown": None, "names": 2}
+
+        def clock(ack):
+            return float((((ack.get("status") or {}).get("game") or {}).get("time")) or 0.0)
+
+        def read():
+            """Канатка из игры: гондола (где стоит или куда едет), связи опор и часы игры."""
+            ack = tim.act([{"wait": 0.1}])
+            cable = (ack.get("status") or {}).get("cable") or {}
+            cabin = (cable.get("cabins") or [{}])[0]
+            return cabin, cable, clock(ack)
+
+        def stop_of(cabin):
+            """У какой опоры стоит гондола (столбец) — или None, если она в пути."""
+            if not cabin or int(cabin.get("st", 1)) != 0:
+                return None
+            f = float(cabin.get("f", 0.5))
+            if f <= 0.001:
+                return int(cabin["a"][0])
+            if f >= 0.999:
+                return int(cabin["b"][0])
+            return None
+
+        def tags():
+            rows = [(A + 0.5, 42.6, "опора А"), (B + 0.5, 42.6, "опора Б"), (LEVER - 0.3, 42.6, "рычаг")]
+            if seen["names"] == 3:
+                # В узком кадре третья опора стоит у самого края: подпись сдвинута влево, чтобы край её не резал.
+                rows.append((C + (0.1 if portrait else 0.5), 42.6, "опора В"))
+            return {"tags": [{"at": [x, y], "text": text, "color": C_NOTE} for x, y, text in rows]}
+
+        def stops_board(fresh=False):
+            """Табло «остановки»: опоры линии; в рамке — та, у которой гондола стоит. Из игры."""
+            names = cls.NAMES[:seen["names"]]
+            mark = []
+            if seen["at"] in (A, B, C):
+                mark = [[0, (A, B, C).index(seen["at"])]]
+            entry = {"id": "stops", "cells": [names], "mark": mark}
+            if fresh:
+                width = 30
+                left = middle - 3 * width / 32.0
+                entry.update({"at": [left, 33.6 if portrait else 34.2], "cell": [width, 12], "title": "ОСТАНОВКИ",
+                              "grow": 0.4})
+            return {"board": [entry]}
+
+        def poll():
+            """Опрос канатки: где встала гондола — в журнал остановок и на табло."""
+            cabin, cable, now = read()
+            at = stop_of(cabin)
+            if at != seen["at"]:
+                seen["at"] = at
+                if at is not None:
+                    seen["stops"].append(at)
+            key = (seen["at"], seen["names"])
+            if key != seen["shown"]:
+                seen["shown"] = key
+                tim.act([{"setup": stops_board(), "dur": 0}])
+            return cabin, cable, now
+
+        def play(steps, done, limit, start=None):
+            """Сцена по событиям игры (как в R21): шаги — [(готово ли: f(гондола, секунд), действие)], действие
+            возвращает, сколько секунд оно занимает."""
+            queue = list(steps)
+            cabin, _cable, began = poll()
+            start = began if start is None else start
+            busy, elapsed = 0.0, 0.0
+            while elapsed < limit:
+                cabin, _cable, now = poll()
+                elapsed = now - start
+                if queue and elapsed >= busy and queue[0][0](cabin, elapsed):
+                    busy = elapsed + float(queue.pop(0)[1]() or 0.0)
+                if not queue and elapsed >= busy and done(cabin, elapsed):
+                    return cabin
+            S.note("сцена не дождалась события за", limit, "с; шагов осталось", len(queue))
+            for _ready, action in queue:
+                action()
+            return cabin
+
+        def line(key, gap=0.3):
+            def go():
+                S.say(tim, key, pause=0.0, block=False)
+                return S.dur[key] + gap
+            return go
+
+        def marked(label):
+            def go():
+                S.mark(tim, label, tim.act([{"wait": 0.05}]))
+                return 0.0
+            return go
+
+        def always(_cabin, _elapsed):
+            return True
+
+        def look(dx, smooth):
+            """Камера едет на dx клеток вбок от середины площадки. В узком кадре стенд занимает всю ширину —
+            там камера вместо этого поднимается на 0,8 клетки."""
+            if portrait:
+                return pan_setup(tim, (middle, cls.CAM_Y - (0.8 if dx else 0.0)), smooth)
+            return pan_setup(tim, (middle + dx, cls.CAM_Y), smooth)
+
+        EP.prepare(tim, kir)
+        if not portrait:
+            tim.act([{"setup": {"say_style": {"clamp": [0.01, 0.99]}}, "dur": 0}])
+        INF.hide_vine(S, tim)
+        # До начала ролика Тим сам ставит две опоры и вешает гондолу — как игрок: трос у него в рюкзаке,
+        # и канат между опорами натягивается сам. Огонёк, рычаг и помост ставит режиссёр.
+        tim.act([{"setup": {"hide": {"plants": [EMB - 6, C + 6]}}, "dur": 0},
+                 {"setup": {"teleport": [[TIM] + PD.stand(A + 2), [KIR] + PD.stand(cls.KIR_X)],
+                            "give": [[TIM, I["PYLON"], 2], [TIM, I["CABLE"], 1], [TIM, I["GONDOLA"], 1],
+                                     [KIR, I["PYLON"], 1], [KIR, I["CABLE"], 1]]}}, {"wait": 0.4}])
+        for cell, item, what in (((A, G), I["PYLON"], "опору А"), ((B, G), I["PYLON"], "опору Б"),
+                                 ((A, G), I["GONDOLA"], "гондолу")):
+            if not EP.place(S, tim, cell, item):
+                S.note("режиссёр: Тим не поставил", what)
+        tim.act([{"setup": {"set": [[x, G - 1, T["LOG"]] for x in (EMB, LEVER)],
+                            "teleport": [[TIM] + PD.stand(EMB, ground=G - 1)]}}, {"wait": 0.4}, {"face": 1},
+                 {"setup": {"build": [[EMB, G, "Ember", 0], [LEVER, G, "Lever"]]}}, {"wait": 0.3},
+                 {"setup": {"machine_set": [[EMB, G, {"coal": 8}], [LEVER, G, {"on": False}]]}}, {"wait": 0.4}])
+        kir.soft([{"face": -1}])
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        PD.cam(tim, at=(middle, cls.CAM_Y), zoom=3.0 if portrait else 4.4, smooth=0)
+        cabin, cable, _now = read()
+        seen["at"] = stop_of(cabin)
+        S.note("стенд: гондола стоит у опоры", seen["at"], "связи опор", cable.get("links"),
+               "автоматика", cabin.get("powered"))
+        tim.act([{"setup": tags(), "dur": 0}, {"setup": stops_board(fresh=True), "dur": 0}])
+        seen["shown"] = (seen["at"], seen["names"])
+        ack = tim.act([{"wait": 1.0}])
+        S.mark(tim, "старт", ack)
+
+        # 1. Ни кнопок, ни ленты: один рычаг. Тим включает его клавишей E — луч идёт в опору, гондола ходит сама.
+        S.say(tim, "k01", pause=0.2)
+        S.say(tim, "t01", pause=0.1)
+        _cabin, _cable, flip = read()
+        ack = tim.act([{"setup": {"say": {"who": TIM, "text": " ", "t": 0.03}}, "dur": 0},
+                       {"use": [LEVER, G], "key": 69}])
+        S.mark(tim, "пуск", ack)
+        lever = EP.machines(tim, [LEVER, G, LEVER, G]).get((LEVER, G), {})
+        if not lever.get("on"):
+            S.note("рычаг включил режиссёр")
+            tim.act([{"setup": {"machine_set": [[LEVER, G, {"on": True}]]}, "dur": 0}])
+        seen["stops"] = []
+        cabin = play([(lambda cab, _t: stop_of(cab) is None, line("n01")),
+                      (lambda _cab, _t: len(seen["stops"]) >= 2, line("k02")),
+                      (always, line("t02", 0.2))],
+                     lambda _cab, _t: len(seen["stops"]) >= 3, 60.0, start=flip)
+        first = list(seen["stops"])
+        results["от упора до упора"] = (len(first) >= 3 and set(first) == {A, B} and bool(cabin.get("powered"))
+                                        and all(x != y for x, y in zip(first, first[1:])))
+        S.note("автоматика — остановки гондолы по порядку, луч в опоре:", first, cabin.get("powered"),
+               "" if results["от упора до упора"] else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 2. Новый упор: Кир ставит третью опору — как игрок; трос у него в рюкзаке, канат натягивается сам.
+        ack = kir.soft([{"goto": [C - 1, G], "max": 6}, {"face": 1}])
+        placed = EP.place(S, kir, (C, G), I["PYLON"])
+        _cabin, cable, _now = read()
+        linked = any(int(row[0]) == C for row in cable.get("links") or [])
+        if not (placed and linked):
+            S.note("режиссёр: опора В не встала или канат к ней не натянулся", placed, cable.get("links"))
+        seen["names"] = 3
+        ack = tim.act([{"setup": tags(), "dur": 0}, {"wait": 0.05}])
+        S.mark(tim, "опора", ack)
+        kir.soft([{"goto": [C - 1, G], "max": 4}, {"face": -1}])
+        seen["stops"] = []
+        rode = {}
+
+        def kir_ride():
+            """Кир сам садится в гондолу у третьей опоры (клавиша E) и выходит у первой."""
+            ack = kir.soft([{"board": [C, G], "max": 40}]) or {}
+            rode["board"] = [m.get("ok") for m in ack.get("macro", []) if m.get("kind") == "board"]
+            ack = kir.soft([{"ride": [A, G], "max": 60}]) or {}
+            rode["ride"] = [m.get("ok") for m in ack.get("macro", []) if m.get("kind") == "ride"]
+            kir.soft([{"goto": [A + 1, G], "max": 4}, {"face": -1}])
+
+        worker = threading.Thread(target=kir_ride)
+
+        def aboard():
+            """Гондола встала у третьей опоры: Кир говорит и сразу садится — стоит она недолго."""
+            worker.start()
+            return line("k03", 0.0)()
+
+        cabin = play([(always, line("n02")),
+                      (lambda cab, _t: C in seen["stops"] and stop_of(cab) == C, aboard)],
+                     lambda _cab, _t: True, 70.0)
+        second = list(seen["stops"])
+        halted = any(x == B and y == C for x, y in zip(second, second[1:]))
+        results["новый упор"] = linked and C in second and halted and set(second) <= {A, B, C}
+        S.note("третья опора — канат натянут, остановки гондолы по порядку, стоянка у средней по пути:", linked,
+               second, halted, "" if results["новый упор"] else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 3. Кир садится в гондолу у третьей опоры и едет к Тиму. От отправления — крючок ролика (HOOK):
+        # голосов и облачков в записи тут нет — гондола идёт до средней опоры, стоит и идёт дальше.
+        # Пока она стоит, камера медленно едет к Тиму: кадр в крючке не стоит.
+        def leaving(cab, _elapsed):
+            """Кир сел, и гондола ушла от третьей опоры к первой."""
+            return (rode.get("board") == [1] and stop_of(cab) is None
+                    and int((cab.get("goal") or [0])[0]) == A)
+
+        def hook_mark():
+            seen["stops"] = []                       # остановки считаем от отправления с Киром
+            ack = tim.act([look(-1.0, 0.5), {"wait": 0.05}])
+            S.mark(tim, "поехал", ack)
+            return 0.0
+
+        def camera_back():
+            tim.act([look(0.0, 1.2), {"wait": 0.03}])
+            return 0.05
+
+        play([(leaving, hook_mark), (lambda cab, _t: stop_of(cab) == A, camera_back), (always, line("n03", 0.5))],
+             lambda _cab, _t: True, 90.0)
+        worker.join(40.0)
+        kir_cell = ((kir.status().get("player") or {}).get("cell") or [None])[0]
+        third = list(seen["stops"])
+        results["прокатился"] = (rode.get("board") == [1] and rode.get("ride") == [1] and third[:2] == [B, A]
+                                 and kir_cell in (A, A + 1, A + 2))
+        S.note("Кир едет — сел, вышел, первые остановки гондолы, клетка Кира:", rode, third[:2], kir_cell,
+               "" if results["прокатился"] else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 4. Проверка.
+        ack = tim.act([{"wait": 0.05}])
+        S.mark(tim, "проверь", ack)
+        play([(always, line("n04", 0.8)), (always, line("k04", 0.5)), (always, marked("вывод")),
+              (always, line("n05", 1.2))], lambda _cab, _t: True, 60.0)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+        S.note("ИТОГ ОПЫТА: гондола сама ходила от опоры А до опоры Б; Кир поставил опору В — и она стала ходить "
+               "до неё, с остановкой у средней; Кир доехал в ней до Тима", len(results) == 3 and all(results.values()),
+               results)
+
+
+EP.EPISODES["r14"] = R14
