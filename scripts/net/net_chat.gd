@@ -23,6 +23,9 @@ extends Node
 ## Журнал. Хост печатает в консоль каждое прошедшее сообщение так, как его увидели
 ## игроки (после фильтра), и отметку, сколько мест заменено: взрослый, который держит
 ## сервер, может прочесть, о чём говорили. Исходный текст и uid не пишутся.
+##
+## Модератор. У выделенного сервера в созвездии те же сообщения ложатся в окно разговора
+## (ChatWatch): его читает служба, которая понимает смысл, а не слова (ADR-014, слой 9).
 
 const C_CHAT: Color = Color(0.82, 0.93, 1.0)
 const C_OWN: Color = Color(0.75, 1.0, 0.82)
@@ -243,6 +246,8 @@ func _host_say(peer: int, text_kind: bool, phrase: int, text: String) -> void:
 		stats["filtered"] = int(stats["filtered"]) + 1
 		mark = "  [фильтр: %d%s]" % [int(r["hits"]), ", личное" if bool(r["personal"]) else ""]
 	print("ЧАТ: %s: %s%s" % [nick, String(r["text"]), mark])
+	# То же — в окно разговора для модератора (ChatWatch): после фильтра и без ника.
+	ChatWatch.heard(int(Net.peers[peer].get("uid", 0)), peer, text_kind, String(r["text"]))
 	_show(slot, text_kind, phrase, String(r["text"]))
 	if not text_kind:
 		# Готовую фразу слышит и сосед по миру (KeeperPost): на «Привет!» он ответит, как
