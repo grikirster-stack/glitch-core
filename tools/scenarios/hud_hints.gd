@@ -7,6 +7,10 @@ extends ScenarioBase
 ## Герой идёт вправо мимо обеих построек и обратно; каждый кадр сверяем
 ## подсказку HUD с ожидаемой по расстоянию. Допуск — 2 кадра (HUD и сценарий
 ## обновляются в разном порядке внутри кадра). ТЭЦ снята (#170).
+##
+## Клавиша над рамкой (#838): курсор на своей постройке дальше, чем достаёт E, но ближе, чем
+## [X], — подсказка «[X] — забрать» и клавиша «X», а не «E»: E тут открыла бы рюкзак. Подошёл —
+## снова «E». На телефоне клавиши X нет: рамка без клавиши, тап по ней — не E.
 
 const DIST: float = 40.0
 const HINT_CHEST: String = HUD.HINT_CHEST
@@ -74,7 +78,44 @@ func run() -> void:
 			"верно %d кадров, неверно %d" % [int(stats["mark_ok"]), int(stats["mark_bad"])])
 	ok("отошёл — подсказки горелки/сундука нет", hud.hint_text == _want(gen, chest)
 			and hud.hint_text != hint_gen and hud.hint_text != HINT_CHEST, "«%s»" % hud.hint_text)
+	await _key_over_mark(hud, base)
 	finish()
+
+
+## Клавиша над рамкой — та, что сработает (#838).
+func _key_over_mark(hud: HUD, base: int) -> void:
+	# Свой рычаг в четырёх клетках от героя: E достаёт на 40 px, [X] — на Player.REACH.
+	var here: Vector2i = Vector2i(World.beacon_cell.x + 22, base - 1)
+	var lever_cell: Vector2i = here + Vector2i(4, 0)
+	World.set_tile(lever_cell.x, lever_cell.y, IDs.T.AIR)
+	World.set_tile(lever_cell.x, lever_cell.y + 1, IDs.T.STONE)
+	ok("рычаг поставлен", MachineBase.place_machine("Lever", lever_cell))
+	stand_at_cell(here)
+	select_empty_slot()
+	aim(World.cell_to_world(lever_cell))
+	await wait(0.4)
+	var far: float = World.cell_to_world(lever_cell).distance_to(player.global_position)
+	var e_target: Dictionary = player.interact_target()
+	ok("курсор на своей постройке дальше, чем достаёт E: подсказка — «[X] — забрать», над рамкой — клавиша «X»",
+			far > Player.E_MACHINE and far < Player.REACH and e_target.get("cell") != lever_cell
+			and hud.hint_text == HUD.HINT_PICKUP % DB.item_name(IDs.I.LEVER) and hud.mark_on_world(World.cell_to_world(lever_cell))
+			and hud.mark_key() == "X" and not hud.use_key_at(World.cell_to_world(lever_cell) + Vector2(0.0, -22.0)),
+			"до рычага %.0f px, «%s», клавиша «%s», цель E %s" % [far, hud.hint_text, hud.mark_key(), str(e_target.get("cell"))])
+	# Телефон: клавиши X нет — забирает плашка; над рамкой клавиши нет вовсе.
+	UI.touch_on = true
+	hud._hint_t = 0.0
+	await wait(0.3)
+	ok("телефон: у такой постройки рамка без клавиши — забирает плашка «Забрать»", hud.mark_visible()
+			and hud.mark_key() == "", "клавиша «%s», «%s»" % [hud.mark_key(), hud.hint_text])
+	UI.touch_on = false
+	hud._hint_t = 0.0
+	# Подошёл вплотную — E достаёт: рычаг переключается, над рамкой снова «E».
+	stand_at_cell(lever_cell + Vector2i(-1, 0))
+	aim(World.cell_to_world(lever_cell))
+	await wait(0.4)
+	ok("подошёл вплотную — над рамкой снова «E»: теперь сработает она", hud.mark_key() == "E"
+			and player.interact_target().get("cell") == lever_cell and hud.mark_on_world(World.cell_to_world(lever_cell)),
+			"клавиша «%s», «%s»" % [hud.mark_key(), hud.hint_text])
 
 
 ## Идти, пока не выполнится условие, сверяя подсказку каждый кадр.

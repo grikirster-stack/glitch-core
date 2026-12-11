@@ -595,6 +595,12 @@ var _mark_world: Rect2 = Rect2()
 ## и прогноз (mark_lift постройки) — плашка встаёт выше них, а не поверх.
 var _hint_lift: float = 0.0
 var _mark_lift: float = 0.0
+## Клавиша над рамкой — та, что сработает: «E» — у цели E; «X» — курсор на своей постройке,
+## до которой E не дотягивается или у которой E занята другим: её можно только забрать. Раньше
+## там тоже стояла «E» — а E открывала рюкзак (#838). "" — клавиши нет: на телефоне забирает
+## плашка «Забрать», и тап по рамке за нажатие E не идёт.
+var _hint_key: String = "E"
+var _mark_key: String = "E"
 var _state_t: float = 0.0
 var _state_hash: int = 0
 var _last_game_time: float = 0.0
@@ -957,6 +963,7 @@ func probe_hint() -> String:
 func _hint_for(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	_hint_lift = 0.0
+	_hint_key = "E"
 	if player.sleeping:
 		return ""   # спит: посередине экрана своя надпись (_draw_sleep_overlay)
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
@@ -1029,6 +1036,8 @@ func _hint_for(_pos: Vector2) -> String:
 	# (плейтест, ноябрь 2026).
 	if aimed_m != null and (tg.is_empty() or tg.get("cell") != player.building_cell):
 		_hint_target = _cell_rect(player.building_cell)
+		# E здесь не сработает (или сработает у другой вещи): над рамкой — клавиша забора.
+		_hint_key = "" if UI.touch_on else "X"
 		return _pickup_line(aimed_m)
 	# Рядом заколдованный котик-ниндзя: чем его расколдовать — важнее, чем «поставить» и
 	# «потрясти яблоню». Своя постройка, дверь и житель под E остаются важнее.
@@ -2715,10 +2724,11 @@ func map_explored_at(c: Vector2i) -> bool:
 
 func _update_mark() -> void:
 	var pr: float = _interact_progress()
-	var changed: bool = _hint_target != _mark_world or _hint_lift != _mark_lift
+	var changed: bool = _hint_target != _mark_world or _hint_lift != _mark_lift or _hint_key != _mark_key
 	if changed:
 		_mark_world = _hint_target
 		_mark_lift = _hint_lift
+		_mark_key = _hint_key
 		_mark_progress = pr
 		_redraw_world_mark()
 	elif absf(pr - _mark_progress) > 0.03:
@@ -2735,6 +2745,11 @@ func mark_visible() -> bool:
 	return _mark_world.size != Vector2.ZERO
 
 
+## Какая клавиша нарисована над рамкой: «E», «X» (только забрать) или "" — клавиши нет.
+func mark_key() -> String:
+	return _mark_key if mark_visible() else ""
+
+
 ## Точка мира внутри клетки рамки. Допуск — клетка: центр машины на середине,
 ## а клетка рисуется от угла.
 func mark_on_world(world_pos: Vector2) -> bool:
@@ -2746,7 +2761,7 @@ func mark_on_world(world_pos: Vector2) -> bool:
 ## Точка мира — на клавише «E» над целью (с запасом под палец): тап по ней на телефоне — то
 ## же, что кнопка E (TouchControls._use_tap). Дети из Roblox жмут на сам значок.
 func use_key_at(world_pos: Vector2) -> bool:
-	if _mark_world.size == Vector2.ZERO:
+	if _mark_world.size == Vector2.ZERO or _mark_key != "E":
 		return false
 	var zoom: float = get_viewport().get_canvas_transform().get_scale().x
 	if zoom < 0.01:
@@ -2884,21 +2899,23 @@ func _draw_world_mark() -> void:
 		_world_mark.draw_rect(Rect2(r.position.x, r.end.y - w, r.size.x, w), C_INTERACT)
 		_world_mark.draw_rect(Rect2(r.position, Vector2(w, r.size.y)), C_INTERACT)
 		_world_mark.draw_rect(Rect2(r.end.x - w, r.position.y, w, r.size.y), C_INTERACT)
-		# Клавиша «E»: сливовая плашка с жёлтой кромкой над объектом.
-		var box: float = 22.0 / zoom
-		var gap: float = 6.0 / zoom
-		var k: Rect2 = Rect2(r.get_center().x - box * 0.5, r.position.y - gap - box - _mark_lift, box, box)
-		_world_mark.draw_rect(k, C_PLATE)
-		_world_mark.draw_rect(Rect2(k.position, Vector2(k.size.x, 2.0 / zoom)), C_INTERACT)
-		var fs: int = UI.FONT["body"]
-		_world_mark.draw_set_transform(k.position, 0.0, Vector2.ONE / zoom)
-		_world_mark.draw_string(ThemeDB.fallback_font, Vector2(0, 18), "E",
-				HORIZONTAL_ALIGNMENT_CENTER, 22.0, fs, C_INTERACT)
-		_world_mark.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		var pr: float = _interact_progress()
-		if pr > 0.0:
-			_world_mark.draw_rect(Rect2(k.position + Vector2(1.0, k.size.y - 4.0) / zoom,
-					Vector2((22.0 - 2.0) * pr, 3.0) / zoom), C_BIO)
+		# Клавиша, которая сработает («E» или «X»): сливовая плашка с жёлтой кромкой над
+		# объектом. Нет клавиши (телефон, постройку только забирают) — одна рамка.
+		if _mark_key != "":
+			var box: float = 22.0 / zoom
+			var gap: float = 6.0 / zoom
+			var k: Rect2 = Rect2(r.get_center().x - box * 0.5, r.position.y - gap - box - _mark_lift, box, box)
+			_world_mark.draw_rect(k, C_PLATE)
+			_world_mark.draw_rect(Rect2(k.position, Vector2(k.size.x, 2.0 / zoom)), C_INTERACT)
+			var fs: int = UI.FONT["body"]
+			_world_mark.draw_set_transform(k.position, 0.0, Vector2.ONE / zoom)
+			_world_mark.draw_string(ThemeDB.fallback_font, Vector2(0, 18), _mark_key,
+					HORIZONTAL_ALIGNMENT_CENTER, 22.0, fs, C_INTERACT)
+			_world_mark.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			var pr: float = _interact_progress()
+			if pr > 0.0:
+				_world_mark.draw_rect(Rect2(k.position + Vector2(1.0, k.size.y - 4.0) / zoom,
+						Vector2((22.0 - 2.0) * pr, 3.0) / zoom), C_BIO)
 	_draw_card_frame(w, zoom)
 	stat_us += Time.get_ticks_usec() - t0
 
