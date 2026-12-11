@@ -115,6 +115,10 @@ var controls_scroll: ScrollContainer
 var controls_grid: GridContainer
 var control_rows: Array = []
 ## Предупреждение «забег не сохранён»: подпись и кнопки.
+## Карточка «С возвращением!» (Away, docs/come-back.md): что выросло, пока игрока не было.
+var away_box: VBoxContainer
+var away_rows: VBoxContainer
+var away_button: Button
 var confirm_box: VBoxContainer
 var confirm_label: Label
 var confirm_exit_button: Button
@@ -231,6 +235,12 @@ func refresh() -> void:
 		lines.append("Глава короткая — сохранять её не нужно.")
 	elif why != "":
 		lines.append("Сохранить нельзя: %s." % why)
+	# Пока игрока нет, мир растёт (Away): что именно подрастёт — чтобы было к чему вернуться.
+	# Только в одиночной игре: в сети под заголовком уже две строки, колонка паузы не растёт.
+	if not Net.is_online() and not chapter:
+		var away: String = Away.preview()
+		if away != "":
+			lines.append(away)
 	# Запись живого прогона (#318): взрослый видит, куда она пишется.
 	var log_node: Node = get_tree().get_first_node_in_group("playtest_log")
 	if log_node != null:
@@ -419,7 +429,9 @@ func _input(event: InputEvent) -> void:
 
 ## ESC и «Назад» Android (UI.go_back, #149): из предупреждения — к пунктам, иначе «Продолжить».
 func back() -> void:
-	if confirm_box.visible or name_box.visible or controls_box.visible:
+	if away_box.visible:
+		close()   # карточка возвращения: любое «назад» — играть дальше
+	elif confirm_box.visible or name_box.visible or controls_box.visible:
 		_show_items()
 	elif skills_box.visible and not _skills_direct:
 		_show_items()
@@ -562,6 +574,7 @@ func _build() -> void:
 
 	_build_skills(page)
 	_build_controls(page)
+	_build_away(page)
 
 	# Страница «Сохранить как»: название, подсказка, «Сохранить» и «Назад».
 	name_box = VBoxContainer.new()
@@ -596,6 +609,7 @@ func _build() -> void:
 
 func _show_items() -> void:
 	_items.visible = true
+	away_box.visible = false
 	confirm_box.visible = false
 	skills_box.visible = false
 	controls_box.visible = false
@@ -969,3 +983,68 @@ func _button(text: String) -> Button:
 	b.custom_minimum_size = Vector2(COL_W, BUTTON_H)
 	b.focus_mode = Control.FOCUS_ALL
 	return b
+
+
+# ------------------------------------------------------------------ С ВОЗВРАЩЕНИЕМ!
+## Игрока не было, мир рос (Away, docs/come-back.md): карточка говорит, что выросло, и ждёт
+## кнопку «Играть». В одиночной игре мир при этом стоит, как на паузе: прочитать можно спокойно.
+
+const AWAY_ICON: float = 32.0
+const AWAY_TITLE: String = "С ВОЗВРАЩЕНИЕМ!"   # i18n: таблица
+const AWAY_HELLO: String = "С возвращением!"   # i18n: таблица
+
+
+func _build_away(page: VBoxContainer) -> void:
+	away_box = VBoxContainer.new()
+	away_box.add_theme_constant_override("separation", 10)
+	away_box.visible = false
+	page.add_child(away_box)
+	away_rows = VBoxContainer.new()
+	away_rows.add_theme_constant_override("separation", 6)
+	away_box.add_child(away_rows)
+	away_button = _button(tr("Играть"))
+	away_button.pressed.connect(close.bind(true))
+	away_box.add_child(away_button)
+
+
+## Показать карточку: rows — строки Away.report, [текст, предмет-значок]; первая — приветствие.
+## false — показать нечего или негде (нет героя, идёт глава).
+func show_away(rows: Array) -> bool:
+	if rows.is_empty() or not can_pause():
+		return false
+	if not visible:
+		open()
+	if not visible:
+		return false
+	for c in away_rows.get_children():
+		away_rows.remove_child(c)
+		c.queue_free()
+	for row in rows.slice(1):
+		var line: HBoxContainer = HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		var icon: TextureRect = TextureRect.new()
+		icon.custom_minimum_size = Vector2(AWAY_ICON, AWAY_ICON)
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if int(row[1]) != IDs.I.NONE:
+			icon.texture = DB.item_texture(int(row[1]))
+		line.add_child(icon)
+		var text: Label = MainMenu.make_label(String(row[0]), UI.FONT["body"], Color(0.92, 0.96, 1.0))
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.custom_minimum_size = Vector2(COL_W - AWAY_ICON - 10.0, 0)
+		text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(text)
+		away_rows.add_child(line)
+	title_label.text = tr(AWAY_TITLE)
+	# Приветствие уже в заголовке — под ним остаётся суть первой строки.
+	hint_label.text = String(rows[0][0]).trim_prefix(tr(AWAY_HELLO)).strip_edges()
+	hint_label.visible = true
+	status_label.visible = false
+	_items.visible = false
+	confirm_box.visible = false
+	skills_box.visible = false
+	controls_box.visible = false
+	name_box.visible = false
+	away_box.visible = true
+	away_button.grab_focus()
+	return true

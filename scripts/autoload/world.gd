@@ -2929,6 +2929,9 @@ const REGROW_SEED_TRIES: int = 60
 ## Перепись руды по готовому миру. Зовётся в конце generate(); load_state её не трогает.
 func _census_ores() -> void:
 	_regrow_job = {}
+	_rest_wait = {}
+	_rest_added = {}
+	_rest_done = false
 	ore_initial.clear()
 	ore_regrow_dawns = 0
 	for tid in REGROW_ORES:
@@ -2954,6 +2957,17 @@ static func regrow_want(initial: int, have: int) -> int:
 	var deficit: int = maxi(0, initial - have)
 	var want: int = ceili(maxf(Balance.ORE_REGROW_RATE * float(initial), Balance.ORE_REGROW_DEFICIT * float(deficit)))
 	return mini(want, deficit)
+
+
+## То же за times рассветов подряд: каждый следующий считает от того, что уже выросло.
+static func regrow_want_many(initial: int, have: int, times: int) -> int:
+	var total: int = 0
+	for k in maxi(0, times):
+		var w: int = regrow_want(initial, have + total)
+		if w <= 0:
+			break
+		total += w
+	return total
 
 
 ## Клетки героев сейчас — рядом с ними руда не растёт (на глазах ничего не прорастает).
@@ -3036,18 +3050,78 @@ func tick_dawn_regrow() -> void:
 	job["row"] = y1
 	if y1 < H - 3:
 		return
-	_regrow_apply(tid, pool, job["rng"], heroes)
+	# Работа отдыха (Away) растит руду сразу за несколько рассветов и помнит, сколько выросло.
+	var times: int = int(job.get("times", 1))
+	var took: int = _regrow_apply(tid, pool, job["rng"], heroes, times)
+	if job.has("times"):
+		_rest_added[tid] = took
 	job["ore_i"] = int(job["ore_i"]) + 1
 	job["row"] = 0
 	job["pool"] = [] as Array[int]
 	if int(job["ore_i"]) >= REGROW_ORES.size():
-		ore_regrow_dawns += 1
+		ore_regrow_dawns += times
 		_regrow_job = {}
+		if job.has("times"):
+			_rest_done = true
+		_rest_start()   # отдых ждал, пока кончится обычный рассвет
 
 
 ## Работа рассвета ещё идёт (сценарии ждут её конца).
 func dawn_regrow_busy() -> bool:
 	return not _regrow_job.is_empty()
+
+
+# --- Пока игрока не было (Away, docs/come-back.md): руда отрастает за пропущенные рассветы.
+## Отдых ждёт своей очереди (идёт работа обычного рассвета): {times, key}; пусто — не ждёт.
+var _rest_wait: Dictionary = {}
+## Что выросло за отдых (руда → клеток); _rest_done — работа кончилась, итог ещё не забрали.
+var _rest_added: Dictionary = {}
+var _rest_done: bool = false
+
+
+## Руды в мире меньше, чем было при создании: есть чему отрастать.
+func ore_missing() -> bool:
+	if tiles.size() != W * H or ore_initial.is_empty():
+		return false
+	for tid in REGROW_ORES:
+		if ore_count(tid) < int(ore_initial.get(str(tid), 0)):
+			return true
+	return false
+
+
+## Игрока не было dawns рассветов: руда отрастает за все разом — одной работой по кусочку,
+## как обычный рассвет (ключ ГСЧ — key). false — отрастать нечему.
+func queue_rest_regrow(dawns: int, key: int) -> bool:
+	_rest_wait = {}
+	_rest_added = {}
+	_rest_done = false
+	if dawns <= 0 or not ore_missing():
+		return false
+	_rest_wait = {"times": dawns, "key": key}
+	if _regrow_job.is_empty():
+		_rest_start()
+	return true
+
+
+func _rest_start() -> void:
+	if _rest_wait.is_empty():
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(world_seed) + int(_rest_wait["key"]) * 100003
+	_regrow_job = {"day": int(_rest_wait["key"]), "rng": rng, "ore_i": 0, "row": 0, "pool": [] as Array[int],
+			"heroes": _regrow_heroes(), "times": int(_rest_wait["times"])}
+	_rest_wait = {}
+
+
+## Итог отдыха, когда работа кончилась: руда → сколько клеток выросло. Отдаётся один раз;
+## пока работа идёт (или её не было) — пусто.
+func take_rest_regrow() -> Dictionary:
+	if not _rest_done:
+		return {}
+	_rest_done = false
+	var out: Dictionary = _rest_added
+	_rest_added = {}
+	return out
 
 
 ## Ряды y0..y1 мира: камень рядом с рудой tid, которого сейчас никто не видит, — в pool.
@@ -3074,8 +3148,8 @@ func _regrow_scan(tid: int, y0: int, y1: int, pool: Array[int], heroes: Array[Ve
 
 ## Сколько руды tid вернуть и куда: сначала рядом с жилами (pool), чего не хватило —
 ## новыми жилами в глубине. Возвращает число новых клеток.
-func _regrow_apply(tid: int, pool: Array[int], rng: RandomNumberGenerator, heroes: Array[Vector2i]) -> int:
-	var n: int = regrow_want(int(ore_initial.get(str(tid), 0)), ore_count(tid))
+func _regrow_apply(tid: int, pool: Array[int], rng: RandomNumberGenerator, heroes: Array[Vector2i], times: int = 1) -> int:
+	var n: int = regrow_want_many(int(ore_initial.get(str(tid), 0)), ore_count(tid), times)
 	if n <= 0:
 		return 0
 	_regrow_shuffle(pool, rng)
@@ -3083,7 +3157,7 @@ func _regrow_apply(tid: int, pool: Array[int], rng: RandomNumberGenerator, heroe
 	for k in take:
 		var idx: int = pool[k]
 		set_tile(idx % W, int(idx / W), tid)
-	var seeds: int = mini(n - take, Balance.ORE_REGROW_SEEDS)
+	var seeds: int = mini(n - take, Balance.ORE_REGROW_SEEDS * maxi(1, times))
 	for s in seeds:
 		var at: int = _regrow_seed_cell(tid, rng, heroes)
 		if at < 0:

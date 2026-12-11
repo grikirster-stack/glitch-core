@@ -1311,6 +1311,7 @@ func travel(to: String) -> bool:
 	if not parked_ok:
 		push_warning("Котолёт: мир «%s» не записан: %s" % [from, Save.last_error])
 	var loaded: bool = false
+	var parked_at: int = Away.stamp_of(Save.path_for(park_slot(to)))
 	var d: Dictionary = {} if story != null else Save.read_park(park_slot(to), home_seed)
 	if not d.is_empty():
 		loaded = Save.apply_world_only(d)
@@ -1329,6 +1330,9 @@ func travel(to: String) -> bool:
 	_swapped = fl_keep >= 0.0
 	_land_rocket()
 	_place_heroes()
+	# Край ждал в своём слоте — и рос, пока котики были в другом (Away, docs/come-back.md).
+	if loaded:
+		Away.welcome(parked_at, true)
 	if story == null: Save.save_park(main_slot())
 	if Net.is_host():
 		Net.session["seed"] = World.world_seed

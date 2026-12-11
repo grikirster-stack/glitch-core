@@ -886,8 +886,10 @@ func _universe_boot(port: int, title: String) -> void:
 	Universe.bind_ip = String(_net.get("bind", "*"))
 	var slot: String = Save.net_auto_slot(title)
 	if Save.exists(slot):
+		var saved_at: int = Away.stamp_of(Save.path_for(slot))
 		if Save.load_net(slot):
 			print("ВСЕЛЕННАЯ: «%s» — мир из сохранения «%s»" % [Biomes.name_of(World.biome), slot])
+			Away.welcome(saved_at)
 		else:
 			print("ВСЕЛЕННАЯ: сохранение «%s» не загружено: %s" % [slot, Save.last_error])
 			_keep_unreadable(slot)
@@ -996,9 +998,11 @@ func _net_load_save() -> void:
 			slot = auto
 	if slot == "":
 		return
+	var saved_at: int = Away.stamp_of(Save.path_for(slot))
 	if Save.load_net(slot):
 		print("СЕТЬ: загружено сохранение «%s» (%.1f мс), игроков ждёт %d" % [slot,
 				Save.last_load_ms, Net.parked.size()])
+		Away.welcome(saved_at)   # мир отдыхал, пока его никто не держал (docs/come-back.md)
 		if Save.last_idle_dropped > 0:
 			# Проверки после обновлений, заходы на минуту и «сервер» прошлых запусков.
 			print("СЕТЬ: героев без дел из сохранения не взято: %d" % Save.last_idle_dropped)
@@ -1055,6 +1059,7 @@ func _menu_load() -> void:
 		return
 	var slot: String = String(Net.session["load"])
 	Net.session.erase("load")
+	var saved_at: int = Away.stamp_of(Save.path_for(slot))
 	if Save.load_game(slot):
 		print("МЕНЮ: загружено сохранение «%s» (%.1f мс), смена %d" % [slot, Save.last_load_ms,
 				Game.day_number])
@@ -1062,9 +1067,20 @@ func _menu_load() -> void:
 			Game.notify("Мастерская загружена: всё есть и ничего не грозит.", Color(0.75, 1.0, 0.85))
 		else:
 			Game.notify("Забег загружен: смена %d." % Game.day_number, Color(0.6, 1.0, 0.75))
+		# Пока игрока не было, мир рос (Away): что выросло — карточкой «С возвращением!». F9 сюда
+		# не идёт: там игрок никуда не уходил.
+		if not Away.welcome(saved_at).is_empty():
+			_away_card.call_deferred()
 	else:
 		print("МЕНЮ: сохранение «%s» не загружено: %s" % [slot, Save.last_error])
 		Game.notify("Загрузить нельзя: %s." % Save.last_error, Color(1.0, 0.6, 0.4))
+
+
+## Карточка «С возвращением!» — когда сцена уже собрана и герой на месте. Сценарии и автотест
+## открывают её сами: карточка поверх мира ставит игру на паузу.
+func _away_card() -> void:
+	if UI.pause != null and not Game.scenario_mode and not _args.has("--test"):
+		UI.pause.show_away(Away.report)
 
 
 # ------------------------------------------------- РЕДАКТОР КАРТЫ (ADR-011, этап М5)
