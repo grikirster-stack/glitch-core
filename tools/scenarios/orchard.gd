@@ -221,6 +221,63 @@ func _check_liana() -> void:
 	release(KEY_SPACE)
 	await wait(0.6)
 	ok("пробел — спрыгнули", not player.get("_liana_hold"))
+	await _check_liana_gap()
+
+
+## Проём шириной в клетку (отзыв владельца: «вниз по лиане спуститься можно, а вверх — никак»).
+## Котик хватается за лиану где угодно в её клетке, а сам на четыре пикселя уже клетки:
+## схватился с краю — и плечо упирается в край проёма. Пока лезет, его подтягивает к
+## середине лианы.
+var _gap_y: float = 0.0
+
+
+func _above_gap() -> bool:
+	return player.global_position.y < _gap_y
+
+
+func _check_liana_gap() -> void:
+	var li: int = -1
+	for i in World.lianas.size():
+		var cand: Vector3i = World.lianas[i]
+		if World.liana_len(i) < 5:
+			continue
+		var free: bool = true
+		for k in range(1, 5):
+			for dx in [-1, 1]:
+				free = free and World.get_tile(cand.x + int(dx), cand.y + k) == IDs.T.AIR
+		if free:
+			li = i
+			break
+	ok("есть лиана, у которой по бокам свободно", li >= 0)
+	if li < 0:
+		return
+	var l: Vector3i = World.lianas[li]
+	# Воротник: по камню слева и справа от второй сверху клетки лианы.
+	var ring: Array[Vector2i] = [Vector2i(l.x - 1, l.y + 1), Vector2i(l.x + 1, l.y + 1)]
+	for c in ring:
+		World.set_tile(c.x, c.y, IDs.T.STONE)
+	var mid: Vector2 = World.cell_to_world(Vector2i(l.x, l.y + 3))
+	player.global_position = mid + Vector2(5.5, 0.0)   # с краю клетки: плечо — под камнем
+	player.vel = Vector2.ZERO
+	_gap_y = World.cell_to_world(Vector2i(l.x, l.y)).y + 6.0
+	hold(KEY_W)
+	var up: bool = await wait_until(_above_gap, 3.0)
+	ok("лиана в проёме шириной в клетку: схватился с краю — и всё равно поднялся", up and player.on_liana(),
+			"y %.0f (надо выше %.0f), x %.1f" % [player.global_position.y, _gap_y, player.global_position.x])
+	ok("пока лезет, котика подтягивает к середине лианы", absf(player.global_position.x - mid.x) < 1.0,
+			"до середины %.1f px" % absf(player.global_position.x - mid.x))
+	release(KEY_W)
+	hold(KEY_S)
+	_gap_y = World.cell_to_world(Vector2i(l.x, l.y + 3)).y
+	var down: bool = await wait_until(func() -> bool: return player.global_position.y > _gap_y, 3.0)
+	release(KEY_S)
+	ok("и вниз через тот же проём — тоже", down, "y %.0f (надо ниже %.0f)" % [player.global_position.y, _gap_y])
+	hold(KEY_SPACE)
+	await wait(0.1)
+	release(KEY_SPACE)
+	for c in ring:
+		World.set_tile(c.x, c.y, IDs.T.AIR)
+	await wait(0.5)
 
 
 func _check_water() -> void:
