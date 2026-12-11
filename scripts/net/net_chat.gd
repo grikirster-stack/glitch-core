@@ -106,6 +106,7 @@ func start() -> void:
 	add_to_group("net_chat")
 	Net.session_started.connect(_begin)
 	Net.session_ended.connect(_end)
+	Net.peer_banned.connect(_on_banned)
 	Game.player_joined.connect(_add_bubble)
 	if Net.is_online():
 		_begin()
@@ -541,6 +542,15 @@ func _sender(peer: int) -> Dictionary:
 			_senders.erase(_senders.keys()[0])
 		_senders[key] = ChatRules.new_sender()
 	return _senders[key]
+
+
+## Владелец сервера закрыл игроку вход (Net.peer_banned, BanList): перед отключением ему
+## сказано почему — и там, где чат выключен. Остальным игрокам об этом не говорится.
+func _on_banned(peer: int) -> void:
+	if not Net.is_host() or not Net.peers.has(peer):
+		return
+	var hero: Player = _hero_of(peer)
+	NetPlayers.send_notify(peer, hero.global_position if hero != null else Vector2.ZERO, Net.R_BANNED, C_NOTE)
 
 
 ## Личная строка игроку от модератора (ChatWatch): видит её только он.
