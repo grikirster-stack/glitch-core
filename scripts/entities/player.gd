@@ -1293,6 +1293,11 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	if World.village_soft(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))):
 		_notify("Мох Мурграда мягкий — упал и не ушибся!", Color(0.95, 0.8, 1.0))
 		return
+	# Двор у Большого дерева (ADR-012): под кроной — опавшая листва. С домика, крыши и
+	# макушки падают все, а у дома новичок в первую минуту гибнуть не должен.
+	if World.yard_soft(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))):
+		_notify(tr("Под Большим деревом мягко: листва — упал и не ушибся!"), Color(0.8, 1.0, 0.85))
+		return
 	if _soft_ski_landing():
 		ski_soft_landings += 1
 		_notify("Мягко сел на склон с %d клеток — как настоящий прыгун!" % whole, Color(0.75, 0.95, 1.0))

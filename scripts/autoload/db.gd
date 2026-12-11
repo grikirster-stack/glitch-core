@@ -115,12 +115,12 @@ func _build_tile_defs() -> void:
 		# Двор у Большого дерева (ADR-012, docs/home-yard.md): из этих блоков генератор собирает
 		# дерево с домиком у лагеря. Каждый отдаёт сам себя: разобрал — поставил заново. Копатель
 		# их не роет: дом котика — не порода.
-		IDs.T.BARK: {"solid": true, "hard": 2.4, "drop": IDs.I.BARK, "light": 0.0, "name": "Кора"},
-		IDs.T.BARK_HOLLOW: {"solid": false, "hard": 1.6, "drop": IDs.I.BARK_HOLLOW, "light": 0.0, "name": "Дупло"},
-		IDs.T.FOLIAGE: {"solid": false, "hard": 0.3, "drop": IDs.I.FOLIAGE, "light": 0.0, "name": "Листва"},
-		IDs.T.PLANKS: {"solid": true, "hard": 1.0, "drop": IDs.I.PLANKS, "light": 0.0, "name": "Доски"},
-		IDs.T.ROOF: {"solid": true, "hard": 1.2, "drop": IDs.I.ROOF, "light": 0.0, "name": "Черепица"},
-		IDs.T.GARLAND: {"solid": false, "hard": 0.4, "drop": IDs.I.GARLAND, "light": 0.9, "name": "Гирлянда"},
+		IDs.T.BARK: {"solid": true, "hard": 2.4, "drop": IDs.I.BARK, "light": 0.0, "name": "Кора"},   # i18n: таблица
+		IDs.T.BARK_HOLLOW: {"solid": false, "hard": 1.6, "drop": IDs.I.BARK_HOLLOW, "light": 0.0, "name": "Дупло"},   # i18n: таблица
+		IDs.T.FOLIAGE: {"solid": false, "hard": 0.3, "drop": IDs.I.FOLIAGE, "light": 0.0, "name": "Листва"},   # i18n: таблица
+		IDs.T.PLANKS: {"solid": true, "hard": 1.0, "drop": IDs.I.PLANKS, "light": 0.0, "name": "Доски"},   # i18n: таблица
+		IDs.T.ROOF: {"solid": true, "hard": 1.2, "drop": IDs.I.ROOF, "light": 0.0, "name": "Черепица"},   # i18n: таблица
+		IDs.T.GARLAND: {"solid": false, "hard": 0.4, "drop": IDs.I.GARLAND, "light": 0.9, "name": "Гирлянда"},   # i18n: таблица
 	}
 	tile_defs[IDs.T.ICE]["slippery"] = true
 	custom_style.clear()
@@ -635,14 +635,14 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.CLOCKWORK, "Пульт", Color("#C9A445"), "mixer", 5, "machine:Clockwork")
 	# Двор у Большого дерева (ADR-012, docs/home-yard.md): блоки дерева с домиком у лагеря.
 	# Каждый — сам себе предмет: разобрал клетку — поставил заново. Иконка — сам блок.
-	_add_item_def(IDs.I.BARK, "Кора", YARD_BARK[0], "block", 99, "tile:%d" % IDs.T.BARK)
-	_add_item_def(IDs.I.BARK_HOLLOW, "Дупло", YARD_BARK[1], "block", 99, "tile:%d" % IDs.T.BARK_HOLLOW)
-	_add_item_def(IDs.I.FOLIAGE, "Листва", YARD_LEAF[0], "block", 99, "tile:%d" % IDs.T.FOLIAGE)
-	_add_item_def(IDs.I.PLANKS, "Доски", YARD_PLANK[0], "block", 99, "tile:%d" % IDs.T.PLANKS)
-	_add_item_def(IDs.I.ROOF, "Черепица", YARD_ROOF[0], "block", 99, "tile:%d" % IDs.T.ROOF)
-	_add_item_def(IDs.I.GARLAND, "Гирлянда", YARD_GLOW[0], "block", 99, "tile:%d" % IDs.T.GARLAND)
+	_add_item_def(IDs.I.BARK, "Кора", YARD_BARK[0], "block", 99, "tile:%d" % IDs.T.BARK)   # i18n: таблица
+	_add_item_def(IDs.I.BARK_HOLLOW, "Дупло", YARD_BARK[1], "block", 99, "tile:%d" % IDs.T.BARK_HOLLOW)   # i18n: таблица
+	_add_item_def(IDs.I.FOLIAGE, "Листва", YARD_LEAF[0], "block", 99, "tile:%d" % IDs.T.FOLIAGE)   # i18n: таблица
+	_add_item_def(IDs.I.PLANKS, "Доски", YARD_PLANK[0], "block", 99, "tile:%d" % IDs.T.PLANKS)   # i18n: таблица
+	_add_item_def(IDs.I.ROOF, "Черепица", YARD_ROOF[0], "block", 99, "tile:%d" % IDs.T.ROOF)   # i18n: таблица
+	_add_item_def(IDs.I.GARLAND, "Гирлянда", YARD_GLOW[0], "block", 99, "tile:%d" % IDs.T.GARLAND)   # i18n: таблица
 	# Дощатая стенка — фон клетки, как обшивка: код 2 (World.SHEATH_PLANK).
-	_add_item_def(IDs.I.PLANK_WALL, "Дощатая стенка", YARD_WALL[0], "sheath", 99, "sheath:2")
+	_add_item_def(IDs.I.PLANK_WALL, "Дощатая стенка", YARD_WALL[0], "sheath", 99, "sheath:2")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()

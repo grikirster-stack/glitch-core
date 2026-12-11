@@ -1624,8 +1624,6 @@ func _place_base(cx: int) -> void:
 
 ## Мир главы кампании дерево не ставит: у лагеря стоит площадка главы. Флаг ставит main.gd.
 var yard_skip: bool = false
-## Строка герою, который залез на макушку.
-const YARD_VIEW_NOTE: String = "С макушки видно далеко — карта открылась!"
 ## С макушки уже смотрели: карта открывается один раз за заход в мир.
 var _yard_viewed: bool = false
 ## Номер лианы вдоль ствола в World.lianas (−1 — лианы ещё не расставлены).
@@ -1648,6 +1646,12 @@ func yard_stands() -> bool:
 		if get_tile_v(HomeYard.at(beacon_cell, HomeYard.TRUNK_X.x + 1, h)) != IDs.T.BARK:
 			return false
 	return true
+
+
+## Клетка под Большим деревом: упал сюда — не ушибся (опавшая листва). Пока дерево стоит.
+func yard_soft(c: Vector2i) -> bool:
+	var x: int = c.x - beacon_cell.x
+	return x >= HomeYard.SOFT_X.x and x <= HomeYard.SOFT_X.y and yard_stands()
 
 
 func _place_yard(bx: int) -> void:
@@ -4816,7 +4820,7 @@ func _explore_tick() -> void:
 	reveal_around(c, explore_radius_at(c))
 	# Макушка Большого дерева (ADR-012): с неё видно далеко.
 	if yard_view(c):
-		Game.notify(YARD_VIEW_NOTE, Color(0.75, 1.0, 0.7))
+		Game.notify("С макушки видно далеко — карта открылась!", Color(0.75, 1.0, 0.7))
 
 
 # ------------------------------------------------------------ СОХРАНЕНИЕ (#37)

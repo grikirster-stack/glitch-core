@@ -25,8 +25,8 @@ const ROWS: PackedStringArray = [
 	" LLLLLLoLLLLLLLLLLLLLLoLLLLL ",
 	" LLLLLLLLLLLLLLLLLLLLLLLLLLLL",
 	"LLLLLLLLLLoLLLLLLLLLLLLLLLLLL",
-	"LLoLLLLLLLLLLL     LLLLLLLoLL",
-	" LLLLRRRRRLLL      LLLLoLLLLL",
+	"LLoLLLLLLLLLLL   TLLLLLLLLoLL",
+	" LLLLRRRRRLLL    TLLLLLoLLLLL",
 	" LLRRRRRRRRRL TTTTLLLLLLLLLL ",
 	"  RRRRRRRRRRR TTTT LoLLLLLL  ",
 	"   pwwwwowwpo TTTT           ",
@@ -37,13 +37,15 @@ const ROWS: PackedStringArray = [
 	"              TTTT           ",
 	"              TTTT           ",
 	"              TTTT           ",
-	"          ppp TTTT           ",
-	"          o T TTTT           ",
+	"           pp TTTT           ",
+	"           oT TTTT           ",
 	"              THHT           ",
 	"              HHHH           ",
 	"              HHHH           ",
 ]
-## Ствол: столбцы от и до, высота верхней клетки. На ней стоят — это макушка.
+## Ствол: столбцы от и до, высота верхней клетки. На ней стоят — это макушка. Справа на
+## макушке — перила из коры в две клетки: с пятнадцати клеток падать больно, а слева под
+## макушкой лаз с резиной на дне.
 const TRUNK_X: Vector2i = Vector2i(-19, -16)
 const TRUNK_TOP: int = 14
 ## Лаз вдоль левого бока ствола: столбец воздуха с лианой от этой высоты и до самой земли
@@ -57,6 +59,10 @@ const PIT_LAYERS: int = 2
 ## растения мира встают по рельефу (World._place_plants) и нумеруются по порядку — сдвинь
 ## рельеф у клетки −27, и в старом сохранении срубленное дерево окажется другим.
 const FLAT_X: Vector2i = Vector2i(-23, -18)
+## Под деревом мягко — опавшая листва: в этих столбцах падение не ранит (World.yard_soft).
+## С домика, крыши и макушки падают все, а двор — не место, где новичок гибнет в первую
+## минуту. От края рисунка слева (с запасом на разбег) до вентиляции у настила лагеря.
+const SOFT_X: Vector2i = Vector2i(-36, -13)
 ## Гостинцы в сундуке домика.
 const GIFTS: Array = [[IDs.I.APPLE, 6], [IDs.I.FIREWORK, 6], [IDs.I.SEED_APPLE, 2], [IDs.I.LAMP, 4]]
 ## С макушки открывается карта: столько столбцов в каждую сторону от ствола, столько рядов
