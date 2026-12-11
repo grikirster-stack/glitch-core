@@ -7,6 +7,10 @@ class_name UpdateCheck
 
 const RELEASES_URL: String = "https://api.github.com/repos/grikirster-stack/glitch-core/releases/latest"
 const APK_SUFFIX: String = "-android.apk"
+## Файл стабильного канала (docs/adr/0015-release-channels.md): версия, которая лежит в
+## магазинах. Его спрашивает сборка для магазина (Store) — вместо релизов GitHub.
+const CHANNEL_URL: String = "https://raw.githubusercontent.com/grikirster-stack/glitch-core/main/channels/stable.json"
+const CHANNEL_FORMAT: String = "glitch-channel/1"
 
 
 ## JSON последнего релиза → {tag, html_url, apk_url}. {} при любой проблеме.
@@ -40,6 +44,23 @@ static func parse_release(json_text: String) -> Dictionary:
 				apk_url = url
 			break
 	return {"tag": tag, "html_url": html_url, "apk_url": apk_url}
+
+
+## JSON файла канала → {tag}. {} — это не файл стабильного канала или версии в нём нет.
+static func parse_channel(json_text: String) -> Dictionary:
+	var text: String = json_text.strip_edges()
+	if not text.begins_with("{"):
+		return {}
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	var data: Dictionary = parsed
+	if str(data.get("format", "")) != CHANNEL_FORMAT or str(data.get("channel", "")) != "stable":
+		return {}
+	if typeof(data.get("build", null)) != TYPE_STRING:
+		return {}
+	var tag: String = _version_of(String(data["build"]))
+	return {"tag": tag} if tag != "" else {}
 
 
 ## tag новее current. «dev», пусто и мусор — не новее. 0.6.10 > 0.6.9.

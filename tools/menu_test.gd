@@ -874,7 +874,75 @@ class Runner extends Node:
 		_ok("ответ старее или сети нет — открываем ту версию, о которой знаем",
 				kept and menu.update_tag == "0.6.7" and menu.update_opened == newer_html)
 		menu.queue_free()
+		_check_store_update(body)
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+
+	## Сборка для магазина (Store, ADR-015, этап В3): про версию спрашивает файл канала, за
+	## обновлением ведёт в свой магазин. release_body — ответ релизов GitHub: ей он не нужен.
+	func _check_store_update(release_body: String) -> void:
+		var channel: String = JSON.stringify({"format": "glitch-channel/1", "channel": "stable", "build": "v0.70.0"})
+		_ok("файл канала: версия, которая лежит в магазинах", UpdateCheck.parse_channel(channel) == {"tag": "0.70.0"},
+				str(UpdateCheck.parse_channel(channel)))
+		var junk: Array = [
+			"не json", "[]", JSON.stringify({"format": "чужой/1", "channel": "stable", "build": "v0.70.0"}),
+			JSON.stringify({"format": "glitch-channel/1", "channel": "latest", "build": "v0.70.0"}),
+			JSON.stringify({"format": "glitch-channel/1", "channel": "stable", "build": 70}),
+			JSON.stringify({"format": "glitch-channel/1", "channel": "stable", "build": "v0.70"}),
+			JSON.stringify({"format": "glitch-channel/1", "channel": "stable"}),
+		]
+		var rejected: bool = true
+		for text in junk:
+			if not UpdateCheck.parse_channel(String(text)).is_empty():
+				rejected = false
+		_ok("не файл канала, чужой канал и версия не того вида отброшены", rejected)
+		var ours: Dictionary = UpdateCheck.parse_channel(FileAccess.get_file_as_string("res://channels/stable.json"))
+		_ok("файл канала в репозитории читается игрой", not ours.is_empty() and UpdateCheck.should_check(String(ours.get("tag", "")), false),
+				str(ours))
+		var presets: String = FileAccess.get_file_as_string("res://export_presets.cfg")
+		_ok("имя пакета в ссылках на магазин — то же, что у сборки Android",
+				presets.contains("package/unique_name=\"%s\"" % Store.PACKAGE), Store.PACKAGE)
+		# Сборка с GitHub.
+		Store.test_id = ""
+		var menu = load(MENU_SCENE).instantiate()
+		_ok("сборка с GitHub: про версию спрашивает релизы GitHub, ссылок на магазин нет", not Store.is_store()
+				and menu.update_source() == UpdateCheck.RELEASES_URL and Store.links().is_empty()
+				and menu.update_found(channel).is_empty() and not menu.update_found(release_body).is_empty())
+		# Сборки для магазинов.
+		var want: Dictionary = {
+			"getapps": ["mimarket://details?id=com.glitchcore.game", "https://global.app.mi.com/details?id=com.glitchcore.game"],
+			"rustore": ["rustore://apps.rustore.ru/app/com.glitchcore.game", "https://www.rustore.ru/catalog/app/com.glitchcore.game"],
+			"gplay": ["market://details?id=com.glitchcore.game", "https://play.google.com/store/apps/details?id=com.glitchcore.game"],
+		}
+		var linked: bool = Store.IDS.size() == want.size()
+		for store in want:
+			Store.test_id = store
+			if Store.id() != store or Array(Store.links()) != want[store]:
+				linked = false
+		_ok("у каждого магазина своя страница игры: в его приложении и в браузере", linked, str(Store.IDS))
+		Store.test_id = "appstore"
+		_ok("неизвестный магазин — это сборка с GitHub", Store.id() == "" and not Store.is_store())
+		Store.test_id = "getapps"
+		menu.set("profile_path", TestEnv.file(TMP_PROFILE))
+		add_child(menu)
+		var found: Dictionary = menu.update_found(channel)
+		_ok("сборка для магазина: про версию спрашивает файл канала; ответ релизов GitHub ей не годится",
+				menu.update_source() == UpdateCheck.CHANNEL_URL and menu.update_found(release_body).is_empty()
+				and found == {"tag": "0.70.0", "html_url": want["getapps"][1], "apk_url": ""}, str(found))
+		menu._apply_update(found)
+		_ok("в магазине версия новее — «Обновить до 0.70.0» ведёт на страницу игры в приложении магазина",
+				menu.update_button.visible and String(menu.update_button.text) == "Обновить до 0.70.0"
+				and menu.update_url == want["getapps"][0] and not String(menu.update_url).contains("github"),
+				"%s → %s" % [String(menu.update_button.text), menu.update_url])
+		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), release_body.to_utf8_buffer())
+		_ok("нажатие: ответ релизов GitHub ничего не меняет — открыт магазин",
+				menu.update_tag == "0.70.0" and menu.update_opened == want["getapps"][0], menu.update_opened)
+		var next: String = JSON.stringify({"format": "glitch-channel/1", "channel": "stable", "build": "v0.71.0"})
+		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), next.to_utf8_buffer())
+		_ok("пока меню стояло, канал сдвинулся — кнопка зовёт на версию свежее, всё в тот же магазин",
+				menu.update_tag == "0.71.0" and menu.update_opened == want["getapps"][0])
+		menu.queue_free()
+		Store.test_id = "?"
 
 
 	# --- Телефон (§ 8.3): имя и вид — на экране «Твой герой», на главном — кнопка «Герой».
