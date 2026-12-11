@@ -44,13 +44,20 @@ const KEEPER_AREAS: int = 8
 const KEEPER_AREA_CELLS: int = 4000
 ## Случаи, на которые у хранителя есть фразы (KeeperRules.DEFAULT_PHRASES — умолчания). Номер
 ## случая идёт по сети: только дописывать в конец.
-const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait", "patch", "new", "fuel"]
+## idea — он придумал постройку сам (голова, этап К3г): названия у неё в игре нет.
+## dig — блоки кончились, идёт добывать их сам.
+const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait", "patch", "new", "fuel", "idea", "dig"]
 ## Нашивок на грудке (keeper.patches) — не больше: он вышивает их одну за другой.
 const KEEPER_PATCHES: int = 12
 ## Во фразе хранителя — имя того, к кому он обращается (KeeperRules.fill), и название того, что
 ## он строит (случай new). Других вставок нет.
 const KEEPER_NICK: String = "{nick}"
 const KEEPER_THING: String = "{thing}"
+## Голова соседа (ADR-009, этап К3г): знаков в его характере (keeper.prompt), площадок для
+## своих построек (keeper.sites) и блоков, из которых он их строит (keeper.palette), — не больше.
+const KEEPER_PROMPT: int = 600
+const KEEPER_SITES: int = 6
+const KEEPER_PALETTE: int = 10
 ## Строк в билете порта (keeper.port.ticket) — не больше: список должен помещаться на доске.
 const PORT_TICKET_LINES: int = 6
 
@@ -651,10 +658,12 @@ static func machine_keys() -> Array:
 ##   клетка поста [x, y] для мира из сохранения;
 ##   keeps — имена построек structures, которые он держит (пусто — все);
 ##   areas — области мира, которые он держит такими, какими застал: [{name, rect: [x, y, w, h]}];
-##   pace — блоков в секунду; carry — блоков за ходку; supply — блоков в минуту ему
-##   подвозят сами (0 — только то, что принесут игроки);
-##   stock — запас его сундука; phrases — что он говорит: hello, fix, tidy, done, wait;
-##   port — порт котолётов, который он держит (_parse_port).
+##   pace — блоков в секунду; carry — блоков за ходку;
+##   stock — стартовый запас его сундука: выдаётся один раз (и ещё раз, когда вырос номер
+##   запаса kit); бесплатного подвоза нет — остальное он добывает сам;
+##   phrases — что он говорит: hello, fix, tidy, done, wait;
+##   port — порт котолётов, который он держит (_parse_port);
+##   prompt, sites, site, palette, rest — что он строит сам (_parse_head).
 static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
 	p["keeper"] = {}
 	if v == null:
@@ -669,8 +678,10 @@ static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, wa
 	var k: Dictionary = {"name": nm, "look": [0, 4, 2, 0], "x": null, "keeps": [], "areas": [],
 			"pace": _clamp(v, "pace", 1.0, 0.25, 4.0, warns, "keeper"),
 			"carry": int(_clamp(v, "carry", 8.0, 1.0, 24.0, warns, "keeper")),
-			"supply": _clamp(v, "supply", 6.0, 0.0, 60.0, warns, "keeper"),
-			"stock": _items(v.get("stock", []), slots, errors, "keeper.stock", 12), "phrases": {}}
+			"stock": _keeper_stock(v.get("stock", []), slots, errors),
+			"kit": int(_clamp(v, "kit", 0.0, 0.0, 99.0, warns, "keeper")), "phrases": {}}
+	if v.has("supply"):
+		warns.append("keeper.supply больше не работает: бесплатного подвоза нет — блоки сосед добывает сам или ждёт, пока их принесут; уберите ключ")
 	var look = v.get("look", null)
 	if look is Array and look.size() == 4:
 		k["look"] = [clampi(int(look[0]), 0, 15), clampi(int(look[1]), 4, 7), clampi(int(look[2]), 0, 4),
@@ -732,6 +743,7 @@ static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, wa
 	k["library_days"] = int(_clamp(v, "library_days", 3.0, 1.0, 30.0, warns, "keeper"))
 	k["port"] = _parse_port(v.get("port", null), slots, errors, warns)
 	k["patches"] = _parse_patches(v, nm, errors, warns)
+	_parse_head(v, k, p, slots, errors, warns)
 	if (k["keeps"] as Array).is_empty() and (k["areas"] as Array).is_empty() and known.is_empty() \
 			and (k["port"] as Dictionary).is_empty():
 		warns.append("keeper: держать нечего — в файле нет ни построек (structures), ни областей (keeper.areas), ни порта (keeper.port)")
@@ -754,6 +766,117 @@ static func _parse_keeper(v, p: Dictionary, slots: Dictionary, errors: Array, wa
 			if not lines.is_empty():
 				(k["phrases"] as Dictionary)[String(case)] = lines
 	p["keeper"] = k
+
+
+## Стартовый запас сундука хранителя: [["ПРЕДМЕТ", n], …] → [[id, n], …]. Кроме обычных
+## предметов годится блок, у которого своего предмета в игре больше нет, но он падает с тайла
+## (железный и медный блоки): такими блоками хранитель чинит свои постройки.
+static func _keeper_stock(v, slots: Dictionary, errors: Array) -> Array:
+	var out: Array = []
+	for e in _arr(v):
+		if not (e is Array) or e.size() != 2:
+			errors.append("keeper.stock: элемент — [\"ПРЕДМЕТ\", сколько]")
+			continue
+		if out.size() >= 12:
+			errors.append("keeper.stock: не больше 12 строк")
+			break
+		var key: String = String(e[0])
+		var id: int = item_id(key, slots)
+		if id < 0:
+			var raw: int = IDs.I.keys().find(key.strip_edges().to_upper())
+			for t in IDs.T.size():
+				if raw > 0 and DB.tile_drop(t) == raw:
+					id = raw
+		if id < 0:
+			errors.append("keeper.stock: «%s» — нет такого предмета" % key)
+			continue
+		out.append([id, clampi(int(e[1]), 1, 999)])
+	return out
+
+
+## Голова соседа (ADR-009, этап К3г, KeeperHead): что он строит сам, когда чинить нечего.
+##   prompt — его характер и что он любит строить: читает только служба головы на сервере,
+##   в игре этого текста нет;
+##   sites — его площадки: колонки от центра мира (как x у построек), середина площадки;
+##   site — [ширина, высота] площадки; palette — блоки, из которых он строит своё (нет ключа —
+##   блоки его построек structures); rest — минут отдыха между своими постройками.
+## Площадок нет — своего он не строит.
+static func _parse_head(v: Dictionary, k: Dictionary, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
+	var prompt: String = String(v.get("prompt", "")).strip_edges() if v.get("prompt", "") is String else ""
+	if v.has("prompt") and not (v["prompt"] is String):
+		errors.append("keeper.prompt: нужен текст — кто он и что любит строить")
+	if prompt.length() > KEEPER_PROMPT:
+		warns.append("keeper.prompt: длиннее %d знаков — обрезан" % KEEPER_PROMPT)
+		prompt = prompt.substr(0, KEEPER_PROMPT)
+	k["prompt"] = prompt
+	k["rest"] = _clamp(v, "rest", 10.0, 2.0, 240.0, warns, "keeper")
+	var size: Vector2i = KeeperHead.SITE_DEF
+	var raw_size = v.get("site", null)
+	if raw_size is Array and raw_size.size() == 2 and (raw_size[0] is int or raw_size[0] is float) \
+			and (raw_size[1] is int or raw_size[1] is float):
+		size = Vector2i(clampi(int(raw_size[0]), KeeperHead.SITE_MIN.x, KeeperHead.SITE_MAX.x),
+				clampi(int(raw_size[1]), KeeperHead.SITE_MIN.y, KeeperHead.SITE_MAX.y))
+		if size != Vector2i(int(raw_size[0]), int(raw_size[1])):
+			warns.append("keeper.site: площадка — от %d×%d до %d×%d, взято %d×%d" % [KeeperHead.SITE_MIN.x,
+					KeeperHead.SITE_MIN.y, KeeperHead.SITE_MAX.x, KeeperHead.SITE_MAX.y, size.x, size.y])
+	elif raw_size != null:
+		warns.append("keeper.site: нужно [ширина, высота] — взято %d×%d" % [size.x, size.y])
+	k["site"] = [size.x, size.y]
+	# Блоки для своих построек: что названо, а не названо — блоки его построек файла.
+	var palette: Array = []
+	if v.has("palette"):
+		for raw in _arr(v["palette"]):
+			if palette.size() >= KEEPER_PALETTE:
+				warns.append("keeper.palette: не больше %d блоков — лишние пропущены" % KEEPER_PALETTE)
+				break
+			var key: String = String(raw).strip_edges()
+			var tid: int = tile_id(key, slots)
+			if tid <= IDs.T.AIR or DB.is_liquid(tid):
+				errors.append("keeper.palette: «%s» — нет такого блока (жидкости и воздух не годятся)" % key)
+				continue
+			var canon: String = key if key.begins_with("custom:") else key.to_upper()
+			if not palette.has(canon):
+				palette.append(canon)
+	else:
+		var keeps: Array = k["keeps"]
+		for s in p["structures"]:
+			if not keeps.is_empty() and not keeps.has(String(s["name"])):
+				continue
+			for ch in (s["legend"] as Dictionary):
+				var t: int = int(s["legend"][ch])
+				if t <= IDs.T.AIR or DB.is_liquid(t) or palette.size() >= KEEPER_PALETTE:
+					continue
+				var name: String = String(IDs.T.keys()[t])
+				if t >= IDs.T.CUSTOM_0 and t <= IDs.T.CUSTOM_7:
+					name = "custom:%s" % String(p["blocks"][t - IDs.T.CUSTOM_0]["key"])
+				if not palette.has(name):
+					palette.append(name)
+	k["palette"] = palette
+	var sites: Array = []
+	if v.has("sites") and not (v["sites"] is Array):
+		errors.append("keeper.sites: нужен список колонок от центра мира — [100, 120]")
+	for raw in _arr(v.get("sites", [])):
+		if sites.size() >= KEEPER_SITES:
+			warns.append("keeper.sites: не больше %d площадок — лишние пропущены" % KEEPER_SITES)
+			break
+		if not (raw is int or raw is float):
+			errors.append("keeper.sites: площадка — число, колонка от центра мира (как x у построек)")
+			continue
+		var x: int = clampi(int(raw), -300, 300)
+		var clash: bool = false
+		for other in sites:
+			if absi(int(other) - x) < size.x + KeeperHead.SITE_GAP:
+				clash = true
+		if clash:
+			errors.append("keeper.sites: площадка %d наезжает на соседнюю — между серединами нужно не меньше %d колонок" % [
+					x, size.x + KeeperHead.SITE_GAP])
+			continue
+		sites.append(x)
+	k["sites"] = sites
+	if not sites.is_empty() and palette.is_empty():
+		errors.append("keeper.sites: строить не из чего — назовите блоки в keeper.palette")
+	if not sites.is_empty() and prompt == "":
+		warns.append("keeper.prompt пуст: свои постройки он будет придумывать без характера")
 
 
 ## Нашивки хранителя (keeper.patches): рисунки на грудке, которые он вышивает один за другим —

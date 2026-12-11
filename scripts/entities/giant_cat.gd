@@ -82,8 +82,7 @@ func sleeping() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	var hero: Node2D = UI.player
-	show_name = hero != null and is_instance_valid(hero) and hero.global_position.distance_to(global_position) < 90.0
+	show_name = UI.eye().distance_to(global_position) < 90.0   # герой или камера редактора карты
 	if net_puppet:
 		_puppet_tick(delta)
 		_hearts_t = 1.2 if (flags & F_HEARTS) != 0 and _hearts_t <= 0.0 else maxf(0.0, _hearts_t - delta)

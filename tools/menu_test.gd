@@ -1359,6 +1359,18 @@ class Runner extends Node:
 				and menu.workshop_reset_buttons[1].visible and not menu.workshop_reset_buttons[0].visible
 				and String(kept.get("load", "")) == creative.slot(2) and int(kept.get("seed", 0)) == 555
 				and int(kept.get("creative", 0)) == 2, "%s; %s" % [menu.workshop_buttons[1].text, str(kept)])
+		# Редактор карты (этап М5): у занятого слота — «Играть»: та же карта, сразу обычная игра.
+		var play_ses: Dictionary = mm.workshop_play_session(2, mm.workshop_info(2))
+		var wide2: Array = []
+		for c in page.find_children("*", "Control", true, false):
+			if (c as Control).is_visible_in_tree() and (c as Control).size.x > menu.size.x + 1.0:
+				wide2.append((c as Control).get_class())
+		_ok("у занятого слота кнопка «Играть», у пустого её нет; её сессия грузит ту же карту с пометкой play",
+				menu.workshop_play_buttons.size() == slots and menu.workshop_play_buttons[1].visible
+				and not menu.workshop_play_buttons[0].visible and String(menu.workshop_play_buttons[1].text).contains("Играть")
+				and bool(play_ses.get("play", false)) and String(play_ses.get("load", "")) == creative.slot(2)
+				and int(play_ses.get("creative", 0)) == 2 and not kept.has("play") and wide2.is_empty()
+				and page.get_combined_minimum_size().y <= 700.0, "%s; шире окна: %s" % [str(play_ses), str(wide2)])
 		# «Загрузить» мастерскую показывает с пометкой, а хосту её не даёт.
 		menu.show_load("single")
 		var row: int = -1

@@ -75,6 +75,13 @@ func _run() -> void:
 		push_error("creative_shot: мастерская не поднялась")
 		quit(1)
 		return
+	# Мастерская из меню открывается редактором карты (этап М5); эти кадры — про котика в
+	# мастерской: «пройтись котиком».
+	var editor = current_scene.get("map_editor")
+	if editor != null:
+		editor.call("set_cat", true)
+		game.call("set_clock", 0)   # часы идут сами, как в мастерской до редактора
+		await _frames(10)
 	player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
 	var hud: Node = ui.get("hud")
 	if hud != null:
