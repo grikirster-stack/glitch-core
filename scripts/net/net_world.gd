@@ -278,6 +278,7 @@ func _explore_others() -> void:
 			continue
 		_hero_cells[k] = c
 		World.reveal_around(c, World.explore_radius_at(c))
+		World.yard_view(c)   # товарищ на макушке Большого дерева: карта открывается всем
 
 
 # ------------------------------------------------------------------ ХОСТ: ДЕЛЬТЫ

@@ -1,0 +1,168 @@
+class_name HomeYard
+extends RefCounted
+## Двор у Большого дерева (ADR-012, docs/home-yard.md): дерево с домиком над лагерем.
+##
+## Отзыв детей — «место старта не нравится»: ровная площадка, над ней пусто, потрогать
+## нечего. Теперь лагерь стоит под деревом из блоков: его видно с первой секунды, на него
+## лезут, в домике на ветке — сундук с гостинцами, с макушки видно далеко. Блоки дерева —
+## обычные: домик можно достроить, крону — разобрать на листву.
+##
+## Дерево стоит **по центру**, над лагерем (просьба владельца: «чтоб оно было по центру»).
+## Вещи лагеря остаются, где были: ствол начинается с шестой клетки над настилом, под ним —
+## арка, её тёмная кора — фон. Пустая середина лагеря (место ядра) — как раз посреди арки, а
+## панели и лампы по бокам от неё встали, как столбики и фонари у ворот.
+##
+## Здесь — только рисунок и числа. Ставит дерево генератор (World._place_yard), и только
+## на лугу без файла мира и без главы кампании: у них у лагеря своё.
+##
+## Клетки считаются от лагеря: X — столбец от его середины (влево — минус), высота — от
+## ряда, где стоит герой на настиле лагеря (0), вверх.
+
+## Столбец левого края рисунка.
+const X0: int = -15
+## Рисунок сверху вниз. L — листва, T — кора, p — доски, R — черепица, o — гирлянда,
+## G — стекло (окно). Фоны (клетка остаётся, какой была): w — дощатая стенка, h — дупло
+## (арка под стволом и клетка ветки под домиком, где её пересекает лиана), C — сундук с
+## гостинцами (за ним та же стенка). Пробел — не трогать.
+const ROWS: PackedStringArray = [
+	"          LLLLLLLLLLL          ",
+	"    LLLLLLLLLLoLLLLLLLLLLLL    ",
+	"  LLLLLLLLLLLLLLLLLLoLLLLLLLL  ",
+	" LLLLLLoLLLLLLLLLLLLLLLLoLLLLL ",
+	"LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+	"LLLLLLLLLoLLLLLLLLLLLLLLLLLLLLL",
+	"LLoLLLLLLLLL     TLLLLLLLLLoLLL",
+	" LLLRRRRLLL      TLLLLLoLLLLLL ",
+	" LRRRRRRRRL TTTTTTLLLLLLLLLLL  ",
+	" RRRRRRRRRR TTTTTT LoLLLLLL    ",
+	"  pwwowwwpo  TTTTT             ",
+	"  Gwwwwww    TTTTT             ",
+	"  pwCwwww    TTTTT             ",
+	"  ppppppppp  TTTTT             ",
+	"         TThTTTTTT             ",
+	"             TTTTT             ",
+	"             TTTTT             ",
+	"             ThhhT             ",
+	"             hhhhh             ",
+	"             hhhhh             ",
+	"             hhhhh             ",
+	"             hhhhh             ",
+	"             hhhhh             ",
+]
+## Ствол: столбцы от и до, высота верхней клетки. На ней стоят — это макушка. Слева к ней
+## прирос сук (столбец TOP_X.x): с лианы шаг вправо — и котик наверху. Справа на макушке
+## перила из коры в две клетки: с пятнадцати клеток падают все.
+const TRUNK_X: Vector2i = Vector2i(-2, 2)
+const TRUNK_TOP: int = 14
+## Где стоят на макушке: столбцы от и до (сук и ствол без перил).
+const TOP_X: Vector2i = Vector2i(-3, 1)
+## Высоты клеток коры посреди ствола, по которым узнаём, что дерево стоит (World.yard_stands).
+const STAND_H: Array[int] = [6, 9, 13]
+## Арка под стволом: столько клеток над настилом свободно под всем стволом (посередине — на
+## клетку больше): вещи лагеря, луч вдоль настила и прыжок на бегу — котик в прыжке достаёт
+## головой до 4,6 клетки и за ствол не цепляется. Кора ствола начинается выше.
+const ARCH_H: int = 5
+## Лиана у ствола: столбец воздуха от этой высоты и до настила (нижняя клетка лианы — та,
+## где стоит герой: с настила за неё берутся клавишей «вверх»). Столбец свободен от вещей
+## лагеря: между панелью и лампой.
+const SHAFT_X: int = -4
+const LIANA_TOP: int = 15
+## Ветка под домиком: высота её клеток. Идёт от ствола под пол домика; в столбце лианы ветка —
+## фон (тёмная кора): лиана висит перед ней и не рвётся, по ней лезут насквозь.
+const BRANCH_H: int = 8
+## Под деревом мягко — опавшая листва: в этих столбцах падение не ранит (World.yard_soft).
+## С домика, крыши и макушки падают все, а двор — не место, где новичок гибнет в первую
+## минуту. Вся площадка лагеря: крона накрывает её целиком.
+const SOFT_X: Vector2i = Vector2i(-17, 17)
+## Листва лежит на настиле, а не в шахте: мягко там, где герой приземлился не глубже стольких
+## клеток под ним. Вырыл под деревом колодец на сорок клеток — падать в него больно.
+const SOFT_DEPTH: int = 2
+## Гостинцы в сундуке домика.
+const GIFTS: Array = [[IDs.I.APPLE, 6], [IDs.I.FIREWORK, 6], [IDs.I.SEED_APPLE, 2], [IDs.I.LAMP, 4]]
+## Первый кадр новой игры (main.gd, ViewZoom.intro): камера смотрит на этот столбец и эту
+## высоту — середину дерева.
+const INTRO_X: int = 0
+const INTRO_H: int = 11
+## С самого начала туман открыт над двором, лагерем и лугом вокруг — на весь первый кадр и
+## на широкий экран телефона: столбцы от и до. По высоте — от неба над кроной до пары клеток
+## под травой (World._yard_reveal): пещеры под двором остаются закрытыми.
+const OPEN_X: Vector2i = Vector2i(-48, 48)
+const OPEN_SKY: int = 10
+const OPEN_GROUND: int = 2
+## Дом — на виду всегда: в этих столбцах (двор и лагерь) исследованное не затемняется, даже
+## когда герой отошёл (World.yard_lit_rect, FogLayer). Луг по бокам темнеет как обычно.
+const LIT_X: Vector2i = Vector2i(-24, 24)
+## С макушки открывается карта: столько столбцов в каждую сторону от ствола, столько рядов
+## неба над макушкой и столько рядов под травой.
+const VIEW_HALF: int = 110
+const VIEW_SKY: int = 10
+const VIEW_GROUND: int = 3
+## Коды фона клетки — те же, что World.SHEATH_PLANK и World.SHEATH_HOLLOW (сценарий сверяет).
+const BACK_PLANK: int = 2
+const BACK_HOLLOW: int = 3
+
+
+static func width() -> int:
+	return ROWS[0].length()
+
+
+static func height() -> int:
+	return ROWS.size()
+
+
+## Тайл символа рисунка; −1 — символ не тайл (фон, сундук, пробел).
+static func tile_of(ch: String) -> int:
+	match ch:
+		"L":
+			return IDs.T.FOLIAGE
+		"T":
+			return IDs.T.BARK
+		"p":
+			return IDs.T.PLANKS
+		"R":
+			return IDs.T.ROOF
+		"o":
+			return IDs.T.GARLAND
+		"G":
+			return IDs.T.GLASS
+	return -1
+
+
+## Фон клетки для символа рисунка (код World.SHEATH_*); 0 — символ не фон.
+static func back_of(ch: String) -> int:
+	match ch:
+		"w", "C":
+			return BACK_PLANK
+		"h":
+			return BACK_HOLLOW
+	return 0
+
+
+## Клетка мира для столбца рисунка i и его ряда r. camp — клетка героя посреди лагеря
+## (World.beacon_cell: столбец середины и ряд над настилом).
+static func cell(camp: Vector2i, i: int, r: int) -> Vector2i:
+	return Vector2i(camp.x + X0 + i, camp.y - (ROWS.size() - 1 - r))
+
+
+## Клетка мира по столбцу от лагеря и высоте над настилом.
+static func at(camp: Vector2i, x: int, h: int) -> Vector2i:
+	return Vector2i(camp.x + x, camp.y - h)
+
+
+## Символ рисунка в клетке мира c; пробел — клетка не из рисунка.
+static func char_at(camp: Vector2i, c: Vector2i) -> String:
+	var i: int = c.x - camp.x - X0
+	var r: int = ROWS.size() - 1 - (camp.y - c.y)
+	if r < 0 or r >= ROWS.size() or i < 0 or i >= ROWS[r].length():
+		return " "
+	return ROWS[r][i]
+
+
+## Рамка рисунка в клетках мира.
+static func rect(camp: Vector2i) -> Rect2i:
+	return Rect2i(camp.x + X0, camp.y - (ROWS.size() - 1), ROWS[0].length(), ROWS.size())
+
+
+## Макушка: клетки, где стоит герой на верху ствола (и клетка над ними — прыгнул).
+static func top_rect(camp: Vector2i) -> Rect2i:
+	return Rect2i(camp.x + TOP_X.x, camp.y - TRUNK_TOP - 2, TOP_X.y - TOP_X.x + 1, 2)

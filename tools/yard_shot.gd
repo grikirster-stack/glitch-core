@@ -1,0 +1,158 @@
+extends SceneTree
+## Кадры двора у Большого дерева (docs/home-yard.md):
+##   docs/img/shots/yard_day.png     — дерево с домиком и лагерь днём;
+##   docs/img/shots/yard_evening.png — вечер: гирлянды в кроне светят;
+##   docs/img/shots/yard_top.png     — котик на макушке, карта открылась;
+##   docs/img/shots/yard_intro.png   — первый кадр новой игры: общий план двора.
+## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
+##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
+##     --windowed --position -10000,-10000 --resolution 1280x720 \
+##     --script res://tools/yard_shot.gd -- --seed=4242 --view=day
+## Ключи: --view=day|evening|top|intro — какой кадр; --out=путь — куда записать; --zoom=1.5 и
+## --cam=x,h — камера (столбец от лагеря и высота над настилом); --time=0.3 — время суток;
+## --village=surface|sky|deep — где Мурград (по умолчанию — по сиду); --hud — оставить HUD;
+## --at=секунды — кадр intro через столько секунд после старта (по умолчанию 0.8: общий план).
+##
+## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
+
+const HARD_LIMIT: float = 60.0
+const VIEWS: Dictionary = {
+	"day": {"out": "res://docs/img/shots/yard_day.png", "time": 0.30, "zoom": 1.5, "cam": Vector2i(0, 10),
+			"hero": Vector2i(1, 0), "hud": false},
+	"evening": {"out": "res://docs/img/shots/yard_evening.png", "time": 0.71, "zoom": 1.8, "cam": Vector2i(0, 11),
+			"hero": Vector2i(-8, 10), "hud": false},
+	"top": {"out": "res://docs/img/shots/yard_top.png", "time": 0.30, "zoom": 2.0, "cam": Vector2i(0, 13),
+			"hero": Vector2i(-1, 15), "hud": true},
+	# Новая игра как есть: камеру и героя не трогаем — показ двора идёт сам (ViewZoom.intro).
+	"intro": {"out": "res://docs/img/shots/yard_intro.png", "time": -1.0, "zoom": 0.0, "cam": Vector2i.ZERO,
+			"hero": Vector2i.ZERO, "hud": true},
+}
+
+var _elapsed: float = 0.0
+
+
+func _initialize() -> void:
+	if DisplayServer.get_name() == "headless":
+		print("yard_shot: headless не рендерит — нужен прогон с окном за экраном")
+		quit(1)
+		return
+	root.set_flag(Window.FLAG_NO_FOCUS, true)
+	root.position = Vector2i(-10000, -10000)
+	_boot.call_deferred()
+
+
+func _boot() -> void:
+	var scene: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(scene)
+	current_scene = scene
+	_run.call_deferred()
+
+
+func _process(delta: float) -> bool:
+	_elapsed += delta
+	if _elapsed > HARD_LIMIT:
+		push_error("yard_shot: превышен лимит %.0f с" % HARD_LIMIT)
+		quit(2)
+		return true
+	return false
+
+
+func _run() -> void:
+	var world: Node = root.get_node("World")
+	var game: Node = root.get_node("Game")
+	var view: Dictionary = VIEWS["day"]
+	var name: String = "day"
+	var village: int = -1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--view=") and VIEWS.has(a.substr(7)):
+			name = a.substr(7)
+			view = VIEWS[name]
+	var out: String = String(view["out"])
+	var zoom: float = float(view["zoom"])
+	var cam_at: Vector2i = view["cam"]
+	var time: float = float(view["time"])
+	var hud_on: bool = bool(view["hud"])
+	var intro_at: float = 0.8
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			out = a.substr(6)
+		elif a.begins_with("--at="):
+			intro_at = float(a.substr(5))
+		elif a.begins_with("--zoom="):
+			zoom = float(a.substr(7))
+		elif a.begins_with("--time="):
+			time = float(a.substr(7))
+		elif a.begins_with("--cam="):
+			var p: PackedStringArray = a.substr(6).split(",")
+			cam_at = Vector2i(int(p[0]), int(p[1]))
+		elif a.begins_with("--village="):
+			village = {"surface": 0, "sky": 1, "deep": 2}.get(a.substr(10), -1)
+		elif a == "--hud":
+			hud_on = true
+	if village >= 0:
+		world.set("village_force", village)
+		if world.get("tilemap"):
+			world.get("tilemap").clear()
+		world.call("generate", int(world.get("world_seed")))
+		game.call("reset_run")
+	if not bool(world.call("yard_stands")):
+		push_error("yard_shot: в этом мире Большого дерева нет")
+		quit(1)
+		return
+	var player: Node2D = current_scene.get("player")
+	var ui: Node = root.get_node_or_null("UI")
+	var hud: Node = ui.get("hud") if ui != null else null
+	# Прицел мыши в кадр не идёт: рамка цели копки с крестиком (hud._cross) и призрак «куда
+	# встанет вещь из лапы» (hud._build_fx). Настоящая мышь у окна за экраном — где-то сбоку: рамка
+	# вставала то на настил под лапами, то на листву над головой, а призрак фонаря — в угол кадра.
+	for layer in ["_cross", "_build_fx"]:
+		var aim: CanvasItem = hud.get(layer) if hud != null else null
+		if aim != null:
+			aim.visible = false
+	if name == "intro":
+		while _elapsed < intro_at:
+			await process_frame
+		_save(out)
+		return
+	player.get("view_zoom").call("skip_intro")
+	game.set("time_of_day", time)
+	game.set("game_time", 30.0)   # стартовые подсказки уже погасли
+	await _frames(8)
+	var camp: Vector2i = world.get("beacon_cell")
+	var hero: Vector2i = view["hero"]
+	player.global_position = world.cell_to_world(Vector2i(camp.x + hero.x, camp.y - hero.y)) + Vector2(0.0, -3.0)
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", -1)
+	player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
+	player.set("invuln", 1.0e9)
+	player.get("inv").set("selected", 9)   # пустая лапа: без рамки «куда поставить» у курсора
+	world.call("reveal_around", Vector2i(camp.x, camp.y - 8), 46)
+	# Кадр с макушки: котик встал на ствол — карта открывается сама (World.yard_view).
+	await _frames(50 if name == "top" else 12)
+	var cam: Camera2D = player.get("camera")
+	if cam != null:
+		cam.position_smoothing_enabled = false
+		cam.zoom = Vector2(zoom, zoom)
+		cam.global_position = world.cell_to_world(Vector2i(camp.x + cam_at.x, camp.y - cam_at.y))
+		cam.reset_smoothing()
+	if hud != null:
+		hud.set("tutorial_text", "")
+		hud.set("hint_text", "")
+		if not hud_on:
+			hud.set("visible", false)
+	await _frames(10)
+	_save(out)
+
+
+func _save(out: String) -> void:
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(out)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err: int = img.save_png(path)
+	print("yard_shot: %s (%d)" % [out, err])
+	quit(0 if err == OK else 1)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame

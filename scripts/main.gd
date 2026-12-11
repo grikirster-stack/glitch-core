@@ -93,6 +93,9 @@ func _start() -> void:
 			Universe.base_port = int(a.substr(16))
 		elif a.begins_with("--universe-sleep="):
 			Universe.sleep_after = maxf(5.0, float(a.substr(17)))
+	# Двор у Большого дерева (ADR-012): в мире главы у лагеря стоит площадка главы — дерево
+	# не ставим. Клиент знает главу из приветствия: его мир совпадает с миром хоста.
+	World.yard_skip = mission_id != ""
 	if mission_id == "post_snow" and not Net.is_client():
 		World.biome = Biomes.SNOW
 		seed_value = Biomes.world_seed(Campaign.SEED, Biomes.SNOW)
@@ -236,8 +239,26 @@ func _start() -> void:
 	_net_start()   # СЕТЬ (ADR-002): --mp-host, сетевые сценарии --mp-scenario
 	_menu_load()   # МЕНЮ «Загрузить» (#132): одиночная игра из сохранения
 	_editor_start()   # МАСТЕРСКАЯ (ADR-011, этап М5): редактор карты
+	# ДВОР (ADR-012): первый кадр своей новой игры — дерево с домиком и лагерь целиком.
+	if scenarios.is_empty() and mission_id == "" and not _args.has("--test") and not _net.has("scenario"):
+		_yard_intro()
 	if Game.first_flight() and Net.is_authority():
 		Game.mission.resume_checkpoint()
+
+
+## Новая игра на лугу начинается с общего плана: Большое дерево с домиком и лагерь видны
+## целиком, потом камера подъезжает к котику (ViewZoom.intro). Отзыв детей — «место старта не
+## нравится»: дом надо показать в первую же секунду, а обычный зум открывает от него полствола.
+## Только своя новая игра: загрузка, глава, мастерская, чужой мир по сети, сценарии и автотест
+## начинаются как раньше (--no-intro — без показа: съёмка кадров).
+func _yard_intro() -> void:
+	if _args.has("--no-intro") or Game.creative or Net.is_client() or Net.session.has("load"):
+		return
+	if player == null or player.view_zoom == null or not World.yard_stands():
+		return
+	# Камера смотрит на середину дерева: оно стоит над лагерем, и двор виден целиком.
+	var look: Vector2 = World.cell_to_world(HomeYard.at(World.beacon_cell, HomeYard.INTRO_X, HomeYard.INTRO_H))
+	player.view_zoom.intro(look - player.global_position)
 
 
 func _intro_notify() -> void:

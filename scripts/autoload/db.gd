@@ -112,6 +112,14 @@ func _build_tile_defs() -> void:
 				"bouncy": true, "rubber": true},
 		# Серная жила: жёлтые кристаллы в глубине, у лавы. С соком каучука — резина.
 		IDs.T.SULFUR_ORE: {"solid": true, "hard": 2.2, "drop": IDs.I.SULFUR, "light": 0.0, "name": "Серная жила"},
+		# Двор у Большого дерева (ADR-012, docs/home-yard.md): из этих блоков генератор собирает
+		# дерево с домиком у лагеря. Каждый отдаёт сам себя: разобрал — поставил заново. Копатель
+		# их не роет: дом котика — не порода.
+		IDs.T.BARK: {"solid": true, "hard": 2.4, "drop": IDs.I.BARK, "light": 0.0, "name": "Кора"},   # i18n: таблица
+		IDs.T.FOLIAGE: {"solid": false, "hard": 0.3, "drop": IDs.I.FOLIAGE, "light": 0.0, "name": "Листва"},   # i18n: таблица
+		IDs.T.PLANKS: {"solid": true, "hard": 1.0, "drop": IDs.I.PLANKS, "light": 0.0, "name": "Доски"},   # i18n: таблица
+		IDs.T.ROOF: {"solid": true, "hard": 1.2, "drop": IDs.I.ROOF, "light": 0.0, "name": "Черепица"},   # i18n: таблица
+		IDs.T.GARLAND: {"solid": false, "hard": 0.4, "drop": IDs.I.GARLAND, "light": 0.9, "name": "Гирлянда"},   # i18n: таблица
 	}
 	tile_defs[IDs.T.ICE]["slippery"] = true
 	custom_style.clear()
@@ -363,6 +371,16 @@ func tile_color(id: int) -> Color:
 			return PAL["rubber_hi"]
 		IDs.T.SULFUR_ORE:
 			return PAL["sulfur"]
+		IDs.T.BARK:
+			return YARD_BARK[0]
+		IDs.T.FOLIAGE:
+			return YARD_LEAF[0]
+		IDs.T.PLANKS:
+			return YARD_PLANK[0]
+		IDs.T.ROOF:
+			return YARD_ROOF[0]
+		IDs.T.GARLAND:
+			return YARD_GLOW[0]
 		IDs.T.CUSTOM_0, IDs.T.CUSTOM_1, IDs.T.CUSTOM_2, IDs.T.CUSTOM_3, IDs.T.CUSTOM_4, \
 				IDs.T.CUSTOM_5, IDs.T.CUSTOM_6, IDs.T.CUSTOM_7:
 			return custom_style[id - IDs.T.CUSTOM_0]["colors"][0]
@@ -612,6 +630,17 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.WORK_LUMBER, "Пенёк лесоруба", Color("#8A5636"), "chest", 5, "machine:Lumber")
 	# Заводной котик (ADR-008, docs/clockwork.md): пульт с лентой команд и котик-исполнитель при нём.
 	_add_item_def(IDs.I.CLOCKWORK, "Пульт", Color("#C9A445"), "mixer", 5, "machine:Clockwork")
+	# Двор у Большого дерева (ADR-012, docs/home-yard.md): блоки дерева с домиком у лагеря.
+	# Каждый — сам себе предмет: разобрал клетку — поставил заново. Иконка — сам блок.
+	_add_item_def(IDs.I.BARK, "Кора", YARD_BARK[0], "block", 99, "tile:%d" % IDs.T.BARK)   # i18n: таблица
+	# Дупло — тоже фон клетки (код 3, World.SHEATH_HOLLOW): тёмная кора арки под стволом.
+	_add_item_def(IDs.I.BARK_HOLLOW, "Дупло", YARD_BARK[1], "sheath", 99, "sheath:3")   # i18n: таблица
+	_add_item_def(IDs.I.FOLIAGE, "Листва", YARD_LEAF[0], "block", 99, "tile:%d" % IDs.T.FOLIAGE)   # i18n: таблица
+	_add_item_def(IDs.I.PLANKS, "Доски", YARD_PLANK[0], "block", 99, "tile:%d" % IDs.T.PLANKS)   # i18n: таблица
+	_add_item_def(IDs.I.ROOF, "Черепица", YARD_ROOF[0], "block", 99, "tile:%d" % IDs.T.ROOF)   # i18n: таблица
+	_add_item_def(IDs.I.GARLAND, "Гирлянда", YARD_GLOW[0], "block", 99, "tile:%d" % IDs.T.GARLAND)   # i18n: таблица
+	# Дощатая стенка — фон клетки, как обшивка: код 2 (World.SHEATH_PLANK).
+	_add_item_def(IDs.I.PLANK_WALL, "Дощатая стенка", YARD_WALL[0], "sheath", 99, "sheath:2")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -717,6 +746,21 @@ func _build_recipes() -> void:
 	# Дверь — из брёвен; обшивка — тонкая панель: одна панель даёт четыре задние стенки.
 	_recipe(IDs.I.DOOR, 1, {IDs.I.LOG: 3}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.SHEATH, 4, {IDs.I.PANEL: 1}, "hand", 0.0, "", "seen")
+	# Уютные блоки (двор у Большого дерева, ADR-012): домик на дереве хочется достроить, а
+	# свой — сложить такой же. Доски — из бревна; из доски — четыре задние стенки (как обшивка
+	# из панели); черепица — из глины. Стенка и черепица видны, когда доски уже были в рюкзаке:
+	# новичку с глиной из стартового набора лишняя строка ни к чему.
+	_recipe(IDs.I.PLANKS, 2, {IDs.I.LOG: 1}, "hand", 0.0, "", "seen")
+	_recipe(IDs.I.PLANK_WALL, 4, {IDs.I.PLANKS: 1}, "hand", 0.0, "", "planks")
+	_recipe(IDs.I.ROOF, 2, {IDs.I.CLAY: 2}, "hand", 0.0, "", "planks")
+	# Блоки самого дерева: кора — с бревна, дупло — из коры, листва — из цветов с куста,
+	# фонарик гирлянды — фонарь с цветком. Строка появляется, когда такой блок уже побывал в
+	# рюкзаке: сняли с Большого дерева — узнали, как сделать ещё. Дерево одно, а своё дерево
+	# с домиком хочется сложить и вдали от лагеря.
+	_recipe(IDs.I.BARK, 2, {IDs.I.LOG: 1}, "hand", 0.0, "", "own")
+	_recipe(IDs.I.BARK_HOLLOW, 4, {IDs.I.BARK: 1}, "hand", 0.0, "", "own")
+	_recipe(IDs.I.FOLIAGE, 2, {IDs.I.FLOWER: 1}, "hand", 0.0, "", "own")
+	_recipe(IDs.I.GARLAND, 1, {IDs.I.LAMP: 1, IDs.I.FLOWER: 1}, "hand", 0.0, "", "own")
 	# Фейерверк (элитры набирают высоту): уголь — порох, цветок — краска искр.
 	# Виден, когда в рюкзаке побывали элитры: без крыльев это только салют.
 	_recipe(IDs.I.FIREWORK, Balance.FIREWORK_CRAFT_OUT,
@@ -894,6 +938,14 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
 	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
 			and not _seen_now(out_id, who):
+		return false
+	# Уютные блоки (ADR-012): дощатая стенка и черепица — когда в рюкзаке побывали доски
+	# (или сам блок: его сняли с домика на Большом дереве).
+	if String(r.get("reveal", "")) == "planks" and not _seen_now(IDs.I.PLANKS, who) \
+			and not _seen_now(out_id, who):
+		return false
+	# Блоки Большого дерева (кора, дупло, листва, гирлянда): когда сам блок побывал в рюкзаке.
+	if String(r.get("reveal", "")) == "own" and not _seen_now(out_id, who):
 		return false
 	# Печка: строка появляется, когда в рюкзаке побывало что-то пирожное — колосок, мука,
 	# яйцо или сам пирог (или когда печка уже была в руках).
@@ -1077,7 +1129,7 @@ func _tile_vkind(id: int) -> int:
 		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA, IDs.T.ICE, IDs.T.MUSH_CAP, \
 				IDs.T.RUBBER:
 			return VK.TOP
-		IDs.T.TREE, IDs.T.LEAVES:
+		IDs.T.TREE, IDs.T.LEAVES, IDs.T.BARK, IDs.T.FOLIAGE, IDs.T.GARLAND:
 			return VK.FLORA
 	return VK.ONE
 
@@ -1356,6 +1408,10 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_cap(t, rng)
 		IDs.T.RUBBER:
 			_paint_rubber(t, rng)
+		IDs.T.PLANKS:
+			_paint_custom(t, {"colors": YARD_PLANK, "pattern": "planks"}, rng)
+		IDs.T.ROOF:
+			_paint_shingles(t)
 		_:
 			if id >= IDs.T.CUSTOM_0 and id <= IDs.T.CUSTOM_7:
 				_paint_custom(t, custom_style[id - IDs.T.CUSTOM_0], rng)
@@ -2306,6 +2362,252 @@ func _paint_fiber(t: Image, rng: RandomNumberGenerator) -> void:
 		t.set_pixel(kx + 1, y0 + 2, WOOD_HI)
 
 
+# --------------------------------------------------- двор у Большого дерева (ADR-012)
+# Блоки дерева с домиком у лагеря (docs/home-yard.md). Три тона у каждого: основа, тень, блик —
+# цвета макета двора, который смотрели дети. Кора и листва рисуются как флора: четыре
+# фактуры и маска открытых сторон (_flora_tile), остальные — одной клеткой.
+
+const YARD_BARK: Array[Color] = [Color("#7A4E36"), Color("#553422"), Color("#9C6A48")]
+const YARD_LEAF: Array[Color] = [Color("#4FB89A"), Color("#2F7F72"), Color("#8FE0C0")]
+const YARD_BLOSSOM: Color = Color("#FFD1E8")
+const YARD_PLANK: Array[Color] = [Color("#E0B07A"), Color("#A8743E"), Color("#F6D9A8")]
+const YARD_WALL: Array[Color] = [Color("#F3DDB5"), Color("#CDAE80"), Color("#FFF1D6")]
+const YARD_ROOF: Array[Color] = [Color("#E0605A"), Color("#9E2E2B"), Color("#F59A8C")]
+const YARD_GLOW: Array[Color] = [Color("#FFC857"), Color("#B86A1E"), Color("#FFF3C4")]
+## Проволока гирлянды и кисточка под фонариком.
+const YARD_WIRE: Color = Color("#6B4A3A")
+const YARD_TASSEL: Color = Color("#E0605A")
+## На сколько пикселей вырезан открытый край листвы в каждой точке края: у фактур узор сдвинут.
+const FOLIAGE_EDGE: Array[int] = [2, 1, 0, 0, 1, 2, 1, 0, 1, 2, 2, 1, 0, 0, 1, 2]
+## Фонарик гирлянды: w — проволока, d — ободок, y — бумага, h — свет, c — огонёк, t — кисточка.
+const GARLAND_ART: PackedStringArray = [
+	"................",
+	"wwwwwwwwwwwwwwww",
+	".......ww.......",
+	".....dddddd.....",
+	"....yyyyyyyy....",
+	"...yyyhhhhyyy...",
+	"...yyhhcchhyy...",
+	"...yyhhcchhyy...",
+	"...yyyhhhhyyy...",
+	"....yyyyyyyy....",
+	".....dddddd.....",
+	".......tt.......",
+	".......tt.......",
+	"................",
+	"................",
+	"................",
+]
+
+
+## Кора: волокна сверху вниз, три борозды — у каждой фактуры на своих местах. Открытый бок
+## слева светлый, справа тёмный: ствол в четыре клетки читается круглым. Сверху — спил,
+## снизу — тень (свод арки под стволом).
+func _bark_tile(alt: int, m: int) -> Image:
+	var t: Image = _new_tile()
+	var rng: RandomNumberGenerator = _rng_for(IDs.T.BARK, 0, alt)
+	var base: Color = YARD_BARK[0]
+	var dark: Color = YARD_BARK[1]
+	var hi: Color = YARD_BARK[2]
+	var n: int = TILE_SIZE - 1
+	for x in TILE_SIZE:
+		var tone: float = rng.randf_range(-0.07, 0.07)
+		var col: Color = base.lightened(tone) if tone >= 0.0 else base.darkened(-tone)
+		for y in TILE_SIZE:
+			t.set_pixel(x, y, col)
+	for g in 3:
+		var gx: int = 2 + g * 5 + (alt + g) % 3
+		var y0: int = rng.randi_range(0, 4)
+		var y1: int = rng.randi_range(10, TILE_SIZE)
+		for y in range(y0, y1):
+			t.set_pixel(gx, y, dark)
+			if y % 3 != 0:
+				t.set_pixel(gx + 1, y, base.lerp(hi, 0.45))
+	if alt == 2:
+		# Сучок: тёмное колечко со светлой серединкой.
+		_rect(t, 6, 6, 4, 3, dark)
+		_rect(t, 7, 7, 2, 1, base.lerp(hi, 0.35))
+	if m & 8:
+		for y in TILE_SIZE:
+			t.set_pixel(0, y, hi)
+			t.set_pixel(1, y, base.lerp(hi, 0.5))
+	if m & 2:
+		for y in TILE_SIZE:
+			t.set_pixel(n, y, dark.darkened(0.15))
+			t.set_pixel(n - 1, y, base.lerp(dark, 0.6))
+	if m & 1:
+		for x in TILE_SIZE:
+			t.set_pixel(x, 0, hi)
+			t.set_pixel(x, 1, dark if x % 4 == 3 else base.lerp(hi, 0.4))
+	if m & 4:
+		for x in TILE_SIZE:
+			t.set_pixel(x, n, dark.darkened(0.2))
+	return t
+
+
+## Дупло: кора изнутри — тёмная, без бликов. Фон клетки (back_image): арка под стволом.
+func _paint_hollow(t: Image, rng: RandomNumberGenerator) -> void:
+	var base: Color = YARD_BARK[1].darkened(0.28)
+	var dark: Color = base.darkened(0.3)
+	for x in TILE_SIZE:
+		var col: Color = base.darkened(rng.randf_range(0.0, 0.12))
+		for y in TILE_SIZE:
+			t.set_pixel(x, y, col)
+	for g in 2:
+		var gx: int = 4 + g * 7
+		var y0: int = rng.randi_range(0, 3)
+		var y1: int = rng.randi_range(9, TILE_SIZE)
+		for y in range(y0, y1):
+			t.set_pixel(gx, y, dark)
+
+
+## Листва: мягкая зелень с листиками и цветами. Две фактуры светлее, одна в тени — крона не
+## выглядит заливкой. Открытые края неровные: сверху и слева светлая кромка, снизу и справа
+## тёмная, углы скруглены.
+func _foliage_tile(alt: int, m: int) -> Image:
+	var t: Image = _new_tile()
+	var rng: RandomNumberGenerator = _rng_for(IDs.T.FOLIAGE, 0, alt)
+	var shade: float = [0.0, 0.035, -0.03, -0.07][alt % 4]
+	var base: Color = YARD_LEAF[0].lightened(shade) if shade >= 0.0 else YARD_LEAF[0].darkened(-shade)
+	var dark: Color = YARD_LEAF[1]
+	var hi: Color = YARD_LEAF[2]
+	var n: int = TILE_SIZE - 1
+	_felt(t, base, base.lerp(dark, 0.45), base.lerp(hi, 0.35), rng, 0.5)
+	for i in 5:
+		var lx: int = rng.randi_range(1, TILE_SIZE - 3)
+		var ly: int = rng.randi_range(1, TILE_SIZE - 3)
+		t.set_pixel(lx, ly, hi)
+		t.set_pixel(lx + 1, ly, base.lerp(hi, 0.5))
+		t.set_pixel(lx, ly + 1, base.lerp(dark, 0.6))
+	var blossoms: int = [2, 1, 1, 0][alt % 4]
+	for i in blossoms:
+		var bx: int = 3 + i * 7 + alt
+		var by: int = 4 + ((i * 5 + alt * 3) % 8)
+		_rect(t, bx, by, 2, 2, YARD_BLOSSOM)
+		t.set_pixel(bx + 1, by + 1, YARD_BLOSSOM.darkened(0.12))
+	if m == 0:
+		return t
+	var clear: Color = Color(0, 0, 0, 0)
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var gone: bool = false
+			if (m & 1) != 0 and y < FOLIAGE_EDGE[(x + alt * 5) % TILE_SIZE]:
+				gone = true
+			if (m & 4) != 0 and n - y < FOLIAGE_EDGE[(x + 7 + alt * 3) % TILE_SIZE]:
+				gone = true
+			if (m & 8) != 0 and x < FOLIAGE_EDGE[(y + 3 + alt * 5) % TILE_SIZE]:
+				gone = true
+			if (m & 2) != 0 and n - x < FOLIAGE_EDGE[(y + 11 + alt * 3) % TILE_SIZE]:
+				gone = true
+			if (m & 9) == 9 and x + y < 4:
+				gone = true
+			if (m & 3) == 3 and (n - x) + y < 4:
+				gone = true
+			if (m & 12) == 12 and x + (n - y) < 4:
+				gone = true
+			if (m & 6) == 6 and (n - x) + (n - y) < 4:
+				gone = true
+			if gone:
+				t.set_pixel(x, y, clear)
+	var src: Image = t.duplicate()
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			if src.get_pixel(x, y).a < 0.5:
+				continue
+			var up: bool = ((m & 1) != 0) if y == 0 else src.get_pixel(x, y - 1).a < 0.5
+			var down: bool = ((m & 4) != 0) if y == n else src.get_pixel(x, y + 1).a < 0.5
+			var left: bool = ((m & 8) != 0) if x == 0 else src.get_pixel(x - 1, y).a < 0.5
+			var right: bool = ((m & 2) != 0) if x == n else src.get_pixel(x + 1, y).a < 0.5
+			if down or right:
+				t.set_pixel(x, y, dark)
+			elif up or left:
+				t.set_pixel(x, y, hi)
+	return t
+
+
+## Черепица: четыре ряда округлых плиток, ряды сдвинуты на полплитки. Блик по верху
+## каждой плитки, тень по низу, тёмный шов между соседними.
+func _paint_shingles(t: Image) -> void:
+	var base: Color = YARD_ROOF[0]
+	var dark: Color = YARD_ROOF[1]
+	var hi: Color = YARD_ROOF[2]
+	for row in 4:
+		var y0: int = row * 4
+		var off: int = 0 if row % 2 == 0 else 4
+		for x in TILE_SIZE:
+			var k: int = posmod(x - off, 8)
+			var seam: bool = k == 7
+			var corner: bool = k == 0 or k == 6
+			t.set_pixel(x, y0, dark if seam else hi)
+			t.set_pixel(x, y0 + 1, dark if seam else base)
+			t.set_pixel(x, y0 + 2, dark if seam or corner else base.lerp(dark, 0.18))
+			t.set_pixel(x, y0 + 3, dark.darkened(0.12) if seam or corner else dark)
+
+
+## Клетка гирлянды: m — с каких сторон рядом нет листвы (World._side_open). В кроне фонарик
+## висит среди листьев — фон тот же, что у листвы, с резным краем к пустым сторонам; сквозь
+## «дырку» в кроне ночью светила планета, и фонарик казался бледным квадратом. Сам по себе
+## (в домике, под веткой, в воздухе; m = 15) — фон прозрачный.
+func _garland_tile(alt: int, m: int) -> Image:
+	var t: Image = _new_tile() if m == 15 else _foliage_tile(alt, m)
+	_paint_garland(t)
+	return t
+
+
+## Гирлянда: проволока по верху клетки — соседние клетки срастаются в нитку огней — и
+## бумажный фонарик посередине. Рисуется поверх того, что уже есть в клетке.
+func _paint_garland(t: Image) -> void:
+	var cols: Dictionary = {"w": YARD_WIRE, "d": YARD_GLOW[1], "y": YARD_GLOW[0], "h": YARD_GLOW[2],
+			"c": Color.WHITE, "t": YARD_TASSEL}
+	for y in GARLAND_ART.size():
+		var row: String = GARLAND_ART[y]
+		for x in row.length():
+			var ch: String = row[x]
+			if cols.has(ch):
+				t.set_pixel(x, y, cols[ch])
+
+
+## Фоны клетки со своим рисунком (World.SHEATH_PLANK и дальше) — по порядку клеток их атласа.
+const BACK_CODES: Array[int] = [2, 3]
+
+
+## Атлас фонов: по клетке на код из BACK_CODES, в ряд (World._build_sheath_layer).
+func back_texture() -> ImageTexture:
+	var img: Image = Image.create_empty(BACK_CODES.size() * TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
+	for k in BACK_CODES.size():
+		img.blit_rect(back_image(BACK_CODES[k]), Rect2i(0, 0, TILE_SIZE, TILE_SIZE), Vector2i(k * TILE_SIZE, 0))
+	return ImageTexture.create_from_image(img)
+
+
+## Дощатая стенка — фон клетки (обшивка с кодом World.SHEATH_PLANK): доски стоймя, светлее
+## настила, чтобы домик читался домиком. Не тайл: клетка за ней остаётся воздухом.
+## Дупло (код World.SHEATH_HOLLOW) — тёмная кора изнутри.
+func back_image(code: int) -> Image:
+	var t: Image = _new_tile()
+	if code == 3:
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 0x44555045   # «DUPE»: рисунок один и тот же в каждом запуске
+		_paint_hollow(t, rng)
+		return t
+	if code != 2:
+		return t
+	var base: Color = YARD_WALL[0]
+	var dark: Color = YARD_WALL[1]
+	var hi: Color = YARD_WALL[2]
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var k: int = x % 4
+			var col: Color = base
+			if k == 0:
+				col = hi
+			elif k == 3:
+				col = dark
+			t.set_pixel(x, y, col)
+	for q in [Vector2i(1, 3), Vector2i(5, 11), Vector2i(9, 6), Vector2i(13, 13), Vector2i(2, 14), Vector2i(10, 1)]:
+		t.set_pixel(q.x, q.y, base.lerp(dark, 0.55))
+	return t
+
+
 # --------------------------------------------------- флора (ADR-003 V2, #104)
 # «Свечник» — тот же TREE (стебель) и LEAVES (шляпки): оба не твёрдые, проходимость
 # и форма дерева в мире прежние (World._place_tree). Меняется только рисунок:
@@ -2321,13 +2623,23 @@ const STEM_X: int = 6         ## левый край стебля в клетк�
 const STEM_W: int = 4         ## ширина стебля, px
 
 
-## Маска «лица» флоры для галереи: шляпка — одиночная (открыты верх и бока), стебель — середина.
+## Маска «лица» флоры для галереи: шляпка — одиночная (открыты верх и бока), стебель — середина,
+## гирлянда — сама по себе, без листвы вокруг.
 func _flora_face(id: int) -> int:
+	if id == IDs.T.GARLAND:
+		return 15
 	return 1 | 2 | 8 if id == IDs.T.LEAVES else 0
 
 
 ## Клетка флоры: id — TREE или LEAVES, alt — фактура, m — маска открытых сторон.
 func _flora_tile(id: int, alt: int, m: int) -> Image:
+	# Кора и листва Большого дерева (ADR-012) рисуются тем же порядком: фактура и маска.
+	if id == IDs.T.BARK:
+		return _bark_tile(alt, m)
+	if id == IDs.T.FOLIAGE:
+		return _foliage_tile(alt, m)
+	if id == IDs.T.GARLAND:
+		return _garland_tile(alt, m)
 	var t: Image = _new_tile()
 	if id == IDs.T.TREE:
 		paint_flora_stem(t, 0, TILE_SIZE, alt)
@@ -2689,6 +3001,8 @@ func block_icon(tid: int) -> Image:
 	var mask: int = 0
 	if vk == VK.TOP or tid == IDs.T.SAND or tid == IDs.T.GRASS:
 		mask = 1
+	if tid == IDs.T.GARLAND:
+		mask = _flora_face(tid)   # в рюкзаке — сам фонарик, без листвы вокруг
 	var img: Image = variant_image(tid, 0, 0, mask)
 	var n: int = TILE_SIZE - 1
 	for k in TILE_SIZE:

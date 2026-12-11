@@ -7,6 +7,34 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: scripts/autoload/db.gd
+msgid "Гирлянда"
+msgstr "String Light"
+
+#: scripts/autoload/db.gd
+msgid "Доски"
+msgstr "Planks"
+
+#: scripts/autoload/db.gd
+msgid "Дощатая стенка"
+msgstr "Plank Wall"
+
+#: scripts/autoload/db.gd
+msgid "Дупло"
+msgstr "Hollow"
+
+#: scripts/autoload/db.gd
+msgid "Кора"
+msgstr "Bark"
+
+#: scripts/autoload/db.gd
+msgid "Листва"
+msgstr "Leaves"
+
+#: scripts/autoload/db.gd
+msgid "Черепица"
+msgstr "Roof Tiles"
+
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
 #: scripts/machines/fish_pail.gd
@@ -87,6 +115,10 @@ msgstr "quiet"
 #: scripts/autoload/ui.gd
 msgid "Хардкор: сохранений нет."
 msgstr "Hardcore: no saves."
+
+#: scripts/autoload/world.gd
+msgid "С макушки видно далеко — карта открылась!"
+msgstr "You can see far from the treetop — the map opened up!"
 
 #: scripts/autoload/world.gd
 msgid "Шкатулка: внутри записка для дневника (J)."
@@ -575,6 +607,50 @@ msgstr "regular world"
 msgid "ровная площадка"
 msgstr "flat ground"
 
+#: scripts/core/item_notes.gd
+msgid "Доски: пол, стены и мостки домика. Из одной доски — четыре дощатые стенки"
+msgstr "Planks for the floor, walls and decks of a house. One plank makes four plank walls"
+
+#: scripts/core/item_notes.gd
+msgid "Задняя стенка домика из досок. Ходить и ставить вещи не мешает — просто уютно"
+msgstr "A back wall made of planks. You can walk and put things in front of it — it is just cozy"
+
+#: scripts/core/item_notes.gd
+msgid "Крепкий блок ствола: на таком держится домик на дереве. Ставится, как любой блок"
+msgstr "A strong trunk block: the treehouse rests on blocks like this. Place it like any block"
+
+#: scripts/core/item_notes.gd
+msgid "Листва для кроны и живой изгороди: ставится блоком, а пройти сквозь неё можно"
+msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
+
+#: scripts/core/item_notes.gd
+msgid "Тёмная кора для дупла и арки: ставится блоком, а пройти сквозь неё можно"
+msgstr "Dark bark for a hollow or an arch: it is a block, but you can walk through it"
+
+#: scripts/core/item_notes.gd
+msgid "Фонарик на ниточке: светит, как фонарь, а пройти не мешает. В ряд — гирлянда"
+msgstr "A little lantern on a string: shines like a lantern, and you can walk through it. Put a few in a row"
+
+#: scripts/core/item_notes.gd
+msgid "Черепица для крыши домика: крепкий блок, по нему можно ходить"
+msgstr "Tiles for the roof of a house: a strong block you can walk on"
+
+#: scripts/core/item_notes.gd
+msgid "сними блок из арки под Большим деревом у лагеря"
+msgstr "take a block from the arch under the Big Tree by the camp"
+
+#: scripts/core/item_notes.gd
+msgid "сними блок с кроны Большого дерева у лагеря"
+msgstr "take a block from the top of the Big Tree by the camp"
+
+#: scripts/core/item_notes.gd
+msgid "сними блок со ствола Большого дерева у лагеря"
+msgstr "take a block from the trunk of the Big Tree by the camp"
+
+#: scripts/core/item_notes.gd
+msgid "сними фонарик с Большого дерева у лагеря"
+msgstr "take a little lantern from the Big Tree by the camp"
+
 #: scripts/core/profile.gd
 msgid "Голова котика"
 msgstr "Kitty's head"
@@ -604,6 +680,10 @@ msgstr[1] "worms"
 #: scripts/entities/phantom.gd
 msgid "Тень рассеяна! Хорошая работа."
 msgstr "The shadow is gone! Good job."
+
+#: scripts/entities/player.gd
+msgid "Под Большим деревом мягко: листва — упал и не ушибся!"
+msgstr "It is soft under the Big Tree: fallen leaves — you fell and did not get hurt!"
 
 #: scripts/machines/ember.gd
 msgid "Топка огонька полна."

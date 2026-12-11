@@ -550,7 +550,7 @@ func pipette(c: Vector2i) -> bool:
 	var tid: int = World.get_tile_v(c)
 	if tid == IDs.T.AIR or not World.in_bounds(c.x, c.y):
 		if World.sheath_at(c) != World.SHEATH_NONE:
-			pick(EditorPalette.item(IDs.I.SHEATH))
+			pick(EditorPalette.item(World.sheath_item(World.sheath_at(c))))   # обшивка, стенка или дупло
 			return true
 		return false
 	# Открытая дверь и горка — тот же блок, что закрытая и снег: в палитре он один.
@@ -1178,7 +1178,7 @@ func paint_at(c: Vector2i, fresh: bool = true) -> int:
 				n += 1
 	elif EditorPalette.is_sheath(b):
 		for cc in square(c, size()):
-			if _set_sheath(cc, World.SHEATH_BACK):
+			if _set_sheath(cc, EditorPalette.sheath_code(b)):
 				n += 1
 	elif EditorPalette.is_seed(b):
 		if plant(c, int(b["id"]), fresh):
@@ -1384,7 +1384,7 @@ func area(a: Vector2i, b: Vector2i, clear: bool = false) -> int:
 			elif EditorPalette.is_tile(br):
 				if paint_tile(c, int(br["id"])):
 					n += 1
-			elif _set_sheath(c, World.SHEATH_BACK):
+			elif _set_sheath(c, EditorPalette.sheath_code(br)):
 				n += 1
 	if not clear:
 		painted += n

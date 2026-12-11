@@ -32,6 +32,9 @@ uniform vec2 hero = vec2(0.0);
 uniform float vis_near = 80.0;
 uniform float vis_far = 128.0;
 uniform float dim = 0.55;
+uniform vec4 home = vec4(0.0);
+uniform float home_edge = 48.0;
+uniform float home_on = 0.0;
 varying vec2 wpos;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
@@ -39,9 +42,16 @@ void vertex() {
 void fragment() {
 	float seen = texture(TEXTURE, UV).r;
 	float shade = dim * smoothstep(vis_near, vis_far, distance(wpos, hero));
+	vec2 away = max(max(home.xy - wpos, wpos - home.zw), vec2(0.0));
+	shade *= mix(1.0, smoothstep(0.0, home_edge, length(away)), home_on);
 	COLOR = vec4(0.0, 0.0, 0.0, mix(1.0, shade, seen));
 }
 """
+## Двор у Большого дерева (ADR-012) — на виду всегда: исследованное внутри его рамки не
+## затемняется, даже когда герой далеко. Дом должен встречать светлым с первой секунды, а круг
+## обзора от настила лагеря до домика на ветке не достаёт. Раз в столько кадров проверяем,
+## стоит ли ещё дерево (его можно разобрать): три клетки коры, дёшево.
+const HOME_CHECK_FRAMES: int = 30
 
 # ---------------------------------------------- СЧЁТЧИКИ (для замеров)
 ## Время в _process и _draw, мкс; без учёта открытия (оно в World.explore_us).
@@ -69,6 +79,9 @@ var _last_ct: Transform2D = Transform2D(0.0, Vector2(INF, INF))
 var _mat: ShaderMaterial = null
 ## Режим, по которому выставлена видимость слоя: мастерская — тумана нет.
 var _creative: bool = false
+## Рамка двора, px мира (пустая — дерева нет), и кадры до следующей проверки.
+var _home: Rect2 = Rect2()
+var _home_wait: int = 0
 
 
 func _ready() -> void:
@@ -94,6 +107,7 @@ func _ready() -> void:
 
 ## Полная пересборка из World.explored: новый мир, загрузка, первый кадр.
 func _rebuild() -> void:
+	_home_wait = 0
 	_buf.fill(0)
 	for i in _cx * _cy:
 		_mark(i)
@@ -210,6 +224,10 @@ func _process(delta: float) -> void:
 			_dirty[i] = 0
 			stat_uploads += 1
 		_dirty_list.clear()
+	_home_wait -= 1
+	if _home_wait <= 0:
+		_home_wait = HOME_CHECK_FRAMES
+		_sync_home()
 	# Круг обзора: позиция героя и радиус — параметры шейдера, без перерисовки.
 	# Стоя на месте и при устоявшемся радиусе здесь только два сравнения.
 	var p = Game.player
@@ -236,6 +254,22 @@ func _process(delta: float) -> void:
 			_range = r
 			queue_redraw()
 	stat_us += Time.get_ticks_usec() - t0
+
+
+## Рамка двора в шейдер — только когда она сменилась (новый мир, дерево разобрали).
+func _sync_home() -> void:
+	var r: Rect2 = World.yard_lit_rect()
+	if r == _home:
+		return
+	_home = r
+	_mat.set_shader_parameter("home", Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
+	_mat.set_shader_parameter("home_edge", float(Balance.FOG_EDGE * World.TILE))
+	_mat.set_shader_parameter("home_on", 1.0 if r.has_area() else 0.0)
+
+
+## Рамка двора, которая сейчас не затемняется (пустая — нет). Для сценария.
+func home_rect() -> Rect2:
+	return _home
 
 
 ## Чанки, задевающие кадр камеры (с запасом в клетку). Без камеры — все.

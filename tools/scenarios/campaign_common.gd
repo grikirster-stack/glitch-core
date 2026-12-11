@@ -12,6 +12,9 @@ func start_chapter(id: String) -> Mission:
 	if _seed0 == 0:
 		_seed0 = int(scene.get("seed_value"))
 	scene.set("seed_value", Campaign.SEED)
+	# Как main.gd: в мире главы у лагеря стоит площадка главы — двор у Большого дерева там не
+	# ставится (ADR-012). Иначе крона закрывала бы небо над котолётом главы.
+	World.yard_skip = true
 	runner._reset_world()
 	for i in player.inv.slots.size():
 		player.inv.slots[i] = ItemStack.new()
@@ -40,4 +43,5 @@ func finish() -> void:
 	release_all()
 	if _seed0 != 0:
 		scene.set("seed_value", _seed0)
+	World.yard_skip = false
 	super()

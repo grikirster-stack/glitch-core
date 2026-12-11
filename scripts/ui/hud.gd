@@ -600,6 +600,9 @@ var _mark_lift: float = 0.0
 ## там тоже стояла «E» — а E открывала рюкзак (#838). "" — клавиши нет: на телефоне забирает
 ## плашка «Забрать», и тап по рамке за нажатие E не идёт.
 var _hint_key: String = "E"
+## Клавиша «W» над лианой: рамка клетки над головой героя, px мира (_liana_key_rect); пустая — нет.
+var _liana_key: Rect2 = Rect2()
+var _mark_liana: Rect2 = Rect2()
 var _mark_key: String = "E"
 var _state_t: float = 0.0
 var _state_hash: int = 0
@@ -803,7 +806,8 @@ func _fill_key() -> void:
 	_ensure_layout()   # #159: раскладка сменилась (размер, тач-кнопки, строки) — перерисовать
 	_key[62] = _lay_sig
 	_key[39] = night_countdown
-	# Ячейки ключа [40..44] свободны (там был индикатор мощности): они всегда 0.
+	# Ячейки ключа [41..44] свободны (там был индикатор мощности): они всегда 0.
+	_key[40] = 1 if _yard_intro_on() else 0   # показ двора кончился — пора подсказке управления
 	_key[45] = 1 if Game.is_night() else 0    # скобки опасности и метка суток (V6)
 	# Карточка «Сейчас» (#160): иконка, счётчик и виден ли маркер. Текст — в _state_hash.
 	_key[63] = card_icon + (100 if card_mix else 0)
@@ -992,6 +996,7 @@ func _hint_for(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	_hint_lift = 0.0
 	_hint_key = "E"
+	_liana_key = _liana_key_rect()
 	if player.sleeping:
 		return ""   # спит: посередине экрана своя надпись (_draw_sleep_overlay)
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
@@ -1076,9 +1081,11 @@ func _hint_for(_pos: Vector2) -> String:
 		# Пусто вокруг, а герой в яме глубже прыжка — как вылезти (присоски).
 		if place == "" and bool(player.get("in_hole")):
 			return HINT_HOLE
-		# Лиана до самой земли (к небесному островку): стоишь у её низа — W, и полез.
-		if place == "" and player.on_ground \
-				and World.liana_at(player.global_position + Vector2(0.0, Player.SIZE.y * 0.45)):
+		# Лиана до самой земли (к небесному островку, у ствола Большого дерева): стоишь у её
+		# низа — W, и полез. Строка важнее «поставить»: новичок с фонарём в лапе иначе не узнавал,
+		# как залезть на дерево над лагерем. Клавишу над лианой рисует _liana_key — она видна и
+		# тогда, когда плашку занял терминал рядом.
+		if player.under_liana():
 			return HINT_LIANA
 		if place == "" and player.tired():
 			return HINT_TIRED
@@ -1699,7 +1706,10 @@ func _guide_plate_wins(hint: String) -> bool:
 		return false
 	if hint == "" or hint == HINT_TERMINAL:
 		return true
-	return false
+	# Под лианой на земле: новая игра начинается под лианой Большого дерева, и строка «как лезть»
+	# закрывала бы шаг всё время, пока котик стоит на месте. Над лианой своя метка (клавиша «W»,
+	# на телефоне — стрелка), плашка остаётся шагу. На самой лиане строка про лиану важнее.
+	return hint == HINT_LIANA and player != null and player.on_ground
 
 
 ## Снять итог налёта, пока фаза 3. Threat строку и урон потом стирает сам.
@@ -2743,6 +2753,32 @@ func map_explored_at(c: Vector2i) -> bool:
 	return _fog_open[py * MAP_SIZE.x + px] != 0
 
 
+## Клавиша «W» над лианой: герой стоит на земле под лианой, которая висит до самой земли
+## (у ствола Большого дерева, к небесному островку). Своя метка, не рамка E: у лагеря рядом с
+## лианой стоит терминал, и рамка с плашкой заняты им. На телефоне вместо буквы — стрелка
+## вверх: там лезут джойстиком. Пустая рамка — метки нет.
+func _liana_key_rect() -> Rect2:
+	if player == null or player.sleeping or player.house != null or not player.under_liana():
+		return Rect2()
+	return _cell_rect(World.world_to_cell(player.global_position) + Vector2i(0, -2))
+
+
+## Нарисована ли метка над лианой (для сценария).
+func liana_key_visible() -> bool:
+	return _mark_liana.size != Vector2.ZERO
+
+
+## Что нарисовано на метке над лианой: «W», на телефоне — «↑» (стрелка), "" — метки нет.
+func liana_key() -> String:
+	if not liana_key_visible():
+		return ""
+	return LIANA_ARROW if UI.touch_on else "W"
+
+
+## Метка над лианой на телефоне: стрелка вверх (рисуется, шрифту её знать не надо).
+const LIANA_ARROW: String = "↑"   # i18n: нет
+
+
 # ------------------------------------------------------------ РАМКА ИНТЕРАКТИВА
 ## ADR-003 § 3.2: рамка цвета `interact` вокруг объекта, с которым сработает E,
 ## и клавиша «E» над ним. Рисуется в мировых px (_world_mark): камера, тряска
@@ -2752,11 +2788,13 @@ func map_explored_at(c: Vector2i) -> bool:
 
 func _update_mark() -> void:
 	var pr: float = _interact_progress()
-	var changed: bool = _hint_target != _mark_world or _hint_lift != _mark_lift or _hint_key != _mark_key
+	var changed: bool = _hint_target != _mark_world or _hint_lift != _mark_lift or _hint_key != _mark_key \
+			or _liana_key != _mark_liana
 	if changed:
 		_mark_world = _hint_target
 		_mark_lift = _hint_lift
 		_mark_key = _hint_key
+		_mark_liana = _liana_key
 		_mark_progress = pr
 		_redraw_world_mark()
 	elif absf(pr - _mark_progress) > 0.03:
@@ -2944,8 +2982,28 @@ func _draw_world_mark() -> void:
 			if pr > 0.0:
 				_world_mark.draw_rect(Rect2(k.position + Vector2(1.0, k.size.y - 4.0) / zoom,
 						Vector2((22.0 - 2.0) * pr, 3.0) / zoom), C_BIO)
+	if _mark_liana.size != Vector2.ZERO:
+		_draw_key_cap(_mark_liana.get_center().x, _mark_liana.end.y, liana_key(), zoom)
 	_draw_card_frame(w, zoom)
 	stat_us += Time.get_ticks_usec() - t0
+
+
+## Плашка клавиши над точкой мира (x — середина, bottom — низ плашки): как у «E» над рамкой.
+## LIANA_ARROW — не буква, а стрелка вверх: рисуется, от шрифта не зависит.
+func _draw_key_cap(x: float, bottom: float, key: String, zoom: float) -> void:
+	var box: float = 22.0 / zoom
+	var k: Rect2 = Rect2(x - box * 0.5, bottom - box, box, box)
+	_world_mark.draw_rect(k, C_PLATE)
+	_world_mark.draw_rect(Rect2(k.position, Vector2(k.size.x, 2.0 / zoom)), C_INTERACT)
+	_world_mark.draw_set_transform(k.position, 0.0, Vector2.ONE / zoom)
+	if key == LIANA_ARROW:
+		_world_mark.draw_colored_polygon(PackedVector2Array([Vector2(11.0, 5.0), Vector2(17.0, 12.0),
+				Vector2(5.0, 12.0)]), C_INTERACT)
+		_world_mark.draw_rect(Rect2(9.0, 12.0, 4.0, 6.0), C_INTERACT)
+	else:
+		_world_mark.draw_string(ThemeDB.fallback_font, Vector2(0, 18), key,
+				HORIZONTAL_ALIGNMENT_CENTER, 22.0, UI.FONT["body"], C_INTERACT)
+	_world_mark.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Мигающая рамка цели карточки на клетке мира. Видимость решает _update_card_mark.
@@ -5164,7 +5222,7 @@ func _draw() -> void:
 	# одна строка в нижней плашке (_intro_line). На ПК — клавиши картинками, под окнами,
 	# паузой и баннером «Новый цвет!» не видна.
 	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking() and disc_t <= 0.0 and not quiet_card \
-			and _controls_wanted():
+			and _controls_wanted() and not _yard_intro_on():
 		_draw_controls(font, w, clampf((CONTROLS_SEC - Game.game_time) / 6.0, 0.0, 1.0))
 
 	# ---- Ночь: уголки-скобки опасности по краям (ADR-003 § 3.2) ------------
@@ -5172,6 +5230,12 @@ func _draw() -> void:
 	if night:
 		_draw_brackets(w, h)
 	stat_us += Time.get_ticks_usec() - t0
+
+
+## Идёт показ двора в начале новой игры (ViewZoom.intro): подсказка управления ждёт. Сначала
+## — дом целиком, потом — кнопки: плашка в середине экрана закрывала бы крону Большого дерева.
+func _yard_intro_on() -> bool:
+	return player != null and player.view_zoom != null and player.view_zoom.intro_on()
 
 
 ## Нужна ли подсказка управления. В «Первом рейсе» — только в первой главе: дальше ребёнок

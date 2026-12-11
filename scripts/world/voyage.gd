@@ -803,13 +803,21 @@ func _pad_at_column(x: int, near_y: int) -> Vector2i:
 				var c: Vector2i = Vector2i(x + dx, y - dy)
 				if c.y < 0:
 					break
-				if World.get_tile_v(c) != IDs.T.AIR or World.machines.has(c):
+				var t: int = World.get_tile_v(c)
+				# Над носом листва и гирлянды кроны Большого дерева — не помеха (_sky_tile).
+				if (t != IDs.T.AIR and not (dy > Rocket.H_TILES and _sky_tile(t))) or World.machines.has(c):
 					return Vector2i(-1, -1)
 		return Vector2i(x, y - 1)
 	return Vector2i(-1, -1)
 
 
-## Небо над котолётом: SKY_NEED клеток выше носа пусто (или до верха мира).
+## Сквозь такой тайл котолёт взлетает: вода, листва и гирлянды. Лагерь стоит под кроной
+## Большого дерева (ADR-012) — без этого котолёту у лагеря не нашлось бы неба.
+func _sky_tile(t: int) -> bool:
+	return t == IDs.T.AIR or t == IDs.T.WATER or t == IDs.T.FOLIAGE or t == IDs.T.GARLAND
+
+
+## Небо над котолётом: SKY_NEED клеток выше носа пусто (или до верха мира). Листва не в счёт.
 func sky_clear() -> bool:
 	if rocket_cell.x < 0:
 		return false
@@ -817,8 +825,7 @@ func sky_clear() -> bool:
 	var top: int = rocket_cell.y - Rocket.H_TILES
 	for dx in [-1, 0, 1]:
 		for y in range(maxi(0, top - SKY_NEED + 1), top + 1):
-			var t: int = World.get_tile(rocket_cell.x + dx, y)
-			if t != IDs.T.AIR and t != IDs.T.WATER:
+			if not _sky_tile(World.get_tile(rocket_cell.x + dx, y)):
 				return false
 	return true
 

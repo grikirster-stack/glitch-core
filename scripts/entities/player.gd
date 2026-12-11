@@ -1293,6 +1293,11 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	if World.village_soft(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))):
 		_notify("Мох Мурграда мягкий — упал и не ушибся!", Color(0.95, 0.8, 1.0))
 		return
+	# Двор у Большого дерева (ADR-012): под кроной — опавшая листва. С домика, крыши и
+	# макушки падают все, а у дома новичок в первую минуту гибнуть не должен.
+	if World.yard_soft(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))):
+		_notify(tr("Под Большим деревом мягко: листва — упал и не ушибся!"), Color(0.8, 1.0, 0.85))
+		return
 	if _soft_ski_landing():
 		ski_soft_landings += 1
 		_notify("Мягко сел на склон с %d клеток — как настоящий прыгун!" % whole, Color(0.75, 0.95, 1.0))
@@ -1528,10 +1533,14 @@ func _liana_pull(dt: float) -> float:
 	return clampf(off / dt, -LIANA_PULL, LIANA_PULL)
 
 
-func _liana_grab(space_fresh: bool) -> bool:
-	var here: bool = World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4)) \
+## Лиана под лапой: тело котика пересекает её клетку — за неё можно взяться.
+func liana_here() -> bool:
+	return World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4)) \
 			or World.liana_at(global_position + Vector2(0.0, SIZE.y * 0.45))
-	if not here or _stun > 0.0 or gliding:
+
+
+func _liana_grab(space_fresh: bool) -> bool:
+	if not liana_here() or _stun > 0.0 or gliding:
 		_liana_hold = false
 		return false
 	if space_fresh and _liana_hold:
@@ -1540,11 +1549,37 @@ func _liana_grab(space_fresh: bool) -> bool:
 		return false
 	var up: bool = _key(KEY_W) or _key(KEY_UP)
 	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
-	if up or down:
+	# «Вверх» — это ещё и прыжок. Котик бежит и прыгает мимо лианы у самой земли — не хватается:
+	# «вверх» вместе с «вбок» здесь прыжок, а не «лезть». Лиана Большого дерева висит посреди
+	# лагеря, и каждый прыжок на бегу уносил бы на макушку. Стоя под лианой — «вверх», и полез.
+	# Высоко над землёй лиана ловит по-прежнему: там промах — падение.
+	var passing: bool = up and not down and not _liana_hold and _side_key() and _ground_near()
+	if (up or down) and not passing:
 		_liana_hold = true
 	if on_ground and down:
 		_liana_hold = false
 	return _liana_hold
+
+
+## Зажато «влево» или «вправо» (одно из двух).
+func _side_key() -> bool:
+	return (_key(KEY_A) or _key(KEY_LEFT)) != (_key(KEY_D) or _key(KEY_RIGHT))
+
+
+## Под лапами, не дальше безопасного падения, есть земля или вода.
+func _ground_near() -> bool:
+	var feet: Vector2i = World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5))
+	for k in int(Balance.FALL_SAFE_TILES) + 1:
+		var c: Vector2i = feet + Vector2i(0, k)
+		if World.is_solid_cell(c) or World.get_tile_v(c) == IDs.T.WATER:
+			return true
+	return false
+
+
+## Котик стоит на земле под лианой, которая висит до самой земли: «вверх» — и полез. По этому
+## HUD рисует метку над лианой, а джойстик телефона держит котика прямо.
+func under_liana() -> bool:
+	return on_ground and World.liana_at(global_position + Vector2(0.0, SIZE.y * 0.45))
 
 
 ## Элитры в рюкзаке. У марионетки рюкзака нет — бит строки STATE.
@@ -3026,10 +3061,11 @@ func _toggle_door(cell: Vector2i) -> void:
 
 ## Снять обшивку с клетки и вернуть предмет. Стену и дверь снимает копка.
 func _break_sheath(cell: Vector2i) -> bool:
-	if World.sheath_at(cell) == World.SHEATH_NONE:
+	var code: int = World.sheath_at(cell)
+	if code == World.SHEATH_NONE:
 		return false
 	World.set_sheath(cell, World.SHEATH_NONE)
-	ItemEntity.drop(IDs.I.SHEATH, 1, World.cell_to_world(cell))
+	ItemEntity.drop(World.sheath_item(code), 1, World.cell_to_world(cell))
 	_sfx_here("break", -10.0, 1.2)
 	return true
 
@@ -3457,11 +3493,13 @@ func _eat(id: int, food: float) -> void:
 
 
 ## Обшивка — фон клетки. На стене и на воздухе лежит одинаково: луч её не видит.
-func _place_sheath(cell: Vector2i, _stack: ItemStack) -> void:
+func _place_sheath(cell: Vector2i, stack: ItemStack) -> void:
 	if World.sheath_at(cell) != World.SHEATH_NONE:
 		_notify(DENY_BUSY, Color(1.0, 0.6, 0.5))
 		return
-	if not World.set_sheath(cell, World.SHEATH_BACK):
+	# Код фона — в предмете: «sheath:1» — обшивка, «sheath:2» — дощатая стенка.
+	var code: int = maxi(World.SHEATH_BACK, int(DB.item_place(stack.id).substr(7)))
+	if not World.set_sheath(cell, code):
 		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
 		return
 	_spend_hand()
