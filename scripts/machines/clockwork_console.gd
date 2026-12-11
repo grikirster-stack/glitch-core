@@ -1165,9 +1165,26 @@ func command(p, act: int, arg: int, cb: Callable = Callable()) -> void:
 					cb.call(reason))
 
 
-## Аргумент ACT_INSERT и ACT_BLOCK: место на ленте и команда; ACT_NUM: клетка и число.
+## Аргумент ACT_INSERT: место на ленте и команда; ACT_NUM: клетка и число.
 static func insert_arg(at: int, c: int) -> int:
 	return ((at & 15) << 4) | (c & 15)
+
+
+## Команды окна, которые собирают на пульте ленту cells (байты клеток; блоки в ней сходятся —
+## такова лента перфокарты): стереть и поставить клетку за клеткой. «Конец» отдельно не
+## ставится: он встаёт вместе со своим заголовком и к своей очереди уже стоит на месте.
+## Ответ — [[действие, аргумент], …] для command().
+static func load_ops(cells: Array) -> Array:
+	var ops: Array = [[ACT_CLEAR, 0]]
+	for i in cells.size():
+		var b: int = int(cells[i])
+		var c: int = b & 0x0F
+		if c == Cmd.END:
+			continue
+		ops.append([ACT_INSERT, insert_arg(i, c)])
+		if c == Cmd.REPEAT and (b >> 4) != REP_MIN:
+			ops.append([ACT_NUM, insert_arg(i, b >> 4)])
+	return ops
 
 
 ## Какими словами котик встал: «не могу» — команду не выполнить, «не понимаю» — блоки ленты

@@ -493,6 +493,32 @@ static func write_schemes(list: Array, path: String = "") -> void:
 	store(cfg, path)
 
 
+## Свои перфокарты заводного котика (ClockworkCards «Мои карты»): [карта, …] — из мира в мир.
+## Проверку полей делает ClockworkCards.clean: профиль не тянет автозагрузки.
+static func read_cards(path: String = "") -> Array:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path) != OK:
+		return []
+	var v: Variant = cfg.get_value("clockwork", "cards", [])
+	var out: Array = []
+	if v is Array:
+		for c in v:
+			if c is Dictionary:
+				out.append(c)
+	return out
+
+
+static func write_cards(list: Array, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("clockwork", "cards", list)
+	store(cfg, path)
+
+
 ## Флажок профиля «уже было» (секретики в домиках Мурграда и т. п.).
 static func read_flag(section: String, key: String, path: String = "") -> bool:
 	if path == "":

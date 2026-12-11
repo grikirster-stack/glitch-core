@@ -98,6 +98,9 @@ static func defaults() -> Dictionary:
 		"blocks": [], "recipes": [], "npcs": [], "structures": [],
 		# Хранитель мира (docs/adr/0009-living-universe.md): {} — хранителя нет.
 		"keeper": {},
+		# Перфокарты хозяина мира (docs/clockwork.md): [{name, tape, by}] — первые в «Картах
+		# этого мира» у пульта заводного котика.
+		"cards": [],
 	}
 
 
@@ -311,7 +314,46 @@ static func parse(src: String) -> Dictionary:
 	_parse_npcs(src_d.get("npcs", []), p, slots, errors)
 	_parse_structures(src_d.get("structures", []), p, slots, errors, warns)
 	_parse_keeper(src_d.get("keeper", null), p, slots, errors, warns)
+	_parse_cards(src_d.get("cards", []), p, errors)
 	return {"ok": errors.is_empty(), "pack": p, "errors": errors, "warnings": warns}
+
+
+## Перфокарты хозяина мира: [{"name": "Лестница", "tape": "повтори 6 если вверх иначе шаг
+## конец конец"}, …]. Лента — словами, как у пульта в постройке; автор карты — сосед мира, а
+## нет соседа — автор файла.
+static func _parse_cards(v, p: Dictionary, errors: Array) -> void:
+	var out: Array = []
+	var by: String = String((p.get("keeper", {}) as Dictionary).get("name", ""))
+	if by == "":
+		by = String(p.get("author", ""))
+	for e in _arr(v):
+		var where: String = "cards[%d]" % out.size()
+		if out.size() >= ClockworkCards.PACK_MAX:
+			errors.append("cards: карт больше %d" % ClockworkCards.PACK_MAX)
+			break
+		if not (e is Dictionary) or not ((e as Dictionary).get("tape", null) is String):
+			errors.append("%s: карта — {\"name\": название, \"tape\": \"шаг шаг кругом\"}" % where)
+			continue
+		var name: String = _str((e as Dictionary).get("name", ""), ClockworkCards.NAME_MAX)
+		if name == "":
+			errors.append("%s: у карты нет названия (name)" % where)
+			continue
+		var read: Array = ClockworkConsole.words_to_tape(String(e["tape"]))
+		var cells: Array = read[0]
+		if String(read[1]) != "":
+			errors.append("%s «%s» — лента: нет команды «%s» (есть: %s)" % [where, name, String(read[1]),
+					ClockworkConsole.words_text()])
+			continue
+		if cells.is_empty() or cells.size() > Balance.CLOCKWORK_TAPE:
+			errors.append("%s «%s» — лента: клеток %d, а нужно от 1 до %d" % [where, name, cells.size(), Balance.CLOCKWORK_TAPE])
+			continue
+		var blocks: Dictionary = ClockworkConsole.parse(PackedByteArray(cells))
+		if int(blocks["why"]) != ClockworkConsole.Why.NONE:
+			errors.append("%s «%s» — лента: %s (клетка %d)" % [where, name, ClockworkConsole.WHY_TEXT[int(blocks["why"])],
+					int(blocks["at"]) + 1])
+			continue
+		out.append({"tape": cells, "by": by.left(ClockworkCards.BY_MAX), "name": name})
+	p["cards"] = out
 
 
 static func _parse_lore(v, p: Dictionary, warns: Array) -> void:
@@ -992,6 +1034,11 @@ static func has_keeper() -> bool:
 ## Устав хранителя применённого мира ({} — хранителя нет).
 static func keeper() -> Dictionary:
 	return data.get("keeper", {}) if not data.is_empty() else {}
+
+
+## Перфокарты хозяина применённого мира ([] — их нет или мир обычный).
+static func cards() -> Array:
+	return data.get("cards", []) if not data.is_empty() else []
 
 
 ## [["ПРЕДМЕТ", n], …] → [[id, n], …]; ошибки — в errors.

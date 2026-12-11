@@ -1106,9 +1106,15 @@ func _panel_status() -> Dictionary:
 		for cw_name in cw_rects:
 			var cw_center: Vector2 = cw_x * (cw_rects[cw_name] as Rect2).get_center()
 			cw_buttons[cw_name] = [cw_center.x, cw_center.y]
+		# cards — перфокарты: открыт ли список (кнопка cards), какая вкладка (cards:mine,
+		# cards:world), названия карт списка (card:0 …), какая выбрана и строка о ней; кнопки
+		# списка — cards:save, cards:paste, cards:load, cards:share, cards:code, cards:del.
+		var cw_titles: Array = cwp.card_titles()
 		out["clockwork"] = {"cell": [cwp.console.cell.x, cwp.console.cell.y],
 			"tape": String(cwp.console.tape_text()), "note": String(cwp.note), "buttons": cw_buttons,
-			"want": String(cwp.want_label()), "picking": bool(cwp.picking)}
+			"want": String(cwp.want_label()), "picking": bool(cwp.picking),
+			"cards": {"open": bool(cwp.carding), "world": bool(cwp.cards_world), "list": cw_titles,
+				"sel": int(cwp.card_sel), "info": String(cwp.card_info()), "code": String(cwp.last_code)}}
 	# Все нейроны мира: горит ли, какие входы горят, веса и порог (съёмка, проверки).
 	var neurons: Array = []
 	for m in world.get("machines").values():

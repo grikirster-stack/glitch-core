@@ -12,8 +12,11 @@ extends SceneTree
 ##     «повтори», курсор, палитра команд и блоков, пуск, кнопка «берёт» с образцом;
 ##   * docs/img/shots/clockwork_pick.png — выбор образца груза поверх окна: «любое» и вещи из
 ##     рюкзака героя.
+##   * docs/img/shots/clockwork_cards.png — перфокарты поверх окна пульта: вкладка «этого
+##     мира» с картами хозяина мира и игроков, выбрана «Лестница». Отдельный запуск — с ключом
+##     --cards и миром «Заводной двор»: `-- --seed=31337 --cards --world=res://worlds/clockwork_yard.json`.
 ## С ключом --phone — ещё и окно на телефоне с отказом котика, в .work/shots/ (в репозиторий
-## не идёт): лёжа, а при --resolution 720x1600 — стоя.
+## не идёт): лёжа, а при --resolution 720x1600 — стоя; с --cards — список карт на телефоне.
 ##
 ## Классы с автозагрузками (машины) в --script не компилируются заранее — команды ленты здесь
 ## числами: 1 — шаг, 2 — кругом, 3 — жди, 4 — вверх, 5 — вниз, 6 — возьми, 7 — положи; блоки —
@@ -29,6 +32,7 @@ const OUT_PANEL: String = "res://docs/img/shots/clockwork_panel.png"
 const OUT_HANDS: String = "res://docs/img/shots/clockwork_hands.png"
 const OUT_PICK: String = "res://docs/img/shots/clockwork_pick.png"
 const OUT_LOOPS: String = "res://docs/img/shots/clockwork_loops.png"
+const OUT_CARDS: String = "res://docs/img/shots/clockwork_cards.png"
 ## Кадр блоков: из окна 1280×720 — полоса с двумя дорожками.
 const LOOPS_ZOOM: float = 3.6
 const LOOPS_CROP: Rect2i = Rect2i(0, 90, 1280, 540)
@@ -89,6 +93,9 @@ func _run() -> void:
 		world.set_tile(x, o.y + 1, IDs.T.STONE)
 		world.set_tile(x, o.y + 5, IDs.T.STONE)
 		world.set_tile(x, o.y + 9, IDs.T.STONE)
+	if OS.get_cmdline_user_args().has("--cards"):
+		quit(await _cards(o))
+		return
 	# 1. Котик идёт: вторая команда из пяти.
 	var walk = _put(o + Vector2i(4, 0), 0, [STEP, STEP, TURN, STEP, WAIT])
 	_pose(walk, Vector2i(3, 0), 1, 1, 0, 1)
@@ -161,6 +168,48 @@ func _run() -> void:
 			var tall: bool = root.size.y > root.size.x
 			print("clockwork_shot: %s (%d)" % ["стоя" if tall else "лёжа", _save(OUT_PHONE % ("tall" if tall else "wide"))])
 	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK else 1)
+
+
+## Перфокарты: пульт с лентой, окно, в нём — список карт этого мира (карты хозяина мира из
+## файла мира и две карты игроков), выбрана вторая. Свои карты героя на время кадра — три
+## записанные ленты; профиль прогона — тестовый.
+func _cards(o: Vector2i) -> int:
+	var con = _put(o + Vector2i(4, 0), 0, [])
+	var player: Node2D = current_scene.get("player")
+	var ui: Node = root.get_node_or_null("UI")
+	if con == null or player == null or ui == null:
+		return 1
+	var hud: Node = ui.get("hud")
+	if hud != null:
+		hud.visible = false
+	player.global_position = world.cell_to_world(con.cell) + Vector2(-16.0, -4.0)
+	game.call("add_world_card", {"tape": "повтори 4 шаг конец кругом повтори 4 шаг конец", "by": "Кира"})
+	game.call("add_world_card", {"tape": "пока конец кругом шаг шаг", "by": "Тим"})
+	await _frames(6)
+	ui.call("open_clockwork", con)
+	var panel: Node = ui.get("clockwork")
+	for tape in ["шаг шаг кругом шаг шаг", "повтори 3 вверх конец шаг", "если кругом иначе шаг конец"]:
+		con.call("set_tape", tape)
+		panel.call("save_card", "Тестер")
+	con.call("set_tape", "повтори 6 если вверх иначе шаг конец конец")
+	panel.call("press", "cards")
+	panel.call("press", "cards:world")
+	panel.call("press", "card:1")
+	await _frames(20)
+	var err: int = OK
+	if OS.get_cmdline_user_args().has("--phone"):
+		# Телефонный кадр — в .work/shots: кадр документа остаётся снятым с ПК.
+		ui.set("touch_on", true)
+		panel.call("press", "cards:mine")
+		panel.call("press", "card:0")
+		await _frames(20)
+		var tall: bool = root.size.y > root.size.x
+		print("clockwork_shot: карты %s (%d)" % ["стоя" if tall else "лёжа", _save(OUT_PHONE % ("cards_tall" if tall else "cards_wide"))])
+	else:
+		err = _save(OUT_CARDS)
+		print("clockwork_shot: %s (%d)" % [OUT_CARDS, err])
+	load("res://scripts/core/profile.gd").call("write_cards", [])
+	return 0 if err == OK else 1
 
 
 ## Блоки: наверху котик поднимается по лестнице лентой «повтори 6: если стена — вверх, иначе —

@@ -24,6 +24,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## прибавляет круг: «повтори 3, шаг, конец». «Пуск» — клиент видит на клетке, сколько кругов
 ## осталось. Потом «пока, шаг, конец»: «иначе» вне «если» хост не ставит и отвечает словами;
 ## котик доходит до стены без отказа.
+##
+## Этап 5, перфокарты: клиент записывает ленту на карту и отправляет её «в мир» — у хоста она с
+## ником клиента; карта хоста доезжает до клиента, он ставит её в пульт кнопкой «на ленту».
 
 const STEP: int = ClockworkConsole.Cmd.STEP
 const REPEAT: int = ClockworkConsole.Cmd.REPEAT
@@ -31,7 +34,7 @@ const WHILE: int = ClockworkConsole.Cmd.WHILE
 const ELSE: int = ClockworkConsole.Cmd.ELSE
 ## Барьеры клиента после «built» — по порядку: клиент без пульта проходит их все.
 const STAGES: Array = ["taped", "ran", "refused", "homed", "wired", "beamed", "hands", "carried", "sample", "wanted",
-		"sampled", "loops", "looped", "repeated", "whiled", "done"]
+		"sampled", "loops", "looped", "repeated", "whiled", "cards", "carded", "loaded", "done"]
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -172,6 +175,17 @@ func run_host() -> void:
 			"лента «%s», состояние %d, причина %d, котик %s" % [lm.tape_text() if lm != null else "-",
 			lm.state if lm != null else -1, lm.why if lm != null else -1, lm.where() if lm != null else Vector2i.ZERO])
 	await barrier("whiled")
+	# Этап 5: перфокарты этого мира.
+	Game.set_world_cards([])
+	await barrier("cards")
+	ok("хост: карта клиента «в мир» пришла — лента «пока, шаг, конец», автор — ник клиента", await wait_until(func() -> bool:
+		return (Game.world_cards.size() == 1 and ClockworkCards.text(Game.world_cards[0]) == "пока, шаг, конец"
+				and String(Game.world_cards[0]["by"]) == String(p0.nick)), 8.0), str(Game.world_cards))
+	Game.add_world_card({"tape": "повтори 2 кругом конец", "by": "Хозяин", "name": "Имя не от хозяина мира"})
+	await barrier("carded")
+	ok("хост: клиент поставил карту хоста в пульт кнопкой «на ленту»", await wait_until(func() -> bool:
+		return lm != null and lm.tape_text() == "повтори 2, кругом, конец", 8.0), lm.tape_text() if lm != null else "-")
+	await barrier("loaded")
 	await barrier("done")
 	share_clear(["clockwork", "clockwork_beam", "clockwork_hands", "clockwork_sample", "clockwork_loops"])
 	finish()
@@ -323,7 +337,7 @@ func run_client(_i: int) -> void:
 	else:
 		ok("c0: хост передал клетку четвёртого пульта", false, str(ls))
 	if lm == null:
-		for name in ["looped", "repeated", "whiled", "done"]:
+		for name in ["looped", "repeated", "whiled", "cards", "carded", "loaded", "done"]:
 			await barrier(name)
 		finish()
 		return
@@ -360,6 +374,28 @@ func run_client(_i: int) -> void:
 		return lm.state == ClockworkConsole.St.DONE and lm.where() == Vector2i(5, 0), 10.0) and lm.why == ClockworkConsole.Why.NONE,
 			"состояние %d, причина %d, котик %s" % [lm.state, lm.why, lm.where()])
 	await barrier("whiled")
+	# Этап 5: перфокарты. Лента пульта — «пока, шаг, конец».
+	ClockworkCards.save_mine([])
+	await barrier("cards")
+	UI.open_clockwork(lm)
+	w3.press("cards")
+	w3.press("cards:save")
+	w3.press("cards:share")
+	ok("c0: лента записана на карту и ушла «в мир»: вернулась в карты этого мира с ником клиента", await wait_until(func() -> bool:
+		return Game.world_cards.size() >= 1 and String(Game.world_cards[0]["by"]) == String(player.nick), 8.0)
+			and ClockworkCards.mine().size() == 1 and ClockworkCards.text(Game.world_cards[0]) == "пока, шаг, конец",
+			"%s | своих %d" % [str(Game.world_cards), ClockworkCards.mine().size()])
+	await barrier("carded")
+	ok("c0: карта хоста доехала до клиента; название от игрока к другим не идёт", await wait_until(func() -> bool:
+		return Game.world_cards.size() == 2, 8.0) and String(Game.world_cards[1]["name"]) == ""
+			and String(Game.world_cards[1]["by"]) == "Хозяин", str(Game.world_cards))
+	w3.press("cards:world")
+	w3.press("card:1")
+	w3.press("cards:load")
+	ok("c0: «на ленту» — карта хоста встала в пульт: лента вернулась в net_state, список закрылся", await wait_until(func() -> bool:
+		return lm.tape_text() == "повтори 2, кругом, конец", 8.0) and not w3.carding, lm.tape_text())
+	ClockworkCards.save_mine([])
+	await barrier("loaded")
 	await barrier("done")
 	finish()
 
