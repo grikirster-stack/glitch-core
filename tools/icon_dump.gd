@@ -16,7 +16,8 @@ extends SceneTree
 ##   res://assets/icon/adaptive_background_432.png  — Android adaptive: небо;
 ##   res://assets/icon/adaptive_monochrome_432.png  — Android 13+ (тематические иконки);
 ##   res://assets/icon/icon.ico                     — Windows: 16…256 px, PNG внутри;
-##   res://docs/img/app_icon.png                    — лист для README.
+##   res://docs/img/app_icon.png                    — лист для README;
+##   res://store/icon_512.png                       — значок для карточки магазина, 512×512.
 ## Края чёткие (целое число пикселей на клетку); скрипт проверяет, что в PNG нет цветов
 ## вне палитры — то есть нет размытых краёв.
 
@@ -25,6 +26,7 @@ const N: int = 64
 
 const OUT_ICON: String = "res://assets/icon/"
 const OUT_SHEET: String = "res://docs/img/app_icon.png"
+const OUT_STORE: String = "res://store/icon_512.png"
 
 const PAL: Dictionary = {
 	"k": "#1E1719",
@@ -176,8 +178,12 @@ func _init() -> void:
 	# 4) Лист предпросмотра для README.
 	ok = _save(_sheet(svg_full, fg, bg), OUT_SHEET) and ok
 
+	# 5) Значок для карточки магазина: 512×512, восемь пикселей на клетку (ADR-017, § 3.5).
+	var store_icon: Image = _render(svg_full, 512)
+	ok = _save(store_icon, OUT_STORE) and ok
+
 	# Проверка: в каждом PNG только цвета палитры (края не размыты).
-	var checks: Dictionary = {"icon_192": icon192, "fg": fg, "bg": bg, "mono": mono}
+	var checks: Dictionary = {"icon_192": icon192, "fg": fg, "bg": bg, "mono": mono, "store_512": store_icon}
 	for s in [16, 32, 48, 96]:
 		checks["icon_%d" % s] = _render(svg_full, s)
 	for key in checks:
