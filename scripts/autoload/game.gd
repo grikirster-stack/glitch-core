@@ -1252,13 +1252,31 @@ func _lock_quest_talk(p) -> String:
 var world_schemes: Array = []
 
 
+## Одному котику в тетради мира — не больше стольких схем: остальные двадцать мест — другим.
+const WORLD_SCHEMES_EACH: int = 6
+
+
+## Список из сохранения, снимка входа или от хоста. Слова в схемах — чужой текст: они
+## проходят фильтр чата, а там, где своего текста нет (NetChat.free_text), заменяются
+## словами тетради (SchemeBook.tame). Хост мог быть чужим или старым — клиент проверяет сам.
 func set_world_schemes(v) -> void:
+	var free: bool = NetChat.free_text()
+	# Проверенную схему второй раз через фильтр не гоняем: хост шлёт тетрадь целиком при
+	# каждой новой схеме, а фильтр на все двадцать четыре — это 0,17 с на кадр.
+	var known: Array = world_schemes if free == _schemes_free else []
+	_schemes_free = free
 	world_schemes = []
 	if v is Array:
 		for s in v:
 			var c: Dictionary = SchemeBook.clean(s)
+			if not c.is_empty() and not known.has(c):
+				c = SchemeBook.tame(c, free)
 			if not c.is_empty() and world_schemes.size() < SchemeBook.WORLD_MAX:
 				world_schemes.append(c)
+
+
+## Со своим ли текстом проверены схемы world_schemes (NetChat.free_text на тот момент).
+var _schemes_free: bool = true
 
 
 ## «В мир»: схема s от котика by — в тетрадь этого мира. Клиент — хосту.
@@ -1274,14 +1292,39 @@ func share_scheme(s: Dictionary, by: String) -> void:
 
 
 ## Хост и одиночная: добавить схему мира (та же — по названию и автору — заменяется),
-## старые сверх WORLD_MAX уходят; клиентам — весь список.
+## старые сверх WORLD_MAX уходят; клиентам — весь список. Слова схемы — свой текст игрока:
+## в тетрадь они ложатся после фильтра чата, а в игре без своего текста — словами тетради
+## (SchemeBook.tame). У одного автора — не больше WORLD_SCHEMES_EACH схем: дальше уходит
+## его же самая старая, чужих он не вытесняет.
 func add_world_scheme(s: Dictionary) -> void:
-	var c: Dictionary = SchemeBook.clean(s)
+	var c: Dictionary = SchemeBook.tame(s, NetChat.free_text())
 	if c.is_empty():
 		return
+	var by: String = String(c["by"])
+	# Название дала тетрадь по числу блоков («Схема на 7 блоков»): у двух разных схем одного
+	# автора оно совпадает — вторая получает номер, а не затирает первую.
+	if String(c["title"]).begins_with("Схема на "):
+		var base: String = String(c["title"])
+		var n: int = 1
+		var taken: bool = true
+		while taken:
+			taken = false
+			for o in world_schemes:
+				if String(o["title"]) == String(c["title"]) and String(o["by"]) == by and o["cells"] != c["cells"]:
+					taken = true
+					n += 1
+					c["title"] = "%s %d" % [base, n]
+					break
+	var own: int = 0
 	for i in range(world_schemes.size() - 1, -1, -1):
 		var o: Dictionary = world_schemes[i]
-		if String(o["title"]) == String(c["title"]) and String(o["by"]) == String(c["by"]):
+		if String(o["by"]) != by:
+			continue
+		if String(o["title"]) == String(c["title"]):
+			world_schemes.remove_at(i)
+			continue
+		own += 1
+		if own >= WORLD_SCHEMES_EACH:
 			world_schemes.remove_at(i)
 	world_schemes.append(c)
 	while world_schemes.size() > SchemeBook.WORLD_MAX:
