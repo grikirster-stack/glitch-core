@@ -255,10 +255,10 @@ func _host_say(peer: int, text_kind: bool, phrase: int, text: String) -> void:
 	var mark: String = ""
 	if bool(r["purred"]):
 		stats["purred"] = int(stats.get("purred", 0)) + 1
-		mark = "  [замурлыкан]"
+		mark = "  [замурлыкан]"   # i18n: нет — журнал сервера
 	elif int(r["hits"]) > 0:
 		stats["filtered"] = int(stats["filtered"]) + 1
-		mark = "  [фильтр: %d%s]" % [int(r["hits"]), ", личное" if bool(r["personal"]) else ""]
+		mark = "  [фильтр: %d%s]" % [int(r["hits"]), ", личное" if bool(r["personal"]) else ""]   # i18n: нет
 	print("ЧАТ: %s: %s%s" % [nick, String(r["text"]), mark])
 	# То же — в окно разговора для модератора (ChatWatch): после фильтра и без ника. Мурчание
 	# замурлыканного в окно не идёт: судить в нём нечего.

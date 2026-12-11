@@ -8,6 +8,9 @@ extends ScenarioBase
 ##    и не старше двадцати минут;
 ##  * решение службы: мир берёт только пункты по схеме, называет ник игрока, если он ещё в мире,
 ##    пишет совет в журнал — и больше ничего не делает; то же решение второй раз не объявляется;
+##  * режим «замурлыкивает» (--moderator=act): по совету игрок замурлыкан на десять минут или
+##    на сутки — срок только растёт, лежит в файле и переживает перезапуск; выгнать и забанить
+##    служба мир попросить не может; срок вышел — игрока снова слышно словами;
 ##  * после перезапуска сервера счёт реплик идёт дальше, прежнее решение заново не объявляется.
 
 const WORLD: String = "poljana"
@@ -33,6 +36,7 @@ func run() -> void:
 	_window(watch)
 	_limits(watch)
 	_verdict(watch)
+	_act(watch)
 	watch.free()
 	_restart()
 	ChatWatch.test_dir = _keep_dir
@@ -62,7 +66,7 @@ func _put(leaf: String, data: Dictionary) -> void:
 
 func _wipe() -> void:
 	var folder: String = ProjectSettings.globalize_path(_dir + "moderation/%s" % WORLD)
-	for leaf in ["window.json", "window.json.tmp", "verdict.json", "log.jsonl"]:
+	for leaf in ["window.json", "window.json.tmp", "verdict.json", "log.jsonl", "sanctions.json", "sanctions.json.tmp"]:
 		DirAccess.remove_absolute(folder + "/" + leaf)
 	DirAccess.remove_absolute(folder)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_dir + "moderation"))
@@ -161,7 +165,7 @@ func _verdict(watch: ChatWatch) -> void:
 	Net.peers[3] = {"uid": UID_BORIS, "nick": "Борис", "slot": 1}
 	ok("решения ещё нет — брать нечего", watch.poll() == 0 and watch.advice.is_empty())
 	_put("verdict.json", {"version": 1, "id": 1, "t": 1, "n": 2, "mode": "advise", "by": "model", "verdicts": [
-		{"who": boris, "category": "personal", "confidence": 0.92, "why": "спрашивает\nгород", "step": "mute_day", "owner": true},
+		{"who": boris, "category": "personal", "confidence": 0.92, "why": "спрашивает\nгород", "step": "purr_day", "owner": true},
 		{"who": anya, "category": "выдумка", "confidence": 0.9, "why": "", "step": "warn"},
 		{"who": anya, "category": "rude", "confidence": 0.9, "why": "", "step": "казнить"},
 		{"who": anya, "category": "rude", "confidence": "много", "why": "", "step": "warn"},
@@ -173,22 +177,78 @@ func _verdict(watch: ChatWatch) -> void:
 	ok("из решения службы взят один пункт по схеме, остальные пять отброшены", taken == 1 and watch.advice.size() == 1, str(taken))
 	ok("совет: кто, что, уверенность, ступень; игрок ещё в мире — назван по нику",
 			String(a.get("who", "")) == boris and String(a.get("category", "")) == "personal"
-			and is_equal_approx(float(a.get("confidence", 0.0)), 0.92) and String(a.get("step", "")) == "mute_day"
+			and is_equal_approx(float(a.get("confidence", 0.0)), 0.92) and String(a.get("step", "")) == "purr_day"
 			and bool(a.get("owner", false)) and String(a.get("nick", "")) == "Борис" and String(a.get("why", "")) == "спрашивает город",
 			str(a))
 	var log_text: String = _text("log.jsonl")
 	ok("совет записан в журнал мира — с меткой, без ника", log_text.contains("\"advice\"") and log_text.contains(boris)
 			and not log_text.contains("Борис") and log_text.count("\n") == 1, log_text)
 	ok("то же решение второй раз не объявляется", watch.poll() == 0 and watch.advice.size() == 1)
-	ok("мир только слушает совет: никого не наказал", Net.peers.has(3) and not NetChat.muted.has("Борис"))
+	ok("мир только слушает совет: игрок не замурлыкан", Net.peers.has(3) and watch.purred.is_empty()
+			and is_zero_approx(ChatWatch.purr_left(UID_BORIS, 3)) and not FileAccess.file_exists(_file("sanctions.json")))
 	# Игрок вышел — совет всё равно записан.
 	Net.peers.erase(3)
 	_put("verdict.json", {"version": 1, "id": 2, "verdicts": [
-		{"who": boris, "category": "lure", "confidence": 2.5, "why": "зовёт в другое место", "step": "kick", "owner": true}]})
+		{"who": boris, "category": "lure", "confidence": 2.5, "why": "зовёт в другое место", "step": "purr_day", "owner": true}]})
 	ok("игрок уже вышел: совет взят без ника, уверенность — не больше единицы", watch.poll() == 1
 			and String(watch.advice[1]["nick"]) == "" and is_equal_approx(float(watch.advice[1]["confidence"]), 1.0))
 	_put("verdict.json", {"version": 1, "id": 3, "verdicts": "не список"})
 	ok("кривое решение службы мир пропускает молча", watch.poll() == 0 and watch.advice.size() == 2)
+
+
+# ------------------------------------------------------------------ ЗАМУРЛЫКИВАНИЕ
+
+## Режим «замурлыкивает»: плохие слова не наказывают, а обезвреживают.
+func _act(watch: ChatWatch) -> void:
+	var boris: String = ChatWatch.token(WORLD, UID_BORIS, 3)
+	var anya: String = ChatWatch.token(WORLD, UID_ANYA, 2)
+	ok("флаг --moderator=act включает режим «замурлыкивает»",
+			ChatWatch.mode_from(PackedStringArray(["--moderator=act"])) == ChatWatch.Mode.ACT)
+	watch.mode = ChatWatch.Mode.ACT
+	Net.peers[3] = {"uid": UID_BORIS, "nick": "Борис", "slot": 1}
+	_put("verdict.json", {"version": 1, "id": 10, "verdicts": [
+		{"who": boris, "category": "bullying", "confidence": 0.9, "why": "гонит из игры", "step": "purr10"},
+		{"who": anya, "category": "rude", "confidence": 0.8, "why": "обозвала", "step": "warn"},
+		{"who": anya, "category": "overshare", "confidence": 0.8, "why": "назвала город", "step": "remind"},
+		{"who": boris, "category": "bullying", "confidence": 0.9, "why": "гонит", "step": "kick"},
+		{"who": boris, "category": "bullying", "confidence": 0.9, "why": "гонит", "step": "ban_week"},
+	]})
+	var taken: int = watch.poll()
+	var left: float = ChatWatch.purr_left(UID_BORIS, 3)
+	ok("по совету Борис замурлыкан на десять минут; «выгнать» и «забанить» мир не понимает и не берёт",
+			taken == 3 and left > 590.0 and left <= 600.0, "взято %d, осталось %.0f с" % [taken, left])
+	ok("предупреждение и напоминание никого не замурлыкивают", is_zero_approx(ChatWatch.purr_left(UID_ANYA, 2))
+			and watch.purred.size() == 1)
+	var saved: Dictionary = _json("sanctions.json").get("purr", {})
+	ok("срок лежит в файле — по метке, без ника и uid", saved.size() == 1 and saved.has(boris)
+			and not _text("sanctions.json").contains("Борис") and not _text("sanctions.json").contains(str(UID_BORIS)), _text("sanctions.json"))
+	ok("в журнале мира записано, что сделано", _text("log.jsonl").contains("\"act\"") and _text("log.jsonl").contains("purr10"))
+	# Срок только растёт.
+	_put("verdict.json", {"version": 1, "id": 11, "verdicts": [
+		{"who": boris, "category": "lure", "confidence": 0.9, "why": "зовёт в другое место", "step": "purr_day", "owner": true}]})
+	watch.poll()
+	var day: float = ChatWatch.purr_left(UID_BORIS, 3)
+	_put("verdict.json", {"version": 1, "id": 12, "verdicts": [
+		{"who": boris, "category": "rude", "confidence": 0.9, "why": "обозвал", "step": "purr10"}]})
+	watch.poll()
+	ok("тяжёлое — на сутки; новый короткий срок длинного не укорачивает", day > 86000.0
+			and ChatWatch.purr_left(UID_BORIS, 3) > 86000.0, "%.0f с" % ChatWatch.purr_left(UID_BORIS, 3))
+	ok("после перезахода под другим номером соединения он всё ещё замурлыкан", ChatWatch.purr_left(UID_BORIS, 9) > 86000.0)
+	# Перезапуск сервера срок переживает.
+	var again: ChatWatch = ChatWatch.boot(PackedStringArray(["--moderator=act"]), ChatRules.Mode.TEXT)
+	watch.get_parent().remove_child(watch)
+	add_child(again)
+	ok("после перезапуска сервера срок на месте", again.mode == ChatWatch.Mode.ACT and ChatWatch.instance == again
+			and ChatWatch.purr_left(UID_BORIS, 3) > 86000.0)
+	# Срок вышел.
+	again.purred[boris] = Time.get_unix_time_from_system() - 1.0
+	ok("срок вышел — игрока снова слышно словами, запись убрана", is_zero_approx(ChatWatch.purr_left(UID_BORIS, 3))
+			and again.purred.is_empty() and (_json("sanctions.json").get("purr", {}) as Dictionary).is_empty())
+	again.free()
+	add_child(watch)
+	watch.purred.clear()
+	watch.mode = ChatWatch.Mode.ADVISE
+	Net.peers.erase(3)
 
 
 # ------------------------------------------------------------------ ПЕРЕЗАПУСК СЕРВЕРА
