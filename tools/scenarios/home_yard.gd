@@ -7,11 +7,13 @@ extends ScenarioBase
 ##  * дерево стоит по рисунку HomeYard.ROWS; кора, доски и черепица твёрдые, листва и гирлянда
 ##    проходные; гирлянда светит; в домике сундук с гостинцами, стенка домика — фон, в домик
 ##    встаёт лежанка;
-##  * под стволом — арка: тёмная кора фоном, клетки пустые; посреди арки встаёт ядро, вдоль
-##    настила под деревом проходят; котолёту находится площадка у лагеря — листва не мешает;
-##  * домик стоит на ветке от ствола; лиана пересекает ветку (там она — фон) и не рвётся; под
-##    лианой над ней клавиша «W», на телефоне — стрелка вверх; по лиане с настила лезут до
-##    макушки, перила справа держат; с макушки открывается карта (один раз);
+##  * под стволом — арка в пять клеток: тёмная кора фоном, клетки пустые; посреди арки встаёт
+##    ядро, вдоль настила под деревом проходят — и прыгая на бегу тоже; котолёту находится
+##    площадка у лагеря — листва не мешает;
+##  * домик стоит на ветке от ствола; лиана пересекает ветку (там она — фон) и не рвётся;
+##    бегущего и прыгающего мимо котика лиана у земли не ловит; под лианой над ней клавиша «W»,
+##    на телефоне — стрелка вверх; по лиане с настила лезут до макушки, перила справа держат;
+##    с макушки открывается карта (один раз);
 ##  * под деревом падать мягко, в вырытой под ним шахте и за краем лагеря — нет;
 ##  * дощатая стенка и дупло ставятся фоном и снимаются обратно предметом; доски, стенка и
 ##    черепица делаются лапками, блоки самого дерева — после того как побывали в рюкзаке;
@@ -215,13 +217,17 @@ func _blocks() -> void:
 
 func _under_tree() -> void:
 	var camp: Vector2i = World.beacon_cell
-	# Под стволом — арка: клетки пустые, за ними тёмная кора фоном. Ствол начинается выше.
+	# Под стволом — арка: клетки пустые, за ними тёмная кора фоном. Ствол начинается выше:
+	# по краям — с шестой клетки, посередине — с седьмой.
 	var free: bool = true
 	for h in HomeYard.ARCH_H:
-		for x in range(-1, 2):
-			free = free and World.get_tile_v(_at(x, h)) == IDs.T.AIR and World.sheath_at(_at(x, h)) == World.SHEATH_HOLLOW
-	ok("под стволом арка в четыре клетки: пусто, тёмная кора — фоном; кора ствола начинается с пятой",
-			free and World.is_solid_cell(_at(0, HomeYard.ARCH_H)) and World.sheath_at(_at(-2, 0)) == World.SHEATH_HOLLOW
+		for x in range(HomeYard.TRUNK_X.x, HomeYard.TRUNK_X.y + 1):
+			var solid_camp: bool = h == 0 and absi(x) == 2   # панель лагеря у края арки
+			free = free and World.sheath_at(_at(x, h)) == World.SHEATH_HOLLOW \
+					and (World.get_tile_v(_at(x, h)) == IDs.T.AIR or solid_camp)
+	ok("под стволом арка в пять клеток (посередине — шесть): пусто, тёмная кора — фоном; выше — кора ствола",
+			free and World.is_solid_cell(_at(-2, HomeYard.ARCH_H)) and World.is_solid_cell(_at(2, HomeYard.ARCH_H))
+			and not World.is_solid_cell(_at(0, HomeYard.ARCH_H)) and World.is_solid_cell(_at(0, HomeYard.ARCH_H + 1))
 			and World.get_tile_v(_at(-2, 0)) == IDs.T.PANEL)
 	# Середина лагеря — посреди арки: ядро встаёт туда, как раньше.
 	var core: bool = MachineBase.place_machine("RainbowCore", camp)
@@ -262,6 +268,54 @@ func _climb() -> void:
 	for x in [-6, -5, -3, -2]:
 		branch = branch and World.get_tile_v(_at(int(x), HomeYard.BRANCH_H)) == IDs.T.BARK
 	ok("домик стоит на ветке от ствола; там, где ветку пересекает лиана, она — фон: лиана не рвётся", branch)
+	# «Вверх» — это ещё и прыжок. Котик бежит и прыгает мимо лианы («вправо» и «вверх» разом) —
+	# она его не ловит: лиана висит посреди лагеря, через неё ходят всё время.
+	stand_at_cell(_at(HomeYard.SHAFT_X, 0))
+	await wait(0.2)
+	var x0: float = player.global_position.x
+	hold(KEY_D)
+	hold(KEY_W)
+	await wait(0.85)
+	var past: bool = not player.on_liana() and player.global_position.x - x0 > 24.0 and _height() < 4.0
+	var past_note: String = "на лиане %s, сдвиг %.0f px, высота %.1f" % [player.on_liana(), player.global_position.x - x0, _height()]
+	release(KEY_W)
+	release(KEY_D)
+	ok("бежит и прыгает мимо лианы под арку — лиана не ловит, за ствол котик не цепляется", past, past_note)
+	await wait(0.6)
+	# Через лагерь ходят и прыгают, как раньше — тот же ввод, что в сетевом сценарии mp_move:
+	# вправо шагом и прыжок пробелом, влево бегом и прыжок клавишей «W». Точка старта — под
+	# лианой, между лампой и панелью лагеря.
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+	var span: Dictionary = {"lo": player.global_position.x, "hi": player.global_position.x, "top": 0.0, "liana": false}
+	var watch: Callable = func() -> bool:
+		span["lo"] = minf(float(span["lo"]), player.global_position.x)
+		span["hi"] = maxf(float(span["hi"]), player.global_position.x)
+		span["top"] = maxf(float(span["top"]), _height())
+		span["liana"] = bool(span["liana"]) or player.on_liana()
+		return false
+	hold(KEY_D)
+	await wait_until(watch, 0.9)
+	hold(KEY_SPACE)
+	await wait_until(watch, 0.15)
+	release(KEY_SPACE)
+	await wait_until(watch, 0.6)
+	release(KEY_D)
+	hold(KEY_A)
+	hold(KEY_SHIFT)
+	await wait_until(watch, 0.9)
+	hold(KEY_W)
+	await wait_until(watch, 0.15)
+	release(KEY_W)
+	await wait_until(watch, 0.7)
+	release(KEY_A)
+	release(KEY_SHIFT)
+	ok("через лагерь ходят и прыгают, как раньше: вправо с прыжком, влево бегом с прыжком «W» — без лианы и ствола",
+			float(span["hi"]) - float(span["lo"]) > 60.0 and not bool(span["liana"]) and float(span["top"]) < 4.5,
+			"размах %.0f px, выше настила на %.1f, за лиану брался %s" % [float(span["hi"]) - float(span["lo"]),
+			float(span["top"]), bool(span["liana"])])
+	await wait(0.4)
 	stand_at_cell(_at(HomeYard.SHAFT_X, 0))
 	# Новичок стоит под лианой с фонарём в лапе, рядом терминал: плашку занял он, а над лианой —
 	# клавиша «W».

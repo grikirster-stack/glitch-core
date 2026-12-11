@@ -1533,10 +1533,14 @@ func _liana_pull(dt: float) -> float:
 	return clampf(off / dt, -LIANA_PULL, LIANA_PULL)
 
 
-func _liana_grab(space_fresh: bool) -> bool:
-	var here: bool = World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4)) \
+## Лиана под лапой: тело котика пересекает её клетку — за неё можно взяться.
+func liana_here() -> bool:
+	return World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4)) \
 			or World.liana_at(global_position + Vector2(0.0, SIZE.y * 0.45))
-	if not here or _stun > 0.0 or gliding:
+
+
+func _liana_grab(space_fresh: bool) -> bool:
+	if not liana_here() or _stun > 0.0 or gliding:
 		_liana_hold = false
 		return false
 	if space_fresh and _liana_hold:
@@ -1545,11 +1549,37 @@ func _liana_grab(space_fresh: bool) -> bool:
 		return false
 	var up: bool = _key(KEY_W) or _key(KEY_UP)
 	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
-	if up or down:
+	# «Вверх» — это ещё и прыжок. Котик бежит и прыгает мимо лианы у самой земли — не хватается:
+	# «вверх» вместе с «вбок» здесь прыжок, а не «лезть». Лиана Большого дерева висит посреди
+	# лагеря, и каждый прыжок на бегу уносил бы на макушку. Стоя под лианой — «вверх», и полез.
+	# Высоко над землёй лиана ловит по-прежнему: там промах — падение.
+	var passing: bool = up and not down and not _liana_hold and _side_key() and _ground_near()
+	if (up or down) and not passing:
 		_liana_hold = true
 	if on_ground and down:
 		_liana_hold = false
 	return _liana_hold
+
+
+## Зажато «влево» или «вправо» (одно из двух).
+func _side_key() -> bool:
+	return (_key(KEY_A) or _key(KEY_LEFT)) != (_key(KEY_D) or _key(KEY_RIGHT))
+
+
+## Под лапами, не дальше безопасного падения, есть земля или вода.
+func _ground_near() -> bool:
+	var feet: Vector2i = World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5))
+	for k in int(Balance.FALL_SAFE_TILES) + 1:
+		var c: Vector2i = feet + Vector2i(0, k)
+		if World.is_solid_cell(c) or World.get_tile_v(c) == IDs.T.WATER:
+			return true
+	return false
+
+
+## Котик стоит на земле под лианой, которая висит до самой земли: «вверх» — и полез. По этому
+## HUD рисует метку над лианой, а джойстик телефона держит котика прямо.
+func under_liana() -> bool:
+	return on_ground and World.liana_at(global_position + Vector2(0.0, SIZE.y * 0.45))
 
 
 ## Элитры в рюкзаке. У марионетки рюкзака нет — бит строки STATE.

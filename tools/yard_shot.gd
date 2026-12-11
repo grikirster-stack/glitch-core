@@ -102,11 +102,13 @@ func _run() -> void:
 	var player: Node2D = current_scene.get("player")
 	var ui: Node = root.get_node_or_null("UI")
 	var hud: Node = ui.get("hud") if ui != null else null
-	# Прицел мыши (рамка цели копки и крестик) в кадр не идёт: настоящая мышь у окна за экраном —
-	# где-то сбоку, и рамка вставала то на настил под лапами, то на листву над головой.
-	var aim: CanvasItem = hud.get("_cross") if hud != null else null
-	if aim != null:
-		aim.visible = false
+	# Прицел мыши в кадр не идёт: рамка цели копки с крестиком (hud._cross) и призрак «куда
+	# встанет вещь из лапы» (hud._build_fx). Настоящая мышь у окна за экраном — где-то сбоку: рамка
+	# вставала то на настил под лапами, то на листву над головой, а призрак фонаря — в угол кадра.
+	for layer in ["_cross", "_build_fx"]:
+		var aim: CanvasItem = hud.get(layer) if hud != null else null
+		if aim != null:
+			aim.visible = false
 	if name == "intro":
 		while _elapsed < intro_at:
 			await process_frame

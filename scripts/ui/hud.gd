@@ -1085,7 +1085,7 @@ func _hint_for(_pos: Vector2) -> String:
 		# низа — W, и полез. Строка важнее «поставить»: новичок с фонарём в лапе иначе не узнавал,
 		# как залезть на дерево над лагерем. Клавишу над лианой рисует _liana_key — она видна и
 		# тогда, когда плашку занял терминал рядом.
-		if player.on_ground and World.liana_at(player.global_position + Vector2(0.0, Player.SIZE.y * 0.45)):
+		if player.under_liana():
 			return HINT_LIANA
 		if place == "" and player.tired():
 			return HINT_TIRED
@@ -2758,9 +2758,7 @@ func map_explored_at(c: Vector2i) -> bool:
 ## лианой стоит терминал, и рамка с плашкой заняты им. На телефоне вместо буквы — стрелка
 ## вверх: там лезут джойстиком. Пустая рамка — метки нет.
 func _liana_key_rect() -> Rect2:
-	if player == null or not player.on_ground or player.sleeping or player.house != null:
-		return Rect2()
-	if not World.liana_at(player.global_position + Vector2(0.0, Player.SIZE.y * 0.45)):
+	if player == null or player.sleeping or player.house != null or not player.under_liana():
 		return Rect2()
 	return _cell_rect(World.world_to_cell(player.global_position) + Vector2i(0, -2))
 
