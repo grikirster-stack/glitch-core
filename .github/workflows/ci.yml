@@ -78,6 +78,14 @@ jobs:
       - name: Автообновление выделенного сервера
         run: python3 -B -m unittest discover -s tools/server
 
+      # Перевод (docs/adr/0013-localization.md): сборщик строк и кодмод проверяют себя, потом
+      # каталог — новая строка мимо перевода, не те подстановки в переводе, пропуски в
+      # готовом языке. Чинится подсказкой из вывода: tr(), Tr.s() или «# i18n: нет».
+      - name: Перевод — строки игры и каталог
+        run: |
+          python3 -B -m unittest discover -s tools/i18n
+          python3 -B tools/i18n/extract.py --check
+
       - uses: ./.github/actions/godot
         with:
           version: ${{ env.GODOT_VERSION }}

@@ -91,7 +91,8 @@ const CLOCK_NAMES: Array[String] = ["идёт само", "утро", "день",
 ## обоих. Холст — файл мира (WorldPack) с настройками генератора; он живёт в сохранении, как
 ## любой свой мир сервера.
 const CANVASES: Array[String] = ["world", "flat"]
-const CANVAS_NAMES: Dictionary = {"world": "обычный мир", "flat": "ровная площадка"}
+const CANVAS_NAMES: Dictionary = {"world": "обычный мир", "flat": "ровная площадка"}   # i18n: таблица
+# i18n: таблица
 const CANVAS_ABOUT: Dictionary = {
 	"world": "Холмы, пещеры, руда и деревья — как в игре.",
 	"flat": "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа.",
@@ -224,9 +225,15 @@ static func back_to_editor() -> bool:
 	return true
 
 
-## Название мастерской k (1…SLOTS) — оно же название сохранения.
+## Название мастерской k (1…SLOTS) — оно же название сохранения: его не переводят, иначе
+## на другом языке мастерская потеряла бы свой файл. Игроку показывают shown_title.
 static func title(k: int) -> String:
-	return "Мастерская %d" % clampi(k, 1, SLOTS)
+	return "Мастерская %d" % clampi(k, 1, SLOTS)   # i18n: нет
+
+
+## Название мастерской k на языке игрока — для меню.
+static func shown_title(k: int) -> String:
+	return Tr.s("Мастерская %d") % clampi(k, 1, SLOTS)
 
 
 ## Слот сохранения мастерской k: названный, как у «Сохранить как…».

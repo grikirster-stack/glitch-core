@@ -77,12 +77,12 @@ func refresh() -> void:
 
 ## Подпись строки игры: две строки (тесты сверяют текст).
 static func row_text(e: Dictionary) -> String:
-	var state: String = "лобби" if String(e.get("st", "")) == "lobby" else "смена %d" % int(e.get("day", 0))
-	var head: String = "%s — %s    игроков %d/%d    %d мс    %s" % [String(e.get("name", "?")),
+	var state: String = Tr.s("лобби") if String(e.get("st", "")) == "lobby" else Tr.s("смена %d") % int(e.get("day", 0))
+	var head: String = Tr.s("%s — %s    игроков %d/%d    %d мс    %s") % [String(e.get("name", "?")),
 			String(e.get("host", "?")), int(e.get("n", 0)), int(e.get("max", 0)),
 			int(e.get("ping_ms", 0)), state]
 	var reason: String = String(e.get("reason", ""))
-	var tail: String = "%s:%d    версия %s · протокол %d" % [String(e.get("ip", "")), int(e.get("port", 0)),
+	var tail: String = Tr.s("%s:%d    версия %s · протокол %d") % [String(e.get("ip", "")), int(e.get("port", 0)),
 			String(e.get("build", "?")), int(e.get("proto", 0))]
 	return head + "\n" + tail + ("    — " + reason if reason != "" else "")
 
@@ -108,7 +108,7 @@ func _rebuild() -> void:
 		b.text = row_text(e)
 		var bad: bool = String(e["reason"]) != ""
 		b.disabled = bad
-		b.tooltip_text = String(e["reason"]) if bad else "Войти"
+		b.tooltip_text = String(e["reason"]) if bad else tr("Войти")
 		b.add_theme_color_override("font_color", OK_COLOR)
 		b.add_theme_color_override("font_disabled_color", GREY_COLOR)
 		b.set_meta("entry", e)

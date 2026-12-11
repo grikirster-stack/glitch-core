@@ -21,7 +21,7 @@ extends RefCounted
 ## Режим чата. Число идёт по сети в welcome — только дописывать в конец.
 enum Mode { OFF, PHRASES, TEXT }
 const MODE_KEYS: PackedStringArray = ["off", "phrases", "text"]
-const MODE_LABELS: PackedStringArray = ["выключен", "только готовые фразы", "фразы и свой текст"]
+const MODE_LABELS: PackedStringArray = ["выключен", "только готовые фразы", "фразы и свой текст"]   # i18n: таблица
 
 ## Готовые фразы. По сети идёт номер — только дописывать в конец.
 const PHRASES: PackedStringArray = [
@@ -63,8 +63,9 @@ static func mode_key(mode: int) -> String:
 	return MODE_KEYS[clampi(mode, 0, MODE_KEYS.size() - 1)]
 
 
+## Название режима на языке игрока (настройка «Чат по сети»).
 static func mode_label(mode: int) -> String:
-	return MODE_LABELS[clampi(mode, 0, MODE_LABELS.size() - 1)]
+	return Tr.s(MODE_LABELS[clampi(mode, 0, MODE_LABELS.size() - 1)])
 
 
 ## Режим чата игры, которую поднимает этот процесс: флаг --chat= важнее всего; без него

@@ -348,7 +348,7 @@ static func menu_toggle(btn: Button, p: Profile, path: String) -> Button:
 
 
 static func _toggle_text(on: bool) -> String:
-	return "Меньше глитча и мерцания: " + ("да" if on else "нет")
+	return Tr.s("Меньше глитча и мерцания: %s") % (Tr.s("да") if on else Tr.s("нет"))
 
 
 static func set_calm(on: bool) -> void:
