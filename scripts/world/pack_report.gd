@@ -86,12 +86,20 @@ static func reference_data() -> Dictionary:
 				"areas": "до %d областей {name, rect: [x, y, ширина, высота]} в клетках мира, вместе не больше %d клеток: держит такими, какими застал" % [
 						WorldPack.KEEPER_AREAS, WorldPack.KEEPER_AREA_CELLS],
 				"pace": "0.25..4 (1) — блоков в секунду", "carry": "1..24 (8) — блоков за ходку",
-				"supply": "0..60 (6) — блоков в минуту ему подвозят, когда чинить нечем; 0 — только то, что принесут игроки",
-				"stock": "[[\"ПРЕДМЕТ\", n], …] — запас его сундука, до 12 строк",
+				"stock": "[[\"ПРЕДМЕТ\", n], …] — стартовый запас его сундука, до 12 строк. Выдаётся один раз: бесплатного подвоза нет, дальше блоки он добывает сам — камень и глину копает в шахте под постом, за брёвнами рубит деревья; чего так не добыть (резина, стекло, машины), ждёт от игроков",
+				"kit": "0..99 (0) — номер запаса: вырос — сундук в мире, который уже живёт, получает stock ещё раз",
 				"phrases": "{случай: [до %d фраз]}; случаи: %s; %s во фразе — имя того, к кому он обращается, %s — что он строит (случай new); в игре он говорит эти фразы облачком и изредка строкой чата и хранителем себя не называет" % [
 						WorldPack.KEEPER_PHRASES, ", ".join(PackedStringArray(WorldPack.KEEPER_CASES)), WorldPack.KEEPER_NICK, WorldPack.KEEPER_THING],
 				"patches": "нашивки на грудке, которые он вышивает одну за другой, до %d: имя схемы ателье (%s) или свой рисунок — %d рядов по %d знаков, точка — пусто, цвет — цифра палитры 1…f; нет ключа — все схемы ателье по очереди, [] — без нашивки" % [
 						WorldPack.KEEPER_PATCHES, _guide_names(), Atelier.H, Atelier.W],
+				# Голова (ADR-009, этап К3г): что он строит сам. Работает на сервере в созвездии
+				# (--links), когда там стоит служба головы; без неё эти ключи ничего не меняют.
+				"prompt": "его характер и что он любит строить, до %d знаков: читает только служба головы на сервере, в игре этого текста нет" % WorldPack.KEEPER_PROMPT,
+				"sites": "площадки для его собственных построек: до %d колонок от лагеря (-300..300) — середины площадок; нет ключа — своего он не строит. Площадка — его клетки: чужое на ней он убирает в сундук" % WorldPack.KEEPER_SITES,
+				"site": "[ширина %d..%d, высота %d..%d] площадки (%d×%d)" % [KeeperHead.SITE_MIN.x, KeeperHead.SITE_MAX.x,
+						KeeperHead.SITE_MIN.y, KeeperHead.SITE_MAX.y, KeeperHead.SITE_DEF.x, KeeperHead.SITE_DEF.y],
+				"palette": "блоки, из которых он строит своё, до %d ключей; нет ключа — блоки его построек structures" % WorldPack.KEEPER_PALETTE,
+				"rest": "2..240 (10) — минут отдыха между своими постройками",
 				# Порт котолётов (ADR-009 § 8): площадка с готовым котолётом, доской склада и
 				# сундуком для билета. Летает он, когда сервер стоит в созвездии (--links).
 				"port": {"x": "-300..300 от лагеря — где площадка (нет — правее поста хранителя)",
@@ -214,20 +222,27 @@ static func keeper_stats() -> Dictionary:
 				if String((part[c] as Dictionary)["kind"]) == "Ember":
 					embers += 1
 			else:
-				item = KeeperRules.item_for(int(part[c]))
+				item = KeeperRules.cost_item(int(part[c]))
 			if item != IDs.I.NONE:
 				need[item] = int(need.get(item, 0)) + 1
 	if embers > 0:
 		need[IDs.I.COAL] = int(need.get(IDs.I.COAL, 0)) + embers   # огонькам ночью нужен уголь
 	var have: Dictionary = KeeperPost.stock_of(post.chest())
 	var short: Array = []
+	var gathers: Array = []
 	for item in need:
-		if int(have.get(item, 0)) <= 0:
+		if int(have.get(item, 0)) > 0:
+			continue
+		# Нет в сундуке: добудет сам (шахта под постом или дерево рядом) или взять негде.
+		if KeeperRules.mine_cell(post.cell, int(item), bp).x >= 0 or KeeperRules.tree_for(post.cell, int(item)) >= 0:
+			gathers.append(IDs.I.keys()[int(item)])
+		else:
 			short.append(IDs.I.keys()[int(item)])
 	var out: Dictionary = {"name": k["name"], "placed": true, "post": [post.cell.x - World.W / 2, post.cell.y],
-			"cells": bp.size(), "blocks": need.size(), "supply_per_min": float(k.get("supply", 0.0)),
-			# Блоки эталона, которых в сундуке нет вовсе: без подвоза их ему взять негде.
-			"not_in_stock": short,
+			"cells": bp.size(), "blocks": need.size(),
+			# Блоки эталона, которых в сундуке нет: not_in_stock — и добыть негде (починит, только
+			# если принесут); gathers — добудет сам, как игрок.
+			"not_in_stock": short, "gathers": gathers,
 			# Сколько нашивок он вышьет одну за другой (0 — без нашивки).
 			"patches": KeeperRules.patches(k).size(),
 			# Машин в его постройках (огоньки, плитки, пульты заводных котиков…).
@@ -238,7 +253,35 @@ static func keeper_stats() -> Dictionary:
 		out["library_days"] = int(k.get("library_days", 3))
 	if not WorldPack.port().is_empty():
 		out["port"] = port_stats()
+	var head: Dictionary = head_stats(k, post.cell)
+	if not head.is_empty():
+		out["head"] = head
 	return out
+
+
+## Голова в сводке ({} — площадок нет): где встанут площадки его собственных построек (ok —
+## место нашлось, why — что мешает там, где названо: тогда площадка сдвинута или её нет),
+## размер площадки, блоки, отдых и есть ли у него характер.
+static func head_stats(k: Dictionary, post_cell: Vector2i) -> Dictionary:
+	var sites: Array = k.get("sites", [])
+	if sites.is_empty():
+		return {}
+	var size: Vector2i = KeeperHead.site_size(k)
+	var list: Array = []
+	var taken: Array = []
+	for i in sites.size():
+		# Место — как его найдёт сосед: названное, а занято — рядом. why — что мешает на названном.
+		var place: Dictionary = KeeperHead.site_place(k, i, post_cell, taken)
+		var rect: Rect2i = place["rect"]
+		var found: bool = rect.size.x > 0
+		if found:
+			taken.append(rect)
+		else:
+			rect = KeeperHead.site_rect(k, i)
+		list.append({"x": int(sites[i]), "ok": found, "why": String(place["why"]),
+				"rect": [rect.position.x - World.W / 2, rect.position.y, rect.size.x, rect.size.y]})
+	return {"sites": list, "site": [size.x, size.y], "palette": k.get("palette", []),
+			"rest_min": float(k.get("rest", 10.0)), "prompt": String(k.get("prompt", "")) != ""}
 
 
 ## Порт котолётов для отчёта: где встал котолёт, есть ли доска, какой билет.
@@ -300,6 +343,20 @@ static func preview() -> Image:
 		var rc: Rect2i = s["rect"]
 		var col: Color = Color("#FF3A6A") if bool(s["ok"]) else Color("#FF0000")
 		_frame(img, Rect2i(rc.position * k - Vector2i(1, 1), rc.size * k + Vector2i(2, 2)), col)
+	# Площадки для собственных построек соседа — голубой рамкой (красной — занять нельзя).
+	var post: KeeperPost = World.keeper_post()
+	if post != null:
+		var taken: Array = []
+		for i in (WorldPack.keeper().get("sites", []) as Array).size():
+			var site: Rect2i = KeeperHead.site_place(WorldPack.keeper(), i, post.cell, taken)["rect"]
+			var free: bool = site.size.x > 0
+			if free:
+				taken.append(site)
+			else:
+				site = KeeperHead.site_rect(WorldPack.keeper(), i)
+			if site.size.x > 0:
+				_frame(img, Rect2i(site.position * k - Vector2i(1, 1), site.size * k + Vector2i(2, 2)),
+						Color("#3AC6FF") if free else Color("#FF0000"))
 	var sp: Vector2i = World.world_to_cell(World.spawn_point)
 	img.fill_rect(Rect2i(sp.x * k - 2, (sp.y - 3) * k, 5, 6), Color.WHITE)
 	return img
