@@ -75,8 +75,8 @@ class Look:
 	## Индексов на часть (0..15).
 	const SIZE: int = 1 << BITS
 	const MASK: int = SIZE - 1
-	## Подписи частей для меню.
-	const NAMES: Array = ["Окрас котика", "Голова котика", "Одёжка или аксессуар", "За спиной"]
+	## Подписи частей для меню (подсказка строки вида: её переводит сама надпись).
+	const NAMES: Array = ["Окрас котика", "Голова котика", "Одёжка или аксессуар", "За спиной"]   # i18n: таблица
 
 	## Четыре индекса → u16. Лишние биты индексов отбрасываются.
 	static func pack(parts: PackedInt32Array) -> int:
@@ -111,6 +111,12 @@ static func migrate_to_cat(v: int) -> int:
 	if Look.part(v, Look.HELMET) >= 4:
 		return v
 	return Look.with_part(v, Look.HELMET, 4)
+
+
+## Ник нового игрока на его языке: «Игрок», «Player» (docs/adr/0013-localization.md).
+static func default_nick() -> String:
+	var nick: String = Tr.s(DEFAULT_NICK)
+	return nick if is_valid_nick(nick) else DEFAULT_NICK
 
 
 ## Годится ли ник (правила — Net.nick_error()).
@@ -168,10 +174,10 @@ static func load_or_create(path: String = "") -> Profile:
 	var dirty: bool = fetch(cfg, path) != OK
 	var v_uid: Variant = cfg.get_value("profile", "uid", 0)
 	p.uid = int(v_uid) if v_uid is int else 0
-	var v_nick: Variant = cfg.get_value("profile", "nick", DEFAULT_NICK)
-	p.nick = String(v_nick).strip_edges() if v_nick is String else DEFAULT_NICK
+	var v_nick: Variant = cfg.get_value("profile", "nick", default_nick())
+	p.nick = String(v_nick).strip_edges() if v_nick is String else default_nick()
 	if not is_valid_nick(p.nick):
-		p.nick = DEFAULT_NICK
+		p.nick = default_nick()
 		dirty = true
 	var v_look: Variant = cfg.get_value("profile", "look", DEFAULT_LOOK)
 	p.look = (int(v_look) & 0xFFFF) if v_look is int else DEFAULT_LOOK
@@ -336,6 +342,27 @@ static func write_auto_step(on: bool, path: String = "") -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	fetch(cfg, path)
 	cfg.set_value("access", "auto_step", on)
+	store(cfg, path)
+
+
+## Язык игры (docs/adr/0013-localization.md): код языка — «ru», «en». Пусто — игрок языка
+## не выбирал: его подберёт Tr.boot (тому, кто уже играл, — русский).
+static func read_language(path: String = "") -> String:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path) != OK:
+		return ""
+	var v: Variant = cfg.get_value("ui", "language", "")
+	return String(v).left(8) if v is String else ""
+
+
+static func write_language(code: String, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("ui", "language", code)
 	store(cfg, path)
 
 

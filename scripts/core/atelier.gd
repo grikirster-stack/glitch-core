@@ -43,11 +43,14 @@ const PALETTE: Array[Color] = [
 	Color("#2FB5A8"), Color("#5CC3F0"), Color("#3E6FD8"), Color("#7B4BC8"),
 	Color("#F07AB0"), Color("#8E623E"), Color("#F4C89A"),
 ]
+# i18n: таблица
 const PALETTE_NAMES: Array[String] = ["ластик", "белый", "чёрный", "серый", "красный", "оранжевый", "жёлтый",
 		"салатовый", "зелёный", "бирюзовый", "голубой", "синий", "фиолетовый", "розовый", "коричневый", "персиковый"]
 ## Схемы для вышивки: готовые рисунки-подсказки. Схема сама ничего не вышивает — на
 ## холсте редактора она лежит канвой: в клетке бледная точка того цвета, каким её вышить.
 ## Ряды сверху вниз, знак на клетку: точка — пусто, иначе цифра палитры (как в записи).
+## Имя схемы для игрока переводит guide_title.
+# i18n: таблица
 const GUIDES: Array = [
 	{"name": "сердечко", "rows": [".44..44.", "41444444", "44444444", ".444444.", "..4444..", "...44...", "........"]},
 	{"name": "звезда", "rows": ["...66...", "...66...", "66666666", ".666666.", "..6666..", ".66..66.", "66....66"]},
@@ -106,9 +109,15 @@ static func guide_count() -> int:
 	return GUIDES.size()
 
 
-## Имя схемы k ("" — такой нет).
+## Имя схемы k ("" — такой нет). Оно же ключ в файле мира (keeper.patches) — его не
+## переводят; игроку показывают guide_title.
 static func guide_name(k: int) -> String:
 	return String(GUIDES[k]["name"]) if k >= 0 and k < GUIDES.size() else ""
+
+
+## Имя схемы k на языке игрока — для меню.
+static func guide_title(k: int) -> String:
+	return Tr.s(guide_name(k)) if k >= 0 and k < GUIDES.size() else ""
 
 
 ## Клетки схемы k: тот же холст, что у рисунка. Нет такой схемы — пустой холст.
@@ -316,14 +325,14 @@ static func can_buy(path: String = "") -> bool:
 ## Купить катушку за рыбки. "" — куплена; иначе почему нет (кошелёк не тронут).
 static func buy_spool(path: String = "") -> String:
 	if not can_buy(path):
-		return "Ниток хватает на весь рисунок"
+		return Tr.s("Ниток хватает на весь рисунок")
 	var price: int = spool_price(path)
 	var have: int = Profile.read_fish(_path(path))
 	if have < price:
-		return "Нужно %d рыбок, а у тебя %d" % [price, have]
+		return Tr.s("Нужно %d рыбок, а у тебя %d") % [price, have]
 	var n: int = spools(path)
 	if not Profile.spend_fish(price, _path(path)):
-		return "Рыбки не списались — попробуй ещё раз"
+		return Tr.s("Рыбки не списались — попробуй ещё раз")
 	var cfg: ConfigFile = ConfigFile.new()
 	Profile.fetch(cfg, _path(path))
 	cfg.set_value(SECTION, "spools", n + 1)
@@ -341,10 +350,10 @@ static func paint(cells: PackedByteArray, i: int, color: int, path: String = "")
 ## пальца и за профилем на диск каждый раз не ходит.
 static func paint_with(cells: PackedByteArray, i: int, color: int, total: int) -> String:
 	if cells.size() != CELLS or i < 0 or i >= CELLS or color < 0 or color >= PALETTE.size():
-		return "Мимо холста"
+		return Tr.s("Мимо холста")
 	if int(cells[i]) == color:
 		return ""
 	if int(cells[i]) == 0 and used(cells) >= total:
-		return "Нитки кончились: нужна катушка"
+		return Tr.s("Нитки кончились: нужна катушка")
 	cells[i] = color
 	return ""

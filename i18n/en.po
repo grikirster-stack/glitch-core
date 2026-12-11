@@ -1,0 +1,1836 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Мур-Глитч\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: scripts/autoload/game.gd
+#: scripts/core/atelier.gd
+#: scripts/machines/fish_pail.gd
+msgid "рыбка"
+msgid_plural "рыбок"
+msgstr[0] "fish"
+msgstr[1] "fish"
+
+#: scripts/autoload/net.gd
+msgid "Игрок"
+msgstr "Player"
+
+#: scripts/autoload/net.gd
+msgid "два пробела подряд"
+msgstr "two spaces in a row"
+
+#: scripts/autoload/net.gd
+msgid "длиннее %d символов"
+msgstr "longer than %d characters"
+
+#: scripts/autoload/net.gd
+msgid "игра закрыта"
+msgstr "the game is closed"
+
+#: scripts/autoload/net.gd
+msgid "короче %d символов"
+msgstr "shorter than %d characters"
+
+#: scripts/autoload/net.gd
+msgid "мест нет"
+msgstr "the game is full"
+
+#: scripts/autoload/net.gd
+msgid "начинаться и кончаться должен буквой или цифрой"
+msgstr "must start and end with a letter or a digit"
+
+#: scripts/autoload/net.gd
+msgid "неверное рукопожатие"
+msgstr "bad handshake"
+
+#: scripts/autoload/net.gd
+msgid "недопустимый символ «%s»"
+msgstr "the character “%s” is not allowed"
+
+#: scripts/autoload/net.gd
+msgid "такое имя не подойдёт — придумай другое"
+msgstr "this name won't do — think of another"
+
+#: scripts/autoload/net.gd
+msgid "хост завершил игру"
+msgstr "the host ended the game"
+
+#: scripts/autoload/net.gd
+msgid "хост не отвечает"
+msgstr "the host is not responding"
+
+#: scripts/autoload/net.gd
+msgid "этот котик уже в игре — подожди десять секунд или выйди на втором компьютере"
+msgstr "this kitty is already in the game — wait ten seconds or leave on the other computer"
+
+#: scripts/autoload/sfx.gd
+#: scripts/core/chat_rules.gd
+msgid "выключен"
+msgstr "off"
+
+#: scripts/autoload/sfx.gd
+msgid "громко"
+msgstr "loud"
+
+#: scripts/autoload/sfx.gd
+msgid "средне"
+msgstr "medium"
+
+#: scripts/autoload/sfx.gd
+msgid "тихо"
+msgstr "quiet"
+
+#: scripts/autoload/ui.gd
+msgid "Хардкор: сохранений нет."
+msgstr "Hardcore: no saves."
+
+#: scripts/autoload/world.gd
+msgid "Шкатулка: внутри записка для дневника (J)."
+msgstr "A little box: inside is a note for your journal (J)."
+
+#: scripts/autoload/world.gd
+#: scripts/machines/fish_pail.gd
+msgid "шаг"
+msgid_plural "шагов"
+msgstr[0] "step"
+msgstr[1] "steps"
+
+#: scripts/campaign/flight_desk.gd
+msgid "Закрыть"
+msgstr "Close"
+
+#: scripts/campaign/flight_desk.gd
+msgid "Можно поменять третий ящик: складной мост или фонари. Когда начнётся отсчёт, люк закроется."
+msgstr "You can swap the third crate: a folding bridge or lanterns. Once the countdown starts, the hatch closes."
+
+#: scripts/campaign/flight_desk.gd
+msgid "На тормозе сани стоят и ждут тебя. Без тормоза — едут за тобой."
+msgstr "With the brake on, the sled stays put and waits for you. With the brake off, it follows you."
+
+#: scripts/campaign/flight_script.gd
+msgid "Котолёт готов. Защити его от теней, зажги шесть цветных дуг, заправь бак — и лети в Снег!"
+msgstr "The catcopter is ready. Protect it from the shadows, light six colored arcs, fill the tank — and fly to Snow!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Кто-то мигает Бабушке в окно. Узнай, откуда этот свет, и найди его в телескоп."
+msgstr "Someone is blinking a light into Granny's window. Find out where the light comes from and spot it through the telescope."
+
+#: scripts/campaign/flight_script.gd
+msgid "Ночь на стартовой площадке"
+msgstr "A Night on the Launch Pad"
+
+#: scripts/campaign/flight_script.gd
+msgid "Огонёк на скатерти"
+msgstr "A Light on the Tablecloth"
+
+#: scripts/campaign/flight_script.gd
+msgid "Последнее место в трюме"
+msgstr "The Last Spot in the Hold"
+
+#: scripts/campaign/flight_script.gd
+msgid "Почта Снега мигает нам. Почини световую почту Мурграда: ответь котикам и узнай, что у них случилось."
+msgstr "The Snow post office is blinking at us. Repair Murgrad's light mail: answer the kitties and find out what happened to them."
+
+#: scripts/campaign/flight_script.gd
+msgid "Слышно в обе стороны"
+msgstr "Heard Both Ways"
+
+#: scripts/campaign/flight_script.gd
+msgid "Собери груз для Снега: уголь и линзу. Вези ящики на санях и выбери, что ещё взять в полёт."
+msgstr "Gather the cargo for Snow: coal and a lens. Haul the crates on the sled and choose what else to take on the flight."
+
+#: scripts/campaign/flight_script.gd
+msgid "Трое на перевале"
+msgstr "Three on the Pass"
+
+#: scripts/campaign/flight_script.gd
+msgid "Ты в Снегу! Найди троих котиков-почтальонов, доведи их до тёплой печки и зажги маяк."
+msgstr "You are in Snow! Find the three mail kitties, lead them to a warm stove and light the lighthouse."
+
+#: scripts/campaign/flight_script.gd
+msgid "лучи и зеркала, изготовление зеркала, световая азбука"
+msgstr "beams and mirrors, making a mirror, the light alphabet"
+
+#: scripts/campaign/flight_script.gd
+msgid "наблюдение, подъём к обсерватории и поиск в телескопе"
+msgstr "observing, climbing up to the observatory and searching with the telescope"
+
+#: scripts/campaign/flight_script.gd
+msgid "проверка защиты, шесть цветов, заправка и совместный вылет"
+msgstr "checking the defenses, six colors, refueling and taking off together"
+
+#: scripts/campaign/flight_script.gd
+msgid "управление санями, ремонт пути и выбор снаряжения"
+msgstr "steering the sled, repairing the track and choosing your gear"
+
+#: scripts/campaign/flight_script.gd
+msgid "чтение следов, прокладка перехода и сопровождение котиков"
+msgstr "reading tracks, building a crossing and escorting the kitties"
+
+#: scripts/core/atelier.gd
+msgid "Мимо холста"
+msgstr "Off the canvas"
+
+#: scripts/core/atelier.gd
+msgid "Нитки кончились: нужна катушка"
+msgstr "Out of thread: you need a spool"
+
+#: scripts/core/atelier.gd
+msgid "Ниток хватает на весь рисунок"
+msgstr "You have enough thread for the whole design"
+
+#: scripts/core/atelier.gd
+msgid "Нужно %d рыбок, а у тебя %d"
+msgstr "You need %d fish, but you have %d"
+
+#: scripts/core/atelier.gd
+msgid "Рыбки не списались — попробуй ещё раз"
+msgstr "The fish were not spent — try again"
+
+#: scripts/core/atelier.gd
+msgid "белый"
+msgstr "white"
+
+#: scripts/core/atelier.gd
+msgid "бирюзовый"
+msgstr "teal"
+
+#: scripts/core/atelier.gd
+msgid "голубой"
+msgstr "sky blue"
+
+#: scripts/core/atelier.gd
+msgid "жёлтый"
+msgstr "yellow"
+
+#: scripts/core/atelier.gd
+msgid "звезда"
+msgstr "star"
+
+#: scripts/core/atelier.gd
+msgid "зелёный"
+msgstr "green"
+
+#: scripts/core/atelier.gd
+msgid "коричневый"
+msgstr "brown"
+
+#: scripts/core/atelier.gd
+msgid "котик"
+msgstr "kitty"
+
+#: scripts/core/atelier.gd
+msgid "красный"
+msgstr "red"
+
+#: scripts/core/atelier.gd
+msgid "лапка"
+msgstr "paw"
+
+#: scripts/core/atelier.gd
+msgid "ластик"
+msgstr "eraser"
+
+#: scripts/core/atelier.gd
+msgid "молния"
+msgstr "lightning"
+
+#: scripts/core/atelier.gd
+msgid "оранжевый"
+msgstr "orange"
+
+#: scripts/core/atelier.gd
+msgid "персиковый"
+msgstr "peach"
+
+#: scripts/core/atelier.gd
+msgid "радуга"
+msgstr "rainbow"
+
+#: scripts/core/atelier.gd
+msgid "розовый"
+msgstr "pink"
+
+#: scripts/core/atelier.gd
+msgid "салатовый"
+msgstr "lime"
+
+#: scripts/core/atelier.gd
+#: scripts/machines/stall.gd
+#: scripts/world/farm_board.gd
+msgid "сердечко"
+msgid_plural "сердечек"
+msgstr[0] "heart"
+msgstr[1] "heart"
+
+#: scripts/core/atelier.gd
+msgid "серый"
+msgstr "gray"
+
+#: scripts/core/atelier.gd
+msgid "синий"
+msgstr "blue"
+
+#: scripts/core/atelier.gd
+msgid "улыбка"
+msgstr "smile"
+
+#: scripts/core/atelier.gd
+msgid "фиолетовый"
+msgstr "purple"
+
+#: scripts/core/atelier.gd
+msgid "цветок"
+msgstr "flower"
+
+#: scripts/core/atelier.gd
+msgid "чёрный"
+msgstr "black"
+
+#: scripts/core/avatar.gd
+msgid "Антенна"
+msgstr "Antenna"
+
+#: scripts/core/avatar.gd
+msgid "Бантик"
+msgstr "Bow"
+
+#: scripts/core/avatar.gd
+msgid "Без одёжки"
+msgstr "No outfit"
+
+#: scripts/core/avatar.gd
+msgid "Бирюзовый"
+msgstr "Teal"
+
+#: scripts/core/avatar.gd
+msgid "Бордо"
+msgstr "Burgundy"
+
+#: scripts/core/avatar.gd
+msgid "Высокий"
+msgstr "Tall"
+
+#: scripts/core/avatar.gd
+msgid "Глина"
+msgstr "Clay"
+
+#: scripts/core/avatar.gd
+msgid "Глитч"
+msgstr "Glitch"
+
+#: scripts/core/avatar.gd
+msgid "Горчичный"
+msgstr "Mustard"
+
+#: scripts/core/avatar.gd
+msgid "Графит"
+msgstr "Graphite"
+
+#: scripts/core/avatar.gd
+msgid "Грибная шляпка"
+msgstr "Mushroom cap"
+
+#: scripts/core/avatar.gd
+msgid "Два баллона"
+msgstr "Twin tanks"
+
+#: scripts/core/avatar.gd
+msgid "Два фонаря"
+msgstr "Two lamps"
+
+#: scripts/core/avatar.gd
+msgid "Дымок"
+msgstr "Smoky"
+
+#: scripts/core/avatar.gd
+msgid "Звёздочка"
+msgstr "Starry"
+
+#: scripts/core/avatar.gd
+msgid "Зелёнчик"
+msgstr "Greenie"
+
+#: scripts/core/avatar.gd
+msgid "Карамелька"
+msgstr "Caramel"
+
+#: scripts/core/avatar.gd
+msgid "Квадратный"
+msgstr "Square"
+
+#: scripts/core/avatar.gd
+msgid "Компактный"
+msgstr "Compact"
+
+#: scripts/core/avatar.gd
+msgid "Котик: вислоушки"
+msgstr "Kitty: floppy ears"
+
+#: scripts/core/avatar.gd
+msgid "Котик: кисточки"
+msgstr "Kitty: ear tufts"
+
+#: scripts/core/avatar.gd
+msgid "Котик: усики"
+msgstr "Kitty: antennae"
+
+#: scripts/core/avatar.gd
+msgid "Котик: ушки"
+msgstr "Kitty: ears"
+
+#: scripts/core/avatar.gd
+msgid "Красный"
+msgstr "Red"
+
+#: scripts/core/avatar.gd
+msgid "Лаванда"
+msgstr "Lavender"
+
+#: scripts/core/avatar.gd
+msgid "Мох"
+msgstr "Moss"
+
+#: scripts/core/avatar.gd
+msgid "Мятка"
+msgstr "Minty"
+
+#: scripts/core/avatar.gd
+msgid "Мятный"
+msgstr "Mint"
+
+#: scripts/core/avatar.gd
+msgid "Нет"
+msgstr "No"
+
+#: scripts/core/avatar.gd
+msgid "Ничего"
+msgstr "Nothing"
+
+#: scripts/core/avatar.gd
+msgid "Оранжевый"
+msgstr "Orange"
+
+#: scripts/core/avatar.gd
+msgid "Очки-гогглы"
+msgstr "Goggles"
+
+#: scripts/core/avatar.gd
+msgid "Панорамный"
+msgstr "Panoramic"
+
+#: scripts/core/avatar.gd
+msgid "Персик"
+msgstr "Peach"
+
+#: scripts/core/avatar.gd
+msgid "Плащ"
+msgstr "Cape"
+
+#: scripts/core/avatar.gd
+msgid "Полосатик"
+msgstr "Tabby"
+
+#: scripts/core/avatar.gd
+msgid "Пятныш"
+msgstr "Patches"
+
+#: scripts/core/avatar.gd
+msgid "Ранец-фильтр"
+msgstr "Filter pack"
+
+#: scripts/core/avatar.gd
+msgid "Розовый"
+msgstr "Pink"
+
+#: scripts/core/avatar.gd
+msgid "Розочка"
+msgstr "Rosie"
+
+#: scripts/core/avatar.gd
+msgid "Рыжик"
+msgstr "Ginger"
+
+#: scripts/core/avatar.gd
+msgid "Рюкзачок"
+msgstr "Backpack"
+
+#: scripts/core/avatar.gd
+msgid "Сиамка"
+msgstr "Siamese"
+
+#: scripts/core/avatar.gd
+msgid "Синий"
+msgstr "Blue"
+
+#: scripts/core/avatar.gd
+msgid "Сирень"
+msgstr "Lilac"
+
+#: scripts/core/avatar.gd
+msgid "Слива"
+msgstr "Plum"
+
+#: scripts/core/avatar.gd
+msgid "Снежок"
+msgstr "Snowball"
+
+#: scripts/core/avatar.gd
+msgid "Сумка"
+msgstr "Bag"
+
+#: scripts/core/avatar.gd
+msgid "Трёшка"
+msgstr "Calico"
+
+#: scripts/core/avatar.gd
+msgid "Уголёк"
+msgstr "Sooty"
+
+#: scripts/core/avatar.gd
+msgid "Удлинённый"
+msgstr "Long"
+
+#: scripts/core/avatar.gd
+msgid "Фиолетовый"
+msgstr "Purple"
+
+#: scripts/core/avatar.gd
+msgid "Фонарь"
+msgstr "Lamp"
+
+#: scripts/core/avatar.gd
+msgid "Шарфик"
+msgstr "Scarf"
+
+#: scripts/core/avatar.gd
+msgid "Щиток"
+msgstr "Visor"
+
+#: scripts/core/avatar.gd
+msgid "Эмаль"
+msgstr "Enamel"
+
+#: scripts/core/chat_rules.gd
+msgid "только готовые фразы"
+msgstr "ready-made phrases only"
+
+#: scripts/core/chat_rules.gd
+msgid "фразы и свой текст"
+msgstr "phrases and typing"
+
+#: scripts/core/creative.gd
+msgid "Мастерская %d"
+msgstr "Workshop %d"
+
+#: scripts/core/creative.gd
+msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
+msgstr "Flat land with no hills, caves or ore, and hardly any forest: build from a clean slate."
+
+#: scripts/core/creative.gd
+msgid "Холмы, пещеры, руда и деревья — как в игре."
+msgstr "Hills, caves, ore and trees — just like in the game."
+
+#: scripts/core/creative.gd
+msgid "обычный мир"
+msgstr "regular world"
+
+#: scripts/core/creative.gd
+msgid "ровная площадка"
+msgstr "flat ground"
+
+#: scripts/core/profile.gd
+msgid "Голова котика"
+msgstr "Kitty's head"
+
+#: scripts/core/profile.gd
+msgid "За спиной"
+msgstr "On the back"
+
+#: scripts/core/profile.gd
+msgid "Одёжка или аксессуар"
+msgstr "Outfit or accessory"
+
+#: scripts/core/profile.gd
+msgid "Окрас котика"
+msgstr "Kitty's coat"
+
+#: scripts/entities/bird.gd
+msgid "С птицы упали элитры!"
+msgstr "Elytra fell off the bird!"
+
+#: scripts/entities/giant_worm.gd
+msgid "червь"
+msgid_plural "червей"
+msgstr[0] "worm"
+msgstr[1] "worms"
+
+#: scripts/entities/phantom.gd
+msgid "Тень рассеяна! Хорошая работа."
+msgstr "The shadow is gone! Good job."
+
+#: scripts/machines/ember.gd
+msgid "Топка огонька полна."
+msgstr "The ember's firebox is full."
+
+#: scripts/machines/fish_pail.gd
+msgid "смену"
+msgid_plural "смен"
+msgstr[0] "day"
+msgstr[1] "days"
+
+#: scripts/machines/pharos.gd
+msgid "Линза вставлена в маяк."
+msgstr "The lens is set into the lighthouse."
+
+#: scripts/machines/siren.gd
+msgid "Сирене нужен луч."
+msgstr "The siren needs a beam."
+
+#: scripts/machines/worm_burrow.gd
+msgid "рейс"
+msgid_plural "рейсов"
+msgstr[0] "trip"
+msgstr[1] "trips"
+
+#: scripts/main.gd
+msgid "Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада."
+msgstr "The catcopter carries kitties to other worlds. Its cargo is gathered in the chests by the storage board."
+
+#: scripts/main.gd
+msgid "Мастерская загружена: всё есть и ничего не грозит."
+msgstr "Workshop loaded: you have everything and nothing can hurt you."
+
+#: scripts/main.gd
+msgid "Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени."
+msgstr "Murra, the planet of kitties. The core is glitching — at night, shadows crawl out of the cracks."
+
+#: scripts/net/net_coop.gd
+msgid "Все котики выбились из сил."
+msgstr "All the kitties are worn out."
+
+#: scripts/net/net_players.gd
+msgid "Связь с хостом прерывается…"
+msgstr "The connection to the host is breaking up…"
+
+#: scripts/net/world_list.gd
+msgid "Горы: заводные котики, салют и шарманка"
+msgstr "Mountains: clockwork kitties, fireworks and a barrel organ"
+
+#: scripts/net/world_list.gd
+msgid "Грибной лес: батуты и резиновая горка"
+msgstr "Mushroom forest: trampolines and a rubber slide"
+
+#: scripts/net/world_list.gd
+msgid "Дом: городок котиков, хозяйство и котолёт"
+msgstr "Home: the kitty town, the farm and the catcopter"
+
+#: scripts/net/world_list.gd
+msgid "Заводной двор"
+msgstr "Clockwork Yard"
+
+#: scripts/net/world_list.gd
+msgid "Космосклон"
+msgstr "Cosmoslope"
+
+#: scripts/net/world_list.gd
+msgid "Мурград"
+msgstr "Murgrad"
+
+#: scripts/net/world_list.gd
+msgid "Резиновый лес"
+msgstr "Rubber Forest"
+
+#: scripts/net/world_list.gd
+msgid "Сад среди планет: прыжки до звёзд, бассейны и Мур-Луна"
+msgstr "A garden among the planets: jumps up to the stars, pools and the Mur-Moon"
+
+#: scripts/net/world_list.gd
+msgid "Снежный курорт: канатка, трамплин и рекорды"
+msgstr "Snow resort: a cable car, a ski jump and records"
+
+#: scripts/net/world_list.gd
+msgid "в сети"
+msgstr "online"
+
+#: scripts/net/world_list.gd
+msgid "в сети · котиков: %d"
+msgstr "online · kitties: %d"
+
+#: scripts/net/world_list.gd
+msgid "в сети · пока никого"
+msgstr "online · nobody here yet"
+
+#: scripts/net/world_list.gd
+msgid "в сети, но "
+msgstr "online, but "
+
+#: scripts/net/world_list.gd
+msgid "высокие горы и пещеры с рудой"
+msgstr "tall mountains and caves with ore"
+
+#: scripts/net/world_list.gd
+msgid "грибы выше домиков и светлячки"
+msgstr "mushrooms taller than houses, and fireflies"
+
+#: scripts/net/world_list.gd
+msgid "густой город и пекарня"
+msgstr "a busy city and a bakery"
+
+#: scripts/net/world_list.gd
+msgid "лава, жар и огненные котики"
+msgstr "lava, heat and fire kitties"
+
+#: scripts/net/world_list.gd
+msgid "луга, сакуры и Мурград"
+msgstr "meadows, cherry blossoms and Murgrad"
+
+#: scripts/net/world_list.gd
+msgid "снег, лёд и ёлочки"
+msgstr "snow, ice and little fir trees"
+
+#: scripts/net/world_list.gd
+msgid "спит"
+msgstr "asleep"
+
+#: scripts/net/world_list.gd
+msgid "спрашиваю…"
+msgstr "asking…"
+
+#: scripts/ui/atelier_editor.gd
+msgid "Крестик — ластик: распороть клетку."
+msgstr "The cross is the eraser: it unpicks a square."
+
+#: scripts/ui/atelier_editor.gd
+msgid "Ластик"
+msgstr "Eraser"
+
+#: scripts/ui/atelier_editor.gd
+msgid "Правая кнопка мыши — распороть клетку."
+msgstr "Right mouse button — unpick a square."
+
+#: scripts/ui/atelier_editor.gd
+msgid "Цвет: %s"
+msgstr "Color: %s"
+
+#: scripts/ui/chat_panel.gd
+msgid "Напиши друзьям…"
+msgstr "Write to your friends…"
+
+#: scripts/ui/glitch_fx.gd
+msgid "Без экранных глитч-эффектов; тени не мерцают"
+msgstr "No screen glitch effects; shadows don't flicker"
+
+#: scripts/ui/glitch_fx.gd
+msgid "Меньше глитча и мерцания: %s"
+msgstr "Less glitch and flicker: %s"
+
+#: scripts/ui/glitch_fx.gd
+#: scripts/ui/main_menu.gd
+msgid "да"
+msgstr "yes"
+
+#: scripts/ui/glitch_fx.gd
+#: scripts/ui/main_menu.gd
+msgid "нет"
+msgstr "no"
+
+#: scripts/ui/hud.gd
+msgid "Вернуться в редактор карты [C]"
+msgstr "Back to the map editor [C]"
+
+#: scripts/ui/hud.gd
+msgid "Время суток [T]: идёт само → утро → день → ночь"
+msgstr "Time of day [T]: runs by itself → morning → day → night"
+
+#: scripts/ui/hud.gd
+msgid "Подсказки по строительству мастерской"
+msgstr "Tips for building in the workshop"
+
+#: scripts/ui/hud.gd
+msgid "Скрыть подсказки"
+msgstr "Hide tips"
+
+#: scripts/ui/main_menu.gd
+msgid ""
+"\n"
+"Игра ходит по UDP. Проверь, что сервер запущен и порт открыт для UDP (в Playit — туннель UDP или TCP+UDP). В некоторых сетях UDP закрыт — попробуй другую сеть."
+msgstr ""
+"\n"
+"The game uses UDP. Check that the server is running and the port is open for UDP (in Playit — a UDP or TCP+UDP tunnel). Some networks block UDP — try another network."
+
+#: scripts/ui/main_menu.gd
+msgid "  (вы)"
+msgstr "  (you)"
+
+#: scripts/ui/main_menu.gd
+msgid "  (хост)"
+msgstr "  (host)"
+
+#: scripts/ui/main_menu.gd
+msgid " · %d рыбок"
+msgstr " · %d fish"
+
+#: scripts/ui/main_menu.gd
+msgid " · мастерская"
+msgstr " · workshop"
+
+#: scripts/ui/main_menu.gd
+msgid " — закрыта"
+msgstr " — locked"
+
+#: scripts/ui/main_menu.gd
+msgid " — звёзд %d из 3"
+msgstr " — %d of 3 stars"
+
+#: scripts/ui/main_menu.gd
+msgid " — пройдена"
+msgstr " — complete"
+
+#: scripts/ui/main_menu.gd
+msgid ""
+"%s\n"
+"Чему учит: %s."
+msgstr ""
+"%s\n"
+"What it teaches: %s."
+
+#: scripts/ui/main_menu.gd
+msgid ""
+"%s\n"
+"не читается: %s"
+msgstr ""
+"%s\n"
+"can't be read: %s"
+
+#: scripts/ui/main_menu.gd
+msgid ""
+"%s\n"
+"сид %d · смена %d · %s"
+msgstr ""
+"%s\n"
+"seed %d · day %d · %s"
+
+#: scripts/ui/main_menu.gd
+msgid "%s удалится насовсем вместе с автосохранениями. Нажми ещё раз."
+msgstr "%s will be deleted for good, along with its autosaves. Tap again."
+
+#: scripts/ui/main_menu.gd
+msgid "%s — в работе"
+msgstr "%s — in progress"
+
+#: scripts/ui/main_menu.gd
+msgid "%s — новая карта"
+msgstr "%s — new map"
+
+#: scripts/ui/main_menu.gd
+msgid "%s — перевод ещё в работе: что не готово, остаётся по-русски."
+msgstr "%s — the translation is still in progress: anything not ready stays in Russian."
+
+#: scripts/ui/main_menu.gd
+msgid "%s — продолжить · %s"
+msgstr "%s — continue · %s"
+
+#: scripts/ui/main_menu.gd
+msgid "192.168.1.20, 192.168.1.20:24642 или имя:порт"
+msgstr "192.168.1.20, 192.168.1.20:24642 or name:port"
+
+#: scripts/ui/main_menu.gd
+msgid "DNS не ответил за %d с — проверь интернет"
+msgstr "DNS did not answer in %d s — check your internet"
+
+#: scripts/ui/main_menu.gd
+msgid "IPv6 не поддерживается — введите IPv4 или %s"
+msgstr "IPv6 is not supported — enter an IPv4 address or %s"
+
+#: scripts/ui/main_menu.gd
+msgid "«Загрузить» вернёт мир к выбранной записи. Нынешний останется строкой «До возврата»."
+msgstr "“Load” takes the world back to the chosen entry. The current one stays as the “Before return” entry."
+
+#: scripts/ui/main_menu.gd
+msgid "Автосохранения"
+msgstr "Autosaves"
+
+#: scripts/ui/main_menu.gd
+msgid "Адрес хоста виден на его экране лобби. Порт по умолчанию — %d. Сервер в интернете (Playit и другие туннели) — имя с портом: %s; ссылку https://… можно вставить целиком."
+msgstr "The host's address is shown on their lobby screen. The default port is %d. For a server on the internet (Playit and other tunnels), use the name with the port: %s; a full https://… link can be pasted as is."
+
+#: scripts/ui/main_menu.gd
+msgid "Адрес: "
+msgstr "Address: "
+
+#: scripts/ui/main_menu.gd
+msgid "Адресов в локальной сети не видно — подключиться смогут только с этого компьютера"
+msgstr "No local network addresses found — others can only join from this computer"
+
+#: scripts/ui/main_menu.gd
+msgid "Адресов в локальной сети нет — войти можно только с этого компьютера"
+msgstr "No local network addresses — you can only join from this computer"
+
+#: scripts/ui/main_menu.gd
+msgid "Ателье"
+msgstr "Sewing Room"
+
+#: scripts/ui/main_menu.gd
+msgid "Ателье: вышей рисунок на грудке котика — одна нитка на клетку"
+msgstr "Sewing Room: stitch a design on your kitty's chest — one thread per square"
+
+#: scripts/ui/main_menu.gd
+msgid "Большой мир без глав. Копай, строй свет, переживи ночи и отправь сигнал из Радужного ядра. Можно сохраняться."
+msgstr "A big world with no chapters. Dig, build light, survive the nights and send a signal from the Rainbow Core. You can save your game."
+
+#: scripts/ui/main_menu.gd
+msgid "В локальной сети: «По IP» → "
+msgstr "On the local network: “By IP” → "
+
+#: scripts/ui/main_menu.gd
+msgid "Ваши адреса в локальной сети: "
+msgstr "Your addresses on the local network: "
+
+#: scripts/ui/main_menu.gd
+msgid "Вернуться к записи не вышло: %s."
+msgstr "Could not go back to that entry: %s."
+
+#: scripts/ui/main_menu.gd
+msgid "Вместе по сети"
+msgstr "Play Together"
+
+#: scripts/ui/main_menu.gd
+msgid "Все главы пройдены! Дальше — свободная игра."
+msgstr "All chapters complete! Next up — free play."
+
+#: scripts/ui/main_menu.gd
+msgid "Всё есть и ничего не грозит: своя карта и проверка схем"
+msgstr "You have everything and nothing can hurt you: your own map and a place to try out blueprints"
+
+#: scripts/ui/main_menu.gd
+msgid "Вход в игру, смена %d · %s"
+msgstr "Entering the game, day %d · %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Выбери мир. «Спит» — сервер выключен или обновляется: загляни через пять минут."
+msgstr "Pick a world. “Asleep” means the server is off or updating: check back in five minutes."
+
+#: scripts/ui/main_menu.gd
+msgid "Выбрать"
+msgstr "Choose"
+
+#: scripts/ui/main_menu.gd
+msgid "Выйти"
+msgstr "Leave"
+
+#: scripts/ui/main_menu.gd
+msgid "Выход"
+msgstr "Quit"
+
+#: scripts/ui/main_menu.gd
+msgid "Вышей свой рисунок на грудке котика. Одна нитка — одна клетка. Перекрасить клетку — даром, распороть — нитка вернётся."
+msgstr "Stitch your own design on your kitty's chest. One thread — one square. Recoloring a square is free; unpick it and the thread comes back."
+
+#: scripts/ui/main_menu.gd
+msgid "Вышивай по точкам: осталось %d."
+msgstr "Stitch along the dots: %d left."
+
+#: scripts/ui/main_menu.gd
+msgid "Вышить по схеме"
+msgstr "Stitch from a pattern"
+
+#: scripts/ui/main_menu.gd
+msgid "Герой: %s"
+msgstr "Hero: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Главы"
+msgstr "Chapters"
+
+#: scripts/ui/main_menu.gd
+msgid "Готов"
+msgstr "Ready"
+
+#: scripts/ui/main_menu.gd
+msgid "Готово"
+msgstr "Done"
+
+#: scripts/ui/main_menu.gd
+msgid "Готово: %s. Отправь его другу — у него «Загрузить» → «Принять файл»."
+msgstr "Done: %s. Send it to a friend — they use “Load” → “Import file”."
+
+#: scripts/ui/main_menu.gd
+msgid "Готовый рисунок-подсказка: точки на холсте показывают, какую клетку каким цветом вышить"
+msgstr "A ready-made pattern: dots on the canvas show which square to stitch in which color"
+
+#: scripts/ui/main_menu.gd
+msgid "Громко, средне, тихо или без звука — для всей игры."
+msgstr "Loud, medium, quiet or no sound — for the whole game."
+
+#: scripts/ui/main_menu.gd
+msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал. Файл — в папке игры, «playtest»."
+msgstr "For a grown-up: the game will record where the child got stuck and what they did. The file is in the game folder, “playtest”."
+
+#: scripts/ui/main_menu.gd
+msgid "Для взрослого: показывать ли рисунки, которые другие игроки вышили на своих котиках. Скрыты — и своя игра их никому не раздаёт."
+msgstr "For a grown-up: whether to show the designs other players stitched on their kitties. When hidden, your own game doesn't share them with anyone either."
+
+#: scripts/ui/main_menu.gd
+msgid "Для взрослого: что ребёнок видит и пишет в игре по сети. Грубые слова, телефоны и ссылки фильтр заменяет на «мяу»."
+msgstr "For a grown-up: what the child sees and writes in an online game. The filter replaces rude words, phone numbers and links with “meow”."
+
+#: scripts/ui/main_menu.gd
+msgid "До 4 игроков в одной домашней сети (один Wi-Fi). Один нажимает «Создать игру», остальные — «Найти игру»."
+msgstr "Up to 4 players on one home network (the same Wi-Fi). One taps “Create game”, the others tap “Find game”."
+
+#: scripts/ui/main_menu.gd
+msgid "До возврата, смена %d · %s"
+msgstr "Before return, day %d · %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Если от мигания устают глаза — включи."
+msgstr "If the flickering tires your eyes — turn this on."
+
+#: scripts/ui/main_menu.gd
+msgid "Ещё спрашиваю «%s» — секунду…"
+msgstr "Still asking “%s” — one second…"
+
+#: scripts/ui/main_menu.gd
+msgid "Ждём, когда хост начнёт"
+msgstr "Waiting for the host to start"
+
+#: scripts/ui/main_menu.gd
+msgid "Загрузить"
+msgstr "Load"
+
+#: scripts/ui/main_menu.gd
+msgid "Загрузить сохранение"
+msgstr "Load a save"
+
+#: scripts/ui/main_menu.gd
+msgid "Закрыть игру"
+msgstr "Close the game"
+
+#: scripts/ui/main_menu.gd
+msgid "Заново"
+msgstr "Start over"
+
+#: scripts/ui/main_menu.gd
+msgid "Запись «%s» удалится насовсем. Нажми ещё раз."
+msgstr "The entry “%s” will be deleted for good. Tap again."
+
+#: scripts/ui/main_menu.gd
+msgid "Запись прогона: %s"
+msgstr "Playtest recording: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Запись удалена."
+msgstr "Entry deleted."
+
+#: scripts/ui/main_menu.gd
+msgid "Звук: %s"
+msgstr "Sound: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Звёздочка снята."
+msgstr "Star removed."
+
+#: scripts/ui/main_menu.gd
+msgid "Игроков %s. %s"
+msgstr "Players: %s. %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Игроков %s. Все готовы — можно начинать (войти можно и после старта)"
+msgstr "Players: %s. Everyone is ready — you can start (others can join after the start too)"
+
+#: scripts/ui/main_menu.gd
+msgid "Игроков %s. Ждём готовности: %s"
+msgstr "Players: %s. Waiting for: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Игры в этой локальной сети (Wi-Fi). Серые — другая версия или нет мест."
+msgstr "Games on this local network (Wi-Fi). Gray ones have a different version or are full."
+
+#: scripts/ui/main_menu.gd
+msgid "Из сохранения…"
+msgstr "From a save…"
+
+#: scripts/ui/main_menu.gd
+msgid "Избранное: мир со звёздочкой стоит в списке первым"
+msgstr "Favorites: a starred world comes first in the list"
+
+#: scripts/ui/main_menu.gd
+msgid "Имя игры"
+msgstr "Game name"
+
+#: scripts/ui/main_menu.gd
+msgid "Имя игры: длиннее %d символов"
+msgstr "Game name: longer than %d characters"
+
+#: scripts/ui/main_menu.gd
+msgid "Имя игры: недопустимый символ"
+msgstr "Game name: a character that is not allowed"
+
+#: scripts/ui/main_menu.gd
+msgid "Имя игры: пусто"
+msgstr "Game name: empty"
+
+#: scripts/ui/main_menu.gd
+msgid "Имя игры: такое название не подойдёт — придумай другое"
+msgstr "Game name: that name won't do — think of another"
+
+#: scripts/ui/main_menu.gd
+msgid "Имя не подходит — нажми «Герой» и поправь."
+msgstr "That name won't work — tap “Hero” and fix it."
+
+#: scripts/ui/main_menu.gd
+msgid "Имя: от 2 до 16 букв"
+msgstr "Name: 2 to 16 letters"
+
+#: scripts/ui/main_menu.gd
+msgid "Ищу адрес «%s»…"
+msgstr "Looking up “%s”…"
+
+#: scripts/ui/main_menu.gd
+msgid "К какому рассвету вернуть этот мир"
+msgstr "Which dawn to take this world back to"
+
+#: scripts/ui/main_menu.gd
+msgid "Как тебя зовут?"
+msgstr "What's your name?"
+
+#: scripts/ui/main_menu.gd
+msgid "Кампания: %d. %s"
+msgstr "Campaign: %d. %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Катушка твоя: +%d ниток."
+msgstr "The spool is yours: +%d threads."
+
+#: scripts/ui/main_menu.gd
+msgid "Катушка — %d рыбок (есть %d)"
+msgstr "A spool costs %d fish (you have %d)"
+
+#: scripts/ui/main_menu.gd
+msgid "Катушка: +%d ниток за %d рыбок"
+msgstr "Spool: +%d threads for %d fish"
+
+#: scripts/ui/main_menu.gd
+msgid "Котик устаёт и хочет спать: лежанка, домик или прямо на земле."
+msgstr "Your kitty gets tired and wants to sleep: on a cat bed, in a little house or right on the ground."
+
+#: scripts/ui/main_menu.gd
+msgid "Куда положить файл мира"
+msgstr "Where to put the world file"
+
+#: scripts/ui/main_menu.gd
+msgid "Купить за %d рыбок"
+msgstr "Buy for %d fish"
+
+#: scripts/ui/main_menu.gd
+msgid "Лобби"
+msgstr "Lobby"
+
+#: scripts/ui/main_menu.gd
+msgid "Мастерская"
+msgstr "Workshop"
+
+#: scripts/ui/main_menu.gd
+msgid "Мелко? Нажми — надписи и кнопки в игре станут крупнее."
+msgstr "Too small? Tap — the labels and buttons in the game will get bigger."
+
+#: scripts/ui/main_menu.gd
+msgid "Мест"
+msgstr "Players"
+
+#: scripts/ui/main_menu.gd
+msgid "Мест: от 2 до %d"
+msgstr "Players: from 2 to %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Мир"
+msgstr "World"
+
+#: scripts/ui/main_menu.gd
+msgid "Мир «%s»"
+msgstr "The world “%s”"
+
+#: scripts/ui/main_menu.gd
+msgid "Мир «%s» принят: он в списке. «Загрузить» — играть в нём."
+msgstr "The world “%s” is imported: it's in the list. “Load” lets you play it."
+
+#: scripts/ui/main_menu.gd
+msgid "Мир Мур-Глитч"
+msgstr "Mur-Glitch world"
+
+#: scripts/ui/main_menu.gd
+msgid "Мир в избранном: он первый в списке."
+msgstr "The world is a favorite: it comes first in the list."
+
+#: scripts/ui/main_menu.gd
+msgid "Мир от %s"
+msgstr "The world from %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Мир строится…"
+msgstr "Building the world…"
+
+#: scripts/ui/main_menu.gd
+msgid "Мир удалён."
+msgstr "World deleted."
+
+#: scripts/ui/main_menu.gd
+msgid "Мур-Глитч"
+msgstr "Mur-Glitch"
+
+#: scripts/ui/main_menu.gd
+msgid "Мурград "
+msgstr "Murgrad "
+
+#: scripts/ui/main_menu.gd
+msgid "Мурград <ник>"
+msgstr "Murgrad <nickname>"
+
+#: scripts/ui/main_menu.gd
+msgid "Мурра — планета котиков. Копай, строй и помогай Мурграду!"
+msgstr "Murra is the planet of kitties. Dig, build and help Murgrad!"
+
+#: scripts/ui/main_menu.gd
+msgid "Нажмите «Готов», когда будете готовы"
+msgstr "Tap “Ready” when you are ready"
+
+#: scripts/ui/main_menu.gd
+msgid "Назад"
+msgstr "Back"
+
+#: scripts/ui/main_menu.gd
+msgid "Найти игру"
+msgstr "Find game"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд не куплен — котик в прежнем виде."
+msgstr "The outfit wasn't bought — your kitty looks as before."
+
+#: scripts/ui/main_menu.gd
+msgid "Настройки"
+msgstr "Settings"
+
+#: scripts/ui/main_menu.gd
+msgid "Начать главу"
+msgstr "Start chapter"
+
+#: scripts/ui/main_menu.gd
+msgid "Наши миры"
+msgstr "Our Worlds"
+
+#: scripts/ui/main_menu.gd
+msgid "Не готов"
+msgstr "Not ready"
+
+#: scripts/ui/main_menu.gd
+msgid "Не удалось создать игру: "
+msgstr "Could not create the game: "
+
+#: scripts/ui/main_menu.gd
+msgid "Недавние адреса"
+msgstr "Recent addresses"
+
+#: scripts/ui/main_menu.gd
+msgid "Ни одно сохранение не читается. Выбери строку — её можно удалить."
+msgstr "None of the saves can be read. Choose a row — you can delete it."
+
+#: scripts/ui/main_menu.gd
+msgid "Ник: "
+msgstr "Nickname: "
+
+#: scripts/ui/main_menu.gd
+msgid "Нитки: свободно %d из %d"
+msgstr "Thread: %d of %d free"
+
+#: scripts/ui/main_menu.gd
+msgid "Новый мир"
+msgstr "New world"
+
+#: scripts/ui/main_menu.gd
+msgid "Номер мира"
+msgstr "World number"
+
+#: scripts/ui/main_menu.gd
+msgid "Нужно %d рыбок (есть %d)"
+msgstr "You need %d fish (you have %d)"
+
+#: scripts/ui/main_menu.gd
+msgid "Обновить"
+msgstr "Refresh"
+
+#: scripts/ui/main_menu.gd
+msgid "Обновить до %s"
+msgstr "Update to %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Обычная игра на этой карте: котик, стартовый рюкзак, ночи и тени"
+msgstr "A regular game on this map: your kitty, a starter backpack, nights and shadows"
+
+#: scripts/ui/main_menu.gd
+msgid "Один и тот же номер — всегда один и тот же мир. Можно играть в него с другом."
+msgstr "The same number always gives the same world. You can play it with a friend."
+
+#: scripts/ui/main_menu.gd
+msgid "Одиночная"
+msgstr "Single-player"
+
+#: scripts/ui/main_menu.gd
+msgid "Одна жизнь: да"
+msgstr "One life: yes"
+
+#: scripts/ui/main_menu.gd
+msgid "Одна жизнь: нет"
+msgstr "One life: no"
+
+#: scripts/ui/main_menu.gd
+msgid "Отмена"
+msgstr "Cancel"
+
+#: scripts/ui/main_menu.gd
+msgid "Отправить другу"
+msgstr "Send to a friend"
+
+#: scripts/ui/main_menu.gd
+msgid "Ошибка: "
+msgstr "Error: "
+
+#: scripts/ui/main_menu.gd
+msgid "Первый рейс Мурграда · «%s» · глава %d из %d"
+msgstr "Murgrad's First Flight · “%s” · chapter %d of %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Первый рейс Мурграда. Проведи почтовый котолёт к троим котикам в Снегу. Следующая открывается, когда пройдена предыдущая."
+msgstr "Murgrad's First Flight. Guide the mail catcopter to three kitties in Snow. The next chapter opens once the previous one is complete."
+
+#: scripts/ui/main_menu.gd
+msgid "По IP"
+msgstr "By IP"
+
+#: scripts/ui/main_menu.gd
+msgid "Подключение"
+msgstr "Connecting"
+
+#: scripts/ui/main_menu.gd
+msgid "Подключение к %s:%d…"
+msgstr "Connecting to %s:%d…"
+
+#: scripts/ui/main_menu.gd
+msgid "Подключиться"
+msgstr "Connect"
+
+#: scripts/ui/main_menu.gd
+msgid "Подключиться по IP"
+msgstr "Connect by IP"
+
+#: scripts/ui/main_menu.gd
+msgid "Поиск недоступен (%s) — подключитесь по IP"
+msgstr "Search is unavailable (%s) — connect by IP"
+
+#: scripts/ui/main_menu.gd
+msgid "Положи файл .%s в папку «%s» и нажми ещё раз."
+msgstr "Put a .%s file into the “%s” folder and tap again."
+
+#: scripts/ui/main_menu.gd
+msgid "Порт"
+msgstr "Port"
+
+#: scripts/ui/main_menu.gd
+msgid "Порт %d занят поиском игр — выберите другой"
+msgstr "Port %d is used for finding games — choose another one"
+
+#: scripts/ui/main_menu.gd
+msgid "Порт: нужно число"
+msgstr "Port: a number is needed"
+
+#: scripts/ui/main_menu.gd
+msgid "Порт: от 1024 до 65535"
+msgstr "Port: from 1024 to 65535"
+
+#: scripts/ui/main_menu.gd
+msgid "Принять файл"
+msgstr "Import file"
+
+#: scripts/ui/main_menu.gd
+msgid "Проверяю версию…"
+msgstr "Checking the version…"
+
+#: scripts/ui/main_menu.gd
+msgid "Продолжить"
+msgstr "Continue"
+
+#: scripts/ui/main_menu.gd
+msgid "Продолжить «%s»"
+msgstr "Continue “%s”"
+
+#: scripts/ui/main_menu.gd
+msgid "Продолжить · смена %d"
+msgstr "Continue · day %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Прокатов на карте: %d"
+msgstr "Rental stands on the map: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
+msgstr "Game interface size: 100–250 %. Labels and buttons in the game get bigger"
+
+#: scripts/ui/main_menu.gd
+msgid "Размер надписей: "
+msgstr "Text size: "
+
+#: scripts/ui/main_menu.gd
+msgid "Распорото: все нитки снова свободны."
+msgstr "Unpicked: all the threads are free again."
+
+#: scripts/ui/main_menu.gd
+msgid "Распороть всё"
+msgstr "Unpick everything"
+
+#: scripts/ui/main_menu.gd
+msgid "Рассвет смены %d · %s"
+msgstr "Dawn of day %d · %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Редактор карты: рисуй мир блоками из палитры, ставь постройки и схемы — всё есть и ничего не грозит. «Играть» — обычная игра на этой карте. Рыбки и навыки мастерская не трогает."
+msgstr "Map editor: paint the world with blocks from the palette, place buildings and blueprints — you have everything and nothing can hurt you. “Play” starts a regular game on this map. The workshop doesn't touch your fish or skills."
+
+#: scripts/ui/main_menu.gd
+msgid "Режим"
+msgstr "Mode"
+
+#: scripts/ui/main_menu.gd
+msgid "Рисунки других котиков: %s"
+msgstr "Other kitties' designs: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Рыбки дают за задания котиков, птиц и ночи."
+msgstr "You earn fish for tasks from kitties and birds, and for nights."
+
+#: scripts/ui/main_menu.gd
+msgid "Рыбки: %d"
+msgstr "Fish: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Рыбки: %d — за задания котиков, птиц и ночи"
+msgstr "Fish: %d — earned for tasks from kitties and birds, and for nights"
+
+#: scripts/ui/main_menu.gd
+msgid "Свободная игра"
+msgstr "Free Play"
+
+#: scripts/ui/main_menu.gd
+msgid "Свой рисунок"
+msgstr "My design"
+
+#: scripts/ui/main_menu.gd
+msgid "Сетевая"
+msgstr "Online"
+
+#: scripts/ui/main_menu.gd
+msgid "Сетевая «%s»"
+msgstr "Online “%s”"
+
+#: scripts/ui/main_menu.gd
+msgid "Сеть: "
+msgstr "Network: "
+
+#: scripts/ui/main_menu.gd
+msgid "Сид"
+msgstr "Seed"
+
+#: scripts/ui/main_menu.gd
+msgid "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер."
+msgstr "How many resort rental stands can be placed in your own game. A stand has one owner — whoever takes it first gets the fish. On a server, the server decides."
+
+#: scripts/ui/main_menu.gd
+msgid "Сколько ячеек в хотбаре: 6 крупнее на телефоне, 10 — на клавиатуре. Лишние вещи уходят в рюкзак"
+msgstr "How many hotbar slots: 6 is bigger on a phone, 10 is for a keyboard. Extra items go to the backpack"
+
+#: scripts/ui/main_menu.gd
+msgid "Случайно"
+msgstr "Random"
+
+#: scripts/ui/main_menu.gd
+msgid "Случайный вид котика из того, что уже есть"
+msgstr "A random kitty look from what you already have"
+
+#: scripts/ui/main_menu.gd
+msgid "Создать"
+msgstr "Create"
+
+#: scripts/ui/main_menu.gd
+msgid "Создать игру"
+msgstr "Create game"
+
+#: scripts/ui/main_menu.gd
+msgid "Сохранение"
+msgstr "Save file"
+
+#: scripts/ui/main_menu.gd
+msgid "Сохранение для сетевой игры"
+msgstr "A save for an online game"
+
+#: scripts/ui/main_menu.gd
+msgid "Сохранений нет — можно принять файл мира от друга"
+msgstr "No saves — you can import a world file from a friend"
+
+#: scripts/ui/main_menu.gd
+msgid "Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл»."
+msgstr "No saves. In the game: pause — “Save”. A world from a friend — “Import file”."
+
+#: scripts/ui/main_menu.gd
+msgid "Старт"
+msgstr "Start"
+
+#: scripts/ui/main_menu.gd
+msgid "Схема «%s» вышита!"
+msgstr "The “%s” pattern is finished!"
+
+#: scripts/ui/main_menu.gd
+msgid "Схема: %s"
+msgstr "Pattern: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Тап по строке — выбрать. «Автосохранения» — вернуть мир к прошлому рассвету."
+msgstr "Tap a row to choose it. “Autosaves” takes the world back to an earlier dawn."
+
+#: scripts/ui/main_menu.gd
+msgid "Тап по строке — выбрать. «Отправить другу» — файл этого мира."
+msgstr "Tap a row to choose it. “Send to a friend” makes a file of this world."
+
+#: scripts/ui/main_menu.gd
+msgid "Твой герой"
+msgstr "Your Hero"
+
+#: scripts/ui/main_menu.gd
+msgid "Точно распороть?"
+msgstr "Really unpick it all?"
+
+#: scripts/ui/main_menu.gd
+msgid "Точно стереть?"
+msgstr "Really erase it?"
+
+#: scripts/ui/main_menu.gd
+msgid "Точно удалить?"
+msgstr "Really delete?"
+
+#: scripts/ui/main_menu.gd
+msgid "У тебя версия старее — обнови игру (ссылка «скачать» внизу главного меню)."
+msgstr "You have an older version — update the game (the “download” link at the bottom of the main menu)."
+
+#: scripts/ui/main_menu.gd
+msgid "У хоста версия старее — пусть обновит игру или сервер."
+msgstr "The host has an older version — ask them to update the game or the server."
+
+#: scripts/ui/main_menu.gd
+msgid "У этого мира автосохранений пока нет: первое ляжет на рассвете"
+msgstr "This world has no autosaves yet: the first one comes at dawn"
+
+#: scripts/ui/main_menu.gd
+msgid "Удалить"
+msgstr "Delete"
+
+#: scripts/ui/main_menu.gd
+msgid "Усталость и сон: %s"
+msgstr "Tiredness and sleep: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Файл мира от друга"
+msgstr "A world file from a friend"
+
+#: scripts/ui/main_menu.gd
+msgid "Файл не записать: %s."
+msgstr "Could not write the file: %s."
+
+#: scripts/ui/main_menu.gd
+msgid "Файл не принят: %s."
+msgstr "The file was not accepted: %s."
+
+#: scripts/ui/main_menu.gd
+msgid "Файл не прочитать: %s."
+msgstr "Could not read the file: %s."
+
+#: scripts/ui/main_menu.gd
+msgid "Файл не собрать: %s."
+msgstr "Could not make the file: %s."
+
+#: scripts/ui/main_menu.gd
+msgid "Хардкор: одна жизнь, без сохранений"
+msgstr "Hardcore: one life, no saves"
+
+#: scripts/ui/main_menu.gd
+msgid "Холст новой мастерской: %s"
+msgstr "New workshop canvas: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Хост: %s:%d"
+msgstr "Host: %s:%d"
+
+#: scripts/ui/main_menu.gd
+msgid "Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры."
+msgstr "The hotbar is the row of items at the bottom of the screen. 6 — bigger (handy on a phone), 10 — for a keyboard."
+
+#: scripts/ui/main_menu.gd
+msgid "Чат по сети: %s"
+msgstr "Online chat: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Этот файл не читается: его можно только удалить."
+msgstr "This file can't be read: you can only delete it."
+
+#: scripts/ui/main_menu.gd
+msgid "Язык · Language: %s"
+msgstr "Language: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Ячеек в хотбаре: %d"
+msgstr "Hotbar slots: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "автосохранение"
+msgstr "autosave"
+
+#: scripts/ui/main_menu.gd
+msgid "введите адрес: %s"
+msgstr "enter an address: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "версия %s"
+msgstr "version %s"
+
+#: scripts/ui/main_menu.gd
+msgid "версия %s · вышла %s"
+msgstr "version %s · %s is out"
+
+#: scripts/ui/main_menu.gd
+msgid "видны"
+msgstr "shown"
+
+#: scripts/ui/main_menu.gd
+msgid "готов"
+msgstr "ready"
+
+#: scripts/ui/main_menu.gd
+msgid "дата неизвестна"
+msgstr "date unknown"
+
+#: scripts/ui/main_menu.gd
+msgid "ждём"
+msgstr "waiting"
+
+#: scripts/ui/main_menu.gd
+msgid "записи нет"
+msgstr "there is no entry"
+
+#: scripts/ui/main_menu.gd
+msgid "игрок 1"
+msgstr "1 player"
+
+#: scripts/ui/main_menu.gd
+msgid "игроков %d: %s"
+msgstr "%d players: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "имя «%s» не найдено (DNS) — проверь адрес и интернет"
+msgstr "the name “%s” was not found (DNS) — check the address and your internet"
+
+#: scripts/ui/main_menu.gd
+msgid "имя:порт или IPv4:порт, например %s"
+msgstr "name:port or IPv4:port, for example %s"
+
+#: scripts/ui/main_menu.gd
+msgid "имя?"
+msgstr "name?"
+
+#: scripts/ui/main_menu.gd
+msgid "каким мир был, когда в него вошли"
+msgstr "the world as it was when you entered"
+
+#: scripts/ui/main_menu.gd
+msgid "мир спит: сервер выключен или обновляется. Загляни через пять минут"
+msgstr "the world is asleep: the server is off or updating. Check back in five minutes"
+
+#: scripts/ui/main_menu.gd
+msgid "не читается: %s"
+msgstr "can't be read: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "неверный IPv4: нужно четыре числа 0–255 через точку"
+msgstr "invalid IPv4: it takes four numbers 0–255 separated by dots"
+
+#: scripts/ui/main_menu.gd
+msgid "недопустимый адрес «%s» — нужно %s"
+msgstr "invalid address “%s” — it should be %s"
+
+#: scripts/ui/main_menu.gd
+msgid "нет адреса перед «:»"
+msgstr "no address before “:”"
+
+#: scripts/ui/main_menu.gd
+msgid "новый"
+msgstr "new"
+
+#: scripts/ui/main_menu.gd
+msgid "пока нет"
+msgstr "none yet"
+
+#: scripts/ui/main_menu.gd
+msgid "порт — число от 1 до 65535"
+msgstr "the port is a number from 1 to 65535"
+
+#: scripts/ui/main_menu.gd
+msgid "пусто — случайный мир"
+msgstr "empty — a random world"
+
+#: scripts/ui/main_menu.gd
+msgid "сид: случайный"
+msgstr "seed: random"
+
+#: scripts/ui/main_menu.gd
+msgid "скрыты"
+msgstr "hidden"
+
+#: scripts/ui/main_menu.gd
+msgid "у «%s» только IPv6-адрес, а игра подключается по IPv4"
+msgstr "“%s” only has an IPv6 address, and the game connects over IPv4"
+
+#: scripts/ui/main_menu.gd
+msgid "файл мира"
+msgstr "the world file"
+
+#: scripts/ui/main_menu.gd
+msgid "что было в мире перед возвратом назад"
+msgstr "the world as it was before going back"
+
+#: scripts/ui/main_menu.gd
+msgid "▶  Играть"
+msgstr "▶  Play"
+
+#: scripts/ui/main_menu.gd
+msgid "▶  Играть: глава %d"
+msgstr "▶  Play: chapter %d"
+
+#: scripts/ui/main_menu.gd
+msgid "▶  Новый мир"
+msgstr "▶  New world"
+
+#: scripts/ui/pause_menu.gd
+msgid "Вернуться в редактор карты: мастерская такая, какой была перед «Играть»"
+msgstr "Back to the map editor: the workshop is as it was before “Play”"
+
+#: scripts/ui/pause_menu.gd
+msgid "Выйти из главы? Потом она начнётся сначала."
+msgstr "Leave the chapter? Next time it will start from the beginning."
+
+#: scripts/ui/pause_menu.gd
+msgid "Выучено"
+msgstr "Learned"
+
+#: scripts/ui/pause_menu.gd
+msgid "Забег сохранён."
+msgstr "Game saved."
+
+#: scripts/ui/pause_menu.gd
+msgid "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
+msgstr "Your kitty hops onto a one-block step by itself — or only when you press “jump”"
+
+#: scripts/ui/pause_menu.gd
+msgid "Мастерская останется как была, а на её копии начнётся обычная игра"
+msgstr "The workshop stays as it was, and a regular game starts on a copy of it"
+
+#: scripts/ui/pause_menu.gd
+msgid "Мир появится в меню «Загрузить» под этим названием."
+msgstr "The world will show up in the “Load” menu under this name."
+
+#: scripts/ui/pause_menu.gd
+msgid "НАВЫКИ КОТИКА"
+msgstr "KITTY SKILLS"
+
+#: scripts/ui/pause_menu.gd
+msgid "Назови мир — например, «Мой замок»."
+msgstr "Name the world — for example, “My castle”."
+
+#: scripts/ui/pause_menu.gd
+msgid "Пробу карты не записывали — её не осталось."
+msgstr "The map test was not saved — nothing is left of it."
+
+#: scripts/ui/pause_menu.gd
+msgid "СОХРАНИТЬ КАК"
+msgstr "SAVE AS"
+
+#: scripts/ui/pause_menu.gd
+msgid "Снова редактор: мастерская как была перед «Играть»."
+msgstr "Back in the editor: the workshop is as it was before “Play”."
+
+#: scripts/ui/pause_menu.gd
+msgid "Такое сохранение уже есть — оно заменится этим миром."
+msgstr "A save with this name already exists — this world will replace it."
+
+#: scripts/ui/pause_menu.gd
+msgid "УПРАВЛЕНИЕ"
+msgstr "CONTROLS"
+
+#: scripts/ui/pause_menu.gd
+msgid "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет"
+msgstr "What the mouse wheel does: scrolls through the items at the bottom of the screen, or zooms in and out"
+
+#: scripts/ui/server_browser.gd
+msgid "%s — %s    игроков %d/%d    %d мс    %s"
+msgstr "%s — %s    players %d/%d    %d ms    %s"
+
+#: scripts/ui/server_browser.gd
+msgid "%s:%d    версия %s · протокол %d"
+msgstr "%s:%d    version %s · protocol %d"
+
+#: scripts/ui/server_browser.gd
+msgid "Войти"
+msgstr "Join"
+
+#: scripts/ui/server_browser.gd
+msgid "Ищем игры в локальной сети… Если игра не находится — «По IP» (адрес — на экране хоста)."
+msgstr "Looking for games on the local network… If a game doesn't show up, use “By IP” (the address is on the host's screen)."
+
+#: scripts/ui/server_browser.gd
+msgid "Поиск не запущен"
+msgstr "Search is not running"
+
+#: scripts/ui/server_browser.gd
+msgid "лобби"
+msgstr "lobby"
+
+#: scripts/ui/server_browser.gd
+msgid "смена %d"
+msgstr "day %d"
+
+#: scripts/world/ghost_plan.gd
+msgid "блок"
+msgid_plural "блоков"
+msgstr[0] "block"
+msgstr[1] "blocks"
+
+#: scripts/world/map_editor.gd
+msgid "Отменять нечего."
+msgstr "Nothing to undo."
+
+#: scripts/world/map_editor.gd
+msgid "Повторять нечего."
+msgstr "Nothing to redo."
+
+#: scripts/world/voyage.gd
+msgid "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой."
+msgstr "Your backpack here is separate: each world has its own items. Your fish, skills and outfit stay with you."
+
+#: scripts/world/voyage.gd
+msgid "Соседний мир не ответил — котолёт вернулся."
+msgstr "The neighboring world did not answer — the catcopter came back."
+
+#: scripts/world/workers.gd
+msgid "работник"
+msgid_plural "работников"
+msgstr[0] "worker"
+msgstr[1] "workers"

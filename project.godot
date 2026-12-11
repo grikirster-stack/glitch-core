@@ -38,6 +38,10 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
 
+[internationalization]
+
+locale/fallback="ru"
+
 [physics]
 
 2d/default_gravity=900

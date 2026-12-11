@@ -113,11 +113,12 @@ func _ready() -> void:
 ## Громкость игры по настройке «Звук» (Profile.read_sound): дБ шины Master для уровней
 ## 1…3. Уровень 0 — шина заглушена, а не «минус бесконечность дБ».
 const VOLUME_DB: Array[float] = [0.0, -18.0, -8.0, 0.0]
-const VOLUME_NAMES: Array[String] = ["выключен", "тихо", "средне", "громко"]
+const VOLUME_NAMES: Array[String] = ["выключен", "тихо", "средне", "громко"]   # i18n: таблица
 
 
+## Название уровня громкости на языке игрока.
 static func volume_name(level: int) -> String:
-	return VOLUME_NAMES[clampi(level, 0, VOLUME_NAMES.size() - 1)]
+	return Tr.s(VOLUME_NAMES[clampi(level, 0, VOLUME_NAMES.size() - 1)])
 
 
 ## Применить уровень громкости 0…3 ко всей игре.
