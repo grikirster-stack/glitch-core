@@ -190,21 +190,25 @@ class LadderTests(unittest.TestCase):
         self.assertEqual(moderator.decide_step("bullying", 0.59, 3), "none")
 
     def test_grave_is_reported_at_lower_confidence(self):
-        self.assertEqual(moderator.decide_step("personal", 0.5, 0), "mute_day")
+        self.assertEqual(moderator.decide_step("personal", 0.5, 0), "purr_day")
         self.assertEqual(moderator.decide_step("lure", 0.49, 0), "none")
 
     def test_light_ladder_climbs(self):
-        self.assertEqual([moderator.decide_step("rude", 0.9, earlier) for earlier in range(6)],
-                         ["warn", "mute10", "mute_day", "kick", "ban_week", "ban_week"])
+        self.assertEqual([moderator.decide_step("rude", 0.9, earlier) for earlier in range(5)],
+                         ["warn", "purr10", "purr_day", "purr_day", "purr_day"])
 
     def test_bullying_starts_a_step_higher(self):
         self.assertEqual([moderator.decide_step("bullying", 0.9, earlier) for earlier in range(3)],
-                         ["mute10", "mute_day", "kick"])
+                         ["purr10", "purr_day", "purr_day"])
 
-    def test_grave_ladder_never_bans_forever(self):
-        self.assertEqual([moderator.decide_step("lure", 0.9, earlier) for earlier in range(5)],
-                         ["mute_day", "kick", "ban_week", "ban_week", "ban_week"])
-        self.assertNotIn("ban", moderator.STEPS)
+    def test_grave_is_purred_for_a_day_at_once(self):
+        self.assertEqual([moderator.decide_step("lure", 0.9, earlier) for earlier in range(3)],
+                         ["purr_day", "purr_day", "purr_day"])
+
+    def test_nobody_is_kicked_or_banned_by_the_service(self):
+        # Слова обезвреживают, игрока не выгоняют: выгнать и забанить решает человек.
+        for step in moderator.STEPS:
+            self.assertFalse(step.startswith(("kick", "ban", "mute")), step)
 
     def test_child_who_overshared_is_reminded_not_punished(self):
         self.assertEqual(moderator.decide_step("overshare", 0.9, 4), "remind")
@@ -230,7 +234,7 @@ class ServiceTests(unittest.TestCase):
         verdict = world.verdict()
         self.assertEqual((verdict["id"], verdict["n"], verdict["mode"], verdict["by"]), (1, 3, "advise", "model"))
         self.assertEqual(verdict["verdicts"], [{"who": "b2", "category": "personal", "confidence": 0.92,
-                                                "why": "спрашивает город", "step": "mute_day", "owner": True}])
+                                                "why": "спрашивает город", "step": "purr_day", "owner": True}])
         record = world.journal()[0]
         self.assertEqual((record["from"], record["to"], record["world"]), (1, 3, "glade"))
         self.assertEqual(record["lines"], ["> И1: привет", "> И2: а ты из какого города?", "> И1: не скажу"])
@@ -334,7 +338,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(world.verdict()["verdicts"][0]["step"], "warn")
         world.put(line(1, "a1", "ты фыр"), line(2, "a1", "и мяф"))
         moderator.handle_world(world.folder, settings(world.links), POLICY, call=model, now=NOON + 600)
-        self.assertEqual(world.verdict()["verdicts"][0]["step"], "mute10")
+        self.assertEqual(world.verdict()["verdicts"][0]["step"], "purr10")
 
     def test_doubt_is_journaled_but_not_remembered(self):
         world = World(self)

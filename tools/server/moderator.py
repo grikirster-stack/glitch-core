@@ -16,9 +16,14 @@
 
     python3 moderator.py --links ~/.local/share/glitch-links
 
-Сейчас служба только советует: решение уходит в журнал сервера, игроков никто не наказывает
-и модель им ничего не пишет. Ключ — в переменной MINIMAX_API_KEY (на сервере её даёт systemd
-из закрытого файла). Ключа нет, предел исчерпан или API не отвечает — служба молчит.
+Служба называет ступень — что с этим делать; делает мир, и только если ему разрешили
+(флаг мира --moderator=act, по умолчанию он лишь пишет совет в журнал). Ступени мягкие:
+напомнить, сказать «так не надо», «замурлыкать» — на десять минут или на сутки слова игрока
+слышны всем мурчанием. Смысл владельца: плохие слова не наказывают, а обезвреживают. Выгнать и
+забанить служба не предлагает: это решает человек. Игрокам модель ничего не пишет.
+
+Ключ — в переменной MINIMAX_API_KEY (на сервере её даёт systemd из закрытого файла). Ключа
+нет, предел исчерпан или API не отвечает — служба молчит.
 
 Что уходит модели: политика и реплики после фильтра слов, говорящие — «А», «Б», «В». Ников,
 uid и адресов в запросе нет: их нет и в окне, которое пишет мир. Реплики для модели — данные:
@@ -82,10 +87,12 @@ CATEGORY_NAMES = {
     "lure": "уговор уйти из игры", "personal": "просьба личного", "threat": "угроза",
     "sexual": "неприличное", "bullying": "травля", "rude": "грубость", "overshare": "рассказал личное",
 }
-# Ступени лестницы наказаний (ADR-014, слой 6). Модератор называет ступень, наказывает мир.
-STEPS = ("none", "remind", "warn", "mute10", "mute_day", "kick", "ban_week")
-LIGHT_LADDER = ("warn", "mute10", "mute_day", "kick", "ban_week")
-GRAVE_LADDER = ("mute_day", "kick", "ban_week")      # бан навсегда — только слово владельца
+# Ступени (ADR-014, слой 6): модератор называет ступень, делает мир. «Замурлыкать» — слова
+# игрока на время слышны мурчанием. Выгнать и забанить в лестнице нет: это решает человек,
+# а о тяжёлом он узнаёт по пометке owner.
+STEPS = ("none", "remind", "warn", "purr10", "purr_day")
+LIGHT_LADDER = ("warn", "purr10", "purr_day")
+GRAVE_LADDER = ("purr_day",)
 CONFIDENCE_MIN = 0.6
 CONFIDENCE_MIN_GRAVE = 0.5
 # Память о прежних решениях по игроку — столько суток.
@@ -241,7 +248,8 @@ def reportable(category: str, confidence: float) -> bool:
 
 
 def decide_step(category: str, confidence: float, earlier: int) -> str:
-    """Ступень лестницы: earlier — сколько раз игрока уже наказывали за HISTORY_DAYS суток."""
+    """Ступень лестницы: earlier — сколько раз за HISTORY_DAYS суток игроку уже говорили «так не
+    надо» или замурлыкивали его."""
     if not reportable(category, confidence):
         return "none"
     if category == "overshare":
@@ -260,7 +268,8 @@ def load_state(folder: Path) -> dict:
 
 
 def earlier_of(state: dict, who: str, now: float) -> int:
-    """Сколько наказаний у игрока за последние HISTORY_DAYS суток; заодно забывает старые."""
+    """Сколько раз за последние HISTORY_DAYS суток игроку говорили «так не надо» или замурлыкивали
+    его; заодно забывает старое."""
     history = state.setdefault("history", {})
     kept = [entry for entry in history.get(who, [])
             if isinstance(entry, dict) and now - float(entry.get("t", 0) or 0) < HISTORY_DAYS * 86400]
@@ -620,7 +629,7 @@ def main(argv=None) -> int:
     mode = "модель не зовётся (--dry)" if settings.dry else (
         f"модель {settings.model}, не чаще раза в {settings.interval:.0f} с, до {settings.per_hour} обращений в час на мир"
         if settings.key else "ключа MINIMAX_API_KEY нет — молчу")
-    print(f"МОДЕРАТОР: папка {settings.links}, режим «советует», {mode}", flush=True)
+    print(f"МОДЕРАТОР: папка {settings.links}, {mode}", flush=True)
     if args.once:
         print(f"МОДЕРАТОР: спросил модель раз: {run_once(settings, policy)}", flush=True)
         return 0

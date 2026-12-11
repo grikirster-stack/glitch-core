@@ -1458,6 +1458,24 @@ func _chat_filter() -> bool:
 	ok("ники: %d грубых и с контактами отклонены" % nick_bad.size(), nick_bad_pass.is_empty(), str(nick_bad_pass))
 	ok("чужое название игры показывается без грубых слов", NetS.shown_name("Мурград Ани") == "Мурград Ани"
 			and NetS.shown_name("сервер дебилов") == "сервер мяф", NetS.shown_name("сервер дебилов"))
+	# Замурлыкать фразу целиком (ChatFilter.purr): слово — звук, «!» и «?» остаются.
+	var purr_bad: Array = []
+	for raw in ["уходи, с тобой никто не играет!", "а ты в каком городе живёшь?", "привет", "я", "!!!", "a b c d e f g h i j k l m n o p"]:
+		var p: String = ChatFilter.purr(raw)
+		var meows: PackedStringArray = p.trim_suffix("!").trim_suffix("?").split(" ")
+		var all_masks: bool = true
+		for s in meows:
+			all_masks = all_masks and ChatFilter.MASKS.has(s)
+		if not all_masks or meows.size() > ChatFilter.PURR_WORDS or p.length() > ChatFilter.MAX_LEN or not ChatFilter.is_clean(p) \
+				or String(ChatFilter.clean(p)["text"]) != p:
+			purr_bad.append("%s → %s" % [raw, p])
+	ok("замурлыканная фраза — только кошачьи звуки, не длиннее %d слов и сама проходит фильтр" % ChatFilter.PURR_WORDS,
+			purr_bad.is_empty(), str(purr_bad))
+	ok("слов столько же, сколько было; знак в конце остаётся; соседние слова звучат по-разному",
+			ChatFilter.purr("уходи, с тобой никто не играет!") == "мур мрр фыр мяф мяу мур!"
+			and ChatFilter.purr("а ты в каком городе живёшь?").split(" ").size() == 6 and ChatFilter.purr("привет") == "мур"
+			and ChatFilter.purr("") == "" and ChatFilter.purr("  \n ") == "" and ChatFilter.purr("!!!") == "фыр!",
+			"%s | %s | %s" % [ChatFilter.purr("уходи, с тобой никто не играет!"), ChatFilter.purr("привет"), ChatFilter.purr("!!!")])
 	return true
 
 
@@ -1523,20 +1541,37 @@ func _chat_rules() -> bool:
 	ok("телефон: заменён, отправителю — про безопасность", bool(r["ok"]) and not String(r["text"]).contains("8916")
 			and bool(r["personal"]) and String(r["note"]) == ChatRules.NOTE_PERSONAL, str(r))
 
-	# Штрафы: STRIKES сообщений с запрещённым — свой текст отключён, фразы остаются.
+	# Замурлыкивание: STRIKES сообщений с запрещённым — и свой текст игрока слышен мурчанием.
+	# Плохие слова не наказывают, а обезвреживают: говорить он может, фразы — как обычно.
 	st = ChatRules.new_sender()
 	var t: float = 100.0
-	var muted_note: String = ""
+	var last: Dictionary = {}
 	for i in ChatRules.STRIKES:
-		muted_note = String(ChatRules.judge(st, t, M.TEXT, true, 0, "дебил номер %d" % i)["note"])
+		last = ChatRules.judge(st, t, M.TEXT, true, 0, "дебил номер %d" % i)
 		t += 10.0
-	ok("%d сообщений с запрещённым — текст отключён" % ChatRules.STRIKES,
-			muted_note.begins_with(ChatRules.NOTE_MUTED) and float(st["mute_until"]) > t, muted_note)
-	r = ChatRules.judge(st, t, M.TEXT, true, 0, "привет всем")
-	ok("пока штраф — даже чистый текст не проходит", not bool(r["ok"]) and String(r["why"]).begins_with(ChatRules.NOTE_MUTED), str(r))
-	ok("готовые фразы при штрафе работают", bool(ChatRules.judge(st, t + 10.0, M.TEXT, false, 0, "")["ok"]))
-	ok("штраф кончается через %.0f с" % ChatRules.MUTE_SEC,
-			bool(ChatRules.judge(st, t + ChatRules.MUTE_SEC + 1.0, M.TEXT, true, 0, "привет всем")["ok"]))
+	ok("%d сообщений с запрещённым — игрок замурлыкан, ему сказано на сколько" % ChatRules.STRIKES,
+			String(last["note"]) == ChatRules.NOTE_PURR_START and float(st["purr_until"]) > t
+			and bool(last["ok"]) and not bool(last["purred"]), str(last))
+	ok("в замечании «пять минут» — столько и длится", is_equal_approx(ChatRules.PURR_SEC, 300.0)
+			and ChatRules.NOTE_PURR_START.contains("Пять минут"))
+	r = ChatRules.judge(st, t, M.TEXT, true, 0, "привет всем, я тут!")
+	ok("замурлыкан: текст проходит, но всем идёт мурчание — и отправителю сказано, что его так слышно",
+			bool(r["ok"]) and bool(r["purred"]) and String(r["text"]) == ChatFilter.purr("привет всем, я тут!")
+			and String(r["text"]) == "мяф мяу мур мрр!" and String(r["note"]) == ChatRules.NOTE_PURRED and int(r["hits"]) == 0, str(r))
+	r = ChatRules.judge(st, t + 3.0, M.TEXT, true, 0, "привет всем, я тут!")
+	ok("замурлыканный повтор — всё равно повтор", not bool(r["ok"]) and String(r["why"]) == ChatRules.NOTE_REPEAT, str(r))
+	r = ChatRules.judge(st, t + 10.0, M.TEXT, false, 0, "")
+	ok("готовые фразы замурлыканный говорит словами", bool(r["ok"]) and not bool(r["purred"]) and String(r["text"]) == ChatRules.PHRASES[0])
+	r = ChatRules.judge(st, t + ChatRules.PURR_SEC + 1.0, M.TEXT, true, 0, "привет всем")
+	ok("через %.0f с его снова слышно словами" % ChatRules.PURR_SEC, bool(r["ok"]) and not bool(r["purred"])
+			and String(r["text"]) == "привет всем", str(r))
+	# Замурлыкать может и модератор (ChatWatch): срок только растёт.
+	st = ChatRules.new_sender()
+	ChatRules.purr(st, 600.0)
+	ChatRules.purr(st, 60.0)
+	r = ChatRules.judge(st, 500.0, M.TEXT, true, 0, "уходи, с тобой никто не играет")
+	ok("замурлыкан модератором: чистые по словам, но обидные слова слышны мурчанием", bool(r["purred"])
+			and is_equal_approx(float(st["purr_until"]), 600.0) and not String(r["text"]).contains("уходи"), str(r))
 
 	# Телефон по кусочку в нескольких сообщениях.
 	st = ChatRules.new_sender()
