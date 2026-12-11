@@ -195,6 +195,8 @@ func _tell_owner(text: String, color: Color) -> void:
 
 
 func _sound(id: String, db: float, pitch: float) -> void:
+	if Game.on_paper:
+		return   # счёт на бумаге (AwayFarm): игрока тут нет, слушать некому
 	Sfx.play_at(id, global_position, db, pitch)
 	if Net.is_host():
 		NetPlayers.send_sound(global_position, id, db, pitch)
@@ -444,6 +446,39 @@ static func chest_near(c: Vector2i) -> Chest:
 ## направо, сверху вниз: порядок один у хоста и клиента). Ящики запроса — только с boxes:
 ## в них лежит груз червя, брать из них можно, а класть в них — нет.
 static func chests_near(c: Vector2i, boxes: bool = false) -> Array:
+	# Счёт на бумаге (AwayFarm): постройки в это время не ставят и не снимают, а спрашивают о
+	# сундуках по нескольку раз на ходку — ответ помнится на весь счёт.
+	if Game.on_paper:
+		var key: Vector3i = Vector3i(c.x, c.y, 1 if boxes else 0)
+		if not paper_chests.has(key):
+			paper_chests[key] = _chests_near(c, boxes)
+		return (paper_chests[key] as Array).duplicate()
+	return _chests_near(c, boxes)
+
+
+static var paper_chests: Dictionary = {}
+## Счёт на бумаге: номера растений, до которых дотянется место (ключ — номер узла места). Корзина
+## и пенёк ищут своё дерево среди них, а не среди всех растений мира: поисков за двенадцать смен
+## — тысячи. Список ведёт AwayFarm (после рассвета на бумаге дописывает ростки).
+static var paper_reach: Dictionary = {}
+
+
+## Среди каких растений место ищет своё: в игре — все растения мира (число: for идёт от нуля),
+## на бумаге — только те, что в досягаемости (список номеров).
+func plant_scan() -> Variant:
+	if Game.on_paper and paper_reach.has(get_instance_id()):
+		return paper_reach[get_instance_id()]
+	return World.plants.size()
+
+
+## Счёт на бумаге: дела нет, потому что не пришло время (плоды зреют, деревья растут), — через
+## сколько секунд оно может появиться, не раньше. До тех пор место не спрашивают. 0 — неизвестно
+## (спросят на следующем шаге), INF — ждать нечего.
+func paper_wait() -> float:
+	return 0.0
+
+
+static func _chests_near(c: Vector2i, boxes: bool) -> Array:
 	var found: Array = []
 	var r: int = Balance.WORK_CHEST_CELLS
 	for dy in range(-r, r + 1):
@@ -875,8 +910,19 @@ func _trip_path() -> PackedVector2Array:
 	return _path
 
 
+## Счёт на бумаге (AwayFarm): длины дорог помнятся на весь счёт — мир в это время не меняется,
+## а ходок за двенадцать смен сотни. Ключ — место и цель (Vector4i), значение — клеток.
+static var paper_roads: Dictionary = {}
+
+
 ## Сколько клеток в дороге до цели trip_cells (0 — дороги нет).
 func path_cells() -> int:
+	if Game.on_paper:
+		var key: Vector4i = Vector4i(cell.x, cell.y, trip_cells.x, trip_cells.y)
+		if not paper_roads.has(key):
+			paper_roads[key] = 0 if trip_cells == Vector2i.ZERO \
+					else maxi(0, WorkerPath.find(cell, cell + trip_cells).size() - 1)
+		return int(paper_roads[key])
 	return maxi(0, _trip_path().size() - 1)
 
 

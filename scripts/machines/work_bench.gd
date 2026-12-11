@@ -443,20 +443,27 @@ func load_state(d: Dictionary) -> void:
 ## Хост: припасы прерванной работы — обратно в сундуки рядом (или на землю): после загрузки
 ## и когда работу прервала ночь. Возвращают, как брали: и в ящик заказа тоже.
 func _process(delta: float) -> void:
-	if Net.is_authority() and _making <= 0 and not _taken.is_empty():
-		for k in _taken.keys():
-			var left: int = int(_taken[k])
-			for m in chests_near(cell):
-				if left <= 0:
-					break
-				var was: int = left
-				left = stow(m, int(k), left, true)
-				if left != was:
-					InvOps.chest_changed(m)
-			if left > 0:
-				ItemEntity.drop(int(k), left, global_position + Vector2(0.0, -6.0))
-		_taken = {}
+	return_taken()
 	super(delta)
+
+
+## Вернуть припасы прерванной работы (хост). Счёт на бумаге (AwayFarm) зовёт это до первой
+## ходки: иначе новая работа затёрла бы запись о взятом, и припасы пропали бы.
+func return_taken() -> void:
+	if not Net.is_authority() or _making > 0 or _taken.is_empty():
+		return
+	for k in _taken.keys():
+		var left: int = int(_taken[k])
+		for m in chests_near(cell):
+			if left <= 0:
+				break
+			var was: int = left
+			left = stow(m, int(k), left, true)
+			if left != was:
+				InvOps.chest_changed(m)
+		if left > 0:
+			ItemEntity.drop(int(k), left, global_position + Vector2(0.0, -6.0))
+	_taken = {}
 
 
 ## Хвост после хвоста рабочего места: образец u16 · чего не хватает u16.

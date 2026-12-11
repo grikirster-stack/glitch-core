@@ -30,6 +30,9 @@ var _plant_i: int = -1
 var _carry: Array = []
 ## Последний поиск (_tree) пропустил взрослое дерево: его брёвна заказаны рядом и уже набраны.
 var _order_skip: bool = false
+## Дерево, которое нашёл последний work_why (−1 — нет): ходка начинается с него же, без
+## второго поиска.
+var _found_i: int = -1
 
 
 func _init() -> void:
@@ -74,7 +77,7 @@ func _tree() -> int:
 	var full: Dictionary = {}   # что даёт ствол → заказ на это набран (на один поиск)
 	var best: int = -1
 	var best_d: int = 1 << 30
-	for i in World.plants.size():
+	for i in plant_scan():
 		var dc: Vector2i = _reach(i)
 		if dc.x == 9999 or not bool(World.plants[i].call("grown")):
 			continue
@@ -91,11 +94,27 @@ func _tree() -> int:
 	return best
 
 
+## Счёт на бумаге: взрослых деревьев нет — через сколько секунд дорастёт первый росток в
+## досягаемости.
+func paper_wait() -> float:
+	var best: float = INF
+	var now: float = Game.game_time
+	for i in plant_scan():
+		if _reach(i).x == 9999:
+			continue
+		var pl = World.plants[i]
+		var left: float = float(pl.born) + float(Game._plant_info(i)["grow"]) - now if float(pl.born) >= 0.0 else 0.0
+		best = minf(best, maxf(0.0, left))
+	return best
+
+
 ## Дело есть, когда рядом сундук с местом под брёвна и взрослое дерево.
 func work_why() -> int:
+	_found_i = -1
 	if linked_chest() == null:
 		return Why.NO_CHEST
 	var i: int = _tree()
+	_found_i = i
 	if i < 0:
 		# Взрослые деревья есть, но брёвна рядом заказали и уже набрали: заказ выполнен.
 		return Why.DONE if _order_skip else Why.NOTHING
@@ -109,7 +128,7 @@ func _start_trip() -> void:
 	if w != Why.NONE:
 		_go(St.IDLE, w)
 		return
-	_plant_i = _tree()
+	_plant_i = _found_i
 	_carry = []
 	# Цель — клетка у ствола: дерево стоит на земле, его точка — в твёрдой клетке под ним.
 	var at: Vector2i = World.world_to_cell(World.plants[_plant_i].global_position)

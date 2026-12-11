@@ -584,8 +584,16 @@ msgid "Эмаль"
 msgstr "Enamel"
 
 #: scripts/core/away.gd
+msgid "В копилке кончились рыбки — положи ещё, и котики продолжат."
+msgstr "The fish bank ran out of fish — add more and the cats will carry on."
+
+#: scripts/core/away.gd
 msgid "В озёрах прибавилось рыбы: %d."
 msgstr "More fish in the lakes: %d."
+
+#: scripts/core/away.gd
+msgid "В сундуках прибавилось: %s."
+msgstr "New in the chests: %s."
 
 #: scripts/core/away.gd
 msgid "В шахтах подрастает руда — загляни."
@@ -602,6 +610,34 @@ msgstr "Plants grown: %d."
 #: scripts/core/away.gd
 msgid "Дождь налил в бочки вёдер: %d."
 msgstr "Rain filled the barrels, buckets: %d."
+
+#: scripts/core/away.gd
+msgid "Заказы в ящиках набраны — котики ждут новых."
+msgstr "The order boxes are filled — the cats are waiting for new orders."
+
+#: scripts/core/away.gd
+msgid "Копилка пуста: положи рыбок — и котики будут работать без тебя."
+msgstr "The fish bank is empty: put some fish in and the cats will work while you are away."
+
+#: scripts/core/away.gd
+msgid "Копилка: улов рыбаков +%d, зарплата −%d."
+msgstr "Fish bank: fishers' catch +%d, wages −%d."
+
+#: scripts/core/away.gd
+msgid "Копилки полны — забери рыбки."
+msgstr "The fish banks are full — collect the fish."
+
+#: scripts/core/away.gd
+msgid "Котики (%d) отработали смен: %d из %d."
+msgstr "The cats (%d) worked %d of %d shifts."
+
+#: scripts/core/away.gd
+msgid "Мастеру не хватило: %s."
+msgstr "The crafter ran out of: %s."
+
+#: scripts/core/away.gd
+msgid "На зарплату из копилки ушло рыбок: %d."
+msgstr "Fish paid as wages from the fish bank: %d."
 
 #: scripts/core/away.gd
 msgid "Пока тебя не было, в шахтах подросло: %s."
@@ -624,12 +660,24 @@ msgid "Созрело: %s."
 msgstr "Ripened: %s."
 
 #: scripts/core/away.gd
+msgid "Сундуки полны — поставь ещё сундук."
+msgstr "The chests are full — place another chest."
+
+#: scripts/core/away.gd
 msgid "вернётся руда в шахтах"
 msgstr "ore will return to the mines"
 
 #: scripts/core/away.gd
 msgid "и ещё"
 msgstr "and more"
+
+#: scripts/core/away.gd
+msgid "котики поработают (рыбок хватит на %d из %d смен)"
+msgstr "the cats will work (enough fish for %d of %d shifts)"
+
+#: scripts/core/away.gd
+msgid "котики поработают за рыбки из копилки"
+msgstr "the cats will work for fish from the fish bank"
 
 #: scripts/core/away.gd
 msgid "наберётся вода в бочках"
