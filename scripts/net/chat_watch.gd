@@ -90,6 +90,8 @@ const NOTE_PURR_DAY: String = "Так говорить в игре нельзя.
 ## Цензор замурлыкал одну реплику: что сказать тому, кто её написал.
 const NOTE_LINE: String = "Эти слова прозвучали мурчанием: так говорить в игре не надо"   # i18n: таблица
 const NOTE_LINE_SELF: String = "Эти слова прозвучали мурчанием: не рассказывай о себе в чате"   # i18n: таблица
+## Владелец сервера снял срок замурлыкивания (constellation.py pardon).
+const NOTE_PARDON: String = "Твои слова снова слышны как обычно"   # i18n: таблица
 
 ## Как часто читать ответы цензора, пока их ждёт хоть одна реплика, с.
 const LINE_POLL_SEC: float = 0.2
@@ -128,7 +130,14 @@ var seq: int = 0
 ## Советы модератора, которые мир получил: [{id, who, category, confidence, why, step, owner, nick}].
 var advice: Array = []
 ## Кто замурлыкан: метка игрока → до какого времени (секунды Unix). Лежит и в sanctions.json.
+## Файл главнее памяти: владелец сервера снимает срок, убирая запись из файла
+## (constellation.py pardon), — мир перечитывает его вместе с решениями службы.
 var purred: Dictionary = {}
+## Метка игрока в мире (token) → его метка для запрета входа (PlayerTag): по ней владелец
+## сервера закрывает вход (BanList), и она одна во всех мирах созвездия. Идёт в запись жалобы
+## и в журнал решений — в окно разговора и к модели не попадает.
+var ban_tags: Dictionary = {}
+const BAN_TAGS_MAX: int = 256
 
 var _dirty: bool = false
 var _flushed: float = -1.0e9
@@ -257,7 +266,7 @@ func add_line(uid: int, peer: int, text_kind: bool, text: String) -> int:
 		return 0
 	serial += 1
 	var unix: float = Time.get_unix_time_from_system()
-	lines.append({"n": serial, "t": unix, "who": token(world_id(), uid, peer),
+	lines.append({"n": serial, "t": unix, "who": _known(uid, peer),
 			"kind": "text" if text_kind else "phrase", "text": body})
 	while lines.size() > LINES_MAX:
 		lines.remove_at(0)
@@ -279,8 +288,8 @@ static func reported(from_uid: int, from_peer: int, on_uid: int, on_peer: int, r
 func add_report(from_uid: int, from_peer: int, on_uid: int, on_peer: int, reason: String, n: int, text: String) -> void:
 	if not REPORT_NAMES.has(reason):
 		return
-	var item: Dictionary = {"t": Time.get_unix_time_from_system(), "from": token(world_id(), from_uid, from_peer),
-			"on": token(world_id(), on_uid, on_peer), "reason": reason, "n": n}
+	var item: Dictionary = {"t": Time.get_unix_time_from_system(), "from": _known(from_uid, from_peer),
+			"on": _known(on_uid, on_peer), "reason": reason, "n": n}
 	reports.append(item)
 	while reports.size() > REPORTS_MAX:
 		reports.remove_at(0)
@@ -289,6 +298,8 @@ func add_report(from_uid: int, from_peer: int, on_uid: int, on_peer: int, reason
 	var record: Dictionary = item.duplicate()
 	record["t"] = int(item["t"])
 	record["text"] = text.strip_edges().left(TEXT_MAX)
+	# Для владельца сервера: метка, по которой этому игроку закрывают вход (в окне её нет).
+	record["tag"] = String(ban_tags.get(String(item["on"]), ""))
 	var path: String = dir() + "reports.jsonl"
 	if FileAccess.file_exists(path):
 		var old: FileAccess = FileAccess.open(path, FileAccess.READ)
@@ -356,6 +367,19 @@ static func token(world: String, uid: int, peer: int) -> String:
 	return ("%s:%d" % [world, uid]).sha256_text().left(TOKEN_LEN)
 
 
+## Метка игрока в этом мире; заодно мир запоминает его метку для запрета входа (ban_tags).
+## У профиля без uid её нет: закрыть вход такому игроку нельзя.
+func _known(uid: int, peer: int) -> String:
+	var who: String = token(world_id(), uid, peer)
+	if uid != 0 and not ban_tags.has(who):
+		var tag: String = PlayerTag.of(Net.tag_secret(), uid)
+		if tag != "":
+			if ban_tags.size() >= BAN_TAGS_MAX:
+				ban_tags.erase(ban_tags.keys()[0])
+			ban_tags[who] = tag
+	return who
+
+
 ## Раз в кадр: записать окно, если в нём новое, и прочитать решение службы. Пока хоть одна
 ## реплика ждёт цензора, окно пишется сразу, а ответы читаются часто: её держит чат.
 func tick(now: float) -> void:
@@ -396,6 +420,7 @@ func flush() -> bool:
 
 ## Прочитать решение службы; новое — объявить в журнале сервера. Возвращает, сколько советов взято.
 func poll() -> int:
+	_reload_sanctions()
 	var v: Dictionary = _read(dir() + "verdict.json")
 	var id: int = int(v.get("id", 0))
 	if id <= _seen:
@@ -570,6 +595,31 @@ func _save_sanctions() -> void:
 	_write(dir() + "sanctions.json", JSON.stringify({"version": VERSION, "purr": purred}, "\t"))
 
 
+## Срок замурлыкивания снимает человек: модель могла ошибиться, а сутки мурчания — долго.
+## Владелец сервера убирает запись из sanctions.json (constellation.py pardon), мир замечает
+## это без перезапуска: кого в файле больше нет, тот снова говорит словами. Файл не читается —
+## остаётся то, что мир помнит. Возвращает, со скольких игроков срок снят.
+func _reload_sanctions() -> int:
+	if purred.is_empty():
+		return 0
+	var saved = _read(dir() + "sanctions.json").get("purr", null)
+	if not (saved is Dictionary):
+		return 0
+	var lifted: int = 0
+	for who in purred.keys():
+		if (saved as Dictionary).has(who):
+			continue
+		purred.erase(who)
+		lifted += 1
+		var peer: int = peer_of(String(who))
+		if peer != 0:
+			NetChat.tell_peer(peer, NOTE_PARDON)
+		print("МОДЕРАТОР: срок снят владельцем сервера — %s" % (nick_of(String(who)) if peer != 0
+				else "игрок, которого сейчас нет в мире"))
+		_log({"event": "pardon", "who": String(who), "told": peer != 0})
+	return lifted
+
+
 ## Совет модератора — в журнал сервера и в log.jsonl. Игрокам ничего не говорится.
 func _announce(a: Dictionary) -> void:
 	var nick: String = String(a["nick"])
@@ -579,12 +629,18 @@ func _announce(a: Dictionary) -> void:
 			float(a["confidence"]), " Почему: %s." % why if why != "" else "", String(STEP_NAMES[a["step"]]),
 			" Нужен взгляд взрослого." if bool(a["owner"]) else ""])
 	_log({"event": "advice", "id": int(a["id"]), "who": String(a["who"]), "category": String(a["category"]),
-			"confidence": float(a["confidence"]), "step": String(a["step"]), "online": nick != ""})
+			"confidence": float(a["confidence"]), "step": String(a["step"]), "online": nick != "",
+			"owner": bool(a["owner"])})
 
 
+## Запись в журнал мира. К метке игрока дописывается его метка для запрета входа, если мир
+## её знает: сводка владельцу (constellation.py reports) называет её рядом с решением.
 func _log(event: Dictionary) -> void:
 	var line: Dictionary = {"t": int(Time.get_unix_time_from_system())}
 	line.merge(event)
+	var who: String = String(event.get("who", ""))
+	if who != "" and ban_tags.has(who):
+		line["tag"] = String(ban_tags[who])
 	_append(dir() + "log.jsonl", line)
 
 
@@ -613,11 +669,15 @@ static func _os(path: String) -> String:
 	return ProjectSettings.globalize_path(path) if path.begins_with("user://") or path.begins_with("res://") else path
 
 
+## Файл папки обмена словарём ({} — файла нет или он не читается). Разбор — без строки об
+## ошибке в журнале сервера: файл пишет другая программа, и застать его кривым — не событие.
 static func _read(path: String) -> Dictionary:
 	if path == "" or not FileAccess.file_exists(path):
 		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return parsed if parsed is Dictionary else {}
+	var json: JSON = JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		return {}
+	return json.data if json.data is Dictionary else {}
 
 
 ## Записать файл целиком: сначала рядом, потом переименовать — служба не прочтёт половину.

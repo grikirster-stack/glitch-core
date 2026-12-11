@@ -74,6 +74,12 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
+func _write_text(path: String, text: String) -> void:
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
 ## Ждать условия до timeout секунд (кадрами: ENet опрашивается в кадре).
 func _until(cond: Callable, timeout: float) -> bool:
 	var t0: int = Time.get_ticks_msec()
@@ -506,8 +512,13 @@ func _rep(d: Dictionary, n: int) -> Array:
 
 # ------------------------------------------------------------------ 2. РУКОПОЖАТИЕ
 
+## Тайна сервера для строк таблицы о запрете входа: метка игрока — PlayerTag от неё и uid.
+const BAN_SECRET: String = "000102030405060708090a0b0c0d0e0f"
+
+
 func _handshake_table() -> bool:
 	print("== Рукопожатие: таблица решений хоста ==")
+	var BAN_TAG: String = PlayerTag.of(BAN_SECRET, 7)     # метка «Бориса» из строки good
 	var hs: Dictionary = {"proto": NetS.PROTO, "build": "0.5.0", "open": true, "free_slot": 2,
 			"nicks": ["Хост", "Аня"]}
 	var good: Dictionary = {"proto": NetS.PROTO, "build": "0.5.0", "uid": 7, "nick": "Борис", "look": 1}
@@ -536,6 +547,21 @@ func _handshake_table() -> bool:
 		["ник с пробелами по краям обрезается", {"nick": "  Вера "}, {}, true, "", "Вера"],
 		["16 символов + повтор — не длиннее 16", {"nick": "Абвгдежзийклмноп"},
 				{"nicks": ["Абвгдежзийклмноп"]}, true, "", "Абвгдежзийклмн 2"],
+		# Запрет владельца сервера (BanList): метка игрока — PlayerTag от тайны сервера и uid.
+		["вход закрыт владельцем", {}, {"bans": {BAN_TAG: 2000.0}, "secret": BAN_SECRET, "now": 1000.0},
+				false, NetS.R_BANNED, ""],
+		["срок запрета вышел — вход", {}, {"bans": {BAN_TAG: 2000.0}, "secret": BAN_SECRET, "now": 2000.0},
+				true, "", "Борис"],
+		["запрет другому игроку — вход", {"uid": 9}, {"bans": {BAN_TAG: 2000.0}, "secret": BAN_SECRET, "now": 1000.0},
+				true, "", "Борис"],
+		["у сервера другая тайна — метка не та, вход", {}, {"bans": {BAN_TAG: 2000.0}, "secret": "ff" + BAN_SECRET,
+				"now": 1000.0}, true, "", "Борис"],
+		["профиль без uid закрыть нельзя", {"uid": 0}, {"bans": {BAN_TAG: 2000.0, "": 2000.0}, "secret": BAN_SECRET,
+				"now": 1000.0}, true, "", "Борис"],
+		["запрет важнее «мест нет» и «тот же герой»", {}, {"bans": {BAN_TAG: 2000.0}, "secret": BAN_SECRET, "now": 1000.0,
+				"free_slot": -1, "uids": [7]}, false, NetS.R_BANNED, ""],
+		["чужая версия важнее запрета: сначала обновись", {"build": "0.4.2"}, {"bans": {BAN_TAG: 2000.0},
+				"secret": BAN_SECRET, "now": 1000.0}, false, "версии разные", ""],
 	]
 	for c in cases:
 		var h: Dictionary = {}
@@ -645,6 +671,24 @@ func _player_tags() -> void:
 	var healed: String = PlayerTag.load_secret(path)
 	ok("испорченный файл тайны заменяется новым", healed.length() == PlayerTag.SECRET_BYTES * 2 and healed != first)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# Запрет входа (BanList, ADR-014 § 3.9): список пишет владелец сервера, мир его только читает.
+	var other: String = PlayerTag.of(secret, uid + 2)
+	var bans_text: String = JSON.stringify({"version": 1, "bans": {
+		tag: {"until": 5000, "why": "травля", "t": 900},
+		other: {"until": 900.0, "why": "срок вышел"},
+		"не метка": {"until": 5000},
+		"0123456789ab": "не запись",
+		"0123456789ac": {"until": "завтра"},
+	}})
+	var bans: Dictionary = BanList.parse(bans_text, 1000.0)
+	ok("список запретов: действующая запись читается; вышедший срок, мусор вместо метки и записи — нет",
+			bans.size() == 1 and is_equal_approx(float(bans.get(tag, 0.0)), 5000.0), str(bans))
+	ok("вход закрыт до срока, а не после; игроку без метки — никогда",
+			BanList.banned(bans, tag, 1000.0) and not BanList.banned(bans, tag, 5000.0)
+			and not BanList.banned(bans, other, 1000.0) and not BanList.banned(bans, "", 1000.0))
+	ok("не JSON, не тот вид и нет файла — запретов нет", BanList.parse("не json", 0.0).is_empty()
+			and BanList.parse("[]", 0.0).is_empty() and BanList.parse(JSON.stringify({"bans": []}), 0.0).is_empty()
+			and BanList.load(TestEnv.file("user://net_test_no_bans.json"), 0.0).is_empty())
 	# «Не слушать» навсегда: метки лежат в профиле.
 	var profile: String = TestEnv.file("user://net_test_muted.cfg")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
@@ -1083,6 +1127,44 @@ func _loop() -> bool:
 	ok("второй вход тем же uid: отказ «уже в игре»", twin_reason[0] == NetS.R_SAME_HERO, "«%s»" % twin_reason[0])
 	await _frames(40)
 	ok("после отказа близнецу у хоста 4 игрока", host.peers.size() == 4)
+
+	# Запрет входа на живой игре (ADR-014 § 3.9): владелец сервера вписал метку в список — мир
+	# отключает игрока и больше его не пускает; запись убрали — входит снова.
+	var ban_dir: String = ProjectSettings.globalize_path("user://net_test_bans_%d" % OS.get_process_id()) + "/"
+	DirAccess.make_dir_recursive_absolute(ban_dir)
+	host.tag_folder = ban_dir
+	var boris_tag: String = PlayerTag.of(host.tag_secret(), 102)
+	var banned_peers: Array = []
+	host.peer_banned.connect(func(id: int) -> void: banned_peers.append(id))
+	var kick_end: Array = [""]
+	cl[2].session_ended.connect(func(r: String) -> void: kick_end[0] = r)
+	var boris_peer: int = cl[2].my_id()
+	_write_text(ban_dir + BanList.FILE, JSON.stringify({"version": 1, "bans": {
+		boris_tag: {"until": Time.get_unix_time_from_system() + 600.0, "why": "проверка"}}}))
+	var kicked: bool = await _until(func() -> bool: return host.peers.size() == 3 and kick_end[0] != "", 8.0)
+	ok("запрет: мир отключил игрока с этой меткой, остальные в игре; перед отключением — сигнал чату хоста",
+			kicked and not host.peers.has(boris_peer) and banned_peers == [boris_peer] and cl[0].is_online()
+			and cl[1].is_online() and kick_end[0] == NetS.R_HOST_LEFT, "игроков %d, сигнал %s, «%s»" % [host.peers.size(),
+			str(banned_peers), kick_end[0]])
+	var back_reason: Array = [""]
+	cl[2].connection_failed.connect(func(r: String) -> void: back_reason[0] = r)
+	cl[2].join(LOOP, port)
+	await _until(func() -> bool: return back_reason[0] != "", 5.0)
+	ok("запрет: снова войти нельзя — отказ со словами для ребёнка", back_reason[0] == NetS.R_BANNED
+			and not cl[2].is_online(), "«%s»" % back_reason[0])
+	await _frames(40)
+	ok("запрет: у хоста по-прежнему три игрока", host.peers.size() == 3)
+	_write_text(ban_dir + BanList.FILE, JSON.stringify({"version": 1, "bans": {}}))
+	await _until(func() -> bool: return host.bans.is_empty(), 6.0)
+	back_reason[0] = ""
+	cl[2].join(LOOP, port)
+	var back_in: bool = await _until(func() -> bool: return host.peers.size() == 4 and cl[2].join_ms >= 0, 6.0)
+	ok("запись убрали — игрок входит снова", back_in and back_reason[0] == "", "игроков %d «%s»" % [host.peers.size(), back_reason[0]])
+	host.tag_folder = ""
+	host.bans = {}
+	for leaf in [BanList.FILE, PlayerTag.SECRET_FILE]:
+		DirAccess.remove_absolute(ban_dir + leaf)
+	DirAccess.remove_absolute(ban_dir)
 
 	# Проба (меню «Наши миры»): спросить сервер по игровому порту, не входя в игру.
 	var probe: ServerProbe = ServerProbe.new()

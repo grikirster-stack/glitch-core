@@ -210,6 +210,12 @@ func _verdict(watch: ChatWatch) -> void:
 	var log_text: String = _text("log.jsonl")
 	ok("совет записан в журнал мира — с меткой, без ника", log_text.contains("\"advice\"") and log_text.contains(boris)
 			and not log_text.contains("Борис") and log_text.count("\n") == 1, log_text)
+	# Для владельца сервера (constellation.py reports): по какой метке закрыть вход и надо ли смотреть.
+	var logged = JSON.parse_string(log_text.strip_edges())
+	ok("в записи совета — метка игрока для запрета входа и «нужен взгляд взрослого»; uid в ней нет",
+			logged is Dictionary and String(logged.get("tag", "")) == PlayerTag.of(Net.tag_secret(), UID_BORIS)
+			and PlayerTag.valid(String(logged.get("tag", ""))) and logged.get("owner") == true
+			and not log_text.contains(str(UID_BORIS)), log_text)
 	ok("то же решение второй раз не объявляется", watch.poll() == 0 and watch.advice.size() == 1)
 	ok("мир только слушает совет: игрок не замурлыкан", Net.peers.has(3) and watch.purred.is_empty()
 			and is_zero_approx(ChatWatch.purr_left(UID_BORIS, 3)) and not FileAccess.file_exists(_file("sanctions.json")))
@@ -272,6 +278,28 @@ func _act(watch: ChatWatch) -> void:
 	again.purred[boris] = Time.get_unix_time_from_system() - 1.0
 	ok("срок вышел — игрока снова слышно словами, запись убрана", is_zero_approx(ChatWatch.purr_left(UID_BORIS, 3))
 			and again.purred.is_empty() and (_json("sanctions.json").get("purr", {}) as Dictionary).is_empty())
+	# Срок снимает человек (constellation.py pardon): модель могла ошибиться. Владелец сервера
+	# убирает запись из файла — мир замечает это без перезапуска.
+	again.act({"id": 20, "who": boris, "step": "purr_day", "nick": "Борис"})
+	again.act({"id": 21, "who": anya, "step": "purr10", "nick": "Аня"})
+	var log_before: int = _text("log.jsonl").count("\n")
+	var f: FileAccess = FileAccess.open(_file("sanctions.json"), FileAccess.WRITE)
+	f.store_string("не json")
+	f.close()
+	again.poll()
+	ok("файл сроков не читается — мир помнит сроки сам", again.purred.size() == 2 and ChatWatch.purr_left(UID_BORIS, 3) > 86000.0)
+	_put("sanctions.json", {"version": 1, "purr": {anya: again.purred[anya]}})
+	again.poll()
+	var pardon_rows: PackedStringArray = _text("log.jsonl").split("\n", false)
+	var pardon = JSON.parse_string(pardon_rows[-1]) if not pardon_rows.is_empty() else null
+	ok("владелец убрал запись Бориса из файла — срок снят без перезапуска, срок Ани на месте",
+			is_zero_approx(ChatWatch.purr_left(UID_BORIS, 3)) and ChatWatch.purr_left(UID_ANYA, 2) > 590.0
+			and again.purred.size() == 1, str(again.purred))
+	ok("снятие срока записано в журнал мира — одной строкой, с меткой", pardon_rows.size() == log_before + 1
+			and pardon is Dictionary and String(pardon.get("event", "")) == "pardon" and String(pardon.get("who", "")) == boris,
+			pardon_rows[-1] if not pardon_rows.is_empty() else "пусто")
+	again.purred.clear()
+	again._save_sanctions()
 	again.free()
 	add_child(watch)
 	watch.purred.clear()
@@ -387,6 +415,11 @@ func _reports(watch: ChatWatch) -> void:
 			and file_text.contains("ты ничего не умеешь, отойди") and file_text.contains(boris)
 			and not file_text.contains("Борис") and not file_text.contains(str(UID_BORIS)) and not file_text.contains(str(UID_ANYA)),
 			file_text)
+	var filed = JSON.parse_string(file_text.strip_edges())
+	var boris_tag: String = PlayerTag.of(Net.tag_secret(), UID_BORIS)
+	ok("в записи жалобы — метка для запрета входа того, на кого жалуются; в окне разговора её нет",
+			filed is Dictionary and String(filed.get("tag", "")) == boris_tag and PlayerTag.valid(boris_tag)
+			and boris_tag != boris and not _text("window.json").contains(boris_tag), str(filed))
 	ChatWatch.reported(UID_ANYA, 2, UID_BORIS, 3, "казнить", n, "")
 	ok("причины, которой нет, мир не берёт", watch.reports.size() == 1 and _text("reports.jsonl").count("\n") == 1)
 	for i in ChatWatch.REPORTS_MAX + 3:
