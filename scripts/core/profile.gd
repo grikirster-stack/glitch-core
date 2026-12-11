@@ -546,6 +546,41 @@ static func write_cards(list: Array, path: String = "") -> void:
 	store(cfg, path)
 
 
+## «Не слушать» навсегда (docs/chat.md): метки игроков (PlayerTag) и ник, под которым игрока
+## перестали слушать, — раздел [chat] muted. Настройка устройства: метку даёт сервер, и на
+## другом сервере у того же игрока она другая. Не больше MUTED_MAX — самые давние забываются.
+const MUTED_MAX: int = 200
+
+
+static func read_muted(path: String = "") -> Dictionary:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	var out: Dictionary = {}
+	if fetch(cfg, path) != OK:
+		return out
+	var saved = cfg.get_value("chat", "muted", {})
+	if saved is Dictionary:
+		for tag in saved:
+			if tag is String and PlayerTag.valid(tag) and saved[tag] is String:
+				out[tag] = String(saved[tag]).left(24)
+	return out
+
+
+static func write_muted(tags: Dictionary, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var kept: Dictionary = {}
+	var keys: Array = tags.keys()
+	for tag in keys.slice(maxi(0, keys.size() - MUTED_MAX)):
+		if tag is String and PlayerTag.valid(tag):
+			kept[tag] = String(tags[tag]).left(24)
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("chat", "muted", kept)
+	store(cfg, path)
+
+
 ## Флажок профиля «уже было» (секретики в домиках Мурграда и т. п.).
 static func read_flag(section: String, key: String, path: String = "") -> bool:
 	if path == "":

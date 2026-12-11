@@ -14,7 +14,12 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    видит только она сама; ответил «обидная» — остальным она приходит мурчанием, и у Ани её
 ##    слова становятся мурчанием. Ответ опоздал — реплика ушла словами, а потом хост правит её
 ##    у всех: в окне чата, в облачке и в строке HUD. Обычная реплика приходит словами;
-##  * Борис перестал слушать Аню — её фразу он не видит, остальные видят;
+##  * Борис перестал слушать Аню — её фразу он не видит, остальные видят; запомнена её метка
+##    (PlayerTag), а не ник, и лежит она в профиле Бориса;
+##  * жалоба (ADR-014, § 3.7): Аня жалуется на реплику Бориса из окна чата — у хоста запись в
+##    файле жалоб и в окне разговора: метки вместо ников, причина, слова реплики; Ане —
+##    «спасибо», Борису — ничего; Аня его больше не слышит. Вторая жалоба на него же не
+##    пишется; жалобу на себя и на пустой слот хост пропускает молча;
 ##  * у Бориса чат выключен настройкой — фразу хоста он не видит и сам сказать не может;
 ##  * «большой сервер» (все слышат только рядом): Борис далеко — фраза Ани до него не идёт;
 ##  * окно чата у Ани: Enter открывает, окно забирает ввод, буквы не доходят до героя,
@@ -41,6 +46,8 @@ const PURR_SHOWN: String = "мур мрр фыр мяф мяу мур!"
 const CENSOR_TEXT: String = "ты всё портишь, уйди отсюда"
 const LATE_TEXT: String = "с тобой скучно играть"
 const FINE_TEXT: String = "го строить маяк"
+## Реплика, на которую пожалуются: слов из списков в ней нет.
+const REPORT_TEXT: String = "ты ничего не умеешь, отойди"
 ## Сколько секунд хост ждёт цензора в части «ответ опоздал».
 const LATE_HOLD: float = 0.4
 
@@ -178,6 +185,7 @@ func run_host() -> void:
 	await barrier("mute")
 	ok("хост: фразу Ани слышит", await wait_until(func() -> bool: return _said(NICKS[0], "Привет!") == 1, WAIT))
 	await barrier("mute_done")
+	await _host_report_part(c, watch)
 
 	# --- Говорит хост.
 	await barrier("host")
@@ -222,13 +230,51 @@ func run_host() -> void:
 	# Окно разговора — времянка сценария: убрать узел и его папку.
 	var root_dir: String = ProjectSettings.globalize_path(ChatWatch.test_dir)
 	watch.free()
-	for leaf in ["window.json", "window.json.tmp", "verdict.json", "lines.json", "log.jsonl", "sanctions.json", "sanctions.json.tmp"]:
+	for leaf in ["window.json", "window.json.tmp", "verdict.json", "lines.json", "log.jsonl", "reports.jsonl", "sanctions.json", "sanctions.json.tmp"]:
 		DirAccess.remove_absolute(root_dir + "moderation/mp/" + leaf)
 	for folder in ["moderation/mp", "moderation", ""]:
 		DirAccess.remove_absolute(root_dir + folder)
 	ChatWatch.test_dir = ""
 	ChatWatch.test_id = ""
 	finish()
+
+
+## Жалоба (ADR-014, § 3.7): Аня жалуется на реплику Бориса.
+func _host_report_part(c: NetChat, watch: ChatWatch) -> void:
+	var anya_peer: int = hero_of(0).peer_id
+	var boris_peer: int = hero_of(1).peer_id
+	var anya: String = ChatWatch.token(ChatWatch.world_id(), int(Net.peers[anya_peer].get("uid", 0)), anya_peer)
+	var boris: String = ChatWatch.token(ChatWatch.world_id(), int(Net.peers[boris_peer].get("uid", 0)), boris_peer)
+	var tag: String = String(Net.peers[boris_peer].get("tag", ""))
+	ok("хост: у каждого игрока своя метка — не uid и не ник", PlayerTag.valid(tag)
+			and PlayerTag.valid(String(Net.peers[anya_peer].get("tag", ""))) and tag != String(Net.peers[anya_peer].get("tag", ""))
+			and tag == PlayerTag.of(Net.tag_secret(), int(Net.peers[boris_peer].get("uid", 0))), tag)
+	await barrier("report")
+	ok("хост: реплика Бориса пришла", await wait_until(func() -> bool: return _said(NICKS[1], REPORT_TEXT) == 1, WAIT), str(c.history))
+	await barrier("report_said")
+	ok("хост: жалоба Ани принята", await wait_until(func() -> bool: return int(c.stats.get("reports", 0)) == 1, WAIT), str(c.stats))
+	var item: Dictionary = watch.reports[-1] if not watch.reports.is_empty() else {}
+	ok("хост: жалоба легла в окно разговора — метки вместо ников, причина, номер реплики",
+			watch.reports.size() == 1 and String(item.get("from", "")) == anya and String(item.get("on", "")) == boris
+			and String(item.get("reason", "")) == "rude" and int(item.get("n", 0)) == int(watch.lines[-1]["n"])
+			and String(watch.lines[-1]["text"]) == REPORT_TEXT, str(watch.reports))
+	watch.tick(ChatWatch._now())
+	var window: String = FileAccess.get_file_as_string(ChatWatch.dir() + "window.json")
+	var file_text: String = FileAccess.get_file_as_string(ChatWatch.dir() + "reports.jsonl")
+	ok("хост: окно с жалобой записано сразу; в файле жалоб — слова реплики, ников и uid нет",
+			window.contains("\"reports\"") and window.contains(boris) and file_text.count("\n") == 1
+			and file_text.contains(REPORT_TEXT) and file_text.contains("\"rude\"") and file_text.contains(boris)
+			and not file_text.contains(NICKS[0]) and not file_text.contains(NICKS[1])
+			and not file_text.contains(str(int(Net.peers[boris_peer].get("uid", 0)))), file_text)
+	ok("хост: «спасибо» — только тому, кто жаловался", _noted(ChatRules.NOTE_REPORTED) == 0)
+	await barrier("report_done")
+	# Вторая жалоба на того же игрока, жалоба на себя и на пустой слот.
+	await barrier("report_again")
+	await wait(1.0)
+	ok("хост: вторая жалоба на того же игрока, жалоба на себя и на пустое место не записаны",
+			int(c.stats.get("reports", 0)) == 1 and watch.reports.size() == 1
+			and FileAccess.get_file_as_string(ChatWatch.dir() + "reports.jsonl").count("\n") == 1, str(c.stats))
+	await barrier("report_end")
 
 
 ## Цензор (ADR-014, § 3.6): служба отвечает про каждую реплику. Службу играет сценарий — он
@@ -412,6 +458,54 @@ func _run_anya() -> void:
 	ok("c0: фраза ушла и вернулась", await wait_until(func() -> bool: return _said(me, "Привет!") == 1, WAIT))
 	await barrier("mute_done")
 
+	# --- Жалоба: из окна чата, на реплику Бориса.
+	var boris: String = NICKS[1]
+	var boris_tag: String = c.tag_of_nick(boris)
+	ok("c0: метка Бориса пришла в списке игроков, его uid — нет", PlayerTag.valid(boris_tag)
+			and int(Net.peers[NetTeam._peer_of_slot(2)].get("uid", 0)) == 0 and not c.is_muted(boris), boris_tag)
+	await barrier("report")
+	ok("c0: реплика Бориса пришла", await wait_until(func() -> bool: return _said(boris, REPORT_TEXT) == 1, WAIT), str(c.history))
+	await barrier("report_said")
+	var muted0: int = int(c.stats["muted"])
+	UI.toggle_chat()
+	var row: Dictionary = {}
+	for candidate in UI.chat.recent_rows:
+		if (candidate["row"] as Control).visible and String((candidate["label"] as Label).text) == "%s: %s" % [boris, REPORT_TEXT]:
+			row = candidate
+	ok("c0: в окне чата у реплики Бориса — «не слушать» и «жалоба»; у своих сообщений их нет", not row.is_empty()
+			and (row["mute"] as Button).visible and (row["report"] as Button).visible and not UI.chat.report_box.visible,
+			str(UI.chat.recent_rows.size()))
+	if not row.is_empty():
+		(row["report"] as Button).pressed.emit()
+	ok("c0: «жалоба» — на месте фраз четыре причины и «не жаловаться»", UI.chat.report_box.visible
+			and not UI.chat.phrase_grid.visible and UI.chat.report_buttons.size() == ChatRules.REPORT_LABELS.size()
+			and String(UI.chat.report_label.text).contains(boris), String(UI.chat.report_label.text))
+	(UI.chat.report_buttons[ChatRules.Report.RUDE] as Button).pressed.emit()
+	ok("c0: причина выбрана — окно закрылось, ей сказано «спасибо»", not UI.chat.visible
+			and await wait_until(func() -> bool: return _noted(ChatRules.NOTE_REPORTED) == 1, WAIT), str(_notes))
+	ok("c0: Бориса она больше не слушает — запомнена его метка, и лежит она в профиле", c.is_muted(boris)
+			and NetChat.muted_tags.has(boris_tag) and not NetChat.muted.has(boris)
+			and String(Profile.read_muted().get(boris_tag, "")) == boris and _said(boris, REPORT_TEXT) == 1, str(NetChat.muted_tags))
+	await barrier("report_done")
+	ok("c0: следующую фразу Бориса она не видит", await wait_until(func() -> bool: return int(c.stats["muted"]) == muted0 + 1, WAIT)
+			and _said(boris, "Мяу!") == 0, str(c.stats))
+	# Вторая жалоба на него же, жалоба на себя и на пустое место.
+	await barrier("report_again")
+	c.report({"slot": 2, "nick": boris, "n": 0, "tag": boris_tag, "own": false}, ChatRules.Report.OTHER)
+	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_report(int(Net.session.get("slot", 1)), ChatRules.Report.RUDE))
+	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_report(9, ChatRules.Report.RUDE))
+	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_report(2, 77))
+	await barrier("report_end")
+	# Вернуть Бориса: в окне чата он стоит в строке «Не слушаешь».
+	UI.toggle_chat()
+	var back: Button = UI.chat.muted_row.get_child(1) as Button if UI.chat.muted_row.get_child_count() > 1 else null
+	ok("c0: в окне чата Борис стоит в строке «Не слушаешь»", back != null and back.text.begins_with(boris))
+	if back != null:
+		back.pressed.emit()
+	ok("c0: тап по нику — Бориса снова слышно, из профиля метка убрана", not c.is_muted(boris)
+			and NetChat.muted_tags.is_empty() and Profile.read_muted().is_empty())
+	UI.chat.close()
+
 	await barrier("host")
 	ok("c0: фраза хоста — облачко над его героем",
 			await wait_until(func() -> bool: return _said(host_nick, "Молодец!") == 1, WAIT)
@@ -584,7 +678,9 @@ func _run_boris() -> void:
 			await wait_until(func() -> bool: return _said(NICKS[0], FINE_TEXT) == 1, WAIT), str(c.history))
 	await barrier("censor_done")
 
-	ok("c1: перестал слушать Аню", c.toggle_mute(NICKS[0]) and c.is_muted(NICKS[0]))
+	ok("c1: перестал слушать Аню — запомнена её метка, а не ник", c.toggle_mute(NICKS[0]) and c.is_muted(NICKS[0])
+			and NetChat.muted_tags.size() == 1 and not NetChat.muted.has(NICKS[0])
+			and Profile.read_muted().has(c.tag_of_nick(NICKS[0])), str(NetChat.muted_tags))
 	await barrier("mute")
 	ok("c1: фраза Ани до него дошла, но не показана",
 			await wait_until(func() -> bool: return int(c.stats["muted"]) == 1, WAIT)
@@ -598,6 +694,19 @@ func _run_boris() -> void:
 	ok("c1: тап по нику — Аню снова слышно, строка пропала", not c.is_muted(NICKS[0]) and not UI.chat.muted_row.visible)
 	UI.chat.close()
 	await barrier("mute_done")
+
+	# --- Жалоба Ани на его реплику: Борису игра ничего не говорит.
+	await barrier("report")
+	await wait(ChatRules.REFILL_SEC * 2.0 + 0.3)   # запас сообщений вернулся
+	c.say_text(REPORT_TEXT)
+	ok("c1: своя реплика ушла и вернулась", await wait_until(func() -> bool: return _said(me, REPORT_TEXT) == 1, WAIT), str(c.history))
+	await barrier("report_said")
+	await barrier("report_done")
+	ok("c1: о жалобе Борису ничего не сказано", _noted(ChatRules.NOTE_REPORTED) == 0 and _noted(ChatRules.NOTE_REPORT_FAST) == 0, str(_notes))
+	c.say_phrase(15)
+	ok("c1: его фраза идёт как обычно", await wait_until(func() -> bool: return _said(me, "Мяу!") == 1, WAIT), str(c.history))
+	await barrier("report_again")
+	await barrier("report_end")
 
 	# Чат выключен настройкой устройства.
 	c.own_setting = ChatRules.Mode.OFF

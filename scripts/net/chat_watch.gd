@@ -10,6 +10,7 @@ extends Node
 ##   <папка созвездия>/moderation/<имя мира>/window.json   — последние реплики мира (пишет мир)
 ##   <папка созвездия>/moderation/<имя мира>/verdict.json  — решение службы (читает мир)
 ##   <папка созвездия>/moderation/<имя мира>/log.jsonl     — что мир с решением сделал
+##   <папка созвездия>/moderation/<имя мира>/reports.jsonl — жалобы игроков со словами реплики
 ##
 ## В окне — реплики после фильтра слов, такие, какими их увидели игроки, и метка говорящего
 ## вместо ника: начало хэша от имени мира и uid. Одна и та же метка — один и тот же игрок, и
@@ -64,6 +65,15 @@ const STEP_NAMES: Dictionary = {
 	"none": "ничего не делать", "remind": "напомнить про личное", "warn": "сказать, что так не надо",
 	"purr10": "замурлыкать на 10 минут", "purr_day": "замурлыкать на сутки",
 }
+## Причины жалобы словами журнала (ChatRules.REPORT_KEYS).
+# i18n: нет
+const REPORT_NAMES: Dictionary = {
+	"rude": "грубит", "personal": "выспрашивает личное", "scare": "пугает", "other": "другое",
+}
+## Жалоб в окне разговора — не больше стольких последних.
+const REPORTS_MAX: int = 8
+## Файл жалоб длиннее — прежний уходит в reports.1.jsonl (в нём текст детского чата).
+const REPORTS_BYTES: int = 1 << 20
 ## На сколько секунд замурлыкивает ступень.
 const PURR_SEC: Dictionary = {"purr10": 600.0, "purr_day": 86400.0}
 # Что мир говорит игроку (режим act). Строки без подстановок: их целиком переводит игра
@@ -101,6 +111,9 @@ var censor_hold: bool = false
 var line_wait: Dictionary = {}
 ## Ответы цензора про реплики, которые мир получил: [{n, bad, category, who}].
 var line_advice: Array = []
+## Жалобы игроков (ADR-014, § 3.7): [{t, from, on, reason, n}] — метки вместо ников, n — номер
+## реплики в окне (0 — жалоба на игрока). Лежат в окне: служба по жалобе читает его сразу.
+var reports: Array = []
 ## Реплики окна: [{n, t, who, kind, text}], по возрастанию n.
 var lines: Array = []
 ## Номер последней реплики и номер записи окна на диск.
@@ -116,6 +129,7 @@ var _flushed: float = -1.0e9
 var _polled: float = -1.0e9
 var _seen: int = -1          ## номер последнего прочитанного решения службы
 var _lines_polled: float = -1.0e9
+var _report_new: bool = false   ## пришла жалоба: окно пишется сразу
 
 
 # ------------------------------------------------------------------ ЗАПУСК
@@ -205,6 +219,12 @@ func _resume() -> void:
 					"kind": "phrase" if String(item.get("kind", "")) == "phrase" else "text",
 					"text": String(item.get("text", "")).left(TEXT_MAX)})
 	seq = int(old.get("seq", 0))
+	var saved_reports = old.get("reports", [])
+	if saved_reports is Array:
+		for item in saved_reports:
+			if item is Dictionary and now - float(item.get("t", 0.0)) < WINDOW_SEC and REPORT_NAMES.has(String(item.get("reason", ""))):
+				reports.append({"t": float(item.get("t", 0.0)), "from": String(item.get("from", "")),
+						"on": String(item.get("on", "")), "reason": String(item.get("reason", "")), "n": int(item.get("n", 0))})
 	_seen = int(_read(dir() + "verdict.json").get("id", 0))
 	poll_lines()                 # жива ли служба — знать до первой реплики
 	var saved = _read(dir() + "sanctions.json").get("purr", {})
@@ -240,6 +260,40 @@ func add_line(uid: int, peer: int, text_kind: bool, text: String) -> int:
 	return serial
 
 
+## Чат хоста принял жалобу: кто (uid и соединение), на кого, причина (ChatRules.REPORT_KEYS),
+## номер реплики в окне (0 — жалоба на игрока) и её слова после фильтра.
+static func reported(from_uid: int, from_peer: int, on_uid: int, on_peer: int, reason: String, n: int, text: String) -> void:
+	if instance != null and is_instance_valid(instance):
+		instance.add_report(from_uid, from_peer, on_uid, on_peer, reason, n, text)
+
+
+## Жалоба — в окно разговора (без слов: они там уже есть) и в файл жалоб мира, со словами.
+## Ников и uid нет и тут: метки.
+func add_report(from_uid: int, from_peer: int, on_uid: int, on_peer: int, reason: String, n: int, text: String) -> void:
+	if not REPORT_NAMES.has(reason):
+		return
+	var item: Dictionary = {"t": Time.get_unix_time_from_system(), "from": token(world_id(), from_uid, from_peer),
+			"on": token(world_id(), on_uid, on_peer), "reason": reason, "n": n}
+	reports.append(item)
+	while reports.size() > REPORTS_MAX:
+		reports.remove_at(0)
+	_dirty = true
+	_report_new = true
+	var record: Dictionary = item.duplicate()
+	record["t"] = int(item["t"])
+	record["text"] = text.strip_edges().left(TEXT_MAX)
+	var path: String = dir() + "reports.jsonl"
+	if FileAccess.file_exists(path):
+		var old: FileAccess = FileAccess.open(path, FileAccess.READ)
+		var big: bool = old != null and old.get_length() > REPORTS_BYTES
+		if old != null:
+			old.close()
+		if big:
+			DirAccess.remove_absolute(_os(dir() + "reports.1.jsonl"))
+			DirAccess.rename_absolute(_os(path), _os(dir() + "reports.1.jsonl"))
+	_append(path, record)
+
+
 ## Служба рядом и недавно подавала голос.
 func censor_on() -> bool:
 	return censor_alive > 0.0 and Time.get_unix_time_from_system() - censor_alive < ALIVE_SEC
@@ -272,7 +326,7 @@ func tick(now: float) -> void:
 	if not lines.is_empty() and Time.get_unix_time_from_system() - float(lines[0]["t"]) >= WINDOW_SEC:
 		_dirty = true        # старые реплики пора убрать и из файла
 	var urgent: bool = not line_wait.is_empty()
-	if _dirty and (urgent or now - _flushed >= FLUSH_SEC):
+	if _dirty and (urgent or _report_new or now - _flushed >= FLUSH_SEC):
 		flush()
 		_flushed = now
 	if now - _polled >= POLL_SEC:
@@ -288,11 +342,14 @@ func flush() -> bool:
 	var unix: float = Time.get_unix_time_from_system()
 	while not lines.is_empty() and unix - float(lines[0]["t"]) >= WINDOW_SEC:
 		lines.remove_at(0)
+	while not reports.is_empty() and unix - float(reports[0]["t"]) >= WINDOW_SEC:
+		reports.remove_at(0)
 	seq += 1
 	_dirty = false
+	_report_new = false
 	return _write(dir() + "window.json", JSON.stringify({
 		"version": VERSION, "world": world_id(), "seq": seq, "t": int(unix),
-		"mode": MODE_KEYS[mode], "lines": lines,
+		"mode": MODE_KEYS[mode], "lines": lines, "reports": reports,
 	}, "\t"))
 
 
@@ -487,19 +544,22 @@ func _announce(a: Dictionary) -> void:
 
 
 func _log(event: Dictionary) -> void:
-	var folder: String = dir()
-	if folder == "":
+	var line: Dictionary = {"t": int(Time.get_unix_time_from_system())}
+	line.merge(event)
+	_append(dir() + "log.jsonl", line)
+
+
+## Дописать строку JSON в конец файла папки обмена.
+func _append(path: String, record: Dictionary) -> void:
+	if dir() == "":
 		return
-	DirAccess.make_dir_recursive_absolute(_os(folder))
-	var path: String = folder + "log.jsonl"
+	DirAccess.make_dir_recursive_absolute(_os(dir()))
 	var f: FileAccess = FileAccess.open(path, FileAccess.READ_WRITE) if FileAccess.file_exists(path) \
 			else FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return
 	f.seek_end()
-	var line: Dictionary = {"t": int(Time.get_unix_time_from_system())}
-	line.merge(event)
-	f.store_line(JSON.stringify(line))
+	f.store_line(JSON.stringify(record))
 	f.close()
 
 

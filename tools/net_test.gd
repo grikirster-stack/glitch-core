@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 95
-const SCHEMA_HASH: String = "37a088a390d9d42687ae7bd07296f8c7"
+const SCHEMA_PROTO: int = 96
+const SCHEMA_HASH: String = "f6971184763c96bb79b92de83368182a"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -194,10 +194,11 @@ func _codec() -> bool:
 			and NetCodec.decode_welcome(wb) == welcome and wp.from_wire(wire) == pack_src, str(wb.size()))
 
 	# Список игроков
-	var roster: Array = [{"slot": 0, "peer": 1, "uid": -1, "look": 0, "nick": "Хост", "chest": ""},
+	var roster: Array = [{"slot": 0, "peer": 1, "uid": -1, "look": 0, "nick": "Хост", "chest": "", "tag": ""},
 			{"slot": 3, "peer": 2147483647, "uid": 9223372036854775807, "look": 0xFFFF, "nick": "Ёжик_42",
-			"chest": HEART}]
-	ok("ROSTER туда-обратно: игрок без рисунка и с рисунком", NetCodec.decode_roster(NetCodec.encode_roster(roster)) == roster)
+			"chest": HEART, "tag": "0123456789ab"}]
+	ok("ROSTER туда-обратно: игрок без рисунка и метки, игрок с рисунком и меткой",
+			NetCodec.decode_roster(NetCodec.encode_roster(roster)) == roster)
 	var rb: PackedByteArray = NetCodec.encode_roster(roster)
 	ok("ROSTER обрезанный → null", NetCodec.decode_roster(rb.slice(0, rb.size() - 1)) == null)
 	ok("ROSTER с хвостом → null", NetCodec.decode_roster(rb + PackedByteArray([0])) == null)
@@ -212,9 +213,21 @@ func _codec() -> bool:
 			and String(NetCodec.decode_roster(bare_b)[0]["chest"]) == "", "%d и %d Б" % [bare_b.size(), worn_b.size()])
 	var junk: Array = [{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост", "chest": "не рисунок"}]
 	ok("ROSTER: мусор вместо рисунка в список не попадает", NetCodec.encode_roster(junk) == bare_b)
-	var odd: PackedByteArray = bare_b.duplicate()
-	odd[odd.size() - 1] = 5
-	ok("ROSTER: блок рисунка чужой длины → null", NetCodec.decode_roster(odd + PackedByteArray([1, 2, 3, 4, 5])) == null)
+	var odd: PackedByteArray = bare_b.slice(0, bare_b.size() - 2)      # без длин рисунка и метки
+	ok("ROSTER: блок рисунка чужой длины → null", NetCodec.decode_roster(odd + PackedByteArray([5, 1, 2, 3, 4, 5, 0])) == null)
+	# Метка игрока (PlayerTag): двенадцать шестнадцатеричных знаков или ничего.
+	var tagged: Array = [{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост", "tag": "00ff00ff00ff"}]
+	var tagged_b: PackedByteArray = NetCodec.encode_roster(tagged)
+	ok("ROSTER: метка — %d Б на игрока, без метки — один байт" % PlayerTag.LEN,
+			tagged_b.size() - bare_b.size() == PlayerTag.LEN and String(NetCodec.decode_roster(tagged_b)[0]["tag"]) == "00ff00ff00ff"
+			and String(NetCodec.decode_roster(bare_b)[0]["tag"]) == "")
+	var bad_tags: Array = []
+	for junk_tag in ["короткая", "0123456789AB", "0123456789abc", "nick:Борис", "0123456789ag"]:
+		bad_tags.append(NetCodec.encode_roster([{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост", "tag": junk_tag}]) == bare_b)
+	ok("ROSTER: мусор вместо метки в список не попадает", not bad_tags.has(false), str(bad_tags))
+	ok("ROSTER: метка чужой длины или не из тех знаков → null",
+			NetCodec.decode_roster(odd + PackedByteArray([0, 3, 0x61, 0x62, 0x63])) == null
+			and NetCodec.decode_roster(odd + PackedByteArray([0, 12]) + "0123456789AZ".to_utf8_buffer()) == null)
 	var all_cells: PackedByteArray = Atelier.blank()
 	for i in Atelier.CELLS:
 		all_cells[i] = i % 16
@@ -599,6 +612,57 @@ func _handshake_table() -> bool:
 
 # ------------------------------------------------------------------ 2а. ВЫДЕЛЕННЫЙ СЕРВЕР
 
+## Метка игрока (PlayerTag, ADR-014 § 3.7): по ней устройство узнаёт игрока под новым ником.
+func _player_tags() -> void:
+	var secret: String = "5f0c1e7a9b3d2468ace013579bdf0246"
+	var uid: int = 3141592653589793
+	var tag: String = PlayerTag.of(secret, uid)
+	ok("метка игрока — двенадцать шестнадцатеричных знаков, uid в ней нет", PlayerTag.valid(tag)
+			and tag.length() == PlayerTag.LEN and not tag.contains(str(uid).left(6)), tag)
+	ok("у того же игрока на том же сервере метка та же; у другого игрока и на другом сервере — другая",
+			tag == PlayerTag.of(secret, uid) and tag != PlayerTag.of(secret, uid + 2)
+			and tag != PlayerTag.of("00000000000000000000000000000000", uid))
+	ok("у профиля без uid и у сервера без тайны метки нет", PlayerTag.of(secret, 0) == "" and PlayerTag.of("", uid) == "")
+	ok("метку от мусора отличить можно", not PlayerTag.valid("") and not PlayerTag.valid("0123456789AB")
+			and not PlayerTag.valid("0123456789a") and not PlayerTag.valid("0123456789abc") and PlayerTag.valid("0123456789ab"))
+	# Список для клиента: чужой uid обнулён, метка остаётся — по ней uid не восстановить.
+	var full: Array = [{"slot": 1, "peer": 20, "uid": uid, "look": 1, "nick": "Аня", "tag": tag},
+			{"slot": 2, "peer": 30, "uid": uid + 2, "look": 2, "nick": "Борис", "tag": PlayerTag.of(secret, uid + 2)}]
+	var seen: Array = NetS.roster_for(full, 20)
+	ok("в списке для клиента чужой uid обнулён, а метка чужого игрока есть", int(seen[1]["uid"]) == 0
+			and String(seen[1]["tag"]) == PlayerTag.of(secret, uid + 2) and String(seen[0]["tag"]) == tag)
+	# Тайна сервера лежит в файле: придумана один раз, дальше читается.
+	var path: String = TestEnv.file("user://net_test_tag_secret.txt")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var first: String = PlayerTag.load_secret(path)
+	ok("тайна сервера придумана и записана: %d знаков" % (PlayerTag.SECRET_BYTES * 2),
+			first.length() == PlayerTag.SECRET_BYTES * 2 and first.is_valid_hex_number()
+			and FileAccess.get_file_as_string(path).strip_edges() == first, first.left(4) + "…")
+	ok("второй раз тайна читается из файла — метки игроков не меняются", PlayerTag.load_secret(path) == first)
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("не тайна")
+	f.close()
+	var healed: String = PlayerTag.load_secret(path)
+	ok("испорченный файл тайны заменяется новым", healed.length() == PlayerTag.SECRET_BYTES * 2 and healed != first)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# «Не слушать» навсегда: метки лежат в профиле.
+	var profile: String = TestEnv.file("user://net_test_muted.cfg")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+	ok("в новом профиле никого не слушать не просили", Profile.read_muted(profile).is_empty())
+	Profile.write_muted({tag: "Борис", "мусор": "Вася", "0123456789ab": "Очень длинный ник, длиннее двадцати четырёх знаков"}, profile)
+	var kept: Dictionary = Profile.read_muted(profile)
+	ok("метки тех, кого не слушают, лежат в профиле; мусор вместо метки не записан, ник обрезан",
+			kept.size() == 2 and String(kept.get(tag, "")) == "Борис" and String(kept["0123456789ab"]).length() == 24, str(kept))
+	var many: Dictionary = {}
+	for i in Profile.MUTED_MAX + 5:
+		many["%012x" % (i + 1)] = "Игрок %d" % i
+	Profile.write_muted(many, profile)
+	kept = Profile.read_muted(profile)
+	ok("помнится не больше %d меток: самые давние забыты" % Profile.MUTED_MAX, kept.size() == Profile.MUTED_MAX
+			and not kept.has("%012x" % 1) and kept.has("%012x" % (Profile.MUTED_MAX + 5)), str(kept.size()))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+
+
 ## Правила сервера на сорок мест (docs/server.md): чистые функции, без сети.
 func _server_rules() -> bool:
 	print("== Выделенный сервер: правила ==")
@@ -610,6 +674,7 @@ func _server_rules() -> bool:
 	ok("список для клиента: свой uid цел, чужие обнулены", seen.size() == 3 and int(seen[0]["uid"]) == 0
 			and int(seen[1]["uid"]) == 22 and int(seen[2]["uid"]) == 0 and String(seen[2]["nick"]) == "Борис", str(seen))
 	ok("список хоста при этом не тронут", int(full[0]["uid"]) == 11 and int(full[2]["uid"]) == 33)
+	_player_tags()
 
 	# Трудность растёт с числом игроков до порога, дальше — нет.
 	var threat = load("res://scripts/autoload/threat.gd")
@@ -1307,6 +1372,14 @@ func _codec_chat() -> bool:
 			and NetCodec.decode_chat(PackedByteArray([9, 1, 2])).is_empty()
 			and NetCodec.decode_chat(fat).is_empty())
 	ok("CHAT идёт надёжным каналом 2 (клиент ↔ хост)", int(NetS.CHANNEL_OF.get(NetCodec.Msg.CHAT, -1)) == 2)
+	# Жалоба (ADR-014 § 3.7): на кого, причина и номер реплики — пять байт, слов в кадре нет.
+	ok("CHAT.REPORT туда-обратно: на кого, причина, номер реплики — пять байт",
+			NetCodec.encode_chat_report(2, ChatRules.Report.PERSONAL, 513).size() == 5
+			and NetCodec.decode_chat(NetCodec.encode_chat_report(2, ChatRules.Report.PERSONAL, 513))
+			== {"kind": ev.REPORT, "slot": 2, "phrase": ChatRules.Report.PERSONAL, "text": "", "n": 513}
+			and int(NetCodec.decode_chat(NetCodec.encode_chat_report(7, ChatRules.Report.OTHER))["n"]) == 0)
+	ok("CHAT.REPORT битый (короче, длиннее) → {}", NetCodec.decode_chat(PackedByteArray([ev.REPORT, 1, 2, 3])).is_empty()
+			and NetCodec.decode_chat(PackedByteArray([ev.REPORT, 1, 2, 3, 4, 5])).is_empty())
 	# Строка соседа по миру: слов в кадре нет — слот адресата, случай и номер фразы.
 	ok("CHAT.NPC туда-обратно: к кому обращается, случай, номер фразы и число к ней — пять байт",
 			NetCodec.encode_chat_npc(3, 1, 4, 2).size() == 5
@@ -1550,6 +1623,31 @@ func _chat_hold() -> void:
 			forced.size() == 3 and int(forced[0]["line"]["n"]) == 100 and q.held() == ChatHold.MAX, str(forced.size()))
 
 
+## Решение хоста по жалобе игрока (ChatRules.report) — на своих часах.
+func _chat_report() -> void:
+	ok("причины жалобы: четыре, у каждой слово для журнала и надпись для кнопки",
+			ChatRules.REPORT_KEYS.size() == 4 and ChatRules.REPORT_LABELS.size() == 4
+			and ChatRules.report_key(ChatRules.Report.RUDE) == "rude" and ChatRules.report_key(ChatRules.Report.OTHER) == "other"
+			and ChatRules.report_key(4) == "" and ChatRules.report_key(-1) == "")
+	var st: Dictionary = ChatRules.new_sender()
+	var r: Dictionary = ChatRules.report(st, 0.0, "u22")
+	ok("жалоба принята: её надо записать, игроку — «спасибо»", bool(r["ok"]) and bool(r["fresh"])
+			and String(r["note"]) == ChatRules.NOTE_REPORTED)
+	r = ChatRules.report(st, 5.0, "u22")
+	ok("на того же игрока сразу второй раз — «спасибо», но вторая запись не нужна", bool(r["ok"]) and not bool(r["fresh"])
+			and String(r["note"]) == ChatRules.NOTE_REPORTED)
+	var fresh: Array = [bool(ChatRules.report(st, 6.0, "u33")["fresh"]), bool(ChatRules.report(st, 7.0, "u44")["fresh"])]
+	r = ChatRules.report(st, 8.0, "u55")
+	ok("жалоб подряд — не больше %d: четвёртая не принята, игроку сказано подождать" % ChatRules.REPORT_BURST,
+			fresh == [true, true] and not bool(r["ok"]) and not bool(r["fresh"]) and String(r["note"]) == ChatRules.NOTE_REPORT_FAST)
+	r = ChatRules.report(st, 8.0 + ChatRules.REPORT_REFILL_SEC + 1.0, "u55")
+	ok("через %.0f с можно пожаловаться снова" % ChatRules.REPORT_REFILL_SEC, bool(r["ok"]) and bool(r["fresh"]))
+	r = ChatRules.report(st, ChatRules.REPORT_SAME_SEC + 400.0, "u22")
+	ok("на того же игрока через %.0f с — новая запись" % ChatRules.REPORT_SAME_SEC, bool(r["ok"]) and bool(r["fresh"]))
+	ok("жалобы и сообщения считаются отдельно: жалобы не съедают запас чата",
+			bool(ChatRules.judge(st, 1000.0, ChatRules.Mode.TEXT, false, 0, "")["ok"]))
+
+
 ## Действия очереди цензора коротко: [[что, номер реплики, обидная]].
 func _todo(list: Array) -> Array:
 	var out: Array = []
@@ -1660,6 +1758,7 @@ func _chat_rules() -> bool:
 	ok("реплики, замурлыканные цензором, копятся: %d за пять минут — игрок замурлыкан" % ChatRules.STRIKES,
 			struck.count(true) == 1 and bool(struck[-1]) and float(st["purr_until"]) > 30.0, str(struck))
 	_chat_hold()
+	_chat_report()
 
 	# Телефон по кусочку в нескольких сообщениях.
 	st = ChatRules.new_sender()
