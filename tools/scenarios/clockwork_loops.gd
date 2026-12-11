@@ -604,7 +604,7 @@ func _layouts() -> void:
 	var step_r: Rect2 = wide["cmd:%d" % STEP]
 	var rep_r: Rect2 = wide["cmd:%d" % REPEAT]
 	var else_r: Rect2 = wide["cmd:%d" % ELSE]
-	ok("лёжа: блоки — вторым рядом палитры, под командами; «убрать» и «очистить» — в том же ряду через место",
+	ok("лёжа: блоки — вторым рядом палитры, под командами; за ними — «карты», «убрать» и «очистить»",
 			rep_r.position.y > step_r.end.y and rep_r.position.x == step_r.position.x and rep_r.size == step_r.size
 			and else_r.position.y == rep_r.position.y and (wide["erase"] as Rect2).position.y == rep_r.position.y
 			and (wide["erase"] as Rect2).position.x > else_r.end.x + gap + 20.0

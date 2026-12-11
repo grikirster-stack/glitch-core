@@ -144,6 +144,7 @@ func reset_run() -> void:
 	relay_timer = 0.0
 	lock_quest = 0
 	world_schemes = []
+	world_cards = []
 	Chronicle.reset()               # хроника — у каждого мира своя (страница «Мир» журнала)
 	core_arcs = 0
 	core_cell = Vector2i(-1, -1)
@@ -1349,6 +1350,49 @@ func add_world_scheme(s: Dictionary) -> void:
 		Net.send(NetCodec.Msg.SCHEMES, var_to_bytes(world_schemes))
 
 
+## Перфокарты этого мира (ClockworkCards «Карты этого мира»): карты заводного котика,
+## которые игроки отправили «В мир». Живут в сохранении мира и в снимке входа, по сети —
+## Msg.CARDS (хост всем при изменении), клиент отправляет свою Msg.CARD_UP. Карты хозяина
+## мира (WorldPack.cards) сюда не входят: они из файла мира и у всех одни.
+var world_cards: Array = []
+
+
+func set_world_cards(v) -> void:
+	world_cards = []
+	if v is Array:
+		for c in v:
+			var card: Dictionary = ClockworkCards.clean(c)
+			if not card.is_empty() and world_cards.size() < ClockworkCards.WORLD_MAX:
+				# Название бывает только у карт из файла мира: свой текст игрока к другим не идёт.
+				card["name"] = ""
+				world_cards.append(card)
+
+
+## «В мир»: карта от котика by — в карты этого мира. Клиент — хосту.
+func share_card(card: Dictionary, by: String) -> void:
+	var c: Dictionary = ClockworkCards.clean(card)
+	if c.is_empty():
+		return
+	c["by"] = by.left(ClockworkCards.BY_MAX)
+	c["name"] = ""
+	if not Net.is_authority():
+		Net.send(NetCodec.Msg.CARD_UP, var_to_bytes(c))
+		return
+	add_world_card(c)
+
+
+## Хост и одиночная: добавить карту мира (та же лента — переезжает в конец), старые сверх
+## ClockworkCards.WORLD_MAX уходят; клиентам — весь список.
+func add_world_card(card: Dictionary) -> void:
+	var c: Dictionary = ClockworkCards.clean(card)
+	if c.is_empty():
+		return
+	c["name"] = ""
+	ClockworkCards.put(world_cards, c, ClockworkCards.WORLD_MAX)
+	if Net.is_host():
+		Net.send(NetCodec.Msg.CARDS, var_to_bytes(world_cards))
+
+
 ## Один раз за забег свободной игры: куда идти к котикам.
 var _village_hinted: bool = false
 
@@ -2470,6 +2514,7 @@ func save_state() -> Dictionary:
 		if not editor_state.is_empty():
 			d["editor"] = editor_state.duplicate(true)   # камера, масштаб, быстрый ряд кистей
 	d["world_schemes"] = world_schemes.duplicate(true)
+	d["world_cards"] = world_cards.duplicate(true)
 	d["chronicle"] = Chronicle.to_save()   # хроника мира: в файле и в снимке входа
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
@@ -2523,6 +2568,7 @@ func load_state(d: Dictionary) -> void:
 	# Задания Мурграда: файл до котиков — деревня с нуля.
 	village = Village.clean_state(d.get("village", []))
 	set_world_schemes(d.get("world_schemes", []))
+	set_world_cards(d.get("world_cards", []))
 	# Хроника мира: файл до хроники — пустая, счёт соседа считается с этой загрузки.
 	Chronicle.from_save(d.get("chronicle", null))
 	# Плоды: длина — по растениям мира (файл до растений — всё полное).

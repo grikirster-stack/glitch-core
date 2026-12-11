@@ -14,6 +14,11 @@ extends Control
 ##   * «берёт» — образец груза: кнопка открывает поверх окна вещи из рюкзака героя; тап по
 ##     вещи — «возьми» берёт только такие, «любое» — то, что лежит в сундуке первым. Вещь
 ##     остаётся у героя;
+##   * «карты» — перфокарты (ClockworkCards): поверх окна — свои карты (из профиля) и карты
+##     этого мира. «Записать ленту» кладёт ленту пульта на карту, «на ленту» — ставит карту в
+##     пульт, «в мир» — показывает её всем, кто здесь играет, «код» — карта одной строкой в
+##     буфер обмена, «вставить код» — обратно. Свой текст игрок не вводит: карту игрока зовут
+##     по номеру, а у карт хозяина мира названия из файла мира;
 ##   * строка состояния: сколько команд, какая выполняется, почему котик отказался.
 ## Кнопки — команды ClockworkConsole.command (хост сразу, клиент — InvOp.NEURON). «Пуск»
 ## закрывает окно: котика видно в мире, лента — над пультом. Окно блокирует ввод в мир,
@@ -56,6 +61,13 @@ const PICK_MAX: int = 15
 const PICK_COLS: int = 8
 const PICK_COLS_TALL: int = 4
 const PICK_H: float = 96.0
+## Перфокарты: карт в ряду лёжа и стоя, высота клетки карты (картинка и подпись), высота
+## кнопок списка.
+const CARD_COLS: int = 6
+const CARD_COLS_TALL: int = 3
+const CARD_H: float = 78.0
+const CARD_BTN_H: float = 44.0
+const CARDS_MAX: int = 12
 const C_BG: Color = Color(0.07, 0.08, 0.11, 0.96)
 const C_EDGE: Color = Color(0.62, 0.52, 0.9, 0.9)
 const C_TEXT: Color = Color(0.96, 0.93, 0.85)
@@ -88,6 +100,15 @@ var _bump: Array = [-1, 0]
 var _bump_t: float = 9.0
 ## Открыт выбор образца груза (кнопка «берёт»): поверх окна — вещи из рюкзака героя.
 var picking: bool = false
+## Открыты перфокарты (кнопка «карты»): какой список — свои или этого мира — и какая карта
+## выбрана (−1 — никакая).
+var carding: bool = false
+var cards_world: bool = false
+var card_sel: int = -1
+## Код карты, скопированный последним (сценарии: буфера обмена без окна нет), и показан ли
+## он в строке о выбранной карте — пока выбор не сменится.
+var last_code: String = ""
+var code_shown: bool = false
 
 
 func _ready() -> void:
@@ -103,6 +124,8 @@ func open(p, c: ClockworkConsole) -> void:
 	caret = c.tape_len()
 	_caret_t = 9.0
 	picking = false
+	carding = false
+	card_sel = -1
 	visible = true
 	queue_redraw()
 
@@ -110,6 +133,7 @@ func open(p, c: ClockworkConsole) -> void:
 func close() -> void:
 	visible = false
 	picking = false
+	carding = false
 	console = null
 
 
@@ -182,6 +206,60 @@ func buttons() -> Dictionary:
 	var out: Dictionary = layout(_pr, _tall, UI.touch_on)
 	if picking:
 		out.merge(pick_layout(_pr, _tall, choices()))
+	if carding:
+		out.merge(cards_layout(_pr, _tall, cards().size()))
+	return out
+
+
+## Карты открытого списка: свои (из профиля) или этого мира — сначала карты хозяина мира из
+## файла мира, за ними карты игроков.
+func cards() -> Array:
+	var out: Array = (WorldPack.cards() + Game.world_cards) if cards_world else ClockworkCards.mine()
+	return out.slice(0, CARDS_MAX)
+
+
+## Кнопки перфокарт для окна pr: cards:box — рамка, cards:close, вкладки cards:mine и
+## cards:world, cards:save («записать ленту»), cards:paste («вставить код»), карты card:0 …,
+## cards:info — строка о выбранной карте (не кнопка) и её кнопки: cards:load («на ленту»),
+## cards:share («в мир» или «взять себе»), cards:code, cards:del.
+static func cards_layout(pr: Rect2, tall: bool, n: int) -> Dictionary:
+	var cols: int = CARD_COLS_TALL if tall else CARD_COLS
+	var rows: int = CARDS_MAX / cols
+	var bw: float = pr.size.x - 2.0 * PAD
+	var inner: float = bw - 2.0 * PAD
+	var grid_h: float = float(rows) * CARD_H + float(rows - 1) * GAP
+	var head_h: float = 44.0 + (2.0 if tall else 1.0) * (CARD_BTN_H + GAP)
+	var bh: float = head_h + grid_h + GAP + 24.0 + GAP + CARD_BTN_H + PAD
+	var box: Rect2 = Rect2(pr.position.x + PAD, pr.position.y + floorf((pr.size.y - bh) * 0.5), bw, bh)
+	var x0: float = box.position.x + PAD
+	var out: Dictionary = {"cards:box": box, "cards:close": Rect2(box.end.x - 8.0 - 40.0, box.position.y + 4.0, 40.0, 36.0)}
+	var y: float = box.position.y + 44.0
+	if tall:
+		var half: float = floorf((inner - GAP) * 0.5)
+		out["cards:mine"] = Rect2(x0, y, half, CARD_BTN_H)
+		out["cards:world"] = Rect2(x0 + half + GAP, y, half, CARD_BTN_H)
+		y += CARD_BTN_H + GAP
+		out["cards:save"] = Rect2(x0, y, half, CARD_BTN_H)
+		out["cards:paste"] = Rect2(x0 + half + GAP, y, half, CARD_BTN_H)
+	else:
+		var unit: float = floorf((inner - GAP * 3.0) / 58.0)
+		out["cards:mine"] = Rect2(x0, y, unit * 11.0, CARD_BTN_H)
+		out["cards:world"] = Rect2(x0 + unit * 11.0 + GAP, y, unit * 15.0, CARD_BTN_H)
+		out["cards:paste"] = Rect2(x0 + inner - unit * 15.0, y, unit * 15.0, CARD_BTN_H)
+		out["cards:save"] = Rect2(x0 + inner - unit * 15.0 - GAP - unit * 17.0, y, unit * 17.0, CARD_BTN_H)
+	y += CARD_BTN_H + GAP
+	var cell_w: float = floorf((inner - GAP * float(cols - 1)) / float(cols))
+	for i in mini(n, CARDS_MAX):
+		out["card:%d" % i] = Rect2(x0 + float(i % cols) * (cell_w + GAP), y + float(i / cols) * (CARD_H + GAP), cell_w, CARD_H)
+	out["cards:grid"] = Rect2(x0, y, inner, grid_h)
+	y += grid_h + GAP
+	out["cards:info"] = Rect2(x0, y, inner, 24.0)
+	y += 24.0 + GAP
+	var quarter: float = floorf((inner - GAP * 3.0) / 4.0)
+	var k: int = 0
+	for name in ["cards:load", "cards:share", "cards:code", "cards:del"]:
+		out[name] = Rect2(x0 + float(k) * (quarter + GAP), y, quarter, CARD_BTN_H)
+		k += 1
 	return out
 
 
@@ -264,7 +342,10 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 		out["erase"] = Rect2(x0, y, half, 48.0)
 		out["clear"] = Rect2(x0 + half + GAP, y, half, 48.0)
 		y += 48.0 + GAP
-		out["want"] = Rect2(x0, y, cw, 48.0)
+		# «Берёт» и «карты» — одним рядом: образец груза шире, ему нужно место под название вещи.
+		var cards_w: float = floorf((cw - GAP) * 0.3)
+		out["want"] = Rect2(x0, y, cw - GAP - cards_w, 48.0)
+		out["cards"] = Rect2(x0 + cw - cards_w, y, cards_w, 48.0)
 		y += 48.0 + 12.0
 		out["run"] = Rect2(x0, y, cw, 56.0)
 		y += 56.0 + GAP
@@ -301,6 +382,8 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 		y += WIDE_BTN_H + GAP
 		for k in blocks.size():
 			out["cmd:%d" % blocks[k]] = Rect2(x0 + float(k) * (bw + GAP), y, bw, WIDE_BTN_H)
+		# Между блоками и «убрать» — перфокарты.
+		out["cards"] = Rect2(x0 + float(blocks.size()) * (bw + GAP), y, bw, WIDE_BTN_H)
 		var ex: float = x0 + float(cols - 2) * (bw + GAP)
 		out["erase"] = Rect2(ex, y, bw, WIDE_BTN_H)
 		out["clear"] = Rect2(ex + bw + GAP, y, bw, WIDE_BTN_H)
@@ -320,6 +403,17 @@ func _gui_input(event: InputEvent) -> void:
 ## курсор перед ней, правая — после.
 func click(pos: Vector2) -> void:
 	var bs: Dictionary = buttons()
+	if carding:
+		# Перфокарты открыты: кнопки списка и сами карты; мимо рамки — закрыть.
+		for name in bs:
+			if String(name).begins_with("card") and name != "cards:box" and name != "cards:grid" and name != "cards:info" \
+					and name != "cards" and (bs[name] as Rect2).has_point(pos):
+				press(String(name))
+				return
+		if not (bs["cards:box"] as Rect2).has_point(pos):
+			carding = false
+			queue_redraw()
+		return
 	if picking:
 		# Выбор образца открыт: тап по вещи — показать её котику, мимо рамки — закрыть выбор.
 		for name in bs:
@@ -391,7 +485,13 @@ func press(name: String) -> void:
 		_say(said)
 	if name == "want":
 		picking = not picking
+		carding = false
 		Sfx.play("pickup", -14.0, 1.1)
+		queue_redraw()
+		return
+	if name == "cards" or name.begins_with("cards:") or name.begins_with("card:"):
+		_press_cards(name)
+		Sfx.play("pickup", -14.0, 1.15)
 		queue_redraw()
 		return
 	if name.begins_with("pick:"):
@@ -468,6 +568,129 @@ func press(name: String) -> void:
 			console.command(player, ClockworkConsole.ACT_SLOW, 0 if console.slow else 1, cb)
 			Sfx.play("pickup", -14.0, 1.1)
 	queue_redraw()
+
+
+# ------------------------------------------------------------------ ПЕРФОКАРТЫ
+## Кнопки перфокарт: cards — открыть и закрыть список; остальные — см. cards_layout.
+func _press_cards(name: String) -> void:
+	if name == "cards":
+		carding = not carding
+		picking = false
+		card_sel = -1
+		return
+	var list: Array = cards()
+	var nick: String = String(player.nick) if player != null and is_instance_valid(player) and String(player.nick) != "" else "котик"
+	if name != "cards:code":
+		code_shown = false
+	if name.begins_with("card:"):
+		var i: int = int(name.substr(5))
+		card_sel = i if i >= 0 and i < list.size() else -1
+		return
+	match name:
+		"cards:close":
+			carding = false
+		"cards:mine", "cards:world":
+			cards_world = name == "cards:world"
+			card_sel = -1
+		"cards:save":
+			save_card(nick)
+		"cards:paste":
+			paste_code()
+	if card_sel < 0 or card_sel >= list.size():
+		return
+	var card: Dictionary = list[card_sel]
+	var title: String = ClockworkCards.title(card, card_sel + 1)
+	match name:
+		"cards:load":
+			load_card(card)
+			carding = false
+			_say("«%s» — на ленте. «Пуск» — котик выполнит её." % title)
+		"cards:share":
+			if cards_world:
+				# Чужая карта — себе: с ней можно уйти в другой мир.
+				var mine: Array = ClockworkCards.mine()
+				var at: int = ClockworkCards.put(mine, {"tape": card["tape"], "by": String(card["by"])}, ClockworkCards.MINE_MAX)
+				ClockworkCards.save_mine(mine)
+				_say("«%s» теперь и в твоих картах — под номером %d." % [title, at + 1])
+			else:
+				Game.share_card(card, nick)
+				_say("«%s» — в картах этого мира: её увидят все, кто здесь играет." % title)
+		"cards:code":
+			copy_code(card)
+		"cards:del":
+			if not cards_world:
+				var own: Array = ClockworkCards.mine()
+				if card_sel < own.size():
+					own.remove_at(card_sel)
+					ClockworkCards.save_mine(own)
+				card_sel = -1
+				_say("Карта стёрта.")
+
+
+## «Записать ленту»: лента пульта — на карту в «Мои карты». false — записывать нечего.
+func save_card(nick: String) -> bool:
+	if console == null or not is_instance_valid(console):
+		return false
+	if console.tape_len() == 0:
+		_say("Лента пуста: записывать нечего.")
+		return false
+	var card: Dictionary = ClockworkCards.of_console(console, nick)
+	if card.is_empty():
+		_say("Такую ленту котик не понимает — на карту она не ляжет.")
+		return false
+	var mine: Array = ClockworkCards.mine()
+	var full: bool = mine.size() >= ClockworkCards.MINE_MAX
+	var at: int = ClockworkCards.put(mine, card, ClockworkCards.MINE_MAX)
+	ClockworkCards.save_mine(mine)
+	cards_world = false
+	card_sel = at
+	_say("Лента записана на карту %d.%s" % [at + 1, " Самая старая карта ушла: их не больше %d." % ClockworkCards.MINE_MAX if full else ""])
+	return true
+
+
+## «На ленту»: карта встаёт в пульт вместо его ленты (команды окна — хост проверяет каждую).
+func load_card(card: Dictionary) -> void:
+	if console == null or not is_instance_valid(console):
+		return
+	var cells: Array = ClockworkCards.clean(card).get("tape", [])
+	if cells.is_empty():
+		return
+	for op in ClockworkConsole.load_ops(cells):
+		console.command(player, int(op[0]), int(op[1]))
+	caret = cells.size()
+	_caret_t = 0.0
+
+
+## «Код»: карта одной строкой — в буфер обмена и в строку окна (код короткий, его видно целиком).
+func copy_code(card: Dictionary) -> String:
+	last_code = ClockworkCards.encode(card)
+	if last_code == "":
+		return ""
+	if SchemeBook.clipboard_ok():
+		DisplayServer.clipboard_set(last_code)
+	code_shown = true
+	_say("Код карты скопирован. Отправь его другу: у него — «вставить код».")
+	return last_code
+
+
+## «Вставить код»: код из буфера обмена (или из source) — новая карта в «Мои карты».
+func paste_code(source: String = "") -> bool:
+	if source == "" and SchemeBook.clipboard_ok():
+		source = DisplayServer.clipboard_get()
+	if source.strip_edges() == "":
+		_say("Буфер обмена пуст. Скопируй код карты — он начинается с «%s»." % ClockworkCards.PREFIX)
+		return false
+	var card: Dictionary = ClockworkCards.decode(source)
+	if card.is_empty():
+		_say("Карта не вставилась: %s." % ClockworkCards.last_error)
+		return false
+	var mine: Array = ClockworkCards.mine()
+	var at: int = ClockworkCards.put(mine, card, ClockworkCards.MINE_MAX)
+	ClockworkCards.save_mine(mine)
+	cards_world = false
+	card_sel = at
+	_say("Карта вставлена — под номером %d: %s." % [at + 1, ClockworkCards.text(card)])
+	return true
 
 
 func _say(s: String) -> void:
@@ -548,6 +771,8 @@ func _draw() -> void:
 			else "ЛКМ по кнопкам   E/ESC — закрыть", HORIZONTAL_ALIGNMENT_LEFT, pw - 2.0 * PAD, fs, C_DIM)
 	if picking:
 		_draw_picker(bs, font, fb, fs)
+	if carding:
+		_draw_cards(bs, font, fb, fs)
 
 
 ## Что написано на кнопке «берёт»: образец или «любое».
@@ -615,6 +840,80 @@ func _draw_picker(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
 				r.size.x - 6.0, fs, 2, C_TEXT)
 
 
+## Перфокарты поверх окна: вкладки «мои» и «этого мира», «записать ленту» и «вставить код»,
+## карты — бумажки с дырочками и подписью, под ними — что на выбранной карте и её кнопки.
+func _draw_cards(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
+	draw_rect(_pr, Color(0.02, 0.03, 0.05, 0.72))
+	var box: Rect2 = bs["cards:box"]
+	draw_rect(box, Color(C_BG, 1.0))
+	draw_rect(box, C_ON, false, 2.0)
+	draw_string(font, box.position + Vector2(PAD, 30.0), "ПЕРФОКАРТЫ", HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 2.0 * PAD - 48.0,
+			fb, C_TEXT)
+	var cr: Rect2 = bs["cards:close"]
+	draw_rect(cr, Color(0.16, 0.14, 0.12))
+	draw_rect(cr, C_EDGE, false, 1.0)
+	var cc: Vector2 = cr.get_center()
+	draw_line(cc - Vector2(7, 7), cc + Vector2(7, 7), C_TEXT, 3.0)
+	draw_line(cc + Vector2(7, -7), cc + Vector2(-7, 7), C_TEXT, 3.0)
+	_btn(bs["cards:mine"], "МОИ", font, fs, C_BTN)
+	_btn(bs["cards:world"], "ЭТОГО МИРА", font, fs, C_BTN)
+	draw_rect(bs["cards:world" if cards_world else "cards:mine"], C_ON, false, 2.0)
+	_btn(bs["cards:save"], "ЗАПИСАТЬ ЛЕНТУ", font, fs, C_BTN)
+	_btn(bs["cards:paste"], "ВСТАВИТЬ КОД", font, fs, C_BTN)
+	var list: Array = cards()
+	if list.is_empty():
+		var grid: Rect2 = bs["cards:grid"]
+		draw_multiline_string(font, grid.position + Vector2(0.0, float(fb) + 8.0), cards_empty_text(), HORIZONTAL_ALIGNMENT_LEFT,
+				grid.size.x, fb, 3, C_DIM)
+	for i in list.size():
+		var r: Rect2 = bs["card:%d" % i]
+		var face: Rect2 = Rect2(r.position, Vector2(r.size.x, r.size.y - float(fs) - 8.0))
+		ClockworkCards.draw(self, face, list[i], i == card_sel, C_ON)
+		draw_string(font, Vector2(r.position.x, r.end.y - 4.0), ClockworkCards.title(list[i], i + 1), HORIZONTAL_ALIGNMENT_CENTER,
+				r.size.x, fs, C_TEXT if i == card_sel else C_DIM)
+	var info: Rect2 = bs["cards:info"]
+	draw_string(font, Vector2(info.position.x, info.position.y + float(fs) + 3.0), card_info(), HORIZONTAL_ALIGNMENT_LEFT,
+			info.size.x, fs, C_TEXT)
+	var picked: bool = card_sel >= 0 and card_sel < list.size()
+	var dim: Color = Color(C_BTN, 0.45)
+	_btn(bs["cards:load"], "НА ЛЕНТУ", font, fs, C_GO if picked else dim)
+	_btn(bs["cards:share"], "ВЗЯТЬ СЕБЕ" if cards_world else "В МИР", font, fs, C_BTN if picked else dim)
+	_btn(bs["cards:code"], "КОД", font, fs, C_BTN if picked else dim)
+	_btn(bs["cards:del"], "СТЕРЕТЬ", font, fs, C_BTN if picked and not cards_world else dim)
+	# Ответ окна («лента записана на карту 3») — под рамкой списка, поверх затемнения.
+	if note != "":
+		draw_string(font, _pr.position + Vector2(PAD, _pr.size.y - 34.0), note, HORIZONTAL_ALIGNMENT_LEFT,
+				_pr.size.x - 2.0 * PAD, fs, Color(1.0, 0.85, 0.55))
+
+
+## Названия карт открытого списка по порядку (харнесс, сценарии).
+func card_titles() -> Array:
+	var out: Array = []
+	var list: Array = cards()
+	for i in list.size():
+		out.append(ClockworkCards.title(list[i], i + 1))
+	return out
+
+
+## Что написано в пустом списке карт.
+func cards_empty_text() -> String:
+	if cards_world:
+		return "В этом мире карт пока нет. Свою карту сюда отправляет кнопка «В мир» — её увидят все, кто здесь играет."
+	return "Своих карт пока нет. «Записать ленту» — и лента этого пульта ляжет на карту. Карта остаётся с тобой в любом мире."
+
+
+## Строка о выбранной карте: как зовут, кто записал и что на ней; карта не выбрана — что делать.
+func card_info() -> String:
+	var list: Array = cards()
+	if card_sel < 0 or card_sel >= list.size():
+		return "Нажми на карту — увидишь, что на ней." if not list.is_empty() else ""
+	var card: Dictionary = list[card_sel]
+	if code_shown and last_code != "":
+		return "Код: %s" % last_code
+	var by: String = String(card.get("by", ""))
+	return "%s%s: %s" % [ClockworkCards.title(card, card_sel + 1), (" · " + by) if by != "" else "", ClockworkCards.text(card)]
+
+
 ## Лента: занятые клетки со значками, выполняемая — в рамке, отказ — красным, курсор — чертой.
 ## Блок виден цветом: заголовок, «иначе» и «конец» залиты, команды блока подчёркнуты полоской —
 ## у вложенного блока она по верху клетки. На клетке «повтори» — число кругов.
@@ -673,6 +972,25 @@ func _draw_buttons(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
 	if console.slow:
 		draw_rect(bs["slow"], C_ON, false, 2.0)
 	_draw_want(bs["want"], font, fs)
+	_draw_cards_button(bs["cards"], font, fs)
+
+
+## Кнопка «карты»: бумажка с дырочками — лента этого пульта, какой она легла бы на карту.
+func _draw_cards_button(r: Rect2, font: Font, fs: int) -> void:
+	draw_rect(r, C_BTN)
+	draw_rect(r, C_EDGE, false, 1.0)
+	var low: bool = r.size.y < 52.0
+	var face_h: float = r.size.y - 12.0 if low else r.size.y - float(fs) - 18.0
+	var face_w: float = minf(face_h * 1.7, r.size.x * 0.42 if low else r.size.x - 16.0)
+	var card: Dictionary = {"tape": Array(console.tape.slice(0, console.tape_len()))}
+	if low:
+		# Низкая кнопка (стоя): карта слева, слово справа.
+		ClockworkCards.draw(self, Rect2(r.position.x + 8.0, r.position.y + 6.0, face_w, face_h), card, false, C_ON)
+		draw_string(font, Vector2(r.position.x + face_w + 14.0, r.get_center().y + float(fs) * 0.36), "карты",
+				HORIZONTAL_ALIGNMENT_LEFT, r.end.x - (r.position.x + face_w + 14.0) - 4.0, fs, C_TEXT)
+	else:
+		ClockworkCards.draw(self, Rect2(floorf(r.get_center().x - face_w * 0.5), r.position.y + 7.0, face_w, face_h), card, false, C_ON)
+		draw_string(font, Vector2(r.position.x, r.end.y - 8.0), "карты", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, C_TEXT)
 
 
 ## Кнопка палитры: значок команды c и её слово под ним.

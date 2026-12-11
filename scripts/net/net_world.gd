@@ -130,6 +130,8 @@ func _ready() -> void:
 	Net.on(NetCodec.Msg.GRAVES, _on_graves)     # могилки героев (Graves)
 	Net.on(NetCodec.Msg.SCHEMES, _on_schemes)   # тетрадь этого мира (SchemeBook)
 	Net.on(NetCodec.Msg.SCHEME_UP, _on_scheme_up)
+	Net.on(NetCodec.Msg.CARDS, _on_cards)   # перфокарты этого мира (ClockworkCards)
+	Net.on(NetCodec.Msg.CARD_UP, _on_card_up)
 	Net.on(NetCodec.Msg.CABLE, _on_cable)       # канатка: канаты и гондолы (Cableway)
 	Net.on(NetCodec.Msg.CHRONICLE, _on_chronicle)   # хроника мира (Chronicle)
 	# События глобального состояния — в ближайший такт, а не через секунду.
@@ -569,6 +571,27 @@ func _on_scheme_up(sender: int, payload: PackedByteArray) -> void:
 ## Хост: игрок → когда он последний раз отправлял схему «В мир», с.
 const SCHEME_UP_EVERY: float = 3.0
 var _scheme_up_at: Dictionary = {}
+
+
+## Клиент: перфокарты этого мира с хоста — весь список.
+func _on_cards(sender: int, payload: PackedByteArray) -> void:
+	if not Net.is_client() or sender != 1 or payload.size() > 32768:
+		return
+	var v = bytes_to_var(payload)
+	if v is Array:
+		Game.set_world_cards(v)
+
+
+## Хост: перфокарта клиента «В мир» — автор по нику его героя, в карты мира и всем.
+func _on_card_up(sender: int, payload: PackedByteArray) -> void:
+	if not Net.is_host() or sender == 1 or payload.size() > 4096:
+		return
+	var v = bytes_to_var(payload)
+	if not (v is Dictionary):
+		return
+	var card: Dictionary = v
+	card["by"] = String(Net.peers.get(sender, {}).get("nick", "котик"))
+	Game.add_world_card(card)
 
 
 ## Клиент: канатка хоста — канаты и гондолы (Cableway.state_dict).
