@@ -37,7 +37,7 @@
 |---|---|
 | Миры | четыре службы из таблицы выше; каждая запускает сборку по ссылке `~/.local/opt/glitch-core/current` с файлом своего мира |
 | Туннели Playit | четыре туннеля UDP, по одному порту на мир: наружный адрес из таблицы → `127.0.0.1:<порт мира>` |
-| Обновление | [`tools/server/autoupdate.py`](../tools/server/autoupdate.py) (`~/.local/lib/glitch-core/autoupdate.py`), список миров — `~/.config/glitch-core/autoupdate.toml`: все миры обновляются разом |
+| Обновление | [`tools/server/autoupdate.py`](../tools/server/autoupdate.py) (`~/.local/lib/glitch-core/autoupdate.py`), список миров — `~/.config/glitch-core/autoupdate.toml`: все миры обновляются разом. Какую версию ставить, решает [канал](#канал-версий): сейчас — последний релиз |
 | Общая папка созвездия | `~/.local/share/glitch-links`: карточки миров, рейсы и просьбы соседей к голове (`keepers/`) |
 | Голова соседей | [`tools/server/keeper_head.py`](../tools/server/keeper_head.py) (`~/.local/lib/glitch-core/keeper_head.py`), служба `glitch-keeper.service`; ключ MiniMax — `~/.config/glitch-core/keeper.env`. Подробно — [«Голова соседей»](#голова-соседей) |
 | Настройки набора | `~/.config/glitch-core/constellation.toml`; сам набор — `~/.local/lib/glitch-core/kit/` |
@@ -435,6 +435,29 @@ MINIMAX_API_KEY=… python3 moderator.py --eval-lines moderation_cases.jsonl   #
 systemctl --user restart glitch-moderator.service
 ```
 
+## Канал версий
+
+Хост пускает только игрока с той же сборкой. Пока игру ставят с GitHub, миры идут за каждым
+релизом — и игроки тоже. Магазин проверяет обновление часы и дни: игрок из магазина окажется
+на прошлой версии и в мир не войдёт. Поэтому у автообновления есть канал
+([ADR-015](adr/0015-release-channels.md)):
+
+| Строка в `constellation.toml` | Что ставят миры |
+|---|---|
+| нет строки или `channel = "latest"` | последний релиз GitHub — как было |
+| `channel = "stable"` | версию из файла [`channels/stable.json`](../channels/stable.json) в репозитории: ту, что лежит в магазинах |
+
+**Перевести миры на `stable`** — раскомментировать строку в
+`~/.config/glitch-core/constellation.toml` и выполнить `constellation.py apply`: скрипт
+перепишет настройки автообновления, миры не перезапустятся. `constellation.py status` назовёт
+канал.
+
+**Выпустить стабильную версию.** Магазин одобрил сборку `v0.70.0` — вписать её в
+`channels/stable.json` (строка `"build"`) и влить в `main`. Миры на канале `stable` заберут её
+при следующей проверке, раз в пять минут, когда в них никого нет. Назад версию автообновление
+не откатывает: в файле версия старее установленной — миры ждут, пока канал догонит. Файл не
+читается или в нём мусор — обновления нет, в журнале причина, миры работают.
+
 ## Дальше
 
 | Задача | Что делать |
@@ -450,7 +473,9 @@ systemctl --user restart glitch-moderator.service
 - `tools/server/test_constellation.py` (вместе с `test_autoupdate.py` — `python3 -B -m unittest
   discover -s tools/server`): настройки нашего сервера, текст службы, правило папки данных,
   список для автообновления, план для пустого сервера и для работающего мира, «не выгонять
-  игроков».
+  игроков»; канал версий — файл канала в репозитории читается, `stable` берёт версию из файла,
+  а не последний релиз, мусор в файле ничего не обновляет, назад версия не откатывается;
+  установка службы-модератора.
 - Пробный `plan` на сервере — вывод выше.
 - Сборка на сервере читает файл мира из себя: `--pack-check=res://worlds/clockwork_yard.json`.
 - Сосед и порт в живых мирах — на копиях сохранений сервера; правило «файл мира главнее
