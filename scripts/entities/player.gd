@@ -3008,10 +3008,11 @@ func _toggle_door(cell: Vector2i) -> void:
 
 ## Снять обшивку с клетки и вернуть предмет. Стену и дверь снимает копка.
 func _break_sheath(cell: Vector2i) -> bool:
-	if World.sheath_at(cell) == World.SHEATH_NONE:
+	var code: int = World.sheath_at(cell)
+	if code == World.SHEATH_NONE:
 		return false
 	World.set_sheath(cell, World.SHEATH_NONE)
-	ItemEntity.drop(IDs.I.SHEATH, 1, World.cell_to_world(cell))
+	ItemEntity.drop(World.sheath_item(code), 1, World.cell_to_world(cell))
 	_sfx_here("break", -10.0, 1.2)
 	return true
 
@@ -3439,11 +3440,13 @@ func _eat(id: int, food: float) -> void:
 
 
 ## Обшивка — фон клетки. На стене и на воздухе лежит одинаково: луч её не видит.
-func _place_sheath(cell: Vector2i, _stack: ItemStack) -> void:
+func _place_sheath(cell: Vector2i, stack: ItemStack) -> void:
 	if World.sheath_at(cell) != World.SHEATH_NONE:
 		_notify(DENY_BUSY, Color(1.0, 0.6, 0.5))
 		return
-	if not World.set_sheath(cell, World.SHEATH_BACK):
+	# Код фона — в предмете: «sheath:1» — обшивка, «sheath:2» — дощатая стенка.
+	var code: int = maxi(World.SHEATH_BACK, int(DB.item_place(stack.id).substr(7)))
+	if not World.set_sheath(cell, code):
 		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
 		return
 	_spend_hand()

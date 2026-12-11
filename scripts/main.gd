@@ -93,6 +93,9 @@ func _start() -> void:
 			Universe.base_port = int(a.substr(16))
 		elif a.begins_with("--universe-sleep="):
 			Universe.sleep_after = maxf(5.0, float(a.substr(17)))
+	# Двор у Большого дерева (ADR-012): в мире главы у лагеря стоит площадка главы — дерево
+	# не ставим. Клиент знает главу из приветствия: его мир совпадает с миром хоста.
+	World.yard_skip = mission_id != ""
 	if mission_id == "post_snow" and not Net.is_client():
 		World.biome = Biomes.SNOW
 		seed_value = Biomes.world_seed(Campaign.SEED, Biomes.SNOW)

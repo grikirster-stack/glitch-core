@@ -253,6 +253,8 @@ func generate(p_seed: int) -> void:
 	sheath.fill(SHEATH_NONE)
 	if sheathmap:
 		sheathmap.clear()
+	if backmap:
+		backmap.clear()
 
 	graves.clear()   # могилки — у каждого мира свои
 	_rebuild_graves()
@@ -485,6 +487,9 @@ func generate(p_seed: int) -> void:
 		_place_pack_structures()
 		_place_keeper()
 		_place_port(true)
+	# --- 10a'''+. Двор у Большого дерева (ADR-012): слева от лагеря. После деревни и построек
+	# мира (их выравнивание чистит небо над собой), до дороги в Мурград, растений и лиан.
+	_place_yard(bx)
 	# --- 10a''''. Дорога в спрятанный Мурград: лианы на остров и колодец в пещеру — по
 	# готовой земле (озёра и постройки мира уже стоят), до растений и лиан.
 	_place_village_way()
@@ -1612,6 +1617,120 @@ func _place_base(cx: int) -> void:
 		set_tile_raw(int(px), base - 1, IDs.T.PANEL)
 	# Вентиляция у базы
 	vents.append(Vector2i(cx - 13, base - 1))
+
+
+# ------------------------------------------------------------ ДВОР У БОЛЬШОГО ДЕРЕВА (ADR-012)
+## Дерево с домиком слева от лагеря (docs/home-yard.md): рисунок и числа — HomeYard.
+
+## Мир главы кампании дерево не ставит: у лагеря стоит площадка главы. Флаг ставит main.gd.
+var yard_skip: bool = false
+## Строка герою, который залез на макушку.
+const YARD_VIEW_NOTE: String = "С макушки видно далеко — карта открылась!"
+## С макушки уже смотрели: карта открывается один раз за заход в мир.
+var _yard_viewed: bool = false
+## Номер лианы вдоль ствола в World.lianas (−1 — лианы ещё не расставлены).
+var _yard_liana: int = -1
+
+
+## Ставит ли этот мир двор: луг, без файла мира и без главы кампании.
+func yard_wanted() -> bool:
+	return not yard_skip and biome == Biomes.MEADOW and not WorldPack.active()
+
+
+## Дерево стоит: кора ствола на своём месте от лагеря. Клетки дерева — обычные клетки
+## мира: в файле, записанном до двора, их нет, а игрок может их разобрать. Поэтому всё, что
+## не клетка (лиана вдоль ствола, вид с макушки, пролёт камеры), сверяется с этим — и не
+## зависит от того, ставил ли дерево генератор этого запуска.
+func yard_stands() -> bool:
+	if tiles.size() != W * H:
+		return false
+	for h in [4, 8, 12]:
+		if get_tile_v(HomeYard.at(beacon_cell, HomeYard.TRUNK_X.x + 1, h)) != IDs.T.BARK:
+			return false
+	return true
+
+
+func _place_yard(bx: int) -> void:
+	_yard_viewed = false
+	if not yard_wanted():
+		return
+	var base: int = surface[bx]
+	var camp: Vector2i = Vector2i(bx, base - 1)
+	var top: int = camp.y - HomeYard.height() + 1
+	if top < 2:
+		return
+	# Полоса под стволом — под уровень лагеря: бугор срыть, яму подсыпать. Только верх:
+	# пещеры, руда и вентиляции под ней остаются, как были. Идёт после _place_vents — поток
+	# ГСЧ мира не сдвигается, и на том же сиде мир вне двора прежний.
+	for x in range(bx + HomeYard.FLAT_X.x, bx + HomeYard.FLAT_X.y + 1):
+		var old: int = surface[x]
+		for y in range(top, base):
+			set_tile_raw(x, y, IDs.T.AIR)
+		if old > base:
+			set_tile_raw(x, old, IDs.T.DIRT)   # бывшая трава — теперь под насыпью
+			for y in range(base + 1, old):
+				set_tile_raw(x, y, IDs.T.DIRT if y <= base + 3 else IDs.T.STONE)
+		set_tile_raw(x, base, IDs.T.GRASS)
+		surface[x] = base
+	# Резина под лазом, вровень с землёй: с домика падают на неё.
+	for x in range(bx + HomeYard.PIT_X.x, bx + HomeYard.PIT_X.y + 1):
+		for k in HomeYard.PIT_LAYERS:
+			set_tile_raw(x, base + k, IDs.T.RUBBER)
+	for r in HomeYard.height():
+		var row: String = HomeYard.ROWS[r]
+		for i in row.length():
+			var ch: String = row[i]
+			if ch == " ":
+				continue
+			var c: Vector2i = HomeYard.cell(camp, i, r)
+			if not in_bounds(c.x, c.y):
+				continue
+			# Левее полосы рельеф свой: где на месте клетки дерева склон — остаётся склон.
+			var was: int = get_tile(c.x, c.y)
+			if DB.tile_solid(was) and was != IDs.T.MOSS:
+				continue
+			var tid: int = HomeYard.tile_of(ch)
+			if tid >= 0:
+				set_tile_raw(c.x, c.y, tid)
+				continue
+			# Стенка домика — фон: клетка остаётся воздухом, в домик можно ставить своё.
+			set_tile_raw(c.x, c.y, IDs.T.AIR)
+			set_sheath(c, SHEATH_PLANK)
+			if ch == "C" and MachineBase.place_machine("Chest", c):
+				var chest: Chest = machines[c]
+				for e in HomeYard.GIFTS:
+					chest.receive_item(int(e[0]), int(e[1]))
+
+
+## Герой в клетке c: с макушки Большого дерева карта открывается далеко — полосой над
+## землёй в обе стороны. true — открылось (один раз за заход в мир).
+func yard_view(c: Vector2i) -> bool:
+	if _yard_viewed or explored.is_empty() or not HomeYard.top_rect(beacon_cell).has_point(c) \
+			or not yard_stands():
+		return false
+	_yard_viewed = true
+	var mid: int = beacon_cell.x + (HomeYard.TRUNK_X.x + HomeYard.TRUNK_X.y) / 2
+	var sky: int = maxi(1, beacon_cell.y - HomeYard.height() - HomeYard.VIEW_SKY)
+	var list: Array = []
+	for x in range(maxi(1, mid - HomeYard.VIEW_HALF), mini(W - 1, mid + HomeYard.VIEW_HALF + 1)):
+		var row_to: int = mini(H - 1, surface[x] + HomeYard.VIEW_GROUND + 1)
+		for y in range(sky, row_to):
+			if explored[y * W + x] == 0:
+				list.append(Vector2i(x, y))
+	return reveal_cells(list) > 0
+
+
+## Клетки двора, открытые с самого начала: дерево видно сразу, а не проступает из тумана.
+func _yard_reveal() -> void:
+	if not yard_stands():
+		return
+	var r: Rect2i = HomeYard.rect(beacon_cell).grow(1)
+	r.size.y += 2   # земля и резина под лазом
+	var list: Array = []
+	for y in range(maxi(0, r.position.y), mini(H, r.end.y)):
+		for x in range(maxi(0, r.position.x), mini(W, r.end.x)):
+			list.append(Vector2i(x, y))
+	reveal_cells(list)
 
 
 # ------------------------------------------------------------ МОГИЛКИ (Graves)
@@ -3000,6 +3119,9 @@ func regrow_trees(day: int) -> int:
 			continue
 		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 2:
 			continue
+		# Под Большим деревом и его домиком ростки не садим: вырастут сквозь настил.
+		if x - beacon_cell.x >= HomeYard.X0 and x < W / 2 and yard_stands():
+			continue
 		var near_hero: bool = false
 		for hx in heroes:
 			if absi(int(hx) - x) < Balance.TREE_REGROW_HERO_GAP:
@@ -3579,9 +3701,15 @@ func tile_place_ok(c: Vector2i, id: int) -> bool:
 
 const SHEATH_NONE: int = 0
 const SHEATH_BACK: int = 1
+## Дощатая стенка (двор у Большого дерева, ADR-012): задняя стена домика. Рисуется своим
+## слоем и своей картинкой — у слоя обшивки комнат общий зелёный оттенок.
+const SHEATH_PLANK: int = 2
 
 var sheath: PackedByteArray = PackedByteArray()
 var sheathmap: TileMapLayer = null
+## Слой фонов со своим рисунком (коды от SHEATH_PLANK); клетка его атласа — код − SHEATH_PLANK.
+var backmap: TileMapLayer = null
+const BACK_SOURCE: int = 1
 var _sheath_atlas: Vector2i = Vector2i(-1, -1)
 
 
@@ -3596,6 +3724,18 @@ func _build_sheath_layer(ts: TileSet) -> void:
 	sheath.fill(SHEATH_NONE)
 	# Полупрозрачный фон: сквозь него виден луч, стеной слой не становится.
 	sheathmap.modulate = Color(0.55, 0.72, 0.48, 0.55)
+	# Фоны со своим рисунком — отдельный источник того же набора тайлов и отдельный слой.
+	var back_src: TileSetAtlasSource = TileSetAtlasSource.new()
+	back_src.texture = DB.back_texture()
+	back_src.texture_region_size = Vector2i(TILE, TILE)
+	for k in DB.BACK_CODES.size():
+		back_src.create_tile(Vector2i(k, 0))
+	ts.add_source(back_src, BACK_SOURCE)
+	backmap = TileMapLayer.new()
+	backmap.name = "Back"
+	backmap.tile_set = ts
+	backmap.z_index = -1
+	add_child(backmap)
 
 
 func sheath_at(c: Vector2i) -> int:
@@ -3624,10 +3764,22 @@ func set_sheath(c: Vector2i, code: int) -> bool:
 func _paint_sheath_cell(c: Vector2i, code: int) -> void:
 	if sheathmap == null:
 		return
-	if code == SHEATH_NONE:
-		sheathmap.set_cell(c, 0, Vector2i(-1, -1))
-	else:
+	if code == SHEATH_BACK:
 		sheathmap.set_cell(c, 0, _sheath_atlas)
+	else:
+		sheathmap.set_cell(c, 0, Vector2i(-1, -1))
+	if backmap == null:
+		return
+	var k: int = DB.BACK_CODES.find(code)
+	if k >= 0:
+		backmap.set_cell(c, BACK_SOURCE, Vector2i(k, 0))
+	else:
+		backmap.erase_cell(c)
+
+
+## Предмет, которым ставят фон с этим кодом (и который он отдаёт, когда его сняли).
+func sheath_item(code: int) -> int:
+	return IDs.I.PLANK_WALL if code == SHEATH_PLANK else IDs.I.SHEATH
 
 
 ## Компактная запись: x u16 LE, y u16 LE, код u8, выравнивание. Мир 640×180 —
@@ -3660,6 +3812,8 @@ func sheath_load(raw, wide: bool = true) -> void:
 	sheath.fill(SHEATH_NONE)
 	if sheathmap:
 		sheathmap.clear()
+	if backmap:
+		backmap.clear()
 	if not (raw is PackedByteArray) or raw.is_empty():
 		return
 	if wide:
@@ -4497,6 +4651,7 @@ func _reset_explored() -> void:
 	explored_reset.emit()
 	var c: Vector2i = world_to_cell(spawn_point)
 	reveal_around(c, explore_radius_at(c))
+	_yard_reveal()
 
 
 ## Радиус обзора в клетке: на поверхности (и над ней) шире, под землёй уже.
@@ -4659,6 +4814,9 @@ func _explore_tick() -> void:
 		return
 	_explore_cell = c
 	reveal_around(c, explore_radius_at(c))
+	# Макушка Большого дерева (ADR-012): с неё видно далеко.
+	if yard_view(c):
+		Game.notify(YARD_VIEW_NOTE, Color(0.75, 1.0, 0.7))
 
 
 # ------------------------------------------------------------ СОХРАНЕНИЕ (#37)
@@ -6693,6 +6851,14 @@ func _place_lianas() -> void:
 		var tree: int = int(pair[1])
 		if tree < _way_plants.size() and is_instance_valid(_way_plants[tree]):
 			_liana_anchor[first + int(pair[0])] = _way_plants[tree]
+	# Лиана двора — самой последней (номера прежних не меняются): вдоль ствола Большого
+	# дерева, от макушки до земли. В списке она есть всегда, а висит, только пока дерево
+	# стоит (liana_len): в мире без дерева и в файле, записанном до двора, её нет.
+	var yt: Vector2i = HomeYard.at(beacon_cell, HomeYard.SHAFT_X, HomeYard.LIANA_TOP)
+	_yard_liana = lianas.size()
+	lianas.append(Vector3i(yt.x, yt.y, HomeYard.LIANA_TOP + 1))
+	for k in HomeYard.LIANA_TOP + 1:
+		_liana_cells[Vector2i(yt.x, yt.y + k)] = _yard_liana
 	var layer: LianaLayer = LianaLayer.new()
 	add_world_node(layer)
 	_liana_layer = layer
@@ -6702,6 +6868,8 @@ func _place_lianas() -> void:
 func liana_len(i: int) -> int:
 	if i < 0 or i >= lianas.size():
 		return 0
+	if i == _yard_liana and not yard_stands():
+		return 0
 	var l: Vector3i = lianas[i]
 	var anchor = _liana_anchor.get(i)
 	if anchor != null:
@@ -6709,7 +6877,7 @@ func liana_len(i: int) -> int:
 			return 0
 	else:
 		var above: int = get_tile(l.x, l.y - 1)
-		if above != IDs.T.LEAVES and not DB.tile_solid(above):
+		if above != IDs.T.LEAVES and above != IDs.T.FOLIAGE and not DB.tile_solid(above):
 			return 0
 	var n: int = 0
 	while n < l.z and get_tile(l.x, l.y + n) == IDs.T.AIR:
