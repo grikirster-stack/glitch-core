@@ -620,6 +620,11 @@ class LineCensorTests(unittest.TestCase):
             world.put(line(3, "aaa111", "уходи"))
             self.assertEqual(censor.scan(NOON + 1.0), 0)
             self.assertEqual((self.lines(world)["alive"], self.lines(world)["hold"], model.asked), (0, False, []))
+            # Служба без ключа сказала «меня нет» один раз и файл больше не переписывает.
+            written = (world.folder / "lines.json").stat().st_mtime_ns
+            (world.folder / "lines.json").write_text('{"alive": 0, "hold": false, "verdicts": [], "mark": 1}', encoding="utf-8")
+            censor.scan(NOON + 1.0 + moderator.LINE_ALIVE_SEC * 3)
+            self.assertEqual(self.lines(world).get("mark"), 1, written)
 
     def test_three_failures_in_a_row_make_the_censor_quiet(self):
         world = World(self)

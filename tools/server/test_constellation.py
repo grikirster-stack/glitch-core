@@ -166,6 +166,141 @@ class UnitTests(unittest.TestCase):
             self.assertIn("%h/.config/glitch-core/autoupdate.toml", constellation.updater_unit_text(KIT))
 
 
+class ModeratorInstallTests(unittest.TestCase):
+    """Служба-модератор чата ставится как голова соседей; включает её владелец — файлом с ключом."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.folder = Path(self.directory.name)
+        self.config = constellation.load(write_config(self.folder, two_worlds(self.folder)))
+        self.config.units.mkdir(parents=True)
+        self.lib = self.folder / ".local/lib/glitch-core"
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def plan(self, active=False, kit=KIT):
+        status = {"active": active, "pid": 0, "invocation": "x" if active else "", "loaded": active}
+        with patch.object(constellation, "unit_status", return_value=status), \
+             patch.object(constellation.Path, "home", return_value=self.folder):
+            return constellation.moderator_plan(self.config, kit)
+
+    def install_by_hand(self):
+        self.lib.mkdir(parents=True, exist_ok=True)
+        for name in constellation.MODERATOR_FILES:
+            (self.lib / name).write_bytes((KIT / name).read_bytes())
+        with patch.object(constellation.Path, "home", return_value=self.folder):
+            (self.config.units / constellation.MODERATOR_UNIT).write_text(
+                constellation.moderator_unit_text(self.config), encoding="utf-8")
+
+    def test_unit_reads_the_key_from_its_own_closed_file(self):
+        with patch.object(constellation.Path, "home", return_value=self.folder):
+            text = constellation.moderator_unit_text(self.config)
+        # Свой файл, не файл головы: ключ в нём — решение владельца слать реплики модели.
+        self.assertIn("EnvironmentFile=-%h/.config/glitch-core/moderator.env\n", text)
+        self.assertNotIn("keeper.env", text)
+        self.assertIn("ExecStart=/usr/bin/python3 -B %h/.local/lib/glitch-core/moderator.py --links %h/links\n", text)
+        self.assertIn("Restart=always\n", text)
+        self.assertNotIn("MINIMAX_API_KEY=", text)
+
+    def test_service_lives_next_to_the_head(self):
+        with patch.object(constellation.Path, "home", return_value=self.folder):
+            self.assertEqual(constellation.moderator_dir(), constellation.head_script_path().parent)
+
+    def test_fresh_server(self):
+        steps = self.plan()
+        self.assertEqual([(world, kind) for world, kind, _ in steps],
+                         [("модератор", "скрипт"), ("модератор", "служба"), ("модератор", "запуск")])
+        for name in constellation.MODERATOR_FILES:
+            self.assertIn(name, steps[0][2])
+        # Ключа нет: план говорит прямо, что служба будет молчать.
+        self.assertIn("служба молчит, реплики никуда не уходят", steps[1][2])
+
+    def test_installed_and_running_needs_nothing(self):
+        self.install_by_hand()
+        self.assertEqual(self.plan(active=True), [])
+        self.assertEqual([kind for _, kind, _ in self.plan()], ["запуск"])
+
+    def test_changed_policy_restarts_only_the_service(self):
+        self.install_by_hand()
+        (self.lib / "moderation_line_policy.md").write_text("# прежняя политика\n", encoding="utf-8")
+        steps = self.plan(active=True)
+        self.assertEqual([kind for _, kind, _ in steps], ["скрипт", "перезапуск"])
+        self.assertIn("moderation_line_policy.md", steps[0][2])
+        self.assertNotIn("moderator.py", steps[0][2])
+        self.assertIn("миры не трогаются", steps[1][2])
+
+    def test_kit_without_a_policy_or_the_head(self):
+        with tempfile.TemporaryDirectory() as directory:
+            kit = Path(directory)
+            for name in ("moderator.py", "moderation_policy.md", "keeper_head.py"):
+                (kit / name).write_bytes((KIT / name).read_bytes())
+            steps = self.plan(kit=kit)
+            self.assertEqual([kind for _, kind, _ in steps], ["пропуск"])
+            self.assertIn("moderation_line_policy.md", steps[0][2])
+            (kit / "moderation_line_policy.md").write_bytes((KIT / "moderation_line_policy.md").read_bytes())
+            (kit / "keeper_head.py").unlink()
+            steps = self.plan(kit=kit)
+            # Обращение к модели служба берёт у головы: без её скрипта не заработает.
+            self.assertEqual([kind for _, kind, _ in steps], ["пропуск"])
+            self.assertIn("keeper_head.py", steps[0][2])
+
+    def test_key_file_is_the_owner_s_switch(self):
+        with patch.object(constellation.Path, "home", return_value=self.folder):
+            self.assertIn("служба молчит, реплики никуда не уходят", constellation.moderator_key_note())
+            key_file = self.folder / constellation.MODERATOR_ENV
+            key_file.parent.mkdir(parents=True, exist_ok=True)
+            key_file.write_text("MINIMAX_API_KEY=тайна\n", encoding="utf-8")
+            note = constellation.moderator_key_note()
+        self.assertIn("уходят модели", note)
+        self.assertNotIn("тайна", note)
+
+    def test_install_copies_the_kit_and_starts_the_service(self):
+        calls = []
+
+        def fake_systemctl(*args, check=True):
+            calls.append(args)
+            return "active"
+
+        with patch.object(constellation.Path, "home", return_value=self.folder), \
+             patch.object(constellation, "systemctl", side_effect=fake_systemctl), patch("builtins.print") as said:
+            constellation.install_moderator(self.config, KIT)
+            want = constellation.moderator_unit_text(self.config)
+        for name in constellation.MODERATOR_FILES:
+            self.assertEqual((self.lib / name).read_bytes(), (KIT / name).read_bytes(), name)
+        self.assertEqual((self.config.units / constellation.MODERATOR_UNIT).read_text(encoding="utf-8"), want)
+        self.assertEqual(calls[:3], [("daemon-reload",), ("enable", constellation.MODERATOR_UNIT),
+                                     ("restart", constellation.MODERATOR_UNIT)])
+        self.assertIn("служба молчит", said.call_args[0][0])
+        # Второй раз: ничего не изменилось — служба не перезапускается.
+        calls.clear()
+        with patch.object(constellation.Path, "home", return_value=self.folder), \
+             patch.object(constellation, "systemctl", side_effect=fake_systemctl), patch("builtins.print"):
+            constellation.install_moderator(self.config, KIT)
+        self.assertIn(("start", constellation.MODERATOR_UNIT), calls)
+        self.assertNotIn(("restart", constellation.MODERATOR_UNIT), calls)
+
+    def test_install_without_the_kit_does_nothing(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(constellation.Path, "home", return_value=self.folder), \
+             patch.object(constellation, "systemctl") as ctl, patch("builtins.print"):
+            constellation.install_moderator(self.config, Path(directory))
+            ctl.assert_not_called()
+        self.assertFalse((self.config.units / constellation.MODERATOR_UNIT).exists())
+
+    def test_usage_in_status(self):
+        folder = self.config.links / "moderation" / "home"
+        folder.mkdir(parents=True)
+        (folder / "mod_state.json").write_text('{"day": "2026-12-11", "calls": 12, "tokens": 30000}', encoding="utf-8")
+        (folder / "line_state.json").write_text('{"day": "2026-12-11", "calls": 140, "tokens": 250000}', encoding="utf-8")
+        (folder / "reports.jsonl").write_text('{"t": 1}\n{"t": 2}\n\n', encoding="utf-8")
+        (self.config.links / "moderation" / "yard").mkdir()
+        (self.config.links / "moderation" / "yard" / "mod_state.json").write_text("{не json", encoding="utf-8")
+        self.assertEqual(constellation.moderator_usage(self.config), [
+            "home             за 2026-12-11: разговоров 12, реплик 140, токенов 280000; жалоб в файле 2",
+            "yard             за —: разговоров 0, реплик 0, токенов 0; жалоб в файле 0"])
+
+
 @unittest.skipUnless(os.name == "posix", "Ссылка current проверяется на Linux")
 class PlanTests(unittest.TestCase):
     def setUp(self):
@@ -199,7 +334,8 @@ class PlanTests(unittest.TestCase):
         self.assertEqual([(world, kind) for world, kind, _ in steps], [
             ("home", "папка"), ("home", "служба"), ("home", "запуск"), ("yard", "ждёт"),
             ("обновление", "настройки"), ("обновление", "служба"), ("обновление", "скрипт"),
-            ("голова", "скрипт"), ("голова", "служба"), ("голова", "запуск")])
+            ("голова", "скрипт"), ("голова", "служба"), ("голова", "запуск"),
+            ("модератор", "скрипт"), ("модератор", "служба"), ("модератор", "запуск")])
         self.assertIn("мир будет построен заново", steps[2][2])
         self.assertIn("127.0.0.1:24672", steps[3][2])
         # Список для автообновления — в домашней папке, а не рядом с файлом настроек.
