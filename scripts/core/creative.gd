@@ -7,7 +7,10 @@ extends RefCounted
 ##   * ночи без теней, мобов нет, усталости и урона нет (WorldPack.peaceful, Player.damage);
 ##   * рыбки и навыки профиля не меняются: рыбок не дают и не берут, навыки не учат;
 ##   * свои сохранения — названные слоты «Мастерская 1…3».
-## Флаг режима — Game.creative (живёт в сохранении). Здесь — слоты, каталог и слова.
+## С этапа М5 мастерская открывается редактором карты (MapEditor): котика на карте нет,
+## блоки — из палитры (EditorPalette); прежний режим с котиком — «пройтись котиком».
+## Флаг режима — Game.creative (живёт в сохранении). Здесь — слоты, каталог, слова, игра на
+## карте (play_map) и возврат из неё в редактор (back_to_editor).
 
 ## Сколько мастерских в меню.
 const SLOTS: int = 3
@@ -38,6 +41,38 @@ static func intro(touch: bool) -> Array[String]:
 	var out: Array[String] = INTRO.duplicate()
 	out.append_array(INTRO_TOUCH if touch else INTRO_KEYS)
 	return out
+
+
+## Редактор карты (этап М5): что слышит игрок, когда мастерская открылась редактором.
+const EDITOR_INTRO: Array[String] = [
+	"Редактор карты: выбери блок слева и рисуй.",
+	"Колесо — масштаб, W A S D — камера.",
+	"«Играть» — обычная игра на этой карте.",
+]
+const EDITOR_INTRO_TOUCH: Array[String] = [
+	"Редактор карты: выбери блок и рисуй.",
+	"Два пальца — двигать и масштаб.",
+	"«Играть» — обычная игра на карте.",
+]
+## Что слышит игрок, когда на карте началась обычная игра.
+const PLAY_INTRO: Array[String] = [
+	"Обычная игра на твоей карте: рюкзак стартовый.",
+	"Esc — пауза: там кнопка «В редактор».",
+	"Сохрани игру (F5) — она останется в «Загрузить».",
+]
+const PLAY_INTRO_TOUCH: Array[String] = [
+	"Обычная игра на твоей карте.",
+	"«меню» — там «В редактор».",
+	"Сохрани игру — останется в «Загрузить».",
+]
+
+
+static func editor_intro(touch: bool) -> Array[String]:
+	return EDITOR_INTRO_TOUCH if touch else EDITOR_INTRO
+
+
+static func play_intro(touch: bool) -> Array[String]:
+	return PLAY_INTRO_TOUCH if touch else PLAY_INTRO
 
 
 ## Кнопка времени (этап М2), её положения: часы идут сами или стоят на утре, дне, ночи.
@@ -105,6 +140,8 @@ static func play_map(p: Player, scene: Node) -> String:
 		return ""
 	if not Save.save_game(Save.slot):
 		return ""
+	var from_slot: String = Save.slot
+	var from_title: String = Save.title
 	var title: String = free_map_title()
 	if title == "":
 		Save.last_error = "слишком много карт с названием «%s» — удали лишние в «Загрузить»" % MAP_TITLE
@@ -127,7 +164,64 @@ static func play_map(p: Player, scene: Node) -> String:
 	p.inv.changed.emit()
 	if not Save.save_game(Save.slot):
 		return ""
+	# Откуда пришли: из этой игры можно вернуться в редактор (back_to_editor).
+	origin_slot = from_slot
+	origin_title = from_title
+	play_slot = Save.slot
+	play_writes = Save.writes
 	return title
+
+
+# ------------------------------------------------------------------ ИГРА НА КАРТЕ И НАЗАД (этап М5)
+## Редактор карты и игра на ней — один круг: нарисовал, «Играть», увидел, что не так,
+## «Вернуться в редактор», поправил. Чтобы круг не оставлял по сохранению на каждую пробу,
+## игра на карте — проба, пока её ни разу не записали (F5, пауза, рассвет): вернулся в
+## редактор — её нет. Записанная игра остаётся в «Загрузить» как «Моя карта».
+
+## Мастерская, из которой началась игра на карте в этом запуске: слот и название ("" — нет).
+static var origin_slot: String = ""
+static var origin_title: String = ""
+## Сохранение этой игры и счёт записей (Save.writes) сразу после её начала.
+static var play_slot: String = ""
+static var play_writes: int = -1
+
+
+## Идёт игра на карте из мастерской, и мастерская на месте: можно вернуться в редактор.
+static func can_return() -> bool:
+	return origin_slot != "" and not Game.creative and not Net.is_online() and Save.slot == play_slot \
+			and Save.exists(origin_slot)
+
+
+## Эту игру ещё ни разу не записали: вернёшься в редактор — и её не останется.
+static func is_trial() -> bool:
+	return can_return() and Save.writes == play_writes
+
+
+## «Вернуться в редактор»: записанная игра сохраняется и остаётся в «Загрузить», проба
+## стирается; на экране снова мастерская — такой, какой была перед «Играть». false — не
+## вышло (почему — Save.last_error), игра идёт дальше.
+static func back_to_editor() -> bool:
+	if not can_return():
+		Save.last_error = "эта игра началась не из мастерской"
+		return false
+	var trial: bool = is_trial()
+	var game_slot: String = play_slot
+	if not trial and Save.save_blocker() == "" and not Save.save_game(game_slot):
+		return false
+	var title0: String = Save.title
+	Save.slot = origin_slot
+	if not Save.load_game(origin_slot):
+		Save.slot = game_slot
+		Save.title = title0
+		return false
+	Save.title = origin_title
+	if trial:
+		Save.delete_world(game_slot)
+	origin_slot = ""
+	origin_title = ""
+	play_slot = ""
+	play_writes = -1
+	return true
 
 
 ## Название мастерской k (1…SLOTS) — оно же название сохранения.

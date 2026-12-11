@@ -231,6 +231,66 @@ static func clean(v) -> Dictionary:
 			"cells": cells, "beams": beams, "steps": steps, "by": String(d.get("by", "")).left(24)}
 
 
+static var _own_title_re: RegEx = null
+
+
+## Название, которое тетрадь даёт сама: «Моя схема 3», «Схема друга 2», «Схема на 7 блоков».
+static func own_title(t: String) -> bool:
+	if _own_title_re == null:
+		_own_title_re = RegEx.new()
+		_own_title_re.compile("^(Моя схема|Схема друга|Схема на \\d{1,2} блок(а|ов)?)( \\d{1,3})?$")
+	return _own_title_re.search(t) != null
+
+
+## Слова схемы — одной из встроенных страниц: их писали мы, а не игрок.
+static func _base_words(c: Dictionary) -> bool:
+	for p in PAGES:
+		if String(p["title"]) == String(c["title"]) and String(p["line"]) == String(c["line"]) \
+				and Array(p["steps"]) == Array(c["steps"]):
+			return true
+	return false
+
+
+## Схема из чужих рук — код друга, тетрадь мира — в виде, который можно показать ребёнку.
+## Название, строка «что делает» и шаги — такой же свой текст игрока, как в чате, только
+## живёт он в тетради мира неделями и виден всем, кто туда зайдёт. Поэтому:
+##  * подписи клеток — только те, что ставит сама игра (GhostPlan.label_ok);
+##  * слова проходят фильтр чата (ChatFilter): грубое и личное заменяется на «мяу» и «мур»;
+##  * free = false — своего текста здесь нет (режим игры или настройка «Чат по сети» —
+##    «только готовые фразы» либо «выключен»): остаются слова, которые пишет сама тетрадь,
+##    — встроенные страницы и «Моя схема 3»; прочее название заменяется на «Схема на 7
+##    блоков», строка и шаги — на те, что тетрадь пишет в запомненную схему.
+## Повторный вызов ничего не меняет. {} — схема битая.
+static func tame(v, free: bool = true) -> Dictionary:
+	var c: Dictionary = clean(v)
+	if c.is_empty():
+		return {}
+	for cell in c["cells"]:
+		if not GhostPlan.label_ok(String(cell[3])):
+			cell[3] = ""
+	c["by"] = String(ChatFilter.clean(String(c["by"]), 24)["text"])
+	if _base_words(c):
+		return c
+	var n: int = (c["cells"] as Array).size()
+	if not free:
+		if not own_title(String(c["title"])):
+			c["title"] = "Схема на %s" % GhostPlan.blocks(n)
+		c["line"] = GhostPlan.auto_line(String(c["by"]), n)
+		c["steps"] = Array(GhostPlan.AUTO_STEPS)
+		return c
+	c["title"] = String(ChatFilter.clean(String(c["title"]), 40)["text"])
+	if String(c["title"]) == "":
+		c["title"] = "Схема"
+	c["line"] = String(ChatFilter.clean(String(c["line"]), 120)["text"])
+	var steps: Array = []
+	for st in c["steps"]:
+		var shown: String = String(ChatFilter.clean(String(st), 120)["text"])
+		if shown != "":
+			steps.append(shown)
+	c["steps"] = steps
+	return c
+
+
 ## Наименьший размер окна для места room (px холста): по нему UI подбирает коэффициент.
 static func min_size(room: Vector2, touch: bool) -> Vector2:
 	if room.y > room.x * 1.1:
@@ -449,6 +509,13 @@ func press(id: String) -> void:
 			if p == null or not is_instance_valid(p):
 				return
 			var s: Dictionary = cur["s"]
+			# Редактор карты (ADR-011, этап М5): котика нет — схема идёт к курсору, клик ставит
+			# её целиком в это место, и можно ставить ещё.
+			if Game.editing and MapEditor.instance != null and is_instance_valid(MapEditor.instance):
+				close()
+				MapEditor.instance.arm_stamp(s)
+				last_note = "Схема «%s» — у курсора: клик ставит её целиком." % String(s["title"])
+				return
 			var ghost: GhostPlan = GhostPlan.start(s, GhostPlan.anchor_for(p, s))
 			close()
 			if Game.creative:
@@ -510,9 +577,14 @@ func capture() -> void:
 	if p == null or not is_instance_valid(p):
 		return
 	var nick: String = String(p.nick) if String(p.nick) != "" else "котик"
-	var s: Dictionary = GhostPlan.capture(World.world_to_cell(p.global_position), nick)
+	# В редакторе карты котика нет: «рядом» — вокруг клетки, где был курсор.
+	var editing: bool = Game.editing and MapEditor.instance != null and is_instance_valid(MapEditor.instance) \
+			and MapEditor.instance.focus != MapEditor.NO_CELL
+	var center: Vector2i = MapEditor.instance.focus if editing else World.world_to_cell(p.global_position)
+	var s: Dictionary = GhostPlan.capture(center, nick)
 	if s.is_empty():
-		_say("Рядом нет блоков логики. Построй схему и встань рядом с ней.")
+		_say("У курсора нет блоков логики. Наведи на низ своей схемы и открой тетрадь." if editing
+				else "Рядом нет блоков логики. Построй схему и встань рядом с ней.")
 		return
 	var mine: Array = Profile.read_schemes()
 	s["title"] = "Моя схема %d" % (mine.size() + 1)

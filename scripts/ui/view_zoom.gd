@@ -112,7 +112,8 @@ func scroll_slots(steps: float) -> void:
 
 ## Зум сейчас можно менять: идёт забег, нет панели и паузы.
 func allowed() -> bool:
-	return camera != null and Game.state == Game.State.PLAYING and not UI.blocking()
+	# В редакторе карты камера своя (MapEditor): колесо и клавиши зума — её.
+	return camera != null and Game.state == Game.State.PLAYING and not UI.blocking() and not Game.editing
 
 
 func _unhandled_input(event: InputEvent) -> void:
