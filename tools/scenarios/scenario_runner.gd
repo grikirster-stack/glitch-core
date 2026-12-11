@@ -1411,6 +1411,11 @@ func _reset_world() -> void:
 	p.hp = Player.MAX_HP
 	p.vel = Vector2.ZERO
 	p.dead = false
+	# «Герой сервера» прошлого сценария: пока он был им, котик прятался каждый кадр
+	# (Player._ghost_tick) и сам обратно не показывается. «Голова соседа» оставляла его
+	# невидимым — и редактор карты через два сценария находил мастерскую без котика.
+	p.server_ghost = false
+	p.visible = true
 	p.on_ground = false
 	p.noise = 0.0
 	p.invuln = 0.0
