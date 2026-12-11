@@ -85,6 +85,12 @@ func run_host() -> void:
 		return
 	Game.notification.connect(_on_note)
 	var host_nick: String = String(Net.session.get("nick", ""))
+	# Окно разговора для модератора (ChatWatch, ADR-014): у выделенного сервера в созвездии оно
+	# есть само; здесь — в своей папке, чтобы увидеть, что чат хоста кладёт в него реплики.
+	ChatWatch.test_dir = "user://mp_chat_watch_%d/" % OS.get_process_id()
+	ChatWatch.test_id = "mp"
+	var watch: ChatWatch = ChatWatch.boot(PackedStringArray(), NetChat.server_mode())
+	scene.add_child(watch)
 	await barrier("in")
 
 	# --- Готовая фраза.
@@ -101,6 +107,12 @@ func run_host() -> void:
 			await wait_until(func() -> bool: return _said(NICKS[0], RUDE_SHOWN) == 1, WAIT), str(c.history))
 	ok("хост: замечание про безопасность — только Ане", _noted(ChatRules.NOTE_PERSONAL) == 0
 			and int(c.stats["filtered"]) == 1, str(c.stats))
+	var window: String = FileAccess.get_file_as_string(ChatWatch.dir() + "window.json") if watch.flush() else ""
+	ok("хост: в окне разговора для модератора — фраза и текст Ани после фильтра, под одной меткой и без ника",
+			watch.lines.size() == 2 and String(watch.lines[0]["kind"]) == "phrase" and String(watch.lines[0]["text"]) == "Иди сюда!"
+			and String(watch.lines[1]["kind"]) == "text" and String(watch.lines[1]["text"]) == RUDE_SHOWN
+			and String(watch.lines[0]["who"]) == String(watch.lines[1]["who"]) and window.contains(RUDE_SHOWN)
+			and not window.contains(NICKS[0]) and not window.contains("89161234567"), str(watch.lines))
 	await barrier("text_done")
 
 	# --- Частота.
@@ -169,6 +181,15 @@ func run_host() -> void:
 			and int(c.stats["refused"]) <= refused0 + 1, str(c.stats))
 	await barrier("done")
 	Game.notification.disconnect(_on_note)
+	# Окно разговора — времянка сценария: убрать узел и его папку.
+	var root_dir: String = ProjectSettings.globalize_path(ChatWatch.test_dir)
+	watch.free()
+	for leaf in ["window.json", "window.json.tmp", "verdict.json", "log.jsonl"]:
+		DirAccess.remove_absolute(root_dir + "moderation/mp/" + leaf)
+	for folder in ["moderation/mp", "moderation", ""]:
+		DirAccess.remove_absolute(root_dir + folder)
+	ChatWatch.test_dir = ""
+	ChatWatch.test_id = ""
 	finish()
 
 
