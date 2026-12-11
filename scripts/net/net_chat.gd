@@ -94,6 +94,9 @@ func _begin() -> void:
 	Net.on(NetCodec.Msg.CHAT, _on_chat)
 	for h in Game.players:
 		_add_bubble(h)
+	# Тетрадь мира загружена до сессии, когда режим чата ещё не был известен: её слова —
+	# тоже свой текст игроков, и в игре без своего текста они заменяются (Game.set_world_schemes).
+	Game.set_world_schemes(Game.world_schemes)
 
 
 func _end(_reason: String = "") -> void:
@@ -114,6 +117,20 @@ static func mode() -> int:
 	if instance == null or not instance._active:
 		return ChatRules.Mode.OFF
 	return ChatRules.effective(server_mode(), instance.own_setting)
+
+
+## Можно ли здесь показывать свой текст других игроков — в чате и в подписях схем тетради
+## мира (SchemeBook.tame). В одиночной игре чужого текста нет. Хост решает режимом игры:
+## то, что он раздаёт, уже должно быть без своего текста. Клиент — режимом игры и своей
+## настройкой «Чат по сети» (она читается из профиля: узел чата к приходу снимка мира ещё
+## может спать).
+static func free_text() -> bool:
+	if not Net.is_online():
+		return true
+	if Net.is_host():
+		return server_mode() == ChatRules.Mode.TEXT
+	var own: int = instance.own_setting if instance != null and instance._active else Profile.read_chat()
+	return ChatRules.effective(server_mode(), own) == ChatRules.Mode.TEXT
 
 
 ## Почему чат сейчас не открыть ("" — открыть можно).
