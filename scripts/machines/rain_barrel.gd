@@ -50,6 +50,18 @@ func _open_sky() -> bool:
 	return true
 
 
+## Игрока не было sec секунд (Away): под открытым небом бочка набирала воду всё это время.
+## Возвращает, сколько целых вёдер прибавилось.
+func rest(sec: float) -> int:
+	sky = _open_sky()
+	if not sky or sec <= 0.0:
+		return 0
+	var was: int = buckets()
+	water = minf(float(Balance.BARREL_CAP), water + rate(World.biome) * sec / Balance.DAY_LENGTH)
+	queue_redraw()
+	return buckets() - was
+
+
 func _process(delta: float) -> void:
 	super(delta)
 	if not Net.is_authority():

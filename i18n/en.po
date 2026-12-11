@@ -551,6 +551,70 @@ msgstr "Visor"
 msgid "Эмаль"
 msgstr "Enamel"
 
+#: scripts/core/away.gd
+msgid "В озёрах прибавилось рыбы: %d."
+msgstr "More fish in the lakes: %d."
+
+#: scripts/core/away.gd
+msgid "В шахтах подрастает руда — загляни."
+msgstr "Ore is growing back in the mines — take a look."
+
+#: scripts/core/away.gd
+msgid "Всё на месте и ждёт тебя."
+msgstr "Everything is in place and waiting for you."
+
+#: scripts/core/away.gd
+msgid "Выросло растений: %d."
+msgstr "Plants grown: %d."
+
+#: scripts/core/away.gd
+msgid "Дождь налил в бочки вёдер: %d."
+msgstr "Rain filled the barrels, buckets: %d."
+
+#: scripts/core/away.gd
+msgid "Пока тебя не было, в шахтах подросло: %s."
+msgstr "While you were away, the mines grew back: %s."
+
+#: scripts/core/away.gd
+msgid "Пока тебя нет, мир не замрёт: %s."
+msgstr "While you are away the world keeps growing: %s."
+
+#: scripts/core/away.gd
+msgid "Пока ты летал, этот край отдохнул. Смен прошло: %d."
+msgstr "While you were flying, this land rested. Shifts passed: %d."
+
+#: scripts/core/away.gd
+msgid "С возвращением! Пока тебя не было, мир отдохнул. Смен прошло: %d."
+msgstr "Welcome back! While you were away, the world rested. Shifts passed: %d."
+
+#: scripts/core/away.gd
+msgid "Созрело: %s."
+msgstr "Ripened: %s."
+
+#: scripts/core/away.gd
+msgid "вернётся руда в шахтах"
+msgstr "ore will return to the mines"
+
+#: scripts/core/away.gd
+msgid "и ещё"
+msgstr "and more"
+
+#: scripts/core/away.gd
+msgid "наберётся вода в бочках"
+msgstr "barrels will fill with water"
+
+#: scripts/core/away.gd
+msgid "подрастут саженцы (%d)"
+msgstr "saplings will grow (%d)"
+
+#: scripts/core/away.gd
+msgid "прибавится рыбы в озёрах"
+msgstr "lakes will have more fish"
+
+#: scripts/core/away.gd
+msgid "созреют плоды"
+msgstr "fruit will ripen"
+
 #: scripts/core/chat_rules.gd
 msgid "Выспрашивает про меня"
 msgstr "Asks things about me"
@@ -1944,6 +2008,10 @@ msgid "Забег сохранён."
 msgstr "Game saved."
 
 #: scripts/ui/pause_menu.gd
+msgid "Играть"
+msgstr "Play"
+
+#: scripts/ui/pause_menu.gd
 msgid "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
 msgstr "Your kitty hops onto a one-block step by itself — or only when you press “jump”"
 
@@ -1966,6 +2034,14 @@ msgstr "Name the world — for example, “My castle”."
 #: scripts/ui/pause_menu.gd
 msgid "Пробу карты не записывали — её не осталось."
 msgstr "The map test was not saved — nothing is left of it."
+
+#: scripts/ui/pause_menu.gd
+msgid "С ВОЗВРАЩЕНИЕМ!"
+msgstr "WELCOME BACK!"
+
+#: scripts/ui/pause_menu.gd
+msgid "С возвращением!"
+msgstr "Welcome back!"
 
 #: scripts/ui/pause_menu.gd
 msgid "СОХРАНИТЬ КАК"

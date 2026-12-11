@@ -260,6 +260,12 @@ func _process(delta: float) -> void:
 		_waters_t = 0.0
 		Farm.publish()
 	World.tick_dawn_regrow()
+	# Пока игрока не было, руда отрастала (Away): очередь отработала — говорим, сколько.
+	var rested: Dictionary = World.take_rest_regrow()
+	if not rested.is_empty():
+		var ore_note: String = Away.ore_line(rested)
+		if ore_note != "":
+			notify(ore_note, Away.COLOR, IDs.I.COAL)
 	_tick_objective(delta)
 
 
@@ -1716,8 +1722,7 @@ func plant_seed(_p, seed_id: int, cell: Vector2i) -> String:
 	if not Net.is_authority():
 		return ""
 	World.add_planted(kind, cell.x, cell.y + 1, game_time)
-	_ensure_flora()
-	flora[flora.size() - 1] = 0
+	_flora_added()
 	_flora_dirty = true
 	_flora_send_t = 0.0
 	if Net.is_host():
@@ -1729,10 +1734,22 @@ func plant_seed(_p, seed_id: int, cell: Vector2i) -> String:
 ## Мир сам посадил росток (рассвет, World.regrow_trees): плоды — пусто, клиентам —
 ## новый список растений.
 func note_planted() -> void:
-	_ensure_flora()
-	flora[flora.size() - 1] = 0
+	_flora_added()
 	_flora_dirty = true
 	_flora_send_t = 0.0
+
+
+## В мире прибавилось растение (посадили семечко, вырос росток): его плоды — пусто, у
+## остальных — как были. Раньше список плодов здесь строился заново, как для нового мира: каждое
+## посаженное семечко и каждый росток рассвета разом возвращали плоды всем растениям.
+func _flora_added() -> void:
+	if flora.size() == World.plants.size() - 1 and _flora_t.size() == flora.size():
+		flora.append(0)
+		_flora_t.append(0.0)
+		return
+	_ensure_flora()
+	if not flora.is_empty():
+		flora[flora.size() - 1] = 0
 
 
 ## Вид растения i (Plant.KINDS) — через узел: без типа Plant (цикл автозагрузок).
