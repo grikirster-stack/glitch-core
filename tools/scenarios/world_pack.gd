@@ -56,6 +56,8 @@ func run() -> void:
 			and int(Village.quest(0, 0)["item"]) == WorldPack.item_id("custom:stardust"))
 	ok("главы журнала по файлу", Lore.chapter_title(0) == "Колыбельная Луны" and Lore.chapter(1).contains("прыгучее"))
 	ok("погода — споры", WorldPack.weather() == "spores")
+	ok("строка смены называет мир по файлу, а не край", UI.hud.day_label().begins_with("Звёздный сад · Смена "),
+			UI.hud.day_label())
 	ok("мобы по файлу: ниндзя и червя нет", not WorldPack.mob_on("ninja") and not WorldPack.mob_on("worm")
 			and WorldPack.mob_on("giant"))
 	# Правила: гравитация и падение.
@@ -71,6 +73,7 @@ func run() -> void:
 	WorldPack.clear()
 	_make()
 	ok("снят: обычный мир", not WorldPack.active() and hash(World.tiles) == plain_hash and Village.npc_name(0) == plain_name)
+	ok("снят: строка смены — без названия мира", UI.hud.day_label().begins_with("Смена "), UI.hud.day_label())
 	ok("снят: свой блок скрыт", DB.item_legacy(WorldPack.item_id("custom:kafel_pink")) or WorldPack.item_id("custom:kafel_pink") < 0)
 	ok("загрузка вернула свой мир", Save.load_game("world_pack_test") and WorldPack.active()
 			and WorldPack.title() == "Звёздный сад" and hash(World.tiles) == h1, WorldPack.title())

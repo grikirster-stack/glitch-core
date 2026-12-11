@@ -11,10 +11,14 @@
 
 Мир без внешнего адреса (public = "") не запускается: из интернета в него не войти и не
 прилететь. Работающие миры перезапускаются с сохранением (файл остановки) и только пустыми.
+
+Вместе с мирами ставится служба головы соседей (keeper_head.py, ADR-009, этап К3г): она
+придумывает соседям новые постройки. Миры при её установке не перезапускаются.
 Подробно — docs/constellation.md.
 """
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -34,6 +38,11 @@ READY = r"^СЕРВЕР: «.*» ждёт игроков на порту ([0-9]+)
 PLAYERS = r"^СЕРВЕР: (вошёл|вышел) .* \(пир [0-9]+\), игроков ([0-9]+)$"
 UPDATER_UNIT = "glitch-autoupdate.service"
 UPDATER_TIMER = "glitch-autoupdate.timer"
+# Голова соседей: одна служба на все миры сервера. Ключ MiniMax и её настройки — в закрытом
+# файле KEEPER_ENV (его кладёт владелец; в репозитории и в журналах ключа нет).
+HEAD_UNIT = "glitch-keeper.service"
+HEAD_SCRIPT = "keeper_head.py"
+KEEPER_ENV = ".config/glitch-core/keeper.env"
 DEFAULT_CONFIG = "~/.config/glitch-core/constellation.toml"
 
 
@@ -220,6 +229,32 @@ def updater_toml_path():
     return Path.home() / ".config/glitch-core/autoupdate.toml"
 
 
+def head_script_path():
+    """Где на сервере лежит скрипт головы: рядом со скриптом автообновления."""
+    return Path.home() / ".local/lib/glitch-core" / HEAD_SCRIPT
+
+
+def head_unit_text(config):
+    """Файл службы головы соседей. Ключ — из закрытого файла; нет файла — служба работает без модели."""
+    return f"""[Unit]
+Description=Мур-Глитч — голова соседей: придумывает им новые постройки
+
+[Service]
+Environment=LANG=C.UTF-8
+Environment=PYTHONUNBUFFERED=1
+# Ключ MiniMax (MINIMAX_API_KEY) и настройки головы (KEEPER_MODEL, KEEPER_PER_DAY, KEEPER_PER_HOUR).
+# Файла или ключа нет — служба собирает постройки жребием, без модели.
+EnvironmentFile=-%h/{KEEPER_ENV}
+ExecStart=/usr/bin/python3 -B {home_spec(head_script_path())} --links {home_spec(config.links)}
+Restart=always
+RestartSec=10
+MemoryMax=200M
+
+[Install]
+WantedBy=default.target
+"""
+
+
 # ------------------------------------------------------------------ сервер как он есть
 
 def systemctl(*args, check=True):
@@ -323,6 +358,30 @@ def plan(config, kit):
     script = Path.home() / ".local/lib/glitch-core/autoupdate.py"
     if not script.is_file() or script.read_bytes() != (kit / "autoupdate.py").read_bytes():
         steps.append(("обновление", "скрипт", f"поставить {script}"))
+    steps += head_plan(config, kit)
+    return steps
+
+
+def head_plan(config, kit):
+    """Шаги для службы головы соседей: скрипт, файл службы, запуск. Миры она не трогает."""
+    source = kit / HEAD_SCRIPT
+    if not source.is_file():
+        return [("голова", "пропуск", f"в наборе нет {HEAD_SCRIPT}: служба головы не ставится — скачайте его "
+                                      "рядом с constellation.py")]
+    steps = []
+    script = head_script_path()
+    fresh_script = not script.is_file() or script.read_bytes() != source.read_bytes()
+    if fresh_script:
+        steps.append(("голова", "скрипт", f"поставить {script}"))
+    unit_path = config.units / HEAD_UNIT
+    fresh_unit = not unit_path.is_file() or unit_path.read_text(encoding="utf-8") != head_unit_text(config)
+    if fresh_unit:
+        steps.append(("голова", "служба", f"служба {HEAD_UNIT}: придумывает соседям постройки; ключ MiniMax — "
+                                          f"в {Path.home() / KEEPER_ENV}"))
+    if not unit_status(HEAD_UNIT)["active"]:
+        steps.append(("голова", "запуск", f"запустить {HEAD_UNIT}"))
+    elif fresh_script or fresh_unit:
+        steps.append(("голова", "перезапуск", f"перезапустить {HEAD_UNIT} (миры не трогаются)"))
     return steps
 
 
@@ -402,7 +461,7 @@ def apply(config, kit, force=False):
         print("Повторите позже или запустите с --force (игроков попросят выйти, мир сохранится).")
         return 2
     backup = backup_dir(config)
-    for name in [world.unit for world in config.worlds] + [UPDATER_UNIT, UPDATER_TIMER]:
+    for name in [world.unit for world in config.worlds] + [UPDATER_UNIT, UPDATER_TIMER, HEAD_UNIT]:
         if (config.units / name).is_file():
             shutil.copy2(config.units / name, backup / name)
     print(f"Прежние файлы служб — в {backup}")
@@ -463,11 +522,36 @@ def apply(config, kit, force=False):
         if (kit / UPDATER_TIMER).is_file():
             (config.units / UPDATER_TIMER).write_text((kit / UPDATER_TIMER).read_text(encoding="utf-8"), encoding="utf-8")
         systemctl("daemon-reload")
+        install_head(config, kit)
     finally:
         systemctl("enable", "--now", UPDATER_TIMER, check=False)
     print("Готово. Проверка автообновления: systemctl --user start glitch-autoupdate.service; "
           "journalctl --user -u glitch-autoupdate.service -n 20")
     return 0
+
+
+def install_head(config, kit):
+    """Поставить и запустить службу головы соседей. Миры при этом не перезапускаются."""
+    source = kit / HEAD_SCRIPT
+    if not source.is_file():
+        print(f"голова: в наборе нет {HEAD_SCRIPT} — служба головы не ставится")
+        return
+    script = head_script_path()
+    script.parent.mkdir(parents=True, exist_ok=True)
+    changed = not script.is_file() or script.read_bytes() != source.read_bytes()
+    shutil.copy2(source, script)
+    script.chmod(0o755)
+    unit_path = config.units / HEAD_UNIT
+    want = head_unit_text(config)
+    if not unit_path.is_file() or unit_path.read_text(encoding="utf-8") != want:
+        unit_path.write_text(want, encoding="utf-8")
+        changed = True
+    systemctl("daemon-reload")
+    systemctl("enable", HEAD_UNIT, check=False)
+    systemctl("restart" if changed else "start", HEAD_UNIT, check=False)
+    key_file = Path.home() / KEEPER_ENV
+    print(f"голова: служба {HEAD_UNIT} {systemctl('is-active', HEAD_UNIT, check=False)}"
+          + ("" if key_file.is_file() else f"; файла {key_file} нет — постройки жребием, без модели"))
 
 
 def show_status(config):
@@ -482,7 +566,26 @@ def show_status(config):
               f"игроков {'?' if count is None else count}  {age}  адрес {world.public or 'нет — мир не запускается'}")
     timer = systemctl("is-active", UPDATER_TIMER, check=False)
     print(f"автообновление: таймер {timer}")
+    key_file = Path.home() / KEEPER_ENV
+    print(f"голова соседей: служба {systemctl('is-active', HEAD_UNIT, check=False)}; "
+          + ("файл ключа на месте" if key_file.is_file() else f"файла {key_file} нет — постройки жребием"))
+    for line in head_usage(config):
+        print(f"    {line}")
     return 0
+
+
+def head_usage(config):
+    """По мирам: на сколько просьб ответила голова и сколько раз сегодня звала модель."""
+    lines = []
+    for world in config.worlds:
+        state_path = config.links / "keepers" / world.id / "head_state.json"
+        try:
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        lines.append(f"{world.id:<16} ответов {int(state.get('answered', 0))}, за {state.get('day', '—')}: "
+                     f"обращений к модели {int(state.get('calls', 0))}, токенов {int(state.get('tokens', 0))}")
+    return lines
 
 
 def set_public(config, world_id, address):

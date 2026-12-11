@@ -12,7 +12,8 @@ extends ScenarioBase
 ##  * «Салютная пушка»: герой встал на плитку — котик съездил и запустил салют; пока котик
 ##    в пути, второй раз его не пустить (плитка под ним — замок);
 ##  * перекрутили пульт, переписали ленту, сменили цвет огонька, увели котика, поставили
-##    стену у него на пути, сняли машину — сосед всё возвращает; нет детали — ждёт подвоза;
+##    стену у него на пути, сняли машину — сосед всё возвращает; нет детали — ждёт, пока её
+##    принесут (бесплатного подвоза нет);
 ##  * библиотека: прошла смена — он говорит, что придумал новое, и собирает «Шарманку» по
 ##    блоку и по машине из сундука; она играет; ещё смена — «Эстафета»; больше — ничего;
 ##  * сохранение помнит библиотеку, уголь и машины;
@@ -215,7 +216,8 @@ func _placed() -> void:
 			and bp.has(_at(0, 0)) and bp[_at(0, 3)] is Dictionary and bp.has(_at(1, 7))
 			and not bp.has(_at(2, 0)) and not bp.has(_at(3, 0)) and _post.lib_n == 0)
 	ok("сосед зовётся по файлу; в сундуке — уголь и детали", _post.keeper_name() == "Винтик"
-			and _chest_count(IDs.I.COAL) == 12 and _chest_count(IDs.I.PIANO) == 8 and _chest_count(IDs.I.CLOCKWORK) == 2)
+			and _chest_count(IDs.I.COAL) == 12 and _chest_count(IDs.I.PIANO) == 8 and _chest_count(IDs.I.CLOCKWORK) == 4
+			and _chest_count(IDs.I.IRON_BLOCK) == 120)
 	var stats: Dictionary = PackReport.keeper_stats()
 	ok("отчёт о мире (--pack-check): машин 14, библиотека из двух построек, в запасе есть всё",
 			int(stats.get("machines", 0)) == 14 and (stats.get("library", []) as Array).size() == 2
@@ -375,7 +377,8 @@ func _tamper() -> void:
 	ok("поставили стену на пути часового: котик отказался («не могу: стена») — сосед убрал блок в сундук и вернул котика; тот снова ходит",
 			stuck and cleared and walks and _post.tidied == tidied0 + 1 and _chest_count(IDs.I.STONE) >= 1,
 			"упёрся %s, убрано %d, камня в сундуке %d" % [str(stuck), _post.tidied - tidied0, _chest_count(IDs.I.STONE)])
-	# Сняли машину: лампа одна в запасе — ставит её; сняли ещё раз — запаса нет, ждёт подвоза.
+	# Сняли машину: лампа одна в запасе — ставит её; сняли ещё раз — запаса нет, а лампу не
+	# накопать: ждёт, пока её принесут.
 	await wait_until(func() -> bool: return _home(sentry), 12.0)
 	var lamp_cell: Vector2i = _at(0, 8)
 	var lamps0: int = _chest_count(IDs.I.SIGNAL_LAMP)
@@ -387,9 +390,12 @@ func _tamper() -> void:
 	remove_machine(lamp_cell)
 	var waits: bool = await wait_until(func() -> bool: return _post.state == KeeperPost.St.WAIT, 8.0)
 	var wait_said: String = _post.say_text
+	await wait(6.0)
+	var no_lamp: bool = World.machines.get(lamp_cell) == null and _chest_count(IDs.I.SIGNAL_LAMP) == 0
+	_post.chest().receive_item(IDs.I.SIGNAL_LAMP, 1)
 	var supplied: bool = await wait_until(func() -> bool: return World.machines.get(lamp_cell) is SignalLamp and _calm(), WAIT)
-	ok("сняли ещё раз, а в сундуке лампы нет: ждёт и говорит об этом; подвоз привёз — поставил", waits
-			and KeeperRules.phrases(WorldPack.keeper(), "wait").has(wait_said) and supplied, "говорит «%s»" % wait_said)
+	ok("сняли ещё раз, а в сундуке лампы нет: ждёт и говорит об этом — из воздуха лампа не берётся; игрок положил лампу в сундук — поставил",
+			waits and KeeperRules.phrases(WorldPack.keeper(), "wait").has(wait_said) and no_lamp and supplied, "говорит «%s»" % wait_said)
 	# Пол под машинами — тоже его: выкопали — вернул.
 	var floor_cell: Vector2i = _at(0, 4) + Vector2i(0, 1)
 	World.set_tile(floor_cell.x, floor_cell.y, IDs.T.AIR)
@@ -414,6 +420,9 @@ func _wait_built(timeout: float) -> bool:
 func _library() -> void:
 	Game.time_of_day = NOON
 	_step_aside()
+	# Уголь огонькам больше не подвозят даром: дальше смен много, а запас у Винтика конечный —
+	# уголь в его сундук кладёт игрок.
+	_post.chest().receive_item(IDs.I.COAL, 60)
 	await wait_until(_calm, WAIT)
 	await wait(1.5)
 	ok("первая смена: всё в порядке, за новое он пока не берётся", _post.lib_n == 0 and _post.lib_day == Game.day_number

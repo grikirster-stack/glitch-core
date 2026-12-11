@@ -15,6 +15,9 @@ var hotbar_size: int = 10
 ## забрать. По умолчанию открыто всё (тесты, сценарии); в игре — Player.apply_skills.
 var open: int = 36
 var selected: int = 0
+## Редактор карты (ADR-011, этап М5): вещь, которую котик «держит» за редактор, — вместо
+## выбранной ячейки. null — как обычно. Ячейки рюкзака от этого не меняются.
+var hand: ItemStack = null
 ## Что уже попадало в рюкзак за этот забег (id → true). Пишет Save, не профиль.
 var seen_items: Dictionary = {}
 
@@ -184,7 +187,7 @@ func get_slot(index: int) -> ItemStack:
 	return slots[index]
 
 func selected_stack() -> ItemStack:
-	return get_slot(selected)
+	return hand if hand != null else get_slot(selected)
 
 func is_full() -> bool:
 	for i in mini(open, size):

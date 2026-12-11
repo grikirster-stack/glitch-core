@@ -228,7 +228,8 @@ func _on_peer_left(id: int, info: Dictionary) -> void:
 	if not heroes.has(id):
 		return
 	_remove(id)
-	Game.notify("%s уходит из Мурграда." % String(info.get("nick", "Игрок")), Color(0.8, 0.8, 0.85))
+	# «Из игры», а не «из Мурграда»: Мурград — деревня котиков, а миров у нас несколько.
+	Game.notify("%s выходит из игры." % String(info.get("nick", "Игрок")), Color(0.8, 0.8, 0.85))
 
 
 func _remove(id: int) -> void:

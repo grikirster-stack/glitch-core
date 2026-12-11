@@ -58,6 +58,10 @@ static var _unclaimed: String = ""
 ## Название мира, который keep_previous только что увёл из-под новой игры ("" — не
 ## уводил). Читает и гасит UI: игроку говорят, где теперь его прежний мир.
 static var kept_title: String = ""
+## Сколько раз игра записана за этот запуск (любой слот). По счёту видно, сохраняли ли
+## игру с какого-то момента: проба карты из мастерской, которую ни разу не записали,
+## уходит без следа (Creative.back_to_editor).
+static var writes: int = 0
 ## Замеры последней операции (для PR, тестов и HUD).
 static var last_save_ms: float = 0.0
 static var last_load_ms: float = 0.0
@@ -724,6 +728,7 @@ static func write_game(s: String = slot) -> PackedByteArray:
 	last_size = bytes.size()
 	last_save_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	last_error = ""
+	writes += 1
 	return bytes
 
 
