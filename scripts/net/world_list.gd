@@ -13,8 +13,9 @@ extends RefCounted
 ## открытка рисуется по биому. Жив ли мир, сколько в нём игроков и та ли у него версия, меню
 ## узнаёт пробой (ServerProbe).
 ##
-## Новый мир — новая запись в WORLDS (и строка в docs/server.md). Класс к автозагрузкам не
-## обращается: его грузят инструменты в режиме --script.
+## Новый мир — новая запись в WORLDS (и строка в docs/server.md). Сборка для магазина берёт
+## миры из файла канала (раздел «Файл канала» ниже), WORLDS ей — запасной список. Класс к
+## автозагрузкам не обращается: его грузят инструменты в режиме --script.
 
 const NetScript = preload("res://scripts/autoload/net.gd")
 
@@ -151,28 +152,176 @@ static func builtin() -> Dictionary:
 	return clean(WORLDS)
 
 
-## Список, который показывает меню: свой (--worlds=) или список игры.
+## Список, который показывает меню: свой (--worlds=), из файла канала или список игры — и
+## соседи, которых назвали эти миры.
 static func current() -> Dictionary:
 	if override_text != "":
 		return parse(override_text)
 	_load_learned()
-	return clean(WORLDS + learned)
+	return clean(roots() + learned)
+
+
+# ------------------------------------------------------------------ ФАЙЛ КАНАЛА
+## Сборка для магазина берёт миры из файла канала (docs/adr/0015-release-channels.md, этап
+## В4): сменился туннель — меню узнаёт новый адрес без новой сборки, а её магазин проверяет
+## днями. Список WORLDS остаётся запасным: файла нет, он не читается или миров в нём нет.
+##
+## Запись в файле — как в WORLDS. У мира, знакомого сборке, хватает id и addr: название,
+## подпись, край и открытка берутся из WORLDS; у нового мира нужно ещё title. Что есть в
+## файле, то и в меню: мира, которого файл не называет, в списке нет. Сборка с GitHub файл
+## не читает — её список обновляет новый релиз.
+
+## Миры из файла канала в виде WORLDS (с названием и открыткой из сборки); пусто — их нет.
+static var channel: Array = []
+## Те же записи, как они пришли в файле (только поля CHANNEL_KEYS): их помнит устройство —
+## после обновления игры к ним приложатся названия и открытки новой сборки.
+static var channel_raw: Array = []
+static var _channel_ready: bool = false
+## Где устройство помнит миры из файла канала: карточки с последними адресами видны при
+## запуске сразу, до ответа сети.
+const CHANNEL_FILE: String = "user://worlds_channel.json"
+const CHANNEL_KEYS: PackedStringArray = ["id", "addr", "title", "about", "biome", "art"]
+
+
+## Миры, с которых начинается список меню: из файла канала, а нет его — записанные в игре.
+## Им меню верит, когда они называют соседей (learn).
+static func roots() -> Array:
+	return channel if not channel.is_empty() else WORLDS
+
+
+## Запись мира из сборки по id ({} — сборка такого мира не знает).
+static func builtin_world(world_id: String) -> Dictionary:
+	for w in WORLDS:
+		if String(w["id"]) == world_id:
+			return w
+	return {}
+
+
+## Список worlds файла канала → {worlds: записи в виде WORLDS, raw: что запомнить, errors}.
+## Кривая запись пропускается, о ней — строка в errors.
+static func read_channel(raw) -> Dictionary:
+	var worlds: Array = []
+	var kept: Array = []
+	var errors: Array = []
+	if not (raw is Array):
+		return {"worlds": worlds, "raw": kept, "errors": ["worlds: нужен список"]}   # i18n: нет
+	var seen: Dictionary = {}
+	for e in raw:
+		if worlds.size() >= MAX_WORLDS:
+			errors.append("worlds: не больше %d — лишние пропущены" % MAX_WORLDS)   # i18n: нет
+			break
+		if not (e is Dictionary):
+			errors.append("worlds: запись — объект {id, addr}")   # i18n: нет
+			continue
+		var id: String = String(e.get("id", "")).strip_edges().to_lower()
+		if seen.has(id):
+			errors.append("worlds «%s»: такой id уже есть" % id)   # i18n: нет
+			continue
+		var base: Dictionary = builtin_world(id)
+		var biome: String = String(e.get("biome", base.get("biome", "meadow"))).substr(0, 24)
+		# Слова из файла видит ребёнок: грубое и телефон заменяются, как в названии чужой игры.
+		# Слова из сборки — как есть.
+		var title: String = _shown(String(e.get("title", "")), TITLE_MAX) if e.has("title") else String(base.get("title", ""))
+		var about: String = _shown(String(e.get("about", "")), ABOUT_MAX) if e.has("about") \
+				else String(base.get("about", about_for(id, biome)))
+		var art = e.get("art", base.get("art", ART_SPARE.get(id, [])))
+		var one: Dictionary = {"id": id, "title": title, "about": about, "addr": String(e.get("addr", "")),
+				"biome": biome, "art": art if art is Array else []}
+		var res: Dictionary = clean([one])
+		errors.append_array(res["errors"])
+		if (res["worlds"] as Array).is_empty():
+			continue
+		one["art"] = res["worlds"][0]["art"]     # кривой рисунок — открытка по биому
+		seen[id] = true
+		worlds.append(one)
+		var slim: Dictionary = {}
+		for k in CHANNEL_KEYS:
+			if e.has(k):
+				slim[k] = e[k]
+		kept.append(slim)
+	return {"worlds": worlds, "raw": kept, "errors": errors}
+
+
+static func _shown(text: String, limit: int) -> String:
+	return String(ChatFilter.clean(text.strip_edges(), limit)["text"])
+
+
+## Файл канала назвал миры: raw — его список worlds (пусто или не список — миров в файле нет,
+## меню возвращается к списку сборки). Устройство список запоминает. true — список меню
+## изменился (карточки надо перестроить). Со своим списком (--worlds=) файл канала не нужен.
+static func set_channel(raw) -> bool:
+	if override_text != "":
+		return false
+	_channel_ready = true
+	var res: Dictionary = read_channel(raw)
+	if JSON.stringify(res["worlds"]) == JSON.stringify(channel):
+		return false
+	channel = res["worlds"]
+	channel_raw = res["raw"]
+	_save_channel()
+	_trim_learned()
+	return true
+
+
+## Вспомнить миры файла канала с прошлого запуска. Зовёт сборка для магазина — до первого
+## показа списка.
+static func load_channel() -> void:
+	if _channel_ready:
+		return
+	_channel_ready = true
+	var path: String = channel_path()
+	if not FileAccess.file_exists(path):
+		return
+	var j: JSON = JSON.new()
+	if j.parse(FileAccess.get_file_as_string(path)) != OK or not (j.data is Dictionary):
+		return
+	var res: Dictionary = read_channel((j.data as Dictionary).get("worlds", []))
+	channel = res["worlds"]
+	channel_raw = res["raw"]
+
+
+## Файл запомненных миров канала: в тестовом прогоне — свой у процесса (TestEnv).
+static func channel_path() -> String:
+	return TestEnv.file(CHANNEL_FILE) if TestEnv.active() else CHANNEL_FILE
+
+
+static func _save_channel() -> void:
+	var path: String = channel_path()
+	if channel_raw.is_empty():
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		return
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"format": FORMAT, "worlds": channel_raw}))
+		f.close()
+
+
+## Забыть миры файла канала (проверки). keep_file — только из памяти, как при новом
+## запуске игры: файл на устройстве остаётся.
+static func forget_channel(keep_file: bool = false) -> void:
+	channel = []
+	channel_raw = []
+	_channel_ready = false
+	if not keep_file and FileAccess.file_exists(channel_path()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(channel_path()))
 
 
 # ------------------------------------------------------------------ СОСЕДИ ПО СОЗВЕЗДИЮ
 ## Сервер из списка игры рассказывает о соседних мирах (ответ на пробу, поле links:
 ## Links.public_list). Меню показывает их такими же карточками: новый мир на сервере не ждёт
-## новой сборки игры. Верим только мирам из WORLDS: сосед соседа в список не попадает. Мир,
-## записанный в игре, от рассказа соседа не меняется: его адрес — тот, что в WORLDS.
+## новой сборки игры. Верим только своим мирам (roots: файл канала или WORLDS): сосед соседа
+## в список не попадает. Свой мир от рассказа соседа не меняется: его адрес — тот, что в
+## списке.
 
 ## Миры, о которых рассказали серверы: записи как в WORLDS и «from» — id мира, от кого узнали.
 static var learned: Array = []
 static var _learned_ready: bool = false
 
 
-## Можно ли верить рассказу этого мира о соседях: он записан в игре.
+## Можно ли верить рассказу этого мира о соседях: он свой — из файла канала или из сборки.
 static func is_root(world_id: String) -> bool:
-	for w in WORLDS:
+	for w in roots():
 		if String(w["id"]) == world_id:
 			return true
 	return false
@@ -206,7 +355,7 @@ static func learn(root_id: String, links: Array) -> bool:
 		return false
 	_load_learned()
 	var known: Dictionary = {}
-	for w in WORLDS:
+	for w in roots():
 		known[String(w["id"])] = true
 	var fresh: Array = []
 	for e in learned:
@@ -215,7 +364,7 @@ static func learn(root_id: String, links: Array) -> bool:
 			known[String(e["id"])] = true
 	for l in links:
 		var id: String = String(l["id"])
-		if known.has(id) or WORLDS.size() + fresh.size() >= MAX_WORLDS:
+		if known.has(id) or roots().size() + fresh.size() >= MAX_WORLDS:
 			continue
 		known[id] = true
 		fresh.append({"id": id, "title": String(l["title"]), "addr": String(l["addr"]),
@@ -226,6 +375,20 @@ static func learn(root_id: String, links: Array) -> bool:
 	learned = fresh
 	_save_learned()
 	return true
+
+
+## Свои миры сменились (файл канала): соседей, названных миром, который больше не свой, и
+## соседей, которые сами стали своими, меню забывает.
+static func _trim_learned() -> void:
+	_load_learned()
+	var kept: Array = []
+	for e in learned:
+		if is_root(String(e.get("from", ""))) and not is_root(String(e["id"])):
+			kept.append(e)
+	if kept.size() == learned.size():
+		return
+	learned = kept
+	_save_learned()
 
 
 ## Пара слов о мире: своя строка или что в этом краю.

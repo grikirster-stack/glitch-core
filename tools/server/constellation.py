@@ -8,6 +8,7 @@
     python3 constellation.py apply           # сделать
     python3 constellation.py status          # что сейчас работает
     python3 constellation.py public <id> <адрес:порт>   # вписать адрес туннеля мира
+    python3 constellation.py worlds          # блок worlds для файла канала (адреса миров)
 
 Мир без внешнего адреса (public = "") не запускается: из интернета в него не войти и не
 прилететь. Работающие миры перезапускаются с сохранением (файл остановки) и только пустыми.
@@ -748,6 +749,29 @@ def set_public(config, world_id, address):
                 blocks[index] = block.rstrip("\n") + f'\npublic = "{address}"\n\n'
     config.path.write_text("".join(blocks), encoding="utf-8")
     print(f"{world_id}: public = {address}. Дальше — constellation.py plan и apply.")
+    print("Игрокам из магазина новый адрес покажет файл канала: constellation.py worlds — и блок в channels/stable.json.")
+    return 0
+
+
+def channel_worlds(config):
+    """Миры созвездия для файла канала (channels/stable.json, поле worlds): id и внешний адрес.
+
+    Сборка из магазина берёт адреса миров из этого файла (ADR-015, этап В4): сменился туннель —
+    меню узнаёт адрес без новой сборки. Мир без адреса пропущен: из интернета в него не войти.
+    Адресов несколько — берётся первый: меню входит по одному."""
+    return [{"id": world.id, "addr": world.public.split("|")[0]} for world in config.worlds if world.public]
+
+
+def channel_block(config):
+    """Тот же список строками JSON — как он стоит в файле канала."""
+    rows = [json.dumps(row, ensure_ascii=False) for row in channel_worlds(config)]
+    return '\t"worlds": [\n' + ",\n".join("\t\t" + row for row in rows) + "\n\t],"
+
+
+def show_channel_worlds(config):
+    print(channel_block(config))
+    print("Этот блок — в channels/stable.json репозитория (ветка main): сборки из магазина прочтут его "
+          "при следующем запуске.", file=sys.stderr)
     return 0
 
 
@@ -764,6 +788,7 @@ def main(argv=None):
     public_parser = commands.add_parser("public", help="вписать внешний адрес мира")
     public_parser.add_argument("world")
     public_parser.add_argument("address")
+    commands.add_parser("worlds", help="блок worlds для файла канала: адреса миров для сборки из магазина")
     args = parser.parse_args(argv)
     config = load(args.config)
     kit = Path(args.kit)
@@ -774,6 +799,8 @@ def main(argv=None):
         return apply(config, kit, args.force)
     if args.command == "status":
         return show_status(config)
+    if args.command == "worlds":
+        return show_channel_worlds(config)
     return set_public(config, args.world, args.address)
 
 

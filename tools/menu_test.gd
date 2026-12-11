@@ -914,6 +914,7 @@ class Runner extends Node:
 				kept and menu.update_tag == "0.6.7" and menu.update_opened == newer_html)
 		menu.queue_free()
 		_check_store_update(body)
+		_check_channel_worlds()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
 
 
@@ -921,8 +922,8 @@ class Runner extends Node:
 	## обновлением ведёт в свой магазин. release_body — ответ релизов GitHub: ей он не нужен.
 	func _check_store_update(release_body: String) -> void:
 		var channel: String = JSON.stringify({"format": "glitch-channel/1", "channel": "stable", "build": "v0.70.0"})
-		_ok("файл канала: версия, которая лежит в магазинах", UpdateCheck.parse_channel(channel) == {"tag": "0.70.0"},
-				str(UpdateCheck.parse_channel(channel)))
+		_ok("файл канала: версия, которая лежит в магазинах; миров в файле нет — список пуст",
+				UpdateCheck.parse_channel(channel) == {"tag": "0.70.0", "worlds": []}, str(UpdateCheck.parse_channel(channel)))
 		var junk: Array = [
 			"не json", "[]", JSON.stringify({"format": "чужой/1", "channel": "stable", "build": "v0.70.0"}),
 			JSON.stringify({"format": "glitch-channel/1", "channel": "latest", "build": "v0.70.0"}),
@@ -982,6 +983,111 @@ class Runner extends Node:
 				menu.update_tag == "0.71.0" and menu.update_opened == want["getapps"][0])
 		menu.queue_free()
 		Store.test_id = "?"
+
+
+	## Миры из файла канала (ADR-015, этап В4): сборка для магазина берёт их адреса из файла,
+	## которым уже спрашивает версию; список сборки остаётся запасным.
+	func _check_channel_worlds() -> void:
+		WorldList.forget_learned()
+		WorldList.forget_channel()
+		var built: Array = WorldList.builtin()["worlds"]
+		var file: String = JSON.stringify({"format": "glitch-channel/1", "channel": "stable", "build": "v0.70.0", "worlds": [
+			{"id": "murgrad", "addr": "new-tunnel.example.org:40001"},
+			{"id": "sky_harbor", "title": "Небесная гавань", "addr": "sky.example.org:40002", "biome": "snow",
+				"art": WorldList.WORLDS[1]["art"]},
+			{"id": "kosmosklon", "addr": "не адрес"},
+			{"id": "murgrad", "addr": "second.example.org:1"},
+			{"id": "nameless", "addr": "nameless.example.org:40004"},
+			"мусор",
+		]})
+		var read: Dictionary = WorldList.read_channel(UpdateCheck.parse_channel(file)["worlds"])
+		_ok("разбор списка: годных миров два, про каждую кривую запись — строка",
+				(read["worlds"] as Array).size() == 2 and (read["raw"] as Array).size() == 2
+				and (read["errors"] as Array).size() == 4, str(read["errors"]))
+		# Сборка с GitHub: её список — в ней самой.
+		Store.test_id = ""
+		var plain = load(MENU_SCENE).instantiate()
+		plain.set("profile_path", TestEnv.file(TMP_PROFILE))
+		add_child(plain)
+		_ok("сборка с GitHub файл канала не читает: миры прежние", not plain.channel_worlds(file)
+				and WorldList.channel.is_empty() and WorldList.current()["worlds"] == built
+				and plain.world_cards.size() == built.size())
+		plain.queue_free()
+		# Сборка для магазина.
+		Store.test_id = "getapps"
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", TestEnv.file(TMP_PROFILE))
+		add_child(menu)
+		_ok("сборка для магазина, файла канала ещё не было: список сборки",
+				menu.world_cards.size() == built.size() and String(menu.world_cards[0].world["host"]) == String(built[0]["host"]))
+		var changed: bool = menu.channel_worlds(file)
+		var now: Array = WorldList.current()["worlds"]
+		_ok("файл канала назвал миры: у знакомого — новый адрес, а название и открытка из сборки",
+				changed and now.size() == 2 and String(now[0]["id"]) == "murgrad"
+				and String(now[0]["host"]) == "new-tunnel.example.org" and int(now[0]["port"]) == 40001
+				and String(now[0]["title"]) == String(built[0]["title"]) and now[0]["art"] == built[0]["art"]
+				and String(now[0]["about"]) == String(built[0]["about"]), str(now[0].get("host", "")) if not now.is_empty() else "пусто")
+		_ok("новый мир встал карточкой: название и открытка из файла, подпись — по краю; кривые записи, повтор и мир без названия пропущены",
+				now.size() == 2 and String(now[1]["id"]) == "sky_harbor" and String(now[1]["title"]) == "Небесная гавань"
+				and String(now[1]["host"]) == "sky.example.org" and String(now[1]["about"]) == String(WorldList.BIOME_ABOUT["snow"])
+				and now[1]["art"] == WorldList.WORLDS[1]["art"]
+				and menu.world_cards.size() == 2 and String(menu.world_cards[1].world["id"]) == "sky_harbor",
+				"карточек %d" % menu.world_cards.size())
+		# Слова из файла видит ребёнок — фильтр чата; рисунок не того размера — открытка по краю.
+		var rude: Dictionary = WorldList.read_channel([{"id": "bad_words", "title": "Мир дураков", "addr": "x.example.org:1",
+				"about": "звони 89161234567", "art": ["коротко"]}])
+		var rude_world: Dictionary = rude["worlds"][0] if not (rude["worlds"] as Array).is_empty() else {}
+		_ok("название и подпись из файла проходят фильтр чата; кривой рисунок — мир остаётся, открытка по краю",
+				not rude_world.is_empty() and not String(rude_world["title"]).contains("дурак")
+				and not String(rude_world["about"]).contains("89161234567") and (rude_world["art"] as Array).is_empty()
+				and (rude["errors"] as Array).size() == 1, "%s | %s | %s" % [String(rude_world.get("title", "")),
+				String(rude_world.get("about", "")), str(rude["errors"])])
+		_ok("мира, которого файл не назвал, в меню нет; тот же файл второй раз ничего не меняет",
+				not _has_world(now, "rubber_forest") and not menu.channel_worlds(file) and menu.world_cards.size() == 2)
+		# Соседей называют свои миры — теперь это миры файла.
+		var link: Array = WorldList.clean_links([{"id": "star_garden", "name": "Звёздный сад", "addr": "star.example.org:40003",
+				"biome": "meadow"}])
+		_ok("мир из файла канала называет соседей; мир, которого в файле нет, уже не свой",
+				not WorldList.learn("kosmosklon", link) and WorldList.learn("sky_harbor", link)
+				and (WorldList.current()["worlds"] as Array).size() == 3 and _has_world(WorldList.current()["worlds"], "star_garden"))
+		menu.queue_free()
+		# Следующий запуск: устройство список помнит.
+		WorldList.forget_channel(true)
+		var again = load(MENU_SCENE).instantiate()
+		again.set("profile_path", TestEnv.file(TMP_PROFILE))
+		add_child(again)
+		_ok("следующий запуск: карточки сразу с адресами из файла канала, до ответа сети",
+				again.world_cards.size() == 3 and String(again.world_cards[0].world["host"]) == "new-tunnel.example.org"
+				and String(again.world_cards[1].world["title"]) == "Небесная гавань",
+				"карточек %d" % again.world_cards.size())
+		var foreign: String = JSON.stringify({"format": "чужой/1", "channel": "stable", "build": "v0.70.0", "worlds": []})
+		_ok("не файл канала списка не меняет", not again.channel_worlds("не json") and not again.channel_worlds(foreign)
+				and WorldList.channel.size() == 2 and again.world_cards.size() == 3)
+		# Миров в файле не стало — запасной список сборки.
+		var bare: String = JSON.stringify({"format": "glitch-channel/1", "channel": "stable", "build": "v0.70.0"})
+		_ok("файл канала без миров: меню возвращается к списку сборки, устройство прежний список забывает",
+				again.channel_worlds(bare) and WorldList.current()["worlds"] == built and again.world_cards.size() == built.size()
+				and not FileAccess.file_exists(WorldList.channel_path()))
+		_ok("соседи, которых назвал мир не из сборки, забыты вместе с ним", WorldList.learned.is_empty(), str(WorldList.learned))
+		again.queue_free()
+		Store.test_id = "?"
+		WorldList.forget_channel()
+		WorldList.forget_learned()
+		# Файл канала в репозитории: его прямо сейчас читают сборки из магазина.
+		var ours: Dictionary = UpdateCheck.parse_channel(FileAccess.get_file_as_string("res://channels/stable.json"))
+		var ours_read: Dictionary = WorldList.read_channel(ours.get("worlds", []))
+		_ok("файл канала в репозитории: миры читаются без ошибок, ни одна запись не пропущена",
+				not ours.is_empty() and (ours_read["errors"] as Array).is_empty()
+				and (ours_read["worlds"] as Array).size() == (ours.get("worlds", []) as Array).size()
+				and (ours_read["worlds"] as Array).size() >= 1,
+				"миров %d, ошибки: %s" % [(ours_read["worlds"] as Array).size(), str(ours_read["errors"])])
+
+
+	func _has_world(list: Array, id: String) -> bool:
+		for w in list:
+			if String(w["id"]) == id:
+				return true
+		return false
 
 
 	# --- Телефон (§ 8.3): имя и вид — на экране «Твой герой», на главном — кнопка «Герой».

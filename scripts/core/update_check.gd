@@ -46,7 +46,9 @@ static func parse_release(json_text: String) -> Dictionary:
 	return {"tag": tag, "html_url": html_url, "apk_url": apk_url}
 
 
-## JSON файла канала → {tag}. {} — это не файл стабильного канала или версии в нём нет.
+## JSON файла канала → {tag, worlds}. {} — это не файл стабильного канала или версии в нём
+## нет. worlds — список миров канала как записан (разбирает его WorldList.read_channel);
+## списка в файле нет — пустой.
 static func parse_channel(json_text: String) -> Dictionary:
 	var text: String = json_text.strip_edges()
 	if not text.begins_with("{"):
@@ -60,7 +62,10 @@ static func parse_channel(json_text: String) -> Dictionary:
 	if typeof(data.get("build", null)) != TYPE_STRING:
 		return {}
 	var tag: String = _version_of(String(data["build"]))
-	return {"tag": tag} if tag != "" else {}
+	if tag == "":
+		return {}
+	var worlds: Variant = data.get("worlds", [])
+	return {"tag": tag, "worlds": worlds if typeof(worlds) == TYPE_ARRAY else []}
 
 
 ## tag новее current. «dev», пусто и мусор — не новее. 0.6.10 > 0.6.9.

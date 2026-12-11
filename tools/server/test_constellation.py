@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import tempfile
@@ -77,6 +78,26 @@ class ConfigTests(unittest.TestCase):
         config = constellation.load(OURS)
         self.assertEqual(in_game, {world.id: world.public for world in config.worlds})
         self.assertEqual(list(in_game), [world.id for world in config.worlds])
+
+    def test_channel_file_has_the_same_addresses(self):
+        """Файл канала называет сборке из магазина те же адреса, что стоят в настройках набора."""
+        channel_file = KIT.parent.parent / "channels" / "stable.json"
+        in_channel = json.loads(channel_file.read_text(encoding="utf-8"))["worlds"]
+        config = constellation.load(OURS)
+        self.assertEqual(in_channel, constellation.channel_worlds(config))
+        # Блок, который печатает «constellation.py worlds», — тот самый, что стоит в файле.
+        self.assertIn(constellation.channel_block(config), channel_file.read_text(encoding="utf-8").replace("\r\n", "\n"))
+
+    def test_channel_worlds_skip_a_world_without_address(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            worlds = two_worlds(folder)
+            config = constellation.load(write_config(folder, worlds))
+            self.assertEqual(constellation.channel_worlds(config), [{"id": "home", "addr": "a.example.org:51164"}])
+            worlds[1]["public"] = "b.example.org:40001|c.example.org:40002"
+            config = constellation.load(write_config(folder, worlds))
+            self.assertEqual(constellation.channel_worlds(config), [
+                {"id": "home", "addr": "a.example.org:51164"}, {"id": "yard", "addr": "b.example.org:40001"}])
 
     def test_rejects_clashing_and_malformed_worlds(self):
         with tempfile.TemporaryDirectory() as directory:

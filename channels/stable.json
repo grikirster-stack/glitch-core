@@ -2,5 +2,11 @@
 	"format": "glitch-channel/1",
 	"channel": "stable",
 	"build": "v0.65.1",
-	"about": "Версия игры, которая лежит в магазинах. На ней живут миры для игроков; двигает её владелец, когда магазин одобрил сборку. Порядок — docs/adr/0015-release-channels.md."
+	"worlds": [
+		{"id": "murgrad", "addr": "woody-vie.tun.ply.gg:51164"},
+		{"id": "kosmosklon", "addr": "woody-departing.tun.ply.gg:29350"},
+		{"id": "rubber_forest", "addr": "lr-spinning.tun.ply.gg:59807"},
+		{"id": "clockwork_yard", "addr": "lr-embroidered.tun.ply.gg:59819"}
+	],
+	"about": "build — версия игры, которая лежит в магазинах: на ней живут миры для игроков; двигает её владелец, когда магазин одобрил сборку. worlds — миры для сборки из магазина: у мира, знакомого игре, хватает id и addr; сменился туннель — поправь addr здесь, и меню узнает адрес без новой сборки. Порядок — docs/adr/0015-release-channels.md."
 }

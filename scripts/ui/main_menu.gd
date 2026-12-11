@@ -552,10 +552,26 @@ static func update_found(body: String) -> Dictionary:
 func _on_update_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
 		return
-	var found: Dictionary = update_found(body.get_string_from_utf8())
+	var text: String = body.get_string_from_utf8()
+	channel_worlds(text)
+	var found: Dictionary = update_found(text)
 	if found.is_empty() or not UpdateCheck.is_newer(Profile.build_version(), str(found["tag"])):
 		return
 	_apply_update(found)
+
+
+## Сборка для магазина: тот же ответ — файл канала — называет миры и их адреса (ADR-015,
+## этап В4). Сменился туннель — «Наши миры» узнают новый адрес без новой сборки. true —
+## список миров меню изменился. Сборка с GitHub файл канала не читает: её список — в ней.
+func channel_worlds(body: String) -> bool:
+	if not Store.is_store():
+		return false
+	var channel: Dictionary = UpdateCheck.parse_channel(body)
+	if channel.is_empty() or not WorldList.set_channel(channel["worlds"]):
+		return false
+	if _worlds_box != null:
+		_refill_world_cards()
+	return true
 
 
 ## Найденная версия: появляется кнопка «Обновить до X». На телефоне она ведёт сразу к APK,
@@ -1236,6 +1252,10 @@ func _build_together_screen() -> void:
 	var worlds_why: String = WorldList.apply_args(OS.get_cmdline_user_args())
 	if worlds_why != "":
 		push_warning("МЕНЮ: " + worlds_why)
+	# Сборка для магазина: миры из файла канала, какими устройство их помнит с прошлого раза;
+	# свежие придут с ответом о версии (channel_worlds).
+	if Store.is_store():
+		WorldList.load_channel()
 	if not WorldList.current()["worlds"].is_empty():
 		worlds_button = _button("Наши миры")
 		_style_primary(worlds_button)
