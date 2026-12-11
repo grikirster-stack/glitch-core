@@ -78,8 +78,9 @@ static func apply(rest: float) -> Dictionary:
 	var dawns: int = int(floor(rest / Balance.DAY_LENGTH))
 	out["dawns"] = dawns
 	# Рассветы: ростки на лугах и колоски — сразу, руда — по кусочку после загрузки (весь мир
-	# за кадр не просмотреть). Росток k-го рассвета растёт оставшееся время.
+	# за кадр не просмотреть). Росток k-го рассвета растёт оставшееся время (lived).
 	var first_new: int = World.plants.size()
+	var lived: Dictionary = {}
 	for k in dawns:
 		var from: int = World.plants.size()
 		var key: int = Game.day_number * 1000 + 500 + k
@@ -87,7 +88,7 @@ static func apply(rest: float) -> Dictionary:
 		World.regrow_wheat(key)
 		var left: float = rest - float(k + 1) * Balance.DAY_LENGTH
 		for i in range(from, World.plants.size()):
-			(World.plants[i] as Plant).born = Game.game_time - maxf(0.0, left)
+			lived[i] = maxf(0.0, left)
 	out["ore"] = World.queue_rest_regrow(dawns, Game.day_number * 1000 + 500)
 	# Растения: саженцы растут всё время отдыха, на взрослых зреют плоды.
 	Game._ensure_flora()
@@ -100,10 +101,12 @@ static func apply(rest: float) -> Dictionary:
 		var adult: float = rest   # сколько секунд отдыха растение было взрослым
 		if p.born >= 0.0:
 			var was: bool = p.grown()
-			if i < first_new:
-				p.born -= rest
-			adult = clampf(Game.game_time - p.born - float(info["grow"]), 0.0, rest)
-			if not was and p.grown():
+			# Когда растение посажено, если считать от нынешних часов мира: может уйти в минус
+			# (посадили раньше, чем длился отдых) — в запись идёт planted_born.
+			var born: float = p.born - float(lived.get(i, rest))
+			adult = clampf(Game.game_time - born - float(info["grow"]), 0.0, rest)
+			p.born = planted_born(born, float(info["grow"]))
+			if i < first_new and not was and p.grown():
 				out["grown"] = int(out["grown"]) + 1
 				p.queue_redraw()
 		if not p.grown() or i >= Game.flora.size():
@@ -131,6 +134,21 @@ static func apply(rest: float) -> Dictionary:
 
 
 const FISH_STEPS: int = 24
+
+
+## Время посадки растения, прожившего отдых: born — когда оно посажено по нынешним часам мира
+## (может быть меньше нуля), grow — за сколько секунд вырастает.
+##
+## В минус время посадки уходить не должно. По нему посаженное отличают от дикого: born ≥ 0 —
+## в сохранении растение остаётся, меньше нуля — это дерево генератора, и запись о нём, если
+## генератор его тут не ставит, при загрузке пропускают (World.apply_plant_specs). Дерево,
+## посаженное в первые минуты игры, после долгого отдыха уходило в минус — и со следующей
+## загрузкой пропадало (v0.68.0). Поэтому выросшее становится «посаженным взрослым»
+## (Plant.BORN_GROWN), а ростку, которому ещё расти, — время посадки ноль.
+static func planted_born(born: float, grow: float) -> float:
+	if born >= 0.0:
+		return born
+	return Plant.BORN_GROWN if Game.game_time - born >= grow else 0.0
 
 
 static func _fish_total() -> float:
