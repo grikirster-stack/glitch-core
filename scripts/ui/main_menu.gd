@@ -37,6 +37,7 @@ const GAME_SCENE: String = "res://scenes/main.tscn"
 const GAME_TITLE: String = "Мур-Глитч"   # i18n: таблица
 ## Один тихий запрос при открытии меню (#300). Адрес официального репозитория.
 const UPDATE_URL: String = UpdateCheck.RELEASES_URL
+const UPDATE_HEADERS: PackedStringArray = ["User-Agent: glitch-core-update-check", "Accept: application/vnd.github+json"]
 const UPDATE_TIMEOUT: float = 8.0
 ## Нажали «Обновить»: перед скачиванием спрашиваем ещё раз — вдруг вышла версия свежее.
 ## Ждём недолго: без ответа открываем ту, о которой уже знаем.
@@ -526,24 +527,39 @@ func _start_update_check() -> void:
 	req.timeout = UPDATE_TIMEOUT
 	req.request_completed.connect(_on_update_completed)
 	add_child(req)
-	var headers: PackedStringArray = PackedStringArray([
-		"User-Agent: glitch-core-update-check",
-		"Accept: application/vnd.github+json",
-	])
-	req.request(UPDATE_URL, headers, HTTPClient.METHOD_GET)
+	req.request(update_source(), UPDATE_HEADERS, HTTPClient.METHOD_GET)
+
+
+## Где спрашивать про новую версию. Сборка с GitHub — у релизов GitHub. Сборка для магазина
+## (Store) — у файла стабильного канала: в нём версия, которая лежит в магазинах
+## (docs/adr/0015-release-channels.md), а не каждый свежий релиз.
+static func update_source() -> String:
+	return UpdateCheck.CHANNEL_URL if Store.is_store() else UPDATE_URL
+
+
+## Ответ на вопрос о версии → {tag, html_url, apk_url} или {}. В сборке для магазина ссылки
+## ведут в него: html_url — страница игры в браузере, APK с GitHub не предлагается.
+static func update_found(body: String) -> Dictionary:
+	if not Store.is_store():
+		return UpdateCheck.parse_release(body)
+	var channel: Dictionary = UpdateCheck.parse_channel(body)
+	var links: PackedStringArray = Store.links()
+	if channel.is_empty() or links.size() < 2:
+		return {}
+	return {"tag": String(channel["tag"]), "html_url": links[1], "apk_url": ""}
 
 
 func _on_update_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
 		return
-	var found: Dictionary = UpdateCheck.parse_release(body.get_string_from_utf8())
+	var found: Dictionary = update_found(body.get_string_from_utf8())
 	if found.is_empty() or not UpdateCheck.is_newer(Profile.build_version(), str(found["tag"])):
 		return
 	_apply_update(found)
 
 
 ## Найденная версия: появляется кнопка «Обновить до X». На телефоне она ведёт сразу к APK,
-## если он есть в релизе.
+## если он есть в релизе; в сборке для магазина — на страницу игры в приложении магазина.
 func _apply_update(found: Dictionary) -> void:
 	var tag: String = str(found.get("tag", ""))
 	var html_url: String = str(found.get("html_url", ""))
@@ -551,7 +567,10 @@ func _apply_update(found: Dictionary) -> void:
 	if tag == "" or html_url == "":
 		return
 	update_tag = tag
-	update_url = apk_url if OS.get_name() == "Android" and apk_url != "" else html_url
+	if Store.is_store():
+		update_url = Store.links()[0]
+	else:
+		update_url = apk_url if OS.get_name() == "Android" and apk_url != "" else html_url
 	version_label.text = tr("версия %s · вышла %s") % [Profile.build_version(), tag]
 	_refresh_update_button()
 
@@ -580,11 +599,7 @@ func _open_update() -> void:
 	req.timeout = UPDATE_RECHECK_TIMEOUT
 	req.request_completed.connect(_on_recheck_completed.bind(req))
 	add_child(req)
-	var headers: PackedStringArray = PackedStringArray([
-		"User-Agent: glitch-core-update-check",
-		"Accept: application/vnd.github+json",
-	])
-	if req.request(UPDATE_URL, headers, HTTPClient.METHOD_GET) != OK:
+	if req.request(update_source(), UPDATE_HEADERS, HTTPClient.METHOD_GET) != OK:
 		_on_recheck_completed(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray(), req)
 
 
@@ -594,7 +609,7 @@ func _on_recheck_completed(result: int, code: int, _headers: PackedStringArray, 
 		req.queue_free()
 	_update_busy = false
 	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
-		var found: Dictionary = UpdateCheck.parse_release(body.get_string_from_utf8())
+		var found: Dictionary = update_found(body.get_string_from_utf8())
 		# Свежее той, на которую звала кнопка, — берём её.
 		if not found.is_empty() and UpdateCheck.is_newer(update_tag, str(found["tag"])):
 			_apply_update(found)
@@ -606,8 +621,12 @@ func _launch_update() -> void:
 	if update_url == "":
 		return
 	update_opened = update_url
-	if DisplayServer.get_name() != "headless":
-		OS.shell_open(update_url)
+	if DisplayServer.get_name() == "headless":
+		return
+	if OS.shell_open(update_url) != OK and Store.is_store():
+		# Приложения магазина на устройстве нет — та же страница в браузере.
+		update_opened = Store.links()[1]
+		OS.shell_open(update_opened)
 
 
 func _refresh_ui_scale_button() -> void:
