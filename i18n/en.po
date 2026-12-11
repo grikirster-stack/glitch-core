@@ -872,6 +872,10 @@ msgid "«Загрузить» вернёт мир к выбранной запи
 msgstr "“Load” takes the world back to the chosen entry. The current one stays as the “Before return” entry."
 
 #: scripts/ui/main_menu.gd
+msgid "А грубые слова чат сам превращает в «мяу» и «мур»."
+msgstr "And rude words? The chat turns them into “meow” and “purr” all by itself."
+
+#: scripts/ui/main_menu.gd
 msgid "Автосохранения"
 msgstr "Autosaves"
 
@@ -906,6 +910,10 @@ msgstr "A big world with no chapters. Dig, build light, survive the nights and s
 #: scripts/ui/main_menu.gd
 msgid "В локальной сети: «По IP» → "
 msgstr "On the local network: “By IP” → "
+
+#: scripts/ui/main_menu.gd
+msgid "В сети играют и те, кого ты не знаешь. Не называй своё имя, школу, адрес и телефон."
+msgstr "People you don't know play online too. Don't tell anyone your name, school, address or phone number."
 
 #: scripts/ui/main_menu.gd
 msgid "Ваши адреса в локальной сети: "
@@ -1264,6 +1272,10 @@ msgid "Ник: "
 msgstr "Nickname: "
 
 #: scripts/ui/main_menu.gd
+msgid "Никуда не уходи из игры с незнакомым и ничего не скрывай от взрослых."
+msgstr "Never leave the game with someone you don't know, and don't keep secrets from grown-ups."
+
+#: scripts/ui/main_menu.gd
 msgid "Нитки: свободно %d из %d"
 msgstr "Thread: %d of %d free"
 
@@ -1278,6 +1290,10 @@ msgstr "World number"
 #: scripts/ui/main_menu.gd
 msgid "Нужно %d рыбок (есть %d)"
 msgstr "You need %d fish (you have %d)"
+
+#: scripts/ui/main_menu.gd
+msgid "Обидели — нажми «не слушать» в окне чата и расскажи взрослому."
+msgstr "If someone is mean to you, tap “mute” in the chat window and tell a grown-up."
 
 #: scripts/ui/main_menu.gd
 msgid "Обновить"
@@ -1356,6 +1372,10 @@ msgid "Положи файл .%s в папку «%s» и нажми ещё ра�
 msgstr "Put a .%s file into the “%s” folder and tap again."
 
 #: scripts/ui/main_menu.gd
+msgid "Понятно"
+msgstr "Got it"
+
+#: scripts/ui/main_menu.gd
 msgid "Порт"
 msgstr "Port"
 
@@ -1370,6 +1390,10 @@ msgstr "Port: a number is needed"
 #: scripts/ui/main_menu.gd
 msgid "Порт: от 1024 до 65535"
 msgstr "Port: from 1024 to 65535"
+
+#: scripts/ui/main_menu.gd
+msgid "Прежде чем играть по сети"
+msgstr "Before You Play Online"
 
 #: scripts/ui/main_menu.gd
 msgid "Принять файл"

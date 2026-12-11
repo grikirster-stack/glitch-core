@@ -338,6 +338,7 @@ func _open_menu(tag: String, nick: String, color: int) -> void:
 	p.nick = nick
 	p.look = Profile.Look.pack(PackedInt32Array([color, 0, 0, 0]))
 	p.save_to(path)
+	Profile.write_flag("net", "rules_seen", path)   # три правила перед сетью (ADR-014) уже видели
 	root.get_node("Net").session = {}
 	menu = load(MENU_SCENE).instantiate()
 	menu.set("profile_path", path)

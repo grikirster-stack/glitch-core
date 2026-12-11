@@ -929,6 +929,37 @@ func show_free() -> void:
 func show_together() -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
+	# Перед первым входом в сеть — три правила (docs/adr/0014-kids-safety.md, слой 3).
+	if not Profile.read_flag("net", "rules_seen", profile_path):
+		show_screen("net_rules")
+		return
+	show_screen("together")
+
+
+## «Прежде чем играть по сети»: три правила — один раз, перед первым входом в сеть. Это
+## напоминание, а не замок: «Понятно» нажимает сам игрок, взрослого игра не зовёт (ADR-014,
+## § 3.5). Последняя строка — не правило: что чат делает с грубыми словами.
+func _build_net_rules_screen() -> void:
+	var page: VBoxContainer = _net_page("Прежде чем играть по сети")
+	screens["net_rules"] = page
+	for rule in [
+		tr("В сети играют и те, кого ты не знаешь. Не называй своё имя, школу, адрес и телефон."),
+		tr("Никуда не уходи из игры с незнакомым и ничего не скрывай от взрослых."),
+		tr("Обидели — нажми «не слушать» в окне чата и расскажи взрослому."),
+	]:
+		var line: Label = make_label(rule, 20, Color(0.9, 0.93, 1.0))
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(NET_W, 0)
+		page.add_child(line)
+	_dim_note(page, "А грубые слова чат сам превращает в «мяу» и «мур».")
+	var agree: Button = _button("Понятно")
+	_style_primary(agree)
+	agree.pressed.connect(_on_net_rules_ok)
+	_buttons_row(page, [_back_button(), agree])
+
+
+func _on_net_rules_ok() -> void:
+	Profile.write_flag("net", "rules_seen", profile_path)
 	show_screen("together")
 
 
@@ -1642,6 +1673,7 @@ func _build_net_screens() -> void:
 	_build_workshop_screen()   # мастерская (ADR-011): три слота креатива
 	_build_atelier_screen()    # ателье (ADR-010): свой рисунок на грудке котика
 	_build_together_screen()   # детское меню: вместе по сети
+	_build_net_rules_screen()  # три правила перед первым входом в сеть
 	_build_worlds_screen()     # наши миры: карточки с открыткой и состоянием
 	_build_settings_screen()   # детское меню: настройки
 	if _hero_page != null:
