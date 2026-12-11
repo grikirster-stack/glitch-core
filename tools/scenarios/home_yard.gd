@@ -5,8 +5,8 @@ extends ScenarioBase
 ##  * дерево стоит по рисунку HomeYard.ROWS; кора, доски и черепица твёрдые, дупло, листва и
 ##    гирлянда проходные; гирлянда светит; под лазом резина; в домике сундук с гостинцами,
 ##    стенка домика — фон, в домик встаёт лежанка;
-##  * под стволом проходят насквозь, не прыгая; по лиане с земли лезут до макушки, перила
-##    справа держат; с макушки открывается карта (один раз);
+##  * под стволом проходят насквозь, не прыгая; под лианой над ней клавиша «W»; по лиане с
+##    земли лезут до макушки, перила справа держат; с макушки открывается карта (один раз);
 ##  * под деревом падать мягко, в вырытой под ним шахте и на настиле лагеря — нет;
 ##  * дощатая стенка ставится фоном и снимается обратно предметом; доски, стенка и черепица
 ##    делаются лапками, блоки самого дерева — после того как побывали в рюкзаке;
@@ -181,6 +181,18 @@ func _blocks() -> void:
 			and World.get_tile_v(_at(-13, 18)) == IDs.T.FOLIAGE and not World.is_solid_cell(glow)
 			and World.get_tile_v(glow) == IDs.T.GARLAND, "гирлянда %s" % (glow - camp))
 	ok("гирлянда светит", World.light_at(glow) >= 0.8, "%.2f" % World.light_at(glow))
+	# В кроне фонарик висит среди листьев, в домике — сам по себе: рисунок клетки разный, а
+	# листва рядом с фонариком кромки к нему не рисует (иначе в кроне дырка до неба).
+	var indoor: Vector2i = _at(-25, 12)
+	ok("гирлянда в кроне — на фоне листвы, в домике — без листьев; листва к фонарику кромки не рисует",
+			World.get_tile_v(indoor) == IDs.T.GARLAND and (World._cell_variant(glow.x, glow.y, IDs.T.GARLAND) & 15) == 0
+			and (World._cell_variant(indoor.x, indoor.y, IDs.T.GARLAND) & 15) == 15
+			and World.get_tile(glow.x - 1, glow.y) == IDs.T.FOLIAGE
+			and (World._cell_variant(glow.x - 1, glow.y, IDs.T.FOLIAGE) & 15) == 0
+			and World.cell_atlas(glow.x, glow.y) != World.cell_atlas(indoor.x, indoor.y),
+			"в кроне %d, в домике %d, листва слева %d" % [World._cell_variant(glow.x, glow.y, IDs.T.GARLAND) & 15,
+			World._cell_variant(indoor.x, indoor.y, IDs.T.GARLAND) & 15,
+			World._cell_variant(glow.x - 1, glow.y, IDs.T.FOLIAGE) & 15])
 	ok("под лазом — резина в два слоя, вровень с землёй", World.get_tile_v(_at(-21, -1)) == IDs.T.RUBBER
 			and World.get_tile_v(_at(-20, -2)) == IDs.T.RUBBER and World.get_tile_v(_at(-20, 0)) == IDs.T.AIR)
 	var chest = World.machines.get(_at(-28, 10))
@@ -219,7 +231,12 @@ func _climb() -> void:
 			and liana.x == camp.x + HomeYard.SHAFT_X and liana.y == camp.y - HomeYard.LIANA_TOP,
 			"длина %d, лиана %s" % [World.liana_len(World._yard_liana), str(liana)])
 	stand_at_cell(_at(HomeYard.SHAFT_X, 0))
-	await wait(0.3)
+	# Новичок приходит к дереву с фонарём в лапе: плашка должна сказать, как лезть, а не «поставить».
+	player.inv.selected = maxi(0, slot_of(IDs.I.LAMP))
+	await wait(0.5)
+	ok("стоишь под лианой с фонарём в лапе — над ней клавиша «W», плашка говорит, как лезть",
+			player.inv.count_of(IDs.I.LAMP) > 0 and UI.hud.mark_key() == "W" and UI.hud.plate_text().contains("лиан"),
+			"клавиша «%s», плашка «%s»" % [UI.hud.mark_key(), UI.hud.plate_text()])
 	var seen0: int = World.explore_cells
 	hold(KEY_W)
 	var up: bool = await wait_until(func() -> bool: return _height() >= float(HomeYard.TRUNK_TOP) + 0.5,

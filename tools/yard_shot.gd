@@ -17,9 +17,9 @@ extends SceneTree
 
 const HARD_LIMIT: float = 60.0
 const VIEWS: Dictionary = {
-	"day": {"out": "res://docs/img/shots/yard_day.png", "time": 0.30, "zoom": 1.5, "cam": Vector2i(-13, 8),
-			"hero": Vector2i(-9, 0), "hud": false},
-	"evening": {"out": "res://docs/img/shots/yard_evening.png", "time": 0.71, "zoom": 2.0, "cam": Vector2i(-19, 10),
+	"day": {"out": "res://docs/img/shots/yard_day.png", "time": 0.30, "zoom": 1.5, "cam": Vector2i(-13, 9),
+			"hero": Vector2i(-14, 0), "hud": false},
+	"evening": {"out": "res://docs/img/shots/yard_evening.png", "time": 0.71, "zoom": 1.8, "cam": Vector2i(-19, 11),
 			"hero": Vector2i(-24, 10), "hud": false},
 	"top": {"out": "res://docs/img/shots/yard_top.png", "time": 0.30, "zoom": 2.0, "cam": Vector2i(-17, 13),
 			"hero": Vector2i(-18, 15), "hud": true},
@@ -116,6 +116,7 @@ func _run() -> void:
 	player.set("facing", -1)
 	player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
 	player.set("invuln", 1.0e9)
+	player.get("inv").set("selected", 9)   # пустая лапа: без рамки «куда поставить» у курсора
 	world.call("reveal_around", Vector2i(camp.x - 14, camp.y - 8), 46)
 	# Кадр с макушки: котик встал на ствол — карта открывается сама (World.yard_view).
 	await _frames(50 if name == "top" else 12)

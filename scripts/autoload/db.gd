@@ -1131,7 +1131,7 @@ func _tile_vkind(id: int) -> int:
 		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA, IDs.T.ICE, IDs.T.MUSH_CAP, \
 				IDs.T.RUBBER:
 			return VK.TOP
-		IDs.T.TREE, IDs.T.LEAVES, IDs.T.BARK, IDs.T.FOLIAGE:
+		IDs.T.TREE, IDs.T.LEAVES, IDs.T.BARK, IDs.T.FOLIAGE, IDs.T.GARLAND:
 			return VK.FLORA
 	return VK.ONE
 
@@ -1416,8 +1416,6 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_custom(t, {"colors": YARD_PLANK, "pattern": "planks"}, rng)
 		IDs.T.ROOF:
 			_paint_shingles(t)
-		IDs.T.GARLAND:
-			_paint_garland(t)
 		_:
 			if id >= IDs.T.CUSTOM_0 and id <= IDs.T.CUSTOM_7:
 				_paint_custom(t, custom_style[id - IDs.T.CUSTOM_0], rng)
@@ -2550,8 +2548,18 @@ func _paint_shingles(t: Image) -> void:
 			t.set_pixel(x, y0 + 3, dark.darkened(0.12) if seam or corner else dark)
 
 
+## Клетка гирлянды: m — с каких сторон рядом нет листвы (World._side_open). В кроне фонарик
+## висит среди листьев — фон тот же, что у листвы, с резным краем к пустым сторонам; сквозь
+## «дырку» в кроне ночью светила планета, и фонарик казался бледным квадратом. Сам по себе
+## (в домике, под веткой, в воздухе; m = 15) — фон прозрачный.
+func _garland_tile(alt: int, m: int) -> Image:
+	var t: Image = _new_tile() if m == 15 else _foliage_tile(alt, m)
+	_paint_garland(t)
+	return t
+
+
 ## Гирлянда: проволока по верху клетки — соседние клетки срастаются в нитку огней — и
-## бумажный фонарик посередине. Фон прозрачный: висит и в листве, и в воздухе.
+## бумажный фонарик посередине. Рисуется поверх того, что уже есть в клетке.
 func _paint_garland(t: Image) -> void:
 	var cols: Dictionary = {"w": YARD_WIRE, "d": YARD_GLOW[1], "y": YARD_GLOW[0], "h": YARD_GLOW[2],
 			"c": Color.WHITE, "t": YARD_TASSEL}
@@ -2613,8 +2621,11 @@ const STEM_X: int = 6         ## левый край стебля в клетк�
 const STEM_W: int = 4         ## ширина стебля, px
 
 
-## Маска «лица» флоры для галереи: шляпка — одиночная (открыты верх и бока), стебель — середина.
+## Маска «лица» флоры для галереи: шляпка — одиночная (открыты верх и бока), стебель — середина,
+## гирлянда — сама по себе, без листвы вокруг.
 func _flora_face(id: int) -> int:
+	if id == IDs.T.GARLAND:
+		return 15
 	return 1 | 2 | 8 if id == IDs.T.LEAVES else 0
 
 
@@ -2625,6 +2636,8 @@ func _flora_tile(id: int, alt: int, m: int) -> Image:
 		return _bark_tile(alt, m)
 	if id == IDs.T.FOLIAGE:
 		return _foliage_tile(alt, m)
+	if id == IDs.T.GARLAND:
+		return _garland_tile(alt, m)
 	var t: Image = _new_tile()
 	if id == IDs.T.TREE:
 		paint_flora_stem(t, 0, TILE_SIZE, alt)
@@ -2986,6 +2999,8 @@ func block_icon(tid: int) -> Image:
 	var mask: int = 0
 	if vk == VK.TOP or tid == IDs.T.SAND or tid == IDs.T.GRASS:
 		mask = 1
+	if tid == IDs.T.GARLAND:
+		mask = _flora_face(tid)   # в рюкзаке — сам фонарик, без листвы вокруг
 	var img: Image = variant_image(tid, 0, 0, mask)
 	var n: int = TILE_SIZE - 1
 	for k in TILE_SIZE:

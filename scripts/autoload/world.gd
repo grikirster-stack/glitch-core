@@ -1681,6 +1681,14 @@ func _place_yard(bx: int) -> void:
 				set_tile_raw(x, y, IDs.T.DIRT if y <= base + 3 else IDs.T.STONE)
 		set_tile_raw(x, base, IDs.T.GRASS)
 		surface[x] = base
+	# Край полосы — ступеньками к лугу слева, а не стеной: налево от лагеря ходят в Мурград, и
+	# обратно на уступ в четыре клетки котик не запрыгнет. Ступеньки — последний столбец полосы
+	# и один за ним; дальше рельеф не трогаем: по нему растения мира сверяют ровность места.
+	var wild_x: int = bx + HomeYard.FLAT_X.x - 2
+	if wild_x >= 1:
+		var drop: int = surface[wild_x] - base
+		_yard_column(bx + HomeYard.FLAT_X.x, base + roundi(float(drop) / 3.0), top)
+		_yard_column(bx + HomeYard.FLAT_X.x - 1, base + roundi(float(drop) * 2.0 / 3.0), top)
 	# Резина под лазом, вровень с землёй: с домика падают на неё.
 	for x in range(bx + HomeYard.PIT_X.x, bx + HomeYard.PIT_X.y + 1):
 		for k in HomeYard.PIT_LAYERS:
@@ -1736,6 +1744,21 @@ func _yard_plants() -> void:
 				break
 		if hit:
 			(p as Plant).alive = false
+
+
+## Столбец x — травой на ряд level: выше прежней земли — подсыпать, ниже — срыть. Только
+## верх: пещеры и руда под ним остаются. Над травой до ряда top — воздух.
+func _yard_column(x: int, level: int, top: int) -> void:
+	level = clampi(level, top + 1, H - 4)
+	var old: int = surface[x]
+	for y in range(top, level):
+		set_tile_raw(x, y, IDs.T.AIR)
+	if level < old:
+		set_tile_raw(x, old, IDs.T.DIRT)   # бывшая трава — теперь под насыпью
+		for y in range(level + 1, old):
+			set_tile_raw(x, y, IDs.T.DIRT if y <= level + 3 else IDs.T.STONE)
+	set_tile_raw(x, level, IDs.T.GRASS)
+	surface[x] = level
 
 
 ## Герой в клетке c: с макушки Большого дерева карта открывается далеко — полосой над
@@ -4552,7 +4575,8 @@ func _sync_all() -> void:
 			var id: int = tiles[i]
 			if id == IDs.T.AIR:
 				continue
-			if not inner or x == 0 or x == W - 1:
+			# Листва и гирлянда считают стороны по-своему (_side_open) — тоже общим путём.
+			if not inner or x == 0 or x == W - 1 or id == IDs.T.FOLIAGE or id == IDs.T.GARLAND:
 				tilemap.set_cell(Vector2i(x, y), 0, av[id * nv + _cell_variant(x, y, id)])
 				continue
 			var m: int = 0
@@ -4618,20 +4642,36 @@ func biome_at(x: int, y: int) -> int:
 var _bio_surface: int = 0
 
 
+## Открыта ли сторона клетки с тайлом id к соседу n: от этого — кромка клетки в атласе.
+## Листва и гирлянда — одна крона (ADR-012): друг к другу кромок не рисуют. Гирлянда смотрит
+## только на листву: рядом её нет (в домике, под веткой, в воздухе) — все стороны открыты, и
+## фонарик рисуется без листьев вокруг.
+func _side_open(id: int, n: int) -> bool:
+	if id == IDs.T.GARLAND:
+		return n != IDs.T.FOLIAGE and n != IDs.T.GARLAND
+	if id == IDs.T.FOLIAGE and n == IDs.T.GARLAND:
+		return false
+	return n != id and _open_tbl[n] != 0
+
+
 func _cell_variant(x: int, y: int, id: int) -> int:
 	var m: int = 0
-	var n: int = get_tile(x, y - 1)
-	if n != id and _open_tbl[n] != 0:
-		m = 1
-	n = get_tile(x + 1, y)
-	if n != id and _open_tbl[n] != 0:
-		m |= 2
-	n = get_tile(x, y + 1)
-	if n != id and _open_tbl[n] != 0:
-		m |= 4
-	n = get_tile(x - 1, y)
-	if n != id and _open_tbl[n] != 0:
-		m |= 8
+	if id == IDs.T.FOLIAGE or id == IDs.T.GARLAND:
+		m = (1 if _side_open(id, get_tile(x, y - 1)) else 0) | (2 if _side_open(id, get_tile(x + 1, y)) else 0) \
+				| (4 if _side_open(id, get_tile(x, y + 1)) else 0) | (8 if _side_open(id, get_tile(x - 1, y)) else 0)
+	else:
+		var n: int = get_tile(x, y - 1)
+		if n != id and _open_tbl[n] != 0:
+			m = 1
+		n = get_tile(x + 1, y)
+		if n != id and _open_tbl[n] != 0:
+			m |= 2
+		n = get_tile(x, y + 1)
+		if n != id and _open_tbl[n] != 0:
+			m |= 4
+		n = get_tile(x - 1, y)
+		if n != id and _open_tbl[n] != 0:
+			m |= 8
 	var alt: int = ((x * 374761393 + y * 668265263) >> 15) & (DB.TEX_ALTS - 1)
 	var bio: int = biome_at(x, y)
 	if bio == 0:
@@ -4656,8 +4696,7 @@ func _refresh_cell(x: int, y: int, was: int = -1, now: int = -1) -> void:
 	var id: int = tiles[y * W + x]
 	if id == IDs.T.AIR:
 		return
-	if was >= 0 and now >= 0 \
-			and (was != id and _open_tbl[was] != 0) == (now != id and _open_tbl[now] != 0):
+	if was >= 0 and now >= 0 and _side_open(id, was) == _side_open(id, now):
 		return
 	tilemap.set_cell(Vector2i(x, y), 0, _atlas_var[id * DB.VARIANTS + _cell_variant(x, y, id)])
 
