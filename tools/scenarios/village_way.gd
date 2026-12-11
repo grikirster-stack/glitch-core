@@ -214,7 +214,10 @@ func _deep() -> void:
 	release(KEY_S)
 	ok("пещера: по лиане с травы — на улицу деревни, целым", grabbed and down and is_equal_approx(player.hp, hp0),
 			"схватился %s, котик над клеткой %s, здоровье %.0f" % [grabbed, _feet(), player.hp])
-	# И обратно наверх: выше травы и шаг вбок.
+	# И обратно наверх: выше травы и шаг вбок. Котик погулял по деревне и берётся за лиану не
+	# там, где спустился, а с краю её клетки: колодец шириной в клетку, и раньше плечо упиралось
+	# в свод у его устья — вниз спуститься было можно, а наверх — никак (отзыв владельца).
+	player.global_position.x = World.cell_to_world(Vector2i(well.x, vc.y - 1)).x + 5.5
 	var up: bool = await _hold_until(KEY_W, func() -> bool:
 		return player.global_position.y < float((well.y - 2) * World.TILE), float(depth) / 5.0 + 6.0)
 	var out: int = KEY_A if side < 0 else KEY_D
