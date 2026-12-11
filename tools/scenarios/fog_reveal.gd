@@ -14,6 +14,12 @@ const CAVE_DEPTH: int = 12
 
 
 func run() -> void:
+	# Двор у Большого дерева (ADR-012) с самого начала открывает туман над домом и лугом вокруг —
+	# это проверяет home_yard. Здесь — сам туман: мир без двора, как у главы кампании.
+	World.yard_skip = true
+	regen_world(World.world_seed)
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
 	await await_frame()
 	var fog: FogLayer = null
 	for c in scene.get_children():

@@ -24,7 +24,7 @@ const TIMEOUT_MS: int = 60000
 ## столько идут почти все короткие (короче 5 с не пишем). Новый долгий сценарий —
 ## дописать сюда, иначе одна часть окажется заметно длиннее остальных.
 const CI_SECONDS: Dictionary = {
-	"place_all": 189,
+	"place_all": 200,
 	"night_autopilot": 173,
 	"press": 163,
 	"touch_controls": 70,
@@ -938,7 +938,7 @@ const REGISTRY: Dictionary = {
 	"place_all": {
 		"file": "place_all.gd",
 		"title": "всё ставится и всё снимается",
-		"timeout_ms": 240000,
+		"timeout_ms": 300000,   # вещей с местом в мире всё больше: на загруженной машине шёл 200 с
 		"desc": "каждый предмет с местом в мире: ПКМ ставит, [X] / держать E / ЛКМ возвращают в рюкзак; цель E — под курсором, иначе ближайшая; тап на телефоне",
 	},
 	"chest_vs_terminal": {
@@ -1236,6 +1236,10 @@ func _next_scenario() -> void:
 		_next_scenario()
 		return
 	print("== Сценарий: %s ==" % String(entry["title"]))
+	# Двор у Большого дерева (ADR-012): сценарий главы или тумана шёл в мире без дерева и мог
+	# оборваться по таймауту — следующий начинает в обычном мире. Не в _reset_world: его зовут
+	# и сценарии глав (campaign_common), когда строят свой мир без двора.
+	World.yard_skip = false
 	if not skip_reset:
 		_reset_world()
 	var path: String = DIR + String(entry["file"])
@@ -1402,7 +1406,6 @@ func _reset_world() -> void:
 	# Старые сценарии деревни идут по траве; спрятанный Мурград (в небе и глубоко)
 	# проверяет hidden_village сам — ставит village_force и снимает его.
 	World.village_force = World.V_SURFACE
-	World.yard_skip = false   # сценарий двора проверяет «мир без дерева» — и мог оборваться
 	World.generate(int(scene.get("seed_value")))
 	Game.reset_run()
 	Threat.reset()

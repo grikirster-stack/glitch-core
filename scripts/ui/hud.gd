@@ -1065,9 +1065,12 @@ func _hint_for(_pos: Vector2) -> String:
 		# Пусто вокруг, а герой в яме глубже прыжка — как вылезти (присоски).
 		if place == "" and bool(player.get("in_hole")):
 			return HINT_HOLE
-		# Лиана до самой земли (к небесному островку): стоишь у её низа — W, и полез.
-		if place == "" and player.on_ground \
-				and World.liana_at(player.global_position + Vector2(0.0, Player.SIZE.y * 0.45)):
+		# Лиана до самой земли (к небесному островку, вдоль ствола Большого дерева): стоишь у её
+		# низа — W, и полез. Над лианой — клавиша, и строка важнее «поставить»: новичок с фонарём
+		# в лапе иначе не узнавал, как залезть на дерево у лагеря.
+		if player.on_ground and World.liana_at(player.global_position + Vector2(0.0, Player.SIZE.y * 0.45)):
+			_hint_target = _cell_rect(World.world_to_cell(player.global_position) + Vector2i(0, -1))
+			_hint_key = "" if UI.touch_on else "W"
 			return HINT_LIANA
 		if place == "" and player.tired():
 			return HINT_TIRED

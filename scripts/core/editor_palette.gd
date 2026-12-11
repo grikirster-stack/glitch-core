@@ -18,9 +18,11 @@ const GROUND: Array[int] = [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS, ID
 const ORES: Array[int] = [IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE,
 		IDs.T.SULFUR_ORE, IDs.T.SCRAP_ORE]
 ## Вкладка «Блоки»: из чего строят. Свои блоки мира (файл мира) дописываются сюда же.
+## Блоки двора у Большого дерева (ADR-012) — в конце: дерево с домиком рисуют и на своей карте.
 const BLOCKS: Array[int] = [IDs.T.LOG, IDs.T.GLASS, IDs.T.ROOM_PANEL, IDs.T.DOOR, IDs.T.STEEL_WALL,
 		IDs.T.LIGHT_CRYSTAL, IDs.T.RUBBER, IDs.T.COPPER_BLOCK, IDs.T.IRON_BLOCK, IDs.T.CRYSTAL_BLOCK,
-		IDs.T.STEEL, IDs.T.PANEL, IDs.T.LIGHT_DOOR, IDs.T.VENT_GRATE]
+		IDs.T.STEEL, IDs.T.PANEL, IDs.T.LIGHT_DOOR, IDs.T.VENT_GRATE,
+		IDs.T.PLANKS, IDs.T.ROOF, IDs.T.BARK, IDs.T.BARK_HOLLOW, IDs.T.FOLIAGE, IDs.T.GARLAND]
 ## Порода, в которую сеятель сеет ресурс: камень, глина, песок и песчаник. Трава, снег и
 ## всё построенное остаются как были.
 const HOSTS: Array[int] = [IDs.T.STONE, IDs.T.DIRT, IDs.T.SAND, IDs.T.SANDSTONE]
