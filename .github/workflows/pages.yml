@@ -1,0 +1,104 @@
+name: Страницы
+
+# «Правила» и «Политика данных» с издателем (docs/adr/0017-store-card-and-money.md, § 3.1).
+# В репозитории страницы лежат заготовками: вместо издателя и почты — {{ИЗДАТЕЛЬ}} и {{ПОЧТА}}.
+# Имя и адрес — в secrets STORE_PUBLISHER и STORE_EMAIL; сайт собирает tools/store/pages.py и
+# выкладывает в GitHub Pages. В файлы репозитория имя и адрес не попадают — только на сайт.
+#
+#  * Pages включает владелец: Settings → Pages → Source: GitHub Actions. Пока не включён —
+#    страницы собираются и проверяются, но не выкладываются; прогон зелёный.
+#  * Пока нет секретов — на странице «автор игры» и ссылка на раздел обращений.
+#  * В PR сайт только собирается, без секретов: так правка заготовки проверена до слияния,
+#    даже когда остальной CI её не касается (правки в docs/ игру не трогают).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/rules.md
+      - docs/privacy.md
+      - tools/store/**
+      - .github/workflows/pages.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - docs/rules.md
+      - docs/privacy.md
+      - tools/store/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Выкладка не отменяется на полпути: следующая подождёт.
+concurrency:
+  group: pages-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Сборка страниц
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.pages.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Сборщик проверяет себя
+        run: python3 -B -m unittest discover -s tools/store
+
+      # С секретами — ещё и поиск имени и почты издателя по всем файлам репозитория: их там
+      # быть не должно (ADR-017, § 3.3). В PR секретов нет: проверяются только заготовки.
+      - name: Заготовки в порядке, издателя в репозитории нет
+        env:
+          STORE_PUBLISHER: ${{ github.event_name != 'pull_request' && secrets.STORE_PUBLISHER || '' }}
+          STORE_EMAIL: ${{ github.event_name != 'pull_request' && secrets.STORE_EMAIL || '' }}
+        run: python3 -B tools/store/pages.py --check
+
+      - name: Собрать сайт
+        env:
+          STORE_PUBLISHER: ${{ github.event_name != 'pull_request' && secrets.STORE_PUBLISHER || '' }}
+          STORE_EMAIL: ${{ github.event_name != 'pull_request' && secrets.STORE_EMAIL || '' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -B tools/store/pages.py --out _site --rev "$GITHUB_SHA"
+
+      - name: Включён ли Pages
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          deploy=false
+          if [ "$EVENT" = "pull_request" ]; then
+            echo "PR: сайт собран и проверен, выкладка — после слияния"
+          elif gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then
+            deploy=true
+          else
+            echo "::notice::GitHub Pages не включён (Settings → Pages → Source: GitHub Actions): страницы собраны, но не выложены"
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/configure-pages@v6
+        if: steps.pages.outputs.deploy == 'true'
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.pages.outputs.deploy == 'true'
+        with:
+          path: _site
+
+  deploy:
+    name: Выкладка
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

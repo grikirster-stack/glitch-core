@@ -5,9 +5,10 @@ name: CI
 # напрямую из официальных релизов godotengine — без сторонних actions.
 #
 # Как устроено, чтобы не ждать:
-#  * «Что изменилось» смотрит список файлов. Правки только в документах и в питоне
-#    видеоинструментов (docs/, tools/video/*.py) игру не трогают — её джобы пропускаются,
-#    прогон зелёный за несколько секунд.
+#  * «Что изменилось» смотрит список файлов. Правки только в документах, в питоне
+#    видеоинструментов и в сборщике страниц для магазина (docs/, tools/video/*.py,
+#    tools/store/) игру не трогают — её джобы пропускаются, прогон зелёный за несколько
+#    секунд. Страницы и их сборщик проверяет свой прогон — .github/workflows/pages.yml.
 #  * Новый коммит в PR отменяет прогон прежнего.
 #  * Сценарии идут с --fixed-fps 60: кадр игры — ровно 1/60 с игрового времени, без
 #    ожидания часов стены. Ожидания сценариев считаются по игровому времени
@@ -56,7 +57,7 @@ jobs:
             [ "$(echo "$files" | wc -l)" -ge 300 ] && files=""
           fi
           if [ -n "$files" ]; then
-            other=$(echo "$files" | grep -vE '^(docs/|tools/video/[^ ]*\.(py|md|json|txt)$|[^/]+\.md$|LICENSE$|\.github/ISSUE_TEMPLATE/)' || true)
+            other=$(echo "$files" | grep -vE '^(docs/|tools/video/[^ ]*\.(py|md|json|txt)$|tools/store/|[^/]+\.md$|LICENSE$|\.github/ISSUE_TEMPLATE/|\.github/workflows/pages\.yml$)' || true)
             if [ -z "$other" ]; then game=false; fi
             echo "файлов: $(echo "$files" | wc -l); вне документов и видео:"
             echo "${other:-нет}" | head -20
