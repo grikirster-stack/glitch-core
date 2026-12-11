@@ -12,11 +12,17 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * клиент говорит в чате готовую фразу «Спасибо!» — хранитель рядом слышит и отвечает
 ##    «Мяу!», как ответил бы игрок: клиент видит его строку в чате и облачко;
 ##  * нашивка на грудке хранителя у клиента та же, что у хоста: номер рисунка и число стежков;
-##  * клиент жмёт E у поста — ему (и только ему) хост отвечает, чем занят хранитель.
+##  * хроника мира (Chronicle): герой клиента пробыл в мире полминуты — он гость смены; рассвет
+##    закрывает смену — в записи то, что хранитель починил; клиент получает те же записи кадром
+##    CHRONICLE, слово в слово;
+##  * чего хранителю не хватает (резина) — у клиента в хвосте состояния поста: подсказка у
+##    таблички и карточка мира называют предмет и число;
+##  * клиент жмёт E у поста — у него открывается журнал на странице «Мир»: хроника, сосед и
+##    чем он занят, кто сейчас в мире.
 ## В конце хост возвращает обычный мир.
 
 const FILE: String = "res://worlds/keeper_glade.json"
-const KEYS: Array = ["hole", "patch"]
+const KEYS: Array = ["hole", "patch", "chron"]
 const WAIT: float = 25.0
 
 
@@ -28,6 +34,7 @@ func _init() -> void:
 
 func run_host() -> void:
 	share_clear(KEYS)
+	Chronicle.reset()   # мир сценария новый — и хроника у него своя
 	var src: String = FileAccess.get_file_as_string(FILE)
 	ok("хост: файл мира с уставом применён", WorldPack.apply_text(src) == "" and WorldPack.has_keeper())
 	var seed0: int = World.world_seed
@@ -48,6 +55,7 @@ func run_host() -> void:
 	Net.session["pack"] = ""
 	WorldPack.clear()
 	_make(seed0)
+	Chronicle.reset()
 	ok("хост: обычный мир вернулся, хранителя нет", not WorldPack.active() and World.keeper_post() == null)
 	finish()
 
@@ -97,8 +105,44 @@ func _host_fix(post: KeeperPost) -> void:
 	post.patch_done = 6
 	share_put("patch", [post.patch_no, post.patch_done])
 	await barrier("thanks", 1, 30.0)
-	# Клиент у поста жмёт E: герой клиента — прокси, отвечает хост.
+	await _host_chronicle(post, p0)
+	# Клиент у поста жмёт E: у него открывается страница «Мир» журнала.
 	await barrier("talk", 1, 20.0)
+
+
+## Хроника мира: гость, рассвет с работой хранителя, чего ему не хватает — и всё это у клиента.
+func _host_chronicle(post: KeeperPost, p0: Player) -> void:
+	var nw: NetWorld = Game.net_world
+	var nick: String = String(p0.nick) if p0 != null else ""
+	var guest: bool = await wait_until(func() -> bool:
+		return not Chronicle.list.is_empty() and (Chronicle.list[Chronicle.list.size() - 1]["who"] as Array).has(nick), 45.0)
+	ok("хост: герой клиента пробыл в мире полминуты — он гость этой смены в хронике", guest and nick != "",
+			str(Chronicle.list))
+	# Рассвет: смена закрыта — в её записи то, что хранитель починил.
+	var day: int = Game.day_number
+	Game.day_number += 1
+	Chronicle.on_day(Game.day_number)
+	var rec: Dictionary = Chronicle.list[0] if not Chronicle.list.is_empty() else {}
+	ok("хост: рассвет — в записи прошлой смены гости и починенное бревно", int(rec.get("a", 0)) == day
+			and (rec.get("who", []) as Array).has(nick) and int((rec.get("n", {}) as Dictionary).get("fix", 0)) == 1
+			and Chronicle.body(rec, "Попрыгун").contains("Попрыгун — поставлено блоков: 1"), str(rec))
+	# Резины нет, а батут пробит: её он ждёт от игроков.
+	var box: Chest = post.chest()
+	for s in box.slots:
+		if not s.is_empty() and s.id == IDs.I.RUBBER:
+			s.take(s.count)
+	var pad: Rect2i = World.pack_structures[1]["rect"]
+	World.set_tile(pad.position.x + 2, pad.position.y + 1, IDs.T.AIR)
+	var asks: bool = await wait_until(func() -> bool: return post.asks == [[IDs.I.RUBBER, 1]], 8.0)
+	ok("хост: резины нет — хранитель ждёт один блок от игроков", asks and post.state == KeeperPost.St.WAIT, str(post.asks))
+	var lines: Array = []
+	for r in Chronicle.list:
+		lines.append(Chronicle.line(r, "Попрыгун"))
+	var sent0: int = nw.chronicle_tx
+	share_put("chron", lines)
+	await barrier("chron", 1, 30.0)
+	ok("хост: хроника ушла клиенту кадром, а не только снимком входа", nw.chronicle_tx >= 1 and sent0 >= 1,
+			"кадров %d" % nw.chronicle_tx)
 
 
 # ------------------------------------------------------------------ КЛИЕНТ
@@ -110,6 +154,17 @@ func _resident_lines(chat: NetChat) -> int:
 		if String(m["nick"]) == "Попрыгун":
 			n += 1
 	return n
+
+
+## Хроника у клиента — те же записи, что положил хост (строки Chronicle.line), слово в слово.
+func _chron_same() -> bool:
+	var want_lines = share_get("chron")
+	if not (want_lines is Array) or (want_lines as Array).size() != Chronicle.list.size():
+		return false
+	for k in Chronicle.list.size():
+		if Chronicle.line(Chronicle.list[k], "Попрыгун") != String(want_lines[k]):
+			return false
+	return true
 
 
 func run_client(i: int) -> void:
@@ -126,6 +181,7 @@ func run_client(i: int) -> void:
 		await barrier("fixed")
 		await barrier("hello")
 		await barrier("thanks")
+		await barrier("chron")
 		await barrier("talk")
 		await barrier("done")
 		finish()
@@ -192,16 +248,44 @@ func run_client(i: int) -> void:
 			and post.patch_drawing() == Atelier.guide_cells(5) and Atelier.used(cells) == 6 and not post.patch_runs().is_empty(),
 			"рисунок %d, стежков %d" % [post.patch_no, post.patch_done])
 	await barrier("thanks")
-	# E у поста: отвечает хост — лично этому игроку.
+	# Хроника мира: те же записи, что у хоста, — слово в слово; чего не хватает хранителю.
+	# Хост сначала ждёт, пока герой клиента пробудет в мире полминуты, и только потом кладёт строки.
+	var same: bool = await wait_until(_chron_same, 90.0)
+	var got = share_get("chron")
+	ok("c%d: хроника мира у клиента — те же записи, что у хоста: гости и работа хранителя" % i, same
+			and nw.chronicle_rx >= 1 and got is Array and not (got as Array).is_empty()
+			and String(got[0]).contains(me) and String(got[0]).contains("Попрыгун — поставлено блоков: 1"),
+			"кадров %d, у клиента %s, у хоста %s" % [nw.chronicle_rx, str(Chronicle.list), str(got)])
+	var rubber: String = DB.item_name(IDs.I.RUBBER)
+	var waits: bool = await wait_until(func() -> bool: return post.asks == [[IDs.I.RUBBER, 1]], 10.0)
+	ok("c%d: чего хранителю не хватает — у клиента в состоянии поста: подсказка у таблички называет предмет и число" % i,
+			waits and post.logic_hint() == "Попрыгун ждёт: %s ×1 — в сундук рядом" % rubber
+			and post.now_line() == "ждёт блоки: нужных в сундуке нет", "%s | %s" % [str(post.asks), post.logic_hint()])
+	await barrier("chron")
+	# E у поста: журнал на странице «Мир» — у того, кто нажал.
+	var journal: JournalPanel = UI.journal
 	aim(post.global_position)
 	await wait(0.3)
 	var tg: Dictionary = player.interact_target()
 	hold(KEY_E)
 	await wait(0.3)
 	release(KEY_E)
-	var told: bool = await wait_until(func() -> bool: return note_has("следит за порядком"), 5.0)
-	ok("c%d: E у поста — ответ, чем занят хранитель, и слова «хранитель» в нём нет" % i, near and told
-			and tg.get("node") == post and not note_has("хранител"), "цель E: %s" % str(tg.get("kind", "")))
+	var opened: bool = await wait_until(func() -> bool: return journal.visible and journal.page == JournalPanel.PAGE_WORLD, 5.0)
+	var card: PackedStringArray = PackedStringArray()
+	for s in journal.world_card():
+		card.append(String(s[0]))
+	var text: String = " | ".join(card)
+	ok("c%d: E у поста — журнал на странице «Мир»: мир, сосед и чем он занят, кто сейчас в мире, чего ему не хватает" % i,
+			near and opened and tg.get("node") == post and card.size() >= 5 and card[0] == "МИР «ПОЛЯНА ПОПРЫГУНА»"
+			and text.contains("Сосед: Попрыгун — ждёт блоки") and text.contains("Сейчас в мире: ") and text.contains(me)
+			and text.contains("Соседу не хватает: %s ×1" % rubber), "цель E: %s · %s" % [str(tg.get("kind", "")), text])
+	journal.world_placed()
+	var top: Dictionary = journal._world_recs[journal._world_recs.size() - 1] if not journal._world_recs.is_empty() else {}
+	ok("c%d: на странице — записи хроники с хоста; слова «хранитель» ни в карточке, ни в записях нет" % i,
+			journal._world_recs.size() == Chronicle.list.size() and String(top.get("head", "")).contains("в гостях")
+			and String(top.get("head", "")).contains(me) and not text.to_lower().contains("хранител")
+			and not str(journal._world_recs).to_lower().contains("хранител") and not note_has("хранител"), str(top))
+	journal.close()
 	await barrier("talk")
 	await barrier("done")
 	finish()

@@ -3753,6 +3753,12 @@ func _local_interaction_input() -> void:
 		_e_took = true
 		_e_used = true
 		_rent(tgk["node"] as SkiRental)
+	elif tgk.get("kind") == ET_STALL and tgk.get("node") is KeeperPost:
+		# Табличка соседа: хроника мира — журнал на странице «Мир».
+		_e_took = true
+		_e_used = true
+		_sfx_self("pickup", -12.0, 1.1)
+		UI.open_world_page()
 	elif tgk.get("kind") == ET_PAIL:
 		_e_took = true
 		_e_used = true

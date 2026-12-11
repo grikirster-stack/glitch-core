@@ -46,6 +46,12 @@ const WINDOW_TICKS: int = 20
 ## 20 Гц ≈ 4.9 КБ/с на клиента; остаток ждёт в очереди по порядку. Обрушение озера
 ## без бюджета — 13 КБ/с (замер mp_world_deltas --mp-fluid-cap=0).
 const FLUID_CELLS_PER_TICK: int = 60
+## Хроника мира (Chronicle) уходит клиентам не чаще раза в столько мс: записи правятся редко
+## (рассвет, вошёл игрок, рейс, рекорд), но несколько правок подряд — один кадр.
+const CHRONICLE_GAP_MS: int = 2000
+## Клиент: список хроники больше этого не разбирается (сорок самых длинных записей — 68 КБ,
+## обычных — 11 КБ; в кадре они сжаты).
+const CHRONICLE_MAX_BYTES: int = 131072
 
 # --- хост
 ## Клиенты, получившие снимок (в рассылке дельт): peer_id → true.
@@ -81,6 +87,11 @@ var last_host_hash: int = 0
 var globals_rx: int = 0
 ## Хост: сколько раз GLOBAL ушёл сразу, не дожидаясь такта (сигнал, перенос метки).
 var globals_now: int = 0
+## Хроника мира (Chronicle): сколько раз хост её разослал, сколько раз клиент её получил и
+## сколько байт был последний кадр хоста.
+var chronicle_tx: int = 0
+var chronicle_rx: int = 0
+var chronicle_bytes: int = 0
 
 # --- оба
 ## Размер последнего снимка, Б.
@@ -91,6 +102,9 @@ var _global_t: float = 0.0
 var _hash_t: float = 0.0
 var _global_dirty: bool = false
 var _hash_now: bool = false
+## Хост: какую правку хроники (Chronicle.rev) клиенты уже получили и когда (мс) её слали.
+var _chron_rev: int = -1
+var _chron_ms: int = -1000000
 var _fluid_sent: PackedByteArray = PackedByteArray()   ## хост: уровни, которые есть у клиентов
 var _fl_queue: PackedInt32Array = PackedInt32Array()   ## хост: клетки воды к отправке, по порядку
 var _fl_flag: PackedByteArray = PackedByteArray()      ## 1 — клетка уже в очереди
@@ -117,6 +131,7 @@ func _ready() -> void:
 	Net.on(NetCodec.Msg.SCHEMES, _on_schemes)   # тетрадь этого мира (SchemeBook)
 	Net.on(NetCodec.Msg.SCHEME_UP, _on_scheme_up)
 	Net.on(NetCodec.Msg.CABLE, _on_cable)       # канатка: канаты и гондолы (Cableway)
+	Net.on(NetCodec.Msg.CHRONICLE, _on_chronicle)   # хроника мира (Chronicle)
 	# События глобального состояния — в ближайший такт, а не через секунду.
 	Game.day_started.connect(_mark_global.unbind(1))
 	Game.objective_changed.connect(_mark_global.unbind(1))
@@ -221,6 +236,7 @@ func _host_tick(delta: float) -> void:
 	if synced.is_empty():
 		_global_dirty = false
 		return
+	_send_chronicle()
 	# Сверка — только когда хвост воды отправлен: иначе клиент законно отстаёт.
 	var with_hash: bool = (_hash_now or _hash_t >= Net.WORLD_HASH_PERIOD) and _fl_queue.is_empty()
 	if with_hash or _global_dirty or _global_t >= 1.0 / float(Net.GLOBAL_HZ):
@@ -364,6 +380,48 @@ func _send_global(with_hash: bool) -> void:
 		Net.send(NetCodec.Msg.GLOBAL, payload, int(id))
 
 
+## Хост: хроника мира изменилась — всем, кто в мире (весь список: он короткий). Вошедший
+## получает её в снимке; правку, сделанную позже, — этим кадром.
+func _send_chronicle() -> void:
+	if Chronicle.rev == _chron_rev:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _chron_ms < CHRONICLE_GAP_MS:
+		return
+	_chron_rev = Chronicle.rev
+	_chron_ms = now
+	var payload: PackedByteArray = pack_chronicle(Chronicle.list)
+	for id in synced:
+		Net.send(NetCodec.Msg.CHRONICLE, payload, int(id))
+	chronicle_tx += 1
+	chronicle_bytes = payload.size()
+
+
+## Кадр CHRONICLE: длина несжатого списка u32 и сам список (var_to_bytes), сжатый ZSTD. В
+## записях повторяются ключи и ники: сорок записей — 11 КБ списком, а в кадре — в разы меньше.
+static func pack_chronicle(list: Array) -> PackedByteArray:
+	var raw: PackedByteArray = var_to_bytes(list)
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(4)
+	out.encode_u32(0, raw.size())
+	out.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
+	return out
+
+
+## Список записей из кадра CHRONICLE (null — кадр кривой или список больше CHRONICLE_MAX_BYTES).
+static func unpack_chronicle(payload: PackedByteArray):
+	if payload.size() < 5:
+		return null
+	var raw_size: int = payload.decode_u32(0)
+	if raw_size <= 0 or raw_size > CHRONICLE_MAX_BYTES:
+		return null
+	var raw: PackedByteArray = payload.slice(4).decompress(raw_size, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != raw_size:
+		return null
+	var v = bytes_to_var(raw)
+	return v if v is Array else null
+
+
 ## Хост: отдать GLOBAL сейчас, не ждать такта. Сигнал и перенос метки зовут это,
 ## чтобы поздний вход и уже вошедшие увидели клетку в том же кадре, не через секунду.
 func publish_global() -> void:
@@ -416,6 +474,9 @@ func send_snapshot(peer: int) -> void:
 	synced[peer] = true
 	snapshots_sent += 1
 	_global_dirty = true
+	# Хроника — в снимке: единственному клиенту слать её следом незачем.
+	if synced.size() == 1:
+		_chron_rev = Chronicle.rev
 	# Дуги уже в снимке. Повтор CORE — после него: кадр до снимка клиент
 	# отбрасывает, а между снимком и следующим CORE окно пустое (#180).
 	Game.net_core_to(peer)
@@ -464,6 +525,16 @@ func _on_graves(sender: int, payload: PackedByteArray) -> void:
 	var v = bytes_to_var(payload)
 	if v is Array:
 		World.set_graves(v)
+
+
+## Клиент: хроника мира с хоста — весь список записей (Chronicle.clean приводит его в порядок).
+func _on_chronicle(sender: int, payload: PackedByteArray) -> void:
+	if not Net.is_client() or sender != 1 or payload.size() > CHRONICLE_MAX_BYTES:
+		return
+	var v = unpack_chronicle(payload)
+	if v is Array:
+		Chronicle.from_net(v)
+		chronicle_rx += 1
 
 
 ## Клиент: тетрадь этого мира с хоста — весь список схем.

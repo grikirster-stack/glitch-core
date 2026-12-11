@@ -18,7 +18,9 @@ extends ScenarioBase
 ##  * сохранение помнит постройки, номер просьбы и то, что он ждёт ответа;
 ##  * из воздуха он не строит: в просьбе названо, сколько каких блоков у него есть, рисунок не
 ##    по запасу мир не берёт; блоки кончились посреди стройки — оставляет её как есть;
-##  * журнал мира: попросил, не подошло, принял, построил.
+##  * журнал мира: попросил, не подошло, принял, построил;
+##  * хроника мира (Chronicle): каждая своя постройка записана; с названием — только там, где в
+##    чате игры разрешён свой текст, иначе — «придумано и построено своё» числом.
 
 const FILE: String = "res://worlds/keeper_glade.json"
 const SLOT: String = "keeper_head_test"
@@ -523,6 +525,26 @@ func _build_first() -> void:
 			_post.fixed - fixed0, blocks, _chest_count(IDs.I.STONE), stone0])
 	ok("достроил — отдыхает: отсчёт до следующей постройки пошёл заново", not _post.head_busy() and _post.head_rest < 30.0
 			and _post.head_n == 1 and _post.head_names == ["Башенка"], "отдых %.1f" % _post.head_rest)
+	ok("хроника мира: своя постройка записана — без названия: свой текст в чате этой игры не разрешён",
+			_chron_own() == {"total": 1, "names": []} and not str(Chronicle.list).contains("Башенка")
+			and Chronicle.body(Chronicle.list[Chronicle.list.size() - 1], "Попрыгун").contains("Придумано и построено своих построек: 1"),
+			str(Chronicle.list))
+
+
+## Свои постройки соседа в хронике мира: сколько всего и какие записаны с названием.
+func _chron_own() -> Dictionary:
+	var total: int = 0
+	var names: Array = []
+	for rec in Chronicle.list:
+		for e in rec["ev"]:
+			if String(e[0]) != "own":
+				continue
+			if String(e[1]) != "":
+				names.append(String(e[1]))
+				total += 1
+			else:
+				total += int(e[3])
+	return {"total": total, "names": names}
 
 
 func _own_cells() -> void:
@@ -552,9 +574,15 @@ func _second_and_rebuild() -> void:
 			and _ask().get("built") == ["Беседка", "Батут", "Башенка"], str(_ask().get("built")))
 	# Где встанет вторая площадка — пока на ней пусто: потом там будут его же блоки.
 	var want1: Rect2i = _place(1)
+	# Игра, где в чате разрешён свой текст: название его постройки пойдёт в хронику мира.
+	KeeperPost.test_chat_mode = ChatRules.Mode.TEXT
 	_answer(SWING, 5)
 	await wait_until(func() -> bool: return _post.works.has(1), 6.0)
 	var built: bool = await _wait_built()
+	ok("хроника мира: там, где в чате разрешён свой текст, постройка записана с названием", _chron_own() == {"total": 2,
+			"names": ["Качели"]}, str(Chronicle.list))
+	# А в игре «только готовые фразы» — снова без названия.
+	KeeperPost.test_chat_mode = ChatRules.Mode.PHRASES
 	var r0: Rect2i = KeeperHead.work_rect(_post.works[0])
 	var r1: Rect2i = KeeperHead.work_rect(_post.works.get(1, {}))
 	ok("вторая постройка стоит на второй площадке, первая — на своей", built and _stands(1, SWING) and _stands(0, TOWER)
@@ -569,6 +597,9 @@ func _second_and_rebuild() -> void:
 			and _stands(0, GATE) and _stands(1, SWING) and World.get_tile(r0.position.x + 5, r0.end.y - 4) == IDs.T.AIR
 			and KeeperHead.work_rect(_post.works[0]) == r0 and _post.head_n == 3
 			and _post.head_names == ["Башенка", "Качели", "Ворота"], str(_post.head_names))
+	KeeperPost.test_chat_mode = -1
+	ok("хроника мира: «только готовые фразы» — перестроенное записано числом, названия «Ворота» в хронике нет",
+			_chron_own() == {"total": 3, "names": ["Качели"]} and not str(Chronicle.list).contains("Ворота"), str(Chronicle.list))
 
 
 # ------------------------------------------------------------------ СОХРАНЕНИЕ
@@ -655,6 +686,8 @@ func _journal() -> void:
 			bad == 0 and int(count.get("ask", 0)) == 8 and int(count.get("rejected", 0)) == 3 and int(count.get("accepted", 0)) == 5
 			and int(count.get("built", 0)) == 4 and int(count.get("trimmed", 0)) == 1
 			and notes.has("Башенка: Сложил башенку — с неё видно поляну."), "%s, кривых строк %d" % [str(count), bad])
+	ok("хроника мира помнит все пять его построек — и после загрузки, и ту, что осталась недостроенной",
+			_chron_own() == {"total": 5, "names": ["Качели"]}, str(Chronicle.list))
 
 
 # ------------------------------------------------------------------ УБОРКА
@@ -672,6 +705,7 @@ func _restore(plain_hash: int) -> void:
 	_wipe()
 	KeeperHead.test_dir = ""
 	KeeperHead.test_id = ""
+	KeeperPost.test_chat_mode = -1
 	player.server_ghost = false
 	WorldPack.clear()
 	_make()

@@ -144,6 +144,7 @@ func reset_run() -> void:
 	relay_timer = 0.0
 	lock_quest = 0
 	world_schemes = []
+	Chronicle.reset()               # хроника — у каждого мира своя (страница «Мир» журнала)
 	core_arcs = 0
 	core_cell = Vector2i(-1, -1)
 	core_cells = []
@@ -249,6 +250,8 @@ func _process(delta: float) -> void:
 	_tick_mobs()
 	_tick_village_hint()
 	_tick_flora(delta)
+	# Хроника мира: кто пробыл в мире полминуты — гость этой смены.
+	Chronicle.tick(delta)
 	# Рыба в озёрах растёт сама (Fishery): раз в две секунды.
 	_waters_t += delta
 	if _waters_t >= 2.0:
@@ -289,6 +292,9 @@ func advance_clock(dt: float) -> void:
 		for h in (players if not players.is_empty() else [local_player]):
 			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
 				give_fish(h, FISH_DAWN)
+	# Хроника мира закрывает прошлую смену раньше всех: автосохранение рассвета пишет её уже
+	# закрытой.
+	Chronicle.on_day(day_number)
 	day_started.emit(day_number)
 	notify(dawn_line(day_number), DAWN_COLOR)
 	update_objective()
@@ -978,6 +984,7 @@ func _signal_finish() -> void:
 	relay_timer = 0.0
 	relay_active = false
 	signal_sends += 1
+	Chronicle.note("signal", "", "", signal_sends)
 	var again: bool = signal_sent
 	signal_sent = true
 	if again:
@@ -2463,6 +2470,7 @@ func save_state() -> Dictionary:
 		if not editor_state.is_empty():
 			d["editor"] = editor_state.duplicate(true)   # камера, масштаб, быстрый ряд кистей
 	d["world_schemes"] = world_schemes.duplicate(true)
+	d["chronicle"] = Chronicle.to_save()   # хроника мира: в файле и в снимке входа
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
 	d["waters"] = waters.duplicate(true)
@@ -2515,6 +2523,8 @@ func load_state(d: Dictionary) -> void:
 	# Задания Мурграда: файл до котиков — деревня с нуля.
 	village = Village.clean_state(d.get("village", []))
 	set_world_schemes(d.get("world_schemes", []))
+	# Хроника мира: файл до хроники — пустая, счёт соседа считается с этой загрузки.
+	Chronicle.from_save(d.get("chronicle", null))
 	# Плоды: длина — по растениям мира (файл до растений — всё полное).
 	if d.get("plants") is Array:
 		World.apply_plant_specs(d["plants"])

@@ -1431,6 +1431,8 @@ func _raid_finish(resolved: bool) -> void:
 	if UI.hud != null:
 		UI.hud.raid_line = line
 	Game.notify(line, Color(0.85, 0.9, 1.0))
+	# Хроника мира: налёт отбит (или не дошёл) — либо что-то сломал.
+	Chronicle.note("hit" if resolved and Game.raid_damage != "" else "raid")
 
 
 func _raid_clear() -> void:

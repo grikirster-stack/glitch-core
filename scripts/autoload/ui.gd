@@ -687,6 +687,20 @@ func toggle_journal() -> void:
 		journal.open()
 
 
+## Журнал на странице «Мир» (E у таблички соседа): хроника мира — что тут было.
+func open_world_page() -> void:
+	if Game.first_flight():
+		return
+	panel.close()
+	schemes.close()
+	storage.close()
+	neuron.close()
+	clockwork.close()
+	if not journal.visible:
+		journal.open()
+	journal.show_page(JournalPanel.PAGE_WORLD)
+
+
 ## N: тетрадь схем (docs/logic.md). Окно одно за раз. page ≥ 0 — открыть на этой схеме.
 func toggle_schemes(page: int = -1) -> void:
 	if schemes.visible and page < 0:

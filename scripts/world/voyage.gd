@@ -1687,6 +1687,7 @@ func _hop_links(to: String) -> void:
 		Links.write_flight(int(p.net_uid), String(card["id"]), gives_return)
 		Net.send(NetCodec.Msg.TRAVEL, NetCodec.encode_travel(0, String(card["biome"]), int(card["port"]),
 				card["addrs"], String(card["name"])), id)
+		Chronicle.note("out", Chronicle.nick_of(p), String(card["name"]))   # хроника мира: рейс отсюда
 		n += 1
 	print("СОЗВЕЗДИЕ: котолёт унёс %d в мир «%s»" % [n, String(card["name"])])
 	aboard.clear()
