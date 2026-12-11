@@ -29,6 +29,7 @@ const YARD_SEED: int = 2
 const STEP: int = ClockworkConsole.Cmd.STEP
 const TURN: int = ClockworkConsole.Cmd.TURN
 const HOLD: int = ClockworkConsole.Cmd.WAIT
+const END: int = ClockworkConsole.Cmd.END
 
 var _seed0: int = 0
 var _post: KeeperPost = null
@@ -78,10 +79,11 @@ func _file(src: String) -> void:
 	for s in specs:
 		if String(s["kind"]) == "Clockwork":
 			console = s
-	ok("машины в legend: шесть описаний у «Часового», символ — номер описания, лента пульта — словами",
+	var five: int = ClockworkConsole.rep(5)
+	ok("машины в legend: шесть описаний у «Часового», символ — номер описания, лента пульта — словами, с блоками «повтори»",
 			specs.size() == 6 and int((sentry["legend"] as Dictionary)["E"]) <= WorldPack.MACHINE_BASE
 			and int(console.get("dir", -1)) == 1 and int(console.get("item", -1)) == IDs.I.CLOCKWORK
-			and (console.get("state", {}) as Dictionary).get("tape") == [TURN, STEP, STEP, STEP, STEP, STEP, HOLD, TURN, STEP, STEP, STEP, STEP, STEP],
+			and (console.get("state", {}) as Dictionary).get("tape") == [TURN, five, STEP, END, HOLD, TURN, five, STEP, END],
 			str(console))
 	var k: Dictionary = pack.get("keeper", {})
 	ok("устав: библиотека «на вырост» из двух построек, за новую — через смену; держит и их; сид мира — из файла",
@@ -187,8 +189,9 @@ func _placed() -> void:
 	var e1: Ember = _m(0, 6) as Ember
 	ok("«Часовой»: огонёк, мигалка на два такта по 2 с, плитка, пульт, зелёный огонёк, плитка и лампа — как в файле",
 			e0 != null and e0.dir == 0 and e0.color == Beams.R and blink != null and blink.half_ticks() == 20
-			and _m(0, 2) is PressurePlate and con != null and con.dir == 1 and con.tape_len() == 13
-			and con.tape_text().begins_with("кругом, шаг, шаг") and e1 != null and e1.color == Beams.G
+			and _m(0, 2) is PressurePlate and con != null and con.dir == 1 and con.tape_len() == 9
+			and con.tape_text() == "кругом, повтори 5, шаг, конец, жди, кругом, повтори 5, шаг, конец"
+			and con.tape_check() == [ClockworkConsole.Why.NONE, -1] and e1 != null and e1.color == Beams.G
 			and _m(0, 7) is PressurePlate and _m(0, 8) is SignalLamp and not World.machines.has(_at(0, 4)),
 			"лента «%s»" % (con.tape_text() if con != null else "?"))
 	ok("под машинами — пол постройки; заводной котик стоит на плитке слева от пульта и смотрит влево",
@@ -449,7 +452,8 @@ func _library() -> void:
 			floor_ok = false
 	var organ_con: ClockworkConsole = _console(2, 4)
 	ok("собрал «Шарманку» сам, по блоку и по машине из сундука: пол, 19 машин, пульт с лентой, пианино с нотами",
-			built and machines == 19 and floor_ok and organ_con != null and organ_con.dir == 1 and organ_con.tape_len() == 14
+			built and machines == 19 and floor_ok and organ_con != null and organ_con.dir == 1 and organ_con.tape_len() == 11
+			and organ_con.tape_check() == [ClockworkConsole.Why.NONE, -1]
 			and organ_con.kept and (_m(2, 7) as MeowPiano).dir == 2 and (_m(2, 9) as MeowPiano).dir == 0
 			and (_m(2, 15) as MeowPiano).dir == 3 and (_m(2, 19) as MeowPiano).dir == 1 and (_m(2, 8) as BeamDelay).ticks() == 5
 			and _post.fixed - fixed0 == organ.get_area() - 1 and _chest_count(IDs.I.PIANO) == pianos0 - 7,

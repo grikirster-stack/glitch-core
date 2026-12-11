@@ -2,10 +2,14 @@ class_name ClockworkPanel
 extends Control
 ## Окно пульта (E у пульта; ADR-008, docs/clockwork.md) — лента заводного котика:
 ##   * лента — два ряда по восемь клеток; светлая черта — курсор: туда встанет новая команда,
-##     тап по клетке переставляет его;
+##     тап по клетке переставляет его и говорит, что это за команда;
 ##   * палитра — команды, которые котик знает: «шаг», «кругом», «вверх», «вниз», «жди», «возьми»,
 ##     «положи». Других он не понимает, и набрать их нечем. «Убрать» стирает клетку перед
 ##     курсором, «очистить» — всю ленту;
+##   * блоки — второй ряд палитры: «повтори», «пока», «если» и «иначе». Блок встаёт на ленту
+##     двумя клетками — заголовок и «конец», курсор — между ними: туда и ставят его команды.
+##     Блок виден цветом: его клетки залиты, команды внутри подчёркнуты. Нажатие на клетку
+##     «повтори», когда курсор уже стоит сразу за ней, — число кругов на единицу больше (bump);
 ##   * «пуск», «стоп», «на место» и «медленно» (такт вдвое длиннее);
 ##   * «берёт» — образец груза: кнопка открывает поверх окна вещи из рюкзака героя; тап по
 ##     вещи — «возьми» берёт только такие, «любое» — то, что лежит в сундуке первым. Вещь
@@ -31,10 +35,19 @@ const GAP: float = 8.0
 ## Клетка ленты в окне: не крупнее стольких px, зазор между клетками.
 const SLOT_MAX: float = 64.0
 const SLOT_GAP: float = 6.0
-## Стоя команды палитры идут рядами по стольку кнопок.
+## Стоя команды палитры идут рядами по стольку кнопок: два ряда команд и ряд блоков.
 const TALL_COLS: int = 4
-## Лёжа кнопка «очистить» шире кнопки команды на столько её ширин.
-const CLEAR_EXTRA: float = 0.25
+## Высота кнопки палитры: стоя и лёжа.
+const TALL_BTN_H: float = 60.0
+const WIDE_BTN_H: float = 56.0
+## Лёжа пуск, стоп, «медленно» и «на место» стоят справа от ленты в два ряда: ширина этого
+## места (не меньше), зазор до ленты и доля левого столбца («пуск» и «медленно» — шире).
+const RUN_W: float = 232.0
+const RUN_GAP: float = 16.0
+const RUN_SPLIT: float = 0.58
+## Лёжа клетка ленты не выше, чем (высота окна − столько) / 2: остальное — заголовок, два ряда
+## палитры, две строки состояния и подвал.
+const WIDE_REST: float = 316.0
 ## Кнопка «берёт» в заголовке окна (лёжа): ширина. Стоя она — отдельный ряд на всю ширину.
 const WANT_W: float = 190.0
 ## Выбор образца: вещей из рюкзака не больше стольких (и «любое» первым), клеток в ряду лёжа
@@ -69,6 +82,10 @@ var _note_t: float = 0.0
 var caret: int = 0
 ## Сколько секунд назад ленту правили из этого окна: до ответа хоста курсор не подгоняется.
 var _caret_t: float = 9.0
+## Последняя правка числа повторов из этого окна: [клетка, число] и сколько секунд назад. До
+## ответа хоста следующий тап считает от этого числа, а не от старого на ленте.
+var _bump: Array = [-1, 0]
+var _bump_t: float = 9.0
 ## Открыт выбор образца груза (кнопка «берёт»): поверх окна — вещи из рюкзака героя.
 var picking: bool = false
 
@@ -110,6 +127,7 @@ func _process(delta: float) -> void:
 		close()
 		return
 	_caret_t += delta
+	_bump_t += delta
 	if _caret_t > 1.0:
 		caret = clampi(caret, 0, console.tape_len())
 	queue_redraw()
@@ -155,9 +173,9 @@ func _panel_size() -> Vector2:
 
 
 ## Кнопки окна: имя → прямоугольник (сценарии и съёмка жмут их по имени): close, клетки ленты
-## slot:0 … slot:15, команды палитры cmd:1 … cmd:7 (номер — ClockworkConsole.Cmd), erase, clear,
-## run, stop, home, slow, want (образец груза). Пока открыт выбор образца — ещё его клетки
-## (pick_layout): pick:any, pick:now, pick:<ячейка рюкзака>.
+## slot:0 … slot:15, команды палитры cmd:1 … cmd:7 и блоки cmd:8 … cmd:11 (номер —
+## ClockworkConsole.Cmd), erase, clear, run, stop, home, slow, want (образец груза). Пока
+## открыт выбор образца — ещё его клетки (pick_layout): pick:any, pick:now, pick:<ячейка рюкзака>.
 ## status и pick:box — не кнопки: место строки состояния и рамка выбора.
 func buttons() -> Dictionary:
 	_layout()
@@ -208,7 +226,8 @@ static func pick_layout(pr: Rect2, tall: bool, picks: Array) -> Dictionary:
 	return out
 
 
-## Раскладка окна pr: лёжа кнопки идут рядами, стоя (tall) — столбиком; touch — крестик крупнее.
+## Раскладка окна pr: стоя (tall) кнопки идут столбиком, лёжа лента стоит слева, пуск — справа
+## от неё, под ними — два ряда палитры; touch — крестик крупнее.
 static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 	var o: Vector2 = pr.position
 	var pw: float = pr.size.x
@@ -217,59 +236,75 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 	var cw: float = pw - 2.0 * PAD
 	var close_size: Vector2 = Vector2(48.0, 44.0) if touch else Vector2(36.0, 36.0)
 	var out: Dictionary = {"close": Rect2(o + Vector2(pw - 12.0 - close_size.x, 7.0), close_size)}
-	if not tall:
-		# Лёжа «берёт» стоит в заголовке, слева от крестика: рядам кнопок высота не лишняя.
-		out["want"] = Rect2(o + Vector2(pw - 12.0 - close_size.x - 12.0 - WANT_W, 7.0), Vector2(WANT_W, close_size.y))
 	var per_row: int = ClockworkConsole.TAPE_ROW
-	var slot: float = floorf(minf(SLOT_MAX, (cw - SLOT_GAP * float(per_row - 1)) / float(per_row)))
-	if not tall:
-		slot = minf(slot, floorf((ph - 330.0) * 0.5))
-	var tx: float = x0 + floorf((cw - slot * float(per_row) - SLOT_GAP * float(per_row - 1)) * 0.5)
-	var y: float = o.y + 58.0
-	for i in Balance.CLOCKWORK_TAPE:
-		out["slot:%d" % i] = Rect2(tx + float(i % per_row) * (slot + SLOT_GAP),
-				y + float(i / per_row) * (slot + SLOT_GAP), slot, slot)
 	var tape_rows: int = (Balance.CLOCKWORK_TAPE + per_row - 1) / per_row
-	y += float(tape_rows) * slot + float(tape_rows - 1) * SLOT_GAP + 14.0
+	var gaps: float = SLOT_GAP * float(per_row - 1)
 	var cmds: Array[int] = ClockworkConsole.PALETTE
+	var blocks: Array[int] = ClockworkConsole.BLOCKS
+	var y: float = o.y + 58.0
 	if tall:
-		# Стоя: команды в два ряда (как ходить — и что делать), под ними «убрать» и «очистить»,
-		# ниже — столбик пуска.
+		# Стоя: лента посередине; команды в два ряда (как ходить — и что делать), блоки —
+		# третьим; под ними «убрать» и «очистить», «берёт», пуск и ряд «стоп — на место — медленно».
+		var slot: float = floorf(minf(SLOT_MAX, (cw - gaps) / float(per_row)))
+		var tx: float = x0 + floorf((cw - slot * float(per_row) - gaps) * 0.5)
+		for i in Balance.CLOCKWORK_TAPE:
+			out["slot:%d" % i] = Rect2(tx + float(i % per_row) * (slot + SLOT_GAP),
+					y + float(i / per_row) * (slot + SLOT_GAP), slot, slot)
+		y += float(tape_rows) * slot + float(tape_rows - 1) * SLOT_GAP + 14.0
 		var bw: float = floorf((cw - GAP * float(TALL_COLS - 1)) / float(TALL_COLS))
 		for k in cmds.size():
 			out["cmd:%d" % cmds[k]] = Rect2(x0 + float(k % TALL_COLS) * (bw + GAP),
-					y + float(k / TALL_COLS) * (72.0 + GAP), bw, 72.0)
-		y += float((cmds.size() + TALL_COLS - 1) / TALL_COLS) * (72.0 + GAP)
+					y + float(k / TALL_COLS) * (TALL_BTN_H + GAP), bw, TALL_BTN_H)
+		y += float((cmds.size() + TALL_COLS - 1) / TALL_COLS) * (TALL_BTN_H + GAP)
+		for k in blocks.size():
+			out["cmd:%d" % blocks[k]] = Rect2(x0 + float(k % TALL_COLS) * (bw + GAP),
+					y + float(k / TALL_COLS) * (TALL_BTN_H + GAP), bw, TALL_BTN_H)
+		y += float((blocks.size() + TALL_COLS - 1) / TALL_COLS) * (TALL_BTN_H + GAP)
 		var half: float = floorf((cw - GAP) * 0.5)
-		out["erase"] = Rect2(x0, y, half, 52.0)
-		out["clear"] = Rect2(x0 + half + GAP, y, half, 52.0)
-		y += 52.0 + GAP
+		out["erase"] = Rect2(x0, y, half, 48.0)
+		out["clear"] = Rect2(x0 + half + GAP, y, half, 48.0)
+		y += 48.0 + GAP
 		out["want"] = Rect2(x0, y, cw, 48.0)
 		y += 48.0 + 12.0
-		out["run"] = Rect2(x0, y, cw, 64.0)
-		y += 64.0 + GAP
-		out["stop"] = Rect2(x0, y, half, 56.0)
-		out["home"] = Rect2(x0 + half + GAP, y, half, 56.0)
+		out["run"] = Rect2(x0, y, cw, 56.0)
 		y += 56.0 + GAP
-		out["slow"] = Rect2(x0, y, cw, 48.0)
+		var third: float = floorf((cw - GAP * 2.0) / 3.0)
+		out["stop"] = Rect2(x0, y, third, 48.0)
+		out["home"] = Rect2(x0 + third + GAP, y, third, 48.0)
+		out["slow"] = Rect2(x0 + 2.0 * (third + GAP), y, x0 + cw - (x0 + 2.0 * (third + GAP)), 48.0)
 		y += 48.0 + 14.0
 	else:
-		# Лёжа: ряд команд с «убрать» и «очистить», под ним ряд пуска. «Очистить» — слово
-		# длиннее, кнопка шире: в ряду девять кнопок, и каждой подписи нужно место.
-		var n: int = cmds.size() + 2
-		var bw: float = floorf((cw - GAP * float(n - 1)) / (float(n) + CLEAR_EXTRA))
+		# Лёжа «берёт» стоит в заголовке, слева от крестика: рядам кнопок высота не лишняя.
+		out["want"] = Rect2(o + Vector2(pw - 12.0 - close_size.x - 12.0 - WANT_W, 7.0), Vector2(WANT_W, close_size.y))
+		# Лента — слева; справа от неё, вровень с её рядами, — «пуск» и «стоп», «медленно» и
+		# «на место».
+		var slot: float = floorf(minf(SLOT_MAX, (cw - RUN_W - RUN_GAP - gaps) / float(per_row)))
+		slot = minf(slot, floorf((ph - WIDE_REST) * 0.5))
+		for i in Balance.CLOCKWORK_TAPE:
+			out["slot:%d" % i] = Rect2(x0 + float(i % per_row) * (slot + SLOT_GAP),
+					y + float(i / per_row) * (slot + SLOT_GAP), slot, slot)
+		var rx: float = x0 + slot * float(per_row) + gaps + RUN_GAP
+		var rw: float = x0 + cw - rx
+		var wide: float = floorf((rw - GAP) * RUN_SPLIT)
+		var low: float = y + slot + SLOT_GAP
+		out["run"] = Rect2(rx, y, wide, slot)
+		out["stop"] = Rect2(rx + wide + GAP, y, rw - wide - GAP, slot)
+		out["slow"] = Rect2(rx, low, wide, slot)
+		out["home"] = Rect2(rx + wide + GAP, low, rw - wide - GAP, slot)
+		y += float(tape_rows) * slot + float(tape_rows - 1) * SLOT_GAP + 14.0
+		# Два ряда палитры по семь мест: команды, а под ними — блоки и, через место, «убрать»
+		# и «очистить».
+		var cols: int = cmds.size()
+		var bw: float = floorf((cw - GAP * float(cols - 1)) / float(cols))
 		for k in cmds.size():
-			out["cmd:%d" % cmds[k]] = Rect2(x0 + float(k) * (bw + GAP), y, bw, 64.0)
-		var ex: float = x0 + float(cmds.size()) * (bw + GAP)
-		out["erase"] = Rect2(ex, y, bw, 64.0)
-		out["clear"] = Rect2(ex + bw + GAP, y, x0 + cw - (ex + bw + GAP), 64.0)
-		y += 64.0 + GAP + 2.0
-		var qw: float = floorf((cw - GAP * 3.0) / 4.0)
-		var k2: int = 0
-		for name in ["run", "stop", "home", "slow"]:
-			out[name] = Rect2(x0 + float(k2) * (qw + GAP), y, qw, 52.0)
-			k2 += 1
-		y += 52.0 + 12.0
+			out["cmd:%d" % cmds[k]] = Rect2(x0 + float(k) * (bw + GAP), y, bw, WIDE_BTN_H)
+		y += WIDE_BTN_H + GAP
+		for k in blocks.size():
+			out["cmd:%d" % blocks[k]] = Rect2(x0 + float(k) * (bw + GAP), y, bw, WIDE_BTN_H)
+		var ex: float = x0 + float(cols - 2) * (bw + GAP)
+		out["erase"] = Rect2(ex, y, bw, WIDE_BTN_H)
+		out["clear"] = Rect2(ex + bw + GAP, y, bw, WIDE_BTN_H)
+		y += WIDE_BTN_H + 12.0
 	out["status"] = Rect2(x0, y, cw, o.y + ph - 50.0 - y)
 	return out
 
@@ -301,7 +336,11 @@ func click(pos: Vector2) -> void:
 			continue
 		if String(name).begins_with("slot:"):
 			var i: int = int(String(name).substr(5))
-			set_caret(i if pos.x < r.get_center().x else i + 1)
+			if pos.x < r.get_center().x:
+				set_caret(i)
+				_explain(i)
+			else:
+				press(String(name))
 		elif name != "status":
 			press(String(name))
 		return
@@ -316,8 +355,32 @@ func set_caret(at: int) -> void:
 	queue_redraw()
 
 
-## Кнопка по имени: close, slot:i (курсор после клетки i), cmd:N, erase, clear, run, stop,
-## home, slow, want (открыть и закрыть выбор образца), pick:any, pick:<ячейка рюкзака>.
+## Что за команда в клетке i ленты — строкой окна.
+func _explain(i: int) -> void:
+	if console != null and is_instance_valid(console) and i >= 0 and i < console.tape_len():
+		_say(ClockworkConsole.cmd_help(console.cmd_at(i)))
+
+
+## Число кругов блока «повтори» в клетке i — на единицу больше; после наибольшего — снова
+## наименьшее.
+func bump(i: int) -> void:
+	if console == null or not is_instance_valid(console) or console.cmd_at(i) != ClockworkConsole.Cmd.REPEAT:
+		return
+	var n: int = (int(_bump[1]) if int(_bump[0]) == i and _bump_t < 1.0 else console.reps_at(i)) + 1
+	if n > ClockworkConsole.REP_MAX:
+		n = ClockworkConsole.REP_MIN
+	_bump = [i, n]
+	_bump_t = 0.0
+	_say("Повторов — %d. Нажми на клетку ещё раз — станет больше." % n)
+	console.command(player, ClockworkConsole.ACT_NUM, ClockworkConsole.insert_arg(i, n), func(said: String) -> void:
+		_say(said))
+	Sfx.play("pickup", -14.0, 0.9 + 0.06 * float(n))
+	queue_redraw()
+
+
+## Кнопка по имени: close, slot:i (курсор после клетки i; он уже там, а в клетке «повтори» —
+## число кругов на единицу больше), cmd:N, erase, clear, run, stop, home, slow, want (открыть
+## и закрыть выбор образца), pick:any, pick:<ячейка рюкзака>.
 func press(name: String) -> void:
 	if name == "close":
 		close()
@@ -342,15 +405,30 @@ func press(name: String) -> void:
 		queue_redraw()
 		return
 	if name.begins_with("slot:"):
-		set_caret(int(name.substr(5)) + 1)
+		var i: int = int(name.substr(5))
+		if caret == i + 1 and console.cmd_at(i) == ClockworkConsole.Cmd.REPEAT:
+			bump(i)
+		else:
+			set_caret(i + 1)
+			_explain(i)
 		return
 	if name.begins_with("cmd:"):
-		if console.tape_len() >= console.tape.size() and _caret_t > 1.0:
-			_say("Лента полна: на ней %d команд." % console.tape.size())
+		var c: int = int(name.substr(4))
+		# Лента у клиента сразу после своей правки отстаёт от хоста: тогда решает хост.
+		var fresh: bool = Net.is_authority() or _caret_t > 1.0
+		var no: String = console.can_add(caret, c) if fresh else ""
+		if no != "":
+			_say(no)
 			return
-		console.command(player, ClockworkConsole.ACT_INSERT, ClockworkConsole.insert_arg(caret, int(name.substr(4))), cb)
+		var was: int = caret
+		_say(ClockworkConsole.cmd_help(c))
 		caret = mini(caret + 1, console.tape.size())
 		_caret_t = 0.0
+		console.command(player, ClockworkConsole.ACT_INSERT, ClockworkConsole.insert_arg(was, c), func(said: String) -> void:
+			_say(said)
+			# Хост команду не поставил — курсор возвращается.
+			if said != "":
+				caret = was)
 		Sfx.play("pickup", -14.0, 1.2)
 		queue_redraw()
 		return
@@ -358,8 +436,13 @@ func press(name: String) -> void:
 		"erase":
 			if console.tape_len() > 0 or _caret_t <= 1.0:
 				var at: int = maxi(0, caret - 1)
+				# Заголовок блока и его «конец» уходят вместе: курсор — туда, где была клетка.
+				var before: int = 0
+				for g in console.erase_list(at):
+					if int(g) < at:
+						before += 1
 				console.command(player, ClockworkConsole.ACT_ERASE, at, cb)
-				caret = at
+				caret = at - before
 				_caret_t = 0.0
 				Sfx.play("pickup", -14.0, 0.9)
 		"clear":
@@ -409,6 +492,9 @@ func status_line() -> String:
 		tail += " В лапах: %s." % held
 	match console.state:
 		ClockworkConsole.St.FAIL:
+			# Блоки ленты не сходятся (лента из файла мира): как её починить.
+			if ClockworkConsole.is_syntax(console.why):
+				return s + ". " + String(ClockworkConsole.WHY_FIX.get(console.why, "Поправь ленту.")) + tail
 			return s + ". Котик остановился: поправь ленту и нажми «пуск»." + tail
 		ClockworkConsole.St.DONE:
 			return s + ". «Пуск» — ещё раз с того места, где котик стоит." + tail
@@ -416,6 +502,9 @@ func status_line() -> String:
 			return s + "." + tail
 	if console.tape_len() == 0:
 		return s + ". Нажимай команды — они встают в ленту по порядку." + tail
+	# Курсор стоит сразу за «повтори»: сколько кругов и как это число поменять.
+	if caret > 0 and console.cmd_at(caret - 1) == ClockworkConsole.Cmd.REPEAT:
+		return s + ". Повторов — %d: нажми на клетку «повтори» ещё раз — станет больше." % console.reps_at(caret - 1) + tail
 	return s + ". «Пуск» — котик выполнит их по порядку." + tail
 
 
@@ -527,8 +616,11 @@ func _draw_picker(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
 
 
 ## Лента: занятые клетки со значками, выполняемая — в рамке, отказ — красным, курсор — чертой.
+## Блок виден цветом: заголовок, «иначе» и «конец» залиты, команды блока подчёркнуты полоской —
+## у вложенного блока она по верху клетки. На клетке «повтори» — число кругов.
 func _draw_tape(bs: Dictionary) -> void:
 	var n: int = console.tape_len()
+	var p: Dictionary = ClockworkConsole.parse(console.tape)
 	for i in console.tape.size():
 		var r: Rect2 = bs["slot:%d" % i]
 		var failed: bool = console.state == ClockworkConsole.St.FAIL and i == console.cur
@@ -536,11 +628,24 @@ func _draw_tape(bs: Dictionary) -> void:
 			draw_rect(r, C_SLOT_EMPTY)
 			draw_rect(r, Color(C_DIM, 0.35), false, 1.0)
 			continue
-		draw_rect(r, C_FAIL if failed else C_SLOT)
+		draw_rect(r, C_FAIL if failed else ClockworkConsole.cell_fill(console.tape, p, i, C_SLOT))
+		var band: float = maxf(3.0, floorf(r.size.y / 12.0))
+		var bands: Array = ClockworkConsole.cell_bands(console.tape, p, i)
+		if (bands[0] as Color).a > 0.0:
+			draw_rect(Rect2(r.position.x, r.end.y - band, r.size.x, band), bands[0])
+		if (bands[1] as Color).a > 0.0:
+			draw_rect(Rect2(r.position.x, r.position.y, r.size.x, band), bands[1])
 		draw_rect(r, Color(C_DIM, 0.6), false, 1.0)
+		var ink: Color = Color.WHITE if failed else C_INK
 		var px: float = floorf((r.size.x - 14.0) / 5.0)
-		var at: Vector2 = (r.get_center() - Vector2(px, px) * 2.5).floor()
-		ClockworkConsole.draw_glyph(self, console.cmd_at(i), at, px, Color.WHITE if failed else C_INK)
+		if console.cmd_at(i) == ClockworkConsole.Cmd.REPEAT:
+			# «Повтори»: «×N» — сколько кругов; идёт блок — сколько их осталось.
+			var unit: float = maxf(2.0, floorf((r.size.x - 8.0) / 7.0))
+			ClockworkConsole.draw_times(self, console.reps_shown(i), (r.get_center() - Vector2(unit * 3.5, unit * 2.5)).floor(),
+					unit, ink)
+		else:
+			var at: Vector2 = (r.get_center() - Vector2(px, px) * 2.5).floor()
+			ClockworkConsole.draw_glyph(self, console.cmd_at(i), at, px, ink)
 		if console.state == ClockworkConsole.St.RUN and i == console.cur:
 			draw_rect(r.grow(2.0), C_NOW, false, 3.0)
 	# Курсор: перед клеткой caret; за последней клеткой ряда — у её правого края.
@@ -553,13 +658,11 @@ func _draw_tape(bs: Dictionary) -> void:
 
 func _draw_buttons(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
 	for c in ClockworkConsole.PALETTE:
-		var r: Rect2 = bs["cmd:%d" % c]
-		draw_rect(r, C_BTN)
-		draw_rect(r, C_EDGE, false, 1.0)
-		var px: float = floorf((r.size.y - float(fs) - 22.0) / 5.0)
-		ClockworkConsole.draw_glyph(self, c, Vector2(floorf(r.get_center().x - px * 2.5), r.position.y + 8.0), px, C_INK)
-		draw_string(font, Vector2(r.position.x, r.end.y - 8.0), ClockworkConsole.CMD_NAME[c], HORIZONTAL_ALIGNMENT_CENTER,
-				r.size.x, fs, C_TEXT)
+		_draw_cmd(bs["cmd:%d" % c], c, C_BTN, font, fs)
+	# Кнопки блоков — цвета своего блока («иначе» — цвета «если»).
+	for c in ClockworkConsole.BLOCKS:
+		var kind: int = ClockworkConsole.Cmd.IF if c == ClockworkConsole.Cmd.ELSE else c
+		_draw_cmd(bs["cmd:%d" % c], c, (ClockworkConsole.BLOCK_FILL[kind] as Color).darkened(0.3), font, fs)
 	_btn(bs["erase"], "убрать", font, fs, C_BTN)
 	_btn(bs["clear"], "очистить", font, fs, C_BTN)
 	var running: bool = console.state == ClockworkConsole.St.RUN
@@ -570,6 +673,21 @@ func _draw_buttons(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
 	if console.slow:
 		draw_rect(bs["slow"], C_ON, false, 2.0)
 	_draw_want(bs["want"], font, fs)
+
+
+## Кнопка палитры: значок команды c и её слово под ним.
+func _draw_cmd(r: Rect2, c: int, fill: Color, font: Font, fs: int) -> void:
+	draw_rect(r, fill)
+	draw_rect(r, C_EDGE, false, 1.0)
+	var px: float = floorf((r.size.y - float(fs) - 22.0) / 5.0)
+	if c == ClockworkConsole.Cmd.REPEAT:
+		# «Повтори» — «×2»: таким блок встаёт на ленту.
+		ClockworkConsole.draw_times(self, ClockworkConsole.REP_MIN, Vector2(floorf(r.get_center().x - px * 3.5), r.position.y + 8.0),
+				px, C_INK)
+	else:
+		ClockworkConsole.draw_glyph(self, c, Vector2(floorf(r.get_center().x - px * 2.5), r.position.y + 8.0), px, C_INK)
+	draw_string(font, Vector2(r.position.x, r.end.y - 8.0), ClockworkConsole.CMD_NAME[c], HORIZONTAL_ALIGNMENT_CENTER,
+			r.size.x, fs, C_TEXT)
 
 
 ## Кнопка с подписью; sign: 1 — треугольник «пуск» слева от слова, 2 — квадрат «стоп».

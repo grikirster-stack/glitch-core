@@ -6,15 +6,18 @@ extends SceneTree
 ##   * docs/img/shots/clockwork_hands.png — курьер: огонёк и мигалка заводят пульт, котик взял
 ##     уголь из сундука, поднялся на ступеньку и несёт его в огонёк наверху; у ленты —
 ##     табличка с образцом груза;
-##   * docs/img/shots/clockwork_panel.png — окно пульта: лента, курсор, палитра, пуск, кнопка
-##     «берёт» с образцом;
+##   * docs/img/shots/clockwork_loops.png — блоки: котик идёт по лестнице лентой «повтори:
+##     если стена — вверх, иначе — шаг», второй дошёл до стены лентой «пока — шаг» и повернул;
+##   * docs/img/shots/clockwork_panel.png — окно пульта: лента курьера с двумя блоками
+##     «повтори», курсор, палитра команд и блоков, пуск, кнопка «берёт» с образцом;
 ##   * docs/img/shots/clockwork_pick.png — выбор образца груза поверх окна: «любое» и вещи из
 ##     рюкзака героя.
-## С ключом --phone — ещё и окно на телефоне лёжа с отказом котика, в .work/shots/ (в репозиторий не идёт).
+## С ключом --phone — ещё и окно на телефоне с отказом котика, в .work/shots/ (в репозиторий
+## не идёт): лёжа, а при --resolution 720x1600 — стоя.
 ##
 ## Классы с автозагрузками (машины) в --script не компилируются заранее — команды ленты здесь
-## числами: 1 — шаг, 2 — кругом, 3 — жди, 4 — вверх, 5 — вниз, 6 — возьми, 7 — положи;
-## состояния: 1 — идёт, 3 — отказ.
+## числами: 1 — шаг, 2 — кругом, 3 — жди, 4 — вверх, 5 — вниз, 6 — возьми, 7 — положи; блоки —
+## словами (set_tape берёт и строку); состояния: 1 — идёт, 3 — отказ.
 ##
 ## Headless не рисует. Окно за экраном, без звука, скрипт сам выходит:
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
@@ -25,6 +28,10 @@ const OUT: String = "res://docs/img/shots/clockwork.png"
 const OUT_PANEL: String = "res://docs/img/shots/clockwork_panel.png"
 const OUT_HANDS: String = "res://docs/img/shots/clockwork_hands.png"
 const OUT_PICK: String = "res://docs/img/shots/clockwork_pick.png"
+const OUT_LOOPS: String = "res://docs/img/shots/clockwork_loops.png"
+## Кадр блоков: из окна 1280×720 — полоса с двумя дорожками.
+const LOOPS_ZOOM: float = 3.6
+const LOOPS_CROP: Rect2i = Rect2i(0, 90, 1280, 540)
 const OUT_PHONE: String = "res://.work/shots/clockwork_panel_%s.png"
 const HARD_LIMIT: float = 60.0
 ## Кадр курьера: крупнее остальных, из окна 1280×720 — полоса с площадкой.
@@ -120,20 +127,22 @@ func _run() -> void:
 	# Курьер — отдельная площадка правее: камера уезжает к ней и возвращается.
 	var e3: int = await _hands(o + Vector2i(44, 2), player.get("camera") if player != null else null)
 	print("clockwork_shot: %s (%d)" % [OUT_HANDS, e3])
+	var e5: int = await _loops(o + Vector2i(-44, 2), player.get("camera") if player != null else null)
+	print("clockwork_shot: %s (%d)" % [OUT_LOOPS, e5])
 	if player != null and player.get("camera") != null:
 		(player.get("camera") as Camera2D).global_position = world.cell_to_world(o + Vector2i(8, 4))
 		(player.get("camera") as Camera2D).reset_smoothing()
-	# Окно пульта: лента из семи команд, курсор после третьей.
+	# Окно пульта: лента курьера с двумя блоками «повтори», курсор сразу за первым.
 	var e2: int = FAILED
 	var e4: int = FAILED
 	if ui != null and player != null and long != null:
-		long.call("set_tape", [TAKE, STEP, STEP, PUT, TURN, STEP, STEP, TURN])
+		long.call("set_tape", "возьми повтори 4 шаг конец положи кругом повтори 4 шаг конец кругом")
 		long.set("want_id", IDs.I.COAL)
 		player.global_position = world.cell_to_world(long.cell) + Vector2(0.0, -4.0)
 		await _frames(4)
 		ui.call("open_clockwork", long)
 		var panel: Node = ui.get("clockwork")
-		panel.call("set_caret", 3)
+		panel.call("set_caret", 2)
 		await _frames(20)
 		e2 = _save(OUT_PANEL)
 		print("clockwork_shot: %s (%d)" % [OUT_PANEL, e2])
@@ -146,11 +155,60 @@ func _run() -> void:
 		if OS.get_cmdline_user_args().has("--phone"):
 			long.set("state", 3)
 			long.set("why", 1)
-			long.set("cur", 3)
+			long.set("cur", 2)
 			ui.set("touch_on", true)
 			await _frames(20)
-			print("clockwork_shot: лёжа (%d)" % _save(OUT_PHONE % "wide"))
-	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK else 1)
+			var tall: bool = root.size.y > root.size.x
+			print("clockwork_shot: %s (%d)" % ["стоя" if tall else "лёжа", _save(OUT_PHONE % ("tall" if tall else "wide"))])
+	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK else 1)
+
+
+## Блоки: наверху котик поднимается по лестнице лентой «повтори 6: если стена — вверх, иначе —
+## шаг» (идёт четвёртый круг), внизу котик лентой «пока — шаг; кругом» дошёл до стены и
+## повернул. Над пультами — ленты: клетки блоков залиты, команды подчёркнуты.
+func _loops(at: Vector2i, cam: Camera2D) -> int:
+	for x in range(at.x - 8, at.x + 20):
+		for y in range(at.y - 8, at.y + 9):
+			world.set_tile(x, y, IDs.T.AIR)
+	# Лестница: пол, ступенька в блок, ещё ступенька.
+	for x in range(at.x - 8, at.x + 20):
+		world.set_tile(x, at.y + 1, IDs.T.STONE)
+		world.set_tile(x, at.y + 5, IDs.T.STONE)
+	for x in range(at.x + 4, at.x + 20):
+		world.set_tile(x, at.y, IDs.T.STONE)
+	for x in range(at.x + 7, at.x + 20):
+		world.set_tile(x, at.y - 1, IDs.T.STONE)
+	var climb = _put(at, 0, [])
+	if climb != null:
+		climb.call("set_tape", "повтори 6 если вверх иначе шаг конец конец")
+		_pose(climb, Vector2i(5, -1), 1, 1, 0, 4)
+		climb.set("_reps", PackedByteArray([3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
+		climb.queue_redraw()
+	# Коридор: стена в шестой клетке.
+	var low: Vector2i = at + Vector2i(0, 4)
+	world.set_tile(low.x + 7, low.y, IDs.T.STONE)
+	world.set_tile(low.x + 7, low.y - 1, IDs.T.STONE)
+	var walk = _put(low, 0, [])
+	if walk != null:
+		walk.call("set_tape", "пока шаг конец кругом")
+		_pose(walk, Vector2i(6, 0), -1, 1, 0, 3)
+	var zoom: Vector2 = cam.zoom if cam != null else Vector2.ONE
+	if cam != null:
+		cam.zoom = Vector2(LOOPS_ZOOM, LOOPS_ZOOM)
+		cam.global_position = world.cell_to_world(at + Vector2i(6, 1))
+		cam.reset_smoothing()
+	var fogs: Array = []
+	for n in current_scene.get_children():
+		if n.get_script() != null and n.get_script().get_global_name() == "FogLayer" and n.visible:
+			n.visible = false
+			fogs.append(n)
+	await _frames(40)
+	var err: int = _save(OUT_LOOPS, LOOPS_CROP)
+	for n in fogs:
+		n.visible = true
+	if cam != null:
+		cam.zoom = zoom
+	return err
 
 
 ## Курьер: огонёк и мигалка заводят пульт; перед котиком сундук, за ним ступенька, наверху —

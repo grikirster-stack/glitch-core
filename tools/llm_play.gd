@@ -1096,8 +1096,10 @@ func _panel_status() -> Dictionary:
 	if cwp != null and cwp.visible and cwp.console != null and is_instance_valid(cwp.console):
 		# Окно пульта заводного котика: что на ленте и экранные центры кнопок (click или
 		# setup.clockwork_press): close, slot:0…15, cmd:1 (шаг), cmd:2 (кругом), cmd:3 (жди),
-		# cmd:4 (вверх), cmd:5 (вниз), cmd:6 (возьми), cmd:7 (положи), erase, clear, run, stop, home,
-		# slow.
+		# cmd:4 (вверх), cmd:5 (вниз), cmd:6 (возьми), cmd:7 (положи), блоки cmd:8 (повтори — встаёт
+		# с «конец», курсор между ними), cmd:9 (пока), cmd:10 (если), cmd:11 (иначе), erase, clear,
+		# run, stop, home, slow. slot:N ставит курсор за клеткой N; он уже там, а в клетке
+		# «повтори» — число кругов на единицу больше.
 		var cw_x: Transform2D = cwp.get_global_transform_with_canvas()
 		var cw_buttons: Dictionary = {}
 		var cw_rects: Dictionary = cwp.buttons()
@@ -2901,9 +2903,16 @@ func _setup(s: Dictionary) -> void:
 				# why — причина отказа словом, steps — сколько команд выполнено с пуска; runs — сколько
 				# было пусков, beam_runs — сколько из них дал луч, beam — горит ли луч в пульте;
 				# hold — что котик несёт в лапах: [номер предмета, сколько] ([0, 0] — лапы пусты);
-				# want — образец груза: номер предмета (0 — берёт то, что лежит первым).
+				# want — образец груза: номер предмета (0 — берёт то, что лежит первым);
+				# reps — числа на клетках «повтори» по порядку ленты: пока котик идёт по блоку —
+				# сколько кругов осталось, иначе — сколько раз блок повторяет.
 				if String(m.kind) == "Clockwork":
 					var cat_at: Vector2i = m.call("cat_cell")
+					var cw_reps: Array = []
+					for cw_i in int(m.call("tape_len")):
+						if int(m.call("cmd_at", cw_i)) == 8:
+							cw_reps.append(int(m.call("reps_shown", cw_i)))
+					mi["reps"] = cw_reps
 					mi["hold"] = [int(m.get("hold_id")), int(m.get("hold_n"))]
 					mi["want"] = int(m.get("want_id"))
 					mi["tape"] = String(m.call("tape_text"))
@@ -3134,7 +3143,9 @@ func _setup(s: Dictionary) -> void:
 			if String(k) == "on" and mm.has_method("set_on"):
 				mm.call("set_on", bool(props[k]))
 			elif String(k) == "tape" and mm.has_method("set_tape"):
-				# Пульт заводного котика: лента — команды числами (1 — шаг, 2 — кругом, 3 — жди).
+				# Пульт заводного котика: лента словами («повтори 3 шаг конец») или команды числами
+				# (1 — шаг, 2 — кругом, 3 — жди, …, 8 + 16 × N — повтори N, 9 — пока, 10 — если,
+				# 11 — иначе, 12 — конец).
 				mm.call("set_tape", props[k])
 			elif String(k) == "want" and mm.has_method("set_want"):
 				# Пульт: образец груза — номер предмета (0 — образца нет, берёт то, что лежит первым).
