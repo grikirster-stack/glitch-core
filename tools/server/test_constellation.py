@@ -130,6 +130,154 @@ class ConfigTests(unittest.TestCase):
                 constellation.set_public(config, "yard", "не адрес")
 
 
+def write_rows(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+
+
+class OwnerModerationTests(unittest.TestCase):
+    """Обращения игроков (ADR-014, § 3.9): сводка, запрет входа, снятие срока."""
+
+    NOW = 1_800_000_000.0
+    BULLY = ("19b281985adc", "6b013fa9795a")        # метка в мире и метка для запрета
+    QUIET = ("43e40c32e081", "f65e9e2427d8")
+
+    def world_files(self, folder):
+        """Мир «home»: на одного игрока жалуются трое, другого модератор отметил для взрослого."""
+        config = constellation.load(write_config(folder, two_worlds(folder)))
+        home = config.links / "moderation" / "home"
+        day = 86400
+        write_rows(home / "reports.jsonl", [
+            {"t": self.NOW - 3 * day, "from": "aaaaaaaaaaaa", "on": self.BULLY[0], "reason": "rude", "n": 5,
+             "text": "ты ничего не умеешь, отойди", "tag": self.BULLY[1]},
+            {"t": self.NOW - 2 * day, "from": "bbbbbbbbbbbb", "on": self.BULLY[0], "reason": "scare", "n": 9,
+             "text": "я тебя найду", "tag": self.BULLY[1]},
+            {"t": self.NOW - 2 * day + 60, "from": "bbbbbbbbbbbb", "on": self.BULLY[0], "reason": "rude", "n": 0, "text": "",
+             "tag": self.BULLY[1]},
+            {"t": self.NOW - day, "from": "cccccccccccc", "on": self.BULLY[0], "reason": "rude", "n": 12,
+             "text": "уходи отсюда", "tag": self.BULLY[1]},
+            {"t": self.NOW - day, "from": self.BULLY[0], "on": "p7", "reason": "other", "n": 0, "text": ""},
+            {"t": self.NOW - 45 * day, "from": "aaaaaaaaaaaa", "on": "dddddddddddd", "reason": "rude", "n": 1,
+             "text": "давняя жалоба", "tag": "111111111111"},
+            {"нет": "времени"},
+        ])
+        (home / "reports.jsonl").write_text((home / "reports.jsonl").read_text(encoding="utf-8") + "не json\n", encoding="utf-8")
+        write_rows(home / "log.jsonl", [
+            {"t": self.NOW - 2 * day, "event": "act", "id": 4, "who": self.BULLY[0], "step": "purr10", "told": True,
+             "tag": self.BULLY[1]},
+            {"t": self.NOW - day, "event": "act", "id": 6, "who": self.BULLY[0], "step": "purr_day", "told": True},
+            {"t": self.NOW - day, "event": "act", "id": 6, "who": self.BULLY[0], "step": "warn", "told": True},
+            {"t": self.NOW - day, "event": "line", "n": 12, "who": self.BULLY[0], "category": "bullying", "acted": True},
+            {"t": self.NOW - day, "event": "line", "n": 13, "who": self.BULLY[0], "category": "bullying", "acted": False},
+            {"t": self.NOW - 3600, "event": "advice", "id": 9, "who": self.QUIET[0], "category": "lure", "confidence": 0.9,
+             "step": "purr_day", "online": True, "owner": True, "tag": self.QUIET[1]},
+            {"t": self.NOW - 3600, "event": "advice", "id": 9, "who": "eeeeeeeeeeee", "category": "rude", "confidence": 0.7,
+             "step": "warn", "online": True, "owner": False},
+        ])
+        constellation.write_json(home / "sanctions.json", {"version": 1, "purr": {self.BULLY[0]: self.NOW + 3600,
+                                                                                "ffffffffffff": self.NOW - 5}})
+        return config
+
+    def test_summary_names_who_needs_a_look_first(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = self.world_files(Path(directory))
+            home, yard = constellation.moderation_summary(config, self.NOW)
+            self.assertEqual((home["id"], yard["id"], yard["players"]), ("home", "yard", []))
+            # Первым — тот, кого модератор отметил для взрослого; потом — на кого жалуется больше игроков.
+            self.assertEqual([entry["token"] for entry in home["players"]], [self.QUIET[0], self.BULLY[0], "p7"])
+            quiet, bully, guest = home["players"]
+            self.assertEqual((quiet["tag"], len(quiet["owner"]), quiet["owner"][0]["category"], quiet["reports"]),
+                             (self.QUIET[1], 1, "lure", []))
+            self.assertEqual((bully["tag"], len(bully["reports"]), bully["reporters"], bully["reasons"]),
+                             (self.BULLY[1], 4, 3, {"rude": 3, "scare": 1}))
+            # Замурлыкан дважды («сказать, что так не надо» — не срок); замурлыкана одна реплика.
+            self.assertEqual((bully["purrs"], bully["lines"], bully["purr_until"]), (2, 1, self.NOW + 3600))
+            # Игрок без номера профиля: жалоба есть, метки для запрета нет.
+            self.assertEqual((guest["tag"], len(guest["reports"]), guest["ban"]), ("", 1, None))
+
+    def test_summary_in_words_has_no_nicks_and_tells_what_to_do(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = self.world_files(Path(directory))
+            with patch("builtins.print"):
+                constellation.ban(config, self.BULLY[1], 7, "травля", now=self.NOW)
+            text = "\n".join(constellation.summary_lines(config, self.NOW))
+            self.assertIn(f"метка {self.BULLY[1]} (в мире {self.BULLY[0]}): 4 жалобы от 3 игроков — грубит 3, пугает 1", text)
+            self.assertIn("«уходи отсюда»", text)
+            self.assertIn("на игрока, без реплики", text)
+            self.assertIn("… и ещё 1 раньше", text)
+            self.assertNotIn("ты ничего не умеешь", text)        # показаны три последние жалобы
+            self.assertIn("модератор: замурлыкан 2 раза; реплик замурлыкано 1; сейчас мурчит до", text)
+            self.assertIn("нужен взгляд взрослого: уговор уйти из игры", text)
+            self.assertIn("вход закрыт до", text)
+            self.assertIn("«травля»", text)
+            self.assertIn("метки для запрета нет", text)
+            self.assertIn("yard\n  жалоб и решений нет", text)
+            self.assertNotIn("давняя жалоба", text)              # старше тридцати дней
+            self.assertIn("constellation.py ban <метка>", text)
+            self.assertIn("constellation.py pardon <мир> <метка в мире>", text)
+
+    def test_ban_file_is_what_the_worlds_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            config = constellation.load(write_config(folder, two_worlds(folder)))
+            path = config.links / "moderation" / "bans.json"
+            with patch("builtins.print") as said:
+                self.assertEqual(constellation.ban(config, self.BULLY[1], 7, "  травля,\n два дня подряд ", now=self.NOW), 0)
+            self.assertIn("вход в наши миры закрыт до", said.call_args[0][0])
+            # Вид файла — тот, что читает игра (BanList): {"version": 1, "bans": {метка: {until, why, t}}}.
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(saved, {"version": 1, "bans": {self.BULLY[1]: {
+                "until": int(self.NOW + 7 * 86400), "why": "травля, два дня подряд", "t": int(self.NOW)}}})
+            self.assertFalse(path.with_name("bans.json.tmp").exists())
+            with patch("builtins.print"):
+                constellation.ban(config, self.QUIET[1], 0.5, "", now=self.NOW)
+                # Через сутки короткий запрет вышел: новая запись его из файла убирает.
+                constellation.ban(config, "0123456789ab", constellation.FOREVER_DAYS, "", now=self.NOW + 86400)
+            saved = json.loads(path.read_text(encoding="utf-8"))["bans"]
+            self.assertEqual(sorted(saved), sorted([self.BULLY[1], "0123456789ab"]))
+            self.assertGreater(saved["0123456789ab"]["until"], self.NOW + 50 * 365 * 86400)
+            for broken in ("Борис", "0123456789AB", "0123456789a", ""):
+                with self.assertRaisesRegex(ValueError, "двенадцать знаков"):
+                    constellation.ban(config, broken, 7, "", now=self.NOW)
+            with self.assertRaisesRegex(ValueError, "больше нуля"):
+                constellation.ban(config, self.BULLY[1], 0, "", now=self.NOW)
+
+    def test_unban_and_list(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            config = constellation.load(write_config(folder, two_worlds(folder)))
+            with patch("builtins.print") as said:
+                self.assertEqual(constellation.show_bans(config, now=self.NOW), 0)
+                self.assertEqual(said.call_args[0][0], "Запретов нет.")
+                constellation.ban(config, self.BULLY[1], 7, "травля", now=self.NOW)
+                constellation.ban(config, self.QUIET[1], 1, "", now=self.NOW)
+                constellation.show_bans(config, now=self.NOW)
+                listed = [call[0][0] for call in said.call_args_list[-2:]]
+                self.assertTrue(listed[0].startswith(self.QUIET[1]) and listed[1].startswith(self.BULLY[1]), listed)
+                self.assertIn("«травля»", listed[1])
+                self.assertEqual(constellation.unban(config, self.BULLY[1], now=self.NOW), 0)
+                self.assertEqual(constellation.unban(config, self.BULLY[1], now=self.NOW), 1)
+            self.assertEqual(list(constellation.read_bans(config, self.NOW)), [self.QUIET[1]])
+            self.assertEqual(constellation.read_bans(config, self.NOW + 2 * 86400), {})
+            # Мусор вместо файла — запретов нет, команда не падает.
+            (config.links / "moderation" / "bans.json").write_text("не json", encoding="utf-8")
+            self.assertEqual(constellation.read_bans(config, self.NOW), {})
+
+    def test_pardon_removes_the_term_from_the_world_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = self.world_files(Path(directory))
+            path = config.links / "moderation" / "home" / "sanctions.json"
+            with patch("builtins.print"):
+                self.assertEqual(constellation.pardon(config, "home", self.BULLY[0]), 0)
+                self.assertEqual(constellation.pardon(config, "home", self.BULLY[0]), 1)
+                self.assertEqual(constellation.pardon(config, "yard", self.BULLY[0]), 1)     # у мира файла сроков нет
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"version": 1, "purr": {"ffffffffffff": self.NOW - 5}})
+            with self.assertRaisesRegex(ValueError, "нет мира"):
+                constellation.pardon(config, "нет", self.BULLY[0])
+            home = constellation.moderation_summary(config, self.NOW)[0]
+            self.assertEqual([entry["purr_until"] for entry in home["players"] if entry["token"] == self.BULLY[0]], [0])
+
+
 class UnitTests(unittest.TestCase):
     def test_unit_runs_the_current_build_and_stops_with_a_save(self):
         with tempfile.TemporaryDirectory() as directory:

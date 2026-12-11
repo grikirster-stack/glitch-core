@@ -48,6 +48,10 @@ msgid "Игрок"
 msgstr "Player"
 
 #: scripts/autoload/net.gd
+msgid "вход в этот мир для тебя пока закрыт — так решили взрослые, которые его держат"
+msgstr "this world is closed to you for now — the grown-ups who run it decided so"
+
+#: scripts/autoload/net.gd
 msgid "два пробела подряд"
 msgstr "two spaces in a row"
 
@@ -796,6 +800,10 @@ msgstr "You can't talk like that in the game. For ten minutes your words will co
 #: scripts/net/chat_watch.gd
 msgid "Так говорить в игре нельзя. До завтра твои слова будут мурчанием"
 msgstr "You can't talk like that in the game. Until tomorrow your words will come out as purring"
+
+#: scripts/net/chat_watch.gd
+msgid "Твои слова снова слышны как обычно"
+msgstr "Your words can be heard as usual again"
 
 #: scripts/net/chat_watch.gd
 msgid "Эти слова прозвучали мурчанием: не рассказывай о себе в чате"

@@ -31,6 +31,9 @@ signal connection_failed(reason: String)
 signal roster_changed
 ## Узнали (или не узнали) адрес для друзей из интернета — см. public_address/public_note.
 signal public_address_changed
+## Хост: игроку закрыт вход (BanList), через KICK_LINGER_MS он будет отключён. Чат хоста по
+## этому сигналу говорит ему почему (NetChat): сам Net про чат не знает.
+signal peer_banned(peer_id: int)
 
 enum Role { OFFLINE, HOST, CLIENT }
 
@@ -95,6 +98,9 @@ const R_HOST_LEFT: String = "хост завершил игру"   # i18n: та�
 ## Тот же профиль уже в игре (второй компьютер с копией папки игры или связь первого
 ## ещё не оборвалась). Два героя с одним uid писались бы в одну запись парковки.
 const R_SAME_HERO: String = "этот котик уже в игре — подожди десять секунд или выйди на втором компьютере"   # i18n: таблица
+## Вход закрыт владельцем сервера (BanList, ADR-014, § 3.9). Слова — для ребёнка: кто решил и
+## что это не навсегда. За что — он знает сам, а другим игрокам этого не говорят.
+const R_BANNED: String = "вход в этот мир для тебя пока закрыт — так решили взрослые, которые его держат"   # i18n: таблица
 ## «Проба» (ServerProbe, меню «Наши миры»): клиент не входит, а спрашивает, кто тут. В hello
 ## номер протокола PROBE_PROTO — такого у игры не бывает; хост отвечает отказом с этой
 ## причиной и сведениями о себе (welcome.info, server_info) и места не занимает. Старый
@@ -132,6 +138,15 @@ var peers: Dictionary = {}
 var tag_folder: String = ""
 var _tag_secret: String = ""
 var _tag_path: String = ""
+## Хост в созвездии: кому вход закрыт — метка → до какого времени (BanList). Список пишет
+## владелец сервера (constellation.py ban), лежит он рядом с тайной меток; мир перечитывает
+## его раз в BANS_POLL_MS. У игры из меню (tag_folder пуст) списка нет.
+var bans: Dictionary = {}
+const BANS_POLL_MS: int = 3000
+## Игроку с запретом сначала говорят почему (peer_banned), отключают — через столько мс.
+const KICK_LINGER_MS: int = 2500
+var _bans_at: int = -BANS_POLL_MS
+var _kicks: Dictionary = {}
 ## Свой профиль для рукопожатия: {uid, nick, look, chest}. Меню (MP-B) кладёт сюда Profile.
 var local_profile: Dictionary = {"uid": 0, "nick": DEFAULT_NICK, "look": 0}
 ## Что клиент шлёт как proto (харнесс подменяет флагом --mp-proto, чтобы проверить отказ).
@@ -237,6 +252,9 @@ func host(port: int, bind_ip: String, p_seed: int, session_name: String,
 	multiplayer.multiplayer_peer = p
 	role = Role.HOST
 	accepting = true
+	bans = {}
+	_kicks.clear()
+	_bans_at = -BANS_POLL_MS
 	_ensure_uid()
 	var nick: String = String(local_profile.get("nick", DEFAULT_NICK))
 	session = {"mode": "host", "seed": p_seed, "slot": 0, "session_name": session_name,
@@ -360,9 +378,10 @@ func _ensure_uid() -> void:
 # ------------------------------------------------------------------ РУКОПОЖАТИЕ
 
 ## Решение хоста по hello (чистая функция — её таблицу проверяет net_test).
-## host_state: {proto, build, open, free_slot (−1 — нет), nicks: Array, uids: Array}.
+## host_state: {proto, build, open, free_slot (−1 — нет), nicks: Array, uids: Array;
+## bans, secret, now — список запретов BanList, тайна меток и время: без них запретов нет}.
 ## Итог: {ok, reason, nick, slot}. Порядок проверок: формат, закрыта, протокол,
-## сборка, тот же герой, места, ник.
+## сборка, запрет владельца, тот же герой, места, ник.
 static func check_hello(hello: Dictionary, host_state: Dictionary) -> Dictionary:
 	var res: Dictionary = {"ok": false, "reason": "", "nick": "", "slot": -1}
 	if hello.is_empty():
@@ -378,6 +397,11 @@ static func check_hello(hello: Dictionary, host_state: Dictionary) -> Dictionary
 	var hb: String = String(host_state.get("build", "dev"))
 	if String(hello["build"]) != hb:
 		res["reason"] = "версии разные: хост %s, у вас %s" % [hb, String(hello["build"])]
+		return res
+	var closed: Dictionary = host_state.get("bans", {})
+	if not closed.is_empty() and BanList.banned(closed, PlayerTag.of(String(host_state.get("secret", "")),
+			int(hello["uid"])), float(host_state.get("now", 0.0))):
+		res["reason"] = R_BANNED
 		return res
 	if int(hello["uid"]) != 0 and (host_state.get("uids", []) as Array).has(int(hello["uid"])):
 		res["reason"] = R_SAME_HERO
@@ -464,8 +488,13 @@ func _host_state() -> Dictionary:
 		if not used.has(s):
 			free = s
 			break
-	return {"proto": PROTO, "build": build_id(), "open": accepting, "free_slot": free, "nicks": nicks,
-			"uids": uids}
+	var state: Dictionary = {"proto": PROTO, "build": build_id(), "open": accepting, "free_slot": free,
+			"nicks": nicks, "uids": uids}
+	if not bans.is_empty():
+		state["bans"] = bans
+		state["secret"] = tag_secret()
+		state["now"] = Time.get_unix_time_from_system()
+	return state
 
 
 ## Что хост говорит о себе пробе: версия, название игры, игроков и мест, идёт ли игра и
@@ -653,6 +682,8 @@ func _wire() -> void:
 
 func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_msec()
+	if is_host():
+		_watch_bans(now)
 	if is_host() and not _rejected.is_empty():
 		for id in _rejected.keys():
 			if now - int(_rejected[id]) >= REJECT_LINGER_MS:
@@ -661,6 +692,31 @@ func _process(_delta: float) -> void:
 					_peer.disconnect_peer(id)
 	elif is_client() and join_ms < 0 and now - _join_t0 > JOIN_TIMEOUT_MS:
 		_fail(R_NO_HOST)
+
+
+## Хост в созвездии: перечитать список запретов и отключить тех, кому вход закрыт. Решение —
+## владельца сервера (constellation.py ban): сама игра никого не выгоняет. Игроку сначала
+## сказано почему (сигнал peer_banned), через KICK_LINGER_MS он отключён; войти снова ему не
+## даст check_hello.
+func _watch_bans(now: int) -> void:
+	if tag_folder != "" and now - _bans_at >= BANS_POLL_MS:
+		_bans_at = now
+		var unix: float = Time.get_unix_time_from_system()
+		bans = BanList.load(tag_folder + BanList.FILE, unix)
+		for id in peers:
+			if int(id) == 1 or _kicks.has(id) or bans.is_empty():
+				continue
+			var tag: String = PlayerTag.of(tag_secret(), int(peers[id].get("uid", 0)))
+			if BanList.banned(bans, tag, unix):
+				_kicks[id] = now + KICK_LINGER_MS
+				print("МОДЕРАЦИЯ: вход закрыт владельцем сервера — игрок %s (метка %s) отключён" % [
+						String(peers[id].get("nick", "?")), tag])
+				peer_banned.emit(int(id))
+	for id in _kicks.keys():
+		if now >= int(_kicks[id]):
+			_kicks.erase(id)
+			if _peer != null and peers.has(id):
+				_peer.disconnect_peer(id)
 
 
 # ------------------------------------------------------------------ СПИСОК ИГРОКОВ

@@ -25,7 +25,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * окно чата у Ани: Enter открывает, окно забирает ввод, буквы не доходят до героя,
 ##    фраза и строка текста уходят из окна, Esc закрывает; на телефоне окно открывает
 ##    кнопка «чат» в ряду с G;
-##  * мусор вместо сообщения хост пропускает молча.
+##  * мусор вместо сообщения хост пропускает молча;
+##  * запрет входа (ADR-014, § 3.9): владелец сервера вписал метку Бориса в список — Борису
+##    сказано почему, и мир его отключает; Ане и хозяину игры об этом не говорится.
 ##
 ## Таблицы фильтра и решение хоста (частота, повтор, штрафы) без сети — tools/net_test.gd.
 
@@ -226,6 +228,31 @@ func run_host() -> void:
 	ok("хост: битые кадры чата и «правка» от клиента пропущены молча", int(c.stats["sent"]) == sent0
 			and int(c.stats["refused"]) <= refused0 + 1 and int(c.stats.get("fixed", 0)) == 1, str(c.stats))
 	await barrier("done")
+
+	# --- Запрет входа (ADR-014, § 3.9): владелец сервера вписал метку Бориса в список — мир
+	# говорит ему почему и отключает; Ане об этом не сказано. Последний шаг: Бориса дальше нет.
+	var boris_peer: int = hero_of(1).peer_id
+	var ban_dir: String = ProjectSettings.globalize_path("user://mp_chat_bans_%d" % OS.get_process_id()) + "/"
+	DirAccess.make_dir_recursive_absolute(ban_dir)
+	Net.tag_folder = ban_dir
+	var banned: Array = []
+	var on_banned: Callable = func(id: int) -> void: banned.append(id)
+	Net.peer_banned.connect(on_banned)
+	var ban_file: FileAccess = FileAccess.open(ban_dir + BanList.FILE, FileAccess.WRITE)
+	ban_file.store_string(JSON.stringify({"version": 1, "bans": {
+		PlayerTag.of(Net.tag_secret(), int(Net.peers[boris_peer].get("uid", 0))): {
+			"until": Time.get_unix_time_from_system() + 600.0, "why": "проверка"}}}))
+	ban_file.close()
+	ok("хост: Борису закрыт вход — он отключён, Аня в игре, хозяину игры строка не пришла",
+			await wait_until(func() -> bool: return not Net.peers.has(boris_peer), 15.0)
+			and banned == [boris_peer] and Net.peers.size() == clients and _noted(Net.R_BANNED) == 0,
+			"игроков %d, сигнал %s" % [Net.peers.size(), str(banned)])
+	Net.peer_banned.disconnect(on_banned)
+	Net.tag_folder = ""
+	Net.bans = {}
+	for leaf in [BanList.FILE, PlayerTag.SECRET_FILE]:
+		DirAccess.remove_absolute(ban_dir + leaf)
+	DirAccess.remove_absolute(ban_dir)
 	Game.notification.disconnect(_on_note)
 	# Окно разговора — времянка сценария: убрать узел и его папку.
 	var root_dir: String = ProjectSettings.globalize_path(ChatWatch.test_dir)
@@ -534,6 +561,10 @@ func _run_anya() -> void:
 	await barrier("window_done", -1, 40.0)
 	await barrier("junk")
 	await barrier("done")
+	# Запрет входа Борису: Ане об этом не говорят, она остаётся в игре.
+	await wait(float(Net.BANS_POLL_MS + Net.KICK_LINGER_MS) / 1000.0 + 1.5)
+	ok("c0: Борису закрыли вход — ей об этом ничего не сказано, она в игре", _noted(Net.R_BANNED) == 0 and Net.is_online(),
+			str(_notes.slice(-3)))
 
 
 ## Окно чата: Enter открывает, окно забирает ввод, фраза и текст уходят из него, Esc закрывает.
@@ -749,3 +780,6 @@ func _run_boris() -> void:
 	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat(NetCodec.ChatEv.FIX, 1, 0, "мур", 1))
 	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat(NetCodec.ChatEv.PHRASE, 0, 200))
 	await barrier("done")
+	# Запрет входа: владелец сервера закрыл ему вход — перед отключением сказано почему.
+	ok("c1: вход закрыт — строка со словами для ребёнка пришла до отключения",
+			await wait_until(func() -> bool: return _noted(Net.R_BANNED) >= 1, 12.0) and Net.is_online(), str(_notes.slice(-3)))

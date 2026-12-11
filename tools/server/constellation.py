@@ -9,6 +9,10 @@
     python3 constellation.py status          # что сейчас работает
     python3 constellation.py public <id> <адрес:порт>   # вписать адрес туннеля мира
     python3 constellation.py worlds          # блок worlds для файла канала (адреса миров)
+    python3 constellation.py reports         # жалобы игроков и решения модератора
+    python3 constellation.py ban <метка> --days 7 --why "за что"   # закрыть игроку вход
+    python3 constellation.py unban <метка>   # открыть; bans — кому закрыт сейчас
+    python3 constellation.py pardon <мир> <метка в мире>   # снять срок замурлыкивания
 
 Мир без внешнего адреса (public = "") не запускается: из интернета в него не войти и не
 прилететь. Работающие миры перезапускаются с сохранением (файл остановки) и только пустыми.
@@ -691,6 +695,7 @@ def show_status(config):
     print(f"модератор чата: служба {systemctl('is-active', MODERATOR_UNIT, check=False)}; {moderator_key_note()}")
     for line in moderator_usage(config):
         print(f"    {line}")
+    print(f"обращения игроков: вход закрыт {len(read_bans(config, now))} меткам; сводка жалоб и решений — constellation.py reports")
     return 0
 
 
@@ -775,6 +780,253 @@ def show_channel_worlds(config):
     return 0
 
 
+# ------------------------------------------------------------------ ОБРАЩЕНИЯ ИГРОКОВ
+# Сводка жалоб и решений, запрет входа, снятие срока (docs/adr/0014-kids-safety.md, § 3.9).
+# Игра никого не выгоняет сама: она делает слова безвредными. «Выгнать и не пускать» решает
+# человек — здесь его команды. Ников и uid нет нигде: игроки названы метками.
+
+BANS_FILE = "bans.json"
+# Метка игрока для запрета входа (PlayerTag в игре): одна во всех мирах созвездия.
+TAG = re.compile(r"[0-9a-f]{12}")
+# Запрет «без срока» — на столько суток.
+FOREVER_DAYS = 36500
+REPORT_NAMES = {"rude": "грубит", "personal": "выспрашивает личное", "scare": "пугает", "other": "другое"}
+CATEGORY_NAMES = {"lure": "уговор уйти из игры", "personal": "просьба личного", "threat": "угроза",
+                  "sexual": "неприличное", "bullying": "травля", "rude": "грубость", "overshare": "рассказал личное"}
+
+
+def moderation_dir(config):
+    return config.links / "moderation"
+
+
+def read_rows(path):
+    """Записи файла «строка — JSON»; кривые строки и не-словари пропускаются."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    rows = []
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def read_json(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def write_json(path, data):
+    """Записать файл целиком: рядом и переименовать — мир не прочтёт половину."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def when(stamp):
+    return time.strftime("%d.%m %H:%M", time.localtime(float(stamp)))
+
+
+def read_bans(config, now):
+    """Действующие запреты: метка → {until, why, t}. Вышедшие и кривые записи отброшены."""
+    raw = read_json(moderation_dir(config) / BANS_FILE).get("bans", {})
+    bans = {}
+    if not isinstance(raw, dict):
+        return bans
+    for tag, entry in raw.items():
+        if not TAG.fullmatch(str(tag)) or not isinstance(entry, dict):
+            continue
+        until = entry.get("until", 0)
+        if isinstance(until, (int, float)) and not isinstance(until, bool) and until > now:
+            bans[str(tag)] = {"until": int(until), "why": str(entry.get("why", ""))[:120], "t": int(entry.get("t", 0) or 0)}
+    return bans
+
+
+def ban(config, tag, days, why, now=None):
+    """Закрыть игроку с такой меткой вход во все миры созвездия на days суток."""
+    now = time.time() if now is None else now
+    if not TAG.fullmatch(tag):
+        raise ValueError("Метка — двенадцать знаков 0–9 и a–f: её называет constellation.py reports")
+    if days <= 0:
+        raise ValueError("Срок — больше нуля суток")
+    bans = read_bans(config, now)
+    bans[tag] = {"until": int(now + days * 86400), "why": " ".join(why.split())[:120], "t": int(now)}
+    write_json(moderation_dir(config) / BANS_FILE, {"version": 1, "bans": bans})
+    print(f"Метка {tag}: вход в наши миры закрыт до {when(bans[tag]['until'])}. "
+          "Миры узнают об этом за несколько секунд: игрока отключат и не впустят.")
+    return 0
+
+
+def unban(config, tag, now=None):
+    now = time.time() if now is None else now
+    bans = read_bans(config, now)
+    if tag not in bans:
+        print(f"Метка {tag}: действующего запрета нет.")
+        return 1
+    del bans[tag]
+    write_json(moderation_dir(config) / BANS_FILE, {"version": 1, "bans": bans})
+    print(f"Метка {tag}: вход открыт.")
+    return 0
+
+
+def show_bans(config, now=None):
+    now = time.time() if now is None else now
+    bans = read_bans(config, now)
+    if not bans:
+        print("Запретов нет.")
+        return 0
+    for tag, entry in sorted(bans.items(), key=lambda item: item[1]["until"]):
+        print(f"{tag}  до {when(entry['until'])}" + (f" — «{entry['why']}»" if entry["why"] else ""))
+    return 0
+
+
+def pardon(config, world_id, token):
+    """Снять с игрока срок замурлыкивания в мире: модель могла ошибиться. Мир замечает, что
+    записи в его файле сроков больше нет, и возвращает игроку слова — без перезапуска."""
+    if not any(world.id == world_id for world in config.worlds):
+        raise ValueError(f"В настройках нет мира {world_id!r}")
+    path = moderation_dir(config) / world_id / "sanctions.json"
+    data = read_json(path)
+    purr = data.get("purr", {})
+    if not isinstance(purr, dict) or token not in purr:
+        print(f"{world_id}: у метки {token} срока нет. Метку «в мире» называет constellation.py reports.")
+        return 1
+    del purr[token]
+    write_json(path, {"version": int(data.get("version", 1) or 1), "purr": purr})
+    print(f"{world_id}: срок с метки {token} снят. Мир узнает об этом за несколько секунд.")
+    return 0
+
+
+def moderation_summary(config, now, days=30):
+    """Что накопилось по обращениям: по мирам — игроки, на которых жаловались или о которых
+    решал модератор. Игрок — словарь: token (метка в мире), tag (метка для запрета), reports
+    (жалобы по времени), reporters (сколько разных игроков жаловалось), reasons, purrs (сколько
+    раз замурлыкан), lines (сколько реплик замурлыкано), owner (записи «нужен взгляд
+    взрослого»), purr_until (мурчит сейчас до…), ban (действующий запрет)."""
+    bans = read_bans(config, now)
+    since = now - days * 86400
+    worlds = []
+    for world in config.worlds:
+        folder = moderation_dir(config) / world.id
+        people = {}
+
+        def person(token):
+            return people.setdefault(str(token), {"token": str(token), "tag": "", "reports": [], "from": set(),
+                                                  "reasons": {}, "purrs": 0, "lines": 0, "owner": []})
+
+        for row in read_rows(folder / "reports.1.jsonl") + read_rows(folder / "reports.jsonl"):
+            stamp = row.get("t", 0)
+            if not isinstance(stamp, (int, float)) or stamp < since or not row.get("on"):
+                continue
+            entry = person(row["on"])
+            reason = str(row.get("reason", "other"))
+            entry["reports"].append({"t": stamp, "reason": reason, "text": str(row.get("text", ""))})
+            entry["from"].add(str(row.get("from", "")))
+            entry["reasons"][reason] = entry["reasons"].get(reason, 0) + 1
+            entry["tag"] = entry["tag"] or str(row.get("tag", ""))
+        for row in read_rows(folder / "log.jsonl"):
+            stamp = row.get("t", 0)
+            if not isinstance(stamp, (int, float)) or stamp < since or not row.get("who"):
+                continue
+            entry = person(row["who"])
+            entry["tag"] = entry["tag"] or str(row.get("tag", ""))
+            event = row.get("event")
+            if event == "act" and str(row.get("step", "")).startswith("purr"):
+                entry["purrs"] += 1
+            elif event == "line" and row.get("acted") is True:
+                entry["lines"] += 1
+            elif event == "advice" and row.get("owner") is True:
+                entry["owner"].append({"t": stamp, "category": str(row.get("category", ""))})
+        purr = read_json(folder / "sanctions.json").get("purr", {})
+        rows = []
+        for entry in people.values():
+            until = purr.get(entry["token"], 0) if isinstance(purr, dict) else 0
+            entry["purr_until"] = until if isinstance(until, (int, float)) and until > now else 0
+            entry["ban"] = bans.get(entry["tag"])
+            entry["reporters"] = len(entry.pop("from") - {""})
+            entry["reports"].sort(key=lambda report: report["t"])
+            if entry["reports"] or entry["purrs"] or entry["lines"] or entry["owner"]:
+                rows.append(entry)
+        # Первым — тот, на кого нужен взгляд взрослого; дальше — на кого жалуется больше игроков.
+        rows.sort(key=lambda entry: (-len(entry["owner"]), -entry["reporters"], -len(entry["reports"]),
+                                     -entry["purrs"] - entry["lines"], entry["token"]))
+        worlds.append({"id": world.id, "players": rows})
+    return worlds
+
+
+def plural(count, one, few, many):
+    """1 жалоба, 2 жалобы, 5 жалоб."""
+    tail = count % 100
+    if 11 <= tail <= 14:
+        return many
+    return one if count % 10 == 1 else (few if 2 <= count % 10 <= 4 else many)
+
+
+def summary_lines(config, now, days=30, shown=3):
+    """Сводка словами — для владельца сервера. shown — сколько последних жалоб показать."""
+    lines = [f"Жалобы и решения модератора за {days} {plural(days, 'день', 'дня', 'дней')}. Ников здесь нет: "
+             "«метка» — для ban и unban, «в мире» — для pardon."]
+    for world in moderation_summary(config, now, days):
+        lines.append("")
+        lines.append(world["id"])
+        if not world["players"]:
+            lines.append("  жалоб и решений нет")
+        for entry in world["players"]:
+            head = f"  метка {entry['tag'] or '—'} (в мире {entry['token']})"
+            count = len(entry["reports"])
+            if count:
+                reasons = ", ".join(f"{REPORT_NAMES.get(reason, reason)} {number}" for reason, number in
+                                    sorted(entry["reasons"].items(), key=lambda item: -item[1]))
+                head += (f": {count} {plural(count, 'жалоба', 'жалобы', 'жалоб')} от {entry['reporters']} "
+                         f"{plural(entry['reporters'], 'игрока', 'игроков', 'игроков')} — {reasons}")
+            else:
+                head += ": жалоб нет"
+            lines.append(head)
+            for report in entry["reports"][-shown:]:
+                words = f"«{report['text']}»" if report["text"] else "на игрока, без реплики"
+                lines.append(f"      {when(report['t'])}  {REPORT_NAMES.get(report['reason'], report['reason'])}: {words}")
+            if count > shown:
+                lines.append(f"      … и ещё {count - shown} раньше")
+            did = []
+            if entry["purrs"]:
+                did.append(f"замурлыкан {entry['purrs']} {plural(entry['purrs'], 'раз', 'раза', 'раз')}")
+            if entry["lines"]:
+                did.append(f"реплик замурлыкано {entry['lines']}")
+            if entry["purr_until"]:
+                did.append(f"сейчас мурчит до {when(entry['purr_until'])}")
+            if did:
+                lines.append("    модератор: " + "; ".join(did))
+            for mark in entry["owner"][-shown:]:
+                lines.append(f"    нужен взгляд взрослого: {CATEGORY_NAMES.get(mark['category'], mark['category'])} "
+                             f"({when(mark['t'])})")
+            if entry["ban"]:
+                why = f" — «{entry['ban']['why']}»" if entry["ban"]["why"] else ""
+                lines.append(f"    вход закрыт до {when(entry['ban']['until'])}{why}")
+            elif not entry["tag"]:
+                lines.append("    метки для запрета нет: у игрока профиль без номера, или запись сделана до версии с метками")
+    lines += ["", "Закрыть вход:  constellation.py ban <метка> --days 7 --why \"за что\"",
+              "Открыть:       constellation.py unban <метка>",
+              "Снять срок:    constellation.py pardon <мир> <метка в мире>",
+              f"Все жалобы и разговоры, как их видел модератор: {moderation_dir(config)}/<мир>/ — "
+              "reports.jsonl и journal.jsonl"]
+    return lines
+
+
+def show_reports(config, days):
+    for line in summary_lines(config, time.time(), days):
+        print(line)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="файл настроек созвездия (TOML)")
@@ -789,6 +1041,19 @@ def main(argv=None):
     public_parser.add_argument("world")
     public_parser.add_argument("address")
     commands.add_parser("worlds", help="блок worlds для файла канала: адреса миров для сборки из магазина")
+    reports_parser = commands.add_parser("reports", help="жалобы игроков и решения модератора — сводка по мирам")
+    reports_parser.add_argument("--days", type=int, default=30, help="за сколько дней (по умолчанию 30 — дольше записи не хранятся)")
+    ban_parser = commands.add_parser("ban", help="закрыть игроку вход во все миры созвездия")
+    ban_parser.add_argument("tag", help="метка игрока из сводки reports")
+    ban_parser.add_argument("--days", type=float, default=7.0, help="на сколько суток (по умолчанию 7)")
+    ban_parser.add_argument("--forever", action="store_true", help="без срока")
+    ban_parser.add_argument("--why", default="", help="за что — для себя: игроку причину не называют")
+    unban_parser = commands.add_parser("unban", help="открыть игроку вход")
+    unban_parser.add_argument("tag")
+    commands.add_parser("bans", help="кому вход закрыт сейчас")
+    pardon_parser = commands.add_parser("pardon", help="снять с игрока срок замурлыкивания в мире")
+    pardon_parser.add_argument("world")
+    pardon_parser.add_argument("token", help="метка игрока «в мире» из сводки reports")
     args = parser.parse_args(argv)
     config = load(args.config)
     kit = Path(args.kit)
@@ -801,6 +1066,16 @@ def main(argv=None):
         return show_status(config)
     if args.command == "worlds":
         return show_channel_worlds(config)
+    if args.command == "reports":
+        return show_reports(config, max(1, args.days))
+    if args.command == "ban":
+        return ban(config, args.tag, FOREVER_DAYS if args.forever else args.days, args.why)
+    if args.command == "unban":
+        return unban(config, args.tag)
+    if args.command == "bans":
+        return show_bans(config)
+    if args.command == "pardon":
+        return pardon(config, args.world, args.token)
     return set_public(config, args.world, args.address)
 
 
