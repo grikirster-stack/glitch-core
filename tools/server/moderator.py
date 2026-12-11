@@ -793,8 +793,10 @@ class LineCensor:
         return judging, judging and not self.slow(state)
 
     def beat(self, folder: Path, state: dict, now: float) -> None:
-        """«Я жива» — не реже раза в LINE_ALIVE_SEC и сразу, когда меняется, что служба говорит."""
-        if self.telling(state, now) != state["told"] or now - state["written"] >= LINE_ALIVE_SEC:
+        """«Я жива» — не реже раза в LINE_ALIVE_SEC и сразу, когда меняется, что служба говорит.
+        Пока служба не судит (нет ключа, предел), повторять «меня нет» незачем: файл не трогаем."""
+        telling = self.telling(state, now)
+        if telling != state["told"] or (telling[0] and now - state["written"] >= LINE_ALIVE_SEC):
             self.write(folder, state, now)
 
     def write(self, folder: Path, state: dict, now: float) -> None:

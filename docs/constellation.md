@@ -343,28 +343,31 @@ tail -n 5 ~/.local/share/glitch-links/keepers/rubber_forest/log.jsonl
 провайдеру модели. Для миров, куда заходят не только свои, это должно быть написано в
 «Политике данных» игры.
 
-**Поставить.** `constellation.py` эту службу пока не ставит — руками:
+**Поставить.** Те же `plan` и `apply`, что ставят миры и голову соседей:
 
 ```sh
-cat > ~/.config/systemd/user/glitch-moderator.service <<'EOF'
-[Unit]
-Description=Mur-Glitch: chat moderator
-After=network-online.target
+cd ~/.local/lib/glitch-core/kit
+python3 constellation.py plan     # строки «модератор»: скрипт, служба, запуск
+python3 constellation.py apply
+```
 
-[Service]
-EnvironmentFile=-%h/.config/glitch-core/moderator.env
-ExecStart=/usr/bin/python3 %h/.local/lib/glitch-core/kit/moderator.py --links %h/.local/share/glitch-links
-Restart=on-failure
-RestartSec=30
+`apply` кладёт `moderator.py` и обе политики в `~/.local/lib/glitch-core/` (рядом с головой),
+пишет службу `glitch-moderator.service` и запускает её. Миры при этом не перезапускаются.
 
-[Install]
-WantedBy=default.target
-EOF
+**Включить.** Поставленная служба молчит, пока у неё нет ключа: реплики детей никуда не уходят,
+миры её не ждут. Включает её владелец — тем, что кладёт ключ в **свой** закрытый файл (не в
+файл головы):
+
+```sh
 install -m 600 /dev/null ~/.config/glitch-core/moderator.env    # ключ — только владельцу файла
 nano ~/.config/glitch-core/moderator.env                        # MINIMAX_API_KEY=…
-systemctl --user daemon-reload
-systemctl --user enable --now glitch-moderator.service
+systemctl --user restart glitch-moderator.service
+python3 constellation.py status                                 # «файл ключа на месте», счётчики по мирам
 ```
+
+С этой минуты реплики (после фильтра слов, без ников и `uid`) уходят провайдеру модели, а миры
+придерживают реплики и замурлыкивают обидное. Выключить обратно — убрать файл и перезапустить
+службу.
 
 | Строка в `moderator.env` | Что это | Нет строки |
 |---|---|---|
@@ -386,6 +389,7 @@ systemctl --user enable --now glitch-moderator.service
 **Посмотреть.**
 
 ```sh
+python3 constellation.py status                                    # служба, ключ; по мирам: разговоров, реплик, токенов, жалоб
 journalctl --user -u glitch-moderator.service -n 20                # строка на каждый кусок разговора
 journalctl --user -u glitch-core.service | grep "МОДЕРАТОР: совет" # что мир услышал
 journalctl --user -u glitch-core.service | grep "МОДЕРАТОР: цензор" # какие реплики замурлыканы
@@ -415,8 +419,12 @@ tail -n 3 ~/.local/share/glitch-links/moderation/murgrad/journal.jsonl
 мире и под новым ником. Стереть файл — метки у всех станут другими, и «не слушать» у игроков
 придётся нажимать заново.
 
-**Выключить.** `systemctl --user disable --now glitch-moderator.service` — чат работает, как
-раньше: фильтр, частота, «не слушать».
+**Выключить.** Убрать `moderator.env` и перезапустить службу — она молчит, чат работает, как
+раньше: фильтр, частота, «не слушать», жалобы в файл. `systemctl --user disable --now
+glitch-moderator.service` останавливает её совсем — до следующего `apply`.
+
+**Обновить.** Скрипт и политики приходят не с автообновлением игры, а с набором: шаг 2 и
+`apply` — перезапустится только служба.
 
 **Править правила.** `moderation_policy.md` (разговор целиком) и `moderation_line_policy.md`
 (одна реплика) — обычный текст; после правки — замер на наборе разговоров и перезапуск службы:
