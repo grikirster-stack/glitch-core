@@ -1,0 +1,7 @@
+{
+	"address": "https://grikirster-stack.github.io/glitch-core/",
+	"pages": [
+		{"source": "docs/rules.md", "slug": "rules"},
+		{"source": "docs/privacy.md", "slug": "privacy"}
+	]
+}

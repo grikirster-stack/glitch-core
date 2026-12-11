@@ -737,13 +737,19 @@ class Runner extends Node:
 		_ok("«Правила целиком» и «Политика данных» открывают свои страницы, экран не меняется",
 				rules_page == menu.RULES_URL and menu.page_opened == menu.PRIVACY_URL
 				and menu.current_screen == "net_adults", "%s | %s" % [rules_page, menu.page_opened])
-		# Адрес в меню — файл репозитория: переименуют страницу, и кнопка не уведёт в пустоту.
-		var pages_exist: bool = true
-		for url in [menu.RULES_URL, menu.PRIVACY_URL]:
-			var at: int = String(url).find("/docs/")
-			pages_exist = pages_exist and String(url).begins_with("https://") and at > 0 \
-					and FileAccess.file_exists("res:/" + String(url).substr(at))
-		_ok("обе страницы лежат в репозитории там, куда ведёт меню", pages_exist)
+		# Адрес в меню — страница сайта, который сборщик делает из заготовок (ADR-017, § 3.4).
+		# Адрес сайта и его страницы записаны один раз — в tools/store/site.json: переименуют
+		# страницу или сайт переедет, и кнопка не уведёт в пустоту.
+		var site = JSON.parse_string(FileAccess.get_file_as_string("res://tools/store/site.json"))
+		var built: Dictionary = {}
+		if site is Dictionary and site.get("pages", null) is Array:
+			for p in site["pages"]:
+				if FileAccess.file_exists("res://" + String(p["source"])):
+					built[String(p["source"])] = String(site["address"]) + String(p["slug"]) + "/"
+		_ok("обе страницы меню — те, что сборщик делает из заготовок docs/rules.md и docs/privacy.md",
+				String(menu.RULES_URL).begins_with("https://")
+				and built.get("docs/rules.md", "") == menu.RULES_URL
+				and built.get("docs/privacy.md", "") == menu.PRIVACY_URL, str(built))
 		menu.go_back()
 		_ok("«Назад» со страницы взрослых — к правилам; правила этим не приняты",
 				menu.current_screen == "net_rules" and not Profile.read_flag("net", "rules_seen", path))
