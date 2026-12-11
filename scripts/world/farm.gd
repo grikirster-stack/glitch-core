@@ -77,7 +77,8 @@ static var _led_sent: Dictionary = {}
 
 static func fresh() -> Dictionary:
 	return {"hearts": 0, "streak": 0, "half": 0, "day": -1, "came": 0, "left": 0, "plan": [], "next": [],
-			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1), "mail": Mail.fresh(), "led": led_fresh()}
+			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1), "mail": Mail.fresh(), "led": led_fresh(),
+			"best": 0}
 
 
 ## Состояние хозяйства игрока uid (создаётся при первом обращении).
@@ -104,6 +105,7 @@ static func clean(v) -> Dictionary:
 		out["cell"] = v["cell"]
 	out["mail"] = Mail.clean(v.get("mail"))
 	out["led"] = _clean_led(v.get("led"))
+	out["best"] = clampi(int(v.get("best", 0)), 0, 9999)   # файл до рекорда — рекорда ещё нет
 	return out
 
 
@@ -179,6 +181,34 @@ static func ledger_of(hero) -> Dictionary:
 static func led_income(led: Dictionary, part: String) -> int:
 	var a: Array = led.get(part, [])
 	return int(a[LED_STALL]) + int(a[LED_MAIL]) + int(a[LED_FISH]) if a.size() >= LED_KEYS.size() else 0
+
+
+## Итог хозяйства по части книги: пришло минус зарплата и то, что унесли тени.
+static func led_net(led: Dictionary, part: String) -> int:
+	var a: Array = led.get(part, [])
+	if a.size() < LED_KEYS.size():
+		return 0
+	return led_income(led, part) - int(a[LED_PAY]) - int(a[LED_LOST])
+
+
+# ------------------------------------------------------------------ РЕКОРД СМЕНЫ (ADR-016, В2)
+
+## Лучший итог хозяйства uid за одну смену (0 — рекорда ещё нет).
+static func best(uid: int) -> int:
+	return int((Game.farm[uid] as Dictionary).get("best", 0)) if Game.farm.has(uid) else 0
+
+
+## Рассвет смены day (хост): вчерашняя смена хозяйства uid закрыта — побит ли рекорд.
+## {"net": итог вчера, "record": побит, "prev": прежний рекорд}. Хозяйства нет — пусто.
+static func close_day(uid: int, day: int) -> Dictionary:
+	if uid < 0 or not Game.farm.has(uid) or not Net.is_authority():
+		return {}
+	var st: Dictionary = state(uid)
+	var net: int = led_net(ledger(uid, day), "was")
+	var prev: int = int(st.get("best", 0))
+	if net > prev:
+		st["best"] = mini(net, 9999)
+	return {"net": net, "record": net > prev, "prev": prev}
 
 
 ## Книга по сети: смена u16 · «сегодня» и «вчера» по u16 на ключ.

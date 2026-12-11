@@ -36,12 +36,44 @@ msgid "Черепица"
 msgstr "Roof Tiles"
 
 #: scripts/autoload/game.gd
+msgid "За смену: %s."
+msgstr "This shift: %s."
+
+#: scripts/autoload/game.gd
+msgid "Прошлый — +%d."
+msgstr "Previous best: +%d."
+
+#: scripts/autoload/game.gd
+msgid "Рекорд хозяйства: +%s за смену!"
+msgstr "Farm record: +%s in one shift!"
+
+#: scripts/autoload/game.gd
+msgid "выкопано %d"
+msgstr "dug %d"
+
+#: scripts/autoload/game.gd
+msgid "руды %d"
+msgstr "ore %d"
+
+#: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
 #: scripts/machines/fish_pail.gd
 msgid "рыбка"
 msgid_plural "рыбок"
 msgstr[0] "fish"
 msgstr[1] "fish"
+
+#: scripts/autoload/game.gd
+msgid "рыбок +%d"
+msgstr "fish +%d"
+
+#: scripts/autoload/game.gd
+msgid "сделано %d"
+msgstr "crafted %d"
+
+#: scripts/autoload/game.gd
+msgid "теней %d"
+msgstr "shadows %d"
 
 #: scripts/autoload/net.gd
 msgid "Игрок"
@@ -2090,6 +2122,10 @@ msgstr "lobby"
 #: scripts/ui/server_browser.gd
 msgid "смена %d"
 msgstr "day %d"
+
+#: scripts/world/farm_board.gd
+msgid "Рекорд смены: +%s"
+msgstr "Best shift: +%s"
 
 #: scripts/world/ghost_plan.gd
 msgid "блок"
