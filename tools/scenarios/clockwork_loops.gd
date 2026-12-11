@@ -301,6 +301,18 @@ func _while() -> void:
 
 
 func _empty_while() -> void:
+	# «Пока» внутри «повтори», а впереди сразу стена: блоки такта не занимают и тут — три
+	# «кругом» идут подряд, как без блоков («кругом» дважды — и снова стена).
+	var spin: ClockworkConsole = _track(24, 3, COL)
+	World.set_tile(spin.cell.x + 2, spin.cell.y, IDs.T.STONE)
+	spin.set_tape("повтори 3 пока шаг конец кругом кругом конец")
+	var t0: float = now_proc()
+	spin.run()
+	await _until_stops(spin, 6.0)
+	var took: float = now_proc() - t0
+	ok("«пока» внутри «повтори» у стены: шесть «кругом» за шесть тактов — блоки такта не занимают", spin.state == DONE
+			and spin.steps == 6 and spin.where() == Vector2i(1, 0) and took > 2.9 and took < 3.6,
+			"состояние %d, команд %d, %.2f с" % [spin.state, spin.steps, took])
 	var m: ClockworkConsole = _track(24, 8)
 	m.set_tape("пока конец кругом")
 	m.run()
