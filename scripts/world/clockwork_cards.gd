@@ -30,6 +30,9 @@ const C_GUIDE: Color = Color("#D9CBA6")
 
 ## Почему decode вернул пусто (для строки окна).
 static var last_error: String = ""
+## Свои карты, прочитанные из профиля, и прочитаны ли они (mine).
+static var _mine: Array = []
+static var _mine_read: bool = false
 
 
 ## Карта из профиля, сети или файла мира — только простые поля и лента, которую котик
@@ -101,18 +104,33 @@ static func put(list: Array, card: Dictionary, cap: int) -> int:
 	return list.size() - 1
 
 
-## Свои карты из профиля (только годные).
+## Свои карты (только годные). Профиль читается один раз: окно пульта спрашивает список
+## каждый кадр, пока он открыт, а файл профиля за это время меняет только save_mine.
 static func mine() -> Array:
-	var out: Array = []
-	for v in Profile.read_cards():
-		var c: Dictionary = clean(v)
-		if not c.is_empty() and out.size() < MINE_MAX:
-			out.append(c)
-	return out
+	if not _mine_read:
+		_mine = []
+		for v in Profile.read_cards():
+			var c: Dictionary = clean(v)
+			if not c.is_empty() and _mine.size() < MINE_MAX:
+				_mine.append(c)
+		_mine_read = true
+	return _mine.duplicate()
 
 
+## Записать свои карты в профиль (негодные и лишние в него не идут).
 static func save_mine(list: Array) -> void:
-	Profile.write_cards(list)
+	_mine = []
+	for v in list:
+		var c: Dictionary = clean(v)
+		if not c.is_empty() and _mine.size() < MINE_MAX:
+			_mine.append(c)
+	_mine_read = true
+	Profile.write_cards(_mine)
+
+
+## Забыть прочитанное: следующий mine() перечитает профиль (сценарии, смена профиля).
+static func forget_mine() -> void:
+	_mine_read = false
 
 
 # ------------------------------------------------------------------ КОД КАРТЫ

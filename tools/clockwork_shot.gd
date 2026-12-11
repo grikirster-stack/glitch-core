@@ -208,7 +208,7 @@ func _cards(o: Vector2i) -> int:
 	else:
 		err = _save(OUT_CARDS)
 		print("clockwork_shot: %s (%d)" % [OUT_CARDS, err])
-	load("res://scripts/core/profile.gd").call("write_cards", [])
+	load("res://scripts/world/clockwork_cards.gd").call("save_mine", [])
 	return 0 if err == OK else 1
 
 

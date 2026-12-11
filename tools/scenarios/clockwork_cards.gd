@@ -119,10 +119,17 @@ func _lists() -> void:
 	var named: Array = [ClockworkCards.clean(_card("шаг шаг", "Винтик", "Два шага"))]
 	ClockworkCards.put(named, _card("шаг шаг", "Кира"), 3)
 	ok("название карты хозяина мира остаётся за ней", named.size() == 1 and named[0]["name"] == "Два шага", str(named))
-	ClockworkCards.save_mine([_card("шаг"), {"tape": [ALIEN]}, _card("повтори 2 шаг конец", "Кира")])
+	Profile.write_cards([_card("шаг"), {"tape": [ALIEN]}, _card("повтори 2 шаг конец", "Кира")])
+	ClockworkCards.forget_mine()
 	var mine: Array = ClockworkCards.mine()
 	ok("свои карты живут в профиле; негодная запись из профиля в список не идёт", mine.size() == 2
 			and ClockworkCards.text(mine[1]) == "повтори 2, шаг, конец" and mine[1]["by"] == "Кира", str(mine))
+	Profile.write_cards([])
+	var cached: int = ClockworkCards.mine().size()
+	ClockworkCards.save_mine([_card("жди")])
+	var on_disk: Array = Profile.read_cards()
+	ok("профиль читается один раз (окно спрашивает список каждый кадр), а запись идёт и в память, и в файл",
+			cached == 2 and ClockworkCards.mine().size() == 1 and on_disk.size() == 1, "в памяти было %d, в файле %d" % [cached, on_disk.size()])
 	ClockworkCards.save_mine([])
 
 
