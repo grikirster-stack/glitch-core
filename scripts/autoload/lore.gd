@@ -942,16 +942,9 @@ func _token(body: String, ctx: Dictionary) -> String:
 
 
 ## Форма существительного по числу: forms = [«час», «часа», «часов»].
+## На другом языке — по его правилам (Tr.n, docs/adr/0013-localization.md).
 func _plural(n: int, forms: PackedStringArray) -> String:
-	var m100: int = n % 100
-	var m10: int = n % 10
-	if m100 >= 11 and m100 <= 14:
-		return forms[2]
-	if m10 == 1:
-		return forms[0]
-	if m10 >= 2 and m10 <= 4:
-		return forms[1]
-	return forms[2]
+	return Tr.n(n, forms)
 
 
 func _q(s: String) -> String:

@@ -28,8 +28,9 @@ const C_PICK: Color = Color(1.0, 0.9, 0.5)
 const GUIDE_DOT: float = 0.3
 ## Высота кнопки инструмента под палитрой, как у кнопок меню.
 const TOOL_H: float = 52.0
-const HINT_MOUSE: String = "Правая кнопка мыши — распороть клетку."
-const HINT_TOUCH: String = "Крестик — ластик: распороть клетку."
+# Подсказки: надпись переводит их сама (docs/adr/0013-localization.md).
+const HINT_MOUSE: String = "Правая кнопка мыши — распороть клетку."   # i18n: таблица
+const HINT_TOUCH: String = "Крестик — ластик: распороть клетку."   # i18n: таблица
 
 var cells: PackedByteArray = Atelier.blank()
 ## Выбранный цвет палитры: 0 — ластик.
@@ -86,7 +87,7 @@ func _note_label(col: Color, font_size: int) -> Label:
 func _refresh_labels() -> void:
 	if _color_label == null:
 		return
-	_color_label.text = "Ластик" if color == 0 else "Цвет: %s" % Atelier.PALETTE_NAMES[color]
+	_color_label.text = tr("Ластик") if color == 0 else tr("Цвет: %s") % tr(Atelier.PALETTE_NAMES[color])
 	_hint_label.text = HINT_TOUCH if touch else HINT_MOUSE
 
 

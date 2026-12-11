@@ -240,6 +240,7 @@ class Runner extends Node:
 		_check_profile()
 		_check_test_env()      # уборка тестовых файлов не трогает соседний прогон
 		_check_menu()
+		_check_language()      # «Язык» в настройках и меню по-английски (ADR-013)
 		_check_update()        # проверка обновления (#300), без сети
 		_check_compact()       # телефон: экран «Твой герой», меню под экран
 		_check_saves()         # «Загрузить» (#132)
@@ -661,6 +662,71 @@ class Runner extends Node:
 		menu.queue_free()
 		_menu = null
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+	# --- Язык (docs/adr/0013-localization.md): кнопка «Язык» в настройках и меню по-английски.
+	func _check_language() -> void:
+		var path: String = TestEnv.file(TMP_PROFILE)
+		DirAccess.remove_absolute(path)
+		var p: Profile = Profile.load_or_create(path)
+		p.nick = "Ann"   # ник — текст игрока: латиницей, чтобы не сойти за непереведённую надпись
+		p.save_to(path)
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", path)
+		add_child(menu)
+		var label: String = String(menu.language_button.text) if menu.language_button != null else ""
+		_ok("«Язык» в настройках: называет русский и подписан латиницей — найдёт и тот, кто по-русски не читает",
+				menu.language_button != null and menu.language_button.is_inside_tree()
+				and (menu.screens["settings"] as Control).is_ancestor_of(menu.language_button)
+				and label.contains("Русский") and label.contains("Language"), label)
+		menu._on_language_pressed()
+		var en_label: String = String(menu.language_button.text)
+		_ok("нажатие: язык английский, записан в профиль, кнопка называет его",
+				Tr.language() == "en" and Profile.read_language(path) == "en" and en_label.contains("English"), en_label)
+		_ok("незаконченный перевод помечен на кнопке и назван в подсказке — или готов",
+				Tr.ready("en") or (en_label != tr("Язык · Language: %s") % "English" and menu.language_note().contains("English")),
+				"%s / %s" % [en_label, menu.language_note()])
+		menu.queue_free()
+		# Меню, собранное по-английски: на ПК и на телефоне ни одной русской надписи.
+		for phone in [0, 1]:
+			var en_menu = load(MENU_SCENE).instantiate()
+			en_menu.set("profile_path", path)
+			en_menu.set("compact", phone)
+			add_child(en_menu)
+			en_menu.show_workshop()     # строки слотов и главы пишет показ экрана
+			en_menu.show_campaign()
+			en_menu.show_host_form()
+			en_menu.show_screen("main")
+			var left: PackedStringArray = PackedStringArray()
+			_russian_left(en_menu, left)
+			_ok("английское меню (%s): русских надписей нет" % ("телефон" if phone == 1 else "ПК"),
+					left.is_empty(), "%d: %s" % [left.size(), " | ".join(left.slice(0, 6))])
+			en_menu.queue_free()
+		Tr.set_language(Tr.SOURCE, false)
+		_ok("дальше проверки снова идут по-русски", Tr.language() == Tr.SOURCE and tr("Назад") == "Назад")
+		DirAccess.remove_absolute(path)
+
+	## Русские надписи под узлом node — так, как их покажет движок (свою надпись, подсказку
+	## и текст-заглушку поля он переводит сам). Путь к папке игры — не надпись.
+	func _russian_left(node: Node, out: PackedStringArray) -> void:
+		if node is Control:
+			var shown: PackedStringArray = PackedStringArray()
+			if node is Label or node is Button:
+				shown.append(node.atr(String(node.text)))
+			if node is LineEdit:
+				shown.append(node.atr(String(node.placeholder_text)))
+			shown.append(node.atr(String((node as Control).tooltip_text)))
+			for text in shown:
+				if _has_cyrillic(text) and not text.begins_with(OS.get_user_data_dir()) and not out.has(text):
+					out.append(text)
+		for child in node.get_children():
+			_russian_left(child, out)
+
+	func _has_cyrillic(text: String) -> bool:
+		for i in text.length():
+			var code: int = text.unicode_at(i)
+			if code >= 0x0400 and code <= 0x04FF:
+				return true
+		return false
 
 	# --- Проверка обновления (#300): чистые функции и ссылка в меню, без сети
 	func _check_update() -> void:
@@ -1820,6 +1886,8 @@ var _runner: Runner = null
 var _step: int = 0
 var _menu = null
 var _frames: int = 0
+## Меню, в котором нажали «Язык»: после нажатия сцена должна смениться на новую.
+var _lang_menu_id: int = 0
 var _shot_path: String = ""
 ## Какой экран меню снимать (--menu-screen=free|workshop|settings|worlds|…); пусто — главный.
 var _shot_screen: String = ""
@@ -1861,7 +1929,33 @@ func _process(_delta: float) -> bool:
 				_checks += _runner.checks
 				_fails += _runner.fails
 				_runner.queue_free()
-				_step = 2
+				_step = 30
+		# --- «Язык» (ADR-013): меню-сцена после смены языка открывается заново — на «Настройках».
+		30:
+			_start_language()
+			_frames = 0
+			_step = 31
+		31, 33:
+			_frames += 1          # настройки свёрстаны — тап «Язык»
+			if _frames >= 3:
+				_lang_menu_id = _menu.get_instance_id()
+				_tap(_menu.language_button)
+				_frames = 0
+				_step += 1
+		32, 34:
+			_frames += 1
+			var fresh: Node = current_scene
+			if fresh != null and fresh.get_instance_id() != _lang_menu_id and fresh.get("language_button") != null:
+				_menu = fresh
+				_check_language_reload("en" if _step == 32 else "ru")
+				_frames = 0
+				_step = 33 if _step == 32 else 35
+			elif _frames > 300:
+				_ok("после смены языка меню открылось заново", false, "нет нового меню за 300 кадров")
+				_step = 35
+		35:
+			_finish_language()
+			_step = 2
 		2:
 			_start_single()
 			_frames = 0
@@ -1978,6 +2072,41 @@ func _ok(label: String, cond: bool, extra: String = "") -> void:
 
 
 ## «Одиночная игра»: меню — текущая сцена, как при запуске без аргументов.
+## Меню-сцена на своём профиле процесса: меню, собранное заново, берёт профиль по умолчанию.
+func _start_language() -> void:
+	print("== Язык: меню открывается заново ==")
+	DirAccess.remove_absolute(Profile.default_path())
+	root.get_node("Net").session = {}
+	_menu = load(MENU_SCENE).instantiate()
+	root.add_child(_menu)
+	current_scene = _menu
+	_menu.show_screen("settings")
+
+
+func _check_language_reload(lang: String) -> void:
+	var ui: CanvasLayer = root.get_node("UI")
+	_ok("тап по «Язык»: меню собрано заново на языке «%s» и открыто на «Настройках»" % lang,
+			Tr.language() == lang and Profile.read_language() == lang and _menu.current_screen == "settings"
+			and (_menu.screens["settings"] as Control).visible and not (_menu.screens["main"] as Control).visible
+			and String(_menu.language_button.text).contains(Tr.name_of(lang)),
+			"%s, экран «%s», «%s»" % [Tr.language(), _menu.current_screen, _menu.language_button.text])
+	_ok("пауза дерева и скрытый HUD пережили пересборку меню", paused and not ui.visible)
+	var back: Button = _button_in(_menu.screens["settings"], "Назад")
+	var catalog: Translation = TranslationServer.get_translation_object("en")
+	var want: String = "Назад" if lang == "ru" or catalog == null else String(catalog.get_message("Назад"))
+	_ok("надписи нового меню — на языке «%s»" % lang, back != null and back.atr(back.text) == want and want != "",
+			back.atr(back.text) if back != null else "нет кнопки")
+
+
+func _finish_language() -> void:
+	Tr.set_language(Tr.SOURCE, false)
+	if is_instance_valid(_menu):
+		current_scene = null
+		_menu.free()
+	_menu = null
+	DirAccess.remove_absolute(Profile.default_path())
+
+
 func _start_single() -> void:
 	print("== Одиночная игра из меню ==")
 	DirAccess.make_dir_recursive_absolute(TMP_DIR)

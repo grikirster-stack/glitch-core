@@ -83,23 +83,24 @@ const SERVER_LOOK: int = 0xFFFF
 const SERVER_NICK: String = "Сервер"
 const NICK_MIN: int = 2
 const NICK_MAX: int = 16
-const DEFAULT_NICK: String = "Игрок"
+const DEFAULT_NICK: String = "Игрок"   # i18n: таблица — новому игроку ник даёт Profile.default_nick
 
-# --- причины отказа (§ 4.1)
-const R_FULL: String = "мест нет"
-const R_CLOSED: String = "игра закрыта"
-const R_BAD_HELLO: String = "неверное рукопожатие"
-const R_NO_HOST: String = "хост не отвечает"
-const R_HOST_LEFT: String = "хост завершил игру"
+# --- причины отказа (§ 4.1). Строка — и код (её сравнивают), и надпись: переводит её тот,
+# кто показывает, — tr(reason) в меню (docs/adr/0013-localization.md).
+const R_FULL: String = "мест нет"   # i18n: таблица
+const R_CLOSED: String = "игра закрыта"   # i18n: таблица
+const R_BAD_HELLO: String = "неверное рукопожатие"   # i18n: таблица
+const R_NO_HOST: String = "хост не отвечает"   # i18n: таблица
+const R_HOST_LEFT: String = "хост завершил игру"   # i18n: таблица
 ## Тот же профиль уже в игре (второй компьютер с копией папки игры или связь первого
 ## ещё не оборвалась). Два героя с одним uid писались бы в одну запись парковки.
-const R_SAME_HERO: String = "этот котик уже в игре — подожди десять секунд или выйди на втором компьютере"
+const R_SAME_HERO: String = "этот котик уже в игре — подожди десять секунд или выйди на втором компьютере"   # i18n: таблица
 ## «Проба» (ServerProbe, меню «Наши миры»): клиент не входит, а спрашивает, кто тут. В hello
 ## номер протокола PROBE_PROTO — такого у игры не бывает; хост отвечает отказом с этой
 ## причиной и сведениями о себе (welcome.info, server_info) и места не занимает. Старый
 ## сервер про пробу не знает и отвечает «версии разные» — по этому ответу видно, что он жив.
 const PROBE_PROTO: int = 0
-const R_PROBE: String = "проба"
+const R_PROBE: String = "проба"   # i18n: нет
 
 ## Канал каждого типа сообщения (у EVENT — 0, личное событие — send_on(2, ...)).
 const CHANNEL_OF: Dictionary = {
@@ -396,20 +397,20 @@ static func check_hello(hello: Dictionary, host_state: Dictionary) -> Dictionary
 static func nick_error(nick: String) -> String:
 	var n: String = nick.strip_edges()
 	if n.length() < NICK_MIN:
-		return "короче %d символов" % NICK_MIN
+		return Tr.s("короче %d символов") % NICK_MIN
 	if n.length() > NICK_MAX:
-		return "длиннее %d символов" % NICK_MAX
+		return Tr.s("длиннее %d символов") % NICK_MAX
 	if n.contains("  "):
-		return "два пробела подряд"
+		return Tr.s("два пробела подряд")
 	for i in n.length():
 		var c: String = n[i]
 		if not (_nick_alnum(c) or c == " " or c == "_" or c == "-" or c == "."):
-			return "недопустимый символ «%s»" % c
+			return Tr.s("недопустимый символ «%s»") % c
 	if not _nick_alnum(n[0]) or not _nick_alnum(n[n.length() - 1]):
-		return "начинаться и кончаться должен буквой или цифрой"
+		return Tr.s("начинаться и кончаться должен буквой или цифрой")
 	# Ник видят все игроки: грубое слово, телефон или «тг» в нём не пройдут (ChatFilter).
 	if not ChatFilter.name_ok(n):
-		return "такое имя не подойдёт — придумай другое"
+		return Tr.s("такое имя не подойдёт — придумай другое")
 	return ""
 
 

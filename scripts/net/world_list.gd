@@ -28,7 +28,9 @@ const ART_W: int = 32
 const ART_H: int = 14
 
 ## Наши миры — созвездие сервера (docs/constellation.md). Адрес — тот, по которому входят
-## игроки из интернета (туннель Playit); у каждого мира свой.
+## игроки из интернета (туннель Playit); у каждого мира свой. Название и подпись переводит
+## карточка мира (WorldCard) там, где их рисует.
+# i18n: таблица
 const WORLDS: Array = [
 	{"id": "murgrad", "title": "Мурград", "about": "Дом: городок котиков, хозяйство и котолёт",
 		"addr": "woody-vie.tun.ply.gg:51164", "biome": "meadow", "art": [
@@ -119,6 +121,7 @@ const ART_SPARE: Dictionary = {
 
 ## Что в каком краю — пара слов для карточки мира без своей строки. Своя таблица, а не
 ## Biomes.BLURBS: этот класс грузят и без автозагрузок, а Biomes смотрит на World.
+# i18n: таблица
 const BIOME_ABOUT: Dictionary = {
 	"meadow": "луга, сакуры и Мурград",
 	"snow": "снег, лёд и ёлочки",
@@ -129,6 +132,7 @@ const BIOME_ABOUT: Dictionary = {
 }
 ## Пара слов о мире, который меню узнало от сервера (learn): ключ — id мира. Нет — строка
 ## по биому (BIOME_ABOUT).
+# i18n: таблица
 const ABOUT_SPARE: Dictionary = {
 	"star_garden": "Сад среди планет: прыжки до звёзд, бассейны и Мур-Луна",
 }
@@ -406,18 +410,18 @@ static func art_error(rows: Array) -> String:
 ## Строка состояния мира на карточке по итогу пробы (ServerProbe.result): {} — ещё спрашиваем.
 static func status_line(r: Dictionary) -> String:
 	if r.is_empty():
-		return "спрашиваю…"
+		return Tr.s("спрашиваю…")
 	if not bool(r.get("online", false)):
-		return "спит"
+		return Tr.s("спит")
 	var why: String = String(r.get("why", ""))
 	if why != "":
-		return "в сети, но " + why
+		return Tr.s("в сети, но ") + why
 	var n: int = int(r.get("n", -1))
 	if n < 0:
-		return "в сети"
+		return Tr.s("в сети")
 	if n == 0:
-		return "в сети · пока никого"
-	return "в сети · котиков: %d" % n
+		return Tr.s("в сети · пока никого")
+	return Tr.s("в сети · котиков: %d") % n
 
 
 ## Можно ли войти в мир по итогу пробы.

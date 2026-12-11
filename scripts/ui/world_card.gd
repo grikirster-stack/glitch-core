@@ -71,8 +71,9 @@ func _draw() -> void:
 			bool(probe.get("online", false)) or probe.is_empty())
 	var x: float = r.end.x + PAD + 4.0
 	var w: float = maxf(40.0, size.x - x - PAD)
-	draw_string(font, Vector2(x, r.position.y + 20.0), String(world.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, w, 24, C_TITLE)
-	draw_string(font, Vector2(x, r.position.y + 44.0), String(world.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, w, 15, C_ABOUT)
+	# Названия наших миров есть в каталоге перевода (WorldList.WORLDS); чужое остаётся как есть.
+	draw_string(font, Vector2(x, r.position.y + 20.0), tr(String(world.get("title", ""))), HORIZONTAL_ALIGNMENT_LEFT, w, 24, C_TITLE)
+	draw_string(font, Vector2(x, r.position.y + 44.0), tr(String(world.get("about", ""))), HORIZONTAL_ALIGNMENT_LEFT, w, 15, C_ABOUT)
 	var col: Color = status_color()
 	draw_rect(Rect2(x, r.end.y - 15.0, 10.0, 10.0), col)
 	draw_string(font, Vector2(x + 18.0, r.end.y - 5.0), status_text(), HORIZONTAL_ALIGNMENT_LEFT, w - 18.0, 16, col)
