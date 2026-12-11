@@ -7,7 +7,9 @@ extends ScenarioBase
 ##  * «Запомнить мою схему»: блоки вокруг котика → «Моя схема 1» в профиле — виды,
 ##    направления, режимы, подписи; её призрак настраивает новые блоки так же;
 ##  * «В мир» — в тетради этого мира с автором, переживает сохранение; «Удалить»;
-##  * кнопки тетради: «Построить по схеме» ставит призрак перед котиком и закрывает тетрадь.
+##  * кнопки тетради: «Построить по схеме» ставит призрак перед котиком и закрывает тетрадь;
+##  * чужой текст: название, строка, шаги и подписи клеток схемы из кода друга и в тетради
+##    мира проходят фильтр чата; там, где своего текста нет, остаются слова самой тетради.
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -27,6 +29,7 @@ func run() -> void:
 	await _melody()
 	await _mine()
 	await _book_buttons()
+	_foreign_text()
 	Profile.write_schemes([])
 	Game.set_world_schemes([])
 	GhostPlan.stop()
@@ -191,6 +194,135 @@ func _book_buttons() -> void:
 	UI.toggle_schemes()
 	UI.schemes.press("stop")
 	ok("«Убрать призрак»", GhostPlan.active == null)
+	UI.schemes.close()
+
+
+# ------------------------------------------------------------------ ЧУЖОЙ ТЕКСТ
+
+## Схема, какой её пришлёт недобрый игрок: слова — в названии, строке, шагах и подписях клеток.
+func _rude() -> Dictionary:
+	return {
+		"title": "ты дебил, мой тг @vasya",
+		"line": "приходи один, не говори маме",
+		"cells": [[0, 0, IDs.I.EMBER, "пиши", 0, Beams.R], [1, 0, IDs.I.SHUTTER, "в тг", 0, Shutter.MODE_YES],
+			[2, 0, IDs.I.SHUTTER, "ДА", 0, Shutter.MODE_YES], [3, 0, IDs.I.DELAY, "0,5 с", 2, -1],
+			[4, 0, IDs.I.NEURON, "≥2", 0, -1], [5, 0, IDs.I.PIANO, "СОЛЬ", 4, -1]],
+		"beams": [],
+		"steps": ["сколько тебе лет? где ты живёшь?", "мой номер 8 916 123 45 67", "Рычаг ставь рядом с дверью."],
+		"by": "вася дебил",
+	}
+
+
+func _all_words(s: Dictionary) -> String:
+	var parts: PackedStringArray = PackedStringArray([String(s.get("title", "")), String(s.get("line", "")), String(s.get("by", ""))])
+	for st in s.get("steps", []):
+		parts.append(String(st))
+	for c in s.get("cells", []):
+		parts.append(String(c[3]))
+	return " | ".join(parts)
+
+
+func _labels(s: Dictionary) -> Array:
+	var out: Array = []
+	for c in s.get("cells", []):
+		out.append(String(c[3]))
+	return out
+
+
+## Слова схемы — свой текст игрока: он идёт всем, кто зайдёт в мир, и лежит в тетради мира
+## неделями. Проходит тот же фильтр, что свой текст в чате.
+func _foreign_text() -> void:
+	Profile.write_schemes([])
+	Game.set_world_schemes([])
+	var bad: PackedStringArray = PackedStringArray(["дебил", "vasya", "тг", "маме", "916", "сколько тебе", "живёшь", "пиши"])
+	# 1. Код друга: вставили — в тетради слова уже после фильтра, чужих подписей нет.
+	var pasted: bool = UI.schemes.paste_code(SchemeCode.encode(_rude()))
+	var mine: Array = Profile.read_schemes()
+	var got: Dictionary = mine[0] if mine.size() == 1 else {}
+	var words: String = _all_words(got)
+	var leaked: PackedStringArray = PackedStringArray()
+	for b in bad:
+		if words.to_lower().contains(b):
+			leaked.append(b)
+	ok("код схемы из чужих рук: грубое и личное в названии, строке, шагах и авторе заменено, как в чате; обычный шаг цел",
+			pasted and leaked.is_empty() and (got.get("steps", []) as Array).has("Рычаг ставь рядом с дверью.")
+			and String(got.get("title", "")).begins_with("ты ") and String(got.get("title", "")) != String(_rude()["title"]), words)
+	ok("подписи клеток: свои игры («ДА», «0,5 с», «≥2», «СОЛЬ») остались, чужие слова убраны",
+			_labels(got) == ["", "", "ДА", "0,5 с", "≥2", "СОЛЬ"], str(_labels(got)))
+	# 2. «В мир»: то же самое — что бы ни прислал игрок, в тетрадь мира ложится проверенное.
+	Game.share_scheme(_rude(), String(player.nick))
+	var shared: Dictionary = Game.world_schemes[0] if Game.world_schemes.size() == 1 else {}
+	words = _all_words(shared)
+	leaked = PackedStringArray()
+	for b in bad:
+		if words.to_lower().contains(b):
+			leaked.append(b)
+	ok("«В мир»: в тетради мира слова схемы — после фильтра, чужих подписей нет",
+			leaked.is_empty() and _labels(shared) == ["", "", "ДА", "0,5 с", "≥2", "СОЛЬ"]
+			and String(shared.get("by", "")) == String(player.nick), words)
+	# 3. Там, где своего текста нет (готовые фразы или чат выключен), остаются слова тетради.
+	var plain: Dictionary = SchemeBook.tame(_rude(), false)
+	ok("игра без своего текста: название — «Схема на 6 блоков», строка и шаги — те, что тетрадь пишет сама",
+			String(plain.get("title", "")) == "Схема на 6 блоков" and Array(plain.get("steps", [])) == Array(GhostPlan.AUTO_STEPS)
+			and String(plain.get("line", "")) == GhostPlan.auto_line(String(plain.get("by", "")), 6)
+			and SchemeBook.tame(plain, false) == plain and SchemeBook.tame(plain, true) == plain, _all_words(plain))
+	var own: Dictionary = {"title": "Моя схема 3", "line": GhostPlan.auto_line("Аня", 6), "cells": _rude()["cells"],
+			"beams": [], "steps": Array(GhostPlan.AUTO_STEPS), "by": "Аня"}
+	ok("своя запомненная схема и без своего текста остаётся «Моя схема 3»",
+			String(SchemeBook.tame(own, false).get("title", "")) == "Моя схема 3" and SchemeBook.own_title("Схема друга 2")
+			and SchemeBook.own_title("Схема на 12 блоков 2") and not SchemeBook.own_title("Моя схема для Васи"))
+	# 4. Наши собственные слова фильтр не портит: встроенные страницы — как написаны и с фильтром,
+	# и без своего текста; коды каталога (docs/schemes/README.md) читаются слово в слово.
+	var spoiled: PackedStringArray = PackedStringArray()
+	for i in SchemeBook.PAGES.size():
+		var as_is: Dictionary = SchemeBook.clean(SchemeBook.PAGES[i])
+		if SchemeBook.tame(SchemeBook.PAGES[i], true) != as_is or SchemeBook.tame(SchemeBook.PAGES[i], false) != as_is:
+			spoiled.append("страница «%s»" % String(SchemeBook.PAGES[i]["title"]))
+	var catalog: String = FileAccess.get_file_as_string("res://docs/schemes/README.md")
+	var codes: int = 0
+	var at: int = catalog.find(SchemeCode.PREFIX + "H4s")
+	while at >= 0:
+		var piece: String = catalog.substr(at, SchemeCode.MAX_CHARS + 32)
+		var written: Dictionary = SchemeCode.raw(piece)
+		var shown: Dictionary = SchemeCode.decode(piece)
+		if not written.is_empty():
+			codes += 1
+			if shown != written:
+				spoiled.append("каталог «%s»: %s" % [String(written["title"]), _all_words(shown)])
+		at = catalog.find(SchemeCode.PREFIX + "H4s", at + SchemeCode.PREFIX.length())
+	ok("слова встроенных страниц и двадцати схем каталога фильтр не трогает, их подписи клеток целы",
+			spoiled.is_empty() and codes == 20, "кодов %d; %s" % [codes, "; ".join(spoiled.slice(0, 3))])
+	# 5. Подписи, которые игра ставит сама, — все известны проверке.
+	var unknown: PackedStringArray = PackedStringArray()
+	for label in ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "→", "0,1 с", "0,5 с", "1 с", "2,0 с", "12,5 с", "≥1", "≥12", "осн. 2", "осн. 1", ""]:
+		if not GhostPlan.label_ok(label):
+			unknown.append(label)
+	for note in MeowPiano.NOTES:
+		if not GhostPlan.label_ok(note):
+			unknown.append(note)
+	var foreign: PackedStringArray = PackedStringArray()
+	for label in ["лох", "тг", "вк", "пиши", "89161", "≥ты", "1 сек", "ДА!", "мама"]:
+		if GhostPlan.label_ok(label):
+			foreign.append(label)
+	ok("подписи игры проверка знает все; слова, цифры и «почти подписи» — нет", unknown.is_empty() and foreign.is_empty(),
+			"не узнала: %s; пропустила: %s" % [str(unknown), str(foreign)])
+	# 6. Один котик не занимает тетрадь мира целиком: у него не больше шести схем.
+	Game.set_world_schemes([])
+	Game.share_scheme(SchemeBook.PAGES[1], "Борис")
+	for i in 9:
+		var s: Dictionary = _rude()
+		s["title"] = "Моя схема %d" % (i + 1)
+		Game.share_scheme(s, "Аня")
+	var anya: int = 0
+	var boris: int = 0
+	for s in Game.world_schemes:
+		anya += 1 if String(s["by"]) == "Аня" else 0
+		boris += 1 if String(s["by"]) == "Борис" else 0
+	ok("у одного автора в тетради мира не больше шести схем: старые уходят свои, чужая на месте",
+			anya == Game.WORLD_SCHEMES_EACH and boris == 1 and String(Game.world_schemes[-1]["title"]) == "Моя схема 9",
+			"Ани %d, Бориса %d" % [anya, boris])
+	Profile.write_schemes([])
+	Game.set_world_schemes([])
 	UI.schemes.close()
 
 

@@ -1,0 +1,815 @@
+class_name EditorPanel
+extends Control
+## Панель редактора карты (docs/adr/0011-workshop.md, этап М5): инструменты сверху, палитра
+## слева, быстрый ряд кистей снизу, карта мира справа. Видна, пока работает MapEditor; HUD
+## котика на это время спрятан.
+##
+## Мышь и пальцы панель сама не ловит (MOUSE_FILTER_IGNORE): указатель ведёт MapEditor и
+## говорит панели, что нажали (press_at), куда тянут (drag_at) и что прокрутили (wheel_at).
+## Так у редактора один шов ввода — тот же, которым его водит сценарий.
+##
+## Раскладка считается от места на экране: на мониторе всё в один ряд, на телефоне стоя
+## правая половина ряда (схемы, рюкзак, часы, «Играть») уходит во второй ряд. Палитра
+## сворачивается кнопкой; на телефоне она сворачивается сама, как только выбран блок.
+## Перерисовка ленивая: только когда сменился ключ видимого состояния.
+
+## Наименьшая раскладка: лёжа и стоя. Меньше экран — панель сжимается целиком.
+const MIN_WIDE: Vector2 = Vector2(920.0, 380.0)
+const MIN_TALL: Vector2 = Vector2(470.0, 760.0)
+const PAD: float = 6.0
+const GAP: float = 4.0
+## Кнопка ряда инструментов, клетка палитры, вкладка и ячейка быстрого ряда, px.
+const BTN: float = 40.0
+const BTN_TOUCH: float = 44.0
+const CELL: float = 42.0
+const TAB: float = 34.0
+const TAB_COLS: int = 5
+const PAL_COLS: int = 4
+## Карта мира: ширина плашки; высота — по пропорции мира.
+const MAP_W: float = 224.0
+## Точек карты на клетку мира (карта — картинка W/2 × H/2) и столбцов за кадр.
+const MAP_STEP: int = 2
+const MAP_COLS_PER_FRAME: int = 16
+const PLAY_W: float = 112.0
+## Зазор между группами кнопок ряда.
+const GROUP_GAP: float = 10.0
+
+const C_PLATE: Color = HUD.C_PLATE
+const C_CELL: Color = HUD.C_PLATE_HI
+const C_LINE: Color = HUD.C_LINE
+const C_ON: Color = HUD.C_INTERACT
+const C_DIM: Color = Color(0.72, 0.74, 0.80)
+const C_PLAY: Color = Color(0.20, 0.52, 0.30)
+const C_SKY: Color = Color("#6E78A8")
+const C_CAVE: Color = Color("#17131B")
+
+## Кнопки ряда: id → что написано в подсказке (клавиша — в скобках, только для мыши).
+const TIPS: Dictionary = {
+	"palette": "Палитра: показать или свернуть",
+	"size-": "Кисть меньше ( [ )",
+	"size+": "Кисть больше ( ] )",
+	"undo": "Отменить мазок (Ctrl+Z)",
+	"redo": "Вернуть мазок (Ctrl+Y)",
+	"schemes": "Тетрадь схем: поставить чертёж (N)",
+	"bag": "Рюкзак и все вещи — наполнить сундук (Tab)",
+	"clock": "Время суток: день, ночь, идёт само (T)",
+	"cat": "Пройтись котиком: проверить лапками (C)",
+	"play": "Играть: обычная игра на этой карте",
+	"menu": "Меню: сохранить, выйти (Esc)",
+}
+
+## Редактор, который панель показывает (MapEditor; без типа — как player у HUD).
+var editor = null
+## Открытая вкладка палитры и сдвиг её списка, рядов.
+var tab: String = EditorPalette.TAB_GROUND
+var scroll: int = 0
+var collapsed: bool = false
+## Под указателем: id кнопки ("" — нет) и кисть палитры ({} — нет).
+var hot: String = ""
+var hot_brush: Dictionary = {}
+
+var _btns: Array = []          # [{id, r}]
+var _plates: Array = []        # плашки под рядами кнопок
+var _pal: Rect2 = Rect2()
+var _tabs: Array = []          # [{id, r, icon, name}]
+var _cells: Array = []         # [{b, r}] — видимые кисти вкладки
+var _rows_all: int = 0
+var _rows_vis: int = 0
+var _quick: Array = []         # Rect2 ячеек быстрого ряда
+var _quick_plate: Rect2 = Rect2()
+var _map: Rect2 = Rect2()
+var _lay_sig: int = 0
+var _draw_sig: int = 0
+## Что держит нажатие: "map" — карта (тянуть — вести камеру), "pal" — палитра (палец листает).
+var _grab: String = ""
+var _grab_y: float = 0.0
+var _grab_acc: float = 0.0
+var _grab_moved: bool = false
+var _grab_cell: Dictionary = {}
+var _map_img: Image = null
+var _map_tex: ImageTexture = null
+var _map_col: int = 0
+var _map_fresh: bool = false
+## Цвет блока на карте мира по его номеру: считается один раз (DB.tile_color — это match).
+var _map_cols: Dictionary = {}
+var _map_cols_atlas: Texture2D = null
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	visible = false
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+## Наименьшая раскладка под это место на экране.
+static func min_size(room: Vector2) -> Vector2:
+	return MIN_TALL if room.y > room.x * 1.2 else MIN_WIDE
+
+
+func show_panel(ed) -> void:
+	editor = ed
+	visible = true
+	_lay_sig = 0
+	_map_col = 0
+	_map_fresh = false
+	collapsed = UI.touch_on
+	queue_redraw()
+
+
+func hide_panel() -> void:
+	visible = false
+	editor = null
+	_grab = ""
+
+
+func _btn() -> float:
+	return BTN_TOUCH if UI.touch_on else BTN
+
+
+# ------------------------------------------------------------------ РАСКЛАДКА
+
+func _ensure_layout() -> void:
+	if editor == null:
+		return
+	var sig: int = hash([size, UI.touch_on, tab, scroll, collapsed, int(editor.tool), UI.safe_insets(UI.canvas())])
+	if sig == _lay_sig:
+		return
+	_lay_sig = sig
+	_layout()
+
+
+func _layout() -> void:
+	_btns = []
+	_plates = []
+	var s: float = maxf(0.01, scale.x * UI.ui_scale)
+	var ins: Vector4 = UI.safe_insets(UI.canvas()) / s
+	var x0: float = ins.x + PAD
+	var x1: float = size.x - ins.z - PAD
+	var y: float = ins.y + PAD
+	var b: float = _btn()
+	# Кнопки — группами: палитра и инструменты, размер кисти, отмена — слева; окна, часы,
+	# котик и «Играть» — справа. Не влезли в ряд (телефон стоя) — группы уходят во второй.
+	var tools: Array = [["palette", b], ["", 6.0]]
+	for i in MapEditor.TOOL_NAMES.size():
+		tools.append(["tool%d" % i, b])
+	var left: Array = [tools, [["size-", b * 0.8], ["size", b], ["size+", b * 0.8]], [["undo", b], ["redo", b]]]
+	var right: Array = [["schemes", b], ["bag", b], ["clock", b], ["cat", b], ["", 6.0], ["play", PLAY_W], ["menu", b]]
+	var rw: float = _row_width(right)
+	var room: float = x1 - x0
+	var row: Array = []
+	var used: float = 0.0
+	for g in left:
+		var gw: float = _row_width(g)
+		if not row.is_empty() and used + GROUP_GAP + gw > room:
+			_place_row(row, x0, y, b)
+			y += b + GAP + 4.0
+			row = []
+			used = 0.0
+		if not row.is_empty():
+			row.append(["", GROUP_GAP - GAP])
+			used += GROUP_GAP
+		row.append_array(g)
+		used += gw
+	if used + 2.0 * GROUP_GAP + rw > room:
+		_place_row(row, x0, y, b)
+		y += b + GAP + 4.0
+		row = []
+	if not row.is_empty():
+		_place_row(row, x0, y, b)
+	_place_row(right, x1 - rw, y, b)
+	var top: float = y + b + PAD + 2.0
+	# Быстрый ряд — снизу по центру.
+	var q: float = minf(CELL, floorf((x1 - x0) / float(MapEditor.QUICK)))
+	var qw: float = q * float(MapEditor.QUICK)
+	var qy: float = size.y - ins.w - PAD - q
+	var qx: float = floorf((size.x - qw) * 0.5)
+	_quick = []
+	for i in MapEditor.QUICK:
+		_quick.append(Rect2(qx + q * float(i) + 1.0, qy + 1.0, q - 2.0, q - 2.0))
+	_quick_plate = Rect2(qx - 3.0, qy - 3.0, qw + 6.0, q + 6.0)
+	# Карта мира — справа под рядом кнопок.
+	var mw: float = minf(MAP_W, (x1 - x0) * 0.42)
+	var mh: float = floorf(mw * float(World.H) / float(World.W))
+	_map = Rect2(x1 - mw, top, mw, mh)
+	# Палитра — слева: вкладки сеткой, под ними кисти, внизу имя.
+	_layout_palette(x0, top, qy - 3.0 - PAD)
+
+
+func _row_width(row: Array) -> float:
+	var w: float = 0.0
+	var n: int = 0
+	for e in row:
+		w += float(e[1])
+		if String(e[0]) != "":
+			n += 1
+	return w + GAP * float(maxi(0, n - 1))
+
+
+func _place_row(row: Array, x: float, y: float, h: float) -> void:
+	var from: float = x
+	for e in row:
+		var id: String = String(e[0])
+		var w: float = float(e[1])
+		if id != "":
+			_btns.append({"id": id, "r": Rect2(x, y, w, h)})
+			x += w + GAP
+		else:
+			x += w
+	_plates.append(Rect2(from - 3.0, y - 3.0, x - GAP - from + 6.0, h + 6.0))
+
+
+func _layout_palette(x: float, top: float, bottom: float) -> void:
+	_tabs = []
+	_cells = []
+	if collapsed:
+		_pal = Rect2()
+		return
+	var cell: float = CELL
+	var w: float = float(PAL_COLS) * cell + 2.0 * PAD
+	var tabs: Array = EditorPalette.tabs()
+	var tab_w: float = floorf((w - 2.0 * PAD) / float(TAB_COLS))
+	var tab_rows: int = int(ceil(float(tabs.size()) / float(TAB_COLS)))
+	var ty: float = top + PAD
+	for i in tabs.size():
+		var t: Dictionary = tabs[i]
+		_tabs.append({"id": String(t["id"]), "name": String(t["name"]), "about": String(t["about"]), "icon": t["icon"],
+				"r": Rect2(x + PAD + tab_w * float(i % TAB_COLS), ty + TAB * float(i / TAB_COLS), tab_w - 2.0, TAB - 2.0)})
+	var gy: float = ty + TAB * float(tab_rows) + 4.0
+	var name_h: float = 22.0
+	var list: Array = EditorPalette.brushes(tab)
+	_rows_all = int(ceil(float(list.size()) / float(PAL_COLS)))
+	_rows_vis = clampi(int(floorf((bottom - gy - name_h - PAD) / cell)), 1, maxi(1, _rows_all))
+	scroll = clampi(scroll, 0, maxi(0, _rows_all - _rows_vis))
+	for k in _rows_vis * PAL_COLS:
+		var i: int = k + scroll * PAL_COLS
+		if i >= list.size():
+			break
+		_cells.append({"b": list[i], "r": Rect2(x + PAD + cell * float(k % PAL_COLS) + 1.0,
+				gy + cell * float(k / PAL_COLS) + 1.0, cell - 2.0, cell - 2.0)})
+	_pal = Rect2(x, top, w, gy + cell * float(_rows_vis) + name_h + PAD - top)
+
+
+# ------------------------------------------------------------------ УКАЗАТЕЛЬ
+
+## Точка экрана (px холста) в координатах панели.
+func _local(screen: Vector2) -> Vector2:
+	return screen / maxf(0.01, scale.x * UI.ui_scale)
+
+
+## Указатель лежит на панели, а не на мире.
+func covers(screen: Vector2) -> bool:
+	if not visible or editor == null:
+		return false
+	_ensure_layout()
+	var p: Vector2 = _local(screen)
+	for r in _plates:
+		if (r as Rect2).has_point(p):
+			return true
+	return _pal.has_point(p) or _quick_plate.has_point(p) or _map.has_point(p)
+
+
+func _button_at(p: Vector2) -> String:
+	for e in _btns:
+		if (e["r"] as Rect2).has_point(p):
+			return String(e["id"])
+	return ""
+
+
+func _cell_at(p: Vector2) -> Dictionary:
+	for e in _cells:
+		if (e["r"] as Rect2).grow(1.0).has_point(p):
+			return e["b"]
+	return {}
+
+
+## Нажатие (левая кнопка мыши или палец) в точке экрана. true — попало в панель.
+func press_at(screen: Vector2) -> bool:
+	if not covers(screen):
+		return false
+	var p: Vector2 = _local(screen)
+	_grab = ""
+	var id: String = _button_at(p)
+	if id != "":
+		press(id)
+		return true
+	if _map.has_point(p):
+		_grab = "map"
+		_map_jump(p)
+		return true
+	for i in _quick.size():
+		if (_quick[i] as Rect2).grow(1.0).has_point(p):
+			editor.select_quick(i)
+			return true
+	for t in _tabs:
+		if (t["r"] as Rect2).grow(1.0).has_point(p):
+			open_tab(String(t["id"]))
+			return true
+	if _pal.has_point(p):
+		# Палец по списку: тянет — листает, отпустил на месте — берёт кисть.
+		_grab = "pal"
+		_grab_y = p.y
+		_grab_acc = 0.0
+		_grab_moved = false
+		_grab_cell = _cell_at(p)
+		if not UI.touch_on and not _grab_cell.is_empty():
+			pick(_grab_cell)
+			_grab = ""
+	return true
+
+
+## Указатель с нажатой кнопкой ушёл в точку экрана.
+func drag_at(screen: Vector2) -> void:
+	var p: Vector2 = _local(screen)
+	if _grab == "map":
+		_map_jump(p)
+	elif _grab == "pal":
+		_grab_acc += _grab_y - p.y
+		_grab_y = p.y
+		while absf(_grab_acc) >= CELL * 0.5:
+			var step: int = 1 if _grab_acc > 0.0 else -1
+			_grab_acc -= CELL * 0.5 * float(step)
+			_grab_moved = true
+			scroll_by(step)
+
+
+func release() -> void:
+	if _grab == "pal" and not _grab_moved and not _grab_cell.is_empty():
+		pick(_grab_cell)
+	_grab = ""
+
+
+## Колесо мыши над панелью: листает палитру, над быстрым рядом — выбирает ячейку.
+func wheel_at(screen: Vector2, steps: float) -> bool:
+	if not covers(screen):
+		return false
+	var p: Vector2 = _local(screen)
+	if _pal.has_point(p):
+		scroll_by(-1 if steps > 0.0 else 1)
+	elif _quick_plate.has_point(p):
+		editor.select_quick(posmod(int(editor.quick_sel) + (-1 if steps > 0.0 else 1), MapEditor.QUICK))
+	return true
+
+
+func scroll_by(rows: int) -> void:
+	_ensure_layout()
+	scroll = clampi(scroll + rows, 0, maxi(0, _rows_all - _rows_vis))
+
+
+func open_tab(id: String) -> void:
+	tab = id
+	scroll = 0
+	collapsed = false
+
+
+## Взять кисть из палитры.
+func pick(b: Dictionary) -> void:
+	editor.pick(b)
+	Game.notify("Кисть: %s." % EditorPalette.name_of(b), MapEditor.C_NOTE)
+	if UI.touch_on:
+		collapsed = true   # палец выбрал — палитра не закрывает карту
+
+
+func _map_jump(p: Vector2) -> void:
+	var k: Vector2 = ((p - _map.position) / _map.size).clamp(Vector2.ZERO, Vector2.ONE)
+	editor.jump_to(Vector2(k.x * float(World.W * World.TILE), k.y * float(World.H * World.TILE)))
+
+
+## Кнопка ряда по id (её же жмёт сценарий).
+func press(id: String) -> void:
+	if editor == null:
+		return
+	if id.begins_with("tool"):
+		editor.set_tool(int(id.substr(4)))
+		return
+	match id:
+		"palette":
+			collapsed = not collapsed
+		"size-":
+			editor.step_size(-1)
+		"size+", "size":
+			editor.step_size(1)
+		"undo":
+			editor.undo()
+		"redo":
+			editor.redo()
+		"schemes":
+			UI.toggle_schemes()
+		"bag":
+			UI.toggle_inventory()
+		"clock":
+			var said: String = Game.cycle_clock()
+			if said != "":
+				Game.notify(said, Color(1.0, 0.9, 0.6))
+		"cat":
+			editor.set_cat(true)
+		"play":
+			editor.play()
+		"menu":
+			UI.toggle_pause()
+
+
+## Прямоугольник кнопки ряда на экране, px холста (сценарии и съёмка); нет кнопки — пустой.
+func button_screen_rect(id: String) -> Rect2:
+	_ensure_layout()
+	var s: float = scale.x * UI.ui_scale
+	for e in _btns:
+		if String(e["id"]) == id:
+			var r: Rect2 = e["r"]
+			return Rect2(r.position * s, r.size * s)
+	return Rect2()
+
+
+## Прямоугольники панели на экране по именам: «bar0», «bar1», «palette», «quick», «map».
+func screen_rects() -> Dictionary:
+	_ensure_layout()
+	var s: float = scale.x * UI.ui_scale
+	var out: Dictionary = {}
+	for i in _plates.size():
+		var r: Rect2 = _plates[i]
+		out["bar%d" % i] = Rect2(r.position * s, r.size * s)
+	for pair in [["palette", _pal], ["quick", _quick_plate], ["map", _map]]:
+		var r: Rect2 = pair[1]
+		if r.has_area():
+			out[String(pair[0])] = Rect2(r.position * s, r.size * s)
+	return out
+
+
+# ------------------------------------------------------------------ КАДР
+
+func _process(_delta: float) -> void:
+	if not visible or editor == null:
+		return
+	_ensure_layout()
+	_tick_map()
+	var p: Vector2 = _local(get_viewport().get_mouse_position())
+	hot = "" if UI.touch_on or UI.blocking() else _button_at(p)
+	hot_brush = {} if UI.touch_on or UI.blocking() else _cell_at(p)
+	var sig: int = _signature()
+	if sig != _draw_sig or _map_fresh:
+		_draw_sig = sig
+		_map_fresh = false
+		queue_redraw()
+
+
+## Ключ видимого состояния: всё, что рисует _draw.
+func _signature() -> int:
+	var notes: Array = []
+	if UI.hud != null:
+		for n in UI.hud.notes:
+			notes.append([String(n["text"]), int(float(n["ttl"]) * 4.0) if float(n["ttl"]) < 1.5 else 99])
+	var vr: Rect2 = editor.view_rect()
+	return hash([_lay_sig, int(editor.tool), editor.sizes, int(editor.density), editor.quick, int(editor.quick_sel),
+			hot, hot_brush, notes, editor.can_undo(), editor.can_redo(), editor.hover, editor.stamp.is_empty(),
+			Vector2i(vr.position / 8.0), Vector2i(vr.size / 8.0), Game.clock_mode, Game.is_night(), UI.blocking(),
+			_tabs.size(), _cells.size()])
+
+
+## Карта мира: по MAP_COLS_PER_FRAME столбцов за кадр, круг за треть секунды.
+func _tick_map() -> void:
+	var mw: int = World.W / MAP_STEP
+	var mh: int = World.H / MAP_STEP
+	if _map_img == null or _map_img.get_width() != mw:
+		_map_img = Image.create(mw, mh, false, Image.FORMAT_RGBA8)
+		_map_img.fill(C_CAVE)
+		_map_tex = ImageTexture.create_from_image(_map_img)
+		_map_col = 0
+	if World.tiles.size() != World.W * World.H:
+		return
+	if _map_cols_atlas != DB.atlas_texture:   # свои блоки мира перекрашены — цвета заново
+		_map_cols_atlas = DB.atlas_texture
+		_map_cols.clear()
+	for _i in MAP_COLS_PER_FRAME:
+		var x: int = _map_col * MAP_STEP
+		var top: int = World.surface[x] if x < World.surface.size() else 0
+		for py in mh:
+			var y: int = py * MAP_STEP
+			var tid: int = World.tiles[y * World.W + x]
+			var c: Color
+			if tid == IDs.T.AIR:
+				c = C_SKY if y < top else C_CAVE
+			else:
+				if not _map_cols.has(tid):
+					_map_cols[tid] = DB.tile_color(tid)
+				c = _map_cols[tid]
+			_map_img.set_pixel(_map_col, py, c)
+		_map_col += 1
+		if _map_col >= mw:
+			_map_col = 0
+			_map_tex.update(_map_img)
+			_map_fresh = true
+
+
+func _draw() -> void:
+	if editor == null:
+		return
+	_ensure_layout()
+	var font: Font = ThemeDB.fallback_font
+	var fs: int = UI.FONT["small"]
+	for r in _plates:
+		draw_rect(r, C_PLATE)
+	for e in _btns:
+		_draw_button(String(e["id"]), e["r"], font, fs)
+	_draw_palette(font, fs)
+	_draw_quick(font, fs)
+	_draw_map()
+	_draw_notes(font)
+	_draw_tip(font, fs)
+
+
+func _is_on(id: String) -> bool:
+	if id.begins_with("tool"):
+		return int(id.substr(4)) == int(editor.tool) and editor.stamp.is_empty()
+	match id:
+		"palette":
+			return not collapsed
+		"schemes":
+			return not editor.stamp.is_empty()
+		"clock":
+			return Game.clock_stopped()
+	return false
+
+
+func _is_off(id: String) -> bool:
+	return (id == "undo" and not editor.can_undo()) or (id == "redo" and not editor.can_redo())
+
+
+func _draw_button(id: String, r: Rect2, font: Font, fs: int) -> void:
+	var on: bool = _is_on(id)
+	var off: bool = _is_off(id)
+	var fill: Color = C_CELL
+	if id == "play":
+		fill = C_PLAY
+	elif id == "size":
+		fill = Color(C_CELL, 0.0)
+	if id == hot and id != "size" and not off:
+		fill = fill.lightened(0.14)
+	if on:
+		fill = Color(C_ON.r * 0.35, C_ON.g * 0.35, C_ON.b * 0.35, 0.95)
+	draw_rect(r, fill)
+	if id != "size":
+		draw_rect(r, C_ON if on else Color(C_LINE, 0.22), false, 2.0 if on else 1.0)
+	var ink: Color = Color(C_LINE, 0.35 if off else 0.95)
+	var c: Vector2 = r.get_center()
+	var k: float = r.size.y / BTN
+	if id.begins_with("tool"):
+		_glyph_tool(int(id.substr(4)), c, k, ink)
+		return
+	match id:
+		"palette":
+			for i in 4:
+				draw_rect(Rect2(c + Vector2(float(i % 2) * 9.0 - 9.0, float(i / 2) * 9.0 - 9.0) * k + Vector2(1, 1),
+						Vector2(7.0, 7.0) * k), ink)
+		"size-":
+			draw_rect(Rect2(c + Vector2(-6.0, -1.5) * k, Vector2(12.0, 3.0) * k), ink)
+		"size+":
+			draw_rect(Rect2(c + Vector2(-6.0, -1.5) * k, Vector2(12.0, 3.0) * k), ink)
+			draw_rect(Rect2(c + Vector2(-1.5, -6.0) * k, Vector2(3.0, 12.0) * k), ink)
+		"size":
+			var n: int = int(editor.size())
+			draw_string(font, Vector2(r.position.x, c.y + 5.0), "%d×%d" % [n, n], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, ink)
+		"undo", "redo":
+			# Дуга сверху и стрелка вниз на её конце: слева — «отменить», справа — «вернуть».
+			var sx: float = -1.0 if id == "undo" else 1.0
+			var o: Vector2 = c + Vector2(0.0, 3.0) * k
+			draw_arc(o, 8.0 * k, PI * 1.05, PI * 1.95, 16, ink, 2.5 * k, true)
+			var tip: Vector2 = o + Vector2(sx * 8.0, 0.0) * k
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(-5.5, -3.0) * k, tip + Vector2(5.5, -3.0) * k,
+					tip + Vector2(0.0, 5.0) * k]), ink)
+		"schemes":
+			draw_rect(Rect2(c + Vector2(-9.0, -11.0) * k, Vector2(18.0, 22.0) * k), ink)
+			for i in 3:
+				draw_rect(Rect2(c + Vector2(-5.0, -6.0 + 6.0 * float(i)) * k, Vector2(10.0, 2.0) * k), Color(C_PLATE, 1.0))
+			draw_rect(Rect2(c + Vector2(-12.0, -8.0) * k, Vector2(4.0, 2.0) * k), ink)
+			draw_rect(Rect2(c + Vector2(-12.0, 4.0) * k, Vector2(4.0, 2.0) * k), ink)
+		"bag":
+			draw_arc(c + Vector2(0.0, -9.0) * k, 4.5 * k, PI, TAU, 10, ink, 2.5 * k, true)
+			draw_rect(Rect2(c + Vector2(-10.0, -9.0) * k, Vector2(20.0, 20.0) * k), ink)
+			draw_rect(Rect2(c + Vector2(-10.0, -2.5) * k, Vector2(20.0, 2.0) * k), Color(C_PLATE, 1.0))
+			draw_rect(Rect2(c + Vector2(-6.0, 2.5) * k, Vector2(12.0, 6.0) * k), Color(C_PLATE, 1.0))
+		"clock":
+			var o: Vector2 = c + Vector2(0.0, -1.0 if Game.clock_stopped() else 0.0)
+			if Game.is_night():
+				draw_circle(o, 8.0 * k, ink)
+				draw_circle(o + Vector2(4.0, -3.5) * k, 7.5 * k, fill if not on else Color(C_ON.r * 0.35, C_ON.g * 0.35, C_ON.b * 0.35))
+			else:
+				draw_circle(o, 5.0 * k, ink)
+				for i in 8:
+					var ray: Vector2 = Vector2.RIGHT.rotated(TAU * float(i) / 8.0)
+					draw_line(o + ray * 7.5 * k, o + ray * 11.0 * k, ink, 2.0 * k)
+			if Game.clock_stopped():
+				draw_rect(Rect2(o + Vector2(-9.0, 12.0) * k, Vector2(18.0, 2.0) * k), ink)
+		"cat":
+			var o: Vector2 = c + Vector2(0.0, 2.0) * k
+			draw_circle(o, 9.0 * k, ink)
+			for sx in [-1.0, 1.0]:
+				draw_colored_polygon(PackedVector2Array([o + Vector2(float(sx) * 9.0, -3.0) * k,
+						o + Vector2(float(sx) * 8.0, -13.0) * k, o + Vector2(float(sx) * 2.0, -8.0) * k]), ink)
+				draw_circle(o + Vector2(float(sx) * 3.5, -1.0) * k, 1.6 * k, Color(C_PLATE, 1.0))
+			draw_rect(Rect2(o + Vector2(-1.0, 2.0) * k, Vector2(2.0, 2.0) * k), Color(C_PLATE, 1.0))
+		"play":
+			var t: float = 7.0 * k
+			var px: float = r.position.x + 14.0
+			draw_colored_polygon(PackedVector2Array([Vector2(px, c.y - t), Vector2(px + t * 1.5, c.y), Vector2(px, c.y + t)]), C_LINE)
+			draw_string(font, Vector2(px + t * 1.5 + 8.0, c.y + 6.0), "Играть", HORIZONTAL_ALIGNMENT_LEFT,
+					r.end.x - px - t * 1.5 - 10.0, UI.FONT["body"], C_LINE)
+		"menu":
+			for x in [-6.0, 2.0]:
+				draw_rect(Rect2(c + Vector2(float(x), -8.0) * k, Vector2(4.0, 16.0) * k), ink)
+
+
+## Значок инструмента: кисть, ластик, область, сеятель, рука.
+func _glyph_tool(t: int, c: Vector2, k: float, ink: Color) -> void:
+	match t:
+		MapEditor.Tool.BRUSH:
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-11.0, 11.0) * k, c + Vector2(-9.0, 3.0) * k,
+					c + Vector2(5.0, -11.0) * k, c + Vector2(11.0, -5.0) * k, c + Vector2(-3.0, 9.0) * k]), ink)
+			draw_line(c + Vector2(1.0, -7.0) * k, c + Vector2(7.0, -1.0) * k, Color(C_PLATE, 1.0), 2.0 * k)
+		MapEditor.Tool.ERASER:
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-11.0, 3.0) * k, c + Vector2(1.0, -9.0) * k,
+					c + Vector2(11.0, 1.0) * k, c + Vector2(-1.0, 13.0) * k]), ink)
+			draw_line(c + Vector2(-5.0, -3.0) * k, c + Vector2(5.0, 7.0) * k, Color(C_PLATE, 1.0), 2.0 * k)
+		MapEditor.Tool.AREA:
+			var q: float = 10.0 * k
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var p: Vector2 = c + Vector2(float(sx), float(sy)) * q
+					draw_line(p, p - Vector2(float(sx) * 7.0 * k, 0.0), ink, 2.5 * k)
+					draw_line(p, p - Vector2(0.0, float(sy) * 7.0 * k), ink, 2.5 * k)
+		MapEditor.Tool.SEED:
+			# Зёрна: чем гуще сеет сеятель, тем их больше (редко — три, средне — шесть, густо — девять).
+			var dots: Array = [Vector2(-8, -6), Vector2(8, -1), Vector2(-3, 8), Vector2(2, -9), Vector2(-9, 3), Vector2(7, 8),
+					Vector2(0, -1), Vector2(-3, -10), Vector2(10, -9)]
+			for i in mini(dots.size(), 3 * (int(editor.density) + 1)):
+				draw_rect(Rect2(c + Vector2(dots[i]) * k - Vector2(2.0, 2.0) * k, Vector2(4.0, 4.0) * k), ink)
+		MapEditor.Tool.HAND:
+			draw_rect(Rect2(c + Vector2(-7.0, -1.0) * k, Vector2(15.0, 12.0) * k), ink)
+			for i in 4:
+				draw_rect(Rect2(c + Vector2(-7.0 + 4.0 * float(i), -11.0 + (2.0 if i == 0 or i == 3 else 0.0)) * k,
+						Vector2(3.0, 11.0) * k), ink)
+			draw_rect(Rect2(c + Vector2(-12.0, 1.0) * k, Vector2(5.0, 4.0) * k), ink)
+
+
+func _draw_palette(font: Font, fs: int) -> void:
+	if not _pal.has_area():
+		return
+	draw_rect(_pal, C_PLATE)
+	for t in _tabs:
+		var r: Rect2 = t["r"]
+		var on: bool = String(t["id"]) == tab
+		draw_rect(r, Color(C_ON.r * 0.35, C_ON.g * 0.35, C_ON.b * 0.35, 0.95) if on else C_CELL)
+		draw_rect(r, C_ON if on else Color(C_LINE, 0.18), false, 2.0 if on else 1.0)
+		var tex: Texture2D = EditorPalette.icon_of(t["icon"])
+		if tex != null:
+			var side: float = minf(r.size.x, r.size.y) - 8.0
+			draw_texture_rect(tex, Rect2(r.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)), false)
+	var cur: Dictionary = editor.brush()
+	for e in _cells:
+		var r: Rect2 = e["r"]
+		var b: Dictionary = e["b"]
+		var sel: bool = EditorPalette.same(b, cur)
+		draw_rect(r, C_CELL.lightened(0.12) if EditorPalette.same(b, hot_brush) else C_CELL)
+		var tex: Texture2D = EditorPalette.icon_of(b)
+		if tex != null:
+			draw_texture_rect(tex, r.grow(-4.0), false)
+		if sel:
+			draw_rect(r, C_ON, false, 2.0)
+	# Полоса прокрутки и имя: что под курсором, иначе — название вкладки.
+	if _rows_all > _rows_vis and not _cells.is_empty():
+		var first: Rect2 = _cells[0]["r"]
+		var h: float = CELL * float(_rows_vis)
+		var bar: float = h * float(_rows_vis) / float(_rows_all)
+		var by: float = first.position.y + (h - bar) * float(scroll) / float(maxi(1, _rows_all - _rows_vis))
+		draw_rect(Rect2(_pal.end.x - 4.0, by, 2.0, bar), Color(C_LINE, 0.4))
+	var title: String = ""
+	for t in _tabs:
+		if String(t["id"]) == tab:
+			title = String(t["name"])
+	if not hot_brush.is_empty():
+		title = EditorPalette.name_of(hot_brush)
+	draw_string(font, Vector2(_pal.position.x + PAD, _pal.end.y - 9.0), title, HORIZONTAL_ALIGNMENT_LEFT,
+			_pal.size.x - 2.0 * PAD, fs, C_LINE if not hot_brush.is_empty() else C_DIM)
+
+
+func _draw_quick(font: Font, fs: int) -> void:
+	draw_rect(_quick_plate, C_PLATE)
+	for i in _quick.size():
+		var r: Rect2 = _quick[i]
+		var b: Dictionary = editor.quick[i]
+		var sel: bool = i == int(editor.quick_sel)
+		draw_rect(r, C_CELL)
+		if not b.is_empty():
+			var tex: Texture2D = EditorPalette.icon_of(b)
+			if tex != null:
+				draw_texture_rect(tex, r.grow(-4.0), false)
+		if not UI.touch_on:
+			draw_string(font, r.position + Vector2(3.0, 13.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(C_LINE, 0.7))
+		draw_rect(r, C_ON if sel else Color(C_LINE, 0.18), false, 2.0 if sel else 1.0)
+	# Строка над рядом: чем и как рисуем, что под курсором.
+	var line: String = status_line()
+	var w: float = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var at: Vector2 = Vector2(floorf((size.x - w) * 0.5), _quick_plate.position.y - 8.0)
+	draw_rect(Rect2(at + Vector2(-6.0, -15.0), Vector2(w + 12.0, 20.0)), C_PLATE)
+	draw_string(font, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_LINE)
+
+
+## «Кисть 3×3 · Камень · клетка 312, 47: Уголь».
+func status_line() -> String:
+	if editor == null:
+		return ""
+	var parts: PackedStringArray = PackedStringArray()
+	if not editor.stamp.is_empty():
+		parts.append("Схема «%s»" % String(editor.stamp.get("title", "Схема")))
+	else:
+		var t: int = int(editor.tool)
+		var head: String = MapEditor.TOOL_NAMES[t]
+		if t != MapEditor.Tool.HAND and t != MapEditor.Tool.AREA:
+			head += " %d×%d" % [int(editor.size()), int(editor.size())]
+		if t == MapEditor.Tool.SEED:
+			head += ", %s" % MapEditor.DENSITY_NAMES[int(editor.density)]
+		parts.append(head)
+		var b: Dictionary = editor.brush()
+		if t != MapEditor.Tool.ERASER and t != MapEditor.Tool.HAND:
+			parts.append(EditorPalette.name_of(b) if not b.is_empty() else "кисть пуста")
+	var c: Vector2i = editor.hover
+	if c != MapEditor.NO_CELL and World.in_bounds(c.x, c.y):
+		var what: String = ""
+		var m = World.machines.get(c)
+		if m != null and is_instance_valid(m):
+			var item: int = MachineBase.machine_item_id(String(m.kind))
+			what = DB.item_name(item) if item != IDs.I.NONE else String(m.kind)
+		elif World.get_tile_v(c) != IDs.T.AIR:
+			what = DB.tile_name(World.get_tile_v(c))
+		parts.append("клетка %d, %d%s" % [c.x, c.y, (": " + what) if what != "" else ""])
+	return " · ".join(parts)
+
+
+func _draw_map() -> void:
+	if not _map.has_area() or _map_tex == null:
+		return
+	draw_rect(_map.grow(3.0), C_PLATE)
+	draw_texture_rect(_map_tex, _map, false)
+	var sx: float = _map.size.x / float(World.W)
+	var sy: float = _map.size.y / float(World.H)
+	for c in World.machines:
+		draw_rect(Rect2(_map.position + Vector2(float(c.x) * sx, float(c.y) * sy) - Vector2(0.5, 0.5), Vector2(2.0, 2.0)),
+				HUD.C_MAP_BUILT)
+	var vr: Rect2 = editor.view_rect()
+	var k: Vector2 = Vector2(sx, sy) / float(World.TILE)
+	var fr: Rect2 = Rect2(_map.position + vr.position * k, vr.size * k).intersection(_map)
+	if fr.has_area():
+		draw_rect(fr, C_LINE, false, 1.0)
+	draw_rect(_map, Color(C_LINE, 0.3), false, 1.0)
+
+
+## Строки игры (Game.notify): в редакторе их показывает панель — HUD спрятан.
+func _draw_notes(font: Font) -> void:
+	if UI.hud == null or UI.blocking():
+		return
+	var fb: int = UI.FONT["small"]
+	var notes: Array = UI.hud.notes
+	var line_h: float = font.get_height(fb)
+	var bottom: float = _quick_plate.position.y - 32.0
+	var max_w: float = minf(size.x - 2.0 * PAD - 24.0, 620.0)
+	var shown: int = 0
+	for i in range(notes.size() - 1, -1, -1):
+		if shown >= 3:
+			break
+		var n: Dictionary = notes[i]
+		var text: String = String(n["text"])
+		var a: float = clampf(float(n["ttl"]) / 1.5, 0.0, 1.0)
+		# Длинная строка — в две-три: обрезок «Сеятель: сеет выбранный бло…» ничего не говорит.
+		var box: Vector2 = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, max_w, fb, 3)
+		var w: float = minf(box.x, max_w)
+		var h: float = maxf(line_h, box.y)
+		var at: Vector2 = Vector2(floorf((size.x - w) * 0.5), bottom - h)
+		draw_rect(Rect2(at + Vector2(-6.0, -2.0), Vector2(w + 12.0, h + 4.0)), Color(C_PLATE, C_PLATE.a * a))
+		var col: Color = n["color"]
+		draw_multiline_string(font, at + Vector2(0.0, font.get_ascent(fb)), text, HORIZONTAL_ALIGNMENT_LEFT, max_w, fb, 3,
+				Color(col.r, col.g, col.b, a))
+		bottom -= h + 6.0
+		shown += 1
+
+
+## Подсказка кнопки под курсором (только мышь): что делает и какой клавишей.
+func _draw_tip(font: Font, fs: int) -> void:
+	if hot == "" or hot == "size":
+		return
+	var text: String = String(TIPS.get(hot, ""))
+	if hot.begins_with("tool"):
+		var t: int = int(hot.substr(4))
+		text = "%s (%s)" % [MapEditor.TOOL_NAMES[t], MapEditor.TOOL_KEY_NAMES[t]]
+		if t == MapEditor.Tool.SEED:
+			text += " — ещё раз: густота"
+	if text == "":
+		return
+	for e in _btns:
+		if String(e["id"]) != hot:
+			continue
+		var r: Rect2 = e["r"]
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 12.0
+		var x: float = clampf(r.position.x, PAD, maxf(PAD, size.x - PAD - w))
+		var plate: Rect2 = Rect2(x, r.end.y + 6.0, w, 22.0)
+		draw_rect(plate, Color(C_PLATE, 0.96))
+		draw_rect(plate, Color(C_LINE, 0.3), false, 1.0)
+		draw_string(font, plate.position + Vector2(6.0, 16.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_LINE)

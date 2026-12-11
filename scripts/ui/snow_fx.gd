@@ -53,7 +53,7 @@ func _wanted() -> bool:
 	var p = UI.player
 	if p == null or not is_instance_valid(p) or p.get("house") != null:
 		return false
-	var c: Vector2i = World.world_to_cell(p.global_position)
+	var c: Vector2i = World.world_to_cell(UI.eye())   # герой, а в редакторе карты — середина экрана
 	if c.x < 0 or c.x >= World.surface.size():
 		return false
 	return c.y < World.surface[c.x] + 8

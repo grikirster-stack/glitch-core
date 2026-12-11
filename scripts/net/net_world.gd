@@ -552,6 +552,13 @@ func _on_schemes(sender: int, payload: PackedByteArray) -> void:
 func _on_scheme_up(sender: int, payload: PackedByteArray) -> void:
 	if not Net.is_host() or sender == 1 or payload.size() > 32768:
 		return
+	# Не чаще раза в SCHEME_UP_EVERY секунд от одного игрока: тетрадь мира — не лента.
+	var now: float = float(Time.get_ticks_msec()) / 1000.0
+	if now - float(_scheme_up_at.get(sender, -1.0e9)) < SCHEME_UP_EVERY:
+		return
+	if _scheme_up_at.size() > 256:
+		_scheme_up_at.clear()
+	_scheme_up_at[sender] = now
 	var v = bytes_to_var(payload)
 	if not (v is Dictionary):
 		return
@@ -559,6 +566,11 @@ func _on_scheme_up(sender: int, payload: PackedByteArray) -> void:
 	var nick: String = String(Net.peers.get(sender, {}).get("nick", "котик"))
 	s["by"] = nick
 	Game.add_world_scheme(s)
+
+
+## Хост: игрок → когда он последний раз отправлял схему «В мир», с.
+const SCHEME_UP_EVERY: float = 3.0
+var _scheme_up_at: Dictionary = {}
 
 
 ## Клиент: перфокарты этого мира с хоста — весь список.

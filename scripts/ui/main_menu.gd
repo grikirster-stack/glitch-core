@@ -961,6 +961,8 @@ func _build_free_screen() -> void:
 var workshop_button: Button
 var workshop_buttons: Array[Button] = []
 var workshop_reset_buttons: Array[Button] = []
+## «Играть» у занятого слота (этап М5): обычная игра на карте этой мастерской.
+var workshop_play_buttons: Array[Button] = []
 ## Номер слота, у которого «Заново» нажали один раз (−1 — ни у какого).
 var workshop_armed: int = -1
 
@@ -968,8 +970,8 @@ var workshop_armed: int = -1
 func _build_workshop_screen() -> void:
 	var page: VBoxContainer = _net_page("Мастерская")
 	screens["workshop"] = page
-	_dim_note(page, "Это креатив: всё есть и ничего не грозит. Строй свою карту и проверяй схемы. "
-			+ "Рыбки, навыки и главы мастерская не трогает.")
+	_dim_note(page, "Редактор карты: рисуй мир блоками из палитры, ставь постройки и схемы — всё есть и "
+			+ "ничего не грозит. «Играть» — обычная игра на этой карте. Рыбки и навыки мастерская не трогает.")
 	for k in range(1, Creative.SLOTS + 1):
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
@@ -979,12 +981,18 @@ func _build_workshop_screen() -> void:
 		b.clip_text = true
 		b.pressed.connect(open_workshop.bind(k))
 		row.add_child(b)
+		var play: Button = _button("▶  Играть")
+		play.custom_minimum_size = Vector2(150, BUTTON_H)
+		play.tooltip_text = "Обычная игра на этой карте: котик, стартовый рюкзак, ночи и тени"
+		play.pressed.connect(play_workshop.bind(k))
+		row.add_child(play)
 		var again: Button = _button("Заново")
-		again.custom_minimum_size = Vector2(190, BUTTON_H)
+		again.custom_minimum_size = Vector2(170, BUTTON_H)
 		again.pressed.connect(reset_workshop.bind(k))
 		row.add_child(again)
 		page.add_child(row)
 		workshop_buttons.append(b)
+		workshop_play_buttons.append(play)
 		workshop_reset_buttons.append(again)
 	# Холст новой мастерской (этап М4): обычный мир или ровная площадка. Занятым слотам он
 	# не нужен — у них мир уже есть.
@@ -1019,6 +1027,7 @@ func refresh_workshop() -> void:
 		var again: Button = workshop_reset_buttons[k - 1]
 		again.visible = not info.is_empty()
 		again.text = "Точно стереть?" if workshop_armed == k else "Заново"
+		workshop_play_buttons[k - 1].visible = not info.is_empty()   # играть можно на карте, которая есть
 	workshop_canvas_button.text = "Холст новой мастерской: %s" % String(Creative.CANVAS_NAMES[workshop_canvas])
 	workshop_canvas_button.tooltip_text = String(Creative.CANVAS_ABOUT[workshop_canvas])
 
@@ -1032,10 +1041,11 @@ static func workshop_info(k: int) -> Dictionary:
 	return info if bool(info.get("ok", false)) else {}
 
 
+## Строка слота: нажатие открывает редактор карты; играть — кнопкой «Играть» справа.
 static func workshop_row_text(k: int, info: Dictionary) -> String:
 	if info.is_empty():
-		return "▶  %s — новая" % Creative.title(k)
-	return "▶  %s — продолжить · %s" % [Creative.title(k), format_time(int(info.get("time", 0)))]
+		return "%s — новая карта" % Creative.title(k)
+	return "%s — продолжить · %s" % [Creative.title(k), format_time(int(info.get("time", 0)))]
 
 
 ## Сессия мастерской k для main.gd: новая — по случайному сиду на холсте canvas, занятый
@@ -1060,6 +1070,29 @@ func open_workshop(k: int) -> void:
 	Net.session = workshop_session(k, info, workshop_canvas)
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## «Играть» у занятого слота: карта мастерской — и сразу обычная игра на ней (main.gd,
+## Creative.play_map). Мастерская остаётся как была; из паузы игры — «В редактор».
+func play_workshop(k: int) -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	var info: Dictionary = workshop_info(k)
+	if info.is_empty():
+		return
+	profile.save_to(profile_path)
+	_publish_profile()
+	Net.session = workshop_play_session(k, info)
+	_leave()
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## Сессия «Играть» для занятого слота k: та же, что открывает редактор, с пометкой play —
+## main.gd, загрузив карту, сразу начинает на ней обычную игру.
+static func workshop_play_session(k: int, info: Dictionary) -> Dictionary:
+	var s: Dictionary = workshop_session(k, info)
+	s["play"] = true
+	return s
 
 
 ## «Заново»: первое нажатие спрашивает, второе стирает слот вместе с мирами котолёта.
