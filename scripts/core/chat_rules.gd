@@ -176,6 +176,12 @@ static func _take(st: Dictionary, now: float) -> bool:
 	return true
 
 
+## Реплику игрока замурлыкал цензор (NetChat): она идёт в тот же счёт, что и сообщения со
+## словами из списков. true — их набралось STRIKES за STRIKE_WINDOW, игрок замурлыкан.
+static func strike(st: Dictionary, now: float) -> bool:
+	return _strike(st, now)
+
+
 ## Сообщение с запрещённым: true — их набралось STRIKES за STRIKE_WINDOW, игрок замурлыкан.
 static func _strike(st: Dictionary, now: float) -> bool:
 	var list: Array = st["strikes"]

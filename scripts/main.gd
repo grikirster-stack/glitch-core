@@ -671,7 +671,8 @@ func _net_start() -> void:
 
 ## Окно разговора для модератора (ChatWatch, docs/adr/0014-kids-safety.md): выделенный сервер
 ## в созвездии, где разрешён свой текст, пишет реплики после фильтра в папку созвездия — их
-## читает служба tools/server/moderator.py. Флаг --moderator=off выключает.
+## читает служба tools/server/moderator.py. Флаг --moderator=off выключает. Без флага мир
+## делает по слову службы: обидную реплику придерживает и рассылает мурчанием (§ 3.6).
 func _moderator_boot() -> void:
 	var watch: ChatWatch = ChatWatch.boot(_args, Net.chat_mode)
 	if watch == null:
@@ -679,6 +680,9 @@ func _moderator_boot() -> void:
 	add_child(watch)
 	print("СЕРВЕР: модератор — окно разговора в %s, режим «%s» (флаг --moderator=off|advise|act, docs/chat.md)" % [
 			ChatWatch.dir(), "замурлыкивает" if watch.mode == ChatWatch.Mode.ACT else "советует"])
+	if watch.mode == ChatWatch.Mode.ACT:
+		print("СЕРВЕР: цензор — реплика ждёт ответа службы до %.1f с (флаг --moderator-hold=), служба %s" % [
+				watch.hold_sec, "на месте" if watch.censor_on() else "пока молчит: чат идёт без ожидания"])
 
 
 ## Созвездие миров (--links=<папка>, docs/server.md): эта служба — один из миров, соседи

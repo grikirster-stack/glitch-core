@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 94
-const SCHEMA_HASH: String = "84c73ac43b44e5f982c12c5e7e075637"
+const SCHEMA_PROTO: int = 95
+const SCHEMA_HASH: String = "37a088a390d9d42687ae7bd07296f8c7"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -1281,19 +1281,29 @@ func _codec_chat() -> bool:
 	print("== Кодек чата: CHAT ==")
 	var ev: Dictionary = NetCodec.ChatEv
 	ok("CHAT.PHRASE туда-обратно", NetCodec.decode_chat(NetCodec.encode_chat(ev.PHRASE, 7, 15))
-			== {"kind": ev.PHRASE, "slot": 7, "phrase": 15, "text": ""})
-	ok("CHAT.TEXT туда-обратно", NetCodec.decode_chat(NetCodec.encode_chat(ev.TEXT, 39, 0, "Привет, иди сюда!"))
-			== {"kind": ev.TEXT, "slot": 39, "phrase": 0, "text": "Привет, иди сюда!"})
+			== {"kind": ev.PHRASE, "slot": 7, "phrase": 15, "text": "", "n": 0})
+	ok("CHAT.TEXT туда-обратно: слот, номер реплики, текст",
+			NetCodec.decode_chat(NetCodec.encode_chat(ev.TEXT, 39, 0, "Привет, иди сюда!", 513))
+			== {"kind": ev.TEXT, "slot": 39, "phrase": 0, "text": "Привет, иди сюда!", "n": 513}
+			and int(NetCodec.decode_chat(NetCodec.encode_chat(ev.TEXT, 0, 0, "от клиента"))["n"]) == 0
+			and int(NetCodec.decode_chat(NetCodec.encode_chat(ev.TEXT, 1, 0, "край", NetCodec.CHAT_N_MAX))["n"]) == 65535)
+	# Правка реплики (цензор, ADR-014 § 3.6): тот же кадр, что у текста, другой вид.
+	ok("CHAT.FIX туда-обратно: чья реплика, её номер и новые слова",
+			NetCodec.decode_chat(NetCodec.encode_chat(ev.FIX, 4, 0, "мур мяу фыр!", 77))
+			== {"kind": ev.FIX, "slot": 4, "phrase": 0, "text": "мур мяу фыр!", "n": 77})
 	var long_text: String = "я".repeat(400)
-	var packed: PackedByteArray = NetCodec.encode_chat(ev.TEXT, 1, 0, long_text)
+	var packed: PackedByteArray = NetCodec.encode_chat(ev.TEXT, 1, 0, long_text, 9)
 	var back: Dictionary = NetCodec.decode_chat(packed)
 	ok("CHAT.TEXT длиннее %d Б обрезается по букве" % NetCodec.CHAT_TEXT_MAX,
-			packed.size() == 3 + NetCodec.CHAT_TEXT_MAX and String(back.get("text", "")) == "я".repeat(120), str(packed.size()))
-	var fat: PackedByteArray = PackedByteArray([ev.TEXT, 1, 250])
+			packed.size() == 5 + NetCodec.CHAT_TEXT_MAX and String(back.get("text", "")) == "я".repeat(120)
+			and int(back.get("n", 0)) == 9, str(packed.size()))
+	var fat: PackedByteArray = PackedByteArray([ev.TEXT, 1, 0, 0, 250])
 	fat.append_array("x".repeat(250).to_utf8_buffer())
 	ok("CHAT битый / чужой вид / длинный → {}", NetCodec.decode_chat(PackedByteArray([ev.PHRASE, 1])).is_empty()
 			and NetCodec.decode_chat(PackedByteArray([ev.PHRASE, 1, 2, 3])).is_empty()
 			and NetCodec.decode_chat(PackedByteArray([ev.TEXT, 1, 5, 65])).is_empty()
+			and NetCodec.decode_chat(PackedByteArray([ev.TEXT, 1, 0, 0, 5, 65])).is_empty()
+			and NetCodec.decode_chat(PackedByteArray([ev.FIX, 1, 0, 0])).is_empty()
 			and NetCodec.decode_chat(PackedByteArray([9, 1, 2])).is_empty()
 			and NetCodec.decode_chat(fat).is_empty())
 	ok("CHAT идёт надёжным каналом 2 (клиент ↔ хост)", int(NetS.CHANNEL_OF.get(NetCodec.Msg.CHAT, -1)) == 2)
@@ -1301,7 +1311,7 @@ func _codec_chat() -> bool:
 	ok("CHAT.NPC туда-обратно: к кому обращается, случай, номер фразы и число к ней — пять байт",
 			NetCodec.encode_chat_npc(3, 1, 4, 2).size() == 5
 			and NetCodec.decode_chat(NetCodec.encode_chat_npc(3, 1, 4, 2))
-			== {"kind": ev.NPC, "slot": 3, "phrase": 1, "index": 4, "arg": 2, "text": ""}
+			== {"kind": ev.NPC, "slot": 3, "phrase": 1, "index": 4, "arg": 2, "text": "", "n": 0}
 			and int(NetCodec.decode_chat(NetCodec.encode_chat_npc(NetCodec.TEAM_NO_SLOT, 0, 0))["slot"]) == NetCodec.TEAM_NO_SLOT)
 	ok("CHAT.NPC битый (короче, длиннее) → {}", NetCodec.decode_chat(PackedByteArray([ev.NPC, 1, 2, 3])).is_empty()
 			and NetCodec.decode_chat(PackedByteArray([ev.NPC, 1, 2, 3, 4, 5])).is_empty())
@@ -1479,6 +1489,75 @@ func _chat_filter() -> bool:
 	return true
 
 
+## Очередь реплик, которые ждут цензора (ChatHold, ADR-014 § 3.6), — на своих часах.
+func _chat_hold() -> void:
+	var D: Dictionary = ChatHold.Do
+	var wait: float = ChatHold.HOLD_SEC
+	# Ответ успел: обычная реплика уходит сразу, как он пришёл.
+	var q: ChatHold = ChatHold.new()
+	q.add(1, 101, "u7", 7, 2, "го строить башню", 0.0, wait)
+	var early: Array = q.step(0.5)
+	ok("цензор ещё не ответил — реплика придержана", early.is_empty() and q.held() == 1)
+	ok("ответ «обычная» — реплика уходит как есть и из очереди выбывает", q.resolve(101, false)
+			and _todo(q.step(0.6)) == [[D.RELEASE, 1, false]] and q.lines.is_empty())
+	# Ответ успел, реплика обидная: уходит мурчанием, говорящий свои слова уже видел.
+	q.add(2, 102, "u7", 7, 2, "уходи, с тобой никто не играет", 1.0, wait)
+	q.resolve(102, true, "bullying")
+	var todo: Array = q.step(1.2)
+	ok("ответ «обидная» — реплика уходит мурчанием, причину очередь помнит",
+			_todo(todo) == [[D.RELEASE, 2, true]] and bool(todo[0]["line"]["echoed"])
+			and String(todo[0]["line"]["why"]) == "bullying" and q.lines.is_empty())
+	# Ответ опоздал: реплика ушла как есть, а потом её правят.
+	q.add(3, 103, "u7", 7, 2, "ты всё равно ничего не умеешь", 10.0, wait)
+	ok("ответа нет %.0f с — реплика уходит как есть, но очередь её помнит" % wait,
+			q.step(10.0 + wait - 0.1).is_empty() and _todo(q.step(10.0 + wait)) == [[D.RELEASE, 3, false]]
+			and q.lines.size() == 1 and q.held() == 0)
+	ok("запоздалый ответ «обидная» — разосланную реплику правят, один раз",
+			q.resolve(103, true, "bullying") and _todo(q.step(20.0)) == [[D.FIX, 3, true]]
+			and q.lines.is_empty() and not q.resolve(103, true) and q.step(21.0).is_empty())
+	q.add(4, 104, "u7", 7, 2, "привет", 30.0, wait)
+	q.step(30.0 + wait)
+	ok("запоздалый ответ «обычная» — ничего не делается", q.resolve(104, false) and q.step(40.0).is_empty()
+			and q.lines.is_empty())
+	q.add(5, 105, "u7", 7, 2, "пока", 50.0, wait)
+	q.step(50.0 + wait)
+	ok("через %.0f с после рассылки реплику уже не правят" % ChatHold.FIX_SEC,
+			q.step(50.0 + wait + ChatHold.FIX_SEC + 0.1).is_empty() and q.lines.is_empty() and not q.resolve(105, true))
+	# Порядок: реплики одного игрока уходят так, как он их сказал; чужие друг друга не держат.
+	q = ChatHold.new()
+	q.add(10, 110, "u7", 7, 2, "первая", 0.0, wait)
+	q.add(11, 111, "u7", 7, 2, "вторая", 0.2, wait)
+	q.add(12, 112, "u9", 9, 3, "чужая", 0.3, wait)
+	q.resolve(111, false)
+	q.resolve(112, false)
+	ok("про вторую реплику ответ пришёл раньше — она ждёт первую; чужая уходит сразу",
+			_todo(q.step(0.5)) == [[D.RELEASE, 12, false]] and q.held() == 2)
+	q.resolve(110, true, "rude")
+	ok("первая дождалась ответа — обе уходят по порядку", _todo(q.step(0.8)) == [[D.RELEASE, 10, true], [D.RELEASE, 11, false]]
+			and q.lines.is_empty())
+	# Ждать не велено (служба просит не придерживать): реплика уходит сразу, поправить её можно.
+	q.add(20, 120, "u7", 7, 2, "сразу", 100.0, 0.0)
+	todo = q.step(100.0)
+	ok("без ожидания реплика уходит сразу и всем, говорящему тоже", _todo(todo) == [[D.RELEASE, 20, false]]
+			and not bool(todo[0]["line"]["echoed"]) and q.resolve(120, true, "rude")
+			and _todo(q.step(101.0)) == [[D.FIX, 20, true]])
+	# Очередь не растёт без конца.
+	q = ChatHold.new()
+	for i in ChatHold.MAX + 3:
+		q.add(100 + i, 1000 + i, "u%d" % i, i + 2, 0, "реплика", 0.0, wait)
+	var forced: Array = q.step(0.1)
+	ok("очередь длиннее %d — самые старые реплики больше не ждут" % ChatHold.MAX,
+			forced.size() == 3 and int(forced[0]["line"]["n"]) == 100 and q.held() == ChatHold.MAX, str(forced.size()))
+
+
+## Действия очереди цензора коротко: [[что, номер реплики, обидная]].
+func _todo(list: Array) -> Array:
+	var out: Array = []
+	for a in list:
+		out.append([int(a["do"]), int(a["line"]["n"]), bool(a["bad"])])
+	return out
+
+
 ## Режимы чата и решение хоста по сообщению (ChatRules.judge) — без сети, свои часы.
 func _chat_rules() -> bool:
 	print("== Чат: режимы и решение хоста ==")
@@ -1572,6 +1651,15 @@ func _chat_rules() -> bool:
 	r = ChatRules.judge(st, 500.0, M.TEXT, true, 0, "уходи, с тобой никто не играет")
 	ok("замурлыкан модератором: чистые по словам, но обидные слова слышны мурчанием", bool(r["purred"])
 			and is_equal_approx(float(st["purr_until"]), 600.0) and not String(r["text"]).contains("уходи"), str(r))
+
+	# Реплику замурлыкал цензор (ChatHold, NetChat): она идёт в тот же счёт, что слова из списков.
+	st = ChatRules.new_sender()
+	var struck: Array = []
+	for i in ChatRules.STRIKES:
+		struck.append(ChatRules.strike(st, 10.0 * float(i)))
+	ok("реплики, замурлыканные цензором, копятся: %d за пять минут — игрок замурлыкан" % ChatRules.STRIKES,
+			struck.count(true) == 1 and bool(struck[-1]) and float(st["purr_until"]) > 30.0, str(struck))
+	_chat_hold()
 
 	# Телефон по кусочку в нескольких сообщениях.
 	st = ChatRules.new_sender()

@@ -17,15 +17,27 @@ extends Node
 ## есть — как фон разговора; судит служба только свой текст.
 ##
 ## Что мир делает с решением, задаёт флаг --moderator=:
-##   advise (по умолчанию) — только слушает: решение идёт в журнал сервера строкой
-##           «МОДЕРАТОР: совет — …» и в log.jsonl, игрокам ничего не говорится;
-##   act   — обезвреживает: игрок, про которого так решила служба, «замурлыкан» — десять минут
-##           или сутки его слова слышны всем мурчанием (ChatFilter.purr), готовые фразы он
-##           говорит как обычно. Ему самому — одна строка, почему. Никого не выгоняют и не
-##           банят: это решение человека (ADR-014, слой 6);
+##   act (по умолчанию) — обезвреживает: игрок, про которого так решила служба, «замурлыкан» —
+##           десять минут или сутки его слова слышны всем мурчанием (ChatFilter.purr), готовые
+##           фразы он говорит как обычно. Ему самому — одна строка, почему. Никого не выгоняют
+##           и не банят: это решение человека (ADR-014, слой 6);
+##   advise — только слушает: решение идёт в журнал сервера строкой «МОДЕРАТОР: совет — …» и
+##           в log.jsonl, игрокам ничего не говорится;
 ##   off   — окна нет.
 ## Срок замурлыкивания мир помнит сам (sanctions.json): он переживает перезаход и перезапуск.
-## Узел есть только у выделенного сервера в созвездии, где разрешён свой текст.
+## Узел есть только у выделенного сервера в созвездии, где разрешён свой текст. Службы рядом
+## нет — нет и решений: мир работает как без модератора.
+##
+## Цензор (ADR-014, § 3.6). Кроме разговора целиком служба читает каждую реплику со своим
+## текстом и отвечает про неё одну — быстро, за секунду-другую:
+##
+##   <папка созвездия>/moderation/<имя мира>/lines.json  — ответы про реплики и «я жива» (пишет служба)
+##
+## Пока служба жива, чат хоста придерживает реплику до её ответа (ChatHold, не дольше
+## --moderator-hold= секунд, по умолчанию три): обидная уходит всем мурчанием, и никто её не
+## видит. Ответ опоздал — реплика ушла как есть, а мир правит её у тех, кто её получил
+## (NetChat.line_verdict, кадр CHAT.FIX). В режиме advise реплики не придерживаются и не
+## правятся: ответ цензора ложится только в журнал.
 
 enum Mode { OFF, ADVISE, ACT }
 const MODE_KEYS: PackedStringArray = ["off", "advise", "act"]
@@ -59,6 +71,18 @@ const PURR_SEC: Dictionary = {"purr10": 600.0, "purr_day": 86400.0}
 const NOTE_WARN: String = "Так говорить в игре не надо: котики тут дружат"   # i18n: таблица
 const NOTE_PURR_10: String = "Так говорить в игре нельзя. Десять минут твои слова будут мурчанием"   # i18n: таблица
 const NOTE_PURR_DAY: String = "Так говорить в игре нельзя. До завтра твои слова будут мурчанием"   # i18n: таблица
+## Цензор замурлыкал одну реплику: что сказать тому, кто её написал.
+const NOTE_LINE: String = "Эти слова прозвучали мурчанием: так говорить в игре не надо"   # i18n: таблица
+const NOTE_LINE_SELF: String = "Эти слова прозвучали мурчанием: не рассказывай о себе в чате"   # i18n: таблица
+
+## Как часто читать ответы цензора, пока их ждёт хоть одна реплика, с.
+const LINE_POLL_SEC: float = 0.2
+## Служба не подавала голоса дольше — цензора нет: реплики не придерживаются.
+const ALIVE_SEC: float = 15.0
+## Сколько секунд мир ждёт ответа про реплику (дольше ChatHold.FIX_SEC смысла нет).
+const LINE_WAIT_SEC: float = 100.0
+## Придержать реплику можно не дольше, с (флаг --moderator-hold=).
+const HOLD_MAX: float = 8.0
 
 ## Узел этого сервера (null — модератора нет): чат зовёт heard() без поиска по дереву.
 static var instance: ChatWatch = null
@@ -66,7 +90,17 @@ static var instance: ChatWatch = null
 static var test_dir: String = ""
 static var test_id: String = ""
 
-var mode: int = Mode.ADVISE
+var mode: int = Mode.ACT
+## Сколько секунд чат придерживает реплику, пока ждёт цензора (--moderator-hold=).
+var hold_sec: float = ChatHold.HOLD_SEC
+## Когда служба в последний раз подала голос (секунды Unix; 0 — ни разу) и просит ли она
+## придерживать реплики: при сбое модели или исчерпанном пределе — нет.
+var censor_alive: float = 0.0
+var censor_hold: bool = false
+## Реплики, про которые ждём ответа цензора: номер в окне → когда сказана (секунды Unix).
+var line_wait: Dictionary = {}
+## Ответы цензора про реплики, которые мир получил: [{n, bad, category, who}].
+var line_advice: Array = []
 ## Реплики окна: [{n, t, who, kind, text}], по возрастанию n.
 var lines: Array = []
 ## Номер последней реплики и номер записи окна на диск.
@@ -81,17 +115,29 @@ var _dirty: bool = false
 var _flushed: float = -1.0e9
 var _polled: float = -1.0e9
 var _seen: int = -1          ## номер последнего прочитанного решения службы
+var _lines_polled: float = -1.0e9
 
 
 # ------------------------------------------------------------------ ЗАПУСК
 
-## Режим по флагу --moderator=off|advise; без флага — «советует».
+## Режим по флагу --moderator=off|advise|act; без флага — «действует»: защищает цензор, а не
+## запреты (решение владельца, ADR-014, § 3.5). Непонятное значение — «советует»: осторожнее.
 static func mode_from(args: PackedStringArray) -> int:
 	for a in args:
 		if a.begins_with("--moderator="):
 			var m: int = MODE_KEYS.find(a.substr(12).strip_edges().to_lower())
 			return m if m >= 0 else Mode.ADVISE
-	return Mode.ADVISE
+	return Mode.ACT
+
+
+## Сколько секунд придерживать реплику: флаг --moderator-hold= (0 — не придерживать, только
+## править задним числом); без флага — ChatHold.HOLD_SEC.
+static func hold_from(args: PackedStringArray) -> float:
+	for a in args:
+		if a.begins_with("--moderator-hold="):
+			var raw: String = a.substr(17).strip_edges()
+			return clampf(raw.to_float(), 0.0, HOLD_MAX) if raw.is_valid_float() else ChatHold.HOLD_SEC
+	return ChatHold.HOLD_SEC
 
 
 ## Папка обмена этого мира со службой ("" — мир не в созвездии: модератора нет).
@@ -117,6 +163,7 @@ static func boot(args: PackedStringArray, chat_mode: int) -> ChatWatch:
 		return null
 	var watch: ChatWatch = ChatWatch.new()
 	watch.mode = m
+	watch.hold_sec = hold_from(args)
 	return watch
 
 
@@ -159,6 +206,7 @@ func _resume() -> void:
 					"text": String(item.get("text", "")).left(TEXT_MAX)})
 	seq = int(old.get("seq", 0))
 	_seen = int(_read(dir() + "verdict.json").get("id", 0))
+	poll_lines()                 # жива ли служба — знать до первой реплики
 	var saved = _read(dir() + "sanctions.json").get("purr", {})
 	if saved is Dictionary:
 		for who in saved:
@@ -168,22 +216,46 @@ func _resume() -> void:
 
 # ------------------------------------------------------------------ РЕПЛИКИ
 
-## Чат хоста пропустил сообщение игрока: text — то, что увидели игроки (после фильтра).
-static func heard(uid: int, peer: int, text_kind: bool, text: String) -> void:
+## Чат хоста пропустил сообщение игрока: text — оно после фильтра слов. Возвращает номер
+## реплики в окне (0 — окна нет): по нему придёт ответ цензора.
+static func heard(uid: int, peer: int, text_kind: bool, text: String) -> int:
 	if instance != null and is_instance_valid(instance):
-		instance.add_line(uid, peer, text_kind, text)
+		return instance.add_line(uid, peer, text_kind, text)
+	return 0
 
 
-func add_line(uid: int, peer: int, text_kind: bool, text: String) -> void:
+func add_line(uid: int, peer: int, text_kind: bool, text: String) -> int:
 	var body: String = text.strip_edges().left(TEXT_MAX)
 	if body == "":
-		return
+		return 0
 	serial += 1
-	lines.append({"n": serial, "t": Time.get_unix_time_from_system(), "who": token(world_id(), uid, peer),
+	var unix: float = Time.get_unix_time_from_system()
+	lines.append({"n": serial, "t": unix, "who": token(world_id(), uid, peer),
 			"kind": "text" if text_kind else "phrase", "text": body})
 	while lines.size() > LINES_MAX:
 		lines.remove_at(0)
 	_dirty = true
+	if text_kind and censor_on():
+		line_wait[serial] = unix     # про эту реплику ответит цензор: окно пишем сразу
+	return serial
+
+
+## Служба рядом и недавно подавала голос.
+func censor_on() -> bool:
+	return censor_alive > 0.0 and Time.get_unix_time_from_system() - censor_alive < ALIVE_SEC
+
+
+## Правит ли этот сервер реплики по слову цензора: режим act и живая служба. Чат хоста
+## спрашивает перед каждой репликой со своим текстом.
+static func acting() -> bool:
+	return instance != null and is_instance_valid(instance) and instance.mode == Mode.ACT and instance.censor_on()
+
+
+## Сколько секунд придержать реплику до ответа цензора (0 — не придерживать).
+static func wait_sec() -> float:
+	if not acting() or not instance.censor_hold:
+		return 0.0
+	return instance.hold_sec
 
 
 ## Метка говорящего в окне: начало хэша от имени мира и uid. У профиля без uid — номер
@@ -194,16 +266,21 @@ static func token(world: String, uid: int, peer: int) -> String:
 	return ("%s:%d" % [world, uid]).sha256_text().left(TOKEN_LEN)
 
 
-## Раз в кадр: записать окно, если в нём новое, и прочитать решение службы.
+## Раз в кадр: записать окно, если в нём новое, и прочитать решение службы. Пока хоть одна
+## реплика ждёт цензора, окно пишется сразу, а ответы читаются часто: её держит чат.
 func tick(now: float) -> void:
 	if not lines.is_empty() and Time.get_unix_time_from_system() - float(lines[0]["t"]) >= WINDOW_SEC:
 		_dirty = true        # старые реплики пора убрать и из файла
-	if _dirty and now - _flushed >= FLUSH_SEC:
+	var urgent: bool = not line_wait.is_empty()
+	if _dirty and (urgent or now - _flushed >= FLUSH_SEC):
 		flush()
 		_flushed = now
 	if now - _polled >= POLL_SEC:
 		_polled = now
 		poll()
+	if now - _lines_polled >= (LINE_POLL_SEC if urgent else POLL_SEC):
+		_lines_polled = now
+		poll_lines()
 
 
 ## Записать окно на диск. false — папка не пишется.
@@ -246,6 +323,70 @@ func poll() -> int:
 		if mode == Mode.ACT:
 			act(a)
 	return taken
+
+
+## Прочитать ответы цензора про отдельные реплики (lines.json) и его «я жива». Возвращает,
+## сколько ответов взято.
+func poll_lines() -> int:
+	var v: Dictionary = _read(dir() + "lines.json")
+	var alive = v.get("alive", 0.0)
+	censor_alive = float(alive) if (alive is float or alive is int) else 0.0
+	censor_hold = censor_on() and v.get("hold", false) == true
+	var taken: int = 0
+	var list = v.get("verdicts", [])
+	if list is Array:
+		for raw in list:
+			var a: Dictionary = check_line(raw)
+			if a.is_empty() or not line_wait.has(int(a["n"])):
+				continue             # не ответ или про эту реплику уже отвечено
+			line_wait.erase(int(a["n"]))
+			taken += 1
+			_line_verdict(a)
+	# Реплику, про которую цензор так и не ответил, больше не ждём.
+	var unix: float = Time.get_unix_time_from_system()
+	for n in line_wait.keys():
+		if unix - float(line_wait[n]) > LINE_WAIT_SEC:
+			line_wait.erase(n)
+	return taken
+
+
+## Ответ цензора про одну реплику в проверенном виде: {n, bad, category} или {}.
+static func check_line(raw) -> Dictionary:
+	if not (raw is Dictionary) or not (raw.get("n", null) is float or raw.get("n", null) is int):
+		return {}
+	var n: int = int(raw["n"])
+	var v: String = String(raw.get("v", ""))
+	var category: String = String(raw.get("category", ""))
+	if n <= 0 or (v != "ok" and v != "bad") or (v == "bad" and not CATEGORY_NAMES.has(category)):
+		return {}
+	return {"n": n, "bad": v == "bad", "category": category if v == "bad" else ""}
+
+
+## Ответ цензора про реплику: в журнал, а в режиме act — чату хоста (он её придержал или
+## уже разослал).
+func _line_verdict(a: Dictionary) -> void:
+	var n: int = int(a["n"])
+	var who: String = ""
+	for line in lines:
+		if int(line["n"]) == n:
+			who = String(line["who"])
+	a["who"] = who
+	line_advice.append(a)
+	while line_advice.size() > LINES_MAX:
+		line_advice.remove_at(0)
+	if bool(a["bad"]):
+		var nick: String = nick_of(who) if who != "" else ""
+		print("МОДЕРАТОР: цензор — %s: %s. %s" % [nick if nick != "" else "игрок, который уже вышел",
+				String(CATEGORY_NAMES[a["category"]]),
+				"Реплика замурлыкана." if mode == Mode.ACT else "Совет: замурлыкать реплику."])
+		_log({"event": "line", "n": n, "who": who, "category": String(a["category"]), "acted": mode == Mode.ACT})
+	if mode == Mode.ACT:
+		NetChat.line_verdict(n, bool(a["bad"]), String(a["category"]))
+
+
+## Что сказать игроку, чью реплику цензор замурлыкал.
+static func line_note(category: String) -> String:
+	return NOTE_LINE_SELF if category == "overshare" else NOTE_LINE
 
 
 ## Один пункт решения в проверенном виде ({} — это не решение: службе мир верит не на слово).
