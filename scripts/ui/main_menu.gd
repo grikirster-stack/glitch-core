@@ -22,13 +22,19 @@ extends Control
 ## ночь в меню не наступает), а слой UI (HUD) скрыт; сам экран работает в паузе.
 ## Всё — обычные Control: тап по кнопке приходит кликом (эмуляция мыши из
 ## касаний включена), поле ввода на телефоне открывает экранную клавиатуру.
+##
+## Язык (docs/adr/0013-localization.md). Надпись кнопки или подписи, отданную как есть,
+## движок переводит сам — и меняет при смене языка; ниже перечислены функции меню, которые
+## кладут свой аргумент в такую надпись. Строку с подстановкой переводит tr() там, где её
+## собирают.
+# i18n: надписи _button make_label _net_page _edit _field_row:1 _setting_cell:3 _dim_note:1
 
 const GAME_SCENE: String = "res://scenes/main.tscn"
 ## Название игры (отзыв: «раз всё так поменялось — придумать новое»; выбор — «Мур-Глитч»:
 ## планета Мурра и глюк её ядра). Так же зовутся проект (config/name) и папка данных на
 ## компьютере. Сохранения и профиль с рыбками и окрасами из папки с прежним именем игра
 ## переносит сама при первом запуске — DataMove (scripts/core/data_move.gd).
-const GAME_TITLE: String = "Мур-Глитч"
+const GAME_TITLE: String = "Мур-Глитч"   # i18n: таблица
 ## Один тихий запрос при открытии меню (#300). Адрес официального репозитория.
 const UPDATE_URL: String = UpdateCheck.RELEASES_URL
 const UPDATE_TIMEOUT: float = 8.0
@@ -132,7 +138,7 @@ func _ready() -> void:
 	profile = Profile.load_or_create(profile_path)
 	theme = make_theme()
 	if DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_title(GAME_TITLE)
+		DisplayServer.window_set_title(tr(GAME_TITLE))
 	_build()
 	_start_update_check()  # #300
 	_build_net_screens()   # MP-H (#93)
@@ -160,6 +166,13 @@ func _ready() -> void:
 				get_tree().process_frame.connect(_report_first_frame, CONNECT_ONE_SHOT)
 			else:
 				RenderingServer.frame_post_draw.connect(_report_first_frame, CONNECT_ONE_SHOT)
+	# Меню собрано заново после смены языка: туда же, где игрок был.
+	if reopen_screen != "":
+		var screen: String = reopen_screen
+		reopen_screen = ""
+		show_screen(screen)
+		if screen == "settings" and language_button != null:
+			language_button.grab_focus()
 
 
 func _exit_tree() -> void:
@@ -255,9 +268,9 @@ func buy_look() -> void:
 
 func _on_nick_changed(text: String) -> void:
 	var err: String = Net.nick_error(text)
-	nick_error_label.text = ("Ник: " + err) if err != "" else ""
+	nick_error_label.text = (tr("Ник: ") + err) if err != "" else ""
 	if hero_button != null:
-		hero_button.text = "Герой: %s" % (text.strip_edges() if err == "" else "имя?")
+		hero_button.text = tr("Герой: %s") % (text.strip_edges() if err == "" else tr("имя?"))
 		if err != "":
 			play_hint_label.text = "Имя не подходит — нажми «Герой» и поправь."
 		else:
@@ -302,7 +315,7 @@ func _refresh_look() -> void:
 		var n: int = rg.y - rg.x
 		var nm: String = Avatar.part_name(look, i, idx)
 		if not Shop.owns(owned, look, i, idx):
-			nm += " · %d рыбок" % Shop.price(look, i, idx)
+			nm += tr(" · %d рыбок") % Shop.price(look, i, idx)
 		look_labels[i].text = nm if n <= 1 else "%s  %d/%d" % [nm, idx - rg.x + 1, n]
 		look_arrows[i * 2].disabled = n <= 1
 		look_arrows[i * 2 + 1].disabled = n <= 1
@@ -311,12 +324,12 @@ func _refresh_look() -> void:
 	var fish: int = Profile.read_fish(profile_path)
 	var need: int = Shop.cost(owned, look)
 	if wallet_label != null:
-		wallet_label.text = "Рыбки: %d — за задания котиков, птиц и ночи" % fish
+		wallet_label.text = tr("Рыбки: %d — за задания котиков, птиц и ночи") % fish
 	if buy_button != null:
 		buy_button.visible = need > 0
 		buy_button.disabled = need > fish
-		buy_button.text = "Купить за %d рыбок" % need if need <= fish \
-				else "Нужно %d рыбок (есть %d)" % [need, fish]
+		buy_button.text = tr("Купить за %d рыбок") % need if need <= fish \
+				else tr("Нужно %d рыбок (есть %d)") % [need, fish]
 	preview.look = look
 	if hero_preview != null:
 		hero_preview.look = look
@@ -339,7 +352,7 @@ func _build() -> void:
 
 	if compact < 0:
 		compact = 1 if detect_compact() else 0
-	var title: Label = make_label(GAME_TITLE.to_upper(), 48, ACCENT)
+	var title: Label = make_label(tr(GAME_TITLE).to_upper(), 48, ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
 	if compact == 0:
@@ -481,7 +494,7 @@ func _build() -> void:
 	if update_button == null:
 		version_row.add_theme_constant_override("separation", 12)
 		version_row.add_child(_make_update_button())   # ПК: кнопка в углу, рядом со строкой версии
-	version_label = make_label("версия %s" % Profile.build_version(), 14, VERSION_COLOR)
+	version_label = make_label(tr("версия %s") % Profile.build_version(), 14, VERSION_COLOR)
 	version_label.size_flags_vertical = Control.SIZE_SHRINK_END
 	version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	version_row.add_child(version_label)
@@ -539,7 +552,7 @@ func _apply_update(found: Dictionary) -> void:
 		return
 	update_tag = tag
 	update_url = apk_url if OS.get_name() == "Android" and apk_url != "" else html_url
-	version_label.text = "версия %s · вышла %s" % [Profile.build_version(), tag]
+	version_label.text = tr("версия %s · вышла %s") % [Profile.build_version(), tag]
 	_refresh_update_button()
 
 
@@ -548,7 +561,7 @@ func _refresh_update_button() -> void:
 		return
 	update_button.visible = update_url != ""
 	update_button.disabled = _update_busy
-	update_button.text = "Проверяю версию…" if _update_busy else "Обновить до %s" % update_tag
+	update_button.text = tr("Проверяю версию…") if _update_busy else tr("Обновить до %s") % update_tag
 	if compact == 1:
 		_fit_menu.call_deferred()   # кнопка появилась — страница могла подрасти
 
@@ -598,11 +611,11 @@ func _launch_update() -> void:
 
 
 func _refresh_ui_scale_button() -> void:
-	ui_scale_button.text = "Размер надписей: " + UI.scale_text(UI.ui_scale)
+	ui_scale_button.text = tr("Размер надписей: ") + UI.scale_text(UI.ui_scale)
 
 
 func _refresh_hotbar_button() -> void:
-	hotbar_button.text = "Ячеек в хотбаре: %d" % _hotbar_now()
+	hotbar_button.text = tr("Ячеек в хотбаре: %d") % _hotbar_now()
 
 
 # ------------------------------------------------------------------ ДЕТСКОЕ МЕНЮ
@@ -671,7 +684,7 @@ var atelier_clear_armed: bool = false
 ## Ширина колонки с котиком и кнопками на экране ателье: под самую длинную подпись катушки.
 const ATELIER_SIDE_W: float = 340.0
 ## Подпись кнопки схемы, пока схема не выбрана.
-const GUIDE_OFFER: String = "Вышить по схеме"
+const GUIDE_OFFER: String = "Вышить по схеме"   # i18n: таблица
 ## Схема для вышивки на холсте: номер в Atelier.GUIDES, −1 — без схемы.
 var atelier_guide_button: Button
 var atelier_guide: int = -1
@@ -749,28 +762,28 @@ func refresh_atelier() -> void:
 	var bought: int = Atelier.spools(profile_path)
 	var total: int = Atelier.threads_for(bought)
 	var free: int = maxi(0, total - Atelier.used(cells))
-	atelier_threads_label.text = "Нитки: свободно %d из %d" % [free, total]
+	atelier_threads_label.text = tr("Нитки: свободно %d из %d") % [free, total]
 	var fish: int = Profile.read_fish(profile_path)
-	atelier_fish_label.text = "Рыбки: %d" % fish
+	atelier_fish_label.text = tr("Рыбки: %d") % fish
 	var price: int = Atelier.price_for(bought)
 	atelier_buy_button.visible = total < Atelier.CELLS
 	atelier_buy_button.disabled = fish < price
-	atelier_buy_button.text = "Катушка: +%d ниток за %d рыбок" % [Atelier.SPOOL, price] if fish >= price \
-			else "Катушка — %d рыбок (есть %d)" % [price, fish]
+	atelier_buy_button.text = tr("Катушка: +%d ниток за %d рыбок") % [Atelier.SPOOL, price] if fish >= price \
+			else tr("Катушка — %d рыбок (есть %d)") % [price, fish]
 	atelier_clear_button.disabled = Atelier.used(cells) == 0
-	atelier_clear_button.text = "Точно распороть?" if atelier_clear_armed else "Распороть всё"
+	atelier_clear_button.text = tr("Точно распороть?") if atelier_clear_armed else tr("Распороть всё")
 	# Без схемы кнопка зовёт её взять: «Схема: нет» новичку ничего не обещает.
-	atelier_guide_button.text = "Схема: %s" % Atelier.guide_name(atelier_guide) if atelier_guide >= 0 \
-			else GUIDE_OFFER
+	atelier_guide_button.text = tr("Схема: %s") % Atelier.guide_title(atelier_guide) if atelier_guide >= 0 \
+			else tr(GUIDE_OFFER)
 	# Сказать нечего: со схемой — сколько по ней осталось; без неё, когда на катушку не
 	# хватает, — откуда берутся рыбки.
 	var note: String = atelier_editor.last_note
 	if note == "" and atelier_guide >= 0:
 		var left: int = Atelier.guide_left(cells, atelier_editor.guide)
-		note = "Вышивай по точкам: осталось %d." % left if left > 0 \
-				else "Схема «%s» вышита!" % Atelier.guide_name(atelier_guide)
+		note = tr("Вышивай по точкам: осталось %d.") % left if left > 0 \
+				else tr("Схема «%s» вышита!") % Atelier.guide_title(atelier_guide)
 	elif note == "" and atelier_buy_button.visible and fish < price:
-		note = "Рыбки дают за задания котиков, птиц и ночи."
+		note = tr("Рыбки дают за задания котиков, птиц и ночи.")
 	atelier_note_label.text = note
 	_refresh_stitch(cells)
 
@@ -789,11 +802,11 @@ func _refresh_stitch(cells: PackedByteArray = PackedByteArray()) -> void:
 func atelier_buy() -> void:
 	var why: String = Atelier.buy_spool(profile_path)
 	atelier_editor.refresh_threads()
-	atelier_editor.last_note = why if why != "" else "Катушка твоя: +%d ниток." % Atelier.SPOOL
+	atelier_editor.last_note = why if why != "" else tr("Катушка твоя: +%d ниток.") % Atelier.SPOOL
 	atelier_clear_armed = false
 	refresh_atelier()
 	if wallet_label != null:
-		wallet_label.text = "Рыбки: %d — за задания котиков, птиц и ночи" % Profile.read_fish(profile_path)
+		wallet_label.text = tr("Рыбки: %d — за задания котиков, птиц и ночи") % Profile.read_fish(profile_path)
 
 
 ## «Схема»: следующая схема для вышивки по кругу, после последней — без схемы. Схема —
@@ -816,7 +829,7 @@ func atelier_clear() -> void:
 		return
 	atelier_clear_armed = false
 	atelier_editor.clear_all()
-	atelier_editor.last_note = "Распорото: все нитки снова свободны."
+	atelier_editor.last_note = tr("Распорото: все нитки снова свободны.")
 	refresh_atelier()
 
 
@@ -890,8 +903,8 @@ func refresh_play() -> void:
 		play_hint_label.text = "Все главы пройдены! Дальше — свободная игра."
 		return
 	var info: Dictionary = Campaign.info(play_chapter)
-	play_button.text = "▶  Играть: глава %d" % int(info["chapter"])
-	play_hint_label.text = "Первый рейс Мурграда · «%s» · глава %d из %d" % [String(info["title"]),
+	play_button.text = tr("▶  Играть: глава %d") % int(info["chapter"])
+	play_hint_label.text = tr("Первый рейс Мурграда · «%s» · глава %d из %d") % [tr(String(info["title"])),
 			int(info["chapter"]), Campaign.CHAPTERS.size()]
 
 
@@ -940,7 +953,7 @@ func _build_free_screen() -> void:
 	hardcore_box = _button("Одна жизнь: нет")
 	hardcore_box.toggle_mode = true
 	hardcore_box.toggled.connect(func(on: bool) -> void:
-			hardcore_box.text = "Одна жизнь: да" if on else "Одна жизнь: нет")
+			hardcore_box.text = tr("Одна жизнь: да") if on else tr("Одна жизнь: нет"))
 	hardcore_box.tooltip_text = "Хардкор: одна жизнь, без сохранений"
 	page.add_child(hardcore_box)
 	load_button = _button("Загрузить")   # #132: экран «load» со списком сохранений
@@ -1026,9 +1039,9 @@ func refresh_workshop() -> void:
 		workshop_buttons[k - 1].text = workshop_row_text(k, info)
 		var again: Button = workshop_reset_buttons[k - 1]
 		again.visible = not info.is_empty()
-		again.text = "Точно стереть?" if workshop_armed == k else "Заново"
+		again.text = tr("Точно стереть?") if workshop_armed == k else tr("Заново")
 		workshop_play_buttons[k - 1].visible = not info.is_empty()   # играть можно на карте, которая есть
-	workshop_canvas_button.text = "Холст новой мастерской: %s" % String(Creative.CANVAS_NAMES[workshop_canvas])
+	workshop_canvas_button.text = tr("Холст новой мастерской: %s") % tr(String(Creative.CANVAS_NAMES[workshop_canvas]))
 	workshop_canvas_button.tooltip_text = String(Creative.CANVAS_ABOUT[workshop_canvas])
 
 
@@ -1044,8 +1057,8 @@ static func workshop_info(k: int) -> Dictionary:
 ## Строка слота: нажатие открывает редактор карты; играть — кнопкой «Играть» справа.
 static func workshop_row_text(k: int, info: Dictionary) -> String:
 	if info.is_empty():
-		return "%s — новая карта" % Creative.title(k)
-	return "%s — продолжить · %s" % [Creative.title(k), format_time(int(info.get("time", 0)))]
+		return Tr.s("%s — новая карта") % Creative.shown_title(k)
+	return Tr.s("%s — продолжить · %s") % [Creative.shown_title(k), format_time(int(info.get("time", 0)))]
 
 
 ## Сессия мастерской k для main.gd: новая — по случайному сиду на холсте canvas, занятый
@@ -1124,7 +1137,7 @@ func _build_together_screen() -> void:
 		page.add_child(worlds_button)
 	var net_actions: Array[Callable] = [show_host_form, show_browser, show_ip]
 	for k in 3:
-		var b: Button = _button(["Создать игру", "Найти игру", "Подключиться по IP"][k])
+		var b: Button = _button([tr("Создать игру"), tr("Найти игру"), tr("Подключиться по IP")][k])
 		b.pressed.connect(net_actions[k])
 		net_buttons.append(b)
 		page.add_child(b)
@@ -1146,7 +1159,7 @@ var show_patterns: bool = true
 
 func _refresh_patterns_button() -> void:
 	if patterns_button != null:
-		patterns_button.text = "Рисунки других котиков: %s" % ("видны" if show_patterns else "скрыты")
+		patterns_button.text = tr("Рисунки других котиков: %s") % (tr("видны") if show_patterns else tr("скрыты"))
 
 
 func _on_patterns_pressed() -> void:
@@ -1203,7 +1216,12 @@ func _build_settings_screen() -> void:
 	_refresh_playtest_button()
 	_setting_cell(grid, cell_w, playtest_button, "Для взрослого: игра запишет, где ребёнок застрял и что делал. "
 			+ "Файл — в папке игры, «playtest».")
-	_buttons_row(page, [_back_button()])
+	# «Язык» — в нижнем ряду, рядом с «Назад»: девятая ячейка сетки дала бы пятый ряд, и
+	# страница на ПК снова не поместилась бы по высоте.
+	language_button = _button("")
+	language_button.pressed.connect(_on_language_pressed)
+	_refresh_language_button()
+	_buttons_row(page, [_back_button(), language_button])
 
 
 ## Зазор между колонками настроек на телефоне, px.
@@ -1230,7 +1248,7 @@ var sound_button: Button = null
 func _refresh_sound_button() -> void:
 	if sound_button == null:
 		return
-	sound_button.text = "Звук: %s" % Sfx.volume_name(Profile.read_sound(profile_path))
+	sound_button.text = tr("Звук: %s") % Sfx.volume_name(Profile.read_sound(profile_path))
 
 
 func _on_sound_pressed() -> void:
@@ -1249,7 +1267,7 @@ var fatigue_button: Button = null
 func _refresh_fatigue_button() -> void:
 	if fatigue_button == null:
 		return
-	fatigue_button.text = "Усталость и сон: %s" % ("да" if Profile.read_fatigue(profile_path) else "нет")
+	fatigue_button.text = tr("Усталость и сон: %s") % (tr("да") if Profile.read_fatigue(profile_path) else tr("нет"))
 
 
 func _on_fatigue_pressed() -> void:
@@ -1266,7 +1284,7 @@ var chat_button: Button = null
 func _refresh_chat_button() -> void:
 	if chat_button == null:
 		return
-	chat_button.text = "Чат по сети: %s" % ChatRules.mode_label(Profile.read_chat(profile_path))
+	chat_button.text = tr("Чат по сети: %s") % ChatRules.mode_label(Profile.read_chat(profile_path))
 
 
 func _on_chat_pressed() -> void:
@@ -1274,6 +1292,48 @@ func _on_chat_pressed() -> void:
 	var next: int = now - 1 if now > ChatRules.Mode.OFF else ChatRules.Mode.TEXT
 	Profile.write_chat(next, profile_path)
 	_refresh_chat_button()
+
+
+## «Язык» (docs/adr/0013-localization.md): языки из i18n/languages.json по кругу, выбор
+## пишется в профиль. «Language» в подписи — латиницей на любом языке: кто попал не в свой
+## язык, найдёт кнопку. Надписи меню собраны на прежнем языке, поэтому после смены меню
+## открывается заново — сразу на «Настройках».
+var language_button: Button = null
+## Экран, который откроет меню, собранное заново ("" — главный).
+static var reopen_screen: String = ""
+
+
+func _refresh_language_button() -> void:
+	if language_button == null:
+		return
+	var code: String = Tr.language()
+	# Незаконченный перевод помечен прямо на кнопке: строки под ней на странице уже нет места.
+	var shown: String = Tr.name_of(code) if Tr.ready(code) else tr("%s — в работе") % Tr.name_of(code)
+	language_button.text = tr("Язык · Language: %s") % shown
+	language_button.tooltip_text = language_note()
+
+
+## Подсказка кнопки «Язык»: какие переводы ещё в работе ("" — готовы все).
+static func language_note() -> String:
+	var unfinished: PackedStringArray = PackedStringArray()
+	for code in Tr.languages():
+		if not Tr.ready(code):
+			unfinished.append(Tr.name_of(code))
+	if unfinished.is_empty():
+		return ""
+	return Tr.s("%s — перевод ещё в работе: что не готово, остаётся по-русски.") % ", ".join(unfinished)
+
+
+func _on_language_pressed() -> void:
+	var code: String = Tr.next_language()
+	Tr.set_language(code, false)
+	Profile.write_language(code, profile_path)
+	if get_tree().current_scene == self:
+		reopen_screen = "settings"
+		_paused_tree = false   # пауза и спрятанный HUD переходят новому меню как есть
+		get_tree().reload_current_scene()
+		return
+	_refresh_language_button()   # меню внутри другой сцены (проверки): только подпись кнопки
 
 
 ## «Прокатов на карте» (docs/ski.md): 1 → 2 → 3 → 5 → 1, пишется в профиль
@@ -1284,7 +1344,7 @@ var rentals_button: Button = null
 func _refresh_rentals_button() -> void:
 	if rentals_button == null:
 		return
-	rentals_button.text = "Прокатов на карте: %d" % Profile.read_rentals(profile_path)
+	rentals_button.text = tr("Прокатов на карте: %d") % Profile.read_rentals(profile_path)
 
 
 func _on_rentals_pressed() -> void:
@@ -1302,7 +1362,7 @@ func _refresh_playtest_button() -> void:
 	if playtest_button == null:
 		return
 	var on: bool = Profile.read_playtest(profile_path)
-	playtest_button.text = "Запись прогона: %s" % ("да" if on else "нет")
+	playtest_button.text = tr("Запись прогона: %s") % (tr("да") if on else tr("нет"))
 	playtest_button.tooltip_text = ProjectSettings.globalize_path(PlaytestLog.DIR)
 
 
@@ -1603,7 +1663,7 @@ func _build_net_screens() -> void:
 		Net.public_address_changed.connect(_refresh_lobby)
 	_net_wired = true
 	if NetLobby.last_reason != "":
-		status_label.text = "Сеть: " + NetLobby.last_reason
+		status_label.text = tr("Сеть: ") + tr(NetLobby.last_reason)
 		NetLobby.last_reason = ""
 
 
@@ -1725,7 +1785,7 @@ func _build_host_screen() -> void:
 func show_host_form() -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
-	host_name_edit.text = ("Мурград " + profile.nick).substr(0, NAME_MAX)
+	host_name_edit.text = (tr("Мурград ") + profile.nick).substr(0, NAME_MAX)
 	host_seed_edit.text = ""
 	clear_host_load()   # #132
 	set_host_mission("")   # ADR-004
@@ -1733,8 +1793,8 @@ func show_host_form() -> void:
 	set_slots(Balance.MP_MAX_PLAYERS)
 	host_error_label.text = ""
 	var ips: PackedStringArray = LanDiscovery.private_ipv4()
-	host_ips_label.text = ("Ваши адреса в локальной сети: " + ", ".join(ips)) if not ips.is_empty() \
-			else "Адресов в локальной сети не видно — подключиться смогут только с этого компьютера"
+	host_ips_label.text = (tr("Ваши адреса в локальной сети: ") + ", ".join(ips)) if not ips.is_empty() \
+			else tr("Адресов в локальной сети не видно — подключиться смогут только с этого компьютера")
 	show_screen("host")
 
 
@@ -1750,33 +1810,33 @@ static func host_form(name_text: String, seed_text: String, slots: int, port_tex
 	var res: Dictionary = {"ok": false, "error": "", "name": "", "seed": -1, "slots": slots, "port": 0}
 	var nm: String = name_text.strip_edges()
 	if nm.is_empty():
-		res["error"] = "Имя игры: пусто"
+		res["error"] = Tr.s("Имя игры: пусто")
 		return res
 	if nm.length() > NAME_MAX:
-		res["error"] = "Имя игры: длиннее %d символов" % NAME_MAX
+		res["error"] = Tr.s("Имя игры: длиннее %d символов") % NAME_MAX
 		return res
 	for i in nm.length():
 		if nm.unicode_at(i) < 0x20:
-			res["error"] = "Имя игры: недопустимый символ"
+			res["error"] = Tr.s("Имя игры: недопустимый символ")
 			return res
 	if not ChatFilter.is_clean(nm):   # название видят в списке игр — как ник (docs/chat.md)
-		res["error"] = "Имя игры: такое название не подойдёт — придумай другое"
+		res["error"] = Tr.s("Имя игры: такое название не подойдёт — придумай другое")
 		return res
 	if slots < 2 or slots > Balance.MP_MAX_PLAYERS:
-		res["error"] = "Мест: от 2 до %d" % Balance.MP_MAX_PLAYERS
+		res["error"] = Tr.s("Мест: от 2 до %d") % Balance.MP_MAX_PLAYERS
 		return res
 	var pt: String = port_text.strip_edges()
 	var port: int = Net.GAME_PORT
 	if pt != "":
 		if not pt.is_valid_int():
-			res["error"] = "Порт: нужно число"
+			res["error"] = Tr.s("Порт: нужно число")
 			return res
 		port = int(pt)
 	if port < 1024 or port > 65535:
-		res["error"] = "Порт: от 1024 до 65535"
+		res["error"] = Tr.s("Порт: от 1024 до 65535")
 		return res
 	if port == Net.DISCOVERY_PORT:
-		res["error"] = "Порт %d занят поиском игр — выберите другой" % Net.DISCOVERY_PORT
+		res["error"] = Tr.s("Порт %d занят поиском игр — выберите другой") % Net.DISCOVERY_PORT
 		return res
 	var sd: int = int(session_for(seed_text, false)["seed"])
 	if sd < -1 or (sd == -1 and seed_text.strip_edges() != ""):
@@ -1812,7 +1872,7 @@ func create_game() -> void:
 	# Рисунки из ателье в своей игре — как в настройке «Рисунки других котиков».
 	Net.patterns = Atelier.host_allows(OS.get_cmdline_user_args(), Atelier.read_show(profile_path))
 	if lobby.host(int(f["port"]), net_bind, sd, String(f["name"]), int(f["slots"]), discovery_port) != OK:
-		host_error_label.text = "Не удалось создать игру: " + NetLobby.last_reason
+		host_error_label.text = tr("Не удалось создать игру: ") + tr(NetLobby.last_reason)
 		lobby.queue_free()
 		lobby = null
 		return
@@ -1952,13 +2012,13 @@ func _on_world_card(i: int) -> void:
 	var w: Dictionary = card.world
 	var r: Dictionary = card.probe
 	if r.is_empty():
-		_worlds_say("Ещё спрашиваю «%s» — секунду…" % String(w["title"]), false)
+		_worlds_say(tr("Ещё спрашиваю «%s» — секунду…") % tr(String(w["title"])), false)
 		return
 	if not WorldList.can_join(r):
 		var why: String = String(r.get("why", ""))
 		if not bool(r.get("online", false)):
-			why = "мир спит: сервер выключен или обновляется. Загляни через пять минут"
-		_worlds_say("«%s»: %s." % [String(w["title"]), why], true)
+			why = tr("мир спит: сервер выключен или обновляется. Загляни через пять минут")
+		_worlds_say("«%s»: %s." % [tr(String(w["title"])), why], true)
 		refresh_worlds()
 		return
 	ip_edit.text = "%s:%d" % [String(w["host"]), int(w["port"])]
@@ -1997,7 +2057,7 @@ func show_browser() -> void:
 	show_screen("browser")
 	var err: Error = browser.start(discovery_port, net_bind, discovery_targets)
 	if err != OK:
-		status_label.text = "Поиск недоступен (%s) — подключитесь по IP" % error_string(err)
+		status_label.text = tr("Поиск недоступен (%s) — подключитесь по IP") % error_string(err)
 
 
 # ------------------------------------------------------------------ «ПОДКЛЮЧИТЬСЯ ПО IP»
@@ -2017,8 +2077,8 @@ func _build_ip_screen() -> void:
 	_recent_box = VBoxContainer.new()
 	_recent_box.add_theme_constant_override("separation", 6)
 	page.add_child(_recent_box)
-	var hint: Label = make_label(("Адрес хоста виден на его экране лобби. Порт по умолчанию — %d. Сервер в интернете "
-			+ "(Playit и другие туннели) — имя с портом: %s; ссылку https://… можно вставить целиком.")
+	var hint: Label = make_label((tr("Адрес хоста виден на его экране лобби. Порт по умолчанию — %d. Сервер в интернете "
+			+ "(Playit и другие туннели) — имя с портом: %s; ссылку https://… можно вставить целиком."))
 			% [Net.GAME_PORT, ADDR_EXAMPLE], 15, DIM_COLOR)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(NET_W, 0)
@@ -2055,10 +2115,15 @@ func show_ip() -> void:
 
 ## Пример адреса в подсказках: имя туннеля Playit с портом (#436).
 const ADDR_EXAMPLE: String = "woody-vie.tun.ply.gg:51164"
-## Формат адреса для сообщений об ошибке.
-const ADDR_FORMAT: String = "имя:порт или IPv4:порт, например " + ADDR_EXAMPLE
+## Формат адреса для сообщений об ошибке: %s — пример (addr_format).
+const ADDR_FORMAT: String = "имя:порт или IPv4:порт, например %s"   # i18n: таблица
 ## Сколько ждать ответа DNS на имя хоста, мс.
 const DNS_TIMEOUT_MS: int = 6000
+
+
+## Формат адреса вместе с примером — на языке игрока.
+static func addr_format() -> String:
+	return Tr.s(ADDR_FORMAT) % ADDR_EXAMPLE
 
 
 ## Разбор адреса «Подключиться по IP» (чистая функция — таблица в menu_test):
@@ -2075,10 +2140,10 @@ static func parse_address(text: String, default_port: int = Net.GAME_PORT) -> Di
 		s = s.substr(0, slash)
 	s = s.strip_edges()
 	if s.is_empty():
-		res["error"] = "введите адрес: %s" % ADDR_FORMAT
+		res["error"] = Tr.s("введите адрес: %s") % addr_format()
 		return res
 	if s.count(":") > 1 or s.begins_with("["):
-		res["error"] = "IPv6 не поддерживается — введите IPv4 или %s" % ADDR_FORMAT
+		res["error"] = Tr.s("IPv6 не поддерживается — введите IPv4 или %s") % addr_format()
 		return res
 	var h: String = s
 	var colon: int = s.find(":")
@@ -2087,11 +2152,11 @@ static func parse_address(text: String, default_port: int = Net.GAME_PORT) -> Di
 		var ps: String = s.substr(colon + 1)
 		if not ps.is_valid_int() or ps.begins_with("+") or ps.begins_with("-") \
 				or int(ps) < 1 or int(ps) > 65535:
-			res["error"] = "порт — число от 1 до 65535"
+			res["error"] = Tr.s("порт — число от 1 до 65535")
 			return res
 		res["port"] = int(ps)
 	if h.is_empty():
-		res["error"] = "нет адреса перед «:»"
+		res["error"] = Tr.s("нет адреса перед «:»")
 		return res
 	if LanDiscovery.is_ipv4(h):
 		res["ok"] = true
@@ -2103,10 +2168,10 @@ static func parse_address(text: String, default_port: int = Net.GAME_PORT) -> Di
 			numeric = false
 			break
 	if numeric:
-		res["error"] = "неверный IPv4: нужно четыре числа 0–255 через точку"
+		res["error"] = Tr.s("неверный IPv4: нужно четыре числа 0–255 через точку")
 		return res
 	if not _valid_hostname(h):
-		res["error"] = "недопустимый адрес «%s» — нужно %s" % [h, ADDR_FORMAT]
+		res["error"] = Tr.s("недопустимый адрес «%s» — нужно %s") % [h, addr_format()]
 		return res
 	res["ok"] = true
 	res["host"] = h.to_lower()
@@ -2130,7 +2195,7 @@ static func _valid_hostname(h: String) -> bool:
 func connect_by_ip() -> void:
 	var a: Dictionary = parse_address(ip_edit.text)
 	if not bool(a["ok"]):
-		ip_error_label.text = "Адрес: " + String(a["error"])
+		ip_error_label.text = tr("Адрес: ") + String(a["error"])
 		return
 	ip_error_label.text = ""
 	var host: String = String(a["host"])
@@ -2144,7 +2209,7 @@ func connect_by_ip() -> void:
 	_dns_seq += 1
 	var seq: int = _dns_seq
 	connect_label.add_theme_color_override("font_color", Color(0.9, 0.93, 1.0))
-	connect_label.text = "Ищу адрес «%s»…" % host
+	connect_label.text = tr("Ищу адрес «%s»…") % host
 	connect_back_button.text = "Отмена"
 	show_screen("connecting")
 	var ip: String = await _resolve_ipv4(host)
@@ -2165,37 +2230,38 @@ func _resolve_ipv4(host: String) -> String:
 	var id: int = IP.resolve_hostname_queue_item(host, IP.TYPE_IPV4)
 	if id == IP.RESOLVER_INVALID_ID:
 		var direct: String = IP.resolve_hostname(host, IP.TYPE_IPV4)
-		return direct if direct != "" else "!имя «%s» не найдено (DNS) — проверь адрес и интернет" % host
+		return direct if direct != "" else "!" + tr("имя «%s» не найдено (DNS) — проверь адрес и интернет") % host
 	var t0: int = Time.get_ticks_msec()
 	while IP.get_resolve_item_status(id) == IP.RESOLVER_STATUS_WAITING:
 		if Time.get_ticks_msec() - t0 > DNS_TIMEOUT_MS:
 			IP.erase_resolve_item(id)
-			return "!DNS не ответил за %d с — проверь интернет" % (DNS_TIMEOUT_MS / 1000)
+			return "!" + tr("DNS не ответил за %d с — проверь интернет") % (DNS_TIMEOUT_MS / 1000)
 		await get_tree().process_frame
 	var status: int = IP.get_resolve_item_status(id)
 	var ip: String = IP.get_resolve_item_address(id) if status == IP.RESOLVER_STATUS_DONE else ""
 	IP.erase_resolve_item(id)
 	if ip == "" or not LanDiscovery.is_ipv4(ip):
 		if IP.resolve_hostname(host, IP.TYPE_IPV6) != "":
-			return "!у «%s» только IPv6-адрес, а игра подключается по IPv4" % host
-		return "!имя «%s» не найдено (DNS) — проверь адрес и интернет" % host
+			return "!" + tr("у «%s» только IPv6-адрес, а игра подключается по IPv4") % host
+		return "!" + tr("имя «%s» не найдено (DNS) — проверь адрес и интернет") % host
 	return ip
 
 
 ## Кому обновляться, если версии разные (причина приходит от хоста, #436): протокол или
 ## сборка хоста старше — обновить сервер, младше — свою игру. Иначе "".
 static func version_hint(reason: String) -> String:
-	if not reason.begins_with("версии разные"):
+	# Причину хост присылает по-русски (Net.check_hello): её разбирают как есть.
+	if not reason.begins_with("версии разные"):   # i18n: нет
 		return ""
-	var re: RegEx = RegEx.create_from_string("(?:протокол хоста|хост) ([0-9.]+|dev), у вас ([0-9.]+|dev)")
+	var re: RegEx = RegEx.create_from_string("(?:протокол хоста|хост) ([0-9.]+|dev), у вас ([0-9.]+|dev)")   # i18n: нет
 	var m: RegExMatch = re.search(reason)
 	if m == null:
 		return ""
 	var c: int = _version_cmp(m.get_string(1), m.get_string(2))
 	if c < 0:
-		return "У хоста версия старее — пусть обновит игру или сервер."
+		return Tr.s("У хоста версия старее — пусть обновит игру или сервер.")
 	if c > 0:
-		return "У тебя версия старее — обнови игру (ссылка «скачать» внизу главного меню)."
+		return Tr.s("У тебя версия старее — обнови игру (ссылка «скачать» внизу главного меню).")
 	return ""
 
 
@@ -2215,7 +2281,7 @@ static func _version_cmp(a: String, b: String) -> int:
 
 ## Ошибка адреса: назад на экран «По IP», причина под полем.
 func _show_ip_error(text: String) -> void:
-	ip_error_label.text = "Адрес: " + text
+	ip_error_label.text = tr("Адрес: ") + text
 	show_screen("ip")
 
 
@@ -2242,7 +2308,7 @@ func connect_to(ip: String, port: int, remember: String = "") -> void:
 	_publish_profile()
 	_pending_addr = remember
 	connect_label.add_theme_color_override("font_color", Color(0.9, 0.93, 1.0))
-	connect_label.text = "Подключение к %s:%d…" % [ip, port]
+	connect_label.text = tr("Подключение к %s:%d…") % [ip, port]
 	connect_back_button.text = "Отмена"
 	show_screen("connecting")
 	_use_lobby()
@@ -2265,15 +2331,15 @@ func _on_net_failed(reason: String) -> void:
 	_pending_addr = ""
 	lobby = null
 	connect_label.add_theme_color_override("font_color", ERR_COLOR)
-	connect_label.text = "Ошибка: " + reason
+	connect_label.text = tr("Ошибка: ") + tr(reason)   # причина — код Net.R_* или строка хоста
 	var vh: String = version_hint(reason)
 	if vh != "":
 		connect_label.text += "\n" + vh
 	if reason == Net.R_NO_HOST:
 		# Адрес верный, но по UDP никто не ответил (#436): чаще всего сервер выключен, порт
 		# закрыт для UDP или сеть (школа, работа, мобильный) режет UDP.
-		connect_label.text += ("\nИгра ходит по UDP. Проверь, что сервер запущен и порт открыт для UDP "
-				+ "(в Playit — туннель UDP или TCP+UDP). В некоторых сетях UDP закрыт — попробуй другую сеть.")
+		connect_label.text += (tr("\nИгра ходит по UDP. Проверь, что сервер запущен и порт открыт для UDP "
+				+ "(в Playit — туннель UDP или TCP+UDP). В некоторых сетях UDP закрыт — попробуй другую сеть."))
 	connect_back_button.text = "Назад"
 	show_screen("connecting")
 
@@ -2282,7 +2348,7 @@ func _on_net_ended(reason: String) -> void:
 	lobby = null
 	show_screen("main")
 	if reason != "":
-		status_label.text = "Сеть: " + reason
+		status_label.text = tr("Сеть: ") + tr(reason)
 
 
 ## «Отмена» / «Выйти» / «Закрыть игру»: конец сессии, главный экран.
@@ -2338,7 +2404,7 @@ func _refresh_lobby() -> void:
 	if lobby == null or not is_instance_valid(lobby) or not Net.is_online():
 		return
 	var host: bool = Net.is_host()
-	lobby_title.text = String(Net.session.get("session_name", "Лобби"))
+	lobby_title.text = String(Net.session.get("session_name", tr("Лобби")))
 	var port: int = int(Net.session.get("port", Net.GAME_PORT))
 	if host:
 		var ips: PackedStringArray = LanDiscovery.private_ipv4() if net_bind == "*" \
@@ -2346,14 +2412,14 @@ func _refresh_lobby() -> void:
 		var addrs: PackedStringArray = PackedStringArray()
 		for ip in ips:
 			addrs.append("%s:%d" % [ip, port] if port != Net.GAME_PORT else ip)
-		lobby_info.text = ("В локальной сети: «По IP» → " + ", ".join(addrs)) if not addrs.is_empty() \
-				else "Адресов в локальной сети нет — войти можно только с этого компьютера"
+		lobby_info.text = (tr("В локальной сети: «По IP» → ") + ", ".join(addrs)) if not addrs.is_empty() \
+				else tr("Адресов в локальной сети нет — войти можно только с этого компьютера")
 		if Net.public_note != "":
 			lobby_info.text += "\n" + Net.public_note
 		if lobby.discovery_error != "":
 			lobby_info.text += "\n" + lobby.discovery_error
 	else:
-		lobby_info.text = "Хост: %s:%d" % [String(Net.session.get("host_ip", "?")), port]
+		lobby_info.text = tr("Хост: %s:%d") % [String(Net.session.get("host_ip", "?")), port]
 	# Игроки: превью вида, ник, готовность.
 	for c in lobby_list.get_children():
 		c.queue_free()
@@ -2370,7 +2436,7 @@ func _refresh_lobby() -> void:
 			waiting.append(String(e["nick"]))
 	var n: int = Net.peers.size()
 	var cap: String = "%d/%d" % [n, Net.max_players] if host else "%d" % n
-	lobby_leave_button.text = "Закрыть игру" if host else "Выйти"
+	lobby_leave_button.text = tr("Закрыть игру") if host else tr("Выйти")
 	ready_button.visible = not host
 	start_button.visible = host
 	if host:
@@ -2378,13 +2444,13 @@ func _refresh_lobby() -> void:
 		if lobby.is_entering():
 			lobby_status.text = "Мир строится…"
 		elif waiting.is_empty():
-			lobby_status.text = "Игроков %s. Все готовы — можно начинать (войти можно и после старта)" % cap
+			lobby_status.text = tr("Игроков %s. Все готовы — можно начинать (войти можно и после старта)") % cap
 		else:
-			lobby_status.text = "Игроков %s. Ждём готовности: %s" % [cap, ", ".join(waiting)]
+			lobby_status.text = tr("Игроков %s. Ждём готовности: %s") % [cap, ", ".join(waiting)]
 	else:
-		ready_button.text = "Не готов" if lobby.my_ready else "Готов"
-		lobby_status.text = "Игроков %s. %s" % [cap, "Ждём, когда хост начнёт" if lobby.my_ready
-				else "Нажмите «Готов», когда будете готовы"]
+		ready_button.text = tr("Не готов") if lobby.my_ready else tr("Готов")
+		lobby_status.text = tr("Игроков %s. %s") % [cap, tr("Ждём, когда хост начнёт") if lobby.my_ready
+				else tr("Нажмите «Готов», когда будете готовы")]
 
 
 ## Рисунок из ателье на котике игрока в лобби: полоски Atelier.runs. Свой — пока игра
@@ -2413,14 +2479,16 @@ func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
 	var peer: int = int(e["peer"])
 	var tag: String = ""
 	if peer == 1:
-		tag = "  (хост)"
+		tag = tr("  (хост)")
 	elif peer == Net.my_id():
-		tag = "  (вы)"
+		tag = tr("  (вы)")
 	var nl: Label = make_label(String(e["nick"]) + tag, 22, Color(0.92, 0.95, 1.0))
+	# Ник — чужой текст: надпись его не переводит, даже если он совпал со строкой каталога.
+	nl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(nl)
-	var rl: Label = make_label("готов" if rdy else "ждём", 20, READY_COLOR if rdy else DIM_COLOR)
+	var rl: Label = make_label(tr("готов") if rdy else tr("ждём"), 20, READY_COLOR if rdy else DIM_COLOR)
 	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(rl)
 	return row
@@ -2448,9 +2516,11 @@ const LOAD_HOST: String = "host"
 const LOAD_COPIES: String = "copies"
 ## Сколько секунд «Удалить» ждёт второго нажатия.
 const DELETE_CONFIRM: float = 5.0
-const T_DELETE: String = "Удалить"
-const T_DELETE_SURE: String = "Точно удалить?"
-const T_COPIES: String = "Автосохранения"
+# Надписи кнопок экрана «Загрузить»: кнопка переводит свою надпись сама, в строке с
+# подстановкой — tr(T_COPIES).
+const T_DELETE: String = "Удалить"   # i18n: таблица
+const T_DELETE_SURE: String = "Точно удалить?"   # i18n: таблица
+const T_COPIES: String = "Автосохранения"   # i18n: таблица
 const STAR_COLOR: Color = Color(1.0, 0.82, 0.3)
 ## Цвет строки, которая не читается, — как у выключенной кнопки темы.
 const DIM_ROW_COLOR: Color = Color(0.45, 0.48, 0.55)
@@ -2571,7 +2641,7 @@ func _refresh_load_buttons() -> void:
 	if load_button != null:
 		# Без сохранений экран тоже нужен: на нём принимают файл мира от друга.
 		load_button.disabled = nick_bad
-		load_button.tooltip_text = "Загрузить сохранение" if has_saves else "Сохранений нет — можно принять файл мира от друга"
+		load_button.tooltip_text = tr("Загрузить сохранение") if has_saves else tr("Сохранений нет — можно принять файл мира от друга")
 	if host_load_button != null:
 		host_load_button.disabled = not has_saves and host_load_slot == ""
 
@@ -2651,10 +2721,10 @@ func refresh_saves() -> void:
 		save_buttons[selected_save].set_pressed_no_signal(true)
 	if copies:
 		var named: String = String(copies_world.get("title", ""))
-		load_title.text = "%s «%s»" % [T_COPIES, named] if named != "" else T_COPIES
+		load_title.text = "%s «%s»" % [tr(T_COPIES), named] if named != "" else tr(T_COPIES)
 	else:
-		load_title.text = "Загрузить" if load_for == LOAD_SINGLE else "Сохранение для сетевой игры"
-	load_go_button.text = "Выбрать" if load_for == LOAD_HOST else "Загрузить"
+		load_title.text = tr("Загрузить") if load_for == LOAD_SINGLE else tr("Сохранение для сетевой игры")
+	load_go_button.text = tr("Выбрать") if load_for == LOAD_HOST else tr("Загрузить")
 	_disarm_delete()
 	_refresh_load_buttons()
 	_refresh_load_actions()
@@ -2664,16 +2734,16 @@ func refresh_saves() -> void:
 ## Подсказка под списком: что делать с выбранной строкой.
 func row_hint() -> String:
 	if load_for == LOAD_COPIES:
-		return "«Загрузить» вернёт мир к выбранной записи. Нынешний останется строкой «До возврата»."
+		return tr("«Загрузить» вернёт мир к выбранной записи. Нынешний останется строкой «До возврата».")
 	if saves.is_empty():
-		return "Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл»."
+		return tr("Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл».")
 	if selected_save < 0:
-		return "Ни одно сохранение не читается. Выбери строку — её можно удалить."
+		return tr("Ни одно сохранение не читается. Выбери строку — её можно удалить.")
 	if not row_loadable(selected_save):
-		return "Этот файл не читается: его можно только удалить."
+		return tr("Этот файл не читается: его можно только удалить.")
 	if load_for == LOAD_SINGLE and not load_copies_button.disabled:
-		return "Тап по строке — выбрать. «Автосохранения» — вернуть мир к прошлому рассвету."
-	return "Тап по строке — выбрать. «Отправить другу» — файл этого мира."
+		return tr("Тап по строке — выбрать. «Автосохранения» — вернуть мир к прошлому рассвету.")
+	return tr("Тап по строке — выбрать. «Отправить другу» — файл этого мира.")
 
 
 ## Строку i можно загрузить (выбрать для хоста, отправить другу): она есть, читается и не
@@ -2697,9 +2767,9 @@ func _refresh_load_actions() -> void:
 	load_copies_button.visible = load_for == LOAD_SINGLE
 	var n: int = SaveHistory.count(String(saves[selected_save]["slot"])) if loadable and load_for == LOAD_SINGLE else 0
 	load_copies_button.disabled = n == 0
-	load_copies_button.text = "%s (%d)" % [T_COPIES, n] if n > 0 else T_COPIES
-	load_copies_button.tooltip_text = "К какому рассвету вернуть этот мир" if n > 0 \
-			else "У этого мира автосохранений пока нет: первое ляжет на рассвете"
+	load_copies_button.text = "%s (%d)" % [tr(T_COPIES), n] if n > 0 else tr(T_COPIES)
+	load_copies_button.tooltip_text = tr("К какому рассвету вернуть этот мир") if n > 0 \
+			else tr("У этого мира автосохранений пока нет: первое ляжет на рассвете")
 
 
 func select_save(i: int) -> void:
@@ -2749,7 +2819,7 @@ func restore_selected() -> bool:
 	var info: Dictionary = saves[selected_save]
 	var res: Dictionary = SaveHistory.restore(String(info["slot"]), String(info["key"]))
 	if not bool(res["ok"]):
-		load_hint_label.text = "Вернуться к записи не вышло: %s." % String(res["error"])
+		load_hint_label.text = tr("Вернуться к записи не вышло: %s.") % String(res["error"])
 		return false
 	return true
 
@@ -2807,10 +2877,10 @@ func delete_selected() -> void:
 ## Вопрос перед удалением строки.
 static func delete_question(info: Dictionary) -> String:
 	if bool(info.get("copy", false)):
-		return "Запись «%s» удалится насовсем. Нажми ещё раз." % save_row_text(info).get_slice("\n", 0)
+		return Tr.s("Запись «%s» удалится насовсем. Нажми ещё раз.") % save_row_text(info).get_slice("\n", 0)
 	var title: String = String(info.get("title", ""))
-	var what: String = "Мир «%s»" % title if title != "" else "Мир от %s" % format_time(int(info.get("time", 0)))
-	return "%s удалится насовсем вместе с автосохранениями. Нажми ещё раз." % what
+	var what: String = Tr.s("Мир «%s»") % title if title != "" else Tr.s("Мир от %s") % format_time(int(info.get("time", 0)))
+	return Tr.s("%s удалится насовсем вместе с автосохранениями. Нажми ещё раз.") % what
 
 
 func _disarm_delete() -> void:
@@ -2834,7 +2904,7 @@ func toggle_fav() -> void:
 	Save.set_fav(slot, on)
 	refresh_saves()
 	select_slot(slot)
-	load_hint_label.text = "Мир в избранном: он первый в списке." if on else "Звёздочка снята."
+	load_hint_label.text = tr("Мир в избранном: он первый в списке.") if on else tr("Звёздочка снята.")
 
 
 ## У выбранной строки стоит звёздочка.
@@ -2892,45 +2962,45 @@ static func load_session(info: Dictionary) -> Dictionary:
 static func save_row_text(info: Dictionary) -> String:
 	if bool(info.get("copy", false)):
 		return copy_row_text(info)
-	var kind: String = "Одиночная"
+	var kind: String = Tr.s("Одиночная")
 	if bool(info.get("net", false)):
-		kind = "Сетевая «%s»" % String(info["name"]) if String(info.get("name", "")) != "" else "Сетевая"
+		kind = Tr.s("Сетевая «%s»") % String(info["name"]) if String(info.get("name", "")) != "" else Tr.s("Сетевая")
 	if String(info.get("title", "")) != "":
 		kind = "«%s»" % String(info["title"])   # названное сохранение («Сохранить как…»)
 	if bool(info.get("creative", false)):
-		kind += " · мастерская"   # режим «креатив» (ADR-011): только одиночная игра
+		kind += Tr.s(" · мастерская")   # режим «креатив» (ADR-011): только одиночная игра
 	var head: String = "%s · %s" % [kind, format_time(int(info.get("time", 0)))]
 	if not bool(info.get("ok", false)):
-		return "%s\nне читается: %s" % [head, String(info.get("error", ""))]
-	var who: String = "игрок 1"
+		return Tr.s("%s\nне читается: %s") % [head, String(info.get("error", ""))]
+	var who: String = Tr.s("игрок 1")
 	if bool(info.get("net", false)):
 		var nicks: PackedStringArray = info.get("nicks", PackedStringArray())
-		who = "игроков %d: %s" % [int(info["players"]), ", ".join(nicks)]
-	return "%s\nсид %d · смена %d · %s" % [head, int(info["seed"]), int(info["day"]), who]
+		who = Tr.s("игроков %d: %s") % [int(info["players"]), ", ".join(nicks)]
+	return Tr.s("%s\nсид %d · смена %d · %s") % [head, int(info["seed"]), int(info["day"]), who]
 
 
 ## Строка записи истории: что это за запись, какой смены и когда записана; ниже — зачем она.
 static func copy_row_text(info: Dictionary) -> String:
 	var day: int = int(info.get("day", 0))
 	var when: String = format_time(int(info.get("time", 0)))
-	var head: String = "Рассвет смены %d · %s" % [day, when]
-	var note: String = "автосохранение"
+	var head: String = Tr.s("Рассвет смены %d · %s") % [day, when]
+	var note: String = Tr.s("автосохранение")
 	match String(info.get("kind", "")):
 		SaveHistory.ENTRY:
-			head = "Вход в игру, смена %d · %s" % [day, when]
-			note = "каким мир был, когда в него вошли"
+			head = Tr.s("Вход в игру, смена %d · %s") % [day, when]
+			note = Tr.s("каким мир был, когда в него вошли")
 		SaveHistory.UNDO:
-			head = "До возврата, смена %d · %s" % [day, when]
-			note = "что было в мире перед возвратом назад"
+			head = Tr.s("До возврата, смена %d · %s") % [day, when]
+			note = Tr.s("что было в мире перед возвратом назад")
 	if not bool(info.get("ok", false)):
-		note = "не читается: %s" % String(info.get("error", ""))
+		note = Tr.s("не читается: %s") % String(info.get("error", ""))
 	return "%s\n%s" % [head, note]
 
 
 ## Время файла (unix, UTC) по местным часам: «дд.мм.гггг чч:мм».
 static func format_time(unix: int) -> String:
 	if unix <= 0:
-		return "дата неизвестна"
+		return Tr.s("дата неизвестна")
 	var bias: int = int(Time.get_time_zone_from_system().get("bias", 0))
 	var t: Dictionary = Time.get_datetime_dict_from_unix_time(unix + bias * 60)
 	return "%02d.%02d.%04d %02d:%02d" % [int(t["day"]), int(t["month"]), int(t["year"]),
@@ -2952,7 +3022,7 @@ static func native_files() -> bool:
 static func bundle_filters() -> PackedStringArray:
 	if OS.get_name() == "Android":
 		return PackedStringArray()
-	return PackedStringArray(["*.%s;Мир Мур-Глитч" % Save.BUNDLE_EXT, "*.sav;Сохранение"])
+	return PackedStringArray(["*.%s;%s" % [Save.BUNDLE_EXT, Tr.s("Мир Мур-Глитч")], "*.sav;%s" % Tr.s("Сохранение")])
 
 
 static func downloads_dir() -> String:
@@ -2976,10 +3046,10 @@ func export_selected() -> void:
 		bytes = Save.export_bundle(slot)
 		file_name = Save.bundle_file_name(slot)
 	if bytes.is_empty():
-		load_hint_label.text = "Файл не собрать: %s." % (Save.last_error if Save.last_error != "" else "записи нет")
+		load_hint_label.text = tr("Файл не собрать: %s.") % (Save.last_error if Save.last_error != "" else tr("записи нет"))
 		return
 	if native_files():
-		var asked: int = DisplayServer.file_dialog_show("Куда положить файл мира", downloads_dir(), file_name, false,
+		var asked: int = DisplayServer.file_dialog_show(tr("Куда положить файл мира"), downloads_dir(), file_name, false,
 				DisplayServer.FILE_DIALOG_MODE_SAVE_FILE, bundle_filters(),
 				func(ok: bool, paths: PackedStringArray, _filter: int) -> void:
 					if ok and not paths.is_empty():
@@ -2996,19 +3066,19 @@ func export_to(path: String, bytes: PackedByteArray) -> bool:
 		target += "." + Save.BUNDLE_EXT   # окно сохранения Windows расширение не дописывает
 	var f: FileAccess = FileAccess.open(target, FileAccess.WRITE)
 	if f == null:
-		load_hint_label.text = "Файл не записать: %s." % error_string(FileAccess.get_open_error())
+		load_hint_label.text = tr("Файл не записать: %s.") % error_string(FileAccess.get_open_error())
 		return false
 	f.store_buffer(bytes)
 	f.close()
-	var shown: String = "файл мира" if target.begins_with("content://") else target
-	load_hint_label.text = "Готово: %s. Отправь его другу — у него «Загрузить» → «Принять файл»." % shown
+	var shown: String = tr("файл мира") if target.begins_with("content://") else target
+	load_hint_label.text = tr("Готово: %s. Отправь его другу — у него «Загрузить» → «Принять файл».") % shown
 	return true
 
 
 ## «Принять файл»: файл мира от друга становится новым сохранением в списке.
 func import_file() -> void:
 	if native_files():
-		var asked: int = DisplayServer.file_dialog_show("Файл мира от друга", downloads_dir(), "", false,
+		var asked: int = DisplayServer.file_dialog_show(tr("Файл мира от друга"), downloads_dir(), "", false,
 				DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, bundle_filters(),
 				func(ok: bool, paths: PackedStringArray, _filter: int) -> void:
 					if ok and not paths.is_empty():
@@ -3017,7 +3087,7 @@ func import_file() -> void:
 			return
 	var newest: String = newest_bundle(downloads_dir())
 	if newest == "":
-		load_hint_label.text = "Положи файл .%s в папку «%s» и нажми ещё раз." % [Save.BUNDLE_EXT, downloads_dir()]
+		load_hint_label.text = tr("Положи файл .%s в папку «%s» и нажми ещё раз.") % [Save.BUNDLE_EXT, downloads_dir()]
 		return
 	import_from(newest)
 
@@ -3025,7 +3095,7 @@ func import_file() -> void:
 func import_from(path: String) -> bool:
 	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
 	if bytes.is_empty():
-		load_hint_label.text = "Файл не прочитать: %s." % error_string(FileAccess.get_open_error())
+		load_hint_label.text = tr("Файл не прочитать: %s.") % error_string(FileAccess.get_open_error())
 		return false
 	var named: String = "" if path.begins_with("content://") else path.get_file().get_basename().replace("_", " ")
 	return import_bytes(bytes, named)
@@ -3035,14 +3105,14 @@ func import_from(path: String) -> bool:
 func import_bytes(bytes: PackedByteArray, fallback_title: String = "") -> bool:
 	var res: Dictionary = Save.import_bundle(bytes, fallback_title)
 	if not bool(res["ok"]):
-		load_hint_label.text = "Файл не принят: %s." % String(res["error"])
+		load_hint_label.text = tr("Файл не принят: %s.") % String(res["error"])
 		return false
 	refresh_saves()
 	for i in saves.size():
 		if String(saves[i]["slot"]) == String(res["slot"]):
 			select_save(i)
 	refresh_continue()   # принятый мир — самый свежий: «Продолжить» на главном экране теперь про него
-	load_hint_label.text = "Мир «%s» принят: он в списке. «Загрузить» — играть в нём." % String(res["title"])
+	load_hint_label.text = tr("Мир «%s» принят: он в списке. «Загрузить» — играть в нём.") % String(res["title"])
 	return true
 
 
@@ -3082,7 +3152,7 @@ func refresh_continue() -> void:
 	if not continue_info.is_empty():
 		# Названный мир (свой или принятый от друга) зовём по названию: видно, что продолжим.
 		var named: String = String(continue_info.get("title", ""))
-		continue_button.text = "Продолжить «%s»" % named if named != "" else "Продолжить · смена %d" % int(continue_info["day"])
+		continue_button.text = tr("Продолжить «%s»") % named if named != "" else tr("Продолжить · смена %d") % int(continue_info["day"])
 		continue_button.clip_text = true
 		continue_button.tooltip_text = save_row_text(continue_info)
 	continue_button.disabled = nick_edit != null and Net.nick_error(nick_edit.text) != ""
@@ -3157,10 +3227,10 @@ func refresh_campaign() -> void:
 		var id: String = Campaign.CHAPTERS[i]
 		var info: Dictionary = Campaign.info(id)
 		var open: bool = Campaign.unlocked(id, done)
-		var mark: String = " — пройдена" if done.has(id) else ("" if open else " — закрыта")
+		var mark: String = tr(" — пройдена") if done.has(id) else ("" if open else tr(" — закрыта"))
 		if done.has(id) and best.has(id):
-			mark = " — звёзд %d из 3" % int(best[id])
-		campaign_rows[i].text = "%d. %s%s" % [int(info["chapter"]), String(info["title"]), mark]
+			mark = tr(" — звёзд %d из 3") % int(best[id])
+		campaign_rows[i].text = "%d. %s%s" % [int(info["chapter"]), tr(String(info["title"])), mark]
 		campaign_rows[i].disabled = not open
 		if open and (pick == "" or not done.has(id) and done.has(pick)):
 			pick = id
@@ -3177,8 +3247,7 @@ func pick_chapter(id: String) -> void:
 		campaign_go.disabled = true
 		return
 	var info: Dictionary = Campaign.info(id)
-	campaign_info.text = "%s
-Чему учит: %s." % [String(info["brief"]), String(info["teaches"])]
+	campaign_info.text = tr("%s\nЧему учит: %s.") % [tr(String(info["brief"])), tr(String(info["teaches"]))]
 	campaign_go.disabled = false
 
 
@@ -3213,7 +3282,7 @@ func set_host_mission(id: String) -> void:
 		host_mode_button.text = "Свободная игра"
 	else:
 		var info: Dictionary = Campaign.info(host_mission)
-		host_mode_button.text = "Кампания: %d. %s" % [int(info["chapter"]), String(info["title"])]
+		host_mode_button.text = tr("Кампания: %d. %s") % [int(info["chapter"]), tr(String(info["title"]))]
 	if host_mission != "":
 		clear_host_load()   # глава начинается с готовой базы — сохранение не нужно
 		host_seed_edit.text = str(Campaign.SEED)

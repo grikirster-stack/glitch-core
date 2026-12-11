@@ -73,7 +73,8 @@ const SUIT_COLORS: Array[Color] = [
 	Color("#F2B8A0"),   # персик (флора)
 	Color("#5D4A68"),   # слива (порода пещер)
 ]
-## Подписи вариантов для меню, по частям.
+## Подписи вариантов для меню, по частям. Переводит variant_name.
+# i18n: таблица
 const VARIANT_NAMES: Array = [
 	["Оранжевый", "Красный", "Горчичный", "Бирюзовый", "Фиолетовый", "Синий", "Мох", "Розовый",
 			"Мятный", "Глина", "Сирень", "Графит", "Эмаль", "Бордо", "Персик", "Слива"],
@@ -92,7 +93,9 @@ const VARIANT_NAMES: Array = [
 const CAT_HEAD0: int = 4
 ## Окрас: base — шерсть, p1 — тёмные пятна или полоски, p2 — светлые пятна или
 ## живот, iris — радужка, pat — узор (spots пятна, stripes полоски, tuxedo «фрак»,
-## points сиамские кончики, solid однотонный, stars звёздочки).
+## points сиамские кончики, solid однотонный, stars звёздочки). Имя окраса переводит
+## part_name.
+# i18n: таблица
 const CAT_COATS: Array = [
 	{"name": "Пятныш", "base": Color("#FFFCF6"), "p1": Color("#7B4D33"), "p2": Color("#D3AD98"), "iris": Color("#00A2E8"), "pat": "spots"},
 	{"name": "Зелёнчик", "base": Color("#B5E61D"), "p1": Color("#22B14C"), "p2": Color("#FFF200"), "iris": Color("#22B14C"), "pat": "stripes"},
@@ -111,9 +114,9 @@ const CAT_COATS: Array = [
 	{"name": "Карамелька", "base": Color("#D49A5E"), "p1": Color("#9A6234"), "p2": Color("#F6E2C4"), "iris": Color("#5CC870"), "pat": "tuxedo"},
 	{"name": "Глитч", "base": Color("#4E3F5C"), "p1": Color("#7FE6D2"), "p2": Color("#7FE6D2"), "iris": Color("#7FE6D2"), "pat": "stripes"},
 ]
-## Подписи частей у котика: аксессуар — одёжка, рюкзак — что за спиной.
-const CAT_ACC_NAMES: Array = ["Шарфик", "Бантик", "Без одёжки", "Очки-гогглы", "Грибная шляпка"]
-const CAT_PACK_NAMES: Array = ["Рюкзачок", "Сумка", "Плащ", "Ничего"]
+## Подписи частей у котика: аксессуар — одёжка, рюкзак — что за спиной. Переводит part_name.
+const CAT_ACC_NAMES: Array = ["Шарфик", "Бантик", "Без одёжки", "Очки-гогглы", "Грибная шляпка"]   # i18n: таблица
+const CAT_PACK_NAMES: Array = ["Рюкзачок", "Сумка", "Плащ", "Ничего"]   # i18n: таблица
 const CAT_PINK: Color = Color("#FFAEC9")
 const CAT_EYE: Color = Color("#141018")
 const CAT_BOW: Color = Color("#E03A5A")
@@ -162,16 +165,16 @@ static func cat_coat(look: int) -> Dictionary:
 	return CAT_COATS[resolve(look, Profile.Look.COLOR)]
 
 
-## Подпись варианта части i с учётом того, котик это или скафандр (меню).
+## Подпись варианта части i с учётом того, котик это или скафандр (меню) — на языке игрока.
 static func part_name(look: int, i: int, idx: int) -> String:
 	if is_cat(look):
 		match i:
 			Profile.Look.COLOR:
-				return String(CAT_COATS[idx]["name"]) if idx >= 0 and idx < CAT_COATS.size() else String(CAT_COATS[0]["name"])
+				return Tr.s(String(CAT_COATS[idx]["name"]) if idx >= 0 and idx < CAT_COATS.size() else String(CAT_COATS[0]["name"]))
 			Profile.Look.ACCESSORY:
-				return String(CAT_ACC_NAMES[idx]) if idx >= 0 and idx < CAT_ACC_NAMES.size() else String(CAT_ACC_NAMES[0])
+				return Tr.s(String(CAT_ACC_NAMES[idx]) if idx >= 0 and idx < CAT_ACC_NAMES.size() else String(CAT_ACC_NAMES[0]))
 			Profile.Look.PACK:
-				return String(CAT_PACK_NAMES[idx]) if idx >= 0 and idx < CAT_PACK_NAMES.size() else String(CAT_PACK_NAMES[0])
+				return Tr.s(String(CAT_PACK_NAMES[idx]) if idx >= 0 and idx < CAT_PACK_NAMES.size() else String(CAT_PACK_NAMES[0]))
 	return variant_name(i, idx)
 
 
@@ -249,7 +252,7 @@ static func tag_color(look: int) -> Color:
 
 static func variant_name(i: int, idx: int) -> String:
 	var names: Array = VARIANT_NAMES[i]
-	return String(names[idx]) if idx >= 0 and idx < names.size() else String(names[0])
+	return Tr.s(String(names[idx]) if idx >= 0 and idx < names.size() else String(names[0]))
 
 
 ## Случайный вид из вариантов VARIANTS. rng — свой генератор вызывающего.

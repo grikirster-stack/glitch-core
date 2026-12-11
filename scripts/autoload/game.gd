@@ -347,9 +347,12 @@ func daylight() -> float:
 var last_note_icon: int = 0
 
 
+## Строку, отданную целиком, уведомление переводит само (docs/adr/0013-localization.md):
+## Game.notify("Кот заряжен. Ждёт ночь.") в английской игре выйдет по-английски. Строку с
+## подстановкой переводит tr() там, где её собирают, — сюда она приходит уже готовой.
 func notify(text: String, color: Color = Color(0.85, 0.9, 1.0), icon: int = 0) -> void:
 	last_note_icon = icon
-	notification.emit(text, color)
+	notification.emit(tr(text), color)
 
 
 func complete_task() -> void:
