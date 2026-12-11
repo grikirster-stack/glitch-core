@@ -241,6 +241,7 @@ class Runner extends Node:
 		_check_test_env()      # уборка тестовых файлов не трогает соседний прогон
 		_check_menu()
 		_check_language()      # «Язык» в настройках и меню по-английски (ADR-013)
+		_check_net_rules()     # три правила перед первым входом в сеть (ADR-014)
 		_check_update()        # проверка обновления (#300), без сети
 		_check_compact()       # телефон: экран «Твой герой», меню под экран
 		_check_saves()         # «Загрузить» (#132)
@@ -705,6 +706,47 @@ class Runner extends Node:
 		_ok("дальше проверки снова идут по-русски", Tr.language() == Tr.SOURCE and tr("Назад") == "Назад")
 		DirAccess.remove_absolute(path)
 
+	# --- Напоминание перед первым входом в сеть (docs/adr/0014-kids-safety.md, слой 3).
+	# Это не замок: «Понятно» нажимает сам игрок, настройки чата меняются без вопросов.
+	func _check_net_rules() -> void:
+		var path: String = TestEnv.file(TMP_PROFILE)
+		DirAccess.remove_absolute(path)
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", path)
+		add_child(menu)
+		menu.show_together()
+		var rules: Control = menu.screens["net_rules"]
+		# Надписей пять: заголовок, три правила и строка про «мяу».
+		_ok("первый вход в сеть: сначала три правила, страница помещается в 720",
+				menu.current_screen == "net_rules" and rules.visible and not Profile.read_flag("net", "rules_seen", path)
+				and rules.find_children("*", "Label", true, false).size() == 5 and rules.get_combined_minimum_size().y <= 700.0,
+				"%s, %.0f px" % [menu.current_screen, rules.get_combined_minimum_size().y])
+		menu.go_back()
+		menu.show_together()
+		_ok("«Назад» правил не засчитывает: в следующий раз они снова тут", menu.current_screen == "net_rules")
+		_press(rules, "Понятно")
+		_ok("«Понятно» — экран сети, в профиле записано", menu.current_screen == "together"
+				and Profile.read_flag("net", "rules_seen", path))
+		menu.show_screen("main")
+		menu.show_together()
+		_ok("второй раз правила не показываются", menu.current_screen == "together")
+		# Замка нет (ADR-014, § 3.5): чат на устройстве включается так же просто, как выключается.
+		Profile.write_chat(ChatRules.Mode.OFF, path)
+		menu.show_screen("settings")
+		menu.chat_button.pressed.emit()
+		_ok("свой текст в «Настройках» включается одним нажатием, без вопросов",
+				Profile.read_chat(path) == ChatRules.Mode.TEXT and menu.current_screen == "settings",
+				menu.chat_button.text)
+		menu.queue_free()
+		DirAccess.remove_absolute(path)
+
+	## Нажать кнопку с такой надписью под узлом.
+	func _press(node: Node, text: String) -> void:
+		for b in node.find_children("*", "Button", true, false):
+			if (b as Button).text == text:
+				(b as Button).pressed.emit()
+				return
+
 	## Русские надписи под узлом node — так, как их покажет движок (свою надпись, подсказку
 	## и текст-заглушку поля он переводит сам). Путь к папке игры — не надпись.
 	func _russian_left(node: Node, out: PackedStringArray) -> void:
@@ -882,8 +924,9 @@ class Runner extends Node:
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:
 		var net: Node = get_tree().root.get_node("Net")
-		_ok("экраны построены: свободная, мастерская, ателье, вместе, наши миры, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
-				menu.screens.size() == 14 and menu.screens.has("campaign") and menu.screens.has("free") and menu.screens.has("worlds")
+		_ok("экраны построены: свободная, мастерская, ателье, вместе, правила сети, наши миры, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
+				menu.screens.size() == 15 and menu.screens.has("campaign") and menu.screens.has("free") and menu.screens.has("worlds")
+				and menu.screens.has("net_rules")
 				and menu.screens.has("workshop") and menu.screens.has("atelier")
 				and menu.screens.has("together") and menu.screens.has("settings") and menu.current_screen == "main"
 				and not menu.screens["host"].visible and menu.screens["main"].visible)
@@ -2114,6 +2157,7 @@ func _start_single() -> void:
 	var p: Profile = Profile.load_or_create(TestEnv.file(TMP_PROFILE))
 	p.look = Profile.Look.pack(PackedInt32Array([5, 0, 0, 0]))
 	p.save_to(TestEnv.file(TMP_PROFILE))
+	Profile.write_flag("net", "rules_seen", TestEnv.file(TMP_PROFILE))   # три правила перед сетью уже видели
 	root.get_node("Net").session = {}
 	_menu = load(MENU_SCENE).instantiate()
 	_menu.set("profile_path", TestEnv.file(TMP_PROFILE))
