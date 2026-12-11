@@ -192,6 +192,11 @@ static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Ar
 			left = " — работникам на %s" % FishPail.shifts(shifts) if shifts > 0 else " — на смену работникам мало"
 		out.append(["В копилках %s%s" % [FishPail.fishes(fish), left], "plain"])
 	out.append(["Прошлая смена: %s" % led_line(led, "was"), "dim"])
+	# Рекорд смены (ADR-016, В2): лучший итог хозяйства за одну смену — есть что побить.
+	# Знает его тот, кто считает мир; клиенту книга приходит без рекорда — строки нет.
+	var top: int = Farm.best(WormPets.uid_of(hero)) if Net.is_authority() else 0
+	if top > 0:
+		out.append([Tr.s("Рекорд смены: +%s") % FishPail.fishes(top), "gold"])
 	return out
 
 

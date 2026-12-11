@@ -190,6 +190,7 @@ func reset_run() -> void:
 	stats_crafted = 0
 	stats_kills = 0
 	stats_deaths = 0
+	shift_reset()
 	# scenario_mode НЕ сбрасывается: это режим запуска (--scenario), а не забега.
 	# Раннер сценариев зовёт reset_run() перед каждым сценарием — флаг должен
 	# пережить сброс, иначе директор угрозы просыпался посреди сценария.
@@ -299,15 +300,97 @@ func advance_clock(dt: float) -> void:
 		for h in (players if not players.is_empty() else [local_player]):
 			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
 				give_fish(h, FISH_DAWN)
+		_farm_records()
 	# Хроника мира закрывает прошлую смену раньше всех: автосохранение рассвета пишет её уже
 	# закрытой.
 	Chronicle.on_day(day_number)
 	day_started.emit(day_number)
 	notify(dawn_line(day_number), DAWN_COLOR)
+	shift_summary()
 	update_objective()
 
 
 const DAWN_COLOR: Color = Color(0.9, 0.9, 0.7)
+
+
+# ------------------------------------------------------------ ИТОГ СМЕНЫ (ADR-016, В2)
+## У четырёх минут смены появился конец: на рассвете — строка «За смену: …» с тем, что герой
+## успел, а побитый рекорд хозяйства — отдельной строкой. Счёт свой у каждой машины: рыбки —
+## свои (fish_local), выкопанное, сделанное и тени — у того, кто считает мир.
+
+## Рыбок своему профилю за эту смену и счётчики забега на её начало.
+var shift_fish: int = 0
+var _shift0: Dictionary = {}
+## Сценарии строку итога не видят, пока сами не попросят (в них рассветы идут пачками).
+var shift_in_scenario: bool = false
+const SHIFT_COLOR: Color = Color(0.82, 0.95, 1.0)
+const RECORD_COLOR: Color = Color(1.0, 0.85, 0.4)
+
+
+func _shift_marks() -> Dictionary:
+	return {"mined": stats_mined, "ore": stats_ore, "crafted": stats_crafted, "kills": stats_kills}
+
+
+## Начать счёт смены заново (новая игра, загрузка, рассвет).
+func shift_reset() -> void:
+	shift_fish = 0
+	_shift0 = _shift_marks()
+
+
+## Слова строки итога по счётчикам, в порядке показа.
+const SHIFT_WORDS: Array = [
+	["fish", "рыбок +%d"], ["mined", "выкопано %d"], ["ore", "руды %d"],   # i18n: таблица
+	["crafted", "сделано %d"], ["kills", "теней %d"],   # i18n: таблица
+]
+
+
+## Что сделано за смену: счётчик → число, только то, что не ноль.
+func shift_counts() -> Dictionary:
+	if _shift0.is_empty():
+		_shift0 = _shift_marks()
+	var now: Dictionary = _shift_marks()
+	var out: Dictionary = {}
+	if shift_fish > 0:
+		out["fish"] = shift_fish
+	for key in now:
+		var n: int = int(now[key]) - int(_shift0.get(key, 0))
+		if n > 0:
+			out[key] = n
+	return out
+
+
+## Рассвет: сказать, что успел за смену, и начать счёт заново. Одни рыбки рассвета — не итог:
+## строка молчит, пока герой ничего не сделал.
+func shift_summary() -> String:
+	var got: Dictionary = shift_counts()
+	var only_dawn: bool = got.size() == 1 and int(got.get("fish", 0)) > 0 and int(got["fish"]) <= FISH_DAWN
+	shift_reset()
+	if got.is_empty() or only_dawn or creative or (scenario_mode and not shift_in_scenario):
+		return ""
+	var words: PackedStringArray = PackedStringArray()
+	for pair in SHIFT_WORDS:
+		if got.has(pair[0]):
+			words.append(Tr.s(String(pair[1])) % int(got[pair[0]]))
+	var line: String = Tr.s("За смену: %s.") % " · ".join(words)
+	notify(line, SHIFT_COLOR)
+	return line
+
+
+## Рассвет у того, кто считает мир: вчерашняя смена каждого хозяйства закрыта — побитый рекорд
+## называем его хозяину (герою клиента — личной строкой).
+func _farm_records() -> void:
+	for h in (players if not players.is_empty() else [local_player]):
+		if h == null or not is_instance_valid(h):
+			continue
+		var r: Dictionary = Farm.close_day(WormPets.uid_of(h), day_number)
+		if r.is_empty() or not bool(r["record"]) or int(r["net"]) <= 0:
+			continue
+		if scenario_mode and not shift_in_scenario:
+			continue
+		var line: String = Tr.s("Рекорд хозяйства: +%s за смену!") % FishPail.fishes(int(r["net"]))
+		if int(r["prev"]) > 0:
+			line += " " + Tr.s("Прошлый — +%d.") % int(r["prev"])
+		h.call("tell", line, RECORD_COLOR)
 
 
 ## Строка рассвета. Про тени — только там, где они есть: в мастерской и в мире без теней
@@ -1801,6 +1884,7 @@ func fish_local(n: int) -> void:
 		return
 	if creative:
 		return   # мастерская профиль не трогает: рыбок там не зарабатывают
+	shift_fish += n
 	var total: int = Profile.add_fish(n)
 	notify("+%d %s — всего %d (лавка героя в меню)" % [n, Lore._plural(n, PackedStringArray(["рыбка", "рыбки", "рыбок"])),
 			total], Color(1.0, 0.82, 0.5))
@@ -2614,6 +2698,7 @@ func load_state(d: Dictionary) -> void:
 	# Старый этап > 6 сжимается в удержание.
 	if objective_stage > OBJECTIVE_STAGES:
 		objective_stage = OBJECTIVE_STAGES
+	shift_reset()   # итог смены считает с загрузки: счётчики забега пришли из файла
 	_rebuild_cores()
 	# Требование от N (#139): клиент берёт хостово из снимка входа, хост и одиночная
 	# считают сами (не ниже загруженного вклада).
@@ -2765,6 +2850,7 @@ func net_apply_global(d: Dictionary) -> void:
 	if new_day:
 		day_started.emit(day)
 		notify(dawn_line(day), DAWN_COLOR)
+		shift_summary()
 	# d["research"] — заглушка старого пакета (счётчик данных снят, #169): не читаем.
 	tasks_total = int(d["tasks_total"])
 	if int(d["tasks_done"]) != tasks_done:
