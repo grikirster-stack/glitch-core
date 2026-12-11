@@ -9,7 +9,8 @@ extends SceneTree
 ## обычная пауза со строкой «Пока тебя нет, мир не замрёт…»; --farm — у лагеря хозяйство: копилка
 ## с рыбками, сундук, корзина и пенёк с работниками у сада (карточка говорит, что принесли
 ## котики; docs/img/shots/come_back_farm.png); --farms=N — N таких хозяйств в ряд (замер счёта:
-## время печатается строкой «away_shot: счёт … мс»).
+## время печатается строкой «away_shot: счёт … мс»); --worm — у каждого хозяйства ещё нора с
+## червём, кормушка с восемью яблоками и ящик запроса (docs/img/shots/come_back_worm.png).
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -52,6 +53,7 @@ func _run() -> void:
 	var out: String = OUT
 	var pause_only: bool = false
 	var farms: int = 0
+	var worm: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -61,6 +63,9 @@ func _run() -> void:
 			farms = 1
 		elif a.begins_with("--farms="):
 			farms = maxi(0, int(a.substr(8)))
+		elif a == "--worm":
+			worm = true
+			farms = maxi(farms, 1)
 	var player: Node2D = current_scene.get("player")
 	player.get("view_zoom").call("skip_intro")
 	player.set("look", Profile.DEFAULT_LOOK)
@@ -100,7 +105,7 @@ func _run() -> void:
 			world.call("set_tile", idx % w, int(idx / w), IDs.T.STONE)
 			dug += 1
 	for k in farms:
-		_farm(world, game, player, camp.x + 14 + k * FARM_STEP)
+		_farm(world, game, player, camp.x + 14 + k * FARM_STEP, worm)
 	await _frames(6)
 	if pause_only:
 		ui.get("pause").call("open")
@@ -128,13 +133,18 @@ const FARM_STEP: int = 20
 
 ## Хозяйство у клетки x0 поверхности: копилка с рыбками, сундук, корзина и пенёк с работниками;
 ## справа от них три взрослые яблони без плодов — корзине и лесорубу на двоих.
-func _farm(world: Node, game: Node, player: Node2D, x0: int) -> void:
+func _farm(world: Node, game: Node, player: Node2D, x0: int, worm: bool = false) -> void:
 	var surface: PackedInt32Array = world.get("surface")
 	var base: GDScript = load("res://scripts/machines/machine_base.gd")
 	var kinds: Array = ["Pail", "Chest", "Basket", "Lumber"]
+	# С червём: слева от копилки — ящик запроса, нора и кормушка с восемью яблоками.
+	var first: int = 0
+	if worm:
+		kinds = ["RequestBox", "WormBurrow", "WormFeeder"] + kinds
+		first = -3
 	var ground: int = surface[x0]
 	for k in kinds.size():
-		var c: Vector2i = Vector2i(x0 + k, ground - 1)
+		var c: Vector2i = Vector2i(x0 + first + k, ground - 1)
 		# Ровная полка под постройки: пол на высоте первой клетки, над ним — воздух.
 		for y in range(ground - 4, ground):
 			world.call("set_tile", c.x, y, IDs.T.AIR)
@@ -148,6 +158,10 @@ func _farm(world: Node, game: Node, player: Node2D, x0: int) -> void:
 			m.set("fish", 30)
 		elif m.has_method("hire"):
 			m.call("hire", player, 3 + k)
+		elif m.has_method("adopt"):
+			m.call("adopt", player, k)
+		elif String(kinds[k]) == "WormFeeder":
+			m.call("receive_item", IDs.I.APPLE, 8)
 	for dx in [6, 9, 12]:
 		var x: int = x0 + int(dx)
 		world.call("add_planted", "apple", x, surface[x], -1.0)

@@ -16,6 +16,12 @@ const PICK_EVERY: float = 0.5
 
 ## Лакомства по порядку: что положили первым, то червь первым и съест.
 var stock: PackedInt32Array = PackedInt32Array()
+## Кто кормил кормушку сам, без лап хозяина (ADR-016, § 5.2, В9б): клетка сундука, из которого
+## заводной котик или раздатчик брали лакомства, и смена, когда это было в последний раз
+## (−1 — никто). Пока игрок не в игре, лента и лучи не идут: кормушку считают по запасу — она и
+## этот сундук (Away, AwayFarm). Работник с тележкой сюда не пишется: он на бумаге возит сам.
+var supplier: Vector2i = Vector2i.ZERO
+var supplied_day: int = -1
 var _pick_t: float = 0.0
 ## Клиент: сколько лакомств (у хоста — stock.size()).
 var _net_food: int = 0
@@ -43,6 +49,53 @@ func receive_item(item_id: int, count: int) -> int:
 	if take > 0:
 		queue_redraw()
 	return count - take
+
+
+## Лакомства принесли сами — заводной котик или раздатчик — из сундука в клетке chest_cell.
+func fed_from(chest_cell: Vector2i) -> void:
+	supplier = chest_cell
+	supplied_day = Game.day_number
+
+
+## Сундук, из которого кормушку кормят без хозяина: клали в эту смену или в прошлую, и сундук
+## на месте. null — кормушку наполняет только хозяин (или работник с тележкой).
+func supply_chest() -> Chest:
+	if supplied_day < 0 or supplied_day < Game.day_number - 1:
+		return null
+	var m = World.machines.get(supplier)
+	return m as Chest if m is Chest and is_instance_valid(m) and not m.is_queued_for_deletion() else null
+
+
+## Сколько лакомств в запасе: в кормушке и в сундуке поставщика. На столько рейсов червю
+## хватит без хозяина.
+func stock_ahead() -> int:
+	var n: int = stock.size()
+	var chest: Chest = supply_chest()
+	if chest != null:
+		for s in chest.slots:
+			if not s.is_empty() and WormPets.is_feed(int(s.id)):
+				n += int(s.count)
+	return n
+
+
+## Счёт на бумаге (AwayFarm): кормушка пуста — поставщик приносит из своего сундука столько,
+## сколько унёс бы котик за ходку (CLOCKWORK_CARRY). Запас не из воздуха: что легло в кормушку,
+## то ушло из сундука. Возвращает, сколько принесено.
+func paper_refill() -> int:
+	var chest: Chest = supply_chest()
+	if chest == null:
+		return 0
+	var moved: int = 0
+	for s in chest.slots:
+		while not s.is_empty() and WormPets.is_feed(int(s.id)) and moved < Balance.CLOCKWORK_CARRY \
+				and stock.size() < Balance.PET_FEEDER_CAP:
+			stock.append(int(s.id))
+			s.take(1)
+			moved += 1
+	if moved > 0:
+		chest.queue_redraw()
+		queue_redraw()
+	return moved
 
 
 ## Червь съел одно лакомство: что именно (NONE — кормушка пуста).
@@ -77,6 +130,9 @@ func _pick_ground() -> void:
 			var left: int = receive_item(int(id), int(e.count))
 			if left == int(e.count):
 				return
+			# Лакомство бросил раздатчик: он помечает, из какого сундука взял (Dispenser._pop).
+			if e.has_meta(Dispenser.FROM_CHEST):
+				fed_from(e.get_meta(Dispenser.FROM_CHEST))
 			_sound("pickup", -12.0, 1.3)
 			if left <= 0:
 				e.queue_free()
@@ -147,6 +203,8 @@ func _draw() -> void:
 func save_state() -> Dictionary:
 	var d: Dictionary = super()
 	d["stock"] = Array(stock)
+	if supplied_day >= 0:
+		d["src"] = [supplier.x, supplier.y, supplied_day]
 	return d
 
 
@@ -158,6 +216,12 @@ func load_state(d: Dictionary) -> void:
 		for v in src:
 			if stock.size() < Balance.PET_FEEDER_CAP and WormPets.is_feed(int(v)):
 				stock.append(int(v))
+	supplier = Vector2i.ZERO
+	supplied_day = -1
+	var from = d.get("src")
+	if from is Array and (from as Array).size() >= 3:
+		supplier = Vector2i(int(from[0]), int(from[1]))
+		supplied_day = int(from[2])
 	_net_food = stock.size()
 	queue_redraw()
 

@@ -972,6 +972,9 @@ func _put() -> int:
 		InvOps.chest_changed(m as Chest)
 	elif m.input_accepts(hold_id):
 		left = int(m.receive_item(hold_id, hold_n))
+		# Кормушка червя помнит, из какого сундука её кормят без хозяина (счёт запаса, В9б).
+		if m is WormFeeder and left < hold_n:
+			(m as WormFeeder).fed_from(hold_from)
 	hold_n = clampi(left, 0, hold_n)
 	if hold_n <= 0:
 		hold_id = IDs.I.NONE

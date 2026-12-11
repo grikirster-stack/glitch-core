@@ -584,6 +584,22 @@ msgid "Эмаль"
 msgstr "Enamel"
 
 #: scripts/core/away.gd
+msgid "%s подрос — теперь носит больше!"
+msgstr "%s has grown — and now carries more!"
+
+#: scripts/core/away.gd
+msgid "%s проголодался и уснул — положи лакомства в кормушку."
+msgstr "%s got hungry and fell asleep — put treats in the feeder."
+
+#: scripts/core/away.gd
+msgid "%s сходил в рейсы: %d."
+msgstr "%s made trips: %d."
+
+#: scripts/core/away.gd
+msgid "%s сходит в рейсы (лакомств: %d)"
+msgstr "%s will go on trips (treats: %d)"
+
+#: scripts/core/away.gd
 msgid "В копилке кончились рыбки — положи ещё, и котики продолжат."
 msgstr "The fish bank ran out of fish — add more and the cats will carry on."
 
@@ -628,6 +644,10 @@ msgid "Копилки полны — забери рыбки."
 msgstr "The fish banks are full — collect the fish."
 
 #: scripts/core/away.gd
+msgid "Кормушка пуста: положи лакомства — и %s будет ходить в рейсы без тебя."
+msgstr "The feeder is empty: put treats in and %s will go on trips while you are away."
+
+#: scripts/core/away.gd
 msgid "Котики (%d) отработали смен: %d из %d."
 msgstr "The cats (%d) worked %d of %d shifts."
 
@@ -664,6 +684,14 @@ msgid "Сундуки полны — поставь ещё сундук."
 msgstr "The chests are full — place another chest."
 
 #: scripts/core/away.gd
+msgid "Черви сходили в рейсы: %d."
+msgstr "The worms made trips: %d."
+
+#: scripts/core/away.gd
+msgid "Ящик запроса полон — разгрузи его."
+msgstr "The request box is full — unload it."
+
+#: scripts/core/away.gd
 msgid "вернётся руда в шахтах"
 msgstr "ore will return to the mines"
 
@@ -694,6 +722,10 @@ msgstr "lakes will have more fish"
 #: scripts/core/away.gd
 msgid "созреют плоды"
 msgstr "fruit will ripen"
+
+#: scripts/core/away.gd
+msgid "черви сходят в рейсы (лакомств: %d)"
+msgstr "the worms will go on trips (treats: %d)"
 
 #: scripts/core/chat_rules.gd
 msgid "Выспрашивает про меня"
