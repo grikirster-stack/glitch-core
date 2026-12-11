@@ -13,7 +13,8 @@ extends SceneTree
 ##     --chat=text --nick=Мурка --view=world --out=res://docs/img/shots/chat_world.png
 ##
 ## --view=world — мир с облачками; --view=panel — открыто окно чата; --muted — в окне есть
-## строка «Не слушаешь» (Борис).
+## строка «Не слушаешь» (Борис); --report — в окне нажата «жалоба» у сообщения Бориса: на
+## месте фраз стоят причины.
 ## Телефон: добавить --touch, размер окна --size=ШxВ (соотношение сторон телефона) и
 ## --ui-scale=2 (--size меньше экрана стенда: холст всё равно считает растяжка проекта).
 
@@ -26,6 +27,7 @@ var view: String = "world"
 var window_size: Vector2i = Vector2i.ZERO
 var ui_scale: float = 0.0
 var with_muted: bool = false
+var with_report: bool = false
 
 
 func _initialize() -> void:
@@ -42,6 +44,8 @@ func _initialize() -> void:
 			ui_scale = float(a.substr(11))
 		elif a == "--muted":
 			with_muted = true
+		elif a == "--report":
+			with_report = true
 		elif a.begins_with("--size="):
 			var parts: PackedStringArray = a.substr(7).split("x")
 			if parts.size() == 2:
@@ -93,7 +97,7 @@ func _run() -> void:
 	for i in MATES.size():
 		var id: int = 100 + i
 		var info: Dictionary = {"peer": id, "slot": i + 1, "uid": 500 + i, "nick": MATES[i][0],
-				"look": MATES[i][1], "skills": 0}
+				"look": MATES[i][1], "skills": 0, "tag": "%012x" % (0xabc000 + i)}
 		peers[id] = info
 		np.call("_on_peer_joined", id, info)
 		var mate: Node2D = (np.get("heroes") as Dictionary)[id]
@@ -114,6 +118,11 @@ func _run() -> void:
 		var panel: Control = ui.get("chat")
 		(panel.get("text_edit") as LineEdit).text = "привет! идём копать?"
 		await _frames(6)
+		if with_report:
+			for row in panel.get("recent_rows"):
+				if String((row["label"] as Label).text).begins_with(String(MATES[1][0])):
+					(row["report"] as Button).pressed.emit()
+			await _frames(6)
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img: Image = root.get_viewport().get_texture().get_image()

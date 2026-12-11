@@ -548,12 +548,36 @@ msgid "Эмаль"
 msgstr "Enamel"
 
 #: scripts/core/chat_rules.gd
+msgid "Выспрашивает про меня"
+msgstr "Asks things about me"
+
+#: scripts/core/chat_rules.gd
+msgid "Грубит"
+msgstr "Is being rude"
+
+#: scripts/core/chat_rules.gd
+msgid "Другое"
+msgstr "Something else"
+
+#: scripts/core/chat_rules.gd
+msgid "Жалоб слишком много. Подожди немного"
+msgstr "That's a lot of reports. Wait a little"
+
+#: scripts/core/chat_rules.gd
+msgid "Пугает"
+msgstr "Scares me"
+
+#: scripts/core/chat_rules.gd
 msgid "Сейчас твои слова слышны мурчанием. Готовые фразы — как обычно"
 msgstr "Right now your words come out as purring. Ready-made phrases work as usual"
 
 #: scripts/core/chat_rules.gd
 msgid "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"
 msgstr "Too many words that aren't allowed. For five minutes your words will come out as purring"
+
+#: scripts/core/chat_rules.gd
+msgid "Спасибо, что сказал. Мы посмотрим"
+msgstr "Thanks for telling us. We'll look into it"
 
 #: scripts/core/chat_rules.gd
 msgid "только готовые фразы"
@@ -709,6 +733,14 @@ msgstr "You can't talk like that in the game. For ten minutes your words will co
 msgid "Так говорить в игре нельзя. До завтра твои слова будут мурчанием"
 msgstr "You can't talk like that in the game. Until tomorrow your words will come out as purring"
 
+#: scripts/net/chat_watch.gd
+msgid "Эти слова прозвучали мурчанием: не рассказывай о себе в чате"
+msgstr "Those words came out as purring: don't tell about yourself in the chat"
+
+#: scripts/net/chat_watch.gd
+msgid "Эти слова прозвучали мурчанием: так говорить в игре не надо"
+msgstr "Those words came out as purring: that's not how we talk in this game"
+
 #: scripts/net/net_coop.gd
 msgid "Все котики выбились из сил."
 msgstr "All the kitties are worn out."
@@ -818,8 +850,24 @@ msgid "Цвет: %s"
 msgstr "Color: %s"
 
 #: scripts/ui/chat_panel.gd
+msgid "Больше не слушаем: %s"
+msgstr "Muted: %s"
+
+#: scripts/ui/chat_panel.gd
+msgid "Жалоба на игрока %s. Что случилось?"
+msgstr "Reporting %s. What happened?"
+
+#: scripts/ui/chat_panel.gd
 msgid "Напиши друзьям…"
 msgstr "Write to your friends…"
+
+#: scripts/ui/chat_panel.gd
+msgid "Не жаловаться"
+msgstr "Don't report"
+
+#: scripts/ui/chat_panel.gd
+msgid "жалоба"
+msgstr "report"
 
 #: scripts/ui/glitch_fx.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
@@ -952,6 +1000,10 @@ msgid "«Загрузить» вернёт мир к выбранной запи
 msgstr "“Load” takes the world back to the chosen entry. The current one stays as the “Before return” entry."
 
 #: scripts/ui/main_menu.gd
+msgid "А грубые слова чат сам превращает в «мяу» и «мур»."
+msgstr "And rude words? The chat turns them into “meow” and “purr” all by itself."
+
+#: scripts/ui/main_menu.gd
 msgid "Автосохранения"
 msgstr "Autosaves"
 
@@ -986,6 +1038,10 @@ msgstr "A big world with no chapters. Dig, build light, survive the nights and s
 #: scripts/ui/main_menu.gd
 msgid "В локальной сети: «По IP» → "
 msgstr "On the local network: “By IP” → "
+
+#: scripts/ui/main_menu.gd
+msgid "В сети играют и те, кого ты не знаешь. Не называй своё имя, школу, адрес и телефон."
+msgstr "People you don't know play online too. Don't tell anyone your name, school, address or phone number."
 
 #: scripts/ui/main_menu.gd
 msgid "Ваши адреса в локальной сети: "
@@ -1344,6 +1400,10 @@ msgid "Ник: "
 msgstr "Nickname: "
 
 #: scripts/ui/main_menu.gd
+msgid "Никуда не уходи из игры с незнакомым и ничего не скрывай от взрослых."
+msgstr "Never leave the game with someone you don't know, and don't keep secrets from grown-ups."
+
+#: scripts/ui/main_menu.gd
 msgid "Нитки: свободно %d из %d"
 msgstr "Thread: %d of %d free"
 
@@ -1358,6 +1418,10 @@ msgstr "World number"
 #: scripts/ui/main_menu.gd
 msgid "Нужно %d рыбок (есть %d)"
 msgstr "You need %d fish (you have %d)"
+
+#: scripts/ui/main_menu.gd
+msgid "Обидели — нажми «не слушать» в окне чата и расскажи взрослому."
+msgstr "If someone is mean to you, tap “mute” in the chat window and tell a grown-up."
 
 #: scripts/ui/main_menu.gd
 msgid "Обновить"
@@ -1436,6 +1500,10 @@ msgid "Положи файл .%s в папку «%s» и нажми ещё ра�
 msgstr "Put a .%s file into the “%s” folder and tap again."
 
 #: scripts/ui/main_menu.gd
+msgid "Понятно"
+msgstr "Got it"
+
+#: scripts/ui/main_menu.gd
 msgid "Порт"
 msgstr "Port"
 
@@ -1450,6 +1518,10 @@ msgstr "Port: a number is needed"
 #: scripts/ui/main_menu.gd
 msgid "Порт: от 1024 до 65535"
 msgstr "Port: from 1024 to 65535"
+
+#: scripts/ui/main_menu.gd
+msgid "Прежде чем играть по сети"
+msgstr "Before You Play Online"
 
 #: scripts/ui/main_menu.gd
 msgid "Принять файл"

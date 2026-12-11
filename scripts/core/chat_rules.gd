@@ -58,6 +58,20 @@ const NOTE_PERSONAL: String = "Не пиши в чате телефон, адр�
 const NOTE_PURR_START: String = "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"   # i18n: таблица
 const NOTE_PURRED: String = "Сейчас твои слова слышны мурчанием. Готовые фразы — как обычно"   # i18n: таблица
 
+## Жалоба на игрока (docs/adr/0014-kids-safety.md, слой 5). Номер причины идёт по сети в кадре
+## CHAT.REPORT — только дописывать в конец.
+enum Report { RUDE, PERSONAL, SCARE, OTHER }
+const REPORT_KEYS: PackedStringArray = ["rude", "personal", "scare", "other"]
+const REPORT_LABELS: PackedStringArray = ["Грубит", "Выспрашивает про меня", "Пугает", "Другое"]   # i18n: таблица
+## Жалоб от одного игрока: в запасе REPORT_BURST, одна возвращается раз в REPORT_REFILL_SEC
+## секунд. На того же игрока второй раз — не раньше чем через REPORT_SAME_SEC: первая жалоба
+## уже записана.
+const REPORT_BURST: int = 3
+const REPORT_REFILL_SEC: float = 120.0
+const REPORT_SAME_SEC: float = 300.0
+const NOTE_REPORTED: String = "Спасибо, что сказал. Мы посмотрим"   # i18n: таблица
+const NOTE_REPORT_FAST: String = "Жалоб слишком много. Подожди немного"   # i18n: таблица
+
 
 ## Режим по слову флага или настройки; −1 — не режим.
 static func parse_mode(s: String) -> int:
@@ -95,7 +109,35 @@ static func effective(server_mode: int, own_setting: int) -> int:
 ## Память хоста об одном игроке.
 static func new_sender() -> Dictionary:
 	return {"tokens": float(BURST), "t": -1.0, "last": "", "last_t": -1.0e9,
-			"strikes": [], "purr_until": 0.0, "digits": []}
+			"strikes": [], "purr_until": 0.0, "digits": [],
+			"reports": float(REPORT_BURST), "report_t": -1.0, "reported": {}}
+
+
+## Причина жалобы словом для журнала и файла ("" — такой причины нет).
+static func report_key(reason: int) -> String:
+	return REPORT_KEYS[reason] if reason >= 0 and reason < REPORT_KEYS.size() else ""
+
+
+## Решение хоста по жалобе игрока. st — память о том, кто жалуется, now — часы, с; on — на
+## кого (ключ игрока). Итог: {ok — жалоба принята, fresh — её надо записать (false — на этого
+## игрока он только что жаловался: записана первая), note — что сказать тому, кто жалуется}.
+static func report(st: Dictionary, now: float, on: String) -> Dictionary:
+	var seen: Dictionary = st["reported"]
+	for key in seen.keys():
+		if now - float(seen[key]) >= REPORT_SAME_SEC:
+			seen.erase(key)
+	if seen.has(on):
+		return {"ok": true, "fresh": false, "note": NOTE_REPORTED}
+	var have: float = float(st["reports"])
+	if float(st["report_t"]) >= 0.0:
+		have = minf(float(REPORT_BURST), have + maxf(0.0, now - float(st["report_t"])) / REPORT_REFILL_SEC)
+	st["report_t"] = now
+	if have < 1.0:
+		st["reports"] = have
+		return {"ok": false, "fresh": false, "note": NOTE_REPORT_FAST}
+	st["reports"] = have - 1.0
+	seen[on] = now
+	return {"ok": true, "fresh": true, "note": NOTE_REPORTED}
 
 
 ## Замурлыкать игрока до времени until (часы хоста, с): так решил модератор (ChatWatch).
@@ -174,6 +216,12 @@ static func _take(st: Dictionary, now: float) -> bool:
 		return false
 	st["tokens"] = have - 1.0
 	return true
+
+
+## Реплику игрока замурлыкал цензор (NetChat): она идёт в тот же счёт, что и сообщения со
+## словами из списков. true — их набралось STRIKES за STRIKE_WINDOW, игрок замурлыкан.
+static func strike(st: Dictionary, now: float) -> bool:
+	return _strike(st, now)
 
 
 ## Сообщение с запрещённым: true — их набралось STRIKES за STRIKE_WINDOW, игрок замурлыкан.

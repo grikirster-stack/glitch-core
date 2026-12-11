@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
-"""Обновление официальных Linux-сборок для независимых миров в systemd --user."""
+"""Обновление официальных Linux-сборок для независимых миров в systemd --user.
+
+Какую версию ставить, решает канал (строка channel в настройках, docs/adr/0015-release-channels.md):
+
+    channel = "latest"   последний релиз GitHub — так без строки;
+    channel = "stable"   версия из файла канала channels/stable.json в репозитории: та, что
+                         лежит в магазинах. Игрок из магазина войдёт в мир, только если у мира
+                         та же сборка, — поэтому мир ждёт магазин, а не бежит за каждым релизом.
+
+Назад версию скрипт не откатывает: в канале версия старее установленной — мир остаётся как есть.
+"""
 
 import argparse
 import hashlib
@@ -20,6 +30,10 @@ from pathlib import Path
 
 REPOSITORY = "grikirster-stack/glitch-core"
 BINARY = "glitch-core.x86_64"
+# Каналы версий: «latest» — последний релиз, остальные — файл channels/<имя>.json в репозитории.
+CHANNELS = ("latest", "stable")
+CHANNEL_FORMAT = "glitch-channel/1"
+CHANNEL_URL = "https://raw.githubusercontent.com/{repository}/main/channels/{channel}.json"
 # Папка данных игры в godot/app_userdata и её прежнее имя; отметка «переезд сделан».
 DATA_DIRS = ("Мур-Глитч", "ГЛИТЧ-КОРЕ")
 MOVED_MARK = "moved_here.cfg"
@@ -78,13 +92,15 @@ def version(tag):
     return tuple(map(int, match.groups()))
 
 
-def latest_release():
+def fetch_json(url):
     request = urllib.request.Request(
-        f"https://api.github.com/repos/{REPOSITORY}/releases/latest",
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "Glitch-Core-Server-Updater"},
-    )
+        url, headers={"Accept": "application/vnd.github+json", "User-Agent": "Glitch-Core-Server-Updater"})
     with urllib.request.urlopen(request, timeout=15) as response:
-        release = json.load(response)
+        return json.load(response)
+
+
+def release_of(release):
+    """Релиз GitHub в проверенном виде: тег и SHA-256 его Linux-сборки."""
     tag = release["tag_name"]
     version(tag)
     if release["draft"] or release["prerelease"]:
@@ -94,6 +110,41 @@ def latest_release():
         if asset["name"] == f"glitch-core-{tag}-linux-x86_64.zip" and re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             return Release(tag, digest.removeprefix("sha256:"))
     raise RuntimeError(f"У {tag} нет Linux-сборки с опубликованным SHA-256")
+
+
+def latest_release():
+    return release_of(fetch_json(f"https://api.github.com/repos/{REPOSITORY}/releases/latest"))
+
+
+def channel_build(data, channel):
+    """Версия из файла канала (channels/<канал>.json). Мусор в файле — ошибка: мир не обновляется."""
+    if not isinstance(data, dict) or data.get("format") != CHANNEL_FORMAT or data.get("channel") != channel:
+        raise RuntimeError(f"Файл канала «{channel}» не того вида: нужен {CHANNEL_FORMAT}")
+    tag = data.get("build")
+    if not isinstance(tag, str):
+        raise RuntimeError(f"В файле канала «{channel}» нет версии (build)")
+    version(tag)
+    return tag
+
+
+def channel_release(channel):
+    """Релиз, который сейчас положено ставить мирам этого канала."""
+    if channel == "latest":
+        return latest_release()
+    tag = channel_build(fetch_json(CHANNEL_URL.format(repository=REPOSITORY, channel=channel)), channel)
+    release = release_of(fetch_json(f"https://api.github.com/repos/{REPOSITORY}/releases/tags/{tag}"))
+    if release.tag != tag:
+        raise RuntimeError(f"Канал «{channel}» называет {tag}, а релиз вернулся {release.tag}")
+    return release
+
+
+def channel_of(path):
+    """Канал версий из настроек: строка channel, без неё — «latest»."""
+    with path.open("rb") as source:
+        channel = tomllib.load(source).get("channel", "latest")
+    if channel not in CHANNELS:
+        raise ValueError(f"Некорректный канал {channel!r}: нужен один из {', '.join(CHANNELS)}")
+    return channel
 
 
 def settings(path):
@@ -385,15 +436,21 @@ def deploy(root, games, build, transaction):
     print(f"Установлена {build.name}. Резервные копии: {backup}")
 
 
-def update(root, worlds):
+def update(root, worlds, channel="latest"):
     transaction = root / ".update-transaction.json"
     recover(root, worlds, transaction)
     current = (root / "current").resolve(strict=True)
     if current.parent != root / "releases" or not (current / BINARY).is_file():
         raise RuntimeError("current должен указывать на установленную сборку в releases")
-    release = latest_release()
+    release = channel_release(channel)
     if version(release.tag) <= version(current.name):
-        print(f"Установлена {current.name}, свежий релиз {release.tag}. Обновление не нужно")
+        if channel == "latest":
+            print(f"Установлена {current.name}, свежий релиз {release.tag}. Обновление не нужно")
+        elif version(release.tag) < version(current.name):
+            # Назад не откатываем: сохранение новой сборки старая может не прочитать.
+            print(f"Установлена {current.name}, в канале «{channel}» — {release.tag}: ждём, пока канал догонит")
+        else:
+            print(f"Установлена {current.name} — версия канала «{channel}». Обновление не нужно")
         return
     retry_file = root / ".update-retry.json"
     if retry_file.exists():
@@ -425,13 +482,14 @@ def main():
     parser.add_argument("config", type=Path, help="путь к конфигурации TOML")
     args = parser.parse_args()
     root, worlds = settings(args.config)
+    channel = channel_of(args.config)
     with (root / ".update-lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             print("Проверка обновлений уже идёт")
             return
-        update(root, worlds)
+        update(root, worlds, channel)
 
 
 if __name__ == "__main__":

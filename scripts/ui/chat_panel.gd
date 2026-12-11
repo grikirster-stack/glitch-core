@@ -6,8 +6,9 @@ extends Control
 ##     настройкой устройства; иначе — строка, почему его нет). Строка наверху не случайно:
 ##     на телефоне нижнюю половину экрана закрывает клавиатура;
 ##   * ниже — готовые фразы (ChatRules.PHRASES) кнопками: тап — сказать;
-##   * внизу — последние сообщения; у чужих — «не слушать» (NetChat.toggle_mute), и строка
-##     «Не слушаешь: …» — тап по нику возвращает его.
+##   * внизу — последние сообщения; у чужих — «не слушать» (NetChat.toggle_mute) и «жалоба»
+##     (NetChat.report: на месте фраз встают четыре причины), и строка «Не слушаешь: …» — тап
+##     по нику возвращает его.
 ##
 ## Сказал — окно закрылось: игра идёт дальше. Пока окно открыто, оно забирает ввод у
 ## мира (UI.blocking), а буквы не доходят до героя (UI.typing → Player._key): «ф» в
@@ -41,10 +42,17 @@ var send_button: Button
 var text_note: Label
 var phrase_grid: GridContainer
 var phrase_buttons: Array = []
-var recent_rows: Array = []      ## [{row, label, mute}]
+var recent_rows: Array = []      ## [{row, label, mute, report}]
 var muted_row: HBoxContainer
+## Причины жалобы — на месте готовых фраз, пока игрок выбирает.
+var report_box: VBoxContainer
+var report_label: Label
+var report_grid: GridContainer
+var report_buttons: Array = []
 
 var _serial: int = -1
+## Сообщение, на которое жалуются ({} — жалобы сейчас нет).
+var _report_msg: Dictionary = {}
 
 
 func _ready() -> void:
@@ -64,6 +72,7 @@ func open() -> void:
 	set_process(true)
 	_serial = -1
 	text_edit.text = ""
+	_report_cancel()
 	refresh()
 	_place()
 	if text_row.visible and not UI.touch_on:
@@ -116,13 +125,18 @@ func refresh() -> void:
 		label.add_theme_color_override("font_color", NetChat.C_OWN if bool(msg["own"]) else NetChat.C_CHAT)
 		var mute: Button = slot["mute"]
 		mute.visible = not bool(msg["own"])
-		mute.text = "слушать" if chat.is_muted(String(msg["nick"])) else "не слушать"
+		mute.text = "слушать" if chat.is_muted(String(msg["nick"]), String(msg.get("tag", ""))) else "не слушать"
 		mute.set_meta("nick", String(msg["nick"]))
+		mute.set_meta("tag", String(msg.get("tag", "")))
+		# Пожаловаться можно на игрока; сосед по миру (слот −1) говорит фразами своего файла.
+		var report: Button = slot["report"]
+		report.visible = not bool(msg["own"]) and int(msg["slot"]) >= 0
+		report.set_meta("msg", msg)
 	# Кого не слушаем: его сообщений в окне больше нет, вернуть можно только отсюда.
 	for old in muted_row.get_children().slice(1):
 		muted_row.remove_child(old)
 		old.queue_free()
-	var names: Array = NetChat.muted.keys()
+	var names: PackedStringArray = chat.muted_names()
 	muted_row.visible = not names.is_empty()
 	for nick in names.slice(0, MUTED_SHOWN):
 		var back: Button = _button("%s ×" % nick, 14)
@@ -153,9 +167,37 @@ func _on_mute(button: Button) -> void:
 	if chat == null:
 		return
 	var nick: String = String(button.get_meta("nick", ""))
-	var now_muted: bool = chat.toggle_mute(nick)
+	var now_muted: bool = chat.toggle_mute(nick, String(button.get_meta("tag", "")))
 	Game.notify(("Больше не слушаем: %s" if now_muted else "Снова слушаем: %s") % nick, C_WARN)
 	refresh()
+
+
+## «Жалоба» у сообщения: на месте готовых фраз встают причины.
+func _on_report(button: Button) -> void:
+	var msg = button.get_meta("msg", {})
+	if not (msg is Dictionary) or (msg as Dictionary).is_empty():
+		return
+	_report_msg = msg
+	report_label.text = tr("Жалоба на игрока %s. Что случилось?") % String(msg["nick"])
+	phrase_grid.visible = false
+	report_box.visible = true
+	(report_buttons[0] as Button).grab_focus()
+
+
+## Причина выбрана: жалоба уходит хосту, этого игрока больше не слушаем, окно закрывается.
+func report_reason(reason: int) -> void:
+	var chat: NetChat = NetChat.instance
+	if chat != null and not _report_msg.is_empty():
+		chat.report(_report_msg, reason)
+		Game.notify(tr("Больше не слушаем: %s") % String(_report_msg["nick"]), C_WARN)
+	_report_cancel()
+	close()
+
+
+func _report_cancel() -> void:
+	_report_msg = {}
+	report_box.visible = false
+	phrase_grid.visible = true
 
 
 ## Тап мимо окна закрывает его (как «×»).
@@ -195,6 +237,12 @@ func _place() -> void:
 	var cell_w: float = (w - 28.0 - 6.0 * float(cols - 1)) / float(cols)
 	for b in phrase_buttons:
 		(b as Button).custom_minimum_size = Vector2(cell_w, PHRASE_H_PORTRAIT if tall else PHRASE_H)
+	# Причины жалобы длиннее фраз: им — вдвое более широкие кнопки, надпись не режется.
+	var reason_cols: int = 1 if tall else 2
+	report_grid.columns = reason_cols
+	var reason_w: float = (w - 28.0 - 6.0 * float(reason_cols - 1)) / float(reason_cols)
+	for b in report_buttons:
+		(b as Button).custom_minimum_size = Vector2(reason_w, PHRASE_H_PORTRAIT if tall else PHRASE_H)
 	plate.custom_minimum_size = Vector2(w, 0)
 	plate.size = Vector2(w, 0)
 	plate.position = Vector2((size.x - w) * 0.5, TOP)
@@ -265,6 +313,30 @@ func _build() -> void:
 		phrase_grid.add_child(b)
 		phrase_buttons.append(b)
 
+	# Причины жалобы: встают на место фраз, пока игрок выбирает (_on_report).
+	report_box = VBoxContainer.new()
+	report_box.add_theme_constant_override("separation", 8)
+	report_box.visible = false
+	page.add_child(report_box)
+	report_label = MainMenu.make_label("", 16, C_WARN)
+	report_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	report_box.add_child(report_label)
+	report_grid = GridContainer.new()
+	report_grid.columns = 2
+	report_grid.add_theme_constant_override("h_separation", 6)
+	report_grid.add_theme_constant_override("v_separation", 6)
+	report_box.add_child(report_grid)
+	for i in ChatRules.REPORT_LABELS.size():
+		var reason: Button = _button(tr(ChatRules.REPORT_LABELS[i]), 16)
+		reason.clip_text = true
+		reason.pressed.connect(report_reason.bind(i))
+		report_grid.add_child(reason)
+		report_buttons.append(reason)
+	var cancel: Button = _button(tr("Не жаловаться"), 14)
+	cancel.custom_minimum_size = Vector2(0, 34)
+	cancel.pressed.connect(_report_cancel)
+	report_box.add_child(cancel)
+
 	for i in RECENT:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -277,8 +349,12 @@ func _build() -> void:
 		mute.custom_minimum_size = Vector2(112, 30)
 		mute.pressed.connect(_on_mute.bind(mute))
 		row.add_child(mute)
+		var report: Button = _button(tr("жалоба"), 14)
+		report.custom_minimum_size = Vector2(84, 30)
+		report.pressed.connect(_on_report.bind(report))
+		row.add_child(report)
 		row.visible = false
-		recent_rows.append({"row": row, "label": label, "mute": mute})
+		recent_rows.append({"row": row, "label": label, "mute": mute, "report": report})
 	muted_row = HBoxContainer.new()
 	muted_row.add_theme_constant_override("separation", 8)
 	muted_row.visible = false

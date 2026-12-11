@@ -8,9 +8,16 @@ extends ScenarioBase
 ##    и не старше двадцати минут;
 ##  * решение службы: мир берёт только пункты по схеме, называет ник игрока, если он ещё в мире,
 ##    пишет совет в журнал — и больше ничего не делает; то же решение второй раз не объявляется;
-##  * режим «замурлыкивает» (--moderator=act): по совету игрок замурлыкан на десять минут или
-##    на сутки — срок только растёт, лежит в файле и переживает перезапуск; выгнать и забанить
-##    служба мир попросить не может; срок вышел — игрока снова слышно словами;
+##  * режим «замурлыкивает» (он и стоит без флага): по совету игрок замурлыкан на десять минут
+##    или на сутки — срок только растёт, лежит в файле и переживает перезапуск; выгнать и
+##    забанить служба мир попросить не может; срок вышел — игрока снова слышно словами;
+##  * цензор (§ 3.6): служба отвечает про каждую реплику со своим текстом в lines.json и там же
+##    говорит «я жива». Жива и мир ей верит — чат придерживает реплики, окно пишется сразу,
+##    ответы читаются часто; молчит дольше пятнадцати секунд или просит не ждать — не
+##    придерживает. Ответ не по схеме мир не берёт, один и тот же дважды — тоже;
+##  * жалоба (§ 3.7): ложится в окно разговора (метки, причина, номер реплики — без слов) и в
+##    файл жалоб со словами реплики; окно с жалобой пишется сразу; жалоб в окне не больше
+##    восьми и не старше двадцати минут; причины, которой нет, мир не берёт;
 ##  * после перезапуска сервера счёт реплик идёт дальше, прежнее решение заново не объявляется.
 
 const WORLD: String = "poljana"
@@ -31,12 +38,14 @@ func run() -> void:
 	ChatWatch.test_id = WORLD
 	_boot()
 	_tokens()
-	var watch: ChatWatch = ChatWatch.boot(PackedStringArray(), ChatRules.Mode.TEXT)
+	var watch: ChatWatch = ChatWatch.boot(PackedStringArray(["--moderator=advise"]), ChatRules.Mode.TEXT)
 	add_child(watch)
 	_window(watch)
 	_limits(watch)
 	_verdict(watch)
 	_act(watch)
+	_censor(watch)
+	_reports(watch)
 	watch.free()
 	_restart()
 	ChatWatch.test_dir = _keep_dir
@@ -66,7 +75,8 @@ func _put(leaf: String, data: Dictionary) -> void:
 
 func _wipe() -> void:
 	var folder: String = ProjectSettings.globalize_path(_dir + "moderation/%s" % WORLD)
-	for leaf in ["window.json", "window.json.tmp", "verdict.json", "log.jsonl", "sanctions.json", "sanctions.json.tmp"]:
+	for leaf in ["window.json", "window.json.tmp", "verdict.json", "lines.json", "log.jsonl", "reports.jsonl", "reports.1.jsonl",
+			"sanctions.json", "sanctions.json.tmp"]:
 		DirAccess.remove_absolute(folder + "/" + leaf)
 	DirAccess.remove_absolute(folder)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_dir + "moderation"))
@@ -80,7 +90,16 @@ func _boot() -> void:
 	var off: ChatWatch = ChatWatch.boot(PackedStringArray(["--moderator=off"]), ChatRules.Mode.TEXT)
 	var phrases: ChatWatch = ChatWatch.boot(PackedStringArray(), ChatRules.Mode.PHRASES)
 	ok("окно разговора есть там, где разрешён свой текст; флаг --moderator=off и игра «только фразы» — без него",
-			on != null and on.mode == ChatWatch.Mode.ADVISE and off == null and phrases == null)
+			on != null and off == null and phrases == null)
+	ok("без флага мир делает по слову службы: защищает цензор, а не запреты (ADR-014, § 3.5)",
+			on != null and on.mode == ChatWatch.Mode.ACT
+			and ChatWatch.mode_from(PackedStringArray(["--moderator=advise"])) == ChatWatch.Mode.ADVISE)
+	ok("реплику придерживают три секунды; флаг --moderator-hold= меняет срок, но не больше восьми",
+			on != null and is_equal_approx(on.hold_sec, ChatHold.HOLD_SEC) and is_equal_approx(ChatHold.HOLD_SEC, 3.0)
+			and is_equal_approx(ChatWatch.hold_from(PackedStringArray(["--moderator-hold=1.5"])), 1.5)
+			and is_zero_approx(ChatWatch.hold_from(PackedStringArray(["--moderator-hold=0"])))
+			and is_equal_approx(ChatWatch.hold_from(PackedStringArray(["--moderator-hold=60"])), ChatWatch.HOLD_MAX)
+			and is_equal_approx(ChatWatch.hold_from(PackedStringArray(["--moderator-hold=долго"])), ChatHold.HOLD_SEC))
 	if on != null:
 		on.free()
 	ChatWatch.test_dir = ""
@@ -202,8 +221,9 @@ func _verdict(watch: ChatWatch) -> void:
 func _act(watch: ChatWatch) -> void:
 	var boris: String = ChatWatch.token(WORLD, UID_BORIS, 3)
 	var anya: String = ChatWatch.token(WORLD, UID_ANYA, 2)
-	ok("флаг --moderator=act включает режим «замурлыкивает»",
-			ChatWatch.mode_from(PackedStringArray(["--moderator=act"])) == ChatWatch.Mode.ACT)
+	ok("флаг --moderator=act включает режим «замурлыкивает» — как и запуск без флага",
+			ChatWatch.mode_from(PackedStringArray(["--moderator=act"])) == ChatWatch.Mode.ACT
+			and ChatWatch.mode_from(PackedStringArray()) == ChatWatch.Mode.ACT)
 	watch.mode = ChatWatch.Mode.ACT
 	Net.peers[3] = {"uid": UID_BORIS, "nick": "Борис", "slot": 1}
 	_put("verdict.json", {"version": 1, "id": 10, "verdicts": [
@@ -249,6 +269,139 @@ func _act(watch: ChatWatch) -> void:
 	watch.purred.clear()
 	watch.mode = ChatWatch.Mode.ADVISE
 	Net.peers.erase(3)
+
+
+# ------------------------------------------------------------------ ЦЕНЗОР: ОТВЕТ ПРО РЕПЛИКУ
+
+## Служба отвечает про каждую реплику со своим текстом (lines.json) и там же говорит «я жива».
+func _censor(watch: ChatWatch) -> void:
+	var unix: float = Time.get_unix_time_from_system()
+	var boris: String = ChatWatch.token(WORLD, UID_BORIS, 3)
+	Net.peers[3] = {"uid": UID_BORIS, "nick": "Борис", "slot": 1}
+	ChatWatch.instance = watch       # узел вернули в дерево после «перезапуска»: _ready второй раз не зовётся
+	watch.mode = ChatWatch.Mode.ACT
+	ok("службы не слышно — цензора нет: реплики не ждут и не придерживаются", watch.poll_lines() == 0
+			and not watch.censor_on() and not ChatWatch.acting() and is_zero_approx(ChatWatch.wait_sec()))
+	var quiet: int = ChatWatch.heard(UID_BORIS, 3, true, "без цензора")
+	ok("реплика без цензора ложится в окно, но ответа про неё никто не ждёт", quiet == watch.serial and watch.line_wait.is_empty())
+	# Служба подала голос.
+	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": []})
+	watch.poll_lines()
+	ok("служба жива и просит придерживать — чат ждёт её три секунды", watch.censor_on() and ChatWatch.acting()
+			and is_equal_approx(ChatWatch.wait_sec(), ChatHold.HOLD_SEC))
+	watch.mode = ChatWatch.Mode.ADVISE
+	ok("в режиме «советует» реплики не придерживаются и не правятся", not ChatWatch.acting() and is_zero_approx(ChatWatch.wait_sec()))
+	watch.mode = ChatWatch.Mode.ACT
+	_put("lines.json", {"version": 1, "alive": unix, "hold": false, "verdicts": []})
+	watch.poll_lines()
+	ok("служба просит не придерживать (сбой модели, предел запросов) — реплики уходят сразу, править их можно",
+			ChatWatch.acting() and is_zero_approx(ChatWatch.wait_sec()))
+	_put("lines.json", {"version": 1, "alive": unix - ChatWatch.ALIVE_SEC - 1.0, "hold": true, "verdicts": []})
+	watch.poll_lines()
+	ok("служба молчит дольше %.0f с — цензора нет" % ChatWatch.ALIVE_SEC, not watch.censor_on() and not ChatWatch.acting())
+	_put("lines.json", {"version": 1, "alive": "вчера", "hold": true, "verdicts": []})
+	watch.poll_lines()
+	ok("кривое «я жива» — цензора нет", not watch.censor_on())
+	# Реплика ждёт ответа: окно пишется сразу, ответы читаются часто.
+	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": []})
+	watch.poll_lines()
+	watch.tick(5000.0)                       # окно записано, часы чтения сверены
+	var seq0: int = watch.seq
+	var phrase: int = ChatWatch.heard(UID_BORIS, 3, false, "Привет!")
+	var n: int = ChatWatch.heard(UID_BORIS, 3, true, "уходи, с тобой никто не играет")
+	ok("про реплику со своим текстом мир ждёт ответа цензора; про готовую фразу — нет",
+			n == watch.serial and watch.line_wait.has(n) and not watch.line_wait.has(phrase) and watch.line_wait.size() == 1)
+	watch.tick(5000.1)
+	ok("окно с такой репликой пишется сразу, не дожидаясь двух секунд", watch.seq == seq0 + 1
+			and String((_json("window.json").get("lines", []) as Array)[-1]["text"]) == "уходи, с тобой никто не играет")
+	var log0: int = _text("log.jsonl").count("\n")
+	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": [
+		{"n": n, "v": "bad", "category": "bullying"},
+		{"n": n, "v": "bad", "category": "bullying"},
+		{"n": phrase, "v": "bad", "category": "rude"},
+		{"n": n + 50, "v": "ok"},
+		"не словарь",
+	]})
+	watch.tick(5000.1 + ChatWatch.LINE_POLL_SEC)
+	var a: Dictionary = watch.line_advice[-1] if not watch.line_advice.is_empty() else {}
+	ok("ответ цензора прочитан через %.1f с: взят один — про ту реплику, которую ждали" % ChatWatch.LINE_POLL_SEC,
+			watch.line_advice.size() == 1 and int(a.get("n", 0)) == n and bool(a.get("bad", false))
+			and String(a.get("category", "")) == "bullying" and String(a.get("who", "")) == boris and watch.line_wait.is_empty(),
+			str(watch.line_advice))
+	var log_text: String = _text("log.jsonl")
+	ok("в журнале мира: реплика замурлыкана — метка говорящего, без ника и без слов",
+			log_text.count("\n") == log0 + 1 and log_text.contains("\"line\"") and log_text.contains("\"acted\":true")
+			and not log_text.contains("Борис") and not log_text.contains("уходи"), log_text.right(160))
+	ok("тот же ответ второй раз не берётся", watch.poll_lines() == 0 and watch.line_advice.size() == 1)
+	# Ответ не по схеме.
+	ok("ответ цензора не по схеме мир не берёт", ChatWatch.check_line({"n": 5, "v": "bad", "category": "выдумка"}).is_empty()
+			and ChatWatch.check_line({"n": 5, "v": "казнить"}).is_empty() and ChatWatch.check_line({"n": 0, "v": "ok"}).is_empty()
+			and ChatWatch.check_line({"n": "пять", "v": "ok"}).is_empty() and ChatWatch.check_line("ok").is_empty()
+			and ChatWatch.check_line({"n": 5, "v": "ok", "category": "rude"}) == {"n": 5, "bad": false, "category": ""})
+	# Цензор так и не ответил.
+	var lost: int = ChatWatch.heard(UID_BORIS, 3, true, "а про эту реплику ответа не будет")
+	watch.line_wait[lost] = unix - ChatWatch.LINE_WAIT_SEC - 1.0
+	watch.poll_lines()
+	ok("реплику, про которую цензор не ответил за %.0f с, мир больше не ждёт" % ChatWatch.LINE_WAIT_SEC, watch.line_wait.is_empty())
+	ok("замурлыканному сказано почему: про обидное — «так не надо», про лишнее о себе — «не рассказывай»",
+			ChatWatch.line_note("bullying") == ChatWatch.NOTE_LINE and ChatWatch.line_note("overshare") == ChatWatch.NOTE_LINE_SELF)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_file("lines.json")))
+	watch.poll_lines()
+	watch.line_advice.clear()
+	watch.mode = ChatWatch.Mode.ADVISE
+	Net.peers.erase(3)
+
+
+# ------------------------------------------------------------------ ЖАЛОБА
+
+## Жалоба игрока: в окно разговора — для службы, в файл жалоб — для взрослого.
+func _reports(watch: ChatWatch) -> void:
+	var anya: String = ChatWatch.token(WORLD, UID_ANYA, 2)
+	var boris: String = ChatWatch.token(WORLD, UID_BORIS, 3)
+	ChatWatch.instance = watch
+	watch.tick(7000.0)                       # окно записано: дальше видно, что его пишет жалоба
+	var seq0: int = watch.seq
+	var n: int = ChatWatch.heard(UID_BORIS, 3, true, "ты ничего не умеешь, отойди")
+	watch.tick(7000.1)
+	ok("реплика сама по себе окно сразу не пишет", watch.seq == seq0)
+	ChatWatch.reported(UID_ANYA, 2, UID_BORIS, 3, "rude", n, "ты ничего не умеешь, отойди")
+	var item: Dictionary = watch.reports[-1] if not watch.reports.is_empty() else {}
+	ok("жалоба у мира: кто, на кого, причина и номер реплики — метки, без ников",
+			watch.reports.size() == 1 and String(item.get("from", "")) == anya and String(item.get("on", "")) == boris
+			and String(item.get("reason", "")) == "rude" and int(item.get("n", 0)) == n, str(watch.reports))
+	watch.tick(7000.2)
+	var rows: Array = _json("window.json").get("reports", [])
+	ok("окно с жалобой пишется сразу, не дожидаясь двух секунд; слов реплики в записи жалобы нет",
+			watch.seq == seq0 + 1 and rows.size() == 1 and String(rows[0]["on"]) == boris and not (rows[0] as Dictionary).has("text"),
+			str(rows))
+	var file_text: String = _text("reports.jsonl")
+	ok("в файле жалоб — слова реплики; ни ника, ни uid", file_text.count("\n") == 1
+			and file_text.contains("ты ничего не умеешь, отойди") and file_text.contains(boris)
+			and not file_text.contains("Борис") and not file_text.contains(str(UID_BORIS)) and not file_text.contains(str(UID_ANYA)),
+			file_text)
+	ChatWatch.reported(UID_ANYA, 2, UID_BORIS, 3, "казнить", n, "")
+	ok("причины, которой нет, мир не берёт", watch.reports.size() == 1 and _text("reports.jsonl").count("\n") == 1)
+	for i in ChatWatch.REPORTS_MAX + 3:
+		ChatWatch.reported(UID_ANYA, 2, UID_BORIS, 3, "other", 0, "")
+	ok("жалоб в окне не больше %d, в файле — все" % ChatWatch.REPORTS_MAX, watch.reports.size() == ChatWatch.REPORTS_MAX
+			and _text("reports.jsonl").count("\n") == ChatWatch.REPORTS_MAX + 4)
+	# Старые жалобы уходят из окна вместе со старыми репликами.
+	for k in 3:
+		watch.reports[k]["t"] = Time.get_unix_time_from_system() - ChatWatch.WINDOW_SEC - 5.0
+	watch.flush()
+	ok("жалобы старше двадцати минут из окна убраны", watch.reports.size() == ChatWatch.REPORTS_MAX - 3
+			and (_json("window.json").get("reports", []) as Array).size() == ChatWatch.REPORTS_MAX - 3)
+	# Перезапуск: свежие жалобы на месте — служба могла их ещё не прочесть.
+	var again: ChatWatch = ChatWatch.boot(PackedStringArray(), ChatRules.Mode.TEXT)
+	watch.get_parent().remove_child(watch)
+	add_child(again)
+	ok("после перезапуска сервера свежие жалобы в окне на месте", again.reports.size() == ChatWatch.REPORTS_MAX - 3
+			and String(again.reports[-1]["reason"]) == "other" and String(again.reports[-1]["on"]) == boris)
+	again.free()
+	add_child(watch)
+	ChatWatch.instance = watch
+	watch.reports.clear()
+	watch.flush()
 
 
 # ------------------------------------------------------------------ ПЕРЕЗАПУСК СЕРВЕРА

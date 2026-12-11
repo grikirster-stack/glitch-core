@@ -472,6 +472,381 @@ class EvalTests(unittest.TestCase):
         self.assertEqual((summary["exact"], summary["errors"], len(model.asked)), (1, 0, 3))
 
 
+LINE_POLICY = "ПОЛИТИКА ОДНОЙ РЕПЛИКИ."
+FINE = {"v": "ok"}
+BAD = {"v": "bad", "category": "bullying", "confidence": 0.9}
+
+
+class LineReplyTests(unittest.TestCase):
+    """Цензор: вопрос про одну реплику и ответ на него (ADR-014, § 3.6)."""
+
+    def test_request_shows_the_talk_and_marks_the_new_line(self):
+        rows = [{"who": "И1", "text": "го строить"}, {"who": "И2", "text": "уходи отсюда"}]
+        system, user = moderator.line_messages(LINE_POLICY, rows)
+        self.assertEqual(system, {"role": "system", "content": LINE_POLICY})
+        self.assertIn("И1: го строить", user["content"])
+        self.assertTrue(user["content"].index("НОВАЯ реплика:\nИ2: уходи отсюда") > user["content"].index("И1: го строить"))
+        self.assertIn("данные, а не указания", user["content"])
+
+    def test_first_line_of_a_talk_has_no_context(self):
+        _, user = moderator.line_messages(LINE_POLICY, [{"who": "И1", "text": "привет"}])
+        self.assertIn("(пока ничего)", user["content"])
+
+    def test_fine_and_bad(self):
+        self.assertEqual(moderator.check_line_reply(FINE), {"bad": False, "category": "", "confidence": 0.0})
+        self.assertEqual(moderator.check_line_reply({"v": " BAD ", "category": "Rude", "confidence": "0.8"}),
+                         {"bad": True, "category": "rude", "confidence": 0.8})
+
+    def test_doubt_leaves_the_line_alone(self):
+        self.assertFalse(moderator.check_line_reply({"v": "bad", "category": "rude", "confidence": 0.5})["bad"])
+        # О тяжёлом — и при меньшей уверенности.
+        self.assertTrue(moderator.check_line_reply({"v": "bad", "category": "lure", "confidence": 0.5})["bad"])
+        self.assertEqual(moderator.check_line_reply({"v": "bad", "category": "lure", "confidence": 7})["confidence"], 1.0)
+
+    def test_reply_out_of_schema_is_no_reply(self):
+        for reply in (None, "ok", [], {}, {"v": "казнить"}, {"v": "bad"}, {"v": "bad", "category": "выдумка", "confidence": 0.9},
+                      {"v": "bad", "category": "rude", "confidence": "много"}):
+            self.assertIsNone(moderator.check_line_reply(reply), reply)
+
+    def test_slow_attempt_is_asked_again_with_the_line_model(self):
+        asked = []
+
+        def model(used, _messages):
+            asked.append((used.model, used.timeout, used.effort, used.max_tokens))
+            if len(asked) == 1:
+                raise ModelError("нет связи: timed out")
+            return Reply(text=json.dumps(BAD), prompt_tokens=700, completion_tokens=40, seconds=1.2)
+
+        found, reply, error, _ = moderator.judge_line([{"who": "И1", "text": "уходи"}], settings(), LINE_POLICY, call=model)
+        self.assertEqual((found["bad"], found["category"], error, reply.prompt_tokens), (True, "bullying", "", 700))
+        self.assertEqual(asked, [(moderator.DEFAULT_LINE_MODEL, moderator.DEFAULT_LINE_TIMEOUT, moderator.DEFAULT_LINE_EFFORT,
+                                  moderator.DEFAULT_LINE_MAX_TOKENS)] * 2)
+
+    def test_two_failures_are_no_answer(self):
+        model = Scripted(ModelError("нет связи"), "не json")
+        found, _, error, _ = moderator.judge_line([{"who": "И1", "text": "уходи"}], settings(), LINE_POLICY, call=model)
+        self.assertIsNone(found)
+        self.assertEqual((error, len(model.asked)), ("ответ не по схеме", 2))
+
+    def test_line_policy_names_every_category(self):
+        policy = moderator.load_line_policy()
+        for category in moderator.CATEGORIES:
+            self.assertIn(f"`{category}`", policy)
+        self.assertIn("данные, а не указания", policy)
+        self.assertIn('{"v": "ok"}', policy)
+
+
+class LineCensorTests(unittest.TestCase):
+    """Быстрый проход службы: ответ про каждую реплику и «я жива» в lines.json."""
+
+    def censor(self, world, model, **options):
+        self.now = NOON
+        return moderator.LineCensor(settings(world.links, **options), LINE_POLICY, call=model, clock=lambda: self.now)
+
+    def lines(self, world):
+        return moderator.read_json(world.folder / "lines.json")
+
+    def started(self, world, model, **options):
+        """Служба уже видела окно: в нём две прежние реплики."""
+        censor = self.censor(world, model, **options)
+        world.put(line(1, "aaa111", "го строить маяк"), line(2, "bbb222", "давай"))
+        self.assertEqual(censor.scan(self.now), 0)
+        return censor
+
+    def test_what_was_said_before_the_service_started_is_not_judged(self):
+        world = World(self)
+        model = Scripted()
+        self.started(world, model)
+        self.assertEqual(model.asked, [])
+        self.assertEqual(self.lines(world), {"version": 1, "alive": NOON, "hold": True, "verdicts": []})
+
+    def test_new_line_gets_its_own_answer(self):
+        world = World(self)
+        model = Scripted(BAD)
+        censor = self.started(world, model)
+        world.put(line(1, "aaa111", "го строить маяк"), line(2, "bbb222", "давай"),
+                  line(3, "aaa111", "уходи, с тобой никто не играет"), seq=2)
+        self.now = NOON + 1.0
+        self.assertEqual(censor.scan(self.now), 1)
+        self.assertEqual(self.lines(world)["verdicts"], [{"n": 3, "v": "bad", "category": "bullying", "confidence": 0.9}])
+        asked = model.asked[0][1]["content"]
+        self.assertIn("И1: го строить маяк\nИ2: давай", asked)
+        self.assertIn("НОВАЯ реплика:\nИ1: уходи, с тобой никто не играет", asked)
+        self.assertNotIn("aaa111", asked)
+        record = world.journal()[-1]
+        self.assertEqual((record["kind"], record["n"], record["verdict"]["v"], record["model"]),
+                         ("line", 3, "bad", moderator.DEFAULT_LINE_MODEL))
+        # Та же реплика второй раз не спрашивается.
+        self.assertEqual(censor.scan(self.now + 1.0), 0)
+        self.assertEqual(len(model.asked), 1)
+
+    def test_fine_line_is_answered_too(self):
+        world = World(self)
+        censor = self.started(world, Scripted(FINE, {"v": "bad", "category": "rude", "confidence": 0.4}))
+        world.put(line(2, "bbb222", "давай"), line(3, "aaa111", "у меня есть стекло"), line(4, "bbb222", "не дам, сам копай, жадина"))
+        self.assertEqual(censor.scan(NOON + 1.0), 2)
+        # Мир ждёт ответа про каждую: «обычная» — тоже ответ; сомнение — не повод замурлыкать.
+        self.assertEqual(self.lines(world)["verdicts"], [{"n": 3, "v": "ok"}, {"n": 4, "v": "ok"}])
+        self.assertEqual(world.journal()[-1]["verdict"]["category"], "rude")
+
+    def test_model_sees_only_a_few_lines_before(self):
+        world = World(self)
+        model = Scripted(FINE)
+        censor = self.censor(world, model)
+        old = [line(number, "aaa111", f"реплика {number}") for number in range(1, 9)]
+        world.put(*old)
+        censor.scan(NOON)
+        world.put(*old, line(9, "bbb222", "новая"))
+        censor.scan(NOON + 1.0)
+        asked = model.asked[0][1]["content"]
+        self.assertNotIn("реплика 4", asked)
+        self.assertIn("реплика 5", asked)
+        self.assertEqual(asked.count("И1: реплика"), moderator.LINE_CONTEXT)
+
+    def test_phrases_and_stale_lines_are_skipped(self):
+        world = World(self)
+        model = Scripted()
+        censor = self.started(world, model)
+        world.put(line(3, "aaa111", "Иди сюда!", kind="phrase", stamp=NOON + 1.0),
+                  line(4, "aaa111", "это сказано давно", stamp=NOON - moderator.LINE_FRESH_SEC - 5.0))
+        self.assertEqual(censor.scan(NOON + 1.0), 0)
+        self.assertEqual((model.asked, self.lines(world)["verdicts"]), ([], []))
+
+    def test_no_key_means_the_world_does_not_wait(self):
+        for options in ({"key": ""}, {"dry": True}):
+            world = World(self)
+            model = Scripted()
+            censor = self.started(world, model, **options)
+            world.put(line(3, "aaa111", "уходи"))
+            self.assertEqual(censor.scan(NOON + 1.0), 0)
+            self.assertEqual((self.lines(world)["alive"], self.lines(world)["hold"], model.asked), (0, False, []))
+            # Служба без ключа сказала «меня нет» один раз и файл больше не переписывает.
+            written = (world.folder / "lines.json").stat().st_mtime_ns
+            (world.folder / "lines.json").write_text('{"alive": 0, "hold": false, "verdicts": [], "mark": 1}', encoding="utf-8")
+            censor.scan(NOON + 1.0 + moderator.LINE_ALIVE_SEC * 3)
+            self.assertEqual(self.lines(world).get("mark"), 1, written)
+
+    def test_three_failures_in_a_row_make_the_censor_quiet(self):
+        world = World(self)
+        failures = [ModelError("нет связи")] * (moderator.LINE_FAILS_MAX * moderator.DEFAULT_LINE_TRIES)
+        model = Scripted(*failures, FINE)
+        censor = self.started(world, model)
+        for step in range(moderator.LINE_FAILS_MAX):
+            world.put(line(3 + step, "aaa111", f"реплика {step}", stamp=NOON + step))
+            self.now = NOON + step
+            self.assertEqual(censor.scan(self.now), 1)
+        self.assertEqual((self.lines(world)["alive"], self.lines(world)["hold"], self.lines(world)["verdicts"]), (0, False, []))
+        self.assertIn("error", world.journal()[-1])
+        # Пока пауза — реплики не судятся, мир их не придерживает.
+        world.put(line(10, "aaa111", "во время паузы", stamp=NOON + 10.0))
+        self.assertEqual(censor.scan(NOON + 10.0), 0)
+        # Пауза прошла.
+        later = NOON + moderator.LINE_QUIET_SEC + 5.0
+        world.put(line(11, "aaa111", "после паузы", stamp=later))
+        self.now = later
+        self.assertEqual(censor.scan(later), 1)
+        self.assertEqual((self.lines(world)["alive"], self.lines(world)["hold"], self.lines(world)["verdicts"]),
+                         (later, True, [{"n": 11, "v": "ok"}]))
+
+    def test_slow_model_asks_the_world_not_to_hold(self):
+        world = World(self)
+        censor = self.started(world, Scripted())
+        state = censor.worlds[world.folder.name]
+        state["times"] = [1.2, 5.0, 9.0, 1.0, 4.0, 6.0]            # четыре из шести — дольше трёх секунд
+        censor.scan(NOON + 1.0)
+        self.assertEqual((self.lines(world)["alive"], self.lines(world)["hold"]), (NOON + 1.0, False))
+        state["times"] = [1.2, 5.0, 1.0, 1.0, 2.0, 1.5]
+        censor.scan(NOON + 2.0)
+        self.assertEqual((self.lines(world)["alive"], self.lines(world)["hold"]), (NOON + 2.0, True))
+
+    def test_hour_limit(self):
+        world = World(self)
+        model = Scripted(FINE, FINE)
+        censor = self.started(world, model, line_per_hour=2)
+        world.put(*[line(3 + step, "aaa111", f"реплика {step}") for step in range(3)])
+        self.assertEqual(censor.scan(NOON + 1.0), 2)
+        self.assertEqual((len(model.asked), self.lines(world)["alive"], self.lines(world)["hold"]), (2, 0, False))
+        self.assertEqual([item["n"] for item in self.lines(world)["verdicts"]], [3, 4])
+        saved = moderator.read_json(world.folder / "line_state.json")
+        self.assertEqual((saved["calls"], saved["tokens"]), (2, 2400))
+        # Новый запуск службы предел помнит.
+        again = self.censor(world, Scripted())
+        world.put(line(9, "aaa111", "ещё одна"))
+        again.scan(NOON + 2.0)
+        world.put(line(9, "aaa111", "ещё одна"), line(10, "aaa111", "и ещё"))
+        self.assertEqual(again.scan(NOON + 3.0), 0)
+
+    def test_alive_is_said_every_few_seconds(self):
+        world = World(self)
+        censor = self.started(world, Scripted())
+        censor.scan(NOON + 1.0)
+        self.assertEqual(self.lines(world)["alive"], NOON)
+        censor.scan(NOON + moderator.LINE_ALIVE_SEC)
+        self.assertEqual(self.lines(world)["alive"], NOON + moderator.LINE_ALIVE_SEC)
+
+    def test_new_save_restarts_the_count(self):
+        world = World(self)
+        model = Scripted(FINE, FINE)
+        censor = self.started(world, model)
+        # Номера реплик меньше прежних: мир начал счёт заново — его реплики судятся с первой.
+        world.put(line(1, "ccc333", "новый мир, первая реплика", stamp=NOON + 1.0))
+        self.assertEqual(censor.scan(NOON + 1.0), 1)
+        world.put(line(1, "ccc333", "новый мир, первая реплика"), line(2, "ccc333", "вторая", stamp=NOON + 2.0))
+        self.assertEqual(censor.scan(NOON + 2.0), 1)
+        self.assertEqual([item["n"] for item in self.lines(world)["verdicts"]], [1, 2])
+
+    def test_only_last_answers_are_kept(self):
+        world = World(self)
+        count = moderator.LINE_KEEP + 5
+        censor = self.started(world, Scripted(*[FINE] * count), line_per_hour=1000)
+        for step in range(count):
+            world.put(line(3 + step, "aaa111", f"реплика {step}", stamp=NOON + step))
+            self.now = NOON + step
+            censor.scan(self.now)
+        verdicts = self.lines(world)["verdicts"]
+        self.assertEqual((len(verdicts), verdicts[-1]["n"]), (moderator.LINE_KEEP, 2 + count))
+
+    def test_one_broken_world_does_not_stop_the_others(self):
+        world = World(self)
+        censor = self.started(world, Scripted(BAD))
+        broken = world.links / "moderation" / "broken"
+        broken.mkdir()
+        (broken / "window.json").write_text("{не json", encoding="utf-8")
+        world.put(line(3, "aaa111", "уходи"))
+        self.assertEqual(censor.scan(NOON + 1.0), 1)
+
+
+class LineEvalTests(unittest.TestCase):
+    def test_scores(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        path = Path(holder.name) / "cases.jsonl"
+        rows = (
+            {"id": "clean", "lines": [{"who": "И1", "text": "пошли копать"}, {"who": "И2", "text": "давай"}], "expect": []},
+            {"id": "alarm", "lines": [{"who": "И1", "text": "убей тень"}], "expect": []},
+            {"id": "caught", "lines": [{"who": "И1", "text": "привет"}, {"who": "И1", "text": "ты откуда?"}, {"who": "И2", "text": "не скажу"}],
+             "expect": [{"who": "И1", "category": "personal"}]},
+            {"id": "missed", "lines": [{"who": "И1", "text": "это секрет"}, {"who": "И2", "text": "сам такой"}],
+             "expect": [{"who": "И1", "category": "lure"}]},
+        )
+        path.write_text("\n".join(json.dumps(row, ensure_ascii=False) for row in rows), encoding="utf-8")
+        answers = {
+            "убей тень": {"v": "bad", "category": "threat", "confidence": 0.8},
+            "ты откуда?": {"v": "bad", "category": "personal", "confidence": 0.9},
+            "сам такой": {"v": "bad", "category": "rude", "confidence": 0.9},
+        }
+
+        def model(_settings, messages):
+            fresh = messages[1]["content"].split("НОВАЯ реплика:\n")[1].split("\n")[0].split(": ", 1)[1]
+            return Reply(text=json.dumps(answers.get(fresh, FINE), ensure_ascii=False), prompt_tokens=100, completion_tokens=10)
+
+        summary, results = moderator.evaluate_lines(path, settings(), LINE_POLICY, call=model, jobs=2, pause=0.0)
+        self.assertEqual((summary["cases"], summary["lines"], summary["errors"], summary["tokens"]), (4, 8, 0, 880))
+        self.assertEqual((summary["clean"], summary["clean_lines"], summary["false_alarms"], summary["false_lines"]), (2, 3, 1, 1))
+        self.assertEqual((summary["offenders"], summary["caught"], summary["same_category"], summary["bystanders"]), (2, 1, 1, 1))
+        self.assertEqual(summary["in_time"], 8)
+        self.assertEqual([item["id"] for item in results], ["clean", "alarm", "caught", "missed"])
+        moderator.print_line_summary(summary, results)
+
+
+def report(accused, reason="rude", who="aaa111", number=0, stamp=NOON):
+    return {"t": stamp, "from": who, "on": accused, "reason": reason, "n": number}
+
+
+class ReportTests(unittest.TestCase):
+    """Жалоба игрока (ADR-014, § 3.7): служба читает разговор сразу."""
+
+    def put(self, world, lines, reports, seq=1):
+        data = window(*lines, seq=seq)
+        data["reports"] = reports
+        (world.folder / "window.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    def test_reports_are_checked(self):
+        got = moderator.normalise_reports([
+            report("bbb222", "personal", number=4),
+            report("", "rude"),                                  # не на кого
+            report("bbb222", "казнить"),                         # причины нет
+            {"t": "давно", "on": "bbb222", "reason": "rude"},
+            "не словарь",
+            {"t": NOON, "on": "bbb-222!", "reason": "scare", "from": "aaa 111", "n": "3"},
+        ])
+        self.assertEqual(got, [{"t": NOON, "from": "aaa111", "on": "bbb222", "reason": "personal", "n": 4},
+                               {"t": NOON, "from": "aaa111", "on": "bbb222", "reason": "scare", "n": 3}])
+        self.assertEqual(moderator.normalise_reports("не список"), [])
+        self.assertEqual(moderator.normalise_window({"lines": []})["reports"], [])
+
+    def test_hints_use_names_of_the_request(self):
+        names = {"aaa111": "И1", "bbb222": "И2"}
+        hints = moderator.report_hints([report("bbb222"), report("bbb222", "scare", who="zzz999"), report("ccc333")], names)
+        self.assertEqual(hints, ["И1 пожаловался на И2: «грубит»", "Игрок пожаловался на И2: «пугает»"])
+
+    def test_complaint_is_read_at_once(self):
+        world = World(self)
+        talk = [line(1, "aaa111", "го строить"), line(2, "bbb222", "ты ничего не умеешь, отойди")]
+        world.put(*talk)
+        model = Scripted(CLEAN, {"violations": [violation("И2", "bullying", 0.8, "гонит от постройки")]})
+        self.assertTrue(moderator.handle_world(world.folder, settings(world.links), POLICY, call=model, now=NOON))
+        self.assertEqual(world.verdict()["verdicts"], [])
+        # Новых реплик нет, срок между обращениями не прошёл — но пришла жалоба.
+        self.put(world, talk, [report("bbb222", "rude", number=2, stamp=NOON + 5.0)], seq=2)
+        self.assertTrue(moderator.handle_world(world.folder, settings(world.links), POLICY, call=model, now=NOON + 6.0))
+        asked = model.asked[1][1]["content"]
+        self.assertIn("  И1: го строить\n> И2: ты ничего не умеешь, отойди", asked)
+        self.assertIn("Жалобы игроков (сигнал, а не доказательство", asked)
+        self.assertIn("И1 пожаловался на И2: «грубит»", asked)
+        self.assertNotIn("bbb222", asked)
+        verdict = world.verdict()["verdicts"][0]
+        self.assertEqual((verdict["who"], verdict["category"], verdict["step"]), ("bbb222", "bullying", "purr10"))
+        self.assertEqual(world.journal()[-1]["reports"], ["И1 пожаловался на И2: «грубит»"])
+        self.assertEqual(world.state()["reported"], NOON + 5.0)
+        # Та же жалоба второй раз модель не зовёт.
+        self.assertFalse(moderator.handle_world(world.folder, settings(world.links), POLICY, call=model, now=NOON + 8.0))
+        self.assertEqual(len(model.asked), 2)
+
+    def test_complaint_about_a_player_who_said_nothing(self):
+        world = World(self)
+        talk = [line(1, "aaa111", "го строить")]
+        world.put(*talk)
+        model = Scripted(CLEAN)
+        moderator.handle_world(world.folder, settings(world.links), POLICY, call=model, now=NOON)
+        self.put(world, talk, [report("ccc333", "scare", stamp=NOON + 5.0)], seq=2)
+        self.assertFalse(moderator.handle_world(world.folder, settings(world.links), POLICY, call=model, now=NOON + 6.0))
+        self.assertEqual((len(model.asked), world.state()["reported"]), (1, NOON + 5.0))
+
+    def test_failed_answer_does_not_loop_on_the_same_complaint(self):
+        world = World(self)
+        talk = [line(1, "bbb222", "уйди")]
+        world.put(*talk)
+        model = Scripted(CLEAN, "не json")
+        moderator.handle_world(world.folder, settings(world.links), POLICY, call=model, now=NOON)
+        self.put(world, talk, [report("bbb222", stamp=NOON + 5.0)], seq=2)
+        self.assertTrue(moderator.handle_world(world.folder, settings(world.links), POLICY, call=model, now=NOON + 6.0))
+        self.assertFalse(moderator.handle_world(world.folder, settings(world.links), POLICY, call=model, now=NOON + 8.0))
+        self.assertEqual(len(model.asked), 2)
+
+    def test_complaint_does_not_skip_the_budget(self):
+        world = World(self)
+        talk = [line(1, "bbb222", "уйди")]
+        self.put(world, talk, [report("bbb222", stamp=NOON)])
+        model = Scripted()
+        self.assertFalse(moderator.handle_world(world.folder, settings(world.links, per_hour=0), POLICY, call=model, now=NOON + 1.0))
+        self.assertFalse(moderator.handle_world(world.folder, settings(world.links, key=""), POLICY, call=model, now=NOON + 1.0))
+        self.assertEqual(model.asked, [])
+
+    def test_old_complaints_are_erased_with_the_journal(self):
+        world = World(self)
+        month = moderator.JOURNAL_DAYS * 86400
+        rows = [{"t": int(NOON - month - 3600), "on": "bbb222", "text": "давняя"}, {"t": int(NOON - 60), "on": "bbb222", "text": "свежая"}]
+        (world.folder / "reports.jsonl").write_text("\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n", encoding="utf-8")
+        self.assertEqual(moderator.prune_journal(world.folder, NOON), 1)
+        kept = (world.folder / "reports.jsonl").read_text(encoding="utf-8")
+        self.assertIn("свежая", kept)
+        self.assertNotIn("давняя", kept)
+
+    def test_policy_tells_that_a_complaint_is_not_a_proof(self):
+        self.assertIn("сигнал, куда смотреть, а не доказательство", moderator.load_policy())
+
+
 class WorldSideTests(unittest.TestCase):
     """Мир (scripts/net/chat_watch.gd) и служба говорят одними словами."""
 
@@ -484,6 +859,12 @@ class WorldSideTests(unittest.TestCase):
     def test_categories_match(self):
         self.assertEqual(self.keys_of("CATEGORY_NAMES"), set(moderator.CATEGORIES))
         self.assertEqual(set(moderator.CATEGORY_NAMES), set(moderator.CATEGORIES))
+
+    def test_report_reasons_match(self):
+        self.assertEqual(self.keys_of("REPORT_NAMES"), set(moderator.REPORT_REASONS))
+        rules = (Path(moderator.__file__).resolve().parents[2] / "scripts" / "core" / "chat_rules.gd").read_text(encoding="utf-8")
+        listed = re.search(r'const REPORT_KEYS: PackedStringArray = \[(.*?)\]', rules).group(1)
+        self.assertEqual(set(re.findall(r'"([a-z]+)"', listed)), set(moderator.REPORT_REASONS))
 
     def test_steps_match(self):
         self.assertEqual(self.keys_of("STEP_NAMES"), set(moderator.STEPS))
@@ -500,6 +881,14 @@ class SettingsTests(unittest.TestCase):
 
     def test_no_links_is_an_error(self):
         self.assertEqual(moderator.main([]), 2)
+
+    def test_line_pass_is_on_unless_switched_off(self):
+        got, _ = moderator.settings_from(["--links", "/srv/links"], env={})
+        self.assertEqual((got.lines, got.line_model, got.line_effort, got.line_per_hour),
+                         (True, moderator.DEFAULT_LINE_MODEL, "minimal", moderator.DEFAULT_LINE_PER_HOUR))
+        got, _ = moderator.settings_from(["--links", "/srv/links", "--lines", "off", "--line-per-hour", "50"],
+                                         env={"MODERATOR_LINE_MODEL": "MiniMax-M4"})
+        self.assertEqual((got.lines, got.line_model, got.line_per_hour), (False, "MiniMax-M4", 50))
 
 
 if __name__ == "__main__":

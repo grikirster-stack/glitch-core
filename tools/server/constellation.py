@@ -14,6 +14,11 @@
 
 Вместе с мирами ставится служба головы соседей (keeper_head.py, ADR-009, этап К3г): она
 придумывает соседям новые постройки. Миры при её установке не перезапускаются.
+
+Так же ставится служба-модератор чата (moderator.py, ADR-014): она читает разговоры в мирах и
+замурлыкивает обидное. Работать она начинает, только когда владелец положит ключ модели в
+закрытый файл ~/.config/glitch-core/moderator.env: без него служба молчит, и реплики детей
+никуда не уходят.
 Подробно — docs/constellation.md.
 """
 
@@ -43,7 +48,16 @@ UPDATER_TIMER = "glitch-autoupdate.timer"
 HEAD_UNIT = "glitch-keeper.service"
 HEAD_SCRIPT = "keeper_head.py"
 KEEPER_ENV = ".config/glitch-core/keeper.env"
+# Модератор чата: одна служба на все миры сервера, рядом с головой (она берёт у головы обращение
+# к модели). Ключ — в своём закрытом файле: положить его — решение владельца, с этого момента
+# реплики детей (после фильтра, без ников) уходят провайдеру модели.
+MODERATOR_UNIT = "glitch-moderator.service"
+MODERATOR_SCRIPT = "moderator.py"
+MODERATOR_FILES = (MODERATOR_SCRIPT, "moderation_policy.md", "moderation_line_policy.md")
+MODERATOR_ENV = ".config/glitch-core/moderator.env"
 DEFAULT_CONFIG = "~/.config/glitch-core/constellation.toml"
+# Каналы версий — те же, что понимает autoupdate.py (сверяет тест набора).
+CHANNELS = ("latest", "stable")
 
 
 @dataclass(frozen=True)
@@ -92,6 +106,9 @@ class Config:
     bind: str
     min_version: str
     worlds: tuple[World, ...]
+    # Канал версий для автообновления (autoupdate.py): «latest» — последний релиз, «stable» —
+    # версия из файла канала, та, что лежит в магазинах (ADR-015).
+    channel: str = "latest"
 
     @property
     def current(self):
@@ -151,7 +168,15 @@ def load(path):
         bind=str(raw.get("bind", "127.0.0.1")),
         min_version=str(raw.get("min_version", "v0.0.0")),
         worlds=tuple(worlds),
+        channel=channel_of(raw),
     )
+
+
+def channel_of(raw):
+    channel = str(raw.get("channel", "latest"))
+    if channel not in CHANNELS:
+        raise ValueError(f"channel — один из {', '.join(CHANNELS)}, а не {channel!r}")
+    return channel
 
 
 # ------------------------------------------------------------------ тексты файлов
@@ -208,7 +233,11 @@ WantedBy=default.target
 
 def autoupdate_toml(config):
     """Настройки tools/server/autoupdate.py: все запущенные миры обновляются разом."""
-    lines = [f'root = "{config.root.as_posix()}"', ""]
+    lines = [f'root = "{config.root.as_posix()}"']
+    if config.channel != "latest":
+        # Без строки автообновление ставит последний релиз — как было до каналов.
+        lines.append(f'channel = "{config.channel}"')
+    lines.append("")
     for world in config.worlds:
         if not world.enabled:
             continue
@@ -246,6 +275,32 @@ Environment=PYTHONUNBUFFERED=1
 # Файла или ключа нет — служба собирает постройки жребием, без модели.
 EnvironmentFile=-%h/{KEEPER_ENV}
 ExecStart=/usr/bin/python3 -B {home_spec(head_script_path())} --links {home_spec(config.links)}
+Restart=always
+RestartSec=10
+MemoryMax=200M
+
+[Install]
+WantedBy=default.target
+"""
+
+
+def moderator_dir():
+    """Где на сервере лежит служба-модератор: рядом с головой — у неё она берёт обращение к модели."""
+    return head_script_path().parent
+
+
+def moderator_unit_text(config):
+    """Файл службы-модератора. Ключ — из закрытого файла; нет файла — служба молчит."""
+    return f"""[Unit]
+Description=Мур-Глитч — модератор чата: читает разговоры в мирах и замурлыкивает обидное
+
+[Service]
+Environment=LANG=C.UTF-8
+Environment=PYTHONUNBUFFERED=1
+# Ключ MiniMax (MINIMAX_API_KEY) и настройки (MODERATOR_MODEL, MODERATOR_LINES, MODERATOR_PER_HOUR…).
+# Файла или ключа нет — служба молчит: реплики детей никуда не уходят, миры её не ждут.
+EnvironmentFile=-%h/{MODERATOR_ENV}
+ExecStart=/usr/bin/python3 -B {home_spec(moderator_dir() / MODERATOR_SCRIPT)} --links {home_spec(config.links)}
 Restart=always
 RestartSec=10
 MemoryMax=200M
@@ -359,6 +414,7 @@ def plan(config, kit):
     if not script.is_file() or script.read_bytes() != (kit / "autoupdate.py").read_bytes():
         steps.append(("обновление", "скрипт", f"поставить {script}"))
     steps += head_plan(config, kit)
+    steps += moderator_plan(config, kit)
     return steps
 
 
@@ -382,6 +438,38 @@ def head_plan(config, kit):
         steps.append(("голова", "запуск", f"запустить {HEAD_UNIT}"))
     elif fresh_script or fresh_unit:
         steps.append(("голова", "перезапуск", f"перезапустить {HEAD_UNIT} (миры не трогаются)"))
+    return steps
+
+
+def moderator_key_note():
+    """Что сказать про ключ модератора: он решает, уходят ли реплики детей модели."""
+    key_file = Path.home() / MODERATOR_ENV
+    if key_file.is_file():
+        return f"файл ключа {key_file} на месте: реплики (после фильтра, без ников) уходят модели"
+    return f"файла {key_file} нет — служба молчит, реплики никуда не уходят"
+
+
+def moderator_plan(config, kit):
+    """Шаги для службы-модератора: скрипт с политиками, файл службы, запуск. Миры она не трогает."""
+    missing = [name for name in MODERATOR_FILES + (HEAD_SCRIPT,) if not (kit / name).is_file()]
+    if missing:
+        return [("модератор", "пропуск", f"в наборе нет {', '.join(missing)}: служба-модератор не ставится — "
+                                          "скачайте их рядом с constellation.py")]
+    steps = []
+    folder = moderator_dir()
+    stale = [name for name in MODERATOR_FILES
+             if not (folder / name).is_file() or (folder / name).read_bytes() != (kit / name).read_bytes()]
+    if stale:
+        steps.append(("модератор", "скрипт", f"поставить в {folder}: {', '.join(stale)}"))
+    unit_path = config.units / MODERATOR_UNIT
+    fresh_unit = not unit_path.is_file() or unit_path.read_text(encoding="utf-8") != moderator_unit_text(config)
+    if fresh_unit:
+        steps.append(("модератор", "служба", f"служба {MODERATOR_UNIT}: читает разговоры и замурлыкивает обидное; "
+                                             + moderator_key_note()))
+    if not unit_status(MODERATOR_UNIT)["active"]:
+        steps.append(("модератор", "запуск", f"запустить {MODERATOR_UNIT}"))
+    elif stale or fresh_unit:
+        steps.append(("модератор", "перезапуск", f"перезапустить {MODERATOR_UNIT} (миры не трогаются)"))
     return steps
 
 
@@ -461,7 +549,7 @@ def apply(config, kit, force=False):
         print("Повторите позже или запустите с --force (игроков попросят выйти, мир сохранится).")
         return 2
     backup = backup_dir(config)
-    for name in [world.unit for world in config.worlds] + [UPDATER_UNIT, UPDATER_TIMER, HEAD_UNIT]:
+    for name in [world.unit for world in config.worlds] + [UPDATER_UNIT, UPDATER_TIMER, HEAD_UNIT, MODERATOR_UNIT]:
         if (config.units / name).is_file():
             shutil.copy2(config.units / name, backup / name)
     print(f"Прежние файлы служб — в {backup}")
@@ -523,6 +611,7 @@ def apply(config, kit, force=False):
             (config.units / UPDATER_TIMER).write_text((kit / UPDATER_TIMER).read_text(encoding="utf-8"), encoding="utf-8")
         systemctl("daemon-reload")
         install_head(config, kit)
+        install_moderator(config, kit)
     finally:
         systemctl("enable", "--now", UPDATER_TIMER, check=False)
     print("Готово. Проверка автообновления: systemctl --user start glitch-autoupdate.service; "
@@ -554,6 +643,32 @@ def install_head(config, kit):
           + ("" if key_file.is_file() else f"; файла {key_file} нет — постройки жребием, без модели"))
 
 
+def install_moderator(config, kit):
+    """Поставить и запустить службу-модератора. Миры при этом не перезапускаются."""
+    missing = [name for name in MODERATOR_FILES + (HEAD_SCRIPT,) if not (kit / name).is_file()]
+    if missing:
+        print(f"модератор: в наборе нет {', '.join(missing)} — служба-модератор не ставится")
+        return
+    folder = moderator_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    changed = False
+    for name in MODERATOR_FILES:
+        target = folder / name
+        if not target.is_file() or target.read_bytes() != (kit / name).read_bytes():
+            changed = True
+        shutil.copy2(kit / name, target)
+    (folder / MODERATOR_SCRIPT).chmod(0o755)
+    unit_path = config.units / MODERATOR_UNIT
+    want = moderator_unit_text(config)
+    if not unit_path.is_file() or unit_path.read_text(encoding="utf-8") != want:
+        unit_path.write_text(want, encoding="utf-8")
+        changed = True
+    systemctl("daemon-reload")
+    systemctl("enable", MODERATOR_UNIT, check=False)
+    systemctl("restart" if changed else "start", MODERATOR_UNIT, check=False)
+    print(f"модератор: служба {MODERATOR_UNIT} {systemctl('is-active', MODERATOR_UNIT, check=False)}; {moderator_key_note()}")
+
+
 def show_status(config):
     now = time.time()
     for world in config.worlds:
@@ -565,11 +680,15 @@ def show_status(config):
         print(f"{world.id:<16} {state:<11} {running_tag(status) or '—':<9} порт {world.port}  "
               f"игроков {'?' if count is None else count}  {age}  адрес {world.public or 'нет — мир не запускается'}")
     timer = systemctl("is-active", UPDATER_TIMER, check=False)
-    print(f"автообновление: таймер {timer}")
+    what = "последний релиз" if config.channel == "latest" else "версия из файла канала, та, что в магазинах"
+    print(f"автообновление: таймер {timer}, канал {config.channel} — {what}")
     key_file = Path.home() / KEEPER_ENV
     print(f"голова соседей: служба {systemctl('is-active', HEAD_UNIT, check=False)}; "
           + ("файл ключа на месте" if key_file.is_file() else f"файла {key_file} нет — постройки жребием"))
     for line in head_usage(config):
+        print(f"    {line}")
+    print(f"модератор чата: служба {systemctl('is-active', MODERATOR_UNIT, check=False)}; {moderator_key_note()}")
+    for line in moderator_usage(config):
         print(f"    {line}")
     return 0
 
@@ -585,6 +704,31 @@ def head_usage(config):
             continue
         lines.append(f"{world.id:<16} ответов {int(state.get('answered', 0))}, за {state.get('day', '—')}: "
                      f"обращений к модели {int(state.get('calls', 0))}, токенов {int(state.get('tokens', 0))}")
+    return lines
+
+
+def moderator_usage(config):
+    """По мирам: сколько раз модератор сегодня звал модель — про разговоры и про отдельные реплики —
+    и сколько жалоб игроков лежит в файле мира."""
+    lines = []
+    for world in config.worlds:
+        folder = config.links / "moderation" / world.id
+        counts = []
+        for name in ("mod_state.json", "line_state.json"):
+            try:
+                state = json.loads((folder / name).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                state = {}
+            counts.append((str(state.get("day", "—")), int(state.get("calls", 0) or 0), int(state.get("tokens", 0) or 0)))
+        try:
+            reports = sum(1 for row in (folder / "reports.jsonl").read_text(encoding="utf-8").splitlines() if row.strip())
+        except OSError:
+            reports = 0
+        if not folder.is_dir():
+            continue
+        (day, talks, talk_tokens), (line_day, replies, reply_tokens) = counts
+        lines.append(f"{world.id:<16} за {day if day != '—' else line_day}: разговоров {talks}, реплик {replies}, "
+                     f"токенов {talk_tokens + reply_tokens}; жалоб в файле {reports}")
     return lines
 
 
