@@ -6535,3 +6535,416 @@ class R10:
 
 
 EP.EPISODES["r10"] = R10
+
+
+class R02:
+    """Кто был первым роботом. Заводные куклы-автоматы и перфокарты станка — только рассказ; в кадре — перфокарта
+    заводного котика (docs/clockwork.md, «Перфокарты»), настоящая механика. У Тима пульт с лентой «шаг, шаг,
+    кругом, шаг, шаг, кругом»; у Кира — пульт с пустой лентой. Тим сам открывает окно пульта, жмёт «пуск», потом
+    «карты», «записать ленту» и «в мир». Кир в своём окне (в кадр оно не попадает) берёт карту из карт этого
+    мира, ставит её «на ленту» и жмёт «пуск»: его котик делает то же самое. Проверка — в кадре: новая лента
+    «шаг, шаг, шаг, кругом» на пульте Кира. Её и стенд ставит режиссёр, он же ставит ленту Тиму. Рисунок съёмки —
+    табло «перфокарта»: столбик на клетку ленты, дырочка — команда; дырочки стоят по ленте из игры, как на карте
+    игры (нижний ряд — шаг, верхний — кругом)."""
+
+    SERIES = "robotics"
+    TITLE = ("Кто был первым роботом?", "Мур-Глитч · робототехника с котиками")
+    TITLE_BIG = ("КТО БЫЛ", "ПЕРВЫМ РОБОТОМ?")
+    B, A = 352, 361                              # пульт Кира (котик справа, в 353) и пульт Тима (котик слева, в 360)
+    KIR_X, TIM_X = 351, 362
+    CENTER = 357.3                               # середина площадки — для вертикального кадра
+    WIDE_X = 357.0
+    WINDOW_X = 355.0                             # сюда едет широкий кадр под окно Тима: пульт — правее окна
+    TALL_ZOOM = 2.5                              # узкий кадр: тринадцать с половиной клеток в ширину
+    TALL_Y = 35.5
+    CAM_Y = 39.0
+    NOTE = (357.0, 35.6)                         # заметки под рассказом — над табло (широкий кадр)
+    NOTE_TALL = (357.3, 34.8)                    # в узком кадре — под табло
+    SPOT = (NOTE, NOTE_TALL)
+    DANCE = [STEP, STEP, TURN, STEP, STEP, TURN]     # лента Тима: два шага, кругом — и обратно
+    TEST = [STEP, STEP, STEP, TURN]                  # лента для «проверь себя»
+    MUSIC = "snow"
+    LINES = {      # реплики котиков — не длиннее 70 знаков
+        "k01": ("k", "Тим, а кто был самым первым роботом?"),
+        "t01": ("t", "Заводная кукла! Ей почти триста лет. Мой котик — её правнук."),
+        "n01": ("n", "Почти триста лет назад заводная кукла играла на флейте. Позже другая научилась писать "
+                     "пером. Программа у них была внутри — на валике с выступами."),
+        "n02": ("n", "Потом программу научились менять. Ткацкий станок читал узор с карт с дырочками — "
+                     "перфокарт. Сменил карты — узор другой."),
+        "t02": ("t", "У котика тоже есть перфокарта! Запишу ленту и отдам карту Киру."),
+        "n03": ("n", "Вот карта. Каждый столбик — одна команда. Дырочка в нижнем ряду — шаг. В верхнем — кругом."),
+        "k02": ("k", "Беру карту — и ставлю своему котику!"),
+        "k03": ("k", "Танцует то же самое! А ведь я его не учил."),
+        "n04": ("n", "Программу стало можно хранить отдельно от машины. Записал один раз — и ставь хоть сотне "
+                     "роботов."),
+        "n05": ("n", "Проверь себя. На новой карте три дырочки внизу и одна наверху. Что сделает котик?"),
+        "k04": ("k", "Три шага и кругом! Я прочитал карту."),
+        "n06": ("n", "Запомни. Прадедушки роботов — заводные куклы. Их программа была на валике с выступами. "
+                     "Потом её стали записывать на перфокарты: сменил карту — сменил программу."),
+    }
+    BEATS = {      # реплики котиков идут по частям; под рассказом — заметки: (слова или секунда, текст, кто или точка)
+        "t01": ["Ей почти", "Мой котик"],
+        "n01": [(0.3, "почти 300 лет назад", SPOT), ("Позже другая", "кукла писала пером", SPOT),
+                ("Программа у них", "программа — валик с выступами", SPOT)],
+        "n02": [(0.3, "программу можно менять", SPOT), ("Ткацкий станок", "станок читал карты", SPOT),
+                ("Сменил карты", "другие карты — другой узор", SPOT)],
+        "t02": ["Запишу"],
+        "n03": [("Каждый столбик", "столбик — команда", SPOT)],
+        "k03": ["А ведь"],
+        "n04": [(0.3, "программа — отдельно от машины", SPOT), ("Записал один раз", "одна карта — сто роботов", SPOT)],
+    }
+    CUT = [("старт", 0, "конец", 0, {"hold": 2.5, "fade_out": 1.5})]
+    CHAPTERS = [("старт", "Заводные куклы"), ("станок", "Карты с дырочками"), ("карта", "Перфокарта котика"),
+                ("танец", "Карта у другого робота"), ("проверь", "Проверь себя"), ("вывод", "Что запомнить")]
+    # Крючок — Кир поставил карту Тима своему котику, и тот танцует тот же танец. Голосов и облачков нет.
+    HOOK = ("танец", 0, 135)
+    CARDS = [
+        ("title", "abs", 0.25, 3.6, {}),
+        ("summary", "n06", 0.0, None, {"rows": [      # строки — по словам реплики, длина — по голосу
+            ("Прадедушки роботов", "spin", "ПРАДЕДУШКИ РОБОТОВ — ЗАВОДНЫЕ КУКЛЫ", "", 0, (255, 255, 255)),
+            ("Их программа", "bits", "ПРОГРАММА — ВАЛИК С ВЫСТУПАМИ", "", 0, (255, 255, 255)),
+            ("Потом её", "bulb", "СМЕНИЛ КАРТУ — СМЕНИЛ ПРОГРАММУ", "", 0, (255, 216, 110))]}),
+    ]
+    PACK = {
+        "hook_text": ["КАРТА С ДЫРОЧКАМИ —", "И КОТИК ТАНЦУЕТ!"],
+        # В широком крючке подпись — одной строкой над табло «перфокарта».
+        "hook_text_wide": ["КАРТА С ДЫРОЧКАМИ — И КОТИК ТАНЦУЕТ!"], "hook_text_y": 0.11,
+        "hook_say": "Кир взял карту с дырочками — и его котик танцует тот же танец!",
+        "hook_crop": (640, 360, 1.0),
+        "hook_crop_portrait": (540, 960, 1.0),
+        "thumb_portrait": (540, 960, 1.0),
+        "shorts_cats": False,
+        "outro_title": "КТО БЫЛ ПЕРВЫМ РОБОТОМ?",
+        "outro_big": "ПОДПИШИСЬ!",
+        "outro_say": "Теперь ты знаешь, кто был первым роботом. Ставь лайк и подписывайся на канал Кирборг — "
+                     + OUTRO_NEXT,
+        "cats": ("tim_stand", "kira_stand"),
+        "thumbs": {"a": ["ПРОГРАММА НА КАРТЕ!"], "b": ["ПРОЧИТАЙ ДЫРОЧКИ!"],
+                   "shorts": ["ПРОГРАММА", "НА КАРТЕ!"],
+                   "sticker": "ПЕРВЫЕ РОБОТЫ", "sticker_a": (0.5, 0.945), "sticker_b": (0.5, 0.945),
+                   "sticker_shorts": (0.5, 0.91)},
+        # Превью: A — котик Кира танцует по карте Тима, над стендом табло «перфокарта». B — новая карта
+        # из проверки. Заголовок — одной строкой над табло. Рисунков котиков по краям нет: Тим и Кир — из игры.
+        "thumb_a_at": ("танец", 1.9), "thumb_a_crop": (640, 360, 1.0), "thumb_a_cats": (None, None),
+        "thumb_b_at": ("новая", 0.3), "thumb_b_crop": (640, 360, 1.0), "thumb_b_cats": (None, None),
+        "yt_title": "Кто был первым роботом? Заводные куклы и карты с дырочками | Мур-Глитч",
+        "yt_alt": ["Перфокарта: как программу записали дырочками",
+                   "Заводная кукла, ткацкий станок и заводной котик: откуда взялись программы"],
+        "yt_about": [
+            "Кто был самым первым роботом? Почти триста лет назад заводная кукла играла на флейте, позже "
+            "другая писала пером — их программа была на валике с выступами. А потом программу научились "
+            "менять: ткацкий станок читал узор с карт с дырочками — перфокарт.",
+            "У заводного котика в игре «Мур-Глитч» тоже есть перфокарта. Тим записывает на неё ленту своего "
+            "котика и отдаёт карту Киру. Кир ставит её своему котику — и тот танцует тот же танец, хотя его "
+            "никто не учил. Программу стало можно хранить отдельно от машины.",
+            "Перфокарта в ролике настоящая — так это работает в игре: Тим сам жмёт «записать ленту» и «в мир», "
+            "Кир сам берёт карту и ставит её на ленту своего пульта. Стенд поставил монтаж, он же поставил "
+            "ленту котику Тима и новую ленту для «проверь себя». Табло «перфокарта» нарисовано: дырочки стоят "
+            "так же, как на карте в игре. О заводных куклах и ткацком станке мы только рассказали.",
+        ],
+        "yt_remember": ["прадедушки роботов — заводные куклы;",
+                        "их программа была на валике с выступами;",
+                        "потом программу стали записывать на перфокарты;",
+                        "сменил карту — сменил программу."],
+        "yt_tags": ["Мур-Глитч", "Мур Глитч", "котики", "робототехника для детей", "первый робот",
+                    "перфокарта", "заводные куклы", "история роботов", "программа робота",
+                    "научпоп для детей", "почемучка", "KirBorgG", "игра про котиков", "пиксельная игра"],
+        "yt_hash": "#МурГлитч #робототехника #роботы",
+        "yt_home": "Попробуй дома: сделай свою перфокарту. Возьми полоску бумаги в клетку: дырочка в нижнем "
+                   "ряду — шаг, в верхнем — поворот. Проколи карандашом программу и дай другу: пусть пройдёт "
+                   "по твоей карте.",
+        "yt_shorts": "Карта с дырочками — и котик танцует! Кто был первым роботом?",
+        "yt_playlist": PLAYLIST,
+    }
+
+    @classmethod
+    def run(cls, S, tim, kir):
+        portrait = tim.portrait_center is not None
+        A, B = cls.A, cls.B
+        home_a, home_b = A - 1, B + 1
+        middle = cls.CENTER if portrait else cls.WIDE_X
+        results = {}
+        number = {word: code for code, word in WORDS.items()}
+
+        def clock(ack):
+            return float((((ack.get("status") or {}).get("game") or {}).get("time")) or 0.0)
+
+        def read():
+            """Оба пульта из игры: лента словами, состояние, клетка котика, куда смотрит, сколько команд выполнено."""
+            ack = tim.act([{"setup": {"mprobe": [B, G, A, G]}, "dur": 0}, {"wait": 0.1}])
+            found = {tuple(m["cell"]): m for m in ack.get("mprobe") or []}
+            out = {"time": clock(ack)}
+            for name, x in (("a", A), ("b", B)):
+                pult = found.get((x, G)) or {}
+                tape = [word for word in str(pult.get("tape") or "").split(", ") if word]
+                out[name] = {"tape": tape, "state": int(pult.get("state", 0)), "cat": list(pult.get("cat") or []),
+                             "face": pult.get("face"), "steps": int(pult.get("steps", 0))}
+            return out
+
+        def panel_of(ack):
+            return (((ack or {}).get("status") or {}).get("panel") or {}).get("clockwork") or {}
+
+        def tags():
+            rows = [{"at": [B + 0.5, 42.6], "text": "пульт Кира", "color": C_NOTE},
+                    {"at": [A + 0.5, 42.6], "text": "пульт Тима", "color": C_NOTE}]
+            return {"tags": rows}
+
+        def card_board(words, title):
+            """Табло «перфокарта»: столбик — клетка ленты, дырочка — бит номера команды, как на карте игры:
+            нижний ряд — единица (шаг), верхний — двойка (кругом). Слова ленты — из игры."""
+            codes = [number[word] for word in words]
+            rows = [["●" if (code >> bit) & 1 else "" for code in codes] for bit in (1, 0)]
+            width = 22 if portrait else 26
+            span = len(codes) * width / 16.0 + 2.0           # клетки и столбец подписей рядов — он левее точки at
+            left, y = middle - span / 2.0 + 2.0, (30.6 if portrait else 36.5)
+            return {"board": [{"id": "card", "remove": True},
+                              {"id": "card", "at": [left, y], "cell": [width, 13], "title": title,
+                               "side": ["кругом", "шаг"], "cells": rows, "font": 11, "grow": 0.4}]}
+
+        def marked(label):
+            S.mark(tim, label, tim.act([{"wait": 0.05}]))
+
+        def look(dx, smooth):
+            """Камера едет на dx клеток вбок от середины площадки; в узком кадре вместо этого поднимается."""
+            if portrait:
+                rise = 0.8 if dx else 0.0
+                return {"setup": {"cam": {"at": [middle * 16, (cls.TALL_Y - rise) * 16], "smooth": smooth}}, "dur": 0}
+            return pan_setup(tim, (middle + dx, cls.CAM_Y), smooth)
+
+        def tim_window(show):
+            """Тим у своего пульта: открывает окно клавишей E или закрывает его. В широком кадре окно стоит
+            слева, и кадр съезжает так, чтобы пульт и котик Тима были правее окна."""
+            if show:
+                steps = [{"setup": {"clockwork_ui": {"dock": 0 if portrait else -1}}, "dur": 0}]
+                if not portrait:
+                    steps.append(pan_setup(tim, (cls.WINDOW_X, cls.CAM_Y), 2.5))
+                steps += [{"goto": [cls.TIM_X, G], "max": 5}, {"face": -1}, {"use": [A, G], "key": 69}, {"wait": 0.4}]
+                found = panel_of(tim.act(steps))
+                if not found:
+                    S.note("режиссёр: окно пульта Тиму открыл режиссёр")
+                    tim.act([{"setup": {"clockwork_ui": {"at": [A, G], "dock": 0 if portrait else -1}}}, {"wait": 0.3}])
+                return
+            steps = [{"setup": {"clockwork_ui": False}, "dur": 0}]
+            if not portrait:
+                steps.append(pan_setup(tim, (middle, cls.CAM_Y), 2.0))
+            tim.act(steps + [{"wait": 0.15}])
+
+        def tim_click(name, gap=0.5):
+            """Щелчок Тима по кнопке окна: точка кнопки — из статуса игры. Нет точки — та же кнопка по имени."""
+            pads = panel_of(tim.act([{"wait": 0.05}])).get("buttons") or {}
+            if name in pads:
+                tim.act([{"click": list(pads[name]), "dur": gap}])
+            else:
+                S.note("режиссёр: кнопку окна Тима нажал режиссёр по имени —", name)
+                tim.act([{"setup": {"clockwork_press": name}, "dur": 0}, {"wait": gap}])
+            return panel_of(tim.act([{"wait": 0.05}]))
+
+        def kir_press(name, wait=0.3):
+            """Кнопка окна Кира по имени: окно — в его игре, в кадр оно не попадает."""
+            return panel_of(kir.soft([{"setup": {"clockwork_press": name}, "dur": 0}, {"wait": wait}]))
+
+        def kir_window(show):
+            if not show:
+                kir.soft([{"setup": {"clockwork_ui": False}, "dur": 0}, {"wait": 0.1}])
+                return {}
+            found = panel_of(kir.soft([{"goto": [cls.KIR_X, G], "max": 5}, {"face": 1}, {"use": [B, G], "key": 69},
+                                       {"wait": 0.3}]))
+            if not found:
+                S.note("режиссёр: окно пульта Киру открыл режиссёр")
+                found = panel_of(kir.soft([{"setup": {"clockwork_ui": {"at": [B, G]}}}, {"wait": 0.3}]))
+            return found
+
+        def ride(name, done=None, sway=0.0, limit=8.0):
+            """Котик идёт по ленте: ждать, пока встанет. Вернуть последний опрос и самый дальний его столбец.
+            done — что сделать в миг, когда он встал; sway — на сколько клеток камера съезжает, пока он идёт."""
+            if sway:
+                tim.act([look(sway, 0.5)])
+            now = read()
+            begin, reach = now["time"], []
+            while True:
+                now = read()
+                if now[name]["cat"]:
+                    reach.append(now[name]["cat"][0])
+                elapsed = now["time"] - begin
+                if (now[name]["state"] != 1 and elapsed > 0.8) or elapsed > limit:
+                    break
+            if done is not None:
+                done()
+            if sway:
+                tim.act([look(0.0, 0.8)])
+            return now, reach
+
+        def at_phrase(key, phrase):
+            """Секунда реплики, на которой звучит фраза: доля знаков до неё от длины голоса."""
+            text = cls.LINES[key][1]
+            return S.dur[key] * text.index(phrase) / len(text)
+
+        EP.prepare(tim, kir)
+        if not portrait:
+            tim.act([{"setup": {"say_style": {"clamp": [0.01, 0.99]}}, "dur": 0}])
+        INF.hide_vine(S, tim)
+        # Стенд ставит режиссёр: два пульта с котиками. Ленту — танец из шести команд — он ставит пульту Тима;
+        # лента пульта Кира пуста.
+        tim.act([{"setup": {"hide": {"plants": [cls.KIR_X - 8, cls.TIM_X + 8]}}, "dur": 0},
+                 {"setup": {"teleport": [[TIM] + PD.stand(cls.TIM_X + 1), [KIR] + PD.stand(cls.KIR_X)],
+                            "build": [[B, G, "Clockwork", 0], [A, G, "Clockwork", 1]]}}, {"wait": 0.3},
+                 {"setup": {"machine_set": [[A, G, {"tape": list(cls.DANCE)}]]}}, {"wait": 0.6}])
+        EP.both(lambda: tim.act([{"face": -1}]), lambda: kir.soft([{"face": 1}]))
+        near = [n["idx"] for n in tim.status().get("npcs", []) if abs(n["cell"][0] - cls.CENTER) < 45]
+        tim.act([{"setup": {"npc_hide": near}}])
+        PD.cam(tim, at=(middle, cls.CAM_Y), zoom=3.0 if portrait else 4.4, smooth=0)
+        if portrait:
+            tim.act([{"setup": {"cam": {"at": [middle * 16, cls.TALL_Y * 16], "zoom": cls.TALL_ZOOM, "smooth": 0}},
+                      "dur": 0}])
+        # До записи: свои карты Тима стёрты — в профиле могла остаться карта прошлого дубля.
+        tim_window(True)
+        cards = (tim_click("cards", 0.3).get("cards") or {})
+        cards = (tim_click("cards:mine", 0.2).get("cards") or {})
+        wiped = 0
+        while (cards.get("list") or []) and wiped < 14:
+            tim_click("card:0", 0.15)
+            cards = (tim_click("cards:del", 0.2).get("cards") or {})
+            wiped += 1
+        world_before = list((tim_click("cards:world", 0.2).get("cards") or {}).get("list") or [])
+        tim_click("cards:mine", 0.2)
+        tim_click("cards:close", 0.2)
+        tim_window(False)
+        tim.act([{"goto": [cls.TIM_X + 1, G], "max": 5}, {"face": -1}, {"wait": 0.6}])
+        first = read()
+        S.note("стенд: лента Тима, лента Кира, котики (клетка и куда смотрят), стёрто старых карт, карт мира:",
+               first["a"]["tape"], first["b"]["tape"], first["a"]["cat"], first["a"]["face"], first["b"]["cat"],
+               first["b"]["face"], wiped, world_before)
+        dance = [WORDS[code] for code in cls.DANCE]
+        if (first["a"]["tape"] != dance or first["b"]["tape"] or first["a"]["cat"] != [home_a, G]
+                or first["b"]["cat"] != [home_b, G] or world_before):
+            raise RuntimeError(f"стенд не готов: {first['a']}, {first['b']}, карт мира {world_before}")
+        tim.act([{"setup": tags(), "dur": 0}])
+        ack = tim.act([{"wait": 0.4}])
+        S.mark(tim, "старт", ack)
+
+        # 1. Заводные куклы. Под ответ Тима его котик танцует по ленте: «пуск» Тим жмёт сам, в окне пульта.
+        S.say(tim, "k01", pause=0.2)
+
+        S.say(tim, "t01", pause=0.2, block=False)
+        tim.act([look(-0.6, 0.5)])                   # под долгую реплику кадр не стоит
+        after(S, tim, "t01", 0.2)
+        # «Пуск» — в начале рассказа: котик танцует, пока рассказчица говорит о заводных куклах.
+        S.say(tim, "n01", pause=0.3, block=False)
+        tim_window(True)
+        tim_click("run", 0.2)
+        tim_window(False)
+        own, reach = ride("a", sway=-0.8)
+        results["танец Тима"] = (own["a"]["state"] == 2 and own["a"]["cat"] == [home_a, G] and own["a"]["steps"] == 6
+                                 and min(reach) == home_a - 2)
+        S.note("танец котика Тима — состояние пульта, клетка котика, выполнено команд, самый дальний столбец:",
+               own["a"]["state"], own["a"]["cat"], own["a"]["steps"], min(reach),
+               "" if results["танец Тима"] else "ОПЫТ НЕ СОШЁЛСЯ")
+        after(S, tim, "n01", 0.3)
+
+        # 2. Перфокарты ткацкого станка — рассказ.
+        marked("станок")
+        S.say(tim, "n02", pause=0.3, block=False)
+        tim.act([look(0.8, 0.6)])
+        tim.act([{"wait": max(0.1, S.dur["n02"] * 0.5)}, look(0.0, 0.8)])
+        after(S, tim, "n02", 0.3)
+
+        # 3. Перфокарта котика: Тим записывает ленту на карту и отдаёт карту в мир — сам, в окне пульта.
+        marked("карта")
+        saved = {}
+
+        def write_card():
+            tim_window(True)
+            tim_click("cards", 0.7)
+            saved["save"] = tim_click("cards:save", 1.1)
+            saved["share"] = tim_click("cards:share", 1.1)
+            tim_click("cards:close", 0.3)
+            tim_window(False)
+            tim.act([{"goto": [cls.TIM_X + 1, G], "max": 4}, {"face": -1}])
+
+        staged(S, tim, "t02", [(0.3, write_card)])
+        mine = list(((saved.get("save") or {}).get("cards") or {}).get("list") or [])
+        info = str(((saved.get("save") or {}).get("cards") or {}).get("info") or "")
+        shared = str((saved.get("share") or {}).get("note") or "")
+        results["карта записана"] = len(mine) == 1 and ", ".join(dance) in info and "в картах этого мира" in shared
+        S.note("карта — своих карт у Тима, строка о карте, что сказало окно после «в мир»:", mine, info, shared,
+               "" if results["карта записана"] else "ОПЫТ НЕ СОШЁЛСЯ")
+        tim.act([{"setup": card_board(read()["a"]["tape"], "ПЕРФОКАРТА"), "dur": 0}])
+        show_step = lambda cell: (lambda: tim.act([{"setup": {"board": [{"id": "card", "mark": [cell]}]}, "dur": 0}]))
+        staged(S, tim, "n03", [(at_phrase("n03", "Дырочка в нижнем"), show_step([1, 0])),
+                               (at_phrase("n03", "В верхнем"), show_step([0, 2]))], pause=0.3)
+        tim.act([{"setup": {"board": [{"id": "card", "mark": []}]}, "dur": 0}])
+
+        # 4. Кир берёт карту из карт этого мира и ставит её на ленту своего пульта — в своём окне.
+        taken = {}
+
+        def take_card():
+            kir_window(True)
+            kir_press("cards")
+            taken["world"] = kir_press("cards:world")
+            kir_press("card:0")
+            taken["load"] = kir_press("cards:load", 0.5)
+
+        staged(S, tim, "k02", [(0.3, take_card)])
+        world = list(((taken.get("world") or {}).get("cards") or {}).get("list") or [])
+        got = read()
+        results["карта у Кира"] = len(world) == 1 and got["b"]["tape"] == dance
+        S.note("у Кира — карт этого мира, лента его пульта после «на ленту»:", world, got["b"]["tape"],
+               "" if results["карта у Кира"] else "ОПЫТ НЕ СОШЁЛСЯ")
+
+        # 5. Крючок ролика (HOOK): котик Кира танцует по карте Тима. Облачков и голосов в этом куске нет.
+        tim.act([{"setup": {"say": {"who": TIM, "text": " ", "t": 0.03}}, "dur": 0},
+                 {"setup": {"say": {"who": KIR, "text": " ", "t": 0.03}}, "dur": 0}, {"wait": 0.05}])
+        marked("танец")
+        begin = read()["time"]
+        kir_press("run", 0.1)
+        kir_window(False)
+        other, reach = ride("b", sway=0.8)
+        rest = cls.HOOK[2] / 30.0 + 0.2 - (read()["time"] - begin)
+        if rest > 0.03:
+            tim.act([{"wait": rest}])
+        results["танец Кира"] = (other["b"]["state"] == 2 and other["b"]["cat"] == [home_b, G]
+                                 and other["b"]["steps"] == 6 and max(reach) == home_b + 2)
+        S.note("танец котика Кира по карте — состояние пульта, клетка котика, выполнено команд, самый дальний "
+               "столбец:", other["b"]["state"], other["b"]["cat"], other["b"]["steps"], max(reach),
+               "" if results["танец Кира"] else "ОПЫТ НЕ СОШЁЛСЯ")
+        S.say(tim, "k03", pause=0.3)
+        S.say(tim, "n04", pause=0.3, block=False)
+        tim.act([look(-0.8, 0.6)])
+        tim.act([{"wait": max(0.1, S.dur["n04"] * 0.5)}, look(0.0, 0.8)])
+        after(S, tim, "n04", 0.3)
+
+        # 6. Проверка — в кадре: новая лента на пульте Кира (её ставит режиссёр) и её карта на табло.
+        marked("проверь")
+        test = [WORDS[code] for code in cls.TEST]
+
+        def new_card():
+            tim.act([{"setup": {"machine_set": [[B, G, {"tape": list(cls.TEST)}]]}, "dur": 0}, {"wait": 0.2}])
+            tim.act([{"setup": card_board(read()["b"]["tape"], "НОВАЯ КАРТА"), "dur": 0}])
+
+        S.say(tim, "n05", pause=0.3, block=False)
+        tim.act([{"wait": 0.3}])
+        new_card()
+        tim.act([{"wait": 0.5}])
+        marked("новая")                              # миг для превью B: новая карта на табло, облачков нет
+        tim.act([{"wait": 0.5}, look(-0.6, 0.5)])    # под вопрос кадр не стоит: камера едет к котику Кира
+        after(S, tim, "n05", 0.4)
+        kir_window(True)
+        kir_press("run", 0.1)
+        kir_window(False)
+        check, reach = ride("b", done=lambda: S.say(tim, "k04", pause=0.5, block=False), sway=0.8)
+        results["проверка"] = (check["b"]["tape"] == test and check["b"]["state"] == 2 and check["b"]["steps"] == 4
+                               and check["b"]["cat"] == [home_b + 3, G] and check["b"]["face"] == -1)
+        S.note("проверка — лента пульта Кира, состояние, выполнено команд, клетка котика, куда смотрит:",
+               check["b"]["tape"], check["b"]["state"], check["b"]["steps"], check["b"]["cat"], check["b"]["face"],
+               "" if results["проверка"] else "ОПЫТ НЕ СОШЁЛСЯ")
+        after(S, tim, "k04", 0.5)
+        marked("вывод")
+        S.say(tim, "n06", pause=1.2)
+        ack = tim.act([{"wait": 0.3}])
+        S.mark(tim, "конец", ack)
+        S.note("ИТОГ ОПЫТА: лента Тима записана на карту и отдана в мир; Кир поставил её своему котику, и тот "
+               "прошёл ту же ленту; по новой карте котик сделал три шага и повернулся",
+               len(results) == 5 and all(results.values()), results)
+
+
+EP.EPISODES["r02"] = R02
