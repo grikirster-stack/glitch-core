@@ -764,6 +764,18 @@ func notify(text: String, color: Color, icon: int = 0) -> void:
 	_note_serial += 1
 
 
+## Поменять слова уведомления, которое ещё на экране: хост поправил реплику чата
+## (NetChat._fix). Время показа то же. true — такое уведомление было.
+func replace_note(old_text: String, new_text: String) -> bool:
+	old_text = device_words(old_text)
+	for note in notes:
+		if String(note["text"]) == old_text:
+			note["text"] = device_words(new_text)
+			_note_serial += 1
+			return true
+	return false
+
+
 ## Убрать все уведомления (новый забег: UI.bind).
 func clear_notes() -> void:
 	notes.clear()

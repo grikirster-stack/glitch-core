@@ -10,6 +10,10 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * хозяин переводит игру в «только фразы» — текст Ани отклонён с объяснением;
 ##  * модератор замурлыкал Аню: её свой текст доходит до всех мурчанием, готовая фраза —
 ##    словами; ей самой сказано почему, остальным — нет; мурчание в окно модератора не идёт;
+##  * цензор (ADR-014, § 3.6) отвечает про каждую реплику: пока он молчит, обидную реплику Ани
+##    видит только она сама; ответил «обидная» — остальным она приходит мурчанием, и у Ани её
+##    слова становятся мурчанием. Ответ опоздал — реплика ушла словами, а потом хост правит её
+##    у всех: в окне чата, в облачке и в строке HUD. Обычная реплика приходит словами;
 ##  * Борис перестал слушать Аню — её фразу он не видит, остальные видят;
 ##  * у Бориса чат выключен настройкой — фразу хоста он не видит и сам сказать не может;
 ##  * «большой сервер» (все слышат только рядом): Борис далеко — фраза Ани до него не идёт;
@@ -33,6 +37,12 @@ const RUDE_SHOWN: String = "привет, ты фыр мяф"
 ## (ChatFilter.purr): слово — кошачий звук, знак в конце остаётся.
 const PURR_TEXT: String = "уходи, с тобой никто не играет!"
 const PURR_SHOWN: String = "мур мрр фыр мяф мяу мур!"
+## Реплики для цензора: слов из списков в них нет, фильтр их не трогает.
+const CENSOR_TEXT: String = "ты всё портишь, уйди отсюда"
+const LATE_TEXT: String = "с тобой скучно играть"
+const FINE_TEXT: String = "го строить маяк"
+## Сколько секунд хост ждёт цензора в части «ответ опоздал».
+const LATE_HOLD: float = 0.4
 
 var _notes: Array = []
 
@@ -161,6 +171,7 @@ func run_host() -> void:
 	# Срок вышел: дальше Аню снова слышно словами.
 	watch.purred.clear()
 	c._sender(anya_peer)["purr_until"] = 0.0
+	await _host_censor(c, watch)
 	watch.mode = ChatWatch.Mode.ADVISE
 
 	# --- Борис не слушает Аню: остальные её слышат.
@@ -204,20 +215,102 @@ func run_host() -> void:
 	refused0 = int(c.stats["refused"])
 	await barrier("junk")
 	await wait(1.0)
-	ok("хост: битые кадры чата пропущены молча", int(c.stats["sent"]) == sent0
-			and int(c.stats["refused"]) <= refused0 + 1, str(c.stats))
+	ok("хост: битые кадры чата и «правка» от клиента пропущены молча", int(c.stats["sent"]) == sent0
+			and int(c.stats["refused"]) <= refused0 + 1 and int(c.stats.get("fixed", 0)) == 1, str(c.stats))
 	await barrier("done")
 	Game.notification.disconnect(_on_note)
 	# Окно разговора — времянка сценария: убрать узел и его папку.
 	var root_dir: String = ProjectSettings.globalize_path(ChatWatch.test_dir)
 	watch.free()
-	for leaf in ["window.json", "window.json.tmp", "verdict.json", "log.jsonl", "sanctions.json", "sanctions.json.tmp"]:
+	for leaf in ["window.json", "window.json.tmp", "verdict.json", "lines.json", "log.jsonl", "sanctions.json", "sanctions.json.tmp"]:
 		DirAccess.remove_absolute(root_dir + "moderation/mp/" + leaf)
 	for folder in ["moderation/mp", "moderation", ""]:
 		DirAccess.remove_absolute(root_dir + folder)
 	ChatWatch.test_dir = ""
 	ChatWatch.test_id = ""
 	finish()
+
+
+## Цензор (ADR-014, § 3.6): служба отвечает про каждую реплику. Службу играет сценарий — он
+## пишет её файл lines.json: «я жива» и ответы про реплики.
+func _host_censor(c: NetChat, watch: ChatWatch) -> void:
+	var purr: String = ChatFilter.purr(CENSOR_TEXT)
+	var late_purr: String = ChatFilter.purr(LATE_TEXT)
+	watch.mode = ChatWatch.Mode.ACT
+	watch.hold_sec = 20.0                  # цензор «думает», пока все смотрят, у кого что видно
+	_censor_says(watch, [])
+	ok("хост: служба жива — реплики со своим текстом ждут цензора", ChatWatch.acting() and ChatWatch.wait_sec() > 0.0
+			and purr != CENSOR_TEXT and late_purr != LATE_TEXT)
+	await barrier("censor")
+	ok("хост: реплика Ани придержана — ушла только ей самой",
+			await wait_until(func() -> bool: return c.hold.held() == 1, WAIT) and _said(NICKS[0], CENSOR_TEXT) == 0
+			and watch.line_wait.size() == 1 and String(watch.lines[-1]["text"]) == CENSOR_TEXT, str(c.history))
+	await barrier("censor_held")
+	await barrier("censor_seen")
+	_censor_says(watch, [{"n": int(watch.lines[-1]["n"]), "v": "bad", "category": "bullying"}])
+	ok("хост: цензор ответил «обидная» — реплика пришла мурчанием, слов Ани у хоста не было",
+			await wait_until(func() -> bool: return _said(NICKS[0], purr) == 1, WAIT) and _said(NICKS[0], CENSOR_TEXT) == 0
+			and c.hold.lines.is_empty() and int(c.stats.get("censored", 0)) == 1 and int(c.stats.get("held", 0)) == 1,
+			"%s %s" % [str(c.stats), str(c.history)])
+	ok("хост: «так не надо» — только Ане", _noted(ChatWatch.NOTE_LINE) == 0)
+	await barrier("censor_bad")
+	# Ответ опоздал: реплика ушла как есть, потом её правят.
+	watch.hold_sec = LATE_HOLD
+	await barrier("censor_late")
+	ok("хост: цензор молчит дольше срока — реплика Ани пришла словами, очередь её помнит",
+			await wait_until(func() -> bool: return _said(NICKS[0], LATE_TEXT) == 1, WAIT)
+			and c.hold.held() == 0 and c.hold.lines.size() == 1, str(c.history))
+	await barrier("censor_late_out")
+	_censor_says(watch, [{"n": int(watch.lines[-1]["n"]), "v": "bad", "category": "bullying"}])
+	ok("хост: запоздалый ответ — слова Ани в окне чата стали мурчанием",
+			await wait_until(func() -> bool: return _said(NICKS[0], late_purr) == 1, WAIT) and _said(NICKS[0], LATE_TEXT) == 0
+			and int(c.stats.get("fixed", 0)) == 1 and int(c.stats.get("censored", 0)) == 2, "%s %s" % [str(c.stats), str(c.history)])
+	await barrier("censor_fixed")
+	# Обычная реплика.
+	watch.hold_sec = 20.0
+	await barrier("censor_fine")
+	ok("хост: обычная реплика тоже ждёт цензора",
+			await wait_until(func() -> bool: return c.hold.held() == 1, WAIT) and _said(NICKS[0], FINE_TEXT) == 0)
+	_censor_says(watch, [{"n": int(watch.lines[-1]["n"]), "v": "ok"}])
+	ok("хост: цензор ответил «обычная» — реплика пришла словами",
+			await wait_until(func() -> bool: return _said(NICKS[0], FINE_TEXT) == 1, WAIT) and c.hold.lines.is_empty()
+			and int(c.stats.get("censored", 0)) == 2)
+	await barrier("censor_done")
+	# Служба замолчала: дальше чат идёт без ожидания.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ChatWatch.dir() + "lines.json"))
+	watch.poll_lines()
+	watch.hold_sec = ChatHold.HOLD_SEC
+	ok("хост: службы не слышно — реплики больше не ждут", not ChatWatch.acting() and watch.line_wait.is_empty())
+
+
+## Файл службы: «я жива», придерживать, ответы про реплики.
+func _censor_says(watch: ChatWatch, verdicts: Array) -> void:
+	var f: FileAccess = FileAccess.open(ChatWatch.dir() + "lines.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "alive": Time.get_unix_time_from_system(), "hold": true, "verdicts": verdicts}))
+	f.close()
+	if verdicts.is_empty():
+		watch.poll_lines()
+
+
+## Облачко героя и строки HUD остаются на экране надолго: проверка правки не должна зависеть
+## от того, сколько машина шла до барьера.
+func _keep_on_screen(p: Player) -> void:
+	var b: NetChat.Bubble = p.get_node_or_null("ChatBubble") as NetChat.Bubble if p != null else null
+	if b != null and not b.lines.is_empty():
+		b.left = 60.0
+	if UI.hud != null:
+		for note in UI.hud.notes:
+			note["ttl"] = 60.0
+
+
+## Строка «Ник: текст» в уведомлениях HUD — сколько таких сейчас на экране.
+func _hud_line(text: String) -> int:
+	var count: int = 0
+	if UI.hud != null:
+		for note in UI.hud.notes:
+			if String(note["text"]) == text:
+				count += 1
+	return count
 
 
 # ------------------------------------------------------------------ КЛИЕНТЫ
@@ -278,6 +371,41 @@ func _run_anya() -> void:
 	ok("c0: готовую фразу замурлыканная говорит словами",
 			await wait_until(func() -> bool: return _said(me, "Спасибо!") == 1, WAIT), str(c.history))
 	await barrier("purr_done")
+
+	# --- Цензор: ответ про каждую реплику.
+	var purr: String = ChatFilter.purr(CENSOR_TEXT)
+	var late_purr: String = ChatFilter.purr(LATE_TEXT)
+	await barrier("censor")
+	await wait(ChatRules.REFILL_SEC * 2.0 + 0.3)   # запас сообщений вернулся
+	c.say_text(CENSOR_TEXT)
+	ok("c0: свои слова Аня видит сразу, пока остальные ждут цензора",
+			await wait_until(func() -> bool: return _said(me, CENSOR_TEXT) == 1, WAIT), str(c.history))
+	await barrier("censor_held")
+	await barrier("censor_seen")
+	ok("c0: цензор ответил «обидная» — и у неё эти слова стали мурчанием, сказано почему",
+			await wait_until(func() -> bool: return _said(me, purr) == 1 and _noted(ChatWatch.NOTE_LINE) == 1, WAIT)
+			and _said(me, CENSOR_TEXT) == 0 and int(c.stats.get("fixed", 0)) == 1, "%s %s" % [str(c.history), str(_notes)])
+	await barrier("censor_bad")
+	await barrier("censor_late")
+	await wait(ChatRules.REFILL_SEC + 0.3)
+	c.say_text(LATE_TEXT)
+	ok("c0: своя реплика видна сразу",
+			await wait_until(func() -> bool: return _said(me, LATE_TEXT) == 1, WAIT) and _bubble(player) == LATE_TEXT, str(c.history))
+	_keep_on_screen(player)
+	await barrier("censor_late_out")
+	ok("c0: запоздалый ответ цензора — слова в окне чата, облачке и строке HUD стали мурчанием",
+			await wait_until(func() -> bool: return _said(me, late_purr) == 1, WAIT) and _said(me, LATE_TEXT) == 0
+			and _bubble(player) == late_purr and _hud_line("%s: %s" % [me, late_purr]) == 1
+			and _hud_line("%s: %s" % [me, LATE_TEXT]) == 0,
+			"облачко «%s», строк HUD %d / %d" % [_bubble(player), _hud_line("%s: %s" % [me, late_purr]), _hud_line("%s: %s" % [me, LATE_TEXT])])
+	await barrier("censor_fixed")
+	await barrier("censor_fine")
+	await wait(ChatRules.REFILL_SEC + 0.3)
+	c.say_text(FINE_TEXT)
+	ok("c0: обычная реплика осталась словами и после ответа цензора",
+			await wait_until(func() -> bool: return _said(me, FINE_TEXT) == 1, WAIT), str(c.history))
+	await barrier("censor_done")
+	ok("c0: обычную реплику никто не правил", _said(me, FINE_TEXT) == 1 and int(c.stats.get("fixed", 0)) == 2)
 
 	await barrier("mute")
 	c.say_phrase(0)
@@ -424,6 +552,38 @@ func _run_boris() -> void:
 			and _noted(ChatWatch.NOTE_PURR_10) == 0 and _noted(ChatRules.NOTE_PURRED) == 0, str(_notes))
 	await barrier("purr_done")
 
+	# --- Цензор: ответ про каждую реплику.
+	var purr: String = ChatFilter.purr(CENSOR_TEXT)
+	var late_purr: String = ChatFilter.purr(LATE_TEXT)
+	await barrier("censor")
+	await barrier("censor_held")
+	await wait(GRACE)
+	ok("c1: пока цензор молчит, реплики Ани у Бориса нет", _said(NICKS[0], CENSOR_TEXT) == 0 and _said(NICKS[0], purr) == 0,
+			str(c.history))
+	await barrier("censor_seen")
+	ok("c1: цензор ответил «обидная» — реплика Ани пришла сразу мурчанием",
+			await wait_until(func() -> bool: return _said(NICKS[0], purr) == 1, WAIT), str(c.history))
+	await wait(GRACE)
+	ok("c1: обидных слов Ани Борис не видел, править у него нечего, замечание — не ему",
+			not str(c.history).contains("портишь") and int(c.stats.get("fixed", 0)) == 0 and _noted(ChatWatch.NOTE_LINE) == 0)
+	await barrier("censor_bad")
+	await barrier("censor_late")
+	ok("c1: ответ цензора опоздал — реплика Ани пришла словами",
+			await wait_until(func() -> bool: return _said(NICKS[0], LATE_TEXT) == 1, WAIT) and _bubble(hero_of(0)) == LATE_TEXT,
+			str(c.history))
+	_keep_on_screen(hero_of(0))
+	await barrier("censor_late_out")
+	ok("c1: запоздалый ответ — слова Ани в окне чата, облачке и строке HUD стали мурчанием",
+			await wait_until(func() -> bool: return _said(NICKS[0], late_purr) == 1, WAIT) and _said(NICKS[0], LATE_TEXT) == 0
+			and _bubble(hero_of(0)) == late_purr and _hud_line("%s: %s" % [NICKS[0], late_purr]) == 1
+			and _hud_line("%s: %s" % [NICKS[0], LATE_TEXT]) == 0 and int(c.stats.get("fixed", 0)) == 1,
+			"облачко «%s», %s" % [_bubble(hero_of(0)), str(c.history)])
+	await barrier("censor_fixed")
+	await barrier("censor_fine")
+	ok("c1: обычная реплика Ани пришла словами",
+			await wait_until(func() -> bool: return _said(NICKS[0], FINE_TEXT) == 1, WAIT), str(c.history))
+	await barrier("censor_done")
+
 	ok("c1: перестал слушать Аню", c.toggle_mute(NICKS[0]) and c.is_muted(NICKS[0]))
 	await barrier("mute")
 	ok("c1: фраза Ани до него дошла, но не показана",
@@ -467,5 +627,8 @@ func _run_boris() -> void:
 	Net.send(NetCodec.Msg.CHAT, PackedByteArray([9, 9, 9]))
 	Net.send(NetCodec.Msg.CHAT, PackedByteArray())
 	Net.send(NetCodec.Msg.CHAT, PackedByteArray([NetCodec.ChatEv.TEXT, 0, 200, 65]))
+	Net.send(NetCodec.Msg.CHAT, PackedByteArray([NetCodec.ChatEv.TEXT, 0, 0, 0, 200, 65]))
+	# Править чужую реплику может только хост: такой кадр от клиента — мусор.
+	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat(NetCodec.ChatEv.FIX, 1, 0, "мур", 1))
 	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat(NetCodec.ChatEv.PHRASE, 0, 200))
 	await barrier("done")

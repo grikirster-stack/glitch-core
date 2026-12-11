@@ -31,6 +31,12 @@ extends Node
 ##
 ## Модератор. У выделенного сервера в созвездии те же сообщения ложатся в окно разговора
 ## (ChatWatch): его читает служба, которая понимает смысл, а не слова (ADR-014, слой 9).
+##
+## Цензор (ADR-014, § 3.6). Пока служба жива и сервер ей верит (ChatWatch.acting), реплика со
+## своим текстом ждёт её ответа (ChatHold): говорящий видит свои слова сразу, остальные — когда
+## цензор ответил или вышло время (ChatWatch.wait_sec, три секунды). Обидная уходит мурчанием.
+## Ответ опоздал — хост правит уже разосланную реплику кадром CHAT.FIX: по номеру реплики
+## окно чата, облачко и строка HUD меняют её слова на мурчание. Готовые фразы не ждут.
 
 const C_CHAT: Color = Color(0.82, 0.93, 1.0)
 const C_OWN: Color = Color(0.75, 1.0, 0.82)
@@ -49,7 +55,8 @@ const TELL_EVERY: float = 1.5
 ## Узел этой сцены (окно чата и кнопки берут его без поиска по дереву).
 static var instance: NetChat = null
 
-## Последние сообщения, которые этот игрок видел: [{slot, nick, text, own}].
+## Последние сообщения, которые этот игрок видел: [{slot, nick, text, own, n}]; n — номер
+## реплики со своим текстом (0 — фраза или строка соседа): по нему хост её правит.
 var history: Array = []
 ## Счётчик показанных сообщений (окно чата перерисовывается по нему).
 var serial: int = 0
@@ -70,6 +77,9 @@ var _active: bool = false
 var _senders: Dictionary = {}     ## хост: ключ игрока → память ChatRules.new_sender()
 var _hinted: bool = false         ## подсказка «как открыть чат» уже была в этой сессии
 var _told: Dictionary = {}        ## хост: пир → [строка, когда] — одну и ту же строку не частим
+var _line_n: int = 0              ## хост: номер последней реплики со своим текстом (по кругу)
+## Хост: реплики, которые ждут цензора или его запоздалого ответа.
+var hold: ChatHold = ChatHold.new()
 
 
 func start() -> void:
@@ -97,7 +107,10 @@ func _begin() -> void:
 	_told.clear()
 	_hinted = false
 	serial = 0
-	stats = {"sent": 0, "refused": 0, "shown": 0, "hidden": 0, "muted": 0, "filtered": 0, "near": 0}
+	_line_n = 0
+	hold = ChatHold.new()
+	stats = {"sent": 0, "refused": 0, "shown": 0, "hidden": 0, "muted": 0, "filtered": 0, "near": 0,
+			"held": 0, "censored": 0, "fixed": 0}
 	own_setting = Profile.read_chat()
 	Net.on(NetCodec.Msg.CHAT, _on_chat)
 	for h in Game.players:
@@ -217,12 +230,17 @@ func _on_chat(sender: int, payload: PackedByteArray) -> void:
 		if not Net.is_host() and sender == 1:
 			_show_resident_frame(int(d["slot"]), int(d["phrase"]), int(d["index"]), int(d["arg"]))
 		return
+	if int(d["kind"]) == NetCodec.ChatEv.FIX:
+		# Править реплику может только хост.
+		if not Net.is_host() and sender == 1:
+			_fix(int(d["slot"]), int(d["n"]), String(d["text"]))
+		return
 	var text_kind: bool = int(d["kind"]) == NetCodec.ChatEv.TEXT
 	if Net.is_host():
 		if sender != 1:
 			_host_say(sender, text_kind, int(d["phrase"]), String(d["text"]))
 	elif sender == 1:
-		_show(int(d["slot"]), text_kind, int(d["phrase"]), String(d["text"]))
+		_show(int(d["slot"]), text_kind, int(d["phrase"]), String(d["text"]), int(d["n"]))
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -249,9 +267,7 @@ func _host_say(peer: int, text_kind: bool, phrase: int, text: String) -> void:
 		if String(r["note"]) == ChatRules.NOTE_PURR_START:
 			print("ЧАТ: %s — замурлыкан на %d мин (фильтр): его слова слышны мурчанием" % [nick, ceili(ChatRules.PURR_SEC / 60.0)])
 	var slot: int = int(Net.peers[peer].get("slot", 0))
-	var kind: int = NetCodec.ChatEv.TEXT if text_kind else NetCodec.ChatEv.PHRASE
-	_spread(peer, NetCodec.encode_chat(kind, slot, phrase, String(r["text"])))
-	stats["sent"] = int(stats["sent"]) + 1
+	var body: String = String(r["text"])
 	var mark: String = ""
 	if bool(r["purred"]):
 		stats["purred"] = int(stats.get("purred", 0)) + 1
@@ -259,26 +275,130 @@ func _host_say(peer: int, text_kind: bool, phrase: int, text: String) -> void:
 	elif int(r["hits"]) > 0:
 		stats["filtered"] = int(stats["filtered"]) + 1
 		mark = "  [фильтр: %d%s]" % [int(r["hits"]), ", личное" if bool(r["personal"]) else ""]   # i18n: нет
-	print("ЧАТ: %s: %s%s" % [nick, String(r["text"]), mark])
 	# То же — в окно разговора для модератора (ChatWatch): после фильтра и без ника. Мурчание
 	# замурлыканного в окно не идёт: судить в нём нечего.
+	var wn: int = 0
 	if not bool(r["purred"]):
-		ChatWatch.heard(uid, peer, text_kind, String(r["text"]))
-	_show(slot, text_kind, phrase, String(r["text"]))
+		wn = ChatWatch.heard(uid, peer, text_kind, body)
 	if not text_kind:
+		_deliver(peer, slot, false, phrase, body, 0, mark)
 		# Готовую фразу слышит и сосед по миру (KeeperPost): на «Привет!» он ответит, как
 		# ответил бы игрок. Свой текст игроков до него не доходит.
 		var post: KeeperPost = World.keeper_post()
 		var hero: Player = _hero_of(peer)
 		if post != null and is_instance_valid(post) and hero != null:
 			post.hear(hero, phrase)
+		return
+	_line_n = _line_n % NetCodec.CHAT_N_MAX + 1
+	if wn > 0 and ChatWatch.acting():
+		# Реплику прочтёт цензор. Придержать её до ответа — или, если ждать не велено,
+		# разослать и помнить: ответ придёт — поправим.
+		var wait: float = ChatWatch.wait_sec()
+		hold.add(_line_n, wn, _sender_key(peer), peer, slot, body, _now(), wait, {"mark": mark})
+		if wait > 0.0:
+			stats["held"] = int(stats.get("held", 0)) + 1
+			_echo(peer, slot, body, _line_n)       # говорящий видит свои слова сразу
+		_run_hold()
+		return
+	_deliver(peer, slot, true, 0, body, _line_n, mark)
+
+
+## Разослать сообщение игрока и записать его в журнал таким, каким его увидели игроки.
+## skip_sender — говорящий свои слова уже видел: реплика ждала цензора.
+func _deliver(peer: int, slot: int, text_kind: bool, phrase: int, text: String, n: int, mark: String,
+		skip_sender: bool = false) -> void:
+	var kind: int = NetCodec.ChatEv.TEXT if text_kind else NetCodec.ChatEv.PHRASE
+	_spread(peer, NetCodec.encode_chat(kind, slot, phrase, text, n), peer if skip_sender else 0)
+	stats["sent"] = int(stats["sent"]) + 1
+	print("ЧАТ: %s: %s%s" % [_nick_of(peer), text, mark])
+	if not (skip_sender and peer == 1):
+		_show(slot, text_kind, phrase, text, n)
+
+
+func _nick_of(peer: int) -> String:
+	return String(Net.peers[peer].get("nick", "?")) if Net.peers.has(peer) else "?"
+
+
+# ------------------------------------------------------------------ ХОСТ: ЦЕНЗОР
+
+func _process(_delta: float) -> void:
+	if _active and not hold.lines.is_empty() and Net.is_host():
+		_run_hold()
+
+
+## Цензор ответил про реплику с номером окна wn (ChatWatch): bad — её надо замурлыкать.
+static func line_verdict(wn: int, bad: bool, why: String = "") -> void:
+	if instance != null and is_instance_valid(instance) and instance._active and instance.hold.resolve(wn, bad, why):
+		instance._run_hold()
+
+
+## Разослать реплики, которые дождались цензора или своего срока, и поправить разосланные.
+func _run_hold() -> void:
+	for a in hold.step(_now()):
+		var e: Dictionary = a["line"]
+		var bad: bool = bool(a["bad"])
+		var peer: int = int(e["peer"])
+		var slot: int = int(e["slot"])
+		var n: int = int(e["n"])
+		var text: String = ChatFilter.purr(String(e["text"])) if bad else String(e["text"])
+		var mark: String = String(e.get("mark", ""))
+		if bad:
+			mark = "  [цензор: %s]" % String(ChatWatch.CATEGORY_NAMES.get(e["why"], "нарушение"))   # i18n: нет — журнал
+		if int(a["do"]) == ChatHold.Do.RELEASE:
+			var echoed: bool = bool(e["echoed"])
+			_deliver(peer, slot, true, 0, text, n, mark, echoed)
+			if bad and echoed:
+				_send_fix(peer, slot, n, text)     # говорящий видел свои слова — теперь слышит, как все
+		else:
+			# Ответ опоздал: реплика уже у игроков. Правим её у всех, кто её получил.
+			_send_fix(0, slot, n, text)
+			print("ЧАТ: правка — %s: %s%s" % [_nick_of(peer), text, mark])
+		if bad:
+			_censored(peer, String(e["why"]))
+
+
+## Игроку, чью реплику цензор замурлыкал: одна строка — почему. Реплика идёт в счёт
+## сообщений с запрещённым (ChatRules): четыре за пять минут — пять минут мурчания.
+func _censored(peer: int, why: String) -> void:
+	stats["censored"] = int(stats.get("censored", 0)) + 1
+	if not Net.peers.has(peer):
+		return
+	if ChatRules.strike(_sender(peer), _now()):
+		_tell(peer, ChatRules.NOTE_PURR_START)
+		print("ЧАТ: %s — замурлыкан на %d мин (цензор): его слова слышны мурчанием" % [_nick_of(peer), ceili(ChatRules.PURR_SEC / 60.0)])
+	else:
+		_tell(peer, ChatWatch.line_note(why))
+
+
+## Говорящий видит свои слова сразу, пока остальные ждут цензора.
+func _echo(peer: int, slot: int, text: String, n: int) -> void:
+	if peer == 1:
+		_show(slot, true, 0, text, n)
+	else:
+		Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat(NetCodec.ChatEv.TEXT, slot, 0, text, n), peer)
+
+
+## «Реплика n игрока slot теперь звучит так» — игроку to (0 — всем).
+func _send_fix(to: int, slot: int, n: int, text: String) -> void:
+	var payload: PackedByteArray = NetCodec.encode_chat(NetCodec.ChatEv.FIX, slot, 0, text, n)
+	if to == 0:
+		Net.send(NetCodec.Msg.CHAT, payload)
+		_fix(slot, n, text)
+	elif to == 1:
+		_fix(slot, n, text)
+	else:
+		Net.send(NetCodec.Msg.CHAT, payload, to)
 
 
 ## Память о говорившем. Ключ — uid (выйти и войти, чтобы сбросить штраф, не выйдет);
 ## у профиля без uid — номер соединения.
-func _sender(peer: int) -> Dictionary:
+func _sender_key(peer: int) -> String:
 	var uid: int = int(Net.peers.get(peer, {}).get("uid", 0))
-	var key: String = "u%d" % uid if uid != 0 else "p%d" % peer
+	return "u%d" % uid if uid != 0 else "p%d" % peer
+
+
+func _sender(peer: int) -> Dictionary:
+	var key: String = _sender_key(peer)
 	if not _senders.has(key):
 		if _senders.size() >= SENDERS_MAX:
 			_senders.erase(_senders.keys()[0])
@@ -308,7 +428,8 @@ func _tell(peer: int, text: String) -> void:
 
 ## Разослать сообщение: в небольшой игре — всем, на большом сервере — тем, кто рядом
 ## с говорящим (и самому говорящему; погибший смотрит чужими глазами — ему тоже).
-func _spread(peer: int, payload: PackedByteArray) -> void:
+## skip — кому не слать: говорящий, который свои слова уже видел (реплика ждала цензора).
+func _spread(peer: int, payload: PackedByteArray, skip: int = 0) -> void:
 	var clients: int = 0
 	var near: PackedInt32Array = PackedInt32Array()
 	var speaker: Player = _hero_of(peer)
@@ -321,11 +442,17 @@ func _spread(peer: int, payload: PackedByteArray) -> void:
 				or p.global_position.distance_to(speaker.global_position) <= HEAR_REACH:
 			near.append(p.peer_id)
 	if clients <= hear_all or near.size() == clients:
-		Net.send(NetCodec.Msg.CHAT, payload)
+		if skip == 0:
+			Net.send(NetCodec.Msg.CHAT, payload)
+			return
+		for id in Net.peers:
+			if int(id) != 1 and int(id) != skip:
+				Net.send(NetCodec.Msg.CHAT, payload, int(id))
 		return
 	stats["near"] = int(stats["near"]) + 1
 	for id in near:
-		Net.send(NetCodec.Msg.CHAT, payload, id)
+		if id != skip:
+			Net.send(NetCodec.Msg.CHAT, payload, id)
 
 
 ## То же для говорящего без героя-игрока (сосед по миру, KeeperPost): at — где он стоит.
@@ -430,7 +557,7 @@ func _show_resident(nick: String, body: String) -> void:
 	if muted.has(nick):
 		stats["muted"] = int(stats.get("muted", 0)) + 1
 		return
-	history.append({"slot": -1, "nick": nick, "text": body, "own": false})
+	history.append({"slot": -1, "nick": nick, "text": body, "own": false, "n": 0})
 	while history.size() > HISTORY_MAX:
 		history.remove_at(0)
 	serial += 1
@@ -441,7 +568,8 @@ func _show_resident(nick: String, body: String) -> void:
 # ------------------------------------------------------------------ ПОКАЗАТЬ
 
 ## Сообщение игрока slot — у этого игрока на экране: облачко над героем и строка в HUD.
-func _show(slot: int, text_kind: bool, phrase: int, text: String) -> void:
+## n — номер реплики со своим текстом (0 — нет): по нему хост может её поправить (_fix).
+func _show(slot: int, text_kind: bool, phrase: int, text: String, n: int = 0) -> void:
 	if Net.no_view:
 		return               # выделенный сервер: экрана нет, сообщение уже в журнале
 	var allowed: int = mode()
@@ -462,7 +590,7 @@ func _show(slot: int, text_kind: bool, phrase: int, text: String) -> void:
 	if body == "":
 		return
 	var own: bool = slot == int(Net.session.get("slot", -1))
-	history.append({"slot": slot, "nick": nick, "text": body, "own": own})
+	history.append({"slot": slot, "nick": nick, "text": body, "own": own, "n": n if text_kind else 0})
 	while history.size() > HISTORY_MAX:
 		history.remove_at(0)
 	serial += 1
@@ -470,8 +598,36 @@ func _show(slot: int, text_kind: bool, phrase: int, text: String) -> void:
 	var hero: Player = _hero_of_slot(slot)
 	if hero != null:
 		_add_bubble(hero)
-		(hero.get_node("ChatBubble") as Bubble).say(body)
+		(hero.get_node("ChatBubble") as Bubble).say(body, n if text_kind else 0)
 	Game.notify("%s: %s" % [nick, body], C_OWN if own else C_CHAT)
+
+
+## Хост поправил реплику n игрока slot: цензор счёл её обидной уже после того, как её
+## показали. Слова меняются там, где они ещё видны: в окне чата, в облачке над героем и в
+## строке HUD. Реплики нет (не дошла, игрока не слушают) — править нечего.
+func _fix(slot: int, n: int, text: String) -> void:
+	if Net.no_view or n <= 0:
+		return
+	var body: String = String(ChatFilter.clean(text)["text"])
+	if body == "":
+		return
+	for i in range(history.size() - 1, -1, -1):
+		var h: Dictionary = history[i]
+		if int(h.get("n", 0)) != n or int(h["slot"]) != slot:
+			continue
+		var old: String = String(h["text"])
+		if old == body:
+			return
+		h["text"] = body
+		serial += 1
+		stats["fixed"] = int(stats.get("fixed", 0)) + 1
+		var hero: Player = _hero_of_slot(slot)
+		var bubble: Bubble = hero.get_node_or_null("ChatBubble") as Bubble if hero != null else null
+		if bubble != null and bubble.n == n:
+			bubble.resay(body)
+		if UI.hud != null:
+			UI.hud.replace_note("%s: %s" % [String(h["nick"]), old], "%s: %s" % [String(h["nick"]), body])
+		return
 
 
 func _hero_of_slot(slot: int) -> Player:
@@ -523,17 +679,28 @@ class Bubble extends Node2D:
 	var left: float = 0.0
 	## Сколько секунд облачко уже видно: первые SpeechBubble.GROW оно растёт.
 	var age: float = 0.0
+	## Номер реплики, которая сейчас в облачке (0 — фраза или пусто).
+	var n: int = 0
 
 	func _ready() -> void:
 		z_index = 2
 		set_process(false)
 
-	## Показать реплику: чем длиннее, тем дольше висит (3–6,5 с).
-	func say(text: String) -> void:
+	## Показать реплику: чем длиннее, тем дольше висит (3–6,5 с). number — номер реплики со
+	## своим текстом: по нему облачко узнаёт, что правят его слова.
+	func say(text: String, number: int = 0) -> void:
 		lines = SpeechBubble.wrap(text, COLS, MAX_LINES)
 		left = clampf(2.5 + 0.06 * float(text.length()), 3.0, 6.5)
 		age = 0.0
+		n = number
 		set_process(true)
+		queue_redraw()
+
+	## Хост поправил реплику, которая сейчас в облачке: слова другие, время то же.
+	func resay(text: String) -> void:
+		if lines.is_empty():
+			return
+		lines = SpeechBubble.wrap(text, COLS, MAX_LINES)
 		queue_redraw()
 
 	func _process(delta: float) -> void:
