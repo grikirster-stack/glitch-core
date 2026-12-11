@@ -84,7 +84,7 @@ TAG=$(basename "$(readlink -f ~/.local/opt/glitch-core/current)")
 RAW=https://raw.githubusercontent.com/grikirster-stack/glitch-core/$TAG/tools/server
 mkdir -p ~/.local/lib/glitch-core/kit ~/.config/glitch-core
 cd ~/.local/lib/glitch-core/kit
-for f in constellation.py autoupdate.py keeper_head.py glitch-autoupdate.service glitch-autoupdate.timer; do
+for f in constellation.py autoupdate.py keeper_head.py moderator.py moderation_policy.md glitch-autoupdate.service glitch-autoupdate.timer; do
     fetch "$RAW/$f" "$f"
 done
 # Настройки — один раз: дальше в них живут адреса туннелей.
@@ -310,6 +310,99 @@ tail -n 5 ~/.local/share/glitch-links/keepers/rubber_forest/log.jsonl
 `MINIMAX_API_KEY` из `keeper.env` и перезапустить службу.
 
 **Обновить.** Скрипт головы приходит не с автообновлением игры, а с набором: шаг 2 и `apply`.
+
+## Модератор чата
+
+Служба, которая читает разговоры в мирах и говорит, если видит травлю, просьбы личного или
+уговоры уйти из игры (этап М5, [ADR-014, слой 9](adr/0014-kids-safety.md); что это значит для
+детей — [chat.md](chat.md#модератор-кто-читает-разговор)). Одна на все миры сервера; с мирами
+говорит только через общую папку созвездия. Служба называет, что с этим делать; делает мир —
+и только если ему разрешили:
+
+| Флаг мира | Что мир делает с решением службы |
+|---|---|
+| `--moderator=advise` (так без флага) | Пишет совет в свой журнал. Игрокам ничего не говорит |
+| `--moderator=act` | Ещё и делает: напоминает про личное, говорит «так не надо» или [замурлыкивает](chat.md#замурлыкивание) игрока — десять минут или сутки его слова слышны всем мурчанием. Никого не выгоняет и не банит |
+| `--moderator=off` | Окна разговора не пишет: службе в этом мире читать нечего |
+
+Начинать стоит с `advise`: неделю читать советы в журнале и только потом ставить `act`.
+
+**Что нужно.** Во всех мирах — сборка игры с этапом М5: мир со своим текстом в чате сам пишет
+`moderation/<мир>/window.json` в папку созвездия и при запуске печатает
+`СЕРВЕР: модератор — окно разговора в …`. Мир с флагом `--chat=phrases` окна не пишет: судить
+нечего. Выключить окно в одном мире — флаг `--moderator=off` в его службе. В наборе —
+`moderator.py`, `moderation_policy.md` и `keeper_head.py` рядом (шаг 2): модератор берёт у головы
+обращение к модели.
+
+**Прежде чем включать.** Реплики детей (после фильтра слов, без ников и `uid`) уходят
+провайдеру модели. Для миров, куда заходят не только свои, это должно быть написано в
+«Политике данных» игры.
+
+**Поставить.** `constellation.py` эту службу пока не ставит — руками:
+
+```sh
+cat > ~/.config/systemd/user/glitch-moderator.service <<'EOF'
+[Unit]
+Description=Mur-Glitch: chat moderator (advise only)
+After=network-online.target
+
+[Service]
+EnvironmentFile=-%h/.config/glitch-core/moderator.env
+ExecStart=/usr/bin/python3 %h/.local/lib/glitch-core/kit/moderator.py --links %h/.local/share/glitch-links
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
+EOF
+install -m 600 /dev/null ~/.config/glitch-core/moderator.env    # ключ — только владельцу файла
+nano ~/.config/glitch-core/moderator.env                        # MINIMAX_API_KEY=…
+systemctl --user daemon-reload
+systemctl --user enable --now glitch-moderator.service
+```
+
+| Строка в `moderator.env` | Что это | Нет строки |
+|---|---|---|
+| `MINIMAX_API_KEY=…` | ключ MiniMax (можно тот же, что у головы) | служба молчит |
+| `MODERATOR_MODEL=MiniMax-M3` | модель | `MiniMax-M3` |
+| `MODERATOR_INTERVAL=30` | секунд между обращениями по одному миру: реплики копятся в кусок | 30 |
+| `MODERATOR_PER_HOUR=60` | обращений к модели в час на мир | 60 |
+| `MODERATOR_PER_DAY=600` | обращений к модели в сутки на мир | 600 |
+
+Одно обращение — около 2 500 токенов и 10–45 секунд размышления модели (замер 11.12.2026).
+Модель зовётся, только когда в мире кто-то пишет свой текст: пустой мир и разговор готовыми
+фразами ничего не стоят.
+
+**Посмотреть.**
+
+```sh
+journalctl --user -u glitch-moderator.service -n 20                # строка на каждый кусок разговора
+journalctl --user -u glitch-core.service | grep "МОДЕРАТОР: совет" # что мир услышал
+tail -n 3 ~/.local/share/glitch-links/moderation/murgrad/journal.jsonl
+```
+
+| Файл в `~/.local/share/glitch-links/moderation/<мир>/` | Кто пишет | Что в нём |
+|---|---|---|
+| `window.json` | мир | последние реплики после фильтра (не больше 60, не старше 20 минут), метка говорящего вместо ника |
+| `verdict.json` | служба | последнее решение: кто (метка), категория, уверенность, почему, ступень — напомнить, сказать «так не надо», замурлыкать на 10 минут или на сутки |
+| `sanctions.json` | мир | кто замурлыкан и до какого времени (режим `act`): по метке, без ников |
+| `journal.jsonl` | служба | каждое обращение к модели: разговор, как его видела модель («И1», «И2»), её ответ, решение, токены |
+| `mod_state.json` | служба | до какой реплики дочитано, счётчики суток и часа, прежние решения по меткам за 30 дней |
+| `log.jsonl` | мир | какие советы мир получил и что по ним сделал |
+
+В `journal.jsonl` лежит текст детского чата: файл — только владельцу сервера. Записи старше
+30 дней служба стирает сама раз в сутки и держит не больше 2 МБ на мир и один прежний файл.
+
+**Выключить.** `systemctl --user disable --now glitch-moderator.service` — чат работает, как
+раньше: фильтр, частота, «не слушать».
+
+**Править правила.** `moderation_policy.md` — обычный текст; после правки — замер на наборе
+разговоров и перезапуск службы:
+
+```sh
+MINIMAX_API_KEY=… python3 moderator.py --eval moderation_cases.jsonl   # файл — в репозитории, tools/server/
+systemctl --user restart glitch-moderator.service
+```
 
 ## Дальше
 

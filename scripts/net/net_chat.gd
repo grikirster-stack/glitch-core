@@ -11,6 +11,11 @@ extends Node
 ## облачком над героем (Bubble) и строкой «Ник: текст» в уведомлениях HUD; свой текст
 ## получатель фильтрует ещё раз — на случай чужого или старого хоста.
 ##
+## Замурлыкивание. Плохие слова не наказывают, а обезвреживают (решение владельца): слово из
+## списков фильтр меняет на «мяу» сразу; игрок, у которого таких слов много или про которого
+## так решил модератор, какое-то время слышен только мурчанием (ChatRules, ChatFilter.purr).
+## Готовые фразы он говорит как обычно.
+##
 ## Кто что видит. Режим игры задаёт хозяин (Net.session["chat"], ChatRules.mode_for_host);
 ## настройка «Чат по сети» на своём устройстве (Profile.read_chat) может только урезать
 ## его: «только фразы» — чужой текст не показывается и свой не пишется, «выключен» —
@@ -23,6 +28,9 @@ extends Node
 ## Журнал. Хост печатает в консоль каждое прошедшее сообщение так, как его увидели
 ## игроки (после фильтра), и отметку, сколько мест заменено: взрослый, который держит
 ## сервер, может прочесть, о чём говорили. Исходный текст и uid не пишутся.
+##
+## Модератор. У выделенного сервера в созвездии те же сообщения ложатся в окно разговора
+## (ChatWatch): его читает служба, которая понимает смысл, а не слова (ADR-014, слой 9).
 
 const C_CHAT: Color = Color(0.82, 0.93, 1.0)
 const C_OWN: Color = Color(0.75, 1.0, 0.82)
@@ -223,7 +231,13 @@ func _on_chat(sender: int, payload: PackedByteArray) -> void:
 func _host_say(peer: int, text_kind: bool, phrase: int, text: String) -> void:
 	if not Net.peers.has(peer):
 		return
-	var r: Dictionary = ChatRules.judge(_sender(peer), _now(), server_mode(), text_kind, phrase, text)
+	var st: Dictionary = _sender(peer)
+	var uid: int = int(Net.peers[peer].get("uid", 0))
+	# Замурлыкан модератором (ChatWatch): срок помнит мир — он переживает и перезаход игрока.
+	var purr_left: float = ChatWatch.purr_left(uid, peer)
+	if purr_left > 0.0:
+		ChatRules.purr(st, _now() + purr_left)
+	var r: Dictionary = ChatRules.judge(st, _now(), server_mode(), text_kind, phrase, text)
 	var nick: String = String(Net.peers[peer].get("nick", "?"))
 	if not bool(r["ok"]):
 		stats["refused"] = int(stats["refused"]) + 1
@@ -232,17 +246,24 @@ func _host_say(peer: int, text_kind: bool, phrase: int, text: String) -> void:
 		return
 	if String(r["note"]) != "":
 		_tell(peer, String(r["note"]))
-		if String(r["note"]).begins_with(ChatRules.NOTE_MUTED):
-			print("ЧАТ: %s — свой текст отключён на %d мин (фильтр)" % [nick, ceili(ChatRules.MUTE_SEC / 60.0)])
+		if String(r["note"]) == ChatRules.NOTE_PURR_START:
+			print("ЧАТ: %s — замурлыкан на %d мин (фильтр): его слова слышны мурчанием" % [nick, ceili(ChatRules.PURR_SEC / 60.0)])
 	var slot: int = int(Net.peers[peer].get("slot", 0))
 	var kind: int = NetCodec.ChatEv.TEXT if text_kind else NetCodec.ChatEv.PHRASE
 	_spread(peer, NetCodec.encode_chat(kind, slot, phrase, String(r["text"])))
 	stats["sent"] = int(stats["sent"]) + 1
 	var mark: String = ""
-	if int(r["hits"]) > 0:
+	if bool(r["purred"]):
+		stats["purred"] = int(stats.get("purred", 0)) + 1
+		mark = "  [замурлыкан]"   # i18n: нет — журнал сервера
+	elif int(r["hits"]) > 0:
 		stats["filtered"] = int(stats["filtered"]) + 1
-		mark = "  [фильтр: %d%s]" % [int(r["hits"]), ", личное" if bool(r["personal"]) else ""]
+		mark = "  [фильтр: %d%s]" % [int(r["hits"]), ", личное" if bool(r["personal"]) else ""]   # i18n: нет
 	print("ЧАТ: %s: %s%s" % [nick, String(r["text"]), mark])
+	# То же — в окно разговора для модератора (ChatWatch): после фильтра и без ника. Мурчание
+	# замурлыканного в окно не идёт: судить в нём нечего.
+	if not bool(r["purred"]):
+		ChatWatch.heard(uid, peer, text_kind, String(r["text"]))
 	_show(slot, text_kind, phrase, String(r["text"]))
 	if not text_kind:
 		# Готовую фразу слышит и сосед по миру (KeeperPost): на «Привет!» он ответит, как
@@ -263,6 +284,12 @@ func _sender(peer: int) -> Dictionary:
 			_senders.erase(_senders.keys()[0])
 		_senders[key] = ChatRules.new_sender()
 	return _senders[key]
+
+
+## Личная строка игроку от модератора (ChatWatch): видит её только он.
+static func tell_peer(peer: int, text: String) -> void:
+	if instance != null and is_instance_valid(instance) and instance._active and Net.peers.has(peer):
+		instance._tell(peer, text)
 
 
 ## Личная строка говорящему: почему отклонено или что заменено.

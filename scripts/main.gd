@@ -688,8 +688,21 @@ func _net_start() -> void:
 			_net_load_save()
 			_universe_boot(port, title)
 			_links_boot(title)
+			_moderator_boot()
 		else:
 			print("СЕТЬ: " + Net.last_error)
+
+
+## Окно разговора для модератора (ChatWatch, docs/adr/0014-kids-safety.md): выделенный сервер
+## в созвездии, где разрешён свой текст, пишет реплики после фильтра в папку созвездия — их
+## читает служба tools/server/moderator.py. Флаг --moderator=off выключает.
+func _moderator_boot() -> void:
+	var watch: ChatWatch = ChatWatch.boot(_args, Net.chat_mode)
+	if watch == null:
+		return
+	add_child(watch)
+	print("СЕРВЕР: модератор — окно разговора в %s, режим «%s» (флаг --moderator=off|advise|act, docs/chat.md)" % [
+			ChatWatch.dir(), "замурлыкивает" if watch.mode == ChatWatch.Mode.ACT else "советует"])
 
 
 ## Созвездие миров (--links=<папка>, docs/server.md): эта служба — один из миров, соседи

@@ -8,6 +8,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    строка, почему так не надо; остальным эта строка не приходит;
 ##  * пять фраз Бориса подряд — проходит запас ChatRules.BURST, остальным — «не так быстро»;
 ##  * хозяин переводит игру в «только фразы» — текст Ани отклонён с объяснением;
+##  * модератор замурлыкал Аню: её свой текст доходит до всех мурчанием, готовая фраза —
+##    словами; ей самой сказано почему, остальным — нет; мурчание в окно модератора не идёт;
 ##  * Борис перестал слушать Аню — её фразу он не видит, остальные видят;
 ##  * у Бориса чат выключен настройкой — фразу хоста он не видит и сам сказать не может;
 ##  * «большой сервер» (все слышат только рядом): Борис далеко — фраза Ани до него не идёт;
@@ -27,6 +29,10 @@ const FAR_CELLS: int = 170
 const RUDE_TEXT: String = "привет, ты дебил 89161234567"
 ## Звуки замены — по длине сообщения (28) и номеру замены: ChatFilter.mask_at.
 const RUDE_SHOWN: String = "привет, ты фыр мяф"
+## Обидное без единого грубого слова: фильтр его пропускает. Замурлыканный игрок слышен так
+## (ChatFilter.purr): слово — кошачий звук, знак в конце остаётся.
+const PURR_TEXT: String = "уходи, с тобой никто не играет!"
+const PURR_SHOWN: String = "мур мрр фыр мяф мяу мур!"
 
 var _notes: Array = []
 
@@ -85,6 +91,12 @@ func run_host() -> void:
 		return
 	Game.notification.connect(_on_note)
 	var host_nick: String = String(Net.session.get("nick", ""))
+	# Окно разговора для модератора (ChatWatch, ADR-014): у выделенного сервера в созвездии оно
+	# есть само; здесь — в своей папке, чтобы увидеть, что чат хоста кладёт в него реплики.
+	ChatWatch.test_dir = "user://mp_chat_watch_%d/" % OS.get_process_id()
+	ChatWatch.test_id = "mp"
+	var watch: ChatWatch = ChatWatch.boot(PackedStringArray(), NetChat.server_mode())
+	scene.add_child(watch)
 	await barrier("in")
 
 	# --- Готовая фраза.
@@ -101,6 +113,12 @@ func run_host() -> void:
 			await wait_until(func() -> bool: return _said(NICKS[0], RUDE_SHOWN) == 1, WAIT), str(c.history))
 	ok("хост: замечание про безопасность — только Ане", _noted(ChatRules.NOTE_PERSONAL) == 0
 			and int(c.stats["filtered"]) == 1, str(c.stats))
+	var window: String = FileAccess.get_file_as_string(ChatWatch.dir() + "window.json") if watch.flush() else ""
+	ok("хост: в окне разговора для модератора — фраза и текст Ани после фильтра, под одной меткой и без ника",
+			watch.lines.size() == 2 and String(watch.lines[0]["kind"]) == "phrase" and String(watch.lines[0]["text"]) == "Иди сюда!"
+			and String(watch.lines[1]["kind"]) == "text" and String(watch.lines[1]["text"]) == RUDE_SHOWN
+			and String(watch.lines[0]["who"]) == String(watch.lines[1]["who"]) and window.contains(RUDE_SHOWN)
+			and not window.contains(NICKS[0]) and not window.contains("89161234567"), str(watch.lines))
 	await barrier("text_done")
 
 	# --- Частота.
@@ -123,6 +141,27 @@ func run_host() -> void:
 			and _said(NICKS[0], "как дела") == 0, str(c.stats))
 	await barrier("phrases_only_done")
 	Net.session["chat"] = ChatRules.Mode.TEXT
+
+	# --- Замурлыкивание: плохие слова не наказывают, а обезвреживают. Модератор решил — и
+	# свой текст Ани слышен мурчанием; готовые фразы она говорит как обычно.
+	var anya_peer: int = hero_of(0).peer_id
+	var anya_uid: int = int(Net.peers[anya_peer].get("uid", 0))
+	watch.mode = ChatWatch.Mode.ACT
+	var done: String = watch.act({"id": 1, "who": ChatWatch.token(ChatWatch.world_id(), anya_uid, anya_peer),
+			"step": "purr10", "nick": NICKS[0]})
+	ok("хост: модератор замурлыкал Аню на десять минут", done == "purr10" and ChatWatch.purr_left(anya_uid, anya_peer) > 590.0)
+	var lines0: int = watch.lines.size()
+	await barrier("purr")
+	ok("хост: текст Ани дошёл мурчанием, её готовая фраза — словами",
+			await wait_until(func() -> bool: return _said(NICKS[0], PURR_SHOWN) == 1 and _said(NICKS[0], "Спасибо!") == 1, WAIT)
+			and _said(NICKS[0], PURR_TEXT) == 0 and int(c.stats.get("purred", 0)) == 1, str(c.history))
+	ok("хост: мурчание в окно разговора для модератора не идёт, фраза — идёт", watch.lines.size() == lines0 + 1
+			and String(watch.lines[-1]["kind"]) == "phrase", str(watch.lines.slice(lines0)))
+	await barrier("purr_done")
+	# Срок вышел: дальше Аню снова слышно словами.
+	watch.purred.clear()
+	c._sender(anya_peer)["purr_until"] = 0.0
+	watch.mode = ChatWatch.Mode.ADVISE
 
 	# --- Борис не слушает Аню: остальные её слышат.
 	await barrier("mute")
@@ -169,6 +208,15 @@ func run_host() -> void:
 			and int(c.stats["refused"]) <= refused0 + 1, str(c.stats))
 	await barrier("done")
 	Game.notification.disconnect(_on_note)
+	# Окно разговора — времянка сценария: убрать узел и его папку.
+	var root_dir: String = ProjectSettings.globalize_path(ChatWatch.test_dir)
+	watch.free()
+	for leaf in ["window.json", "window.json.tmp", "verdict.json", "log.jsonl", "sanctions.json", "sanctions.json.tmp"]:
+		DirAccess.remove_absolute(root_dir + "moderation/mp/" + leaf)
+	for folder in ["moderation/mp", "moderation", ""]:
+		DirAccess.remove_absolute(root_dir + folder)
+	ChatWatch.test_dir = ""
+	ChatWatch.test_id = ""
 	finish()
 
 
@@ -218,6 +266,18 @@ func _run_anya() -> void:
 			await wait_until(func() -> bool: return _noted(ChatRules.NOTE_PHRASES_ONLY) == 1, WAIT)
 			and _said(me, "как дела") == 0, str(_notes))
 	await barrier("phrases_only_done")
+
+	await barrier("purr")
+	await wait(ChatRules.REFILL_SEC + 0.3)         # запас сообщений вернулся
+	c.say_text(PURR_TEXT)
+	ok("c0: замурлыкана — свои слова вернулись мурчанием",
+			await wait_until(func() -> bool: return _said(me, PURR_SHOWN) == 1, WAIT) and _said(me, PURR_TEXT) == 0, str(c.history))
+	ok("c0: ей сказано почему: строка модератора и строка «слышны мурчанием»", await wait_until(func() -> bool:
+			return _noted(ChatWatch.NOTE_PURR_10) == 1 and _noted(ChatRules.NOTE_PURRED) == 1, WAIT), str(_notes))
+	c.say_phrase(2)
+	ok("c0: готовую фразу замурлыканная говорит словами",
+			await wait_until(func() -> bool: return _said(me, "Спасибо!") == 1, WAIT), str(c.history))
+	await barrier("purr_done")
 
 	await barrier("mute")
 	c.say_phrase(0)
@@ -354,6 +414,15 @@ func _run_boris() -> void:
 
 	await barrier("phrases_only")
 	await barrier("phrases_only_done")
+
+	await barrier("purr")
+	ok("c1: слова Ани слышны мурчанием, её готовая фраза — словами",
+			await wait_until(func() -> bool: return _said(NICKS[0], PURR_SHOWN) == 1 and _said(NICKS[0], "Спасибо!") == 1, WAIT),
+			str(c.history))
+	await wait(GRACE)
+	ok("c1: исходных слов Ани и замечаний ей у Бориса нет", not str(c.history).contains("уходи")
+			and _noted(ChatWatch.NOTE_PURR_10) == 0 and _noted(ChatRules.NOTE_PURRED) == 0, str(_notes))
+	await barrier("purr_done")
 
 	ok("c1: перестал слушать Аню", c.toggle_mute(NICKS[0]) and c.is_muted(NICKS[0]))
 	await barrier("mute")
