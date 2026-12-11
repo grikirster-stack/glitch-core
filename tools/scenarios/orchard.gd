@@ -5,7 +5,8 @@ extends ScenarioBase
 ##  * семечко сажают (ПКМ) — росток, через время роста — взрослое дерево с плодами;
 ##  * срубленное и посаженное переживает сохранение и загрузку;
 ##  * на берегах озёр растут пальмы, кокос — еда;
-##  * по лиане лезут W, висят без клавиш, пробел — спрыгнуть;
+##  * по лиане лезут W, висят без клавиш, пробел — спрыгнуть; лиана висит сквозь проходные
+##    клетки (шляпка свечника, листва, открытая дверь), твёрдая её обрывает;
 ##  * блок в воду воду не стирает: сколько было — столько и осталось;
 ##  * рубится вся нарисованная крона (край кроны осенней яблони и сакуры, макушка пальмы);
 ##  * на телефоне тап по кроне и удержание рубят дерево и куст (рамка — по растению).
@@ -222,6 +223,7 @@ func _check_liana() -> void:
 	await wait(0.6)
 	ok("пробел — спрыгнули", not player.get("_liana_hold"))
 	await _check_liana_gap()
+	await _check_liana_through()
 
 
 ## Проём шириной в клетку (отзыв владельца: «вниз по лиане спуститься можно, а вверх — никак»).
@@ -277,6 +279,51 @@ func _check_liana_gap() -> void:
 	release(KEY_SPACE)
 	for c in ring:
 		World.set_tile(c.x, c.y, IDs.T.AIR)
+	await wait(0.5)
+
+
+## Лиана проходит сквозь всё, сквозь что проходит котик (отзыв владельца: «есть блоки, сквозь
+## которые игрок может пройти, но забрать их не может»). Раньше она кончалась на первой не
+## пустой клетке: вниз котик сквозь шляпку свечника проходил, а вверх лианы уже не было.
+func _check_liana_through() -> void:
+	var li: int = -1
+	for i in World.lianas.size():
+		if World.liana_len(i) >= 5:
+			li = i
+			break
+	ok("есть лиана в пять клеток", li >= 0)
+	if li < 0:
+		return
+	var l: Vector3i = World.lianas[li]
+	var full: int = World.liana_len(li)
+	var c: Vector2i = Vector2i(l.x, l.y + 2)
+	var kept: Array = []
+	for pair in [[IDs.T.LEAVES, "шляпка свечника"], [IDs.T.TREE, "стебель свечника"], [IDs.T.FOLIAGE, "листва"],
+			[IDs.T.GARLAND, "гирлянда"], [IDs.T.DOOR_OPEN, "открытая дверь"]]:
+		World.set_tile(c.x, c.y, int(pair[0]))
+		if World.liana_len(li) != full:
+			kept.append("%s: %d из %d" % [String(pair[1]), World.liana_len(li), full])
+	ok("лиана висит сквозь проходные клетки: шляпку и стебель свечника, листву, гирлянду, открытую дверь",
+			kept.is_empty(), str(kept))
+	World.set_tile(c.x, c.y, IDs.T.DOOR)
+	var cut: int = World.liana_len(li)
+	World.set_tile(c.x, c.y, IDs.T.STONE)
+	ok("твёрдая клетка лиану обрывает: закрытая дверь и камень", cut == 2 and World.liana_len(li) == 2,
+			"за дверью %d, за камнем %d из %d" % [cut, World.liana_len(li), full])
+	# Шляпку свечника не пройти только лиане было нельзя: котик лезет сквозь неё вверх.
+	World.set_tile(c.x, c.y, IDs.T.LEAVES)
+	player.global_position = World.cell_to_world(Vector2i(l.x, l.y + 4))
+	player.vel = Vector2.ZERO
+	_gap_y = World.cell_to_world(Vector2i(l.x, l.y + 1)).y
+	hold(KEY_W)
+	var up: bool = await wait_until(_above_gap, 3.0)
+	release(KEY_W)
+	ok("по лиане сквозь шляпку свечника лезут вверх", up and player.on_liana(),
+			"y %.0f (надо выше %.0f)" % [player.global_position.y, _gap_y])
+	hold(KEY_SPACE)
+	await wait(0.1)
+	release(KEY_SPACE)
+	World.set_tile(c.x, c.y, IDs.T.AIR)
 	await wait(0.5)
 
 
