@@ -677,7 +677,8 @@ func _moderator_boot() -> void:
 	if watch == null:
 		return
 	add_child(watch)
-	print("СЕРВЕР: модератор — окно разговора в %s, режим «советует» (флаг --moderator=off|advise, docs/chat.md)" % ChatWatch.dir())
+	print("СЕРВЕР: модератор — окно разговора в %s, режим «%s» (флаг --moderator=off|advise|act, docs/chat.md)" % [
+			ChatWatch.dir(), "замурлыкивает" if watch.mode == ChatWatch.Mode.ACT else "советует"])
 
 
 ## Созвездие миров (--links=<папка>, docs/server.md): эта служба — один из миров, соседи

@@ -35,11 +35,13 @@ const BURST: int = 3
 const REFILL_SEC: float = 2.0
 ## То же самое сообщение второй раз — не раньше, с.
 const REPEAT_SEC: float = 6.0
-## Сообщений с запрещённым за STRIKE_WINDOW секунд — и свой текст отключается на
-## MUTE_SEC секунд (готовые фразы остаются).
+## Сообщений с запрещённым за STRIKE_WINDOW секунд — и игрок «замурлыкан» на PURR_SEC секунд:
+## свой текст у него слышен только мурчанием (ChatFilter.purr), готовые фразы — как обычно.
+## Решение владельца (декабрь 2026): плохие слова не наказывают, а обезвреживают — раньше на
+## эти пять минут свой текст отключался совсем.
 const STRIKES: int = 4
 const STRIKE_WINDOW: float = 300.0
-const MUTE_SEC: float = 300.0
+const PURR_SEC: float = 300.0
 ## Цифр от одного игрока за DIGIT_WINDOW секунд — дальше числа заменяются: номер
 ## телефона по кусочку в нескольких сообщениях не передать.
 const DIGIT_WINDOW: float = 45.0
@@ -51,7 +53,10 @@ const NOTE_FAST: String = "Не так быстро — подожди пару 
 const NOTE_REPEAT: String = "Это ты уже говорил — подожди немного"
 const NOTE_RUDE: String = "Грубые слова в чате превращаются в «мяу» и «мур»"
 const NOTE_PERSONAL: String = "Не пиши в чате телефон, адрес и соцсети — это небезопасно"
-const NOTE_MUTED: String = "Слишком много запрещённых слов. Пока — только готовые фразы"
+# Про замурлыкивание: строки без подстановок — их целиком переводит игра получателя
+# (docs/adr/0013-localization.md). «Пять минут» — это PURR_SEC: сверяет tools/net_test.gd.
+const NOTE_PURR_START: String = "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"   # i18n: таблица
+const NOTE_PURRED: String = "Сейчас твои слова слышны мурчанием. Готовые фразы — как обычно"   # i18n: таблица
 
 
 ## Режим по слову флага или настройки; −1 — не режим.
@@ -90,17 +95,24 @@ static func effective(server_mode: int, own_setting: int) -> int:
 ## Память хоста об одном игроке.
 static func new_sender() -> Dictionary:
 	return {"tokens": float(BURST), "t": -1.0, "last": "", "last_t": -1.0e9,
-			"strikes": [], "mute_until": 0.0, "digits": []}
+			"strikes": [], "purr_until": 0.0, "digits": []}
+
+
+## Замурлыкать игрока до времени until (часы хоста, с): так решил модератор (ChatWatch).
+## Срок только растёт.
+static func purr(st: Dictionary, until: float) -> void:
+	st["purr_until"] = maxf(float(st.get("purr_until", 0.0)), until)
 
 
 ## Решение хоста по сообщению игрока. st — его память (new_sender), now — часы, с;
 ## text_kind — свой текст (иначе фраза номер phrase).
 ## Итог: {ok, why — что сказать отправителю при отказе ("" — молча), text — что показать
 ## всем (у фразы — сама фраза), phrase, hits, personal, note — замечание отправителю,
-## когда сообщение прошло, но в нём что-то заменили}.
+## когда сообщение прошло, но в нём что-то заменили, purred — игрок замурлыкан: вместо его
+## слов всем идёт мурчание}.
 static func judge(st: Dictionary, now: float, mode: int, text_kind: bool, phrase: int, text: String) -> Dictionary:
 	var res: Dictionary = {"ok": false, "why": "", "text": "", "phrase": phrase, "hits": 0,
-			"personal": false, "note": ""}
+			"personal": false, "note": "", "purred": false}
 	if mode <= Mode.OFF:
 		res["why"] = NOTE_OFF
 		return res
@@ -114,9 +126,6 @@ static func judge(st: Dictionary, now: float, mode: int, text_kind: bool, phrase
 		return res
 	var key: String = "#%d" % phrase
 	if text_kind:
-		if now < float(st["mute_until"]):
-			res["why"] = "%s (ещё %d мин)" % [NOTE_MUTED, ceili((float(st["mute_until"]) - now) / 60.0)]
-			return res
 		var r: Dictionary = ChatFilter.clean(text)
 		if _digits_over(st, now, ChatFilter.digits_in(String(r["text"]))):
 			var hits_before: int = int(r["hits"])
@@ -129,10 +138,17 @@ static func judge(st: Dictionary, now: float, mode: int, text_kind: bool, phrase
 		res["text"] = String(r["text"])
 		res["hits"] = int(r["hits"])
 		res["personal"] = bool(r["personal"])
-		if int(r["hits"]) > 0:
+		if now < float(st["purr_until"]):
+			# Замурлыкан: что бы он ни написал, всем слышно мурчание — и ему самому тоже.
+			res["text"] = ChatFilter.purr(String(r["text"]))
+			res["purred"] = true
+			res["hits"] = 0
+			res["personal"] = false
+			res["note"] = NOTE_PURRED
+		elif int(r["hits"]) > 0:
 			res["note"] = NOTE_PERSONAL if bool(r["personal"]) else NOTE_RUDE
 			if _strike(st, now):
-				res["note"] = "%s (%d мин)" % [NOTE_MUTED, ceili(MUTE_SEC / 60.0)]
+				res["note"] = NOTE_PURR_START
 		key = String(r["text"]).to_lower()
 	else:
 		res["text"] = PHRASES[phrase]
@@ -160,7 +176,7 @@ static func _take(st: Dictionary, now: float) -> bool:
 	return true
 
 
-## Сообщение с запрещённым: true — их набралось STRIKES за STRIKE_WINDOW, текст отключён.
+## Сообщение с запрещённым: true — их набралось STRIKES за STRIKE_WINDOW, игрок замурлыкан.
 static func _strike(st: Dictionary, now: float) -> bool:
 	var list: Array = st["strikes"]
 	list.append(now)
@@ -169,7 +185,7 @@ static func _strike(st: Dictionary, now: float) -> bool:
 	if list.size() < STRIKES:
 		return false
 	list.clear()
-	st["mute_until"] = now + MUTE_SEC
+	st["purr_until"] = maxf(float(st["purr_until"]), now + PURR_SEC)
 	return true
 
 

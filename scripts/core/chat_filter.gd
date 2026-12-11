@@ -36,6 +36,8 @@ const MASKS: PackedStringArray = ["мяу", "мур", "мрр", "фыр", "мя�
 const MASK: String = "мяу"
 ## Длина сообщения чата, символов.
 const MAX_LEN: int = 60
+## Слов в замурлыканной фразе (purr) — не больше.
+const PURR_WORDS: int = 10
 ## Цифр подряд (слитно) и цифр в одной записи с пробелами, скобками и чёрточками —
 ## столько и больше считается номером телефона.
 const DIGITS_SOLID: int = 7
@@ -271,6 +273,29 @@ static func clean(raw: String, max_len: int = MAX_LEN) -> Dictionary:
 	_phrase_spans(toks, spans)
 	_number_spans(toks, spans)
 	return _apply(txt, spans, res)
+
+
+## Замурлыкать фразу целиком: каждое слово — кошачьим звуком, «!» и «?» в конце остаются.
+## Так слышен игрок, которого чат «замурлыкал» (ChatRules, docs/chat.md): видно, что он что-то
+## сказал, а что именно — уже не важно. Смысл владельца: плохие слова не наказывают, а
+## обезвреживают. Фраза собрана из тех же звуков, что ставит фильтр, — сама она его проходит;
+## слов в ней не больше PURR_WORDS, так что длиннее MAX_LEN она не бывает.
+static func purr(raw: String) -> String:
+	var txt: String = tidy(raw)
+	if txt == "":
+		return ""
+	var words: int = 0
+	var inside: bool = false
+	for i in txt.length():
+		var word: bool = _is_word(txt.unicode_at(i))
+		if word and not inside:
+			words += 1
+		inside = word
+	var out: PackedStringArray = PackedStringArray()
+	for k in clampi(words, 1, PURR_WORDS):       # «!!!» — тоже реплика: один звук
+		out.append(mask_at(txt.length(), k))
+	var last: String = txt.right(1)
+	return " ".join(out) + (last if last == "!" or last == "?" else "")
 
 
 ## Сколько в тексте цифр (число словом — одна): хост копит их по игроку, чтобы номер

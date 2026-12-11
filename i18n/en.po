@@ -516,6 +516,14 @@ msgid "Эмаль"
 msgstr "Enamel"
 
 #: scripts/core/chat_rules.gd
+msgid "Сейчас твои слова слышны мурчанием. Готовые фразы — как обычно"
+msgstr "Right now your words come out as purring. Ready-made phrases work as usual"
+
+#: scripts/core/chat_rules.gd
+msgid "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"
+msgstr "Too many words that aren't allowed. For five minutes your words will come out as purring"
+
+#: scripts/core/chat_rules.gd
 msgid "только готовые фразы"
 msgstr "ready-made phrases only"
 
@@ -608,6 +616,18 @@ msgstr "Workshop loaded: you have everything and nothing can hurt you."
 #: scripts/main.gd
 msgid "Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени."
 msgstr "Murra, the planet of kitties. The core is glitching — at night, shadows crawl out of the cracks."
+
+#: scripts/net/chat_watch.gd
+msgid "Так говорить в игре не надо: котики тут дружат"
+msgstr "Please don't talk like that in the game: kitties here are friends"
+
+#: scripts/net/chat_watch.gd
+msgid "Так говорить в игре нельзя. Десять минут твои слова будут мурчанием"
+msgstr "You can't talk like that in the game. For ten minutes your words will come out as purring"
+
+#: scripts/net/chat_watch.gd
+msgid "Так говорить в игре нельзя. До завтра твои слова будут мурчанием"
+msgstr "You can't talk like that in the game. Until tomorrow your words will come out as purring"
 
 #: scripts/net/net_coop.gd
 msgid "Все котики выбились из сил."

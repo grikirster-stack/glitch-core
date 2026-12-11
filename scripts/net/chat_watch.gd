@@ -16,13 +16,19 @@ extends Node
 ## после перезапуска сервера тоже; ника, uid и адреса по ней не узнать. Готовые фразы в окне
 ## есть — как фон разговора; судит служба только свой текст.
 ##
-## Сейчас мир только слушает совет (Mode.ADVISE): решение службы идёт в журнал сервера строкой
-## «МОДЕРАТОР: совет — …» и в log.jsonl. Игроков никто не наказывает и ничего им не пишет:
-## наказания — этапы М4 и М6. Узел есть только у выделенного сервера в созвездии, где
-## разрешён свой текст; флаг --moderator=off его выключает.
+## Что мир делает с решением, задаёт флаг --moderator=:
+##   advise (по умолчанию) — только слушает: решение идёт в журнал сервера строкой
+##           «МОДЕРАТОР: совет — …» и в log.jsonl, игрокам ничего не говорится;
+##   act   — обезвреживает: игрок, про которого так решила служба, «замурлыкан» — десять минут
+##           или сутки его слова слышны всем мурчанием (ChatFilter.purr), готовые фразы он
+##           говорит как обычно. Ему самому — одна строка, почему. Никого не выгоняют и не
+##           банят: это решение человека (ADR-014, слой 6);
+##   off   — окна нет.
+## Срок замурлыкивания мир помнит сам (sanctions.json): он переживает перезаход и перезапуск.
+## Узел есть только у выделенного сервера в созвездии, где разрешён свой текст.
 
-enum Mode { OFF, ADVISE }
-const MODE_KEYS: PackedStringArray = ["off", "advise"]
+enum Mode { OFF, ADVISE, ACT }
+const MODE_KEYS: PackedStringArray = ["off", "advise", "act"]
 const VERSION: int = 1
 ## Реплик в окне — не больше, и не старше стольких секунд.
 const LINES_MAX: int = 60
@@ -43,10 +49,16 @@ const CATEGORY_NAMES: Dictionary = {
 }
 # i18n: нет
 const STEP_NAMES: Dictionary = {
-	"none": "без наказания", "remind": "напомнить про личное", "warn": "предупредить",
-	"mute10": "только фразы на 10 минут", "mute_day": "только фразы на сутки", "kick": "выставить из мира",
-	"ban_week": "не пускать неделю",
+	"none": "ничего не делать", "remind": "напомнить про личное", "warn": "сказать, что так не надо",
+	"purr10": "замурлыкать на 10 минут", "purr_day": "замурлыкать на сутки",
 }
+## На сколько секунд замурлыкивает ступень.
+const PURR_SEC: Dictionary = {"purr10": 600.0, "purr_day": 86400.0}
+# Что мир говорит игроку (режим act). Строки без подстановок: их целиком переводит игра
+# получателя (docs/adr/0013-localization.md).
+const NOTE_WARN: String = "Так говорить в игре не надо: котики тут дружат"   # i18n: таблица
+const NOTE_PURR_10: String = "Так говорить в игре нельзя. Десять минут твои слова будут мурчанием"   # i18n: таблица
+const NOTE_PURR_DAY: String = "Так говорить в игре нельзя. До завтра твои слова будут мурчанием"   # i18n: таблица
 
 ## Узел этого сервера (null — модератора нет): чат зовёт heard() без поиска по дереву.
 static var instance: ChatWatch = null
@@ -62,6 +74,8 @@ var serial: int = 0
 var seq: int = 0
 ## Советы модератора, которые мир получил: [{id, who, category, confidence, why, step, owner, nick}].
 var advice: Array = []
+## Кто замурлыкан: метка игрока → до какого времени (секунды Unix). Лежит и в sanctions.json.
+var purred: Dictionary = {}
 
 var _dirty: bool = false
 var _flushed: float = -1.0e9
@@ -145,6 +159,11 @@ func _resume() -> void:
 					"text": String(item.get("text", "")).left(TEXT_MAX)})
 	seq = int(old.get("seq", 0))
 	_seen = int(_read(dir() + "verdict.json").get("id", 0))
+	var saved = _read(dir() + "sanctions.json").get("purr", {})
+	if saved is Dictionary:
+		for who in saved:
+			if (saved[who] is float or saved[who] is int) and float(saved[who]) > now:
+				purred[String(who)] = float(saved[who])
 
 
 # ------------------------------------------------------------------ РЕПЛИКИ
@@ -224,6 +243,8 @@ func poll() -> int:
 		advice.append(a)
 		taken += 1
 		_announce(a)
+		if mode == Mode.ACT:
+			act(a)
 	return taken
 
 
@@ -247,11 +268,69 @@ static func check(raw) -> Dictionary:
 
 ## Ник игрока с такой меткой, если он сейчас в мире ("" — вышел).
 func nick_of(who: String) -> String:
+	var peer: int = peer_of(who)
+	return String(Net.peers[peer].get("nick", "")) if peer != 0 else ""
+
+
+## Номер соединения игрока с такой меткой (0 — его сейчас нет в мире).
+func peer_of(who: String) -> int:
 	for id in Net.peers:
 		var info: Dictionary = Net.peers[id]
 		if token(world_id(), int(info.get("uid", 0)), int(id)) == who:
-			return String(info.get("nick", ""))
-	return ""
+			return int(id)
+	return 0
+
+
+# ------------------------------------------------------------------ ЗАМУРЛЫКИВАНИЕ
+
+## Сделать по совету (режим act): напомнить, сказать «так не надо» или замурлыкать. Игрока не
+## выгоняют и не банят: его слова на время становятся мурчанием. Возвращает, что сделано.
+func act(a: Dictionary) -> String:
+	var who: String = String(a["who"])
+	var step: String = String(a["step"])
+	var note: String = ""
+	match step:
+		"remind":
+			note = ChatRules.NOTE_PERSONAL
+		"warn":
+			note = NOTE_WARN
+		"purr10", "purr_day":
+			var until: float = Time.get_unix_time_from_system() + float(PURR_SEC[step])
+			purred[who] = maxf(float(purred.get(who, 0.0)), until)
+			_save_sanctions()
+			note = NOTE_PURR_10 if step == "purr10" else NOTE_PURR_DAY
+		_:
+			return ""
+	var peer: int = peer_of(who)
+	if peer != 0:
+		NetChat.tell_peer(peer, note)
+	print("МОДЕРАТОР: сделано — %s: %s" % [String(a["nick"]) if String(a["nick"]) != "" else "игрок, который уже вышел",
+			String(STEP_NAMES[step])])
+	_log({"event": "act", "id": int(a["id"]), "who": who, "step": step, "told": peer != 0})
+	return step
+
+
+## Сколько секунд игрок ещё замурлыкан (0 — нет): чат хоста спрашивает перед каждым сообщением.
+static func purr_left(uid: int, peer: int) -> float:
+	if instance == null or not is_instance_valid(instance) or instance.purred.is_empty():
+		return 0.0
+	var who: String = token(world_id(), uid, peer)
+	if not instance.purred.has(who):
+		return 0.0
+	var left: float = float(instance.purred[who]) - Time.get_unix_time_from_system()
+	if left <= 0.0:
+		instance.purred.erase(who)
+		instance._save_sanctions()
+		return 0.0
+	return left
+
+
+func _save_sanctions() -> void:
+	var now: float = Time.get_unix_time_from_system()
+	for who in purred.keys():
+		if float(purred[who]) <= now:
+			purred.erase(who)
+	_write(dir() + "sanctions.json", JSON.stringify({"version": VERSION, "purr": purred}, "\t"))
 
 
 ## Совет модератора — в журнал сервера и в log.jsonl. Игрокам ничего не говорится.
