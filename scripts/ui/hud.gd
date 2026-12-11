@@ -791,7 +791,8 @@ func _fill_key() -> void:
 	_ensure_layout()   # #159: раскладка сменилась (размер, тач-кнопки, строки) — перерисовать
 	_key[62] = _lay_sig
 	_key[39] = night_countdown
-	# Ячейки ключа [40..44] свободны (там был индикатор мощности): они всегда 0.
+	# Ячейки ключа [41..44] свободны (там был индикатор мощности): они всегда 0.
+	_key[40] = 1 if _yard_intro_on() else 0   # показ двора кончился — пора подсказке управления
 	_key[45] = 1 if Game.is_night() else 0    # скобки опасности и метка суток (V6)
 	# Карточка «Сейчас» (#160): иконка, счётчик и виден ли маркер. Текст — в _state_hash.
 	_key[63] = card_icon + (100 if card_mix else 0)
@@ -5152,7 +5153,7 @@ func _draw() -> void:
 	# одна строка в нижней плашке (_intro_line). На ПК — клавиши картинками, под окнами,
 	# паузой и баннером «Новый цвет!» не видна.
 	if Game.game_time < CONTROLS_SEC and not UI.touch_on and not UI.blocking() and disc_t <= 0.0 and not quiet_card \
-			and _controls_wanted():
+			and _controls_wanted() and not _yard_intro_on():
 		_draw_controls(font, w, clampf((CONTROLS_SEC - Game.game_time) / 6.0, 0.0, 1.0))
 
 	# ---- Ночь: уголки-скобки опасности по краям (ADR-003 § 3.2) ------------
@@ -5160,6 +5161,12 @@ func _draw() -> void:
 	if night:
 		_draw_brackets(w, h)
 	stat_us += Time.get_ticks_usec() - t0
+
+
+## Идёт показ двора в начале новой игры (ViewZoom.intro): подсказка управления ждёт. Сначала
+## — дом целиком, потом — кнопки: плашка в середине экрана закрывала бы крону Большого дерева.
+func _yard_intro_on() -> bool:
+	return player != null and player.view_zoom != null and player.view_zoom.intro_on()
 
 
 ## Нужна ли подсказка управления. В «Первом рейсе» — только в первой главе: дальше ребёнок

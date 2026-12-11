@@ -239,8 +239,29 @@ func _start() -> void:
 	_net_start()   # СЕТЬ (ADR-002): --mp-host, сетевые сценарии --mp-scenario
 	_menu_load()   # МЕНЮ «Загрузить» (#132): одиночная игра из сохранения
 	_editor_start()   # МАСТЕРСКАЯ (ADR-011, этап М5): редактор карты
+	# ДВОР (ADR-012): первый кадр своей новой игры — дерево с домиком и лагерь целиком.
+	if scenarios.is_empty() and mission_id == "" and not _args.has("--test") and not _net.has("scenario"):
+		_yard_intro()
 	if Game.first_flight() and Net.is_authority():
 		Game.mission.resume_checkpoint()
+
+
+## Новая игра на лугу начинается с общего плана: Большое дерево с домиком и лагерь видны
+## целиком, потом камера подъезжает к котику (ViewZoom.intro). Отзыв детей — «место старта не
+## нравится»: дом надо показать в первую же секунду, а обычный зум открывает от него полствола.
+## Только своя новая игра: загрузка, глава, мастерская, чужой мир по сети, сценарии и автотест
+## начинаются как раньше (--no-intro — без показа: съёмка кадров).
+func _yard_intro() -> void:
+	if _args.has("--no-intro") or Game.creative or Net.is_client() or Net.session.has("load"):
+		return
+	if player == null or player.view_zoom == null or not World.yard_stands():
+		return
+	# Середина двора — между кроной и флагом лагеря, по высоте — середина ствола. На узком
+	# экране (телефон стоя) двор целиком не влезает — тогда в кадре дерево.
+	var cells: float = get_viewport().get_visible_rect().size.x / ViewZoom.INTRO_FROM / float(World.TILE)
+	var mid: int = HomeYard.INTRO_X if cells >= float(HomeYard.INTRO_SPAN) else HomeYard.INTRO_X_NARROW
+	var look: Vector2 = World.cell_to_world(HomeYard.at(World.beacon_cell, mid, HomeYard.INTRO_H))
+	player.view_zoom.intro(look - player.global_position)
 
 
 func _intro_notify() -> void:

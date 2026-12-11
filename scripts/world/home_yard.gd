@@ -63,11 +63,31 @@ const FLAT_X: Vector2i = Vector2i(-23, -18)
 ## С домика, крыши и макушки падают все, а двор — не место, где новичок гибнет в первую
 ## минуту. От края рисунка слева (с запасом на разбег) до вентиляции у настила лагеря.
 const SOFT_X: Vector2i = Vector2i(-36, -13)
+## Листва лежит на земле, а не в шахте: мягко там, где герой приземлился не глубже стольких
+## клеток под травой. Вырыл под деревом колодец на сорок клеток — падать в него больно.
+const SOFT_DEPTH: int = 2
 ## Гостинцы в сундуке домика.
 const GIFTS: Array = [[IDs.I.APPLE, 6], [IDs.I.FIREWORK, 6], [IDs.I.SEED_APPLE, 2], [IDs.I.LAMP, 4]]
+## Первый кадр новой игры (main.gd, ViewZoom.intro): камера смотрит на этот столбец и эту
+## высоту — середину двора, от края кроны до правого края лагеря. INTRO_SPAN — сколько клеток
+## по ширине должно влезть в кадр; не влезло (телефон стоя) — камера смотрит на INTRO_X_NARROW,
+## на дерево.
+const INTRO_X: int = -8
+const INTRO_X_NARROW: int = -17
+const INTRO_H: int = 11
+const INTRO_SPAN: int = 54
+## С самого начала туман открыт над двором, лагерем и лугом вокруг — на весь первый кадр и
+## на широкий экран телефона: столбцы от и до. По высоте — от неба над кроной до пары клеток
+## под травой (World._yard_reveal): пещеры под двором остаются закрытыми.
+const OPEN_X: Vector2i = Vector2i(-56, 40)
+const OPEN_SKY: int = 10
+const OPEN_GROUND: int = 2
+## Дом — на виду всегда: в этих столбцах (двор и лагерь) исследованное не затемняется, даже
+## когда герой отошёл (World.yard_lit_rect, FogLayer). Луг по бокам темнеет как обычно.
+const LIT_X: Vector2i = Vector2i(-40, 22)
 ## С макушки открывается карта: столько столбцов в каждую сторону от ствола, столько рядов
 ## неба над макушкой и столько рядов под травой.
-const VIEW_HALF: int = 72
+const VIEW_HALF: int = 110
 const VIEW_SKY: int = 10
 const VIEW_GROUND: int = 3
 
@@ -109,6 +129,15 @@ static func cell(camp: Vector2i, i: int, r: int) -> Vector2i:
 ## Клетка мира по столбцу от лагеря и высоте над настилом.
 static func at(camp: Vector2i, x: int, h: int) -> Vector2i:
 	return Vector2i(camp.x + x, camp.y - h)
+
+
+## Символ рисунка в клетке мира c; пробел — клетка не из рисунка.
+static func char_at(camp: Vector2i, c: Vector2i) -> String:
+	var i: int = c.x - camp.x - X0
+	var r: int = ROWS.size() - 1 - (camp.y - c.y)
+	if r < 0 or r >= ROWS.size() or i < 0 or i >= ROWS[r].length():
+		return " "
+	return ROWS[r][i]
 
 
 ## Рамка рисунка в клетках мира.

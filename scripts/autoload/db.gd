@@ -755,6 +755,14 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.PLANKS, 2, {IDs.I.LOG: 1}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.PLANK_WALL, 4, {IDs.I.PLANKS: 1}, "hand", 0.0, "", "planks")
 	_recipe(IDs.I.ROOF, 2, {IDs.I.CLAY: 2}, "hand", 0.0, "", "planks")
+	# Блоки самого дерева: кора — с бревна, дупло — из коры, листва — из цветов с куста,
+	# фонарик гирлянды — фонарь с цветком. Строка появляется, когда такой блок уже побывал в
+	# рюкзаке: сняли с Большого дерева — узнали, как сделать ещё. Дерево одно, а своё дерево
+	# с домиком хочется сложить и вдали от лагеря.
+	_recipe(IDs.I.BARK, 2, {IDs.I.LOG: 1}, "hand", 0.0, "", "own")
+	_recipe(IDs.I.BARK_HOLLOW, 1, {IDs.I.BARK: 1}, "hand", 0.0, "", "own")
+	_recipe(IDs.I.FOLIAGE, 2, {IDs.I.FLOWER: 1}, "hand", 0.0, "", "own")
+	_recipe(IDs.I.GARLAND, 1, {IDs.I.LAMP: 1, IDs.I.FLOWER: 1}, "hand", 0.0, "", "own")
 	# Фейерверк (элитры набирают высоту): уголь — порох, цветок — краска искр.
 	# Виден, когда в рюкзаке побывали элитры: без крыльев это только салют.
 	_recipe(IDs.I.FIREWORK, Balance.FIREWORK_CRAFT_OUT,
@@ -937,6 +945,9 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# (или сам блок: его сняли с домика на Большом дереве).
 	if String(r.get("reveal", "")) == "planks" and not _seen_now(IDs.I.PLANKS, who) \
 			and not _seen_now(out_id, who):
+		return false
+	# Блоки Большого дерева (кора, дупло, листва, гирлянда): когда сам блок побывал в рюкзаке.
+	if String(r.get("reveal", "")) == "own" and not _seen_now(out_id, who):
 		return false
 	# Печка: строка появляется, когда в рюкзаке побывало что-то пирожное — колосок, мука,
 	# яйцо или сам пирог (или когда печка уже была в руках).

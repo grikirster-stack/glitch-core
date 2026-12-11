@@ -495,6 +495,7 @@ func generate(p_seed: int) -> void:
 	_place_village_way()
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
+	_yard_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
 	_place_lianas()
 	# --- 10d. Таблички «Мурград →» от лагеря — по готовой траве (озёра уже вырыты).
@@ -1649,9 +1650,13 @@ func yard_stands() -> bool:
 
 
 ## Клетка под Большим деревом: упал сюда — не ушибся (опавшая листва). Пока дерево стоит.
+## c — клетка под лапами. Мягко на траве, на ветках и крышах, а в вырытой под деревом шахте
+## (глубже HomeYard.SOFT_DEPTH клеток под травой) листвы нет.
 func yard_soft(c: Vector2i) -> bool:
 	var x: int = c.x - beacon_cell.x
-	return x >= HomeYard.SOFT_X.x and x <= HomeYard.SOFT_X.y and yard_stands()
+	if x < HomeYard.SOFT_X.x or x > HomeYard.SOFT_X.y or c.x < 0 or c.x >= W:
+		return false
+	return c.y <= surface[c.x] + HomeYard.SOFT_DEPTH and yard_stands()
 
 
 func _place_yard(bx: int) -> void:
@@ -1706,6 +1711,33 @@ func _place_yard(bx: int) -> void:
 					chest.receive_item(int(e[0]), int(e[1]))
 
 
+## Дикое растение, чья крона пришлась на домик или ствол Большого дерева, в мире с двором не
+## встаёт: сакура сквозь пол домика — некрасиво (бугор слева от лагеря, один сид из тридцати).
+## Из списка растение не убираем — номера остальных прежние. В файле, записанном до двора,
+## оно записано живым и встаёт как было (apply_plant_specs), а дерева там нет. Листва не в
+## счёт: кроны перекрываются. Растения, что держат лианы (no_chop), не трогаем.
+func _yard_plants() -> void:
+	if not yard_stands():
+		return
+	for p in plants:
+		if not is_instance_valid(p) or (p as Plant).no_chop:
+			continue
+		var r: Rect2 = (p as Plant).hit_rect()
+		var from: Vector2i = world_to_cell(r.position)
+		var to: Vector2i = world_to_cell(r.end - Vector2.ONE)
+		var hit: bool = false
+		for y in range(from.y, to.y + 1):
+			for x in range(from.x, to.x + 1):
+				var ch: String = HomeYard.char_at(beacon_cell, Vector2i(x, y))
+				if ch != " " and ch != "L":
+					hit = true
+					break
+			if hit:
+				break
+		if hit:
+			(p as Plant).alive = false
+
+
 ## Герой в клетке c: с макушки Большого дерева карта открывается далеко — полосой над
 ## землёй в обе стороны. true — открылось (один раз за заход в мир).
 func yard_view(c: Vector2i) -> bool:
@@ -1724,15 +1756,38 @@ func yard_view(c: Vector2i) -> bool:
 	return reveal_cells(list) > 0
 
 
-## Клетки двора, открытые с самого начала: дерево видно сразу, а не проступает из тумана.
-func _yard_reveal() -> void:
+## Двор, лагерь и луг вокруг, клетки: столбцы span (от и до, от лагеря), от неба над кроной
+## до травы (там, где она ниже всего) и пары клеток под ней. Пустая — дерева нет.
+func yard_home_rect(span: Vector2i) -> Rect2i:
 	if not yard_stands():
+		return Rect2i()
+	var x0: int = maxi(0, beacon_cell.x + span.x)
+	var x1: int = mini(W - 1, beacon_cell.x + span.y)
+	var top: int = maxi(0, HomeYard.rect(beacon_cell).position.y - HomeYard.OPEN_SKY)
+	var bottom: int = beacon_cell.y
+	for x in range(x0, x1 + 1):
+		bottom = maxi(bottom, surface[x])
+	bottom = mini(H - 1, bottom + HomeYard.OPEN_GROUND)
+	return Rect2i(x0, top, x1 - x0 + 1, bottom - top + 1)
+
+
+## Рамка двора и лагеря в px мира: исследованное внутри неё туман не затемняет (FogLayer) —
+## дом на виду всегда, даже когда герой отошёл.
+func yard_lit_rect() -> Rect2:
+	var r: Rect2i = yard_home_rect(HomeYard.LIT_X)
+	return Rect2(float(r.position.x * TILE), float(r.position.y * TILE), float(r.size.x * TILE), float(r.size.y * TILE))
+
+
+## Клетки двора, открытые с самого начала: дерево с домиком и небо над лагерем видны сразу, а
+## не проступают из тумана пятном вокруг героя. По столбцам HomeYard.OPEN_X: от неба над кроной
+## до пары клеток под травой — пещеры под двором остаются закрытыми.
+func _yard_reveal() -> void:
+	var r: Rect2i = yard_home_rect(HomeYard.OPEN_X)
+	if not r.has_area():
 		return
-	var r: Rect2i = HomeYard.rect(beacon_cell).grow(1)
-	r.size.y += 2   # земля и резина под лазом
 	var list: Array = []
-	for y in range(maxi(0, r.position.y), mini(H, r.end.y)):
-		for x in range(maxi(0, r.position.x), mini(W, r.end.x)):
+	for x in range(r.position.x, r.end.x):
+		for y in range(r.position.y, mini(r.end.y, surface[x] + HomeYard.OPEN_GROUND + 1)):
 			list.append(Vector2i(x, y))
 	reveal_cells(list)
 
