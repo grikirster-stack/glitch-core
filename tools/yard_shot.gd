@@ -17,12 +17,12 @@ extends SceneTree
 
 const HARD_LIMIT: float = 60.0
 const VIEWS: Dictionary = {
-	"day": {"out": "res://docs/img/shots/yard_day.png", "time": 0.30, "zoom": 1.5, "cam": Vector2i(-13, 9),
-			"hero": Vector2i(-14, 0), "hud": false},
-	"evening": {"out": "res://docs/img/shots/yard_evening.png", "time": 0.71, "zoom": 1.8, "cam": Vector2i(-19, 11),
-			"hero": Vector2i(-24, 10), "hud": false},
-	"top": {"out": "res://docs/img/shots/yard_top.png", "time": 0.30, "zoom": 2.0, "cam": Vector2i(-17, 13),
-			"hero": Vector2i(-18, 15), "hud": true},
+	"day": {"out": "res://docs/img/shots/yard_day.png", "time": 0.30, "zoom": 1.5, "cam": Vector2i(0, 10),
+			"hero": Vector2i(1, 0), "hud": false},
+	"evening": {"out": "res://docs/img/shots/yard_evening.png", "time": 0.71, "zoom": 1.8, "cam": Vector2i(0, 11),
+			"hero": Vector2i(-8, 10), "hud": false},
+	"top": {"out": "res://docs/img/shots/yard_top.png", "time": 0.30, "zoom": 2.0, "cam": Vector2i(0, 13),
+			"hero": Vector2i(-1, 15), "hud": true},
 	# Новая игра как есть: камеру и героя не трогаем — показ двора идёт сам (ViewZoom.intro).
 	"intro": {"out": "res://docs/img/shots/yard_intro.png", "time": -1.0, "zoom": 0.0, "cam": Vector2i.ZERO,
 			"hero": Vector2i.ZERO, "hud": true},
@@ -100,6 +100,13 @@ func _run() -> void:
 		quit(1)
 		return
 	var player: Node2D = current_scene.get("player")
+	var ui: Node = root.get_node_or_null("UI")
+	var hud: Node = ui.get("hud") if ui != null else null
+	# Прицел мыши (рамка цели копки и крестик) в кадр не идёт: настоящая мышь у окна за экраном —
+	# где-то сбоку, и рамка вставала то на настил под лапами, то на листву над головой.
+	var aim: CanvasItem = hud.get("_cross") if hud != null else null
+	if aim != null:
+		aim.visible = false
 	if name == "intro":
 		while _elapsed < intro_at:
 			await process_frame
@@ -117,7 +124,7 @@ func _run() -> void:
 	player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
 	player.set("invuln", 1.0e9)
 	player.get("inv").set("selected", 9)   # пустая лапа: без рамки «куда поставить» у курсора
-	world.call("reveal_around", Vector2i(camp.x - 14, camp.y - 8), 46)
+	world.call("reveal_around", Vector2i(camp.x, camp.y - 8), 46)
 	# Кадр с макушки: котик встал на ствол — карта открывается сама (World.yard_view).
 	await _frames(50 if name == "top" else 12)
 	var cam: Camera2D = player.get("camera")
@@ -126,8 +133,6 @@ func _run() -> void:
 		cam.zoom = Vector2(zoom, zoom)
 		cam.global_position = world.cell_to_world(Vector2i(camp.x + cam_at.x, camp.y - cam_at.y))
 		cam.reset_smoothing()
-	var ui: Node = root.get_node_or_null("UI")
-	var hud: Node = ui.get("hud") if ui != null else null
 	if hud != null:
 		hud.set("tutorial_text", "")
 		hud.set("hint_text", "")

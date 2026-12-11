@@ -13,6 +13,10 @@ func run() -> void:
 	Game.help_hidden = false
 	Game.time_of_day = 0.30
 	hud._guide_work = null
+	# Котик — на точке старта: под лианой Большого дерева (docs/home-yard.md). Строка «как лезть»
+	# шаг на плашке не закрывает: над лианой своя метка.
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
 	# Рука пустая, прицел — на самом герое: прошлый сценарий в прогоне оставляет мышь
 	# где угодно, и «ПКМ — поставить» перебивает причину паузы на плашке.
 	for i in player.inv.hotbar_size:
@@ -22,6 +26,9 @@ func run() -> void:
 	aim(player.global_position)
 	var origin: Vector2i = Game.base_mark_cell() + Vector2i(6, 0)
 	_air(origin.x - 2, 0, origin.x + 8, origin.y + 3)
+	# Коллектор стенда встаёт в четырёх клетках левее грядки — под край ствола Большого дерева
+	# (docs/home-yard.md): стенду нужно небо и над ним.
+	_air(origin.x - 5, 0, origin.x - 3, origin.y - 1)
 	ok("грядка для паузы", MachineBase.place_machine("SporeBed", origin))
 	var bed: SporeBed = World.machines.get(origin) as SporeBed
 	if bed == null:

@@ -256,11 +256,8 @@ func _yard_intro() -> void:
 		return
 	if player == null or player.view_zoom == null or not World.yard_stands():
 		return
-	# Середина двора — между кроной и флагом лагеря, по высоте — середина ствола. На узком
-	# экране (телефон стоя) двор целиком не влезает — тогда в кадре дерево.
-	var cells: float = get_viewport().get_visible_rect().size.x / ViewZoom.INTRO_FROM / float(World.TILE)
-	var mid: int = HomeYard.INTRO_X if cells >= float(HomeYard.INTRO_SPAN) else HomeYard.INTRO_X_NARROW
-	var look: Vector2 = World.cell_to_world(HomeYard.at(World.beacon_cell, mid, HomeYard.INTRO_H))
+	# Камера смотрит на середину дерева: оно стоит над лагерем, и двор виден целиком.
+	var look: Vector2 = World.cell_to_world(HomeYard.at(World.beacon_cell, HomeYard.INTRO_X, HomeYard.INTRO_H))
 	player.view_zoom.intro(look - player.global_position)
 
 

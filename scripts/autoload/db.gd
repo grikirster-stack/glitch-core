@@ -116,7 +116,6 @@ func _build_tile_defs() -> void:
 		# дерево с домиком у лагеря. Каждый отдаёт сам себя: разобрал — поставил заново. Копатель
 		# их не роет: дом котика — не порода.
 		IDs.T.BARK: {"solid": true, "hard": 2.4, "drop": IDs.I.BARK, "light": 0.0, "name": "Кора"},   # i18n: таблица
-		IDs.T.BARK_HOLLOW: {"solid": false, "hard": 1.6, "drop": IDs.I.BARK_HOLLOW, "light": 0.0, "name": "Дупло"},   # i18n: таблица
 		IDs.T.FOLIAGE: {"solid": false, "hard": 0.3, "drop": IDs.I.FOLIAGE, "light": 0.0, "name": "Листва"},   # i18n: таблица
 		IDs.T.PLANKS: {"solid": true, "hard": 1.0, "drop": IDs.I.PLANKS, "light": 0.0, "name": "Доски"},   # i18n: таблица
 		IDs.T.ROOF: {"solid": true, "hard": 1.2, "drop": IDs.I.ROOF, "light": 0.0, "name": "Черепица"},   # i18n: таблица
@@ -374,8 +373,6 @@ func tile_color(id: int) -> Color:
 			return PAL["sulfur"]
 		IDs.T.BARK:
 			return YARD_BARK[0]
-		IDs.T.BARK_HOLLOW:
-			return YARD_BARK[1].darkened(0.25)
 		IDs.T.FOLIAGE:
 			return YARD_LEAF[0]
 		IDs.T.PLANKS:
@@ -636,7 +633,8 @@ func _build_item_defs() -> void:
 	# Двор у Большого дерева (ADR-012, docs/home-yard.md): блоки дерева с домиком у лагеря.
 	# Каждый — сам себе предмет: разобрал клетку — поставил заново. Иконка — сам блок.
 	_add_item_def(IDs.I.BARK, "Кора", YARD_BARK[0], "block", 99, "tile:%d" % IDs.T.BARK)   # i18n: таблица
-	_add_item_def(IDs.I.BARK_HOLLOW, "Дупло", YARD_BARK[1], "block", 99, "tile:%d" % IDs.T.BARK_HOLLOW)   # i18n: таблица
+	# Дупло — тоже фон клетки (код 3, World.SHEATH_HOLLOW): тёмная кора арки под стволом.
+	_add_item_def(IDs.I.BARK_HOLLOW, "Дупло", YARD_BARK[1], "sheath", 99, "sheath:3")   # i18n: таблица
 	_add_item_def(IDs.I.FOLIAGE, "Листва", YARD_LEAF[0], "block", 99, "tile:%d" % IDs.T.FOLIAGE)   # i18n: таблица
 	_add_item_def(IDs.I.PLANKS, "Доски", YARD_PLANK[0], "block", 99, "tile:%d" % IDs.T.PLANKS)   # i18n: таблица
 	_add_item_def(IDs.I.ROOF, "Черепица", YARD_ROOF[0], "block", 99, "tile:%d" % IDs.T.ROOF)   # i18n: таблица
@@ -760,7 +758,7 @@ func _build_recipes() -> void:
 	# рюкзаке: сняли с Большого дерева — узнали, как сделать ещё. Дерево одно, а своё дерево
 	# с домиком хочется сложить и вдали от лагеря.
 	_recipe(IDs.I.BARK, 2, {IDs.I.LOG: 1}, "hand", 0.0, "", "own")
-	_recipe(IDs.I.BARK_HOLLOW, 1, {IDs.I.BARK: 1}, "hand", 0.0, "", "own")
+	_recipe(IDs.I.BARK_HOLLOW, 4, {IDs.I.BARK: 1}, "hand", 0.0, "", "own")
 	_recipe(IDs.I.FOLIAGE, 2, {IDs.I.FLOWER: 1}, "hand", 0.0, "", "own")
 	_recipe(IDs.I.GARLAND, 1, {IDs.I.LAMP: 1, IDs.I.FLOWER: 1}, "hand", 0.0, "", "own")
 	# Фейерверк (элитры набирают высоту): уголь — порох, цветок — краска искр.
@@ -1410,8 +1408,6 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_cap(t, rng)
 		IDs.T.RUBBER:
 			_paint_rubber(t, rng)
-		IDs.T.BARK_HOLLOW:
-			_paint_hollow(t, rng)
 		IDs.T.PLANKS:
 			_paint_custom(t, {"colors": YARD_PLANK, "pattern": "planks"}, rng)
 		IDs.T.ROOF:
@@ -2449,7 +2445,7 @@ func _bark_tile(alt: int, m: int) -> Image:
 	return t
 
 
-## Дупло: кора изнутри — тёмная, без бликов. Сквозь него ходят.
+## Дупло: кора изнутри — тёмная, без бликов. Фон клетки (back_image): арка под стволом.
 func _paint_hollow(t: Image, rng: RandomNumberGenerator) -> void:
 	var base: Color = YARD_BARK[1].darkened(0.28)
 	var dark: Color = base.darkened(0.3)
@@ -2572,7 +2568,7 @@ func _paint_garland(t: Image) -> void:
 
 
 ## Фоны клетки со своим рисунком (World.SHEATH_PLANK и дальше) — по порядку клеток их атласа.
-const BACK_CODES: Array[int] = [2]
+const BACK_CODES: Array[int] = [2, 3]
 
 
 ## Атлас фонов: по клетке на код из BACK_CODES, в ряд (World._build_sheath_layer).
@@ -2585,8 +2581,14 @@ func back_texture() -> ImageTexture:
 
 ## Дощатая стенка — фон клетки (обшивка с кодом World.SHEATH_PLANK): доски стоймя, светлее
 ## настила, чтобы домик читался домиком. Не тайл: клетка за ней остаётся воздухом.
+## Дупло (код World.SHEATH_HOLLOW) — тёмная кора изнутри.
 func back_image(code: int) -> Image:
 	var t: Image = _new_tile()
+	if code == 3:
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 0x44555045   # «DUPE»: рисунок один и тот же в каждом запуске
+		_paint_hollow(t, rng)
+		return t
 	if code != 2:
 		return t
 	var base: Color = YARD_WALL[0]
