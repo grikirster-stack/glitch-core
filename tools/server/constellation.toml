@@ -1,6 +1,7 @@
 # Созвездие «Мур-Глитч»: все миры нашего сервера (murhost). Читает tools/server/constellation.py.
 # Порядок работы — docs/constellation.md. Адреса public — те же, что записаны в игре
-# (scripts/net/world_list.gd, WORLDS): меняете здесь — меняйте и там, это сверяет тест набора.
+# (scripts/net/world_list.gd, WORLDS) и в файле канала (channels/stable.json, worlds — его
+# читает сборка из магазина): меняете здесь — меняйте и там, это сверяет тест набора.
 
 root = "~/.local/opt/glitch-core"          # releases/<тег> и ссылка current
 links = "~/.local/share/glitch-links"      # общая папка созвездия: карточки миров и рейсы

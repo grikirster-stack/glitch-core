@@ -624,8 +624,8 @@ msgid "Листва для кроны и живой изгороди: стави
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
 
 #: scripts/core/item_notes.gd
-msgid "Тёмная кора для дупла и арки: ставится блоком, а пройти сквозь неё можно"
-msgstr "Dark bark for a hollow or an arch: it is a block, but you can walk through it"
+msgid "Тёмная кора изнутри — стенка для дупла и арки. Ходить и ставить вещи не мешает"
+msgstr "Dark bark from the inside — a back wall for a hollow or an arch. It doesn't get in the way of walking or placing things"
 
 #: scripts/core/item_notes.gd
 msgid "Фонарик на ниточке: светит, как фонарь, а пройти не мешает. В ряд — гирлянда"
@@ -636,20 +636,20 @@ msgid "Черепица для крыши домика: крепкий блок,
 msgstr "Tiles for the roof of a house: a strong block you can walk on"
 
 #: scripts/core/item_notes.gd
-msgid "сними блок из арки под Большим деревом у лагеря"
-msgstr "take a block from the arch under the Big Tree by the camp"
+msgid "сними блок с кроны Большого дерева над лагерем"
+msgstr "take a block from the top of the Big Tree above the camp"
 
 #: scripts/core/item_notes.gd
-msgid "сними блок с кроны Большого дерева у лагеря"
-msgstr "take a block from the top of the Big Tree by the camp"
+msgid "сними блок со ствола Большого дерева над лагерем"
+msgstr "take a block from the trunk of the Big Tree above the camp"
 
 #: scripts/core/item_notes.gd
-msgid "сними блок со ствола Большого дерева у лагеря"
-msgstr "take a block from the trunk of the Big Tree by the camp"
+msgid "сними стенку из арки под Большим деревом над лагерем"
+msgstr "take a wall piece from the arch under the Big Tree above the camp"
 
 #: scripts/core/item_notes.gd
-msgid "сними фонарик с Большого дерева у лагеря"
-msgstr "take a little lantern from the Big Tree by the camp"
+msgid "сними фонарик с Большого дерева над лагерем"
+msgstr "take a little lantern from the Big Tree above the camp"
 
 #: scripts/core/profile.gd
 msgid "Голова котика"
