@@ -464,10 +464,35 @@ func _process(_delta: float) -> void:
 		_run_hold()
 
 
-## Цензор ответил про реплику с номером окна wn (ChatWatch): bad — её надо замурлыкать.
-static func line_verdict(wn: int, bad: bool, why: String = "") -> void:
-	if instance != null and is_instance_valid(instance) and instance._active and instance.hold.resolve(wn, bad, why):
+## Цензор ответил про реплику с номером окна wn (ChatWatch): bad — её надо замурлыкать или,
+## если есть проверенный пересказ say (CatRetell), показать пересказом.
+static func line_verdict(wn: int, bad: bool, why: String = "", say: String = "") -> void:
+	if instance != null and is_instance_valid(instance) and instance._active and instance.hold.resolve(wn, bad, why, say):
 		instance._run_hold()
+
+
+## Цензор пересказал реплику с номером окна wn уже после ответа «плохая» (ChatWatch): say —
+## проверенный пересказ. Реплика к этому времени звучит мурчанием — у всех оно сменится
+## пересказом.
+static func line_retold(wn: int, say: String) -> void:
+	if instance != null and is_instance_valid(instance) and instance._active and say != "":
+		instance._retold(wn, say)
+
+
+func _retold(wn: int, say: String) -> void:
+	if hold.retell(wn, say):
+		return                           # ещё в очереди: уйдёт сразу пересказом
+	for n in _said:
+		var line: Dictionary = _said[n]
+		if int(line.get("wn", 0)) != wn:
+			continue
+		var peer: int = int(line["peer"])
+		_send_fix(0, int(line["slot"]), int(n), say)
+		stats["retold"] = int(stats.get("retold", 0)) + 1
+		print("ЧАТ: пересказ — %s: %s" % [String(line["nick"]), say])
+		if Net.peers.has(peer) and int(Net.peers[peer].get("uid", 0)) == int(line["uid"]):
+			_tell(peer, ChatWatch.NOTE_RETOLD)
+		return
 
 
 ## Разослать реплики, которые дождались цензора или своего срока, и поправить разосланные.
@@ -478,10 +503,15 @@ func _run_hold() -> void:
 		var peer: int = int(e["peer"])
 		var slot: int = int(e["slot"])
 		var n: int = int(e["n"])
-		var text: String = ChatFilter.purr(String(e["text"])) if bad else String(e["text"])
+		# Плохая реплика звучит пересказом по-кошачьи, а нет его — мурчанием целиком.
+		var retold: bool = bad and String(e.get("say", "")) != ""
+		var text: String = String(e["text"])
+		if bad:
+			text = String(e["say"]) if retold else ChatFilter.purr(text)
 		var mark: String = String(e.get("mark", ""))
 		if bad:
-			mark = "  [цензор: %s]" % String(ChatWatch.CATEGORY_NAMES.get(e["why"], "нарушение"))   # i18n: нет — журнал
+			mark = "  [цензор: %s%s]" % [String(ChatWatch.CATEGORY_NAMES.get(e["why"], "нарушение")),   # i18n: нет — журнал
+					", пересказ" if retold else ""]   # i18n: нет
 		if int(a["do"]) == ChatHold.Do.RELEASE:
 			var echoed: bool = bool(e["echoed"])
 			_deliver(peer, slot, true, 0, text, n, mark, echoed)
@@ -492,20 +522,23 @@ func _run_hold() -> void:
 			_send_fix(0, slot, n, text)
 			print("ЧАТ: правка — %s: %s%s" % [_nick_of(peer), text, mark])
 		if bad:
-			_censored(peer, String(e["why"]))
+			_censored(peer, String(e["why"]), retold)
 
 
-## Игроку, чью реплику цензор замурлыкал: одна строка — почему. Реплика идёт в счёт
-## сообщений с запрещённым (ChatRules): четыре за пять минут — пять минут мурчания.
-func _censored(peer: int, why: String) -> void:
+## Игроку, чью реплику цензор замурлыкал или пересказал (retold): одна строка — почему.
+## Реплика идёт в счёт сообщений с запрещённым (ChatRules): четыре за пять минут — пять минут
+## мурчания; пересказанная — тоже: грубость в ней была.
+func _censored(peer: int, why: String, retold: bool = false) -> void:
 	stats["censored"] = int(stats.get("censored", 0)) + 1
+	if retold:
+		stats["retold"] = int(stats.get("retold", 0)) + 1
 	if not Net.peers.has(peer):
 		return
 	if ChatRules.strike(_sender(peer), _now()):
 		_tell(peer, ChatRules.NOTE_PURR_START)
 		print("ЧАТ: %s — замурлыкан на %d мин (цензор): его слова слышны мурчанием" % [_nick_of(peer), ceili(ChatRules.PURR_SEC / 60.0)])
 	else:
-		_tell(peer, ChatWatch.line_note(why))
+		_tell(peer, ChatWatch.line_note(why, retold))
 
 
 ## Говорящий видит свои слова сразу, пока остальные ждут цензора.

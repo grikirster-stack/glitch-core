@@ -822,6 +822,10 @@ msgid "Мурра, планета котиков. Ядро глючит — по
 msgstr "Murra, the planet of kitties. The core is glitching — at night, shadows crawl out of the cracks."
 
 #: scripts/net/chat_watch.gd
+msgid "Кот-цензор пересказал твои слова мягче: грубить в игре не надо"
+msgstr "The censor cat retold your words more gently: please don't be rude in the game"
+
+#: scripts/net/chat_watch.gd
 msgid "Так говорить в игре не надо: котики тут дружат"
 msgstr "Please don't talk like that in the game: kitties here are friends"
 

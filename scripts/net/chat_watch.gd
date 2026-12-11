@@ -90,6 +90,8 @@ const NOTE_PURR_DAY: String = "Так говорить в игре нельзя.
 ## Цензор замурлыкал одну реплику: что сказать тому, кто её написал.
 const NOTE_LINE: String = "Эти слова прозвучали мурчанием: так говорить в игре не надо"   # i18n: таблица
 const NOTE_LINE_SELF: String = "Эти слова прозвучали мурчанием: не рассказывай о себе в чате"   # i18n: таблица
+## Реплику цензор пересказал по-кошачьи (CatRetell): дело осталось, грубость ушла.
+const NOTE_RETOLD: String = "Кот-цензор пересказал твои слова мягче: грубить в игре не надо"   # i18n: таблица
 ## Владелец сервера снял срок замурлыкивания (constellation.py pardon).
 const NOTE_PARDON: String = "Твои слова снова слышны как обычно"   # i18n: таблица
 
@@ -117,6 +119,11 @@ var censor_alive: float = 0.0
 var censor_hold: bool = false
 ## Реплики, про которые ждём ответа цензора: номер в окне → когда сказана (секунды Unix).
 var line_wait: Dictionary = {}
+## Грубые реплики, которые цензор ещё может пересказать по-кошачьи (CatRetell): номер в окне →
+## когда пришёл ответ «грубая». Пересказ — второй шаг службы: он приходит следом.
+var retell_wait: Dictionary = {}
+## Столько секунд мир ждёт пересказ после ответа «грубая»: дольше реплику уже прочли мурчанием.
+const RETELL_WAIT_SEC: float = 12.0
 ## Ответы цензора про реплики, которые мир получил: [{n, bad, category, who}].
 var line_advice: Array = []
 ## Жалобы игроков (ADR-014, § 3.7): [{t, from, on, reason, n}] — метки вместо ников, n — номер
@@ -385,7 +392,7 @@ func _known(uid: int, peer: int) -> String:
 func tick(now: float) -> void:
 	if not lines.is_empty() and Time.get_unix_time_from_system() - float(lines[0]["t"]) >= WINDOW_SEC:
 		_dirty = true        # старые реплики пора убрать и из файла
-	var urgent: bool = not line_wait.is_empty()
+	var urgent: bool = not line_wait.is_empty() or not retell_wait.is_empty()
 	if _dirty and (urgent or _report_new or now - _flushed >= FLUSH_SEC):
 		flush()
 		_flushed = now
@@ -455,23 +462,37 @@ func poll_lines() -> int:
 	censor_hold = censor_on() and v.get("hold", false) == true
 	var taken: int = 0
 	var list = v.get("verdicts", [])
+	var unix: float = Time.get_unix_time_from_system()
 	if list is Array:
 		for raw in list:
 			var a: Dictionary = check_line(raw)
-			if a.is_empty() or not line_wait.has(int(a["n"])):
-				continue             # не ответ или про эту реплику уже отвечено
-			line_wait.erase(int(a["n"]))
-			taken += 1
-			_line_verdict(a)
-	# Реплику, про которую цензор так и не ответил, больше не ждём.
-	var unix: float = Time.get_unix_time_from_system()
+			if a.is_empty():
+				continue
+			var n: int = int(a["n"])
+			if line_wait.has(n):
+				line_wait.erase(n)
+				taken += 1
+				_line_verdict(a)
+				# Грубую реплику служба следом попробует пересказать: ждём пересказ.
+				if bool(a["bad"]) and String(a["say"]) == "" and CatRetell.CATEGORIES.has(String(a["category"])):
+					retell_wait[n] = unix
+			elif retell_wait.has(n) and String(a["say"]) != "":
+				retell_wait.erase(n)
+				taken += 1
+				_line_retold(a)
+			# иначе — не ответ или про эту реплику уже отвечено
+	# Реплику, про которую цензор так и не ответил, больше не ждём; пересказ — тоже.
 	for n in line_wait.keys():
 		if unix - float(line_wait[n]) > LINE_WAIT_SEC:
 			line_wait.erase(n)
+	for n in retell_wait.keys():
+		if unix - float(retell_wait[n]) > RETELL_WAIT_SEC:
+			retell_wait.erase(n)
 	return taken
 
 
-## Ответ цензора про одну реплику в проверенном виде: {n, bad, category} или {}.
+## Ответ цензора про одну реплику в проверенном виде: {n, bad, category, say} или {}. say —
+## пересказ по-кошачьи, как его прислала служба: с репликой его сверяет _line_verdict.
 static func check_line(raw) -> Dictionary:
 	if not (raw is Dictionary) or not (raw.get("n", null) is float or raw.get("n", null) is int):
 		return {}
@@ -480,7 +501,8 @@ static func check_line(raw) -> Dictionary:
 	var category: String = String(raw.get("category", ""))
 	if n <= 0 or (v != "ok" and v != "bad") or (v == "bad" and not CATEGORY_NAMES.has(category)):
 		return {}
-	return {"n": n, "bad": v == "bad", "category": category if v == "bad" else ""}
+	var say: String = String(raw["say"]).left(TEXT_MAX) if v == "bad" and raw.get("say", null) is String else ""
+	return {"n": n, "bad": v == "bad", "category": category if v == "bad" else "", "say": say}
 
 
 ## Ответ цензора про реплику: в журнал, а в режиме act — чату хоста (он её придержал или
@@ -488,25 +510,59 @@ static func check_line(raw) -> Dictionary:
 func _line_verdict(a: Dictionary) -> void:
 	var n: int = int(a["n"])
 	var who: String = ""
+	var said: String = ""
 	for line in lines:
 		if int(line["n"]) == n:
 			who = String(line["who"])
+			said = String(line["text"])
 	a["who"] = who
+	# Пересказ по-кошачьи (CatRetell): годится, только если модель не сказала за ребёнка ничего
+	# своего. Не годится или его нет — реплика мурчит целиком.
+	a["say"] = CatRetell.fix(said, String(a.get("say", "")), String(a["category"])) if bool(a["bad"]) and said != "" else ""
 	line_advice.append(a)
 	while line_advice.size() > LINES_MAX:
 		line_advice.remove_at(0)
 	if bool(a["bad"]):
 		var nick: String = nick_of(who) if who != "" else ""
+		var retold: bool = String(a["say"]) != ""
 		print("МОДЕРАТОР: цензор — %s: %s. %s" % [nick if nick != "" else "игрок, который уже вышел",
 				String(CATEGORY_NAMES[a["category"]]),
-				"Реплика замурлыкана." if mode == Mode.ACT else "Совет: замурлыкать реплику."])
-		_log({"event": "line", "n": n, "who": who, "category": String(a["category"]), "acted": mode == Mode.ACT})
+				("Реплика пересказана." if retold else "Реплика замурлыкана.") if mode == Mode.ACT   # i18n: нет — журнал
+				else ("Совет: пересказать реплику." if retold else "Совет: замурлыкать реплику.")])   # i18n: нет
+		_log({"event": "line", "n": n, "who": who, "category": String(a["category"]), "acted": mode == Mode.ACT,
+				"retold": retold})
 	if mode == Mode.ACT:
-		NetChat.line_verdict(n, bool(a["bad"]), String(a["category"]))
+		NetChat.line_verdict(n, bool(a["bad"]), String(a["category"]), String(a["say"]))
 
 
-## Что сказать игроку, чью реплику цензор замурлыкал.
-static func line_note(category: String) -> String:
+## Пересказ пришёл следом за ответом «грубая»: реплика уже звучит мурчанием — годный пересказ
+## (CatRetell) сменит его у всех. Негодный мир не берёт: реплика остаётся мурчанием.
+func _line_retold(a: Dictionary) -> void:
+	var n: int = int(a["n"])
+	var who: String = ""
+	var said: String = ""
+	for line in lines:
+		if int(line["n"]) == n:
+			who = String(line["who"])
+			said = String(line["text"])
+	var say: String = CatRetell.fix(said, String(a["say"]), String(a["category"])) if said != "" else ""
+	if say == "":
+		return
+	for known in line_advice:
+		if int(known["n"]) == n:
+			known["say"] = say
+	var nick: String = nick_of(who) if who != "" else ""
+	print("МОДЕРАТОР: цензор — %s: %s" % [nick if nick != "" else "игрок, который уже вышел",
+			"реплика пересказана." if mode == Mode.ACT else "совет: пересказать реплику."])   # i18n: нет — журнал
+	_log({"event": "retell", "n": n, "who": who, "acted": mode == Mode.ACT})
+	if mode == Mode.ACT:
+		NetChat.line_retold(n, say)
+
+
+## Что сказать игроку, чью реплику цензор замурлыкал или (retold) пересказал.
+static func line_note(category: String, retold: bool = false) -> String:
+	if retold:
+		return NOTE_RETOLD
 	return NOTE_LINE_SELF if category == "overshare" else NOTE_LINE
 
 

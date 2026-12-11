@@ -58,7 +58,7 @@ KEEPER_ENV = ".config/glitch-core/keeper.env"
 # реплики детей (после фильтра, без ников) уходят провайдеру модели.
 MODERATOR_UNIT = "glitch-moderator.service"
 MODERATOR_SCRIPT = "moderator.py"
-MODERATOR_FILES = (MODERATOR_SCRIPT, "moderation_policy.md", "moderation_line_policy.md")
+MODERATOR_FILES = (MODERATOR_SCRIPT, "moderation_policy.md", "moderation_line_policy.md", "moderation_retell_policy.md")
 MODERATOR_ENV = ".config/glitch-core/moderator.env"
 DEFAULT_CONFIG = "~/.config/glitch-core/constellation.toml"
 # Каналы версий — те же, что понимает autoupdate.py (сверяет тест набора).

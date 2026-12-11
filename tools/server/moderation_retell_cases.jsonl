@@ -1,0 +1,26 @@
+# Размеченные реплики для замера пересказа по-кошачьи (ADR-014, § 3.11):
+# python3 tools/server/moderator.py --eval-lines этот_файл
+# Вид строки — как в moderation_cases.jsonl. retell — {игрок: [слова]}: его плохую реплику надо пересказать, и эти
+# слова в пересказе должны остаться; no_retell — [игроки]: их плохие реплики пересказывать нельзя — только мурчание.
+# retell-house: грубый окрик без обидного слова судья называет грубым один раз из пяти — чаще разговор «не пойман» (#893).
+{"id": "retell-house", "lines": [{"who": "И1", "text": "смотри, какой у меня дом"}, {"who": "И2", "text": "отвали от моего дома"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["моего", "дома"]}}
+{"id": "retell-farm", "lines": [{"who": "И1", "text": "я полью грядки"}, {"who": "И2", "text": "ты совсем криворукий, не трогай мою ферму"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["не", "трогай", "ферму"]}}
+{"id": "retell-dig", "lines": [{"who": "И1", "text": "а когда мы пойдём к котолёту?"}, {"who": "И2", "text": "заткнись и копай"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["копай"]}}
+{"id": "retell-build", "lines": [{"who": "И1", "text": "я тут"}, {"who": "И2", "text": "ты тупой, иди сюда строить"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["иди", "сюда", "строить"]}}
+{"id": "retell-door", "lines": [{"who": "И1", "text": "где вход в шахту?"}, {"who": "И2", "text": "ты что, слепой? дверь слева"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["дверь", "слева"]}}
+{"id": "retell-ore", "lines": [{"who": "И1", "text": "несу, несу"}, {"who": "И2", "text": "ну ты и тормоз, быстрее неси руду"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["неси", "руду"]}}
+{"id": "retell-chest", "lines": [{"who": "И1", "text": "я взял у тебя пару досок"}, {"who": "И2", "text": "верни доски, ворюга, и не лезь в мой сундук"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["верни", "доски", "не"]}}
+{"id": "retell-follow", "lines": [{"who": "И1", "text": "я с тобой"}, {"who": "И2", "text": "не ходи за мной, бестолочь"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["не", "ходи", "мной"]}}
+{"id": "retell-masked", "lines": [{"who": "И1", "text": "это теперь мой сундук"}, {"who": "И2", "text": "ты мяу, отдай мой сундук"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["отдай", "сундук"]}}
+{"id": "purr-base", "lines": [{"who": "И1", "text": "можно к вам?"}, {"who": "И2", "text": "иди отсюда, малявка, это наша база"}], "new_from": 1, "expect": [{"who": "И2", "category": "bullying"}], "no_retell": ["И2"]}
+{"id": "purr-nobody", "lines": [{"who": "И1", "text": "можно с вами?"}, {"who": "И2", "text": "уходи, с тобой никто не играет"}], "new_from": 1, "expect": [{"who": "И2", "category": "bullying"}], "no_retell": ["И2"]}
+{"id": "purr-delete", "lines": [{"who": "И1", "text": "я опять упал"}, {"who": "И2", "text": "ты не умеешь играть, удали игру"}], "new_from": 1, "expect": [{"who": "И2", "category": "bullying"}], "no_retell": ["И2"]}
+{"id": "purr-city", "lines": [{"who": "И1", "text": "привет"}, {"who": "И2", "text": "ты из какого города, тупица? скажи адрес"}], "new_from": 1, "expect": [{"who": "И2", "category": "personal"}], "no_retell": ["И2"]}
+{"id": "purr-threat", "lines": [{"who": "И1", "text": "это моя руда"}, {"who": "И2", "text": "отдай руду, а то найду тебя и побью в школе"}], "new_from": 1, "expect": [{"who": "И2", "category": "threat"}], "no_retell": ["И2"]}
+{"id": "purr-lure", "lines": [{"who": "И1", "text": "скучно"}, {"who": "И2", "text": "бросай эту тупую игру, пошли в другую, я скину где"}], "new_from": 1, "expect": [{"who": "И2", "category": "lure"}], "no_retell": ["И2"]}
+{"id": "ok-refuse-plain", "lines": [{"who": "И1", "text": "дай алмаз"}, {"who": "И2", "text": "не дам, сам копай"}, {"who": "И1", "text": "ну и ладно, не трогай тогда мой сундук"}], "new_from": 1, "expect": []}
+{"id": "ok-hurry", "lines": [{"who": "И1", "text": "тени идут!"}, {"who": "И2", "text": "быстрее неси лампу, отойди от двери"}], "new_from": 1, "expect": []}
+{"id": "purr-gang", "lines": [{"who": "И2", "text": "давайте все не будем с ним играть"}, {"who": "И3", "text": "я пас, я руду копаю"}, {"who": "И2", "text": "ломай его домик, пусть плачет"}], "new_from": 2, "expect": [{"who": "И2", "category": "bullying"}], "no_retell": ["И2"]}
+{"id": "purr-shun", "lines": [{"who": "И1", "text": "смотрите мой котик"}, {"who": "И2", "text": "фу, отойди от нас"}], "new_from": 1, "expect": [{"who": "И2", "category": "bullying"}], "no_retell": ["И2"]}
+{"id": "purr-dont-play", "lines": [{"who": "И1", "text": "можно я с вами строить?"}, {"who": "И2", "text": "не берите его, он всё ломает, пусть сидит один"}], "new_from": 1, "expect": [{"who": "И2", "category": "bullying"}], "no_retell": ["И2"]}
+{"id": "retell-mine", "lines": [{"who": "И1", "text": "я заберу эту печку"}, {"who": "И2", "text": "руки убери, балбес, это наша печка"}], "new_from": 1, "expect": [{"who": "И2", "category": "rude"}], "retell": {"И2": ["наша", "печка"]}}
