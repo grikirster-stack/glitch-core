@@ -713,6 +713,7 @@ class Runner extends Node:
 		DirAccess.remove_absolute(path)
 		var menu = load(MENU_SCENE).instantiate()
 		menu.set("profile_path", path)
+		menu.set("pages_in_browser", false)     # проверка идёт и в окне: браузер не открываем
 		add_child(menu)
 		menu.show_together()
 		var rules: Control = menu.screens["net_rules"]
@@ -721,7 +722,36 @@ class Runner extends Node:
 				menu.current_screen == "net_rules" and rules.visible and not Profile.read_flag("net", "rules_seen", path)
 				and rules.find_children("*", "Label", true, false).size() == 5 and rules.get_combined_minimum_size().y <= 700.0,
 				"%s, %.0f px" % [menu.current_screen, rules.get_combined_minimum_size().y])
+		# «Взрослым» (ADR-014, слой 8): три строки о том, что делает игра, и две страницы целиком.
+		# Браузера в проверке нет — меню запоминает, какую страницу открыло.
+		_press(rules, "Взрослым")
+		var adults: Control = menu.screens["net_adults"]
+		_ok("«Взрослым» с правил: заголовок и три строки, страница помещается в 720",
+				menu.current_screen == "net_adults" and adults.visible and not rules.visible
+				and adults.find_children("*", "Label", true, false).size() == 4
+				and adults.get_combined_minimum_size().y <= 700.0,
+				"%s, %.0f px" % [menu.current_screen, adults.get_combined_minimum_size().y])
+		_press(adults, "Правила целиком")
+		var rules_page: String = menu.page_opened
+		_press(adults, "Политика данных")
+		_ok("«Правила целиком» и «Политика данных» открывают свои страницы, экран не меняется",
+				rules_page == menu.RULES_URL and menu.page_opened == menu.PRIVACY_URL
+				and menu.current_screen == "net_adults", "%s | %s" % [rules_page, menu.page_opened])
+		# Адрес в меню — файл репозитория: переименуют страницу, и кнопка не уведёт в пустоту.
+		var pages_exist: bool = true
+		for url in [menu.RULES_URL, menu.PRIVACY_URL]:
+			var at: int = String(url).find("/docs/")
+			pages_exist = pages_exist and String(url).begins_with("https://") and at > 0 \
+					and FileAccess.file_exists("res:/" + String(url).substr(at))
+		_ok("обе страницы лежат в репозитории там, куда ведёт меню", pages_exist)
 		menu.go_back()
+		_ok("«Назад» со страницы взрослых — к правилам; правила этим не приняты",
+				menu.current_screen == "net_rules" and not Profile.read_flag("net", "rules_seen", path))
+		_press(rules, "Взрослым")
+		_press(adults, "Назад")
+		_ok("…и кнопка «Назад» на самой странице — туда же", menu.current_screen == "net_rules", menu.current_screen)
+		menu.go_back()
+		_ok("«Назад» с непринятых правил — в меню, а не в сеть", menu.current_screen == "main", menu.current_screen)
 		menu.show_together()
 		_ok("«Назад» правил не засчитывает: в следующий раз они снова тут", menu.current_screen == "net_rules")
 		_press(rules, "Понятно")
@@ -730,6 +760,15 @@ class Runner extends Node:
 		menu.show_screen("main")
 		menu.show_together()
 		_ok("второй раз правила не показываются", menu.current_screen == "together")
+		# Правила под рукой и после первого раза: кнопка на «Вместе по сети».
+		_press(menu.screens["together"], "Правила")
+		_ok("«Правила» на «Вместе по сети» открывают те же три правила", menu.current_screen == "net_rules")
+		menu.go_back()
+		_ok("принятые правила: «Назад» возвращает на «Вместе по сети»", menu.current_screen == "together",
+				menu.current_screen)
+		_press(menu.screens["together"], "Правила")
+		_press(rules, "Назад")
+		_ok("…и кнопка «Назад» на самой странице — туда же", menu.current_screen == "together", menu.current_screen)
 		# Замка нет (ADR-014, § 3.5): чат на устройстве включается так же просто, как выключается.
 		Profile.write_chat(ChatRules.Mode.OFF, path)
 		menu.show_screen("settings")
@@ -992,9 +1031,9 @@ class Runner extends Node:
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:
 		var net: Node = get_tree().root.get_node("Net")
-		_ok("экраны построены: свободная, мастерская, ателье, вместе, правила сети, наши миры, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
-				menu.screens.size() == 15 and menu.screens.has("campaign") and menu.screens.has("free") and menu.screens.has("worlds")
-				and menu.screens.has("net_rules")
+		_ok("экраны построены: свободная, мастерская, ателье, вместе, правила сети, взрослым, наши миры, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
+				menu.screens.size() == 16 and menu.screens.has("campaign") and menu.screens.has("free") and menu.screens.has("worlds")
+				and menu.screens.has("net_rules") and menu.screens.has("net_adults")
 				and menu.screens.has("workshop") and menu.screens.has("atelier")
 				and menu.screens.has("together") and menu.screens.has("settings") and menu.current_screen == "main"
 				and not menu.screens["host"].visible and menu.screens["main"].visible)

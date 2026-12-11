@@ -74,6 +74,12 @@ const REPORT_NAMES: Dictionary = {
 const REPORTS_MAX: int = 8
 ## Файл жалоб длиннее — прежний уходит в reports.1.jsonl (в нём текст детского чата).
 const REPORTS_BYTES: int = 1 << 20
+## Сколько мир хранит то, что пишет сам: жалобы (в них слова детей) и журнал того, что он
+## сделал по решениям службы (docs/privacy.md). Старше — стирает: при запуске и дальше раз в
+## сутки. Служба-модератор делает то же со своим журналом и с жалобами — но она стоит не на
+## каждом сервере.
+const KEEP_SEC: float = 30.0 * 86400.0
+const PRUNE_SEC: float = 86400.0
 ## На сколько секунд замурлыкивает ступень.
 const PURR_SEC: Dictionary = {"purr10": 600.0, "purr_day": 86400.0}
 # Что мир говорит игроку (режим act). Строки без подстановок: их целиком переводит игра
@@ -130,6 +136,7 @@ var _polled: float = -1.0e9
 var _seen: int = -1          ## номер последнего прочитанного решения службы
 var _lines_polled: float = -1.0e9
 var _report_new: bool = false   ## пришла жалоба: окно пишется сразу
+var _pruned: float = -1.0e9     ## когда (по часам tick) в последний раз стирали старые записи
 
 
 # ------------------------------------------------------------------ ЗАПУСК
@@ -294,6 +301,35 @@ func add_report(from_uid: int, from_peer: int, on_uid: int, on_peer: int, reason
 	_append(path, record)
 
 
+## Убрать из файлов, которые пишет мир, записи старше KEEP_SEC: жалобы и журнал решений.
+## Возвращает, сколько записей убрано.
+func prune_old() -> int:
+	if dir() == "":
+		return 0
+	var dropped: int = 0
+	var now: float = Time.get_unix_time_from_system()
+	for leaf in ["reports.jsonl", "reports.1.jsonl", "log.jsonl"]:
+		var path: String = dir() + leaf
+		if not FileAccess.file_exists(path):
+			continue
+		var kept: PackedStringArray = PackedStringArray()
+		var rows: PackedStringArray = FileAccess.get_file_as_string(path).split("\n", false)
+		var json: JSON = JSON.new()
+		for row in rows:
+			# Строка не читается — хранить её незачем. Разбор — без строки об ошибке в журнале.
+			if json.parse(row) == OK and json.data is Dictionary \
+					and now - float((json.data as Dictionary).get("t", 0.0)) < KEEP_SEC:
+				kept.append(row)
+		if kept.size() == rows.size():
+			continue
+		dropped += rows.size() - kept.size()
+		if kept.is_empty():
+			DirAccess.remove_absolute(_os(path))
+		else:
+			_write(path, "\n".join(kept) + "\n")
+	return dropped
+
+
 ## Служба рядом и недавно подавала голос.
 func censor_on() -> bool:
 	return censor_alive > 0.0 and Time.get_unix_time_from_system() - censor_alive < ALIVE_SEC
@@ -335,6 +371,9 @@ func tick(now: float) -> void:
 	if now - _lines_polled >= (LINE_POLL_SEC if urgent else POLL_SEC):
 		_lines_polled = now
 		poll_lines()
+	if now - _pruned >= PRUNE_SEC:
+		_pruned = now
+		prune_old()
 
 
 ## Записать окно на диск. false — папка не пишется.

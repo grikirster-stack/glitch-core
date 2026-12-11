@@ -73,6 +73,14 @@ func _put(leaf: String, data: Dictionary) -> void:
 	f.close()
 
 
+## Дописать строки в начало файла папки обмена: так лежат самые старые записи.
+func _prepend(leaf: String, rows: String) -> void:
+	var rest: String = _text(leaf)
+	var f: FileAccess = FileAccess.open(_file(leaf), FileAccess.WRITE)
+	f.store_string(rows + rest)
+	f.close()
+
+
 func _wipe() -> void:
 	var folder: String = ProjectSettings.globalize_path(_dir + "moderation/%s" % WORLD)
 	for leaf in ["window.json", "window.json.tmp", "verdict.json", "lines.json", "log.jsonl", "reports.jsonl", "reports.1.jsonl",
@@ -384,6 +392,28 @@ func _reports(watch: ChatWatch) -> void:
 	for i in ChatWatch.REPORTS_MAX + 3:
 		ChatWatch.reported(UID_ANYA, 2, UID_BORIS, 3, "other", 0, "")
 	ok("жалоб в окне не больше %d, в файле — все" % ChatWatch.REPORTS_MAX, watch.reports.size() == ChatWatch.REPORTS_MAX
+			and _text("reports.jsonl").count("\n") == ChatWatch.REPORTS_MAX + 4)
+	# Срок хранения (docs/privacy.md): жалобы и свой журнал решений старше тридцати дней мир
+	# стирает сам — и без службы-модератора.
+	var long_ago: int = int(Time.get_unix_time_from_system() - ChatWatch.KEEP_SEC - 60.0)
+	var old_report: String = JSON.stringify({"t": long_ago, "from": anya, "on": boris, "reason": "rude", "n": 0,
+			"text": "давняя жалоба"})
+	var old_event: String = JSON.stringify({"t": long_ago, "event": "advice", "who": "давняя-метка", "category": "bullying"})
+	var log_rows: int = _text("log.jsonl").count("\n")
+	_prepend("reports.jsonl", old_report + "\n" + "не json\n")
+	_prepend("log.jsonl", old_event + "\n")
+	ok("жалобы и записи журнала старше тридцати дней и нечитаемые строки мир стирает сам", watch.prune_old() == 3
+			and not _text("reports.jsonl").contains("давняя жалоба") and not _text("log.jsonl").contains("давняя-метка")
+			and _text("reports.jsonl").count("\n") == ChatWatch.REPORTS_MAX + 4
+			and _text("log.jsonl").count("\n") == log_rows and log_rows > 0 and watch.prune_old() == 0,
+			"жалоб %d, записей журнала %d" % [_text("reports.jsonl").count("\n"), _text("log.jsonl").count("\n")])
+	# Стирает не только при запуске: сервер стоит неделями — раз в сутки по своим часам.
+	_prepend("reports.jsonl", old_report + "\n")
+	watch.tick(watch._pruned + ChatWatch.PRUNE_SEC - 1.0)
+	var same_day: bool = _text("reports.jsonl").contains("давняя жалоба")
+	watch.tick(watch._pruned + ChatWatch.PRUNE_SEC)
+	ok("в те же сутки файлы не перечитываются, через сутки старое стёрто", same_day
+			and not _text("reports.jsonl").contains("давняя жалоба")
 			and _text("reports.jsonl").count("\n") == ChatWatch.REPORTS_MAX + 4)
 	# Старые жалобы уходят из окна вместе со старыми репликами.
 	for k in 3:

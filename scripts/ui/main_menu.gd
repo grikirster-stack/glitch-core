@@ -955,31 +955,87 @@ func show_together() -> void:
 	show_screen("together")
 
 
-## «Прежде чем играть по сети»: три правила — один раз, перед первым входом в сеть. Это
-## напоминание, а не замок: «Понятно» нажимает сам игрок, взрослого игра не зовёт (ADR-014,
-## § 3.5). Последняя строка — не правило: что чат делает с грубыми словами.
+## «Прежде чем играть по сети»: три правила — перед первым входом в сеть и потом по кнопке
+## «Правила» экрана «Вместе по сети». Это напоминание, а не замок: «Понятно» нажимает сам
+## игрок, взрослого игра не зовёт (ADR-014, § 3.5). Последняя строка — не правило: что чат
+## делает с грубыми словами. «Взрослым» — страница рядом (_build_net_adults_screen): ребёнку
+## на этом экране хватает трёх правил.
 func _build_net_rules_screen() -> void:
 	var page: VBoxContainer = _net_page("Прежде чем играть по сети")
 	screens["net_rules"] = page
 	for rule in [
 		tr("В сети играют и те, кого ты не знаешь. Не называй своё имя, школу, адрес и телефон."),
 		tr("Никуда не уходи из игры с незнакомым и ничего не скрывай от взрослых."),
-		tr("Обидели — нажми «не слушать» в окне чата и расскажи взрослому."),
+		tr("Обидели — нажми «не слушать» или «жалоба» в окне чата и расскажи взрослому."),
 	]:
-		var line: Label = make_label(rule, 20, Color(0.9, 0.93, 1.0))
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line.custom_minimum_size = Vector2(NET_W, 0)
-		page.add_child(line)
+		_page_line(page, rule)
 	_dim_note(page, "А грубые слова чат сам превращает в «мяу» и «мур».")
+	var back: Button = _button("Назад")
+	back.pressed.connect(_on_net_rules_back)
+	var adults: Button = _button("Взрослым")
+	adults.pressed.connect(show_screen.bind("net_adults"))
 	var agree: Button = _button("Понятно")
 	_style_primary(agree)
 	agree.pressed.connect(_on_net_rules_ok)
-	_buttons_row(page, [_back_button(), agree])
+	_buttons_row(page, [back, adults, agree])
+
+
+## «Взрослым» (ADR-014, слой 8): коротко, что игра по сети делает и чего не делает, и две
+## страницы целиком — правила и политика данных. Их требуют магазины, и читать их будет
+## взрослый; попасть сюда можно всегда: «Вместе по сети» → «Правила» → «Взрослым».
+func _build_net_adults_screen() -> void:
+	var page: VBoxContainer = _net_page("Взрослым")
+	screens["net_adults"] = page
+	for line in [
+		tr("В игре по сети есть чат, и в нём встречаются незнакомые люди. Грубые слова, телефоны "
+				+ "и ссылки чат заменяет на «мяу». Игрока можно не слушать, на него можно пожаловаться."),
+		tr("Чат выключается в «Настройках» кнопкой «Чат по сети»: только готовые фразы или совсем "
+				+ "без чата."),
+		tr("Игра не спрашивает настоящее имя, почту и телефон. Рекламы и покупок за деньги в ней нет."),
+	]:
+		_page_line(page, line)
+	var rules_full: Button = _button("Правила целиком")
+	rules_full.pressed.connect(open_page.bind(RULES_URL))
+	var privacy: Button = _button("Политика данных")
+	privacy.pressed.connect(open_page.bind(PRIVACY_URL))
+	# Три кнопки одним рядом: на телефоне 16:9 страница выше упиралась бы в строку версии.
+	_buttons_row(page, [_back_button("net_rules"), rules_full, privacy])
+
+
+## Строка текста страницы: крупная, с переносом по ширине страницы.
+func _page_line(page: VBoxContainer, text: String) -> Label:
+	var line: Label = make_label(text, 20, Color(0.9, 0.93, 1.0))
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size = Vector2(NET_W, 0)
+	page.add_child(line)
+	return line
 
 
 func _on_net_rules_ok() -> void:
 	Profile.write_flag("net", "rules_seen", profile_path)
 	show_screen("together")
+
+
+## «Назад» с правил: кто их уже принял, возвращается на «Вместе по сети»; кто нет — в меню.
+func _on_net_rules_back() -> void:
+	show_screen("together" if Profile.read_flag("net", "rules_seen", profile_path) else "main")
+
+
+## Страницы для взрослых (docs/rules.md, docs/privacy.md) — в браузере: их же адрес пойдёт
+## в карточку магазина. Что файлы на месте, сверяет tools/menu_test.gd.
+const RULES_URL: String = "https://github.com/grikirster-stack/glitch-core/blob/main/docs/rules.md"
+const PRIVACY_URL: String = "https://github.com/grikirster-stack/glitch-core/blob/main/docs/privacy.md"
+## Какую страницу открыли последней (проверки смотрят сюда: браузера в них нет).
+var page_opened: String = ""
+## Открывать ли страницы в браузере. Проверки ставят false — и без окна, и в окне: адрес
+## запоминается, браузер не трогается.
+var pages_in_browser: bool = true
+
+
+func open_page(url: String) -> void:
+	page_opened = url
+	if pages_in_browser and DisplayServer.get_name() != "headless":
+		OS.shell_open(url)
 
 
 ## Подпись-пояснение под строкой экрана.
@@ -1199,7 +1255,10 @@ func _build_together_screen() -> void:
 	page.add_child(patterns_button)
 	_dim_note(page, "Для взрослого: показывать ли рисунки, которые другие игроки вышили на своих "
 			+ "котиках. Скрыты — и своя игра их никому не раздаёт.")
-	_buttons_row(page, [_back_button()])
+	# «Правила» — те же три строки, что перед первым входом в сеть, и страницы для взрослых.
+	var rules: Button = _button("Правила")
+	rules.pressed.connect(show_screen.bind("net_rules"))
+	_buttons_row(page, [_back_button(), rules])
 
 
 ## «Рисунки других котиков»: видны или скрыты на этом устройстве (Atelier.read_show).
@@ -1557,6 +1616,10 @@ func go_back() -> void:
 			lobby_leave_button.pressed.emit()
 		"host", "browser", "ip", "worlds":
 			show_screen("together")
+		"net_rules":
+			_on_net_rules_back()
+		"net_adults":
+			show_screen("net_rules")
 		"load":
 			load_back()
 		"workshop":
@@ -1693,6 +1756,7 @@ func _build_net_screens() -> void:
 	_build_atelier_screen()    # ателье (ADR-010): свой рисунок на грудке котика
 	_build_together_screen()   # детское меню: вместе по сети
 	_build_net_rules_screen()  # три правила перед первым входом в сеть
+	_build_net_adults_screen() # взрослым: что делает игра по сети, правила и политика данных
 	_build_worlds_screen()     # наши миры: карточки с открыткой и состоянием
 	_build_settings_screen()   # детское меню: настройки
 	if _hero_page != null:

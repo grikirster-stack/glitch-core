@@ -452,6 +452,13 @@ func _check_data() -> void:
 		if f.ends_with(".md") and f != "README.md" and not index.contains("(%s)" % f):
 			lost.append(f)
 	_ok("каждый документ назван в указателе docs/README.md", index != "" and lost.is_empty(), str(lost))
+	# Политика данных ссылается на код (таблица «Сверено с кодом»): переименовали функцию или
+	# файл — политика не должна молча обещать то, чего в игре уже нет.
+	var privacy_refs: Array = []
+	var privacy_stale: Array = _stale_code_refs(FileAccess.get_file_as_string("res://docs/privacy.md"),
+			"## Сверено с кодом", privacy_refs)
+	_ok("политика данных ссылается на код, который есть", privacy_refs.size() >= 8 and privacy_stale.is_empty(),
+			"ссылок %d, пропало: %s" % [privacy_refs.size(), str(privacy_stale)])
 	# Земля и трава дают глину, а не хлам (хлам — жилы хлама и руины).
 	_ok("земля, трава и кочки дают глину", DB.tile_drop(IDs.T.DIRT) == IDs.I.CLAY
 			and DB.tile_drop(IDs.T.GRASS) == IDs.I.CLAY and DB.tile_drop(IDs.T.MOSS) == IDs.I.CLAY
@@ -523,6 +530,30 @@ func _opaque_pixels(img: Image, origin: Vector2i) -> int:
 			if img.get_pixel(origin.x + x, origin.y + y).a > 0.05:
 				n += 1
 	return n
+
+
+## Ссылки документа на код после заголовка heading — «`файл.gd` (`имя`, `имя`)»: каких уже
+## нет. Файла нет — в ответе его путь, в файле нет функции с таким именем — «путь: имя».
+## Все найденные ссылки складывает в found.
+func _stale_code_refs(doc: String, heading: String, found: Array) -> Array:
+	var stale: Array = []
+	var at: int = doc.find(heading)
+	if at < 0:
+		return ["нет раздела «%s»" % heading]
+	var file_re: RegEx = RegEx.create_from_string("`([^`]+\\.(?:gd|py))`(?:\\s*\\(([^)]*)\\))?")
+	var name_re: RegEx = RegEx.create_from_string("`(\\w+)`")
+	for m in file_re.search_all(doc.substr(at)):
+		var leaf: String = m.get_string(1)
+		found.append(leaf)
+		if not FileAccess.file_exists("res://" + leaf):
+			stale.append(leaf)
+			continue
+		var code: String = FileAccess.get_file_as_string("res://" + leaf)
+		for n in name_re.search_all(m.get_string(2)):
+			var fn: String = n.get_string(1)
+			if not code.contains("func %s(" % fn) and not code.contains("def %s(" % fn):
+				stale.append("%s: %s" % [leaf, fn])
+	return stale
 
 
 ## Собирает пути к неположительным числам внутри константы (словари — рекурсивно).

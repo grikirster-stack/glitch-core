@@ -956,6 +956,10 @@ msgid "Большой мир без глав. Копай, строй свет, �
 msgstr "A big world with no chapters. Dig, build light, survive the nights and send a signal from the Rainbow Core. You can save your game."
 
 #: scripts/ui/main_menu.gd
+msgid "В игре по сети есть чат, и в нём встречаются незнакомые люди. Грубые слова, телефоны и ссылки чат заменяет на «мяу». Игрока можно не слушать, на него можно пожаловаться."
+msgstr "Online play has a chat, and strangers can be in it. The chat replaces rude words, phone numbers and links with “meow”. Any player can be muted or reported."
+
+#: scripts/ui/main_menu.gd
 msgid "В локальной сети: «По IP» → "
 msgstr "On the local network: “By IP” → "
 
@@ -970,6 +974,10 @@ msgstr "Your addresses on the local network: "
 #: scripts/ui/main_menu.gd
 msgid "Вернуться к записи не вышло: %s."
 msgstr "Could not go back to that entry: %s."
+
+#: scripts/ui/main_menu.gd
+msgid "Взрослым"
+msgstr "For Grown-ups"
 
 #: scripts/ui/main_menu.gd
 msgid "Вместе по сети"
@@ -1110,6 +1118,10 @@ msgstr "Sound: %s"
 #: scripts/ui/main_menu.gd
 msgid "Звёздочка снята."
 msgstr "Star removed."
+
+#: scripts/ui/main_menu.gd
+msgid "Игра не спрашивает настоящее имя, почту и телефон. Рекламы и покупок за деньги в ней нет."
+msgstr "The game never asks for a real name, email or phone number. It has no ads and no purchases for real money."
 
 #: scripts/ui/main_menu.gd
 msgid "Игроков %s. %s"
@@ -1340,8 +1352,8 @@ msgid "Нужно %d рыбок (есть %d)"
 msgstr "You need %d fish (you have %d)"
 
 #: scripts/ui/main_menu.gd
-msgid "Обидели — нажми «не слушать» в окне чата и расскажи взрослому."
-msgstr "If someone is mean to you, tap “mute” in the chat window and tell a grown-up."
+msgid "Обидели — нажми «не слушать» или «жалоба» в окне чата и расскажи взрослому."
+msgstr "If someone is mean to you, tap “mute” or “report” in the chat window and tell a grown-up."
 
 #: scripts/ui/main_menu.gd
 msgid "Обновить"
@@ -1416,6 +1428,10 @@ msgid "Поиск недоступен (%s) — подключитесь по IP
 msgstr "Search is unavailable (%s) — connect by IP"
 
 #: scripts/ui/main_menu.gd
+msgid "Политика данных"
+msgstr "Privacy Policy"
+
+#: scripts/ui/main_menu.gd
 msgid "Положи файл .%s в папку «%s» и нажми ещё раз."
 msgstr "Put a .%s file into the “%s” folder and tap again."
 
@@ -1438,6 +1454,14 @@ msgstr "Port: a number is needed"
 #: scripts/ui/main_menu.gd
 msgid "Порт: от 1024 до 65535"
 msgstr "Port: from 1024 to 65535"
+
+#: scripts/ui/main_menu.gd
+msgid "Правила"
+msgstr "Rules"
+
+#: scripts/ui/main_menu.gd
+msgid "Правила целиком"
+msgstr "Full Rules"
 
 #: scripts/ui/main_menu.gd
 msgid "Прежде чем играть по сети"
@@ -1666,6 +1690,10 @@ msgstr "Host: %s:%d"
 #: scripts/ui/main_menu.gd
 msgid "Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры."
 msgstr "The hotbar is the row of items at the bottom of the screen. 6 — bigger (handy on a phone), 10 — for a keyboard."
+
+#: scripts/ui/main_menu.gd
+msgid "Чат выключается в «Настройках» кнопкой «Чат по сети»: только готовые фразы или совсем без чата."
+msgstr "You can limit the chat in “Settings” with the “Online chat” button: ready-made phrases only, or no chat at all."
 
 #: scripts/ui/main_menu.gd
 msgid "Чат по сети: %s"
