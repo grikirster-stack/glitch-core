@@ -87,8 +87,11 @@ func _key_over_mark(hud: HUD, base: int) -> void:
 	# Свой рычаг в четырёх клетках от героя: E достаёт на 40 px, [X] — на Player.REACH.
 	var here: Vector2i = Vector2i(World.beacon_cell.x + 22, base - 1)
 	var lever_cell: Vector2i = here + Vector2i(4, 0)
-	World.set_tile(lever_cell.x, lever_cell.y, IDs.T.AIR)
-	World.set_tile(lever_cell.x, lever_cell.y + 1, IDs.T.STONE)
+	# Своя дорожка: коридор базы так далеко идёт не на каждом сиде.
+	for x in range(here.x - 1, lever_cell.x + 2):
+		World.set_tile(x, here.y - 1, IDs.T.AIR)
+		World.set_tile(x, here.y, IDs.T.AIR)
+		World.set_tile(x, here.y + 1, IDs.T.STONE)
 	ok("рычаг поставлен", MachineBase.place_machine("Lever", lever_cell))
 	stand_at_cell(here)
 	select_empty_slot()
@@ -113,9 +116,10 @@ func _key_over_mark(hud: HUD, base: int) -> void:
 	stand_at_cell(lever_cell + Vector2i(-1, 0))
 	aim(World.cell_to_world(lever_cell))
 	await wait(0.4)
-	ok("подошёл вплотную — над рамкой снова «E»: теперь сработает она", hud.mark_key() == "E"
+	var near: float = World.cell_to_world(lever_cell).distance_to(player.global_position)
+	ok("подошёл вплотную — над рамкой снова «E»: теперь сработает она", near < Player.E_MACHINE and hud.mark_key() == "E"
 			and player.interact_target().get("cell") == lever_cell and hud.mark_on_world(World.cell_to_world(lever_cell)),
-			"клавиша «%s», «%s»" % [hud.mark_key(), hud.hint_text])
+			"до рычага %.0f px, клавиша «%s», «%s»" % [near, hud.mark_key(), hud.hint_text])
 
 
 ## Идти, пока не выполнится условие, сверяя подсказку каждый кадр.
