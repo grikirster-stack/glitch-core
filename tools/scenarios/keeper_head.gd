@@ -409,6 +409,7 @@ func _no_head() -> void:
 	await wait(5.0)
 	ok("в мире никого (только герой сервера) — нового он не затевает", not _post.head_wait and _ask_text() == "")
 	player.server_ghost = false
+	player.visible = true   # героя сервера прячет Player._ghost_tick; обратно он сам не показывается
 
 
 # ------------------------------------------------------------------ ПРОСЬБА
