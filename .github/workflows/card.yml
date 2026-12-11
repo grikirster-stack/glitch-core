@@ -1,0 +1,98 @@
+name: Карточка магазина
+
+# Карточка игры для магазина (docs/adr/0017-store-card-and-money.md, § 3.5): тексты, значок и
+# кадры из папки store/, версия из канала stable, адреса «Правил» и «Политики данных».
+# Собирает tools/store/card.py.
+#
+#  * Открытая часть — без имени и почты издателя — уходит артефактом «store-card».
+#  * С именем и почтой (secrets STORE_PUBLISHER и STORE_EMAIL) карточка кладётся в отдельный
+#    приватный репозиторий — когда владелец его завёл и дал ключ: секрет STORE_REPO_TOKEN
+#    (ключ с правом записи в этот репозиторий) и, если репозиторий назван не
+#    «<этот репозиторий>-store», переменная STORE_REPO («владелец/имя»).
+#  * Ключа нет — карточка собрана и проверена, но не выложена; прогон зелёный.
+#  * В PR — только проверка и открытая часть.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - store/**
+      - tools/store/**
+      - channels/stable.json
+      - .github/workflows/card.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - store/**
+      - tools/store/**
+      - .github/workflows/card.yml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Версия сборки vX.Y.Z (пусто — build из channels/stable.json)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: card-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  card:
+    name: Сборка карточки
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Сборщик проверяет себя
+        run: python3 -B -m unittest discover -s tools/store
+
+      # Кадры снимаются отдельным шагом (#903): пока их нет, это не ошибка.
+      - name: Тексты, значок и кадры — по пределам магазина
+        run: python3 -B tools/store/card.py --check --no-shots
+
+      - name: Собрать открытую часть
+        run: python3 -B tools/store/card.py --out _card --version "$VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-card
+          path: _card
+          if-no-files-found: error
+
+      - name: Выложить в приватный репозиторий
+        if: github.event_name != 'pull_request'
+        env:
+          STORE_PUBLISHER: ${{ secrets.STORE_PUBLISHER }}
+          STORE_EMAIL: ${{ secrets.STORE_EMAIL }}
+          STORE_REPO: ${{ vars.STORE_REPO || format('{0}-store', github.repository) }}
+          STORE_REPO_TOKEN: ${{ secrets.STORE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STORE_REPO_TOKEN:-}" ]; then
+            echo "::notice::Ключа к приватному репозиторию карточки нет (секрет STORE_REPO_TOKEN): карточка собрана, но не выложена"
+            exit 0
+          fi
+          python3 -B tools/store/card.py --out _card_private --version "$VERSION"
+          git clone --depth 1 "https://x-access-token:${STORE_REPO_TOKEN}@github.com/${STORE_REPO}.git" _store_repo
+          rm -rf _store_repo/card
+          cp -r _card_private _store_repo/card
+          cd _store_repo
+          # Репозиторий может быть ещё пустым: тогда ветки в нём нет.
+          git rev-parse --verify HEAD >/dev/null 2>&1 || git checkout -b main
+          git config user.name "glitch-core"
+          git config user.email "glitch-core@users.noreply.github.com"
+          git add -A card
+          if git diff --cached --quiet; then
+            echo "карточка не изменилась"
+            exit 0
+          fi
+          git commit -m "Карточка из ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}"
+          git push origin "HEAD:$(git rev-parse --abbrev-ref HEAD)"
+          echo "карточка выложена в ${STORE_REPO}"
