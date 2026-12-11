@@ -84,8 +84,10 @@ var index: int = 0
 ## Дерево не рубят (сакура на островке звездочёта держит лиану, World._place_plants).
 var no_chop: bool = false
 var alive: bool = true
-## Когда посажено (Game.game_time); −1 — выросло само при создании мира.
+## Когда посажено (Game.game_time); −1 — выросло само при создании мира; BORN_GROWN —
+## посажено уже взрослым (редактор карты, ADR-011): такое растение остаётся в сохранении.
 var born: float = -1.0
+const BORN_GROWN: float = -2.0
 ## Земля под растением: x её левого и правого края от ствола, px (ground_span). Считается
 ## заново, когда в мире сменилась твёрдость клеток (World.solid_rev).
 var _span: Vector2 = Vector2.ZERO
@@ -200,8 +202,8 @@ func shake() -> void:
 
 
 func _process(delta: float) -> void:
-	var hero = UI.player
-	_seen = hero != null and is_instance_valid(hero) and hero.global_position.distance_to(global_position) < VIEW_DIST
+	# Смотрим от героя, а в редакторе карты — от середины экрана (UI.eye).
+	_seen = UI.eye().distance_to(global_position) < VIEW_DIST
 	if not _seen:
 		return
 	_t += delta

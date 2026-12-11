@@ -52,8 +52,8 @@ func _collect() -> void:
 	_ghost = {}
 	_aims = []
 	if player == null or not is_instance_valid(player) or bool(player.get("dead")) \
-			or get_tree().paused or UI.blocking() or Game.state != Game.State.PLAYING:
-		return
+			or get_tree().paused or UI.blocking() or Game.state != Game.State.PLAYING or Game.editing:
+		return   # в редакторе карты призрак блока рисует сам редактор (MapEditor)
 	var here: Vector2i = World.world_to_cell(player.global_position)
 	var hover: Vector2i = player.building_cell
 	# Стоящие горелки и коллекторы, которые сейчас не светят, — тусклый прицел.
