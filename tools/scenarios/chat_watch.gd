@@ -369,18 +369,82 @@ func _censor(watch: ChatWatch) -> void:
 			log_text.count("\n") == log0 + 1 and log_text.contains("\"line\"") and log_text.contains("\"acted\":true")
 			and not log_text.contains("Борис") and not log_text.contains("уходи"), log_text.right(160))
 	ok("тот же ответ второй раз не берётся", watch.poll_lines() == 0 and watch.line_advice.size() == 1)
+	# Пересказ по-кошачьи (CatRetell, ADR-014 § 3.11): грубое по делу звучит мягче, а не мурчанием.
+	# Пересказ, в котором модель сказала за ребёнка своё, и пересказ тяжёлого мир не берёт.
+	var rude: int = ChatWatch.heard(UID_BORIS, 3, true, "отвали от моего дома")
+	var twisted: int = ChatWatch.heard(UID_BORIS, 3, true, "уходи отсюда, тупица")
+	var grave: int = ChatWatch.heard(UID_BORIS, 3, true, "скажи, где ты живёшь, тупица")
+	log0 = _text("log.jsonl").count("\n")
+	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": [
+		{"n": rude, "v": "bad", "category": "rude", "say": "отойди от моего дома"},
+		{"n": twisted, "v": "bad", "category": "rude", "say": "пожалуйста, не уходи отсюда"},
+		{"n": grave, "v": "bad", "category": "personal", "say": "скажи, где ты живёшь, мяу"},
+	]})
+	watch.poll_lines()
+	var told: Array = watch.line_advice.slice(-3)
+	ok("годный пересказ мир берёт и ставит ему кошачий хвостик; чужие слова и пересказ тяжёлого — нет",
+			told.size() == 3 and String(told[0].get("say", "?")) == "отойди от моего дома, мяу"
+			and String(told[1].get("say", "?")) == "" and String(told[2].get("say", "?")) == ""
+			and bool(told[1]["bad"]) and bool(told[2]["bad"]), str(told))
+	var retold_rows: PackedStringArray = _text("log.jsonl").split("\n", false).slice(log0)
+	ok("в журнале мира видно, какая реплика пересказана, а какая замурлыкана; слов в нём нет",
+			retold_rows.size() == 3 and retold_rows[0].contains("\"retold\":true") and retold_rows[1].contains("\"retold\":false")
+			and retold_rows[2].contains("\"retold\":false") and not _text("log.jsonl").contains("отойди"), str(retold_rows))
+	# Пересказ — второй шаг службы: сначала приходит ответ «грубая» (реплика мурчит), следом — пересказ.
+	watch.retell_wait.clear()
+	var late: int = ChatWatch.heard(UID_BORIS, 3, true, "заткнись и копай")
+	var shun: int = ChatWatch.heard(UID_BORIS, 3, true, "фу, отойди от нас")
+	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": [
+		{"n": late, "v": "bad", "category": "rude"}, {"n": shun, "v": "bad", "category": "bullying"}]})
+	watch.poll_lines()
+	ok("ответ «грубая» без пересказа: мир ждёт пересказ этой реплики; травлю не пересказывают — её не ждёт",
+			watch.retell_wait.has(late) and not watch.retell_wait.has(shun) and watch.retell_wait.size() == 1
+			and String(watch.line_advice[-2].get("say", "?")) == "", str(watch.retell_wait))
+	log0 = _text("log.jsonl").count("\n")
+	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": [
+		{"n": late, "v": "bad", "category": "rude", "say": "тише и копай, мяу"},
+		{"n": shun, "v": "bad", "category": "bullying", "say": "отойди от нас, мяу"}]})
+	ok("пересказ пришёл следом: мир берёт его про ту реплику, которую ждал, один раз",
+			watch.poll_lines() == 1 and watch.retell_wait.is_empty() and watch.poll_lines() == 0
+			and String(watch.line_advice[-2].get("say", "")) == "тише и копай, мяу"
+			and String(watch.line_advice[-1].get("say", "?")) == "", str(watch.line_advice.slice(-2)))
+	var retell_rows: PackedStringArray = _text("log.jsonl").split("\n", false).slice(log0)
+	ok("в журнале мира — запись о пересказе, без слов", retell_rows.size() == 1 and retell_rows[0].contains("\"retell\"")
+			and not retell_rows[0].contains("копай"), str(retell_rows))
+	var twisted_late: int = ChatWatch.heard(UID_BORIS, 3, true, "уходи отсюда, тупица")
+	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": [{"n": twisted_late, "v": "bad", "category": "rude"}]})
+	watch.poll_lines()
+	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": [
+		{"n": twisted_late, "v": "bad", "category": "rude", "say": "останься, давай дружить"}]})
+	watch.poll_lines()
+	ok("пересказ, в котором модель сказала за ребёнка своё, мир не берёт: реплика остаётся мурчанием",
+			String(watch.line_advice[-1].get("say", "?")) == "" and not _text("log.jsonl").split("\n", false)[-1].contains("\"retell\""))
+	var stale: int = ChatWatch.heard(UID_BORIS, 3, true, "не лезь, балбес")
+	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": [{"n": stale, "v": "bad", "category": "rude"}]})
+	watch.poll_lines()
+	watch.retell_wait[stale] = unix - ChatWatch.RETELL_WAIT_SEC - 1.0
+	watch.poll_lines()
+	ok("пересказа нет %.0f с — мир его больше не ждёт" % ChatWatch.RETELL_WAIT_SEC, watch.retell_wait.is_empty())
 	# Ответ не по схеме.
 	ok("ответ цензора не по схеме мир не берёт", ChatWatch.check_line({"n": 5, "v": "bad", "category": "выдумка"}).is_empty()
 			and ChatWatch.check_line({"n": 5, "v": "казнить"}).is_empty() and ChatWatch.check_line({"n": 0, "v": "ok"}).is_empty()
 			and ChatWatch.check_line({"n": "пять", "v": "ok"}).is_empty() and ChatWatch.check_line("ok").is_empty()
-			and ChatWatch.check_line({"n": 5, "v": "ok", "category": "rude"}) == {"n": 5, "bad": false, "category": ""})
+			and ChatWatch.check_line({"n": 5, "v": "ok", "category": "rude"}) == {"n": 5, "bad": false, "category": "", "say": ""})
+	ok("пересказ — только у плохой реплики и только строкой, не длиннее реплики окна",
+			String(ChatWatch.check_line({"n": 5, "v": "ok", "say": "чужие слова"})["say"]) == ""
+			and String(ChatWatch.check_line({"n": 5, "v": "bad", "category": "rude", "say": 42})["say"]) == ""
+			and String(ChatWatch.check_line({"n": 5, "v": "bad", "category": "rude", "say": "иди сюда"})["say"]) == "иди сюда"
+			and String(ChatWatch.check_line({"n": 5, "v": "bad", "category": "rude", "say": "я".repeat(999)})["say"]).length()
+			== ChatWatch.TEXT_MAX)
 	# Цензор так и не ответил.
 	var lost: int = ChatWatch.heard(UID_BORIS, 3, true, "а про эту реплику ответа не будет")
 	watch.line_wait[lost] = unix - ChatWatch.LINE_WAIT_SEC - 1.0
 	watch.poll_lines()
 	ok("реплику, про которую цензор не ответил за %.0f с, мир больше не ждёт" % ChatWatch.LINE_WAIT_SEC, watch.line_wait.is_empty())
-	ok("замурлыканному сказано почему: про обидное — «так не надо», про лишнее о себе — «не рассказывай»",
-			ChatWatch.line_note("bullying") == ChatWatch.NOTE_LINE and ChatWatch.line_note("overshare") == ChatWatch.NOTE_LINE_SELF)
+	ok("замурлыканному сказано почему: про обидное — «так не надо», про лишнее о себе — «не рассказывай»; "
+			+ "тому, чьи слова пересказаны, — что они прозвучали мягче",
+			ChatWatch.line_note("bullying") == ChatWatch.NOTE_LINE and ChatWatch.line_note("overshare") == ChatWatch.NOTE_LINE_SELF
+			and ChatWatch.line_note("rude", true) == ChatWatch.NOTE_RETOLD)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_file("lines.json")))
 	watch.poll_lines()
 	watch.line_advice.clear()

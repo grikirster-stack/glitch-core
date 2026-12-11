@@ -14,6 +14,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    видит только она сама; ответил «обидная» — остальным она приходит мурчанием, и у Ани её
 ##    слова становятся мурчанием. Ответ опоздал — реплика ушла словами, а потом хост правит её
 ##    у всех: в окне чата, в облачке и в строке HUD. Обычная реплика приходит словами;
+##  * пересказ по-кошачьи (ADR-014, § 3.11): грубая реплика Бориса, в которой есть дело, по
+##    ответу цензора сначала звучит мурчанием, как всё плохое; следом цензор присылает пересказ —
+##    и мурчание у всех сменяется им: «отойди от моего дома, мяу». Борису сказано почему;
 ##  * Борис перестал слушать Аню — её фразу он не видит, остальные видят; запомнена её метка
 ##    (PlayerTag), а не ник, и лежит она в профиле Бориса;
 ##  * жалоба (ADR-014, § 3.7): Аня жалуется на реплику Бориса из окна чата — у хоста запись в
@@ -52,6 +55,10 @@ const FINE_TEXT: String = "го строить маяк"
 const REPORT_TEXT: String = "ты ничего не умеешь, отойди"
 ## Сколько секунд хост ждёт цензора в части «ответ опоздал».
 const LATE_HOLD: float = 0.4
+## Грубо, но по делу: цензор присылает пересказ (CatRetell), мир ставит ему кошачий хвостик.
+const RETELL_TEXT: String = "отвали от моего дома"
+const RETELL_SAID: String = "отойди от моего дома"
+const RETELL_SHOWN: String = "отойди от моего дома, мяу"
 
 var _notes: Array = []
 
@@ -225,8 +232,9 @@ func run_host() -> void:
 	refused0 = int(c.stats["refused"])
 	await barrier("junk")
 	await wait(1.0)
+	# Правок у хоста по-прежнему две — запоздалый ответ цензора и пересказ: «правка» клиента не в счёт.
 	ok("хост: битые кадры чата и «правка» от клиента пропущены молча", int(c.stats["sent"]) == sent0
-			and int(c.stats["refused"]) <= refused0 + 1 and int(c.stats.get("fixed", 0)) == 1, str(c.stats))
+			and int(c.stats["refused"]) <= refused0 + 1 and int(c.stats.get("fixed", 0)) == 2, str(c.stats))
 	await barrier("done")
 
 	# --- Запрет входа (ADR-014, § 3.9): владелец сервера вписал метку Бориса в список — мир
@@ -349,6 +357,27 @@ func _host_censor(c: NetChat, watch: ChatWatch) -> void:
 			await wait_until(func() -> bool: return _said(NICKS[0], FINE_TEXT) == 1, WAIT) and c.hold.lines.is_empty()
 			and int(c.stats.get("censored", 0)) == 2)
 	await barrier("censor_done")
+	# Пересказ по-кошачьи (ADR-014, § 3.11): грубое по делу сначала мурчит, как всё плохое, а
+	# следом цензор присылает пересказ — и мурчание у всех сменяется им.
+	var retell_purr: String = ChatFilter.purr(RETELL_TEXT)
+	await barrier("retell")
+	ok("хост: грубая реплика Бориса ждёт цензора",
+			await wait_until(func() -> bool: return c.hold.held() == 1, WAIT) and _said(NICKS[1], RETELL_TEXT) == 0
+			and String(watch.lines[-1]["text"]) == RETELL_TEXT, str(c.history.slice(-2)))
+	var retell_n: int = int(watch.lines[-1]["n"])
+	_censor_says(watch, [{"n": retell_n, "v": "bad", "category": "rude"}])
+	ok("хост: цензор ответил «грубая» — реплика пришла мурчанием, мир ждёт её пересказ",
+			await wait_until(func() -> bool: return _said(NICKS[1], retell_purr) == 1, WAIT) and _said(NICKS[1], RETELL_TEXT) == 0
+			and watch.retell_wait.has(retell_n) and int(c.stats.get("censored", 0)) == 3 and int(c.stats.get("retold", 0)) == 0,
+			"%s %s" % [str(c.stats), str(c.history.slice(-2))])
+	await barrier("retell_purred")
+	_censor_says(watch, [{"n": retell_n, "v": "bad", "category": "rude", "say": RETELL_SAID}])
+	ok("хост: следом пришёл пересказ — мурчание сменилось им; слов Бориса у хоста так и не было",
+			await wait_until(func() -> bool: return _said(NICKS[1], RETELL_SHOWN) == 1, WAIT) and _said(NICKS[1], retell_purr) == 0
+			and _said(NICKS[1], RETELL_TEXT) == 0 and int(c.stats.get("retold", 0)) == 1
+			and int(c.stats.get("censored", 0)) == 3 and _noted(ChatWatch.NOTE_RETOLD) == 0 and watch.retell_wait.is_empty(),
+			"%s %s" % [str(c.stats), str(c.history.slice(-2))])
+	await barrier("retell_done")
 	# Служба замолчала: дальше чат идёт без ожидания.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ChatWatch.dir() + "lines.json"))
 	watch.poll_lines()
@@ -479,6 +508,17 @@ func _run_anya() -> void:
 			await wait_until(func() -> bool: return _said(me, FINE_TEXT) == 1, WAIT), str(c.history))
 	await barrier("censor_done")
 	ok("c0: обычную реплику никто не правил", _said(me, FINE_TEXT) == 1 and int(c.stats.get("fixed", 0)) == 2)
+	await barrier("retell")
+	var retell_purr: String = ChatFilter.purr(RETELL_TEXT)
+	ok("c0: грубая реплика Бориса пришла мурчанием — слов его она не видела",
+			await wait_until(func() -> bool: return _said(NICKS[1], retell_purr) == 1, WAIT)
+			and _said(NICKS[1], RETELL_TEXT) == 0, str(c.history.slice(-2)))
+	await barrier("retell_purred")
+	ok("c0: следом мурчание сменилось пересказом по-кошачьи — дело осталось, грубости нет; замечание — не ей",
+			await wait_until(func() -> bool: return _said(NICKS[1], RETELL_SHOWN) == 1, WAIT)
+			and _said(NICKS[1], retell_purr) == 0 and not str(c.history).contains("отвали")
+			and _noted(ChatWatch.NOTE_RETOLD) == 0 and int(c.stats.get("fixed", 0)) == 3, str(c.history.slice(-2)))
+	await barrier("retell_done")
 
 	await barrier("mute")
 	c.say_phrase(0)
@@ -716,6 +756,22 @@ func _run_boris() -> void:
 	ok("c1: обычная реплика Ани пришла словами",
 			await wait_until(func() -> bool: return _said(NICKS[0], FINE_TEXT) == 1, WAIT), str(c.history))
 	await barrier("censor_done")
+	# Пересказ по-кошачьи: сам говорит грубо, но по делу.
+	var fixed0: int = int(c.stats.get("fixed", 0))
+	await barrier("retell")
+	c.say_text(RETELL_TEXT)
+	ok("c1: свои слова Борис видит сразу",
+			await wait_until(func() -> bool: return _said(me, RETELL_TEXT) == 1, WAIT), str(c.history.slice(-2)))
+	var retell_purr: String = ChatFilter.purr(RETELL_TEXT)
+	ok("c1: цензор ответил «грубая» — у него слова стали мурчанием, сказано почему",
+			await wait_until(func() -> bool: return _said(me, retell_purr) == 1 and _noted(ChatWatch.NOTE_LINE) == 1, WAIT)
+			and _said(me, RETELL_TEXT) == 0 and int(c.stats.get("fixed", 0)) == fixed0 + 1, str(c.history.slice(-2)))
+	await barrier("retell_purred")
+	ok("c1: следом пришёл пересказ — мурчание сменилось им; сказано, что слова прозвучали мягче",
+			await wait_until(func() -> bool: return _said(me, RETELL_SHOWN) == 1 and _noted(ChatWatch.NOTE_RETOLD) == 1, WAIT)
+			and _said(me, retell_purr) == 0 and int(c.stats.get("fixed", 0)) == fixed0 + 2,
+			"%s %s" % [str(c.history.slice(-2)), str(_notes.slice(-2))])
+	await barrier("retell_done")
 
 	ok("c1: перестал слушать Аню — запомнена её метка, а не ник", c.toggle_mute(NICKS[0]) and c.is_muted(NICKS[0])
 			and NetChat.muted_tags.size() == 1 and not NetChat.muted.has(NICKS[0])

@@ -25,7 +25,8 @@ enum Verdict { NONE = -1, FINE, BAD }
 
 ## Реплики по порядку: {n — номер в протоколе, wn — номер в окне цензора, key — говорящий,
 ## peer, slot, text — после фильтра слов, at, until — до какого времени ждёт, echoed —
-## говорящий свои слова уже видел, out — разослана, verdict, why — категория цензора}.
+## говорящий свои слова уже видел, out — разослана, verdict, why — категория цензора, say —
+## пересказ по-кошачьи вместо мурчания ("" — его нет)}.
 var lines: Array = []
 
 
@@ -35,7 +36,7 @@ func add(n: int, wn: int, key: String, peer: int, slot: int, text: String, now: 
 		extra: Dictionary = {}) -> void:
 	var line: Dictionary = {"n": n, "wn": wn, "key": key, "peer": peer, "slot": slot, "text": text, "at": now,
 			"until": now + maxf(0.0, wait), "echoed": wait > 0.0, "out": false, "sent": 0.0,
-			"verdict": Verdict.NONE, "why": ""}
+			"verdict": Verdict.NONE, "why": "", "say": ""}
 	line.merge(extra)
 	lines.append(line)
 	# Очередь переполнена: сначала забываем самые старые из разосланных (их уже не поправить),
@@ -56,13 +57,26 @@ func add(n: int, wn: int, key: String, peer: int, slot: int, text: String, now: 
 		over -= 1
 
 
-## Цензор ответил про реплику с номером окна wn. false — такой реплики в очереди нет (ответ
-## опоздал больше чем на FIX_SEC или пришёл дважды).
-func resolve(wn: int, bad: bool, why: String = "") -> bool:
+## Цензор ответил про реплику с номером окна wn. say — её пересказ по-кошачьи, уже проверенный
+## (CatRetell): плохая реплика прозвучит им, а не мурчанием. false — такой реплики в очереди
+## нет (ответ опоздал больше чем на FIX_SEC или пришёл дважды).
+func resolve(wn: int, bad: bool, why: String = "", say: String = "") -> bool:
 	for e in lines:
 		if int(e["wn"]) == wn and int(e["verdict"]) == Verdict.NONE:
 			e["verdict"] = Verdict.BAD if bad else Verdict.FINE
 			e["why"] = why
+			e["say"] = say if bad else ""
+			return true
+	return false
+
+
+## Пересказ пришёл после ответа «плохая», а реплика ещё в очереди (ждёт более раннюю реплику
+## того же игрока): она уйдёт сразу пересказом. false — в очереди её уже нет: она разослана
+## мурчанием, и править её надо у игроков.
+func retell(wn: int, say: String) -> bool:
+	for e in lines:
+		if int(e["wn"]) == wn and int(e["verdict"]) == Verdict.BAD and not bool(e["out"]):
+			e["say"] = say
 			return true
 	return false
 

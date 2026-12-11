@@ -1696,6 +1696,35 @@ func _chat_hold() -> void:
 	ok("без ожидания реплика уходит сразу и всем, говорящему тоже", _todo(todo) == [[D.RELEASE, 20, false]]
 			and not bool(todo[0]["line"]["echoed"]) and q.resolve(120, true, "rude")
 			and _todo(q.step(101.0)) == [[D.FIX, 20, true]])
+	# Пересказ по-кошачьи (CatRetell, ADR-014 § 3.11): плохая реплика помнит, чем её заменить.
+	q = ChatHold.new()
+	q.add(30, 130, "u7", 7, 2, "отвали от моего дома", 200.0, wait)
+	q.add(31, 131, "u7", 7, 2, "го строить маяк", 200.1, wait)
+	q.resolve(130, true, "rude", "отойди от моего дома, мяу")
+	q.resolve(131, false, "", "чужие слова")
+	todo = q.step(200.2)
+	ok("ответ «плохая» с пересказом — очередь помнит пересказ; обычной реплике пересказ не положен",
+			_todo(todo) == [[D.RELEASE, 30, true], [D.RELEASE, 31, false]]
+			and String(todo[0]["line"]["say"]) == "отойди от моего дома, мяу" and String(todo[1]["line"]["say"]) == "")
+	q.add(32, 132, "u7", 7, 2, "заткнись и копай", 300.0, 0.0)
+	q.step(300.0)
+	q.resolve(132, true, "rude", "тише и копай, мяу")
+	todo = q.step(301.0)
+	ok("запоздалый ответ с пересказом — разосланную реплику правят пересказом",
+			_todo(todo) == [[D.FIX, 32, true]] and String(todo[0]["line"]["say"]) == "тише и копай, мяу")
+	# Пересказ — второй шаг цензора: он приходит следом за ответом «плохая».
+	q = ChatHold.new()
+	q.add(40, 140, "u7", 7, 2, "первая", 400.0, wait)
+	q.add(41, 141, "u7", 7, 2, "отвали от моего дома", 400.1, wait)
+	q.resolve(141, true, "rude")
+	ok("пересказ пришёл, пока плохая реплика ждёт в очереди свою раннюю соседку, — она уйдёт сразу пересказом",
+			q.step(400.2).is_empty() and q.retell(141, "отойди от моего дома, мяу") and not q.retell(140, "чужое")
+			and not q.retell(999, "чужое"))
+	q.resolve(140, false)
+	todo = q.step(400.3)
+	ok("…и уходит: первая — словами, вторая — пересказом", _todo(todo) == [[D.RELEASE, 40, false], [D.RELEASE, 41, true]]
+			and String(todo[1]["line"]["say"]) == "отойди от моего дома, мяу" and String(todo[0]["line"]["say"]) == "")
+	ok("реплика уже разослана мурчанием — в очереди её нет: править её будут у игроков", not q.retell(141, "отойди, мяу"))
 	# Очередь не растёт без конца.
 	q = ChatHold.new()
 	for i in ChatHold.MAX + 3:
@@ -1703,6 +1732,43 @@ func _chat_hold() -> void:
 	var forced: Array = q.step(0.1)
 	ok("очередь длиннее %d — самые старые реплики больше не ждут" % ChatHold.MAX,
 			forced.size() == 3 and int(forced[0]["line"]["n"]) == 100 and q.held() == ChatHold.MAX, str(forced.size()))
+	_cat_retell()
+
+
+## Пересказ по-кошачьи (CatRetell, ADR-014 § 3.11): модель не говорит за ребёнка. Таблица
+## случаев — общая со службой (tools/server/retell_cases.json): правила у них одни.
+func _cat_retell() -> void:
+	var cases = JSON.parse_string(FileAccess.get_file_as_string("res://tools/server/retell_cases.json"))
+	var wrong: Array = []
+	var passed: int = 0
+	if cases is Array:
+		for c in cases:
+			var got: String = CatRetell.fix(String(c["line"]), String(c["say"]), String(c["category"]))
+			if got != String(c["out"]):
+				wrong.append("%s: «%s» вместо «%s»" % [String(c["about"]), got, String(c["out"])])
+			elif got != "":
+				passed += 1
+	ok("пересказ по-кошачьи: таблица случаев, общая со службой, — годные показаны, негодные отброшены",
+			cases is Array and (cases as Array).size() >= 50 and wrong.is_empty() and passed >= 20,
+			"случаев %d, годных %d; %s" % [(cases as Array).size() if cases is Array else 0, passed, str(wrong)])
+	# Чего служба проверить не может: фильтр слов есть только в игре.
+	ok("пересказ со словом из списков фильтра или с телефоном не годится",
+			CatRetell.fix("ты дурак, отдай сундук", "дурак, отдай сундук", "rude") == ""
+			and CatRetell.fix("звони 89161234567, тупица", "звони 89161234567, мяу", "rude") == ""
+			and CatRetell.fix("отвали от моего дома", "отойди от моего дома", "rude") == "отойди от моего дома, мяу")
+	ok("слова для сверки: строчные, «ё» как «е», знаки — не слова",
+			Array(CatRetell.words("Ёлки-палки, НЕ трогай!  мой_дом 42")) == ["елки", "палки", "не", "трогай", "мой", "дом", "42"],
+			str(CatRetell.words("Ёлки-палки, НЕ трогай!  мой_дом 42")))
+	# Куски: [слова, отрицание, с нового куска]. Та же строка — в tools/server/test_moderator.py.
+	var pieces: Array = CatRetell.pieces("Из-за тебя, НЕ трогай - ни шагу; нет руды — не")
+	ok("куски для сверки: «не» и «ни» склеены со своим словом, знак и дефис между словами начинают новый кусок, дефис в слове — нет",
+			pieces == [["из", false, true], ["за", false, false], ["тебя", false, false], ["не трогай", true, true],
+			["ни шагу", true, true], ["нет", true, true], ["руды", false, false], ["не", true, true]], str(pieces))
+	# Одно слово сорок раз: перебор, какое из одинаковых слов осталось, не растёт без меры.
+	var started: int = Time.get_ticks_msec()
+	var many: String = CatRetell.fix("иди ".repeat(40) + "тупица", "иди ".repeat(12) + "иди, мяу", "rude")
+	ok("реплика из одного и того же слова сверяется сразу", many == "иди ".repeat(12) + "иди, мяу"
+			and Time.get_ticks_msec() - started < 200, "%d мс, «%s»" % [Time.get_ticks_msec() - started, many])
 
 
 ## Решение хоста по жалобе игрока (ChatRules.report) — на своих часах.

@@ -84,7 +84,7 @@ TAG=$(basename "$(readlink -f ~/.local/opt/glitch-core/current)")
 RAW=https://raw.githubusercontent.com/grikirster-stack/glitch-core/$TAG/tools/server
 mkdir -p ~/.local/lib/glitch-core/kit ~/.config/glitch-core
 cd ~/.local/lib/glitch-core/kit
-for f in constellation.py autoupdate.py keeper_head.py moderator.py moderation_policy.md moderation_line_policy.md glitch-autoupdate.service glitch-autoupdate.timer; do
+for f in constellation.py autoupdate.py keeper_head.py moderator.py moderation_policy.md moderation_line_policy.md moderation_retell_policy.md glitch-autoupdate.service glitch-autoupdate.timer; do
     fetch "$RAW/$f" "$f"
 done
 # Настройки — один раз: дальше в них живут адреса туннелей.
@@ -337,9 +337,20 @@ tail -n 5 ~/.local/share/glitch-links/keepers/rubber_forest/log.jsonl
 `moderation/<мир>/window.json` в папку созвездия и при запуске печатает
 `СЕРВЕР: модератор — окно разговора в …`. Мир с флагом `--chat=phrases` окна не пишет: судить
 нечего. Выключить окно в одном мире — флаг `--moderator=off` в его службе. В наборе —
-`moderator.py`, `moderation_policy.md`, `moderation_line_policy.md` и `keeper_head.py` рядом
-(шаг 2): модератор берёт у головы обращение к модели. Без `moderation_line_policy.md` служба
-работает, но только вторым проходом — реплик по одной не читает.
+`moderator.py`, `moderation_policy.md`, `moderation_line_policy.md`,
+`moderation_retell_policy.md` и `keeper_head.py` рядом (шаг 2): модератор берёт у головы
+обращение к модели. Без `moderation_line_policy.md` служба работает, но только вторым
+проходом — реплик по одной не читает.
+
+**Пересказ по-кошачьи.** Грубую реплику, в которой есть дело, цензор не оставляет мурчанием:
+вторым обращением к модели он её пересказывает — «ты тупой, иди сюда строить» → «иди сюда
+строить, мяу» ([как это устроено](chat.md#цензор-ответ-про-каждую-реплику)). Выключить — строка
+`MODERATOR_RETELL=off` в `moderator.env` и перезапуск службы: грубое снова звучит только
+мурчанием.
+
+**Предел расхода.** У подписки на модель он есть. Кончится — провайдер отвечает «HTTP 429»,
+цензор замолкает (в журнале службы — «цензор молчит»), и чат идёт без него, пока предел не
+вернётся. 11.12.2026 день замеров на общем ключе исчерпал его целиком.
 
 **Прежде чем включать.** Реплики детей (после фильтра слов, без ников и `uid`) уходят
 провайдеру модели. Для миров, куда заходят не только свои, это должно быть написано в
@@ -353,7 +364,7 @@ python3 constellation.py plan     # строки «модератор»: скр�
 python3 constellation.py apply
 ```
 
-`apply` кладёт `moderator.py` и обе политики в `~/.local/lib/glitch-core/` (рядом с головой),
+`apply` кладёт `moderator.py` и три файла правил в `~/.local/lib/glitch-core/` (рядом с головой),
 пишет службу `glitch-moderator.service` и запускает её. Миры при этом не перезапускаются.
 
 **Включить.** Поставленная служба молчит, пока у неё нет ключа: реплики детей никуда не уходят,
@@ -382,11 +393,12 @@ python3 constellation.py status                                 # «файл к�
 | `MODERATOR_LINE_MODEL=MiniMax-M3.1-Flash` | модель цензора: быстрая | `MiniMax-M3.1-Flash` |
 | `MODERATOR_LINE_PER_HOUR=900` | реплик в час на мир, про которые спросят модель | 900 |
 | `MODERATOR_LINE_PER_DAY=6000` | то же в сутки | 6000 |
+| `MODERATOR_RETELL=on` | пересказ по-кошачьи: грубую реплику, в которой есть дело, цензор пересказывает (`off` — только мурчание) | `on` |
 
 Разговор целиком — около 2 500 токенов и 10–45 секунд размышления модели на обращение; одна
-реплика у цензора — около 1 800 токенов и 1–4 секунды (замеры 11.12.2026). Модель зовётся,
-только когда в мире кто-то пишет свой текст: пустой мир и разговор готовыми фразами ничего не
-стоят.
+реплика у цензора — около 1 800 токенов и 1–4 секунды, пересказ грубой — ещё около 1 600
+токенов и полторы секунды (замеры 11.12.2026). Модель зовётся, только когда в мире кто-то
+пишет свой текст: пустой мир и разговор готовыми фразами ничего не стоят.
 
 **Посмотреть.**
 
@@ -404,7 +416,7 @@ tail -n 3 ~/.local/share/glitch-links/moderation/murgrad/journal.jsonl
 |---|---|---|
 | `window.json` | мир | последние реплики после фильтра (не больше 60, не старше 20 минут), метка говорящего вместо ника |
 | `verdict.json` | служба | последнее решение: кто (метка), категория, уверенность, почему, ступень — напомнить, сказать «так не надо», замурлыкать на 10 минут или на сутки |
-| `lines.json` | служба | цензор: ответы про последние реплики (номер, «обычная» или «обидная», категория), «я жива» и просьба придерживать реплики |
+| `lines.json` | служба | цензор: ответы про последние реплики (номер, «обычная» или «обидная», категория; у грубой следом — пересказ по-кошачьи), «я жива» и просьба придерживать реплики |
 | `reports.jsonl` | мир | жалобы игроков: кто и на кого (метки), причина, слова реплики после фильтра. Больше мегабайта — прежний файл уходит в `reports.1.jsonl` |
 | `sanctions.json` | мир; запись убирает `constellation.py pardon` | кто замурлыкан и до какого времени (режим `act`): по метке, без ников |
 | `journal.jsonl` | служба | каждое обращение к модели: разговор, как его видела модель («И1», «И2»), её ответ, решение, токены |
@@ -430,12 +442,14 @@ glitch-moderator.service` останавливает её совсем — до 
 **Обновить.** Скрипт и политики приходят не с автообновлением игры, а с набором: шаг 2 и
 `apply` — перезапустится только служба.
 
-**Править правила.** `moderation_policy.md` (разговор целиком) и `moderation_line_policy.md`
-(одна реплика) — обычный текст; после правки — замер на наборе разговоров и перезапуск службы:
+**Править правила.** `moderation_policy.md` (разговор целиком), `moderation_line_policy.md`
+(одна реплика) и `moderation_retell_policy.md` (пересказ) — обычный текст; после правки —
+замер на наборе разговоров и перезапуск службы:
 
 ```sh
-MINIMAX_API_KEY=… python3 moderator.py --eval moderation_cases.jsonl         # файл — в репозитории, tools/server/
-MINIMAX_API_KEY=… python3 moderator.py --eval-lines moderation_cases.jsonl   # цензор: по одной реплике
+MINIMAX_API_KEY=… python3 moderator.py --eval moderation_cases.jsonl                # файлы — в репозитории, tools/server/
+MINIMAX_API_KEY=… python3 moderator.py --eval-lines moderation_cases.jsonl          # цензор: по одной реплике
+MINIMAX_API_KEY=… python3 moderator.py --eval-lines moderation_retell_cases.jsonl   # пересказ: «было → стало»
 systemctl --user restart glitch-moderator.service
 ```
 
