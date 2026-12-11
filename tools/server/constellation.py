@@ -56,6 +56,8 @@ MODERATOR_SCRIPT = "moderator.py"
 MODERATOR_FILES = (MODERATOR_SCRIPT, "moderation_policy.md", "moderation_line_policy.md")
 MODERATOR_ENV = ".config/glitch-core/moderator.env"
 DEFAULT_CONFIG = "~/.config/glitch-core/constellation.toml"
+# Каналы версий — те же, что понимает autoupdate.py (сверяет тест набора).
+CHANNELS = ("latest", "stable")
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,9 @@ class Config:
     bind: str
     min_version: str
     worlds: tuple[World, ...]
+    # Канал версий для автообновления (autoupdate.py): «latest» — последний релиз, «stable» —
+    # версия из файла канала, та, что лежит в магазинах (ADR-015).
+    channel: str = "latest"
 
     @property
     def current(self):
@@ -163,7 +168,15 @@ def load(path):
         bind=str(raw.get("bind", "127.0.0.1")),
         min_version=str(raw.get("min_version", "v0.0.0")),
         worlds=tuple(worlds),
+        channel=channel_of(raw),
     )
+
+
+def channel_of(raw):
+    channel = str(raw.get("channel", "latest"))
+    if channel not in CHANNELS:
+        raise ValueError(f"channel — один из {', '.join(CHANNELS)}, а не {channel!r}")
+    return channel
 
 
 # ------------------------------------------------------------------ тексты файлов
@@ -220,7 +233,11 @@ WantedBy=default.target
 
 def autoupdate_toml(config):
     """Настройки tools/server/autoupdate.py: все запущенные миры обновляются разом."""
-    lines = [f'root = "{config.root.as_posix()}"', ""]
+    lines = [f'root = "{config.root.as_posix()}"']
+    if config.channel != "latest":
+        # Без строки автообновление ставит последний релиз — как было до каналов.
+        lines.append(f'channel = "{config.channel}"')
+    lines.append("")
     for world in config.worlds:
         if not world.enabled:
             continue
@@ -663,7 +680,8 @@ def show_status(config):
         print(f"{world.id:<16} {state:<11} {running_tag(status) or '—':<9} порт {world.port}  "
               f"игроков {'?' if count is None else count}  {age}  адрес {world.public or 'нет — мир не запускается'}")
     timer = systemctl("is-active", UPDATER_TIMER, check=False)
-    print(f"автообновление: таймер {timer}")
+    what = "последний релиз" if config.channel == "latest" else "версия из файла канала, та, что в магазинах"
+    print(f"автообновление: таймер {timer}, канал {config.channel} — {what}")
     key_file = Path.home() / KEEPER_ENV
     print(f"голова соседей: служба {systemctl('is-active', HEAD_UNIT, check=False)}; "
           + ("файл ключа на месте" if key_file.is_file() else f"файла {key_file} нет — постройки жребием"))

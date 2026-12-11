@@ -49,6 +49,26 @@ class ConfigTests(unittest.TestCase):
         for world in config.worlds:
             self.assertTrue((KIT.parent.parent / "worlds" / world.world.removeprefix("res://worlds/")).is_file(), world.world)
 
+    def test_channel_goes_to_the_updater(self):
+        """Канал версий (ADR-015): из настроек созвездия — в настройки автообновления."""
+        self.assertEqual(constellation.CHANNELS, autoupdate.CHANNELS)
+        self.assertEqual(constellation.load(OURS).channel, "latest")
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "opt").mkdir()
+            worlds = two_worlds(folder)
+            config = constellation.load(write_config(folder, worlds))
+            self.assertEqual(config.channel, "latest")
+            # Без строки автообновление ставит последний релиз: файл настроек — как до каналов.
+            self.assertNotIn("channel", constellation.autoupdate_toml(config))
+            config = constellation.load(write_config(folder, worlds, 'channel = "stable"'))
+            toml_path = folder / "autoupdate.toml"
+            toml_path.write_text(constellation.autoupdate_toml(config), encoding="utf-8")
+            self.assertEqual((config.channel, autoupdate.channel_of(toml_path)), ("stable", "stable"))
+            self.assertEqual(len(autoupdate.settings(toml_path)[1]), 1)
+            with self.assertRaisesRegex(ValueError, "beta"):
+                constellation.load(write_config(folder, worlds, 'channel = "beta"'))
+
     def test_game_list_has_the_same_addresses(self):
         """Игра и сервер называют один адрес мира: список «Наши миры» и настройки набора."""
         game_list = (KIT.parent.parent / "scripts" / "net" / "world_list.gd").read_text(encoding="utf-8")

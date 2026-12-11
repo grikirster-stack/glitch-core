@@ -50,6 +50,100 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(list((root / "releases").iterdir()), [])
 
 
+class ChannelTests(unittest.TestCase):
+    """Канал версий (ADR-015): «stable» — версия из файла канала, а не последний релиз."""
+
+    def release(self, tag):
+        return {"tag_name": tag, "draft": False, "prerelease": False,
+                "assets": [{"name": f"glitch-core-{tag}-linux-x86_64.zip", "digest": "sha256:" + "b" * 64}]}
+
+    def channel_file(self, build="v0.70.0", **changes):
+        data = {"format": "glitch-channel/1", "channel": "stable", "build": build}
+        data.update(changes)
+        return data
+
+    def answers(self, *payloads):
+        """Сеть по сценарию: ответы по очереди; заодно помнит, что спросили."""
+        asked = []
+
+        def urlopen(request, timeout=0):
+            asked.append(request.full_url)
+            return io.BytesIO(json.dumps(payloads[len(asked) - 1]).encode())
+
+        return asked, patch.object(updater.urllib.request, "urlopen", side_effect=urlopen)
+
+    def test_repository_channel_file_is_valid(self):
+        path = Path(updater.__file__).resolve().parents[2] / "channels" / "stable.json"
+        tag = updater.channel_build(json.loads(path.read_text(encoding="utf-8")), "stable")
+        self.assertGreaterEqual(updater.version(tag), (0, 65, 1))
+
+    def test_stable_takes_the_build_of_the_channel_not_the_latest_release(self):
+        asked, network = self.answers(self.channel_file("v0.70.0"), self.release("v0.70.0"))
+        with network:
+            release = updater.channel_release("stable")
+        self.assertEqual(release, updater.Release("v0.70.0", "b" * 64))
+        self.assertEqual(asked, [
+            "https://raw.githubusercontent.com/grikirster-stack/glitch-core/main/channels/stable.json",
+            "https://api.github.com/repos/grikirster-stack/glitch-core/releases/tags/v0.70.0"])
+
+    def test_latest_is_as_before(self):
+        asked, network = self.answers(self.release("v0.70.5"))
+        with network:
+            self.assertEqual(updater.channel_release("latest").tag, "v0.70.5")
+        self.assertEqual(asked, ["https://api.github.com/repos/grikirster-stack/glitch-core/releases/latest"])
+
+    def test_broken_channel_file_updates_nothing(self):
+        for broken in ("не словарь", self.channel_file(format="чужой/1"), self.channel_file(channel="latest"),
+                       self.channel_file(build=70), self.channel_file(build="0.70"), self.channel_file(build="v0.70.0-rc1")):
+            _, network = self.answers(broken, self.release("v0.70.0"))
+            with network, self.assertRaises((RuntimeError, ValueError), msg=str(broken)):
+                updater.channel_release("stable")
+
+    def test_release_must_be_the_one_the_channel_names(self):
+        _, network = self.answers(self.channel_file("v0.70.0"), self.release("v0.70.5"))
+        with network, self.assertRaisesRegex(RuntimeError, "v0.70.0"):
+            updater.channel_release("stable")
+
+    def test_channel_comes_from_the_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "autoupdate.toml"
+            path.write_text('root = "/srv"\n', encoding="utf-8")
+            self.assertEqual(updater.channel_of(path), "latest")
+            path.write_text('root = "/srv"\nchannel = "stable"\n', encoding="utf-8")
+            self.assertEqual(updater.channel_of(path), "stable")
+            path.write_text('root = "/srv"\nchannel = "beta"\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "beta"):
+                updater.channel_of(path)
+
+    def update(self, installed, channel, release_tag):
+        """Одна проверка обновления: что напечатано и дошло ли дело до установки."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            build = root / "releases" / installed
+            build.mkdir(parents=True)
+            (build / updater.BINARY).write_text("")
+            (root / "current").mkdir()
+            with patch.object(updater, "recover"), patch.object(updater, "channel_release",
+                                                               return_value=updater.Release(release_tag, "b" * 64)) as asked, \
+                 patch.object(updater.Path, "resolve", lambda self, strict=False: build if self.name == "current" else self), \
+                 patch.object(updater, "running_world", return_value=None) as went_on, patch("builtins.print") as said:
+                updater.update(root, [updater.World("world.service", Path("data"), "slot")], channel)
+            asked.assert_called_once_with(channel)
+            return (said.call_args[0][0] if said.call_args else ""), went_on.called
+
+    def test_stable_world_ignores_newer_releases_until_the_channel_moves(self):
+        said, went_on = self.update("v0.70.0", "stable", "v0.70.0")
+        self.assertIn("версия канала «stable»", said)
+        self.assertFalse(went_on)
+        said, went_on = self.update("v0.70.0", "stable", "v0.71.0")
+        self.assertTrue(went_on)
+
+    def test_never_goes_back(self):
+        said, went_on = self.update("v0.71.0", "stable", "v0.70.0")
+        self.assertIn("ждём, пока канал догонит", said)
+        self.assertFalse(went_on)
+
+
 class WorldTests(unittest.TestCase):
     def test_only_server_events_establish_occupancy(self):
         self.assertEqual(updater.player_count("СЕРВЕР: «Мир» ждёт игроков на порту 24642 (мест 8)"), 0)
