@@ -3137,10 +3137,10 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if why_seed != "":
 				_notify(why_seed, Color(1.0, 0.75, 0.55))
 			else:
-				var sown: Dictionary = Plant.info(World.seed_kind(stack.id))
+				var sown_kind: String = World.seed_kind(stack.id)
 				_spend_hand()
 				_sfx_here("place", -10.0, 1.4)
-				_notify(String(sown.get("planted", "Посажено! Росток вырастет в дерево.")), Color(0.7, 1.0, 0.7))
+				_notify(_seed_note(sown_kind), Color(0.7, 1.0, 0.7))
 		return
 	# Еда (яблоко, вишня): ПКМ — съесть, лечит.
 	var food: float = DB.item_food(stack.id)
@@ -5727,12 +5727,38 @@ var nick: String = ""
 ## рисунка нет. Меняют через set_chest: полоски для рисования считаются один раз.
 var chest: PackedByteArray = PackedByteArray()
 var _chest_runs: Array = []
+## ДНК котика (Dna): её берёт дерево, которое он сажает, и растёт по ней. Пока ДНК читается
+## с нашивки (set_chest); 0 — нашивки нет, деревья растут обычными. У прокси хоста — с
+## нашивки из списка игроков, даже когда хост чужие рисунки на своём экране скрыл
+## (NetPlayers.dna_of): ДНК — не рисунок, по ней видны только цвета и стать дерева.
+var dna: int = 0
+## Без нашивки о ДНК говорим один раз за игру (_seed_note).
+var _dna_tip_said: bool = false
+
+
+## Что сказать посадившему семечко вида kind. Дерево взяло его ДНК — какие у неё цвета; ДНК
+## нет (нашивка не вышита) — один раз за игру, где её взять.
+func _seed_note(kind: String) -> String:
+	var sown: Dictionary = Plant.info(kind)
+	if sown.has("planted"):
+		return String(sown["planted"])
+	if not Plant.takes_dna(kind):
+		return Tr.s("Посажено! Росток вырастет в дерево.")
+	if dna != Dna.NONE:
+		return Tr.f("Посажено! Росток взял твою ДНК — {colors}: вырастет по твоей нашивке.", {"colors": Dna.words(dna)})
+	# Про ателье — один раз за игру. В сетевой игре, где рисунки выключены, нашивка не поможет:
+	# хост её не получает.
+	if _dna_tip_said or (Net.is_online() and not Net.patterns_on()):
+		return Tr.s("Посажено! Росток вырастет в дерево.")
+	_dna_tip_said = true
+	return Tr.s("Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК.")
 
 
 ## Надеть рисунок из ателье (клетки холста грудки; пустой массив — снять).
 func set_chest(cells: PackedByteArray) -> void:
 	chest = cells if cells.size() == Atelier.CELLS and Atelier.used(cells) > 0 else PackedByteArray()
 	_chest_runs = Atelier.runs(chest) if not chest.is_empty() else []
+	dna = Dna.from_patch(chest) if not chest.is_empty() else Dna.NONE
 	queue_redraw()
 
 
