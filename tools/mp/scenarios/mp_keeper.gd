@@ -173,6 +173,10 @@ func run_client(i: int) -> void:
 	ok("c%d: устав пришёл с файлом мира в приветствии" % i, WorldPack.has_keeper()
 			and String(WorldPack.keeper().get("name", "")) == "Попрыгун")
 	await barrier("in")
+	# План хост кладёт в файл обмена уже после барьера «in», а пакет «проходи» уходит клиенту
+	# сразу: быстрый клиент читал файл раньше, чем он записан, получал пустоту, пропускал свои
+	# шаги — и хост не дожидался «Спасибо!» (красный CI). Файла ждём, как ждём «patch» и «chron».
+	await wait_until(func() -> bool: return share_get("hole") is Dictionary, WAIT)
 	var plan = share_get("hole")
 	var post: KeeperPost = World.keeper_post()
 	if not (plan is Dictionary) or post == null:
