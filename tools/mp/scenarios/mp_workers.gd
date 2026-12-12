@@ -185,7 +185,11 @@ func run_client(_i: int) -> void:
 		return pail.fish == Balance.PAIL_STEP - Balance.WORKER_PAY and cart.state != Workplace.St.REST, WAIT),
 			"в копилке %d, %s" % [pail.fish, cart.logic_hint()])
 
-	# --- Свою вторую копилку: [X] забирает.
+	# --- Свою вторую копилку: [X] забирает. Хост ставит её и пишет клетку в файл обмена уже
+	# после барьера «paid», а пакет «проходи» уходит клиенту сразу: быстрый клиент читал файл
+	# раньше, чем хост его записал, получал пустоту и двадцать секунд ждал копилку в клетке
+	# (−1, −1). Файла ждём, как ждём саму копилку.
+	await wait_until(func() -> bool: return share_get("spare") is Array, WAIT)
 	var spare = share_get("spare")
 	var spare_c: Vector2i = Vector2i(int(spare[0]), int(spare[1])) if spare is Array else Vector2i(-1, -1)
 	var came: bool = await wait_until(func() -> bool: return World.machines.get(spare_c) is FishPail, WAIT)
