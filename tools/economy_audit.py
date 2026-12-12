@@ -323,12 +323,15 @@ def main():
               and not k.startswith("SEED") and not k.startswith("RENT_")   # прокатные копии выдаёт прокат
               and k not in ("SPORE", "LOOT_BAG", "ELYTRA", "LENS")
               and k not in d["econ"].get("worm_pet", {}).get("gear", [])]   # снаряжение надевают на червя
-    # Лепестки цветка света пока только собирают: краски ателье и гербарий — этап Ц2 (ADR-018).
-    petal_names = [name(p) for _m, p in d["econ"].get("light_bud", {}).get("petal_items", [])]
+    # Лепестки цветка света идут в гербарий и в фонарик-цветок — мимо рецептов и заданий (ADR-018).
+    bud_econ = d["econ"].get("light_bud", {})
+    petal_names = [name(p) for _m, p in bud_econ.get("petal_items", [])]
+    if bud_econ.get("rainbow_petal"):
+        petal_names.append(name(bud_econ["rainbow_petal"]))
     noways = [n for n in noways if n not in petal_names]
     w("Предметы, которые никуда не идут (не ставятся, не едятся, не в рецептах и заданиях): " + (", ".join(noways) if noways else "нет") + ".\n")
     if petal_names:
-        w(f"Лепестки цветка света ({len(petal_names)} цветов) пока только собирают: краски ателье и гербарий — следующий этап (ADR-018, Ц2).\n")
+        w(f"Лепестки цветка света ({len(petal_names)} цветов) идут в гербарий журнала и в фонарик-цветок; краски ателье — следующий этап (ADR-018, Ц2в).\n")
     tiles_unused = [v["name"] for k, v in d["tiles"].items() if k in ("COPPER_BLOCK", "IRON_BLOCK", "CRYSTAL_BLOCK", "AIRLOCK", "AIRLOCK_OPEN")]
     w("Блоки только из старых сохранений (не генерируются, не ставятся): " + ", ".join(tiles_unused) + ".\n")
     # --- 7. Метрики баланса (лучшие практики: источники и стоки, кривая прогрессии,
@@ -833,6 +836,8 @@ def main():
         # Лепестки цветка света срывает только хозяин (docs/light-flower.md): это награда, а не
         # сырьё цепочек, в счёт «хозяйство делает само» они не идут.
         trophies = {p for _m, p in e.get("light_bud", {}).get("petal_items", [])}
+        if e.get("light_bud", {}).get("rainbow_petal"):
+            trophies.add(e["light_bud"]["rainbow_petal"])
         live = [k for k, v in items.items() if not v.get("legacy") and k not in trophies]
         logs_shift, pays, mail_rows, auto = {}, {}, {}, {}
         left_home = []
@@ -910,6 +915,8 @@ def main():
     lb = e.get("light_bud")
     if lb:
         petals = {p for _m, p in lb["petal_items"]}
+        if lb.get("rainbow_petal"):
+            petals.add(lb["rainbow_petal"])
         secs = lb["seconds"]
         color_ru = ["", "красный", "зелёный", "жёлтый", "синий", "пурпурный", "голубой", "белый"]
         fuel_of = {int(c): (item, items[item]["fuel"]) for item, c in lb["fuel_color"].items()}
@@ -926,6 +933,8 @@ def main():
             cost = sum(base.get(item, 0.0) * n for item, n in bill.items())
             w(f"| {color_ru[mask]} | {need / 60:.0f} мин | " + ", ".join(f"{name(item).lower()} × {n}" for item, n in bill.items())
               + f" | {fmt(cost)} | {need / daylight:.1f} |")
+        if lb.get("rainbow_petal"):
+            w(f"| радужный | от {secs[0] / 60:.0f} мин | три разных луча по очереди, каждый — не меньше четверти роста | как у его цветов | — |")
         w("")
         w("| Метрика | Формула | Цель | Факт | |")
         w("|---|---|---|---|---|")

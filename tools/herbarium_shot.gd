@@ -1,13 +1,13 @@
 extends SceneTree
 ## Кадр гербария света (docs/light-flower.md, ADR-018 § 4, этап Ц2а): журнал, страница «Находки»,
-## карточка жёлтого лепестка — в гербарии три цветка из семи, под полоской — каким лучом
+## карточка жёлтого лепестка — в гербарии три цветка из восьми, под полоской — каким лучом
 ## вырастить остальные.
 ##   docs/img/shots/light_herbarium.png
 ## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/herbarium_shot.gd -- --seed=4242
-## Ключи: --out=путь — куда записать; --touch — раскладка телефона; --full — все семь цветков.
+## Ключи: --out=путь — куда записать; --touch — раскладка телефона; --full — все восемь цветков.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -63,7 +63,8 @@ func _run() -> void:
 	var inv: Object = player.get("inv")
 	var grown: Array = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y]
 	if full:
-		grown = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.PETAL_B, IDs.I.PETAL_M, IDs.I.PETAL_C, IDs.I.PETAL_W]
+		grown = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.PETAL_B, IDs.I.PETAL_M, IDs.I.PETAL_C, IDs.I.PETAL_W,
+				IDs.I.PETAL_RAINBOW]
 	inv.call("add", IDs.I.LIGHT_BUD, 1)
 	for id in grown:
 		inv.call("add", int(id), 3)

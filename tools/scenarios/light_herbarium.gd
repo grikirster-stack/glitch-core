@@ -1,12 +1,13 @@
 extends ScenarioBase
-## Гербарий света и первый росток в подарок (docs/light-flower.md, ADR-018 § 4, этап Ц2а).
+## Гербарий света и первый росток в подарок (docs/light-flower.md, ADR-018 § 4, этапы Ц2а и Ц2б).
 ##  * герой не видел ни ростка, ни лепестка — гербария в карточках «Находок» нет;
-##  * росток побывал в лапах — в его карточке гербарий: «0 из 7», полоска из семи цветков и семь
-##    строк «каким лучом вырастить»;
-##  * сорвал красный цветок — «В гербарии света новый цветок: красный. Собрано 1 из 7.»; в
-##    карточке «1 из 7», красный из списка «ещё не выросли» ушёл; второй красный — без новости;
-##  * седьмой цветок — «гербарий собран» и салют в подарок, один раз;
-##  * гербарий стоит в карточке каждого лепестка; полоска из семи цветков влезает в карточку на
+##  * росток побывал в лапах — в его карточке гербарий: «0 из 8», полоска из восьми цветков и
+##    восемь строк «каким лучом вырастить»;
+##  * сорвал красный цветок — «В гербарии света новый цветок: красный. Собрано 1 из 8.»; в
+##    карточке «1 из 8», красный из списка «ещё не выросли» ушёл; второй красный — без новости;
+##  * семь цветов луча — гербарий ещё не собран; восьмой, радужный, — «гербарий собран» и салют
+##    в подарок, один раз;
+##  * гербарий стоит в карточке каждого лепестка; полоска из восьми цветков влезает в карточку на
 ##    мониторе, телефоне лёжа, экране стоя и с крупным интерфейсом, карточка читается целиком;
 ##  * первое задание Мятки-садовницы: кроме награды, она дарит росток света и говорит, что с ним
 ##    делать; рецепт ростка открыт; на втором круге ростка не дарят; в своём мире сервера, где
@@ -18,7 +19,7 @@ const ROW: int = 30
 const SCREENS: Array = [[Vector2(1280, 720), false, "монитор 16:9"], [Vector2(1600, 720), true, "телефон лёжа"],
 		[Vector2(1280, 2844), true, "экран стоя"], [Vector2(1600, 720), true, "телефон лёжа, интерфейс ×2", 2.0]]
 const PETALS: Array[int] = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.PETAL_B, IDs.I.PETAL_M, IDs.I.PETAL_C,
-		IDs.I.PETAL_W]
+		IDs.I.PETAL_W, IDs.I.PETAL_RAINBOW]
 
 var journal: JournalPanel = null
 var _x0: int = 0
@@ -80,10 +81,11 @@ func _empty() -> void:
 	player.inv.add(IDs.I.LIGHT_BUD, 1)
 	var lines: Array = journal.herbarium_lines(IDs.I.LIGHT_BUD)
 	var said: String = _texts(lines)
-	ok("росток побывал в лапах — в его карточке гербарий: «0 из 7» и полоска из семи цветков", lines.size() == 10
-			and String(lines[0][0]) == "ГЕРБАРИЙ СВЕТА: 0 ИЗ 7" and bool(lines[0][2])
+	ok("росток побывал в лапах — в его карточке гербарий: «0 из 8» и полоска из восьми цветков", lines.size() == 11
+			and String(lines[0][0]) == "ГЕРБАРИЙ СВЕТА: 0 ИЗ 8" and bool(lines[0][2])
 			and (lines[1] as Array).size() > 3 and String(lines[1][3]) == JournalPanel.ROW_HERBARIUM, said)
-	ok("под полоской — семь строк, каким лучом вырастить каждый цветок", said.contains("красный — горелка с углём")
+	ok("под полоской — восемь строк, каким лучом вырастить каждый цветок", said.contains("красный — горелка с углём")
+			and said.contains("радужный — три разных луча по очереди, каждый — не меньше четверти роста")
 			and said.contains("зелёный — горелка с медной рудой") and said.contains("синий — горелка с кристаллом")
 			and said.contains("жёлтый — красный и зелёный лучи в смеситель")
 			and said.contains("голубой — зелёный и синий лучи в смеситель")
@@ -91,7 +93,7 @@ func _empty() -> void:
 			and said.contains("белый — все три цвета в смеситель — или коллектор днём"), said)
 	var card: String = _texts(journal.find_lines(IDs.I.LIGHT_BUD))
 	ok("гербарий стоит в конце карточки ростка — после «где взять»", card.contains("ГДЕ ВЗЯТЬ")
-			and card.find("ГЕРБАРИЙ СВЕТА") > card.find("ГДЕ ВЗЯТЬ") and card.ends_with("коллектор днём"), card)
+			and card.find("ГЕРБАРИЙ СВЕТА") > card.find("ГДЕ ВЗЯТЬ") and card.ends_with("четверти роста"), card)
 
 
 # ------------------------------------------------------------------ СЕМЬ ЦВЕТКОВ
@@ -107,37 +109,49 @@ func _harvest(bud: LightBud, mask: int) -> void:
 	player.inv.remove_id(id, player.inv.count_of(id))
 
 
+## Радужный цветок: по трети роста под красным, зелёным и синим — и сорвать лепестки.
+func _harvest_rainbow(bud: LightBud) -> void:
+	UI.hud.clear_notes()
+	for mask in [Beams.R, Beams.G, Beams.B]:
+		bud.beam_receive(mask)
+		bud.shine(LightBud.seconds_for(mask) * 0.34)
+	bud.interact(player)
+	player.inv.remove_id(IDs.I.PETAL_RAINBOW, player.inv.count_of(IDs.I.PETAL_RAINBOW))
+
+
 func _grow_all() -> void:
 	Game.light_blooms = 1
 	var bud: LightBud = put_machine("LightBud", Vector2i(_x0, ROW), 0) as LightBud
 	bud.stamp(player)
 	_harvest(bud, Beams.R)
-	ok("сорвал красный цветок — в гербарии новый цветок, сказан счёт", note_has("В гербарии света новый цветок: красный. Собрано 1 из 7.")
+	ok("сорвал красный цветок — в гербарии новый цветок, сказан счёт", note_has("В гербарии света новый цветок: красный. Собрано 1 из 8.")
 			and Herbarium.has(player.inv, Beams.R) and Herbarium.count(player.inv) == 1 and not Herbarium.full(player.inv))
 	var lines: Array = journal.herbarium_lines(IDs.I.PETAL_R)
-	ok("в карточке лепестка — «1 из 7», красного в списке «ещё не выросли» больше нет", lines.size() == 9
-			and String(lines[0][0]) == "ГЕРБАРИЙ СВЕТА: 1 ИЗ 7" and not _texts(lines).contains("красный — горелка с углём")
+	ok("в карточке лепестка — «1 из 8», красного в списке «ещё не выросли» больше нет", lines.size() == 10
+			and String(lines[0][0]) == "ГЕРБАРИЙ СВЕТА: 1 ИЗ 8" and not _texts(lines).contains("красный — горелка с углём")
 			and _texts(lines).contains("зелёный — горелка с медной рудой"), _texts(lines))
 	_harvest(bud, Beams.R)
 	ok("второй красный цветок — без новости: он в гербарии уже есть", not note_has("В гербарии света новый цветок")
 			and note_has("Сорвано: красный лепесток × 3") and Herbarium.count(player.inv) == 1)
 	for mask in [Beams.G, Beams.B, Beams.Y, Beams.C, Beams.M]:
 		_harvest(bud, mask)
-	ok("шесть цветков из семи: гербарий ещё не собран, салюта нет", Herbarium.count(player.inv) == 6
-			and note_has("Собрано 6 из 7.") and not note_has("Гербарий света собран")
-			and _texts(journal.herbarium_lines(IDs.I.LIGHT_BUD)).ends_with("белый — все три цвета в смеситель — или коллектор днём"),
-			_texts(journal.herbarium_lines(IDs.I.LIGHT_BUD)))
 	var rockets: int = player.inv.count_of(IDs.I.FIREWORK)
 	_harvest(bud, Beams.W)
-	ok("седьмой цветок — гербарий собран: салют в подарок", Herbarium.full(player.inv)
-			and note_has("В гербарии света новый цветок: белый. Собрано 7 из 7.") and note_has("Гербарий света собран")
+	ok("семь цветов луча из восьми цветков: гербарий ещё не собран, салюта нет", Herbarium.count(player.inv) == 7
+			and note_has("Собрано 7 из 8.") and not note_has("Гербарий света собран")
+			and player.inv.count_of(IDs.I.FIREWORK) == rockets
+			and _texts(journal.herbarium_lines(IDs.I.LIGHT_BUD)).ends_with("радужный — три разных луча по очереди, каждый — не меньше четверти роста"),
+			_texts(journal.herbarium_lines(IDs.I.LIGHT_BUD)))
+	_harvest_rainbow(bud)
+	ok("восьмой, радужный, цветок — гербарий собран: салют в подарок", Herbarium.full(player.inv)
+			and note_has("В гербарии света новый цветок: радужный. Собрано 8 из 8.") and note_has("Гербарий света собран")
 			and player.inv.count_of(IDs.I.FIREWORK) == rockets + Herbarium.GIFT_FIREWORKS,
 			"фейерверков %d → %d" % [rockets, player.inv.count_of(IDs.I.FIREWORK)])
 	lines = journal.herbarium_lines(IDs.I.PETAL_W)
-	ok("в карточке — «7 из 7» и «гербарий собран», списка «ещё не выросли» нет", lines.size() == 3
-			and String(lines[0][0]) == "ГЕРБАРИЙ СВЕТА: 7 ИЗ 7" and String(lines[2][0]).contains("гербарий собран")
+	ok("в карточке — «8 из 8» и «гербарий собран», списка «ещё не выросли» нет", lines.size() == 3
+			and String(lines[0][0]) == "ГЕРБАРИЙ СВЕТА: 8 ИЗ 8" and String(lines[2][0]).contains("гербарий собран")
 			and Herbarium.missing(player.inv).is_empty(), _texts(lines))
-	_harvest(bud, Beams.W)
+	_harvest_rainbow(bud)
 	ok("салют дарят один раз", player.inv.count_of(IDs.I.FIREWORK) == rockets + Herbarium.GIFT_FIREWORKS
 			and not note_has("Гербарий света собран"))
 	player.inv.remove_id(IDs.I.FIREWORK, Herbarium.GIFT_FIREWORKS)
@@ -159,7 +173,7 @@ func _screens() -> void:
 		journal.show_page(JournalPanel.PAGE_FINDS, IDs.I.LIGHT_BUD)
 		journal._lay_key = []
 		var label: String = String(screen[2])
-		for have in [0, 3, 7]:
+		for have in [0, 3, 8]:
 			for id in PETALS:
 				player.inv.seen_items.erase(int(id))
 			for k in have:

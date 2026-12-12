@@ -86,9 +86,11 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 				out.append(bud.logic_hint())
 				bud.bloom = c
 				out.append(bud.logic_hint())
+			bud.bloom = LightBud.RAINBOW
+			out.append(bud.logic_hint())
 		"FlowerLamp":
-			# Пуст и светит каждым цветом.
-			for c in range(0, Beams.NAME.size()):
+			# Пуст и светит каждым цветом, радужным тоже.
+			for c in range(0, LightBud.RAINBOW + 1):
 				m.set("petal", c)
 				out.append(m.logic_hint())
 		"ColorGlass":

@@ -20,15 +20,20 @@ const STAGE_SPROUT: int = 0   ## росток: первая треть перв�
 const STAGE_BUD: int = 1      ## бутон
 const STAGE_OPEN: int = 2     ## раскрылся
 
-## Хвост сети: рост u8 · флаги u8 (биты 0–2 — луч, 3–5 — цвет цветка, 6 — хозяин видел,
-## 7 — лепестки уже срывали) · ведущий цвет u8 · метка хозяина u16.
+## Радужный цветок (этап Ц2б): росток вырос под тремя разными цветами, каждого — не меньше
+## Balance.LIGHT_BUD_RAINBOW_SHARE роста. Своего луча у него нет: это восьмой «цвет» цветка,
+## следом за масками Beams (1–7).
+const RAINBOW: int = 8
+
+## Хвост сети: рост u8 · флаги u8 (биты 0–2 — луч, 3–6 — цвет цветка 0–8, 7 — лепестки уже
+## срывали) · ведущий цвет u8 (биты 0–2 — цвет, 3 — хозяин видел) · метка хозяина u16.
 const NET_TAIL: int = 5
 
 # i18n: таблица
 const UNDER: Array[String] = ["", "под красным лучом", "под зелёным лучом", "под жёлтым лучом", "под синим лучом",
 		"под пурпурным лучом", "под голубым лучом", "под белым лучом"]
 # i18n: таблица
-const BLOOM: Array[String] = ["", "красный", "зелёный", "жёлтый", "синий", "пурпурный", "голубой", "белый"]
+const BLOOM: Array[String] = ["", "красный", "зелёный", "жёлтый", "синий", "пурпурный", "голубой", "белый", "радужный"]
 ## Ключи зова на доске хозяйства (FarmBoard.call_key): от счёта процентов они не зависят.
 const WHY_OPEN: String = "раскрылся"   # i18n: нет — ключ зова
 const WHY_DARK: String = "темно"   # i18n: нет — ключ зова
@@ -105,9 +110,24 @@ static func speed() -> float:
 	return Balance.LIGHT_BUD_FIRST_K if Game.light_blooms <= 0 else 1.0
 
 
-## Лепесток цветка цвета mask.
+## Лепесток цветка цвета mask (RAINBOW — радужный).
 static func petal_of(mask: int) -> int:
+	if mask == RAINBOW:
+		return IDs.I.PETAL_RAINBOW
 	return IDs.I.PETAL_R + clampi(mask & 7, 1, 7) - 1
+
+
+## Цвет цветка mask для подписей и рамок: у радужного — светлый, «всех цветов сразу».
+static func tone_of(mask: int) -> Color:
+	if mask >= 1 and mask <= 7:
+		return Beams.COLOR[mask]
+	return Color("#FFE9A8") if mask == RAINBOW else Color(0.85, 0.9, 1.0)
+
+
+## Цвет радуги в миг t для лепестка номер k: радужный цветок и фонарик с его лепестком
+## переливаются по кругу (Beams.RAINBOW).
+static func rainbow_color(t: float, k: int = 0) -> Color:
+	return Beams.COLOR[Beams.RAINBOW[posmod(int(floor(t * 1.5)) + k, Beams.RAINBOW.size())]]
 
 
 ## Росток прожил seconds секунд под нынешним лучом (хост; без хозяина — Away). true — раскрылся.
@@ -146,11 +166,25 @@ func lead() -> int:
 	return best
 
 
+## Под сколькими цветами росток вырос всерьёз: каждого — не меньше LIGHT_BUD_RAINBOW_SHARE роста.
+func colors_grown() -> int:
+	var n: int = 0
+	for mask in range(1, 8):
+		if share[mask] >= Balance.LIGHT_BUD_RAINBOW_SHARE - 0.0005:
+			n += 1
+	return n
+
+
+## Раскроется ли росток радужным: три разных цвета, каждого — не меньше четверти роста.
+func rainbow_ready() -> bool:
+	return colors_grown() >= Balance.LIGHT_BUD_RAINBOW_COLORS
+
+
 func _open() -> void:
 	grow = 1.0
 	progress = 1.0
 	var led: int = lead()
-	bloom = led if led != 0 else lit
+	bloom = RAINBOW if rainbow_ready() else (led if led != 0 else lit)
 	seen = false
 	_seen_t = 0.0
 	anim = 1.0
@@ -278,7 +312,7 @@ func interact(p) -> void:
 		var spare: int = p.inv.add(IDs.I.FIREWORK, Herbarium.GIFT_FIREWORKS)
 		if spare > 0:
 			ItemEntity.drop(IDs.I.FIREWORK, spare, p.global_position)
-		p.tell(Tr.s("Гербарий света собран: все семь цветков выросли у тебя! Держи салют в честь сада."),
+		p.tell(Tr.s("Гербарий света собран: все восемь цветков выросли у тебя! Держи салют в честь сада."),
 				Color(1.0, 0.9, 0.55))
 	Sfx.play_at("pickup", global_position, -8.0, 1.2)
 	_close()
@@ -298,8 +332,7 @@ func _close() -> void:
 
 
 func _tone() -> Color:
-	var c: int = bloom if bloom != 0 else (lit if lit != 0 else lead())
-	return Beams.COLOR[c] if c != 0 else Color(0.85, 0.9, 1.0)
+	return tone_of(bloom if bloom != 0 else (lit if lit != 0 else lead()))
 
 
 ## Что с ростком — полной строкой (E по нему).
@@ -307,6 +340,13 @@ func status_line() -> String:
 	if raid_stopped:
 		return Tr.s("Росток помят после налёта. Почини камнем или хламом.")
 	if lit != 0:
+		# Радужный цветок: сколько цветов уже в бутоне — тут, подсказке над хотбаром на это места нет.
+		if rainbow_ready():
+			return Tr.f("Росток света растёт {beam}: {pct} %. В бутоне три цвета — раскроется радужным!",
+					{"beam": Tr.s(UNDER[lit]), "pct": percent()})
+		if colors_grown() == Balance.LIGHT_BUD_RAINBOW_COLORS - 1:
+			return Tr.f("Росток света растёт {beam}: {pct} %. В бутоне уже два цвета — третий сделает цветок радужным.",
+					{"beam": Tr.s(UNDER[lit]), "pct": percent()})
 		return Tr.f("Росток света растёт {beam}: {pct} %. Луч погаснет — росток подождёт. Раскроется — позовёт.",
 				{"beam": Tr.s(UNDER[lit]), "pct": percent()})
 	if grow > 0.0:
@@ -369,7 +409,11 @@ func _draw() -> void:
 	var icon: bool = has_meta("icon")
 	var st: int = STAGE_BUD if icon else stage()
 	var tint: int = bloom if bloom != 0 else lead()
-	var col: Color = Beams.COLOR[tint] if tint != 0 else C_PALE
+	var col: Color = C_PALE
+	if tint == RAINBOW:
+		col = rainbow_color(_t)
+	elif tint != 0:
+		col = Beams.COLOR[tint]
 	# Холмик земли: росток стоит на траве, а не висит в клетке.
 	draw_rect(Rect2(-5.0, 6.0, 10.0, 2.0), C_SOIL)
 	draw_rect(Rect2(-4.0, 5.0, 8.0, 1.0), C_SOIL.lightened(0.12))
@@ -415,10 +459,14 @@ func _draw() -> void:
 			var glow: float = 0.20 + 0.07 * sin(_t * 2.4)
 			draw_circle(head, 13.0, Color(col, glow * 0.55))
 			draw_circle(head, 9.0, Color(col, glow))
-			for o in [Vector2(0.0, -5.0), Vector2(-5.0, -1.0), Vector2(5.0, -1.0), Vector2(-3.0, 4.0), Vector2(3.0, 4.0)]:
-				draw_rect(Rect2(head.x + o.x - 2.0, head.y + o.y - 2.0, 4.0, 4.0), col.darkened(0.1))
-				draw_rect(Rect2(head.x + o.x - 2.0, head.y + o.y - 2.0, 3.0, 3.0), col)
-				draw_rect(Rect2(head.x + o.x - 2.0, head.y + o.y - 2.0, 1.0, 1.0), col.lightened(0.45))
+			var petals: Array = [Vector2(0.0, -5.0), Vector2(5.0, -1.0), Vector2(3.0, 4.0), Vector2(-3.0, 4.0), Vector2(-5.0, -1.0)]
+			for k in petals.size():
+				var o: Vector2 = petals[k]
+				# У радужного каждый лепесток своего цвета, и цвета бегут по кругу.
+				var pc: Color = rainbow_color(_t, k) if tint == RAINBOW else col
+				draw_rect(Rect2(head.x + o.x - 2.0, head.y + o.y - 2.0, 4.0, 4.0), pc.darkened(0.1))
+				draw_rect(Rect2(head.x + o.x - 2.0, head.y + o.y - 2.0, 3.0, 3.0), pc)
+				draw_rect(Rect2(head.x + o.x - 2.0, head.y + o.y - 2.0, 1.0, 1.0), pc.lightened(0.45))
 			draw_rect(Rect2(head.x - 2.0, head.y - 2.0, 4.0, 4.0), Color.WHITE)
 			draw_rect(Rect2(head.x - 1.0, head.y - 1.0, 2.0, 2.0), C_PALE)
 	if grow > 0.0 and bloom == 0 and not icon:
@@ -449,7 +497,7 @@ func load_state(d: Dictionary) -> void:
 	if saved is Array:
 		for mask in range(1, mini(8, (saved as Array).size())):
 			share[mask] = clampf(float(saved[mask]), 0.0, 1.0)
-	bloom = clampi(int(d.get("bloom", 0)), 0, 7)
+	bloom = clampi(int(d.get("bloom", 0)), 0, RAINBOW)
 	harvests = maxi(0, int(d.get("harvests", 0)))
 	seen = bool(d.get("seen", false))
 	owner_uid = int(d.get("owner_uid", -1))
@@ -467,8 +515,8 @@ func net_state() -> PackedByteArray:
 	var o: int = b.size()
 	b.resize(o + NET_TAIL)
 	b[o] = net_u8(grow)
-	b[o + 1] = (lit & 7) | ((bloom & 7) << 3) | (0x40 if seen else 0) | (0x80 if harvests > 0 else 0)
-	b[o + 2] = lead() & 7
+	b[o + 1] = (lit & 7) | ((bloom & 15) << 3) | (0x80 if harvests > 0 else 0)
+	b[o + 2] = (lead() & 7) | (0x08 if seen else 0)
 	b.encode_u16(o + 3, 0xFFFF if owner_uid < 0 else Chest.owner_tag(owner_uid))
 	return b
 
@@ -481,8 +529,8 @@ func apply_net_state(b: PackedByteArray) -> int:
 	grow = float(b[o]) / 255.0
 	var flags: int = int(b[o + 1])
 	lit = flags & 7
-	bloom = (flags >> 3) & 7
-	seen = (flags & 0x40) != 0
+	bloom = mini((flags >> 3) & 15, RAINBOW)
+	seen = (int(b[o + 2]) & 0x08) != 0
 	harvests = maxi(harvests, 1) if (flags & 0x80) != 0 else 0
 	_lead_net = int(b[o + 2]) & 7
 	var u: int = b.decode_u16(o + 3)
