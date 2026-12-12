@@ -36,6 +36,8 @@ const NET_QUEUE: int = NET_HEAD + NET_SLOT * SLOTS
 const NET_TAIL: int = NET_QUEUE + NET_SELLER
 ## Терпение по сети — в долях 1/PATIENCE_STEPS (клиент между пакетами считает сам).
 const PATIENCE_STEPS: int = 32
+## Бит состояния покупателя в записи сети: его заказ лежит в сундуке рядом (PROTO 101).
+const NET_GOODS: int = 0x40
 ## Очередь: первый стоит в FIRST_PX от прилавка, следующие — через GAP_PX (шире облачка).
 const FIRST_PX: float = 24.0
 const GAP_PX: float = 32.0
@@ -999,7 +1001,8 @@ func load_state(d: Dictionary) -> void:
 ## 0–2, очередь справа — 8, сундук рядом — 16, покупатели ждут хозяина у прилавка — 32) ·
 ## пришло и план u8 (по 4 бита) · прогноз
 ## 3 × u16 · SLOTS покупателей по NET_SLOT: состояние u8 (бит 7 — терпение стоит: заказа в
-## сундуках нет, а хозяин не у прилавка, _held) · кто u8 · предмет u16 · сколько u8 · терпение u8 (в
+## сундуках нет, а хозяин не у прилавка, _held; бит 6 — заказ лежит в сундуке рядом: покупатель
+## возьмёт сам, и доска хозяйства клиента не зовёт хозяина зря) · кто u8 · предмет u16 · сколько u8 · терпение u8 (в
 ## 1/PATIENCE_STEPS) · рыбок u8 · всего терпения, с u8 · продавец NET_SELLER (WorkSeller).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
@@ -1017,7 +1020,8 @@ func net_state() -> PackedByteArray:
 	for k in mini(SLOTS, queue.size()):
 		var c: Dictionary = queue[k]
 		var p: int = o + NET_HEAD + k * NET_SLOT
-		b[p] = int(c["st"]) | (0x80 if int(c["st"]) == Cs.WAIT and _held(c) else 0)
+		b[p] = int(c["st"]) | (0x80 if int(c["st"]) == Cs.WAIT and _held(c) else 0) \
+				| (NET_GOODS if bool(c.get("goods", false)) else 0)
 		b[p + 1] = int(c["who"])
 		b.encode_u16(p + 2, int(c["id"]))
 		b[p + 4] = clampi(int(c["n"]), 0, 255)
@@ -1052,13 +1056,14 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var fresh: Array = []
 	for k in SLOTS:
 		var p: int = o + NET_HEAD + k * NET_SLOT
-		var st: int = int(b[p]) & 0x7F
+		var st: int = int(b[p]) & 0x3F
 		if st == Cs.NONE:
 			continue
 		var full: float = maxf(1.0, float(b[p + 7]))
 		var c: Dictionary = {"st": st, "who": int(b[p + 1]), "id": b.decode_u16(p + 2), "n": int(b[p + 4]),
 				"price": 0, "left": float(b[p + 5]) / float(PATIENCE_STEPS) * full, "full": full,
-				"t": Balance.STALL_LEAVE, "pay": int(b[p + 6]), "x": -1.0, "hold": (int(b[p]) & 0x80) != 0}
+				"t": Balance.STALL_LEAVE, "pay": int(b[p + 6]), "x": -1.0, "hold": (int(b[p]) & 0x80) != 0,
+				"goods": (int(b[p]) & NET_GOODS) != 0}
 		for old in queue:
 			if int(old["who"]) == int(c["who"]):
 				c["x"] = old["x"]

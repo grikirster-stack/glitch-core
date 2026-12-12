@@ -1487,6 +1487,10 @@ func _raid_pick() -> Dictionary:
 		var d: int = absi(c.x - anchor.x) + absi(c.y - anchor.y)
 		if d > RAID_NEIGHBOR:
 			continue
+		# Постройка игрока, которого сейчас нет в мире, целью не становится: защитить её
+		# некому. Отсутствие ничего не стоит (ADR-018, § 3.3).
+		if _owner_away(m):
+			continue
 		# Зажжённая грядка целью не становится: луч ночью её уже сторожит.
 		if m.kind == "SporeBed" and bool(m.get("lit")):
 			continue
@@ -1512,6 +1516,20 @@ func _raid_pick() -> Dictionary:
 	var side_from: Vector2i = target if target.x >= 0 else anchor
 	var side: String = _raid_side_name(entrance if entrance.x >= 0 else side_from, side_from)
 	return {"target": target, "kind": kind, "entrance": entrance, "side": side, "open": door}
+
+
+## Постройка с меткой хозяина, которого сейчас нет в мире (сетевой мир). В своей игре и у
+## ничьих построек — false.
+func _owner_away(m) -> bool:
+	if not Net.is_online():
+		return false
+	var owner = m.get("owner_uid")
+	if owner == null or int(owner) <= 0:
+		return false
+	for h in Game.players:
+		if is_instance_valid(h) and int(h.net_uid) == int(owner):
+			return false
+	return true
 
 
 func _raid_door_open(target: Vector2i) -> bool:

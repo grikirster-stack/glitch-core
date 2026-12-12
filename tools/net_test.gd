@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 100
-const SCHEMA_HASH: String = "777d6534e97815ed8454e55944f65409"
+const SCHEMA_PROTO: int = 101
+const SCHEMA_HASH: String = "5e3658e8b248d385bba566f786c6b130"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -1398,6 +1398,25 @@ func _codec_coop() -> bool:
 			and core.get("kind") == NetCodec.CoopEv.CORE and int(core.get("arcs", 0)) == 0x7F
 			and core.get("cell") == Vector2i(320, 90)
 			and none.get("cell") == Vector2i(-1, -1) and int(none.get("arcs", -1)) == 0x15)
+	# Карточка «С возвращением!» сетевого мира (ADR-018, этап С1): строки и значки.
+	var card: Array = [["С возвращением! Тебя не было 3 ч.", 0], ["В сундуках прибавилось: уголь × 48.", IDs.I.COAL],
+			["Заходили: Аня, Борис.", 0]]
+	var away: Dictionary = NetCodec.decode_coop(NetCodec.encode_coop_away(card))
+	ok("COOP AWAY туда-обратно: строки и значки", away.get("kind") == NetCodec.CoopEv.AWAY and away.get("rows") == card,
+			str(away.get("rows")))
+	var many: Array = []
+	for k in NetCodec.AWAY_ROWS_MAX + 5:
+		many.append(["строка %d" % k, k])
+	var long_row: Array = [["я".repeat(400), 7]]
+	var cut: Array = NetCodec.decode_coop(NetCodec.encode_coop_away(long_row)).get("rows", [])
+	ok("COOP AWAY: строк не больше предела, длинная строка режется по букве",
+			(NetCodec.decode_coop(NetCodec.encode_coop_away(many)).get("rows", []) as Array).size() == NetCodec.AWAY_ROWS_MAX
+			and cut.size() == 1 and String(cut[0][0]).length() == 127 and String(cut[0][0]) == "я".repeat(127)
+			and int(cut[0][1]) == 7)
+	ok("COOP AWAY: битый кадр — пусто", NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.AWAY])).is_empty()
+			and NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.AWAY, 1, 3, 65])).is_empty()
+			and NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.AWAY, 200])).is_empty()
+			and (NetCodec.decode_coop(NetCodec.encode_coop_away([])).get("rows", [0]) as Array).is_empty())
 	return true
 
 

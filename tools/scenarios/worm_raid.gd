@@ -37,6 +37,7 @@ func run() -> void:
 	await _chased()
 	await _treated()
 	await _lit_late()
+	await _owner_gone()
 	_cleanup()
 	finish()
 
@@ -261,6 +262,36 @@ func _lit_late() -> void:
 			and World.machines.get(box.cell) == box and chest_count(box, IDs.I.COAL) == 10)
 	World.set_tile(lamp.x, lamp.y, IDs.T.AIR)
 	await wait(1.4)
+	remove_machine(box.cell)
+
+
+## Хозяин вышел из мира (сетевой мир, ADR-018 § 3.3): отсутствие ничего не стоит. Набег,
+## разыгранный на закате, когда хозяин ещё был тут, до ящика не доходит; червь, который уже
+## жуёт, уползает, не съев ничего.
+func _owner_gone() -> void:
+	var box: RequestBox = _box(10)
+	var uid: int = _home.owner_uid
+	UI.hud.notes.clear()
+	_home.owner_uid = uid + 1000   # хозяин — другой игрок, и в мире его нет
+	Game.raids().raid_box(box.cell)
+	await wait(0.6)
+	ok("хозяина нет в мире — набег до его ящика не доходит: земля не дрожит, червя нет", _home.owner_hero() == null
+			and Game.raids().plan.is_empty() and _raiders().is_empty() and not note_has("Земля дрожит")
+			and WormPets.box_guard(box) == "" and chest_count(box, IDs.I.COAL) == 10)
+	_home.owner_uid = uid
+	var w: GiantWorm = await _raid(box)
+	if w == null:
+		ok("дикий червь вылез у ящика", false)
+		return
+	_home.owner_uid = uid + 1000   # хозяин вышел, пока дикий жевал
+	w._raid_t = 0.1
+	var left: bool = await wait_until(func() -> bool: return w.state == GiantWorm.St.SINK, 1.5)
+	await wait(0.4)
+	ok("хозяин вышел, пока дикий жевал, — тот уползает, не съев ничего: ящик на месте, груз цел", left
+			and World.machines.get(box.cell) == box and chest_count(box, IDs.I.COAL) == 10
+			and _on_ground(IDs.I.COAL, box.global_position) == 0, "угля в ящике %d" % chest_count(box, IDs.I.COAL))
+	_home.owner_uid = uid
+	await wait(1.2)
 	remove_machine(box.cell)
 
 

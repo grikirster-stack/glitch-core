@@ -144,6 +144,7 @@ func reset_run() -> void:
 	relay_timer = 0.0
 	lock_quest = 0
 	light_blooms = 0
+	rest_used = 0.0
 	world_schemes = []
 	world_cards = []
 	Chronicle.reset()               # хроника — у каждого мира своя (страница «Мир» журнала)
@@ -1592,6 +1593,11 @@ var _flora_send_t: float = 0.0
 ## при загрузке. В это время рабочие места молчат, растения не качаются, клиентам ничего не
 ## шлётся, а книга хозяйства сегодняшней смены не пишется.
 var on_paper: bool = false
+## Выделенный сервер: сколько секунд мир уже отдохнул «на бумаге» с тех пор, как в нём был
+## последний игрок (Away.welcome). Пустой мир доходит по часам не больше AWAY_MAX_DAYS смен —
+## сколько бы раз сервер ни перезапускали, пока никого нет (обновление — это перезапуск).
+## Игрок вошёл — счёт с нуля (ServerKeeper). Пишется в сохранение мира, пока не ноль.
+var rest_used: float = 0.0
 
 
 ## Плодов на растении i (нет данных — полное растение).
@@ -2645,6 +2651,8 @@ func save_state() -> Dictionary:
 	d["farm"] = farm.duplicate(true)
 	d["waters"] = waters.duplicate(true)
 	d["waters_key"] = waters_key
+	if rest_used > 0.0:
+		d["rest_used"] = rest_used   # только у сервера, который отдыхал без игроков
 	return d
 
 
@@ -2655,6 +2663,7 @@ func load_state(d: Dictionary) -> void:
 			set(f, d[f])
 	# Файл до цветка света: в том мире ещё ни один не раскрылся.
 	light_blooms = maxi(0, int(d.get("light_blooms", 0)))
+	rest_used = maxf(0.0, float(d.get("rest_used", 0.0)))
 	# Мастерская: только одиночная игра. Файл мастерской, поднятый сервером, — обычная игра.
 	creative = bool(d.get("creative", false)) and not Net.is_online()
 	# Часы мастерской: положение кнопки — из файла; время суток уже прочитано выше.

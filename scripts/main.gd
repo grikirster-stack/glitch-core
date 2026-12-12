@@ -890,6 +890,7 @@ func _universe_boot(port: int, title: String) -> void:
 		if Save.load_net(slot):
 			print("ВСЕЛЕННАЯ: «%s» — мир из сохранения «%s»" % [Biomes.name_of(World.biome), slot])
 			Away.welcome(saved_at)
+			_keep_rest(slot)
 		else:
 			print("ВСЕЛЕННАЯ: сохранение «%s» не загружено: %s" % [slot, Save.last_error])
 			_keep_unreadable(slot)
@@ -983,6 +984,26 @@ func _net_coop_died() -> bool:
 ## игры. Раньше перезапуск без флага начинал мир заново, а первый же рассвет затирал
 ## прежнее автосохранение — служба с Restart теряла мир при любом падении. Новый мир под
 ## тем же именем — флаг --new-world (прежний файл откладывается, не стирается).
+## Мир сетевой игры поднят из файла и отдохнул (Away.welcome). Выделенный сервер записывает
+## его сразу: время отдыха считается от записи файла — без новой записи следующий перезапуск
+## пустого сервера (обновление) отсчитал бы тот же отдых заново, и хозяйства отработали бы его
+## дважды. Хозяину своей игры — карточка.
+func _keep_rest(slot: String) -> void:
+	if Away.rested <= 0.0:
+		return
+	if not Net.dedicated:
+		# Своя игра по сети, поднятая из сохранения: хозяину — та же карточка «С возвращением!»,
+		# что в одиночной игре (мир в сети под ней не встаёт).
+		_away_card.call_deferred()
+		return
+	NetAway.note_woke(Away.got)   # что выросло — первому вошедшему (NetAway.rows)
+	if Save.save_game(slot):
+		print("СЕРВЕР: мир отдохнул %d мин, пока сервер стоял, — записан (запас отдыха до входа игрока: %d мин)" % [
+				int(Away.rested / 60.0), int(Away.rest_left() / 60.0)])
+	else:
+		push_warning("СЕРВЕР: мир после отдыха не записан: %s" % Save.last_error)
+
+
 func _net_load_save() -> void:
 	var slot: String = String(Net.session.get("load", ""))
 	for a in _args:
@@ -1003,6 +1024,7 @@ func _net_load_save() -> void:
 		print("СЕТЬ: загружено сохранение «%s» (%.1f мс), игроков ждёт %d" % [slot,
 				Save.last_load_ms, Net.parked.size()])
 		Away.welcome(saved_at)   # мир отдыхал, пока его никто не держал (docs/come-back.md)
+		_keep_rest(slot)
 		if Save.last_idle_dropped > 0:
 			# Проверки после обновлений, заходы на минуту и «сервер» прошлых запусков.
 			print("СЕТЬ: героев без дел из сохранения не взято: %d" % Save.last_idle_dropped)

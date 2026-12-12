@@ -256,6 +256,12 @@ func _intake() -> void:
 			NetCoop.restore_hero(online, entry)
 			online.global_position = at
 		else:
+			# Отметка ухода из ЭТОГО мира (NetAway) остаётся от прежней записи героя: прилетевшему
+			# скажут, что наработало его здешнее хозяйство. Чужая отметка с героем не летает.
+			var prev = Net.parked.get(uid, {})
+			entry.erase("away")
+			if prev is Dictionary and (prev as Dictionary).has("away"):
+				entry["away"] = prev["away"]
 			Net.parked[uid] = entry
 		print("ВСЕЛЕННАЯ: прилетел герой «%s» в «%s»" % [String(entry.get("nick", "?")), Biomes.name_of(World.biome)])
 

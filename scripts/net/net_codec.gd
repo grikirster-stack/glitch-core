@@ -1810,10 +1810,15 @@ static func inv_schema_sample() -> PackedByteArray:
 ##     (idx, нет ядра — 0xFFFFFFFF). Дописан в конец CoopEv (PROTO 17).
 ##   STATS (хост → всем, канал 0, при конце забега): итоги команды 4 × u32 (добыто,
 ##     изготовлено, фантомов, смертей) · u8 n · n × (str8 ник, u16 смертей).
+##   AWAY (хост → вошедшему, канал 2; PROTO 101): карточка «С возвращением!» сетевого мира —
+##     u8 n · n × (str8 строка, u16 предмет-значок; 0 — без значка). Первая строка —
+##     приветствие (NetAway.rows).
 
 ## События COOP. Только дописывать в конец.
-enum CoopEv { NONE, DEATH, RELAY, STATS, CORE }
+enum CoopEv { NONE, DEATH, RELAY, STATS, CORE, AWAY }
 const COOP_WIPE: int = 1
+## Строк в карточке «С возвращением!» и длина строки в байтах (AWAY).
+const AWAY_ROWS_MAX: int = 12
 
 
 static func encode_coop_death(delay: float, wipe: bool) -> PackedByteArray:
@@ -1869,8 +1874,21 @@ static func encode_coop_stats(team: Array, players: Array) -> PackedByteArray:
 	return s.data_array
 
 
+## rows — [[текст, предмет-значок], …] (Away.report, NetAway.rows): не больше AWAY_ROWS_MAX
+## строк, строка — не длиннее 255 байт (длинная режется по букве).
+static func encode_coop_away(rows: Array) -> PackedByteArray:
+	var s: StreamPeerBuffer = StreamPeerBuffer.new()
+	s.put_u8(CoopEv.AWAY)
+	var n: int = mini(rows.size(), AWAY_ROWS_MAX)
+	s.put_u8(n)
+	for i in n:
+		_put_str8(s, String(rows[i][0]))
+		s.put_u16(clampi(int(rows[i][1]), 0, 0xFFFF))
+	return s.data_array
+
+
 ## {kind: DEATH, delay, wipe} · {kind: RELAY, have, req} · {kind: CORE, arcs, cell}
-## · {kind: STATS, team, players} · {} у битого.
+## · {kind: STATS, team, players} · {kind: AWAY, rows} · {} у битого.
 static func decode_coop(b: PackedByteArray) -> Dictionary:
 	var s: StreamPeerBuffer = _reader(b)
 	if s.get_available_bytes() < 1:
@@ -1923,6 +1941,21 @@ static func decode_coop(b: PackedByteArray) -> Dictionary:
 				return {}
 			d["team"] = team
 			d["players"] = players
+		CoopEv.AWAY:
+			if s.get_available_bytes() < 1:
+				return {}
+			var count: int = s.get_u8()
+			if count > AWAY_ROWS_MAX:
+				return {}
+			var rows: Array = []
+			for i in count:
+				var text = _get_str8(s)
+				if text == null or s.get_available_bytes() < 2:
+					return {}
+				rows.append([text, s.get_u16()])
+			if s.get_available_bytes() != 0:
+				return {}
+			d["rows"] = rows
 		_:
 			return {}
 	return d
@@ -1938,6 +1971,7 @@ static func coop_schema_sample() -> PackedByteArray:
 		encode_coop_core(0x7F, Vector2i(320, 90)),
 		encode_coop_core(0x15, Vector2i(-1, -1)),
 		encode_coop_stats([120, 30, 7, 2], [["Аня", 1], ["Борис", 0]]),
+		encode_coop_away([["С возвращением! Тебя не было 3 ч.", 0], ["В сундуках прибавилось: уголь × 48.", 9]]),   # i18n: нет — образец кадра для хэша схемы
 	]
 	for p in parts:
 		out.append_array(encode_u32((p as PackedByteArray).size()))

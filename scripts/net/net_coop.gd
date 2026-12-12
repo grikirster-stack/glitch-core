@@ -36,6 +36,16 @@ var wipe_left: float = -1.0
 var net_lines: Array = []
 ## Свой герой: за кем идёт камера, пока он мёртв.
 var watching: Player = null
+## Клиент: строки карточки «С возвращением!» от хоста (CoopEv.AWAY, NetAway.rows) — ждут,
+## пока её можно показать. Сценарии читают их сами: карточку в них никто не закроет.
+var away_rows: Array = []
+var _away_t: float = 0.0
+## Хост: кому и через сколько секунд сказать, что наработало его хозяйство ({герой: [секунд,
+## отметка ухода]}). Не сразу: мир вошедшего ещё собирается, а спавший — доходит по часам.
+var _away_due: Dictionary = {}
+## Столько секунд после входа хост ждёт с карточкой; столько клиент пробует её показать.
+const AWAY_DELAY: float = 1.5
+const AWAY_SHOW_SEC: float = 12.0
 
 var _active: bool = false
 var _a_prev: bool = false
@@ -98,9 +108,14 @@ func _on_joined(p) -> void:
 	if not Net.is_host() or p.net_uid == 0:
 		return
 	if Net.parked.has(p.net_uid):
-		restore_hero(p, Net.parked[p.net_uid])
+		var entry: Dictionary = Net.parked[p.net_uid]
+		restore_hero(p, entry)
 		Net.parked.erase(p.net_uid)
 		print("СЕТЬ: %s вернулся — герой из парковки" % p.nick)   # uid — ключ к герою: в журнал не идёт
+		# Что наработало его хозяйство, пока его не было, — карточкой (NetAway).
+		var was: Dictionary = NetAway.clean(entry.get("away"))
+		if not was.is_empty():
+			_away_due[p] = [AWAY_DELAY, was]
 	# Созвездие миров: прилетел котолётом — встаёт у его дверцы, где бы ни стоял раньше.
 	Links.greet(p)
 
@@ -109,6 +124,7 @@ func _on_left(p) -> void:
 	if not _active or not Net.is_host() or not (p is Player) or not is_instance_valid(p):
 		return
 	due.erase(p)
+	_away_due.erase(p)
 	if p.net_uid != 0:
 		var entry: Dictionary = Save.hero_entry(p)
 		# Вышел, сидя в кабине котолёта (или улетел рейсом в соседний мир): место героя — у дверцы.
@@ -118,6 +134,10 @@ func _on_left(p) -> void:
 			# Зашёл и вышел, ничего не сделав: хранить нечего — вернётся таким же новичком.
 			print("СЕТЬ: %s вышел, ничего не сделав, — героя не храним" % p.nick)
 		else:
+			# Отметка ухода: по ней вернувшемуся скажут, что наработало его хозяйство (NetAway).
+			var mark: Dictionary = NetAway.mark(p.net_uid)
+			if not mark.is_empty():
+				entry["away"] = mark
 			Net.parked[p.net_uid] = entry
 	if watching == p:
 		watching = null
@@ -253,6 +273,9 @@ func _process(delta: float) -> void:
 	if not _active:
 		return
 	_spectate()
+	_away_show(delta)
+	if Net.is_host():
+		_away_tell(delta)
 	if not Net.is_host() or Game.state != Game.State.PLAYING:
 		return
 	if wipe_left >= 0.0:
@@ -361,6 +384,11 @@ func _on_coop(sender: int, payload: PackedByteArray) -> void:
 			Game.net_apply_relay(d.get("have", {}), d.get("req", {}))
 		NetCodec.CoopEv.CORE:
 			Game.net_apply_core(int(d.get("arcs", 0)), d.get("cell", Vector2i(-1, -1)))
+		NetCodec.CoopEv.AWAY:
+			away_rows = d.get("rows", [])
+			_away_t = AWAY_SHOW_SEC
+			if not away_rows.is_empty():
+				Game.notify(String(away_rows[0][0]), Away.COLOR, int(away_rows[0][1]))
 		NetCodec.CoopEv.STATS:
 			var team: Array = d["team"]
 			Game.stats_mined = int(team[0])
@@ -370,6 +398,43 @@ func _on_coop(sender: int, payload: PackedByteArray) -> void:
 			net_lines = []
 			for e in d["players"]:
 				net_lines.append(_line(String(e[0]), int(e[1])))
+
+
+# ------------------------------------------------------------------ ПОКА ТЕБЯ НЕ БЫЛО (ADR-018, С1)
+
+## Хост: вошедшим, у кого есть отметка ухода, — что наработало их хозяйство и кто заходил.
+func _away_tell(delta: float) -> void:
+	if _away_due.is_empty():
+		return
+	for p in _away_due.keys():
+		if not is_instance_valid(p):
+			_away_due.erase(p)
+			continue
+		var rec: Array = _away_due[p]
+		rec[0] = float(rec[0]) - delta
+		if float(rec[0]) > 0.0:
+			continue
+		_away_due.erase(p)
+		var rows: Array = NetAway.rows(p, rec[1])
+		if rows.is_empty():
+			continue
+		if int(p.peer_id) == 1 or not Net.peers.has(int(p.peer_id)):
+			continue
+		Net.send_on(2, NetCodec.Msg.COOP, NetCodec.encode_coop_away(rows), int(p.peer_id))
+		print("СЕТЬ: %s — карточка «пока тебя не было», строк %d" % [p.nick, rows.size()])
+
+
+## Клиент: показать карточку, как только есть где (герой на месте, пауза собрана). Сценарии и
+## автотест открывают её сами: под карточкой герой не ходит.
+func _away_show(delta: float) -> void:
+	if away_rows.is_empty() or _away_t <= 0.0:
+		return
+	_away_t -= delta
+	if Game.scenario_mode or OS.get_cmdline_user_args().has("--test"):
+		return
+	if UI.pause != null and UI.pause.show_away(away_rows):
+		away_rows = []
+		_away_t = 0.0
 
 
 ## Сообщение всей команде: у себя и (хост) у каждого клиента.
