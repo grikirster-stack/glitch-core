@@ -483,6 +483,11 @@ func _raid_tick(delta: float) -> void:
 		return
 	var burrow: WormBurrow = WormPets.burrow_of(box)
 	var owner: Node2D = burrow.owner_hero() if burrow != null else null
+	if owner == null:
+		# Хозяин вышел из мира, пока дикий жевал: прогнать его некому — и есть он не станет.
+		# Отсутствие ничего не стоит (ADR-018, § 3.3).
+		_raid_leave()
+		return
 	var eaten: int = WormPets.raid_eat(box)
 	_sound("break", -4.0, 0.7)
 	if owner != null and owner.has_method("tell"):

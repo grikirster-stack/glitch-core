@@ -4,7 +4,8 @@ extends RefCounted
 ## держит один WormRaids на забег и зовёт tick().
 ##
 ## Ночью к ящику, в который носит ручной червь, может прийти дикий: шанс PET_RAID_CHANCE,
-## не больше одного набега на хозяина за ночь; хозяина нет в игре — его ящики не трогают;
+## не больше одного набега на хозяина за ночь; хозяина нет в игре — его ящики не трогают
+## (и если он вышел уже после заката, когда набег был разыгран);
 ## пустой ящик дикому не нужен. Свет у ящика, стена вокруг или сытый пирогом сторож
 ## (WormPets.box_guard) — и дикий уходит ни с чем, а хозяин слышит, что его спасло. Без
 ## защиты за PET_RAID_WARN с до него дрожит земля, потом он вылезает у ящика и жуёт
@@ -87,6 +88,11 @@ func _step(r: Dictionary) -> bool:
 	var box: RequestBox = World.machines.get(r["cell"]) as RequestBox
 	if box == null or not is_instance_valid(box) or box.is_queued_for_deletion() or box.is_bare():
 		return false   # ящик сняли или он пуст: дикому нечего есть
+	# Хозяин вышел из мира, пока дикий полз (набеги разыгрывают на закате — тогда он ещё был
+	# тут): защитить ящик некому, и дикий уходит ни с чем. Отсутствие ничего не стоит.
+	var home: WormBurrow = WormPets.burrow_of(box)
+	if home == null or home.owner_hero() == null:
+		return false
 	var guard: String = WormPets.box_guard(box)
 	if guard != "":
 		var who: String = String(BiomeStyle.worm(World.biome).get("name", "Дикий червь"))

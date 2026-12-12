@@ -964,6 +964,9 @@ static func _net_gather(d: Dictionary) -> void:
 	var players: Dictionary = {}
 	for uid in Net.parked:
 		players[int(uid)] = (Net.parked[uid] as Dictionary).duplicate(true)
+	# Тем, кто в игре, — отметка «как если бы вышел сейчас» (NetAway): сервер остановят с
+	# игроками внутри — по возвращении им есть с чем сравнить. Один проход по постройкам на всех.
+	var held: Dictionary = NetAway.holdings_all()
 	for h in Game.players:
 		# «Сервер» выделенного сервера — не герой: ключ у него с каждым запуском новый, и в
 		# файле после каждого перезапуска оставалась бы ещё одна его запись (#803).
@@ -972,6 +975,9 @@ static func _net_gather(d: Dictionary) -> void:
 			# Мир записали, пока герой сидел в кабине котолёта: в файле он стоит у дверцы.
 			if Game.voyage != null:
 				Game.voyage.park_at_door(h, entry)
+			var mark: Dictionary = NetAway.mark(int(h.net_uid), held) if not held.is_empty() else {}
+			if not mark.is_empty():
+				entry["away"] = mark
 			players[int(h.net_uid)] = entry
 	d["players"] = players
 

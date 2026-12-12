@@ -57,8 +57,14 @@ static func welcome(stamp: int, flew: bool = false) -> Array:
 	if not Net.is_authority() or Game.creative or Game.in_mission():
 		return report
 	var rest: float = rest_seconds(stamp)
-	if rest <= 0.0:
+	if Net.dedicated:
+		# Сервер: между входами игроков мир отдыхает не больше AWAY_MAX_DAYS смен в сумме —
+		# и после паузы пустого мира, и после каждого перезапуска (Game.rest_used).
+		rest = minf(rest, rest_left())
+	if rest < REST_STEP:
 		return report
+	if Net.dedicated:
+		Game.rest_used += rest
 	rested = rest
 	# Счёт идёт на часах мира, ушедших вперёд (apply): что бы в нём ни сорвалось, часы и тишина
 	# «на бумаге» в игру не протекают.
@@ -81,6 +87,13 @@ static func welcome(stamp: int, flew: bool = false) -> Array:
 const COLOR: Color = Color(0.78, 1.0, 0.82)
 ## Сколько строк идёт в ленту, когда в край вернулись котолётом.
 const FLEW_LINES: int = 3
+## Отдых короче этого не считаем: остаток серверного запаса в пару секунд ничего не вырастит.
+const REST_STEP: float = 1.0
+
+
+## Сколько секунд отдыха осталось у мира сервера до следующего входа игрока.
+static func rest_left() -> float:
+	return maxf(0.0, float(Balance.AWAY_MAX_DAYS) * Balance.DAY_LENGTH - Game.rest_used)
 
 
 ## Дать миру отдохнуть rest секунд. Итог: grown — сколько растений выросло (саженцы, что
@@ -251,6 +264,16 @@ static func lines(got: Dictionary, rest: float, flew: bool = false) -> Array:
 	out.append([head % days, IDs.I.NONE])
 	out.append_array(farm_lines(got.get("farm", {}), int(got.get("dawns", 0))))
 	out.append_array(light_lines(got.get("light", {})))
+	out.append_array(world_lines(got))
+	if out.size() == 1:
+		out.append([Tr.s("Всё на месте и ждёт тебя."), IDs.I.NONE])
+	return out.slice(0, ROWS_MAX + 1)
+
+
+## Что выросло в самом мире (итог apply; пусто — мир не отдыхал): растения, плоды, вода в
+## бочках, рыба, руда. Хозяйства тут нет: в сетевом мире у каждого игрока оно своё (NetAway).
+static func world_lines(got: Dictionary) -> Array:
+	var out: Array = []
 	if int(got.get("grown", 0)) > 0:
 		out.append([Tr.s("Выросло растений: %d.") % int(got["grown"]), IDs.I.SEED_APPLE])
 	var ripe: Dictionary = got.get("ripe", {})
@@ -262,9 +285,7 @@ static func lines(got: Dictionary, rest: float, flew: bool = false) -> Array:
 		out.append([Tr.s("В озёрах прибавилось рыбы: %d.") % int(got["fish"]), IDs.I.BUCKET_FISH])
 	if bool(got.get("ore", false)):
 		out.append([Tr.s("В шахтах подрастает руда — загляни."), IDs.I.CLAW_PICK])
-	if out.size() == 1:
-		out.append([Tr.s("Всё на месте и ждёт тебя."), IDs.I.NONE])
-	return out.slice(0, ROWS_MAX + 1)
+	return out
 
 
 const RIPE_SHOWN: int = 3

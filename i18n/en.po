@@ -660,6 +660,7 @@ msgid "%s проголодался и уснул — положи лакомст
 msgstr "%s got hungry and fell asleep — put treats in the feeder."
 
 #: scripts/core/away.gd
+#: scripts/net/net_away.gd
 msgid "%s сходил в рейсы: %d."
 msgstr "%s made trips: %d."
 
@@ -676,6 +677,7 @@ msgid "В озёрах прибавилось рыбы: %d."
 msgstr "More fish in the lakes: %d."
 
 #: scripts/core/away.gd
+#: scripts/net/net_away.gd
 msgid "В сундуках прибавилось: %s."
 msgstr "New in the chests: %s."
 
@@ -768,6 +770,7 @@ msgid "Сундуки полны — поставь ещё сундук."
 msgstr "The chests are full — place another chest."
 
 #: scripts/core/away.gd
+#: scripts/net/net_away.gd
 msgid "Черви сходили в рейсы: %d."
 msgstr "The worms made trips: %d."
 
@@ -1328,6 +1331,38 @@ msgstr "Those words came out as purring: don't tell about yourself in the chat"
 #: scripts/net/chat_watch.gd
 msgid "Эти слова прозвучали мурчанием: так говорить в игре не надо"
 msgstr "Those words came out as purring: that's not how we talk in this game"
+
+#: scripts/net/net_away.gd
+msgid "%d дн"
+msgstr "%d d"
+
+#: scripts/net/net_away.gd
+msgid "%d мин"
+msgstr "%d min"
+
+#: scripts/net/net_away.gd
+msgid "%d ч"
+msgstr "%d h"
+
+#: scripts/net/net_away.gd
+msgid "В копилках было рыбок: %d, стало: %d."
+msgstr "Fish in the fish banks: was %d, now %d."
+
+#: scripts/net/net_away.gd
+msgid "Заходили: %s."
+msgstr "Visited: %s."
+
+#: scripts/net/net_away.gd
+msgid "Зовёт %s — %s."
+msgstr "%s is calling — %s."
+
+#: scripts/net/net_away.gd
+msgid "И ещё зовут: %d — колокольчик покажет, кто и где."
+msgstr "Also calling: %d — the bell shows who and where."
+
+#: scripts/net/net_away.gd
+msgid "С возвращением! Тебя не было %s."
+msgstr "Welcome back! You were away for %s."
 
 #: scripts/net/net_coop.gd
 msgid "Все котики выбились из сил."
