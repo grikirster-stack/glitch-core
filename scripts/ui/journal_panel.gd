@@ -111,6 +111,11 @@ const HOWTO_HEAD: String = "КАК ПОЛЬЗОВАТЬСЯ"
 const C_HOWTO: Color = Color(0.86, 0.92, 0.8)
 ## Зазор между строками карточки и пометкой «листай» под ними.
 const CARD_NOTE_GAP: float = 4.0
+## Гербарий света (Herbarium) в карточке ростка и лепестков: полоска из семи цветков — значок
+## 16 px × 2 и зазор между значками; строка карточки с полоской помечена этим видом.
+const HERB_ICON: float = 32.0
+const HERB_GAP: float = 6.0
+const ROW_HERBARIUM: String = "herbarium"
 
 ## Какая страница открыта. Журнал помнит её до конца игры.
 var page: String = PAGE_DIARY
@@ -1282,7 +1287,63 @@ func find_lines(id: int) -> Array:
 	if uses != "":
 		out.append(["НУЖЕН ДЛЯ", C_HEAD, true])
 		out.append([uses.substr(0, 1).to_upper() + uses.substr(1), Color(0.8, 0.84, 0.9), false])
+	out.append_array(herbarium_lines(id))
 	return out
+
+
+## Гербарий света в карточке ростка и лепестков (Herbarium, docs/light-flower.md): заголовок со
+## счётом, полоска из семи цветков (четвёртое поле строки — её вид) и чего ещё нет — каким
+## лучом вырастить. Пусто — предмет не из гербария или герой ещё не видел ни ростка, ни
+## лепестка: о цветке света он узнаёт сам.
+func herbarium_lines(id: int) -> Array:
+	var out: Array = []
+	var inv = _finds_inv()
+	if not Herbarium.shows(id) or inv == null:
+		return out
+	if not find_seen(IDs.I.LIGHT_BUD) and Herbarium.count(inv) <= 0:
+		return out
+	out.append([Herbarium.title(inv), C_HEAD, true])
+	out.append(["", Color.WHITE, false, ROW_HERBARIUM])
+	if Herbarium.full(inv):
+		out.append([Tr.s("Все семь цветков выросли у тебя: гербарий собран!"), C_GOLD, false])
+		return out
+	out.append([Tr.s("Ещё не выросли — и каким лучом их вырастить:"), Color(0.8, 0.84, 0.9), false])
+	for e in Herbarium.missing(inv):
+		out.append([String(e[1]), Beams.COLOR[int(e[0])].lerp(Color(0.8, 0.84, 0.9), 0.35), false])
+	return out
+
+
+## Сторона значка в полоске гербария при ширине карточки w: 16 px × 2, а в узкой карточке,
+## куда семь таких не встают, — 16 px.
+func herbarium_icon(w: float) -> float:
+	var big: float = float(Herbarium.ORDER.size()) * (HERB_ICON + HERB_GAP) - HERB_GAP
+	return HERB_ICON if w >= big else HERB_ICON * 0.5
+
+
+## Клетка цветка номер k (по Herbarium.ORDER) в полоске гербария, что начинается в точке at,
+## при ширине карточки w.
+func herbarium_cell(at: Vector2, k: int, w: float) -> Rect2:
+	var side: float = herbarium_icon(w)
+	return Rect2(at + Vector2(float(k) * (side + HERB_GAP), 0.0), Vector2(side, side))
+
+
+## Ширина полоски гербария в карточке шириной w.
+func herbarium_width(w: float) -> float:
+	return float(Herbarium.ORDER.size()) * (herbarium_icon(w) + HERB_GAP) - HERB_GAP
+
+
+## Полоска гербария: выращенные цветки — своим цветом в рамке цвета, остальные — силуэтом.
+func _draw_herbarium(at: Vector2, w: float) -> void:
+	var inv = _finds_inv()
+	for k in Herbarium.ORDER.size():
+		var mask: int = Herbarium.ORDER[k]
+		var got: bool = Herbarium.has(inv, mask)
+		var r: Rect2 = herbarium_cell(at, k, w)
+		draw_rect(r, Color(0.13, 0.14, 0.12, 0.95) if got else Color(0.09, 0.09, 0.1, 0.95))
+		draw_rect(r, Color(Beams.COLOR[mask], 0.9) if got else Color(0.75, 0.68, 0.45, 0.18), false, 1.0)
+		var tex: ImageTexture = DB.item_texture(Herbarium.petal(mask))
+		if tex != null:
+			draw_texture_rect(tex, r, false, Color(1, 1, 1, 1) if got else Color(0.0, 0.0, 0.0, 0.55))
 
 
 func _draw_finds(font: Font) -> void:
@@ -1342,7 +1403,9 @@ func _draw_finds(font: Font) -> void:
 				c.end.x - name_x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
 	var card: Dictionary = find_card(shown)
 	for row in card["rows"]:
-		if bool(row["head"]):
+		if String(row.get("kind", "")) == ROW_HERBARIUM:
+			_draw_herbarium(Vector2(c.position.x, float(row["y"]) - lh + 5.0), c.size.x)
+		elif bool(row["head"]):
 			draw_string(font, Vector2(c.position.x, float(row["y"])), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT,
 					c.size.x, UI.FONT["small"], row["color"])
 		else:
@@ -1379,10 +1442,14 @@ func find_card(id: int) -> Dictionary:
 		var text: String = String(lines[i][0])
 		var head: bool = bool(lines[i][2])
 		var n: int = 1
-		if not head:
+		var kind: String = String(lines[i][3]) if (lines[i] as Array).size() > 3 else ""
+		if kind == ROW_HERBARIUM:
+			# Полоска гербария: высота значка с полями — целым числом строк.
+			n = maxi(1, int(ceil((HERB_ICON + 8.0) / lh)))
+		elif not head:
 			var hgt: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, c.size.x, UI.FONT["small"]).y
 			n = maxi(1, int(ceil(hgt / lh - 0.05)))
-		parts.append({"text": text, "rows": n, "color": lines[i][1], "head": head})
+		parts.append({"text": text, "rows": n, "color": lines[i][1], "head": head, "kind": kind})
 	var top: float = c.position.y + FIND_ICON + 8.0 + 12.0 + lh
 	var whole: Array = _card_rows(parts, 0, top, c.end.y + 2.0)
 	if whole.size() == parts.size():
@@ -1412,7 +1479,8 @@ func _card_rows(parts: Array, from: int, top: float, end_y: float) -> Array:
 			y += 6.0
 		if y - lh + float(int(p["rows"])) * lh > end_y:
 			break
-		rows.append({"y": y, "text": p["text"], "rows": p["rows"], "color": p["color"], "head": p["head"]})
+		rows.append({"y": y, "text": p["text"], "rows": p["rows"], "color": p["color"], "head": p["head"],
+				"kind": p.get("kind", "")})
 		y += float(int(p["rows"])) * lh + (0.0 if bool(p["head"]) else 2.0)
 	return rows
 
