@@ -1094,13 +1094,18 @@ const PAL: Dictionary = {
 	"rubber": Color("#3C3846"), "rubber_d": Color("#25222C"), "rubber_hi": Color("#5E5A6A"),
 	"rubber_gloss": Color("#A9A4B8"),
 	"sulfur": Color("#FFE23A"), "sulfur_d": Color("#9A7A12"), "sulfur_hi": Color("#FFF8B8"),
+	# Город котиков: брусчатка мостовой (сиреневато-серый камень) и плотная земля под ней.
+	"pave": Color("#B9B2C8"), "pave_d": Color("#8A8399"), "pave_hi": Color("#DDD8E8"), "pave_gap": Color("#5F586E"),
+	"c_base": Color("#A7867C"), "c_dark": Color("#84655F"), "c_hi": Color("#C2A093"),
 }
 
 enum VK { ONE, TOP, NAT, FLORA }
 ## 0 поверхность, 1 средние пещеры, 2 глубина у лавы, 3 — поверхность снежного мира (котолёт):
 ## снег вместо лишайника, мёрзлая глина, на открытом верху — снежная шапка; 4 — поверхность
-## грибного леса: сиреневая земля и мицелий с бирюзовыми огоньками.
-const BIOMES: int = 5
+## грибного леса: сиреневая земля и мицелий с бирюзовыми огоньками; 5 — улицы Города котиков:
+## брусчатка вместо лишайника, под ней плотная земля (World.city_span — где город вымощен).
+const BIOMES: int = 6
+const BIO_PAVED: int = 5
 const TEX_ALTS: int = 4     ## фактур на биом: World выбирает по хэшу клетки — меньше повторов
 const MASKS: int = 16
 const VARIANTS: int = BIOMES * TEX_ALTS * MASKS
@@ -1337,6 +1342,8 @@ func _bio_cols(bio: int) -> Array:
 			return [pal("frost"), pal("frost_d"), pal("frost_hi"), pal("snow")]
 		4:
 			return [pal("myc"), pal("myc_d"), pal("myc_hi"), pal("myc_top")]
+		BIO_PAVED:
+			return [pal("c_base"), pal("c_dark"), pal("c_hi"), pal("pave")]
 	return [pal("s_base"), pal("s_dark"), pal("s_hi"), pal("s_top")]
 
 
@@ -1386,6 +1393,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 				_paint_snow(t, rng)
 			elif bio == 4:
 				_paint_mycelium(t, rng)
+			elif bio == BIO_PAVED:
+				_paint_paving(t, rng)
 			else:
 				_paint_lichen(t, bio, rng)
 		IDs.T.SAND, IDs.T.SANDSTONE:
@@ -1713,7 +1722,7 @@ func _paint_rock(t: Image, bio: int, alt: int, rng: RandomNumberGenerator) -> vo
 	var hi: Color = rc[2]
 	_felt(t, base, dark, hi, rng, 0.7)
 	match bio:
-		0, 3, 4:
+		0, 3, 4, BIO_PAVED:
 			# Пласт: горизонтальный шов с разрывами — камень «слоится», глина нет.
 			var sy: int = rng.randi_range(5, 11)
 			for x in TILE_SIZE:
@@ -1756,6 +1765,38 @@ func _paint_clay(t: Image, bio: int, rng: RandomNumberGenerator) -> void:
 			t.set_pixel(rx + k, ry, (cc[1] as Color).darkened(0.12))
 
 
+## Мостовая Города котиков: два ряда брусчатки поверх земли — камни по 3 px со швом, второй
+## ряд со сдвигом на полкамня; период 4 px, поэтому соседние клетки стыкуются без шва. У
+## камней свой тон (светлее и темнее через один), сверху блик, снизу тень, под рядом — тёмная
+## полоса: мостовая лежит на земле, а не висит над ней.
+func _paint_paving(t: Image, rng: RandomNumberGenerator) -> void:
+	var stone: Color = pal("pave")
+	var hi: Color = pal("pave_hi")
+	var dark: Color = pal("pave_d")
+	var gap: Color = pal("pave_gap")
+	for course in 2:
+		var y0: int = course * 4
+		var shift: int = 0 if course == 0 else 2
+		var tones: Array = []
+		for k in 5:
+			tones.append(rng.randf_range(-0.07, 0.07))
+		for x in TILE_SIZE:
+			var sx: int = x + shift
+			if sx % 4 == 3:
+				# Шов между камнями.
+				for y in 3:
+					t.set_pixel(x, y0 + y, gap)
+				continue
+			var tone: float = float(tones[(sx / 4) % 5])
+			var body: Color = stone.lightened(tone) if tone > 0.0 else stone.darkened(-tone)
+			t.set_pixel(x, y0, hi if course == 0 else body.lightened(0.12))
+			t.set_pixel(x, y0 + 1, body)
+			t.set_pixel(x, y0 + 2, dark if sx % 4 == 2 or course == 1 else body.darkened(0.1))
+		# Шов под рядом камней.
+		for x in TILE_SIZE:
+			t.set_pixel(x, y0 + 3, gap if course == 0 else gap.darkened(0.2))
+
+
 ## Лишайник травы: горчичная полоса 2–4 px (по парам столбцов), кончики светлее.
 func _paint_lichen(t: Image, bio: int, rng: RandomNumberGenerator) -> void:
 	var top: Color = pal("s_top")
@@ -1781,7 +1822,7 @@ func _paint_lichen(t: Image, bio: int, rng: RandomNumberGenerator) -> void:
 
 func _paint_sand(t: Image, bio: int, rng: RandomNumberGenerator, layered: bool) -> void:
 	var bc: Array = _bio_cols(bio)
-	var k: float = 0.0 if bio == 0 else 0.55
+	var k: float = 0.0 if bio == 0 or bio == BIO_PAVED else 0.55
 	var base: Color = pal("sand").lerp(bc[2], k)
 	var dark: Color = pal("sand_d").lerp(bc[0], k)
 	var hi: Color = pal("sand_hi").lerp(bc[2], k)
@@ -1857,7 +1898,7 @@ func _edge_overlays(id: int, bio: int) -> Array:
 		bottom.set_pixel(x, yb, dark)
 		var h: float = rng.randf()
 		match bio:
-			0, 3, 4:
+			0, 3, 4, BIO_PAVED:
 				if h < 0.25:
 					bottom.set_pixel(x, yb - 1, dark)
 			1:
@@ -1909,6 +1950,11 @@ func _edge_overlays(id: int, bio: int) -> Array:
 							top.set_pixel(x, 1, pal("myc_top"))
 				if h1 > 0.95:
 					top.set_pixel(x, 0, pal("m_glow"))
+			BIO_PAVED:
+				# Город: открытый верх земли и камня — светлая кромка без лишайника; у самой
+				# мостовой и кочки кромка своя.
+				if id != IDs.T.GRASS and id != IDs.T.MOSS:
+					top.set_pixel(x, 0, bc[2] if id != IDs.T.SAND else pal("sand_hi"))
 			2:
 				top.set_pixel(x, 0, pal("d_hi"))
 				if h1 < 0.15:

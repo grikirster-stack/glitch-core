@@ -37,7 +37,7 @@ const BLURBS: Dictionary = {
 	MEADOW: "луга, сакуры и Мурград",
 	SNOW: "снег, лёд и ёлочки, котики в ушанках и варежках",
 	MUSHROOM: "грибы выше домиков и светлячки",
-	CITY: "густой город и пекарня",
+	CITY: "кварталы в четыре этажа, ратуша с часами и пекарня",
 	MOUNTAINS: "высокие горы и пещеры с рудой",
 	HELL: "лава, жар и огненные котики",
 }
@@ -153,13 +153,14 @@ static func tree_swap(b: String) -> String:
 ##   height — средняя высота поверхности (меньше — выше над морем), hills — холмистость,
 ##   caves — пещеры, lava — лава в глубине, trees — свечники, ores — богатство руд,
 ##   peaks — выше этой строки поверхность — голая скала (горы), lava_sea — моря и озёра
-##   лавы вместо воды (Адский край), houses — сколько ещё домиков вдоль улиц (Город).
+##   лавы вместо воды (Адский край), houses — сколько домов в кварталах города самое
+##   меньшее (Город котиков: World._place_city, docs/city.md).
 const GEN: Dictionary = {
 	MOUNTAINS: {"height": 40.0, "hills": 2.6, "caves": 1.25, "trees": 0.5, "peaks": 30,
 		"ores": {"coal": 1.4, "copper": 1.4, "iron": 1.7, "crystal": 1.3}},
 	HELL: {"height": 46.0, "hills": 1.3, "caves": 1.15, "lava": 2.6, "trees": 0.0, "lava_sea": true,
 		"ores": {"coal": 1.6, "crystal": 1.5, "iron": 1.2, "sulfur": 2.2}},   # сера — у лавы, а её тут море
-	CITY: {"height": 44.0, "hills": 0.25, "caves": 0.7, "trees": 0.3, "houses": 14,
+	CITY: {"height": 44.0, "hills": 0.25, "caves": 0.7, "trees": 0.3, "houses": 21,
 		"ores": {"copper": 1.2, "scrap": 1.6}},
 }
 

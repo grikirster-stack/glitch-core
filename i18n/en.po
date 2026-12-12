@@ -847,9 +847,45 @@ msgstr "Outfit or accessory"
 msgid "Окрас котика"
 msgstr "Kitty's coat"
 
+#: scripts/core/save.gd
+msgid "Город котиков вырос: кварталы стоят у самой площадки котолёта, а на ратуше идут часы."
+msgstr "Cat City has grown: its blocks now stand right by the catcopter pad, and the town hall clock is ticking."
+
 #: scripts/entities/bird.gd
 msgid "С птицы упали элитры!"
 msgstr "Elytra fell off the bird!"
+
+#: scripts/entities/city_cat.gd
+msgid "Видел часы на ратуше? Идут как надо!"
+msgstr "Seen the town hall clock? It keeps perfect time!"
+
+#: scripts/entities/city_cat.gd
+msgid "Добрый день! В пекарне пахнет пирогом."
+msgstr "Good day! The bakery smells of pie."
+
+#: scripts/entities/city_cat.gd
+msgid "За городом растут колоски — на муку."
+msgstr "Wheat grows outside the city — for flour."
+
+#: scripts/entities/city_cat.gd
+msgid "Мур-р, гость! У нас тут улицы, не луга."
+msgstr "Purr, a guest! We have streets here, not meadows."
+
+#: scripts/entities/city_cat.gd
+msgid "Мяу! Ты с котолёта?"
+msgstr "Meow! Did you come on the catcopter?"
+
+#: scripts/entities/city_cat.gd
+msgid "Мяу-мяу! Хорошего дня!"
+msgstr "Meow-meow! Have a nice day!"
+
+#: scripts/entities/city_cat.gd
+msgid "Осторожно на мостовой — скользко после дождя."
+msgstr "Mind the cobbles — they are slippery after rain."
+
+#: scripts/entities/city_cat.gd
+msgid "Привет! Загляни в Мурград, это старый город."
+msgstr "Hi! Drop by Murgrad, it is the old town."
 
 #: scripts/entities/giant_worm.gd
 msgid "червь"
@@ -998,8 +1034,8 @@ msgid "грибы выше домиков и светлячки"
 msgstr "mushrooms taller than houses, and fireflies"
 
 #: scripts/net/world_list.gd
-msgid "густой город и пекарня"
-msgstr "a busy city and a bakery"
+msgid "кварталы в четыре этажа, ратуша с часами и пекарня"
+msgstr "four-storey blocks, a town hall with a clock, and a bakery"
 
 #: scripts/net/world_list.gd
 msgid "лава, жар и огненные котики"

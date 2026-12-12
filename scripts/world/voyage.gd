@@ -1054,8 +1054,22 @@ func _landed() -> void:
 	var why: String = String(BiomeStyle.outfit(biome).get("why", ""))
 	if why != "":
 		Game.notify(why, Color(0.95, 0.9, 0.75))   # одёжка края: ушанка, шляпка, респиратор
+	_city_intro()
 	arrived.emit(biome)
 	changed.emit()
+
+
+## Город котиков встречает общим планом: ратуша с часами, площадка и пекарня видны целиком,
+## потом камера подъезжает к котику — как двор у Большого дерева в начале игры
+## (ViewZoom.intro). Отзыв детей: «планета котиков ничем не отличается от обычной игры на
+## старте» — город надо показать в первую же секунду после посадки (docs/city.md).
+func _city_intro() -> void:
+	var p = Game.player
+	if p == null or not is_instance_valid(p) or p.get("view_zoom") == null:
+		return
+	var look: Vector2 = World.city_view()
+	if look.is_finite():
+		p.view_zoom.intro(look - p.global_position)
 
 
 ## Свой герой сидит в кабине котолёта (он видит полёт; на облёте остальные — нет).
