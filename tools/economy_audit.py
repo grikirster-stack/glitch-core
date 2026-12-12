@@ -331,7 +331,7 @@ def main():
     noways = [n for n in noways if n not in petal_names]
     w("Предметы, которые никуда не идут (не ставятся, не едятся, не в рецептах и заданиях): " + (", ".join(noways) if noways else "нет") + ".\n")
     if petal_names:
-        w(f"Лепестки цветка света ({len(petal_names)} цветов) идут в гербарий журнала и в фонарик-цветок; краски ателье — следующий этап (ADR-018, Ц2в).\n")
+        w(f"Лепестки цветка света ({len(petal_names)} цветов) идут в гербарий журнала, в фонарик-цветок и в нитки света — краску ателье (ADR-018, § 4.9; счёт — § 7).\n")
     tiles_unused = [v["name"] for k, v in d["tiles"].items() if k in ("COPPER_BLOCK", "IRON_BLOCK", "CRYSTAL_BLOCK", "AIRLOCK", "AIRLOCK_OPEN")]
     w("Блоки только из старых сохранений (не генерируются, не ставятся): " + ", ".join(tiles_unused) + ".\n")
     # --- 7. Метрики баланса (лучшие практики: источники и стоки, кривая прогрессии,
@@ -960,6 +960,36 @@ def main():
         sun_shifts = secs[2] / daylight
         metric("Белый цветок под солнцем", "секунд луча на белый цветок / светлых секунд в смене", "3–10 смен", f"{sun_shifts:.1f}",
                3.0 <= sun_shifts <= 10.0, "солнце бесплатно: быстрее — горелки не нужны, дольше — ждать скучно")
+        # Нитки света (ADR-018 § 4.9): лепестки — краска ателье. Шесть лепестков цвета вшивают в
+        # нашивку нитку: клетки её цветов ночью не темнеют. Меряем, что нитка стоит возвращения к
+        # цветку (не меньше двух цветков) и что все восемь — цель на недели, а не на вечер и не на год.
+        if lb.get("thread_petals"):
+            per = lb["petals"]
+            rows = []     # [имя, лепестков, цветков, секунд света]
+            for mask, _petal in lb["petal_items"]:
+                flowers = math.ceil(lb["thread_petals"] / per)
+                rows.append([color_ru[mask], lb["thread_petals"], flowers, flowers * secs[len([c for c in (1, 2, 4) if mask & c]) - 1]])
+            if lb.get("rainbow_petal"):
+                flowers = math.ceil(lb["thread_rainbow"] / per)
+                rows.append(["радужный", lb["thread_rainbow"], flowers, flowers * secs[0]])
+            all_petals = sum(r[1] for r in rows)
+            all_flowers = sum(r[2] for r in rows)
+            all_secs = sum(r[3] for r in rows)
+            w(f"\nНитки света: {lb['thread_petals']} лепестков одного цвета (радужных — {lb['thread_rainbow']}) вшивают в нашивку ателье нитку — "
+              f"клетки её цветов ночью не темнеют. Лепестки тратятся насовсем; рыбок нитка не стоит и не даёт.\n")
+            w("| Лепестки | На нитку | Цветков | Света |")
+            w("|---|---|---|---|")
+            for r in rows:
+                w(f"| {r[0]} | {r[1]} | {r[2]} | {'от ' if r[0] == 'радужный' else ''}{r[3] / 60:.0f} мин |")
+            w(f"| **все {len(rows)} ниток** | **{all_petals}** | **{all_flowers}** | **{all_secs / 3600:.1f} ч света (смен: {all_secs / e['day_length']:.0f})** |")
+            w("")
+            w("| Метрика | Формула | Цель | Факт | |")
+            w("|---|---|---|---|---|")
+            per_thread = lb["thread_petals"] / per
+            metric("Нитка света — не один цветок", "лепестков на нитку / лепестков с цветка", "2–4", f"{per_thread:g}",
+                   2.0 <= per_thread <= 4.0, "один цветок — нитка даром, больше четырёх — до первой нитки не дойдут")
+            metric("Все нитки света — цель на недели", "часов света на все нитки", "2–6 ч", f"{all_secs / 3600:.1f}",
+                   2.0 <= all_secs / 3600 <= 6.0, "меньше — цель кончится за вечер, больше — радужную никто не увидит")
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:

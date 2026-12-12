@@ -177,10 +177,12 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# Цветок света (ADR-018 § 4, docs/light-flower.md): секунд луча по числу основных
 			# цветов в нём, лепестков с цветка, во сколько раз быстрее первый цветок мира,
 			# лепестки по маскам цвета луча, радужный лепесток и цвет луча от топлива горелки.
+			# Нитки света (§ 4.9): лепестков на нитку и на радужную.
 			"light_bud": {"seconds": Balance.LIGHT_BUD_SECONDS, "petals": Balance.LIGHT_BUD_PETALS,
 				"first_k": Balance.LIGHT_BUD_FIRST_K, "item": String(ik[IDs.I.LIGHT_BUD]),
 				"petal_items": _petals(ik), "rainbow_petal": String(ik[IDs.I.PETAL_RAINBOW]),
-				"fuel_color": _fuel_colors(ik)}}
+				"fuel_color": _fuel_colors(ik),
+				"thread_petals": Balance.LIGHT_THREAD_PETALS, "thread_rainbow": Balance.LIGHT_THREAD_RAINBOW}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "tickets": tickets, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)

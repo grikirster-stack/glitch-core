@@ -6,6 +6,8 @@ extends SceneTree
 ## --try=часть — примерить следующий вариант части (платный: под строками «Купить»).
 ## --screen=имя — открыть экран меню (settings, together, …).
 ## --update=1.2.3 — будто вышла такая версия: кнопка обновления видна; --touch — телефон.
+## --atelier=маска — экран ателье с вышитым сердечком и нитками света по маске (Atelier.light_bit):
+## 0 — ниток нет, 65 — красная и белая. Профиль у прогона свой (TestEnv), профиль игрока цел.
 
 var _out: String = "res://.work/menu.png"
 var _hero: bool = false
@@ -13,6 +15,7 @@ var _ui: float = 0.0
 var _try: int = -1
 var _screen: String = ""
 var _update: String = ""
+var _atelier: int = -1
 var _frames: int = 0
 var _menu: Node = null
 
@@ -31,6 +34,8 @@ func _initialize() -> void:
 			_screen = a.substr(9)
 		elif a.begins_with("--update="):
 			_update = a.substr(9)
+		elif a.begins_with("--atelier="):
+			_atelier = int(a.substr(10))
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 	root.position = Vector2i(-10000, -10000)
 	_menu = load("res://scenes/menu.tscn").instantiate()
@@ -50,6 +55,15 @@ func _process(_delta: float) -> bool:
 		_menu.call("show_load", "single")   # список сохранений читается при открытии
 	elif _frames == 12 and _screen != "" and _menu.has_method("show_screen"):
 		_menu.call("show_screen", _screen)
+	if _frames == 12 and _atelier >= 0:
+		# Сердечко — 32 клетки: подарок и три катушки. Нитки света — как вшитые в мире.
+		var cfg: ConfigFile = ConfigFile.new()
+		Profile.fetch(cfg, Profile.default_path())
+		cfg.set_value(Atelier.SECTION, "spools", 3)
+		Profile.store(cfg, Profile.default_path())
+		Atelier.write(Atelier.guide_cells(0))
+		Atelier.write_light(_atelier)
+		_menu.call("show_atelier")
 	if _frames == 15 and _try >= 0:
 		_menu.call("step_part", _try, 1)
 	if _frames == 10 and _hero:

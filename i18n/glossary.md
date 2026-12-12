@@ -54,6 +54,11 @@
 | рисунок (на котике) | design | |
 | нитки, катушка | thread, spool | |
 | вышить, распороть | stitch, unpick | |
+| нашивка | patch | рисунок на грудке как вещь: «нашивка котика» — «your patch» |
+| цветок света, росток света | light flower, light sprout | |
+| лепесток | petal | «красный лепесток» — «red petal»; голубой — sky blue, пурпурный — purple |
+| фонарик-цветок | flower lamp | |
+| нитка света | light thread | «вшить нитку» — «sew in the thread»; «светится» — «glows», «переливается» — «shimmers» |
 | прокат | rental stand | курорт |
 | лобби, хост | lobby, host | |
 | взрослый | grown-up | «Для взрослого: …» — «For a grown-up: …» |

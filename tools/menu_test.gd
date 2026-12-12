@@ -1420,6 +1420,10 @@ class Runner extends Node:
 				and ed.cell_rect(55).end.x <= ed.custom_minimum_size.x and ed.swatch_rect(15).end.y <= ed.custom_minimum_size.y
 				and page.get_combined_minimum_size().y <= 700.0 and wide.is_empty(),
 				"%.0f px, редактор %s" % [page.get_combined_minimum_size().y, str(ed.custom_minimum_size)])
+		_ok("нитки света: у нового котика их нет — строка говорит, где их взять; искорок на палитре нет",
+				menu.atelier_light_label.is_visible_in_tree() and int(ed.light) == 0 and not ed.glows(4)
+				and menu.atelier_light_label.text == "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок.",
+				menu.atelier_light_label.text)
 		_ok("первая катушка — в подарок: восемь свободных ниток; на вторую рыбок нет — кнопка серая с ценой, и сказано, откуда рыбки",
 				menu.atelier_threads_label.text == "Нитки: свободно 8 из 8" and menu.atelier_buy_button.disabled
 				and menu.atelier_buy_button.text == "Катушка — 10 рыбок (есть 0)" and menu.atelier_clear_button.disabled
@@ -1570,6 +1574,29 @@ class Runner extends Node:
 				and (ed.guide as PackedByteArray).is_empty() and atelier.read(path) == heart, str(seen))
 		menu.atelier_clear_button.pressed.emit()
 		menu.atelier_clear_button.pressed.emit()
+		# Нитки света (ADR-018 § 4.9): их вшивают в мире за лепестки, ателье показывает, какие цвета
+		# светятся. Экран читает их из профиля, когда открывается.
+		atelier.write_light(int(atelier.light_bit(1)) | int(atelier.light_bit(7)), path)
+		menu.show_atelier()
+		ed.press(ed.swatch_rect(4).get_center())
+		var red_label: String = ed._color_label.text
+		ed.press(ed.cell_rect(0).get_center())
+		ed.release()
+		var lit_run: bool = false
+		for run in menu.atelier_preview.chest:
+			lit_run = lit_run or (int(run[3]) == 4 and int(run[4]) == int(atelier.Glow.LIT))
+		ed.press(ed.swatch_rect(11).get_center())
+		var spark: Rect2 = ed.spark_rect(ed.swatch_rect(4))
+		_ok("нитки света из профиля: строка называет их; красный, оранжевый, белый и серый — с искоркой, синий и чёрный — без; у цвета подпись «светится»",
+				menu.atelier_light_label.text == "Нитки света: 2 из 8 — красная, белая."
+				and ed.glows(4) and ed.glows(5) and ed.glows(1) and ed.glows(3) and not ed.glows(11) and not ed.glows(2) and not ed.glows(0)
+				and red_label == "Цвет: красный · светится" and ed._color_label.text == "Цвет: синий"
+				and ed.swatch_rect(4).encloses(spark), "%s; «%s»" % [menu.atelier_light_label.text, red_label])
+		_ok("вышил красную клетку — на котике в превью она светится; страница ателье не выросла", lit_run
+				and page.get_combined_minimum_size().y <= 700.0 and is_equal_approx(page.get_combined_minimum_size().x, wide_before),
+				"%.0f px" % page.get_combined_minimum_size().y)
+		ed.press(ed.cell_rect(0).get_center(), MOUSE_BUTTON_RIGHT)
+		ed.release()
 		# «Готово»: рисунок в профиле, меню — на главном экране.
 		ed.press(ed.swatch_rect(6).get_center())
 		ed.press(ed.cell_rect(27).get_center())
@@ -1585,6 +1612,12 @@ class Runner extends Node:
 		var sent: String = String(net.local_profile.get("chest", "?"))
 		_ok("рисунок — в профиле для сети: та же запись, что в файле", sent == atelier.encode(atelier.read(path))
 				and sent.length() == int(atelier.CELLS) and int(net.local_profile.get("look", -1)) == int(menu.profile.look), sent)
+		var lobby_runs: Array = menu._lobby_stitch({"peer": net.my_id(), "chest": "4".repeat(int(atelier.CELLS)), "light": 1})
+		_ok("нитки света — тоже в профиле для сети; котик в лобби светится по ниткам из списка игроков",
+				int(net.local_profile.get("light", -1)) == int(atelier.read_light(path)) and int(atelier.read_light(path)) == 65
+				and not lobby_runs.is_empty() and int(lobby_runs[0][4]) == int(atelier.Glow.LIT)
+				and int(menu._lobby_stitch({"peer": net.my_id(), "chest": "4".repeat(int(atelier.CELLS))})[0][4]) == int(atelier.Glow.NONE),
+				"в профиле для сети %s" % str(net.local_profile.get("light", "нет")))
 		# «Рисунки других котиков» — на экране «Вместе по сети»: настройка устройства.
 		menu.show_screen("together")
 		var pb: Button = menu.patterns_button

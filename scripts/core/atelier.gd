@@ -13,6 +13,10 @@ extends RefCounted
 ## подарок: ателье начинается с рисунка, а не с цены. Рисунок и катушки живут в профиле, как
 ## окрас: из мира в мир.
 ##
+## Нитки света (docs/light-flower.md, ADR-018 § 4.9): за лепестки цветка света котик вшивает в
+## нашивку нитку света — клетки её цветов ночью и в шахте не темнеют. Какие нитки есть — маска
+## в профиле, рядом с рисунком; по сети она едет в той же записи игрока.
+##
 ## По сети (этап А2): рисунок уходит хосту в приветствии той же записью, что лежит в
 ## профиле, хост раздаёт его всем в списке игроков. Хозяин игры может рисунки выключить
 ## (флаг --patterns=off или настройка «Рисунки других котиков» на его устройстве): тогда их
@@ -46,6 +50,27 @@ const PALETTE: Array[Color] = [
 # i18n: таблица
 const PALETTE_NAMES: Array[String] = ["ластик", "белый", "чёрный", "серый", "красный", "оранжевый", "жёлтый",
 		"салатовый", "зелёный", "бирюзовый", "голубой", "синий", "фиолетовый", "розовый", "коричневый", "персиковый"]
+## Нитки света: номер нитки — маска цвета луча её лепестка (красная 1, зелёная 2, жёлтая 3,
+## синяя 4, пурпурная 5, голубая 6, белая 7), радужная — LIGHT_RAINBOW. Что есть у котика —
+## маска: бит (номер − 1), light_bit.
+const LIGHT_KINDS: int = 8
+const LIGHT_RAINBOW: int = 8
+## Какие цвета палитры зажигает нитка (индекс — номер нитки): свой цвет и его сосед по
+## палитре. Радужная зажигает весь рисунок — и чёрный с коричневым, у которых своей нитки нет.
+const LIGHT_COLORS: Array = [[], [4, 5], [7, 8], [6, 15], [11], [12, 13], [9, 10], [1, 3], []]
+# i18n: таблица
+const LIGHT_NAMES: Array[String] = ["", "красная", "зелёная", "жёлтая", "синяя", "пурпурная", "голубая", "белая",
+		"радужная"]
+## Полоска рисунка: обычная, светится своим цветом, переливается (радужная нитка).
+enum Glow { NONE, LIT, RAINBOW }
+## Свечение дышит: на столько светлее в пике и так быстро (рад/с). Днём нитку видно по этому
+## мерцанию, ночью — ещё и потому, что клетка не темнеет.
+const GLOW_PULSE: float = 0.16
+const GLOW_RATE: float = 2.6
+## Радужная нитка: доля радуги в цвете клетки, шаг оттенка на клетку и скорость перелива.
+const RAINBOW_MIX: float = 0.42
+const RAINBOW_STEP: float = 0.07
+const RAINBOW_RATE: float = 0.22
 ## Схемы для вышивки: готовые рисунки-подсказки. Схема сама ничего не вышивает — на
 ## холсте редактора она лежит канвой: в клетке бледная точка того цвета, каким её вышить.
 ## Ряды сверху вниз, знак на клетку: точка — пусто, иначе цифра палитры (как в записи).
@@ -183,13 +208,17 @@ static func used(cells: PackedByteArray) -> int:
 	return n
 
 
-## Полоски рисунка для рисования: [x, y, длина, номер цвета] — соседние клетки одного цвета
-## в ряду сливаются в одну полоску. Котик рисуется каждый кадр: шестьдесят четыре квадратика
-## на героя — это лишнее, полосок обычно втрое меньше.
-static func runs(cells: PackedByteArray) -> Array:
+## Полоски рисунка для рисования: [x, y, длина, номер цвета, свечение Glow] — соседние клетки
+## одного цвета в ряду сливаются в одну полоску. Котик рисуется каждый кадр: шестьдесят четыре
+## квадратика на героя — это лишнее, полосок обычно втрое меньше. light — нитки света котика
+## (маска light_bit): полоска цвета, который зажигает его нитка, светится, а с радужной ниткой
+## переливается весь рисунок.
+static func runs(cells: PackedByteArray, light: int = 0) -> Array:
 	var out: Array = []
 	if cells.size() != CELLS:
 		return out
+	var lit: int = lit_colors(light)
+	var rainbow: bool = light_has(light, LIGHT_RAINBOW)
 	for y in H:
 		var x: int = 0
 		while x < W:
@@ -200,7 +229,8 @@ static func runs(cells: PackedByteArray) -> Array:
 			var x0: int = x
 			while x < W and int(cells[y * W + x]) == c:
 				x += 1
-			out.append([x0, y, x - x0, c])
+			var glow: int = Glow.RAINBOW if rainbow else (Glow.LIT if ((lit >> c) & 1) != 0 else Glow.NONE)
+			out.append([x0, y, x - x0, c, glow])
 	return out
 
 
@@ -218,16 +248,109 @@ static func run_rect(torso: Rect2, f: int, run: Array) -> Rect2:
 
 
 ## Нарисовать рисунок на теле котика (Avatar._draw_cat, сразу после тела и узора окраса).
-## k — насколько котик покраснел от удара (0…1): рисунок краснеет вместе с ним.
-static func draw(canvas: CanvasItem, torso: Rect2, f: int, runs_list: Array, flash: float = 0.0) -> void:
+## flash — насколько котик покраснел от удара (0…1): рисунок краснеет вместе с ним.
+## amb — чем мир сейчас затемнён (цвет CanvasModulate; в меню затемнения нет — белый): полоски,
+## что светятся, рисуются во столько же раз ярче — ночь умножает обратно, и нитка света выходит
+## в своём цвете при любом времени суток (тот же приём, что у слоя Emission). t — время, с:
+## свечение дышит, радужная нитка переливается.
+static func draw(canvas: CanvasItem, torso: Rect2, f: int, runs_list: Array, flash: float = 0.0,
+		amb: Color = Color.WHITE, t: float = 0.0) -> void:
 	for run in runs_list:
 		var r: Rect2 = run_rect(torso, f, run)
 		if not r.has_area():
 			continue
+		var glow: int = int(run[4]) if run.size() > 4 else Glow.NONE
 		var col: Color = PALETTE[int(run[3]) & 15]
-		if flash > 0.0:
-			col = col.lerp(Color(1.0, 0.74, 0.64), flash * 0.6)
-		canvas.draw_rect(r, col)
+		if glow == Glow.RAINBOW:
+			# По клетке: у каждой свой оттенок радуги — полоска одного цвета иначе не переливалась бы.
+			for i in int(run[2]):
+				var cell: Rect2 = Rect2(r.position.x + float(i), r.position.y, 1.0, 1.0)
+				var cx: int = int(run[0]) + (i if f >= 0 else int(run[2]) - 1 - i)
+				canvas.draw_rect(cell, unlit(_flashed(rainbow_color(col, cx, int(run[1]), t), flash), amb))
+			continue
+		if glow == Glow.LIT:
+			col = col.lightened(GLOW_PULSE * (0.5 + 0.5 * sin(t * GLOW_RATE + float(run[0]) * 0.9 + float(run[1]) * 0.6)))
+		col = _flashed(col, flash)
+		canvas.draw_rect(r, unlit(col, amb) if glow == Glow.LIT else col)
+
+
+static func _flashed(col: Color, flash: float) -> Color:
+	return col.lerp(Color(1.0, 0.74, 0.64), flash * 0.6) if flash > 0.0 else col
+
+
+## Цвет, который после затемнения мира amb выйдет самим собой. Белый amb — цвет как есть.
+static func unlit(col: Color, amb: Color) -> Color:
+	return Color(col.r / maxf(amb.r, 0.01), col.g / maxf(amb.g, 0.01), col.b / maxf(amb.b, 0.01), col.a)
+
+
+## Цвет клетки (x, y) под радужной ниткой в момент t: свой цвет, в который подмешана радуга —
+## оттенок бежит по рисунку наискосок. Рисунок остаётся читаемым: своего цвета больше половины.
+static func rainbow_color(col: Color, x: int, y: int, t: float) -> Color:
+	var hue: float = fposmod(float(x + y) * RAINBOW_STEP - t * RAINBOW_RATE, 1.0)
+	return col.lerp(Color.from_hsv(hue, 0.65, 1.0), RAINBOW_MIX)
+
+
+# ------------------------------------------------------------------ НИТКИ СВЕТА
+
+## Бит нитки kind в маске ниток (0 — такой нитки нет).
+static func light_bit(kind: int) -> int:
+	return 1 << (kind - 1) if kind >= 1 and kind <= LIGHT_KINDS else 0
+
+
+static func light_has(mask: int, kind: int) -> bool:
+	return light_bit(kind) != 0 and (mask & light_bit(kind)) != 0
+
+
+## Сколько ниток света в маске.
+static func light_count(mask: int) -> int:
+	var n: int = 0
+	for kind in range(1, LIGHT_KINDS + 1):
+		if light_has(mask, kind):
+			n += 1
+	return n
+
+
+## Чужая маска ниток (из сети, из флага) — в свою: лишние биты долой.
+static func light_clean(mask: int) -> int:
+	return mask & ((1 << LIGHT_KINDS) - 1)
+
+
+## Имя нитки на языке игрока: «красная».
+static func light_name(kind: int) -> String:
+	return Tr.s(LIGHT_NAMES[kind]) if kind >= 1 and kind <= LIGHT_KINDS else ""
+
+
+## Какие цвета палитры светятся у котика с нитками mask: бит — номер цвета. С радужной
+## ниткой — все.
+static func lit_colors(mask: int) -> int:
+	if light_has(mask, LIGHT_RAINBOW):
+		return (1 << PALETTE.size()) - 2
+	var out: int = 0
+	for kind in range(1, LIGHT_KINDS):
+		if light_has(mask, kind):
+			for c in LIGHT_COLORS[kind]:
+				out |= 1 << int(c)
+	return out
+
+
+## Нитка, что зажигает цвет палитры color (0 — своей нитки у цвета нет: только радужная).
+static func light_of_color(color: int) -> int:
+	for kind in range(1, LIGHT_KINDS):
+		if (LIGHT_COLORS[kind] as Array).has(color):
+			return kind
+	return 0
+
+
+## Какие цвета зажигает нитка kind, словами: «красный и оранжевый». Радужная — весь рисунок.
+static func light_colors_text(kind: int) -> String:
+	if kind == LIGHT_RAINBOW:
+		return Tr.s("весь рисунок")
+	var names: PackedStringArray = PackedStringArray()
+	for c in (LIGHT_COLORS[kind] as Array if kind >= 1 and kind < LIGHT_KINDS else []):
+		names.append(Tr.s(PALETTE_NAMES[int(c)]))
+	if names.size() == 2:
+		return Tr.f("{a} и {b}", {"a": names[0], "b": names[1]})
+	return names[0] if names.size() == 1 else ""
 
 
 # ------------------------------------------------------------------ ПРОФИЛЬ
@@ -250,6 +373,33 @@ static func write(cells: PackedByteArray, path: String = "") -> void:
 	Profile.fetch(cfg, _path(path))
 	cfg.set_value(SECTION, "chest", encode(cells))
 	Profile.store(cfg, _path(path))
+
+
+## Нитки света котика из профиля: маска light_bit (0 — ни одной).
+static func read_light(path: String = "") -> int:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return 0
+	var v: Variant = cfg.get_value(SECTION, "light", 0)
+	return light_clean(int(v)) if v is int else 0
+
+
+static func write_light(mask: int, path: String = "") -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	cfg.set_value(SECTION, "light", light_clean(mask))
+	Profile.store(cfg, _path(path))
+
+
+## Вшить нитку света kind: она остаётся в профиле насовсем — во всех мирах. true — нитка
+## новая; false — уже была (или такой нитки нет).
+static func grant_light(kind: int, path: String = "") -> bool:
+	var bit: int = light_bit(kind)
+	var had: int = read_light(path)
+	if bit == 0 or (had & bit) != 0:
+		return false
+	write_light(had | bit, path)
+	return true
 
 
 ## «Рисунки других котиков» — настройка устройства, раздел [access] patterns. Для

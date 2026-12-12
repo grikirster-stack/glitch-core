@@ -308,6 +308,11 @@ func interact(p) -> void:
 	var news: String = Herbarium.news(p.inv, bloom, had)
 	if news != "":
 		p.tell(news, DB.item_color(id))
+	# Нитка света (LightThreads): сколько лепестков уже есть из нужных — или что их хватает.
+	var thread: String = LightThreads.harvest_note(bloom, int(p.get("threads")) if p.get("threads") != null else 0,
+			p.inv.count_of(id))
+	if thread != "":
+		p.tell(thread, DB.item_color(id))
 	if not full_before and Herbarium.full(p.inv):
 		var spare: int = p.inv.add(IDs.I.FIREWORK, Herbarium.GIFT_FIREWORKS)
 		if spare > 0:

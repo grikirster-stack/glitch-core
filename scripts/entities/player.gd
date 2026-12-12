@@ -2301,7 +2301,11 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 			_do_place(cell, fresh)
 		elif fresh and not in_reach:
 			_place_cd = 0.16
-			_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
+			# Лепесткам клетка не нужна: нитку света вшивают, куда бы ни смотрел курсор.
+			if LightThreads.kind_of(inv.selected_stack().id) != 0:
+				_thread_press()
+			else:
+				_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
 	else:
 		_place_cd = 0.0   # новое нажатие ставит сразу: короткий клик или тап не теряется
 
@@ -3153,6 +3157,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	if food > 0.0:
 		if fresh:
 			_eat(stack.id, food)
+		return
+	# Лепестки цветка света: ПКМ — вшить в нашивку нитку света (LightThreads).
+	if LightThreads.kind_of(stack.id) != 0:
+		if fresh:
+			_thread_press()
 		return
 	var place: String = DB.item_place(stack.id)
 	if place == "":
@@ -5248,7 +5257,8 @@ func _draw() -> void:
 			_draw_elytra(lay)
 	Avatar.draw(self, lay, look, {"flash": _hit_flash / HIT_FLASH, "breath": _breath,
 			"outfit": BiomeStyle.outfit(World.biome), "shadow": own_shadow,   # в Снегу — ушанка и варежки (BiomeStyle)
-			"stitch": _chest_runs})   # свой рисунок из ателье
+			"stitch": _chest_runs,   # свой рисунок из ателье
+			"amb": SkyBackdrop.ambient(Game.daylight()) if chest_light != 0 else Color.WHITE})   # нитки света не темнеют
 	if ride != 0:
 		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
 		_draw_ski_gear(ride, slope_angle() - ride_lean(ride), ride == IDs.I.SKIS and tricking())
@@ -5766,12 +5776,76 @@ func _seed_note(kind: String) -> String:
 	return Tr.s("Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК.")
 
 
-## Надеть рисунок из ателье (клетки холста грудки; пустой массив — снять).
-func set_chest(cells: PackedByteArray) -> void:
+## Надеть рисунок из ателье (клетки холста грудки; пустой массив — снять). light — нитки
+## света, с которыми он рисуется (маска Atelier.light_bit): клетки их цветов не темнеют.
+func set_chest(cells: PackedByteArray, light: int = 0) -> void:
 	chest = cells if cells.size() == Atelier.CELLS and Atelier.used(cells) > 0 else PackedByteArray()
-	_chest_runs = Atelier.runs(chest) if not chest.is_empty() else []
+	chest_light = Atelier.light_clean(light) if not chest.is_empty() else 0
+	_chest_runs = Atelier.runs(chest, chest_light) if not chest.is_empty() else []
 	dna = Dna.from_patch(chest) if not chest.is_empty() else Dna.NONE
 	queue_redraw()
+
+
+# ------------------------------------------------- НИТКИ СВЕТА (LightThreads, ADR-018 § 4.9)
+## Нитки света, что есть у котика (маска Atelier.light_bit). Свой герой — из профиля
+## (main.gd); прокси хоста — из приветствия владельца (NetPlayers._dress). По ней решают, вшита
+## ли уже нитка. Рисуется свечение по chest_light: в игре, где рисунки выключены или скрыты,
+## нитки у котика есть, а нашивки на нём нет.
+var threads: int = 0
+## Нитки, с которыми нарисован рисунок (set_chest).
+var chest_light: int = 0
+## Какую нитку спросили вшить и до какого времени игры (Game.game_time) ждём повтора.
+var _thread_ask: int = 0
+var _thread_ask_until: float = 0.0
+## Сколько ниток вшил этот герой за игру — для сценариев.
+var threads_sewn: int = 0
+
+
+## Правая кнопка с лепестками в лапе: первое нажатие спрашивает, второе — вшивает нитку света
+## их цвета. Лепестки считаются по всему рюкзаку: шесть штук не обязаны лежать одной стопкой.
+## Зовётся у того, кто считает рюкзак, — свой герой и прокси хоста.
+func _thread_press() -> void:
+	var item: int = inv.selected_stack().id
+	var kind: int = LightThreads.kind_of(item)
+	if kind == 0:
+		return
+	var why: String = LightThreads.denial(kind, threads, inv.count_of(item), Game.creative)
+	if why != "":
+		_thread_ask = 0
+		_notify(why, Color(1.0, 0.75, 0.55), item)
+		return
+	if _thread_ask != kind or Game.game_time > _thread_ask_until:
+		_thread_ask = kind
+		_thread_ask_until = Game.game_time + Balance.LIGHT_THREAD_CONFIRM
+		_notify(LightThreads.ask_text(kind), Color(1.0, 0.9, 0.6), item)
+		return
+	_thread_ask = 0
+	if not inv.remove_id(item, LightThreads.price(kind)):
+		return
+	threads |= Atelier.light_bit(kind)
+	threads_sewn += 1
+	_sfx_here("fanfare", -8.0, 1.15)
+	if net_role == NetRole.PROXY:
+		# Нашивка — в профиле владельца: туда нитку пишет он сам, по личному событию. Слова о
+		# новой нитке говорит тоже он: свою нашивку знает только его устройство.
+		Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_thread(global_position, kind), peer_id)
+	else:
+		thread_granted(kind)
+	# Список игроков: остальные видят свечение сразу, без перезахода.
+	if Net.is_host():
+		Net.grant_light(peer_id, kind)
+
+
+## Нитка света kind вшита этому герою — своему герою этого устройства: запись в профиль, новая
+## одёжка и слова. У клиента зовёт UI.net_event (событие хоста), у остальных — _thread_press.
+func thread_granted(kind: int) -> void:
+	Atelier.grant_light(kind)
+	threads = Atelier.read_light() | Atelier.light_bit(kind)
+	Net.local_profile["light"] = threads
+	# В сетевой игре, где рисунки выключены, нашивки на герое нет — и светиться нечему.
+	if not chest.is_empty():
+		set_chest(chest, threads)
+	Game.notify(LightThreads.granted_text(kind, threads, Atelier.read()), Color(0.75, 1.0, 0.8), LightThreads.petal(kind))
 
 
 ## Огонёк ответа на перекличку (G), с (MP-J).

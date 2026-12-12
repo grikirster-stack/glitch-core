@@ -240,6 +240,7 @@ func step_part(i: int, d: int) -> void:
 func _publish_profile() -> void:
 	Net.local_profile = profile.to_net()
 	Net.local_profile["chest"] = Atelier.encode(Atelier.read(profile_path))
+	Net.local_profile["light"] = Atelier.read_light(profile_path)   # нитки света на рисунке
 
 
 ## «Случайно» — котик из того, что уже есть (купленное и бесплатное).
@@ -711,6 +712,10 @@ var atelier_editor: AtelierEditor
 var atelier_preview: AvatarPreview
 var atelier_threads_label: Label
 var atelier_fish_label: Label
+## Нитки света (LightThreads): сколько их у котика и откуда они берутся. Сами нитки —
+## в профиле ([atelier] light); экран читает их, когда открывается.
+var atelier_light_label: Label
+var atelier_light: int = 0
 var atelier_buy_button: Button
 var atelier_clear_button: Button
 var atelier_note_label: Label
@@ -759,6 +764,12 @@ func _build_atelier_screen() -> void:
 	side.add_child(atelier_threads_label)
 	atelier_fish_label = make_label("", 16, Color(1.0, 0.85, 0.55))
 	side.add_child(atelier_fish_label)
+	# Нитки света — не за рыбки: их дают лепестки цветка света в мире. Строка стоит и у того,
+	# кто цветка ещё не видел: это цель, а не секрет. Высота — под две строки: страница не «дышит».
+	atelier_light_label = make_label("", 15, Color(0.72, 0.95, 0.82))
+	atelier_light_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	atelier_light_label.custom_minimum_size = Vector2(ATELIER_SIDE_W, 40)
+	side.add_child(atelier_light_label)
 	atelier_buy_button = _button("")
 	atelier_buy_button.pressed.connect(atelier_buy)
 	side.add_child(atelier_buy_button)
@@ -786,6 +797,8 @@ func show_atelier() -> void:
 	atelier_guide = -1
 	atelier_editor.guide = PackedByteArray()
 	atelier_editor.load_profile(profile_path)
+	atelier_light = atelier_editor.light
+	atelier_light_label.text = LightThreads.menu_line(atelier_light)
 	refresh_atelier()
 	show_screen("atelier")
 
@@ -824,10 +837,13 @@ func refresh_atelier() -> void:
 
 
 ## Котики в превью меню носят рисунок: тот, что в профиле, или тот, что сейчас в редакторе.
+## Нитки света на нём светятся и в меню. Без клеток (экран открыт, «Готово») читает профиль —
+## и рисунок, и нитки; на каждую вышитую клетку за нитками на диск не ходит.
 func _refresh_stitch(cells: PackedByteArray = PackedByteArray()) -> void:
 	if cells.is_empty():
 		cells = Atelier.read(profile_path)
-	var runs: Array = Atelier.runs(cells)
+		atelier_light = Atelier.read_light(profile_path)
+	var runs: Array = Atelier.runs(cells, atelier_light)
 	for p in [preview, hero_preview, atelier_preview]:
 		if p != null:
 			(p as AvatarPreview).chest = runs
@@ -2597,7 +2613,7 @@ func _lobby_stitch(e: Dictionary) -> Array:
 		return []
 	if int(e.get("peer", 0)) != Net.my_id() and not show_patterns:
 		return []
-	return Atelier.runs(Atelier.decode(String(e.get("chest", ""))))
+	return Atelier.runs(Atelier.decode(String(e.get("chest", ""))), int(e.get("light", 0)))
 
 
 func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
