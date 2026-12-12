@@ -701,6 +701,21 @@ func open_world_page() -> void:
 	journal.show_page(JournalPanel.PAGE_WORLD)
 
 
+## Журнал на странице «Хозяйство» — по зову фармилки (колокольчик на мониторе, кнопка журнала
+## со счётчиком на телефоне; ADR-016, § 5.2, этап В9а): список, кто зовёт и где он.
+func open_farm_page() -> void:
+	if Game.first_flight():
+		return
+	panel.close()
+	schemes.close()
+	storage.close()
+	neuron.close()
+	clockwork.close()
+	if not journal.visible:
+		journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+
+
 ## N: тетрадь схем (docs/logic.md). Окно одно за раз. page ≥ 0 — открыть на этой схеме.
 func toggle_schemes(page: int = -1) -> void:
 	if schemes.visible and page < 0:

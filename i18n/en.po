@@ -182,6 +182,7 @@ msgstr "to the edge of the city"
 
 #: scripts/autoload/world.gd
 #: scripts/machines/fish_pail.gd
+#: scripts/world/farm_board.gd
 msgid "шаг"
 msgid_plural "шагов"
 msgstr[0] "step"
@@ -943,6 +944,14 @@ msgstr "The lens is set into the lighthouse."
 msgid "Сирене нужен луч."
 msgstr "The siren needs a beam."
 
+#: scripts/machines/workplace.gd
+msgid "берёт рыбку за смену"
+msgstr "taking a fish for the shift"
+
+#: scripts/machines/workplace.gd
+msgid "ждёт рыбку: %s"
+msgstr "waiting for a fish: %s"
+
 #: scripts/machines/worm_burrow.gd
 msgid "рейс"
 msgid_plural "рейсов"
@@ -1144,12 +1153,20 @@ msgid "Время суток [T]: идёт само → утро → день �
 msgstr "Time of day [T]: runs by itself → morning → day → night"
 
 #: scripts/ui/hud.gd
+msgid "Зовёт: %s"
+msgstr "Calling: %s"
+
+#: scripts/ui/hud.gd
 msgid "Подсказки по строительству мастерской"
 msgstr "Tips for building in the workshop"
 
 #: scripts/ui/hud.gd
 msgid "Скрыть подсказки"
 msgstr "Hide tips"
+
+#: scripts/ui/hud.gd
+msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"
+msgstr "The farm is calling: %d. Click or [J] — journal, “Farm” page"
 
 #: scripts/ui/main_menu.gd
 msgid ""
@@ -2268,8 +2285,44 @@ msgid "смена %d"
 msgstr "day %d"
 
 #: scripts/world/farm_board.gd
+msgid " — берёт из сундука"
+msgstr " — takes it from the chest"
+
+#: scripts/world/farm_board.gd
+msgid "ЗАВОДНЫЕ КОТИКИ"
+msgstr "CLOCKWORK KITTIES"
+
+#: scripts/world/farm_board.gd
+msgid "Заводной котик"
+msgstr "Clockwork kitty"
+
+#: scripts/world/farm_board.gd
 msgid "Рекорд смены: +%s"
 msgstr "Best shift: +%s"
+
+#: scripts/world/farm_board.gd
+msgid "встал на команде %d — %s: поправь ленту"
+msgstr "stopped at command %d — %s: fix the tape"
+
+#: scripts/world/farm_board.gd
+msgid "ждёт груз: %s"
+msgstr "waiting for cargo: %s"
+
+#: scripts/world/farm_board.gd
+msgid "ждёт пуска: %s"
+msgstr "waiting for start: %s"
+
+#: scripts/world/farm_board.gd
+msgid "идут: %d"
+msgstr "running: %d"
+
+#: scripts/world/farm_board.gd
+msgid "лента пройдена: ждёт пуска"
+msgstr "tape finished: waiting for start"
+
+#: scripts/world/farm_board.gd
+msgid "рядом"
+msgstr "nearby"
 
 #: scripts/world/ghost_plan.gd
 msgid "блок"

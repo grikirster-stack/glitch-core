@@ -81,7 +81,7 @@
  "scripts/machines/work_lumber.gd": 10,
  "scripts/machines/work_rod.gd": 38,
  "scripts/machines/work_seller.gd": 7,
- "scripts/machines/workplace.gd": 45,
+ "scripts/machines/workplace.gd": 44,
  "scripts/machines/worm_burrow.gd": 54,
  "scripts/machines/worm_feeder.gd": 5,
  "scripts/main.gd": 23,

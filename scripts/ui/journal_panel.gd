@@ -513,14 +513,19 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		if not mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				_release(mb.position)
 			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_scroll_at(mb.position, -1)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_scroll_at(mb.position, 1)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_press_at = Vector2.INF
 			if mb.device == InputEvent.DEVICE_ID_EMULATION and UI.open_guard(_opened_frame):
 				return
+			_press_at = mb.position
+			_press_dragged = false
 			_click(mb.position)
 	elif event is InputEventMouseMotion:
 		queue_redraw()
@@ -531,7 +536,48 @@ func _gui_input(event: InputEvent) -> void:
 		while absf(_drag_acc) >= 24.0:
 			var step: int = -1 if _drag_acc > 0.0 else 1
 			_drag_acc -= 24.0 * float(-step)
+			_press_dragged = true
 			_scroll_at(drag.position, step)
+
+
+## Где нажали (INF — нажатие не наше: журнал открылся этим же тапом) и листали ли с тех пор.
+var _press_at: Vector2 = Vector2.INF
+var _press_dragged: bool = false
+## Отпустили не дальше стольких px от места нажатия — это тап, а не жест.
+const TAP_SLOP: float = 12.0
+
+
+## Отпустили там же, где нажали, и не листали — тап. На странице «Хозяйство» тап по строке «?»
+## показывает дорогу; нажатием его не сделать: палец, который листает доску, тоже начинает с
+## нажатия на строку.
+func _release(pos: Vector2) -> void:
+	var tapped: bool = _press_at != Vector2.INF and not _press_dragged and pos.distance_to(_press_at) <= TAP_SLOP
+	_press_at = Vector2.INF
+	if tapped and visible and page == PAGE_FARM:
+		_farm_tap(pos)
+
+
+## Тап по строке «?»: журнал закрывается, а карточка «Сейчас» ведёт к этой постройке — что с
+## ней и стрелка у края экрана с числом шагов (HUD.lead_to_call). Остальные строки, подсказки
+## и зов без места (копилки ещё нет) дороги не показывают.
+func _farm_tap(pos: Vector2) -> void:
+	var row: Dictionary = farm_row_at(pos)
+	if row.is_empty() or int(row["mark"]) != FarmBoard.Mark.ASK or (row["cell"] as Vector2i).x < 0:
+		return
+	var hud = UI.hud
+	if hud != null and is_instance_valid(hud) and hud.lead_to_call(FarmBoard.call_key(row)):
+		close()
+
+
+## Строка постройки под точкой pos ({} — там заголовок раздела, подсказка или пусто).
+func farm_row_at(pos: Vector2) -> Dictionary:
+	if page != PAGE_FARM:
+		return {}
+	for p in farm_placed():
+		if (p["rect"] as Rect2).has_point(pos):
+			var line: Dictionary = _farm_lines[int(p["i"])]
+			return line["row"] if String(line["kind"]) == "row" else {}
+	return {}
 
 
 ## Прокрутка: над чертежами — их список, в остальном окне — записки. В «Находках» — сетка,
@@ -611,8 +657,8 @@ func _draw() -> void:
 					else "ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть"
 		PAGE_FARM:
 			_draw_farm(font)
-			foot = "Значок «?» — там нужна твоя лапа   палец — листать   × — закрыть" if UI.touch_on \
-					else "Значок «?» — там нужна твоя лапа   колесо — листать   J/ESC — закрыть"
+			foot = "Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть" if UI.touch_on \
+					else "ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть"
 		PAGE_WORLD:
 			_draw_world(font)
 			foot = "Новые записи — сверху   палец — листать   × — закрыть" if UI.touch_on \
@@ -780,13 +826,14 @@ func _layout_farm(top: float, bottom: float) -> void:
 				continue
 			var name_w: float = font.get_string_size(String(r["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var num_w: float = font.get_string_size(String(r["num"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			var text_w: float = font.get_string_size(String(r["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			# У строки «?» в тексте ещё и место зовущего (FarmBoard.row_text): «← 14 шагов».
+			var text_w: float = font.get_string_size(FarmBoard.row_text(r), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var room: float = col_w - FARM_TEXT_X - (num_w + 12.0 if num_w > 0.0 else 0.0) - 4.0
 			if name_w + 12.0 + text_w <= room:
 				_farm_lines.append({"kind": "row", "h": row_h, "row": r, "lines": 0})
 			else:
 				# Не влезло в линию: состояние — второй строкой под именем, во всю ширину.
-				var n2: int = clampi(_wrap_lines(String(r["text"]), col_w - FARM_TEXT_X - 4.0), 1, 3)
+				var n2: int = clampi(_wrap_lines(FarmBoard.row_text(r), col_w - FARM_TEXT_X - 4.0), 1, 3)
 				_farm_lines.append({"kind": "row", "h": row_h + float(n2) * lh, "row": r, "lines": n2})
 	farm_scroll = clampi(farm_scroll, 0, farm_max_scroll())
 
@@ -955,7 +1002,9 @@ func _draw_farm_row(font: Font, r: Rect2, line: Dictionary) -> void:
 	var first_h: float = FARM_ROW
 	var mid: float = r.position.y + floorf(first_h * 0.5)
 	if mark == FarmBoard.Mark.ASK:
-		draw_rect(Rect2(r.position.x, r.position.y + 1.0, r.size.x, r.size.y - 2.0), Color(1.0, 0.7, 0.3, 0.07))
+		# Строка «?» — ещё и кнопка «покажи дорогу» (_farm_tap): под курсором она ярче.
+		var hot: bool = not UI.touch_on and (row["cell"] as Vector2i).x >= 0 and r.has_point(get_local_mouse_position())
+		draw_rect(Rect2(r.position.x, r.position.y + 1.0, r.size.x, r.size.y - 2.0), Color(1.0, 0.7, 0.3, 0.14 if hot else 0.07))
 	_draw_farm_mark(font, Vector2(r.position.x + 9.0, mid), mark)
 	var tex: ImageTexture = DB.item_texture(int(row["icon"])) if int(row["icon"]) >= 0 else null
 	if tex != null:
@@ -980,9 +1029,9 @@ func _draw_farm_row(font: Font, r: Rect2, line: Dictionary) -> void:
 		FarmBoard.Mark.INFO:
 			col = Color(0.8, 0.84, 0.9)
 	if int(line["lines"]) <= 0:
-		draw_string(font, Vector2(x + name_w + 12.0, base), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		draw_string(font, Vector2(x + name_w + 12.0, base), FarmBoard.row_text(row), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	else:
-		draw_multiline_string(font, Vector2(x, r.position.y + first_h + _line_h() - 8.0), String(row["text"]),
+		draw_multiline_string(font, Vector2(x, r.position.y + first_h + _line_h() - 8.0), FarmBoard.row_text(row),
 				HORIZONTAL_ALIGNMENT_LEFT, r.size.x - FARM_TEXT_X - 4.0, fs, int(line["lines"]), col)
 
 

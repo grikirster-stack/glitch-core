@@ -8,6 +8,10 @@ extends RefCounted
 ## net_state) и книгу рыбок (Farm.ledger_of; клиенту её шлёт хост, Msg.FARM). Значок слева
 ## отвечает на главный вопрос управляющего — «где затор»: «?» стоит там, где нужна лапа
 ## хозяина. У клиента постройки вдали от героя показаны такими, какими он их видел.
+##
+## Строки «?» — это и есть зов фармилки (ADR-016, § 5.2, этап В9а): по ним считают колокольчик
+## на экране (HUD) и счётчик на кнопке журнала (TouchControls), а в самой строке сказано, в
+## какой стороне зовущий и как далеко (calls, where_text).
 
 ## Значок строки: работает · ждёт своего часа (делать ничего не надо) · спит · нужна лапа
 ## хозяина · просто сведения.
@@ -24,14 +28,20 @@ const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_
 		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST, "Seller": IDs.I.STALL, "Lumber": IDs.I.WORK_LUMBER}
 
 
-## Постройки хозяйства героя: {"places", "pails", "stalls", "mails", "burrows", "orders"} —
-## слева направо по миру.
+## Постройки хозяйства героя: {"places", "pails", "stalls", "mails", "burrows", "orders",
+## "consoles"} — слева направо по миру. Пульты заводных котиков (consoles) хозяина не помнят:
+## в своей игре все они — героя, в сетевой на доску не идут («зовут только свои постройки»).
 static func own(hero) -> Dictionary:
-	var out: Dictionary = {"places": [], "pails": [], "stalls": [], "mails": [], "burrows": [], "orders": []}
+	var out: Dictionary = {"places": [], "pails": [], "stalls": [], "mails": [], "burrows": [], "orders": [],
+			"consoles": []}
 	if hero == null or not is_instance_valid(hero):
 		return out
 	for m in World.machines.values():
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
+			continue
+		if m is ClockworkConsole:
+			if not Net.is_online() and (m as ClockworkConsole).tape_len() > 0:
+				(out["consoles"] as Array).append(m)
 			continue
 		var owner = m.get("owner_uid")
 		if owner == null or int(owner) < 0:
@@ -76,7 +86,8 @@ static func _hint(text: String) -> Dictionary:
 
 
 ## Вся доска героя: {"empty": хозяйства нет, "asks": сколько строк с «?», "stars": звёзд
-## (0 — прилавка нет), "summary": [[текст, тон], …], "sections": [{"title", "note", "rows"}]}.
+## (0 — прилавка нет), "summary": [[текст, тон], …], "sections": [{"title", "note", "rows"}],
+## "calls": кто зовёт — строки «?» списком (calls)}.
 ## Тон строки итога: "gold", "plain", "dim", "ok", "ask".
 static func build(hero) -> Dictionary:
 	var mine: Dictionary = own(hero)
@@ -86,8 +97,9 @@ static func build(hero) -> Dictionary:
 	var pad: MailPad = _active(mine["mails"], MailPad.Why.SPARE, MailPad.Why.NOBODY)
 	var burrows: Array = mine["burrows"]
 	var orders: Array = mine["orders"]
+	var consoles: Array = mine["consoles"]
 	var empty: bool = places.is_empty() and pails.is_empty() and stall == null and pad == null and burrows.is_empty() \
-			and orders.is_empty()
+			and orders.is_empty() and consoles.is_empty()
 	var stars: int = Farm.stars(stall.hearts) if stall != null else 0
 	var sections: Array = []
 	var hired: int = 0
@@ -116,13 +128,56 @@ static func build(hero) -> Dictionary:
 			sections.append(water)
 		if not burrows.is_empty():
 			sections.append(_worms(burrows))
+		if not consoles.is_empty():
+			sections.append(_consoles(consoles))
+	# Кто зовёт: строки «?». У строки появляется «where» — в какой стороне зовущий и как далеко
+	# (журнал дописывает это к тексту, row_text).
 	var asks: int = 0
+	var called: Array = []
 	for s in sections:
 		for r in s["rows"]:
-			if int(r["mark"]) == Mark.ASK:
-				asks += 1
-	return {"empty": empty, "asks": asks, "stars": stars, "sections": sections,
+			if int(r["mark"]) != Mark.ASK:
+				continue
+			asks += 1
+			var c: Vector2i = r["cell"]
+			r["where"] = where_text(hero, c)
+			called.append({"key": call_key(r), "name": String(r["name"]), "text": String(r["text"]),
+					"where": String(r["where"]), "icon": int(r["icon"]), "cell": c})
+	return {"empty": empty, "asks": asks, "stars": stars, "sections": sections, "calls": called,
 			"summary": _summary(hero, empty, sections, stall, pails, hired)}
+
+
+## Ключ зова строки «?» — кто зовёт и почему. От места героя он не зависит, а у строк, где в
+## тексте счёт (рыбки в копилке, рыба в воде), причина названа отдельно ("why"): иначе каждая
+## новая рыбка была бы новым зовом.
+static func call_key(row: Dictionary) -> String:
+	var c: Vector2i = row["cell"]
+	return "%d,%d|%s|%s" % [c.x, c.y, String(row["name"]), String(row.get("why", row["text"]))]
+
+
+## Текст строки доски, как его показывает журнал: у строки «?» в конце — где зовущий.
+static func row_text(row: Dictionary) -> String:
+	var where: String = String(row.get("where", ""))
+	return String(row["text"]) if where == "" else "%s · %s" % [String(row["text"]), where]
+
+
+## Ближе стольких клеток зовущий «рядом»: его и так видно.
+const NEAR_CELLS: int = 4
+
+
+## Где клетка cell от героя — словами для строки доски: «← 14 шагов», «↓ 6 шагов», «рядом».
+## "" — места у строки нет (копилки ещё не поставили) или героя нет.
+static func where_text(hero, cell: Vector2i) -> String:
+	if hero == null or not is_instance_valid(hero) or cell.x < 0:
+		return ""
+	var d: Vector2i = cell - World.world_to_cell(hero.global_position)
+	if maxi(absi(d.x), absi(d.y)) < NEAR_CELLS:
+		return Tr.s("рядом")
+	# Шаги — как на стрелке карточки «Сейчас» (HUD._card_distance): по горизонтали и вертикали
+	# вместе; стрелка — куда идти дольше.
+	var far: int = absi(d.x) + absi(d.y)
+	var arrow: String = ("←" if d.x < 0 else "→") if absi(d.x) >= absi(d.y) else ("↑" if d.y < 0 else "↓")
+	return "%s %d %s" % [arrow, far, Lore._plural(far, PackedStringArray(["шаг", "шага", "шагов"]))]
 
 
 ## Действующая постройка из своих: первая, что не «лишняя» и не «ничья»; иначе первая.
@@ -279,12 +334,14 @@ static func _orders(boxes: Array) -> Dictionary:
 
 ## Значок работника: спит, ждёт зарплату или сундук («?»), нечего нести (ждёт своего часа).
 ## У верстака «нечего» — это нехватка припасов в сундуке: её хозяин может исправить, значит «?».
+## Ждёт рыбку, которая в копилке есть, — не «?»: он возьмёт её сам через пару секунд
+## (Workplace.pay_ready). Раньше каждое утро доска на эти секунды звала хозяина.
 static func work_mark(w: Workplace) -> int:
 	match w.state:
 		Workplace.St.SLEEP:
 			return Mark.SLEEP
 		Workplace.St.REST:
-			return Mark.ASK
+			return Mark.OK if w.pay_ready() else Mark.ASK
 	if w.state == Workplace.St.WORK or w.why == Workplace.Why.NONE:
 		return Mark.OK
 	# Заказ выполнен — ждать нечего и делать ничего не надо.
@@ -309,9 +366,11 @@ static func _pails(pails: Array, hired: int) -> Dictionary:
 		elif left == 0:
 			mark = Mark.ASK
 		var text: String = "%s, %s" % [FishPail.fishes(p.fish), p.lasts(p.fish)]
+		var row: Dictionary = _row(IDs.I.FISH_PAIL, "Копилка", text, mark, "%d из %d" % [p.fish, Balance.PAIL_CAP], p.cell)
 		if left == 0:
-			text += " — положи рыбки"
-		rows.append(_row(IDs.I.FISH_PAIL, "Копилка", text, mark, "%d из %d" % [p.fish, Balance.PAIL_CAP], p.cell))
+			row["text"] = text + " — положи рыбки"
+			row["why"] = "мало рыбок"   # i18n: нет — ключ зова, игрок его не видит
+		rows.append(row)
 	if rows.is_empty() and hired > 0:
 		rows.append(_row(IDs.I.FISH_PAIL, "Копилки нет", "работникам нечем платить: поставь копилку и положи рыбки", Mark.ASK))
 	var note: String = "общая казна: %s" % FishPail.fishes(total) if pails.size() > 1 else ""
@@ -323,7 +382,18 @@ static func _stall(s: Stall) -> Dictionary:
 	if s == null:
 		rows.append(_hint(HINT_STALL))
 		return {"title": "ПРИЛАВОК", "note": "", "rows": rows}
+	# Кто ждёт: первым называем того, чьего заказа в сундуках рядом нет, — ему нужна лапа
+	# хозяина («?»). Заказ лежит в сундуке — покупатель возьмёт сам или из лап продавца: это не
+	# затор, и колокольчик о нём молчит. Есть ли товар, знает хост (Stall._refresh); клиенту
+	# сеть этого не говорит — у него покупатель ждёт с «?», как раньше.
 	var c: Dictionary = s.waiting()
+	var lacks: bool = false
+	for q in s.queue:
+		var st: int = int(q["st"])
+		if (st == Stall.Cs.WAIT or st == Stall.Cs.ARRIVE) and not bool(q.get("goods", false)):
+			c = q
+			lacks = true
+			break
 	var text: String = "прилавок открыт: покупатель скоро придёт"
 	var mark: int = Mark.OK
 	if s.why == Stall.Why.SPARE or s.why == Stall.Why.NOBODY:
@@ -331,7 +401,10 @@ static func _stall(s: Stall) -> Dictionary:
 		mark = Mark.IDLE
 	elif not c.is_empty():
 		text = "%s просит: %s" % [Farm.customer_name(int(c["who"])), Farm.order_text(int(c["id"]), int(c["n"]))]
-		mark = Mark.ASK
+		if lacks:
+			mark = Mark.ASK
+		else:
+			text += Tr.s(" — берёт из сундука")
 	elif s.why == Stall.Why.NIGHT:
 		text = "прилавок спит до утра"
 		mark = Mark.SLEEP
@@ -380,8 +453,10 @@ static func _mail(pad: MailPad) -> Dictionary:
 		mark = Mark.OK
 	rows.append(_row(IDs.I.MAIL_PAD, "Ракета", text, mark, "", pad.cell))
 	if pad.till > 0:
-		rows.append(_row(IDs.I.FISH_PAIL, "Почтовый ящик", "%s: забери или поставь копилку рядом" % FishPail.fishes(pad.till),
-				Mark.ASK, "", pad.cell))
+		var till: Dictionary = _row(IDs.I.FISH_PAIL, "Почтовый ящик", "%s: забери или поставь копилку рядом" % FishPail.fishes(pad.till),
+				Mark.ASK, "", pad.cell)
+		till["why"] = "рыбки ждут"   # i18n: нет — ключ зова
+		rows.append(till)
 	for o in pad.orders:
 		var flags: int = int(o[4])
 		var is_ready: bool = (flags & MailPad.OF_READY) != 0
@@ -415,6 +490,7 @@ static func _waters(places: Array) -> Dictionary:
 		seen[key] = true
 		var text: String = Fishery.stock_text(r.fish_n, r.fish_cap)
 		var mark: int = Mark.OK
+		var why: String = ""
 		if r.water == Vector2i.ZERO:
 			text = "рядом нет воды: переставь удочку к берегу"
 			mark = Mark.ASK
@@ -424,10 +500,42 @@ static func _waters(places: Array) -> Dictionary:
 		elif float(r.fish_n) < Balance.FISH_MIN:
 			text += ": не клюёт — дай подрасти или покорми плодом"
 			mark = Mark.ASK
+			why = "не клюёт"   # i18n: нет — ключ зова
 		elif r.fed:
 			text += ", подкормлена: растёт вдвое быстрее"
-		rows.append(_row(IDs.I.WORK_ROD, "Вода у удочки", text, mark, "", r.cell))
+		var row: Dictionary = _row(IDs.I.WORK_ROD, "Вода у удочки", text, mark, "", r.cell)
+		if why != "":
+			row["why"] = why
+		rows.append(row)
 	return {"title": "РЫБА", "note": "", "rows": rows}
+
+
+## Заводные котики героя (ClockworkConsole): идёт по ленте, прошёл её или встал. Встал на
+## команде, которую не выполнить, — «?»: программа себя не чинит, её чинит автор. Пройденная
+## лента — не затор: котик ждёт пуска. И пустой сундук — не затор: нести нечего, как тележке
+## без груза; лента цела, а позовёт тот, кому котик носил, — червь проголодается.
+static func _consoles(consoles: Array) -> Dictionary:
+	var rows: Array = []
+	var running: int = 0
+	for m in consoles:
+		var c: ClockworkConsole = m
+		var text: String = Tr.s("ждёт пуска: %s") % c.status_text()
+		var mark: int = Mark.IDLE
+		match c.state:
+			ClockworkConsole.St.RUN:
+				running += 1
+				text = c.status_text()
+				mark = Mark.OK
+			ClockworkConsole.St.DONE:
+				text = Tr.s("лента пройдена: ждёт пуска")
+			ClockworkConsole.St.FAIL:
+				if c.why == ClockworkConsole.Why.EMPTY or c.why == ClockworkConsole.Why.NO_SUCH:
+					text = Tr.s("ждёт груз: %s") % ClockworkConsole.WHY_TEXT[c.why]
+				else:
+					text = Tr.s("встал на команде %d — %s: поправь ленту") % [c.cur + 1, ClockworkConsole.WHY_TEXT[c.why]]
+					mark = Mark.ASK
+		rows.append(_row(IDs.I.CLOCKWORK, Tr.s("Заводной котик"), text, mark, "", c.cell))
+	return {"title": Tr.s("ЗАВОДНЫЕ КОТИКИ"), "note": (Tr.s("идут: %d") % running) if running > 0 else "", "rows": rows}
 
 
 static func _worms(burrows: Array) -> Dictionary:

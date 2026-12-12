@@ -406,6 +406,13 @@ func _leave_zoneless() -> bool:
 	return true
 
 
+## Рыбка за смену ждёт работника: место в зоне копилки, и в казне есть чем платить. Утром он
+## заглядывает в копилку не сразу (Balance.WORKER_PAY_CHECK) — эти секунды он «ждёт рыбку», но
+## лапа хозяина не нужна: доска хозяйства не ставит «?», колокольчик не звенит (FarmBoard).
+func pay_ready() -> bool:
+	return linked_pail() != null and FishPail.treasury(owner_uid) >= Balance.WORKER_PAY
+
+
 ## Место вне зон копилок хозяина, хотя копилки у него есть: рыбку за смену тут взять негде, и
 ## работники сюда за делом не ходят. "" — место в зоне (или копилок у хозяина ещё нет вовсе:
 ## первая смена расколдованного — даром, копилку просят потом).
@@ -667,7 +674,7 @@ func state_text() -> String:
 		St.SLEEP:
 			return _sleep_text()
 		St.REST:
-			return "ждёт рыбку: %s" % _rest_ask()
+			return tr("берёт рыбку за смену") if pay_ready() else tr("ждёт рыбку: %s") % _rest_ask()
 		St.COME:
 			return "идёт сюда работать"
 	if state == St.WORK or why == Why.NONE:
