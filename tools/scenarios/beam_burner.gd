@@ -223,10 +223,11 @@ func _save_roundtrip(origin: Vector2i, burner: Burner) -> void:
 	var slot0: String = Save.slot
 	Save.slot = "beam"
 	Save.remove("beam")
-	var packed: PackedByteArray = var_to_bytes(Save.gather())
-	Save.apply(Save.decode(packed))
+	# Настоящий круг: байты файла и обратно. Save.decode от байтов var_to_bytes отказывался
+	# («это не файл сохранения»), и проверки ниже шли по прежней, не загруженной горелке (#953).
+	var applied: bool = Save.apply(Save.decode(Save.encode(Save.gather())))
 	var back: Burner = World.machines.get(origin) as Burner
-	ok("горелка загрузилась", back != null)
+	ok("горелка загрузилась", applied and back != null and back != burner, Save.last_error if not applied else "")
 	if back != null:
 		_flush()
 		ok("топливо и направление те же", back.dir == 0 and back.fuel_units() == fuel_n

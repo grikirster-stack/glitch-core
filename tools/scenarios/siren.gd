@@ -179,10 +179,12 @@ func _save(siren: Siren) -> void:
 	var slot0: String = Save.slot
 	Save.slot = "siren"
 	Save.remove("siren")
-	var packed: PackedByteArray = var_to_bytes(Save.gather())
-	Save.apply(Save.decode(packed))
-	var back: Siren = World.machines.get(siren.cell) as Siren
-	ok("заряд сирены сохранился", back != null and absf(back.charge - 12.5) < 0.05,
+	# Настоящий круг: байты файла и обратно (#953). Клетку берём заранее: после загрузки
+	# прежний узел снят.
+	var at: Vector2i = siren.cell
+	var applied: bool = Save.apply(Save.decode(Save.encode(Save.gather())))
+	var back: Siren = World.machines.get(at) as Siren
+	ok("заряд сирены сохранился", applied and back != null and back != siren and absf(back.charge - 12.5) < 0.05,
 			"%.2f" % (back.charge if back != null else -1.0))
 	Save.remove("siren")
 	Save.slot = slot0
