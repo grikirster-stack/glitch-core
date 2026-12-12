@@ -153,12 +153,32 @@ msgid "Хардкор: сохранений нет."
 msgstr "Hardcore: no saves."
 
 #: scripts/autoload/world.gd
+msgid "Городская канатка: гондола ходит сама над крышами — %s. Сесть — E у гондолы, позвать — E у опоры"
+msgstr "City cable car: the gondola runs by itself above the rooftops — %s. Board — E at the gondola, call it — E at a pylon"
+
+#: scripts/autoload/world.gd
+msgid "Городская канатка: над крышами — до площади котолёта. Сесть — E у гондолы, позвать — E у опоры"
+msgstr "City cable car: above the rooftops — to the catcopter square. Board — E at the gondola, call it — E at a pylon"
+
+#: scripts/autoload/world.gd
+msgid "Канатка"
+msgstr "Cable car"
+
+#: scripts/autoload/world.gd
 msgid "С макушки видно далеко — карта открылась!"
 msgstr "You can see far from the treetop — the map opened up!"
 
 #: scripts/autoload/world.gd
 msgid "Шкатулка: внутри записка для дневника (J)."
 msgstr "A little box: inside is a note for your journal (J)."
+
+#: scripts/autoload/world.gd
+msgid "до Мурграда"
+msgstr "to Murgrad"
+
+#: scripts/autoload/world.gd
+msgid "до края города"
+msgstr "to the edge of the city"
 
 #: scripts/autoload/world.gd
 #: scripts/machines/fish_pail.gd
@@ -846,6 +866,10 @@ msgstr "Outfit or accessory"
 #: scripts/core/profile.gd
 msgid "Окрас котика"
 msgstr "Kitty's coat"
+
+#: scripts/core/save.gd
+msgid "В городе построили канатку: гондола ходит над крышами от площади котолёта."
+msgstr "A cable car has been built in the city: the gondola runs above the rooftops from the catcopter square."
 
 #: scripts/core/save.gd
 msgid "Город котиков вырос: кварталы стоят у самой площадки котолёта, а на ратуше идут часы."

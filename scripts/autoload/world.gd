@@ -505,6 +505,9 @@ func generate(p_seed: int) -> void:
 
 	# --- 11. Небесный тайник (#60): после деревьев, на своём ГСЧ -----------
 	_place_sky_cache()
+	# --- 11+. Городская канатка — по готовому небу, с мачтами и табличками.
+	if _build_city_cable():
+		_city_cable_decor()
 
 	# --- 11a. Вода и лава: уровни по готовому миру ---------------------------
 	_init_fluid_from_tiles()
@@ -1449,6 +1452,17 @@ func _clear_sky_cache() -> void:
 	sky_cache_ms = 0.0
 
 
+## Мир из файла, а сундука небесного тайника в нём нет там, где обломок вешает нынешний
+## генератор. Сундук неразборный — значит, при записи обломок висел в другом месте (вырос
+## город, стал другим рельеф). Его клетки и сундук пришли из файла и остаются, а силуэт с
+## самописцем убираем: под ними пусто. true — убран.
+func drop_lost_sky_cache() -> bool:
+	if sky_cache.is_empty() or machines.get(sky_cache.get("cell", Vector2i(-1, -1))) is Chest:
+		return false
+	_clear_sky_cache()
+	return true
+
+
 ## Верх рельефа в колонках x0..x1: самая высокая непустая клетка (с деревьями
 ## и руинами). Клетки обломков не считаются — функция годится и после постройки.
 func sky_ground(x0: int, x1: int) -> int:
@@ -1479,6 +1493,12 @@ func sky_plan() -> Dictionary:
 		# Мурград на острове в небе — обломок рядом с ним не вешаем.
 		if village_mode == V_SKY and village_cell.x >= 0 \
 				and absi(x0 + span / 2 - village_cell.x) < VILLAGE_HALF + span + 8:
+			continue
+		# Город котиков: дома — рисунки в четыре этажа, а над крышами ходит канатка. Обломок
+		# висит за городом, а не в чьей-нибудь мансарде, и не в коридоре канатки.
+		if city_span.x >= 0 and x0 + span + 1 >= city_span.x - 4 and x0 - 2 <= city_span.y + 4:
+			continue
+		if _over_city_cable(x0 - 2, x0 + span + 1):
 			continue
 		var ground: int = sky_ground(x0 - 2, x0 + span + 1)
 		# Днище — ground - clearance - 1, пол — на 2 выше, верх обломков — на 4 выше пола.
@@ -5992,8 +6012,10 @@ func _village_sign_at(x: int, title: String, notice: String) -> void:
 const CITY_SALT: int = 0x43495459   # «CITY»
 ## Версия раскладки города в сохранении (save_state "city"). Мир, записанный с меньшей,
 ## при загрузке получает нынешний город поверх своих клеток (Save.apply, city_cells).
-## 1 — домики одной линией в сторону от деревни (до декабря 2026), 2 — кварталы у площадки.
-const CITY_LAYOUT: int = 2
+## 1 — домики одной линией в сторону от деревни (до декабря 2026), 2 — кварталы у площадки,
+## 3 — канатка над крышами (CITY_STREETS — с какой раскладки улицы уже нынешние).
+const CITY_LAYOUT: int = 3
+const CITY_STREETS: int = 2
 ## Площадь лагеря: полуширина, клеток. От её краёв начинаются кварталы.
 const CITY_SQUARE: int = 20
 ## Город не подходит к краю мира ближе этого.
@@ -6019,6 +6041,8 @@ var city_trees: Array[Vector2i] = []
 ## Растения скверов у площади: вид → клетки земли. Колоски и гнёзда сажает
 ## _place_pie_plants, каучуковые деревья — _place_rubber_trees (первыми, у лагеря).
 var city_spots: Dictionary = {"wheat": [], "nest": [], "rubber": []}
+## Колонки фонарных столбов в переулках: опоры канатки встают мимо них.
+var _city_posts: Array[int] = []
 ## Колонки, которые город выровнял под улицу (1 — да): по ним загрузка достраивает город
 ## в мире, записанном прежней версией (city_cells).
 var _city_cols: PackedByteArray = PackedByteArray()
@@ -6084,6 +6108,8 @@ func _place_city() -> void:
 	city_lots.clear()
 	city_trees.clear()
 	city_spots = {"wheat": [], "nest": [], "rubber": []}
+	city_cable = {}
+	_city_posts.clear()
 	_city_cols.resize(W)
 	_city_cols.fill(0)
 	var want: int = int(Biomes.gen(biome, "houses", 0))
@@ -6100,6 +6126,8 @@ func _place_city() -> void:
 	var left_start: int = bx - CITY_SQUARE - 1    # первая клетка улицы слева от площади
 	var right_start: int = bx + CITY_SQUARE + 1   # и справа
 	var vx: int = village_cell.x
+	var cable_dir: int = 1
+	var cable_home: bool = false
 	if vx < 0:
 		# Деревни нет (мир для сверки при загрузке): кварталы по обе стороны площади.
 		_city_run(r, right_start, 1, W - CITY_EDGE - right_start, (want + 1) / 2, ["bakery"], sq_floor, -1, true)
@@ -6113,6 +6141,10 @@ func _place_city() -> void:
 		var mid_from: int = right_start if side > 0 else left_start
 		var mid_room: int = v0 - right_start + 1 if side > 0 else left_start - v1 + 1
 		var mid: int = _city_run(r, mid_from, side, mid_room, -1, ["bakery"], sq_floor, v_floor, true)
+		# Канатка — к Мурграду, если до него есть улица в несколько кварталов; иначе — в
+		# другую сторону, над кварталами за площадью.
+		cable_home = mid >= CITY_BLOCK.y
+		cable_dir = side if cable_home else -side
 		# 2. За площадью, в сторону от деревни: ратуша с часами и кварталы за ней.
 		var rest: int = maxi(want - mid, CITY_WING_MIN.x + CITY_WING_MIN.y)
 		var far_want: int = maxi(CITY_WING_MIN.x, (rest * 3 + 2) / 5)
@@ -6131,6 +6163,9 @@ func _place_city() -> void:
 		if _city_cols[x] != 0:
 			span = Vector2i(mini(span.x, x), maxi(span.y, x))
 	city_span = Vector2i(clampi(span.x, 0, W - 1), clampi(span.y, 0, W - 1))
+	# Канатку ставит конец генерации (по готовому небу), здесь — только её план: небесный
+	# тайник обходит коридор линии (sky_plan).
+	_plan_city_cable(cable_dir, cable_home)
 
 
 ## Кварталы одного отрезка улицы. from — первая клетка у начала отрезка, dir — куда растёт
@@ -6269,6 +6304,7 @@ func _city_run(r: RandomNumberGenerator, from: int, dir: int, room: int, count: 
 			var lc: Vector2i = Vector2i(lx + dir, fl - VillageLamp.LANTERN_ROW)
 			add_world_node(lamp)
 			village_decor.append(lamp)
+			_city_posts.append(lx)
 			if get_tile_v(lc) == IDs.T.AIR:
 				set_tile_raw(lc.x, lc.y, IDs.T.LIGHT_CRYSTAL)
 			if gap == CITY_GARDEN:
@@ -6335,6 +6371,166 @@ func city_cells() -> Dictionary:
 			idx.append(y * W + x)
 			val.append(tiles[y * W + x])
 	return {"idx": idx, "val": val, "grass": surface.duplicate()}
+
+
+# ------------------------------------------------------------ ГОРОДСКАЯ КАНАТКА (docs/city.md)
+## Канатка Города котиков: одна линия от площади над крышами — до Мурграда, а если он стоит
+## вплотную к лагерю, то до окраины. У площади — опора на мостовой, над ней — угол на высоте
+## CITY_CABLE_UP; дальше опоры над переулками, не реже чем через CITY_CABLE_SPAN клеток (под
+## каждой — мачта-рисунок CityMast), в конце — спуск на мостовую. Рычаг у площади включён,
+## огонёк светит в опору: гондола ходит сама — днём от солнца, ночью на угле, как на курорте
+## Снега (docs/ski.md). Опоры, рычаг и огонёк — обычные постройки: их можно снять и переставить.
+const CITY_CABLE_UP: int = 22
+const CITY_CABLE_SPAN: int = 58
+## План линии: {"pylons": [клетки опор по порядку от площади], "lever", "ember", "ember_dir",
+## "masts": [клетки опор над переулками], "to": "village" | "edge"}. Пусто — канатки нет.
+var city_cable: Dictionary = {}
+
+
+## Колонки от a до b лежат под линией канатки (с запасом в четыре клетки).
+func _over_city_cable(a: int, b: int) -> bool:
+	if city_cable.is_empty():
+		return false
+	var pylons: Array = city_cable["pylons"]
+	var x0: int = (pylons[0] as Vector2i).x
+	var x1: int = (pylons[pylons.size() - 1] as Vector2i).x
+	return b >= mini(x0, x1) - 4 and a <= maxi(x0, x1) + 4
+
+
+## Место опоре или мачте канатки в колонке x: выровненная улица без дома, фонарного столба и
+## растения — или самый край площадки Мурграда (три клетки), — а над ней до каната (ряд row)
+## пусто: гондоле есть где спуститься.
+func _cable_spot(x: int, row: int) -> bool:
+	if x < 3 or x > W - 4:
+		return false
+	var from_village: int = absi(x - village_cell.x) if village_cell.x >= 0 else W
+	var village_edge: bool = from_village <= VILLAGE_HALF and from_village >= VILLAGE_HALF - 2
+	if not village_edge and (_city_cols[x] == 0 or city_built(x) or _city_posts.has(x)):
+		return false
+	for t in city_trees:
+		if t.x == x:
+			return false
+	for kind in city_spots:
+		for c in city_spots[kind]:
+			if (c as Vector2i).x == x:
+				return false
+	for y in range(row, surface[x]):
+		if get_tile(x, y) != IDs.T.AIR:
+			return false
+	return true
+
+
+## План линии канатки: dir — в какую сторону от площади она идёт, to_village — до Мурграда
+## (иначе — до края города). Места нет — city_cable остаётся пустым.
+func _plan_city_cable(dir: int, to_village: bool) -> void:
+	city_cable = {}
+	if city_span.x < 0:
+		return
+	var sx: int = W / 2 + dir * (CITY_SQUARE - 2)
+	# Канат — на одной высоте над самой высокой улицей города.
+	var top: int = H
+	for x in range(city_span.x, city_span.y + 1):
+		top = mini(top, surface[x])
+	var row: int = top - CITY_CABLE_UP
+	if row < 4:
+		return
+	# Конец линии: край площадки Мурграда (или ближайшее к нему свободное место улицы) — либо
+	# последний переулок у края города.
+	var far: int = village_cell.x - dir * VILLAGE_HALF if to_village else (city_span.y if dir > 0 else city_span.x)
+	var ex: int = -1
+	for k in 48:
+		var x: int = far - dir * k
+		if (x - sx) * dir < 24:
+			break
+		if _cable_spot(x, row):
+			ex = x
+			break
+	if ex < 0:
+		return
+	# Опоры над переулками: каждая следующая — самая дальняя из тех, до которых хватает каната.
+	var xs: Array[int] = [sx]
+	var cur: int = sx
+	while absi(ex - cur) > CITY_CABLE_SPAN:
+		var next: int = cur + dir * CITY_CABLE_SPAN
+		for back in CITY_CABLE_SPAN - 16:
+			if _cable_spot(cur + dir * (CITY_CABLE_SPAN - back), row):
+				next = cur + dir * (CITY_CABLE_SPAN - back)
+				break
+		xs.append(next)
+		cur = next
+	# Последняя опора у самого конца линии лишняя, если канат дотягивается и без неё.
+	if xs.size() >= 2 and absi(ex - xs[xs.size() - 1]) < 16 and absi(ex - xs[xs.size() - 2]) <= CITY_CABLE_SPAN + 4:
+		xs.remove_at(xs.size() - 1)
+	xs.append(ex)
+	var pylons: Array = [Vector2i(sx, surface[sx] - 1)]
+	var masts: Array = []
+	for k in xs.size():
+		pylons.append(Vector2i(xs[k], row))
+		if k > 0 and k < xs.size() - 1:
+			masts.append(Vector2i(xs[k], row))
+	pylons.append(Vector2i(ex, surface[ex] - 1))
+	city_cable = {"pylons": pylons, "lever": Vector2i(sx - dir * 2, surface[sx] - 1),
+			"ember": Vector2i(sx - dir * 4, surface[sx] - 1), "ember_dir": 0 if dir > 0 else 2,
+			"masts": masts, "to": "village" if to_village else "edge"}
+
+
+## Поставить канатку по плану city_cable: опоры, канаты, гондолу у площади, рычаг и огонёк.
+## false — линии нет: плана нет, клетка занята или под канатом стена.
+func _build_city_cable() -> bool:
+	if city_cable.is_empty() or cableway == null:
+		return false
+	var pylons: Array = city_cable["pylons"]
+	for c in pylons + [city_cable["lever"], city_cable["ember"]]:
+		if machines.has(c) or get_tile_v(c) != IDs.T.AIR:
+			return false
+	for k in pylons.size() - 1:
+		if cableway.path_blocked(pylons[k], pylons[k + 1]) != "":
+			return false
+	for c in pylons:
+		MachineBase.place_machine("Pylon", c)
+	for k in pylons.size() - 1:
+		cableway.link(pylons[k], pylons[k + 1])
+	cableway.add_cabin(pylons[0])
+	if MachineBase.place_machine("Lever", city_cable["lever"]):
+		(machines[city_cable["lever"]] as Lever).set_on(true)
+	if MachineBase.place_machine("Ember", city_cable["ember"]):
+		var em: Ember = machines[city_cable["ember"]] as Ember
+		em.dir = int(city_cable["ember_dir"])
+		em._on_turned()
+		em.add_coal(4)
+	return true
+
+
+## Мачты под опорами над переулками, башни лифта на концах линии и таблички у них — рисунки
+## города.
+func _city_cable_decor() -> void:
+	if city_cable.is_empty():
+		return
+	var pylons: Array = city_cable["pylons"]
+	var first: Vector2i = pylons[0]
+	var last: Vector2i = pylons[pylons.size() - 1]
+	# Угловые опоры над концами линии держит башня лифта: гондола поднимается внутри неё.
+	var towers: Array = [pylons[1], pylons[pylons.size() - 2]]
+	for c in (city_cable["masts"] as Array) + towers:
+		var cell: Vector2i = c
+		var mast: CityMast = CityMast.new()
+		mast.shaft = towers.has(cell)
+		mast.height = float((surface[cell.x] - cell.y - 1) * TILE)
+		mast.position = Vector2(float(cell.x * TILE) + TILE * 0.5, float(surface[cell.x] * TILE))
+		add_world_node(mast)
+		village_decor.append(mast)
+	var dir: int = signi(last.x - first.x)
+	var where: String = Tr.s("до Мурграда") if String(city_cable["to"]) == "village" else Tr.s("до края города")
+	_ski_sign(first.x + dir, surface[first.x + dir], Tr.s("Канатка"),
+			Tr.s("Городская канатка: гондола ходит сама над крышами — %s. Сесть — E у гондолы, позвать — E у опоры") % where)
+	_ski_sign(last.x - dir, surface[last.x - dir], Tr.s("Канатка"),
+			Tr.s("Городская канатка: над крышами — до площади котолёта. Сесть — E у гондолы, позвать — E у опоры"))
+
+
+## Канатка в мире города из файла, записанного до неё: линия встаёт при загрузке, если её
+## место свободно. true — построена.
+func ensure_city_cable() -> bool:
+	return _build_city_cable()
 
 
 ## Улица Мурграда: участки разной ширины (у кого-то домик-крошка, у кого-то дом с

@@ -1,13 +1,14 @@
 extends SceneTree
 ## Кадры Города котиков (docs/city.md). Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
-##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land] [--out=res://…png]
+##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable] [--out=res://…png]
 ##
 ## --seed — сид стартового мира: сид города считается от него, как при перелёте котолётом.
 ##   square — площадь: ратуша с часами, площадка лагеря и пекарня (масштаб — чтобы влезли обе);
 ##   street — улица кварталов с прохожими, как её видит игрок;
 ##   night  — та же площадь ночью: окна и циферблат светятся, горожане дома;
-##   land   — первый кадр после посадки: общий план, которым город встречает (туман как в игре).
+##   land   — первый кадр после посадки: общий план, которым город встречает (туман как в игре);
+##   cable  — герой едет в гондоле городской канатки над крышами (первый пролёт от площади).
 
 const HARD_LIMIT: float = 40.0
 
@@ -115,6 +116,29 @@ func _run() -> void:
 			hero_x = bx - 4
 	player.global_position = world.cell_to_world(Vector2i(hero_x, int(surface[hero_x]) - 1))
 	player.set("facing", 1)
+	if _view == "cable":
+		# Гондола ждёт у площади: герой садится, и она уже над крышами — в первом пролёте.
+		var plan: Dictionary = world.get("city_cable")
+		var cw = world.get("cableway")
+		if plan.is_empty() or cw == null:
+			push_error("city_shot: канатки в городе нет")
+			quit(1)
+			return
+		var pyl: Array = plan["pylons"]
+		var cab: Dictionary = cw.call("cabin_on_line", pyl[0])
+		player.call("_ride_board", cab)
+		cab["a"] = pyl[1]
+		cab["b"] = pyl[2]
+		cab["f"] = 0.55
+		cab["goal"] = pyl[pyl.size() - 1]
+		cab["st"] = 1   # Cableway.ST_GO
+		player.set("facing", signi((pyl[2] as Vector2i).x - (pyl[1] as Vector2i).x))
+		# Камера — дитя героя: ставим его в кабинку сразу, иначе кадр уедет вместе с ним.
+		player.global_position = cw.call("seat", cab)
+		zoom = 1.4
+		# Кадр держим ниже гондолы: под ней — крыши и улица.
+		var seat: Vector2i = world.world_to_cell(player.global_position)
+		center = Vector2i(seat.x + 2 * signi((pyl[2] as Vector2i).x - (pyl[1] as Vector2i).x), seat.y + 9)
 	# В лапах пусто: призрак постройки под курсором в кадр не попадает.
 	var inv = player.get("inv")
 	if inv != null:
