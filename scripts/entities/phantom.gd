@@ -112,6 +112,9 @@ var raid: bool = false
 var hp: float = MAX_HP
 var max_hp: float = MAX_HP
 var dmg: float = 24.0				## Урон по игроку за удар.
+## Сколько раз тени замахнулись на героя за сессию (удар со звуком; сценарии: тень не бьёт
+## воздух у домика, в котором герой, #949).
+static var strikes: int = 0
 ## До главы 4 кампании «Свет» эхо отступает, но не бьёт (#177, #178). Главы
 ## ставят флаг после спавна: глава 4 бьёт, глава 3 фантомов не зовёт.
 var harmless: bool = false
@@ -298,6 +301,10 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var dist: float = global_position.distance_to(player.global_position)
+	# Герой в гостях (домик Мурграда, каюта котолёта): он на своей карте, на улице его нет
+	# (#949). Тень его не видит и не слышит — решает, будто он далеко, — и воздух у домика
+	# не бьёт: раньше она стояла «на герое», удар не проходил, а звук удара шёл каждый кадр.
+	var hidden: bool = player.has_method("indoors") and player.indoors()
 	# Директор (#268): сквозь свет, пока героя не видно. Кристалл в соседней
 	# клетке закрывает луч — _has_los врёт, и эхо стоит в свете у героя.
 	# Свет самой клетки героя при дистанции удара — та же видимость.
@@ -377,7 +384,7 @@ func _physics_process(delta: float) -> void:
 		state = St.CHASE
 		target_machine = null
 	else:
-		_decide(dt, dist, light)
+		_decide(dt, INF if hidden else dist, light)
 
 	# --- Куда идём ------------------------------------------------------------
 	# Цель в погоне — позиция игрока (или машины): путь строим именно к ней,
@@ -535,10 +542,11 @@ func _physics_process(delta: float) -> void:
 			return
 	if raid:
 		pass
-	elif not harmless and state == St.CHASE and target_machine == null and not frozen and dist < 22.0 \
-			and stun <= 0.0 and player.has_method("damage"):
+	elif not harmless and not hidden and state == St.CHASE and target_machine == null and not frozen \
+			and dist < 22.0 and stun <= 0.0 and player.has_method("damage"):
 		var knock: Vector2 = (player.global_position - global_position).normalized() * 190.0
 		player.damage(dmg, knock, "shadow")
+		strikes += 1
 		if Game.players.size() > 1:   # СЕТЬ: удар по товарищу слышен в его точке
 			Sfx.play_at("hit", player.global_position, -4.0, 0.8)
 		else:

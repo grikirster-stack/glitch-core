@@ -356,6 +356,21 @@ func _codec() -> bool:
 			and not xback["keys"][KEY_G] and not xback["mouse_buttons"][MOUSE_BUTTON_LEFT]
 			and not xback["mouse_buttons"][MOUSE_BUTTON_RIGHT]
 			and (xmask >> NetCodec.BIT_WINDOW) & 1 == 0 and (xmask >> NetCodec.BIT_LMB) & 1 == 0)
+	# «В гостях» (#949): старший бит маски клавиш — не клавиша, не кнопка мыши и не окно; пакет
+	# ввода несёт его туда-обратно, шов ввода о нём не знает; флаг состояния — в своём бите.
+	var in_mask: int = NetCodec.keys_mask({KEY_A: true}, {}, false, true)
+	var in_back: Dictionary = NetCodec.mask_to_input(in_mask)
+	var in_pkt: Dictionary = NetCodec.decode_input(NetCodec.encode_input({"seq": 1, "keys": in_mask}))
+	ok("бит «в гостях»: в маске ввода старший, клавиши и кнопки не задеты, пакет несёт его целиком",
+			in_mask == (1 << NetCodec.BIT_INSIDE) | (1 << NetCodec.key_bit(KEY_A))
+			and NetCodec.BIT_INSIDE >= NetCodec.KEY_BITS_HI_FROM + NetCodec.KEY_BITS_HI.size()
+			and NetCodec.BIT_INSIDE < 32 and in_back["keys"][KEY_A] and not in_back["keys"][KEY_F]
+			and not in_back["mouse_buttons"][MOUSE_BUTTON_LEFT] and int(in_pkt["keys"]) == in_mask
+			and NetCodec.keys_mask({KEY_A: true}) == (1 << NetCodec.key_bit(KEY_A)),
+			"маска %x" % in_mask)
+	ok("флаг состояния «в гостях» не задевает остальные флаги второго байта", NetCodec.PF2_INSIDE < 256
+			and NetCodec.PF2_INSIDE & (NetCodec.PF2_GLIDE | NetCodec.PF2_ELYTRA | NetCodec.PF2_BOOST | NetCodec.PF2_SLEEP
+			| NetCodec.PF2_TIRED | NetCodec.PF2_PICK_MASK) == 0)
 	var pr: int = 0
 	for i in 17:
 		pr = NetCodec.presses_bump(pr, 2)

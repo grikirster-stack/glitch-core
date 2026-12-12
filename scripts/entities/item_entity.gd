@@ -214,6 +214,12 @@ func _get_player() -> Node2D:
 	return _player
 
 
+## Герой в гостях — в домике Мурграда или в каюте котолёта (Player.indoors): на улице его
+## нет, предметы к нему не летят.
+static func _indoors(h) -> bool:
+	return h.has_method("indoors") and h.indoors()
+
+
 ## Срок жизни несобранного предмета и сколько секунд перед концом он мигает: воткнувшаяся
 ## звёздочка торчит недолго.
 func life_time() -> float:
@@ -285,8 +291,9 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		_net_bag_fall(delta)   # СЕТЬ (MP-I): мешок падает, пока его некому поднять
 		return
-	# Погибший герой ничего не подбирает: мешок ждёт его на месте смерти.
-	var alive: bool = not bool(player.get("dead"))
+	# Погибший герой ничего не подбирает: мешок ждёт его на месте смерти. И герой в гостях
+	# (#949): он на карте домика, а раньше добыча с улицы летела к нему сквозь крышу.
+	var alive: bool = not bool(player.get("dead")) and not _indoors(player)
 	if magnet and not alive:
 		magnet = false
 		grounded = false
@@ -575,7 +582,7 @@ func _net_nearest_hero() -> Node2D:
 	var best: Node2D = null
 	var best_d: float = INF
 	for h in _net_heroes:
-		if not is_instance_valid(h) or bool(h.get("dead")):
+		if not is_instance_valid(h) or bool(h.get("dead")) or _indoors(h):
 			continue
 		var dd: float = global_position.distance_squared_to(h.global_position)
 		if dd < best_d:
@@ -596,7 +603,7 @@ func _nearest_hero() -> Node2D:
 		var role: int = int(h.get("net_role"))
 		if role != Player.NetRole.LOCAL and role != Player.NetRole.PROXY:
 			continue
-		if not bool(h.get("net_linked")):
+		if not bool(h.get("net_linked")) or _indoors(h):
 			continue
 		if not net_may_take(h):   # MP-I (#94): мешок — сначала владельцу
 			continue

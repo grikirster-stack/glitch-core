@@ -227,6 +227,7 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		return
 	if net_role == NetRole.PUPPET:   # СЕТЬ (ADR-002): марионетку двигает NetPlayers
+		_net_indoor_view()
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -235,6 +236,8 @@ func _physics_process(delta: float) -> void:
 		_edit_tick()
 		return
 	var dt: float = delta
+	if net_role == NetRole.PROXY:
+		_net_indoor_view()
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -282,7 +285,7 @@ func _physics_process(delta: float) -> void:
 
 	# Урон от лавы
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
-	if here == IDs.T.LAVA:
+	if here == IDs.T.LAVA and not indoors():
 		damage(18.0 * dt, Vector2.ZERO, "lava")
 
 	var prev_phase: float = walk_anim
@@ -1191,7 +1194,7 @@ func _swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
 func _tick_air(dt: float) -> void:
 	if dead:
 		return
-	if head_in_water():
+	if head_in_water() and not indoors():   # карта домика лежит и над прудом — там не тонут
 		air = maxf(0.0, air - dt)
 		if air < 3.0 and not _air_warned and _net_view():
 			_air_warned = true
@@ -1224,7 +1227,7 @@ func _tick_fall() -> void:
 	# Больше 6 клеток за кадр — телепорт (у прокси с запасом на пачку пакетов ввода).
 	var jumped: bool = _fall_prev.is_finite() and global_position.distance_to(_fall_prev) > 96.0
 	_fall_prev = global_position
-	if jumped or not _net_takes_damage() or house != null or gliding or flying or climbing or _liana_hold or in_water() \
+	if jumped or not _net_takes_damage() or indoors() or gliding or flying or climbing or _liana_hold or in_water() \
 			or riding >= 0 or net_ride:
 		_fall_from = INF
 		if on_ground:
@@ -3726,10 +3729,37 @@ func _worm_target(pos: Vector2) -> Dictionary:
 # отдельной карте домика (HouseInterior): свои стены, этажи, лесенка, вещи.
 ## Дом, в котором сейчас свой герой (null — снаружи).
 var house: Node2D = null
+## СЕТЬ: чужой герой в домике или в каюте котолёта. У прокси хоста — бит BIT_INSIDE пакета
+## ввода, у марионетки клиента — PF2_INSIDE строки состояния; у своего героя — house.
+var net_inside: bool = false
+## Чужого героя в гостях не рисуем: он на карте домика, а не на улице (_net_indoor_view).
+var _indoor_hidden: bool = false
 var _local_e_prev: bool = false
 var _house_z: int = 0
 ## Лезем по лесенке внутри домика.
 var _on_ladder: bool = false
+
+
+## Герой в гостях — в домике Мурграда или в каюте котолёта. Карта домика лежит поверх мира,
+## и герой ходит по ней в мировых координатах: без этого признака он для мира «на улице у
+## домика». Тени шли к нему и били воздух (жалоба игроков, #949: «в доме котика могут
+## атаковать, жизнь не меняется, а звук удара идёт»), с земли к нему летели предметы, а по
+## сети товарищи видели, как он шагает по воздуху над улицей.
+func indoors() -> bool:
+	return house != null or net_inside
+
+
+## Где герой стоит для мира: в гостях — у двери своего домика на улице, иначе — где стоит.
+## Это место идёт в сохранение: под картой домика в мире бывают и воздух второго этажа, и
+## стена соседнего дома — после загрузки герой оказывался в ней. Каюту котолёта паркует
+## рейс (Voyage.park_at_door): там дверца летит вместе с котолётом.
+func street_pos() -> Vector2:
+	var h = house if house != null and is_instance_valid(house) else null
+	if h == null and net_inside:
+		h = World.house_around(global_position)   # прокси хоста: домик — по месту героя
+	if h is VillageHouse:
+		return (h as VillageHouse).door_pos() + Vector2(0.0, 4.0)
+	return global_position
 
 
 ## Одно нажатие E у своего героя. Снаружи сначала сюжетная станция, затем дверь
@@ -5028,6 +5058,8 @@ func _bag_full_note() -> void:
 func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 	if invuln > 0.0 or dead or not _net_takes_damage():   # СЕТЬ: урон считает хост
 		return
+	if indoors():
+		return   # в гостях безопасно: у прокси хоста нет «запаса» из _integrate_house (#949)
 	if Game.creative:
 		return   # мастерская (ADR-011): ничего не грозит — ни лава, ни падение, ни тени
 	if cause != "":
@@ -5584,8 +5616,9 @@ func save_state() -> Dictionary:
 	for s in inv.slots:
 		slots_out.append([s.id, s.count])
 	return {
-		# В редакторе карты котик висит над миром: в файл идёт место, где он стоял.
-		"pos": _edit_home if editing else global_position, "vel": vel, "on_ground": on_ground, "facing": facing,
+		# В редакторе карты котик висит над миром: в файл идёт место, где он стоял. В гостях —
+		# место у двери на улице (street_pos).
+		"pos": _edit_home if editing else street_pos(), "vel": vel, "on_ground": on_ground, "facing": facing,
 		"hp": hp, "inv": slots_out, "selected": inv.selected,
 		"seen": inv.seen_items.keys(),
 		"invuln": invuln, "emp_cd": emp_cd, "slash_cd": slash_cd, "noise": noise,
@@ -5733,7 +5766,7 @@ func _net_takes_damage() -> bool:
 ## Может ли герой быть целью фантома (MP-F): живой, на связи.
 ## «Сервер» выделенного сервера — никогда.
 func net_targetable() -> bool:
-	return not server_ghost and not dead and net_linked and not editing
+	return not server_ghost and not dead and net_linked and not editing and not indoors()
 
 
 ## Выделенный сервер (--server, docs/server.md): свой герой хоста — «сервер»: не играет,
@@ -5801,6 +5834,8 @@ func _sfx_here(id: String, v: float = 0.0, p: float = 1.0) -> void:
 ## Звук, который каждый процесс играет сам и по сети не шлёт (шаги: скорость есть
 ## у всех — у прокси из пакета ввода, у марионетки из состояния).
 func _sfx_self(id: String, v: float = 0.0, p: float = 1.0) -> void:
+	if _indoor_hidden:
+		return   # шагает в домике, а мы снаружи: за стеной не слышно
 	if _net_view():
 		Sfx.play(id, v, p)
 	else:
@@ -5976,6 +6011,8 @@ func net_state_row(slot: int) -> Dictionary:
 		flags2 |= NetCodec.PF2_SLEEP
 	if tired():
 		flags2 |= NetCodec.PF2_TIRED
+	if indoors():
+		flags2 |= NetCodec.PF2_INSIDE
 	flags2 |= (pick_tier() << NetCodec.PF2_PICK_SHIFT) & NetCodec.PF2_PICK_MASK
 	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / max_hp(),
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
@@ -6082,6 +6119,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	net_boost = (flags2 & NetCodec.PF2_BOOST) != 0
 	sleeping = (flags2 & NetCodec.PF2_SLEEP) != 0
 	net_tired = (flags2 & NetCodec.PF2_TIRED) != 0
+	net_inside = (flags2 & NetCodec.PF2_INSIDE) != 0
 	net_pick = (flags2 & NetCodec.PF2_PICK_MASK) >> NetCodec.PF2_PICK_SHIFT
 	if gliding:
 		glide_pitch = atan2(v.y, maxf(absf(v.x), 1.0))
@@ -6097,6 +6135,31 @@ func _net_apply_mining(row: Dictionary) -> void:
 		mining_cell = Vector2i(mc % NetCodec.WORLD_W_CELLS, mc / NetCodec.WORLD_W_CELLS)
 		mining_progress = float(row["mine"])
 	queue_redraw()
+
+
+## Чужой герой в гостях (марионетка клиента, прокси хоста): с улицы его не видно — он на
+## карте домика. Зашёл в тот же домик или в ту же каюту — виден, поверх этой карты: раньше
+## друзья в одной каюте котолёта друг друга не видели вовсе (фон карты закрывал товарища).
+func _net_indoor_view() -> void:
+	var hide: bool = net_inside and not _shares_room()
+	if hide != _indoor_hidden:
+		_indoor_hidden = hide
+		visible = not hide
+	var z: int = HouseInterior.Z_ACTOR + 1 if net_inside else 5
+	if z_index != z:
+		z_index = z
+
+
+## Свой герой этого экрана стоит в том же домике, что и этот чужой: его карта открыта, и
+## чужой герой — в её пределах.
+func _shares_room() -> bool:
+	var me = Game.player
+	if me == null or not is_instance_valid(me) or me == self:
+		return false
+	var h = me.get("house")
+	if h == null or not is_instance_valid(h) or h.interior == null or not is_instance_valid(h.interior):
+		return false
+	return (h.interior as HouseInterior).covers(global_position)
 
 
 ## Кадр марионетки: позицию ставит NetPlayers; здесь анимация, шаги, вспышка.
