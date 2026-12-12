@@ -999,6 +999,22 @@ func probe_hint() -> String:
 	return (HINT_PROBE_STRONG if World.beams.strong_cells.has(cell) else HINT_PROBE_THIN) % name
 
 
+## Дверь дома Города котиков: что за ней — по вывеске (VillageHouse.trade). Жилой дом — в гости.
+static func town_door_hint(trade: String) -> String:
+	match trade:
+		"hall":
+			return Tr.s("[E] — в ратушу: зал, кабинет и часы в башне")
+		"bank":
+			return Tr.s("[E] — в банк: кассир пересчитает твои рыбки")
+		"fish":
+			return Tr.s("[E] — в рыбную лавку")
+		"green":
+			return Tr.s("[E] — в зелёную лавку")
+		"toys":
+			return Tr.s("[E] — в лавку игрушек")
+	return HINT_TOWN_HOUSE
+
+
 func _hint_for(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	_hint_lift = 0.0
@@ -1029,7 +1045,7 @@ func _hint_for(_pos: Vector2) -> String:
 		if owner == VillageHouse.BAKERY:
 			return HINT_BAKERY
 		if owner == VillageHouse.TOWN:
-			return HINT_TOWN_HOUSE
+			return town_door_hint(door.trade())
 		return HINT_HOUSE_HOME if owner < 0 else HINT_HOUSE_IN % Village.npc_name(owner)
 	# Котолёт: дверца рядом — сесть.
 	if Game.voyage != null and Game.voyage.rocket_door_near(player.global_position) != null:

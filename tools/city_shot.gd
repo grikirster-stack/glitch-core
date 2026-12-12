@@ -1,20 +1,28 @@
 extends SceneTree
 ## Кадры Города котиков (docs/city.md). Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
-##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable] [--out=res://…png]
+##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop] \
+##     [--trade=bank|fish|green|toys|hall|bakery|home] [--at=вещь] [--out=res://…png]
 ##
 ## --seed — сид стартового мира: сид города считается от него, как при перелёте котолётом.
 ##   square — площадь: ратуша с часами, площадка лагеря и пекарня (масштаб — чтобы влезли обе);
 ##   street — улица кварталов с прохожими, как её видит игрок;
 ##   night  — та же площадь ночью: окна и циферблат светятся, горожане дома;
 ##   land   — первый кадр после посадки: общий план, которым город встречает (туман как в игре);
-##   cable  — герой едет в гондоле городской канатки над крышами (первый пролёт от площади).
+##   cable  — герой едет в гондоле городской канатки над крышами (первый пролёт от площади);
+##   inside — герой внутри дома с делом --trade (ближний к площади): вся карта дома в кадре,
+##            герой стоит у вещи --at (без неё — у первой вещи первого этажа);
+##   shop   — фасад дома с делом --trade: вывеска над дверью и навес.
 
 const HARD_LIMIT: float = 40.0
 
 var _elapsed: float = 0.0
 var _out: String = "res://docs/img/shots/city_square.png"
 var _view: String = "square"
+var _trade: String = "bank"
+var _at: String = ""
+## Какую часть окна сохранить (пусто — всё окно).
+var _crop: Rect2i = Rect2i()
 
 
 func _initialize() -> void:
@@ -23,6 +31,10 @@ func _initialize() -> void:
 			_out = a.substr(6)
 		elif a.begins_with("--view="):
 			_view = a.substr(7)
+		elif a.begins_with("--trade="):
+			_trade = a.substr(8)
+		elif a.begins_with("--at="):
+			_at = a.substr(5)
 	if DisplayServer.get_name() == "headless":
 		print("city_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -116,6 +128,43 @@ func _run() -> void:
 			hero_x = bx - 4
 	player.global_position = world.cell_to_world(Vector2i(hero_x, int(surface[hero_x]) - 1))
 	player.set("facing", 1)
+	# Точка камеры в px (INF — по клетке center, как у видов улицы).
+	var cam_px: Vector2 = Vector2.INF
+	if _view == "inside" or _view == "shop":
+		var house = _house_of(world, _trade)
+		if house == null:
+			push_error("city_shot: в городе нет дома «%s»" % _trade)
+			quit(1)
+			return
+		var door: Vector2 = house.call("door_pos")
+		var left: Vector2 = house.get("floor_left")
+		if _view == "shop":
+			# Фасад крупно: дверь с вывеской посередине, герой у двери.
+			zoom = 3.0
+			player.global_position = door + Vector2(26.0, 5.0)
+			player.set("facing", -1)
+			cam_px = Vector2(left.x + float(house.call("wall_w")) * 0.5, left.y - 62.0)
+			center = world.world_to_cell(door)
+		else:
+			player.call("_enter_house", house)
+			var it = house.get("interior")
+			var size: Vector2 = Vector2(float(it.get("cols")), float(it.get("rows"))) * 16.0
+			var view: Vector2 = root.get_visible_rect().size
+			zoom = clampf(floorf(minf(view.x / (size.x + 48.0), view.y / (size.y + 40.0)) * 2.0) * 0.5, 1.0, 4.0)
+			cam_px = (it as Node2D).global_position + Vector2(size.x * 0.5, -(size.y - 32.0) * 0.5)
+			# В файл идёт только дом с полями: вокруг него на экране — тёмный фон во всё окно.
+			var half: Vector2i = Vector2i((size * zoom * 0.5).ceil()) + Vector2i(24, 24)
+			_crop = Rect2i(Vector2i(view * 0.5) - half, half * 2).intersection(Rect2i(Vector2i.ZERO, Vector2i(view)))
+			var stand: Dictionary = {}
+			for x in it.get("items"):
+				if (_at == "" and int(x["f"]) == 0 and stand.is_empty()) or String(x["kind"]) == _at:
+					stand = x
+			if not stand.is_empty():
+				player.global_position = it.call("item_pos", stand) + Vector2(10.0, 0.0)
+				player.set("facing", -1)
+			await _frames(30)
+			# В кадре — только дом: значки клавиш и рамки поверх мира (слои интерфейса) прячем.
+			_hide_layers(root)
 	if _view == "cable":
 		# Гондола ждёт у площади: герой садится, и она уже над крышами — в первом пролёте.
 		var plan: Dictionary = world.get("city_cable")
@@ -146,16 +195,41 @@ func _run() -> void:
 	if _view != "land":
 		world.reveal_around(center, 70)
 	cam.zoom = Vector2(zoom, zoom)
-	cam.global_position = world.cell_to_world(center)
+	cam.global_position = cam_px if cam_px.is_finite() else world.cell_to_world(center)
 	cam.reset_smoothing()
 	await _frames(40)
 	var img: Image = root.get_texture().get_image()
+	if _crop.has_area():
+		img = img.get_region(_crop)
 	var path: String = ProjectSettings.globalize_path(_out)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var err: int = img.save_png(path)
 	print("city_shot: %s (%d) %dx%d, вид %s, масштаб %.2f, ратуша %d, пекарня %d" % [path, err, img.get_width(),
 			img.get_height(), _view, zoom, hall_x, bakery_x])
 	quit(0 if err == OK else 1)
+
+
+## Ближний к площади дом города с делом trade (VillageHouse.trade); null — такого нет.
+func _house_of(world: Node, trade: String):
+	var best = null
+	var best_d: float = INF
+	var mid: float = float(int(world.get("W")) / 2 * 16)
+	for h in world.get("village_houses"):
+		if String(h.call("trade")) != trade:
+			continue
+		var d: float = absf((h.get("floor_left") as Vector2).x + float(h.call("wall_w")) * 0.5 - mid)
+		if d < best_d:
+			best_d = d
+			best = h
+	return best
+
+
+func _hide_layers(node: Node) -> void:
+	for child in node.get_children():
+		if child is CanvasLayer:
+			(child as CanvasLayer).visible = false
+		else:
+			_hide_layers(child)
 
 
 func _frames(n: int) -> void:
