@@ -3984,6 +3984,52 @@ func _rent(m: SkiRental) -> void:
 			int(Balance.RENT_ITEM[id]))
 
 
+## Лавка Города котиков (CityShop, docs/city.md, «Лавки»): купить товар дня у вещи kind.
+## Рыбки — из своего кошелька, вещь кладёт тот, у кого инвентарь героя: свой — сразу, герою
+## клиента — хост по InvOp.RENT (отказ — рыбки назад). В мастерской и в сценариях без
+## кошелька — бесплатно, как в прокате.
+func shop_buy(kind: String) -> void:
+	var deal: Array = CityShop.offer(kind, Game.day_number)
+	if deal.is_empty():
+		return
+	var id: int = int(deal[0])
+	var cost: int = int(deal[2])
+	var free: bool = (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
+	if not free and not Profile.spend_fish(cost):
+		_notify(Tr.f("Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы",
+				{"need": cost, "have": Profile.read_fish()}), Color(1.0, 0.75, 0.55))
+		return
+	var what: String = CityShop.ware_text(id, int(deal[1]))
+	var said: String = Tr.f("Куплено: {what} за {price}", {"what": what, "price": CityShop.price_text(cost)})
+	if Game.creative:
+		said = Tr.f("Куплено: {what} — бесплатно: это мастерская", {"what": what})
+	if net_role == NetRole.OWNER:
+		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
+			if not ok:
+				if not free:
+					Profile.add_fish(cost)
+				_notify(text if text != "" else Tr.s("Лавка не выдала покупку — рыбки вернулись"), Color(1.0, 0.75, 0.55))
+				return
+			_shop_bought(said, text, id))
+		return
+	var res: Dictionary = CityShop.hand_out(self, id)
+	if not bool(res["ok"]):
+		if not free:
+			Profile.add_fish(cost)
+		_notify(String(res["text"]), Color(1.0, 0.75, 0.55))
+		return
+	_shop_bought(said, String(res["text"]), id)
+
+
+## Покупка выдана: монетка — тому, кто платит, строка о покупке и, если рюкзак был полон, —
+## где она лежит.
+func _shop_bought(said: String, note: String, id: int) -> void:
+	_sfx_self("coin", -6.0)
+	_notify(said, Color(1.0, 0.86, 0.5), id)
+	if note != "":
+		_notify(note, Color(1.0, 0.86, 0.5), id)
+
+
 ## Занять ничей прокат: свой герой — сразу, герой клиента — командой хосту.
 func _rent_claim(m: SkiRental) -> void:
 	if net_role == NetRole.OWNER:

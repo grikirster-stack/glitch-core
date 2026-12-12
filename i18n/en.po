@@ -1135,6 +1135,10 @@ msgstr[0] "worm"
 msgstr[1] "worms"
 
 #: scripts/entities/house_interior.gd
+msgid "[E] — купить: {what} за {price}"
+msgstr "[E] — buy: {what} for {price}"
+
+#: scripts/entities/house_interior.gd
 msgid "Банк Города котиков. Кассир пересчитал: у тебя {n} {fish}. Всё сходится!"
 msgstr "Cat City Bank. The teller counted: you have {n} {fish}. It all adds up!"
 
@@ -1149,22 +1153,6 @@ msgstr "A barrel of herring. One is wagging its tail — fresh!"
 #: scripts/entities/house_interior.gd
 msgid "Буль-буль! Рыбки пускают пузыри. Эти не на продажу — это друзья."
 msgstr "Blub-blub! The fish blow bubbles. These are not for sale — they are friends."
-
-#: scripts/entities/house_interior.gd
-msgid "В ящиках морковка и капуста. Хрум!"
-msgstr "Carrots and cabbage in the crates. Crunch!"
-
-#: scripts/entities/house_interior.gd
-msgid "Витрина пекарни: пироги с вишней, ещё тёплые. Свой испеки в печи — она рядом!"
-msgstr "The bakery display: cherry pies, still warm. Bake your own in the oven — it is right here!"
-
-#: scripts/entities/house_interior.gd
-msgid "Зелёная лавка: яблоки, вишни и кокосы — всё, что растёт на Мурре. Нюх-нюх!"
-msgstr "The green shop: apples, cherries and coconuts — everything that grows on Murra. Sniff-sniff!"
-
-#: scripts/entities/house_interior.gd
-msgid "Лавка игрушек: заводная мышка побежала по прилавку — пи-пи-пи!"
-msgstr "The toy shop: the wind-up mouse runs along the counter — squeak-squeak!"
 
 #: scripts/entities/house_interior.gd
 msgid "Мешки с мукой. Мука — из колосков: из {n} колосков — мешочек. Апчхи!"
@@ -1199,10 +1187,6 @@ msgid "Раз монетка, два монетка… Мяу, сбился! М�
 msgstr "One coin, two coins… Meow, lost count! The coins here are golden fish."
 
 #: scripts/entities/house_interior.gd
-msgid "Рыбная лавка: карасики на льду, окуньки и одна очень важная щука. Пахнет морем!"
-msgstr "The fish shop: carp on ice, perch and one very important pike. It smells like the sea!"
-
-#: scripts/entities/house_interior.gd
 msgid "Флаг Города котиков: золотая рыбка на синем. Мяу-ура!"
 msgstr "The flag of Cat City: a golden fish on blue. Meow-hooray!"
 
@@ -1223,14 +1207,6 @@ msgid "включить вентилятор"
 msgstr "turn on the fan"
 
 #: scripts/entities/house_interior.gd
-msgid "выбрать рыбку на прилавке"
-msgstr "pick a fish on the counter"
-
-#: scripts/entities/house_interior.gd
-msgid "завести игрушечную мышку"
-msgstr "wind up the toy mouse"
-
-#: scripts/entities/house_interior.gd
 msgid "заглянуть в бочку"
 msgstr "peek into the barrel"
 
@@ -1241,10 +1217,6 @@ msgstr "peek into the bowl"
 #: scripts/entities/house_interior.gd
 msgid "заглянуть в рюкзак"
 msgstr "peek into the backpack"
-
-#: scripts/entities/house_interior.gd
-msgid "заглянуть в ящики"
-msgstr "peek into the crates"
 
 #: scripts/entities/house_interior.gd
 msgid "испечь пирог: мука, яйцо, вишни и уголь"
@@ -1293,14 +1265,6 @@ msgstr "water the flowers"
 #: scripts/entities/house_interior.gd
 msgid "помахать флагом города"
 msgstr "wave the city flag"
-
-#: scripts/entities/house_interior.gd
-msgid "понюхать пироги на витрине"
-msgstr "sniff the pies in the display"
-
-#: scripts/entities/house_interior.gd
-msgid "понюхать яблоки на прилавке"
-msgstr "sniff the apples on the counter"
 
 #: scripts/entities/house_interior.gd
 msgid "послушать историю"
@@ -1377,6 +1341,22 @@ msgstr "something shiny… take a look"
 #: scripts/entities/phantom.gd
 msgid "Тень рассеяна! Хорошая работа."
 msgstr "The shadow is gone! Good job."
+
+#: scripts/entities/player.gd
+msgid "Куплено: {what} за {price}"
+msgstr "Bought: {what} for {price}"
+
+#: scripts/entities/player.gd
+msgid "Куплено: {what} — бесплатно: это мастерская"
+msgstr "Bought: {what} — free: this is the Workshop"
+
+#: scripts/entities/player.gd
+msgid "Лавка не выдала покупку — рыбки вернулись"
+msgstr "The shop did not hand it over — your fish are back"
+
+#: scripts/entities/player.gd
+msgid "Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы"
+msgstr "Not enough fish: you need {need}, you have {have}. Fish come from kitty tasks, fishing and sunrises"
 
 #: scripts/entities/player.gd
 msgid "Под Большим деревом мягко: листва — упал и не ушибся!"
@@ -3008,6 +2988,24 @@ msgstr "A long-abandoned farm became shared — buildings: %d"
 #: scripts/world/chronicle.gd
 msgid "Хозяйство котика %s стало общим — построек: %d"
 msgstr "%s's farm became shared — buildings: %d"
+
+#: scripts/world/city_shop.gd
+msgid "В лавке такого нет"
+msgstr "The shop does not sell this"
+
+#: scripts/world/city_shop.gd
+msgid "Лавка далеко: покупают у прилавка"
+msgstr "The shop is far away: you buy at the counter"
+
+#: scripts/world/city_shop.gd
+msgid "Рюкзак полон: покупка лежит за дверью лавки"
+msgstr "Your backpack is full: the purchase is outside the shop door"
+
+#: scripts/world/city_shop.gd
+msgid "рыбку"
+msgid_plural "рыбок"
+msgstr[0] "fish"
+msgstr[1] "fish"
 
 #: scripts/world/farm_board.gd
 msgid " — берёт из сундука"

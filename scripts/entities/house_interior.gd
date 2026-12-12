@@ -16,6 +16,7 @@ extends Node2D
 ## окошко кассира, сейф и стопки монет, в рыбной лавке прилавок со льдом, аквариум и бочка,
 ## в зелёной — яблоки и ящики, в лавке игрушек — заводная мышка, в пекарне — печь, витрина
 ## и мешки с мукой, в ратуше — стол с печатью, доска объявлений и флаг. Выше — жильё.
+## Прилавки лавок и витрина пекарни торгуют: E — купить товар дня за рыбки (CityShop).
 ##
 ## Что поделать (E рядом с вещью):
 ##   * лежанка — вздремнуть: здоровье полное;
@@ -90,17 +91,13 @@ const ACTIONS: Dictionary = {
 	"clock": "посмотреть на часы",
 	"picture": "посмотреть картину",
 	# Город котиков: лавки, банк, пекарня и ратуша (TRADE_ITEMS).
-	"counter_fish": "выбрать рыбку на прилавке",
+	# У прилавков лавок подписи нет: их подсказка — товар дня и цена (CityShop).
 	"aquarium": "посмотреть на рыбок в аквариуме",
 	"barrel": "заглянуть в бочку",
-	"counter_green": "понюхать яблоки на прилавке",
-	"crates": "заглянуть в ящики",
 	"teller": "спросить в окошке про свои рыбки",
 	"safe": "покрутить ручку сейфа",
 	"coins": "пересчитать монетки",
-	"counter_toys": "завести игрушечную мышку",
 	"toy_shelf": "потрогать игрушки на полке",
-	"counter_pie": "понюхать пироги на витрине",
 	"flour": "потрогать мешок с мукой",
 	"desk": "поставить печать ратуши",
 	"board": "почитать объявления",
@@ -645,6 +642,11 @@ func hint_at(gpos: Vector2) -> String:
 		return "W / S — лезть по лесенке"
 	var it: Dictionary = item_near(gpos)
 	if not it.is_empty():
+		# Прилавок лавки: подсказка говорит, что сегодня продают и почём (CityShop).
+		var deal: Array = CityShop.offer(String(it["kind"]), Game.day_number)
+		if not deal.is_empty():
+			return Tr.f("[E] — купить: {what} за {price}", {"what": CityShop.ware_text(int(deal[0]), int(deal[1])),
+					"price": CityShop.price_text(int(deal[2]))})
 		return "[E] — %s" % Tr.s(String(ACTIONS.get(String(it["kind"]), "посмотреть")))
 	if ladder_c >= 0 and ladder_at(gpos, Vector2(12.0, 22.0)):
 		return "W / S — лезть по лесенке"
@@ -658,6 +660,12 @@ func interact(it: Dictionary, p) -> String:
 	var oi: int = house.owner_index()
 	var host: String = Village.npc_name(oi) if oi >= 0 else ("пекарни" if oi == VillageHouse.BAKERY else
 			("горожанина" if oi == VillageHouse.TOWN else "героя"))
+	# Прилавок лавки Города котиков: E — купить товар дня за рыбки (строку о покупке пишет герой).
+	if CityShop.sells(kind) and p != null:
+		_fx.append(["mouse" if kind == "counter_toys" else "sparkle", at + (Vector2.ZERO if kind == "counter_toys"
+				else Vector2(0.0, -44.0)), 1.6 if kind == "counter_toys" else 0.8])
+		p.shop_buy(kind)
+		return ""
 	match kind:
 		"bed":
 			# Лежанка в домике — как своя (усталость и сон): котик ложится, спит быстро
@@ -740,20 +748,12 @@ func interact(it: Dictionary, p) -> String:
 		"picture":
 			return "Картина: фонтан Мурграда с крылатой кошкой и радугой."
 		# --- Город котиков: что на вывеске, то и внутри.
-		"counter_fish":
-			_fx.append(["sparkle", at + Vector2(0.0, -12.0), 0.8])
-			return Tr.s("Рыбная лавка: карасики на льду, окуньки и одна очень важная щука. Пахнет морем!")
 		"aquarium":
 			_fx.append(["bubbles", at + Vector2(0.0, -14.0), 1.6])
 			return Tr.s("Буль-буль! Рыбки пускают пузыри. Эти не на продажу — это друзья.")
 		"barrel":
 			_fx.append(["drops", at + Vector2(0.0, -26.0), 0.8])
 			return Tr.s("Бочка с селёдкой. Одна машет хвостиком — свежая!")
-		"counter_green":
-			_fx.append(["sparkle", at + Vector2(0.0, -12.0), 0.8])
-			return Tr.s("Зелёная лавка: яблоки, вишни и кокосы — всё, что растёт на Мурре. Нюх-нюх!")
-		"crates":
-			return Tr.s("В ящиках морковка и капуста. Хрум!")
 		"teller":
 			# Рыбки живут в профиле игрока (Profile): кассир их только пересчитывает.
 			_fx.append(["sparkle", at + Vector2(0.0, -22.0), 1.0])
@@ -768,15 +768,9 @@ func interact(it: Dictionary, p) -> String:
 			_fx.append(["sparkle", at + Vector2(0.0, -14.0), 1.0])
 			Sfx.play("coin", -12.0, 1.2)
 			return Tr.s("Раз монетка, два монетка… Мяу, сбился! Монетки тут — золотые рыбки.")
-		"counter_toys":
-			_fx.append(["mouse", at, 1.6])
-			return Tr.s("Лавка игрушек: заводная мышка побежала по прилавку — пи-пи-пи!")
 		"toy_shelf":
 			_fx.append(["spin", at + Vector2(0.0, -34.0), 1.0])
 			return Tr.s("На полке кубики, мишка и маленький котолёт. Вжух — полетел!")
-		"counter_pie":
-			_fx.append(["sparkle", at + Vector2(0.0, -20.0), 0.8])
-			return Tr.s("Витрина пекарни: пироги с вишней, ещё тёплые. Свой испеки в печи — она рядом!")
 		"flour":
 			_fx.append(["puff", at + Vector2(0.0, -16.0), 0.9])
 			return Tr.f("Мешки с мукой. Мука — из колосков: из {n} колосков — мешочек. Апчхи!",
@@ -849,6 +843,40 @@ func _draw() -> void:
 	draw_texture(_tex, _tex_at)
 	cv = PixelCanvas.live(self)
 	_draw_live()
+	_draw_wares()
+
+
+## Товар дня лавок (CityShop): над прилавком висит ценник — значок товара, сколько штук и
+## цена в рыбках. Рисуется каждый кадр: со сменой товар другой.
+func _draw_wares() -> void:
+	for it in items:
+		var deal: Array = CityShop.offer(String(it["kind"]), Game.day_number)
+		if deal.is_empty():
+			continue
+		var cx: float = roundf((float(it["c"]) + float(it["w"]) * 0.5) * C)
+		var card: Rect2 = Rect2(cx - 10.0, floor_y(int(it["f"])) - 55.0, 20.0, 26.0)
+		draw_rect(Rect2(cx - 1.0, card.position.y - 4.0, 2.0, 3.0), OUT)
+		draw_rect(card.grow(1.0), OUT)
+		draw_rect(card, Color("#FFF8EA"))
+		var tex: Texture2D = DB.item_texture(int(deal[0]))
+		if tex != null:
+			draw_texture_rect(tex, Rect2(card.position + Vector2(2.0, 1.0), Vector2(16.0, 16.0)), false)
+		if int(deal[1]) > 1:
+			var many: String = "×%d" % int(deal[1])
+			var mw: float = PixelCanvas.glyphs_width(many)
+			draw_rect(Rect2(card.end.x - mw - 2.0, card.position.y + 11.0, mw + 2.0, 7.0), Color("#FFF8EA"))
+			PixelCanvas.draw_glyphs(self, Vector2(card.end.x - mw - 1.0, card.position.y + 12.0), many, OUT)
+		# Цена: число и рыбка — посередине нижней строки.
+		var label: String = str(int(deal[2]))
+		var lw: float = PixelCanvas.glyphs_width(label)
+		var lx: float = card.position.x + roundf((card.size.x - lw - 9.0) * 0.5)
+		var ly: float = card.position.y + 19.0
+		PixelCanvas.draw_glyphs(self, Vector2(lx, ly), label, OUT)
+		var fish: Color = Color("#F09A4A")
+		draw_rect(Rect2(lx + lw + 2.0, ly + 1.0, 4.0, 3.0), fish)
+		draw_rect(Rect2(lx + lw + 3.0, ly, 2.0, 5.0), fish)
+		draw_rect(Rect2(lx + lw + 6.0, ly, 1.0, 5.0), fish.darkened(0.2))
+		draw_rect(Rect2(lx + lw + 3.0, ly + 2.0, 1.0, 1.0), OUT)
 
 
 func _bake() -> void:
