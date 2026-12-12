@@ -2572,9 +2572,12 @@ func _draw_doppel() -> void:
 	if frozen and sin(t * 7.0) > 0.3:
 		draw_rect(Rect2(r.position - Vector2(1.0, 0.0), r.size), SPLIT_RED)
 		draw_rect(Rect2(r.position + Vector2(1.0, 0.0), r.size), SPLIT_CYAN)
+	# Нитки света на рисунке двойник копирует вместе с рисунком (полоски несут свечение) — и
+	# ночью они у него тоже не темнеют: иначе двойника выдавала бы тёмная грудка.
 	Avatar.draw(self, lay, lk, {"breath": t, "impostor": true, "outfit": BiomeStyle.outfit(World.biome),
 			"lit": sin(t * rate) > 0.1, "tint": STUN_TINT, "tint_k": 0.55 if stun > 0.0 else 0.0, "shadow": false,
-			"stitch": _mask_stitch() if masked else lay.get("stitch", [])})
+			"stitch": _mask_stitch() if masked else lay.get("stitch", []),
+			"amb": SkyBackdrop.ambient(Game.daylight())})
 	if NetTeam.lamp_state(self) == NetTeam.Lamp.RED:   # СЕТЬ (MP-J): на перекличке — красный
 		Avatar.draw_rollcall(self, lay, false)
 	_face(false)

@@ -896,6 +896,13 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 			rec["sec"] = float(e["sec"])
 			if player != null:
 				player.net_rent(int(e["gear"]), float(e["sec"]))
+		NetCodec.Ev.THREAD:
+			# Нитка света (LightThreads): лепестки хост уже списал, нашивка — в своём профиле.
+			rec["thread"] = int(e["thread"])
+			if player != null:
+				player.thread_granted(int(e["thread"]))
+			else:
+				Atelier.grant_light(int(e["thread"]))   # героя на сцене нет, а лепестки уже списаны: нитку не теряем
 	net_events.append(rec)
 	if net_events.size() > NET_EVENT_LOG:
 		net_events.pop_front()

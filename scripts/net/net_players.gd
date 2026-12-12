@@ -93,6 +93,7 @@ func start(p_main: Node) -> void:
 	Net.session_ended.connect(_end)
 	Net.peer_joined.connect(_on_peer_joined)
 	Net.peer_left.connect(_on_peer_left)
+	Net.roster_changed.connect(_on_roster_changed)
 	if Net.is_online():
 		_begin()
 
@@ -168,19 +169,40 @@ func dna_of(info: Dictionary) -> int:
 	return Dna.from_patch(Atelier.decode(String(info.get("chest", ""))))
 
 
-## Одеть героя игрока из списка: рисунок — как велят настройки, ДНК — с нашивки.
+## Нитки света, с которыми на этом экране рисуется рисунок игрока из списка: в списке их нет,
+## когда игра рисунки не раздаёт.
+func light_of(info: Dictionary) -> int:
+	return Atelier.light_clean(int(info.get("light", 0)))
+
+
+## Одеть героя игрока из списка: рисунок и нитки света на нём — как велят настройки, ДНК — с
+## нашивки. Хост ещё помнит, какие нитки у игрока есть (запись threads из его приветствия):
+## по ним прокси отвечает «такая нитка уже вшита».
 func _dress(h: Player, info: Dictionary) -> void:
-	h.set_chest(chest_of(info))
+	h.set_chest(chest_of(info), light_of(info))
 	h.dna = dna_of(info)
+	if info.has("threads"):
+		h.threads = Atelier.light_clean(int(info["threads"]))
+
+
+## Список игроков сменился (кто-то вшил нитку света): герои переодеваются сразу.
+func _on_roster_changed() -> void:
+	if not _active:
+		return
+	for id in heroes:
+		var h: Player = heroes[id]
+		if is_instance_valid(h) and Net.peers.has(id):
+			_dress(h, Net.peers[id])
 
 
 ## Свой герой в сети носит тот рисунок, что ушёл хосту в приветствии. Игра рисунки не
 ## раздаёт — и свой не носит: иначе казалось бы, что его видят все. Об этом сказано словами.
 func _dress_own(own: Player) -> void:
 	var mine: PackedByteArray = Atelier.decode(String(Net.local_profile.get("chest", "")))
+	own.threads = Atelier.light_clean(int(Net.local_profile.get("light", own.threads)))
 	if Net.patterns_on():
 		if Net.local_profile.has("chest"):
-			own.set_chest(mine)
+			own.set_chest(mine, own.threads)
 		return
 	if not own.chest.is_empty() or Atelier.used(mine) > 0:
 		Game.notify(Atelier.NOTE_OFF + ".", Color(0.8, 0.8, 0.85))

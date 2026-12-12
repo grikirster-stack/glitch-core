@@ -1379,6 +1379,11 @@ func _place_hint() -> String:
 		return HINT_EAT
 	if not st.is_empty() and World.seed_kind(st.id) != "":
 		return HINT_PLANT
+	# Лепестки цветка света в лапе: нитка света в нашивку (LightThreads) — сколько лепестков
+	# нужно и что сделает правая кнопка (на телефоне — тап в режиме «строить»: строку для
+	# пальца подсказка даёт сама). Нитка уже вшита — подсказки нет.
+	if not st.is_empty() and LightThreads.kind_of(st.id) != 0:
+		return LightThreads.hint(LightThreads.kind_of(st.id), int(player.threads), player.inv.count_of(st.id), UI.touch_on)
 	# Звёздочка ниндзя в лапе: бросают в сторону курсора, досягаемость ни при чём.
 	if not st.is_empty() and DB.item_place(st.id).begins_with("throw:"):
 		return HINT_THROW

@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 102
-const SCHEMA_HASH: String = "5e3658e8b248d385bba566f786c6b130"
+const SCHEMA_PROTO: int = 103
+const SCHEMA_HASH: String = "c3fd38860127dc4c00791c8f33f85848"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -163,12 +163,31 @@ func _codec() -> bool:
 	# Рукопожатие
 	var hello: Dictionary = {"proto": 1, "build": "0.5.0", "uid": -9223372036854775807, "nick": "Аня",
 			"look": 0xFFFF, "skills": Skills.pack({"dig": 3, "luck": 1}),
-			"chest": HEART}   # рисунок из ателье (PROTO 83)
+			"chest": HEART,   # рисунок из ателье (PROTO 83)
+			"light": 0x85}    # нитки света на нём (PROTO 103)
 	ok("hello туда-обратно", NetCodec.decode_hello(NetCodec.encode_hello(hello)) == hello)
+	# Игра старше ниток света шлёт приветствие без поля light — и пробой «Наших миров», и входом.
+	# Хост его читает (ниток нет): иначе вместо «версии разные — обнови игру» она получила бы
+	# «неверное рукопожатие». Прочие поля обязательны, как и были.
+	var old_hello: Dictionary = hello.duplicate()
+	old_hello.erase("light")
+	var old_read: Dictionary = NetCodec.decode_hello(var_to_bytes(old_hello))
+	var no_chest: Dictionary = hello.duplicate()
+	no_chest.erase("chest")
+	var bad_light: Dictionary = hello.duplicate()
+	bad_light["light"] = "все"
+	ok("hello без поля light (игра старше ниток света) читается: ниток нет, остальное на месте",
+			int(old_read.get("light", -1)) == 0 and int(old_read.get("proto", -1)) == 1 and String(old_read.get("chest", "")) == HEART
+			and NetCodec.decode_hello(var_to_bytes(no_chest)).is_empty() and NetCodec.decode_hello(var_to_bytes(bad_light)).is_empty())
+	var old_join: Dictionary = NetS.check_hello(old_read, {"proto": NetS.PROTO, "build": "0.5.0", "free_slot": 1})
+	ok("старой игре хост отвечает про версии, а не «неверное рукопожатие»",
+			not bool(old_join["ok"]) and String(old_join["reason"]).begins_with("версии разные: протокол хоста %d" % NetS.PROTO),
+			String(old_join["reason"]))
 	# Самое длинное приветствие: ник в шестнадцать русских букв, длинная сборка, рисунок на
 	# весь холст — и всё ещё с запасом до предела.
 	var fat: Dictionary = {"proto": NetS.PROTO, "build": "v123.456.789-rc.12", "uid": 9223372036854775807,
-			"nick": "Абвгдежзийклмноп", "look": 0xFFFF, "skills": 0xFFFF, "chest": "f".repeat(Atelier.CELLS)}
+			"nick": "Абвгдежзийклмноп", "look": 0xFFFF, "skills": 0xFFFF, "chest": "f".repeat(Atelier.CELLS),
+			"light": 0xFF}
 	var fat_b: PackedByteArray = NetCodec.encode_hello(fat)
 	ok("hello с рисунком на весь холст помещается в %d Б с запасом" % NetCodec.HELLO_MAX,
 			fat_b.size() <= NetCodec.HELLO_MAX - 96 and NetCodec.decode_hello(fat_b) == fat, "%d Б" % fat_b.size())
@@ -200,10 +219,10 @@ func _codec() -> bool:
 			and NetCodec.decode_welcome(wb) == welcome and wp.from_wire(wire) == pack_src, str(wb.size()))
 
 	# Список игроков
-	var roster: Array = [{"slot": 0, "peer": 1, "uid": -1, "look": 0, "nick": "Хост", "chest": "", "tag": ""},
+	var roster: Array = [{"slot": 0, "peer": 1, "uid": -1, "look": 0, "nick": "Хост", "chest": "", "light": 0, "tag": ""},
 			{"slot": 3, "peer": 2147483647, "uid": 9223372036854775807, "look": 0xFFFF, "nick": "Ёжик_42",
-			"chest": HEART, "tag": "0123456789ab"}]
-	ok("ROSTER туда-обратно: игрок без рисунка и метки, игрок с рисунком и меткой",
+			"chest": HEART, "light": 0x85, "tag": "0123456789ab"}]
+	ok("ROSTER туда-обратно: игрок без рисунка и метки, игрок с рисунком, нитками света и меткой",
 			NetCodec.decode_roster(NetCodec.encode_roster(roster)) == roster)
 	var rb: PackedByteArray = NetCodec.encode_roster(roster)
 	ok("ROSTER обрезанный → null", NetCodec.decode_roster(rb.slice(0, rb.size() - 1)) == null)
@@ -219,8 +238,17 @@ func _codec() -> bool:
 			and String(NetCodec.decode_roster(bare_b)[0]["chest"]) == "", "%d и %d Б" % [bare_b.size(), worn_b.size()])
 	var junk: Array = [{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост", "chest": "не рисунок"}]
 	ok("ROSTER: мусор вместо рисунка в список не попадает", NetCodec.encode_roster(junk) == bare_b)
-	var odd: PackedByteArray = bare_b.slice(0, bare_b.size() - 2)      # без длин рисунка и метки
-	ok("ROSTER: блок рисунка чужой длины → null", NetCodec.decode_roster(odd + PackedByteArray([5, 1, 2, 3, 4, 5, 0])) == null)
+	var odd: PackedByteArray = bare_b.slice(0, bare_b.size() - 3)      # без длины рисунка, ниток и длины метки
+	ok("ROSTER: блок рисунка чужой длины → null", NetCodec.decode_roster(odd + PackedByteArray([5, 1, 2, 3, 4, 5, 0, 0])) == null
+			and NetCodec.decode_roster(odd + PackedByteArray([0, 0, 0])) != null)
+	# Нитки света (PROTO 103): один байт на игрока, всегда; лишние биты и то, что хост не
+	# поделился (ключа threads в записи) клиентам не уходят.
+	var lit: Array = [{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост", "chest": HEART, "light": 0x185, "threads": 0xFF}]
+	var lit_b: PackedByteArray = NetCodec.encode_roster(lit)
+	var lit_back: Dictionary = NetCodec.decode_roster(lit_b)[0]
+	ok("ROSTER: нитки света — байт на игрока: с нитками и без кадр одной длины, чужие биты и threads не едут",
+			lit_b.size() == worn_b.size() and int(lit_back["light"]) == 0x85 and not lit_back.has("threads")
+			and int(NetCodec.decode_roster(bare_b)[0]["light"]) == 0, "%d Б, нитки %d" % [lit_b.size(), int(lit_back.get("light", -1))])
 	# Метка игрока (PlayerTag): двенадцать шестнадцатеричных знаков или ничего.
 	var tagged: Array = [{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост", "tag": "00ff00ff00ff"}]
 	var tagged_b: PackedByteArray = NetCodec.encode_roster(tagged)
@@ -426,6 +454,12 @@ func _codec() -> bool:
 			is_zero_approx(float(NetCodec.decode_event(NetCodec.encode_rent(Vector2.ZERO, 0, 0.0)).get("sec", -1.0)))
 			and is_equal_approx(float(NetCodec.decode_event(NetCodec.encode_rent(Vector2.ZERO, 1, 1.0e6)).get("sec", -1.0)), 65535.0))
 	ok("EVENT срок проката битый → {}", NetCodec.decode_event(NetCodec.encode_rent(Vector2.ZERO, 1, 5.0).slice(0, 7)).is_empty())
+	# Нитка света (PROTO 103): хост говорит владельцу героя, какая нитка вшита.
+	var et: Dictionary = NetCodec.decode_event(NetCodec.encode_thread(Vector2(40, 50), Atelier.LIGHT_RAINBOW))
+	ok("EVENT нитка света: номер нитки; битый → {}", et.get("type") == NetCodec.Ev.THREAD
+			and int(et.get("thread", -1)) == Atelier.LIGHT_RAINBOW and NetCodec.Ev.THREAD == NetCodec.Ev.RENT + 1
+			and NetCodec.decode_event(NetCodec.encode_thread(Vector2.ZERO, 1) + PackedByteArray([0])).is_empty()
+			and NetCodec.decode_event(NetCodec.encode_thread(Vector2.ZERO, 1).slice(0, 5)).is_empty(), str(et))
 	var snd_ok: bool = NetCodec.SOUNDS.size() <= 256
 	for i in NetCodec.SOUNDS.size():
 		snd_ok = snd_ok and NetCodec.sound_id(NetCodec.sound_name(i)) == i

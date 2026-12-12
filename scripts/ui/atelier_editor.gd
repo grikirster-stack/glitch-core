@@ -26,6 +26,9 @@ const C_EDGE: Color = Color(0.35, 0.55, 0.75, 0.8)
 const C_PICK: Color = Color(1.0, 0.9, 0.5)
 ## Точка канвы — такая доля клетки.
 const GUIDE_DOT: float = 0.3
+## Искорка нитки света: крестик на образце цвета, который светится, и блик на клетке, вышитой им.
+const C_SPARK: Color = Color(1.0, 1.0, 0.92, 0.95)
+const SPARK: float = 4.0
 ## Высота кнопки инструмента под палитрой, как у кнопок меню.
 const TOOL_H: float = 52.0
 # Подсказки: надпись переводит их сама (docs/adr/0013-localization.md).
@@ -42,6 +45,15 @@ var last_note: String = ""
 ## Сколько ниток у котика: подарок и катушки. Читается из профиля при открытии и после
 ## покупки (refresh_threads), а не на каждую клетку.
 var threads_total: int = Atelier.GIFT
+## Нитки света котика (маска Atelier.light_bit, из профиля): цвета, что светятся, помечены
+## искоркой — и в палитре, и на холсте. Вшивают их в мире, за лепестки (LightThreads).
+var light: int = 0:
+	set(v):
+		light = v
+		_lit = Atelier.lit_colors(v)
+		_refresh_labels()
+		queue_redraw()
+var _lit: int = 0
 ## Схема для вышивки (Atelier.guide_cells): канва из точек поверх холста. Пусто — без схемы.
 var guide: PackedByteArray = PackedByteArray():
 	set(v):
@@ -88,7 +100,14 @@ func _refresh_labels() -> void:
 	if _color_label == null:
 		return
 	_color_label.text = tr("Ластик") if color == 0 else tr("Цвет: %s") % tr(Atelier.PALETTE_NAMES[color])
+	if color != 0 and glows(color):
+		_color_label.text += tr(" · светится")
 	_hint_label.text = HINT_TOUCH if touch else HINT_MOUSE
+
+
+## Светится ли цвет палитры k у этого котика: вшита его нитка света — или радужная.
+func glows(k: int) -> bool:
+	return k > 0 and ((_lit >> k) & 1) != 0
 
 
 static func palette_size() -> Vector2:
@@ -131,6 +150,7 @@ func add_tool(b: Button) -> void:
 func load_profile(path: String = "") -> void:
 	profile_path = path
 	cells = Atelier.read(path)
+	light = Atelier.read_light(path)
 	_dirty = false
 	_stroke = 0
 	_last_cell = -1
@@ -337,6 +357,10 @@ func _draw() -> void:
 		var c: int = int(cells[i])
 		if c != 0:
 			draw_rect(cell_rect(i).grow(-1.0), Atelier.PALETTE[c])
+			if glows(c):
+				# В тёмной кайме: на белой клетке светлый блик иначе не виден.
+				draw_rect(glint_rect(cell_rect(i)).grow(1.0), Color(0.05, 0.05, 0.08, 0.55))
+				draw_rect(glint_rect(cell_rect(i)), C_SPARK)
 	for k in range(1, Atelier.W):
 		draw_rect(Rect2(float(k) * CELL, 0.0, 1.0, grid.size.y), C_GRID)
 	for k in range(1, Atelier.H):
@@ -354,6 +378,29 @@ func _draw() -> void:
 					Color(1, 1, 1, 0.75), 3.0)
 		else:
 			draw_rect(r, Atelier.PALETTE[k])
+			if glows(k):
+				_draw_spark(r)
 		draw_rect(r, Color(0, 0, 0, 0.5), false, 1.0)
 		if k == color:
 			draw_rect(r.grow(3.0), C_PICK, false, 3.0)
+
+
+## Блик в правом верхнем углу вышитой клетки, что светится: один квадратик — на холсте клеток
+## много, крестик на каждой рябил бы.
+func glint_rect(r: Rect2) -> Rect2:
+	return Rect2(r.end.x - SPARK * 2.5, r.position.y + SPARK * 1.5, SPARK, SPARK)
+
+
+## Искорка в правом верхнем углу образца цвета, что светится: крестик из пяти квадратиков в
+## тёмной кайме — виден и на белом, и на чёрном.
+func spark_rect(r: Rect2) -> Rect2:
+	return Rect2(r.end.x - SPARK * 4.0, r.position.y + SPARK, SPARK * 3.0, SPARK * 3.0)
+
+
+func _draw_spark(r: Rect2) -> void:
+	var s: Rect2 = spark_rect(r)
+	var mid: Vector2 = s.position + Vector2(SPARK, SPARK)
+	draw_rect(Rect2(mid.x - 1.0, s.position.y - 1.0, SPARK + 2.0, s.size.y + 2.0), Color(0.05, 0.05, 0.08, 0.7))
+	draw_rect(Rect2(s.position.x - 1.0, mid.y - 1.0, s.size.x + 2.0, SPARK + 2.0), Color(0.05, 0.05, 0.08, 0.7))
+	draw_rect(Rect2(mid.x, s.position.y, SPARK, s.size.y), C_SPARK)
+	draw_rect(Rect2(s.position.x, mid.y, s.size.x, SPARK), C_SPARK)

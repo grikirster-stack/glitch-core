@@ -303,6 +303,11 @@ msgid "чтение следов, прокладка перехода и соп�
 msgstr "reading tracks, building a crossing and escorting the kitties"
 
 #: scripts/core/atelier.gd
+#: scripts/core/dna.gd
+msgid "{a} и {b}"
+msgstr "{a} and {b}"
+
+#: scripts/core/atelier.gd
 msgid "Мимо холста"
 msgstr "Off the canvas"
 
@@ -323,6 +328,10 @@ msgid "Рыбки не списались — попробуй ещё раз"
 msgstr "The fish were not spent — try again"
 
 #: scripts/core/atelier.gd
+msgid "белая"
+msgstr "white"
+
+#: scripts/core/atelier.gd
 #: scripts/machines/light_bud.gd
 msgid "белый"
 msgstr "white"
@@ -332,9 +341,21 @@ msgid "бирюзовый"
 msgstr "teal"
 
 #: scripts/core/atelier.gd
+msgid "весь рисунок"
+msgstr "the whole design"
+
+#: scripts/core/atelier.gd
+msgid "голубая"
+msgstr "sky blue"
+
+#: scripts/core/atelier.gd
 #: scripts/machines/light_bud.gd
 msgid "голубой"
 msgstr "sky blue"
+
+#: scripts/core/atelier.gd
+msgid "жёлтая"
+msgstr "yellow"
 
 #: scripts/core/atelier.gd
 #: scripts/machines/light_bud.gd
@@ -344,6 +365,10 @@ msgstr "yellow"
 #: scripts/core/atelier.gd
 msgid "звезда"
 msgstr "star"
+
+#: scripts/core/atelier.gd
+msgid "зелёная"
+msgstr "green"
 
 #: scripts/core/atelier.gd
 #: scripts/machines/light_bud.gd
@@ -357,6 +382,10 @@ msgstr "brown"
 #: scripts/core/atelier.gd
 msgid "котик"
 msgstr "kitty"
+
+#: scripts/core/atelier.gd
+msgid "красная"
+msgstr "red"
 
 #: scripts/core/atelier.gd
 #: scripts/machines/light_bud.gd
@@ -384,7 +413,15 @@ msgid "персиковый"
 msgstr "peach"
 
 #: scripts/core/atelier.gd
+msgid "пурпурная"
+msgstr "purple"
+
+#: scripts/core/atelier.gd
 msgid "радуга"
+msgstr "rainbow"
+
+#: scripts/core/atelier.gd
+msgid "радужная"
 msgstr "rainbow"
 
 #: scripts/core/atelier.gd
@@ -410,6 +447,10 @@ msgstr "gray"
 #: scripts/core/atelier.gd
 #: scripts/machines/light_bud.gd
 msgid "синий"
+msgstr "blue"
+
+#: scripts/core/atelier.gd
+msgid "синяя"
 msgstr "blue"
 
 #: scripts/core/atelier.gd
@@ -880,10 +921,6 @@ msgid "ровная площадка"
 msgstr "flat ground"
 
 #: scripts/core/dna.gd
-msgid "{a} и {b}"
-msgstr "{a} and {b}"
-
-#: scripts/core/dna.gd
 msgid "{a}, {b} и {c}"
 msgstr "{a}, {b} and {c}"
 
@@ -933,6 +970,10 @@ msgid "три разных луча по очереди, каждый — не �
 msgstr "three different beams in turn, each for at least a quarter of the growth"
 
 #: scripts/core/item_notes.gd
+msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
+msgstr "Put it in a flower lamp: press E at the lamp while holding a petal — it glows that color"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и поставь на траву или землю (пальму — на песок): над ростком нужно место"
 msgstr "Hold it and place it on grass or dirt (a palm — on sand): the sprout needs room above"
 
@@ -943,6 +984,34 @@ msgstr "Hold a light flower petal and press E at the lamp: it will glow the colo
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
 msgstr "The second and third patch colors are blossoms in the crown; the more you stitched, the fuller the crown"
+
+#: scripts/core/item_notes.gd
+msgid "Вырос под белым лучом: коллектор днём или три цвета. Для фонарика и нитки света"
+msgstr "Grown under a white beam: a collector by day, or three colors. For a lamp or a light thread"
+
+#: scripts/core/item_notes.gd
+msgid "Вырос под голубым лучом: смесь зелёного и синего. Для фонарика и нитки света"
+msgstr "Grown under a sky blue beam: green mixed with blue. For a flower lamp or a light thread"
+
+#: scripts/core/item_notes.gd
+msgid "Вырос под жёлтым лучом: смесь красного и зелёного. Для фонарика и нитки света"
+msgstr "Grown under a yellow beam: red mixed with green. For a flower lamp or a light thread"
+
+#: scripts/core/item_notes.gd
+msgid "Вырос под зелёным лучом: горелка с медной рудой. Для фонарика и нитки света"
+msgstr "Grown under a green beam: a burner with copper ore. For a flower lamp or a light thread"
+
+#: scripts/core/item_notes.gd
+msgid "Вырос под красным лучом: горелка с углём. Для фонарика и нитки света"
+msgstr "Grown under a red beam: a burner with coal. For a flower lamp or a light thread"
+
+#: scripts/core/item_notes.gd
+msgid "Вырос под пурпурным лучом: смесь красного и синего. Для фонарика и нитки света"
+msgstr "Grown under a purple beam: red mixed with blue. For a flower lamp or a light thread"
+
+#: scripts/core/item_notes.gd
+msgid "Вырос под синим лучом: горелка с кристаллом. Для фонарика и нитки света"
+msgstr "Grown under a blue beam: a burner with a crystal. For a flower lamp or a light thread"
 
 #: scripts/core/item_notes.gd
 msgid "Доски: пол, стены и мостки домика. Из одной доски — четыре дощатые стенки"
@@ -965,38 +1034,6 @@ msgid "Крепкий блок ствола: на таком держится д
 msgstr "A strong trunk block: the treehouse rests on blocks like this. Place it like any block"
 
 #: scripts/core/item_notes.gd
-msgid "Лепесток радужного цветка света: росток вырос под тремя разными лучами"
-msgstr "A rainbow light flower petal: the sprout grew under three different beams"
-
-#: scripts/core/item_notes.gd
-msgid "Лепесток цветка света. Вырос под белым лучом: коллектор днём или три цвета"
-msgstr "A light flower petal. Grown under a white beam: a collector by day, or three colors"
-
-#: scripts/core/item_notes.gd
-msgid "Лепесток цветка света. Вырос под голубым лучом: зелёный и синий в смесителе"
-msgstr "A light flower petal. Grown under a sky blue beam: green and blue in a mixer"
-
-#: scripts/core/item_notes.gd
-msgid "Лепесток цветка света. Вырос под жёлтым лучом: красный и зелёный в смесителе"
-msgstr "A light flower petal. Grown under a yellow beam: red and green in a mixer"
-
-#: scripts/core/item_notes.gd
-msgid "Лепесток цветка света. Вырос под зелёным лучом: горелка с медной рудой"
-msgstr "A light flower petal. Grown under a green beam: a burner with copper ore"
-
-#: scripts/core/item_notes.gd
-msgid "Лепесток цветка света. Вырос под красным лучом: горелка с углём"
-msgstr "A light flower petal. Grown under a red beam: a burner with coal"
-
-#: scripts/core/item_notes.gd
-msgid "Лепесток цветка света. Вырос под пурпурным лучом: красный и синий в смесителе"
-msgstr "A light flower petal. Grown under a purple beam: red and blue in a mixer"
-
-#: scripts/core/item_notes.gd
-msgid "Лепесток цветка света. Вырос под синим лучом: горелка с кристаллом"
-msgstr "A light flower petal. Grown under a blue beam: a burner with a crystal"
-
-#: scripts/core/item_notes.gd
 msgid "Листва для кроны и живой изгороди: ставится блоком, а пройти сквозь неё можно"
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
 
@@ -1007,6 +1044,14 @@ msgstr "Point a burner or collector beam at it. The flower will be the color of 
 #: scripts/core/item_notes.gd
 msgid "Нашивки нет — дерево вырастет обычным. Ателье — в главном меню"
 msgstr "No patch — the tree grows plain. The Sewing Room is in the main menu"
+
+#: scripts/core/item_notes.gd
+msgid "Нитка света: возьми {thread_petals} лепестков цвета в лапу и поставь, как блок. Спросит — повтори"
+msgstr "Light thread: hold {thread_petals} petals of one color and place them like a block. It asks — do it again"
+
+#: scripts/core/item_notes.gd
+msgid "Нитка — насовсем: её цвета на нашивке светятся в темноте. Радужной нужно {thread_rainbow} лепестков"
+msgstr "A thread is forever: its colors on your patch glow in the dark. The rainbow one takes {thread_rainbow} petals"
 
 #: scripts/core/item_notes.gd
 msgid "Посади на траву или землю. Росток растёт только под лучом: без света ждёт и не вянет"
@@ -1023,6 +1068,10 @@ msgstr "In bloom — E: petals, and it is a bud again. Three different beams in 
 #: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
 msgstr "The sprout takes your DNA — your Sewing Room patch: the leaves will be its main color"
+
+#: scripts/core/item_notes.gd
+msgid "С радужного цветка: рос под тремя разными лучами. Для фонарика и радужной нитки"
+msgstr "From a rainbow flower grown under three different beams. For a lamp or the rainbow thread"
 
 #: scripts/core/item_notes.gd
 msgid "Сажают на траву или землю. Растёт только под лучом и берёт его цвет"
@@ -1067,6 +1116,146 @@ msgstr "pick from a rainbow light flower: E next to it"
 #: scripts/core/item_notes.gd
 msgid "сорви с раскрывшегося цветка света: E рядом с ним"
 msgstr "pick from a light flower in bloom: E next to it"
+
+#: scripts/core/light_threads.gd
+msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
+msgstr "{name} light thread: you already have it — your petals are safe. Put them in a flower lamp."
+
+#: scripts/core/light_threads.gd
+msgid "{name} нитка света — твоя! В темноте на нашивке светится: {colors}."
+msgstr "{name} light thread is yours! Glowing in the dark on your patch: {colors}."
+
+#: scripts/core/light_threads.gd
+msgid "Вшить в нашивку {which} нитку света? Уйдут {n} {petals} лепестков. Что вышито такой ниткой ({colors}), светится в темноте. Повтори — и нитка твоя."
+msgstr "Sew the {which} light thread into your patch? It takes {n} {petals} petals. Squares in its colors ({colors}) glow in the dark. Do it again — and the thread is yours."
+
+#: scripts/core/light_threads.gd
+msgid "Вшить в нашивку радужную нитку света? Уйдут {n} радужных лепестков. С ней весь рисунок светится в темноте и переливается. Повтори — и нитка твоя."
+msgstr "Sew the rainbow light thread into your patch? It takes {n} rainbow petals. With it the whole design glows in the dark and shimmers. Do it again — and the thread is yours."
+
+#: scripts/core/light_threads.gd
+msgid "Вышей нашивку в ателье (главное меню) — и она засветится."
+msgstr "Stitch a patch in the Sewing Room (main menu) — and it will glow."
+
+#: scripts/core/light_threads.gd
+msgid "Из этого нитку света не сделать."
+msgstr "This cannot be made into a light thread."
+
+#: scripts/core/light_threads.gd
+msgid "Лепестков хватает на {which} нитку света: возьми их в лапу и поставь, как блок."
+msgstr "You have enough petals for the {which} light thread: hold them and place them like a block."
+
+#: scripts/core/light_threads.gd
+msgid "На {which} нитку света нужно {n} {petals} лепестков, а у тебя {have}. Лепестки растут на цветке света."
+msgstr "The {which} light thread takes {n} {petals} petals, and you have {have}. Petals grow on a light flower."
+
+#: scripts/core/light_threads.gd
+msgid "На {which} нитку света: {have} из {n} лепестков."
+msgstr "For the {which} light thread: {have} of {n} petals."
+
+#: scripts/core/light_threads.gd
+msgid "На твоей нашивке таких цветов пока нет — вышей ими в ателье (главное меню)."
+msgstr "Your patch has no such colors yet — stitch with them in the Sewing Room (main menu)."
+
+#: scripts/core/light_threads.gd
+msgid "Нитка света: нужно {n} {petals} лепестков, у тебя {have}"
+msgstr "Light thread: takes {n} {petals} petals, you have {have}"
+
+#: scripts/core/light_threads.gd
+msgid "Нитки света вшивают в настоящей игре: мастерская нашивку не трогает."
+msgstr "Light threads are sewn in a real game: the workshop does not touch your patch."
+
+#: scripts/core/light_threads.gd
+msgid "Нитки света: {n} из {all} — {names}."
+msgstr "Light threads: {n} of {all} — {names}."
+
+#: scripts/core/light_threads.gd
+msgid "Нитки света: все восемь — рисунок светится целиком и переливается."
+msgstr "Light threads: all eight — the whole design glows and shimmers."
+
+#: scripts/core/light_threads.gd
+msgid "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
+msgstr "Light threads: none yet. Grow a light flower — its petals will light up your design."
+
+#: scripts/core/light_threads.gd
+msgid "Ниток света: {n} из {all}."
+msgstr "Light threads: {n} of {all}."
+
+#: scripts/core/light_threads.gd
+msgid "ПКМ — вшить {which} нитку света ({n} лепестков)"
+msgstr "Right click — sew in the {which} light thread ({n} petals)"
+
+#: scripts/core/light_threads.gd
+msgid "Радужная нитка света — твоя! Весь рисунок на нашивке светится в темноте и переливается."
+msgstr "The rainbow light thread is yours! The whole design on your patch glows in the dark and shimmers."
+
+#: scripts/core/light_threads.gd
+msgid "Режим «строить» и тап — вшить {which} нитку света"
+msgstr "“Build” mode and tap — sew in the {which} light thread"
+
+#: scripts/core/light_threads.gd
+msgid "белую"
+msgstr "white"
+
+#: scripts/core/light_threads.gd
+msgid "белых"
+msgstr "white"
+
+#: scripts/core/light_threads.gd
+msgid "голубую"
+msgstr "sky blue"
+
+#: scripts/core/light_threads.gd
+msgid "голубых"
+msgstr "sky blue"
+
+#: scripts/core/light_threads.gd
+msgid "жёлтую"
+msgstr "yellow"
+
+#: scripts/core/light_threads.gd
+msgid "жёлтых"
+msgstr "yellow"
+
+#: scripts/core/light_threads.gd
+msgid "зелёную"
+msgstr "green"
+
+#: scripts/core/light_threads.gd
+msgid "зелёных"
+msgstr "green"
+
+#: scripts/core/light_threads.gd
+msgid "красную"
+msgstr "red"
+
+#: scripts/core/light_threads.gd
+msgid "красных"
+msgstr "red"
+
+#: scripts/core/light_threads.gd
+msgid "пурпурную"
+msgstr "purple"
+
+#: scripts/core/light_threads.gd
+msgid "пурпурных"
+msgstr "purple"
+
+#: scripts/core/light_threads.gd
+msgid "радужную"
+msgstr "rainbow"
+
+#: scripts/core/light_threads.gd
+msgid "радужных"
+msgstr "rainbow"
+
+#: scripts/core/light_threads.gd
+msgid "синих"
+msgstr "blue"
+
+#: scripts/core/light_threads.gd
+msgid "синюю"
+msgstr "blue"
 
 #: scripts/core/profile.gd
 msgid "Голова котика"
@@ -1766,6 +1955,10 @@ msgstr "asleep"
 #: scripts/net/world_list.gd
 msgid "спрашиваю…"
 msgstr "asking…"
+
+#: scripts/ui/atelier_editor.gd
+msgid " · светится"
+msgstr " · glows"
 
 #: scripts/ui/atelier_editor.gd
 msgid "Крестик — ластик: распороть клетку."

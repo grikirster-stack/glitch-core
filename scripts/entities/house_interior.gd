@@ -555,6 +555,16 @@ func over_hatch(gpos: Vector2, size: Vector2, reach: float = 3.0) -> bool:
 	return bottom <= row_top + 0.5 and cell(floori(p.x / C), rr) == Cell.HATCH
 
 
+## Ноги тела — в верхней половине люка: чуть ниже пола этажа. Отпустил клавиши — котик
+## долезает до пола сам, а не висит в перекрытии.
+func in_hatch_top(gpos: Vector2, size: Vector2) -> bool:
+	var p: Vector2 = gpos - global_position
+	var bottom: float = p.y + size.y * 0.5
+	var rr: int = floori(bottom / C) + rows - 1
+	var depth: float = bottom - float(rr - (rows - 1)) * C
+	return depth > 0.5 and depth <= C * 0.5 and cell(floori(p.x / C), rr) == Cell.HATCH
+
+
 ## Середина лесенки по x (глобально) — на ней герой выравнивается.
 func ladder_x() -> float:
 	return global_position.x + (float(ladder_c) + 0.5) * C

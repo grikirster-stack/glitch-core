@@ -290,6 +290,20 @@ func _climb_tallest() -> void:
 	await _climb(it, top)
 	ok("W по лесенке — на верхнем этаже, стоит на полу", it.floor_of(player.global_position) == top and player.on_ground,
 			"этаж %d из %d, y %.0f" % [it.floor_of(player.global_position), top, player.global_position.y - it.global_position.y])
+	# Отпустил лесенку у самого люка: на три пикселя ниже пола (ноги уже в перекрытии) и на два
+	# выше. Раньше котик повисал там — пола под ним нет, а вбок с лесенки не сойти.
+	var stand_y: float = it.global_position.y + it.floor_y(top) - 11.0
+	var hung: Array = []
+	for off in [3.0, -2.0]:
+		player.global_position = Vector2(it.ladder_x(), stand_y + float(off))
+		player.vel = Vector2.ZERO
+		player.on_ground = false
+		player._on_ladder = true
+		await wait(0.6)
+		if not player.on_ground or absf(player.global_position.y - stand_y) > 1.0 or it.floor_of(player.global_position) != top:
+			hung.append("%+.0f px: y %.1f, на полу %s" % [float(off), player.global_position.y - stand_y, str(player.on_ground)])
+	ok("отпустил лесенку у самого люка — чуть ниже пола или чуть выше — котик встаёт на пол, а не висит", hung.is_empty(),
+			"; ".join(hung))
 	ok("карта дома накрывает героя и на верхнем этаже — хост верит, что он в гостях", it.covers(player.global_position)
 			and HouseInterior.may_cover(home.door_pos(), player.global_position, HouseInterior.reach_up(home))
 			and NetPlayers.indoor_spot(player.global_position) and player.indoors(),

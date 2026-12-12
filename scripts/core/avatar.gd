@@ -18,7 +18,10 @@ extends RefCounted
 ##          "impostor": bool (двойник: визор цвета опасности, фонарь погашен),
 ##          "lit": bool (визор двойника вспыхнул), "tint": Color, "tint_k": 0..1
 ##          (подмешать цвет — оглушение), "shadow": false — не рисовать тень у ступней
-##          (её кладёт на землю GroundShadow)}; нет ключа — значение покоя.
+##          (её кладёт на землю GroundShadow), "stitch": полоски рисунка из ателье
+##          (Atelier.runs), "amb": Color — чем мир сейчас затемнён (CanvasModulate): по нему
+##          нитки света на рисунке не темнеют; в меню затемнения нет — ключа нет};
+##          нет ключа — значение покоя.
 
 ## Размер корпуса героя — Player.SIZE (равенство проверяет menu_test). Своя
 ## константа, чтобы шов не тянул за собой player.gd и автозагрузки мира: превью
@@ -807,10 +810,11 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		"stars":
 			_fill(canvas, [mirror(Rect2(-2.0, by + 3.0, 1.0, 1.0), f), mirror(Rect2(1.0, by + 6.0, 1.0, 1.0), f)], p2)
 	# Свой рисунок из ателье (Atelier): вышит на грудке — поверх узора окраса, под ремнём
-	# сумки, бубенчиком и фартуком. state["stitch"] — полоски Atelier.runs.
+	# сумки, бубенчиком и фартуком. state["stitch"] — полоски Atelier.runs. Нитки света на нём
+	# не темнеют (state["amb"]) и дышат в такт фонарю (фаза breath).
 	var stitched: Array = state.get("stitch", [])
 	if not stitched.is_empty():
-		Atelier.draw(canvas, t, f, stitched, flash)
+		Atelier.draw(canvas, t, f, stitched, flash, state.get("amb", Color.WHITE), float(state.get("breath", 0.0)))
 	if pack == 1:
 		# Ремень сумки наискосок через грудь и сама сумка у бедра.
 		var strap: Array = []

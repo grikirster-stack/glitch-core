@@ -61,7 +61,7 @@ enum Msg {
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
-enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH, RENT }
+enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH, RENT, THREAD }
 
 ## Позиция в мире: px · POS_SCALE → u16.
 const POS_SCALE: float = 4.0
@@ -158,13 +158,19 @@ static func frame_payload(data: PackedByteArray) -> PackedByteArray:
 
 
 # ------------------------------------------------------------------ РУКОПОЖАТИЕ (auth)
-## hello: {proto, build, uid, nick, look, skills, chest}; welcome: {ok, reason, seed, slot,
+## hello: {proto, build, uid, nick, look, skills, chest, light}; welcome: {ok, reason, seed, slot,
 ## session_name, nick}. Словари простых типов — var_to_bytes без объектов.
 
 const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid": TYPE_INT,
 		"nick": TYPE_STRING, "look": TYPE_INT,
 		"skills": TYPE_INT,     # навыки котика (Skills.pack, PROTO 43)
-		"chest": TYPE_STRING}   # рисунок из ателье (Atelier.encode, "" — нет; PROTO 83)
+		"chest": TYPE_STRING,   # рисунок из ателье (Atelier.encode, "" — нет; PROTO 83)
+		"light": TYPE_INT}      # нитки света на нём (маска Atelier.light_bit; PROTO 103)
+## Поля приветствия, без которых хост его всё равно читает (значение — ноль): их нет у игры
+## старше, чем они сами. Старая игра стучится в обновлённый мир и пробой «Наших миров», и входом —
+## ей надо ответить «версии разные» (меню скажет «обнови игру»), а не «неверное рукопожатие».
+## Новое поле приветствия дописывать и сюда.
+const HELLO_OPTIONAL: Array = ["light"]
 const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "seed": TYPE_INT,
 		"slot": TYPE_INT, "session_name": TYPE_STRING, "nick": TYPE_STRING,
 		"mission": TYPE_STRING,   # ADR-004: id главы кампании ("" — свободная игра)
@@ -179,9 +185,9 @@ static func encode_hello(d: Dictionary) -> PackedByteArray:
 	return var_to_bytes(_pick(d, HELLO_FIELDS))
 
 
-## {} — если байты не hello (размер, тип, поля).
+## {} — если байты не hello (размер, тип, поля). Полей из HELLO_OPTIONAL может не быть.
 static func decode_hello(b: PackedByteArray) -> Dictionary:
-	return _unpick(b, HELLO_FIELDS)
+	return _unpick(b, HELLO_FIELDS, HELLO_MAX, HELLO_OPTIONAL)
 
 
 static func encode_welcome(d: Dictionary) -> PackedByteArray:
@@ -224,7 +230,7 @@ static func _pick(d: Dictionary, fields: Dictionary) -> Dictionary:
 	return out
 
 
-static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELLO_MAX) -> Dictionary:
+static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELLO_MAX, optional: Array = []) -> Dictionary:
 	if b.size() < 4 or b.size() > max_size:
 		return {}
 	var v = bytes_to_var(b)
@@ -232,6 +238,8 @@ static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELL
 		return {}
 	var d: Dictionary = v
 	for k in fields:
+		if not d.has(k) and optional.has(k):
+			continue
 		if not d.has(k) or typeof(d[k]) != int(fields[k]):
 			return {}
 	return _pick(d, fields)
@@ -239,11 +247,11 @@ static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELL
 
 # ------------------------------------------------------------------ СПИСОК ИГРОКОВ
 ## u8 n + n × (u8 slot, u32 peer, s64 uid, u16 look, u8 len, ник UTF-8, u8 m, m байт рисунка,
-## u8 k, k знаков метки).
-## list — массив {slot, peer, uid, look, nick, chest, tag}. Рисунок из ателье (PROTO 83): в
+## u8 нитки света, u8 k, k знаков метки).
+## list — массив {slot, peer, uid, look, nick, chest, light, tag}. Рисунок из ателье (PROTO 83): в
 ## списке — Atelier.pack, m = 0 (нет) или Atelier.WIRE_BYTES; в словаре — запись
-## Atelier.encode, как в профиле и в приветствии. Метка игрока (PROTO 96, PlayerTag): k = 0
-## (нет) или PlayerTag.LEN.
+## Atelier.encode, как в профиле и в приветствии. Нитки света на рисунке (PROTO 103) — маска
+## Atelier.light_bit. Метка игрока (PROTO 96, PlayerTag): k = 0 (нет) или PlayerTag.LEN.
 
 static func encode_roster(list: Array) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
@@ -259,6 +267,7 @@ static func encode_roster(list: Array) -> PackedByteArray:
 		s.put_u8(stitch.size())
 		if not stitch.is_empty():
 			s.put_data(stitch)
+		s.put_u8(Atelier.light_clean(int(e.get("light", 0))))
 		var tag: String = String(e.get("tag", ""))
 		_put_str8(s, tag if PlayerTag.valid(tag) else "")
 	return s.data_array
@@ -286,9 +295,10 @@ static func decode_roster(b: PackedByteArray):
 		if s.get_available_bytes() < 1:
 			return null
 		var m: int = s.get_u8()
-		if (m != 0 and m != Atelier.WIRE_BYTES) or s.get_available_bytes() < m:
+		if (m != 0 and m != Atelier.WIRE_BYTES) or s.get_available_bytes() < m + 1:
 			return null
 		e["chest"] = Atelier.encode(Atelier.unpack(s.get_data(m)[1])) if m > 0 else ""
+		e["light"] = Atelier.light_clean(s.get_u8())
 		var tag = _get_str8(s)
 		if tag == null or (String(tag) != "" and not PlayerTag.valid(String(tag))):
 			return null
@@ -817,7 +827,8 @@ static func decode_global(b: PackedByteArray) -> Dictionary:
 ##   HIT — удар по своему герою (владельцу, канал 2): отбрасывание 2×s16 (px/с) +
 ##         оглушение u8 (×100 с) — MP-D;
 ##   RENT — срок проката владельцу героя (канал 2): снаряжение u8 (номер в
-##         SkiRental.GEAR) + остаток u16, с (0 — прокат забрал снаряжение).
+##         SkiRental.GEAR) + остаток u16, с (0 — прокат забрал снаряжение);
+##   THREAD — нитка света вшита, владельцу героя (канал 2): номер нитки u8 (Atelier).
 
 static func encode_event(type: int, pos: Vector2, args: PackedByteArray) -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
@@ -888,6 +899,12 @@ static func encode_rent(pos: Vector2, gear_index: int, sec: float) -> PackedByte
 	return encode_event(Ev.RENT, pos, a)
 
 
+## Нитка света (LightThreads) — владельцу героя (канал 2): какая нитка вшита. Лепестки хост
+## уже списал; нашивка — в профиле клиента, туда нитку пишет он сам.
+static func encode_thread(pos: Vector2, kind: int) -> PackedByteArray:
+	return encode_event(Ev.THREAD, pos, PackedByteArray([clampi(kind, 0, 255)]))
+
+
 ## {type, pos, ...} или {} у битого.
 static func decode_event(b: PackedByteArray) -> Dictionary:
 	if b.size() < 5:
@@ -930,6 +947,10 @@ static func decode_event(b: PackedByteArray) -> Dictionary:
 				return {}
 			d["gear"] = a.decode_u8(0)
 			d["sec"] = float(a.decode_u16(1))
+		Ev.THREAD:
+			if a.size() != 1:
+				return {}
+			d["thread"] = a.decode_u8(0)
 		_:
 			d["args"] = a
 	return d
@@ -1093,7 +1114,7 @@ static func schema_sample() -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
 	var parts: Array = [
 		encode_hello({"proto": 1, "build": "dev", "uid": 123456789012, "nick": "Аня", "look": 0x1234,
-				"chest": "04400440414444444444444404444440004444000004400000000000"}),
+				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85}),
 		encode_welcome({"ok": true, "reason": "", "seed": 31337, "slot": 1,
 				"session_name": "Экспедиция", "nick": "Аня 2", "mission": "siege", "biome": "snow"}),
 		encode_rocket({"b": "snow", "rc": Vector2i(3, 4), "cd": 9.5}),
@@ -1101,7 +1122,8 @@ static func schema_sample() -> PackedByteArray:
 		encode_travel(0, "snow", 24652, ["kosmo.example.org:31337"], "Космосклон"),
 		encode_roster([{"slot": 0, "peer": 1, "uid": -5, "look": 7, "nick": "Хост"},
 				{"slot": 1, "peer": 2, "uid": 0, "look": 0x0240, "nick": "Аня",
-				"chest": "04400440414444444444444404444440004444000004400000000000", "tag": "0123456789ab"}]),
+				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85,
+				"tag": "0123456789ab"}]),
 		encode_cells(PackedInt32Array([0, 115199]), PackedByteArray([3, 9])),
 		encode_machine_add({"kind": "belt", "cell": Vector2i(3, 4)}),
 		encode_u32(0x01020304),
@@ -1130,6 +1152,7 @@ static func schema_sample() -> PackedByteArray:
 		encode_fx(Vector2(1, 2), 3, 4),
 		encode_hit(Vector2(5, 6), Vector2(-120.0, -80.0), 0.12),
 		encode_rent(Vector2(7, 8), 2, 600.0),
+		encode_thread(Vector2(9, 10), 8),
 		encode_inv([[9, 99], [0, 0], [255, 65535]], 2, [9, 3]),
 		encode_cmd(4, 77, PackedByteArray([1, 2])),
 		encode_cmd_result(77, false, "далеко"),

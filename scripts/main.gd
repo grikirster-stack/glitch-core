@@ -142,8 +142,9 @@ func _start() -> void:
 	if Game.bag_limit:
 		player.apply_skills(Skills.load_profile())
 		# Свой рисунок из ателье (ADR-010) — тоже из профиля и тоже не в проверках: рисунок
-		# игрока не должен попадать в их кадры.
-		player.set_chest(Atelier.read())
+		# игрока не должен попадать в их кадры. С ним — нитки света (LightThreads).
+		player.threads = Atelier.read_light()
+		player.set_chest(Atelier.read(), player.threads)
 	# Правила проката (docs/ski.md): флаги --rentals=N и --rent-time=МИН важнее всего; без них
 	# выделенному серверу — умолчания, своей игре — настройка «Прокатов на карте». Сценарии
 	# и автотест настройку игрока не читают: она не должна менять проверки.
@@ -581,6 +582,8 @@ func _net_boot() -> bool:
 	# профиля. Из меню он уже пришёл вместе с ником и видом.
 	if not Net.local_profile.has("chest"):
 		Net.local_profile["chest"] = Atelier.encode(Atelier.read())
+	if not Net.local_profile.has("light"):
+		Net.local_profile["light"] = Atelier.read_light()
 	_net_session_args()
 	if _net.has("join_ip") and not Net.is_client():
 		Net.session_started.connect(_on_net_joined, CONNECT_ONE_SHOT)
