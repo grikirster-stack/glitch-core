@@ -153,18 +153,29 @@ func _save(origin: Vector2i, pharos: Pharos) -> void:
 	var slot0: String = Save.slot
 	Save.slot = "pharos"
 	Save.remove("pharos")
-	var packed: PackedByteArray = var_to_bytes(Save.gather())
-	Save.apply(Save.decode(packed))
-	var back: Pharos = World.machines.get(pharos.cell) as Pharos
-	ok("маяк загрузился красным", back != null and back.color == col and back.active,
+	# Настоящий круг: байты файла и обратно (#953). Клетку маяка берём заранее: после
+	# загрузки прежний узел снят.
+	var at: Vector2i = pharos.cell
+	var applied: bool = Save.apply(Save.decode(Save.encode(Save.gather())))
+	var back: Pharos = World.machines.get(at) as Pharos
+	ok("маяк загрузился красным", applied and back != null and back != pharos and back.color == col and back.active,
 			"цвет %s" % (str(back.color) if back != null else "нет"))
 	if back != null:
-		back.beam_receive(Beams.Y)
-		var packed2: PackedByteArray = var_to_bytes(Save.gather())
-		Save.apply(Save.decode(packed2))
-		var lit: Pharos = World.machines.get(pharos.cell) as Pharos
-		ok("жёлтый после загрузки снова светит", lit != null and lit.color == Beams.Y and lit._lit
-				and World.light_at(pharos.cell + Vector2i(4, 0)) >= 2.0,
+		# Жёлтый — настоящими лучами: красный слева и зелёный сверху сходятся в маяке. Цвет,
+		# поставленный маяку рукой, загрузку не переживает и не должен: после неё лучи считаются
+		# заново, и горелка с углём снова делает маяк красным.
+		var red: Burner = World.machines.get(origin) as Burner
+		if red != null:
+			red.add_fuel(IDs.I.COAL, 2)
+		var green: Burner = put_burner(at + Vector2i(0, -3), IDs.I.COPPER_ORE, 1)
+		_flush()
+		ok("красный и зелёный лучи сошлись в маяке — он жёлтый и светит", green != null and back.color == Beams.Y
+				and back._lit, "цвет %d" % back.color)
+		var applied2: bool = Save.apply(Save.decode(Save.encode(Save.gather())))
+		_flush()
+		var lit: Pharos = World.machines.get(at) as Pharos
+		ok("жёлтый после загрузки снова светит", applied2 and lit != null and lit != back and lit.color == Beams.Y and lit._lit
+				and World.light_at(at + Vector2i(4, 0)) >= 2.0,
 				"цвет %s" % (str(lit.color) if lit != null else "нет"))
 	Save.remove("pharos")
 	Save.slot = slot0

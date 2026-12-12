@@ -195,10 +195,10 @@ func _save_roundtrip(origin: Vector2i) -> void:
 	var slot0: String = Save.slot
 	Save.slot = "solar"
 	Save.remove("solar")
-	var packed: PackedByteArray = var_to_bytes(Save.gather())
-	Save.apply(Save.decode(packed))
+	# Настоящий круг: байты файла и обратно (#953).
+	var applied: bool = Save.apply(Save.decode(Save.encode(Save.gather())))
 	var back: Accumulator = World.machines.get(origin) as Accumulator
-	ok("накопитель загрузился", back != null)
+	ok("накопитель загрузился", applied and back != null and back != acc, Save.last_error if not applied else "")
 	if back != null:
 		_flush()
 		ok("запас, цвет, режим и направление те же",
