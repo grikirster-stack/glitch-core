@@ -4,9 +4,10 @@ extends RefCounted
 ##
 ## Закрыл игру, вернулся — растения подросли, плоды созрели, бочки набрали воды, рыбы в озёрах
 ## прибавилось, руда в шахтах вернулась, а котики-работники отработали свои смены: в сундуках
-## урожай, брёвна и готовые вещи, в копилке улов рыбаков (AwayFarm, этап В4). Посадил и нанял
-## перед выходом — вернулся к урожаю. Это и есть «запущенный процесс»: причину вернуться игрок
-## выбирает сам.
+## урожай, брёвна и готовые вещи, в копилке улов рыбаков (AwayFarm, этап В4). Ростки света под
+## лучом горелки подросли, пока в ней было топливо (AwayLight, ADR-018, этап Ц1б). Посадил и
+## нанял перед выходом — вернулся к урожаю. Это и есть «запущенный процесс»: причину вернуться
+## игрок выбирает сам.
 ##
 ## Чего здесь нет нарочно (детская игра: без уловок, ADR-016 § 3): ничего не вянет и не
 ## пропадает; тени не приходят и копилку не грабят; счёт смен и сложность стоят; наград «за
@@ -86,13 +87,15 @@ const FLEW_LINES: int = 3
 ## были до ухода), ripe — каких плодов прибавилось на растениях в разведанных местах (предмет →
 ## число), water — вёдер в бочках, fish — рыб в водоёмах, dawns — сколько рассветов прошло (на
 ## каждый — ростки на лугах, колоски и руда, как в игре), ore — руда поставлена в очередь на
-## отрастание, farm — что сделало хозяйство (AwayFarm.end; пусто — работников нет).
+## отрастание, farm — что сделало хозяйство (AwayFarm.end; пусто — работников нет), light —
+## что выросло под лучами горелок (AwayLight.end; пусто — ростков света под горелкой нет).
 ##
 ## Отдых идёт сменами: световая часть — по шагам (растения хозяйства, рыба и ходки работников),
 ## ночь и остаток — разом. Часы мира на это время уходят вперёд и возвращаются, а время посадки
 ## растений сдвигается назад: растение прожило отдых, счёт смен и время суток — прежние.
 static func apply(rest: float) -> Dictionary:
-	var out: Dictionary = {"grown": 0, "ripe": {}, "water": 0, "fish": 0, "dawns": 0, "ore": false, "farm": {}}
+	var out: Dictionary = {"grown": 0, "ripe": {}, "water": 0, "fish": 0, "dawns": 0, "ore": false, "farm": {},
+			"light": {}}
 	if rest <= 0.0:
 		return out
 	var dawns: int = int(floor(rest / Balance.DAY_LENGTH))
@@ -110,22 +113,25 @@ static func apply(rest: float) -> Dictionary:
 	var fish0: float = _fish_total()
 	var clock0: float = Game.game_time
 	var farm: AwayFarm = AwayFarm.new()
+	# Ростки света под лучами горелок (AwayLight): растут, пока в горелках горит топливо.
+	var garden: AwayLight = AwayLight.new()
 	Game.on_paper = true
 	farm.begin()
+	garden.begin()
 	var light: float = Balance.DAY_LENGTH * (Balance.NIGHT_START - Balance.NIGHT_END)
 	for k in dawns:
 		if farm.crew.is_empty():
-			_pass(Balance.DAY_LENGTH, farm)
+			_pass(Balance.DAY_LENGTH, farm, garden)
 		else:
 			farm.dawn()
 			var t: float = 0.0
 			while t < light - 0.001:
 				var dt: float = minf(AwayFarm.STEP, light - t)
-				_pass(dt, farm)
+				_pass(dt, farm, garden)
 				t += dt
 				farm.work(t)
 			farm.dusk()
-			_pass(Balance.DAY_LENGTH - light, farm)
+			_pass(Balance.DAY_LENGTH - light, farm, garden)
 		# Рассвет: ростки на лугах и колоски — сразу, руда — по кусочку после загрузки (весь мир
 		# за кадр не просмотреть). Росток растёт оставшееся время.
 		var from: int = World.plants.size()
@@ -133,8 +139,9 @@ static func apply(rest: float) -> Dictionary:
 		World.regrow_trees(key)
 		World.regrow_wheat(key)
 		farm.planted(from)
-	_pass(rest - float(dawns) * Balance.DAY_LENGTH, farm)
+	_pass(rest - float(dawns) * Balance.DAY_LENGTH, farm, garden)
 	out["farm"] = farm.end()
+	out["light"] = garden.end()
 	Game.on_paper = false
 	out["ore"] = World.queue_rest_regrow(dawns, Game.day_number * 1000 + 500)
 	# Растения вдали от хозяйства: плоды за весь отдых разом (саженец — с тех пор, как вырос).
@@ -199,8 +206,10 @@ static func planted_born(born: float, grow: float, now: float = -1.0) -> float:
 
 
 ## Отдых идёт: dt секунд. Часы мира — вперёд, плоды на растениях хозяйства и рыба в водоёмах
-## растут по закону игры (рыба — шагами не длиннее FISH_STEP).
-static func _pass(dt: float, farm: AwayFarm) -> void:
+## растут по закону игры (рыба — шагами не длиннее FISH_STEP). Пока есть росток света, которому
+## может светить горелка, черви и горелки идут общими шагами не длиннее AwayLight.STEP: уголь,
+## что червь донёс до сундука горелки, она берёт вовремя, а не через смену.
+static func _pass(dt: float, farm: AwayFarm, garden: AwayLight = null) -> void:
 	if dt <= 0.0:
 		return
 	Game.game_time += dt
@@ -208,7 +217,15 @@ static func _pass(dt: float, farm: AwayFarm) -> void:
 	var steps: int = maxi(1, int(ceil(dt / FISH_STEP)))
 	for s in steps:
 		Fishery.tick(dt / float(steps))
-	farm.pets_pass(dt)
+	if garden == null or not garden.active():
+		farm.pets_pass(dt)
+		return
+	var t: float = 0.0
+	while t < dt - 0.0001:
+		var step: float = minf(AwayLight.STEP, dt - t)
+		farm.pets_pass(step)
+		garden.advance(step)
+		t += step
 
 
 ## Рыба в водоёмах растёт шагами не длиннее стольких секунд (закон роста — не прямая).
@@ -233,6 +250,7 @@ static func lines(got: Dictionary, rest: float, flew: bool = false) -> Array:
 			else Tr.s("С возвращением! Пока тебя не было, мир отдохнул. Смен прошло: %d.")
 	out.append([head % days, IDs.I.NONE])
 	out.append_array(farm_lines(got.get("farm", {}), int(got.get("dawns", 0))))
+	out.append_array(light_lines(got.get("light", {})))
 	if int(got.get("grown", 0)) > 0:
 		out.append([Tr.s("Выросло растений: %d.") % int(got["grown"]), IDs.I.SEED_APPLE])
 	var ripe: Dictionary = got.get("ripe", {})
@@ -308,6 +326,25 @@ static func farm_lines(farm: Dictionary, dawns: int = 0) -> Array:
 		out.append([Tr.s("Мастеру не хватило: %s.") % DB.item_name(int(farm["short"])).to_lower(), int(farm["short"])])
 	if bool(farm.get("done", false)):
 		out.append([Tr.s("Заказы в ящиках набраны — котики ждут новых."), IDs.I.ORDER_BOX])
+	return out
+
+
+## Что выросло под лучами горелок, пока игрока не было (итог AwayLight.end): цветки раскрылись —
+## это зов «сорви лепестки»; росток рос и остался без луча — зов «подложи топлива». Упрёков
+## нет: росток не вянет и ждёт. Других новостей о ростках нет — одно слово о том, что они
+## подросли: это и есть «запущенный процесс».
+static func light_lines(light: Dictionary) -> Array:
+	var out: Array = []
+	if light.is_empty():
+		return out
+	var opened: int = int(light.get("opened", 0))
+	var starved: int = int(light.get("starved", 0))
+	if opened > 0:
+		out.append([Tr.s("Раскрылось цветков света: %d — сорви лепестки.") % opened, IDs.I.LIGHT_BUD])
+	if starved > 0:
+		out.append([Tr.s("Росток света ждёт луч: в горелке кончилось топливо."), IDs.I.BURNER])
+	if opened <= 0 and starved <= 0 and int(light.get("growing", 0)) > 0:
+		out.append([Tr.s("Ростки света подросли под лучом."), IDs.I.LIGHT_BUD])
 	return out
 
 
@@ -445,16 +482,29 @@ static func preview() -> String:
 			break
 	if World.ore_missing():
 		parts.append(Tr.s("вернётся руда в шахтах"))
+	# Ростки света под лучом горелки: растут, пока в ней горит топливо (коллектор без хозяина
+	# не светит — про такие не обещаем).
+	var lit_buds: int = AwayLight.promised()
+	if lit_buds > 0:
+		parts.append(Tr.s("подрастут ростки света, пока в горелке есть топливо"))
 	var line: String = "" if parts.is_empty() else Tr.s("Пока тебя нет, мир не замрёт: %s.") % ", ".join(parts)
 	# Одна просьба за раз: пустая копилка — про неё; иначе — пустая кормушка червя, которому
-	# есть куда носить.
+	# есть куда носить; иначе — росток света, которому никто не светит.
+	var asked: bool = false
 	if not crew.is_empty() and not fed:
 		line = (line + " " + Tr.s("Копилка пуста: положи рыбок — и котики будут работать без тебя.")).strip_edges()
+		asked = true
 	elif trips_ahead == "":
 		for b in pets:
 			var home: WormBurrow = b
 			if home.state == WormBurrow.St.SLEEP and home.why == WormBurrow.Why.HUNGRY:
 				line = (line + " " + Tr.s("Кормушка пуста: положи лакомства — и %s будет ходить в рейсы без тебя.")
 						% home.worm_name()).strip_edges()
+				asked = true
+				break
+	if not asked and lit_buds <= 0:
+		for b in AwayLight.buds_of_world():
+			if (b as LightBud).lit == 0:
+				line = (line + " " + Tr.s("Росток света в темноте: посвети на него горелкой — и он будет расти без тебя.")).strip_edges()
 				break
 	return line

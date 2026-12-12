@@ -189,6 +189,24 @@ func holds_other(item: int) -> bool:
 	return false
 
 
+## Отдых мира (AwayLight, docs/light-flower.md): догоревшая горелка берёт следующую единицу —
+## как при игроке, из топки, а топку пополняет из сундука вплотную. Время здесь не идёт: сколько
+## единица горит, решает тот, кто считает отдых. true — горит.
+func paper_ignite() -> bool:
+	if not enabled or raid_stopped:
+		return false
+	if burn_left <= 0.0:
+		for _k in 2:
+			if fuel_units() >= 2:
+				break
+			var before: int = fuel_units()
+			_pull_from_chests()
+			if fuel_units() == before:
+				break
+		_ignite()
+	return burning()
+
+
 ## Раз в секунду: если в топке меньше двух единиц — взять одну из соседнего сундука.
 func _pull_from_chests() -> void:
 	if fuel_units() >= 2:
