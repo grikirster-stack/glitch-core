@@ -192,6 +192,35 @@ class WorldTests(unittest.TestCase):
 
 
 @unittest.skipUnless(os.name == "posix", "Восстановление симлинка проверяется на Linux")
+class WaitTests(unittest.TestCase):
+    """Ожидание новой сборки (#960): четыре мира на двух ядрах поднимаются разом за 18–20 с."""
+
+    def waited(self, ready_at, seconds):
+        """Сколько «секунд» ждал wait_for, если мир готов на ready_at-й секунде."""
+        clock = [0.0]
+
+        def sleep(pause):
+            clock[0] += pause
+
+        with patch.object(updater.time, "monotonic", lambda: clock[0]), patch.object(updater.time, "sleep", sleep):
+            updater.wait_for(lambda: clock[0] >= ready_at, seconds, "не готов")
+        return clock[0]
+
+    def test_slow_start_fits_with_room_to_spare(self):
+        slowest_seen = 20
+        for seconds in (updater.PREVIEW_WAIT, updater.READY_WAIT, updater.PROBE_WAIT):
+            self.assertGreaterEqual(seconds, 3 * slowest_seen)
+        # Служба, которая поднялась за двадцать секунд, — не повод для отката.
+        self.assertLess(self.waited(20.0, updater.READY_WAIT), 21.0)
+
+    def test_wait_ends_as_soon_as_the_world_is_ready(self):
+        self.assertLess(self.waited(3.0, updater.READY_WAIT), 4.0)
+
+    def test_wait_gives_up_with_the_reason(self):
+        with self.assertRaisesRegex(RuntimeError, "не готов"):
+            self.waited(updater.READY_WAIT + 30.0, updater.READY_WAIT)
+
+
 class RecoveryTests(unittest.TestCase):
     def test_restores_two_worlds_even_if_one_directory_is_missing(self):
         with tempfile.TemporaryDirectory() as directory:

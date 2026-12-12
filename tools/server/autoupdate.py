@@ -40,6 +40,13 @@ MOVED_MARK = "moved_here.cfg"
 VERSION = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)")
 READY = r"^СЕРВЕР: «.*» ждёт игроков на порту ([0-9]+) \(мест ([0-9]+)\)$"
 PLAYERS = r"^СЕРВЕР: (вошёл|вышел) .* \(пир [0-9]+\), игроков ([0-9]+)$"
+# Сколько секунд ждать новую сборку. Ожидание кончается, как только мир готов: запас ничего не
+# стоит, а нехватка стоит отката и двух перезапусков всех миров. На сервере в два ядра четыре
+# мира поднимаются разом за 18–20 с — при прежнем пределе в 20 с обновление проходило на волоске
+# и 12.12.2026 откатило исправную v0.76.0 (#960).
+PREVIEW_WAIT = 60   # копия мира на временном порту
+READY_WAIT = 120    # рабочая служба после переключения: все миры стартуют разом
+PROBE_WAIT = 60     # контрольный клиент: поднять игру, войти и получить мир
 
 
 @dataclass(frozen=True)
@@ -315,7 +322,7 @@ def probe(build, host, port):
             "--", f"--mp-join={host}:{port}", "--nick=Release check",
         ]
         result = subprocess.run(command, cwd=build, env=environment(Path(directory)), text=True,
-                                capture_output=True, timeout=20)
+                                capture_output=True, timeout=PROBE_WAIT)
     if result.returncode or "мир хоста получен" not in result.stdout:
         raise RuntimeError(f"Клиент не загрузил мир {host}:{port}\n{result.stdout[-1200:]}\n{result.stderr[-600:]}")
 
@@ -339,7 +346,7 @@ def preview(build, game):
         with log.open("w") as output:
             server = subprocess.Popen(command, cwd=build, env=environment(data), stdout=output, stderr=subprocess.STDOUT)
             try:
-                wait_for(lambda: game.world.loaded(log.read_text(), port, game.places), 18,
+                wait_for(lambda: game.world.loaded(log.read_text(), port, game.places), PREVIEW_WAIT,
                          f"{game.world.unit}: копия сохранения не загрузилась в новой версии")
                 probe(build, "127.0.0.1", port)
             finally:
@@ -426,7 +433,7 @@ def deploy(root, games, build, transaction):
                         and (Path("/proc") / status["MainPID"] / "exe").resolve() == build / BINARY
                         and game.world.loaded(journal(game.world, status["InvocationID"]), game.port, game.places))
 
-            wait_for(ready, 20, f"{game.world.unit}: новая служба не подтвердила загрузку сохранения")
+            wait_for(ready, READY_WAIT, f"{game.world.unit}: новая служба не подтвердила загрузку сохранения")
             host = {"*": "127.0.0.1", "0.0.0.0": "127.0.0.1", "::": "::1"}.get(game.bind, game.bind)
             probe(build, host, game.port)
     except BaseException:
