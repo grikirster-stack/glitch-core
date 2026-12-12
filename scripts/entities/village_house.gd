@@ -329,6 +329,31 @@ func townhouse() -> bool:
 	return String(s()["kind"]) == "town"
 
 
+## Чем занят дом Города котиков: "hall" — ратуша, "bakery" — пекарня, лавка под навесом —
+## "fish", "green", "bank" или "toys" (SHOP_TRADES), "home" — жилой дом. "" — не городской.
+func trade() -> String:
+	if landmark == "hall":
+		return "hall"
+	if String(s()["kind"]) == "bakery":
+		return "bakery"
+	if not townhouse():
+		return ""
+	if not deco.has("shop"):
+		return "home"
+	var k: int = AWNINGS.find(deco["shop"])
+	return String(SHOP_TRADES[k]) if k >= 0 else "home"
+
+
+## Сделать дом лавкой вида k (номер в SHOP_TRADES): навес — её цвета. Только городской дом
+## с навесом; картинка фасада печётся заново.
+func set_shop(k: int) -> void:
+	if not deco.has("shop"):
+		return
+	deco["shop"] = AWNINGS[clampi(k, 0, AWNINGS.size() - 1)]
+	_tex_out = null
+	queue_redraw()
+
+
 ## Этажей в основном корпусе (городские дома — от двух до четырёх).
 func floors() -> int:
 	var n: int = 0
@@ -671,6 +696,13 @@ const HALL_TOWER_COLS: int = 3
 const HALL_TOWER_ROWS: int = 8
 ## Навесы лавок: цвет полос (вторая полоса кремовая).
 const AWNINGS: Array = [Color("#4A8EC8"), Color("#3E9E6A"), Color("#E0A030"), Color("#9A6AC8")]
+## Чем занят дом под навесом — по его цвету (тот же порядок, что AWNINGS): рыбная лавка,
+## зелёная лавка, банк и лавка игрушек. Что на вывеске снаружи, то и на прилавке внутри
+## (HouseInterior, слова владельца: «банк — значит банк, магазин — значит магазин»).
+const SHOP_TRADES: Array = ["fish", "green", "bank", "toys"]
+## Какие лавки встают на улице первыми, считая от площади (World._place_city): банк — ближе
+## всех, за ним остальные по кругу. Так в каждом городе есть лавка каждого вида.
+const SHOP_ORDER: Array = [2, 0, 1, 3]
 
 
 func _generate_town(r: RandomNumberGenerator, budget: int) -> void:
@@ -1242,6 +1274,8 @@ func _draw_outside(st: Dictionary) -> void:
 		_heart(Vector2(door_left + DOOR_W * 0.5, -56.0))
 	if bool(deco.get("pie", false)):
 		_pie_sign(Vector2(door_left + DOOR_W * 0.5, -58.0))
+	elif deco.has("shop"):
+		_shop_sign(Vector2(door_left + DOOR_W * 0.5, -58.0), trade())
 	if bool(deco.get("anvil", false)):
 		_anvil_sign(_anvil_sign_at())
 	if bool(deco.get("stars", false)):
@@ -2378,6 +2412,44 @@ func _pie_sign(c: Vector2) -> void:
 	cv.draw_rect(Rect2(c.x - 6.0, c.y - 2.0, 12.0, 1.0), Color("#F4C878"))
 	for d in [Vector2(-4.0, 0.0), Vector2(0.0, -1.0), Vector2(4.0, 0.0)]:
 		cv.draw_rect(Rect2(c + d - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color("#C8283A"))
+
+
+## Вывеска лавки над дверью: на дощечке — чем тут заняты. Рыбная лавка — рыбка, зелёная —
+## яблоко, банк — золотая монетка с рыбкой, лавка игрушек — клубок.
+func _shop_sign(c: Vector2, what: String) -> void:
+	cv.draw_rect(Rect2(c.x - 1.0, c.y - 12.0, 2.0, 4.0), FRAME)
+	cv.draw_rect(Rect2(c.x - 13.0, c.y - 8.0, 26.0, 16.0), FRAME)
+	cv.draw_rect(Rect2(c.x - 12.0, c.y - 7.0, 24.0, 14.0), Color("#F2E6CC"))
+	match what:
+		"fish":
+			# Рыбка: тело, хвост, глаз.
+			cv.draw_rect(Rect2(c.x - 6.0, c.y - 3.0, 10.0, 6.0), Color("#3E8ED8"))
+			cv.draw_rect(Rect2(c.x - 4.0, c.y - 4.0, 6.0, 8.0), Color("#3E8ED8"))
+			cv.draw_colored_polygon(PackedVector2Array([c + Vector2(4.0, 0.0), c + Vector2(9.0, -4.0),
+					c + Vector2(9.0, 4.0)]), Color("#2A6AB0"))
+			cv.draw_rect(Rect2(c.x - 4.0, c.y - 2.0, 6.0, 1.0), Color("#8EC8F4"))
+			cv.draw_rect(Rect2(c.x - 4.0, c.y - 1.0, 2.0, 2.0), Color("#FFFFFF"))
+			cv.draw_rect(Rect2(c.x - 4.0, c.y, 1.0, 1.0), OUT)
+		"green":
+			# Яблоко с листиком.
+			cv.draw_rect(Rect2(c.x - 4.0, c.y - 2.0, 8.0, 7.0), Color("#D8383E"))
+			cv.draw_rect(Rect2(c.x - 5.0, c.y - 1.0, 10.0, 5.0), Color("#D8383E"))
+			cv.draw_rect(Rect2(c.x - 3.0, c.y - 1.0, 2.0, 2.0), Color("#FFC8C0"))
+			cv.draw_rect(Rect2(c.x, c.y - 5.0, 1.0, 3.0), Color("#6A4A2E"))
+			cv.draw_rect(Rect2(c.x + 1.0, c.y - 5.0, 4.0, 2.0), Color("#4E9E3A"))
+		"bank":
+			# Монетка-рыбка: золотой кружок, на нём рыбка.
+			cv.draw_circle(c, 6.0, Color("#B88A20"))
+			cv.draw_circle(c, 5.0, Color("#F2C84A"))
+			cv.draw_rect(Rect2(c.x - 3.0, c.y - 1.0, 5.0, 3.0), Color("#B88A20"))
+			cv.draw_rect(Rect2(c.x + 2.0, c.y - 2.0, 2.0, 5.0), Color("#B88A20"))
+			cv.draw_rect(Rect2(c.x - 3.0, c.y - 3.0, 2.0, 1.0), Color("#FFF2B0"))
+		"toys":
+			# Клубок с ниточкой.
+			cv.draw_circle(c + Vector2(-1.0, 0.0), 5.0, Color("#B45ED8"))
+			cv.draw_arc(c + Vector2(-1.0, 0.0), 3.0, 0.4, 2.6, 6, Color("#E6B8FF"), 1.0)
+			cv.draw_arc(c + Vector2(-1.0, 0.0), 4.5, 3.4, 5.4, 6, Color("#7E3AA8"), 1.0)
+			cv.draw_rect(Rect2(c.x + 4.0, c.y + 3.0, 5.0, 1.0), Color("#B45ED8"))
 
 
 ## Полосатый навес над витриной: у пекарни красный с кремовым, у лавок города — свой цвет.

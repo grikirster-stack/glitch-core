@@ -6176,9 +6176,26 @@ func _place_city() -> void:
 		if _city_cols[x] != 0:
 			span = Vector2i(mini(span.x, x), maxi(span.y, x))
 	city_span = Vector2i(clampi(span.x, 0, W - 1), clampi(span.y, 0, W - 1))
+	_city_shops(bx)
 	# Канатку ставит конец генерации (по готовому небу), здесь — только её план: небесный
 	# тайник обходит коридор линии (sky_plan).
 	_plan_city_cable(cable_dir, cable_home)
+
+
+## Лавки города — по кругу, считая от площади (её середина — колонка bx): банк, рыбная,
+## зелёная, игрушек, снова банк… Цвет навеса дом выбирал себе сам, и в городе могло не
+## оказаться ни банка, ни рыбной лавки. Что на вывеске, то и внутри (VillageHouse.trade).
+func _city_shops(bx: int) -> void:
+	var shops: Array = []
+	for h in village_houses:
+		if is_instance_valid(h) and (h as VillageHouse).townhouse() and (h as VillageHouse).deco.has("shop"):
+			shops.append(h)
+	shops.sort_custom(func(a: VillageHouse, b: VillageHouse) -> bool:
+		var da: float = absf(a.floor_left.x + a.wall_w() * 0.5 - float(bx * TILE))
+		var db: float = absf(b.floor_left.x + b.wall_w() * 0.5 - float(bx * TILE))
+		return da < db if not is_equal_approx(da, db) else a.floor_left.x < b.floor_left.x)
+	for k in shops.size():
+		(shops[k] as VillageHouse).set_shop(int(VillageHouse.SHOP_ORDER[k % VillageHouse.SHOP_ORDER.size()]))
 
 
 ## Кварталы одного отрезка улицы. from — первая клетка у начала отрезка, dir — куда растёт

@@ -98,6 +98,7 @@ msgstr "ore %d"
 
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
+#: scripts/entities/house_interior.gd
 #: scripts/machines/fish_pail.gd
 msgid "рыбка"
 msgid_plural "рыбок"
@@ -1133,6 +1134,246 @@ msgid_plural "червей"
 msgstr[0] "worm"
 msgstr[1] "worms"
 
+#: scripts/entities/house_interior.gd
+msgid "Банк Города котиков. Кассир пересчитал: у тебя {n} {fish}. Всё сходится!"
+msgstr "Cat City Bank. The teller counted: you have {n} {fish}. It all adds up!"
+
+#: scripts/entities/house_interior.gd
+msgid "Бом! Ты внутри часов ратуши: шестерёнки крутят стрелки, маятник считает секунды."
+msgstr "Bong! You are inside the town hall clock: gears turn the hands, the pendulum counts the seconds."
+
+#: scripts/entities/house_interior.gd
+msgid "Бочка с селёдкой. Одна машет хвостиком — свежая!"
+msgstr "A barrel of herring. One is wagging its tail — fresh!"
+
+#: scripts/entities/house_interior.gd
+msgid "Буль-буль! Рыбки пускают пузыри. Эти не на продажу — это друзья."
+msgstr "Blub-blub! The fish blow bubbles. These are not for sale — they are friends."
+
+#: scripts/entities/house_interior.gd
+msgid "В ящиках морковка и капуста. Хрум!"
+msgstr "Carrots and cabbage in the crates. Crunch!"
+
+#: scripts/entities/house_interior.gd
+msgid "Витрина пекарни: пироги с вишней, ещё тёплые. Свой испеки в печи — она рядом!"
+msgstr "The bakery display: cherry pies, still warm. Bake your own in the oven — it is right here!"
+
+#: scripts/entities/house_interior.gd
+msgid "Зелёная лавка: яблоки, вишни и кокосы — всё, что растёт на Мурре. Нюх-нюх!"
+msgstr "The green shop: apples, cherries and coconuts — everything that grows on Murra. Sniff-sniff!"
+
+#: scripts/entities/house_interior.gd
+msgid "Лавка игрушек: заводная мышка побежала по прилавку — пи-пи-пи!"
+msgstr "The toy shop: the wind-up mouse runs along the counter — squeak-squeak!"
+
+#: scripts/entities/house_interior.gd
+msgid "Мешки с мукой. Мука — из колосков: из {n} колосков — мешочек. Апчхи!"
+msgstr "Sacks of flour. Flour comes from wheat: {n} wheat make one bag. Achoo!"
+
+#: scripts/entities/house_interior.gd
+msgid "На полке кубики, мишка и маленький котолёт. Вжух — полетел!"
+msgstr "Blocks, a teddy bear and a little catcopter on the shelf. Whoosh — off it flies!"
+
+#: scripts/entities/house_interior.gd
+msgid "Объявление: «В Городе праздник! Несите пироги: печь в пекарне всегда горячая»."
+msgstr "Notice: “A holiday in the City! Bring pies: the bakery oven is always hot.”"
+
+#: scripts/entities/house_interior.gd
+msgid "Объявление: «Канатка ходит от площади над крышами — до самого конца улицы»."
+msgstr "Notice: “The cable car runs from the square above the rooftops — to the very end of the street.”"
+
+#: scripts/entities/house_interior.gd
+msgid "Объявление: «Колоски для муки растут в сквере у площади, там же гнездо пыхтунов»."
+msgstr "Notice: “Wheat for flour grows in the garden by the square. The puffers' nest is there too.”"
+
+#: scripts/entities/house_interior.gd
+msgid "Объявление: «Потерялся красный клубок. Нашедшему — мур-спасибо от лавки игрушек»."
+msgstr "Notice: “Lost: a red ball of yarn. The finder gets a purr-thank-you from the toy shop.”"
+
+#: scripts/entities/house_interior.gd
+msgid "Объявление: «Часы на башне идут верно. Не веришь — поднимись и посмотри сам»."
+msgstr "Notice: “The tower clock keeps perfect time. Don't believe it? Climb up and see.”"
+
+#: scripts/entities/house_interior.gd
+msgid "Раз монетка, два монетка… Мяу, сбился! Монетки тут — золотые рыбки."
+msgstr "One coin, two coins… Meow, lost count! The coins here are golden fish."
+
+#: scripts/entities/house_interior.gd
+msgid "Рыбная лавка: карасики на льду, окуньки и одна очень важная щука. Пахнет морем!"
+msgstr "The fish shop: carp on ice, perch and one very important pike. It smells like the sea!"
+
+#: scripts/entities/house_interior.gd
+msgid "Флаг Города котиков: золотая рыбка на синем. Мяу-ура!"
+msgstr "The flag of Cat City: a golden fish on blue. Meow-hooray!"
+
+#: scripts/entities/house_interior.gd
+msgid "Шлёп! На листке — печать ратуши: кошачья лапка."
+msgstr "Stamp! The paper now has the town hall seal: a cat paw."
+
+#: scripts/entities/house_interior.gd
+msgid "Щёлк-щёлк… Не открывается: сейф закрыт на лапку-замок. Тут рыбки всего города!"
+msgstr "Click-click… It won't open: the safe has a paw lock. All the city's fish are in here!"
+
+#: scripts/entities/house_interior.gd
+msgid "вздремнуть на лежанке"
+msgstr "nap on the cat bed"
+
+#: scripts/entities/house_interior.gd
+msgid "включить вентилятор"
+msgstr "turn on the fan"
+
+#: scripts/entities/house_interior.gd
+msgid "выбрать рыбку на прилавке"
+msgstr "pick a fish on the counter"
+
+#: scripts/entities/house_interior.gd
+msgid "завести игрушечную мышку"
+msgstr "wind up the toy mouse"
+
+#: scripts/entities/house_interior.gd
+msgid "заглянуть в бочку"
+msgstr "peek into the barrel"
+
+#: scripts/entities/house_interior.gd
+msgid "заглянуть в миску"
+msgstr "peek into the bowl"
+
+#: scripts/entities/house_interior.gd
+msgid "заглянуть в рюкзак"
+msgstr "peek into the backpack"
+
+#: scripts/entities/house_interior.gd
+msgid "заглянуть в ящики"
+msgstr "peek into the crates"
+
+#: scripts/entities/house_interior.gd
+msgid "испечь пирог: мука, яйцо, вишни и уголь"
+msgstr "bake a pie: flour, egg, cherries and coal"
+
+#: scripts/entities/house_interior.gd
+msgid "нажать кнопки пульта"
+msgstr "press the console buttons"
+
+#: scripts/entities/house_interior.gd
+msgid "открыть сундучок"
+msgstr "open the little chest"
+
+#: scripts/entities/house_interior.gd
+msgid "пересчитать монетки"
+msgstr "count the coins"
+
+#: scripts/entities/house_interior.gd
+msgid "погладить грибочки-ночники"
+msgstr "pet the night-light mushrooms"
+
+#: scripts/entities/house_interior.gd
+msgid "погреться у горна"
+msgstr "warm up by the forge"
+
+#: scripts/entities/house_interior.gd
+msgid "погреться у печки"
+msgstr "warm up by the stove"
+
+#: scripts/entities/house_interior.gd
+msgid "поиграть с клубком"
+msgstr "play with the ball of yarn"
+
+#: scripts/entities/house_interior.gd
+msgid "покрутить глобус"
+msgstr "spin the globe"
+
+#: scripts/entities/house_interior.gd
+msgid "покрутить ручку сейфа"
+msgstr "turn the safe handle"
+
+#: scripts/entities/house_interior.gd
+msgid "полить цветы"
+msgstr "water the flowers"
+
+#: scripts/entities/house_interior.gd
+msgid "помахать флагом города"
+msgstr "wave the city flag"
+
+#: scripts/entities/house_interior.gd
+msgid "понюхать пироги на витрине"
+msgstr "sniff the pies in the display"
+
+#: scripts/entities/house_interior.gd
+msgid "понюхать яблоки на прилавке"
+msgstr "sniff the apples on the counter"
+
+#: scripts/entities/house_interior.gd
+msgid "послушать историю"
+msgstr "listen to a story"
+
+#: scripts/entities/house_interior.gd
+msgid "посмотреть в телескоп: куда летит котолёт"
+msgstr "look through the telescope: where the catcopter flies"
+
+#: scripts/entities/house_interior.gd
+msgid "посмотреть картину"
+msgstr "look at the painting"
+
+#: scripts/entities/house_interior.gd
+msgid "посмотреть карту"
+msgstr "look at the map"
+
+#: scripts/entities/house_interior.gd
+msgid "посмотреть кирки горняков"
+msgstr "look at the miners' pickaxes"
+
+#: scripts/entities/house_interior.gd
+msgid "посмотреть на лавовую лампу"
+msgstr "look at the lava lamp"
+
+#: scripts/entities/house_interior.gd
+msgid "посмотреть на рыбок в аквариуме"
+msgstr "watch the fish in the tank"
+
+#: scripts/entities/house_interior.gd
+msgid "посмотреть на часы"
+msgstr "look at the clock"
+
+#: scripts/entities/house_interior.gd
+msgid "посмотреть рисунок"
+msgstr "look at the drawing"
+
+#: scripts/entities/house_interior.gd
+msgid "посмотреть, как идут часы на башне"
+msgstr "watch the tower clock tick"
+
+#: scripts/entities/house_interior.gd
+msgid "поставить печать ратуши"
+msgstr "stamp the town hall seal"
+
+#: scripts/entities/house_interior.gd
+msgid "постучать по наковальне"
+msgstr "tap the anvil"
+
+#: scripts/entities/house_interior.gd
+msgid "потрогать игрушки на полке"
+msgstr "touch the toys on the shelf"
+
+#: scripts/entities/house_interior.gd
+msgid "потрогать мешок с мукой"
+msgstr "touch the sack of flour"
+
+#: scripts/entities/house_interior.gd
+msgid "почитать книжку"
+msgstr "read a book"
+
+#: scripts/entities/house_interior.gd
+msgid "почитать объявления"
+msgstr "read the notices"
+
+#: scripts/entities/house_interior.gd
+msgid "спросить в окошке про свои рыбки"
+msgstr "ask the teller about your fish"
+
+#: scripts/entities/house_interior.gd
+msgid "что-то блестит… поискать"
+msgstr "something shiny… take a look"
+
 #: scripts/entities/phantom.gd
 msgid "Тень рассеяна! Хорошая работа."
 msgstr "The shadow is gone! Good job."
@@ -1599,6 +1840,26 @@ msgstr "yes"
 #: scripts/ui/main_menu.gd
 msgid "нет"
 msgstr "no"
+
+#: scripts/ui/hud.gd
+msgid "[E] — в банк: кассир пересчитает твои рыбки"
+msgstr "[E] — into the bank: the teller will count your fish"
+
+#: scripts/ui/hud.gd
+msgid "[E] — в зелёную лавку"
+msgstr "[E] — into the green shop"
+
+#: scripts/ui/hud.gd
+msgid "[E] — в лавку игрушек"
+msgstr "[E] — into the toy shop"
+
+#: scripts/ui/hud.gd
+msgid "[E] — в ратушу: зал, кабинет и часы в башне"
+msgstr "[E] — into the town hall: the hall, the office and the tower clock"
+
+#: scripts/ui/hud.gd
+msgid "[E] — в рыбную лавку"
+msgstr "[E] — into the fish shop"
 
 #: scripts/ui/hud.gd
 msgid "Вернуться в редактор карты [C]"

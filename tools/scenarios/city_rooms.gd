@@ -1,0 +1,503 @@
+extends ScenarioBase
+## Комнаты Города котиков (#957). Слова владельца: «в городе котиков внутри больших помещений
+## комнаты маленькие — должны быть соразмерны зданиям и по теме: что там банк — значит банк,
+## магазин — значит магазин». Внутри любого городского дома было два этажа и одна и та же
+## обстановка: клубок, цветы, миска.
+##  * в каждом городе есть банк и все три лавки, банк — ближняя к площади; тот же сид — те же лавки;
+##  * этажей внутри столько же, сколько снаружи (два-четыре), у ратуши — три; лесенка идёт
+##    сквозь все перекрытия, вещи стоят в своих комнатах и не мешают ни двери, ни лесенке;
+##  * первый этаж — по делу дома: окошко кассира и сейф, прилавок с рыбой и аквариум, яблоки и
+##    ящики, игрушки, печь с витриной, стол ратуши с доской; наверху — спальня с секретиком;
+##  * комната часов в башне ратуши у́же этажа под ней, по бокам — стены;
+##  * по лесенке — до самого верха и обратно; карта дома накрывает героя и наверху;
+##  * кассир называет рыбки героя, доска ратуши листает объявления, часы в башне бьют;
+##  * вещь вплотную к двери — E по вещи, а не выход на улицу: кто ближе к герою, тому и E;
+##  * у двери подсказка по вывеске: в банк, в лавку, в ратушу;
+##  * домики Мурграда — как были: один-два этажа, вещи по хозяину.
+
+const HOMES: Array = [31337, 4242, 12345]
+const SHOPS: Array = ["bank", "fish", "green", "toys"]
+## Что видно у двери снаружи и что стоит на первом этаже.
+const HOME_ITEMS: Array = ["yarn", "pots", "bowl"]
+## Вещи, которых до города внутри не было: в домике Мурграда им не место.
+const CITY_KINDS: Array = ["counter_fish", "aquarium", "barrel", "counter_green", "crates", "teller", "safe", "coins",
+		"counter_toys", "toy_shelf", "counter_pie", "flour", "desk", "board", "flagpole", "gears"]
+
+var _seed0: int = 0
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	_seed0 = World.world_seed
+	await wait(0.2)
+	_murgrad()
+	for home in HOMES:
+		make_biome(Biomes.CITY, Biomes.world_seed(int(home), Biomes.CITY))
+		await wait(0.1)
+		_trades("дом %d" % int(home))
+		_rooms("дом %d" % int(home))
+	var before: Array = _trade_list()
+	make_biome(Biomes.CITY, Biomes.world_seed(int(HOMES[HOMES.size() - 1]), Biomes.CITY))
+	await wait(0.1)
+	ok("тот же сид — те же лавки на тех же местах", before == _trade_list() and not before.is_empty(),
+			"%d домов" % before.size())
+	make_biome(Biomes.CITY, Biomes.world_seed(31337, Biomes.CITY))
+	await wait(0.3)
+	await _climb_tallest()
+	await _visit_bank()
+	await _visit_hall()
+	await _item_by_door()
+	await _door_hints()
+	make_biome(Biomes.MEADOW, _seed0)
+	await wait(0.2)
+	finish()
+
+
+## Дома города без пекарни: [VillageHouse] (ратуша — тоже городской дом).
+func _town() -> Array:
+	var out: Array = []
+	for h in World.village_houses:
+		if (h as VillageHouse).owner_index() == VillageHouse.TOWN:
+			out.append(h)
+	return out
+
+
+## Дом города с делом trade — ближний к площади (null — такого нет).
+func _house_of(trade: String) -> VillageHouse:
+	var best: VillageHouse = null
+	var best_d: float = INF
+	for h in _town():
+		var vh: VillageHouse = h
+		if vh.trade() != trade:
+			continue
+		var d: float = absf(vh.floor_left.x + vh.wall_w() * 0.5 - float(World.W / 2 * World.TILE))
+		if d < best_d:
+			best_d = d
+			best = vh
+	return best
+
+
+func _trade_list() -> Array:
+	var out: Array = []
+	for h in _town():
+		out.append("%d:%s" % [int((h as VillageHouse).floor_left.x), (h as VillageHouse).trade()])
+	out.sort()
+	return out
+
+
+func _kinds(it: HouseInterior, f: int) -> Array:
+	var out: Array = []
+	for x in it.items:
+		if int(x["f"]) == f:
+			out.append(String(x["kind"]))
+	return out
+
+
+func _item_of(it: HouseInterior, kind: String) -> Dictionary:
+	for x in it.items:
+		if String(x["kind"]) == kind:
+			return x
+	return {}
+
+
+func _has_all(have: Array, want: Array) -> bool:
+	for k in want:
+		if not have.has(k):
+			return false
+	return true
+
+
+# ------------------------------------------------------------------ МУРГРАД
+
+## Домики Мурграда прежние: один-два этажа, во всю ширину, вещи по хозяину, городских вещей нет.
+func _murgrad() -> void:
+	var bad: Array = []
+	var seen: int = 0
+	for h in World.village_houses:
+		var vh: VillageHouse = h
+		var it: HouseInterior = vh.open_interior()
+		seen += 1
+		var want: int = 2 if vh.has_upper() else 1
+		if vh.trade() != "" or it.floors != want or HouseInterior.storeys_of(vh) != want:
+			bad.append("%s: этажей %d, дело «%s»" % [String(vh.s()["kind"]), it.floors, vh.trade()])
+		for f in it.floors:
+			if it.span_of(f) != Vector2i(1, it.cols - 1):
+				bad.append("%s: этаж %d не во всю ширину" % [String(vh.s()["kind"]), f])
+		for x in it.items:
+			if CITY_KINDS.has(String(x["kind"])):
+				bad.append("%s: городская вещь %s" % [String(vh.s()["kind"]), String(x["kind"])])
+		vh.close_interior()
+	ok("домики Мурграда — как были: один-два этажа, городских вещей нет", seen >= 5 and bad.is_empty(),
+			"%d домиков; %s" % [seen, "; ".join(bad)])
+	var elder: VillageHouse = World.house_of(0)
+	var smith: VillageHouse = World.house_of(1)
+	var e_kinds: Array = _kinds(elder.open_interior(), 0) if elder != null else []
+	var s_kinds: Array = _kinds(smith.open_interior(), 0) if smith != null else []
+	if elder != null:
+		elder.close_interior()
+	if smith != null:
+		smith.close_interior()
+	ok("у старейшины кресло-качалка, у кузнеца наковальня", e_kinds.has("chair") and s_kinds.has("anvil"),
+			"старейшина %s, кузнец %s" % [e_kinds, s_kinds])
+
+
+# ------------------------------------------------------------------ ЛАВКИ
+
+func _trades(tag: String) -> void:
+	var count: Dictionary = {}
+	var odd: Array = []
+	var nearest: VillageHouse = null
+	var nearest_d: float = INF
+	for h in _town():
+		var vh: VillageHouse = h
+		var t: String = vh.trade()
+		count[t] = int(count.get(t, 0)) + 1
+		var shop: bool = vh.deco.has("shop")
+		# Навес — лавка или банк; без навеса — жильё (или ратуша).
+		if shop != SHOPS.has(t) or (not shop and t != "home" and t != "hall"):
+			odd.append("%d: навес %s, дело «%s»" % [int(vh.floor_left.x), str(shop), t])
+		if shop:
+			var d: float = absf(vh.floor_left.x + vh.wall_w() * 0.5 - float(World.W / 2 * World.TILE))
+			if d < nearest_d:
+				nearest_d = d
+				nearest = vh
+	var all_shops: bool = true
+	for s in SHOPS:
+		if int(count.get(s, 0)) < 1:
+			all_shops = false
+	ok("%s: в городе есть банк, рыбная, зелёная лавка и лавка игрушек" % tag, all_shops, str(count))
+	ok("%s: ратуша одна, жилые дома есть, под каждым навесом — лавка" % tag, int(count.get("hall", 0)) == 1
+			and int(count.get("home", 0)) >= 3 and odd.is_empty(), "%s; %s" % [str(count), "; ".join(odd)])
+	ok("%s: банк — ближняя к площади лавка" % tag, nearest != null and nearest.trade() == "bank",
+			"ближняя — «%s»" % (nearest.trade() if nearest != null else "нет"))
+	ok("%s: пекарня — пекарня" % tag, World.bakery != null and (World.bakery as VillageHouse).trade() == "bakery")
+
+
+# ------------------------------------------------------------------ КОМНАТЫ
+
+## Карты всех домов города: этажи, лесенка, вещи. Героя внутри нет — карта строится и убирается.
+func _rooms(tag: String) -> void:
+	var floors_bad: Array = []
+	var ladder_bad: Array = []
+	var items_bad: Array = []
+	var trade_bad: Array = []
+	var top_bad: Array = []
+	var tallest: int = 0
+	var houses: Array = _town()
+	if World.bakery != null:
+		houses.append(World.bakery)
+	for h in houses:
+		var vh: VillageHouse = h
+		var t: String = vh.trade()
+		var it: HouseInterior = vh.open_interior()
+		var name: String = "%s@%d" % [t, int(vh.floor_left.x)]
+		var want: int = HouseInterior.HALL_FLOORS if t == "hall" else (vh.floors() if t != "bakery" else (2 if vh.has_upper() else 1))
+		tallest = maxi(tallest, it.floors)
+		if it.floors != want or it.rows != 1 + it.floors * HouseInterior.STOREY or (t != "bakery" and t != "hall"
+				and (it.floors < 2 or it.floors > HouseInterior.MAX_FLOORS)):
+			floors_bad.append("%s: внутри %d, снаружи %d" % [name, it.floors, vh.floors()])
+		# Лесенка: люк в каждом перекрытии, под ним ступеньки до пола.
+		for f in range(1, it.floors):
+			if it.cell(it.ladder_c, it.slab_row(f)) != HouseInterior.Cell.HATCH:
+				ladder_bad.append("%s: нет люка на этаж %d" % [name, f])
+			for r in range(it.slab_row(f) + 1, it.slab_row(f - 1)):
+				if it.cell(it.ladder_c, r) != HouseInterior.Cell.LADDER:
+					ladder_bad.append("%s: нет ступеньки, ряд %d" % [name, r])
+		# Вещи: в своей комнате, не на двери и не на лесенке, друг на друга не встают.
+		var used: Dictionary = {}
+		for x in it.items:
+			var f: int = int(x["f"])
+			var room: Vector2i = it.span_of(f)
+			if not HouseInterior.ACTIONS.has(String(x["kind"])):
+				items_bad.append("%s: у %s нет подписи" % [name, String(x["kind"])])
+			for k in int(x["w"]):
+				var c: int = int(x["c"]) + k
+				var key: int = f * 100 + c
+				if c < room.x or c >= room.y or used.has(key) or c == it.ladder_c or (f == 0 and c == it.door_c):
+					items_bad.append("%s: %s в клетке %d этажа %d" % [name, String(x["kind"]), c, f])
+				used[key] = true
+		# Первый этаж — по делу дома.
+		var ground: Array = HouseInterior.TRADE_ITEMS.get(t, [])
+		if not _has_all(_kinds(it, 0), ground):
+			trade_bad.append("%s: внизу %s, а нужно %s" % [name, _kinds(it, 0), ground])
+		# Наверху: у ратуши — часы и секретик, у дома и лавки — спальня с секретиком.
+		var top: int = it.floors - 1
+		var up: Array = _kinds(it, top)
+		if t == "hall":
+			if not _has_all(up, HouseInterior.HALL_TOWER) or not _has_all(_kinds(it, 1), ["shelf", "globe"]):
+				top_bad.append("%s: кабинет %s, башня %s" % [name, _kinds(it, 1), up])
+		elif not _has_all(up, ["bed", "secret"]):
+			top_bad.append("%s: наверху %s" % [name, up])
+		vh.close_interior()
+	ok("%s: этажей внутри — как снаружи, у ратуши три" % tag, floors_bad.is_empty() and tallest >= 3,
+			"самый высокий — %d; %s" % [tallest, "; ".join(floors_bad)])
+	ok("%s: лесенка идёт сквозь все перекрытия" % tag, ladder_bad.is_empty(), "; ".join(ladder_bad))
+	ok("%s: вещи стоят в комнатах, мимо двери и лесенки, у каждой есть подпись" % tag, items_bad.is_empty(),
+			"; ".join(items_bad))
+	ok("%s: первый этаж — по вывеске: банк, лавки, пекарня, ратуша, жильё" % tag, trade_bad.is_empty(),
+			"; ".join(trade_bad))
+	ok("%s: наверху спальня с секретиком, в башне ратуши — часы" % tag, top_bad.is_empty(), "; ".join(top_bad))
+	# Башня ратуши: комната часов у́же этажа под ней, по бокам над крышей пусто и твёрдо.
+	var hall: VillageHouse = World.town_hall
+	if hall == null:
+		ok("%s: ратуша есть" % tag, false)
+		return
+	var hi: HouseInterior = hall.open_interior()
+	var tower: Vector2i = hi.span_of(hi.floors - 1)
+	var below: Vector2i = hi.span_of(hi.floors - 2)
+	var mid_row: int = hi.slab_row(hi.floors - 1) - 2
+	ok("%s: комната часов в башне ратуши у́же кабинета, лесенка и дверь — под башней" % tag,
+			tower.y - tower.x == HouseInterior.TOWER_COLS and below == Vector2i(1, hi.cols - 1)
+			and hi.ladder_c >= tower.x and hi.ladder_c < tower.y and hi.door_c >= tower.x and hi.door_c < tower.y
+			and hi.ladder_c != hi.door_c, "башня %s, кабинет %s, лесенка %d, дверь %d" % [tower, below, hi.ladder_c, hi.door_c])
+	ok("%s: по бокам от башни — стена и пустота, в комнате — воздух" % tag,
+			hi.cell(tower.x - 1, mid_row) == HouseInterior.Cell.WALL and hi.cell(tower.y, mid_row) == HouseInterior.Cell.WALL
+			and hi.cell(tower.x - 2, mid_row) == HouseInterior.Cell.VOID and hi.cell(tower.y + 1, mid_row) == HouseInterior.Cell.VOID
+			and hi.cell(tower.x, mid_row) == HouseInterior.Cell.AIR and hi.cell(tower.y - 1, mid_row) != HouseInterior.Cell.WALL)
+	hall.close_interior()
+
+
+# ------------------------------------------------------------------ ПО ЛЕСЕНКЕ
+
+## Самый высокий жилой дом: по лесенке на самый верх и обратно.
+func _climb_tallest() -> void:
+	var home: VillageHouse = null
+	for h in _town():
+		var vh: VillageHouse = h
+		if vh.trade() != "hall" and (home == null or vh.floors() > home.floors()):
+			home = vh
+	ok("в городе есть дом в три этажа или выше", home != null and home.floors() >= 3,
+			"этажей %d" % (home.floors() if home != null else 0))
+	if home == null:
+		return
+	var it: HouseInterior = await _enter(home)
+	if it == null:
+		return
+	var top: int = it.floors - 1
+	ok("внутри столько же этажей, сколько снаружи", it.floors == home.floors(), "внутри %d, снаружи %d" % [it.floors, home.floors()])
+	await _climb(it, top)
+	ok("W по лесенке — на верхнем этаже, стоит на полу", it.floor_of(player.global_position) == top and player.on_ground,
+			"этаж %d из %d, y %.0f" % [it.floor_of(player.global_position), top, player.global_position.y - it.global_position.y])
+	ok("карта дома накрывает героя и на верхнем этаже — хост верит, что он в гостях", it.covers(player.global_position)
+			and HouseInterior.may_cover(home.door_pos(), player.global_position) and NetPlayers.indoor_spot(player.global_position)
+			and player.indoors(), "герой выше двери на %.0f px" % (home.door_pos().y - player.global_position.y))
+	var bed: Dictionary = _item_of(it, "bed")
+	ok("лежанка и секретик — на верхнем этаже", not bed.is_empty() and int(bed["f"]) == top
+			and int(_item_of(it, "secret").get("f", -1)) == top)
+	# Сон героя клиента считает хост: дом горожанина он узнаёт по месту героя, а не по хозяину.
+	# Раньше хост искал «свой дом» героя — и сон в городе не лечил.
+	player.fatigue = Balance.SLEEP_MIN + 1.0
+	var napped: String = player.net_nap(0xFF)
+	ok("хост засчитывает сон на лежанке в доме горожанина, а вдали от домов — нет", napped == "nap" and player.sleeping,
+			"«%s»" % napped)
+	player.wake_up(false)
+	var here: Vector2 = player.global_position
+	player.global_position = here + Vector2(0.0, -900.0)
+	player.fatigue = Balance.SLEEP_MIN + 1.0
+	var far_nap: String = player.net_nap(0xFF)
+	if player.sleeping:
+		player.wake_up(false)
+	player.global_position = here
+	player.vel = Vector2.ZERO
+	ok("в небе над городом хост сон не засчитывает", far_nap == "", "«%s»" % far_nap)
+	await wait(0.2)
+	player.global_position = Vector2(it.ladder_x(), it.global_position.y + it.floor_y(top) - 11.0)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	ok("наверху у лесенки подсказка", UI.hud.hint_text == "W / S — лезть по лесенке", "«%s»" % UI.hud.hint_text)
+	hold(KEY_S)
+	var down: bool = await wait_until(func() -> bool:
+		return it.floor_of(player.global_position) == 0 and player.on_ground, 14.0)
+	release(KEY_S)
+	await wait(0.3)
+	ok("S по лесенке — снова на первом этаже", down and it.floor_of(player.global_position) == 0,
+			"этаж %d" % it.floor_of(player.global_position))
+	await _leave(it)
+	ok("вышел из дома на улицу", player.house == null and home.interior == null and not player.indoors())
+
+
+## Войти в дом h клавишей E у двери. Карта дома или null.
+func _enter(h: VillageHouse) -> HouseInterior:
+	player.global_position = h.door_pos() + Vector2(0.0, 5.0)
+	player.vel = Vector2.ZERO
+	await wait(0.25)
+	await _press_e()
+	var it: HouseInterior = h.interior
+	ok("E у двери — герой в доме («%s»)" % h.trade(), player.house == h and it != null)
+	return it if player.house == h else null
+
+
+func _leave(it: HouseInterior) -> void:
+	player.global_position = it.door_spawn()
+	player.vel = Vector2.ZERO
+	await wait(0.25)
+	await _press_e()
+
+
+## Подняться по лесенке с первого этажа на этаж top.
+func _climb(it: HouseInterior, top: int) -> void:
+	player.global_position = Vector2(it.ladder_x(), it.door_spawn().y)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	hold(KEY_W)
+	await wait_until(func() -> bool:
+		return player.global_position.y - it.global_position.y <= it.floor_y(top) - 10.0, 14.0)
+	release(KEY_W)
+	await wait(0.4)
+
+
+func _press_e() -> void:
+	hold(KEY_E)
+	await wait(0.12)
+	release(KEY_E)
+	await wait(0.2)
+
+
+## Встать у вещи kind и нажать E. Подсказка, что была перед нажатием ("" — вещи нет).
+func _use(it: HouseInterior, kind: String) -> String:
+	var x: Dictionary = _item_of(it, kind)
+	if x.is_empty():
+		return ""
+	player.global_position = it.item_pos(x)
+	player.vel = Vector2.ZERO
+	await wait(0.25)
+	var hint: String = UI.hud.hint_text
+	await _press_e()
+	return hint
+
+
+# ------------------------------------------------------------------ БАНК И РАТУША
+
+func _visit_bank() -> void:
+	var bank: VillageHouse = _house_of("bank")
+	ok("банк в городе есть", bank != null)
+	if bank == null:
+		return
+	var it: HouseInterior = await _enter(bank)
+	if it == null:
+		return
+	ok("в банке — окошко кассира, сейф и монеты, клубка и миски внизу нет", _has_all(_kinds(it, 0), ["teller", "safe", "coins"])
+			and not _kinds(it, 0).has("yarn") and not _kinds(it, 0).has("bowl"), str(_kinds(it, 0)))
+	var fish: int = Profile.read_fish()
+	var hint: String = await _use(it, "teller")
+	ok("у окошка подсказка — спросить про рыбки", hint == "[E] — спросить в окошке про свои рыбки", "«%s»" % hint)
+	ok("кассир называет рыбки героя", note_has("у тебя %d " % fish) and note_has("Банк Города котиков"),
+			"рыбок %d" % fish)
+	hint = await _use(it, "safe")
+	ok("сейф закрыт: крутишь ручку — не открывается", hint == "[E] — покрутить ручку сейфа" and note_has("сейф закрыт"), "«%s»" % hint)
+	ok("от разговора с кассиром рыбок не прибавилось", Profile.read_fish() == fish, "%d → %d" % [fish, Profile.read_fish()])
+	await _leave(it)
+
+
+func _visit_hall() -> void:
+	var hall: VillageHouse = World.town_hall
+	if hall == null:
+		return
+	var it: HouseInterior = await _enter(hall)
+	if it == null:
+		return
+	ok("в ратуше три этажа: зал, кабинет и комната часов", it.floors == HouseInterior.HALL_FLOORS
+			and _has_all(_kinds(it, 0), ["desk", "board", "flagpole"]), "этажей %d, в зале %s" % [it.floors, _kinds(it, 0)])
+	var hint: String = await _use(it, "board")
+	var first: bool = note_has(String(HouseInterior.HALL_NOTES[1]))
+	await _press_e()
+	ok("доска объявлений листает объявления", hint == "[E] — почитать объявления" and first
+			and note_has(String(HouseInterior.HALL_NOTES[2])), "«%s»" % hint)
+	var top: int = it.floors - 1
+	await _climb(it, top)
+	var room: Vector2i = it.span_of(top)
+	ok("по лесенке — в комнату часов в башне", it.floor_of(player.global_position) == top and player.on_ground,
+			"этаж %d" % it.floor_of(player.global_position))
+	# Стены башни держат: дальше комнаты герой не уходит ни влево, ни вправо.
+	hold(KEY_A)
+	await wait(1.6)
+	release(KEY_A)
+	await wait(0.2)
+	var left_x: float = player.global_position.x - it.global_position.x
+	hold(KEY_D)
+	await wait(2.4)
+	release(KEY_D)
+	await wait(0.2)
+	var right_x: float = player.global_position.x - it.global_position.x
+	ok("стены башни держат героя в комнате часов", left_x >= float(room.x) * HouseInterior.C
+			and left_x < float(room.x + 1) * HouseInterior.C and right_x <= float(room.y) * HouseInterior.C
+			and right_x > float(room.y - 1) * HouseInterior.C and it.floor_of(player.global_position) == top,
+			"x от %.0f до %.0f, комната %s" % [left_x, right_x, room])
+	hint = await _use(it, "gears")
+	ok("механизм часов: подсказка и бой", hint == "[E] — посмотреть, как идут часы на башне" and note_has("Бом!"), "«%s»" % hint)
+	# Секретик ратуши — свой (ключ — дело дома, а не вид фасада) и лежит в башне.
+	Game.fish_in_scenario = true
+	var fish0: int = Profile.read_fish()
+	hint = await _use(it, "secret")
+	await _press_e()
+	ok("секретик ратуши — в башне: +2 рыбки, второй раз пусто", int(_item_of(it, "secret").get("f", -1)) == top
+			and Profile.read_fish() == fish0 + 2 and Profile.read_flag("secrets", it.secret_key()),
+			"%d → %d, «%s»" % [fish0, Profile.read_fish(), hint])
+	Game.fish_in_scenario = false
+	ok("у ратуши секретик свой, а не общий с домами горожан", it.secret_key() == "%d_hall" % int(World.world_seed)
+			and not Profile.read_flag("secrets", "%d_home" % int(World.world_seed)), it.secret_key())
+	await _leave(it)
+
+
+# ------------------------------------------------------------------ ВЕЩЬ У ДВЕРИ
+
+## Вещь в соседней с дверью клетке: раньше E у неё выводил на улицу — дверь забирала E у всего
+## рядом. Теперь E достаётся тому, что ближе к герою.
+func _item_by_door() -> void:
+	var found: VillageHouse = null
+	var kind: String = ""
+	for h in _town():
+		var vh: VillageHouse = h
+		var probe: HouseInterior = vh.open_interior()
+		for x in probe.items:
+			if int(x["f"]) == 0 and probe.item_pos(x).distance_to(probe.door_spawn()) < HouseInterior.DOOR_REACH:
+				found = vh
+				kind = String(x["kind"])
+		vh.close_interior()
+		if found != null:
+			break
+	ok("в городе есть дом, где вещь стоит вплотную к двери", found != null)
+	if found == null:
+		return
+	await wait(0.1)
+	var it: HouseInterior = await _enter(found)
+	if it == null:
+		return
+	var hint: String = await _use(it, kind)
+	ok("вещь вплотную к двери: E — по вещи, герой остаётся в доме", player.house == found
+			and hint == "[E] — %s" % String(HouseInterior.ACTIONS[kind]), "%s: «%s»" % [kind, hint])
+	if player.house != found:
+		return
+	player.global_position = it.door_spawn()
+	player.vel = Vector2.ZERO
+	await wait(0.25)
+	ok("у самой двери — по-прежнему выход", UI.hud.hint_text == HUD.HINT_HOUSE_OUT, "«%s»" % UI.hud.hint_text)
+	await _press_e()
+	ok("E у двери — на улицу", player.house == null)
+
+
+# ------------------------------------------------------------------ ПОДСКАЗКА У ДВЕРИ
+
+func _door_hints() -> void:
+	var wrong: Array = []
+	var seen: int = 0
+	for t in ["bank", "fish", "green", "toys", "hall", "home"]:
+		var h: VillageHouse = _house_of(String(t))
+		if h == null:
+			wrong.append("нет дома «%s»" % t)
+			continue
+		player.global_position = h.door_pos() + Vector2(0.0, 5.0)
+		player.vel = Vector2.ZERO
+		await wait(0.3)
+		seen += 1
+		if UI.hud.hint_text != HUD.town_door_hint(String(t)):
+			wrong.append("%s: «%s»" % [t, UI.hud.hint_text])
+	ok("у двери подсказка по вывеске: в банк, в лавку, в ратушу, в гости", seen == 6 and wrong.is_empty(), "; ".join(wrong))
+	ok("у каждой вывески своя подсказка, у жилого дома — «в гости»", HUD.town_door_hint("home") == HUD.HINT_TOWN_HOUSE
+			and HUD.town_door_hint("bank") != HUD.town_door_hint("fish") and HUD.town_door_hint("hall").contains("ратуш")
+			and HUD.town_door_hint("bank").contains("банк"))
+	if World.bakery != null:
+		player.global_position = (World.bakery as VillageHouse).door_pos() + Vector2(0.0, 5.0)
+		player.vel = Vector2.ZERO
+		await wait(0.3)
+		ok("у пекарни подсказка прежняя", UI.hud.hint_text == HUD.HINT_BAKERY, "«%s»" % UI.hud.hint_text)

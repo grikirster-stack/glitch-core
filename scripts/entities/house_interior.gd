@@ -10,6 +10,13 @@ extends Node2D
 ## тёмный фон во весь экран: улицы не видно, ты в гостях. Стены и полы — своя
 ## коллизия (move_body): мир снаружи не мешает, и внутри ничего не копается.
 ##
+## Дом Города котиков внутри такой же высокий, как снаружи: два, три или четыре этажа, одна
+## лесенка сквозь все люки. Ратуша — зал, кабинет и узкая комната часов в башне над входом.
+## Первый этаж занят делом дома (VillageHouse.trade): что на вывеске — то и внутри. В банке
+## окошко кассира, сейф и стопки монет, в рыбной лавке прилавок со льдом, аквариум и бочка,
+## в зелёной — яблоки и ящики, в лавке игрушек — заводная мышка, в пекарне — печь, витрина
+## и мешки с мукой, в ратуше — стол с печатью, доска объявлений и флаг. Выше — жильё.
+##
 ## Что поделать (E рядом с вещью):
 ##   * лежанка — вздремнуть: здоровье полное;
 ##   * рыбка-секретик — в каждом домике спрятана одна: +2 рыбки (один раз на мир);
@@ -29,19 +36,34 @@ const DOOR_REACH: float = 18.0
 ## Поверх мира: фон закрывает улицу, герой и хозяин — ещё выше.
 const Z: int = 40
 const Z_ACTOR: int = 44
-## Дальше этого от двери карта не лежит — по сторонам и вверх, px: 15 клеток в ширину, два
-## этажа со стенами, с запасом. Так хост проверяет слово клиента «я в домике» (may_cover).
-const SPAN: Vector2 = Vector2(260.0, 200.0)
+## Дальше этого от двери карта не лежит — по сторонам и вверх, px: 15 клеток в ширину, четыре
+## этажа со стенами (21 ряд клеток), с запасом. Так хост проверяет слово клиента «я в домике»
+## (may_cover).
+const SPAN: Vector2 = Vector2(260.0, 340.0)
+## Этажей внутри самое большее: столько же, сколько у самого высокого дома города снаружи.
+const MAX_FLOORS: int = 4
+## Самая узкая карта дома Города котиков, клеток со стенами (у домика Мурграда — 10): в пекарне
+## в один этаж должны встать печь, витрина, лежанка, мешки с мукой и секретик.
+const TRADE_MIN_COLS: int = 11
+## Этажей в ратуше: зал, кабинет и комната часов в башне.
+const HALL_FLOORS: int = 3
+## Комната в башне ратуши: столько свободных колонок (лесенка, механизм часов и секретик).
+const TOWER_COLS: int = 5
 const BACKDROP: Color = Color("#120C16")
+## Обои жилых этажей городского дома (выше первого, по кругу): тёплый, мятный, сиреневый.
+const ROOM_TONES: Array = [Color("#FFD8A8"), Color("#BFE8D0"), Color("#D8C8F0")]
 const OUT: Color = Color("#2A1E24")
 const WOOD: Color = Color("#B08258")
 const WOOD_D: Color = Color("#8E623E")
 const WOOD_DD: Color = Color("#6A4030")
 const GLOW: Color = Color("#FFF27A")
 
-enum Cell { AIR, WALL, LADDER, HATCH }
+## VOID — мимо дома: ни стены, ни комнаты (над крышей ратуши по бокам от башни). Твёрдая,
+## как стена, но не рисуется.
+enum Cell { AIR, WALL, LADDER, HATCH, VOID }
 
 ## Подписи вещей для подсказки «[E] — …».
+# i18n: таблица
 const ACTIONS: Dictionary = {
 	"bed": "вздремнуть на лежанке",
 	"bowl": "заглянуть в миску",
@@ -67,9 +89,28 @@ const ACTIONS: Dictionary = {
 	"glowcaps": "погладить грибочки-ночники",
 	"clock": "посмотреть на часы",
 	"picture": "посмотреть картину",
+	# Город котиков: лавки, банк, пекарня и ратуша (TRADE_ITEMS).
+	"counter_fish": "выбрать рыбку на прилавке",
+	"aquarium": "посмотреть на рыбок в аквариуме",
+	"barrel": "заглянуть в бочку",
+	"counter_green": "понюхать яблоки на прилавке",
+	"crates": "заглянуть в ящики",
+	"teller": "спросить в окошке про свои рыбки",
+	"safe": "покрутить ручку сейфа",
+	"coins": "пересчитать монетки",
+	"counter_toys": "завести игрушечную мышку",
+	"toy_shelf": "потрогать игрушки на полке",
+	"counter_pie": "понюхать пироги на витрине",
+	"flour": "потрогать мешок с мукой",
+	"desk": "поставить печать ратуши",
+	"board": "почитать объявления",
+	"flagpole": "помахать флагом города",
+	"gears": "посмотреть, как идут часы на башне",
 }
 ## Ширина вещи в клетках.
-const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map": 2, "oven": 2}
+const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map": 2, "oven": 2,
+		"counter_fish": 2, "aquarium": 2, "counter_green": 2, "teller": 2, "counter_toys": 2,
+		"counter_pie": 2, "desk": 2, "board": 2, "gears": 3}
 ## Вещи края (Village.biome, как VillageHouse.BIOME_LOOK снаружи): в Снегу печка, в
 ## Горах кирки горняков и печка, в Адском краю вентилятор и лавовая лампа, в Грибном
 ## лесу грибочки-ночники, в Городе часы и картина.
@@ -87,7 +128,8 @@ const BIOME_ROOM: Dictionary = {
 	"hell": [Color("#5A3A40"), Color("#3A2228")],
 	"mushroom": [Color("#E6D6F2"), Color("#C8B0E0")],
 }
-## Вещи по профессии хозяина (первый этаж).
+## Вещи по профессии хозяина (первый этаж) — домики Мурграда. У домов Города котиков
+## обстановка по делу дома: TRADE_ITEMS.
 const PROF: Dictionary = {
 	"elder": ["chair", "yarn"],
 	"smith": ["anvil", "forge"],
@@ -96,9 +138,36 @@ const PROF: Dictionary = {
 	"alien": ["console"],
 	"scout": ["map", "backpack"],
 	"stars": ["telescope", "globe"],
-	"town": ["yarn", "pots"],
-	"bakery": ["oven", "shelf"],
 }
+## Первый этаж дома Города котиков — по его делу (VillageHouse.trade): что на вывеске снаружи,
+## то и внутри (слова владельца: «банк — значит банк, магазин — значит магазин»). Вещи встают
+## по порядку, пока есть место: главная — первой.
+const TRADE_ITEMS: Dictionary = {
+	"fish": ["counter_fish", "aquarium", "barrel"],
+	"green": ["counter_green", "crates", "pots"],
+	"bank": ["teller", "safe", "coins"],
+	"toys": ["counter_toys", "toy_shelf", "yarn"],
+	"bakery": ["oven", "counter_pie", "flour"],
+	"hall": ["desk", "board", "flagpole"],
+	"home": ["yarn", "pots", "bowl"],
+}
+## Жилые этажи между первым и верхним (по кругу): кухня и детская.
+const MIDDLE_ROOMS: Array = [["bowl", "clock", "pots"], ["yarn", "picture", "globe"]]
+## Верхний этаж жилого дома и лавки — спальня: лежанка, секретик и полка.
+const TOP_ROOM: Array = ["bed", "secret", "shelf"]
+## Кабинет ратуши (второй этаж): книги, глобус, картина и часы.
+const HALL_OFFICE: Array = ["shelf", "globe", "picture", "shelf", "clock"]
+## Комната часов в башне ратуши: механизм — и секретик тому, кто долез.
+const HALL_TOWER: Array = ["gears", "secret"]
+## Объявления на доске ратуши (по кругу).
+# i18n: таблица
+const HALL_NOTES: Array = [
+	"Объявление: «В Городе праздник! Несите пироги: печь в пекарне всегда горячая».",
+	"Объявление: «Канатка ходит от площади над крышами — до самого конца улицы».",
+	"Объявление: «Потерялся красный клубок. Нашедшему — мур-спасибо от лавки игрушек».",
+	"Объявление: «Часы на башне идут верно. Не веришь — поднимись и посмотри сам».",
+	"Объявление: «Колоски для муки растут в сквере у площади, там же гнездо пыхтунов».",
+]
 const ELDER_TALES: Array = [
 	"Давным-давно Мурград был одной лежанкой под звёздами. Потом пришёл второй котик…",
 	"Говорят, глитч-ночи боятся света. Ставь фонари — и спи спокойно.",
@@ -127,6 +196,8 @@ var door_c: int = 2
 var ladder_c: int = -1
 ## Кладовка (от пристройки): колонки [x, y) первого этажа; x < 0 — нет.
 var store: Vector2i = Vector2i(-1, -1)
+## Свободные колонки каждого этажа: [x, y) (span_of). Пусто — у всех от стены до стены.
+var spans: Array = []
 ## Вещи: {"kind", "c", "w", "f", "done"}.
 var items: Array = []
 ## Окна на задней стене: Rect2 в локальных px.
@@ -162,8 +233,8 @@ func _process(delta: float) -> void:
 func build(h: VillageHouse) -> void:
 	house = h
 	_rng.seed = h.signature().hash()
-	floors = 2 if h.has_upper() else 1
-	cols = clampi(h.body_cols + 4, 10, 15)
+	floors = HouseInterior.storeys_of(h)
+	cols = clampi(h.body_cols + 4, TRADE_MIN_COLS if h.trade() != "" else 10, 15)
 	rows = 1 + floors * STOREY
 	grid.resize(cols * rows)
 	grid.fill(Cell.AIR)
@@ -176,16 +247,24 @@ func build(h: VillageHouse) -> void:
 	for f in range(1, floors):
 		for c in cols:
 			_put(c, slab_row(f), Cell.WALL)
+	spans.clear()
+	for f in floors:
+		spans.append(Vector2i(1, cols - 1))
 	# Дверь — там же, где снаружи (по доле ширины дома); карта стоит дверью к двери.
 	var dcx: float = h.door_x() + VillageHouse.DOOR_W * 0.5
 	var frac: float = clampf(dcx / maxf(h.wall_w(), 1.0), 0.0, 1.0)
 	door_c = clampi(int(round(frac * float(cols - 3))) + 1, 1, cols - 2)
 	position = Vector2(dcx - (float(door_c) + 0.5) * C, 0.0)
+	ladder_c = -1
 	if floors > 1:
 		ladder_c = 2 if door_c >= cols / 2 else cols - 3
-		for r in range(slab_row(1) + 1, rows - 1):
-			_put(ladder_c, r, Cell.LADDER)
-		_put(ladder_c, slab_row(1), Cell.HATCH)
+		if h.trade() == "hall":
+			_carve_tower()
+		# Одна лесенка сквозь все этажи: в каждом перекрытии люк, под ним — ступеньки.
+		for f in range(1, floors):
+			for r in range(slab_row(f) + 1, slab_row(f - 1)):
+				_put(ladder_c, r, Cell.LADDER)
+			_put(ladder_c, slab_row(f), Cell.HATCH)
 	var ws: int = h.wing_side()
 	if ws != 0:
 		store = Vector2i(1, 4) if ws < 0 else Vector2i(cols - 4, cols - 1)
@@ -199,6 +278,41 @@ func build(h: VillageHouse) -> void:
 	_tex = null
 
 
+## Сколько этажей внутри дома h. Домик Мурграда — один, с мансардой или вторым этажом — два.
+## Дом Города котиков — сколько снаружи (два, три или четыре): большой дом и внутри большой.
+## Ратуша — три: зал, кабинет и комната часов в башне.
+static func storeys_of(h: VillageHouse) -> int:
+	if h.trade() == "hall":
+		return HALL_FLOORS
+	if h.townhouse():
+		return clampi(h.floors(), 2, MAX_FLOORS)
+	return 2 if h.has_upper() else 1
+
+
+## Башня ратуши стоит над входом: верхний этаж — узкая комната над дверью, по бокам от неё
+## над крышей пусто (Cell.VOID). Лесенка идёт вдоль стены башни, с дальней от двери стороны.
+func _carve_tower() -> void:
+	var top: int = floors - 1
+	var lo: int = clampi(door_c - TOWER_COLS / 2, 2, cols - 2 - TOWER_COLS)
+	var hi: int = lo + TOWER_COLS
+	spans[top] = Vector2i(lo, hi)
+	ladder_c = hi - 1 if hi - 1 - door_c >= door_c - lo else lo
+	for r in range(0, slab_row(top)):
+		for c in cols:
+			if c < lo - 1 or c > hi:
+				_put(c, r, Cell.VOID)
+			elif c == lo - 1 or c == hi:
+				_put(c, r, Cell.WALL)
+
+
+## Свободные колонки этажа f: [x, y). Обычно — от стены до стены; башня ратуши у́же.
+func span_of(f: int) -> Vector2i:
+	if f >= 0 and f < spans.size():
+		return spans[f]
+	return Vector2i(1, cols - 1)
+
+
+## Ряд перекрытия под этажом f (у первого этажа — пол всей карты).
 func slab_row(f: int) -> int:
 	return rows - 1 - f * STOREY
 
@@ -227,9 +341,13 @@ func _place_items() -> void:
 		taken.append({})
 	taken[0][door_c] = true
 	if ladder_c >= 0:
-		taken[0][ladder_c] = true
-		taken[1][ladder_c] = true
+		for f in floors:
+			taken[f][ladder_c] = true
 	var top: int = floors - 1
+	var trade: String = house.trade()
+	if trade != "":
+		_place_trade(trade, taken)
+		return
 	# Секретик — в кладовке, наверху или где найдётся; лежанка — в спальне наверху.
 	if store.x >= 0 and floors == 1:
 		_add("secret", 0, taken, store)
@@ -248,11 +366,59 @@ func _place_items() -> void:
 			_add(String(k2), top, taken)
 
 
-## Поставить вещь на свободные клетки этажа f (в диапазоне span, если задан).
-func _add(kind: String, f: int, taken: Array, span: Vector2i = Vector2i(1, -1)) -> void:
+## Обстановка дома Города котиков: первый этаж — по делу дома (TRADE_ITEMS), выше — жильё
+## (MIDDLE_ROOMS), на самом верху — спальня с секретиком (TOP_ROOM). Ратуша: зал, кабинет
+## и комната часов в башне. Пекарня — тот же порядок: печь, витрина и мешки с мукой встают
+## первыми, пока место не занято.
+func _place_trade(trade: String, taken: Array) -> void:
+	var top: int = floors - 1
+	var all: Vector2i = Vector2i(-1, -1)
+	var ground: Array = (TRADE_ITEMS.get(trade, TRADE_ITEMS["home"]) as Array).duplicate()
+	if floors == 1:
+		# Дом в один этаж (пекарня): лежанка и секретик — тут же, за прилавком. Секретик — в
+		# кладовке за аркой, если она есть; широкие вещи встают первыми — им нужны две клетки подряд.
+		if store.x >= 0:
+			_add("secret", 0, taken, store, true)
+		for k in TOP_ROOM:
+			if not _has_item(String(k)):
+				ground.append(k)
+		var wide: Array = ground.filter(func(k) -> bool: return int(WIDTH.get(String(k), 1)) > 1)
+		ground = wide + ground.filter(func(k) -> bool: return int(WIDTH.get(String(k), 1)) <= 1)
+	for k in ground:
+		_add(String(k), 0, taken, all, true)
+	for f in range(1, floors):
+		var room: Array = TOP_ROOM if f == top else MIDDLE_ROOMS[(f - 1) % MIDDLE_ROOMS.size()]
+		if trade == "hall":
+			room = HALL_TOWER if f == top else HALL_OFFICE
+		for k in room:
+			_add(String(k), f, taken, all, true)
+	if trade == "hall":
+		return
+	# Часы и картина горожан (BIOME_PROPS) — там, где их ещё нет: внизу, нет места — наверху.
+	for k2 in BIOME_PROPS.get(Village.biome, []):
+		if _has_item(String(k2)):
+			continue
+		var n0: int = items.size()
+		_add(String(k2), 0, taken, all, true)
+		if items.size() == n0:
+			_add(String(k2), top, taken, all, true)
+
+
+func _has_item(kind: String) -> bool:
+	for it in items:
+		if String(it["kind"]) == kind:
+			return true
+	return false
+
+
+## Поставить вещь на свободные клетки этажа f (в диапазоне span, если задан; иначе — во всю
+## ширину этажа, span_of). snug — плотно: вплотную к стене или к уже занятой клетке, чтобы
+## свободное место не дробилось и широкой вещи (прилавку, аквариуму) хватило двух клеток подряд.
+func _add(kind: String, f: int, taken: Array, span: Vector2i = Vector2i(-1, -1), snug: bool = false) -> void:
 	var w: int = int(WIDTH.get(kind, 1))
-	var lo: int = span.x
-	var hi: int = (span.y if span.y > 0 else cols - 1) - w
+	var room: Vector2i = span if span.x >= 0 else span_of(f)
+	var lo: int = room.x
+	var hi: int = room.y - w
 	var opts: Array = []
 	for c in range(lo, hi + 1):
 		var ok_c: bool = true
@@ -261,6 +427,13 @@ func _add(kind: String, f: int, taken: Array, span: Vector2i = Vector2i(1, -1)) 
 				ok_c = false
 		if ok_c:
 			opts.append(c)
+	if snug:
+		var tight: Array = []
+		for c in opts:
+			if c == lo or c + w == room.y or taken[f].has(c - 1) or taken[f].has(c + w):
+				tight.append(c)
+		if not tight.is_empty():
+			opts = tight
 	if opts.is_empty():
 		return
 	var c0: int = opts[_rng.randi_range(0, opts.size() - 1)]
@@ -271,7 +444,7 @@ func _add(kind: String, f: int, taken: Array, span: Vector2i = Vector2i(1, -1)) 
 
 ## Окна на задней стене — мимо двери, лесенки и высокой мебели (полка, горн, карта…).
 const TALL: Array = ["shelf", "forge", "map", "console", "easel", "telescope", "oven", "stove", "picks",
-		"fan", "clock", "picture"]
+		"fan", "clock", "picture", "aquarium", "teller", "toy_shelf", "board", "flagpole", "gears"]
 
 
 func _place_windows() -> void:
@@ -288,11 +461,12 @@ func _place_windows() -> void:
 			if int(it["f"]) == f and String(it["kind"]) in TALL:
 				for k in int(it["w"]):
 					busy[int(it["c"]) + k] = true
+		var room: Vector2i = span_of(f)
 		var opts: Array = []
-		for c in range(1, cols - 2):
+		for c in range(room.x, room.y - 1):
 			if not busy.has(c) and not busy.has(c + 1):
 				opts.append(c)
-		var n: int = 1 if cols < 12 else 2
+		var n: int = 1 if room.y - room.x < 10 else 2
 		for k in n:
 			if opts.is_empty():
 				break
@@ -343,7 +517,8 @@ func _solid_rect(r: Rect2) -> bool:
 	var r1: int = floori((r.end.y - 0.001) / C) + rows - 1
 	for rr in range(r0, r1 + 1):
 		for cc in range(c0, c1 + 1):
-			if cell(cc, rr) == Cell.WALL:
+			var v: int = cell(cc, rr)
+			if v == Cell.WALL or v == Cell.VOID:
 				return true
 	return false
 
@@ -373,6 +548,16 @@ func ladder_at(gpos: Vector2, size: Vector2) -> bool:
 	return false
 
 
+## Ноги тела — над самым люком, не выше reach px над его верхом: отпустишь лесенку — встанешь
+## на пол этажа (люк держит, пока не лезешь сквозь него).
+func over_hatch(gpos: Vector2, size: Vector2, reach: float = 3.0) -> bool:
+	var p: Vector2 = gpos - global_position
+	var bottom: float = p.y + size.y * 0.5
+	var rr: int = floori((bottom + reach) / C) + rows - 1
+	var row_top: float = float(rr - (rows - 1)) * C
+	return bottom <= row_top + 0.5 and cell(floori(p.x / C), rr) == Cell.HATCH
+
+
 ## Середина лесенки по x (глобально) — на ней герой выравнивается.
 func ladder_x() -> float:
 	return global_position.x + (float(ladder_c) + 0.5) * C
@@ -399,6 +584,16 @@ func door_spawn() -> Vector2:
 
 func door_near(gpos: Vector2) -> bool:
 	return gpos.distance_to(door_spawn()) < DOOR_REACH
+
+
+## E у двери — выйти: герой у двери, и дверь к нему не дальше ближней вещи. Вещь вплотную к
+## двери (прилавок, миска) — не дверь: кто ближе к герою, тому и E. Раньше дверь забирала E
+## у всего, что стояло в соседней клетке: подошёл к миске — вышел на улицу.
+func door_first(gpos: Vector2) -> bool:
+	if not door_near(gpos):
+		return false
+	var it: Dictionary = item_near(gpos)
+	return it.is_empty() or gpos.distance_to(door_spawn()) <= item_pos(it).distance_to(gpos)
 
 
 ## Где стоит хозяин дома (глобально).
@@ -434,14 +629,14 @@ func item_near(gpos: Vector2) -> Dictionary:
 
 ## Подсказка внизу экрана: дверь, вещь, лесенка ("" — ничего).
 func hint_at(gpos: Vector2) -> String:
-	if door_near(gpos):
+	if door_first(gpos):
 		return "[E] — выйти из домика"
 	# Стоишь прямо у лесенки — сначала про неё (вещь рядом подождёт).
 	if ladder_c >= 0 and absf(gpos.x - ladder_x()) < 6.0 and ladder_at(gpos, Vector2(12.0, 22.0)):
 		return "W / S — лезть по лесенке"
 	var it: Dictionary = item_near(gpos)
 	if not it.is_empty():
-		return "[E] — %s" % String(ACTIONS.get(String(it["kind"]), "посмотреть"))
+		return "[E] — %s" % Tr.s(String(ACTIONS.get(String(it["kind"]), "посмотреть")))
 	if ladder_c >= 0 and ladder_at(gpos, Vector2(12.0, 22.0)):
 		return "W / S — лезть по лесенке"
 	return ""
@@ -535,6 +730,62 @@ func interact(it: Dictionary, p) -> String:
 					"ночь — пора спать" if night_now else "день — пора строить"]
 		"picture":
 			return "Картина: фонтан Мурграда с крылатой кошкой и радугой."
+		# --- Город котиков: что на вывеске, то и внутри.
+		"counter_fish":
+			_fx.append(["sparkle", at + Vector2(0.0, -12.0), 0.8])
+			return Tr.s("Рыбная лавка: карасики на льду, окуньки и одна очень важная щука. Пахнет морем!")
+		"aquarium":
+			_fx.append(["bubbles", at + Vector2(0.0, -14.0), 1.6])
+			return Tr.s("Буль-буль! Рыбки пускают пузыри. Эти не на продажу — это друзья.")
+		"barrel":
+			_fx.append(["drops", at + Vector2(0.0, -26.0), 0.8])
+			return Tr.s("Бочка с селёдкой. Одна машет хвостиком — свежая!")
+		"counter_green":
+			_fx.append(["sparkle", at + Vector2(0.0, -12.0), 0.8])
+			return Tr.s("Зелёная лавка: яблоки, вишни и кокосы — всё, что растёт на Мурре. Нюх-нюх!")
+		"crates":
+			return Tr.s("В ящиках морковка и капуста. Хрум!")
+		"teller":
+			# Рыбки живут в профиле игрока (Profile): кассир их только пересчитывает.
+			_fx.append(["sparkle", at + Vector2(0.0, -22.0), 1.0])
+			Sfx.play("coin", -10.0)
+			var fish: int = Profile.read_fish()
+			return Tr.f("Банк Города котиков. Кассир пересчитал: у тебя {n} {fish}. Всё сходится!",
+					{"n": fish, "fish": Tr.n(fish, ["рыбка", "рыбки", "рыбок"])})
+		"safe":
+			_fx.append(["spin", at + Vector2(0.0, -10.0), 1.0])
+			return Tr.s("Щёлк-щёлк… Не открывается: сейф закрыт на лапку-замок. Тут рыбки всего города!")
+		"coins":
+			_fx.append(["sparkle", at + Vector2(0.0, -14.0), 1.0])
+			Sfx.play("coin", -12.0, 1.2)
+			return Tr.s("Раз монетка, два монетка… Мяу, сбился! Монетки тут — золотые рыбки.")
+		"counter_toys":
+			_fx.append(["mouse", at, 1.6])
+			return Tr.s("Лавка игрушек: заводная мышка побежала по прилавку — пи-пи-пи!")
+		"toy_shelf":
+			_fx.append(["spin", at + Vector2(0.0, -34.0), 1.0])
+			return Tr.s("На полке кубики, мишка и маленький котолёт. Вжух — полетел!")
+		"counter_pie":
+			_fx.append(["sparkle", at + Vector2(0.0, -20.0), 0.8])
+			return Tr.s("Витрина пекарни: пироги с вишней, ещё тёплые. Свой испеки в печи — она рядом!")
+		"flour":
+			_fx.append(["puff", at + Vector2(0.0, -16.0), 0.9])
+			return Tr.f("Мешки с мукой. Мука — из колосков: из {n} колосков — мешочек. Апчхи!",
+					{"n": Balance.FLOUR_WHEAT})
+		"desk":
+			_fx.append(["stamp", at + Vector2(-9.0, -15.0), 1.2])
+			return Tr.s("Шлёп! На листке — печать ратуши: кошачья лапка.")
+		"board":
+			_fx.append(["page", at + Vector2(0.0, -30.0), 1.2])
+			_talk_i = (_talk_i + 1) % HALL_NOTES.size()
+			return Tr.s(String(HALL_NOTES[_talk_i]))
+		"flagpole":
+			_fx.append(["flag", at, 2.0])
+			return Tr.s("Флаг Города котиков: золотая рыбка на синем. Мяу-ура!")
+		"gears":
+			_fx.append(["chime", at + Vector2(0.0, -30.0), 1.4])
+			Sfx.play("gondola_bell", -8.0, 0.55)
+			return Tr.s("Бом! Ты внутри часов ратуши: шестерёнки крутят стрелки, маятник считает секунды.")
 		"oven":
 			# Печь пекарни: у клиента пекёт хост (припасы в инвентаре героя — у него).
 			_fx.append(["sparks", at + Vector2(0.0, -14.0), 0.6])
@@ -566,8 +817,14 @@ static func bake(p) -> String:
 	return "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."
 
 
-## Ключ секретика: мир и дом (в профиле — один раз на мир).
+## Ключ секретика: мир и дом (в профиле — один раз на мир). У домов Города котиков — мир и
+## дело дома: свой секретик у банка, у каждой лавки, у ратуши (в башне), у пекарни и один на
+## все жилые дома. Раньше ключом был вид фасада: секретик ратуши оказывался «уже найденным»
+## в доме горожанина с такими же стенами.
 func secret_key() -> String:
+	var trade: String = house.trade()
+	if trade != "":
+		return "%d_%s" % [int(World.world_seed), trade]
 	return "%d_%d" % [int(World.world_seed), house.style]
 
 
@@ -594,17 +851,29 @@ func _bake() -> void:
 	# Комнаты: обои с полосками и плинтус; в других краях — брёвна, камень, базальт.
 	for f in floors:
 		var y0: float = floor_y(f) - float(ROOM) * C
+		var room: Vector2i = span_of(f)
+		var rx: float = float(room.x) * C
+		var rw: float = float(room.y - room.x) * C
 		if house.cabin():
 			_log_wall(y0, st)
 		elif BIOME_ROOM.has(Village.biome):
 			_room_wall(y0)
 		else:
-			cv.draw_rect(Rect2(C, y0, float(cols - 2) * C, float(ROOM) * C), paper)
-			var x: float = C + 4.0
-			while x < float(cols - 1) * C - 2.0:
-				cv.draw_rect(Rect2(x, y0 + 2.0, 2.0, float(ROOM) * C - 8.0), stripe)
+			# Жилые этажи городского дома — каждый в свой тон; комната часов в башне ратуши —
+			# голая кладка. Домик Мурграда и первый этаж — обои в цвет дома, как были.
+			var tone: Color = paper
+			var line: Color = stripe
+			if f > 0 and house.townhouse():
+				tone = paper.lerp(ROOM_TONES[(f - 1) % ROOM_TONES.size()], 0.35)
+				if house.trade() == "hall" and f == floors - 1:
+					tone = (st["wall"] as Color).lightened(0.12)
+				line = tone.darkened(0.08)
+			cv.draw_rect(Rect2(rx, y0, rw, float(ROOM) * C), tone)
+			var x: float = rx + 4.0
+			while x < rx + rw - 2.0:
+				cv.draw_rect(Rect2(x, y0 + 2.0, 2.0, float(ROOM) * C - 8.0), line)
 				x += 10.0
-		cv.draw_rect(Rect2(C, floor_y(f) - 4.0, float(cols - 2) * C, 4.0), WOOD_D)
+		cv.draw_rect(Rect2(rx, floor_y(f) - 4.0, rw, 4.0), WOOD_D)
 	if Village.biome == "snow":
 		_fur_rug()
 	# Стены — кирпич, перекрытия и пол — доски.
@@ -613,7 +882,7 @@ func _bake() -> void:
 			if cell(c, r) != Cell.WALL:
 				continue
 			var cp: Vector2 = Vector2(float(c) * C, float(r - (rows - 1)) * C)
-			var slab: bool = r != 0 and c != 0 and c != cols - 1
+			var slab: bool = r != 0 and c != 0 and c != cols - 1 and not _by_void(c, r)
 			if slab:
 				cv.draw_rect(Rect2(cp, Vector2(C, C)), WOOD)
 				cv.draw_rect(Rect2(cp.x, cp.y + 5.0, C, 1.0), WOOD_D)
@@ -626,7 +895,9 @@ func _bake() -> void:
 	# Толстый контур комнат.
 	for f in floors:
 		var y0: float = floor_y(f) - float(ROOM) * C
-		cv.draw_rect(Rect2(C - 1.0, y0 - 1.0, float(cols - 2) * C + 2.0, float(ROOM) * C + 2.0), OUT, false, 2.0)
+		var room: Vector2i = span_of(f)
+		cv.draw_rect(Rect2(float(room.x) * C - 1.0, y0 - 1.0, float(room.y - room.x) * C + 2.0, float(ROOM) * C + 2.0),
+				OUT, false, 2.0)
 	# Кладовка за аркой.
 	if store.x >= 0:
 		var bx: float = float(store.y if store.x == 1 else store.x) * C
@@ -714,20 +985,33 @@ func _arch(x: float) -> void:
 	cv.draw_rect(Rect2(x - 6.0, y - 64.0, 12.0, 6.0), WOOD_D)
 
 
+## Лесенка: с каждого этажа, кроме верхнего, — ступеньки до люка в перекрытии над ним.
 func _ladder() -> void:
 	var x: float = float(ladder_c) * C
-	var top: float = floor_y(1) - 2.0
-	var bot: float = floor_y(0)
-	# Люк — тёмный проём в перекрытии.
-	cv.draw_rect(Rect2(x, floor_y(1), C, C), Color("#3A2A30"))
-	cv.draw_rect(Rect2(x + 2.0, top, 2.0, bot - top), OUT)
-	cv.draw_rect(Rect2(x + 12.0, top, 2.0, bot - top), OUT)
-	cv.draw_rect(Rect2(x + 3.0, top, 1.0, bot - top), WOOD)
-	cv.draw_rect(Rect2(x + 13.0, top, 1.0, bot - top), WOOD)
-	var y: float = bot - 5.0
-	while y > top:
-		cv.draw_rect(Rect2(x + 3.0, y, 10.0, 2.0), WOOD_D)
-		y -= 6.0
+	for f in range(1, floors):
+		var top: float = floor_y(f) - 2.0
+		var bot: float = floor_y(f - 1)
+		# Люк — тёмный проём в перекрытии.
+		cv.draw_rect(Rect2(x, floor_y(f), C, C), Color("#3A2A30"))
+		cv.draw_rect(Rect2(x + 2.0, top, 2.0, bot - top), OUT)
+		cv.draw_rect(Rect2(x + 12.0, top, 2.0, bot - top), OUT)
+		cv.draw_rect(Rect2(x + 3.0, top, 1.0, bot - top), WOOD)
+		cv.draw_rect(Rect2(x + 13.0, top, 1.0, bot - top), WOOD)
+		var y: float = bot - 5.0
+		while y > top:
+			cv.draw_rect(Rect2(x + 3.0, y, 10.0, 2.0), WOOD_D)
+			y -= 6.0
+
+
+## Клетка стены граничит с пустотой над крышей (Cell.VOID): это наружная стена, а не пол.
+func _by_void(c: int, r: int) -> bool:
+	for dr in [-1, 0, 1]:
+		for dc in [-1, 0, 1]:
+			var cc: int = c + dc
+			var rr: int = r + dr
+			if cc >= 0 and cc < cols and rr >= 0 and rr < rows and grid[rr * cols + cc] == Cell.VOID:
+				return true
+	return false
 
 
 func _door(st: Dictionary) -> void:
@@ -894,8 +1178,15 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 				var a: float = float(k) * PI * 0.5
 				cv.draw_rect(Rect2((cc + Vector2(cos(a), sin(a)) * 4.5).round(), Vector2(1.0, 1.0)), OUT)
 		"picture":
-			# Картина в раме: фонтан с крылатой кошкой и радуга.
-			var pr: Rect2 = Rect2(b.x - 2.0, b.y - 52.0, 20.0, 16.0)
+			# Картина в раме: фонтан с крылатой кошкой и радуга. Рама шире клетки на два пикселя
+			# с каждой стороны: у стены картина сдвигается в комнату, а не заходит на кирпич.
+			var wall_gap: Vector2i = span_of(int(it["f"]))
+			var px0: float = b.x - 2.0
+			if int(it["c"]) == wall_gap.x:
+				px0 = b.x + 1.0
+			elif int(it["c"]) + 1 == wall_gap.y:
+				px0 = b.x - 5.0
+			var pr: Rect2 = Rect2(px0, b.y - 52.0, 20.0, 16.0)
 			cv.draw_rect(pr.grow(1.0), OUT)
 			cv.draw_rect(pr, Color("#C8A040"))
 			cv.draw_rect(pr.grow(-2.0), Color("#9ED8F0"))
@@ -918,6 +1209,240 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x + 4.0, b.y - 31.0, 24.0, 4.0), Color("#E0A458"))
 			cv.draw_rect(Rect2(b.x + 8.0, b.y - 32.0, 3.0, 1.0), Color("#D81E50"))
 			cv.draw_rect(Rect2(b.x + 16.0, b.y - 32.0, 3.0, 1.0), Color("#D81E50"))
+		# --- Город котиков: лавки, банк, пекарня, ратуша.
+		"counter_fish":
+			# Прилавок под синей скатертью: лёд и три рыбки.
+			_counter(b, w, Color("#4A8EC8"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 18.0, w - 8.0, 3.0), Color("#DDF2FF"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 18.0, w - 8.0, 1.0), Color("#FFFFFF"))
+			_small_fish(Vector2(b.x + 5.0, b.y - 21.0), Color("#F09A4A"))
+			_small_fish(Vector2(b.x + 13.0, b.y - 22.0), Color("#8EA8C0"))
+			_small_fish(Vector2(b.x + 21.0, b.y - 21.0), Color("#5CA8E8"))
+		"aquarium":
+			# Аквариум на тумбе: вода, песок и водоросли (рыбки плавают в _draw_live).
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 10.0, w - 6.0, 10.0), OUT)
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 9.0, w - 8.0, 8.0), WOOD_D)
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 32.0, w - 2.0, 22.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 31.0, w - 4.0, 20.0), Color("#3E8ED8"))
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 31.0, w - 4.0, 2.0), Color("#8EC8F4"))
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 14.0, w - 4.0, 3.0), Color("#E8D49A"))
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 23.0, 1.0, 9.0), Color("#3E9E6A"))
+			cv.draw_rect(Rect2(b.x + 8.0, b.y - 20.0, 1.0, 6.0), Color("#5CB88A"))
+			cv.draw_rect(Rect2(b.x + w - 8.0, b.y - 21.0, 1.0, 7.0), Color("#3E9E6A"))
+		"barrel":
+			# Бочка с селёдкой: обручи, из бочки торчит хвост.
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 16.0, 12.0, 16.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 15.0, 10.0, 14.0), WOOD_D)
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 15.0, 6.0, 14.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 12.0, 10.0, 1.0), Color("#5E6B78"))
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 5.0, 10.0, 1.0), Color("#5E6B78"))
+			cv.draw_rect(Rect2(b.x + 7.0, b.y - 19.0, 2.0, 3.0), Color("#8EA8C0"))
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 21.0, 6.0, 2.0), Color("#8EA8C0"))
+		"counter_green":
+			# Прилавок под зелёной скатертью: горка яблок, вишни и кокос.
+			_counter(b, w, Color("#3E9E6A"))
+			for ap: Vector2 in [Vector2(4.0, -19.0), Vector2(9.0, -19.0), Vector2(6.0, -23.0)]:
+				cv.draw_rect(Rect2(b.x + ap.x, b.y + ap.y, 4.0, 4.0), Color("#D8383E"))
+				cv.draw_rect(Rect2(b.x + ap.x, b.y + ap.y, 1.0, 1.0), Color("#FFC8C0"))
+			cv.draw_rect(Rect2(b.x + 16.0, b.y - 18.0, 3.0, 3.0), Color("#C8283A"))
+			cv.draw_rect(Rect2(b.x + 19.0, b.y - 17.0, 3.0, 3.0), Color("#C8283A"))
+			cv.draw_rect(Rect2(b.x + 18.0, b.y - 20.0, 1.0, 2.0), Color("#4E9E3A"))
+			cv.draw_rect(Rect2(b.x + 24.0, b.y - 20.0, 5.0, 5.0), Color("#7A5A3A"))
+			cv.draw_rect(Rect2(b.x + 25.0, b.y - 18.0, 1.0, 1.0), OUT)
+			cv.draw_rect(Rect2(b.x + 27.0, b.y - 18.0, 1.0, 1.0), OUT)
+		"crates":
+			# Два ящика друг на друге: морковка и капуста.
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 9.0, 14.0, 9.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 8.0, 12.0, 7.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 5.0, 12.0, 1.0), WOOD_DD)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 17.0, 12.0, 8.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 16.0, 10.0, 6.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 13.0, 10.0, 1.0), WOOD_DD)
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 19.0, 2.0, 3.0), Color("#F08A2A"))
+			cv.draw_rect(Rect2(b.x + 7.0, b.y - 19.0, 2.0, 3.0), Color("#F08A2A"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 21.0, 2.0, 2.0), Color("#4E9E3A"))
+			cv.draw_rect(Rect2(b.x + 7.0, b.y - 21.0, 2.0, 2.0), Color("#4E9E3A"))
+			cv.draw_rect(Rect2(b.x + 10.0, b.y - 20.0, 3.0, 4.0), Color("#8ED06A"))
+		"teller":
+			# Окошко кассира: прилавок под золотой скатертью, решётка, за ней — кассир.
+			_counter(b, w, Color("#E0A030"))
+			cv.draw_rect(Rect2(b.x + 11.0, b.y - 27.0, 10.0, 12.0), Color("#9AA4B0"))
+			cv.draw_rect(Rect2(b.x + 11.0, b.y - 30.0, 3.0, 3.0), Color("#9AA4B0"))
+			cv.draw_rect(Rect2(b.x + 18.0, b.y - 30.0, 3.0, 3.0), Color("#9AA4B0"))
+			cv.draw_rect(Rect2(b.x + 13.0, b.y - 24.0, 1.0, 2.0), OUT)
+			cv.draw_rect(Rect2(b.x + 18.0, b.y - 24.0, 1.0, 2.0), OUT)
+			cv.draw_rect(Rect2(b.x + 15.0, b.y - 21.0, 2.0, 1.0), Color("#FFAEC9"))
+			var bx: float = b.x + 6.0
+			while bx < b.x + w - 5.0:
+				cv.draw_rect(Rect2(bx, b.y - 42.0, 1.0, 20.0), Color("#C8A040"))
+				bx += 5.0
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 44.0, 2.0, 29.0), WOOD_DD)
+			cv.draw_rect(Rect2(b.x + w - 4.0, b.y - 44.0, 2.0, 29.0), WOOD_DD)
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 47.0, w - 2.0, 5.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 46.0, w - 4.0, 3.0), Color("#C8A040"))
+			cv.draw_circle(Vector2(b.x + w * 0.5, b.y - 44.5), 4.0, OUT)
+			cv.draw_circle(Vector2(b.x + w * 0.5, b.y - 44.5), 3.0, Color("#F2C84A"))
+		"safe":
+			# Сейф: стальной ящик на ножках, круглый замок и ручка.
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 21.0, 14.0, 20.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 20.0, 12.0, 18.0), Color("#5E6B78"))
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 19.0, 10.0, 16.0), Color("#7A8794"))
+			cv.draw_circle(Vector2(b.x + 7.0, b.y - 11.0), 3.5, OUT)
+			cv.draw_circle(Vector2(b.x + 7.0, b.y - 11.0), 2.5, Color("#C8D0DC"))
+			cv.draw_rect(Rect2(b.x + 11.0, b.y - 13.0, 2.0, 5.0), Color("#E3B341"))
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 1.0, 3.0, 1.0), OUT)
+			cv.draw_rect(Rect2(b.x + 11.0, b.y - 1.0, 3.0, 1.0), OUT)
+		"coins":
+			# Столик со стопками монет-рыбок.
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 9.0, 14.0, 2.0), WOOD_DD)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 7.0, 2.0, 7.0), WOOD_D)
+			cv.draw_rect(Rect2(b.x + 11.0, b.y - 7.0, 2.0, 7.0), WOOD_D)
+			var heights: Array = [6.0, 10.0, 4.0]
+			for k in 3:
+				var sx: float = b.x + 3.0 + float(k) * 4.0
+				var sh: float = heights[k]
+				cv.draw_rect(Rect2(sx, b.y - 9.0 - sh, 3.0, sh), Color("#F2C84A"))
+				var ly: float = b.y - 10.0
+				while ly > b.y - 9.0 - sh:
+					cv.draw_rect(Rect2(sx, ly, 3.0, 1.0), Color("#B88A20"))
+					ly -= 2.0
+		"counter_toys":
+			# Прилавок под сиреневой скатертью: мячик и пирамидка (мышка бегает в _draw_live).
+			_counter(b, w, Color("#9A6AC8"))
+			cv.draw_circle(Vector2(b.x + 18.0, b.y - 18.0), 3.0, Color("#E8483A"))
+			cv.draw_rect(Rect2(b.x + 15.0, b.y - 19.0, 6.0, 1.0), Color("#FFFFFF"))
+			cv.draw_rect(Rect2(b.x + 23.0, b.y - 17.0, 7.0, 2.0), Color("#4A90E8"))
+			cv.draw_rect(Rect2(b.x + 24.0, b.y - 19.0, 5.0, 2.0), Color("#FFD84A"))
+			cv.draw_rect(Rect2(b.x + 25.0, b.y - 21.0, 3.0, 2.0), Color("#5CB88A"))
+			cv.draw_rect(Rect2(b.x + 26.0, b.y - 22.0, 1.0, 1.0), Color("#ED1C24"))
+		"toy_shelf":
+			# Полка с игрушками: котолёт, мишка и кубики.
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 40.0, 14.0, 40.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 39.0, 12.0, 38.0), WOOD_D)
+			for shelf in 3:
+				cv.draw_rect(Rect2(b.x + 2.0, b.y - 28.0 + float(shelf) * 12.0, 12.0, 2.0), WOOD_DD)
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 37.0, 3.0, 2.0), Color("#E8483A"))
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 35.0, 3.0, 7.0), Color("#E9E2D0"))
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 30.0, 1.0, 2.0), Color("#E8483A"))
+			cv.draw_rect(Rect2(b.x + 9.0, b.y - 30.0, 1.0, 2.0), Color("#E8483A"))
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 25.0, 2.0, 2.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 9.0, b.y - 25.0, 2.0, 2.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 23.0, 6.0, 7.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 21.0, 1.0, 1.0), OUT)
+			cv.draw_rect(Rect2(b.x + 9.0, b.y - 21.0, 1.0, 1.0), OUT)
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 12.0, 4.0, 4.0), Color("#ED1C24"))
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 8.0, 4.0, 4.0), Color("#4A90E8"))
+			cv.draw_rect(Rect2(b.x + 8.0, b.y - 8.0, 4.0, 4.0), Color("#FFD84A"))
+		"counter_pie":
+			# Витрина пекарни: под стеклом два вишнёвых пирога.
+			_counter(b, w, Color("#D8483E"))
+			for k in 2:
+				var px: float = b.x + 6.0 + float(k) * 11.0
+				cv.draw_rect(Rect2(px, b.y - 19.0, 9.0, 4.0), Color("#E0A458"))
+				cv.draw_rect(Rect2(px + 1.0, b.y - 21.0, 7.0, 2.0), Color("#F2C888"))
+				cv.draw_rect(Rect2(px + 2.0, b.y - 22.0, 2.0, 1.0), Color("#D81E50"))
+				cv.draw_rect(Rect2(px + 5.0, b.y - 22.0, 2.0, 1.0), Color("#D81E50"))
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 28.0, w - 6.0, 1.0), Color("#C8D0DC"))
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 28.0, 1.0, 13.0), Color("#C8D0DC"))
+			cv.draw_rect(Rect2(b.x + w - 4.0, b.y - 28.0, 1.0, 13.0), Color("#C8D0DC"))
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 26.0, 4.0, 1.0), Color("#FFFFFF"))
+		"flour":
+			# Мешки с мукой: нижний с колоском, верхний лежит на нём.
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 11.0, 14.0, 11.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 10.0, 12.0, 9.0), Color("#F2E6CC"))
+			cv.draw_rect(Rect2(b.x + 7.0, b.y - 8.0, 2.0, 5.0), Color("#E0A030"))
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 7.0, 4.0, 1.0), Color("#E0A030"))
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 19.0, 11.0, 8.0), OUT)
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 18.0, 9.0, 6.0), Color("#FFF8EA"))
+			cv.draw_rect(Rect2(b.x + 12.0, b.y - 17.0, 2.0, 4.0), Color("#C8B48A"))
+		"desk":
+			# Стол ратуши: бумаги, печать и флажок.
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 14.0, w - 2.0, 14.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 13.0, w - 4.0, 12.0), WOOD_D)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 13.0, w - 4.0, 2.0), WOOD)
+			cv.draw_rect(Rect2(b.x + 11.0, b.y - 9.0, 10.0, 9.0), Color("#3A2A30"))
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 7.0, 2.0, 1.0), Color("#E3B341"))
+			cv.draw_rect(Rect2(b.x + 25.0, b.y - 7.0, 2.0, 1.0), Color("#E3B341"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 16.0, 9.0, 2.0), Color("#FFFCF6"))
+			cv.draw_rect(Rect2(b.x + 19.0, b.y - 20.0, 2.0, 4.0), WOOD_DD)
+			cv.draw_rect(Rect2(b.x + 17.0, b.y - 16.0, 6.0, 2.0), Color("#C8283A"))
+			cv.draw_rect(Rect2(b.x + 28.0, b.y - 23.0, 1.0, 9.0), OUT)
+			cv.draw_rect(Rect2(b.x + 23.0, b.y - 23.0, 5.0, 3.0), Color("#4A8EC8"))
+		"board":
+			# Доска объявлений: пробка в раме, листки на кнопках.
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 50.0, w - 2.0, 26.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 49.0, w - 4.0, 24.0), WOOD_DD)
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 47.0, w - 8.0, 20.0), Color("#D8A868"))
+			var notes: Array = [[5.0, -46.0, 8.0, 8.0, Color("#FFFCF6")], [15.0, -45.0, 7.0, 6.0, Color("#FFE27A")],
+					[8.0, -36.0, 9.0, 7.0, Color("#FFAEC9")], [19.0, -37.0, 7.0, 8.0, Color("#9ED8F0")]]
+			for n in notes:
+				cv.draw_rect(Rect2(b.x + float(n[0]), b.y + float(n[1]), float(n[2]), float(n[3])), n[4])
+				cv.draw_rect(Rect2(b.x + float(n[0]) + 1.0, b.y + float(n[1]) + 3.0, float(n[2]) - 2.0, 1.0),
+						(n[4] as Color).darkened(0.3))
+				cv.draw_rect(Rect2(b.x + float(n[0]) + floorf(float(n[2]) * 0.5), b.y + float(n[1]), 1.0, 1.0),
+						Color("#D81E50"))
+		"flagpole":
+			# Древко на подставке (полотнище колышется в _draw_live).
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 4.0, 8.0, 4.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 3.0, 6.0, 2.0), Color("#7A8794"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 50.0, 2.0, 46.0), Color("#C8A040"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 50.0, 1.0, 46.0), Color("#F2C84A"))
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 53.0, 4.0, 3.0), Color("#F2C84A"))
+		"gears":
+			# Механизм часов: циферблат с изнанки светится, станина (шестерёнки и маятник — живые).
+			var dc: Vector2 = Vector2(b.x + 15.0, b.y - 36.0)
+			cv.draw_circle(dc, 14.0, OUT)
+			cv.draw_circle(dc, 13.0, Color("#FFF2C8"))
+			for k in 12:
+				var ta: float = float(k) * TAU / 12.0
+				cv.draw_rect(Rect2((dc + Vector2(cos(ta), sin(ta)) * 11.0).round(), Vector2(1.0, 1.0)), Color("#B88A20"))
+			cv.draw_rect(Rect2(b.x + 1.0, b.y - 5.0, w - 2.0, 5.0), OUT)
+			cv.draw_rect(Rect2(b.x + 2.0, b.y - 4.0, w - 4.0, 3.0), WOOD_D)
+			cv.draw_rect(Rect2(b.x + 38.0, b.y - 33.0, 3.0, 3.0), OUT)
+
+
+## Прилавок лавки: дощатый, сверху скатерть цвета навеса (как у лавки снаружи).
+func _counter(b: Vector2, w: float, cloth: Color) -> void:
+	cv.draw_rect(Rect2(b.x + 1.0, b.y - 15.0, w - 2.0, 15.0), OUT)
+	cv.draw_rect(Rect2(b.x + 2.0, b.y - 14.0, w - 4.0, 13.0), WOOD)
+	var x: float = b.x + 8.0
+	while x < b.x + w - 3.0:
+		cv.draw_rect(Rect2(x, b.y - 10.0, 1.0, 9.0), WOOD_D)
+		x += 7.0
+	cv.draw_rect(Rect2(b.x + 2.0, b.y - 14.0, w - 4.0, 3.0), cloth)
+	cv.draw_rect(Rect2(b.x + 2.0, b.y - 11.0, w - 4.0, 1.0), cloth.darkened(0.25))
+	var sx: float = b.x + 4.0
+	while sx < b.x + w - 5.0:
+		cv.draw_rect(Rect2(sx, b.y - 14.0, 3.0, 3.0), Color("#FFF8EA"))
+		sx += 6.0
+
+
+## Рыбка в шесть пикселей: тело, хвост и глаз. at — левый верхний угол тела; dir — куда
+## смотрит (1 — влево, хвост справа; −1 — вправо).
+func _small_fish(at: Vector2, col: Color, dir: int = 1) -> void:
+	var p: Vector2 = at.round()
+	cv.draw_rect(Rect2(p.x, p.y, 6.0, 3.0), col)
+	cv.draw_rect(Rect2(p.x + 1.0, p.y - 1.0, 3.0, 1.0), col.darkened(0.15))
+	if dir > 0:
+		cv.draw_rect(Rect2(p.x + 6.0, p.y - 1.0, 2.0, 5.0), col.darkened(0.2))
+		cv.draw_rect(Rect2(p.x + 1.0, p.y + 1.0, 1.0, 1.0), OUT)
+	else:
+		cv.draw_rect(Rect2(p.x - 2.0, p.y - 1.0, 2.0, 5.0), col.darkened(0.2))
+		cv.draw_rect(Rect2(p.x + 4.0, p.y + 1.0, 1.0, 1.0), OUT)
+
+
+## Шестерёнка: обод с зубцами, спицы и ось. rot — поворот, рад.
+func _gear(c: Vector2, r: float, teeth: int, rot: float, col: Color) -> void:
+	for k in teeth:
+		var a: float = rot + float(k) * TAU / float(teeth)
+		cv.draw_rect(Rect2((c + Vector2(cos(a), sin(a)) * (r + 1.0)).round() - Vector2(1.0, 1.0), Vector2(3.0, 3.0)), col)
+	cv.draw_circle(c, r, OUT)
+	cv.draw_circle(c, r - 1.0, col)
+	cv.draw_circle(c, r - 3.0, col.darkened(0.3))
+	for k in 3:
+		var sa: float = rot + float(k) * TAU / 3.0
+		cv.draw_line(c, c + Vector2(cos(sa), sin(sa)) * (r - 1.5), col.lightened(0.2), 1.0)
+	cv.draw_rect(Rect2(c.x - 1.0, c.y - 1.0, 2.0, 2.0), OUT)
 
 
 ## Самородок руды на полочке у кирок (как на рисунке детей): кружок с бликом.
@@ -939,6 +1464,14 @@ func _fx_has(kind: String) -> bool:
 		if String(f[0]) == kind:
 			return true
 	return false
+
+
+## Сколько осталось короткой анимации kind, с (0 — её нет).
+func _fx_left(kind: String) -> float:
+	for f in _fx:
+		if String(f[0]) == kind:
+			return float(f[2])
+	return 0.0
 
 
 ## Что шевелится: небо в окнах, огонь горна, мигание пульта, блеск секретика,
@@ -1025,8 +1558,13 @@ func _draw_live() -> void:
 				cv.draw_rect(Rect2(b.x + 8.0 + wave, b.y - 25.0, 2.0, 2.0), Color("#8CF0E0"))
 			"secret":
 				if not bool(it["done"]):
-					cv.draw_rect(Rect2(b.x + 12.0, b.y - 4.0, 5.0, 3.0), Color("#F09A4A"))
-					cv.draw_rect(Rect2(b.x + 16.0, b.y - 5.0, 2.0, 5.0), Color("#F09A4A"))
+					# Хвостик рыбки торчит из-под подушки вправо; у правой стены — влево, в комнату.
+					if int(it["c"]) + 1 == span_of(int(it["f"])).y:
+						cv.draw_rect(Rect2(b.x - 1.0, b.y - 4.0, 5.0, 3.0), Color("#F09A4A"))
+						cv.draw_rect(Rect2(b.x - 2.0, b.y - 5.0, 2.0, 5.0), Color("#F09A4A"))
+					else:
+						cv.draw_rect(Rect2(b.x + 12.0, b.y - 4.0, 5.0, 3.0), Color("#F09A4A"))
+						cv.draw_rect(Rect2(b.x + 16.0, b.y - 5.0, 2.0, 5.0), Color("#F09A4A"))
 					if fmod(_t, 1.4) < 0.5:
 						cv.draw_rect(Rect2(b.x + 4.0 + roundf(fmod(_t * 7.0, 8.0)), b.y - 14.0, 2.0, 2.0), Color.WHITE)
 			"pots":
@@ -1043,6 +1581,54 @@ func _draw_live() -> void:
 							left = float(f[2])
 					var dx: float = roundf((1.6 - left) * 30.0)
 					_yarn_ball(b + Vector2(8.0 + dx, -5.0), Color("#D84A5A") if house.owner_index() == 0 else Color("#4A90E8"))
+			"aquarium":
+				# Две рыбки плавают туда-сюда, со дна идут пузырьки.
+				var lane: float = float(it["w"]) * C - 16.0
+				for k in 2:
+					var ph: float = fmod(_t * (0.22 + 0.07 * float(k)) + 0.4 * float(k), 2.0)
+					var back: bool = ph > 1.0
+					var fx0: float = b.x + 4.0 + (2.0 - ph if back else ph) * lane
+					_small_fish(Vector2(fx0, b.y - 27.0 + float(k) * 7.0), [Color("#F09A4A"), Color("#FFD84A")][k],
+							-1 if back else 1)
+				var bub: float = fmod(_t * 0.5, 1.0)
+				cv.draw_rect(Rect2(b.x + 12.0, roundf(b.y - 15.0 - bub * 14.0), 1.0, 1.0), Color("#DDF2FF"))
+			"counter_toys":
+				# Заводная мышка: стоит у края прилавка, а заведёшь — бегает по нему.
+				var run: float = _fx_left("mouse")
+				var mx: float = b.x + 4.0
+				if run > 0.0:
+					var ph2: float = fmod((1.6 - run) * 1.6, 2.0)
+					mx += (2.0 - ph2 if ph2 > 1.0 else ph2) * 7.0
+				mx = roundf(mx)
+				cv.draw_rect(Rect2(mx, b.y - 18.0, 6.0, 3.0), Color("#B8B4B0"))
+				cv.draw_rect(Rect2(mx + 1.0, b.y - 20.0, 2.0, 2.0), Color("#FFAEC9"))
+				cv.draw_rect(Rect2(mx + 6.0, b.y - 16.0, 3.0, 1.0), Color("#FFAEC9"))
+				cv.draw_rect(Rect2(mx, b.y - 17.0, 1.0, 1.0), OUT)
+			"flagpole":
+				# Полотнище города: синее с золотой рыбкой, колышется (помашешь — сильнее).
+				var wave: float = 3.0 if _fx_has("flag") else 1.0
+				for k in 5:
+					var fy: float = b.y - 49.0 + roundf(sin(_t * (6.0 if wave > 1.0 else 2.5) + float(k) * 0.9) * wave * float(k) / 4.0)
+					cv.draw_rect(Rect2(b.x + 6.0 + float(k) * 2.0, fy, 2.0, 9.0), Color("#4A8EC8"))
+					if k == 2 or k == 3:
+						cv.draw_rect(Rect2(b.x + 6.0 + float(k) * 2.0, fy + 3.0, 2.0, 3.0), Color("#F2C84A"))
+					elif k == 4:
+						cv.draw_rect(Rect2(b.x + 6.0 + float(k) * 2.0, fy + 2.0, 1.0, 5.0), Color("#F2C84A"))
+			"gears":
+				# Стрелки с изнанки идут в обратную сторону; шестерёнки крутятся, маятник качается.
+				var dc: Vector2 = Vector2(b.x + 15.0, b.y - 36.0)
+				var hour_b: float = PI - (Game.time_of_day * TAU * 2.0 - PI * 0.5)
+				var min_b: float = PI - (Game.time_of_day * TAU * 24.0 - PI * 0.5)
+				cv.draw_line(dc, dc + Vector2(cos(hour_b), sin(hour_b)) * 6.0, Color("#8E623E"), 2.0)
+				cv.draw_line(dc, dc + Vector2(cos(min_b), sin(min_b)) * 10.0, Color("#8E623E"), 1.0)
+				_gear(Vector2(b.x + 35.0, b.y - 46.0), 6.0, 8, _t * 1.2, Color("#C8885A"))
+				_gear(Vector2(b.x + 30.0, b.y - 22.0), 5.0, 6, -_t * 1.6 + 0.4, Color("#9CA6B4"))
+				var swing: float = sin(_t * 2.6) * 0.28
+				var pivot: Vector2 = Vector2(b.x + 39.5, b.y - 31.0)
+				var bob: Vector2 = pivot + Vector2(sin(swing), cos(swing)) * 19.0
+				cv.draw_line(pivot, bob, OUT, 1.0)
+				cv.draw_circle(bob, 3.5, OUT)
+				cv.draw_circle(bob, 2.5, Color("#F2C84A"))
 	for f in _fx:
 		var at: Vector2 = f[1]
 		var k: float = float(f[2])
@@ -1067,6 +1653,29 @@ func _draw_live() -> void:
 					cv.draw_rect(Rect2(at + Vector2(-6.0 + float(i) * 4.0, dy), Vector2(1.0, 2.0)), Color("#5CA8E8"))
 			"beep", "page", "spin":
 				cv.draw_rect(Rect2((at + Vector2(0.0, -(1.0 - k) * 16.0)).round(), Vector2(3.0, 3.0)), Color("#FFF200"))
+			"bubbles":
+				for i in 5:
+					var by: float = fmod((1.6 - k) * 16.0 + float(i) * 5.0, 22.0)
+					cv.draw_rect(Rect2((at + Vector2(-8.0 + float(i) * 4.0 + sin(_t * 4.0 + float(i)) * 1.5, -by)).round(),
+							Vector2(2.0, 2.0)), Color("#DDF2FF"))
+			"puff":
+				for i in 6:
+					var pa: float = float(i) * TAU / 6.0 + 0.3
+					var pd: float = (0.9 - k) * 16.0
+					cv.draw_rect(Rect2((at + Vector2(cos(pa), sin(pa) * 0.6) * pd).round(), Vector2(3.0, 2.0)), Color("#FFF8EA"))
+			"stamp":
+				# Печать-лапка на листке: подушечка и три пальчика.
+				var sp: Vector2 = at.round()
+				cv.draw_rect(Rect2(sp.x + 1.0, sp.y + 0.0, 3.0, 1.0), Color("#C8283A"))
+				cv.draw_rect(Rect2(sp.x, sp.y - 2.0, 1.0, 1.0), Color("#C8283A"))
+				cv.draw_rect(Rect2(sp.x + 2.0, sp.y - 2.0, 1.0, 1.0), Color("#C8283A"))
+				cv.draw_rect(Rect2(sp.x + 4.0, sp.y - 2.0, 1.0, 1.0), Color("#C8283A"))
+			"chime":
+				# Звон часов: кольца расходятся от механизма.
+				for i in 2:
+					var cr: float = (1.4 - k) * 18.0 - float(i) * 8.0
+					if cr > 2.0:
+						cv.draw_arc(at, cr, 0.0, TAU, 20, Color("#FFE7A0"), 1.0)
 
 
 ## Вид из окна по краю: небо днём и ночью (Снег — морозное с снежинками, Горы —

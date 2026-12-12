@@ -64,7 +64,7 @@ func secret_key() -> String:
 
 
 func hint_at(gpos: Vector2) -> String:
-	if door_near(gpos):
+	if door_first(gpos):
 		var v = Game.voyage
 		if v != null and float(v.countdown) >= 0.0:
 			return "[E] — выскочить (отсчёт остановится)"

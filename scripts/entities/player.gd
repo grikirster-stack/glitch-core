@@ -1480,10 +1480,16 @@ func net_talk(npc_i: int) -> String:
 	return line
 
 
-## Хост: герой клиента вздремнул на лежанке в домике жителя npc_i (0xFF — в своём).
+## Хост: герой клиента вздремнул на лежанке в домике жителя npc_i. 0xFF — в доме без
+## хозяина-жителя: в своём, у горожанина или в пекарне. Такой дом хост узнаёт по месту героя:
+## карта дома лежит у его двери (World.house_around). Раньше 0xFF значило только свой дом, и
+## сон в доме Города котиков героя клиента не лечил.
 func net_nap(npc_i: int) -> String:
 	var h = World.house_of(-1 if npc_i == 0xFF else npc_i)
-	if dead or h == null or global_position.distance_to(h.door_pos()) > NET_HOUSE_REACH:
+	var near: bool = h != null and global_position.distance_to(h.door_pos()) <= NET_HOUSE_REACH
+	if not near and npc_i == 0xFF:
+		near = World.house_around(global_position) != null
+	if dead or not near:
 		return ""
 	# Лежанка в домике — сон, как у своей (быстро и лечит); прокси лежит у двери.
 	if not sleep_on_bed(Vector2.INF):
@@ -2479,7 +2485,7 @@ func _house_use_target(at: Vector2) -> Dictionary:
 		return {}
 	var it: HouseInterior = house.interior
 	var pos: Vector2 = global_position
-	if it.door_near(pos):
+	if it.door_first(pos):
 		var door: Vector2 = it.door_spawn()
 		if not USE_BOX.has_point(at - door):
 			return {}
@@ -3806,7 +3812,7 @@ func _local_interaction_input() -> void:
 			_leave_house()
 			return
 		var it: HouseInterior = house.interior
-		if it.door_near(global_position):
+		if it.door_first(global_position):
 			_e_took = true
 			_leave_house()
 			return
@@ -4384,6 +4390,10 @@ func _integrate_house(dt: float, sprint: bool) -> void:
 	if near_ladder and (up or down):
 		_on_ladder = true
 	if not near_ladder or (on_ground and not up and not down):
+		_on_ladder = false
+	# Отпустил клавиши над самым люком — котик встаёт на пол этажа. Иначе он повисал на ступеньке
+	# в пикселе над люком: пола под ним нет, а с лесенки вбок не сойти — «застрял наверху».
+	if _on_ladder and not up and not down and it.over_hatch(global_position, SIZE):
 		_on_ladder = false
 	if _on_ladder:
 		vel.x *= 0.4

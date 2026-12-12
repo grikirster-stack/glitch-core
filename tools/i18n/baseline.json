@@ -30,7 +30,7 @@
  "scripts/entities/bird.gd": 1,
  "scripts/entities/giant_cat.gd": 10,
  "scripts/entities/giant_worm.gd": 20,
- "scripts/entities/house_interior.gd": 65,
+ "scripts/entities/house_interior.gd": 41,
  "scripts/entities/ninja_cat.gd": 5,
  "scripts/entities/phantom.gd": 2,
  "scripts/entities/plant.gd": 17,
