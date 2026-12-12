@@ -999,7 +999,11 @@ func _press(id: String) -> void:
 		"inv":
 			UI.toggle_inventory()
 		"journal":
-			UI.toggle_journal()
+			# Хозяйство зовёт (на кнопке счётчик): журнал открывается сразу списком, кто зовёт.
+			if farm_asks() > 0 and not UI.journal.visible:
+				UI.open_farm_page()
+			else:
+				UI.toggle_journal()
 		"pause":
 			UI.toggle_pause()   # #119
 		"chat":
@@ -1523,8 +1527,8 @@ func _fill_key() -> void:
 	if p == null:
 		return
 	_key[9] = int(24.0 * (1.0 - p.emp_cd / p.emp_max))
-	# Ячейка 15 свободна: раньше — кнопка «укрытие» (#705). Номера остальных не сдвигаем: их
-	# читают сценарии. Ячейка 10 — мастерская: режим, полёт и положение часов.
+	# Ячейка 15 была кнопкой «укрытие» (#705), теперь — счётчик зовов хозяйства. Номера остальных
+	# не сдвигаем: их читают сценарии. Ячейка 10 — мастерская: режим, полёт и положение часов.
 	_key[10] = (1 if Game.creative else 0) | (2 if p.flying else 0) | (Game.clock_mode << 2) \
 			| (16 if MapEditor.waiting() else 0)
 	_key[11] = int(p.task_progress * 24.0)
@@ -1535,6 +1539,9 @@ func _fill_key() -> void:
 	_key[13] = (1 if rollcall_shown() else 0) | (2 if _rollcall_on() else 0) | (4 if chat_shown() else 0)
 	# Q на месте всегда; дуга перезарядки — в _key[9].
 	_key[14] = 1 if _player() != null else 0
+	# Счётчик зовов на кнопке журнала (ADR-016, В9а): без него в ключе значок появлялся, только
+	# когда круги перерисовывались по другой причине, — у стоящего героя мог не появиться вовсе.
+	_key[15] = mini(farm_asks(), 9)
 	_key[16] = 1 if _fw_ready() else 0
 	_key[17] = 1 if _pick_ready() else 0
 	_key[18] = 1 if _e_hold() else 0

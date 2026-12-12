@@ -150,8 +150,15 @@ func _workers() -> void:
 			and String(_line("РАБОТНИКИ", who)["text"]) == "спит до рассвета")
 	basket.state = Workplace.St.REST
 	basket.why = Workplace.Why.NO_PAY
+	# Рыбка в копилке есть: утром работник заглядывает в неё не сразу, но возьмёт сам — не затор.
+	var soon: Dictionary = _line("РАБОТНИКИ", who)
+	ok("ждёт рыбку, а она в копилке есть — возьмёт сам: зелёный огонёк, без «?»", int(soon["mark"]) == FarmBoard.Mark.OK
+			and String(soon["text"]) == "берёт рыбку за смену", str(soon))
+	var fish0: int = pail.fish
+	pail.fish = 0
 	ok("без рыбки за смену — «?»: наполни копилку", int(_line("РАБОТНИКИ", who)["mark"]) == FarmBoard.Mark.ASK
 			and String(_line("РАБОТНИКИ", who)["text"]).contains("копилку"))
+	pail.fish = fish0
 	basket.state = Workplace.St.WORK
 	basket.why = Workplace.Why.NONE
 	basket.moved = 7
@@ -177,9 +184,16 @@ func _buildings() -> void:
 	stall.queue = [{"st": Stall.Cs.WAIT, "who": 0, "id": IDs.I.COAL, "n": 5, "price": 1, "left": 40.0, "full": 70.0,
 			"t": 5.0, "pay": 0, "x": 24.0}]
 	var buyers: Dictionary = _line("ПРИЛАВОК", "Покупатели")
-	ok("покупатель ждёт — «?»: кто и что просит, сколько пришло", int(buyers["mark"]) == FarmBoard.Mark.ASK
+	ok("покупатель ждёт товар, которого в сундуке нет, — «?»: кто и что просит, сколько пришло",
+			int(buyers["mark"]) == FarmBoard.Mark.ASK
 			and String(buyers["text"]) == "%s просит: Уголь × 5" % Farm.customer_name(0) and String(buyers["num"]) == "2 из 4",
 			str(buyers))
+	# Заказ лежит в сундуке рядом (Stall._refresh): покупатель возьмёт сам — лапа хозяина не нужна.
+	stall.queue[0]["goods"] = true
+	var served: Dictionary = _line("ПРИЛАВОК", "Покупатели")
+	ok("заказ лежит в сундуке — покупатель берёт сам: зелёный огонёк, без «?»", int(served["mark"]) == FarmBoard.Mark.OK
+			and String(served["text"]) == "%s просит: Уголь × 5 — берёт из сундука" % Farm.customer_name(0), str(served))
+	stall.queue[0]["goods"] = false
 	ok("прогноз на завтра и серия — на доске", String(_line("ПРИЛАВОК", "Завтра спросят")["text"]) == "Яблоко и Уголь"
 			and String(_section("ПРИЛАВОК")["note"]) == "серия 4, рыбок ×1,5", str(_section("ПРИЛАВОК")))
 	var b: Dictionary = _board()
@@ -475,8 +489,8 @@ func _screens() -> void:
 				fails.append("%s: прокрутка не доходит до последней строки" % label)
 		for line in journal._farm_lines:
 			if String(line["kind"]) == "row" and int(line["lines"]) > 0 \
-					and journal._wrap_lines(String(line["row"]["text"]), area.size.x - JournalPanel.FARM_TEXT_X - 4.0) > 3:
-				fails.append("%s: «%s» не влезает и в три строки" % [label, String(line["row"]["text"])])
+					and journal._wrap_lines(FarmBoard.row_text(line["row"]), area.size.x - JournalPanel.FARM_TEXT_X - 4.0) > 3:
+				fails.append("%s: «%s» не влезает и в три строки" % [label, FarmBoard.row_text(line["row"])])
 	UI.force_canvas = Vector2.ZERO
 	UI.touch_on = touch0
 	journal.open()

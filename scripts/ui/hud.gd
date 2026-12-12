@@ -650,6 +650,9 @@ func _ready() -> void:
 	_edit_btn = _guide_button("", _on_edit)
 	_edit_btn.tooltip_text = "Вернуться в редактор карты [C]"
 	_edit_btn.draw.connect(_draw_edit_btn)
+	# Колокольчик фармилки (ADR-016, § 5.2, В9а): хозяйство зовёт — значок рисуем сами.
+	_bell_btn = _guide_button("", _on_bell)
+	_bell_btn.draw.connect(_draw_bell_btn)
 	_map_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
 	_map_tex = ImageTexture.create_from_image(_map_img)
 	_fog_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
@@ -739,6 +742,10 @@ func _process(delta: float) -> void:
 	if _wave_arrow_on() and _mark != null:
 		_mark.queue_redraw()
 	var popping: bool = _update_slot_pop(delta)
+	if _bell_swing > 0.0:
+		_bell_swing = maxf(0.0, _bell_swing - delta * 1.2)
+		if _bell_btn != null:
+			_bell_btn.queue_redraw()
 	var anim: bool = damage_flash > 0.0 or fading or disc_t > 0.0 or wave_on or popping \
 			or (Game.game_time < CONTROLS_SEC and Game.game_time > CONTROLS_SEC - 6.0)
 	_fill_key()
@@ -1438,12 +1445,14 @@ func _update_state(delta: float) -> void:
 		_intro_done = false
 		_state_t = 0.0
 		_pharos_seen = 0
+		reset_calls()
 	_last_game_time = Game.game_time
 	_state_t -= delta
 	if _state_t <= 0.0:
 		_state_t = STATE_RECHECK_SEC
 		_note_raid()
 		_note_guide_facts()
+		_note_calls()
 		_compute_tracker()
 		_compute_tutorial()
 		_state_hash = hash([card_text, card_have, card_need, card_icon, card_at, card_mark_on,
@@ -1456,6 +1465,7 @@ func _update_state(delta: float) -> void:
 ## смыслом — его ещё читает замер сети, на экран он не идёт. Этап 0 показываем как первый.
 func _compute_tracker() -> void:
 	_voyage_card_active = false
+	_call_card_active = false
 	if Game.in_mission():
 		_compute_mission()
 		return
@@ -1464,6 +1474,9 @@ func _compute_tracker() -> void:
 		tracker_title = "Световая мастерская"
 		tracker_detail = guide_plate
 		_set_guide_card()
+		return
+	# Хозяйство только что позвало: карточка ненадолго ведёт к зовущему (_note_calls).
+	if _call_card_t > 0.0 and _set_call_card(_call_card_key):
 		return
 	# У старых миров без стартовых чертежей сохраняем начатый проект сигнала.
 	# Построенный склад и в таком мире ведёт к перелёту. Правило — Game.voyage_card_always:
@@ -1579,9 +1592,45 @@ func _compute_after_signal() -> void:
 		tracker_detail = "цветов %d/7 · маяк держит один цвет" % seen_n
 		_set_card("Зажги %s маяк" % name, seen_n, 7, IDs.I.PHAROS, _pharos_at())
 		return
+	if _set_call_card():
+		return
 	tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number
 	tracker_detail = "рассвет сам не придёт"
 	_set_card("Смени день", Game.day_number, 1, -1, Vector2.INF)
+
+
+## Карточка «Сейчас» ведёт к тому, кто зовёт (ADR-016, § 5.2, В9а): имя, значок, что сделать
+## и стрелка у края экрана с числом шагов. Так она выглядит CALL_CARD_SEC секунд после звонка
+## (key — зов, который прозвенел) и всё время, пока целей поважнее нет (key пуст — ближайший
+## из зовущих). false — такого зова нет: карточка остаётся цели.
+func _set_call_card(key: String = "") -> bool:
+	var who: Array = call_list()
+	var pick: Dictionary = {}
+	var best: int = 1 << 30
+	var here: Vector2i = World.world_to_cell(player.global_position) if player != null else Vector2i.ZERO
+	for c in who:
+		if key != "":
+			if String(c["key"]) == key:
+				pick = c
+				break
+			continue
+		var cell: Vector2i = c["cell"]
+		# Зов без места (копилки ещё нет) — последним: вести некуда.
+		var far: int = (absi(cell.x - here.x) + absi(cell.y - here.y)) if cell.x >= 0 else (1 << 29)
+		if far < best:
+			best = far
+			pick = c
+	if pick.is_empty():
+		return false
+	var at: Vector2i = pick["cell"]
+	_call_card_active = true
+	_call_caption = String(pick["text"])
+	tracker_title = "Смена %d · Хозяйство зовёт" % Game.day_number   # i18n: нет — строка замера, на экран не идёт
+	tracker_detail = "%s: %s" % [String(pick["name"]), String(pick["text"])]
+	# Без счёта «0 / 2»: сколько зовут, говорит колокольчик, а зов — не задание с ходом.
+	_set_card(tr("Зовёт: %s") % String(pick["name"]).get_slice(" · ", 0), 0, 1, int(pick["icon"]),
+			World.cell_to_world(at) if at.x >= 0 else Vector2.INF)
+	return true
 
 
 ## always включает подготовку склада до установки первой доски.
@@ -2701,6 +2750,8 @@ func _on_explored_reset() -> void:
 	World.sky_changes.clear()
 	_scan_sky_built()
 	_map_sig = PackedInt32Array()
+	# И зовы хозяйства — заново: те, с которыми мир пришёл, колокольчик считает молча.
+	reset_calls()
 	if World.explore_cells == 0:
 		return
 	for py in MAP_SIZE.y:
@@ -3224,7 +3275,8 @@ func layout_screen_rect(key: String) -> Rect2:
 func covers_screen(pos: Vector2) -> bool:
 	_ensure_layout()
 	var point := pos / UI.ui_scale
-	for key in ["card", "hp", "emp", "rest", "day", "countdown", "map", "team", "hint", "notes", "status", "clock", "edit"]:
+	for key in ["card", "hp", "emp", "rest", "day", "countdown", "map", "team", "hint", "notes", "status", "clock", "edit",
+			"bell"]:
 		var r: Rect2 = _lay.get(key, Rect2())
 		if r.has_point(point):
 			return true
@@ -3268,7 +3320,8 @@ func _layout_sig() -> int:
 			team_mates.size(), night_countdown, Game.day_number, Game.phase_name(), tsig,
 			player != null, _hotbar_count(), card_text, card_have, card_need, Game.signal_sent,
 			1 if UI.touch_on else 0, 1 if _intro_done else 0, _intro_index(),
-			1 if _player_acting() else 0, rest_shown(), Game.creative, Game.clock_mode, MapEditor.waiting()])
+			1 if _player_acting() else 0, rest_shown(), Game.creative, Game.clock_mode, MapEditor.waiting(),
+			calls])
 
 
 ## Узел TouchControls, если сенсорное управление включено (иначе null).
@@ -3719,7 +3772,7 @@ var _clock_btn: Button = null
 
 
 func _place_clock(L: Dictionary) -> void:
-	for pair in [[_clock_btn, "clock"], [_edit_btn, "edit"]]:
+	for pair in [[_clock_btn, "clock"], [_edit_btn, "edit"], [_bell_btn, "bell"]]:
 		var btn: Button = pair[0]
 		if btn == null:
 			continue
@@ -3731,6 +3784,156 @@ func _place_clock(L: Dictionary) -> void:
 			btn.position = r.position
 			btn.size = r.size
 			btn.queue_redraw()
+
+
+# ------------------------------------------------------------ ЗОВ ФАРМИЛКИ (ADR-016, В9а)
+## Хозяйство зовёт: где-то нужна лапа хозяина — червь голоден, ящик полон, копилка пуста,
+## сундук полон, у заводного котика встала лента. Кто зовёт, считает доска хозяйства
+## (FarmBoard: строки «?»); журнал перечитывает её и закрытым. Здесь — то, что видно отовсюду:
+## колокольчик со счётчиком на мониторе (на телефоне счётчик стоит на кнопке журнала,
+## TouchControls) и один звонок на новый зов. Зов не гаснет сам и ничего не стоит, если на
+## него не прийти; убрали причину — пропал.
+var _bell_btn: Button = null
+## Сколько зовут сейчас.
+var calls: int = 0
+## Сколько раз прозвенел колокольчик (сценарии).
+var call_rings: int = 0
+## Зовы, о которых колокольчик уже сказал: ключ зова → сколько секунд его нет на доске (0 —
+## зовёт сейчас). Тот же зов второй раз не звенит, пока его причину не убрали.
+var _call_keys: Dictionary = {}
+## Столько секунд после входа в мир зовы считаются молча: те, с которыми мир загрузился,
+## показывает счётчик (и карточка «С возвращением!»), звонить о них разом незачем.
+var _call_mute: float = CALL_MUTE
+var _ring_t: float = 0.0
+## Колокольчик качается после звонка: 1 → 0.
+var _bell_swing: float = 0.0
+## Не чаще одного звонка в столько секунд: пять зовов разом — один звонок.
+const RING_GAP: float = 6.0
+## Зовущий ближе стольких клеток звонка не даёт: он на виду.
+const RING_NEAR: int = 14
+## Пропавший зов помним ещё столько секунд. Причину убрали — и через минуту она вернулась
+## (червь съел лакомство, сходил в рейс и снова голоден): это новый зов, он звенит. А зов,
+## который мигает, — один и тот же: заводной котик на мигалке упирается в стену, идёт заново и
+## упирается снова; рыбак кладёт рыбку в копилку, работник тут же берёт её за смену.
+const CALL_FORGET: float = 30.0
+## Тишина после входа в мир: журнал перечитывает хозяйство раз в две секунды, постройки
+## вспоминают, чего им не хватает, на первых своих тактах.
+const CALL_MUTE: float = 6.0
+## После звонка карточка «Сейчас» столько секунд ведёт к зовущему: кто, что сделать и стрелка
+## у края экрана с числом шагов. Потом возвращается к цели: зов — не задание.
+const CALL_CARD_SEC: float = 20.0
+var _call_card_t: float = 0.0
+## Зов, который прозвенел последним (ключ): к нему и ведёт карточка.
+var _call_card_key: String = ""
+## Карточка сейчас о зове (_set_call_card): на телефоне строка без номера этапа, на мониторе
+## под заголовком — что сделать (_call_caption).
+var _call_card_active: bool = false
+var _call_caption: String = ""
+
+
+## Показывать ли зов: в мастерской хозяйства нет, в главе кампании и в первом полёте — не до него.
+func bell_wanted() -> bool:
+	return not Game.creative and not Game.in_mission() and player != null
+
+
+## Кто зовёт сейчас: строки «?» доски хозяйства — [{"key", "name", "text", "icon", "cell"}].
+func call_list() -> Array:
+	var journal = UI.journal
+	if journal == null or not is_instance_valid(journal) or not bell_wanted():
+		return []
+	return journal.board.get("calls", [])
+
+
+## Раз в STATE_RECHECK_SEC: счётчик и звонок. Звенит новый зов — тот, которого не было, — и
+## только когда зовущий не на виду у героя.
+func _note_calls() -> void:
+	_ring_t = maxf(0.0, _ring_t - STATE_RECHECK_SEC)
+	_call_card_t = maxf(0.0, _call_card_t - STATE_RECHECK_SEC)
+	var quiet: bool = _call_mute > 0.0
+	_call_mute = maxf(0.0, _call_mute - STATE_RECHECK_SEC)
+	var list: Array = call_list()
+	if list.size() != calls and _bell_btn != null:
+		_bell_btn.tooltip_text = tr("Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»") % list.size()
+	calls = list.size()
+	if list.is_empty() and _call_keys.is_empty():
+		return
+	var keys: Dictionary = {}
+	# Кто прозвенит: новый зов не на виду у героя; из нескольких разом — ближний.
+	var ring: String = ""
+	var ring_far: int = 1 << 30
+	var here: Vector2i = World.world_to_cell(player.global_position) if player != null else Vector2i.ZERO
+	for c in list:
+		var key: String = String(c["key"])
+		keys[key] = 0.0
+		if _call_keys.has(key) or quiet:
+			continue
+		var cell: Vector2i = c["cell"]
+		var d: Vector2i = cell - here
+		var far: int = maxi(absi(d.x), absi(d.y)) if cell.x >= 0 else (1 << 29)
+		if far >= RING_NEAR and far < ring_far:
+			ring = key
+			ring_far = far
+	# Зова на доске нет: помним его ещё CALL_FORGET секунд — вернётся раньше, значит, тот же.
+	for key in _call_keys:
+		if keys.has(key):
+			continue
+		var gone: float = float(_call_keys[key]) + STATE_RECHECK_SEC
+		if gone < CALL_FORGET:
+			keys[key] = gone
+	_call_keys = keys
+	if ring != "" and _ring_t <= 0.0:
+		_ring_t = RING_GAP
+		call_rings += 1
+		_bell_swing = 1.0
+		_call_card_t = CALL_CARD_SEC
+		_call_card_key = ring
+		Sfx.play("gondola_bell", -9.0, 1.25)
+
+
+## Игрок сам попросил дорогу — тапнул по строке «?» в журнале: карточка «Сейчас» ведёт к этому
+## зову CALL_CARD_SEC секунд, как после звонка. false — такого зова уже нет или карточка занята
+## подсказками световой мастерской.
+func lead_to_call(key: String) -> bool:
+	if _guide_owns_card():
+		return false
+	for c in call_list():
+		if String(c["key"]) == key:
+			_call_card_t = CALL_CARD_SEC
+			_call_card_key = key
+			_state_t = 0.0
+			return true
+	return false
+
+
+## Мир сменился (загрузка, новый забег): счёт зовов — заново и первые секунды молча.
+func reset_calls() -> void:
+	_call_keys = {}
+	_call_mute = CALL_MUTE
+	calls = 0
+	_ring_t = 0.0
+	_call_card_t = 0.0
+	_call_card_key = ""
+
+
+func _on_bell() -> void:
+	UI.open_farm_page()
+
+
+## Значок кнопки: колокольчик и число зовущих. После звонка он качается.
+func _draw_bell_btn() -> void:
+	var b: Button = _bell_btn
+	var ink: Color = Color("#FFB24A")
+	var o: Vector2 = b.size * 0.5 + Vector2(-3.0 + roundf(sin(_bell_swing * 18.0) * 2.0 * _bell_swing), -1.0)
+	# Купол, юбка, язычок и ушко — пикселями, как значки хотбара.
+	b.draw_rect(Rect2(o + Vector2(-1.0, -9.0), Vector2(2.0, 2.0)), ink)
+	b.draw_rect(Rect2(o + Vector2(-3.0, -7.0), Vector2(6.0, 2.0)), ink)
+	b.draw_rect(Rect2(o + Vector2(-4.0, -5.0), Vector2(8.0, 7.0)), ink)
+	b.draw_rect(Rect2(o + Vector2(-6.0, 2.0), Vector2(12.0, 2.0)), ink)
+	b.draw_rect(Rect2(o + Vector2(-1.0, 5.0), Vector2(2.0, 2.0)), ink)
+	b.draw_rect(Rect2(o + Vector2(-2.0, -4.0), Vector2(1.0, 4.0)), Color(1.0, 0.95, 0.8))
+	var font: Font = get_theme_default_font()
+	b.draw_string(font, Vector2(b.size.x - 11.0, b.size.y - 5.0), str(mini(calls, 9)), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			UI.FONT["small"], C_LINE)
 
 
 ## Кнопка «редактор» на мониторе: котик гуляет по карте мастерской («пройтись котиком»,
@@ -3801,6 +4004,9 @@ func _layout_blocks() -> Dictionary:
 			if MapEditor.waiting():
 				# Котик гуляет по карте из редактора: левее часов — кнопка «редактор».
 				L["edit"] = Rect2(w - PAD - dw - 8.0 - 2.0 * CLOCK_W - 6.0, 6.0, CLOCK_W, CLOCK_W)
+		elif calls > 0 and bell_wanted():
+			# Хозяйство зовёт: колокольчик на том же месте (в мастерской хозяйства нет).
+			L["bell"] = Rect2(w - PAD - dw - 8.0 - CLOCK_W, 6.0, CLOCK_W, CLOCK_W)
 		if night_countdown >= 0:
 			var cw: float = _tw(_countdown_label(), fb) + 24.0
 			L["countdown"] = Rect2((w - cw) * 0.5, 8.0, cw, 26.0)
@@ -4517,6 +4723,9 @@ func _card_line_text() -> String:
 		return card_text if UI.touch_on else _guide_card_action() + " · " + card_text
 	if _voyage_card_active:
 		return "%s  %s" % [card_text, _voyage_progress()] if card_need > 1 else card_text
+	if _call_card_active:
+		# Зов — не этап: «6/6» перед ним ни о чём не говорит.
+		return card_text
 	var st: int = 1
 	var total: int = Game.OBJECTIVE_STAGES
 	if Game.in_mission() and Game.mission != null:
@@ -5549,6 +5758,8 @@ func _card_width() -> float:
 	var tw: float = _tw(card_text, ft)
 	if _voyage_card_active and not UI.touch_on:
 		tw = maxf(tw, _tw(_voyage_caption(), fb))
+	if _call_card_active and not UI.touch_on:
+		tw = maxf(tw, _tw(_call_caption, fb))
 	if card_need > 1:
 		tw = maxf(tw, _tw("%d / %d" % [card_have, card_need], fb))
 	if card_mix:
@@ -5662,10 +5873,10 @@ func _draw_card(font: Font) -> void:
 			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _guide_card_action(), UI.FONT["small"], C_BIO)
 		elif card_mix:
 			_draw_mix_row(Vector2(tx, r.position.y + 8.0 + float(ft) + 6.0))
-		elif _voyage_card_active:
+		elif _voyage_card_active or _call_card_active:
 			var sf := _card_sub_font()
-			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text(_voyage_caption(), sf, r.end.x - tx - 8.0),
-					sf, C_BIO)
+			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text(_call_caption if _call_card_active
+					else _voyage_caption(), sf, r.end.x - tx - 8.0), sf, C_BIO)
 		elif card_need > 1:
 			var sf2: int = int(_lay.get("card_sub_font", UI.FONT["body"]))
 			var counter2: String = String(_lay.get("card_counter", "%d / %d" % [card_have, card_need]))
