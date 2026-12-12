@@ -15,7 +15,8 @@ const C_GLASS: Color = Color("#3A4658")
 const C_BRASS: Color = Color("#C8743A")
 const C_STEM: Color = Color("#4E9A4A")
 
-## Цвет лепестка внутри (маска Beams, 1–7). 0 — фонарик пуст и не светит.
+## Цвет лепестка внутри (маска Beams, 1–7, или LightBud.RAINBOW — радужный: переливается).
+## 0 — фонарик пуст и не светит.
 var petal: int = 0
 
 var _light: Dictionary = {}
@@ -44,18 +45,18 @@ func has_time_animation() -> bool:
 
 ## Маска цвета лепестка item (0 — это не лепесток).
 static func mask_of(item: int) -> int:
-	return item - IDs.I.PETAL_R + 1 if item >= IDs.I.PETAL_R and item <= IDs.I.PETAL_W else 0
+	return Herbarium.mask_of(item)
 
 
 ## Лепесток цвета mask.
 static func petal_item(mask: int) -> int:
-	return IDs.I.PETAL_R + clampi(mask & 7, 1, 7) - 1
+	return LightBud.petal_of(mask)
 
 
 ## Вложить лепесток цвета mask (0 — вынуть). Возвращает цвет, что был внутри.
 func put(mask: int) -> int:
 	var was: int = petal
-	petal = clampi(mask, 0, 7)
+	petal = clampi(mask, 0, LightBud.RAINBOW)
 	if petal != was:
 		anim = 1.0
 		_relight()
@@ -95,7 +96,7 @@ func interact(p) -> void:
 
 
 func _tone() -> Color:
-	return Beams.COLOR[petal] if petal != 0 else Color(0.85, 0.9, 1.0)
+	return LightBud.tone_of(petal)
 
 
 ## Что с фонариком — полной строкой (E по нему).
@@ -146,7 +147,11 @@ func _ready() -> void:
 func _draw() -> void:
 	var icon: bool = has_meta("icon")
 	var mask: int = Beams.Y if icon else petal
-	var col: Color = Beams.COLOR[mask] if mask != 0 else C_GLASS
+	var col: Color = C_GLASS
+	if mask == LightBud.RAINBOW:
+		col = LightBud.rainbow_color(_t)
+	elif mask != 0:
+		col = Beams.COLOR[mask]
 	# Всё — в пределах клетки: значок в рюкзаке рисуется этим же кодом.
 	# Ножка с листком и латунное донце.
 	draw_rect(Rect2(-1.0, 5.0, 2.0, 3.0), C_STEM)
@@ -184,7 +189,7 @@ func save_state() -> Dictionary:
 
 func load_state(d: Dictionary) -> void:
 	super(d)
-	petal = clampi(int(d.get("petal", 0)), 0, 7)
+	petal = clampi(int(d.get("petal", 0)), 0, LightBud.RAINBOW)
 	_relight()
 	queue_redraw()
 
@@ -194,7 +199,7 @@ func load_state(d: Dictionary) -> void:
 ## Хвост: цвет лепестка u8.
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
-	b.append(petal & 7)
+	b.append(petal & 15)
 	return b
 
 
@@ -202,7 +207,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var o: int = super(b)
 	if o < 0 or b.size() < o + 1:
 		return -1
-	var next: int = int(b[o]) & 7
+	var next: int = mini(int(b[o]) & 15, LightBud.RAINBOW)
 	if next != petal:
 		petal = next
 		_relight()

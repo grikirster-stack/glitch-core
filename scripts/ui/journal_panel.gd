@@ -111,7 +111,7 @@ const HOWTO_HEAD: String = "КАК ПОЛЬЗОВАТЬСЯ"
 const C_HOWTO: Color = Color(0.86, 0.92, 0.8)
 ## Зазор между строками карточки и пометкой «листай» под ними.
 const CARD_NOTE_GAP: float = 4.0
-## Гербарий света (Herbarium) в карточке ростка и лепестков: полоска из семи цветков — значок
+## Гербарий света (Herbarium) в карточке ростка и лепестков: полоска из восьми цветков — значок
 ## 16 px × 2 и зазор между значками; строка карточки с полоской помечена этим видом.
 const HERB_ICON: float = 32.0
 const HERB_GAP: float = 6.0
@@ -1292,7 +1292,7 @@ func find_lines(id: int) -> Array:
 
 
 ## Гербарий света в карточке ростка и лепестков (Herbarium, docs/light-flower.md): заголовок со
-## счётом, полоска из семи цветков (четвёртое поле строки — её вид) и чего ещё нет — каким
+## счётом, полоска из восьми цветков (четвёртое поле строки — её вид) и чего ещё нет — каким
 ## лучом вырастить. Пусто — предмет не из гербария или герой ещё не видел ни ростка, ни
 ## лепестка: о цветке света он узнаёт сам.
 func herbarium_lines(id: int) -> Array:
@@ -1305,11 +1305,11 @@ func herbarium_lines(id: int) -> Array:
 	out.append([Herbarium.title(inv), C_HEAD, true])
 	out.append(["", Color.WHITE, false, ROW_HERBARIUM])
 	if Herbarium.full(inv):
-		out.append([Tr.s("Все семь цветков выросли у тебя: гербарий собран!"), C_GOLD, false])
+		out.append([Tr.s("Все восемь цветков выросли у тебя: гербарий собран!"), C_GOLD, false])
 		return out
 	out.append([Tr.s("Ещё не выросли — и каким лучом их вырастить:"), Color(0.8, 0.84, 0.9), false])
 	for e in Herbarium.missing(inv):
-		out.append([String(e[1]), Beams.COLOR[int(e[0])].lerp(Color(0.8, 0.84, 0.9), 0.35), false])
+		out.append([String(e[1]), LightBud.tone_of(int(e[0])).lerp(Color(0.8, 0.84, 0.9), 0.35), false])
 	return out
 
 
@@ -1340,7 +1340,7 @@ func _draw_herbarium(at: Vector2, w: float) -> void:
 		var got: bool = Herbarium.has(inv, mask)
 		var r: Rect2 = herbarium_cell(at, k, w)
 		draw_rect(r, Color(0.13, 0.14, 0.12, 0.95) if got else Color(0.09, 0.09, 0.1, 0.95))
-		draw_rect(r, Color(Beams.COLOR[mask], 0.9) if got else Color(0.75, 0.68, 0.45, 0.18), false, 1.0)
+		draw_rect(r, Color(LightBud.tone_of(mask), 0.9) if got else Color(0.75, 0.68, 0.45, 0.18), false, 1.0)
 		var tex: ImageTexture = DB.item_texture(Herbarium.petal(mask))
 		if tex != null:
 			draw_texture_rect(tex, r, false, Color(1, 1, 1, 1) if got else Color(0.0, 0.0, 0.0, 0.55))

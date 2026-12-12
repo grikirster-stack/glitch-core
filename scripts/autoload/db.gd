@@ -653,6 +653,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.PETAL_W, "Белый лепесток", Color.WHITE, "petal", 99, "")   # i18n: таблица
 	# Фонарик-цветок (этап Ц2б): в него кладут лепесток, и он светит его цветом.
 	_add_item_def(IDs.I.FLOWER_LAMP, "Фонарик-цветок", Color("#FFE14D"), "flower_lamp", 20, "machine:FlowerLamp")   # i18n: таблица
+	# Радужный лепесток: с цветка, что вырос под тремя разными лучами (LightBud.RAINBOW).
+	_add_item_def(IDs.I.PETAL_RAINBOW, "Радужный лепесток", Color("#FFE9A8"), "petal_rainbow", 99, "")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -1051,7 +1053,7 @@ func _petal_seen(who = null) -> bool:
 	for id in range(IDs.I.PETAL_R, IDs.I.PETAL_W + 1):
 		if _seen_now(id, who):
 			return true
-	return false
+	return _seen_now(IDs.I.PETAL_RAINBOW, who)
 
 
 func find_recipe_for(item_id: int) -> Dictionary:
@@ -3848,6 +3850,23 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					elif x == 8 and y >= 6:
 						pc = c.darkened(0.14)
 					_px(img, x, y, pc)
+			for p in [Vector2i(5, 4), Vector2i(6, 4), Vector2i(5, 5)]:
+				_px(img, p.x, p.y, Color(1, 1, 1, 0.75))
+		"petal_rainbow":
+			# Радужный лепесток: та же форма, полосы шести цветов радуги сверху вниз.
+			var bands: Array = [Color("#FF5A52"), Color("#FFE14D"), Color("#5BE07A"), Color("#5CF2F2"), Color("#4D9BFF"),
+					Color("#F06BE8")]
+			var rainbow_hw: Array = [2, 4, 5, 5, 5, 5, 4, 4, 3, 2, 1, 1]
+			for y in range(2, 14):
+				var rhw: int = int(rainbow_hw[y - 2])
+				var band: Color = bands[(y - 2) / 2]
+				for x in range(8 - rhw, 8 + rhw):
+					var rc: Color = band
+					if x >= 8 + rhw - 1 or y == 13:
+						rc = band.darkened(0.22)
+					elif x == 8 - rhw:
+						rc = band.lightened(0.3)
+					_px(img, x, y, rc)
 			for p in [Vector2i(5, 4), Vector2i(6, 4), Vector2i(5, 5)]:
 				_px(img, p.x, p.y, Color(1, 1, 1, 0.75))
 		"light_bud":

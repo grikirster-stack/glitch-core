@@ -56,6 +56,10 @@ msgid "Пурпурный лепесток"
 msgstr "Purple petal"
 
 #: scripts/autoload/db.gd
+msgid "Радужный лепесток"
+msgstr "Rainbow petal"
+
+#: scripts/autoload/db.gd
 #: scripts/world/farm_board.gd
 msgid "Росток света"
 msgstr "Light sprout"
@@ -907,6 +911,10 @@ msgstr "red and green beams into a mixer"
 msgid "красный и синий лучи в смеситель"
 msgstr "red and blue beams into a mixer"
 
+#: scripts/core/herbarium.gd
+msgid "три разных луча по очереди, каждый — не меньше четверти роста"
+msgstr "three different beams in turn, each for at least a quarter of the growth"
+
 #: scripts/core/item_notes.gd
 msgid "Возьми в лапу лепесток цветка света и нажми E у фонарика: засветит цветом лепестка"
 msgstr "Hold a light flower petal and press E at the lamp: it will glow the color of the petal"
@@ -930,6 +938,10 @@ msgstr "Red, green, blue — {bud_1} minutes of light. A mix of two colors — {
 #: scripts/core/item_notes.gd
 msgid "Крепкий блок ствола: на таком держится домик на дереве. Ставится, как любой блок"
 msgstr "A strong trunk block: the treehouse rests on blocks like this. Place it like any block"
+
+#: scripts/core/item_notes.gd
+msgid "Лепесток радужного цветка света: росток вырос под тремя разными лучами"
+msgstr "A rainbow light flower petal: the sprout grew under three different beams"
 
 #: scripts/core/item_notes.gd
 msgid "Лепесток цветка света. Вырос под белым лучом: коллектор днём или три цвета"
@@ -976,8 +988,8 @@ msgid "Поставь фонарик дома или во дворе. Пусто
 msgstr "Place the lamp at home or in the yard. An empty one does not glow"
 
 #: scripts/core/item_notes.gd
-msgid "Раскрылся — светит сам. E — сорвать лепестки: снова бутон. Цветов семь — собери все"
-msgstr "Once in bloom, it glows by itself. E — pick the petals: it is a bud again. Seven colors — collect them all"
+msgid "Раскрылся — E: лепестки, и снова бутон. Три разных луча по очереди — выйдет радужный"
+msgstr "In bloom — E: petals, and it is a bud again. Three different beams in turn make a rainbow flower"
 
 #: scripts/core/item_notes.gd
 msgid "Сажают на траву или землю. Растёт только под лучом и берёт его цвет"
@@ -1014,6 +1026,10 @@ msgstr "take a wall piece from the arch under the Big Tree above the camp"
 #: scripts/core/item_notes.gd
 msgid "сними фонарик с Большого дерева над лагерем"
 msgstr "take a little lantern from the Big Tree above the camp"
+
+#: scripts/core/item_notes.gd
+msgid "сорви с радужного цветка света: E рядом с ним"
+msgstr "pick from a rainbow light flower: E next to it"
 
 #: scripts/core/item_notes.gd
 msgid "сорви с раскрывшегося цветка света: E рядом с ним"
@@ -1144,8 +1160,8 @@ msgid "[E] — сорвать лепестки: %s"
 msgstr "[E] — pick the petals: %s"
 
 #: scripts/machines/light_bud.gd
-msgid "Гербарий света собран: все семь цветков выросли у тебя! Держи салют в честь сада."
-msgstr "The light herbarium is complete: you grew all seven flowers! Here are fireworks to celebrate your garden."
+msgid "Гербарий света собран: все восемь цветков выросли у тебя! Держи салют в честь сада."
+msgstr "The light herbarium is complete: you grew all eight flowers! Here are fireworks to celebrate your garden."
 
 #: scripts/machines/light_bud.gd
 msgid "Над ростком света нужна пустая клетка: цветок вырастет выше"
@@ -1166,6 +1182,14 @@ msgstr "Light sprout is waiting for a beam"
 #: scripts/machines/light_bud.gd
 msgid "Росток света ждёт луч: %d %%"
 msgstr "Light sprout is waiting for a beam: %d%%"
+
+#: scripts/machines/light_bud.gd
+msgid "Росток света растёт {beam}: {pct} %. В бутоне три цвета — раскроется радужным!"
+msgstr "The light sprout is growing {beam}: {pct}%. Three colors in the bud — it will bloom rainbow!"
+
+#: scripts/machines/light_bud.gd
+msgid "Росток света растёт {beam}: {pct} %. В бутоне уже два цвета — третий сделает цветок радужным."
+msgstr "The light sprout is growing {beam}: {pct}%. Two colors in the bud already — a third makes the flower rainbow."
 
 #: scripts/machines/light_bud.gd
 msgid "Росток света растёт {beam}: {pct} %. Луч погаснет — росток подождёт. Раскроется — позовёт."
@@ -1222,6 +1246,10 @@ msgstr "under a blue beam"
 #: scripts/machines/light_bud.gd
 msgid "пурпурный"
 msgstr "purple"
+
+#: scripts/machines/light_bud.gd
+msgid "радужный"
+msgstr "rainbow"
 
 #: scripts/machines/light_bud.gd
 msgid "раскрылся (%s): сорви лепестки"
@@ -1472,8 +1500,8 @@ msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, 
 msgstr "The farm is calling: %d. Click or [J] — journal, “Farm” page"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все семь цветков выросли у тебя: гербарий собран!"
-msgstr "You grew all seven flowers: the herbarium is complete!"
+msgid "Все восемь цветков выросли у тебя: гербарий собран!"
+msgstr "You grew all eight flowers: the herbarium is complete!"
 
 #: scripts/ui/journal_panel.gd
 msgid "Ещё не выросли — и каким лучом их вырастить:"
