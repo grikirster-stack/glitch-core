@@ -6707,6 +6707,22 @@ func house_of(i: int) -> VillageHouse:
 	return null
 
 
+## Домик, чья карта может накрывать точку p: герой в гостях ходит по ней в мировых px
+## (HouseInterior.may_cover). Из подходящих — тот, чья дверь ближе. null — домика рядом нет.
+func house_around(p: Vector2) -> VillageHouse:
+	var best: VillageHouse = null
+	var best_d: float = INF
+	for h in village_houses:
+		if not is_instance_valid(h):
+			continue
+		var door: Vector2 = (h as VillageHouse).door_pos()
+		var d: float = door.distance_squared_to(p)
+		if d < best_d and HouseInterior.may_cover(door, p):
+			best_d = d
+			best = h
+	return best
+
+
 ## Дверь домика ближе reach px к точке p (null — нет).
 func house_door_near(p: Vector2, reach: float) -> VillageHouse:
 	for h in village_houses:

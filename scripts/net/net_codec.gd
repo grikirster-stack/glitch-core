@@ -97,6 +97,12 @@ const BIT_WINDOW: int = 15      ## у клиента открыто окно (и
 ## Клавиши после бита окна: F — фейерверк. Бит = KEY_BITS_HI_FROM + индекс.
 const KEY_BITS_HI: Array = [KEY_F]
 const KEY_BITS_HI_FROM: int = 16
+## Старший бит маски: владелец в гостях — в домике Мурграда или в каюте котолёта (#949). Там
+## у него своя карта поверх мира, и хосту надо знать, что на улице героя нет: тени его не
+## видят, урон не идёт, клетки мира ему не стены. Во флагах ввода свободных битов нет, а маска
+## клавиш — u32, клавиши растут снизу (KEY_BITS_HI). Старый клиент бит не ставит (хост считает
+## его на улице, как раньше), старый хост его не читает: PROTO не растёт.
+const BIT_INSIDE: int = 31
 
 ## Флаги игрока в STATE. Бит 2 (значение 4) свободен: раньше — «в укрытии» (#705);
 ## хост его не ставит, клиент не читает.
@@ -113,6 +119,10 @@ const PF2_ELYTRA: int = 2       ## элитры в рюкзаке — сложе
 const PF2_BOOST: int = 4        ## летит на фейерверке — за спиной след искр
 const PF2_SLEEP: int = 8        ## спит: лежит на боку, над ним «Zz»
 const PF2_TIRED: int = 16       ## устал: зевает, глазки слипаются
+## Герой в гостях (домик, каюта котолёта): с улицы его не рисуют, из того же домика — видно
+## (#949). Последний свободный бит байта. Старый хост его не ставит, старый клиент не читает
+## (видит героя «на улице», как раньше): PROTO не растёт.
+const PF2_INSIDE: int = 128
 ## Кирка-коготь в рюкзаке: её ступень 1…3 (Balance.pick_tier) в двух старших свободных битах,
 ## 0 — кирки нет. Марионетка рисует кирку в лапе, пока герой копает (PROTO 78).
 const PF2_PICK_SHIFT: int = 5
@@ -684,8 +694,9 @@ static func key_bit(code: int) -> int:
 
 
 ## Маска клавиш из словаря {код: нажата} шва ввода Player (keys/mouse_buttons).
-static func keys_mask(keys: Dictionary, buttons: Dictionary = {}, window_open: bool = false) -> int:
-	var m: int = 0
+static func keys_mask(keys: Dictionary, buttons: Dictionary = {}, window_open: bool = false,
+		inside: bool = false) -> int:
+	var m: int = 1 << BIT_INSIDE if inside else 0
 	for code in keys:
 		var bit: int = key_bit(int(code))
 		if bit >= 0 and bool(keys[code]):

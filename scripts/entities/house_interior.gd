@@ -29,6 +29,9 @@ const DOOR_REACH: float = 18.0
 ## Поверх мира: фон закрывает улицу, герой и хозяин — ещё выше.
 const Z: int = 40
 const Z_ACTOR: int = 44
+## Дальше этого от двери карта не лежит — по сторонам и вверх, px: 15 клеток в ширину, два
+## этажа со стенами, с запасом. Так хост проверяет слово клиента «я в домике» (may_cover).
+const SPAN: Vector2 = Vector2(260.0, 200.0)
 const BACKDROP: Color = Color("#120C16")
 const OUT: Color = Color("#2A1E24")
 const WOOD: Color = Color("#B08258")
@@ -373,6 +376,18 @@ func ladder_at(gpos: Vector2, size: Vector2) -> bool:
 ## Середина лесенки по x (глобально) — на ней герой выравнивается.
 func ladder_x() -> float:
 	return global_position.x + (float(ladder_c) + 0.5) * C
+
+
+## Точка лежит на этой карте (вместе со стенами), глобально.
+func covers(gpos: Vector2) -> bool:
+	var p: Vector2 = gpos - global_position
+	return p.x >= 0.0 and p.x < float(cols) * C and p.y >= -float(rows - 1) * C and p.y < C
+
+
+## Может ли карта домика с дверью door (мировые px) накрывать точку p — без самой карты:
+## хост её не строит, пока в домик не вошёл его герой.
+static func may_cover(door: Vector2, p: Vector2) -> bool:
+	return absf(p.x - door.x) <= SPAN.x and p.y >= door.y - SPAN.y and p.y <= door.y + 3.0 * C
 
 
 # ------------------------------------------------------------------ ТОЧКИ И E

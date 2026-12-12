@@ -354,6 +354,8 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 	st["rx"] = int(st["rx"]) + 1
 	var flags: int = int(d["flags"])
 	p.net_touch = (flags & NetCodec.IF_TOUCH) != 0
+	# В гостях (BIT_INSIDE, #949): владелец на карте домика или каюты — на улице его нет.
+	p.net_inside = (int(d["keys"]) & (1 << NetCodec.BIT_INSIDE)) != 0 and indoor_spot(d["pos"])
 	# Граница хотбара — как у владельца (шесть ячеек или десять), а не как у хоста: по ней
 	# выбирается ячейка, перекладывается стопка и собирается мешок при гибели. Стопки не
 	# двигаем: ячейки 7–10 у владельца с шестью — обычный рюкзак.
@@ -380,7 +382,9 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 		# котолёта. Сверка «не в стене» там не к месту: котолёт, севший у лагеря или у холма,
 		# не давал клиенту дойти до красной кнопки — хост возвращал его к дверце.
 		var in_cabin: bool = Game.voyage != null and (Game.voyage.aboard as Dictionary).has(sender)
-		if position_ok(p.global_position, pos, dt, riding or in_cabin):
+		# То же в домике Мурграда: дом у холма или с соседом вплотную — клетки мира под его
+		# картой твёрдые, и хост возвращал героя к двери.
+		if position_ok(p.global_position, pos, dt, riding or in_cabin or p.net_inside):
 			p.global_position = pos
 			p.vel = d["vel"]
 			p.facing = -1 if (flags & NetCodec.IF_FACING_LEFT) != 0 else 1
@@ -407,6 +411,18 @@ static func position_ok(from: Vector2, to: Vector2, dt: float, riding: bool = fa
 	if riding:
 		return true
 	return not World.rect_solid_hero(Rect2(to - Player.SIZE * 0.5, Player.SIZE))   # горки — по поверхности
+
+
+## Может ли точка лежать на карте домика или каюты котолёта: у двери, не дальше размаха
+## карты (HouseInterior.may_cover). Слову клиента «я в гостях» хост верит только там: иначе
+## правленый клиент ходил бы без урона и сквозь стены где угодно.
+static func indoor_spot(p: Vector2) -> bool:
+	if World.house_around(p) != null:
+		return true
+	var v = Game.voyage
+	if v != null and v.rocket != null and is_instance_valid(v.rocket):
+		return HouseInterior.may_cover((v.rocket as Rocket).door_pos(), p)
+	return false
 
 
 ## Счётчики нажатий E/Q/V/G: каждое новое нажатие — хотя бы один кадр «нажата» у
@@ -551,7 +567,7 @@ func _client_tick() -> void:
 		if own.inv.hotbar_size <= Inventory.HOTBAR_MIN:
 			flags |= NetCodec.IF_HOTBAR6
 		Net.send(NetCodec.Msg.INPUT, NetCodec.encode_input({"seq": _seq,
-			"keys": NetCodec.keys_mask(keys, s["buttons"], UI.blocking()), "mouse": s["mouse"],
+			"keys": NetCodec.keys_mask(keys, s["buttons"], UI.blocking(), own.house != null), "mouse": s["mouse"],
 			"slot": own.inv.selected, "presses": _presses, "pos": own.global_position,
 			"vel": own.vel, "flags": flags}))
 		_seq = (_seq + 1) & 0xFFFF
