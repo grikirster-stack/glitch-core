@@ -4937,6 +4937,8 @@ func _dismantle(m: MachineBase) -> void:
 	var had_lens: bool = m is Pharos and bool(m.get("lens"))
 	# Выросшая копилка возвращается вместе с копилками, что в неё вложили.
 	var count: int = (m as FishPail).level if m is FishPail else 1
+	if m is FishPail:
+		(m as FishPail).loot(self)   # ничья копилка (хозяин не вернулся в срок): рыбки — тому, кто снял
 	var item: int = m.dismantle()
 	if item == IDs.I.NONE:
 		return
@@ -5948,7 +5950,10 @@ func _refuse_foreign_chest(c: Chest) -> void:
 		return
 	var owner: int = int(c.owner_uid)
 	var uid: int = int(net_uid) if get("net_uid") != null else 0
-	if owner >= 0 and owner != uid:
+	if NetLapse.locked(c, self):
+		# Хозяина нет в мире выделенного сервера: сундук открывается, но взять из него нельзя.
+		_notify(NetLapse.locked_text(owner), Color(1.0, 0.75, 0.55), IDs.I.CHEST)
+	elif owner >= 0 and owner != uid:
 		_notify("Чужой сундук. Метку базы ставит только хозяин.", Color(1.0, 0.55, 0.4))
 
 

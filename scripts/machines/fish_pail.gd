@@ -532,6 +532,14 @@ func pickup_denied_for(hero) -> String:
 	return ""
 
 
+## Ничью копилку снимает герой hero (хост): рыбки из неё — ему. Так забирают копилку ушедшего
+## хозяина, когда его хозяйство стало общим (NetLapse); у своей рыбки идут хозяину (_on_destroyed).
+func loot(hero) -> void:
+	if owner_uid < 0 and fish > 0 and Net.is_authority():
+		Game.give_fish(hero, fish)
+		fish = 0
+
+
 func _on_destroyed() -> void:
 	# Рыбки — хозяину в кошелёк (он в игре: чужую копилку не снять).
 	if fish > 0 and Net.is_authority():

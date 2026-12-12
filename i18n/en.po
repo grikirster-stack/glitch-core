@@ -1398,6 +1398,10 @@ msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Fish in the fish banks: was %d, now %d."
 
 #: scripts/net/net_away.gd
+msgid "Герой и рюкзак — на месте. Построишь новое — оно снова будет твоим."
+msgstr "Your hero and backpack are safe. Build something new and it will be yours again."
+
+#: scripts/net/net_away.gd
 msgid "Заходили: %s."
 msgstr "Visited: %s."
 
@@ -1410,12 +1414,49 @@ msgid "И ещё зовут: %d — колокольчик покажет, кт�
 msgstr "Also calling: %d — the bell shows who and where."
 
 #: scripts/net/net_away.gd
+msgid "Котики-работники тебя ждут: поставь рабочее место — придут. Их: %d."
+msgstr "Your worker cats are waiting: place a workplace and they will come. Cats waiting: %d."
+
+#: scripts/net/net_away.gd
+#: scripts/ui/pause_menu.gd
+msgid "С возвращением!"
+msgstr "Welcome back!"
+
+#: scripts/net/net_away.gd
 msgid "С возвращением! Тебя не было %s."
 msgstr "Welcome back! You were away for %s."
+
+#: scripts/net/net_away.gd
+msgid "Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики."
+msgstr "You were away for more than %d days, so your farm became shared: other cats may have taken it apart."
 
 #: scripts/net/net_coop.gd
 msgid "Все котики выбились из сил."
 msgstr "All the kitties are worn out."
+
+#: scripts/net/net_lapse.gd
+msgid ": забрать его нельзя."
+msgstr ": you can't take it away."
+
+#: scripts/net/net_lapse.gd
+msgid ": положить можно, взять — нет."
+msgstr ": you can put things in, but not take them out."
+
+#: scripts/net/net_lapse.gd
+msgid "Давно оставленное хозяйство стало общим: его можно разобрать и построить своё."
+msgstr "A long-abandoned farm became shared: you can take it apart and build your own."
+
+#: scripts/net/net_lapse.gd
+msgid "Хозяина этого сундука сейчас нет в мире"
+msgstr "The owner of this chest is not in the world right now"
+
+#: scripts/net/net_lapse.gd
+msgid "Хозяйство котика %s стало общим: его можно разобрать и построить своё."
+msgstr "%s's farm became shared: you can take it apart and build your own."
+
+#: scripts/net/net_lapse.gd
+msgid "Это сундук котика %s, а его сейчас нет в мире"
+msgstr "This chest belongs to %s, who is not in the world right now"
 
 #: scripts/net/net_players.gd
 msgid "Связь с хостом прерывается…"
@@ -2652,10 +2693,6 @@ msgid "С ВОЗВРАЩЕНИЕМ!"
 msgstr "WELCOME BACK!"
 
 #: scripts/ui/pause_menu.gd
-msgid "С возвращением!"
-msgstr "Welcome back!"
-
-#: scripts/ui/pause_menu.gd
 msgid "СОХРАНИТЬ КАК"
 msgstr "SAVE AS"
 
@@ -2702,6 +2739,14 @@ msgstr "lobby"
 #: scripts/ui/server_browser.gd
 msgid "смена %d"
 msgstr "day %d"
+
+#: scripts/world/chronicle.gd
+msgid "Давно оставленное хозяйство стало общим — построек: %d"
+msgstr "A long-abandoned farm became shared — buildings: %d"
+
+#: scripts/world/chronicle.gd
+msgid "Хозяйство котика %s стало общим — построек: %d"
+msgstr "%s's farm became shared — buildings: %d"
 
 #: scripts/world/farm_board.gd
 msgid " — берёт из сундука"

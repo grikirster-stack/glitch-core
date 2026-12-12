@@ -173,6 +173,24 @@ class AskTests(unittest.TestCase):
         fixed = keeper_head.build_messages(ask_of(error="висит в воздухе блоков: 3"), [])[1]["content"]
         self.assertIn("Прошлый рисунок не подошёл: висит в воздухе блоков: 3", fixed)
 
+    def test_free_farms_reach_the_model_without_names(self):
+        """Ничьи фермы (хозяин не приходил дольше срока): что и где — в запросе; не больше FREE_MAX."""
+        plain = keeper_head.build_messages(ask_of(), [])[1]["content"]
+        self.assertNotIn("ничьё хозяйство", plain)
+        raw = raw_ask()
+        raw["world"]["free"] = [
+            {"what": "сундук ×3, копилка", "where": "40 кл. вправо, 6 кл. вверх от поста", "n": 4},
+            {"what": "нора червя", "where": "", "n": 1},
+            {"what": "", "where": "нигде"}, "мусор", {"what": 7},
+        ] + [{"what": f"сундук {number}", "where": "далеко"} for number in range(8)]
+        ask = keeper_head.normalise_ask(raw)
+        self.assertEqual(len(ask["world"]["free"]), keeper_head.FREE_MAX)
+        self.assertEqual(ask["world"]["free"][0], {"what": "сундук ×3, копилка", "where": "40 кл. вправо, 6 кл. вверх от поста"})
+        user = keeper_head.build_messages(ask, [])[1]["content"]
+        for part in ("ничьё хозяйство", "сундук ×3, копилка (40 кл. вправо, 6 кл. вверх от поста)", "нора червя;",
+                     "новую жизнь"):
+            self.assertIn(part, user)
+
     def test_prompt_without_examples_uses_blocks_of_this_world(self):
         raw = raw_ask(keys=("ICE",))
         raw["examples"] = []

@@ -1,0 +1,394 @@
+class_name NetLapse
+extends RefCounted
+## Заброшенная ферма (docs/adr/0018-farmilka-calls.md, § 3.3 и § 3.5, этап С2; docs/come-back.md,
+## «Заброшенная ферма»).
+##
+## Мир на выделенном сервере помнит, когда каждого хозяина видели в нём последний раз (seen —
+## в сохранении мира, рядом с героями). На этом стоят два правила:
+##
+##   * Пока хозяина нет в мире, его сундуки и ящики заперты для чужих (locked): положить в них
+##     можно, взять и забрать сам сундук — нет. Отсутствие ничего не стоит (этап С1) — и от
+##     других игроков тоже. Хозяин в мире — как раньше: сундук открыт всем, договариваются в чате.
+##   * Хозяина не было дольше Balance.FARM_LAPSE_DAYS дней — его хозяйство становится общим
+##     (sweep): сундуки, ящики, копилки, рабочие места, норы, прилавок, площадка почты, прокат и
+##     цветы света — ничьи. Работники уходят, червь возвращается к диким. Забрать, разобрать и
+##     построить на этом месте своё может любой; об этом пишет хроника мира, а сосед мира
+##     получает ничью ферму в своей просьбе к голове (spots, KeeperHead.ask).
+##
+## Герой и рюкзак ушедшего остаются: вернётся — прочтёт в карточке «С возвращением!», что
+## хозяйство стало общим (take_note, NetAway.rows).
+##
+## Срок — настоящие дни, и идёт он, только пока в мир можно войти: спящий на паузе мир включён,
+## а время, пока сервер был выключен, не считается (beat, skip_downtime).
+##
+## Одиночной игры и своей игры по сети это не касается: там хозяева — друзья за одним столом,
+## и мир без хоста не идёт. Считает только выделенный сервер (active).
+
+## Секунд в настоящих сутках.
+const DAY_SEC: int = 86400
+## Хозяев в реестре, не больше: запись мира не должна расти без конца (старые уходят первыми —
+## только те, у кого в мире ничего не осталось).
+const SEEN_MAX: int = 512
+## Клеток ничьих построек в памяти мира (для соседа), не больше.
+const CELLS_MAX: int = 512
+## Ничьи постройки ближе этого друг к другу, клеток, — одна ферма в списке соседа.
+const SPOT_GAP: int = 24
+## Ферм в списке соседа и видов построек в строке об одной ферме.
+const SPOTS_MAX: int = 4
+const SPOT_KINDS: int = 4
+## Раз в столько секунд сервер отмечает на диске, что он жив (beat). После перезапуска мир
+## знает, сколько сервер стоял, и это время хозяевам в срок не идёт (skip_downtime):
+## выключенный на лето сервер никого не выселяет.
+const ALIVE_EVERY: int = 300
+## Простой короче этого — не простой: перезапуск при обновлении, промежуток между отметками.
+const DOWN_MIN: int = 3600
+## Цвет строки в ленте о хозяйстве, которое стало общим.
+const NOTE_COLOR: Color = Color(0.8, 0.92, 1.0)
+
+## uid хозяина → когда его видели в мире последний раз (секунды Unix).
+static var seen: Dictionary = {}
+## Чьё хозяйство стало общим, пока его не было: uid → {"at": когда стало, "seen": когда его
+## видели, "n": сколько построек}. Хозяин вернулся и прочёл — запись стирается.
+static var freed: Dictionary = {}
+## Клетки построек, ставших ничьими: клетка → true. По ним сосед узнаёт, где ничья ферма.
+## Постройку забрали или поставили свою — клетка из памяти уходит (spots).
+static var cells: Dictionary = {}
+## Сценарии: считать и без выделенного сервера.
+static var forced: bool = false
+## Файл отметки «сервер жив» ("" — отметку не ведём). Ставит main.gd выделенному серверу.
+static var alive_file: String = ""
+static var _alive_at: int = 0
+
+
+## Новый мир: память пуста.
+static func reset() -> void:
+	seen = {}
+	freed = {}
+	cells = {}
+
+
+## Считает ли этот процесс сроки хозяев: выделенный сервер (сценарий — forced).
+static func active() -> bool:
+	return forced or (Net.is_host() and Net.dedicated)
+
+
+## Срок, секунд: дольше хозяина нет — хозяйство общее.
+static func term() -> int:
+	return Balance.FARM_LAPSE_DAYS * DAY_SEC
+
+
+## Хозяина uid видели в мире сейчас: вошёл, вышел или мир записали при нём.
+static func touch(uid: int) -> void:
+	if uid > 0:
+		seen[uid] = Away.now()
+
+
+## В мире ли сейчас хозяин uid.
+static func online(uid: int) -> bool:
+	for h in Game.players:
+		if h != null and is_instance_valid(h) and not bool(h.get("server_ghost")) and WormPets.uid_of(h) == uid:
+			return true
+	return false
+
+
+## Сколько полных дней хозяина uid нет в мире (0 — он тут или о нём ничего не известно).
+static func days_away(uid: int) -> int:
+	if uid <= 0 or not seen.has(uid) or online(uid):
+		return 0
+	return maxi(0, int((Away.now() - int(seen[uid])) / DAY_SEC))
+
+
+## Хозяин постройки m (0 — её ставил не игрок сети, −1 — ничья или хозяина у таких нет).
+static func owner_of(m) -> int:
+	if m == null or not is_instance_valid(m):
+		return -1
+	var owner = m.get("owner_uid")
+	return int(owner) if owner != null else -1
+
+
+## Заперт ли сундук m для героя hero: хозяин — другой игрок, и его сейчас нет в мире. Положить в
+## такой сундук можно, взять из него и забрать его самого — нет.
+static func locked(m, hero) -> bool:
+	if not active() or not (m is Chest) or hero == null or not is_instance_valid(hero):
+		return false
+	var owner: int = owner_of(m)
+	return owner > 0 and owner != WormPets.uid_of(hero) and not online(owner)
+
+
+## Ник хозяина uid: из записи его героя ("" — записи нет).
+static func nick_of(uid: int) -> String:
+	var e = Net.parked.get(uid)
+	return Chronicle.clean_text(String((e as Dictionary).get("nick", "")), Chronicle.NICK_MAX) if e is Dictionary else ""
+
+
+## Что сказать герою о запертом сундуке хозяина uid: pickup — он хотел забрать сам сундук,
+## иначе — взять из него.
+static func locked_text(uid: int, pickup: bool = false) -> String:
+	var who: String = nick_of(uid)
+	var whose: String = Tr.s("Это сундук котика %s, а его сейчас нет в мире") % who if who != "" \
+			else Tr.s("Хозяина этого сундука сейчас нет в мире")
+	return whose + (Tr.s(": забрать его нельзя.") if pickup else Tr.s(": положить можно, взять — нет."))
+
+
+# ------------------------------------------------------------------ СЕРВЕР СТОЯЛ
+
+## Где лежит отметка «сервер жив» мира со слотом slot: рядом с его сохранением.
+static func alive_path(slot: String) -> String:
+	return "user://alive_%s%s.txt" % [slot, TestEnv.suffix()]
+
+
+## Когда сервер был жив в последний раз по отметке path (секунды Unix; 0 — отметки нет).
+static func alive_stamp(path: String) -> int:
+	if path == "" or not FileAccess.file_exists(path):
+		return 0
+	return maxi(0, FileAccess.get_file_as_string(path).strip_edges().to_int())
+
+
+## Отметить на диске «сервер жив» — не чаще раза в ALIVE_EVERY секунд (force — сейчас: сервер
+## останавливают). Зовёт ServerKeeper каждый кадр, и на паузе пустого мира тоже.
+static func beat(force: bool = false) -> void:
+	if alive_file == "" or not active():
+		return
+	var now: int = Away.now()
+	if not force and absi(now - _alive_at) < ALIVE_EVERY:
+		return
+	_alive_at = now
+	var f: FileAccess = FileAccess.open(alive_file, FileAccess.WRITE)
+	if f != null:
+		f.store_string(str(now))
+		f.close()
+
+
+## Мир загружен, а сервер стоял с alive_at: войти в мир было нельзя, и это время хозяевам в
+## срок не идёт — их «видели» на столько же позже. Сколько секунд простоя зачтено (0 —
+## простоя не было или он короче DOWN_MIN).
+static func skip_downtime(alive_at: int) -> int:
+	if not active() or alive_at <= 0:
+		return 0
+	var now: int = Away.now()
+	var down: int = now - alive_at
+	if down < DOWN_MIN:
+		return 0
+	for uid in seen:
+		seen[uid] = mini(now, int(seen[uid]) + down)
+	return down
+
+
+# ------------------------------------------------------------------ СРОК ВЫШЕЛ
+
+## Проверить сроки (рассвет, вход игрока, загрузка мира): хозяйства тех, кого нет дольше срока,
+## становятся общими. Сколько хозяйств освободилось.
+static func sweep() -> int:
+	if not active() or Game.in_mission():
+		return 0
+	var owners: Dictionary = _owners()
+	var now: int = Away.now()
+	var n: int = 0
+	for uid in owners:
+		if online(int(uid)):
+			touch(int(uid))
+			continue
+		if not seen.has(uid):
+			# Хозяин, о котором мир ничего не знает (постройки старше реестра): срок — с этой минуты.
+			seen[uid] = now
+			continue
+		if now - int(seen[uid]) > term() and release(int(uid), owners[uid]) > 0:
+			n += 1
+	_trim(owners)
+	return n
+
+
+## Хозяин uid входит в мир (хост, до отметки «его видели»): опоздал — его хозяйство уже общее.
+## Срок идёт и пока пустой мир спит, а проверить его там некому: проверяем у двери. Заодно —
+## сроки остальных.
+static func sweep_before(uid: int) -> void:
+	if not active() or uid <= 0 or Game.in_mission():
+		return
+	if seen.has(uid) and Away.now() - int(seen[uid]) > term():
+		release(uid)
+	touch(uid)
+	sweep()
+
+
+## Хозяева построек мира: uid → [постройки].
+static func _owners() -> Dictionary:
+	var out: Dictionary = {}
+	var met: Dictionary = {}
+	for m in World.machines.values():
+		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or met.has(m.get_instance_id()):
+			continue
+		met[m.get_instance_id()] = true
+		var owner: int = owner_of(m)
+		if owner <= 0:
+			continue
+		if not out.has(owner):
+			out[owner] = []
+		(out[owner] as Array).append(m)
+	return out
+
+
+## Хозяйство хозяина uid становится общим (хост). own — его постройки, если уже собраны.
+## Сколько построек освободилось.
+static func release(uid: int, own: Array = []) -> int:
+	if uid <= 0:
+		return 0
+	if own.is_empty():
+		own = _owners().get(uid, [])
+	var who: String = nick_of(uid)
+	var n: int = 0
+	for m in own:
+		if m == null or not is_instance_valid(m) or owner_of(m) != uid:
+			continue
+		if who == "" and m.get("owner_nick") != null:
+			who = Chronicle.clean_text(String(m.get("owner_nick")), Chronicle.NICK_MAX)
+		_free(m)
+		n += 1
+	if n == 0:
+		return 0
+	freed[uid] = {"at": Away.now(), "seen": int(seen.get(uid, 0)), "n": n}
+	Chronicle.note("free", who, "", n)
+	# Тем, кто сейчас в мире, — строка в ленту: ферму можно разобрать. Остальные прочтут в хронике.
+	NetCoop.team_notify((Tr.s("Хозяйство котика %s стало общим: его можно разобрать и построить своё.") % who) if who != ""
+			else Tr.s("Давно оставленное хозяйство стало общим: его можно разобрать и построить своё."), NOTE_COLOR)
+	print("СЕРВЕР: хозяина %s нет больше %d дней — его хозяйство стало общим: построек %d" % [
+			"«%s»" % who if who != "" else "без имени", Balance.FARM_LAPSE_DAYS, n])
+	return n
+
+
+## Постройка m — ничья. У кого есть свои дела на этот случай (работник, червь), делает их сама.
+static func _free(m) -> void:
+	if m.has_method("lapse"):
+		m.lapse()
+	m.set("owner_uid", -1)
+	if m.get("owner_nick") != null:
+		m.set("owner_nick", "")
+	if cells.size() < CELLS_MAX:
+		cells[m.cell] = true
+	m.queue_redraw()
+
+
+## Реестр не растёт без конца: сверх SEEN_MAX уходят самые давние из тех, у кого в мире ничего нет.
+static func _trim(owners: Dictionary) -> void:
+	if seen.size() <= SEEN_MAX:
+		return
+	var idle: Array = []
+	for uid in seen:
+		if not owners.has(uid) and not online(int(uid)):
+			idle.append([int(seen[uid]), int(uid)])
+	idle.sort()
+	for pair in idle:
+		if seen.size() <= SEEN_MAX:
+			break
+		seen.erase(int(pair[1]))
+
+
+## Хозяин uid вернулся: что стало с его хозяйством, пока его не было ({} — ничего). Читается
+## один раз: запись стирается.
+static func take_note(uid: int) -> Dictionary:
+	var note = freed.get(uid, {})
+	freed.erase(uid)
+	return (note as Dictionary).duplicate() if note is Dictionary else {}
+
+
+# ------------------------------------------------------------------ НИЧЬЯ ФЕРМА ДЛЯ СОСЕДА
+
+## Ничья ли это постройка из тех, что остались от ушедшего хозяина.
+static func is_free(m) -> bool:
+	return m != null and is_instance_valid(m) and not m.is_queued_for_deletion() and cells.has(m.cell) \
+			and m.get("owner_uid") != null and int(m.get("owner_uid")) < 0
+
+
+## Ничьи фермы мира — для соседа (KeeperHead.ask): [{"dx", "dy" — где от клетки from, "n" —
+## построек, "what" — «сундук ×3, копилка»}], ближние первыми, не больше SPOTS_MAX. Клетки, где
+## постройку забрали или поставили свою, из памяти уходят.
+static func spots(from: Vector2i) -> Array:
+	var alive: Array = []
+	for c in cells.keys():
+		if is_free(World.machines.get(c)):
+			alive.append(c)
+		else:
+			cells.erase(c)
+	alive.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x if a.x != b.x else a.y < b.y)
+	var groups: Array = []
+	for c in alive:
+		var put: bool = false
+		for g in groups:
+			var box: Rect2i = g["box"]
+			if box.grow(SPOT_GAP).has_point(c):
+				g["box"] = box.expand(c)
+				(g["cells"] as Array).append(c)
+				put = true
+				break
+		if not put:
+			groups.append({"box": Rect2i(c, Vector2i.ONE), "cells": [c]})
+	var out: Array = []
+	for g in groups:
+		var box: Rect2i = g["box"]
+		var mid: Vector2i = box.position + box.size / 2
+		out.append({"dx": mid.x - from.x, "dy": mid.y - from.y, "n": (g["cells"] as Array).size(), "what": _what(g["cells"])})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return absi(int(a["dx"])) + absi(int(a["dy"])) < absi(int(b["dx"])) + absi(int(b["dy"])))
+	return out.slice(0, SPOTS_MAX)
+
+
+## «сундук ×3, копилка» — что стоит на ферме, самое частое первым.
+static func _what(at: Array) -> String:
+	var count: Dictionary = {}
+	for c in at:
+		var m = World.machines.get(c)
+		var item: int = MachineBase.machine_item_id(String(m.kind))
+		var name: String = DB.item_name(item).to_lower() if item != IDs.I.NONE else String(m.kind)
+		count[name] = int(count.get(name, 0)) + 1
+	var names: Array = count.keys()
+	names.sort_custom(func(a: String, b: String) -> bool:
+		return int(count[a]) > int(count[b]) if int(count[a]) != int(count[b]) else a < b)
+	var parts: PackedStringArray = PackedStringArray()
+	for name in names.slice(0, SPOT_KINDS):
+		parts.append("%s ×%d" % [name, int(count[name])] if int(count[name]) > 1 else String(name))
+	return ", ".join(parts) + (" и другое" if names.size() > SPOT_KINDS else "")   # i18n: нет — строка голове соседа
+
+
+# ------------------------------------------------------------------ СОХРАНЕНИЕ
+
+## В запись мира (Save._net_gather): только выделенный сервер; пусто — писать нечего.
+static func to_save() -> Dictionary:
+	if seen.is_empty() and freed.is_empty() and cells.is_empty():
+		return {}
+	var at: PackedInt32Array = PackedInt32Array()
+	for c in cells:
+		at.append(int(c.y) * World.W + int(c.x))
+	return {"v": 1, "seen": seen.duplicate(), "freed": freed.duplicate(true), "cells": at}
+
+
+## Из записи мира (Save._net_apply), когда постройки уже стоят. players — герои из файла: у
+## хозяина без строки в реестре срок идёт от отметки его ухода (этап С1), а нет и её — с этой
+## минуты: мир, записанный до реестра, никого не выселяет задним числом.
+static func from_save(v, players: Dictionary = {}) -> void:
+	reset()
+	if v is Dictionary:
+		var was = v.get("seen", {})
+		if was is Dictionary:
+			for uid in was:
+				if int(uid) > 0 and int(was[uid]) > 0 and seen.size() < SEEN_MAX * 2:
+					seen[int(uid)] = int(was[uid])
+		var gone = v.get("freed", {})
+		if gone is Dictionary:
+			for uid in gone:
+				var note = gone[uid]
+				if int(uid) > 0 and note is Dictionary:
+					freed[int(uid)] = {"at": int(note.get("at", 0)), "seen": int(note.get("seen", 0)),
+							"n": clampi(int(note.get("n", 0)), 0, 9999)}
+		var at = v.get("cells", PackedInt32Array())
+		if at is PackedInt32Array:
+			for idx in at:
+				if int(idx) >= 0 and int(idx) < World.W * World.H and cells.size() < CELLS_MAX:
+					cells[Vector2i(int(idx) % World.W, int(idx) / World.W)] = true
+	if not active():
+		return
+	var now: int = Away.now()
+	for uid in _owners():
+		if seen.has(uid):
+			continue
+		var e = players.get(uid)
+		var left: int = int(NetAway.clean((e as Dictionary).get("away")).get("at", 0)) if e is Dictionary else 0
+		seen[uid] = left if left > 0 and left <= now else now

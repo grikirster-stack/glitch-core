@@ -494,6 +494,8 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 				res["text"] = "Сундук далеко."
 				res["chest"] = _chest_at(int(a["cell"]))
 				return res
+			if op == Op.TAKE_ALL and NetLapse.locked(ch, p):
+				return {"ok": false, "text": NetLapse.locked_text(ch.owner_uid), "chest": ch}
 			var r: Dictionary = take_all(p.inv, ch) if op == Op.TAKE_ALL else put_all(p.inv, ch)
 			return {"ok": int(r["n"]) > 0, "text": String(r["text"]), "chest": ch}
 		Op.MARK:
@@ -521,6 +523,8 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 				if chd == null:
 					res["text"] = "Сундук далеко."
 					return res
+				if NetLapse.locked(chd, p):
+					return {"ok": false, "text": NetLapse.locked_text(chd.owner_uid), "chest": chd}
 			var arr = _arr(p, chd, int(a["from"]))
 			if arr == null or not _expect(arr, int(a["fslot"]), int(a["id"]), int(a["n"])):
 				res["text"] = "Опоздали: в ячейке уже другое."
@@ -616,6 +620,9 @@ func _exec_move(p: Player, op: int, a: Dictionary) -> Dictionary:
 			res["chest"] = _chest_at(int(a["cell"]))
 			return res
 	res["chest"] = ch
+	if ch != null and _takes_from_locked(p, ch, from, to, tslot, a):
+		res["text"] = NetLapse.locked_text(ch.owner_uid)
+		return res
 	var src = _arr(p, ch, from)
 	if src == null:
 		res["text"] = "Нет такой ячейки."
@@ -661,6 +668,20 @@ func _exec_move(p: Player, op: int, a: Dictionary) -> Dictionary:
 		res["text"] = "Не переложить: ячейка занята."
 		return res
 	return {"ok": true, "text": "", "chest": ch}
+
+
+## Берёт ли команда MOVE или SPLIT вещи из сундука, запертого для героя p (NetLapse: хозяина
+## нет в мире выделенного сервера). Положить в такой сундук можно; взять, переложить внутри
+## и обменять стопку на лежащую в нём — нет.
+static func _takes_from_locked(p: Player, ch: Chest, from: int, to: int, tslot: int, a: Dictionary) -> bool:
+	if not NetLapse.locked(ch, p):
+		return false
+	if from == Box.CHEST:
+		return true
+	if to != Box.CHEST or (int(a["flags"]) & NetCodec.MOVE_SWAP) == 0 or tslot < 0 or tslot >= ch.slots.size():
+		return false
+	var there: ItemStack = ch.slots[tslot]
+	return not there.is_empty() and there.id != int(a["id"])
 
 
 ## Ячейка arr[i] держит предмет id не меньше n штук.

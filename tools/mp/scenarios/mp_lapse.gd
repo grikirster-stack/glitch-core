@@ -1,0 +1,323 @@
+extends "res://tools/mp/scenarios/mp_coop_base.gd"
+## mp_lapse (docs/adr/0018-farmilka-calls.md, § 3.3 и § 3.5, этап С2): заброшенная ферма в
+## сетевом мире — выделенный сервер и два игрока, часы сервера подменены.
+##
+##  * у Ани в мире сундук с углём, пустой сундук и копилка; пока она в мире, Борис берёт из её
+##    сундука, как раньше;
+##  * Аня вышла: сервер запомнил час. На пятидесятый день она заходит и выходит — срок идёт
+##    заново;
+##  * сто первый день от первого ухода (пятьдесят первый от второго): сундук Ани заперт для
+##    Бориса — взять, забрать всё и унести пустой сундук нельзя, положить можно; у открытого
+##    сундука и у отказа — слова хозяина игры;
+##  * сто пятьдесят первый день: срок вышел — сундуки и копилка ничьи. В файле мира — когда кого
+##    видели и чьё хозяйство стало общим; в снимке входа этого нет. Борис берёт уголь, уносит
+##    сундук и копилку; у него на экране постройки ничьи, в хронике мира — запись;
+##  * Аня возвращается: герой и рюкзак на месте, карточка говорит, что хозяйство стало общим.
+## Счёт сроков, остальные постройки и сосед мира — в одиночном сценарии farm_lapse.
+
+const WAIT: float = 12.0
+## Вход клиента: процесс игры на занятой машине поднимается до сорока секунд, а сценарий стоит
+## на том, что хозяйка вошла и вышла вовремя, — ждём с запасом.
+const JOIN_WAIT: float = 100.0
+const T0: int = 1900000000
+const DAY: int = NetLapse.DAY_SEC
+const SLOT: String = "mp_test_lapse"
+const VISIT_FLAG: String = "--lapse-visit="
+## Ячейки рюкзака Бориса под уголь из сундука (стартовый набор их не занимает).
+const S1: int = 20
+const S2: int = 21
+
+
+func client_args(i: int) -> PackedStringArray:
+	var a: PackedStringArray = super(i)
+	a.append("%s%d" % [VISIT_FLAG, int(_launches.get(i, 1)) - 1])
+	return a
+
+
+## Клиент: который это его вход (0 — первый).
+static func visit() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(VISIT_FLAG):
+			return int(a.substr(VISIT_FLAG.length()))
+	return 0
+
+
+func _has(rows: Array, part: String) -> bool:
+	for row in rows:
+		if String(row[0]).contains(part):
+			return true
+	return false
+
+
+## Хозяева построек в клетках at, как их видит этот процесс (клетка пуста — её в списке нет).
+static func _owners_at(at: Array) -> Array:
+	var out: Array = []
+	for c in at:
+		var m = World.machines.get(c)
+		if m != null and is_instance_valid(m):
+			out.append(int(m.get("owner_uid")))
+	return out
+
+
+static func _chronicle_has(part: String) -> bool:
+	for rec in Chronicle.list:
+		if Chronicle.body(rec).contains(part):
+			return true
+	return false
+
+
+static func _coal(ch: Chest) -> int:
+	var n: int = 0
+	for s in ch.slots:
+		if s.id == IDs.I.COAL:
+			n += s.count
+	return n
+
+
+# ------------------------------------------------------------------ ХОСТ
+
+func run_host() -> void:
+	ok("хост + %d клиента вошли" % clients, await wait_players(1 + clients, JOIN_WAIT))
+	ok("прокси клиентов с вводом", await wait_proxies(clients, 20.0))
+	await barrier("in")
+	var p0: Player = hero_of(0)
+	var p1: Player = hero_of(1)
+	var at: Vector2i = flat_cell()
+	if p0 == null or p1 == null or at.x < 0:
+		ok("прокси Ани и Бориса, ровная площадка", false)
+		finish()
+		return
+	NetLapse.reset()
+	Away.now_override = T0
+	Chronicle.list = []
+	Game.time_of_day = 0.3
+	var uid: int = client_uid(0)
+	var full_c: Vector2i = at + Vector2i(2, 0)
+	var empty_c: Vector2i = at + Vector2i(4, 0)
+	var pail_c: Vector2i = at + Vector2i(6, 0)
+	MachineBase.place_machine("Chest", full_c)
+	MachineBase.place_machine("Chest", empty_c)
+	MachineBase.place_machine("Pail", pail_c)
+	var full: Chest = World.machines.get(full_c) as Chest
+	var empty: Chest = World.machines.get(empty_c) as Chest
+	var pail: FishPail = World.machines.get(pail_c) as FishPail
+	if full == null or empty == null or pail == null:
+		ok("сундуки и копилка Ани поставлены", false)
+		finish()
+		return
+	full.owner_uid = uid
+	full.receive_item(IDs.I.COAL, 5)
+	empty.owner_uid = uid
+	pail.stamp(p0)
+	pail.put(6)
+	p0.inv.add(IDs.I.GLASS, 3)
+	ok("Аня у своего хозяйства, Борис — между её сундуками", await teleport_proxy(p0, World.cell_to_world(at))
+			and await teleport_proxy(p1, World.cell_to_world(at + Vector2i(3, 0))))
+	share_put("plan", {"full": full_c, "empty": empty_c, "pail": pail_c})
+	await barrier("built")
+
+	# --- Хозяйка в мире: её сундук открыт, как раньше.
+	await barrier("open_take")
+	ok("хост: Аня в мире — Борис взял уголь из её сундука", _coal(full) == 4 and p1.inv.count_of(IDs.I.COAL) >= 1,
+			"в сундуке %d" % _coal(full))
+
+	# --- Аня вышла: сервер запомнил час.
+	ok("Аня вышла, Борис в мире", await wait_until(func() -> bool: return Net.peers.size() == clients, 20.0),
+			"пиров %d" % Net.peers.size())
+	ok("хост: выделенный сервер считает сроки сам; час ухода Ани записан, её сундук заперт для Бориса", NetLapse.active()
+			and not NetLapse.forced and int(NetLapse.seen.get(uid, 0)) == T0 and NetLapse.locked(full, p1))
+
+	# --- Пятидесятый день: она заходит и выходит — срок идёт заново.
+	Away.now_override = T0 + 50 * DAY
+	relaunch(0)
+	ok("Аня зашла на пятидесятый день", await wait_players(1 + clients, JOIN_WAIT))
+	await barrier("v1", -1, JOIN_WAIT)
+	ok("Аня снова вышла", await wait_until(func() -> bool: return Net.peers.size() == clients, 20.0))
+	ok("хост: срок Ани идёт от последнего входа", int(NetLapse.seen.get(uid, 0)) == T0 + 50 * DAY and full.owner_uid == uid)
+
+	# --- Сто первый день от первого ухода: срок не вышел, сундук заперт.
+	Away.now_override = T0 + 101 * DAY
+	ok("хост: 101-й день (51-й от её последнего входа) — срок не вышел", NetLapse.sweep() == 0 and full.owner_uid == uid
+			and empty.owner_uid == uid and pail.owner_uid == uid)
+	await barrier("d101", 1)
+	await barrier("d101_done", 1, 60.0)
+	ok("хост: из запертого сундука ничего не ушло, а положенное Борисом легло", _coal(full) == 5 and World.machines.get(empty_c) == empty
+			and World.machines.get(pail_c) == pail, "угля в сундуке %d" % _coal(full))
+	Away.now_override = T0 + 149 * DAY
+	ok("хост: 149-й день — у Ани прошло 99, всё её", NetLapse.sweep() == 0 and full.owner_uid == uid)
+
+	# --- Сто пятьдесят первый: срок вышел.
+	Away.now_override = T0 + 151 * DAY
+	ok("хост: 151-й день — хозяйство Ани стало общим: сундуки и копилка ничьи", NetLapse.sweep() == 1 and full.owner_uid < 0
+			and empty.owner_uid < 0 and pail.owner_uid < 0 and not NetLapse.locked(full, p1))
+	Save.remove(SLOT)
+	var saved: bool = Save.save_game(SLOT)
+	var file: Dictionary = Save.decode(FileAccess.get_file_as_bytes(Save.path_for(SLOT))) if saved else {}
+	var lapse: Dictionary = file.get("lapse", {})
+	var note: Dictionary = (lapse.get("freed", {}) as Dictionary).get(uid, {})
+	ok("хост: в файле мира — когда кого видели и чьё хозяйство стало общим", saved
+			and int((lapse.get("seen", {}) as Dictionary).get(uid, 0)) == T0 + 50 * DAY and int(note.get("n", 0)) == 3
+			and (lapse.get("cells", PackedInt32Array()) as PackedInt32Array).size() == 3, str(lapse))
+	ok("хост: в снимок входа сроки не идут — там uid игроков", not Save.gather_join().has("lapse"))
+	Save.remove(SLOT)
+	await barrier("d151", 1)
+	await barrier("d151_done", 1, 60.0)
+	ok("хост: Борис взял уголь, унёс пустой сундук и копилку", _coal(full) == 4 and World.machines.get(empty_c) == null
+			and World.machines.get(pail_c) == null and p1.inv.count_of(IDs.I.CHEST) >= 1 and p1.inv.count_of(IDs.I.FISH_PAIL) >= 1,
+			"угля %d" % _coal(full))
+
+	# --- Аня возвращается.
+	relaunch(0)
+	ok("Аня вошла снова", await wait_players(1 + clients, JOIN_WAIT))
+	await barrier("back", -1, JOIN_WAIT)
+	ok("хост: карточка Ане ушла, запись о хозяйстве прочитана", coop()._away_due.is_empty() and not NetLapse.freed.has(uid))
+	Away.now_override = -1
+	NetLapse.reset()
+	finish()
+
+
+# ------------------------------------------------------------------ КЛИЕНТЫ
+
+func run_client(i: int) -> void:
+	if i == 0:
+		await _anna()
+		return
+	await barrier("in")
+	await barrier("built")
+	await wait_until(func() -> bool: return share_get("plan") is Dictionary, WAIT)
+	var plan = share_get("plan")
+	if not (plan is Dictionary):
+		ok("c1: план от хоста", false)
+		finish()
+		return
+	var full_c: Vector2i = plan["full"]
+	var empty_c: Vector2i = plan["empty"]
+	var pail_c: Vector2i = plan["pail"]
+	ok("c1: сундуки и копилка Ани видны", await wait_until(func() -> bool:
+		return _owners_at([full_c, empty_c, pail_c]).size() == 3, WAIT))
+	var full: Chest = World.machines.get(full_c) as Chest
+	player.invuln = 1.0e9
+
+	# --- Хозяйка в мире: взять можно.
+	var coal0: int = player.inv.count_of(IDs.I.COAL)   # уголь есть и в стартовом наборе
+	var first: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S1, 1)
+	ok("c1: Аня в мире — уголь из её сундука берётся, как раньше", bool(first[0])
+			and await wait_until(func() -> bool: return player.inv.count_of(IDs.I.COAL) == coal0 + 1, WAIT), String(first[1]))
+	await barrier("open_take")
+	await barrier("v1", -1, 200.0)
+
+	# --- Сто первый день: Ани нет — её сундук заперт.
+	await barrier("d101", -1, 200.0)
+	var take: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S2, 1)
+	ok("c1: Ани нет в мире — взять из её сундука нельзя, отказ называет хозяйку", not bool(take[0])
+			and String(take[1]) == "Это сундук котика Аня, а его сейчас нет в мире: положить можно, взять — нет.", String(take[1]))
+	var all: Array = await _send(NetCodec.InvOp.TAKE_ALL, {"cell": InvOps.cell_of(full)})
+	ok("c1: «Забрать всё» — тоже отказ", not bool(all[0]) and String(all[1]).contains("взять — нет"), String(all[1]))
+	var put: Array = await _move(full, NetCodec.Box.INV, S1, NetCodec.Box.CHEST, 6, 1)
+	ok("c1: положить в её сундук можно", bool(put[0])
+			and await wait_until(func() -> bool: return player.inv.count_of(IDs.I.COAL) == coal0, WAIT), String(put[1]))
+	var chests: int = player.inv.count_of(IDs.I.CHEST)
+	await _press_x(World.cell_to_world(empty_c))
+	ok("c1: её пустой сундук не унести — отказ словами", await wait_until(func() -> bool:
+		return notes_with("нет в мире: забрать его нельзя") >= 1, WAIT) and player.inv.count_of(IDs.I.CHEST) == chests
+			and World.machines.get(empty_c) is Chest, str(notes.slice(-3)))
+	# E у запертого сундука: окно открывается, а строка говорит, что взять нельзя.
+	aim(full.global_position)
+	await wait(0.2)
+	hold(KEY_E)
+	var opened: bool = await wait_until(func() -> bool: return UI.panel.visible and UI.panel.chest != null, WAIT)
+	release(KEY_E)
+	clear_input()
+	ok("c1: сундук открывается, строка говорит: положить можно, взять — нет", opened and await wait_until(func() -> bool:
+		return notes_with("положить можно, взять — нет") >= 1, WAIT), str(notes.slice(-3)))
+	UI.panel.close()
+	await wait(0.3)
+	await barrier("d101_done")
+
+	# --- Сто пятьдесят первый: хозяйство общее.
+	await barrier("d151", -1, 200.0)
+	ok("c1: постройки Ани у него на экране ничьи", await wait_until(func() -> bool:
+		return _owners_at([full_c, empty_c, pail_c]) == [-1, -1, -1], WAIT), str(_owners_at([full_c, empty_c, pail_c])))
+	ok("c1: в ленте — строка: ферму можно разобрать", await wait_until(func() -> bool:
+		return notes_with("Хозяйство котика Аня стало общим: его можно разобрать") >= 1, WAIT), str(notes.slice(-3)))
+	ok("c1: в хронике мира — запись о ничьей ферме", await wait_until(func() -> bool:
+		return _chronicle_has("Хозяйство котика Аня стало общим — построек: 3"), WAIT), str(Chronicle.lines()))
+	var free: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S2, 1)
+	ok("c1: уголь из ничьего сундука берётся", bool(free[0])
+			and await wait_until(func() -> bool: return player.inv.count_of(IDs.I.COAL) == coal0 + 1, WAIT), String(free[1]))
+	await _press_x(World.cell_to_world(empty_c))
+	ok("c1: пустой сундук уносится [X]", await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.CHEST) == chests + 1 and World.machines.get(empty_c) == null, WAIT),
+			"сундуков %d → %d" % [chests, player.inv.count_of(IDs.I.CHEST)])
+	var pails: int = player.inv.count_of(IDs.I.FISH_PAIL)
+	await _press_x(World.cell_to_world(pail_c))
+	ok("c1: копилка уносится [X]", await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.FISH_PAIL) == pails + 1 and World.machines.get(pail_c) == null, WAIT),
+			"копилок %d → %d" % [pails, player.inv.count_of(IDs.I.FISH_PAIL)])
+	await barrier("d151_done")
+	await barrier("back", -1, 200.0)
+	ok("c1: Борис никуда не уходил — карточки ему нет", coop().away_rows.is_empty())
+	finish()
+
+
+## Аня: первый вход — строит и уходит; второй (пятидесятый день) — заходит и уходит; третий —
+## возвращается после срока.
+func _anna() -> void:
+	match visit():
+		0:
+			await barrier("in")
+			await barrier("built")
+			await barrier("open_take")
+			finish()
+		1:
+			await barrier("v1", -1, 120.0)
+			finish()
+		_:
+			await _back()
+
+
+func _back() -> void:
+	var got: bool = await wait_until(func() -> bool: return not coop().away_rows.is_empty(), WAIT)
+	var rows: Array = coop().away_rows
+	ok("c0: хост прислал карточку вернувшейся", got, str(rows))
+	ok("c0: сколько её не было — от последнего входа", got and String(rows[0][0]) == "С возвращением! Тебя не было 101 дн.",
+			str(rows[0]) if got else "")
+	ok("c0: хозяйство стало общим, герой и рюкзак на месте", _has(rows, "Тебя не было больше 100 дней — твоё хозяйство стало общим")
+			and _has(rows, "Герой и рюкзак — на месте"), str(rows))
+	ok("c0: рюкзак и правда на месте — стекло, что лежало в нём до ухода", await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.GLASS) >= 3, WAIT), "стекла %d" % player.inv.count_of(IDs.I.GLASS))
+	var shown: bool = got and UI.pause != null and UI.pause.show_away(rows)
+	ok("c0: карточка «С возвращением!» открывается", shown and UI.pause.visible and UI.pause.away_box.visible)
+	if UI.pause != null:
+		UI.pause.close()
+	await barrier("back")
+	finish()
+
+
+# ------------------------------------------------------------------ КОМАНДЫ КЛИЕНТА
+
+## Команда хосту и её ответ: [получилось, текст].
+func _send(op: int, args: Dictionary) -> Array:
+	var done: Array = [false, false, ""]
+	InvOps.send(op, args, func(okk: bool, text: String) -> void:
+		done[0] = true
+		done[1] = okk
+		done[2] = text)
+	await wait_until(func() -> bool: return bool(done[0]), WAIT)
+	return [bool(done[1]), String(done[2])]
+
+
+## Переложить n угля между сундуком ch и рюкзаком.
+func _move(ch: Chest, from: int, fslot: int, to: int, tslot: int, n: int) -> Array:
+	return await _send(NetCodec.InvOp.MOVE, {"from": from, "fslot": fslot, "to": to, "tslot": tslot, "id": IDs.I.COAL,
+			"n": n, "flags": 0, "cell": InvOps.cell_of(ch)})
+
+
+## [X] по постройке в точке at.
+func _press_x(at: Vector2) -> void:
+	aim(at)
+	await wait(0.2)
+	hold(KEY_X)
+	await wait(0.4)
+	release(KEY_X)
+	await wait(0.2)

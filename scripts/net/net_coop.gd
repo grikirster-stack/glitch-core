@@ -107,14 +107,19 @@ func _on_joined(p) -> void:
 	p.net_uid = int(info.get("uid", 0))
 	if not Net.is_host() or p.net_uid == 0:
 		return
+	# Сроки хозяев (NetLapse, этап С2): сначала проверка — вошедший мог опоздать, и тогда его
+	# хозяйство уже общее, — потом отметка «его видели».
+	if NetLapse.active() and not bool(p.server_ghost):
+		NetLapse.sweep_before(p.net_uid)
 	if Net.parked.has(p.net_uid):
 		var entry: Dictionary = Net.parked[p.net_uid]
 		restore_hero(p, entry)
 		Net.parked.erase(p.net_uid)
 		print("СЕТЬ: %s вернулся — герой из парковки" % p.nick)   # uid — ключ к герою: в журнал не идёт
-		# Что наработало его хозяйство, пока его не было, — карточкой (NetAway).
+		# Что наработало его хозяйство, пока его не было, — карточкой (NetAway). Отметки ухода нет,
+		# а хозяйство стало общим — карточка всё равно нужна: о нём она и скажет.
 		var was: Dictionary = NetAway.clean(entry.get("away"))
-		if not was.is_empty():
+		if not was.is_empty() or NetLapse.freed.has(p.net_uid):
 			_away_due[p] = [AWAY_DELAY, was]
 	# Созвездие миров: прилетел котолётом — встаёт у его дверцы, где бы ни стоял раньше.
 	Links.greet(p)
@@ -126,6 +131,8 @@ func _on_left(p) -> void:
 	due.erase(p)
 	_away_due.erase(p)
 	if p.net_uid != 0:
+		if NetLapse.active() and not bool(p.server_ghost):
+			NetLapse.touch(p.net_uid)   # срок хозяина идёт с этой минуты (этап С2)
 		var entry: Dictionary = Save.hero_entry(p)
 		# Вышел, сидя в кабине котолёта (или улетел рейсом в соседний мир): место героя — у дверцы.
 		if Game.voyage != null:
@@ -448,6 +455,7 @@ static func team_notify(text: String, color: Color) -> void:
 
 ## Хост: автосохранение на каждом рассвете (D13). В --hardcore сохранений нет.
 func _on_dawn(_day: int) -> void:
+	NetLapse.sweep()   # чей срок вышел — хозяйство общее (выделенный сервер, этап С2)
 	save_now("рассвет")
 
 

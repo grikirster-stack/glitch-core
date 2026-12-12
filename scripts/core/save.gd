@@ -882,6 +882,7 @@ static func gather_join() -> Dictionary:
 	d.erase("player")
 	d.erase("players")   # MP-I (#94): чужие инвентари клиенту не нужны
 	d.erase("session")
+	d.erase("lapse")     # сроки хозяев (NetLapse) — по uid: клиенту они ни к чему
 	# uid игроков — ключи к их героям на сервере: в снимок входа они не идут. Сундук
 	# несёт метку владельца (Chest.owner_tag), мешок погибшего — без хозяина: кто его
 	# поднимет, всё равно решает хост.
@@ -985,11 +986,23 @@ static func _net_gather(d: Dictionary) -> void:
 			if not mark.is_empty():
 				entry["away"] = mark
 			players[int(h.net_uid)] = entry
+			if NetLapse.active():
+				NetLapse.touch(int(h.net_uid))   # его видели в мире сейчас (сроки хозяев, этап С2)
 	d["players"] = players
+	# Когда каждого хозяина видели последний раз и чьё хозяйство стало общим (NetLapse).
+	var lapse: Dictionary = NetLapse.to_save() if NetLapse.active() else {}
+	if not lapse.is_empty():
+		d["lapse"] = lapse
 
 
 static func _net_apply(d: Dictionary) -> void:
-	if not Net.is_host() or not (d.get("players") is Dictionary):
+	if not Net.is_host():
+		return
+	# Сроки хозяев (NetLapse): постройки уже стоят — у кого строки в реестре нет, срок пойдёт
+	# от отметки ухода или с этой минуты.
+	var heroes = d.get("players")
+	NetLapse.from_save(d.get("lapse"), heroes if heroes is Dictionary else {})
+	if not (heroes is Dictionary):
 		return
 	var on_line: Dictionary = {}
 	for h in Game.players:
