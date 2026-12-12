@@ -732,6 +732,22 @@ msgid "Пока ты летал, этот край отдохнул. Смен п
 msgstr "While you were flying, this land rested. Shifts passed: %d."
 
 #: scripts/core/away.gd
+msgid "Раскрылось цветков света: %d — сорви лепестки."
+msgstr "Light flowers in bloom: %d — pick the petals."
+
+#: scripts/core/away.gd
+msgid "Ростки света подросли под лучом."
+msgstr "The light sprouts grew under the beam."
+
+#: scripts/core/away.gd
+msgid "Росток света в темноте: посвети на него горелкой — и он будет расти без тебя."
+msgstr "A light sprout is in the dark: shine a burner on it — and it will grow without you."
+
+#: scripts/core/away.gd
+msgid "Росток света ждёт луч: в горелке кончилось топливо."
+msgstr "A light sprout is waiting for a beam: the burner ran out of fuel."
+
+#: scripts/core/away.gd
 msgid "С возвращением! Пока тебя не было, мир отдохнул. Смен прошло: %d."
 msgstr "Welcome back! While you were away, the world rested. Shifts passed: %d."
 
@@ -770,6 +786,10 @@ msgstr "the cats will work for fish from the fish bank"
 #: scripts/core/away.gd
 msgid "наберётся вода в бочках"
 msgstr "barrels will fill with water"
+
+#: scripts/core/away.gd
+msgid "подрастут ростки света, пока в горелке есть топливо"
+msgstr "light sprouts will grow while the burner has fuel"
 
 #: scripts/core/away.gd
 msgid "подрастут саженцы (%d)"

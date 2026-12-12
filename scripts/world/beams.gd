@@ -45,10 +45,11 @@ const RAINBOW: Array[int] = [R, Y, G, C, B, M]
 ## Защита от петель: кольцо зеркал и смеситель, который кормит сам себя.
 const MAX_RAYS: int = 64
 const MAX_STEPS: int = 4096
-## Полей луча в очереди: x, y, dir, color, left, len, budget, faint.
+## Полей луча в очереди: x, y, dir, color, left, len, budget, faint, src.
 ## faint — тонкий сигнальный луч огонька (docs/logic.md): логика его видит, а
-## свет, маяк, ядро, грядка и накопитель — нет.
-const RAY: int = 8
+## свет, маяк, ядро, грядка и накопитель — нет. src — номер источника в _emitters:
+## луч после зеркала, призмы и смесителя помнит, от кого он пошёл (hit_sources).
+const RAY: int = 9
 ## Два прохода мало, если цепочка преобразователей кормит саму себя цветом.
 ## Повторяем, пока карта клеток не успокоится. Смеситель копит входы между
 ## проходами и отдаёт смесь только со второго — поэтому одного мало. Заслонка
@@ -77,6 +78,12 @@ var _lit_doors_pass: Dictionary = {}
 ## у горелки): отрезка нулевой длины нет в списке, и маяк не загорался. Индекс клетки →
 ## маска цвета за проход; _deliver добавляет её к концам отрезков (ролик «Страж рассвета 2»).
 var _adj_hits: Dictionary = {}
+## Кто светит в постройку, где луч кончается (сильные лучи последнего перестроения): индекс
+## клетки → [источники]. Луч через смеситель несёт источник того входа, что его породил, —
+## у приёмника за смесителем в списке все горелки, чьи лучи в нём сошлись. По списку отдых
+## мира (AwayLight) узнаёт, какие горелки растят росток света, — не трогая сами лучи.
+var hit_sources: Dictionary = {}
+var _hit_src_pass: Dictionary = {}
 ## Сейчас трассируется тонкий луч (обрывы для него не пишутся).
 var _tracing_faint: bool = false
 ## Подпись входов в постройки за проход (клетка, откуда, цвет) — см. rebuild().
@@ -146,9 +153,15 @@ func clear() -> void:
 	lit_doors.clear()
 	segments.clear()
 	break_points.clear()
+	hit_sources.clear()
 	_sig = 0
 	changed += 1
 	dirty = true
+
+
+## Источники, чьи сильные лучи кончаются в постройке клетки cell (пусто — никто не светит).
+func sources_of(cell: Vector2i) -> Array:
+	return hit_sources.get(cell.y * World.W + cell.x, [])
 
 
 ## Часы логики: догнать такт по времени забега. Первый раз, новый забег, загрузка и
@@ -198,6 +211,7 @@ func rebuild() -> int:
 		next_breaks = []
 		_lit_doors_pass = {}
 		_adj_hits = {}
+		_hit_src_pass = {}
 		_hit_sig = 0
 		_trace(next_segs, next_breaks)
 		# Вход в соседнюю постройку — сегмент нулевой длины, его в списке нет. Без _hit_sig
@@ -208,6 +222,7 @@ func rebuild() -> int:
 		if sig == prev_sig:
 			break
 		prev_sig = sig
+	hit_sources = _hit_src_pass
 	# Карта не изменилась — словарь клеток и сегменты те же. Горячий путь кадра
 	# не собирает 500 ключей Vector2i заново.
 	if prev_sig == _sig:
@@ -323,7 +338,7 @@ func _reset_pass_inputs() -> void:
 
 
 func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
-	# Луч — семь чисел: x, y, dir, color, left, len, budget.
+	# Луч — RAY чисел: x, y, dir, color, left, len, budget, faint, src.
 	# budget — длина у источника этого луча (24 или 32). Зеркало и призма
 	# стоят свою клетку и отдельной платы не берут: left после них — остаток.
 	# Смеситель смотрит на budget, не на left: белый выход — всегда 32.
@@ -337,7 +352,8 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 	if _emitters.is_empty() and not World.machines.is_empty():
 		note_machines()
 		dirty = false
-	for m in _emitters:
+	for ei in _emitters.size():
+		var m = _emitters[ei]
 		if not is_instance_valid(m) or m.is_queued_for_deletion():
 			continue
 		var emitted: Array = m.beam_emit()
@@ -355,6 +371,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 			q.append(length)
 			q.append(length)
 			q.append(1 if e.size() >= 4 and bool(e[3]) else 0)
+			q.append(ei)
 			if q.size() >= MAX_RAYS * RAY:
 				break
 		if q.size() >= MAX_RAYS * RAY:
@@ -372,6 +389,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 			continue
 		var budget: int = q[ri + 6]
 		var faint: int = q[ri + 7]
+		var src: int = q[ri + 8]
 		ri += RAY
 		if color == 0:
 			continue
@@ -440,12 +458,19 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 								q.append(span)
 								q.append(out_budget)
 								q.append(faint)
+								q.append(src)
 				elif occ == 1:
 					# Глушитель (маяк, горелка): конец линии, не обрыв в воздухе. Приёмнику
 					# вплотную отрезка нет — цвет ему запоминаем отдельно (тонкий не кормит).
 					if not thin:
 						_adj_hits[nidx] = int(_adj_hits.get(nidx, 0)) | color
 						_hit_sig = (_hit_sig * 31) ^ (nidx * 8 + (dir & 7)) ^ (color << 24) ^ (1 << 30)
+						# Кто дотянулся: источник этого луча — в список приёмника.
+						if src >= 0 and src < _emitters.size():
+							var from: Array = _hit_src_pass.get(nidx, [])
+							if not from.has(_emitters[src]):
+								from.append(_emitters[src])
+							_hit_src_pass[nidx] = from
 				break
 			var tid: int = tiles[nidx]
 			if solid[tid] != 0:

@@ -10,7 +10,9 @@ extends SceneTree
 ## с рыбками, сундук, корзина и пенёк с работниками у сада (карточка говорит, что принесли
 ## котики; docs/img/shots/come_back_farm.png); --farms=N — N таких хозяйств в ряд (замер счёта:
 ## время печатается строкой «away_shot: счёт … мс»); --worm — у каждого хозяйства ещё нора с
-## червём, кормушка с восемью яблоками и ящик запроса (docs/img/shots/come_back_worm.png).
+## червём, кормушка с восемью яблоками и ящик запроса (docs/img/shots/come_back_worm.png);
+## --light — слева от лагеря два ростка света под горелками: одной угля хватит на цветок, другой —
+## нет (карточка говорит про цветок и про росток без луча; docs/img/shots/come_back_light.png).
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -54,6 +56,7 @@ func _run() -> void:
 	var pause_only: bool = false
 	var farms: int = 0
 	var worm: bool = false
+	var light: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -66,6 +69,8 @@ func _run() -> void:
 		elif a == "--worm":
 			worm = true
 			farms = maxi(farms, 1)
+		elif a == "--light":
+			light = true
 	var player: Node2D = current_scene.get("player")
 	player.get("view_zoom").call("skip_intro")
 	player.set("look", Profile.DEFAULT_LOOK)
@@ -106,6 +111,8 @@ func _run() -> void:
 			dug += 1
 	for k in farms:
 		_farm(world, game, player, camp.x + 14 + k * FARM_STEP, worm)
+	if light:
+		_light_garden(world, game, player, camp.x - 15)
 	await _frames(6)
 	if pause_only:
 		ui.get("pause").call("open")
@@ -115,8 +122,8 @@ func _run() -> void:
 		away.set("now_override", stamp + 3600)
 		var t0: int = Time.get_ticks_usec()
 		var report: Array = away.call("welcome", stamp)
-		print("away_shot: счёт %.1f мс, хозяйств %d, итог %s" % [float(Time.get_ticks_usec() - t0) / 1000.0, farms,
-				str((away.get("got") as Dictionary).get("farm", {}))])
+		print("away_shot: счёт %.1f мс, хозяйств %d, итог %s, ростки света %s" % [float(Time.get_ticks_usec() - t0) / 1000.0,
+				farms, str((away.get("got") as Dictionary).get("farm", {})), str((away.get("got") as Dictionary).get("light", {}))])
 		ui.get("pause").call("show_away", report)
 	await _frames(12)
 	var img: Image = root.get_texture().get_image()
@@ -166,6 +173,36 @@ func _farm(world: Node, game: Node, player: Node2D, x0: int, worm: bool = false)
 		var x: int = x0 + int(dx)
 		world.call("add_planted", "apple", x, surface[x], -1.0)
 		game.call("note_planted")
+
+
+## Два ростка света на ровной полке травы от клетки x0: слева сундук с углём и горелка светят
+## вправо в первый росток — угля хватит на цветок; справа горелка с пятью угольками светит
+## влево во второй — её хватит на четверть роста.
+func _light_garden(world: Node, game: Node, player: Node2D, x0: int) -> void:
+	var surface: PackedInt32Array = world.get("surface")
+	var base: GDScript = load("res://scripts/machines/machine_base.gd")
+	var machines: Dictionary = world.get("machines")
+	var ground: int = surface[x0]
+	for dx in range(0, 10):
+		for y in range(ground - 5, ground):
+			world.call("set_tile", x0 + dx, y, IDs.T.AIR)
+		world.call("set_tile", x0 + dx, ground, IDs.T.GRASS)
+	# [постройка, сдвиг, носик]: носик 0 — вправо, 2 — влево.
+	for spec in [["Chest", 0, 0], ["Burner", 1, 0], ["LightBud", 4, 0], ["LightBud", 6, 0], ["Burner", 9, 2]]:
+		var c: Vector2i = Vector2i(x0 + int(spec[1]), ground - 1)
+		if not bool(base.call("place_machine", String(spec[0]), c)):
+			continue
+		var m: Node = machines.get(c)
+		m.set("dir", int(spec[2]))
+		m.call("_on_turned")
+		if m.has_method("stamp"):
+			m.call("stamp", player)
+		if String(spec[0]) == "Chest":
+			m.call("receive_item", IDs.I.COAL, 30)
+		elif String(spec[0]) == "Burner":
+			m.call("add_fuel", IDs.I.COAL, 12 if int(spec[2]) == 0 else 5)
+	# Первый цветок мира уже был: срок обычный, восемь минут красного луча.
+	game.set("light_blooms", 1)
 
 
 func _frames(n: int) -> void:

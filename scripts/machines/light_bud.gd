@@ -156,7 +156,8 @@ func _open() -> void:
 	anim = 1.0
 	Game.light_blooms += 1
 	_relight()
-	Sfx.play_at("pickup", global_position, -8.0, 1.5)
+	if not Game.on_paper:   # без хозяина цветок раскрывается молча
+		Sfx.play_at("pickup", global_position, -8.0, 1.5)
 	queue_redraw()
 
 
