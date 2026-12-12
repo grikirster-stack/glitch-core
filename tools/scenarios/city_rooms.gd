@@ -139,6 +139,18 @@ func _murgrad() -> void:
 		smith.close_interior()
 	ok("у старейшины кресло-качалка, у кузнеца наковальня", e_kinds.has("chair") and s_kinds.has("anvil"),
 			"старейшина %s, кузнец %s" % [e_kinds, s_kinds])
+	# Карта домика Мурграда выше двух этажей не тянется: слову «я в гостях» хост верит только
+	# у самого домика. Над норой разведчика (она ниже улицы) герой на улице — не в гостях.
+	var low: VillageHouse = null
+	for h in World.village_houses:
+		if low == null or (h as VillageHouse).door_pos().y > low.door_pos().y:
+			low = h
+	var above: Vector2 = low.door_pos() + Vector2(0.0, -(HouseInterior.SPAN.y + 20.0))
+	var claimed: VillageHouse = World.house_around(above)
+	ok("над самым низким домиком Мурграда, выше двух этажей, слово «я в гостях» не принимается",
+			is_equal_approx(HouseInterior.reach_up(low), HouseInterior.SPAN.y) and claimed != low
+			and World.house_around(low.door_pos()) == low, "домик «%s», выше двери на %.0f px" % [String(low.s()["kind"]),
+			HouseInterior.SPAN.y + 20.0])
 
 
 # ------------------------------------------------------------------ ЛАВКИ
@@ -279,8 +291,10 @@ func _climb_tallest() -> void:
 	ok("W по лесенке — на верхнем этаже, стоит на полу", it.floor_of(player.global_position) == top and player.on_ground,
 			"этаж %d из %d, y %.0f" % [it.floor_of(player.global_position), top, player.global_position.y - it.global_position.y])
 	ok("карта дома накрывает героя и на верхнем этаже — хост верит, что он в гостях", it.covers(player.global_position)
-			and HouseInterior.may_cover(home.door_pos(), player.global_position) and NetPlayers.indoor_spot(player.global_position)
-			and player.indoors(), "герой выше двери на %.0f px" % (home.door_pos().y - player.global_position.y))
+			and HouseInterior.may_cover(home.door_pos(), player.global_position, HouseInterior.reach_up(home))
+			and NetPlayers.indoor_spot(player.global_position) and player.indoors(),
+			"герой выше двери на %.0f px, дом тянется на %.0f" % [home.door_pos().y - player.global_position.y,
+			HouseInterior.reach_up(home)])
 	var bed: Dictionary = _item_of(it, "bed")
 	ok("лежанка и секретик — на верхнем этаже", not bed.is_empty() and int(bed["f"]) == top
 			and int(_item_of(it, "secret").get("f", -1)) == top)

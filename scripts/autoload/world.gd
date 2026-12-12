@@ -6734,7 +6734,7 @@ func house_around(p: Vector2) -> VillageHouse:
 			continue
 		var door: Vector2 = (h as VillageHouse).door_pos()
 		var d: float = door.distance_squared_to(p)
-		if d < best_d and HouseInterior.may_cover(door, p):
+		if d < best_d and HouseInterior.may_cover(door, p, HouseInterior.reach_up(h)):
 			best_d = d
 			best = h
 	return best
