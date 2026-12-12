@@ -559,8 +559,12 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			var baked: String = HouseInterior.bake(p)
 			return {"ok": baked.begins_with("Пирог"), "text": baked, "chest": null}
 		Op.RENT:
-			# Прокат курорта: рыбки клиент отдал из своего кошелька — хост кладёт предмет,
-			# если герой у проката и такой предмет там выдают.
+			# Вещь за рыбки: рыбки клиент отдал из своего кошелька — хост кладёт предмет.
+			# Лавка Города котиков (CityShop): герой стоит в лавке, где такое продают.
+			if not CityShop.deal_of(int(a["item"])).is_empty():
+				var bought: Dictionary = CityShop.hand_out(p, int(a["item"]))
+				return {"ok": bool(bought["ok"]), "text": String(bought["text"]), "chest": null}
+			# Прокат курорта: герой у проката и такой предмет там выдают.
 			var rented: String = SkiRental.hand_out(p, int(a["item"]))
 			return {"ok": rented == "", "text": rented, "chest": null}
 		Op.SKILLS:

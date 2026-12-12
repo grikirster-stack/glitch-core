@@ -151,6 +151,10 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"fuel_item": String(ik[IDs.I.COAL]), "drop": Balance.MAIL_DEMAND_DROP, "rise": Balance.MAIL_DEMAND_RISE,
 				"min": Balance.MAIL_DEMAND_MIN, "max": Balance.MAIL_DEMAND_MAX, "trust": Balance.MAIL_TRUST,
 				"trust_k": Balance.MAIL_TRUST_K},
+			# Лавки Города котиков (docs/city.md, ADR-020): товары прилавков ([предмет, сколько,
+			# рыбок]), во сколько раз лавка дороже труда и дороже перепродажи.
+			"city_shop": {"goods": _shop_goods(ik), "fish_seconds": CityShop.FISH_SECONDS,
+				"labor_markup": CityShop.LABOR_MARKUP, "resale_markup": CityShop.RESALE_MARKUP},
 			# Верстак (docs/workers.md § 3): одна вещь за BENCH_EVERY секунд и секунду передышки.
 			"bench": {"every": Balance.BENCH_EVERY, "rest": 1.0},
 			# Пенёк лесоруба (docs/workers.md § 3): дерево за LUMBER_EVERY секунд и секунду передышки,
@@ -266,6 +270,17 @@ static func _mail_goods(ik: Array) -> Dictionary:
 			for g in Mail.GOODS[to]:
 				rows.append([to, String(ik[Biomes.local_item(here, int(g[0]))]), int(g[1]), int(g[2])])
 		out[here] = rows
+	return out
+
+
+## Товары лавок Города котиков: вещь-прилавок → [[предмет, сколько, цена в рыбках], …].
+static func _shop_goods(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for kind in CityShop.GOODS:
+		var rows: Array = []
+		for g in CityShop.GOODS[kind]:
+			rows.append([String(ik[int(g[0])]), int(g[1]), int(g[2])])
+		out[String(kind)] = rows
 	return out
 
 

@@ -1672,7 +1672,9 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 		InvOp.FISH:
 			return {"fish": true}   # рыбка лапками: без аргументов, озеро — по месту героя
 		InvOp.RENT:
-			return {"item": s.get_u8()}   # прокат курорта: какой предмет (рыбки клиент уже отдал)
+			# Вещь за рыбки — прокат курорта или лавка Города котиков: какой предмет (рыбки
+			# клиент уже отдал из своего кошелька).
+			return {"item": s.get_u8()}
 		InvOp.SETUP:
 			# Призрак схемы (GhostPlan): клетка постройки, направление и режим (0xFF — не трогать).
 			return {"cell": s.get_u32(), "dir": s.get_u8(), "mode": s.get_u8()}
