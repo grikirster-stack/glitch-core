@@ -867,6 +867,42 @@ msgstr "regular world"
 msgid "ровная площадка"
 msgstr "flat ground"
 
+#: scripts/core/herbarium.gd
+msgid "В гербарии света новый цветок: {name}. Собрано {n} из {all}."
+msgstr "A new flower in the light herbarium: {name}. Collected: {n} of {all}."
+
+#: scripts/core/herbarium.gd
+msgid "ГЕРБАРИЙ СВЕТА: %d ИЗ %d"
+msgstr "LIGHT HERBARIUM: %d OF %d"
+
+#: scripts/core/herbarium.gd
+msgid "все три цвета в смеситель — или коллектор днём"
+msgstr "all three colors into a mixer — or a collector by day"
+
+#: scripts/core/herbarium.gd
+msgid "горелка с кристаллом"
+msgstr "a burner with a crystal"
+
+#: scripts/core/herbarium.gd
+msgid "горелка с медной рудой"
+msgstr "a burner with copper ore"
+
+#: scripts/core/herbarium.gd
+msgid "горелка с углём"
+msgstr "a burner with coal"
+
+#: scripts/core/herbarium.gd
+msgid "зелёный и синий лучи в смеситель"
+msgstr "green and blue beams into a mixer"
+
+#: scripts/core/herbarium.gd
+msgid "красный и зелёный лучи в смеситель"
+msgstr "red and green beams into a mixer"
+
+#: scripts/core/herbarium.gd
+msgid "красный и синий лучи в смеситель"
+msgstr "red and blue beams into a mixer"
+
 #: scripts/core/item_notes.gd
 msgid "Доски: пол, стены и мостки домика. Из одной доски — четыре дощатые стенки"
 msgstr "Planks for the floor, walls and decks of a house. One plank makes four plank walls"
@@ -1054,6 +1090,10 @@ msgstr[1] "days"
 #: scripts/machines/light_bud.gd
 msgid "[E] — сорвать лепестки: %s"
 msgstr "[E] — pick the petals: %s"
+
+#: scripts/machines/light_bud.gd
+msgid "Гербарий света собран: все семь цветков выросли у тебя! Держи салют в честь сада."
+msgstr "The light herbarium is complete: you grew all seven flowers! Here are fireworks to celebrate your garden."
 
 #: scripts/machines/light_bud.gd
 msgid "Над ростком света нужна пустая клетка: цветок вырастет выше"
@@ -1378,6 +1418,14 @@ msgstr "Hide tips"
 #: scripts/ui/hud.gd
 msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"
 msgstr "The farm is calling: %d. Click or [J] — journal, “Farm” page"
+
+#: scripts/ui/journal_panel.gd
+msgid "Все семь цветков выросли у тебя: гербарий собран!"
+msgstr "You grew all seven flowers: the herbarium is complete!"
+
+#: scripts/ui/journal_panel.gd
+msgid "Ещё не выросли — и каким лучом их вырастить:"
+msgstr "Not grown yet — and which beam grows them:"
 
 #: scripts/ui/main_menu.gd
 msgid ""
@@ -2560,6 +2608,10 @@ msgstr "Nothing to undo."
 #: scripts/world/map_editor.gd
 msgid "Повторять нечего."
 msgstr "Nothing to redo."
+
+#: scripts/world/village.gd
+msgid "Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок."
+msgstr "Minty gives you a light sprout! Plant it and shine a beam on it: the flower will be the color of the beam."
 
 #: scripts/world/voyage.gd
 msgid "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой."

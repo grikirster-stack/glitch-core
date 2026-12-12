@@ -263,11 +263,23 @@ func interact(p) -> void:
 		return
 	var id: int = petal_of(bloom)
 	var n: int = Balance.LIGHT_BUD_PETALS
+	var had: bool = Herbarium.has(p.inv, bloom)
+	var full_before: bool = Herbarium.full(p.inv)
 	var left: int = p.inv.add(id, n)
 	if left > 0:
 		ItemEntity.drop(id, left, p.global_position)
 	p.tell(Tr.f("Сорвано: {petal} × {n}. Цветок снова бутон: посвети — раскроется ещё раз.",
 			{"petal": Tr.s(DB.item_name(id)).to_lower(), "n": n}), DB.item_color(id))
+	# Гербарий света (Herbarium): новый цветок — сказать счёт; седьмой — салют в честь сада.
+	var news: String = Herbarium.news(p.inv, bloom, had)
+	if news != "":
+		p.tell(news, DB.item_color(id))
+	if not full_before and Herbarium.full(p.inv):
+		var spare: int = p.inv.add(IDs.I.FIREWORK, Herbarium.GIFT_FIREWORKS)
+		if spare > 0:
+			ItemEntity.drop(IDs.I.FIREWORK, spare, p.global_position)
+		p.tell(Tr.s("Гербарий света собран: все семь цветков выросли у тебя! Держи салют в честь сада."),
+				Color(1.0, 0.9, 0.55))
 	Sfx.play_at("pickup", global_position, -8.0, 1.2)
 	_close()
 

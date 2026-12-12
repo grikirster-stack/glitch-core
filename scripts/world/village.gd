@@ -140,6 +140,25 @@ static func reward(i: int, lvl: int) -> Dictionary:
 	return {"item": int(r[0]), "count": int(r[1])}
 
 
+## Подарок сверх награды за задание уровня lvl: [предмет, число] или []. Мятка-садовница за
+## первое задание дарит росток света (docs/light-flower.md, ADR-018 § 4, этап Ц2а): до подарка
+## о ростке узнавали только из списка рецептов. Один раз на мир — уровень задания назад не
+## идёт. В своём мире сервера, где у садовницы свои задания, подарка нет.
+static func gift(i: int, lvl: int) -> Array:
+	if i != GARDENER or lvl != 0:
+		return []
+	if overrides.has(i) and (overrides[i] as Dictionary).has("quests"):
+		return []
+	return [IDs.I.LIGHT_BUD, 1]
+
+
+## Что герой слышит вместе с подарком item ("" — про такой подарок сказать нечего).
+static func gift_line(item: int) -> String:
+	if item == IDs.I.LIGHT_BUD:
+		return Tr.s("Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок.")
+	return ""
+
+
 ## Новое состояние деревни: у каждого жителя уровень 0, принесено 0.
 static func fresh_state() -> Array:
 	var out: Array = []
@@ -172,7 +191,7 @@ static func ask_line(i: int, lvl: int, got: int) -> String:
 ## Разговор с жителем i: забрать из инвентаря inv нужное (сколько есть), при
 ## выполненном задании выдать награду и открыть следующее. Меняет state.
 ## Возвращает {"say": что сказал житель, "done": задание выполнено, "gave": сколько
-## принято, "reward": [предмет, число] или []}.
+## принято, "reward": [предмет, число] или [], "gift": подарок сверх награды (gift) или []}.
 static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 	var e: Array = state[i]
 	var lvl: int = int(e[0])
@@ -192,18 +211,18 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 		if BIOME_FIRST.has(biome) and i == 0 and lvl == 0 and got == 0 \
 				and not (overrides.has(i) and (overrides[i] as Dictionary).has("hello")):
 			hello = String(BIOME_FIRST[biome]["hello"])
-		return {"say": "%s %s" % [hello, ask_line(i, lvl, got)], "done": false, "gave": 0, "reward": []}
+		return {"say": "%s %s" % [hello, ask_line(i, lvl, got)], "done": false, "gave": 0, "reward": [], "gift": []}
 	var give: int = mini(have, left)
 	inv.remove_id(item, give)
 	got += give
 	if got < int(q["need"]):
 		state[i] = [lvl, got]
-		return {"say": "Спасибо! %s" % ask_line(i, lvl, got), "done": false, "gave": give, "reward": []}
+		return {"say": "Спасибо! %s" % ask_line(i, lvl, got), "done": false, "gave": give, "reward": [], "gift": []}
 	var r: Dictionary = reward(i, lvl)
 	state[i] = [lvl + 1, 0]
 	return {"say": "%s %s × %d. Новое задание — %s" % [String(npc(i)["thanks"]), DB.item_name(int(r["item"])),
 			int(r["count"]), ask_line(i, lvl + 1, 0)],
-			"done": true, "gave": give, "reward": [int(r["item"]), int(r["count"])]}
+			"done": true, "gave": give, "reward": [int(r["item"]), int(r["count"])], "gift": gift(i, lvl)}
 
 
 ## Метка над жителем для этого инвентаря: "!" — есть задание, "?" — хватит, чтобы сдать

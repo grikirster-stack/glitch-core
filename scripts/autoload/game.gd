@@ -1291,6 +1291,15 @@ func village_talk(p, i: int) -> String:
 		var left: int = p.inv.add(int(r[0]), int(r[1]))
 		if left > 0:
 			ItemEntity.drop(int(r[0]), left, p.global_position)
+		# Подарок сверх награды (Village.gift): росток света от Мятки-садовницы.
+		var gift: Array = res.get("gift", [])
+		if not gift.is_empty():
+			var spare: int = p.inv.add(int(gift[0]), int(gift[1]))
+			if spare > 0:
+				ItemEntity.drop(int(gift[0]), spare, p.global_position)
+			var gift_say: String = Village.gift_line(int(gift[0]))
+			if gift_say != "" and p.has_method("tell"):
+				p.tell(gift_say, Color(0.75, 1.0, 0.7))
 		# Рыбки за задание: на каждом новом круге заданий жителя — больше.
 		var lap: int = (int(village[i][0]) - 1) / maxi(1, (Village.npc(i)["quests"] as Array).size())
 		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap)
