@@ -208,6 +208,7 @@ static func _pass(dt: float, farm: AwayFarm) -> void:
 	var steps: int = maxi(1, int(ceil(dt / FISH_STEP)))
 	for s in steps:
 		Fishery.tick(dt / float(steps))
+	farm.pets_pass(dt)
 
 
 ## Рыба в водоёмах растёт шагами не длиннее стольких секунд (закон роста — не прямая).
@@ -270,10 +271,33 @@ static func farm_lines(farm: Dictionary, dawns: int = 0) -> Array:
 	if shifts > 0:
 		out.append([Tr.s("Котики (%d) отработали смен: %d из %d.") % [int(farm.get("crew", 0)), shifts,
 				maxi(shifts, int(farm.get("crew", 0)) * dawns)], IDs.I.WORK_BASKET])
+	# Черви: сколько рейсов (что принесли — уже в строке про сундуки: ящик запроса — сундук).
+	var worms: Array = farm.get("worms", [])
+	var worm_trips: int = int(farm.get("worm_trips", 0))
+	if worm_trips > 0:
+		var busy: Array = worms.filter(func(w) -> bool: return int(w["trips"]) > 0)
+		if busy.size() == 1:
+			out.append([Tr.s("%s сходил в рейсы: %d.") % [String(busy[0]["name"]), worm_trips], IDs.I.WORM_BURROW])
+		else:
+			out.append([Tr.s("Черви сходили в рейсы: %d.") % worm_trips, IDs.I.WORM_BURROW])
 	if caught > 0 and pay > 0:
 		out.append([Tr.s("Копилка: улов рыбаков +%d, зарплата −%d.") % [caught, pay], IDs.I.FISH_PAIL])
 	elif pay > 0:
 		out.append([Tr.s("На зарплату из копилки ушло рыбок: %d.") % pay, IDs.I.FISH_PAIL])
+	# На чём встали черви: голоден — первым, это главный их зов.
+	for w in worms:
+		if int(w["why"]) == WormBurrow.Why.HUNGRY:
+			out.append([Tr.s("%s проголодался и уснул — положи лакомства в кормушку.") % String(w["name"]),
+					IDs.I.WORM_FEEDER])
+			break
+	for w in worms:
+		if int(w["why"]) == WormBurrow.Why.BOX_FULL:
+			out.append([Tr.s("Ящик запроса полон — разгрузи его."), IDs.I.REQUEST_BOX])
+			break
+	for w in worms:
+		if bool(w["grew"]):
+			out.append([Tr.s("%s подрос — теперь носит больше!") % String(w["name"]), IDs.I.WORM_SCALE])
+			break
 	if int(farm.get("idle", 0)) > 0:
 		out.append([Tr.s("В копилке кончились рыбки — положи ещё, и котики продолжат."), IDs.I.FISH_PAIL])
 	if bool(farm.get("full", false)):
@@ -346,6 +370,34 @@ static func crew_promise(crew: Array) -> String:
 	return Tr.s("котики поработают (рыбок хватит на %d из %d смен)") % [lasts, Balance.AWAY_MAX_DAYS]
 
 
+## Что черви pets (AwayFarm.pets_of_world) обещают сделать без хозяина — частью строки паузы:
+## «Буся сходит в рейсы (лакомств: 8)». Запас — кормушки и сундуки, из которых их кормят
+## заводной котик или раздатчик (WormFeeder.stock_ahead); общую кормушку считаем один раз.
+## "" — лакомств нет или червям некуда носить.
+static func pets_promise(pets: Array) -> String:
+	var feeders: Dictionary = {}
+	var treats: int = 0
+	var names: PackedStringArray = PackedStringArray()
+	for b in pets:
+		var home: WormBurrow = b
+		# Стоит не из-за еды (нет ящика, ящик полон, груза хватает, образец не по зубам) —
+		# лакомства ему сейчас не помогут: не обещаем.
+		if home.state == WormBurrow.St.WAIT:
+			continue
+		var feeder: WormFeeder = home.linked_feeder()
+		if feeder == null or home.linked_box() == null:
+			continue
+		if not feeders.has(feeder.get_instance_id()):
+			feeders[feeder.get_instance_id()] = true
+			treats += feeder.stock_ahead()
+		names.append(home.worm_name())
+	if treats <= 0 or names.is_empty():
+		return ""
+	if names.size() == 1:
+		return Tr.s("%s сходит в рейсы (лакомств: %d)") % [names[0], treats]
+	return Tr.s("черви сходят в рейсы (лакомств: %d)") % treats
+
+
 ## Что вырастет и кто поработает, пока игрока нет, — строкой для паузы. Пусто — расти нечему
 ## (или мир не из тех, что отдыхают). Только то, что и правда случится: обещать лишнего нельзя.
 static func preview() -> String:
@@ -360,6 +412,11 @@ static func preview() -> String:
 	if promise != "":
 		fed = true
 		parts.append(promise)
+	# Черви: рейсов — на сколько лакомств оставлено.
+	var pets: Array = AwayFarm.pets_of_world()
+	var trips_ahead: String = pets_promise(pets)
+	if trips_ahead != "":
+		parts.append(trips_ahead)
 	var saplings: int = 0
 	var unripe: bool = false
 	for i in World.plants.size():
@@ -389,6 +446,15 @@ static func preview() -> String:
 	if World.ore_missing():
 		parts.append(Tr.s("вернётся руда в шахтах"))
 	var line: String = "" if parts.is_empty() else Tr.s("Пока тебя нет, мир не замрёт: %s.") % ", ".join(parts)
+	# Одна просьба за раз: пустая копилка — про неё; иначе — пустая кормушка червя, которому
+	# есть куда носить.
 	if not crew.is_empty() and not fed:
 		line = (line + " " + Tr.s("Копилка пуста: положи рыбок — и котики будут работать без тебя.")).strip_edges()
+	elif trips_ahead == "":
+		for b in pets:
+			var home: WormBurrow = b
+			if home.state == WormBurrow.St.SLEEP and home.why == WormBurrow.Why.HUNGRY:
+				line = (line + " " + Tr.s("Кормушка пуста: положи лакомства — и %s будет ходить в рейсы без тебя.")
+						% home.worm_name()).strip_edges()
+				break
 	return line

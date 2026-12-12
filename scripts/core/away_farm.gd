@@ -12,8 +12,14 @@ extends RefCounted
 ##   * сундук полон, плоды не созрели, нет припасов — стоит, как стоял бы при игроке;
 ##   * ночью спят: за ночь только растёт то, что растёт.
 ## Чего на бумаге нет: продавца (покупатели без игрока не ходят), сторожа (теней нет — и
-## копилку никто не грабит), почты, червей и переходов с места на место: каждый работник
-## остаётся там, где его оставили.
+## копилку никто не грабит), почты и переходов с места на место: каждый работник остаётся там,
+## где его оставили.
+##
+## Ручные черви (этап В9б, § 5.2) идут в том же счёте: рейс за лакомство из кормушки, груз — в
+## ящик запроса, круглые сутки, как при игроке. Кормушку пополняет тот, кто пополнял её при
+## хозяине: работник с тележкой возит и на бумаге, а заводного котика и раздатчик считают по
+## запасу их сундука (WormFeeder.paper_refill) — ленту и лучи без игрока не выполняют. Запас
+## кончился или ящик полон — червь встал и ждёт: это его «зов».
 ## Счёт смен, книга хозяйства и счёт «за смену» у мест стоят: смены на бумаге — не смены игры.
 ## Считает тот, кто считает мир (одиночная игра, хост).
 ##
@@ -57,6 +63,17 @@ var _hungry_at: PackedInt32Array = PackedInt32Array()
 var _stuck_at: PackedInt32Array = PackedInt32Array()
 var _moved0: Array = []
 var _chests0: Dictionary = {}
+## Норы с ручным червём, слева направо, сверху вниз. По норам: когда червь освободится или
+## вернётся (секунды отдыха мира с его начала), ждал ли он дела, сколько дел было в хозяйстве,
+## когда он встал (−1 — не стоит); сколько рейсов и какой уровень были до счёта.
+var pets: Array = []
+var _pet_ready: PackedFloat32Array = PackedFloat32Array()
+var _pet_waited: PackedByteArray = PackedByteArray()
+var _pet_stuck: PackedInt32Array = PackedInt32Array()
+var _pet_was: Array = []
+## Сколько рейсов сделали черви за счёт и сколько секунд отдыха мира прошло.
+var worm_trips: int = 0
+var _clock: float = 0.0
 ## По растениям хозяйства (тот же порядок, что plants): узел, предел плодов, секунд на плод и
 ## секунд до взрослого — чтобы шаг роста был арифметикой, без поиска вида растения.
 var _nodes: Array[Plant] = []
@@ -89,6 +106,18 @@ static func _first(a: Workplace, b: Workplace) -> bool:
 	return a.cell.x < b.cell.x or (a.cell.x == b.cell.x and a.cell.y < b.cell.y)
 
 
+## Норы мира, в которых живёт ручной червь, — в одном порядке при каждом счёте.
+static func pets_of_world() -> Array:
+	var out: Array = []
+	for b in WormPets.burrows():
+		var home: WormBurrow = b as WormBurrow
+		if home != null and is_instance_valid(home) and not home.is_queued_for_deletion() and home.has_worm:
+			out.append(home)
+	out.sort_custom(func(a: WormBurrow, b: WormBurrow) -> bool:
+		return a.cell.x < b.cell.x or (a.cell.x == b.cell.x and a.cell.y < b.cell.y))
+	return out
+
+
 ## Сколько чего лежит во всех сундуках мира: {предмет: число}. Ящики заказа и запроса — тоже
 ## сундуки.
 static func chest_totals() -> Dictionary:
@@ -109,6 +138,7 @@ static func _forget() -> void:
 	Workplace.paper_chests.clear()
 	Workplace.paper_reach.clear()
 	Fishery.paper_bodies.clear()
+	WormBurrow.paper_links.clear()
 
 
 ## Начало счёта: кто работает, что лежит в сундуках, какие растения у хозяйства под рукой.
@@ -142,7 +172,21 @@ func begin() -> void:
 		_pails.append(w.linked_pail())
 		if w is WorkBasket or w is WorkLumber:
 			Workplace.paper_reach[w.get_instance_id()] = PackedInt32Array()
-	_chests0 = chest_totals() if n > 0 else {}
+	pets = pets_of_world()
+	var m: int = pets.size()
+	_pet_ready.resize(m)
+	_pet_waited.resize(m)
+	_pet_stuck.resize(m)
+	_pet_was = []
+	for j in m:
+		var home: WormBurrow = pets[j]
+		# Рейс, начатый до выхода из игры, доходит: червю осталось столько, сколько осталось.
+		_pet_ready[j] = maxf(0.0, home._timer) if home.state == WormBurrow.St.AWAY else 0.0
+		_pet_waited[j] = 0
+		_pet_stuck[j] = -1
+		_pet_was.append([home.trips, home.level()])
+	_clock = 0.0
+	_chests0 = chest_totals() if n + m > 0 else {}
 	plants = PackedInt32Array()
 	planted(0)
 
@@ -205,6 +249,52 @@ func grow(dt: float) -> void:
 			t = 0.0 if add >= room else t - float(add) * _period[k]
 		timers[i] = t
 	Game._flora_t = timers
+
+
+## Сколько дел сделано в хозяйстве за счёт: ходки работников, выплаты и рейсы червей. Кто встал
+## по причине, которую снимет только чужое дело, ждёт, пока это число не изменится.
+func _acts() -> int:
+	return trips + pay + worm_trips
+
+
+## Сколько событий червя (ушёл, вернулся) разбирается за один проход, не больше (страховка).
+const PET_EVENTS: int = 64
+
+
+## Прошло dt секунд отдыха мира: черви. Рейс — теми же шагами, что в игре: _try_leave (выбрал
+## груз, съел лакомство, ушёл) и через время рейса — _come_back (груз в ящик, отдых PET_REST).
+## Черви не спят ночью — как при игроке. Не ушёл (голоден, ящик полон, груза хватает) — ждёт,
+## пока в хозяйстве что-то не изменится.
+func pets_pass(dt: float) -> void:
+	var until: float = _clock + dt
+	for j in pets.size():
+		var home: WormBurrow = pets[j]
+		if not is_instance_valid(home) or not home.has_worm:
+			continue
+		var events: int = 0
+		while _pet_ready[j] <= until and events < PET_EVENTS:
+			events += 1
+			if home.state == WormBurrow.St.AWAY:
+				home._come_back()
+				worm_trips += 1
+				_pet_ready[j] += Balance.PET_REST
+				continue
+			if _pet_stuck[j] >= 0 and _pet_stuck[j] == _acts():
+				break
+			var feeder: WormFeeder = home.linked_feeder()
+			if feeder != null and feeder.stock.is_empty():
+				feeder.paper_refill()
+			home._try_leave()
+			if home.state != WormBurrow.St.AWAY:
+				_pet_waited[j] = 1
+				_pet_stuck[j] = _acts()
+				break
+			# Ждал дела — ушёл с началом этого прохода; иначе — как только отдохнул.
+			var start: float = _clock if _pet_waited[j] == 1 else _pet_ready[j]
+			_pet_waited[j] = 0
+			_pet_stuck[j] = -1
+			_pet_ready[j] = start + home._trip
+	_clock = until
 
 
 ## Рассвет смены на бумаге: за новую смену ещё никто не получил, все свободны.
@@ -302,12 +392,32 @@ func dusk() -> void:
 ##  "goods": {предмет: на сколько больше стало в сундуках},
 ##  на чём хозяйство встало: "full" — сундуки у кого-то полны, "pail_full" — копилки полны
 ##  (рыбакам некуда класть), "done" — заказ в ящике набран, "short" — чего не хватило мастеру
-##  (предмет; NONE — хватило)}.
-## Пусто — работников нет.
+##  (предмет; NONE — хватило);
+##  "worm_trips": рейсов червей, "worms": по червю — {"name", "trips": рейсов за счёт, "grew":
+##  подрос ли, "why": на чём встал (WormBurrow.Why; NONE — в рейсе или отдыхает)}}.
+## Пусто — ни работников, ни червей.
 func end() -> Dictionary:
-	if crew.is_empty():
+	if crew.is_empty() and pets.is_empty():
 		_forget()
 		return {}
+	# Черви: кто в рейсе — дойдёт уже в игре (осталось столько, сколько осталось); кто встал —
+	# скажет об этом хозяину сам, когда тот вернётся (на бумаге нора молчала).
+	var worms: Array = []
+	for j in pets.size():
+		var home: WormBurrow = pets[j]
+		if not is_instance_valid(home) or not home.has_worm:
+			continue
+		if home.state == WormBurrow.St.AWAY:
+			home._timer = clampf(_pet_ready[j] - _clock, 0.1, maxf(0.1, home._trip))
+			home.progress = clampf(1.0 - home._timer / maxf(1.0, home._trip), 0.0, 1.0)
+		else:
+			home._timer = 1.0
+		home._hungry_said = false
+		home._gear_said = -1
+		home.queue_redraw()
+		worms.append({"name": home.worm_name(), "trips": home.trips - int(_pet_was[j][0]),
+				"grew": home.level() > int(_pet_was[j][1]),
+				"why": home.why if home.state != WormBurrow.St.AWAY else WormBurrow.Why.NONE})
 	var full: bool = false
 	var pail_full: bool = false
 	var done: bool = false
@@ -339,4 +449,5 @@ func end() -> Dictionary:
 		if more > 0:
 			goods[int(id)] = more
 	return {"crew": crew.size(), "shifts": shifts, "idle": idle, "pay": pay, "caught": caught, "trips": trips,
-			"asks": asks, "goods": goods, "full": full, "pail_full": pail_full, "done": done, "short": short}
+			"asks": asks, "goods": goods, "full": full, "pail_full": pail_full, "done": done, "short": short,
+			"worms": worms, "worm_trips": worm_trips}
