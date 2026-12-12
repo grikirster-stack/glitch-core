@@ -870,6 +870,9 @@ func _become_server() -> void:
 			Game.rentals_max, Game.rent_minutes])
 	# Хроника мира — ещё и файлом рядом с сохранением: строка на смену, в которую что-то было.
 	Chronicle.file_path = "user://chronicle_%s.txt" % Save.net_auto_slot(String(Net.session.get("session_name", "")))
+	# Заброшенная ферма (NetLapse, ADR-018, этап С2): срок — флагом, по умолчанию сто дней.
+	NetLapse.days = NetLapse.days_from(_args)
+	print("СЕРВЕР: заброшенная ферма — %s (флаг --farm-lapse=ДНЕЙ, 0 — никогда; docs/server.md)" % NetLapse.rule_text())
 	# Отметка «сервер жив» — тоже рядом: простой сервера хозяевам в срок не идёт (NetLapse, этап С2).
 	NetLapse.alive_file = NetLapse.alive_path(Save.net_auto_slot(String(Net.session.get("session_name", ""))))
 	print("СЕРВЕР: хроника мира — %s (docs/server.md)" % ProjectSettings.globalize_path(Chronicle.file_path))

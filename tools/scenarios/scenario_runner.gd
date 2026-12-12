@@ -1523,6 +1523,7 @@ func _reset_world() -> void:
 	# И сроки хозяев (farm_lapse): оборвись он по таймауту, сундуки «ушедших» остались бы
 	# запертыми во всех сценариях после него. Часы — тоже.
 	NetLapse.forced = false
+	NetLapse.days = Balance.FARM_LAPSE_DAYS
 	NetLapse.alive_file = ""
 	Away.now_override = -1
 	# Старые сценарии деревни идут по траве; спрятанный Мурград (в небе и глубоко)
