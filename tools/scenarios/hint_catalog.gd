@@ -9,7 +9,8 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"RainbowCore", "SporeBed", "Press", "Storage", "CatBed", "Ember", "ColorGlass", "Shutter", "Lever", "Button",
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
-		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter", "Lumber", "Clockwork", "LightBud"]
+		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter", "Lumber", "Clockwork", "LightBud",
+		"FlowerLamp"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
@@ -85,6 +86,11 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 				out.append(bud.logic_hint())
 				bud.bloom = c
 				out.append(bud.logic_hint())
+		"FlowerLamp":
+			# Пуст и светит каждым цветом.
+			for c in range(0, Beams.NAME.size()):
+				m.set("petal", c)
+				out.append(m.logic_hint())
 		"ColorGlass":
 			for c in range(1, Beams.NAME.size()):
 				m.set("filter", c)

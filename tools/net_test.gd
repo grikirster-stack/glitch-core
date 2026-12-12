@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 98
-const SCHEMA_HASH: String = "ce55f94a16a64125888871b266ae60ac"
+const SCHEMA_PROTO: int = 99
+const SCHEMA_HASH: String = "9244c5e9607ebfa34077d898f06aef00"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"

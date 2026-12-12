@@ -651,6 +651,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.PETAL_M, "Пурпурный лепесток", Color("#F06BE8"), "petal", 99, "")   # i18n: таблица
 	_add_item_def(IDs.I.PETAL_C, "Голубой лепесток", Color("#5CF2F2"), "petal", 99, "")   # i18n: таблица
 	_add_item_def(IDs.I.PETAL_W, "Белый лепесток", Color.WHITE, "petal", 99, "")   # i18n: таблица
+	# Фонарик-цветок (этап Ц2б): в него кладут лепесток, и он светит его цветом.
+	_add_item_def(IDs.I.FLOWER_LAMP, "Фонарик-цветок", Color("#FFE14D"), "flower_lamp", 20, "machine:FlowerLamp")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -883,6 +885,9 @@ func _build_recipes() -> void:
 	# Росток света (ADR-018 § 4, docs/light-flower.md): два цветка с куста и фонарь. Строка
 	# появляется, когда в лапах побывала горелка или зеркало: без луча росток не растёт.
 	_recipe(IDs.I.LIGHT_BUD, 1, {IDs.I.FLOWER: 2, IDs.I.LAMP: 1}, "hand", 0.0, "", "light")
+	# Фонарик-цветок: фонарь и стекло. Строка появляется, когда в лапах побывал лепесток
+	# цветка света: без лепестка фонарик не светит.
+	_recipe(IDs.I.FLOWER_LAMP, 1, {IDs.I.LAMP: 1, IDs.I.GLASS: 1}, "hand", 0.0, "", "petal")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -911,6 +916,10 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# (или уже сам блок логики).
 	if String(r.get("reveal", "")) == "light" and not _seen_now(IDs.I.BURNER, who) \
 			and not _seen_now(IDs.I.MIRROR, who) and not _seen_now(out_id, who):
+		return false
+	# Фонарик-цветок: строка появляется, когда в лапах побывал любой лепесток цветка света
+	# (или сам фонарик).
+	if String(r.get("reveal", "")) == "petal" and not _seen_now(out_id, who) and not _petal_seen(who):
 		return false
 	# Канатка: строка появляется с железным слитком в руках.
 	if String(r.get("reveal", "")) == "iron" and not _seen_now(IDs.I.IRON_INGOT, who) \
@@ -1035,6 +1044,14 @@ func _seen_now(id: int, who = null) -> bool:
 	if inv == null:
 		return false
 	return bool(inv.call("has_seen", id))
+
+
+## Побывал ли в лапах героя who хоть один лепесток цветка света.
+func _petal_seen(who = null) -> bool:
+	for id in range(IDs.I.PETAL_R, IDs.I.PETAL_W + 1):
+		if _seen_now(id, who):
+			return true
+	return false
 
 
 func find_recipe_for(item_id: int) -> Dictionary:
@@ -3305,6 +3322,29 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 				_px(img, x, 12, Color(0.8, 0.85, 0.9))
 		"lamp":
 			paint_lantern(img, 2, 0)   # фонарь — как в мире
+		"flower_lamp":
+			# Фонарик-цветок: стеклянный бутон цвета лепестка на ножке с листком, латунные
+			# донце и шапочка (в окне значок рисует сама постройка — MachineIcons).
+			var brass: Color = Color("#C8743A")
+			var stem: Color = Color("#4E9A4A")
+			for y in range(13, 16):
+				_px(img, 7, y, stem)
+				_px(img, 8, y, stem.darkened(0.15))
+			for x in range(9, 12):
+				_px(img, x, 14, stem.lightened(0.15))
+			for x in range(3, 13):
+				_px(img, x, 11, brass)
+				_px(img, x, 12, brass.darkened(0.3))
+			for y in range(2, 11):
+				var half: int = 5 if y >= 4 and y <= 8 else 4
+				for x in range(8 - half, 8 + half):
+					var edge: bool = x == 8 - half or x == 8 + half - 1 or y == 2 or y == 10
+					_px(img, x, y, c.darkened(0.45) if edge else c)
+			for p in [Vector2i(5, 4), Vector2i(5, 5), Vector2i(5, 6), Vector2i(7, 5), Vector2i(8, 5), Vector2i(7, 6), Vector2i(8, 6)]:
+				_px(img, p.x, p.y, c.lightened(0.5))
+			for x in range(6, 10):
+				_px(img, x, 0, brass.darkened(0.3))
+				_px(img, x, 1, brass)
 		"pie":
 			# Вишнёвый пирог: золотистая корочка, решётка из теста, вишенки в окошках.
 			var crust: Color = Color("#E0A458")
