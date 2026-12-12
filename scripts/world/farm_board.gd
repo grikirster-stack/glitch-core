@@ -29,11 +29,12 @@ const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_
 
 
 ## Постройки хозяйства героя: {"places", "pails", "stalls", "mails", "burrows", "orders",
-## "consoles"} — слева направо по миру. Пульты заводных котиков (consoles) хозяина не помнят:
-## в своей игре все они — героя, в сетевой на доску не идут («зовут только свои постройки»).
+## "consoles", "buds"} — слева направо по миру. Пульты заводных котиков (consoles) хозяина не
+## помнят: в своей игре все они — героя, в сетевой на доску не идут («зовут только свои
+## постройки»). Ростки света (buds) — свои, как копилки.
 static func own(hero) -> Dictionary:
 	var out: Dictionary = {"places": [], "pails": [], "stalls": [], "mails": [], "burrows": [], "orders": [],
-			"consoles": []}
+			"consoles": [], "buds": []}
 	if hero == null or not is_instance_valid(hero):
 		return out
 	for m in World.machines.values():
@@ -59,6 +60,8 @@ static func own(hero) -> Dictionary:
 			key = "burrows"
 		elif m is OrderBox:
 			key = "orders"
+		elif m is LightBud:
+			key = "buds"
 		if key != "" and bool(m.mine(hero)):
 			(out[key] as Array).append(m)
 			# Продавец за прилавком — тоже работник (свободное место продавца в список не идёт:
@@ -98,8 +101,9 @@ static func build(hero) -> Dictionary:
 	var burrows: Array = mine["burrows"]
 	var orders: Array = mine["orders"]
 	var consoles: Array = mine["consoles"]
+	var buds: Array = mine["buds"]
 	var empty: bool = places.is_empty() and pails.is_empty() and stall == null and pad == null and burrows.is_empty() \
-			and orders.is_empty() and consoles.is_empty()
+			and orders.is_empty() and consoles.is_empty() and buds.is_empty()
 	var stars: int = Farm.stars(stall.hearts) if stall != null else 0
 	var sections: Array = []
 	var hired: int = 0
@@ -130,6 +134,8 @@ static func build(hero) -> Dictionary:
 			sections.append(_worms(burrows))
 		if not consoles.is_empty():
 			sections.append(_consoles(consoles))
+		if not buds.is_empty():
+			sections.append(_buds(buds))
 	# Кто зовёт: строки «?». У строки появляется «where» — в какой стороне зовущий и как далеко
 	# (журнал дописывает это к тексту, row_text).
 	var asks: int = 0
@@ -536,6 +542,30 @@ static func _consoles(consoles: Array) -> Dictionary:
 					mark = Mark.ASK
 		rows.append(_row(IDs.I.CLOCKWORK, Tr.s("Заводной котик"), text, mark, "", c.cell))
 	return {"title": Tr.s("ЗАВОДНЫЕ КОТИКИ"), "note": (Tr.s("идут: %d") % running) if running > 0 else "", "rows": rows}
+
+
+## Ростки света героя (LightBud, docs/light-flower.md): растёт, ждёт луч или раскрылся. «?» —
+## луч погас посреди роста и раскрывшийся цветок, к которому хозяин ещё не подходил. Росток,
+## что ещё не видел луча, не зовёт: его только что посадили.
+static func _buds(buds: Array) -> Dictionary:
+	var rows: Array = []
+	var open: int = 0
+	for m in buds:
+		var b: LightBud = m
+		var said: Dictionary = b.board_row()
+		var mark: int = Mark.IDLE
+		if bool(said["ask"]):
+			mark = Mark.ASK
+		elif bool(said["ok"]):
+			mark = Mark.OK
+		if b.bloom != 0:
+			open += 1
+		var row: Dictionary = _row(LightBud.petal_of(b.bloom) if b.bloom != 0 else IDs.I.LIGHT_BUD,
+				Tr.s("Цветок света") if b.bloom != 0 else Tr.s("Росток света"), String(said["text"]), mark, "", b.cell)
+		if String(said["why"]) != "":
+			row["why"] = String(said["why"])
+		rows.append(row)
+	return {"title": Tr.s("ЦВЕТЫ СВЕТА"), "note": (Tr.s("раскрылось: %d") % open) if open > 0 else "", "rows": rows}
 
 
 static func _worms(burrows: Array) -> Dictionary:
