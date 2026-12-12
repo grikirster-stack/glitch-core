@@ -153,6 +153,8 @@ static func _items_state() -> Array:
 		}
 		if e.bag_owner != 0:   # мешок погибшего в сети — чей (MP-I, #94)
 			rec["bag_owner"] = e.bag_owner
+		if e.dropped_by != 0:   # выброшена и ждёт, пока бросивший отойдёт (#948)
+			rec["dropped"] = true
 		out.append(rec)
 	return out
 
@@ -469,6 +471,10 @@ static func _place_items(list: Array) -> void:
 		e.despawn = bool(it.get("despawn", true))
 		e.bag = _convert_stack_list(Array(it.get("bag", [])))
 		e.bag_owner = int(it.get("bag_owner", 0))
+		# Выброшенная вещь: кто бросил, файл не помнит — она ждёт, пока рядом не останется никого.
+		# Иначе после загрузки всё выброшенное у ног летело обратно в рюкзак.
+		if bool(it.get("dropped", false)):
+			e.dropped_by = ItemEntity.DROPPED_ANY
 		e.global_position = it.get("pos", Vector2.ZERO)
 		World.add_world_node(e)
 		# _ready() даёт случайный подброс — ставим сохранённое после него.

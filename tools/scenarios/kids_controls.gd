@@ -411,8 +411,9 @@ func _collect_items(node: Node, out: Array) -> void:
 		_collect_items(c, out)
 
 
-## Вещь из рюкзака бросают другу: клик мимо окна со стопкой в руке, клавиша Q над ячейкой.
-## Брошенное летит вперёд дальше радиуса притяжения и само в лапы не возвращается.
+## Вещь из рюкзака бросают другу или просто на землю: клик мимо окна со стопкой в руке,
+## клавиша Q над ячейкой. Брошенное летит вперёд дальше радиуса притяжения и само в лапы не
+## возвращается; бросивший подберёт его, когда отойдёт и вернётся.
 func _drop() -> void:
 	clear_input()
 	await _stand(3)
@@ -461,12 +462,24 @@ func _drop() -> void:
 	await wait(Balance.DROP_PICKUP_DELAY + 0.8)
 	ok("и само в лапы не вернулось", player.inv.count_of(IDs.I.COAL) == had - 5 and _item_on_ground(IDs.I.COAL, player.global_position) != null,
 			"угля в рюкзаке %d" % player.inv.count_of(IDs.I.COAL))
-	# Подошёл — подобрал: брошенное не пропадает.
-	if coal != null and is_instance_valid(coal):
-		player.global_position = Vector2(coal.global_position.x - 24.0, player.global_position.y)
-		player.vel = Vector2.ZERO
+	# Подошёл, не отходя, — брошенное ждёт: бросившему оно в лапы не идёт, пока он не отошёл
+	# от него дальше Balance.DROP_LEAVE_CELLS клеток (#948: выброшенное не возвращается).
+	var floor_y: float = player.global_position.y
+	var beside: Vector2 = Vector2(coal.global_position.x - 24.0, floor_y) if coal != null and is_instance_valid(coal) \
+			else player.global_position
+	player.global_position = beside
+	player.vel = Vector2.ZERO
+	await wait(1.0)
+	ok("подошёл к брошенному сразу — оно ждёт, пока бросивший отойдёт", player.inv.count_of(IDs.I.COAL) == had - 5,
+			"угля в рюкзаке %d" % player.inv.count_of(IDs.I.COAL))
+	# Отошёл дальше десяти клеток и вернулся — подобрал: брошенное не пропадает.
+	player.global_position = beside + Vector2(0.0, -float((Balance.DROP_LEAVE_CELLS + 3) * World.TILE))
+	player.vel = Vector2.ZERO
+	await wait(0.1)
+	player.global_position = beside
+	player.vel = Vector2.ZERO
 	var back: bool = await wait_until(func() -> bool: return player.inv.count_of(IDs.I.COAL) == had, 3.0)
-	ok("подошёл к брошенному — подобрал", back, "угля %d из %d" % [player.inv.count_of(IDs.I.COAL), had])
+	ok("отошёл и вернулся — подобрал", back, "угля %d из %d" % [player.inv.count_of(IDs.I.COAL), had])
 	player.inv.remove_id(IDs.I.COAL, player.inv.count_of(IDs.I.COAL))
 	for e in _all_items():
 		e.queue_free()

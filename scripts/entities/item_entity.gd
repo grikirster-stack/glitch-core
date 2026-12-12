@@ -76,6 +76,14 @@ var pin_cell: Vector2i = Vector2i(-1, -1)
 ## самый старый рассыпается раньше срока.
 static var _pins: Array = []
 
+## Выброшенная вещь (InvOps.drop, #948): бросившему она в лапы не идёт, пока он не отошёл от
+## неё дальше Balance.DROP_LEAVE_CELLS клеток, — потом он снова обычный прохожий. Товарищ
+## берёт её как раньше (бросок — «другу в лапы»). Здесь — номер узла бросившего героя; 0 —
+## вещь не выброшена; DROPPED_ANY — кто бросил, неизвестно (вещь из сохранения; у клиента —
+## любая выброшенная): ждём, пока рядом не останется никого.
+var dropped_by: int = 0
+const DROPPED_ANY: int = -1
+
 ## Тело предмета для столкновений с миром, px.
 const BODY: Vector2 = Vector2(10.0, 10.0)
 ## Сколько раз предмет отскочил от резины (сценарии).
@@ -220,6 +228,34 @@ static func _indoors(h) -> bool:
 	return h.has_method("indoors") and h.indoors()
 
 
+## Вещь выбросил герой h: ему она в лапы не пойдёт, пока он не отойдёт.
+func mark_dropped(h: Node) -> void:
+	dropped_by = h.get_instance_id() if h != null and is_instance_valid(h) else 0
+
+
+## Выброшенная вещь не идёт в лапы герою h: он её бросил и ещё не отходил.
+func held_from(h) -> bool:
+	return dropped_by != 0 and (dropped_by == DROPPED_ANY or dropped_by == h.get_instance_id())
+
+
+## Бросивший отошёл дальше Balance.DROP_LEAVE_CELLS клеток, погиб или вышел из игры — вещь
+## снова берёт любой. Считает тот, кто считает подбор (одиночная, хост).
+func _tick_dropped() -> void:
+	var far: float = float(Balance.DROP_LEAVE_CELLS * World.TILE)
+	if dropped_by == DROPPED_ANY:
+		var heroes: Array = Game.players if not Game.players.is_empty() else [_get_player()]
+		for h in heroes:
+			if h != null and is_instance_valid(h) and not bool(h.get("dead")) \
+					and global_position.distance_to((h as Node2D).global_position) <= far:
+				return
+		dropped_by = 0
+		return
+	var who = instance_from_id(dropped_by)
+	if who == null or not is_instance_valid(who) or not (who is Node2D) or bool(who.get("dead")) \
+			or global_position.distance_to((who as Node2D).global_position) > far:
+		dropped_by = 0
+
+
 ## Срок жизни несобранного предмета и сколько секунд перед концом он мигает: воткнувшаяся
 ## звёздочка торчит недолго.
 func life_time() -> float:
@@ -287,13 +323,16 @@ func _physics_process(delta: float) -> void:
 			modulate.a = 1.0
 	elif modulate.a != 1.0:
 		modulate.a = 1.0   # ждёт хозяина (keep): мигал — перестал
+	if dropped_by != 0:
+		_tick_dropped()
 	var player: Node2D = _get_player()
 	if player == null:
 		_net_bag_fall(delta)   # СЕТЬ (MP-I): мешок падает, пока его некому поднять
 		return
 	# Погибший герой ничего не подбирает: мешок ждёт его на месте смерти. И герой в гостях
 	# (#949): он на карте домика, а раньше добыча с улицы летела к нему сквозь крышу.
-	var alive: bool = not bool(player.get("dead")) and not _indoors(player)
+	# И тот, кто эту вещь выбросил, пока не отошёл от неё (#948).
+	var alive: bool = not bool(player.get("dead")) and not _indoors(player) and not held_from(player)
 	if magnet and not alive:
 		magnet = false
 		grounded = false
@@ -425,6 +464,8 @@ func absorb(other: ItemEntity) -> void:
 	despawn = despawn and other.despawn
 	if not despawn and bag.is_empty():
 		add_to_group(KEEP_GROUP)   # влилась ждущая — кучка ждёт целиком
+	if other.dropped_by != 0:
+		dropped_by = other.dropped_by   # влилась выброшенная — кучка не идёт в лапы бросившему
 	other.count = 0
 	other._unregister()
 	other.queue_free()
@@ -496,6 +537,9 @@ const NIF_DESPAWN: int = 2
 const NIF_MAGNET: int = 4
 ## Воткнут в стену (звёздочка ниндзя): клетку марионетка не знает — отпускает её хост.
 const NIF_PINNED: int = 8
+## Выброшена и ждёт, пока бросивший отойдёт (dropped_by): кто именно бросил, клиент не знает —
+## такую вещь он «на глаз» ни к кому не притягивает, ждёт слова хоста (PROTO 102).
+const NIF_HELD: int = 16
 
 ## Номер предмета в сессии (хост выдаёт 1..65535; 0 — не разослан / не от хоста).
 var net_id: int = 0
@@ -514,7 +558,7 @@ func net_record() -> PackedByteArray:
 	b.encode_s16(7, clampi(roundi(vel.x), -32768, 32767))
 	b.encode_s16(9, clampi(roundi(vel.y), -32768, 32767))
 	b[11] = (NIF_GROUNDED if grounded else 0) | (NIF_DESPAWN if despawn else 0) \
-			| (NIF_MAGNET if magnet else 0) | (NIF_PINNED if pinned else 0)
+			| (NIF_MAGNET if magnet else 0) | (NIF_PINNED if pinned else 0) | (NIF_HELD if dropped_by != 0 else 0)
 	b.encode_u16(12, clampi(roundi(age * 10.0), 0, 0xFFFF))
 	b[14] = clampi(roundi(pickup_delay * 100.0), 0, 255)
 	return b
@@ -531,6 +575,7 @@ func net_apply(b: PackedByteArray, p_bag: Array) -> bool:
 	grounded = (b[11] & NIF_GROUNDED) != 0
 	despawn = (b[11] & NIF_DESPAWN) != 0
 	pinned = (b[11] & NIF_PINNED) != 0
+	dropped_by = DROPPED_ANY if (b[11] & NIF_HELD) != 0 else 0
 	magnet = false
 	age = b.decode_u16(12) / 10.0
 	pickup_delay = b[14] / 100.0
@@ -553,7 +598,8 @@ func _net_puppet(delta: float) -> void:
 	# Мешок погибшего (MP-I, #94) поднимает только владелец, а владельца клиент не знает:
 	# мешок не притягиваем «на глаз», ждём ответа хоста (DESPAWN).
 	var reach: float = Balance.STAR_PICK_DIST if pinned else MAGNET_DIST
-	if not magnet and d < reach and pickup_delay <= 0.0 and bag.is_empty():
+	# Выброшенную вещь тоже не тянем: ближайший герой — скорее всего тот, кто её бросил.
+	if not magnet and d < reach and pickup_delay <= 0.0 and bag.is_empty() and dropped_by == 0:
 		magnet = true
 		_magnet_t = 0.0
 	if magnet:
@@ -605,7 +651,7 @@ func _nearest_hero() -> Node2D:
 			continue
 		if not bool(h.get("net_linked")) or _indoors(h):
 			continue
-		if not net_may_take(h):   # MP-I (#94): мешок — сначала владельцу
+		if not net_may_take(h) or held_from(h):   # MP-I (#94): мешок — сначала владельцу
 			continue
 		var d: float = global_position.distance_squared_to(h.global_position)
 		if d < best_d:

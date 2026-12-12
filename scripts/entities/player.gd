@@ -3754,12 +3754,25 @@ func indoors() -> bool:
 ## стена соседнего дома — после загрузки герой оказывался в ней. Каюту котолёта паркует
 ## рейс (Voyage.park_at_door): там дверца летит вместе с котолётом.
 func street_pos() -> Vector2:
-	var h = house if house != null and is_instance_valid(house) else null
-	if h == null and net_inside:
-		h = World.house_around(global_position)   # прокси хоста: домик — по месту героя
+	var h: Node2D = guest_house()
 	if h is VillageHouse:
 		return (h as VillageHouse).door_pos() + Vector2(0.0, 4.0)
 	return global_position
+
+
+## Домик или котолёт, в котором герой в гостях (null — он на улице). У своего героя — house;
+## у прокси хоста — по месту: карта домика и каюты лежит у двери (HouseInterior.may_cover).
+func guest_house() -> Node2D:
+	if house != null and is_instance_valid(house):
+		return house
+	if not net_inside:
+		return null
+	var h: Node2D = World.house_around(global_position)
+	if h == null and Game.voyage != null:
+		var r = Game.voyage.rocket
+		if r != null and is_instance_valid(r) and HouseInterior.may_cover(r.door_pos(), global_position):
+			h = r
+	return h
 
 
 ## Одно нажатие E у своего героя. Снаружи сначала сюжетная станция, затем дверь
