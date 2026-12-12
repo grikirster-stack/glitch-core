@@ -220,8 +220,8 @@ func _rooms(tag: String) -> void:
 		for x in it.items:
 			var f: int = int(x["f"])
 			var room: Vector2i = it.span_of(f)
-			if not HouseInterior.ACTIONS.has(String(x["kind"])):
-				items_bad.append("%s: у %s нет подписи" % [name, String(x["kind"])])
+			if not HouseInterior.ACTIONS.has(String(x["kind"])) and not CityShop.sells(String(x["kind"])):
+				items_bad.append("%s: у %s нет ни подписи, ни товара" % [name, String(x["kind"])])
 			for k in int(x["w"]):
 				var c: int = int(x["c"]) + k
 				var key: int = f * 100 + c
@@ -479,7 +479,8 @@ func _item_by_door() -> void:
 		return
 	var hint: String = await _use(it, kind)
 	ok("вещь вплотную к двери: E — по вещи, герой остаётся в доме", player.house == found
-			and hint == "[E] — %s" % String(HouseInterior.ACTIONS[kind]), "%s: «%s»" % [kind, hint])
+			and hint != "" and hint != HUD.HINT_HOUSE_OUT and hint == it.hint_at(it.item_pos(_item_of(it, kind))),
+			"%s: «%s»" % [kind, hint])
 	if player.house != found:
 		return
 	player.global_position = it.door_spawn()

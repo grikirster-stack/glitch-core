@@ -960,6 +960,58 @@ def main():
         sun_shifts = secs[2] / daylight
         metric("Белый цветок под солнцем", "секунд луча на белый цветок / светлых секунд в смене", "3–10 смен", f"{sun_shifts:.1f}",
                3.0 <= sun_shifts <= 10.0, "солнце бесплатно: быстрее — горелки не нужны, дольше — ждать скучно")
+    # 7.19 Лавки Города котиков (docs/city.md, ADR-020): за рыбки продают вещи. Меряем, что
+    # лавка — сток, а не источник: товар втрое дороже своего труда (рыбка у прилавка игрока —
+    # около 15 с труда) и вдвое дороже того, что за него дают покупатели и почта, — перепродать
+    # с выгодой нельзя; и что покупка остаётся мелочью, а не целью на несколько смен.
+    cs = e.get("city_shop")
+    if cs:
+        per_fish, unknown, resale, table = [], [], [], []
+        best_buyer = {}
+        for rows in (st["goods"].values() if st else []):
+            for item, count, price, _star in rows:
+                best_buyer[item] = max(best_buyer.get(item, 0.0), price * 2.0 / count)
+        for rows in (ml["goods"].values() if ml else []):
+            for _to, item, count, price in rows:
+                best_buyer[item] = max(best_buyer.get(item, 0.0), price * ml["max"] / count)
+        top_price = 0
+        for goods in cs["goods"].values():
+            for item, count, price in goods:
+                top_price = max(top_price, price)
+                # Труд — по Городу; чего в Городе не добыть (шишка, спора) — по самому дешёвому краю.
+                known = [vals[b][item] for b in vals if item in vals[b]]
+                labor = vals["city"].get(item, min(known) if known else None)
+                if labor is None:
+                    unknown.append(name(item))
+                    continue
+                per_fish.append((labor * count / price, f"{name(item)} × {count} за {price}"))
+                sell = best_buyer.get(item, 0.0)
+                if sell and price / count < sell * cs["resale_markup"]:
+                    resale.append(f"{name(item)}: {price / count:.1f} в лавке, {sell:.1f} у покупателя")
+                table.append((name(item), count, price, labor * count))
+        per_fish.sort()
+        limit = cs["fish_seconds"] / cs["labor_markup"]
+        w(f"\nЛавки Города котиков продают за рыбки товар дня — по кругу, смена за сменой. Рыбки в лавках только уходят. "
+          f"Правило цены: не меньше {cs['labor_markup']:g} цен труда (рыбка — {cs['fish_seconds']:g} с труда, то есть не больше "
+          f"{limit:g} с труда за рыбку) и не меньше {cs['resale_markup']} цен, которые дают покупатели у прилавка игрока и почта.\n")
+        w("| Товар | Штук | Рыбок | Труд | Труда за рыбку |")
+        w("|---|---|---|---|---|")
+        for title, count, price, labor in table:
+            w(f"| {title} | {count} | {price} | {fmt(labor)} | {labor / price:.1f} с |")
+        w("")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        if per_fish:
+            metric("Лавка дороже труда", "цена труда в товаре / цена в рыбках", f"≤ {limit:g} с",
+                   f"{per_fish[0][0]:.1f}–{per_fish[-1][0]:.1f} с ({per_fish[0][1]} — {per_fish[-1][1]})",
+                   per_fish[-1][0] <= limit, "дешевле — проще купить, чем добыть: лавка заменяет игру")
+        metric("Лавка: труд товара известен", "товары, которых не добыть ни в одном краю", "нет",
+               "все добываются" if not unknown else "; ".join(unknown), not unknown)
+        metric("Лавка: перепродажа в убыток", "цена в лавке / лучшая цена покупателя и почты", f"≥ {cs['resale_markup']}",
+               "выгодной нет" if not resale else "; ".join(resale), not resale, "иначе лавка печатает рыбки")
+        metric("Лавка: покупка — мелочь", "самый дорогой товар / доход за смену", "≤ 50 %",
+               f"{top_price} рыбок, {top_price / income_1 * 100:.0f} %", top_price / income_1 <= 0.5,
+               "цели на несколько смен — лавка героя, навыки и ателье")
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:
