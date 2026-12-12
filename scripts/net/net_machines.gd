@@ -338,11 +338,14 @@ const SIG_MAGNET: int = 1 << 21
 ## Предмет ждёт хозяина (ItemEntity.keep): срок жизни снят. Клиенту это уходит флагом записи
 ## (NIF_DESPAWN) — подпись меняется, даже если предмет уже снова лежит, как лежал.
 const SIG_KEEP: int = 1 << 30
+## Выброшенная вещь ждёт, пока бросивший отойдёт (ItemEntity.dropped_by): клиент такую «на
+## глаз» не притягивает — и должен узнать, когда ждать она перестала.
+const SIG_HELD: int = 1 << 31
 
 
 func _sig(e) -> int:
 	return (e.count & 0xFFFFF) | (SIG_GROUNDED if e.grounded else 0) | (SIG_MAGNET if e.magnet else 0) \
-			| (e.bag.size() << 22) | (0 if e.despawn else SIG_KEEP)
+			| (e.bag.size() << 22) | (0 if e.despawn else SIG_KEEP) | (SIG_HELD if e.dropped_by != 0 else 0)
 
 
 func _item_payload(e) -> PackedByteArray:

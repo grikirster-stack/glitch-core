@@ -1514,7 +1514,7 @@ func _draw_bottom(origin: Vector2) -> void:
 	if not held.is_empty() and UI.touch_on:
 		# Палец: ни ЛКМ, ни ПКМ — только тап.
 		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "тап по ячейке — положить",
-				"бросить — другу в лапы", "закроешь — вернётся в рюкзак"]
+				"бросить — на землю или другу в лапы", "закроешь — вернётся в рюкзак"]
 	elif not held.is_empty():
 		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "ЛКМ по ячейке — положить",
 				"ПКМ — положить 1", "Q или клик мимо окна — бросить", "закроешь панель — вернётся в инвентарь"]
@@ -1736,7 +1736,7 @@ func _tooltip_for(t: Dictionary) -> Array:
 				else:
 					out.append(_line("Shift+ЛКМ — переложить в хотбар", C_HEAD))
 				out.append(_line("ЛКМ — взять в руку, ПКМ — взять половину", C_DIM))
-				out.append(_line("Q — бросить одну штуку вперёд, другу в лапы", C_DIM))
+				out.append(_line("Q — бросить одну штуку вперёд: на землю или другу в лапы", C_DIM))
 		"ask":
 			out = _ask_tooltip(int(t["i"]))
 		"order":
@@ -1751,7 +1751,7 @@ func _tooltip_for(t: Dictionary) -> Array:
 			out.append(_line("Тап по ячейке переложит стопку: из сундука в рюкзак или обратно. Ещё раз — отмена.", C_TEXT))
 		"inspect":
 			if not held.is_empty():
-				out.append(_line("Бросить стопку из лапы вперёд — другу. Подобрать её сможет любой.", C_TEXT))
+				out.append(_line("Бросить стопку из лапы вперёд. Друг подберёт сразу, ты сам — когда отойдёшь и вернёшься.", C_TEXT))
 			else:
 				out.append(_line("Тап по ячейке или рецепту покажет, что это и хватает ли. Ещё раз — спрятать.", C_TEXT))
 		"close":

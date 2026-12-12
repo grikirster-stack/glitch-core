@@ -1337,6 +1337,14 @@ msgstr "Those words came out as purring: don't tell about yourself in the chat"
 msgid "Эти слова прозвучали мурчанием: так говорить в игре не надо"
 msgstr "Those words came out as purring: that's not how we talk in this game"
 
+#: scripts/net/inv_ops.gd
+msgid "Брошено: {item} ×{n}. Отойди и вернись — возьмёшь."
+msgstr "Dropped: {item} ×{n}. Walk away and come back to take it."
+
+#: scripts/net/inv_ops.gd
+msgid "За дверь: {item} ×{n}. Отойди и вернись — возьмёшь."
+msgstr "Out the door: {item} ×{n}. Walk away and come back to take it."
+
 #: scripts/net/net_away.gd
 msgid "%d дн"
 msgstr "%d d"

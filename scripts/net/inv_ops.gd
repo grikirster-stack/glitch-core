@@ -230,9 +230,21 @@ static func return_hand(p: Player, chest, hand: Array) -> void:
 	hand[0] = ItemStack.new()
 
 
+## Что сказать бросившему: вещь, число и как взять её обратно. Строка — в одну линию внизу
+## рюкзака: на телефоне стоя там 488 px (замер: самое длинное имя и «×64» — 486 px). В гостях
+## (at_door) — в домике и в каюте котолёта — вещь летит за дверь, на улицу.
+static func drop_text(id: int, n: int, at_door: bool = false) -> String:
+	var args: Dictionary = {"item": DB.item_name(id), "n": n}
+	if at_door:
+		return Tr.f("За дверь: {item} ×{n}. Отойди и вернись — возьмёшь.", args)
+	return Tr.f("Брошено: {item} ×{n}. Отойди и вернись — возьмёшь.", args)
+
+
 ## Бросить n предметов из ячейки: вещь летит вперёд от героя, дальше радиуса притяжения —
 ## другу в лапы, а не обратно в рюкзак (Balance.DROP_THROW). Раньше она падала под ноги и
-## через полсекунды возвращалась бросившему. Итог: {n, text, tone}.
+## через полсекунды возвращалась бросившему. Бросившему она не идёт в лапы, пока он не отошёл
+## от неё (ItemEntity.dropped_by, #948): у стены, в яме и на бегу бросок не улетал дальше
+## притяжения, и выброшенное через полторы секунды снова было в рюкзаке. Итог: {n, text, tone}.
 static func drop(p: Player, arr: Array, index: int, n: int) -> Dictionary:
 	if index < 0 or index >= arr.size() or n <= 0:
 		return {"n": 0, "text": "", "tone": Tone.DIM}
@@ -249,11 +261,16 @@ static func drop(p: Player, arr: Array, index: int, n: int) -> Dictionary:
 		return {"n": 1, "text": "Прокат забрал %s: прокатное не выбрасывают" % DB.item_name(gear).to_lower(),
 				"tone": Tone.INFO}
 	var k: int = s.take(n)
-	var e: ItemEntity = ItemEntity.drop(id, k, p.global_position + Vector2(0.0, -4.0))
-	e.vel = Vector2(float(p.facing) * Balance.DROP_THROW.x, Balance.DROP_THROW.y)
+	# В гостях (домик, каюта котолёта) герой ходит по своей карте поверх мира: место, где он
+	# стоит, в мире — воздух над улицей или стена соседнего дома. Вещь ложится за дверь.
+	var host: Node2D = p.guest_house()
+	var at: Vector2 = host.door_pos() + Vector2(0.0, 4.0) if host != null else p.global_position
+	var e: ItemEntity = ItemEntity.drop(id, k, at + Vector2(0.0, -4.0))
+	e.vel = Vector2.ZERO if host != null else Vector2(float(p.facing) * Balance.DROP_THROW.x, Balance.DROP_THROW.y)
 	e.pickup_delay = Balance.DROP_PICKUP_DELAY
+	e.mark_dropped(p)
 	p.inv.changed.emit()
-	return {"n": k, "text": "Брошено: %s ×%d" % [DB.item_name(id), k], "tone": Tone.INFO}
+	return {"n": k, "text": drop_text(id, k, host != null), "tone": Tone.INFO}
 
 
 ## Хотбар: выбрать ячейку i.

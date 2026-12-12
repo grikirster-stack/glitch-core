@@ -85,7 +85,7 @@
  "scripts/machines/worm_burrow.gd": 54,
  "scripts/machines/worm_feeder.gd": 5,
  "scripts/main.gd": 23,
- "scripts/net/inv_ops.gd": 54,
+ "scripts/net/inv_ops.gd": 53,
  "scripts/net/lan_discovery.gd": 3,
  "scripts/net/links.gd": 5,
  "scripts/net/net_chat.gd": 6,

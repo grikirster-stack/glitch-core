@@ -6,6 +6,7 @@ extends ScenarioBase
 ##  * вошёл — герой не цель: двойник у него «за спиной» не гонится и не замахивается — ни
 ##    урона, ни звука удара;
 ##  * запись мира в гостях кладёт в файл место у двери на улице;
+##  * вещь, выброшенная в гостях, ложится за дверь и сама в лапы не возвращается (#948);
 ##  * вещь с улицы к герою в домике не летит;
 ##  * вышел — снова цель: вещь подбирается, двойник бьёт.
 
@@ -84,6 +85,29 @@ func run() -> void:
 	player.vel = Vector2.ZERO
 	await wait(0.2)
 
+	# --- Вещь, выброшенная в гостях, ложится за дверь, на улицу (#948): место героя на карте
+	# домика в мире — воздух над улицей или стена соседнего дома.
+	var coal0: int = player.inv.count_of(IDs.I.COAL)
+	player.inv.add(IDs.I.COAL, 1)
+	UI.toggle_inventory()
+	await wait(0.2)
+	UI.panel.mouse_pos = UI.panel._inv_slot_rect(slot_of(IDs.I.COAL)).get_center()
+	key_event(KEY_Q)
+	await wait(0.15)
+	var key_up: InputEventKey = InputEventKey.new()
+	key_up.keycode = KEY_Q
+	key_up.pressed = false
+	Input.parse_input_event(key_up)
+	await wait(0.1)
+	UI.panel.close()
+	await wait(0.8)
+	var thrown: ItemEntity = _ground(IDs.I.COAL)
+	ok("вещь, выброшенная в домике, ложится за дверь — и об этом сказано", thrown != null
+			and thrown.global_position.distance_to(home.door_pos()) < 24.0 and player.inv.count_of(IDs.I.COAL) == coal0
+			and UI.panel.last_feedback == InvOps.drop_text(IDs.I.COAL, 1, true),
+			"до двери %.0f px, «%s»" % [thrown.global_position.distance_to(home.door_pos()) if thrown != null else -1.0,
+			UI.panel.last_feedback])
+
 	# --- Вещь с улицы в домик не летит.
 	var stone0: int = player.inv.count_of(IDs.I.STONE)
 	var thing: ItemEntity = ItemEntity.drop(IDs.I.STONE, 1, home.door_pos() + Vector2(0.0, -6.0))
@@ -102,6 +126,11 @@ func run() -> void:
 	ok("E у двери изнутри — герой на улице", player.house == null and not player.indoors() and player.net_targetable())
 	ok("вышел — вещь с улицы подобрал", await wait_until(func() -> bool:
 		return player.inv.count_of(IDs.I.STONE) == stone0 + 1, 4.0))
+	await wait(Balance.DROP_PICKUP_DELAY + 0.5)
+	ok("а выброшенное за дверь в лапы не идёт, пока герой не отошёл", _ground(IDs.I.COAL) != null
+			and player.inv.count_of(IDs.I.COAL) == coal0, "угля %d, было %d" % [player.inv.count_of(IDs.I.COAL), coal0])
+	if _ground(IDs.I.COAL) != null:
+		_ground(IDs.I.COAL).queue_free()
 	player.hp = Player.MAX_HP
 	player.invuln = 0.0
 	hp0 = player.hp
@@ -133,6 +162,25 @@ func _stand_at_door(home: VillageHouse) -> void:
 
 func _doppel_behind() -> Phantom:
 	return spawn_phantom_at(player.global_position + Vector2(-26.0 * float(player.facing), 0.0), "doppel") as Phantom
+
+
+## Лежащий в мире предмет id (null — такого нет).
+func _ground(id: int) -> ItemEntity:
+	var found: Array = []
+	_collect(get_tree().root, found)
+	for e in found:
+		if int(e.item_id) == id:
+			return e
+	return null
+
+
+func _collect(node: Node, out: Array) -> void:
+	if node is ItemEntity:
+		if not node.is_queued_for_deletion():
+			out.append(node)
+		return
+	for c in node.get_children():
+		_collect(c, out)
 
 
 func _dismiss(foe: Phantom) -> void:
