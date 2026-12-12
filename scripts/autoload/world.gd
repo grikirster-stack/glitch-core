@@ -6001,6 +6001,9 @@ const CITY_EDGE: int = 24
 ## Домов в квартале (от и до) и ширина переулка между кварталами, клеток.
 const CITY_BLOCK: Vector2i = Vector2i(2, 4)
 const CITY_ALLEY: int = 3
+## Сквер: первый переулок по обе стороны площади, клеток. В нём фонарь, колоски, дерево и
+## гнездо пыхтунов.
+const CITY_GARDEN: int = 9
 ## Сколько домов самое меньшее встаёт за площадкой (в сторону от деревни) и за Мурградом.
 const CITY_WING_MIN: Vector2i = Vector2i(5, 3)
 var bakery: VillageHouse = null
@@ -6013,6 +6016,9 @@ var city_span: Vector2i = Vector2i(-1, -1)
 var city_lots: Array[Vector2i] = []
 ## Деревья в переулках города: клетка земли под стволом. Сажает _place_plants.
 var city_trees: Array[Vector2i] = []
+## Растения скверов у площади: вид → клетки земли. Колоски и гнёзда сажает
+## _place_pie_plants, каучуковые деревья — _place_rubber_trees (первыми, у лагеря).
+var city_spots: Dictionary = {"wheat": [], "nest": [], "rubber": []}
 ## Колонки, которые город выровнял под улицу (1 — да): по ним загрузка достраивает город
 ## в мире, записанном прежней версией (city_cells).
 var _city_cols: PackedByteArray = PackedByteArray()
@@ -6077,6 +6083,7 @@ func _place_city() -> void:
 	city_span = Vector2i(-1, -1)
 	city_lots.clear()
 	city_trees.clear()
+	city_spots = {"wheat": [], "nest": [], "rubber": []}
 	_city_cols.resize(W)
 	_city_cols.fill(0)
 	var want: int = int(Biomes.gen(biome, "houses", 0))
@@ -6095,8 +6102,8 @@ func _place_city() -> void:
 	var vx: int = village_cell.x
 	if vx < 0:
 		# Деревни нет (мир для сверки при загрузке): кварталы по обе стороны площади.
-		_city_run(r, right_start, 1, W - CITY_EDGE - right_start, (want + 1) / 2, ["bakery"], sq_floor, -1)
-		_city_run(r, left_start, -1, left_start - CITY_EDGE + 1, want / 2, ["hall"], sq_floor, -1)
+		_city_run(r, right_start, 1, W - CITY_EDGE - right_start, (want + 1) / 2, ["bakery"], sq_floor, -1, true)
+		_city_run(r, left_start, -1, left_start - CITY_EDGE + 1, want / 2, ["hall"], sq_floor, -1, true)
 	else:
 		var v0: int = vx - VILLAGE_HALF - 1   # первая клетка улицы слева от Мурграда
 		var v1: int = vx + VILLAGE_HALF + 1   # и справа
@@ -6105,22 +6112,24 @@ func _place_city() -> void:
 		# 1. От площади до Мурграда — сплошь. Пекарня — первой, у самой площадки.
 		var mid_from: int = right_start if side > 0 else left_start
 		var mid_room: int = v0 - right_start + 1 if side > 0 else left_start - v1 + 1
-		var mid: int = _city_run(r, mid_from, side, mid_room, -1, ["bakery"], sq_floor, v_floor)
+		var mid: int = _city_run(r, mid_from, side, mid_room, -1, ["bakery"], sq_floor, v_floor, true)
 		# 2. За площадью, в сторону от деревни: ратуша с часами и кварталы за ней.
 		var rest: int = maxi(want - mid, CITY_WING_MIN.x + CITY_WING_MIN.y)
 		var far_want: int = maxi(CITY_WING_MIN.x, (rest * 3 + 2) / 5)
 		var far_from: int = left_start if side > 0 else right_start
 		var far_room: int = left_start - CITY_EDGE + 1 if side > 0 else W - CITY_EDGE - right_start
 		var first: Array = ["hall"] if bakery != null else ["bakery", "hall"]
-		_city_run(r, far_from, -side, far_room, far_want, first, sq_floor, -1)
+		_city_run(r, far_from, -side, far_room, far_want, first, sq_floor, -1, true)
 		# 3. За Мурградом: деревня — старая часть города, а не его край.
 		var out_want: int = maxi(CITY_WING_MIN.y, rest - far_want)
 		var out_from: int = v1 if side > 0 else v0
 		var out_room: int = W - CITY_EDGE - v1 if side > 0 else v0 - CITY_EDGE + 1
-		_city_run(r, out_from, side, out_room, out_want, [], v_floor, -1)
+		_city_run(r, out_from, side, out_room, out_want, [], v_floor, -1, false)
 		span = Vector2i(mini(span.x, v0), maxi(span.y, v1))
-	for lot in city_lots:
-		span = Vector2i(mini(span.x, lot.x - CITY_ALLEY), maxi(span.y, lot.y - 1 + CITY_ALLEY))
+	# Город — всё, что выровнено под улицу: кварталы с переулками и скверами.
+	for x in W:
+		if _city_cols[x] != 0:
+			span = Vector2i(mini(span.x, x), maxi(span.y, x))
 	city_span = Vector2i(clampi(span.x, 0, W - 1), clampi(span.y, 0, W - 1))
 
 
@@ -6128,11 +6137,13 @@ func _place_city() -> void:
 ## улица (1 вправо, −1 влево), room — сколько клеток есть, count — сколько домов поставить
 ## (−1 — сколько влезет). specials — особые дома первыми: "bakery", "hall". anchor — высота
 ## пола у начала (площадь или Мурград); end_floor — у конца (−1 — конец свободен, пол идёт
-## за рельефом не круче ступеньки на квартал). Возвращает, сколько домов встало.
+## за рельефом не круче ступеньки на квартал). garden — отрезок идёт от площади: первый
+## переулок на нём — сквер (CITY_GARDEN). Возвращает, сколько домов встало.
 func _city_run(r: RandomNumberGenerator, from: int, dir: int, room: int, count: int, specials: Array,
-		anchor: int, end_floor: int) -> int:
+		anchor: int, end_floor: int, garden: bool) -> int:
 	# 1. Дома по порядку от начала отрезка и разбивка на кварталы.
-	var blocks: Array = []        # квартал: {"off": сдвиг от начала, "w": ширина, "homes": [VillageHouse]}
+	# Квартал: {"off": сдвиг от начала, "w": ширина, "gap": переулок за ним, "homes": [VillageHouse]}.
+	var blocks: Array = []
 	var block: Dictionary = {}
 	var block_size: int = 0
 	var used: int = 0
@@ -6152,7 +6163,8 @@ func _city_run(r: RandomNumberGenerator, from: int, dir: int, room: int, count: 
 		var fp: Vector2i = h.footprint()
 		var w: int = fp.y - fp.x
 		if block.is_empty():
-			block = {"off": used, "w": 0, "homes": []}
+			block = {"off": used, "w": 0, "homes": [],
+					"gap": CITY_GARDEN if garden and blocks.is_empty() else CITY_ALLEY}
 			block_size = r.randi_range(CITY_BLOCK.x, CITY_BLOCK.y)
 		if used + w > room:
 			h.free()
@@ -6165,8 +6177,8 @@ func _city_run(r: RandomNumberGenerator, from: int, dir: int, room: int, count: 
 		total += 1
 		if (block["homes"] as Array).size() >= block_size:
 			blocks.append(block)
+			used += int(block["gap"])
 			block = {}
-			used += CITY_ALLEY
 	if not block.is_empty() and not (block["homes"] as Array).is_empty():
 		blocks.append(block)
 	# 2. Квартал у воды и всё, что за ним, не строим: город кончается на берегу.
@@ -6213,10 +6225,11 @@ func _city_run(r: RandomNumberGenerator, from: int, dir: int, room: int, count: 
 		var x0: int = from + int(b["off"]) if dir > 0 else from - int(b["off"]) - bw + 1
 		var fl: int = floors[k]
 		# Переулок за кварталом — на его же высоте: ступенька приходится на начало следующего.
-		var a0: int = x0 + bw if dir > 0 else x0 - CITY_ALLEY
-		var alley_fits: bool = a0 >= run_lo and a0 + CITY_ALLEY - 1 <= run_hi
-		_city_level(maxi(run_lo, mini(x0, a0)), mini(run_hi + 1, maxi(x0 + bw, a0 + CITY_ALLEY)), fl)
-		built_to = a0 + CITY_ALLEY if dir > 0 else a0 - 1
+		var gap: int = int(b["gap"])
+		var a0: int = x0 + bw if dir > 0 else x0 - gap
+		var alley_fits: bool = a0 >= run_lo and a0 + gap - 1 <= run_hi
+		_city_level(maxi(run_lo, mini(x0, a0)), mini(run_hi + 1, maxi(x0 + bw, a0 + gap)), fl)
+		built_to = a0 + gap if dir > 0 else a0 - 1
 		var cur: int = x0 if dir > 0 else x0 + bw   # dir > 0 — левый край следующего дома, иначе — за правым
 		for h in (b["homes"] as Array):
 			var house: VillageHouse = h
@@ -6244,11 +6257,11 @@ func _city_run(r: RandomNumberGenerator, from: int, dir: int, room: int, count: 
 		# Горожанин гуляет вдоль своего квартала и переулка за ним (ровная улица).
 		var walker: CityCat = CityCat.create(village_decor.size(), int(world_seed),
 				float(maxi(run_lo, mini(x0, a0)) * TILE) + 12.0,
-				float(mini(run_hi + 1, maxi(x0 + bw, a0 + CITY_ALLEY)) * TILE) - 12.0, float(fl * TILE) - 11.0)
+				float(mini(run_hi + 1, maxi(x0 + bw, a0 + gap)) * TILE) - 12.0, float(fl * TILE) - 11.0)
 		add_world_node(walker)
 		village_decor.append(walker)
 		# Фонарь в переулке — обычный фонарь-светильник на кронштейне; через раз — ещё и дерево.
-		var lx: int = a0 + (0 if dir > 0 else CITY_ALLEY - 1)
+		var lx: int = a0 + (0 if dir > 0 else gap - 1)
 		if alley_fits and lx > 2 and lx < W - 3:
 			var lamp: VillageLamp = VillageLamp.new()
 			lamp.side = dir
@@ -6258,8 +6271,17 @@ func _city_run(r: RandomNumberGenerator, from: int, dir: int, room: int, count: 
 			village_decor.append(lamp)
 			if get_tile_v(lc) == IDs.T.AIR:
 				set_tile_raw(lc.x, lc.y, IDs.T.LIGHT_CRYSTAL)
-			# Дерево — в каждом втором переулке отрезка: вишни и яблоки растут прямо в городе.
-			if k % 2 == 0:
+			if gap == CITY_GARDEN:
+				# Сквер у площади: колоски, дерево и гнездо пыхтунов — мука, яйцо и сок (или
+				# вишни) находятся в первой же прогулке, как на лугах других краёв.
+				(city_spots["wheat"] as Array).append(Vector2i(lx + dir * 2, fl))
+				(city_spots["nest"] as Array).append(Vector2i(lx + dir * 8, fl))
+				if Biomes.rubber_grows(biome):
+					(city_spots["rubber"] as Array).append(Vector2i(lx + dir * 5, fl))
+				else:
+					city_trees.append(Vector2i(lx + dir * 5, fl))
+			elif k % 2 == (1 if garden else 0):
+				# Дерево — в каждом втором переулке: вишни и яблоки растут прямо в городе.
 				city_trees.append(Vector2i(lx + dir * 2, fl))
 	# Между последним кварталом и Мурградом остаётся кусок улицы — на высоте деревни.
 	if end_floor >= 0:
@@ -6620,16 +6642,12 @@ func _place_plants() -> void:
 				var gx: int = left + int(gp[1])
 				_add_plant(String(gp[0]), gx, ground)
 				taken.append(gx)
-	# Город котиков: в переулках — сакуры и яблони (вишни к пирогу растут прямо в городе), а
-	# на улицу перед домами растения мира не встают: вся мостовая для них занята.
+	# Город котиков: в переулках — сакуры и яблони (вишни к пирогу растут прямо в городе). На
+	# мостовую дикие растения не встают (is_paved): их место — за городом.
 	for k in city_trees.size():
 		var tc: Vector2i = city_trees[k]
 		_add_plant("sakura" if k % 2 == 0 else "apple", tc.x, tc.y)
 		taken.append(tc.x)
-	if city_span.x >= 0:
-		for x in range(city_span.x, city_span.y + 1, PLANT_GAP - 1):
-			taken.append(x)
-		taken.append(city_span.y)
 	var kinds: Array = Biomes.plant_kinds(biome)
 	if not WorldPack.plant_kinds().is_empty():
 		kinds = WorldPack.plant_kinds()   # свой мир сервера: свои виды растений
@@ -6639,7 +6657,7 @@ func _place_plants() -> void:
 		tries += 1
 		var x: int = r.randi_range(6, W - 7)
 		var ground: int = surface[x]
-		if absi(x - W / 2) <= 26:
+		if absi(x - W / 2) <= 26 or is_paved(x):
 			continue
 		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
 			continue
@@ -6707,9 +6725,17 @@ func _place_pie_plants(kind: String, taken: Array[int]) -> void:
 	r.seed = int(world_seed) ^ int(spec["salt"])
 	var near: Vector2i = spec["near"]
 	var n: int = 0
+	# Город котиков: у лагеря — улицы, и первые колоски и гнёзда растут в скверах у площади.
+	for c in city_spots[kind]:
+		_add_plant(kind, (c as Vector2i).x, (c as Vector2i).y)
+		taken.append((c as Vector2i).x)
+		n += 1
+	var in_gardens: bool = n > 0
 	# Первые два — у лагеря, по одному с каждой стороны: сначала под боком у растений,
 	# потом — где придётся.
 	for side in [-1, 1]:
+		if in_gardens:
+			break
 		var put: bool = false
 		for snug in [true, false]:
 			for attempt in 80:
@@ -6741,8 +6767,8 @@ func _pie_plant_spot(x: int, taken: Array[int], snug: bool = false) -> bool:
 		return false
 	if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
 		return false
-	if city_built(x):
-		return false   # Город котиков: перед домом — улица; колоски и гнёзда — в переулках
+	if is_paved(x):
+		return false   # Город котиков: на мостовой не растут; их место — скверы и луг за городом
 	var ground: int = surface[x]
 	if get_tile(x, ground) != IDs.T.GRASS or ground > SEA_LEVEL:
 		return false
@@ -6833,7 +6859,7 @@ func _place_spot_trees(taken: Array[int]) -> void:
 		if n >= SPOT_TREES_MAX:
 			return
 		var ground: int = surface[x]
-		if absi(x - W / 2) <= 26 or get_tile(x, ground) != IDs.T.GRASS or ground > SEA_LEVEL:
+		if absi(x - W / 2) <= 26 or get_tile(x, ground) != IDs.T.GRASS or ground > SEA_LEVEL or is_paved(x):
 			continue
 		if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
 			continue
@@ -6868,7 +6894,15 @@ func _place_rubber_trees(taken: Array[int]) -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = int(world_seed) ^ RUBBER_TREE_SALT
 	var n: int = 0
+	# Город котиков: у лагеря — улицы, и первые деревья растут в скверах у площади.
+	for c in city_spots["rubber"]:
+		_add_plant("rubber", (c as Vector2i).x, (c as Vector2i).y)
+		taken.append((c as Vector2i).x)
+		n += 1
+	var in_gardens: bool = n > 0
 	for side in [-1, 1]:
+		if in_gardens:
+			break
 		for attempt in 80:
 			var x: int = W / 2 + side * r.randi_range(RUBBER_NEAR.x, RUBBER_NEAR.y)
 			if _rubber_spot(x, taken):
@@ -6888,7 +6922,7 @@ func _place_rubber_trees(taken: Array[int]) -> void:
 
 ## Годится ли столбец x под дикое каучуковое дерево.
 func _rubber_spot(x: int, taken: Array[int]) -> bool:
-	if x < 6 or x > W - 7 or absi(x - W / 2) <= 26:
+	if x < 6 or x > W - 7 or absi(x - W / 2) <= 26 or is_paved(x):
 		return false
 	if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
 		return false

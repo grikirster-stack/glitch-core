@@ -261,7 +261,27 @@ func _nature() -> void:
 			if cx >= l.x and cx < l.y:
 				inside.append("%s в доме %s" % [kind, l])
 	ok("дикие растения на участки домов не встают", inside.is_empty(), str(inside))
-	ok("в переулках растут сакуры и яблони", alley >= 3 and alley == World.city_trees.size(), "%d из %d" % [alley, World.city_trees.size()])
+	ok("в переулках растут сакуры и яблони", alley >= 2 and alley == World.city_trees.size(), "%d из %d" % [alley, World.city_trees.size()])
+	# Сквер у площади: мука, яйцо и сок — в первой же прогулке, как на лугах других краёв.
+	var near: Dictionary = {}
+	var off_spot: Array = []
+	for kind in ["wheat", "nest", "rubber"]:
+		for c in World.city_spots[kind]:
+			var cell: Vector2i = c
+			var found: bool = false
+			for p in World.plants:
+				if String((p as Plant).kind) == kind and World.world_to_cell((p as Plant).global_position).x == cell.x:
+					found = true
+			if not found or World.city_built(cell.x) or World.get_tile(cell.x, cell.y) != IDs.T.GRASS \
+					or World.get_tile(cell.x, cell.y - 1) != IDs.T.AIR:
+				off_spot.append("%s %s" % [kind, cell])
+			# «У лагеря» — как на лугах других краёв: World.PIE_PLANTS и RUBBER_NEAR.
+			var reach: int = World.RUBBER_NEAR.y if kind == "rubber" else int(World.PIE_PLANTS[kind]["near"].y)
+			if absi(cell.x - World.W / 2) <= reach:
+				near[kind] = int(near.get(kind, 0)) + 1
+	ok("в сквере у площади растут колоски, гнездо пыхтунов и каучуковое дерево — в первой же прогулке от лагеря",
+			off_spot.is_empty() and int(near.get("wheat", 0)) >= 1 and int(near.get("nest", 0)) >= 1
+			and int(near.get("rubber", 0)) >= 1, "у лагеря %s, не на месте %s" % [near, off_spot])
 	ok("всё для пирога в мире города есть: колоски, гнёзда пыхтунов, сакуры", int(kinds.get("wheat", 0)) >= 6
 			and int(kinds.get("nest", 0)) >= 4 and int(kinds.get("sakura", 0)) >= 3, str(kinds))
 	# Город не закапывает подземелье: вентиляции на месте, терминалы руин целы.
