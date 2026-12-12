@@ -132,7 +132,7 @@
  "scripts/world/keeper_head.gd": 22,
  "scripts/world/keeper_rules.gd": 22,
  "scripts/world/mail.gd": 36,
- "scripts/world/map_editor.gd": 43,
+ "scripts/world/map_editor.gd": 40,
  "scripts/world/pack_report.gd": 54,
  "scripts/world/scheme_code.gd": 6,
  "scripts/world/village.gd": 37,

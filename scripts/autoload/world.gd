@@ -60,6 +60,12 @@ var beacon_cell: Vector2i = Vector2i.ZERO
 ## Сундук лагеря: кирка нет, светокристаллы, уголь и стартовое ядро.
 var camp_chest_cell: Vector2i = Vector2i(-1, -1)
 var spawn_point: Vector2 = Vector2.ZERO
+## Блок «старт» редактора карты (docs/adr/0011-workshop.md, § 6): клетка, где котик начинает
+## игру на этой карте. NO_START — блока нет: котик начинает у лагеря (camp_spawn).
+const NO_START: Vector2i = Vector2i(-1, -1)
+var start_cell: Vector2i = NO_START
+## Где котик начинает без блока «старт»: место у лагеря, которое выбрал генератор.
+var camp_spawn: Vector2 = Vector2.ZERO
 var lights: Array[Dictionary] = []
 var machines: Dictionary = {}       # Vector2i -> Node (машина)
 ## Канатка (docs/ski.md, пакет 2): канаты между опорами и гондолы.
@@ -523,6 +529,8 @@ func generate(p_seed: int) -> void:
 	_build_astar()
 	var t_end: int = Time.get_ticks_usec()
 	spawn_point = Vector2(float((bx - 4) * TILE) + TILE * 0.5, float(surface[bx] * TILE) - 12.0)
+	camp_spawn = spawn_point
+	start_cell = NO_START
 	_reset_explored()   # туман войны (#59): закрыто всё, кроме старта
 	_census_ores()      # бесконечная игра (#174): цель отрастания — эта перепись
 
@@ -5009,6 +5017,8 @@ func save_state() -> Dictionary:
 		"beacon_cell": beacon_cell,
 		"camp_chest_cell": camp_chest_cell,
 		"spawn_point": spawn_point,
+		"start_cell": start_cell,
+		"camp_spawn": camp_spawn,
 		"ruin_signs": signs,
 		# Оборона (#31): шлюзы и решётки с их HP (реестры, которые ведёт set_tile).
 		"airlocks": airlocks.keys(),
@@ -5093,6 +5103,9 @@ func load_state(d: Dictionary) -> bool:
 	beacon_cell = d.get("beacon_cell", beacon_cell)
 	camp_chest_cell = d.get("camp_chest_cell", camp_chest_cell)
 	spawn_point = d.get("spawn_point", spawn_point)
+	# Блок «старт»: в файле без него котик начинает там же, где начинал, — у лагеря.
+	start_cell = d.get("start_cell", NO_START)
+	camp_spawn = d.get("camp_spawn", spawn_point)
 	var signs: Array = d.get("ruin_signs", [])
 	for i in mini(signs.size(), ruin_caches.size()):
 		if is_instance_valid(ruin_caches[i]["sign"]):
@@ -6649,6 +6662,17 @@ func fountain_event(arg: int) -> void:
 	var f: VillageFountain = fountain()
 	if f != null:
 		f.play((arg >> 4) & 0x0F, fountain_flowers)
+
+
+## Поставить блок «старт» в клетку c: котик начинает игру на этой карте отсюда (и сюда же
+## возвращается, пока нет ядра). NO_START — убрать блок: старт снова у лагеря.
+func set_start(c: Vector2i) -> void:
+	if c == NO_START or not in_bounds(c.x, c.y):
+		start_cell = NO_START
+		spawn_point = camp_spawn
+		return
+	start_cell = c
+	spawn_point = cell_to_world(c) + Vector2(0.0, -4.0)
 
 
 ## Лежанка (CatBed) ближе reach px к точке p (null — нет). Смотрит клетки рядом, не все машины.

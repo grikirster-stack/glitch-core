@@ -92,6 +92,8 @@ const C_ERASE: Color = Color(1.0, 0.45, 0.4)
 const C_SEED: Color = Color(1.0, 0.86, 0.4)
 const C_HAND: Color = Color(0.55, 0.85, 1.0)
 const C_NOTE: Color = Color(0.75, 1.0, 0.85)
+## Блок «старт»: рамка и подпись.
+const C_START: Color = Color(1.0, 0.82, 0.3)
 const C_DENY: Color = Color(1.0, 0.75, 0.55)
 
 ## Редактор этой сцены (null — его нет: сеть, глава).
@@ -539,6 +541,10 @@ func step_density() -> void:
 
 ## Пипетка: взять кистью то, что стоит в клетке.
 func pipette(c: Vector2i) -> bool:
+	# Блок «старт» — верхний слой клетки: пипетка берёт его первым.
+	if c == World.start_cell:
+		pick(EditorPalette.start())
+		return true
 	var m = World.machines.get(c)
 	if m != null and is_instance_valid(m):
 		var id: int = MachineBase.machine_item_id(String(m.kind))
@@ -1049,7 +1055,10 @@ static func line(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 func _begin_stroke() -> void:
 	if not _stroke.is_empty():
 		return
-	_stroke = {"tiles": {}, "sheath": {}, "m_add": [], "m_del": [], "p_add": [], "p_del": [], "seen": {}, "denied": ""}
+	# start — [был, стал] блок «старт»; terms — терминалы, что ушли из списка мира; camp — клетка
+	# сундука лагеря, если его стёрли ([] — не трогали).
+	_stroke = {"tiles": {}, "sheath": {}, "m_add": [], "m_del": [], "p_add": [], "p_del": [], "seen": {}, "denied": "",
+			"start": [], "terms": [], "camp": []}
 	last_deny = ""
 
 
@@ -1106,7 +1115,9 @@ func _cancel_stroke() -> void:
 func _changed(s: Dictionary) -> bool:
 	return not (s["tiles"] as Dictionary).is_empty() or not (s["sheath"] as Dictionary).is_empty() \
 			or not (s["m_add"] as Array).is_empty() or not (s["m_del"] as Array).is_empty() \
-			or not (s["p_add"] as Array).is_empty() or not (s["p_del"] as Array).is_empty()
+			or not (s["p_add"] as Array).is_empty() or not (s["p_del"] as Array).is_empty() \
+			or not (s.get("start", []) as Array).is_empty() or not (s.get("terms", []) as Array).is_empty() \
+			or not (s.get("camp", []) as Array).is_empty()
 
 
 ## Дописать к мазку, чем всё кончилось: новые блоки и состояние поставленных построек.
@@ -1125,6 +1136,8 @@ func _seal(s: Dictionary) -> void:
 		if m != null and is_instance_valid(m) and m.has_method("save_state"):
 			states.append(m.save_state())
 	s["m_add"] = states
+	if not (s["start"] as Array).is_empty():
+		(s["start"] as Array).append(World.start_cell)
 	s.erase("seen")
 	s.erase("denied")
 
@@ -1183,23 +1196,64 @@ func paint_at(c: Vector2i, fresh: bool = true) -> int:
 	elif EditorPalette.is_seed(b):
 		if plant(c, int(b["id"]), fresh):
 			n += 1
+	elif EditorPalette.is_start(b):
+		# Блок «старт» ставит одно нажатие: за мазком он не тянется.
+		if fresh and place_start(c):
+			n += 1
 	elif place_item(c, int(b["id"]), fresh):
 		n += 1
 	painted += n
 	return n
 
 
-## Блок мира tid в клетку c: поверх любой породы, но не поверх постройки и терминала.
+## Блок мира tid в клетку c: поверх любой породы и терминала, но не поверх постройки.
 func paint_tile(c: Vector2i, tid: int) -> bool:
 	if not World.in_bounds(c.x, c.y) or World.machines.has(c):
-		return false
-	if World.terminals.has(c):
-		_deny("Терминал лагеря редактор не трогает.")
 		return false
 	if not World.tile_place_ok(c, tid):
 		_deny("Решётку ставят на вентиляцию.")
 		return false
+	_drop_terminal(c)
 	return _set_tile(c, tid)
+
+
+## Клетку терминала сейчас сотрут или закрасят: он уходит из списка мира (заданий «прочти
+## терминал» станет меньше). Отмена вернёт и блок, и запись.
+func _drop_terminal(c: Vector2i) -> void:
+	if not World.terminals.has(c):
+		return
+	_begin_stroke()
+	World.terminals.erase(c)
+	(_stroke["terms"] as Array).append(c)
+
+
+# ------------------------------------------------------------------ БЛОК «СТАРТ»
+
+## Встанет ли блок «старт» в клетку c: котику нужно место и пол под лапами.
+func start_fits(c: Vector2i) -> bool:
+	return World.in_bounds(c.x, c.y) and Game._stand_free(c) and World.is_hero_solid_cell(c + Vector2i(0, 1))
+
+
+## Поставить блок «старт» в клетку c: с этой клетки котик начинает игру на карте. Блок на
+## карте один — прежний пропадает.
+func place_start(c: Vector2i) -> bool:
+	if not start_fits(c):
+		_deny(Tr.s("Старт ставят туда, где котик может стоять: в свободную клетку над полом."))
+		return false
+	if c == World.start_cell:
+		return false
+	_set_start(c)
+	Game.notify(Tr.s("Старт здесь: на этой карте котик начнёт игру отсюда."), C_NOTE)
+	return true
+
+
+## Сменить клетку блока «старт» (World.NO_START — убрать) и запомнить прежнюю для отмены.
+func _set_start(c: Vector2i) -> void:
+	_begin_stroke()
+	if (_stroke["start"] as Array).is_empty():
+		(_stroke["start"] as Array).append(World.start_cell)
+	World.set_start(c)
+	queue_redraw()
 
 
 ## Вещь item в клетку c лапой котика (постройка, гондола): правила те же, что в игре.
@@ -1251,20 +1305,30 @@ func erase_cell(c: Vector2i) -> bool:
 	if seen.has(c):
 		return false
 	seen[c] = true
+	# Блок «старт» — верхний слой клетки: ластик снимает его первым.
+	if c == World.start_cell:
+		_set_start(World.NO_START)
+		Game.notify(Tr.s("Старт убран: котик начнёт игру у лагеря."), C_NOTE)
+		erased += 1
+		return true
 	var m = World.machines.get(c)
 	if m != null and is_instance_valid(m) and not m.is_queued_for_deletion():
-		if bool(m.permanent):
-			_deny("Постройку лагеря редактор не стирает.")
+		# Постройки лагеря — сундук и лежанку — стирать можно: карта бывает и без лагеря
+		# (решение владельца, ADR-011 § 6). Тайники руин и пост соседа держит сам мир.
+		if bool(m.permanent) and not camp_machine(m):
+			_deny(Tr.s("Эту постройку редактор не стирает: тайник или пост — часть мира."))
 			return false
+		var camp_chest: bool = m.cell == World.camp_chest_cell
 		if not _remove_machine(m, true):
 			return false
+		if camp_chest:
+			(_stroke["camp"] as Array).append(World.camp_chest_cell)
+			World.camp_chest_cell = Vector2i(-1, -1)
 		erased += 1
 		return true
 	var tid: int = World.get_tile(c.x, c.y)
 	if tid != IDs.T.AIR:
-		if World.terminals.has(c):
-			_deny("Терминал лагеря редактор не трогает.")
-			return false
+		_drop_terminal(c)
 		_set_tile(c, IDs.T.AIR)
 		# Ствол или крона остались без опоры — падают, как в игре (и возвращаются отменой).
 		var over: int = World.get_tile(c.x, c.y - 1)
@@ -1295,11 +1359,22 @@ func erase_cell(c: Vector2i) -> bool:
 	return false
 
 
-## Снять постройку без добычи: что лежало внутри, на землю не сыплется.
+## Постройка лагеря, которую редактор стирает, хоть в игре её и не разобрать: сундук лагеря
+## и лежанка.
+func camp_machine(m) -> bool:
+	return m != null and (m.cell == World.camp_chest_cell or m is CatBed)
+
+
+## Снять постройку без добычи: что лежало внутри, на землю не сыплется. Неразборную в игре
+## (permanent) редактор снимает тоже — кого можно, решает тот, кто зовёт; запись для отмены
+## помнит, что она была неразборной.
 func _remove_machine(m, record: bool) -> bool:
 	var st: Dictionary = m.save_state() if m.has_method("save_state") else {}
 	var before: Array = Save._item_nodes()
+	var fixed: bool = bool(m.permanent)
+	m.permanent = false
 	if int(m.dismantle()) == IDs.I.NONE:
+		m.permanent = fixed
 		return false
 	for e in Save._item_nodes():
 		if not before.has(e):
@@ -1574,6 +1649,18 @@ func _apply(s: Dictionary, back: bool) -> void:
 		World.set_sheath(Vector2i(int(idx) % World.W, int(idx) / World.W), int((sh[idx] as Array)[0 if back else 1]))
 	if not born.is_empty():
 		Save._place_machines(born)
+	# Терминалы, сундук лагеря и блок «старт»: списки мира — как до мазка или после него.
+	for c in s.get("terms", []):
+		World.terminals.erase(c)
+		if back:
+			World.terminals.append(c)
+	var camp: Array = s.get("camp", [])
+	if not camp.is_empty():
+		World.camp_chest_cell = camp[0] if back else Vector2i(-1, -1)
+	var start: Array = s.get("start", [])
+	if start.size() >= 2:
+		World.set_start(start[0] if back else start[1])
+		queue_redraw()
 	for i in s["p_add"]:
 		_plant_alive(int(i), not back)
 	for i in s["p_del"]:
@@ -1583,10 +1670,19 @@ func _apply(s: Dictionary, back: bool) -> void:
 # ------------------------------------------------------------------ РИСУНОК В МИРЕ
 
 func _draw() -> void:
-	if not active or hover == NO_CELL or UI.blocking():
+	if not active:
 		return
 	var t: float = float(World.TILE)
 	var w: float = 1.5 / zoom
+	# Блок «старт» виден в редакторе всегда: флажок в клетке и подпись над ним.
+	if World.start_cell != World.NO_START:
+		var sr: Rect2 = Rect2(Vector2(World.start_cell) * t, Vector2(t, t))
+		draw_rect(sr.grow(1.0), Color(C_START, 0.2))
+		draw_texture_rect(EditorPalette.start_icon(), sr, false)
+		draw_rect(sr.grow(1.0), Color(C_START, 0.95), false, w)
+		_label(sr.position + Vector2(0.0, -4.0 / zoom), Tr.s("СТАРТ"), C_START)
+	if hover == NO_CELL or UI.blocking():
+		return
 	if not stamp.is_empty():
 		_draw_stamp(t, w)
 		return
@@ -1618,7 +1714,8 @@ func _draw() -> void:
 		draw_arc((Vector2(hover) + Vector2(0.5, 0.5)) * t, float(size()) * 0.5 * t, 0.0, TAU, 48, Color(col, 0.9), w)
 		return
 	var n: int = size()
-	var single: bool = tool == Tool.BRUSH and EditorPalette.is_item(b) and not EditorPalette.is_sheath(b)
+	var single: bool = tool == Tool.BRUSH and ((EditorPalette.is_item(b) and not EditorPalette.is_sheath(b))
+			or EditorPalette.is_start(b))
 	if single:
 		n = 1   # постройку и семечко ставят в одну клетку
 	var h: int = n / 2
@@ -1626,7 +1723,7 @@ func _draw() -> void:
 	if tool == Tool.BRUSH and not b.is_empty():
 		var tex: Texture2D = EditorPalette.icon_of(b)
 		if tex != null:
-			var ok: bool = not single or _item_fits(hover, b)
+			var ok: bool = not single or (start_fits(hover) if EditorPalette.is_start(b) else _item_fits(hover, b))
 			if single and not ok:
 				col = C_ERASE
 			for c in square(hover, n):
