@@ -359,6 +359,8 @@ func _floor_kind(tl: PackedByteArray, x: int, y: int, floor_id: int, hv: int) ->
 		return -1
 	var pick: int = (hv >> 10) & 1023
 	if floor_id == IDs.T.GRASS:
+		if World.is_paved(x):
+			return -1   # мостовая Города котиков: флора лишайника на камне не растёт
 		if pick < 380 and tl[(y - 1) * _w + x] == IDs.T.AIR:
 			return K.BUBBLE_LO
 		return K.SHELF if pick < 700 else K.PUFF

@@ -190,6 +190,9 @@ const WINDOW: Color = Color("#FFE9A0")
 const WINDOW_HI: Color = Color("#FFFFFF")
 
 var style: int = 0
+## Особая постройка Города котиков (ставит World до generate): "hall" — ратуша с башней
+## и часами у площадки котолёта. Пусто — обычный дом своего стиля.
+var landmark: String = ""
 ## Пол дома: левый нижний угол корпуса в мировых px (низ стены = верх пола).
 var floor_left: Vector2 = Vector2.ZERO
 ## Свой герой сейчас внутри этого дома.
@@ -276,6 +279,8 @@ func _tick_window_glow() -> void:
 	if _win_glow.visible != on:
 		_win_glow.visible = on
 		_win_glow.queue_redraw()
+	elif on and deco.has("clock") and int(_t * 2.0) != int((_t - get_process_delta_time()) * 2.0):
+		_win_glow.queue_redraw()   # ночью циферблат ратуши светится: стрелки идут и на нём
 
 
 func _draw_window_glow() -> void:
@@ -301,6 +306,13 @@ func _draw_window_glow() -> void:
 		lc.draw_rect(Rect2(at.x, at.y + sz - 3.0, sz, 3.0), WINDOW.darkened(0.12))
 		lc.draw_rect(Rect2(at.x + sz * 0.5 - 1.0, at.y, 2.0, sz), FRAME)
 		lc.draw_rect(Rect2(at.x, at.y + sz * 0.5 - 1.0, sz, 2.0), FRAME)
+	if deco.has("clock"):
+		# Часы ратуши ночью светятся, как окна: циферблат и стрелки — тем же рисунком.
+		var keep = cv
+		cv = lc
+		_clock_face(deco["clock"])
+		_clock_hands(deco["clock"])
+		cv = keep
 
 
 func s() -> Dictionary:
@@ -310,6 +322,20 @@ func s() -> Dictionary:
 ## Дом — сруб по рисунку детей (луг, снег, горы; жители Мурграда и дом героя).
 func cabin() -> bool:
 	return Village.biome in CABIN_BIOMES and String(s()["arch"]) == "house" and String(s()["kind"]) in CABIN_KINDS
+
+
+## Городской дом Города котиков: в несколько этажей, без свесов и участка (_generate_town).
+func townhouse() -> bool:
+	return String(s()["kind"]) == "town"
+
+
+## Этажей в основном корпусе (городские дома — от двух до четырёх).
+func floors() -> int:
+	var n: int = 0
+	for p in parts:
+		if bool(p["main"]) and not bool(p.get("tower", false)):
+			n += 1
+	return maxi(1, n)
 
 
 ## Летний сруб (плющ) или зимний (снег, сосульки, снеговик).
@@ -373,6 +399,8 @@ func owner_index() -> int:
 ## Участок дома в клетках от левого края корпуса: [левый край ≤ 0, правый край).
 ## Сюда входят свес крыши, куст, садик и место хозяина справа от дома.
 func footprint() -> Vector2i:
+	if townhouse():
+		return Vector2i(0, body_cols)   # городские дома стоят стена к стене
 	var l: int = -1
 	var r: int = body_cols + 2
 	if not garden.is_empty():
@@ -443,6 +471,9 @@ func generate(p_seed: int, budget: int) -> void:
 		main_c0 = 0
 		main_c1 = body_cols
 		door_left = wall_w() - 34.0
+		return
+	if kind == "town":
+		_generate_town(r, budget)
 		return
 	var room: int = maxi(6, budget - 3)
 	# Садик сперва: под него место оставляем до того, как выбрать ширину дома.
@@ -625,6 +656,112 @@ func generate(p_seed: int, budget: int) -> void:
 	deco["bigbush"] = bush_side
 	if cabin():
 		_dress_cabin(kind)
+
+
+## Городской дом (Город котиков): корпус во всю ширину участка, от двух до четырёх этажей,
+## между этажами карниз, окна ровными рядами, внизу дверь и витрины — у лавок под полосатым
+## навесом. Свесов и участка нет: дома стоят стена к стене, улица — кварталами. budget —
+## ширина корпуса в клетках. Ратуша (landmark "hall") — два этажа с зубцами и башня с часами
+## над входом: её видно от площадки котолёта.
+const TOWN_COLS: Vector2i = Vector2i(5, 8)
+const HALL_COLS: int = 9
+const HALL_TOWER_COLS: int = 3
+const HALL_TOWER_ROWS: int = 6
+## Навесы лавок: цвет полос (вторая полоса кремовая).
+const AWNINGS: Array = [Color("#4A8EC8"), Color("#3E9E6A"), Color("#E0A030"), Color("#9A6AC8")]
+
+
+func _generate_town(r: RandomNumberGenerator, budget: int) -> void:
+	var hall: bool = landmark == "hall"
+	var cols: int = HALL_COLS if hall else clampi(budget, TOWN_COLS.x, TOWN_COLS.y)
+	body_cols = cols
+	main_c0 = 0
+	main_c1 = cols
+	var levels: int = 2 if hall else int([2, 2, 3, 3, 3, 4][r.randi_range(0, 5)])
+	var top_roof: String = "flat" if hall else String(["flat", "flat", "gable", "gable", "steep", "shed_l", "shed_r"][r.randi_range(0, 6)])
+	# Мансарда: верхний этаж у́же корпуса, под крутой крышей.
+	var attic: bool = not hall and levels >= 3 and cols >= 6 and top_roof in ["gable", "steep"] and r.randf() < 0.4
+	var top: Dictionary = {}
+	for f in levels:
+		var r0: int = 0 if f == 0 else FLOOR1_ROWS + (f - 1) * FLOOR2_ROWS
+		var r1: int = FLOOR1_ROWS if f == 0 else r0 + FLOOR2_ROWS
+		var last: bool = f == levels - 1
+		var inset: int = 1 if attic and last else 0
+		top = {"c0": inset, "c1": cols - inset, "r0": r0, "r1": r1, "roof": top_roof if last else "ledge",
+				"rise": 0.0, "ov_l": 4.0, "ov_r": 4.0, "main": true, "crenel": hall, "ledge": 2.0}
+		parts.append(top)
+	var top_w: float = float(int(top["c1"]) - int(top["c0"])) * C
+	match String(top["roof"]):
+		"gable":
+			top["rise"] = top_w * 0.5 * r.randf_range(0.6, 0.85)
+		"steep":
+			top["rise"] = top_w * 0.5 * r.randf_range(1.1, 1.3)
+		"shed_l", "shed_r":
+			top["rise"] = top_w * r.randf_range(0.25, 0.36)
+	# Дверь: у ратуши посередине, под башней; у дома — в своём месте.
+	var door_c: int = (cols - 2) / 2 if hall else r.randi_range(1, cols - 3)
+	door_left = float(door_c) * C + 5.0
+	door_h = 46.0
+	# Башня ратуши: узкий высокий блок над входом, шпиль и часы.
+	if hall:
+		var t0: int = (cols - HALL_TOWER_COLS) / 2
+		var base_r: int = int(top["r1"])
+		var tower: Dictionary = {"c0": t0, "c1": t0 + HALL_TOWER_COLS, "r0": base_r, "r1": base_r + HALL_TOWER_ROWS,
+				"roof": "steep", "rise": float(HALL_TOWER_COLS) * C * 0.5 * 1.7, "ov_l": 4.0, "ov_r": 4.0,
+				"main": true, "tower": true, "crenel": false, "ledge": 2.0}
+		parts.append(tower)
+		deco["clock"] = Vector2((float(t0) + float(HALL_TOWER_COLS) * 0.5) * C, -(float(base_r) + float(HALL_TOWER_ROWS) - 2.0) * C)
+		deco["flag"] = true
+		windows.append([Vector2((float(t0) + float(HALL_TOWER_COLS) * 0.5) * C, -(float(base_r) + 1.6) * C), "round", 6.0])
+	else:
+		# Труба: на скате или на плоской крыше.
+		if r.randf() < 0.7:
+			var side_r: bool = r.randf() < 0.5
+			if String(top["roof"]) == "shed_l":
+				side_r = false
+			elif String(top["roof"]) == "shed_r":
+				side_r = true
+			var tx0: float = float(top["c0"]) * C
+			var cx: float = tx0 + top_w * (0.72 if side_r else 0.14)
+			var line_y: float = _roof_y(top, cx + 8.0)
+			chimney = {"x": cx, "w": 14.0, "top": line_y - r.randf_range(1.2, 1.9) * C, "base": line_y + 8.0, "smoke": 1.0}
+	# Первый этаж: витрины во всех слотах мимо двери.
+	var c: int = 0
+	var shop: bool = not hall and r.randf() < 0.5
+	while c + 2 <= cols:
+		if c + 2 <= door_c or c >= door_c + 2:
+			windows.append([Vector2(float(c) * C + 3.0, -float(FLOOR1_ROWS) * C + 12.0), "sq", 26.0])
+			c += 2
+		elif c < door_c:
+			c += 1
+		else:
+			c = door_c + 2
+	if shop:
+		deco["shop"] = AWNINGS[r.randi_range(0, AWNINGS.size() - 1)]
+	# Верхние этажи: окна ровным рядом, под некоторыми — ящик с цветами или балкончик.
+	var balconies: Array = []
+	for p in parts:
+		if int(p["r0"]) == 0 or bool(p.get("tower", false)):
+			continue
+		var p0: int = int(p["c0"])
+		var p1: int = int(p["c1"])
+		var slots: int = (p1 - p0) / 2
+		var off: float = (float(p1 - p0) * C - float(slots) * 2.0 * C) * 0.5
+		var want_balcony: bool = r.randf() < 0.35
+		for k in slots:
+			var ux: float = float(p0) * C + off + float(k) * 2.0 * C + 4.0
+			var uy: float = -float(p["r1"]) * C + 10.0
+			windows.append([Vector2(ux, uy), "sq", 24.0])
+			if want_balcony and (slots < 3 or k == slots / 2):
+				balconies.append(Rect2(ux - 5.0, uy + 17.0, 34.0, 10.0))
+			elif r.randf() < 0.3:
+				flower_boxes.append([Vector2(ux - 3.0, uy + 25.0), 30.0])
+	deco["balconies"] = balconies
+	# Круглое окошко во фронтоне.
+	if String(top["roof"]) in ["gable", "steep"] and float(top["rise"]) > 30.0 and not hall:
+		var mid: float = (float(top["c0"]) + float(top["c1"])) * 0.5 * C
+		windows.append([Vector2(mid, -float(top["r1"]) * C - float(top["rise"]) * 0.42), "round", 6.0])
+	deco["bigbush"] = 0
 
 
 ## Крыша верхнего блока по профессии.
@@ -998,6 +1135,8 @@ func _bounds() -> Rect2:
 		top = minf(top, ptop)
 	if not chimney.is_empty():
 		top = minf(top, float(chimney["top"]) - 12.0)
+	if bool(deco.get("flag", false)):
+		top -= 24.0   # флажок над шпилем ратуши
 	var x0: float = float(fp.x - 1) * C - 8.0
 	var x1: float = float(fp.y + 1) * C + 8.0
 	return Rect2(x0, floorf(top), x1 - x0, 6.0 - floorf(top))
@@ -1031,6 +1170,8 @@ func _draw_live(st: Dictionary) -> void:
 				Vector2(sz * 0.5 + 3.0, sz * 0.5 + 2.0)]:
 			cv.draw_rect(Rect2((at + o).round(), Vector2(3.0, 6.0)),
 					Color(1.0, 0.82, 0.55, glow) if hot else Color(1.0, 1.0, 0.86, glow))
+	if deco.has("clock"):
+		_clock_hands(deco["clock"])
 	if bool(deco.get("lights", false)):
 		var blink: bool = fmod(_t, 1.2) < 0.6
 		var n: int = int(wall_w() / 20.0)
@@ -1079,12 +1220,19 @@ func _draw_outside(st: Dictionary) -> void:
 			_arch_window(w[0], float(w[2]))
 		else:
 			_window(w[0], float(w[2]))
-			if bool(deco.get("pie", false)) and (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C:
-				_awning(w[0], float(w[2]))
+			# Навес над витриной первого этажа: у пекарни красный, у лавок города — свой.
+			if (bool(deco.get("pie", false)) or deco.has("shop")) and (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C:
+				_awning(w[0], float(w[2]), deco.get("shop", AWNING_RED))
 	for sh in deco.get("shutters", []):
 		_shutter(sh)
 	if bool(deco.get("balcony", false)):
 		_balcony(st)
+	for br in deco.get("balconies", []):
+		_town_balcony(br, st)
+	if deco.has("clock"):
+		_clock_face(deco["clock"])
+	if bool(deco.get("flag", false)):
+		_flag(st)
 	if bool(deco.get("heart", false)):
 		_heart(Vector2(door_left + DOOR_W * 0.5, -56.0))
 	if bool(deco.get("pie", false)):
@@ -1293,8 +1441,9 @@ func _draw_band_roof(p: Dictionary, st: Dictionary) -> void:
 							Vector2(x + 9.0, y0 - 9.0), Vector2(x, y0 - 9.0)]), st["roof"], _roof_mat(st))
 					x += 16.0
 		"ledge":
-			_poly(PackedVector2Array([Vector2(x0 - 8.0, y0 - 3.0), Vector2(x1 + 8.0, y0 - 3.0),
-					Vector2(x1 + 8.0, y0 + 6.0), Vector2(x0 - 8.0, y0 + 6.0)]), st["roof"], _roof_mat(st))
+			var lo: float = float(p.get("ledge", 8.0))   # вынос карниза за стену
+			_poly(PackedVector2Array([Vector2(x0 - lo, y0 - 3.0), Vector2(x1 + lo, y0 - 3.0),
+					Vector2(x1 + lo, y0 + 6.0), Vector2(x0 - lo, y0 + 6.0)]), st["roof"], _roof_mat(st))
 
 
 ## Линия вдоль ската, сдвинутая по вертикали на off px.
@@ -2226,8 +2375,11 @@ func _pie_sign(c: Vector2) -> void:
 		cv.draw_rect(Rect2(c + d - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color("#C8283A"))
 
 
-## Полосатый навес над окном пекарни (красный и кремовый).
-func _awning(at: Vector2, sz: float) -> void:
+## Полосатый навес над витриной: у пекарни красный с кремовым, у лавок города — свой цвет.
+const AWNING_RED: Color = Color("#D8483E")
+
+
+func _awning(at: Vector2, sz: float, stripe: Color = AWNING_RED) -> void:
 	var x0: float = at.x - 4.0
 	var w: float = sz + 8.0
 	var y: float = at.y - 7.0
@@ -2235,12 +2387,68 @@ func _awning(at: Vector2, sz: float) -> void:
 	var x: float = x0
 	while x < x0 + w:
 		var sw: float = minf(4.0, x0 + w - x)
-		var col: Color = Color("#D8483E") if k % 2 == 0 else Color("#F6EAD2")
+		var col: Color = stripe if k % 2 == 0 else Color("#F6EAD2")
 		cv.draw_rect(Rect2(x, y, sw, 5.0), col)
 		cv.draw_rect(Rect2(x, y + 5.0, sw, 2.0), col.darkened(0.15))
 		x += 4.0
 		k += 1
-	cv.draw_rect(Rect2(x0, y - 1.0, w, 1.0), Color("#8E3A30"))
+	cv.draw_rect(Rect2(x0, y - 1.0, w, 1.0), stripe.darkened(0.35))
+
+
+## Балкончик городского дома: плита, перила и прутья — перед нижней половиной окна.
+func _town_balcony(b: Rect2, st: Dictionary) -> void:
+	var iron: Color = (st["roof"] as Color).darkened(0.35)
+	var slab: Color = (st["wall"] as Color).darkened(0.22)
+	cv.draw_rect(Rect2(b.position.x, b.end.y - 3.0, b.size.x, 3.0), slab)
+	cv.draw_rect(Rect2(b.position.x, b.end.y - 3.0, b.size.x, 1.0), (st["wall"] as Color).lightened(0.15))
+	cv.draw_rect(Rect2(b.position.x, b.position.y, b.size.x, 1.0), iron)
+	var x: float = b.position.x
+	while x < b.end.x:
+		cv.draw_rect(Rect2(x, b.position.y, 1.0, b.size.y - 3.0), iron)
+		x += 3.0
+	cv.draw_rect(Rect2(b.end.x - 1.0, b.position.y, 1.0, b.size.y - 3.0), iron)
+
+
+## Циферблат башенных часов (стрелки идут в _draw_live): светлый круг в тёмном ободе, метки
+## на двенадцати, трёх, шести и девяти.
+const CLOCK_R: float = 11.0
+
+
+func _clock_face(c: Vector2) -> void:
+	cv.draw_circle(c, CLOCK_R + 2.0, OUT)
+	cv.draw_circle(c, CLOCK_R + 1.0, Color("#C8A040"))
+	cv.draw_circle(c, CLOCK_R - 1.0, Color("#FFF8EA"))
+	for k in 12:
+		var a: float = float(k) * TAU / 12.0
+		var long: bool = k % 3 == 0
+		var at: Vector2 = (c + Vector2(cos(a), sin(a)) * (CLOCK_R - 3.0)).round()
+		cv.draw_rect(Rect2(at - Vector2(0.0 if not long else 1.0, 0.0 if not long else 1.0),
+				Vector2(1.0, 1.0) if not long else Vector2(2.0, 2.0)), OUT)
+
+
+## Стрелки башенных часов: как у часов в домике горожанина — два оборота часовой за сутки
+## Мурры, минутная — двадцать четыре.
+func _clock_hands(c: Vector2) -> void:
+	var hour_a: float = Game.time_of_day * TAU * 2.0 - PI * 0.5
+	var min_a: float = Game.time_of_day * TAU * 24.0 - PI * 0.5
+	cv.draw_line(c, c + Vector2(cos(hour_a), sin(hour_a)) * (CLOCK_R - 6.0), OUT, 2.0)
+	cv.draw_line(c, c + Vector2(cos(min_a), sin(min_a)) * (CLOCK_R - 3.0), Color("#D84A5A"), 1.0)
+	cv.draw_rect(Rect2(c - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), OUT)
+
+
+## Флажок на шпиле ратуши: древко и вымпел в цвет крыши.
+func _flag(st: Dictionary) -> void:
+	var tower: Dictionary = {}
+	for p in parts:
+		if bool(p.get("tower", false)):
+			tower = p
+	if tower.is_empty():
+		return
+	var rc: Rect2 = _rect(tower)
+	var tip: Vector2 = Vector2(roundf(rc.position.x + rc.size.x * 0.5), rc.position.y - float(tower["rise"]) - 8.0)
+	cv.draw_rect(Rect2(tip.x, tip.y - 12.0, 1.0, 16.0), OUT)
+	cv.draw_colored_polygon(PackedVector2Array([tip + Vector2(1.0, -12.0), tip + Vector2(11.0, -9.0),
+			tip + Vector2(1.0, -6.0)]), Color("#E0483E"))
 
 
 func _sunflower(at: Vector2) -> void:

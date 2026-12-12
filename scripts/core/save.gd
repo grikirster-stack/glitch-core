@@ -221,13 +221,18 @@ static func apply(d: Dictionary) -> bool:
 	# где она стояла, когда мир писали: дома, жителей и таблички ставит генератор, а клетки
 	# мира придут из файла.
 	var vm: int = int((wd as Dictionary).get("village_mode", -1))
+	# Город котиков прежней раскладки (домики одной линией в стороне от площадки): дома ставит
+	# генератор уже кварталами, а клетки мира придут из файла — город достраивается в нём.
+	var city_old: bool = bio == Biomes.CITY and int((wd as Dictionary).get("city", 1)) < World.CITY_LAYOUT
 	if sd != World.world_seed or bio != World.biome or World.tiles.size() != World.W * World.H or pack_changed \
-			or (vm >= 0 and vm != World.village_mode):
+			or (vm >= 0 and vm != World.village_mode) or city_old:
 		World.biome = bio
 		_generate(sd, vm)
 	var stamp: Dictionary = {}
 	if vm < 0:
 		stamp = _fit_village(sd, (wd as Dictionary).get("tiles"))
+	# Клетки города — у генератора, пока поверх не лёг мир из файла.
+	var city_stamp: Dictionary = World.city_cells() if city_old else {}
 	var wd_load: Dictionary = d.get("world", {})
 	if wd_load is Dictionary:
 		# 0 — байт на координату (версии 1–2). Иначе новый шаг зачитает
@@ -250,6 +255,10 @@ static func apply(d: Dictionary) -> bool:
 			grown = NOTE_VILLAGE_CAME
 		World.refit_ruin_signs()
 		World.refit_village_signs()
+	# Город котиков прежней раскладки: улицы кварталов — поверх мира из файла. Постройки
+	# игрока остаются, где стояли.
+	var city_note: bool = not city_stamp.is_empty() \
+			and World.stamp_cells(city_stamp["idx"], city_stamp["val"], city_stamp["grass"], true) > 0
 	# Файл записан до дороги в спрятанный Мурград: сакуры и лианы поставил генератор, а
 	# колодец в пещеру пробиваем в мире из файла (клетки построек игрока не трогаем).
 	if int((wd as Dictionary).get("village_way", 0)) < World.VILLAGE_WAY:
@@ -292,6 +301,9 @@ static func apply(d: Dictionary) -> bool:
 			es.hide_end()
 	if grown != "":
 		Game.notify(grown, Color(0.75, 1.0, 0.7))
+	if city_note:
+		# Город котиков, записанный до кварталов у площадки, при загрузке отстроился заново.
+		Game.notify("Город котиков вырос: кварталы стоят у самой площадки котолёта, а на ратуше идут часы.", Color(0.75, 1.0, 0.7))
 	last_error = ""
 	return true
 

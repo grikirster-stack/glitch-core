@@ -1,0 +1,139 @@
+extends SceneTree
+## Кадры Города котиков (docs/city.md). Headless не рисует — окно за экраном:
+##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
+##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land] [--out=res://…png]
+##
+## --seed — сид стартового мира: сид города считается от него, как при перелёте котолётом.
+##   square — площадь: ратуша с часами, площадка лагеря и пекарня (масштаб — чтобы влезли обе);
+##   street — улица кварталов с прохожими, как её видит игрок;
+##   night  — та же площадь ночью: окна и циферблат светятся, горожане дома;
+##   land   — первый кадр после посадки: общий план, которым город встречает (туман как в игре).
+
+const HARD_LIMIT: float = 40.0
+
+var _elapsed: float = 0.0
+var _out: String = "res://docs/img/shots/city_square.png"
+var _view: String = "square"
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			_out = a.substr(6)
+		elif a.begins_with("--view="):
+			_view = a.substr(7)
+	if DisplayServer.get_name() == "headless":
+		print("city_shot: headless не рендерит — нужен прогон с окном за экраном")
+		quit(1)
+		return
+	root.set_flag(Window.FLAG_NO_FOCUS, true)
+	root.position = Vector2i(-10000, -10000)
+	_boot.call_deferred()
+
+
+func _boot() -> void:
+	var scene: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(scene)
+	current_scene = scene
+	_run.call_deferred()
+
+
+func _process(delta: float) -> bool:
+	_elapsed += delta
+	if _elapsed > HARD_LIMIT:
+		push_error("city_shot: превышен лимит %.0f с" % HARD_LIMIT)
+		quit(2)
+		return true
+	return false
+
+
+func _run() -> void:
+	var world: Node = root.get_node("World")
+	var game: Node = root.get_node("Game")
+	var biomes = load("res://scripts/world/biomes.gd")
+	world.set("biome", "city")
+	if world.get("tilemap"):
+		world.get("tilemap").clear()
+	world.call("generate", int(biomes.world_seed(int(world.get("world_seed")), "city")))
+	game.call("reset_run")
+	game.set("time_of_day", 0.80 if _view == "night" else 0.30)
+	game.set("game_time", 30.0)
+	await _frames(6)
+	var hall = world.get("town_hall")
+	var bakery = world.get("bakery")
+	if hall == null or bakery == null:
+		push_error("city_shot: города нет")
+		quit(1)
+		return
+	var player: Node2D = current_scene.get("player")
+	player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
+	var ui: Node = root.get_node_or_null("UI")
+	var hud: Node = ui.get("hud") if ui != null else null
+	if hud != null:
+		hud.visible = false
+	var surface = world.get("surface")
+	var w: int = int(world.get("W"))
+	var bx: int = w / 2
+	# Показ двора в начале новой игры (ViewZoom.intro) держит зум у себя — обрываем.
+	var vz = player.get("view_zoom")
+	if vz != null:
+		vz.call("skip_intro")
+	var cam: Camera2D = player.get("camera")
+	cam.position_smoothing_enabled = false
+	var hall_x: int = int(floor((hall as Node2D).global_position.x / 16.0))
+	var bakery_x: int = int(floor((bakery as Node2D).global_position.x / 16.0))
+	var x0: int = mini(hall_x, bakery_x) - 2
+	var x1: int = maxi(hall_x + int(hall.get("body_cols")), bakery_x + int(bakery.get("body_cols"))) + 3
+	var view_w: float = float(root.get_visible_rect().size.x)
+	var zoom: float = 2.0
+	var center: Vector2i = Vector2i(bx, int(surface[bx]) - 6)
+	var hero_x: int = bx - 4
+	match _view:
+		"square", "night":
+			# Вся площадь в кадре: ратуша, площадка, пекарня.
+			zoom = clampf(view_w / (float(x1 - x0) * 16.0), 1.0, 2.0)
+			center = Vector2i((x0 + x1) / 2, int(surface[bx]) - int(round(9.0 / zoom * 1.4)))
+			hero_x = bx + (5 if bakery_x > bx else -5)
+		"street":
+			# Середина самого длинного ряда домов по одну сторону лагеря.
+			var lots: Array = world.get("city_lots")
+			var left: Array = []
+			var right: Array = []
+			for l in lots:
+				if (l as Vector2i).x < bx:
+					left.append(l)
+				else:
+					right.append(l)
+			var row: Array = left if left.size() > right.size() else right
+			var mid: Vector2i = row[row.size() / 2]
+			center = Vector2i(mid.x + 2, int(surface[mid.x]) - 6)
+			hero_x = mid.x + 3
+		"land":
+			# Общий план, которым город встречает после посадки (Voyage._city_intro).
+			zoom = 1.1
+			center = world.world_to_cell(world.call("city_view"))
+			hero_x = bx - 4
+	player.global_position = world.cell_to_world(Vector2i(hero_x, int(surface[hero_x]) - 1))
+	player.set("facing", 1)
+	# В лапах пусто: призрак постройки под курсором в кадр не попадает.
+	var inv = player.get("inv")
+	if inv != null:
+		inv.selected = 9
+	if _view != "land":
+		world.reveal_around(center, 70)
+	cam.zoom = Vector2(zoom, zoom)
+	cam.global_position = world.cell_to_world(center)
+	cam.reset_smoothing()
+	await _frames(40)
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(_out)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err: int = img.save_png(path)
+	print("city_shot: %s (%d) %dx%d, вид %s, масштаб %.2f, ратуша %d, пекарня %d" % [path, err, img.get_width(),
+			img.get_height(), _view, zoom, hall_x, bakery_x])
+	quit(0 if err == OK else 1)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
