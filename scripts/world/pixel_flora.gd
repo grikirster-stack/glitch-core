@@ -58,6 +58,10 @@ const RUBBER_CUT_Y: int = 31
 const RUBBER_CUP_Y: int = 17
 
 static var _cache: Dictionary = {}
+## Картинок деревьев с ДНК в кэше не больше стольких (вид × ДНК): самая давняя уходит. На
+## дерево — две картинки 104 × 116 px; игроков и нашивок в мире обычно несколько.
+const DNA_CACHE: int = 48
+static var _dna_keys: Array[String] = []
 
 
 ## Печь картинки можно только с рендером (в headless — тесты и сервер — нет).
@@ -83,17 +87,28 @@ static func _cols(a: Array) -> PackedColorArray:
 ## Дерево вида v: sakura, sakura_wind, apple, apple_autumn. Итог: body, crown
 ## (ImageTexture), at — левый верхний угол картинок, crown_c — середина кроны,
 ## fruit_y — где висят плоды (от середины кроны), pal — тона кроны (для лепестков).
-static func tree(v: String) -> Dictionary:
-	if _cache.has(v):
-		return _cache[v]
+##
+## dna — ДНК посадившего (Dna, 0 — обычное дерево вида): листва — в тонах главного цвета
+## нашивки, в кроне цветки второго и третьего цвета, у корней — ковёр из них же; крона
+## пышнее или скромнее, шире или выше, клонится вбок и с просветами — по генам. У такого
+## дерева в итоге ещё petals — чем оно осыпается (Dna.petals). Картинка — одна на вид и
+## ДНК; деревьев с разной ДНК в мире немного, но кэш ограничен (DNA_CACHE).
+static func tree(v: String, dna: int = 0) -> Dictionary:
+	var key: String = v if dna == Dna.NONE else "%s|%d" % [v, dna]
+	if _cache.has(key):
+		return _cache[key]
 	var body: Image = Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
 	var crown: Image = Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	var with_dna: bool = dna != Dna.NONE
+	var bloom: PackedColorArray = Dna.bloom(dna) if with_dna else PackedColorArray()
+	var lean_x: float = Dna.lean_px(dna) if with_dna else 0.0
+	var more_holes: float = Dna.holes(dna) if with_dna else 0.0
 	var d: Dictionary = {}
 	match v:
 		"sakura_wind":
 			var bark: PackedColorArray = _cols(BARK["wind"])
 			var th: int = 46
-			var lean: float = 10.0
+			var lean: float = 10.0 + lean_x
 			for yy in th:
 				var t: float = float(yy) / float(th - 1)
 				var xc: float = float(CX - 6) + lean * t * t + 1.5 * sin(PI * t * 2.0)
@@ -103,23 +118,30 @@ static func tree(v: String) -> Dictionary:
 			var ty: int = GY - th
 			var br: Array = [[tx, ty + 4, tx - 14, ty - 10, 2], [tx, ty + 4, tx + 20, ty - 8, 2],
 					[tx, ty + 2, tx + 4, ty - 16, 2]]
-			_canopy(crown, Vector2(tx + 4, ty - 14), Vector2(40, 20), _cols(PAL["sakura"]), 9,
-					{"holes": 0.02, "branches": br, "bark": bark, "wind": 1.0, "scatter": 0.04})
-			d = {"crown_c": Vector2(tx + 4 - CX, ty - 14 - GY), "pal": "sakura", "fruit_y": 12.0}
+			var fit: Array = _crown_fit(dna, Vector2(tx + 4, ty - 14), Vector2(40, 20))
+			_canopy(crown, fit[0], fit[1], _leaf(dna, "sakura"), 9,
+					{"holes": 0.02 + more_holes, "branches": br, "bark": bark, "wind": 1.0, "scatter": 0.04})
+			d = {"crown_c": Vector2(fit[0]) - Vector2(CX, GY), "pal": "sakura", "fruit_y": 12.0}
 		"spruce":
 			# Ёлочка снежного мира: четыре яруса хвои, на каждом — снежная шапка.
 			var bark5: PackedColorArray = _cols(BARK["green"])
 			_trunk(body, 20, 5.0, 4.0, bark5, 0.0, 1)
-			_spruce(crown, _cols(PAL["spruce"]), _cols(PAL["snowcap"]))
+			_spruce(crown, _leaf(dna, "spruce"), _cols(PAL["snowcap"]))
+			if with_dna:
+				_ornaments(crown, bloom)   # у ёлочки с ДНК вместо цветков — шарики
 			d = {"crown_c": Vector2(0, -58), "pal": "snowcap", "fruit_y": 22.0}
 		"mushroom_red", "mushroom_violet", "mushroom_amber":
 			# Гигантский гриб грибного леса: ножка с юбочкой, шляпка-купол с пятнами.
-			var key: String = "mush_" + v.get_slice("_", 1)
+			var key2: String = "mush_" + v.get_slice("_", 1)
 			var hgt: int = {"mushroom_red": 62, "mushroom_violet": 72, "mushroom_amber": 54}[v]
+			var rx: int = {"mushroom_red": 42, "mushroom_violet": 34, "mushroom_amber": 46}[v]
+			var spot: Color = Color(String(MUSH_SPOTS[key2]))
+			if with_dna:
+				rx = clampi(roundi(float(rx) * Dna.crown_scale(dna).x), 26, CX - 5)
+				spot = bloom[0]
 			_mush_stalk(body, hgt, _cols(PAL["stalk"]))
-			_mush_cap(crown, GY - hgt, {"mushroom_red": 42, "mushroom_violet": 34, "mushroom_amber": 46}[v],
-					_cols(PAL[key]), Color(String(MUSH_SPOTS[key])), v.length())
-			d = {"crown_c": Vector2(0, -hgt - 10), "pal": key, "fruit_y": float(hgt + 10)}
+			_mush_cap(crown, GY - hgt, rx, _leaf(dna, key2), spot, v.length())
+			d = {"crown_c": Vector2(0, -hgt - 10), "pal": key2, "fruit_y": float(hgt + 10)}
 		"rubber":
 			# Каучуковое дерево: высокий прямой светлый ствол с надрезами «ёлочкой» и плошкой,
 			# крона — выше и площе яблоневой, нефритовая.
@@ -130,41 +152,125 @@ static func tree(v: String) -> Dictionary:
 			var ty6: int = GY - th6
 			var br6: Array = [[CX, ty6 + 6, CX - 22, ty6 - 10, 2], [CX, ty6 + 6, CX + 22, ty6 - 8, 2],
 					[CX, ty6 + 4, CX - 2, ty6 - 22, 2]]
-			_canopy(crown, Vector2(CX, GY - 80), Vector2(36, 19), _cols(PAL["rubber"]), 13,
-					{"branches": br6, "bark": bark6, "holes": 0.02})
-			d = {"crown_c": Vector2(0, -80), "pal": "rubber", "fruit_y": 0.0}
+			var fit6: Array = _crown_fit(dna, Vector2(CX, GY - 80), Vector2(36, 19))
+			_canopy(crown, fit6[0], fit6[1], _leaf(dna, "rubber"), 13,
+					{"branches": br6, "bark": bark6, "holes": 0.02 + more_holes})
+			d = {"crown_c": Vector2(fit6[0]) - Vector2(CX, GY), "pal": "rubber", "fruit_y": 0.0}
 		"apple":
 			var bark2: PackedColorArray = _cols(BARK["green"])
-			_trunk(body, 50, 6.0, 5.0, bark2, 0.0, 2)
-			_canopy(crown, Vector2(CX, GY - 64), Vector2(30, 26), _cols(PAL["green"]), 5, {})
-			d = {"crown_c": Vector2(0, -64), "pal": "green", "fruit_y": 4.0}
+			_trunk(body, 50, 6.0, 5.0, bark2, lean_x * 0.5, 2)
+			var fit2: Array = _crown_fit(dna, Vector2(CX, GY - 64), Vector2(30, 26))
+			_canopy(crown, fit2[0], fit2[1], _leaf(dna, "green"), 5, {"holes": more_holes} if with_dna else {})
+			d = {"crown_c": Vector2(fit2[0]) - Vector2(CX, GY), "pal": "green", "fruit_y": 4.0}
 		"apple_autumn":
 			var bark3: PackedColorArray = _cols(BARK["autumn"])
 			var th3: int = 44
-			_trunk(body, th3, 8.0, 5.0, bark3, -1.5, 3)
+			_trunk(body, th3, 8.0, 5.0, bark3, -1.5 + lean_x * 0.5, 3)
 			var ty3: int = GY - th3
 			var br3: Array = [[CX, ty3 + 6, CX - 28, ty3 - 6, 3], [CX, ty3 + 6, CX + 28, ty3 - 8, 3],
 					[CX, ty3 + 2, CX - 4, ty3 - 20, 2], [CX, ty3 + 4, CX + 14, ty3 - 18, 2]]
-			_canopy(crown, Vector2(CX, GY - 60), Vector2(46, 24), _cols(PAL["autumn"]), 5,
-					{"holes": 0.03, "branches": br3, "bark": bark3, "scatter": 0.06})
-			_carpet(body, 44, _cols(PAL["autumn"]), 7, 0.8)
-			d = {"crown_c": Vector2(0, -60), "pal": "autumn", "fruit_y": 8.0}
+			var fit3: Array = _crown_fit(dna, Vector2(CX, GY - 60), Vector2(46, 24))
+			_canopy(crown, fit3[0], fit3[1], _leaf(dna, "autumn"), 5,
+					{"holes": 0.03 + more_holes, "branches": br3, "bark": bark3, "scatter": 0.06})
+			if not with_dna:
+				_carpet(body, 44, _cols(PAL["autumn"]), 7, 0.8)
+			d = {"crown_c": Vector2(fit3[0]) - Vector2(CX, GY), "pal": "autumn", "fruit_y": 8.0}
 		_:
 			var bark4: PackedColorArray = _cols(BARK["sakura"])
 			var th4: int = 50
-			_trunk(body, th4, 9.0, 5.0, bark4, 2.0, 4)
+			_trunk(body, th4, 9.0, 5.0, bark4, 2.0 + lean_x * 0.5, 4)
 			var ty4: int = GY - th4
 			var br4: Array = [[CX + 2, ty4 + 6, CX - 24, ty4 - 8, 3], [CX + 2, ty4 + 6, CX + 24, ty4 - 6, 3],
 					[CX + 1, ty4 + 4, CX - 8, ty4 - 22, 2], [CX + 2, ty4 + 4, CX + 12, ty4 - 20, 2]]
-			_canopy(crown, Vector2(CX, GY - 66), Vector2(44, 26), _cols(PAL["sakura"]), 5,
-					{"branches": br4, "bark": bark4, "scatter": 0.05})
-			_carpet(body, 40, _cols(PAL["sakura"]), 5, 0.7)
-			d = {"crown_c": Vector2(0, -66), "pal": "sakura", "fruit_y": 14.0}
+			var fit4: Array = _crown_fit(dna, Vector2(CX, GY - 66), Vector2(44, 26))
+			_canopy(crown, fit4[0], fit4[1], _leaf(dna, "sakura"), 5,
+					{"branches": br4, "bark": bark4, "scatter": 0.05, "holes": 0.02 + more_holes})
+			if not with_dna:
+				_carpet(body, 40, _cols(PAL["sakura"]), 5, 0.7)
+			d = {"crown_c": Vector2(fit4[0]) - Vector2(CX, GY), "pal": "sakura", "fruit_y": 14.0}
+	if with_dna:
+		var fall: PackedColorArray = Dna.petals(dna)
+		d["petals"] = fall
+		if v != "spruce" and not v.begins_with("mushroom"):
+			_blossoms(crown, bloom, dna, Dna.bloom_density(dna))
+			# Ковёр у корней — то, чем дерево осыпается: _carpet берёт тона с первого по четвёртый.
+			_carpet(body, 38, PackedColorArray([fall[0], fall[0], fall[3], fall[4], fall[5]]), 5, 0.6)
 	d["body"] = ImageTexture.create_from_image(body)
 	d["crown"] = ImageTexture.create_from_image(crown)
 	d["at"] = Vector2(-CX, -GY)
-	_cache[v] = d
+	if with_dna:
+		_dna_keys.append(key)
+		while _dna_keys.size() > DNA_CACHE:
+			_cache.erase(_dna_keys.pop_front())
+	_cache[key] = d
 	return d
+
+
+## Тона листвы: у дерева с ДНК — из её главного цвета, иначе — палитра вида.
+static func _leaf(dna: int, pal_name: String) -> PackedColorArray:
+	return Dna.leaf(dna) if dna != Dna.NONE else _cols(PAL[pal_name])
+
+
+## Крона дерева с ДНК: [середина, полуоси]. Полуоси — по генам (Dna.crown_scale), но в
+## пределах картинки; низ кроны остаётся там же, где у обычного дерева, — на стволе: крона
+## растёт и убывает сверху. Середина сдвинута вбок туда же, куда клонится ствол. Без ДНК —
+## как задано.
+static func _crown_fit(dna: int, c: Vector2, r: Vector2) -> Array:
+	if dna == Dna.NONE:
+		return [c, r]
+	var s: Vector2 = Dna.crown_scale(dna)
+	var bottom: float = c.y + r.y * 0.95
+	var x: float = clampf(c.x + Dna.lean_px(dna), float(CX) - 8.0, float(CX) + 8.0)
+	var rx: float = minf(r.x * s.x, minf(x, float(W) - x) - 5.0)
+	var ry: float = minf(r.y * s.y, (bottom - 2.0) / 2.05)
+	return [Vector2(x, roundf(bottom - ry * 0.95)), Vector2(rx, ry)]
+
+
+## Цветки в кроне дерева с ДНК: «плюсики» 3×3 второго и третьего цвета нашивки (bloom —
+## Dna.bloom: светлый и свой тон каждого) там, где листва, по сетке 7×7 со сдвигом; dens —
+## какая доля мест сетки занята.
+static func _blossoms(img: Image, bloom: PackedColorArray, seed: int, dens: float) -> void:
+	var iw: int = img.get_width()
+	var ih: int = img.get_height()
+	for gy in range(0, ih / 7):
+		for gx in range(0, iw / 7):
+			if h(gx, gy, seed) > dens:
+				continue
+			var x: int = gx * 7 + 2 + int(h(gx, gy, seed + 1) * 3.0)
+			var y: int = gy * 7 + 2 + int(h(gx, gy, seed + 2) * 3.0)
+			if x < 1 or y < 1 or x >= iw - 1 or y >= ih - 1:
+				continue
+			# Цветок целиком на листве: все пять его точек и по соседу с каждой стороны.
+			var on_leaf: bool = true
+			for o in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1),
+					Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+				if img.get_pixel(x + o.x, y + o.y).a < 0.5:
+					on_leaf = false
+					break
+			if not on_leaf:
+				continue
+			var k: int = 2 if h(gx, gy, seed + 3) < 0.4 else 0
+			img.set_pixel(x, y, bloom[k])
+			for o in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+				img.set_pixel(x + o.x, y + o.y, bloom[k + 1])
+
+
+## Шарики на ёлочке с ДНК: по три на ярус (на макушке — один), второго и третьего цвета
+## нашивки, с бликом. Висят на хвое, не на снегу.
+static func _ornaments(img: Image, bloom: PackedColorArray) -> void:
+	var tiers: int = 4
+	for k in tiers:
+		var half: float = (30.0 - float(k) * 6.5) * 0.62
+		var y: int = GY - 16 - k * 17 - 8
+		var spots: Array = [-0.62, 0.0, 0.62] if k < tiers - 1 else [0.0]
+		for j in spots.size():
+			var x: int = CX + roundi(float(spots[j]) * half)
+			var tone: int = 2 if (k + j) % 2 == 1 else 0
+			for oy in range(-1, 2):
+				for ox in range(-1, 2):
+					img.set_pixel(x + ox, y + oy + (j % 2), bloom[tone + 1])
+			img.set_pixel(x - 1, y - 1 + (j % 2), bloom[tone])
+			img.set_pixel(x, y - 1 + (j % 2), bloom[tone])
 
 
 ## Подсочка каучукового дерева: два надреза «ёлочкой» (нижний — свежий, тёмный, верхний —

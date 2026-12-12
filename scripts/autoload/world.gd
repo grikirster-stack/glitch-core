@@ -7666,14 +7666,18 @@ func plant_denial(kind: String, cell: Vector2i, tier: int = 0) -> String:
 
 
 ## Посаженное растение (born — Game.game_time): в конец списка, номера не съезжают.
-func add_planted(kind: String, x: int, ground: int, born: float) -> Plant:
+## dna — ДНК посадившего (Dna; 0 — её нет): дерево растёт по ней.
+func add_planted(kind: String, x: int, ground: int, born: float, dna: int = 0) -> Plant:
 	_add_plant(kind, x, ground)
 	var p: Plant = plants[plants.size() - 1]
 	p.born = born
+	p.dna = dna if Plant.takes_dna(p.kind) else 0
 	return p
 
 
-## Растения мира для сети и сохранения: [вид, x, y земли, born, растёт] по номерам.
+## Растения мира для сети и сохранения: [вид, x, y земли, born, растёт] по номерам. У дерева
+## с ДНК посадившего (Plant.dna) — шестое поле, она сама; у остальных его нет: список уходит
+## клиентам целиком при каждой перемене, и лишнее поле у сотен деревьев — лишний трафик.
 func plant_specs() -> Array:
 	var out: Array = []
 	for p in plants:
@@ -7681,7 +7685,10 @@ func plant_specs() -> Array:
 			out.append(["", 0, 0, -1.0, false])
 			continue
 		var c: Vector2i = world_to_cell((p as Plant).global_position)
-		out.append([(p as Plant).kind, c.x, c.y, (p as Plant).born, (p as Plant).alive])
+		var row: Array = [(p as Plant).kind, c.x, c.y, (p as Plant).born, (p as Plant).alive]
+		if (p as Plant).dna != 0:
+			row.append((p as Plant).dna)
+		out.append(row)
 	return out
 
 
@@ -7731,6 +7738,8 @@ func apply_plant_specs(specs: Array) -> void:
 			continue
 		(p as Plant).born = born
 		(p as Plant).alive = bool(s[4])
+		# ДНК посадившего — шестым полем; чужую запись (не ДНК) не принимаем.
+		(p as Plant).dna = Dna.clean(int(s[5])) if (s as Array).size() > 5 and Plant.takes_dna(kind) else 0
 	# Каучуковое дерево, которого в списке нет, появилось в генераторе позже файла (мир
 	# старше резины): оно встаёт, только если его место герой не застроил и не срыл. То же —
 	# колоски и гнёзда пыхтунов (Plant.LATE_KINDS): им хватает двух свободных клеток.

@@ -159,6 +159,21 @@ func chest_of(info: Dictionary) -> PackedByteArray:
 	return Atelier.decode(String(info.get("chest", "")))
 
 
+## ДНК игрока из списка (Dna) — с его нашивки, и тогда, когда чужие рисунки на этом экране
+## скрыты: ДНК — не рисунок, дерево берёт по ней только цвета и стать. Игра рисунки не
+## раздаёт — нашивки в списке нет, нет и ДНК.
+func dna_of(info: Dictionary) -> int:
+	if not Net.patterns_on():
+		return Dna.NONE
+	return Dna.from_patch(Atelier.decode(String(info.get("chest", ""))))
+
+
+## Одеть героя игрока из списка: рисунок — как велят настройки, ДНК — с нашивки.
+func _dress(h: Player, info: Dictionary) -> void:
+	h.set_chest(chest_of(info))
+	h.dna = dna_of(info)
+
+
 ## Свой герой в сети носит тот рисунок, что ушёл хосту в приветствии. Игра рисунки не
 ## раздаёт — и свой не носит: иначе казалось бы, что его видят все. Об этом сказано словами.
 func _dress_own(own: Player) -> void:
@@ -179,7 +194,7 @@ func set_show_patterns(on: bool) -> void:
 	for id in heroes:
 		var h: Player = heroes[id]
 		if is_instance_valid(h) and Net.peers.has(id):
-			h.set_chest(chest_of(Net.peers[id]))
+			_dress(h, Net.peers[id])
 
 
 # ------------------------------------------------------------------ ГЕРОИ
@@ -194,7 +209,7 @@ func _on_peer_joined(id: int, info: Dictionary) -> void:
 		var h: Player = heroes[id]
 		h.nick = String(info.get("nick", h.nick))
 		h.look = int(info.get("look", h.look)) & 0xFFFF
-		h.set_chest(chest_of(info))
+		_dress(h, info)
 		if Net.is_host():
 			h.apply_skills(Skills.unpack(int(info.get("skills", 0))))
 		return
@@ -203,7 +218,7 @@ func _on_peer_joined(id: int, info: Dictionary) -> void:
 	p.peer_id = id
 	p.look = int(info.get("look", 0)) & 0xFFFF
 	p.nick = String(info.get("nick", ""))
-	p.set_chest(chest_of(info))
+	_dress(p, info)
 	if Net.is_host():   # навыки героя клиента: копку, урон, усталость считает хост
 		p.apply_skills(Skills.unpack(int(info.get("skills", 0))))
 	main.add_child(p)

@@ -34,7 +34,7 @@
  "scripts/entities/ninja_cat.gd": 5,
  "scripts/entities/phantom.gd": 2,
  "scripts/entities/plant.gd": 17,
- "scripts/entities/player.gd": 147,
+ "scripts/entities/player.gd": 146,
  "scripts/entities/rocket_cabin.gd": 21,
  "scripts/entities/shuriken.gd": 1,
  "scripts/entities/water_life.gd": 6,

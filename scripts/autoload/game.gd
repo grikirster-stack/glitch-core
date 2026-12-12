@@ -1821,7 +1821,8 @@ func plant_fell(i: int) -> Array:
 
 
 ## Посадить семечко seed_id в клетку cell (хост). "" — посажено, иначе — почему нет.
-func plant_seed(_p, seed_id: int, cell: Vector2i) -> String:
+## Дерево берёт ДНК посадившего p (Player.dna — пока это нашивка из ателье) и растёт по ней.
+func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
 	var kind: String = World.seed_kind(seed_id)
 	if kind == "":
 		return "Это не семечко"
@@ -1830,7 +1831,8 @@ func plant_seed(_p, seed_id: int, cell: Vector2i) -> String:
 		return why
 	if not Net.is_authority():
 		return ""
-	World.add_planted(kind, cell.x, cell.y + 1, game_time)
+	var dna: int = int(p.get("dna")) if p != null and is_instance_valid(p) and p.get("dna") != null else 0
+	World.add_planted(kind, cell.x, cell.y + 1, game_time, dna)
 	_flora_added()
 	_flora_dirty = true
 	_flora_send_t = 0.0

@@ -878,6 +878,14 @@ msgstr "regular world"
 msgid "ровная площадка"
 msgstr "flat ground"
 
+#: scripts/core/dna.gd
+msgid "{a} и {b}"
+msgstr "{a} and {b}"
+
+#: scripts/core/dna.gd
+msgid "{a}, {b} и {c}"
+msgstr "{a}, {b} and {c}"
+
 #: scripts/core/editor_palette.gd
 #: scripts/ui/main_menu.gd
 msgid "Старт"
@@ -924,8 +932,16 @@ msgid "три разных луча по очереди, каждый — не �
 msgstr "three different beams in turn, each for at least a quarter of the growth"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и поставь на траву или землю (пальму — на песок): над ростком нужно место"
+msgstr "Hold it and place it on grass or dirt (a palm — on sand): the sprout needs room above"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу лепесток цветка света и нажми E у фонарика: засветит цветом лепестка"
 msgstr "Hold a light flower petal and press E at the lamp: it will glow the color of the petal"
+
+#: scripts/core/item_notes.gd
+msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
+msgstr "The second and third patch colors are blossoms in the crown; the more you stitched, the fuller the crown"
 
 #: scripts/core/item_notes.gd
 msgid "Доски: пол, стены и мостки домика. Из одной доски — четыре дощатые стенки"
@@ -988,6 +1004,10 @@ msgid "Направь на него луч горелки или коллект�
 msgstr "Point a burner or collector beam at it. The flower will be the color of the beam"
 
 #: scripts/core/item_notes.gd
+msgid "Нашивки нет — дерево вырастет обычным. Ателье — в главном меню"
+msgstr "No patch — the tree grows plain. The Sewing Room is in the main menu"
+
+#: scripts/core/item_notes.gd
 msgid "Посади на траву или землю. Росток растёт только под лучом: без света ждёт и не вянет"
 msgstr "Plant it on grass or dirt. The sprout grows only under a beam: without light it waits and never wilts"
 
@@ -998,6 +1018,10 @@ msgstr "Place the lamp at home or in the yard. An empty one does not glow"
 #: scripts/core/item_notes.gd
 msgid "Раскрылся — E: лепестки, и снова бутон. Три разных луча по очереди — выйдет радужный"
 msgstr "In bloom — E: petals, and it is a bud again. Three different beams in turn make a rainbow flower"
+
+#: scripts/core/item_notes.gd
+msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
+msgstr "The sprout takes your DNA — your Sewing Room patch: the leaves will be its main color"
 
 #: scripts/core/item_notes.gd
 msgid "Сажают на траву или землю. Растёт только под лучом и берёт его цвет"
@@ -1118,8 +1142,20 @@ msgid "Под Большим деревом мягко: листва — упа�
 msgstr "It is soft under the Big Tree: fallen leaves — you fell and did not get hurt!"
 
 #: scripts/entities/player.gd
+msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."
+msgstr "Planted! Stitch a patch in the Sewing Room (main menu) — trees will grow by your DNA."
+
+#: scripts/entities/player.gd
 msgid "Посажено! Направь на росток луч: какого цвета луч — такого будет цветок."
 msgstr "Planted! Point a beam at the sprout: the flower will be the color of the beam."
+
+#: scripts/entities/player.gd
+msgid "Посажено! Росток взял твою ДНК — {colors}: вырастет по твоей нашивке."
+msgstr "Planted! The sprout took your DNA — {colors}: it will grow by your patch."
+
+#: scripts/entities/player.gd
+msgid "Посажено! Росток вырастет в дерево."
+msgstr "Planted! The sprout will grow into a tree."
 
 #: scripts/machines/ember.gd
 msgid "Топка огонька полна."
