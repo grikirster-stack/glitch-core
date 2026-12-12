@@ -8,8 +8,16 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: scripts/autoload/db.gd
+msgid "Белый лепесток"
+msgstr "White petal"
+
+#: scripts/autoload/db.gd
 msgid "Гирлянда"
 msgstr "String Light"
+
+#: scripts/autoload/db.gd
+msgid "Голубой лепесток"
+msgstr "Sky blue petal"
 
 #: scripts/autoload/db.gd
 msgid "Доски"
@@ -24,12 +32,37 @@ msgid "Дупло"
 msgstr "Hollow"
 
 #: scripts/autoload/db.gd
+msgid "Жёлтый лепесток"
+msgstr "Yellow petal"
+
+#: scripts/autoload/db.gd
+msgid "Зелёный лепесток"
+msgstr "Green petal"
+
+#: scripts/autoload/db.gd
 msgid "Кора"
 msgstr "Bark"
 
 #: scripts/autoload/db.gd
+msgid "Красный лепесток"
+msgstr "Red petal"
+
+#: scripts/autoload/db.gd
 msgid "Листва"
 msgstr "Leaves"
+
+#: scripts/autoload/db.gd
+msgid "Пурпурный лепесток"
+msgstr "Purple petal"
+
+#: scripts/autoload/db.gd
+#: scripts/world/farm_board.gd
+msgid "Росток света"
+msgstr "Light sprout"
+
+#: scripts/autoload/db.gd
+msgid "Синий лепесток"
+msgstr "Blue petal"
 
 #: scripts/autoload/db.gd
 msgid "Черепица"
@@ -281,6 +314,7 @@ msgid "Рыбки не списались — попробуй ещё раз"
 msgstr "The fish were not spent — try again"
 
 #: scripts/core/atelier.gd
+#: scripts/machines/light_bud.gd
 msgid "белый"
 msgstr "white"
 
@@ -289,10 +323,12 @@ msgid "бирюзовый"
 msgstr "teal"
 
 #: scripts/core/atelier.gd
+#: scripts/machines/light_bud.gd
 msgid "голубой"
 msgstr "sky blue"
 
 #: scripts/core/atelier.gd
+#: scripts/machines/light_bud.gd
 msgid "жёлтый"
 msgstr "yellow"
 
@@ -301,6 +337,7 @@ msgid "звезда"
 msgstr "star"
 
 #: scripts/core/atelier.gd
+#: scripts/machines/light_bud.gd
 msgid "зелёный"
 msgstr "green"
 
@@ -313,6 +350,7 @@ msgid "котик"
 msgstr "kitty"
 
 #: scripts/core/atelier.gd
+#: scripts/machines/light_bud.gd
 msgid "красный"
 msgstr "red"
 
@@ -361,6 +399,7 @@ msgid "серый"
 msgstr "gray"
 
 #: scripts/core/atelier.gd
+#: scripts/machines/light_bud.gd
 msgid "синий"
 msgstr "blue"
 
@@ -817,12 +856,60 @@ msgid "Задняя стенка домика из досок. Ходить и �
 msgstr "A back wall made of planks. You can walk and put things in front of it — it is just cozy"
 
 #: scripts/core/item_notes.gd
+msgid "Красный, зелёный, синий — {bud_1} минут света. Смесь двух цветов — {bud_2}, белый — {bud_3}"
+msgstr "Red, green, blue — {bud_1} minutes of light. A mix of two colors — {bud_2}, white — {bud_3}"
+
+#: scripts/core/item_notes.gd
 msgid "Крепкий блок ствола: на таком держится домик на дереве. Ставится, как любой блок"
 msgstr "A strong trunk block: the treehouse rests on blocks like this. Place it like any block"
 
 #: scripts/core/item_notes.gd
+msgid "Лепесток цветка света. Вырос под белым лучом: коллектор днём или три цвета"
+msgstr "A light flower petal. Grown under a white beam: a collector by day, or three colors"
+
+#: scripts/core/item_notes.gd
+msgid "Лепесток цветка света. Вырос под голубым лучом: зелёный и синий в смесителе"
+msgstr "A light flower petal. Grown under a sky blue beam: green and blue in a mixer"
+
+#: scripts/core/item_notes.gd
+msgid "Лепесток цветка света. Вырос под жёлтым лучом: красный и зелёный в смесителе"
+msgstr "A light flower petal. Grown under a yellow beam: red and green in a mixer"
+
+#: scripts/core/item_notes.gd
+msgid "Лепесток цветка света. Вырос под зелёным лучом: горелка с медной рудой"
+msgstr "A light flower petal. Grown under a green beam: a burner with copper ore"
+
+#: scripts/core/item_notes.gd
+msgid "Лепесток цветка света. Вырос под красным лучом: горелка с углём"
+msgstr "A light flower petal. Grown under a red beam: a burner with coal"
+
+#: scripts/core/item_notes.gd
+msgid "Лепесток цветка света. Вырос под пурпурным лучом: красный и синий в смесителе"
+msgstr "A light flower petal. Grown under a purple beam: red and blue in a mixer"
+
+#: scripts/core/item_notes.gd
+msgid "Лепесток цветка света. Вырос под синим лучом: горелка с кристаллом"
+msgstr "A light flower petal. Grown under a blue beam: a burner with a crystal"
+
+#: scripts/core/item_notes.gd
 msgid "Листва для кроны и живой изгороди: ставится блоком, а пройти сквозь неё можно"
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
+
+#: scripts/core/item_notes.gd
+msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
+msgstr "Point a burner or collector beam at it. The flower will be the color of the beam"
+
+#: scripts/core/item_notes.gd
+msgid "Посади на траву или землю. Росток растёт только под лучом: без света ждёт и не вянет"
+msgstr "Plant it on grass or dirt. The sprout grows only under a beam: without light it waits and never wilts"
+
+#: scripts/core/item_notes.gd
+msgid "Раскрылся — светит сам. E — сорвать лепестки: снова бутон. Цветов семь — собери все"
+msgstr "Once in bloom, it glows by itself. E — pick the petals: it is a bud again. Seven colors — collect them all"
+
+#: scripts/core/item_notes.gd
+msgid "Сажают на траву или землю. Растёт только под лучом и берёт его цвет"
+msgstr "Planted on grass or dirt. It grows only under a beam and takes its color"
 
 #: scripts/core/item_notes.gd
 msgid "Тёмная кора изнутри — стенка для дупла и арки. Ходить и ставить вещи не мешает"
@@ -851,6 +938,10 @@ msgstr "take a wall piece from the arch under the Big Tree above the camp"
 #: scripts/core/item_notes.gd
 msgid "сними фонарик с Большого дерева над лагерем"
 msgstr "take a little lantern from the Big Tree above the camp"
+
+#: scripts/core/item_notes.gd
+msgid "сорви с раскрывшегося цветка света: E рядом с ним"
+msgstr "pick from a light flower in bloom: E next to it"
 
 #: scripts/core/profile.gd
 msgid "Голова котика"
@@ -926,6 +1017,10 @@ msgstr "The shadow is gone! Good job."
 msgid "Под Большим деревом мягко: листва — упал и не ушибся!"
 msgstr "It is soft under the Big Tree: fallen leaves — you fell and did not get hurt!"
 
+#: scripts/entities/player.gd
+msgid "Посажено! Направь на росток луч: какого цвета луч — такого будет цветок."
+msgstr "Planted! Point a beam at the sprout: the flower will be the color of the beam."
+
 #: scripts/machines/ember.gd
 msgid "Топка огонька полна."
 msgstr "The ember's firebox is full."
@@ -935,6 +1030,102 @@ msgid "смену"
 msgid_plural "смен"
 msgstr[0] "day"
 msgstr[1] "days"
+
+#: scripts/machines/light_bud.gd
+msgid "[E] — сорвать лепестки: %s"
+msgstr "[E] — pick the petals: %s"
+
+#: scripts/machines/light_bud.gd
+msgid "Над ростком света нужна пустая клетка: цветок вырастет выше"
+msgstr "A light sprout needs an empty cell above it: the flower will grow taller"
+
+#: scripts/machines/light_bud.gd
+msgid "Росток помят после налёта. Почини камнем или хламом."
+msgstr "The sprout was trampled in the raid. Repair it with stone or scrap."
+
+#: scripts/machines/light_bud.gd
+msgid "Росток растёт {beam}: {pct} %"
+msgstr "Sprout is growing {beam}: {pct}%"
+
+#: scripts/machines/light_bud.gd
+msgid "Росток света ждёт луч"
+msgstr "Light sprout is waiting for a beam"
+
+#: scripts/machines/light_bud.gd
+msgid "Росток света ждёт луч: %d %%"
+msgstr "Light sprout is waiting for a beam: %d%%"
+
+#: scripts/machines/light_bud.gd
+msgid "Росток света растёт {beam}: {pct} %. Луч погаснет — росток подождёт. Раскроется — позовёт."
+msgstr "The light sprout is growing {beam}: {pct}%. If the beam goes out, the sprout will wait. When it blooms, it will call you."
+
+#: scripts/machines/light_bud.gd
+msgid "Росток света растёт только под лучом. Направь на него горелку или коллектор: какого цвета луч — такого будет цветок."
+msgstr "A light sprout grows only under a beam. Point a burner or a collector at it: the flower will be the color of the beam."
+
+#: scripts/machines/light_bud.gd
+msgid "Росток света сажают на траву или землю"
+msgstr "A light sprout is planted on grass or dirt"
+
+#: scripts/machines/light_bud.gd
+msgid "Сорвано: {petal} × {n}. Цветок снова бутон: посвети — раскроется ещё раз."
+msgstr "Picked: {petal} × {n}. The flower is a bud again: shine on it and it will bloom once more."
+
+#: scripts/machines/light_bud.gd
+msgid "Темно: росток света ждёт луч и не вянет. Выросло %d %%."
+msgstr "Dark: the light sprout is waiting for a beam and does not wilt. Grown: %d%%."
+
+#: scripts/machines/light_bud.gd
+msgid "ждёт первого луча"
+msgstr "waiting for its first beam"
+
+#: scripts/machines/light_bud.gd
+msgid "под белым лучом"
+msgstr "under a white beam"
+
+#: scripts/machines/light_bud.gd
+msgid "под голубым лучом"
+msgstr "under a sky blue beam"
+
+#: scripts/machines/light_bud.gd
+msgid "под жёлтым лучом"
+msgstr "under a yellow beam"
+
+#: scripts/machines/light_bud.gd
+msgid "под зелёным лучом"
+msgstr "under a green beam"
+
+#: scripts/machines/light_bud.gd
+msgid "под красным лучом"
+msgstr "under a red beam"
+
+#: scripts/machines/light_bud.gd
+msgid "под пурпурным лучом"
+msgstr "under a purple beam"
+
+#: scripts/machines/light_bud.gd
+msgid "под синим лучом"
+msgstr "under a blue beam"
+
+#: scripts/machines/light_bud.gd
+msgid "пурпурный"
+msgstr "purple"
+
+#: scripts/machines/light_bud.gd
+msgid "раскрылся (%s): сорви лепестки"
+msgstr "in bloom (%s): pick the petals"
+
+#: scripts/machines/light_bud.gd
+msgid "растёт {beam}: {pct} %"
+msgstr "growing {beam}: {pct}%"
+
+#: scripts/machines/light_bud.gd
+msgid "темно: луч погас, выросло %d %%"
+msgstr "dark: the beam went out, grown %d%%"
+
+#: scripts/machines/light_bud.gd
+msgid "цветёт и светит: %s"
+msgstr "blooming and glowing: %s"
 
 #: scripts/machines/pharos.gd
 msgid "Линза вставлена в маяк."
@@ -2301,6 +2492,14 @@ msgid "Рекорд смены: +%s"
 msgstr "Best shift: +%s"
 
 #: scripts/world/farm_board.gd
+msgid "ЦВЕТЫ СВЕТА"
+msgstr "LIGHT FLOWERS"
+
+#: scripts/world/farm_board.gd
+msgid "Цветок света"
+msgstr "Light flower"
+
+#: scripts/world/farm_board.gd
 msgid "встал на команде %d — %s: поправь ленту"
 msgstr "stopped at command %d — %s: fix the tape"
 
@@ -2319,6 +2518,10 @@ msgstr "running: %d"
 #: scripts/world/farm_board.gd
 msgid "лента пройдена: ждёт пуска"
 msgstr "tape finished: waiting for start"
+
+#: scripts/world/farm_board.gd
+msgid "раскрылось: %d"
+msgstr "in bloom: %d"
 
 #: scripts/world/farm_board.gd
 msgid "рядом"

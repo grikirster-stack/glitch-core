@@ -143,6 +143,7 @@ func reset_run() -> void:
 	relay_active = false
 	relay_timer = 0.0
 	lock_quest = 0
+	light_blooms = 0
 	world_schemes = []
 	world_cards = []
 	Chronicle.reset()               # хроника — у каждого мира своя (страница «Мир» журнала)
@@ -617,6 +618,8 @@ var _core_cat_hatched: bool = false
 var signal_sent: bool = false
 ## Сколько раз сигнал удержан до конца (эпилог «вторая передача» — со второй).
 var signal_sends: int = 0
+## Сколько цветков света раскрылось в этом мире (LightBud): самый первый растёт быстрее.
+var light_blooms: int = 0
 ## Метка базы (ADR-006 § 4, #315). Одна на мир. Пока не переносили — капсула.
 ## base_mark_set отличает «ещё у капсулы» от «игрок выбрал клетку»: старый файл
 ## поля не пишет, и метка снова рождается у капсулы, а не в (0, 0).
@@ -2602,6 +2605,7 @@ const SAVE_FIELDS: Array[String] = [
 	"blueprints",                        # чертежи команды (ADR-005 § 7.1, #169)
 	"guide_latch", "raid_note", "guide_fiber", "guide_lit",
 	"lock_quest",                        # задание Звездочёта: кодовый замок (docs/logic.md)
+	"light_blooms",                      # цветок света: сколько раскрылось (docs/light-flower.md)
 ]
 
 
@@ -2640,6 +2644,8 @@ func load_state(d: Dictionary) -> void:
 	for f in SAVE_FIELDS:
 		if d.has(f):
 			set(f, d[f])
+	# Файл до цветка света: в том мире ещё ни один не раскрылся.
+	light_blooms = maxi(0, int(d.get("light_blooms", 0)))
 	# Мастерская: только одиночная игра. Файл мастерской, поднятый сервером, — обычная игра.
 	creative = bool(d.get("creative", false)) and not Net.is_online()
 	# Часы мастерской: положение кнопки — из файла; время суток уже прочитано выше.

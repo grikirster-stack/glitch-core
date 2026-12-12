@@ -3199,6 +3199,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if fresh:
 				_notify(SkiRental.limit_denial(), Color(1.0, 0.6, 0.5), IDs.I.SKI_RENTAL)
 			return
+		# Росток света сажают, как семечко: на траву или землю.
+		if kind == "LightBud" and LightBud.soil_denial(cell) != "":
+			if fresh:
+				_notify(LightBud.soil_denial(cell), Color(1.0, 0.75, 0.55), IDs.I.LIGHT_BUD)
+			return
 		if MachineBase.place_machine(kind, cell):
 			# Контакт и отклик: постройка садится на место, из-под неё — крошка грунта.
 			(World.machines[cell] as MachineBase).seat()
@@ -3210,6 +3215,9 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			_sfx_here("place_machine", -8.0)
 			if kind == "Pylon":
 				_pylon_placed(cell)
+			elif kind == "LightBud":
+				_notify(Tr.s("Посажено! Направь на росток луч: какого цвета луч — такого будет цветок."),
+						Color(0.7, 1.0, 0.7), IDs.I.LIGHT_BUD)
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
 
@@ -5894,7 +5902,8 @@ const NOTE_GONDOLA_CARGO: String = "Гондола на канате! Она в�
 ## Ящик запроса и ящик заказа — те же сундуки; нора помнит хозяина, его ник и окрас (бантик червя).
 func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	var m = World.machines.get(cell)
-	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental or m is Stall or m is MailPad:
+	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental or m is Stall or m is MailPad \
+			or m is LightBud:
 		m.stamp(self)
 		return
 	if (kind != "Chest" and kind != "RequestBox" and kind != "OrderBox") or m == null or not (m is Chest):

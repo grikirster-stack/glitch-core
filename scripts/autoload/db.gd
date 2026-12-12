@@ -641,6 +641,16 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.GARLAND, "Гирлянда", YARD_GLOW[0], "block", 99, "tile:%d" % IDs.T.GARLAND)   # i18n: таблица
 	# Дощатая стенка — фон клетки, как обшивка: код 2 (World.SHEATH_PLANK).
 	_add_item_def(IDs.I.PLANK_WALL, "Дощатая стенка", YARD_WALL[0], "sheath", 99, "sheath:2")   # i18n: таблица
+	# Цветок света (ADR-018 § 4, docs/light-flower.md): росток сажают на землю, он растёт только
+	# под лучом и берёт его цвет; раскрылся — лепестки этого цвета. Цвет лепестка — цвет луча.
+	_add_item_def(IDs.I.LIGHT_BUD, "Росток света", Color("#7ACB3A"), "light_bud", 10, "machine:LightBud")   # i18n: таблица
+	_add_item_def(IDs.I.PETAL_R, "Красный лепесток", Color("#FF5A52"), "petal", 99, "")   # i18n: таблица
+	_add_item_def(IDs.I.PETAL_G, "Зелёный лепесток", Color("#5BE07A"), "petal", 99, "")   # i18n: таблица
+	_add_item_def(IDs.I.PETAL_Y, "Жёлтый лепесток", Color("#FFE14D"), "petal", 99, "")   # i18n: таблица
+	_add_item_def(IDs.I.PETAL_B, "Синий лепесток", Color("#4D9BFF"), "petal", 99, "")   # i18n: таблица
+	_add_item_def(IDs.I.PETAL_M, "Пурпурный лепесток", Color("#F06BE8"), "petal", 99, "")   # i18n: таблица
+	_add_item_def(IDs.I.PETAL_C, "Голубой лепесток", Color("#5CF2F2"), "petal", 99, "")   # i18n: таблица
+	_add_item_def(IDs.I.PETAL_W, "Белый лепесток", Color.WHITE, "petal", 99, "")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -870,6 +880,9 @@ func _build_recipes() -> void:
 	# жителя, ни хозяйства. В конец списка: номера прежних рецептов не съезжают.
 	_recipe(IDs.I.CLOCKWORK, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.IRON_INGOT: 1, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1},
 			"hand", 0.0, "", "light")
+	# Росток света (ADR-018 § 4, docs/light-flower.md): два цветка с куста и фонарь. Строка
+	# появляется, когда в лапах побывала горелка или зеркало: без луча росток не растёт.
+	_recipe(IDs.I.LIGHT_BUD, 1, {IDs.I.FLOWER: 2, IDs.I.LAMP: 1}, "hand", 0.0, "", "light")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -3780,6 +3793,36 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			for y in range(5, 8):
 				for x in range(7, 10):
 					_px(img, x, y, Color("#FFE27A"))
+		"petal":
+			# Лепесток света: круглый сверху, к черешку сходится в точку; жилка посередине и
+			# светлый край — будто ещё светится.
+			var petal_hw: Array = [2, 4, 5, 5, 5, 5, 4, 4, 3, 2, 1, 1]
+			for y in range(2, 14):
+				var phw: int = int(petal_hw[y - 2])
+				for x in range(8 - phw, 8 + phw):
+					var pc: Color = c
+					if x >= 8 + phw - 1 or y == 13:
+						pc = c.darkened(0.22)
+					elif x == 8 - phw:
+						pc = c.lightened(0.3)
+					elif x == 8 and y >= 6:
+						pc = c.darkened(0.14)
+					_px(img, x, y, pc)
+			for p in [Vector2i(5, 4), Vector2i(6, 4), Vector2i(5, 5)]:
+				_px(img, p.x, p.y, Color(1, 1, 1, 0.75))
+		"light_bud":
+			# Росток света: стебелёк с двумя листьями и светлый бутон (в мире его красит луч).
+			for y in range(8, 15):
+				_px(img, 8, y, c.darkened(0.15))
+			for p in [Vector2i(6, 11), Vector2i(5, 10), Vector2i(6, 10), Vector2i(10, 12), Vector2i(11, 11), Vector2i(10, 11)]:
+				_px(img, p.x, p.y, c)
+			var bud: Color = Color("#FFF3B0")
+			for y in range(3, 9):
+				var bhw: int = 2 if y >= 4 and y <= 6 else 1
+				for x in range(8 - bhw, 8 + bhw + 1):
+					_px(img, x, y, bud if x <= 8 else bud.darkened(0.16))
+			_px(img, 7, 4, Color.WHITE)
+			_px(img, 8, 2, bud.lightened(0.3))
 		"elytra":
 			# Два крыла рядом, острые концы вниз — как элитры Minecraft: ребёнок
 			# узнаёт их в рюкзаке с первого взгляда. Ряд: [y, левый край левого крыла].

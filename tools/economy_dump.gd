@@ -173,7 +173,13 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# цены катушек по порядку (пока ниток меньше, чем клеток) и схемы — сколько ниток
 			# просит каждая.
 			"atelier": {"cells": Atelier.CELLS, "spool": Atelier.SPOOL, "gift": Atelier.GIFT,
-				"prices": _spool_prices(), "guides": _guide_threads()}}
+				"prices": _spool_prices(), "guides": _guide_threads()},
+			# Цветок света (ADR-018 § 4, docs/light-flower.md): секунд луча по числу основных
+			# цветов в нём, лепестков с цветка, во сколько раз быстрее первый цветок мира,
+			# лепестки по маскам цвета луча и цвет луча от топлива горелки.
+			"light_bud": {"seconds": Balance.LIGHT_BUD_SECONDS, "petals": Balance.LIGHT_BUD_PETALS,
+				"first_k": Balance.LIGHT_BUD_FIRST_K, "item": String(ik[IDs.I.LIGHT_BUD]),
+				"petal_items": _petals(ik), "fuel_color": _fuel_colors(ik)}}
 	var data: Dictionary = {"items": items, "tiles": tiles, "recipes": recipes, "plants": plants, "loot": loot,
 			"biomes": biomes, "cargo": cargo, "tickets": tickets, "order": Biomes.ORDER, "mobs": mobs, "econ": econ}
 	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
@@ -197,6 +203,22 @@ static func _guide_threads() -> Array:
 	var out: Array = []
 	for k in Atelier.guide_count():
 		out.append([Atelier.guide_name(k), Atelier.used(Atelier.guide_cells(k))])
+	return out
+
+
+## Лепестки цветка света по маске цвета луча: [маска, предмет].
+static func _petals(ik: Array) -> Array:
+	var out: Array = []
+	for mask in range(1, 8):
+		out.append([mask, String(ik[LightBud.petal_of(mask)])])
+	return out
+
+
+## Цвет луча горелки от топлива: предмет → маска цвета.
+static func _fuel_colors(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for id in Balance.FUEL.keys():
+		out[String(ik[int(id)])] = Burner.color_of(int(id))
 	return out
 
 

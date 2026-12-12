@@ -323,7 +323,12 @@ def main():
               and not k.startswith("SEED") and not k.startswith("RENT_")   # прокатные копии выдаёт прокат
               and k not in ("SPORE", "LOOT_BAG", "ELYTRA", "LENS")
               and k not in d["econ"].get("worm_pet", {}).get("gear", [])]   # снаряжение надевают на червя
+    # Лепестки цветка света пока только собирают: краски ателье и гербарий — этап Ц2 (ADR-018).
+    petal_names = [name(p) for _m, p in d["econ"].get("light_bud", {}).get("petal_items", [])]
+    noways = [n for n in noways if n not in petal_names]
     w("Предметы, которые никуда не идут (не ставятся, не едятся, не в рецептах и заданиях): " + (", ".join(noways) if noways else "нет") + ".\n")
+    if petal_names:
+        w(f"Лепестки цветка света ({len(petal_names)} цветов) пока только собирают: краски ателье и гербарий — следующий этап (ADR-018, Ц2).\n")
     tiles_unused = [v["name"] for k, v in d["tiles"].items() if k in ("COPPER_BLOCK", "IRON_BLOCK", "CRYSTAL_BLOCK", "AIRLOCK", "AIRLOCK_OPEN")]
     w("Блоки только из старых сохранений (не генерируются, не ставятся): " + ", ".join(tiles_unused) + ".\n")
     # --- 7. Метрики баланса (лучшие практики: источники и стоки, кривая прогрессии,
@@ -825,7 +830,10 @@ def main():
         light = e["day_length"] * e["night_start"]
         per_day = light / (lm["every"] + lm["rest"])
         row_trees = (2 * lm["reach"]) // lm["gap"] + 1
-        live = [k for k, v in items.items() if not v.get("legacy")]
+        # Лепестки цветка света срывает только хозяин (docs/light-flower.md): это награда, а не
+        # сырьё цепочек, в счёт «хозяйство делает само» они не идут.
+        trophies = {p for _m, p in e.get("light_bud", {}).get("petal_items", [])}
+        live = [k for k, v in items.items() if not v.get("legacy") and k not in trophies]
         logs_shift, pays, mail_rows, auto = {}, {}, {}, {}
         left_home = []
         for b, bio in d["biomes"].items():
@@ -894,6 +902,55 @@ def main():
             metric("Хозяйство делает само", "предметы, которые работники добывают и делают без героя / все предметы, по краям", "≥ 75 %",
                    f"{auto[lo] * 100:.0f}–{auto[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]})", auto[lo] >= 0.75,
                    "ниже — в цепочках дыра: сырьё, которое носит только герой")
+    # 7.18 Цветок света (ADR-018 § 4, docs/light-flower.md): росток растёт только под лучом и
+    # берёт его цвет. Меряем, что новой дороги к рыбкам нет (лепестки не продают и не везут
+    # почтой, их не едят и не жгут, и ни один рецепт не делает из них товар), что первый цветок
+    # раскрывается за смену, что один червь первого уровня держит одну горелку и что самый
+    # долгий цветок под бесплатным солнцем — дело нескольких дней, а не одного.
+    lb = e.get("light_bud")
+    if lb:
+        petals = {p for _m, p in lb["petal_items"]}
+        secs = lb["seconds"]
+        color_ru = ["", "красный", "зелёный", "жёлтый", "синий", "пурпурный", "голубой", "белый"]
+        fuel_of = {int(c): (item, items[item]["fuel"]) for item, c in lb["fuel_color"].items()}
+        daylight = e["day_length"] * (e["night_start"] - e["night_end"])
+        w(f"\nЦветок света: {name(lb['item'])} растёт только под лучом и берёт его цвет; раскрылся — лепестки этого цвета "
+          f"({lb['petals']} шт.), и снова бутон. Свет — луч горелки (цвет — от топлива) или коллектора: днём он светит белым без "
+          f"топлива, {daylight:.0f} с за смену. Самый первый цветок мира растёт в {lb['first_k']:g} раза быстрее.\n")
+        w("| Цветок | Света | Топливо горелок | Цена топлива (Мурград) | Под солнцем, смен |")
+        w("|---|---|---|---|---|")
+        for mask, petal in lb["petal_items"]:
+            parts = [c for c in (1, 2, 4) if mask & c]
+            need = secs[len(parts) - 1]     # по числу основных цветов в луче: один, два, три
+            bill = {fuel_of[c][0]: math.ceil(need / fuel_of[c][1]) for c in parts}
+            cost = sum(base.get(item, 0.0) * n for item, n in bill.items())
+            w(f"| {color_ru[mask]} | {need / 60:.0f} мин | " + ", ".join(f"{name(item).lower()} × {n}" for item, n in bill.items())
+              + f" | {fmt(cost)} | {need / daylight:.1f} |")
+        w("")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        sold = set()
+        for rows in (st["goods"].values() if st else []):
+            sold |= {row[0] for row in rows}
+        for rows in (ml["goods"].values() if ml else []):
+            sold |= {row[1] for row in rows}
+        leaks = [name(p) for p in sorted(petals) if p in sold or items[p]["food"] > 0 or items[p]["fuel"] > 0]
+        leaks += [f"{name(r['out'])} из лепестков" for r in d["recipes"] if petals & set(r["in"]) and r["out"] in sold]
+        metric("Лепестки не дают рыбок", "лепестки на прилавке, в заказах почты, в еде, в топливе и в рецептах товаров", "0",
+               f"{len(leaks)}" + (": " + ", ".join(leaks) if leaks else ""), not leaks,
+               "лепестки — награда, а не товар: новой дороги к рыбкам у цветка быть не должно")
+        first_shifts = secs[0] / lb["first_k"] / e["day_length"]
+        metric("Первый цветок — за смену", "секунд луча на первый цветок мира / длина смены", "≤ 1", f"{first_shifts:.2f}",
+               first_shifts <= 1.0, "первый результат ребёнок должен увидеть, пока он рядом")
+        wp3 = e.get("worm_pet")
+        coal = next((row for row in wp3["cargo"] if row[0] == fuel_of[1][0]), None) if wp3 else None
+        if coal:
+            held = coal[2] * fuel_of[1][1] / (wp3["trips"][coal[1]] + wp3["rest"])
+            metric("Один червь держит одну горелку", "секунд красного луча с рейса червя первого уровня / рейс с отдыхом", "1–2",
+                   f"{held:.2f}", 1.0 <= held <= 2.0, "меньше — фармилка не кормит цветок, больше — уголь перестаёт быть заботой")
+        sun_shifts = secs[2] / daylight
+        metric("Белый цветок под солнцем", "секунд луча на белый цветок / светлых секунд в смене", "3–10 смен", f"{sun_shifts:.1f}",
+               3.0 <= sun_shifts <= 10.0, "солнце бесплатно: быстрее — горелки не нужны, дольше — ждать скучно")
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:

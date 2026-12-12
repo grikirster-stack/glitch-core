@@ -9,7 +9,7 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"RainbowCore", "SporeBed", "Press", "Storage", "CatBed", "Ember", "ColorGlass", "Shutter", "Lever", "Button",
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
-		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter", "Lumber", "Clockwork"]
+		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter", "Lumber", "Clockwork", "LightBud"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
@@ -72,6 +72,19 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 			for c in [0, Beams.W]:
 				m.set("lit_color", c)
 				out.append(m.logic_hint())
+		"LightBud":
+			# Ждёт луч (с процентами и без), растёт под каждым цветом с самым широким числом,
+			# раскрылся каждым цветом.
+			var bud: LightBud = m as LightBud
+			bud.grow = 0.99
+			out.append(bud.logic_hint())
+			for c in range(1, Beams.NAME.size()):
+				bud.bloom = 0
+				bud.lit = c
+				bud.grow = 1.0
+				out.append(bud.logic_hint())
+				bud.bloom = c
+				out.append(bud.logic_hint())
 		"ColorGlass":
 			for c in range(1, Beams.NAME.size()):
 				m.set("filter", c)

@@ -212,6 +212,9 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Заводной котик (ADR-008, docs/clockwork.md) ---
 		"Clockwork":
 			m = ClockworkConsole.new()
+		# --- Цветок света (ADR-018 § 4, docs/light-flower.md) ---
+		"LightBud":
+			m = LightBud.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

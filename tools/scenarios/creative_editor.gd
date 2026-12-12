@@ -360,6 +360,13 @@ func _every_brush() -> void:
 			World.set_tile(c.x, c.y, IDs.T.AIR)
 		elif EditorPalette.is_machine(b):
 			var kind: String = DB.item_place(int(b["id"])).substr(8)
+			# Росток света сажают на траву или землю — и в редакторе: на плиту кисть его не ставит.
+			if kind == "LightBud":
+				ed.paint_at(c)
+				if World.machines.has(c):
+					bad.append(name + " (встал на плиту)")
+				ed._finish_stroke()
+				World.set_tile(c.x, c.y + 1, IDs.T.GRASS)
 			ed.paint_at(c)
 			var m = World.machines.get(c)
 			if m == null or String(m.kind) != kind:
@@ -371,6 +378,8 @@ func _every_brush() -> void:
 			if World.machines.has(c):
 				bad.append(name + " (не стёрлась)")
 				remove_machine(c)
+			if kind == "LightBud":
+				World.set_tile(c.x, c.y + 1, IDs.T.STEEL)
 	ok("каждая кисть рисует: блоков %d, построек %d — и постройка стирается без добычи" % [tiles, machines],
 			bad.is_empty() and tiles >= 35 and machines >= 45 and _items_on_ground() == drops0,
 			"%s; на земле вещей %d → %d" % [", ".join(bad), drops0, _items_on_ground()])
