@@ -117,7 +117,7 @@ static func hint(kind: int, owned: int, have: int, touch: bool = false) -> Strin
 				{"n": price(kind), "petals": _of_petals(kind), "have": have})
 	if touch:
 		# Плашка телефона уже: без числа лепестков — его назовёт вопрос после тапа.
-		return Tr.f("«Строить» и тап — вшить {which} нитку света", {"which": _which(kind)})
+		return Tr.f("Режим «строить» и тап — вшить {which} нитку света", {"which": _which(kind)})
 	return Tr.f("ПКМ — вшить {which} нитку света ({n} лепестков)", {"which": _which(kind), "n": price(kind)})
 
 

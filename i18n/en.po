@@ -1126,10 +1126,6 @@ msgid "{name} нитка света — твоя! В темноте на наш�
 msgstr "{name} light thread is yours! Glowing in the dark on your patch: {colors}."
 
 #: scripts/core/light_threads.gd
-msgid "«Строить» и тап — вшить {which} нитку света"
-msgstr "“Build” and tap — sew in the {which} light thread"
-
-#: scripts/core/light_threads.gd
 msgid "Вшить в нашивку {which} нитку света? Уйдут {n} {petals} лепестков. Что вышито такой ниткой ({colors}), светится в темноте. Повтори — и нитка твоя."
 msgstr "Sew the {which} light thread into your patch? It takes {n} {petals} petals. Squares in its colors ({colors}) glow in the dark. Do it again — and the thread is yours."
 
@@ -1192,6 +1188,10 @@ msgstr "Right click — sew in the {which} light thread ({n} petals)"
 #: scripts/core/light_threads.gd
 msgid "Радужная нитка света — твоя! Весь рисунок на нашивке светится в темноте и переливается."
 msgstr "The rainbow light thread is yours! The whole design on your patch glows in the dark and shimmers."
+
+#: scripts/core/light_threads.gd
+msgid "Режим «строить» и тап — вшить {which} нитку света"
+msgstr "“Build” mode and tap — sew in the {which} light thread"
 
 #: scripts/core/light_threads.gd
 msgid "белую"

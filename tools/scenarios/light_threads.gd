@@ -409,7 +409,7 @@ func _workshop() -> void:
 	var phone: String = LightThreads.hint(5, player.threads, 6, true)
 	ok("на телефоне плашка называет режим «строить», а не кнопку мыши — и на плашке телефона строка цела",
 			pc == "ПКМ — вшить пурпурную нитку света (6 лепестков)"
-			and phone == "«Строить» и тап — вшить пурпурную нитку света" and _hud._touch_hint(phone) == phone
+			and phone == "Режим «строить» и тап — вшить пурпурную нитку света" and _hud._touch_hint(phone) == phone
 			and _hud._touch_hint(LightThreads.hint(5, player.threads, 4, true)) == "Нитка света: нужно 6 пурпурных лепестков, у тебя 4",
 			"«%s» → «%s»" % [pc, phone])
 	# Плашка над хотбаром на компьютере не шире 600 px (тексту — 584): подсказки ниток влезают целиком.
@@ -448,7 +448,7 @@ func _phone() -> void:
 				cell = c
 	var at: Vector2 = get_viewport().get_canvas_transform() * World.cell_to_world(cell)
 	var hinted: bool = await wait_until(func() -> bool:
-		return _hud.hint_text == "«Строить» и тап — вшить пурпурную нитку света", 1.5)
+		return _hud.hint_text == "Режим «строить» и тап — вшить пурпурную нитку света", 1.5)
 	var hint_seen: String = _hud.hint_text
 	_hud.clear_notes()
 	touch_event(3, at, true)
