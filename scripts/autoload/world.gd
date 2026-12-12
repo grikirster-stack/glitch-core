@@ -6281,8 +6281,12 @@ func _city_run(r: RandomNumberGenerator, from: int, dir: int, room: int, count: 
 				else:
 					city_trees.append(Vector2i(lx + dir * 5, fl))
 			elif k % 2 == (1 if garden else 0):
-				# Дерево — в каждом втором переулке: вишни и яблоки растут прямо в городе.
-				city_trees.append(Vector2i(lx + dir * 2, fl))
+				# Дерево — в каждом втором переулке. Первое на отрезке — каучуковое (там, где оно
+				# растёт: сок — добыча этого края), дальше — сакуры и яблони: вишни к пирогу.
+				if k <= 1 and Biomes.rubber_grows(biome):
+					(city_spots["rubber"] as Array).append(Vector2i(lx + dir * 2, fl))
+				else:
+					city_trees.append(Vector2i(lx + dir * 2, fl))
 	# Между последним кварталом и Мурградом остаётся кусок улицы — на высоте деревни.
 	if end_floor >= 0:
 		if dir > 0 and built_to <= run_hi:

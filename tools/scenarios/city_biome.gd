@@ -261,7 +261,9 @@ func _nature() -> void:
 			if cx >= l.x and cx < l.y:
 				inside.append("%s в доме %s" % [kind, l])
 	ok("дикие растения на участки домов не встают", inside.is_empty(), str(inside))
-	ok("в переулках растут сакуры и яблони", alley >= 2 and alley == World.city_trees.size(), "%d из %d" % [alley, World.city_trees.size()])
+	var rubber_spots: int = (World.city_spots["rubber"] as Array).size()
+	ok("в переулках растут деревья: сакуры, яблони и каучуковые", alley == World.city_trees.size()
+			and alley + rubber_spots >= 4 and rubber_spots >= 2, "сакур и яблонь %d, каучуковых %d" % [alley, rubber_spots])
 	# Сквер у площади: мука, яйцо и сок — в первой же прогулке, как на лугах других краёв.
 	var near: Dictionary = {}
 	var off_spot: Array = []
