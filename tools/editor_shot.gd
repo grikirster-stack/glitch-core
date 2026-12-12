@@ -5,11 +5,14 @@ extends SceneTree
 ##  2. (--out-wide=) То же издалека: масштаб на пределе, видна вся глубина мира.
 ##  3. (--out-touch=) Телефон лёжа (холст 1600 × 720, интерфейс 250 %): палитра открыта.
 ##  4. (--out-tall=) Телефон стоя (холст 1280 × 2844): кнопки в два ряда, палитра свёрнута.
+##  5. (--out-start=) Блок «старт»: флажок на площадке, палитра «Земля» с кистью «Старт»
+##     (docs/img/shots/creative_start.png).
 ## Игра запущена так же, как из меню: сессией новой мастерской — она открывается редактором.
 ## Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 \
 ##     --resolution 1280x720 --script res://tools/editor_shot.gd -- --seed=31337 \
 ##     [--out=res://…png] [--out-wide=res://…png] [--out-touch=res://…png] [--out-tall=res://…png]
+##     [--out-start=res://…png]
 
 const HARD_LIMIT: float = 60.0
 
@@ -19,6 +22,7 @@ var _out: String = "res://docs/img/shots/creative_editor.png"
 var _out_wide: String = ""
 var _out_touch: String = ""
 var _out_tall: String = ""
+var _out_start: String = ""
 
 
 func _initialize() -> void:
@@ -31,6 +35,8 @@ func _initialize() -> void:
 			_out_touch = a.substr(12)
 		elif a.begins_with("--out-tall="):
 			_out_tall = a.substr(11)
+		elif a.begins_with("--out-start="):
+			_out_start = a.substr(12)
 		elif a.begins_with("--seed="):
 			_seed = int(a.substr(7))
 	if DisplayServer.get_name() == "headless":
@@ -122,6 +128,19 @@ func _run() -> void:
 	print("editor_shot: %s (%d), мазков %d, посеяно клеток %d, построек на площадке %d" % [_out, err, int(ed.strokes),
 			int(ed.seeded), _machines_in(world, Rect2i(x0 - 2, deck - 2, 12, 2))])
 	var ok: bool = err == OK and int(ed.seeded) > 20 and _machines_in(world, Rect2i(x0 - 2, deck - 2, 12, 2)) == 4
+	if _out_start != "":
+		# Блок «старт» на площадке, кисть «Старт» в лапе, палитра открыта на «Земле».
+		ed.set_tool(0)
+		ed.sizes[0] = 1
+		ed.pick(pal.start())
+		ed.place_start(Vector2i(x0 + 4, deck - 1))
+		ed._finish_stroke()
+		panel.open_tab("ground")
+		hud.call("clear_notes")
+		ed.test_input = {"mouse": world.cell_to_world(Vector2i(x0 + 8, deck - 1)), "buttons": {}}
+		await _frames(30)
+		ok = _save(_out_start) == OK and world.start_cell == Vector2i(x0 + 4, deck - 1) and ok
+		print("editor_shot: %s, старт %s" % [_out_start, str(world.start_cell)])
 	if _out_wide != "":
 		ed.zoom_by(-40.0)
 		await _frames(40)

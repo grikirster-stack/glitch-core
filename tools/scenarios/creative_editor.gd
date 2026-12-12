@@ -8,7 +8,8 @@ extends ScenarioBase
 ##    ложится в быстрый ряд;
 ##  * кисть ставит блок в любой клетке мира, размером до 9 × 9, мазок не рвётся; правая
 ##    кнопка стирает; постройку ставит одно нажатие, клик по поворотной — поворачивает;
-##  * ластик снимает слой за мазок, постройка уходит без добычи, лагерь под защитой;
+##  * ластик снимает слой за мазок, постройка уходит без добычи; сундук лагеря и терминал
+##    стираются и возвращаются отменой, тайник руины под защитой;
 ##  * область заливает и очищает прямоугольник; сеятель сеет ресурс в породу и убирает его,
 ##    семечком — сажает рощу; пипетка берёт то, что стоит в клетке;
 ##  * рука: «настроить» открывает окно сундука и щёлкает рычаг, «повернуть» крутит зеркало;
@@ -430,29 +431,37 @@ func _eraser() -> void:
 	await _click(c)
 	ok("ластик снимает сундук вместе с тем, что в нём лежало: на землю ничего не сыплется",
 			not World.machines.has(c) and _items_on_ground() == drops0, "на земле вещей %d → %d" % [drops0, _items_on_ground()])
-	# Постройки лагеря и терминал редактор не трогает — и говорит об этом.
-	var camp: Vector2i = MapEditor.NO_CELL
+	# Сундук лагеря и терминал редактор стирает (карта бывает и без лагеря, сценарий
+	# editor_start), а отмена возвращает их как были. Тайник руины держит сам мир.
+	var camp: Vector2i = World.camp_chest_cell
+	var cache: Vector2i = MapEditor.NO_CELL
 	for cell in World.machines:
-		if bool(World.machines[cell].permanent):
-			camp = cell
+		if bool(World.machines[cell].permanent) and not ed.camp_machine(World.machines[cell]):
+			cache = cell
 			break
 	var said: String = ""
-	if camp != MapEditor.NO_CELL:
+	if cache != MapEditor.NO_CELL:
 		ed._finish_stroke()
-		ed.erase_cell(camp)
+		ed.erase_cell(cache)
 		said = ed.last_deny
 		ed._finish_stroke()
+	ok("тайник руины редактор не стирает — и говорит почему", cache == MapEditor.NO_CELL
+			or (World.machines.has(cache) and said.contains("часть мира")), "«%s»" % said)
 	var term: Vector2i = World.terminals[0] if not World.terminals.is_empty() else MapEditor.NO_CELL
-	var term_kept: bool = true
-	if term != MapEditor.NO_CELL:
-		ed.erase_cell(term)
-		ed.pick(EditorPalette.tile(IDs.T.STONE))
-		ed.paint_tile(term, IDs.T.STONE)
-		ed._finish_stroke()
-		term_kept = World.get_tile_v(term) == IDs.T.TERMINAL
-	ok("постройку лагеря и терминал редактор не стирает и не закрашивает — и говорит почему",
-			camp != MapEditor.NO_CELL and World.machines.has(camp) and said.contains("лагеря") and term_kept
-			and ed.last_deny.contains("Терминал"), "«%s», «%s»" % [said, ed.last_deny])
+	var terms0: int = World.terminals.size()
+	ed._finish_stroke()
+	ed.erase_cell(camp)
+	ed.erase_cell(term)
+	ed._finish_stroke()
+	var gone: bool = not World.machines.has(camp) and World.camp_chest_cell.x < 0 \
+			and World.get_tile_v(term) == IDs.T.AIR and World.terminals.size() == terms0 - 1
+	ed.undo()
+	var chest_back: Chest = World.machines.get(camp) as Chest
+	ok("сундук лагеря и терминал ластик стирает; отмена возвращает сундук неразборным и терминал — в список мира",
+			camp.x >= 0 and term != MapEditor.NO_CELL and gone and chest_back != null and chest_back.permanent
+			and World.camp_chest_cell == camp and World.get_tile_v(term) == IDs.T.TERMINAL
+			and World.terminals.size() == terms0 and World.terminals.has(term) and _items_on_ground() == drops0,
+			"стёрто %s; терминалов %d → %d" % [gone, terms0, World.terminals.size()])
 	# Растение стирается у ствола.
 	var plants: Array = World.plants
 	var tree: Plant = plants[plants.size() - 1]

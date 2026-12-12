@@ -9,6 +9,10 @@ extends RefCounted
 
 const TILE: String = "tile"
 const ITEM: String = "item"
+## Метка карты — не блок и не вещь: её видит только редактор. START — блок «старт»: где он
+## стоит, там котик начинает игру на этой карте (World.start_cell). На карте он один.
+const MARK: String = "mark"
+const START: int = 1
 
 ## Вкладка «Земля»: порода и всё, что растёт и течёт само.
 const GROUND: Array[int] = [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS, IDs.T.SAND, IDs.T.SANDSTONE,
@@ -44,6 +48,7 @@ const QUICK_START: Array = [[TILE, IDs.T.STONE], [TILE, IDs.T.DIRT], [TILE, IDs.
 
 static var _tile_tex: Dictionary = {}
 static var _tex_atlas: Texture2D = null
+static var _start_tex: Texture2D = null
 
 
 static func tile(id: int) -> Dictionary:
@@ -52,6 +57,15 @@ static func tile(id: int) -> Dictionary:
 
 static func item(id: int) -> Dictionary:
 	return {"kind": ITEM, "id": id}
+
+
+## Кисть «Старт».
+static func start() -> Dictionary:
+	return {"kind": MARK, "id": START}
+
+
+static func is_start(b: Dictionary) -> bool:
+	return String(b.get("kind", "")) == MARK and int(b.get("id", 0)) == START
 
 
 static func is_tile(b: Dictionary) -> bool:
@@ -85,7 +99,7 @@ static func valid(b: Dictionary) -> bool:
 		return t != IDs.T.AIR and DB.tile_defs.has(t)
 	if is_item(b):
 		return placeable(int(b["id"]))
-	return false
+	return is_start(b)
 
 
 ## Вещь, которую редактор ставит: постройка, обшивка, гондола или семечко. Блоки, которые
@@ -120,6 +134,8 @@ static func name_of(b: Dictionary) -> String:
 		return DB.tile_name(int(b["id"]))
 	if is_item(b):
 		return DB.item_name(int(b["id"]))
+	if is_start(b):
+		return Tr.s("Старт")
 	return "—"
 
 
@@ -127,6 +143,8 @@ static func name_of(b: Dictionary) -> String:
 static func icon_of(b: Dictionary) -> Texture2D:
 	if is_item(b):
 		return DB.item_texture(int(b["id"]))
+	if is_start(b):
+		return start_icon()
 	if not is_tile(b):
 		return null
 	if _tex_atlas != DB.atlas_texture:   # атлас перерисован (свои блоки мира) — иконки заново
@@ -136,6 +154,27 @@ static func icon_of(b: Dictionary) -> Texture2D:
 	if not _tile_tex.has(id):
 		_tile_tex[id] = ImageTexture.create_from_image(DB.block_icon(id))
 	return _tile_tex[id]
+
+
+## Значок блока «старт»: флажок на древке — 16 × 16, как у блоков.
+static func start_icon() -> Texture2D:
+	if _start_tex != null:
+		return _start_tex
+	var img: Image = Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var pole: Color = Color("#E8E2D0")
+	var flag: Color = Color("#FF5A52")
+	for y in range(1, 15):
+		img.set_pixel(4, y, pole)
+		img.set_pixel(5, y, pole.darkened(0.3))
+	for y in range(2, 9):
+		# Флажок сужается к хвосту: треугольник с вырезом.
+		var reach: int = 13 - absi(y - 5)
+		for x in range(6, reach):
+			img.set_pixel(x, y, flag if y < 6 else flag.darkened(0.2))
+	for x in range(2, 9):
+		img.set_pixel(x, 15, Color("#6A4A36"))
+	_start_tex = ImageTexture.create_from_image(img)
+	return _start_tex
 
 
 ## Свои блоки мира (docs/world-packs.md), которые описал файл мира.
@@ -175,6 +214,8 @@ static func brushes(tab: String) -> Array:
 		TAB_GROUND:
 			for t in GROUND:
 				out.append(tile(t))
+			# Блок «старт» — последним: где он стоит, там котик начинает игру на карте.
+			out.append(start())
 		TAB_ORE:
 			for t in ORES:
 				out.append(tile(t))

@@ -878,6 +878,11 @@ msgstr "regular world"
 msgid "ровная площадка"
 msgstr "flat ground"
 
+#: scripts/core/editor_palette.gd
+#: scripts/ui/main_menu.gd
+msgid "Старт"
+msgstr "Start"
+
 #: scripts/core/herbarium.gd
 msgid "В гербарии света новый цветок: {name}. Собрано {n} из {all}."
 msgstr "A new flower in the light herbarium: {name}. Collected: {n} of {all}."
@@ -2319,10 +2324,6 @@ msgid "Сохранений нет. В игре: пауза — «Сохрани
 msgstr "No saves. In the game: pause — “Save”. A world from a friend — “Import file”."
 
 #: scripts/ui/main_menu.gd
-msgid "Старт"
-msgstr "Start"
-
-#: scripts/ui/main_menu.gd
 msgid "Схема «%s» вышита!"
 msgstr "The “%s” pattern is finished!"
 
@@ -2723,6 +2724,26 @@ msgstr "Nothing to undo."
 #: scripts/world/map_editor.gd
 msgid "Повторять нечего."
 msgstr "Nothing to redo."
+
+#: scripts/world/map_editor.gd
+msgid "СТАРТ"
+msgstr "START"
+
+#: scripts/world/map_editor.gd
+msgid "Старт здесь: на этой карте котик начнёт игру отсюда."
+msgstr "Start is here: on this map the kitty will begin the game from this spot."
+
+#: scripts/world/map_editor.gd
+msgid "Старт ставят туда, где котик может стоять: в свободную клетку над полом."
+msgstr "Put the start where the kitty can stand: in a free cell above a floor."
+
+#: scripts/world/map_editor.gd
+msgid "Старт убран: котик начнёт игру у лагеря."
+msgstr "Start removed: the kitty will begin the game at the camp."
+
+#: scripts/world/map_editor.gd
+msgid "Эту постройку редактор не стирает: тайник или пост — часть мира."
+msgstr "The editor does not erase this: a cache or a post is part of the world."
 
 #: scripts/world/village.gd
 msgid "Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок."
