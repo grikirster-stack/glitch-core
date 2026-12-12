@@ -201,7 +201,7 @@ static func lapse_rows(uid: int, gone: Dictionary, left: int = 0) -> Array:
 	var out: Array = [[Tr.s("С возвращением! Тебя не было %s.") % span_text(float(Away.now() - since)), IDs.I.NONE]
 			if since > 0 else [Tr.s("С возвращением!"), IDs.I.NONE]]
 	out.append([Tr.s("Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики.")
-			% Balance.FARM_LAPSE_DAYS, IDs.I.CHEST])
+			% NetLapse.days, IDs.I.CHEST])
 	out.append([Tr.s("Герой и рюкзак — на месте. Построишь новое — оно снова будет твоим."), IDs.I.NONE])
 	var cats: int = Workers.waiting_of(uid).size()
 	if cats > 0:

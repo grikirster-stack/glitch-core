@@ -53,6 +53,11 @@ static var freed: Dictionary = {}
 ## Клетки построек, ставших ничьими: клетка → true. По ним сосед узнаёт, где ничья ферма.
 ## Постройку забрали или поставили свою — клетка из памяти уходит (spots).
 static var cells: Dictionary = {}
+## Срок, дней: дольше хозяина нет — хозяйство общее. Сервер меняет его флагом --farm-lapse=ДНЕЙ
+## (docs/server.md); 0 — никогда: замок на сундуках ушедшего остаётся, общим ничего не становится.
+static var days: int = Balance.FARM_LAPSE_DAYS
+const FLAG: String = "--farm-lapse="
+const DAYS_MAX: int = 3650
 ## Сценарии: считать и без выделенного сервера.
 static var forced: bool = false
 ## Файл отметки «сервер жив» ("" — отметку не ведём). Ставит main.gd выделенному серверу.
@@ -72,9 +77,30 @@ static func active() -> bool:
 	return forced or (Net.is_host() and Net.dedicated)
 
 
-## Срок, секунд: дольше хозяина нет — хозяйство общее.
+## Срок, секунд: дольше хозяина нет — хозяйство общее (0 — срока нет).
 static func term() -> int:
-	return Balance.FARM_LAPSE_DAYS * DAY_SEC
+	return days * DAY_SEC
+
+
+## Идёт ли срок вообще: сервер с --farm-lapse=0 ничьё хозяйство общим не делает.
+static func lapses() -> bool:
+	return days > 0
+
+
+## Срок из флагов сервера: --farm-lapse=ДНЕЙ (0 — никогда). Флага нет или в нём не число —
+## срок по умолчанию.
+static func days_from(args: PackedStringArray) -> int:
+	for a in args:
+		if a.begins_with(FLAG) and a.substr(FLAG.length()).strip_edges().is_valid_int():
+			return clampi(int(a.substr(FLAG.length()).strip_edges()), 0, DAYS_MAX)
+	return Balance.FARM_LAPSE_DAYS
+
+
+## Строка для журнала сервера: какой срок у этого мира.
+static func rule_text() -> String:
+	if not lapses():
+		return "хозяйство ушедшего остаётся его навсегда"   # i18n: нет — журнал сервера
+	return "хозяйство становится общим через %d дн. без хозяина" % days   # i18n: нет — журнал сервера
 
 
 ## Хозяина uid видели в мире сейчас: вошёл, вышел или мир записали при нём.
@@ -192,7 +218,7 @@ static func sweep() -> int:
 			# Хозяин, о котором мир ничего не знает (постройки старше реестра): срок — с этой минуты.
 			seen[uid] = now
 			continue
-		if now - int(seen[uid]) > term() and release(int(uid), owners[uid]) > 0:
+		if lapses() and now - int(seen[uid]) > term() and release(int(uid), owners[uid]) > 0:
 			n += 1
 	_trim(owners)
 	return n
@@ -204,7 +230,7 @@ static func sweep() -> int:
 static func sweep_before(uid: int) -> void:
 	if not active() or uid <= 0 or Game.in_mission():
 		return
-	if seen.has(uid) and Away.now() - int(seen[uid]) > term():
+	if lapses() and seen.has(uid) and Away.now() - int(seen[uid]) > term():
 		release(uid)
 	touch(uid)
 	sweep()
@@ -251,7 +277,7 @@ static func release(uid: int, own: Array = []) -> int:
 	NetCoop.team_notify((Tr.s("Хозяйство котика %s стало общим: его можно разобрать и построить своё.") % who) if who != ""
 			else Tr.s("Давно оставленное хозяйство стало общим: его можно разобрать и построить своё."), NOTE_COLOR)
 	print("СЕРВЕР: хозяина %s нет больше %d дней — его хозяйство стало общим: построек %d" % [
-			"«%s»" % who if who != "" else "без имени", Balance.FARM_LAPSE_DAYS, n])
+			"«%s»" % who if who != "" else "без имени", days, n])
 	return n
 
 

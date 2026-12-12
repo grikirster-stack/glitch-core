@@ -15,7 +15,8 @@ extends ScenarioBase
 ##  * сроки пишутся в сохранение мира и читаются обратно; мир, записанный до реестра, никого не
 ##    выселяет задним числом: срок идёт от отметки ухода, а нет её — с загрузки;
 ##  * сервер отмечает на диске, что он жив; простоял выключенным — это время хозяевам в срок
-##    не идёт, а короткий перезапуск простоем не считается.
+##    не идёт, а короткий перезапуск простоем не считается;
+##  * срок задаёт флаг сервера --farm-lapse=ДНЕЙ: тридцать дней — тридцать, ноль — никогда.
 ## Сама сеть (команды сундука клиента, файл мира, вход и выход) — в mp_lapse.
 
 const ANNA: int = 7001
@@ -71,6 +72,7 @@ func run() -> void:
 	_card()
 	_saved()
 	_downtime()
+	_flag()
 	_cleanup()
 	finish()
 
@@ -393,6 +395,38 @@ func _downtime() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
+# ------------------------------------------------------------------ СРОК ФЛАГОМ СЕРВЕРА
+
+func _flag() -> void:
+	ok("срок из флагов сервера: число дней, ноль — никогда; мусор и без флага — сто дней; предел — десять лет",
+			NetLapse.days_from(PackedStringArray(["--server", "--farm-lapse=30"])) == 30
+			and NetLapse.days_from(PackedStringArray(["--farm-lapse=0"])) == 0
+			and NetLapse.days_from(PackedStringArray(["--farm-lapse=месяц"])) == Balance.FARM_LAPSE_DAYS
+			and NetLapse.days_from(PackedStringArray()) == Balance.FARM_LAPSE_DAYS
+			and NetLapse.days_from(PackedStringArray(["--farm-lapse=99999"])) == NetLapse.DAYS_MAX)
+	NetLapse.forced = true
+	NetLapse.reset()
+	Away.now_override = T0
+	var chest: Chest = _place("Chest", 38, 7040) as Chest
+	var forever: Chest = _place("Chest", 39, 7041) as Chest
+	NetLapse.touch(7040)
+	NetLapse.days = 30
+	Away.now_override = T0 + 30 * DAY
+	var kept: bool = NetLapse.sweep() == 0 and chest.owner_uid == 7040
+	Away.now_override = T0 + 31 * DAY
+	ok("срок тридцать дней: на тридцатый день сундук его, на тридцать первый — общий", kept and NetLapse.sweep() == 1
+			and chest.owner_uid < 0 and NetLapse.rule_text() == "хозяйство становится общим через 30 дн. без хозяина")
+	NetLapse.touch(7041)
+	NetLapse.days = 0
+	Away.now_override = T0 + 3000 * DAY
+	NetLapse.sweep_before(7042)
+	ok("срок ноль — никогда: и через три тысячи дней сундук его, а для чужого заперт", NetLapse.sweep() == 0
+			and forever.owner_uid == 7041 and NetLapse.locked(forever, player) and not NetLapse.lapses()
+			and NetLapse.rule_text() == "хозяйство ушедшего остаётся его навсегда")
+	NetLapse.days = Balance.FARM_LAPSE_DAYS
+	NetLapse.forced = false
+
+
 func _cleanup() -> void:
 	for c in _cells:
 		var m = World.machines.get(c)
@@ -411,6 +445,7 @@ func _cleanup() -> void:
 	World.keeper_cell = _keeper0
 	Net.parked = _parked0
 	NetLapse.forced = false
+	NetLapse.days = Balance.FARM_LAPSE_DAYS
 	NetLapse.reset()
 	Away.now_override = -1
 	Game.farm.clear()
